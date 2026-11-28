@@ -488,6 +488,8 @@ void abi_HomeArc10CD(void)
  */
 void WalkByList117D(uint8_t slot)
 {
+    bool carry;
+
     WR8(OBJ->work_i[slot], 0);
     step_list(slot, 0xC0D1, false, 0xC0A5);
     if ((cpu.p & P_Z) != 0) {
@@ -506,9 +508,9 @@ void WalkByList117D(uint8_t slot)
     ldy(RD8(OBJ->work_e[slot]));
     from_(COL(OBJ->vx_hi), slot, 0xC0CF);
     jsr_push(0xC0C1);
-    ProbeHeight12Tail117C();
+    carry = ProbeHeight12Tail117C(slot);
     jsr_pop();
-    if ((cpu.p & P_C) == 0) {
+    if (!carry) {
         return;
     }
     DropOnFrame117D(slot);

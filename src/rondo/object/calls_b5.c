@@ -1092,7 +1092,7 @@ void ListThenProbe117F(uint8_t slot)
     abi_nz(cpu.y);
     lda(rd8((uint16_t)(0xD477 + cpu.y)));
     WR8(OBJ->vx_hi[slot], cpu.a);
-    ProbeHeightCall117F_46F();
+    ProbeHeightCall117F_46F(slot);
 }
 
 void abi_ListThenProbe117F(void)

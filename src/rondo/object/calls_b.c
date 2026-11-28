@@ -12,45 +12,31 @@
 #include "richter.h"      /* axis_move_exit_shim */
 #include "calls_b.h"
 
-static void lda(uint8_t value) { cpu.a = value; abi_nz(value); }
-
-static void cmp(uint8_t reg, uint8_t value)
-{
-    abi_flag(P_C, reg >= value);
-    abi_nz((uint8_t)(reg - value));
-}
-
 /* JSR LoadObjectRecord's vector. */
 static void load_record(uint8_t slot, uint16_t ret)
 {
-    uint8_t nz, last;
+    uint8_t nz;
     bool carry;
 
     jsr_push(ret);
-    last = LoadObjectRecord(slot, &nz, &carry);
-    load_record_exit_shim(last, nz, carry);
+    (void)LoadObjectRecord(slot, &nz, &carry);
     jsr_pop();
 }
 
 /* A tail JMP to it. */
 static void load_record_tail(uint8_t slot)
 {
-    uint8_t nz, last;
+    uint8_t nz;
     bool carry;
 
-    last = LoadObjectRecord(slot, &nz, &carry);
-    load_record_exit_shim(last, nz, carry);
+    (void)LoadObjectRecord(slot, &nz, &carry);
 }
 
 /* LDA #command and JSR SoundCommand's vector. */
-static void sound(uint8_t command, uint16_t ret)
+static void sound(uint8_t command, uint8_t x, uint8_t y, uint16_t ret)
 {
-    CommandCall call;
-
-    lda(command);
     jsr_push(ret);
-    call = SoundCommand(command, cpu.x, cpu.y);
-    sound_command_exit_shim(command, call);
+    (void)SoundCommand(command, x, y);
     jsr_pop();
 }
 
@@ -58,22 +44,15 @@ static void sound(uint8_t command, uint16_t ret)
 static void load_then_set(uint8_t slot, uint16_t column, uint8_t value, uint16_t ret)
 {
     load_record(slot, ret);
-    lda(value);
-    WR8_IDX(column, slot, cpu.a);
+    WR8_IDX(column, slot, value);
 }
 
 /* The frame list's address into zTemp10-11, then a tail JMP to StepObjectFrames. */
-static void step_list_tail(uint8_t slot, uint16_t list)
+static FrameStep step_list_tail(uint8_t slot, uint16_t list, uint8_t *y)
 {
-    uint8_t y = cpu.y;
-    FrameStep step;
-
-    lda((uint8_t)list);
-    WR8(ZP->temp10, cpu.a);
-    lda((uint8_t)(list >> 8));
-    WR8(ZP->temp11, cpu.a);
-    step = StepObjectFrames(slot, &y);
-    step_frames_exit_shim(step, y);
+    WR8(ZP->temp10, (uint8_t)list);
+    WR8(ZP->temp11, (uint8_t)(list >> 8));
+    return StepObjectFrames(slot, y);
 }
 
 /*
@@ -105,7 +84,7 @@ void abi_LoadRecordTail10CD_331(void)
 void MoveY12DB_2A8(uint8_t slot)
 {
     jsr_push(0xB2AB);
-    axis_move_exit_shim(ApplyVelocityY(slot));
+    (void)ApplyVelocityY(slot);
     jsr_pop();
 }
 
@@ -125,7 +104,7 @@ void abi_MoveY12DB_2A8(void)
 void MoveX12DE_074(uint8_t slot)
 {
     jsr_push(0xC877);
-    axis_move_exit_shim(ApplyVelocityX(slot));
+    (void)ApplyVelocityX(slot);
     jsr_pop();
 }
 
@@ -144,8 +123,7 @@ void abi_MoveX12DE_074(void)
  */
 void ClearAndFlag101F(uint8_t slot)
 {
-    lda(1);
-    WR8(ZP->field92, cpu.a);
+    WR8(ZP->field92, 1);
     ClearObject(slot);
 }
 
@@ -162,15 +140,15 @@ void abi_ClearAndFlag101F(void)
  * WAITS: no.
  * Entry: X object. Exit: as the last call or load left them.
  */
-void SoundThenSubstate05CB_6F2(uint8_t slot)
+void SoundThenSubstate05CB_6F2(uint8_t slot, uint8_t y)
 {
-    sound(0x87, 0xB6F7);
-    abi_nz(INC8(OBJ->substate[slot]));
+    sound(0x87, slot, y, 0xB6F7);
+    (void)INC8(OBJ->substate[slot]);
 }
 
 void abi_SoundThenSubstate05CB_6F2(void)
 {
-    SoundThenSubstate05CB_6F2(cpu.x);
+    SoundThenSubstate05CB_6F2(cpu.x, cpu.y);
 }
 
 /*
@@ -181,15 +159,15 @@ void abi_SoundThenSubstate05CB_6F2(void)
  * WAITS: no.
  * Entry: X object. Exit: as the last call or load left them.
  */
-void SoundThenSubstate16CC_1FB(uint8_t slot)
+void SoundThenSubstate16CC_1FB(uint8_t slot, uint8_t y)
 {
-    sound(0x2A, 0xBA00);
-    abi_nz(INC8(OBJ->substate[slot]));
+    sound(0x2A, slot, y, 0xBA00);
+    (void)INC8(OBJ->substate[slot]);
 }
 
 void abi_SoundThenSubstate16CC_1FB(void)
 {
-    SoundThenSubstate16CC_1FB(cpu.x);
+    SoundThenSubstate16CC_1FB(cpu.x, cpu.y);
 }
 
 /*
@@ -200,16 +178,18 @@ void abi_SoundThenSubstate16CC_1FB(void)
  * WAITS: no.
  * Entry: X object. Exit: as the last call or load left them.
  */
-void Sound23ThenDebris0EBF(uint8_t slot)
+void Sound23ThenDebris0EBF(uint8_t slot, uint8_t y)
 {
-    sound(0x23, 0xD7BA);
-    cpu.a = 0;
+    sound(0x23, slot, y, 0xD7BA);
+    cpu.a = 0;                                  /* StartDebrisBurst takes A, X and the Y it keeps */
+    cpu.x = slot;
+    cpu.y = y;
     run_routine(0xA90B);
 }
 
 void abi_Sound23ThenDebris0EBF(void)
 {
-    Sound23ThenDebris0EBF(cpu.x);
+    Sound23ThenDebris0EBF(cpu.x, cpu.y);
 }
 
 /*
@@ -330,9 +310,11 @@ void abi_LoadThenSet161D_080(void)
  */
 void LoadThenFaceByArg101D(uint8_t slot)
 {
+    uint8_t arg;
+
     load_record(slot, 0xC2C6);
-    lda(RD8(OBJ->start_arg[slot]));
-    WR8(OBJ->facing_left[slot], cpu.a);
+    arg = RD8(OBJ->start_arg[slot]);
+    WR8(OBJ->facing_left[slot], arg);
 }
 
 void abi_LoadThenFaceByArg101D(void)
@@ -350,14 +332,9 @@ void abi_LoadThenFaceByArg101D(void)
  */
 void LoadThenDraw5_12DA(uint8_t slot)
 {
-    TileRun run;
-
     load_record(slot, 0xAF39);
-    lda(0x05);
-    cpu.y = 0;
     jsr_push(0xAF3F);
-    run = DrawTileScript(0x05, 0);
-    abi_ended(ended_of_tile_run(run, 0x05));
+    (void)DrawTileScript(0x05, 0);
     jsr_pop();
 }
 
@@ -378,8 +355,7 @@ void LoadClearFlagWait12DA(uint8_t slot)
 {
     load_record(slot, 0xAFB4);
     WR8(ZP->field92, 0);
-    lda(0xA0);
-    WR8(OBJ->work_d[slot], cpu.a);
+    WR8(OBJ->work_d[slot], 0xA0);
 }
 
 void abi_LoadClearFlagWait12DA(void)
@@ -398,11 +374,12 @@ void abi_LoadClearFlagWait12DA(void)
 void FallAndGo072C(uint8_t slot)
 {
     jsr_push(0xBEB8);
-    gravity_exit_shim(ApplyGravity(slot));
+    (void)ApplyGravity(slot);
     jsr_pop();
     jsr_push(0xBEBB);
-    axis_move_exit_shim(ApplyVelocityY(slot));
+    axis_move_exit_shim(ApplyVelocityY(slot));  /* the registers go on into the resident routine at $BE56 */
     jsr_pop();
+    cpu.x = slot;
     call_routine(0xBEBE, 0xBE56);
 }
 
@@ -422,9 +399,9 @@ void abi_FallAndGo072C(void)
 void Fall161B(uint8_t slot)
 {
     jsr_push(0xB31C);
-    gravity_exit_shim(ApplyGravity(slot));
+    (void)ApplyGravity(slot);
     jsr_pop();
-    axis_move_exit_shim(ApplyVelocityY(slot));
+    (void)ApplyVelocityY(slot);
 }
 
 void abi_Fall161B(void)
@@ -442,12 +419,11 @@ void abi_Fall161B(void)
  */
 void State9AndTurnBack088B(uint8_t slot)
 {
-    lda(0x09);
-    WR8(OBJ->state[slot], cpu.a);
+    WR8(OBJ->state[slot], 0x09);
     jsr_push(0xB235);
-    negate_exit_shim(NegateVelocityX(slot));
+    (void)NegateVelocityX(slot);
     jsr_pop();
-    negate_exit_shim(NegateVelocityY(slot));
+    (void)NegateVelocityY(slot);
 }
 
 void abi_State9AndTurnBack088B(void)
@@ -465,12 +441,13 @@ void abi_State9AndTurnBack088B(void)
  */
 void StateOnWhenNear117F(uint8_t slot)
 {
+    PlayerDistance near;
+
     jsr_push(0xD076);
-    abi_ended(ended_of_distance(DistanceXToPlayer(slot)));
+    near = DistanceXToPlayer(slot);
     jsr_pop();
-    cmp(cpu.a, 0x20);
-    if (cpu.a < 0x20) {
-        abi_nz(INC8(OBJ->state[slot]));
+    if (near.distance < 0x20) {
+        (void)INC8(OBJ->state[slot]);
     }
 }
 
@@ -487,14 +464,17 @@ void abi_StateOnWhenNear117F(void)
  * WAITS: no.
  * Entry: X object. Exit: as the last call or load left them.
  */
-void StepList161F_03A(uint8_t slot)
+FrameStep StepList161F_03A(uint8_t slot, uint8_t *y)
 {
-    step_list_tail(slot, 0xD045);
+    return step_list_tail(slot, 0xD045, y);
 }
 
 void abi_StepList161F_03A(void)
 {
-    StepList161F_03A(cpu.x);
+    uint8_t y = cpu.y;
+    FrameStep step = StepList161F_03A(cpu.x, &y);
+
+    step_frames_exit_shim(step, y);
 }
 
 /*
@@ -505,14 +485,17 @@ void abi_StepList161F_03A(void)
  * WAITS: no.
  * Entry: X object. Exit: as the last call or load left them.
  */
-void StepList161F_052(uint8_t slot)
+FrameStep StepList161F_052(uint8_t slot, uint8_t *y)
 {
-    step_list_tail(slot, 0xD05D);
+    return step_list_tail(slot, 0xD05D, y);
 }
 
 void abi_StepList161F_052(void)
 {
-    StepList161F_052(cpu.x);
+    uint8_t y = cpu.y;
+    FrameStep step = StepList161F_052(cpu.x, &y);
+
+    step_frames_exit_shim(step, y);
 }
 
 /*
@@ -523,16 +506,19 @@ void abi_StepList161F_052(void)
  * WAITS: no.
  * Entry: Exit: as the last call or load left them.
  */
-void ProbeHeight12Tail117C(void)
+bool ProbeHeight12Tail117C(uint8_t slot)
 {
-    lda(0x0C);
+    cpu.x = slot;                               /* the resident routine at $AB3A takes the registers */
+    cpu.a = 0x0C;
+    abi_nz(cpu.a);
     WR8(ZP->product.mid, cpu.a);
     run_routine(0xAB3A);
+    return (cpu.p & P_C) != 0;
 }
 
 void abi_ProbeHeight12Tail117C(void)
 {
-    ProbeHeight12Tail117C();
+    (void)ProbeHeight12Tail117C(cpu.x);
 }
 
 /*
@@ -543,16 +529,18 @@ void abi_ProbeHeight12Tail117C(void)
  * WAITS: no.
  * Entry: Exit: as the last call or load left them.
  */
-void ProbeHeightCall117E_2E7(void)
+void ProbeHeightCall117E_2E7(uint8_t slot)
 {
-    lda(0x10);
+    cpu.x = slot;                               /* the resident routine at $AB3A takes the registers */
+    cpu.a = 0x10;
+    abi_nz(cpu.a);
     WR8(ZP->product.mid, cpu.a);
     call_routine(0xCAEE, 0xAB3A);
 }
 
 void abi_ProbeHeightCall117E_2E7(void)
 {
-    ProbeHeightCall117E_2E7();
+    ProbeHeightCall117E_2E7(cpu.x);
 }
 
 /*
@@ -563,14 +551,16 @@ void abi_ProbeHeightCall117E_2E7(void)
  * WAITS: no.
  * Entry: Exit: as the last call or load left them.
  */
-void ProbeHeightCall117F_46F(void)
+void ProbeHeightCall117F_46F(uint8_t slot)
 {
-    lda(0x12);
+    cpu.x = slot;                               /* the resident routine at $AB3A takes the registers */
+    cpu.a = 0x12;
+    abi_nz(cpu.a);
     WR8(ZP->product.mid, cpu.a);
     call_routine(0xD476, 0xAB3A);
 }
 
 void abi_ProbeHeightCall117F_46F(void)
 {
-    ProbeHeightCall117F_46F();
+    ProbeHeightCall117F_46F(cpu.x);
 }

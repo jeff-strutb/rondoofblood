@@ -6,267 +6,205 @@
 #include "machine.h"
 #include "ram.h"
 #include "access.h"
-#include "ops6280.h"
 #include "routines.h"
 #include "common_objects.h"
-#include "enemy_objects.h"
-#include "stage_enemies_l7.h"
-#include "stage_enemies_l8.h"
-#include "richter.h"
-#include "stage_ops_c.h"
 #include "stage_reveal_c.h"
 
-/* TestRevealConditionAt: TestRevealCondition's body for every copy; at: that copy's run address. */
 enum {
-    REVEAL_TESTS = 0x12,     /* the test for each argument 0 to 4, a word each */
+    REVEAL_TABLE = 0x12,        /* from RunRevealObject and from TestRevealCondition: its jump table, a word each */
+    REVEAL_RECORDS = 0x3D,      /* from StartRevealObject: eight bytes for each argument, from WaitRevealCondition on */
+    REVEAL_TEST = 0x3F,         /* from WaitRevealCondition: TestRevealCondition */
+    REVEAL_TEST_BACK = 0x3D,    /* the same in the copy that uses CopyObjectPlaceBack */
+    REVEAL_LIST = 0x25,         /* from RiseThenBecomeKind: the frame list for kind $88 */
+    REVEAL_FRAME = 0x05,        /* the frame while hidden */
+    PLAYER = 0,                 /* the player's slot */
+    HITS_THAT_REVEAL = 0x05,    /* OBJ_HIT_TAKEN 1 to 4 reveals */
+    PLAYER_STATE_TESTED = 0x02, PLAYER_FRAME_TESTED = 0x47,
+    HELD_CALLS = 0x60, HELD_CALLS_STATE_0 = 0xC0,
+    RISE_VY = 0xFFA0, RISE_FRAMES = 0x30,
+    KIND_ANIMATED = 0x88
 };
 
-void TestRevealConditionAt(uint16_t at, uint8_t slot)
+/* The start argument of the slot before this one: the byte one under this slot's in the column, as the code indexes it. */
+static uint8_t previous_start_arg(uint8_t slot)
 {
-    op_lda(rd8((uint16_t)(COL(OBJ->start_arg) - 1 + slot)));
-    cpu.a = f_asl(cpu.a);
-    op_tay();
-    op_lda(rd8((uint16_t)(at + REVEAL_TESTS + cpu.y)));
-    WR8(ZP->temp00, cpu.a);
-    op_lda(rd8((uint16_t)(at + REVEAL_TESTS + 1 + cpu.y)));
-    WR8(ZP->temp01, cpu.a);
+    return RD8_IDX(COL(OBJ->start_arg) - 1, slot);
+}
+
+/* The jump through zTemp00-01 by entry index of the word table at table. The routine there is entered with X the object. */
+static void jump_by_table(uint16_t table, uint8_t index, uint8_t slot)
+{
+    uint8_t offset = (uint8_t)(index << 1);
+
+    WR8(ZP->temp00, rd8((uint16_t)(table + offset)));
+    WR8(ZP->temp01, rd8((uint16_t)(table + 1 + offset)));
+    cpu.x = slot;
     run_routine(RD16_LH2(ZP->temp00, ZP->temp01));
 }
 
-/* RunRevealObjectAt: RunRevealObject's body for every copy; at: that copy's run address. */
-enum {
-    REVEAL_STATES = 0x12,    /* the routine for each state 0 to 2, a word each */
-};
+/*
+ * TestRevealCondition's body for every copy; at: that copy's run address. The test is jumped to and returns to this
+ * routine's caller with its answer in C.
+ */
+bool TestRevealConditionAt(uint16_t at, uint8_t slot)
+{
+    jump_by_table((uint16_t)(at + REVEAL_TABLE), previous_start_arg(slot), slot);
+    return (cpu.p & P_C) != 0;
+}
 
+/* RunRevealObject's body for every copy; at: that copy's run address. */
 void RunRevealObjectAt(uint16_t at, uint8_t slot)
 {
-    op_lda(RD8(OBJ->state[slot]));
-    cpu.a = f_asl(cpu.a);
-    op_tay();
-    op_lda(rd8((uint16_t)(at + REVEAL_STATES + cpu.y)));
-    WR8(ZP->temp00, cpu.a);
-    op_lda(rd8((uint16_t)(at + REVEAL_STATES + 1 + cpu.y)));
-    WR8(ZP->temp01, cpu.a);
-    run_routine(RD16_LH2(ZP->temp00, ZP->temp01));
+    jump_by_table((uint16_t)(at + REVEAL_TABLE), RD8(OBJ->state[slot]), slot);
 }
 
-/* StartRevealObjectAt: StartRevealObject's body for every copy; at: that copy's run address. */
-enum {
-    REVEAL_RECORDS = 0x3D,   /* from this routine: eight bytes for each argument, from WaitRevealCondition on */
-};
-
+/* StartRevealObject's body for every copy; at: that copy's run address. */
 void StartRevealObjectAt(uint16_t at, uint8_t slot)
 {
-    uint8_t nz, last;
+    uint16_t records = (uint16_t)(at + REVEAL_RECORDS);
+    uint8_t record, nz;
     bool carry;
 
     jsr_push((uint16_t)(at + 0x3));
-    last = LoadObjectRecord(slot, &nz, &carry);
-    load_record_exit_shim(last, nz, carry);
+    (void)LoadObjectRecord(slot, &nz, &carry);
     jsr_pop();
-    op_lda(0x05);
-    WR8(OBJ->frame[slot], cpu.a);
-    op_lda(rd8((uint16_t)(COL(OBJ->start_arg) - 1 + slot)));
-    cpu.a = f_asl(cpu.a);
-    cpu.a = f_asl(cpu.a);
-    cpu.a = f_asl(cpu.a);
-    op_tay();
-    op_lda(rd8((uint16_t)(at + REVEAL_RECORDS + cpu.y)));
-    WR8(OBJ->hitbox_half_w[slot], cpu.a);
-    op_lda(rd8((uint16_t)(at + REVEAL_RECORDS + 1 + cpu.y)));
-    WR8(OBJ->hitbox_half_h[slot], cpu.a);
-    op_lda(rd8((uint16_t)(at + REVEAL_RECORDS + 2 + cpu.y)));
-    WR8(OBJ->vx_hi[slot], cpu.a);
-    op_lda(rd8((uint16_t)(at + REVEAL_RECORDS + 3 + cpu.y)));
-    WR8(OBJ->vy_hi[slot], cpu.a);
-    op_lda(rd8((uint16_t)(at + REVEAL_RECORDS + 4 + cpu.y)));
-    WR8(OBJ->work_e[slot], cpu.a);
-    op_lda(rd8((uint16_t)(at + REVEAL_RECORDS + 5 + cpu.y)));
-    WR8(OBJ->work_f[slot], cpu.a);
+    WR8(OBJ->frame[slot], REVEAL_FRAME);
+    record = (uint8_t)(previous_start_arg(slot) << 3);
+    WR8(OBJ->hitbox_half_w[slot], rd8((uint16_t)(records + record)));
+    WR8(OBJ->hitbox_half_h[slot], rd8((uint16_t)(records + 1 + record)));
+    WR8(OBJ->vx_hi[slot], rd8((uint16_t)(records + 2 + record)));
+    WR8(OBJ->vy_hi[slot], rd8((uint16_t)(records + 3 + record)));
+    WR8(OBJ->work_e[slot], rd8((uint16_t)(records + 4 + record)));
+    WR8(OBJ->work_f[slot], rd8((uint16_t)(records + 5 + record)));
     jsr_push((uint16_t)(at + 0x36));
-    axis_move_exit_shim(ApplyVelocity(slot));
+    (void)ApplyVelocity(slot);
     jsr_pop();
     WR8(OBJ->vx_hi[slot], 0);
     WR8(OBJ->vy_hi[slot], 0);
 }
 
-/* WaitRevealConditionAt: WaitRevealCondition's body for every copy; at: that copy's run address. */
-enum {
-    REVEAL_TEST = 0x3F,      /* from this routine: TestRevealCondition */
-};
-
-void WaitRevealConditionAt(uint16_t at, uint16_t bit_mask)
+/* The test of WaitRevealCondition: a hit of 1 to 4 taken, and the copy's TestRevealCondition at test_at says so. */
+static bool hit_and_condition(uint16_t at, uint16_t test_at, uint8_t slot)
 {
-    WR8(OBJ->invuln_timer[cpu.x], 0);
-    op_lda(RD8(OBJ->hit_taken[cpu.x]));
-    if (!flag_z()) {
-        op_cmp(0x05);
-        if (!flag_c()) {
-            jsr_push((uint16_t)(at + 0xF));
-            TestRevealConditionAt((uint16_t)(at + REVEAL_TEST), cpu.x);
-            jsr_pop();
-            if (flag_c()) {
-                op_ldy(rd8((uint16_t)(COL(OBJ->start_arg) - 1 + cpu.x)));
-                call_routine((uint16_t)(at + 0x17), bit_mask);
-                op_ora(RD8(ZP->field91));
-                WR8(ZP->field91, cpu.a);
-                op_txa();
-                op_tay();
-                op_dey();
-                op_sxy();
-                jsr_push((uint16_t)(at + 0x22));
-                copy_place_exit_shim(CopyObjectPlace(cpu.x, cpu.y));
-                jsr_pop();
-                op_sxy();
-                op_lda(0xFF);
-                WR8(OBJ->vy_hi[cpu.x], cpu.a);
-                op_lda(0xA0);
-                WR8(OBJ->vy_lo[cpu.x], cpu.a);
-                op_lda(0x30);
-                WR8(OBJ->work_d[cpu.x], cpu.a);
-                op_lda(RD8(OBJ->work_f[cpu.x]));
-                WR8(OBJ->frame[cpu.x], cpu.a);
-                RMW8(OBJ->state[cpu.x], v, f_inc(v));
-            }
-        }
+    uint8_t hit;
+    bool held;
+
+    WR8(OBJ->invuln_timer[slot], 0);
+    hit = RD8(OBJ->hit_taken[slot]);
+    if (hit == 0 || hit >= HITS_THAT_REVEAL) {
+        return false;
     }
-    WR8(OBJ->hit_taken[cpu.x], 0);
+    jsr_push((uint16_t)(at + 0xF));
+    held = TestRevealConditionAt(test_at, slot);
+    jsr_pop();
+    return held;
 }
 
-/* WaitRevealConditionBackAt: WaitRevealCondition in the copy that places the previous slot with CopyObjectPlaceBack. */
-enum {
-    REVEAL_TEST_BACK = 0x3D,      /* from this routine: TestRevealCondition */
-};
-
-void WaitRevealConditionBackAt(uint16_t at, uint16_t bit_mask)
+/* Sets in zField91 the bit numbered by the previous slot's start argument. */
+static void mark_revealed(uint16_t at, uint8_t slot)
 {
-    WR8(OBJ->invuln_timer[cpu.x], 0);
-    op_lda(RD8(OBJ->hit_taken[cpu.x]));
-    if (!flag_z()) {
-        op_cmp(0x05);
-        if (!flag_c()) {
-            jsr_push((uint16_t)(at + 0xF));
-            TestRevealConditionAt((uint16_t)(at + REVEAL_TEST_BACK), cpu.x);
-            jsr_pop();
-            if (flag_c()) {
-                op_ldy(rd8((uint16_t)(COL(OBJ->start_arg) - 1 + cpu.x)));
-                call_routine((uint16_t)(at + 0x17), bit_mask);
-                op_ora(RD8(ZP->field91));
-                WR8(ZP->field91, cpu.a);
-                op_txa();
-                op_tay();
-                op_dey();
-                jsr_push((uint16_t)(at + 0x21));
-                copy_place_exit_shim(CopyObjectPlaceBack(cpu.y, cpu.x));
-                jsr_pop();
-                op_lda(0xFF);
-                WR8(OBJ->vy_hi[cpu.x], cpu.a);
-                op_lda(0xA0);
-                WR8(OBJ->vy_lo[cpu.x], cpu.a);
-                op_lda(0x30);
-                WR8(OBJ->work_d[cpu.x], cpu.a);
-                op_lda(RD8(OBJ->work_f[cpu.x]));
-                WR8(OBJ->frame[cpu.x], cpu.a);
-                RMW8(OBJ->state[cpu.x], v, f_inc(v));
-            }
-        }
-    }
-    WR8(OBJ->hit_taken[cpu.x], 0);
+    uint8_t arg, bit;
+
+    arg = previous_start_arg(slot);
+    jsr_push((uint16_t)(at + 0x17));
+    bit = BitMaskFromIndex(arg);          /* each program has these bytes at the address it calls */
+    jsr_pop();
+    bit = (uint8_t)(bit | RD8(ZP->field91));
+    WR8(ZP->field91, bit);
 }
 
-/* RevealWhenPlayerState2At: RevealWhenPlayerState2's body for every copy; at: that copy's run address. */
-void RevealWhenPlayerState2At(uint16_t at, uint8_t slot)
+/* Starts the rise and counts the state on. */
+static void start_rising(uint8_t slot)
 {
-    (void)at;   /* nothing in it moves with its place */
-    op_lda(RD8(OBJ->state[0]));
-    op_cmp(0x02);
-    if (!flag_z()) {
+    WR8(OBJ->vy_hi[slot], (uint8_t)(RISE_VY >> 8));
+    WR8(OBJ->vy_lo[slot], (uint8_t)RISE_VY);
+    WR8(OBJ->work_d[slot], RISE_FRAMES);
+    WR8(OBJ->frame[slot], RD8(OBJ->work_f[slot]));
+    INC8(OBJ->state[slot]);
+}
+
+/* WaitRevealCondition's body for every copy but one; at: that copy's run address. */
+void WaitRevealConditionAt(uint16_t at, uint8_t slot)
+{
+    if (hit_and_condition(at, (uint16_t)(at + REVEAL_TEST), slot)) {
+        mark_revealed(at, slot);
+        jsr_push((uint16_t)(at + 0x22));
+        (void)CopyObjectPlace((uint8_t)(slot - 1), slot);
+        jsr_pop();
+        start_rising(slot);
+    }
+    WR8(OBJ->hit_taken[slot], 0);
+}
+
+/* WaitRevealCondition in the copy that takes the previous slot's place with CopyObjectPlaceBack. */
+void WaitRevealConditionBackAt(uint16_t at, uint8_t slot)
+{
+    if (hit_and_condition(at, (uint16_t)(at + REVEAL_TEST_BACK), slot)) {
+        mark_revealed(at, slot);
+        jsr_push((uint16_t)(at + 0x21));
+        (void)CopyObjectPlaceBack((uint8_t)(slot - 1), slot);
+        jsr_pop();
+        start_rising(slot);
+    }
+    WR8(OBJ->hit_taken[slot], 0);
+}
+
+/* Counts a call in OBJ_WORK_G; true once it has counted needed of them. */
+static bool held_for(uint8_t slot, uint8_t needed)
+{
+    INC8(OBJ->work_g[slot]);
+    return RD8(OBJ->work_g[slot]) >= needed;
+}
+
+/* RevealWhenPlayerState2, the same in every copy. */
+bool RevealWhenPlayerState2At(uint8_t slot)
+{
+    if (RD8(OBJ->state[PLAYER]) != PLAYER_STATE_TESTED) {
         WR8(OBJ->work_g[slot], 0);
-        op_clc();
-        return;
+        return false;
     }
-    RMW8(OBJ->work_g[slot], v, f_inc(v));
-    op_lda(RD8(OBJ->work_g[slot]));
-    op_cmp(0x60);
-    if (!flag_c()) {
-        op_clc();
-        return;
-    }
-    op_sec();
+    return held_for(slot, HELD_CALLS);
 }
 
-/* RevealWhenPlayerFrame47At: RevealWhenPlayerFrame47's body for every copy; at: that copy's run address. */
-void RevealWhenPlayerFrame47At(uint16_t at, uint8_t slot)
+/* RevealWhenPlayerFrame47, the same in every copy. */
+bool RevealWhenPlayerFrame47At(uint8_t slot)
 {
-    (void)at;   /* nothing in it moves with its place */
-    op_lda(RD8(OBJ->frame[0]));
-    op_cmp(0x47);
-    if (!flag_z()) {
+    if (RD8(OBJ->frame[PLAYER]) != PLAYER_FRAME_TESTED) {
         WR8(OBJ->work_g[slot], 0);
-        op_clc();
-        return;
+        return false;
     }
-    RMW8(OBJ->work_g[slot], v, f_inc(v));
-    op_lda(RD8(OBJ->work_g[slot]));
-    op_cmp(0x60);
-    if (!flag_c()) {
-        op_clc();
-        return;
-    }
-    op_sec();
+    return held_for(slot, HELD_CALLS);
 }
 
-/* RevealWhenPlayerState0At: RevealWhenPlayerState0's body for every copy; at: that copy's run address. */
-void RevealWhenPlayerState0At(uint16_t at, uint8_t slot)
+/* RevealWhenPlayerState0, the same in every copy. */
+bool RevealWhenPlayerState0At(uint8_t slot)
 {
-    (void)at;   /* nothing in it moves with its place */
-    op_lda(RD8(OBJ->state[0]));
-    if (!flag_z()) {
+    if (RD8(OBJ->state[PLAYER]) != 0) {
         WR8(OBJ->work_g[slot], 0);
-        op_clc();
-        return;
+        return false;
     }
-    RMW8(OBJ->work_g[slot], v, f_inc(v));
-    op_lda(RD8(OBJ->work_g[slot]));
-    op_cmp(0xC0);
-    if (!flag_c()) {
-        op_clc();
-        return;
-    }
-    op_sec();
+    return held_for(slot, HELD_CALLS_STATE_0);
 }
 
-/* RiseThenBecomeKindAt: RiseThenBecomeKind's body for every copy; at: that copy's run address. */
-enum {
-    REVEAL_LIST = 0x25,      /* from this routine: the frame list for kind $88 */
-};
-
+/* RiseThenBecomeKind's body for every copy; at: that copy's run address. */
 void RiseThenBecomeKindAt(uint16_t at, uint8_t slot)
 {
+    uint16_t list = (uint16_t)(at + REVEAL_LIST);
+    uint8_t y = 0;
+
     jsr_push((uint16_t)(at + 0x3));
-    axis_move_exit_shim(ApplyVelocityY(slot));
+    (void)ApplyVelocityY(slot);
     jsr_pop();
-    RMW8(OBJ->work_d[slot], v, f_dec(v));
-    if (flag_z()) {
-        op_lda(RD8(OBJ->work_e[slot]));
-        WR8(OBJ->kind[slot], cpu.a);
+    if (DEC8(OBJ->work_d[slot]) == 0) {
+        WR8(OBJ->kind[slot], RD8(OBJ->work_e[slot]));
         WR8(OBJ->state[slot], 0);
         return;
     }
-    op_lda(RD8(OBJ->work_e[slot]));
-    op_cmp(0x88);
-    if (flag_z()) {
-        FrameStep step;
-        uint8_t y;
-
-        op_lda((uint8_t)((uint16_t)(at + REVEAL_LIST) >> 8));
-        WR8(ZP->temp11, cpu.a);
-        op_lda((uint8_t)(at + REVEAL_LIST));
-        WR8(ZP->temp10, cpu.a);
+    if (RD8(OBJ->work_e[slot]) == KIND_ANIMATED) {
+        WR8(ZP->temp11, (uint8_t)(list >> 8));
+        WR8(ZP->temp10, (uint8_t)list);
         jsr_push((uint16_t)(at + 0x24));
-        y = cpu.y;
-        step = StepObjectFrames(slot, &y);
-        step_frames_exit_shim(step, y);
+        (void)StepObjectFrames(slot, &y);
         jsr_pop();
     }
 }
@@ -279,14 +217,14 @@ void RiseThenBecomeKindAt(uint16_t at, uint8_t slot)
  * WAITS: no.
  * Entry: X the object. Exit: as that routine leaves them. Nothing is known to reach it.
  */
-void RunRevealObject101A(void)
+void RunRevealObject101A(uint8_t slot)
 {
-    RunRevealObjectAt(0xAEF0, cpu.x);
+    RunRevealObjectAt(0xAEF0, slot);
 }
 
 void abi_RunRevealObject101A(void)
 {
-    RunRevealObject101A();
+    RunRevealObject101A(cpu.x);
 }
 
 /*
@@ -298,39 +236,37 @@ void abi_RunRevealObject101A(void)
  * HOW: LoadObjectRecord, table reads at eight times the argument from the base just past this routine (the records
  * the argument selects lie further on), ApplyVelocity.
  * WAITS: no.
- * Entry: X the object. Exit: A, Y and the flags as the last read or call left them; X kept. Nothing is known to
- * reach it.
+ * Entry: X the object. Exit: X kept; no caller is known. Nothing is known to reach it.
  */
-void StartRevealObject101A(void)
+void StartRevealObject101A(uint8_t slot)
 {
-    StartRevealObjectAt(0xAF08, cpu.x);
+    StartRevealObjectAt(0xAF08, slot);
 }
 
 void abi_StartRevealObject101A(void)
 {
-    StartRevealObject101A();
+    StartRevealObject101A(cpu.x);
 }
 
 /*
  * @routine 101A:745 WaitRevealCondition101A
  * @run 70:AF45
  * WHAT IT DOES: Clears the invulnerability timer; while a hit of 1 to 4 is taken and TestRevealCondition says so:
- * sets in zField91 the bit numbered by the previous slot's start argument, puts the previous slot at this place,
- * starts rising at $FF.A0 for $30 frames with frame OBJ_WORK_F and counts the state on. The hit is cleared every
- * frame. (Stage 0A's overlay.)
+ * sets in zField91 the bit numbered by the previous slot's start argument, puts this object at the previous slot's
+ * place, starts rising at $FF.A0 for $30 frames with frame OBJ_WORK_F and counts the state on. The hit is cleared
+ * every frame. (Stage 0A's overlay.)
  * HOW: Compares of OBJ_HIT_TAKEN, TestRevealCondition, BitMaskFromIndex, CopyObjectPlace with X and Y swapped.
  * WAITS: no.
- * Entry: X the object. Exit: A, X, Y and the flags as its last instruction or call left them. Nothing is known to
- * reach it.
+ * Entry: X the object. Exit: X kept; no caller is known. Nothing is known to reach it.
  */
-void WaitRevealCondition101A(void)
+void WaitRevealCondition101A(uint8_t slot)
 {
-    WaitRevealConditionAt(0xAF45, 0xA855);
+    WaitRevealConditionAt(0xAF45, slot);
 }
 
 void abi_WaitRevealCondition101A(void)
 {
-    WaitRevealCondition101A();
+    WaitRevealCondition101A(cpu.x);
 }
 
 /*
@@ -340,16 +276,16 @@ void abi_WaitRevealCondition101A(void)
  * once its condition has held long enough. (Stage 0A's overlay.)
  * HOW: A jump table through zTemp00-01.
  * WAITS: no.
- * Entry: X the object. Exit: C set when the condition has held its count. Nothing is known to reach it.
+ * Entry: X the object. Exit: C (true) set when the condition has held its count. Nothing is known to reach it.
  */
-void TestRevealCondition101A(void)
+bool TestRevealCondition101A(uint8_t slot)
 {
-    TestRevealConditionAt(0xAF84, cpu.x);
+    return TestRevealConditionAt(0xAF84, slot);
 }
 
 void abi_TestRevealCondition101A(void)
 {
-    TestRevealCondition101A();
+    abi_flag(P_C, TestRevealCondition101A(cpu.x));
 }
 
 /*
@@ -359,16 +295,17 @@ void abi_TestRevealCondition101A(void)
  * state restarts the count. (Stage 0A's overlay.)
  * HOW: A compare, INC and a compare.
  * WAITS: no.
- * Entry: X the object. Exit: C the answer; A the state or the count. Nothing is known to reach it.
+ * Entry: X the object. Exit: C (true) the answer; its caller (WaitRevealCondition, through TestRevealCondition) reads
+ * C only. Nothing is known to reach it.
  */
-void RevealWhenPlayerState2101A(void)
+bool RevealWhenPlayerState2101A(uint8_t slot)
 {
-    RevealWhenPlayerState2At(0xAFA0, cpu.x);
+    return RevealWhenPlayerState2At(slot);
 }
 
 void abi_RevealWhenPlayerState2101A(void)
 {
-    RevealWhenPlayerState2101A();
+    abi_flag(P_C, RevealWhenPlayerState2101A(cpu.x));
 }
 
 /*
@@ -378,16 +315,17 @@ void abi_RevealWhenPlayerState2101A(void)
  * frame restarts the count. (Stage 0A's overlay.)
  * HOW: A compare, INC and a compare; not yet long enough branches to the CLC and RTS of RevealWhenPlayerState2.
  * WAITS: no.
- * Entry: X the object. Exit: C the answer; A the frame or the count. Nothing is known to reach it.
+ * Entry: X the object. Exit: C (true) the answer; its caller (WaitRevealCondition, through TestRevealCondition) reads
+ * C only. Nothing is known to reach it.
  */
-void RevealWhenPlayerFrame47101A(void)
+bool RevealWhenPlayerFrame47101A(uint8_t slot)
 {
-    RevealWhenPlayerFrame47At(0xAFBA, cpu.x);
+    return RevealWhenPlayerFrame47At(slot);
 }
 
 void abi_RevealWhenPlayerFrame47101A(void)
 {
-    RevealWhenPlayerFrame47101A();
+    abi_flag(P_C, RevealWhenPlayerFrame47101A(cpu.x));
 }
 
 /*
@@ -397,16 +335,17 @@ void abi_RevealWhenPlayerFrame47101A(void)
  * state restarts the count. (Stage 0A's overlay.)
  * HOW: A test, INC and a compare; not yet long enough branches to the CLC and RTS of RevealWhenPlayerState2.
  * WAITS: no.
- * Entry: X the object. Exit: C the answer; A the state or the count. Nothing is known to reach it.
+ * Entry: X the object. Exit: C (true) the answer; its caller (WaitRevealCondition, through TestRevealCondition) reads
+ * C only. Nothing is known to reach it.
  */
-void RevealWhenPlayerState0101A(void)
+bool RevealWhenPlayerState0101A(uint8_t slot)
 {
-    RevealWhenPlayerState0At(0xAFD2, cpu.x);
+    return RevealWhenPlayerState0At(slot);
 }
 
 void abi_RevealWhenPlayerState0101A(void)
 {
-    RevealWhenPlayerState0101A();
+    abi_flag(P_C, RevealWhenPlayerState0101A(cpu.x));
 }
 
 /*
@@ -416,17 +355,16 @@ void abi_RevealWhenPlayerState0101A(void)
  * state 0. Until then, when that kind is $88, steps the frame list after this routine. (Stage 0A's overlay.)
  * HOW: ApplyVelocityY, DEC, StepObjectFrames.
  * WAITS: no.
- * Entry: X the object. Exit: A, Y and the flags as the last instruction or call left them; X kept. Nothing is known
- * to reach it.
+ * Entry: X the object. Exit: X kept; no caller is known. Nothing is known to reach it.
  */
-void RiseThenBecomeKind101A(void)
+void RiseThenBecomeKind101A(uint8_t slot)
 {
-    RiseThenBecomeKindAt(0xAFE8, cpu.x);
+    RiseThenBecomeKindAt(0xAFE8, slot);
 }
 
 void abi_RiseThenBecomeKind101A(void)
 {
-    RiseThenBecomeKind101A();
+    RiseThenBecomeKind101A(cpu.x);
 }
 
 /*
@@ -437,14 +375,14 @@ void abi_RiseThenBecomeKind101A(void)
  * WAITS: no.
  * Entry: X the object. Exit: as that routine leaves them. Nothing is known to reach it.
  */
-void RunRevealObject117A(void)
+void RunRevealObject117A(uint8_t slot)
 {
-    RunRevealObjectAt(0xAF4C, cpu.x);
+    RunRevealObjectAt(0xAF4C, slot);
 }
 
 void abi_RunRevealObject117A(void)
 {
-    RunRevealObject117A();
+    RunRevealObject117A(cpu.x);
 }
 
 /*
@@ -456,39 +394,37 @@ void abi_RunRevealObject117A(void)
  * HOW: LoadObjectRecord, table reads at eight times the argument from the base just past this routine (the records
  * the argument selects lie further on), ApplyVelocity.
  * WAITS: no.
- * Entry: X the object. Exit: A, Y and the flags as the last read or call left them; X kept. Nothing is known to
- * reach it.
+ * Entry: X the object. Exit: X kept; no caller is known. Nothing is known to reach it.
  */
-void StartRevealObject117A(void)
+void StartRevealObject117A(uint8_t slot)
 {
-    StartRevealObjectAt(0xAF64, cpu.x);
+    StartRevealObjectAt(0xAF64, slot);
 }
 
 void abi_StartRevealObject117A(void)
 {
-    StartRevealObject117A();
+    StartRevealObject117A(cpu.x);
 }
 
 /*
  * @routine 117A:7A1 WaitRevealCondition117A
  * @run 70:AFA1
  * WHAT IT DOES: Clears the invulnerability timer; while a hit of 1 to 4 is taken and TestRevealCondition says so:
- * sets in zField91 the bit numbered by the previous slot's start argument, puts the previous slot at this place,
- * starts rising at $FF.A0 for $30 frames with frame OBJ_WORK_F and counts the state on. The hit is cleared every
- * frame. (Stage 0B's overlay.)
+ * sets in zField91 the bit numbered by the previous slot's start argument, puts this object at the previous slot's
+ * place, starts rising at $FF.A0 for $30 frames with frame OBJ_WORK_F and counts the state on. The hit is cleared
+ * every frame. (Stage 0B's overlay.)
  * HOW: Compares of OBJ_HIT_TAKEN, TestRevealCondition, BitMaskFromIndex, CopyObjectPlace with X and Y swapped.
  * WAITS: no.
- * Entry: X the object. Exit: A, X, Y and the flags as its last instruction or call left them. Nothing is known to
- * reach it.
+ * Entry: X the object. Exit: X kept; no caller is known. Nothing is known to reach it.
  */
-void WaitRevealCondition117A(void)
+void WaitRevealCondition117A(uint8_t slot)
 {
-    WaitRevealConditionAt(0xAFA1, 0xA855);
+    WaitRevealConditionAt(0xAFA1, slot);
 }
 
 void abi_WaitRevealCondition117A(void)
 {
-    WaitRevealCondition117A();
+    WaitRevealCondition117A(cpu.x);
 }
 
 /*
@@ -498,16 +434,16 @@ void abi_WaitRevealCondition117A(void)
  * once its condition has held long enough. (Stage 0B's overlay.)
  * HOW: A jump table through zTemp00-01.
  * WAITS: no.
- * Entry: X the object. Exit: C set when the condition has held its count. Nothing is known to reach it.
+ * Entry: X the object. Exit: C (true) set when the condition has held its count. Nothing is known to reach it.
  */
-void TestRevealCondition117A(void)
+bool TestRevealCondition117A(uint8_t slot)
 {
-    TestRevealConditionAt(0xAFE0, cpu.x);
+    return TestRevealConditionAt(0xAFE0, slot);
 }
 
 void abi_TestRevealCondition117A(void)
 {
-    TestRevealCondition117A();
+    abi_flag(P_C, TestRevealCondition117A(cpu.x));
 }
 
 /*
@@ -517,16 +453,17 @@ void abi_TestRevealCondition117A(void)
  * state restarts the count. (Stage 0B's overlay.)
  * HOW: A compare, INC and a compare.
  * WAITS: no.
- * Entry: X the object. Exit: C the answer; A the state or the count. Nothing is known to reach it.
+ * Entry: X the object. Exit: C (true) the answer; its caller (WaitRevealCondition, through TestRevealCondition) reads
+ * C only. Nothing is known to reach it.
  */
-void RevealWhenPlayerState2117A(void)
+bool RevealWhenPlayerState2117A(uint8_t slot)
 {
-    RevealWhenPlayerState2At(0xAFFC, cpu.x);
+    return RevealWhenPlayerState2At(slot);
 }
 
 void abi_RevealWhenPlayerState2117A(void)
 {
-    RevealWhenPlayerState2117A();
+    abi_flag(P_C, RevealWhenPlayerState2117A(cpu.x));
 }
 
 /*
@@ -536,16 +473,17 @@ void abi_RevealWhenPlayerState2117A(void)
  * frame restarts the count. (Stage 0B's overlay.)
  * HOW: A compare, INC and a compare; not yet long enough branches to the CLC and RTS of RevealWhenPlayerState2.
  * WAITS: no.
- * Entry: X the object. Exit: C the answer; A the frame or the count. Nothing is known to reach it.
+ * Entry: X the object. Exit: C (true) the answer; its caller (WaitRevealCondition, through TestRevealCondition) reads
+ * C only. Nothing is known to reach it.
  */
-void RevealWhenPlayerFrame47117A(void)
+bool RevealWhenPlayerFrame47117A(uint8_t slot)
 {
-    RevealWhenPlayerFrame47At(0xB016, cpu.x);
+    return RevealWhenPlayerFrame47At(slot);
 }
 
 void abi_RevealWhenPlayerFrame47117A(void)
 {
-    RevealWhenPlayerFrame47117A();
+    abi_flag(P_C, RevealWhenPlayerFrame47117A(cpu.x));
 }
 
 /*
@@ -555,16 +493,17 @@ void abi_RevealWhenPlayerFrame47117A(void)
  * state restarts the count. (Stage 0B's overlay.)
  * HOW: A test, INC and a compare; not yet long enough branches to the CLC and RTS of RevealWhenPlayerState2.
  * WAITS: no.
- * Entry: X the object. Exit: C the answer; A the state or the count. Nothing is known to reach it.
+ * Entry: X the object. Exit: C (true) the answer; its caller (WaitRevealCondition, through TestRevealCondition) reads
+ * C only. Nothing is known to reach it.
  */
-void RevealWhenPlayerState0117A(void)
+bool RevealWhenPlayerState0117A(uint8_t slot)
 {
-    RevealWhenPlayerState0At(0xB02E, cpu.x);
+    return RevealWhenPlayerState0At(slot);
 }
 
 void abi_RevealWhenPlayerState0117A(void)
 {
-    RevealWhenPlayerState0117A();
+    abi_flag(P_C, RevealWhenPlayerState0117A(cpu.x));
 }
 
 /*
@@ -574,17 +513,16 @@ void abi_RevealWhenPlayerState0117A(void)
  * state 0. Until then, when that kind is $88, steps the frame list after this routine. (Stage 0B's overlay.)
  * HOW: ApplyVelocityY, DEC, StepObjectFrames.
  * WAITS: no.
- * Entry: X the object. Exit: A, Y and the flags as the last instruction or call left them; X kept. Nothing is known
- * to reach it.
+ * Entry: X the object. Exit: X kept; no caller is known. Nothing is known to reach it.
  */
-void RiseThenBecomeKind117A(void)
+void RiseThenBecomeKind117A(uint8_t slot)
 {
-    RiseThenBecomeKindAt(0xB044, cpu.x);
+    RiseThenBecomeKindAt(0xB044, slot);
 }
 
 void abi_RiseThenBecomeKind117A(void)
 {
-    RiseThenBecomeKind117A();
+    RiseThenBecomeKind117A(cpu.x);
 }
 
 /*
@@ -595,14 +533,14 @@ void abi_RiseThenBecomeKind117A(void)
  * WAITS: no.
  * Entry: X the object. Exit: as that routine leaves them. Nothing is known to reach it.
  */
-void RunRevealObject12EA(void)
+void RunRevealObject12EA(uint8_t slot)
 {
-    RunRevealObjectAt(0xAD33, cpu.x);
+    RunRevealObjectAt(0xAD33, slot);
 }
 
 void abi_RunRevealObject12EA(void)
 {
-    RunRevealObject12EA();
+    RunRevealObject12EA(cpu.x);
 }
 
 /*
@@ -614,39 +552,37 @@ void abi_RunRevealObject12EA(void)
  * HOW: LoadObjectRecord, table reads at eight times the argument from the base just past this routine (the records
  * the argument selects lie further on), ApplyVelocity.
  * WAITS: no.
- * Entry: X the object. Exit: A, Y and the flags as the last read or call left them; X kept. Nothing is known to
- * reach it.
+ * Entry: X the object. Exit: X kept; no caller is known. Nothing is known to reach it.
  */
-void StartRevealObject12EA(void)
+void StartRevealObject12EA(uint8_t slot)
 {
-    StartRevealObjectAt(0xAD4B, cpu.x);
+    StartRevealObjectAt(0xAD4B, slot);
 }
 
 void abi_StartRevealObject12EA(void)
 {
-    StartRevealObject12EA();
+    StartRevealObject12EA(cpu.x);
 }
 
 /*
  * @routine 12EA:588 WaitRevealCondition12EA
  * @run 74:AD88
  * WHAT IT DOES: Clears the invulnerability timer; while a hit of 1 to 4 is taken and TestRevealCondition says so:
- * sets in zField91 the bit numbered by the previous slot's start argument, puts the previous slot at this place,
- * starts rising at $FF.A0 for $30 frames with frame OBJ_WORK_F and counts the state on. The hit is cleared every
- * frame. (Stage 0C's overlay.)
+ * sets in zField91 the bit numbered by the previous slot's start argument, puts this object at the previous slot's
+ * place, starts rising at $FF.A0 for $30 frames with frame OBJ_WORK_F and counts the state on. The hit is cleared
+ * every frame. (Stage 0C's overlay.)
  * HOW: Compares of OBJ_HIT_TAKEN, TestRevealCondition, BitMaskFromIndex, CopyObjectPlace with X and Y swapped.
  * WAITS: no.
- * Entry: X the object. Exit: A, X, Y and the flags as its last instruction or call left them. Nothing is known to
- * reach it.
+ * Entry: X the object. Exit: X kept; no caller is known. Nothing is known to reach it.
  */
-void WaitRevealCondition12EA(void)
+void WaitRevealCondition12EA(uint8_t slot)
 {
-    WaitRevealConditionAt(0xAD88, 0xA959);
+    WaitRevealConditionAt(0xAD88, slot);
 }
 
 void abi_WaitRevealCondition12EA(void)
 {
-    WaitRevealCondition12EA();
+    WaitRevealCondition12EA(cpu.x);
 }
 
 /*
@@ -656,16 +592,16 @@ void abi_WaitRevealCondition12EA(void)
  * once its condition has held long enough. (Stage 0C's overlay.)
  * HOW: A jump table through zTemp00-01.
  * WAITS: no.
- * Entry: X the object. Exit: C set when the condition has held its count. Nothing is known to reach it.
+ * Entry: X the object. Exit: C (true) set when the condition has held its count. Nothing is known to reach it.
  */
-void TestRevealCondition12EA(void)
+bool TestRevealCondition12EA(uint8_t slot)
 {
-    TestRevealConditionAt(0xADC7, cpu.x);
+    return TestRevealConditionAt(0xADC7, slot);
 }
 
 void abi_TestRevealCondition12EA(void)
 {
-    TestRevealCondition12EA();
+    abi_flag(P_C, TestRevealCondition12EA(cpu.x));
 }
 
 /*
@@ -675,16 +611,17 @@ void abi_TestRevealCondition12EA(void)
  * state restarts the count. (Stage 0C's overlay.)
  * HOW: A compare, INC and a compare.
  * WAITS: no.
- * Entry: X the object. Exit: C the answer; A the state or the count. Nothing is known to reach it.
+ * Entry: X the object. Exit: C (true) the answer; its caller (WaitRevealCondition, through TestRevealCondition) reads
+ * C only. Nothing is known to reach it.
  */
-void RevealWhenPlayerState212EA(void)
+bool RevealWhenPlayerState212EA(uint8_t slot)
 {
-    RevealWhenPlayerState2At(0xADE3, cpu.x);
+    return RevealWhenPlayerState2At(slot);
 }
 
 void abi_RevealWhenPlayerState212EA(void)
 {
-    RevealWhenPlayerState212EA();
+    abi_flag(P_C, RevealWhenPlayerState212EA(cpu.x));
 }
 
 /*
@@ -694,16 +631,17 @@ void abi_RevealWhenPlayerState212EA(void)
  * frame restarts the count. (Stage 0C's overlay.)
  * HOW: A compare, INC and a compare; not yet long enough branches to the CLC and RTS of RevealWhenPlayerState2.
  * WAITS: no.
- * Entry: X the object. Exit: C the answer; A the frame or the count. Nothing is known to reach it.
+ * Entry: X the object. Exit: C (true) the answer; its caller (WaitRevealCondition, through TestRevealCondition) reads
+ * C only. Nothing is known to reach it.
  */
-void RevealWhenPlayerFrame4712EA(void)
+bool RevealWhenPlayerFrame4712EA(uint8_t slot)
 {
-    RevealWhenPlayerFrame47At(0xADFD, cpu.x);
+    return RevealWhenPlayerFrame47At(slot);
 }
 
 void abi_RevealWhenPlayerFrame4712EA(void)
 {
-    RevealWhenPlayerFrame4712EA();
+    abi_flag(P_C, RevealWhenPlayerFrame4712EA(cpu.x));
 }
 
 /*
@@ -713,16 +651,17 @@ void abi_RevealWhenPlayerFrame4712EA(void)
  * state restarts the count. (Stage 0C's overlay.)
  * HOW: A test, INC and a compare; not yet long enough branches to the CLC and RTS of RevealWhenPlayerState2.
  * WAITS: no.
- * Entry: X the object. Exit: C the answer; A the state or the count. Nothing is known to reach it.
+ * Entry: X the object. Exit: C (true) the answer; its caller (WaitRevealCondition, through TestRevealCondition) reads
+ * C only. Nothing is known to reach it.
  */
-void RevealWhenPlayerState012EA(void)
+bool RevealWhenPlayerState012EA(uint8_t slot)
 {
-    RevealWhenPlayerState0At(0xAE15, cpu.x);
+    return RevealWhenPlayerState0At(slot);
 }
 
 void abi_RevealWhenPlayerState012EA(void)
 {
-    RevealWhenPlayerState012EA();
+    abi_flag(P_C, RevealWhenPlayerState012EA(cpu.x));
 }
 
 /*
@@ -732,17 +671,16 @@ void abi_RevealWhenPlayerState012EA(void)
  * state 0. Until then, when that kind is $88, steps the frame list after this routine. (Stage 0C's overlay.)
  * HOW: ApplyVelocityY, DEC, StepObjectFrames.
  * WAITS: no.
- * Entry: X the object. Exit: A, Y and the flags as the last instruction or call left them; X kept. Nothing is known
- * to reach it.
+ * Entry: X the object. Exit: X kept; no caller is known. Nothing is known to reach it.
  */
-void RiseThenBecomeKind12EA(void)
+void RiseThenBecomeKind12EA(uint8_t slot)
 {
-    RiseThenBecomeKindAt(0xAE2B, cpu.x);
+    RiseThenBecomeKindAt(0xAE2B, slot);
 }
 
 void abi_RiseThenBecomeKind12EA(void)
 {
-    RiseThenBecomeKind12EA();
+    RiseThenBecomeKind12EA(cpu.x);
 }
 
 /*
@@ -753,14 +691,14 @@ void abi_RiseThenBecomeKind12EA(void)
  * WAITS: no.
  * Entry: X the object. Exit: as that routine leaves them. Nothing is known to reach it.
  */
-void RunRevealObject161A(void)
+void RunRevealObject161A(uint8_t slot)
 {
-    RunRevealObjectAt(0xAF7C, cpu.x);
+    RunRevealObjectAt(0xAF7C, slot);
 }
 
 void abi_RunRevealObject161A(void)
 {
-    RunRevealObject161A();
+    RunRevealObject161A(cpu.x);
 }
 
 /*
@@ -772,39 +710,37 @@ void abi_RunRevealObject161A(void)
  * HOW: LoadObjectRecord, table reads at eight times the argument from the base just past this routine (the records
  * the argument selects lie further on), ApplyVelocity.
  * WAITS: no.
- * Entry: X the object. Exit: A, Y and the flags as the last read or call left them; X kept. Nothing is known to
- * reach it.
+ * Entry: X the object. Exit: X kept; no caller is known. Nothing is known to reach it.
  */
-void StartRevealObject161A(void)
+void StartRevealObject161A(uint8_t slot)
 {
-    StartRevealObjectAt(0xAF94, cpu.x);
+    StartRevealObjectAt(0xAF94, slot);
 }
 
 void abi_StartRevealObject161A(void)
 {
-    StartRevealObject161A();
+    StartRevealObject161A(cpu.x);
 }
 
 /*
  * @routine 161A:7D1 WaitRevealCondition161A
  * @run 70:AFD1
  * WHAT IT DOES: Clears the invulnerability timer; while a hit of 1 to 4 is taken and TestRevealCondition says so:
- * sets in zField91 the bit numbered by the previous slot's start argument, puts the previous slot at this place,
- * starts rising at $FF.A0 for $30 frames with frame OBJ_WORK_F and counts the state on. The hit is cleared every
- * frame. (Stage 0E's overlay.)
+ * sets in zField91 the bit numbered by the previous slot's start argument, puts this object at the previous slot's
+ * place, starts rising at $FF.A0 for $30 frames with frame OBJ_WORK_F and counts the state on. The hit is cleared
+ * every frame. (Stage 0E's overlay.)
  * HOW: Compares of OBJ_HIT_TAKEN, TestRevealCondition, BitMaskFromIndex, CopyObjectPlace with X and Y swapped.
  * WAITS: no.
- * Entry: X the object. Exit: A, X, Y and the flags as its last instruction or call left them. Nothing is known to
- * reach it.
+ * Entry: X the object. Exit: X kept; no caller is known. Nothing is known to reach it.
  */
-void WaitRevealCondition161A(void)
+void WaitRevealCondition161A(uint8_t slot)
 {
-    WaitRevealConditionAt(0xAFD1, 0xA855);
+    WaitRevealConditionAt(0xAFD1, slot);
 }
 
 void abi_WaitRevealCondition161A(void)
 {
-    WaitRevealCondition161A();
+    WaitRevealCondition161A(cpu.x);
 }
 
 /*
@@ -814,16 +750,16 @@ void abi_WaitRevealCondition161A(void)
  * once its condition has held long enough. (Stage 0E's overlay.)
  * HOW: A jump table through zTemp00-01.
  * WAITS: no.
- * Entry: X the object. Exit: C set when the condition has held its count. Nothing is known to reach it.
+ * Entry: X the object. Exit: C (true) set when the condition has held its count. Nothing is known to reach it.
  */
-void TestRevealCondition161A(void)
+bool TestRevealCondition161A(uint8_t slot)
 {
-    TestRevealConditionAt(0xB010, cpu.x);
+    return TestRevealConditionAt(0xB010, slot);
 }
 
 void abi_TestRevealCondition161A(void)
 {
-    TestRevealCondition161A();
+    abi_flag(P_C, TestRevealCondition161A(cpu.x));
 }
 
 /*
@@ -833,16 +769,17 @@ void abi_TestRevealCondition161A(void)
  * state restarts the count. (Stage 0E's overlay.)
  * HOW: A compare, INC and a compare.
  * WAITS: no.
- * Entry: X the object. Exit: C the answer; A the state or the count. Nothing is known to reach it.
+ * Entry: X the object. Exit: C (true) the answer; its caller (WaitRevealCondition, through TestRevealCondition) reads
+ * C only. Nothing is known to reach it.
  */
-void RevealWhenPlayerState2161A(void)
+bool RevealWhenPlayerState2161A(uint8_t slot)
 {
-    RevealWhenPlayerState2At(0xB02C, cpu.x);
+    return RevealWhenPlayerState2At(slot);
 }
 
 void abi_RevealWhenPlayerState2161A(void)
 {
-    RevealWhenPlayerState2161A();
+    abi_flag(P_C, RevealWhenPlayerState2161A(cpu.x));
 }
 
 /*
@@ -852,16 +789,17 @@ void abi_RevealWhenPlayerState2161A(void)
  * frame restarts the count. (Stage 0E's overlay.)
  * HOW: A compare, INC and a compare; not yet long enough branches to the CLC and RTS of RevealWhenPlayerState2.
  * WAITS: no.
- * Entry: X the object. Exit: C the answer; A the frame or the count. Nothing is known to reach it.
+ * Entry: X the object. Exit: C (true) the answer; its caller (WaitRevealCondition, through TestRevealCondition) reads
+ * C only. Nothing is known to reach it.
  */
-void RevealWhenPlayerFrame47161A(void)
+bool RevealWhenPlayerFrame47161A(uint8_t slot)
 {
-    RevealWhenPlayerFrame47At(0xB046, cpu.x);
+    return RevealWhenPlayerFrame47At(slot);
 }
 
 void abi_RevealWhenPlayerFrame47161A(void)
 {
-    RevealWhenPlayerFrame47161A();
+    abi_flag(P_C, RevealWhenPlayerFrame47161A(cpu.x));
 }
 
 /*
@@ -871,16 +809,17 @@ void abi_RevealWhenPlayerFrame47161A(void)
  * state restarts the count. (Stage 0E's overlay.)
  * HOW: A test, INC and a compare; not yet long enough branches to the CLC and RTS of RevealWhenPlayerState2.
  * WAITS: no.
- * Entry: X the object. Exit: C the answer; A the state or the count. Nothing is known to reach it.
+ * Entry: X the object. Exit: C (true) the answer; its caller (WaitRevealCondition, through TestRevealCondition) reads
+ * C only. Nothing is known to reach it.
  */
-void RevealWhenPlayerState0161A(void)
+bool RevealWhenPlayerState0161A(uint8_t slot)
 {
-    RevealWhenPlayerState0At(0xB05E, cpu.x);
+    return RevealWhenPlayerState0At(slot);
 }
 
 void abi_RevealWhenPlayerState0161A(void)
 {
-    RevealWhenPlayerState0161A();
+    abi_flag(P_C, RevealWhenPlayerState0161A(cpu.x));
 }
 
 /*
@@ -890,17 +829,16 @@ void abi_RevealWhenPlayerState0161A(void)
  * state 0. Until then, when that kind is $88, steps the frame list after this routine. (Stage 0E's overlay.)
  * HOW: ApplyVelocityY, DEC, StepObjectFrames.
  * WAITS: no.
- * Entry: X the object. Exit: A, Y and the flags as the last instruction or call left them; X kept. Nothing is known
- * to reach it.
+ * Entry: X the object. Exit: X kept; no caller is known. Nothing is known to reach it.
  */
-void RiseThenBecomeKind161A(void)
+void RiseThenBecomeKind161A(uint8_t slot)
 {
-    RiseThenBecomeKindAt(0xB074, cpu.x);
+    RiseThenBecomeKindAt(0xB074, slot);
 }
 
 void abi_RiseThenBecomeKind161A(void)
 {
-    RiseThenBecomeKind161A();
+    RiseThenBecomeKind161A(cpu.x);
 }
 
 /*
@@ -911,14 +849,14 @@ void abi_RiseThenBecomeKind161A(void)
  * WAITS: no.
  * Entry: X the object. Exit: as that routine leaves them. Nothing is known to reach it.
  */
-void RunRevealObject025A(void)
+void RunRevealObject025A(uint8_t slot)
 {
-    RunRevealObjectAt(0xAD6C, cpu.x);
+    RunRevealObjectAt(0xAD6C, slot);
 }
 
 void abi_RunRevealObject025A(void)
 {
-    RunRevealObject025A();
+    RunRevealObject025A(cpu.x);
 }
 
 /*
@@ -930,39 +868,37 @@ void abi_RunRevealObject025A(void)
  * HOW: LoadObjectRecord, table reads at eight times the argument from the base just past this routine (the records
  * the argument selects lie further on), ApplyVelocity.
  * WAITS: no.
- * Entry: X the object. Exit: A, Y and the flags as the last read or call left them; X kept. Nothing is known to
- * reach it.
+ * Entry: X the object. Exit: X kept; no caller is known. Nothing is known to reach it.
  */
-void StartRevealObject025A(void)
+void StartRevealObject025A(uint8_t slot)
 {
-    StartRevealObjectAt(0xAD84, cpu.x);
+    StartRevealObjectAt(0xAD84, slot);
 }
 
 void abi_StartRevealObject025A(void)
 {
-    StartRevealObject025A();
+    StartRevealObject025A(cpu.x);
 }
 
 /*
  * @routine 025A:5C9 WaitRevealCondition025A
  * @run 70:ADC9
  * WHAT IT DOES: Clears the invulnerability timer; while a hit of 1 to 4 is taken and TestRevealCondition says so:
- * sets in zField91 the bit numbered by the previous slot's start argument, puts the previous slot at this place,
- * starts rising at $FF.A0 for $30 frames with frame OBJ_WORK_F and counts the state on. The hit is cleared every
- * frame. (Stage 00's overlay.)
+ * sets in zField91 the bit numbered by the previous slot's start argument, puts this object at the previous slot's
+ * place, starts rising at $FF.A0 for $30 frames with frame OBJ_WORK_F and counts the state on. The hit is cleared
+ * every frame. (Stage 00's overlay.)
  * HOW: Compares of OBJ_HIT_TAKEN, TestRevealCondition, BitMaskFromIndex, CopyObjectPlace with X and Y swapped.
  * WAITS: no.
- * Entry: X the object. Exit: A, X, Y and the flags as its last instruction or call left them. Nothing is known to
- * reach it.
+ * Entry: X the object. Exit: X kept; no caller is known. Nothing is known to reach it.
  */
-void WaitRevealCondition025A(void)
+void WaitRevealCondition025A(uint8_t slot)
 {
-    WaitRevealConditionAt(0xADC9, 0xA855);
+    WaitRevealConditionAt(0xADC9, slot);
 }
 
 void abi_WaitRevealCondition025A(void)
 {
-    WaitRevealCondition025A();
+    WaitRevealCondition025A(cpu.x);
 }
 
 /*
@@ -972,16 +908,16 @@ void abi_WaitRevealCondition025A(void)
  * once its condition has held long enough. (Stage 00's overlay.)
  * HOW: A jump table through zTemp00-01.
  * WAITS: no.
- * Entry: X the object. Exit: C set when the condition has held its count. Nothing is known to reach it.
+ * Entry: X the object. Exit: C (true) set when the condition has held its count. Nothing is known to reach it.
  */
-void TestRevealCondition025A(void)
+bool TestRevealCondition025A(uint8_t slot)
 {
-    TestRevealConditionAt(0xAE08, cpu.x);
+    return TestRevealConditionAt(0xAE08, slot);
 }
 
 void abi_TestRevealCondition025A(void)
 {
-    TestRevealCondition025A();
+    abi_flag(P_C, TestRevealCondition025A(cpu.x));
 }
 
 /*
@@ -991,16 +927,17 @@ void abi_TestRevealCondition025A(void)
  * state restarts the count. (Stage 00's overlay.)
  * HOW: A compare, INC and a compare.
  * WAITS: no.
- * Entry: X the object. Exit: C the answer; A the state or the count. Nothing is known to reach it.
+ * Entry: X the object. Exit: C (true) the answer; its caller (WaitRevealCondition, through TestRevealCondition) reads
+ * C only. Nothing is known to reach it.
  */
-void RevealWhenPlayerState2025A(void)
+bool RevealWhenPlayerState2025A(uint8_t slot)
 {
-    RevealWhenPlayerState2At(0xAE24, cpu.x);
+    return RevealWhenPlayerState2At(slot);
 }
 
 void abi_RevealWhenPlayerState2025A(void)
 {
-    RevealWhenPlayerState2025A();
+    abi_flag(P_C, RevealWhenPlayerState2025A(cpu.x));
 }
 
 /*
@@ -1010,16 +947,17 @@ void abi_RevealWhenPlayerState2025A(void)
  * frame restarts the count. (Stage 00's overlay.)
  * HOW: A compare, INC and a compare; not yet long enough branches to the CLC and RTS of RevealWhenPlayerState2.
  * WAITS: no.
- * Entry: X the object. Exit: C the answer; A the frame or the count. Nothing is known to reach it.
+ * Entry: X the object. Exit: C (true) the answer; its caller (WaitRevealCondition, through TestRevealCondition) reads
+ * C only. Nothing is known to reach it.
  */
-void RevealWhenPlayerFrame47025A(void)
+bool RevealWhenPlayerFrame47025A(uint8_t slot)
 {
-    RevealWhenPlayerFrame47At(0xAE3E, cpu.x);
+    return RevealWhenPlayerFrame47At(slot);
 }
 
 void abi_RevealWhenPlayerFrame47025A(void)
 {
-    RevealWhenPlayerFrame47025A();
+    abi_flag(P_C, RevealWhenPlayerFrame47025A(cpu.x));
 }
 
 /*
@@ -1029,16 +967,17 @@ void abi_RevealWhenPlayerFrame47025A(void)
  * state restarts the count. (Stage 00's overlay.)
  * HOW: A test, INC and a compare; not yet long enough branches to the CLC and RTS of RevealWhenPlayerState2.
  * WAITS: no.
- * Entry: X the object. Exit: C the answer; A the state or the count. Nothing is known to reach it.
+ * Entry: X the object. Exit: C (true) the answer; its caller (WaitRevealCondition, through TestRevealCondition) reads
+ * C only. Nothing is known to reach it.
  */
-void RevealWhenPlayerState0025A(void)
+bool RevealWhenPlayerState0025A(uint8_t slot)
 {
-    RevealWhenPlayerState0At(0xAE56, cpu.x);
+    return RevealWhenPlayerState0At(slot);
 }
 
 void abi_RevealWhenPlayerState0025A(void)
 {
-    RevealWhenPlayerState0025A();
+    abi_flag(P_C, RevealWhenPlayerState0025A(cpu.x));
 }
 
 /*
@@ -1048,17 +987,16 @@ void abi_RevealWhenPlayerState0025A(void)
  * state 0. Until then, when that kind is $88, steps the frame list after this routine. (Stage 00's overlay.)
  * HOW: ApplyVelocityY, DEC, StepObjectFrames.
  * WAITS: no.
- * Entry: X the object. Exit: A, Y and the flags as the last instruction or call left them; X kept. Nothing is known
- * to reach it.
+ * Entry: X the object. Exit: X kept; no caller is known. Nothing is known to reach it.
  */
-void RiseThenBecomeKind025A(void)
+void RiseThenBecomeKind025A(uint8_t slot)
 {
-    RiseThenBecomeKindAt(0xAE6C, cpu.x);
+    RiseThenBecomeKindAt(0xAE6C, slot);
 }
 
 void abi_RiseThenBecomeKind025A(void)
 {
-    RiseThenBecomeKind025A();
+    RiseThenBecomeKind025A(cpu.x);
 }
 
 /*
@@ -1070,14 +1008,14 @@ void abi_RiseThenBecomeKind025A(void)
  * WAITS: no.
  * Entry: X the object. Exit: as that routine leaves them. Nothing is known to reach it.
  */
-void RunRevealObject032A(void)
+void RunRevealObject032A(uint8_t slot)
 {
-    RunRevealObjectAt(0xAE3E, cpu.x);
+    RunRevealObjectAt(0xAE3E, slot);
 }
 
 void abi_RunRevealObject032A(void)
 {
-    RunRevealObject032A();
+    RunRevealObject032A(cpu.x);
 }
 
 /*
@@ -1090,39 +1028,37 @@ void abi_RunRevealObject032A(void)
  * HOW: LoadObjectRecord, table reads at eight times the argument from the base just past this routine (the records
  * the argument selects lie further on), ApplyVelocity.
  * WAITS: no.
- * Entry: X the object. Exit: A, Y and the flags as the last read or call left them; X kept. Nothing is known to
- * reach it.
+ * Entry: X the object. Exit: X kept; no caller is known. Nothing is known to reach it.
  */
-void StartRevealObject032A(void)
+void StartRevealObject032A(uint8_t slot)
 {
-    StartRevealObjectAt(0xAE56, cpu.x);
+    StartRevealObjectAt(0xAE56, slot);
 }
 
 void abi_StartRevealObject032A(void)
 {
-    StartRevealObject032A();
+    StartRevealObject032A(cpu.x);
 }
 
 /*
  * @routine 032A:693 WaitRevealCondition032A
  * @run 74:AE93
  * WHAT IT DOES: Clears the invulnerability timer; while a hit of 1 to 4 is taken and TestRevealCondition says so:
- * sets in zField91 the bit numbered by the previous slot's start argument, puts the previous slot at this place,
- * starts rising at $FF.A0 for $30 frames with frame OBJ_WORK_F and counts the state on. The hit is cleared every
- * frame. (A program nothing loads; its bank is that of the loaded copy at 12EA.)
+ * sets in zField91 the bit numbered by the previous slot's start argument, puts this object at the previous slot's
+ * place, starts rising at $FF.A0 for $30 frames with frame OBJ_WORK_F and counts the state on. The hit is cleared
+ * every frame. (A program nothing loads; its bank is that of the loaded copy at 12EA.)
  * HOW: Compares of OBJ_HIT_TAKEN, TestRevealCondition, BitMaskFromIndex, CopyObjectPlace with X and Y swapped.
  * WAITS: no.
- * Entry: X the object. Exit: A, X, Y and the flags as its last instruction or call left them. Nothing is known to
- * reach it.
+ * Entry: X the object. Exit: X kept; no caller is known. Nothing is known to reach it.
  */
-void WaitRevealCondition032A(void)
+void WaitRevealCondition032A(uint8_t slot)
 {
-    WaitRevealConditionAt(0xAE93, 0xA959);
+    WaitRevealConditionAt(0xAE93, slot);
 }
 
 void abi_WaitRevealCondition032A(void)
 {
-    WaitRevealCondition032A();
+    WaitRevealCondition032A(cpu.x);
 }
 
 /*
@@ -1132,16 +1068,16 @@ void abi_WaitRevealCondition032A(void)
  * once its condition has held long enough. (A program nothing loads; its bank is that of the loaded copy at 12EA.)
  * HOW: A jump table through zTemp00-01.
  * WAITS: no.
- * Entry: X the object. Exit: C set when the condition has held its count. Nothing is known to reach it.
+ * Entry: X the object. Exit: C (true) set when the condition has held its count. Nothing is known to reach it.
  */
-void TestRevealCondition032A(void)
+bool TestRevealCondition032A(uint8_t slot)
 {
-    TestRevealConditionAt(0xAED2, cpu.x);
+    return TestRevealConditionAt(0xAED2, slot);
 }
 
 void abi_TestRevealCondition032A(void)
 {
-    TestRevealCondition032A();
+    abi_flag(P_C, TestRevealCondition032A(cpu.x));
 }
 
 /*
@@ -1151,16 +1087,17 @@ void abi_TestRevealCondition032A(void)
  * state restarts the count. (A program nothing loads; its bank is that of the loaded copy at 12EA.)
  * HOW: A compare, INC and a compare.
  * WAITS: no.
- * Entry: X the object. Exit: C the answer; A the state or the count. Nothing is known to reach it.
+ * Entry: X the object. Exit: C (true) the answer; its caller (WaitRevealCondition, through TestRevealCondition) reads
+ * C only. Nothing is known to reach it.
  */
-void RevealWhenPlayerState2032A(void)
+bool RevealWhenPlayerState2032A(uint8_t slot)
 {
-    RevealWhenPlayerState2At(0xAEEE, cpu.x);
+    return RevealWhenPlayerState2At(slot);
 }
 
 void abi_RevealWhenPlayerState2032A(void)
 {
-    RevealWhenPlayerState2032A();
+    abi_flag(P_C, RevealWhenPlayerState2032A(cpu.x));
 }
 
 /*
@@ -1170,16 +1107,17 @@ void abi_RevealWhenPlayerState2032A(void)
  * frame restarts the count. (A program nothing loads; its bank is that of the loaded copy at 12EA.)
  * HOW: A compare, INC and a compare; not yet long enough branches to the CLC and RTS of RevealWhenPlayerState2.
  * WAITS: no.
- * Entry: X the object. Exit: C the answer; A the frame or the count. Nothing is known to reach it.
+ * Entry: X the object. Exit: C (true) the answer; its caller (WaitRevealCondition, through TestRevealCondition) reads
+ * C only. Nothing is known to reach it.
  */
-void RevealWhenPlayerFrame47032A(void)
+bool RevealWhenPlayerFrame47032A(uint8_t slot)
 {
-    RevealWhenPlayerFrame47At(0xAF08, cpu.x);
+    return RevealWhenPlayerFrame47At(slot);
 }
 
 void abi_RevealWhenPlayerFrame47032A(void)
 {
-    RevealWhenPlayerFrame47032A();
+    abi_flag(P_C, RevealWhenPlayerFrame47032A(cpu.x));
 }
 
 /*
@@ -1189,16 +1127,17 @@ void abi_RevealWhenPlayerFrame47032A(void)
  * state restarts the count. (A program nothing loads; its bank is that of the loaded copy at 12EA.)
  * HOW: A test, INC and a compare; not yet long enough branches to the CLC and RTS of RevealWhenPlayerState2.
  * WAITS: no.
- * Entry: X the object. Exit: C the answer; A the state or the count. Nothing is known to reach it.
+ * Entry: X the object. Exit: C (true) the answer; its caller (WaitRevealCondition, through TestRevealCondition) reads
+ * C only. Nothing is known to reach it.
  */
-void RevealWhenPlayerState0032A(void)
+bool RevealWhenPlayerState0032A(uint8_t slot)
 {
-    RevealWhenPlayerState0At(0xAF20, cpu.x);
+    return RevealWhenPlayerState0At(slot);
 }
 
 void abi_RevealWhenPlayerState0032A(void)
 {
-    RevealWhenPlayerState0032A();
+    abi_flag(P_C, RevealWhenPlayerState0032A(cpu.x));
 }
 
 /*
@@ -1209,17 +1148,16 @@ void abi_RevealWhenPlayerState0032A(void)
  * its bank is that of the loaded copy at 12EA.)
  * HOW: ApplyVelocityY, DEC, StepObjectFrames.
  * WAITS: no.
- * Entry: X the object. Exit: A, Y and the flags as the last instruction or call left them; X kept. Nothing is known
- * to reach it.
+ * Entry: X the object. Exit: X kept; no caller is known. Nothing is known to reach it.
  */
-void RiseThenBecomeKind032A(void)
+void RiseThenBecomeKind032A(uint8_t slot)
 {
-    RiseThenBecomeKindAt(0xAF36, cpu.x);
+    RiseThenBecomeKindAt(0xAF36, slot);
 }
 
 void abi_RiseThenBecomeKind032A(void)
 {
-    RiseThenBecomeKind032A();
+    RiseThenBecomeKind032A(cpu.x);
 }
 
 /*
@@ -1231,14 +1169,14 @@ void abi_RiseThenBecomeKind032A(void)
  * WAITS: no.
  * Entry: X the object. Exit: as that routine leaves them. Nothing is known to reach it.
  */
-void RunRevealObject044A(void)
+void RunRevealObject044A(uint8_t slot)
 {
-    RunRevealObjectAt(0xAE72, cpu.x);
+    RunRevealObjectAt(0xAE72, slot);
 }
 
 void abi_RunRevealObject044A(void)
 {
-    RunRevealObject044A();
+    RunRevealObject044A(cpu.x);
 }
 
 /*
@@ -1251,39 +1189,37 @@ void abi_RunRevealObject044A(void)
  * HOW: LoadObjectRecord, table reads at eight times the argument from the base just past this routine (the records
  * the argument selects lie further on), ApplyVelocity.
  * WAITS: no.
- * Entry: X the object. Exit: A, Y and the flags as the last read or call left them; X kept. Nothing is known to
- * reach it.
+ * Entry: X the object. Exit: X kept; no caller is known. Nothing is known to reach it.
  */
-void StartRevealObject044A(void)
+void StartRevealObject044A(uint8_t slot)
 {
-    StartRevealObjectAt(0xAE8A, cpu.x);
+    StartRevealObjectAt(0xAE8A, slot);
 }
 
 void abi_StartRevealObject044A(void)
 {
-    StartRevealObject044A();
+    StartRevealObject044A(cpu.x);
 }
 
 /*
  * @routine 044A:6C7 WaitRevealCondition044A
  * @run 74:AEC7
  * WHAT IT DOES: Clears the invulnerability timer; while a hit of 1 to 4 is taken and TestRevealCondition says so:
- * sets in zField91 the bit numbered by the previous slot's start argument, puts the previous slot at this place,
- * starts rising at $FF.A0 for $30 frames with frame OBJ_WORK_F and counts the state on. The hit is cleared every
- * frame. (A program nothing loads; its bank is that of the loaded copy at 12EA.)
+ * sets in zField91 the bit numbered by the previous slot's start argument, puts this object at the previous slot's
+ * place, starts rising at $FF.A0 for $30 frames with frame OBJ_WORK_F and counts the state on. The hit is cleared
+ * every frame. (A program nothing loads; its bank is that of the loaded copy at 12EA.)
  * HOW: Compares of OBJ_HIT_TAKEN, TestRevealCondition, BitMaskFromIndex, CopyObjectPlace with X and Y swapped.
  * WAITS: no.
- * Entry: X the object. Exit: A, X, Y and the flags as its last instruction or call left them. Nothing is known to
- * reach it.
+ * Entry: X the object. Exit: X kept; no caller is known. Nothing is known to reach it.
  */
-void WaitRevealCondition044A(void)
+void WaitRevealCondition044A(uint8_t slot)
 {
-    WaitRevealConditionAt(0xAEC7, 0xA959);
+    WaitRevealConditionAt(0xAEC7, slot);
 }
 
 void abi_WaitRevealCondition044A(void)
 {
-    WaitRevealCondition044A();
+    WaitRevealCondition044A(cpu.x);
 }
 
 /*
@@ -1293,16 +1229,16 @@ void abi_WaitRevealCondition044A(void)
  * once its condition has held long enough. (A program nothing loads; its bank is that of the loaded copy at 12EA.)
  * HOW: A jump table through zTemp00-01.
  * WAITS: no.
- * Entry: X the object. Exit: C set when the condition has held its count. Nothing is known to reach it.
+ * Entry: X the object. Exit: C (true) set when the condition has held its count. Nothing is known to reach it.
  */
-void TestRevealCondition044A(void)
+bool TestRevealCondition044A(uint8_t slot)
 {
-    TestRevealConditionAt(0xAF06, cpu.x);
+    return TestRevealConditionAt(0xAF06, slot);
 }
 
 void abi_TestRevealCondition044A(void)
 {
-    TestRevealCondition044A();
+    abi_flag(P_C, TestRevealCondition044A(cpu.x));
 }
 
 /*
@@ -1312,16 +1248,17 @@ void abi_TestRevealCondition044A(void)
  * state restarts the count. (A program nothing loads; its bank is that of the loaded copy at 12EA.)
  * HOW: A compare, INC and a compare.
  * WAITS: no.
- * Entry: X the object. Exit: C the answer; A the state or the count. Nothing is known to reach it.
+ * Entry: X the object. Exit: C (true) the answer; its caller (WaitRevealCondition, through TestRevealCondition) reads
+ * C only. Nothing is known to reach it.
  */
-void RevealWhenPlayerState2044A(void)
+bool RevealWhenPlayerState2044A(uint8_t slot)
 {
-    RevealWhenPlayerState2At(0xAF22, cpu.x);
+    return RevealWhenPlayerState2At(slot);
 }
 
 void abi_RevealWhenPlayerState2044A(void)
 {
-    RevealWhenPlayerState2044A();
+    abi_flag(P_C, RevealWhenPlayerState2044A(cpu.x));
 }
 
 /*
@@ -1331,16 +1268,17 @@ void abi_RevealWhenPlayerState2044A(void)
  * frame restarts the count. (A program nothing loads; its bank is that of the loaded copy at 12EA.)
  * HOW: A compare, INC and a compare; not yet long enough branches to the CLC and RTS of RevealWhenPlayerState2.
  * WAITS: no.
- * Entry: X the object. Exit: C the answer; A the frame or the count. Nothing is known to reach it.
+ * Entry: X the object. Exit: C (true) the answer; its caller (WaitRevealCondition, through TestRevealCondition) reads
+ * C only. Nothing is known to reach it.
  */
-void RevealWhenPlayerFrame47044A(void)
+bool RevealWhenPlayerFrame47044A(uint8_t slot)
 {
-    RevealWhenPlayerFrame47At(0xAF3C, cpu.x);
+    return RevealWhenPlayerFrame47At(slot);
 }
 
 void abi_RevealWhenPlayerFrame47044A(void)
 {
-    RevealWhenPlayerFrame47044A();
+    abi_flag(P_C, RevealWhenPlayerFrame47044A(cpu.x));
 }
 
 /*
@@ -1350,16 +1288,17 @@ void abi_RevealWhenPlayerFrame47044A(void)
  * state restarts the count. (A program nothing loads; its bank is that of the loaded copy at 12EA.)
  * HOW: A test, INC and a compare; not yet long enough branches to the CLC and RTS of RevealWhenPlayerState2.
  * WAITS: no.
- * Entry: X the object. Exit: C the answer; A the state or the count. Nothing is known to reach it.
+ * Entry: X the object. Exit: C (true) the answer; its caller (WaitRevealCondition, through TestRevealCondition) reads
+ * C only. Nothing is known to reach it.
  */
-void RevealWhenPlayerState0044A(void)
+bool RevealWhenPlayerState0044A(uint8_t slot)
 {
-    RevealWhenPlayerState0At(0xAF54, cpu.x);
+    return RevealWhenPlayerState0At(slot);
 }
 
 void abi_RevealWhenPlayerState0044A(void)
 {
-    RevealWhenPlayerState0044A();
+    abi_flag(P_C, RevealWhenPlayerState0044A(cpu.x));
 }
 
 /*
@@ -1370,17 +1309,16 @@ void abi_RevealWhenPlayerState0044A(void)
  * its bank is that of the loaded copy at 12EA.)
  * HOW: ApplyVelocityY, DEC, StepObjectFrames.
  * WAITS: no.
- * Entry: X the object. Exit: A, Y and the flags as the last instruction or call left them; X kept. Nothing is known
- * to reach it.
+ * Entry: X the object. Exit: X kept; no caller is known. Nothing is known to reach it.
  */
-void RiseThenBecomeKind044A(void)
+void RiseThenBecomeKind044A(uint8_t slot)
 {
-    RiseThenBecomeKindAt(0xAF6A, cpu.x);
+    RiseThenBecomeKindAt(0xAF6A, slot);
 }
 
 void abi_RiseThenBecomeKind044A(void)
 {
-    RiseThenBecomeKind044A();
+    RiseThenBecomeKind044A(cpu.x);
 }
 
 /*
@@ -1391,14 +1329,14 @@ void abi_RiseThenBecomeKind044A(void)
  * WAITS: no.
  * Entry: X the object. Exit: as that routine leaves them. Nothing is known to reach it.
  */
-void RunRevealObject051A(void)
+void RunRevealObject051A(uint8_t slot)
 {
-    RunRevealObjectAt(0xAE9F, cpu.x);
+    RunRevealObjectAt(0xAE9F, slot);
 }
 
 void abi_RunRevealObject051A(void)
 {
-    RunRevealObject051A();
+    RunRevealObject051A(cpu.x);
 }
 
 /*
@@ -1410,39 +1348,37 @@ void abi_RunRevealObject051A(void)
  * HOW: LoadObjectRecord, table reads at eight times the argument from the base just past this routine (the records
  * the argument selects lie further on), ApplyVelocity.
  * WAITS: no.
- * Entry: X the object. Exit: A, Y and the flags as the last read or call left them; X kept. Nothing is known to
- * reach it.
+ * Entry: X the object. Exit: X kept; no caller is known. Nothing is known to reach it.
  */
-void StartRevealObject051A(void)
+void StartRevealObject051A(uint8_t slot)
 {
-    StartRevealObjectAt(0xAEB7, cpu.x);
+    StartRevealObjectAt(0xAEB7, slot);
 }
 
 void abi_StartRevealObject051A(void)
 {
-    StartRevealObject051A();
+    StartRevealObject051A(cpu.x);
 }
 
 /*
  * @routine 051A:6F4 WaitRevealCondition051A
  * @run 70:AEF4
  * WHAT IT DOES: Clears the invulnerability timer; while a hit of 1 to 4 is taken and TestRevealCondition says so:
- * sets in zField91 the bit numbered by the previous slot's start argument, puts the previous slot at this place,
- * starts rising at $FF.A0 for $30 frames with frame OBJ_WORK_F and counts the state on. The hit is cleared every
- * frame. (Stage 02's overlay.)
+ * sets in zField91 the bit numbered by the previous slot's start argument, puts this object at the previous slot's
+ * place, starts rising at $FF.A0 for $30 frames with frame OBJ_WORK_F and counts the state on. The hit is cleared
+ * every frame. (Stage 02's overlay.)
  * HOW: Compares of OBJ_HIT_TAKEN, TestRevealCondition, BitMaskFromIndex, CopyObjectPlace with X and Y swapped.
  * WAITS: no.
- * Entry: X the object. Exit: A, X, Y and the flags as its last instruction or call left them. Nothing is known to
- * reach it.
+ * Entry: X the object. Exit: X kept; no caller is known. Nothing is known to reach it.
  */
-void WaitRevealCondition051A(void)
+void WaitRevealCondition051A(uint8_t slot)
 {
-    WaitRevealConditionAt(0xAEF4, 0xA855);
+    WaitRevealConditionAt(0xAEF4, slot);
 }
 
 void abi_WaitRevealCondition051A(void)
 {
-    WaitRevealCondition051A();
+    WaitRevealCondition051A(cpu.x);
 }
 
 /*
@@ -1452,16 +1388,16 @@ void abi_WaitRevealCondition051A(void)
  * once its condition has held long enough. (Stage 02's overlay.)
  * HOW: A jump table through zTemp00-01.
  * WAITS: no.
- * Entry: X the object. Exit: C set when the condition has held its count. Nothing is known to reach it.
+ * Entry: X the object. Exit: C (true) set when the condition has held its count. Nothing is known to reach it.
  */
-void TestRevealCondition051A(void)
+bool TestRevealCondition051A(uint8_t slot)
 {
-    TestRevealConditionAt(0xAF33, cpu.x);
+    return TestRevealConditionAt(0xAF33, slot);
 }
 
 void abi_TestRevealCondition051A(void)
 {
-    TestRevealCondition051A();
+    abi_flag(P_C, TestRevealCondition051A(cpu.x));
 }
 
 /*
@@ -1471,16 +1407,17 @@ void abi_TestRevealCondition051A(void)
  * state restarts the count. (Stage 02's overlay.)
  * HOW: A compare, INC and a compare.
  * WAITS: no.
- * Entry: X the object. Exit: C the answer; A the state or the count. Nothing is known to reach it.
+ * Entry: X the object. Exit: C (true) the answer; its caller (WaitRevealCondition, through TestRevealCondition) reads
+ * C only. Nothing is known to reach it.
  */
-void RevealWhenPlayerState2051A(void)
+bool RevealWhenPlayerState2051A(uint8_t slot)
 {
-    RevealWhenPlayerState2At(0xAF4F, cpu.x);
+    return RevealWhenPlayerState2At(slot);
 }
 
 void abi_RevealWhenPlayerState2051A(void)
 {
-    RevealWhenPlayerState2051A();
+    abi_flag(P_C, RevealWhenPlayerState2051A(cpu.x));
 }
 
 /*
@@ -1490,16 +1427,17 @@ void abi_RevealWhenPlayerState2051A(void)
  * frame restarts the count. (Stage 02's overlay.)
  * HOW: A compare, INC and a compare; not yet long enough branches to the CLC and RTS of RevealWhenPlayerState2.
  * WAITS: no.
- * Entry: X the object. Exit: C the answer; A the frame or the count. Nothing is known to reach it.
+ * Entry: X the object. Exit: C (true) the answer; its caller (WaitRevealCondition, through TestRevealCondition) reads
+ * C only. Nothing is known to reach it.
  */
-void RevealWhenPlayerFrame47051A(void)
+bool RevealWhenPlayerFrame47051A(uint8_t slot)
 {
-    RevealWhenPlayerFrame47At(0xAF69, cpu.x);
+    return RevealWhenPlayerFrame47At(slot);
 }
 
 void abi_RevealWhenPlayerFrame47051A(void)
 {
-    RevealWhenPlayerFrame47051A();
+    abi_flag(P_C, RevealWhenPlayerFrame47051A(cpu.x));
 }
 
 /*
@@ -1509,16 +1447,17 @@ void abi_RevealWhenPlayerFrame47051A(void)
  * state restarts the count. (Stage 02's overlay.)
  * HOW: A test, INC and a compare; not yet long enough branches to the CLC and RTS of RevealWhenPlayerState2.
  * WAITS: no.
- * Entry: X the object. Exit: C the answer; A the state or the count. Nothing is known to reach it.
+ * Entry: X the object. Exit: C (true) the answer; its caller (WaitRevealCondition, through TestRevealCondition) reads
+ * C only. Nothing is known to reach it.
  */
-void RevealWhenPlayerState0051A(void)
+bool RevealWhenPlayerState0051A(uint8_t slot)
 {
-    RevealWhenPlayerState0At(0xAF81, cpu.x);
+    return RevealWhenPlayerState0At(slot);
 }
 
 void abi_RevealWhenPlayerState0051A(void)
 {
-    RevealWhenPlayerState0051A();
+    abi_flag(P_C, RevealWhenPlayerState0051A(cpu.x));
 }
 
 /*
@@ -1528,17 +1467,16 @@ void abi_RevealWhenPlayerState0051A(void)
  * state 0. Until then, when that kind is $88, steps the frame list after this routine. (Stage 02's overlay.)
  * HOW: ApplyVelocityY, DEC, StepObjectFrames.
  * WAITS: no.
- * Entry: X the object. Exit: A, Y and the flags as the last instruction or call left them; X kept. Nothing is known
- * to reach it.
+ * Entry: X the object. Exit: X kept; no caller is known. Nothing is known to reach it.
  */
-void RiseThenBecomeKind051A(void)
+void RiseThenBecomeKind051A(uint8_t slot)
 {
-    RiseThenBecomeKindAt(0xAF97, cpu.x);
+    RiseThenBecomeKindAt(0xAF97, slot);
 }
 
 void abi_RiseThenBecomeKind051A(void)
 {
-    RiseThenBecomeKind051A();
+    RiseThenBecomeKind051A(cpu.x);
 }
 
 /*
@@ -1550,14 +1488,14 @@ void abi_RiseThenBecomeKind051A(void)
  * WAITS: no.
  * Entry: X the object. Exit: as that routine leaves them. Nothing is known to reach it.
  */
-void RunRevealObject05CA(void)
+void RunRevealObject05CA(uint8_t slot)
 {
-    RunRevealObjectAt(0xAD3A, cpu.x);
+    RunRevealObjectAt(0xAD3A, slot);
 }
 
 void abi_RunRevealObject05CA(void)
 {
-    RunRevealObject05CA();
+    RunRevealObject05CA(cpu.x);
 }
 
 /*
@@ -1569,39 +1507,37 @@ void abi_RunRevealObject05CA(void)
  * HOW: LoadObjectRecord, table reads at eight times the argument from the base just past this routine (the records
  * the argument selects lie further on), ApplyVelocity.
  * WAITS: no.
- * Entry: X the object. Exit: A, Y and the flags as the last read or call left them; X kept. Nothing is known to
- * reach it.
+ * Entry: X the object. Exit: X kept; no caller is known. Nothing is known to reach it.
  */
-void StartRevealObject05CA(void)
+void StartRevealObject05CA(uint8_t slot)
 {
-    StartRevealObjectAt(0xAD52, cpu.x);
+    StartRevealObjectAt(0xAD52, slot);
 }
 
 void abi_StartRevealObject05CA(void)
 {
-    StartRevealObject05CA();
+    StartRevealObject05CA(cpu.x);
 }
 
 /*
  * @routine 05CA:58F WaitRevealCondition05CA
  * @run 70:AD8F
  * WHAT IT DOES: Clears the invulnerability timer; while a hit of 1 to 4 is taken and TestRevealCondition says so:
- * sets in zField91 the bit numbered by the previous slot's start argument, puts the previous slot at this place,
- * starts rising at $FF.A0 for $30 frames with frame OBJ_WORK_F and counts the state on. The hit is cleared every
- * frame. (Secret stage 02's overlay.)
+ * sets in zField91 the bit numbered by the previous slot's start argument, puts this object at the previous slot's
+ * place, starts rising at $FF.A0 for $30 frames with frame OBJ_WORK_F and counts the state on. The hit is cleared
+ * every frame. (Secret stage 02's overlay.)
  * HOW: Compares of OBJ_HIT_TAKEN, TestRevealCondition, BitMaskFromIndex, CopyObjectPlace with X and Y swapped.
  * WAITS: no.
- * Entry: X the object. Exit: A, X, Y and the flags as its last instruction or call left them. Nothing is known to
- * reach it.
+ * Entry: X the object. Exit: X kept; no caller is known. Nothing is known to reach it.
  */
-void WaitRevealCondition05CA(void)
+void WaitRevealCondition05CA(uint8_t slot)
 {
-    WaitRevealConditionAt(0xAD8F, 0xA855);
+    WaitRevealConditionAt(0xAD8F, slot);
 }
 
 void abi_WaitRevealCondition05CA(void)
 {
-    WaitRevealCondition05CA();
+    WaitRevealCondition05CA(cpu.x);
 }
 
 /*
@@ -1611,16 +1547,16 @@ void abi_WaitRevealCondition05CA(void)
  * once its condition has held long enough. (Secret stage 02's overlay.)
  * HOW: A jump table through zTemp00-01.
  * WAITS: no.
- * Entry: X the object. Exit: C set when the condition has held its count. Nothing is known to reach it.
+ * Entry: X the object. Exit: C (true) set when the condition has held its count. Nothing is known to reach it.
  */
-void TestRevealCondition05CA(void)
+bool TestRevealCondition05CA(uint8_t slot)
 {
-    TestRevealConditionAt(0xADCE, cpu.x);
+    return TestRevealConditionAt(0xADCE, slot);
 }
 
 void abi_TestRevealCondition05CA(void)
 {
-    TestRevealCondition05CA();
+    abi_flag(P_C, TestRevealCondition05CA(cpu.x));
 }
 
 /*
@@ -1630,16 +1566,17 @@ void abi_TestRevealCondition05CA(void)
  * state restarts the count. (Secret stage 02's overlay.)
  * HOW: A compare, INC and a compare.
  * WAITS: no.
- * Entry: X the object. Exit: C the answer; A the state or the count. Nothing is known to reach it.
+ * Entry: X the object. Exit: C (true) the answer; its caller (WaitRevealCondition, through TestRevealCondition) reads
+ * C only. Nothing is known to reach it.
  */
-void RevealWhenPlayerState205CA(void)
+bool RevealWhenPlayerState205CA(uint8_t slot)
 {
-    RevealWhenPlayerState2At(0xADEA, cpu.x);
+    return RevealWhenPlayerState2At(slot);
 }
 
 void abi_RevealWhenPlayerState205CA(void)
 {
-    RevealWhenPlayerState205CA();
+    abi_flag(P_C, RevealWhenPlayerState205CA(cpu.x));
 }
 
 /*
@@ -1649,16 +1586,17 @@ void abi_RevealWhenPlayerState205CA(void)
  * frame restarts the count. (Secret stage 02's overlay.)
  * HOW: A compare, INC and a compare; not yet long enough branches to the CLC and RTS of RevealWhenPlayerState2.
  * WAITS: no.
- * Entry: X the object. Exit: C the answer; A the frame or the count. Nothing is known to reach it.
+ * Entry: X the object. Exit: C (true) the answer; its caller (WaitRevealCondition, through TestRevealCondition) reads
+ * C only. Nothing is known to reach it.
  */
-void RevealWhenPlayerFrame4705CA(void)
+bool RevealWhenPlayerFrame4705CA(uint8_t slot)
 {
-    RevealWhenPlayerFrame47At(0xAE04, cpu.x);
+    return RevealWhenPlayerFrame47At(slot);
 }
 
 void abi_RevealWhenPlayerFrame4705CA(void)
 {
-    RevealWhenPlayerFrame4705CA();
+    abi_flag(P_C, RevealWhenPlayerFrame4705CA(cpu.x));
 }
 
 /*
@@ -1668,16 +1606,17 @@ void abi_RevealWhenPlayerFrame4705CA(void)
  * state restarts the count. (Secret stage 02's overlay.)
  * HOW: A test, INC and a compare; not yet long enough branches to the CLC and RTS of RevealWhenPlayerState2.
  * WAITS: no.
- * Entry: X the object. Exit: C the answer; A the state or the count. Nothing is known to reach it.
+ * Entry: X the object. Exit: C (true) the answer; its caller (WaitRevealCondition, through TestRevealCondition) reads
+ * C only. Nothing is known to reach it.
  */
-void RevealWhenPlayerState005CA(void)
+bool RevealWhenPlayerState005CA(uint8_t slot)
 {
-    RevealWhenPlayerState0At(0xAE1C, cpu.x);
+    return RevealWhenPlayerState0At(slot);
 }
 
 void abi_RevealWhenPlayerState005CA(void)
 {
-    RevealWhenPlayerState005CA();
+    abi_flag(P_C, RevealWhenPlayerState005CA(cpu.x));
 }
 
 /*
@@ -1687,17 +1626,16 @@ void abi_RevealWhenPlayerState005CA(void)
  * state 0. Until then, when that kind is $88, steps the frame list after this routine. (Secret stage 02's overlay.)
  * HOW: ApplyVelocityY, DEC, StepObjectFrames.
  * WAITS: no.
- * Entry: X the object. Exit: A, Y and the flags as the last instruction or call left them; X kept. Nothing is known
- * to reach it.
+ * Entry: X the object. Exit: X kept; no caller is known. Nothing is known to reach it.
  */
-void RiseThenBecomeKind05CA(void)
+void RiseThenBecomeKind05CA(uint8_t slot)
 {
-    RiseThenBecomeKindAt(0xAE32, cpu.x);
+    RiseThenBecomeKindAt(0xAE32, slot);
 }
 
 void abi_RiseThenBecomeKind05CA(void)
 {
-    RiseThenBecomeKind05CA();
+    RiseThenBecomeKind05CA(cpu.x);
 }
 
 /*
@@ -1709,14 +1647,14 @@ void abi_RiseThenBecomeKind05CA(void)
  * WAITS: no.
  * Entry: X the object. Exit: as that routine leaves them. Nothing is known to reach it.
  */
-void RunRevealObject072A(void)
+void RunRevealObject072A(uint8_t slot)
 {
-    RunRevealObjectAt(0xAD6E, cpu.x);
+    RunRevealObjectAt(0xAD6E, slot);
 }
 
 void abi_RunRevealObject072A(void)
 {
-    RunRevealObject072A();
+    RunRevealObject072A(cpu.x);
 }
 
 /*
@@ -1728,39 +1666,37 @@ void abi_RunRevealObject072A(void)
  * HOW: LoadObjectRecord, table reads at eight times the argument from the base just past this routine (the records
  * the argument selects lie further on), ApplyVelocity.
  * WAITS: no.
- * Entry: X the object. Exit: A, Y and the flags as the last read or call left them; X kept. Nothing is known to
- * reach it.
+ * Entry: X the object. Exit: X kept; no caller is known. Nothing is known to reach it.
  */
-void StartRevealObject072A(void)
+void StartRevealObject072A(uint8_t slot)
 {
-    StartRevealObjectAt(0xAD86, cpu.x);
+    StartRevealObjectAt(0xAD86, slot);
 }
 
 void abi_StartRevealObject072A(void)
 {
-    StartRevealObject072A();
+    StartRevealObject072A(cpu.x);
 }
 
 /*
  * @routine 072A:5C3 WaitRevealCondition072A
  * @run 70:ADC3
  * WHAT IT DOES: Clears the invulnerability timer; while a hit of 1 to 4 is taken and TestRevealCondition says so:
- * sets in zField91 the bit numbered by the previous slot's start argument, puts the previous slot at this place,
- * starts rising at $FF.A0 for $30 frames with frame OBJ_WORK_F and counts the state on. The hit is cleared every
- * frame. (Secret stage 03's overlay.)
+ * sets in zField91 the bit numbered by the previous slot's start argument, puts this object at the previous slot's
+ * place, starts rising at $FF.A0 for $30 frames with frame OBJ_WORK_F and counts the state on. The hit is cleared
+ * every frame. (Secret stage 03's overlay.)
  * HOW: Compares of OBJ_HIT_TAKEN, TestRevealCondition, BitMaskFromIndex, CopyObjectPlace with X and Y swapped.
  * WAITS: no.
- * Entry: X the object. Exit: A, X, Y and the flags as its last instruction or call left them. Nothing is known to
- * reach it.
+ * Entry: X the object. Exit: X kept; no caller is known. Nothing is known to reach it.
  */
-void WaitRevealCondition072A(void)
+void WaitRevealCondition072A(uint8_t slot)
 {
-    WaitRevealConditionAt(0xADC3, 0xA855);
+    WaitRevealConditionAt(0xADC3, slot);
 }
 
 void abi_WaitRevealCondition072A(void)
 {
-    WaitRevealCondition072A();
+    WaitRevealCondition072A(cpu.x);
 }
 
 /*
@@ -1770,16 +1706,16 @@ void abi_WaitRevealCondition072A(void)
  * once its condition has held long enough. (Secret stage 03's overlay.)
  * HOW: A jump table through zTemp00-01.
  * WAITS: no.
- * Entry: X the object. Exit: C set when the condition has held its count. Nothing is known to reach it.
+ * Entry: X the object. Exit: C (true) set when the condition has held its count. Nothing is known to reach it.
  */
-void TestRevealCondition072A(void)
+bool TestRevealCondition072A(uint8_t slot)
 {
-    TestRevealConditionAt(0xAE02, cpu.x);
+    return TestRevealConditionAt(0xAE02, slot);
 }
 
 void abi_TestRevealCondition072A(void)
 {
-    TestRevealCondition072A();
+    abi_flag(P_C, TestRevealCondition072A(cpu.x));
 }
 
 /*
@@ -1789,16 +1725,17 @@ void abi_TestRevealCondition072A(void)
  * state restarts the count. (Secret stage 03's overlay.)
  * HOW: A compare, INC and a compare.
  * WAITS: no.
- * Entry: X the object. Exit: C the answer; A the state or the count. Nothing is known to reach it.
+ * Entry: X the object. Exit: C (true) the answer; its caller (WaitRevealCondition, through TestRevealCondition) reads
+ * C only. Nothing is known to reach it.
  */
-void RevealWhenPlayerState2072A(void)
+bool RevealWhenPlayerState2072A(uint8_t slot)
 {
-    RevealWhenPlayerState2At(0xAE1E, cpu.x);
+    return RevealWhenPlayerState2At(slot);
 }
 
 void abi_RevealWhenPlayerState2072A(void)
 {
-    RevealWhenPlayerState2072A();
+    abi_flag(P_C, RevealWhenPlayerState2072A(cpu.x));
 }
 
 /*
@@ -1808,16 +1745,17 @@ void abi_RevealWhenPlayerState2072A(void)
  * frame restarts the count. (Secret stage 03's overlay.)
  * HOW: A compare, INC and a compare; not yet long enough branches to the CLC and RTS of RevealWhenPlayerState2.
  * WAITS: no.
- * Entry: X the object. Exit: C the answer; A the frame or the count. Nothing is known to reach it.
+ * Entry: X the object. Exit: C (true) the answer; its caller (WaitRevealCondition, through TestRevealCondition) reads
+ * C only. Nothing is known to reach it.
  */
-void RevealWhenPlayerFrame47072A(void)
+bool RevealWhenPlayerFrame47072A(uint8_t slot)
 {
-    RevealWhenPlayerFrame47At(0xAE38, cpu.x);
+    return RevealWhenPlayerFrame47At(slot);
 }
 
 void abi_RevealWhenPlayerFrame47072A(void)
 {
-    RevealWhenPlayerFrame47072A();
+    abi_flag(P_C, RevealWhenPlayerFrame47072A(cpu.x));
 }
 
 /*
@@ -1827,16 +1765,17 @@ void abi_RevealWhenPlayerFrame47072A(void)
  * state restarts the count. (Secret stage 03's overlay.)
  * HOW: A test, INC and a compare; not yet long enough branches to the CLC and RTS of RevealWhenPlayerState2.
  * WAITS: no.
- * Entry: X the object. Exit: C the answer; A the state or the count. Nothing is known to reach it.
+ * Entry: X the object. Exit: C (true) the answer; its caller (WaitRevealCondition, through TestRevealCondition) reads
+ * C only. Nothing is known to reach it.
  */
-void RevealWhenPlayerState0072A(void)
+bool RevealWhenPlayerState0072A(uint8_t slot)
 {
-    RevealWhenPlayerState0At(0xAE50, cpu.x);
+    return RevealWhenPlayerState0At(slot);
 }
 
 void abi_RevealWhenPlayerState0072A(void)
 {
-    RevealWhenPlayerState0072A();
+    abi_flag(P_C, RevealWhenPlayerState0072A(cpu.x));
 }
 
 /*
@@ -1846,17 +1785,16 @@ void abi_RevealWhenPlayerState0072A(void)
  * state 0. Until then, when that kind is $88, steps the frame list after this routine. (Secret stage 03's overlay.)
  * HOW: ApplyVelocityY, DEC, StepObjectFrames.
  * WAITS: no.
- * Entry: X the object. Exit: A, Y and the flags as the last instruction or call left them; X kept. Nothing is known
- * to reach it.
+ * Entry: X the object. Exit: X kept; no caller is known. Nothing is known to reach it.
  */
-void RiseThenBecomeKind072A(void)
+void RiseThenBecomeKind072A(uint8_t slot)
 {
-    RiseThenBecomeKindAt(0xAE66, cpu.x);
+    RiseThenBecomeKindAt(0xAE66, slot);
 }
 
 void abi_RiseThenBecomeKind072A(void)
 {
-    RiseThenBecomeKind072A();
+    RiseThenBecomeKind072A(cpu.x);
 }
 
 /*
@@ -1868,14 +1806,14 @@ void abi_RiseThenBecomeKind072A(void)
  * WAITS: no.
  * Entry: X the object. Exit: as that routine leaves them. Nothing is known to reach it.
  */
-void RunRevealObject088C(void)
+void RunRevealObject088C(uint8_t slot)
 {
-    RunRevealObjectAt(0xBEA5, cpu.x);
+    RunRevealObjectAt(0xBEA5, slot);
 }
 
 void abi_RunRevealObject088C(void)
 {
-    RunRevealObject088C();
+    RunRevealObject088C(cpu.x);
 }
 
 /*
@@ -1887,39 +1825,37 @@ void abi_RunRevealObject088C(void)
  * HOW: LoadObjectRecord, table reads at eight times the argument from the base just past this routine (the records
  * the argument selects lie further on), ApplyVelocity.
  * WAITS: no.
- * Entry: X the object. Exit: A, Y and the flags as the last read or call left them; X kept. Nothing is known to
- * reach it.
+ * Entry: X the object. Exit: X kept; no caller is known. Nothing is known to reach it.
  */
-void StartRevealObject088C(void)
+void StartRevealObject088C(uint8_t slot)
 {
-    StartRevealObjectAt(0xBEBD, cpu.x);
+    StartRevealObjectAt(0xBEBD, slot);
 }
 
 void abi_StartRevealObject088C(void)
 {
-    StartRevealObject088C();
+    StartRevealObject088C(cpu.x);
 }
 
 /*
  * @routine 088C:6FA WaitRevealCondition088C
  * @run 70:BEFA
  * WHAT IT DOES: Clears the invulnerability timer; while a hit of 1 to 4 is taken and TestRevealCondition says so:
- * sets in zField91 the bit numbered by the previous slot's start argument, puts the previous slot at this place,
- * starts rising at $FF.A0 for $30 frames with frame OBJ_WORK_F and counts the state on. The hit is cleared every
- * frame. (Secret stage 04's overlay.)
+ * sets in zField91 the bit numbered by the previous slot's start argument, puts this object at the previous slot's
+ * place, starts rising at $FF.A0 for $30 frames with frame OBJ_WORK_F and counts the state on. The hit is cleared
+ * every frame. (Secret stage 04's overlay.)
  * HOW: Compares of OBJ_HIT_TAKEN, TestRevealCondition, BitMaskFromIndex, CopyObjectPlace with X and Y swapped.
  * WAITS: no.
- * Entry: X the object. Exit: A, X, Y and the flags as its last instruction or call left them. Nothing is known to
- * reach it.
+ * Entry: X the object. Exit: X kept; no caller is known. Nothing is known to reach it.
  */
-void WaitRevealCondition088C(void)
+void WaitRevealCondition088C(uint8_t slot)
 {
-    WaitRevealConditionAt(0xBEFA, 0xA855);
+    WaitRevealConditionAt(0xBEFA, slot);
 }
 
 void abi_WaitRevealCondition088C(void)
 {
-    WaitRevealCondition088C();
+    WaitRevealCondition088C(cpu.x);
 }
 
 /*
@@ -1929,16 +1865,16 @@ void abi_WaitRevealCondition088C(void)
  * once its condition has held long enough. (Secret stage 04's overlay.)
  * HOW: A jump table through zTemp00-01.
  * WAITS: no.
- * Entry: X the object. Exit: C set when the condition has held its count. Nothing is known to reach it.
+ * Entry: X the object. Exit: C (true) set when the condition has held its count. Nothing is known to reach it.
  */
-void TestRevealCondition088C(void)
+bool TestRevealCondition088C(uint8_t slot)
 {
-    TestRevealConditionAt(0xBF39, cpu.x);
+    return TestRevealConditionAt(0xBF39, slot);
 }
 
 void abi_TestRevealCondition088C(void)
 {
-    TestRevealCondition088C();
+    abi_flag(P_C, TestRevealCondition088C(cpu.x));
 }
 
 /*
@@ -1948,16 +1884,17 @@ void abi_TestRevealCondition088C(void)
  * state restarts the count. (Secret stage 04's overlay.)
  * HOW: A compare, INC and a compare.
  * WAITS: no.
- * Entry: X the object. Exit: C the answer; A the state or the count. Nothing is known to reach it.
+ * Entry: X the object. Exit: C (true) the answer; its caller (WaitRevealCondition, through TestRevealCondition) reads
+ * C only. Nothing is known to reach it.
  */
-void RevealWhenPlayerState2088C(void)
+bool RevealWhenPlayerState2088C(uint8_t slot)
 {
-    RevealWhenPlayerState2At(0xBF55, cpu.x);
+    return RevealWhenPlayerState2At(slot);
 }
 
 void abi_RevealWhenPlayerState2088C(void)
 {
-    RevealWhenPlayerState2088C();
+    abi_flag(P_C, RevealWhenPlayerState2088C(cpu.x));
 }
 
 /*
@@ -1967,16 +1904,17 @@ void abi_RevealWhenPlayerState2088C(void)
  * frame restarts the count. (Secret stage 04's overlay.)
  * HOW: A compare, INC and a compare; not yet long enough branches to the CLC and RTS of RevealWhenPlayerState2.
  * WAITS: no.
- * Entry: X the object. Exit: C the answer; A the frame or the count. Nothing is known to reach it.
+ * Entry: X the object. Exit: C (true) the answer; its caller (WaitRevealCondition, through TestRevealCondition) reads
+ * C only. Nothing is known to reach it.
  */
-void RevealWhenPlayerFrame47088C(void)
+bool RevealWhenPlayerFrame47088C(uint8_t slot)
 {
-    RevealWhenPlayerFrame47At(0xBF6F, cpu.x);
+    return RevealWhenPlayerFrame47At(slot);
 }
 
 void abi_RevealWhenPlayerFrame47088C(void)
 {
-    RevealWhenPlayerFrame47088C();
+    abi_flag(P_C, RevealWhenPlayerFrame47088C(cpu.x));
 }
 
 /*
@@ -1986,16 +1924,17 @@ void abi_RevealWhenPlayerFrame47088C(void)
  * state restarts the count. (Secret stage 04's overlay.)
  * HOW: A test, INC and a compare; not yet long enough branches to the CLC and RTS of RevealWhenPlayerState2.
  * WAITS: no.
- * Entry: X the object. Exit: C the answer; A the state or the count. Nothing is known to reach it.
+ * Entry: X the object. Exit: C (true) the answer; its caller (WaitRevealCondition, through TestRevealCondition) reads
+ * C only. Nothing is known to reach it.
  */
-void RevealWhenPlayerState0088C(void)
+bool RevealWhenPlayerState0088C(uint8_t slot)
 {
-    RevealWhenPlayerState0At(0xBF87, cpu.x);
+    return RevealWhenPlayerState0At(slot);
 }
 
 void abi_RevealWhenPlayerState0088C(void)
 {
-    RevealWhenPlayerState0088C();
+    abi_flag(P_C, RevealWhenPlayerState0088C(cpu.x));
 }
 
 /*
@@ -2005,17 +1944,16 @@ void abi_RevealWhenPlayerState0088C(void)
  * state 0. Until then, when that kind is $88, steps the frame list after this routine. (Secret stage 04's overlay.)
  * HOW: ApplyVelocityY, DEC, StepObjectFrames.
  * WAITS: no.
- * Entry: X the object. Exit: A, Y and the flags as the last instruction or call left them; X kept. Nothing is known
- * to reach it.
+ * Entry: X the object. Exit: X kept; no caller is known. Nothing is known to reach it.
  */
-void RiseThenBecomeKind088C(void)
+void RiseThenBecomeKind088C(uint8_t slot)
 {
-    RiseThenBecomeKindAt(0xBF9D, cpu.x);
+    RiseThenBecomeKindAt(0xBF9D, slot);
 }
 
 void abi_RiseThenBecomeKind088C(void)
 {
-    RiseThenBecomeKind088C();
+    RiseThenBecomeKind088C(cpu.x);
 }
 
 /*
@@ -2026,14 +1964,14 @@ void abi_RiseThenBecomeKind088C(void)
  * WAITS: no.
  * Entry: X the object. Exit: as that routine leaves them. Nothing is known to reach it.
  */
-void RunRevealObject0BFA(void)
+void RunRevealObject0BFA(uint8_t slot)
 {
-    RunRevealObjectAt(0xAF10, cpu.x);
+    RunRevealObjectAt(0xAF10, slot);
 }
 
 void abi_RunRevealObject0BFA(void)
 {
-    RunRevealObject0BFA();
+    RunRevealObject0BFA(cpu.x);
 }
 
 /*
@@ -2045,39 +1983,37 @@ void abi_RunRevealObject0BFA(void)
  * HOW: LoadObjectRecord, table reads at eight times the argument from the base just past this routine (the records
  * the argument selects lie further on), ApplyVelocity.
  * WAITS: no.
- * Entry: X the object. Exit: A, Y and the flags as the last read or call left them; X kept. Nothing is known to
- * reach it.
+ * Entry: X the object. Exit: X kept; no caller is known. Nothing is known to reach it.
  */
-void StartRevealObject0BFA(void)
+void StartRevealObject0BFA(uint8_t slot)
 {
-    StartRevealObjectAt(0xAF28, cpu.x);
+    StartRevealObjectAt(0xAF28, slot);
 }
 
 void abi_StartRevealObject0BFA(void)
 {
-    StartRevealObject0BFA();
+    StartRevealObject0BFA(cpu.x);
 }
 
 /*
  * @routine 0BFA:765 WaitRevealCondition0BFA
  * @run 70:AF65
  * WHAT IT DOES: Clears the invulnerability timer; while a hit of 1 to 4 is taken and TestRevealCondition says so:
- * sets in zField91 the bit numbered by the previous slot's start argument, puts the previous slot at this place,
- * starts rising at $FF.A0 for $30 frames with frame OBJ_WORK_F and counts the state on. The hit is cleared every
- * frame. (Stage 07's overlay.)
+ * sets in zField91 the bit numbered by the previous slot's start argument, puts this object at the previous slot's
+ * place, starts rising at $FF.A0 for $30 frames with frame OBJ_WORK_F and counts the state on. The hit is cleared
+ * every frame. (Stage 07's overlay.)
  * HOW: Compares of OBJ_HIT_TAKEN, TestRevealCondition, BitMaskFromIndex, CopyObjectPlace with X and Y swapped.
  * WAITS: no.
- * Entry: X the object. Exit: A, X, Y and the flags as its last instruction or call left them. Nothing is known to
- * reach it.
+ * Entry: X the object. Exit: X kept; no caller is known. Nothing is known to reach it.
  */
-void WaitRevealCondition0BFA(void)
+void WaitRevealCondition0BFA(uint8_t slot)
 {
-    WaitRevealConditionAt(0xAF65, 0xA855);
+    WaitRevealConditionAt(0xAF65, slot);
 }
 
 void abi_WaitRevealCondition0BFA(void)
 {
-    WaitRevealCondition0BFA();
+    WaitRevealCondition0BFA(cpu.x);
 }
 
 /*
@@ -2087,16 +2023,16 @@ void abi_WaitRevealCondition0BFA(void)
  * once its condition has held long enough. (Stage 07's overlay.)
  * HOW: A jump table through zTemp00-01.
  * WAITS: no.
- * Entry: X the object. Exit: C set when the condition has held its count. Nothing is known to reach it.
+ * Entry: X the object. Exit: C (true) set when the condition has held its count. Nothing is known to reach it.
  */
-void TestRevealCondition0BFA(void)
+bool TestRevealCondition0BFA(uint8_t slot)
 {
-    TestRevealConditionAt(0xAFA4, cpu.x);
+    return TestRevealConditionAt(0xAFA4, slot);
 }
 
 void abi_TestRevealCondition0BFA(void)
 {
-    TestRevealCondition0BFA();
+    abi_flag(P_C, TestRevealCondition0BFA(cpu.x));
 }
 
 /*
@@ -2106,16 +2042,17 @@ void abi_TestRevealCondition0BFA(void)
  * state restarts the count. (Stage 07's overlay.)
  * HOW: A compare, INC and a compare.
  * WAITS: no.
- * Entry: X the object. Exit: C the answer; A the state or the count. Nothing is known to reach it.
+ * Entry: X the object. Exit: C (true) the answer; its caller (WaitRevealCondition, through TestRevealCondition) reads
+ * C only. Nothing is known to reach it.
  */
-void RevealWhenPlayerState20BFA(void)
+bool RevealWhenPlayerState20BFA(uint8_t slot)
 {
-    RevealWhenPlayerState2At(0xAFC0, cpu.x);
+    return RevealWhenPlayerState2At(slot);
 }
 
 void abi_RevealWhenPlayerState20BFA(void)
 {
-    RevealWhenPlayerState20BFA();
+    abi_flag(P_C, RevealWhenPlayerState20BFA(cpu.x));
 }
 
 /*
@@ -2125,16 +2062,17 @@ void abi_RevealWhenPlayerState20BFA(void)
  * frame restarts the count. (Stage 07's overlay.)
  * HOW: A compare, INC and a compare; not yet long enough branches to the CLC and RTS of RevealWhenPlayerState2.
  * WAITS: no.
- * Entry: X the object. Exit: C the answer; A the frame or the count. Nothing is known to reach it.
+ * Entry: X the object. Exit: C (true) the answer; its caller (WaitRevealCondition, through TestRevealCondition) reads
+ * C only. Nothing is known to reach it.
  */
-void RevealWhenPlayerFrame470BFA(void)
+bool RevealWhenPlayerFrame470BFA(uint8_t slot)
 {
-    RevealWhenPlayerFrame47At(0xAFDA, cpu.x);
+    return RevealWhenPlayerFrame47At(slot);
 }
 
 void abi_RevealWhenPlayerFrame470BFA(void)
 {
-    RevealWhenPlayerFrame470BFA();
+    abi_flag(P_C, RevealWhenPlayerFrame470BFA(cpu.x));
 }
 
 /*
@@ -2145,16 +2083,17 @@ void abi_RevealWhenPlayerFrame470BFA(void)
  * HOW: A test, INC and a compare; not yet long enough branches to the CLC and RTS of RevealWhenPlayerState2. Its
  * last SEC and RTS are ReturnCarrySet0BFB, which it runs into.
  * WAITS: no.
- * Entry: X the object. Exit: C the answer; A the state or the count. Nothing is known to reach it.
+ * Entry: X the object. Exit: C (true) the answer; its caller (WaitRevealCondition, through TestRevealCondition) reads
+ * C only. Nothing is known to reach it.
  */
-void RevealWhenPlayerState00BFA(void)
+bool RevealWhenPlayerState00BFA(uint8_t slot)
 {
-    RevealWhenPlayerState0At(0xAFF2, cpu.x);
+    return RevealWhenPlayerState0At(slot);
 }
 
 void abi_RevealWhenPlayerState00BFA(void)
 {
-    RevealWhenPlayerState00BFA();
+    abi_flag(P_C, RevealWhenPlayerState00BFA(cpu.x));
 }
 
 /*
@@ -2164,17 +2103,16 @@ void abi_RevealWhenPlayerState00BFA(void)
  * state 0. Until then, when that kind is $88, steps the frame list after this routine. (Stage 07's overlay.)
  * HOW: ApplyVelocityY, DEC, StepObjectFrames.
  * WAITS: no.
- * Entry: X the object. Exit: A, Y and the flags as the last instruction or call left them; X kept. Nothing is known
- * to reach it.
+ * Entry: X the object. Exit: X kept; no caller is known. Nothing is known to reach it.
  */
-void RiseThenBecomeKind0BFA(void)
+void RiseThenBecomeKind0BFA(uint8_t slot)
 {
-    RiseThenBecomeKindAt(0xB008, cpu.x);
+    RiseThenBecomeKindAt(0xB008, slot);
 }
 
 void abi_RiseThenBecomeKind0BFA(void)
 {
-    RiseThenBecomeKind0BFA();
+    RiseThenBecomeKind0BFA(cpu.x);
 }
 
 /*
@@ -2186,14 +2124,14 @@ void abi_RiseThenBecomeKind0BFA(void)
  * WAITS: no.
  * Entry: X the object. Exit: as that routine leaves them. Nothing is known to reach it.
  */
-void RunRevealObject0CAA(void)
+void RunRevealObject0CAA(uint8_t slot)
 {
-    RunRevealObjectAt(0xAD76, cpu.x);
+    RunRevealObjectAt(0xAD76, slot);
 }
 
 void abi_RunRevealObject0CAA(void)
 {
-    RunRevealObject0CAA();
+    RunRevealObject0CAA(cpu.x);
 }
 
 /*
@@ -2205,39 +2143,37 @@ void abi_RunRevealObject0CAA(void)
  * HOW: LoadObjectRecord, table reads at eight times the argument from the base just past this routine (the records
  * the argument selects lie further on), ApplyVelocity.
  * WAITS: no.
- * Entry: X the object. Exit: A, Y and the flags as the last read or call left them; X kept. Nothing is known to
- * reach it.
+ * Entry: X the object. Exit: X kept; no caller is known. Nothing is known to reach it.
  */
-void StartRevealObject0CAA(void)
+void StartRevealObject0CAA(uint8_t slot)
 {
-    StartRevealObjectAt(0xAD8E, cpu.x);
+    StartRevealObjectAt(0xAD8E, slot);
 }
 
 void abi_StartRevealObject0CAA(void)
 {
-    StartRevealObject0CAA();
+    StartRevealObject0CAA(cpu.x);
 }
 
 /*
  * @routine 0CAA:5CB WaitRevealCondition0CAA
  * @run 70:ADCB
  * WHAT IT DOES: Clears the invulnerability timer; while a hit of 1 to 4 is taken and TestRevealCondition says so:
- * sets in zField91 the bit numbered by the previous slot's start argument, puts the previous slot at this place,
- * starts rising at $FF.A0 for $30 frames with frame OBJ_WORK_F and counts the state on. The hit is cleared every
- * frame. (Secret stage 07's overlay.)
+ * sets in zField91 the bit numbered by the previous slot's start argument, puts this object at the previous slot's
+ * place, starts rising at $FF.A0 for $30 frames with frame OBJ_WORK_F and counts the state on. The hit is cleared
+ * every frame. (Secret stage 07's overlay.)
  * HOW: Compares of OBJ_HIT_TAKEN, TestRevealCondition, BitMaskFromIndex, CopyObjectPlace with X and Y swapped.
  * WAITS: no.
- * Entry: X the object. Exit: A, X, Y and the flags as its last instruction or call left them. Nothing is known to
- * reach it.
+ * Entry: X the object. Exit: X kept; no caller is known. Nothing is known to reach it.
  */
-void WaitRevealCondition0CAA(void)
+void WaitRevealCondition0CAA(uint8_t slot)
 {
-    WaitRevealConditionAt(0xADCB, 0xA855);
+    WaitRevealConditionAt(0xADCB, slot);
 }
 
 void abi_WaitRevealCondition0CAA(void)
 {
-    WaitRevealCondition0CAA();
+    WaitRevealCondition0CAA(cpu.x);
 }
 
 /*
@@ -2247,16 +2183,16 @@ void abi_WaitRevealCondition0CAA(void)
  * once its condition has held long enough. (Secret stage 07's overlay.)
  * HOW: A jump table through zTemp00-01.
  * WAITS: no.
- * Entry: X the object. Exit: C set when the condition has held its count. Nothing is known to reach it.
+ * Entry: X the object. Exit: C (true) set when the condition has held its count. Nothing is known to reach it.
  */
-void TestRevealCondition0CAA(void)
+bool TestRevealCondition0CAA(uint8_t slot)
 {
-    TestRevealConditionAt(0xAE0A, cpu.x);
+    return TestRevealConditionAt(0xAE0A, slot);
 }
 
 void abi_TestRevealCondition0CAA(void)
 {
-    TestRevealCondition0CAA();
+    abi_flag(P_C, TestRevealCondition0CAA(cpu.x));
 }
 
 /*
@@ -2266,16 +2202,17 @@ void abi_TestRevealCondition0CAA(void)
  * state restarts the count. (Secret stage 07's overlay.)
  * HOW: A compare, INC and a compare.
  * WAITS: no.
- * Entry: X the object. Exit: C the answer; A the state or the count. Nothing is known to reach it.
+ * Entry: X the object. Exit: C (true) the answer; its caller (WaitRevealCondition, through TestRevealCondition) reads
+ * C only. Nothing is known to reach it.
  */
-void RevealWhenPlayerState20CAA(void)
+bool RevealWhenPlayerState20CAA(uint8_t slot)
 {
-    RevealWhenPlayerState2At(0xAE26, cpu.x);
+    return RevealWhenPlayerState2At(slot);
 }
 
 void abi_RevealWhenPlayerState20CAA(void)
 {
-    RevealWhenPlayerState20CAA();
+    abi_flag(P_C, RevealWhenPlayerState20CAA(cpu.x));
 }
 
 /*
@@ -2285,16 +2222,17 @@ void abi_RevealWhenPlayerState20CAA(void)
  * frame restarts the count. (Secret stage 07's overlay.)
  * HOW: A compare, INC and a compare; not yet long enough branches to the CLC and RTS of RevealWhenPlayerState2.
  * WAITS: no.
- * Entry: X the object. Exit: C the answer; A the frame or the count. Nothing is known to reach it.
+ * Entry: X the object. Exit: C (true) the answer; its caller (WaitRevealCondition, through TestRevealCondition) reads
+ * C only. Nothing is known to reach it.
  */
-void RevealWhenPlayerFrame470CAA(void)
+bool RevealWhenPlayerFrame470CAA(uint8_t slot)
 {
-    RevealWhenPlayerFrame47At(0xAE40, cpu.x);
+    return RevealWhenPlayerFrame47At(slot);
 }
 
 void abi_RevealWhenPlayerFrame470CAA(void)
 {
-    RevealWhenPlayerFrame470CAA();
+    abi_flag(P_C, RevealWhenPlayerFrame470CAA(cpu.x));
 }
 
 /*
@@ -2304,16 +2242,17 @@ void abi_RevealWhenPlayerFrame470CAA(void)
  * state restarts the count. (Secret stage 07's overlay.)
  * HOW: A test, INC and a compare; not yet long enough branches to the CLC and RTS of RevealWhenPlayerState2.
  * WAITS: no.
- * Entry: X the object. Exit: C the answer; A the state or the count. Nothing is known to reach it.
+ * Entry: X the object. Exit: C (true) the answer; its caller (WaitRevealCondition, through TestRevealCondition) reads
+ * C only. Nothing is known to reach it.
  */
-void RevealWhenPlayerState00CAA(void)
+bool RevealWhenPlayerState00CAA(uint8_t slot)
 {
-    RevealWhenPlayerState0At(0xAE58, cpu.x);
+    return RevealWhenPlayerState0At(slot);
 }
 
 void abi_RevealWhenPlayerState00CAA(void)
 {
-    RevealWhenPlayerState00CAA();
+    abi_flag(P_C, RevealWhenPlayerState00CAA(cpu.x));
 }
 
 /*
@@ -2323,17 +2262,16 @@ void abi_RevealWhenPlayerState00CAA(void)
  * state 0. Until then, when that kind is $88, steps the frame list after this routine. (Secret stage 07's overlay.)
  * HOW: ApplyVelocityY, DEC, StepObjectFrames.
  * WAITS: no.
- * Entry: X the object. Exit: A, Y and the flags as the last instruction or call left them; X kept. Nothing is known
- * to reach it.
+ * Entry: X the object. Exit: X kept; no caller is known. Nothing is known to reach it.
  */
-void RiseThenBecomeKind0CAA(void)
+void RiseThenBecomeKind0CAA(uint8_t slot)
 {
-    RiseThenBecomeKindAt(0xAE6E, cpu.x);
+    RiseThenBecomeKindAt(0xAE6E, slot);
 }
 
 void abi_RiseThenBecomeKind0CAA(void)
 {
-    RiseThenBecomeKind0CAA();
+    RiseThenBecomeKind0CAA(cpu.x);
 }
 
 /*
@@ -2345,14 +2283,14 @@ void abi_RiseThenBecomeKind0CAA(void)
  * WAITS: no.
  * Entry: X the object. Exit: as that routine leaves them. Nothing is known to reach it.
  */
-void RunRevealObject0F6A(void)
+void RunRevealObject0F6A(uint8_t slot)
 {
-    RunRevealObjectAt(0xAC96, cpu.x);
+    RunRevealObjectAt(0xAC96, slot);
 }
 
 void abi_RunRevealObject0F6A(void)
 {
-    RunRevealObject0F6A();
+    RunRevealObject0F6A(cpu.x);
 }
 
 /*
@@ -2364,39 +2302,37 @@ void abi_RunRevealObject0F6A(void)
  * HOW: LoadObjectRecord, table reads at eight times the argument from the base just past this routine (the records
  * the argument selects lie further on), ApplyVelocity.
  * WAITS: no.
- * Entry: X the object. Exit: A, Y and the flags as the last read or call left them; X kept. Nothing is known to
- * reach it.
+ * Entry: X the object. Exit: X kept; no caller is known. Nothing is known to reach it.
  */
-void StartRevealObject0F6A(void)
+void StartRevealObject0F6A(uint8_t slot)
 {
-    StartRevealObjectAt(0xACAE, cpu.x);
+    StartRevealObjectAt(0xACAE, slot);
 }
 
 void abi_StartRevealObject0F6A(void)
 {
-    StartRevealObject0F6A();
+    StartRevealObject0F6A(cpu.x);
 }
 
 /*
  * @routine 0F6A:4EB WaitRevealCondition0F6A
  * @run 70:ACEB
  * WHAT IT DOES: Clears the invulnerability timer; while a hit of 1 to 4 is taken and TestRevealCondition says so:
- * sets in zField91 the bit numbered by the previous slot's start argument, puts the previous slot at this place,
- * starts rising at $FF.A0 for $30 frames with frame OBJ_WORK_F and counts the state on. The hit is cleared every
- * frame. (Secret stage 09's overlay.)
+ * sets in zField91 the bit numbered by the previous slot's start argument, puts this object at the previous slot's
+ * place, starts rising at $FF.A0 for $30 frames with frame OBJ_WORK_F and counts the state on. The hit is cleared
+ * every frame. (Secret stage 09's overlay.)
  * HOW: Compares of OBJ_HIT_TAKEN, TestRevealCondition, BitMaskFromIndex, CopyObjectPlace with X and Y swapped.
  * WAITS: no.
- * Entry: X the object. Exit: A, X, Y and the flags as its last instruction or call left them. Nothing is known to
- * reach it.
+ * Entry: X the object. Exit: X kept; no caller is known. Nothing is known to reach it.
  */
-void WaitRevealCondition0F6A(void)
+void WaitRevealCondition0F6A(uint8_t slot)
 {
-    WaitRevealConditionAt(0xACEB, 0xA855);
+    WaitRevealConditionAt(0xACEB, slot);
 }
 
 void abi_WaitRevealCondition0F6A(void)
 {
-    WaitRevealCondition0F6A();
+    WaitRevealCondition0F6A(cpu.x);
 }
 
 /*
@@ -2406,16 +2342,16 @@ void abi_WaitRevealCondition0F6A(void)
  * once its condition has held long enough. (Secret stage 09's overlay.)
  * HOW: A jump table through zTemp00-01.
  * WAITS: no.
- * Entry: X the object. Exit: C set when the condition has held its count. Nothing is known to reach it.
+ * Entry: X the object. Exit: C (true) set when the condition has held its count. Nothing is known to reach it.
  */
-void TestRevealCondition0F6A(void)
+bool TestRevealCondition0F6A(uint8_t slot)
 {
-    TestRevealConditionAt(0xAD2A, cpu.x);
+    return TestRevealConditionAt(0xAD2A, slot);
 }
 
 void abi_TestRevealCondition0F6A(void)
 {
-    TestRevealCondition0F6A();
+    abi_flag(P_C, TestRevealCondition0F6A(cpu.x));
 }
 
 /*
@@ -2425,16 +2361,17 @@ void abi_TestRevealCondition0F6A(void)
  * state restarts the count. (Secret stage 09's overlay.)
  * HOW: A compare, INC and a compare.
  * WAITS: no.
- * Entry: X the object. Exit: C the answer; A the state or the count. Nothing is known to reach it.
+ * Entry: X the object. Exit: C (true) the answer; its caller (WaitRevealCondition, through TestRevealCondition) reads
+ * C only. Nothing is known to reach it.
  */
-void RevealWhenPlayerState20F6A(void)
+bool RevealWhenPlayerState20F6A(uint8_t slot)
 {
-    RevealWhenPlayerState2At(0xAD46, cpu.x);
+    return RevealWhenPlayerState2At(slot);
 }
 
 void abi_RevealWhenPlayerState20F6A(void)
 {
-    RevealWhenPlayerState20F6A();
+    abi_flag(P_C, RevealWhenPlayerState20F6A(cpu.x));
 }
 
 /*
@@ -2444,16 +2381,17 @@ void abi_RevealWhenPlayerState20F6A(void)
  * frame restarts the count. (Secret stage 09's overlay.)
  * HOW: A compare, INC and a compare; not yet long enough branches to the CLC and RTS of RevealWhenPlayerState2.
  * WAITS: no.
- * Entry: X the object. Exit: C the answer; A the frame or the count. Nothing is known to reach it.
+ * Entry: X the object. Exit: C (true) the answer; its caller (WaitRevealCondition, through TestRevealCondition) reads
+ * C only. Nothing is known to reach it.
  */
-void RevealWhenPlayerFrame470F6A(void)
+bool RevealWhenPlayerFrame470F6A(uint8_t slot)
 {
-    RevealWhenPlayerFrame47At(0xAD60, cpu.x);
+    return RevealWhenPlayerFrame47At(slot);
 }
 
 void abi_RevealWhenPlayerFrame470F6A(void)
 {
-    RevealWhenPlayerFrame470F6A();
+    abi_flag(P_C, RevealWhenPlayerFrame470F6A(cpu.x));
 }
 
 /*
@@ -2463,16 +2401,17 @@ void abi_RevealWhenPlayerFrame470F6A(void)
  * state restarts the count. (Secret stage 09's overlay.)
  * HOW: A test, INC and a compare; not yet long enough branches to the CLC and RTS of RevealWhenPlayerState2.
  * WAITS: no.
- * Entry: X the object. Exit: C the answer; A the state or the count. Nothing is known to reach it.
+ * Entry: X the object. Exit: C (true) the answer; its caller (WaitRevealCondition, through TestRevealCondition) reads
+ * C only. Nothing is known to reach it.
  */
-void RevealWhenPlayerState00F6A(void)
+bool RevealWhenPlayerState00F6A(uint8_t slot)
 {
-    RevealWhenPlayerState0At(0xAD78, cpu.x);
+    return RevealWhenPlayerState0At(slot);
 }
 
 void abi_RevealWhenPlayerState00F6A(void)
 {
-    RevealWhenPlayerState00F6A();
+    abi_flag(P_C, RevealWhenPlayerState00F6A(cpu.x));
 }
 
 /*
@@ -2482,17 +2421,16 @@ void abi_RevealWhenPlayerState00F6A(void)
  * state 0. Until then, when that kind is $88, steps the frame list after this routine. (Secret stage 09's overlay.)
  * HOW: ApplyVelocityY, DEC, StepObjectFrames.
  * WAITS: no.
- * Entry: X the object. Exit: A, Y and the flags as the last instruction or call left them; X kept. Nothing is known
- * to reach it.
+ * Entry: X the object. Exit: X kept; no caller is known. Nothing is known to reach it.
  */
-void RiseThenBecomeKind0F6A(void)
+void RiseThenBecomeKind0F6A(uint8_t slot)
 {
-    RiseThenBecomeKindAt(0xAD8E, cpu.x);
+    RiseThenBecomeKindAt(0xAD8E, slot);
 }
 
 void abi_RiseThenBecomeKind0F6A(void)
 {
-    RiseThenBecomeKind0F6A();
+    RiseThenBecomeKind0F6A(cpu.x);
 }
 
 /*
@@ -2504,14 +2442,14 @@ void abi_RiseThenBecomeKind0F6A(void)
  * WAITS: no.
  * Entry: X the object. Exit: as that routine leaves them. Nothing is known to reach it.
  */
-void RunRevealObject10CA(void)
+void RunRevealObject10CA(uint8_t slot)
 {
-    RunRevealObjectAt(0xADCD, cpu.x);
+    RunRevealObjectAt(0xADCD, slot);
 }
 
 void abi_RunRevealObject10CA(void)
 {
-    RunRevealObject10CA();
+    RunRevealObject10CA(cpu.x);
 }
 
 /*
@@ -2523,39 +2461,37 @@ void abi_RunRevealObject10CA(void)
  * HOW: LoadObjectRecord, table reads at eight times the argument from the base just past this routine (the records
  * the argument selects lie further on), ApplyVelocity.
  * WAITS: no.
- * Entry: X the object. Exit: A, Y and the flags as the last read or call left them; X kept. Nothing is known to
- * reach it.
+ * Entry: X the object. Exit: X kept; no caller is known. Nothing is known to reach it.
  */
-void StartRevealObject10CA(void)
+void StartRevealObject10CA(uint8_t slot)
 {
-    StartRevealObjectAt(0xADE5, cpu.x);
+    StartRevealObjectAt(0xADE5, slot);
 }
 
 void abi_StartRevealObject10CA(void)
 {
-    StartRevealObject10CA();
+    StartRevealObject10CA(cpu.x);
 }
 
 /*
  * @routine 10CA:622 WaitRevealCondition10CA
  * @run 70:AE22
  * WHAT IT DOES: Clears the invulnerability timer; while a hit of 1 to 4 is taken and TestRevealCondition says so:
- * sets in zField91 the bit numbered by the previous slot's start argument, puts the previous slot at this place,
- * starts rising at $FF.A0 for $30 frames with frame OBJ_WORK_F and counts the state on. The hit is cleared every
- * frame. (Secret stage 0A's overlay.)
+ * sets in zField91 the bit numbered by the previous slot's start argument, puts this object at the previous slot's
+ * place, starts rising at $FF.A0 for $30 frames with frame OBJ_WORK_F and counts the state on. The hit is cleared
+ * every frame. (Secret stage 0A's overlay.)
  * HOW: Compares of OBJ_HIT_TAKEN, TestRevealCondition, BitMaskFromIndex, CopyObjectPlace with X and Y swapped.
  * WAITS: no.
- * Entry: X the object. Exit: A, X, Y and the flags as its last instruction or call left them. Nothing is known to
- * reach it.
+ * Entry: X the object. Exit: X kept; no caller is known. Nothing is known to reach it.
  */
-void WaitRevealCondition10CA(void)
+void WaitRevealCondition10CA(uint8_t slot)
 {
-    WaitRevealConditionAt(0xAE22, 0xA855);
+    WaitRevealConditionAt(0xAE22, slot);
 }
 
 void abi_WaitRevealCondition10CA(void)
 {
-    WaitRevealCondition10CA();
+    WaitRevealCondition10CA(cpu.x);
 }
 
 /*
@@ -2565,16 +2501,16 @@ void abi_WaitRevealCondition10CA(void)
  * once its condition has held long enough. (Secret stage 0A's overlay.)
  * HOW: A jump table through zTemp00-01.
  * WAITS: no.
- * Entry: X the object. Exit: C set when the condition has held its count. Nothing is known to reach it.
+ * Entry: X the object. Exit: C (true) set when the condition has held its count. Nothing is known to reach it.
  */
-void TestRevealCondition10CA(void)
+bool TestRevealCondition10CA(uint8_t slot)
 {
-    TestRevealConditionAt(0xAE61, cpu.x);
+    return TestRevealConditionAt(0xAE61, slot);
 }
 
 void abi_TestRevealCondition10CA(void)
 {
-    TestRevealCondition10CA();
+    abi_flag(P_C, TestRevealCondition10CA(cpu.x));
 }
 
 /*
@@ -2584,16 +2520,17 @@ void abi_TestRevealCondition10CA(void)
  * state restarts the count. (Secret stage 0A's overlay.)
  * HOW: A compare, INC and a compare.
  * WAITS: no.
- * Entry: X the object. Exit: C the answer; A the state or the count. Nothing is known to reach it.
+ * Entry: X the object. Exit: C (true) the answer; its caller (WaitRevealCondition, through TestRevealCondition) reads
+ * C only. Nothing is known to reach it.
  */
-void RevealWhenPlayerState210CA(void)
+bool RevealWhenPlayerState210CA(uint8_t slot)
 {
-    RevealWhenPlayerState2At(0xAE7D, cpu.x);
+    return RevealWhenPlayerState2At(slot);
 }
 
 void abi_RevealWhenPlayerState210CA(void)
 {
-    RevealWhenPlayerState210CA();
+    abi_flag(P_C, RevealWhenPlayerState210CA(cpu.x));
 }
 
 /*
@@ -2603,16 +2540,17 @@ void abi_RevealWhenPlayerState210CA(void)
  * frame restarts the count. (Secret stage 0A's overlay.)
  * HOW: A compare, INC and a compare; not yet long enough branches to the CLC and RTS of RevealWhenPlayerState2.
  * WAITS: no.
- * Entry: X the object. Exit: C the answer; A the frame or the count. Nothing is known to reach it.
+ * Entry: X the object. Exit: C (true) the answer; its caller (WaitRevealCondition, through TestRevealCondition) reads
+ * C only. Nothing is known to reach it.
  */
-void RevealWhenPlayerFrame4710CA(void)
+bool RevealWhenPlayerFrame4710CA(uint8_t slot)
 {
-    RevealWhenPlayerFrame47At(0xAE97, cpu.x);
+    return RevealWhenPlayerFrame47At(slot);
 }
 
 void abi_RevealWhenPlayerFrame4710CA(void)
 {
-    RevealWhenPlayerFrame4710CA();
+    abi_flag(P_C, RevealWhenPlayerFrame4710CA(cpu.x));
 }
 
 /*
@@ -2622,16 +2560,17 @@ void abi_RevealWhenPlayerFrame4710CA(void)
  * state restarts the count. (Secret stage 0A's overlay.)
  * HOW: A test, INC and a compare; not yet long enough branches to the CLC and RTS of RevealWhenPlayerState2.
  * WAITS: no.
- * Entry: X the object. Exit: C the answer; A the state or the count. Nothing is known to reach it.
+ * Entry: X the object. Exit: C (true) the answer; its caller (WaitRevealCondition, through TestRevealCondition) reads
+ * C only. Nothing is known to reach it.
  */
-void RevealWhenPlayerState010CA(void)
+bool RevealWhenPlayerState010CA(uint8_t slot)
 {
-    RevealWhenPlayerState0At(0xAEAF, cpu.x);
+    return RevealWhenPlayerState0At(slot);
 }
 
 void abi_RevealWhenPlayerState010CA(void)
 {
-    RevealWhenPlayerState010CA();
+    abi_flag(P_C, RevealWhenPlayerState010CA(cpu.x));
 }
 
 /*
@@ -2641,17 +2580,16 @@ void abi_RevealWhenPlayerState010CA(void)
  * state 0. Until then, when that kind is $88, steps the frame list after this routine. (Secret stage 0A's overlay.)
  * HOW: ApplyVelocityY, DEC, StepObjectFrames.
  * WAITS: no.
- * Entry: X the object. Exit: A, Y and the flags as the last instruction or call left them; X kept. Nothing is known
- * to reach it.
+ * Entry: X the object. Exit: X kept; no caller is known. Nothing is known to reach it.
  */
-void RiseThenBecomeKind10CA(void)
+void RiseThenBecomeKind10CA(uint8_t slot)
 {
-    RiseThenBecomeKindAt(0xAEC5, cpu.x);
+    RiseThenBecomeKindAt(0xAEC5, slot);
 }
 
 void abi_RiseThenBecomeKind10CA(void)
 {
-    RiseThenBecomeKind10CA();
+    RiseThenBecomeKind10CA(cpu.x);
 }
 
 /*
@@ -2663,14 +2601,14 @@ void abi_RiseThenBecomeKind10CA(void)
  * WAITS: no.
  * Entry: X the object. Exit: as that routine leaves them. Nothing is known to reach it.
  */
-void RunRevealObject123B(void)
+void RunRevealObject123B(uint8_t slot)
 {
-    RunRevealObjectAt(0xB070, cpu.x);
+    RunRevealObjectAt(0xB070, slot);
 }
 
 void abi_RunRevealObject123B(void)
 {
-    RunRevealObject123B();
+    RunRevealObject123B(cpu.x);
 }
 
 /*
@@ -2683,39 +2621,37 @@ void abi_RunRevealObject123B(void)
  * HOW: LoadObjectRecord, table reads at eight times the argument from the base just past this routine (the records
  * the argument selects lie further on), ApplyVelocity.
  * WAITS: no.
- * Entry: X the object. Exit: A, Y and the flags as the last read or call left them; X kept. Nothing is known to
- * reach it.
+ * Entry: X the object. Exit: X kept; no caller is known. Nothing is known to reach it.
  */
-void StartRevealObject123B(void)
+void StartRevealObject123B(uint8_t slot)
 {
-    StartRevealObjectAt(0xB088, cpu.x);
+    StartRevealObjectAt(0xB088, slot);
 }
 
 void abi_StartRevealObject123B(void)
 {
-    StartRevealObject123B();
+    StartRevealObject123B(cpu.x);
 }
 
 /*
  * @routine 123B:0C5 WaitRevealCondition123B
  * @run 74:B0C5
  * WHAT IT DOES: Clears the invulnerability timer; while a hit of 1 to 4 is taken and TestRevealCondition says so:
- * sets in zField91 the bit numbered by the previous slot's start argument, puts the previous slot at this place,
- * starts rising at $FF.A0 for $30 frames with frame OBJ_WORK_F and counts the state on. The hit is cleared every
- * frame. (A program nothing loads; its bank is that of the loaded copy at 12EA.)
+ * sets in zField91 the bit numbered by the previous slot's start argument, puts this object at the previous slot's
+ * place, starts rising at $FF.A0 for $30 frames with frame OBJ_WORK_F and counts the state on. The hit is cleared
+ * every frame. (A program nothing loads; its bank is that of the loaded copy at 12EA.)
  * HOW: Compares of OBJ_HIT_TAKEN, TestRevealCondition, BitMaskFromIndex, CopyObjectPlace with X and Y swapped.
  * WAITS: no.
- * Entry: X the object. Exit: A, X, Y and the flags as its last instruction or call left them. Nothing is known to
- * reach it.
+ * Entry: X the object. Exit: X kept; no caller is known. Nothing is known to reach it.
  */
-void WaitRevealCondition123B(void)
+void WaitRevealCondition123B(uint8_t slot)
 {
-    WaitRevealConditionAt(0xB0C5, 0xA959);
+    WaitRevealConditionAt(0xB0C5, slot);
 }
 
 void abi_WaitRevealCondition123B(void)
 {
-    WaitRevealCondition123B();
+    WaitRevealCondition123B(cpu.x);
 }
 
 /*
@@ -2725,16 +2661,16 @@ void abi_WaitRevealCondition123B(void)
  * once its condition has held long enough. (A program nothing loads; its bank is that of the loaded copy at 12EA.)
  * HOW: A jump table through zTemp00-01.
  * WAITS: no.
- * Entry: X the object. Exit: C set when the condition has held its count. Nothing is known to reach it.
+ * Entry: X the object. Exit: C (true) set when the condition has held its count. Nothing is known to reach it.
  */
-void TestRevealCondition123B(void)
+bool TestRevealCondition123B(uint8_t slot)
 {
-    TestRevealConditionAt(0xB104, cpu.x);
+    return TestRevealConditionAt(0xB104, slot);
 }
 
 void abi_TestRevealCondition123B(void)
 {
-    TestRevealCondition123B();
+    abi_flag(P_C, TestRevealCondition123B(cpu.x));
 }
 
 /*
@@ -2744,16 +2680,17 @@ void abi_TestRevealCondition123B(void)
  * state restarts the count. (A program nothing loads; its bank is that of the loaded copy at 12EA.)
  * HOW: A compare, INC and a compare.
  * WAITS: no.
- * Entry: X the object. Exit: C the answer; A the state or the count. Nothing is known to reach it.
+ * Entry: X the object. Exit: C (true) the answer; its caller (WaitRevealCondition, through TestRevealCondition) reads
+ * C only. Nothing is known to reach it.
  */
-void RevealWhenPlayerState2123B(void)
+bool RevealWhenPlayerState2123B(uint8_t slot)
 {
-    RevealWhenPlayerState2At(0xB120, cpu.x);
+    return RevealWhenPlayerState2At(slot);
 }
 
 void abi_RevealWhenPlayerState2123B(void)
 {
-    RevealWhenPlayerState2123B();
+    abi_flag(P_C, RevealWhenPlayerState2123B(cpu.x));
 }
 
 /*
@@ -2763,16 +2700,17 @@ void abi_RevealWhenPlayerState2123B(void)
  * frame restarts the count. (A program nothing loads; its bank is that of the loaded copy at 12EA.)
  * HOW: A compare, INC and a compare; not yet long enough branches to the CLC and RTS of RevealWhenPlayerState2.
  * WAITS: no.
- * Entry: X the object. Exit: C the answer; A the frame or the count. Nothing is known to reach it.
+ * Entry: X the object. Exit: C (true) the answer; its caller (WaitRevealCondition, through TestRevealCondition) reads
+ * C only. Nothing is known to reach it.
  */
-void RevealWhenPlayerFrame47123B(void)
+bool RevealWhenPlayerFrame47123B(uint8_t slot)
 {
-    RevealWhenPlayerFrame47At(0xB13A, cpu.x);
+    return RevealWhenPlayerFrame47At(slot);
 }
 
 void abi_RevealWhenPlayerFrame47123B(void)
 {
-    RevealWhenPlayerFrame47123B();
+    abi_flag(P_C, RevealWhenPlayerFrame47123B(cpu.x));
 }
 
 /*
@@ -2782,16 +2720,17 @@ void abi_RevealWhenPlayerFrame47123B(void)
  * state restarts the count. (A program nothing loads; its bank is that of the loaded copy at 12EA.)
  * HOW: A test, INC and a compare; not yet long enough branches to the CLC and RTS of RevealWhenPlayerState2.
  * WAITS: no.
- * Entry: X the object. Exit: C the answer; A the state or the count. Nothing is known to reach it.
+ * Entry: X the object. Exit: C (true) the answer; its caller (WaitRevealCondition, through TestRevealCondition) reads
+ * C only. Nothing is known to reach it.
  */
-void RevealWhenPlayerState0123B(void)
+bool RevealWhenPlayerState0123B(uint8_t slot)
 {
-    RevealWhenPlayerState0At(0xB152, cpu.x);
+    return RevealWhenPlayerState0At(slot);
 }
 
 void abi_RevealWhenPlayerState0123B(void)
 {
-    RevealWhenPlayerState0123B();
+    abi_flag(P_C, RevealWhenPlayerState0123B(cpu.x));
 }
 
 /*
@@ -2802,17 +2741,16 @@ void abi_RevealWhenPlayerState0123B(void)
  * its bank is that of the loaded copy at 12EA.)
  * HOW: ApplyVelocityY, DEC, StepObjectFrames.
  * WAITS: no.
- * Entry: X the object. Exit: A, Y and the flags as the last instruction or call left them; X kept. Nothing is known
- * to reach it.
+ * Entry: X the object. Exit: X kept; no caller is known. Nothing is known to reach it.
  */
-void RiseThenBecomeKind123B(void)
+void RiseThenBecomeKind123B(uint8_t slot)
 {
-    RiseThenBecomeKindAt(0xB168, cpu.x);
+    RiseThenBecomeKindAt(0xB168, slot);
 }
 
 void abi_RiseThenBecomeKind123B(void)
 {
-    RiseThenBecomeKind123B();
+    RiseThenBecomeKind123B(cpu.x);
 }
 
 /*
@@ -2824,14 +2762,14 @@ void abi_RiseThenBecomeKind123B(void)
  * WAITS: no.
  * Entry: X the object. Exit: as that routine leaves them. Nothing is known to reach it.
  */
-void RunRevealObject143A(void)
+void RunRevealObject143A(uint8_t slot)
 {
-    RunRevealObjectAt(0xAD63, cpu.x);
+    RunRevealObjectAt(0xAD63, slot);
 }
 
 void abi_RunRevealObject143A(void)
 {
-    RunRevealObject143A();
+    RunRevealObject143A(cpu.x);
 }
 
 /*
@@ -2844,39 +2782,37 @@ void abi_RunRevealObject143A(void)
  * HOW: LoadObjectRecord, table reads at eight times the argument from the base just past this routine (the records
  * the argument selects lie further on), ApplyVelocity.
  * WAITS: no.
- * Entry: X the object. Exit: A, Y and the flags as the last read or call left them; X kept. Nothing is known to
- * reach it.
+ * Entry: X the object. Exit: X kept; no caller is known. Nothing is known to reach it.
  */
-void StartRevealObject143A(void)
+void StartRevealObject143A(uint8_t slot)
 {
-    StartRevealObjectAt(0xAD7B, cpu.x);
+    StartRevealObjectAt(0xAD7B, slot);
 }
 
 void abi_StartRevealObject143A(void)
 {
-    StartRevealObject143A();
+    StartRevealObject143A(cpu.x);
 }
 
 /*
  * @routine 143A:5B8 WaitRevealCondition143A
  * @run 74:ADB8
  * WHAT IT DOES: Clears the invulnerability timer; while a hit of 1 to 4 is taken and TestRevealCondition says so:
- * sets in zField91 the bit numbered by the previous slot's start argument, puts the previous slot at this place,
- * starts rising at $FF.A0 for $30 frames with frame OBJ_WORK_F and counts the state on. The hit is cleared every
- * frame. (A program nothing loads; its bank is that of the loaded copy at 12EA.)
+ * sets in zField91 the bit numbered by the previous slot's start argument, puts this object at the previous slot's
+ * place, starts rising at $FF.A0 for $30 frames with frame OBJ_WORK_F and counts the state on. The hit is cleared
+ * every frame. (A program nothing loads; its bank is that of the loaded copy at 12EA.)
  * HOW: Compares of OBJ_HIT_TAKEN, TestRevealCondition, BitMaskFromIndex, CopyObjectPlace with X and Y swapped.
  * WAITS: no.
- * Entry: X the object. Exit: A, X, Y and the flags as its last instruction or call left them. Nothing is known to
- * reach it.
+ * Entry: X the object. Exit: X kept; no caller is known. Nothing is known to reach it.
  */
-void WaitRevealCondition143A(void)
+void WaitRevealCondition143A(uint8_t slot)
 {
-    WaitRevealConditionAt(0xADB8, 0xA959);
+    WaitRevealConditionAt(0xADB8, slot);
 }
 
 void abi_WaitRevealCondition143A(void)
 {
-    WaitRevealCondition143A();
+    WaitRevealCondition143A(cpu.x);
 }
 
 /*
@@ -2886,16 +2822,16 @@ void abi_WaitRevealCondition143A(void)
  * once its condition has held long enough. (A program nothing loads; its bank is that of the loaded copy at 12EA.)
  * HOW: A jump table through zTemp00-01.
  * WAITS: no.
- * Entry: X the object. Exit: C set when the condition has held its count. Nothing is known to reach it.
+ * Entry: X the object. Exit: C (true) set when the condition has held its count. Nothing is known to reach it.
  */
-void TestRevealCondition143A(void)
+bool TestRevealCondition143A(uint8_t slot)
 {
-    TestRevealConditionAt(0xADF7, cpu.x);
+    return TestRevealConditionAt(0xADF7, slot);
 }
 
 void abi_TestRevealCondition143A(void)
 {
-    TestRevealCondition143A();
+    abi_flag(P_C, TestRevealCondition143A(cpu.x));
 }
 
 /*
@@ -2905,16 +2841,17 @@ void abi_TestRevealCondition143A(void)
  * state restarts the count. (A program nothing loads; its bank is that of the loaded copy at 12EA.)
  * HOW: A compare, INC and a compare.
  * WAITS: no.
- * Entry: X the object. Exit: C the answer; A the state or the count. Nothing is known to reach it.
+ * Entry: X the object. Exit: C (true) the answer; its caller (WaitRevealCondition, through TestRevealCondition) reads
+ * C only. Nothing is known to reach it.
  */
-void RevealWhenPlayerState2143A(void)
+bool RevealWhenPlayerState2143A(uint8_t slot)
 {
-    RevealWhenPlayerState2At(0xAE13, cpu.x);
+    return RevealWhenPlayerState2At(slot);
 }
 
 void abi_RevealWhenPlayerState2143A(void)
 {
-    RevealWhenPlayerState2143A();
+    abi_flag(P_C, RevealWhenPlayerState2143A(cpu.x));
 }
 
 /*
@@ -2924,16 +2861,17 @@ void abi_RevealWhenPlayerState2143A(void)
  * frame restarts the count. (A program nothing loads; its bank is that of the loaded copy at 12EA.)
  * HOW: A compare, INC and a compare; not yet long enough branches to the CLC and RTS of RevealWhenPlayerState2.
  * WAITS: no.
- * Entry: X the object. Exit: C the answer; A the frame or the count. Nothing is known to reach it.
+ * Entry: X the object. Exit: C (true) the answer; its caller (WaitRevealCondition, through TestRevealCondition) reads
+ * C only. Nothing is known to reach it.
  */
-void RevealWhenPlayerFrame47143A(void)
+bool RevealWhenPlayerFrame47143A(uint8_t slot)
 {
-    RevealWhenPlayerFrame47At(0xAE2D, cpu.x);
+    return RevealWhenPlayerFrame47At(slot);
 }
 
 void abi_RevealWhenPlayerFrame47143A(void)
 {
-    RevealWhenPlayerFrame47143A();
+    abi_flag(P_C, RevealWhenPlayerFrame47143A(cpu.x));
 }
 
 /*
@@ -2943,16 +2881,17 @@ void abi_RevealWhenPlayerFrame47143A(void)
  * state restarts the count. (A program nothing loads; its bank is that of the loaded copy at 12EA.)
  * HOW: A test, INC and a compare; not yet long enough branches to the CLC and RTS of RevealWhenPlayerState2.
  * WAITS: no.
- * Entry: X the object. Exit: C the answer; A the state or the count. Nothing is known to reach it.
+ * Entry: X the object. Exit: C (true) the answer; its caller (WaitRevealCondition, through TestRevealCondition) reads
+ * C only. Nothing is known to reach it.
  */
-void RevealWhenPlayerState0143A(void)
+bool RevealWhenPlayerState0143A(uint8_t slot)
 {
-    RevealWhenPlayerState0At(0xAE45, cpu.x);
+    return RevealWhenPlayerState0At(slot);
 }
 
 void abi_RevealWhenPlayerState0143A(void)
 {
-    RevealWhenPlayerState0143A();
+    abi_flag(P_C, RevealWhenPlayerState0143A(cpu.x));
 }
 
 /*
@@ -2963,17 +2902,16 @@ void abi_RevealWhenPlayerState0143A(void)
  * its bank is that of the loaded copy at 12EA.)
  * HOW: ApplyVelocityY, DEC, StepObjectFrames.
  * WAITS: no.
- * Entry: X the object. Exit: A, Y and the flags as the last instruction or call left them; X kept. Nothing is known
- * to reach it.
+ * Entry: X the object. Exit: X kept; no caller is known. Nothing is known to reach it.
  */
-void RiseThenBecomeKind143A(void)
+void RiseThenBecomeKind143A(uint8_t slot)
 {
-    RiseThenBecomeKindAt(0xAE5B, cpu.x);
+    RiseThenBecomeKindAt(0xAE5B, slot);
 }
 
 void abi_RiseThenBecomeKind143A(void)
 {
-    RiseThenBecomeKind143A();
+    RiseThenBecomeKind143A(cpu.x);
 }
 
 /*
@@ -2985,14 +2923,14 @@ void abi_RiseThenBecomeKind143A(void)
  * WAITS: no.
  * Entry: X the object. Exit: as that routine leaves them. Nothing is known to reach it.
  */
-void RunRevealObject16CA(void)
+void RunRevealObject16CA(uint8_t slot)
 {
-    RunRevealObjectAt(0xAD56, cpu.x);
+    RunRevealObjectAt(0xAD56, slot);
 }
 
 void abi_RunRevealObject16CA(void)
 {
-    RunRevealObject16CA();
+    RunRevealObject16CA(cpu.x);
 }
 
 /*
@@ -3004,39 +2942,37 @@ void abi_RunRevealObject16CA(void)
  * HOW: LoadObjectRecord, table reads at eight times the argument from the base just past this routine (the records
  * the argument selects lie further on), ApplyVelocity.
  * WAITS: no.
- * Entry: X the object. Exit: A, Y and the flags as the last read or call left them; X kept. Nothing is known to
- * reach it.
+ * Entry: X the object. Exit: X kept; no caller is known. Nothing is known to reach it.
  */
-void StartRevealObject16CA(void)
+void StartRevealObject16CA(uint8_t slot)
 {
-    StartRevealObjectAt(0xAD6E, cpu.x);
+    StartRevealObjectAt(0xAD6E, slot);
 }
 
 void abi_StartRevealObject16CA(void)
 {
-    StartRevealObject16CA();
+    StartRevealObject16CA(cpu.x);
 }
 
 /*
  * @routine 16CA:5AB WaitRevealCondition16CA
  * @run 70:ADAB
  * WHAT IT DOES: Clears the invulnerability timer; while a hit of 1 to 4 is taken and TestRevealCondition says so:
- * sets in zField91 the bit numbered by the previous slot's start argument, puts the previous slot at this place,
- * starts rising at $FF.A0 for $30 frames with frame OBJ_WORK_F and counts the state on. The hit is cleared every
- * frame. (Secret stage 0E's overlay.)
+ * sets in zField91 the bit numbered by the previous slot's start argument, puts this object at the previous slot's
+ * place, starts rising at $FF.A0 for $30 frames with frame OBJ_WORK_F and counts the state on. The hit is cleared
+ * every frame. (Secret stage 0E's overlay.)
  * HOW: Compares of OBJ_HIT_TAKEN, TestRevealCondition, BitMaskFromIndex, CopyObjectPlace with X and Y swapped.
  * WAITS: no.
- * Entry: X the object. Exit: A, X, Y and the flags as its last instruction or call left them. Nothing is known to
- * reach it.
+ * Entry: X the object. Exit: X kept; no caller is known. Nothing is known to reach it.
  */
-void WaitRevealCondition16CA(void)
+void WaitRevealCondition16CA(uint8_t slot)
 {
-    WaitRevealConditionAt(0xADAB, 0xA855);
+    WaitRevealConditionAt(0xADAB, slot);
 }
 
 void abi_WaitRevealCondition16CA(void)
 {
-    WaitRevealCondition16CA();
+    WaitRevealCondition16CA(cpu.x);
 }
 
 /*
@@ -3046,16 +2982,16 @@ void abi_WaitRevealCondition16CA(void)
  * once its condition has held long enough. (Secret stage 0E's overlay.)
  * HOW: A jump table through zTemp00-01.
  * WAITS: no.
- * Entry: X the object. Exit: C set when the condition has held its count. Nothing is known to reach it.
+ * Entry: X the object. Exit: C (true) set when the condition has held its count. Nothing is known to reach it.
  */
-void TestRevealCondition16CA(void)
+bool TestRevealCondition16CA(uint8_t slot)
 {
-    TestRevealConditionAt(0xADEA, cpu.x);
+    return TestRevealConditionAt(0xADEA, slot);
 }
 
 void abi_TestRevealCondition16CA(void)
 {
-    TestRevealCondition16CA();
+    abi_flag(P_C, TestRevealCondition16CA(cpu.x));
 }
 
 /*
@@ -3065,16 +3001,17 @@ void abi_TestRevealCondition16CA(void)
  * state restarts the count. (Secret stage 0E's overlay.)
  * HOW: A compare, INC and a compare.
  * WAITS: no.
- * Entry: X the object. Exit: C the answer; A the state or the count. Nothing is known to reach it.
+ * Entry: X the object. Exit: C (true) the answer; its caller (WaitRevealCondition, through TestRevealCondition) reads
+ * C only. Nothing is known to reach it.
  */
-void RevealWhenPlayerState216CA(void)
+bool RevealWhenPlayerState216CA(uint8_t slot)
 {
-    RevealWhenPlayerState2At(0xAE06, cpu.x);
+    return RevealWhenPlayerState2At(slot);
 }
 
 void abi_RevealWhenPlayerState216CA(void)
 {
-    RevealWhenPlayerState216CA();
+    abi_flag(P_C, RevealWhenPlayerState216CA(cpu.x));
 }
 
 /*
@@ -3084,16 +3021,17 @@ void abi_RevealWhenPlayerState216CA(void)
  * frame restarts the count. (Secret stage 0E's overlay.)
  * HOW: A compare, INC and a compare; not yet long enough branches to the CLC and RTS of RevealWhenPlayerState2.
  * WAITS: no.
- * Entry: X the object. Exit: C the answer; A the frame or the count. Nothing is known to reach it.
+ * Entry: X the object. Exit: C (true) the answer; its caller (WaitRevealCondition, through TestRevealCondition) reads
+ * C only. Nothing is known to reach it.
  */
-void RevealWhenPlayerFrame4716CA(void)
+bool RevealWhenPlayerFrame4716CA(uint8_t slot)
 {
-    RevealWhenPlayerFrame47At(0xAE20, cpu.x);
+    return RevealWhenPlayerFrame47At(slot);
 }
 
 void abi_RevealWhenPlayerFrame4716CA(void)
 {
-    RevealWhenPlayerFrame4716CA();
+    abi_flag(P_C, RevealWhenPlayerFrame4716CA(cpu.x));
 }
 
 /*
@@ -3103,16 +3041,17 @@ void abi_RevealWhenPlayerFrame4716CA(void)
  * state restarts the count. (Secret stage 0E's overlay.)
  * HOW: A test, INC and a compare; not yet long enough branches to the CLC and RTS of RevealWhenPlayerState2.
  * WAITS: no.
- * Entry: X the object. Exit: C the answer; A the state or the count. Nothing is known to reach it.
+ * Entry: X the object. Exit: C (true) the answer; its caller (WaitRevealCondition, through TestRevealCondition) reads
+ * C only. Nothing is known to reach it.
  */
-void RevealWhenPlayerState016CA(void)
+bool RevealWhenPlayerState016CA(uint8_t slot)
 {
-    RevealWhenPlayerState0At(0xAE38, cpu.x);
+    return RevealWhenPlayerState0At(slot);
 }
 
 void abi_RevealWhenPlayerState016CA(void)
 {
-    RevealWhenPlayerState016CA();
+    abi_flag(P_C, RevealWhenPlayerState016CA(cpu.x));
 }
 
 /*
@@ -3122,17 +3061,16 @@ void abi_RevealWhenPlayerState016CA(void)
  * state 0. Until then, when that kind is $88, steps the frame list after this routine. (Secret stage 0E's overlay.)
  * HOW: ApplyVelocityY, DEC, StepObjectFrames.
  * WAITS: no.
- * Entry: X the object. Exit: A, Y and the flags as the last instruction or call left them; X kept. Nothing is known
- * to reach it.
+ * Entry: X the object. Exit: X kept; no caller is known. Nothing is known to reach it.
  */
-void RiseThenBecomeKind16CA(void)
+void RiseThenBecomeKind16CA(uint8_t slot)
 {
-    RiseThenBecomeKindAt(0xAE4E, cpu.x);
+    RiseThenBecomeKindAt(0xAE4E, slot);
 }
 
 void abi_RiseThenBecomeKind16CA(void)
 {
-    RiseThenBecomeKind16CA();
+    RiseThenBecomeKind16CA(cpu.x);
 }
 
 /*
@@ -3143,14 +3081,14 @@ void abi_RiseThenBecomeKind16CA(void)
  * WAITS: no.
  * Entry: X the object. Exit: as that routine leaves them. Nothing is known to reach it.
  */
-void RunRevealObject18DA(void)
+void RunRevealObject18DA(uint8_t slot)
 {
-    RunRevealObjectAt(0xAD5E, cpu.x);
+    RunRevealObjectAt(0xAD5E, slot);
 }
 
 void abi_RunRevealObject18DA(void)
 {
-    RunRevealObject18DA();
+    RunRevealObject18DA(cpu.x);
 }
 
 /*
@@ -3162,39 +3100,37 @@ void abi_RunRevealObject18DA(void)
  * HOW: LoadObjectRecord, table reads at eight times the argument from the base just past this routine (the records
  * the argument selects lie further on), ApplyVelocity.
  * WAITS: no.
- * Entry: X the object. Exit: A, Y and the flags as the last read or call left them; X kept. Nothing is known to
- * reach it.
+ * Entry: X the object. Exit: X kept; no caller is known. Nothing is known to reach it.
  */
-void StartRevealObject18DA(void)
+void StartRevealObject18DA(uint8_t slot)
 {
-    StartRevealObjectAt(0xAD76, cpu.x);
+    StartRevealObjectAt(0xAD76, slot);
 }
 
 void abi_StartRevealObject18DA(void)
 {
-    StartRevealObject18DA();
+    StartRevealObject18DA(cpu.x);
 }
 
 /*
  * @routine 18DA:5B3 WaitRevealCondition18DA
  * @run 70:ADB3
  * WHAT IT DOES: Clears the invulnerability timer; while a hit of 1 to 4 is taken and TestRevealCondition says so:
- * sets in zField91 the bit numbered by the previous slot's start argument, puts the previous slot at this place,
- * starts rising at $FF.A0 for $30 frames with frame OBJ_WORK_F and counts the state on. The hit is cleared every
- * frame. (Stage 10's overlay.)
+ * sets in zField91 the bit numbered by the previous slot's start argument, puts this object at the previous slot's
+ * place, starts rising at $FF.A0 for $30 frames with frame OBJ_WORK_F and counts the state on. The hit is cleared
+ * every frame. (Stage 10's overlay.)
  * HOW: Compares of OBJ_HIT_TAKEN, TestRevealCondition, BitMaskFromIndex, CopyObjectPlace with X and Y swapped.
  * WAITS: no.
- * Entry: X the object. Exit: A, X, Y and the flags as its last instruction or call left them. Nothing is known to
- * reach it.
+ * Entry: X the object. Exit: X kept; no caller is known. Nothing is known to reach it.
  */
-void WaitRevealCondition18DA(void)
+void WaitRevealCondition18DA(uint8_t slot)
 {
-    WaitRevealConditionAt(0xADB3, 0xA855);
+    WaitRevealConditionAt(0xADB3, slot);
 }
 
 void abi_WaitRevealCondition18DA(void)
 {
-    WaitRevealCondition18DA();
+    WaitRevealCondition18DA(cpu.x);
 }
 
 /*
@@ -3204,16 +3140,16 @@ void abi_WaitRevealCondition18DA(void)
  * once its condition has held long enough. (Stage 10's overlay.)
  * HOW: A jump table through zTemp00-01.
  * WAITS: no.
- * Entry: X the object. Exit: C set when the condition has held its count. Nothing is known to reach it.
+ * Entry: X the object. Exit: C (true) set when the condition has held its count. Nothing is known to reach it.
  */
-void TestRevealCondition18DA(void)
+bool TestRevealCondition18DA(uint8_t slot)
 {
-    TestRevealConditionAt(0xADF2, cpu.x);
+    return TestRevealConditionAt(0xADF2, slot);
 }
 
 void abi_TestRevealCondition18DA(void)
 {
-    TestRevealCondition18DA();
+    abi_flag(P_C, TestRevealCondition18DA(cpu.x));
 }
 
 /*
@@ -3223,16 +3159,17 @@ void abi_TestRevealCondition18DA(void)
  * state restarts the count. (Stage 10's overlay.)
  * HOW: A compare, INC and a compare.
  * WAITS: no.
- * Entry: X the object. Exit: C the answer; A the state or the count. Nothing is known to reach it.
+ * Entry: X the object. Exit: C (true) the answer; its caller (WaitRevealCondition, through TestRevealCondition) reads
+ * C only. Nothing is known to reach it.
  */
-void RevealWhenPlayerState218DA(void)
+bool RevealWhenPlayerState218DA(uint8_t slot)
 {
-    RevealWhenPlayerState2At(0xAE0E, cpu.x);
+    return RevealWhenPlayerState2At(slot);
 }
 
 void abi_RevealWhenPlayerState218DA(void)
 {
-    RevealWhenPlayerState218DA();
+    abi_flag(P_C, RevealWhenPlayerState218DA(cpu.x));
 }
 
 /*
@@ -3242,16 +3179,17 @@ void abi_RevealWhenPlayerState218DA(void)
  * frame restarts the count. (Stage 10's overlay.)
  * HOW: A compare, INC and a compare; not yet long enough branches to the CLC and RTS of RevealWhenPlayerState2.
  * WAITS: no.
- * Entry: X the object. Exit: C the answer; A the frame or the count. Nothing is known to reach it.
+ * Entry: X the object. Exit: C (true) the answer; its caller (WaitRevealCondition, through TestRevealCondition) reads
+ * C only. Nothing is known to reach it.
  */
-void RevealWhenPlayerFrame4718DA(void)
+bool RevealWhenPlayerFrame4718DA(uint8_t slot)
 {
-    RevealWhenPlayerFrame47At(0xAE28, cpu.x);
+    return RevealWhenPlayerFrame47At(slot);
 }
 
 void abi_RevealWhenPlayerFrame4718DA(void)
 {
-    RevealWhenPlayerFrame4718DA();
+    abi_flag(P_C, RevealWhenPlayerFrame4718DA(cpu.x));
 }
 
 /*
@@ -3261,16 +3199,17 @@ void abi_RevealWhenPlayerFrame4718DA(void)
  * state restarts the count. (Stage 10's overlay.)
  * HOW: A test, INC and a compare; not yet long enough branches to the CLC and RTS of RevealWhenPlayerState2.
  * WAITS: no.
- * Entry: X the object. Exit: C the answer; A the state or the count. Nothing is known to reach it.
+ * Entry: X the object. Exit: C (true) the answer; its caller (WaitRevealCondition, through TestRevealCondition) reads
+ * C only. Nothing is known to reach it.
  */
-void RevealWhenPlayerState018DA(void)
+bool RevealWhenPlayerState018DA(uint8_t slot)
 {
-    RevealWhenPlayerState0At(0xAE40, cpu.x);
+    return RevealWhenPlayerState0At(slot);
 }
 
 void abi_RevealWhenPlayerState018DA(void)
 {
-    RevealWhenPlayerState018DA();
+    abi_flag(P_C, RevealWhenPlayerState018DA(cpu.x));
 }
 
 /*
@@ -3280,17 +3219,16 @@ void abi_RevealWhenPlayerState018DA(void)
  * state 0. Until then, when that kind is $88, steps the frame list after this routine. (Stage 10's overlay.)
  * HOW: ApplyVelocityY, DEC, StepObjectFrames.
  * WAITS: no.
- * Entry: X the object. Exit: A, Y and the flags as the last instruction or call left them; X kept. Nothing is known
- * to reach it.
+ * Entry: X the object. Exit: X kept; no caller is known. Nothing is known to reach it.
  */
-void RiseThenBecomeKind18DA(void)
+void RiseThenBecomeKind18DA(uint8_t slot)
 {
-    RiseThenBecomeKindAt(0xAE56, cpu.x);
+    RiseThenBecomeKindAt(0xAE56, slot);
 }
 
 void abi_RiseThenBecomeKind18DA(void)
 {
-    RiseThenBecomeKind18DA();
+    RiseThenBecomeKind18DA(cpu.x);
 }
 
 /*
@@ -3302,14 +3240,14 @@ void abi_RiseThenBecomeKind18DA(void)
  * WAITS: no.
  * Entry: X the object. Exit: as that routine leaves them. Nothing is known to reach it.
  */
-void RunRevealObject1A3B(void)
+void RunRevealObject1A3B(uint8_t slot)
 {
-    RunRevealObjectAt(0xB758, cpu.x);
+    RunRevealObjectAt(0xB758, slot);
 }
 
 void abi_RunRevealObject1A3B(void)
 {
-    RunRevealObject1A3B();
+    RunRevealObject1A3B(cpu.x);
 }
 
 /*
@@ -3322,39 +3260,37 @@ void abi_RunRevealObject1A3B(void)
  * HOW: LoadObjectRecord, table reads at eight times the argument from the base just past this routine (the records
  * the argument selects lie further on), ApplyVelocity.
  * WAITS: no.
- * Entry: X the object. Exit: A, Y and the flags as the last read or call left them; X kept. Nothing is known to
- * reach it.
+ * Entry: X the object. Exit: X kept; no caller is known. Nothing is known to reach it.
  */
-void StartRevealObject1A3B(void)
+void StartRevealObject1A3B(uint8_t slot)
 {
-    StartRevealObjectAt(0xB770, cpu.x);
+    StartRevealObjectAt(0xB770, slot);
 }
 
 void abi_StartRevealObject1A3B(void)
 {
-    StartRevealObject1A3B();
+    StartRevealObject1A3B(cpu.x);
 }
 
 /*
  * @routine 1A3B:7AD WaitRevealCondition1A3B
  * @run 74:B7AD
  * WHAT IT DOES: Clears the invulnerability timer; while a hit of 1 to 4 is taken and TestRevealCondition says so:
- * sets in zField91 the bit numbered by the previous slot's start argument, puts the previous slot at this place
- * (CopyObjectPlaceBack), starts rising at $FF.A0 for $30 frames with frame OBJ_WORK_F and counts the state on. The
- * hit is cleared every frame. (A program nothing loads; its bank is that of the loaded copy at 12EA.)
+ * sets in zField91 the bit numbered by the previous slot's start argument, puts this object at the previous slot's
+ * place (CopyObjectPlaceBack), starts rising at $FF.A0 for $30 frames with frame OBJ_WORK_F and counts the state on.
+ * The hit is cleared every frame. (A program nothing loads; its bank is that of the loaded copy at 12EA.)
  * HOW: Compares of OBJ_HIT_TAKEN, TestRevealCondition, BitMaskFromIndex, CopyObjectPlaceBack.
  * WAITS: no.
- * Entry: X the object. Exit: A, X, Y and the flags as its last instruction or call left them. Nothing is known to
- * reach it.
+ * Entry: X the object. Exit: X kept; no caller is known. Nothing is known to reach it.
  */
-void WaitRevealCondition1A3B(void)
+void WaitRevealCondition1A3B(uint8_t slot)
 {
-    WaitRevealConditionBackAt(0xB7AD, 0xA959);
+    WaitRevealConditionBackAt(0xB7AD, slot);
 }
 
 void abi_WaitRevealCondition1A3B(void)
 {
-    WaitRevealCondition1A3B();
+    WaitRevealCondition1A3B(cpu.x);
 }
 
 /*
@@ -3364,16 +3300,16 @@ void abi_WaitRevealCondition1A3B(void)
  * once its condition has held long enough. (A program nothing loads; its bank is that of the loaded copy at 12EA.)
  * HOW: A jump table through zTemp00-01.
  * WAITS: no.
- * Entry: X the object. Exit: C set when the condition has held its count. Nothing is known to reach it.
+ * Entry: X the object. Exit: C (true) set when the condition has held its count. Nothing is known to reach it.
  */
-void TestRevealCondition1A3B(void)
+bool TestRevealCondition1A3B(uint8_t slot)
 {
-    TestRevealConditionAt(0xB7EA, cpu.x);
+    return TestRevealConditionAt(0xB7EA, slot);
 }
 
 void abi_TestRevealCondition1A3B(void)
 {
-    TestRevealCondition1A3B();
+    abi_flag(P_C, TestRevealCondition1A3B(cpu.x));
 }
 
 /*
@@ -3383,16 +3319,17 @@ void abi_TestRevealCondition1A3B(void)
  * state restarts the count. (A program nothing loads; its bank is that of the loaded copy at 12EA.)
  * HOW: A compare, INC and a compare.
  * WAITS: no.
- * Entry: X the object. Exit: C the answer; A the state or the count. Nothing is known to reach it.
+ * Entry: X the object. Exit: C (true) the answer; its caller (WaitRevealCondition, through TestRevealCondition) reads
+ * C only. Nothing is known to reach it.
  */
-void RevealWhenPlayerState21A3B(void)
+bool RevealWhenPlayerState21A3B(uint8_t slot)
 {
-    RevealWhenPlayerState2At(0xB806, cpu.x);
+    return RevealWhenPlayerState2At(slot);
 }
 
 void abi_RevealWhenPlayerState21A3B(void)
 {
-    RevealWhenPlayerState21A3B();
+    abi_flag(P_C, RevealWhenPlayerState21A3B(cpu.x));
 }
 
 /*
@@ -3402,16 +3339,17 @@ void abi_RevealWhenPlayerState21A3B(void)
  * frame restarts the count. (A program nothing loads; its bank is that of the loaded copy at 12EA.)
  * HOW: A compare, INC and a compare; not yet long enough branches to the CLC and RTS of RevealWhenPlayerState2.
  * WAITS: no.
- * Entry: X the object. Exit: C the answer; A the frame or the count. Nothing is known to reach it.
+ * Entry: X the object. Exit: C (true) the answer; its caller (WaitRevealCondition, through TestRevealCondition) reads
+ * C only. Nothing is known to reach it.
  */
-void RevealWhenPlayerFrame471A3B(void)
+bool RevealWhenPlayerFrame471A3B(uint8_t slot)
 {
-    RevealWhenPlayerFrame47At(0xB820, cpu.x);
+    return RevealWhenPlayerFrame47At(slot);
 }
 
 void abi_RevealWhenPlayerFrame471A3B(void)
 {
-    RevealWhenPlayerFrame471A3B();
+    abi_flag(P_C, RevealWhenPlayerFrame471A3B(cpu.x));
 }
 
 /*
@@ -3421,16 +3359,17 @@ void abi_RevealWhenPlayerFrame471A3B(void)
  * state restarts the count. (A program nothing loads; its bank is that of the loaded copy at 12EA.)
  * HOW: A test, INC and a compare; not yet long enough branches to the CLC and RTS of RevealWhenPlayerState2.
  * WAITS: no.
- * Entry: X the object. Exit: C the answer; A the state or the count. Nothing is known to reach it.
+ * Entry: X the object. Exit: C (true) the answer; its caller (WaitRevealCondition, through TestRevealCondition) reads
+ * C only. Nothing is known to reach it.
  */
-void RevealWhenPlayerState01A3B(void)
+bool RevealWhenPlayerState01A3B(uint8_t slot)
 {
-    RevealWhenPlayerState0At(0xB838, cpu.x);
+    return RevealWhenPlayerState0At(slot);
 }
 
 void abi_RevealWhenPlayerState01A3B(void)
 {
-    RevealWhenPlayerState01A3B();
+    abi_flag(P_C, RevealWhenPlayerState01A3B(cpu.x));
 }
 
 /*
@@ -3441,17 +3380,16 @@ void abi_RevealWhenPlayerState01A3B(void)
  * its bank is that of the loaded copy at 12EA.)
  * HOW: ApplyVelocityY, DEC, StepObjectFrames.
  * WAITS: no.
- * Entry: X the object. Exit: A, Y and the flags as the last instruction or call left them; X kept. Nothing is known
- * to reach it.
+ * Entry: X the object. Exit: X kept; no caller is known. Nothing is known to reach it.
  */
-void RiseThenBecomeKind1A3B(void)
+void RiseThenBecomeKind1A3B(uint8_t slot)
 {
-    RiseThenBecomeKindAt(0xB84E, cpu.x);
+    RiseThenBecomeKindAt(0xB84E, slot);
 }
 
 void abi_RiseThenBecomeKind1A3B(void)
 {
-    RiseThenBecomeKind1A3B();
+    RiseThenBecomeKind1A3B(cpu.x);
 }
 
 /*
@@ -3463,14 +3401,14 @@ void abi_RiseThenBecomeKind1A3B(void)
  * WAITS: no.
  * Entry: X the object. Exit: as that routine leaves them. Nothing is known to reach it.
  */
-void RunRevealObject1CFB(void)
+void RunRevealObject1CFB(uint8_t slot)
 {
-    RunRevealObjectAt(0xB028, cpu.x);
+    RunRevealObjectAt(0xB028, slot);
 }
 
 void abi_RunRevealObject1CFB(void)
 {
-    RunRevealObject1CFB();
+    RunRevealObject1CFB(cpu.x);
 }
 
 /*
@@ -3483,39 +3421,37 @@ void abi_RunRevealObject1CFB(void)
  * HOW: LoadObjectRecord, table reads at eight times the argument from the base just past this routine (the records
  * the argument selects lie further on), ApplyVelocity.
  * WAITS: no.
- * Entry: X the object. Exit: A, Y and the flags as the last read or call left them; X kept. Nothing is known to
- * reach it.
+ * Entry: X the object. Exit: X kept; no caller is known. Nothing is known to reach it.
  */
-void StartRevealObject1CFB(void)
+void StartRevealObject1CFB(uint8_t slot)
 {
-    StartRevealObjectAt(0xB040, cpu.x);
+    StartRevealObjectAt(0xB040, slot);
 }
 
 void abi_StartRevealObject1CFB(void)
 {
-    StartRevealObject1CFB();
+    StartRevealObject1CFB(cpu.x);
 }
 
 /*
  * @routine 1CFB:07D WaitRevealCondition1CFB
  * @run 74:B07D
  * WHAT IT DOES: Clears the invulnerability timer; while a hit of 1 to 4 is taken and TestRevealCondition says so:
- * sets in zField91 the bit numbered by the previous slot's start argument, puts the previous slot at this place,
- * starts rising at $FF.A0 for $30 frames with frame OBJ_WORK_F and counts the state on. The hit is cleared every
- * frame. (A program nothing loads; its bank is that of the loaded copy at 12EA.)
+ * sets in zField91 the bit numbered by the previous slot's start argument, puts this object at the previous slot's
+ * place, starts rising at $FF.A0 for $30 frames with frame OBJ_WORK_F and counts the state on. The hit is cleared
+ * every frame. (A program nothing loads; its bank is that of the loaded copy at 12EA.)
  * HOW: Compares of OBJ_HIT_TAKEN, TestRevealCondition, BitMaskFromIndex, CopyObjectPlace with X and Y swapped.
  * WAITS: no.
- * Entry: X the object. Exit: A, X, Y and the flags as its last instruction or call left them. Nothing is known to
- * reach it.
+ * Entry: X the object. Exit: X kept; no caller is known. Nothing is known to reach it.
  */
-void WaitRevealCondition1CFB(void)
+void WaitRevealCondition1CFB(uint8_t slot)
 {
-    WaitRevealConditionAt(0xB07D, 0xA959);
+    WaitRevealConditionAt(0xB07D, slot);
 }
 
 void abi_WaitRevealCondition1CFB(void)
 {
-    WaitRevealCondition1CFB();
+    WaitRevealCondition1CFB(cpu.x);
 }
 
 /*
@@ -3525,16 +3461,16 @@ void abi_WaitRevealCondition1CFB(void)
  * once its condition has held long enough. (A program nothing loads; its bank is that of the loaded copy at 12EA.)
  * HOW: A jump table through zTemp00-01.
  * WAITS: no.
- * Entry: X the object. Exit: C set when the condition has held its count. Nothing is known to reach it.
+ * Entry: X the object. Exit: C (true) set when the condition has held its count. Nothing is known to reach it.
  */
-void TestRevealCondition1CFB(void)
+bool TestRevealCondition1CFB(uint8_t slot)
 {
-    TestRevealConditionAt(0xB0BC, cpu.x);
+    return TestRevealConditionAt(0xB0BC, slot);
 }
 
 void abi_TestRevealCondition1CFB(void)
 {
-    TestRevealCondition1CFB();
+    abi_flag(P_C, TestRevealCondition1CFB(cpu.x));
 }
 
 /*
@@ -3544,16 +3480,17 @@ void abi_TestRevealCondition1CFB(void)
  * state restarts the count. (A program nothing loads; its bank is that of the loaded copy at 12EA.)
  * HOW: A compare, INC and a compare.
  * WAITS: no.
- * Entry: X the object. Exit: C the answer; A the state or the count. Nothing is known to reach it.
+ * Entry: X the object. Exit: C (true) the answer; its caller (WaitRevealCondition, through TestRevealCondition) reads
+ * C only. Nothing is known to reach it.
  */
-void RevealWhenPlayerState21CFB(void)
+bool RevealWhenPlayerState21CFB(uint8_t slot)
 {
-    RevealWhenPlayerState2At(0xB0D8, cpu.x);
+    return RevealWhenPlayerState2At(slot);
 }
 
 void abi_RevealWhenPlayerState21CFB(void)
 {
-    RevealWhenPlayerState21CFB();
+    abi_flag(P_C, RevealWhenPlayerState21CFB(cpu.x));
 }
 
 /*
@@ -3563,16 +3500,17 @@ void abi_RevealWhenPlayerState21CFB(void)
  * frame restarts the count. (A program nothing loads; its bank is that of the loaded copy at 12EA.)
  * HOW: A compare, INC and a compare; not yet long enough branches to the CLC and RTS of RevealWhenPlayerState2.
  * WAITS: no.
- * Entry: X the object. Exit: C the answer; A the frame or the count. Nothing is known to reach it.
+ * Entry: X the object. Exit: C (true) the answer; its caller (WaitRevealCondition, through TestRevealCondition) reads
+ * C only. Nothing is known to reach it.
  */
-void RevealWhenPlayerFrame471CFB(void)
+bool RevealWhenPlayerFrame471CFB(uint8_t slot)
 {
-    RevealWhenPlayerFrame47At(0xB0F2, cpu.x);
+    return RevealWhenPlayerFrame47At(slot);
 }
 
 void abi_RevealWhenPlayerFrame471CFB(void)
 {
-    RevealWhenPlayerFrame471CFB();
+    abi_flag(P_C, RevealWhenPlayerFrame471CFB(cpu.x));
 }
 
 /*
@@ -3582,16 +3520,17 @@ void abi_RevealWhenPlayerFrame471CFB(void)
  * state restarts the count. (A program nothing loads; its bank is that of the loaded copy at 12EA.)
  * HOW: A test, INC and a compare; not yet long enough branches to the CLC and RTS of RevealWhenPlayerState2.
  * WAITS: no.
- * Entry: X the object. Exit: C the answer; A the state or the count. Nothing is known to reach it.
+ * Entry: X the object. Exit: C (true) the answer; its caller (WaitRevealCondition, through TestRevealCondition) reads
+ * C only. Nothing is known to reach it.
  */
-void RevealWhenPlayerState01CFB(void)
+bool RevealWhenPlayerState01CFB(uint8_t slot)
 {
-    RevealWhenPlayerState0At(0xB10A, cpu.x);
+    return RevealWhenPlayerState0At(slot);
 }
 
 void abi_RevealWhenPlayerState01CFB(void)
 {
-    RevealWhenPlayerState01CFB();
+    abi_flag(P_C, RevealWhenPlayerState01CFB(cpu.x));
 }
 
 /*
@@ -3602,15 +3541,14 @@ void abi_RevealWhenPlayerState01CFB(void)
  * its bank is that of the loaded copy at 12EA.)
  * HOW: ApplyVelocityY, DEC, StepObjectFrames.
  * WAITS: no.
- * Entry: X the object. Exit: A, Y and the flags as the last instruction or call left them; X kept. Nothing is known
- * to reach it.
+ * Entry: X the object. Exit: X kept; no caller is known. Nothing is known to reach it.
  */
-void RiseThenBecomeKind1CFB(void)
+void RiseThenBecomeKind1CFB(uint8_t slot)
 {
-    RiseThenBecomeKindAt(0xB120, cpu.x);
+    RiseThenBecomeKindAt(0xB120, slot);
 }
 
 void abi_RiseThenBecomeKind1CFB(void)
 {
-    RiseThenBecomeKind1CFB();
+    RiseThenBecomeKind1CFB(cpu.x);
 }

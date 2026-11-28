@@ -9,6 +9,7 @@
 #include "routines.h"
 #include "ram.h"
 #include "stage_map.h"
+#include "stage_flow_b.h"
 #include "enemy_objects.h"
 #include "stage_enemies_l7.h"
 #include "stage_regs.h"
@@ -154,16 +155,6 @@ static SpawnedObject spawn_row(uint8_t row, const uint16_t tables[5], uint16_t r
     WR8(OBJ->y_lo[out.slot], byte);
     out.y_lo = byte;
     return out;
-}
-
-/* The body of StageSectionNext (stage_flow.c) with a program's own section table. */
-static StageRegs section_next(StageRegs r, uint16_t table)
-{
-    INC8(ZP->field82);
-    r.y = RD8(ZP->field82);
-    r = regs_loaded(r, rd8((uint16_t)(table + r.y)));
-    WR8(ZP->field83, r.a);
-    return r;
 }
 
 /* MaskStageRowCopy and MaskStageRow with a program's own offset table; from is 2 or 0. */
@@ -807,7 +798,7 @@ void abi_SetVramAddresses031F(void)
  */
 StageRegs StageSectionNext026D(StageRegs r)
 {
-    return section_next(r, 0x9C42);
+    return StageSectionNextAt(r, 0x9C42);
 }
 
 void abi_StageSectionNext026D(void)
@@ -826,7 +817,7 @@ void abi_StageSectionNext026D(void)
  */
 StageRegs StageSectionNext031D(StageRegs r)
 {
-    return section_next(r, 0x9E09);
+    return StageSectionNextAt(r, 0x9E09);
 }
 
 void abi_StageSectionNext031D(void)
@@ -845,7 +836,7 @@ void abi_StageSectionNext031D(void)
  */
 StageRegs StageSectionNext043D(StageRegs r)
 {
-    return section_next(r, 0x9ECD);
+    return StageSectionNextAt(r, 0x9ECD);
 }
 
 void abi_StageSectionNext043D(void)
@@ -864,7 +855,7 @@ void abi_StageSectionNext043D(void)
  */
 StageRegs StageSectionNext064D(StageRegs r)
 {
-    return section_next(r, 0x9CF3);
+    return StageSectionNextAt(r, 0x9CF3);
 }
 
 void abi_StageSectionNext064D(void)
@@ -883,7 +874,7 @@ void abi_StageSectionNext064D(void)
  */
 StageRegs StageSectionNext10DD(StageRegs r)
 {
-    return section_next(r, 0x9EC7);
+    return StageSectionNextAt(r, 0x9EC7);
 }
 
 void abi_StageSectionNext10DD(void)
@@ -902,7 +893,7 @@ void abi_StageSectionNext10DD(void)
  */
 StageRegs StageSectionNext122D(StageRegs r)
 {
-    return section_next(r, 0x9CC7);
+    return StageSectionNextAt(r, 0x9CC7);
 }
 
 void abi_StageSectionNext122D(void)
@@ -921,7 +912,7 @@ void abi_StageSectionNext122D(void)
  */
 StageRegs StageSectionNext1A2D(StageRegs r)
 {
-    return section_next(r, 0x9CBD);
+    return StageSectionNextAt(r, 0x9CBD);
 }
 
 void abi_StageSectionNext1A2D(void)
@@ -940,7 +931,7 @@ void abi_StageSectionNext1A2D(void)
  */
 StageRegs StageSectionNext1B8D(StageRegs r)
 {
-    return section_next(r, 0x9D09);
+    return StageSectionNextAt(r, 0x9D09);
 }
 
 void abi_StageSectionNext1B8D(void)
@@ -959,7 +950,7 @@ void abi_StageSectionNext1B8D(void)
  */
 StageRegs StageSectionNext1CED(StageRegs r)
 {
-    return section_next(r, 0x9C99);
+    return StageSectionNextAt(r, 0x9C99);
 }
 
 void abi_StageSectionNext1CED(void)

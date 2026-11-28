@@ -34,7 +34,8 @@ tell you.
 
 It is proper C by the Aladdin standard (PLAN section 2, ruled 2026-11-26):
 readable, documented C that may keep the register file, flag helpers and
-the frames exactness needs, and runs no original code. Typed arguments,
+the frames exactness needs, where a value really passes through them (see
+"No instruction steps" below), and runs no original code. Typed arguments,
 locals, loops, structs and named RAM are preferred where exactness allows,
 as Aladdin's strategy advises for the native step.
 

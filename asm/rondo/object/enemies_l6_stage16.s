@@ -272,16 +272,15 @@ JumpAwayThenLand_at1:
 
 ; @routine 16CB:6EC LoadThenScatterAlongList
 ; @run 70:B6EC
-; WHAT IT DOES: In state 0 loads the object's record, sets flash flags $10, gives it a random X speed high of -8 to 7 and Y speed high of -16 to -1, moves it once, then overwrites the speeds from the two tables at $B73F and $B747 by random rows and clears its animation step and timer. Later it steps the animation list at $B763, clears the object when it ends and otherwise moves it along Y.
+; WHAT IT DOES: In state 0 loads the object's record, sets flash flags $10, gives it a random X speed high of -8 to 7 and Y speed high of -16 to -1, moves it once, then overwrites the speeds from the two tables at $B73F and $B747 by random rows and clears its animation step and timer. In any other state it goes on as StepScatterAlongList (the code after the tables).
 ; HOW: LoadObjectRecord, NextRandom four times, ApplyVelocity, table reads (bank 70), StepObjectFrames, ApplyVelocityY, ClearObject.
 ; WAITS: no.
 ; Entry: X object, Y kept unless the step sets it. Exit: the last instruction's registers.
 LoadThenScatterAlongListVxLo = $B73F ; a table of the loaded overlay, read here
 LoadThenScatterAlongListVyLo = $B747 ; a table of the loaded overlay, read here
-LoadThenScatterAlongListBuffer = $FD80 ; a table of the loaded overlay, written here
 LoadThenScatterAlongList:
     lda a:OBJ_STATE,x
-    bne LoadThenScatterAlongList+$63
+    bne StepScatterAlongList
     jsr VecLoadObjectRecord
     lda #$10
     sta a:OBJ_SPRITE_ATTR,x
@@ -315,23 +314,22 @@ LoadThenScatterAlongList:
     stz a:OBJ_ANIM_STEP,x
     stz a:OBJ_ANIM_TIMER,x
     rts
-    rti
-    brk
-    cpy #$00
-    bra SoundCommandJump
-    brk
-    ora (zTemp00,x)
-    inc a:LoadThenScatterAlongListBuffer,x
-    bra LoadThenScatterAlongList+$60
-    rti
-    inc a:$63A9,x
+
+; @routine 16CB:74F StepScatterAlongList
+; @run 70:B74F
+; WHAT IT DOES: Steps the animation list at $B763; when it ends the object is cleared, otherwise it moves along Y (the part of LoadThenScatterAlongList after its two speed tables).
+; HOW: StepObjectFrames, then ApplyVelocityY or a tail jump into ClearObject.
+; WAITS: no.
+; Entry: X object, Y kept unless the step sets it. Exit: ended: as the step; else as ApplyVelocityY.
+StepScatterAlongList:
+    lda #$63
     sta z:zTemp10
     lda #$B7
     sta z:zTemp11
     jsr VecStepObjectFrames
-    bne LoadThenScatterAlongList_at0
+    bne StepScatterAlongList_at0
     jmp VecClearObject
-LoadThenScatterAlongList_at0:
+StepScatterAlongList_at0:
     jsr VecApplyVelocityY
     rts
 

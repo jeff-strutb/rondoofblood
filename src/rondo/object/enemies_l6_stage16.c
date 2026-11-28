@@ -467,9 +467,52 @@ void abi_JumpAwayThenLand(void)
 }
 
 /*
+ * @routine 16CB:74F StepScatterAlongList
+ * @run 70:B74F
+ * WHAT IT DOES: Steps the animation list at $B763; when it ends the object is cleared, otherwise it moves along Y (the part of LoadThenScatterAlongList after its two speed tables).
+ * HOW: StepObjectFrames, then ApplyVelocityY or a tail jump into ClearObject.
+ * WAITS: no.
+ * Entry: X object, Y kept unless the step sets it. Exit: ended: as the step; else as ApplyVelocityY.
+ */
+ObjArm StepScatterAlongList(uint8_t slot, uint8_t y_entry)
+{
+    ObjArm r = { 0 };
+    uint8_t y = y_entry;
+
+    WR8(ZP->temp10, 0x63);
+    WR8(ZP->temp11, 0xB7);
+    jsr_push(0xB75A);
+    r.step = StepObjectFrames(slot, &y);
+    jsr_pop();
+    r.y = y;
+    if (r.step == FRAME_LIST_ENDED) {
+        ClearObject(slot);
+        r.arm = SC_CLEARED;
+        return r;
+    }
+    jsr_push(0xB762);
+    r.move = ApplyVelocityY(slot);
+    jsr_pop();
+    r.arm = SC_MOVED;
+    return r;
+}
+
+static Ended step_scatter_along_list_exit_shim(ObjArm r)
+{
+    Ended e = frame_step_exit_shim(r);
+
+    return r.arm == SC_CLEARED ? e : ended_then(e, ended_of_axis_move(r.move));
+}
+
+void abi_StepScatterAlongList(void)
+{
+    abi_ended(step_scatter_along_list_exit_shim(StepScatterAlongList(cpu.x, cpu.y)));
+}
+
+/*
  * @routine 16CB:6EC LoadThenScatterAlongList
  * @run 70:B6EC
- * WHAT IT DOES: In state 0 loads the object's record, sets flash flags $10, gives it a random X speed high of -8 to 7 and Y speed high of -16 to -1, moves it once, then overwrites the speeds from the two tables at $B73F and $B747 by random rows and clears its animation step and timer. Later it steps the animation list at $B763, clears the object when it ends and otherwise moves it along Y.
+ * WHAT IT DOES: In state 0 loads the object's record, sets flash flags $10, gives it a random X speed high of -8 to 7 and Y speed high of -16 to -1, moves it once, then overwrites the speeds from the two tables at $B73F and $B747 by random rows and clears its animation step and timer. In any other state it goes on as StepScatterAlongList (the code after the tables).
  * HOW: LoadObjectRecord, NextRandom four times, ApplyVelocity, table reads (bank 70), StepObjectFrames, ApplyVelocityY, ClearObject.
  * WAITS: no.
  * Entry: X object, Y kept unless the step sets it. Exit: the last instruction's registers.
@@ -478,26 +521,15 @@ ObjArm LoadThenScatterAlongList(uint8_t slot, uint8_t y_entry)
 {
     ObjArm r = { 0 };
     RandomResult random;
-    uint8_t nz, last, y = y_entry, index;
+    uint8_t nz, last, index;
     bool carry;
 
     r.first = RD8(OBJ->state[slot]);
-    if (r.first != 0) {
-        WR8(ZP->temp10, 0x63);
-        WR8(ZP->temp11, 0xB7);
-        jsr_push(0xB75A);
-        r.step = StepObjectFrames(slot, &y);
-        jsr_pop();
-        r.y = y;
-        if (r.step == FRAME_LIST_ENDED) {
-            ClearObject(slot);
-            r.arm = SC_CLEARED;
-            return r;
-        }
-        jsr_push(0xB762);
-        r.move = ApplyVelocityY(slot);
-        jsr_pop();
-        r.arm = SC_MOVED;
+    if (r.first != 0) {                            /* BNE $B74F, past the two tables */
+        uint8_t state = r.first;
+
+        r = StepScatterAlongList(slot, y_entry);
+        r.first = state;
         return r;
     }
     jsr_push(0xB6F4);
@@ -544,8 +576,7 @@ static Ended load_then_scatter_along_list_exit_shim(ObjArm r)
     Ended e;
 
     if (r.arm != SC_STARTED) {
-        e = ended_then(ended_load(r.first), frame_step_exit_shim(r));
-        return r.arm == SC_CLEARED ? e : ended_then(e, ended_of_axis_move(r.move));
+        return ended_then(ended_load(r.first), step_scatter_along_list_exit_shim(r));
     }
     e = ended_then(ended_of_random(r.random), ended_with_carry(ended_with_y(ended_load((uint8_t)(r.random.value & 0x03)), r.y), false));
     return ended_then(e, ended_load(r.second));

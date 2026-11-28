@@ -675,6 +675,8 @@ ObjArm SoundThenAimRandomLength(uint8_t slot, uint8_t y_entry);
 ObjArm CountThenSpawnInState2(uint8_t slot);
 ObjArm WaitForPressThenAnimate(uint8_t slot, uint8_t y_entry);
 ObjArm LoadThenScatterAlongList(uint8_t slot, uint8_t y_entry);
+ObjArm StepScatterAlongList(uint8_t slot, uint8_t y_entry);
+void abi_StepScatterAlongList(void);
 ObjArm TurnTowardPlayerAndMove(uint8_t slot, uint8_t y_entry);
 ObjArm FollowSlot10WithHitBox(uint8_t slot);
 ObjArm SpeedFromRandomRow(uint8_t slot);

@@ -816,6 +816,8 @@ L8Arm ClearIfAboveOrFall(uint8_t slot, L8Layout lay);
 L8St16FlingArm LoadRecordRandomFlingOrFall(uint8_t slot, L8Layout lay);
 L8St16ScreenArm LoadRecordThenClearEnemiesAtScreen2(uint8_t slot, uint8_t y_entry);
 L8St16HomeArm LoadRecordThenFollowOrHomeIn(uint8_t slot, L8Layout lay);
+L8St16HomeArm FollowThenHomeIn(uint8_t slot, L8Layout lay);
+void abi_FollowThenHomeIn(void);
 
 /* object/enemies_l8_st17.c */
 /* StartRingOfPieces: the last pass of the loop: the slot search, and when the last number was placed the number and the last byte copied. */

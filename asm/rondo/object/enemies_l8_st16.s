@@ -119,25 +119,31 @@ StepListThenClearWhenEnded:
 
 ; @routine 05CC:282 LoadRecordThenFollowOrHomeIn
 ; @run 70:BA82
-; WHAT IT DOES: In state 0 loads the record and sets the Y speed $1A. Later (unless the game's sub-mode is 4) it takes the place of slot $10 and moves by an X speed from the table at $BA90 by its number and slot $10's facing. While OBJ_WORK_D is 0 and slot $10 is in state 4 with OBJ_SUBSTATE of 2 or 3 it waits for a hit of 1 to 4, then takes the distance to the player as its aim (OBJ_WORK_E, OBJ_WORK_F) and sets OBJ_WORK_D 1. While OBJ_WORK_D is not 0 it homes in: it puts slot 0 at its place and moves it by the aim (turned on a step by the sign of each part), restores the speed of slot $10 and ends.
-; HOW: LoadObjectRecord, CopyObjectPlaceBack, ApplyVelocity, CopyObjectPlace, ApplyVelocity with X and Y swapped, compares, table reads, stores.
+; WHAT IT DOES: In state 0 loads the record and sets the Y speed $1A. In any other state it goes on as FollowThenHomeIn (the code after the table of speeds at $BA90).
+; HOW: LoadObjectRecord and a store.
 ; WAITS: no.
-; Entry: X object. Exit: as the last instruction that ran. The arm that takes the aim and the whole of the homing arm ran in no script (the draft stops there); the code at $BB62 that the homing arm calls has no row and is written here as inside_edge_band.
+; Entry: X object. Exit: as the last instruction that ran.
 LoadRecordThenFollowOrHomeInVxHi = $BA90 ; a table of the loaded overlay, read here
 LoadRecordThenFollowOrHomeIn:
     lda a:OBJ_STATE,x
-    bne LoadRecordThenFollowOrHomeIn+$12
+    bne FollowThenHomeIn
     jsr VecLoadObjectRecord
     lda #$1A
     sta a:OBJ_VY_HI,x
     rts
-    cpx a:$0DF3
-    trb z:$A5
-    and (zPlayerPush),y
-    tsb z:$F0
-    rmb5 z:zCharacterLoaded
-    bpl CountDownThenClearAndAdvanceSlot10
-    lda z:$40
+
+; @routine 05CC:294 FollowThenHomeIn
+; @run 70:BA94
+; WHAT IT DOES: LoadRecordThenFollowOrHomeIn from the code after its table: unless the game's sub-mode is 4 it takes the place of slot $10, moves by an X speed from the table at $BA90, waits for a hit to take its aim, and once aimed homes in with slot 0.
+; HOW: CopyObjectPlaceBack, ApplyVelocity, CopyObjectPlace, compares, table reads, stores.
+; WAITS: no.
+; Entry: X object. Exit: as the last instruction that ran (l8_follow_or_home_exit_shim).
+FollowThenHomeIn:
+    lda z:zGameSubMode
+    cmp #$04
+    beq FollowThenHomeIn_at1
+    ldy #$10
+    jsr VecCopyObjectPlaceBack
     txa
     sec
     sbc #$11
@@ -149,23 +155,23 @@ LoadRecordThenFollowOrHomeIn:
     sta a:OBJ_VX_HI,x
     jsr VecApplyVelocity
     lda a:OBJ_WORK_D,x
-    bne LoadRecordThenFollowOrHomeIn_at0
+    bne FollowThenHomeIn_at0
     lda a:OBJ_STATE+16
     cmp #$04
-    bne LoadRecordThenFollowOrHomeIn_at1
+    bne FollowThenHomeIn_at1
     lda a:OBJ_SUBSTATE+16
     cmp #$02
-    beq LoadRecordThenFollowOrHomeIn_at2
+    beq FollowThenHomeIn_at2
     cmp #$03
-    beq LoadRecordThenFollowOrHomeIn_at2
+    beq FollowThenHomeIn_at2
     rts
-LoadRecordThenFollowOrHomeIn_at2:
+FollowThenHomeIn_at2:
     lda #$02
     sta a:OBJ_HITBOX_ON,x
     lda a:OBJ_HIT_TAKEN,x
-    beq LoadRecordThenFollowOrHomeIn_at1
+    beq FollowThenHomeIn_at1
     cmp #$05
-    bcs LoadRecordThenFollowOrHomeIn_at1
+    bcs FollowThenHomeIn_at1
     lda a:OBJ_X_LO
     sec
     sbc a:OBJ_X_LO,x
@@ -176,15 +182,15 @@ LoadRecordThenFollowOrHomeIn_at2:
     sta a:OBJ_WORK_F,x
     lda #$01
     sta a:OBJ_WORK_D,x
-LoadRecordThenFollowOrHomeIn_at1:
+FollowThenHomeIn_at1:
     rts
-LoadRecordThenFollowOrHomeIn_at0:
+FollowThenHomeIn_at0:
     jsr CarryIfOffSides05CC
-    bcs LoadRecordThenFollowOrHomeIn_at3
+    bcs FollowThenHomeIn_at3
     lda a:OBJ_STATE+16
     cmp #$04
     bne RichterWallLift
-LoadRecordThenFollowOrHomeIn_at3:
+FollowThenHomeIn_at3:
     ldy #$00
     jsr VecCopyObjectPlace
     lda a:OBJ_WORK_E,x
@@ -195,7 +201,7 @@ LoadRecordThenFollowOrHomeIn_at3:
     jsr VecApplyVelocity
     sxy
     lda a:OBJ_WORK_E,x
-    beq LoadRecordThenFollowOrHomeIn_at4
+    beq FollowThenHomeIn_at4
     rol a
     rol a
     and #$01
@@ -204,9 +210,9 @@ LoadRecordThenFollowOrHomeIn_at3:
     clc
     adc a:RichterWallLiftHigh+1,y
     sta a:OBJ_WORK_E,x
-LoadRecordThenFollowOrHomeIn_at4:
+FollowThenHomeIn_at4:
     lda a:OBJ_WORK_F,x
-    beq LoadRecordThenFollowOrHomeIn_at5
+    beq FollowThenHomeIn_at5
     rol a
     rol a
     and #$01
@@ -215,7 +221,7 @@ LoadRecordThenFollowOrHomeIn_at4:
     clc
     adc a:RichterWallLiftHigh+1,y
     sta a:OBJ_WORK_F,x
-LoadRecordThenFollowOrHomeIn_at5:
+FollowThenHomeIn_at5:
     lda a:OBJ_VX_HI+16
     sta a:OBJ_VX_HI
     lda a:OBJ_VX_LO+16

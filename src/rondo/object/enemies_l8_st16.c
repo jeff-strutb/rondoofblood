@@ -741,26 +741,40 @@ static Ended l8_band_exit_shim(L8St16Band r)
 /*
  * @routine 05CC:282 LoadRecordThenFollowOrHomeIn
  * @run 70:BA82
- * WHAT IT DOES: In state 0 loads the record and sets the Y speed $1A. Later (unless the game's sub-mode is 4) it takes the place of slot $10 and moves by an X speed from the table at $BA90 by its number and slot $10's facing. While OBJ_WORK_D is 0 and slot $10 is in state 4 with OBJ_SUBSTATE of 2 or 3 it waits for a hit of 1 to 4, then takes the distance to the player as its aim (OBJ_WORK_E, OBJ_WORK_F) and sets OBJ_WORK_D 1. While OBJ_WORK_D is not 0 it homes in: it puts slot 0 at its place and moves it by the aim (turned on a step by the sign of each part), restores the speed of slot $10 and ends.
- * HOW: LoadObjectRecord, CopyObjectPlaceBack, ApplyVelocity, CopyObjectPlace, ApplyVelocity with X and Y swapped, compares, table reads, stores.
+ * WHAT IT DOES: In state 0 loads the record and sets the Y speed $1A. In any other state it goes on as FollowThenHomeIn (the code after the table of speeds at $BA90).
+ * HOW: LoadObjectRecord and a store.
  * WAITS: no.
- * Entry: X object. Exit: as the last instruction that ran (l8_follow_or_home_exit_shim). The arm that takes the aim and the whole of the homing arm ran in no script (the draft stops there); the code at $BB62 that the homing arm calls has no row and is written here as inside_edge_band.
+ * Entry: X object. Exit: as the last instruction that ran (l8_follow_or_home_exit_shim).
  */
 L8St16HomeArm LoadRecordThenFollowOrHomeIn(uint8_t slot, L8Layout lay)
 {
     L8St16HomeArm r = { 0 };
-    uint8_t state, index, y, aim, value, flags;
+
+    if (RD8(OBJ->state[slot]) != 0) {              /* BNE $BA94, past the table of speeds */
+        return FollowThenHomeIn(slot, lay);
+    }
+    jsr_push(l8_at(lay, 0xBA8A));
+    r.record = l8_record(slot);
+    jsr_pop();
+    WR8(OBJ->vy_hi[slot], 0x1A);
+    r.arm = HOME_NEW;
+    return r;
+}
+
+/*
+ * @routine 05CC:294 FollowThenHomeIn
+ * @run 70:BA94
+ * WHAT IT DOES: LoadRecordThenFollowOrHomeIn from the code after its table: unless the game's sub-mode is 4 it takes the place of slot $10, moves by an X speed from the table at $BA90, waits for a hit to take its aim, and once aimed homes in with slot 0.
+ * HOW: CopyObjectPlaceBack, ApplyVelocity, CopyObjectPlace, compares, table reads, stores.
+ * WAITS: no.
+ * Entry: X object. Exit: as the last instruction that ran (l8_follow_or_home_exit_shim).
+ */
+L8St16HomeArm FollowThenHomeIn(uint8_t slot, L8Layout lay)
+{
+    L8St16HomeArm r = { 0 };
+    uint8_t index, y, aim, value, flags;
     Sum diff;
 
-    state = RD8(OBJ->state[slot]);
-    if (state == 0) {
-        jsr_push(l8_at(lay, 0xBA8A));
-        r.record = l8_record(slot);
-        jsr_pop();
-        WR8(OBJ->vy_hi[slot], 0x1A);
-        r.arm = HOME_NEW;
-        return r;
-    }
     r.mode = RD8(ZP->game_sub_mode);
     if (r.mode == 4) {
         r.arm = HOME_PAUSED;
@@ -928,6 +942,11 @@ static Ended l8_follow_or_home_exit_shim(L8St16HomeArm r)
         e = then(e, ended_of_sum(r.sum_y));
     }
     return then(e, ended_load(2));
+}
+
+void abi_FollowThenHomeIn(void)
+{
+    abi_ended(l8_follow_or_home_exit_shim(FollowThenHomeIn(cpu.x, L8_LOADED)));
 }
 
 void abi_LoadRecordThenFollowOrHomeIn(void)

@@ -139,7 +139,7 @@ CarrierWaitForRider0D52_at1:
     rts
 CarrierWaitForRider0D52_at2:
     tya
-    sta a:OBJ_PIECE_NEXT,x
+    sta a:OBJ_WORK_D,x
 CarrierWaitForRider0D52_at3:
     inc a:OBJ_STATE,x
 CarrierWaitForRider0D52_at4:
@@ -159,16 +159,16 @@ CarrierPickUp0D52:
     lda a:OBJ_FRAME,x
     cmp #$50
     bne CarrierWaitForRider0D52_at4
-    ldy a:OBJ_PIECE_NEXT,x
+    ldy a:OBJ_WORK_D,x
     jsr VecClearObjectInY
-    stz a:OBJ_PIECE_PLACE,x
+    stz a:OBJ_WORK_E,x
     ldy #$10
 CarrierPickUp0D52_at0:
     lda a:OBJ_KIND,y
     cmp #$2E
     bne CarrierPickUp0D52_at1
-    lda a:OBJ_PIECE_NEXT,y
-    cmp a:OBJ_PIECE_NEXT,x
+    lda a:OBJ_WORK_D,y
+    cmp a:OBJ_WORK_D,x
     beq CarrierPickUp0D52_at2
 CarrierPickUp0D52_at1:
     iny
@@ -177,9 +177,9 @@ CarrierPickUp0D52_at1:
     rts
 CarrierPickUp0D52_at2:
     tya
-    sta a:OBJ_PIECE_PLACE,x
+    sta a:OBJ_WORK_E,x
     lda #$4B
-    sta a:OBJ_PIECE_NEXT,y
+    sta a:OBJ_WORK_D,y
     rts
 CarrierPickUp0D52_at3:
     lda #$F8
@@ -208,11 +208,11 @@ CarrierWalkAway0D52:
 ; WAITS: no.
 ; Entry: X object. Exit: as the last instruction, call or jump left them.
 ForgetLostLoad0D52:
-    ldy a:OBJ_PIECE_PLACE,x
+    ldy a:OBJ_WORK_E,x
     lda a:OBJ_KIND,y
     cmp #$2E
     beq CarrierWaitForRider0D52_at4
-    stz a:OBJ_PIECE_PLACE,x
+    stz a:OBJ_WORK_E,x
     rts
 
 ; @routine 0D52:72B CarrierPutDown0D52
@@ -230,7 +230,7 @@ CarrierPutDown0D52:
     lda a:OBJ_FRAME,x
     cmp #$4B
     bne CarrierWaitForRider0D52_at4
-    ldy a:OBJ_PIECE_PLACE,x
+    ldy a:OBJ_WORK_E,x
     beq CarrierPutDown0D52_at0
     jsr VecClearObjectInY
 CarrierPutDown0D52_at0:
@@ -438,7 +438,7 @@ PlatformTravel0D53_at1:
     rts
 PlatformTravel0D53_at2:
     txa
-    sta a:OBJ_FALL_LO,y
+    sta a:OBJ_WORK_H,y
     lda #$01
     sta a:OBJ_STATE,y
     rts
@@ -448,7 +448,7 @@ PlatformTravel0D53_at3:
     bne PlatformTravel0D53_at4
     inc a:OBJ_STATE,x
     lda #$D8
-    sta a:OBJ_PIECE_NEXT,x
+    sta a:OBJ_WORK_D,x
     jsr PlatformSpeedByState0D53
 PlatformTravel0D53_at4:
     rts
@@ -463,8 +463,8 @@ PlatformSwing0D53:
     lda #$C0
     sta z:zTemp00
     stz z:zTemp01
-    inc a:OBJ_PIECE_NEXT,x
-    lda a:OBJ_PIECE_NEXT,x
+    inc a:OBJ_WORK_D,x
+    lda a:OBJ_WORK_D,x
     jsr VecScaleBySine
     lda z:SpriteFlipMask
     sta a:OBJ_VY_LO,x
@@ -477,7 +477,7 @@ PlatformSwing0D53:
     bne PlatformTravel0D53_at4
     stz a:OBJ_Y_FRAC,x
     inc a:OBJ_STATE,x
-    inc a:OBJ_PIECE_PLACE,x
+    inc a:OBJ_WORK_E,x
     jsr PlatformSpeedByState0D53
     rts
 
@@ -503,7 +503,7 @@ PlatformReturn0D53:
     beq PlatformReturn0D53_at0
     cmp #$03
     bne PlatformTravel0D53_at4
-    lda a:OBJ_SWOOP_SPEED_LO,x
+    lda a:OBJ_WORK_F,x
     bne PlatformTravel0D53_at4
     lda z:zTemp00
     cmp #$6C
@@ -511,7 +511,7 @@ PlatformReturn0D53:
     txa
     lsr a
     bcc PlatformTravel0D53_at4
-    inc a:OBJ_SWOOP_SPEED_LO,x
+    inc a:OBJ_WORK_F,x
     jmp SpawnPlatformLow0D53
 PlatformReturn0D53_at0:
     lda z:zTemp00
@@ -521,8 +521,8 @@ PlatformReturn0D53_at0:
     sta a:OBJ_X_LO,x
     lda #$01
     sta a:OBJ_STATE,x
-    stz a:OBJ_PIECE_PLACE,x
-    stz a:OBJ_SWOOP_SPEED_LO,x
+    stz a:OBJ_WORK_E,x
+    stz a:OBJ_WORK_F,x
     jsr PlatformSpeedByState0D53
     rts
 
@@ -561,7 +561,7 @@ PlatformCarryPlayer0D53_at0:
 ; Entry: X object. Exit: as the last instruction, call or jump left them.
 PlatformList0D53 = $9203 ; a frame list
 PlatformStepList0D53:
-    lda a:OBJ_PIECE_PLACE,x
+    lda a:OBJ_WORK_E,x
     beq PlatformCarryPlayer0D53_at0
     lda #$03
     sta z:zTemp10
@@ -569,7 +569,7 @@ PlatformStepList0D53:
     sta z:zTemp11
     jsr VecStepObjectFrames
     bne PlatformCarryPlayer0D53_at0
-    stz a:OBJ_PIECE_PLACE,x
+    stz a:OBJ_WORK_E,x
     rts
 
 ; @routine 0D53:214 SpawnPlatformLow0D53
@@ -604,7 +604,7 @@ SpawnPlatformLow0D53:
     jsr VecStartObjectAtPlace
     txa
     plx
-    sta a:OBJ_PIECE_NEXT,y
+    sta a:OBJ_WORK_D,y
     lda #$80
     sta a:OBJ_START_ARG,y
 SpawnPlatformLow0D53_at0:
@@ -635,7 +635,7 @@ SpawnPlatformHigh0D53:
     lda #$81
     sta a:OBJ_START_ARG,y
     sty z:zBurstCount
-    lda a:OBJ_PIECE_PLACE,x
+    lda a:OBJ_WORK_E,x
     beq SpawnPlatformHigh0D53_at0
     jsr VecFindFreeSlotFrom30
     bcc SpawnPlatformLow0D53_at0
@@ -645,7 +645,7 @@ SpawnPlatformHigh0D53:
     jsr VecStartObjectAtPlace
     txa
     plx
-    sta a:OBJ_PIECE_NEXT,y
+    sta a:OBJ_WORK_D,y
     lda #$80
     sta a:OBJ_START_ARG,y
 SpawnPlatformHigh0D53_at0:
@@ -696,9 +696,9 @@ BlockWaitForEvent0D53:
     and a:EventFlags,y
     beq BlockWaitForEvent0D53_at0
     lda #$10
-    sta a:OBJ_SWOOP_SPEED_LO
+    sta a:OBJ_WORK_F
     lda #$A0
-    sta a:OBJ_PIECE_PLACE
+    sta a:OBJ_WORK_E
     inc a:OBJ_STATE,x
 BlockWaitForEvent0D53_at0:
     rts
@@ -712,9 +712,9 @@ BlockWaitForEvent0D53_at0:
 BlockLines0D53 = $9340 ; Y by number
 BlockWaits0D53 = $934B ; wait by number
 BlockFall0D53:
-    lda a:OBJ_PIECE_NEXT,x
+    lda a:OBJ_WORK_D,x
     beq BlockFall0D53_at0
-    dec a:OBJ_PIECE_NEXT,x
+    dec a:OBJ_WORK_D,x
     rts
 BlockFall0D53_at0:
     jsr VecApplyVelocityY
@@ -736,7 +736,7 @@ BlockFall0D53_at0:
     bmi BlockFall0D53_at2
     ldy a:OBJ_START_ARG,x
     lda a:BlockWaits0D53,y
-    sta a:OBJ_PIECE_NEXT,x
+    sta a:OBJ_WORK_D,x
     lda #$F8
     sta a:OBJ_VX_HI,x
     jsr VecApplyVelocityX

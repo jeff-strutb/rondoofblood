@@ -31,6 +31,26 @@ static void p_sum(Sum s)
     abi_flag(P_V, s.overflow);
 }
 
+/* What a probe found: the answer in A, and N as the read left it (MariaObjectProbeBelow branches on it). */
+typedef struct {
+    uint8_t answer;
+    bool negative;
+} ProbeRead;
+
+/* N as the terrain read leaves it: from the answer, from the compare with $9C past the handled tiles, or as the
+ * overlay's own read left it. */
+static bool read_negative(TileRead read)
+{
+    switch (read.kind) {
+    case TILE_PAST_HANDLED:
+        return ((uint8_t)(read.attribute - 0x9C) & 0x80) != 0;
+    case TILE_BY_ORIGINAL:
+        return (cpu.p & P_N) != 0;
+    default:
+        return (tile_answer(read) & 0x80) != 0;
+    }
+}
+
 /*
  * @routine 01E2:451 MariaObjectProbe
  * @run 6E:CC51
@@ -39,12 +59,13 @@ static void p_sum(Sum s)
  * HOW: The point to zTemp00-03 (its Y first; a carry out of the low byte is the bottom), then the tail JMP to the
  * stage overlay's read at $8006 (StageTileRead).
  * WAITS: no.
- * Entry: X the object, zTemp04-07 the offset. Exit: past the bottom, A 0, N and Z from the Y add, C set, V from it.
- * Else as the stage's read left the processor.
+ * Entry: X the object, zTemp04-07 the offset. Exit: A the answer (0 past the bottom), N as the read left it (past the
+ * bottom, from the Y add); X kept. Its callers read A, and MariaObjectProbeBelow N; nothing else.
  */
-void MariaObjectProbe(void)
+static ProbeRead probe(uint8_t object)
 {
-    uint8_t object = cpu.x;
+    ProbeRead found;
+    TileRead read;
     uint8_t value, offset;
     Sum s;
 
@@ -53,9 +74,9 @@ void MariaObjectProbe(void)
     s = add_bytes(value, offset, false);
     WR8(ZP->temp02, s.value);
     if (s.carry) {
-        p_sum(s);
-        cpu.a = 0;
-        return;
+        found.answer = 0;                                /* CLA, which leaves N from the add */
+        found.negative = (s.value & 0x80) != 0;
+        return found;
     }
     value = RD8(OBJ->y_hi[object]);
     offset = RD8(ZP->temp07);
@@ -69,13 +90,27 @@ void MariaObjectProbe(void)
     offset = RD8(ZP->temp05);
     s = add_bytes(value, offset, s.carry);
     WR8(ZP->temp01, s.value);
-    p_sum(s);
-    terrain_read_exit_shim(StageTileRead());
+    /* A stage overlay whose read has no C is entered with the processor as the JMP leaves it. */
+    cpu.x = object;
+    cpu.a = s.value;
+    abi_nz(s.value);
+    abi_flag(P_C, s.carry);
+    abi_flag(P_V, s.overflow);
+    read = StageTileRead();
+    found.answer = tile_answer(read);
+    found.negative = read_negative(read);
+    return found;
+}
+
+uint8_t MariaObjectProbe(uint8_t object)
+{
+    return probe(object).answer;
 }
 
 void abi_MariaObjectProbe(void)
 {
-    MariaObjectProbe();
+    cpu.a = MariaObjectProbe(cpu.x);
+    abi_nz(cpu.a);
 }
 
 /*
@@ -85,32 +120,27 @@ void abi_MariaObjectProbe(void)
  * HOW: The offsets to zTemp04 and zTemp06 (read back for their signs, which make zTemp05 and zTemp07), then the tail
  * JMP to MariaObjectProbe.
  * WAITS: no.
- * Entry: A across, Y down, X the object. Exit: as MariaObjectProbe.
+ * Entry: A across, Y down, X the object. Exit: A the answer; X kept. Its callers read A only.
  */
-void MariaObjectProbeAt(void)
+uint8_t MariaObjectProbeAt(uint8_t object, uint8_t across, uint8_t down)
 {
-    uint8_t value;
-
     WR8(ZP->temp07, 0);
     WR8(ZP->temp05, 0);
-    WR8(ZP->temp04, cpu.a);
-    value = RD8(ZP->temp04);
-    p_lda(value);
-    if (value & 0x80) {
-        abi_nz(DEC8(ZP->temp05));
+    WR8(ZP->temp04, across);
+    if (RD8(ZP->temp04) & 0x80) {
+        (void)DEC8(ZP->temp05);
     }
-    WR8(ZP->temp06, cpu.y);
-    cpu.y = RD8(ZP->temp06);
-    abi_nz(cpu.y);
-    if (cpu.y & 0x80) {
-        abi_nz(DEC8(ZP->temp07));
+    WR8(ZP->temp06, down);
+    if (RD8(ZP->temp06) & 0x80) {
+        (void)DEC8(ZP->temp07);
     }
-    MariaObjectProbe();
+    return MariaObjectProbe(object);
 }
 
 void abi_MariaObjectProbeAt(void)
 {
-    MariaObjectProbeAt();
+    cpu.a = MariaObjectProbeAt(cpu.x, cpu.a, cpu.y);
+    abi_nz(cpu.a);
 }
 
 /*
@@ -119,19 +149,22 @@ void abi_MariaObjectProbeAt(void)
  * WHAT IT DOES: MariaObjectProbeAt's answer, bit 1 only.
  * HOW: A BSR to MariaObjectProbeAt, then AND #$02.
  * WAITS: no.
- * Entry: as MariaObjectProbeAt. Exit: A the bit, N and Z from it; the rest as MariaObjectProbe left them.
+ * Entry: as MariaObjectProbeAt. Exit: A the bit, Z from it; X kept. Its callers branch on Z.
  */
-void MariaObjectProbeAtBit1(void)
+uint8_t MariaObjectProbeAtBit1(uint8_t object, uint8_t across, uint8_t down)
 {
+    uint8_t answer;
+
     jsr_push(0xCC78);
-    MariaObjectProbeAt();
+    answer = MariaObjectProbeAt(object, across, down);
     jsr_pop();
-    p_lda((uint8_t)(cpu.a & 0x02));
+    return (uint8_t)(answer & 0x02);
 }
 
 void abi_MariaObjectProbeAtBit1(void)
 {
-    MariaObjectProbeAtBit1();
+    cpu.a = MariaObjectProbeAtBit1(cpu.x, cpu.a, cpu.y);
+    abi_nz(cpu.a);
 }
 
 /*
@@ -140,19 +173,22 @@ void abi_MariaObjectProbeAtBit1(void)
  * WHAT IT DOES: MariaObjectProbeAt's answer, bits 0 and 4 only.
  * HOW: A BSR to MariaObjectProbeAt, then AND #$11.
  * WAITS: no.
- * Entry: as MariaObjectProbeAt. Exit: A the bits, N and Z from them; the rest as MariaObjectProbe left them.
+ * Entry: as MariaObjectProbeAt. Exit: A the bits, Z from them; X kept. Its callers read A and Z.
  */
-void MariaObjectProbeAtSolid(void)
+uint8_t MariaObjectProbeAtSolid(uint8_t object, uint8_t across, uint8_t down)
 {
+    uint8_t answer;
+
     jsr_push(0xCC7D);
-    MariaObjectProbeAt();
+    answer = MariaObjectProbeAt(object, across, down);
     jsr_pop();
-    p_lda((uint8_t)(cpu.a & 0x11));
+    return (uint8_t)(answer & 0x11);
 }
 
 void abi_MariaObjectProbeAtSolid(void)
 {
-    MariaObjectProbeAtSolid();
+    cpu.a = MariaObjectProbeAtSolid(cpu.x, cpu.a, cpu.y);
+    abi_nz(cpu.a);
 }
 
 /*
@@ -162,28 +198,29 @@ void abi_MariaObjectProbeAtSolid(void)
  * bit 7 set.
  * HOW: The offset to zTemp06 (zTemp04, zTemp05 and zTemp07 zero), MariaObjectProbe, then AND #$11, or CLA on N set.
  * WAITS: no.
- * Entry: A rows down, X the object. Exit: A the bits, N and Z from them; or A 0 with N set; the rest as
- * MariaObjectProbe left them.
+ * Entry: A rows down, X the object. Exit: A the bits, or 0; X kept. Its callers branch on Z from it.
  */
-void MariaObjectProbeBelow(void)
+uint8_t MariaObjectProbeBelow(uint8_t object, uint8_t down)
 {
-    WR8(ZP->temp06, cpu.a);
+    ProbeRead found;
+
+    WR8(ZP->temp06, down);
     WR8(ZP->temp07, 0);
     WR8(ZP->temp04, 0);
     WR8(ZP->temp05, 0);
     jsr_push(0xCC3C);
-    MariaObjectProbe();
+    found = probe(object);
     jsr_pop();
-    if (cpu.p & P_N) {
-        cpu.a = 0;
-        return;
+    if (found.negative) {
+        return 0;
     }
-    p_lda((uint8_t)(cpu.a & 0x11));
+    return (uint8_t)(found.answer & 0x11);
 }
 
 void abi_MariaObjectProbeBelow(void)
 {
-    MariaObjectProbeBelow();
+    cpu.a = MariaObjectProbeBelow(cpu.x, cpu.a);
+    abi_nz(cpu.a);
 }
 
 /*
@@ -192,23 +229,26 @@ void abi_MariaObjectProbeBelow(void)
  * WHAT IT DOES: Reads the terrain A rows below an object: bits 0, 4 and 5 of the answer.
  * HOW: The offset to zTemp06 (zTemp04, zTemp05 and zTemp07 zero), MariaObjectProbe, then AND #$31.
  * WAITS: no.
- * Entry: A rows down, X the object. Exit: A the bits, N and Z from them; the rest as MariaObjectProbe left them.
+ * Entry: A rows down, X the object. Exit: A the bits, Z from them; X kept. Its callers read A and Z.
  */
-void MariaObjectProbeBelowAny(void)
+uint8_t MariaObjectProbeBelowAny(uint8_t object, uint8_t down)
 {
-    WR8(ZP->temp06, cpu.a);
+    uint8_t answer;
+
+    WR8(ZP->temp06, down);
     WR8(ZP->temp07, 0);
     WR8(ZP->temp04, 0);
     WR8(ZP->temp05, 0);
     jsr_push(0xCC4E);
-    MariaObjectProbe();
+    answer = MariaObjectProbe(object);
     jsr_pop();
-    p_lda((uint8_t)(cpu.a & 0x31));
+    return (uint8_t)(answer & 0x31);
 }
 
 void abi_MariaObjectProbeBelowAny(void)
 {
-    MariaObjectProbeBelowAny();
+    cpu.a = MariaObjectProbeBelowAny(cpu.x, cpu.a);
+    abi_nz(cpu.a);
 }
 
 /*

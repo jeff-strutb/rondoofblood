@@ -27,7 +27,6 @@ enum {
 void MariaRunCompanions(void);                                       /* object/maria_objects_slots.c */
 void MariaAttackObject(void);                                        /* object/maria_objects_attack.c */
 void MariaItem5(void);                                               /* object/maria_objects_attack.c */
-void MariaKind2(void);                                               /* object/maria_objects_kind2.c */
 void MariaItem3(void);                                               /* object/maria_objects_items2.c */
 void MariaItem6(void);                                               /* object/maria_objects_items2.c */
 void MariaItem8(void);                                               /* object/maria_objects_items2.c */
@@ -81,7 +80,7 @@ void MariaRunObjectSlot(void)
         MariaAttackObject();
         break;
     case KIND_2:
-        MariaKind2();
+        cpu.x = MariaKind2();
         break;
     case KIND_3:
         MariaItem3();

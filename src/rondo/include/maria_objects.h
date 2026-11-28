@@ -73,7 +73,39 @@ static inline void ox_flush(MExit *e)
     *e = mx_none();
 }
 
+/* A JSR: its frame with the disc's return address around the call. */
+#ifndef JSR
+#define JSR(ret, call) do { jsr_push(ret); call; jsr_pop(); } while (0)
+#endif
+
+/* object/maria_objects_kind2.c: the state routines give back X, the slot; the rest take it. */
+uint8_t MariaKind2(void);
+uint8_t MariaKind2Start(void);
+uint8_t MariaKind2Walk(void);
+uint8_t MariaKind2State2(void);
+uint8_t MariaKind2Air(void);
+uint8_t MariaKind2State5(void);
+void MariaKind2Turn(uint8_t slot);
+void MariaKind2Edge(uint8_t slot);
+void MariaKind2Land(uint8_t slot);
+void MariaKind2Clear(uint8_t slot);
+void MariaKind2Walk2(uint8_t slot);
+void MariaKind2Leap(uint8_t slot);
+void MariaKind2Drop(uint8_t slot);
+void MariaKind2Step(uint8_t slot);
+void MariaKind2Special(uint8_t slot);
+
+/* object/maria_objects_probe.c: the terrain at a point offset from an object; each answer as A leaves it. */
+uint8_t MariaObjectProbe(uint8_t object);
+uint8_t MariaObjectProbeAt(uint8_t object, uint8_t across, uint8_t down);
+uint8_t MariaObjectProbeAtBit1(uint8_t object, uint8_t across, uint8_t down);
+uint8_t MariaObjectProbeAtSolid(uint8_t object, uint8_t across, uint8_t down);
+uint8_t MariaObjectProbeBelow(uint8_t object, uint8_t down);
+uint8_t MariaObjectProbeBelowAny(uint8_t object, uint8_t down);
+
 /* Defined elsewhere, typed, and not declared in routines.h or maria.h. */
+Sum MariaObjectAgainstScroll(uint8_t object);                       /* object/richter_objects.c */
+ObjArm MariaStateDoubled(void);                                     /* object/player_leaves.c */
 uint8_t MariaObjectNextState(uint8_t object);                       /* object/richter_objects.c */
 Sum MariaObjectAtPlayer(uint8_t object);                            /* object/richter_objects.c */
 AnimationStep MariaObjectSetAnimation(uint8_t object, uint8_t animation); /* object/richter_objects.c */

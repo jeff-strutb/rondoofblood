@@ -4,7 +4,8 @@
 ; screen, in the air twice, the step, walk again).
 ; HOW: MariaStateDoubled, then the JMP (table,X).
 ; WAITS: no.
-; Entry: zRichterObject the slot. Exit: the processor as the state's routine left it.
+; Entry: zRichterObject the slot. Exit: X (the result) as the state's routine leaves it, the slot; MariaRunObjects
+; reads nothing else.
 MariaKind2:
     jsr MariaStateDoubled
     jmp (MariaKind2States,x)
@@ -17,7 +18,7 @@ MariaKind2:
 ; HOW: MariaObjectFromPlayer, MariaObjectAtPlayer, MariaSetVelocityXFromTable, MariaObjectFacingVelocity,
 ; MariaObjectStartAnimation.
 ; WAITS: no.
-; Entry: zRichterObject the slot. Exit: A $0B, N and Z from it; the rest as MariaObjectStartAnimation left it.
+; Entry: zRichterObject the slot. Exit: X the slot (the result); MariaRunObjects reads nothing else.
 MariaKind2Start:
     ldx z:zRichterObject
     jsr MariaObjectFromPlayer
@@ -59,7 +60,7 @@ MariaKind2Start:
 ; HOW: MariaObjectHitByChecked's carry; MariaObjectMove, MariaObjectFallCapped, MariaObjectAnimationTick; the probes
 ; below and at offsets (MariaObjectProbeBelowAny, MariaObjectProbeBelow, MariaObjectProbeAt, MariaObjectProbeAtBit1).
 ; WAITS: no.
-; Entry: zRichterObject the slot. Exit: the processor as the last step left it.
+; Entry: zRichterObject the slot. Exit: X the slot (the result); MariaRunObjects reads nothing else.
 MariaKind2Walk:
     ldx z:zRichterObject
     jsr MariaObjectHitByChecked
@@ -120,7 +121,7 @@ MariaKind2Walk_at6:
 ; speed entry 3, X speed entry 2 the way it faces, frame $0C.
 ; HOW: The velocity tables, MariaObjectFacingVelocity.
 ; WAITS: no.
-; Entry: X the object. Exit: A $0C, N and Z from it; the rest as MariaObjectFacingVelocity left it.
+; Entry: X the object. Exit: X kept.
 MariaKind2Turn:
     lda a:OBJ_WALL_TURNS,x
     beq MariaKind2Walk_at6
@@ -142,7 +143,7 @@ MariaKind2Turn_at0:
 ; it, 8 rows below or at its feet, leaps it.
 ; HOW: MariaObjectProbeBelowAny twice; the JMP to MariaKind2Leap.
 ; WAITS: no.
-; Entry: X the object. Exit: as the last test or MariaKind2Leap.
+; Entry: X the object. Exit: X kept.
 MariaKind2Edge:
     lda a:OBJ_VY_HI,x
     cmp #$FF
@@ -169,7 +170,7 @@ MariaKind2Edge_at2:
 ; or fraction, animation 4, state 2.
 ; HOW: MariaObjectProbeBelowAny, the subtract, MariaObjectStopY, MariaObjectStartAnimation.
 ; WAITS: no.
-; Entry: X the object. Exit: A 2, N and Z from it; the rest as MariaObjectStartAnimation left it.
+; Entry: X the object. Exit: X kept; its callers read nothing else.
 MariaKind2Land:
     lda #$08
     jsr MariaObjectProbeBelowAny
@@ -191,7 +192,7 @@ MariaKind2Land:
 ; it is cleared; else it walks on (MariaKind2Walk2).
 ; HOW: OBJ_X_HI and OBJ_X_LO; on into MariaKind2Clear, or a branch to MariaKind2Walk2.
 ; WAITS: no.
-; Entry: zRichterObject the slot. Exit: as MariaKind2Clear or MariaKind2Walk2.
+; Entry: zRichterObject the slot. Exit: X the slot (the result); MariaRunObjects reads nothing else.
 MariaKind2State2:
     ldx z:zRichterObject
     lda a:OBJ_X_HI,x
@@ -207,7 +208,7 @@ MariaKind2State2:
 ; WHAT IT DOES: Clears kind 2's object.
 ; HOW: The tail JMP to ClearObject through the kernel's vector.
 ; WAITS: no.
-; Entry: X the object. Exit: all registers and flags kept.
+; Entry: X the object. Exit: X kept.
 MariaKind2Clear:
     jmp VecClearObject
 
@@ -220,7 +221,7 @@ MariaKind2Clear:
 ; HOW: MariaObjectHitByChecked, MariaObjectAnimationTick, MariaObjectMove; MariaObjectProbe, MariaObjectProbeAtSolid,
 ; MariaObjectProbeAtBit1; MariaKind2FloorAhead and MariaKind2DropAhead by the facing.
 ; WAITS: no.
-; Entry: X the object. Exit: the processor as the last step left it.
+; Entry: X the object. Exit: X kept.
 MariaKind2Walk2:
     jsr MariaObjectHitByChecked
     bcs MariaKind2Turn
@@ -266,7 +267,7 @@ MariaKind2Walk2_at0:
 ; already; state 6.
 ; HOW: The velocity tables, MariaObjectFacingVelocity, MariaObjectStartAnimation.
 ; WAITS: no.
-; Entry: X the object. Exit: A 6, N and Z from it; the rest as the last call left it.
+; Entry: X the object. Exit: X kept.
 MariaKind2Leap:
     lda #$03
     jsr MariaSetVelocityYFromTable
@@ -288,7 +289,7 @@ MariaKind2Leap_at0:
 ; WHAT IT DOES: Kind 2 drops: Y speed entry 3, animation 5, state 1.
 ; HOW: MariaSetVelocityYFromTable, MariaObjectStartAnimation.
 ; WAITS: no.
-; Entry: X the object. Exit: A 1, N and Z from it; the rest as MariaObjectStartAnimation left it.
+; Entry: X the object. Exit: X kept; its callers read nothing else.
 MariaKind2Drop:
     lda #$03
     jsr MariaSetVelocityYFromTable
@@ -306,7 +307,7 @@ MariaKind2Drop:
 ; HOW: MariaObjectMove, MariaObjectFallCapped; MariaObjectProbeBelowAny, MariaObjectProbeBelow, MariaObjectProbeAt;
 ; MariaKind2Land, the velocity table, MariaObjectFacingVelocity.
 ; WAITS: no.
-; Entry: zRichterObject the slot. Exit: the processor as the last step left it.
+; Entry: zRichterObject the slot. Exit: X the slot (the result); MariaRunObjects reads nothing else.
 MariaKind2Air:
     ldx z:zRichterObject
     jsr MariaObjectMove
@@ -359,7 +360,7 @@ MariaKind2Air_at2:
 ; HOW: The subtract and add, MariaObjectStopY, the velocity table, MariaObjectFacingVelocity, the tail JMP to
 ; MariaObjectSetAnimation.
 ; WAITS: no.
-; Entry: X the object. Exit: as MariaObjectSetAnimation.
+; Entry: X the object. Exit: X kept.
 MariaKind2Step:
     lda a:OBJ_Y_LO,x
     sec
@@ -386,7 +387,7 @@ MariaKind2Step:
 ; HOW: OBJ_X_HI and OBJ_X_LO, the tail JMP to ClearObject; MariaObjectHitByChecked, MariaObjectAnimationTick,
 ; MariaObjectMove, MariaObjectProbeAtBit1 with MariaKind2StepAhead by the facing; MariaKind2Drop and the velocity tables.
 ; WAITS: no.
-; Entry: zRichterObject the slot. Exit: the processor as the last step left it.
+; Entry: zRichterObject the slot. Exit: X the slot (the result); MariaRunObjects reads nothing else.
 MariaKind2State5:
     ldx z:zRichterObject
     lda a:OBJ_X_HI,x
@@ -433,7 +434,7 @@ MariaKind2State5_at3:
 ; (MariaObjectAgainstScroll); on the last screen ($0E) from X $58 on, Y speed $0480 and nothing more.
 ; HOW: ScrollXHiScreen (read twice); the stores; MariaObjectAgainstScroll.
 ; WAITS: no.
-; Entry: X the object. Exit: screen 0, A 0, Z set; else as MariaObjectAgainstScroll, or A 4 with N and Z from it.
+; Entry: X the object. Exit: X kept; its caller reads nothing else.
 MariaKind2Special:
     lda a:ScrollXHiScreen
     beq MariaKind2Special_at0

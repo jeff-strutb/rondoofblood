@@ -283,7 +283,7 @@ void MariaItem6(void)
         p_lda(value);
         p_cmp(value, BELOW_SCREEN);
         if (value == BELOW_SCREEN) {
-            MariaKind2Clear();
+            MariaKind2Clear(cpu.x);
             return;
         }
         p_cmp(value, ABOVE);
@@ -292,13 +292,13 @@ void MariaItem6(void)
             p_lda(value);
             if (!(value & 0x80)) {
                 p_lda(ROWS);
-                pj_proc(0xD078, MariaObjectProbeBelowAny);
+                pj_probe_below_any(0xD078);
                 if (!p_z()) {
                     p_lda(0);
-                    pj_proc(0xD07F, MariaObjectProbeBelow);
+                    pj_probe_below(0xD07F);
                     if (p_z()) {
                         p_lda(ROWS);
-                        pj_proc(0xD096, MariaObjectProbeBelowAny);
+                        pj_probe_below_any(0xD096);
                         push8(cpu.a);
                         value = RD8(OBJ->y_lo[cpu.x]);
                         p_lda(value);
@@ -323,7 +323,7 @@ void MariaItem6(void)
         p_ldy(RD8(OBJ->facing_left[cpu.x]));
         p_lda(TBL8(MariaKind2WallAhead, cpu.y));
         cpu.y = 0;
-        pj_proc(0xD08B, MariaObjectProbeAtBit1);
+        pj_probe_at_bit1(0xD08B);
         if (!p_z()) {
             pj_void_x(0xD090, MariaObjectStopX);
         }

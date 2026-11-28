@@ -4,20 +4,21 @@
  * leaps at a wall (states 3 and 4 in the air), lands, climbs a step (state 5), and is cleared when it leaves the
  * screen's middle or falls past the bottom.
  *
- * These routines hold the processor (maria_objects_p.h): `cpu` is the register file.
+ * Each state's routine reloads the slot from zRichterObject, as the assembly's LDX does, and leaves X the slot:
+ * that is all MariaRunObjects reads after a handler. The routines reached by a branch take the slot.
  */
 #include "machine.h"
 #include "ram.h"
 #include "access.h"
 #include "routines.h"
 #include "maria.h"
-#include "maria_objects_p.h"
+#include "maria_objects.h"
 
 enum {
-    K2_HALF_H = 5, K2_HALF_W = 0x0C, K2_WORK_H = 0x24, K2_WORK_N = 0x0C, K2_TURNS = 3, K2_START_FRAME = 0x0B,
+    K2_HALF_H = 5, K2_HALF_W = 0x0C, K2_FALL = 0x24, K2_WORK_N = 0x0C, K2_TURNS = 3, K2_START_FRAME = 0x0B,
     K2_TURN_FRAME = 0x0C, K2_STATE_LEAP = 3, K2_STATE_TURNED = 4, K2_STATE_WALK = 1, K2_STATE_LANDED = 2,
     K2_STATE_CLIMB = 5, K2_STATE_FALL_WALK = 6, K2_BELOW_SCREEN = 1, K2_ABOVE = 0xFF, K2_BIT5 = 0x20, K2_BIT3 = 0x08,
-    K2_BIT4 = 0x10, K2_ROWS = 8, K2_EDGE_RIGHT = 0xF0, K2_EDGE_LEFT = 0x10, K2_CAMERA_SPECIAL = 0x17,
+    K2_BIT4 = 0x10, K2_BIT7 = 0x80, K2_ROWS = 8, K2_EDGE_RIGHT = 0xF0, K2_EDGE_LEFT = 0x10, K2_CAMERA_SPECIAL = 0x17,
     K2_SCREEN_LAST = 0x0E, K2_SPECIAL_X = 0x58,
     K2_START = 0xC95F, K2_WALK = 0xC9A4, K2_STATE2 = 0xCA6F, K2_AIR = 0xCB07, K2_STATE5 = 0xCB89
 };
@@ -28,25 +29,20 @@ enum {
 #define MariaKind2FloorAhead_TBL MariaKind2FloorAhead
 #define MariaKind2StepAhead_TBL MariaKind2StepAhead
 
+static void turn_into(uint8_t slot, uint8_t state);
 
-/* LDA #n, JSR to a probe that takes A rows (and Y) and is processor-holding. */
-static void probe(uint16_t ret, void (*fn)(void))
+/* Off the first screen with its X from $10 to $EF: the test MariaKind2State2 and MariaKind2State5 clear it by. */
+static bool off_in_middle(uint8_t slot)
 {
-    pj_proc(ret, fn);
+    uint8_t x;
+
+    if (RD8(OBJ->x_hi[slot]) == 0) {
+        return false;
+    }
+    x = RD8(OBJ->x_lo[slot]);
+    return x < K2_EDGE_RIGHT && x >= K2_EDGE_LEFT;
 }
 
-/* $CA17 on: the state in A, Y speed entry 3, X speed entry 2 the way it faces, frame $0C. */
-static void turn_tail(void)
-{
-    WR8(OBJ->state[cpu.x], cpu.a);
-    p_lda(3);
-    pj_velocity_y(0xCA1F);
-    p_lda(2);
-    pj_velocity_x(0xCA24);
-    pj_facing_velocity(0xCA27);
-    p_lda(K2_TURN_FRAME);
-    WR8(OBJ->frame[cpu.x], K2_TURN_FRAME);
-}
 
 /*
  * @routine 01E2:14B MariaKind2
@@ -55,40 +51,41 @@ static void turn_tail(void)
  * screen, in the air twice, the step, walk again).
  * HOW: MariaStateDoubled, then the JMP (table,X).
  * WAITS: no.
- * Entry: zRichterObject the slot. Exit: the processor as the state's routine left it.
+ * Entry: zRichterObject the slot. Exit: X (the result) as the state's routine leaves it, the slot; MariaRunObjects
+ * reads nothing else.
  */
-void MariaKind2(void)
+uint8_t MariaKind2(void)
 {
+    uint8_t index;
     uint16_t target;
 
-    pj_state_doubled(0xC94E);
-    target = p_table_word(MariaKind2States);
+    jsr_push(0xC94E);
+    index = MariaStateDoubled().first;
+    jsr_pop();
+    target = (uint16_t)(TBL8(MariaKind2States, index) | (TBL8(MariaKind2States, index + 1) << 8));
     switch (target) {
     case K2_START:
-        MariaKind2Start();
-        break;
+        return MariaKind2Start();
     case K2_WALK:
-        MariaKind2Walk();
-        break;
+        return MariaKind2Walk();
     case K2_STATE2:
-        MariaKind2State2();
-        break;
+        return MariaKind2State2();
     case K2_AIR:
-        MariaKind2Air();
-        break;
+        return MariaKind2Air();
     case K2_STATE5:
-        MariaKind2State5();
-        break;
+        return MariaKind2State5();
     default:
-        p_jump_elsewhere(target);
-        break;
+        cpu.x = index;                                   /* a word that is none of these: its code, at the JMP */
+        run_routine(target);
+        return cpu.x;
     }
 }
 
 void abi_MariaKind2(void)
 {
-    MariaKind2();
+    cpu.x = MariaKind2();
 }
+
 
 /*
  * @routine 01E2:15F MariaKind2Start
@@ -99,44 +96,35 @@ void abi_MariaKind2(void)
  * HOW: MariaObjectFromPlayer, MariaObjectAtPlayer, MariaSetVelocityXFromTable, MariaObjectFacingVelocity,
  * MariaObjectStartAnimation.
  * WAITS: no.
- * Entry: zRichterObject the slot. Exit: A $0B, N and Z from it; the rest as MariaObjectStartAnimation left it.
+ * Entry: zRichterObject the slot. Exit: X the slot (the result); MariaRunObjects reads nothing else.
  */
-void MariaKind2Start(void)
+uint8_t MariaKind2Start(void)
 {
-    p_ldx_object();
-    pj_from_player(0xC964);
-    p_lda(2);
+    uint8_t slot = RD8(ZP->richter_object);
+
+    JSR(0xC964, (void)MariaObjectFromPlayer(slot));
     WR8(ZP->temp04, 2);
-    p_lda(0xFE);
     WR8(ZP->temp06, 0xFE);
-    pj_at_player(0xC96F);
-    p_lda(K2_HALF_H);
-    WR8(OBJ->hitbox_half_h[cpu.x], K2_HALF_H);
-    p_lda(K2_HALF_W);
-    WR8(OBJ->hitbox_half_w[cpu.x], K2_HALF_W);
-    p_lda(1);
-    WR8(OBJ->hitbox_on[cpu.x], 1);
-    p_lda(1);
-    pj_velocity_x(0xC983);
-    pj_facing_velocity(0xC986);
-    p_lda(K2_WORK_H);
-    WR8(OBJ->fall_lo[cpu.x], K2_WORK_H);
-    p_lda(0);
-    WR8(OBJ->fall_hi[cpu.x], 0);
-    p_lda(K2_WORK_N);
-    WR8(OBJ->work_n[cpu.x], K2_WORK_N);
-    p_lda(K2_TURNS);
-    WR8(OBJ->wall_turns[cpu.x], K2_TURNS);
-    cpu.a = 0;
-    pj_start_animation(0xC99E);
-    p_lda(K2_START_FRAME);
-    WR8(OBJ->frame[cpu.x], K2_START_FRAME);
+    JSR(0xC96F, (void)MariaObjectAtPlayer(slot));
+    WR8(OBJ->hitbox_half_h[slot], K2_HALF_H);
+    WR8(OBJ->hitbox_half_w[slot], K2_HALF_W);
+    WR8(OBJ->hitbox_on[slot], 1);
+    JSR(0xC983, (void)MariaSetVelocityXFromTable(slot, 1));
+    JSR(0xC986, (void)MariaObjectFacingVelocity(slot));
+    WR8(OBJ->fall_lo[slot], K2_FALL);
+    WR8(OBJ->fall_hi[slot], 0);
+    WR8(OBJ->work_n[slot], K2_WORK_N);
+    WR8(OBJ->wall_turns[slot], K2_TURNS);
+    JSR(0xC99E, MariaObjectStartAnimation(slot, 0));
+    WR8(OBJ->frame[slot], K2_START_FRAME);
+    return slot;
 }
 
 void abi_MariaKind2Start(void)
 {
-    MariaKind2Start();
+    cpu.x = MariaKind2Start();
 }
+
 
 /*
  * @routine 01E2:1A4 MariaKind2Walk
@@ -149,91 +137,81 @@ void abi_MariaKind2Start(void)
  * HOW: MariaObjectHitByChecked's carry; MariaObjectMove, MariaObjectFallCapped, MariaObjectAnimationTick; the probes
  * below and at offsets (MariaObjectProbeBelowAny, MariaObjectProbeBelow, MariaObjectProbeAt, MariaObjectProbeAtBit1).
  * WAITS: no.
- * Entry: zRichterObject the slot. Exit: the processor as the last step left it.
+ * Entry: zRichterObject the slot. Exit: X the slot (the result); MariaRunObjects reads nothing else.
  */
-void MariaKind2Walk(void)
+uint8_t MariaKind2Walk(void)
 {
-    uint8_t value;
+    uint8_t slot = RD8(ZP->richter_object);
+    uint8_t answer, y_hi;
+    bool hit;
 
-    p_ldx_object();
-    pj_hit_by_checked(0xC9A9);
-    if (p_c()) {
-        MariaKind2Turn();
-        return;
+    JSR(0xC9A9, hit = MariaObjectHitByChecked(slot));
+    if (hit) {
+        MariaKind2Turn(slot);
+        return slot;
     }
-    pj_move(0xC9AE);
-    pj_fall_capped(0xC9B1);
-    value = RD8(OBJ->animation[cpu.x]);
-    p_lda(value);
-    if (value != 0) {
-        pj_animation_tick(0xC9B9);
+    JSR(0xC9AE, (void)MariaObjectMove(slot));
+    JSR(0xC9B1, (void)MariaObjectFallCapped(slot));
+    if (RD8(OBJ->work_a[slot]) != 0) {
+        JSR(0xC9B9, (void)MariaObjectAnimationTick(slot));
     }
-    value = RD8(OBJ->y_hi[cpu.x]);
-    p_lda(value);
-    p_cmp(value, K2_BELOW_SCREEN);
-    if (value == K2_BELOW_SCREEN) {
-        MariaKind2Clear();
-        return;
+    y_hi = RD8(OBJ->y_hi[slot]);
+    if (y_hi == K2_BELOW_SCREEN) {
+        MariaKind2Clear(slot);
+        return slot;
     }
-    p_cmp(value, K2_ABOVE);
-    if (value != K2_ABOVE) {
-        value = RD8(OBJ->vy_hi[cpu.x]);
-        p_lda(value);
-        if (!(value & 0x80)) {
-            p_lda(K2_ROWS);
-            probe(0xC9D1, MariaObjectProbeBelowAny);
-            if (!p_z()) {
-                p_lda((uint8_t)(cpu.a & K2_BIT5));
-                if (cpu.a != 0) {
-                    MariaKind2Leap();
-                    return;
-                }
-                p_lda(0);
-                probe(0xC9DF, MariaObjectProbeBelow);
-                if (p_z()) {
-                    MariaKind2Land();
-                    return;
-                }
+    if (y_hi != K2_ABOVE && !(RD8(OBJ->vy_hi[slot]) & 0x80)) {
+        JSR(0xC9D1, answer = MariaObjectProbeBelowAny(slot, K2_ROWS));
+        if (answer != 0) {
+            if (answer & K2_BIT5) {
+                MariaKind2Leap(slot);
+                return slot;
+            }
+            JSR(0xC9DF, answer = MariaObjectProbeBelow(slot, 0));
+            if (answer == 0) {
+                MariaKind2Land(slot);
+                return slot;
             }
         }
     }
-    p_lda(0);
-    probe(0xC9E6, MariaObjectProbeBelowAny);
-    p_lda((uint8_t)(cpu.a & K2_BIT5));
-    if (cpu.a != 0) {
-        MariaKind2Leap();
-        return;
+    JSR(0xC9E6, answer = MariaObjectProbeBelowAny(slot, 0));
+    if (answer & K2_BIT5) {
+        MariaKind2Leap(slot);
+        return slot;
     }
-    p_lda(0);
-    p_ldy(K2_ROWS);
-    probe(0xC9F4, MariaObjectProbeAt);
-    p_lda((uint8_t)(cpu.a & K2_BIT3));
-    if (cpu.a != 0) {
-        MariaKind2Step();
-        return;
+    JSR(0xC9F4, answer = MariaObjectProbeAt(slot, 0, K2_ROWS));
+    if (answer & K2_BIT3) {
+        MariaKind2Step(slot);
+        return slot;
     }
-    p_ldy(RD8(OBJ->facing_left[cpu.x]));
-    p_lda(TBL8(MariaKind2WallAhead, cpu.y));
-    cpu.y = 0;
-    probe(0xCA05, MariaObjectProbeAtBit1);
-    if (p_z()) {
-        MariaKind2Edge();
-        return;
+    JSR(0xCA05, answer = MariaObjectProbeAtBit1(slot, TBL8(MariaKind2WallAhead, RD8(OBJ->facing_left[slot])), 0));
+    if (answer == 0) {
+        MariaKind2Edge(slot);
+        return slot;
     }
-    value = DEC8(OBJ->wall_turns[cpu.x]);
-    abi_nz(value);
-    if (value != 0) {
-        MariaKind2Turn();
-        return;
+    if (DEC8(OBJ->wall_turns[slot]) != 0) {
+        MariaKind2Turn(slot);
+        return slot;
     }
-    p_lda(K2_STATE_TURNED);
-    turn_tail();
+    turn_into(slot, K2_STATE_TURNED);
+    return slot;
 }
 
 void abi_MariaKind2Walk(void)
 {
-    MariaKind2Walk();
+    cpu.x = MariaKind2Walk();
 }
+
+/* $CA17 on: the state, Y speed entry 3, X speed entry 2 the way it faces, frame $0C. */
+static void turn_into(uint8_t slot, uint8_t state)
+{
+    WR8(OBJ->state[slot], state);
+    JSR(0xCA1F, (void)MariaSetVelocityYFromTable(slot, 3));
+    JSR(0xCA24, (void)MariaSetVelocityXFromTable(slot, 2));
+    JSR(0xCA27, (void)MariaObjectFacingVelocity(slot));
+    WR8(OBJ->frame[slot], K2_TURN_FRAME);
+}
+
 
 /*
  * @routine 01E2:210 MariaKind2Turn
@@ -242,21 +220,18 @@ void abi_MariaKind2Walk(void)
  * speed entry 3, X speed entry 2 the way it faces, frame $0C.
  * HOW: The velocity tables, MariaObjectFacingVelocity.
  * WAITS: no.
- * Entry: X the object. Exit: A $0C, N and Z from it; the rest as MariaObjectFacingVelocity left it.
+ * Entry: X the object. Exit: X kept.
  */
-void MariaKind2Turn(void)
+void MariaKind2Turn(uint8_t slot)
 {
-    uint8_t value = RD8(OBJ->wall_turns[cpu.x]);
-
-    p_lda(value);
-    p_lda(value == 0 ? K2_STATE_TURNED : K2_STATE_LEAP);
-    turn_tail();
+    turn_into(slot, RD8(OBJ->wall_turns[slot]) == 0 ? K2_STATE_TURNED : K2_STATE_LEAP);
 }
 
 void abi_MariaKind2Turn(void)
 {
-    MariaKind2Turn();
+    MariaKind2Turn(cpu.x);
 }
+
 
 /*
  * @routine 01E2:22D MariaKind2Edge
@@ -265,36 +240,31 @@ void abi_MariaKind2Turn(void)
  * it, 8 rows below or at its feet, leaps it.
  * HOW: MariaObjectProbeBelowAny twice; the JMP to MariaKind2Leap.
  * WAITS: no.
- * Entry: X the object. Exit: as the last test or MariaKind2Leap.
+ * Entry: X the object. Exit: X kept.
  */
-void MariaKind2Edge(void)
+void MariaKind2Edge(uint8_t slot)
 {
-    uint8_t value = RD8(OBJ->vy_hi[cpu.x]);
+    uint8_t answer;
 
-    p_lda(value);
-    p_cmp(value, K2_ABOVE);
-    if (value != K2_ABOVE) {
+    if (RD8(OBJ->vy_hi[slot]) != K2_ABOVE) {
         return;
     }
-    p_lda(K2_ROWS);
-    probe(0xCA3A, MariaObjectProbeBelowAny);
-    p_lda((uint8_t)(cpu.a & K2_BIT5));
-    if (cpu.a != 0) {
-        MariaKind2Leap();
+    JSR(0xCA3A, answer = MariaObjectProbeBelowAny(slot, K2_ROWS));
+    if (answer & K2_BIT5) {
+        MariaKind2Leap(slot);
         return;
     }
-    p_lda(0);
-    probe(0xCA46, MariaObjectProbeBelowAny);
-    p_lda((uint8_t)(cpu.a & K2_BIT5));
-    if (cpu.a != 0) {
-        MariaKind2Leap();
+    JSR(0xCA46, answer = MariaObjectProbeBelowAny(slot, 0));
+    if (answer & K2_BIT5) {
+        MariaKind2Leap(slot);
     }
 }
 
 void abi_MariaKind2Edge(void)
 {
-    MariaKind2Edge();
+    MariaKind2Edge(cpu.x);
 }
+
 
 /*
  * @routine 01E2:24E MariaKind2Land
@@ -303,31 +273,26 @@ void abi_MariaKind2Edge(void)
  * or fraction, animation 4, state 2.
  * HOW: MariaObjectProbeBelowAny, the subtract, MariaObjectStopY, MariaObjectStartAnimation.
  * WAITS: no.
- * Entry: X the object. Exit: A 2, N and Z from it; the rest as MariaObjectStartAnimation left it.
+ * Entry: X the object. Exit: X kept; its callers read nothing else.
  */
-void MariaKind2Land(void)
+void MariaKind2Land(uint8_t slot)
 {
-    uint8_t value;
+    uint8_t y_lo;
 
-    p_lda(K2_ROWS);
-    probe(0xCA53, MariaObjectProbeBelowAny);
-    value = RD8(OBJ->y_lo[cpu.x]);
-    p_lda(value);
-    abi_flag(P_C, true);
-    p_sbc(RD8(ZP->temp02));
-    WR8(OBJ->y_lo[cpu.x], cpu.a);
-    pj_void_x(0xCA5F, MariaObjectStopY);
-    WR8(OBJ->y_frac[cpu.x], 0);
-    p_lda(4);
-    pj_start_animation(0xCA67);
-    p_lda(K2_STATE_LANDED);
-    WR8(OBJ->state[cpu.x], K2_STATE_LANDED);
+    JSR(0xCA53, (void)MariaObjectProbeBelowAny(slot, K2_ROWS));
+    y_lo = RD8(OBJ->y_lo[slot]);
+    WR8(OBJ->y_lo[slot], (uint8_t)(y_lo - RD8(ZP->temp02)));
+    JSR(0xCA5F, MariaObjectStopY(slot));
+    WR8(OBJ->y_frac[slot], 0);
+    JSR(0xCA67, MariaObjectStartAnimation(slot, 4));
+    WR8(OBJ->state[slot], K2_STATE_LANDED);
 }
 
 void abi_MariaKind2Land(void)
 {
-    MariaKind2Land();
+    MariaKind2Land(cpu.x);
 }
+
 
 /*
  * @routine 01E2:26F MariaKind2State2
@@ -336,34 +301,25 @@ void abi_MariaKind2Land(void)
  * it is cleared; else it walks on (MariaKind2Walk2).
  * HOW: OBJ_X_HI and OBJ_X_LO; on into MariaKind2Clear, or a branch to MariaKind2Walk2.
  * WAITS: no.
- * Entry: zRichterObject the slot. Exit: as MariaKind2Clear or MariaKind2Walk2.
+ * Entry: zRichterObject the slot. Exit: X the slot (the result); MariaRunObjects reads nothing else.
  */
-void MariaKind2State2(void)
+uint8_t MariaKind2State2(void)
 {
-    uint8_t value;
+    uint8_t slot = RD8(ZP->richter_object);
 
-    p_ldx_object();
-    value = RD8(OBJ->x_hi[cpu.x]);
-    p_lda(value);
-    if (value != 0) {
-        value = RD8(OBJ->x_lo[cpu.x]);
-        p_lda(value);
-        p_cmp(value, K2_EDGE_RIGHT);
-        if (value < K2_EDGE_RIGHT) {
-            p_cmp(value, K2_EDGE_LEFT);
-            if (value >= K2_EDGE_LEFT) {
-                MariaKind2Clear();
-                return;
-            }
-        }
+    if (off_in_middle(slot)) {
+        MariaKind2Clear(slot);
+        return slot;
     }
-    MariaKind2Walk2();
+    MariaKind2Walk2(slot);
+    return slot;
 }
 
 void abi_MariaKind2State2(void)
 {
-    MariaKind2State2();
+    cpu.x = MariaKind2State2();
 }
+
 
 /*
  * @routine 01E2:281 MariaKind2Clear
@@ -371,17 +327,18 @@ void abi_MariaKind2State2(void)
  * WHAT IT DOES: Clears kind 2's object.
  * HOW: The tail JMP to ClearObject through the kernel's vector.
  * WAITS: no.
- * Entry: X the object. Exit: all registers and flags kept.
+ * Entry: X the object. Exit: X kept.
  */
-void MariaKind2Clear(void)
+void MariaKind2Clear(uint8_t slot)
 {
-    ClearObject(cpu.x);
+    ClearObject(slot);
 }
 
 void abi_MariaKind2Clear(void)
 {
-    MariaKind2Clear();
+    MariaKind2Clear(cpu.x);
 }
+
 
 /*
  * @routine 01E2:284 MariaKind2Walk2
@@ -393,65 +350,52 @@ void abi_MariaKind2Clear(void)
  * HOW: MariaObjectHitByChecked, MariaObjectAnimationTick, MariaObjectMove; MariaObjectProbe, MariaObjectProbeAtSolid,
  * MariaObjectProbeAtBit1; MariaKind2FloorAhead and MariaKind2DropAhead by the facing.
  * WAITS: no.
- * Entry: X the object. Exit: the processor as the last step left it.
+ * Entry: X the object. Exit: X kept.
  */
-void MariaKind2Walk2(void)
+void MariaKind2Walk2(uint8_t slot)
 {
-    uint8_t value;
+    uint8_t answer, y_lo;
+    bool hit;
 
-    pj_hit_by_checked(0xCA87);
-    if (p_c()) {
-        MariaKind2Turn();
+    JSR(0xCA87, hit = MariaObjectHitByChecked(slot));
+    if (hit) {
+        MariaKind2Turn(slot);
         return;
     }
-    pj_animation_tick(0xCA8C);
-    pj_move(0xCA8F);
-    p_lda(K2_ROWS);
+    JSR(0xCA8C, (void)MariaObjectAnimationTick(slot));
+    JSR(0xCA8F, (void)MariaObjectMove(slot));
     WR8(ZP->temp06, K2_ROWS);
     WR8(ZP->temp07, 0);
     WR8(ZP->temp04, 0);
     WR8(ZP->temp05, 0);
-    probe(0xCA9C, MariaObjectProbe);
-    p_lda((uint8_t)(cpu.a & 0x80));
-    if (cpu.a != 0) {
-        value = RD8(OBJ->y_lo[cpu.x]);
-        p_lda(value);
-        abi_flag(P_C, true);
-        p_sbc(RD8(ZP->temp02));
-        WR8(OBJ->y_lo[cpu.x], cpu.a);
+    JSR(0xCA9C, answer = MariaObjectProbe(slot));
+    if (answer & K2_BIT7) {
+        y_lo = RD8(OBJ->y_lo[slot]);
+        WR8(OBJ->y_lo[slot], (uint8_t)(y_lo - RD8(ZP->temp02)));
         return;
     }
-    p_ldy(RD8(OBJ->facing_left[cpu.x]));
-    p_lda(TBL8(MariaKind2FloorAhead, cpu.y));
-    p_ldy(K2_ROWS);
-    probe(0xCAAB, MariaObjectProbeAtSolid);
-    if (p_z()) {
-        MariaKind2Drop();
+    JSR(0xCAAB, answer = MariaObjectProbeAtSolid(slot, TBL8(MariaKind2FloorAhead, RD8(OBJ->facing_left[slot])),
+                                                 K2_ROWS));
+    if (answer == 0) {
+        MariaKind2Drop(slot);
         return;
     }
-    p_ldy(RD8(OBJ->facing_left[cpu.x]));
-    p_lda(TBL8(MariaKind2DropAhead, cpu.y));
-    p_ldy(2);
-    probe(0xCAB8, MariaObjectProbeAtBit1);
-    if (!p_z()) {
-        MariaKind2Drop();
+    JSR(0xCAB8, answer = MariaObjectProbeAtBit1(slot, TBL8(MariaKind2DropAhead, RD8(OBJ->facing_left[slot])), 2));
+    if (answer != 0) {
+        MariaKind2Drop(slot);
         return;
     }
-    p_ldy(K2_ROWS);
-    cpu.a = 0;
-    probe(0xCAC0, MariaObjectProbeAtSolid);
-    p_lda((uint8_t)(cpu.a & K2_BIT4));
-    if (cpu.a == 0) {
-        return;
+    JSR(0xCAC0, answer = MariaObjectProbeAtSolid(slot, 0, K2_ROWS));
+    if (answer & K2_BIT4) {
+        JSR(0xCAC9, (void)MariaSetVelocityYFromTable(slot, 0x0E));
     }
-    p_lda(0x0E);
-    pj_velocity_y(0xCAC9);
 }
 
 void abi_MariaKind2Walk2(void)
 {
-    MariaKind2Walk2();
+    MariaKind2Walk2(cpu.x);
 }
+
 
 /*
  * @routine 01E2:2D8 MariaKind2Leap
@@ -460,32 +404,24 @@ void abi_MariaKind2Walk2(void)
  * already; state 6.
  * HOW: The velocity tables, MariaObjectFacingVelocity, MariaObjectStartAnimation.
  * WAITS: no.
- * Entry: X the object. Exit: A 6, N and Z from it; the rest as the last call left it.
+ * Entry: X the object. Exit: X kept.
  */
-void MariaKind2Leap(void)
+void MariaKind2Leap(uint8_t slot)
 {
-    uint8_t state;
-
-    p_lda(3);
-    pj_velocity_y(0xCADD);
-    p_lda(0x0A);
-    pj_velocity_x(0xCAE2);
-    pj_facing_velocity(0xCAE5);
-    state = RD8(OBJ->state[cpu.x]);
-    p_lda(state);
-    p_cmp(state, K2_STATE_FALL_WALK);
-    if (state != K2_STATE_FALL_WALK) {
-        p_lda(4);
-        pj_start_animation(0xCAF1);
+    JSR(0xCADD, (void)MariaSetVelocityYFromTable(slot, 3));
+    JSR(0xCAE2, (void)MariaSetVelocityXFromTable(slot, 0x0A));
+    JSR(0xCAE5, (void)MariaObjectFacingVelocity(slot));
+    if (RD8(OBJ->state[slot]) != K2_STATE_FALL_WALK) {
+        JSR(0xCAF1, MariaObjectStartAnimation(slot, 4));
     }
-    p_lda(K2_STATE_FALL_WALK);
-    WR8(OBJ->state[cpu.x], K2_STATE_FALL_WALK);
+    WR8(OBJ->state[slot], K2_STATE_FALL_WALK);
 }
 
 void abi_MariaKind2Leap(void)
 {
-    MariaKind2Leap();
+    MariaKind2Leap(cpu.x);
 }
+
 
 /*
  * @routine 01E2:2F7 MariaKind2Drop
@@ -493,22 +429,20 @@ void abi_MariaKind2Leap(void)
  * WHAT IT DOES: Kind 2 drops: Y speed entry 3, animation 5, state 1.
  * HOW: MariaSetVelocityYFromTable, MariaObjectStartAnimation.
  * WAITS: no.
- * Entry: X the object. Exit: A 1, N and Z from it; the rest as MariaObjectStartAnimation left it.
+ * Entry: X the object. Exit: X kept; its callers read nothing else.
  */
-void MariaKind2Drop(void)
+void MariaKind2Drop(uint8_t slot)
 {
-    p_lda(3);
-    pj_velocity_y(0xCAFC);
-    p_lda(5);
-    pj_start_animation(0xCB01);
-    p_lda(K2_STATE_WALK);
-    WR8(OBJ->state[cpu.x], K2_STATE_WALK);
+    JSR(0xCAFC, (void)MariaSetVelocityYFromTable(slot, 3));
+    JSR(0xCB01, MariaObjectStartAnimation(slot, 5));
+    WR8(OBJ->state[slot], K2_STATE_WALK);
 }
 
 void abi_MariaKind2Drop(void)
 {
-    MariaKind2Drop();
+    MariaKind2Drop(cpu.x);
 }
+
 
 /*
  * @routine 01E2:307 MariaKind2Air
@@ -519,72 +453,56 @@ void abi_MariaKind2Drop(void)
  * HOW: MariaObjectMove, MariaObjectFallCapped; MariaObjectProbeBelowAny, MariaObjectProbeBelow, MariaObjectProbeAt;
  * MariaKind2Land, the velocity table, MariaObjectFacingVelocity.
  * WAITS: no.
- * Entry: zRichterObject the slot. Exit: the processor as the last step left it.
+ * Entry: zRichterObject the slot. Exit: X the slot (the result); MariaRunObjects reads nothing else.
  */
-void MariaKind2Air(void)
+uint8_t MariaKind2Air(void)
 {
-    uint8_t value;
+    uint8_t slot = RD8(ZP->richter_object);
+    uint8_t answer, y_hi;
 
-    p_ldx_object();
-    pj_move(0xCB0C);
-    pj_fall_capped(0xCB0F);
-    value = RD8(OBJ->y_hi[cpu.x]);
-    p_lda(value);
-    p_cmp(value, K2_BELOW_SCREEN);
-    if (value == K2_BELOW_SCREEN) {
-        MariaKind2Clear();
-        return;
+    JSR(0xCB0C, (void)MariaObjectMove(slot));
+    JSR(0xCB0F, (void)MariaObjectFallCapped(slot));
+    y_hi = RD8(OBJ->y_hi[slot]);
+    if (y_hi == K2_BELOW_SCREEN) {
+        MariaKind2Clear(slot);
+        return slot;
     }
-    p_cmp(value, K2_ABOVE);
-    if (value != K2_ABOVE) {
-        value = RD8(OBJ->state[cpu.x]);
-        p_lda(value);
-        p_cmp(value, K2_STATE_TURNED);
-        if (value != K2_STATE_TURNED) {
-            value = RD8(OBJ->vy_hi[cpu.x]);
-            p_lda(value);
-            if (!(value & 0x80)) {
-                p_lda(K2_ROWS);
-                probe(0xCB2E, MariaObjectProbeBelowAny);
-                if (p_z()) {
-                    p_lda(0);
-                    p_ldy(K2_ROWS);
-                    probe(0xCB5E, MariaObjectProbeAt);
-                    p_lda((uint8_t)(cpu.a & K2_BIT3));
-                    if (cpu.a != 0) {
-                        MariaKind2Step();
-                        return;
-                    }
-                } else {
-                    p_lda((uint8_t)(cpu.a & K2_BIT5));
-                    if (cpu.a != 0) {
-                        MariaKind2Leap();
-                        return;
-                    }
-                    p_lda(0);
-                    probe(0xCB3C, MariaObjectProbeBelow);
-                    if (p_z()) {
-                        pj_proc(0xCB44, MariaKind2Land);
-                        p_lda(1);
-                        pj_velocity_x(0xCB49);
-                        pj_facing_velocity(0xCB4C);
-                        p_lda(K2_STATE_LANDED);
-                        WR8(OBJ->state[cpu.x], K2_STATE_LANDED);
-                        p_lda(1);
-                        WR8(OBJ->hitbox_on[cpu.x], 1);
-                        return;
-                    }
-                }
-            }
+    if (y_hi == K2_ABOVE || RD8(OBJ->state[slot]) == K2_STATE_TURNED || (RD8(OBJ->vy_hi[slot]) & 0x80)) {
+        MariaKind2Edge(slot);
+        return slot;
+    }
+    JSR(0xCB2E, answer = MariaObjectProbeBelowAny(slot, K2_ROWS));
+    if (answer == 0) {
+        JSR(0xCB5E, answer = MariaObjectProbeAt(slot, 0, K2_ROWS));
+        if (answer & K2_BIT3) {
+            MariaKind2Step(slot);
+            return slot;
         }
+        MariaKind2Edge(slot);
+        return slot;
     }
-    MariaKind2Edge();
+    if (answer & K2_BIT5) {
+        MariaKind2Leap(slot);
+        return slot;
+    }
+    JSR(0xCB3C, answer = MariaObjectProbeBelow(slot, 0));
+    if (answer != 0) {
+        MariaKind2Edge(slot);
+        return slot;
+    }
+    JSR(0xCB44, MariaKind2Land(slot));
+    JSR(0xCB49, (void)MariaSetVelocityXFromTable(slot, 1));
+    JSR(0xCB4C, (void)MariaObjectFacingVelocity(slot));
+    WR8(OBJ->state[slot], K2_STATE_LANDED);
+    WR8(OBJ->hitbox_on[slot], 1);
+    return slot;
 }
 
 void abi_MariaKind2Air(void)
 {
-    MariaKind2Air();
+    cpu.x = MariaKind2Air();
 }
+
 
 /*
  * @routine 01E2:362 MariaKind2Step
@@ -594,34 +512,28 @@ void abi_MariaKind2Air(void)
  * HOW: The subtract and add, MariaObjectStopY, the velocity table, MariaObjectFacingVelocity, the tail JMP to
  * MariaObjectSetAnimation.
  * WAITS: no.
- * Entry: X the object. Exit: as MariaObjectSetAnimation.
+ * Entry: X the object. Exit: X kept.
  */
-void MariaKind2Step(void)
+void MariaKind2Step(uint8_t slot)
 {
-    uint8_t value = RD8(OBJ->y_lo[cpu.x]);
+    uint8_t y_lo;
 
-    p_lda(value);
-    abi_flag(P_C, true);
-    p_sbc(RD8(ZP->temp02));
-    WR8(OBJ->y_lo[cpu.x], cpu.a);
-    p_lda(6);
-    abi_flag(P_C, false);
-    p_adc(RD8(OBJ->y_lo[cpu.x]));
-    WR8(OBJ->y_lo[cpu.x], cpu.a);
-    pj_void_x(0xCB77, MariaObjectStopY);
-    p_lda(6);
-    pj_velocity_x(0xCB7C);
-    pj_facing_velocity(0xCB7F);
-    p_lda(K2_STATE_CLIMB);
-    WR8(OBJ->state[cpu.x], K2_STATE_CLIMB);
-    p_lda(0x0A);
-    pj_set_animation(0);
+    y_lo = RD8(OBJ->y_lo[slot]);
+    WR8(OBJ->y_lo[slot], (uint8_t)(y_lo - RD8(ZP->temp02)));
+    y_lo = RD8(OBJ->y_lo[slot]);
+    WR8(OBJ->y_lo[slot], (uint8_t)(6 + y_lo));
+    JSR(0xCB77, MariaObjectStopY(slot));
+    JSR(0xCB7C, (void)MariaSetVelocityXFromTable(slot, 6));
+    JSR(0xCB7F, (void)MariaObjectFacingVelocity(slot));
+    WR8(OBJ->state[slot], K2_STATE_CLIMB);
+    (void)MariaObjectSetAnimation(slot, 0x0A);
 }
 
 void abi_MariaKind2Step(void)
 {
-    MariaKind2Step();
+    MariaKind2Step(cpu.x);
 }
+
 
 /*
  * @routine 01E2:389 MariaKind2State5
@@ -632,63 +544,46 @@ void abi_MariaKind2Step(void)
  * HOW: OBJ_X_HI and OBJ_X_LO, the tail JMP to ClearObject; MariaObjectHitByChecked, MariaObjectAnimationTick,
  * MariaObjectMove, MariaObjectProbeAtBit1 with MariaKind2StepAhead by the facing; MariaKind2Drop and the velocity tables.
  * WAITS: no.
- * Entry: zRichterObject the slot. Exit: the processor as the last step left it.
+ * Entry: zRichterObject the slot. Exit: X the slot (the result); MariaRunObjects reads nothing else.
  */
-void MariaKind2State5(void)
+uint8_t MariaKind2State5(void)
 {
-    uint8_t value;
+    uint8_t slot = RD8(ZP->richter_object);
+    uint8_t answer, y_lo;
+    bool hit;
 
-    p_ldx_object();
-    value = RD8(OBJ->x_hi[cpu.x]);
-    p_lda(value);
-    if (value != 0) {
-        value = RD8(OBJ->x_lo[cpu.x]);
-        p_lda(value);
-        p_cmp(value, K2_EDGE_RIGHT);
-        if (value < K2_EDGE_RIGHT) {
-            p_cmp(value, K2_EDGE_LEFT);
-            if (value >= K2_EDGE_LEFT) {
-                ClearObject(cpu.x);
-                return;
-            }
-        }
+    if (off_in_middle(slot)) {
+        ClearObject(slot);
+        return slot;
     }
-    pj_hit_by_checked(0xCBA1);
-    if (p_c()) {
-        MariaKind2Turn();
-        return;
+    JSR(0xCBA1, hit = MariaObjectHitByChecked(slot));
+    if (hit) {
+        MariaKind2Turn(slot);
+        return slot;
     }
-    pj_animation_tick(0xCBA9);
-    value = RD8(SCROLLLIM->camera_mode);
-    p_lda(value);
-    p_cmp(value, K2_CAMERA_SPECIAL);
-    if (value == K2_CAMERA_SPECIAL) {
-        pj_proc(0xCBB3, MariaKind2Special);
+    JSR(0xCBA9, (void)MariaObjectAnimationTick(slot));
+    if (RD8(SCROLLLIM->camera_mode) == K2_CAMERA_SPECIAL) {
+        JSR(0xCBB3, MariaKind2Special(slot));
     }
-    pj_move(0xCBB6);
-    p_ldy(RD8(OBJ->facing_left[cpu.x]));
-    p_lda(TBL8(MariaKind2StepAhead, cpu.y));
-    p_ldy(2);
-    probe(0xCBC1, MariaObjectProbeAtBit1);
-    if (p_z()) {
-        return;
+    JSR(0xCBB6, (void)MariaObjectMove(slot));
+    JSR(0xCBC1, answer = MariaObjectProbeAtBit1(slot, TBL8(MariaKind2StepAhead, RD8(OBJ->facing_left[slot])), 2));
+    if (answer == 0) {
+        return slot;
     }
-    p_lda(0xFA);
-    abi_flag(P_C, false);
-    p_adc(RD8(OBJ->y_lo[cpu.x]));
-    WR8(OBJ->y_lo[cpu.x], cpu.a);
-    pj_proc(0xCBCF, MariaKind2Drop);
-    p_lda(7);
-    pj_velocity_x(0xCBD4);
-    pj_facing_velocity(0xCBD7);
-    p_lda(0);
-    pj_velocity_y(0xCBDC);
+    y_lo = RD8(OBJ->y_lo[slot]);
+    WR8(OBJ->y_lo[slot], (uint8_t)(0xFA + y_lo));
+    JSR(0xCBCF, MariaKind2Drop(slot));
+    JSR(0xCBD4, (void)MariaSetVelocityXFromTable(slot, 7));
+    JSR(0xCBD7, (void)MariaObjectFacingVelocity(slot));
+    JSR(0xCBDC, (void)MariaSetVelocityYFromTable(slot, 0));
+    return slot;
 }
 
 void abi_MariaKind2State5(void)
 {
-    MariaKind2State5();
+    cpu.x = MariaKind2State5();
 }
+
 
 /*
  * @routine 01E2:3DF MariaKind2Special
@@ -697,39 +592,24 @@ void abi_MariaKind2State5(void)
  * (MariaObjectAgainstScroll); on the last screen ($0E) from X $58 on, Y speed $0480 and nothing more.
  * HOW: ScrollXHiScreen (read twice); the stores; MariaObjectAgainstScroll.
  * WAITS: no.
- * Entry: X the object. Exit: screen 0, A 0, Z set; else as MariaObjectAgainstScroll, or A 4 with N and Z from it.
+ * Entry: X the object. Exit: X kept; its caller reads nothing else.
  */
-void MariaKind2Special(void)
+void MariaKind2Special(uint8_t slot)
 {
-    uint8_t value = RD8(SCROLLE->x_hi_screen[0]);
-
-    p_lda(value);
-    if (value == 0) {
+    if (RD8(SCROLLE->x_hi_screen[0]) == 0) {
         return;
     }
-    value = RD8(SCROLLE->x_hi_screen[0]);
-    p_lda(value);
-    p_cmp(value, K2_SCREEN_LAST);
-    if (value == K2_SCREEN_LAST) {
-        value = RD8(OBJ->x_lo[cpu.x]);
-        p_lda(value);
-        p_cmp(value, K2_SPECIAL_X);
-        if (value >= K2_SPECIAL_X) {
-            p_lda(0x80);
-            WR8(OBJ->vy_lo[cpu.x], 0x80);
-            p_lda(4);
-            WR8(OBJ->vy_hi[cpu.x], 4);
-            return;
-        }
+    if (RD8(SCROLLE->x_hi_screen[0]) == K2_SCREEN_LAST && RD8(OBJ->x_lo[slot]) >= K2_SPECIAL_X) {
+        WR8(OBJ->vy_lo[slot], 0x80);
+        WR8(OBJ->vy_hi[slot], 4);
+        return;
     }
-    p_lda(0x80);
-    WR8(OBJ->vy_lo[cpu.x], 0x80);
-    p_lda(0);
-    WR8(OBJ->vy_hi[cpu.x], 0);
-    pj_against_scroll(0xCBF8);
+    WR8(OBJ->vy_lo[slot], 0x80);
+    WR8(OBJ->vy_hi[slot], 0);
+    JSR(0xCBF8, (void)MariaObjectAgainstScroll(slot));
 }
 
 void abi_MariaKind2Special(void)
 {
-    MariaKind2Special();
+    MariaKind2Special(cpu.x);
 }

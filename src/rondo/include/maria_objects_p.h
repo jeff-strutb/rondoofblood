@@ -117,17 +117,9 @@ static inline void pj_out(uint16_t ret)
 }
 
 /* Defined elsewhere, typed, and not declared in a header these files include. */
-Sum MariaObjectAgainstScroll(uint8_t object);                        /* object/richter_objects.c */
 uint8_t MariaObjectSlot(void);                                       /* object/richter_objects.c */
-void MariaObjectProbe(void);                                         /* object/maria_objects_probe.c */
-void MariaObjectProbeAt(void);                                       /* object/maria_objects_probe.c */
-void MariaObjectProbeAtBit1(void);                                   /* object/maria_objects_probe.c */
-void MariaObjectProbeAtSolid(void);                                  /* object/maria_objects_probe.c */
-void MariaObjectProbeBelow(void);                                    /* object/maria_objects_probe.c */
-void MariaObjectProbeBelowAny(void);                                 /* object/maria_objects_probe.c */
 void MariaObjectAtPlayerPlace(void);                                 /* object/maria_objects_slots.c */
 void MariaObjectSetFall(void);                                       /* object/maria_objects_items.c */
-ObjArm MariaStateDoubled(void);                                      /* object/player_leaves.c */
 
 static inline void pj_velocity_y(uint16_t ret)
 {
@@ -338,6 +330,28 @@ static inline void pj_script_slot3(uint16_t ret)
     pj_out(ret);
 }
 
+/* The typed probes (maria_objects_probe.c): A rows (and Y) in, the answer in A with Z from it. */
+static inline void pj_probe_below_any(uint16_t ret)
+{
+    pj_in(ret);
+    p_lda(MariaObjectProbeBelowAny(cpu.x, cpu.a));
+    pj_out(ret);
+}
+
+static inline void pj_probe_below(uint16_t ret)
+{
+    pj_in(ret);
+    p_lda(MariaObjectProbeBelow(cpu.x, cpu.a));
+    pj_out(ret);
+}
+
+static inline void pj_probe_at_bit1(uint16_t ret)
+{
+    pj_in(ret);
+    p_lda(MariaObjectProbeAtBit1(cpu.x, cpu.a, cpu.y));
+    pj_out(ret);
+}
+
 /* The void steps that keep every register and flag, and the processor-holding routines of the other files. */
 static inline void pj_void_x(uint16_t ret, void (*fn)(uint8_t))
 {
@@ -369,23 +383,6 @@ static inline void p_jump_elsewhere(uint16_t target)
 {
     run_routine(target);
 }
-
-/* object/maria_objects_kind2.c */
-void MariaKind2(void);
-void MariaKind2Start(void);
-void MariaKind2Walk(void);
-void MariaKind2Turn(void);
-void MariaKind2Edge(void);
-void MariaKind2Land(void);
-void MariaKind2State2(void);
-void MariaKind2Clear(void);
-void MariaKind2Walk2(void);
-void MariaKind2Leap(void);
-void MariaKind2Drop(void);
-void MariaKind2Air(void);
-void MariaKind2Step(void);
-void MariaKind2State5(void);
-void MariaKind2Special(void);
 
 /* object/maria_objects_kind10.c */
 void MariaItem4Extra(void);

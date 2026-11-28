@@ -2118,3 +2118,21 @@ VramListFromTable1551:
     sta z:zProduct2
     cly
     bra VramListRun14E1
+
+; @routine 14E1:006 VecVramListRun14E1
+; @run 6C:8006
+; WHAT IT DOES: The program's entry at $8006: goes to VramListRun14E1. The programs at 1551 and 1781 hold the same table. Nothing found calls it.
+; HOW: One jump, no frame of its own.
+; WAITS: no.
+; Entry, exit: as VramListRun14E1.
+VecVramListRun14E1:
+    jmp VramListRun14E1
+
+; @routine 1531:006 VecVramListRun1531
+; @run 6C:8006
+; WHAT IT DOES: The program's entry at $8006: goes to VramListRun1531. Nothing found calls it.
+; HOW: One jump, no frame of its own.
+; WAITS: no.
+; Entry, exit: as VramListRun1531.
+VecVramListRun1531:
+    jmp VramListRun1531

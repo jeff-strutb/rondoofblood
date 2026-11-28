@@ -314,4 +314,9 @@ void abi_EffectFlashEnd14E1(void);
 Exit EffectColour1551(uint8_t slot);
 void abi_EffectColour1551(void);
 
+Exit VecEffectStep14E1(uint8_t y);
+void abi_VecEffectStep14E1(void);
+Exit VecEffectStep1531(uint8_t y);
+void abi_VecEffectStep1531(void);
+
 #endif

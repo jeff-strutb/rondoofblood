@@ -580,4 +580,22 @@ StageRegs StageSubModeOpening026E(StageRegs r);
 void abi_StageSubModeOpening026E(void);
 StageRegs StageSubModeOpening031E(StageRegs r);
 void abi_StageSubModeOpening031E(void);
+/* The programs' jump table entries. */
+TileRead StageVecTileRead026D(void);
+void abi_StageVecTileRead026D(void);
+StageExit StageVecClearStageBitRows026D(uint8_t x);
+void abi_StageVecClearStageBitRows026D(void);
+LookupEnd StageVecTerrainLookup026D(uint8_t probe, uint8_t object);
+void abi_StageVecTerrainLookup026D(void);
+LookupEnd StageVecTerrainLookupAlt026D(uint8_t probe, uint8_t object);
+void abi_StageVecTerrainLookupAlt026D(void);
+TileRead StageVecTileRead031D(void);
+void abi_StageVecTileRead031D(void);
+StageExit StageVecClearStageBitRows031D(uint8_t x);
+void abi_StageVecClearStageBitRows031D(void);
+LookupEnd StageVecTerrainLookup031D(uint8_t probe, uint8_t object);
+void abi_StageVecTerrainLookup031D(void);
+LookupEnd StageVecTerrainLookupAlt031D(uint8_t probe, uint8_t object);
+void abi_StageVecTerrainLookupAlt031D(void);
+
 #endif

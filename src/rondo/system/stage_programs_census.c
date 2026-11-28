@@ -5558,3 +5558,147 @@ void abi_StageSubModeOpening031E(void)
 {
     stage_regs_load_shim(StageSubModeOpening031E(stage_regs_entry_shim()));
 }
+
+/*
+ * @routine 026D:006 StageVecTileRead026D
+ * @run 6B:8006
+ * WHAT IT DOES: The program's entry at $8006: goes to TerrainTileRead026F. The programs at 064D, 122D, 1A2D, 1B8D and 1CED hold the same table. Nothing found calls it.
+ * HOW: One jump, no frame of its own.
+ * WAITS: no.
+ * Entry, exit: as TerrainTileRead026F.
+ */
+TileRead StageVecTileRead026D(void)
+{
+    return TerrainTileRead026F();
+}
+
+void abi_StageVecTileRead026D(void)
+{
+    terrain_read_exit_shim(StageVecTileRead026D());
+}
+
+/*
+ * @routine 026D:009 StageVecClearStageBitRows026D
+ * @run 6B:8009
+ * WHAT IT DOES: The program's entry at $8009: goes to ClearStageBitRowsFour026F. The programs at 064D, 122D, 1A2D, 1B8D and 1CED hold the same table. Nothing found calls it.
+ * HOW: One jump, no frame of its own.
+ * WAITS: no.
+ * Entry, exit: as ClearStageBitRowsFour026F.
+ */
+StageExit StageVecClearStageBitRows026D(uint8_t x)
+{
+    return ClearStageBitRowsFour026F(x);
+}
+
+void abi_StageVecClearStageBitRows026D(void)
+{
+    stage_exit_shim(StageVecClearStageBitRows026D(cpu.x));
+}
+
+/*
+ * @routine 026D:00C StageVecTerrainLookup026D
+ * @run 6B:800C
+ * WHAT IT DOES: The program's entry at $800C: goes to TerrainLookup026F. The programs at 064D, 122D, 1A2D, 1B8D and 1CED hold the same table. Nothing found calls it.
+ * HOW: One jump, no frame of its own.
+ * WAITS: no.
+ * Entry, exit: as TerrainLookup026F.
+ */
+LookupEnd StageVecTerrainLookup026D(uint8_t probe, uint8_t object)
+{
+    return TerrainLookup026F(probe, object);
+}
+
+void abi_StageVecTerrainLookup026D(void)
+{
+    lookup_exit_shim(StageVecTerrainLookup026D(cpu.a, cpu.x));
+}
+
+/*
+ * @routine 026D:00F StageVecTerrainLookupAlt026D
+ * @run 6B:800F
+ * WHAT IT DOES: The program's entry at $800F: goes to TerrainLookupAlt026F. The programs at 064D, 122D, 1A2D, 1B8D and 1CED hold the same table. Nothing found calls it.
+ * HOW: One jump, no frame of its own.
+ * WAITS: no.
+ * Entry, exit: as TerrainLookupAlt026F.
+ */
+LookupEnd StageVecTerrainLookupAlt026D(uint8_t probe, uint8_t object)
+{
+    return TerrainLookupAlt026F(probe, object);
+}
+
+void abi_StageVecTerrainLookupAlt026D(void)
+{
+    lookup_exit_shim(StageVecTerrainLookupAlt026D(cpu.a, cpu.x));
+}
+
+/*
+ * @routine 031D:006 StageVecTileRead031D
+ * @run 6B:8006
+ * WHAT IT DOES: The program's entry at $8006: goes to TerrainTileRead0320. The programs at 043D and 10DD hold the same table. Nothing found calls it.
+ * HOW: One jump, no frame of its own.
+ * WAITS: no.
+ * Entry, exit: as TerrainTileRead0320.
+ */
+TileRead StageVecTileRead031D(void)
+{
+    return TerrainTileRead0320();
+}
+
+void abi_StageVecTileRead031D(void)
+{
+    terrain_read_exit_shim(StageVecTileRead031D());
+}
+
+/*
+ * @routine 031D:009 StageVecClearStageBitRows031D
+ * @run 6B:8009
+ * WHAT IT DOES: The program's entry at $8009: goes to ClearStageBitRowsFour031F. The programs at 043D and 10DD hold the same table. Nothing found calls it.
+ * HOW: One jump, no frame of its own.
+ * WAITS: no.
+ * Entry, exit: as ClearStageBitRowsFour031F.
+ */
+StageExit StageVecClearStageBitRows031D(uint8_t x)
+{
+    return ClearStageBitRowsFour031F(x);
+}
+
+void abi_StageVecClearStageBitRows031D(void)
+{
+    stage_exit_shim(StageVecClearStageBitRows031D(cpu.x));
+}
+
+/*
+ * @routine 031D:00C StageVecTerrainLookup031D
+ * @run 6B:800C
+ * WHAT IT DOES: The program's entry at $800C: goes to TerrainLookup0320. The programs at 043D and 10DD hold the same table. Nothing found calls it.
+ * HOW: One jump, no frame of its own.
+ * WAITS: no.
+ * Entry, exit: as TerrainLookup0320.
+ */
+LookupEnd StageVecTerrainLookup031D(uint8_t probe, uint8_t object)
+{
+    return TerrainLookup0320(probe, object);
+}
+
+void abi_StageVecTerrainLookup031D(void)
+{
+    lookup_exit_shim(StageVecTerrainLookup031D(cpu.a, cpu.x));
+}
+
+/*
+ * @routine 031D:00F StageVecTerrainLookupAlt031D
+ * @run 6B:800F
+ * WHAT IT DOES: The program's entry at $800F: goes to TerrainLookupAlt0320. The programs at 043D and 10DD hold the same table. Nothing found calls it.
+ * HOW: One jump, no frame of its own.
+ * WAITS: no.
+ * Entry, exit: as TerrainLookupAlt0320.
+ */
+LookupEnd StageVecTerrainLookupAlt031D(uint8_t probe, uint8_t object)
+{
+    return TerrainLookupAlt0320(probe, object);
+}
+
+void abi_StageVecTerrainLookupAlt031D(void)
+{
+    lookup_exit_shim(StageVecTerrainLookupAlt031D(cpu.a, cpu.x));
+}

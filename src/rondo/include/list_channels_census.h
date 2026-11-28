@@ -85,4 +85,10 @@ void abi_AddToListWord1531(void);
 Sum AddToListWord14E1(uint8_t amount, uint8_t entry);
 void abi_AddToListWord14E1(void);
 
+/* The programs' jump table entries. */
+VramExit VecVramListRun14E1(uint8_t x, uint8_t y, bool carry, bool overflow);
+void abi_VecVramListRun14E1(void);
+VramExit VecVramListRun1531(uint8_t x, uint8_t y, bool carry, bool overflow);
+void abi_VecVramListRun1531(void);
+
 #endif

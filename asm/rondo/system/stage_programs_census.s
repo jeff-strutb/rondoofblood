@@ -8253,3 +8253,75 @@ StageSubModeOpening031E:
     stz a:PlayerStartPose
 StageSubModeOpening031E_at0:
     rts
+
+; @routine 026D:006 StageVecTileRead026D
+; @run 6B:8006
+; WHAT IT DOES: The program's entry at $8006: goes to TerrainTileRead026F. The programs at 064D, 122D, 1A2D, 1B8D and 1CED hold the same table. Nothing found calls it.
+; HOW: One jump, no frame of its own.
+; WAITS: no.
+; Entry, exit: as TerrainTileRead026F.
+StageVecTileRead026D:
+    jmp TerrainTileRead026F
+
+; @routine 026D:009 StageVecClearStageBitRows026D
+; @run 6B:8009
+; WHAT IT DOES: The program's entry at $8009: goes to ClearStageBitRowsFour026F. The programs at 064D, 122D, 1A2D, 1B8D and 1CED hold the same table. Nothing found calls it.
+; HOW: One jump, no frame of its own.
+; WAITS: no.
+; Entry, exit: as ClearStageBitRowsFour026F.
+StageVecClearStageBitRows026D:
+    jmp ClearStageBitRowsFour026F
+
+; @routine 026D:00C StageVecTerrainLookup026D
+; @run 6B:800C
+; WHAT IT DOES: The program's entry at $800C: goes to TerrainLookup026F. The programs at 064D, 122D, 1A2D, 1B8D and 1CED hold the same table. Nothing found calls it.
+; HOW: One jump, no frame of its own.
+; WAITS: no.
+; Entry, exit: as TerrainLookup026F.
+StageVecTerrainLookup026D:
+    jmp TerrainLookup026F
+
+; @routine 026D:00F StageVecTerrainLookupAlt026D
+; @run 6B:800F
+; WHAT IT DOES: The program's entry at $800F: goes to TerrainLookupAlt026F. The programs at 064D, 122D, 1A2D, 1B8D and 1CED hold the same table. Nothing found calls it.
+; HOW: One jump, no frame of its own.
+; WAITS: no.
+; Entry, exit: as TerrainLookupAlt026F.
+StageVecTerrainLookupAlt026D:
+    jmp TerrainLookupAlt026F
+
+; @routine 031D:006 StageVecTileRead031D
+; @run 6B:8006
+; WHAT IT DOES: The program's entry at $8006: goes to TerrainTileRead0320. The programs at 043D and 10DD hold the same table. Nothing found calls it.
+; HOW: One jump, no frame of its own.
+; WAITS: no.
+; Entry, exit: as TerrainTileRead0320.
+StageVecTileRead031D:
+    jmp TerrainTileRead0320
+
+; @routine 031D:009 StageVecClearStageBitRows031D
+; @run 6B:8009
+; WHAT IT DOES: The program's entry at $8009: goes to ClearStageBitRowsFour031F. The programs at 043D and 10DD hold the same table. Nothing found calls it.
+; HOW: One jump, no frame of its own.
+; WAITS: no.
+; Entry, exit: as ClearStageBitRowsFour031F.
+StageVecClearStageBitRows031D:
+    jmp ClearStageBitRowsFour031F
+
+; @routine 031D:00C StageVecTerrainLookup031D
+; @run 6B:800C
+; WHAT IT DOES: The program's entry at $800C: goes to TerrainLookup0320. The programs at 043D and 10DD hold the same table. Nothing found calls it.
+; HOW: One jump, no frame of its own.
+; WAITS: no.
+; Entry, exit: as TerrainLookup0320.
+StageVecTerrainLookup031D:
+    jmp TerrainLookup0320
+
+; @routine 031D:00F StageVecTerrainLookupAlt031D
+; @run 6B:800F
+; WHAT IT DOES: The program's entry at $800F: goes to TerrainLookupAlt0320. The programs at 043D and 10DD hold the same table. Nothing found calls it.
+; HOW: One jump, no frame of its own.
+; WAITS: no.
+; Entry, exit: as TerrainLookupAlt0320.
+StageVecTerrainLookupAlt031D:
+    jmp TerrainLookupAlt0320

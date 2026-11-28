@@ -5057,3 +5057,39 @@ void abi_EffectColour1551(void)
 {
     exit_shim(EffectColour1551(cpu.x));
 }
+
+/*
+ * @routine 14E1:003 VecEffectStep14E1
+ * @run 6C:8003
+ * WHAT IT DOES: The program's entry at $8003: goes to EffectStep14E1. The programs at 1551 and 1781 hold the same table. Nothing found calls it.
+ * HOW: One jump, no frame of its own.
+ * WAITS: no.
+ * Entry, exit: as EffectStep14E1.
+ */
+Exit VecEffectStep14E1(uint8_t y)
+{
+    return EffectStep14E1(y);
+}
+
+void abi_VecEffectStep14E1(void)
+{
+    exit_shim(VecEffectStep14E1(cpu.y));
+}
+
+/*
+ * @routine 1531:003 VecEffectStep1531
+ * @run 6C:8003
+ * WHAT IT DOES: The program's entry at $8003: goes to EffectStep1531. Nothing found calls it.
+ * HOW: One jump, no frame of its own.
+ * WAITS: no.
+ * Entry, exit: as EffectStep1531.
+ */
+Exit VecEffectStep1531(uint8_t y)
+{
+    return EffectStep1531(y);
+}
+
+void abi_VecEffectStep1531(void)
+{
+    exit_shim(VecEffectStep1531(cpu.y));
+}

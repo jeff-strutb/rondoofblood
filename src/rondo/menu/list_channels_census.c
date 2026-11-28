@@ -1242,3 +1242,39 @@ void abi_AddToListWord14E1(void)
 {
     abi_AddToListWord();
 }
+
+/*
+ * @routine 14E1:006 VecVramListRun14E1
+ * @run 6C:8006
+ * WHAT IT DOES: The program's entry at $8006: goes to VramListRun14E1. The programs at 1551 and 1781 hold the same table. Nothing found calls it.
+ * HOW: One jump, no frame of its own.
+ * WAITS: no.
+ * Entry, exit: as VramListRun14E1.
+ */
+VramExit VecVramListRun14E1(uint8_t x, uint8_t y, bool carry, bool overflow)
+{
+    return VramListRun14E1(x, y, carry, overflow);
+}
+
+void abi_VecVramListRun14E1(void)
+{
+    VramExitShim(VecVramListRun14E1(cpu.x, cpu.y, (cpu.p & P_C) != 0, (cpu.p & P_V) != 0));
+}
+
+/*
+ * @routine 1531:006 VecVramListRun1531
+ * @run 6C:8006
+ * WHAT IT DOES: The program's entry at $8006: goes to VramListRun1531. Nothing found calls it.
+ * HOW: One jump, no frame of its own.
+ * WAITS: no.
+ * Entry, exit: as VramListRun1531.
+ */
+VramExit VecVramListRun1531(uint8_t x, uint8_t y, bool carry, bool overflow)
+{
+    return VramListRun1531(x, y, carry, overflow);
+}
+
+void abi_VecVramListRun1531(void)
+{
+    VramExitShim(VecVramListRun1531(cpu.x, cpu.y, (cpu.p & P_C) != 0, (cpu.p & P_V) != 0));
+}

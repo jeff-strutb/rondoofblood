@@ -8344,3 +8344,21 @@ EffectColour1551_at1:
     lda (zTemp00),y
     sta a:VCE_DATA_HI
     jmp ClearEffectSlot14E1
+
+; @routine 14E1:003 VecEffectStep14E1
+; @run 6C:8003
+; WHAT IT DOES: The program's entry at $8003: goes to EffectStep14E1. The programs at 1551 and 1781 hold the same table. Nothing found calls it.
+; HOW: One jump, no frame of its own.
+; WAITS: no.
+; Entry, exit: as EffectStep14E1.
+VecEffectStep14E1:
+    jmp EffectStep14E1
+
+; @routine 1531:003 VecEffectStep1531
+; @run 6C:8003
+; WHAT IT DOES: The program's entry at $8003: goes to EffectStep1531. Nothing found calls it.
+; HOW: One jump, no frame of its own.
+; WAITS: no.
+; Entry, exit: as EffectStep1531.
+VecEffectStep1531:
+    jmp EffectStep1531

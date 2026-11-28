@@ -594,11 +594,19 @@ CopyPlaceAndHitBoxOfSlot10_at1:
 ; @routine 12DF:038 RandomTimerC0
 ; @run 71:D038
 ; WHAT IT DOES: Sets the object's timer OBJ_WORK_D to a random number with bits 6 and 7 set.
-; HOW: NextRandom.
+; HOW: NextRandom, then runs into TimerFromA_C0.
 ; WAITS: no.
 ; Entry: X object. Exit: A the timer, N set, Z clear; C and V from the random number.
 RandomTimerC0:
     jsr VecNextRandom
+
+; @routine 12DF:03B TimerFromA_C0
+; @run 71:D03B
+; WHAT IT DOES: Sets the object's timer OBJ_WORK_D to A with bits 6 and 7 set.
+; HOW: ORA, STA.
+; WAITS: no.
+; Entry: A the value; X object. Exit: A the timer, N set, Z clear; X, Y, C and V kept.
+TimerFromA_C0:
     ora #$C0
     sta a:OBJ_WORK_D,x
     rts

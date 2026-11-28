@@ -575,6 +575,8 @@ ObjArm LoadThenSpeedF0(uint8_t slot);
 ObjArm NextStateOnScrollY(uint8_t slot);
 ObjArm StepListByIndex088A(uint8_t slot, uint8_t y_entry);
 ObjArm SetTimersOf12To15(void);
+uint8_t TimerFromA_C0(uint8_t value, uint8_t slot);
+void abi_TimerFromA_C0(void);
 ObjArm RandomTimerC0(uint8_t slot);
 ObjArm NextPhaseUnlessKind25(uint8_t slot);
 ObjArm SetHitBox0C18(uint8_t slot);

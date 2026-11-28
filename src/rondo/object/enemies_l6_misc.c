@@ -101,10 +101,32 @@ void abi_ClearHitsTaken(void)
 }
 
 /*
+ * @routine 12DF:03B TimerFromA_C0
+ * @run 71:D03B
+ * WHAT IT DOES: Sets the object's timer OBJ_WORK_D to A with bits 6 and 7 set.
+ * HOW: ORA, STA.
+ * WAITS: no.
+ * Entry: A the value; X object. Exit: A the timer, N set, Z clear; X, Y, C and V kept.
+ */
+uint8_t TimerFromA_C0(uint8_t value, uint8_t slot)
+{
+    uint8_t timer = (uint8_t)(value | 0xC0);
+
+    WR8(OBJ->f34b8[slot], timer);
+    return timer;
+}
+
+void abi_TimerFromA_C0(void)
+{
+    cpu.a = TimerFromA_C0(cpu.a, cpu.x);
+    abi_nz(cpu.a);
+}
+
+/*
  * @routine 12DF:038 RandomTimerC0
  * @run 71:D038
  * WHAT IT DOES: Sets the object's timer OBJ_WORK_D to a random number with bits 6 and 7 set.
- * HOW: NextRandom.
+ * HOW: NextRandom, then runs into TimerFromA_C0.
  * WAITS: no.
  * Entry: X object. Exit: A the timer, N set, Z clear; C and V from the random number.
  */
@@ -115,8 +137,7 @@ ObjArm RandomTimerC0(uint8_t slot)
     jsr_push(0xD03B);
     r.random = NextRandom();
     jsr_pop();
-    r.first = (uint8_t)(r.random.value | 0xC0);
-    WR8(OBJ->f34b8[slot], r.first);
+    r.first = TimerFromA_C0(r.random.value, slot);
     return r;
 }
 

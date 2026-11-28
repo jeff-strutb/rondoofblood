@@ -1,12 +1,12 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="760" height="990" viewBox="0 0 760 990" font-family="-apple-system,Segoe UI,Helvetica,Arial,sans-serif">
 <rect width="760" height="990" fill="#ffffff"/>
-<text x="16" y="28" font-size="17" font-weight="600" fill="#24292f">Rondo of Blood: M1 81.9%  M2 63.0%</text>
-<text x="16" y="48" font-size="12" fill="#57606a">311,042 B of distinct code found so far, every copy counted once. Dark: M2. Light: M1 only. Grey: to do.</text>
+<text x="16" y="28" font-size="17" font-weight="600" fill="#24292f">Rondo of Blood: M1 83.7%  M2 71.2%</text>
+<text x="16" y="48" font-size="12" fill="#57606a">310,427 B of distinct code found so far, every copy counted once. Dark: M2. Light: M1 only. Grey: to do.</text>
 <text x="182" y="82" font-size="12" text-anchor="end" fill="#24292f" font-weight="600">Whole game</text>
 <rect x="190" y="70" width="480" height="16" rx="3" fill="#e6e9ed"/>
-<rect x="190" y="70" width="393.1" height="16" rx="3" fill="#8cb4f5"/>
-<rect x="190" y="70" width="302.2" height="16" rx="3" fill="#1f6feb"/>
-<text x="678" y="82" font-size="11" fill="#57606a">82% of 303.8 KB</text>
+<rect x="190" y="70" width="401.5" height="16" rx="3" fill="#8cb4f5"/>
+<rect x="190" y="70" width="341.6" height="16" rx="3" fill="#1f6feb"/>
+<text x="678" y="82" font-size="11" fill="#57606a">84% of 303.2 KB</text>
 <text x="182" y="110" font-size="12" text-anchor="end" fill="#24292f">Boot</text>
 <rect x="190" y="98" width="480" height="16" rx="3" fill="#e6e9ed"/>
 <rect x="190" y="98" width="480.0" height="16" rx="3" fill="#8cb4f5"/>
@@ -14,8 +14,8 @@
 <text x="678" y="110" font-size="11" fill="#57606a">100% of 0.7 KB</text>
 <text x="182" y="132" font-size="12" text-anchor="end" fill="#24292f">Kernel</text>
 <rect x="190" y="120" width="480" height="16" rx="3" fill="#e6e9ed"/>
-<rect x="190" y="120" width="479.5" height="16" rx="3" fill="#8cb4f5"/>
-<rect x="190" y="120" width="426.1" height="16" rx="3" fill="#1f6feb"/>
+<rect x="190" y="120" width="480.0" height="16" rx="3" fill="#8cb4f5"/>
+<rect x="190" y="120" width="426.6" height="16" rx="3" fill="#1f6feb"/>
 <text x="678" y="132" font-size="11" fill="#57606a">100% of 16.3 KB</text>
 <text x="182" y="154" font-size="12" text-anchor="end" fill="#24292f">Old-card program</text>
 <rect x="190" y="142" width="480" height="16" rx="3" fill="#e6e9ed"/>
@@ -24,144 +24,144 @@
 <text x="678" y="154" font-size="11" fill="#57606a">100% of 3.0 KB</text>
 <text x="182" y="176" font-size="12" text-anchor="end" fill="#24292f">Richter</text>
 <rect x="190" y="164" width="480" height="16" rx="3" fill="#e6e9ed"/>
-<rect x="190" y="164" width="479.8" height="16" rx="3" fill="#8cb4f5"/>
-<rect x="190" y="164" width="479.8" height="16" rx="3" fill="#1f6feb"/>
+<rect x="190" y="164" width="480.0" height="16" rx="3" fill="#8cb4f5"/>
+<rect x="190" y="164" width="480.0" height="16" rx="3" fill="#1f6feb"/>
 <text x="678" y="176" font-size="11" fill="#57606a">100% of 12.3 KB</text>
 <text x="182" y="198" font-size="12" text-anchor="end" fill="#24292f">Maria</text>
 <rect x="190" y="186" width="480" height="16" rx="3" fill="#e6e9ed"/>
-<rect x="190" y="186" width="479.7" height="16" rx="3" fill="#8cb4f5"/>
-<rect x="190" y="186" width="479.1" height="16" rx="3" fill="#1f6feb"/>
+<rect x="190" y="186" width="480.0" height="16" rx="3" fill="#8cb4f5"/>
+<rect x="190" y="186" width="479.4" height="16" rx="3" fill="#1f6feb"/>
 <text x="678" y="198" font-size="11" fill="#57606a">100% of 13.0 KB</text>
 <text x="182" y="220" font-size="12" text-anchor="end" fill="#24292f">Title and system</text>
 <rect x="190" y="208" width="480" height="16" rx="3" fill="#e6e9ed"/>
-<rect x="190" y="208" width="480.0" height="16" rx="3" fill="#8cb4f5"/>
-<rect x="190" y="208" width="478.5" height="16" rx="3" fill="#1f6feb"/>
-<text x="678" y="220" font-size="11" fill="#57606a">100% of 10.7 KB</text>
+<rect x="190" y="208" width="471.1" height="16" rx="3" fill="#8cb4f5"/>
+<rect x="190" y="208" width="469.5" height="16" rx="3" fill="#1f6feb"/>
+<text x="678" y="220" font-size="11" fill="#57606a">98% of 10.7 KB</text>
 <text x="182" y="242" font-size="12" text-anchor="end" fill="#24292f">Stage 00</text>
 <rect x="190" y="230" width="480" height="16" rx="3" fill="#e6e9ed"/>
-<rect x="190" y="230" width="463.1" height="16" rx="3" fill="#8cb4f5"/>
-<rect x="190" y="230" width="306.1" height="16" rx="3" fill="#1f6feb"/>
-<text x="678" y="242" font-size="11" fill="#57606a">96% of 14.5 KB</text>
+<rect x="190" y="230" width="474.6" height="16" rx="3" fill="#8cb4f5"/>
+<rect x="190" y="230" width="454.6" height="16" rx="3" fill="#1f6feb"/>
+<text x="678" y="242" font-size="11" fill="#57606a">99% of 14.6 KB</text>
 <text x="182" y="264" font-size="12" text-anchor="end" fill="#24292f">Stage 02</text>
 <rect x="190" y="252" width="480" height="16" rx="3" fill="#e6e9ed"/>
-<rect x="190" y="252" width="459.3" height="16" rx="3" fill="#8cb4f5"/>
-<rect x="190" y="252" width="410.3" height="16" rx="3" fill="#1f6feb"/>
-<text x="678" y="264" font-size="11" fill="#57606a">96% of 10.2 KB</text>
+<rect x="190" y="252" width="458.4" height="16" rx="3" fill="#8cb4f5"/>
+<rect x="190" y="252" width="458.4" height="16" rx="3" fill="#1f6feb"/>
+<text x="678" y="264" font-size="11" fill="#57606a">95% of 10.1 KB</text>
 <text x="182" y="286" font-size="12" text-anchor="end" fill="#24292f">Stage 04</text>
 <rect x="190" y="274" width="480" height="16" rx="3" fill="#e6e9ed"/>
-<rect x="190" y="274" width="456.1" height="16" rx="3" fill="#8cb4f5"/>
-<rect x="190" y="274" width="381.0" height="16" rx="3" fill="#1f6feb"/>
+<rect x="190" y="274" width="455.5" height="16" rx="3" fill="#8cb4f5"/>
+<rect x="190" y="274" width="455.5" height="16" rx="3" fill="#1f6feb"/>
 <text x="678" y="286" font-size="11" fill="#57606a">95% of 10.2 KB</text>
 <text x="182" y="308" font-size="12" text-anchor="end" fill="#24292f">Stage 05</text>
 <rect x="190" y="296" width="480" height="16" rx="3" fill="#e6e9ed"/>
-<rect x="190" y="296" width="459.1" height="16" rx="3" fill="#8cb4f5"/>
-<rect x="190" y="296" width="357.4" height="16" rx="3" fill="#1f6feb"/>
+<rect x="190" y="296" width="458.6" height="16" rx="3" fill="#8cb4f5"/>
+<rect x="190" y="296" width="458.5" height="16" rx="3" fill="#1f6feb"/>
 <text x="678" y="308" font-size="11" fill="#57606a">96% of 10.2 KB</text>
 <text x="182" y="330" font-size="12" text-anchor="end" fill="#24292f">Stage 06</text>
 <rect x="190" y="318" width="480" height="16" rx="3" fill="#e6e9ed"/>
-<rect x="190" y="318" width="464.2" height="16" rx="3" fill="#8cb4f5"/>
-<rect x="190" y="318" width="385.1" height="16" rx="3" fill="#1f6feb"/>
+<rect x="190" y="318" width="463.5" height="16" rx="3" fill="#8cb4f5"/>
+<rect x="190" y="318" width="404.1" height="16" rx="3" fill="#1f6feb"/>
 <text x="678" y="330" font-size="11" fill="#57606a">97% of 10.3 KB</text>
 <text x="182" y="352" font-size="12" text-anchor="end" fill="#24292f">Stage 07</text>
 <rect x="190" y="340" width="480" height="16" rx="3" fill="#e6e9ed"/>
 <rect x="190" y="340" width="458.1" height="16" rx="3" fill="#8cb4f5"/>
-<rect x="190" y="340" width="411.8" height="16" rx="3" fill="#1f6feb"/>
+<rect x="190" y="340" width="429.3" height="16" rx="3" fill="#1f6feb"/>
 <text x="678" y="352" font-size="11" fill="#57606a">95% of 9.7 KB</text>
 <text x="182" y="374" font-size="12" text-anchor="end" fill="#24292f">Stage 08</text>
 <rect x="190" y="362" width="480" height="16" rx="3" fill="#e6e9ed"/>
-<rect x="190" y="362" width="454.6" height="16" rx="3" fill="#8cb4f5"/>
-<rect x="190" y="362" width="402.3" height="16" rx="3" fill="#1f6feb"/>
+<rect x="190" y="362" width="454.0" height="16" rx="3" fill="#8cb4f5"/>
+<rect x="190" y="362" width="417.3" height="16" rx="3" fill="#1f6feb"/>
 <text x="678" y="374" font-size="11" fill="#57606a">95% of 12.4 KB</text>
 <text x="182" y="396" font-size="12" text-anchor="end" fill="#24292f">Stage 09</text>
 <rect x="190" y="384" width="480" height="16" rx="3" fill="#e6e9ed"/>
-<rect x="190" y="384" width="241.2" height="16" rx="3" fill="#8cb4f5"/>
-<rect x="190" y="384" width="193.4" height="16" rx="3" fill="#1f6feb"/>
-<text x="678" y="396" font-size="11" fill="#57606a">50% of 12.6 KB</text>
+<rect x="190" y="384" width="243.2" height="16" rx="3" fill="#8cb4f5"/>
+<rect x="190" y="384" width="208.4" height="16" rx="3" fill="#1f6feb"/>
+<text x="678" y="396" font-size="11" fill="#57606a">51% of 12.6 KB</text>
 <text x="182" y="418" font-size="12" text-anchor="end" fill="#24292f">Stage 0A</text>
 <rect x="190" y="406" width="480" height="16" rx="3" fill="#e6e9ed"/>
-<rect x="190" y="406" width="263.7" height="16" rx="3" fill="#8cb4f5"/>
-<rect x="190" y="406" width="208.3" height="16" rx="3" fill="#1f6feb"/>
-<text x="678" y="418" font-size="11" fill="#57606a">55% of 9.0 KB</text>
+<rect x="190" y="406" width="266.7" height="16" rx="3" fill="#8cb4f5"/>
+<rect x="190" y="406" width="229.6" height="16" rx="3" fill="#1f6feb"/>
+<text x="678" y="418" font-size="11" fill="#57606a">56% of 9.0 KB</text>
 <text x="182" y="440" font-size="12" text-anchor="end" fill="#24292f">Stage 0B</text>
 <rect x="190" y="428" width="480" height="16" rx="3" fill="#e6e9ed"/>
-<rect x="190" y="428" width="305.9" height="16" rx="3" fill="#8cb4f5"/>
-<rect x="190" y="428" width="224.6" height="16" rx="3" fill="#1f6feb"/>
-<text x="678" y="440" font-size="11" fill="#57606a">64% of 9.5 KB</text>
+<rect x="190" y="428" width="311.3" height="16" rx="3" fill="#8cb4f5"/>
+<rect x="190" y="428" width="249.2" height="16" rx="3" fill="#1f6feb"/>
+<text x="678" y="440" font-size="11" fill="#57606a">65% of 9.5 KB</text>
 <text x="182" y="462" font-size="12" text-anchor="end" fill="#24292f">Stage 0C</text>
 <rect x="190" y="450" width="480" height="16" rx="3" fill="#e6e9ed"/>
-<rect x="190" y="450" width="256.1" height="16" rx="3" fill="#8cb4f5"/>
-<rect x="190" y="450" width="205.5" height="16" rx="3" fill="#1f6feb"/>
-<text x="678" y="462" font-size="11" fill="#57606a">53% of 11.3 KB</text>
+<rect x="190" y="450" width="349.5" height="16" rx="3" fill="#8cb4f5"/>
+<rect x="190" y="450" width="319.2" height="16" rx="3" fill="#1f6feb"/>
+<text x="678" y="462" font-size="11" fill="#57606a">73% of 11.2 KB</text>
 <text x="182" y="484" font-size="12" text-anchor="end" fill="#24292f">Stage 0E</text>
 <rect x="190" y="472" width="480" height="16" rx="3" fill="#e6e9ed"/>
-<rect x="190" y="472" width="244.3" height="16" rx="3" fill="#8cb4f5"/>
-<rect x="190" y="472" width="195.2" height="16" rx="3" fill="#1f6feb"/>
-<text x="678" y="484" font-size="11" fill="#57606a">51% of 9.8 KB</text>
+<rect x="190" y="472" width="241.7" height="16" rx="3" fill="#8cb4f5"/>
+<rect x="190" y="472" width="221.9" height="16" rx="3" fill="#1f6feb"/>
+<text x="678" y="484" font-size="11" fill="#57606a">50% of 9.8 KB</text>
 <text x="182" y="506" font-size="12" text-anchor="end" fill="#24292f">Stage 10</text>
 <rect x="190" y="494" width="480" height="16" rx="3" fill="#e6e9ed"/>
-<rect x="190" y="494" width="305.7" height="16" rx="3" fill="#8cb4f5"/>
-<rect x="190" y="494" width="246.1" height="16" rx="3" fill="#1f6feb"/>
+<rect x="190" y="494" width="306.2" height="16" rx="3" fill="#8cb4f5"/>
+<rect x="190" y="494" width="266.7" height="16" rx="3" fill="#1f6feb"/>
 <text x="678" y="506" font-size="11" fill="#57606a">64% of 6.0 KB</text>
 <text x="182" y="528" font-size="12" text-anchor="end" fill="#24292f">Secret stage 02</text>
 <rect x="190" y="516" width="480" height="16" rx="3" fill="#e6e9ed"/>
-<rect x="190" y="516" width="376.1" height="16" rx="3" fill="#8cb4f5"/>
-<rect x="190" y="516" width="193.5" height="16" rx="3" fill="#1f6feb"/>
+<rect x="190" y="516" width="375.7" height="16" rx="3" fill="#8cb4f5"/>
+<rect x="190" y="516" width="207.8" height="16" rx="3" fill="#1f6feb"/>
 <text x="678" y="528" font-size="11" fill="#57606a">78% of 7.2 KB</text>
 <text x="182" y="550" font-size="12" text-anchor="end" fill="#24292f">Secret stage 03</text>
 <rect x="190" y="538" width="480" height="16" rx="3" fill="#e6e9ed"/>
-<rect x="190" y="538" width="416.9" height="16" rx="3" fill="#8cb4f5"/>
-<rect x="190" y="538" width="248.6" height="16" rx="3" fill="#1f6feb"/>
+<rect x="190" y="538" width="418.8" height="16" rx="3" fill="#8cb4f5"/>
+<rect x="190" y="538" width="271.6" height="16" rx="3" fill="#1f6feb"/>
 <text x="678" y="550" font-size="11" fill="#57606a">87% of 5.3 KB</text>
 <text x="182" y="572" font-size="12" text-anchor="end" fill="#24292f">Secret stage 04</text>
 <rect x="190" y="560" width="480" height="16" rx="3" fill="#e6e9ed"/>
-<rect x="190" y="560" width="317.0" height="16" rx="3" fill="#8cb4f5"/>
-<rect x="190" y="560" width="215.3" height="16" rx="3" fill="#1f6feb"/>
-<text x="678" y="572" font-size="11" fill="#57606a">66% of 5.8 KB</text>
+<rect x="190" y="560" width="321.7" height="16" rx="3" fill="#8cb4f5"/>
+<rect x="190" y="560" width="240.8" height="16" rx="3" fill="#1f6feb"/>
+<text x="678" y="572" font-size="11" fill="#57606a">67% of 5.8 KB</text>
 <text x="182" y="594" font-size="12" text-anchor="end" fill="#24292f">Secret stage 05</text>
 <rect x="190" y="582" width="480" height="16" rx="3" fill="#e6e9ed"/>
-<rect x="190" y="582" width="393.7" height="16" rx="3" fill="#8cb4f5"/>
-<rect x="190" y="582" width="221.8" height="16" rx="3" fill="#1f6feb"/>
+<rect x="190" y="582" width="392.5" height="16" rx="3" fill="#8cb4f5"/>
+<rect x="190" y="582" width="268.2" height="16" rx="3" fill="#1f6feb"/>
 <text x="678" y="594" font-size="11" fill="#57606a">82% of 5.7 KB</text>
 <text x="182" y="616" font-size="12" text-anchor="end" fill="#24292f">Secret stage 06</text>
 <rect x="190" y="604" width="480" height="16" rx="3" fill="#e6e9ed"/>
-<rect x="190" y="604" width="414.7" height="16" rx="3" fill="#8cb4f5"/>
-<rect x="190" y="604" width="252.1" height="16" rx="3" fill="#1f6feb"/>
-<text x="678" y="616" font-size="11" fill="#57606a">86% of 6.0 KB</text>
+<rect x="190" y="604" width="418.2" height="16" rx="3" fill="#8cb4f5"/>
+<rect x="190" y="604" width="291.7" height="16" rx="3" fill="#1f6feb"/>
+<text x="678" y="616" font-size="11" fill="#57606a">87% of 6.0 KB</text>
 <text x="182" y="638" font-size="12" text-anchor="end" fill="#24292f">Secret stage 07</text>
 <rect x="190" y="626" width="480" height="16" rx="3" fill="#e6e9ed"/>
-<rect x="190" y="626" width="404.4" height="16" rx="3" fill="#8cb4f5"/>
-<rect x="190" y="626" width="198.3" height="16" rx="3" fill="#1f6feb"/>
-<text x="678" y="638" font-size="11" fill="#57606a">84% of 5.2 KB</text>
+<rect x="190" y="626" width="411.6" height="16" rx="3" fill="#8cb4f5"/>
+<rect x="190" y="626" width="233.5" height="16" rx="3" fill="#1f6feb"/>
+<text x="678" y="638" font-size="11" fill="#57606a">86% of 5.2 KB</text>
 <text x="182" y="660" font-size="12" text-anchor="end" fill="#24292f">Secret stage 08</text>
 <rect x="190" y="648" width="480" height="16" rx="3" fill="#e6e9ed"/>
-<rect x="190" y="648" width="360.3" height="16" rx="3" fill="#8cb4f5"/>
-<rect x="190" y="648" width="268.3" height="16" rx="3" fill="#1f6feb"/>
-<text x="678" y="660" font-size="11" fill="#57606a">75% of 5.3 KB</text>
+<rect x="190" y="648" width="369.4" height="16" rx="3" fill="#8cb4f5"/>
+<rect x="190" y="648" width="300.1" height="16" rx="3" fill="#1f6feb"/>
+<text x="678" y="660" font-size="11" fill="#57606a">77% of 5.3 KB</text>
 <text x="182" y="682" font-size="12" text-anchor="end" fill="#24292f">Secret stage 09</text>
 <rect x="190" y="670" width="480" height="16" rx="3" fill="#e6e9ed"/>
-<rect x="190" y="670" width="323.7" height="16" rx="3" fill="#8cb4f5"/>
-<rect x="190" y="670" width="213.7" height="16" rx="3" fill="#1f6feb"/>
-<text x="678" y="682" font-size="11" fill="#57606a">67% of 6.5 KB</text>
+<rect x="190" y="670" width="327.5" height="16" rx="3" fill="#8cb4f5"/>
+<rect x="190" y="670" width="232.9" height="16" rx="3" fill="#1f6feb"/>
+<text x="678" y="682" font-size="11" fill="#57606a">68% of 6.5 KB</text>
 <text x="182" y="704" font-size="12" text-anchor="end" fill="#24292f">Secret stage 0A</text>
 <rect x="190" y="692" width="480" height="16" rx="3" fill="#e6e9ed"/>
-<rect x="190" y="692" width="248.4" height="16" rx="3" fill="#8cb4f5"/>
-<rect x="190" y="692" width="183.7" height="16" rx="3" fill="#1f6feb"/>
-<text x="678" y="704" font-size="11" fill="#57606a">52% of 8.7 KB</text>
+<rect x="190" y="692" width="360.7" height="16" rx="3" fill="#8cb4f5"/>
+<rect x="190" y="692" width="309.7" height="16" rx="3" fill="#1f6feb"/>
+<text x="678" y="704" font-size="11" fill="#57606a">75% of 8.7 KB</text>
 <text x="182" y="726" font-size="12" text-anchor="end" fill="#24292f">Secret stage 0C</text>
 <rect x="190" y="714" width="480" height="16" rx="3" fill="#e6e9ed"/>
 <rect x="190" y="714" width="279.5" height="16" rx="3" fill="#8cb4f5"/>
-<rect x="190" y="714" width="257.6" height="16" rx="3" fill="#1f6feb"/>
+<rect x="190" y="714" width="259.6" height="16" rx="3" fill="#1f6feb"/>
 <text x="678" y="726" font-size="11" fill="#57606a">58% of 5.0 KB</text>
 <text x="182" y="748" font-size="12" text-anchor="end" fill="#24292f">Secret stage 0E</text>
 <rect x="190" y="736" width="480" height="16" rx="3" fill="#e6e9ed"/>
-<rect x="190" y="736" width="354.3" height="16" rx="3" fill="#8cb4f5"/>
-<rect x="190" y="736" width="273.1" height="16" rx="3" fill="#1f6feb"/>
+<rect x="190" y="736" width="352.9" height="16" rx="3" fill="#8cb4f5"/>
+<rect x="190" y="736" width="283.9" height="16" rx="3" fill="#1f6feb"/>
 <text x="678" y="748" font-size="11" fill="#57606a">74% of 5.2 KB</text>
 <text x="182" y="770" font-size="12" text-anchor="end" fill="#24292f">Scenes 07-08-09</text>
 <rect x="190" y="758" width="480" height="16" rx="3" fill="#e6e9ed"/>
-<rect x="190" y="758" width="479.3" height="16" rx="3" fill="#8cb4f5"/>
-<rect x="190" y="758" width="479.3" height="16" rx="3" fill="#1f6feb"/>
-<text x="678" y="770" font-size="11" fill="#57606a">100% of 3.5 KB</text>
+<rect x="190" y="758" width="477.3" height="16" rx="3" fill="#8cb4f5"/>
+<rect x="190" y="758" width="477.3" height="16" rx="3" fill="#1f6feb"/>
+<text x="678" y="770" font-size="11" fill="#57606a">99% of 3.5 KB</text>
 <text x="182" y="792" font-size="12" text-anchor="end" fill="#24292f">Scenes 5C-5D</text>
 <rect x="190" y="780" width="480" height="16" rx="3" fill="#e6e9ed"/>
 <rect x="190" y="780" width="440.2" height="16" rx="3" fill="#8cb4f5"/>
@@ -179,9 +179,9 @@
 <text x="678" y="836" font-size="11" fill="#57606a">86% of 0.8 KB</text>
 <text x="182" y="858" font-size="12" text-anchor="end" fill="#24292f">Scenes 0A-0B</text>
 <rect x="190" y="846" width="480" height="16" rx="3" fill="#e6e9ed"/>
-<rect x="190" y="846" width="424.5" height="16" rx="3" fill="#8cb4f5"/>
-<rect x="190" y="846" width="312.7" height="16" rx="3" fill="#1f6feb"/>
-<text x="678" y="858" font-size="11" fill="#57606a">88% of 0.7 KB</text>
+<rect x="190" y="846" width="432.8" height="16" rx="3" fill="#8cb4f5"/>
+<rect x="190" y="846" width="318.9" height="16" rx="3" fill="#1f6feb"/>
+<text x="678" y="858" font-size="11" fill="#57606a">90% of 0.7 KB</text>
 <text x="182" y="880" font-size="12" text-anchor="end" fill="#24292f">Scenes 02-03</text>
 <rect x="190" y="868" width="480" height="16" rx="3" fill="#e6e9ed"/>
 <rect x="190" y="868" width="419.4" height="16" rx="3" fill="#8cb4f5"/>
@@ -199,7 +199,7 @@
 <text x="678" y="924" font-size="11" fill="#57606a">93% of 1.8 KB</text>
 <text x="182" y="946" font-size="12" text-anchor="end" fill="#24292f">Not loaded</text>
 <rect x="190" y="934" width="480" height="16" rx="3" fill="#e6e9ed"/>
-<rect x="190" y="934" width="384.7" height="16" rx="3" fill="#8cb4f5"/>
-<rect x="190" y="934" width="140.0" height="16" rx="3" fill="#1f6feb"/>
-<text x="678" y="946" font-size="11" fill="#57606a">80% of 34.7 KB</text>
+<rect x="190" y="934" width="391.7" height="16" rx="3" fill="#8cb4f5"/>
+<rect x="190" y="934" width="204.2" height="16" rx="3" fill="#1f6feb"/>
+<text x="678" y="946" font-size="11" fill="#57606a">82% of 34.4 KB</text>
 </svg>

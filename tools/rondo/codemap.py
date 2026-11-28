@@ -610,6 +610,8 @@ class Map:
         $0000 and $FFFF are empty slots, passed over."""
         out = []
         for k in range(first, first + 2 * TABLE_MAX, 2):
+            if any(addr < t <= addr + k + 1 for t in out):
+                break                               # the table has reached one of its own targets: that is code
             w = self.word((addr + k) & 0xFFFF, mpr)
             if w is None:
                 break

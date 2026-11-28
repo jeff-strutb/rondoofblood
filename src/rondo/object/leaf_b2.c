@@ -9,37 +9,24 @@
 #include "enemy_objects.h"
 #include "leaf_b2.h"
 
-static void lda(uint8_t value) { cpu.a = value; abi_nz(value); }
+enum {
+    PLACE_COUNTS = 0xB112,          /* OBJ_WORK_H then G by start argument */
+    FACING_ROWS = 0xC934,           /* the first row by facing */
+    FACING_SPEEDS = 0xC936,         /* X then Y speed words, four bytes a row */
+    SWING_HALVES = 0xC41E,          /* the raster stage by the half of the swing */
+    SWING_ADVANCE = 0x04, SWING_MOST = 0x18, SWING_HALF_STEP = 0x80,
+    HIT_STATE = 0x06,
+    SPEED_TARGETS = 0xB1CC, SPEED_STEPS = 0xB1D0,
+    BOX_ROWS = 0xD2FD,              /* a box number by frame less 2 */
+    BOXES = 0xD8A6,                 /* X and Y offset, half width and half height */
+    BOX_FIRST_FRAME = 0x02, BOX_WIDER = 0x08,
+    LAUNCH_SPEEDS = 0xB4AB, LAUNCH_FRAME = 0x11, LAUNCH_WAIT = 0x20
+};
 
-static void cmp(uint8_t reg, uint8_t value)
+/* A byte of a table at an index, offset from its start. */
+static uint8_t table_byte(uint16_t table, uint8_t index)
 {
-    abi_flag(P_C, reg >= value);
-    abi_nz((uint8_t)(reg - value));
-}
-
-static void adc(uint8_t value)
-{
-    Sum sum = add_bytes(cpu.a, value, (cpu.p & P_C) != 0);
-
-    lda(sum.value);
-    abi_flag(P_C, sum.carry);
-    abi_flag(P_V, sum.overflow);
-}
-
-static void sbc(uint8_t value)
-{
-    Sum difference = sub_bytes(cpu.a, value, (cpu.p & P_C) != 0);
-
-    lda(difference.value);
-    abi_flag(P_C, difference.carry);
-    abi_flag(P_V, difference.overflow);
-}
-
-/* ASL of A. */
-static void asl(void)
-{
-    abi_flag(P_C, (cpu.a & 0x80) != 0);
-    lda((uint8_t)(cpu.a << 1));
+    return rd8((uint16_t)(table + index));
 }
 
 /*
@@ -49,34 +36,33 @@ static void asl(void)
  * the level X kept in OBJ_WORK_J-K (Stage 0B's overlay).
  * HOW: Loads, adds and stores in turn.
  * WAITS: no.
- * Entry: X object. Exit: as the last compare or the subtract; Y twice the start argument.
+ * Entry: X object. Exit: X kept; no caller reads a register after it.
  */
 void PlaceAtLevelWhenCount117B(uint8_t slot)
 {
-    lda(RD8(OBJ->work_f[slot]));
-    if (cpu.a != 0) {
+    uint8_t index, count, value, other;
+    Sum difference;
+
+    if (RD8(OBJ->work_f[slot]) != 0) {
         return;
     }
-    lda(RD8(OBJ->start_arg[slot]));
-    asl();
-    cpu.y = cpu.a;
-    lda(RD8(OBJ->work_h[slot]));
-    cmp(cpu.a, rd8((uint16_t)(0xB112 + cpu.y)));
-    if ((cpu.p & P_Z) == 0) {
+    index = (uint8_t)(RD8(OBJ->start_arg[slot]) << 1);
+    count = RD8(OBJ->work_h[slot]);
+    if (count != table_byte(PLACE_COUNTS, index)) {
         return;
     }
-    lda(RD8(OBJ->work_g[slot]));
-    cmp(cpu.a, rd8((uint16_t)(0xB113 + cpu.y)));
-    if ((cpu.p & P_Z) == 0) {
+    count = RD8(OBJ->work_g[slot]);
+    if (count != table_byte(PLACE_COUNTS + 1, index)) {
         return;
     }
-    lda(RD8(OBJ->work_k[slot]));
-    abi_flag(P_C, true);
-    sbc(rd8(ScrollXLo));
-    WR8(OBJ->x_lo[slot], cpu.a);
-    lda(RD8(OBJ->work_j[slot]));
-    sbc(rd8(ScrollXHiScreen));
-    WR8(OBJ->x_hi[slot], cpu.a);
+    value = RD8(OBJ->work_k[slot]);
+    other = rd8(ScrollXLo);
+    difference = sub_bytes(value, other, true);
+    WR8(OBJ->x_lo[slot], difference.value);
+    value = RD8(OBJ->work_j[slot]);
+    other = rd8(ScrollXHiScreen);
+    difference = sub_bytes(value, other, difference.carry);
+    WR8(OBJ->x_hi[slot], difference.value);
 }
 
 void abi_PlaceAtLevelWhenCount117B(void)
@@ -91,30 +77,26 @@ void abi_PlaceAtLevelWhenCount117B(void)
  * (Stage 09's overlay).
  * HOW: Loads, adds and stores in turn.
  * WAITS: no.
- * Entry: X object. Exit: A the Y speed's low byte, N and Z from the new state, Y the row.
+ * Entry: X object. Exit: X kept; no caller reads a register after it.
  */
 void SpeedByFacingAndStep0EBE(uint8_t slot)
 {
-    cpu.y = RD8(OBJ->facing_left[slot]);
-    abi_nz(cpu.y);
-    lda(rd8((uint16_t)(0xC934 + cpu.y)));
-    WR8(ZP->temp00, cpu.a);
-    lda(RD8(OBJ->work_d[slot]));
-    asl();
-    asl();
-    abi_flag(P_C, false);
-    adc(RD8(ZP->temp00));
-    cpu.y = cpu.a;
-    abi_nz(cpu.y);
-    lda(rd8((uint16_t)(0xC937 + cpu.y)));
-    WR8(OBJ->vx_hi[slot], cpu.a);
-    lda(rd8((uint16_t)(0xC936 + cpu.y)));
-    WR8(OBJ->vx_lo[slot], cpu.a);
-    lda(rd8((uint16_t)(0xC939 + cpu.y)));
-    WR8(OBJ->vy_hi[slot], cpu.a);
-    lda(rd8((uint16_t)(0xC938 + cpu.y)));
-    WR8(OBJ->vy_lo[slot], cpu.a);
-    abi_nz(INC8(OBJ->state[slot]));
+    uint8_t facing, row, value;
+
+    facing = RD8(OBJ->facing_left[slot]);
+    value = table_byte(FACING_ROWS, facing);
+    WR8(ZP->temp00, value);
+    value = (uint8_t)(RD8(OBJ->work_d[slot]) << 2);
+    row = (uint8_t)(value + RD8(ZP->temp00));
+    value = table_byte(FACING_SPEEDS + 1, row);
+    WR8(OBJ->vx_hi[slot], value);
+    value = table_byte(FACING_SPEEDS, row);
+    WR8(OBJ->vx_lo[slot], value);
+    value = table_byte(FACING_SPEEDS + 3, row);
+    WR8(OBJ->vy_hi[slot], value);
+    value = table_byte(FACING_SPEEDS + 2, row);
+    WR8(OBJ->vy_lo[slot], value);
+    INC8(OBJ->state[slot]);
 }
 
 void abi_SpeedByFacingAndStep0EBE(void)
@@ -129,39 +111,27 @@ void abi_SpeedByFacingAndStep0EBE(void)
  * OBJ_WORK_G-H up to $18 (secret stage 0C's overlay).
  * HOW: Loads, adds and stores in turn.
  * WAITS: no.
- * Entry: X object. Exit: as the compare or the add; Y 0 or 1.
+ * Entry: X object. Exit: X kept; no caller reads a register after it.
  */
 void SwingStep13FD(uint8_t slot)
 {
-    lda(RD8(OBJ->work_f[slot]));
-    abi_flag(P_C, false);
-    adc(0x04);
-    WR8(OBJ->work_f[slot], cpu.a);
-    {
-        bool out = (cpu.a & 0x80) != 0;
+    uint8_t angle, half, value;
+    Sum sum;
 
-        lda((uint8_t)((cpu.a << 1) | ((cpu.p & P_C) != 0 ? 1 : 0)));
-        abi_flag(P_C, out);
-        out = (cpu.a & 0x80) != 0;
-        lda((uint8_t)((cpu.a << 1) | ((cpu.p & P_C) != 0 ? 1 : 0)));
-        abi_flag(P_C, out);
-    }
-    lda((uint8_t)(cpu.a & 0x01));
-    cpu.y = cpu.a;
-    lda(rd8((uint16_t)(0xC41E + cpu.y)));
-    wr8(zRasterStage, cpu.a);
-    lda(RD8(OBJ->work_g[slot]));
-    cmp(cpu.a, 0x18);
-    if (cpu.a >= 0x18) {
+    sum = add_bytes(RD8(OBJ->work_f[slot]), SWING_ADVANCE, false);
+    angle = sum.value;
+    WR8(OBJ->work_f[slot], angle);
+    /* two ROLs bring the angle's bit 7 down to bit 0 */
+    half = (uint8_t)((angle >> 7) & 0x01);
+    value = table_byte(SWING_HALVES, half);
+    wr8(zRasterStage, value);
+    if (RD8(OBJ->work_g[slot]) >= SWING_MOST) {
         return;
     }
-    lda(RD8(OBJ->work_h[slot]));
-    abi_flag(P_C, false);
-    adc(0x80);
-    WR8(OBJ->work_h[slot], cpu.a);
-    lda(RD8(OBJ->work_g[slot]));
-    adc(0x00);
-    WR8(OBJ->work_g[slot], cpu.a);
+    sum = add_bytes(RD8(OBJ->work_h[slot]), SWING_HALF_STEP, false);
+    WR8(OBJ->work_h[slot], sum.value);
+    sum = add_bytes(RD8(OBJ->work_g[slot]), 0, sum.carry);
+    WR8(OBJ->work_g[slot], sum.value);
 }
 
 void abi_SwingStep13FD(void)
@@ -175,18 +145,14 @@ void abi_SwingStep13FD(void)
  * WHAT IT DOES: Under state 6, once hit: stopped with no hit box, the animation restarted, state 6 (Stage 0C's overlay).
  * HOW: Loads, adds and stores in turn.
  * WAITS: no.
- * Entry: X object. Exit: as the last test or load; C from the state's compare.
+ * Entry: X object. Exit: X kept; no caller reads a register after it.
  */
 void HitStopToState6_12DC(uint8_t slot)
 {
-    lda(RD8(OBJ->state[slot]));
-    cmp(cpu.a, 0x06);
-    if (cpu.a >= 0x06) {
+    if (RD8(OBJ->state[slot]) >= HIT_STATE) {
         return;
     }
-    lda(RD8(OBJ->hit_status[slot]));
-    lda((uint8_t)(cpu.a & 0x80));
-    if (cpu.a == 0) {
+    if ((RD8(OBJ->hit_status[slot]) & 0x80) == 0) {
         return;
     }
     WR8(OBJ->hitbox_on[slot], 0);
@@ -196,8 +162,7 @@ void HitStopToState6_12DC(uint8_t slot)
     WR8(OBJ->vy_lo[slot], 0);
     WR8(OBJ->anim_step[slot], 0);
     WR8(OBJ->anim_timer[slot], 0);
-    lda(0x06);
-    WR8(OBJ->state[slot], cpu.a);
+    WR8(OBJ->state[slot], HIT_STATE);
     WR8(OBJ->substate[slot], 0);
 }
 
@@ -213,29 +178,29 @@ void abi_HitStopToState6_12DC(void)
  * overlay).
  * HOW: Loads, adds and stores in turn.
  * WAITS: no.
- * Entry: X object. Exit: as the last compare or the add; Y twice OBJ_WORK_F.
+ * Entry: X object. Exit: X kept; no caller reads a register after it.
  */
 void SpeedXTowardTarget117B(uint8_t slot)
 {
-    lda(RD8(OBJ->work_f[slot]));
-    asl();
-    cpu.y = cpu.a;
-    lda(RD8(OBJ->vx_lo[slot]));
-    cmp(cpu.a, rd8((uint16_t)(0xB1CC + cpu.y)));
-    if ((cpu.p & P_Z) != 0) {
-        lda(RD8(OBJ->vx_hi[slot]));
-        cmp(cpu.a, rd8((uint16_t)(0xB1CD + cpu.y)));
-        if ((cpu.p & P_Z) != 0) {
+    uint8_t index, speed, other;
+    Sum sum;
+
+    index = (uint8_t)(RD8(OBJ->work_f[slot]) << 1);
+    speed = RD8(OBJ->vx_lo[slot]);
+    if (speed == table_byte(SPEED_TARGETS, index)) {
+        speed = RD8(OBJ->vx_hi[slot]);
+        if (speed == table_byte(SPEED_TARGETS + 1, index)) {
             return;
         }
     }
-    lda(RD8(OBJ->vx_lo[slot]));
-    abi_flag(P_C, false);
-    adc(rd8((uint16_t)(0xB1D0 + cpu.y)));
-    WR8(OBJ->vx_lo[slot], cpu.a);
-    lda(RD8(OBJ->vx_hi[slot]));
-    adc(rd8((uint16_t)(0xB1D1 + cpu.y)));
-    WR8(OBJ->vx_hi[slot], cpu.a);
+    speed = RD8(OBJ->vx_lo[slot]);
+    other = table_byte(SPEED_STEPS, index);
+    sum = add_bytes(speed, other, false);
+    WR8(OBJ->vx_lo[slot], sum.value);
+    speed = RD8(OBJ->vx_hi[slot]);
+    other = table_byte(SPEED_STEPS + 1, index);
+    sum = add_bytes(speed, other, sum.carry);
+    WR8(OBJ->vx_hi[slot], sum.value);
 }
 
 void abi_SpeedXTowardTarget117B(void)
@@ -249,28 +214,22 @@ void abi_SpeedXTowardTarget117B(void)
  * WHAT IT DOES: Gives the object the hit box of its frame's row, 8 wider (Stage 0B's overlay).
  * HOW: Loads, adds and stores in turn.
  * WAITS: no.
- * Entry: X object. Exit: A the half height, N and Z from it, Y the row's offset, C and V from the add.
+ * Entry: X object. Exit: X kept; no caller reads a register after it.
  */
 void HitBoxByFrameRow117F(uint8_t slot)
 {
-    lda(RD8(OBJ->frame[slot]));
-    abi_flag(P_C, true);
-    sbc(0x02);
-    cpu.y = cpu.a;
-    lda(rd8((uint16_t)(0xD2FD + cpu.y)));
-    asl();
-    asl();
-    cpu.y = cpu.a;
-    lda(rd8((uint16_t)(0xD8A6 + cpu.y)));
-    WR8(OBJ->hitbox_dx[slot], cpu.a);
-    lda(rd8((uint16_t)(0xD8A7 + cpu.y)));
-    WR8(OBJ->hitbox_dy[slot], cpu.a);
-    lda(rd8((uint16_t)(0xD8A8 + cpu.y)));
-    abi_flag(P_C, false);
-    adc(0x08);
-    WR8(OBJ->hitbox_half_w[slot], cpu.a);
-    lda(rd8((uint16_t)(0xD8A9 + cpu.y)));
-    WR8(OBJ->hitbox_half_h[slot], cpu.a);
+    uint8_t frame, box, value;
+
+    frame = (uint8_t)(RD8(OBJ->frame[slot]) - BOX_FIRST_FRAME);
+    box = (uint8_t)(table_byte(BOX_ROWS, frame) << 2);
+    value = table_byte(BOXES, box);
+    WR8(OBJ->hitbox_dx[slot], value);
+    value = table_byte(BOXES + 1, box);
+    WR8(OBJ->hitbox_dy[slot], value);
+    value = table_byte(BOXES + 2, box);
+    WR8(OBJ->hitbox_half_w[slot], (uint8_t)(value + BOX_WIDER));
+    value = table_byte(BOXES + 3, box);
+    WR8(OBJ->hitbox_half_h[slot], value);
 }
 
 void abi_HitBoxByFrameRow117F(void)
@@ -285,25 +244,23 @@ void abi_HitBoxByFrameRow117F(void)
  * counted on (Stage 10's overlay).
  * HOW: Loads, adds and stores in turn.
  * WAITS: no.
- * Entry: X object. Exit: A the speed's high byte, N and Z from the new substate, Y twice the facing.
+ * Entry: X object. Exit: X kept; no caller reads a register after it.
  */
 void LaunchByFacing18DB(uint8_t slot)
 {
+    uint8_t index, value;
+
     WR8(OBJ->hitbox_on[slot], 0);
     WR8(OBJ->anim_step[slot], 0);
     WR8(OBJ->anim_timer[slot], 0);
-    lda(0x11);
-    WR8(OBJ->frame[slot], cpu.a);
-    lda(0x20);
-    WR8(OBJ->work_e[slot], cpu.a);
-    lda(RD8(OBJ->facing_left[slot]));
-    asl();
-    cpu.y = cpu.a;
-    lda(rd8((uint16_t)(0xB4AB + cpu.y)));
-    WR8(OBJ->vx_lo[slot], cpu.a);
-    lda(rd8((uint16_t)(0xB4AC + cpu.y)));
-    WR8(OBJ->vx_hi[slot], cpu.a);
-    abi_nz(INC8(OBJ->substate[slot]));
+    WR8(OBJ->frame[slot], LAUNCH_FRAME);
+    WR8(OBJ->work_e[slot], LAUNCH_WAIT);
+    index = (uint8_t)(RD8(OBJ->facing_left[slot]) << 1);
+    value = table_byte(LAUNCH_SPEEDS, index);
+    WR8(OBJ->vx_lo[slot], value);
+    value = table_byte(LAUNCH_SPEEDS + 1, index);
+    WR8(OBJ->vx_hi[slot], value);
+    INC8(OBJ->substate[slot]);
 }
 
 void abi_LaunchByFacing18DB(void)
@@ -318,51 +275,46 @@ void abi_LaunchByFacing18DB(void)
  * the scroll added (Stage 09's overlay).
  * HOW: Loads, adds and stores in turn.
  * WAITS: no.
- * Entry: Exit: A zTemp05's byte, N, Z, C and V from its add; X and Y kept.
+ * Entry: nothing. Exit: X and Y kept; no caller reads a register after it.
  */
 void ScreenTileAddress0ECB(void)
 {
-    uint8_t old;
+    uint8_t value, other, column, row_low, shift;
+    uint8_t carry;
+    Sum sum;
 
-    lda(RD8(ZP->temp00));
-    abi_flag(P_C, false);
-    adc(rd8(ScrollXLo));
-    WR8(ZP->temp04, cpu.a);
-    lda(RD8(ZP->temp01));
-    adc(rd8(ScrollXHi));
-    lda((uint8_t)(cpu.a & 0x01));
-    abi_flag(P_C, (cpu.a & 0x01) != 0);
-    lda((uint8_t)(cpu.a >> 1));
-    lda(RD8(ZP->temp04));
-    old = cpu.a;
-    lda((uint8_t)((cpu.a >> 1) | ((cpu.p & P_C) != 0 ? 0x80 : 0)));
-    abi_flag(P_C, (old & 0x01) != 0);
-    abi_flag(P_C, (cpu.a & 0x01) != 0);
-    lda((uint8_t)(cpu.a >> 1));
-    abi_flag(P_C, (cpu.a & 0x01) != 0);
-    lda((uint8_t)(cpu.a >> 1));
-    lda((uint8_t)(cpu.a & 0x3F));
-    WR8(ZP->temp05, cpu.a);
-    lda(RD8(ZP->temp02));
-    abi_flag(P_C, false);
-    adc(rd8(ScrollYLo));
-    WR8(ZP->temp06, cpu.a);
-    lda(RD8(ZP->temp03));
-    adc(rd8(ScrollYHi));
-    lda((uint8_t)(cpu.a & 0x01));
-    WR8(ZP->temp07, cpu.a);
-    lda(RD8(ZP->temp06));
-    for (int i = 0; i < 3; i++) {
-        asl();
-        old = RD8(ZP->temp07);
-        WR8(ZP->temp07, (uint8_t)((old << 1) | ((cpu.p & P_C) != 0 ? 1 : 0)));
-        abi_nz((uint8_t)((old << 1) | ((cpu.p & P_C) != 0 ? 1 : 0)));
-        abi_flag(P_C, (old & 0x80) != 0);
+    /* the column: X plus scroll, bits 3 to 8 */
+    value = RD8(ZP->temp00);
+    other = rd8(ScrollXLo);
+    sum = add_bytes(value, other, false);
+    WR8(ZP->temp04, sum.value);
+    value = RD8(ZP->temp01);
+    other = rd8(ScrollXHi);
+    sum = add_bytes(value, other, sum.carry);
+    carry = (uint8_t)(sum.value & 0x01);
+    column = RD8(ZP->temp04);
+    column = (uint8_t)((column >> 1) | (carry << 7));
+    column = (uint8_t)((column >> 2) & 0x3F);
+    WR8(ZP->temp05, column);
+
+    /* the row: Y plus scroll, shifted up into the address */
+    value = RD8(ZP->temp02);
+    other = rd8(ScrollYLo);
+    sum = add_bytes(value, other, false);
+    WR8(ZP->temp06, sum.value);
+    value = RD8(ZP->temp03);
+    other = rd8(ScrollYHi);
+    sum = add_bytes(value, other, sum.carry);
+    WR8(ZP->temp07, (uint8_t)(sum.value & 0x01));
+    row_low = RD8(ZP->temp06);
+    for (shift = 0; shift < 3; shift++) {
+        carry = (uint8_t)(row_low >> 7);
+        row_low = (uint8_t)(row_low << 1);
+        ROL8(ZP->temp07, carry);
     }
-    lda((uint8_t)(cpu.a & 0xC0));
-    abi_flag(P_C, false);
-    adc(RD8(ZP->temp05));
-    WR8(ZP->temp05, cpu.a);
+    value = (uint8_t)(row_low & 0xC0);
+    other = RD8(ZP->temp05);
+    WR8(ZP->temp05, (uint8_t)(value + other));
 }
 
 void abi_ScreenTileAddress0ECB(void)

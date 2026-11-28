@@ -4,7 +4,7 @@
 ; (Stage 09's overlay).
 ; HOW: Loads, adds and stores in turn.
 ; WAITS: no.
-; Entry: X object. Exit: A the Y speed's low byte, N and Z from the new state, Y the row.
+; Entry: X object. Exit: X kept; no caller reads a register after it.
 SpeedByFacingAndStep0EBERows = $C934 ; the first row by facing
 SpeedByFacingAndStep0EBESpeeds = $C936 ; X then Y speed words, four bytes a row
 SpeedByFacingAndStep0EBE:
@@ -34,7 +34,7 @@ SpeedByFacingAndStep0EBE:
 ; the scroll added (Stage 09's overlay).
 ; HOW: Loads, adds and stores in turn.
 ; WAITS: no.
-; Entry: Exit: A zTemp05's byte, N, Z, C and V from its add; X and Y kept.
+; Entry: nothing. Exit: X and Y kept; no caller reads a register after it.
 ScreenTileAddress0ECB:
     lda z:zTemp00
     clc
@@ -77,7 +77,7 @@ ScreenTileAddress0ECB:
 ; the level X kept in OBJ_WORK_J-K (Stage 0B's overlay).
 ; HOW: Loads, adds and stores in turn.
 ; WAITS: no.
-; Entry: X object. Exit: as the last compare or the subtract; Y twice the start argument.
+; Entry: X object. Exit: X kept; no caller reads a register after it.
 PlaceAtLevelWhenCount117BCounts = $B112 ; OBJ_WORK_H then G by start argument
 PlaceAtLevelWhenCount117B:
     lda a:OBJ_WORK_F,x
@@ -107,7 +107,7 @@ PlaceAtLevelWhenCount117B_at0:
 ; overlay).
 ; HOW: Loads, adds and stores in turn.
 ; WAITS: no.
-; Entry: X object. Exit: as the last compare or the add; Y twice OBJ_WORK_F.
+; Entry: X object. Exit: X kept; no caller reads a register after it.
 SpeedXTowardTarget117BTargets = $B1CC ; the X speed to reach, a word each
 SpeedXTowardTarget117BSteps = $B1D0 ; the step toward it, a word each
 SpeedXTowardTarget117B:
@@ -136,7 +136,7 @@ SpeedXTowardTarget117B_at0:
 ; WHAT IT DOES: Gives the object the hit box of its frame's row, 8 wider (Stage 0B's overlay).
 ; HOW: Loads, adds and stores in turn.
 ; WAITS: no.
-; Entry: X object. Exit: A the half height, N and Z from it, Y the row's offset, C and V from the add.
+; Entry: X object. Exit: X kept; no caller reads a register after it.
 HitBoxByFrameRow117FRows = $D2FD ; a box number by frame less 2
 HitBoxByFrameRow117FBoxes = $D8A6 ; X and Y offset, half width and half height
 HitBoxByFrameRow117F:
@@ -165,7 +165,7 @@ HitBoxByFrameRow117F:
 ; WHAT IT DOES: Under state 6, once hit: stopped with no hit box, the animation restarted, state 6 (Stage 0C's overlay).
 ; HOW: Loads, adds and stores in turn.
 ; WAITS: no.
-; Entry: X object. Exit: as the last test or load; C from the state's compare.
+; Entry: X object. Exit: X kept; no caller reads a register after it.
 HitStopToState6_12DC:
     lda a:OBJ_STATE,x
     cmp #$06
@@ -192,7 +192,7 @@ HitStopToState6_12DC_at0:
 ; OBJ_WORK_G-H up to $18 (secret stage 0C's overlay).
 ; HOW: Loads, adds and stores in turn.
 ; WAITS: no.
-; Entry: X object. Exit: as the compare or the add; Y 0 or 1.
+; Entry: X object. Exit: X kept; no caller reads a register after it.
 SwingStep13FDHalves = $C41E ; zero page $9E by the half of the swing
 SwingStep13FD:
     lda a:OBJ_WORK_F,x
@@ -224,7 +224,7 @@ SwingStep13FD_at0:
 ; counted on (Stage 10's overlay).
 ; HOW: Loads, adds and stores in turn.
 ; WAITS: no.
-; Entry: X object. Exit: A the speed's high byte, N and Z from the new substate, Y twice the facing.
+; Entry: X object. Exit: X kept; no caller reads a register after it.
 LaunchByFacing18DBSpeeds = $B4AB ; the X speed by facing, a word each
 LaunchByFacing18DB:
     stz a:OBJ_HITBOX_ON,x

@@ -542,10 +542,11 @@ static Exit run_effect_flash(const EffectLayout *layout, uint8_t slot, uint8_t y
 {
     Exit exit;
     Sum sum;
+    const EffectShape *shape = shape_of(layout);
     uint8_t count, a, y, x, value, low, high;
 
     wr8(EFFECT_ACTIVE, 1);
-    count = RD8(SLOTS->f24[slot]);
+    count = slot_read(shape, COLUMN_ROUNDS, slot);
     if (count == 0) {
         WR8(VCE->addr_hi, 0);
         WR8(VCE->addr_lo, 0);
@@ -554,17 +555,17 @@ static Exit run_effect_flash(const EffectLayout *layout, uint8_t slot, uint8_t y
         WR8(VCE->addr_lo, 0x80);
         block_move_tai(ADDR_OF(VCE->data_lo), layout->saved_sprites, SAVED_SPRITE_BYTES, 0x80, slot, y_in);
     }
-    INC8(SLOTS->f24[slot]);
-    count = RD8(SLOTS->f24[slot]);
+    slot_add(shape, COLUMN_ROUNDS, slot, 1);
+    count = slot_read(shape, COLUMN_ROUNDS, slot);
     if (count >= FLASH_ROUNDS) {
         exit = end_effect_flash(layout, slot, y_in);
         exit.c = true;
         exit.c_kept = false;
         return exit;
     }
-    a = (uint8_t)(RD8(SLOTS->script[slot]) << 5);
+    a = (uint8_t)(slot_read(shape, COLUMN_SCRIPT, slot) << 5);
     WR8(ZP->temp04, a);
-    count = RD8(SLOTS->f24[slot]);
+    count = slot_read(shape, COLUMN_ROUNDS, slot);
     sum = add_bytes((uint8_t)(count << 1), RD8(ZP->temp04), false);
     y = sum.value;
     WR8(ZP->temp02, rd8((uint16_t)(layout->flash_colours + y)));
@@ -592,15 +593,15 @@ static Exit run_effect_flash(const EffectLayout *layout, uint8_t slot, uint8_t y
         y++;
         for (x = 0; x < EFFECT_COLOUR_BYTES; x = (uint8_t)(x + 2)) {
             low = RD8(ZP->temp02);
-            wr8((uint16_t)(EFFECT_COLOURS + x), low);
+            wr8((uint16_t)(shape->colours + x), low);
             high = RD8(ZP->temp03);
-            wr8((uint16_t)(EFFECT_COLOURS + 1 + x), high);
+            wr8((uint16_t)(shape->colours + 1 + x), high);
         }
         low = RD8(ZP->temp08);
         WR8(VCE->addr_lo, low);
         high = RD8(ZP->temp09);
         WR8(VCE->addr_hi, high);
-        block_move_tia(EFFECT_COLOURS, ADDR_OF(VCE->data_lo), EFFECT_COLOUR_BYTES, high, x, y);
+        block_move_tia(shape->colours, ADDR_OF(VCE->data_lo), EFFECT_COLOUR_BYTES, high, x, y);
     }
 }
 

@@ -1759,7 +1759,9 @@ void OrbitSlot16_18DD(uint8_t slot)
     WR8(ZP->temp01, cpu.a);
     turn_(0xC0AB);
     WR8(OBJ->work_d[slot], cpu.a);
-    sub_(LeftOfSlot16_18DD, slot, 0xC0B1);
+    jsr_push(0xC0B1);
+    left_of_slot16_exit_shim(LeftOfSlot16_18DD(slot));
+    jsr_pop();
     push8(cpu.a);
     y_from_arg_(0x11);
     tay_();

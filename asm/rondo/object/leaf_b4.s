@@ -3,7 +3,7 @@
 ; WHAT IT DOES: Counts OBJ_WORK_F; at zero the hit box off and state $12 (secret stage 04's overlay).
 ; HOW: Loads, compares and stores in turn.
 ; WAITS: no.
-; Entry: X object. Exit: as the last load, compare or count left them; X kept.
+; Entry: X object. Exit: X kept; no caller reads a register after it.
 CountDown088B_573:
     dec a:OBJ_WORK_F,x
     bne CountDown088B_573_at0
@@ -19,7 +19,7 @@ CountDown088B_573_at0:
 ; WHAT IT DOES: OBJ_WORK_D 2 in slots $12 to $15 (secret stage 04's overlay).
 ; HOW: Loads, compares and stores in turn.
 ; WAITS: no.
-; Entry: Exit: A 2, Y $16, N 0, Z 1, C 1; X kept.
+; Entry: nothing. Exit: X kept; no caller reads a register after it.
 SetWorkDOfSlots18To21_088B:
     ldy #$12
 SetWorkDOfSlots18To21_088B_at0:
@@ -35,7 +35,7 @@ SetWorkDOfSlots18To21_088B_at0:
 ; WHAT IT DOES: Counts OBJ_WORK_F; at zero sets it to 32 and counts the state (secret stage 04's overlay).
 ; HOW: Loads, compares and stores in turn.
 ; WAITS: no.
-; Entry: X object. Exit: as the last load, compare or count left them; X kept.
+; Entry: X object. Exit: X kept; no caller reads a register after it.
 CountDown088C_035:
     dec a:OBJ_WORK_F,x
     bne CountDown088C_035_at0
@@ -50,7 +50,7 @@ CountDown088C_035_at0:
 ; WHAT IT DOES: When slot $10 shows frame $39: OBJ_WORK_D $2E, state on (secret stage 06's overlay).
 ; HOW: Loads, compares and stores in turn.
 ; WAITS: no.
-; Entry: X object. Exit: as the last load, compare or count left them; X kept.
+; Entry: X object. Exit: X kept; no caller reads a register after it.
 StartOnSlot16Frame0B4D:
     lda a:OBJ_FRAME+16
     cmp #$39
@@ -66,7 +66,7 @@ StartOnSlot16Frame0B4D_at0:
 ; WHAT IT DOES: Stores A as the object's Y high (secret stage 08's overlay).
 ; HOW: Loads, compares and stores in turn.
 ; WAITS: no.
-; Entry: X object. Exit: all registers and flags kept.
+; Entry: X object, A the Y high byte. Exit: all registers and flags kept.
 StoreYHigh0E0C:
     sta a:OBJ_Y_HI,x
     rts
@@ -76,7 +76,7 @@ StoreYHigh0E0C:
 ; WHAT IT DOES: Raster effect $17 unless the object is left of the screen (Stage 09's overlay).
 ; HOW: Loads, compares and stores in turn.
 ; WAITS: no.
-; Entry: X object. Exit: as the last load, compare or count left them; X kept.
+; Entry: X object. Exit: X kept; no caller reads a register after it.
 RasterByScreenSide0EBC:
     lda a:OBJ_X_HI,x
     bpl RasterByScreenSide0EBC_at0
@@ -92,7 +92,7 @@ RasterByScreenSide0EBC_at0:
 ; WHAT IT DOES: Counts the word OBJ_WORK_F-G on (Stage 09's overlay).
 ; HOW: Loads, compares and stores in turn.
 ; WAITS: no.
-; Entry: X object. Exit: as the last load, compare or count left them; X kept.
+; Entry: X object. Exit: X kept; no caller reads a register after it.
 CountWord_FG_0EBC:
     inc a:OBJ_WORK_F,x
     bne CountWord_FG_0EBC_at0
@@ -105,7 +105,7 @@ CountWord_FG_0EBC_at0:
 ; WHAT IT DOES: Sets bit 0 of OBJ_LOOP_FLAGS (Stage 09's overlay).
 ; HOW: Loads, compares and stores in turn.
 ; WAITS: no.
-; Entry: X object. Exit: as the last load, compare or count left them; X kept.
+; Entry: X object. Exit: X kept; no caller reads a register after it.
 LoopFlagBit00EBC_183:
     lda a:OBJ_LOOP_FLAGS,x
     ora #$01
@@ -117,7 +117,7 @@ LoopFlagBit00EBC_183:
 ; WHAT IT DOES: Clears bit 0 of OBJ_LOOP_FLAGS (Stage 09's overlay).
 ; HOW: Loads, compares and stores in turn.
 ; WAITS: no.
-; Entry: X object. Exit: as the last load, compare or count left them; X kept.
+; Entry: X object. Exit: X kept; no caller reads a register after it.
 LoopFlagBit00EBC_18C:
     lda a:OBJ_LOOP_FLAGS,x
     and #$FE
@@ -129,7 +129,7 @@ LoopFlagBit00EBC_18C:
 ; WHAT IT DOES: Moves the slot in Y 20 dots down, Y low only (Stage 09's overlay).
 ; HOW: Loads, compares and stores in turn.
 ; WAITS: no.
-; Entry: Exit: A the new Y low, flags from the add; X, Y kept.
+; Entry: Y the slot. Exit: X and Y kept; no caller reads another register after it.
 LowerSlotInY20_0EBD:
     lda a:OBJ_Y_LO,y
     clc
@@ -142,7 +142,7 @@ LowerSlotInY20_0EBD:
 ; WHAT IT DOES: A hit of 5 or more halves OBJ_WORK_K (Stage 0A's overlay).
 ; HOW: Loads, compares and stores in turn.
 ; WAITS: no.
-; Entry: X object. Exit: as the last load, compare or count left them; X kept.
+; Entry: X object. Exit: X kept; no caller reads a register after it.
 HalveWorkKOnHit101E:
     lda a:OBJ_HIT_TAKEN,x
     cmp #$05
@@ -156,7 +156,7 @@ HalveWorkKOnHit101E_at0:
 ; WHAT IT DOES: Once hit, state 5 (Stage 0A's overlay).
 ; HOW: Loads, compares and stores in turn.
 ; WAITS: no.
-; Entry: X object. Exit: as the last load, compare or count left them; X kept.
+; Entry: X object. Exit: X kept; no caller reads a register after it.
 HitToState5_101E:
     lda a:OBJ_HIT_STATUS,x
     and #$80
@@ -171,7 +171,7 @@ HitToState5_101E_at0:
 ; WHAT IT DOES: Counts the state on once slot $1E is empty (Stage 0A's overlay).
 ; HOW: Loads, compares and stores in turn.
 ; WAITS: no.
-; Entry: X object. Exit: as the last load, compare or count left them; X kept.
+; Entry: X object. Exit: X kept; no caller reads a register after it.
 StateOnWhenSlot30Free101F:
     lda a:OBJ_KIND+30
     bne StateOnWhenSlot30Free101F_at0
@@ -184,7 +184,7 @@ StateOnWhenSlot30Free101F_at0:
 ; WHAT IT DOES: C set while slot $12's hit is 6 or 9 (secret stage 0A's overlay).
 ; HOW: Loads, compares and stores in turn.
 ; WAITS: no.
-; Entry: Exit: C the answer; A the hit; X, Y kept.
+; Entry: nothing. Exit: C the answer; X and Y kept.
 Slot18HitIs6Or9_10CC:
     lda a:OBJ_HIT_TAKEN+18
     cmp #$06
@@ -202,7 +202,7 @@ Slot18HitIs6Or9_10CC_at0:
 ; WHAT IT DOES: A tile handler of Stage 0C's overlay: adds the column's byte of $9AFF to zTemp02.
 ; HOW: Loads, compares and stores in turn.
 ; WAITS: no.
-; Entry: Exit: A $81; Y the column; C and V from the add; X kept.
+; Entry: nothing. Exit: A $81, N 1, Z 0; Y the column; C and V from the add; X kept.
 TileColumnAdd12D0_264Steps = $9AFF ; a step per column
 TileColumnAdd12D0_264:
     ldy z:zTemp00
@@ -218,7 +218,7 @@ TileColumnAdd12D0_264:
 ; WHAT IT DOES: A tile handler of Stage 0C's overlay: zTemp02 from the table at $9B07 by row zTemp02 and column zTemp00.
 ; HOW: Loads, compares and stores in turn.
 ; WAITS: no.
-; Entry: Exit: A $81, N 1, Z 0; Y the index; C and V from the index add; X kept.
+; Entry: nothing. Exit: A $81, N 1, Z 0; Y the index; C and V from the index add; X kept.
 TileRowStep12D0_271Rows = $9B07 ; new rows, 8 to a row
 TileRowStep12D0_271:
     lda z:zTemp02
@@ -238,7 +238,7 @@ TileRowStep12D0_271:
 ; WHAT IT DOES: A tile handler of Stage 0C's overlay: zTemp02 from the table at $9B47 by row zTemp02 and column zTemp00.
 ; HOW: Loads, compares and stores in turn.
 ; WAITS: no.
-; Entry: Exit: A $81, N 1, Z 0; Y the index; C and V from the index add; X kept.
+; Entry: nothing. Exit: A $81, N 1, Z 0; Y the index; C and V from the index add; X kept.
 TileRowStep12D0_282Rows = $9B47 ; new rows, 8 to a row
 TileRowStep12D0_282:
     lda z:zTemp02
@@ -258,7 +258,7 @@ TileRowStep12D0_282:
 ; WHAT IT DOES: A tile handler of Stage 0C's overlay: adds the column's byte of $9B87 to zTemp02.
 ; HOW: Loads, compares and stores in turn.
 ; WAITS: no.
-; Entry: Exit: A $81; Y the column; C and V from the add; X kept.
+; Entry: nothing. Exit: A $81, N 1, Z 0; Y the column; C and V from the add; X kept.
 TileColumnAdd12D0_2C0Steps = $9B87 ; a step per column
 TileColumnAdd12D0_2C0:
     ldy z:zTemp00
@@ -274,7 +274,7 @@ TileColumnAdd12D0_2C0:
 ; WHAT IT DOES: A tile handler of Stage 0C's overlay: zTemp02 from the table at $9B8F by row zTemp02 and column zTemp00.
 ; HOW: Loads, compares and stores in turn.
 ; WAITS: no.
-; Entry: Exit: A $81, N 1, Z 0; Y the index; C and V from the index add; X kept.
+; Entry: nothing. Exit: A $81, N 1, Z 0; Y the index; C and V from the index add; X kept.
 TileRowStep12D0_2CDRows = $9B8F ; new rows, 8 to a row
 TileRowStep12D0_2CD:
     lda z:zTemp02
@@ -294,7 +294,7 @@ TileRowStep12D0_2CD:
 ; WHAT IT DOES: A tile handler of Stage 0C's overlay: zTemp02 from the table at $9BCF by row zTemp02 and column zTemp00.
 ; HOW: Loads, compares and stores in turn.
 ; WAITS: no.
-; Entry: Exit: A $81, N 1, Z 0; Y the index; C and V from the index add; X kept.
+; Entry: nothing. Exit: A $81, N 1, Z 0; Y the index; C and V from the index add; X kept.
 TileRowStep12D0_2DERows = $9BCF ; new rows, 8 to a row
 TileRowStep12D0_2DE:
     lda z:zTemp02
@@ -314,7 +314,7 @@ TileRowStep12D0_2DE:
 ; WHAT IT DOES: A tile handler of Stage 0C's overlay: zTemp02 from the table at $9C42 by row zTemp02 and column zTemp00.
 ; HOW: Makes the index, eight times zTemp02 plus zTemp00, in A and runs into TileRowFromIndex12D0.
 ; WAITS: no.
-; Entry: Exit: A $81, N 1, Z 0; Y the index; C and V from the index add; X kept.
+; Entry: nothing. Exit: A $81, N 1, Z 0; Y the index; C and V from the index add; X kept.
 TileRowStep12D0_431:
     lda z:zTemp02
     asl a
@@ -350,7 +350,7 @@ TileRowStore12D0:
 ; WHAT IT DOES: OBJ_WORK_E 64, substate on.
 ; HOW: Loads, compares and stores in turn.
 ; WAITS: no.
-; Entry: X object. Exit: as the last load, compare or count left them; X kept.
+; Entry: X object. Exit: X kept; no caller reads a register after it.
 WaitThenSubstate12DB_578:
     lda #$40
     sta a:OBJ_WORK_E,x
@@ -362,7 +362,7 @@ WaitThenSubstate12DB_578:
 ; WHAT IT DOES: Steps OBJ_WORK_I by zTemp01 until it equals zTemp00 (Stage 0C's overlay).
 ; HOW: Loads, compares and stores in turn.
 ; WAITS: no.
-; Entry: X object. Exit: as the last load, compare or count left them; X kept.
+; Entry: X object. Exit: X kept; no caller reads a register after it.
 AddWhileNotAt12DD:
     lda a:OBJ_WORK_I,x
     cmp z:zTemp00
@@ -379,7 +379,7 @@ AddWhileNotAt12DD_at0:
 ; WHAT IT DOES: The substate counted on (Stage 0C's overlay).
 ; HOW: Loads, compares and stores in turn.
 ; WAITS: no.
-; Entry: X object. Exit: as the last load, compare or count left them; X kept.
+; Entry: X object. Exit: X kept; no caller reads a register after it.
 SubstateOn12DD:
     inc a:OBJ_SUBSTATE,x
     rts
@@ -389,7 +389,7 @@ SubstateOn12DD:
 ; WHAT IT DOES: Raster effect $0B from line $BF, substate on (Stage 0C's overlay).
 ; HOW: Loads, compares and stores in turn.
 ; WAITS: no.
-; Entry: X object. Exit: as the last load, compare or count left them; X kept.
+; Entry: X object. Exit: X kept; no caller reads a register after it.
 RasterFromLineBF_12DD:
     lda #$0B
     sta z:zRasterEffect
@@ -403,7 +403,7 @@ RasterFromLineBF_12DD:
 ; WHAT IT DOES: C set while slot $10's frame is $74 to $76 (Stage 0C's overlay).
 ; HOW: Loads, compares and stores in turn.
 ; WAITS: no.
-; Entry: Exit: C the answer; A the frame; X, Y kept.
+; Entry: nothing. Exit: C the answer; X and Y kept.
 Slot16FrameIn74To76_12DF:
     lda a:OBJ_FRAME+16
     cmp #$74
@@ -421,7 +421,7 @@ Slot16FrameIn74To76_12DF_at0:
 ; WHAT IT DOES: When the scroll reaches screen 3: OBJ_WORK_E 64, substate on (secret stage 0C's overlay).
 ; HOW: Loads, compares and stores in turn.
 ; WAITS: no.
-; Entry: X object. Exit: as the last load, compare or count left them; X kept.
+; Entry: X object. Exit: X kept; no caller reads a register after it.
 StartOnScreen3_13FB:
     lda a:ScrollXHiScreen
     cmp #$03
@@ -437,7 +437,7 @@ StartOnScreen3_13FB_at0:
 ; WHAT IT DOES: Substate 4 while OBJ_WORK_K is set, else the substate on (secret stage 0C's overlay).
 ; HOW: Loads, compares and stores in turn.
 ; WAITS: no.
-; Entry: X object. Exit: as the last load, compare or count left them; X kept.
+; Entry: X object. Exit: X kept; no caller reads a register after it.
 SubstateByWorkK13FB:
     lda a:OBJ_WORK_K,x
     beq SubstateByWorkK13FB_at0
@@ -453,7 +453,7 @@ SubstateByWorkK13FB_at0:
 ; WHAT IT DOES: OBJ_WORK_I 64, substate on.
 ; HOW: Loads, compares and stores in turn.
 ; WAITS: no.
-; Entry: X object. Exit: as the last load, compare or count left them; X kept.
+; Entry: X object. Exit: X kept; no caller reads a register after it.
 WaitThenSubstate13FC_53A:
     lda #$40
     sta a:OBJ_WORK_I,x
@@ -465,7 +465,7 @@ WaitThenSubstate13FC_53A:
 ; WHAT IT DOES: OBJ_WORK_I 240, substate on.
 ; HOW: Loads, compares and stores in turn.
 ; WAITS: no.
-; Entry: X object. Exit: as the last load, compare or count left them; X kept.
+; Entry: X object. Exit: X kept; no caller reads a register after it.
 WaitThenSubstate13FC_663:
     lda #$F0
     sta a:OBJ_WORK_I,x
@@ -477,7 +477,7 @@ WaitThenSubstate13FC_663:
 ; WHAT IT DOES: Counts OBJ_WORK_D; at zero restarts the animation and goes to state 2 (Stage 0E's overlay).
 ; HOW: Loads, compares and stores in turn.
 ; WAITS: no.
-; Entry: X object. Exit: as the last load, compare or count left them; X kept.
+; Entry: X object. Exit: X kept; no caller reads a register after it.
 CountDown161D_3E3:
     dec a:OBJ_WORK_D,x
     bne CountDown161D_3E3_at0
@@ -493,7 +493,7 @@ CountDown161D_3E3_at0:
 ; WHAT IT DOES: OBJ_WORK_D 128, frame 5, substate on (secret stage 0E's overlay).
 ; HOW: Loads, compares and stores in turn.
 ; WAITS: no.
-; Entry: X object. Exit: as the last load, compare or count left them; X kept.
+; Entry: X object. Exit: X kept; no caller reads a register after it.
 Frame5Wait128_16CB:
     lda #$80
     sta a:OBJ_WORK_D,x
@@ -507,7 +507,7 @@ Frame5Wait128_16CB:
 ; WHAT IT DOES: Counts OBJ_WORK_E; at zero zRasterStage 4 and the substate on (Stage 10's overlay).
 ; HOW: Loads, compares and stores in turn.
 ; WAITS: no.
-; Entry: X object. Exit: as the last load, compare or count left them; X kept.
+; Entry: X object. Exit: X kept; no caller reads a register after it.
 CountDown18DB_21D:
     dec a:OBJ_WORK_E,x
     bne CountDown18DB_21D_at0
@@ -522,7 +522,7 @@ CountDown18DB_21D_at0:
 ; WHAT IT DOES: Counts OBJ_WORK_E; at zero the substate on (Stage 10's overlay).
 ; HOW: Loads, compares and stores in turn.
 ; WAITS: no.
-; Entry: X object. Exit: as the last load, compare or count left them; X kept.
+; Entry: X object. Exit: X kept; no caller reads a register after it.
 CountDown18DB_63F:
     dec a:OBJ_WORK_E,x
     bne CountDown18DB_63F_at0
@@ -535,7 +535,7 @@ CountDown18DB_63F_at0:
 ; WHAT IT DOES: A 1 when the object's X low is under slot $10's, else 0 (Stage 10's overlay).
 ; HOW: Loads, compares and stores in turn.
 ; WAITS: no.
-; Entry: X object. Exit: A the answer, N 0, Z from it; C from the ROL; X kept.
+; Entry: X object. Exit: A the answer, N 0, Z from it; X kept.
 LeftOfSlot16_18DD:
     lda a:OBJ_X_LO,x
     cmp a:OBJ_X_LO+16
@@ -549,7 +549,7 @@ LeftOfSlot16_18DD:
 ; WHAT IT DOES: Raster effect $1A, state on (Stage 10's overlay).
 ; HOW: Loads, compares and stores in turn.
 ; WAITS: no.
-; Entry: X object. Exit: as the last load, compare or count left them; X kept.
+; Entry: X object. Exit: X kept; no caller reads a register after it.
 Raster1A_18DD:
     lda #$1A
     sta z:zRasterEffect
@@ -561,7 +561,7 @@ Raster1A_18DD:
 ; WHAT IT DOES: The raster effect counted down, state on (Stage 10's overlay).
 ; HOW: Loads, compares and stores in turn.
 ; WAITS: no.
-; Entry: X object. Exit: as the last load, compare or count left them; X kept.
+; Entry: X object. Exit: X kept; no caller reads a register after it.
 RasterBack_18DD:
     dec z:zRasterEffect
     inc a:OBJ_STATE,x
@@ -572,7 +572,7 @@ RasterBack_18DD:
 ; WHAT IT DOES: Counts OBJ_WORK_E; at zero the state and the raster effect on (Stage 10's overlay).
 ; HOW: Loads, compares and stores in turn.
 ; WAITS: no.
-; Entry: X object. Exit: as the last load, compare or count left them; X kept.
+; Entry: X object. Exit: X kept; no caller reads a register after it.
 CountDown18DD_1DF:
     dec a:OBJ_WORK_E,x
     bne CountDown18DD_1DF_at0

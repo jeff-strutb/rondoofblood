@@ -9,60 +9,82 @@
 #include "enemy_objects.h"
 #include "leaf_b4.h"
 
-static void lda(uint8_t value) { cpu.a = value; abi_nz(value); }
-static void carry(bool set) { abi_flag(P_C, set); }
+enum {
+    TILE_DONE = 0x81,               /* what a tile handler's step leaves in A */
+    TILE_ROWS_431 = 0x9C42, TILE_ROWS_2DE = 0x9BCF, TILE_ROWS_2CD = 0x9B8F, TILE_ROWS_282 = 0x9B47,
+    TILE_ROWS_271 = 0x9B07, TILE_ADD_2C0 = 0x9B87, TILE_ADD_264 = 0x9AFF
+};
 
-static void cmp(uint8_t reg, uint8_t value)
+void leaf_b4_carry_exit_shim(bool answer)
 {
-    abi_flag(P_C, reg >= value);
-    abi_nz((uint8_t)(reg - value));
+    abi_flag(P_C, answer);
 }
 
-static void adc(uint8_t value)
+void tile_step_exit_shim(TileStep step)
 {
-    Sum sum = add_bytes(cpu.a, value, (cpu.p & P_C) != 0);
-
-    lda(sum.value);
-    abi_flag(P_C, sum.carry);
-    abi_flag(P_V, sum.overflow);
+    if (step.y_set) {
+        cpu.y = step.y;
+    }
+    if (step.add_set) {
+        abi_flag(P_C, step.add.carry);
+        abi_flag(P_V, step.add.overflow);
+    }
+    cpu.a = TILE_DONE;
+    abi_nz(TILE_DONE);
 }
 
-static void asl(void)
+/* The new row to zTemp02. */
+static TileStep tile_store(uint8_t row)
 {
-    abi_flag(P_C, (cpu.a & 0x80) != 0);
-    lda((uint8_t)(cpu.a << 1));
+    TileStep step = { 0 };
+
+    WR8(ZP->temp02, row);
+    return step;
 }
 
-static void lsr_flags(uint8_t old)
+/* zTemp02 from a row table by the index. */
+static TileStep tile_from_index(uint16_t table, uint8_t index)
 {
-    abi_flag(P_C, (old & 1) != 0);
-    abi_nz((uint8_t)(old >> 1));
+    TileStep step = tile_store(rd8((uint16_t)(table + index)));
+
+    step.y = index;
+    step.y_set = true;
+    return step;
 }
 
-/* A tile handler's step: zTemp02 as a row of 8 and zTemp00 the column in the table; A $81 on the way out. */
-static void tile_row_step(uint16_t table)
+/* Eight times zTemp02 plus the column zTemp00. */
+static Sum tile_index(void)
 {
-    lda(RD8(ZP->temp02));
-    asl();
-    asl();
-    asl();
-    carry(false);
-    adc(RD8(ZP->temp00));
-    cpu.y = cpu.a;
-    lda(rd8((uint16_t)(table + cpu.y)));
-    WR8(ZP->temp02, cpu.a);
-    lda(0x81);
+    uint8_t row = (uint8_t)(RD8(ZP->temp02) << 3);
+
+    return add_bytes(row, RD8(ZP->temp00), false);
 }
 
-/* A tile handler's step: the column's byte added to zTemp02; A $81. */
-static void tile_column_add(uint16_t table)
+/* A tile handler's step: zTemp02 as a row of 8 and zTemp00 the column in the table. */
+static TileStep tile_row_step(uint16_t table)
 {
-    cpu.y = RD8(ZP->temp00);
-    lda(rd8((uint16_t)(table + cpu.y)));
-    carry(false);
-    adc(RD8(ZP->temp02));
-    WR8(ZP->temp02, cpu.a);
-    lda(0x81);
+    Sum index = tile_index();
+    TileStep step = tile_from_index(table, index.value);
+
+    step.add = index;
+    step.add_set = true;
+    return step;
+}
+
+/* A tile handler's step: the column's byte added to zTemp02. */
+static TileStep tile_column_add(uint16_t table)
+{
+    TileStep step = { 0 };
+    uint8_t column, add;
+
+    column = RD8(ZP->temp00);
+    add = rd8((uint16_t)(table + column));
+    step.add = add_bytes(add, RD8(ZP->temp02), false);
+    WR8(ZP->temp02, step.add.value);
+    step.y = column;
+    step.y_set = true;
+    step.add_set = true;
+    return step;
 }
 
 /*
@@ -71,20 +93,16 @@ static void tile_column_add(uint16_t table)
  * WHAT IT DOES: Counts OBJ_WORK_D; at zero restarts the animation and goes to state 2 (Stage 0E's overlay).
  * HOW: Loads, compares and stores in turn.
  * WAITS: no.
- * Entry: X object. Exit: as the last load, compare or count left them; X kept.
+ * Entry: X object. Exit: X kept; no caller reads a register after it.
  */
 void CountDown161D_3E3(uint8_t slot)
 {
-    uint8_t left = DEC8(OBJ->work_d[slot]);
-
-    abi_nz(left);
-    if (left != 0) {
+    if (DEC8(OBJ->work_d[slot]) != 0) {
         return;
     }
     WR8(OBJ->anim_step[slot], 0);
     WR8(OBJ->anim_timer[slot], 0);
-    lda(2);
-    WR8(OBJ->state[slot], cpu.a);
+    WR8(OBJ->state[slot], 2);
 }
 
 void abi_CountDown161D_3E3(void)
@@ -98,19 +116,15 @@ void abi_CountDown161D_3E3(void)
  * WHAT IT DOES: Counts OBJ_WORK_F; at zero the hit box off and state $12 (secret stage 04's overlay).
  * HOW: Loads, compares and stores in turn.
  * WAITS: no.
- * Entry: X object. Exit: as the last load, compare or count left them; X kept.
+ * Entry: X object. Exit: X kept; no caller reads a register after it.
  */
 void CountDown088B_573(uint8_t slot)
 {
-    uint8_t left = DEC8(OBJ->work_f[slot]);
-
-    abi_nz(left);
-    if (left != 0) {
+    if (DEC8(OBJ->work_f[slot]) != 0) {
         return;
     }
     WR8(OBJ->hitbox_on[slot], 0);
-    lda(0x12);
-    WR8(OBJ->state[slot], cpu.a);
+    WR8(OBJ->state[slot], 0x12);
     WR8(OBJ->substate[slot], 0);
 }
 
@@ -125,19 +139,15 @@ void abi_CountDown088B_573(void)
  * WHAT IT DOES: Counts OBJ_WORK_F; at zero sets it to 32 and counts the state (secret stage 04's overlay).
  * HOW: Loads, compares and stores in turn.
  * WAITS: no.
- * Entry: X object. Exit: as the last load, compare or count left them; X kept.
+ * Entry: X object. Exit: X kept; no caller reads a register after it.
  */
 void CountDown088C_035(uint8_t slot)
 {
-    uint8_t left = DEC8(OBJ->work_f[slot]);
-
-    abi_nz(left);
-    if (left != 0) {
+    if (DEC8(OBJ->work_f[slot]) != 0) {
         return;
     }
-    lda(0x20);
-    WR8(OBJ->work_f[slot], cpu.a);
-    abi_nz(INC8(OBJ->state[slot]));
+    WR8(OBJ->work_f[slot], 0x20);
+    INC8(OBJ->state[slot]);
 }
 
 void abi_CountDown088C_035(void)
@@ -151,19 +161,15 @@ void abi_CountDown088C_035(void)
  * WHAT IT DOES: Counts OBJ_WORK_E; at zero zRasterStage 4 and the substate on (Stage 10's overlay).
  * HOW: Loads, compares and stores in turn.
  * WAITS: no.
- * Entry: X object. Exit: as the last load, compare or count left them; X kept.
+ * Entry: X object. Exit: X kept; no caller reads a register after it.
  */
 void CountDown18DB_21D(uint8_t slot)
 {
-    uint8_t left = DEC8(OBJ->work_e[slot]);
-
-    abi_nz(left);
-    if (left != 0) {
+    if (DEC8(OBJ->work_e[slot]) != 0) {
         return;
     }
-    lda(4);
-    wr8(zRasterStage, cpu.a);
-    abi_nz(INC8(OBJ->substate[slot]));
+    wr8(zRasterStage, 4);
+    INC8(OBJ->substate[slot]);
 }
 
 void abi_CountDown18DB_21D(void)
@@ -177,17 +183,14 @@ void abi_CountDown18DB_21D(void)
  * WHAT IT DOES: Counts OBJ_WORK_E; at zero the substate on (Stage 10's overlay).
  * HOW: Loads, compares and stores in turn.
  * WAITS: no.
- * Entry: X object. Exit: as the last load, compare or count left them; X kept.
+ * Entry: X object. Exit: X kept; no caller reads a register after it.
  */
 void CountDown18DB_63F(uint8_t slot)
 {
-    uint8_t left = DEC8(OBJ->work_e[slot]);
-
-    abi_nz(left);
-    if (left != 0) {
+    if (DEC8(OBJ->work_e[slot]) != 0) {
         return;
     }
-    abi_nz(INC8(OBJ->substate[slot]));
+    INC8(OBJ->substate[slot]);
 }
 
 void abi_CountDown18DB_63F(void)
@@ -201,18 +204,15 @@ void abi_CountDown18DB_63F(void)
  * WHAT IT DOES: Counts OBJ_WORK_E; at zero the state and the raster effect on (Stage 10's overlay).
  * HOW: Loads, compares and stores in turn.
  * WAITS: no.
- * Entry: X object. Exit: as the last load, compare or count left them; X kept.
+ * Entry: X object. Exit: X kept; no caller reads a register after it.
  */
 void CountDown18DD_1DF(uint8_t slot)
 {
-    uint8_t left = DEC8(OBJ->work_e[slot]);
-
-    abi_nz(left);
-    if (left != 0) {
+    if (DEC8(OBJ->work_e[slot]) != 0) {
         return;
     }
     INC8(OBJ->state[slot]);
-    abi_nz(INC8(ZP->raster_effect));
+    INC8(ZP->raster_effect);
 }
 
 void abi_CountDown18DD_1DF(void)
@@ -228,15 +228,14 @@ void abi_CountDown18DD_1DF(void)
  * WAITS: no.
  * Entry: A the new row. Exit: A $81, N 1, Z 0; X, Y, C and V kept.
  */
-void TileRowStore12D0(void)
+TileStep TileRowStore12D0(uint8_t row)
 {
-    WR8(ZP->temp02, cpu.a);
-    lda(0x81);
+    return tile_store(row);
 }
 
 void abi_TileRowStore12D0(void)
 {
-    TileRowStore12D0();
+    tile_step_exit_shim(TileRowStore12D0(cpu.a));
 }
 
 /*
@@ -247,16 +246,14 @@ void abi_TileRowStore12D0(void)
  * WAITS: no.
  * Entry: A the index. Exit: A $81, N 1, Z 0; Y the index; X, C and V kept.
  */
-void TileRowFromIndex12D0(void)
+TileStep TileRowFromIndex12D0(uint8_t index)
 {
-    cpu.y = cpu.a;
-    lda(rd8((uint16_t)(0x9C42 + cpu.y)));
-    TileRowStore12D0();
+    return tile_from_index(TILE_ROWS_431, index);
 }
 
 void abi_TileRowFromIndex12D0(void)
 {
-    TileRowFromIndex12D0();
+    tile_step_exit_shim(TileRowFromIndex12D0(cpu.a));
 }
 
 /*
@@ -265,22 +262,16 @@ void abi_TileRowFromIndex12D0(void)
  * WHAT IT DOES: A tile handler of Stage 0C's overlay: zTemp02 from the table at $9C42 by row zTemp02 and column zTemp00.
  * HOW: Makes the index, eight times zTemp02 plus zTemp00, in A and runs into TileRowFromIndex12D0.
  * WAITS: no.
- * Entry: Exit: A $81, N 1, Z 0; Y the index; C and V from the index add; X kept.
+ * Entry: nothing. Exit: A $81, N 1, Z 0; Y the index; C and V from the index add; X kept.
  */
-void TileRowStep12D0_431(void)
+TileStep TileRowStep12D0_431(void)
 {
-    lda(RD8(ZP->temp02));
-    asl();
-    asl();
-    asl();
-    carry(false);
-    adc(RD8(ZP->temp00));
-    TileRowFromIndex12D0();
+    return tile_row_step(TILE_ROWS_431);
 }
 
 void abi_TileRowStep12D0_431(void)
 {
-    TileRowStep12D0_431();
+    tile_step_exit_shim(TileRowStep12D0_431());
 }
 
 /*
@@ -289,16 +280,16 @@ void abi_TileRowStep12D0_431(void)
  * WHAT IT DOES: A tile handler of Stage 0C's overlay: zTemp02 from the table at $9BCF by row zTemp02 and column zTemp00.
  * HOW: Loads, compares and stores in turn.
  * WAITS: no.
- * Entry: Exit: A $81, N 1, Z 0; Y the index; C and V from the index add; X kept.
+ * Entry: nothing. Exit: A $81, N 1, Z 0; Y the index; C and V from the index add; X kept.
  */
-void TileRowStep12D0_2DE(void)
+TileStep TileRowStep12D0_2DE(void)
 {
-    tile_row_step(0x9BCF);
+    return tile_row_step(TILE_ROWS_2DE);
 }
 
 void abi_TileRowStep12D0_2DE(void)
 {
-    TileRowStep12D0_2DE();
+    tile_step_exit_shim(TileRowStep12D0_2DE());
 }
 
 /*
@@ -307,16 +298,16 @@ void abi_TileRowStep12D0_2DE(void)
  * WHAT IT DOES: A tile handler of Stage 0C's overlay: zTemp02 from the table at $9B8F by row zTemp02 and column zTemp00.
  * HOW: Loads, compares and stores in turn.
  * WAITS: no.
- * Entry: Exit: A $81, N 1, Z 0; Y the index; C and V from the index add; X kept.
+ * Entry: nothing. Exit: A $81, N 1, Z 0; Y the index; C and V from the index add; X kept.
  */
-void TileRowStep12D0_2CD(void)
+TileStep TileRowStep12D0_2CD(void)
 {
-    tile_row_step(0x9B8F);
+    return tile_row_step(TILE_ROWS_2CD);
 }
 
 void abi_TileRowStep12D0_2CD(void)
 {
-    TileRowStep12D0_2CD();
+    tile_step_exit_shim(TileRowStep12D0_2CD());
 }
 
 /*
@@ -325,16 +316,16 @@ void abi_TileRowStep12D0_2CD(void)
  * WHAT IT DOES: A tile handler of Stage 0C's overlay: zTemp02 from the table at $9B47 by row zTemp02 and column zTemp00.
  * HOW: Loads, compares and stores in turn.
  * WAITS: no.
- * Entry: Exit: A $81, N 1, Z 0; Y the index; C and V from the index add; X kept.
+ * Entry: nothing. Exit: A $81, N 1, Z 0; Y the index; C and V from the index add; X kept.
  */
-void TileRowStep12D0_282(void)
+TileStep TileRowStep12D0_282(void)
 {
-    tile_row_step(0x9B47);
+    return tile_row_step(TILE_ROWS_282);
 }
 
 void abi_TileRowStep12D0_282(void)
 {
-    TileRowStep12D0_282();
+    tile_step_exit_shim(TileRowStep12D0_282());
 }
 
 /*
@@ -343,16 +334,16 @@ void abi_TileRowStep12D0_282(void)
  * WHAT IT DOES: A tile handler of Stage 0C's overlay: zTemp02 from the table at $9B07 by row zTemp02 and column zTemp00.
  * HOW: Loads, compares and stores in turn.
  * WAITS: no.
- * Entry: Exit: A $81, N 1, Z 0; Y the index; C and V from the index add; X kept.
+ * Entry: nothing. Exit: A $81, N 1, Z 0; Y the index; C and V from the index add; X kept.
  */
-void TileRowStep12D0_271(void)
+TileStep TileRowStep12D0_271(void)
 {
-    tile_row_step(0x9B07);
+    return tile_row_step(TILE_ROWS_271);
 }
 
 void abi_TileRowStep12D0_271(void)
 {
-    TileRowStep12D0_271();
+    tile_step_exit_shim(TileRowStep12D0_271());
 }
 
 /*
@@ -361,16 +352,16 @@ void abi_TileRowStep12D0_271(void)
  * WHAT IT DOES: A tile handler of Stage 0C's overlay: adds the column's byte of $9B87 to zTemp02.
  * HOW: Loads, compares and stores in turn.
  * WAITS: no.
- * Entry: Exit: A $81; Y the column; C and V from the add; X kept.
+ * Entry: nothing. Exit: A $81, N 1, Z 0; Y the column; C and V from the add; X kept.
  */
-void TileColumnAdd12D0_2C0(void)
+TileStep TileColumnAdd12D0_2C0(void)
 {
-    tile_column_add(0x9B87);
+    return tile_column_add(TILE_ADD_2C0);
 }
 
 void abi_TileColumnAdd12D0_2C0(void)
 {
-    TileColumnAdd12D0_2C0();
+    tile_step_exit_shim(TileColumnAdd12D0_2C0());
 }
 
 /*
@@ -379,16 +370,16 @@ void abi_TileColumnAdd12D0_2C0(void)
  * WHAT IT DOES: A tile handler of Stage 0C's overlay: adds the column's byte of $9AFF to zTemp02.
  * HOW: Loads, compares and stores in turn.
  * WAITS: no.
- * Entry: Exit: A $81; Y the column; C and V from the add; X kept.
+ * Entry: nothing. Exit: A $81, N 1, Z 0; Y the column; C and V from the add; X kept.
  */
-void TileColumnAdd12D0_264(void)
+TileStep TileColumnAdd12D0_264(void)
 {
-    tile_column_add(0x9AFF);
+    return tile_column_add(TILE_ADD_264);
 }
 
 void abi_TileColumnAdd12D0_264(void)
 {
-    TileColumnAdd12D0_264();
+    tile_step_exit_shim(TileColumnAdd12D0_264());
 }
 
 /*
@@ -397,19 +388,20 @@ void abi_TileColumnAdd12D0_264(void)
  * WHAT IT DOES: Steps OBJ_WORK_I by zTemp01 until it equals zTemp00 (Stage 0C's overlay).
  * HOW: Loads, compares and stores in turn.
  * WAITS: no.
- * Entry: X object. Exit: as the last load, compare or count left them; X kept.
+ * Entry: X object. Exit: X kept; no caller reads a register after it.
  */
 void AddWhileNotAt12DD(uint8_t slot)
 {
-    lda(RD8(OBJ->work_i[slot]));
-    cmp(cpu.a, RD8(ZP->temp00));
-    if ((cpu.p & P_Z) != 0) {
+    uint8_t count, other;
+
+    count = RD8(OBJ->work_i[slot]);
+    other = RD8(ZP->temp00);
+    if (count == other) {
         return;
     }
-    lda(RD8(OBJ->work_i[slot]));
-    carry(false);
-    adc(RD8(ZP->temp01));
-    WR8(OBJ->work_i[slot], cpu.a);
+    count = RD8(OBJ->work_i[slot]);
+    other = RD8(ZP->temp01);
+    WR8(OBJ->work_i[slot], (uint8_t)(count + other));
 }
 
 void abi_AddWhileNotAt12DD(void)
@@ -423,18 +415,15 @@ void abi_AddWhileNotAt12DD(void)
  * WHAT IT DOES: When the scroll reaches screen 3: OBJ_WORK_E 64, substate on (secret stage 0C's overlay).
  * HOW: Loads, compares and stores in turn.
  * WAITS: no.
- * Entry: X object. Exit: as the last load, compare or count left them; X kept.
+ * Entry: X object. Exit: X kept; no caller reads a register after it.
  */
 void StartOnScreen3_13FB(uint8_t slot)
 {
-    lda(rd8(ScrollXHiScreen));
-    cmp(cpu.a, 0x03);
-    if (cpu.a != 0x03) {
+    if (rd8(ScrollXHiScreen) != 0x03) {
         return;
     }
-    lda(0x40);
-    WR8(OBJ->work_e[slot], cpu.a);
-    abi_nz(INC8(OBJ->substate[slot]));
+    WR8(OBJ->work_e[slot], 0x40);
+    INC8(OBJ->substate[slot]);
 }
 
 void abi_StartOnScreen3_13FB(void)
@@ -448,18 +437,15 @@ void abi_StartOnScreen3_13FB(void)
  * WHAT IT DOES: When slot $10 shows frame $39: OBJ_WORK_D $2E, state on (secret stage 06's overlay).
  * HOW: Loads, compares and stores in turn.
  * WAITS: no.
- * Entry: X object. Exit: as the last load, compare or count left them; X kept.
+ * Entry: X object. Exit: X kept; no caller reads a register after it.
  */
 void StartOnSlot16Frame0B4D(uint8_t slot)
 {
-    lda(RD8(OBJ->frame[0x10]));
-    cmp(cpu.a, 0x39);
-    if (cpu.a != 0x39) {
+    if (RD8(OBJ->frame[0x10]) != 0x39) {
         return;
     }
-    lda(0x2E);
-    WR8(OBJ->work_d[slot], cpu.a);
-    abi_nz(INC8(OBJ->state[slot]));
+    WR8(OBJ->work_d[slot], 0x2E);
+    INC8(OBJ->state[slot]);
 }
 
 void abi_StartOnSlot16Frame0B4D(void)
@@ -473,17 +459,15 @@ void abi_StartOnSlot16Frame0B4D(void)
  * WHAT IT DOES: Substate 4 while OBJ_WORK_K is set, else the substate on (secret stage 0C's overlay).
  * HOW: Loads, compares and stores in turn.
  * WAITS: no.
- * Entry: X object. Exit: as the last load, compare or count left them; X kept.
+ * Entry: X object. Exit: X kept; no caller reads a register after it.
  */
 void SubstateByWorkK13FB(uint8_t slot)
 {
-    lda(RD8(OBJ->work_k[slot]));
-    if (cpu.a != 0) {
-        lda(0x04);
-        WR8(OBJ->substate[slot], cpu.a);
+    if (RD8(OBJ->work_k[slot]) != 0) {
+        WR8(OBJ->substate[slot], 0x04);
         return;
     }
-    abi_nz(INC8(OBJ->substate[slot]));
+    INC8(OBJ->substate[slot]);
 }
 
 void abi_SubstateByWorkK13FB(void)
@@ -497,25 +481,18 @@ void abi_SubstateByWorkK13FB(void)
  * WHAT IT DOES: C set while slot $10's frame is $74 to $76 (Stage 0C's overlay).
  * HOW: Loads, compares and stores in turn.
  * WAITS: no.
- * Entry: Exit: C the answer; A the frame; X, Y kept.
+ * Entry: nothing. Exit: C the answer; X and Y kept.
  */
-void Slot16FrameIn74To76_12DF(void)
+bool Slot16FrameIn74To76_12DF(void)
 {
-    lda(RD8(OBJ->frame[0x10]));
-    cmp(cpu.a, 0x74);
-    if (cpu.a >= 0x74) {
-        cmp(cpu.a, 0x77);
-        if (cpu.a < 0x77) {
-            carry(true);
-            return;
-        }
-    }
-    carry(false);
+    uint8_t frame = RD8(OBJ->frame[0x10]);
+
+    return frame >= 0x74 && frame < 0x77;
 }
 
 void abi_Slot16FrameIn74To76_12DF(void)
 {
-    Slot16FrameIn74To76_12DF();
+    leaf_b4_carry_exit_shim(Slot16FrameIn74To76_12DF());
 }
 
 /*
@@ -524,25 +501,18 @@ void abi_Slot16FrameIn74To76_12DF(void)
  * WHAT IT DOES: C set while slot $12's hit is 6 or 9 (secret stage 0A's overlay).
  * HOW: Loads, compares and stores in turn.
  * WAITS: no.
- * Entry: Exit: C the answer; A the hit; X, Y kept.
+ * Entry: nothing. Exit: C the answer; X and Y kept.
  */
-void Slot18HitIs6Or9_10CC(void)
+bool Slot18HitIs6Or9_10CC(void)
 {
-    lda(RD8(OBJ->hit_taken[0x12]));
-    cmp(cpu.a, 0x06);
-    if (cpu.a != 0x06) {
-        cmp(cpu.a, 0x09);
-        if (cpu.a != 0x09) {
-            carry(false);
-            return;
-        }
-    }
-    carry(true);
+    uint8_t hit = RD8(OBJ->hit_taken[0x12]);
+
+    return hit == 0x06 || hit == 0x09;
 }
 
 void abi_Slot18HitIs6Or9_10CC(void)
 {
-    Slot18HitIs6Or9_10CC();
+    leaf_b4_carry_exit_shim(Slot18HitIs6Or9_10CC());
 }
 
 /*
@@ -551,15 +521,13 @@ void abi_Slot18HitIs6Or9_10CC(void)
  * WHAT IT DOES: OBJ_WORK_D 128, frame 5, substate on (secret stage 0E's overlay).
  * HOW: Loads, compares and stores in turn.
  * WAITS: no.
- * Entry: X object. Exit: as the last load, compare or count left them; X kept.
+ * Entry: X object. Exit: X kept; no caller reads a register after it.
  */
 void Frame5Wait128_16CB(uint8_t slot)
 {
-    lda(0x80);
-    WR8(OBJ->work_d[slot], cpu.a);
-    lda(0x05);
-    WR8(OBJ->frame[slot], cpu.a);
-    abi_nz(INC8(OBJ->substate[slot]));
+    WR8(OBJ->work_d[slot], 0x80);
+    WR8(OBJ->frame[slot], 0x05);
+    INC8(OBJ->substate[slot]);
 }
 
 void abi_Frame5Wait128_16CB(void)
@@ -573,15 +541,12 @@ void abi_Frame5Wait128_16CB(void)
  * WHAT IT DOES: Once hit, state 5 (Stage 0A's overlay).
  * HOW: Loads, compares and stores in turn.
  * WAITS: no.
- * Entry: X object. Exit: as the last load, compare or count left them; X kept.
+ * Entry: X object. Exit: X kept; no caller reads a register after it.
  */
 void HitToState5_101E(uint8_t slot)
 {
-    lda(RD8(OBJ->hit_status[slot]));
-    lda((uint8_t)(cpu.a & 0x80));
-    if (cpu.a != 0) {
-        lda(0x05);
-        WR8(OBJ->state[slot], cpu.a);
+    if ((RD8(OBJ->hit_status[slot]) & 0x80) != 0) {
+        WR8(OBJ->state[slot], 0x05);
     }
 }
 
@@ -596,17 +561,15 @@ void abi_HitToState5_101E(void)
  * WHAT IT DOES: Raster effect $17 unless the object is left of the screen (Stage 09's overlay).
  * HOW: Loads, compares and stores in turn.
  * WAITS: no.
- * Entry: X object. Exit: as the last load, compare or count left them; X kept.
+ * Entry: X object. Exit: X kept; no caller reads a register after it.
  */
 void RasterByScreenSide0EBC(uint8_t slot)
 {
-    lda(RD8(OBJ->x_hi[slot]));
-    if ((cpu.a & 0x80) != 0) {
+    if ((RD8(OBJ->x_hi[slot]) & 0x80) != 0) {
         WR8(ZP->raster_effect, 0);
         return;
     }
-    lda(0x17);
-    WR8(ZP->raster_effect, cpu.a);
+    WR8(ZP->raster_effect, 0x17);
 }
 
 void abi_RasterByScreenSide0EBC(void)
@@ -620,23 +583,26 @@ void abi_RasterByScreenSide0EBC(void)
  * WHAT IT DOES: OBJ_WORK_D 2 in slots $12 to $15 (secret stage 04's overlay).
  * HOW: Loads, compares and stores in turn.
  * WAITS: no.
- * Entry: Exit: A 2, Y $16, N 0, Z 1, C 1; X kept.
+ * Entry: nothing. Exit: X kept; no caller reads a register after it.
  */
 void SetWorkDOfSlots18To21_088B(void)
 {
-    cpu.y = 0x12;
-    abi_nz(cpu.y);
-    lda(0x02);
-    do {
-        WR8(OBJ->work_d[cpu.y], cpu.a);
-        cpu.y = (uint8_t)(cpu.y + 1);
-        cmp(cpu.y, 0x16);
-    } while (cpu.y < 0x16);
+    uint8_t slot;
+
+    for (slot = 0x12; slot < 0x16; slot++) {
+        WR8(OBJ->work_d[slot], 0x02);
+    }
 }
 
 void abi_SetWorkDOfSlots18To21_088B(void)
 {
     SetWorkDOfSlots18To21_088B();
+}
+
+void left_of_slot16_exit_shim(uint8_t answer)
+{
+    cpu.a = answer;
+    abi_nz(answer);
 }
 
 /*
@@ -645,24 +611,20 @@ void abi_SetWorkDOfSlots18To21_088B(void)
  * WHAT IT DOES: A 1 when the object's X low is under slot $10's, else 0 (Stage 10's overlay).
  * HOW: Loads, compares and stores in turn.
  * WAITS: no.
- * Entry: X object. Exit: A the answer, N 0, Z from it; C from the ROL; X kept.
+ * Entry: X object. Exit: A the answer, N 0, Z from it; X kept.
  */
-void LeftOfSlot16_18DD(uint8_t slot)
+uint8_t LeftOfSlot16_18DD(uint8_t slot)
 {
-    uint8_t bit;
+    uint8_t place, other;
 
-    lda(RD8(OBJ->x_lo[slot]));
-    cmp(cpu.a, RD8(OBJ->x_lo[0x10]));
-    bit = (cpu.p & P_C) != 0 ? 1 : 0;
-    carry((cpu.a & 0x80) != 0);
-    lda((uint8_t)((cpu.a << 1) | bit));
-    lda((uint8_t)(cpu.a & 0x01));
-    lda((uint8_t)(cpu.a ^ 0x01));
+    place = RD8(OBJ->x_lo[slot]);
+    other = RD8(OBJ->x_lo[0x10]);
+    return place < other ? 1 : 0;
 }
 
 void abi_LeftOfSlot16_18DD(void)
 {
-    LeftOfSlot16_18DD(cpu.x);
+    left_of_slot16_exit_shim(LeftOfSlot16_18DD(cpu.x));
 }
 
 /*
@@ -671,15 +633,13 @@ void abi_LeftOfSlot16_18DD(void)
  * WHAT IT DOES: Raster effect $0B from line $BF, substate on (Stage 0C's overlay).
  * HOW: Loads, compares and stores in turn.
  * WAITS: no.
- * Entry: X object. Exit: as the last load, compare or count left them; X kept.
+ * Entry: X object. Exit: X kept; no caller reads a register after it.
  */
 void RasterFromLineBF_12DD(uint8_t slot)
 {
-    lda(0x0B);
-    WR8(ZP->raster_effect, cpu.a);
-    lda(0xBF);
-    WR8(ZP->raster_arg, cpu.a);
-    abi_nz(INC8(OBJ->substate[slot]));
+    WR8(ZP->raster_effect, 0x0B);
+    WR8(ZP->raster_arg, 0xBF);
+    INC8(OBJ->substate[slot]);
 }
 
 void abi_RasterFromLineBF_12DD(void)
@@ -693,17 +653,12 @@ void abi_RasterFromLineBF_12DD(void)
  * WHAT IT DOES: A hit of 5 or more halves OBJ_WORK_K (Stage 0A's overlay).
  * HOW: Loads, compares and stores in turn.
  * WAITS: no.
- * Entry: X object. Exit: as the last load, compare or count left them; X kept.
+ * Entry: X object. Exit: X kept; no caller reads a register after it.
  */
 void HalveWorkKOnHit101E(uint8_t slot)
 {
-    lda(RD8(OBJ->hit_taken[slot]));
-    cmp(cpu.a, 0x05);
-    if (cpu.a >= 0x05) {
-        uint8_t old = RD8(OBJ->work_k[slot]);
-
-        WR8(OBJ->work_k[slot], (uint8_t)(old >> 1));
-        lsr_flags(old);
+    if (RD8(OBJ->hit_taken[slot]) >= 0x05) {
+        LSR8(OBJ->work_k[slot]);
     }
 }
 
@@ -718,19 +673,18 @@ void abi_HalveWorkKOnHit101E(void)
  * WHAT IT DOES: Moves the slot in Y 20 dots down, Y low only (Stage 09's overlay).
  * HOW: Loads, compares and stores in turn.
  * WAITS: no.
- * Entry: Exit: A the new Y low, flags from the add; X, Y kept.
+ * Entry: Y the slot. Exit: X and Y kept; no caller reads another register after it.
  */
-void LowerSlotInY20_0EBD(void)
+void LowerSlotInY20_0EBD(uint8_t slot)
 {
-    lda(RD8(OBJ->y_lo[cpu.y]));
-    carry(false);
-    adc(0x14);
-    WR8(OBJ->y_lo[cpu.y], cpu.a);
+    uint8_t y = RD8(OBJ->y_lo[slot]);
+
+    WR8(OBJ->y_lo[slot], (uint8_t)(y + 0x14));
 }
 
 void abi_LowerSlotInY20_0EBD(void)
 {
-    LowerSlotInY20_0EBD();
+    LowerSlotInY20_0EBD(cpu.y);
 }
 
 /*
@@ -739,13 +693,12 @@ void abi_LowerSlotInY20_0EBD(void)
  * WHAT IT DOES: OBJ_WORK_I 240, substate on.
  * HOW: Loads, compares and stores in turn.
  * WAITS: no.
- * Entry: X object. Exit: as the last load, compare or count left them; X kept.
+ * Entry: X object. Exit: X kept; no caller reads a register after it.
  */
 void WaitThenSubstate13FC_663(uint8_t slot)
 {
-    lda(0xF0);
-    WR8(OBJ->work_i[slot], cpu.a);
-    abi_nz(INC8(OBJ->substate[slot]));
+    WR8(OBJ->work_i[slot], 0xF0);
+    INC8(OBJ->substate[slot]);
 }
 
 void abi_WaitThenSubstate13FC_663(void)
@@ -759,13 +712,12 @@ void abi_WaitThenSubstate13FC_663(void)
  * WHAT IT DOES: OBJ_WORK_I 64, substate on.
  * HOW: Loads, compares and stores in turn.
  * WAITS: no.
- * Entry: X object. Exit: as the last load, compare or count left them; X kept.
+ * Entry: X object. Exit: X kept; no caller reads a register after it.
  */
 void WaitThenSubstate13FC_53A(uint8_t slot)
 {
-    lda(0x40);
-    WR8(OBJ->work_i[slot], cpu.a);
-    abi_nz(INC8(OBJ->substate[slot]));
+    WR8(OBJ->work_i[slot], 0x40);
+    INC8(OBJ->substate[slot]);
 }
 
 void abi_WaitThenSubstate13FC_53A(void)
@@ -779,13 +731,12 @@ void abi_WaitThenSubstate13FC_53A(void)
  * WHAT IT DOES: OBJ_WORK_E 64, substate on.
  * HOW: Loads, compares and stores in turn.
  * WAITS: no.
- * Entry: X object. Exit: as the last load, compare or count left them; X kept.
+ * Entry: X object. Exit: X kept; no caller reads a register after it.
  */
 void WaitThenSubstate12DB_578(uint8_t slot)
 {
-    lda(0x40);
-    WR8(OBJ->work_e[slot], cpu.a);
-    abi_nz(INC8(OBJ->substate[slot]));
+    WR8(OBJ->work_e[slot], 0x40);
+    INC8(OBJ->substate[slot]);
 }
 
 void abi_WaitThenSubstate12DB_578(void)
@@ -799,13 +750,12 @@ void abi_WaitThenSubstate12DB_578(void)
  * WHAT IT DOES: Counts the state on once slot $1E is empty (Stage 0A's overlay).
  * HOW: Loads, compares and stores in turn.
  * WAITS: no.
- * Entry: X object. Exit: as the last load, compare or count left them; X kept.
+ * Entry: X object. Exit: X kept; no caller reads a register after it.
  */
 void StateOnWhenSlot30Free101F(uint8_t slot)
 {
-    lda(RD8(OBJ->kind[0x1E]));
-    if (cpu.a == 0) {
-        abi_nz(INC8(OBJ->state[slot]));
+    if (RD8(OBJ->kind[0x1E]) == 0) {
+        INC8(OBJ->state[slot]);
     }
 }
 
@@ -820,13 +770,13 @@ void abi_StateOnWhenSlot30Free101F(void)
  * WHAT IT DOES: Clears bit 0 of OBJ_LOOP_FLAGS (Stage 09's overlay).
  * HOW: Loads, compares and stores in turn.
  * WAITS: no.
- * Entry: X object. Exit: as the last load, compare or count left them; X kept.
+ * Entry: X object. Exit: X kept; no caller reads a register after it.
  */
 void LoopFlagBit00EBC_18C(uint8_t slot)
 {
-    lda(RD8(OBJ->loop_flags[slot]));
-    lda((uint8_t)(cpu.a & 0xFE));
-    WR8(OBJ->loop_flags[slot], cpu.a);
+    uint8_t flags = RD8(OBJ->loop_flags[slot]);
+
+    WR8(OBJ->loop_flags[slot], (uint8_t)(flags & 0xFE));
 }
 
 void abi_LoopFlagBit00EBC_18C(void)
@@ -840,13 +790,13 @@ void abi_LoopFlagBit00EBC_18C(void)
  * WHAT IT DOES: Sets bit 0 of OBJ_LOOP_FLAGS (Stage 09's overlay).
  * HOW: Loads, compares and stores in turn.
  * WAITS: no.
- * Entry: X object. Exit: as the last load, compare or count left them; X kept.
+ * Entry: X object. Exit: X kept; no caller reads a register after it.
  */
 void LoopFlagBit00EBC_183(uint8_t slot)
 {
-    lda(RD8(OBJ->loop_flags[slot]));
-    lda((uint8_t)(cpu.a | 0x01));
-    WR8(OBJ->loop_flags[slot], cpu.a);
+    uint8_t flags = RD8(OBJ->loop_flags[slot]);
+
+    WR8(OBJ->loop_flags[slot], (uint8_t)(flags | 0x01));
 }
 
 void abi_LoopFlagBit00EBC_183(void)
@@ -860,15 +810,12 @@ void abi_LoopFlagBit00EBC_183(void)
  * WHAT IT DOES: Counts the word OBJ_WORK_F-G on (Stage 09's overlay).
  * HOW: Loads, compares and stores in turn.
  * WAITS: no.
- * Entry: X object. Exit: as the last load, compare or count left them; X kept.
+ * Entry: X object. Exit: X kept; no caller reads a register after it.
  */
 void CountWord_FG_0EBC(uint8_t slot)
 {
-    uint8_t low = INC8(OBJ->work_f[slot]);
-
-    abi_nz(low);
-    if (low == 0) {
-        abi_nz(INC8(OBJ->work_g[slot]));
+    if (INC8(OBJ->work_f[slot]) == 0) {
+        INC8(OBJ->work_g[slot]);
     }
 }
 
@@ -883,13 +830,12 @@ void abi_CountWord_FG_0EBC(void)
  * WHAT IT DOES: Raster effect $1A, state on (Stage 10's overlay).
  * HOW: Loads, compares and stores in turn.
  * WAITS: no.
- * Entry: X object. Exit: as the last load, compare or count left them; X kept.
+ * Entry: X object. Exit: X kept; no caller reads a register after it.
  */
 void Raster1A_18DD(uint8_t slot)
 {
-    lda(0x1A);
-    WR8(ZP->raster_effect, cpu.a);
-    abi_nz(INC8(OBJ->state[slot]));
+    WR8(ZP->raster_effect, 0x1A);
+    INC8(OBJ->state[slot]);
 }
 
 void abi_Raster1A_18DD(void)
@@ -903,12 +849,12 @@ void abi_Raster1A_18DD(void)
  * WHAT IT DOES: The raster effect counted down, state on (Stage 10's overlay).
  * HOW: Loads, compares and stores in turn.
  * WAITS: no.
- * Entry: X object. Exit: as the last load, compare or count left them; X kept.
+ * Entry: X object. Exit: X kept; no caller reads a register after it.
  */
 void RasterBack_18DD(uint8_t slot)
 {
     DEC8(ZP->raster_effect);
-    abi_nz(INC8(OBJ->state[slot]));
+    INC8(OBJ->state[slot]);
 }
 
 void abi_RasterBack_18DD(void)
@@ -922,11 +868,11 @@ void abi_RasterBack_18DD(void)
  * WHAT IT DOES: The substate counted on (Stage 0C's overlay).
  * HOW: Loads, compares and stores in turn.
  * WAITS: no.
- * Entry: X object. Exit: as the last load, compare or count left them; X kept.
+ * Entry: X object. Exit: X kept; no caller reads a register after it.
  */
 void SubstateOn12DD(uint8_t slot)
 {
-    abi_nz(INC8(OBJ->substate[slot]));
+    INC8(OBJ->substate[slot]);
 }
 
 void abi_SubstateOn12DD(void)
@@ -940,14 +886,14 @@ void abi_SubstateOn12DD(void)
  * WHAT IT DOES: Stores A as the object's Y high (secret stage 08's overlay).
  * HOW: Loads, compares and stores in turn.
  * WAITS: no.
- * Entry: X object. Exit: all registers and flags kept.
+ * Entry: X object, A the Y high byte. Exit: all registers and flags kept.
  */
-void StoreYHigh0E0C(uint8_t slot)
+void StoreYHigh0E0C(uint8_t slot, uint8_t high)
 {
-    WR8(OBJ->y_hi[slot], cpu.a);
+    WR8(OBJ->y_hi[slot], high);
 }
 
 void abi_StoreYHigh0E0C(void)
 {
-    StoreYHigh0E0C(cpu.x);
+    StoreYHigh0E0C(cpu.x, cpu.a);
 }

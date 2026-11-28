@@ -391,14 +391,14 @@ void HangerLater0EBD(uint8_t slot)
         copy_place_exit_shim(StartObjectAtPlace(cpu.a, cpu.x, cpu.y));
         jsr_pop();
         jsr_push(0xC70A);
-        LowerSlotInY20_0EBD();
+        LowerSlotInY20_0EBD(cpu.y);
         jsr_pop();
         find_other_(FindFreeSlotFrom50, 0xC70D);
         if ((cpu.p & P_C) == 0) {
             return;
         }
         start_at_place(0x9B, 0xC714);
-        LowerSlotInY20_0EBD();
+        LowerSlotInY20_0EBD(cpu.y);
         return;
     }
     HangerFalls0EBD(slot);

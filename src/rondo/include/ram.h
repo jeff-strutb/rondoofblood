@@ -973,6 +973,14 @@
 #define PlayerProgramFrame 0xA000 /* the player program's vector to its frame at $A000 under MPR5 (RichterVecFrame and MariaVecFrame; StagePlayerFrame) */
 #define PlayerProgramObjects 0xA009 /* the player program's vector to the run of its objects at $A009 under MPR5 (RichterVecC3A7 and MariaVecRunObjects; StagePlayerObjects) */
 #define PlayerProgramMoveAndPush 0xA027 /* the player program's vector to its move and push at $A027 under MPR5 (RichterApplyMoveAndPushGoTo and MariaVecApplyMoveAndPush; StageSubStepPlay) */
+#define PlayerProgramStart 0xA003 /* the player program's vector to its start at $A003 under MPR5 (RichterVecStart to RichterStart; MariaVecStart to MariaStart) */
+#define PlayerProgramDeathLeap 0xA00C /* the player program's vector to the leap its death starts with at $A00C under MPR5 (RichterVecC023 to RichterLeapClearingOthers; MariaVecDeathLeap to MariaDeathLeap; StageDeathLeapStart 024D:7D5) */
+#define PlayerProgramDeathObjects 0xA00F /* the player program's vector to the frame of its death's objects at $A00F under MPR5 (RichterVecC076 to RichterDeathObjects; MariaVecDeathObjects to MariaDeathObjects; StageDeathFall 024D:7DE) */
+#define PlayerProgramAnimationSound 0xA012 /* the player program's vector to its animation's sound at $A012 under MPR5 (RichterVecAnimationSound; MariaVecAnimationSound) */
+#define PlayerProgramClearObjects 0xA015 /* the player program's vector to emptying the object slots but the player's at $A015 under MPR5 (RichterVecCE1D to RichterClearOthersKeepWhip; MariaVecClearObjectsBut to MariaClearObjectsBut) */
+#define PlayerProgramSetAnimation 0xA018 /* the player program's vector to setting its animation at $A018 under MPR5 (RichterVecSetAnimation; MariaVecSetAnimation) */
+#define PlayerProgramAnimationTick 0xA01B /* the player program's vector to its animation's tick at $A01B under MPR5 (RichterVecSetIdle to RichterAnimationTick; MariaVecAnimationTick to MariaAnimationTick) */
+#define PlayerProgramApplyVelocity 0xA01E /* the player program's vector to moving an object by its velocity at $A01E under MPR5 (RichterVecCE73 to $CE73; MariaVecObjectApplyVelocity to $C361: both jsr VecApplyVelocityY then jmp VecApplyVelocityX) */
 #define CameraModes 0xA0E6 /* the camera mode handlers by CameraMode, a word each (StageCameraModeDispatch) */
 #define StageTerrainRead 0x8006 /* in a stage overlay: its terrain read at the point in zTemp00-03 (StageTileRead; Maria's object probes jump to it) */
 #define MariaCompanionYOffsets 0xC63D /* a companion's Y offset from her by OBJ_WORK_E (its slot less one and bit 1 of the frame tick) (MariaObjectKind1) */

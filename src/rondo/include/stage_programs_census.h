@@ -548,4 +548,22 @@ void abi_RunStageGaugeFromFrameB026E(void);
 StageExit RunStageGaugeFromFrameB031E(void);
 void abi_RunStageGaugeFromFrameB031E(void);
 
+StageRegs StageStartOrderAt(StageRegs r, uint16_t sections, uint16_t rows34);
+StageRegs StageStart031D(StageRegs r);
+void abi_StageStart031D(void);
+StageRegs StageStart043D(StageRegs r);
+void abi_StageStart043D(void);
+StageRegs StageStart064D(StageRegs r);
+void abi_StageStart064D(void);
+StageRegs StageStart10DD(StageRegs r);
+void abi_StageStart10DD(void);
+StageRegs StageStart122D(StageRegs r);
+void abi_StageStart122D(void);
+StageRegs StageStart1A2D(StageRegs r);
+void abi_StageStart1A2D(void);
+StageRegs StageStart1B8D(StageRegs r);
+void abi_StageStart1B8D(void);
+StageRegs StageStart1CED(StageRegs r);
+void abi_StageStart1CED(void);
+
 #endif

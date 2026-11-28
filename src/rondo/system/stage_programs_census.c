@@ -4756,6 +4756,12 @@ void abi_StageStartPlain026D(void)
  */
 StageRegs StageStart026D(StageRegs r)
 {
+    return StageStartOrderAt(r, 0x9C42, 0x8F5A);
+}
+
+/* StageStart026D's code in any of these programs: sections the program's section order table, rows34 its spawner of rows 3 and 4. The other calls are to the routines loaded at the same addresses in each. */
+StageRegs StageStartOrderAt(StageRegs r, uint16_t sections, uint16_t rows34)
+{
     stage_regs_load_shim(r);
     jsr_push(0x8030);
     abi_VecResetGameState();
@@ -4767,13 +4773,13 @@ StageRegs StageStart026D(StageRegs r)
     r = call_at(r, 0x803C, 0x8089);
     r = call_at(r, 0x803F, 0xA003);
     r = call_at(r, 0x8042, 0x8B09);
-    r = call_at(r, 0x8045, 0x8F5A);
+    r = call_at(r, 0x8045, rows34);
     r = call_at(r, 0x8048, 0x8A15);
     WR8(ZP->paused, 0);
     WR8(ZP->fade_active, 0);
     r.nz = INC8(ZP->game_sub_mode);
     r.y = RD8(ZP->field82);
-    r = regs_loaded(r, rd8((uint16_t)(0x9C42 + r.y)));
+    r = regs_loaded(r, rd8((uint16_t)(sections + r.y)));
     WR8(ZP->field86, r.a);
     r = call_at(r, 0x8058, 0x80B4);
     if ((RD8(ZP->field8e) & 0x01) == 0) {
@@ -5226,4 +5232,156 @@ StageExit RunStageGaugeFromFrameB031E(void)
 
     abi_RunStageGaugeFromFrameB031E();
     return done;
+}
+
+/*
+ * @routine 031D:02D StageStart031D
+ * @run 6B:802D
+ * WHAT IT DOES: StageStart026D's code in the program at 031D: its section order table at $9E09, its rows 3 and 4 spawner at $8F4E.
+ * HOW: StageStartOrderAt (the body of 026D:02D) with those two. The music and plain ends after it are the bytes of StageStartMusic026D and StageStartPlain026D at the same addresses, which serve here.
+ * WAITS: where the routines it calls wait.
+ * Entry: nothing.
+ * Nothing the game does loads this program (codemap.unloaded_programs), so nothing is known to reach it.
+ */
+StageRegs StageStart031D(StageRegs r)
+{
+    return StageStartOrderAt(r, 0x9E09, 0x8F4E);
+}
+
+void abi_StageStart031D(void)
+{
+    stage_regs_load_shim(StageStart031D(stage_regs_entry_shim()));
+}
+
+/*
+ * @routine 043D:02D StageStart043D
+ * @run 6B:802D
+ * WHAT IT DOES: StageStart026D's code in the program at 043D: its section order table at $9ECD, its rows 3 and 4 spawner at $8F4E.
+ * HOW: StageStartOrderAt (the body of 026D:02D) with those two. The music and plain ends after it are the bytes of StageStartMusic026D and StageStartPlain026D at the same addresses, which serve here.
+ * WAITS: where the routines it calls wait.
+ * Entry: nothing.
+ * Nothing the game does loads this program (codemap.unloaded_programs), so nothing is known to reach it.
+ */
+StageRegs StageStart043D(StageRegs r)
+{
+    return StageStartOrderAt(r, 0x9ECD, 0x8F4E);
+}
+
+void abi_StageStart043D(void)
+{
+    stage_regs_load_shim(StageStart043D(stage_regs_entry_shim()));
+}
+
+/*
+ * @routine 064D:02D StageStart064D
+ * @run 6B:802D
+ * WHAT IT DOES: StageStart026D's code in the program at 064D: its section order table at $9CF3, its rows 3 and 4 spawner at $8F5A.
+ * HOW: StageStartOrderAt (the body of 026D:02D) with those two. The music and plain ends after it are the bytes of StageStartMusic026D and StageStartPlain026D at the same addresses, which serve here.
+ * WAITS: where the routines it calls wait.
+ * Entry: nothing.
+ * Nothing the game does loads this program (codemap.unloaded_programs), so nothing is known to reach it.
+ */
+StageRegs StageStart064D(StageRegs r)
+{
+    return StageStartOrderAt(r, 0x9CF3, 0x8F5A);
+}
+
+void abi_StageStart064D(void)
+{
+    stage_regs_load_shim(StageStart064D(stage_regs_entry_shim()));
+}
+
+/*
+ * @routine 10DD:02D StageStart10DD
+ * @run 6B:802D
+ * WHAT IT DOES: StageStart026D's code in the program at 10DD: its section order table at $9EC7, its rows 3 and 4 spawner at $8F4E.
+ * HOW: StageStartOrderAt (the body of 026D:02D) with those two. The music and plain ends after it are the bytes of StageStartMusic026D and StageStartPlain026D at the same addresses, which serve here.
+ * WAITS: where the routines it calls wait.
+ * Entry: nothing.
+ * Nothing the game does loads this program (codemap.unloaded_programs), so nothing is known to reach it.
+ */
+StageRegs StageStart10DD(StageRegs r)
+{
+    return StageStartOrderAt(r, 0x9EC7, 0x8F4E);
+}
+
+void abi_StageStart10DD(void)
+{
+    stage_regs_load_shim(StageStart10DD(stage_regs_entry_shim()));
+}
+
+/*
+ * @routine 122D:02D StageStart122D
+ * @run 6B:802D
+ * WHAT IT DOES: StageStart026D's code in the program at 122D: its section order table at $9CC7, its rows 3 and 4 spawner at $8F5A.
+ * HOW: StageStartOrderAt (the body of 026D:02D) with those two. The music and plain ends after it are the bytes of StageStartMusic026D and StageStartPlain026D at the same addresses, which serve here.
+ * WAITS: where the routines it calls wait.
+ * Entry: nothing.
+ * Nothing the game does loads this program (codemap.unloaded_programs), so nothing is known to reach it.
+ */
+StageRegs StageStart122D(StageRegs r)
+{
+    return StageStartOrderAt(r, 0x9CC7, 0x8F5A);
+}
+
+void abi_StageStart122D(void)
+{
+    stage_regs_load_shim(StageStart122D(stage_regs_entry_shim()));
+}
+
+/*
+ * @routine 1A2D:02D StageStart1A2D
+ * @run 6B:802D
+ * WHAT IT DOES: StageStart026D's code in the program at 1A2D: its section order table at $9CBD, its rows 3 and 4 spawner at $8F5A.
+ * HOW: StageStartOrderAt (the body of 026D:02D) with those two. The music and plain ends after it are the bytes of StageStartMusic026D and StageStartPlain026D at the same addresses, which serve here.
+ * WAITS: where the routines it calls wait.
+ * Entry: nothing.
+ * Nothing the game does loads this program (codemap.unloaded_programs), so nothing is known to reach it.
+ */
+StageRegs StageStart1A2D(StageRegs r)
+{
+    return StageStartOrderAt(r, 0x9CBD, 0x8F5A);
+}
+
+void abi_StageStart1A2D(void)
+{
+    stage_regs_load_shim(StageStart1A2D(stage_regs_entry_shim()));
+}
+
+/*
+ * @routine 1B8D:02D StageStart1B8D
+ * @run 6B:802D
+ * WHAT IT DOES: StageStart026D's code in the program at 1B8D: its section order table at $9D09, its rows 3 and 4 spawner at $8F5A.
+ * HOW: StageStartOrderAt (the body of 026D:02D) with those two. The music and plain ends after it are the bytes of StageStartMusic026D and StageStartPlain026D at the same addresses, which serve here.
+ * WAITS: where the routines it calls wait.
+ * Entry: nothing.
+ * Nothing the game does loads this program (codemap.unloaded_programs), so nothing is known to reach it.
+ */
+StageRegs StageStart1B8D(StageRegs r)
+{
+    return StageStartOrderAt(r, 0x9D09, 0x8F5A);
+}
+
+void abi_StageStart1B8D(void)
+{
+    stage_regs_load_shim(StageStart1B8D(stage_regs_entry_shim()));
+}
+
+/*
+ * @routine 1CED:02D StageStart1CED
+ * @run 6B:802D
+ * WHAT IT DOES: StageStart026D's code in the program at 1CED: its section order table at $9C99, its rows 3 and 4 spawner at $8F5A.
+ * HOW: StageStartOrderAt (the body of 026D:02D) with those two. The music and plain ends after it are the bytes of StageStartMusic026D and StageStartPlain026D at the same addresses, which serve here.
+ * WAITS: where the routines it calls wait.
+ * Entry: nothing.
+ * Nothing the game does loads this program (codemap.unloaded_programs), so nothing is known to reach it.
+ */
+StageRegs StageStart1CED(StageRegs r)
+{
+    return StageStartOrderAt(r, 0x9C99, 0x8F5A);
+}
+
+void abi_StageStart1CED(void)
+{
+    stage_regs_load_shim(StageStart1CED(stage_regs_entry_shim()));
 }

@@ -7573,3 +7573,315 @@ StepStageSequence031E_at4:
     stz a:StageBlendOn+1
     jsr BlendStageStockRows031F
     jmp BlendStageScoreAddRows031F
+
+; @routine 031D:02D StageStart031D
+; @run 6B:802D
+; WHAT IT DOES: StageStart026D's code in the program at 031D: its section order table at $9E09, its rows 3 and 4 spawner at $8F4E.
+; HOW: StageStartOrderAt (the body of 026D:02D) with those two. The music and plain ends after it are the bytes of StageStartMusic026D and StageStartPlain026D at the same addresses, which serve here.
+; WAITS: where the routines it calls wait.
+; Entry: nothing.
+; Nothing the game does loads this program (codemap.unloaded_programs), so nothing is known to reach it.
+StartStageListsAt031D = $886C
+ExpandStageVramRunsAt031D = $883D
+InitStageAt031D = $88A2
+MapOverlayBanks5And6At031D = $8089
+SpawnStageObjectsRows01At031D = $8B09
+SpawnStageObjectsRows34At031D = $8F4E
+SetUpStageObjectsAt031D = $8A15
+ResetStageVariablesAt031D = $80B4
+StageStart031D:
+    jsr VecResetGameState
+    jsr StartStageListsAt031D
+    jsr ExpandStageVramRunsAt031D
+    jsr InitStageAt031D
+    jsr MapOverlayBanks5And6At031D
+    jsr PlayerProgramStart
+    jsr SpawnStageObjectsRows01At031D
+    jsr SpawnStageObjectsRows34At031D
+    jsr SetUpStageObjectsAt031D
+    stz z:zPaused
+    stz z:zFadeActive
+    inc z:zGameSubMode
+    ldy z:zField82
+    lda a:SectionOrder031D,y
+    sta z:zField86
+    jsr ResetStageVariablesAt031D
+    bbr0 zField8E,StageStartPlain026D
+    lda z:zStage
+    bmi StageStartMusic026D
+    cmp #$0C
+    beq StageStartMusic026D
+    jmp VecCdPlayAgain
+
+; @routine 043D:02D StageStart043D
+; @run 6B:802D
+; WHAT IT DOES: StageStart026D's code in the program at 043D: its section order table at $9ECD, its rows 3 and 4 spawner at $8F4E.
+; HOW: StageStartOrderAt (the body of 026D:02D) with those two. The music and plain ends after it are the bytes of StageStartMusic026D and StageStartPlain026D at the same addresses, which serve here.
+; WAITS: where the routines it calls wait.
+; Entry: nothing.
+; Nothing the game does loads this program (codemap.unloaded_programs), so nothing is known to reach it.
+StartStageListsAt043D = $886C
+ExpandStageVramRunsAt043D = $883D
+InitStageAt043D = $88A2
+MapOverlayBanks5And6At043D = $8089
+SpawnStageObjectsRows01At043D = $8B09
+SpawnStageObjectsRows34At043D = $8F4E
+SetUpStageObjectsAt043D = $8A15
+ResetStageVariablesAt043D = $80B4
+StageStart043D:
+    jsr VecResetGameState
+    jsr StartStageListsAt043D
+    jsr ExpandStageVramRunsAt043D
+    jsr InitStageAt043D
+    jsr MapOverlayBanks5And6At043D
+    jsr PlayerProgramStart
+    jsr SpawnStageObjectsRows01At043D
+    jsr SpawnStageObjectsRows34At043D
+    jsr SetUpStageObjectsAt043D
+    stz z:zPaused
+    stz z:zFadeActive
+    inc z:zGameSubMode
+    ldy z:zField82
+    lda a:SectionOrder043D,y
+    sta z:zField86
+    jsr ResetStageVariablesAt043D
+    bbr0 zField8E,StageStartPlain026D
+    lda z:zStage
+    bmi StageStartMusic026D
+    cmp #$0C
+    beq StageStartMusic026D
+    jmp VecCdPlayAgain
+
+; @routine 064D:02D StageStart064D
+; @run 6B:802D
+; WHAT IT DOES: StageStart026D's code in the program at 064D: its section order table at $9CF3, its rows 3 and 4 spawner at $8F5A.
+; HOW: StageStartOrderAt (the body of 026D:02D) with those two. The music and plain ends after it are the bytes of StageStartMusic026D and StageStartPlain026D at the same addresses, which serve here.
+; WAITS: where the routines it calls wait.
+; Entry: nothing.
+; Nothing the game does loads this program (codemap.unloaded_programs), so nothing is known to reach it.
+StartStageListsAt064D = $886C
+ExpandStageVramRunsAt064D = $883D
+InitStageAt064D = $88A2
+MapOverlayBanks5And6At064D = $8089
+SpawnStageObjectsRows01At064D = $8B09
+SpawnStageObjectsRows34At064D = $8F5A
+SetUpStageObjectsAt064D = $8A15
+ResetStageVariablesAt064D = $80B4
+StageStart064D:
+    jsr VecResetGameState
+    jsr StartStageListsAt064D
+    jsr ExpandStageVramRunsAt064D
+    jsr InitStageAt064D
+    jsr MapOverlayBanks5And6At064D
+    jsr PlayerProgramStart
+    jsr SpawnStageObjectsRows01At064D
+    jsr SpawnStageObjectsRows34At064D
+    jsr SetUpStageObjectsAt064D
+    stz z:zPaused
+    stz z:zFadeActive
+    inc z:zGameSubMode
+    ldy z:zField82
+    lda a:SectionOrder064D,y
+    sta z:zField86
+    jsr ResetStageVariablesAt064D
+    bbr0 zField8E,StageStartPlain026D
+    lda z:zStage
+    bmi StageStartMusic026D
+    cmp #$0C
+    beq StageStartMusic026D
+    jmp VecCdPlayAgain
+
+; @routine 10DD:02D StageStart10DD
+; @run 6B:802D
+; WHAT IT DOES: StageStart026D's code in the program at 10DD: its section order table at $9EC7, its rows 3 and 4 spawner at $8F4E.
+; HOW: StageStartOrderAt (the body of 026D:02D) with those two. The music and plain ends after it are the bytes of StageStartMusic026D and StageStartPlain026D at the same addresses, which serve here.
+; WAITS: where the routines it calls wait.
+; Entry: nothing.
+; Nothing the game does loads this program (codemap.unloaded_programs), so nothing is known to reach it.
+StartStageListsAt10DD = $886C
+ExpandStageVramRunsAt10DD = $883D
+InitStageAt10DD = $88A2
+MapOverlayBanks5And6At10DD = $8089
+SpawnStageObjectsRows01At10DD = $8B09
+SpawnStageObjectsRows34At10DD = $8F4E
+SetUpStageObjectsAt10DD = $8A15
+ResetStageVariablesAt10DD = $80B4
+StageStart10DD:
+    jsr VecResetGameState
+    jsr StartStageListsAt10DD
+    jsr ExpandStageVramRunsAt10DD
+    jsr InitStageAt10DD
+    jsr MapOverlayBanks5And6At10DD
+    jsr PlayerProgramStart
+    jsr SpawnStageObjectsRows01At10DD
+    jsr SpawnStageObjectsRows34At10DD
+    jsr SetUpStageObjectsAt10DD
+    stz z:zPaused
+    stz z:zFadeActive
+    inc z:zGameSubMode
+    ldy z:zField82
+    lda a:SectionOrder10DD,y
+    sta z:zField86
+    jsr ResetStageVariablesAt10DD
+    bbr0 zField8E,StageStartPlain026D
+    lda z:zStage
+    bmi StageStartMusic026D
+    cmp #$0C
+    beq StageStartMusic026D
+    jmp VecCdPlayAgain
+
+; @routine 122D:02D StageStart122D
+; @run 6B:802D
+; WHAT IT DOES: StageStart026D's code in the program at 122D: its section order table at $9CC7, its rows 3 and 4 spawner at $8F5A.
+; HOW: StageStartOrderAt (the body of 026D:02D) with those two. The music and plain ends after it are the bytes of StageStartMusic026D and StageStartPlain026D at the same addresses, which serve here.
+; WAITS: where the routines it calls wait.
+; Entry: nothing.
+; Nothing the game does loads this program (codemap.unloaded_programs), so nothing is known to reach it.
+StartStageListsAt122D = $886C
+ExpandStageVramRunsAt122D = $883D
+InitStageAt122D = $88A2
+MapOverlayBanks5And6At122D = $8089
+SpawnStageObjectsRows01At122D = $8B09
+SpawnStageObjectsRows34At122D = $8F5A
+SetUpStageObjectsAt122D = $8A15
+ResetStageVariablesAt122D = $80B4
+StageStart122D:
+    jsr VecResetGameState
+    jsr StartStageListsAt122D
+    jsr ExpandStageVramRunsAt122D
+    jsr InitStageAt122D
+    jsr MapOverlayBanks5And6At122D
+    jsr PlayerProgramStart
+    jsr SpawnStageObjectsRows01At122D
+    jsr SpawnStageObjectsRows34At122D
+    jsr SetUpStageObjectsAt122D
+    stz z:zPaused
+    stz z:zFadeActive
+    inc z:zGameSubMode
+    ldy z:zField82
+    lda a:SectionOrder122D,y
+    sta z:zField86
+    jsr ResetStageVariablesAt122D
+    bbr0 zField8E,StageStartPlain026D
+    lda z:zStage
+    bmi StageStartMusic026D
+    cmp #$0C
+    beq StageStartMusic026D
+    jmp VecCdPlayAgain
+
+; @routine 1A2D:02D StageStart1A2D
+; @run 6B:802D
+; WHAT IT DOES: StageStart026D's code in the program at 1A2D: its section order table at $9CBD, its rows 3 and 4 spawner at $8F5A.
+; HOW: StageStartOrderAt (the body of 026D:02D) with those two. The music and plain ends after it are the bytes of StageStartMusic026D and StageStartPlain026D at the same addresses, which serve here.
+; WAITS: where the routines it calls wait.
+; Entry: nothing.
+; Nothing the game does loads this program (codemap.unloaded_programs), so nothing is known to reach it.
+StartStageListsAt1A2D = $886C
+ExpandStageVramRunsAt1A2D = $883D
+InitStageAt1A2D = $88A2
+MapOverlayBanks5And6At1A2D = $8089
+SpawnStageObjectsRows01At1A2D = $8B09
+SpawnStageObjectsRows34At1A2D = $8F5A
+SetUpStageObjectsAt1A2D = $8A15
+ResetStageVariablesAt1A2D = $80B4
+StageStart1A2D:
+    jsr VecResetGameState
+    jsr StartStageListsAt1A2D
+    jsr ExpandStageVramRunsAt1A2D
+    jsr InitStageAt1A2D
+    jsr MapOverlayBanks5And6At1A2D
+    jsr PlayerProgramStart
+    jsr SpawnStageObjectsRows01At1A2D
+    jsr SpawnStageObjectsRows34At1A2D
+    jsr SetUpStageObjectsAt1A2D
+    stz z:zPaused
+    stz z:zFadeActive
+    inc z:zGameSubMode
+    ldy z:zField82
+    lda a:SectionOrder1A2D,y
+    sta z:zField86
+    jsr ResetStageVariablesAt1A2D
+    bbr0 zField8E,StageStartPlain026D
+    lda z:zStage
+    bmi StageStartMusic026D
+    cmp #$0C
+    beq StageStartMusic026D
+    jmp VecCdPlayAgain
+
+; @routine 1B8D:02D StageStart1B8D
+; @run 6B:802D
+; WHAT IT DOES: StageStart026D's code in the program at 1B8D: its section order table at $9D09, its rows 3 and 4 spawner at $8F5A.
+; HOW: StageStartOrderAt (the body of 026D:02D) with those two. The music and plain ends after it are the bytes of StageStartMusic026D and StageStartPlain026D at the same addresses, which serve here.
+; WAITS: where the routines it calls wait.
+; Entry: nothing.
+; Nothing the game does loads this program (codemap.unloaded_programs), so nothing is known to reach it.
+StartStageListsAt1B8D = $886C
+ExpandStageVramRunsAt1B8D = $883D
+InitStageAt1B8D = $88A2
+MapOverlayBanks5And6At1B8D = $8089
+SpawnStageObjectsRows01At1B8D = $8B09
+SpawnStageObjectsRows34At1B8D = $8F5A
+SetUpStageObjectsAt1B8D = $8A15
+ResetStageVariablesAt1B8D = $80B4
+StageStart1B8D:
+    jsr VecResetGameState
+    jsr StartStageListsAt1B8D
+    jsr ExpandStageVramRunsAt1B8D
+    jsr InitStageAt1B8D
+    jsr MapOverlayBanks5And6At1B8D
+    jsr PlayerProgramStart
+    jsr SpawnStageObjectsRows01At1B8D
+    jsr SpawnStageObjectsRows34At1B8D
+    jsr SetUpStageObjectsAt1B8D
+    stz z:zPaused
+    stz z:zFadeActive
+    inc z:zGameSubMode
+    ldy z:zField82
+    lda a:SectionOrder1B8D,y
+    sta z:zField86
+    jsr ResetStageVariablesAt1B8D
+    bbr0 zField8E,StageStartPlain026D
+    lda z:zStage
+    bmi StageStartMusic026D
+    cmp #$0C
+    beq StageStartMusic026D
+    jmp VecCdPlayAgain
+
+; @routine 1CED:02D StageStart1CED
+; @run 6B:802D
+; WHAT IT DOES: StageStart026D's code in the program at 1CED: its section order table at $9C99, its rows 3 and 4 spawner at $8F5A.
+; HOW: StageStartOrderAt (the body of 026D:02D) with those two. The music and plain ends after it are the bytes of StageStartMusic026D and StageStartPlain026D at the same addresses, which serve here.
+; WAITS: where the routines it calls wait.
+; Entry: nothing.
+; Nothing the game does loads this program (codemap.unloaded_programs), so nothing is known to reach it.
+StartStageListsAt1CED = $886C
+ExpandStageVramRunsAt1CED = $883D
+InitStageAt1CED = $88A2
+MapOverlayBanks5And6At1CED = $8089
+SpawnStageObjectsRows01At1CED = $8B09
+SpawnStageObjectsRows34At1CED = $8F5A
+SetUpStageObjectsAt1CED = $8A15
+ResetStageVariablesAt1CED = $80B4
+StageStart1CED:
+    jsr VecResetGameState
+    jsr StartStageListsAt1CED
+    jsr ExpandStageVramRunsAt1CED
+    jsr InitStageAt1CED
+    jsr MapOverlayBanks5And6At1CED
+    jsr PlayerProgramStart
+    jsr SpawnStageObjectsRows01At1CED
+    jsr SpawnStageObjectsRows34At1CED
+    jsr SetUpStageObjectsAt1CED
+    stz z:zPaused
+    stz z:zFadeActive
+    inc z:zGameSubMode
+    ldy z:zField82
+    lda a:SectionOrder1CED,y
+    sta z:zField86
+    jsr ResetStageVariablesAt1CED
+    bbr0 zField8E,StageStartPlain026D
+    lda z:zStage
+    bmi StageStartMusic026D
+    cmp #$0C
+    beq StageStartMusic026D
+    jmp VecCdPlayAgain

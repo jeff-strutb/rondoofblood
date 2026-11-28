@@ -1357,9 +1357,11 @@ def progress(disc, mems, maps, cps):
             built[d] = compiles[path]
     names_ = unnamed()
     code = set()
+    runs_of = {}                            # reached instruction start -> a run address it is reached at
     for m in maps.values():
         for d, runs in m.kstarts.items():
             code.update(range(d, d + disc.decode(d, next(iter(runs)))[0]))
+            runs_of.setdefault(d, min(runs))
     done1, done2 = set(), set()
     for d, n in pieces.items():
         # a routine filed on a byte copy counts on its source, unless it runs elsewhere and its C depends on where
@@ -1462,6 +1464,7 @@ def progress(disc, mems, maps, cps):
             owner[x] = d
     pname = {p["disc"]: p["name"] for p in filed_}
     boxes = collections.Counter()
+    loose = []                              # reached code in no routine body and no filed routine: stretches
     for x in srt:
         if x in canon:
             continue
@@ -1473,6 +1476,12 @@ def progress(disc, mems, maps, cps):
         o = owner.get(x)
         st_ = ("M2" if x in done2 else "M1" if x in done1 else "filed" if o in pieces else "to do")
         boxes[(area, o, st_)] += 1
+        if o is None and st_ == "to do":
+            if loose and loose[-1][1] + loose[-1][2] == x:
+                loose[-1][2] += 1
+            else:
+                loose.append([area, x, 1])
+    progress.loose = [(a, d, runs_of.get(d), n) for a, d, n in loose]
     routines = [(area, o, pname.get(o, ""), runs_at.get(o), st_, n) for (area, o, st_), n in boxes.items()]
     return {n: tuple(v) for n, v in out.items() if v[0]}, [n for n in order if out[n][0]], routines
 
@@ -1721,6 +1730,16 @@ def main():
             r = rows[n]
             print(f"  {n:24} {r[0]:8,} B  M1 {100 * r[1] / r[0]:5.1f}%  M2 {100 * r[2] / r[0]:5.1f}%")
         print(f"  {'whole game':24} {total[0]:8,} B  M1 {100 * total[1] / total[0]:5.1f}%  M2 {100 * total[2] / total[0]:5.1f}%")
+    if "--progress" in sys.argv[1:] and "--todo" in sys.argv[1:]:
+        os.makedirs(OUT, exist_ok=True)
+        path = os.path.join(OUT, "loose.csv")
+        with open(path, "w", newline="") as fh:
+            w = csv.writer(fh)
+            w.writerow(["area", "place", "run", "bytes"])
+            for a, d, r, n in progress.loose:
+                w.writerow([a, f"{d // SECTOR:04X}:{d % SECTOR:03X}", "" if r is None else f"{r:04X}", n])
+        print(f"loose code (reached, in no routine body and no filed routine): {len(progress.loose)} stretches, "
+              f"{sum(n for *_, n in progress.loose):,} B: {path}")
     if "--todo" in sys.argv[1:]:
         rows = todo(disc, mems, maps)
         os.makedirs(OUT, exist_ok=True)

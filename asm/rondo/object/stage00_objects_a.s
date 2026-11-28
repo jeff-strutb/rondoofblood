@@ -3,7 +3,7 @@
 ; WHAT IT DOES: Goes to the state's handler.
 ; HOW: A table of handlers at $99CD.
 ; WAITS: no.
-; Entry: X object. Exit: as the last instruction, call or jump left them.
+; Entry: X the object. Exit: as the handler leaves them.
 StageGateByStateHandlers = $99CD ; a handler per state
 StageGateByState:
     lda a:OBJ_STATE,x
@@ -37,7 +37,7 @@ ByState025AAEFC:
 ; WHAT IT DOES: Pieces flying in to their places with the fade held: after the flight, number 4 starts script $82, then $81..$83 in turn by state, and the last wait sets sub-step 3 and zField8C $83.
 ; HOW: Tables by the argument; the holds drop out of this routine ($B441, $B446) until their counts end.
 ; WAITS: no.
-; Entry: X object. Exit: as the last instruction, call or jump left them.
+; Entry: X the object. Exit: no caller reads a register (it ends an object's handler).
 FlyInX = $B44E ; X low by argument
 FlyInY = $B453 ; Y low by argument
 FlyInXHi = $B458 ; X high by argument
@@ -154,7 +154,8 @@ FlyInAndAnnounce025B_at7:
 ; WHAT IT DOES: As HoldByWorkD025B on OBJ_PIECE_PLACE.
 ; HOW: A DEC, then a branch into HoldByWorkD025B's test.
 ; WAITS: no.
-; Entry: X object. Exit: as the last instruction, call or jump left them.
+; Entry: X the object. Exit: true when it dropped its caller's return (A then the second byte pulled, in the wrapper); false,
+; Z set, once the count ends.
 HoldByWorkE025B:
     dec a:OBJ_PIECE_PLACE,x
     bra HoldByWorkD025B_at0
@@ -164,7 +165,8 @@ HoldByWorkE025B:
 ; WHAT IT DOES: Counts the object's hold down; while it lasts the caller is not returned to: the return goes to the caller's caller.
 ; HOW: DEC OBJ_PIECE_NEXT; not zero, two PLA before the RTS.
 ; WAITS: no.
-; Entry: X object. Exit: as the last instruction, call or jump left them.
+; Entry: X the object. Exit: true when it dropped its caller's return (A then the second byte pulled, in the wrapper); false,
+; Z set, once the count ends.
 HoldByWorkD025B:
     dec a:OBJ_PIECE_NEXT,x
 HoldByWorkD025B_at0:

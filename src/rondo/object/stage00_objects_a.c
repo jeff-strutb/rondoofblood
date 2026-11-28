@@ -5,22 +5,32 @@
 #include "stage00_objects_a.h"
 #include "calls_b.h"
 
-void HoldByWorkD025B(uint8_t slot);
-void HoldByWorkE025B(uint8_t slot);
+enum {
+    STAGE_GATE_HANDLERS = 0x99CD, STAGE_GATE_NOTHING = 0x99EA,    /* a handler per state; the RTS ending StageGateShow */
+    FLY_IN_X = 0xB44E, FLY_IN_Y = 0xB453, FLY_IN_X_HI = 0xB458, FLY_IN_Y_HI = 0xB45D,
+    FLY_IN_VX = 0xB462, FLY_IN_VY = 0xB467, FLY_IN_FRAMES = 0xB46C,
+    FLY_IN_PLACE = 0, FLY_FLYING, FLY_WAIT, FLY_SECOND_SCRIPT, FLY_THIRD_SCRIPT,
+    FLY_IN_FIRST_FRAME = 0x1E, FLY_ANNOUNCER = 0x04, PAD_RUN = 0x08, FADE_CD = 0x0C
+};
 
-static void fade_cd(void)
+bool HoldByWorkD025B(uint8_t slot);
+bool HoldByWorkE025B(uint8_t slot);
+
+/* PLA, PLA: the caller's return address is taken off the stack, so the RTS goes back to the caller's caller. */
+static void drop_return(void)
 {
-    cd_fade_exit_shim(vec_cd_fade(cpu.a));
+    (void)pull8();
+    (void)pull8();
 }
 
-/* PHX, LDA script, LDX #5, StartScriptSlotKind2, PLX. */
-static void script_in_slot5(uint8_t script, uint16_t ret)
+/* A script in slot 5 with the object's slot kept on the stack. */
+static void script_in_slot5(uint8_t (*start)(uint8_t, uint8_t), uint8_t slot, uint8_t script, uint16_t ret)
 {
-    phx();
-    lda(script);
-    ldx(0x05);
-    JSR(ret, script_slot_exit_shim(StartScriptSlotKind2(cpu.a, cpu.x)));
-    plx();
+    push8(slot);
+    jsr_push(ret);
+    (void)start(script, 0x05);
+    jsr_pop();
+    (void)pull8();
 }
 
 /*
@@ -29,24 +39,28 @@ static void script_in_slot5(uint8_t script, uint16_t ret)
  * WHAT IT DOES: Goes to the state's handler.
  * HOW: A table of handlers at $99CD.
  * WAITS: no.
- * Entry: X object. Exit: as the last instruction, call or jump left them.
+ * Entry: X the object. Exit: as the handler leaves them.
  */
 void StageGateByState(uint8_t slot)
 {
-    uint8_t lo, hi;
+    uint8_t state, offset, lo, hi;
+    uint16_t handler;
 
-    lda(RD8(OBJ->state[slot]));
-    asl_a();
-    tay();
-    lo = rd8((uint16_t)(0x99CD + cpu.y));
-    lda(lo);
-    WR8(ZP->temp00, cpu.a);
-    hi = rd8((uint16_t)(0x99CE + cpu.y));
-    lda(hi);
-    WR8(ZP->temp01, cpu.a);
-    /* the handler at $99EA is the RTS ending StageGateShow */
-    if ((lo | (hi << 8)) != 0x99EA) {
-        run_routine((uint16_t)(lo | (hi << 8)));
+    state = RD8(OBJ->state[slot]);
+    offset = (uint8_t)(state << 1);
+    lo = rd8((uint16_t)(STAGE_GATE_HANDLERS + offset));
+    WR8(ZP->temp00, lo);
+    hi = rd8((uint16_t)(STAGE_GATE_HANDLERS + 1 + offset));
+    WR8(ZP->temp01, hi);
+    handler = (uint16_t)(lo | (hi << 8));
+    if (handler != STAGE_GATE_NOTHING) {
+        /* the handler is entered with X the object, Y the doubled state, A the address's high byte */
+        cpu.x = slot;
+        cpu.y = offset;
+        cpu.a = hi;
+        abi_nz(hi);
+        abi_flag(P_C, (state & 0x80) != 0);
+        run_routine(handler);
     }
 }
 
@@ -79,128 +93,92 @@ void abi_ByState025AAEFC(void)
  * WHAT IT DOES: Pieces flying in to their places with the fade held: after the flight, number 4 starts script $82, then $81..$83 in turn by state, and the last wait sets sub-step 3 and zField8C $83.
  * HOW: Tables by the argument; the holds drop out of this routine ($B441, $B446) until their counts end.
  * WAITS: no.
- * Entry: X object. Exit: as the last instruction, call or jump left them.
+ * Entry: X the object. Exit: no caller reads a register (it ends an object's handler).
  */
 void FlyInAndAnnounce025B(uint8_t slot)
 {
-    (void)slot;
+    uint8_t state, arg;
+    bool carry;
+    uint8_t nz;
+
+    cpu.x = slot;                                       /* the resident routine takes the object in X */
     call_routine(0xB372, 0xAF22);
-    lda(0x01);
-    WR8(ZP->fade_active, cpu.a);
-    lda(RD8(OBJ->state[cpu.x]));
-    if (EQ) {
-        JSR(0xB37E, k_load_record());
-        ldy(RD8(OBJ->start_arg[cpu.x]));
-        tya();
-        clc();
-        adc_a(0x1E);
-        WR8(OBJ->frame[cpu.x], cpu.a);
-        lda(rd8((uint16_t)(0xB44E + cpu.y)));
-        WR8(OBJ->x_lo[cpu.x], cpu.a);
-        lda(rd8((uint16_t)(0xB458 + cpu.y)));
-        WR8(OBJ->x_hi[cpu.x], cpu.a);
-        lda(rd8((uint16_t)(0xB453 + cpu.y)));
-        WR8(OBJ->y_lo[cpu.x], cpu.a);
-        lda(rd8((uint16_t)(0xB45D + cpu.y)));
-        WR8(OBJ->y_hi[cpu.x], cpu.a);
-        lda(rd8((uint16_t)(0xB462 + cpu.y)));
-        WR8(OBJ->vx_hi[cpu.x], cpu.a);
-        lda(rd8((uint16_t)(0xB467 + cpu.y)));
-        WR8(OBJ->vy_hi[cpu.x], cpu.a);
-        lda(rd8((uint16_t)(0xB46C + cpu.y)));
-        WR8(OBJ->work_d[cpu.x], cpu.a);
+    slot = cpu.x;
+    WR8(ZP->fade_active, 0x01);
+    state = RD8(OBJ->state[slot]);
+    if (state == FLY_IN_PLACE) {
+        jsr_push(0xB37E);
+        (void)LoadObjectRecord(slot, &nz, &carry);
+        jsr_pop();
+        arg = RD8(OBJ->start_arg[slot]);
+        WR8(OBJ->frame[slot], (uint8_t)(arg + FLY_IN_FIRST_FRAME));
+        WR8(OBJ->x_lo[slot], rd8((uint16_t)(FLY_IN_X + arg)));
+        WR8(OBJ->x_hi[slot], rd8((uint16_t)(FLY_IN_X_HI + arg)));
+        WR8(OBJ->y_lo[slot], rd8((uint16_t)(FLY_IN_Y + arg)));
+        WR8(OBJ->y_hi[slot], rd8((uint16_t)(FLY_IN_Y_HI + arg)));
+        WR8(OBJ->vx_hi[slot], rd8((uint16_t)(FLY_IN_VX + arg)));
+        WR8(OBJ->vy_hi[slot], rd8((uint16_t)(FLY_IN_VY + arg)));
+        WR8(OBJ->work_d[slot], rd8((uint16_t)(FLY_IN_FRAMES + arg)));
         return;
     }
-    dec_a();
-    if (EQ) {
-        JSR(0xB3B9, k_move());
-        abi_nz(DEC8(OBJ->work_d[cpu.x]));
-        if (NE) {
+    if (state == FLY_FLYING) {
+        jsr_push(0xB3B9);
+        (void)ApplyVelocity(slot);
+        jsr_pop();
+        if (DEC8(OBJ->work_d[slot]) != 0) {
             return;
         }
-        lda(RD8(OBJ->start_arg[cpu.x]));
-        cmp(cpu.a, 0x04);
-        if (EQ) {
-            phx();
-            ldx(0x05);
-            lda(0x82);
-            JSR(0xB3CD, k_script1());
-            plx();
+        if (RD8(OBJ->start_arg[slot]) == FLY_ANNOUNCER) {
+            script_in_slot5(StartScriptSlotKind1, slot, 0x82, 0xB3CD);
         }
-        abi_nz(INC8(OBJ->state[cpu.x]));
-        lda(0x05);
-        WR8(OBJ->work_e[cpu.x], cpu.a);
+        INC8(OBJ->state[slot]);
+        WR8(OBJ->work_e[slot], 0x05);
         return;
     }
-    dec_a();
-    if (EQ) {
-        lda(RD8(OBJ->start_arg[cpu.x]));
-        cmp(cpu.a, 0x04);
-        if (NE) {
+    if (state == FLY_WAIT) {
+        if (RD8(OBJ->start_arg[slot]) != FLY_ANNOUNCER) {
             return;
         }
-        lda(rd8(BiosJoyTrigger));
-        and_a(0x08);
-        if (EQ) {
+        if ((rd8(BiosJoyTrigger) & PAD_RUN) == 0) {
             jsr_push(0xB3EB);
-            HoldByWorkD025B(cpu.x);
-        if (NE) {
-                return;
+            if (HoldByWorkD025B(slot)) {
+                return;                                 /* it pulled that return */
             }
             jsr_pop();
             jsr_push(0xB3EE);
-            HoldByWorkE025B(cpu.x);
-        if (NE) {
+            if (HoldByWorkE025B(slot)) {
                 return;
             }
             jsr_pop();
         }
-        lda(0x0C);
-        JSR(0xB3F3, fade_cd());
-        script_in_slot5(0x81, 0xB3FB);
-        lda(0x50);
-        WR8(OBJ->work_d[cpu.x], cpu.a);
-        abi_nz(INC8(OBJ->state[cpu.x]));
+        jsr_push(0xB3F3);
+        (void)vec_cd_fade(FADE_CD);
+        jsr_pop();
+        script_in_slot5(StartScriptSlotKind2, slot, 0x81, 0xB3FB);
+        WR8(OBJ->work_d[slot], 0x50);
+        INC8(OBJ->state[slot]);
         return;
     }
-    dec_a();
-    if (EQ) {
-        jsr_push(0xB40B);
-        HoldByWorkD025B(cpu.x);
-        if (NE) {
+    if (state == FLY_SECOND_SCRIPT || state == FLY_THIRD_SCRIPT) {
+        bool second = state == FLY_SECOND_SCRIPT;
+
+        jsr_push(second ? 0xB40B : 0xB423);
+        if (HoldByWorkD025B(slot)) {
             return;
         }
         jsr_pop();
-        script_in_slot5(0x82, 0xB413);
-        abi_nz(INC8(OBJ->state[cpu.x]));
-        lda(0x80);
-        WR8(OBJ->work_d[cpu.x], cpu.a);
-        return;
-    }
-    dec_a();
-    if (EQ) {
-        jsr_push(0xB423);
-        HoldByWorkD025B(cpu.x);
-        if (NE) {
-            return;
-        }
-        jsr_pop();
-        script_in_slot5(0x83, 0xB42B);
-        abi_nz(INC8(OBJ->state[cpu.x]));
-        lda(0x80);
-        WR8(OBJ->work_d[cpu.x], cpu.a);
+        script_in_slot5(StartScriptSlotKind2, slot, second ? 0x82 : 0x83, second ? 0xB413 : 0xB42B);
+        INC8(OBJ->state[slot]);
+        WR8(OBJ->work_d[slot], 0x80);
         return;
     }
     jsr_push(0xB438);
-    HoldByWorkD025B(cpu.x);
-        if (NE) {
+    if (HoldByWorkD025B(slot)) {
         return;
     }
     jsr_pop();
-    lda(0x03);
-    WR8(ZP->sub_step, cpu.a);
-    lda(0x83);
-    WR8(ZP->field8c, cpu.a);
+    WR8(ZP->sub_step, 0x03);
+    WR8(ZP->field8c, 0x83);
 }
 
 void abi_FlyInAndAnnounce025B(void)
@@ -214,23 +192,27 @@ void abi_FlyInAndAnnounce025B(void)
  * WHAT IT DOES: As HoldByWorkD025B on OBJ_PIECE_PLACE.
  * HOW: A DEC, then a branch into HoldByWorkD025B's test.
  * WAITS: no.
- * Entry: X object. Exit: as the last instruction, call or jump left them.
+ * Entry: X the object. Exit: true when it dropped its caller's return (A then the second byte pulled, in the wrapper); false,
+ * Z set, once the count ends.
  */
-void HoldByWorkE025B(uint8_t slot)
+bool HoldByWorkE025B(uint8_t slot)
 {
-    uint8_t left = DEC8(OBJ->work_e[slot]);
-
-    abi_nz(left);
-    if (left != 0) {
-        (void)pull8();
-        cpu.a = pull8();
-        abi_nz(cpu.a);
+    if (DEC8(OBJ->work_e[slot]) == 0) {
+        return false;
     }
+    drop_return();
+    return true;
 }
 
 void abi_HoldByWorkE025B(void)
 {
-    HoldByWorkE025B(cpu.x);
+    if (DEC8(OBJ->work_e[cpu.x]) != 0) {
+        (void)pull8();
+        cpu.a = pull8();
+        abi_nz(cpu.a);
+    } else {
+        abi_nz(0);
+    }
 }
 
 /*
@@ -239,23 +221,27 @@ void abi_HoldByWorkE025B(void)
  * WHAT IT DOES: Counts the object's hold down; while it lasts the caller is not returned to: the return goes to the caller's caller.
  * HOW: DEC OBJ_PIECE_NEXT; not zero, two PLA before the RTS.
  * WAITS: no.
- * Entry: X object. Exit: as the last instruction, call or jump left them.
+ * Entry: X the object. Exit: true when it dropped its caller's return (A then the second byte pulled, in the wrapper); false,
+ * Z set, once the count ends.
  */
-void HoldByWorkD025B(uint8_t slot)
+bool HoldByWorkD025B(uint8_t slot)
 {
-    uint8_t left = DEC8(OBJ->work_d[slot]);
-
-    abi_nz(left);
-    if (left != 0) {
-        (void)pull8();
-        cpu.a = pull8();
-        abi_nz(cpu.a);
+    if (DEC8(OBJ->work_d[slot]) == 0) {
+        return false;
     }
+    drop_return();
+    return true;
 }
 
 void abi_HoldByWorkD025B(void)
 {
-    HoldByWorkD025B(cpu.x);
+    if (DEC8(OBJ->work_d[cpu.x]) != 0) {
+        (void)pull8();
+        cpu.a = pull8();
+        abi_nz(cpu.a);
+    } else {
+        abi_nz(0);
+    }
 }
 
 /*
@@ -268,7 +254,7 @@ void abi_HoldByWorkD025B(void)
  */
 void SoundWhenHurtThenByStateBADE(uint8_t slot)
 {
-    (void)slot;
+    cpu.x = slot;                                       /* the resident routine takes the object in X */
     call_routine(0xBACC, 0xBAEA);
     jump_by_state(cpu.x, 0xBADE);
 }
@@ -288,7 +274,7 @@ void abi_SoundWhenHurtThenByStateBADE(void)
  */
 void ScriptByWaveThenByStateBECE(uint8_t slot)
 {
-    (void)slot;
+    cpu.x = slot;                                       /* the resident routine takes the object in X */
     call_routine(0xBEBC, 0xBED6);
     jump_by_state(cpu.x, 0xBECE);
 }

@@ -5,7 +5,7 @@
  * the pad's bytes kept from $A000 under bank $40) and its own frame by zGameSubMode. Routines whose bytes are those of
  * the 152D build, or of filed code, and run the same at this address are not filed again; their C serves here: $802D
  * MapOverlayBanks5And6, $8044 MapOverlayBank7, $81D3, $825E, $825F and $95FB (an RTS,
- * StageSubStepNone152D), $87B7 StageFadeTakeStock152D, $87CE StageFadeWaitLast152D, $87D8 StageWaitTimerStep, $8FA1
+ * StageSubStepNone152D), $87B7 StageStockCheck152D, $87CE StageWaitThenStepTwo152D, $87D8 StageWaitTimerStep, $8FA1
  * StageOpeningWriteRow152D, $9128 TallyNext152D, $9405 StageSplitTens152D, $9425 AndVramData, $9434 OrVramData.
  * Four byte copies of 152D routines are filed here as well, at this origin, their C the 152D routine's: $81AD
  * StageModeEventsStep3CD, $934B TallyWait3CD, $9638 HitKindSpawn3CD and $967A HitKindState3CD (the end of the file).
@@ -437,7 +437,7 @@ void abi_StageEntryF3CD(void)
  * these bytes.
  *
  * WHAT IT DOES: The stage's frame: runs the handler of the sub-mode zGameSubMode holds, from the table of seven at
- * $801F (0 the start, 1 play, 2 the player's death, 3 the stage cleared, 4 the fade out, 5 the opening, 6 the tally).
+ * $801F (0 the start, 1 play, 2 the player's death, 3 the stage cleared, 4 the death, 5 the opening, 6 the tally).
  * HOW: The sub-mode doubled indexes the table, whose word is jumped through.
  * WAITS: as the handler.
  * Entry: nothing. Exit: as the handler leaves them; it is entered with A and X twice the sub-mode, N and Z from it,
@@ -463,7 +463,7 @@ StageRegs StageSubModeStep3CD(StageRegs r)
     case 0x83FB:
         return StageSubModeCleared3CD(r);
     case 0x874B:
-        return StageSubModeFade3CD(r);
+        return StageDeathByStep3CD(r);
     case 0x87FB:
         return StageSubModeOpening3CD(r);
     case 0x90FD:
@@ -2818,7 +2818,7 @@ static StageRegs StageWaitTimerStep3CD(StageRegs r)
 }
 
 /*
- * @routine 03CD:74B StageSubModeFade3CD
+ * @routine 03CD:74B StageDeathByStep3CD
  * @run 6B:874B
  * @stop 8779
  * @unreachable 6B:874B-6B:8778 no read the game makes loads sectors 03CD to 03D0 or their six copies, so these
@@ -2830,7 +2830,7 @@ static StageRegs StageWaitTimerStep3CD(StageRegs r)
  * poke of work RAM can load the sectors, and a unit call at $874B runs whatever overlay another scene left there, not
  * these bytes.
  *
- * WHAT IT DOES: Sub-mode 4, the fade out: the events step and the display; unless the fade is at its step 3, the
+ * WHAT IT DOES: Sub-mode 4, the death: the events step and the display; unless the death is at its step 3, the
  * overlay's piece at $A08D for the raster effects $0C and $0D, the overlays' frame on every fourth frame, and
  * TimeSlowMode cleared; then the step at zField80 from the seven at $8779, under banks 5 and 6.
  * HOW: StageModeEventsStep152D, StageHudStep3CD; compares; StageFrameA08D3CD; TST of zFrameTick;
@@ -2838,12 +2838,12 @@ static StageRegs StageWaitTimerStep3CD(StageRegs r)
  * WAITS: as the step.
  * Entry: nothing. Exit: as the step leaves them.
  */
-StageRegs StageSubModeFade3CD(StageRegs r)
+StageRegs StageDeathByStep3CD(StageRegs r)
 {
     static const StepEntry steps[] = {
-        { 0x8787, StageFadeStart3CD }, { 0x8790, StageFadeWait3CD }, { 0x87A8, StageFadeStopCd3CD },
-        { 0x87D8, StageWaitTimerStep3CD }, { 0x87E0, StageFadeRestart3CD }, { 0x87B7, StageFadeTakeStock152D },
-        { 0x87CE, StageFadeWaitLast152D }
+        { 0x8787, StageDeathLeapStart3CD }, { 0x8790, StageDeathFall3CD }, { 0x87A8, StagePauseCdThenStock3CD },
+        { 0x87D8, StageWaitTimerStep3CD }, { 0x87E0, EnterStageState3CD }, { 0x87B7, StageStockCheck152D },
+        { 0x87CE, StageWaitThenStepTwo152D }
     };
 
     CALL(0x874E, StageModeEventsStep152D(r));
@@ -2869,13 +2869,13 @@ StageRegs StageSubModeFade3CD(StageRegs r)
     return step_by_table(r, RD8(ZP->field80), 0x8779, steps, 7);
 }
 
-void abi_StageSubModeFade3CD(void)
+void abi_StageDeathByStep3CD(void)
 {
-    regs_exit_shim(StageSubModeFade3CD(regs_entry_shim()));
+    regs_exit_shim(StageDeathByStep3CD(regs_entry_shim()));
 }
 
 /*
- * @routine 03CD:787 StageFadeStart3CD
+ * @routine 03CD:787 StageDeathLeapStart3CD
  * @run 6B:8787
  * @unreachable 6B:8787-6B:878F no read the game makes loads sectors 03CD to 03D0 or their six copies, so these
  * bytes are never in memory (the copies are at 134D, 14DD, 154D, 15BD, 162D and 177D). Read in full: the 95 scene
@@ -2886,18 +2886,18 @@ void abi_StageSubModeFade3CD(void)
  * poke of work RAM can load the sectors, and a unit call at $8787 runs whatever overlay another scene left there, not
  * these bytes.
  *
- * WHAT IT DOES: The fade's first step: the overlay at $A000's pieces at $A00C and $A012, and the step counted.
+ * WHAT IT DOES: The death's first step: the overlay at $A000's pieces at $A00C and $A012, and the step counted.
  * HOW: Two calls and an increment of zField80.
  * WAITS: no.
  * Entry: nothing. Exit: N and Z from the increment; A, X, Y, C and V as $A012 left them.
  */
-StageRegs StageFadeStart3CD(StageRegs r)
+StageRegs StageDeathLeapStart3CD(StageRegs r)
 {
-    return StageFadeStart3CDAt(r, 0x8787);
+    return StageDeathLeapStart3CDAt(r, 0x8787);
 }
 
-/* StageFadeStart3CD's body, for its copies at other addresses. */
-StageRegs StageFadeStart3CDAt(StageRegs r, uint16_t at)
+/* StageDeathLeapStart3CD's body, for its copies at other addresses. */
+StageRegs StageDeathLeapStart3CDAt(StageRegs r, uint16_t at)
 {
     r = resident_call(r, (uint16_t)(at + 3), 0xA00C);
     r = resident_call(r, (uint16_t)(at + 6), 0xA012);
@@ -2905,13 +2905,13 @@ StageRegs StageFadeStart3CDAt(StageRegs r, uint16_t at)
     return r;
 }
 
-void abi_StageFadeStart3CD(void)
+void abi_StageDeathLeapStart3CD(void)
 {
-    regs_exit_shim(StageFadeStart3CD(regs_entry_shim()));
+    regs_exit_shim(StageDeathLeapStart3CD(regs_entry_shim()));
 }
 
 /*
- * @routine 03CD:790 StageFadeWait3CD
+ * @routine 03CD:790 StageDeathFall3CD
  * @run 6B:8790
  * @unreachable 6B:8790-6B:87A7 no read the game makes loads sectors 03CD to 03D0 or their six copies, so these
  * bytes are never in memory (the copies are at 134D, 14DD, 154D, 15BD, 162D and 177D). Read in full: the 95 scene
@@ -2922,13 +2922,13 @@ void abi_StageFadeStart3CD(void)
  * poke of work RAM can load the sectors, and a unit call at $8790 runs whatever overlay another scene left there, not
  * these bytes.
  *
- * WHAT IT DOES: The fade's second step: the overlay at $A000's piece at $A00F, and $A012 again when it changed the byte
+ * WHAT IT DOES: The death's second step: the overlay at $A000's piece at $A00F, and $A012 again when it changed the byte
  * at $2A58; once zField89 is set the step is counted.
  * HOW: The byte kept on the stack across $A00F and compared after it; a test; an increment.
  * WAITS: no.
  * Entry: nothing. Exit: A zField89, N and Z from it or from zField80's increment.
  */
-StageRegs StageFadeWait3CD(StageRegs r)
+StageRegs StageDeathFall3CD(StageRegs r)
 {
     uint8_t before;
 
@@ -2949,9 +2949,9 @@ StageRegs StageFadeWait3CD(StageRegs r)
     return r;
 }
 
-void abi_StageFadeWait3CD(void)
+void abi_StageDeathFall3CD(void)
 {
-    regs_exit_shim(StageFadeWait3CD(regs_entry_shim()));
+    regs_exit_shim(StageDeathFall3CD(regs_entry_shim()));
 }
 
 /* What a card routine leaves, laid over the registers (as in stage_b_census.c). */
@@ -3029,7 +3029,7 @@ static Regs bcd_less_one(Regs r)
 }
 
 /*
- * @routine 03CD:7A8 StageFadeStopCd3CD
+ * @routine 03CD:7A8 StagePauseCdThenStock3CD
  * @run 6B:87A8
  * @stop 87B7
  * @unreachable 6B:87A8-6B:87B6 no read the game makes loads sectors 03CD to 03D0 or their six copies, so these
@@ -3041,15 +3041,15 @@ static Regs bcd_less_one(Regs r)
  * poke of work RAM can load the sectors, and a unit call at $87A8 runs whatever overlay another scene left there, not
  * these bytes.
  *
- * WHAT IT DOES: The fade's third step: the CD paused (cd_pause until it answers 0); with no stock left zModeDone is
- * $80 (the game over), else a life is taken from zStock (at $87C0 in StageFadeTakeStock152D's bytes), the wait at
+ * WHAT IT DOES: The death's third step: the CD paused (cd_pause until it answers 0); with no stock left zModeDone is
+ * $80 (the game over), else a life is taken from zStock (at $87C0 in StageStockCheck152D's bytes), the wait at
  * zWaitTimer3 set to $60 and the step counted.
  * HOW: cd_pause in a loop; a test of zStock; a decimal subtract and stores.
  * WAITS: in cd_pause, as the card's routine does.
  * Entry: D clear, as the game keeps it. Exit, no stock: A $80, N and Z from it. Else: A $60, N and Z from zField80's
  * increment, C from the subtract; X 0.
  */
-StageRegs StageFadeStopCd3CD(StageRegs r)
+StageRegs StagePauseCdThenStock3CD(StageRegs r)
 {
     r = pause_cd(r, 0x87AB);
     r = loaded(r, RD8(ZP->stock));
@@ -3066,13 +3066,13 @@ StageRegs StageFadeStopCd3CD(StageRegs r)
     return r;
 }
 
-void abi_StageFadeStopCd3CD(void)
+void abi_StagePauseCdThenStock3CD(void)
 {
-    regs_exit_shim(StageFadeStopCd3CD(regs_entry_shim()));
+    regs_exit_shim(StagePauseCdThenStock3CD(regs_entry_shim()));
 }
 
 /*
- * @routine 03CD:7E0 StageFadeRestart3CD
+ * @routine 03CD:7E0 EnterStageState3CD
  * @run 6B:87E0
  * @unreachable 6B:87E0-6B:87FA no read the game makes loads sectors 03CD to 03D0 or their six copies, so these
  * bytes are never in memory (the copies are at 134D, 14DD, 154D, 15BD, 162D and 177D). Read in full: the 95 scene
@@ -3083,13 +3083,13 @@ void abi_StageFadeStopCd3CD(void)
  * poke of work RAM can load the sectors, and a unit call at $87E0 runs whatever overlay another scene left there, not
  * these bytes.
  *
- * WHAT IT DOES: The fade's last step: the stage starts again from sub-mode 0, zField83 back to zField86, zField8A and
+ * WHAT IT DOES: The death's last step: the stage starts again from sub-mode 0, zField83 back to zField86, zField8A and
  * zField8F cleared, zField8E's bit 2 cleared; when zStage is negative the CD is paused first and bit 3 set.
  * HOW: Stores and bit changes; cd_pause in a loop.
  * WAITS: in cd_pause, as the card's routine does.
  * Entry: nothing. Exit: A 0, N and Z from it.
  */
-StageRegs StageFadeRestart3CD(StageRegs r)
+StageRegs EnterStageState3CD(StageRegs r)
 {
     r = loaded(r, RD8(ZP->field86));
     WR8(ZP->field83, r.a);
@@ -3106,9 +3106,9 @@ StageRegs StageFadeRestart3CD(StageRegs r)
     return r;
 }
 
-void abi_StageFadeRestart3CD(void)
+void abi_EnterStageState3CD(void)
 {
-    regs_exit_shim(StageFadeRestart3CD(regs_entry_shim()));
+    regs_exit_shim(EnterStageState3CD(regs_entry_shim()));
 }
 
 /*

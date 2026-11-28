@@ -470,8 +470,8 @@ void abi_StageClearedBossWalk026D(void);
 StageRegs StageClearedWalkOutB026D(StageRegs r);
 void abi_StageClearedWalkOutB026D(void);
 
-StageRegs StageFadeWait026D(StageRegs r);
-void abi_StageFadeWait026D(void);
+StageRegs StageDeathFall026D(StageRegs r);
+void abi_StageDeathFall026D(void);
 
 StageRegs StagePauseCdThenStock026D(StageRegs r);
 void abi_StagePauseCdThenStock026D(void);
@@ -479,8 +479,8 @@ void abi_StagePauseCdThenStock026D(void);
 StageRegs StagePlayerToCentre026D(StageRegs r);
 void abi_StagePlayerToCentre026D(void);
 
-StageRegs StageFadeStart026D(StageRegs r);
-void abi_StageFadeStart026D(void);
+StageRegs StageDeathLeapStart026D(StageRegs r);
+void abi_StageDeathLeapStart026D(void);
 
 StageRegs StageBossWaitDoor026D(StageRegs r);
 void abi_StageBossWaitDoor026D(void);
@@ -506,8 +506,8 @@ void abi_StageClearedEnding026D(void);
 StageRegs StageSubModeCleared026D(StageRegs r);
 void abi_StageSubModeCleared026D(void);
 
-StageRegs StageSubModeFade026D(StageRegs r);
-void abi_StageSubModeFade026D(void);
+StageRegs StageDeathByStep026D(StageRegs r);
+void abi_StageDeathByStep026D(void);
 
 StageRegs StageSubStepPlay026D(StageRegs r);
 void abi_StageSubStepPlay026D(void);

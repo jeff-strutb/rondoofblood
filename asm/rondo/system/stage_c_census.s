@@ -31,7 +31,7 @@ OrVramDataAt9439 = $9439 ; OrVramData's bytes (024F:3A1) at this address
 OrVramDataAt9640 = $9640 ; OrVramData's bytes (024F:3A1) at this address
 StageOpeningWriteRow152DAt8FA1 = $8FA1 ; StageOpeningWriteRow152D's bytes (152E:5B8) at this address
 StageSplitTens152DAt9405 = $9405 ; StageSplitTens152D's bytes (152F:40A) at this address
-StageFadeTakeStock152DAt87B7 = $87B7 ; StageFadeTakeStock152D's bytes (152D:580) at this address
+StageStockCheck152DAt87B7 = $87B7 ; StageStockCheck152D's bytes (152D:580) at this address
 TallyNext152DAt9128 = $9128 ; TallyNext152D's bytes (152F:123) at this address
 StageSubStepNone152DAt81D3 = $81D3 ; StageSubStepNone152D's byte (152D:120, an RTS) at this address
 StageSubStepNone152DAt95FB = $95FB ; StageSubStepNone152D's byte (152D:120, an RTS) at this address
@@ -143,7 +143,7 @@ StageEntryF3CD:
 ; these bytes.
 ;
 ; WHAT IT DOES: The stage's frame: runs the handler of the sub-mode zGameSubMode holds, from the table of seven at
-; $801F (0 the start, 1 play, 2 the player's death, 3 the stage cleared, 4 the fade out, 5 the opening, 6 the tally).
+; $801F (0 the start, 1 play, 2 the player's death, 3 the stage cleared, 4 the death, 5 the opening, 6 the tally).
 ; HOW: The sub-mode doubled indexes the table, whose word is jumped through.
 ; WAITS: as the handler.
 ; Entry: nothing. Exit: as the handler leaves them; it is entered with A and X twice the sub-mode, N and Z from it,
@@ -1850,7 +1850,7 @@ StageCenterPlayer3CD_at5:
 StageCenterPlayer3CD_at4:
     rts
 
-; @routine 03CD:74B StageSubModeFade3CD
+; @routine 03CD:74B StageDeathByStep3CD
 ; @run 6B:874B
 ; @stop 8779
 ; @unreachable 6B:874B-6B:8778 no read the game makes loads sectors 03CD to 03D0 or their six copies, so these
@@ -1862,41 +1862,41 @@ StageCenterPlayer3CD_at4:
 ; poke of work RAM can load the sectors, and a unit call at $874B runs whatever overlay another scene left there, not
 ; these bytes.
 ;
-; WHAT IT DOES: Sub-mode 4, the fade out: the events step and the display; unless the fade is at its step 3, the
+; WHAT IT DOES: Sub-mode 4, the death: the events step and the display; unless the death is at its step 3, the
 ; overlay's piece at $A08D for the raster effects $0C and $0D, the overlays' frame on every fourth frame, and
 ; TimeSlowMode cleared; then the step at zField80 from the seven at $8779, under banks 5 and 6.
 ; HOW: StageModeEventsStep152D, StageHudStep3CD; compares; StageFrameA08D3CD; TST of zFrameTick;
 ; StageOverlayFrame3CD; MapOverlayBanks5And6; zField80 doubled indexes the table, whose word is jumped through.
 ; WAITS: as the step.
 ; Entry: nothing. Exit: as the step leaves them.
-StageFadeSteps3CD = $8779 ; the fade out's seven step handlers by zField80 (StageSubModeFade)
-StageSubModeFade3CD:
+StageDeathSteps3CD = $8779 ; the death's seven step handlers by zField80 (StageDeathByStep)
+StageDeathByStep3CD:
     jsr StageModeEventsStep3CD
     jsr StageHudStep3CD
     lda z:zField80
     cmp #$03
-    beq StageSubModeFade3CD_at3
+    beq StageDeathByStep3CD_at3
     lda z:zRasterEffect
     cmp #$0C
-    beq StageSubModeFade3CD_at0
+    beq StageDeathByStep3CD_at0
     cmp #$0D
-    bne StageSubModeFade3CD_at1
-StageSubModeFade3CD_at0:
+    bne StageDeathByStep3CD_at1
+StageDeathByStep3CD_at0:
     jsr StageFrameA08D3CD
-StageSubModeFade3CD_at1:
+StageDeathByStep3CD_at1:
     tst #$03,z:zFrameTick
-    bne StageSubModeFade3CD_at2
+    bne StageDeathByStep3CD_at2
     jsr StageOverlayFrame3CD
-StageSubModeFade3CD_at2:
+StageDeathByStep3CD_at2:
     stz a:TimeSlowMode
-StageSubModeFade3CD_at3:
+StageDeathByStep3CD_at3:
     jsr MapOverlayBanks5And6At802D
     lda z:zField80
     asl a
     tax
-    jmp (StageFadeSteps3CD,x)
+    jmp (StageDeathSteps3CD,x)
 
-; @routine 03CD:787 StageFadeStart3CD
+; @routine 03CD:787 StageDeathLeapStart3CD
 ; @run 6B:8787
 ; @unreachable 6B:8787-6B:878F no read the game makes loads sectors 03CD to 03D0 or their six copies, so these
 ; bytes are never in memory (the copies are at 134D, 14DD, 154D, 15BD, 162D and 177D). Read in full: the 95 scene
@@ -1907,17 +1907,17 @@ StageSubModeFade3CD_at3:
 ; poke of work RAM can load the sectors, and a unit call at $8787 runs whatever overlay another scene left there, not
 ; these bytes.
 ;
-; WHAT IT DOES: The fade's first step: the overlay at $A000's pieces at $A00C and $A012, and the step counted.
+; WHAT IT DOES: The death's first step: the overlay at $A000's pieces at $A00C and $A012, and the step counted.
 ; HOW: Two calls and an increment of zField80.
 ; WAITS: no.
 ; Entry: nothing. Exit: N and Z from the increment; A, X, Y, C and V as $A012 left them.
-StageFadeStart3CD:
+StageDeathLeapStart3CD:
     jsr PlayerProgramDeathLeap
     jsr PlayerProgramAnimationSound
     inc z:zField80
     rts
 
-; @routine 03CD:790 StageFadeWait3CD
+; @routine 03CD:790 StageDeathFall3CD
 ; @run 6B:8790
 ; @unreachable 6B:8790-6B:87A7 no read the game makes loads sectors 03CD to 03D0 or their six copies, so these
 ; bytes are never in memory (the copies are at 134D, 14DD, 154D, 15BD, 162D and 177D). Read in full: the 95 scene
@@ -1928,28 +1928,28 @@ StageFadeStart3CD:
 ; poke of work RAM can load the sectors, and a unit call at $8790 runs whatever overlay another scene left there, not
 ; these bytes.
 ;
-; WHAT IT DOES: The fade's second step: the overlay at $A000's piece at $A00F, and $A012 again when it changed the byte
+; WHAT IT DOES: The death's second step: the overlay at $A000's piece at $A00F, and $A012 again when it changed the byte
 ; at $2A58; once zField89 is set the step is counted.
 ; HOW: The byte kept on the stack across $A00F and compared after it; a test; an increment.
 ; WAITS: no.
 ; Entry: nothing. Exit: A zField89, N and Z from it or from zField80's increment.
-StageFadeWait3CD:
+StageDeathFall3CD:
     lda a:OBJ_SPRITE_SET+72
     pha
     jsr PlayerProgramDeathObjects
     pla
     cmp a:OBJ_SPRITE_SET+72
-    beq StageFadeWait3CD_at1
+    beq StageDeathFall3CD_at1
     jsr PlayerProgramAnimationSound
-StageFadeWait3CD_at1:
+StageDeathFall3CD_at1:
     lda z:zField89
-    bne StageFadeWait3CD_at0
+    bne StageDeathFall3CD_at0
     rts
-StageFadeWait3CD_at0:
+StageDeathFall3CD_at0:
     inc z:zField80
     rts
 
-; @routine 03CD:7A8 StageFadeStopCd3CD
+; @routine 03CD:7A8 StagePauseCdThenStock3CD
 ; @run 6B:87A8
 ; @stop 87B7
 ; @unreachable 6B:87A8-6B:87B6 no read the game makes loads sectors 03CD to 03D0 or their six copies, so these
@@ -1961,24 +1961,24 @@ StageFadeWait3CD_at0:
 ; poke of work RAM can load the sectors, and a unit call at $87A8 runs whatever overlay another scene left there, not
 ; these bytes.
 ;
-; WHAT IT DOES: The fade's third step: the CD paused (cd_pause until it answers 0); with no stock left zModeDone is
-; $80 (the game over), else a life is taken from zStock (at $87C0 in StageFadeTakeStock152D's bytes), the wait at
+; WHAT IT DOES: The death's third step: the CD paused (cd_pause until it answers 0); with no stock left zModeDone is
+; $80 (the game over), else a life is taken from zStock (at $87C0 in StageStockCheck152D's bytes), the wait at
 ; zWaitTimer3 set to $60 and the step counted.
 ; HOW: cd_pause in a loop; a test of zStock; a decimal subtract and stores.
 ; WAITS: in cd_pause, as the card's routine does.
 ; Entry: D clear, as the game keeps it. Exit, no stock: A $80, N and Z from it. Else: A $60, N and Z from zField80's
 ; increment, C from the subtract; X 0.
-StageFadeStopCd3CD:
+StagePauseCdThenStock3CD:
     jsr BiosCdPause
     tax
-    bne StageFadeStopCd3CD
+    bne StagePauseCdThenStock3CD
     lda z:zStock
-    bne StageFadeTakeStock152DAt87B7+9
+    bne StageStockCheck152DAt87B7+9
     lda #$80
     sta z:zModeDone
     rts
 
-; @routine 03CD:7E0 StageFadeRestart3CD
+; @routine 03CD:7E0 EnterStageState3CD
 ; @run 6B:87E0
 ; @unreachable 6B:87E0-6B:87FA no read the game makes loads sectors 03CD to 03D0 or their six copies, so these
 ; bytes are never in memory (the copies are at 134D, 14DD, 154D, 15BD, 162D and 177D). Read in full: the 95 scene
@@ -1989,25 +1989,25 @@ StageFadeStopCd3CD:
 ; poke of work RAM can load the sectors, and a unit call at $87E0 runs whatever overlay another scene left there, not
 ; these bytes.
 ;
-; WHAT IT DOES: The fade's last step: the stage starts again from sub-mode 0, zField83 back to zField86, zField8A and
+; WHAT IT DOES: The death's last step: the stage starts again from sub-mode 0, zField83 back to zField86, zField8A and
 ; zField8F cleared, zField8E's bit 2 cleared; when zStage is negative the CD is paused first and bit 3 set.
 ; HOW: Stores and bit changes; cd_pause in a loop.
 ; WAITS: in cd_pause, as the card's routine does.
 ; Entry: nothing. Exit: A 0, N and Z from it.
-StageFadeRestart3CD:
+EnterStageState3CD:
     lda z:zField86
     sta z:zField83
     stz z:zField8A
     stz z:zField8F
     rmb2 z:zField8E
     lda z:zStage
-    bpl StageFadeRestart3CD_at0
-StageFadeRestart3CD_at1:
+    bpl EnterStageState3CD_at0
+EnterStageState3CD_at1:
     jsr BiosCdPause
     tax
-    bne StageFadeRestart3CD_at1
+    bne EnterStageState3CD_at1
     smb3 z:zField8E
-StageFadeRestart3CD_at0:
+EnterStageState3CD_at0:
     lda #$00
     sta z:zGameSubMode
     rts

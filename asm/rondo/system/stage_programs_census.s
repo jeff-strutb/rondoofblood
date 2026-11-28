@@ -6763,22 +6763,22 @@ StageClearedWalkOutB026D:
     tax
     jmp (StageClearedStepsB026D,x)
 
-; @routine 026D:7A5 StageFadeWait026D
+; @routine 026D:7A5 StageDeathFall026D
 ; @run 6B:87A5
 ; WHAT IT DOES: Runs the bank's entry at $A00F, calls $A012 if the player's frame changed, and counts zField80 while zField89 is not 0.
-; HOW: As the C; the count is in StageFadeStart026D.
+; HOW: As the C; the count is in StageDeathLeapStart026D.
 ; WAITS: where the routines it calls wait.
 ; Entry: nothing.
 ; Nothing the game does loads this program (codemap.unloaded_programs), so nothing is known to reach it.
-StageFadeWait026D:
+StageDeathFall026D:
     lda a:OBJ_FRAME
     pha
     jsr PlayerProgramDeathObjects
     pla
     cmp a:OBJ_FRAME
-    beq StageFadeWait026D_at0
+    beq StageDeathFall026D_at0
     jsr PlayerProgramAnimationSound
-StageFadeWait026D_at0:
+StageDeathFall026D_at0:
     lda z:zField89
     bne *-21
     rts
@@ -6866,14 +6866,14 @@ StagePlayerToCentre026D_end:
     rts
 
 
-; @routine 026D:79C StageFadeStart026D
+; @routine 026D:79C StageDeathLeapStart026D
 ; @run 6B:879C
-; WHAT IT DOES: StageFadeStart3CD's code in the program at 026D.
-; HOW: StageFadeStart3CD's code at this address.
+; WHAT IT DOES: StageDeathLeapStart3CD's code in the program at 026D.
+; HOW: StageDeathLeapStart3CD's code at this address.
 ; WAITS: where the routines it calls wait.
-; Entry: as StageFadeStart3CD.
+; Entry: as StageDeathLeapStart3CD.
 ; Nothing the game does loads this program (codemap.unloaded_programs), so nothing is known to reach it.
-StageFadeStart026D:
+StageDeathLeapStart026D:
     jsr PlayerProgramDeathLeap
     jsr PlayerProgramAnimationSound
     inc z:zField80
@@ -7100,31 +7100,31 @@ StageSubModeCleared026D:
     tax
     jmp (StageClearKinds026D,x)
 
-; @routine 026D:76B StageSubModeFade026D
+; @routine 026D:76B StageDeathByStep026D
 ; @run 6B:876B
-; WHAT IT DOES: The fade sub-mode: zWaveCounter counted, the stage frame; until step 3 the camera and scroll run with TimeSlowMode 3; then banks 5 and 6 and the step zField80 names through this program's table at $878E.
+; WHAT IT DOES: The death sub-mode: zWaveCounter counted, the stage frame; until step 3 the camera and scroll run with TimeSlowMode 3; then banks 5 and 6 and the step zField80 names through this program's table at $878E.
 ; HOW: As the C.
 ; WAITS: where the routines it calls wait.
 ; Entry: nothing.
 ; Nothing the game does loads this program (codemap.unloaded_programs), so nothing is known to reach it.
-StageFadeSteps026D = $878E ; this program's table of the fade's steps
-StageSubModeFade026D:
+StageDeathSteps026D = $878E ; this program's table of the death's steps
+StageDeathByStep026D:
     inc z:zWaveCounter
     jsr StepStageFrameAt026D
     lda z:zField80
     cmp #$03
-    beq StageSubModeFade026D_at0
+    beq StageDeathByStep026D_at0
     lda #$03
     sta a:TimeSlowMode
     jsr StageCameraStep026D
     jsr StepScrollAndRunObjects026E
     stz a:TimeSlowMode
-StageSubModeFade026D_at0:
+StageDeathByStep026D_at0:
     jsr MapOverlayBanks5And6At026D
     lda z:zField80
     asl a
     tax
-    jmp (StageFadeSteps026D,x)
+    jmp (StageDeathSteps026D,x)
 
 ; @routine 026D:1A3 StageSubStepPlay026D
 ; @run 6B:81A3

@@ -4266,7 +4266,7 @@ void abi_StageClearedWalkOutB026D(void)
 }
 
 /*
- * @routine 026D:7A5 StageFadeWait026D
+ * @routine 026D:7A5 StageDeathFall026D
  * @run 6B:87A5
  * WHAT IT DOES: Runs the bank's entry at $A00F, calls $A012 if the player's frame changed, and counts zField80 while zField89 is not 0.
  * HOW: The frame kept on the stack across the call; a compare; a test of zField89.
@@ -4274,7 +4274,7 @@ void abi_StageClearedWalkOutB026D(void)
  * Entry: nothing.
  * Nothing the game does loads this program (codemap.unloaded_programs), so nothing is known to reach it.
  */
-StageRegs StageFadeWait026D(StageRegs r)
+StageRegs StageDeathFall026D(StageRegs r)
 {
     r = regs_loaded(r, RD8(OBJ->frame[0]));
     push8(r.a);
@@ -4291,9 +4291,9 @@ StageRegs StageFadeWait026D(StageRegs r)
     return r;
 }
 
-void abi_StageFadeWait026D(void)
+void abi_StageDeathFall026D(void)
 {
-    stage_regs_load_shim(StageFadeWait026D(stage_regs_entry_shim()));
+    stage_regs_load_shim(StageDeathFall026D(stage_regs_entry_shim()));
 }
 
 /*
@@ -4335,22 +4335,22 @@ void abi_StagePlayerToCentre026D(void)
 }
 
 /*
- * @routine 026D:79C StageFadeStart026D
+ * @routine 026D:79C StageDeathLeapStart026D
  * @run 6B:879C
- * WHAT IT DOES: StageFadeStart3CD's code in the program at 026D.
- * HOW: StageFadeStart3CDAt (stage_c_census.c) at $879C.
+ * WHAT IT DOES: StageDeathLeapStart3CD's code in the program at 026D.
+ * HOW: StageDeathLeapStart3CDAt (stage_c_census.c) at $879C.
  * WAITS: where the routines it calls wait.
- * Entry: as StageFadeStart3CD.
+ * Entry: as StageDeathLeapStart3CD.
  * Nothing the game does loads this program (codemap.unloaded_programs), so nothing is known to reach it.
  */
-StageRegs StageFadeStart026D(StageRegs r)
+StageRegs StageDeathLeapStart026D(StageRegs r)
 {
-    return StageFadeStart3CDAt(r, 0x879C);
+    return StageDeathLeapStart3CDAt(r, 0x879C);
 }
 
-void abi_StageFadeStart026D(void)
+void abi_StageDeathLeapStart026D(void)
 {
-    stage_regs_load_shim(StageFadeStart026D(stage_regs_entry_shim()));
+    stage_regs_load_shim(StageDeathLeapStart026D(stage_regs_entry_shim()));
 }
 
 /*
@@ -4620,15 +4620,15 @@ void abi_StageSubModeCleared026D(void)
 }
 
 /*
- * @routine 026D:76B StageSubModeFade026D
+ * @routine 026D:76B StageDeathByStep026D
  * @run 6B:876B
- * WHAT IT DOES: The fade sub-mode: zWaveCounter counted, the stage frame; until step 3 the camera and scroll run with TimeSlowMode 3; then banks 5 and 6 and the step zField80 names through this program's table at $878E.
+ * WHAT IT DOES: The death sub-mode: zWaveCounter counted, the stage frame; until step 3 the camera and scroll run with TimeSlowMode 3; then banks 5 and 6 and the step zField80 names through this program's table at $878E.
  * HOW: The calls to the routines loaded there; the step doubled indexes the table.
  * WAITS: where the routines it calls wait.
  * Entry: nothing.
  * Nothing the game does loads this program (codemap.unloaded_programs), so nothing is known to reach it.
  */
-StageRegs StageSubModeFade026D(StageRegs r)
+StageRegs StageDeathByStep026D(StageRegs r)
 {
     uint8_t step;
 
@@ -4649,9 +4649,9 @@ StageRegs StageSubModeFade026D(StageRegs r)
     return dispatch_026d(r, (uint8_t)(step << 1), 0x878E);
 }
 
-void abi_StageSubModeFade026D(void)
+void abi_StageDeathByStep026D(void)
 {
-    stage_regs_load_shim(StageSubModeFade026D(stage_regs_entry_shim()));
+    stage_regs_load_shim(StageDeathByStep026D(stage_regs_entry_shim()));
 }
 
 /* StageSubStepPlay's build in the program at 026D. */

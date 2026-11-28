@@ -38,6 +38,16 @@ the frames exactness needs, and runs no original code. Typed arguments,
 locals, loops, structs and named RAM are preferred where exactness allows,
 as Aladdin's strategy advises for the native step.
 
+No instruction steps (Jeff, 2026-11-28): a routine's body is not written one
+call per instruction (`op_lda`, `op_cmp` and the rest of `ops6280.h`), nor
+by stepping a register file instruction by instruction. It says what the
+routine does: typed parameters and return values, named fields, ordinary
+`if`, loops and calls. Registers and flags appear where a value really
+passes through them (a caller reads them after the call, or a routine is
+entered with them) and in the `abi_` wrapper. The C filed before this rule
+in that form is being lifted to it. The end goal after the decompilation
+is platform-agnostic C, as srfx and Aladdin have; this is the step towards it.
+
 It also makes every access where the assembly makes it:
 
 - Every work RAM read, write, push and pull in the assembly's order and

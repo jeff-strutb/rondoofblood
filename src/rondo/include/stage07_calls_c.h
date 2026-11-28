@@ -2,6 +2,7 @@
 #ifndef RONDO_STAGE07_CALLS_C_H
 #define RONDO_STAGE07_CALLS_C_H
 
+#include <stdbool.h>
 #include <stdint.h>
 
 void DrawTilesThenClear0BFA(void);
@@ -238,7 +239,7 @@ void RedrawIfTileChanged0BFF(void);
 void abi_RedrawIfTileChanged0BFF(void);
 void AwaitHitThenList0BFF(uint8_t slot);
 void abi_AwaitHitThenList0BFF(void);
-void CheckTileAndPartner0BFF(uint8_t slot);
+bool CheckTileAndPartner0BFF(uint8_t slot);
 void abi_CheckTileAndPartner0BFF(void);
 void LoadRecordScreenY0BFF(uint8_t slot);
 void abi_LoadRecordScreenY0BFF(void);

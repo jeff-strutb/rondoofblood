@@ -5593,6 +5593,10 @@ void abi_AwaitHitThenList0BFF(void)
     AwaitHitThenList0BFF(cpu.x);
 }
 
+enum {
+    WALL_TILE_ADDRESS = 0x0418, WALL_TILE = 0x19
+};
+
 /*
  * @routine 0BFF:42A CheckTileAndPartner0BFF
  * @run 71:D42A
@@ -5600,39 +5604,33 @@ void abi_AwaitHitThenList0BFF(void)
  * is empty (Stage 07's overlay).
  * HOW: SelectVramReadAddress, SelectVramData, a compare; a test of the slot's kind.
  * WAITS: no.
- * Entry: X the object. Exit: C set when the tile is not $19 and the slot's kind is 0; otherwise clear.
+ * Entry: X the object. Exit: C set (true) when the tile is not $19 and the slot's kind is 0; otherwise clear. Its
+ * callers (TileGateBySaveByte0BFF) read C only.
  */
-void CheckTileAndPartner0BFF(uint8_t slot)
+bool CheckTileAndPartner0BFF(uint8_t slot)
 {
+    uint8_t tile, partner;
+
     jsr_push(0xD42D);
     SelectVramReadAddress();
-    cpu.a = STAGE_C_VDC_MARR;
-    abi_nz(STAGE_C_VDC_MARR);
     jsr_pop();
-    op_st1(0x18);
-    op_st2(0x04);
+    st1((uint8_t)WALL_TILE_ADDRESS);
+    st2((uint8_t)(WALL_TILE_ADDRESS >> 8));
     jsr_push(0xD434);
     SelectVramData();
-    cpu.a = STAGE_C_VDC_VRAM;
-    abi_nz(STAGE_C_VDC_VRAM);
     jsr_pop();
-    op_lda(RD8(VDC->data_lo));
-    op_ldy(RD8(VDC->data_hi));
-    op_cmp(0x19);
-    if (!flag_z()) {
-        op_ldy(RD8(OBJ->start_arg[slot]));
-        op_lda(RD8(OBJ->kind[cpu.y]));
-        if (flag_z()) {
-            op_sec();
-            return;
-        }
+    tile = RD8(VDC->data_lo);
+    (void)RD8(VDC->data_hi);
+    if (tile == WALL_TILE) {
+        return false;
     }
-    op_clc();
+    partner = RD8(OBJ->start_arg[slot]);
+    return RD8(OBJ->kind[partner]) == 0;
 }
 
 void abi_CheckTileAndPartner0BFF(void)
 {
-    CheckTileAndPartner0BFF(cpu.x);
+    abi_flag(P_C, CheckTileAndPartner0BFF(cpu.x));
 }
 
 /*

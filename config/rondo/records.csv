@@ -223,7 +223,7 @@ member,SoundChannels,pan_lo,u8,0120,SoundPanLo,
 member,SoundChannels,pan,u8,0128,SoundPan,
 member,SoundChannels,pan_target,u8,0130,SoundPanTarget,
 member,SoundChannels,pan_set,u8,0138,SoundPanSet,
-member,SoundChannels,f2430,u8,0140,SoundChannel2430,
+member,SoundChannels,start_mark_unread,u8,0140,SoundStartMarkUnread,
 member,SoundChannels,glide_frames,u8,0148,SoundGlideFrames,
 member,SoundChannels,glide_delay,u8,0150,SoundGlideDelay,
 member,SoundChannels,pitch_fine,u8,0158,SoundPitchFine,
@@ -259,7 +259,7 @@ member,SoundChannels,tremolo_delay,u8,0240,SoundTremoloDelay,
 member,SoundChannels,channel_wave,u8,0248,SoundChannelWave,
 member,SoundChannels,transpose,u8,0250,SoundTranspose,
 member,SoundChannels,fine_tune,u8,0258,SoundFineTune,
-member,SoundChannels,f2550,u8,0260,SoundChannel2550,
+member,SoundChannels,resting,u8,0260,SoundResting,
 member,SoundChannels,ramp_by,u8,0268,SoundRampBy,
 member,SoundChannels,ramp_lo,u8,0270,SoundRampLo,
 member,SoundChannels,ramp_hi,u8,0278,SoundRampHi,
@@ -271,13 +271,13 @@ member,SoundChannels,sustain_level,u8,02A0,SoundSustainLevel,
 member,SoundChannels,envelope_phase,u8,02A8,SoundEnvelopePhase,
 member,SoundChannels,envelope_timer,u8,02B0,SoundEnvelopeTimer,
 member,SoundChannels,envelope_level,u8,02B8,SoundEnvelopeLevel,
-member,SoundChannels,f25b0,u8,02C0,SoundChannel25B0,
+member,SoundChannels,init_cleared_unread,u8,02C0,SoundInitClearedUnread,
 member,SoundChannels,channel_command,u8,02C8,SoundChannelCommand,
 member,SoundChannels,gate_set,u8,02D0,SoundGateSet,
 member,SoundChannels,volume_default,u8,02D8,SoundVolumeDefault,
 member,SoundChannels,return_lo,u8,02E0,SoundReturnLo,
 member,SoundChannels,return_hi,u8,02E8,SoundReturnHi,
-member,SoundChannels,f25e0,u8,02F0,SoundChannel25E0,
+member,SoundChannels,start_cleared_unread,u8,02F0,SoundStartClearedUnread,
 member,SoundChannels,channel_priority,u8,0300,SoundChannelPriority,
 
 record,SoundState,aos,22D0,1,17,SNDS
@@ -464,8 +464,6 @@ alias,ZeroPageRec,burst_count,hit_slot,zBurstCount
 alias,ZeroPageRec,climb_step_before,richter_object,zClimbStepBefore
 alias,ZeroPageRec,spread_count,hit_slot,zSpreadCount
 alias,ZeroPageRec,spread_source,richter_object,zSpreadSource
-alias,SoundChannels,channel25_b0,f25b0,
-alias,SoundChannels,channel25_e0,f25e0,
 
 # The level stream and its walks: $26D0 to $2744.
 record,LevelState,aos,26D0,1,75,LEVEL

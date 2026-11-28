@@ -19,7 +19,7 @@ enum {
     FIXED_ADPCM_SKIP = 0x20, FIXED_ADPCM_SECTORS = 0x20,
     SCENE_RECORD_BYTES = 5, SCENE_OVERLAY_BANK = 0x04, SCENE_READ_BYTES = 3, SCENE_BANKS_BYTES = 4,
     SCENE_CALL_FIRST = 0, SCENE_CALL_ONE = 2, SCENE_CALL_SECOND = 4, SCENE_CALL_OTHER = 0x10,
-    SCENE_TILE_BYTES = 0x1400, SCENE_TILES_FROM = 0xC000, SCENE_TILES_TO = 0xA000,
+    SCENE_TILE_BYTES = 0x1400,
     CD_STATUS_IDLE = 0,
     BACKUP_NAME_LO = 0x9A, BACKUP_NAME_HI = 0x6C,
     BACKUP_BLANK_LO = 0x8F, BACKUP_BLANK_HI = 0x6C,
@@ -871,7 +871,7 @@ SceneCall SceneCallOverlay(uint8_t offset)
 void abi_SceneCallOverlay(void)
 {
     cpu = SceneCallOverlay(cpu.x).after;
-    run_routine(FrameOverlay8006);
+    run_routine(OverlayEntry2);
 }
 
 static void log_overlay(DiscLog *log, uint8_t offset, uint16_t ret)
@@ -880,7 +880,7 @@ static void log_overlay(DiscLog *log, uint8_t offset, uint16_t ret)
 
     jsr_push(ret);
     cpu = SceneCallOverlay(offset).after;
-    call_routine_framed(ret, FrameOverlay8006);        /* the overlay's code returns to ret; its frame is the JSR's, pushed above */
+    call_routine_framed(ret, OverlayEntry2);        /* the overlay's code returns to ret; its frame is the JSR's, pushed above */
     call.as.after = cpu;
     log_call(log, call);
 }
@@ -1016,7 +1016,7 @@ static void scene_ops(DiscLog *log, uint8_t entry_x)
 
             tam(MPR5, bank);
             scene_registers_shim(log, &held_x, &held_y);    /* the TII pushes them */
-            block_move_tii(SCENE_TILES_FROM, SCENE_TILES_TO, SCENE_TILE_BYTES, bank, held_x, held_y);
+            block_move_tii(SceneCopyFrom, SceneCopyTo, SCENE_TILE_BYTES, bank, held_x, held_y);
             scene_next(log, 1);
         } else if (op == OP_CALL_TWO) {
             log_overlay(log, SCENE_CALL_FIRST, 0x7064);

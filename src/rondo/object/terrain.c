@@ -820,7 +820,7 @@ void abi_TerrainTileRead(void)
 /* The overlay's own read, which has no C: its answer in A. */
 static uint8_t read_by_original_shim(void)
 {
-    run_routine(FrameOverlay8006);
+    run_routine(OverlayEntry2);
     return cpu.a;
 }
 

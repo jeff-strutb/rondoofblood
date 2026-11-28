@@ -879,14 +879,14 @@ SoundApplyVolume_at2:
 ; @run 75:8AB0
 ; WHAT IT DOES: A rest: the channel silenced for the length in the command's argument, with no
 ; gate and no volume.
-; HOW: SoundChannel2550 1, SoundSilenceChannel; the length into SoundChannelDefaultArg and
+; HOW: SoundResting 1, SoundSilenceChannel; the length into SoundChannelDefaultArg and
 ; SoundNoteLength.
 ; WAITS: no.
 ; Entry: X channel. Exit: A the length, N and Z from it; C and V as SoundSilenceChannel. X and Y
 ; kept.
 SoundRest:
     lda #$01
-    sta a:SoundChannel2550,x
+    sta a:SoundResting,x
     jsr SoundSilenceChannel
     lda a:SoundCommandArgs
     sta a:SoundChannelDefaultArg,x
@@ -1075,7 +1075,7 @@ SoundSetFrequency_at2:
 ; @run 76:B233
 ; WHAT IT DOES: Starts the driver: every channel cleared, the PSG silent, no fade, nothing
 ; playing, the LFO off.
-; HOW: SoundChannel25B0, SoundChannelCommand and SoundChannelPriority cleared by channel;
+; HOW: SoundInitClearedUnread, SoundChannelCommand and SoundChannelPriority cleared by channel;
 ; SoundSilenceAll.
 ; WAITS: no.
 ; Entry: nothing. Exit: A, X, Y and V kept; N and Z from X; C set by the loop's last compare.
@@ -1085,7 +1085,7 @@ SoundInit:
     clx
     stz a:SoundInCommand
 SoundInit_at0:
-    stz a:SoundChannel25B0,x
+    stz a:SoundInitClearedUnread,x
     stz a:SoundChannelCommand,x
     stz a:SoundChannelPriority,x
     stz z:zSoundAltBalance
@@ -2115,12 +2115,12 @@ SoundCommandReturn_at0:
 ; counts down, and at its end the sequence is read on; the channel is switched off when its
 ; sequence ends. A rest only runs its tempo, slide and pan; a note runs its gate, the tempo,
 ; the glide's lookahead, the slide, the pan and the volume, and counts the tremolo's wait.
-; HOW: SoundTempo, or $FF when SoundFullTempo's bit 0 is set, onto SoundTempoPhase; SoundChannel2550
+; HOW: SoundTempo, or $FF when SoundFullTempo's bit 0 is set, onto SoundTempoPhase; SoundResting
 ; says a rest; SoundNoteLength; SoundReadSequence; the channel's bit in zSoundChannelBit taken
 ; out of zSoundChannelsOn.
 ; WAITS: no.
 ; Entry: X channel. Exit: as the last call left them; a rest's tick or between ticks while
-; resting, A SoundChannel2550 with the tempo's add in C and V; switched off, A the channel's bit,
+; resting, A SoundResting with the tempo's add in C and V; switched off, A the channel's bit,
 ; Z if no other bit is on, N and V the playing bits 7 and 6 before.
 SoundChannelTick:
     lda a:SoundFullTempo
@@ -2144,7 +2144,7 @@ SoundChannelTick_at1:
     trb z:zSoundChannelsOn
     bra SoundChannelTick_at5
 SoundChannelTick_at3:
-    lda a:SoundChannel2550,x
+    lda a:SoundResting,x
     bne SoundChannelTick_at6
     jsr SoundGateStep
 SoundChannelTick_at4:
@@ -2162,7 +2162,7 @@ SoundChannelTick_at6:
     jsr SoundPanSlideStep
     bra SoundChannelTick_at5
 SoundChannelTick_at2:
-    lda a:SoundChannel2550,x
+    lda a:SoundResting,x
     bne SoundChannelTick_at5
     jsr SoundVolumeTick
     jsr SoundPitchTickPlain
@@ -2290,7 +2290,7 @@ SoundReadSequence_at5:
     sta a:SoundGateSet,x
     bra SoundReadSequence
 SoundReadSequence_at6:
-    stz a:SoundChannel2550,x
+    stz a:SoundResting,x
     lda a:SoundGateSet,x
     sta a:SoundCommandArgs+1
     lda a:SoundVolumeDefault,x
@@ -2335,10 +2335,10 @@ SoundStartChannel:
     stz a:SoundTranspose,x
     stz a:SoundFineTune,x
     stz a:SoundRampBy,x
-    stz a:SoundChannel2550,x
+    stz a:SoundResting,x
     stz a:SoundModulationSpeed,x
     lda #$01
-    sta a:SoundChannel2430,x
+    sta a:SoundStartMarkUnread,x
     sta a:SoundNoteLength,x
     stz a:SoundSlideHi,x
     stz a:SoundSlideLo,x
@@ -2360,9 +2360,9 @@ SoundStartChannel:
     lda #$01
     sta a:SoundTempo,x
     stz a:SoundTempoSlideBy,x
-    stz a:SoundChannel25B0,x
+    stz a:SoundInitClearedUnread,x
     stz a:SoundGateSet,x
-    stz a:SoundChannel25E0,x
+    stz a:SoundStartClearedUnread,x
     stz a:SoundVolumeDefault,x
     stz a:SoundReturnLo,x
     stz a:SoundReturnHi,x
@@ -2634,8 +2634,8 @@ SoundDriverCommand_at11:
     beq SoundDriverCommand_at12
     cmp a:SoundChannelCommand+6
     beq SoundDriverCommand_at13
-    ldx a:SoundChannel25F6
-    cpx a:SoundChannel25F7
+    ldx a:SoundChannelPriority+6
+    cpx a:SoundChannelPriority+7
     bcs SoundDriverCommand_at12
 SoundDriverCommand_at13:
     ldx #$06
@@ -2679,8 +2679,8 @@ SoundDriverCommand_at15:
     jmp SoundCommandEnd
 SoundDriverCommand_at10:
     ldx #$07
-    lda a:SoundChannel25F6
-    cmp a:SoundChannel25F7
+    lda a:SoundChannelPriority+6
+    cmp a:SoundChannelPriority+7
     bcc SoundDriverCommand_at16
     dex
 SoundDriverCommand_at16:
@@ -2754,7 +2754,7 @@ SoundCheckPause_at1:
     stz a:SoundChannelCommand+6
     lda #$40
     trb z:zSoundChannelsOn
-    stz a:SoundChannel25F6
+    stz a:SoundChannelPriority+6
     lda a:SoundChannelWave,x
     jsr SoundLoadWave
     ldx #$05
@@ -2763,7 +2763,7 @@ SoundCheckPause_at1:
     stz a:SoundChannelCommand+7
     lda #$80
     trb z:zSoundChannelsOn
-    stz a:SoundChannel25F7
+    stz a:SoundChannelPriority+7
     lda a:SoundChannelWave,x
     jsr SoundLoadWave
     jmp SoundVolumeFull

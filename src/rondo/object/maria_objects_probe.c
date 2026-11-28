@@ -226,7 +226,7 @@ void MariaStagePointStep(void)
     uint8_t value;
     Sum lo, hi;
 
-    call_routine(0xC476, FrameOverlay8009);
+    call_routine(0xC476, OverlayEntry3);
     value = RD8(ZP->temp08);
     lo = add_bytes(value, PROBE_ROW_STEP, false);
     WR8(ZP->temp08, lo.value);

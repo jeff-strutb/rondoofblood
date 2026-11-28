@@ -470,7 +470,7 @@ LoadSceneScript_at6:
     clc
     adc z:zRamBaseBank
     tam #$20
-    tii $C000,$A000,$1400
+    tii SceneCopyFrom,SceneCopyTo,$1400
     lda #$01
     bra LoadSceneScript_at8
 LoadSceneScript_at7:
@@ -590,4 +590,4 @@ SceneCallOverlay:
     lda a:SceneCallTable+1,x
     sta z:zProduct2
     cly
-    jmp FrameOverlay8006
+    jmp OverlayEntry2

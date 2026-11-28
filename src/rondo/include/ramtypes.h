@@ -559,7 +559,7 @@ typedef struct {
     uint8_t pan[8]; /* SoundPan */
     uint8_t pan_target[8]; /* SoundPanTarget */
     uint8_t pan_set[8]; /* SoundPanSet */
-    uint8_t f2430[8]; /* SoundChannel2430 */
+    uint8_t start_mark_unread[8]; /* SoundStartMarkUnread */
     uint8_t glide_frames[8]; /* SoundGlideFrames */
     uint8_t glide_delay[8]; /* SoundGlideDelay */
     uint8_t pitch_fine[8]; /* SoundPitchFine */
@@ -595,7 +595,7 @@ typedef struct {
     uint8_t channel_wave[8]; /* SoundChannelWave */
     uint8_t transpose[8]; /* SoundTranspose */
     uint8_t fine_tune[8]; /* SoundFineTune */
-    uint8_t f2550[8]; /* SoundChannel2550 */
+    uint8_t resting[8]; /* SoundResting */
     uint8_t ramp_by[8]; /* SoundRampBy */
     uint8_t ramp_lo[8]; /* SoundRampLo */
     uint8_t ramp_hi[8]; /* SoundRampHi */
@@ -607,13 +607,13 @@ typedef struct {
     uint8_t envelope_phase[8]; /* SoundEnvelopePhase */
     uint8_t envelope_timer[8]; /* SoundEnvelopeTimer */
     uint8_t envelope_level[8]; /* SoundEnvelopeLevel */
-    union { uint8_t f25b0[8]; uint8_t channel25_b0[8]; }; /* SoundChannel25B0 */
+    uint8_t init_cleared_unread[8]; /* SoundInitClearedUnread */
     uint8_t channel_command[8]; /* SoundChannelCommand */
     uint8_t gate_set[8]; /* SoundGateSet */
     uint8_t volume_default[8]; /* SoundVolumeDefault */
     uint8_t return_lo[8]; /* SoundReturnLo */
     uint8_t return_hi[8]; /* SoundReturnHi */
-    union { uint8_t f25e0[8]; uint8_t channel25_e0[8]; }; /* SoundChannel25E0 */
+    uint8_t start_cleared_unread[8]; /* SoundStartClearedUnread */
     uint8_t _gap_02F8[8]; /* no name yet: $25E8-$25EF */
     uint8_t channel_priority[8]; /* SoundChannelPriority */
 } SoundChannels;
@@ -658,7 +658,7 @@ _Static_assert(SoundChannels_BASE + offsetof(SoundChannels, pan_lo) + 0 == Sound
 _Static_assert(SoundChannels_BASE + offsetof(SoundChannels, pan) + 0 == SoundPan, "SoundChannels.pan is not at SoundPan");
 _Static_assert(SoundChannels_BASE + offsetof(SoundChannels, pan_target) + 0 == SoundPanTarget, "SoundChannels.pan_target is not at SoundPanTarget");
 _Static_assert(SoundChannels_BASE + offsetof(SoundChannels, pan_set) + 0 == SoundPanSet, "SoundChannels.pan_set is not at SoundPanSet");
-_Static_assert(SoundChannels_BASE + offsetof(SoundChannels, f2430) + 0 == SoundChannel2430, "SoundChannels.f2430 is not at SoundChannel2430");
+_Static_assert(SoundChannels_BASE + offsetof(SoundChannels, start_mark_unread) + 0 == SoundStartMarkUnread, "SoundChannels.start_mark_unread is not at SoundStartMarkUnread");
 _Static_assert(SoundChannels_BASE + offsetof(SoundChannels, glide_frames) + 0 == SoundGlideFrames, "SoundChannels.glide_frames is not at SoundGlideFrames");
 _Static_assert(SoundChannels_BASE + offsetof(SoundChannels, glide_delay) + 0 == SoundGlideDelay, "SoundChannels.glide_delay is not at SoundGlideDelay");
 _Static_assert(SoundChannels_BASE + offsetof(SoundChannels, pitch_fine) + 0 == SoundPitchFine, "SoundChannels.pitch_fine is not at SoundPitchFine");
@@ -694,7 +694,7 @@ _Static_assert(SoundChannels_BASE + offsetof(SoundChannels, tremolo_delay) + 0 =
 _Static_assert(SoundChannels_BASE + offsetof(SoundChannels, channel_wave) + 0 == SoundChannelWave, "SoundChannels.channel_wave is not at SoundChannelWave");
 _Static_assert(SoundChannels_BASE + offsetof(SoundChannels, transpose) + 0 == SoundTranspose, "SoundChannels.transpose is not at SoundTranspose");
 _Static_assert(SoundChannels_BASE + offsetof(SoundChannels, fine_tune) + 0 == SoundFineTune, "SoundChannels.fine_tune is not at SoundFineTune");
-_Static_assert(SoundChannels_BASE + offsetof(SoundChannels, f2550) + 0 == SoundChannel2550, "SoundChannels.f2550 is not at SoundChannel2550");
+_Static_assert(SoundChannels_BASE + offsetof(SoundChannels, resting) + 0 == SoundResting, "SoundChannels.resting is not at SoundResting");
 _Static_assert(SoundChannels_BASE + offsetof(SoundChannels, ramp_by) + 0 == SoundRampBy, "SoundChannels.ramp_by is not at SoundRampBy");
 _Static_assert(SoundChannels_BASE + offsetof(SoundChannels, ramp_lo) + 0 == SoundRampLo, "SoundChannels.ramp_lo is not at SoundRampLo");
 _Static_assert(SoundChannels_BASE + offsetof(SoundChannels, ramp_hi) + 0 == SoundRampHi, "SoundChannels.ramp_hi is not at SoundRampHi");
@@ -706,15 +706,13 @@ _Static_assert(SoundChannels_BASE + offsetof(SoundChannels, sustain_level) + 0 =
 _Static_assert(SoundChannels_BASE + offsetof(SoundChannels, envelope_phase) + 0 == SoundEnvelopePhase, "SoundChannels.envelope_phase is not at SoundEnvelopePhase");
 _Static_assert(SoundChannels_BASE + offsetof(SoundChannels, envelope_timer) + 0 == SoundEnvelopeTimer, "SoundChannels.envelope_timer is not at SoundEnvelopeTimer");
 _Static_assert(SoundChannels_BASE + offsetof(SoundChannels, envelope_level) + 0 == SoundEnvelopeLevel, "SoundChannels.envelope_level is not at SoundEnvelopeLevel");
-_Static_assert(SoundChannels_BASE + offsetof(SoundChannels, f25b0) + 0 == SoundChannel25B0, "SoundChannels.f25b0 is not at SoundChannel25B0");
-_Static_assert(SoundChannels_BASE + offsetof(SoundChannels, channel25_b0) + 0 == SoundChannel25B0, "SoundChannels.channel25_b0 is not at SoundChannel25B0");
+_Static_assert(SoundChannels_BASE + offsetof(SoundChannels, init_cleared_unread) + 0 == SoundInitClearedUnread, "SoundChannels.init_cleared_unread is not at SoundInitClearedUnread");
 _Static_assert(SoundChannels_BASE + offsetof(SoundChannels, channel_command) + 0 == SoundChannelCommand, "SoundChannels.channel_command is not at SoundChannelCommand");
 _Static_assert(SoundChannels_BASE + offsetof(SoundChannels, gate_set) + 0 == SoundGateSet, "SoundChannels.gate_set is not at SoundGateSet");
 _Static_assert(SoundChannels_BASE + offsetof(SoundChannels, volume_default) + 0 == SoundVolumeDefault, "SoundChannels.volume_default is not at SoundVolumeDefault");
 _Static_assert(SoundChannels_BASE + offsetof(SoundChannels, return_lo) + 0 == SoundReturnLo, "SoundChannels.return_lo is not at SoundReturnLo");
 _Static_assert(SoundChannels_BASE + offsetof(SoundChannels, return_hi) + 0 == SoundReturnHi, "SoundChannels.return_hi is not at SoundReturnHi");
-_Static_assert(SoundChannels_BASE + offsetof(SoundChannels, f25e0) + 0 == SoundChannel25E0, "SoundChannels.f25e0 is not at SoundChannel25E0");
-_Static_assert(SoundChannels_BASE + offsetof(SoundChannels, channel25_e0) + 0 == SoundChannel25E0, "SoundChannels.channel25_e0 is not at SoundChannel25E0");
+_Static_assert(SoundChannels_BASE + offsetof(SoundChannels, start_cleared_unread) + 0 == SoundStartClearedUnread, "SoundChannels.start_cleared_unread is not at SoundStartClearedUnread");
 _Static_assert(SoundChannels_BASE + offsetof(SoundChannels, channel_priority) + 0 == SoundChannelPriority, "SoundChannels.channel_priority is not at SoundChannelPriority");
 #define SND ((SoundChannels *)SoundChannels_BASE)
 

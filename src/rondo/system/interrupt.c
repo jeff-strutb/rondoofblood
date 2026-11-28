@@ -209,8 +209,8 @@ static void full_frame(uint8_t kept_x)
     map_from_base(MPR5, 0x07);
     sum = map_from_base(MPR6, 0x0C);
     load_registers_shim(sum.value, 0, byte, sum.carry, sum.overflow);
-    call_with_live_registers_shim(0x423D, FrameOverlay8003);
-    call_with_live_registers_shim(0x4240, FrameOverlay8000);
+    call_with_live_registers_shim(0x423D, OverlayEntry1);
+    call_with_live_registers_shim(0x4240, OverlayEntry0);
     call_with_live_registers_shim(0x4243, 0x4366);
     joysns_shim();
     call_with_live_registers_shim(0x4249, 0x5A9A);
@@ -221,7 +221,7 @@ static void full_frame(uint8_t kept_x)
     map_from_base(MPR4, 0x0A);
     sum = map_from_base(MPR5, 0x07);
     load_sum_shim(sum);
-    call_with_live_registers_shim(0x426B, FrameOverlay8000);
+    call_with_live_registers_shim(0x426B, OverlayEntry0);
     map_from_base(MPR3, 0x02);
     jsr_push(0x4277);
     SelectVdcRegister(VDC_REG_VSYNC_DMA);

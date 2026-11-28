@@ -174,8 +174,8 @@ FrameInterrupt_at5:
     clc
     adc z:zRamBaseBank
     tam #$40
-    jsr FrameOverlay8003
-    jsr FrameOverlay8000
+    jsr OverlayEntry1
+    jsr OverlayEntry0
     jsr SoundFrameTick
     jsr BiosExJoysns
     jsr NextRandom
@@ -196,7 +196,7 @@ FrameInterrupt_at5:
     clc
     adc z:zRamBaseBank
     tam #$20
-    jsr FrameOverlay8000
+    jsr OverlayEntry0
     lda #$02
     clc
     adc z:zRamBaseBank

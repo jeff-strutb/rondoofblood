@@ -312,7 +312,7 @@ BootRun ModeBoot(void)
 {
     BootRun run;
 
-    run.frame = overlay_frame(FrameOverlay8000, 0x5127);
+    run.frame = overlay_frame(OverlayEntry0, 0x5127);
     if (run.frame.done == 0)
         return run;
     jsr_push(0x512F);
@@ -358,7 +358,7 @@ void abi_ModeBoot(void)
  */
 OverlayFrame ModeLogo(void)
 {
-    OverlayFrame frame = overlay_frame(FrameOverlay8003, 0x5152);
+    OverlayFrame frame = overlay_frame(OverlayEntry1, 0x5152);
 
     if (frame.done == 0)
         return frame;
@@ -415,7 +415,7 @@ AttractRun ModeAttract(void)
     AttractRun run;
     uint8_t step;
 
-    run.frame = overlay_frame(FrameOverlay8006, 0x5161);
+    run.frame = overlay_frame(OverlayEntry2, 0x5161);
     if (!(run.frame.done & 0x80)) {
         if (run.frame.done == 0) {
             run.path = ATTRACT_OTHER_ENTRY;     /* the tail JMP $8009 is made by the span's owner */
@@ -495,7 +495,7 @@ static bool attract_exit_shim(AttractRun run)
 static void attract_handler_shim(void)
 {
     if (attract_exit_shim(ModeAttract()))
-        run_routine_from(0x5167, FrameOverlay8009);
+        run_routine_from(0x5167, OverlayEntry3);
 }
 
 void abi_ModeAttract(void)
@@ -524,7 +524,7 @@ AttractPlayRun ModeAttractPlay(uint8_t kept_x, uint8_t kept_y)
 
     run.run_pressed = rd8(BiosJoyTrigger) & JOY_RUN;
     if (run.run_pressed == 0) {
-        run.frame.after = overlay_loaded_frame_shim(FrameOverlay8000, 0, 0x51C0);
+        run.frame.after = overlay_loaded_frame_shim(OverlayEntry0, 0, 0x51C0);
         run.frame.done = rd8(zModeDone);
         if (run.frame.done == 0)
             return run;
@@ -1047,7 +1047,7 @@ StageRun ModeStage(void)
     SceneReturns returns;
     uint8_t character;
 
-    run.frame = overlay_frame(FrameOverlay8000, 0x5268);
+    run.frame = overlay_frame(OverlayEntry0, 0x5268);
     if (run.frame.done & 0x80) {
         run.path = STAGE_LOST;
         SetGameMode(MODE_DEAD);
@@ -1401,7 +1401,7 @@ DeadRun ModeDead(void)
     Sum continues;
 
     tam(MPR4, bank.value);
-    run.after = overlay_added_shim(FrameOverlay8000, bank, 0x5358);
+    run.after = overlay_added_shim(OverlayEntry0, bank, 0x5358);
     run.done = rd8(zModeDone);
     if (run.done == 0)
         return run;
@@ -1565,7 +1565,7 @@ ScreenRun ModeScreen(void)
 {
     ScreenRun run;
 
-    run.frame = overlay_frame(FrameOverlay8000, 0x5451);
+    run.frame = overlay_frame(OverlayEntry0, 0x5451);
     run.path = SCREEN_WAIT;
     if (run.frame.done == 0)
         return run;
@@ -1659,7 +1659,7 @@ EndingRun ModeEnding(void)
 {
     EndingRun run;
 
-    run.frame = overlay_frame(FrameOverlay8000, 0x549D);
+    run.frame = overlay_frame(OverlayEntry0, 0x549D);
     if (run.frame.done == 0)
         return run;
     wr8(zGameRunning, 0);

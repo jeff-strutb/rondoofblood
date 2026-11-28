@@ -20,7 +20,7 @@ FrameModeDispatch:
 ; from it. Exit: A zModeDone, or 3 if it was negative; N and Z from A; X zModeDone; Y and C as
 ; ex_scrsiz leaves them; V as the overlay left it.
 ModeBoot:
-    jsr FrameOverlay8000
+    jsr OverlayEntry0
     lda z:zModeDone
     bne ModeBoot_at0
     rts
@@ -50,7 +50,7 @@ ModeBoot_at1:
 ; HOW: Overlay frame at its second entry; zField80 cleared; SetGameMode.
 ; Entry: nothing. Exit: as the overlay leaves them, A zModeDone and N, Z from it; done, A 0.
 ModeLogo:
-    jsr FrameOverlay8003
+    jsr OverlayEntry1
     lda z:zModeDone
     bne ModeLogo_at0
     rts
@@ -67,11 +67,11 @@ ModeLogo_at0:
 ; HOW: The overlay at $8006, then zAttractStep; the five demo stages are AttractStages.
 ; Entry: nothing. Exit: as what ran last.
 ModeAttract:
-    jsr FrameOverlay8006
+    jsr OverlayEntry2
     lda z:zModeDone
     bmi ModeAttract_at0
     bne ModeAttract_at1
-    jmp FrameOverlay8009
+    jmp OverlayEntry3
 ModeAttract_at1:
     lda #$01
     jmp SetGameMode
@@ -118,7 +118,7 @@ ModeAttractPlay:
     lda a:BiosJoyTrigger
     and #$08
     bne ModeAttractPlay_at0
-    jsr FrameOverlay8000
+    jsr OverlayEntry0
     lda z:zModeDone
     bne ModeAttractPlay_at0
     rts
@@ -242,7 +242,7 @@ ModeStageDone_at1:
 ; HOW: Bits 0, 1 and 2 of zModeEvents, each cleared as it is taken.
 ; Entry: nothing. Exit: as what ran last.
 ModeStage:
-    jsr FrameOverlay8000
+    jsr OverlayEntry0
     lda z:zModeDone
     bmi ModeStage_at0
     bne ModeStageDone
@@ -406,7 +406,7 @@ ModeDead:
     clc
     adc z:zRamBaseBank
     tam #$10
-    jsr FrameOverlay8000
+    jsr OverlayEntry0
     lda z:zModeDone
     bne ModeDead_at0
     rts
@@ -572,7 +572,7 @@ ModeGameOverWait_at1:
 ; HOW: Overlay frame, then zStage.
 ; Entry: nothing. Exit: as what ran last.
 ModeScreen:
-    jsr FrameOverlay8000
+    jsr OverlayEntry0
     lda z:zModeDone
     bne ModeScreen_at0
     rts
@@ -616,7 +616,7 @@ ModeScreen_at2:
 ; HOW: Overlay frame, ResetGameState, a scene, StageEnter, ResetScoreCounters, SetGameMode.
 ; Entry: nothing. Exit: as what ran last.
 ModeEnding:
-    jsr FrameOverlay8000
+    jsr OverlayEntry0
     lda z:zModeDone
     bne ModeEnding_at0
     rts

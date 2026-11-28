@@ -271,8 +271,8 @@ E0A2,abs,BiosExSatclr,ex_satclr: clears the sprite table; called once at start
 56CF,abs,SineTable,quarter and more of a sine as 8.8 words by angle
 58E7,abs,AtanTable,angle by 4-bit Y and X
 # The sound driver's entries, in the sound bank.
-8000,abs,FrameOverlay8000,the frame's first overlay entry
-8003,abs,FrameOverlay8003,the frame's second overlay entry
+8000,abs,OverlayEntry0,entry 0 of the overlay mapped at $8000: its jump table has 3 bytes an entry
+8003,abs,OverlayEntry1,entry 1 of the overlay mapped at $8000: its jump table has 3 bytes an entry
 800C,abs,OverlayTerrainLookup,the stage overlay's first terrain lookup
 800F,abs,OverlayTerrainLookupAlt,the stage overlay's second terrain lookup
 8012,abs,OverlayObjectRecords,the stage overlay's pointer to its object records
@@ -391,10 +391,10 @@ FF,zp,zBiosDh,BIOS argument _DH
 70F8,abs,SceneReadDestinations,RAM addresses for a scene's reads by op
 72C8,abs,SceneCallTable,pointers for the scene overlay
 8006,abs,StageVecTerrainTileRead,the stage overlay's vector to its terrain tile read (TerrainTileRead, overlay_vectors.c): the player's terrain reads call it
-8006,abs,FrameOverlay8006,a mode overlay's entry; the scene overlay's call
+8006,abs,OverlayEntry2,entry 2 of the overlay mapped at $8000: its jump table has 3 bytes an entry
 822D,abs,StagePlayHandlers,the play sub-step's next sub-steps by zSubStep, a word each (StageSubStepPlay)
 8009,abs,StageVecClearBitRows,the stage overlay's vector at $8009: all 41 stage overlays jump to ClearStageBitRowsFour (StageVec8009_024D); Richter's death point rows call it
-8009,abs,FrameOverlay8009,a mode overlay's entry
+8009,abs,OverlayEntry3,entry 3 of the overlay mapped at $8000: its jump table has 3 bytes an entry
 E009,abs,BiosCdRead,cd_read
 E012,abs,BiosCdPlay,cd_play
 E015,abs,BiosCdSearch,cd_search
@@ -684,13 +684,13 @@ B7A2,abs,SoundCommandLengths,the sound driver: argument bytes of commands $E0 an
 25C0,abs,SoundGateSet,the sound driver: by channel, the gate as set
 2358,abs,SoundVolumeAddA,the sound driver: by channel, added to the volume
 2360,abs,SoundVolumeAddB,the sound driver: by channel, added to the volume
-2550,abs,SoundChannel2550,the sound driver: by channel; set to 1 on a rest
+2550,abs,SoundResting,the sound driver: by channel; 1 while a rest sounds (SoundRest), 0 when a note starts
 87AC,abs,SoundBalances,the sound driver: PSG balance by pan, 16 each, the second set for zSoundAltBalance
 50,zp,zSoundChannelBit,the sound driver: the tick's channel as a bit
 51,zp,zSoundChannelsOn,the sound driver: a bit for each channel that plays
 58,zp,zSoundFine,the sound driver: the fine part of a note's frequency
 2538,abs,SoundChannelWave,the sound driver: by channel, its waveform; $FF noise
-25B0,abs,SoundChannel25B0,the sound driver: by channel; cleared at start
+25B0,abs,SoundInitClearedUnread,the sound driver: by channel; cleared by SoundInit and SoundStartChannel and never read by the driver
 25F0,abs,SoundChannelPriority,the sound driver: by channel, the priority of what plays on it
 8F8E,abs,SoundPeriods,the sound driver: PSG periods by note, a word each
 2318,abs,SoundTempoPhase,the sound driver: by channel, the tempo summed; a carry out is a tick
@@ -750,8 +750,8 @@ B7A2,abs,SoundCommandLengths,the sound driver: argument bytes of commands $E0 an
 B7C2,abs,SoundCommandHandlers,the sound driver: commands $E2 to $FF, each its handler less one, for a return to it
 5C,zp,zSoundTableLo,the sound driver: a pointer into its tables, low
 5D,zp,zSoundTableHi,the sound driver: a pointer into its tables, high
-2430,abs,SoundChannel2430,the sound driver: by channel; 1 when it starts
-25E0,abs,SoundChannel25E0,the sound driver: by channel; cleared when it starts
+2430,abs,SoundStartMarkUnread,the sound driver: by channel; SoundStartChannel writes 1 and the driver never reads it
+25E0,abs,SoundStartClearedUnread,the sound driver: by channel; cleared by SoundStartChannel and never read by the driver
 B8FA,abs,SoundMusicTable,the sound driver: by music command less $55, the address of its six channels' sequences
 25F9,abs,SoundVoiceFlags,the sound driver: bit 7 the voice is of the second set; bit 0 one is waiting to play
 25FC,abs,SoundVoiceIndex,the sound driver: the voice within its set
@@ -773,8 +773,6 @@ DDE8,abs,RichterObjectHitboxes,hitboxes, four bytes each: OBJ_3930, OBJ_39E0, OB
 25F8,abs,SoundVoicePriority,the sound driver: the priority of the voice playing; 0 none
 B914,abs,SoundVoicesFirst,the sound driver: voices of commands $62 to $71, six bytes each: priority, address, length, rate
 BC44,abs,SoundVoicesSecond,the sound driver: voices of commands $72 up on stages $0C up, six bytes each
-25F6,abs,SoundChannel25F6,the sound driver: weighs effect channel 6 against 7 when an effect starts
-25F7,abs,SoundChannel25F7,the sound driver: weighs effect channel 7 against 6 when an effect starts
 B7FB,abs,SoundEffectTable,the sound driver: by effect command, three bytes: priority and its sequence's address
 3B,zp,zPaused,bit 0 set while the game is paused
 AF4C,abs,RichterCrashFrames,an item crash's frame by its pair of states and the attack kind
@@ -986,6 +984,8 @@ A780,abs,LayerPlaceOffsetsLo,the place offsets' low bytes by the index word (0 a
 A782,abs,LayerPlaceOffsetsHi,the place offsets' high bytes by the index word, for LayerPlaceOffsetsLo and LayerPlaceOffsetsLoAlt
 3EBD,abs,CameraWavePhase,the phase of the water camera's wave (CameraWaterWave counts it on)
 A000,abs,PlayerProgramFrame,the player program's vector to its frame at $A000 under MPR5 (RichterVecFrame and MariaVecFrame; StagePlayerFrame)
+A000,abs,SceneCopyTo,LoadSceneScript's op $80: where it copies $1400 bytes to (RAM base + 4 under MPR5)
+C000,abs,SceneCopyFrom,LoadSceneScript's op $80: where it copies those $1400 bytes from (what the script mapped under MPR6)
 A009,abs,PlayerProgramObjects,the player program's vector to the run of its objects at $A009 under MPR5 (RichterVecC3A7 and MariaVecRunObjects; StagePlayerObjects)
 A027,abs,PlayerProgramMoveAndPush,the player program's vector to its move and push at $A027 under MPR5 (RichterApplyMoveAndPushGoTo and MariaVecApplyMoveAndPush; StageSubStepPlay)
 A003,abs,PlayerProgramStart,the player program's vector to its start at $A003 under MPR5 (RichterVecStart to RichterStart; MariaVecStart to MariaStart)

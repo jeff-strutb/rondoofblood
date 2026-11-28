@@ -51,7 +51,7 @@ MariaStagePointRow_at0:
 ; Entry: X the count, the rest as the stage's code takes them. Exit: A the point's high byte, C and V from its add, X
 ; one less, N and Z from it; Y as the stage's code left it.
 MariaStagePointStep:
-    jsr FrameOverlay8009
+    jsr OverlayEntry3
     lda z:zTemp08
     clc
     adc #$40

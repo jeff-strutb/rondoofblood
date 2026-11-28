@@ -266,8 +266,8 @@
 #define VdcHdrTable 0x43D4 /* VDC horizontal display by screen timing */
 #define SineTable 0x56CF /* quarter and more of a sine as 8.8 words by angle */
 #define AtanTable 0x58E7 /* angle by 4-bit Y and X */
-#define FrameOverlay8000 0x8000 /* the frame's first overlay entry */
-#define FrameOverlay8003 0x8003 /* the frame's second overlay entry */
+#define OverlayEntry0 0x8000 /* entry 0 of the overlay mapped at $8000: its jump table has 3 bytes an entry */
+#define OverlayEntry1 0x8003 /* entry 1 of the overlay mapped at $8000: its jump table has 3 bytes an entry */
 #define OverlayTerrainLookup 0x800C /* the stage overlay's first terrain lookup */
 #define OverlayTerrainLookupAlt 0x800F /* the stage overlay's second terrain lookup */
 #define OverlayObjectRecords 0x8012 /* the stage overlay's pointer to its object records */
@@ -384,10 +384,10 @@
 #define SceneReadDestinations 0x70F8 /* RAM addresses for a scene's reads by op */
 #define SceneCallTable 0x72C8 /* pointers for the scene overlay */
 #define StageVecTerrainTileRead 0x8006 /* the stage overlay's vector to its terrain tile read (TerrainTileRead, overlay_vectors.c): the player's terrain reads call it */
-#define FrameOverlay8006 0x8006 /* a mode overlay's entry; the scene overlay's call */
+#define OverlayEntry2 0x8006 /* entry 2 of the overlay mapped at $8000: its jump table has 3 bytes an entry */
 #define StagePlayHandlers 0x822D /* the play sub-step's next sub-steps by zSubStep, a word each (StageSubStepPlay) */
 #define StageVecClearBitRows 0x8009 /* the stage overlay's vector at $8009: all 41 stage overlays jump to ClearStageBitRowsFour (StageVec8009_024D); Richter's death point rows call it */
-#define FrameOverlay8009 0x8009 /* a mode overlay's entry */
+#define OverlayEntry3 0x8009 /* entry 3 of the overlay mapped at $8000: its jump table has 3 bytes an entry */
 #define BiosCdRead 0xE009 /* cd_read */
 #define BiosCdPlay 0xE012 /* cd_play */
 #define BiosCdSearch 0xE015 /* cd_search */
@@ -675,13 +675,13 @@
 #define SoundGateSet 0x25C0 /* the sound driver: by channel, the gate as set */
 #define SoundVolumeAddA 0x2358 /* the sound driver: by channel, added to the volume */
 #define SoundVolumeAddB 0x2360 /* the sound driver: by channel, added to the volume */
-#define SoundChannel2550 0x2550 /* the sound driver: by channel; set to 1 on a rest */
+#define SoundResting 0x2550 /* the sound driver: by channel; 1 while a rest sounds (SoundRest), 0 when a note starts */
 #define SoundBalances 0x87AC /* the sound driver: PSG balance by pan, 16 each, the second set for zSoundAltBalance */
 #define zSoundChannelBit 0x2050 /* the sound driver: the tick's channel as a bit */
 #define zSoundChannelsOn 0x2051 /* the sound driver: a bit for each channel that plays */
 #define zSoundFine 0x2058 /* the sound driver: the fine part of a note's frequency */
 #define SoundChannelWave 0x2538 /* the sound driver: by channel, its waveform; $FF noise */
-#define SoundChannel25B0 0x25B0 /* the sound driver: by channel; cleared at start */
+#define SoundInitClearedUnread 0x25B0 /* the sound driver: by channel; cleared by SoundInit and SoundStartChannel and never read by the driver */
 #define SoundChannelPriority 0x25F0 /* the sound driver: by channel, the priority of what plays on it */
 #define SoundPeriods 0x8F8E /* the sound driver: PSG periods by note, a word each */
 #define SoundTempoPhase 0x2318 /* the sound driver: by channel, the tempo summed; a carry out is a tick */
@@ -741,8 +741,8 @@
 #define SoundCommandHandlers 0xB7C2 /* the sound driver: commands $E2 to $FF, each its handler less one, for a return to it */
 #define zSoundTableLo 0x205C /* the sound driver: a pointer into its tables, low */
 #define zSoundTableHi 0x205D /* the sound driver: a pointer into its tables, high */
-#define SoundChannel2430 0x2430 /* the sound driver: by channel; 1 when it starts */
-#define SoundChannel25E0 0x25E0 /* the sound driver: by channel; cleared when it starts */
+#define SoundStartMarkUnread 0x2430 /* the sound driver: by channel; SoundStartChannel writes 1 and the driver never reads it */
+#define SoundStartClearedUnread 0x25E0 /* the sound driver: by channel; cleared by SoundStartChannel and never read by the driver */
 #define SoundMusicTable 0xB8FA /* the sound driver: by music command less $55, the address of its six channels' sequences */
 #define SoundVoiceFlags 0x25F9 /* the sound driver: bit 7 the voice is of the second set; bit 0 one is waiting to play */
 #define SoundVoiceIndex 0x25FC /* the sound driver: the voice within its set */
@@ -764,8 +764,6 @@
 #define SoundVoicePriority 0x25F8 /* the sound driver: the priority of the voice playing; 0 none */
 #define SoundVoicesFirst 0xB914 /* the sound driver: voices of commands $62 to $71, six bytes each: priority, address, length, rate */
 #define SoundVoicesSecond 0xBC44 /* the sound driver: voices of commands $72 up on stages $0C up, six bytes each */
-#define SoundChannel25F6 0x25F6 /* the sound driver: weighs effect channel 6 against 7 when an effect starts */
-#define SoundChannel25F7 0x25F7 /* the sound driver: weighs effect channel 7 against 6 when an effect starts */
 #define SoundEffectTable 0xB7FB /* the sound driver: by effect command, three bytes: priority and its sequence's address */
 #define zPaused 0x203B /* bit 0 set while the game is paused */
 #define RichterCrashFrames 0xAF4C /* an item crash's frame by its pair of states and the attack kind */
@@ -972,6 +970,8 @@
 #define LayerPlaceOffsetsHi 0xA782 /* the place offsets' high bytes by the index word, for LayerPlaceOffsetsLo and LayerPlaceOffsetsLoAlt */
 #define CameraWavePhase 0x3EBD /* the phase of the water camera's wave (CameraWaterWave counts it on) */
 #define PlayerProgramFrame 0xA000 /* the player program's vector to its frame at $A000 under MPR5 (RichterVecFrame and MariaVecFrame; StagePlayerFrame) */
+#define SceneCopyTo 0xA000 /* LoadSceneScript's op $80: where it copies $1400 bytes to (RAM base + 4 under MPR5) */
+#define SceneCopyFrom 0xC000 /* LoadSceneScript's op $80: where it copies those $1400 bytes from (what the script mapped under MPR6) */
 #define PlayerProgramObjects 0xA009 /* the player program's vector to the run of its objects at $A009 under MPR5 (RichterVecC3A7 and MariaVecRunObjects; StagePlayerObjects) */
 #define PlayerProgramMoveAndPush 0xA027 /* the player program's vector to its move and push at $A027 under MPR5 (RichterApplyMoveAndPushGoTo and MariaVecApplyMoveAndPush; StageSubStepPlay) */
 #define PlayerProgramStart 0xA003 /* the player program's vector to its start at $A003 under MPR5 (RichterVecStart to RichterStart; MariaVecStart to MariaStart) */

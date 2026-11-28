@@ -1255,7 +1255,7 @@ void abi_SoundApplyVolume(void)
  * @run 75:8AB0
  * WHAT IT DOES: A rest: the channel silenced for the length in the command's argument, with no
  * gate and no volume.
- * HOW: SoundChannel2550 1, SoundSilenceChannel; the length into SoundChannelDefaultArg and
+ * HOW: SoundResting 1, SoundSilenceChannel; the length into SoundChannelDefaultArg and
  * SoundNoteLength.
  * WAITS: no.
  * Entry: X channel. Exit: A the length, N and Z from it; C and V as SoundSilenceChannel. X and Y
@@ -1266,7 +1266,7 @@ ChannelSilence SoundRest(uint8_t channel)
     ChannelSilence silence;
     uint8_t length;
 
-    wr8((uint16_t)(SoundChannel2550 + channel), 1);
+    wr8((uint16_t)(SoundResting + channel), 1);
     jsr_push(0x8AB8);
     silence.release = SoundSilenceChannel(channel, 1);
     jsr_pop();
@@ -1541,7 +1541,7 @@ void abi_SoundLoadWave(void)
  * @run 76:B233
  * WHAT IT DOES: Starts the driver: every channel cleared, the PSG silent, no fade, nothing
  * playing, the LFO off.
- * HOW: SoundChannel25B0, SoundChannelCommand and SoundChannelPriority cleared by channel;
+ * HOW: SoundInitClearedUnread, SoundChannelCommand and SoundChannelPriority cleared by channel;
  * SoundSilenceAll.
  * WAITS: no.
  * Entry: nothing. Exit: A, X, Y and V kept; N and Z from X; C set by the loop's last compare.
@@ -1552,7 +1552,7 @@ void SoundInit(uint8_t kept_x, uint8_t kept_a)
     push8(kept_a);
     wr8(SoundInCommand, 0);
     for (uint8_t channel = 0; channel < SOUND_CHANNELS; channel++) {
-        wr8((uint16_t)(SoundChannel25B0 + channel), 0);
+        wr8((uint16_t)(SoundInitClearedUnread + channel), 0);
         wr8((uint16_t)(SoundChannelCommand + channel), 0);
         wr8((uint16_t)(SoundChannelPriority + channel), 0);
         wr8(zSoundAltBalance, 0);
@@ -3231,7 +3231,7 @@ SequenceRead SoundReadSequence(uint8_t channel)
             wr8((uint16_t)(SoundGateSet + read.channel), (uint8_t)(command & 0x0F));
             continue;
         }
-        wr8((uint16_t)(SoundChannel2550 + read.channel), 0);
+        wr8((uint16_t)(SoundResting + read.channel), 0);
         wr8(SoundCommandArgs + 1, rd8((uint16_t)(SoundGateSet + read.channel)));
         wr8(SoundCommandArgs + 2, rd8((uint16_t)(SoundVolumeDefault + read.channel)));
         jsr_push(0xB69E);
@@ -3419,12 +3419,12 @@ void abi_SoundGlideLookahead(void)
  * counts down, and at its end the sequence is read on; the channel is switched off when its
  * sequence ends. A rest only runs its tempo, slide and pan; a note runs its gate, the tempo,
  * the glide's lookahead, the slide, the pan and the volume, and counts the tremolo's wait.
- * HOW: SoundTempo, or $FF when SoundFullTempo's bit 0 is set, onto SoundTempoPhase; SoundChannel2550
+ * HOW: SoundTempo, or $FF when SoundFullTempo's bit 0 is set, onto SoundTempoPhase; SoundResting
  * says a rest; SoundNoteLength; SoundReadSequence; the channel's bit in zSoundChannelBit taken
  * out of zSoundChannelsOn.
  * WAITS: no.
  * Entry: X channel. Exit: as the last call left them; a rest's tick or between ticks while
- * resting, A SoundChannel2550 with the tempo's add in C and V; switched off, A the channel's bit,
+ * resting, A SoundResting with the tempo's add in C and V; switched off, A the channel's bit,
  * Z if no other bit is on, N and V the playing bits 7 and 6 before.
  */
 ChannelTick SoundChannelTick(uint8_t channel)
@@ -3435,7 +3435,7 @@ ChannelTick SoundChannelTick(uint8_t channel)
     tick.tempo = add_bytes(step, rd8((uint16_t)(SoundTempoPhase + channel)), false);
     wr8((uint16_t)(SoundTempoPhase + channel), tick.tempo.value);
     if (!tick.tempo.carry) {
-        tick.rest = rd8((uint16_t)(SoundChannel2550 + channel));
+        tick.rest = rd8((uint16_t)(SoundResting + channel));
         tick.how = CHANNEL_BETWEEN_RESTING;
         if (tick.rest != 0)
             return tick;
@@ -3466,7 +3466,7 @@ ChannelTick SoundChannelTick(uint8_t channel)
         }
         tick.how = CHANNEL_READ;
     } else {
-        tick.rest = rd8((uint16_t)(SoundChannel2550 + channel));
+        tick.rest = rd8((uint16_t)(SoundResting + channel));
         if (tick.rest != 0) {
             jsr_push(0x85DD);
             tick.tempo_slide = SoundTempoSlideStep(channel);
@@ -3573,20 +3573,20 @@ void SoundStartChannel(uint8_t channel)
         SoundDetuneBFine, SoundDetuneBNote, SoundSlideStepLo, SoundPanLo, SoundPanStepLo,
         SoundGlideFramesSet, SoundVibratoDepthLo, SoundVibratoDepthMax, SoundVibratoGrowHi,
         SoundVibratoGrowLo, SoundTremoloDepth, SoundChannelWave, SoundTranspose, SoundFineTune,
-        SoundRampBy, SoundChannel2550, SoundModulationSpeed
+        SoundRampBy, SoundResting, SoundModulationSpeed
     };
     static const uint16_t cleared_next[] = {
         SoundSlideHi, SoundSlideLo, SoundSlideStepLo, SoundSlideStepHi, SoundEnvelopeLevel,
         SoundAttackRate, SoundAttackLevel, SoundSustainLevel, SoundEnvelopePhase
     };
     static const uint16_t cleared_last[] = {
-        SoundTempoSlideBy, SoundChannel25B0, SoundGateSet, SoundChannel25E0, SoundVolumeDefault,
+        SoundTempoSlideBy, SoundInitClearedUnread, SoundGateSet, SoundStartClearedUnread, SoundVolumeDefault,
         SoundReturnLo, SoundReturnHi
     };
 
     for (unsigned i = 0; i < sizeof cleared_first / sizeof cleared_first[0]; i++)
         wr8((uint16_t)(cleared_first[i] + channel), 0);
-    wr8((uint16_t)(SoundChannel2430 + channel), 1);
+    wr8((uint16_t)(SoundStartMarkUnread + channel), 1);
     wr8((uint16_t)(SoundNoteLength + channel), 1);
     for (unsigned i = 0; i < sizeof cleared_next / sizeof cleared_next[0]; i++)
         wr8((uint16_t)(cleared_next[i] + channel), 0);
@@ -3901,12 +3901,12 @@ static void start_effect_channel(uint8_t channel, uint16_t ret_read, uint16_t re
     jsr_pop();
 }
 
-/* An effect on one channel: 7 when it is free or plays this one, 6 when 6 does, else by weight. */
+/* An effect on one channel: 7 when it is free or plays this one, 6 when 6 does, else by priority. */
 static DriverHow start_effect(uint8_t command, DriverCommand *taken)
 {
     uint8_t held_y;
     uint8_t channel = EFFECT_CHANNEL_B;
-    uint8_t asked, playing, again, other, weight_a, weight_b;
+    uint8_t asked, playing, again, other, priority_six, priority_seven;
 
     (void)command;
     asked = rd8(SoundCommandIn);
@@ -3918,9 +3918,9 @@ static DriverHow start_effect(uint8_t command, DriverCommand *taken)
             if (asked == other) {
                 channel = EFFECT_CHANNEL_A;
             } else {
-                weight_a = rd8(SoundChannel25F6);
-                weight_b = rd8(SoundChannel25F7);
-                if (weight_a < weight_b) {
+                priority_six = rd8(SoundChannelPriority + 6);
+                priority_seven = rd8(SoundChannelPriority + 7);
+                if (priority_six < priority_seven) {
                     channel = EFFECT_CHANNEL_A;
                 }
             }
@@ -3946,9 +3946,9 @@ static DriverHow start_effect(uint8_t command, DriverCommand *taken)
 /* An effect on both channels, from $3D: its priority weighed against the lighter channel's. */
 static DriverHow start_effect_pair(uint8_t command, DriverCommand *taken, uint8_t kept_y)
 {
-    uint8_t weight_a = rd8(SoundChannel25F6);
-    uint8_t weight_b = rd8(SoundChannel25F7);
-    uint8_t channel = weight_a >= weight_b ? EFFECT_CHANNEL_A : EFFECT_CHANNEL_B;
+    uint8_t priority_six = rd8(SoundChannelPriority + 6);
+    uint8_t priority_seven = rd8(SoundChannelPriority + 7);
+    uint8_t channel = priority_six >= priority_seven ? EFFECT_CHANNEL_A : EFFECT_CHANNEL_B;
     uint8_t played;
 
     (void)command;
@@ -4095,7 +4095,7 @@ void abi_SoundDriverCommand(void)
 }
 
 /* A channel shared with an effect given back to its music: selected, its effect off, its wave. */
-static WaveLoad give_back_channel(uint8_t channel, uint8_t bit, uint16_t weight, uint16_t ret)
+static WaveLoad give_back_channel(uint8_t channel, uint8_t bit, uint16_t priority, uint16_t ret)
 {
     WaveLoad loaded;
     uint8_t wave;
@@ -4104,7 +4104,7 @@ static WaveLoad give_back_channel(uint8_t channel, uint8_t bit, uint16_t weight,
     wr8(zSoundChannel, channel);
     wr8((uint16_t)(SoundChannelCommand + channel + EFFECT_CHANNEL_OFFSET), 0);
     wr8(zSoundChannelsOn, (uint8_t)(rd8(zSoundChannelsOn) & ~bit));
-    wr8(weight, 0);
+    wr8(priority, 0);
     wave = rd8((uint16_t)(SoundChannelWave + channel));
     jsr_push(ret);
     loaded = SoundLoadWave(wave, channel, 0 /* Y: not yet worked out */);
@@ -4147,10 +4147,10 @@ PauseCheck SoundCheckPause(uint8_t kept_x, uint8_t kept_y)
         check.how = PAUSE_ON;
         return check;
     }
-    check.four = give_back_channel(EFFECT_SHARED_FIRST, 0x40, SoundChannel25F6, 0xB507);
+    check.four = give_back_channel(EFFECT_SHARED_FIRST, 0x40, SoundChannelPriority + 6, 0xB507);
     check.wave_five = rd8((uint16_t)(SoundChannelWave + EFFECT_SHARED_FIRST + 1));
     check.on_before_five = rd8(zSoundChannelsOn);
-    check.five = give_back_channel(EFFECT_SHARED_FIRST + 1, 0x80, SoundChannel25F7, 0xB51E);
+    check.five = give_back_channel(EFFECT_SHARED_FIRST + 1, 0x80, SoundChannelPriority + 7, 0xB51E);
     SoundVolumeFull();
     check.how = PAUSE_OFF;
     return check;

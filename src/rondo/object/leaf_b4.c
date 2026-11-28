@@ -221,16 +221,61 @@ void abi_CountDown18DD_1DF(void)
 }
 
 /*
+ * @routine 12D0:43D TileRowStore12D0
+ * @run 6B:9C3D
+ * WHAT IT DOES: The end of Stage 0C's overlay's tile handlers: A to zTemp02, then A $81.
+ * HOW: STA, LDA.
+ * WAITS: no.
+ * Entry: A the new row. Exit: A $81, N 1, Z 0; X, Y, C and V kept.
+ */
+void TileRowStore12D0(void)
+{
+    WR8(ZP->temp02, cpu.a);
+    lda(0x81);
+}
+
+void abi_TileRowStore12D0(void)
+{
+    TileRowStore12D0();
+}
+
+/*
+ * @routine 12D0:439 TileRowFromIndex12D0
+ * @run 6B:9C39
+ * WHAT IT DOES: zTemp02 from the table at $9C42 by the index in A, and A $81 (Stage 0C's overlay).
+ * HOW: TAY, LDA of the table, then runs into TileRowStore12D0.
+ * WAITS: no.
+ * Entry: A the index. Exit: A $81, N 1, Z 0; Y the index; X, C and V kept.
+ */
+void TileRowFromIndex12D0(void)
+{
+    cpu.y = cpu.a;
+    lda(rd8((uint16_t)(0x9C42 + cpu.y)));
+    TileRowStore12D0();
+}
+
+void abi_TileRowFromIndex12D0(void)
+{
+    TileRowFromIndex12D0();
+}
+
+/*
  * @routine 12D0:431 TileRowStep12D0_431
  * @run 6B:9C31
  * WHAT IT DOES: A tile handler of Stage 0C's overlay: zTemp02 from the table at $9C42 by row zTemp02 and column zTemp00.
- * HOW: Loads, compares and stores in turn.
+ * HOW: Makes the index, eight times zTemp02 plus zTemp00, in A and runs into TileRowFromIndex12D0.
  * WAITS: no.
  * Entry: Exit: A $81, N 1, Z 0; Y the index; C and V from the index add; X kept.
  */
 void TileRowStep12D0_431(void)
 {
-    tile_row_step(0x9C42);
+    lda(RD8(ZP->temp02));
+    asl();
+    asl();
+    asl();
+    carry(false);
+    adc(RD8(ZP->temp00));
+    TileRowFromIndex12D0();
 }
 
 void abi_TileRowStep12D0_431(void)

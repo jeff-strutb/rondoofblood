@@ -24,7 +24,7 @@ StageEntranceStep_at1:
     rts
 StageEntranceStep_at2:
     jsr MapOverlayBanks5And6
-    jsr MariaVecClearObjectsBut
+    jsr PlayerProgramClearObjects
     jmp SetUpStageObjects
 
 ; @routine 024D:30E StageEntranceByKind
@@ -309,7 +309,7 @@ StageClearedWalkOnScreen:
     sta a:OBJ_PIECE_PLACE
     jsr StagePlayerFrame
     jsr VecPlayerAndCameraFrame
-    jsr MariaVecRunObjects
+    jsr PlayerProgramObjects
     jsr StageCameraStep
     jsr StepScrollAndRunObjects
     lda a:OBJ_X_LO
@@ -418,14 +418,14 @@ StageClearedWalkOut_at3:
 ; @routine 024D:70A StageClearedLeaveScene
 ; @run 6B:870A
 ; WHAT IT DOES: Fades the music, clears the objects; with zField8C's low bits zero changes section, else leaves by route (StageLeaveByRoute).
-; HOW: Sound $FF, MariaVecClearObjectsBut, a test of zField8C.
+; HOW: Sound $FF, PlayerProgramClearObjects, a test of zField8C.
 ; WAITS: no.
 ; Entry: nothing. Exit: as the last instruction, call or jump left them.
 StageClearedLeaveScene:
     lda #$FF
     jsr VecSoundCommand
     jsr MapOverlayBanks5And6
-    jsr MariaVecClearObjectsBut
+    jsr PlayerProgramClearObjects
     lda z:zField8C
     and #$7F
     bne StageLeaveByRoute
@@ -460,13 +460,13 @@ StageDeathByStep_at0:
 
 ; @routine 024D:7D5 StageDeathLeapStart
 ; @run 6B:87D5
-; WHAT IT DOES: Maria's death leap and its sound, then the next step ($87DB).
-; HOW: Two calls into her overlay.
+; WHAT IT DOES: The player's death leap and its sound (the player program's vectors), then the next step ($87DB).
+; HOW: Two calls into the player program (bank base+5).
 ; WAITS: no.
 ; Entry: nothing. Exit: as the last instruction, call or jump left them.
 StageDeathLeapStart:
-    jsr MariaVecDeathLeap
-    jsr MariaVecAnimationSound
+    jsr PlayerProgramDeathLeap
+    jsr PlayerProgramAnimationSound
 
 ; @routine 024D:7DB StageNextDeathStep
 ; @run 6B:87DB
@@ -480,18 +480,18 @@ StageNextDeathStep:
 
 ; @routine 024D:7DE StageDeathFall
 ; @run 6B:87DE
-; WHAT IT DOES: Runs Maria's death objects, with the animation's sound when the frame changes; with zField89 set, the next step.
+; WHAT IT DOES: Runs the player's death objects (the player program's vector), with the animation's sound when the frame changes; with zField89 set, the next step.
 ; HOW: The frame kept across the run and compared.
 ; WAITS: no.
 ; Entry: nothing. Exit: as the last instruction, call or jump left them.
 StageDeathFall:
     lda a:OBJ_FRAME
     pha
-    jsr MariaVecDeathObjects
+    jsr PlayerProgramDeathObjects
     pla
     cmp a:OBJ_FRAME
     beq StageDeathFall_at0
-    jsr MariaVecAnimationSound
+    jsr PlayerProgramAnimationSound
 StageDeathFall_at0:
     lda z:zField89
     bne StageNextDeathStep

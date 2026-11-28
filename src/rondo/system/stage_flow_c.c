@@ -61,7 +61,7 @@ void StageEntranceStep(void)
         return;
     }
     call_routine(0x8308, 0x80A0);
-    call_routine(0x830B, 0xA015);
+    call_routine(0x830B, PlayerProgramClearObjects);
     run_routine(0x8A5F);
 }
 
@@ -439,7 +439,7 @@ void StageClearedWalkOnScreen(void)
     WR8(OBJ->work_e[0], cpu.a);
     call_routine(0x8640, 0x80AB);
     JSR(0x8643, abi_VecPlayerAndCameraFrame());
-    call_routine(0x8646, 0xA009);
+    call_routine(0x8646, PlayerProgramObjects);
     call_routine(0x8649, 0x80BF);
     call_routine(0x864C, 0x8A4F);
     lda(RD8(OBJ->x_lo[0]));
@@ -575,7 +575,7 @@ void abi_StageClearedWalkOut(void)
  * @routine 024D:70A StageClearedLeaveScene
  * @run 6B:870A
  * WHAT IT DOES: Fades the music, clears the objects; with zField8C's low bits zero changes section, else leaves by route (StageLeaveByRoute).
- * HOW: Sound $FF, MariaVecClearObjectsBut, a test of zField8C.
+ * HOW: Sound $FF, PlayerProgramClearObjects, a test of zField8C.
  * WAITS: no.
  * Entry: nothing. Exit: as the last instruction, call or jump left them.
  */
@@ -584,7 +584,7 @@ void StageClearedLeaveScene(void)
     lda(0xFF);
     JSR(0x870F, k_sound());
     call_routine(0x8712, 0x80A0);
-    call_routine(0x8715, 0xA015);
+    call_routine(0x8715, PlayerProgramClearObjects);
     lda(RD8(ZP->field8c));
     and_a(0x7F);
     if (NE) {
@@ -637,15 +637,15 @@ void abi_StageDeathByStep(void)
 /*
  * @routine 024D:7D5 StageDeathLeapStart
  * @run 6B:87D5
- * WHAT IT DOES: Maria's death leap and its sound, then the next step ($87DB).
- * HOW: Two calls into her overlay.
+ * WHAT IT DOES: The player's death leap and its sound (the player program's vectors), then the next step ($87DB).
+ * HOW: Two calls into the player program (bank base+5).
  * WAITS: no.
  * Entry: nothing. Exit: as the last instruction, call or jump left them.
  */
 void StageDeathLeapStart(void)
 {
-    call_routine(0x87D8, 0xA00C);
-    call_routine(0x87DB, 0xA012);
+    call_routine(0x87D8, PlayerProgramDeathLeap);
+    call_routine(0x87DB, PlayerProgramAnimationSound);
     run_routine(0x87DB);
 }
 
@@ -675,7 +675,7 @@ void abi_StageNextDeathStep(void)
 /*
  * @routine 024D:7DE StageDeathFall
  * @run 6B:87DE
- * WHAT IT DOES: Runs Maria's death objects, with the animation's sound when the frame changes; with zField89 set, the next step.
+ * WHAT IT DOES: Runs the player's death objects (the player program's vector), with the animation's sound when the frame changes; with zField89 set, the next step.
  * HOW: The frame kept across the run and compared.
  * WAITS: no.
  * Entry: nothing. Exit: as the last instruction, call or jump left them.
@@ -684,11 +684,11 @@ void StageDeathFall(void)
 {
     lda(RD8(OBJ->frame[0]));
     pha();
-    call_routine(0x87E5, 0xA00F);
+    call_routine(0x87E5, PlayerProgramDeathObjects);
     pla();
     cmp(cpu.a, RD8(OBJ->frame[0]));
     if (NE) {
-        call_routine(0x87EE, 0xA012);
+        call_routine(0x87EE, PlayerProgramAnimationSound);
     }
     lda(RD8(ZP->field89));
     if (NE) {

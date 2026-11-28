@@ -51,6 +51,9 @@ uint8_t OrVramDataLong(uint8_t lo_mask, uint8_t hi_mask);
 typedef struct { uint8_t a; Sum last; } MaskExit;
 MaskExit MaskStageRowCopy(uint8_t x, uint8_t y);
 MaskExit MaskStageRow(uint8_t x, uint8_t y);
+/* The two routines' body, with a build's offset table; from is how many cells on it masks from. */
+MaskExit StageMaskRowAt(uint8_t x, uint8_t y, uint16_t offsets, uint16_t from);
+void StageMaskExitShim(MaskExit out, uint8_t x);
 
 /* system/stage_vram_mask.c: A at exit (the first byte of the mask buffer). */
 /* What the routine leaves at its end: A and the carry and overflow if a masking set them; Y 0 or the row count. */

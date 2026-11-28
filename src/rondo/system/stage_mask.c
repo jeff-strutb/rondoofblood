@@ -10,9 +10,10 @@ enum { MASK_STEPS = 8 };
 /*
  * Eight cells of the buffer, at the table's offsets from a row base, each ANDed with the
  * mask in zTemp00: from the buffer at `from` cells further on (a copy) or from itself.
- * The caller's X and Y go on the stack and come back.
+ * The caller's X and Y go on the stack and come back. offsets is the build's table of the eight
+ * offsets.
  */
-static MaskExit mask_cells(uint8_t x, uint8_t y, uint16_t from)
+MaskExit StageMaskRowAt(uint8_t x, uint8_t y, uint16_t offsets, uint16_t from)
 {
     MaskExit out = { 0, { 0, false, false } };
     int step;
@@ -26,7 +27,7 @@ static MaskExit mask_cells(uint8_t x, uint8_t y, uint16_t from)
         uint8_t cell;
         uint8_t mask;
 
-        offset = TBL8(StageMaskOffsets, step);
+        offset = rd8((uint16_t)(offsets + step));
         base = RD8(ZP->temp08);
         out.last = add_bytes(offset, base, false);
         cell = RD8(STAGEWORK->mask_buffer[(uint16_t)(out.last.value + from)]);
@@ -39,7 +40,7 @@ static MaskExit mask_cells(uint8_t x, uint8_t y, uint16_t from)
     return out;
 }
 
-static void mask_exit_shim(MaskExit out, uint8_t x)
+void StageMaskExitShim(MaskExit out, uint8_t x)
 {
     cpu.a = out.a;
     abi_nz(x);
@@ -60,14 +61,14 @@ static void mask_exit_shim(MaskExit out, uint8_t x)
  */
 MaskExit MaskStageRowCopy(uint8_t x, uint8_t y)
 {
-    return mask_cells(x, y, 2);
+    return StageMaskRowAt(x, y, StageMaskOffsets, 2);
 }
 
 void abi_MaskStageRowCopy(void)
 {
     uint8_t x = cpu.x;
 
-    mask_exit_shim(mask_cells(x, cpu.y, 2), x);
+    StageMaskExitShim(StageMaskRowAt(x, cpu.y, StageMaskOffsets, 2), x);
 }
 
 /*
@@ -82,12 +83,12 @@ void abi_MaskStageRowCopy(void)
  */
 MaskExit MaskStageRow(uint8_t x, uint8_t y)
 {
-    return mask_cells(x, y, 0);
+    return StageMaskRowAt(x, y, StageMaskOffsets, 0);
 }
 
 void abi_MaskStageRow(void)
 {
     uint8_t x = cpu.x;
 
-    mask_exit_shim(mask_cells(x, cpu.y, 0), x);
+    StageMaskExitShim(StageMaskRowAt(x, cpu.y, StageMaskOffsets, 0), x);
 }

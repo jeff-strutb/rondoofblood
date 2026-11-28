@@ -157,39 +157,6 @@ static SpawnedObject spawn_row(uint8_t row, const uint16_t tables[5], uint16_t r
     return out;
 }
 
-/* MaskStageRowCopy and MaskStageRow with a program's own offset table; from is 2 or 0. */
-static MaskExit mask_row(uint8_t x, uint8_t y, uint16_t offsets, uint8_t from)
-{
-    MaskExit out = { 0, { 0, false, false } };
-
-    WR8(ZP->temp08, x);
-    push8(x);
-    push8(y);
-    for (int step = 7; step >= 0; step--) {
-        uint8_t offset = rd8((uint16_t)(offsets + step));
-        uint8_t base = RD8(ZP->temp08);
-        uint8_t cell;
-        uint8_t mask;
-
-        out.last = add_bytes(offset, base, false);
-        cell = RD8(STAGEWORK->mask_buffer[(uint16_t)(out.last.value + from)]);
-        mask = RD8(ZP->temp00);
-        out.a = (uint8_t)(cell & mask);
-        WR8(STAGEWORK->mask_buffer[out.last.value], out.a);
-    }
-    pull8();
-    pull8();
-    return out;
-}
-
-static void mask_row_exit_shim(MaskExit out, uint8_t x)
-{
-    cpu.a = out.a;
-    abi_nz(x);
-    abi_flag(P_C, out.last.carry);
-    abi_flag(P_V, out.last.overflow);
-}
-
 /* The body of SetHealthBarAddress (stage_tick.c) with a copy's address setter and return address. */
 static StageExit health_bar_address(void (*set)(uint8_t, uint8_t), uint16_t ret)
 {
@@ -969,14 +936,14 @@ void abi_StageSectionNext1CED(void)
  */
 MaskExit MaskStageRowCopy026F(uint8_t x, uint8_t y)
 {
-    return mask_row(x, y, 0x9107, 2);
+    return StageMaskRowAt(x, y, 0x9107, 2);
 }
 
 void abi_MaskStageRowCopy026F(void)
 {
     uint8_t x = cpu.x;
 
-    mask_row_exit_shim(MaskStageRowCopy026F(x, cpu.y), x);
+    StageMaskExitShim(MaskStageRowCopy026F(x, cpu.y), x);
 }
 
 /*
@@ -990,14 +957,14 @@ void abi_MaskStageRowCopy026F(void)
  */
 MaskExit MaskStageRow026F(uint8_t x, uint8_t y)
 {
-    return mask_row(x, y, 0x9107, 0);
+    return StageMaskRowAt(x, y, 0x9107, 0);
 }
 
 void abi_MaskStageRow026F(void)
 {
     uint8_t x = cpu.x;
 
-    mask_row_exit_shim(MaskStageRow026F(x, cpu.y), x);
+    StageMaskExitShim(MaskStageRow026F(x, cpu.y), x);
 }
 
 /*
@@ -1011,14 +978,14 @@ void abi_MaskStageRow026F(void)
  */
 MaskExit MaskStageRowCopy031F(uint8_t x, uint8_t y)
 {
-    return mask_row(x, y, 0x90FB, 2);
+    return StageMaskRowAt(x, y, 0x90FB, 2);
 }
 
 void abi_MaskStageRowCopy031F(void)
 {
     uint8_t x = cpu.x;
 
-    mask_row_exit_shim(MaskStageRowCopy031F(x, cpu.y), x);
+    StageMaskExitShim(MaskStageRowCopy031F(x, cpu.y), x);
 }
 
 /*
@@ -1032,14 +999,14 @@ void abi_MaskStageRowCopy031F(void)
  */
 MaskExit MaskStageRow031F(uint8_t x, uint8_t y)
 {
-    return mask_row(x, y, 0x90FB, 0);
+    return StageMaskRowAt(x, y, 0x90FB, 0);
 }
 
 void abi_MaskStageRow031F(void)
 {
     uint8_t x = cpu.x;
 
-    mask_row_exit_shim(MaskStageRow031F(x, cpu.y), x);
+    StageMaskExitShim(MaskStageRow031F(x, cpu.y), x);
 }
 
 /*

@@ -979,8 +979,8 @@
 #define PlayerProgramAnimationSound 0xA012 /* the player program's vector to its animation's sound at $A012 under MPR5 (RichterVecAnimationSound; MariaVecAnimationSound) */
 #define PlayerProgramClearObjects 0xA015 /* the player program's vector to emptying the object slots but the player's at $A015 under MPR5 (RichterVecCE1D to RichterClearOthersKeepWhip; MariaVecClearObjectsBut to MariaClearObjectsBut) */
 #define PlayerProgramSetAnimation 0xA018 /* the player program's vector to setting its animation at $A018 under MPR5 (RichterVecSetAnimation; MariaVecSetAnimation) */
-#define PlayerProgramAnimationTick 0xA01B /* the player program's vector to its animation's tick at $A01B under MPR5 (RichterVecSetIdle to RichterAnimationTick; MariaVecAnimationTick to MariaAnimationTick) */
-#define PlayerProgramApplyVelocity 0xA01E /* the player program's vector to moving an object by its velocity at $A01E under MPR5 (RichterVecCE73 to $CE73; MariaVecObjectApplyVelocity to $C361: both jsr VecApplyVelocityY then jmp VecApplyVelocityX) */
+#define PlayerProgramAnimationTick 0xA01B /* the player program's vector to its animation's tick at $A01B under MPR5 (RichterVecAnimationTick to RichterAnimationTick; MariaVecAnimationTick to MariaAnimationTick) */
+#define PlayerProgramApplyVelocity 0xA01E /* the player program's vector to moving an object by its velocity at $A01E under MPR5 (RichterVecApplyVelocity to RichterObjectApplyVelocity; MariaVecObjectApplyVelocity to MariaObjectApplyVelocity: both jsr VecApplyVelocityY then jmp VecApplyVelocityX) */
 #define CameraModes 0xA0E6 /* the camera mode handlers by CameraMode, a word each (StageCameraModeDispatch) */
 #define StageTerrainRead 0x8006 /* in a stage overlay: its terrain read at the point in zTemp00-03 (StageTileRead; Maria's object probes jump to it) */
 #define MariaCompanionYOffsets 0xC63D /* a companion's Y offset from her by OBJ_WORK_E (its slot less one and bit 1 of the frame tick) (MariaObjectKind1) */

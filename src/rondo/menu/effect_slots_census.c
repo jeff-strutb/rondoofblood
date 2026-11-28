@@ -725,6 +725,14 @@ static void effect_loop_end_shim(bool a_loaded)
     abi_nz(0xFF);
 }
 
+/* LDA kind, finding 0, and LDX #slot after a first slot's handler that ran as original code. */
+static void effect_second_empty_shim(uint8_t slot)
+{
+    cpu.a = 0;
+    cpu.x = slot;
+    abi_nz(0);
+}
+
 /*
  * One frame of the palette effects: while the game is paused (bit 0 of zPaused) only slots 2 and $0B are run;
  * otherwise, if slot 3 holds kind 5 only that runs, with X 3; else every slot from $0B down to 0 that has a kind is
@@ -741,24 +749,36 @@ static Exit run_effect_step(const EffectLayout *layout, uint8_t y_in)
     uint8_t y = 0, a = 0;
 
     if ((RD8(ZP->paused) & 1) != 0) {
+        bool first_ran = false, first_from_cpu = false;
+
         jsr_push(layout->step_paused_ret);
         type = RD8(SLOTS->kind[2]);
         if (type != 0) {
-            exit = run_effect_dispatch(layout, type, 2);
-            if (exit.from_cpu) {
-                jsr_pop();
-                return exit;
-            }
+            last = run_effect_dispatch(layout, type, 2);
+            first_ran = true;
+            first_from_cpu = last.from_cpu;
         }
         jsr_pop();
         type = RD8(SLOTS->kind[0x0B]);
         if (type == 0) {
-            exit = effect_exit(0, 0);
+            if (first_ran && first_from_cpu) {          /* the LDA and LDX of the second slot, over what it left */
+                effect_second_empty_shim(0x0B);
+                return last;
+            }
+            exit = first_ran ? last : effect_exit(0, 0);
+            exit.a = 0;
+            exit.a_kept = false;
+            exit.nz = 0;
             exit.x = 0x0B;
             exit.x_kept = false;
             return exit;
         }
-        return run_effect_dispatch(layout, type, 0x0B);
+        exit = run_effect_dispatch(layout, type, 0x0B);
+        if (first_ran && !first_from_cpu && !exit.from_cpu && !exit.v_set) {
+            exit.v = last.v;                            /* the first slot's V stands */
+            exit.v_set = last.v_set;
+        }
+        return exit;
     }
     type = RD8(SLOTS->kind[3]);
     c = type >= 5;

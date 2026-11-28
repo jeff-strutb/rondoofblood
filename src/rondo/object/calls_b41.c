@@ -617,38 +617,16 @@ void abi_FaceOrCharge101B(void)
 }
 
 /*
- * @routine 101B:696 LandThenChoose101B
- * @run 70:B696
+ * @routine 101B:6B6 ChooseByPlayer101B
+ * @run 70:B6B6
  * @stop B725
- * WHAT IT DOES: Plays row 2 to a landing, then by the distance and the player's state: wait, walk, turn or attack.
+ * WHAT IT DOES: By the distance and the player's state: waits, walks, turns or attacks.
  * HOW: The calls in turn.
  * WAITS: no.
  * Entry: X object. Exit: as the last call, compare or load left them.
  */
-void LandThenChoose101B(uint8_t slot)
+void ChooseByPlayer101B(uint8_t slot)
 {
-    ldy(0x02);
-    sub_(ListByRowThenBox101C, slot, 0xB69B);
-    if ((cpu.p & P_Z) != 0) {
-        WR8(OBJ->substate[slot], 0);
-        WR8(OBJ->work_e[slot], 0);
-        sub_(SpeedByPlayerSide101B, slot, 0xB6AA);
-    } else if ((cpu.p & P_C) == 0) {
-        goto choose;
-    }
-    move_and_land_(slot, 0xB6AF);
-    lda((uint8_t)(cpu.a & 0x01));
-    if (cpu.a == 0) {
-        lda(0x04);
-        WR8(OBJ->work_e[slot], cpu.a);
-        sub_(SpeedByPlayerSide101B, slot, 0xB605);
-        state_(slot, 0x07);
-        put_(COL(OBJ->vy_hi), slot, 0xFC);
-        WR8(OBJ->substate[slot], 0);
-        stop_here_(slot);
-        return;
-    }
-choose:
     near_x(slot, 0xB6B9);
     cmp(cpu.a, 0x28);
     if (cpu.a < 0x28) {
@@ -686,6 +664,64 @@ choose:
     sub_(HitBoxByFrameRow101B, slot, 0xB702);
     state_(slot, 0x05);
     stop_here_(slot);
+}
+
+void abi_ChooseByPlayer101B(void)
+{
+    ChooseByPlayer101B(cpu.x);
+}
+
+/*
+ * @routine 101B:6AA MoveThenPounceOrChoose101B
+ * @run 70:B6AA
+ * WHAT IT DOES: Moves and lands; then by a random bit leaps as PounceChoice101B does, or chooses (ChooseByPlayer101B).
+ * HOW: The calls in turn; the leap is the code at $B5FD, written out here.
+ * WAITS: no.
+ * Entry: X object. Exit: as the last call, compare or load left them.
+ */
+void MoveThenPounceOrChoose101B(uint8_t slot)
+{
+    move_and_land_(slot, 0xB6AF);
+    lda((uint8_t)(cpu.a & 0x01));
+    if (cpu.a == 0) {
+        lda(0x04);
+        WR8(OBJ->work_e[slot], cpu.a);
+        sub_(SpeedByPlayerSide101B, slot, 0xB605);
+        state_(slot, 0x07);
+        put_(COL(OBJ->vy_hi), slot, 0xFC);
+        WR8(OBJ->substate[slot], 0);
+        stop_here_(slot);
+        return;
+    }
+    ChooseByPlayer101B(slot);
+}
+
+void abi_MoveThenPounceOrChoose101B(void)
+{
+    MoveThenPounceOrChoose101B(cpu.x);
+}
+
+/*
+ * @routine 101B:696 LandThenChoose101B
+ * @run 70:B696
+ * WHAT IT DOES: Plays row 2 to a landing, then by the distance and the player's state: wait, walk, turn or attack.
+ * HOW: The calls in turn; runs into MoveThenPounceOrChoose101B.
+ * WAITS: no.
+ * Entry: X object. Exit: as the last call, compare or load left them.
+ */
+void LandThenChoose101B(uint8_t slot)
+{
+    ldy(0x02);
+    sub_(ListByRowThenBox101C, slot, 0xB69B);
+    if ((cpu.p & P_Z) != 0) {
+        WR8(OBJ->substate[slot], 0);
+        WR8(OBJ->work_e[slot], 0);
+        sub_(SpeedByPlayerSide101B, slot, 0xB6AA);
+    } else if ((cpu.p & P_C) == 0) {
+        ChooseByPlayer101B(slot);
+        return;
+    }
+    MoveThenPounceOrChoose101B(slot);
 }
 
 void abi_LandThenChoose101B(void)

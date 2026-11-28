@@ -101,45 +101,59 @@ FaceOrCharge101B_at4:
 
 ; @routine 101B:696 LandThenChoose101B
 ; @run 70:B696
-; @stop B725
 ; WHAT IT DOES: Plays row 2 to a landing, then by the distance and the player's state: wait, walk, turn or attack.
-; HOW: The calls in turn.
+; HOW: The calls in turn; runs into MoveThenPounceOrChoose101B.
 ; WAITS: no.
 ; Entry: X object. Exit: as the last call, compare or load left them.
-LandThenChoose101BProbe = $B725 ; a routine of this overlay
 LandThenChoose101B:
     ldy #$02
     jsr ListByRowThenBox101C
     beq LandThenChoose101B_at0
-    bcc LandThenChoose101B_at1
-    bra LandThenChoose101B_at2
+    bcc ChooseByPlayer101B
+    bra MoveThenPounceOrChoose101B
 LandThenChoose101B_at0:
     stz a:OBJ_SUBSTATE,x
     stz a:OBJ_WORK_E,x
     jsr SpeedByPlayerSide101B
-LandThenChoose101B_at2:
+
+; @routine 101B:6AA MoveThenPounceOrChoose101B
+; @run 70:B6AA
+; WHAT IT DOES: Moves and lands; then by a random bit leaps as PounceChoice101B does, or chooses (ChooseByPlayer101B).
+; HOW: The calls in turn; the leap is the code at $B5FD, written out here.
+; WAITS: no.
+; Entry: X object. Exit: as the last call, compare or load left them.
+MoveThenPounceOrChoose101B:
     lda #$04
     jsr VecMoveAndLand
     and #$01
-    bne LandThenChoose101B_at1
+    bne ChooseByPlayer101B
     jmp PounceChoice101B+$16
-LandThenChoose101B_at1:
+
+; @routine 101B:6B6 ChooseByPlayer101B
+; @run 70:B6B6
+; @stop B725
+; WHAT IT DOES: By the distance and the player's state: waits, walks, turns or attacks.
+; HOW: The calls in turn.
+; WAITS: no.
+; Entry: X object. Exit: as the last call, compare or load left them.
+ChooseByPlayer101BProbe = $B725 ; a routine of this overlay
+ChooseByPlayer101B:
     jsr VecDistanceXToPlayer
     cmp #$28
-    bcc LandThenChoose101B_at3
+    bcc ChooseByPlayer101B_at3
     lda a:OBJ_STATE,x
     cmp #$03
-    bcs LandThenChoose101B_at4
+    bcs ChooseByPlayer101B_at4
     lda a:OBJ_FACING_LEFT
     eor a:OBJ_FACING_LEFT,x
-    bne LandThenChoose101B_at5
-LandThenChoose101B_at4:
-    jsr LandThenChoose101BProbe
-    bcc LandThenChoose101B_at6
-    beq LandThenChoose101B_at7
-LandThenChoose101B_at6:
+    bne ChooseByPlayer101B_at5
+ChooseByPlayer101B_at4:
+    jsr ChooseByPlayer101BProbe
+    bcc ChooseByPlayer101B_at6
+    beq ChooseByPlayer101B_at7
+ChooseByPlayer101B_at6:
     rts
-LandThenChoose101B_at3:
+ChooseByPlayer101B_at3:
     stz a:OBJ_WORK_E,x
     stz a:OBJ_VX_HI,x
     stz a:OBJ_VX_LO,x
@@ -149,7 +163,7 @@ LandThenChoose101B_at3:
     stz a:OBJ_ANIM_STEP,x
     stz a:OBJ_ANIM_TIMER,x
     rts
-LandThenChoose101B_at7:
+ChooseByPlayer101B_at7:
     stz a:OBJ_WORK_E,x
     stz a:OBJ_VX_HI,x
     stz a:OBJ_VX_LO,x
@@ -163,7 +177,7 @@ LandThenChoose101B_at7:
     stz a:OBJ_ANIM_STEP,x
     stz a:OBJ_ANIM_TIMER,x
     rts
-LandThenChoose101B_at5:
+ChooseByPlayer101B_at5:
     lda #$08
     sta a:OBJ_WORK_E,x
     jsr SpeedByPlayerSide101B

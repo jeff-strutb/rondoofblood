@@ -431,9 +431,8 @@ void FallAnimated1171(uint8_t slot)
     Sum sum;
 
     (void)step_list(slot, 0x9346, true, 0x937A);
-    cpu.x = slot;                                     /* LandOnRowThenDebris117C reads X and Y */
     jsr_push(0x937D);
-    LandOnRowThenDebris117C(slot);
+    LandOnRowThenDebris117C(slot, cpu.y);             /* the Y its sound call keeps */
     jsr_pop();
     speed = RD8(OBJ->vy_lo[slot]);
     sum = add_bytes(speed, 0x20, false);
@@ -1034,10 +1033,8 @@ void FallThenBecomeKind9B117D(uint8_t slot, uint8_t y)
         WR8(OBJ->state[slot], 0);
         return;
     }
-    cpu.x = slot;                                     /* LandOnRowThenDebris117C reads X and Y */
-    cpu.y = y;
     jsr_push(0xC370);
-    LandOnRowThenDebris117C(slot);
+    LandOnRowThenDebris117C(slot, y);
     jsr_pop();
     jsr_push(0xC373);
     (void)ApplyGravity(slot);

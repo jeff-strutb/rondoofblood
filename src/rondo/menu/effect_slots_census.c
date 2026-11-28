@@ -172,42 +172,43 @@ static Exit run_effect_list(const EffectLayout *layout, uint8_t slot)
     PaletteLoad load = { { 0, false, false }, 0 };
     uint8_t timer, y, value, rounds, count;
     bool loaded = false;
+    const EffectShape *shape = shape_of(layout);
 
     for (;;) {
-        timer = RD8(SLOTS->timer[slot]);
+        timer = slot_read(shape, COLUMN_TIMER, slot);
         if (timer != 0) {
-            exit = effect_exit(timer, DEC8(SLOTS->timer[slot]));
+            exit = effect_exit(timer, slot_add(shape, COLUMN_TIMER, slot, 0xFF));
             if (loaded) {
                 effect_after_load(&exit, load);
             }
             return exit;
         }
-        select_effect_list(RD8(SLOTS->script[slot]), layout->list_table, LIST_POINTER);
+        select_effect_list(slot_read(shape, COLUMN_SCRIPT, slot), layout->list_table, LIST_POINTER);
         y = 0;
         value = RD8_PTR_Y(ZP->temp00, y);
-        WR8(SLOTS->timer[slot], value);
+        slot_write(shape, COLUMN_TIMER, slot, value);
         for (;;) {
-            y = (uint8_t)((uint8_t)(RD8(SLOTS->f18[slot]) << 2) + 2);
+            y = (uint8_t)((uint8_t)(slot_read(shape, COLUMN_CURSOR, slot) << 2) + 2);
             value = RD8_PTR_Y(ZP->temp00, y);
             if (value != LIST_END) {
                 load = overlay_palette_load_shim(layout, y);
                 loaded = true;
-                INC8(SLOTS->f18[slot]);
+                slot_add(shape, COLUMN_CURSOR, slot, 1);
                 break;
             }
-            INC8(SLOTS->f24[slot]);
-            WR8(SLOTS->f18[slot], 0);
+            slot_add(shape, COLUMN_ROUNDS, slot, 1);
+            slot_write(shape, COLUMN_CURSOR, slot, 0);
             y = 1;
             value = RD8_PTR_Y(ZP->temp00, y);
             if ((value & 0x80) != 0) {
                 continue;
             }
             rounds = (uint8_t)(value & 0x7F);
-            count = RD8(SLOTS->f24[slot]);
+            count = slot_read(shape, COLUMN_ROUNDS, slot);
             if (rounds >= count) {
                 continue;
             }
-            clear_effect_slot(shape_of(layout), slot);
+            clear_effect_slot(shape, slot);
             exit = effect_exit(rounds, (uint8_t)(rounds - count));
             exit.c = false;
             exit.c_kept = false;

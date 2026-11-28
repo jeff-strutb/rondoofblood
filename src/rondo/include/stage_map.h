@@ -325,6 +325,8 @@ StageExit LoadStageEntryResident(void);
 StageExit InitStage(uint8_t x, uint8_t y);
 StageExit InitStageB(uint8_t x, uint8_t y);
 StageExit InitStageC(uint8_t x, uint8_t y);
+StageExit SetUpStageScrollTwice12CE(void);
+void abi_SetUpStageScrollTwice12CE(void);
 
 /* system/stage_state_start.c: the state a stage starts in. */
 StageExit EnterStageState(StageRegs entry);

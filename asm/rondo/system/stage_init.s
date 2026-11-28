@@ -110,12 +110,20 @@ InitStageC:
     lda a:ScrollXLo
     sta z:zBiosAh
     jsr VecClearScreenState
-    bra InitStageC_at0
+    bra SetUpStageScrollTwice12CE+10
+
+; @routine 12CE:0FB SetUpStageScrollTwice12CE
+; @run 6B:88FB
+; WHAT IT DOES: InitStageC without the screen clear: keeps the camera's X in zBiosAl-Ah, then clears the scroll
+; state, loads the section's entry and runs the overlay's set-ups, as InitStageC does from $8905.
+; HOW: Two loads and stores, then runs into the code InitStageC also branches to.
+; WAITS: no.
+; Entry: X and Y as the block moves push them. Exit: as LoadStageEntry; X and V as the set-up code left them.
+SetUpStageScrollTwice12CE:
     lda a:ScrollXHiScreen
     sta z:zBiosAl
     lda a:ScrollXLo
     sta z:zBiosAh
-InitStageC_at0:
     tai KernelZeros,ScrollXFrac,$0030
     tai KernelZeros,ScrollColumnBlocks,$0088
     stz a:OBJ_SPRITE_FLIP

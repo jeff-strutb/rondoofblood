@@ -48,28 +48,14 @@ static StageRegs load_entry(StageRegs r, uint16_t ret)
 }
 
 /*
- * The stage start: clears the screen with the scroll saved in zBiosAl, clears the scroll state,
- * loads the section's entry, maps the object bank and runs the overlay's first set-up; when the
- * overlay's table says the section has a second set-up, clears and loads again and runs that;
- * clears once more and ends as the entry loader.
+ * The stage start from the clearing of the scroll state on, where an overlay's entry without the screen clear joins it:
+ * clears the scroll state, loads the section's entry, maps the object bank and runs the set-ups.
  */
-StageExit InitStageBody(uint8_t x, uint8_t y, const InitStageLayout *layout)
+static StageExit init_stage_from_clear(StageRegs r, const InitStageLayout *layout)
 {
-    StageRegs r = { 0, x, y, false, false, 0 };
     StageExit end;
     uint8_t a;
 
-    a = RD8(SCROLLE->x_hi_screen[0]);
-    WR8(ZP->bios_a.lo, a);
-    a = RD8(SCROLL->x_lo[0]);
-    WR8(ZP->bios_a.hi, a);
-    r.a = a;
-    r.nz = a;
-    stage_regs_load_shim(r);
-    jsr_push(layout->clear_screen_return);
-    abi_ClearScreenState();
-    jsr_pop();
-    r = stage_regs_from_cpu_shim(r);
     clear_scroll_shim(r);
     WR8(OBJ->sprite_flip[0], 0);
     r = load_entry(r, layout->first_load_return);
@@ -103,6 +89,31 @@ StageExit InitStageBody(uint8_t x, uint8_t y, const InitStageLayout *layout)
         end.set |= EXIT_V;
     }
     return end;
+}
+
+/*
+ * The stage start: clears the screen with the scroll saved in zBiosAl, clears the scroll state,
+ * loads the section's entry, maps the object bank and runs the overlay's first set-up; when the
+ * overlay's table says the section has a second set-up, clears and loads again and runs that;
+ * clears once more and ends as the entry loader.
+ */
+StageExit InitStageBody(uint8_t x, uint8_t y, const InitStageLayout *layout)
+{
+    StageRegs r = { 0, x, y, false, false, 0 };
+    uint8_t a;
+
+    a = RD8(SCROLLE->x_hi_screen[0]);
+    WR8(ZP->bios_a.lo, a);
+    a = RD8(SCROLL->x_lo[0]);
+    WR8(ZP->bios_a.hi, a);
+    r.a = a;
+    r.nz = a;
+    stage_regs_load_shim(r);
+    jsr_push(layout->clear_screen_return);
+    abi_ClearScreenState();
+    jsr_pop();
+    r = stage_regs_from_cpu_shim(r);
+    return init_stage_from_clear(r, layout);
 }
 
 /*
@@ -172,4 +183,34 @@ StageExit InitStageC(uint8_t x, uint8_t y)
 void abi_InitStageC(void)
 {
     stage_exit_shim(InitStageC(cpu.x, cpu.y));
+}
+
+/*
+ * @routine 12CE:0FB SetUpStageScrollTwice12CE
+ * @run 6B:88FB
+ * WHAT IT DOES: InitStageC without the screen clear: keeps the camera's X in zBiosAl-Ah, then clears the scroll
+ * state, loads the section's entry and runs the overlay's set-ups, as InitStageC does from $8905.
+ * HOW: Two loads and stores, then runs into the code InitStageC also branches to.
+ * WAITS: no.
+ * Entry: X and Y as the block moves push them. Exit: as LoadStageEntry; X and V as the set-up code left them.
+ */
+StageExit SetUpStageScrollTwice12CE(void)
+{
+    static const InitStageLayout layout = { CLEAR_SCREEN_RETURN, FIRST_LOAD_RETURN, MAP_RETURN, FIRST_CODE_RETURN,
+                                            SECOND_LOAD_RETURN, SECOND_CODE_RETURN, EFFECT_TABLE, 0xACD5, 0xAD3A };
+    StageRegs r = stage_regs_entry_shim();
+    uint8_t a;
+
+    a = RD8(SCROLLE->x_hi_screen[0]);
+    WR8(ZP->bios_a.lo, a);
+    a = RD8(SCROLL->x_lo[0]);
+    WR8(ZP->bios_a.hi, a);
+    r.a = a;
+    r.nz = a;
+    return init_stage_from_clear(r, &layout);
+}
+
+void abi_SetUpStageScrollTwice12CE(void)
+{
+    stage_exit_shim(SetUpStageScrollTwice12CE());
 }

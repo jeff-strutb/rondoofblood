@@ -905,6 +905,16 @@ def follow_all(disc, mems):
             m.drain()
             limits = m.table_limits()
         maps[key] = m
+    for key, sec, mem in boot_programs(disc, mems):
+        limits = {}
+        for _ in range(2):
+            m = Map(disc, mem, key)
+            m.limits = limits
+            m.call(sec * SECTOR, 0x3000, St([0xFF, WORK, 0x80, 0x81, 0x82, 0x83, 0x84, CARD_ROM]),
+                   "a boot build: run at $3000")
+            m.drain()
+            limits = m.table_limits()
+        maps[key] = m
     for m in maps.values():
         m.kstarts = m.kept()
         m.kentries = {(k[0], k[1]) for k in m.keep}
@@ -1076,6 +1086,9 @@ def unloaded_programs(disc, mems):
             continue
         run = 0
         while sec + run < nsec and sec + run not in loaded and run < 12:
+            # a later sector that opens with its own jump table starts a program of its own (14E1 after 14DD)
+            if run and jump_table(buf, (sec + run) * SECTOR, SECTOR)[0] is not None:
+                break
             run += 1
         w, targets = jump_table(buf, sec * SECTOR, run * SECTOR)
         if w is None:
@@ -1088,6 +1101,27 @@ def unloaded_programs(disc, mems):
         mem.load(sec, run, w << 13, mpr)
         taken.update(range(sec, sec + run))
         out.append((f"unloaded{sec:04X}", mem, tuple(mpr), targets))
+    return out
+
+
+def boot_programs(disc, mems):
+    """Builds of the boot program that no read loads: a sector that opens with the boot block's first 16 bytes
+    (sector 2's, run at $3000), with the two sectors before it as its $2800 part, as the boot block has.
+    [(name, sector, Mem)]"""
+    buf = disc.buf
+    loaded = set()
+    for _, mem in mems.all():
+        for a in mem.b.values():
+            loaded.update(x // SECTOR for x in a if x >= 0)
+    head = buf[2 * SECTOR:2 * SECTOR + 16]
+    out = []
+    for sec in range(3, len(buf) // SECTOR):
+        if sec in loaded or buf[sec * SECTOR:sec * SECTOR + 16] != head:
+            continue
+        mem = Mem()
+        mem.load(sec - 2, 2, 0x2800, [None, WORK] + [None] * 6)
+        mem.load(sec, 1, 0x3000, [None, WORK] + [None] * 6)
+        out.append((f"boot{sec:04X}", sec, mem))
     return out
 
 

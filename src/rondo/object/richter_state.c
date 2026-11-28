@@ -503,16 +503,16 @@ void abi_RichterVecSetIdle(void)
 }
 
 /*
- * @routine 01B9:01E RichterVecCE73
+ * @routine 01B9:01E RichterVecApplyVelocity
  * @run 6D:A01E
- * WHAT IT DOES: Goes to RichterObjectMove.
+ * WHAT IT DOES: Goes to RichterObjectApplyVelocity.
  * HOW: One jump.
  * WAITS: no.
- * Entry, exit: as RichterObjectMove.
+ * Entry, exit: as RichterObjectApplyVelocity.
  */
-void abi_RichterVecCE73(void)
+void abi_RichterVecApplyVelocity(void)
 {
-    abi_RichterObjectMove();
+    abi_RichterObjectApplyVelocity();
 }
 
 /*

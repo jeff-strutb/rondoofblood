@@ -2827,13 +2827,13 @@ RichterKind10Frame:
 ; @run 6E:CE3D
 ; WHAT IT DOES: Moves an object against the scroll (unless the camera is in mode $17), then by its velocity.
 ; HOW: ScrollSpeedX and ScrollSpeedY negated and added with their signs (zTemp10 the high byte);
-; RichterObjectAddXLow and RichterObjectAddXHigh; runs on into RichterObjectMove.
+; RichterObjectAddXLow and RichterObjectAddXHigh; runs on into RichterObjectApplyVelocity.
 ; WAITS: no.
-; Entry: X object. Exit: as RichterObjectMove.
+; Entry: X object. Exit: as RichterObjectApplyVelocity.
 RichterObjectScrollAndMove:
     lda a:CameraMode
     cmp #$17
-    beq RichterObjectMove
+    beq RichterObjectApplyVelocity
     stz z:zTemp10
     lda a:ScrollSpeedX
     eor #$FF
@@ -2858,13 +2858,13 @@ RichterObjectScrollAndMove_at1:
     adc a:OBJ_Y_HI,x
     sta a:OBJ_Y_HI,x
 
-; @routine 01BE:673 RichterObjectMove
+; @routine 01BE:673 RichterObjectApplyVelocity
 ; @run 6E:CE73
 ; WHAT IT DOES: Moves an object by its velocity, Y then X.
 ; HOW: ApplyVelocityY, then a tail jump to ApplyVelocityX (through their kernel vectors).
 ; WAITS: no.
 ; Entry: X object. Exit: as ApplyVelocityX.
-RichterObjectMove:
+RichterObjectApplyVelocity:
     jsr VecApplyVelocityY
     jmp VecApplyVelocityX
 
@@ -3050,7 +3050,7 @@ RichterKind6CircleStart:
 ; @run 6E:D035
 ; WHAT IT DOES: A step of kind 6's circle until the count reaches $73: moved, its angle 2 on, its velocity from
 ; the angle at its speed, the count up.
-; HOW: RichterObjectMove; zWaveCounter read; SetVelocityFromAngle (through its kernel vector).
+; HOW: RichterObjectApplyVelocity; zWaveCounter read; SetVelocityFromAngle (through its kernel vector).
 ; WAITS: no.
 ; Entry: X the slot. Exit: at $73, A $73, Z and C set; else N and Z from the count, the rest as
 ; SetVelocityFromAngle.
@@ -3060,7 +3060,7 @@ RichterKind6CircleStep:
     bne RichterKind6CircleStep_at0
     rts
 RichterKind6CircleStep_at0:
-    jsr RichterObjectMove
+    jsr RichterObjectApplyVelocity
     lda z:zWaveCounter
     lda a:OBJ_WORK_D,x
     clc
@@ -3801,7 +3801,7 @@ RichterKind16Aim_at2:
 ; state; while its timer runs, moved, turned back both ways at $38; at its end stopped, hitbox off, animation
 ; $0F.
 ; HOW: RichterObjectAnimationRunning; NegateVelocityX ($D869) and RichterObjectNegateVelocityY; a jump to
-; RichterObjectMove; RichterObjectStop.
+; RichterObjectApplyVelocity; RichterObjectStop.
 ; WAITS: no.
 ; Entry: zRichterObject the slot. Exit: as its last step left them.
 RichterKind16Fly:
@@ -3816,7 +3816,7 @@ RichterKind16Fly:
     jsr RichterObjectNegateVelocityY
 RichterKind16Fly_at2:
     dec a:OBJ_ANIM_TIMER,x
-    jmp RichterObjectMove
+    jmp RichterObjectApplyVelocity
 RichterKind16Fly_at1:
     jsr RichterObjectStop
     stz a:OBJ_HITBOX_ON,x
@@ -3956,13 +3956,13 @@ RichterKind18Start_at0:
 ; WHAT IT DOES: Kind $12 flying to the screen's middle: moved; there ($7C-$83 across, $48-$57 down), stopped;
 ; once its animation ends, script 2 on slot 3, both halves get a hitbox $38 by $18 (crossed), on, hit timer
 ; $0E, $10 frames, the next state; the second half at its place.
-; HOW: RichterObjectMove; RichterObjectStop, RichterObjectAnimationWait; StartSoleScriptSlot with X pushed;
+; HOW: RichterObjectApplyVelocity; RichterObjectStop, RichterObjectAnimationWait; StartSoleScriptSlot with X pushed;
 ; runs on into RichterKind18Pair.
 ; WAITS: no.
 ; Entry: zRichterObject the slot. Exit: as RichterKind18Pair, or the last compare.
 RichterKind18Fly:
     ldx z:zRichterObject
-    jsr RichterObjectMove
+    jsr RichterObjectApplyVelocity
     lda a:OBJ_X_LO,x
     cmp #$7C
     bcc RichterKind18Fly_at0
@@ -4035,7 +4035,7 @@ RichterKind18Hold_at0:
 ; WHAT IT DOES: Kind $12 rising: when its frames run out, as RichterKind18End; moved, its half paired; past $80
 ; frames left, its Y speed $10 less a frame; off the first screen, back on it with a step of $40 across and
 ; sound $35 or $36 by bit 7 of the step's sum, paired again; marked.
-; HOW: RichterObjectMove, RichterKind18Pair, RichterObjectAddXLow, SoundCommand; runs on into
+; HOW: RichterObjectApplyVelocity, RichterKind18Pair, RichterObjectAddXLow, SoundCommand; runs on into
 ; RichterKind18Mark.
 ; WAITS: no.
 ; Entry: zRichterObject the slot. Exit: as RichterKind18Mark or RichterKind18End.
@@ -4043,7 +4043,7 @@ RichterKind18Rise:
     ldx z:zRichterObject
     dec a:OBJ_ANIM_TIMER,x
     beq RichterKind18End
-    jsr RichterObjectMove
+    jsr RichterObjectApplyVelocity
     jsr RichterKind18Pair
     lda a:OBJ_ANIM_TIMER,x
     cmp #$80

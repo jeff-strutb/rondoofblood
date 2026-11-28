@@ -4274,14 +4274,14 @@ void RichterKind10Frame(void)
 }
 
 /*
- * @routine 01BE:673 RichterObjectMove
+ * @routine 01BE:673 RichterObjectApplyVelocity
  * @run 6E:CE73
  * WHAT IT DOES: Moves an object by its velocity, Y then X.
  * HOW: ApplyVelocityY, then a tail jump to ApplyVelocityX (through their kernel vectors).
  * WAITS: no.
  * Entry: X object. Exit: as ApplyVelocityX.
  */
-void RichterObjectMove(void)
+void RichterObjectApplyVelocity(void)
 {
     JSR(0xCE76, axis_move_exit_shim(ApplyVelocityY(cpu.x)));
     axis_move_exit_shim(ApplyVelocityX(cpu.x));
@@ -4292,9 +4292,9 @@ void RichterObjectMove(void)
  * @run 6E:CE3D
  * WHAT IT DOES: Moves an object against the scroll (unless the camera is in mode $17), then by its velocity.
  * HOW: ScrollSpeedX and ScrollSpeedY negated and added with their signs (zTemp10 the high byte);
- * RichterObjectAddXLow and RichterObjectAddXHigh; runs on into RichterObjectMove.
+ * RichterObjectAddXLow and RichterObjectAddXHigh; runs on into RichterObjectApplyVelocity.
  * WAITS: no.
- * Entry: X object. Exit: as RichterObjectMove.
+ * Entry: X object. Exit: as RichterObjectApplyVelocity.
  */
 void RichterObjectScrollAndMove(void)
 {
@@ -4325,7 +4325,7 @@ void RichterObjectScrollAndMove(void)
         op_adc(RD8(OBJ->y_hi[cpu.x]));
         WR8(OBJ->y_hi[cpu.x], cpu.a);
     }
-    RichterObjectMove();
+    RichterObjectApplyVelocity();
 }
 
 /*
@@ -4558,7 +4558,7 @@ void RichterKind6CircleStart(void)
  * @run 6E:D035
  * WHAT IT DOES: A step of kind 6's circle until the count reaches $73: moved, its angle 2 on, its velocity from
  * the angle at its speed, the count up.
- * HOW: RichterObjectMove; zWaveCounter read; SetVelocityFromAngle (through its kernel vector).
+ * HOW: RichterObjectApplyVelocity; zWaveCounter read; SetVelocityFromAngle (through its kernel vector).
  * WAITS: no.
  * Entry: X the slot. Exit: at $73, A $73, Z and C set; else N and Z from the count, the rest as
  * SetVelocityFromAngle.
@@ -4570,7 +4570,7 @@ void RichterKind6CircleStep(void)
     if (cpu.p & P_Z) {
         return;
     }
-    JSR(0xD040, RichterObjectMove());
+    JSR(0xD040, RichterObjectApplyVelocity());
     op_lda(RD8(ZP->wave_counter));
     op_lda(RD8(OBJ->work_d[cpu.x]));
     op_clc();
@@ -5462,7 +5462,7 @@ void RichterKind16Aim(void)
  * state; while its timer runs, moved, turned back both ways at $38; at its end stopped, hitbox off, animation
  * $0F.
  * HOW: RichterObjectAnimationRunning; NegateVelocityX ($D869) and RichterObjectNegateVelocityY; a jump to
- * RichterObjectMove; RichterObjectStop.
+ * RichterObjectApplyVelocity; RichterObjectStop.
  * WAITS: no.
  * Entry: zRichterObject the slot. Exit: as its last step left them.
  */
@@ -5495,7 +5495,7 @@ void RichterKind16Fly(void)
         JSR(0xD66B, RichterObjectNegateVelocityY());
     }
     WR8(OBJ->anim_timer[cpu.x], f_dec(RD8(OBJ->anim_timer[cpu.x])));
-    RichterObjectMove();
+    RichterObjectApplyVelocity();
 }
 
 /*
@@ -5678,7 +5678,7 @@ void RichterKind18Start(void)
  * WHAT IT DOES: Kind $12 flying to the screen's middle: moved; there ($7C-$83 across, $48-$57 down), stopped;
  * once its animation ends, script 2 on slot 3, both halves get a hitbox $38 by $18 (crossed), on, hit timer
  * $0E, $10 frames, the next state; the second half at its place.
- * HOW: RichterObjectMove; RichterObjectStop, RichterObjectAnimationWait; StartSoleScriptSlot with X pushed;
+ * HOW: RichterObjectApplyVelocity; RichterObjectStop, RichterObjectAnimationWait; StartSoleScriptSlot with X pushed;
  * runs on into RichterKind18Pair.
  * WAITS: no.
  * Entry: zRichterObject the slot. Exit: as RichterKind18Pair, or the last compare.
@@ -5688,7 +5688,7 @@ void RichterKind18Fly(void)
     uint8_t next;
 
     op_ldx(RD8(ZP->richter_object));
-    JSR(0xD746, RichterObjectMove());
+    JSR(0xD746, RichterObjectApplyVelocity());
     op_lda(RD8(OBJ->x_lo[cpu.x]));
     op_cmp(0x7C);
     if (!(cpu.p & P_C)) {
@@ -5769,7 +5769,7 @@ void RichterKind18Hold(void)
  * WHAT IT DOES: Kind $12 rising: when its frames run out, as RichterKind18End; moved, its half paired; past $80
  * frames left, its Y speed $10 less a frame; off the first screen, back on it with a step of $40 across and
  * sound $35 or $36 by bit 7 of the step's sum, paired again; marked.
- * HOW: RichterObjectMove, RichterKind18Pair, RichterObjectAddXLow, SoundCommand; runs on into
+ * HOW: RichterObjectApplyVelocity, RichterKind18Pair, RichterObjectAddXLow, SoundCommand; runs on into
  * RichterKind18Mark.
  * WAITS: no.
  * Entry: zRichterObject the slot. Exit: as RichterKind18Mark or RichterKind18End.
@@ -5782,7 +5782,7 @@ void RichterKind18Rise(void)
         RichterKind18End();
         return;
     }
-    JSR(0xD7C2, RichterObjectMove());
+    JSR(0xD7C2, RichterObjectApplyVelocity());
     JSR(0xD7C5, RichterKind18Pair());
     op_lda(RD8(OBJ->anim_timer[cpu.x]));
     op_cmp(KIND18_FALL_AT);
@@ -6304,7 +6304,7 @@ void abi_RichterKind4Burn(void) { RichterKind4Burn(); }
 void abi_RichterKind4Drop(void) { RichterKind4Drop(); }
 void abi_RichterKind4Frame(void) { RichterKind4Frame(); }
 void abi_RichterKind10Frame(void) { RichterKind10Frame(); }
-void abi_RichterObjectMove(void) { RichterObjectMove(); }
+void abi_RichterObjectApplyVelocity(void) { RichterObjectApplyVelocity(); }
 void abi_RichterObjectScrollAndMove(void) { RichterObjectScrollAndMove(); }
 void abi_RichterAngleToObject(void) { RichterAngleToObject(); }
 void abi_RichterKind11Start(void) { RichterKind11Start(); }

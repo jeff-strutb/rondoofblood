@@ -88,14 +88,14 @@ RichterVecSetAnimation:
 RichterVecAnimationTick:
     jmp RichterAnimationTick
 
-; @routine 01B9:01E RichterVecCE73
+; @routine 01B9:01E RichterVecApplyVelocity
 ; @run 6D:A01E
-; WHAT IT DOES: Goes to $CE73.
+; WHAT IT DOES: Goes to RichterObjectApplyVelocity.
 ; HOW: One jump.
 ; WAITS: no.
-; Entry, exit: as that code.
-RichterVecCE73:
-    jmp HitBoxByFrameTableCE8F_at0
+; Entry, exit: as RichterObjectApplyVelocity.
+RichterVecApplyVelocity:
+    jmp RichterObjectApplyVelocity
 
 ; @routine 01B9:021 RichterVecWall
 ; @run 6D:A021

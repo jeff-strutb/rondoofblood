@@ -1378,6 +1378,9 @@ def progress(disc, mems, maps, cps):
             seen.add(x)
             x = canon[x]
         return x
+    starts_at = collections.defaultdict(list)   # (run address, first 8 bytes) -> filed routines starting so
+    for p in filed_:
+        starts_at[(p["run"], buf[p["disc"]:p["disc"] + 8])].append(p["disc"])
     at_run = {}                             # (run address, the next 8 bytes) -> a filed byte there
     for p in filed_:
         for o in range(p["end"]):
@@ -1387,7 +1390,15 @@ def progress(disc, mems, maps, cps):
         if d in pieces or r is None:
             continue
         t = at_run.get((r, buf[d:d + 8]))
-        if t is None or t == d or buf[d:d + n] != buf[t:t + n] or chain(t) == d:
+        if t is not None and buf[d:d + n] != buf[t:t + n]:
+            # the body starts with the bytes of one whole filed routine at the same run address (the stages'
+            # SetUpStageScrollTwice at $88FB, whose C reaches what follows it by run address): those bytes are a
+            # copy of it, and the rest of the body is counted as itself
+            t = next((a for a in starts_at.get((r, buf[d:d + 8]), ()) if a != d and pieces[a] < n
+                      and buf[d:d + pieces[a]] == buf[a:a + pieces[a]]), None)
+            if t is not None:
+                n = pieces[t]
+        if t is None or t == d or chain(t) == d:
             continue
         for j in range(n):
             canon.setdefault(d + j, t + j)
@@ -1560,7 +1571,11 @@ def todo(disc, mems, maps):
     elsewhere is listed once, at its first place."""
     buf = disc.buf
     import asmbuild
-    pieces = sorted((p["disc"], p["disc"] + p["end"], p["name"]) for p in asmbuild.filed_pieces(buf))
+    filed_ = asmbuild.filed_pieces(buf)
+    pieces = sorted((p["disc"], p["disc"] + p["end"], p["name"]) for p in filed_)
+    first = {}                              # (run address, first 8 bytes) -> a filed routine starting so
+    for p in filed_:
+        first.setdefault((p["run"], buf[p["disc"]:p["disc"] + 8]), (p["disc"], p["disc"] + p["end"], p["name"]))
     starts_ = [a for a, _, _ in pieces]
     import bisect
     finished = {}
@@ -1596,6 +1611,13 @@ def todo(disc, mems, maps):
             if i >= 0 and pieces[i][0] <= d < pieces[i][1]:
                 a, _, name = pieces[i]
                 status = "done" if finished.get(a) else "C unfinished" if a in finished else "assembly only"
+            else:
+                # its first bytes are a whole filed routine that runs at the same address: a copy of it
+                c_ = first.get((pc, buf[d:d + 8]))
+                if c_ is not None:
+                    a_, e_, nm_ = c_
+                    if a_ != d and e_ - a_ < end - d and buf[d:d + e_ - a_] == buf[a_:e_]:
+                        status, name = "starts with a copy", nm_
             rows.append((names.get(d // SECTOR, "Not loaded"), d, pc, end - d, status, name))
     rows.sort(key=lambda r: r[1])
     return rows
@@ -1677,7 +1699,7 @@ def main():
         for r in rows:
             b[r[4]] += r[3]
         print(f"to-do list: {path}")
-        for k in ("done", "C unfinished", "assembly only", "to do"):
+        for k in ("done", "C unfinished", "assembly only", "starts with a copy", "to do"):
             print(f"  {k:14} {c[k]:6,} routines {b[k]:9,} B")
     if "--check" in sys.argv[1:]:
         res, miss = check(disc, mems, maps, cps)

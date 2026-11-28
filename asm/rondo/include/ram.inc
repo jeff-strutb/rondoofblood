@@ -1143,3 +1143,5 @@ StageShownScore1 = $3566 ; the score's middle byte as the stage's tile rows show
 StageShownScore2 = $35BE ; the score's high byte as the stage's tile rows show it (BlendStageScoreRows)
 StageBlendScore0 = $371E ; the score's low byte the tile rows are being blended to (BlendStageScoreRows)
 StageSavedMpr6 = $371F ; MPR6 kept across a stage routine (SaveAndMapStageBanks); the same byte as StageVar371E+1
+AdpcmReadStub = $26CC ; 3 bytes of code the kernel's ADPCM read builds and calls: TMA or TAM; the MPR mask; RTS (0046:45E STA $26CD; 463 STA $26CC; 468 STA $26CE; 46B JSR $26CC)
+AdpcmReadSavedBank = $26CF ; the bank the kernel's ADPCM read found in the window it maps; put back at its end (0046:46E STA; 4B5 LDA)

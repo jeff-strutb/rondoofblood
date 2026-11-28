@@ -1165,3 +1165,5 @@ DD74,abs,MariaKind24Speeds,kind 24's X and Y speed words at its start, four byte
 35BE,abs,StageShownScore2,the score's high byte as the stage's tile rows show it (BlendStageScoreRows)
 371E,abs,StageBlendScore0,the score's low byte the tile rows are being blended to (BlendStageScoreRows)
 371F,abs,StageSavedMpr6,MPR6 kept across a stage routine (SaveAndMapStageBanks); the same byte as StageVar371E+1
+26CC,abs,AdpcmReadStub,3 bytes of code the kernel's ADPCM read builds and calls: TMA or TAM; the MPR mask; RTS (0046:45E STA $26CD; 463 STA $26CC; 468 STA $26CE; 46B JSR $26CC)
+26CF,abs,AdpcmReadSavedBank,the bank the kernel's ADPCM read found in the window it maps; put back at its end (0046:46E STA; 4B5 LDA)

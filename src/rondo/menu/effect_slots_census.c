@@ -816,40 +816,42 @@ static Exit run_effect_step(const EffectLayout *layout, uint8_t y_in)
     uint8_t last_slot = 0;
     bool y_set = false, c_set = false, v_set = false, v = false, c = false;
     uint8_t y = 0, a = 0;
+    const EffectShape *shape = shape_of(layout);
+    uint8_t second = shape->paused_slot;
 
-    if ((RD8(ZP->paused) & 1) != 0) {
+    if ((RD8(ZP->paused) & shape->paused_mask) != 0) {
         bool first_ran = false, first_from_cpu = false;
 
         jsr_push(layout->step_paused_ret);
-        type = RD8(SLOTS->kind[2]);
+        type = slot_read(shape, COLUMN_KIND, 2);
         if (type != 0) {
             last = run_effect_dispatch(layout, type, 2);
             first_ran = true;
             first_from_cpu = last.from_cpu;
         }
         jsr_pop();
-        type = RD8(SLOTS->kind[0x0B]);
+        type = slot_read(shape, COLUMN_KIND, second);
         if (type == 0) {
             if (first_ran && first_from_cpu) {          /* the LDA and LDX of the second slot, over what it left */
-                effect_second_empty_shim(0x0B);
+                effect_second_empty_shim(second);
                 return last;
             }
             exit = first_ran ? last : effect_exit(0, 0);
             exit.a = 0;
             exit.a_kept = false;
             exit.nz = 0;
-            exit.x = 0x0B;
+            exit.x = second;
             exit.x_kept = false;
             return exit;
         }
-        exit = run_effect_dispatch(layout, type, 0x0B);
+        exit = run_effect_dispatch(layout, type, second);
         if (first_ran && !first_from_cpu && !exit.from_cpu && !exit.v_set) {
             exit.v = last.v;                            /* the first slot's V stands */
             exit.v_set = last.v_set;
         }
         return exit;
     }
-    type = RD8(SLOTS->kind[3]);
+    type = slot_read(shape, COLUMN_KIND, 3);
     c = type >= 5;
     c_set = true;
     if (type == 5) {
@@ -860,8 +862,8 @@ static Exit run_effect_step(const EffectLayout *layout, uint8_t y_in)
         }
         return exit;
     }
-    for (slot = 0x0B; (int8_t)slot >= 0; slot--) {
-        type = RD8(SLOTS->kind[slot]);
+    for (slot = shape->top_slot; (int8_t)slot >= 0; slot--) {
+        type = slot_read(shape, COLUMN_KIND, slot);
         a = type;
         if (type != 0) {
             WR8(ZP->richter_object, slot);

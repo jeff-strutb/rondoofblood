@@ -1261,7 +1261,9 @@ void abi_LaunchAtPlayerSide117D(void)
  */
 void LandThenState3_117D(uint8_t slot)
 {
-    sub_(LandOnRowThenDebris117C, slot, 0xC1D1);
+    jsr_push(0xC1D1);
+    LandOnRowThenDebris117C(slot, cpu.y);
+    jsr_pop();
     lda(0x0C);
     jsr_push(0xC1D6);
     mover_exit_shim(StopOnLandingFrontColumn(cpu.a, slot, cpu.y, (cpu.p & P_C) != 0), 0x01);

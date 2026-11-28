@@ -1336,6 +1336,8 @@ void CrossFromRandomSide101F(uint8_t slot)
 {
     uint8_t state, value, side, entry, speed;
     Sum sum;
+    FrameStep step;
+    uint8_t list_y;
 
     state = RD8(OBJ->state[slot]);
     if (state == 0) {
@@ -1355,14 +1357,14 @@ void CrossFromRandomSide101F(uint8_t slot)
         WR8(OBJ->vx_lo[slot], rd8((uint16_t)(CrossFromRandomSide101FSpeeds + entry)));
         WR8(OBJ->vx_hi[slot], rd8((uint16_t)(CrossFromRandomSide101FSpeeds + 1 + entry)));
         WR8(OBJ->sprite_set[slot], 0x06);
-        StepListByWorkF1020(slot);                    /* a tail jump */
+        (void)StepListByWorkF1020(slot, &list_y);     /* a tail jump */
         return;
     }
     if (state == 1) {
         jsr_push(0xD79C);
-        StepListByWorkF1020(slot);
+        step = StepListByWorkF1020(slot, &list_y);
         jsr_pop();
-        if ((cpu.p & P_Z) != 0 && (RD8(OBJ->substate[slot]) & 0x02) != 0) {
+        if (step == FRAME_LIST_ENDED && (RD8(OBJ->substate[slot]) & 0x02) != 0) {
             if (DEC8(OBJ->work_d[slot]) == 0) {
                 INC8(OBJ->work_f[slot]);
                 INC8(OBJ->state[slot]);
@@ -1373,9 +1375,9 @@ void CrossFromRandomSide101F(uint8_t slot)
         return;
     }
     jsr_push(0xD7B8);
-    StepListByWorkF1020(slot);
+    step = StepListByWorkF1020(slot, &list_y);
     jsr_pop();
-    if ((cpu.p & P_Z) != 0) {
+    if (step == FRAME_LIST_ENDED) {
         value = RD8(OBJ->substate[slot]);
         WR8(OBJ->substate[slot], (uint8_t)((value ^ 0x01) & 0x01));
         value = RD8(OBJ->facing_left[slot]);
@@ -1467,6 +1469,7 @@ void abi_StartAtOffsetByWorkG1020(void)
  */
 void DriftUpWavingUntilTile1020(uint8_t slot, uint8_t y)
 {
+    uint8_t list_y;
     uint8_t value, high;
     Sum sum;
 
@@ -1509,7 +1512,7 @@ void DriftUpWavingUntilTile1020(uint8_t slot, uint8_t y)
         }
     }
     jsr_push(0xD919);
-    StepListByWorkF1020(slot);
+    (void)StepListByWorkF1020(slot, &list_y);
     jsr_pop();
     WR8(OBJ->vx_lo[slot], 0xC0);
     WR8(OBJ->vx_hi[slot], 0xFE);

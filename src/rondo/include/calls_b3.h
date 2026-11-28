@@ -21,13 +21,13 @@ void ToState5WhenSlot2Ready088B(uint8_t slot);
 void abi_ToState5WhenSlot2Ready088B(void);
 void StartWhenSlot18Ready088B(uint8_t slot);
 void abi_StartWhenSlot18Ready088B(void);
-void ClearFirstEmptySlot0EBD(void);
+bool ClearFirstEmptySlot0EBD(uint8_t *empty);
 void abi_ClearFirstEmptySlot0EBD(void);
-void StepListByWorkF1020(uint8_t slot);
+FrameStep StepListByWorkF1020(uint8_t slot, uint8_t *exit_y);
 void abi_StepListByWorkF1020(void);
 void ListThenSubstate1_10CC(uint8_t slot);
 void abi_ListThenSubstate1_10CC(void);
-void SpawnOddFramesAnswer13FB(uint8_t slot);
+bool SpawnOddFramesAnswer13FB(uint8_t slot, uint8_t *y);
 void abi_SpawnOddFramesAnswer13FB(void);
 void LoadAndStartNext161D(uint8_t slot);
 void abi_LoadAndStartNext161D(void);
@@ -39,7 +39,7 @@ void LoadFrame4OrFall0B4C(uint8_t slot);
 void abi_LoadFrame4OrFall0B4C(void);
 void ListFallMove0B4D(uint8_t slot);
 void abi_ListFallMove0B4D(void);
-void LandOnRowThenDebris117C(uint8_t slot);
+void LandOnRowThenDebris117C(uint8_t slot, uint8_t y);
 void abi_LandOnRowThenDebris117C(void);
 
 #endif

@@ -317,7 +317,8 @@ void SpawnAtStep18_13FB(uint8_t slot)
     lda(RD8(OBJ->anim_step[slot]));
     cmp(cpu.a, 0x12);
     if (cpu.a == 0x12) {
-        SpawnOddFramesAnswer13FB(slot);
+        cpu.x = slot;
+        abi_SpawnOddFramesAnswer13FB();
         return;
     }
     abi_flag(P_C, false);

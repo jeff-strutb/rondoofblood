@@ -92,12 +92,13 @@ void abi_DrawScriptBThenClear025A(void)
     DrawScriptBThenClear025A();
 }
 
-/* StartNextUnlessTakenAt: the body of the places below, at: the place's run address. */
+/* StartNextUnlessTakenAt: the body of the places below, at: the place's run address,
+ * mask: where its program's BitMaskFromIndex lies. */
 enum {
     StartNextUnlessTakenFrames = 0x24,   /* the frame for each OBJ_START_ARG */
 };
 
-void StartNextUnlessTakenAt(uint16_t at)
+void StartNextUnlessTakenAt(uint16_t at, uint16_t mask)
 {
     op_lda(RD8(OBJ->state[cpu.x]));
     if (flag_z()) {
@@ -114,7 +115,7 @@ void StartNextUnlessTakenAt(uint16_t at)
         op_ldy(RD8(OBJ->start_arg[cpu.x]));
         op_lda(rd8((uint16_t)((uint16_t)(at + StartNextUnlessTakenFrames) + cpu.y)));
         WR8(OBJ->frame[cpu.x], cpu.a);
-        call_routine((uint16_t)(at + 0x14), 0xA855);
+        call_routine((uint16_t)(at + 0x14), mask);
         WR8(ZP->temp00, cpu.a);
         op_and(RD8(ZP->field91));
         if (flag_z()) {
@@ -137,14 +138,14 @@ void StartNextUnlessTakenAt(uint16_t at)
  * WHAT IT DOES: In state 0 loads the record, takes the frame a table gives for OBJ_START_ARG and, unless bit
  * OBJ_START_ARG of zField91 is set, clears the next slot and starts an object there with the A the mask test left,
  * 0. In any other state does nothing. It lies before the hidden object (RunRevealObject).
- * HOW: LoadObjectRecord, a table read, BitMaskFromIndex at $A855, an AND with zField91, ClearObjectInY and
- * StartObjectAtPlace.
+ * HOW: LoadObjectRecord, a table read, BitMaskFromIndex (the program's copy, at $A855 or $A959), an AND with
+ * zField91, ClearObjectInY and StartObjectAtPlace. The $A959 programs are ones nothing loads.
  * WAITS: no.
  * Entry: X as the caller set it. Exit: A, X, Y and the flags as its last instruction or call left them.
  */
 void StartNextUnlessTaken025A(void)
 {
-    StartNextUnlessTakenAt(0xAD40);
+    StartNextUnlessTakenAt(0xAD40, 0xA855);
 }
 
 void abi_StartNextUnlessTaken025A(void)
@@ -153,19 +154,61 @@ void abi_StartNextUnlessTaken025A(void)
 }
 
 /*
+ * @routine 032A:612 StartNextUnlessTaken032A
+ * @run 74:AE12
+ * WHAT IT DOES: In state 0 loads the record, takes the frame a table gives for OBJ_START_ARG and, unless bit
+ * OBJ_START_ARG of zField91 is set, clears the next slot and starts an object there with the A the mask test left,
+ * 0. In any other state does nothing. It lies before the hidden object (RunRevealObject).
+ * HOW: LoadObjectRecord, a table read, BitMaskFromIndex (the program's copy, at $A855 or $A959), an AND with
+ * zField91, ClearObjectInY and StartObjectAtPlace. The $A959 programs are ones nothing loads.
+ * WAITS: no.
+ * Entry: X as the caller set it. Exit: A, X, Y and the flags as its last instruction or call left them.
+ */
+void StartNextUnlessTaken032A(void)
+{
+    StartNextUnlessTakenAt(0xAE12, 0xA959);
+}
+
+void abi_StartNextUnlessTaken032A(void)
+{
+    StartNextUnlessTaken032A();
+}
+
+/*
+ * @routine 044A:646 StartNextUnlessTaken044A
+ * @run 74:AE46
+ * WHAT IT DOES: In state 0 loads the record, takes the frame a table gives for OBJ_START_ARG and, unless bit
+ * OBJ_START_ARG of zField91 is set, clears the next slot and starts an object there with the A the mask test left,
+ * 0. In any other state does nothing. It lies before the hidden object (RunRevealObject).
+ * HOW: LoadObjectRecord, a table read, BitMaskFromIndex (the program's copy, at $A855 or $A959), an AND with
+ * zField91, ClearObjectInY and StartObjectAtPlace. The $A959 programs are ones nothing loads.
+ * WAITS: no.
+ * Entry: X as the caller set it. Exit: A, X, Y and the flags as its last instruction or call left them.
+ */
+void StartNextUnlessTaken044A(void)
+{
+    StartNextUnlessTakenAt(0xAE46, 0xA959);
+}
+
+void abi_StartNextUnlessTaken044A(void)
+{
+    StartNextUnlessTaken044A();
+}
+
+/*
  * @routine 051A:673 StartNextUnlessTaken051A
  * @run 70:AE73
  * WHAT IT DOES: In state 0 loads the record, takes the frame a table gives for OBJ_START_ARG and, unless bit
  * OBJ_START_ARG of zField91 is set, clears the next slot and starts an object there with the A the mask test left,
  * 0. In any other state does nothing. It lies before the hidden object (RunRevealObject).
- * HOW: LoadObjectRecord, a table read, BitMaskFromIndex at $A855, an AND with zField91, ClearObjectInY and
- * StartObjectAtPlace.
+ * HOW: LoadObjectRecord, a table read, BitMaskFromIndex (the program's copy, at $A855 or $A959), an AND with
+ * zField91, ClearObjectInY and StartObjectAtPlace. The $A959 programs are ones nothing loads.
  * WAITS: no.
  * Entry: X as the caller set it. Exit: A, X, Y and the flags as its last instruction or call left them.
  */
 void StartNextUnlessTaken051A(void)
 {
-    StartNextUnlessTakenAt(0xAE73);
+    StartNextUnlessTakenAt(0xAE73, 0xA855);
 }
 
 void abi_StartNextUnlessTaken051A(void)
@@ -179,14 +222,14 @@ void abi_StartNextUnlessTaken051A(void)
  * WHAT IT DOES: In state 0 loads the record, takes the frame a table gives for OBJ_START_ARG and, unless bit
  * OBJ_START_ARG of zField91 is set, clears the next slot and starts an object there with the A the mask test left,
  * 0. In any other state does nothing. It lies before the hidden object (RunRevealObject).
- * HOW: LoadObjectRecord, a table read, BitMaskFromIndex at $A855, an AND with zField91, ClearObjectInY and
- * StartObjectAtPlace.
+ * HOW: LoadObjectRecord, a table read, BitMaskFromIndex (the program's copy, at $A855 or $A959), an AND with
+ * zField91, ClearObjectInY and StartObjectAtPlace. The $A959 programs are ones nothing loads.
  * WAITS: no.
  * Entry: X as the caller set it. Exit: A, X, Y and the flags as its last instruction or call left them.
  */
 void StartNextUnlessTaken05CA(void)
 {
-    StartNextUnlessTakenAt(0xAD0E);
+    StartNextUnlessTakenAt(0xAD0E, 0xA855);
 }
 
 void abi_StartNextUnlessTaken05CA(void)
@@ -200,14 +243,14 @@ void abi_StartNextUnlessTaken05CA(void)
  * WHAT IT DOES: In state 0 loads the record, takes the frame a table gives for OBJ_START_ARG and, unless bit
  * OBJ_START_ARG of zField91 is set, clears the next slot and starts an object there with the A the mask test left,
  * 0. In any other state does nothing. It lies before the hidden object (RunRevealObject).
- * HOW: LoadObjectRecord, a table read, BitMaskFromIndex at $A855, an AND with zField91, ClearObjectInY and
- * StartObjectAtPlace.
+ * HOW: LoadObjectRecord, a table read, BitMaskFromIndex (the program's copy, at $A855 or $A959), an AND with
+ * zField91, ClearObjectInY and StartObjectAtPlace. The $A959 programs are ones nothing loads.
  * WAITS: no.
  * Entry: X as the caller set it. Exit: A, X, Y and the flags as its last instruction or call left them.
  */
 void StartNextUnlessTaken072A(void)
 {
-    StartNextUnlessTakenAt(0xAD42);
+    StartNextUnlessTakenAt(0xAD42, 0xA855);
 }
 
 void abi_StartNextUnlessTaken072A(void)
@@ -888,14 +931,14 @@ void abi_FallToB4ThenOn0B4D(void)
  * WHAT IT DOES: In state 0 loads the record, takes the frame a table gives for OBJ_START_ARG and, unless bit
  * OBJ_START_ARG of zField91 is set, clears the next slot and starts an object there with the A the mask test left,
  * 0. In any other state does nothing. It lies before the hidden object (RunRevealObject).
- * HOW: LoadObjectRecord, a table read, BitMaskFromIndex at $A855, an AND with zField91, ClearObjectInY and
- * StartObjectAtPlace.
+ * HOW: LoadObjectRecord, a table read, BitMaskFromIndex (the program's copy, at $A855 or $A959), an AND with
+ * zField91, ClearObjectInY and StartObjectAtPlace. The $A959 programs are ones nothing loads.
  * WAITS: no.
  * Entry: X as the caller set it. Exit: A, X, Y and the flags as its last instruction or call left them.
  */
 void StartNextUnlessTaken0BFA(void)
 {
-    StartNextUnlessTakenAt(0xAEE4);
+    StartNextUnlessTakenAt(0xAEE4, 0xA855);
 }
 
 void abi_StartNextUnlessTaken0BFA(void)
@@ -909,14 +952,14 @@ void abi_StartNextUnlessTaken0BFA(void)
  * WHAT IT DOES: In state 0 loads the record, takes the frame a table gives for OBJ_START_ARG and, unless bit
  * OBJ_START_ARG of zField91 is set, clears the next slot and starts an object there with the A the mask test left,
  * 0. In any other state does nothing. It lies before the hidden object (RunRevealObject).
- * HOW: LoadObjectRecord, a table read, BitMaskFromIndex at $A855, an AND with zField91, ClearObjectInY and
- * StartObjectAtPlace.
+ * HOW: LoadObjectRecord, a table read, BitMaskFromIndex (the program's copy, at $A855 or $A959), an AND with
+ * zField91, ClearObjectInY and StartObjectAtPlace. The $A959 programs are ones nothing loads.
  * WAITS: no.
  * Entry: X as the caller set it. Exit: A, X, Y and the flags as its last instruction or call left them.
  */
 void StartNextUnlessTaken0CAA(void)
 {
-    StartNextUnlessTakenAt(0xAD4A);
+    StartNextUnlessTakenAt(0xAD4A, 0xA855);
 }
 
 void abi_StartNextUnlessTaken0CAA(void)
@@ -1267,14 +1310,14 @@ void abi_ApplyVelocityOnly0EBE(void)
  * WHAT IT DOES: In state 0 loads the record, takes the frame a table gives for OBJ_START_ARG and, unless bit
  * OBJ_START_ARG of zField91 is set, clears the next slot and starts an object there with the A the mask test left,
  * 0. In any other state does nothing. It lies before the hidden object (RunRevealObject).
- * HOW: LoadObjectRecord, a table read, BitMaskFromIndex at $A855, an AND with zField91, ClearObjectInY and
- * StartObjectAtPlace.
+ * HOW: LoadObjectRecord, a table read, BitMaskFromIndex (the program's copy, at $A855 or $A959), an AND with
+ * zField91, ClearObjectInY and StartObjectAtPlace. The $A959 programs are ones nothing loads.
  * WAITS: no.
  * Entry: X as the caller set it. Exit: A, X, Y and the flags as its last instruction or call left them.
  */
 void StartNextUnlessTaken0F6A(void)
 {
-    StartNextUnlessTakenAt(0xAC6A);
+    StartNextUnlessTakenAt(0xAC6A, 0xA855);
 }
 
 void abi_StartNextUnlessTaken0F6A(void)
@@ -1288,14 +1331,14 @@ void abi_StartNextUnlessTaken0F6A(void)
  * WHAT IT DOES: In state 0 loads the record, takes the frame a table gives for OBJ_START_ARG and, unless bit
  * OBJ_START_ARG of zField91 is set, clears the next slot and starts an object there with the A the mask test left,
  * 0. In any other state does nothing. It lies before the hidden object (RunRevealObject).
- * HOW: LoadObjectRecord, a table read, BitMaskFromIndex at $A855, an AND with zField91, ClearObjectInY and
- * StartObjectAtPlace.
+ * HOW: LoadObjectRecord, a table read, BitMaskFromIndex (the program's copy, at $A855 or $A959), an AND with
+ * zField91, ClearObjectInY and StartObjectAtPlace. The $A959 programs are ones nothing loads.
  * WAITS: no.
  * Entry: X as the caller set it. Exit: A, X, Y and the flags as its last instruction or call left them.
  */
 void StartNextUnlessTaken101A(void)
 {
-    StartNextUnlessTakenAt(0xAEC4);
+    StartNextUnlessTakenAt(0xAEC4, 0xA855);
 }
 
 void abi_StartNextUnlessTaken101A(void)
@@ -1508,14 +1551,14 @@ void abi_FallDroppingKind9D101E(void)
  * WHAT IT DOES: In state 0 loads the record, takes the frame a table gives for OBJ_START_ARG and, unless bit
  * OBJ_START_ARG of zField91 is set, clears the next slot and starts an object there with the A the mask test left,
  * 0. In any other state does nothing. It lies before the hidden object (RunRevealObject).
- * HOW: LoadObjectRecord, a table read, BitMaskFromIndex at $A855, an AND with zField91, ClearObjectInY and
- * StartObjectAtPlace.
+ * HOW: LoadObjectRecord, a table read, BitMaskFromIndex (the program's copy, at $A855 or $A959), an AND with
+ * zField91, ClearObjectInY and StartObjectAtPlace. The $A959 programs are ones nothing loads.
  * WAITS: no.
  * Entry: X as the caller set it. Exit: A, X, Y and the flags as its last instruction or call left them.
  */
 void StartNextUnlessTaken10CA(void)
 {
-    StartNextUnlessTakenAt(0xADA1);
+    StartNextUnlessTakenAt(0xADA1, 0xA855);
 }
 
 void abi_StartNextUnlessTaken10CA(void)
@@ -1529,14 +1572,14 @@ void abi_StartNextUnlessTaken10CA(void)
  * WHAT IT DOES: In state 0 loads the record, takes the frame a table gives for OBJ_START_ARG and, unless bit
  * OBJ_START_ARG of zField91 is set, clears the next slot and starts an object there with the A the mask test left,
  * 0. In any other state does nothing. It lies before the hidden object (RunRevealObject).
- * HOW: LoadObjectRecord, a table read, BitMaskFromIndex at $A855, an AND with zField91, ClearObjectInY and
- * StartObjectAtPlace.
+ * HOW: LoadObjectRecord, a table read, BitMaskFromIndex (the program's copy, at $A855 or $A959), an AND with
+ * zField91, ClearObjectInY and StartObjectAtPlace. The $A959 programs are ones nothing loads.
  * WAITS: no.
  * Entry: X as the caller set it. Exit: A, X, Y and the flags as its last instruction or call left them.
  */
 void StartNextUnlessTaken117A(void)
 {
-    StartNextUnlessTakenAt(0xAF20);
+    StartNextUnlessTakenAt(0xAF20, 0xA855);
 }
 
 void abi_StartNextUnlessTaken117A(void)
@@ -1594,6 +1637,187 @@ void ReturnOnly117F763(void)
 void abi_ReturnOnly117F763(void)
 {
     ReturnOnly117F763();
+}
+
+/*
+ * @routine 123B:044 StartNextUnlessTaken123B
+ * @run 74:B044
+ * WHAT IT DOES: In state 0 loads the record, takes the frame a table gives for OBJ_START_ARG and, unless bit
+ * OBJ_START_ARG of zField91 is set, clears the next slot and starts an object there with the A the mask test left,
+ * 0. In any other state does nothing. It lies before the hidden object (RunRevealObject).
+ * HOW: LoadObjectRecord, a table read, BitMaskFromIndex (the program's copy, at $A855 or $A959), an AND with
+ * zField91, ClearObjectInY and StartObjectAtPlace. The $A959 programs are ones nothing loads.
+ * WAITS: no.
+ * Entry: X as the caller set it. Exit: A, X, Y and the flags as its last instruction or call left them.
+ */
+void StartNextUnlessTaken123B(void)
+{
+    StartNextUnlessTakenAt(0xB044, 0xA959);
+}
+
+void abi_StartNextUnlessTaken123B(void)
+{
+    StartNextUnlessTaken123B();
+}
+
+/*
+ * @routine 12EA:507 StartNextUnlessTaken12EA
+ * @run 74:AD07
+ * WHAT IT DOES: In state 0 loads the record, takes the frame a table gives for OBJ_START_ARG and, unless bit
+ * OBJ_START_ARG of zField91 is set, clears the next slot and starts an object there with the A the mask test left,
+ * 0. In any other state does nothing. It lies before the hidden object (RunRevealObject).
+ * HOW: LoadObjectRecord, a table read, BitMaskFromIndex (the program's copy, at $A855 or $A959), an AND with
+ * zField91, ClearObjectInY and StartObjectAtPlace. The $A959 programs are ones nothing loads.
+ * WAITS: no.
+ * Entry: X as the caller set it. Exit: A, X, Y and the flags as its last instruction or call left them.
+ */
+void StartNextUnlessTaken12EA(void)
+{
+    StartNextUnlessTakenAt(0xAD07, 0xA959);
+}
+
+void abi_StartNextUnlessTaken12EA(void)
+{
+    StartNextUnlessTaken12EA();
+}
+
+/*
+ * @routine 13FB:155 DrawScript5At13FB155
+ * @run 70:B155
+ * WHAT IT DOES: Loads the record and draws tile script 0, item 5: state 0 of JumpByStateTable13FB13D (Secret stage
+ * 0C's overlay).
+ * HOW: LoadObjectRecord, DrawTileScript.
+ * WAITS: no.
+ * Entry: X as the caller set it. Exit: A, X, Y and the flags as its last instruction or call left them.
+ */
+void DrawScript5At13FB155(void)
+{
+    {
+        uint8_t nz;
+        bool carry;
+        uint8_t last;
+
+        jsr_push(0xB158);
+        last = LoadObjectRecord(cpu.x, &nz, &carry);
+        load_record_exit_shim(last, nz, carry);
+        jsr_pop();
+    }
+    op_lda(0x05);
+    op_cly();
+    {
+        uint8_t item;
+        uint8_t group;
+
+        jsr_push(0xB15E);
+        item = cpu.a;
+        group = cpu.y;
+        abi_exit_tile_run(DrawTileScript(item, group), (uint8_t)((uint8_t)(item << 1) + 1));
+        jsr_pop();
+    }
+}
+
+void abi_DrawScript5At13FB155(void)
+{
+    DrawScript5At13FB155();
+}
+
+/*
+ * @routine 13FB:15F StartWhenThreeThenDraw13FB
+ * @run 70:B15F
+ * WHAT IT DOES: State 1 of JumpByStateTable13FB13D. Once the scroll is on screen 3 or later (ScrollXHiScreen), sets
+ * slot 0's OBJ_WORK_E 3, PlayerStartPose 2 and slot 0's OBJ_WORK_F 0, and tests the player against a box $10 by
+ * $26; once the state of slot $50 is 3 or more, draws tile script 0, item 6, records the object's event and steps
+ * the state on (Secret stage 0C's overlay).
+ * HOW: Compares, ContactWithPlayer at $AA35, DrawTileScript, RecordObjectEvent.
+ * WAITS: no.
+ * Entry: X as the caller set it. Exit: A, X, Y and the flags as its last instruction or call left them.
+ */
+void StartWhenThreeThenDraw13FB(void)
+{
+    op_lda(RD8(SCROLLE->x_hi_screen[0x00]));
+    op_cmp(0x03);
+    if (flag_c()) {
+        op_lda(0x03);
+        WR8(OBJ->work_e[0x00], cpu.a);
+        op_lda(0x02);
+        WR8(PVARS2->start_pose, cpu.a);
+        WR8(OBJ->work_f[0x00], 0);
+        op_lda(0x10);
+        WR8(ZP->temp08, cpu.a);
+        op_lda(0x26);
+        WR8(ZP->temp09, cpu.a);
+        call_routine(0xB17E, 0xAA35);
+        op_lda(RD8(OBJ->state[0x50]));
+        op_cmp(0x03);
+        if (flag_c()) {
+            op_lda(0x06);
+            op_cly();
+            {
+                uint8_t item;
+                uint8_t group;
+
+                jsr_push(0xB18B);
+                item = cpu.a;
+                group = cpu.y;
+                abi_exit_tile_run(DrawTileScript(item, group), (uint8_t)((uint8_t)(item << 1) + 1));
+                jsr_pop();
+            }
+            {
+                uint8_t stored;
+                uint8_t event;
+                uint8_t byte;
+
+                jsr_push(0xB18E);
+                if (!RecordObjectEvent(cpu.x, &stored, &event, &byte)) {
+                    cpu.a = 0;
+                    abi_nz(0);
+                } else {
+                    record_event_exit_shim(event, stored, byte);
+                }
+                jsr_pop();
+            }
+            RMW8(OBJ->state[cpu.x], v, f_inc(v));
+        }
+    }
+}
+
+void abi_StartWhenThreeThenDraw13FB(void)
+{
+    StartWhenThreeThenDraw13FB();
+}
+
+/*
+ * @routine 13FB:192 PushThenFall13FB
+ * @run 70:B192
+ * WHAT IT DOES: State 2 of JumpByStateTable13FB13D: tests the player against a box $10 by $26, adds $10/256 to the
+ * Y speed and moves down by it (Secret stage 0C's overlay).
+ * HOW: ContactWithPlayer at $AA35, a 16-bit add, ApplyVelocityY.
+ * WAITS: no.
+ * Entry: X as the caller set it; D as the caller left it. Exit: A, X, Y and the flags as its last instruction or
+ * call left them.
+ */
+void PushThenFall13FB(void)
+{
+    op_lda(0x10);
+    WR8(ZP->temp08, cpu.a);
+    op_lda(0x26);
+    WR8(ZP->temp09, cpu.a);
+    call_routine(0xB19D, 0xAA35);
+    op_lda(RD8(OBJ->vy_lo[cpu.x]));
+    op_clc();
+    op_adc(0x10);
+    WR8(OBJ->vy_lo[cpu.x], cpu.a);
+    op_lda(RD8(OBJ->vy_hi[cpu.x]));
+    op_adc(0x00);
+    WR8(OBJ->vy_hi[cpu.x], cpu.a);
+    jsr_push(0xB1B1);
+    axis_move_exit_shim(ApplyVelocityY(cpu.x));
+    jsr_pop();
+}
+
+void abi_PushThenFall13FB(void)
+{
+    PushThenFall13FB();
 }
 
 /*
@@ -2277,19 +2501,40 @@ void abi_MaybeStartKind9C13FD(void)
 }
 
 /*
+ * @routine 143A:537 StartNextUnlessTaken143A
+ * @run 74:AD37
+ * WHAT IT DOES: In state 0 loads the record, takes the frame a table gives for OBJ_START_ARG and, unless bit
+ * OBJ_START_ARG of zField91 is set, clears the next slot and starts an object there with the A the mask test left,
+ * 0. In any other state does nothing. It lies before the hidden object (RunRevealObject).
+ * HOW: LoadObjectRecord, a table read, BitMaskFromIndex (the program's copy, at $A855 or $A959), an AND with
+ * zField91, ClearObjectInY and StartObjectAtPlace. The $A959 programs are ones nothing loads.
+ * WAITS: no.
+ * Entry: X as the caller set it. Exit: A, X, Y and the flags as its last instruction or call left them.
+ */
+void StartNextUnlessTaken143A(void)
+{
+    StartNextUnlessTakenAt(0xAD37, 0xA959);
+}
+
+void abi_StartNextUnlessTaken143A(void)
+{
+    StartNextUnlessTaken143A();
+}
+
+/*
  * @routine 161A:750 StartNextUnlessTaken161A
  * @run 70:AF50
  * WHAT IT DOES: In state 0 loads the record, takes the frame a table gives for OBJ_START_ARG and, unless bit
  * OBJ_START_ARG of zField91 is set, clears the next slot and starts an object there with the A the mask test left,
  * 0. In any other state does nothing. It lies before the hidden object (RunRevealObject).
- * HOW: LoadObjectRecord, a table read, BitMaskFromIndex at $A855, an AND with zField91, ClearObjectInY and
- * StartObjectAtPlace.
+ * HOW: LoadObjectRecord, a table read, BitMaskFromIndex (the program's copy, at $A855 or $A959), an AND with
+ * zField91, ClearObjectInY and StartObjectAtPlace. The $A959 programs are ones nothing loads.
  * WAITS: no.
  * Entry: X as the caller set it. Exit: A, X, Y and the flags as its last instruction or call left them.
  */
 void StartNextUnlessTaken161A(void)
 {
-    StartNextUnlessTakenAt(0xAF50);
+    StartNextUnlessTakenAt(0xAF50, 0xA855);
 }
 
 void abi_StartNextUnlessTaken161A(void)
@@ -2325,14 +2570,14 @@ void abi_CountWorkHThenClear161B(void)
  * WHAT IT DOES: In state 0 loads the record, takes the frame a table gives for OBJ_START_ARG and, unless bit
  * OBJ_START_ARG of zField91 is set, clears the next slot and starts an object there with the A the mask test left,
  * 0. In any other state does nothing. It lies before the hidden object (RunRevealObject).
- * HOW: LoadObjectRecord, a table read, BitMaskFromIndex at $A855, an AND with zField91, ClearObjectInY and
- * StartObjectAtPlace.
+ * HOW: LoadObjectRecord, a table read, BitMaskFromIndex (the program's copy, at $A855 or $A959), an AND with
+ * zField91, ClearObjectInY and StartObjectAtPlace. The $A959 programs are ones nothing loads.
  * WAITS: no.
  * Entry: X as the caller set it. Exit: A, X, Y and the flags as its last instruction or call left them.
  */
 void StartNextUnlessTaken16CA(void)
 {
-    StartNextUnlessTakenAt(0xAD2A);
+    StartNextUnlessTakenAt(0xAD2A, 0xA855);
 }
 
 void abi_StartNextUnlessTaken16CA(void)
@@ -2346,17 +2591,59 @@ void abi_StartNextUnlessTaken16CA(void)
  * WHAT IT DOES: In state 0 loads the record, takes the frame a table gives for OBJ_START_ARG and, unless bit
  * OBJ_START_ARG of zField91 is set, clears the next slot and starts an object there with the A the mask test left,
  * 0. In any other state does nothing. It lies before the hidden object (RunRevealObject).
- * HOW: LoadObjectRecord, a table read, BitMaskFromIndex at $A855, an AND with zField91, ClearObjectInY and
- * StartObjectAtPlace.
+ * HOW: LoadObjectRecord, a table read, BitMaskFromIndex (the program's copy, at $A855 or $A959), an AND with
+ * zField91, ClearObjectInY and StartObjectAtPlace. The $A959 programs are ones nothing loads.
  * WAITS: no.
  * Entry: X as the caller set it. Exit: A, X, Y and the flags as its last instruction or call left them.
  */
 void StartNextUnlessTaken18DA(void)
 {
-    StartNextUnlessTakenAt(0xAD32);
+    StartNextUnlessTakenAt(0xAD32, 0xA855);
 }
 
 void abi_StartNextUnlessTaken18DA(void)
 {
     StartNextUnlessTaken18DA();
+}
+
+/*
+ * @routine 1A3B:72C StartNextUnlessTaken1A3B
+ * @run 74:B72C
+ * WHAT IT DOES: In state 0 loads the record, takes the frame a table gives for OBJ_START_ARG and, unless bit
+ * OBJ_START_ARG of zField91 is set, clears the next slot and starts an object there with the A the mask test left,
+ * 0. In any other state does nothing. It lies before the hidden object (RunRevealObject).
+ * HOW: LoadObjectRecord, a table read, BitMaskFromIndex (the program's copy, at $A855 or $A959), an AND with
+ * zField91, ClearObjectInY and StartObjectAtPlace. The $A959 programs are ones nothing loads.
+ * WAITS: no.
+ * Entry: X as the caller set it. Exit: A, X, Y and the flags as its last instruction or call left them.
+ */
+void StartNextUnlessTaken1A3B(void)
+{
+    StartNextUnlessTakenAt(0xB72C, 0xA959);
+}
+
+void abi_StartNextUnlessTaken1A3B(void)
+{
+    StartNextUnlessTaken1A3B();
+}
+
+/*
+ * @routine 1CFA:7FC StartNextUnlessTaken1CFA
+ * @run 74:AFFC
+ * WHAT IT DOES: In state 0 loads the record, takes the frame a table gives for OBJ_START_ARG and, unless bit
+ * OBJ_START_ARG of zField91 is set, clears the next slot and starts an object there with the A the mask test left,
+ * 0. In any other state does nothing. It lies before the hidden object (RunRevealObject).
+ * HOW: LoadObjectRecord, a table read, BitMaskFromIndex (the program's copy, at $A855 or $A959), an AND with
+ * zField91, ClearObjectInY and StartObjectAtPlace. The $A959 programs are ones nothing loads.
+ * WAITS: no.
+ * Entry: X as the caller set it. Exit: A, X, Y and the flags as its last instruction or call left them.
+ */
+void StartNextUnlessTaken1CFA(void)
+{
+    StartNextUnlessTakenAt(0xAFFC, 0xA959);
+}
+
+void abi_StartNextUnlessTaken1CFA(void)
+{
+    StartNextUnlessTaken1CFA();
 }

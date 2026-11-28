@@ -16,8 +16,8 @@ DrawScriptBThenClear025A:
 ; WHAT IT DOES: In state 0 loads the record, takes the frame a table gives for OBJ_START_ARG and, unless bit
 ; OBJ_START_ARG of zField91 is set, clears the next slot and starts an object there with the A the mask test left,
 ; 0. In any other state does nothing. It lies before the hidden object (RunRevealObject).
-; HOW: LoadObjectRecord, a table read, BitMaskFromIndex at $A855, an AND with zField91, ClearObjectInY and
-; StartObjectAtPlace.
+; HOW: LoadObjectRecord, a table read, BitMaskFromIndex (the program's copy, at $A855 or $A959), an AND with
+; zField91, ClearObjectInY and StartObjectAtPlace. The $A959 programs are ones nothing loads.
 ; WAITS: no.
 ; Entry: X as the caller set it. Exit: A, X, Y and the flags as its last instruction or call left them.
 StartNextUnlessTaken025AFrames = $AD64 ; the frame for each OBJ_START_ARG
@@ -40,13 +40,71 @@ StartNextUnlessTaken025A:
 StartNextUnlessTaken025A_at0:
     rts
 
+; @routine 032A:612 StartNextUnlessTaken032A
+; @run 74:AE12
+; WHAT IT DOES: In state 0 loads the record, takes the frame a table gives for OBJ_START_ARG and, unless bit
+; OBJ_START_ARG of zField91 is set, clears the next slot and starts an object there with the A the mask test left,
+; 0. In any other state does nothing. It lies before the hidden object (RunRevealObject).
+; HOW: LoadObjectRecord, a table read, BitMaskFromIndex (the program's copy, at $A855 or $A959), an AND with
+; zField91, ClearObjectInY and StartObjectAtPlace. The $A959 programs are ones nothing loads.
+; WAITS: no.
+; Entry: X as the caller set it. Exit: A, X, Y and the flags as its last instruction or call left them.
+StartNextUnlessTaken032AFrames = $AE36 ; the frame for each OBJ_START_ARG
+StartNextUnlessTaken032A:
+    lda a:OBJ_STATE,x
+    bne StartNextUnlessTaken032A_at0
+    jsr VecLoadObjectRecord
+    ldy a:OBJ_START_ARG,x
+    lda a:StartNextUnlessTaken032AFrames,y
+    sta a:OBJ_FRAME,x
+    jsr BitMaskFromIndex032A
+    sta z:zTemp00
+    and z:zField91
+    bne StartNextUnlessTaken032A_at0
+    txa
+    tay
+    iny
+    jsr VecClearObjectInY
+    jsr VecStartObjectAtPlace
+StartNextUnlessTaken032A_at0:
+    rts
+
+; @routine 044A:646 StartNextUnlessTaken044A
+; @run 74:AE46
+; WHAT IT DOES: In state 0 loads the record, takes the frame a table gives for OBJ_START_ARG and, unless bit
+; OBJ_START_ARG of zField91 is set, clears the next slot and starts an object there with the A the mask test left,
+; 0. In any other state does nothing. It lies before the hidden object (RunRevealObject).
+; HOW: LoadObjectRecord, a table read, BitMaskFromIndex (the program's copy, at $A855 or $A959), an AND with
+; zField91, ClearObjectInY and StartObjectAtPlace. The $A959 programs are ones nothing loads.
+; WAITS: no.
+; Entry: X as the caller set it. Exit: A, X, Y and the flags as its last instruction or call left them.
+StartNextUnlessTaken044AFrames = $AE6A ; the frame for each OBJ_START_ARG
+StartNextUnlessTaken044A:
+    lda a:OBJ_STATE,x
+    bne StartNextUnlessTaken044A_at0
+    jsr VecLoadObjectRecord
+    ldy a:OBJ_START_ARG,x
+    lda a:StartNextUnlessTaken044AFrames,y
+    sta a:OBJ_FRAME,x
+    jsr BitMaskFromIndex044A
+    sta z:zTemp00
+    and z:zField91
+    bne StartNextUnlessTaken044A_at0
+    txa
+    tay
+    iny
+    jsr VecClearObjectInY
+    jsr VecStartObjectAtPlace
+StartNextUnlessTaken044A_at0:
+    rts
+
 ; @routine 051A:673 StartNextUnlessTaken051A
 ; @run 70:AE73
 ; WHAT IT DOES: In state 0 loads the record, takes the frame a table gives for OBJ_START_ARG and, unless bit
 ; OBJ_START_ARG of zField91 is set, clears the next slot and starts an object there with the A the mask test left,
 ; 0. In any other state does nothing. It lies before the hidden object (RunRevealObject).
-; HOW: LoadObjectRecord, a table read, BitMaskFromIndex at $A855, an AND with zField91, ClearObjectInY and
-; StartObjectAtPlace.
+; HOW: LoadObjectRecord, a table read, BitMaskFromIndex (the program's copy, at $A855 or $A959), an AND with
+; zField91, ClearObjectInY and StartObjectAtPlace. The $A959 programs are ones nothing loads.
 ; WAITS: no.
 ; Entry: X as the caller set it. Exit: A, X, Y and the flags as its last instruction or call left them.
 StartNextUnlessTaken051AFrames = $AE97 ; the frame for each OBJ_START_ARG
@@ -74,8 +132,8 @@ StartNextUnlessTaken051A_at0:
 ; WHAT IT DOES: In state 0 loads the record, takes the frame a table gives for OBJ_START_ARG and, unless bit
 ; OBJ_START_ARG of zField91 is set, clears the next slot and starts an object there with the A the mask test left,
 ; 0. In any other state does nothing. It lies before the hidden object (RunRevealObject).
-; HOW: LoadObjectRecord, a table read, BitMaskFromIndex at $A855, an AND with zField91, ClearObjectInY and
-; StartObjectAtPlace.
+; HOW: LoadObjectRecord, a table read, BitMaskFromIndex (the program's copy, at $A855 or $A959), an AND with
+; zField91, ClearObjectInY and StartObjectAtPlace. The $A959 programs are ones nothing loads.
 ; WAITS: no.
 ; Entry: X as the caller set it. Exit: A, X, Y and the flags as its last instruction or call left them.
 StartNextUnlessTaken05CAFrames = $AD32 ; the frame for each OBJ_START_ARG
@@ -103,8 +161,8 @@ StartNextUnlessTaken05CA_at0:
 ; WHAT IT DOES: In state 0 loads the record, takes the frame a table gives for OBJ_START_ARG and, unless bit
 ; OBJ_START_ARG of zField91 is set, clears the next slot and starts an object there with the A the mask test left,
 ; 0. In any other state does nothing. It lies before the hidden object (RunRevealObject).
-; HOW: LoadObjectRecord, a table read, BitMaskFromIndex at $A855, an AND with zField91, ClearObjectInY and
-; StartObjectAtPlace.
+; HOW: LoadObjectRecord, a table read, BitMaskFromIndex (the program's copy, at $A855 or $A959), an AND with
+; zField91, ClearObjectInY and StartObjectAtPlace. The $A959 programs are ones nothing loads.
 ; WAITS: no.
 ; Entry: X as the caller set it. Exit: A, X, Y and the flags as its last instruction or call left them.
 StartNextUnlessTaken072AFrames = $AD66 ; the frame for each OBJ_START_ARG
@@ -600,8 +658,8 @@ FallToB4ThenOn0B4D_at0:
 ; WHAT IT DOES: In state 0 loads the record, takes the frame a table gives for OBJ_START_ARG and, unless bit
 ; OBJ_START_ARG of zField91 is set, clears the next slot and starts an object there with the A the mask test left,
 ; 0. In any other state does nothing. It lies before the hidden object (RunRevealObject).
-; HOW: LoadObjectRecord, a table read, BitMaskFromIndex at $A855, an AND with zField91, ClearObjectInY and
-; StartObjectAtPlace.
+; HOW: LoadObjectRecord, a table read, BitMaskFromIndex (the program's copy, at $A855 or $A959), an AND with
+; zField91, ClearObjectInY and StartObjectAtPlace. The $A959 programs are ones nothing loads.
 ; WAITS: no.
 ; Entry: X as the caller set it. Exit: A, X, Y and the flags as its last instruction or call left them.
 StartNextUnlessTaken0BFAFrames = $AF08 ; the frame for each OBJ_START_ARG
@@ -629,8 +687,8 @@ StartNextUnlessTaken0BFA_at0:
 ; WHAT IT DOES: In state 0 loads the record, takes the frame a table gives for OBJ_START_ARG and, unless bit
 ; OBJ_START_ARG of zField91 is set, clears the next slot and starts an object there with the A the mask test left,
 ; 0. In any other state does nothing. It lies before the hidden object (RunRevealObject).
-; HOW: LoadObjectRecord, a table read, BitMaskFromIndex at $A855, an AND with zField91, ClearObjectInY and
-; StartObjectAtPlace.
+; HOW: LoadObjectRecord, a table read, BitMaskFromIndex (the program's copy, at $A855 or $A959), an AND with
+; zField91, ClearObjectInY and StartObjectAtPlace. The $A959 programs are ones nothing loads.
 ; WAITS: no.
 ; Entry: X as the caller set it. Exit: A, X, Y and the flags as its last instruction or call left them.
 StartNextUnlessTaken0CAAFrames = $AD6E ; the frame for each OBJ_START_ARG
@@ -882,8 +940,8 @@ ApplyVelocityOnly0EBE:
 ; WHAT IT DOES: In state 0 loads the record, takes the frame a table gives for OBJ_START_ARG and, unless bit
 ; OBJ_START_ARG of zField91 is set, clears the next slot and starts an object there with the A the mask test left,
 ; 0. In any other state does nothing. It lies before the hidden object (RunRevealObject).
-; HOW: LoadObjectRecord, a table read, BitMaskFromIndex at $A855, an AND with zField91, ClearObjectInY and
-; StartObjectAtPlace.
+; HOW: LoadObjectRecord, a table read, BitMaskFromIndex (the program's copy, at $A855 or $A959), an AND with
+; zField91, ClearObjectInY and StartObjectAtPlace. The $A959 programs are ones nothing loads.
 ; WAITS: no.
 ; Entry: X as the caller set it. Exit: A, X, Y and the flags as its last instruction or call left them.
 StartNextUnlessTaken0F6AFrames = $AC8E ; the frame for each OBJ_START_ARG
@@ -911,8 +969,8 @@ StartNextUnlessTaken0F6A_at0:
 ; WHAT IT DOES: In state 0 loads the record, takes the frame a table gives for OBJ_START_ARG and, unless bit
 ; OBJ_START_ARG of zField91 is set, clears the next slot and starts an object there with the A the mask test left,
 ; 0. In any other state does nothing. It lies before the hidden object (RunRevealObject).
-; HOW: LoadObjectRecord, a table read, BitMaskFromIndex at $A855, an AND with zField91, ClearObjectInY and
-; StartObjectAtPlace.
+; HOW: LoadObjectRecord, a table read, BitMaskFromIndex (the program's copy, at $A855 or $A959), an AND with
+; zField91, ClearObjectInY and StartObjectAtPlace. The $A959 programs are ones nothing loads.
 ; WAITS: no.
 ; Entry: X as the caller set it. Exit: A, X, Y and the flags as its last instruction or call left them.
 StartNextUnlessTaken101AFrames = $AEE8 ; the frame for each OBJ_START_ARG
@@ -1078,8 +1136,8 @@ FallDroppingKind9D101E_at1:
 ; WHAT IT DOES: In state 0 loads the record, takes the frame a table gives for OBJ_START_ARG and, unless bit
 ; OBJ_START_ARG of zField91 is set, clears the next slot and starts an object there with the A the mask test left,
 ; 0. In any other state does nothing. It lies before the hidden object (RunRevealObject).
-; HOW: LoadObjectRecord, a table read, BitMaskFromIndex at $A855, an AND with zField91, ClearObjectInY and
-; StartObjectAtPlace.
+; HOW: LoadObjectRecord, a table read, BitMaskFromIndex (the program's copy, at $A855 or $A959), an AND with
+; zField91, ClearObjectInY and StartObjectAtPlace. The $A959 programs are ones nothing loads.
 ; WAITS: no.
 ; Entry: X as the caller set it. Exit: A, X, Y and the flags as its last instruction or call left them.
 StartNextUnlessTaken10CAFrames = $ADC5 ; the frame for each OBJ_START_ARG
@@ -1107,8 +1165,8 @@ StartNextUnlessTaken10CA_at0:
 ; WHAT IT DOES: In state 0 loads the record, takes the frame a table gives for OBJ_START_ARG and, unless bit
 ; OBJ_START_ARG of zField91 is set, clears the next slot and starts an object there with the A the mask test left,
 ; 0. In any other state does nothing. It lies before the hidden object (RunRevealObject).
-; HOW: LoadObjectRecord, a table read, BitMaskFromIndex at $A855, an AND with zField91, ClearObjectInY and
-; StartObjectAtPlace.
+; HOW: LoadObjectRecord, a table read, BitMaskFromIndex (the program's copy, at $A855 or $A959), an AND with
+; zField91, ClearObjectInY and StartObjectAtPlace. The $A959 programs are ones nothing loads.
 ; WAITS: no.
 ; Entry: X as the caller set it. Exit: A, X, Y and the flags as its last instruction or call left them.
 StartNextUnlessTaken117AFrames = $AF44 ; the frame for each OBJ_START_ARG
@@ -1156,6 +1214,136 @@ ClearObjectOnly117F760:
 ; WAITS: no.
 ; Entry: nothing in the registers. Exit: A, X, Y and the flags as its last instruction or call left them.
 ReturnOnly117F763:
+    rts
+
+; @routine 123B:044 StartNextUnlessTaken123B
+; @run 74:B044
+; WHAT IT DOES: In state 0 loads the record, takes the frame a table gives for OBJ_START_ARG and, unless bit
+; OBJ_START_ARG of zField91 is set, clears the next slot and starts an object there with the A the mask test left,
+; 0. In any other state does nothing. It lies before the hidden object (RunRevealObject).
+; HOW: LoadObjectRecord, a table read, BitMaskFromIndex (the program's copy, at $A855 or $A959), an AND with
+; zField91, ClearObjectInY and StartObjectAtPlace. The $A959 programs are ones nothing loads.
+; WAITS: no.
+; Entry: X as the caller set it. Exit: A, X, Y and the flags as its last instruction or call left them.
+StartNextUnlessTaken123BFrames = $B068 ; the frame for each OBJ_START_ARG
+StartNextUnlessTaken123B:
+    lda a:OBJ_STATE,x
+    bne StartNextUnlessTaken123B_at0
+    jsr VecLoadObjectRecord
+    ldy a:OBJ_START_ARG,x
+    lda a:StartNextUnlessTaken123BFrames,y
+    sta a:OBJ_FRAME,x
+    jsr BitMaskFromIndex123B
+    sta z:zTemp00
+    and z:zField91
+    bne StartNextUnlessTaken123B_at0
+    txa
+    tay
+    iny
+    jsr VecClearObjectInY
+    jsr VecStartObjectAtPlace
+StartNextUnlessTaken123B_at0:
+    rts
+
+; @routine 12EA:507 StartNextUnlessTaken12EA
+; @run 74:AD07
+; WHAT IT DOES: In state 0 loads the record, takes the frame a table gives for OBJ_START_ARG and, unless bit
+; OBJ_START_ARG of zField91 is set, clears the next slot and starts an object there with the A the mask test left,
+; 0. In any other state does nothing. It lies before the hidden object (RunRevealObject).
+; HOW: LoadObjectRecord, a table read, BitMaskFromIndex (the program's copy, at $A855 or $A959), an AND with
+; zField91, ClearObjectInY and StartObjectAtPlace. The $A959 programs are ones nothing loads.
+; WAITS: no.
+; Entry: X as the caller set it. Exit: A, X, Y and the flags as its last instruction or call left them.
+StartNextUnlessTaken12EAFrames = $AD2B ; the frame for each OBJ_START_ARG
+StartNextUnlessTaken12EA:
+    lda a:OBJ_STATE,x
+    bne StartNextUnlessTaken12EA_at0
+    jsr VecLoadObjectRecord
+    ldy a:OBJ_START_ARG,x
+    lda a:StartNextUnlessTaken12EAFrames,y
+    sta a:OBJ_FRAME,x
+    jsr BitMaskFromIndex12EA
+    sta z:zTemp00
+    and z:zField91
+    bne StartNextUnlessTaken12EA_at0
+    txa
+    tay
+    iny
+    jsr VecClearObjectInY
+    jsr VecStartObjectAtPlace
+StartNextUnlessTaken12EA_at0:
+    rts
+
+; @routine 13FB:155 DrawScript5At13FB155
+; @run 70:B155
+; WHAT IT DOES: Loads the record and draws tile script 0, item 5: state 0 of JumpByStateTable13FB13D (Secret stage
+; 0C's overlay).
+; HOW: LoadObjectRecord, DrawTileScript.
+; WAITS: no.
+; Entry: X as the caller set it. Exit: A, X, Y and the flags as its last instruction or call left them.
+DrawScript5At13FB155:
+    jsr VecLoadObjectRecord
+    lda #$05
+    cly
+    jsr VecDrawTileScript
+    rts
+
+; @routine 13FB:15F StartWhenThreeThenDraw13FB
+; @run 70:B15F
+; WHAT IT DOES: State 1 of JumpByStateTable13FB13D. Once the scroll is on screen 3 or later (ScrollXHiScreen), sets
+; slot 0's OBJ_WORK_E 3, PlayerStartPose 2 and slot 0's OBJ_WORK_F 0, and tests the player against a box $10 by
+; $26; once the state of slot $50 is 3 or more, draws tile script 0, item 6, records the object's event and steps
+; the state on (Secret stage 0C's overlay).
+; HOW: Compares, ContactWithPlayer at $AA35, DrawTileScript, RecordObjectEvent.
+; WAITS: no.
+; Entry: X as the caller set it. Exit: A, X, Y and the flags as its last instruction or call left them.
+StartWhenThreeThenDraw13FB:
+    lda a:ScrollXHiScreen
+    cmp #$03
+    bcc StartWhenThreeThenDraw13FB_at0
+    lda #$03
+    sta a:OBJ_WORK_E
+    lda #$02
+    sta a:PlayerStartPose
+    stz a:OBJ_WORK_F
+    lda #$10
+    sta z:zTemp08
+    lda #$26
+    sta z:zTemp09
+    jsr ContactWithPlayer
+    lda a:OBJ_STATE+80
+    cmp #$03
+    bcc StartWhenThreeThenDraw13FB_at0
+    lda #$06
+    cly
+    jsr VecDrawTileScript
+    jsr VecRecordObjectEvent
+    inc a:OBJ_STATE,x
+StartWhenThreeThenDraw13FB_at0:
+    rts
+
+; @routine 13FB:192 PushThenFall13FB
+; @run 70:B192
+; WHAT IT DOES: State 2 of JumpByStateTable13FB13D: tests the player against a box $10 by $26, adds $10/256 to the
+; Y speed and moves down by it (Secret stage 0C's overlay).
+; HOW: ContactWithPlayer at $AA35, a 16-bit add, ApplyVelocityY.
+; WAITS: no.
+; Entry: X as the caller set it; D as the caller left it. Exit: A, X, Y and the flags as its last instruction or
+; call left them.
+PushThenFall13FB:
+    lda #$10
+    sta z:zTemp08
+    lda #$26
+    sta z:zTemp09
+    jsr ContactWithPlayer
+    lda a:OBJ_VY_LO,x
+    clc
+    adc #$10
+    sta a:OBJ_VY_LO,x
+    lda a:OBJ_VY_HI,x
+    adc #$00
+    sta a:OBJ_VY_HI,x
+    jsr VecApplyVelocityY
     rts
 
 ; @routine 13FB:1B2 ByState13FB1B2
@@ -1653,13 +1841,42 @@ MaybeStartKind9C13FD:
 MaybeStartKind9C13FD_at0:
     rts
 
+; @routine 143A:537 StartNextUnlessTaken143A
+; @run 74:AD37
+; WHAT IT DOES: In state 0 loads the record, takes the frame a table gives for OBJ_START_ARG and, unless bit
+; OBJ_START_ARG of zField91 is set, clears the next slot and starts an object there with the A the mask test left,
+; 0. In any other state does nothing. It lies before the hidden object (RunRevealObject).
+; HOW: LoadObjectRecord, a table read, BitMaskFromIndex (the program's copy, at $A855 or $A959), an AND with
+; zField91, ClearObjectInY and StartObjectAtPlace. The $A959 programs are ones nothing loads.
+; WAITS: no.
+; Entry: X as the caller set it. Exit: A, X, Y and the flags as its last instruction or call left them.
+StartNextUnlessTaken143AFrames = $AD5B ; the frame for each OBJ_START_ARG
+StartNextUnlessTaken143A:
+    lda a:OBJ_STATE,x
+    bne StartNextUnlessTaken143A_at0
+    jsr VecLoadObjectRecord
+    ldy a:OBJ_START_ARG,x
+    lda a:StartNextUnlessTaken143AFrames,y
+    sta a:OBJ_FRAME,x
+    jsr BitMaskFromIndex143A
+    sta z:zTemp00
+    and z:zField91
+    bne StartNextUnlessTaken143A_at0
+    txa
+    tay
+    iny
+    jsr VecClearObjectInY
+    jsr VecStartObjectAtPlace
+StartNextUnlessTaken143A_at0:
+    rts
+
 ; @routine 161A:750 StartNextUnlessTaken161A
 ; @run 70:AF50
 ; WHAT IT DOES: In state 0 loads the record, takes the frame a table gives for OBJ_START_ARG and, unless bit
 ; OBJ_START_ARG of zField91 is set, clears the next slot and starts an object there with the A the mask test left,
 ; 0. In any other state does nothing. It lies before the hidden object (RunRevealObject).
-; HOW: LoadObjectRecord, a table read, BitMaskFromIndex at $A855, an AND with zField91, ClearObjectInY and
-; StartObjectAtPlace.
+; HOW: LoadObjectRecord, a table read, BitMaskFromIndex (the program's copy, at $A855 or $A959), an AND with
+; zField91, ClearObjectInY and StartObjectAtPlace. The $A959 programs are ones nothing loads.
 ; WAITS: no.
 ; Entry: X as the caller set it. Exit: A, X, Y and the flags as its last instruction or call left them.
 StartNextUnlessTaken161AFrames = $AF74 ; the frame for each OBJ_START_ARG
@@ -1700,8 +1917,8 @@ CountWorkHThenClear161B_at0:
 ; WHAT IT DOES: In state 0 loads the record, takes the frame a table gives for OBJ_START_ARG and, unless bit
 ; OBJ_START_ARG of zField91 is set, clears the next slot and starts an object there with the A the mask test left,
 ; 0. In any other state does nothing. It lies before the hidden object (RunRevealObject).
-; HOW: LoadObjectRecord, a table read, BitMaskFromIndex at $A855, an AND with zField91, ClearObjectInY and
-; StartObjectAtPlace.
+; HOW: LoadObjectRecord, a table read, BitMaskFromIndex (the program's copy, at $A855 or $A959), an AND with
+; zField91, ClearObjectInY and StartObjectAtPlace. The $A959 programs are ones nothing loads.
 ; WAITS: no.
 ; Entry: X as the caller set it. Exit: A, X, Y and the flags as its last instruction or call left them.
 StartNextUnlessTaken16CAFrames = $AD4E ; the frame for each OBJ_START_ARG
@@ -1729,8 +1946,8 @@ StartNextUnlessTaken16CA_at0:
 ; WHAT IT DOES: In state 0 loads the record, takes the frame a table gives for OBJ_START_ARG and, unless bit
 ; OBJ_START_ARG of zField91 is set, clears the next slot and starts an object there with the A the mask test left,
 ; 0. In any other state does nothing. It lies before the hidden object (RunRevealObject).
-; HOW: LoadObjectRecord, a table read, BitMaskFromIndex at $A855, an AND with zField91, ClearObjectInY and
-; StartObjectAtPlace.
+; HOW: LoadObjectRecord, a table read, BitMaskFromIndex (the program's copy, at $A855 or $A959), an AND with
+; zField91, ClearObjectInY and StartObjectAtPlace. The $A959 programs are ones nothing loads.
 ; WAITS: no.
 ; Entry: X as the caller set it. Exit: A, X, Y and the flags as its last instruction or call left them.
 StartNextUnlessTaken18DAFrames = $AD56 ; the frame for each OBJ_START_ARG
@@ -1751,4 +1968,63 @@ StartNextUnlessTaken18DA:
     jsr VecClearObjectInY
     jsr VecStartObjectAtPlace
 StartNextUnlessTaken18DA_at0:
+    rts
+
+; @routine 1A3B:72C StartNextUnlessTaken1A3B
+; @run 74:B72C
+; WHAT IT DOES: In state 0 loads the record, takes the frame a table gives for OBJ_START_ARG and, unless bit
+; OBJ_START_ARG of zField91 is set, clears the next slot and starts an object there with the A the mask test left,
+; 0. In any other state does nothing. It lies before the hidden object (RunRevealObject).
+; HOW: LoadObjectRecord, a table read, BitMaskFromIndex (the program's copy, at $A855 or $A959), an AND with
+; zField91, ClearObjectInY and StartObjectAtPlace. The $A959 programs are ones nothing loads.
+; WAITS: no.
+; Entry: X as the caller set it. Exit: A, X, Y and the flags as its last instruction or call left them.
+StartNextUnlessTaken1A3BFrames = $B750 ; the frame for each OBJ_START_ARG
+StartNextUnlessTaken1A3B:
+    lda a:OBJ_STATE,x
+    bne StartNextUnlessTaken1A3B_at0
+    jsr VecLoadObjectRecord
+    ldy a:OBJ_START_ARG,x
+    lda a:StartNextUnlessTaken1A3BFrames,y
+    sta a:OBJ_FRAME,x
+    jsr BitMaskFromIndex1A3B
+    sta z:zTemp00
+    and z:zField91
+    bne StartNextUnlessTaken1A3B_at0
+    txa
+    tay
+    iny
+    jsr VecClearObjectInY
+    jsr VecStartObjectAtPlace
+StartNextUnlessTaken1A3B_at0:
+    rts
+
+; @routine 1CFA:7FC StartNextUnlessTaken1CFA
+; @run 74:AFFC
+; WHAT IT DOES: In state 0 loads the record, takes the frame a table gives for OBJ_START_ARG and, unless bit
+; OBJ_START_ARG of zField91 is set, clears the next slot and starts an object there with the A the mask test left,
+; 0. In any other state does nothing. It lies before the hidden object (RunRevealObject).
+; HOW: LoadObjectRecord, a table read, BitMaskFromIndex (the program's copy, at $A855 or $A959), an AND with
+; zField91, ClearObjectInY and StartObjectAtPlace. The $A959 programs are ones nothing loads.
+; WAITS: no.
+; Entry: X as the caller set it. Exit: A, X, Y and the flags as its last instruction or call left them.
+StartNextUnlessTaken1CFAFrames = $B020 ; the frame for each OBJ_START_ARG
+BitMaskFromIndex1CFA = $A959 ; BitMaskFromIndex's bytes in this program
+StartNextUnlessTaken1CFA:
+    lda a:OBJ_STATE,x
+    bne StartNextUnlessTaken1CFA_at0
+    jsr VecLoadObjectRecord
+    ldy a:OBJ_START_ARG,x
+    lda a:StartNextUnlessTaken1CFAFrames,y
+    sta a:OBJ_FRAME,x
+    jsr BitMaskFromIndex1CFA
+    sta z:zTemp00
+    and z:zField91
+    bne StartNextUnlessTaken1CFA_at0
+    txa
+    tay
+    iny
+    jsr VecClearObjectInY
+    jsr VecStartObjectAtPlace
+StartNextUnlessTaken1CFA_at0:
     rts

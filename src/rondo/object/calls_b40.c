@@ -187,6 +187,14 @@ static void sub_(void (*to)(uint8_t), uint8_t slot, uint16_t ret)
     jsr_pop();
 }
 
+/* A call of a callee through its register wrapper. */
+static void call_abi_(void (*to)(void), uint16_t ret)
+{
+    jsr_push(ret);
+    to();
+    jsr_pop();
+}
+
 static void put_(uint16_t column, uint8_t slot, uint8_t value)
 {
     lda(value);
@@ -353,7 +361,8 @@ void SpawnFallThenWait16CC(uint8_t slot)
 {
     lda((uint8_t)(cpu.a - 1));
     if (cpu.a == 0) {
-        sub_(SpawnAtRandom16CC, slot, 0xBD4E);
+        cpu.x = slot;
+        call_abi_(abi_SpawnAtRandom16CC, 0xBD4E);
         vy_add_(slot, 0x18);
         move(slot, 0xBD62);
         lda(RD8(OBJ->y_lo[slot]));
@@ -365,7 +374,8 @@ void SpawnFallThenWait16CC(uint8_t slot)
         }
         return;
     }
-    sub_(SpawnAtRandom16CC, slot, 0xBD7A);
+    cpu.x = slot;
+    call_abi_(abi_SpawnAtRandom16CC, 0xBD7A);
     abi_nz(DEC8(OBJ->work_d[slot]));
     if ((cpu.p & P_Z) != 0) {
         ClearObject(slot);
@@ -851,7 +861,8 @@ void RideWaterThrowing09EB(uint8_t slot)
     abi_PickWaterLevel();
     jsr_pop();
     sub_(ThrowOnCounts09EB, slot, 0xB48C);
-    sub_(SpawnEveryFew09EB_3C4, slot, 0xB48F);
+    cpu.x = slot;
+    call_abi_(abi_SpawnEveryFew09EB_3C4, 0xB48F);
     jsr_push(0xB492);
     axis_move_exit_shim(ApplyVelocityY(slot));
     jsr_pop();

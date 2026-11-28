@@ -8,7 +8,6 @@
 #include "machine.h"
 #include "ram.h"
 #include "access.h"
-#include "ops6280.h"
 #include "routines.h"
 #include "common_objects.h"
 #include "enemy_objects.h"
@@ -18,35 +17,50 @@
 #include "stage_ops_c.h"
 #include "scene_text_c.h"
 
-/* What a card call left, applied to the registers and flags (the card's card_exit_apply, card.h, which the game's
- * machine model cannot include beside its own). */
-static void card_exit_to_cpu(CardExit e)
+enum {
+    TEXT_SPACE = 0x20,              /* a pattern line's code that draws nothing */
+    TEXT_BLANK_CODE = 0xE0,         /* a font line's code high byte for the blank glyph */
+    TEXT_PATTERN_PAGE = 0xB0,       /* the high byte of the overlay's glyph patterns, $80 bytes a code */
+    PATTERN_BYTES = 0x80,
+    GLYPH_BUFFER_BYTES = 0x20,      /* the font's 16 by 16 glyph at StageMaskBuffer */
+    GLYPH_LOWER_BYTES = 0x1E,       /* the lower quarters are one row shorter */
+    GLYPH_LOWER_QUARTER = 0x10,     /* the lower quarters' offset from the glyph's VRAM place (zTemp08) */
+    FONT_BUFFER = 0x3B40,
+    LINE_CLEAR_PAGES = 4,           /* of $100 words */
+    LINE_RISE_VY = 0xFFA0,
+    LINE_WAIT = 0x12,
+    QUAKE_FRAMES = 0xA1,
+    QUAKE_FRAMES_FULL = 0xA0,
+    QUAKE_REST_Y = 0x50,
+    SHAKE_STEPS_MASK = 0x0F
+};
+
+/* Y and V, where a step changes them: the objects' loop hands them on to the frame's exit. */
+static void text_exit_shim(SceneTextExit e)
 {
-    if (e.set_a) {
-        cpu.a = e.a;
-    }
-    if (e.set_x) {
-        cpu.x = e.x;
-    }
-    if (e.set_y) {
+    if (e.y_set) {
         cpu.y = e.y;
     }
-    if (e.set_nz) {
-        abi_flag(P_N, (e.nz & 0x80) != 0);
-        abi_flag(P_Z, e.nz == 0);
-    }
-    if (e.set_n) {
-        abi_flag(P_N, e.n);
-    }
-    if (e.set_z) {
-        abi_flag(P_Z, e.z);
-    }
-    if (e.set_c) {
-        abi_flag(P_C, e.c);
-    }
-    if (e.set_v) {
+    if (e.v_set) {
         abi_flag(P_V, e.v);
     }
+}
+
+/* The registers a state's step is entered with by the jump: X the object, Y the state doubled. */
+static void state_entry_shim(uint8_t slot, uint8_t index)
+{
+    cpu.x = slot;
+    cpu.y = index;
+}
+
+/* A table word at a byte index, low byte first, each byte stored as it is read. */
+static void line_pointer(uint16_t table, uint8_t index)
+{
+    uint8_t value = rd8((uint16_t)(table + index));
+
+    WR8(ZP->temp10, value);
+    value = rd8((uint16_t)(table + 1 + index));
+    WR8(ZP->temp11, value);
 }
 
 /* SceneTextObjectAt: the body of the places below, at: the place's run address. */
@@ -56,13 +70,14 @@ enum {
 
 void SceneTextObjectAt(uint16_t at, uint8_t slot)
 {
-    op_lda(RD8(OBJ->state[slot]));
-    cpu.a = f_asl(cpu.a);
-    op_tay();
-    op_lda(rd8((uint16_t)((uint16_t)(at + SceneTextObjectStates) + cpu.y)));
-    WR8(ZP->temp00, cpu.a);
-    op_lda(rd8((uint16_t)((uint16_t)(at + SceneTextObjectStates + 1) + cpu.y)));
-    WR8(ZP->temp01, cpu.a);
+    uint8_t index = (uint8_t)(RD8(OBJ->state[slot]) << 1);
+    uint8_t step;
+
+    step = rd8((uint16_t)(at + SceneTextObjectStates + index));
+    WR8(ZP->temp00, step);
+    step = rd8((uint16_t)(at + SceneTextObjectStates + 1 + index));
+    WR8(ZP->temp01, step);
+    state_entry_shim(slot, index);
     run_routine(RD16_LH2(ZP->temp00, ZP->temp01));
 }
 
@@ -73,7 +88,7 @@ void SceneTextObjectAt(uint16_t at, uint8_t slot)
  * $58's overlay.)
  * HOW: OBJ_STATE doubled indexes five words; a jump through zTemp00.
  * WAITS: no.
- * Entry: X the object. Exit: A, X, Y and the flags as its last instruction or call left them.
+ * Entry: X the object. Exit: X the object; Y and V as its last instruction or call that sets them left them.
  */
 void Scene58TextObject(uint8_t slot)
 {
@@ -91,57 +106,45 @@ enum {
     SceneTextStartVramRows = 0x6AB,   /* the VRAM address of each line place, a word each */
 };
 
-void SceneTextStartAt(uint16_t at)
+SceneTextExit SceneTextStartAt(uint16_t at, uint8_t *slot)
 {
-    op_lda(RD8(OBJ->start_arg[cpu.x]));
-    cpu.a = f_asl(cpu.a);
-    op_tay();
+    uint8_t x = *slot;
+    uint8_t index = (uint8_t)(RD8(OBJ->start_arg[x]) << 1);
+    uint8_t value, i;
+
     jsr_push((uint16_t)(at + 0x8));
     SelectVramWriteAddress();
-    cpu.a = STAGE_C_VDC_MAWR;
     jsr_pop();
-    op_lda(rd8((uint16_t)((uint16_t)(at + SceneTextStartVramRows) + cpu.y)));
-    WR8(VDC->data_lo, cpu.a);
-    op_lda(rd8((uint16_t)((uint16_t)(at + SceneTextStartVramRows + 1) + cpu.y)));
-    WR8(VDC->data_hi, cpu.a);
+    value = rd8((uint16_t)(at + SceneTextStartVramRows + index));
+    WR8(VDC->data_lo, value);
+    value = rd8((uint16_t)(at + SceneTextStartVramRows + 1 + index));
+    WR8(VDC->data_hi, value);
     jsr_push((uint16_t)(at + 0x17));
     SelectVramData();
-    cpu.a = STAGE_C_VDC_VRAM;
-    abi_nz(STAGE_C_VDC_VRAM);
     jsr_pop();
-    op_lda(0xA0);
-    WR8(OBJ->vy_lo[cpu.x], cpu.a);
-    op_lda(0xFF);
-    WR8(OBJ->vy_hi[cpu.x], cpu.a);
-    op_phx();
-    op_lda(0x04);
-    WR8(ZP->temp00, cpu.a);
-    op_clx();
-at_plus_027:
-    op_st1(0x00);
-    op_st2(0x00);
-    op_dex();
-    if (!flag_z()) {
-        goto at_plus_027;
-    }
-    RMW8(ZP->temp00, v, f_dec(v));
-    if (!flag_z()) {
-        goto at_plus_027;
-    }
-    op_plx();
-    op_lda(RD8(OBJ->work_d[cpu.x]));
-    cpu.a = f_asl(cpu.a);
-    op_tay();
-    op_lda(rd8((uint16_t)((uint16_t)(at + SceneTextStartLines) + cpu.y)));
-    WR8(ZP->temp10, cpu.a);
-    op_lda(rd8((uint16_t)((uint16_t)(at + SceneTextStartLines + 1) + cpu.y)));
-    WR8(ZP->temp11, cpu.a);
-    op_ldy(0x01);
-    op_lda(RD8_PTR_Y(ZP->temp10, cpu.y));
-    WR8(OBJ->sprite_attr[cpu.x], cpu.a);
-    op_lda(0x12);
-    WR8(OBJ->work_h[cpu.x], cpu.a);
-    RMW8(OBJ->state[cpu.x], v, f_inc(v));
+    WR8(OBJ->vy_lo[x], (uint8_t)LINE_RISE_VY);
+    WR8(OBJ->vy_hi[x], (uint8_t)(LINE_RISE_VY >> 8));
+
+    push8(x);
+    WR8(ZP->temp00, LINE_CLEAR_PAGES);
+    i = 0;
+    do {
+        do {
+            st1(0);
+            st2(0);
+            i--;
+        } while (i != 0);
+    } while (DEC8(ZP->temp00) != 0);
+    x = pull8();
+
+    index = (uint8_t)(RD8(OBJ->work_d[x]) << 1);
+    line_pointer((uint16_t)(at + SceneTextStartLines), index);
+    value = RD8_PTR_Y(ZP->temp10, 1);
+    WR8(OBJ->sprite_attr[x], value);
+    WR8(OBJ->work_h[x], LINE_WAIT);
+    INC8(OBJ->state[x]);
+    *slot = x;
+    return (SceneTextExit){ .y = 1, .y_set = true };
 }
 
 /*
@@ -153,23 +156,26 @@ at_plus_027:
  * HOW: SelectVramWriteAddress, a table word into the address port, SelectVramData, a loop of $400 ST1/ST2 zeros;
  * table reads.
  * WAITS: no.
- * Entry: X the object. Exit: A, X, Y and the flags as its last instruction or call left them.
+ * Entry: X the object. Exit: X the object; Y and V as its last instruction or call that sets them left them.
  */
-void Scene58TextStart(void)
+SceneTextExit Scene58TextStart(uint8_t *slot)
 {
-    SceneTextStartAt(0x87C7);
+    return SceneTextStartAt(0x87C7, slot);
 }
 
 void abi_Scene58TextStart(void)
 {
-    Scene58TextStart();
+    uint8_t slot = cpu.x;
+
+    text_exit_shim(Scene58TextStart(&slot));
+    cpu.x = slot;
 }
 
 /* SceneTextSkipSpaceAt: the body of the places below, at: the place's run address. */
 void SceneTextSkipSpaceAt(uint16_t at, uint8_t slot)
 {
     (void)at;   /* nothing in it moves with its place */
-    RMW8(OBJ->work_g[slot], v, f_inc(v));
+    INC8(OBJ->work_g[slot]);
 }
 
 /*
@@ -178,7 +184,7 @@ void SceneTextSkipSpaceAt(uint16_t at, uint8_t slot)
  * WHAT IT DOES: Steps the pattern line's code on (OBJ_WORK_G), passing a space. (Scene $58's overlay.)
  * HOW: INC.
  * WAITS: no.
- * Entry: X the object. Exit: A, X, Y and the flags as its last instruction or call left them.
+ * Entry: X the object. Exit: X the object; Y and V as its last instruction or call that sets them left them.
  */
 void Scene58TextSkipSpace(uint8_t slot)
 {
@@ -191,46 +197,44 @@ void abi_Scene58TextSkipSpace(void)
 }
 
 /* SceneTextPatternsAt: the body of the places below, at: the place's run address. */
-void SceneTextPatternsAt(uint16_t at, uint8_t slot)
+SceneTextExit SceneTextPatternsAt(uint16_t at, uint8_t slot)
 {
+    SceneTextExit exit;
+    uint8_t index, code, value, i, next;
+    bool carry;
+
     WR8(ZP->temp08, 0);
     WR8(ZP->bios_a.lo, 0);
     jsr_push((uint16_t)(at + 0x7));
-    SceneTextGlyphVramAddressAt((uint16_t)(at + 0x163), slot);
+    exit = SceneTextGlyphVramAddressAt((uint16_t)(at + 0x163), slot);
     jsr_pop();
-    op_ldy(RD8(OBJ->work_g[slot]));
-    op_iny();
-    op_iny();
-    op_lda(RD8_PTR_Y(ZP->temp10, cpu.y));
-    op_cmp(0x20);
-    if (flag_z()) {
+    index = (uint8_t)(RD8(OBJ->work_g[slot]) + 2);
+    exit.y = index;
+    code = RD8_PTR_Y(ZP->temp10, index);
+    if (code == TEXT_SPACE) {
         SceneTextSkipSpaceAt((uint16_t)(at - 0x4), slot);
-        return;
+        return exit;
     }
     WR8(ZP->temp00, 0);
-    cpu.a = f_lsr(cpu.a);
-    RMW8(ZP->temp00, v, f_ror(v));
-    op_ora(0xB0);
-    WR8(ZP->temp01, cpu.a);
-    op_cly();
-    do {
-        op_lda(RD8_PTR_Y(ZP->temp00, cpu.y));
-        WR8(VDC->data_lo, cpu.a);
-        op_iny();
-        op_lda(RD8_PTR_Y(ZP->temp00, cpu.y));
-        WR8(VDC->data_hi, cpu.a);
-        op_iny();
-        op_cpy(0x80);
-    } while (!flag_z());
-    RMW8(OBJ->work_g[slot], v, f_inc(v));
-    op_ldy(RD8(OBJ->work_g[slot]));
-    op_iny();
-    op_iny();
-    op_lda(RD8_PTR_Y(ZP->temp10, cpu.y));
-    if (flag_n()) {
-        SceneTextLineDoneAt((uint16_t)(at + 0x87), slot);
-        return;
+    carry = (code & 1) != 0;
+    ROR8(ZP->temp00, carry);
+    WR8(ZP->temp01, (uint8_t)((code >> 1) | TEXT_PATTERN_PAGE));
+    for (i = 0; i != PATTERN_BYTES;) {
+        value = RD8_PTR_Y(ZP->temp00, i);
+        WR8(VDC->data_lo, value);
+        i++;
+        value = RD8_PTR_Y(ZP->temp00, i);
+        WR8(VDC->data_hi, value);
+        i++;
     }
+    INC8(OBJ->work_g[slot]);
+    index = (uint8_t)(RD8(OBJ->work_g[slot]) + 2);
+    exit.y = index;
+    next = RD8_PTR_Y(ZP->temp10, index);
+    if ((next & 0x80) != 0) {
+        SceneTextLineDoneAt((uint16_t)(at + 0x87), slot);
+    }
+    return exit;
 }
 
 /*
@@ -241,16 +245,16 @@ void SceneTextPatternsAt(uint16_t at, uint8_t slot)
  * state stepped on. (Scene $58's overlay.)
  * HOW: The VRAM address set; the code halved into the pattern's address; a loop of $80 bytes to the data port.
  * WAITS: no.
- * Entry: X the object. Exit: A, X, Y and the flags as its last instruction or call left them.
+ * Entry: X the object. Exit: X the object; Y and V as its last instruction or call that sets them left them.
  */
-void Scene58TextPatterns(uint8_t slot)
+SceneTextExit Scene58TextPatterns(uint8_t slot)
 {
-    SceneTextPatternsAt(0x881D, slot);
+    return SceneTextPatternsAt(0x881D, slot);
 }
 
 void abi_Scene58TextPatterns(void)
 {
-    Scene58TextPatterns(cpu.x);
+    text_exit_shim(Scene58TextPatterns(cpu.x));
 }
 
 /* SceneTextWriteAt: the body of the places below, at: the place's run address. */
@@ -258,48 +262,36 @@ enum {
     SceneTextWriteLines = 0x189,   /* the address of each line, a word each */
 };
 
-void SceneTextWriteAt(uint16_t at)
+SceneTextExit SceneTextWriteAt(uint16_t at, uint8_t *slot)
 {
-    RMW8(OBJ->work_h[cpu.x], v, f_dec(v));
-    op_lda(RD8(OBJ->work_d[cpu.x]));
-    cpu.a = f_asl(cpu.a);
-    op_tay();
-    op_lda(rd8((uint16_t)((uint16_t)(at + SceneTextWriteLines) + cpu.y)));
-    WR8(ZP->temp10, cpu.a);
-    op_lda(rd8((uint16_t)((uint16_t)(at + SceneTextWriteLines + 1) + cpu.y)));
-    WR8(ZP->temp11, cpu.a);
-    op_lda(RD8(OBJ->sprite_attr[cpu.x]));
-    if (flag_n()) {
-        SceneTextPatternsAt((uint16_t)(at - 0x3C), cpu.x);
-        return;
+    uint8_t x = *slot;
+    uint8_t index, high, low;
+
+    DEC8(OBJ->work_h[x]);
+    index = (uint8_t)(RD8(OBJ->work_d[x]) << 1);
+    line_pointer((uint16_t)(at + SceneTextWriteLines), index);
+    if ((RD8(OBJ->sprite_attr[x]) & 0x80) != 0) {
+        return SceneTextPatternsAt((uint16_t)(at - 0x3C), x);
     }
-    op_lda(RD8(OBJ->work_g[cpu.x]));
-    cpu.a = f_inc(cpu.a);
-    cpu.a = f_asl(cpu.a);
-    op_tay();
-    op_lda(RD8_PTR_Y(ZP->temp10, cpu.y));
-    WR8(ZP->bios_a.hi, cpu.a);
-    op_cmp(0xE0);
-    if (flag_z()) {
-        SceneTextBlankGlyphAt((uint16_t)(at + 0x5E));
-        return;
+    index = (uint8_t)((uint8_t)(RD8(OBJ->work_g[x]) + 1) << 1);
+    high = RD8_PTR_Y(ZP->temp10, index);
+    WR8(ZP->bios_a.hi, high);
+    if (high == TEXT_BLANK_CODE) {
+        return SceneTextBlankGlyphAt((uint16_t)(at + 0x5E), slot);
     }
-    op_iny();
-    op_lda(RD8_PTR_Y(ZP->temp10, cpu.y));
-    WR8(ZP->bios_a.lo, cpu.a);
-    op_lda(0x40);
-    WR8(ZP->bios_b.lo, cpu.a);
-    op_lda(0x3B);
-    WR8(ZP->bios_b.hi, cpu.a);
-    op_lda(0x00);
-    WR8(ZP->bios_d.hi, cpu.a);
-    op_phx();
+    index++;
+    low = RD8_PTR_Y(ZP->temp10, index);
+    WR8(ZP->bios_a.lo, low);
+    WR8(ZP->bios_b.lo, (uint8_t)FONT_BUFFER);
+    WR8(ZP->bios_b.hi, (uint8_t)(FONT_BUFFER >> 8));
+    WR8(ZP->bios_d.hi, 0);
+    push8(x);
     jsr_push((uint16_t)(at + 0x3A));
-    card_exit_to_cpu(vec_ex_getfnt());
+    (void)vec_ex_getfnt();      /* what it leaves in the registers, the draw overwrites */
     jsr_pop();
-    op_plx();
+    *slot = pull8();
     /* falls into the routine after it */
-    SceneTextNextGlyphAt((uint16_t)(at + 0x3B));
+    return SceneTextNextGlyphAt((uint16_t)(at + 0x3B), slot);
 }
 
 /*
@@ -312,36 +304,40 @@ void SceneTextWriteAt(uint16_t at)
  * HOW: The code's two bytes into zBiosAh and zBiosAl, zBiosB $3B40 and zBiosDh 0, ex_getfnt between PHX and PLX,
  * then the glyph drawn.
  * WAITS: no.
- * Entry: X the object. Exit: A, X, Y and the flags as its last instruction or call left them.
+ * Entry: X the object. Exit: X the object; Y and V as its last instruction or call that sets them left them.
  */
-void Scene58TextWrite(void)
+SceneTextExit Scene58TextWrite(uint8_t *slot)
 {
-    SceneTextWriteAt(0x8859);
+    return SceneTextWriteAt(0x8859, slot);
 }
 
 void abi_Scene58TextWrite(void)
 {
-    Scene58TextWrite();
+    uint8_t slot = cpu.x;
+
+    text_exit_shim(Scene58TextWrite(&slot));
+    cpu.x = slot;
 }
 
 /* SceneTextNextGlyphAt: the body of the places below, at: the place's run address. */
-void SceneTextNextGlyphAt(uint16_t at)
+SceneTextExit SceneTextNextGlyphAt(uint16_t at, uint8_t *slot)
 {
+    SceneTextExit exit;
+    uint8_t next;
+
     jsr_push((uint16_t)(at + 0x3));
-    SceneTextDrawGlyphAt((uint16_t)(at + 0x52));
+    exit = SceneTextDrawGlyphAt((uint16_t)(at + 0x52), slot);
     jsr_pop();
-    RMW8(OBJ->work_g[cpu.x], v, f_inc(v));
-    op_lda(RD8(OBJ->work_g[cpu.x]));
-    cpu.a = f_inc(cpu.a);
-    cpu.a = f_asl(cpu.a);
-    op_tay();
-    op_lda(RD8_PTR_Y(ZP->temp10, cpu.y));
-    if (!flag_z()) {
+    INC8(OBJ->work_g[*slot]);
+    exit.y = (uint8_t)((uint8_t)(RD8(OBJ->work_g[*slot]) + 1) << 1);
+    next = RD8_PTR_Y(ZP->temp10, exit.y);
+    if (next != 0) {
         SceneTextReturnAt((uint16_t)(at + 0x22));
-        return;
+        return exit;
     }
     /* falls into the routine after it */
-    SceneTextLineDoneAt((uint16_t)(at + 0x10), cpu.x);
+    SceneTextLineDoneAt((uint16_t)(at + 0x10), *slot);
+    return exit;
 }
 
 /*
@@ -351,29 +347,31 @@ void SceneTextNextGlyphAt(uint16_t at)
  * is zero. (Scene $58's overlay.)
  * HOW: The draw, INC, a read through zTemp10.
  * WAITS: no.
- * Entry: X the object. Exit: A, X, Y and the flags as its last instruction or call left them.
+ * Entry: X the object. Exit: X the object; Y and V as its last instruction or call that sets them left them.
  */
-void Scene58TextNextGlyph(void)
+SceneTextExit Scene58TextNextGlyph(uint8_t *slot)
 {
-    SceneTextNextGlyphAt(0x8894);
+    return SceneTextNextGlyphAt(0x8894, slot);
 }
 
 void abi_Scene58TextNextGlyph(void)
 {
-    Scene58TextNextGlyph();
+    uint8_t slot = cpu.x;
+
+    text_exit_shim(Scene58TextNextGlyph(&slot));
+    cpu.x = slot;
 }
 
 /* SceneTextLineDoneAt: the body of the places below, at: the place's run address. */
 void SceneTextLineDoneAt(uint16_t at, uint8_t slot)
 {
-    op_lda(RD8_PTR(ZP->temp10));
-    WR8(OBJ->x_lo[slot], cpu.a);
+    uint8_t place = RD8_PTR(ZP->temp10);
+
+    WR8(OBJ->x_lo[slot], place);
     WR8(OBJ->y_hi[slot], 0);
     WR8(OBJ->work_g[slot], 0);
-    op_cpx(0x2E);
-    if (flag_z()) {
-    }
-    RMW8(OBJ->state[slot], v, f_inc(v));
+    /* the original compares the slot with $2E here and goes on either way */
+    INC8(OBJ->state[slot]);
     /* falls into the routine after it */
     SceneTextReturnAt((uint16_t)(at + 0x12));
 }
@@ -385,7 +383,7 @@ void SceneTextLineDoneAt(uint16_t at, uint8_t slot)
  * are cleared and the state steps on. (Scene $58's overlay.)
  * HOW: Stores through zTemp10; a compare of X whose branch goes on either way.
  * WAITS: no.
- * Entry: X the object. Exit: A, X, Y and the flags as its last instruction or call left them.
+ * Entry: X the object. Exit: X the object; Y and V as its last instruction or call that sets them left them.
  */
 void Scene58TextLineDone(uint8_t slot)
 {
@@ -409,7 +407,7 @@ void SceneTextReturnAt(uint16_t at)
  * WHAT IT DOES: Returns: the end the text steps branch to. (Scene $58's overlay.)
  * HOW: RTS.
  * WAITS: no.
- * Entry: nothing in the registers. Exit: A, X, Y and the flags as its last instruction or call left them.
+ * Entry: nothing. Exit: everything kept.
  */
 void Scene58TextReturn(void)
 {
@@ -426,16 +424,15 @@ enum {
     SceneTextBlankGlyphBlank = 0xF,   /* the blank glyph's 32 bytes */
 };
 
-void SceneTextBlankGlyphAt(uint16_t at)
+SceneTextExit SceneTextBlankGlyphAt(uint16_t at, uint8_t *slot)
 {
-    op_cly();
-    do {
-        op_lda(rd8((uint16_t)((uint16_t)(at + SceneTextBlankGlyphBlank) + cpu.y)));
-        WR8(STAGEWORK->mask_buffer[cpu.y], cpu.a);
-        op_iny();
-        op_cpy(0x20);
-    } while (!flag_z());
-    SceneTextNextGlyphAt((uint16_t)(at - 0x23));
+    uint8_t i, value;
+
+    for (i = 0; i != GLYPH_BUFFER_BYTES; i++) {
+        value = rd8((uint16_t)(at + SceneTextBlankGlyphBlank + i));
+        WR8(STAGEWORK->mask_buffer[i], value);
+    }
+    return SceneTextNextGlyphAt((uint16_t)(at - 0x23), slot);
 }
 
 /*
@@ -445,99 +442,73 @@ void SceneTextBlankGlyphAt(uint16_t at)
  * $58's overlay.)
  * HOW: A copy loop, then the draw.
  * WAITS: no.
- * Entry: X the object. Exit: A, X, Y and the flags as its last instruction or call left them.
+ * Entry: X the object. Exit: X the object; Y and V as its last instruction or call that sets them left them.
  */
-void Scene58TextBlankGlyph(void)
+SceneTextExit Scene58TextBlankGlyph(uint8_t *slot)
 {
-    SceneTextBlankGlyphAt(0x88B7);
+    return SceneTextBlankGlyphAt(0x88B7, slot);
 }
 
 void abi_Scene58TextBlankGlyph(void)
 {
-    Scene58TextBlankGlyph();
+    uint8_t slot = cpu.x;
+
+    text_exit_shim(Scene58TextBlankGlyph(&slot));
+    cpu.x = slot;
 }
 
 /* SceneTextDrawGlyphAt: the body of the places below, at: the place's run address. */
-void SceneTextDrawGlyphAt(uint16_t at)
+/* ORs a quarter of the glyph buffer into the words at the VRAM place, the buffer's first byte of a pair into the
+ * high byte. X, the loop's index in the original, is kept on the stack around it. */
+static uint8_t or_quarter(uint8_t x, uint8_t bytes)
 {
+    uint8_t i, word, row;
+
+    push8(x);
+    for (i = 0; i != bytes; i += 2) {
+        word = RD8(VDC->data_lo);
+        row = RD8(STAGEWORK->mask_buffer[i + 1]);
+        WR8(VDC->data_lo, (uint8_t)(word | row));
+        word = RD8(VDC->data_hi);
+        row = RD8(STAGEWORK->mask_buffer[i]);
+        WR8(VDC->data_hi, (uint8_t)(word | row));
+    }
+    return pull8();
+}
+
+static SceneTextExit glyph_address(uint16_t at, uint16_t ret, uint8_t x)
+{
+    SceneTextExit exit;
+
+    jsr_push((uint16_t)(at + ret));
+    exit = SceneTextGlyphVramAddressAt((uint16_t)(at + 0x9A), x);
+    jsr_pop();
+    return exit;
+}
+
+SceneTextExit SceneTextDrawGlyphAt(uint16_t at, uint8_t *slot)
+{
+    SceneTextExit exit;
+    uint8_t x = *slot;
+
     WR8(ZP->temp08, 0);
     WR8(ZP->bios_a.lo, 0);
-    jsr_push((uint16_t)(at + 0x7));
-    SceneTextGlyphVramAddressAt((uint16_t)(at + 0x9A), cpu.x);
-    jsr_pop();
-    op_phx();
-    op_clx();
-    do {
-        op_lda(RD8(VDC->data_lo));
-        op_ora(RD8(STAGEWORK->mask_buffer[cpu.x + 1]));
-        WR8(VDC->data_lo, cpu.a);
-        op_lda(RD8(VDC->data_hi));
-        op_ora(RD8(STAGEWORK->mask_buffer[cpu.x]));
-        WR8(VDC->data_hi, cpu.a);
-        op_inx();
-        op_inx();
-        op_cpx(0x20);
-    } while (!flag_z());
-    op_plx();
-    RMW8(ZP->bios_a.lo, v, f_inc(v));
-    op_lda(0x10);
-    WR8(ZP->temp08, cpu.a);
-    jsr_push((uint16_t)(at + 0x2B));
-    SceneTextGlyphVramAddressAt((uint16_t)(at + 0x9A), cpu.x);
-    jsr_pop();
-    op_phx();
-    op_clx();
-    do {
-        op_lda(RD8(VDC->data_lo));
-        op_ora(RD8(STAGEWORK->mask_buffer[cpu.x + 1]));
-        WR8(VDC->data_lo, cpu.a);
-        op_lda(RD8(VDC->data_hi));
-        op_ora(RD8(STAGEWORK->mask_buffer[cpu.x]));
-        WR8(VDC->data_hi, cpu.a);
-        op_inx();
-        op_inx();
-        op_cpx(0x1E);
-    } while (!flag_z());
-    op_plx();
+    glyph_address(at, 0x7, x);
+    x = or_quarter(x, GLYPH_BUFFER_BYTES);
+    INC8(ZP->bios_a.lo);
+    WR8(ZP->temp08, GLYPH_LOWER_QUARTER);
+    glyph_address(at, 0x2B, x);
+    x = or_quarter(x, GLYPH_LOWER_BYTES);
     WR8(ZP->bios_a.lo, 0);
     jsr_push((uint16_t)(at + 0x4B));
-    SceneTextShiftGlyphAt((uint16_t)(at + 0x8A));
+    x = SceneTextShiftGlyphAt((uint16_t)(at + 0x8A), x);
     jsr_pop();
-    jsr_push((uint16_t)(at + 0x4E));
-    SceneTextGlyphVramAddressAt((uint16_t)(at + 0x9A), cpu.x);
-    jsr_pop();
-    op_phx();
-    op_clx();
-    do {
-        op_lda(RD8(VDC->data_lo));
-        op_ora(RD8(STAGEWORK->mask_buffer[cpu.x + 1]));
-        WR8(VDC->data_lo, cpu.a);
-        op_lda(RD8(VDC->data_hi));
-        op_ora(RD8(STAGEWORK->mask_buffer[cpu.x]));
-        WR8(VDC->data_hi, cpu.a);
-        op_inx();
-        op_inx();
-        op_cpx(0x20);
-    } while (!flag_z());
-    op_plx();
-    RMW8(ZP->bios_a.lo, v, f_inc(v));
-    jsr_push((uint16_t)(at + 0x6E));
-    SceneTextGlyphVramAddressAt((uint16_t)(at + 0x9A), cpu.x);
-    jsr_pop();
-    op_phx();
-    op_clx();
-    do {
-        op_lda(RD8(VDC->data_lo));
-        op_ora(RD8(STAGEWORK->mask_buffer[cpu.x + 1]));
-        WR8(VDC->data_lo, cpu.a);
-        op_lda(RD8(VDC->data_hi));
-        op_ora(RD8(STAGEWORK->mask_buffer[cpu.x]));
-        WR8(VDC->data_hi, cpu.a);
-        op_inx();
-        op_inx();
-        op_cpx(0x1E);
-    } while (!flag_z());
-    op_plx();
+    glyph_address(at, 0x4E, x);
+    x = or_quarter(x, GLYPH_BUFFER_BYTES);
+    INC8(ZP->bios_a.lo);
+    exit = glyph_address(at, 0x6E, x);
+    *slot = or_quarter(x, GLYPH_LOWER_BYTES);
+    return exit;
 }
 
 /*
@@ -548,32 +519,33 @@ void SceneTextDrawGlyphAt(uint16_t at)
  * HOW: Four times the VRAM address set and $10 or $0F word pairs read, ORed and written back; the buffer shifted
  * once.
  * WAITS: no.
- * Entry: X the object. Exit: A, X, Y and the flags as its last instruction or call left them.
+ * Entry: X the object. Exit: X the object; Y and V as its last instruction or call that sets them left them.
  */
-void Scene58TextDrawGlyph(void)
+SceneTextExit Scene58TextDrawGlyph(uint8_t *slot)
 {
-    SceneTextDrawGlyphAt(0x88E6);
+    return SceneTextDrawGlyphAt(0x88E6, slot);
 }
 
 void abi_Scene58TextDrawGlyph(void)
 {
-    Scene58TextDrawGlyph();
+    uint8_t slot = cpu.x;
+
+    text_exit_shim(Scene58TextDrawGlyph(&slot));
+    cpu.x = slot;
 }
 
 /* SceneTextShiftGlyphAt: the body of the places below, at: the place's run address. */
-void SceneTextShiftGlyphAt(uint16_t at)
+uint8_t SceneTextShiftGlyphAt(uint16_t at, uint8_t x)
 {
+    uint8_t i, carry;
+
     (void)at;   /* nothing in it moves with its place */
-    op_phx();
-    op_clx();
-    do {
-        RMW8(STAGEWORK->mask_buffer[cpu.x], v, f_lsr(v));
-        RMW8(STAGEWORK->mask_buffer[cpu.x + 1], v, f_ror(v));
-        op_inx();
-        op_inx();
-        op_cpx(0x20);
-    } while (!flag_z());
-    op_plx();
+    push8(x);
+    for (i = 0; i != GLYPH_BUFFER_BYTES; i += 2) {
+        carry = LSR8(STAGEWORK->mask_buffer[i]);
+        ROR8(STAGEWORK->mask_buffer[i + 1], carry);
+    }
+    return pull8();
 }
 
 /*
@@ -582,16 +554,16 @@ void SceneTextShiftGlyphAt(uint16_t at)
  * WHAT IT DOES: Shifts the 32-byte glyph buffer at $3B40 right by one bit, a word at a time. (Scene $58's overlay.)
  * HOW: A loop of LSR and ROR, X kept.
  * WAITS: no.
- * Entry: X as the caller set it. Exit: A, X, Y and the flags as its last instruction or call left them.
+ * Entry: X the object, pushed around the loop. Exit: X the object.
  */
-void Scene58TextShiftGlyph(void)
+uint8_t Scene58TextShiftGlyph(uint8_t x)
 {
-    SceneTextShiftGlyphAt(0x8970);
+    return SceneTextShiftGlyphAt(0x8970, x);
 }
 
 void abi_Scene58TextShiftGlyph(void)
 {
-    Scene58TextShiftGlyph();
+    cpu.x = Scene58TextShiftGlyph(cpu.x);
 }
 
 /* SceneTextGlyphVramAddressAt: the body of the places below, at: the place's run address. */
@@ -599,48 +571,47 @@ enum {
     SceneTextGlyphVramAddressVramRows = 0x4F2,   /* the VRAM address of each line place, a word each */
 };
 
-void SceneTextGlyphVramAddressAt(uint16_t at, uint8_t slot)
+SceneTextExit SceneTextGlyphVramAddressAt(uint16_t at, uint8_t slot)
 {
-    op_lda(RD8(OBJ->work_g[slot]));
+    uint8_t column, value, other, index;
+    Sum low, high;
+
+    /* the column times $40 into zTemp00-01 */
+    column = RD8(OBJ->work_g[slot]);
     WR8(ZP->temp00, 0);
-    cpu.a = f_lsr(cpu.a);
-    RMW8(ZP->temp00, v, f_ror(v));
-    cpu.a = f_lsr(cpu.a);
-    RMW8(ZP->temp00, v, f_ror(v));
-    WR8(ZP->temp01, cpu.a);
-    op_lda(RD8(ZP->temp00));
-    op_ora(RD8(ZP->temp08));
-    WR8(ZP->temp00, cpu.a);
-    op_lda(RD8(OBJ->start_arg[slot]));
-    cpu.a = f_asl(cpu.a);
-    op_tay();
+    ROR8(ZP->temp00, column & 1);
+    column >>= 1;
+    ROR8(ZP->temp00, column & 1);
+    column >>= 1;
+    WR8(ZP->temp01, column);
+    value = RD8(ZP->temp00);
+    other = RD8(ZP->temp08);
+    WR8(ZP->temp00, (uint8_t)(value | other));
+    index = (uint8_t)(RD8(OBJ->start_arg[slot]) << 1);
     jsr_push((uint16_t)(at + 0x1B));
     SelectVramWriteAddress();
-    cpu.a = STAGE_C_VDC_MAWR;
     jsr_pop();
-    op_lda(rd8((uint16_t)((uint16_t)(at + SceneTextGlyphVramAddressVramRows) + cpu.y)));
-    op_clc();
-    op_adc(RD8(ZP->bios_a.lo));
-    op_clc();
-    op_adc(RD8(ZP->temp00));
-    WR8(ZP->temp02, cpu.a);
-    WR8(VDC->data_lo, cpu.a);
-    op_lda(rd8((uint16_t)((uint16_t)(at + SceneTextGlyphVramAddressVramRows + 1) + cpu.y)));
-    op_adc(RD8(ZP->temp01));
-    WR8(ZP->temp03, cpu.a);
-    WR8(VDC->data_hi, cpu.a);
+    value = rd8((uint16_t)(at + SceneTextGlyphVramAddressVramRows + index));
+    other = RD8(ZP->bios_a.lo);
+    low = add_bytes(value, other, false);
+    other = RD8(ZP->temp00);
+    low = add_bytes(low.value, other, false);
+    WR8(ZP->temp02, low.value);
+    WR8(VDC->data_lo, low.value);
+    value = rd8((uint16_t)(at + SceneTextGlyphVramAddressVramRows + 1 + index));
+    other = RD8(ZP->temp01);
+    high = add_bytes(value, other, low.carry);
+    WR8(ZP->temp03, high.value);
+    WR8(VDC->data_hi, high.value);
     jsr_push((uint16_t)(at + 0x36));
     SelectVramReadAddress();
-    cpu.a = STAGE_C_VDC_MARR;
-    abi_nz(STAGE_C_VDC_MARR);
     jsr_pop();
-    op_lda(RD8(ZP->temp02));
-    WR8(VDC->data_lo, cpu.a);
-    op_lda(RD8(ZP->temp03));
-    WR8(VDC->data_hi, cpu.a);
-    SelectVramData();
-    cpu.a = STAGE_C_VDC_VRAM;
-    abi_nz(STAGE_C_VDC_VRAM);
+    value = RD8(ZP->temp02);
+    WR8(VDC->data_lo, value);
+    value = RD8(ZP->temp03);
+    WR8(VDC->data_hi, value);
+    SelectVramData();           /* a tail JMP */
+    return (SceneTextExit){ .y = index, .y_set = true, .v = high.overflow, .v_set = true };
 }
 
 /*
@@ -651,24 +622,27 @@ void SceneTextGlyphVramAddressAt(uint16_t at, uint8_t slot)
  * HOW: Shifts and adds into zTemp02-03; SelectVramWriteAddress and SelectVramReadAddress with the address, then
  * SelectVramData as the tail.
  * WAITS: no.
- * Entry: X the object. Exit: A, X, Y and the flags as its last instruction or call left them.
+ * Entry: X the object. Exit: X the object; Y and V as its last instruction or call that sets them left them.
  */
-void Scene58TextGlyphVramAddress(uint8_t slot)
+SceneTextExit Scene58TextGlyphVramAddress(uint8_t slot)
 {
-    SceneTextGlyphVramAddressAt(0x8980, slot);
+    return SceneTextGlyphVramAddressAt(0x8980, slot);
 }
 
 void abi_Scene58TextGlyphVramAddress(void)
 {
-    Scene58TextGlyphVramAddress(cpu.x);
+    text_exit_shim(Scene58TextGlyphVramAddress(cpu.x));
 }
 
 /* SceneTextRiseAt: the body of the places below, at: the place's run address. */
-void SceneTextRiseAt(uint16_t at)
+AxisMove SceneTextRiseAt(uint16_t at, uint8_t slot)
 {
+    AxisMove move;
+
     jsr_push((uint16_t)(at + 0x3));
-    axis_move_exit_shim(ApplyVelocityY(cpu.x));
+    move = ApplyVelocityY(slot);
     jsr_pop();
+    return move;
 }
 
 /*
@@ -677,16 +651,16 @@ void SceneTextRiseAt(uint16_t at)
  * WHAT IT DOES: The text object's state 3: moves by its Y speed. (Scene $58's overlay.)
  * HOW: ApplyVelocityY.
  * WAITS: no.
- * Entry: X the object. Exit: A, X, Y and the flags as its last instruction or call left them.
+ * Entry: X the object. Exit: X the object; Y and V as its last instruction or call that sets them left them.
  */
-void Scene58TextRise(void)
+AxisMove Scene58TextRise(uint8_t slot)
 {
-    SceneTextRiseAt(0x89C3);
+    return SceneTextRiseAt(0x89C3, slot);
 }
 
 void abi_Scene58TextRise(void)
 {
-    Scene58TextRise();
+    axis_move_exit_shim(Scene58TextRise(cpu.x));
 }
 
 /* SceneTextShowAt: the body of the places below, at: the place's run address. */
@@ -695,17 +669,21 @@ enum {
     SceneTextShowSpriteSets = 0x4BD,   /* the sprite set of each line place */
 };
 
-void SceneTextShowAt(uint16_t at, uint8_t slot)
+SceneTextExit SceneTextShowAt(uint16_t at, uint8_t slot)
 {
-    RMW8(OBJ->work_h[slot], v, f_dec(v));
-    if (flag_z()) {
-        op_ldy(RD8(OBJ->start_arg[slot]));
-        op_lda(rd8((uint16_t)((uint16_t)(at + SceneTextShowFrames) + cpu.y)));
-        WR8(OBJ->frame[slot], cpu.a);
-        op_lda(rd8((uint16_t)((uint16_t)(at + SceneTextShowSpriteSets) + cpu.y)));
-        WR8(OBJ->sprite_set[slot], cpu.a);
-        RMW8(OBJ->state[slot], v, f_inc(v));
+    SceneTextExit exit = { 0 };
+    uint8_t value;
+
+    if (DEC8(OBJ->work_h[slot]) == 0) {
+        exit.y = RD8(OBJ->start_arg[slot]);
+        exit.y_set = true;
+        value = rd8((uint16_t)(at + SceneTextShowFrames + exit.y));
+        WR8(OBJ->frame[slot], value);
+        value = rd8((uint16_t)(at + SceneTextShowSpriteSets + exit.y));
+        WR8(OBJ->sprite_set[slot], value);
+        INC8(OBJ->state[slot]);
     }
+    return exit;
 }
 
 /*
@@ -715,23 +693,23 @@ void SceneTextShowAt(uint16_t at, uint8_t slot)
  * OBJ_START_ARG and steps the state on. (Scene $58's overlay.)
  * HOW: DEC, two table reads.
  * WAITS: no.
- * Entry: X the object. Exit: A, X, Y and the flags as its last instruction or call left them.
+ * Entry: X the object. Exit: X the object; Y and V as its last instruction or call that sets them left them.
  */
-void Scene58TextShow(uint8_t slot)
+SceneTextExit Scene58TextShow(uint8_t slot)
 {
-    SceneTextShowAt(0x89C7, slot);
+    return SceneTextShowAt(0x89C7, slot);
 }
 
 void abi_Scene58TextShow(void)
 {
-    Scene58TextShow(cpu.x);
+    text_exit_shim(Scene58TextShow(cpu.x));
 }
 
 /* SceneTextEndAt: the body of the places below, at: the place's run address. */
-void SceneTextEndAt(uint16_t at)
+void SceneTextEndAt(uint16_t at, uint8_t slot)
 {
     (void)at;   /* nothing in it moves with its place */
-    ClearObject(cpu.x);
+    ClearObject(slot);
 }
 
 /*
@@ -740,16 +718,16 @@ void SceneTextEndAt(uint16_t at)
  * WHAT IT DOES: The text object's state 4: clears the object. (Scene $58's overlay.)
  * HOW: A tail JMP to ClearObject.
  * WAITS: no.
- * Entry: X the object. Exit: A, X, Y and the flags as its last instruction or call left them.
+ * Entry: X the object. Exit: X the object; Y and V as its last instruction or call that sets them left them.
  */
-void Scene58TextEnd(void)
+void Scene58TextEnd(uint8_t slot)
 {
-    SceneTextEndAt(0x89DF);
+    SceneTextEndAt(0x89DF, slot);
 }
 
 void abi_Scene58TextEnd(void)
 {
-    Scene58TextEnd();
+    Scene58TextEnd(cpu.x);
 }
 
 /*
@@ -759,7 +737,7 @@ void abi_Scene58TextEnd(void)
  * step at $829F.
  * HOW: A JMP to the routine loaded there.
  * WAITS: no.
- * Entry: X as the caller set it. Exit: A, X, Y and the flags as its last instruction or call left them.
+ * Entry: X as the caller set it. Exit: as the routine jumped to.
  */
 void SceneEffectsVecStep(void)
 {
@@ -779,60 +757,51 @@ void abi_SceneEffectsVecStep(void)
  * less the count, and steps on at zero; after that the shake rides on $50.
  * HOW: A test of the state; NextRandom's low four bits index the shake steps.
  * WAITS: no.
- * Entry: X the object. Exit: A, X, Y and the flags as its last instruction or call left them.
+ * Entry: X the object. Exit: X the object; Y and V as its last instruction or call that sets them left them.
  */
 enum {
     Scene5AQuakeScrollSteps = 0x8294,   /* the shake step for each of 16 random values */
 };
 
-void Scene5AQuakeScroll(uint8_t slot)
+SceneTextExit Scene5AQuakeScroll(uint8_t slot)
 {
-    op_lda(RD8(OBJ->state[slot]));
-    if (!flag_z()) {
-        goto at_8256;
+    uint8_t state, step, half;
+    RandomResult random;
+    Sum sum;
+
+    state = RD8(OBJ->state[slot]);
+    if (state == 0) {
+        WR8(OBJ->work_d[slot], QUAKE_FRAMES);
+        INC8(OBJ->state[slot]);
+        return (SceneTextExit){ 0 };
     }
-    op_lda(0xA1);
-    WR8(OBJ->work_d[slot], cpu.a);
-at_8252:
-    RMW8(OBJ->state[slot], v, f_inc(v));
-    return;
-at_8256:
-    cpu.a = f_dec(cpu.a);
-    if (flag_z()) {
-        RMW8(OBJ->work_d[slot], v, f_dec(v));
-        if (flag_z()) {
-            goto at_8252;
+    if (state == 1) {
+        if (DEC8(OBJ->work_d[slot]) == 0) {
+            INC8(OBJ->state[slot]);
+            return (SceneTextExit){ 0 };
         }
-        op_lda(0xA0);
-        op_sec();
-        op_sbc(RD8(OBJ->work_d[slot]));
-        cpu.a = f_lsr(cpu.a);
-        WR8(ZP->temp00, cpu.a);
+        half = (uint8_t)((uint8_t)(QUAKE_FRAMES_FULL - RD8(OBJ->work_d[slot])) >> 1);
+        WR8(ZP->temp00, half);
         jsr_push(0x826A);
-        random_exit_shim(NextRandom());
+        random = NextRandom();
         jsr_pop();
-        op_and(0x0F);
-        op_tay();
-        op_lda(rd8((uint16_t)(Scene5AQuakeScrollSteps + cpu.y)));
-        op_clc();
-        op_adc(RD8(ZP->temp00));
-        WR8(SCROLL->y_lo[0x00], cpu.a);
-        return;
+        step = (uint8_t)(random.value & SHAKE_STEPS_MASK);
+        half = rd8((uint16_t)(Scene5AQuakeScrollSteps + step));
+        sum = add_bytes(half, RD8(ZP->temp00), false);
+    } else {
+        jsr_push(0x827A);
+        random = NextRandom();
+        jsr_pop();
+        step = (uint8_t)(random.value & SHAKE_STEPS_MASK);
+        sum = add_bytes(rd8((uint16_t)(Scene5AQuakeScrollSteps + step)), QUAKE_REST_Y, false);
     }
-    jsr_push(0x827A);
-    random_exit_shim(NextRandom());
-    jsr_pop();
-    op_and(0x0F);
-    op_tay();
-    op_lda(rd8((uint16_t)(Scene5AQuakeScrollSteps + cpu.y)));
-    op_clc();
-    op_adc(0x50);
-    WR8(SCROLL->y_lo[0x00], cpu.a);
+    WR8(SCROLL->y_lo[0x00], sum.value);
+    return (SceneTextExit){ .y = step, .y_set = true, .v = sum.overflow, .v_set = true };
 }
 
 void abi_Scene5AQuakeScroll(void)
 {
-    Scene5AQuakeScroll(cpu.x);
+    text_exit_shim(Scene5AQuakeScroll(cpu.x));
 }
 
 /*
@@ -841,26 +810,29 @@ void abi_Scene5AQuakeScroll(void)
  * WHAT IT DOES: An object handler (kind 14) of the $5A overlay: sets the scroll's Y ($3E20) to a random shake step.
  * HOW: NextRandom's low four bits index the shake steps.
  * WAITS: no.
- * Entry: A as the caller set it. Exit: A, X, Y and the flags as its last instruction or call left them.
+ * Entry: nothing. Exit: X kept; Y the step, V from NextRandom.
  */
 enum {
     Scene5AJitterScrollSteps = 0x8294,   /* the shake step for each of 16 random values */
 };
 
-void Scene5AJitterScroll(void)
+SceneTextExit Scene5AJitterScroll(void)
 {
+    RandomResult random;
+    uint8_t step, shake;
+
     jsr_push(0x828A);
-    random_exit_shim(NextRandom());
+    random = NextRandom();
     jsr_pop();
-    op_and(0x0F);
-    op_tay();
-    op_lda(rd8((uint16_t)(Scene5AJitterScrollSteps + cpu.y)));
-    WR8(SCROLL->y_lo[0x00], cpu.a);
+    step = (uint8_t)(random.value & SHAKE_STEPS_MASK);
+    shake = rd8((uint16_t)(Scene5AJitterScrollSteps + step));
+    WR8(SCROLL->y_lo[0x00], shake);
+    return (SceneTextExit){ .y = step, .y_set = true, .v = random.overflow, .v_set = true };
 }
 
 void abi_Scene5AJitterScroll(void)
 {
-    Scene5AJitterScroll();
+    text_exit_shim(Scene5AJitterScroll());
 }
 
 /*
@@ -870,7 +842,7 @@ void abi_Scene5AJitterScroll(void)
  * $5A's overlay.)
  * HOW: OBJ_STATE doubled indexes five words; a jump through zTemp00.
  * WAITS: no.
- * Entry: X the object. Exit: A, X, Y and the flags as its last instruction or call left them.
+ * Entry: X the object. Exit: X the object; Y and V as its last instruction or call that sets them left them.
  */
 void Scene5ATextObject(uint8_t slot)
 {
@@ -891,16 +863,19 @@ void abi_Scene5ATextObject(void)
  * HOW: SelectVramWriteAddress, a table word into the address port, SelectVramData, a loop of $400 ST1/ST2 zeros;
  * table reads.
  * WAITS: no.
- * Entry: X the object. Exit: A, X, Y and the flags as its last instruction or call left them.
+ * Entry: X the object. Exit: X the object; Y and V as its last instruction or call that sets them left them.
  */
-void Scene5ATextStart(void)
+SceneTextExit Scene5ATextStart(uint8_t *slot)
 {
-    SceneTextStartAt(0x86D9);
+    return SceneTextStartAt(0x86D9, slot);
 }
 
 void abi_Scene5ATextStart(void)
 {
-    Scene5ATextStart();
+    uint8_t slot = cpu.x;
+
+    text_exit_shim(Scene5ATextStart(&slot));
+    cpu.x = slot;
 }
 
 /*
@@ -909,7 +884,7 @@ void abi_Scene5ATextStart(void)
  * WHAT IT DOES: Steps the pattern line's code on (OBJ_WORK_G), passing a space. (Scene $5A's overlay.)
  * HOW: INC.
  * WAITS: no.
- * Entry: X the object. Exit: A, X, Y and the flags as its last instruction or call left them.
+ * Entry: X the object. Exit: X the object; Y and V as its last instruction or call that sets them left them.
  */
 void Scene5ATextSkipSpace(uint8_t slot)
 {
@@ -929,16 +904,16 @@ void abi_Scene5ATextSkipSpace(void)
  * state stepped on. (Scene $5A's overlay.)
  * HOW: The VRAM address set; the code halved into the pattern's address; a loop of $80 bytes to the data port.
  * WAITS: no.
- * Entry: X the object. Exit: A, X, Y and the flags as its last instruction or call left them.
+ * Entry: X the object. Exit: X the object; Y and V as its last instruction or call that sets them left them.
  */
-void Scene5ATextPatterns(uint8_t slot)
+SceneTextExit Scene5ATextPatterns(uint8_t slot)
 {
-    SceneTextPatternsAt(0x872F, slot);
+    return SceneTextPatternsAt(0x872F, slot);
 }
 
 void abi_Scene5ATextPatterns(void)
 {
-    Scene5ATextPatterns(cpu.x);
+    text_exit_shim(Scene5ATextPatterns(cpu.x));
 }
 
 /*
@@ -951,16 +926,19 @@ void abi_Scene5ATextPatterns(void)
  * HOW: The code's two bytes into zBiosAh and zBiosAl, zBiosB $3B40 and zBiosDh 0, ex_getfnt between PHX and PLX,
  * then the glyph drawn.
  * WAITS: no.
- * Entry: X the object. Exit: A, X, Y and the flags as its last instruction or call left them.
+ * Entry: X the object. Exit: X the object; Y and V as its last instruction or call that sets them left them.
  */
-void Scene5ATextWrite(void)
+SceneTextExit Scene5ATextWrite(uint8_t *slot)
 {
-    SceneTextWriteAt(0x876B);
+    return SceneTextWriteAt(0x876B, slot);
 }
 
 void abi_Scene5ATextWrite(void)
 {
-    Scene5ATextWrite();
+    uint8_t slot = cpu.x;
+
+    text_exit_shim(Scene5ATextWrite(&slot));
+    cpu.x = slot;
 }
 
 /*
@@ -970,16 +948,19 @@ void abi_Scene5ATextWrite(void)
  * is zero. (Scene $5A's overlay.)
  * HOW: The draw, INC, a read through zTemp10.
  * WAITS: no.
- * Entry: X the object. Exit: A, X, Y and the flags as its last instruction or call left them.
+ * Entry: X the object. Exit: X the object; Y and V as its last instruction or call that sets them left them.
  */
-void Scene5ATextNextGlyph(void)
+SceneTextExit Scene5ATextNextGlyph(uint8_t *slot)
 {
-    SceneTextNextGlyphAt(0x87A6);
+    return SceneTextNextGlyphAt(0x87A6, slot);
 }
 
 void abi_Scene5ATextNextGlyph(void)
 {
-    Scene5ATextNextGlyph();
+    uint8_t slot = cpu.x;
+
+    text_exit_shim(Scene5ATextNextGlyph(&slot));
+    cpu.x = slot;
 }
 
 /*
@@ -989,7 +970,7 @@ void abi_Scene5ATextNextGlyph(void)
  * are cleared and the state steps on. (Scene $5A's overlay.)
  * HOW: Stores through zTemp10; a compare of X whose branch goes on either way.
  * WAITS: no.
- * Entry: X the object. Exit: A, X, Y and the flags as its last instruction or call left them.
+ * Entry: X the object. Exit: X the object; Y and V as its last instruction or call that sets them left them.
  */
 void Scene5ATextLineDone(uint8_t slot)
 {
@@ -1007,7 +988,7 @@ void abi_Scene5ATextLineDone(void)
  * WHAT IT DOES: Returns: the end the text steps branch to. (Scene $5A's overlay.)
  * HOW: RTS.
  * WAITS: no.
- * Entry: nothing in the registers. Exit: A, X, Y and the flags as its last instruction or call left them.
+ * Entry: nothing. Exit: everything kept.
  */
 void Scene5ATextReturn(void)
 {
@@ -1026,16 +1007,19 @@ void abi_Scene5ATextReturn(void)
  * $5A's overlay.)
  * HOW: A copy loop, then the draw.
  * WAITS: no.
- * Entry: X the object. Exit: A, X, Y and the flags as its last instruction or call left them.
+ * Entry: X the object. Exit: X the object; Y and V as its last instruction or call that sets them left them.
  */
-void Scene5ATextBlankGlyph(void)
+SceneTextExit Scene5ATextBlankGlyph(uint8_t *slot)
 {
-    SceneTextBlankGlyphAt(0x87C9);
+    return SceneTextBlankGlyphAt(0x87C9, slot);
 }
 
 void abi_Scene5ATextBlankGlyph(void)
 {
-    Scene5ATextBlankGlyph();
+    uint8_t slot = cpu.x;
+
+    text_exit_shim(Scene5ATextBlankGlyph(&slot));
+    cpu.x = slot;
 }
 
 /*
@@ -1046,16 +1030,19 @@ void abi_Scene5ATextBlankGlyph(void)
  * HOW: Four times the VRAM address set and $10 or $0F word pairs read, ORed and written back; the buffer shifted
  * once.
  * WAITS: no.
- * Entry: X the object. Exit: A, X, Y and the flags as its last instruction or call left them.
+ * Entry: X the object. Exit: X the object; Y and V as its last instruction or call that sets them left them.
  */
-void Scene5ATextDrawGlyph(void)
+SceneTextExit Scene5ATextDrawGlyph(uint8_t *slot)
 {
-    SceneTextDrawGlyphAt(0x87F8);
+    return SceneTextDrawGlyphAt(0x87F8, slot);
 }
 
 void abi_Scene5ATextDrawGlyph(void)
 {
-    Scene5ATextDrawGlyph();
+    uint8_t slot = cpu.x;
+
+    text_exit_shim(Scene5ATextDrawGlyph(&slot));
+    cpu.x = slot;
 }
 
 /*
@@ -1064,16 +1051,16 @@ void abi_Scene5ATextDrawGlyph(void)
  * WHAT IT DOES: Shifts the 32-byte glyph buffer at $3B40 right by one bit, a word at a time. (Scene $5A's overlay.)
  * HOW: A loop of LSR and ROR, X kept.
  * WAITS: no.
- * Entry: X as the caller set it. Exit: A, X, Y and the flags as its last instruction or call left them.
+ * Entry: X the object, pushed around the loop. Exit: X the object.
  */
-void Scene5ATextShiftGlyph(void)
+uint8_t Scene5ATextShiftGlyph(uint8_t x)
 {
-    SceneTextShiftGlyphAt(0x8882);
+    return SceneTextShiftGlyphAt(0x8882, x);
 }
 
 void abi_Scene5ATextShiftGlyph(void)
 {
-    Scene5ATextShiftGlyph();
+    cpu.x = Scene5ATextShiftGlyph(cpu.x);
 }
 
 /*
@@ -1084,16 +1071,16 @@ void abi_Scene5ATextShiftGlyph(void)
  * HOW: Shifts and adds into zTemp02-03; SelectVramWriteAddress and SelectVramReadAddress with the address, then
  * SelectVramData as the tail.
  * WAITS: no.
- * Entry: X the object. Exit: A, X, Y and the flags as its last instruction or call left them.
+ * Entry: X the object. Exit: X the object; Y and V as its last instruction or call that sets them left them.
  */
-void Scene5ATextGlyphVramAddress(uint8_t slot)
+SceneTextExit Scene5ATextGlyphVramAddress(uint8_t slot)
 {
-    SceneTextGlyphVramAddressAt(0x8892, slot);
+    return SceneTextGlyphVramAddressAt(0x8892, slot);
 }
 
 void abi_Scene5ATextGlyphVramAddress(void)
 {
-    Scene5ATextGlyphVramAddress(cpu.x);
+    text_exit_shim(Scene5ATextGlyphVramAddress(cpu.x));
 }
 
 /*
@@ -1102,16 +1089,16 @@ void abi_Scene5ATextGlyphVramAddress(void)
  * WHAT IT DOES: The text object's state 3: moves by its Y speed. (Scene $5A's overlay.)
  * HOW: ApplyVelocityY.
  * WAITS: no.
- * Entry: X the object. Exit: A, X, Y and the flags as its last instruction or call left them.
+ * Entry: X the object. Exit: X the object; Y and V as its last instruction or call that sets them left them.
  */
-void Scene5ATextRise(void)
+AxisMove Scene5ATextRise(uint8_t slot)
 {
-    SceneTextRiseAt(0x88D5);
+    return SceneTextRiseAt(0x88D5, slot);
 }
 
 void abi_Scene5ATextRise(void)
 {
-    Scene5ATextRise();
+    axis_move_exit_shim(Scene5ATextRise(cpu.x));
 }
 
 /*
@@ -1121,16 +1108,16 @@ void abi_Scene5ATextRise(void)
  * OBJ_START_ARG and steps the state on. (Scene $5A's overlay.)
  * HOW: DEC, two table reads.
  * WAITS: no.
- * Entry: X the object. Exit: A, X, Y and the flags as its last instruction or call left them.
+ * Entry: X the object. Exit: X the object; Y and V as its last instruction or call that sets them left them.
  */
-void Scene5ATextShow(uint8_t slot)
+SceneTextExit Scene5ATextShow(uint8_t slot)
 {
-    SceneTextShowAt(0x88D9, slot);
+    return SceneTextShowAt(0x88D9, slot);
 }
 
 void abi_Scene5ATextShow(void)
 {
-    Scene5ATextShow(cpu.x);
+    text_exit_shim(Scene5ATextShow(cpu.x));
 }
 
 /*
@@ -1139,14 +1126,14 @@ void abi_Scene5ATextShow(void)
  * WHAT IT DOES: The text object's state 4: clears the object. (Scene $5A's overlay.)
  * HOW: A tail JMP to ClearObject.
  * WAITS: no.
- * Entry: X the object. Exit: A, X, Y and the flags as its last instruction or call left them.
+ * Entry: X the object. Exit: X the object; Y and V as its last instruction or call that sets them left them.
  */
-void Scene5ATextEnd(void)
+void Scene5ATextEnd(uint8_t slot)
 {
-    SceneTextEndAt(0x88F1);
+    SceneTextEndAt(0x88F1, slot);
 }
 
 void abi_Scene5ATextEnd(void)
 {
-    Scene5ATextEnd();
+    Scene5ATextEnd(cpu.x);
 }

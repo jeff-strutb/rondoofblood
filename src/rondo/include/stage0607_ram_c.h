@@ -4,11 +4,11 @@
 
 #include <stdint.h>
 
-void FillSevenWithThreeThenClear0A9C(void);
+void FillSevenWithThreeThenClear0A9C(uint8_t slot);
 void abi_FillSevenWithThreeThenClear0A9C(void);
 void FillEightWithArgThenClear0BFF(uint8_t slot);
 void abi_FillEightWithArgThenClear0BFF(void);
-void TileGateBySaveByte0BFF(void);
+void TileGateBySaveByte0BFF(uint8_t slot);
 void abi_TileGateBySaveByte0BFF(void);
 
 #endif

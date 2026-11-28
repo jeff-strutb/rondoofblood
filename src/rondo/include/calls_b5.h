@@ -13,7 +13,7 @@
 #include "calls_b.h"
 #include "calls_b3.h"
 
-void LandBelow90OrFall10CC(uint8_t slot);
+bool LandBelow90OrFall10CC(uint8_t slot, uint8_t y);
 void abi_LandBelow90OrFall10CC(void);
 void ListByWorkEThenState1_117B(uint8_t slot);
 void abi_ListByWorkEThenState1_117B(void);
@@ -21,7 +21,7 @@ void BreakIntoFive161B(uint8_t slot);
 void abi_BreakIntoFive161B(void);
 void LoadAndPop0E0C(uint8_t slot);
 void abi_LoadAndPop0E0C(void);
-void SpawnAtStep18_13FB(uint8_t slot);
+bool SpawnAtStep18_13FB(uint8_t slot, uint8_t *y);
 void abi_SpawnAtStep18_13FB(void);
 void KnockAwayWhenHit13FC(uint8_t slot);
 void abi_KnockAwayWhenHit13FC(void);
@@ -29,11 +29,11 @@ void LoadAndToss13FD(uint8_t slot);
 void abi_LoadAndToss13FD(void);
 void MoveThenStartFour18DB(uint8_t slot);
 void abi_MoveThenStartFour18DB(void);
-void SoundAtCount09EB(uint8_t slot);
+void SoundAtCount09EB(uint8_t slot, uint8_t y);
 void abi_SoundAtCount09EB(void);
-void SoundA0AndSink09EB(uint8_t slot);
+void SoundA0AndSink09EB(uint8_t slot, uint8_t y);
 void abi_SoundA0AndSink09EB(void);
-void ListThenState5When0B4C(uint8_t slot);
+void ListThenState5When0B4C(uint8_t slot, uint8_t y);
 void abi_ListThenState5When0B4C(void);
 void ListThenHover0E0C(uint8_t slot);
 void abi_ListThenHover0E0C(void);
@@ -49,7 +49,7 @@ void StartCopyOfWorks10CD_3D9(uint8_t slot);
 void abi_StartCopyOfWorks10CD_3D9(void);
 void SpeedByWorkEAndMove117E(uint8_t slot);
 void abi_SpeedByWorkEAndMove117E(void);
-void SoundScriptEvery180_12DA(uint8_t slot);
+void SoundScriptEvery180_12DA(uint8_t slot, uint8_t y);
 void abi_SoundScriptEvery180_12DA(void);
 void LoadAboveAndScript13FB(uint8_t slot);
 void abi_LoadAboveAndScript13FB(void);
@@ -57,7 +57,7 @@ void FallThenClearOffScreen09EC(uint8_t slot);
 void abi_FallThenClearOffScreen09EC(void);
 void ListByWorkDThenSlot16_0CAD(uint8_t slot);
 void abi_ListByWorkDThenSlot16_0CAD(void);
-void ListChannelThenSlot80_0E0B(uint8_t slot);
+void ListChannelThenSlot80_0E0B(uint8_t slot, uint8_t y);
 void abi_ListChannelThenSlot80_0E0B(void);
 void LoadSetBoxAndList0EBD(uint8_t slot);
 void abi_LoadSetBoxAndList0EBD(void);
@@ -83,7 +83,7 @@ void DissolveThenBecome29_16CB(uint8_t slot);
 void abi_DissolveThenBecome29_16CB(void);
 void StartKind2DAt48_18DC(uint8_t slot);
 void abi_StartKind2DAt48_18DC(void);
-void ListThenBurstOnRow0EC0(uint8_t slot);
+void ListThenBurstOnRow0EC0(uint8_t slot, uint8_t y);
 void abi_ListThenBurstOnRow0EC0(void);
 
 #endif

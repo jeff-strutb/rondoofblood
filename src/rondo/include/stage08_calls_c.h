@@ -60,7 +60,7 @@ void BlinkThenRise0D5C(uint8_t slot);
 void abi_BlinkThenRise0D5C(void);
 void ActByStateUnlessBroken0D5C(void);
 void abi_ActByStateUnlessBroken0D5C(void);
-void FollowYAndCount0D5C(uint8_t slot);
+void FollowYAndCount0D5C(uint8_t slot, uint8_t from);
 void abi_FollowYAndCount0D5C(void);
 void LaunchWhenOwnerAnimEnds0D5C(void);
 void abi_LaunchWhenOwnerAnimEnds0D5C(void);

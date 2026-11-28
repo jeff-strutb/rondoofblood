@@ -1248,6 +1248,10 @@ void abi_ActByStateUnlessBroken0D5C(void)
     ActByStateUnlessBroken0D5C();
 }
 
+enum {
+    FOLLOW_STEP_FRAMES = 8
+};
+
 /*
  * @routine 0D5C:11B FollowYAndCount0D5C
  * @run 70:B91B
@@ -1255,28 +1259,26 @@ void abi_ActByStateUnlessBroken0D5C(void)
  * frames OBJ_WORK_E steps down, and at zero the state steps on (Stage 08's overlay).
  * HOW: CopyObjectPlaceBack, then two nested countdowns.
  * WAITS: no.
- * Entry: X the object; Y the slot whose place it takes. Exit: A, X, Y and the flags as its last instruction or call
- * left them.
+ * Entry: X the object; Y the slot whose place it takes. Exit: X kept; no caller reads more (it ends an object's
+ * handler).
  */
-void FollowYAndCount0D5C(uint8_t slot)
+void FollowYAndCount0D5C(uint8_t slot, uint8_t from)
 {
     jsr_push(0xB91E);
-    copy_place_exit_shim(CopyObjectPlaceBack(cpu.y, slot));
+    (void)CopyObjectPlaceBack(from, slot);
     jsr_pop();
-    RMW8(OBJ->work_f[slot], v, f_dec(v));
-    if (flag_z()) {
-        op_lda(0x08);
-        WR8(OBJ->work_f[slot], cpu.a);
-        RMW8(OBJ->work_e[slot], v, f_dec(v));
-        if (flag_z()) {
-            RMW8(OBJ->state[slot], v, f_inc(v));
-        }
+    if (DEC8(OBJ->work_f[slot]) != 0) {
+        return;
+    }
+    WR8(OBJ->work_f[slot], FOLLOW_STEP_FRAMES);
+    if (DEC8(OBJ->work_e[slot]) == 0) {
+        INC8(OBJ->state[slot]);
     }
 }
 
 void abi_FollowYAndCount0D5C(void)
 {
-    FollowYAndCount0D5C(cpu.x);
+    FollowYAndCount0D5C(cpu.x, cpu.y);
 }
 
 /*

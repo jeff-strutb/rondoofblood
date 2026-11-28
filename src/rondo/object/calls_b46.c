@@ -790,7 +790,10 @@ void NextPlankOnScreen0EBB(uint8_t slot)
     }
     lda(RD8(OBJ->substate[slot]));
     if (cpu.a == 0) {
-        sub_(SpawnScattered0EBB, slot, 0xB662);
+        cpu.x = slot;
+        jsr_push(0xB662);
+        abi_SpawnScattered0EBB();
+        jsr_pop();
     }
     sub_(PathSetUp0EBB, slot, 0xB665);
     lda(RD8(OBJ->x_lo[slot]));
@@ -853,7 +856,10 @@ void NextPlankByScroll0EBB(uint8_t slot)
     }
     lda(RD8(OBJ->substate[slot]));
     if (cpu.a == 0) {
-        sub_(SpawnScattered0EBB, slot, 0xB6B3);
+        cpu.x = slot;
+        jsr_push(0xB6B3);
+        abi_SpawnScattered0EBB();
+        jsr_pop();
     }
     sub_(PathSetUp0EBB, slot, 0xB6B6);
     lda(RD8(OBJ->work_i[slot]));
@@ -1306,7 +1312,10 @@ void BellRiseTo0EBC(uint8_t slot)
     sub_(DropOrNudge0EBC, slot, 0xBC51);
     lda(RD8(OBJ->substate[slot]));
     if (cpu.a == 0) {
-        sub_(SpawnScattered0EBB, slot, 0xBC59);
+        cpu.x = slot;
+        jsr_push(0xBC59);
+        abi_SpawnScattered0EBB();
+        jsr_pop();
     }
     lda(RD8(OBJ->work_d[slot]));
     cmp(cpu.a, 0xC0);
@@ -1341,7 +1350,10 @@ void SwingingBell0EBC(uint8_t slot)
     sub_(DropOrNudge0EBC, slot, 0xBC7E);
     lda(RD8(OBJ->substate[slot]));
     if (cpu.a == 0) {
-        sub_(SpawnScattered0EBB, slot, 0xBC86);
+        cpu.x = slot;
+        jsr_push(0xBC86);
+        abi_SpawnScattered0EBB();
+        jsr_pop();
     }
     void_(PushOffWhenHit0EBC, 0xBC89);
     rol_column_(slot, COL(OBJ->work_o));
@@ -1467,7 +1479,10 @@ void BellDownTo0EBC(uint8_t slot)
     step_list(slot, 0xB42C, true, 0xBD4C);
     sub_(HangByRope0EBC, slot, 0xBD4F);
     sub_(NudgeByWave0EBC, slot, 0xBD52);
-    sub_(SpawnScattered0EBB, slot, 0xBD55);
+    cpu.x = slot;
+    jsr_push(0xBD55);
+    abi_SpawnScattered0EBB();
+    jsr_pop();
     void_(PushOffWhenHit0EBC, 0xBD58);
     rol_column_(slot, COL(OBJ->work_o));
     lda(RD8(OBJ->work_d[slot]));

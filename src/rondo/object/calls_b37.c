@@ -653,7 +653,7 @@ void ListSpawnOrFrame101C(uint8_t slot)
     lda(0x01);
     WR8(ZP->temp01, cpu.a);
     jsr_push(0xBCE0);
-    SpawnAtStep101C(slot);
+    (void)SpawnAtStep101C(slot, cpu.y);
     jsr_pop();
 }
 

@@ -189,7 +189,7 @@ void DissolveFall072C(uint8_t slot)
     call_routine(0xBCB5, 0xBCE6);
     lda(RD8(OBJ->vy_lo[slot]));
     abi_flag(P_C, false);
-    FallThenBecome22_072C(slot);
+    FallThenBecome22_072C(slot, cpu.a, false);
 }
 
 void abi_DissolveFall072C(void)

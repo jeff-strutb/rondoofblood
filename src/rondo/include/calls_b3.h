@@ -23,8 +23,6 @@ void StartWhenSlot18Ready088B(uint8_t slot);
 void abi_StartWhenSlot18Ready088B(void);
 void ClearFirstEmptySlot0EBD(void);
 void abi_ClearFirstEmptySlot0EBD(void);
-void HitStateWhenNear101E(uint8_t slot);
-void abi_HitStateWhenNear101E(void);
 void StepListByWorkF1020(uint8_t slot);
 void abi_StepListByWorkF1020(void);
 void ListThenSubstate1_10CC(uint8_t slot);

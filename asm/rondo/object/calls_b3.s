@@ -119,24 +119,6 @@ ClearFirstEmptySlot0EBD_at0:
     clc
     rts
 
-; @routine 101E:13E HitStateWhenNear101E
-; @run 71:C93E
-; WHAT IT DOES: Rotates A, runs the routine at $C9EB; unless it leaves C set, an object within $50 dots of the player goes to state 3 (Stage 0A's overlay).
-; HOW: The calls in turn.
-; WAITS: no.
-; Entry: X object. Exit: as the last call, compare or load left them.
-HitStateWhenNear101E:
-    rol a
-    jsr CountToState4_101E
-    bcs HitStateWhenNear101E_at0
-    jsr VecDistanceXToPlayer
-    cmp #$50
-    bcs HitStateWhenNear101E_at0
-    lda #$03
-    sta a:OBJ_STATE,x
-HitStateWhenNear101E_at0:
-    rts
-
 ; @routine 1020:0AA StepListByWorkF1020
 ; @run 71:D8AA
 ; WHAT IT DOES: Plays the frame list the table at $DA62 gives for OBJ_WORK_F (Stage 0A's overlay).

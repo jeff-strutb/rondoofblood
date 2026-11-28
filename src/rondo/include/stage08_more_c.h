@@ -86,8 +86,6 @@ void StartFromRecord0D5C(void);
 void abi_StartFromRecord0D5C(void);
 void StartFromRecordInState0_0D5C(uint8_t slot);
 void abi_StartFromRecordInState0_0D5C(void);
-void ClearTemp00Bit3ThenByState0D5C(void);
-void abi_ClearTemp00Bit3ThenByState0D5C(void);
 void ActByState0D5C_542(uint8_t slot);
 void abi_ActByState0D5C_542(void);
 void ActAndThrowPartBelow0D5D(void);

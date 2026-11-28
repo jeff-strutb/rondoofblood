@@ -1376,27 +1376,6 @@ void abi_StartFromRecordInState0_0D5C(void)
 }
 
 /*
- * @routine 0D5C:540 ClearTemp00Bit3ThenByState0D5C
- * @run 70:BD40
- * WHAT IT DOES: Clears bit 3 of zTemp00 and falls into ActByState0D5C_542, which overwrites it (Stage 08's
- * overlay).
- * HOW: RMB3, then the next routine.
- * WAITS: no.
- * Entry: X the object. Exit: A, X, Y and the flags as its last instruction or call left them.
- */
-void ClearTemp00Bit3ThenByState0D5C(void)
-{
-    RMW8(ZP->temp00, v, v & 0xF7);
-    /* falls into $BD42 */
-    ActByState0D5C_542(cpu.x);
-}
-
-void abi_ClearTemp00Bit3ThenByState0D5C(void)
-{
-    ClearTemp00Bit3ThenByState0D5C();
-}
-
-/*
  * @routine 0D5C:542 ActByState0D5C_542
  * @run 70:BD42
  * WHAT IT DOES: Runs the routine for the object's state (Stage 08's overlay).

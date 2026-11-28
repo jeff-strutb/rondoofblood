@@ -258,42 +258,6 @@ void abi_ClearFirstEmptySlot0EBD(void)
 }
 
 /*
- * @routine 101E:13E HitStateWhenNear101E
- * @run 71:C93E
- * WHAT IT DOES: Rotates A, runs the routine at $C9EB; unless it leaves C set, an object within $50 dots of the player goes to state 3 (Stage 0A's overlay).
- * HOW: The calls in turn.
- * WAITS: no.
- * Entry: X object. Exit: as the last call, compare or load left them.
- */
-void HitStateWhenNear101E(uint8_t slot)
-{
-    {
-        uint8_t in = (cpu.p & P_C) != 0 ? 1 : 0;
-
-        abi_flag(P_C, (cpu.a & 0x80) != 0);
-        lda((uint8_t)((cpu.a << 1) | in));
-    }
-    call_routine(0xC942, 0xC9EB);
-    if ((cpu.p & P_C) != 0) {
-        return;
-    }
-    jsr_push(0xC947);
-    abi_ended(ended_of_distance(DistanceXToPlayer(slot)));
-    jsr_pop();
-    cmp(cpu.a, 0x50);
-    if (cpu.a >= 0x50) {
-        return;
-    }
-    lda(0x03);
-    WR8(OBJ->state[slot], cpu.a);
-}
-
-void abi_HitStateWhenNear101E(void)
-{
-    HitStateWhenNear101E(cpu.x);
-}
-
-/*
  * @routine 1020:0AA StepListByWorkF1020
  * @run 71:D8AA
  * WHAT IT DOES: Plays the frame list the table at $DA62 gives for OBJ_WORK_F (Stage 0A's overlay).

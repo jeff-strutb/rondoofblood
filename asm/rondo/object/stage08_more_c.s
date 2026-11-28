@@ -866,16 +866,6 @@ StartFromRecordInState0_0D5C:
 StartFromRecordInState0_0D5C_at0:
     rts
 
-; @routine 0D5C:540 ClearTemp00Bit3ThenByState0D5C
-; @run 70:BD40
-; WHAT IT DOES: Clears bit 3 of zTemp00 and falls into ActByState0D5C_542, which overwrites it (Stage 08's
-; overlay).
-; HOW: RMB3, then the next routine.
-; WAITS: no.
-; Entry: X the object. Exit: A, X, Y and the flags as its last instruction or call left them.
-ClearTemp00Bit3ThenByState0D5C:
-    rmb3 z:zTemp00
-
 ; @routine 0D5C:542 ActByState0D5C_542
 ; @run 70:BD42
 ; WHAT IT DOES: Runs the routine for the object's state (Stage 08's overlay).

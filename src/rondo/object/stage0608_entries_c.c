@@ -13,7 +13,12 @@
 #include "stage_enemies_l8.h"
 #include "richter.h"
 #include "stage_ops_c.h"
+#include "stage08_calls_c.h"
 #include "stage0608_entries_c.h"
+
+enum {
+    DEBRIS_SOUND = 0x19, LOADED_WAIT = 0x50
+};
 
 /*
  * @routine 0A8E:0FB ReloadStageEntryAndScroll0A8E
@@ -79,8 +84,7 @@ void abi_ReloadStageEntryAndScroll0A8E(void)
  * bit in zField8F, turns into the record's next kind and stops (Stage 06's overlay).
  * HOW: SoundCommand, StartDebrisBurst, table reads by the record and the step, ApplyVelocity; BitMaskFromIndex.
  * WAITS: no.
- * Entry: X the object; Y as the caller left it (the sound command keeps it). Exit: A, X, Y and the flags as its
- * last instruction or call left them.
+ * Entry: X the object; Y as the caller left it (the sound command keeps it). Exit: X kept; no caller reads more (it ends an object's handler).
  */
 enum {
     DebrisFlightStep0A9ASteps = 0xB677,   /* the number of steps of each record */
@@ -88,54 +92,47 @@ enum {
     DebrisFlightStep0A9ASpeeds = 0xB67D,   /* X and Y speed high bytes per step */
 };
 
-void DebrisFlightStep0A9A(void)
+void DebrisFlightStep0A9A(uint8_t slot, uint8_t y)
 {
-    op_lda(0x19);
-    {
-        uint8_t command;
+    uint8_t record, step, speeds, arg, bit, kind;
 
-        jsr_push(0xA8C1);
-        command = cpu.a;
-        sound_command_exit_shim(command, SoundCommand(command, cpu.x, cpu.y));
-        jsr_pop();
-    }
-    op_lda(0x01);
-    call_routine(0xA8C6, 0xA90B);
-    op_ldy(RD8(OBJ->work_e[cpu.x]));
-    RMW8(OBJ->work_d[cpu.x], v, f_inc(v));
-    op_lda(RD8(OBJ->work_d[cpu.x]));
-    op_cmp(rd8((uint16_t)(DebrisFlightStep0A9ASteps + cpu.y)));
-    if (!flag_c()) {
-        op_lda(RD8(OBJ->work_d[cpu.x]));
-        cpu.a = f_dec(cpu.a);
-        cpu.a = f_asl(cpu.a);
-        op_clc();
-        op_adc(RD8(OBJ->work_e[cpu.x]));
-        op_tay();
-        op_lda(rd8((uint16_t)(DebrisFlightStep0A9ASpeeds + cpu.y)));
-        WR8(OBJ->vx_hi[cpu.x], cpu.a);
-        op_lda(rd8((uint16_t)(DebrisFlightStep0A9ASpeeds + 1 + cpu.y)));
-        WR8(OBJ->vy_hi[cpu.x], cpu.a);
+    jsr_push(0xA8C1);
+    (void)SoundCommand(DEBRIS_SOUND, slot, y);
+    jsr_pop();
+    jsr_push(0xA8C6);
+    (void)StartDebrisBurst(slot, 1, y);
+    jsr_pop();
+    record = RD8(OBJ->work_e[slot]);
+    INC8(OBJ->work_d[slot]);
+    step = RD8(OBJ->work_d[slot]);
+    if (step < rd8((uint16_t)(DebrisFlightStep0A9ASteps + record))) {
+        step = RD8(OBJ->work_d[slot]);
+        speeds = (uint8_t)((step - 1) << 1);
+        speeds = (uint8_t)(speeds + RD8(OBJ->work_e[slot]));
+        WR8(OBJ->vx_hi[slot], rd8((uint16_t)(DebrisFlightStep0A9ASpeeds + speeds)));
+        WR8(OBJ->vy_hi[slot], rd8((uint16_t)(DebrisFlightStep0A9ASpeeds + 1 + speeds)));
         jsr_push(0xA8ED);
-        axis_move_exit_shim(ApplyVelocity(cpu.x));
+        (void)ApplyVelocity(slot);
         jsr_pop();
         return;
     }
-    op_ldy(RD8(OBJ->start_arg[cpu.x]));
-    call_routine(0xA8F4, 0xA855);
-    op_ora(RD8(ZP->field8f));
-    WR8(ZP->field8f, cpu.a);
-    op_ldy(RD8(OBJ->work_e[cpu.x]));
-    op_lda(rd8((uint16_t)(DebrisFlightStep0A9AKinds + cpu.y)));
-    WR8(OBJ->kind[cpu.x], cpu.a);
-    WR8(OBJ->state[cpu.x], 0);
-    WR8(OBJ->vx_hi[cpu.x], 0);
-    WR8(OBJ->vy_hi[cpu.x], 0);
+    arg = RD8(OBJ->start_arg[slot]);
+    jsr_push(0xA8F4);
+    bit = BitMaskFromIndex(arg);
+    jsr_pop();
+    bit = (uint8_t)(bit | RD8(ZP->field8f));
+    WR8(ZP->field8f, bit);
+    record = RD8(OBJ->work_e[slot]);
+    kind = rd8((uint16_t)(DebrisFlightStep0A9AKinds + record));
+    WR8(OBJ->kind[slot], kind);
+    WR8(OBJ->state[slot], 0);
+    WR8(OBJ->vx_hi[slot], 0);
+    WR8(OBJ->vy_hi[slot], 0);
 }
 
 void abi_DebrisFlightStep0A9A(void)
 {
-    DebrisFlightStep0A9A();
+    DebrisFlightStep0A9A(cpu.x, cpu.y);
 }
 
 /*
@@ -145,22 +142,17 @@ void abi_DebrisFlightStep0A9A(void)
  * (Stage 06's overlay).
  * HOW: LoadObjectRecord, three stores.
  * WAITS: no.
- * Entry: X the object. Exit: A, X, Y and the flags as its last instruction or call left them.
+ * Entry: X the object. Exit: X kept; no caller reads more (it ends an object's handler).
  */
 void LoadWaitAndClearWork0A9E(uint8_t slot)
 {
-    {
-        uint8_t nz;
-        bool carry;
-        uint8_t last;
+    uint8_t nz;
+    bool carry;
 
-        jsr_push(0xC928);
-        last = LoadObjectRecord(slot, &nz, &carry);
-        load_record_exit_shim(last, nz, carry);
-        jsr_pop();
-    }
-    op_lda(0x50);
-    WR8(OBJ->work_d[slot], cpu.a);
+    jsr_push(0xC928);
+    (void)LoadObjectRecord(slot, &nz, &carry);
+    jsr_pop();
+    WR8(OBJ->work_d[slot], LOADED_WAIT);
     WR8(OBJ->work_e[slot], 0);
     WR8(OBJ->work_f[slot], 0);
 }
@@ -178,8 +170,7 @@ void abi_LoadWaitAndClearWork0A9E(void)
  * bit in zField8F, turns into the record's next kind and stops (Stage 07's overlay).
  * HOW: SoundCommand, StartDebrisBurst, table reads by the record and the step, ApplyVelocity; BitMaskFromIndex.
  * WAITS: no.
- * Entry: X the object; Y as the caller left it (the sound command keeps it). Exit: A, X, Y and the flags as its
- * last instruction or call left them.
+ * Entry: X the object; Y as the caller left it (the sound command keeps it). Exit: X kept; no caller reads more (it ends an object's handler).
  */
 enum {
     DebrisFlightStep0BFASteps = 0xB036,   /* the number of steps of each record */
@@ -187,54 +178,47 @@ enum {
     DebrisFlightStep0BFASpeeds = 0xB03C,   /* X and Y speed high bytes per step */
 };
 
-void DebrisFlightStep0BFA(void)
+void DebrisFlightStep0BFA(uint8_t slot, uint8_t y)
 {
-    op_lda(0x19);
-    {
-        uint8_t command;
+    uint8_t record, step, speeds, arg, bit, kind;
 
-        jsr_push(0xA8C1);
-        command = cpu.a;
-        sound_command_exit_shim(command, SoundCommand(command, cpu.x, cpu.y));
-        jsr_pop();
-    }
-    op_lda(0x01);
-    call_routine(0xA8C6, 0xA90B);
-    op_ldy(RD8(OBJ->work_e[cpu.x]));
-    RMW8(OBJ->work_d[cpu.x], v, f_inc(v));
-    op_lda(RD8(OBJ->work_d[cpu.x]));
-    op_cmp(rd8((uint16_t)(DebrisFlightStep0BFASteps + cpu.y)));
-    if (!flag_c()) {
-        op_lda(RD8(OBJ->work_d[cpu.x]));
-        cpu.a = f_dec(cpu.a);
-        cpu.a = f_asl(cpu.a);
-        op_clc();
-        op_adc(RD8(OBJ->work_e[cpu.x]));
-        op_tay();
-        op_lda(rd8((uint16_t)(DebrisFlightStep0BFASpeeds + cpu.y)));
-        WR8(OBJ->vx_hi[cpu.x], cpu.a);
-        op_lda(rd8((uint16_t)(DebrisFlightStep0BFASpeeds + 1 + cpu.y)));
-        WR8(OBJ->vy_hi[cpu.x], cpu.a);
+    jsr_push(0xA8C1);
+    (void)SoundCommand(DEBRIS_SOUND, slot, y);
+    jsr_pop();
+    jsr_push(0xA8C6);
+    (void)StartDebrisBurst(slot, 1, y);
+    jsr_pop();
+    record = RD8(OBJ->work_e[slot]);
+    INC8(OBJ->work_d[slot]);
+    step = RD8(OBJ->work_d[slot]);
+    if (step < rd8((uint16_t)(DebrisFlightStep0BFASteps + record))) {
+        step = RD8(OBJ->work_d[slot]);
+        speeds = (uint8_t)((step - 1) << 1);
+        speeds = (uint8_t)(speeds + RD8(OBJ->work_e[slot]));
+        WR8(OBJ->vx_hi[slot], rd8((uint16_t)(DebrisFlightStep0BFASpeeds + speeds)));
+        WR8(OBJ->vy_hi[slot], rd8((uint16_t)(DebrisFlightStep0BFASpeeds + 1 + speeds)));
         jsr_push(0xA8ED);
-        axis_move_exit_shim(ApplyVelocity(cpu.x));
+        (void)ApplyVelocity(slot);
         jsr_pop();
         return;
     }
-    op_ldy(RD8(OBJ->start_arg[cpu.x]));
-    call_routine(0xA8F4, 0xA855);
-    op_ora(RD8(ZP->field8f));
-    WR8(ZP->field8f, cpu.a);
-    op_ldy(RD8(OBJ->work_e[cpu.x]));
-    op_lda(rd8((uint16_t)(DebrisFlightStep0BFAKinds + cpu.y)));
-    WR8(OBJ->kind[cpu.x], cpu.a);
-    WR8(OBJ->state[cpu.x], 0);
-    WR8(OBJ->vx_hi[cpu.x], 0);
-    WR8(OBJ->vy_hi[cpu.x], 0);
+    arg = RD8(OBJ->start_arg[slot]);
+    jsr_push(0xA8F4);
+    bit = BitMaskFromIndex(arg);
+    jsr_pop();
+    bit = (uint8_t)(bit | RD8(ZP->field8f));
+    WR8(ZP->field8f, bit);
+    record = RD8(OBJ->work_e[slot]);
+    kind = rd8((uint16_t)(DebrisFlightStep0BFAKinds + record));
+    WR8(OBJ->kind[slot], kind);
+    WR8(OBJ->state[slot], 0);
+    WR8(OBJ->vx_hi[slot], 0);
+    WR8(OBJ->vy_hi[slot], 0);
 }
 
 void abi_DebrisFlightStep0BFA(void)
 {
-    DebrisFlightStep0BFA();
+    DebrisFlightStep0BFA(cpu.x, cpu.y);
 }
 
 /*
@@ -244,16 +228,15 @@ void abi_DebrisFlightStep0BFA(void)
  * (Stage 08's overlay).
  * HOW: An add into Y; it runs into FollowYAndCount0D5C.
  * WAITS: no.
- * Entry: X the object. Exit: A, X, Y and the flags as its last instruction or call left them.
+ * Entry: X the object. Exit: X kept; no caller reads more (it ends an object's handler).
  */
 void FollowYWithOffset0D5C(uint8_t slot)
 {
-    op_lda(RD8(OBJ->work_d[slot]));
-    op_clc();
-    op_adc(RD8(OBJ->work_e[slot]));
-    op_tay();
-    /* falls into $B91B */
-    run_routine(0xB91B);
+    uint8_t from;
+
+    from = RD8(OBJ->work_d[slot]);
+    from = (uint8_t)(from + RD8(OBJ->work_e[slot]));
+    FollowYAndCount0D5C(slot, from);                      /* falls into $B91B */
 }
 
 void abi_FollowYWithOffset0D5C(void)

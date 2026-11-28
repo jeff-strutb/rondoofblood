@@ -1027,8 +1027,10 @@ void LandWithBurst088B(uint8_t slot)
     mover_exit_shim(StopOnLanding(cpu.a, slot, cpu.y, (cpu.p & P_C) != 0), 0x01);
     jsr_pop();
     if ((cpu.p & P_C) != 0) {
-        sub_(StartRow088B_543, slot, 0xB523);
-        sub_(StartRow088B_55B, slot, 0xB526);
+        cpu.x = slot;
+        abi_(abi_StartRow088B_543, 0xB523);
+        cpu.x = slot;
+        abi_(abi_StartRow088B_55B, 0xB526);
         abi_(abi_ClearStageTimers, 0xB529);
         sound(0x30, 0xB52E);
         put_(COL(OBJ->work_f), slot, 0x28);

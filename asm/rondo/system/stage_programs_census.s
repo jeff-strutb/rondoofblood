@@ -8204,3 +8204,52 @@ StepStageEndingFade031F_at13:
     dec z:zTemp12
     bne StepStageEndingFade031F_at14
     rts
+
+; @routine 026E:018 StageSubModeOpening026E
+; @run 6B:8818
+; WHAT IT DOES: Sub-mode 5, the opening, in the program at 026D: the wave counter, the stage frame, the player's frame, camera, scroll and objects and the ending's step; once zField8E's bit 0 is set TimeSlowMode and the start pose are cleared and the stage goes into play with one frame of forced pad.
+; HOW: As the C.
+; WAITS: where the routines it calls wait.
+; Entry: nothing. Exit: A 1, N and Z from it when the stage goes into play; else as the ending's step left them.
+; Nothing the game does loads this program (codemap.unloaded_programs), so nothing is known to reach it.
+StageSubModeOpening026E:
+    inc z:zWaveCounter
+    jsr StepStageFrameAt026D
+    jsr StagePlayerFrame026D
+    jsr VecPlayerAndCameraFrame
+    jsr StageCameraStep026D
+    jsr StepScrollAndRunObjects026E
+    jsr StepStageEnding026E
+    bbr0 zField8E,StageSubModeOpening026E_at0
+    stz a:TimeSlowMode
+    lda #$01
+    sta z:zGameSubMode
+    sta a:OBJ_PAD_FORCE_FRAMES
+    stz a:PlayerStartPose
+StageSubModeOpening026E_at0:
+    rts
+
+; @routine 031E:018 StageSubModeOpening031E
+; @run 6B:8818
+; WHAT IT DOES: Sub-mode 5, the opening, in the program at 031D: the wave counter, the stage frame, the player's frame, camera, scroll and objects and the ending's step; once zField8E's bit 0 is set TimeSlowMode and the start pose are cleared and the stage goes into play with one frame of forced pad.
+; HOW: As the C.
+; WAITS: where the routines it calls wait.
+; Entry: nothing. Exit: A 1, N and Z from it when the stage goes into play; else as the ending's step left them.
+; Nothing the game does loads this program (codemap.unloaded_programs), so nothing is known to reach it.
+StepStageFrameAt031D = $8B23 ; the stage frame in this program
+StageSubModeOpening031E:
+    inc z:zWaveCounter
+    jsr StepStageFrameAt031D
+    jsr StagePlayerFrame026D
+    jsr VecPlayerAndCameraFrame
+    jsr StageCameraStep026D
+    jsr StepScrollAndRunObjects026E
+    jsr StepStageEnding031E
+    bbr0 zField8E,StageSubModeOpening031E_at0
+    stz a:TimeSlowMode
+    lda #$01
+    sta z:zGameSubMode
+    sta a:OBJ_PAD_FORCE_FRAMES
+    stz a:PlayerStartPose
+StageSubModeOpening031E_at0:
+    rts

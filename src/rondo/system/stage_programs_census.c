@@ -5495,3 +5495,66 @@ void abi_StepStageEndingFade031F(void)
 {
     stage_exit_shim(StepStageEndingFade031F(cpu.a));
 }
+
+/* The opening sub-mode of the programs at 026D and 031D: ending is where the program's stage ending sits, its one difference between them. */
+static StageRegs stage_sub_mode_opening_at(StageRegs r, uint16_t ending)
+{
+    r.nz = INC8(ZP->wave_counter);
+    r = call_at(r, 0x881D, 0x8B23);
+    r = call_at(r, 0x8820, 0x8094);
+    stage_regs_load_shim(r);
+    jsr_push(0x8823);
+    abi_VecPlayerAndCameraFrame();
+    jsr_pop();
+    r = stage_regs_from_cpu_shim(r);
+    r = call_at(r, 0x8826, 0x80A8);
+    r = call_at(r, 0x8829, 0x8A05);
+    r = call_at(r, 0x882C, ending);
+    if ((RD8(ZP->field8e) & 0x01) == 0) {
+        return r;
+    }
+    WR8(PVARS->time_slow_mode, 0);
+    r = regs_loaded(r, 0x01);
+    WR8(ZP->game_sub_mode, 0x01);
+    WR8(OBJ->pad_force_frames[0], 0x01);
+    WR8(PVARS2->start_pose, 0);
+    return r;
+}
+
+/*
+ * @routine 026E:018 StageSubModeOpening026E
+ * @run 6B:8818
+ * WHAT IT DOES: Sub-mode 5, the opening, in the program at 026D: the wave counter, the stage frame, the player's frame, camera, scroll and objects and the ending's step; once zField8E's bit 0 is set TimeSlowMode and the start pose are cleared and the stage goes into play with one frame of forced pad.
+ * HOW: The calls in turn, each to the routine loaded there; a bit test; stores.
+ * WAITS: where the routines it calls wait.
+ * Entry: nothing. Exit: A 1, N and Z from it when the stage goes into play; else as the ending's step left them.
+ * Nothing the game does loads this program (codemap.unloaded_programs), so nothing is known to reach it.
+ */
+StageRegs StageSubModeOpening026E(StageRegs r)
+{
+    return stage_sub_mode_opening_at(r, 0x8F86);
+}
+
+void abi_StageSubModeOpening026E(void)
+{
+    stage_regs_load_shim(StageSubModeOpening026E(stage_regs_entry_shim()));
+}
+
+/*
+ * @routine 031E:018 StageSubModeOpening031E
+ * @run 6B:8818
+ * WHAT IT DOES: Sub-mode 5, the opening, in the program at 031D: the wave counter, the stage frame, the player's frame, camera, scroll and objects and the ending's step; once zField8E's bit 0 is set TimeSlowMode and the start pose are cleared and the stage goes into play with one frame of forced pad.
+ * HOW: The calls in turn, each to the routine loaded there; a bit test; stores.
+ * WAITS: where the routines it calls wait.
+ * Entry: nothing. Exit: A 1, N and Z from it when the stage goes into play; else as the ending's step left them.
+ * Nothing the game does loads this program (codemap.unloaded_programs), so nothing is known to reach it.
+ */
+StageRegs StageSubModeOpening031E(StageRegs r)
+{
+    return stage_sub_mode_opening_at(r, 0x8F7A);
+}
+
+void abi_StageSubModeOpening031E(void)
+{
+    stage_regs_load_shim(StageSubModeOpening031E(stage_regs_entry_shim()));
+}

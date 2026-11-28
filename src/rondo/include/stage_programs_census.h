@@ -576,4 +576,8 @@ StageExit StepStageEnding031E(uint8_t x, uint8_t y);
 void abi_StepStageEnding031E(void);
 StageExit StepStageEndingFade031F(uint8_t pick);
 void abi_StepStageEndingFade031F(void);
+StageRegs StageSubModeOpening026E(StageRegs r);
+void abi_StageSubModeOpening026E(void);
+StageRegs StageSubModeOpening031E(StageRegs r);
+void abi_StageSubModeOpening031E(void);
 #endif

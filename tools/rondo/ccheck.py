@@ -10,8 +10,13 @@ declaration, a function that can end without returning its value, an integer and
 variable read before anything is stored in it. The
 other warnings are counted and listed, and do not fail.
 
-    python3 tools/rondo/ccheck.py            every file; exit 1 if any fails
-    python3 tools/rondo/ccheck.py FILE...    only these files
+It also checks that the files link: run on every file, it fails on a function or variable that one file uses
+and no file defines, other than the machine's interface (the headers that stand for the CPU, its memory and the
+original code: machine.h, ops6280.h, access.h, card.h, card_access.h) and the C library. A routine whose C body is
+deleted while others still call it fails here, as compiling one file at a time cannot show.
+
+    python3 tools/rondo/ccheck.py            every file, and the link; exit 1 if any fails
+    python3 tools/rondo/ccheck.py FILE...    only these files (no link check)
 """
 import collections
 import glob
@@ -30,6 +35,33 @@ FLAGS = ["-std=c11", "-O2", "-Wall", "-Wextra",
          "-Werror=incompatible-pointer-types", "-Werror=uninitialized", "-Werror=sometimes-uninitialized",
          "-I", os.path.join(TOP, "src", "rondo", "include"), "-I", os.path.join(TOP, "syscard", "include")]
 WARNING = re.compile(r"warning: .*\[(-W[\w-]+)\]")
+INTERFACE = [os.path.join(TOP, "src", "rondo", "include", h) for h in ("machine.h", "ops6280.h", "access.h")] + \
+            [os.path.join(TOP, "syscard", "include", h) for h in ("card.h", "card_access.h")]
+LIBC = {"memcpy", "memset", "memmove", "memcmp", "bzero", "abort"}
+
+
+def unlinked(objs):
+    """{symbol: [object files]} used by some object and defined by none, outside the machine's interface."""
+    defined, used = set(), collections.defaultdict(list)
+    for o in objs:
+        r = subprocess.run(["nm", "-g", o], capture_output=True, text=True, timeout=120)
+        for ln in r.stdout.splitlines():
+            f = ln.split()
+            if len(f) == 2 and f[0] == "U":
+                used[f[1]].append(os.path.basename(o))
+            elif len(f) == 3:
+                defined.add(f[2])
+    words = set()
+    for h in INTERFACE:
+        if os.path.exists(h):
+            words |= set(re.findall(r"\b\w+\b", open(h, encoding="utf-8").read()))
+    out = {}
+    for sym, where in used.items():
+        name = sym[1:] if sym.startswith("_") else sym      # the platform's C symbol prefix
+        if sym in defined or name in words or name in LIBC or name.startswith("_"):
+            continue
+        out[name] = where
+    return out
 
 
 def files(argv):
@@ -48,18 +80,25 @@ def compile_one(path, out):
 def main():
     todo = files(sys.argv[1:])
     failed, warns = [], collections.Counter()
+    missing = {}
     with tempfile.TemporaryDirectory() as out, ThreadPoolExecutor(os.cpu_count() or 4) as pool:
         for path, rc, err in pool.map(lambda p: compile_one(p, out), todo):
             warns.update(WARNING.findall(err))
             if rc:
                 failed.append(path)
                 print(err.rstrip())
+        if not sys.argv[1:]:
+            missing = unlinked(glob.glob(os.path.join(out, "*.o")))
     rel = lambda p: os.path.relpath(p, TOP)
     print(f"ccheck: {len(todo)} files, {len(failed)} failed; {sum(warns.values())} other warnings"
           + (": " + ", ".join(f"{k} {v}" for k, v in warns.most_common()) if warns else ""))
     for p in failed:
         print(f"  FAILED {rel(p)}")
-    return 1 if failed else 0
+    for name, where in sorted(missing.items()):
+        print(f"  UNDEFINED {name}: used by {', '.join(sorted(set(where))[:3])}")
+    if not sys.argv[1:]:
+        print(f"ccheck link: {len(missing)} used and never defined")
+    return 1 if failed or missing else 0
 
 
 if __name__ == "__main__":

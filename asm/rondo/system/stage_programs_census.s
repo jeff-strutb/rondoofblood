@@ -7885,3 +7885,66 @@ StageStart1CED:
     cmp #$0C
     beq StageStartMusic026D
     jmp VecCdPlayAgain
+
+; @routine 031D:1A3 StageSubStepPlay031D
+; @run 6B:81A3
+; WHAT IT DOES: StageSubStepPlay026D's code in the program at 031D: its paused step at $8EA0 and its hit tests at $9697.
+; HOW: StageSubStepPlay's code with this program's routines and table.
+; WAITS: where the routines it calls wait.
+; Entry: as StageSubStepPlay.
+; Nothing the game does loads this program (codemap.unloaded_programs), so nothing is known to reach it.
+HitTestAllObjectsAt031D = $9697 ; the hit tests in this program
+StagePausedStepAt031D = $8EA0 ; the paused step
+StagePlayHandlers031D = $8216 ; the play sub-step's next sub-steps by zSubStep
+StageSubStepPlay031D:
+    jsr StageDemoPadStep026DAt
+    jsr StageFadeTimer026D
+    jsr StagePauseToggle031D
+    bbr0 zPaused,StageSubStepPlay031D_run
+    jmp StagePausedStepAt031D
+StageSubStepPlay031D_run:
+    inc z:zWaveCounter
+    lda a:PlayerSlowTimerLo
+    ora a:PlayerSlowTimerHi
+    beq StageSubStepPlay031D_at0
+    dec a:PlayerSlowTimerLo
+    bne StageSubStepPlay031D_at1
+    dec a:PlayerSlowTimerHi
+    bne StageSubStepPlay031D_at1
+    lda #$09
+    ldx #$07
+    jsr VecStartScriptSlotKind1
+StageSubStepPlay031D_at1:
+    stz a:ScrollStepXHi
+    stz a:ScrollStepXLo
+    stz a:ScrollStepYHi
+    stz a:ScrollStepYLo
+    tst #$01,a:PlayerSlowTimerLo
+    bne StageSubStepPlay031D_at2
+StageSubStepPlay031D_at0:
+    jsr StagePlayerFrame026D
+    lda z:zSubStep
+    bne StageSubStepPlay031D_next
+    jsr VecPlayerAndCameraFrame
+StageSubStepPlay031D_at2:
+    lda z:zField8E
+    bpl StageSubStepPlay031D_at3
+    jsr StagePlayerToCentre026D
+    bra StageSubStepPlay031D_at4
+StageSubStepPlay031D_at3:
+    jsr StageCameraStep026D
+    tst #$01,a:PlayerSlowTimerLo
+    bne StageSubStepPlay031D_at4
+    jsr StagePlayerFrameB026D
+StageSubStepPlay031D_at4:
+    jsr StepScrollAndRunObjects026E
+    jsr HitTestAllObjectsAt031D
+    jsr StepStageFrameAt026D
+    jsr MapOverlayBanks5And6At026D
+    jsr PlayerProgramMoveAndPush
+StageSubStepPlay031D_next:
+    lda z:zSubStep
+    stz z:zSubStep
+    asl a
+    tax
+    jmp (StagePlayHandlers031D,x)

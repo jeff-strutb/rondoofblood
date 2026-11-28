@@ -5385,3 +5385,27 @@ void abi_StageStart1CED(void)
 {
     stage_regs_load_shim(StageStart1CED(stage_regs_entry_shim()));
 }
+
+/* StageSubStepPlay's build in the program at 031D. */
+static const PlayStepBuild play_step_031d = {
+    0x80D1, 0x8161, 0x818B, 0x8EA0, 0x8094, 0x86F6, 0x80A8, 0x809A, 0x8A05, 0x9697, 0x8B23, 0x8089, 0x8216
+};
+
+/*
+ * @routine 031D:1A3 StageSubStepPlay031D
+ * @run 6B:81A3
+ * WHAT IT DOES: StageSubStepPlay026D's code in the program at 031D: its paused step at $8EA0 and its hit tests at $9697.
+ * HOW: StageSubStepPlayAt (stage_play.c) with play_step_031d.
+ * WAITS: where the routines it calls wait.
+ * Entry: as StageSubStepPlay.
+ * Nothing the game does loads this program (codemap.unloaded_programs), so nothing is known to reach it.
+ */
+StageRegs StageSubStepPlay031D(StageRegs r)
+{
+    return StageSubStepPlayAt(r, 0x81A3, &play_step_031d);
+}
+
+void abi_StageSubStepPlay031D(void)
+{
+    stage_regs_load_shim(StageSubStepPlay031D(stage_regs_entry_shim()));
+}

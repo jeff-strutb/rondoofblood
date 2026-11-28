@@ -566,4 +566,6 @@ void abi_StageStart1B8D(void);
 StageRegs StageStart1CED(StageRegs r);
 void abi_StageStart1CED(void);
 
+StageRegs StageSubStepPlay031D(StageRegs r);
+void abi_StageSubStepPlay031D(void);
 #endif

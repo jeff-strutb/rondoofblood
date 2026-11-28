@@ -1063,7 +1063,7 @@ StartSlot16KindByField92_12DA_at1:
 ; $50, moves zField92 on and the state on (Stage 0C's overlay).
 ; HOW: A store loop over Y; a test of slot $10's OBJ_KIND; stores and INCs.
 ; WAITS: no.
-; Entry: X the object. Exit: A, X, Y and the flags as its last instruction or call left them.
+; Entry: X the object. Exit: X kept; no caller reads more (it ends an object's handler).
 MarkSaveThenWaitSlot16_12DB:
     ldy #$2C
     lda #$01
@@ -1087,7 +1087,7 @@ MarkSaveThenWaitSlot16_12DB_at1:
 ; $40 and steps the substate on (Stage 0C's overlay).
 ; HOW: STZs, a store and an INC.
 ; WAITS: no.
-; Entry: X the object. Exit: A, X, Y and the flags as its last instruction or call left them.
+; Entry: X the object. Exit: X kept; no caller reads more (it ends an object's handler).
 StopAndClearRaster12DB:
     stz z:zRasterEffect
     stz z:zRasterArg
@@ -1111,8 +1111,7 @@ StopAndClearRaster12DB:
 ; HOW: ThrowOnCounts12DB; DEC; StartKind2AIn32To43_12DC and the tail JMP to ClearObject; StepObjectFrames,
 ; ApplyVelocity and a 16-bit add.
 ; WAITS: no.
-; Entry: X as the caller set it; D as the caller left it. Exit: A, X, Y and the flags as its last instruction or
-; call left them.
+; Entry: X the object. Exit: X kept; no caller reads more (it ends an object's handler).
 FallBurstsThenKind2A12DB:
     jsr ThrowOnCounts12DB
     dec a:OBJ_WORK_E,x
@@ -1145,7 +1144,7 @@ FallBurstsThenKind2A12DB_at1:
 ; (Stage 0C's overlay).
 ; HOW: The calls; the fall's carry; stores.
 ; WAITS: no.
-; Entry: X as the caller set it. Exit: A, X, Y and the flags as its last instruction or call left them.
+; Entry: X the object. Exit: X kept; no caller reads more (it ends an object's handler).
 AimThenFallToState2_12DC:
     jsr AimTrailThenSteer12DC
     jsr FallToFloorA4_12DC
@@ -1165,8 +1164,7 @@ AimThenFallToState2_12DC_at0:
 ; HOW: INC; LoadObjectRecord; table reads by OBJ_FACING_LEFT and by four times it plus OBJ_START_ARG;
 ; ApplyVelocity.
 ; WAITS: no.
-; Entry: X the object; D as the caller left it. Exit: A, X, Y and the flags as its last instruction or call left
-; them.
+; Entry: X the object. Exit: X kept; no caller reads more (it ends an object's handler).
 StartAngleByFacingArg12DDSteps = $C2B6 ; the X speed's high byte by facing: $E0, $20
 StartAngleByFacingArg12DDAngles = $C2B8 ; the angle, four per facing, one per OBJ_START_ARG: $E0, $80, $20, 0, then $A0, 0, $60, 0
 StartAngleByFacingArg12DD:
@@ -1201,8 +1199,7 @@ StartAngleByFacingArg12DD:
 ; HOW: StepObjectFrames, SetVelocityFromAngle, ApplyVelocity; a 16-bit subtract; AngleToPlayer, TurnAngleToward;
 ; ScaleByCosine's product at $14-$15 as the Y speed, ApplyVelocityY; compares of slot $10's kind and state.
 ; WAITS: no.
-; Entry: X the object; D as the caller left it. Exit: A, X, Y and the flags as its last instruction or call left
-; them.
+; Entry: X the object. Exit: X kept; no caller reads more (it ends an object's handler).
 SlowHomeAndBob12DD:
     lda #$51
     sta z:zTemp10
@@ -1276,7 +1273,7 @@ SlowHomeAndBob12DD_at3:
 ; RestThenState4_12DD (Stage 0C's overlay).
 ; HOW: The call; SideOfPlayer's bit 0; DistanceXToPlayer; a store or the JMP.
 ; WAITS: no.
-; Entry: X as the caller set it. Exit: A, X, Y and the flags as its last instruction or call left them.
+; Entry: X the object. Exit: X kept; no caller reads more (it ends an object's handler).
 WalkFaceNearToState3_12DD:
     jsr WalkByStateList12DD
     lda a:OBJ_FACING_LEFT,x
@@ -1304,7 +1301,7 @@ WalkFaceNearToState3_12DD_at1:
 ; (Stage 0C's overlay).
 ; HOW: StepObjectFrames' Z and C; a compare of OBJ_ANIM_STEP; the JMP; STZs and stores.
 ; WAITS: no.
-; Entry: X the object. Exit: A, X, Y and the flags as its last instruction or call left them.
+; Entry: X the object. Exit: X kept; no caller reads more (it ends an object's handler).
 AnimateToStep3Spawn12DD:
     lda #$F4
     sta z:zTemp10
@@ -1332,7 +1329,7 @@ AnimateToStep3Spawn12DD_at1:
 ; this object's facing (Stage 0C's overlay).
 ; HOW: A loop over Y of ClearObjectInY and StartObjectAtPlace, the count in zTemp00.
 ; WAITS: no.
-; Entry: X the object. Exit: A, X, Y and the flags as its last instruction or call left them.
+; Entry: X the object. Exit: X kept; no caller reads more (it ends an object's handler).
 StartThreeKind34_12DD:
     ldy #$48
     stz z:zTemp00
@@ -1356,7 +1353,7 @@ StartThreeKind34_12DD_at0:
 ; StartSixteenKind35_12DD; at the list's end goes to state 2, substate 0 (Stage 0C's overlay).
 ; HOW: StepObjectFrames' Z and C; a compare of OBJ_ANIM_STEP; the JMP; stores.
 ; WAITS: no.
-; Entry: X as the caller set it. Exit: A, X, Y and the flags as its last instruction or call left them.
+; Entry: X the object. Exit: X kept; no caller reads more (it ends an object's handler).
 AnimateToStep4Spawn12DD:
     lda #$3E
     sta z:zTemp10
@@ -1382,7 +1379,7 @@ AnimateToStep4Spawn12DD_at1:
 ; OBJ_WORK_I slot $10's facing (Stage 0C's overlay).
 ; HOW: A loop over Y of ClearObjectInY and StartObjectAtPlace, the count in zTemp00.
 ; WAITS: no.
-; Entry: X as the caller set it. Exit: A, X, Y and the flags as its last instruction or call left them.
+; Entry: X the object. Exit: X kept; no caller reads more (it ends an object's handler).
 StartSixteenKind35_12DD:
     ldy #$20
     stz z:zTemp00
@@ -1407,7 +1404,7 @@ StartSixteenKind35_12DD_at0:
 ; overlay).
 ; HOW: The call; SideOfPlayer's bit 0; DistanceXToPlayer; a store or the JMP.
 ; WAITS: no.
-; Entry: X as the caller set it. Exit: A, X, Y and the flags as its last instruction or call left them.
+; Entry: X the object. Exit: X kept; no caller reads more (it ends an object's handler).
 WalkFaceNearToState3_12DE:
     jsr WalkByTable12DE
     lda a:OBJ_FACING_LEFT,x
@@ -1434,7 +1431,7 @@ WalkFaceNearToState3_12DE_at1:
 ; clears the word at $3EB8 (RasterWaterWanted, LevelYHi) and goes to state 3, substate 0 (Stage 0C's overlay).
 ; HOW: The calls; StepObjectFrames' Z; STZs and stores.
 ; WAITS: no.
-; Entry: X as the caller set it. Exit: A, X, Y and the flags as its last instruction or call left them.
+; Entry: X the object. Exit: X kept; no caller reads more (it ends an object's handler).
 DripLevelYThenState3_12DE:
     jsr DripWhileEarly12DE
     jsr LevelYWordByWorkD12DE
@@ -1458,7 +1455,7 @@ DripLevelYThenState3_12DE_at0:
 ; scroll) from a table by OBJ_WORK_D's low three bits (Stage 0C's overlay).
 ; HOW: A doubled index into a word table; two stores.
 ; WAITS: no.
-; Entry: X the object. Exit: A, X, Y and the flags as its last instruction or call left them.
+; Entry: X the object. Exit: X kept; no caller reads more.
 LevelYWordByWorkD12DEWords = $CD59 ; the word for $3EB8 for each value of OBJ_WORK_D's low three bits: 5, 2, 6, 4, 4, 5, 4, 3 (high bytes 0)
 LevelYWordByWorkD12DE:
     lda a:OBJ_WORK_D,x
@@ -1478,7 +1475,8 @@ LevelYWordByWorkD12DE:
 ; overlay).
 ; HOW: A test of OBJ_STATE and DEC A.
 ; WAITS: no.
-; Entry: X the object. Exit: A, X, Y and the flags as its last instruction or call left them.
+; Entry: X the object; Y as the caller left it (CountToSound12DF's sound saves it). Exit: X kept; no caller reads
+; more (it ends an object's handler).
 RunTimerThenStep12DF:
     lda a:OBJ_STATE,x
     bne RunTimerThenStep12DF_at0
@@ -1497,8 +1495,8 @@ RunTimerThenStep12DF_at0:
 ; bits 1 to 3 of ScrollXLo (vector $403C) (Stage 0C's overlay).
 ; HOW: DEC, StartScriptSlotKind1, SoundCommand, BSR to RandomTimerC0, then LSR and AND of ScrollXLo.
 ; WAITS: no.
-; Entry: X as the caller set it; Y as the caller set it. Exit: A, X, Y and the flags as its last instruction or
-; call left them.
+; Entry: X the object; Y as the caller left it (the sound command saves it). Exit: X kept; no caller reads more (it
+; ends an object's handler).
 CountToSound12DF:
     lda z:zField83
     bne CountToSound12DF_at0
@@ -1552,7 +1550,7 @@ SetRasterByScroll12DF_at0:
 ; WHAT IT DOES: In state 0 starts the object with OBJ_START_ARG as its frame and sprite set 6 (Stage 0C's overlay).
 ; HOW: LoadObjectRecord and two stores.
 ; WAITS: no.
-; Entry: X the object. Exit: A, X, Y and the flags as its last instruction or call left them.
+; Entry: X the object. Exit: X kept; no caller reads more (it ends an object's handler).
 StartFrameByArgSet6_12DF:
     lda a:OBJ_STATE,x
     bne StartFrameByArgSet6_12DF_at0

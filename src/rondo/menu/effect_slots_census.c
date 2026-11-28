@@ -365,31 +365,33 @@ static uint8_t take_down(uint8_t component, uint8_t amount)
  * colour is written to the VCE with each of its three components taken down by 7 less the count (blue), that times
  * 8 (green) and that times 32 (red, the top two bits of the low byte and the ninth bit), not below zero.
  */
-static Exit run_effect_shade(uint8_t slot)
+static Exit run_effect_shade_shaped(const EffectShape *shape, uint8_t slot)
 {
     Exit exit;
     Sum sum;
     uint8_t timer, count, step, y, value, entries, ninth, a, blue, green, red, left;
     bool v = false, v_set = false, carry;
 
-    timer = RD8(SLOTS->timer[slot]);
+    timer = slot_read(shape, COLUMN_TIMER, slot);
     if (timer != 0) {
-        return effect_exit(timer, DEC8(SLOTS->timer[slot]));
+        return effect_exit(timer, slot_add(shape, COLUMN_TIMER, slot, 0xFF));
     }
-    INC8(SLOTS->f24[slot]);
-    count = RD8(SLOTS->f24[slot]);
+    slot_add(shape, COLUMN_ROUNDS, slot, 1);
+    count = slot_read(shape, COLUMN_ROUNDS, slot);
     if (count >= SHADE_ROUNDS) {
-        clear_effect_slot(&SHAPE_LOADED, slot);
+        clear_effect_slot(shape, slot);
         exit = effect_exit(count, (uint8_t)(count - SHADE_ROUNDS));
         exit.c = true;
         exit.c_kept = false;
         return exit;
     }
-    step = (uint8_t)(count ^ 7);
-    WR8(ZP->temp08, step);
-    WR8(ZP->temp09, (uint8_t)(step << 3));
-    WR8(ZP->temp0a, (uint8_t)(step << 5));
-    y = (uint8_t)(RD8(SLOTS->script[slot]) << 1);
+    if (shape->shade_step) {
+        step = (uint8_t)(count ^ 7);
+        WR8(ZP->temp08, step);
+        WR8(ZP->temp09, (uint8_t)(step << 3));
+        WR8(ZP->temp0a, (uint8_t)(step << 5));
+    }
+    y = (uint8_t)(slot_read(shape, COLUMN_SCRIPT, slot) << 1);
     WR8(ZP->bios_a.lo, rd8(SHADE_POINTER));
     WR8(ZP->bios_a.hi, rd8(SHADE_POINTER + 1));
     WR8(ZP->temp00, RD8_PTR_Y(ZP->bios_a.lo, y));
@@ -397,7 +399,7 @@ static Exit run_effect_shade(uint8_t slot)
     WR8(ZP->temp01, RD8_PTR_Y(ZP->bios_a.lo, y));
     y = 0;
     value = RD8_PTR_Y(ZP->temp00, y);
-    WR8(SLOTS->timer[slot], value);
+    slot_write(shape, COLUMN_TIMER, slot, value);
     y++;
     for (;;) {
         value = RD8_PTR_Y(ZP->temp00, y);
@@ -456,6 +458,11 @@ static Exit run_effect_shade(uint8_t slot)
         } while ((left & 0x80) == 0);
         y = RD8(ZP->hit_slot);
     }
+}
+
+static Exit run_effect_shade(uint8_t slot)
+{
+    return run_effect_shade_shaped(&SHAPE_LOADED, slot);
 }
 
 /*
@@ -741,7 +748,7 @@ static Exit run_effect_dispatch(const EffectLayout *layout, uint8_t type, uint8_
         exit = run_effect_fade(&loaded, slot);
         break;
     }
-    case 2: exit = run_effect_shade(slot); break;
+    case 2: exit = run_effect_shade_shaped(shape_of(layout), slot); break;
     case 3: {
         EffectLayout loaded = loaded_layout(layout);
 

@@ -1,8 +1,9 @@
 ; @routine 05BE:46C RunStageGauge
 ; @run 6B:8C6C
-; WHAT IT DOES: The gauge object's frame: spawns row 2 until the object's frame (slot 85) is set, clears the
-; gauge value then, lets the object's X low byte down by one unless it is $D8, and then the timer check.
-; HOW: SpawnStageObjectLong for row 2 in a loop; the rest as above.
+; @stop 8C74
+; WHAT IT DOES: The gauge object's frame: spawns row 2 until the object's frame (slot 85) is set, clearing the
+; gauge value each time, then goes on into RunStageGaugeFromFrame.
+; HOW: SpawnStageObjectLong for row 2 in a loop with RunStageGaugeFromFrame's frame test.
 ; Ten stage overlays hold this code; the stage's frame code reaches it by a jump.
 ; WAITS: no.
 ; Entry: nothing. Exit: as the step the timer check took.
@@ -10,15 +11,24 @@ RunStageGauge:
     ldx #$02
     jsr SpawnStageObjectLong
     stz a:Field2742
-RunStageGauge_at0:
-    lda a:$2ABD
+
+; @routine 05BE:474 RunStageGaugeFromFrame
+; @run 6B:8C74
+; WHAT IT DOES: The gauge's frame where StepStageFrameLong enters it (its tail JMP to $8C74): without the object's
+; frame, RunStageGauge; else its X low byte one down unless it is $D8, and the timer check: while slot 85's
+; BossGaugeEnding is zero GaugeStep, else the flash at $8D25.
+; HOW: A test of the frame, a compare and a DEC, an LDA and the two jumps.
+; WAITS: no.
+; Entry: nothing. Exit: as the step the timer check took.
+RunStageGaugeFromFrame:
+    lda a:OBJ_FRAME+85
     beq RunStageGauge
-    lda a:$2C1D
+    lda a:OBJ_X_LO+85
     cmp #$D8
-    beq RunStageGauge_at1
-    dec a:$2C1D
-RunStageGauge_at1:
-    lda a:$350D
+    beq RunStageGaugeFromFrame_at0
+    dec a:OBJ_X_LO+85
+RunStageGaugeFromFrame_at0:
+    lda a:BossGaugeEnding
     beq GaugeStep
     jmp $8D25
 
@@ -47,7 +57,7 @@ GaugeStep:
 GaugeStep_at0:
     pha
     stz a:$32B8
-    bsr RunStageGauge_at1
+    bsr RunStageGaugeFromFrame_at0
     pla
     sta a:$32B8
     ldy a:Field2742

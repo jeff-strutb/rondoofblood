@@ -367,7 +367,8 @@ static const StepFrameLayout step_frame_layout_024e = {
     SOUND_UP_RETURN, SOUND_DOWN_RETURN, MAP_RETURN, BLEND_RETURN_1, BLEND_RETURN_2, FRAME_TABLE, TAIL_RUN, SOUND_HEALTH_UP, SOUND_HEALTH_DOWN
 };
 
-/* The loaded overlays' tail: the JMP to $8C74 goes to the routine loaded there (RunStageGaugeFromFrameB in 024E). */
+/* The loaded overlays' tail: the JMP to $8C74 goes to the routine loaded there (RunStageGaugeFromFrameB in 024E,
+ * RunStageGaugeFromFrame in 05BE). */
 static StageExit loaded_gauge_tail(void)
 {
     StageExit done = { 0, 0, 0, false, false, 0, EXIT_CPU };

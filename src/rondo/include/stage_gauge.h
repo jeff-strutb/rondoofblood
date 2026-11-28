@@ -18,6 +18,9 @@ StageExit GaugeStepUpAt(const GaugeVram *vram);
 StageExit GaugeStepAt(const GaugeVram *vram);
 void GaugeTimerCheckAt(uint16_t moved_by);
 /* The 024E program's gauge frame, and its entry at the frame test ($8C74). */
+/* The 05BE group's gauge frame, and its entry at the frame test ($8C74). */
+StageExit RunStageGaugeFromFrame(void);
+void abi_RunStageGaugeFromFrame(void);
 StageExit RunStageGaugeB(void);
 void abi_RunStageGaugeB(void);
 StageExit RunStageGaugeFromFrameB(void);

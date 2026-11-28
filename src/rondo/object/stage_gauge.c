@@ -173,6 +173,7 @@ void abi_GaugeStepUp(void)
 }
 
 static StageExit gauge_timer_check(StageExit held, const GaugeVram *vram);
+static StageExit gauge_count_then_check(StageExit end, const GaugeVram *vram);
 
 /*
  * @routine 05BE:48B GaugeStep
@@ -285,41 +286,57 @@ static StageExit gauge_timer_check(StageExit held, const GaugeVram *vram)
 /*
  * @routine 05BE:46C RunStageGauge
  * @run 6B:8C6C
- * WHAT IT DOES: The gauge object's frame: spawns row 2 until the object's frame (slot 85) is set, clears the
- * gauge value then, lets the object's X low byte down by one unless it is $D8, and then the timer check.
- * HOW: SpawnStageObjectLong for row 2 in a loop; the rest as above.
+ * @stop 8C74
+ * WHAT IT DOES: The gauge object's frame: spawns row 2 until the object's frame (slot 85) is set, clearing the
+ * gauge value each time, then goes on into RunStageGaugeFromFrame.
+ * HOW: SpawnStageObjectLong for row 2 in a loop with RunStageGaugeFromFrame's frame test.
  * Ten stage overlays hold this code; the stage's frame code reaches it by a jump.
  * WAITS: no.
  * Entry: nothing. Exit: as the step the timer check took.
  */
 StageExit RunStageGauge(void)
 {
-    StageExit end = { 0, ROW_SLOT, 0, false, false, 0, EXIT_X | EXIT_Y | EXIT_C };
+    StageExit end = { 0, ROW_SLOT, 0, false, false, 0, EXIT_X | EXIT_Y };
     SpawnedObject spawned;
-    uint8_t a;
-    uint8_t m;
 
     do {
         jsr_push(SPAWN_RETURN);
         spawned = SpawnStageObjectLong(ROW_SLOT);
         jsr_pop();
         WR8(LEVEL->field2742, 0);
-        a = RD8(OBJ->frame[OBJECT_SLOT]);
-    } while (a == 0);
+    } while (RD8(OBJ->frame[OBJECT_SLOT]) == 0);
     end.y = spawned.slot;
-    a = RD8(OBJ->x_lo[OBJECT_SLOT]);
-    end.c = a >= FRAME_LIMIT;
-    if (a != FRAME_LIMIT) {
-        DEC8(OBJ->x_lo[OBJECT_SLOT]);
-    }
-    m = a;
-    (void)m;
-    return merge_exit(end, gauge_timer_check(end, &VRAM_AT_968F));
+    return gauge_count_then_check(end, &VRAM_AT_968F);
 }
 
 void abi_RunStageGauge(void)
 {
     stage_exit_shim(RunStageGauge());
+}
+
+/*
+ * @routine 05BE:474 RunStageGaugeFromFrame
+ * @run 6B:8C74
+ * WHAT IT DOES: The gauge's frame where StepStageFrameLong enters it (its tail JMP to $8C74): without the object's
+ * frame, RunStageGauge; else its X low byte one down unless it is $D8, and the timer check: while slot 85's
+ * BossGaugeEnding is zero GaugeStep, else the flash at $8D25.
+ * HOW: A test of the frame, a compare and a DEC, then the timer check with this group's VRAM routines.
+ * WAITS: no.
+ * Entry: nothing. Exit: as the step the timer check took.
+ */
+StageExit RunStageGaugeFromFrame(void)
+{
+    StageExit end = { 0, 0, 0, false, false, 0, 0 };
+
+    if (RD8(OBJ->frame[OBJECT_SLOT]) == 0) {
+        return RunStageGauge();
+    }
+    return gauge_count_then_check(end, &VRAM_AT_968F);
+}
+
+void abi_RunStageGaugeFromFrame(void)
+{
+    stage_exit_shim(RunStageGaugeFromFrame());
 }
 
 /*
@@ -427,7 +444,7 @@ StageExit GaugeStepAt(const GaugeVram *vram)
 
 /* From the gauge object's frame on: while it has none, the whole placing again (RunStageGaugeB); then its X low
  * byte one down unless it is $D8, and the timer check. */
-static StageExit gauge_count_then_check(StageExit end)
+static StageExit gauge_count_then_check(StageExit end, const GaugeVram *vram)
 {
     uint8_t x = RD8(OBJ->x_lo[OBJECT_SLOT]);
 
@@ -436,7 +453,7 @@ static StageExit gauge_count_then_check(StageExit end)
     if (x != FRAME_LIMIT) {
         DEC8(OBJ->x_lo[OBJECT_SLOT]);
     }
-    return merge_exit(end, gauge_timer_check(end, &VRAM_AT_937D));
+    return merge_exit(end, gauge_timer_check(end, vram));
 }
 
 /*
@@ -462,7 +479,7 @@ StageExit RunStageGaugeB(void)
         WR8(LEVEL->field2742, 0);
     } while (RD8(OBJ->frame[OBJECT_SLOT]) == 0);
     end.y = spawned.slot;
-    return gauge_count_then_check(end);
+    return gauge_count_then_check(end, &VRAM_AT_937D);
 }
 
 void abi_RunStageGaugeB(void)
@@ -487,7 +504,7 @@ StageExit RunStageGaugeFromFrameB(void)
     if (RD8(OBJ->frame[OBJECT_SLOT]) == 0) {
         return RunStageGaugeB();
     }
-    return gauge_count_then_check(end);
+    return gauge_count_then_check(end, &VRAM_AT_937D);
 }
 
 void abi_RunStageGaugeFromFrameB(void)

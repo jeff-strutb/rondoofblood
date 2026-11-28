@@ -99,7 +99,7 @@ void MariaItem7Part(void)
         p_lda(value);
         if (value == 0) {
             jsr_push(0xCCFB);
-            regs_exit(MariaClaimKind3Slot(object));
+            MariaClaimKind3Slot(object);
             jsr_pop();
             WR8(PVARS2->kind7_caught, 0);
             ClearObject(cpu.x);
@@ -330,7 +330,7 @@ void MariaObjectFallStart7(void)
     p_lda(0);
     WR8(OBJ->fall_hi[object], 0);
     p_lda(KIND12_ANIMATION);
-    mx_exit(MariaObjectStartAnimation(object, KIND12_ANIMATION));
+    MariaObjectStartAnimation(object, KIND12_ANIMATION);
 }
 
 void abi_MariaObjectFallStart7(void)

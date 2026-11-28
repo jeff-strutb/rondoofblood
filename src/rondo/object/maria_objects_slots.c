@@ -345,7 +345,7 @@ void MariaObjectKind4(void)
         p_lda(MariaObjectMarkOn(object));
         jsr_pop();
         jsr_push(0xC690);
-        mx_exit(MariaObjectPlaceByState(object));
+        MariaObjectPlaceByState(object);
         jsr_pop();
         p_lda(KIND4_SPRITE_SET);
         WR8(OBJ->sprite_set[object], KIND4_SPRITE_SET);
@@ -366,7 +366,7 @@ void MariaObjectKind4(void)
         MariaObjectClear(object);
         return;
     }
-    mx_exit(MariaObjectPlaceByState(object));
+    MariaObjectPlaceByState(object);
 }
 
 void abi_MariaObjectKind4(void)

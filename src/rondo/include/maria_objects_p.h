@@ -195,7 +195,7 @@ static inline void pj_mark_on(uint16_t ret)
 static inline void pj_mark_off(uint16_t ret)
 {
     pj_in(ret);
-    regs_exit(MariaObjectMarkOff(cpu.x));
+    MariaObjectMarkOff(cpu.x);
     pj_out(ret);
 }
 
@@ -268,7 +268,7 @@ static inline void pj_set_animation(uint16_t ret)
 static inline void pj_start_animation(uint16_t ret)
 {
     pj_in(ret);
-    mx_exit(MariaObjectStartAnimation(cpu.x, cpu.a));
+    MariaObjectStartAnimation(cpu.x, cpu.a);
     pj_out(ret);
 }
 
@@ -303,20 +303,38 @@ static inline void pj_hit_script(uint16_t ret)
 /* The Regs routines of maria_objects.c, each by X (and A where it takes one). */
 #define PJ_REGS_X(name, fn) \
     static inline void name(uint16_t ret) { pj_in(ret); regs_exit(fn(cpu.x)); pj_out(ret); }
-PJ_REGS_X(pj_hit_by_checked, MariaObjectHitByChecked)
-PJ_REGS_X(pj_above_player, MariaObjectAbovePlayer)
-PJ_REGS_X(pj_frame_from_player, MariaObjectFrameFromPlayer)
-PJ_REGS_X(pj_velocity_from_work, MariaObjectVelocityFromWork)
-PJ_REGS_X(pj_far_off_screen, MariaObjectFarOffScreen)
-PJ_REGS_X(pj_frame24_next, MariaObjectFrame24Next)
-PJ_REGS_X(pj_frame_by_player_frame, MariaObjectFrameByPlayerFrame)
-PJ_REGS_X(pj_frame25, MariaObjectFrame25)
-PJ_REGS_X(pj_claim_kind3, MariaClaimKind3Slot)
+/* The typed steps of maria_objects.c, each by X; the caller reads only what each gives back in a register. */
+#define PJ_VOID_X(name, fn) \
+    static inline void name(uint16_t ret) { pj_in(ret); fn(cpu.x); pj_out(ret); }
+PJ_VOID_X(pj_above_player, MariaObjectAbovePlayer)
+PJ_VOID_X(pj_frame_from_player, MariaObjectFrameFromPlayer)
+PJ_VOID_X(pj_velocity_from_work, MariaObjectVelocityFromWork)
+PJ_VOID_X(pj_frame24_next, MariaObjectFrame24Next)
+PJ_VOID_X(pj_frame_by_player_frame, MariaObjectFrameByPlayerFrame)
+PJ_VOID_X(pj_frame25, MariaObjectFrame25)
+PJ_VOID_X(pj_claim_kind3, MariaClaimKind3Slot)
+
+/* MariaObjectHitByChecked: C the answer. */
+static inline void pj_hit_by_checked(uint16_t ret)
+{
+    pj_in(ret);
+    abi_flag(P_C, MariaObjectHitByChecked(cpu.x));
+    pj_out(ret);
+}
+
+/* MariaObjectFarOffScreen: A 1 or 0, Z from it. */
+static inline void pj_far_off_screen(uint16_t ret)
+{
+    pj_in(ret);
+    p_lda(MariaObjectFarOffScreen(cpu.x) ? 1 : 0);
+    pj_out(ret);
+}
 
 static inline void pj_script_slot3(uint16_t ret)
 {
     pj_in(ret);
-    regs_exit(MariaStartScriptSlot3(cpu.x, cpu.a));
+    MariaStartScriptSlot3(cpu.x, cpu.a);
+    cpu.y = cpu.a;                                   /* StartSoleScriptSlot leaves Y the script */
     pj_out(ret);
 }
 

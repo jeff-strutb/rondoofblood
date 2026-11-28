@@ -97,19 +97,19 @@ void RichterObjectStopY(uint8_t slot);                              /* object/ri
 void MariaObjectStopX(uint8_t object);
 void MariaObjectStop(uint8_t object);
 void MariaObjectStopY(uint8_t object);
-Regs MariaObjectMarkOff(uint8_t object);
-Regs MariaClearObjectsBut(void);
-MExit MariaObjectPlaceByState(uint8_t object);
-Regs MariaClaimKind3Slot(uint8_t object);
-MExit MariaObjectStartAnimation(uint8_t object, uint8_t animation);
-Regs MariaObjectHitByChecked(uint8_t object);
-Regs MariaObjectAbovePlayer(uint8_t object);
-Regs MariaObjectFrameFromPlayer(uint8_t object);
-Regs MariaObjectVelocityFromWork(uint8_t object);
-Regs MariaStartScriptSlot3(uint8_t object, uint8_t script);
-Regs MariaObjectFarOffScreen(uint8_t object);
-Regs MariaObjectFrame24Next(uint8_t object);
-Regs MariaObjectFrameByPlayerFrame(uint8_t object);
-Regs MariaObjectFrame25(uint8_t object);
+void MariaObjectMarkOff(uint8_t object);
+void MariaClearObjectsBut(void);
+void MariaObjectPlaceByState(uint8_t object);
+void MariaClaimKind3Slot(uint8_t object);
+void MariaObjectStartAnimation(uint8_t object, uint8_t animation);
+bool MariaObjectHitByChecked(uint8_t object);
+void MariaObjectAbovePlayer(uint8_t object);
+void MariaObjectFrameFromPlayer(uint8_t object);
+void MariaObjectVelocityFromWork(uint8_t object);
+void MariaStartScriptSlot3(uint8_t object, uint8_t script);
+bool MariaObjectFarOffScreen(uint8_t object);
+void MariaObjectFrame24Next(uint8_t object);
+void MariaObjectFrameByPlayerFrame(uint8_t object);
+void MariaObjectFrame25(uint8_t object);
 
 #endif

@@ -258,12 +258,13 @@ void abi_MariaVecDeathLeap(void)
  * WAITS: no.
  * Entry, exit: as MariaClearObjectsBut.
  */
-Regs MariaVecClearObjectsBut(void)
+void MariaVecClearObjectsBut(void)
 {
-    return MariaClearObjectsBut();
+    MariaClearObjectsBut();
 }
 
 void abi_MariaVecClearObjectsBut(void)
 {
-    regs_exit(MariaVecClearObjectsBut());
+    MariaVecClearObjectsBut();
+    cpu.x = 0x10;                                    /* MariaClearObjectsBut leaves X $10 */
 }

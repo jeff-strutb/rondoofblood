@@ -88,19 +88,19 @@ void abi_MariaObjectStopY(void)
  * WHAT IT DOES: Clears bit 4 of an object's sprite attribute (the bit MariaObjectMarkOn sets).
  * HOW: The AND, then a branch to MariaObjectMarkOn's store.
  * WAITS: no.
- * Entry: X the object. Exit: A the new attribute, N and Z from it. X, Y, C and V kept.
+ * Entry: X the object. Exit: X and Y kept; A the new attribute, which its one caller (MariaKind15Swoop) does not read:
+ * its next step is MariaObjectAnimationTick, by X.
  */
-Regs MariaObjectMarkOff(uint8_t object)
+void MariaObjectMarkOff(uint8_t object)
 {
     uint8_t value = (uint8_t)(RD8(OBJ->sprite_attr[object]) & MARK_OFF);
 
     WR8(OBJ->sprite_attr[object], value);
-    return r_lda(regs_kept(), value);
 }
 
 void abi_MariaObjectMarkOff(void)
 {
-    regs_exit(MariaObjectMarkOff(cpu.x));
+    MariaObjectMarkOff(cpu.x);
 }
 
 /*
@@ -110,12 +110,12 @@ void abi_MariaObjectMarkOff(void)
  * time back to normal and the pad's forced presses off.
  * HOW: OBJ_KIND, and OBJ_STATE for kind $0C; ClearObject.
  * WAITS: no.
- * Entry: nothing. Exit: A the last byte read (slot 15's kind, or its state), X $10, Z and C set, N clear. Y and V
- * kept.
+ * Entry: nothing. Exit: X $10, Y kept. Its callers (the stage programs, through PlayerProgramClearObjects) read
+ * nothing it leaves: each goes on to a level start or object set-up that loads its own registers, or loads A.
  */
-Regs MariaClearObjectsBut(void)
+void MariaClearObjectsBut(void)
 {
-    uint8_t object, value = 0;
+    uint8_t object, value;
 
     for (object = OBJECT_FIRST_OTHER; object < OBJECT_END; object++) {
         value = RD8(OBJ->kind[object]);
@@ -135,12 +135,12 @@ Regs MariaClearObjectsBut(void)
     WR8(PVARS->time_slow_mode, 0);
     WR8(PVARS->forced_press, 0);
     WR8(PVARS->forced_press_b, 0);
-    return r_cmp(r_x_only(r_a_only(regs_kept(), value), OBJECT_END), OBJECT_END, OBJECT_END);
 }
 
 void abi_MariaClearObjectsBut(void)
 {
-    regs_exit(MariaClearObjectsBut());
+    MariaClearObjectsBut();
+    cpu.x = OBJECT_END;
 }
 
 /*
@@ -150,11 +150,10 @@ void abi_MariaClearObjectsBut(void)
  * MariaSlotPlaces, the pair picked by MariaSlotPlaceByState and the slot.
  * HOW: (slot - 1) * 2 plus the state's entry; the offsets to zTemp04 and zTemp06; the tail JMP to MariaObjectAtPlayer.
  * WAITS: no.
- * Entry: X the object. Exit: Y the pair's index; as MariaObjectAtPlayer. X kept.
+ * Entry: X the object. Exit: X kept. Its one caller (MariaObjectKind4) loads A next and reads nothing else.
  */
-MExit MariaObjectPlaceByState(uint8_t object)
+void MariaObjectPlaceByState(uint8_t object)
 {
-    MExit e = mx_none();
     uint8_t base = (uint8_t)((uint8_t)(object - 1) << 1);
     uint8_t state = RD8(OBJ->state[OBJECT_PLAYER]);
     uint8_t index = (uint8_t)(base + TBL8(MariaSlotPlaceByState, state));
@@ -164,14 +163,12 @@ MExit MariaObjectPlaceByState(uint8_t object)
     WR8(ZP->temp04, value);
     value = TBL8(MariaSlotPlaces, index + 1);
     WR8(ZP->temp06, value);
-    mx_regs(&e, r_y_only(regs_kept(), index));
-    mx_regs(&e, regs_of_sum(MariaObjectAtPlayer(object)));
-    return e;
+    (void)MariaObjectAtPlayer(object);
 }
 
 void abi_MariaObjectPlaceByState(void)
 {
-    mx_exit(MariaObjectPlaceByState(cpu.x));
+    MariaObjectPlaceByState(cpu.x);
 }
 
 /*
@@ -181,8 +178,9 @@ void abi_MariaObjectPlaceByState(void)
  * else slot 2 when it is empty.
  * HOW: OBJ_KIND; ClearObject, kind 3. X is kept on the stack.
  * WAITS: no.
- * Entry: X kept. Exit: A the last kind read or 3, N and Z from X; C from comparing slot 1's kind with 3 when it was
- * out, else kept. Y and V kept.
+ * Entry: X kept. Exit: X as it came (pulled back). Its callers (MariaItem7Part, MariaKind18) go on to a store and
+ * the tail JMP to ClearObject, which take X, and read nothing else. (claim_kind3_slot also gives the full register
+ * exit for Richter's copy in object/richter_objects.c, whose C still takes it.)
  */
 Regs claim_kind3_slot(uint8_t object, uint16_t clear_ret)
 {
@@ -215,14 +213,14 @@ done:
     return r_ldx(r, object);
 }
 
-Regs MariaClaimKind3Slot(uint8_t object)
+void MariaClaimKind3Slot(uint8_t object)
 {
-    return claim_kind3_slot(object, 0xC71D);
+    (void)claim_kind3_slot(object, 0xC71D);
 }
 
 void abi_MariaClaimKind3Slot(void)
 {
-    regs_exit(MariaClaimKind3Slot(cpu.x));
+    MariaClaimKind3Slot(cpu.x);
 }
 
 /*
@@ -231,24 +229,21 @@ void abi_MariaClaimKind3Slot(void)
  * WHAT IT DOES: Starts an object's animation, sprite set 1, and moves it to its next state.
  * HOW: MariaObjectSetAnimation, the store, the tail JMP to MariaObjectNextState.
  * WAITS: no.
- * Entry: A the animation, X the object. Exit: A 1, N and Z from the new state; Y and C as MariaObjectSetAnimation left
- * them. X and V kept.
+ * Entry: A the animation, X the object. Exit: X kept. Its callers read only X after it: those that JSR load A or
+ * read X next (MariaKind24's TXA); those that tail-JMP end a handler, after which MariaRunObjects reads X.
  */
-MExit MariaObjectStartAnimation(uint8_t object, uint8_t animation)
+void MariaObjectStartAnimation(uint8_t object, uint8_t animation)
 {
-    MExit e = mx_none();
-
     jsr_push(0xC7D2);
-    mx_animation(&e, MariaObjectSetAnimation(object, animation));
+    (void)MariaObjectSetAnimation(object, animation);
     jsr_pop();
     WR8(OBJ->sprite_set[object], SPRITE_SET_OBJECT);
-    mx_regs(&e, r_nz(r_a_only(regs_kept(), SPRITE_SET_OBJECT), MariaObjectNextState(object)));
-    return e;
+    (void)MariaObjectNextState(object);
 }
 
 void abi_MariaObjectStartAnimation(void)
 {
-    mx_exit(MariaObjectStartAnimation(cpu.x, cpu.a));
+    MariaObjectStartAnimation(cpu.x, cpu.a);
 }
 
 /*
@@ -260,37 +255,28 @@ void abi_MariaObjectStartAnimation(void)
  * either way.
  * HOW: The hitter's slot in Y; its columns read by Y.
  * WAITS: no.
- * Entry: X the object. Exit: Y the hitter's slot. Taken, A the hitter's health, N and Z from the new OBJ_WORK_D, C
- * set. Not, C clear, with A and N, Z from the last read or compare (A kept when the slot was below 16). X and V kept.
+ * Entry: X the object. Exit: C (the result) set when taken, clear when not; X kept. Its callers (MariaKind2Walk,
+ * MariaKind2Walk2, MariaKind2State5) branch on C and read nothing else: the next steps take X only.
  */
-Regs MariaObjectHitByChecked(uint8_t object)
+bool MariaObjectHitByChecked(uint8_t object)
 {
     uint8_t hitter = RD8(OBJ->hit_by_slot[object]);
-    Regs r = r_cmp(r_ldy(regs_kept(), hitter), hitter, HIT_SLOT_FIRST);
-    uint8_t value;
 
-    if (hitter >= HIT_SLOT_FIRST) {
-        value = RD8_IDX(COL(OBJ->hitbox_on), hitter);
-        r = r_cmp(r_lda(r, value), value, HITBOX_HITTING);
-        if (value == HITBOX_HITTING) {
-            value = RD8_IDX(COL(OBJ->health), hitter);
-            r = r_lda(r, value);
-            if (!(value & 0x80)) {
-                WR8(OBJ->hitbox_on[object], 0);
-                WR8(OBJ->hit_by_slot[object], 0);
-                r = r_nz(r, DEC8(OBJ->work_d[object]));
-                return r_c(r, true);
-            }
-        }
+    if (hitter >= HIT_SLOT_FIRST && RD8_IDX(COL(OBJ->hitbox_on), hitter) == HITBOX_HITTING
+        && !(RD8_IDX(COL(OBJ->health), hitter) & 0x80)) {
+        WR8(OBJ->hitbox_on[object], 0);
+        WR8(OBJ->hit_by_slot[object], 0);
+        (void)DEC8(OBJ->work_d[object]);
+        return true;
     }
     WR8(OBJ->hit_by_slot[object], 0);
     WR8(OBJ->work_p[object], 0);
-    return r_c(r, false);
+    return false;
 }
 
 void abi_MariaObjectHitByChecked(void)
 {
-    regs_exit(MariaObjectHitByChecked(cpu.x));
+    abi_flag(P_C, MariaObjectHitByChecked(cpu.x));
 }
 
 /*
@@ -299,36 +285,29 @@ void abi_MariaObjectHitByChecked(void)
  * WHAT IT DOES: Puts an object's Y ten rows above hers, and three more unless her frame is $42.
  * HOW: 16-bit adds of $FFF6 and $FFFD.
  * WAITS: no.
- * Entry: X the object. Exit: frame $42, A $42, Z and C set. Else A the object's Y high byte, N and Z from it, C and
- * V from the add. X and Y kept.
+ * Entry: X the object. Exit: X and Y kept. Its callers (MariaItem4ExtraFollow, MariaItem4ExtraHeld) load A next.
  */
-Regs MariaObjectAbovePlayer(uint8_t object)
+void MariaObjectAbovePlayer(uint8_t object)
 {
     uint8_t value = RD8(OBJ->y_lo[OBJECT_PLAYER]);
     Sum lo = add_bytes(value, ABOVE_PLAYER, false);
-    Sum hi;
-    uint8_t frame;
 
     WR8(OBJ->y_lo[object], lo.value);
     value = RD8(OBJ->y_hi[OBJECT_PLAYER]);
-    hi = add_bytes(value, 0xFF, lo.carry);
-    WR8(OBJ->y_hi[object], hi.value);
-    frame = RD8(OBJ->frame[OBJECT_PLAYER]);
-    if (frame == FRAME_HIGHER) {
-        return r_v(r_cmp(r_lda(regs_kept(), frame), frame, FRAME_HIGHER), hi.overflow);
+    WR8(OBJ->y_hi[object], add_bytes(value, 0xFF, lo.carry).value);
+    if (RD8(OBJ->frame[OBJECT_PLAYER]) == FRAME_HIGHER) {
+        return;
     }
     value = RD8(OBJ->y_lo[object]);
     lo = add_bytes(value, ABOVE_PLAYER_MORE, false);
     WR8(OBJ->y_lo[object], lo.value);
     value = RD8(OBJ->y_hi[OBJECT_PLAYER]);
-    hi = add_bytes(value, 0xFF, lo.carry);
-    WR8(OBJ->y_hi[object], hi.value);
-    return regs_of_sum(hi);
+    WR8(OBJ->y_hi[object], add_bytes(value, 0xFF, lo.carry).value);
 }
 
 void abi_MariaObjectAbovePlayer(void)
 {
-    regs_exit(MariaObjectAbovePlayer(cpu.x));
+    MariaObjectAbovePlayer(cpu.x);
 }
 
 /*
@@ -338,26 +317,22 @@ void abi_MariaObjectAbovePlayer(void)
  * zWaveCounter only (frame 0 on even ones).
  * HOW: A subtract and an add; bit 0 of zWaveCounter.
  * WAITS: no.
- * Entry: X the object. Exit: A bit 0 of zWaveCounter, N and Z from it; C and V from the add. X and Y kept.
+ * Entry: X the object. Exit: X and Y kept. Its callers read only X after it: MariaSequenceObjectTurn loads A next,
+ * and MariaSequenceObjectRise reaches it by a tail branch that ends the handler.
  */
-Regs MariaObjectFrameFromPlayer(uint8_t object)
+void MariaObjectFrameFromPlayer(uint8_t object)
 {
-    uint8_t value = RD8(OBJ->frame[OBJECT_PLAYER]);
-    Sum less = sub_bytes(value, FRAME_FIRST, true);
-    Sum own = add_bytes(less.value, FRAME_OWN_FIRST, false);
-    uint8_t odd;
+    uint8_t frame = (uint8_t)(RD8(OBJ->frame[OBJECT_PLAYER]) - FRAME_FIRST + FRAME_OWN_FIRST);
 
-    WR8(OBJ->frame[object], own.value);
-    odd = (uint8_t)(RD8(ZP->wave_counter) & 0x01);
-    if (odd == 0) {
+    WR8(OBJ->frame[object], frame);
+    if ((RD8(ZP->wave_counter) & 0x01) == 0) {
         WR8(OBJ->frame[object], 0);
     }
-    return r_v(r_c(r_lda(regs_kept(), odd), own.carry), own.overflow);
 }
 
 void abi_MariaObjectFrameFromPlayer(void)
 {
-    regs_exit(MariaObjectFrameFromPlayer(cpu.x));
+    MariaObjectFrameFromPlayer(cpu.x);
 }
 
 /*
@@ -367,27 +342,25 @@ void abi_MariaObjectFrameFromPlayer(void)
  * (high).
  * HOW: The speed to zTemp00-01, then SetVelocityFromAngle (through the kernel's vector at $4048).
  * WAITS: no.
- * Entry: X the object. Exit: as SetVelocityFromAngle.
+ * Entry: X the object. Exit: X kept. Its one caller (MariaItem3Rush) goes on to MariaObjectMove, which takes X only.
  */
-Regs MariaObjectVelocityFromWork(uint8_t object)
+void MariaObjectVelocityFromWork(uint8_t object)
 {
     uint8_t value = RD8(OBJ->work_e[object]);
     uint8_t angle;
-    ScaleResult r;
 
     WR8(ZP->temp00, value);
     value = RD8(OBJ->work_f[object]);
     WR8(ZP->temp01, value);
     angle = RD8(OBJ->work_d[object]);
     jsr_push(0xCFC5);
-    r = SetVelocityFromAngle(angle, object);
+    (void)SetVelocityFromAngle(angle, object);
     jsr_pop();
-    return regs_of_scale(r);
 }
 
 void abi_MariaObjectVelocityFromWork(void)
 {
-    regs_exit(MariaObjectVelocityFromWork(cpu.x));
+    MariaObjectVelocityFromWork(cpu.x);
 }
 
 /*
@@ -396,23 +369,23 @@ void abi_MariaObjectVelocityFromWork(void)
  * WHAT IT DOES: Starts a script in script slot 3 as kind 5, unless slot 3 is in use.
  * HOW: StartSoleScriptSlot (through the kernel's vector at $4042) with X 3; X kept on the stack.
  * WAITS: no.
- * Entry: A the script, X kept. Exit: A, Y and C as StartSoleScriptSlot left them, N and Z from X. V kept.
+ * Entry: A the script, X kept. Exit: X as it came (pulled back), Y the script (StartSoleScriptSlot leaves it there).
+ * Its callers load A next, and the two that call SoundCommand next (MariaKind15Fly, MariaKind15Swoop) give it that Y,
+ * which they know as the script they passed.
  */
-Regs MariaStartScriptSlot3(uint8_t object, uint8_t script)
+void MariaStartScriptSlot3(uint8_t object, uint8_t script)
 {
-    Regs r;
-
     push8(object);
     jsr_push(0xD271);
-    r = regs_of_sole_slot(StartSoleScriptSlot(script, SLOT_SCRIPT));
+    (void)StartSoleScriptSlot(script, SLOT_SCRIPT);
     jsr_pop();
-    object = pull8();
-    return r_ldx(r, object);
+    (void)pull8();
 }
 
 void abi_MariaStartScriptSlot3(void)
 {
-    regs_exit(MariaStartScriptSlot3(cpu.x, cpu.a));
+    MariaStartScriptSlot3(cpu.x, cpu.a);
+    cpu.y = cpu.a;
 }
 
 /*
@@ -423,35 +396,26 @@ void abi_MariaStartScriptSlot3(void)
  * HOW: OBJ_X_HI 0 is on the screen, $FF the screen to the left (off when X is below $D0), any other past the right
  * (off from $30 on).
  * WAITS: no.
- * Entry: X the object. Exit: A 0 or 1, N and Z from it; C from the compare when one was made. X, Y and V kept.
+ * Entry: X the object. Exit: A 1 (true) or 0, Z from it; X and Y kept. Its callers (MariaCrash1Come, MariaCrash1Cross,
+ * MariaCrash1Leave) branch on Z and read nothing else.
  */
-Regs MariaObjectFarOffScreen(uint8_t object)
+bool MariaObjectFarOffScreen(uint8_t object)
 {
-    Regs r = regs_kept();
     uint8_t high = RD8(OBJ->x_hi[object]);
-    uint8_t low;
 
-    if (high != 0) {
-        if ((uint8_t)(high + 1) == 0) {
-            low = RD8(OBJ->x_lo[object]);
-            r = r_cmp(r, low, EDGE_LEFT_X);
-            if (low < EDGE_LEFT_X) {
-                return r_lda(r, 1);
-            }
-        } else {
-            low = RD8(OBJ->x_lo[object]);
-            r = r_cmp(r, low, EDGE_RIGHT_X);
-            if (low >= EDGE_RIGHT_X) {
-                return r_lda(r, 1);
-            }
-        }
+    if (high == 0) {
+        return false;
     }
-    return r_lda(r, 0);
+    if (high == 0xFF) {
+        return RD8(OBJ->x_lo[object]) < EDGE_LEFT_X;
+    }
+    return RD8(OBJ->x_lo[object]) >= EDGE_RIGHT_X;
 }
 
 void abi_MariaObjectFarOffScreen(void)
 {
-    regs_exit(MariaObjectFarOffScreen(cpu.x));
+    cpu.a = MariaObjectFarOffScreen(cpu.x) ? 1 : 0;
+    abi_nz(cpu.a);
 }
 
 /*
@@ -460,18 +424,19 @@ void abi_MariaObjectFarOffScreen(void)
  * WHAT IT DOES: Gives an object frame $24, clears zFieldD2, and moves the object to its next state.
  * HOW: The stores, the tail JMP to MariaObjectNextState.
  * WAITS: no.
- * Entry: X the object. Exit: A $24, N and Z from the new state. X, Y, C and V kept.
+ * Entry: X the object. Exit: X and Y kept. Its one caller (MariaCrash1Come) reaches it by a tail branch that ends the
+ * handler, after which MariaRunObjects reads X only.
  */
-Regs MariaObjectFrame24Next(uint8_t object)
+void MariaObjectFrame24Next(uint8_t object)
 {
     WR8(OBJ->frame[object], FRAME_24);
     WR8(ZP->fieldd2, 0);
-    return r_nz(r_a_only(regs_kept(), FRAME_24), MariaObjectNextState(object));
+    (void)MariaObjectNextState(object);
 }
 
 void abi_MariaObjectFrame24Next(void)
 {
-    regs_exit(MariaObjectFrame24Next(cpu.x));
+    MariaObjectFrame24Next(cpu.x);
 }
 
 /*
@@ -480,21 +445,19 @@ void abi_MariaObjectFrame24Next(void)
  * WHAT IT DOES: Gives an object the frame MariaFrameByPlayerFrame pairs with hers (from frame $53).
  * HOW: Her frame less $53 indexes the table.
  * WAITS: no.
- * Entry: X the object. Exit: A the frame, N and Z from it; Y the index; C and V from the subtract. X kept.
+ * Entry: X the object. Exit: X kept. Its callers (MariaCrash1Cross, MariaCrash1Go) go on to
+ * MariaObjectMove or load A, and read nothing else.
  */
-Regs MariaObjectFrameByPlayerFrame(uint8_t object)
+void MariaObjectFrameByPlayerFrame(uint8_t object)
 {
-    uint8_t value = RD8(OBJ->frame[OBJECT_PLAYER]);
-    Sum index = sub_bytes(value, FRAME_TABLE_FIRST, true);
-    uint8_t frame = TBL8(MariaFrameByPlayerFrame, index.value);
+    uint8_t index = (uint8_t)(RD8(OBJ->frame[OBJECT_PLAYER]) - FRAME_TABLE_FIRST);
 
-    WR8(OBJ->frame[object], frame);
-    return r_v(r_c(r_lda(r_y_only(regs_kept(), index.value), frame), index.carry), index.overflow);
+    WR8(OBJ->frame[object], TBL8(MariaFrameByPlayerFrame, index));
 }
 
 void abi_MariaObjectFrameByPlayerFrame(void)
 {
-    regs_exit(MariaObjectFrameByPlayerFrame(cpu.x));
+    MariaObjectFrameByPlayerFrame(cpu.x);
 }
 
 /*
@@ -503,15 +466,14 @@ void abi_MariaObjectFrameByPlayerFrame(void)
  * WHAT IT DOES: Gives an object frame $25.
  * HOW: One store.
  * WAITS: no.
- * Entry: X the object. Exit: A $25, N and Z from it. X, Y, C and V kept.
+ * Entry: X the object. Exit: X and Y kept. Its one caller (MariaCrash1Go) loads A next.
  */
-Regs MariaObjectFrame25(uint8_t object)
+void MariaObjectFrame25(uint8_t object)
 {
     WR8(OBJ->frame[object], FRAME_25);
-    return r_lda(regs_kept(), FRAME_25);
 }
 
 void abi_MariaObjectFrame25(void)
 {
-    regs_exit(MariaObjectFrame25(cpu.x));
+    MariaObjectFrame25(cpu.x);
 }

@@ -149,7 +149,7 @@ void MariaAttackStart(void)
     p_lda(ATTACK_WORK_N);
     WR8(OBJ->work_n[object], ATTACK_WORK_N);
     p_lda(0);
-    mx_exit(MariaObjectStartAnimation(object, 0));
+    MariaObjectStartAnimation(object, 0);
 }
 
 void abi_MariaAttackStart(void)
@@ -195,7 +195,7 @@ void MariaAttackFly(void)
     p_lda(0);
     WR8(OBJ->fall_hi[object], 0);
     p_lda(1);
-    mx_exit(MariaObjectStartAnimation(object, 1));
+    MariaObjectStartAnimation(object, 1);
 }
 
 void abi_MariaAttackFly(void)
@@ -245,7 +245,7 @@ void MariaAttackFall(void)
     p_lda(angle);
     WR8(OBJ->work_d[object], angle);
     p_lda(2);
-    mx_exit(MariaObjectStartAnimation(object, 2));
+    MariaObjectStartAnimation(object, 2);
 }
 
 void abi_MariaAttackFall(void)

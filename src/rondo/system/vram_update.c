@@ -564,14 +564,10 @@ enum {
     LIST_BANK_REPLACEMENT = 0x31, STREAM_FORM_WORDS = 0x80
 };
 
-typedef enum {
-    VRAM_COMMAND_NEXT,          /* 00C5:201 */
-    VRAM_COMMAND_FETCH,         /* 00C5:1CD */
-    VRAM_COMMAND_REPEAT,        /* 00C5:20E */
-    VRAM_COMMAND_PAIRS,         /* 00C5:22B, inside 20E */
-    VRAM_COMMAND_ADDRESS_ADD,   /* 00C5:247, inside 20E */
-    VRAM_COMMAND_ADDRESS        /* 00C5:266, inside 20E */
-} VramCommand;
+static void vram_exit_shim(VramExit out);
+
+/* The loaded 00C5 build of the list loop. */
+static const VramBuild VRAM_LOADED = { 0x8198, 0x819B, 0x81B8, 0x81BF, 0x81CA, 0, true, true };
 
 /* A word write to the VDC's data port: low half, then high half. */
 static void put_word(uint8_t low, uint8_t high)
@@ -585,7 +581,8 @@ static void put_word(uint8_t low, uint8_t high)
  * Y the stream's index and A, as the entry at 20E and 22B has it, the command byte. A stream ends at $FF with
  * A $FF, C and Z set; the registers and V are the last step's.
  */
-static VramExit vram_commands(VramCommand first, uint8_t a, uint8_t y, bool carry, bool overflow)
+static VramExit vram_commands(const VramBuild *build, VramCommand first, uint8_t a, uint8_t y, bool carry,
+                              bool overflow)
 {
     VramCommand state = first;
     VramExit out = { 0 };
@@ -676,7 +673,7 @@ static VramExit vram_commands(VramCommand first, uint8_t a, uint8_t y, bool carr
             break;
         case VRAM_COMMAND_ADDRESS_ADD:
             y++;
-            jsr_push(0x824B);
+            jsr_push((uint16_t)(0x824B + build->moved));
             SelectVramWriteAddress();
             jsr_pop();
             value = RD8_PTR_Y(ZP->temp12, y);
@@ -695,14 +692,14 @@ static VramExit vram_commands(VramCommand first, uint8_t a, uint8_t y, bool carr
                 value = (uint8_t)(value & 0x0F);
             }
             WR8(VDC->data_hi, value);
-            jsr_push(0x8263);
+            jsr_push((uint16_t)(0x8263 + build->moved));
             SelectVramData();
             jsr_pop();
             state = VRAM_COMMAND_NEXT;
             break;
         case VRAM_COMMAND_ADDRESS:
             y++;
-            jsr_push(0x826A);
+            jsr_push((uint16_t)(0x826A + build->moved));
             SelectVramWriteAddress();
             jsr_pop();
             value = RD8_PTR_Y(ZP->temp12, y);
@@ -712,7 +709,7 @@ static VramExit vram_commands(VramCommand first, uint8_t a, uint8_t y, bool carr
             value = RD8_PTR_Y(ZP->temp12, y);
             wr8(ZpAddressHigh, value);
             WR8(VDC->data_hi, value);
-            jsr_push(0x827C);
+            jsr_push((uint16_t)(0x827C + build->moved));
             SelectVramData();
             jsr_pop();
             state = VRAM_COMMAND_NEXT;
@@ -725,7 +722,7 @@ static VramExit vram_commands(VramCommand first, uint8_t a, uint8_t y, bool carr
  * The list loop: entries of a list read through the pointer in zp $14, each naming a tile bank (mapped
  * from the base bank), a VRAM address, a source and a form, until the list's $FF.
  */
-static VramExit vram_list(uint8_t a, uint8_t x, uint8_t y, bool carry, bool overflow)
+static VramExit vram_list_build(const VramBuild *build, uint8_t a, uint8_t x, uint8_t y, bool carry, bool overflow)
 {
     VramExit out = { 0 };
     VramExit stream;
@@ -743,14 +740,14 @@ static VramExit vram_list(uint8_t a, uint8_t x, uint8_t y, bool carry, bool over
             return out;
         }
         carry = true;
-        if (a == 0) {
+        if (build->replace_bank0 && a == 0) {
             value = RD8(ZP->idle_flag);
             if (value & 1) {
                 a = LIST_BANK_REPLACEMENT;
             }
         }
         carry = a >= LIST_BANK_FIRST;
-        if (a >= LIST_BANK_FIRST) {
+        if (build->shift_banks && a >= LIST_BANK_FIRST) {
             carry = a >= LIST_BANK_LAST;
             if (a < LIST_BANK_LAST) {
                 value = RD8(ZP->idle_flag);
@@ -774,10 +771,10 @@ static VramExit vram_list(uint8_t a, uint8_t x, uint8_t y, bool carry, bool over
         flags = rd8_zp_y(ZpListLow, y);
         WR8(ZP->temp11, flags);
         y++;
-        jsr_push(0x8198);
+        jsr_push(build->clear_ret);
         ClearVdcControlHigh();
         jsr_pop();
-        jsr_push(0x819B);
+        jsr_push(build->write_ret);
         SelectVramWriteAddress();
         jsr_pop();
         value = rd8_zp_y(ZpListLow, y);
@@ -794,7 +791,7 @@ static VramExit vram_list(uint8_t a, uint8_t x, uint8_t y, bool carry, bool over
         value = rd8_zp_y(ZpListLow, y);
         wr8(ZpStreamHigh, value);
         y++;
-        jsr_push(0x81B8);
+        jsr_push(build->data_ret);
         SelectVramData();
         jsr_pop();
         flags = RD8(ZP->temp11);
@@ -804,7 +801,7 @@ static VramExit vram_list(uint8_t a, uint8_t x, uint8_t y, bool carry, bool over
             y++;
             x = a;
             push8(y);
-            jsr_push(0x81CA);
+            jsr_push(build->copy_ret);
             sum = CopyWordsToVdc(x);
             jsr_pop();
             x = 0;
@@ -814,8 +811,8 @@ static VramExit vram_list(uint8_t a, uint8_t x, uint8_t y, bool carry, bool over
             y = pull8();
         } else {
             push8(y);
-            jsr_push(0x81BF);
-            stream = vram_commands(VRAM_COMMAND_FETCH, a, y, carry, overflow);
+            jsr_push(build->commands_ret);
+            stream = vram_commands(build, VRAM_COMMAND_FETCH, a, y, carry, overflow);
             jsr_pop();
             a = stream.a;
             carry = stream.carry;
@@ -824,6 +821,59 @@ static VramExit vram_list(uint8_t a, uint8_t x, uint8_t y, bool carry, bool over
             y = saved_y;
         }
     }
+}
+
+static VramExit vram_list(uint8_t a, uint8_t x, uint8_t y, bool carry, bool overflow)
+{
+    return vram_list_build(&VRAM_LOADED, a, x, y, carry, overflow);
+}
+
+/* The list loop and the command loop of a build of the interpreter other than the loaded one. */
+VramExit VramListRunAt(const VramBuild *build, uint8_t x, uint8_t y, bool carry, bool overflow)
+{
+    return vram_list_build(build, 0, x, y, carry, overflow);
+}
+
+VramExit VramCommandsAt(const VramBuild *build, VramCommand first, uint8_t a, uint8_t y, bool carry, bool overflow)
+{
+    return vram_commands(build, first, a, y, carry, overflow);
+}
+
+/* A list number below $80 in a build: its pointer through the table at $9802, then the list loop from its start. */
+VramExit VramListFromIndexAt(const VramBuild *build, uint8_t a, uint8_t x, bool overflow)
+{
+    uint8_t y = (uint8_t)(a << 1);
+    bool carry = (a & 0x80) != 0;
+    uint8_t value = rd8(ListTableWord);
+
+    wr8(ZpTablePointer, value);
+    value = rd8(ListTableWord + 1);
+    wr8(ZpTablePointer + 1, value);
+    value = rd8_zp_y(ZpTablePointer, y);
+    wr8(ZpListLow, value);
+    y++;
+    value = rd8_zp_y(ZpTablePointer, y);
+    wr8(ZpListHigh, value);
+    return vram_list_build(build, value, x, 0, carry, overflow);
+}
+
+/* A list number of $80 or more in a build: its own table, whose pointer the list loop runs from. */
+VramExit VramListFromOwnAt(const VramBuild *build, uint16_t table, uint8_t a, uint8_t x, bool overflow)
+{
+    uint8_t y = (uint8_t)(a << 1);
+    bool carry = (a & 0x80) != 0;
+    uint8_t value = rd8((uint16_t)(table + y));
+
+    wr8(ZpListLow, value);
+    value = rd8((uint16_t)(table + 1 + y));
+    wr8(ZpListHigh, value);
+    return vram_list_build(build, value, x, 0, carry, overflow);
+}
+
+/* What a list or stream leaves, set on the registers. */
+void VramExitShim(VramExit out)
+{
+    vram_exit_shim(out);
 }
 
 static void vram_exit_shim(VramExit out)
@@ -1454,7 +1504,7 @@ void abi_VramListRun(void)
  */
 VramExit VramCommandsFetch(bool carry, bool overflow)
 {
-    return vram_commands(VRAM_COMMAND_FETCH, 0, 0, carry, overflow);
+    return vram_commands(&VRAM_LOADED, VRAM_COMMAND_FETCH, 0, 0, carry, overflow);
 }
 
 static VramExit commands_exit_shim(VramExit out)
@@ -1478,7 +1528,7 @@ void abi_VramCommandsFetch(void)
  */
 VramExit VramCommandsNext(uint8_t y, bool carry, bool overflow)
 {
-    return vram_commands(VRAM_COMMAND_NEXT, 0, y, carry, overflow);
+    return vram_commands(&VRAM_LOADED, VRAM_COMMAND_NEXT, 0, y, carry, overflow);
 }
 
 void abi_VramCommandsNext(void)
@@ -1498,7 +1548,7 @@ void abi_VramCommandsNext(void)
  */
 VramExit VramCommandsRepeat(uint8_t a, uint8_t y, bool carry, bool overflow)
 {
-    return vram_commands(VRAM_COMMAND_REPEAT, a, y, carry, overflow);
+    return vram_commands(&VRAM_LOADED, VRAM_COMMAND_REPEAT, a, y, carry, overflow);
 }
 
 void abi_VramCommandsRepeat(void)
@@ -1517,7 +1567,7 @@ void abi_VramCommandsRepeat(void)
  */
 VramExit VramCommandsPairs(uint8_t y, bool carry, bool overflow)
 {
-    return vram_commands(VRAM_COMMAND_PAIRS, 0, y, carry, overflow);
+    return vram_commands(&VRAM_LOADED, VRAM_COMMAND_PAIRS, 0, y, carry, overflow);
 }
 
 void abi_VramCommandsPairs(void)
@@ -1536,7 +1586,7 @@ void abi_VramCommandsPairs(void)
  */
 VramExit VramCommandsAddressAdd(uint8_t y, bool carry, bool overflow)
 {
-    return vram_commands(VRAM_COMMAND_ADDRESS_ADD, 0, y, carry, overflow);
+    return vram_commands(&VRAM_LOADED, VRAM_COMMAND_ADDRESS_ADD, 0, y, carry, overflow);
 }
 
 void abi_VramCommandsAddressAdd(void)
@@ -1556,7 +1606,7 @@ void abi_VramCommandsAddressAdd(void)
  */
 VramExit VramCommandsAddress(uint8_t y, bool carry, bool overflow)
 {
-    return vram_commands(VRAM_COMMAND_ADDRESS, 0, y, carry, overflow);
+    return vram_commands(&VRAM_LOADED, VRAM_COMMAND_ADDRESS, 0, y, carry, overflow);
 }
 
 void abi_VramCommandsAddress(void)

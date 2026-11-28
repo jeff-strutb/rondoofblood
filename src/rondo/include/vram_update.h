@@ -53,6 +53,29 @@ typedef struct {
     bool left; /* the call went on into original code: the registers are as that code left them */
 } VramExit;
 
+/* A build of the VRAM list interpreter: the return addresses of its list loop's calls, how far its command loop lies
+ * from 00C5's, and whether it replaces bank 0 and shifts the banks $28 to $2F. */
+typedef struct {
+    uint16_t clear_ret, write_ret, data_ret, commands_ret, copy_ret;
+    uint16_t moved;
+    bool replace_bank0, shift_banks;
+} VramBuild;
+
+typedef enum {
+    VRAM_COMMAND_NEXT,          /* 00C5:201 */
+    VRAM_COMMAND_FETCH,         /* 00C5:1CD */
+    VRAM_COMMAND_REPEAT,        /* 00C5:20E */
+    VRAM_COMMAND_PAIRS,         /* 00C5:22B, inside 20E */
+    VRAM_COMMAND_ADDRESS_ADD,   /* 00C5:247, inside 20E */
+    VRAM_COMMAND_ADDRESS        /* 00C5:266, inside 20E */
+} VramCommand;
+
+VramExit VramListRunAt(const VramBuild *build, uint8_t x, uint8_t y, bool carry, bool overflow);
+VramExit VramCommandsAt(const VramBuild *build, VramCommand first, uint8_t a, uint8_t y, bool carry, bool overflow);
+VramExit VramListFromIndexAt(const VramBuild *build, uint8_t a, uint8_t x, bool overflow);
+VramExit VramListFromOwnAt(const VramBuild *build, uint16_t table, uint8_t a, uint8_t x, bool overflow);
+void VramExitShim(VramExit out);
+
 VramExit VramListFromTableA(uint8_t a, uint8_t x, bool overflow);
 void abi_VramListFromTableA(void);
 VramExit VramListFromTableB(uint8_t a, uint8_t x, bool overflow);

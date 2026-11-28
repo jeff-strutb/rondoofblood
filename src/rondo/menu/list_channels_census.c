@@ -230,9 +230,12 @@ static ChannelExit run_copies(uint16_t table, uint8_t slot, uint8_t y, bool c, b
     }
 }
 
+/* The VRAM list entry a program's runner calls. */
+typedef VramExit (*VramFromIndex)(uint8_t a, uint8_t x, bool negative, bool carry, bool overflow);
+
 /* Kind 1: while the hold lasts it counts down; else the next VRAM list of the channel's list (through the overlay's
  * table of lists at $9800), the hold set from it; the end frees the channel, and $FE starts it again. */
-static ChannelExit run_lists(uint8_t slot, uint8_t y_in, bool c, bool v, bool *again)
+static ChannelExit run_lists(VramFromIndex from_index, uint8_t slot, uint8_t y_in, bool c, bool v, bool *again)
 {
     ChannelExit exit;
     uint8_t value, y;
@@ -272,18 +275,18 @@ static ChannelExit run_lists(uint8_t slot, uint8_t y_in, bool c, bool v, bool *a
     y++;
     value = RD8_PTR_Y(ZP->temp00, y);
     (void)c;
-    return from_vram(VramListFromIndex(value, slot, (value & 0x80) != 0, false, v), slot);
+    return from_vram(from_index(value, slot, (value & 0x80) != 0, false, v), slot);
 }
 
 /* Any other kind: the channel's VRAM list, then the channel freed. */
-static ChannelExit run_once(uint8_t slot, bool c, bool v)
+static ChannelExit run_once(VramFromIndex from_index, uint8_t slot, bool c, bool v)
 {
     ChannelExit exit;
     uint8_t list = RD8(LCH->list[slot]);
 
     push8(slot);
     jsr_push(0x8026);
-    exit = from_vram(VramListFromIndex(list, slot, (list & 0x80) != 0, c, v), slot);
+    exit = from_vram(from_index(list, slot, (list & 0x80) != 0, c, v), slot);
     jsr_pop();
     slot = pull8();
     free_channel(slot);
@@ -301,7 +304,7 @@ static ChannelExit run_list_channel(uint16_t table, uint8_t kind, uint8_t slot, 
 
     for (;;) {
         if (kind == KIND_LIST) {
-            exit = run_lists(slot, y, c, v, &again);
+            exit = run_lists(VramListFromIndex, slot, y, c, v, &again);
             if (!again) {
                 if (!exit.c_set) {
                     exit.c = c;
@@ -317,7 +320,7 @@ static ChannelExit run_list_channel(uint16_t table, uint8_t kind, uint8_t slot, 
             exit = run_copies(table, slot, y, c, v);
             return exit;
         }
-        return run_once(slot, c, v);
+        return run_once(VramListFromIndex, slot, c, v);
     }
 }
 
@@ -576,4 +579,666 @@ ChannelExit RunListChannel1CF1(uint8_t kind, uint8_t slot, uint8_t y, bool c, bo
 void abi_RunListChannel1CF1(void)
 {
     channel_exit_shim(abi_run_list_channel(0x9049));
+}
+
+/*
+ * The list programs nothing loads at 14E1, 1531 and 1551 (system/vram_update.c has the interpreter). Their kind 3 has
+ * no plain copy: a hold, the shifted copy, and anything else starts the list again; 14E1 and 1551 free the channel
+ * for an op of $80 or more, 1531 does not.
+ */
+static const VramBuild VRAM_1531 = { 0x814E, 0x8151, 0x816E, 0x8175, 0x8180, (uint16_t)-0x4A, false, false };
+static const VramBuild VRAM_14E1 = { 0x8159, 0x815C, 0x8179, 0x8180, 0x818B, (uint16_t)-0x3F, true, false };
+
+
+/*
+ * @routine 1531:10F VramListFromTable1531
+ * @run 6C:810F
+ * WHAT IT DOES: Runs the VRAM list whose number is in A, for a number of $80 or more, in the list program at sector
+ * 1531: its own table gives the pointer.
+ * HOW: VramListFromOwnAt with this program's table and build.
+ * WAITS: no.
+ * Entry: A the list number. Exit: as VramListRun.
+ * Nothing the game does loads this program, so nothing is known to reach it.
+ */
+VramExit VramListFromTable1531(uint8_t a, uint8_t x, bool overflow)
+{
+    return VramListFromOwnAt(&VRAM_1531, 0x8EDC, a, x, overflow);
+}
+
+void abi_VramListFromTable1531(void)
+{
+    VramExitShim(VramListFromTable1531(cpu.a, cpu.x, (cpu.p & P_V) != 0));
+}
+
+/*
+ * @routine 1531:11E VramListFromIndex1531
+ * @run 6C:811E
+ * WHAT IT DOES: Runs the VRAM list whose number is in A, in the list program at sector 1531.
+ * HOW: A number of $80 or more branches to the program's own table; else the pointer from the table at $9802, and on
+ * into the list loop.
+ * WAITS: no.
+ * Entry: A the list number, N from the load of it. Exit: as VramListRun.
+ * Nothing the game does loads this program, so nothing is known to reach it.
+ */
+VramExit VramListFromIndex1531(uint8_t a, uint8_t x, bool overflow)
+{
+    if (a & 0x80) {
+        return VramListFromTable1531(a, x, overflow);
+    }
+    return VramListFromIndexAt(&VRAM_1531, a, x, overflow);
+}
+
+void abi_VramListFromIndex1531(void)
+{
+    VramExitShim(VramListFromIndex1531(cpu.a, cpu.x, (cpu.p & P_V) != 0));
+}
+
+/*
+ * @routine 1531:136 VramListRun1531
+ * @run 6C:8136
+ * WHAT IT DOES: Runs the VRAM list at zp $14, Y its place, in the list program at sector 1531: each entry maps its
+ * tile bank, sets the VRAM write address, and copies words or runs a stream of commands, until $FF. The bank byte is
+ * taken as it is.
+ * HOW: The list loop with this build's calls and bank rules.
+ * WAITS: no.
+ * Entry: zp $14 the list, Y the place. Exit: A $FF, C and Z set, N clear; X, Y and V as the last entry leaves them.
+ * Nothing the game does loads this program, so nothing is known to reach it.
+ */
+VramExit VramListRun1531(uint8_t x, uint8_t y, bool carry, bool overflow)
+{
+    return VramListRunAt(&VRAM_1531, x, y, carry, overflow);
+}
+
+void abi_VramListRun1531(void)
+{
+    VramExitShim(VramListRun1531(cpu.x, cpu.y, (cpu.p & P_C) != 0, (cpu.p & P_V) != 0));
+}
+
+/*
+ * @routine 1531:183 VramCommandsFetch1531
+ * @run 6C:8183
+ * WHAT IT DOES: As VramCommandsFetch (00C5:1CD), moved to this address in the list program at sector 1531.
+ * HOW: The command loop, its calls pushing this build's return addresses.
+ * WAITS: no.
+ * Entry, exit: as VramCommandsFetch.
+ * Nothing the game does loads this program, so nothing is known to reach it.
+ */
+VramExit VramCommandsFetch1531(bool carry, bool overflow)
+{
+    return VramCommandsAt(&VRAM_1531, VRAM_COMMAND_FETCH, 0, 0, carry, overflow);
+}
+
+void abi_VramCommandsFetch1531(void)
+{
+    VramExit out = VramCommandsFetch1531((cpu.p & P_C) != 0, (cpu.p & P_V) != 0);
+
+    out.x = cpu.x;
+    VramExitShim(out);
+}
+
+/*
+ * @routine 1531:1B7 VramCommandsNext1531
+ * @run 6C:81B7
+ * WHAT IT DOES: As VramCommandsNext (00C5:201), moved to this address in the list program at sector 1531.
+ * HOW: The command loop, its calls pushing this build's return addresses.
+ * WAITS: no.
+ * Entry, exit: as VramCommandsNext.
+ * Nothing the game does loads this program, so nothing is known to reach it.
+ */
+VramExit VramCommandsNext1531(uint8_t y, bool carry, bool overflow)
+{
+    return VramCommandsAt(&VRAM_1531, VRAM_COMMAND_NEXT, 0, y, carry, overflow);
+}
+
+void abi_VramCommandsNext1531(void)
+{
+    VramExit out = VramCommandsNext1531(cpu.y, (cpu.p & P_C) != 0, (cpu.p & P_V) != 0);
+
+    out.x = cpu.x;
+    VramExitShim(out);
+}
+
+/*
+ * @routine 1531:1C4 VramCommandsRepeat1531
+ * @run 6C:81C4
+ * WHAT IT DOES: As VramCommandsRepeat (00C5:20E), moved to this address in the list program at sector 1531.
+ * HOW: The command loop, its calls pushing this build's return addresses.
+ * WAITS: no.
+ * Entry, exit: as VramCommandsRepeat.
+ * Nothing the game does loads this program, so nothing is known to reach it.
+ */
+VramExit VramCommandsRepeat1531(uint8_t a, uint8_t y, bool carry, bool overflow)
+{
+    return VramCommandsAt(&VRAM_1531, VRAM_COMMAND_REPEAT, a, y, carry, overflow);
+}
+
+void abi_VramCommandsRepeat1531(void)
+{
+    VramExit out = VramCommandsRepeat1531(cpu.a, cpu.y, (cpu.p & P_C) != 0, (cpu.p & P_V) != 0);
+
+    out.x = cpu.x;
+    VramExitShim(out);
+}
+
+/*
+ * @routine 1531:1E1 VramCommandsPairs1531
+ * @run 6C:81E1
+ * WHAT IT DOES: As VramCommandsPairs (00C5:22B), moved to this address in the list program at sector 1531.
+ * HOW: The command loop, its calls pushing this build's return addresses.
+ * WAITS: no.
+ * Entry, exit: as VramCommandsPairs.
+ * Nothing the game does loads this program, so nothing is known to reach it.
+ */
+VramExit VramCommandsPairs1531(uint8_t y, bool carry, bool overflow)
+{
+    return VramCommandsAt(&VRAM_1531, VRAM_COMMAND_PAIRS, 0, y, carry, overflow);
+}
+
+void abi_VramCommandsPairs1531(void)
+{
+    VramExit out = VramCommandsPairs1531(cpu.y, (cpu.p & P_C) != 0, (cpu.p & P_V) != 0);
+
+    out.x = cpu.x;
+    VramExitShim(out);
+}
+
+/*
+ * @routine 1531:1FD VramCommandsAddressAdd1531
+ * @run 6C:81FD
+ * WHAT IT DOES: As VramCommandsAddressAdd (00C5:247), moved to this address in the list program at sector 1531.
+ * HOW: The command loop, its calls pushing this build's return addresses.
+ * WAITS: no.
+ * Entry, exit: as VramCommandsAddressAdd.
+ * Nothing the game does loads this program, so nothing is known to reach it.
+ */
+VramExit VramCommandsAddressAdd1531(uint8_t y, bool carry, bool overflow)
+{
+    return VramCommandsAt(&VRAM_1531, VRAM_COMMAND_ADDRESS_ADD, 0, y, carry, overflow);
+}
+
+void abi_VramCommandsAddressAdd1531(void)
+{
+    VramExit out = VramCommandsAddressAdd1531(cpu.y, (cpu.p & P_C) != 0, (cpu.p & P_V) != 0);
+
+    out.x = cpu.x;
+    VramExitShim(out);
+}
+
+/*
+ * @routine 1531:21C VramCommandsAddress1531
+ * @run 6C:821C
+ * WHAT IT DOES: As VramCommandsAddress (00C5:266), moved to this address in the list program at sector 1531.
+ * HOW: The command loop, its calls pushing this build's return addresses.
+ * WAITS: no.
+ * Entry, exit: as VramCommandsAddress.
+ * Nothing the game does loads this program, so nothing is known to reach it.
+ */
+VramExit VramCommandsAddress1531(uint8_t y, bool carry, bool overflow)
+{
+    return VramCommandsAt(&VRAM_1531, VRAM_COMMAND_ADDRESS, 0, y, carry, overflow);
+}
+
+void abi_VramCommandsAddress1531(void)
+{
+    VramExit out = VramCommandsAddress1531(cpu.y, (cpu.p & P_C) != 0, (cpu.p & P_V) != 0);
+
+    out.x = cpu.x;
+    VramExitShim(out);
+}
+
+/*
+ * @routine 14E1:111 VramListFromTable14E1
+ * @run 6C:8111
+ * WHAT IT DOES: Runs the VRAM list whose number is in A, for a number of $80 or more, in the list program at sector
+ * 14E1: its own table gives the pointer.
+ * HOW: VramListFromOwnAt with this program's table and build.
+ * WAITS: no.
+ * Entry: A the list number. Exit: as VramListRun.
+ * Nothing the game does loads this program, so nothing is known to reach it.
+ */
+VramExit VramListFromTable14E1(uint8_t a, uint8_t x, bool overflow)
+{
+    return VramListFromOwnAt(&VRAM_14E1, 0x8F98, a, x, overflow);
+}
+
+void abi_VramListFromTable14E1(void)
+{
+    VramExitShim(VramListFromTable14E1(cpu.a, cpu.x, (cpu.p & P_V) != 0));
+}
+
+/*
+ * @routine 14E1:120 VramListFromIndex14E1
+ * @run 6C:8120
+ * WHAT IT DOES: Runs the VRAM list whose number is in A, in the list program at sector 14E1.
+ * HOW: A number of $80 or more branches to the program's own table; else the pointer from the table at $9802, and on
+ * into the list loop.
+ * WAITS: no.
+ * Entry: A the list number, N from the load of it. Exit: as VramListRun.
+ * Nothing the game does loads this program, so nothing is known to reach it.
+ */
+VramExit VramListFromIndex14E1(uint8_t a, uint8_t x, bool overflow)
+{
+    if (a & 0x80) {                            /* BMI $8111: 1551 holds these bytes with its own table there */
+        if (resident_at(0x8111) == DISC(0x1551, 0x111)) {
+            return VramListFromTable1551(a, x, overflow);
+        }
+        return VramListFromTable14E1(a, x, overflow);
+    }
+    return VramListFromIndexAt(&VRAM_14E1, a, x, overflow);
+}
+
+void abi_VramListFromIndex14E1(void)
+{
+    VramExitShim(VramListFromIndex14E1(cpu.a, cpu.x, (cpu.p & P_V) != 0));
+}
+
+/*
+ * @routine 14E1:138 VramListRun14E1
+ * @run 6C:8138
+ * WHAT IT DOES: Runs the VRAM list at zp $14, Y its place, in the list program at sector 14E1: each entry maps its
+ * tile bank, sets the VRAM write address, and copies words or runs a stream of commands, until $FF. A bank of 0
+ * becomes $31 when bit 0 of zIdleFlag is set.
+ * HOW: The list loop with this build's calls and bank rules.
+ * WAITS: no.
+ * Entry: zp $14 the list, Y the place. Exit: A $FF, C and Z set, N clear; X, Y and V as the last entry leaves them.
+ * Nothing the game does loads this program, so nothing is known to reach it.
+ */
+VramExit VramListRun14E1(uint8_t x, uint8_t y, bool carry, bool overflow)
+{
+    return VramListRunAt(&VRAM_14E1, x, y, carry, overflow);
+}
+
+void abi_VramListRun14E1(void)
+{
+    VramExitShim(VramListRun14E1(cpu.x, cpu.y, (cpu.p & P_C) != 0, (cpu.p & P_V) != 0));
+}
+
+/*
+ * @routine 14E1:18E VramCommandsFetch14E1
+ * @run 6C:818E
+ * WHAT IT DOES: As VramCommandsFetch (00C5:1CD), moved to this address in the list program at sector 14E1.
+ * HOW: The command loop, its calls pushing this build's return addresses.
+ * WAITS: no.
+ * Entry, exit: as VramCommandsFetch.
+ * Nothing the game does loads this program, so nothing is known to reach it.
+ */
+VramExit VramCommandsFetch14E1(bool carry, bool overflow)
+{
+    return VramCommandsAt(&VRAM_14E1, VRAM_COMMAND_FETCH, 0, 0, carry, overflow);
+}
+
+void abi_VramCommandsFetch14E1(void)
+{
+    VramExit out = VramCommandsFetch14E1((cpu.p & P_C) != 0, (cpu.p & P_V) != 0);
+
+    out.x = cpu.x;
+    VramExitShim(out);
+}
+
+/*
+ * @routine 14E1:1C2 VramCommandsNext14E1
+ * @run 6C:81C2
+ * WHAT IT DOES: As VramCommandsNext (00C5:201), moved to this address in the list program at sector 14E1.
+ * HOW: The command loop, its calls pushing this build's return addresses.
+ * WAITS: no.
+ * Entry, exit: as VramCommandsNext.
+ * Nothing the game does loads this program, so nothing is known to reach it.
+ */
+VramExit VramCommandsNext14E1(uint8_t y, bool carry, bool overflow)
+{
+    return VramCommandsAt(&VRAM_14E1, VRAM_COMMAND_NEXT, 0, y, carry, overflow);
+}
+
+void abi_VramCommandsNext14E1(void)
+{
+    VramExit out = VramCommandsNext14E1(cpu.y, (cpu.p & P_C) != 0, (cpu.p & P_V) != 0);
+
+    out.x = cpu.x;
+    VramExitShim(out);
+}
+
+/*
+ * @routine 14E1:1CF VramCommandsRepeat14E1
+ * @run 6C:81CF
+ * WHAT IT DOES: As VramCommandsRepeat (00C5:20E), moved to this address in the list program at sector 14E1.
+ * HOW: The command loop, its calls pushing this build's return addresses.
+ * WAITS: no.
+ * Entry, exit: as VramCommandsRepeat.
+ * Nothing the game does loads this program, so nothing is known to reach it.
+ */
+VramExit VramCommandsRepeat14E1(uint8_t a, uint8_t y, bool carry, bool overflow)
+{
+    return VramCommandsAt(&VRAM_14E1, VRAM_COMMAND_REPEAT, a, y, carry, overflow);
+}
+
+void abi_VramCommandsRepeat14E1(void)
+{
+    VramExit out = VramCommandsRepeat14E1(cpu.a, cpu.y, (cpu.p & P_C) != 0, (cpu.p & P_V) != 0);
+
+    out.x = cpu.x;
+    VramExitShim(out);
+}
+
+/*
+ * @routine 14E1:1EC VramCommandsPairs14E1
+ * @run 6C:81EC
+ * WHAT IT DOES: As VramCommandsPairs (00C5:22B), moved to this address in the list program at sector 14E1.
+ * HOW: The command loop, its calls pushing this build's return addresses.
+ * WAITS: no.
+ * Entry, exit: as VramCommandsPairs.
+ * Nothing the game does loads this program, so nothing is known to reach it.
+ */
+VramExit VramCommandsPairs14E1(uint8_t y, bool carry, bool overflow)
+{
+    return VramCommandsAt(&VRAM_14E1, VRAM_COMMAND_PAIRS, 0, y, carry, overflow);
+}
+
+void abi_VramCommandsPairs14E1(void)
+{
+    VramExit out = VramCommandsPairs14E1(cpu.y, (cpu.p & P_C) != 0, (cpu.p & P_V) != 0);
+
+    out.x = cpu.x;
+    VramExitShim(out);
+}
+
+/*
+ * @routine 14E1:208 VramCommandsAddressAdd14E1
+ * @run 6C:8208
+ * WHAT IT DOES: As VramCommandsAddressAdd (00C5:247), moved to this address in the list program at sector 14E1.
+ * HOW: The command loop, its calls pushing this build's return addresses.
+ * WAITS: no.
+ * Entry, exit: as VramCommandsAddressAdd.
+ * Nothing the game does loads this program, so nothing is known to reach it.
+ */
+VramExit VramCommandsAddressAdd14E1(uint8_t y, bool carry, bool overflow)
+{
+    return VramCommandsAt(&VRAM_14E1, VRAM_COMMAND_ADDRESS_ADD, 0, y, carry, overflow);
+}
+
+void abi_VramCommandsAddressAdd14E1(void)
+{
+    VramExit out = VramCommandsAddressAdd14E1(cpu.y, (cpu.p & P_C) != 0, (cpu.p & P_V) != 0);
+
+    out.x = cpu.x;
+    VramExitShim(out);
+}
+
+/*
+ * @routine 14E1:227 VramCommandsAddress14E1
+ * @run 6C:8227
+ * WHAT IT DOES: As VramCommandsAddress (00C5:266), moved to this address in the list program at sector 14E1.
+ * HOW: The command loop, its calls pushing this build's return addresses.
+ * WAITS: no.
+ * Entry, exit: as VramCommandsAddress.
+ * Nothing the game does loads this program, so nothing is known to reach it.
+ */
+VramExit VramCommandsAddress14E1(uint8_t y, bool carry, bool overflow)
+{
+    return VramCommandsAt(&VRAM_14E1, VRAM_COMMAND_ADDRESS, 0, y, carry, overflow);
+}
+
+void abi_VramCommandsAddress14E1(void)
+{
+    VramExit out = VramCommandsAddress14E1(cpu.y, (cpu.p & P_C) != 0, (cpu.p & P_V) != 0);
+
+    out.x = cpu.x;
+    VramExitShim(out);
+}
+
+/*
+ * @routine 1551:111 VramListFromTable1551
+ * @run 6C:8111
+ * WHAT IT DOES: As VramListFromTable14E1 with the table at $91A9, in the list program at sector 1551.
+ * HOW: VramListFromOwnAt; the build is 14E1's, whose bytes the loop is.
+ * WAITS: no.
+ * Entry: A the list number. Exit: as VramListRun.
+ * Nothing the game does loads this program, so nothing is known to reach it.
+ */
+VramExit VramListFromTable1551(uint8_t a, uint8_t x, bool overflow)
+{
+    return VramListFromOwnAt(&VRAM_14E1, 0x91A9, a, x, overflow);
+}
+
+void abi_VramListFromTable1551(void)
+{
+    VramExitShim(VramListFromTable1551(cpu.a, cpu.x, (cpu.p & P_V) != 0));
+}
+
+typedef struct {
+    uint16_t copy_table;
+    uint16_t clear_ret, read_ret, write_ret, data_ret, add_ret;
+    bool negative_frees;
+    VramFromIndex from_index;
+} EightChannels;
+
+/* Kind 3 of these programs. */
+static ChannelExit run_copies_eight(const EightChannels *build, uint8_t slot, uint8_t y, bool c, bool v)
+{
+    ChannelExit exit;
+    Sum high;
+    CopyListLoad load;
+    uint8_t paused, op, value;
+    bool restart;
+
+    paused = RD8(ZP->paused);
+    if (paused != 0) {
+        exit = channel_exit(paused, slot, paused);
+        exit.y = y;
+        return exit;
+    }
+    restart = RD8(LCH->place[slot]) == 0;
+    if (restart) {
+        INC8(LCH->place[slot]);
+    } else {
+        value = RD8(LCH->hold[slot]);
+        if (value != 0) {
+            return hold_down(value, slot);
+        }
+    }
+    for (;;) {
+        if (restart) {
+            load = load_copy_list(build->copy_table, slot);
+            y = load.y;
+            c = load.carry;
+            restart = false;
+        }
+        WR8(ZP->temp00, RD8(LCH->word_lo[slot]));
+        WR8(ZP->temp01, RD8(LCH->word_hi[slot]));
+        op = RD8_PTR(ZP->temp00);
+        if (build->negative_frees && (op & 0x80) != 0) {
+            free_channel(slot);
+            exit = channel_exit(op, slot, op);
+            exit.y = y;
+            exit.y_set = true;
+            exit.c = c;
+            exit.c_set = true;
+            exit.v = v;
+            exit.v_set = true;
+            return exit;
+        }
+        if (op == COPY_HOLD) {
+            y = 1;
+            WR8(LCH->hold[slot], RD8_PTR_Y(ZP->temp00, y));
+            high = AddToListWord(LIST_WORD_STEP, slot);     /* falls through into it: no frame */
+            exit = channel_exit(high.value, slot, high.value);
+            exit.y = y;
+            exit.c = high.carry;
+            exit.v = high.overflow;
+            exit.y_set = exit.c_set = exit.v_set = true;
+            return exit;
+        }
+        if (op != COPY_SHIFTED) {
+            restart = true;
+            continue;
+        }
+        select_copy_read(build->clear_ret, build->read_ret);
+        y = 3;
+        value = RD8_PTR_Y(ZP->temp00, y);
+        push8(value);
+        WR8(VDC->data_lo, (uint8_t)(value & 0xF0));
+        y = 1;
+        WR8(VDC->data_hi, RD8_PTR_Y(ZP->temp00, y));
+        jsr_push(build->write_ret);
+        SelectVramWriteAddress();
+        jsr_pop();
+        value = pull8();
+        WR8(VDC->data_lo, (uint8_t)((value & 0x0F) << 4));
+        y++;
+        WR8(VDC->data_hi, RD8_PTR_Y(ZP->temp00, y));
+        jsr_push(build->data_ret);
+        SelectVramData();
+        jsr_pop();
+        copy_words(4);
+        y = 0;
+        jsr_push(build->add_ret);
+        high = AddToListWord(COPY_SHIFTED_STEP, slot);
+        jsr_pop();
+        c = high.carry;
+        v = high.overflow;
+    }
+}
+
+/* The runner of these programs: as run_list_channel, with their own kind 3 and VRAM list calls. */
+static ChannelExit run_channel_eight(const EightChannels *build, uint8_t kind, uint8_t slot, uint8_t y, bool c, bool v)
+{
+    ChannelExit exit;
+    bool again;
+
+    for (;;) {
+        if (kind == KIND_LIST) {
+            exit = run_lists(build->from_index, slot, y, c, v, &again);
+            if (!again) {
+                if (!exit.c_set) {
+                    exit.c = c;
+                    exit.c_set = true;
+                }
+                return exit;
+            }
+            kind = LIST_RESTART;
+            c = true;           /* the CMP #$FE that matched */
+            continue;
+        }
+        if (kind == KIND_COPIES) {
+            return run_copies_eight(build, slot, y, c, v);
+        }
+        return run_once(build->from_index, slot, c, v);
+    }
+}
+
+/* The list number's N is the branch's: the VRAM list entry takes the number alone. */
+static VramExit from_index_1531(uint8_t a, uint8_t x, bool negative, bool carry, bool overflow)
+{
+    (void)negative;
+    (void)carry;
+    return VramListFromIndex1531(a, x, overflow);
+}
+
+static VramExit from_index_14e1(uint8_t a, uint8_t x, bool negative, bool carry, bool overflow)
+{
+    (void)negative;
+    (void)carry;
+    return VramListFromIndex14E1(a, x, overflow);
+}
+
+static const EightChannels CHANNELS_1531 = { 0x8E98, 0x80B3, 0x80B6, 0x80CA, 0x80DD, 0x80F5, false, from_index_1531 };
+static const EightChannels CHANNELS_14E1 = { 0x8F98, 0x80B5, 0x80B8, 0x80CC, 0x80DF, 0x80F7, true, from_index_14e1 };
+static const EightChannels CHANNELS_1551 = { 0x9165, 0x80B5, 0x80B8, 0x80CC, 0x80DF, 0x80F7, true, from_index_14e1 };
+
+/*
+ * @routine 1531:018 RunListChannel1531
+ * @run 6C:8018
+ * WHAT IT DOES: Runs one list channel of the list program at sector 1531: kind 1 plays a list of VRAM lists with
+ * holds, kind 3 steps a list of shifted VRAM copies (kind 3's copy lists at $8E98; an op of $80 or more starts the
+ * list again), any other kind runs one VRAM list and frees the channel.
+ * HOW: run_channel_eight with this program's build.
+ * WAITS: no.
+ * Entry: A the kind, X the channel. Exit: as RunListChannel0441.
+ * Nothing the game does loads this program, so nothing is known to reach it.
+ */
+ChannelExit RunListChannel1531(uint8_t kind, uint8_t slot, uint8_t y, bool c, bool v)
+{
+    return run_channel_eight(&CHANNELS_1531, kind, slot, y, c, v);
+}
+
+void abi_RunListChannel1531(void)
+{
+    ChannelExitShim(RunListChannel1531(cpu.a, cpu.x, cpu.y, (cpu.p & P_C) != 0, (cpu.p & P_V) != 0));
+}
+
+/*
+ * @routine 14E1:018 RunListChannel14E1
+ * @run 6C:8018
+ * WHAT IT DOES: Runs one list channel of the list program at sector 14E1: kind 1 plays a list of VRAM lists with
+ * holds, kind 3 steps a list of shifted VRAM copies (kind 3's copy lists at $8F98), any other kind runs one VRAM
+ * list and frees the channel.
+ * HOW: run_channel_eight with this program's build.
+ * WAITS: no.
+ * Entry: A the kind, X the channel. Exit: as RunListChannel0441.
+ * Nothing the game does loads this program, so nothing is known to reach it.
+ */
+ChannelExit RunListChannel14E1(uint8_t kind, uint8_t slot, uint8_t y, bool c, bool v)
+{
+    return run_channel_eight(&CHANNELS_14E1, kind, slot, y, c, v);
+}
+
+void abi_RunListChannel14E1(void)
+{
+    ChannelExitShim(RunListChannel14E1(cpu.a, cpu.x, cpu.y, (cpu.p & P_C) != 0, (cpu.p & P_V) != 0));
+}
+
+/*
+ * @routine 1551:018 RunListChannel1551
+ * @run 6C:8018
+ * WHAT IT DOES: Runs one list channel of the list program at sector 1551: kind 1 plays a list of VRAM lists with
+ * holds, kind 3 steps a list of shifted VRAM copies (as 14E1's, with the copy lists at $9165), any other kind runs
+ * one VRAM list and frees the channel.
+ * HOW: run_channel_eight with this program's build.
+ * WAITS: no.
+ * Entry: A the kind, X the channel. Exit: as RunListChannel0441.
+ * Nothing the game does loads this program, so nothing is known to reach it.
+ */
+ChannelExit RunListChannel1551(uint8_t kind, uint8_t slot, uint8_t y, bool c, bool v)
+{
+    return run_channel_eight(&CHANNELS_1551, kind, slot, y, c, v);
+}
+
+void abi_RunListChannel1551(void)
+{
+    ChannelExitShim(RunListChannel1551(cpu.a, cpu.x, cpu.y, (cpu.p & P_C) != 0, (cpu.p & P_V) != 0));
+}
+
+/*
+ * @routine 1531:100 AddToListWord1531
+ * @run 6C:8100
+ * WHAT IT DOES: As AddToListWord (00C5:133), whose bytes these are.
+ * HOW: The same instructions; filed here because the runner of the list program at sector 1531 falls into them.
+ * WAITS: no.
+ * Entry, exit: as AddToListWord.
+ */
+Sum AddToListWord1531(uint8_t amount, uint8_t entry)
+{
+    return AddToListWord(amount, entry);
+}
+
+void abi_AddToListWord1531(void)
+{
+    abi_AddToListWord();
+}
+
+/*
+ * @routine 14E1:102 AddToListWord14E1
+ * @run 6C:8102
+ * WHAT IT DOES: As AddToListWord (00C5:133), whose bytes these are.
+ * HOW: The same instructions; filed here because the runner of the list program at sector 14E1 falls into them.
+ * WAITS: no.
+ * Entry, exit: as AddToListWord.
+ */
+Sum AddToListWord14E1(uint8_t amount, uint8_t entry)
+{
+    return AddToListWord(amount, entry);
+}
+
+void abi_AddToListWord14E1(void)
+{
+    abi_AddToListWord();
 }

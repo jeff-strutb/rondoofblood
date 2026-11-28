@@ -1173,3 +1173,948 @@ RunListChannel25F7_at5:
     lda (zTemp00),y
     sta a:ListChannelHold,x
     lda #$02
+
+; @routine 1531:018 RunListChannel1531
+; @run 6C:8018
+; WHAT IT DOES: Runs one list channel of the list program at sector 1531: kind 1 plays a list of VRAM lists with
+; holds, kind 3 steps a list of shifted VRAM copies (kind 3's copy lists at $8E98; an op of $80 or more starts the
+; list again), any other kind runs one VRAM list and frees the channel.
+; HOW: run_channel_eight with this program's build.
+; WAITS: no.
+; Entry: A the kind, X the channel. Exit: as RunListChannel0441.
+; Nothing the game does loads this program, so nothing is known to reach it.
+ChannelCopyLists1531 = $8E98
+RunListChannel1531:
+    dec a
+    beq RunListChannel1531_at1
+    dec a
+    dec a
+    beq RunListChannel1531_at5
+    lda a:ListChannelList,x
+    phx
+    jsr VramListFromIndex1531
+    plx
+    jmp RunListChannel1531_at2
+RunListChannel1531_at0:
+    dec a:ListChannelHold,x
+    rts
+RunListChannel1531_at1:
+    lda a:ListChannelHold,x
+    bne RunListChannel1531_at0
+    lda a:OverlayListChannelSeqs
+    sta z:zBiosAl
+    lda a:OverlayListChannelSeqs+1
+    sta z:zBiosAh
+    lda a:ListChannelList,x
+    asl a
+    tay
+    lda (zBiosAl),y
+    sta z:zTemp00
+    iny
+    lda (zBiosAl),y
+    sta z:zTemp01
+    lda a:ListChannelPlace,x
+    asl a
+    tay
+    lda (zTemp00),y
+    cmp #$FF
+    beq RunListChannel1531_at2
+    cmp #$FE
+    beq RunListChannel1531_at4
+    sta a:ListChannelHold,x
+    inc a:ListChannelPlace,x
+    iny
+    lda (zTemp00),y
+    jmp VramListFromIndex1531
+RunListChannel1531_at2:
+    stz a:ListChannelKind,x
+    stz a:ListChannelList,x
+    stz a:ListChannelHold,x
+    stz a:ListChannelPlace,x
+RunListChannel1531_at3:
+    rts
+RunListChannel1531_at4:
+    stz a:ListChannelHold,x
+    stz a:ListChannelPlace,x
+    bra RunListChannel1531
+RunListChannel1531_at5:
+    lda z:zPaused
+    bne RunListChannel1531_at3
+    lda a:ListChannelPlace,x
+    bne RunListChannel1531_at7
+    inc a:ListChannelPlace,x
+RunListChannel1531_at6:
+    lda a:ListChannelList,x
+    asl a
+    tay
+    lda a:ChannelCopyLists1531,y
+    sta a:ListWordLo,x
+    lda a:ChannelCopyLists1531+1,y
+    sta a:ListWordHi,x
+    bra RunListChannel1531_at8
+RunListChannel1531_at7:
+    lda a:ListChannelHold,x
+    bne RunListChannel1531_at0
+RunListChannel1531_at8:
+    lda a:ListWordLo,x
+    sta z:zTemp00
+    lda a:ListWordHi,x
+    sta z:zTemp01
+    lda (zTemp00)
+    beq RunListChannel1531_at10
+    dec a
+    bne RunListChannel1531_at6
+    jsr VecClearVdcControlHigh
+    jsr VecSelectVramReadAddress
+    ldy #$03
+    lda (zTemp00),y
+    pha
+    and #$F0
+    sta a:VDC_DATA_LO
+    ldy #$01
+    lda (zTemp00),y
+    sta a:VDC_DATA_HI
+    jsr VecSelectVramWriteAddress
+    pla
+    and #$0F
+    asl a
+    asl a
+    asl a
+    asl a
+    sta a:VDC_DATA_LO
+    iny
+    lda (zTemp00),y
+    sta a:VDC_DATA_HI
+    jsr VecSelectVramData
+    ldy #$04
+    lda (zTemp00),y
+    tay
+RunListChannel1531_at9:
+    lda a:VDC_DATA_LO
+    sta a:VDC_DATA_LO
+    lda a:VDC_DATA_HI
+    sta a:VDC_DATA_HI
+    dey
+    bne RunListChannel1531_at9
+    lda #$05
+    bsr AddToListWord1531
+    bra RunListChannel1531_at8
+RunListChannel1531_at10:
+    ldy #$01
+    lda (zTemp00),y
+    sta a:ListChannelHold,x
+    lda #$02
+
+; @routine 1531:100 AddToListWord1531
+; @run 6C:8100
+; WHAT IT DOES: As AddToListWord (00C5:133), whose bytes these are.
+; HOW: The same instructions; filed here because the runner of the list program at sector 1531 falls into them.
+; WAITS: no.
+; Entry, exit: as AddToListWord.
+AddToListWord1531:
+    clc
+    adc a:ListWordLo,x
+    sta a:ListWordLo,x
+    cla
+    adc a:ListWordHi,x
+    sta a:ListWordHi,x
+    rts
+
+; @routine 1531:10F VramListFromTable1531
+; @run 6C:810F
+; WHAT IT DOES: Runs the VRAM list whose number is in A, for a number of $80 or more, in the list program at sector
+; 1531: its own table gives the pointer.
+; HOW: VramListFromOwnAt with this program's table and build.
+; WAITS: no.
+; Entry: A the list number. Exit: as VramListRun.
+; Nothing the game does loads this program, so nothing is known to reach it.
+VramListsOwn1531 = $8EDC
+VramListFromTable1531:
+    asl a
+    tay
+    lda a:VramListsOwn1531,y
+    sta z:zProduct1
+    lda a:VramListsOwn1531+1,y
+    sta z:zProduct2
+    cly
+    bra VramListRun1531
+
+; @routine 1531:11E VramListFromIndex1531
+; @run 6C:811E
+; WHAT IT DOES: Runs the VRAM list whose number is in A, in the list program at sector 1531.
+; HOW: A number of $80 or more branches to the program's own table; else the pointer from the table at $9802, and on
+; into the list loop.
+; WAITS: no.
+; Entry: A the list number, N from the load of it. Exit: as VramListRun.
+; Nothing the game does loads this program, so nothing is known to reach it.
+VramListFromIndex1531:
+    bmi VramListFromTable1531
+    asl a
+    tay
+    lda a:OverlayListChannelSeqs+2
+    sta z:zBiosAl
+    lda a:OverlayListChannelSeqs+3
+    sta z:zBiosAh
+    lda (zBiosAl),y
+    sta z:zProduct1
+    iny
+    lda (zBiosAl),y
+    sta z:zProduct2
+    cly
+
+; @routine 1531:136 VramListRun1531
+; @run 6C:8136
+; WHAT IT DOES: Runs the VRAM list at zp $14, Y its place, in the list program at sector 1531: each entry maps its
+; tile bank, sets the VRAM write address, and copies words or runs a stream of commands, until $FF. The bank byte is
+; taken as it is.
+; HOW: The list loop with this build's calls and bank rules.
+; WAITS: no.
+; Entry: zp $14 the list, Y the place. Exit: A $FF, C and Z set, N clear; X, Y and V as the last entry leaves them.
+; Nothing the game does loads this program, so nothing is known to reach it.
+CopyWordsToVdc1531 = $8235
+VramListRun1531:
+    lda (zProduct1),y
+    cmp #$FF
+    bne VramListRun1531_at0
+    rts
+VramListRun1531_at0:
+    clc
+    adc z:zRamBaseBank
+    tam #$20
+    inc a
+    tam #$40
+    iny
+    lda (zProduct1),y
+    sta z:zTemp11
+    iny
+    jsr VecClearVdcControlHigh
+    jsr VecSelectVramWriteAddress
+    lda (zProduct1),y
+    iny
+    sta z:zMultiplierLo
+    sta a:VDC_DATA_LO
+    lda (zProduct1),y
+    iny
+    sta z:zMultiplierHi
+    sta a:VDC_DATA_HI
+    lda (zProduct1),y
+    sta z:zTemp12
+    iny
+    lda (zProduct1),y
+    sta z:zProduct0
+    iny
+    jsr VecSelectVramData
+    lda z:zTemp11
+    bmi VramListRun1531_at1
+    phy
+    bsr VramCommandsFetch1531
+    ply
+    bra VramListRun1531
+VramListRun1531_at1:
+    lda (zProduct1),y
+    iny
+    tax
+    phy
+    jsr CopyWordsToVdc1531
+    ply
+    bra VramListRun1531
+
+; @routine 1531:183 VramCommandsFetch1531
+; @run 6C:8183
+; WHAT IT DOES: As VramCommandsFetch (00C5:1CD), moved to this address in the list program at sector 1531.
+; HOW: The command loop, its calls pushing this build's return addresses.
+; WAITS: no.
+; Entry, exit: as VramCommandsFetch.
+; Nothing the game does loads this program, so nothing is known to reach it.
+VramCommandsFetch1531:
+    cly
+    lda (zTemp12),y
+    bne VramCommandsFetch1531_at0
+    jmp VramCommandsPairs1531
+VramCommandsFetch1531_at0:
+    bmi VramCommandsFetch1531_at1
+    jmp VramCommandsRepeat1531
+VramCommandsFetch1531_at1:
+    cmp #$FF
+    bne VramCommandsFetch1531_at2
+    rts
+VramCommandsFetch1531_at2:
+    cmp #$FE
+    bne VramCommandsFetch1531_at3
+    jmp VramCommandsAddressAdd1531
+VramCommandsFetch1531_at3:
+    cmp #$FD
+    bne VramCommandsFetch1531_at4
+    jmp VramCommandsAddress1531
+VramCommandsFetch1531_at4:
+    and #$7F
+    sta z:zTemp08
+VramCommandsFetch1531_at5:
+    iny
+    lda (zTemp12),y
+    sta a:VDC_DATA_LO
+    iny
+    lda (zTemp12),y
+    sta a:VDC_DATA_HI
+    dec z:zTemp08
+    bne VramCommandsFetch1531_at5
+
+; @routine 1531:1B7 VramCommandsNext1531
+; @run 6C:81B7
+; WHAT IT DOES: As VramCommandsNext (00C5:201), moved to this address in the list program at sector 1531.
+; HOW: The command loop, its calls pushing this build's return addresses.
+; WAITS: no.
+; Entry, exit: as VramCommandsNext.
+; Nothing the game does loads this program, so nothing is known to reach it.
+VramCommandsNext1531:
+    iny
+    tya
+    clc
+    adc z:zTemp12
+    sta z:zTemp12
+    bcc VramCommandsNext1531_at0
+    inc z:zProduct0
+VramCommandsNext1531_at0:
+    bra VramCommandsFetch1531
+
+; @routine 1531:1C4 VramCommandsRepeat1531
+; @run 6C:81C4
+; WHAT IT DOES: As VramCommandsRepeat (00C5:20E), moved to this address in the list program at sector 1531.
+; HOW: The command loop, its calls pushing this build's return addresses.
+; WAITS: no.
+; Entry, exit: as VramCommandsRepeat.
+; Nothing the game does loads this program, so nothing is known to reach it.
+VramCommandsRepeat1531:
+    iny
+    sta z:zTemp08
+    lda (zTemp12),y
+    sta z:zTemp09
+    iny
+    lda (zTemp12),y
+    sta z:zTemp0A
+VramCommandsRepeat1531_at0:
+    lda z:zTemp09
+    sta a:VDC_DATA_LO
+    lda z:zTemp0A
+    sta a:VDC_DATA_HI
+    dec z:zTemp08
+    bne VramCommandsRepeat1531_at0
+    jmp VramCommandsNext1531
+
+; @routine 1531:1E1 VramCommandsPairs1531
+; @run 6C:81E1
+; WHAT IT DOES: As VramCommandsPairs (00C5:22B), moved to this address in the list program at sector 1531.
+; HOW: The command loop, its calls pushing this build's return addresses.
+; WAITS: no.
+; Entry, exit: as VramCommandsPairs.
+; Nothing the game does loads this program, so nothing is known to reach it.
+VramCommandsPairs1531:
+    iny
+    lda (zTemp12),y
+    sta z:zTemp08
+    iny
+    lda (zTemp12),y
+    sta z:zTemp09
+VramCommandsPairs1531_at0:
+    iny
+    lda (zTemp12),y
+    sta a:VDC_DATA_LO
+    lda z:zTemp09
+    sta a:VDC_DATA_HI
+    dec z:zTemp08
+    bne VramCommandsPairs1531_at0
+    jmp VramCommandsNext1531
+
+; @routine 1531:1FD VramCommandsAddressAdd1531
+; @run 6C:81FD
+; WHAT IT DOES: As VramCommandsAddressAdd (00C5:247), moved to this address in the list program at sector 1531.
+; HOW: The command loop, its calls pushing this build's return addresses.
+; WAITS: no.
+; Entry, exit: as VramCommandsAddressAdd.
+; Nothing the game does loads this program, so nothing is known to reach it.
+VramCommandsAddressAdd1531:
+    iny
+    jsr VecSelectVramWriteAddress
+    lda (zTemp12),y
+    clc
+    adc z:zMultiplierLo
+    sta a:VDC_DATA_LO
+    iny
+    lda (zTemp12),y
+    adc z:zMultiplierHi
+    bbs0 zTemp11,VramCommandsAddressAdd1531_at0
+    and #$0F
+VramCommandsAddressAdd1531_at0:
+    sta a:VDC_DATA_HI
+    jsr VecSelectVramData
+    jmp VramCommandsNext1531
+
+; @routine 1531:21C VramCommandsAddress1531
+; @run 6C:821C
+; WHAT IT DOES: As VramCommandsAddress (00C5:266), moved to this address in the list program at sector 1531.
+; HOW: The command loop, its calls pushing this build's return addresses.
+; WAITS: no.
+; Entry, exit: as VramCommandsAddress.
+; Nothing the game does loads this program, so nothing is known to reach it.
+VramCommandsAddress1531:
+    iny
+    jsr VecSelectVramWriteAddress
+    lda (zTemp12),y
+    sta z:zMultiplierLo
+    sta a:VDC_DATA_LO
+    iny
+    lda (zTemp12),y
+    sta z:zMultiplierHi
+    sta a:VDC_DATA_HI
+    jsr VecSelectVramData
+    jmp VramCommandsNext1531
+
+; @routine 14E1:018 RunListChannel14E1
+; @run 6C:8018
+; WHAT IT DOES: Runs one list channel of the list program at sector 14E1: kind 1 plays a list of VRAM lists with
+; holds, kind 3 steps a list of shifted VRAM copies (kind 3's copy lists at $8F98), any other kind runs one VRAM
+; list and frees the channel.
+; HOW: run_channel_eight with this program's build.
+; WAITS: no.
+; Entry: A the kind, X the channel. Exit: as RunListChannel0441.
+; Nothing the game does loads this program, so nothing is known to reach it.
+ChannelCopyLists14E1 = $8F98
+RunListChannel14E1:
+    dec a
+    beq RunListChannel14E1_at1
+    dec a
+    dec a
+    beq RunListChannel14E1_at5
+    lda a:ListChannelList,x
+    phx
+    jsr VramListFromIndex14E1
+    plx
+    jmp RunListChannel14E1_at2
+RunListChannel14E1_at0:
+    dec a:ListChannelHold,x
+    rts
+RunListChannel14E1_at1:
+    lda a:ListChannelHold,x
+    bne RunListChannel14E1_at0
+    lda a:OverlayListChannelSeqs
+    sta z:zBiosAl
+    lda a:OverlayListChannelSeqs+1
+    sta z:zBiosAh
+    lda a:ListChannelList,x
+    asl a
+    tay
+    lda (zBiosAl),y
+    sta z:zTemp00
+    iny
+    lda (zBiosAl),y
+    sta z:zTemp01
+    lda a:ListChannelPlace,x
+    asl a
+    tay
+    lda (zTemp00),y
+    cmp #$FF
+    beq RunListChannel14E1_at2
+    cmp #$FE
+    beq RunListChannel14E1_at4
+    sta a:ListChannelHold,x
+    inc a:ListChannelPlace,x
+    iny
+    lda (zTemp00),y
+    jmp VramListFromIndex14E1
+RunListChannel14E1_at2:
+    stz a:ListChannelKind,x
+    stz a:ListChannelList,x
+    stz a:ListChannelHold,x
+    stz a:ListChannelPlace,x
+RunListChannel14E1_at3:
+    rts
+RunListChannel14E1_at4:
+    stz a:ListChannelHold,x
+    stz a:ListChannelPlace,x
+    bra RunListChannel14E1
+RunListChannel14E1_at5:
+    lda z:zPaused
+    bne RunListChannel14E1_at3
+    lda a:ListChannelPlace,x
+    bne RunListChannel14E1_at7
+    inc a:ListChannelPlace,x
+RunListChannel14E1_at6:
+    lda a:ListChannelList,x
+    asl a
+    tay
+    lda a:ChannelCopyLists14E1,y
+    sta a:ListWordLo,x
+    lda a:ChannelCopyLists14E1+1,y
+    sta a:ListWordHi,x
+    bra RunListChannel14E1_at8
+RunListChannel14E1_at7:
+    lda a:ListChannelHold,x
+    bne RunListChannel14E1_at0
+RunListChannel14E1_at8:
+    lda a:ListWordLo,x
+    sta z:zTemp00
+    lda a:ListWordHi,x
+    sta z:zTemp01
+    lda (zTemp00)
+    bmi RunListChannel14E1_at2
+    beq RunListChannel14E1_at10
+    dec a
+    bne RunListChannel14E1_at6
+    jsr VecClearVdcControlHigh
+    jsr VecSelectVramReadAddress
+    ldy #$03
+    lda (zTemp00),y
+    pha
+    and #$F0
+    sta a:VDC_DATA_LO
+    ldy #$01
+    lda (zTemp00),y
+    sta a:VDC_DATA_HI
+    jsr VecSelectVramWriteAddress
+    pla
+    and #$0F
+    asl a
+    asl a
+    asl a
+    asl a
+    sta a:VDC_DATA_LO
+    iny
+    lda (zTemp00),y
+    sta a:VDC_DATA_HI
+    jsr VecSelectVramData
+    ldy #$04
+    lda (zTemp00),y
+    tay
+RunListChannel14E1_at9:
+    lda a:VDC_DATA_LO
+    sta a:VDC_DATA_LO
+    lda a:VDC_DATA_HI
+    sta a:VDC_DATA_HI
+    dey
+    bne RunListChannel14E1_at9
+    lda #$05
+    bsr AddToListWord14E1
+    bra RunListChannel14E1_at8
+RunListChannel14E1_at10:
+    ldy #$01
+    lda (zTemp00),y
+    sta a:ListChannelHold,x
+    lda #$02
+
+; @routine 14E1:102 AddToListWord14E1
+; @run 6C:8102
+; WHAT IT DOES: As AddToListWord (00C5:133), whose bytes these are.
+; HOW: The same instructions; filed here because the runner of the list program at sector 14E1 falls into them.
+; WAITS: no.
+; Entry, exit: as AddToListWord.
+AddToListWord14E1:
+    clc
+    adc a:ListWordLo,x
+    sta a:ListWordLo,x
+    cla
+    adc a:ListWordHi,x
+    sta a:ListWordHi,x
+    rts
+
+; @routine 14E1:111 VramListFromTable14E1
+; @run 6C:8111
+; WHAT IT DOES: Runs the VRAM list whose number is in A, for a number of $80 or more, in the list program at sector
+; 14E1: its own table gives the pointer.
+; HOW: VramListFromOwnAt with this program's table and build.
+; WAITS: no.
+; Entry: A the list number. Exit: as VramListRun.
+; Nothing the game does loads this program, so nothing is known to reach it.
+VramListFromTable14E1:
+    asl a
+    tay
+    lda a:ChannelCopyLists14E1,y
+    sta z:zProduct1
+    lda a:ChannelCopyLists14E1+1,y
+    sta z:zProduct2
+    cly
+    bra VramListRun14E1
+
+; @routine 14E1:120 VramListFromIndex14E1
+; @run 6C:8120
+; WHAT IT DOES: Runs the VRAM list whose number is in A, in the list program at sector 14E1.
+; HOW: A number of $80 or more branches to the program's own table; else the pointer from the table at $9802, and on
+; into the list loop.
+; WAITS: no.
+; Entry: A the list number, N from the load of it. Exit: as VramListRun.
+; Nothing the game does loads this program, so nothing is known to reach it.
+VramListFromIndex14E1:
+    bmi VramListFromTable14E1
+    asl a
+    tay
+    lda a:OverlayListChannelSeqs+2
+    sta z:zBiosAl
+    lda a:OverlayListChannelSeqs+3
+    sta z:zBiosAh
+    lda (zBiosAl),y
+    sta z:zProduct1
+    iny
+    lda (zBiosAl),y
+    sta z:zProduct2
+    cly
+
+; @routine 14E1:138 VramListRun14E1
+; @run 6C:8138
+; WHAT IT DOES: Runs the VRAM list at zp $14, Y its place, in the list program at sector 14E1: each entry maps its
+; tile bank, sets the VRAM write address, and copies words or runs a stream of commands, until $FF. A bank of 0
+; becomes $31 when bit 0 of zIdleFlag is set.
+; HOW: The list loop with this build's calls and bank rules.
+; WAITS: no.
+; Entry: zp $14 the list, Y the place. Exit: A $FF, C and Z set, N clear; X, Y and V as the last entry leaves them.
+; Nothing the game does loads this program, so nothing is known to reach it.
+CopyWordsToVdc14E1 = $8240
+VramListRun14E1:
+    lda (zProduct1),y
+    cmp #$FF
+    bne VramListRun14E1_at0
+    rts
+VramListRun14E1_at0:
+    cmp #$00
+    bne VramListRun14E1_at1
+    bbr0 zIdleFlag,VramListRun14E1_at1
+    lda #$31
+VramListRun14E1_at1:
+    clc
+    adc z:zRamBaseBank
+    tam #$20
+    inc a
+    tam #$40
+    iny
+    lda (zProduct1),y
+    sta z:zTemp11
+    iny
+    jsr VecClearVdcControlHigh
+    jsr VecSelectVramWriteAddress
+    lda (zProduct1),y
+    iny
+    sta z:zMultiplierLo
+    sta a:VDC_DATA_LO
+    lda (zProduct1),y
+    iny
+    sta z:zMultiplierHi
+    sta a:VDC_DATA_HI
+    lda (zProduct1),y
+    sta z:zTemp12
+    iny
+    lda (zProduct1),y
+    sta z:zProduct0
+    iny
+    jsr VecSelectVramData
+    lda z:zTemp11
+    bmi VramListRun14E1_at2
+    phy
+    bsr VramCommandsFetch14E1
+    ply
+    bra VramListRun14E1
+VramListRun14E1_at2:
+    lda (zProduct1),y
+    iny
+    tax
+    phy
+    jsr CopyWordsToVdc14E1
+    ply
+    bra VramListRun14E1
+
+; @routine 14E1:18E VramCommandsFetch14E1
+; @run 6C:818E
+; WHAT IT DOES: As VramCommandsFetch (00C5:1CD), moved to this address in the list program at sector 14E1.
+; HOW: The command loop, its calls pushing this build's return addresses.
+; WAITS: no.
+; Entry, exit: as VramCommandsFetch.
+; Nothing the game does loads this program, so nothing is known to reach it.
+VramCommandsFetch14E1:
+    cly
+    lda (zTemp12),y
+    bne VramCommandsFetch14E1_at0
+    jmp VramCommandsPairs14E1
+VramCommandsFetch14E1_at0:
+    bmi VramCommandsFetch14E1_at1
+    jmp VramCommandsRepeat14E1
+VramCommandsFetch14E1_at1:
+    cmp #$FF
+    bne VramCommandsFetch14E1_at2
+    rts
+VramCommandsFetch14E1_at2:
+    cmp #$FE
+    bne VramCommandsFetch14E1_at3
+    jmp VramCommandsAddressAdd14E1
+VramCommandsFetch14E1_at3:
+    cmp #$FD
+    bne VramCommandsFetch14E1_at4
+    jmp VramCommandsAddress14E1
+VramCommandsFetch14E1_at4:
+    and #$7F
+    sta z:zTemp08
+VramCommandsFetch14E1_at5:
+    iny
+    lda (zTemp12),y
+    sta a:VDC_DATA_LO
+    iny
+    lda (zTemp12),y
+    sta a:VDC_DATA_HI
+    dec z:zTemp08
+    bne VramCommandsFetch14E1_at5
+
+; @routine 14E1:1C2 VramCommandsNext14E1
+; @run 6C:81C2
+; WHAT IT DOES: As VramCommandsNext (00C5:201), moved to this address in the list program at sector 14E1.
+; HOW: The command loop, its calls pushing this build's return addresses.
+; WAITS: no.
+; Entry, exit: as VramCommandsNext.
+; Nothing the game does loads this program, so nothing is known to reach it.
+VramCommandsNext14E1:
+    iny
+    tya
+    clc
+    adc z:zTemp12
+    sta z:zTemp12
+    bcc VramCommandsNext14E1_at0
+    inc z:zProduct0
+VramCommandsNext14E1_at0:
+    bra VramCommandsFetch14E1
+
+; @routine 14E1:1CF VramCommandsRepeat14E1
+; @run 6C:81CF
+; WHAT IT DOES: As VramCommandsRepeat (00C5:20E), moved to this address in the list program at sector 14E1.
+; HOW: The command loop, its calls pushing this build's return addresses.
+; WAITS: no.
+; Entry, exit: as VramCommandsRepeat.
+; Nothing the game does loads this program, so nothing is known to reach it.
+VramCommandsRepeat14E1:
+    iny
+    sta z:zTemp08
+    lda (zTemp12),y
+    sta z:zTemp09
+    iny
+    lda (zTemp12),y
+    sta z:zTemp0A
+VramCommandsRepeat14E1_at0:
+    lda z:zTemp09
+    sta a:VDC_DATA_LO
+    lda z:zTemp0A
+    sta a:VDC_DATA_HI
+    dec z:zTemp08
+    bne VramCommandsRepeat14E1_at0
+    jmp VramCommandsNext14E1
+
+; @routine 14E1:1EC VramCommandsPairs14E1
+; @run 6C:81EC
+; WHAT IT DOES: As VramCommandsPairs (00C5:22B), moved to this address in the list program at sector 14E1.
+; HOW: The command loop, its calls pushing this build's return addresses.
+; WAITS: no.
+; Entry, exit: as VramCommandsPairs.
+; Nothing the game does loads this program, so nothing is known to reach it.
+VramCommandsPairs14E1:
+    iny
+    lda (zTemp12),y
+    sta z:zTemp08
+    iny
+    lda (zTemp12),y
+    sta z:zTemp09
+VramCommandsPairs14E1_at0:
+    iny
+    lda (zTemp12),y
+    sta a:VDC_DATA_LO
+    lda z:zTemp09
+    sta a:VDC_DATA_HI
+    dec z:zTemp08
+    bne VramCommandsPairs14E1_at0
+    jmp VramCommandsNext14E1
+
+; @routine 14E1:208 VramCommandsAddressAdd14E1
+; @run 6C:8208
+; WHAT IT DOES: As VramCommandsAddressAdd (00C5:247), moved to this address in the list program at sector 14E1.
+; HOW: The command loop, its calls pushing this build's return addresses.
+; WAITS: no.
+; Entry, exit: as VramCommandsAddressAdd.
+; Nothing the game does loads this program, so nothing is known to reach it.
+VramCommandsAddressAdd14E1:
+    iny
+    jsr VecSelectVramWriteAddress
+    lda (zTemp12),y
+    clc
+    adc z:zMultiplierLo
+    sta a:VDC_DATA_LO
+    iny
+    lda (zTemp12),y
+    adc z:zMultiplierHi
+    bbs0 zTemp11,VramCommandsAddressAdd14E1_at0
+    and #$0F
+VramCommandsAddressAdd14E1_at0:
+    sta a:VDC_DATA_HI
+    jsr VecSelectVramData
+    jmp VramCommandsNext14E1
+
+; @routine 14E1:227 VramCommandsAddress14E1
+; @run 6C:8227
+; WHAT IT DOES: As VramCommandsAddress (00C5:266), moved to this address in the list program at sector 14E1.
+; HOW: The command loop, its calls pushing this build's return addresses.
+; WAITS: no.
+; Entry, exit: as VramCommandsAddress.
+; Nothing the game does loads this program, so nothing is known to reach it.
+VramCommandsAddress14E1:
+    iny
+    jsr VecSelectVramWriteAddress
+    lda (zTemp12),y
+    sta z:zMultiplierLo
+    sta a:VDC_DATA_LO
+    iny
+    lda (zTemp12),y
+    sta z:zMultiplierHi
+    sta a:VDC_DATA_HI
+    jsr VecSelectVramData
+    jmp VramCommandsNext14E1
+
+; @routine 1551:018 RunListChannel1551
+; @run 6C:8018
+; WHAT IT DOES: Runs one list channel of the list program at sector 1551: kind 1 plays a list of VRAM lists with
+; holds, kind 3 steps a list of shifted VRAM copies (as 14E1's, with the copy lists at $9165), any other kind runs
+; one VRAM list and frees the channel.
+; HOW: run_channel_eight with this program's build.
+; WAITS: no.
+; Entry: A the kind, X the channel. Exit: as RunListChannel0441.
+; Nothing the game does loads this program, so nothing is known to reach it.
+ChannelCopyLists1551 = $9165
+RunListChannel1551:
+    dec a
+    beq RunListChannel1551_at1
+    dec a
+    dec a
+    beq RunListChannel1551_at5
+    lda a:ListChannelList,x
+    phx
+    jsr VramListFromIndex14E1
+    plx
+    jmp RunListChannel1551_at2
+RunListChannel1551_at0:
+    dec a:ListChannelHold,x
+    rts
+RunListChannel1551_at1:
+    lda a:ListChannelHold,x
+    bne RunListChannel1551_at0
+    lda a:OverlayListChannelSeqs
+    sta z:zBiosAl
+    lda a:OverlayListChannelSeqs+1
+    sta z:zBiosAh
+    lda a:ListChannelList,x
+    asl a
+    tay
+    lda (zBiosAl),y
+    sta z:zTemp00
+    iny
+    lda (zBiosAl),y
+    sta z:zTemp01
+    lda a:ListChannelPlace,x
+    asl a
+    tay
+    lda (zTemp00),y
+    cmp #$FF
+    beq RunListChannel1551_at2
+    cmp #$FE
+    beq RunListChannel1551_at4
+    sta a:ListChannelHold,x
+    inc a:ListChannelPlace,x
+    iny
+    lda (zTemp00),y
+    jmp VramListFromIndex14E1
+RunListChannel1551_at2:
+    stz a:ListChannelKind,x
+    stz a:ListChannelList,x
+    stz a:ListChannelHold,x
+    stz a:ListChannelPlace,x
+RunListChannel1551_at3:
+    rts
+RunListChannel1551_at4:
+    stz a:ListChannelHold,x
+    stz a:ListChannelPlace,x
+    bra RunListChannel1551
+RunListChannel1551_at5:
+    lda z:zPaused
+    bne RunListChannel1551_at3
+    lda a:ListChannelPlace,x
+    bne RunListChannel1551_at7
+    inc a:ListChannelPlace,x
+RunListChannel1551_at6:
+    lda a:ListChannelList,x
+    asl a
+    tay
+    lda a:ChannelCopyLists1551,y
+    sta a:ListWordLo,x
+    lda a:ChannelCopyLists1551+1,y
+    sta a:ListWordHi,x
+    bra RunListChannel1551_at8
+RunListChannel1551_at7:
+    lda a:ListChannelHold,x
+    bne RunListChannel1551_at0
+RunListChannel1551_at8:
+    lda a:ListWordLo,x
+    sta z:zTemp00
+    lda a:ListWordHi,x
+    sta z:zTemp01
+    lda (zTemp00)
+    bmi RunListChannel1551_at2
+    beq RunListChannel1551_at10
+    dec a
+    bne RunListChannel1551_at6
+    jsr VecClearVdcControlHigh
+    jsr VecSelectVramReadAddress
+    ldy #$03
+    lda (zTemp00),y
+    pha
+    and #$F0
+    sta a:VDC_DATA_LO
+    ldy #$01
+    lda (zTemp00),y
+    sta a:VDC_DATA_HI
+    jsr VecSelectVramWriteAddress
+    pla
+    and #$0F
+    asl a
+    asl a
+    asl a
+    asl a
+    sta a:VDC_DATA_LO
+    iny
+    lda (zTemp00),y
+    sta a:VDC_DATA_HI
+    jsr VecSelectVramData
+    ldy #$04
+    lda (zTemp00),y
+    tay
+RunListChannel1551_at9:
+    lda a:VDC_DATA_LO
+    sta a:VDC_DATA_LO
+    lda a:VDC_DATA_HI
+    sta a:VDC_DATA_HI
+    dey
+    bne RunListChannel1551_at9
+    lda #$05
+    bsr AddToListWord14E1
+    bra RunListChannel1551_at8
+RunListChannel1551_at10:
+    ldy #$01
+    lda (zTemp00),y
+    sta a:ListChannelHold,x
+    lda #$02
+
+; @routine 1551:111 VramListFromTable1551
+; @run 6C:8111
+; WHAT IT DOES: As VramListFromTable14E1 with the table at $91A9, in the list program at sector 1551.
+; HOW: VramListFromOwnAt; the build is 14E1's, whose bytes the loop is.
+; WAITS: no.
+; Entry: A the list number. Exit: as VramListRun.
+; Nothing the game does loads this program, so nothing is known to reach it.
+VramListsOwn1551 = $91A9
+VramListFromTable1551:
+    asl a
+    tay
+    lda a:VramListsOwn1551,y
+    sta z:zProduct1
+    lda a:VramListsOwn1551+1,y
+    sta z:zProduct2
+    cly
+    bra VramListRun14E1

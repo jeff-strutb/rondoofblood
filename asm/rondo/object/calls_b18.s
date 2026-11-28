@@ -359,44 +359,6 @@ BobAndCount161B:
 BobAndCount161B_at0:
     rts
 
-; @routine 161E:277 CountDownSpawning161E
-; @run 71:CA77
-; WHAT IT DOES: Counts OBJ_WORK_E down; from $20 on, every eighth count a kind $A2 object at a height by the count; past 0, frame 5 and state on.
-; HOW: The calls in turn.
-; WAITS: no.
-; Entry: X object. Exit: as the last call, compare or load left them.
-CountDownSpawning161EHeights = $CBD4 ; Y by the count over 8
-CountDownSpawning161E:
-    dec a:OBJ_WORK_E,x
-    lda a:OBJ_WORK_E,x
-    cmp #$FF
-    beq CountDownSpawning161E_at0
-    cmp #$21
-    bcs CountDownSpawning161E_at1
-    and #$07
-    bne CountDownSpawning161E_at1
-    jsr VecFindFreeSlotFrom30
-    bcc CountDownSpawning161E_at1
-    lda #$A2
-    jsr VecStartObjectAtPlace
-    lda a:OBJ_WORK_E,x
-    lsr a
-    lsr a
-    lsr a
-    phx
-    tax
-    lda a:CountDownSpawning161EHeights,x
-    sta a:OBJ_Y_LO,y
-    plx
-    rts
-CountDownSpawning161E_at0:
-    lda #$05
-    sta a:OBJ_FRAME,x
-    inc a:OBJ_STATE,x
-    stz a:OBJ_WORK_E,x
-CountDownSpawning161E_at1:
-    rts
-
 ; @routine 18DB:260 StopMusicOnStep18DB
 ; @run 70:B260
 ; WHAT IT DOES: At slot $18's animation step 7: list channel $81, the sound stopped, the CD track again, state on; before it, attribute $10.

@@ -450,56 +450,6 @@ void abi_BobAndCount161B(void)
 }
 
 /*
- * @routine 161E:277 CountDownSpawning161E
- * @run 71:CA77
- * WHAT IT DOES: Counts OBJ_WORK_E down; from $20 on, every eighth count a kind $A2 object at a height by the count; past 0, frame 5 and state on.
- * HOW: The calls in turn.
- * WAITS: no.
- * Entry: X object. Exit: as the last call, compare or load left them.
- */
-void CountDownSpawning161E(uint8_t slot)
-{
-    DEC8(OBJ->work_e[slot]);
-    lda(RD8(OBJ->work_e[slot]));
-    cmp(cpu.a, 0xFF);
-    if (cpu.a == 0xFF) {
-        lda(0x05);
-        WR8(OBJ->frame[slot], cpu.a);
-        INC8(OBJ->state[slot]);
-        WR8(OBJ->work_e[slot], 0);
-        return;
-    }
-    cmp(cpu.a, 0x21);
-    if (cpu.a >= 0x21) {
-        return;
-    }
-    lda((uint8_t)(cpu.a & 0x07));
-    if (cpu.a != 0) {
-        return;
-    }
-    if (!find_from30(0xCA8C)) {
-        return;
-    }
-    start_at_place(0xA2, 0xCA93);
-    lda(RD8(OBJ->work_e[slot]));
-    for (int i = 0; i < 3; i++) {
-        abi_flag(P_C, (cpu.a & 0x01) != 0);
-        lda((uint8_t)(cpu.a >> 1));
-    }
-    push8(cpu.x);
-    cpu.x = cpu.a;
-    abi_nz(cpu.x);
-    lda(rd8((uint16_t)(0xCBD4 + cpu.x)));
-    WR8(OBJ->y_lo[cpu.y], cpu.a);
-    pull_x();
-}
-
-void abi_CountDownSpawning161E(void)
-{
-    CountDownSpawning161E(cpu.x);
-}
-
-/*
  * @routine 072C:6C4 LaunchByPattern072C
  * @run 70:BEC4
  * WHAT IT DOES: Animates, hit-tested, moving at the speeds the pattern for OBJ_WORK_D picks, then $BE56.

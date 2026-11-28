@@ -1,0 +1,94 @@
+/* The routines of object/stage0c_objects_c.c. */
+#ifndef RONDO_STAGE0C_OBJECTS_C_H
+#define RONDO_STAGE0C_OBJECTS_C_H
+
+#include <stdint.h>
+
+void StageCameraStep12CD(void);
+void abi_StageCameraStep12CD(void);
+void StageScrollSpeedsOff12CD(void);
+void abi_StageScrollSpeedsOff12CD(void);
+void StageSubStepPlay12CD(void);
+void abi_StageSubStepPlay12CD(void);
+void StageDeathByStep12CD(void);
+void abi_StageDeathByStep12CD(void);
+void GaugeCheckAndStep12CE(void);
+void abi_GaugeCheckAndStep12CE(void);
+void BossFlashMaskCell12CE(void);
+void abi_BossFlashMaskCell12CE(void);
+void StageSubModeTally12CF(void);
+void abi_StageSubModeTally12CF(void);
+void TallyStart12CF(void);
+void abi_TallyStart12CF(void);
+void TallyNext12CF(void);
+void abi_TallyNext12CF(void);
+void TallyStartStage10_12CF(void);
+void abi_TallyStartStage10_12CF(void);
+void TallyResetStage10_12CF(void);
+void abi_TallyResetStage10_12CF(void);
+void TallyBoard12CF(void);
+void abi_TallyBoard12CF(void);
+void TallyDigits12CF(void);
+void abi_TallyDigits12CF(void);
+void TallyReveal12CF(void);
+void abi_TallyReveal12CF(void);
+void TallyCell12CF(void);
+void abi_TallyCell12CF(void);
+void TallyPause12CF(void);
+void abi_TallyPause12CF(void);
+void TallyCount12CF(void);
+void abi_TallyCount12CF(void);
+void TallyWaitPress12CF(void);
+void abi_TallyWaitPress12CF(void);
+void TallyStockBonus12CF(void);
+void abi_TallyStockBonus12CF(void);
+void TallyEnd12CF(void);
+void abi_TallyEnd12CF(void);
+bool TallyWait12CF(void);
+void abi_TallyWait12CF(void);
+void TallyHealth12CF(void);
+void abi_TallyHealth12CF(void);
+void TallyHearts12CF(void);
+void abi_TallyHearts12CF(void);
+void TallyDigitCell12CF(void);
+void abi_TallyDigitCell12CF(void);
+void ClearVramBlocks12CF(void);
+void abi_ClearVramBlocks12CF(void);
+void SplitTens12CF(void);
+void abi_SplitTens12CF(void);
+void SetVramWriteAddress12CF(void);
+void abi_SetVramWriteAddress12CF(void);
+void StartSlot16KindByField92_12DA(void);
+void abi_StartSlot16KindByField92_12DA(void);
+void MarkSaveThenWaitSlot16_12DB(uint8_t slot);
+void abi_MarkSaveThenWaitSlot16_12DB(void);
+void StopAndClearRaster12DB(uint8_t slot);
+void abi_StopAndClearRaster12DB(void);
+void FallBurstsThenKind2A12DB(void);
+void abi_FallBurstsThenKind2A12DB(void);
+void AimThenFallToState2_12DC(void);
+void abi_AimThenFallToState2_12DC(void);
+void StartAngleByFacingArg12DD(uint8_t slot);
+void abi_StartAngleByFacingArg12DD(void);
+void SlowHomeAndBob12DD(uint8_t slot);
+void abi_SlowHomeAndBob12DD(void);
+void WalkFaceNearToState3_12DD(void);
+void abi_WalkFaceNearToState3_12DD(void);
+void AnimateToStep3Spawn12DD(uint8_t slot);
+void abi_AnimateToStep3Spawn12DD(void);
+void StartThreeKind34_12DD(uint8_t slot);
+void abi_StartThreeKind34_12DD(void);
+void AnimateToStep4Spawn12DD(void);
+void abi_AnimateToStep4Spawn12DD(void);
+void StartSixteenKind35_12DD(void);
+void abi_StartSixteenKind35_12DD(void);
+void WalkFaceNearToState3_12DE(void);
+void abi_WalkFaceNearToState3_12DE(void);
+void DripLevelYThenState3_12DE(void);
+void abi_DripLevelYThenState3_12DE(void);
+void LevelYWordByWorkD12DE(uint8_t slot);
+void abi_LevelYWordByWorkD12DE(void);
+void StartFrameByArgSet6_12DF(uint8_t slot);
+void abi_StartFrameByArgSet6_12DF(void);
+
+#endif

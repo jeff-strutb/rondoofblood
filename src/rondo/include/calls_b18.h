@@ -27,8 +27,6 @@ void TurnQuarterAlt12DE(uint8_t slot);
 void abi_TurnQuarterAlt12DE(void);
 void BobAndCount161B(uint8_t slot);
 void abi_BobAndCount161B(void);
-void CountDownSpawning161E(uint8_t slot);
-void abi_CountDownSpawning161E(void);
 void LaunchByPattern072C(uint8_t slot);
 void abi_LaunchByPattern072C(void);
 void LoadAtTopOrFace0EBE(uint8_t slot);

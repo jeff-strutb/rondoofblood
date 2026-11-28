@@ -77,12 +77,12 @@ LoadWithStage4Setup0EBB:
     sta z:zField82
     plx
     jsr VecLoadObjectRecord
-    lda z:$D5
+    lda z:zRaftRider
     and #$02
     bne LoadWithStage4Setup0EBB_at0
     jmp VecClearObject
 LoadWithStage4Setup0EBB_at0:
-    lda z:$D5
+    lda z:zRaftRider
     and #$01
     sta a:OBJ_FACING_LEFT
     lda #$03
@@ -683,13 +683,13 @@ RideRaft0EBC_at0:
     bne RideRaft0EBC_at1
     lda a:OBJ_FACING_LEFT
     and #$01
-    ora z:$D5
-    sta z:$D5
+    ora z:zRaftRider
+    sta z:zRaftRider
     tst #$01,a:OBJ_WORK_D,x
     beq RideRaft0EBC_at1
     lda #$02
-    ora z:$D5
-    sta z:$D5
+    ora z:zRaftRider
+    sta z:zRaftRider
 RideRaft0EBC_at1:
     jsr NudgeByWave0EBC
     jsr LoopFlagBit00EBC_18C

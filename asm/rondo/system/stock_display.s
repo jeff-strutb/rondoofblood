@@ -35,7 +35,7 @@ BlendStockRows:
     jsr SaveAndMapStageBanksLong
     lda a:StageBlendOn+1
     beq BlendStockRows_at0
-    lda a:StageVar3616
+    lda a:StageShownStock
     cmp z:zStock
     beq BlendStockRows_at1
     lda z:zGameSubMode
@@ -43,13 +43,13 @@ BlendStockRows:
     bne BlendStockRows_at1
     smb1 z:zPaused
     lda #$C0
-    sta a:StageVar3616+1
+    sta a:StageSequenceDelay
     jmp RestoreStageBanksLong
 BlendStockRows_at0:
     phx
     stz a:StageBlendOn
     lda z:zStock
-    sta a:StageVar3616
+    sta a:StageShownStock
     clx
     jsr BlendStageRowPair
     plx

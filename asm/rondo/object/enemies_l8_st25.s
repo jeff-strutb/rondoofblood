@@ -4,13 +4,14 @@
 ; HOW: StepObjectFrames, StopOnLanding, a 16-bit subtract in memory, stores, an INC.
 ; WAITS: no.
 ; Entry: X object, Y the probe's column unless the step sets it, C passed on. Exit: the mover's registers, then the landing's or the subtract's.
+StepListByPhaseThenLandListPointer = $CFA7 ; a table of the loaded overlay, read here
 StepListByPhaseThenLand:
     lda a:OBJ_WORK_F,x
     asl a
     tay
-    lda a:$CFA7,y
+    lda a:StepListByPhaseThenLandListPointer,y
     sta z:zTemp10
-    lda a:$CFA8,y
+    lda a:StepListByPhaseThenLandListPointer+1,y
     sta z:zTemp11
     jsr VecStepObjectFrames
     lda #$08
@@ -40,6 +41,7 @@ StepListByPhaseThenLand_at0:
 ; HOW: A test, TST of the wave counter, FindFreeSlotFrom20, StartObjectAtPlace, ApplyVelocityY and X with X and Y swapped.
 ; WAITS: no.
 ; Entry: X object. Exit: as the last instruction that ran.
+SpawnFlashingPieceWhenRisingVxHi = $B90D ; a table of the loaded overlay, read here
 SpawnFlashingPieceWhenRising:
     lda a:OBJ_VY_HI,x
     bmi SpawnFlashingPieceWhenRising_at0
@@ -58,7 +60,7 @@ SpawnFlashingPieceWhenRising:
     phy
     lda a:OBJ_START_ARG,y
     tay
-    lda a:$B90D,y
+    lda a:SpawnFlashingPieceWhenRisingVxHi,y
     sta a:OBJ_VX_HI,x
     jsr VecApplyVelocityX
     ply
@@ -76,7 +78,7 @@ SpawnFlashingPieceWhenRising_at0:
 ; Entry: X object. Exit: the decrement's N and Z.
 CountDownThenClearOnTimer:
     dec a:OBJ_WORK_E,x
-    bne $B8D4
+    bne DroppingPieceStep+$B0
     jmp VecClearObject
 
 ; @routine 0F6C:3F0 FlashWhenHurtThenSound
@@ -85,12 +87,13 @@ CountDownThenClearOnTimer:
 ; HOW: Tests, a table read by the state, stores, SoundCommand, two ASLs in memory.
 ; WAITS: no.
 ; Entry: X object, Y kept for the sound. Exit: as the last instruction that ran. The arm past the table test ran in no script; the draft stops there.
+FlashWhenHurtThenSoundTable = $BBB0 ; a table of the loaded overlay, read here
 FlashWhenHurtThenSound:
     lda a:OBJ_HIT_STATUS,x
     and #$80
     bne FlashWhenHurtThenSound_at0
     ldy a:OBJ_STATE,x
-    lda a:$BBB0,y
+    lda a:FlashWhenHurtThenSoundTable,y
     beq FlashWhenHurtThenSound_at0
     stz a:OBJ_SPRITE_ATTR,x
     lda a:OBJ_INVULN_TIMER,x
@@ -98,7 +101,7 @@ FlashWhenHurtThenSound:
     lda #$10
     sta a:OBJ_SPRITE_ATTR,x
     lda a:OBJ_HEALTH,x
-    sta a:$32B8
+    sta a:OBJ_HEALTH+16
     lda a:OBJ_HIT_TAKEN,x
     cmp #$05
     bcc FlashWhenHurtThenSound_at0
@@ -126,7 +129,7 @@ EnterState0EWhenFlagged:
     cmp #$0E
     beq EnterState0EWhenFlagged_at0
     lda a:OBJ_HEALTH,x
-    sta a:$32B8
+    sta a:OBJ_HEALTH+16
     stz a:OBJ_HITBOX_ON,x
     lda #$0E
     sta a:OBJ_STATE,x
@@ -154,10 +157,10 @@ LoadRecordFrame24:
 ; WAITS: no.
 ; Entry: X object. Exit: as the last instruction that ran.
 StartTimerWhenSlot10Ready:
-    lda a:$27B8
+    lda a:OBJ_STATE+16
     cmp #$05
     bcc StepListFallThenCountLandings
-    lda a:$32B8
+    lda a:OBJ_HEALTH+16
     cmp #$5C
     beq StepListFallThenCountLandings
     lda #$0A
@@ -287,13 +290,14 @@ ClearAnimationThenStepListC585:
 ; HOW: A table read of two bytes into zTemp10-11, a tail jump into StepObjectFrames.
 ; WAITS: no.
 ; Entry: X object, Y kept unless the step sets it. Exit: the step.
+StepListByNumberTableC585ListPointer = $C585 ; a table of the loaded overlay, read here
 StepListByNumberTableC585:
     lda a:OBJ_WORK_D,x
     asl a
     tay
-    lda a:$C585,y
+    lda a:StepListByNumberTableC585ListPointer,y
     sta z:zTemp10
-    lda a:$C586,y
+    lda a:StepListByNumberTableC585ListPointer+1,y
     sta z:zTemp11
     jmp VecStepObjectFrames
 

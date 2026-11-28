@@ -1015,13 +1015,13 @@ void LoadWithStage4Setup0EBB(uint8_t slot)
     WR8(ZP->field82, cpu.a);
     pull_x();
     load_record(slot, 0xB3B4);
-    lda(rd8(0x20D5));
+    lda(rd8(zRaftRider));
     lda((uint8_t)(cpu.a & 0x02));
     if (cpu.a == 0) {
         ClearObject(slot);
         return;
     }
-    lda(rd8(0x20D5));
+    lda(rd8(zRaftRider));
     lda((uint8_t)(cpu.a & 0x01));
     WR8(OBJ->facing_left[0], cpu.a);
     lda(0x03);
@@ -1523,13 +1523,13 @@ void RideRaft0EBC(uint8_t slot)
     if (cpu.a == 0x02) {
         lda(RD8(OBJ->facing_left[0]));
         lda((uint8_t)(cpu.a & 0x01));
-        lda((uint8_t)(cpu.a | rd8(0x20D5)));
-        wr8(0x20D5, cpu.a);
+        lda((uint8_t)(cpu.a | rd8(zRaftRider)));
+        wr8(zRaftRider, cpu.a);
         tst_(slot, 0x01, COL(OBJ->work_d));
         if ((cpu.p & P_Z) == 0) {
             lda(0x02);
-            lda((uint8_t)(cpu.a | rd8(0x20D5)));
-            wr8(0x20D5, cpu.a);
+            lda((uint8_t)(cpu.a | rd8(zRaftRider)));
+            wr8(zRaftRider, cpu.a);
         }
     }
     sub_(NudgeByWave0EBC, slot, 0xB8A7);

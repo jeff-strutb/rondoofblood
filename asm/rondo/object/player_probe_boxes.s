@@ -6,12 +6,13 @@
 ; WAITS: no.
 ; Entry: A probe, X object. Exit: A 4, N 0, Z 1, C 1, Y 16, X kept, V from the last column's read or add.
 ; Clobbers zTemp00-0D.
+ProbeBoxes05C0Words = $BCEC ; a table of the loaded overlay, read here
 ProbeBoxes05C0:
     asl a
     tay
-    lda a:$BCEC,y
+    lda a:ProbeBoxes05C0Words,y
     sta z:zTemp0C
-    lda a:$BCED,y
+    lda a:ProbeBoxes05C0Words+1,y
     sta z:zTemp0D
     cly
     sty z:zTemp0A
@@ -70,15 +71,16 @@ ProbeBoxes05C0_at0:
 ; HOW: The shared second-look body with the same table at $BCEC.
 ; WAITS: no.
 ; Entry, exit: as ProbeBoxes05C0.
+ProbeBoxesFlagged05C0Words = $BCEC ; a table of the loaded overlay, read here
 ProbeBoxesFlagged05C0:
     pha
     jsr ProbeBoxes05C0
     pla
     asl a
     tay
-    lda a:$BCEC,y
+    lda a:ProbeBoxesFlagged05C0Words,y
     sta z:zTemp0C
-    lda a:$BCED,y
+    lda a:ProbeBoxesFlagged05C0Words+1,y
     sta z:zTemp0D
     cly
     sty z:zTemp0A
@@ -147,12 +149,13 @@ ProbeBoxesFlagged05C0_at0:
 ; WAITS: no.
 ; Entry: A probe, X object. Exit: A 4, N 0, Z 1, C 1, Y 16, X kept, V from the last column's read or add.
 ; Clobbers zTemp00-0D.
+ProbeBoxes0720Words = $C0D4 ; a table of the loaded overlay, read here
 ProbeBoxes0720:
     asl a
     tay
-    lda a:$C0D4,y
+    lda a:ProbeBoxes0720Words,y
     sta z:zTemp0C
-    lda a:$C0D5,y
+    lda a:ProbeBoxes0720Words+1,y
     sta z:zTemp0D
     cly
     sty z:zTemp0A
@@ -211,15 +214,16 @@ ProbeBoxes0720_at0:
 ; HOW: The shared second-look body with the same table at $C0D4.
 ; WAITS: no.
 ; Entry, exit: as ProbeBoxes0720.
+ProbeBoxesFlagged0720Words = $C0D4 ; a table of the loaded overlay, read here
 ProbeBoxesFlagged0720:
     pha
     jsr ProbeBoxes0720
     pla
     asl a
     tay
-    lda a:$C0D4,y
+    lda a:ProbeBoxesFlagged0720Words,y
     sta z:zTemp0C
-    lda a:$C0D5,y
+    lda a:ProbeBoxesFlagged0720Words+1,y
     sta z:zTemp0D
     cly
     sty z:zTemp0A
@@ -288,12 +292,13 @@ ProbeBoxesFlagged0720_at0:
 ; WAITS: no.
 ; Entry: A probe, X object. Exit: A 4, N 0, Z 1, C 1, Y 16, X kept, V from the last column's read or add.
 ; Clobbers zTemp00-0D.
+ProbeBoxes0880Words = $C251 ; a table of the loaded overlay, read here
 ProbeBoxes0880:
     asl a
     tay
-    lda a:$C251,y
+    lda a:ProbeBoxes0880Words,y
     sta z:zTemp0C
-    lda a:$C252,y
+    lda a:ProbeBoxes0880Words+1,y
     sta z:zTemp0D
     cly
     sty z:zTemp0A
@@ -352,15 +357,16 @@ ProbeBoxes0880_at0:
 ; HOW: The shared second-look body with the same table at $C251.
 ; WAITS: no.
 ; Entry, exit: as ProbeBoxes0880.
+ProbeBoxesFlagged0880Words = $C251 ; a table of the loaded overlay, read here
 ProbeBoxesFlagged0880:
     pha
     jsr ProbeBoxes0880
     pla
     asl a
     tay
-    lda a:$C251,y
+    lda a:ProbeBoxesFlagged0880Words,y
     sta z:zTemp0C
-    lda a:$C252,y
+    lda a:ProbeBoxesFlagged0880Words+1,y
     sta z:zTemp0D
     cly
     sty z:zTemp0A
@@ -429,12 +435,13 @@ ProbeBoxesFlagged0880_at0:
 ; WAITS: no.
 ; Entry: A probe, X object. Exit: A 4, N 0, Z 1, C 1, Y 16, X kept, V from the last column's read or add.
 ; Clobbers zTemp00-0D.
+ProbeBoxes09E0Words = $C186 ; a table of the loaded overlay, read here
 ProbeBoxes09E0:
     asl a
     tay
-    lda a:$C186,y
+    lda a:ProbeBoxes09E0Words,y
     sta z:zTemp0C
-    lda a:$C187,y
+    lda a:ProbeBoxes09E0Words+1,y
     sta z:zTemp0D
     cly
     sty z:zTemp0A
@@ -493,15 +500,16 @@ ProbeBoxes09E0_at0:
 ; HOW: The shared second-look body with the same table at $C186.
 ; WAITS: no.
 ; Entry, exit: as ProbeBoxes09E0.
+ProbeBoxesFlagged09E0Words = $C186 ; a table of the loaded overlay, read here
 ProbeBoxesFlagged09E0:
     pha
     jsr ProbeBoxes09E0
     pla
     asl a
     tay
-    lda a:$C186,y
+    lda a:ProbeBoxesFlagged09E0Words,y
     sta z:zTemp0C
-    lda a:$C187,y
+    lda a:ProbeBoxesFlagged09E0Words+1,y
     sta z:zTemp0D
     cly
     sty z:zTemp0A
@@ -570,12 +578,13 @@ ProbeBoxesFlagged09E0_at0:
 ; WAITS: no.
 ; Entry: A probe, X object. Exit: A 4, N 0, Z 1, C 1, Y 16, X kept, V from the last column's read or add.
 ; Clobbers zTemp00-0D.
+ProbeBoxes0B40Words = $B38E ; a table of the loaded overlay, read here
 ProbeBoxes0B40:
     asl a
     tay
-    lda a:$B38E,y
+    lda a:ProbeBoxes0B40Words,y
     sta z:zTemp0C
-    lda a:$B38F,y
+    lda a:ProbeBoxes0B40Words+1,y
     sta z:zTemp0D
     cly
     sty z:zTemp0A
@@ -634,15 +643,16 @@ ProbeBoxes0B40_at0:
 ; HOW: The shared second-look body with the same table at $B38E.
 ; WAITS: no.
 ; Entry, exit: as ProbeBoxes0B40.
+ProbeBoxesFlagged0B40Words = $B38E ; a table of the loaded overlay, read here
 ProbeBoxesFlagged0B40:
     pha
     jsr ProbeBoxes0B40
     pla
     asl a
     tay
-    lda a:$B38E,y
+    lda a:ProbeBoxesFlagged0B40Words,y
     sta z:zTemp0C
-    lda a:$B38F,y
+    lda a:ProbeBoxesFlagged0B40Words+1,y
     sta z:zTemp0D
     cly
     sty z:zTemp0A
@@ -711,12 +721,13 @@ ProbeBoxesFlagged0B40_at0:
 ; WAITS: no.
 ; Entry: A probe, X object. Exit: A 4, N 0, Z 1, C 1, Y 16, X kept, V from the last column's read or add.
 ; Clobbers zTemp00-0D.
+ProbeBoxes0CA0Words = $C1A5 ; a table of the loaded overlay, read here
 ProbeBoxes0CA0:
     asl a
     tay
-    lda a:$C1A5,y
+    lda a:ProbeBoxes0CA0Words,y
     sta z:zTemp0C
-    lda a:$C1A6,y
+    lda a:ProbeBoxes0CA0Words+1,y
     sta z:zTemp0D
     cly
     sty z:zTemp0A
@@ -775,15 +786,16 @@ ProbeBoxes0CA0_at0:
 ; HOW: The shared second-look body with the same table at $C1A5.
 ; WAITS: no.
 ; Entry, exit: as ProbeBoxes0CA0.
+ProbeBoxesFlagged0CA0Words = $C1A5 ; a table of the loaded overlay, read here
 ProbeBoxesFlagged0CA0:
     pha
     jsr ProbeBoxes0CA0
     pla
     asl a
     tay
-    lda a:$C1A5,y
+    lda a:ProbeBoxesFlagged0CA0Words,y
     sta z:zTemp0C
-    lda a:$C1A6,y
+    lda a:ProbeBoxesFlagged0CA0Words+1,y
     sta z:zTemp0D
     cly
     sty z:zTemp0A
@@ -852,12 +864,13 @@ ProbeBoxesFlagged0CA0_at0:
 ; WAITS: no.
 ; Entry: A probe, X object. Exit: A 4, N 0, Z 1, C 1, Y 16, X kept, V from the last column's read or add.
 ; Clobbers zTemp00-0D.
+ProbeBoxes0E00Words = $AF23 ; a table of the loaded overlay, read here
 ProbeBoxes0E00:
     asl a
     tay
-    lda a:$AF23,y
+    lda a:ProbeBoxes0E00Words,y
     sta z:zTemp0C
-    lda a:$AF24,y
+    lda a:ProbeBoxes0E00Words+1,y
     sta z:zTemp0D
     cly
     sty z:zTemp0A
@@ -916,15 +929,16 @@ ProbeBoxes0E00_at0:
 ; HOW: The shared second-look body with the same table at $AF23.
 ; WAITS: no.
 ; Entry, exit: as ProbeBoxes0E00.
+ProbeBoxesFlagged0E00Words = $AF23 ; a table of the loaded overlay, read here
 ProbeBoxesFlagged0E00:
     pha
     jsr ProbeBoxes0E00
     pla
     asl a
     tay
-    lda a:$AF23,y
+    lda a:ProbeBoxesFlagged0E00Words,y
     sta z:zTemp0C
-    lda a:$AF24,y
+    lda a:ProbeBoxesFlagged0E00Words+1,y
     sta z:zTemp0D
     cly
     sty z:zTemp0A
@@ -993,12 +1007,13 @@ ProbeBoxesFlagged0E00_at0:
 ; WAITS: no.
 ; Entry: A probe, X object. Exit: A 4, N 0, Z 1, C 1, Y 16, X kept, V from the last column's read or add.
 ; Clobbers zTemp00-0D.
+ProbeBoxes0F60Words = $B01F ; a table of the loaded overlay, read here
 ProbeBoxes0F60:
     asl a
     tay
-    lda a:$B01F,y
+    lda a:ProbeBoxes0F60Words,y
     sta z:zTemp0C
-    lda a:$B020,y
+    lda a:ProbeBoxes0F60Words+1,y
     sta z:zTemp0D
     cly
     sty z:zTemp0A
@@ -1057,15 +1072,16 @@ ProbeBoxes0F60_at0:
 ; HOW: The shared second-look body with the same table at $B01F.
 ; WAITS: no.
 ; Entry, exit: as ProbeBoxes0F60.
+ProbeBoxesFlagged0F60Words = $B01F ; a table of the loaded overlay, read here
 ProbeBoxesFlagged0F60:
     pha
     jsr ProbeBoxes0F60
     pla
     asl a
     tay
-    lda a:$B01F,y
+    lda a:ProbeBoxesFlagged0F60Words,y
     sta z:zTemp0C
-    lda a:$B020,y
+    lda a:ProbeBoxesFlagged0F60Words+1,y
     sta z:zTemp0D
     cly
     sty z:zTemp0A
@@ -1134,12 +1150,13 @@ ProbeBoxesFlagged0F60_at0:
 ; WAITS: no.
 ; Entry: A probe, X object. Exit: A 4, N 0, Z 1, C 1, Y 16, X kept, V from the last column's read or add.
 ; Clobbers zTemp00-0D.
+ProbeBoxes10C0Words = $C511 ; a table of the loaded overlay, read here
 ProbeBoxes10C0:
     asl a
     tay
-    lda a:$C511,y
+    lda a:ProbeBoxes10C0Words,y
     sta z:zTemp0C
-    lda a:$C512,y
+    lda a:ProbeBoxes10C0Words+1,y
     sta z:zTemp0D
     cly
     sty z:zTemp0A
@@ -1198,15 +1215,16 @@ ProbeBoxes10C0_at0:
 ; HOW: The shared second-look body with the same table at $C511.
 ; WAITS: no.
 ; Entry, exit: as ProbeBoxes10C0.
+ProbeBoxesFlagged10C0Words = $C511 ; a table of the loaded overlay, read here
 ProbeBoxesFlagged10C0:
     pha
     jsr ProbeBoxes10C0
     pla
     asl a
     tay
-    lda a:$C511,y
+    lda a:ProbeBoxesFlagged10C0Words,y
     sta z:zTemp0C
-    lda a:$C512,y
+    lda a:ProbeBoxesFlagged10C0Words+1,y
     sta z:zTemp0D
     cly
     sty z:zTemp0A
@@ -1416,12 +1434,13 @@ ProbeBoxesFlagged12D0_at0:
 ; WAITS: no.
 ; Entry: A probe, X object. Exit: A 4, N 0, Z 1, C 1, Y 16, X kept, V from the last column's read or add.
 ; Clobbers zTemp00-0D.
+ProbeBoxes16C0Words = $BDA9 ; a table of the loaded overlay, read here
 ProbeBoxes16C0:
     asl a
     tay
-    lda a:$BDA9,y
+    lda a:ProbeBoxes16C0Words,y
     sta z:zTemp0C
-    lda a:$BDAA,y
+    lda a:ProbeBoxes16C0Words+1,y
     sta z:zTemp0D
     cly
     sty z:zTemp0A
@@ -1480,15 +1499,16 @@ ProbeBoxes16C0_at0:
 ; HOW: The shared second-look body with the same table at $BDA9.
 ; WAITS: no.
 ; Entry, exit: as ProbeBoxes16C0.
+ProbeBoxesFlagged16C0Words = $BDA9 ; a table of the loaded overlay, read here
 ProbeBoxesFlagged16C0:
     pha
     jsr ProbeBoxes16C0
     pla
     asl a
     tay
-    lda a:$BDA9,y
+    lda a:ProbeBoxesFlagged16C0Words,y
     sta z:zTemp0C
-    lda a:$BDAA,y
+    lda a:ProbeBoxesFlagged16C0Words+1,y
     sta z:zTemp0D
     cly
     sty z:zTemp0A
@@ -1557,12 +1577,13 @@ ProbeBoxesFlagged16C0_at0:
 ; WAITS: no.
 ; Entry: A probe, X object. Exit: A 4, N 0, Z 1, C 1, Y 16, X kept, V from the last column's read or add.
 ; Clobbers zTemp00-0D.
+ProbeBoxes13F0Words = $C4B9 ; a table of the loaded overlay, read here
 ProbeBoxes13F0:
     asl a
     tay
-    lda a:$C4B9,y
+    lda a:ProbeBoxes13F0Words,y
     sta z:zTemp0C
-    lda a:$C4BA,y
+    lda a:ProbeBoxes13F0Words+1,y
     sta z:zTemp0D
     cly
     sty z:zTemp0A
@@ -1622,15 +1643,16 @@ ProbeBoxes13F0_at0:
 ; HOW: The shared second-look body with the same table at $C4B9.
 ; WAITS: no.
 ; Entry, exit: as ProbeBoxes13F0.
+ProbeBoxesFlagged13F0Words = $C4B9 ; a table of the loaded overlay, read here
 ProbeBoxesFlagged13F0:
     pha
     jsr ProbeBoxes13F0
     pla
     asl a
     tay
-    lda a:$C4B9,y
+    lda a:ProbeBoxesFlagged13F0Words,y
     sta z:zTemp0C
-    lda a:$C4BA,y
+    lda a:ProbeBoxesFlagged13F0Words+1,y
     sta z:zTemp0D
     cly
     sty z:zTemp0A
@@ -1699,12 +1721,13 @@ ProbeBoxesFlagged13F0_at0:
 ; WAITS: no.
 ; Entry: A probe, X object. Exit: A 4, N 0, Z 1, C 1, Y 16, X kept, V from the last column's read or add.
 ; Clobbers zTemp00-0D.
+ProbeBoxes18D0Words = $C285 ; a table of the loaded overlay, read here
 ProbeBoxes18D0:
     asl a
     tay
-    lda a:$C285,y
+    lda a:ProbeBoxes18D0Words,y
     sta z:zTemp0C
-    lda a:$C286,y
+    lda a:ProbeBoxes18D0Words+1,y
     sta z:zTemp0D
     cly
     sty z:zTemp0A
@@ -1764,15 +1787,16 @@ ProbeBoxes18D0_at0:
 ; HOW: The shared second-look body with the same table at $C285.
 ; WAITS: no.
 ; Entry, exit: as ProbeBoxes18D0.
+ProbeBoxesFlagged18D0Words = $C285 ; a table of the loaded overlay, read here
 ProbeBoxesFlagged18D0:
     pha
     jsr ProbeBoxes18D0
     pla
     asl a
     tay
-    lda a:$C285,y
+    lda a:ProbeBoxesFlagged18D0Words,y
     sta z:zTemp0C
-    lda a:$C286,y
+    lda a:ProbeBoxesFlagged18D0Words+1,y
     sta z:zTemp0D
     cly
     sty z:zTemp0A

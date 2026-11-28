@@ -373,13 +373,14 @@ StepListThenTurnAround_at0:
 ; HOW: Table reads, ApplyVelocityX, StepObjectFrames, EdgeCodeByDirection, SideOfPlayer.
 ; WAITS: no.
 ; Entry: X object, Y kept unless the step sets it. Exit: as the last instruction that ran.
+StepSideToSideWithCenterCheckVxHi = $B462 ; a table of the loaded overlay, read here
 StepSideToSideWithCenterCheck:
     lda a:OBJ_FACING_LEFT,x
     asl a
     tay
-    lda a:$B462,y
+    lda a:StepSideToSideWithCenterCheckVxHi,y
     sta a:OBJ_VX_HI,x
-    lda a:$B462,y
+    lda a:StepSideToSideWithCenterCheckVxHi,y
     sta a:OBJ_VX_LO,x
     jsr VecApplyVelocityX
     lda #$75
@@ -458,13 +459,14 @@ StepListThenCountDownToState4_at0:
 ; HOW: Stores, a table read, an INC.
 ; WAITS: no.
 ; Entry: X object. Exit: A the table byte, Y the index, N and Z from the new OBJ_WORK_F.
+PickNextPhaseFromTableSubstate = $B4EC ; a table of the loaded overlay, read here
 PickNextPhaseFromTable:
     stz a:OBJ_ANIM_STEP,x
     stz a:OBJ_ANIM_TIMER,x
     lda a:OBJ_WORK_F,x
     and #$07
     tay
-    lda a:$B4EC,y
+    lda a:PickNextPhaseFromTableSubstate,y
     sta a:OBJ_SUBSTATE,x
     inc a:OBJ_WORK_F,x
     rts
@@ -475,6 +477,7 @@ PickNextPhaseFromTable:
 ; HOW: StepObjectFrames, SoundCommand, table reads, stores, an INC.
 ; WAITS: no.
 ; Entry: X object, Y kept unless the step sets it. Exit: as the last instruction that ran.
+StepListThenLeapWithSoundVxLo = $B532 ; a table of the loaded overlay, read here
 StepListThenLeapWithSound:
     lda #$25
     sta z:zTemp10
@@ -487,9 +490,9 @@ StepListThenLeapWithSound:
     lda a:OBJ_FACING_LEFT,x
     asl a
     tay
-    lda a:$B533,y
+    lda a:StepListThenLeapWithSoundVxLo+1,y
     sta a:OBJ_VX_HI,x
-    lda a:$B532,y
+    lda a:StepListThenLeapWithSoundVxLo,y
     sta a:OBJ_VX_LO,x
     lda #$06
     sta a:OBJ_VY_HI,x
@@ -505,6 +508,7 @@ StepListThenLeapWithSound_at0:
 ; HOW: A store, two ROLs, a table read, StepObjectFrames, ApplyVelocity, a 16-bit subtract in memory, a compare.
 ; WAITS: no.
 ; Entry: X object. Exit: as the last instruction that ran.
+FlyAndSagWithTwoListsListPointer = $B575 ; a table of the loaded overlay, read here
 FlyAndSagWithTwoLists:
     stz a:OBJ_WORK_C,x
     lda a:OBJ_VY_HI,x
@@ -513,9 +517,9 @@ FlyAndSagWithTwoLists:
     and #$01
     asl a
     tay
-    lda a:$B575,y
+    lda a:FlyAndSagWithTwoListsListPointer,y
     sta z:zTemp10
-    lda a:$B576,y
+    lda a:FlyAndSagWithTwoListsListPointer+1,y
     sta z:zTemp11
     jsr VecStepObjectFrames
     jsr VecApplyVelocity
@@ -557,6 +561,7 @@ SoundEvery32Frames_at0:
 ; HOW: StepObjectFrames, ApplyVelocity, HalveObjectVelocity, tests of OBJ_VY_HI and OBJ_VY_LO.
 ; WAITS: no.
 ; Entry: X object, Y kept unless the step sets it. Exit: as the last instruction that ran.
+StepListSlowDownThenPickRandomBeyond = $B5D9 ; code of the loaded overlay
 StepListSlowDownThenPickRandom:
     lda #$80
     sta z:zTemp10
@@ -566,15 +571,15 @@ StepListSlowDownThenPickRandom:
     jsr VecApplyVelocity
     lda a:OBJ_WORK_D,x
     and #$07
-    bne $B5D8
-    jsr $B5D9
+    bne PickRandomThenState3+$14
+    jsr StepListSlowDownThenPickRandomBeyond
     lda a:OBJ_VY_HI,x
     ora a:OBJ_VY_LO,x
     beq PickRandomThenState3
     lda a:OBJ_VY_HI,x
     and a:OBJ_VY_LO,x
     cmp #$FF
-    bne $B5D8
+    bne PickRandomThenState3+$14
 
 ; @routine 05CB:5C4 PickRandomThenState3
 ; @run 70:B5C4

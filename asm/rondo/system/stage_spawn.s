@@ -61,9 +61,9 @@ SpawnStageObjectsRows01Long:
     jsr SpawnStageObjectLong
     inx
     jsr SpawnStageObjectLong
-    stz a:StageVar3616
+    stz a:StageShownStock
     lda #$C0
-    sta a:StageVar3616+1
+    sta a:StageSequenceDelay
     rmb5 z:zField8E
     lda #$65
     ldx #$02
@@ -83,15 +83,15 @@ SpawnStageObjectsRows34Long_at0:
     jsr SpawnStageObjectLong
     inx
     jsr SpawnStageObjectLong
-    dec a:$2BC4
-    dec a:$2CCD
+    dec a:OBJ_X_HI+84
+    dec a:OBJ_Y_HI+85
     lda #$04
-    sta a:$2DD4
-    sta a:$2E85
+    sta a:OBJ_VX_HI+84
+    sta a:OBJ_VY_HI+85
     lda #$20
-    sta a:$3564
-    sta a:$3565
+    sta a:OBJ_WORK_E+84
+    sta a:OBJ_WORK_E+85
     lda #$02
     sta a:TimeSlowMode
-    stz a:$3614
+    stz a:OBJ_WORK_G+84
     rts

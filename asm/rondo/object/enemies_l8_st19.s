@@ -17,12 +17,13 @@ LoadRecordInStateZero_at0:
 ; HOW: An AND, a table read by the state, SideOfPlayer, a store.
 ; WAITS: no.
 ; Entry: X object. Exit: as the last instruction that ran.
+FaceThePlayerByStateTableFacingLeft = $B596 ; a table of the loaded overlay, read here
 FaceThePlayerByStateTable:
     lda a:OBJ_WORK_H,x
     and #$07
     bne FaceThePlayerByStateTable_at0
     ldy a:OBJ_STATE,x
-    lda a:$B596,y
+    lda a:FaceThePlayerByStateTableFacingLeft,y
     beq FaceThePlayerByStateTable_at0
     jsr VecSideOfPlayer
     and #$01
@@ -36,11 +37,13 @@ FaceThePlayerByStateTable_at0:
 ; HOW: Two table reads by the state, a compare, stores.
 ; WAITS: no.
 ; Entry: X object. Exit: as the last instruction that ran.
+StateTableHurtFlagWorkA = $B5D2 ; a table of the loaded overlay, read here
+StateTableHurtFlagLimits = $B5E2 ; a table of the loaded overlay, compared against here
 StateTableHurtFlag:
     ldy a:OBJ_STATE,x
-    lda a:$B5D2,y
+    lda a:StateTableHurtFlagWorkA,y
     sta a:OBJ_WORK_A,x
-    lda a:$B5E2,y
+    lda a:StateTableHurtFlagLimits,y
     beq StateTableHurtFlag_at0
     lda a:OBJ_HIT_TAKEN,x
     cmp #$05
@@ -86,6 +89,7 @@ EnterState0FWhenFlagged_at0:
 ; HOW: A test, a subtract, two shifts, four table reads, stores.
 ; WAITS: no.
 ; Entry: X object. Exit: as the last instruction that ran.
+HitBoxByFrameTableHitboxDx = $C207 ; a table of the loaded overlay, read here
 HitBoxByFrameTable:
     lda a:OBJ_HITBOX_ON,x
     beq HitBoxByFrameTable_at0
@@ -97,13 +101,13 @@ HitBoxByFrameTable:
     asl a
     asl a
     tay
-    lda a:$C207,y
+    lda a:HitBoxByFrameTableHitboxDx,y
     sta a:OBJ_HITBOX_DX,x
-    lda a:$C208,y
+    lda a:HitBoxByFrameTableHitboxDx+1,y
     sta a:OBJ_HITBOX_DY,x
-    lda a:$C209,y
+    lda a:HitBoxByFrameTableHitboxDx+2,y
     sta a:OBJ_HITBOX_HALF_W,x
-    lda a:$C20A,y
+    lda a:HitBoxByFrameTableHitboxDx+3,y
     sta a:OBJ_HITBOX_HALF_H,x
 HitBoxByFrameTable_at0:
     rts
@@ -149,6 +153,7 @@ CountDownThenMusicAgain_at0:
 ; HOW: A memory decrement, table reads, StartScriptSlotKind1 between a PHX and a PLX, stores.
 ; WAITS: no.
 ; Entry: X object. Exit: as the last instruction that ran.
+StartScriptsFromTableLimits = $B729 ; a table of the loaded overlay, compared against here
 StartScriptsFromTable:
     dec a:OBJ_WORK_D,x
     bne StartScriptsFromTable_at0
@@ -157,19 +162,19 @@ StartScriptsFromTable:
     asl a
     asl a
     tay
-    lda a:$B72B,y
+    lda a:StartScriptsFromTableLimits+2,y
     sta a:OBJ_WORK_D,x
 StartScriptsFromTable_at0:
     lda a:OBJ_WORK_J,x
     asl a
     asl a
     tay
-    lda a:$B729,y
+    lda a:StartScriptsFromTableLimits,y
     cmp #$FF
     beq StartScriptsFromTable_at1
     sta a:OBJ_FRAME,x
     phx
-    lda a:$B72A,y
+    lda a:StartScriptsFromTableLimits+1,y
     ldx #$05
     jsr VecStartScriptSlotKind1
     plx
@@ -256,6 +261,7 @@ CountDownThenHopTowardPlayer_at0:
 ; HOW: StepObjectFrames, a table read, a store, a fall into the next routine.
 ; WAITS: no.
 ; Entry: X object, Y kept unless the step sets it. Exit: C 1 bounced, 0 not.
+StepListThenWallBounceVxHi = $B805 ; a table of the loaded overlay, read here
 StepListThenWallBounce:
     lda #$B7
     sta z:zTemp11
@@ -264,7 +270,7 @@ StepListThenWallBounce:
     jsr VecStepObjectFrames
     bcc HomeOnPointThenRingAndSound
     ldy a:OBJ_WORK_F,x
-    lda a:$B805,y
+    lda a:StepListThenWallBounceVxHi,y
     sta a:OBJ_VX_HI,x
 
 ; @routine 0B4B:7CC MoveXAndProbeWallBounce
@@ -368,6 +374,7 @@ StepListThenTileWriteAndSpawn_at1:
 ; HOW: DistanceXToPlayer, StepObjectFrames, SoundCommand, a table read, a tail jump.
 ; WAITS: no.
 ; Entry: X object, Y kept unless the step sets it. Exit: as the last instruction that ran.
+WaitThenStepListWithSoundAndBounceVxHi = $BC07 ; a table of the loaded overlay, read here
 WaitThenStepListWithSoundAndBounce:
     lda a:OBJ_SUBSTATE,x
     bne WaitThenStepListWithSoundAndBounce_at0
@@ -393,7 +400,7 @@ WaitThenStepListWithSoundAndBounce_at0:
     lda #$2C
     jsr VecSoundCommand
     ldy a:OBJ_FACING_LEFT,x
-    lda a:$BC07,y
+    lda a:WaitThenStepListWithSoundAndBounceVxHi,y
     sta a:OBJ_VX_HI,x
     jmp MoveXAndProbeWallBounce
 WaitThenStepListWithSoundAndBounce_at2:
@@ -436,12 +443,14 @@ StepListFallThenCountLandings_at0:
 ; HOW: LoadObjectRecord, ApplyVelocity, table reads, NegateVelocityX, ApplyGravityUnlimited.
 ; WAITS: no.
 ; Entry: X object. Exit: as the last instruction that ran. Reversing the speed ran in no script; the draft stops there.
+LoadRecordLeapByNumberThenFallVxHi = $BF9B ; a table of the loaded overlay, read here
+LoadRecordLeapByNumberThenFallVyLo = $BF9F ; a table of the loaded overlay, read here
 LoadRecordLeapByNumberThenFall:
     lda a:OBJ_STATE,x
     bne LoadRecordLeapByNumberThenFall_at0
     jsr VecLoadObjectRecord
     ldy a:OBJ_FACING_LEFT,x
-    lda a:$BF9B,y
+    lda a:LoadRecordLeapByNumberThenFallVxHi,y
     sta a:OBJ_VX_HI,x
     lda #$E0
     sta a:OBJ_VY_HI,x
@@ -450,13 +459,13 @@ LoadRecordLeapByNumberThenFall:
     asl a
     asl a
     tay
-    lda a:$BF9E,y
+    lda a:LoadRecordLeapByNumberThenFallVxHi+3,y
     sta a:OBJ_VX_HI,x
-    lda a:$BF9D,y
+    lda a:LoadRecordLeapByNumberThenFallVxHi+2,y
     sta a:OBJ_VX_LO,x
-    lda a:$BFA0,y
+    lda a:LoadRecordLeapByNumberThenFallVyLo+1,y
     sta a:OBJ_VY_HI,x
-    lda a:$BF9F,y
+    lda a:LoadRecordLeapByNumberThenFallVyLo,y
     sta a:OBJ_VY_LO,x
     lda a:OBJ_FACING_LEFT,x
     beq LoadRecordLeapByNumberThenFall_at1
@@ -473,12 +482,13 @@ LoadRecordLeapByNumberThenFall_at0:
 ; HOW: LoadObjectRecord, CopyObjectPlaceBack, table reads, stores, a tail jump into ClearObject.
 ; WAITS: no.
 ; Entry: X object. Exit: as the last instruction that ran. Clearing the object ran in no script; the draft stops there.
+FollowObject10HitBoxByFrameHitboxDx = $C33B ; a table of the loaded overlay, read here
 FollowObject10HitBoxByFrame:
     inc a:OBJ_WORK_D,x
     lda a:OBJ_STATE,x
     bne JumpByStateTable
     jmp VecLoadObjectRecord
-    lda a:$3680
+    lda a:OBJ_WORK_I+16
     bne FollowObject10HitBoxByFrame_at0
     stz a:OBJ_HITBOX_HALF_W,x
     stz a:OBJ_HITBOX_HALF_H,x
@@ -486,23 +496,23 @@ FollowObject10HitBoxByFrame:
 FollowObject10HitBoxByFrame_at0:
     ldy #$10
     jsr VecCopyObjectPlaceBack
-    lda a:$2A78
+    lda a:OBJ_FRAME+16
     sec
     sbc #$01
     asl a
     asl a
     tay
-    lda a:$C33B,y
+    lda a:FollowObject10HitBoxByFrameHitboxDx,y
     sta a:OBJ_HITBOX_DX,x
-    lda a:$C33C,y
+    lda a:FollowObject10HitBoxByFrameHitboxDx+1,y
     sta a:OBJ_HITBOX_DY,x
-    lda a:$C33D,y
+    lda a:FollowObject10HitBoxByFrameHitboxDx+2,y
     sta a:OBJ_HITBOX_HALF_W,x
-    lda a:$C33E,y
+    lda a:FollowObject10HitBoxByFrameHitboxDx+3,y
     sta a:OBJ_HITBOX_HALF_H,x
-    lda a:$2AD0
+    lda a:OBJ_FACING_LEFT+16
     sta a:OBJ_FACING_LEFT,x
-    lda a:$2760
+    lda a:OBJ_KIND+16
     cmp #$24
     beq FaceThePlayerInSomeStatesD
     jmp VecClearObject

@@ -44,8 +44,9 @@ StageVec800F_050D:
 ; HOW: One jump.
 ; WAITS: where the routine at $9991 waits; the jump adds nothing to the stack.
 ; Entry, exit: as the routine at $9991.
+StageVec8006_071DBeyond = $9991 ; code of the loaded overlay
 StageVec8006_071D:
-    jmp $9991
+    jmp StageVec8006_071DBeyond
 
 ; @routine 071D:00C StageVec800C_071D
 ; @run 6B:800C

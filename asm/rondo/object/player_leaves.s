@@ -314,12 +314,13 @@ HitKindFromBit1:
 ; HOW: LoadObjectRecord, OBJ_START_ARG and 1, the table at $9CFD; falls into the RTS at $9CFC's neighbour.
 ; WAITS: no.
 ; Entry: X object. Exit: A the frame, N and Z from it, Y the index, C from the load of the record. X kept.
+LoadRecordThenFrameByKindFrame = $9CFD ; a table of the loaded overlay, read here
 LoadRecordThenFrameByKind:
     jsr VecLoadObjectRecord
     lda a:OBJ_START_ARG,x
     and #$01
     tay
-    lda a:$9CFD,y
+    lda a:LoadRecordThenFrameByKindFrame,y
     sta a:OBJ_FRAME,x
 
 ; @routine 0720:4FC EmptyHandler9CFC
@@ -375,6 +376,7 @@ StoreHitFromTable:
 ; HOW: A pair of bytes in the table at $9AEF by tile, the second for the right half.
 ; WAITS: no.
 ; Entry: A tile, zTemp00 column, zTemp02 row. Exit: A $81; Y the index; C and V from the add.
+TileHalfStepAAt9A93Terms = $9AEF ; a table of the loaded overlay, added to here
 TileHalfStepAAt9A93:
     sec
     sbc #$83
@@ -383,7 +385,7 @@ TileHalfStepAAt9A93:
     bbr2 zTemp00,TileHalfStepAAt9A93_at0
     iny
 TileHalfStepAAt9A93_at0:
-    lda a:$9AEF,y
+    lda a:TileHalfStepAAt9A93Terms,y
     clc
     adc z:zTemp02
     sta z:zTemp02
@@ -396,6 +398,7 @@ TileHalfStepAAt9A93_at0:
 ; HOW: A pair of bytes in the table at $9AF7 by tile, the second for the left half.
 ; WAITS: no.
 ; Entry and exit: as TileHalfStepAAt9A93.
+TileHalfStepBAt9AA7Terms = $9AF7 ; a table of the loaded overlay, added to here
 TileHalfStepBAt9AA7:
     sec
     sbc #$8C
@@ -404,7 +407,7 @@ TileHalfStepBAt9AA7:
     bbs2 zTemp00,TileHalfStepBAt9AA7_at0
     iny
 TileHalfStepBAt9AA7_at0:
-    lda a:$9AF7,y
+    lda a:TileHalfStepBAt9AA7Terms,y
     clc
     adc z:zTemp02
     sta z:zTemp02

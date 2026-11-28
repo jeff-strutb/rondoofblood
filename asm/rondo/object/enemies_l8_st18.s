@@ -4,6 +4,7 @@
 ; HOW: A test, a memory decrement, stores, an INC, a table read.
 ; WAITS: no.
 ; Entry: X object. Exit: C 1 when the timer ran out, 0 when not; N and Z from the last load or decrement.
+CountDownOrPickNextTimerWorkD = $B830 ; a table of the loaded overlay, read here
 CountDownOrPickNextTimer:
     lda a:OBJ_WORK_D,x
     beq CountdownNextStateC
@@ -19,7 +20,7 @@ CountDownOrPickNextTimer:
     lda a:OBJ_WORK_G,x
     and #$03
     tay
-    lda a:$B830,y
+    lda a:CountDownOrPickNextTimerWorkD,y
     sta a:OBJ_WORK_D,x
     sec
     rts
@@ -30,6 +31,8 @@ CountDownOrPickNextTimer:
 ; HOW: StepObjectFrames, SideOfPlayer, NextRandom, table reads, stores.
 ; WAITS: no.
 ; Entry: X object, Y kept unless the step sets it. Exit: as the last instruction that ran. The state 0 arm ran in no script; the draft stops there.
+StepListThenPickStateByLuckState = $B89D ; a table of the loaded overlay, read here
+StepListThenPickStateByLuckState2 = $B8A2 ; a table of the loaded overlay, read here
 StepListThenPickStateByLuck:
     lda a:OBJ_STATE,x
     bne StepListThenPickStateByLuck_at0
@@ -61,9 +64,9 @@ StepListThenPickStateByLuck_at1:
     clc
     adc z:zTemp00
     tay
-    lda a:$B8A2,y
+    lda a:StepListThenPickStateByLuckState2,y
     tay
-    lda a:$B89D,y
+    lda a:StepListThenPickStateByLuckState,y
     sta a:OBJ_STATE,x
     stz a:OBJ_SUBSTATE,x
     rts
@@ -74,6 +77,7 @@ StepListThenPickStateByLuck_at1:
 ; HOW: StepObjectFrames, SoundCommand, DistanceXToPlayer, table reads, stores, NegateVelocityX.
 ; WAITS: no.
 ; Entry: X object, Y kept unless the step sets it. Exit: as the last instruction that ran. Reversing the speed ran in no script; the draft stops there.
+StepListThenLeapByDistanceVxLo = $B93F ; a table of the loaded overlay, read here
 StepListThenLeapByDistance:
     lda #$B9
     sta z:zTemp11
@@ -94,13 +98,13 @@ StepListThenLeapByDistance:
     asl a
     asl a
     tay
-    lda a:$B940,y
+    lda a:StepListThenLeapByDistanceVxLo+1,y
     sta a:OBJ_VX_HI,x
-    lda a:$B93F,y
+    lda a:StepListThenLeapByDistanceVxLo,y
     sta a:OBJ_VX_LO,x
-    lda a:$B942,y
+    lda a:StepListThenLeapByDistanceVxLo+3,y
     sta a:OBJ_VY_HI,x
-    lda a:$B941,y
+    lda a:StepListThenLeapByDistanceVxLo+2,y
     sta a:OBJ_VY_LO,x
     inc a:OBJ_SUBSTATE,x
     lda a:OBJ_FACING_LEFT,x
@@ -225,15 +229,16 @@ StepListThenState5_at0:
 ; HOW: SoundCommand, table reads, stores, an INC.
 ; WAITS: no.
 ; Entry: X object, Y kept for the sound. Exit: as the last instruction that ran.
+SoundThenLeapByFacingVxLo = $BC6B ; a table of the loaded overlay, read here
 SoundThenLeapByFacing:
     lda #$B8
     jsr VecSoundCommand
     lda a:OBJ_FACING_LEFT,x
     asl a
     tay
-    lda a:$BC6C,y
+    lda a:SoundThenLeapByFacingVxLo+1,y
     sta a:OBJ_VX_HI,x
-    lda a:$BC6B,y
+    lda a:SoundThenLeapByFacingVxLo,y
     sta a:OBJ_VX_LO,x
     lda #$FC
     sta a:OBJ_VY_HI,x

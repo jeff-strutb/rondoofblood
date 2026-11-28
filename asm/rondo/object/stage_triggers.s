@@ -62,10 +62,10 @@ StageTriggerObject_at0:
 ; WAITS: no.
 ; Entry: nothing. Exit: all registers and flags kept.
 ClearStageTimers:
-    stz a:$34CA
-    stz a:$34CB
-    stz a:$34CC
-    stz a:$34CD
+    stz a:OBJ_WORK_D+18
+    stz a:OBJ_WORK_D+19
+    stz a:OBJ_WORK_D+20
+    stz a:OBJ_WORK_D+21
     rts
 
 ; @routine 092E:2FC StageTriggerObjectB

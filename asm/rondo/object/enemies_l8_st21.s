@@ -121,9 +121,11 @@ BreakIntoPiecesAtFifthHit_at0:
 ; HOW: FindFreeSlotFrom20, StartObjectAtPlace, table reads, stores between a PHX and a PLX.
 ; WAITS: no.
 ; Entry: X object, zTemp00 the number. Exit: as the last instruction that ran.
+StartPieceWithSpeedFromTableVxLo = $B18A ; a table of the loaded overlay, read here
+StartPieceWithSpeedFromTableVyLo = $B192 ; a table of the loaded overlay, read here
 StartPieceWithSpeedFromTable:
     jsr VecFindFreeSlotFrom20
-    bcc $B14F
+    bcc BreakIntoPiecesAtFifthHit+$4F
     lda #$A4
     jsr VecStartObjectAtPlace
     phx
@@ -138,13 +140,13 @@ StartPieceWithSpeedFromTable:
     lda z:zTemp00
     asl a
     tax
-    lda a:$B18A,x
+    lda a:StartPieceWithSpeedFromTableVxLo,x
     sta a:OBJ_VX_LO,y
-    lda a:$B18B,x
+    lda a:StartPieceWithSpeedFromTableVxLo+1,x
     sta a:OBJ_VX_HI,y
-    lda a:$B192,x
+    lda a:StartPieceWithSpeedFromTableVyLo,x
     sta a:OBJ_VY_LO,y
-    lda a:$B193,x
+    lda a:StartPieceWithSpeedFromTableVyLo+1,x
     sta a:OBJ_VY_HI,y
     plx
     rts
@@ -212,11 +214,11 @@ SoundWhenHurtThenFlag:
     bcc SoundWhenHurtThenFlag_at0
     lda #$D2
     jsr VecSoundCommand
-    lda a:$32B8
+    lda a:OBJ_HEALTH+16
     cmp #$08
     bcs SoundWhenHurtThenFlag_at0
     lda #$05
-    sta a:$32B8
+    sta a:OBJ_HEALTH+16
     sta a:OBJ_WORK_H,x
     lda #$80
     ora a:OBJ_HIT_STATUS,x

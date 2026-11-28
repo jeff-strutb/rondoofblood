@@ -89,7 +89,7 @@ SaveAndMapStageBanksLong:
     tma #$20
     sta a:StageBlendStep+1
     tma #$40
-    sta a:StageVar371E+1
+    sta a:StageSavedMpr6
 
 ; @routine 05BF:65B MapStageBanksLong
 ; @run 6B:965B
@@ -113,7 +113,7 @@ MapStageBanksLong:
 ; WAITS: no.
 ; Entry: nothing. Exit: as RestoreStageBanks.
 RestoreStageBanksLong:
-    lda a:StageVar371E+1
+    lda a:StageSavedMpr6
     tam #$40
     lda a:StageBlendStep+1
     tam #$20

@@ -32,25 +32,27 @@ EnterStateFourOnFlag_out:
 ; WAITS: no.
 ; Entry: X object. Exit: A the last byte loaded (0 when cleared), N and Z from it, Y the
 ; table offset, C the last shift's carry. X kept. D clear.
+SetHitboxFromFrameTable = $B292 ; a table of the loaded overlay, read here
+SetHitboxFromFrameHitboxDx = $BA2E ; a table of the loaded overlay, read here
 SetHitboxFromFrame:
     lda a:OBJ_FRAME,x
     beq SetHitboxFromFrame_none
     sec
     sbc #$01
     tay
-    lda a:$B292,y
+    lda a:SetHitboxFromFrameTable,y
     beq SetHitboxFromFrame_none
     dec a
     asl a
     asl a
     tay
-    lda a:$BA2E,y
+    lda a:SetHitboxFromFrameHitboxDx,y
     sta a:OBJ_HITBOX_DX,x
-    lda a:$BA2F,y
+    lda a:SetHitboxFromFrameHitboxDx+1,y
     sta a:OBJ_HITBOX_DY,x
-    lda a:$BA30,y
+    lda a:SetHitboxFromFrameHitboxDx+2,y
     sta a:OBJ_HITBOX_HALF_W,x
-    lda a:$BA31,y
+    lda a:SetHitboxFromFrameHitboxDx+3,y
     sta a:OBJ_HITBOX_HALF_H,x
     rts
 SetHitboxFromFrame_none:
@@ -97,6 +99,7 @@ TurnAngleBack_out:
 ; Entry: X object. Exit: timer left: A kept, N and Z from the new timer. Moved on: A the last
 ; byte loaded, Y the row offset, N and Z from the new state, C bit 6 of the next kind. X kept.
 ; D clear.
+AdvanceOnTimerWorkE = $B614 ; a table of the loaded overlay, read here
 AdvanceOnTimer:
     dec a:OBJ_WORK_D,x
     bne AdvanceOnTimer_out
@@ -104,13 +107,13 @@ AdvanceOnTimer:
     asl a
     asl a
     tay
-    lda a:$B614,y
+    lda a:AdvanceOnTimerWorkE,y
     sta a:OBJ_WORK_E,x
-    lda a:$B615,y
+    lda a:AdvanceOnTimerWorkE+1,y
     sta a:OBJ_WORK_F,x
-    lda a:$B616,y
+    lda a:AdvanceOnTimerWorkE+2,y
     sta a:OBJ_WORK_G,x
-    lda a:$B617,y
+    lda a:AdvanceOnTimerWorkE+3,y
     sta a:OBJ_WORK_H,x
     inc a:OBJ_STATE,x
 AdvanceOnTimer_out:
@@ -126,6 +129,7 @@ AdvanceOnTimer_out:
 ; Entry: X object. Exit: timer left: A kept, N and Z from the new timer. Moved on: A the second
 ; table byte, Y the row offset, N and Z from the new state, C bit 7 of the next kind, V from
 ; the add of $12. X kept. D clear.
+LaunchOnTimerVxHi = $B59B ; a table of the loaded overlay, read here
 LaunchOnTimer:
     dec a:OBJ_WORK_D,x
     bne LaunchOnTimer_out
@@ -136,9 +140,9 @@ LaunchOnTimer:
     lda a:OBJ_START_ARG,x
     asl a
     tay
-    lda a:$B59B,y
+    lda a:LaunchOnTimerVxHi,y
     sta a:OBJ_VX_HI,x
-    lda a:$B59C,y
+    lda a:LaunchOnTimerVxHi+1,y
     sta a:OBJ_VY_HI,x
     inc a:OBJ_STATE,x
 LaunchOnTimer_out:
@@ -152,6 +156,7 @@ LaunchOnTimer_out:
 ; WAITS: no.
 ; Entry: X object. Exit: A the last byte, N and Z from it, Y the row offset, C the last shift's
 ; carry, V from the frame subtract. X kept. D clear.
+SetHitboxFromFrameFiveHitboxDx = $BC13 ; a table of the loaded overlay, read here
 SetHitboxFromFrameFive:
     lda a:OBJ_FRAME,x
     sec
@@ -159,13 +164,13 @@ SetHitboxFromFrameFive:
     asl a
     asl a
     tay
-    lda a:$BC13,y
+    lda a:SetHitboxFromFrameFiveHitboxDx,y
     sta a:OBJ_HITBOX_DX,x
-    lda a:$BC14,y
+    lda a:SetHitboxFromFrameFiveHitboxDx+1,y
     sta a:OBJ_HITBOX_DY,x
-    lda a:$BC15,y
+    lda a:SetHitboxFromFrameFiveHitboxDx+2,y
     sta a:OBJ_HITBOX_HALF_W,x
-    lda a:$BC16,y
+    lda a:SetHitboxFromFrameFiveHitboxDx+3,y
     sta a:OBJ_HITBOX_HALF_H,x
     rts
 
@@ -202,6 +207,7 @@ EnterStateFiveOnPlayerState9_out:
 ; WAITS: no.
 ; Entry: X object. Exit: A the table byte, Y its index, N and Z from the counter's new value.
 ; X kept. D clear.
+StopAndPickPhaseSubstate = $B84B ; a table of the loaded overlay, read here
 StopAndPickPhase:
     stz a:OBJ_WORK_I,x
     stz a:OBJ_VX_HI,x
@@ -211,7 +217,7 @@ StopAndPickPhase:
     lda a:OBJ_WORK_K,x
     and #$07
     tay
-    lda a:$B84B,y
+    lda a:StopAndPickPhaseSubstate,y
     sta a:OBJ_SUBSTATE,x
     inc a:OBJ_WORK_K,x
     rts

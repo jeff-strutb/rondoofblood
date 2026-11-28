@@ -4,6 +4,8 @@
 ; HOW: A loop of FindFreeSlotFrom20, StartObjectAtPlace, a table read by the number times 8, stores. zD9 and zDA keep their address form until they have names.
 ; WAITS: no.
 ; Entry: X object. Exit: as the last instruction that ran.
+StartRingOfPiecesWorkD = $ABE8 ; a table of the loaded overlay, read here
+StartRingOfPiecesWorkG = $ABEC ; a table of the loaded overlay, read here
 StartRingOfPieces:
     cly
 StartRingOfPieces_at1:
@@ -18,19 +20,19 @@ StartRingOfPieces_at1:
     asl a
     asl a
     tax
-    lda a:$ABE8,x
+    lda a:StartRingOfPiecesWorkD,x
     sta a:OBJ_WORK_D,y
-    lda a:$ABE9,x
+    lda a:StartRingOfPiecesWorkD+1,x
     sta a:OBJ_VX_HI,y
-    lda a:$ABEA,x
+    lda a:StartRingOfPiecesWorkD+2,x
     sta a:OBJ_VY_HI,y
-    lda a:$ABEB,x
+    lda a:StartRingOfPiecesWorkD+3,x
     sta a:OBJ_WORK_F,y
-    lda a:$ABEC,x
+    lda a:StartRingOfPiecesWorkG,x
     sta a:OBJ_WORK_G,y
-    lda a:$ABED,x
+    lda a:StartRingOfPiecesWorkG+1,x
     sta a:OBJ_WORK_H,y
-    lda a:$ABEE,x
+    lda a:StartRingOfPiecesWorkG+2,x
     sta a:OBJ_WORK_I,y
     ldx z:zRichterObject
     ldy z:zHitSlot
@@ -106,6 +108,7 @@ SoundBAAtScreen2_at0:
 ; HOW: MaybeSound19AndSpawnPiece, SoundCommand, ApplyVelocityY, DrawTileScript, RecordObjectEvent, ClearObject.
 ; WAITS: no.
 ; Entry: X object, Y kept for the sounds. Exit: as the last instruction that ran. The byte at $3BF0 keeps its address form until it has a name.
+PulseWaterLevelAndScatterRasterwaterwanted = $AD6B ; a table of the loaded overlay, read here
 PulseWaterLevelAndScatter:
     lda #$02
     sta a:PlayerStartPose
@@ -137,9 +140,9 @@ PulseWaterLevelAndScatter_at0:
     and #$03
     asl a
     tay
-    lda a:$AD6B,y
+    lda a:PulseWaterLevelAndScatterRasterwaterwanted,y
     sta a:RasterWaterWanted
-    lda a:$AD6C,y
+    lda a:PulseWaterLevelAndScatterRasterwaterwanted+1,y
     sta a:LevelYHi
     rts
 
@@ -169,6 +172,7 @@ LoadRecordThenDrawTileScript2_at0:
 ; HOW: DrawTileScript, SoundCommand, ScatterPiecesDownward, table reads, stores.
 ; WAITS: no.
 ; Entry: X object, Y kept for the sound. Exit: as the last instruction that ran.
+DrawTileScriptStepsThenScatterHitboxDy = $AE02 ; a table of the loaded overlay, read here
 DrawTileScriptStepsThenScatter:
     lda a:OBJ_X_HI,x
     beq DrawTileScriptStepsThenScatter_at0
@@ -198,9 +202,9 @@ DrawTileScriptStepsThenScatter_at0:
     bcs DrawTileScriptStepsThenScatter_at2
     asl a
     tay
-    lda a:$AE02,y
+    lda a:DrawTileScriptStepsThenScatterHitboxDy,y
     sta a:OBJ_HITBOX_DY,x
-    lda a:$AE03,y
+    lda a:DrawTileScriptStepsThenScatterHitboxDy+1,y
     sta a:OBJ_FRAME,x
 DrawTileScriptStepsThenScatter_at1:
     rts
@@ -222,6 +226,7 @@ DrawTileScriptStepsThenScatter_at2:
 ; HOW: An add and a subtract of OBJ_HITBOX_DY on OBJ_Y_LO, a loop of FindFreeSlotFrom30, StartObjectAtPlace and ApplyVelocityX with X and Y swapped, a counter in zTemp00. zD9 keeps its address form until it has a name.
 ; WAITS: no.
 ; Entry: X object. Exit: as the last instruction that ran.
+ScatterPiecesDownwardVxHi = $AE4E ; a table of the loaded overlay, read here
 ScatterPiecesDownward:
     lda a:OBJ_Y_LO,x
     clc
@@ -238,7 +243,7 @@ ScatterPiecesDownward_at1:
     lda z:zTemp00
     and #$01
     tax
-    lda a:$AE4E,x
+    lda a:ScatterPiecesDownwardVxHi,x
     sta a:OBJ_VX_HI,y
     sxy
     jsr VecApplyVelocityX

@@ -47,6 +47,7 @@ BossFrameRoutines:
 ; HOW: An INC, three calls, a table read, StartListChannelKind2 between a PHX and a PLX.
 ; WAITS: no.
 ; Entry: X object. Exit: as the last instruction that ran.
+BossFrameRoutinesCTerms = $B169 ; a table of the loaded overlay, added to here
 BossFrameRoutinesC:
     inc a:OBJ_WORK_D,x
     jsr FlagThenHitsCompare
@@ -59,7 +60,7 @@ BossFrameRoutinesC:
     sec
     sbc #$01
     tay
-    lda a:$B169,y
+    lda a:BossFrameRoutinesCTerms,y
     beq BossFrameRoutinesC_at0
     phx
     clc
@@ -115,12 +116,13 @@ HurtSoundsThenRunTable:
 ; HOW: Three calls, a table read, a call into the original code.
 ; WAITS: no.
 ; Entry: X object, Y kept for the sound. Exit: as the last instruction that ran. The call into HitBoxRowByFrameKind (0F6D:523) ran in no script; the draft stops there.
+BossFrameRoutinesDTable = $BBB0 ; a table of the loaded overlay, read here
 BossFrameRoutinesD:
     jsr EnterState0EWhenFlagged
     jsr FlashWhenHurtThenSound
     bsr JumpByStateTable0F6C3C0
     ldy a:OBJ_STATE,x
-    lda a:$BBB0,y
+    lda a:BossFrameRoutinesDTable,y
     beq BossFrameRoutinesD_at0
     jsr HitBoxRowByFrameKind
 BossFrameRoutinesD_at0:
@@ -146,18 +148,20 @@ BossFrameRoutinesD_at0:
 ; HOW: A read of the frame as Y, a table read, two shifts, four table reads and stores.
 ; WAITS: no.
 ; Entry: X object. Exit: A the last byte read, Y the row, C bit 6 of the kind, N and Z from A. The tables at $C545 and $C575 keep their address form until they have a name.
+HitBoxRowByFrameKindTable = $C545 ; a table of the loaded overlay, read here
+HitBoxRowByFrameKindHitboxHalfW = $C575 ; a table of the loaded overlay, read here
 HitBoxRowByFrameKind:
     ldy a:OBJ_FRAME,x
-    lda a:$C545,y
+    lda a:HitBoxRowByFrameKindTable,y
     asl a
     asl a
     tay
-    lda a:$C575,y
+    lda a:HitBoxRowByFrameKindHitboxHalfW,y
     sta a:OBJ_HITBOX_HALF_W,x
-    lda a:$C576,y
+    lda a:HitBoxRowByFrameKindHitboxHalfW+1,y
     sta a:OBJ_HITBOX_HALF_H,x
-    lda a:$C577,y
+    lda a:HitBoxRowByFrameKindHitboxHalfW+2,y
     sta a:OBJ_HITBOX_DX,x
-    lda a:$C578,y
+    lda a:HitBoxRowByFrameKindHitboxHalfW+3,y
     sta a:OBJ_HITBOX_DY,x
     rts

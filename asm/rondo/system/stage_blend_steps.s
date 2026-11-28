@@ -149,35 +149,35 @@ BlendStageScoreRowsLong_at2:
     lda #$05
     sta a:StageBlendStep
 BlendStageScoreRowsLong_at3:
-    lda a:StageVar350E
+    lda a:StageShownScore0
     cmp z:zScore0
     bne BlendStageScoreRowsLong_at1
-    lda a:StageVar3566
+    lda a:StageShownScore1
     cmp z:zScore1
     bne BlendStageScoreRowsLong_at1
-    lda a:StageVar35BE
+    lda a:StageShownScore2
     cmp z:zScore2
     beq BlendStageScoreRowsLong_at0
     inc a:StageBlendStep
     lda z:zScore0
-    sta a:StageVar371E
+    sta a:StageBlendScore0
     lda z:zScore1
-    sta a:$3776
+    sta a:OBJ_WORK_K+86
     lda z:zScore2
-    sta a:$37CE
+    sta a:OBJ_WORK_L+86
 BlendStageScoreRowsLong_at1:
     phx
-    lda a:StageVar350E
+    lda a:StageShownScore0
     sta z:zBiosAl
     lda z:zScore0
     ldx #$01
     jsr BlendStageRowChanges
-    lda a:StageVar3566
+    lda a:StageShownScore1
     sta z:zBiosAl
     lda z:zScore1
     ldx #$03
     jsr BlendStageRowChanges
-    lda a:StageVar35BE
+    lda a:StageShownScore2
     sta z:zBiosAl
     lda z:zScore2
     ldx #$05
@@ -189,10 +189,10 @@ BlendStageScoreRowsLong_at1:
     bne BlendStageScoreRowsLong_at0
     stz a:StageBlendStep
     lda z:zScore0
-    sta a:StageVar350E
+    sta a:StageShownScore0
     lda z:zScore1
-    sta a:StageVar3566
+    sta a:StageShownScore1
     lda z:zScore2
-    sta a:StageVar35BE
+    sta a:StageShownScore2
 BlendStageScoreRowsLong_at0:
     jmp RestoreStageBanksLong

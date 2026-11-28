@@ -168,17 +168,19 @@ StartThreeNumberedObjects_at0:
 ; HOW: LoadObjectRecord, table reads (bank 70), an add.
 ; WAITS: no.
 ; Entry: X object. Exit: A the frame, N, Z, C and V from the add; Y OBJ_WORK_D.
+LoadThenSpeedFromTableVxLo = $AD21 ; a table of the loaded overlay, read here
+LoadThenSpeedFromTableWorkE = $AD29 ; a table of the loaded overlay, read here
 LoadThenSpeedFromTable:
     jsr VecLoadObjectRecord
     lda a:OBJ_WORK_D,x
     asl a
     tay
-    lda a:$AD22,y
+    lda a:LoadThenSpeedFromTableVxLo+1,y
     sta a:OBJ_VX_HI,x
-    lda a:$AD21,y
+    lda a:LoadThenSpeedFromTableVxLo,y
     sta a:OBJ_VX_LO,x
     ldy a:OBJ_WORK_D,x
-    lda a:$AD29,y
+    lda a:LoadThenSpeedFromTableWorkE,y
     sta a:OBJ_WORK_E,x
     tya
     clc
@@ -237,6 +239,7 @@ FallAndBlinkThenClear_at1:
 ; HOW: Table reads (bank 70).
 ; WAITS: no.
 ; Entry: X object. Exit: A the last byte read, Y the row offset.
+SetHitBoxFromFrameTableHitboxDx = $B8F7 ; a table of the loaded overlay, read here
 SetHitBoxFromFrameTable:
     lda a:OBJ_FRAME,x
     sec
@@ -244,11 +247,11 @@ SetHitBoxFromFrameTable:
     asl a
     asl a
     tay
-    lda a:$B8F7,y
+    lda a:SetHitBoxFromFrameTableHitboxDx,y
     sta a:OBJ_HITBOX_DX,x
-    lda a:$B8F8,y
+    lda a:SetHitBoxFromFrameTableHitboxDx+1,y
     sta a:OBJ_HITBOX_DY,x
-    lda a:$B8F9,y
+    lda a:SetHitBoxFromFrameTableHitboxDx+2,y
     sta a:OBJ_HITBOX_HALF_W,x
     lda a:SoundMusicTable,y
     sta a:OBJ_HITBOX_HALF_H,x
@@ -260,6 +263,8 @@ SetHitBoxFromFrameTable:
 ; HOW: LoadObjectRecord, two loops, ClearObjectInY, StartObjectAtPlace.
 ; WAITS: no.
 ; Entry: X object. Exit: the last compare of Y with $16.
+LoadThenStartFiveFromTableTable = $AEDA ; a table of the loaded overlay, read here
+LoadThenStartFiveFromTableBuffer = $BBA6 ; a table of the loaded overlay, written here
 LoadThenStartFiveFromTable:
     jsr VecLoadObjectRecord
     stz a:OBJ_WORK_L,x
@@ -275,7 +280,7 @@ LoadThenStartFiveFromTable_at0:
     lda a:OBJ_X_LO,x
     sta a:RichterWallPushBits+1,y
     lda a:OBJ_Y_LO,x
-    sta a:$BBA6,y
+    sta a:LoadThenStartFiveFromTableBuffer,y
     iny
     cpy #$40
     bcc LoadThenStartFiveFromTable_at0
@@ -287,7 +292,7 @@ LoadThenStartFiveFromTable_at1:
     sec
     sbc #$11
     tay
-    lda a:$AEDA,y
+    lda a:LoadThenStartFiveFromTableTable,y
     ply
     jsr VecStartObjectAtPlace
     iny
@@ -329,10 +334,11 @@ SetFrameThenCountToNext_at0:
 ; HOW: Two table reads (bank 70), a tail jump into StepObjectFrames.
 ; WAITS: no.
 ; Entry: X object, Y the table index. Exit: as StepObjectFrames.
+StepListByIndex088AListPointer = $AF72 ; a table of the loaded overlay, read here
 StepListByIndex088A:
-    lda a:$AF72,y
+    lda a:StepListByIndex088AListPointer,y
     sta z:zTemp10
-    lda a:$AF73,y
+    lda a:StepListByIndex088AListPointer+1,y
     sta z:zTemp11
     jmp VecStepObjectFrames
 
@@ -430,19 +436,20 @@ StepListIndex0AThenSpawn_at1:
 ; HOW: NextRandom, table reads (bank 70).
 ; WAITS: no.
 ; Entry: X object. Exit: A the last byte read, Y the row offset, C clear.
+SpeedFromRandomRowVxLo = $B109 ; a table of the loaded overlay, read here
 SpeedFromRandomRow:
     jsr VecNextRandom
     and #$07
     asl a
     asl a
     tay
-    lda a:$B10A,y
+    lda a:SpeedFromRandomRowVxLo+1,y
     sta a:OBJ_VX_HI,x
-    lda a:$B109,y
+    lda a:SpeedFromRandomRowVxLo,y
     sta a:OBJ_VX_LO,x
-    lda a:$B10C,y
+    lda a:SpeedFromRandomRowVxLo+3,y
     sta a:OBJ_VY_HI,x
-    lda a:$B10B,y
+    lda a:SpeedFromRandomRowVxLo+2,y
     sta a:OBJ_VY_LO,x
     rts
 
@@ -474,6 +481,7 @@ FallBackInState9:
 ; HOW: Two ROLs, a table read (bank 70), a tail jump into ApplyVelocity.
 ; WAITS: no.
 ; Entry: X object, C passed into the first ROL. Exit: as ApplyVelocity, Y the table index.
+SpeedBySideOfScreenVxHi = $B259 ; a table of the loaded overlay, read here
 SpeedBySideOfScreen:
     lda #$02
     sta a:OBJ_WORK_E,x
@@ -482,7 +490,7 @@ SpeedBySideOfScreen:
     rol a
     and #$01
     tay
-    lda a:$B259,y
+    lda a:SpeedBySideOfScreenVxHi,y
     sta a:OBJ_VX_HI,x
     stz a:OBJ_VX_LO,x
     jmp VecApplyVelocity
@@ -511,6 +519,7 @@ NearPlayerThenPlaceOrState11_at0:
 ; HOW: SoundCommand, AngleToPlayer, NextRandom, SetVelocityFromAngle, an INC.
 ; WAITS: no.
 ; Entry: X object, Y kept for the sound's push. Exit: see the wrapper.
+SoundThenAimRandomLengthWords = $B2A7 ; a table of the loaded overlay, read here
 SoundThenAimRandomLength:
     lda #$2B
     jsr VecSoundCommand
@@ -520,9 +529,9 @@ SoundThenAimRandomLength:
     and #$03
     asl a
     tay
-    lda a:$B2A7,y
+    lda a:SoundThenAimRandomLengthWords,y
     sta z:zTemp00
-    lda a:$B2A8,y
+    lda a:SoundThenAimRandomLengthWords+1,y
     sta z:zTemp01
     pla
     jsr VecSetVelocityFromAngle
@@ -544,19 +553,21 @@ ClearFrame:
 ; HOW: Table reads (bank 70), copies.
 ; WAITS: no.
 ; Entry: X object. Exit: A $10, N and Z from it; Y the row.
+PlaceFromTableCopySlot10XLo = $B736 ; a table of the loaded overlay, read here
+PlaceFromTableCopySlot10YLo = $BBA6 ; a table of the loaded overlay, read here
 PlaceFromTableCopySlot10:
     ldy a:OBJ_WORK_E,x
-    lda a:$B736,y
+    lda a:PlaceFromTableCopySlot10XLo,y
     tay
     lda a:RichterWallPushBits+1,y
     sta a:OBJ_X_LO,x
-    lda a:$BBA6,y
+    lda a:PlaceFromTableCopySlot10YLo,y
     sta a:OBJ_Y_LO,x
-    lda a:$2A20
+    lda a:OBJ_SPRITE_SET+16
     sta a:OBJ_SPRITE_SET,x
-    lda a:$2A78
+    lda a:OBJ_FRAME+16
     sta a:OBJ_FRAME,x
-    lda a:$2AD0
+    lda a:OBJ_FACING_LEFT+16
     sta a:OBJ_FACING_LEFT,x
     lda #$10
     sta a:OBJ_SPRITE_ATTR,x
@@ -568,24 +579,27 @@ PlaceFromTableCopySlot10:
 ; HOW: Table reads (bank 70), StepObjectFrames.
 ; WAITS: no.
 ; Entry: X object, Y overwritten. Exit: as StepObjectFrames.
+PlaceFromTableThenStepListXLo = $B73A ; a table of the loaded overlay, read here
+PlaceFromTableThenStepListListPointer = $B73E ; a table of the loaded overlay, read here
+PlaceFromTableThenStepListYLo = $BBA6 ; a table of the loaded overlay, read here
 PlaceFromTableThenStepList:
     ldy a:OBJ_WORK_E,x
-    lda a:$B73A,y
+    lda a:PlaceFromTableThenStepListXLo,y
     tay
     lda a:RichterWallPushBits+1,y
     sta a:OBJ_X_LO,x
-    lda a:$BBA6,y
+    lda a:PlaceFromTableThenStepListYLo,y
     sta a:OBJ_Y_LO,x
     lda #$07
     sta a:OBJ_SPRITE_SET,x
-    lda a:$2AD0
+    lda a:OBJ_FACING_LEFT+16
     sta a:OBJ_FACING_LEFT,x
     lda a:OBJ_WORK_E,x
     asl a
     tay
-    lda a:$B73E,y
+    lda a:PlaceFromTableThenStepListListPointer,y
     sta z:zTemp10
-    lda a:$B73F,y
+    lda a:PlaceFromTableThenStepListListPointer+1,y
     sta z:zTemp11
     jsr VecStepObjectFrames
     rts
@@ -611,6 +625,7 @@ SetTimersOf12To15_at0:
 ; HOW: LoadObjectRecord, CopyObjectPlaceBack, table reads (bank 70), ClearObject.
 ; WAITS: no.
 ; Entry: X object. Exit: the compare with $20, or as ClearObject.
+FollowSlot10WithHitBoxHitboxDx = $B9DF ; a table of the loaded overlay, read here
 FollowSlot10WithHitBox:
     lda a:OBJ_STATE,x
     bne FollowSlot10WithHitBox_at0
@@ -618,30 +633,30 @@ FollowSlot10WithHitBox:
 FollowSlot10WithHitBox_at0:
     ldy #$10
     jsr VecCopyObjectPlaceBack
-    lda a:$2A78
+    lda a:OBJ_FRAME+16
     sec
     sbc #$01
     asl a
     asl a
     tay
-    lda a:$B9DF,y
+    lda a:FollowSlot10WithHitBoxHitboxDx,y
     sta a:OBJ_HITBOX_DX,x
-    lda a:$B9E0,y
+    lda a:FollowSlot10WithHitBoxHitboxDx+1,y
     sta a:OBJ_HITBOX_DY,x
-    lda a:$B9E1,y
+    lda a:FollowSlot10WithHitBoxHitboxDx+2,y
     sta a:OBJ_HITBOX_HALF_W,x
-    lda a:$B9E2,y
+    lda a:FollowSlot10WithHitBoxHitboxDx+3,y
     sta a:OBJ_HITBOX_HALF_H,x
-    lda a:$2AD0
+    lda a:OBJ_FACING_LEFT+16
     sta a:OBJ_FACING_LEFT,x
-    lda a:$3260
+    lda a:OBJ_HITBOX_ON+16
     sta a:OBJ_HITBOX_ON,x
     lda a:OBJ_HITBOX_HALF_W,x
     ora a:OBJ_HITBOX_HALF_H,x
     bne FollowSlot10WithHitBox_at1
     stz a:OBJ_HITBOX_ON,x
 FollowSlot10WithHitBox_at1:
-    lda a:$2760
+    lda a:OBJ_KIND+16
     cmp #$20
     beq FollowSlot10WithHitBox_at2
     jmp VecClearObject

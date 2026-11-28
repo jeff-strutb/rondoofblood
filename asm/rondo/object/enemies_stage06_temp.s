@@ -7,6 +7,7 @@
 ; HOW: BitMaskFromIndex, ClearObject, LoadObjectRecord, DrawTileScript.
 ; WAITS: no.
 ; Entry: X object. Exit: as the draw, as ClearObject, or as TilePieceInRange072A.
+TilePieceObject072AHitboxHalfW = $AE95 ; a table of the loaded overlay, read here
 TilePieceObject072A:
     lda a:OBJ_STATE,x
     bne TilePieceInRange072A
@@ -24,11 +25,11 @@ TilePieceObject072A_at0:
     asl a
     sta a:OBJ_WORK_E,x
     tay
-    lda a:$AE95,y
+    lda a:TilePieceObject072AHitboxHalfW,y
     sta a:OBJ_HITBOX_HALF_W,x
-    lda a:$AE96,y
+    lda a:TilePieceObject072AHitboxHalfW+1,y
     sta a:OBJ_HITBOX_HALF_H,x
-    lda a:$AE97,y
+    lda a:TilePieceObject072AHitboxHalfW+2,y
     clc
     adc a:OBJ_WORK_D,x
     cly
@@ -59,15 +60,16 @@ BitMaskFromIndex072A_at0:
 ; HOW: Compares of the position bytes, then DrawTilePiece072A or its second part.
 ; WAITS: no.
 ; Entry: X object. Exit: not drawn: the last compare; else as DrawTilePiece072A.
+TilePieceInRange072ABeyond = $A8ED ; code of the loaded overlay
 TilePieceInRange072A:
     lda a:OBJ_X_HI,x
     bne DrawTilePiece072A
     lda a:OBJ_Y_HI,x
-    beq $A890
+    beq DrawTilePiece072A+$E
     cmp #$FF
     beq TilePieceInRange072A_at0
     cmp #$01
-    bne $A8ED
+    bne TilePieceInRange072ABeyond
     lda a:OBJ_Y_LO,x
     cmp #$40
     bcc DrawTilePiece072A
@@ -86,9 +88,12 @@ TilePieceInRange072A_at0:
 ; HOW: DrawTileScript, a table read (bank 70), then a tail jump into the original bytes at $A8A8 (never run in a script).
 ; WAITS: no.
 ; Entry: X object. Exit: entry zero: as the table read; else the jump's.
+DrawTilePiece072ATerms = $AE97 ; a table of the loaded overlay, added to here
+DrawTilePiece072ATable = $AEA4 ; a table of the loaded overlay, read here
+DrawTilePiece072ABeyond = $A8ED ; code of the loaded overlay
 DrawTilePiece072A:
     ldy a:OBJ_WORK_E,x
-    lda a:$AE97,y
+    lda a:DrawTilePiece072ATerms,y
     clc
     adc a:OBJ_WORK_D,x
     cly
@@ -96,7 +101,7 @@ DrawTilePiece072A:
     lda a:OBJ_HIT_TAKEN,x
     sta z:zTemp00
     ldy a:OBJ_WORK_E,x
-    lda a:$AE98,y
+    lda a:DrawTilePiece072ATerms+1,y
     asl a
     asl a
     asl a
@@ -104,8 +109,8 @@ DrawTilePiece072A:
     clc
     adc z:zTemp00
     tay
-    lda a:$AEA4,y
-    beq $A8ED
+    lda a:DrawTilePiece072ATable,y
+    beq DrawTilePiece072ABeyond
 
 ; @routine 072A:235 ContactWithPlayer
 ; @run 70:AA35
@@ -281,6 +286,7 @@ ContactWithPlayer_at8:
 ; WAITS: no.
 ; Entry: X object. Exit: started: A $80, Y the table index, C bit 7 of the next kind, N set, Z clear;
 ; else as MoveAndWrapDriftA.
+RisingDriftBlockYLo = $B144 ; a table of the loaded overlay, read here
 RisingDriftBlock:
     lda a:OBJ_STATE,x
     bne MoveAndWrapDriftA
@@ -290,9 +296,9 @@ RisingDriftBlock:
     lda a:OBJ_START_ARG,x
     asl a
     tay
-    lda a:$B145,y
+    lda a:RisingDriftBlockYLo+1,y
     sta a:OBJ_Y_HI,x
-    lda a:$B144,y
+    lda a:RisingDriftBlockYLo,y
     sta a:OBJ_Y_LO,x
     lda #$FF
     sta a:OBJ_VY_HI,x
@@ -350,6 +356,7 @@ WrapVerticalDrift_at2:
 ; HOW: drift_start; later frames go on as MoveAndWrapDriftB.
 ; WAITS: no.
 ; Entry: X object. Exit: as RisingDriftBlock.
+LevelDriftBlockYLo = $B1A2 ; a table of the loaded overlay, read here
 LevelDriftBlock:
     lda a:OBJ_STATE,x
     bne MoveAndWrapDriftB
@@ -359,9 +366,9 @@ LevelDriftBlock:
     lda a:OBJ_START_ARG,x
     asl a
     tay
-    lda a:$B1A3,y
+    lda a:LevelDriftBlockYLo+1,y
     sta a:OBJ_Y_HI,x
-    lda a:$B1A2,y
+    lda a:LevelDriftBlockYLo,y
     sta a:OBJ_Y_LO,x
     lda #$00
     sta a:OBJ_VY_HI,x
@@ -551,6 +558,7 @@ FallingPieceMove_at0:
 ; HOW: LoadObjectRecord, RecordObjectEvent, ClearObjectInY and StartObjectAtPlace in a loop, SoundCommand, StartDebrisBurst.
 ; WAITS: no.
 ; Entry: X object, Y the sound driver's. Exit: see the wrapper.
+BreakIntoPiecesVxLo = $B30F ; a table of the loaded overlay, read here
 BreakIntoPieces:
     lda a:OBJ_STATE,x
     bne BreakIntoPieces_at0
@@ -569,13 +577,13 @@ BreakIntoPieces_at2:
     jsr VecStartObjectAtPlace
     phx
     ldx z:zTemp00
-    lda a:$B310,x
+    lda a:BreakIntoPiecesVxLo+1,x
     sta a:OBJ_VX_HI,y
-    lda a:$B30F,x
+    lda a:BreakIntoPiecesVxLo,x
     sta a:OBJ_VX_LO,y
-    lda a:$B312,x
+    lda a:BreakIntoPiecesVxLo+3,x
     sta a:OBJ_VY_HI,y
-    lda a:$B311,x
+    lda a:BreakIntoPiecesVxLo+2,x
     sta a:OBJ_VY_LO,y
     plx
     lda z:zTemp00
@@ -642,6 +650,10 @@ FallingDebris_at1:
 ; HOW: Four calls, one jump through a table run as the original, two loops of table stores.
 ; WAITS: no.
 ; Entry: X object. Exit: A the Y speed's low byte, Y 0, N and Z of the last table copy.
+RunDriftObjectTable = $B46D ; a table of the loaded overlay, read here
+RunDriftObjectTable2 = $B52D ; a table of the loaded overlay, read here
+RunDriftObjectTable3 = $B5ED ; a table of the loaded overlay, read here
+RunDriftObjectTable4 = $B6AD ; a table of the loaded overlay, read here
 RunDriftObject:
     inc a:OBJ_WORK_D,x
     jsr RaiseStateOnFlag
@@ -650,24 +662,24 @@ RunDriftObject:
     jsr JumpByStateTableB
     ldy #$BF
 RunDriftObject_at0:
-    lda a:$B46D,y
-    sta a:$B46E,y
-    lda a:$B52D,y
-    sta a:$B52E,y
-    lda a:$B5ED,y
-    sta a:$B5EE,y
-    lda a:$B6AD,y
-    sta a:$B6AE,y
+    lda a:RunDriftObjectTable,y
+    sta a:RunDriftObjectTable+1,y
+    lda a:RunDriftObjectTable2,y
+    sta a:RunDriftObjectTable2+1,y
+    lda a:RunDriftObjectTable3,y
+    sta a:RunDriftObjectTable3+1,y
+    lda a:RunDriftObjectTable4,y
+    sta a:RunDriftObjectTable4+1,y
     dey
     bne RunDriftObject_at0
     lda a:OBJ_VX_HI,x
-    sta a:$B46E
+    sta a:RunDriftObjectTable+1
     lda a:OBJ_VX_LO,x
-    sta a:$B52E
+    sta a:RunDriftObjectTable2+1
     lda a:OBJ_VY_HI,x
-    sta a:$B5EE
+    sta a:RunDriftObjectTable3+1
     lda a:OBJ_VY_LO,x
-    sta a:$B6AE
+    sta a:RunDriftObjectTable4+1
     rts
 
 ; @routine 072B:38D RaiseStateOnFlag
@@ -698,11 +710,12 @@ RaiseStateOnFlag_at0:
 ; HOW: Reads slot $10's flash flag and state, then the object's Y low byte shifted four times.
 ; WAITS: no.
 ; Entry: X object. Exit: A the byte stored, N and Z from it; Y the table index when read.
+FlashByHeightSpriteAttr = $B3CB ; a table of the loaded overlay, read here
 FlashByHeight:
-    lda a:$2B28
+    lda a:OBJ_SPRITE_ATTR+16
     cmp #$86
     beq FlashByHeight_at0
-    lda a:$27B8
+    lda a:OBJ_STATE+16
     cmp #$02
     bne FlashByHeight_at1
     lda a:OBJ_Y_LO,x
@@ -711,7 +724,7 @@ FlashByHeight:
     lsr a
     lsr a
     tay
-    lda a:$B3CB,y
+    lda a:FlashByHeightSpriteAttr,y
     sta a:OBJ_SPRITE_ATTR,x
     rts
 FlashByHeight_at1:
@@ -742,7 +755,7 @@ FaceByVelocityAndCatch:
     rol a
     and #$01
     inc a
-    and a:$3838
+    and a:OBJ_WORK_N+16
     beq FaceByVelocityAndCatch_at0
     lda a:OBJ_Y_HI,x
     bne FaceByVelocityAndCatch_at0
@@ -762,13 +775,14 @@ FaceByVelocityAndCatch_at0:
 ; HOW: The table's two bytes go to zTemp00-01 and the code is jumped through them.
 ; WAITS: no.
 ; Entry: X object. Exit: as the code jumped to; A the high byte, Y the doubled state.
+JumpByStateTableBHandlers = $B41F ; a table of the loaded overlay, read here
 JumpByStateTableB:
     lda a:OBJ_STATE,x
     asl a
     tay
-    lda a:$B41F,y
+    lda a:JumpByStateTableBHandlers,y
     sta z:zTemp00
-    lda a:$B420,y
+    lda a:JumpByStateTableBHandlers+1,y
     sta z:zTemp01
     jmp (ZeroPage)
 
@@ -792,6 +806,10 @@ StartWithEvent:
 ; ClearObjectInY and StartObjectAtPlace. The tables have no names yet.
 ; WAITS: no.
 ; Entry: X object. Exit: A 21, Y the slot plus 23, N 0, Z 1, C 1; V kept.
+StartPieceChainBuffer = $B46E ; a table of the loaded overlay, written here
+StartPieceChainBuffer2 = $B52E ; a table of the loaded overlay, written here
+StartPieceChainBuffer3 = $B5EE ; a table of the loaded overlay, written here
+StartPieceChainBuffer4 = $B6AE ; a table of the loaded overlay, written here
 StartPieceChain:
     stz a:OBJ_VX_HI,x
     stz a:OBJ_VX_LO,x
@@ -801,10 +819,10 @@ StartPieceChain:
     cla
     cly
 StartPieceChain_at0:
-    sta a:$B46E,y
-    sta a:$B52E,y
-    sta a:$B5EE,y
-    sta a:$B6AE,y
+    sta a:StartPieceChainBuffer,y
+    sta a:StartPieceChainBuffer2,y
+    sta a:StartPieceChainBuffer3,y
+    sta a:StartPieceChainBuffer4,y
     iny
     cpy #$C0
     bcc StartPieceChain_at0
@@ -873,6 +891,7 @@ StepThenMusicAgain_at1:
 ; HOW: SoundCommand, NextRandom, tables read from the disc (bank 70).
 ; WAITS: no.
 ; Entry: X object. Exit: N and Z from the new state, C 1 from the chain's loop, V as the random's add left it.
+StartPieceStreamAXLo = $B894 ; a table of the loaded overlay, read here
 StartPieceStreamA:
     lda #$88
     jsr VecSoundCommand
@@ -888,13 +907,13 @@ StartPieceStreamA:
     asl a
     asl a
     tay
-    lda a:$B895,y
+    lda a:StartPieceStreamAXLo+1,y
     sta a:OBJ_X_HI,x
-    lda a:$B894,y
+    lda a:StartPieceStreamAXLo,y
     sta a:OBJ_X_LO,x
-    lda a:$B897,y
+    lda a:StartPieceStreamAXLo+3,y
     sta a:OBJ_Y_HI,x
-    lda a:$B896,y
+    lda a:StartPieceStreamAXLo+2,y
     sta a:OBJ_Y_LO,x
     jsr StartPieceChain
     stz a:OBJ_WORK_L,x
@@ -911,6 +930,8 @@ StartPieceStreamA:
 ; Untraced: one byte (the second compare's exit).
 ; WAITS: no.
 ; Entry: X object. Exit: A the X high byte, N, Z and C from the last compare, Y the side, V from the angle's add.
+OrbitingObjectSteps = $B8E3 ; a table of the loaded overlay, added here
+OrbitingObjectSteps2 = $B8E7 ; a table of the loaded overlay, added here
 OrbitingObject:
     jsr ShiftObjectsX
     stz z:zTemp00
@@ -923,16 +944,16 @@ OrbitingObject:
     tay
     lda a:OBJ_VX_LO,x
     clc
-    adc a:$B8E3,y
+    adc a:OrbitingObjectSteps,y
     sta a:OBJ_VX_LO,x
     lda a:OBJ_VX_HI,x
-    adc a:$B8E4,y
+    adc a:OrbitingObjectSteps+1,y
     sta a:OBJ_VX_HI,x
     jsr VecApplyVelocity
     ldy a:OBJ_WORK_M,x
     lda a:OBJ_WORK_L,x
     clc
-    adc a:$B8E7,y
+    adc a:OrbitingObjectSteps2,y
     sta a:OBJ_WORK_L,x
     lda a:OBJ_X_HI,x
     cmp #$FE
@@ -952,6 +973,7 @@ OrbitingObject_at0:
 ; WAITS: no.
 ; Entry: X object. Exit: odd timer: A 1, N 0, Z 0; else A the last high byte, Y $27, C 1, N and Z from X, V
 ; from the last add.
+ShiftObjectsXSteps = $B912 ; a table of the loaded overlay, added here
 ShiftObjectsX:
     lda a:OBJ_WORK_D,x
     and #$01
@@ -964,10 +986,10 @@ ShiftObjectsX:
 ShiftObjectsX_at1:
     lda a:OBJ_X_LO,y
     clc
-    adc a:$B912,x
+    adc a:ShiftObjectsXSteps,x
     sta a:OBJ_X_LO,y
     lda a:OBJ_X_HI,y
-    adc a:$B913,x
+    adc a:ShiftObjectsXSteps+1,x
     sta a:OBJ_X_HI,y
     iny
     cpy #$27
@@ -986,6 +1008,8 @@ ShiftObjectsX_at0:
 ; WAITS: no.
 ; Entry: X object. Exit: A the side bits (or the reversed speed's high byte), N and Z from it, C and V from the
 ; reversal when made, else C from the side and V from the last random.
+StartPieceStreamBVxLo = $B970 ; a table of the loaded overlay, read here
+StartPieceStreamBVyLo = $B978 ; a table of the loaded overlay, read here
 StartPieceStreamB:
     lda #$02
     sta a:OBJ_WORK_N,x
@@ -1005,17 +1029,17 @@ StartPieceStreamB:
     and #$03
     asl a
     tay
-    lda a:$B971,y
+    lda a:StartPieceStreamBVxLo+1,y
     sta a:OBJ_VX_HI,x
-    lda a:$B970,y
+    lda a:StartPieceStreamBVxLo,y
     sta a:OBJ_VX_LO,x
     jsr VecNextRandom
     and #$03
     asl a
     tay
-    lda a:$B979,y
+    lda a:StartPieceStreamBVyLo+1,y
     sta a:OBJ_VY_HI,x
-    lda a:$B978,y
+    lda a:StartPieceStreamBVyLo,y
     sta a:OBJ_VY_LO,x
     inc a:OBJ_SUBSTATE,x
     jsr VecSideOfPlayer
@@ -1065,13 +1089,14 @@ StepFallingPieceStream_at0:
 ; HOW: Two ROLs take the top bit to bit 0; the table is read from the disc (bank 70).
 ; WAITS: no.
 ; Entry: X object. Exit: A the table byte, Y the index, N and Z from A, C bit 6 of the Y speed.
+HitboxByVerticalDirectionHitboxOn = $B9CD ; a table of the loaded overlay, read here
 HitboxByVerticalDirection:
     lda a:OBJ_VY_HI,x
     rol a
     rol a
     and #$01
     tay
-    lda a:$B9CD,y
+    lda a:HitboxByVerticalDirectionHitboxOn,y
     sta a:OBJ_HITBOX_ON,x
     rts
 
@@ -1150,6 +1175,7 @@ StartPieceStreamC:
 ; WAITS: no.
 ; Entry: X object. Exit: counter not zero: N and Z from it, C and V from the X speed's add; zero: A 3, N and Z
 ; from the new state.
+AccelerateAndSwaySteps = $BA7C ; a table of the loaded overlay, added here
 AccelerateAndSway:
     lda a:OBJ_VY_LO,x
     clc
@@ -1164,10 +1190,10 @@ AccelerateAndSway:
     tay
     lda a:OBJ_VX_LO,x
     clc
-    adc a:$BA7C,y
+    adc a:AccelerateAndSwaySteps,y
     sta a:OBJ_VX_LO,x
     lda a:OBJ_VX_HI,x
-    adc a:$BA7D,y
+    adc a:AccelerateAndSwaySteps+1,y
     sta a:OBJ_VX_HI,x
     dec a:OBJ_WORK_J,x
     bne AccelerateAndSway_at0
@@ -1286,13 +1312,14 @@ FallUntilLevel2_at0:
 ; HOW: The table's two bytes go to zTemp00-01 and the code is jumped through them.
 ; WAITS: no.
 ; Entry: nothing. Exit: as the code jumped to; A the high byte, Y the doubled step.
+JumpByStageStepHandlers = $BDBD ; a table of the loaded overlay, read here
 JumpByStageStep:
-    lda a:$3680
+    lda a:OBJ_WORK_I+16
     asl a
     tay
-    lda a:$BDBD,y
+    lda a:JumpByStageStepHandlers,y
     sta z:zTemp00
-    lda a:$BDBE,y
+    lda a:JumpByStageStepHandlers+1,y
     sta z:zTemp01
     jmp (ZeroPage)
 
@@ -1311,19 +1338,24 @@ SetHitboxThenFollowPath:
 ; HOW: Table reads (bank 70), ApplyVelocity, then the next routine's bytes.
 ; WAITS: no.
 ; Entry: X object, Y the sound driver's. Exit: as ShowByVelocity, over the move's.
+FollowPathAndShowVxHi = $B46E ; a table of the loaded overlay, read here
+FollowPathAndShowVxLo = $B52E ; a table of the loaded overlay, read here
+FollowPathAndShowVyHi = $B5EE ; a table of the loaded overlay, read here
+FollowPathAndShowVyLo = $B6AE ; a table of the loaded overlay, read here
+FollowPathAndShowTerms = $BE24 ; a table of the loaded overlay, added to here
 FollowPathAndShow:
     ldy a:OBJ_WORK_D,x
-    lda a:$BE24,y
+    lda a:FollowPathAndShowTerms,y
     clc
     adc #$04
     tay
-    lda a:$B46E,y
+    lda a:FollowPathAndShowVxHi,y
     sta a:OBJ_VX_HI,x
-    lda a:$B52E,y
+    lda a:FollowPathAndShowVxLo,y
     sta a:OBJ_VX_LO,x
-    lda a:$B5EE,y
+    lda a:FollowPathAndShowVyHi,y
     sta a:OBJ_VY_HI,x
-    lda a:$B6AE,y
+    lda a:FollowPathAndShowVyLo,y
     sta a:OBJ_VY_LO,x
     jsr VecApplyVelocity
 
@@ -1334,15 +1366,17 @@ FollowPathAndShow:
 ; HOW: BurstAtHeightE0, table reads (bank 70).
 ; WAITS: no.
 ; Entry: X object, Y the sound driver's. Exit: see the wrapper.
+ShowByVelocityFrame = $BE39 ; a table of the loaded overlay, read here
+ShowByVelocityHitboxHalfW = $BE4F ; a table of the loaded overlay, read here
 ShowByVelocity:
     jsr BurstAtHeightE0
     ldy a:OBJ_WORK_D,x
-    lda a:$BE39,y
+    lda a:ShowByVelocityFrame,y
     sta a:OBJ_FRAME,x
     sec
     sbc #$01
     tay
-    lda a:$BE4F,y
+    lda a:ShowByVelocityHitboxHalfW,y
     sta a:OBJ_HITBOX_HALF_W,x
     sta a:OBJ_HITBOX_HALF_H,x
     lda a:OBJ_VX_HI,x
@@ -1384,19 +1418,24 @@ BurstAtHeightE0_at0:
 ; HOW: Table reads (bank 70), ApplyVelocity, a tail jump.
 ; WAITS: no.
 ; Entry: X object, Y the sound driver's. Exit: as FollowPathAndShow.
+FollowPathBVxHi = $B46E ; a table of the loaded overlay, read here
+FollowPathBVxLo = $B52E ; a table of the loaded overlay, read here
+FollowPathBVyHi = $B5EE ; a table of the loaded overlay, read here
+FollowPathBVyLo = $B6AE ; a table of the loaded overlay, read here
+FollowPathBTerms = $BE99 ; a table of the loaded overlay, added to here
 FollowPathB:
     ldy a:OBJ_WORK_D,x
-    lda a:$BE99,y
+    lda a:FollowPathBTerms,y
     clc
     adc #$04
     tay
-    lda a:$B46E,y
+    lda a:FollowPathBVxHi,y
     sta a:OBJ_VX_HI,x
-    lda a:$B52E,y
+    lda a:FollowPathBVxLo,y
     sta a:OBJ_VX_LO,x
-    lda a:$B5EE,y
+    lda a:FollowPathBVyHi,y
     sta a:OBJ_VY_HI,x
-    lda a:$B6AE,y
+    lda a:FollowPathBVyLo,y
     sta a:OBJ_VY_LO,x
     jsr VecApplyVelocity
     jmp ShowByVelocity
@@ -1417,18 +1456,19 @@ StopVerticalSpeed:
 ; HOW: LoadObjectRecord, NegateVelocityX, SoundCommand.
 ; WAITS: no.
 ; Entry: X object, Y the sound driver's. Exit: see the wrapper.
+StartDriftingPieceVxLo = $BFA2 ; a table of the loaded overlay, read here
 StartDriftingPiece:
     jsr VecLoadObjectRecord
     lda a:OBJ_WORK_D,x
     asl a
     tay
-    lda a:$BFA3,y
+    lda a:StartDriftingPieceVxLo+1,y
     sta a:OBJ_VX_HI,x
-    lda a:$BFA2,y
+    lda a:StartDriftingPieceVxLo,y
     sta a:OBJ_VX_LO,x
     lda #$04
     sta a:OBJ_VY_HI,x
-    lda a:$2AD0
+    lda a:OBJ_FACING_LEFT+16
     beq StartDriftingPiece_at0
     jsr VecNegateVelocityX
     lda #$25

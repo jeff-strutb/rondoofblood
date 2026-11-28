@@ -199,9 +199,10 @@ StepListB404ThenTimer_at0:
 ; HOW: A table read (bank 70), ClearObjectInY, StartObjectAtPlace, two INCs.
 ; WAITS: no.
 ; Entry: X object. Exit: A $40, Y $16, N and Z from the new OBJ_SUBSTATE.
+StartKindFromTableAtSlot16Table = $B56B ; a table of the loaded overlay, read here
 StartKindFromTableAtSlot16:
     ldy a:OBJ_WORK_H,x
-    lda a:$B56B,y
+    lda a:StartKindFromTableAtSlot16Table,y
     pha
     ldy #$16
     jsr VecClearObjectInY
@@ -218,6 +219,7 @@ StartKindFromTableAtSlot16:
 ; HOW: SideOfPlayer, table reads (bank 70), ApplyVelocity, a 16-bit add, stores.
 ; WAITS: no.
 ; Entry: X object. Exit: the last test or store.
+JumpAwayThenLandVxLo = $B619 ; a table of the loaded overlay, read here
 JumpAwayThenLand:
     lda a:OBJ_SUBSTATE,x
     bne JumpAwayThenLand_at0
@@ -228,9 +230,9 @@ JumpAwayThenLand:
     asl a
     tay
     tay
-    lda a:$B61A,y
+    lda a:JumpAwayThenLandVxLo+1,y
     sta a:OBJ_VX_HI,x
-    lda a:$B619,y
+    lda a:JumpAwayThenLandVxLo,y
     sta a:OBJ_VX_LO,x
     lda #$FC
     sta a:OBJ_VY_HI,x
@@ -274,9 +276,12 @@ JumpAwayThenLand_at1:
 ; HOW: LoadObjectRecord, NextRandom four times, ApplyVelocity, table reads (bank 70), StepObjectFrames, ApplyVelocityY, ClearObject.
 ; WAITS: no.
 ; Entry: X object, Y kept unless the step sets it. Exit: the last instruction's registers.
+LoadThenScatterAlongListVxLo = $B73F ; a table of the loaded overlay, read here
+LoadThenScatterAlongListVyLo = $B747 ; a table of the loaded overlay, read here
+LoadThenScatterAlongListBuffer = $FD80 ; a table of the loaded overlay, written here
 LoadThenScatterAlongList:
     lda a:OBJ_STATE,x
-    bne $B74F
+    bne LoadThenScatterAlongList+$63
     jsr VecLoadObjectRecord
     lda #$10
     sta a:OBJ_SPRITE_ATTR,x
@@ -295,17 +300,17 @@ LoadThenScatterAlongList:
     and #$03
     asl a
     tay
-    lda a:$B740,y
+    lda a:LoadThenScatterAlongListVxLo+1,y
     sta a:OBJ_VX_HI,x
-    lda a:$B73F,y
+    lda a:LoadThenScatterAlongListVxLo,y
     sta a:OBJ_VX_LO,x
     jsr VecNextRandom
     and #$03
     asl a
     tay
-    lda a:$B748,y
+    lda a:LoadThenScatterAlongListVyLo+1,y
     sta a:OBJ_VY_HI,x
-    lda a:$B747,y
+    lda a:LoadThenScatterAlongListVyLo,y
     sta a:OBJ_VY_LO,x
     stz a:OBJ_ANIM_STEP,x
     stz a:OBJ_ANIM_TIMER,x
@@ -316,8 +321,8 @@ LoadThenScatterAlongList:
     bra SoundCommandJump
     brk
     ora (zTemp00,x)
-    inc a:$FD80,x
-    bra $B74C
+    inc a:LoadThenScatterAlongListBuffer,x
+    bra LoadThenScatterAlongList+$60
     rti
     inc a:$63A9,x
     sta z:zTemp10

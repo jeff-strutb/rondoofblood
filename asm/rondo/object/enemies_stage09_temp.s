@@ -57,6 +57,7 @@ CountBothPairs:
 ; HOW: Four shifts, an add, a table read (bank 70).
 ; WAITS: no.
 ; Entry: X object. Exit: A the table byte, Y its index, C and V from the add.
+HitRowByKindAndHitsWords = $AB9F ; a table of the loaded overlay, read here
 HitRowByKindAndHits:
     lda a:OBJ_WORK_A,x
     asl a
@@ -68,7 +69,7 @@ HitRowByKindAndHits:
     clc
     adc z:zTemp00
     tay
-    lda a:$AB9F,y
+    lda a:HitRowByKindAndHitsWords,y
     sta z:zTemp00
     rts
 
@@ -126,11 +127,12 @@ StepWithHitTable:
 ; HOW: Reads ScrollSpeedX and the table by state, then SideOfPlayer.
 ; WAITS: no.
 ; Entry: X object. Exit: A and N, Z from the last load or AND; Y the state when the table was read.
+FaceByCueFacingLeft = $AD70 ; a table of the loaded overlay, read here
 FaceByCue:
     lda a:ScrollSpeedX
     bne FaceByCue_at0
     ldy a:OBJ_STATE,x
-    lda a:$AD70,y
+    lda a:FaceByCueFacingLeft,y
     beq FaceByCue_at0
     jsr VecSideOfPlayer
     and #$01
@@ -145,16 +147,18 @@ FaceByCue_at0:
 ; HOW: HitRowByKindAndHits, SoundCommand, table reads (bank 70).
 ; WAITS: no.
 ; Entry: X object. Exit: see abi_sound_end.
+SwitchStateOnHitRowWords = $ADB0 ; a table of the loaded overlay, read here
+SwitchStateOnHitRowState = $ADC8 ; a table of the loaded overlay, read here
 SwitchStateOnHitRow:
     ldy a:OBJ_STATE,x
-    lda a:$ADB0,y
+    lda a:SwitchStateOnHitRowWords,y
     beq FaceThePlayerInSomeStatesC
     sta z:zTemp01
     jsr HitRowByKindAndHits
     lda z:zTemp00
     beq FaceThePlayerInSomeStatesC
     ldy z:zTemp01
-    lda a:$ADC8,y
+    lda a:SwitchStateOnHitRowState,y
     sta a:OBJ_STATE,x
     lda #$9F
     jsr VecSoundCommand
@@ -172,6 +176,7 @@ SwitchStateOnHitRow:
 ; Untraced: the phase 2 test (ADD7) and the OBJ_PACE mask (AE00).
 ; WAITS: no.
 ; Entry: X object. Exit: the last compare, load or AND.
+AdvanceByHealthLimits = $AE09 ; a table of the loaded overlay, compared against here
 AdvanceByHealth:
     lda a:OBJ_STATE,x
     beq AdvanceByHealth_at0
@@ -184,10 +189,10 @@ AdvanceByHealth:
     rts
 AdvanceByHealth_at1:
     lda a:OBJ_HEALTH,x
-    cmp a:$AE09,y
+    cmp a:AdvanceByHealthLimits,y
     bcs AdvanceByHealth_at0
 AdvanceByHealth_at2:
-    lda a:$AE0B,y
+    lda a:AdvanceByHealthLimits+2,y
     sta a:OBJ_STATE,x
     inc a:OBJ_WORK_H,x
     stz a:OBJ_ANIM_STEP,x
@@ -208,13 +213,14 @@ AdvanceByHealth_at0:
 ; HOW: The table's two bytes go to zTemp00-01 and the code is jumped through them.
 ; WAITS: no.
 ; Entry: X object. Exit: as the code jumped to; A the high byte, Y the doubled state.
+JumpByStateTableFHandlers = $AE42 ; a table of the loaded overlay, read here
 JumpByStateTableF:
     lda a:OBJ_STATE,x
     asl a
     tay
-    lda a:$AE42,y
+    lda a:JumpByStateTableFHandlers,y
     sta z:zTemp00
-    lda a:$AE43,y
+    lda a:JumpByStateTableFHandlers+1,y
     sta z:zTemp01
     jmp (ZeroPage)
 
@@ -328,6 +334,8 @@ WalkAndTurnAtEdges_at1:
 ; WAITS: no.
 ; Entry: X object, Y kept unless the picks set it. Exit: waiting: A the old wait, N and Z from the new; else A the
 ; new wait, Y its index, C and V from the second random.
+PickNextActionWorkE = $AF24 ; a table of the loaded overlay, read here
+PickNextActionState = $AF28 ; a table of the loaded overlay, read here
 PickNextAction:
     lda a:OBJ_WORK_E,x
     beq PickNextAction_at0
@@ -338,16 +346,16 @@ PickNextAction_at0:
     and #$01
     asl a
     tay
-    lda a:$AF28,y
+    lda a:PickNextActionState,y
     sta a:OBJ_STATE,x
-    lda a:$AF29,y
+    lda a:PickNextActionState+1,y
     jsr VecSoundCommand
     stz a:OBJ_ANIM_STEP,x
     stz a:OBJ_ANIM_TIMER,x
     jsr VecNextRandom
     and #$03
     tay
-    lda a:$AF24,y
+    lda a:PickNextActionWorkE,y
     sta a:OBJ_WORK_E,x
     rts
 ; @routine 09EA:72C WalkAndPick
@@ -422,6 +430,7 @@ StepShootOnCue_at2:
 ; Untraced: the table (AFB9 to AFCF) is data the traced run only read.
 ; WAITS: no.
 ; Entry: X object. Exit: no cue: A and flags of the last compare; cue: as StartCueScript.
+PlayCueOnFrameLimits = $AFB9 ; a table of the loaded overlay, compared against here
 PlayCueOnFrame:
     lda a:OBJ_FRAME,x
     cmp #$08
@@ -440,7 +449,7 @@ PlayCueOnFrame_at1:
     sta z:zTemp00
 PlayCueOnFrame_at2:
     lda a:OBJ_ANIM_TIMER,x
-    cmp a:$AFB9,y
+    cmp a:PlayCueOnFrameLimits,y
     beq StartCueScript
     iny
     cpy z:zTemp00
@@ -563,7 +572,7 @@ StartShotRing_at0:
 ; WAITS: no.
 ; Entry: X object. Exit: A the kind read, N and Z from it or from the new state.
 EnterStateWhenSlotClear:
-    lda a:$2776
+    lda a:OBJ_KIND+38
     bne EnterStateWhenSlotClear_at0
     inc a:OBJ_STATE,x
 EnterStateWhenSlotClear_at0:
@@ -619,6 +628,7 @@ BurstOnLanding_at0:
 ; HOW: StepObjectFrames, two rotates through the carry the step leaves, a table jump.
 ; WAITS: no.
 ; Entry: X object. Exit: as the code jumped to; A the high byte, Y the doubled OBJ_SUBSTATE.
+StepFacingAndJumpWords = $B131 ; a table of the loaded overlay, read here
 StepFacingAndJump:
     lda #$B1
     sta z:zTemp11
@@ -634,9 +644,9 @@ StepFacingAndJump:
     lda a:OBJ_SUBSTATE,x
     asl a
     tay
-    lda a:$B131,y
+    lda a:StepFacingAndJumpWords,y
     sta z:zTemp00
-    lda a:$B132,y
+    lda a:StepFacingAndJumpWords+1,y
     sta z:zTemp01
     jmp (ZeroPage)
 
@@ -655,13 +665,14 @@ MoveThenPick:
 ; HOW: InWindowRange, NextRandom, a table read (bank 70).
 ; WAITS: no.
 ; Entry: X object. Exit: outside: the window test's flags; inside: A the table byte, Y the pick, C and V from the random.
+PickGroundSpeedInWindowSubstate = $B15F ; a table of the loaded overlay, read here
 PickGroundSpeedInWindow:
     jsr InWindowRange
     bcc PickGroundSpeedInWindow_at0
     jsr VecNextRandom
     and #$0F
     tay
-    lda a:$B15F,y
+    lda a:PickGroundSpeedInWindowSubstate,y
     sta a:OBJ_SUBSTATE,x
 PickGroundSpeedInWindow_at0:
     rts
@@ -707,14 +718,15 @@ InWindowRange_at1:
 ; Untraced: the reversal (B1BB).
 ; WAITS: no.
 ; Entry: X object, C passed to PlayerDistanceSum. Exit: the last load, AND or subtract.
+StartSplitterHighVxLo = $B1BF ; a table of the loaded overlay, read here
 StartSplitterHigh:
     jsr VecPlayerDistanceSum
     and #$03
     asl a
     tay
-    lda a:$B1C0,y
+    lda a:StartSplitterHighVxLo+1,y
     sta a:OBJ_VX_HI,x
-    lda a:$B1BF,y
+    lda a:StartSplitterHighVxLo,y
     sta a:OBJ_VX_LO,x
     lda #$48
     sta a:OBJ_Y_LO,x
@@ -755,14 +767,15 @@ SwingAndPick:
 ; Untraced: the reversal (B20D).
 ; WAITS: no.
 ; Entry and exit: as StartSplitterHigh.
+StartSplitterLowVxLo = $B1BF ; a table of the loaded overlay, read here
 StartSplitterLow:
     jsr VecPlayerDistanceSum
     and #$03
     asl a
     tay
-    lda a:$B1C0,y
+    lda a:StartSplitterLowVxLo+1,y
     sta a:OBJ_VX_HI,x
-    lda a:$B1BF,y
+    lda a:StartSplitterLowVxLo,y
     sta a:OBJ_VX_LO,x
     lda #$58
     sta a:OBJ_Y_LO,x
@@ -839,14 +852,15 @@ PickWaterOnTenth_at0:
 ; HOW: Reads the wave counter and the table (bank 70).
 ; WAITS: no.
 ; Entry: nothing. Exit: A the second byte, Y the index, N and Z from A, C 0.
+PickWaterLevelRasterwaterwanted = $B531 ; a table of the loaded overlay, read here
 PickWaterLevel:
     lda z:zWaveCounter
     and #$03
     asl a
     tay
-    lda a:$B531,y
+    lda a:PickWaterLevelRasterwaterwanted,y
     sta a:RasterWaterWanted
-    lda a:$B532,y
+    lda a:PickWaterLevelRasterwaterwanted+1,y
     sta a:LevelYHi
     rts
 
@@ -856,13 +870,14 @@ PickWaterLevel:
 ; HOW: The table's two bytes go to zTemp00-01 and the code is jumped through them.
 ; WAITS: no.
 ; Entry: X object. Exit: as the code jumped to; A the high byte, Y the doubled state.
+JumpByStateTableEHandlers = $B54B ; a table of the loaded overlay, read here
 JumpByStateTableE:
     lda a:OBJ_STATE,x
     asl a
     tay
-    lda a:$B54B,y
+    lda a:JumpByStateTableEHandlers,y
     sta z:zTemp00
-    lda a:$B54C,y
+    lda a:JumpByStateTableEHandlers+1,y
     sta z:zTemp01
     jmp (ZeroPage)
 
@@ -918,7 +933,7 @@ RiseUntilAboveGround_at0:
 ; WAITS: no.
 ; Entry: X object. Exit: the last compare, load or INC.
 WaitForSlot10State4:
-    lda a:$27B8
+    lda a:OBJ_STATE+16
     cmp #$04
     bcc WaitForSlot10State4_at0
     lda #$40
@@ -996,6 +1011,8 @@ FinalSpinAndEnd_at0:
 ; HOW: LoadObjectRecord, CopyObjectPlaceBack, table reads (bank 70), a tail jump into StepObjectFrames.
 ; WAITS: no.
 ; Entry: X object, Y kept unless a callee sets it. Exit: state 0: A $14 from the store; else as StepObjectFrames.
+StartOnPlayerAnimationListPointer = $B6FF ; a table of the loaded overlay, read here
+StartOnPlayerAnimationListPointer2 = $B707 ; a table of the loaded overlay, read here
 StartOnPlayerAnimation:
     lda a:OBJ_STATE,x
     bne StartOnPlayerAnimation_at0
@@ -1008,14 +1025,14 @@ StartOnPlayerAnimation:
 StartOnPlayerAnimation_at0:
     ldy #$10
     jsr VecCopyObjectPlaceBack
-    lda a:$2AD0
+    lda a:OBJ_FACING_LEFT+16
     sta a:OBJ_FACING_LEFT,x
-    ldy a:$27B8
-    lda a:$B6FF,y
+    ldy a:OBJ_STATE+16
+    lda a:StartOnPlayerAnimationListPointer,y
     tay
-    lda a:$B707,y
+    lda a:StartOnPlayerAnimationListPointer2,y
     sta z:zTemp10
-    lda a:$B708,y
+    lda a:StartOnPlayerAnimationListPointer2+1,y
     sta z:zTemp11
     jmp VecStepObjectFrames
 
@@ -1028,6 +1045,7 @@ StartOnPlayerAnimation_at0:
 ; Untraced: the table (B74E to B751).
 ; WAITS: no.
 ; Entry: X object, Y kept unless a callee sets it. Exit: state 0: A 3, Y the facing doubled; else as StepFallingSpark.
+StartFallingSpark09VxLo = $B74E ; a table of the loaded overlay, read here
 StartFallingSpark09:
     lda a:OBJ_STATE,x
     bne StepFallingSpark
@@ -1039,9 +1057,9 @@ StartFallingSpark09:
     lda a:OBJ_FACING_LEFT,x
     asl a
     tay
-    lda a:$B74F,y
+    lda a:StartFallingSpark09VxLo+1,y
     sta a:OBJ_VX_HI,x
-    lda a:$B74E,y
+    lda a:StartFallingSpark09VxLo,y
     sta a:OBJ_VX_LO,x
     lda #$03
     sta a:OBJ_VY_HI,x
@@ -1085,6 +1103,7 @@ StepFallingSpark_at1:
 ; HOW: LoadObjectRecord (a tail jump), CopyObjectPlaceBack from slot $10, the table (bank 70).
 ; WAITS: no.
 ; Entry: X object. Exit: state 0: as LoadObjectRecord; else A the last table byte, Y the row, N and Z from A, C and V from the subtract.
+FollowPlayerHitboxHitboxDx = $BC8B ; a table of the loaded overlay, read here
 FollowPlayerHitbox:
     lda a:OBJ_STATE,x
     bne FollowPlayerHitbox_at0
@@ -1092,19 +1111,19 @@ FollowPlayerHitbox:
 FollowPlayerHitbox_at0:
     ldy #$10
     jsr VecCopyObjectPlaceBack
-    lda a:$2A78
+    lda a:OBJ_FRAME+16
     sec
     sbc #$05
     asl a
     asl a
     tay
-    lda a:$BC8B,y
+    lda a:FollowPlayerHitboxHitboxDx,y
     sta a:OBJ_HITBOX_DX,x
-    lda a:$BC8C,y
+    lda a:FollowPlayerHitboxHitboxDx+1,y
     sta a:OBJ_HITBOX_DY,x
-    lda a:$BC8D,y
+    lda a:FollowPlayerHitboxHitboxDx+2,y
     sta a:OBJ_HITBOX_HALF_W,x
-    lda a:$BC8E,y
+    lda a:FollowPlayerHitboxHitboxDx+3,y
     sta a:OBJ_HITBOX_HALF_H,x
     rts
 
@@ -1160,7 +1179,7 @@ RiseAndClear_at0:
 ; WAITS: no.
 ; Entry: X object. Exit: the last compare or load.
 RaiseStateAfterSlot10:
-    lda a:$27B8
+    lda a:OBJ_STATE+16
     cmp #$0A
     bcc RaiseStateAfterSlot10_at0
     lda a:OBJ_STATE,x
@@ -1178,6 +1197,7 @@ RaiseStateAfterSlot10_at0:
 ; HOW: LoadObjectRecord and an INC.
 ; WAITS: no.
 ; Entry: X object. Exit: slot $19: N and Z of the new frame; else the compare of X with $19.
+StartChainLinkWorkD = $B888 ; a table of the loaded overlay, read here
 StartChainLink:
     jsr VecLoadObjectRecord
     lda #$41
@@ -1186,7 +1206,7 @@ StartChainLink:
     sec
     sbc #$12
     tay
-    lda a:$B888,y
+    lda a:StartChainLinkWorkD,y
     sta a:OBJ_WORK_D,x
     cpx #$19
     bne TurnOnRandomBeatWalkFollowC
@@ -1214,9 +1234,10 @@ ChainCountdown_at0:
 ; HOW: ChainFollowsPrevious, ScaleByCosine, table reads (bank 70).
 ; WAITS: no.
 ; Entry: X object. Exit: the last add or INC.
+ChainSwingsSteps = $B8E4 ; a table of the loaded overlay, added here
 ChainSwings:
     jsr ChainFollowsPrevious
-    lda a:$2AD0
+    lda a:OBJ_FACING_LEFT+16
     sta a:OBJ_FACING_LEFT,x
     lda #$02
     sta z:zTemp01
@@ -1237,10 +1258,10 @@ ChainSwings:
     tay
     lda a:OBJ_WORK_H,x
     clc
-    adc a:$B8E4,y
+    adc a:ChainSwingsSteps,y
     sta a:OBJ_WORK_H,x
     lda a:OBJ_WORK_G,x
-    adc a:$B8E5,y
+    adc a:ChainSwingsSteps+1,y
     sta a:OBJ_WORK_G,x
     bcc ChainSwings_at0
     inc a:OBJ_WORK_I,x
@@ -1255,13 +1276,14 @@ ChainSwings_at0:
 ; HOW: CopyObjectPlaceBack, SetVelocityFromAngle, and a tail jump into ApplyVelocity.
 ; WAITS: no.
 ; Entry: X object. Exit: as ApplyVelocity, Y the table index or the slot before.
+ChainFollowsPreviousVxHi = $B923 ; a table of the loaded overlay, read here
 ChainFollowsPrevious:
     cpx #$12
     bne ChainFollowsPrevious_at0
     ldy #$10
     jsr VecCopyObjectPlaceBack
-    ldy a:$2AD0
-    lda a:$B923,y
+    ldy a:OBJ_FACING_LEFT+16
+    lda a:ChainFollowsPreviousVxHi,y
     sta a:OBJ_VX_HI,x
     lda #$08
     sta a:OBJ_VY_HI,x
@@ -1285,10 +1307,11 @@ ChainFollowsPrevious_at0:
 ; HOW: LoadObjectRecord, ApplyVelocity.
 ; WAITS: no.
 ; Entry: X object. Exit: as ApplyVelocity with Y the facing.
+StartKickedPieceVxHi = $B9BD ; a table of the loaded overlay, read here
 StartKickedPiece:
     jsr VecLoadObjectRecord
     ldy a:OBJ_FACING_LEFT,x
-    lda a:$B9BD,y
+    lda a:StartKickedPieceVxHi,y
     sta a:OBJ_VX_HI,x
     lda #$10
     sta a:OBJ_VY_HI,x
@@ -1349,13 +1372,14 @@ StepThenClear_at0:
 ; HOW: The table's two bytes go to zTemp10-11 and the code is jumped through them.
 ; WAITS: no.
 ; Entry: X object. Exit: as the code jumped to; A the high byte, Y the doubled state.
+JumpByStateTableListPointer = $BFCE ; a table of the loaded overlay, read here
 JumpByStateTable:
     lda a:OBJ_STATE,x
     asl a
     tay
-    lda a:$BFCE,y
+    lda a:JumpByStateTableListPointer,y
     sta z:zTemp10
-    lda a:$BFCF,y
+    lda a:JumpByStateTableListPointer+1,y
     sta z:zTemp11
     jmp (zTemp10+$2000)
 
@@ -1454,15 +1478,16 @@ ClearAnimation:
 ; HOW: Reads the list's address into zTemp10-11; a tail jump into StepObjectFrames.
 ; WAITS: no.
 ; Entry: X object. Exit: as StepObjectFrames, Y kept unless the step sets it (the index otherwise).
+StepListByPhaseListPointer = $C103 ; a table of the loaded overlay, read here
 StepListByPhase:
     lda a:OBJ_WORK_D,x
     sta a:OBJ_FACING_LEFT,x
     lda a:OBJ_WORK_E,x
     asl a
     tay
-    lda a:$C103,y
+    lda a:StepListByPhaseListPointer,y
     sta z:zTemp10
-    lda a:$C104,y
+    lda a:StepListByPhaseListPointer+1,y
     sta z:zTemp11
     jmp VecStepObjectFrames
 
@@ -1563,6 +1588,7 @@ BobAndMove_at0:
 ; HOW: Two shifts, an add with carry, two table reads (bank 71).
 ; WAITS: no.
 ; Entry: X object. Exit: A the high byte, Y the index, N and Z from A, C and V from the add.
+SetSwaySpeedVxLo = $C0DE ; a table of the loaded overlay, read here
 SetSwaySpeed:
     lda a:OBJ_WORK_E,x
     asl a
@@ -1572,9 +1598,9 @@ SetSwaySpeed:
     asl a
     adc z:zTemp10
     tay
-    lda a:$C0DE,y
+    lda a:SetSwaySpeedVxLo,y
     sta a:OBJ_VX_LO,x
-    lda a:$C0DF,y
+    lda a:SetSwaySpeedVxLo+1,y
     sta a:OBJ_VX_HI,x
     rts
 ; @routine 09ED:0EA StartThenStepList

@@ -4,10 +4,11 @@
 ; HOW: LoadObjectRecord, table reads, ApplyVelocity.
 ; WAITS: no.
 ; Entry: X object. Exit: A $06, Y the facing doubled, C and V from the move.
+LoadRecordLaunchByFacingVxHi = $B92E ; a table of the loaded overlay, read here
 LoadRecordLaunchByFacing:
     jsr VecLoadObjectRecord
     ldy a:OBJ_FACING_LEFT,x
-    lda a:$B92E,y
+    lda a:LoadRecordLaunchByFacingVxHi,y
     sta a:OBJ_VX_HI,x
     lda #$08
     sta a:OBJ_VY_HI,x
@@ -15,9 +16,9 @@ LoadRecordLaunchByFacing:
     lda a:OBJ_FACING_LEFT,x
     asl a
     tay
-    lda a:$B931,y
+    lda a:LoadRecordLaunchByFacingVxHi+3,y
     sta a:OBJ_VX_HI,x
-    lda a:$B930,y
+    lda a:LoadRecordLaunchByFacingVxHi+2,y
     sta a:OBJ_VX_LO,x
     lda #$06
     sta a:OBJ_VY_HI,x
@@ -29,6 +30,8 @@ LoadRecordLaunchByFacing:
 ; HOW: StepObjectFrames, ApplyVelocity, two NextRandom calls, table reads, stores, an INC.
 ; WAITS: no.
 ; Entry: X object, Y kept unless the step sets it. Exit: as the last instruction that ran.
+StepListBounceOffFloorAtRandomVxLo = $B989 ; a table of the loaded overlay, read here
+StepListBounceOffFloorAtRandomVyLo = $B9A9 ; a table of the loaded overlay, read here
 StepListBounceOffFloorAtRandom:
     lda #$7E
     sta z:zTemp10
@@ -45,17 +48,17 @@ StepListBounceOffFloorAtRandom:
     and #$0F
     asl a
     tay
-    lda a:$B98A,y
+    lda a:StepListBounceOffFloorAtRandomVxLo+1,y
     sta a:OBJ_VX_HI,x
-    lda a:$B989,y
+    lda a:StepListBounceOffFloorAtRandomVxLo,y
     sta a:OBJ_VX_LO,x
     jsr VecNextRandom
     and #$07
     asl a
     tay
-    lda a:$B9AA,y
+    lda a:StepListBounceOffFloorAtRandomVyLo+1,y
     sta a:OBJ_VY_HI,x
-    lda a:$B9A9,y
+    lda a:StepListBounceOffFloorAtRandomVyLo,y
     sta a:OBJ_VY_LO,x
     stz a:OBJ_ANIM_STEP,x
     stz a:OBJ_ANIM_TIMER,x
@@ -120,9 +123,10 @@ StepListThenClearWhenEnded:
 ; HOW: LoadObjectRecord, CopyObjectPlaceBack, ApplyVelocity, CopyObjectPlace, ApplyVelocity with X and Y swapped, compares, table reads, stores.
 ; WAITS: no.
 ; Entry: X object. Exit: as the last instruction that ran. The arm that takes the aim and the whole of the homing arm ran in no script (the draft stops there); the code at $BB62 that the homing arm calls has no row and is written here as inside_edge_band.
+LoadRecordThenFollowOrHomeInVxHi = $BA90 ; a table of the loaded overlay, read here
 LoadRecordThenFollowOrHomeIn:
     lda a:OBJ_STATE,x
-    bne $BA94
+    bne LoadRecordThenFollowOrHomeIn+$12
     jsr VecLoadObjectRecord
     lda #$1A
     sta a:OBJ_VY_HI,x
@@ -139,17 +143,17 @@ LoadRecordThenFollowOrHomeIn:
     sbc #$11
     asl a
     clc
-    adc a:$2AD0
+    adc a:OBJ_FACING_LEFT+16
     tay
-    lda a:$BA90,y
+    lda a:LoadRecordThenFollowOrHomeInVxHi,y
     sta a:OBJ_VX_HI,x
     jsr VecApplyVelocity
     lda a:OBJ_WORK_D,x
     bne LoadRecordThenFollowOrHomeIn_at0
-    lda a:$27B8
+    lda a:OBJ_STATE+16
     cmp #$04
     bne LoadRecordThenFollowOrHomeIn_at1
-    lda a:$2810
+    lda a:OBJ_SUBSTATE+16
     cmp #$02
     beq LoadRecordThenFollowOrHomeIn_at2
     cmp #$03
@@ -175,9 +179,9 @@ LoadRecordThenFollowOrHomeIn_at2:
 LoadRecordThenFollowOrHomeIn_at1:
     rts
 LoadRecordThenFollowOrHomeIn_at0:
-    jsr $BB62
+    jsr CarryIfOffSides05CC
     bcs LoadRecordThenFollowOrHomeIn_at3
-    lda a:$27B8
+    lda a:OBJ_STATE+16
     cmp #$04
     bne RichterWallLift
 LoadRecordThenFollowOrHomeIn_at3:
@@ -212,9 +216,9 @@ LoadRecordThenFollowOrHomeIn_at4:
     adc a:RichterWallLiftHigh+1,y
     sta a:OBJ_WORK_F,x
 LoadRecordThenFollowOrHomeIn_at5:
-    lda a:$2D90
+    lda a:OBJ_VX_HI+16
     sta a:OBJ_VX_HI
-    lda a:$2DE8
+    lda a:OBJ_VX_LO+16
     sta a:OBJ_VX_LO
     lda #$FF
     sta a:OBJ_VY_HI
@@ -233,14 +237,15 @@ LoadRecordThenFollowOrHomeIn_at5:
 ; HOW: An INC, a table of two bytes to zTemp00-01, a jump through them.
 ; WAITS: no.
 ; Entry: X object. Exit: as the code jumped to; A the high byte, Y the doubled state.
+CountFramesThenRunByStateWords = $BB8B ; a table of the loaded overlay, read here
 CountFramesThenRunByState:
     inc a:OBJ_WORK_D,x
     lda a:OBJ_STATE,x
     asl a
     tay
-    lda a:$BB8B,y
+    lda a:CountFramesThenRunByStateWords,y
     sta z:zTemp00
-    lda a:$BB8C,y
+    lda a:CountFramesThenRunByStateWords+1,y
     sta z:zTemp01
     jmp (ZeroPage)
 
@@ -250,15 +255,16 @@ CountFramesThenRunByState:
 ; HOW: LoadObjectRecord, table reads by the facing, ApplyVelocity.
 ; WAITS: no.
 ; Entry: X object. Exit: A $04, Y the facing, C and V from the move.
+LoadRecordLaunchSidewaysVxHi = $BBB6 ; a table of the loaded overlay, read here
 LoadRecordLaunchSideways:
     jsr VecLoadObjectRecord
     ldy a:OBJ_FACING_LEFT,x
-    lda a:$BBB6,y
+    lda a:LoadRecordLaunchSidewaysVxHi,y
     sta a:OBJ_VX_HI,x
     lda #$08
     sta a:OBJ_VY_HI,x
     jsr VecApplyVelocity
-    lda a:$BBB8,y
+    lda a:LoadRecordLaunchSidewaysVxHi+2,y
     sta a:OBJ_VX_HI,x
     lda #$00
     sta a:OBJ_VX_LO,x
@@ -272,6 +278,7 @@ LoadRecordLaunchSideways:
 ; HOW: StepObjectFrames, ApplyVelocity, SideOfPlayer, table reads, stores, an INC.
 ; WAITS: no.
 ; Entry: X object, Y kept unless the step sets it. Exit: as the last instruction that ran.
+StepListFallThenTurnToPlayerVxHi = $BBF7 ; a table of the loaded overlay, read here
 StepListFallThenTurnToPlayer:
     lda #$F1
     sta z:zTemp10
@@ -287,9 +294,9 @@ StepListFallThenTurnToPlayer:
     sta a:OBJ_FACING_LEFT,x
     asl a
     tay
-    lda a:$BBF7,y
+    lda a:StepListFallThenTurnToPlayerVxHi,y
     sta a:OBJ_VX_HI,x
-    lda a:$BBF7,y
+    lda a:StepListFallThenTurnToPlayerVxHi,y
     sta a:OBJ_VX_LO,x
     lda #$C7
     sta a:OBJ_Y_LO,x
@@ -344,6 +351,7 @@ SoundAndSpawnEveryFourthFrame_at0:
 ; HOW: LoadObjectRecord, two NextRandom calls, table reads, stores, a tail jump.
 ; WAITS: no.
 ; Entry: X object. Exit: as the last instruction that ran. OBJ_Y_LO of slot 11 is written because LoadObjectRecord leaves Y 11.
+LoadRecordRandomFlingOrFallVxLo = $BC69 ; a table of the loaded overlay, read here
 LoadRecordRandomFlingOrFall:
     lda a:OBJ_STATE,x
     bne ClearIfAboveOrFall
@@ -360,13 +368,13 @@ LoadRecordRandomFlingOrFall:
     asl a
     asl a
     tay
-    lda a:$BC6A,y
+    lda a:LoadRecordRandomFlingOrFallVxLo+1,y
     sta a:OBJ_VX_HI,x
-    lda a:$BC69,y
+    lda a:LoadRecordRandomFlingOrFallVxLo,y
     sta a:OBJ_VX_LO,x
-    lda a:$BC6C,y
+    lda a:LoadRecordRandomFlingOrFallVxLo+3,y
     sta a:OBJ_VY_HI,x
-    lda a:$BC6B,y
+    lda a:LoadRecordRandomFlingOrFallVxLo+2,y
     sta a:OBJ_VY_LO,x
     rts
 

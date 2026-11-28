@@ -17,6 +17,10 @@ StageTileReadVector9991:
 ; FindFreeSlotFrom30 and StartObjectAtPlace.
 ; WAITS: no.
 ; Entry: X object, Y kept unless a step sets it. Exit: as the last instruction that ran.
+DroppingPieceStepFacingLeft = $B91D ; a table of the loaded overlay, read here
+DroppingPieceStepVxHi = $B921 ; a table of the loaded overlay, read here
+DroppingPieceStepVxLo = $B925 ; a table of the loaded overlay, read here
+DroppingPieceStepVyLo = $B92D ; a table of the loaded overlay, read here
 DroppingPieceStep:
     lda a:OBJ_STATE,x
     bne DroppingPieceStep_at0
@@ -24,21 +28,21 @@ DroppingPieceStep:
     ldy a:OBJ_START_ARG,x
     lda a:SoundVoicesFirst+5,y
     sta a:OBJ_WORK_D,x
-    lda a:$B91D,y
+    lda a:DroppingPieceStepFacingLeft,y
     sta a:OBJ_FACING_LEFT,x
-    lda a:$B921,y
+    lda a:DroppingPieceStepVxHi,y
     sta a:OBJ_VX_HI,x
     jsr VecApplyVelocityX
     tya
     asl a
     tay
-    lda a:$B925,y
+    lda a:DroppingPieceStepVxLo,y
     sta a:OBJ_VX_LO,x
-    lda a:$B926,y
+    lda a:DroppingPieceStepVxLo+1,y
     sta a:OBJ_VX_HI,x
-    lda a:$B92D,y
+    lda a:DroppingPieceStepVyLo,y
     sta a:OBJ_VY_LO,x
-    lda a:$B92E,y
+    lda a:DroppingPieceStepVyLo+1,y
     sta a:OBJ_VY_HI,x
     rts
 DroppingPieceStep_at0:
@@ -105,6 +109,7 @@ DroppingPieceStep_at2:
 ; WAITS: no.
 ; Entry: X object, Y kept unless a step sets it. Exit: as the last instruction that ran. The arms that end at the first two answers
 ; and the near arm ran in no script.
+WalkAndTurnAtEdgeBeyond = $BCD3 ; code of the loaded overlay
 WalkAndTurnAtEdge:
     jsr StartLeapWhenHurtAnswerYes
     bcc WalkAndTurnAtEdge_at0
@@ -122,7 +127,7 @@ WalkAndTurnAtEdge_at1:
     lda a:OBJ_Y_LO
     cmp #$9A
     beq WalkAndTurnAtEdge_at2
-    jmp $BCD3
+    jmp WalkAndTurnAtEdgeBeyond
 WalkAndTurnAtEdge_at2:
     jsr ProbeTileSideBit1
     bcc WalkAndTurnAtEdge_at3
@@ -138,6 +143,7 @@ WalkAndTurnAtEdge_at3:
 ; The tile read is the vector at $8006.
 ; WAITS: no.
 ; Entry: X object. Exit: A the attribute's bit 1, N and Z from it, C that bit, Y and V as the tile read left them.
+ProbeTileSideBit1Steps = $C357 ; a table of the loaded overlay, added here
 ProbeTileSideBit1:
     lda a:OBJ_VX_HI,x
     asl a
@@ -147,10 +153,10 @@ ProbeTileSideBit1:
     tay
     lda a:OBJ_X_LO,x
     clc
-    adc a:$C357,y
+    adc a:ProbeTileSideBit1Steps,y
     sta z:zTemp00
     lda a:OBJ_X_HI,x
-    adc a:$C358,y
+    adc a:ProbeTileSideBit1Steps+1,y
     sta z:zTemp01
     lda a:OBJ_Y_LO,x
     clc

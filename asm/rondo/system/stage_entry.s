@@ -250,6 +250,7 @@ LoadStageEntryB_at2:
 ; Entry: zField83 the section. Exit: A the record's last byte, Y the record's length so far, N and Z from Y.
 ; Clobbers zTemp00-01.
 StageEntryRecordsC = $9EAD ; the section's entry record by zField83
+LoadStageEntryCSteps = $8A32 ; a table of the loaded overlay, added here
 LoadStageEntryC:
     stz z:zRasterStage
     lda z:zField83
@@ -295,7 +296,7 @@ LoadStageEntryC:
     sta a:CameraMode
     lda (zTemp00),y
     iny
-    sta a:Scroll3E66
+    sta a:ScrollColumnBlocks
     lda (zTemp00),y
     iny
     sta a:ScrollXMinHi
@@ -343,7 +344,7 @@ LoadStageEntryC_at0:
     tax
     lda a:OBJ_X_LO
     clc
-    adc a:$8A32,x
+    adc a:LoadStageEntryCSteps,x
     sta a:OBJ_X_LO
     lda (zTemp00),y
     iny
@@ -370,6 +371,7 @@ LoadStageEntryC_at2:
 ; Entry: zField83 the section. Exit: A the record's last byte, Y the record's length so far, N and Z from Y.
 ; Clobbers zTemp00-01.
 StageEntryRecordsD = $9F70 ; the section's entry record by zField83
+LoadStageEntryDSteps = $8A32 ; a table of the loaded overlay, added here
 LoadStageEntryD:
     stz z:zRasterStage
     lda z:zField83
@@ -415,7 +417,7 @@ LoadStageEntryD:
     sta a:CameraMode
     lda (zTemp00),y
     iny
-    sta a:Scroll3E66
+    sta a:ScrollColumnBlocks
     lda (zTemp00),y
     iny
     sta a:ScrollXMinHi
@@ -463,7 +465,7 @@ LoadStageEntryD_at0:
     tax
     lda a:OBJ_X_LO
     clc
-    adc a:$8A32,x
+    adc a:LoadStageEntryDSteps,x
     sta a:OBJ_X_LO
     lda (zTemp00),y
     iny
@@ -611,6 +613,7 @@ LoadStageEntryE_at2:
 ; Entry: zField83 the section. Exit: A the record's last byte, Y the record's length so far, N and Z from Y.
 ; Clobbers zTemp00-01.
 StageEntryRecordsF = $9E70 ; the section's entry record by zField83
+LoadStageEntryFSteps = $8A32 ; a table of the loaded overlay, added here
 LoadStageEntryF:
     stz z:zRasterStage
     lda z:zField83
@@ -656,7 +659,7 @@ LoadStageEntryF:
     sta a:CameraMode
     lda (zTemp00),y
     iny
-    sta a:Scroll3E66
+    sta a:ScrollColumnBlocks
     lda (zTemp00),y
     iny
     sta a:ScrollXMinHi
@@ -704,7 +707,7 @@ LoadStageEntryF_at0:
     tax
     lda a:OBJ_X_LO
     clc
-    adc a:$8A32,x
+    adc a:LoadStageEntryFSteps,x
     sta a:OBJ_X_LO
     lda (zTemp00),y
     iny
@@ -852,6 +855,7 @@ LoadStageEntryG_at2:
 ; Entry: zField83 the section. Exit: A the record's last byte, Y the record's length so far, N and Z from Y.
 ; Clobbers zTemp00-01.
 StageEntryRecordsH = $9EB6 ; the section's entry record by zField83
+LoadStageEntryHSteps = $8A32 ; a table of the loaded overlay, added here
 LoadStageEntryH:
     stz z:zRasterStage
     lda z:zField83
@@ -897,7 +901,7 @@ LoadStageEntryH:
     sta a:CameraMode
     lda (zTemp00),y
     iny
-    sta a:Scroll3E66
+    sta a:ScrollColumnBlocks
     lda (zTemp00),y
     iny
     sta a:ScrollXMinHi
@@ -945,7 +949,7 @@ LoadStageEntryH_at0:
     tax
     lda a:OBJ_X_LO
     clc
-    adc a:$8A32,x
+    adc a:LoadStageEntryHSteps,x
     sta a:OBJ_X_LO
     lda (zTemp00),y
     iny
@@ -1092,6 +1096,7 @@ LoadStageEntryI_at2:
 ; Entry: zField83 the section. Exit: A the record's last byte, Y the record's length so far, N and Z from Y.
 ; Clobbers zTemp00-01.
 StageEntryRecordsJ = $9E81 ; the section's entry record by zField83
+LoadStageEntryJSteps = $8A32 ; a table of the loaded overlay, added here
 LoadStageEntryJ:
     stz z:zRasterStage
     lda z:zField83
@@ -1137,7 +1142,7 @@ LoadStageEntryJ:
     sta a:CameraMode
     lda (zTemp00),y
     iny
-    sta a:Scroll3E66
+    sta a:ScrollColumnBlocks
     lda (zTemp00),y
     iny
     sta a:ScrollXMinHi
@@ -1185,7 +1190,7 @@ LoadStageEntryJ_at0:
     tax
     lda a:OBJ_X_LO
     clc
-    adc a:$8A32,x
+    adc a:LoadStageEntryJSteps,x
     sta a:OBJ_X_LO
     lda (zTemp00),y
     iny
@@ -1332,6 +1337,7 @@ LoadStageEntryK_at2:
 ; Entry: zField83 the section. Exit: A the record's last byte, Y the record's length so far, N and Z from Y.
 ; Clobbers zTemp00-01.
 StageEntryRecordsL = $9E84 ; the section's entry record by zField83
+LoadStageEntryLSteps = $8A32 ; a table of the loaded overlay, added here
 LoadStageEntryL:
     stz z:zRasterStage
     lda z:zField83
@@ -1377,7 +1383,7 @@ LoadStageEntryL:
     sta a:CameraMode
     lda (zTemp00),y
     iny
-    sta a:Scroll3E66
+    sta a:ScrollColumnBlocks
     lda (zTemp00),y
     iny
     sta a:ScrollXMinHi
@@ -1425,7 +1431,7 @@ LoadStageEntryL_at0:
     tax
     lda a:OBJ_X_LO
     clc
-    adc a:$8A32,x
+    adc a:LoadStageEntryLSteps,x
     sta a:OBJ_X_LO
     lda (zTemp00),y
     iny
@@ -1572,6 +1578,7 @@ LoadStageEntryM_at2:
 ; Entry: zField83 the section. Exit: A the record's last byte, Y the record's length so far, N and Z from Y.
 ; Clobbers zTemp00-01.
 StageEntryRecordsN = $9EB3 ; the section's entry record by zField83
+LoadStageEntryNSteps = $8A32 ; a table of the loaded overlay, added here
 LoadStageEntryN:
     stz z:zRasterStage
     lda z:zField83
@@ -1617,7 +1624,7 @@ LoadStageEntryN:
     sta a:CameraMode
     lda (zTemp00),y
     iny
-    sta a:Scroll3E66
+    sta a:ScrollColumnBlocks
     lda (zTemp00),y
     iny
     sta a:ScrollXMinHi
@@ -1665,7 +1672,7 @@ LoadStageEntryN_at0:
     tax
     lda a:OBJ_X_LO
     clc
-    adc a:$8A32,x
+    adc a:LoadStageEntryNSteps,x
     sta a:OBJ_X_LO
     lda (zTemp00),y
     iny
@@ -1692,6 +1699,7 @@ LoadStageEntryN_at2:
 ; Entry: zField83 the section. Exit: A the record's last byte, Y the record's length so far, N and Z from Y.
 ; Clobbers zTemp00-01.
 StageEntryRecordsO = $9E76 ; the section's entry record by zField83
+LoadStageEntryOSteps = $8A32 ; a table of the loaded overlay, added here
 LoadStageEntryO:
     stz z:zRasterStage
     lda z:zField83
@@ -1737,7 +1745,7 @@ LoadStageEntryO:
     sta a:CameraMode
     lda (zTemp00),y
     iny
-    sta a:Scroll3E66
+    sta a:ScrollColumnBlocks
     lda (zTemp00),y
     iny
     sta a:ScrollXMinHi
@@ -1785,7 +1793,7 @@ LoadStageEntryO_at0:
     tax
     lda a:OBJ_X_LO
     clc
-    adc a:$8A32,x
+    adc a:LoadStageEntryOSteps,x
     sta a:OBJ_X_LO
     lda (zTemp00),y
     iny
@@ -1812,6 +1820,7 @@ LoadStageEntryO_at2:
 ; Entry: zField83 the section. Exit: A the record's last byte, Y the record's length so far, N and Z from Y.
 ; Clobbers zTemp00-01.
 StageEntryRecordsP = $9F27 ; the section's entry record by zField83
+LoadStageEntryPSteps = $8A32 ; a table of the loaded overlay, added here
 LoadStageEntryP:
     stz z:zRasterStage
     lda z:zField83
@@ -1857,7 +1866,7 @@ LoadStageEntryP:
     sta a:CameraMode
     lda (zTemp00),y
     iny
-    sta a:Scroll3E66
+    sta a:ScrollColumnBlocks
     lda (zTemp00),y
     iny
     sta a:ScrollXMinHi
@@ -1905,7 +1914,7 @@ LoadStageEntryP_at0:
     tax
     lda a:OBJ_X_LO
     clc
-    adc a:$8A32,x
+    adc a:LoadStageEntryPSteps,x
     sta a:OBJ_X_LO
     lda (zTemp00),y
     iny
@@ -2052,6 +2061,7 @@ LoadStageEntryQ_at2:
 ; Entry: zField83 the section. Exit: A the record's last byte, Y the record's length so far, N and Z from Y.
 ; Clobbers zTemp00-01.
 StageEntryRecordsR = $9F1A ; the section's entry record by zField83
+LoadStageEntryRSteps = $8A32 ; a table of the loaded overlay, added here
 LoadStageEntryR:
     stz z:zRasterStage
     lda z:zField83
@@ -2097,7 +2107,7 @@ LoadStageEntryR:
     sta a:CameraMode
     lda (zTemp00),y
     iny
-    sta a:Scroll3E66
+    sta a:ScrollColumnBlocks
     lda (zTemp00),y
     iny
     sta a:ScrollXMinHi
@@ -2145,7 +2155,7 @@ LoadStageEntryR_at0:
     tax
     lda a:OBJ_X_LO
     clc
-    adc a:$8A32,x
+    adc a:LoadStageEntryRSteps,x
     sta a:OBJ_X_LO
     lda (zTemp00),y
     iny
@@ -2532,6 +2542,7 @@ LoadStageEntryU_at2:
 ; Entry: zField83 the section. Exit: A the record's last byte, Y the record's length so far, N and Z from Y.
 ; Clobbers zTemp00-01.
 StageEntryRecordsV = $9F4D ; the section's entry record by zField83
+LoadStageEntryVSteps = $8A32 ; a table of the loaded overlay, added here
 LoadStageEntryV:
     stz z:zRasterStage
     lda z:zField83
@@ -2577,7 +2588,7 @@ LoadStageEntryV:
     sta a:CameraMode
     lda (zTemp00),y
     iny
-    sta a:Scroll3E66
+    sta a:ScrollColumnBlocks
     lda (zTemp00),y
     iny
     sta a:ScrollXMinHi
@@ -2625,7 +2636,7 @@ LoadStageEntryV_at0:
     tax
     lda a:OBJ_X_LO
     clc
-    adc a:$8A32,x
+    adc a:LoadStageEntryVSteps,x
     sta a:OBJ_X_LO
     lda (zTemp00),y
     iny
@@ -2652,6 +2663,7 @@ LoadStageEntryV_at2:
 ; Entry: zField83 the section. Exit: A the record's last byte, Y the record's length so far, N and Z from Y.
 ; Clobbers zTemp00-01.
 StageEntryRecordsW = $9EC1 ; the section's entry record by zField83
+LoadStageEntryWSteps = $8A32 ; a table of the loaded overlay, added here
 LoadStageEntryW:
     stz z:zRasterStage
     lda z:zField83
@@ -2697,7 +2709,7 @@ LoadStageEntryW:
     sta a:CameraMode
     lda (zTemp00),y
     iny
-    sta a:Scroll3E66
+    sta a:ScrollColumnBlocks
     lda (zTemp00),y
     iny
     sta a:ScrollXMinHi
@@ -2745,7 +2757,7 @@ LoadStageEntryW_at0:
     tax
     lda a:OBJ_X_LO
     clc
-    adc a:$8A32,x
+    adc a:LoadStageEntryWSteps,x
     sta a:OBJ_X_LO
     lda (zTemp00),y
     iny

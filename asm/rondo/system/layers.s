@@ -302,21 +302,23 @@ ScrollXPlusOffset_at1:
 ; HOW: The body is scroll_plus_offset's; the table is at $AB10.
 ; WAITS: no.
 ; Entry, exit: as ScrollXPlusOffset.
+ScrollXPlusOffsetBOffsets = $AB0E ; a table of the loaded overlay, added here
+ScrollXPlusOffsetBOffsetsHi = $AB12 ; a table of the loaded overlay, added here
 ScrollXPlusOffsetB:
-    lda a:$3EBA
+    lda a:ScrollOffsetSwitch
     beq ScrollXPlusOffsetB_at0
     lda a:ScrollXLo,x
     clc
-    adc a:$AB0E,y
+    adc a:ScrollXPlusOffsetBOffsets,y
     bra ScrollXPlusOffsetB_at1
 ScrollXPlusOffsetB_at0:
     lda a:ScrollXLo,x
     clc
-    adc a:$AB10,y
+    adc a:ScrollXPlusOffsetBOffsets+2,y
 ScrollXPlusOffsetB_at1:
     sta z:zTemp02
     lda a:ScrollXHiScreen,x
-    adc a:$AB12,y
+    adc a:ScrollXPlusOffsetBOffsetsHi,y
     and #$0F
     sta z:zTemp03
     rts
@@ -328,7 +330,7 @@ ScrollXPlusOffsetB_at1:
 ; WAITS: no.
 ; Entry, exit: as ScrollXPlusOffset.
 ScrollXPlusOffsetC:
-    lda a:$3EBA
+    lda a:ScrollOffsetSwitch
     beq ScrollXPlusOffsetC_at0
     lda a:ScrollXLo,x
     clc
@@ -354,7 +356,7 @@ ScrollXPlusOffsetC_at1:
 ; WAITS: no.
 ; Entry, exit: as ScrollXPlusOffset.
 ScrollYPlusOffset:
-    lda a:$3EBA
+    lda a:ScrollOffsetSwitch
     beq ScrollYPlusOffset_at0
     lda a:ScrollYLo,x
     clc
@@ -378,21 +380,23 @@ ScrollYPlusOffset_at1:
 ; HOW: The body is scroll_plus_offset's; the table is at $AB10.
 ; WAITS: no.
 ; Entry, exit: as ScrollXPlusOffset.
+ScrollYPlusOffsetBOffsets = $AB0E ; a table of the loaded overlay, added here
+ScrollYPlusOffsetBOffsetsHi = $AB12 ; a table of the loaded overlay, added here
 ScrollYPlusOffsetB:
-    lda a:$3EBA
+    lda a:ScrollOffsetSwitch
     beq ScrollYPlusOffsetB_at0
     lda a:ScrollYLo,x
     clc
-    adc a:$AB0E,y
+    adc a:ScrollYPlusOffsetBOffsets,y
     bra ScrollYPlusOffsetB_at1
 ScrollYPlusOffsetB_at0:
     lda a:ScrollYLo,x
     clc
-    adc a:$AB10,y
+    adc a:ScrollYPlusOffsetBOffsets+2,y
 ScrollYPlusOffsetB_at1:
     sta z:zTemp06
     lda a:ScrollYHiScreen,x
-    adc a:$AB12,y
+    adc a:ScrollYPlusOffsetBOffsetsHi,y
     and #$0F
     sta z:zTemp07
     rts
@@ -437,6 +441,7 @@ AdvanceScrollX:
 ; HOW: See advance_scroll.
 ; WAITS: no.
 ; Entry, exit: as AdvanceScrollX.
+AdvanceScrollXBSteps = $AAB7 ; a table of the loaded overlay, added here
 AdvanceScrollXB:
     lda a:ScrollStepXHi,x
     rol a
@@ -451,7 +456,7 @@ AdvanceScrollXB:
     adc a:ScrollXLo,x
     sta a:ScrollXLo,x
     lda #$00
-    adc a:$AAB7,y
+    adc a:AdvanceScrollXBSteps,y
     pha
     clc
     adc a:ScrollXHi,x
@@ -501,6 +506,7 @@ AdvanceScrollXC:
 ; HOW: See advance_scroll. The table at $A727 gives the sign extension.
 ; WAITS: no.
 ; Entry, exit: as AdvanceScrollX.
+AdvanceScrollYSteps = $A727 ; a table of the loaded overlay, added here
 AdvanceScrollY:
     lda a:ScrollStepYHi,x
     rol a
@@ -515,7 +521,7 @@ AdvanceScrollY:
     adc a:ScrollYLo,x
     sta a:ScrollYLo,x
     lda #$00
-    adc a:$A727,y
+    adc a:AdvanceScrollYSteps,y
     pha
     clc
     adc a:ScrollYHi,x
@@ -533,6 +539,7 @@ AdvanceScrollY:
 ; HOW: See advance_scroll.
 ; WAITS: no.
 ; Entry, exit: as AdvanceScrollX.
+AdvanceScrollYBSteps = $AAB7 ; a table of the loaded overlay, added here
 AdvanceScrollYB:
     lda a:ScrollStepYHi,x
     rol a
@@ -547,7 +554,7 @@ AdvanceScrollYB:
     adc a:ScrollYLo,x
     sta a:ScrollYLo,x
     lda #$00
-    adc a:$AAB7,y
+    adc a:AdvanceScrollYBSteps,y
     pha
     clc
     adc a:ScrollYHi,x

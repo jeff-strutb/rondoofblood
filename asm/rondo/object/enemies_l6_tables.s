@@ -138,13 +138,14 @@ JumpByPhaseTable051B5B5:
 ; HOW: The table's two bytes go to zTemp00-01 and the code is jumped through them.
 ; WAITS: no.
 ; Entry: X object. Exit: as the code jumped to; A the high byte, Y the doubled state.
+JumpByStateTable05CB1CFHandlers = $B1E1 ; a table of the loaded overlay, read here
 JumpByStateTable05CB1CF:
     lda a:OBJ_STATE,x
     asl a
     tay
-    lda a:$B1E1,y
+    lda a:JumpByStateTable05CB1CFHandlers,y
     sta z:zTemp00
-    lda a:$B1E2,y
+    lda a:JumpByStateTable05CB1CFHandlers+1,y
     sta z:zTemp01
     jmp (ZeroPage)
 
@@ -154,13 +155,14 @@ JumpByStateTable05CB1CF:
 ; HOW: The table's two bytes go to zTemp00-01 and the code is jumped through them.
 ; WAITS: no.
 ; Entry: X object. Exit: as the code jumped to; A the high byte, Y the doubled OBJ_SUBSTATE.
+JumpByPhaseTable05CB212Handlers = $B224 ; a table of the loaded overlay, read here
 JumpByPhaseTable05CB212:
     lda a:OBJ_SUBSTATE,x
     asl a
     tay
-    lda a:$B224,y
+    lda a:JumpByPhaseTable05CB212Handlers,y
     sta z:zTemp00
-    lda a:$B225,y
+    lda a:JumpByPhaseTable05CB212Handlers+1,y
     sta z:zTemp01
     jmp (ZeroPage)
 
@@ -170,13 +172,14 @@ JumpByPhaseTable05CB212:
 ; HOW: The table's two bytes go to zTemp00-01 and the code is jumped through them.
 ; WAITS: no.
 ; Entry: X object. Exit: as the code jumped to; A the high byte, Y the doubled OBJ_SUBSTATE.
+JumpByPhaseTable05CB4B8Handlers = $B4CA ; a table of the loaded overlay, read here
 JumpByPhaseTable05CB4B8:
     lda a:OBJ_SUBSTATE,x
     asl a
     tay
-    lda a:$B4CA,y
+    lda a:JumpByPhaseTable05CB4B8Handlers,y
     sta z:zTemp00
-    lda a:$B4CB,y
+    lda a:JumpByPhaseTable05CB4B8Handlers+1,y
     sta z:zTemp01
     jmp (ZeroPage)
 
@@ -202,13 +205,14 @@ JumpByStateTable05CC0E9:
 ; HOW: The table's two bytes go to zTemp00-01 and the code is jumped through them.
 ; WAITS: no.
 ; Entry: X object. Exit: as the code jumped to; A the high byte, Y the doubled state.
+JumpByStateTable072B1B1Handlers = $B1C3 ; a table of the loaded overlay, read here
 JumpByStateTable072B1B1:
     lda a:OBJ_STATE,x
     asl a
     tay
-    lda a:$B1C3,y
+    lda a:JumpByStateTable072B1B1Handlers,y
     sta z:zTemp00
-    lda a:$B1C4,y
+    lda a:JumpByStateTable072B1B1Handlers+1,y
     sta z:zTemp01
     jmp (ZeroPage)
 
@@ -234,13 +238,14 @@ JumpByStateTable072B24C:
 ; HOW: The table's two bytes go to zTemp00-01 and the code is jumped through them.
 ; WAITS: no.
 ; Entry: X object. Exit: as the code jumped to; A the high byte, Y the doubled OBJ_SUBSTATE.
+JumpByPhaseTable072C004Handlers = $B816 ; a table of the loaded overlay, read here
 JumpByPhaseTable072C004:
     lda a:OBJ_SUBSTATE,x
     asl a
     tay
-    lda a:$B816,y
+    lda a:JumpByPhaseTable072C004Handlers,y
     sta z:zTemp00
-    lda a:$B817,y
+    lda a:JumpByPhaseTable072C004Handlers+1,y
     sta z:zTemp01
     jmp (ZeroPage)
 
@@ -250,13 +255,14 @@ JumpByPhaseTable072C004:
 ; HOW: The table's two bytes go to zTemp00-01 and the code is jumped through them.
 ; WAITS: no.
 ; Entry: X object. Exit: as the code jumped to; A the high byte, Y the doubled state.
+JumpByStateTable072C763Handlers = $BF75 ; a table of the loaded overlay, read here
 JumpByStateTable072C763:
     lda a:OBJ_STATE,x
     asl a
     tay
-    lda a:$BF75,y
+    lda a:JumpByStateTable072C763Handlers,y
     sta z:zTemp00
-    lda a:$BF76,y
+    lda a:JumpByStateTable072C763Handlers+1,y
     sta z:zTemp01
     jmp (ZeroPage)
 
@@ -266,13 +272,14 @@ JumpByStateTable072C763:
 ; HOW: The table's two bytes go to zTemp00-01 and the code is jumped through them.
 ; WAITS: no.
 ; Entry: X object. Exit: as the code jumped to; A the high byte, Y the doubled state.
+JumpByStateTable088A304Handlers = $AB16 ; a table of the loaded overlay, read here
 JumpByStateTable088A304:
     lda a:OBJ_STATE,x
     asl a
     tay
-    lda a:$AB16,y
+    lda a:JumpByStateTable088A304Handlers,y
     sta z:zTemp00
-    lda a:$AB17,y
+    lda a:JumpByStateTable088A304Handlers+1,y
     sta z:zTemp01
     jmp (ZeroPage)
 
@@ -282,13 +289,14 @@ JumpByStateTable088A304:
 ; HOW: The table's two bytes go to zTemp00-01 and the code is jumped through them.
 ; WAITS: no.
 ; Entry: X object. Exit: as the code jumped to; A the high byte, Y the doubled state.
+JumpByStateTable088A4E4Handlers = $ACF6 ; a table of the loaded overlay, read here
 JumpByStateTable088A4E4:
     lda a:OBJ_STATE,x
     asl a
     tay
-    lda a:$ACF6,y
+    lda a:JumpByStateTable088A4E4Handlers,y
     sta z:zTemp00
-    lda a:$ACF7,y
+    lda a:JumpByStateTable088A4E4Handlers+1,y
     sta z:zTemp01
     jmp (ZeroPage)
 
@@ -298,13 +306,14 @@ JumpByStateTable088A4E4:
 ; HOW: The table's two bytes go to zTemp00-01 and the code is jumped through them.
 ; WAITS: no.
 ; Entry: X object. Exit: as the code jumped to; A the high byte, Y the doubled OBJ_SUBSTATE.
+JumpByPhaseTable088B06CHandlers = $B07E ; a table of the loaded overlay, read here
 JumpByPhaseTable088B06C:
     lda a:OBJ_SUBSTATE,x
     asl a
     tay
-    lda a:$B07E,y
+    lda a:JumpByPhaseTable088B06CHandlers,y
     sta z:zTemp00
-    lda a:$B07F,y
+    lda a:JumpByPhaseTable088B06CHandlers+1,y
     sta z:zTemp01
     jmp (ZeroPage)
 
@@ -348,13 +357,14 @@ JumpByStateTable093C4E5:
 ; HOW: The table's two bytes go to zTemp00-01 and the code is jumped through them.
 ; WAITS: no.
 ; Entry: X object. Exit: as the code jumped to; A the high byte, Y the doubled state.
+JumpByStateTable09EB7D3Handlers = $B7E5 ; a table of the loaded overlay, read here
 JumpByStateTable09EB7D3:
     lda a:OBJ_STATE,x
     asl a
     tay
-    lda a:$B7E5,y
+    lda a:JumpByStateTable09EB7D3Handlers,y
     sta z:zTemp00
-    lda a:$B7E6,y
+    lda a:JumpByStateTable09EB7D3Handlers+1,y
     sta z:zTemp01
     jmp (ZeroPage)
 
@@ -364,13 +374,14 @@ JumpByStateTable09EB7D3:
 ; HOW: The table's two bytes go to zTemp00-01 and the code is jumped through them.
 ; WAITS: no.
 ; Entry: X object. Exit: as the code jumped to; A the high byte, Y the doubled state.
+JumpByStateTable09EC18DHandlers = $B99F ; a table of the loaded overlay, read here
 JumpByStateTable09EC18D:
     lda a:OBJ_STATE,x
     asl a
     tay
-    lda a:$B99F,y
+    lda a:JumpByStateTable09EC18DHandlers,y
     sta z:zTemp00
-    lda a:$B9A0,y
+    lda a:JumpByStateTable09EC18DHandlers+1,y
     sta z:zTemp01
     jmp (ZeroPage)
 
@@ -380,13 +391,14 @@ JumpByStateTable09EC18D:
 ; HOW: The table's two bytes go to zTemp00-01 and the code is jumped through them.
 ; WAITS: no.
 ; Entry: X object. Exit: as the code jumped to; A the high byte, Y the doubled state.
+JumpByStateTable0B4A4DCHandlers = $ACEE ; a table of the loaded overlay, read here
 JumpByStateTable0B4A4DC:
     lda a:OBJ_STATE,x
     asl a
     tay
-    lda a:$ACEE,y
+    lda a:JumpByStateTable0B4A4DCHandlers,y
     sta z:zTemp00
-    lda a:$ACEF,y
+    lda a:JumpByStateTable0B4A4DCHandlers+1,y
     sta z:zTemp01
     jmp (ZeroPage)
 
@@ -396,13 +408,14 @@ JumpByStateTable0B4A4DC:
 ; HOW: The table's two bytes go to zTemp00-01 and the code is jumped through them.
 ; WAITS: no.
 ; Entry: X object. Exit: as the code jumped to; A the high byte, Y the doubled state.
+JumpByStateTable0B4A573Handlers = $AD85 ; a table of the loaded overlay, read here
 JumpByStateTable0B4A573:
     lda a:OBJ_STATE,x
     asl a
     tay
-    lda a:$AD85,y
+    lda a:JumpByStateTable0B4A573Handlers,y
     sta z:zTemp00
-    lda a:$AD86,y
+    lda a:JumpByStateTable0B4A573Handlers+1,y
     sta z:zTemp01
     jmp (ZeroPage)
 
@@ -412,13 +425,14 @@ JumpByStateTable0B4A573:
 ; HOW: The table's two bytes go to zTemp00-01 and the code is jumped through them.
 ; WAITS: no.
 ; Entry: X object. Exit: as the code jumped to; A the high byte, Y the doubled state.
+JumpByStateTable0B4B64CHandlers = $B65E ; a table of the loaded overlay, read here
 JumpByStateTable0B4B64C:
     lda a:OBJ_STATE,x
     asl a
     tay
-    lda a:$B65E,y
+    lda a:JumpByStateTable0B4B64CHandlers,y
     sta z:zTemp00
-    lda a:$B65F,y
+    lda a:JumpByStateTable0B4B64CHandlers+1,y
     sta z:zTemp01
     jmp (ZeroPage)
 
@@ -428,13 +442,14 @@ JumpByStateTable0B4B64C:
 ; HOW: The table's two bytes go to zTemp00-01 and the code is jumped through them.
 ; WAITS: no.
 ; Entry: X object. Exit: as the code jumped to; A the high byte, Y the doubled OBJ_SUBSTATE.
+JumpByPhaseTable0B4C0D7Handlers = $B8E9 ; a table of the loaded overlay, read here
 JumpByPhaseTable0B4C0D7:
     lda a:OBJ_SUBSTATE,x
     asl a
     tay
-    lda a:$B8E9,y
+    lda a:JumpByPhaseTable0B4C0D7Handlers,y
     sta z:zTemp00
-    lda a:$B8EA,y
+    lda a:JumpByPhaseTable0B4C0D7Handlers+1,y
     sta z:zTemp01
     jmp (ZeroPage)
 
@@ -444,13 +459,14 @@ JumpByPhaseTable0B4C0D7:
 ; HOW: The table's two bytes go to zTemp00-01 and the code is jumped through them.
 ; WAITS: no.
 ; Entry: X object. Exit: as the code jumped to; A the high byte, Y the doubled OBJ_SUBSTATE.
+JumpByPhaseTable0B4C42FHandlers = $BC41 ; a table of the loaded overlay, read here
 JumpByPhaseTable0B4C42F:
     lda a:OBJ_SUBSTATE,x
     asl a
     tay
-    lda a:$BC41,y
+    lda a:JumpByPhaseTable0B4C42FHandlers,y
     sta z:zTemp00
-    lda a:$BC42,y
+    lda a:JumpByPhaseTable0B4C42FHandlers+1,y
     sta z:zTemp01
     jmp (ZeroPage)
 
@@ -460,13 +476,14 @@ JumpByPhaseTable0B4C42F:
 ; HOW: The table's two bytes go to zTemp00-01 and the code is jumped through them.
 ; WAITS: no.
 ; Entry: X object. Exit: as the code jumped to; A the high byte, Y the doubled state.
+JumpByStateTable0B4D08FHandlers = $C0A1 ; a table of the loaded overlay, read here
 JumpByStateTable0B4D08F:
     lda a:OBJ_STATE,x
     asl a
     tay
-    lda a:$C0A1,y
+    lda a:JumpByStateTable0B4D08FHandlers,y
     sta z:zTemp00
-    lda a:$C0A2,y
+    lda a:JumpByStateTable0B4D08FHandlers+1,y
     sta z:zTemp01
     jmp (ZeroPage)
 
@@ -492,13 +509,14 @@ JumpByStateTable0BFC12B:
 ; HOW: The table's two bytes go to zTemp00-01 and the code is jumped through them.
 ; WAITS: no.
 ; Entry: X object. Exit: as the code jumped to; A the high byte, Y the doubled state.
+JumpByStateTable0CAB12FHandlers = $B141 ; a table of the loaded overlay, read here
 JumpByStateTable0CAB12F:
     lda a:OBJ_STATE,x
     asl a
     tay
-    lda a:$B141,y
+    lda a:JumpByStateTable0CAB12FHandlers,y
     sta z:zTemp00
-    lda a:$B142,y
+    lda a:JumpByStateTable0CAB12FHandlers+1,y
     sta z:zTemp01
     jmp (ZeroPage)
 
@@ -508,13 +526,14 @@ JumpByStateTable0CAB12F:
 ; HOW: The table's two bytes go to zTemp00-01 and the code is jumped through them.
 ; WAITS: no.
 ; Entry: X object. Exit: as the code jumped to; A the high byte, Y the doubled OBJ_SUBSTATE.
+JumpByPhaseTable0CAB4D7Handlers = $B4E9 ; a table of the loaded overlay, read here
 JumpByPhaseTable0CAB4D7:
     lda a:OBJ_SUBSTATE,x
     asl a
     tay
-    lda a:$B4E9,y
+    lda a:JumpByPhaseTable0CAB4D7Handlers,y
     sta z:zTemp00
-    lda a:$B4EA,y
+    lda a:JumpByPhaseTable0CAB4D7Handlers+1,y
     sta z:zTemp01
     jmp (ZeroPage)
 
@@ -524,13 +543,14 @@ JumpByPhaseTable0CAB4D7:
 ; HOW: The table's two bytes go to zTemp00-01 and the code is jumped through them.
 ; WAITS: no.
 ; Entry: X object. Exit: as the code jumped to; A the high byte, Y the doubled state.
+JumpByStateTable0CAC47AHandlers = $BC8C ; a table of the loaded overlay, read here
 JumpByStateTable0CAC47A:
     lda a:OBJ_STATE,x
     asl a
     tay
-    lda a:$BC8C,y
+    lda a:JumpByStateTable0CAC47AHandlers,y
     sta z:zTemp00
-    lda a:$BC8D,y
+    lda a:JumpByStateTable0CAC47AHandlers+1,y
     sta z:zTemp01
     jmp (ZeroPage)
 
@@ -540,13 +560,14 @@ JumpByStateTable0CAC47A:
 ; HOW: The table's two bytes go to zTemp00-01 and the code is jumped through them.
 ; WAITS: no.
 ; Entry: X object. Exit: as the code jumped to; A the high byte, Y the doubled state.
+JumpByStateTable0CAC59DHandlers = $BDAF ; a table of the loaded overlay, read here
 JumpByStateTable0CAC59D:
     lda a:OBJ_STATE,x
     asl a
     tay
-    lda a:$BDAF,y
+    lda a:JumpByStateTable0CAC59DHandlers,y
     sta z:zTemp00
-    lda a:$BDB0,y
+    lda a:JumpByStateTable0CAC59DHandlers+1,y
     sta z:zTemp01
     jmp (ZeroPage)
 
@@ -556,13 +577,14 @@ JumpByStateTable0CAC59D:
 ; HOW: The table's two bytes go to zTemp00-01 and the code is jumped through them.
 ; WAITS: no.
 ; Entry: X object. Exit: as the code jumped to; A the high byte, Y the doubled state.
+JumpByStateTable0CAC6C3Handlers = $BED5 ; a table of the loaded overlay, read here
 JumpByStateTable0CAC6C3:
     lda a:OBJ_STATE,x
     asl a
     tay
-    lda a:$BED5,y
+    lda a:JumpByStateTable0CAC6C3Handlers,y
     sta z:zTemp00
-    lda a:$BED6,y
+    lda a:JumpByStateTable0CAC6C3Handlers+1,y
     sta z:zTemp01
     jmp (ZeroPage)
 ; @routine 0E0B:16C JumpByPhaseTable0E0B16C
@@ -571,13 +593,14 @@ JumpByStateTable0CAC6C3:
 ; HOW: The table's two bytes go to zTemp00-01 and the code is jumped through them.
 ; WAITS: no.
 ; Entry: X object. Exit: as the code jumped to; A the high byte, Y the doubled OBJ_SUBSTATE.
+JumpByPhaseTable0E0B16CHandlers = $B17E ; a table of the loaded overlay, read here
 JumpByPhaseTable0E0B16C:
     lda a:OBJ_SUBSTATE,x
     asl a
     tay
-    lda a:$B17E,y
+    lda a:JumpByPhaseTable0E0B16CHandlers,y
     sta z:zTemp00
-    lda a:$B17F,y
+    lda a:JumpByPhaseTable0E0B16CHandlers+1,y
     sta z:zTemp01
     jmp (ZeroPage)
 ; @routine 0F6B:3EC JumpByStateTable0F6B3EC
@@ -586,13 +609,14 @@ JumpByPhaseTable0E0B16C:
 ; HOW: The table's two bytes go to zTemp00-01 and the code is jumped through them.
 ; WAITS: no.
 ; Entry: X object. Exit: as the code jumped to; A the high byte, Y the doubled state.
+JumpByStateTable0F6B3ECHandlers = $B3FE ; a table of the loaded overlay, read here
 JumpByStateTable0F6B3EC:
     lda a:OBJ_STATE,x
     asl a
     tay
-    lda a:$B3FE,y
+    lda a:JumpByStateTable0F6B3ECHandlers,y
     sta z:zTemp00
-    lda a:$B3FF,y
+    lda a:JumpByStateTable0F6B3ECHandlers+1,y
     sta z:zTemp01
     jmp (ZeroPage)
 ; @routine 0F6C:3C0 JumpByStateTable0F6C3C0
@@ -601,12 +625,13 @@ JumpByStateTable0F6B3EC:
 ; HOW: The table's two bytes go to zTemp00-01 and the code is jumped through them.
 ; WAITS: no.
 ; Entry: X object. Exit: as the code jumped to; A the high byte, Y the doubled state.
+JumpByStateTable0F6C3C0Handlers = $BBD2 ; a table of the loaded overlay, read here
 JumpByStateTable0F6C3C0:
     lda a:OBJ_STATE,x
     asl a
     tay
-    lda a:$BBD2,y
+    lda a:JumpByStateTable0F6C3C0Handlers,y
     sta z:zTemp00
-    lda a:$BBD3,y
+    lda a:JumpByStateTable0F6C3C0Handlers+1,y
     sta z:zTemp01
     jmp (ZeroPage)

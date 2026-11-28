@@ -10,7 +10,7 @@
 BlendStageRowsOfPlayer:
     jsr SaveAndMapStageBanksLong
     lda a:StageBlendOn+1
-    bne $917E
+    bne BlendStockRows+$2D
     phx
     stz a:StageBlendOn
     lda z:zScoreAddLo

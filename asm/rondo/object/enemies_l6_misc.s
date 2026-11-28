@@ -264,6 +264,7 @@ LandThenNextState:
 ; HOW: DEC, stores, a table read (bank 70).
 ; WAITS: no.
 ; Entry: X object. Exit: the count; at zero, the table byte as loaded (Y its index).
+CountDownThenState6WorkH = $B36B ; a table of the loaded overlay, read here
 CountDownThenState6:
     lda a:OBJ_WORK_H,x
     beq CountDownThenState6_at0
@@ -276,7 +277,7 @@ CountDownThenState6_at0:
     lda a:OBJ_WORK_G,x
     and #$03
     tay
-    lda a:$B36B,y
+    lda a:CountDownThenState6WorkH,y
     sta a:OBJ_WORK_H,x
     rts
 
@@ -334,6 +335,7 @@ SetRasterSpawnThenStepList_at0:
 ; HOW: A search loop, FindFreeSlotFrom30, SoundCommand, StartObjectAtPlace.
 ; WAITS: no.
 ; Entry: X object, Y kept for the sound's push only when the search ran. Exit: see the wrapper.
+SpawnOnTimerInTableLimits = $B5A5 ; a table of the loaded overlay, compared against here
 SpawnOnTimerInTable:
     lda a:OBJ_ANIM_STEP,x
     cmp #$06
@@ -341,7 +343,7 @@ SpawnOnTimerInTable:
     cly
 SpawnOnTimerInTable_at2:
     lda a:OBJ_ANIM_TIMER,x
-    cmp a:$B5A5,y
+    cmp a:SpawnOnTimerInTableLimits,y
     beq SpawnOnTimerInTable_at1
     iny
     cpy #$03
@@ -366,7 +368,7 @@ SpawnOnTimerInTable_at0:
 ; WAITS: no.
 ; Entry: X object. Exit: the compare, or the new OBJ_SUBSTATE's N and Z.
 NextPhaseUnlessKind25:
-    lda a:$27A0
+    lda a:OBJ_KIND+80
     cmp #$25
     beq NextPhaseUnlessKind25_at0
     inc a:OBJ_SUBSTATE,x
@@ -398,24 +400,26 @@ StepListB5FEToState4:
 ; HOW: LoadObjectRecord, ApplyVelocityX, ScaleByCosine, ApplyVelocityY, table reads (bank 70), ClearObject.
 ; WAITS: no.
 ; Entry: X object. Exit: the last instruction's registers.
+LoadThenSwingAndDropLimits = $A914 ; a table of the loaded overlay, compared against here
+LoadThenSwingAndDropVxHi = $B86D ; a table of the loaded overlay, read here
 LoadThenSwingAndDrop:
     lda a:OBJ_STATE,x
-    bne $B871
+    bne LoadThenSwingAndDrop+$2C
     jsr VecLoadObjectRecord
     lda #$F0
     sta a:OBJ_Y_LO,x
     ldy a:OBJ_FACING_LEFT,x
-    lda a:$B86D,y
+    lda a:LoadThenSwingAndDropVxHi,y
     sta a:OBJ_VX_HI,x
     jsr VecApplyVelocityX
     ldy a:OBJ_FACING_LEFT,x
-    lda a:$B86F,y
+    lda a:LoadThenSwingAndDropVxHi+2,y
     sta a:OBJ_VX_HI,x
     lda #$80
     sta a:OBJ_WORK_D,x
     rts
     cpx #$20
-    cpx a:$A914
+    cpx a:LoadThenSwingAndDropLimits
     brk
 
 ; @routine 0E0C:128 LoadThenRiseFast
@@ -544,15 +548,15 @@ CopyPlaceAndHitBoxOfSlot10:
 CopyPlaceAndHitBoxOfSlot10_at0:
     ldy #$10
     jsr VecCopyObjectPlaceBack
-    lda a:$2AD0
+    lda a:OBJ_FACING_LEFT+16
     sta a:OBJ_FACING_LEFT,x
-    lda a:$3260
+    lda a:OBJ_HITBOX_ON+16
     beq CopyPlaceAndHitBoxOfSlot10_at1
     lda #$24
     sta z:zTemp00
     lda #$C0
     sta z:zTemp01
-    lda a:$2A78
+    lda a:OBJ_FRAME+16
     sec
     sbc #$01
     asl a

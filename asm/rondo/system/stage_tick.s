@@ -175,13 +175,14 @@ SetHealthBarAddress_at0:
 ; group's wherever these bytes are.
 ; WAITS: no.
 ; Entry, exit: as StepStageFrame.
+StepStageFrameLongLimits = $8C19 ; a table of the loaded overlay, compared against here
 StepStageFrameLong:
-    lda a:$2ABF
+    lda a:OBJ_FRAME+87
     beq StepStageFrameIdle
     bbs1 zPaused,StepStageFrameLong_at0
-    lda a:StageVar3616+1
+    lda a:StageSequenceDelay
     beq StepStageFrameLong_at1
-    dec a:StageVar3616+1
+    dec a:StageSequenceDelay
     bne StepStageFrameLong_at1
     smb1 z:zPaused
 StepStageFrameLong_at0:
@@ -194,9 +195,9 @@ StepStageFrameLong_at1:
 StepStageFrameLong_at2:
     jsr StageScriptByWave
     lda #$24
-    sta a:$2D26
+    sta a:OBJ_Y_LO+86
     ldx z:zField93
-    lda a:$8C19,x
+    lda a:StepStageFrameLongLimits,x
     ldx z:zCharacter
     beq ScatterDebris
     cmp #$0D
@@ -204,12 +205,12 @@ StepStageFrameLong_at2:
     cmp #$11
     bne ScatterDebris
     ldx #$28
-    stx a:$2D26
+    stx a:OBJ_Y_LO+86
     lda #$71
     bra ScatterDebris
 StepStageFrameLong_at3:
     lda #$72
-    sta a:$2ABE
+    sta a:OBJ_FRAME+86
     lda z:zPlayerHealth
     cmp z:zField99
     beq StepStageFrameLong_at4

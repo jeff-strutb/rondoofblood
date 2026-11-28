@@ -98,6 +98,7 @@ WaitForField85Two:
 ; Entry: X object, Y kept. Exit: timer running: N and Z from it. Else as the flash's restart (A 2, N and Z the object's
 ; slot, C and V from the second add) or the sound. The end of the flash (four steps) is untraced (4 of 400 cases reach it
 ; and the draft stops there): written from the disc's bytes.
+StepFlashTimerTerms = $9CFD ; a table of the loaded overlay, added to here
 StepFlashTimer:
     dec a:OBJ_WORK_D,x
     bne StepFlashTimer_at0
@@ -117,12 +118,12 @@ StepFlashTimer_at1:
     lda a:OBJ_START_ARG,x
     and #$01
     tay
-    lda a:$9CFD,y
+    lda a:StepFlashTimerTerms,y
     clc
     adc a:OBJ_WORK_E,x
     sta a:OBJ_FRAME,x
     clc
-    adc a:$9CFF,y
+    adc a:StepFlashTimerTerms+2,y
     phx
     ldx #$05
     jsr VecStartListChannelKind2
@@ -169,6 +170,7 @@ NextStateByKindBits_at0:
 ; HOW: DEC of the timer, DEC of OBJ_WORK_E, flash_restart.
 ; WAITS: no.
 ; Entry: X object, Y kept. Exit: as StepFlashTimer.
+StepFlashTimerDownTerms = $9CFD ; a table of the loaded overlay, added to here
 StepFlashTimerDown:
     dec a:OBJ_WORK_D,x
     bne StepFlashTimerDown_at0
@@ -183,12 +185,12 @@ StepFlashTimerDown_at1:
     lda a:OBJ_START_ARG,x
     and #$01
     tay
-    lda a:$9CFD,y
+    lda a:StepFlashTimerDownTerms,y
     clc
     adc a:OBJ_WORK_E,x
     sta a:OBJ_FRAME,x
     clc
-    adc a:$9CFF,y
+    adc a:StepFlashTimerDownTerms+2,y
     phx
     ldx #$05
     jsr VecStartListChannelKind2

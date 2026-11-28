@@ -776,13 +776,14 @@ VramListFromTableD:
 ; Every overlay has its own copy of these 15 bytes with its own table, so each is a routine of its own; VramListFromIndex branches here.
 ; WAITS: no.
 ; Entry: A the list number ($80 or more). Exit: as VramListRun.
+VramListFromTableETable = $8E4B ; a table of the loaded overlay, read here
 VramListFromTableE:
     asl a
     tay
-    lda a:$8E4B,y
-    sta z:$14
-    lda a:$8E4C,y
-    sta z:$15
+    lda a:VramListFromTableETable,y
+    sta z:zProduct1
+    lda a:VramListFromTableETable+1,y
+    sta z:zProduct2
     cly
     bra VramListRun
 
@@ -794,13 +795,14 @@ VramListFromTableE:
 ; Every overlay has its own copy of these 15 bytes with its own table, so each is a routine of its own; VramListFromIndex branches here.
 ; WAITS: no.
 ; Entry: A the list number ($80 or more). Exit: as VramListRun.
+VramListFromTableFTable = $8E95 ; a table of the loaded overlay, read here
 VramListFromTableF:
     asl a
     tay
-    lda a:$8E95,y
-    sta z:$14
-    lda a:$8E96,y
-    sta z:$15
+    lda a:VramListFromTableFTable,y
+    sta z:zProduct1
+    lda a:VramListFromTableFTable+1,y
+    sta z:zProduct2
     cly
     bra VramListRun
 
@@ -831,13 +833,14 @@ VramListFromTableG:
 ; Every overlay has its own copy of these 15 bytes with its own table, so each is a routine of its own; VramListFromIndex branches here.
 ; WAITS: no.
 ; Entry: A the list number ($80 or more). Exit: as VramListRun.
+VramListFromTableHTable = $901E ; a table of the loaded overlay, read here
 VramListFromTableH:
     asl a
     tay
-    lda a:$901E,y
-    sta z:$14
-    lda a:$901F,y
-    sta z:$15
+    lda a:VramListFromTableHTable,y
+    sta z:zProduct1
+    lda a:VramListFromTableHTable+1,y
+    sta z:zProduct2
     cly
     bra VramListRun
 
@@ -868,13 +871,14 @@ VramListFromTableI:
 ; Every overlay has its own copy of these 15 bytes with its own table, so each is a routine of its own; VramListFromIndex branches here.
 ; WAITS: no.
 ; Entry: A the list number ($80 or more). Exit: as VramListRun.
+VramListFromTableJTable = $9020 ; a table of the loaded overlay, read here
 VramListFromTableJ:
     asl a
     tay
-    lda a:$9020,y
-    sta z:$14
-    lda a:$9021,y
-    sta z:$15
+    lda a:VramListFromTableJTable,y
+    sta z:zProduct1
+    lda a:VramListFromTableJTable+1,y
+    sta z:zProduct2
     cly
     bra VramListRun
 
@@ -904,13 +908,14 @@ VramListFromTableK:
 ; Every overlay has its own copy of these 15 bytes with its own table, so each is a routine of its own; VramListFromIndex branches here.
 ; WAITS: no.
 ; Entry: A the list number ($80 or more). Exit: as VramListRun.
+VramListFromTableLTable = $8DE0 ; a table of the loaded overlay, read here
 VramListFromTableL:
     asl a
     tay
-    lda a:$8DE0,y
-    sta z:$14
-    lda a:$8DE1,y
-    sta z:$15
+    lda a:VramListFromTableLTable,y
+    sta z:zProduct1
+    lda a:VramListFromTableLTable+1,y
+    sta z:zProduct2
     cly
     bra VramListRun
 
@@ -958,13 +963,14 @@ VramListFromTableN:
 ; Every overlay has its own copy of these 15 bytes with its own table, so each is a routine of its own; VramListFromIndex branches here.
 ; WAITS: no.
 ; Entry: A the list number ($80 or more). Exit: as VramListRun.
+VramListFromTableOTable = $8D36 ; a table of the loaded overlay, read here
 VramListFromTableO:
     asl a
     tay
-    lda a:$8D36,y
-    sta z:$14
-    lda a:$8D37,y
-    sta z:$15
+    lda a:VramListFromTableOTable,y
+    sta z:zProduct1
+    lda a:VramListFromTableOTable+1,y
+    sta z:zProduct2
     cly
     bra VramListRun
 
@@ -976,13 +982,14 @@ VramListFromTableO:
 ; Every overlay has its own copy of these 15 bytes with its own table, so each is a routine of its own; VramListFromIndex branches here.
 ; WAITS: no.
 ; Entry: A the list number ($80 or more). Exit: as VramListRun.
+VramListFromTablePTable = $8FBB ; a table of the loaded overlay, read here
 VramListFromTableP:
     asl a
     tay
-    lda a:$8FBB,y
-    sta z:$14
-    lda a:$8FBC,y
-    sta z:$15
+    lda a:VramListFromTablePTable,y
+    sta z:zProduct1
+    lda a:VramListFromTablePTable+1,y
+    sta z:zProduct2
     cly
     bra VramListRun
 
@@ -994,13 +1001,14 @@ VramListFromTableP:
 ; Every overlay has its own copy of these 15 bytes with its own table, so each is a routine of its own; VramListFromIndex branches here.
 ; WAITS: no.
 ; Entry: A the list number ($80 or more). Exit: as VramListRun.
+VramListFromTableQTable = $8D2E ; a table of the loaded overlay, read here
 VramListFromTableQ:
     asl a
     tay
-    lda a:$8D2E,y
-    sta z:$14
-    lda a:$8D2F,y
-    sta z:$15
+    lda a:VramListFromTableQTable,y
+    sta z:zProduct1
+    lda a:VramListFromTableQTable+1,y
+    sta z:zProduct2
     cly
     bra VramListRun
 
@@ -1030,13 +1038,14 @@ VramListFromTableR:
 ; Every overlay has its own copy of these 15 bytes with its own table, so each is a routine of its own; VramListFromIndex branches here.
 ; WAITS: no.
 ; Entry: A the list number ($80 or more). Exit: as VramListRun.
+VramListFromTableSTable = $8E56 ; a table of the loaded overlay, read here
 VramListFromTableS:
     asl a
     tay
-    lda a:$8E56,y
-    sta z:$14
-    lda a:$8E57,y
-    sta z:$15
+    lda a:VramListFromTableSTable,y
+    sta z:zProduct1
+    lda a:VramListFromTableSTable+1,y
+    sta z:zProduct2
     cly
     bra VramListRun
 
@@ -1084,13 +1093,14 @@ VramListFromTableU:
 ; Every overlay has its own copy of these 15 bytes with its own table, so each is a routine of its own; VramListFromIndex branches here.
 ; WAITS: no.
 ; Entry: A the list number ($80 or more). Exit: as VramListRun.
+VramListFromTableVTable = $8FEB ; a table of the loaded overlay, read here
 VramListFromTableV:
     asl a
     tay
-    lda a:$8FEB,y
-    sta z:$14
-    lda a:$8FEC,y
-    sta z:$15
+    lda a:VramListFromTableVTable,y
+    sta z:zProduct1
+    lda a:VramListFromTableVTable+1,y
+    sta z:zProduct2
     cly
     bra VramListRun
 
@@ -1102,13 +1112,14 @@ VramListFromTableV:
 ; Every overlay has its own copy of these 15 bytes with its own table, so each is a routine of its own; VramListFromIndex branches here.
 ; WAITS: no.
 ; Entry: A the list number ($80 or more). Exit: as VramListRun.
+VramListFromTableWTable = $92F6 ; a table of the loaded overlay, read here
 VramListFromTableW:
     asl a
     tay
-    lda a:$92F6,y
-    sta z:$14
-    lda a:$92F7,y
-    sta z:$15
+    lda a:VramListFromTableWTable,y
+    sta z:zProduct1
+    lda a:VramListFromTableWTable+1,y
+    sta z:zProduct2
     cly
     bra VramListRun
 

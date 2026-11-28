@@ -2877,7 +2877,7 @@ BitmapBitShifted12D5_at0:
 ; Entry, exit: as ScrollYPlusOffset.
 LayerPlaceOffsetsLoAlt12D5 = $AB07
 ScrollYPlusOffset12D5:
-    lda a:$3EBA
+    lda a:ScrollOffsetSwitch
     beq ScrollYPlusOffset12D5_at0
     lda a:ScrollYLo,x
     clc

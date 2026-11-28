@@ -6,6 +6,7 @@
 ; entry's low byte and a page by its high bits give the attribute. Attributes $80-$9B go through the table at $9A2C.
 ; WAITS: no.
 ; Entry: zTemp00-01 X, zTemp02-03 Y. Exit: A the answer, zTemp00 the column, zTemp02 the row. X kept. Clobbers zTemp04-09.
+ProbeTileRead9991Words = $9A2C ; a table of the loaded overlay, read here
 ProbeTileRead9991:
     lda z:zTemp00
     clc
@@ -83,9 +84,9 @@ ProbeTileRead9991_at1:
     sbc #$7F
     asl a
     tay
-    lda a:$9A2C,y
+    lda a:ProbeTileRead9991Words,y
     sta z:zTemp04
-    lda a:$9A2D,y
+    lda a:ProbeTileRead9991Words+1,y
     sta z:zTemp05
     pla
     jmp (zTemp04+$2000)

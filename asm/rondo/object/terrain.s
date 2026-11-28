@@ -1532,15 +1532,16 @@ TerrainLookupH_at0:
 ; The same code as TerrainLookupAlt; this overlay's probe table is at $B23F.
 ; WAITS: no.
 ; Entry and exit: as TerrainLookupH.
+TerrainLookupAltHWords = $B23F ; a table of the loaded overlay, read here
 TerrainLookupAltH:
     pha
     jsr TerrainLookupH
     pla
     asl a
     tay
-    lda a:$B23F,y
+    lda a:TerrainLookupAltHWords,y
     sta z:zTemp0C
-    lda a:$B240,y
+    lda a:TerrainLookupAltHWords+1,y
     sta z:zTemp0D
     cly
     sty z:zTemp0A

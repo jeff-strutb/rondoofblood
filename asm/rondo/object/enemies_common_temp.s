@@ -410,9 +410,10 @@ DropItemWhenHitE:
 ; HOW: The shared body.
 ; WAITS: no.
 ; Entry, exit: as FaceThePlayerInSomeStates.
+FaceThePlayerInSomeStatesCFacingLeft = $ADC0 ; a table of the loaded overlay, read here
 FaceThePlayerInSomeStatesC:
     ldy a:OBJ_STATE,x
-    lda a:$ADC0,y
+    lda a:FaceThePlayerInSomeStatesCFacingLeft,y
     beq FaceThePlayerInSomeStatesC_at0
     jsr VecSideOfPlayer
     and #$01

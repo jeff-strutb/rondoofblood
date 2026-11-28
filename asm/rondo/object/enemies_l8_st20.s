@@ -4,13 +4,14 @@
 ; HOW: A compare, RecordObjectEvent, a table read, a store, an INC.
 ; WAITS: no.
 ; Entry: X object. Exit: as the last instruction that ran. The arm past the compare ran in no script; the draft stops there.
+RecordEventWhenSlot10InState0FWorkD = $C0C0 ; a table of the loaded overlay, read here
 RecordEventWhenSlot10InState0F:
-    lda a:$27B8
+    lda a:OBJ_STATE+16
     cmp #$0F
     bne RecordEventWhenSlot10InState0F_at0
     jsr VecRecordObjectEvent
     ldy a:OBJ_START_ARG,x
-    lda a:$C0C0,y
+    lda a:RecordEventWhenSlot10InState0FWorkD,y
     sta a:OBJ_WORK_D,x
     inc a:OBJ_STATE,x
 RecordEventWhenSlot10InState0F_at0:
@@ -22,12 +23,13 @@ RecordEventWhenSlot10InState0F_at0:
 ; HOW: An AND, a table read by the state, SideOfPlayer, a store.
 ; WAITS: no.
 ; Entry: X object. Exit: as the last instruction that ran.
+FaceThePlayerByStateTableBFacingLeft = $B089 ; a table of the loaded overlay, read here
 FaceThePlayerByStateTableB:
     lda a:OBJ_WORK_F,x
     and #$07
     bne FaceThePlayerByStateTableB_at0
     ldy a:OBJ_STATE,x
-    lda a:$B089,y
+    lda a:FaceThePlayerByStateTableBFacingLeft,y
     beq FaceThePlayerByStateTableB_at0
     jsr VecSideOfPlayer
     and #$01
@@ -41,6 +43,8 @@ FaceThePlayerByStateTableB_at0:
 ; HOW: NextRandom, PlayerDistanceSum, a table read, FindFreeSlotFrom30, StartObjectAtPlace.
 ; WAITS: no.
 ; Entry: X object. Exit: as the last instruction that ran. The drop arm ran in no script; the draft stops there.
+MaybeDropItemByPlayerDistanceLimits = $AC70 ; a table of the loaded overlay, compared against here
+MaybeDropItemByPlayerDistanceWords = $AC78 ; a table of the loaded overlay, read here
 MaybeDropItemByPlayerDistance:
     lda a:OBJ_HIT_TAKEN,x
     cmp #$05
@@ -58,14 +62,14 @@ MaybeDropItemByPlayerDistance:
     asl a
     sta z:zTemp00
     jsr VecNextRandom
-    cmp a:$AC70,y
+    cmp a:MaybeDropItemByPlayerDistanceLimits,y
     bcs RichterStandStep1
     jsr VecPlayerDistanceSum
     and #$0F
     clc
     adc z:zTemp00
     tay
-    lda a:$AC78,y
+    lda a:MaybeDropItemByPlayerDistanceWords,y
     sta z:zTemp00
     jsr VecFindFreeSlotFrom30
     bcc RichterStandStep1
@@ -84,7 +88,7 @@ SpawnerByKindAndScreen:
     bne SpawnerByKindAndScreen_at0
     jmp VecLoadObjectRecord
 SpawnerByKindAndScreen_at0:
-    lda a:$2ABC
+    lda a:OBJ_FRAME+84
     cmp #$04
     beq SpawnerByKindAndScreen_at1
     lda a:OBJ_WORK_D,x
@@ -180,6 +184,7 @@ SpawnerByKindAndScreen_at11:
 ; HOW: A subtract, two shifts, four table reads, stores.
 ; WAITS: no.
 ; Entry: X object. Exit: A the last byte, Y the row, C from the shift.
+HitBoxByFrameTableCE8FHitboxDx = $CE8F ; a table of the loaded overlay, read here
 HitBoxByFrameTableCE8F:
     lda a:OBJ_FRAME,x
     sec
@@ -188,13 +193,13 @@ HitBoxByFrameTableCE8F_at0:
     asl a
     asl a
     tay
-    lda a:$CE8F,y
+    lda a:HitBoxByFrameTableCE8FHitboxDx,y
     sta a:OBJ_HITBOX_DX,x
-    lda a:$CE90,y
+    lda a:HitBoxByFrameTableCE8FHitboxDx+1,y
     sta a:OBJ_HITBOX_DY,x
-    lda a:$CE91,y
+    lda a:HitBoxByFrameTableCE8FHitboxDx+2,y
     sta a:OBJ_HITBOX_HALF_W,x
-    lda a:$CE92,y
+    lda a:HitBoxByFrameTableCE8FHitboxDx+3,y
     sta a:OBJ_HITBOX_HALF_H,x
     rts
 
@@ -228,6 +233,7 @@ StepListFacePlayerUntilNear_at0:
 ; HOW: SideOfPlayer, a table read, stores, an INC.
 ; WAITS: no.
 ; Entry: X object. Exit: A the table byte, Y the index, N and Z from the new OBJ_WORK_D.
+FacePlayerThenPickPhaseSubstate = $CF0E ; a table of the loaded overlay, read here
 FacePlayerThenPickPhase:
     jsr VecSideOfPlayer
     and #$01
@@ -235,7 +241,7 @@ FacePlayerThenPickPhase:
     lda a:OBJ_WORK_D,x
     and #$0F
     tay
-    lda a:$CF0E,y
+    lda a:FacePlayerThenPickPhaseSubstate,y
     sta a:OBJ_SUBSTATE,x
     inc a:OBJ_WORK_D,x
     rts
@@ -300,6 +306,8 @@ CountDownThenClearPhase_at0:
 ; HOW: HitBoxByFrameTableCE8F, LoadObjectRecord, NextRandom twice, StepObjectFrames, ApplyVelocityY and X, 16-bit adds, NegateVelocityX.
 ; WAITS: no.
 ; Entry: X object, Y kept unless the step sets it. Exit: as the last instruction that ran.
+HopBetweenSidesWithBoxXLo = $D0BD ; a table of the loaded overlay, read here
+HopBetweenSidesWithBoxSteps = $D0C1 ; a table of the loaded overlay, added here
 HopBetweenSidesWithBox:
     jsr HitBoxByFrameTableCE8F
     lda a:OBJ_STATE,x
@@ -310,9 +318,9 @@ HopBetweenSidesWithBox:
     sta a:OBJ_FACING_LEFT,x
     asl a
     tay
-    lda a:$D0BD,y
+    lda a:HopBetweenSidesWithBoxXLo,y
     sta a:OBJ_X_LO,x
-    lda a:$D0BE,y
+    lda a:HopBetweenSidesWithBoxXLo+1,y
     sta a:OBJ_X_HI,x
     jsr VecNextRandom
     and #$1F
@@ -352,10 +360,10 @@ HopBetweenSidesWithBox_at0:
     tay
     lda a:OBJ_VX_LO,x
     clc
-    adc a:$D0C1,y
+    adc a:HopBetweenSidesWithBoxSteps,y
     sta a:OBJ_VX_LO,x
     lda a:OBJ_VX_HI,x
-    adc a:$D0C2,y
+    adc a:HopBetweenSidesWithBoxSteps+1,y
     sta a:OBJ_VX_HI,x
     eor z:zTemp00
     and #$80

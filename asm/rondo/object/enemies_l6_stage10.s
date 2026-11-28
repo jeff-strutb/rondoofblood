@@ -88,13 +88,14 @@ CountScriptsThenStepList_at0:
 ; HOW: A search loop, StartScriptSlotKind1.
 ; WAITS: no.
 ; Entry: X object. Exit: the compare, or the script start's registers.
+StartScriptWhenCountInTableLimits = $B40D ; a table of the loaded overlay, compared against here
 StartScriptWhenCountInTable:
     lda a:OBJ_WORK_F,x
     bmi StartScriptWhenCountInTable_at0
     inc a:OBJ_WORK_F,x
     cly
 StartScriptWhenCountInTable_at2:
-    cmp a:$B40D,y
+    cmp a:StartScriptWhenCountInTableLimits,y
     beq StartScriptWhenCountInTable_at1
     iny
     cpy #$08
@@ -354,6 +355,7 @@ LoadThenFallAndFlash_at1:
 ; HOW: StepObjectFrames, NextRandom, SideOfPlayer, AngleToPlayer, stores, an INC.
 ; WAITS: no.
 ; Entry: X object, Y kept unless the step sets it. Exit: the step, or the new state's N and Z (A 2) when the list ended.
+StepListC103ThenPickAimSteps = $C088 ; a table of the loaded overlay, added here
 StepListC103ThenPickAim:
     lda #$03
     sta z:zTemp10
@@ -370,7 +372,7 @@ StepListC103ThenPickAim:
     jsr VecNextRandom
     and #$7F
     clc
-    adc a:$C088,y
+    adc a:StepListC103ThenPickAimSteps,y
     sta a:OBJ_WORK_D,x
     bra StepListC103ThenPickAim_at2
 StepListC103ThenPickAim_at1:
@@ -411,7 +413,7 @@ StepListC170ThenMoveAlongAngle:
     lda a:OBJ_WORK_E,x
     adc #$00
     sta a:OBJ_WORK_E,x
-    lda a:$27B8
+    lda a:OBJ_STATE+16
     cmp #$06
     bcs WalkAndAttackB
     lda a:OBJ_HIT_STATUS,x

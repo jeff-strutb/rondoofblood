@@ -57,6 +57,8 @@ InitStage_at1:
 ; SCROLLE, LoadStageEntry through the overlay's copy, MapOverlayBank7, and the overlay's own code.
 ; WAITS: no.
 ; Entry: X and Y as the block moves push them. Exit: as LoadStageEntry; X and V as the set-up code left them.
+InitStageBBeyond = $ACDC ; code of the loaded overlay
+InitStageBBeyond2 = $AD41 ; code of the loaded overlay
 InitStageB:
     lda a:ScrollXHiScreen
     sta z:zBiosAl
@@ -78,7 +80,7 @@ InitStageB_at0:
     pla
     sta z:zField8E
     jsr MapOverlayBank7
-    jsr $ACDC
+    jsr InitStageBBeyond
     ldy z:zRasterEffect
     lda a:EffectSecondSetUp,y
     beq ScriptPlaceTitleObjectB
@@ -89,7 +91,7 @@ InitStageB_at0:
     bsr LoadStageEntryR
     pla
     sta z:zField8E
-    jsr $AD41
+    jsr InitStageBBeyond2
     tai KernelZeros,ScrollXFrac,$0030
     tai KernelZeros,ScrollColumnBlocks,$0088
 

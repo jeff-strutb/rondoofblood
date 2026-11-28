@@ -65,6 +65,7 @@
 #define zWaveCounter 0x208B /* a counter the water effects move with */
 #define zRasterStage 0x209E /* stage value one raster effect tests */
 #define zMusicWanted 0x20A2 /* set to $FF at start */
+#define zRaftRider 0x20D5 /* stage 09's rafts: bit 0 the player's facing while riding one in sub-step 2; bit 1 set once he rode it that way (RideRaft0EBC); read on loading (LoadWithStage4Setup0EBB) */
 #define zRamBaseBank 0x20DB /* first Super RAM bank from the card */
 #define BiosIrqDisable 0x20F5 /* the card's interrupt mask byte */
 #define VDC_ADDR 0x0000 /* VDC register select and status */
@@ -1140,5 +1141,10 @@
 #define MariaKind23SpeedsXLo 0xDD01 /* kind 23's X speed low byte at its start, by slot less 6 (MariaKind23) */
 #define MariaKind23SpeedsXHi 0xDD0A /* kind 23's X speed high byte at its start, by slot less 6 (MariaKind23) */
 #define MariaKind24Speeds 0xDD74 /* kind 24's X and Y speed words at its start, four bytes by slot less 11 (MariaKind24) */
+#define StageShownScore0 0x350E /* the score's low byte as the stage's tile rows show it (BlendStageScoreRows) */
+#define StageShownScore1 0x3566 /* the score's middle byte as the stage's tile rows show it (BlendStageScoreRows) */
+#define StageShownScore2 0x35BE /* the score's high byte as the stage's tile rows show it (BlendStageScoreRows) */
+#define StageBlendScore0 0x371E /* the score's low byte the tile rows are being blended to (BlendStageScoreRows) */
+#define StageSavedMpr6 0x371F /* MPR6 kept across a stage routine (SaveAndMapStageBanks); the same byte as StageVar371E+1 */
 
 #endif

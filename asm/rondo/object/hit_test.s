@@ -300,7 +300,7 @@ HitTestObjectLong_at11:
     sta a:OBJ_WORK_O,y
     sty z:zHitSlot
     lda a:OBJ_WORK_N,y
-    beq $986C
+    beq HitStoreHandlerLong+$17
     dec a
     asl a
     tay
@@ -319,6 +319,7 @@ HitTestObjectLong_at11:
 ; HOW: The same code with the same table address.
 ; WAITS: no.
 ; Entry, exit: as HitTestObject.
+HitTestObjectLongBBeyond = $986C ; code of the loaded overlay
 HitTestObjectLongB:
     stz a:OBJ_HIT_TAKEN,x
     lda a:OBJ_HITBOX_ON,x
@@ -408,7 +409,7 @@ HitTestObjectLongB_at11:
     sta a:OBJ_WORK_O,y
     sty z:zHitSlot
     lda a:OBJ_WORK_N,y
-    beq $986C
+    beq HitTestObjectLongBBeyond
     dec a
     asl a
     tay

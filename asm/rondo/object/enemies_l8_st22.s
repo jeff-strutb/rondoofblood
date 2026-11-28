@@ -32,6 +32,7 @@ StepListThenStartFivePieces_at0:
 ; HOW: Two calls, a table of two bytes to zTemp00-01, a jump through them.
 ; WAITS: no.
 ; Entry: X object, Y kept unless the step sets it. Exit: as the code jumped to; A the high byte, Y the doubled OBJ_SUBSTATE.
+StepListThenRunPhaseTableWords = $B501 ; a table of the loaded overlay, read here
 StepListThenRunPhaseTable:
     jsr StepListByNumberTable
     lda a:OBJ_WORK_F,x
@@ -51,9 +52,9 @@ StepListThenRunPhaseTable_at0:
     lda a:OBJ_SUBSTATE,x
     asl a
     tay
-    lda a:$B501,y
+    lda a:StepListThenRunPhaseTableWords,y
     sta z:zTemp00
-    lda a:$B502,y
+    lda a:StepListThenRunPhaseTableWords+1,y
     sta z:zTemp01
     jmp (ZeroPage)
 
@@ -206,11 +207,12 @@ ClearAnimationThenStepListByNumber:
 ; HOW: A table read of two bytes into zTemp10-11, a tail jump into StepObjectFrames.
 ; WAITS: no.
 ; Entry: X object, Y kept unless the step sets it. Exit: the step.
+StepListByNumberTableListPointer = $BA0A ; a table of the loaded overlay, read here
 StepListByNumberTable:
     lda a:OBJ_WORK_D,x
     asl a
     tay
-    lda a:$BA0A,y
+    lda a:StepListByNumberTableListPointer,y
     sta z:zTemp10
     lda a:RichterItemThirdCosts,y
     sta z:zTemp11
@@ -237,6 +239,8 @@ StartPieceABInFreeSlot_at0:
 ; HOW: LoadObjectRecord, table reads, a memory decrement, SoundCommand, ApplyVelocityY, ApplyGravity.
 ; WAITS: no.
 ; Entry: X object, Y kept for the sound. Exit: as the last instruction that ran.
+LoadRecordFrameByKindThenFallFrame = $B76C ; a table of the loaded overlay, read here
+LoadRecordFrameByKindThenFallWorkE = $B771 ; a table of the loaded overlay, read here
 LoadRecordFrameByKindThenFall:
     lda a:OBJ_STATE,x
     bne LoadRecordFrameByKindThenFall_at0
@@ -244,9 +248,9 @@ LoadRecordFrameByKindThenFall:
     lda #$04
     sta a:OBJ_SPRITE_SET,x
     ldy a:OBJ_START_ARG,x
-    lda a:$B76C,y
+    lda a:LoadRecordFrameByKindThenFallFrame,y
     sta a:OBJ_FRAME,x
-    lda a:$B771,y
+    lda a:LoadRecordFrameByKindThenFallWorkE,y
     sta a:OBJ_WORK_E,x
     rts
 LoadRecordFrameByKindThenFall_at0:

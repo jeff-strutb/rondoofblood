@@ -14,6 +14,12 @@
 ; HOW: InitStageBody (stage_init.c) with this copy's return addresses and tables.
 ; WAITS: no.
 ; Entry: X and Y as the block moves push them. Exit: as LoadStageEntry; X and V as the set-up code left them.
+InitStageFirstSetUp = $A8EC ; the census stage programs' first set-up: the routine at $A8EC of the bank
+; MapOverlayBank7 maps (the loaded InitStage's is StageSetUpScroll, at $A94C); nothing loads these programs, so
+; what runs there is what another scene left
+InitStageSecondSetUp = $A94D ; the census stage programs' second set-up, at $A94D of the same bank
+EffectSecondSetUpCensus = $8889 ; not zero when the section's raster effect has a second set-up, by effect;
+; at $8889 in each stage program of this file (as EffectSecondSetUp)
 InitStage026E:
     lda a:ScrollXHiScreen
     sta z:zBiosAl
@@ -35,9 +41,9 @@ InitStage026E_at0:
     pla
     sta z:zField8E
     jsr MapOverlayBank7At80A0
-    jsr $A8EC
+    jsr InitStageFirstSetUp
     ldy z:zRasterEffect
-    lda a:$8889,y
+    lda a:EffectSecondSetUpCensus,y
     beq InitStage026E_at1
     tai KernelZeros,ScrollXFrac,$0030
     tai KernelZeros,ScrollColumnBlocks,$0088
@@ -46,7 +52,7 @@ InitStage026E_at0:
     bsr LoadStageEntry026E
     pla
     sta z:zField8E
-    jsr $A94D
+    jsr InitStageSecondSetUp
 InitStage026E_at1:
     tai KernelZeros,ScrollXFrac,$0030
     tai KernelZeros,ScrollColumnBlocks,$0088
@@ -69,6 +75,8 @@ InitStage026E_at1:
 ; Entry: zField83 the section. Exit: A the record's last byte, Y the record's length so far, N and Z from Y. Clobbers
 ; zTemp00-01.
 StageEntryRecords026E = $9C93 ; the section's entry record by zField83
+LoadStageEntryXLoAddsCensus = $89E8 ; the X low byte added to the player's start for the second character by
+; OBJ_STATE - 5 (states 5 to 8); at $89E8 in each stage program of this file (as LoadStageEntryXLoAdds)
 LoadStageEntry026E:
     stz z:zRasterStage
     lda z:zField83
@@ -164,7 +172,7 @@ LoadStageEntry026E_at3:
     tax
     lda a:OBJ_X_LO
     clc
-    adc a:$89E8,x
+    adc a:LoadStageEntryXLoAddsCensus,x
     sta a:OBJ_X_LO
 LoadStageEntry026E_at1:
     lda (zTemp00),y
@@ -196,6 +204,7 @@ LoadStageEntry026E_at5:
 ; HOW: ScrollStepBody (stage_scroll.c).
 ; WAITS: no.
 ; Entry: X the caller's. Exit: as StreamScrollStep.
+StageStreamBankOffset026E = $ADCE ; the second bank pair's offset above the RAM base bank (as StageStreamBankOffset)
 StageScrollStep026E:
     lda #$08
     clc
@@ -203,7 +212,7 @@ StageScrollStep026E:
     tam #$20
     inc a
     tam #$40
-    lda a:$ADCE
+    lda a:StageStreamBankOffset026E
     clc
     adc z:zRamBaseBank
     tam #$20
@@ -256,7 +265,7 @@ SetUpStageObjects026E_at0:
     tam #$20
     inc a
     tam #$40
-    lda a:$ADCE
+    lda a:StageStreamBankOffset026E
     clc
     adc z:zRamBaseBank
     tam #$20
@@ -292,6 +301,8 @@ SpawnStageObjectsRows01026E:
     lda #$65
     ldx #$04
     jmp VecStartListChannelKind2
+StepStageFrame026E_off:
+    rts
 
 ; @routine 026E:323 StepStageFrame026E
 ; @run 6B:8B23
@@ -312,9 +323,17 @@ SpawnStageObjectsRows01026E:
 ; SetVramAddresses.
 ; WAITS: no.
 ; Entry: X and Y as the blends take them; V as the caller left it. Exit: as the last step left it.
+StepStageFrameTablesCensus = $8BCF ; slot $56's sprite frame by zField93; at $8BCF in each stage program
+; of this file (as StepStageFrameTables)
+RunStageGaugeFromFrameBAt8C2A = $8C2A ; RunStageGaugeFromFrameB's bytes (024E:474) at this address
+StageSequenceStep8EAF = $8EAF ; the opening-sequence step of the stage programs that keep it here (called where
+; the loaded StepStageFrame calls StepStageSequence): a near copy of StepStageSequence (024E:6ED) with list channel 4
+; for 2, its own tables and calls; not filed yet
+StageSequenceStep8EA3 = $8EA3 ; the same step where the 031D, 043D and 10DD programs keep it (a near copy as
+; StageSequenceStep8EAF)
 StepStageFrame026E:
     lda a:OBJ_FRAME+87
-    beq $8B22
+    beq StepStageFrame026E_off
     bbs1 zPaused,StepStageFrame026E_at0
     lda a:StageSequenceDelay
     beq StepStageFrame026E_at1
@@ -322,7 +341,7 @@ StepStageFrame026E:
     bne StepStageFrame026E_at1
     smb1 z:zPaused
 StepStageFrame026E_at0:
-    jsr $8EAF
+    jsr StageSequenceStep8EAF
     bra StepStageFrame026E_at2
 StepStageFrame026E_at1:
     jsr BlendStageStockRows026F
@@ -333,7 +352,7 @@ StepStageFrame026E_at2:
     lda #$24
     sta a:OBJ_Y_LO+86
     ldx z:zField93
-    lda a:$8BCF,x
+    lda a:StepStageFrameTablesCensus,x
     ldx z:zCharacter
     beq StepStageFrame026E_at3
     cmp #$0D
@@ -366,7 +385,7 @@ StepStageFrame026E_at6:
     smb6 z:zField8E
 StepStageFrame026E_at7:
     inc z:zField99
-    bsr $8BF9
+    bsr SetHealthBarAddress026E
     ldx #$00
     ldy #$0F
     jsr OrVramDataAt935F
@@ -399,7 +418,7 @@ StepStageFrame026E_at9:
     bbs2 zField8E,StepStageFrame026E_at10
     rts
 StepStageFrame026E_at10:
-    jmp $8C2A
+    jmp RunStageGaugeFromFrameBAt8C2A
 
 ; @routine 031E:0A2 InitStage031E
 ; @run 6B:88A2
@@ -438,9 +457,9 @@ InitStage031E_at0:
     pla
     sta z:zField8E
     jsr MapOverlayBank7At80A0
-    jsr $A8EC
+    jsr InitStageFirstSetUp
     ldy z:zRasterEffect
-    lda a:$8889,y
+    lda a:EffectSecondSetUpCensus,y
     beq InitStage031E_at1
     tai KernelZeros,ScrollXFrac,$0030
     tai KernelZeros,ScrollColumnBlocks,$0088
@@ -449,7 +468,7 @@ InitStage031E_at0:
     bsr LoadStageEntry031E
     pla
     sta z:zField8E
-    jsr $A94D
+    jsr InitStageSecondSetUp
 InitStage031E_at1:
     tai KernelZeros,ScrollXFrac,$0030
     tai KernelZeros,ScrollColumnBlocks,$0088
@@ -567,7 +586,7 @@ LoadStageEntry031E_at3:
     tax
     lda a:OBJ_X_LO
     clc
-    adc a:$89E8,x
+    adc a:LoadStageEntryXLoAddsCensus,x
     sta a:OBJ_X_LO
 LoadStageEntry031E_at1:
     lda (zTemp00),y
@@ -599,6 +618,7 @@ LoadStageEntry031E_at5:
 ; HOW: ScrollStepBody (stage_scroll.c).
 ; WAITS: no.
 ; Entry: X the caller's. Exit: as StreamScrollStep.
+StageStreamBankOffset031E = $AD12 ; the second bank pair's offset above the RAM base bank (as StageStreamBankOffset)
 StageScrollStep031E:
     lda #$08
     clc
@@ -606,7 +626,7 @@ StageScrollStep031E:
     tam #$20
     inc a
     tam #$40
-    lda a:$AD12
+    lda a:StageStreamBankOffset031E
     clc
     adc z:zRamBaseBank
     tam #$20
@@ -659,7 +679,7 @@ SetUpStageObjects031E_at0:
     tam #$20
     inc a
     tam #$40
-    lda a:$AD12
+    lda a:StageStreamBankOffset031E
     clc
     adc z:zRamBaseBank
     tam #$20
@@ -695,6 +715,8 @@ SpawnStageObjectsRows01031E:
     lda #$65
     ldx #$04
     jmp VecStartListChannelKind2
+StepStageFrame031E_off:
+    rts
 
 ; @routine 031E:323 StepStageFrame031E
 ; @run 6B:8B23
@@ -717,7 +739,7 @@ SpawnStageObjectsRows01031E:
 ; Entry: X and Y as the blends take them; V as the caller left it. Exit: as the last step left it.
 StepStageFrame031E:
     lda a:OBJ_FRAME+87
-    beq $8B22
+    beq StepStageFrame031E_off
     bbs1 zPaused,StepStageFrame031E_at0
     lda a:StageSequenceDelay
     beq StepStageFrame031E_at1
@@ -725,7 +747,7 @@ StepStageFrame031E:
     bne StepStageFrame031E_at1
     smb1 z:zPaused
 StepStageFrame031E_at0:
-    jsr $8EA3
+    jsr StageSequenceStep8EA3
     bra StepStageFrame031E_at2
 StepStageFrame031E_at1:
     jsr BlendStageStockRows031F
@@ -736,7 +758,7 @@ StepStageFrame031E_at2:
     lda #$24
     sta a:OBJ_Y_LO+86
     ldx z:zField93
-    lda a:$8BCF,x
+    lda a:StepStageFrameTablesCensus,x
     ldx z:zCharacter
     beq StepStageFrame031E_at3
     cmp #$0D
@@ -769,7 +791,7 @@ StepStageFrame031E_at6:
     smb6 z:zField8E
 StepStageFrame031E_at7:
     inc z:zField99
-    bsr $8BF9
+    bsr SetHealthBarAddress031E
     ldx #$00
     ldy #$0F
     jsr OrVramDataAt9640
@@ -802,7 +824,7 @@ StepStageFrame031E_at9:
     bbs2 zField8E,StepStageFrame031E_at10
     rts
 StepStageFrame031E_at10:
-    jmp $8C2A
+    jmp RunStageGaugeFromFrameBAt8C2A
 
 ; @routine 043E:0A2 InitStage043E
 ; @run 6B:88A2
@@ -841,9 +863,9 @@ InitStage043E_at0:
     pla
     sta z:zField8E
     jsr MapOverlayBank7At80A0
-    jsr $A8EC
+    jsr InitStageFirstSetUp
     ldy z:zRasterEffect
-    lda a:$8889,y
+    lda a:EffectSecondSetUpCensus,y
     beq InitStage043E_at1
     tai KernelZeros,ScrollXFrac,$0030
     tai KernelZeros,ScrollColumnBlocks,$0088
@@ -852,7 +874,7 @@ InitStage043E_at0:
     bsr LoadStageEntry043E
     pla
     sta z:zField8E
-    jsr $A94D
+    jsr InitStageSecondSetUp
 InitStage043E_at1:
     tai KernelZeros,ScrollXFrac,$0030
     tai KernelZeros,ScrollColumnBlocks,$0088
@@ -970,7 +992,7 @@ LoadStageEntry043E_at3:
     tax
     lda a:OBJ_X_LO
     clc
-    adc a:$89E8,x
+    adc a:LoadStageEntryXLoAddsCensus,x
     sta a:OBJ_X_LO
 LoadStageEntry043E_at1:
     lda (zTemp00),y
@@ -1002,6 +1024,7 @@ LoadStageEntry043E_at5:
 ; HOW: ScrollStepBody (stage_scroll.c).
 ; WAITS: no.
 ; Entry: X the caller's. Exit: as StreamScrollStep.
+StageStreamBankOffset043E = $AD1A ; the second bank pair's offset above the RAM base bank (as StageStreamBankOffset)
 StageScrollStep043E:
     lda #$08
     clc
@@ -1009,7 +1032,7 @@ StageScrollStep043E:
     tam #$20
     inc a
     tam #$40
-    lda a:$AD1A
+    lda a:StageStreamBankOffset043E
     clc
     adc z:zRamBaseBank
     tam #$20
@@ -1062,7 +1085,7 @@ SetUpStageObjects043E_at0:
     tam #$20
     inc a
     tam #$40
-    lda a:$AD1A
+    lda a:StageStreamBankOffset043E
     clc
     adc z:zRamBaseBank
     tam #$20
@@ -1098,6 +1121,8 @@ SpawnStageObjectsRows01043E:
     lda #$65
     ldx #$04
     jmp VecStartListChannelKind2
+StepStageFrame043E_off:
+    rts
 
 ; @routine 043E:323 StepStageFrame043E
 ; @run 6B:8B23
@@ -1120,7 +1145,7 @@ SpawnStageObjectsRows01043E:
 ; Entry: X and Y as the blends take them; V as the caller left it. Exit: as the last step left it.
 StepStageFrame043E:
     lda a:OBJ_FRAME+87
-    beq $8B22
+    beq StepStageFrame043E_off
     bbs1 zPaused,StepStageFrame043E_at0
     lda a:StageSequenceDelay
     beq StepStageFrame043E_at1
@@ -1128,7 +1153,7 @@ StepStageFrame043E:
     bne StepStageFrame043E_at1
     smb1 z:zPaused
 StepStageFrame043E_at0:
-    jsr $8EA3
+    jsr StageSequenceStep8EA3
     bra StepStageFrame043E_at2
 StepStageFrame043E_at1:
     jsr BlendStageStockRows031F
@@ -1139,7 +1164,7 @@ StepStageFrame043E_at2:
     lda #$24
     sta a:OBJ_Y_LO+86
     ldx z:zField93
-    lda a:$8BCF,x
+    lda a:StepStageFrameTablesCensus,x
     ldx z:zCharacter
     beq StepStageFrame043E_at3
     cmp #$0D
@@ -1172,7 +1197,7 @@ StepStageFrame043E_at6:
     smb6 z:zField8E
 StepStageFrame043E_at7:
     inc z:zField99
-    bsr $8BF9
+    bsr SetHealthBarAddress031E
     ldx #$00
     ldy #$0F
     jsr OrVramDataAt9640
@@ -1205,7 +1230,7 @@ StepStageFrame043E_at9:
     bbs2 zField8E,StepStageFrame043E_at10
     rts
 StepStageFrame043E_at10:
-    jmp $8C2A
+    jmp RunStageGaugeFromFrameBAt8C2A
 
 ; @routine 064E:0A2 InitStage064E
 ; @run 6B:88A2
@@ -1244,9 +1269,9 @@ InitStage064E_at0:
     pla
     sta z:zField8E
     jsr MapOverlayBank7At80A0
-    jsr $A8EC
+    jsr InitStageFirstSetUp
     ldy z:zRasterEffect
-    lda a:$8889,y
+    lda a:EffectSecondSetUpCensus,y
     beq InitStage064E_at1
     tai KernelZeros,ScrollXFrac,$0030
     tai KernelZeros,ScrollColumnBlocks,$0088
@@ -1255,7 +1280,7 @@ InitStage064E_at0:
     bsr LoadStageEntry064E
     pla
     sta z:zField8E
-    jsr $A94D
+    jsr InitStageSecondSetUp
 InitStage064E_at1:
     tai KernelZeros,ScrollXFrac,$0030
     tai KernelZeros,ScrollColumnBlocks,$0088
@@ -1373,7 +1398,7 @@ LoadStageEntry064E_at3:
     tax
     lda a:OBJ_X_LO
     clc
-    adc a:$89E8,x
+    adc a:LoadStageEntryXLoAddsCensus,x
     sta a:OBJ_X_LO
 LoadStageEntry064E_at1:
     lda (zTemp00),y
@@ -1405,6 +1430,7 @@ LoadStageEntry064E_at5:
 ; HOW: ScrollStepBody (stage_scroll.c).
 ; WAITS: no.
 ; Entry: X the caller's. Exit: as StreamScrollStep.
+StageStreamBankOffset064E = $AD82 ; the second bank pair's offset above the RAM base bank (as StageStreamBankOffset)
 StageScrollStep064E:
     lda #$08
     clc
@@ -1412,7 +1438,7 @@ StageScrollStep064E:
     tam #$20
     inc a
     tam #$40
-    lda a:$AD82
+    lda a:StageStreamBankOffset064E
     clc
     adc z:zRamBaseBank
     tam #$20
@@ -1465,7 +1491,7 @@ SetUpStageObjects064E_at0:
     tam #$20
     inc a
     tam #$40
-    lda a:$AD82
+    lda a:StageStreamBankOffset064E
     clc
     adc z:zRamBaseBank
     tam #$20
@@ -1501,6 +1527,8 @@ SpawnStageObjectsRows01064E:
     lda #$65
     ldx #$04
     jmp VecStartListChannelKind2
+StepStageFrame064E_off:
+    rts
 
 ; @routine 064E:323 StepStageFrame064E
 ; @run 6B:8B23
@@ -1523,7 +1551,7 @@ SpawnStageObjectsRows01064E:
 ; Entry: X and Y as the blends take them; V as the caller left it. Exit: as the last step left it.
 StepStageFrame064E:
     lda a:OBJ_FRAME+87
-    beq $8B22
+    beq StepStageFrame064E_off
     bbs1 zPaused,StepStageFrame064E_at0
     lda a:StageSequenceDelay
     beq StepStageFrame064E_at1
@@ -1531,7 +1559,7 @@ StepStageFrame064E:
     bne StepStageFrame064E_at1
     smb1 z:zPaused
 StepStageFrame064E_at0:
-    jsr $8EAF
+    jsr StageSequenceStep8EAF
     bra StepStageFrame064E_at2
 StepStageFrame064E_at1:
     jsr BlendStageStockRows026F
@@ -1542,7 +1570,7 @@ StepStageFrame064E_at2:
     lda #$24
     sta a:OBJ_Y_LO+86
     ldx z:zField93
-    lda a:$8BCF,x
+    lda a:StepStageFrameTablesCensus,x
     ldx z:zCharacter
     beq StepStageFrame064E_at3
     cmp #$0D
@@ -1575,7 +1603,7 @@ StepStageFrame064E_at6:
     smb6 z:zField8E
 StepStageFrame064E_at7:
     inc z:zField99
-    bsr $8BF9
+    bsr SetHealthBarAddress026E
     ldx #$00
     ldy #$0F
     jsr OrVramDataAt935F
@@ -1608,7 +1636,7 @@ StepStageFrame064E_at9:
     bbs2 zField8E,StepStageFrame064E_at10
     rts
 StepStageFrame064E_at10:
-    jmp $8C2A
+    jmp RunStageGaugeFromFrameBAt8C2A
 
 ; @routine 10DE:0A2 InitStage10DE
 ; @run 6B:88A2
@@ -1647,9 +1675,9 @@ InitStage10DE_at0:
     pla
     sta z:zField8E
     jsr MapOverlayBank7At80A0
-    jsr $A8EC
+    jsr InitStageFirstSetUp
     ldy z:zRasterEffect
-    lda a:$8889,y
+    lda a:EffectSecondSetUpCensus,y
     beq InitStage10DE_at1
     tai KernelZeros,ScrollXFrac,$0030
     tai KernelZeros,ScrollColumnBlocks,$0088
@@ -1658,7 +1686,7 @@ InitStage10DE_at0:
     bsr LoadStageEntry10DE
     pla
     sta z:zField8E
-    jsr $A94D
+    jsr InitStageSecondSetUp
 InitStage10DE_at1:
     tai KernelZeros,ScrollXFrac,$0030
     tai KernelZeros,ScrollColumnBlocks,$0088
@@ -1776,7 +1804,7 @@ LoadStageEntry10DE_at3:
     tax
     lda a:OBJ_X_LO
     clc
-    adc a:$89E8,x
+    adc a:LoadStageEntryXLoAddsCensus,x
     sta a:OBJ_X_LO
 LoadStageEntry10DE_at1:
     lda (zTemp00),y
@@ -1808,6 +1836,7 @@ LoadStageEntry10DE_at5:
 ; HOW: ScrollStepBody (stage_scroll.c).
 ; WAITS: no.
 ; Entry: X the caller's. Exit: as StreamScrollStep.
+StageStreamBankOffset10DE = $AE5B ; the second bank pair's offset above the RAM base bank (as StageStreamBankOffset)
 StageScrollStep10DE:
     lda #$08
     clc
@@ -1815,7 +1844,7 @@ StageScrollStep10DE:
     tam #$20
     inc a
     tam #$40
-    lda a:$AE5B
+    lda a:StageStreamBankOffset10DE
     clc
     adc z:zRamBaseBank
     tam #$20
@@ -1868,7 +1897,7 @@ SetUpStageObjects10DE_at0:
     tam #$20
     inc a
     tam #$40
-    lda a:$AE5B
+    lda a:StageStreamBankOffset10DE
     clc
     adc z:zRamBaseBank
     tam #$20
@@ -1904,6 +1933,8 @@ SpawnStageObjectsRows0110DE:
     lda #$65
     ldx #$04
     jmp VecStartListChannelKind2
+StepStageFrame10DE_off:
+    rts
 
 ; @routine 10DE:323 StepStageFrame10DE
 ; @run 6B:8B23
@@ -1926,7 +1957,7 @@ SpawnStageObjectsRows0110DE:
 ; Entry: X and Y as the blends take them; V as the caller left it. Exit: as the last step left it.
 StepStageFrame10DE:
     lda a:OBJ_FRAME+87
-    beq $8B22
+    beq StepStageFrame10DE_off
     bbs1 zPaused,StepStageFrame10DE_at0
     lda a:StageSequenceDelay
     beq StepStageFrame10DE_at1
@@ -1934,7 +1965,7 @@ StepStageFrame10DE:
     bne StepStageFrame10DE_at1
     smb1 z:zPaused
 StepStageFrame10DE_at0:
-    jsr $8EA3
+    jsr StageSequenceStep8EA3
     bra StepStageFrame10DE_at2
 StepStageFrame10DE_at1:
     jsr BlendStageStockRows031F
@@ -1945,7 +1976,7 @@ StepStageFrame10DE_at2:
     lda #$24
     sta a:OBJ_Y_LO+86
     ldx z:zField93
-    lda a:$8BCF,x
+    lda a:StepStageFrameTablesCensus,x
     ldx z:zCharacter
     beq StepStageFrame10DE_at3
     cmp #$0D
@@ -1978,7 +2009,7 @@ StepStageFrame10DE_at6:
     smb6 z:zField8E
 StepStageFrame10DE_at7:
     inc z:zField99
-    bsr $8BF9
+    bsr SetHealthBarAddress031E
     ldx #$00
     ldy #$0F
     jsr OrVramDataAt9640
@@ -2011,7 +2042,7 @@ StepStageFrame10DE_at9:
     bbs2 zField8E,StepStageFrame10DE_at10
     rts
 StepStageFrame10DE_at10:
-    jmp $8C2A
+    jmp RunStageGaugeFromFrameBAt8C2A
 
 ; @routine 122E:0A2 InitStage122E
 ; @run 6B:88A2
@@ -2050,9 +2081,9 @@ InitStage122E_at0:
     pla
     sta z:zField8E
     jsr MapOverlayBank7At80A0
-    jsr $A8EC
+    jsr InitStageFirstSetUp
     ldy z:zRasterEffect
-    lda a:$8889,y
+    lda a:EffectSecondSetUpCensus,y
     beq InitStage122E_at1
     tai KernelZeros,ScrollXFrac,$0030
     tai KernelZeros,ScrollColumnBlocks,$0088
@@ -2061,7 +2092,7 @@ InitStage122E_at0:
     bsr LoadStageEntry122E
     pla
     sta z:zField8E
-    jsr $A94D
+    jsr InitStageSecondSetUp
 InitStage122E_at1:
     tai KernelZeros,ScrollXFrac,$0030
     tai KernelZeros,ScrollColumnBlocks,$0088
@@ -2179,7 +2210,7 @@ LoadStageEntry122E_at3:
     tax
     lda a:OBJ_X_LO
     clc
-    adc a:$89E8,x
+    adc a:LoadStageEntryXLoAddsCensus,x
     sta a:OBJ_X_LO
 LoadStageEntry122E_at1:
     lda (zTemp00),y
@@ -2211,6 +2242,7 @@ LoadStageEntry122E_at5:
 ; HOW: ScrollStepBody (stage_scroll.c).
 ; WAITS: no.
 ; Entry: X the caller's. Exit: as StreamScrollStep.
+StageStreamBankOffset122E = $AE33 ; the second bank pair's offset above the RAM base bank (as StageStreamBankOffset)
 StageScrollStep122E:
     lda #$08
     clc
@@ -2218,7 +2250,7 @@ StageScrollStep122E:
     tam #$20
     inc a
     tam #$40
-    lda a:$AE33
+    lda a:StageStreamBankOffset122E
     clc
     adc z:zRamBaseBank
     tam #$20
@@ -2271,7 +2303,7 @@ SetUpStageObjects122E_at0:
     tam #$20
     inc a
     tam #$40
-    lda a:$AE33
+    lda a:StageStreamBankOffset122E
     clc
     adc z:zRamBaseBank
     tam #$20
@@ -2307,6 +2339,8 @@ SpawnStageObjectsRows01122E:
     lda #$65
     ldx #$04
     jmp VecStartListChannelKind2
+StepStageFrame122E_off:
+    rts
 
 ; @routine 122E:323 StepStageFrame122E
 ; @run 6B:8B23
@@ -2329,7 +2363,7 @@ SpawnStageObjectsRows01122E:
 ; Entry: X and Y as the blends take them; V as the caller left it. Exit: as the last step left it.
 StepStageFrame122E:
     lda a:OBJ_FRAME+87
-    beq $8B22
+    beq StepStageFrame122E_off
     bbs1 zPaused,StepStageFrame122E_at0
     lda a:StageSequenceDelay
     beq StepStageFrame122E_at1
@@ -2337,7 +2371,7 @@ StepStageFrame122E:
     bne StepStageFrame122E_at1
     smb1 z:zPaused
 StepStageFrame122E_at0:
-    jsr $8EAF
+    jsr StageSequenceStep8EAF
     bra StepStageFrame122E_at2
 StepStageFrame122E_at1:
     jsr BlendStageStockRows026F
@@ -2348,7 +2382,7 @@ StepStageFrame122E_at2:
     lda #$24
     sta a:OBJ_Y_LO+86
     ldx z:zField93
-    lda a:$8BCF,x
+    lda a:StepStageFrameTablesCensus,x
     ldx z:zCharacter
     beq StepStageFrame122E_at3
     cmp #$0D
@@ -2381,7 +2415,7 @@ StepStageFrame122E_at6:
     smb6 z:zField8E
 StepStageFrame122E_at7:
     inc z:zField99
-    bsr $8BF9
+    bsr SetHealthBarAddress026E
     ldx #$00
     ldy #$0F
     jsr OrVramDataAt935F
@@ -2414,7 +2448,7 @@ StepStageFrame122E_at9:
     bbs2 zField8E,StepStageFrame122E_at10
     rts
 StepStageFrame122E_at10:
-    jmp $8C2A
+    jmp RunStageGaugeFromFrameBAt8C2A
 
 ; @routine 1A2E:0A2 InitStage1A2E
 ; @run 6B:88A2
@@ -2453,9 +2487,9 @@ InitStage1A2E_at0:
     pla
     sta z:zField8E
     jsr MapOverlayBank7At80A0
-    jsr $A8EC
+    jsr InitStageFirstSetUp
     ldy z:zRasterEffect
-    lda a:$8889,y
+    lda a:EffectSecondSetUpCensus,y
     beq InitStage1A2E_at1
     tai KernelZeros,ScrollXFrac,$0030
     tai KernelZeros,ScrollColumnBlocks,$0088
@@ -2464,7 +2498,7 @@ InitStage1A2E_at0:
     bsr LoadStageEntry1A2E
     pla
     sta z:zField8E
-    jsr $A94D
+    jsr InitStageSecondSetUp
 InitStage1A2E_at1:
     tai KernelZeros,ScrollXFrac,$0030
     tai KernelZeros,ScrollColumnBlocks,$0088
@@ -2582,7 +2616,7 @@ LoadStageEntry1A2E_at3:
     tax
     lda a:OBJ_X_LO
     clc
-    adc a:$89E8,x
+    adc a:LoadStageEntryXLoAddsCensus,x
     sta a:OBJ_X_LO
 LoadStageEntry1A2E_at1:
     lda (zTemp00),y
@@ -2614,6 +2648,7 @@ LoadStageEntry1A2E_at5:
 ; HOW: ScrollStepBody (stage_scroll.c).
 ; WAITS: no.
 ; Entry: X the caller's. Exit: as StreamScrollStep.
+StageStreamBankOffset1A2E = $ADC9 ; the second bank pair's offset above the RAM base bank (as StageStreamBankOffset)
 StageScrollStep1A2E:
     lda #$08
     clc
@@ -2621,7 +2656,7 @@ StageScrollStep1A2E:
     tam #$20
     inc a
     tam #$40
-    lda a:$ADC9
+    lda a:StageStreamBankOffset1A2E
     clc
     adc z:zRamBaseBank
     tam #$20
@@ -2674,7 +2709,7 @@ SetUpStageObjects1A2E_at0:
     tam #$20
     inc a
     tam #$40
-    lda a:$ADC9
+    lda a:StageStreamBankOffset1A2E
     clc
     adc z:zRamBaseBank
     tam #$20
@@ -2710,6 +2745,8 @@ SpawnStageObjectsRows011A2E:
     lda #$65
     ldx #$04
     jmp VecStartListChannelKind2
+StepStageFrame1A2E_off:
+    rts
 
 ; @routine 1A2E:323 StepStageFrame1A2E
 ; @run 6B:8B23
@@ -2732,7 +2769,7 @@ SpawnStageObjectsRows011A2E:
 ; Entry: X and Y as the blends take them; V as the caller left it. Exit: as the last step left it.
 StepStageFrame1A2E:
     lda a:OBJ_FRAME+87
-    beq $8B22
+    beq StepStageFrame1A2E_off
     bbs1 zPaused,StepStageFrame1A2E_at0
     lda a:StageSequenceDelay
     beq StepStageFrame1A2E_at1
@@ -2740,7 +2777,7 @@ StepStageFrame1A2E:
     bne StepStageFrame1A2E_at1
     smb1 z:zPaused
 StepStageFrame1A2E_at0:
-    jsr $8EAF
+    jsr StageSequenceStep8EAF
     bra StepStageFrame1A2E_at2
 StepStageFrame1A2E_at1:
     jsr BlendStageStockRows026F
@@ -2751,7 +2788,7 @@ StepStageFrame1A2E_at2:
     lda #$24
     sta a:OBJ_Y_LO+86
     ldx z:zField93
-    lda a:$8BCF,x
+    lda a:StepStageFrameTablesCensus,x
     ldx z:zCharacter
     beq StepStageFrame1A2E_at3
     cmp #$0D
@@ -2784,7 +2821,7 @@ StepStageFrame1A2E_at6:
     smb6 z:zField8E
 StepStageFrame1A2E_at7:
     inc z:zField99
-    bsr $8BF9
+    bsr SetHealthBarAddress026E
     ldx #$00
     ldy #$0F
     jsr OrVramDataAt935F
@@ -2817,7 +2854,7 @@ StepStageFrame1A2E_at9:
     bbs2 zField8E,StepStageFrame1A2E_at10
     rts
 StepStageFrame1A2E_at10:
-    jmp $8C2A
+    jmp RunStageGaugeFromFrameBAt8C2A
 
 ; @routine 1B8E:0A2 InitStage1B8E
 ; @run 6B:88A2
@@ -2856,9 +2893,9 @@ InitStage1B8E_at0:
     pla
     sta z:zField8E
     jsr MapOverlayBank7At80A0
-    jsr $A8EC
+    jsr InitStageFirstSetUp
     ldy z:zRasterEffect
-    lda a:$8889,y
+    lda a:EffectSecondSetUpCensus,y
     beq InitStage1B8E_at1
     tai KernelZeros,ScrollXFrac,$0030
     tai KernelZeros,ScrollColumnBlocks,$0088
@@ -2867,7 +2904,7 @@ InitStage1B8E_at0:
     bsr LoadStageEntry1B8E
     pla
     sta z:zField8E
-    jsr $A94D
+    jsr InitStageSecondSetUp
 InitStage1B8E_at1:
     tai KernelZeros,ScrollXFrac,$0030
     tai KernelZeros,ScrollColumnBlocks,$0088
@@ -2985,7 +3022,7 @@ LoadStageEntry1B8E_at3:
     tax
     lda a:OBJ_X_LO
     clc
-    adc a:$89E8,x
+    adc a:LoadStageEntryXLoAddsCensus,x
     sta a:OBJ_X_LO
 LoadStageEntry1B8E_at1:
     lda (zTemp00),y
@@ -3017,6 +3054,7 @@ LoadStageEntry1B8E_at5:
 ; HOW: ScrollStepBody (stage_scroll.c).
 ; WAITS: no.
 ; Entry: X the caller's. Exit: as StreamScrollStep.
+StageStreamBankOffset1B8E = $AE25 ; the second bank pair's offset above the RAM base bank (as StageStreamBankOffset)
 StageScrollStep1B8E:
     lda #$08
     clc
@@ -3024,7 +3062,7 @@ StageScrollStep1B8E:
     tam #$20
     inc a
     tam #$40
-    lda a:$AE25
+    lda a:StageStreamBankOffset1B8E
     clc
     adc z:zRamBaseBank
     tam #$20
@@ -3077,7 +3115,7 @@ SetUpStageObjects1B8E_at0:
     tam #$20
     inc a
     tam #$40
-    lda a:$AE25
+    lda a:StageStreamBankOffset1B8E
     clc
     adc z:zRamBaseBank
     tam #$20
@@ -3113,6 +3151,8 @@ SpawnStageObjectsRows011B8E:
     lda #$65
     ldx #$04
     jmp VecStartListChannelKind2
+StepStageFrame1B8E_off:
+    rts
 
 ; @routine 1B8E:323 StepStageFrame1B8E
 ; @run 6B:8B23
@@ -3135,7 +3175,7 @@ SpawnStageObjectsRows011B8E:
 ; Entry: X and Y as the blends take them; V as the caller left it. Exit: as the last step left it.
 StepStageFrame1B8E:
     lda a:OBJ_FRAME+87
-    beq $8B22
+    beq StepStageFrame1B8E_off
     bbs1 zPaused,StepStageFrame1B8E_at0
     lda a:StageSequenceDelay
     beq StepStageFrame1B8E_at1
@@ -3143,7 +3183,7 @@ StepStageFrame1B8E:
     bne StepStageFrame1B8E_at1
     smb1 z:zPaused
 StepStageFrame1B8E_at0:
-    jsr $8EAF
+    jsr StageSequenceStep8EAF
     bra StepStageFrame1B8E_at2
 StepStageFrame1B8E_at1:
     jsr BlendStageStockRows026F
@@ -3154,7 +3194,7 @@ StepStageFrame1B8E_at2:
     lda #$24
     sta a:OBJ_Y_LO+86
     ldx z:zField93
-    lda a:$8BCF,x
+    lda a:StepStageFrameTablesCensus,x
     ldx z:zCharacter
     beq StepStageFrame1B8E_at3
     cmp #$0D
@@ -3187,7 +3227,7 @@ StepStageFrame1B8E_at6:
     smb6 z:zField8E
 StepStageFrame1B8E_at7:
     inc z:zField99
-    bsr $8BF9
+    bsr SetHealthBarAddress026E
     ldx #$00
     ldy #$0F
     jsr OrVramDataAt935F
@@ -3220,7 +3260,7 @@ StepStageFrame1B8E_at9:
     bbs2 zField8E,StepStageFrame1B8E_at10
     rts
 StepStageFrame1B8E_at10:
-    jmp $8C2A
+    jmp RunStageGaugeFromFrameBAt8C2A
 
 ; @routine 1CEE:0A2 InitStage1CEE
 ; @run 6B:88A2
@@ -3259,9 +3299,9 @@ InitStage1CEE_at0:
     pla
     sta z:zField8E
     jsr MapOverlayBank7At80A0
-    jsr $A8EC
+    jsr InitStageFirstSetUp
     ldy z:zRasterEffect
-    lda a:$8889,y
+    lda a:EffectSecondSetUpCensus,y
     beq InitStage1CEE_at1
     tai KernelZeros,ScrollXFrac,$0030
     tai KernelZeros,ScrollColumnBlocks,$0088
@@ -3270,7 +3310,7 @@ InitStage1CEE_at0:
     bsr LoadStageEntry1CEE
     pla
     sta z:zField8E
-    jsr $A94D
+    jsr InitStageSecondSetUp
 InitStage1CEE_at1:
     tai KernelZeros,ScrollXFrac,$0030
     tai KernelZeros,ScrollColumnBlocks,$0088
@@ -3388,7 +3428,7 @@ LoadStageEntry1CEE_at3:
     tax
     lda a:OBJ_X_LO
     clc
-    adc a:$89E8,x
+    adc a:LoadStageEntryXLoAddsCensus,x
     sta a:OBJ_X_LO
 LoadStageEntry1CEE_at1:
     lda (zTemp00),y
@@ -3420,6 +3460,7 @@ LoadStageEntry1CEE_at5:
 ; HOW: ScrollStepBody (stage_scroll.c).
 ; WAITS: no.
 ; Entry: X the caller's. Exit: as StreamScrollStep.
+StageStreamBankOffset1CEE = $AE38 ; the second bank pair's offset above the RAM base bank (as StageStreamBankOffset)
 StageScrollStep1CEE:
     lda #$08
     clc
@@ -3427,7 +3468,7 @@ StageScrollStep1CEE:
     tam #$20
     inc a
     tam #$40
-    lda a:$AE38
+    lda a:StageStreamBankOffset1CEE
     clc
     adc z:zRamBaseBank
     tam #$20
@@ -3480,7 +3521,7 @@ SetUpStageObjects1CEE_at0:
     tam #$20
     inc a
     tam #$40
-    lda a:$AE38
+    lda a:StageStreamBankOffset1CEE
     clc
     adc z:zRamBaseBank
     tam #$20
@@ -3516,6 +3557,8 @@ SpawnStageObjectsRows011CEE:
     lda #$65
     ldx #$04
     jmp VecStartListChannelKind2
+StepStageFrame1CEE_off:
+    rts
 
 ; @routine 1CEE:323 StepStageFrame1CEE
 ; @run 6B:8B23
@@ -3538,7 +3581,7 @@ SpawnStageObjectsRows011CEE:
 ; Entry: X and Y as the blends take them; V as the caller left it. Exit: as the last step left it.
 StepStageFrame1CEE:
     lda a:OBJ_FRAME+87
-    beq $8B22
+    beq StepStageFrame1CEE_off
     bbs1 zPaused,StepStageFrame1CEE_at0
     lda a:StageSequenceDelay
     beq StepStageFrame1CEE_at1
@@ -3546,7 +3589,7 @@ StepStageFrame1CEE:
     bne StepStageFrame1CEE_at1
     smb1 z:zPaused
 StepStageFrame1CEE_at0:
-    jsr $8EAF
+    jsr StageSequenceStep8EAF
     bra StepStageFrame1CEE_at2
 StepStageFrame1CEE_at1:
     jsr BlendStageStockRows026F
@@ -3557,7 +3600,7 @@ StepStageFrame1CEE_at2:
     lda #$24
     sta a:OBJ_Y_LO+86
     ldx z:zField93
-    lda a:$8BCF,x
+    lda a:StepStageFrameTablesCensus,x
     ldx z:zCharacter
     beq StepStageFrame1CEE_at3
     cmp #$0D
@@ -3590,7 +3633,7 @@ StepStageFrame1CEE_at6:
     smb6 z:zField8E
 StepStageFrame1CEE_at7:
     inc z:zField99
-    bsr $8BF9
+    bsr SetHealthBarAddress026E
     ldx #$00
     ldy #$0F
     jsr OrVramDataAt935F
@@ -3623,4 +3666,4 @@ StepStageFrame1CEE_at9:
     bbs2 zField8E,StepStageFrame1CEE_at10
     rts
 StepStageFrame1CEE_at10:
-    jmp $8C2A
+    jmp RunStageGaugeFromFrameBAt8C2A

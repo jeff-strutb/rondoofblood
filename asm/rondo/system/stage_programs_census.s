@@ -2548,7 +2548,7 @@ StageStopAndStep026D:
 ; WHAT IT DOES: Starts the stage's script in slot 1 that the wave counter names, when it is not the one already shown (as
 ; StageScriptByWave, 024E:422). Programs 031E, 043E, 064E, 10DE, 122E, 1A2E, 1B8E and 1CEE hold the same bytes.
 ; HOW: The counter's low three bits, masked with RichterItemReady, index WaveScripts026E; when the one found differs from
-; StageVar3566's second byte, it goes there and StartScriptSlotKind4 starts it in slot 1.
+; OBJ_WORK_E+86's second byte, it goes there and StartScriptSlotKind4 starts it in slot 1.
 ; WAITS: no.
 ; Entry: nothing. Exit: unchanged script: A the script, X the table index, Z 1, C 1; else as StartScriptSlotKind4 with
 ; X 1, C as the compare left it.
@@ -2560,9 +2560,9 @@ StageScriptByWave026E:
     and a:RichterItemReady
     tax
     lda a:WaveScripts026E,x
-    cmp a:StageVar3566+1
+    cmp a:OBJ_WORK_E+86+1
     beq StageScriptByWave026E_at0
-    sta a:StageVar3566+1
+    sta a:OBJ_WORK_E+86+1
     ldx #$01
     jmp VecStartScriptSlotKind4
 StageScriptByWave026E_at0:
@@ -3336,35 +3336,35 @@ BlendStageScoreRows026F_at2:
     lda #$05
     sta a:StageBlendStep
 BlendStageScoreRows026F_at3:
-    lda a:StageVar350E
+    lda a:OBJ_WORK_D+86
     cmp z:zScore0
     bne BlendStageScoreRows026F_at1
-    lda a:StageVar3566
+    lda a:OBJ_WORK_E+86
     cmp z:zScore1
     bne BlendStageScoreRows026F_at1
-    lda a:StageVar35BE
+    lda a:OBJ_WORK_F+86
     cmp z:zScore2
     beq BlendStageScoreRows026F_at0
     inc a:StageBlendStep
     lda z:zScore0
-    sta a:StageVar371E
+    sta a:OBJ_WORK_J+86
     lda z:zScore1
     sta a:OBJ_WORK_K+86
     lda z:zScore2
     sta a:OBJ_WORK_L+86
 BlendStageScoreRows026F_at1:
     phx
-    lda a:StageVar350E
+    lda a:OBJ_WORK_D+86
     sta z:zBiosAl
     lda z:zScore0
     ldx #$01
     jsr BlendStageRowChanges026F
-    lda a:StageVar3566
+    lda a:OBJ_WORK_E+86
     sta z:zBiosAl
     lda z:zScore1
     ldx #$03
     jsr BlendStageRowChanges026F
-    lda a:StageVar35BE
+    lda a:OBJ_WORK_F+86
     sta z:zBiosAl
     lda z:zScore2
     ldx #$05
@@ -3376,11 +3376,11 @@ BlendStageScoreRows026F_at1:
     bne BlendStageScoreRows026F_at0
     stz a:StageBlendStep
     lda z:zScore0
-    sta a:StageVar350E
+    sta a:OBJ_WORK_D+86
     lda z:zScore1
-    sta a:StageVar3566
+    sta a:OBJ_WORK_E+86
     lda z:zScore2
-    sta a:StageVar35BE
+    sta a:OBJ_WORK_F+86
 BlendStageScoreRows026F_at0:
     jmp RestoreStageBanks_026F
 
@@ -3408,35 +3408,35 @@ BlendStageScoreRows031F_at2:
     lda #$05
     sta a:StageBlendStep
 BlendStageScoreRows031F_at3:
-    lda a:StageVar350E
+    lda a:OBJ_WORK_D+86
     cmp z:zScore0
     bne BlendStageScoreRows031F_at1
-    lda a:StageVar3566
+    lda a:OBJ_WORK_E+86
     cmp z:zScore1
     bne BlendStageScoreRows031F_at1
-    lda a:StageVar35BE
+    lda a:OBJ_WORK_F+86
     cmp z:zScore2
     beq BlendStageScoreRows031F_at0
     inc a:StageBlendStep
     lda z:zScore0
-    sta a:StageVar371E
+    sta a:OBJ_WORK_J+86
     lda z:zScore1
     sta a:OBJ_WORK_K+86
     lda z:zScore2
     sta a:OBJ_WORK_L+86
 BlendStageScoreRows031F_at1:
     phx
-    lda a:StageVar350E
+    lda a:OBJ_WORK_D+86
     sta z:zBiosAl
     lda z:zScore0
     ldx #$01
     jsr BlendStageRowChanges031F
-    lda a:StageVar3566
+    lda a:OBJ_WORK_E+86
     sta z:zBiosAl
     lda z:zScore1
     ldx #$03
     jsr BlendStageRowChanges031F
-    lda a:StageVar35BE
+    lda a:OBJ_WORK_F+86
     sta z:zBiosAl
     lda z:zScore2
     ldx #$05
@@ -3448,11 +3448,11 @@ BlendStageScoreRows031F_at1:
     bne BlendStageScoreRows031F_at0
     stz a:StageBlendStep
     lda z:zScore0
-    sta a:StageVar350E
+    sta a:OBJ_WORK_D+86
     lda z:zScore1
-    sta a:StageVar3566
+    sta a:OBJ_WORK_E+86
     lda z:zScore2
-    sta a:StageVar35BE
+    sta a:OBJ_WORK_F+86
 BlendStageScoreRows031F_at0:
     jmp RestoreStageBanks_031F
 
@@ -3471,9 +3471,9 @@ MaskVramRowsRandom026F:
     ldx #$80
 MaskVramRowsRandom026F_at0:
     lda a:VDC_DATA_LO
-    sta a:$3B3F,x
+    sta a:StageMaskBuffer-1,x
     lda a:VDC_DATA_HI
-    sta a:$3B3E,x
+    sta a:StageMaskBuffer-2,x
     dex
     dex
     bne MaskVramRowsRandom026F_at0
@@ -3516,9 +3516,9 @@ MaskVramRowsRandom026F_at6:
 MaskVramRowsRandom026F_at3:
     ldx #$80
 MaskVramRowsRandom026F_at7:
-    lda a:$3B3F,x
+    lda a:StageMaskBuffer-1,x
     sta a:VDC_DATA_LO
-    lda a:$3B3E,x
+    lda a:StageMaskBuffer-2,x
     sta a:VDC_DATA_HI
     dex
     dex
@@ -3540,9 +3540,9 @@ MaskVramRowsRandom031F:
     ldx #$80
 MaskVramRowsRandom031F_at0:
     lda a:VDC_DATA_LO
-    sta a:$3B3F,x
+    sta a:StageMaskBuffer-1,x
     lda a:VDC_DATA_HI
-    sta a:$3B3E,x
+    sta a:StageMaskBuffer-2,x
     dex
     dex
     bne MaskVramRowsRandom031F_at0
@@ -3585,9 +3585,9 @@ MaskVramRowsRandom031F_at6:
 MaskVramRowsRandom031F_at3:
     ldx #$80
 MaskVramRowsRandom031F_at7:
-    lda a:$3B3F,x
+    lda a:StageMaskBuffer-1,x
     sta a:VDC_DATA_LO
-    lda a:$3B3E,x
+    lda a:StageMaskBuffer-2,x
     sta a:VDC_DATA_HI
     dex
     dex
@@ -6075,7 +6075,7 @@ StageUnpackList14DD_at6:
 ; Entry: as StageLoadRowMap3CD.
 ; Nothing the game does loads this program (codemap.unloaded_programs), so nothing is known to reach it.
 StageLoadRowMap14DD:
-    tai KernelZeros,$3A00,$00FF
+    tai KernelZeros,OBJ_HITBOX_DY+32,$00FF
     lda z:zField82
     asl a
     tay
@@ -6231,7 +6231,7 @@ StageLoadScreen14DD_at2:
     tax
     lda a:OBJ_X_HI+8
     clc
-    adc a:$899A,x
+    adc a:StageScreenXAdds3CD,x
     sta a:OBJ_X_HI+8
 StageLoadScreen14DD_at0:
     lda (zTemp00),y
@@ -6271,9 +6271,9 @@ StageResetScroll14DD:
     pla
     sta z:zField8E
     jsr MapOverlayBank7At8044
-    jsr SetBlinkFlash
+    jsr StageOverlayWindow+$74E
     ldy z:zRasterEffect
-    lda a:$886A,y
+    lda a:EffectSecondSetUp3CD,y
     beq StageResetScroll14DD_at0
     tai KernelZeros,ScrollXFrac,$0030
     tai KernelZeros,ScrollColumnBlocks,$0088
@@ -6282,7 +6282,7 @@ StageResetScroll14DD:
     bsr StageLoadScreen14DD
     pla
     sta z:zField8E
-    jsr $A79D
+    jsr StageOverlayWindow+$79D
 StageResetScroll14DD_at0:
     tai KernelZeros,ScrollXFrac,$0030
     tai KernelZeros,ScrollColumnBlocks,$0088
@@ -6336,7 +6336,7 @@ StageNextRouteStage14DD:
     lda #$02
     sta z:zDisplayDelay
     stz a:OBJ_WORK_B+16
-    stz a:Field2742+1
+    stz a:StageDoorHeld
     stz a:OBJ_WORK_C
     inc z:zField82
     lda z:zField82
@@ -6382,12 +6382,12 @@ StageClearedWalkOn14DD:
     dec a
     and #$01
     tay
-    lda a:$8439,y
+    lda a:StageWalkScrollSteps3CD,y
     sta a:ScrollStepXHi
     stz a:ScrollStepXLo
     lda a:OBJ_X_HI+8
     clc
-    adc a:$843B,y
+    adc a:StageWalkXSteps3CD,y
     sta a:OBJ_X_HI+8
     jsr StageFrameA08D3CD
     jsr StageOverlayFrame3CD
@@ -6430,7 +6430,7 @@ StageClearedWalkOn14DD_at3:
     cmp #$0D
     bne StageClearedWalkOn14DD_at4
     jsr MapOverlayBank7At8044
-    jsr SetBlinkFlash
+    jsr StageOverlayWindow+$74E
     jsr StageLoadScreen14DD
 StageClearedWalkOn14DD_at4:
     rmb1 z:zField8E

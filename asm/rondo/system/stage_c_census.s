@@ -31,6 +31,11 @@ OrVramDataAt9439 = $9439 ; OrVramData's bytes (024F:3A1) at this address
 OrVramDataAt9640 = $9640 ; OrVramData's bytes (024F:3A1) at this address
 StageOpeningWriteRow152DAt8FA1 = $8FA1 ; StageOpeningWriteRow152D's bytes (152E:5B8) at this address
 StageSplitTens152DAt9405 = $9405 ; StageSplitTens152D's bytes (152F:40A) at this address
+StageFadeTakeStock152DAt87B7 = $87B7 ; StageFadeTakeStock152D's bytes (152D:580) at this address
+TallyNext152DAt9128 = $9128 ; TallyNext152D's bytes (152F:123) at this address
+StageSubStepNone152DAt81D3 = $81D3 ; StageSubStepNone152D's byte (152D:120, an RTS) at this address
+StageSubStepNone152DAt95FB = $95FB ; StageSubStepNone152D's byte (152D:120, an RTS) at this address
+DemoPadBuffer3CD = $A000 ; the demo recorder's pad bytes from $A000, under bank $40 above zRamBaseBank (DemoStart3CD)
 StageEntryA3CD:
     jmp StageSubModeStep3CD
 
@@ -143,11 +148,12 @@ StageEntryF3CD:
 ; WAITS: as the handler.
 ; Entry: nothing. Exit: as the handler leaves them; it is entered with A and X twice the sub-mode, N and Z from it,
 ; C the sub-mode's bit 7.
+StageSubModeHandlers3CD = $801F ; the stage frame's seven sub-mode handlers by zGameSubMode (StageSubModeStep)
 StageSubModeStep3CD:
     lda z:zGameSubMode
     asl a
     tax
-    jmp ($801F,x)
+    jmp (StageSubModeHandlers3CD,x)
 
 ; @routine 03CD:038 StageFrameA0003CD
 ; @run 6B:8038
@@ -204,7 +210,7 @@ StageFrameA0093CD:
 ; Entry: nothing. Exit: as $A08D leaves them.
 StageFrameA08D3CD:
     jsr MapOverlayBank7At8044
-    jmp $A08D
+    jmp StageOverlayWindow+$08D
 
 ; @routine 03CD:052 StageFrameA0673CD
 ; @run 6B:8052
@@ -252,7 +258,7 @@ DemoStart3CD:
     clc
     adc z:zRamBaseBank
     tam #$20
-    stz a:$A000
+    stz a:DemoPadBuffer3CD
     bra DemoStart3CD_at0
 DemoStart3CD_at1:
     lda a:BiosPadState+1
@@ -582,8 +588,9 @@ StageFrameSkip3CD_at0:
 ; HOW: Calls; TST of the timer's bit 0; the sub-step doubled indexes the table, whose word is jumped through.
 ; WAITS: where the pieces it calls wait.
 ; Entry: nothing. Exit: as the sub-step's handler leaves them; paused: as StagePausedFrame3CD.
+StagePlaySubSteps3CD = $8250 ; the play sub-step handlers by zSubStep (StageSubModePlay)
 StageSubModePlay3CD:
-    jsr $81D3
+    jsr StageSubStepNone152DAt81D3
     jsr DemoStep3CD
     jsr StageFadeTimer3CD
     jsr StagePauseToggle3CD
@@ -634,7 +641,7 @@ StageSubModePlay3CD_at5:
     stz z:zSubStep
     asl a
     tax
-    jmp ($8250,x)
+    jmp (StagePlaySubSteps3CD,x)
 
 ; @routine 03CD:260 StageSubStepDeath3CD
 ; @run 6B:8260
@@ -693,7 +700,7 @@ StageSubStepCleared3CD:
     beq StageSubStepCleared3CD_at0
     bmi StageSubStepCleared3CD_at1
     ldx #$01
-    stx a:Field2742+1
+    stx a:StageDoorHeld
     cmp #$03
     bcc StageSubStepCleared3CD_at2
     cmp #$07
@@ -852,11 +859,12 @@ StageSubModeDeath3CD_at0:
 ; WAITS: as the phase.
 ; Entry: nothing. Exit: as the phase leaves them; it is entered with A and X twice zField87, N and Z from it, C its
 ; bit 7.
+StageDeathPhases3CD = $831F ; the death's four phase handlers by zField87 (StageDeathPhase)
 StageDeathPhase3CD:
     lda z:zField87
     asl a
     tax
-    jmp ($831F,x)
+    jmp (StageDeathPhases3CD,x)
 
 ; @routine 03CD:327 StageDeathRespawn3CD
 ; @run 6B:8327
@@ -874,6 +882,7 @@ StageDeathPhase3CD:
 ; HOW: StageResetScroll3CD; stores; one table read.
 ; WAITS: no.
 ; Entry: nothing. Exit: A the step, X the facing bit, N and Z from A; Y, C and V as StageResetScroll3CD left them.
+StageRespawnSteps3CD = $8346 ; the respawned player's step by the facing bit (StageDeathRespawn)
 StageDeathRespawn3CD:
     jsr StageResetScroll3CD
     lda #$01
@@ -887,7 +896,7 @@ StageDeathRespawn3CD_at0:
     lda a:OBJ_SUBSTATE+24
     and #$01
     tax
-    lda a:$8346,x
+    lda a:StageRespawnSteps3CD,x
     sta a:OBJ_WORK_C
     rts
 
@@ -919,7 +928,7 @@ StageDeathRespawnB3CD_at0:
     lda a:OBJ_SUBSTATE+24
     and #$01
     tax
-    lda a:$8346,x
+    lda a:StageRespawnSteps3CD,x
     sta a:OBJ_WORK_C
     rts
 
@@ -1087,12 +1096,13 @@ StageDeathFallRight3CD_at1:
 ; HOW: StageModeEventsStep152D (its bytes at $81AD); $84 doubled indexes the table, whose word is jumped through.
 ; WAITS: as the step.
 ; Entry: nothing. Exit: as the step leaves them; it is entered with A and X twice $84, N and Z from it, C its bit 7.
+StageClearedTables3CD = $8405 ; the cleared stage's five step tables' handlers by $84 (StageSubModeCleared)
 StageSubModeCleared3CD:
     jsr StageModeEventsStep3CD
     lda z:zClearKind
     asl a
     tax
-    jmp ($8405,x)
+    jmp (StageClearedTables3CD,x)
 
 ; @routine 03CD:40F StageClearedNextStage3CD
 ; @run 6B:840F
@@ -1147,10 +1157,11 @@ StageClearedNextStage3CD:
 ; HOW: MapOverlayBanks5And6; a table read; a jump to $A012.
 ; WAITS: no.
 ; Entry: nothing. Exit: as $A012 leaves them.
+StageWalkSprites3CD = $8453 ; the walking player's sprite by the character (StageWalkSprite)
 StageWalkSprite3CD:
     jsr MapOverlayBanks5And6At802D
     ldx z:zCharacter
-    lda a:$8453,x
+    lda a:StageWalkSprites3CD,x
     sta a:OBJ_SPRITE_SET+72
     jmp RichterVecAnimationSound
 
@@ -1171,13 +1182,14 @@ StageWalkSprite3CD:
 ; HOW: MapOverlayBank7; $4096; $85 doubled indexes the table, whose word is jumped through.
 ; WAITS: as the step.
 ; Entry: nothing. Exit: as the step leaves them.
+StageClearedWalkOutSteps3CD = $8462 ; the walk out's five step handlers by $85 (StageClearedWalkOut)
 StageClearedWalkOut3CD:
     jsr MapOverlayBank7At8044
     jsr VecStreamScrollStep
     lda z:zField85
     asl a
     tax
-    jmp ($8462,x)
+    jmp (StageClearedWalkOutSteps3CD,x)
 
 ; @routine 03CD:46C StageClearedWaitObjects3CD
 ; @run 6B:846C
@@ -1210,7 +1222,7 @@ StageClearedWaitObjects3CD_at1:
 StageClearedWaitObjects3CD_at0:
     dex
     bne StageClearedWaitObjects3CD_at1
-    stz a:Field2742+1
+    stz a:StageDoorHeld
     inc z:zField85
     rts
 
@@ -1232,18 +1244,21 @@ StageClearedWaitObjects3CD_at0:
 ; WAITS: no.
 ; Entry: nothing. Exit, short of the end: A the X, N, Z and C from the compare, Y the side. At the end: N and Z from
 ; the step's increment, the rest as $A067 left them.
+StageWalkScrollSteps3CD = $8439 ; the walk's scroll step by the side (StageClearedWalk)
+StageWalkXSteps3CD = $843B ; the walking player's X step by the side (StageClearedWalk)
+StageWalkXEnds3CD = $843D ; the walk's last X by the side (StageClearedWalk)
 StageClearedWalk3CD:
     lda z:zField8C
     dec a
     and #$01
     tay
-    lda a:$8439,y
+    lda a:StageWalkScrollSteps3CD,y
     sta a:ScrollStepXHi
     stz a:ScrollStepXLo
     stz a:ScrollXFrac
     lda a:OBJ_X_HI+8
     clc
-    adc a:$843B,y
+    adc a:StageWalkXSteps3CD,y
     sta a:OBJ_X_HI+8
     jsr StageFrameA08D3CD
     jsr StageOverlayFrame3CD
@@ -1252,7 +1267,7 @@ StageClearedWalk3CD:
     and #$01
     tay
     lda a:OBJ_X_HI+8
-    cmp a:$843D,y
+    cmp a:StageWalkXEnds3CD,y
     beq StageClearedWalk3CD_at0
     rts
 StageClearedWalk3CD_at0:
@@ -1303,6 +1318,8 @@ StageClearedWaitScroll3CD_at0:
 ; WAITS: no.
 ; Entry: nothing. Exit, short of the mark: A the X, N, Z and C from the compare, V from the subtract, Y the side. At
 ; the mark: N and Z from the step's increment.
+StageWalkBackMarks3CD = $843F ; the walk back's last X by the side (StageClearedWalkBack)
+StageWalkBackSteps3CD = $8441 ; the walking player's step back by the side (StageClearedWalkBack)
 StageClearedWalkBack3CD:
     lda #$E0
     sta a:OBJ_WORK_B+16
@@ -1310,7 +1327,7 @@ StageClearedWalkBack3CD:
     dec a
     and #$01
     tay
-    lda a:$8441,y
+    lda a:StageWalkBackSteps3CD,y
     sta a:OBJ_WORK_C
     jsr StageFrameA0003CD
     lda z:zField8C
@@ -1319,9 +1336,9 @@ StageClearedWalkBack3CD:
     tay
     lda a:OBJ_X_HI+8
     sec
-    sbc a:$843B,y
+    sbc a:StageWalkXSteps3CD,y
     sta a:OBJ_X_HI+8
-    cmp a:$843F,y
+    cmp a:StageWalkBackMarks3CD,y
     beq StageClearedWalkBack3CD_at0
     rts
 StageClearedWalkBack3CD_at0:
@@ -1357,17 +1374,18 @@ StageClearedWalkBack3CD_at0:
 ; HOW: As StageClearedWalk3CD for the walk; calls, TAI, bit changes.
 ; WAITS: where the pieces it calls wait.
 ; Entry: nothing. Exit, walking: A ScrollXLo, N and Z from it. Else: A 1, N and Z from it.
+StageRouteStages3CD = $9D60 ; the route's stages, the next by zField82 (StageClearedWalkOn)
 StageClearedWalkOn3CD:
     lda z:zField8C
     dec a
     and #$01
     tay
-    lda a:$8439,y
+    lda a:StageWalkScrollSteps3CD,y
     sta a:ScrollStepXHi
     stz a:ScrollStepXLo
     lda a:OBJ_X_HI+8
     clc
-    adc a:$843B,y
+    adc a:StageWalkXSteps3CD,y
     sta a:OBJ_X_HI+8
     jsr StageFrameA08D3CD
     jsr StageOverlayFrame3CD
@@ -1381,7 +1399,7 @@ StageClearedWalkOn3CD_at0:
     inc z:zField82
     lda z:zField82
     tay
-    lda a:$9D60,y
+    lda a:StageRouteStages3CD,y
     sta z:zField83
     sta z:zField86
     bra StageClearedWalkOn3CD_at2
@@ -1410,7 +1428,7 @@ StageClearedWalkOn3CD_at3:
     cmp #$0D
     bne StageClearedWalkOn3CD_at4
     jsr MapOverlayBank7At8044
-    jsr SetBlinkFlash
+    jsr StageOverlayWindow+$74E
     jsr StageLoadScreen3CD
 StageClearedWalkOn3CD_at4:
     rmb1 z:zField8E
@@ -1445,12 +1463,13 @@ StageClearedWalkOn3CD_at5:
 ; HOW: StageFadeTimer3CD; $85 doubled indexes the table, whose word is jumped through.
 ; WAITS: as the step.
 ; Entry: nothing. Exit: as the step leaves them.
+StageBossWalkSteps3CD = $85AD ; the step handlers after a boss by $85 (StageClearedBossWalk)
 StageClearedBossWalk3CD:
     jsr StageFadeTimer3CD
     lda z:zField85
     asl a
     tax
-    jmp ($85AD,x)
+    jmp (StageBossWalkSteps3CD,x)
 
 ; @routine 03CD:5B3 StageBossScrollToDoor3CD
 ; @run 6B:85B3
@@ -1572,12 +1591,12 @@ StageNextRouteStage3CD:
     lda #$02
     sta z:zDisplayDelay
     stz a:OBJ_WORK_B+16
-    stz a:Field2742+1
+    stz a:StageDoorHeld
     stz a:OBJ_WORK_C
     inc z:zField82
     lda z:zField82
     tay
-    lda a:$9D60,y
+    lda a:StageRouteStages3CD,y
     sta z:zField83
     cla
     sta z:zClearKind
@@ -1601,13 +1620,14 @@ StageNextRouteStage3CD:
 ; HOW: MapOverlayBank7; $4096; $85 doubled indexes the table, whose word is jumped through.
 ; WAITS: as the step.
 ; Entry: nothing. Exit: as the step leaves them.
+StageLastWalkSteps3CD = $8644 ; the last walk's five step handlers by $85 (StageClearedLastWalk)
 StageClearedLastWalk3CD:
     jsr MapOverlayBank7At8044
     jsr VecStreamScrollStep
     lda z:zField85
     asl a
     tax
-    jmp ($8644,x)
+    jmp (StageLastWalkSteps3CD,x)
 
 ; @routine 03CD:64E StageClearedFrame3CD
 ; @run 6B:864E
@@ -1671,13 +1691,14 @@ StageClearedClearBit3CD:
 ; StageSubStepDeath3CD.
 ; WAITS: no.
 ; Entry: nothing. Exit: as the last instruction or piece that ran left them.
+StageWalkOffMarks3CD = $8443 ; the walk off's last X by the side (StageClearedWalkOff)
 StageClearedWalkOff3CD:
     jsr StageOverlayFrame3CD
     lda z:zField8C
     dec a
     and #$01
     tay
-    lda a:$8441,y
+    lda a:StageWalkBackSteps3CD,y
     sta a:OBJ_WORK_C
     sta a:OBJ_WORK_B+16
     jsr StageFrameA0003CD
@@ -1685,12 +1706,12 @@ StageClearedWalkOff3CD:
     dec a
     and #$01
     tay
-    lda a:$8439,y
+    lda a:StageWalkScrollSteps3CD,y
     clc
     adc a:OBJ_X_HI+8
     sta a:OBJ_X_HI+8
     bne StageClearedWalkOff3CD_at0
-    lda a:$8439,y
+    lda a:StageWalkScrollSteps3CD,y
     clc
     adc a:OBJ_SPRITE_ATTR+24
     sta a:OBJ_SPRITE_ATTR+24
@@ -1700,7 +1721,7 @@ StageClearedWalkOff3CD_at0:
     and #$01
     tay
     lda a:OBJ_X_HI+8
-    cmp a:$8443,y
+    cmp a:StageWalkOffMarks3CD,y
     bne StageClearedWalkOff3CD_at1
     lda z:zField8C
     cmp #$0F
@@ -1772,7 +1793,7 @@ StageClearedEnding3CD_at0:
 ; WAITS: no.
 ; Entry: nothing. Exit: as the last instruction or piece that ran left them.
 StageCenterPlayer3CD:
-    lda a:$2860
+    lda a:OBJ_SUBSTATE+96
     bne StageCenterPlayer3CD_at0
     lda a:OBJ_SUBSTATE+24
     cmp #$02
@@ -1848,6 +1869,7 @@ StageCenterPlayer3CD_at4:
 ; StageOverlayFrame3CD; MapOverlayBanks5And6; zField80 doubled indexes the table, whose word is jumped through.
 ; WAITS: as the step.
 ; Entry: nothing. Exit: as the step leaves them.
+StageFadeSteps3CD = $8779 ; the fade out's seven step handlers by zField80 (StageSubModeFade)
 StageSubModeFade3CD:
     jsr StageModeEventsStep3CD
     jsr StageHudStep3CD
@@ -1872,7 +1894,7 @@ StageSubModeFade3CD_at3:
     lda z:zField80
     asl a
     tax
-    jmp ($8779,x)
+    jmp (StageFadeSteps3CD,x)
 
 ; @routine 03CD:787 StageFadeStart3CD
 ; @run 6B:8787
@@ -1951,7 +1973,7 @@ StageFadeStopCd3CD:
     tax
     bne StageFadeStopCd3CD
     lda z:zStock
-    bne $87C0
+    bne StageFadeTakeStock152DAt87B7+9
     lda #$80
     sta z:zModeDone
     rts
@@ -2041,14 +2063,15 @@ StageSubModeOpening3CD_at0:
 ; WAITS: no.
 ; Entry: nothing. Exit: A $FF, Z set, C set; X the map index reached, Y the list offset after the end. Clobbers
 ; zTemp00-02.
+StageRowMapLists3CD = $9D69 ; the route's row map list by zField82, a pointer each (StageLoadRowMap)
 StageLoadRowMap3CD:
-    tai KernelZeros,$3A00,$00FF
+    tai KernelZeros,OBJ_HITBOX_DY+32,$00FF
     lda z:zField82
     asl a
     tay
-    lda a:$9D69,y
+    lda a:StageRowMapLists3CD,y
     sta z:zTemp00
-    lda a:$9D6A,y
+    lda a:StageRowMapLists3CD+1,y
     sta z:zTemp01
     cly
 StageLoadRowMap3CD_at1:
@@ -2086,10 +2109,11 @@ StageLoadRowMap3CD_at0:
 ; HOW: Two calls into the kernel; a jump to StageUnpackList3CD.
 ; WAITS: where the kernel's pieces wait.
 ; Entry: nothing. Exit: as StageUnpackList3CD.
+StageRouteListNumbers3CD = $9D57 ; the route's list channel 0 list by zField82 (StageRouteSetUpA)
 StageRouteSetUpA3CD:
     jsr VecClearListChannels
     ldx z:zField82
-    lda a:$9D57,x
+    lda a:StageRouteListNumbers3CD,x
     jsr VecStartListChannel0Kind2
     jmp StageUnpackList3CD
 
@@ -2109,13 +2133,14 @@ StageRouteSetUpA3CD:
 ; HOW: A shift and an add; a table read; a jump into the kernel.
 ; WAITS: where the kernel's piece waits.
 ; Entry: nothing. Exit: as $4015 leaves them.
+StageRouteScriptNumbers3CD = $9D5A ; the route's script for slot 7 by zField82 (StageRouteSetUpB)
 StageRouteSetUpB3CD:
     lda z:zField82
     asl a
     clc
     adc z:zCharacter
     tax
-    lda a:$9D5A,x
+    lda a:StageRouteScriptNumbers3CD,x
     ldx #$07
     jmp VecStartScriptSlotKind1
 
@@ -2137,6 +2162,8 @@ StageRouteSetUpB3CD:
 ; HOW: Stores; $4009; TAI; StageLoadScreen3CD by BSR; MapOverlayBank7, $A74E; a table read by zRasterEffect.
 ; WAITS: where the kernel's piece waits.
 ; Entry: nothing. Exit: as StageLoadScreen3CD.
+EffectSecondSetUp3CD = $886A ; not zero when the section's raster effect has a second set-up, by effect
+; (StageResetScroll; as EffectSecondSetUp)
 StageResetScroll3CD:
     lda a:ScrollXHiScreen
     sta z:zBiosAl
@@ -2152,9 +2179,9 @@ StageResetScroll3CD:
     pla
     sta z:zField8E
     jsr MapOverlayBank7At8044
-    jsr SetBlinkFlash
+    jsr StageOverlayWindow+$74E
     ldy z:zRasterEffect
-    lda a:$886A,y
+    lda a:EffectSecondSetUp3CD,y
     beq StageResetScroll3CD_at0
     tai KernelZeros,ScrollXFrac,$0030
     tai KernelZeros,ScrollColumnBlocks,$0088
@@ -2163,7 +2190,7 @@ StageResetScroll3CD:
     bsr StageLoadScreen3CD
     pla
     sta z:zField8E
-    jsr $A79D
+    jsr StageOverlayWindow+$79D
 StageResetScroll3CD_at0:
     tai KernelZeros,ScrollXFrac,$0030
     tai KernelZeros,ScrollColumnBlocks,$0088
@@ -2188,14 +2215,17 @@ StageResetScroll3CD_at0:
 ; HOW: The record's address in zTemp00-01; a byte at a time through it, each stored where it goes.
 ; WAITS: no.
 ; Entry: nothing. Exit: A the record's last byte read, N and Z from it, Y past it. Clobbers zTemp00-01.
+StageScreenRecords3CD = $9D91 ; the stage's screen record by zField83, a pointer each (StageLoadScreen)
+StageScreenXAdds3CD = $899A ; the X added to the player's start for the second character by its state less 5
+; (StageLoadScreen)
 StageLoadScreen3CD:
     stz z:zRasterStage
     lda z:zField83
     asl a
     tay
-    lda a:$9D91,y
+    lda a:StageScreenRecords3CD,y
     sta z:zTemp00
-    lda a:$9D92,y
+    lda a:StageScreenRecords3CD+1,y
     sta z:zTemp01
     cly
     lda (zTemp00),y
@@ -2275,7 +2305,7 @@ StageLoadScreen3CD_at2:
     tax
     lda a:OBJ_X_HI+8
     clc
-    adc a:$899A,x
+    adc a:StageScreenXAdds3CD,x
     sta a:OBJ_X_HI+8
 StageLoadScreen3CD_at0:
     lda (zTemp00),y
@@ -2337,6 +2367,8 @@ StageOverlayFrame3CD:
 ; HOW: $4057, MapOverlayBank7; table reads; a loop of stores with Y kept on the stack; $4093; StageOverlayFrame3CD.
 ; WAITS: where the pieces wait.
 ; Entry: nothing. Exit: as StageOverlayFrame3CD.
+StageLevelRecords3CD = $9E21 ; the level's bytes by zField83: stream, axis, and the event flags' clear
+; (StageLevelStart)
 StageLevelStart3CD:
     jsr VecClearEnemySlots
     jsr MapOverlayBank7At8044
@@ -2344,13 +2376,13 @@ StageLevelStart3CD:
     asl a
     asl a
     tay
-    lda a:$9E21,y
+    lda a:StageLevelRecords3CD,y
     sta a:LevelStreamLo
-    lda a:$9E22,y
+    lda a:StageLevelRecords3CD+1,y
     sta a:LevelStreamHi
-    lda a:$9E23,y
+    lda a:StageLevelRecords3CD+2,y
     sta a:LevelAxis
-    lda a:$9E24,y
+    lda a:StageLevelRecords3CD+3,y
     beq StageLevelStart3CD_at0
     phy
     cly
@@ -2530,12 +2562,13 @@ StageHudStart3CD:
 ; at $9425 and $9434, through map_draw.c's C); the sound hook; StageDrawDigit3CD; a jump to StageBossBar3CD.
 ; WAITS: no.
 ; Entry: nothing. Exit: as the last piece that ran left them.
+StageItemFrames3CD = $8B18 ; the item's frame by zField93 (StageHudStep, StagePausedSelect)
 StageHudStep3CD:
     jsr StageHudSound3CD
     lda #$24
     sta a:OBJ_Y_HI+30
     ldx z:zField93
-    lda a:$8B18,x
+    lda a:StageItemFrames3CD,x
     ldx z:zCharacter
     beq StageHudStep3CD_at0
     cmp #$0D
@@ -2617,12 +2650,13 @@ StageHudStep3CD_at7:
 ; HOW: Two ANDs and a table read; a jump into the kernel.
 ; WAITS: no.
 ; Entry: nothing. Exit: as $4018 leaves them.
+StageItemGlowColours3CD = $8B31 ; the item glow's eight colours (StageHudSound)
 StageHudSound3CD:
     lda z:zWaveCounter
     and #$07
     and a:RichterItemReady
     tax
-    lda a:$8B31,x
+    lda a:StageItemGlowColours3CD,x
     ldx #$01
     jmp VecStartScriptSlotKind4
 
@@ -2842,6 +2876,7 @@ StageBossBarAddress3CD_at1:
 ; HOW: A loop of four in zTemp01; an add and an increment; the kernel; stores.
 ; WAITS: no.
 ; Entry: nothing. Exit: A the boss's page, N and Z from it, the rest as $4045 left them.
+StageBossBarPieces3CD = $8C03 ; the boss's bar's VRAM addresses, a word each (StageBossBarFlash)
 StageBossBarFlash3CD:
     lda z:zWaveCounter
     and #$01
@@ -2850,8 +2885,8 @@ StageBossBarFlash3CD_at0:
     lda z:zTemp01
     asl a
     tax
-    ldy a:$8C04,x
-    lda a:$8C03,x
+    ldy a:StageBossBarPieces3CD+1,x
+    lda a:StageBossBarPieces3CD,x
     tax
     jsr StageBarErase3CD
     inc z:zTemp01
@@ -2892,6 +2927,7 @@ StageBossBarFlash3CD_at1:
 ; HOW: SetVramAddresses3CD; a loop down X.
 ; WAITS: no.
 ; Entry: X, Y the VRAM address. Exit: X 0, N and Z from it; A the word's high byte, Y the mask.
+StageBarEraseMasks3CD = $8C13 ; the bar erase's mask row by the flash step (StageBarErase)
 StageBarErase3CD:
     jsr SetVramAddresses3CD
     ldx #$40
@@ -2902,7 +2938,7 @@ StageBarErase3CD_at0:
     jsr VecNextRandom
     ora z:zRandom2
     ora z:zRandom1
-    ora a:$8C13,y
+    ora a:StageBarEraseMasks3CD,y
     phx
     tax
     tay
@@ -3017,12 +3053,13 @@ StageDrawDigit3CD_at3:
 ; HOW: Two table reads; a jump to SetVramAddresses3CD.
 ; WAITS: no.
 ; Entry: zTemp04 the place. Exit: as SetVramAddresses3CD.
+StageDigitAddresses3CD = $8D09 ; the display's VRAM addresses by place, a word each (StageDigitAddress)
 StageDigitAddress3CD:
     lda z:zTemp04
     and #$FE
     tax
-    lda a:$8D09,x
-    ldy a:$8D0A,x
+    lda a:StageDigitAddresses3CD,x
+    ldy a:StageDigitAddresses3CD+1,x
     tax
     jmp SetVramAddresses3CD
 
@@ -3062,7 +3099,7 @@ StagePausedSelect3CD_at1:
     lda a:SoundRatePresets,x
     sta z:zField93
     tax
-    lda a:$8B18,x
+    lda a:StageItemFrames3CD,x
     sta a:OBJ_FRAME+54
     lda #$01
     sta a:PlayerItemFirstUse
@@ -3089,6 +3126,7 @@ StagePausedSelect3CD_at1:
 ; StageDrawScore3CD or StageDrawScoreAdd3CD, a call of StageDrawStock3CD.
 ; WAITS: no.
 ; Entry: nothing. Exit: as the step that ran left them.
+StagePausedMenuRows3CD = $8E0D ; the pause menu's rows, four bytes a row (StagePausedFrame)
 StagePausedFrame3CD:
     lda z:zPaused
     lsr a
@@ -3124,20 +3162,20 @@ StagePausedFrame3CD_at1:
     plp
     bcs StagePausedFrame3CD_at3
     stx z:zTemp00
-    lda a:$8E0D,x
+    lda a:StagePausedMenuRows3CD,x
     ldx #$02
     jsr VecStartScriptSlotKind4
     ldx z:zTemp00
-    lda a:$8E0E,x
+    lda a:StagePausedMenuRows3CD+1,x
     ldx #$03
     jsr VecStartScriptSlotKind4
     ldx z:zTemp00
-    lda a:$8E10,x
+    lda a:StagePausedMenuRows3CD+3,x
     sta a:OBJ_FRAME+55
     lda z:zPaused
     sta z:zTemp01
     ldx z:zTemp00
-    lda a:$8E0F,x
+    lda a:StagePausedMenuRows3CD+2,x
     beq StagePausedFrame3CD_at4
     lsr z:zTemp01
     bcc StagePausedFrame3CD_at5
@@ -3220,6 +3258,8 @@ StageOpeningStart3CD_at0:
 ; HOW: Decrements and table reads; the kernel; a branch to StageOpeningFade3CD.
 ; WAITS: no.
 ; Entry: nothing. Exit: as the last piece that ran left them.
+StageOpeningSpeeds3CD = $8EEA ; the opening's objects' speed by step (StageOpeningStep)
+StageOpeningCounts3CD = $8EF0 ; the opening's objects' count by step (StageOpeningStep)
 StageOpeningStep3CD:
     lda a:OBJ_HIT_TAKEN+52
     bne StageOpeningStep3CD_at0
@@ -3239,13 +3279,13 @@ StageOpeningStep3CD_at0:
     smb0 z:zField8E
     rts
 StageOpeningStep3CD_at3:
-    lda a:$8EEA,y
+    lda a:StageOpeningSpeeds3CD,y
     lsr a
     sta a:OBJ_VX_HI+53
     cla
     ror a
     sta a:OBJ_VX_LO+37
-    lda a:$8EF0,y
+    lda a:StageOpeningCounts3CD,y
     sta a:OBJ_WORK_B+85
 StageOpeningStep3CD_at2:
     lda a:OBJ_WORK_B+13
@@ -3264,13 +3304,13 @@ StageOpeningStep3CD_at4:
     bne StageOpeningStep3CD_at6
     inc a:OBJ_WORK_B+12
     ldy a:OBJ_WORK_B+12
-    lda a:$8EEA,y
+    lda a:StageOpeningSpeeds3CD,y
     lsr a
     sta a:OBJ_Y_LO+84
     cla
     ror a
     sta a:OBJ_Y_FRAC+68
-    lda a:$8EF0,y
+    lda a:StageOpeningCounts3CD,y
     sta a:OBJ_WORK_B+84
 StageOpeningStep3CD_at6:
     ldx #$44
@@ -3300,6 +3340,8 @@ StageOpeningStep3CD_at7:
 ; HOW: Masks, a subtract and table reads into zTemp10-12 and zProduct0; a loop of rows.
 ; WAITS: no.
 ; Entry: A the count. Exit: N and Z from the row count's decrement (Z set); C and V from the address's add.
+StageOpeningFadeGroups3CD = $8EF7 ; the opening fade's row groups, four bytes a group: VRAM address, rows, step
+; (StageOpeningFade)
 StageOpeningFade3CD:
     sta z:SpritesLeft
     cmp #$20
@@ -3324,13 +3366,13 @@ StageOpeningFade3CD_at0:
     lsr a
     and #$0C
     tax
-    lda a:$8EF7,x
+    lda a:StageOpeningFadeGroups3CD,x
     sta z:zTemp10
-    lda a:$8EF8,x
+    lda a:StageOpeningFadeGroups3CD+1,x
     sta z:zTemp11
-    lda a:$8EF9,x
+    lda a:StageOpeningFadeGroups3CD+2,x
     sta z:zTemp12
-    lda a:$8EFA,x
+    lda a:StageOpeningFadeGroups3CD+3,x
     sta z:zProduct0
 StageOpeningFade3CD_at3:
     jsr VecNextRandom
@@ -3431,13 +3473,15 @@ StageOpeningCopyRow3CD_at4:
 ; WAITS: no.
 ; Entry: X the word's offset, zTemp00 the mask. Exit: X and Y kept, N and Z from X; A the last byte written; C and V
 ; from the last add.
+StageFadeRowOffsets3CD = $8FEA ; the row fade's eight byte offsets, the four planes' pairs (StageFadeRowNext,
+; StageFadeRowSelf)
 StageFadeRowNext3CD:
     stx z:zTemp08
     phx
     phy
     ldx #$07
 StageFadeRowNext3CD_at0:
-    lda a:$8FEA,x
+    lda a:StageFadeRowOffsets3CD,x
     clc
     adc z:zTemp08
     tay
@@ -3471,7 +3515,7 @@ StageFadeRowSelf3CD:
     phy
     ldx #$07
 StageFadeRowSelf3CD_at0:
-    lda a:$8FEA,x
+    lda a:StageFadeRowOffsets3CD,x
     clc
     adc z:zTemp08
     tay
@@ -3607,14 +3651,15 @@ StageDrawNumber3CD:
 ; HOW: TAI; the list in zTemp00-01, the target in zTemp02-03, the count in zTemp04.
 ; WAITS: no.
 ; Entry: nothing. Exit: A $FF, Z set, C set. Clobbers zTemp00-04.
+StageUnpackLists3CD = $9D63 ; the route's packed list by zField82, a pointer each (StageUnpackList)
 StageUnpackList3CD:
     tai KernelZeros,SaveBuffer,$02FF
     lda z:zField82
     asl a
     tay
-    lda a:$9D63,y
+    lda a:StageUnpackLists3CD,y
     sta z:zTemp00
-    lda a:$9D64,y
+    lda a:StageUnpackLists3CD+1,y
     sta z:zTemp01
     cly
 StageUnpackList3CD_at0:
@@ -3704,6 +3749,8 @@ ClearBitRowsFour3CD:
 ; HOW: The address in zTemp0A-0B, the count in zTemp0E; the VDC's data port.
 ; WAITS: no.
 ; Entry: zTemp08-09 the base, zTemp0F the entry. Exit: A the new zTemp0F, N, Z, C and V from its add; X and Y kept.
+StageBitMasksLo3CD = $90E5 ; VDC_DATA_LO's mask clearing one bit, by the bit (StageClearBitRows)
+StageBitMasksHi3CD = $90ED ; VDC_DATA_HI's mask clearing one bit, by the bit (StageClearBitRows)
 StageClearBitRows3CD:
     lda z:zTemp0F
     and #$0F
@@ -3728,10 +3775,10 @@ StageClearBitRows3CD_at0:
     jsr SetVramAddresses3CD
     ply
     lda a:VDC_DATA_LO
-    and a:$90E5,y
+    and a:StageBitMasksLo3CD,y
     sta a:VDC_DATA_LO
     lda a:VDC_DATA_HI
-    and a:$90ED,y
+    and a:StageBitMasksHi3CD,y
     sta a:VDC_DATA_HI
     plx
     lda z:zTemp0A
@@ -3766,6 +3813,7 @@ StageClearBitRows3CD_at0:
 ; WAITS: as the step.
 ; Entry: nothing. Exit: as the step leaves them; it is entered with A and X twice zField80, N and Z from it, C its
 ; bit 7.
+TallySteps3CD = $910D ; the tally's eight step handlers by zField80 (StageSubModeTally)
 StageSubModeTally3CD:
     jsr StageModeEventsStep3CD
     jsr StageHudStep3CD
@@ -3773,7 +3821,7 @@ StageSubModeTally3CD:
     lda z:zField80
     asl a
     tax
-    jmp ($910D,x)
+    jmp (TallySteps3CD,x)
 
 ; @routine 03CF:11D TallyStart3CD
 ; @run 6B:911D
@@ -3816,6 +3864,7 @@ TallyStart3CD:
 ; HOW: Calls; a copy loop.
 ; WAITS: no.
 ; Entry: nothing. Exit: as TallyDigits3CD.
+TallyBoardCells3CD = $93A9 ; the tally board's 62 cells (TallyBoard)
 TallyBoard3CD:
     lda #$16
     jsr VecStartScriptSlot0Kind1
@@ -3847,12 +3896,12 @@ TallyBoard3CD_at0:
     jsr StageClearWords3CD
     clx
 TallyBoard3CD_at1:
-    lda a:$93A9,x
+    lda a:TallyBoardCells3CD,x
     sta a:OBJ_HITBOX_DX+80,x
     inx
     cpx #$3E
     bne TallyBoard3CD_at1
-    jsr $9128
+    jsr TallyNext152DAt9128
 
 ; @routine 03CF:175 TallyDigits3CD
 ; @run 6B:9175
@@ -3929,7 +3978,7 @@ TallyReveal3CD_at1:
     smb1 z:zPaused
     lda #$40
     sta a:OBJ_WORK_B+16
-    jmp $9128
+    jmp TallyNext152DAt9128
 TallyReveal3CD_at0:
     jsr VecNextRandom
     and #$3F
@@ -4117,7 +4166,7 @@ TallyPause3CD:
     jsr TallyWait3CD
     lda #$40
     sta a:OBJ_WORK_B+16
-    jmp $9128
+    jmp TallyNext152DAt9128
 
 ; @routine 03CF:2BA TallyCount3CD
 ; @run 6B:92BA
@@ -4182,7 +4231,7 @@ TallyCount3CD_at2:
     lda #$40
     sta a:OBJ_WORK_B+16
 TallyCount3CD_at4:
-    jmp $9128
+    jmp TallyNext152DAt9128
 
 ; @routine 03CF:310 TallyWaitPress3CD
 ; @run 6B:9310
@@ -4208,7 +4257,7 @@ TallyWaitPress3CD:
 TallyWaitPress3CD_at0:
     lda #$20
     sta a:OBJ_WORK_B+16
-    jmp $9128
+    jmp TallyNext152DAt9128
 
 ; @routine 03CF:322 TallyStockBonus3CD
 ; @run 6B:9322
@@ -4241,7 +4290,7 @@ TallyStockBonus3CD_at0:
     lda #$3E
     jsr VecSoundCommand
     dec a:OBJ_WORK_B+16
-    jmp $9128
+    jmp TallyNext152DAt9128
 
 ; @routine 03CF:340 TallyEnd3CD
 ; @run 6B:9340
@@ -4453,17 +4502,22 @@ SetVramWriteAddress3CD:
 ; HOW: Table reads by X; $405D; stores by the slot in Y.
 ; WAITS: no.
 ; Entry: X the piece. Exit: A the Y written, N and Z from it; X and Y as $405D left them; C and V as it left them.
+StagePieceObjects3CD = $9463 ; the display piece's object by piece (StageDrawPiece)
+StagePieceSprites3CD = $946B ; the display piece's sprite by piece (StageDrawPiece)
+StagePieceSets3CD = $9473 ; the display piece's sprite set by piece (StageDrawPiece)
+StagePieceX3CD = $947B ; the display piece's X by piece (StageDrawPiece)
+StagePieceY3CD = $9483 ; the display piece's Y by piece (StageDrawPiece)
 StageDrawPiece3CD:
-    lda a:$9463,x
+    lda a:StagePieceObjects3CD,x
     tay
     jsr VecClearObjectInY
-    lda a:$946B,x
+    lda a:StagePieceSprites3CD,x
     sta a:OBJ_SPRITE_SET+72,y
-    lda a:$9473,x
+    lda a:StagePieceSets3CD,x
     sta a:OBJ_SPRITE_SET,y
-    lda a:$947B,x
+    lda a:StagePieceX3CD,x
     sta a:OBJ_X_HI+8,y
-    lda a:$9483,x
+    lda a:StagePieceY3CD,x
     sta a:OBJ_X_FRAC+48,y
     rts
 
@@ -4682,12 +4736,12 @@ StageHitTestObject3CD:
     stz a:OBJ_HIT_STATUS+80,x
     lda a:OBJ_EVENT_ID+56,x
     bne StageHitTestObject3CD_at0
-    jmp $95FB
+    jmp StageSubStepNone152DAt95FB
 StageHitTestObject3CD_at0:
     lda a:OBJ_WORK_I+72,x
     ora a:OBJ_WORK_K+40,x
     bne StageHitTestObject3CD_at1
-    jmp $95FB
+    jmp StageSubStepNone152DAt95FB
 StageHitTestObject3CD_at1:
     lda a:OBJ_WORK_I,x
     sta z:zTemp01
@@ -4708,7 +4762,7 @@ StageHitTestObject3CD_at3:
     sta a:StreamStepHi
     lda a:OBJ_SPRITE_ATTR+24,x
     adc z:zTemp00
-    bne $95FB
+    bne StageSubStepNone152DAt95FB
     stz z:zTemp00
     lda a:OBJ_WORK_J+56,x
     bpl StageHitTestObject3CD_at4
@@ -4719,7 +4773,7 @@ StageHitTestObject3CD_at4:
     sta a:StreamStepHi+1
     lda a:OBJ_X_LO+64,x
     adc z:zTemp00
-    bne $95FB
+    bne StageSubStepNone152DAt95FB
     lda a:OBJ_EVENT_ID+56,x
     bpl StageHitTestObject3CD_at5
     cly
@@ -4775,6 +4829,7 @@ StageHitTestObject3CD_at9:
 ; HOW: Stores; a table read into zTemp00-01 and a jump through it.
 ; WAITS: no.
 ; Entry: X the object, Y the slot. Exit: kind 0: A 0, N and Z from it. Else: as the handler leaves them.
+StageHitHandlers3CD = $961A ; the hit kinds' handlers from kind 1, a word each (StageHitHandler)
 StageHitHandler3CD:
     txa
     sta a:OBJ_WORK_G+32,y
@@ -4784,9 +4839,9 @@ StageHitHandler3CD:
     dec a
     asl a
     tay
-    lda a:$961A,y
+    lda a:StageHitHandlers3CD,y
     sta z:zTemp00
-    lda a:$961B,y
+    lda a:StageHitHandlers3CD+1,y
     sta z:zTemp01
     ldy z:zHitSlot
     jmp (ZeroPage)
@@ -4816,7 +4871,7 @@ HitKindFacing3CD:
     sta a:OBJ_WORK_H+16,y
 HitKindFacing3CD_at0:
     cmp #$02
-    beq $9680
+    beq HitKindState3CD_rts
 
 ; @routine 03CF:662 HitKindReport3CD
 ; @run 6B:9662
@@ -4888,12 +4943,14 @@ HitKindSide3CD:
 ; ProbeTile3CD.
 ; WAITS: no.
 ; Entry: A the list, X the object. Exit: A 4, Z set, C set; Y past the last point; X kept as ProbeTile3CD keeps it.
+StageProbePointLists3CD = $D756 ; at $D756 under MPR6: the object's probe points' X and Y offsets by list, a pointer
+; each (StageProbePoints)
 StageProbePoints3CD:
     asl a
     tay
-    lda a:$D756,y
+    lda a:StageProbePointLists3CD,y
     sta z:zTemp0C
-    lda a:$D757,y
+    lda a:StageProbePointLists3CD+1,y
     sta z:zTemp0D
     cly
     sty z:zTemp0A
@@ -4955,9 +5012,9 @@ StageProbeAgain3CD:
     pla
     asl a
     tay
-    lda a:$D756,y
+    lda a:StageProbePointLists3CD,y
     sta z:zTemp0C
-    lda a:$D757,y
+    lda a:StageProbePointLists3CD+1,y
     sta z:zTemp0D
     cly
     sty z:zTemp0A
@@ -5134,9 +5191,10 @@ ProbeTile3CD_at0:
 ; HOW: A table read and an add.
 ; WAITS: no.
 ; Entry: zTemp00 the column, zTemp02 the row. Exit: A $81, N set; Y the column; C and V from the add.
+TileAttr80Moves3CD = $989C ; attribute $80's move of the row in the tile by column (TileSlopeA)
 TileSlopeA3CD:
     ldy z:zTemp00
-    lda a:$989C,y
+    lda a:TileAttr80Moves3CD,y
     clc
     adc z:zTemp02
     sta z:zTemp02
@@ -5158,6 +5216,7 @@ TileSlopeA3CD:
 ; HOW: Shifts, an add and a table read.
 ; WAITS: no.
 ; Entry: zTemp00 the column, zTemp02 the row. Exit: A $81, N set; Y the index; C and V from the add.
+TileAttr81Rows3CD = $98A4 ; attribute $81's row in the tile, 8 by 8 (TileSlopeB)
 TileSlopeB3CD:
     lda z:zTemp02
     asl a
@@ -5166,7 +5225,7 @@ TileSlopeB3CD:
     clc
     adc z:zTemp00
     tay
-    lda a:$98A4,y
+    lda a:TileAttr81Rows3CD,y
     sta z:zTemp02
     lda #$81
     rts
@@ -5186,6 +5245,7 @@ TileSlopeB3CD:
 ; HOW: Shifts, an add and a table read.
 ; WAITS: no.
 ; Entry: zTemp00 the column, zTemp02 the row. Exit: as TileSlopeB3CD.
+TileAttr82Rows3CD = $98E4 ; attribute $82's row in the tile, 8 by 8 (TileSlopeC)
 TileSlopeC3CD:
     lda z:zTemp02
     asl a
@@ -5194,7 +5254,7 @@ TileSlopeC3CD:
     clc
     adc z:zTemp00
     tay
-    lda a:$98E4,y
+    lda a:TileAttr82Rows3CD,y
     sta z:zTemp02
     lda #$81
     rts
@@ -5214,11 +5274,12 @@ TileSlopeC3CD:
 ; HOW: A subtract, a table read and an add.
 ; WAITS: no.
 ; Entry: A the attribute, zTemp02 the row. Exit: A $81, N set; Y the index; C and V from the add.
+TileStepMoves3CD = $988C ; the row's move by the attribute less $83, attributes $87 to $8A (TileStepRow)
 TileStepRow3CD:
     sec
     sbc #$83
     tay
-    lda a:$988C,y
+    lda a:TileStepMoves3CD,y
     clc
     adc z:zTemp02
     sta z:zTemp02
@@ -5241,6 +5302,8 @@ TileStepRow3CD:
 ; HOW: A subtract and a shift; BBS2 of zTemp00; a table read and an add.
 ; WAITS: no.
 ; Entry: A the attribute, zTemp00 the column, zTemp02 the row. Exit: as TileStepRow3CD.
+TileStepPairMoves3CD = $9894 ; the row's move for attributes $8C to $8F, a pair each by the attribute less $8C
+; (TileStepPair)
 TileStepPair3CD:
     sec
     sbc #$8C
@@ -5249,7 +5312,7 @@ TileStepPair3CD:
     bbs2 zTemp00,TileStepPair3CD_at0
     iny
 TileStepPair3CD_at0:
-    lda a:$9894,y
+    lda a:TileStepPairMoves3CD,y
     clc
     adc z:zTemp02
     sta z:zTemp02
@@ -5291,9 +5354,10 @@ TileRowDown3CD:
 ; HOW: A table read and an add.
 ; WAITS: no.
 ; Entry: zTemp00 the column, zTemp02 the row. Exit: as TileSlopeA3CD.
+TileAttr83Moves3CD = $9924 ; attribute $83's move of the row in the tile by column (TileSlopeD)
 TileSlopeD3CD:
     ldy z:zTemp00
-    lda a:$9924,y
+    lda a:TileAttr83Moves3CD,y
     clc
     adc z:zTemp02
     sta z:zTemp02
@@ -5315,6 +5379,7 @@ TileSlopeD3CD:
 ; HOW: Shifts, an add and a table read.
 ; WAITS: no.
 ; Entry: zTemp00 the column, zTemp02 the row. Exit: as TileSlopeB3CD.
+TileAttr84Rows3CD = $992C ; attribute $84's row in the tile, 8 by 8 (TileSlopeE)
 TileSlopeE3CD:
     lda z:zTemp02
 TileSlopeE3CD_at0:
@@ -5324,7 +5389,7 @@ TileSlopeE3CD_at0:
     clc
     adc z:zTemp00
     tay
-    lda a:$992C,y
+    lda a:TileAttr84Rows3CD,y
     sta z:zTemp02
     lda #$81
     rts
@@ -5374,13 +5439,14 @@ TileSlopeF3CD:
 ; HOW: The step doubled indexes the table; its word goes through zTemp00-01 and is jumped through.
 ; WAITS: no.
 ; Entry: X the object. Exit: as the step leaves them.
+GateSteps3CD = $99BE ; the gate's step handlers by its state, a word each (GateObjectStep)
 GateObjectStep3CD:
     lda a:OBJ_SUBSTATE+24,x
     asl a
     tay
-    lda a:$99BE,y
+    lda a:GateSteps3CD,y
     sta z:zTemp00
-    lda a:$99BF,y
+    lda a:GateSteps3CD+1,y
     sta z:zTemp01
     jmp (ZeroPage)
 
@@ -5401,12 +5467,13 @@ GateObjectStep3CD:
 ; HOW: $40D2; a table read.
 ; WAITS: no.
 ; Entry: X the object. Exit: A the sprite, N and Z from it, Y the bit.
+GateSprites3CD = $99DC ; the gate's sprite by bit 0 of its packed byte (GateStart, GateOpen, GateClose)
 GateStart3CD:
     jsr VecLoadObjectRecord
     lda a:OBJ_WORK_A+64,x
     and #$01
     tay
-    lda a:$99DC,y
+    lda a:GateSprites3CD,y
     sta a:OBJ_SPRITE_SET+72,x
 
 ; @routine 03D0:1E0 GateWaitPlayer3CD
@@ -5514,6 +5581,7 @@ GateWaitStep3CD:
 ; HOW: A countdown at $32C8; a compare; gate_frame; the sound hook by a jump.
 ; WAITS: no.
 ; Entry: X the object. Exit: as the last instruction, the sound hook or the kernel left them; X kept.
+GateListAdds3CD = $99DE ; the list added to the gate's frame by bit 0 of its packed byte (GateOpen, GateClose)
 GateOpen3CD:
     dec a:OBJ_HEALTH+32,x
     bne GateOpen3CD_at0
@@ -5533,12 +5601,12 @@ GateOpen3CD_at1:
     lda a:OBJ_WORK_A+64,x
     and #$01
     tay
-    lda a:$99DC,y
+    lda a:GateSprites3CD,y
     clc
     adc a:OBJ_WORK_B+16,x
     sta a:OBJ_SPRITE_SET+72,x
     clc
-    adc a:$99DE,y
+    adc a:GateListAdds3CD,y
     phx
     ldx #$05
     jsr VecStartListChannelKind2
@@ -5610,12 +5678,12 @@ GateClose3CD_at1:
     lda a:OBJ_WORK_A+64,x
     and #$01
     tay
-    lda a:$99DC,y
+    lda a:GateSprites3CD,y
     clc
     adc a:OBJ_WORK_B+16,x
     sta a:OBJ_SPRITE_SET+72,x
     clc
-    adc a:$99DE,y
+    adc a:GateListAdds3CD,y
     phx
     ldx #$05
     jsr VecStartListChannelKind2
@@ -5736,6 +5804,7 @@ HitKindSpawn3CD_at0:
 HitKindState3CD:
     lda a:OBJ_WORK_F+48,y
     sta a:OBJ_HIT_STATUS+80,x
+HitKindState3CD_rts:
     rts
 
 

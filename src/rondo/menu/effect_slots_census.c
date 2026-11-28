@@ -477,7 +477,7 @@ static Exit run_effect_colour(const EffectLayout *layout, uint8_t slot)
     uint8_t list, a, y, value;
     bool carry;
 
-    list = RD8(SLOTS->script[slot]);
+    list = slot_read(shape_of(layout), COLUMN_SCRIPT, slot);
     carry = (list & 0x40) != 0;
     a = (uint8_t)(list << 2);
     if ((list & 0x80) == 0) {

@@ -336,6 +336,7 @@ class Map:
         self.busy = set()
         self.limits = {}            # disc offset of a table read with an unknown index -> bytes it may span
         self.tables = {}            # disc offset of such a table -> the offsets of the words taken from it
+        self.readers = collections.defaultdict(set)   # disc offset of such a table -> the entry keys that read it
 
     def badkey(self, key):
         self.badkeys.add(key)
@@ -614,6 +615,8 @@ class Map:
         d0, _ = self.place(addr, mpr)
         lim = self.limits.get(d0) if one is None else None
         taken = self.tables.setdefault(d0, {}) if one is None and d0 is not None else {}
+        if one is None and d0 is not None and self.curkey is not None:
+            self.readers[d0].add(self.curkey)
         for k in range(first, first + 2 * TABLE_MAX, 2):
             if any(addr < t <= addr + k + 1 for t in out):
                 break                               # the table has reached one of its own targets: that is code
@@ -643,15 +646,23 @@ class Map:
     def table_limits(self):
         """After a pass: where each table read with an unknown index must end. A word whose bytes hold the start of
         an instruction in the body of one of the table's own earlier targets (the instructions that target's entry
-        reaches by branching, as MariaItem5Start's branch back to $C8ED reaches the bytes after MariaItem5States)
-        is code, not a word of the table: the table ends before it. Code reached from elsewhere does not end a
-        table: in a memory it does not run in, it can be the table's own bytes."""
+        reaches by branching, as MariaItem5Start's branch back to $C8ED reaches the bytes after MariaItem5States),
+        or in the body of the routine that reads the table or of a routine it calls other than through the table
+        (CheckedJump101D3EB calls ToState4WhenPlayerClose101D, which starts right after its table at $C403), is
+        code, not a word of the table: the table ends before it. Code reached from elsewhere does not end a table:
+        in a memory it does not run in, it can be the table's own bytes."""
         starts_of = collections.defaultdict(set)    # (disc offset, run) of an entry -> its bodies' instruction starts
         for (d, pc, _), body in self.bodies.items():
             starts_of[(d, pc)].update(dd for dd, _ in body)
         out = {}
         for d0, ks in self.tables.items():
+            words_ = {(self.place(w, list(mpr))[0], w) for w, mpr in ks.values()}
             code = set()
+            for r in self.readers.get(d0, ()):
+                code |= starts_of.get((r[0], r[1]), set())
+                for c in self.graph.get(r, ()):
+                    if (c[0], c[1]) not in words_:
+                        code |= starts_of.get((c[0], c[1]), set())
             for k in sorted(ks):
                 if k and (d0 + k in code or d0 + k + 1 in code):
                     out[d0] = k

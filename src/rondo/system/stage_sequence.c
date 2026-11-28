@@ -8,9 +8,10 @@
 enum {
     SEQUENCE_LAST = 0x1A, SEQUENCE_ENDING = 0x11, PAUSED_BIT1 = 0x02, PAUSED_BIT0 = 0x01,
     FIRST_SLOT = 2, SECOND_SLOT = 0x0B, LIST_CHANNEL = 2, LIST_BASE = 0x64, FRAME_SLOT = 0x57,
-    FIRST_SCRIPTS = 0x8F64, SECOND_SCRIPTS = 0x8F71, FRAMES = 0x8F7E, LISTS = 0x8F8B,
-    FIRST_RETURN = 0x8F1A, SECOND_RETURN = 0x8F24, CLEAR_RETURN = 0x8F58, STOCK_RETURN = 0x8F61,
-    ROW_ENTRIES = 5
+    /* from the routine's first byte ($8EED in the loaded overlays) */
+    FIRST_SCRIPTS = 0x77, SECOND_SCRIPTS = 0x84, FRAMES = 0x91, LISTS = 0x9E,
+    FIRST_RETURN = 0x2D, SECOND_RETURN = 0x37, CLEAR_RETURN = 0x6B, STOCK_RETURN = 0x74,
+    LOADED_AT = 0x8EED, ROW_ENTRIES = 5
 };
 
 /* The registers and flags a stage routine's exit sets; what its set mask does not name stays as it was. */
@@ -124,7 +125,7 @@ static StageExit sequence_wraps(void)
 }
 
 /* An odd step: at the ending step with the flag clear, starts the blends over; otherwise nothing. */
-static StageExit sequence_odd_step(uint8_t step, uint8_t x, uint8_t y)
+static StageExit sequence_odd_step(uint8_t step, uint8_t x, uint8_t y, const SequenceBuild *build)
 {
     StageExit end = { step, 0, 0, step >= SEQUENCE_ENDING, false, (uint8_t)(step - SEQUENCE_ENDING), EXIT_C };
     uint8_t flag;
@@ -136,20 +137,20 @@ static StageExit sequence_odd_step(uint8_t step, uint8_t x, uint8_t y)
     flag = RD8(STAGEVARS->state_35be[1]);
     if (flag == 0) {
         WR8(STAGEVARS->blend_on[1], 1);
-        jsr_push(CLEAR_RETURN);
+        jsr_push((uint16_t)(build->at + CLEAR_RETURN));
         ClearStageStateBytes();
         jsr_pop();
-        return exit_of_step(blend_score_rows_loaded(x));
+        return exit_of_step(build->score_rows(x));
     }
     WR8(STAGEVARS->blend_on[1], 0);
-    jsr_push(STOCK_RETURN);
-    stock = blend_stock_step_loaded(x, y);
+    jsr_push((uint16_t)(build->at + STOCK_RETURN));
+    stock = build->stock_step(x, y);
     jsr_pop();
-    return exit_of_step(blend_score_add_step_loaded(x, stock.y_set ? ROW_ENTRIES : y));
+    return exit_of_step(build->add_step(x, stock.y_set ? ROW_ENTRIES : y));
 }
 
 /* An even step: starts the step's two scripts, sets the sprite frame, and starts the step's list if it has one. */
-static StageExit sequence_even_step(void)
+static StageExit sequence_even_step(const SequenceBuild *build)
 {
     StageExit end = { 0, 0, 0, false, false, 0, EXIT_X | EXIT_Y | EXIT_C };
     uint8_t index;
@@ -160,37 +161,37 @@ static StageExit sequence_even_step(void)
 
     LSR8(ZP->temp00);
     index = RD8(ZP->temp00);
-    script = rd8((uint16_t)(FIRST_SCRIPTS + index));
-    jsr_push(FIRST_RETURN);
+    script = rd8((uint16_t)(build->at + FIRST_SCRIPTS + index));
+    jsr_push((uint16_t)(build->at + FIRST_RETURN));
     StartScriptSlotKind4(script, FIRST_SLOT);
     jsr_pop();
     index = RD8(ZP->temp00);
-    script = rd8((uint16_t)(SECOND_SCRIPTS + index));
-    jsr_push(SECOND_RETURN);
+    script = rd8((uint16_t)(build->at + SECOND_SCRIPTS + index));
+    jsr_push((uint16_t)(build->at + SECOND_RETURN));
     end.y = StartScriptSlotKind4(script, SECOND_SLOT);
     jsr_pop();
     index = RD8(ZP->temp00);
-    frame = rd8((uint16_t)(FRAMES + index));
+    frame = rd8((uint16_t)(build->at + FRAMES + index));
     WR8(OBJ->frame[FRAME_SLOT], frame);
     index = RD8(ZP->temp00);
-    list = rd8((uint16_t)(LISTS + index));
+    list = rd8((uint16_t)(build->at + LISTS + index));
     end.x = index;
     end.a = list;
     end.nz = list;
     if (list == 0) {
         return end;
     }
-    end.x = LIST_CHANNEL;
+    end.x = build->list_channel;
     if ((list & 0x80) != 0) {
         sum = add_bytes(LIST_BASE, RD8(STAGEVARS->state_35be[1]), false);
-        end.a = StartListChannelKind2(sum.value, LIST_CHANNEL);
+        end.a = StartListChannelKind2(sum.value, build->list_channel);
         end.nz = end.a;
         end.c = sum.carry;
         end.v = sum.overflow;
         end.set |= EXIT_V;
         return end;
     }
-    end.a = StartListChannelKind2(list, LIST_CHANNEL);
+    end.a = StartListChannelKind2(list, build->list_channel);
     end.nz = end.a;
     return end;
 }
@@ -211,6 +212,17 @@ static StageExit sequence_even_step(void)
  */
 StageExit StepStageSequence(uint8_t x, uint8_t y)
 {
+    static const SequenceBuild loaded = {
+        LOADED_AT, LIST_CHANNEL, blend_score_rows_loaded, blend_stock_step_loaded, blend_score_add_step_loaded
+    };
+
+    return StepStageSequenceAt(x, y, &loaded);
+}
+
+/* StepStageSequence's body for a build: the builds of the stage programs that hold it elsewhere, with list channel 4
+ * and their own blends (stage_programs_census.c), run it with theirs. */
+StageExit StepStageSequenceAt(uint8_t x, uint8_t y, const SequenceBuild *build)
+{
     uint8_t count = RD8(STAGEVARS->state_350e[1]);
 
     WR8(ZP->temp00, count);
@@ -219,9 +231,9 @@ StageExit StepStageSequence(uint8_t x, uint8_t y)
     }
     INC8(STAGEVARS->state_350e[1]);
     if ((RD8(ZP->temp00) & 0x01) != 0) {
-        return sequence_odd_step(RD8(ZP->temp00), x, y);
+        return sequence_odd_step(RD8(ZP->temp00), x, y, build);
     }
-    return sequence_even_step();
+    return sequence_even_step(build);
 }
 
 void abi_StepStageSequence(void)

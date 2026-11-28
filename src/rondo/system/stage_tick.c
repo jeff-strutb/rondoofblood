@@ -13,9 +13,10 @@ enum {
     SEQUENCE_RETURN = 0x8B84, STOCK_RETURN = 0x8B89, ADD_RETURN = 0x8B8C, SCORE_RETURN = 0x8B8F, WAVE_RETURN = 0x8B92,
     BAR_DOWN_RETURN = 0x8BC1, AND_RETURN = 0x8BC8, BAR_UP_RETURN = 0x8BDD, OR_RETURN = 0x8BE4, SOUND_UP_RETURN = 0x8BD7,
     SOUND_DOWN_RETURN = 0x8BF2, MAP_RETURN = 0x8BF5, BLEND_RETURN_1 = 0x8C07, BLEND_RETURN_2 = 0x8C12, BAR_RETURN = 0x8C6B,
-    WAVE_SCRIPTS = 0x8C3B, FRAME_TABLE = 0x8C19, TAIL_RUN = 0x8C74, SCRIPT_SLOT = 1, BAR_FULL = 0x5E, BAR_BASE_HI = 0x65,
-    SOUND_HOOK_RUN = 0x401B
+    WAVE_SCRIPTS = 0x8C3B, FRAME_TABLE = 0x8C19, TAIL_RUN = 0x8C74, SCRIPT_SLOT = 1, BAR_FULL = 0x5E, BAR_BASE_HI = 0x65
 };
+
+void abi_VecSoundCommand(void);   /* system/vectors.c: the kernel's $401B, a jump to SoundCommand */
 
 /* The sound command the frame sends: A the command (N and Z from its load), X and Y as the code holds them, C and V as the
  * last instructions to set them left them; what Y is after it. */
@@ -27,12 +28,13 @@ static uint8_t sound_command_shim(uint8_t command, uint8_t x, uint8_t y, bool c,
     abi_nz(command);
     abi_flag(P_C, c);
     abi_flag(P_V, v);
-    call_original(SOUND_HOOK_RUN);
+    abi_VecSoundCommand();
     return cpu.y;
 }
 
-/* The jump into the code that follows the frame's end, which has no C: it gets the registers and flags and returns for this routine. */
-static StageExit original_tail_shim(StageExit end, uint16_t tail_run)
+/* The frame's tail: a JMP to the gauge's frame (RunStageGaugeFromFrameB in the loaded overlays), with the registers
+ * and flags the frame leaves; what it sets is on cpu after it. */
+static StageExit frame_tail_shim(StageExit end, StageExit (*tail)(void))
 {
     StageExit done = { 0, 0, 0, false, false, 0, EXIT_CPU };
 
@@ -42,7 +44,7 @@ static StageExit original_tail_shim(StageExit end, uint16_t tail_run)
     abi_nz(end.nz);
     abi_flag(P_C, end.c);
     abi_flag(P_V, end.v);
-    call_original(tail_run);
+    stage_exit_shim(tail());
     return done;
 }
 
@@ -209,7 +211,7 @@ static void apply_step(BlendStepEnd step, uint8_t *y)
  * One tick of the stage: the sequence or the blends, the wave script, the frames, the health bar, the banks and the shown bytes.
  * v is the overflow the routine was entered with; the sound command is called with the carry and overflow the code holds there.
  */
-StageExit StepStageFrameBody(uint8_t x, uint8_t y, bool v, SetBarAddress set_bar, const StepFrameLayout *layout)
+StageExit StepStageFrameBody(uint8_t x, uint8_t y, bool v, const StepFrameLayout *layout, const StepFrameCalls *calls)
 {
     StageExit end = { 0, 0, 0, false, false, 0, 0 };
     StageExit other;
@@ -244,7 +246,7 @@ StageExit StepStageFrameBody(uint8_t x, uint8_t y, bool v, SetBarAddress set_bar
     }
     if (sequence) {
         jsr_push(layout->sequence_return);
-        other = StepStageSequence(x, y);
+        other = calls->sequence(x, y);
         jsr_pop();
         apply_exit(other, &x, &y);
         if ((other.set & EXIT_V) != 0) {
@@ -252,21 +254,21 @@ StageExit StepStageFrameBody(uint8_t x, uint8_t y, bool v, SetBarAddress set_bar
         }
     } else {
         jsr_push(layout->stock_return);
-        step = blend_stock_step_loaded(x, y);
+        step = calls->stock(x, y);
         jsr_pop();
         apply_step(step, &y);
         jsr_push(layout->add_return);
-        step = blend_score_add_step_loaded(x, y);
+        step = calls->add(x, y);
         jsr_pop();
         apply_step(step, &y);
         jsr_push(layout->score_return);
-        step = blend_score_rows_loaded(x);
+        step = calls->score(x);
         jsr_pop();
         apply_step(step, &y);
         v = step.v;
     }
     jsr_push(layout->wave_return);
-    other = StageScriptByWave();
+    other = calls->wave();
     jsr_pop();
     apply_exit(other, &x, &y);
     WR8(OBJ->y_lo[FRAME_SLOT], Y_LO_DEFAULT);
@@ -291,14 +293,14 @@ StageExit StepStageFrameBody(uint8_t x, uint8_t y, bool v, SetBarAddress set_bar
         RMW8(ZP->field8e, flags, flags | FLAG_HEALTH_SHOWN);
     } else if (health < shown) {
         jsr_push(layout->bar_down_return);
-        bar = set_health_bar_address(set_bar);
+        bar = calls->bar();
         jsr_pop();
         carry = bar.c;
         v = bar.v;
         x = 0xFF;
         y = 0xF0;
         jsr_push(layout->and_return);
-        and_vram_data_loaded(x, y);
+        calls->clear_bits(x, y);
         jsr_pop();
         DEC8(ZP->field99);
     } else {
@@ -311,12 +313,12 @@ StageExit StepStageFrameBody(uint8_t x, uint8_t y, bool v, SetBarAddress set_bar
         }
         INC8(ZP->field99);
         jsr_push(layout->bar_up_return);
-        (void)set_health_bar_address(set_bar);
+        (void)calls->bar();
         jsr_pop();
         x = 0;
         y = 0x0F;
         jsr_push(layout->or_return);
-        or_vram_data_loaded(x, y);
+        calls->set_bits(x, y);
         jsr_pop();
     }
     if (check_sound && (RD8(ZP->field8e) & FLAG_SOUND_DONE) != 0) {
@@ -326,7 +328,7 @@ StageExit StepStageFrameBody(uint8_t x, uint8_t y, bool v, SetBarAddress set_bar
         jsr_pop();
     }
     jsr_push(layout->map_return);
-    map = map_stage_banks_loaded();
+    map = calls->map();
     jsr_pop();
     WR8(STAGEVARS->blend_on[0], 0);
     a = RD8(ZP->field94);
@@ -341,12 +343,12 @@ StageExit StepStageFrameBody(uint8_t x, uint8_t y, bool v, SetBarAddress set_bar
     if (a != shown) {
         WR8(ZP->field95, a);
         jsr_push(layout->blend_return_1);
-        blend = BlendStageTileRows(8, (uint8_t)(a & 0x0F), y);
+        blend = calls->tile_rows(8, (uint8_t)(a & 0x0F), y);
         jsr_pop();
         a = RD8(ZP->field94);
         a = (uint8_t)(a >> 4);
         jsr_push(layout->blend_return_2);
-        blend = BlendStageTileRows(9, a, ROW_ENTRIES);
+        blend = calls->tile_rows(9, a, ROW_ENTRIES);
         jsr_pop();
         end.a = blend.a;
         end.x = blend.x;
@@ -354,7 +356,7 @@ StageExit StepStageFrameBody(uint8_t x, uint8_t y, bool v, SetBarAddress set_bar
         end.v = blend.v;
     }
     if ((RD8(ZP->field8e) & FLAG_TAIL) != 0) {
-        return original_tail_shim(end, layout->tail_run);
+        return frame_tail_shim(end, calls->tail);
     }
     return end;
 }
@@ -365,10 +367,26 @@ static const StepFrameLayout step_frame_layout_024e = {
     SOUND_UP_RETURN, SOUND_DOWN_RETURN, MAP_RETURN, BLEND_RETURN_1, BLEND_RETURN_2, FRAME_TABLE, TAIL_RUN, SOUND_HEALTH_UP, SOUND_HEALTH_DOWN
 };
 
-static StageExit step_stage_frame(uint8_t x, uint8_t y, bool v, SetBarAddress set_bar)
+/* The loaded overlays' tail: the JMP to $8C74 goes to the routine loaded there (RunStageGaugeFromFrameB in 024E). */
+static StageExit loaded_gauge_tail(void)
 {
-    return StepStageFrameBody(x, y, v, set_bar, &step_frame_layout_024e);
+    StageExit done = { 0, 0, 0, false, false, 0, EXIT_CPU };
+
+    run_routine(TAIL_RUN);
+    return done;
 }
+
+/* The loaded overlays' calls: the blends, VRAM masks and bank mapping go to the copy loaded there (stage_copies.c). */
+static const StepFrameCalls step_frame_calls_024e = {
+    StepStageSequence, blend_stock_step_loaded, blend_score_add_step_loaded, blend_score_rows_loaded, StageScriptByWave,
+    SetHealthBarAddress, and_vram_data_loaded, or_vram_data_loaded, map_stage_banks_loaded, BlendStageTileRows,
+    loaded_gauge_tail
+};
+static const StepFrameCalls step_frame_calls_05be = {
+    StepStageSequence, blend_stock_step_loaded, blend_score_add_step_loaded, blend_score_rows_loaded, StageScriptByWave,
+    SetHealthBarAddressLong, and_vram_data_loaded, or_vram_data_loaded, map_stage_banks_loaded, BlendStageTileRows,
+    loaded_gauge_tail
+};
 
 /*
  * @routine 024E:36D StepStageFrame
@@ -381,7 +399,7 @@ static StageExit step_stage_frame(uint8_t x, uint8_t y, bool v, SetBarAddress se
  * HOW: The frame object is slot 87 of the frame column. The sequence runs when paused bit 1 is
  * set or the count in StageVar3617 runs out; the health bar by SetHealthBarAddress with
  * AndVramData or OrVramData; zField94 against zField95 by BlendStageTileRows at steps 8 and 9.
- * With zField8E bit 2 set the code runs on into the next piece of the overlay, which has no C.
+ * With zField8E bit 2 set the code jumps on to $8C74, the gauge's frame (RunStageGaugeFromFrameB in 024E).
  * Eleven stage overlays hold this code, the ones whose VRAM routines are at $9392 and $93A1.
  * WAITS: no.
  * Entry: X and Y as the blends take them; V as the caller left it, which the health sounds can be
@@ -389,7 +407,7 @@ static StageExit step_stage_frame(uint8_t x, uint8_t y, bool v, SetBarAddress se
  */
 StageExit StepStageFrame(uint8_t x, uint8_t y, bool v)
 {
-    return step_stage_frame(x, y, v, SetVramAddresses);
+    return StepStageFrameBody(x, y, v, &step_frame_layout_024e, &step_frame_calls_024e);
 }
 
 void abi_StepStageFrame(void)
@@ -411,7 +429,7 @@ void abi_StepStageFrame(void)
  */
 StageExit StepStageFrameLong(uint8_t x, uint8_t y, bool v)
 {
-    return step_stage_frame(x, y, v, SetVramAddressesLong);
+    return StepStageFrameBody(x, y, v, &step_frame_layout_024e, &step_frame_calls_05be);
 }
 
 void abi_StepStageFrameLong(void)

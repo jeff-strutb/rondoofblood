@@ -527,4 +527,25 @@ void abi_StageClearedWalkOn026D(void);
 StageRegs StageClearedWalkOff026D(StageRegs r);
 void abi_StageClearedWalkOff026D(void);
 
+/* The census programs' number blends as the frame step and the opening sequence take them (BlendStepEnd). */
+BlendStepEnd blend_stock_step_026f(uint8_t x, uint8_t y);
+BlendStepEnd blend_score_add_step_026f(uint8_t x, uint8_t y);
+BlendStepEnd blend_stock_step_031f(uint8_t x, uint8_t y);
+BlendStepEnd blend_score_add_step_031f(uint8_t x, uint8_t y);
+
+StageExit StepStageSequence026E(uint8_t x, uint8_t y);
+void abi_StepStageSequence026E(void);
+
+StageExit StepStageSequence031E(uint8_t x, uint8_t y);
+void abi_StepStageSequence031E(void);
+
+void abi_RunStageGaugeB026E(void);
+void abi_RunStageGaugeB031E(void);
+
+StageExit RunStageGaugeFromFrameB026E(void);
+void abi_RunStageGaugeFromFrameB026E(void);
+
+StageExit RunStageGaugeFromFrameB031E(void);
+void abi_RunStageGaugeFromFrameB031E(void);
+
 #endif

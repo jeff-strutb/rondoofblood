@@ -321,12 +321,6 @@ StepStageFrame026E_off:
 ; Entry: X and Y as the blends take them; V as the caller left it. Exit: as the last step left it.
 StepStageFrameTablesCensus = $8BCF ; slot $56's sprite frame by zField93; at $8BCF in each stage program
 ; of this file (as StepStageFrameTables)
-RunStageGaugeFromFrameBAt8C2A = $8C2A ; RunStageGaugeFromFrameB's bytes (024E:474) at this address
-StageSequenceStep8EAF = $8EAF ; the opening-sequence step of the stage programs that keep it here (called where
-; the loaded StepStageFrame calls StepStageSequence): a near copy of StepStageSequence (024E:6ED) with list channel 4
-; for 2, its own tables and calls; not filed yet
-StageSequenceStep8EA3 = $8EA3 ; the same step where the 031D, 043D and 10DD programs keep it (a near copy as
-; StageSequenceStep8EAF)
 StepStageFrame026E:
     lda a:OBJ_FRAME+87
     beq StepStageFrame026E_off
@@ -337,7 +331,7 @@ StepStageFrame026E:
     bne StepStageFrame026E_at1
     smb1 z:zPaused
 StepStageFrame026E_at0:
-    jsr StageSequenceStep8EAF
+    jsr StepStageSequence026E
     bra StepStageFrame026E_at2
 StepStageFrame026E_at1:
     jsr BlendStageStockRows026F
@@ -414,7 +408,7 @@ StepStageFrame026E_at9:
     bbs2 zField8E,StepStageFrame026E_at10
     rts
 StepStageFrame026E_at10:
-    jmp RunStageGaugeFromFrameBAt8C2A
+    jmp RunStageGaugeFromFrameB026E
 
 ; @routine 031E:0A2 InitStage031E
 ; @run 6B:88A2
@@ -743,7 +737,7 @@ StepStageFrame031E:
     bne StepStageFrame031E_at1
     smb1 z:zPaused
 StepStageFrame031E_at0:
-    jsr StageSequenceStep8EA3
+    jsr StepStageSequence031E
     bra StepStageFrame031E_at2
 StepStageFrame031E_at1:
     jsr BlendStageStockRows031F
@@ -820,7 +814,7 @@ StepStageFrame031E_at9:
     bbs2 zField8E,StepStageFrame031E_at10
     rts
 StepStageFrame031E_at10:
-    jmp RunStageGaugeFromFrameBAt8C2A
+    jmp RunStageGaugeFromFrameB031E
 
 ; @routine 043E:0A2 InitStage043E
 ; @run 6B:88A2
@@ -1149,7 +1143,7 @@ StepStageFrame043E:
     bne StepStageFrame043E_at1
     smb1 z:zPaused
 StepStageFrame043E_at0:
-    jsr StageSequenceStep8EA3
+    jsr StepStageSequence031E
     bra StepStageFrame043E_at2
 StepStageFrame043E_at1:
     jsr BlendStageStockRows031F
@@ -1226,7 +1220,7 @@ StepStageFrame043E_at9:
     bbs2 zField8E,StepStageFrame043E_at10
     rts
 StepStageFrame043E_at10:
-    jmp RunStageGaugeFromFrameBAt8C2A
+    jmp RunStageGaugeFromFrameB031E
 
 ; @routine 064E:0A2 InitStage064E
 ; @run 6B:88A2
@@ -1555,7 +1549,7 @@ StepStageFrame064E:
     bne StepStageFrame064E_at1
     smb1 z:zPaused
 StepStageFrame064E_at0:
-    jsr StageSequenceStep8EAF
+    jsr StepStageSequence026E
     bra StepStageFrame064E_at2
 StepStageFrame064E_at1:
     jsr BlendStageStockRows026F
@@ -1632,7 +1626,7 @@ StepStageFrame064E_at9:
     bbs2 zField8E,StepStageFrame064E_at10
     rts
 StepStageFrame064E_at10:
-    jmp RunStageGaugeFromFrameBAt8C2A
+    jmp RunStageGaugeFromFrameB026E
 
 ; @routine 10DE:0A2 InitStage10DE
 ; @run 6B:88A2
@@ -1961,7 +1955,7 @@ StepStageFrame10DE:
     bne StepStageFrame10DE_at1
     smb1 z:zPaused
 StepStageFrame10DE_at0:
-    jsr StageSequenceStep8EA3
+    jsr StepStageSequence031E
     bra StepStageFrame10DE_at2
 StepStageFrame10DE_at1:
     jsr BlendStageStockRows031F
@@ -2038,7 +2032,7 @@ StepStageFrame10DE_at9:
     bbs2 zField8E,StepStageFrame10DE_at10
     rts
 StepStageFrame10DE_at10:
-    jmp RunStageGaugeFromFrameBAt8C2A
+    jmp RunStageGaugeFromFrameB031E
 
 ; @routine 122E:0A2 InitStage122E
 ; @run 6B:88A2
@@ -2367,7 +2361,7 @@ StepStageFrame122E:
     bne StepStageFrame122E_at1
     smb1 z:zPaused
 StepStageFrame122E_at0:
-    jsr StageSequenceStep8EAF
+    jsr StepStageSequence026E
     bra StepStageFrame122E_at2
 StepStageFrame122E_at1:
     jsr BlendStageStockRows026F
@@ -2444,7 +2438,7 @@ StepStageFrame122E_at9:
     bbs2 zField8E,StepStageFrame122E_at10
     rts
 StepStageFrame122E_at10:
-    jmp RunStageGaugeFromFrameBAt8C2A
+    jmp RunStageGaugeFromFrameB026E
 
 ; @routine 1A2E:0A2 InitStage1A2E
 ; @run 6B:88A2
@@ -2773,7 +2767,7 @@ StepStageFrame1A2E:
     bne StepStageFrame1A2E_at1
     smb1 z:zPaused
 StepStageFrame1A2E_at0:
-    jsr StageSequenceStep8EAF
+    jsr StepStageSequence026E
     bra StepStageFrame1A2E_at2
 StepStageFrame1A2E_at1:
     jsr BlendStageStockRows026F
@@ -2850,7 +2844,7 @@ StepStageFrame1A2E_at9:
     bbs2 zField8E,StepStageFrame1A2E_at10
     rts
 StepStageFrame1A2E_at10:
-    jmp RunStageGaugeFromFrameBAt8C2A
+    jmp RunStageGaugeFromFrameB026E
 
 ; @routine 1B8E:0A2 InitStage1B8E
 ; @run 6B:88A2
@@ -3179,7 +3173,7 @@ StepStageFrame1B8E:
     bne StepStageFrame1B8E_at1
     smb1 z:zPaused
 StepStageFrame1B8E_at0:
-    jsr StageSequenceStep8EAF
+    jsr StepStageSequence026E
     bra StepStageFrame1B8E_at2
 StepStageFrame1B8E_at1:
     jsr BlendStageStockRows026F
@@ -3256,7 +3250,7 @@ StepStageFrame1B8E_at9:
     bbs2 zField8E,StepStageFrame1B8E_at10
     rts
 StepStageFrame1B8E_at10:
-    jmp RunStageGaugeFromFrameBAt8C2A
+    jmp RunStageGaugeFromFrameB026E
 
 ; @routine 1CEE:0A2 InitStage1CEE
 ; @run 6B:88A2
@@ -3585,7 +3579,7 @@ StepStageFrame1CEE:
     bne StepStageFrame1CEE_at1
     smb1 z:zPaused
 StepStageFrame1CEE_at0:
-    jsr StageSequenceStep8EAF
+    jsr StepStageSequence026E
     bra StepStageFrame1CEE_at2
 StepStageFrame1CEE_at1:
     jsr BlendStageStockRows026F
@@ -3662,4 +3656,4 @@ StepStageFrame1CEE_at9:
     bbs2 zField8E,StepStageFrame1CEE_at10
     rts
 StepStageFrame1CEE_at10:
-    jmp RunStageGaugeFromFrameBAt8C2A
+    jmp RunStageGaugeFromFrameB026E

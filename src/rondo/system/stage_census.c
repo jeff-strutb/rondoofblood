@@ -16,8 +16,21 @@
 #include "ram.h"
 #include "stage_map.h"
 #include "stage_census.h"
+#include "stage_programs_census.h"
 
 void lines_exit_shim(Sum count);   /* object/stream.c */
+
+/* What the frame step of each group of these programs calls, as its assembly does: the 026D group's (026E, 064E,
+ * 122E, 1A2E, 1B8E, 1CEE) and the 031D group's (031E, 043E, 10DE). The VRAM masks and the bank mapping at $9350,
+ * $935F, $9307 and $9631, $9640, $95E8 are AndVramData's, OrVramData's and MapStageBanks's bytes, so their C serves. */
+static const StepFrameCalls CALLS_026E = {
+    StepStageSequence026E, blend_stock_step_026f, blend_score_add_step_026f, BlendStageScoreRows026F, StageScriptByWave026E,
+    SetHealthBarAddress026E, AndVramData, OrVramData, MapStageBanks, BlendStageTileRows026E, RunStageGaugeFromFrameB026E
+};
+static const StepFrameCalls CALLS_031E = {
+    StepStageSequence031E, blend_stock_step_031f, blend_score_add_step_031f, BlendStageScoreRows031F, StageScriptByWave026E,
+    SetHealthBarAddress031E, AndVramData, OrVramData, MapStageBanks, BlendStageTileRows026E, RunStageGaugeFromFrameB031E
+};
 
 /* As the 024E wrappers' exits: the scroll step leaves Y 1, V from the first bank pair's add, and the stream walk's. */
 static void scroll_step_exit_shim(StageScrollEnd end)
@@ -212,14 +225,15 @@ void abi_SpawnStageObjectsRows01026E(void)
  * number blends, starts the wave's script, picks the frame the character shows, moves the health bar one step towards
  * the health (with a sound each way), maps the stage banks and blends the two rows of the shown byte zField94 when it
  * changed.
- * HOW: StepStageFrameBody (stage_tick.c); this copy's health sounds are $0E and $4A; the bar's VRAM address routine is
- * SetVramAddresses.
+ * HOW: StepStageFrameBody (stage_tick.c) with the 026D group's calls (CALLS_026E: StepStageSequence026E, the 026F
+ * blends, StageScriptByWave026E, SetHealthBarAddress026E, BlendStageTileRows026E, RunStageGaugeFromFrameB026E);
+ * this copy's health sounds are $0E and $4A.
  * WAITS: no.
  * Entry: X and Y as the blends take them; V as the caller left it. Exit: as the last step left it.
  */
 StageExit StepStageFrame026E(uint8_t x, uint8_t y, bool v)
 {
-    return StepStageFrameBody(x, y, v, SetVramAddresses, &FRAME_026E);
+    return StepStageFrameBody(x, y, v, &FRAME_026E, &CALLS_026E);
 }
 
 void abi_StepStageFrame026E(void)
@@ -391,14 +405,15 @@ void abi_SpawnStageObjectsRows01031E(void)
  * number blends, starts the wave's script, picks the frame the character shows, moves the health bar one step towards
  * the health (with a sound each way), maps the stage banks and blends the two rows of the shown byte zField94 when it
  * changed.
- * HOW: StepStageFrameBody (stage_tick.c); this copy's health sounds are $0E and $4A; the bar's VRAM address routine is
- * SetVramAddressesLong.
+ * HOW: StepStageFrameBody (stage_tick.c) with the 031D group's calls (CALLS_031E: StepStageSequence031E, the 031F
+ * blends, StageScriptByWave026E's bytes, SetHealthBarAddress031E, BlendStageTileRows026E's bytes,
+ * RunStageGaugeFromFrameB031E); this copy's health sounds are $0E and $4A.
  * WAITS: no.
  * Entry: X and Y as the blends take them; V as the caller left it. Exit: as the last step left it.
  */
 StageExit StepStageFrame031E(uint8_t x, uint8_t y, bool v)
 {
-    return StepStageFrameBody(x, y, v, SetVramAddressesLong, &FRAME_031E);
+    return StepStageFrameBody(x, y, v, &FRAME_031E, &CALLS_031E);
 }
 
 void abi_StepStageFrame031E(void)
@@ -570,14 +585,15 @@ void abi_SpawnStageObjectsRows01043E(void)
  * number blends, starts the wave's script, picks the frame the character shows, moves the health bar one step towards
  * the health (with a sound each way), maps the stage banks and blends the two rows of the shown byte zField94 when it
  * changed.
- * HOW: StepStageFrameBody (stage_tick.c); this copy's health sounds are $0E and $4A; the bar's VRAM address routine is
- * SetVramAddressesLong.
+ * HOW: StepStageFrameBody (stage_tick.c) with the 031D group's calls (CALLS_031E: StepStageSequence031E, the 031F
+ * blends, StageScriptByWave026E's bytes, SetHealthBarAddress031E, BlendStageTileRows026E's bytes,
+ * RunStageGaugeFromFrameB031E); this copy's health sounds are $0E and $4A.
  * WAITS: no.
  * Entry: X and Y as the blends take them; V as the caller left it. Exit: as the last step left it.
  */
 StageExit StepStageFrame043E(uint8_t x, uint8_t y, bool v)
 {
-    return StepStageFrameBody(x, y, v, SetVramAddressesLong, &FRAME_043E);
+    return StepStageFrameBody(x, y, v, &FRAME_043E, &CALLS_031E);
 }
 
 void abi_StepStageFrame043E(void)
@@ -749,14 +765,15 @@ void abi_SpawnStageObjectsRows01064E(void)
  * number blends, starts the wave's script, picks the frame the character shows, moves the health bar one step towards
  * the health (with a sound each way), maps the stage banks and blends the two rows of the shown byte zField94 when it
  * changed.
- * HOW: StepStageFrameBody (stage_tick.c); this copy's health sounds are $0E and $4A; the bar's VRAM address routine is
- * SetVramAddresses.
+ * HOW: StepStageFrameBody (stage_tick.c) with the 026D group's calls (CALLS_026E: StepStageSequence026E, the 026F
+ * blends, StageScriptByWave026E, SetHealthBarAddress026E, BlendStageTileRows026E, RunStageGaugeFromFrameB026E);
+ * this copy's health sounds are $0E and $4A.
  * WAITS: no.
  * Entry: X and Y as the blends take them; V as the caller left it. Exit: as the last step left it.
  */
 StageExit StepStageFrame064E(uint8_t x, uint8_t y, bool v)
 {
-    return StepStageFrameBody(x, y, v, SetVramAddresses, &FRAME_064E);
+    return StepStageFrameBody(x, y, v, &FRAME_064E, &CALLS_026E);
 }
 
 void abi_StepStageFrame064E(void)
@@ -928,14 +945,15 @@ void abi_SpawnStageObjectsRows0110DE(void)
  * number blends, starts the wave's script, picks the frame the character shows, moves the health bar one step towards
  * the health (with a sound each way), maps the stage banks and blends the two rows of the shown byte zField94 when it
  * changed.
- * HOW: StepStageFrameBody (stage_tick.c); this copy's health sounds are $0E and $4A; the bar's VRAM address routine is
- * SetVramAddressesLong.
+ * HOW: StepStageFrameBody (stage_tick.c) with the 031D group's calls (CALLS_031E: StepStageSequence031E, the 031F
+ * blends, StageScriptByWave026E's bytes, SetHealthBarAddress031E, BlendStageTileRows026E's bytes,
+ * RunStageGaugeFromFrameB031E); this copy's health sounds are $0E and $4A.
  * WAITS: no.
  * Entry: X and Y as the blends take them; V as the caller left it. Exit: as the last step left it.
  */
 StageExit StepStageFrame10DE(uint8_t x, uint8_t y, bool v)
 {
-    return StepStageFrameBody(x, y, v, SetVramAddressesLong, &FRAME_10DE);
+    return StepStageFrameBody(x, y, v, &FRAME_10DE, &CALLS_031E);
 }
 
 void abi_StepStageFrame10DE(void)
@@ -1107,14 +1125,15 @@ void abi_SpawnStageObjectsRows01122E(void)
  * number blends, starts the wave's script, picks the frame the character shows, moves the health bar one step towards
  * the health (with a sound each way), maps the stage banks and blends the two rows of the shown byte zField94 when it
  * changed.
- * HOW: StepStageFrameBody (stage_tick.c); this copy's health sounds are $0E and $4A; the bar's VRAM address routine is
- * SetVramAddresses.
+ * HOW: StepStageFrameBody (stage_tick.c) with the 026D group's calls (CALLS_026E: StepStageSequence026E, the 026F
+ * blends, StageScriptByWave026E, SetHealthBarAddress026E, BlendStageTileRows026E, RunStageGaugeFromFrameB026E);
+ * this copy's health sounds are $0E and $4A.
  * WAITS: no.
  * Entry: X and Y as the blends take them; V as the caller left it. Exit: as the last step left it.
  */
 StageExit StepStageFrame122E(uint8_t x, uint8_t y, bool v)
 {
-    return StepStageFrameBody(x, y, v, SetVramAddresses, &FRAME_122E);
+    return StepStageFrameBody(x, y, v, &FRAME_122E, &CALLS_026E);
 }
 
 void abi_StepStageFrame122E(void)
@@ -1286,14 +1305,15 @@ void abi_SpawnStageObjectsRows011A2E(void)
  * number blends, starts the wave's script, picks the frame the character shows, moves the health bar one step towards
  * the health (with a sound each way), maps the stage banks and blends the two rows of the shown byte zField94 when it
  * changed.
- * HOW: StepStageFrameBody (stage_tick.c); this copy's health sounds are $0E and $4A; the bar's VRAM address routine is
- * SetVramAddresses.
+ * HOW: StepStageFrameBody (stage_tick.c) with the 026D group's calls (CALLS_026E: StepStageSequence026E, the 026F
+ * blends, StageScriptByWave026E, SetHealthBarAddress026E, BlendStageTileRows026E, RunStageGaugeFromFrameB026E);
+ * this copy's health sounds are $0E and $4A.
  * WAITS: no.
  * Entry: X and Y as the blends take them; V as the caller left it. Exit: as the last step left it.
  */
 StageExit StepStageFrame1A2E(uint8_t x, uint8_t y, bool v)
 {
-    return StepStageFrameBody(x, y, v, SetVramAddresses, &FRAME_1A2E);
+    return StepStageFrameBody(x, y, v, &FRAME_1A2E, &CALLS_026E);
 }
 
 void abi_StepStageFrame1A2E(void)
@@ -1465,14 +1485,15 @@ void abi_SpawnStageObjectsRows011B8E(void)
  * number blends, starts the wave's script, picks the frame the character shows, moves the health bar one step towards
  * the health (with a sound each way), maps the stage banks and blends the two rows of the shown byte zField94 when it
  * changed.
- * HOW: StepStageFrameBody (stage_tick.c); this copy's health sounds are $0E and $4A; the bar's VRAM address routine is
- * SetVramAddresses.
+ * HOW: StepStageFrameBody (stage_tick.c) with the 026D group's calls (CALLS_026E: StepStageSequence026E, the 026F
+ * blends, StageScriptByWave026E, SetHealthBarAddress026E, BlendStageTileRows026E, RunStageGaugeFromFrameB026E);
+ * this copy's health sounds are $0E and $4A.
  * WAITS: no.
  * Entry: X and Y as the blends take them; V as the caller left it. Exit: as the last step left it.
  */
 StageExit StepStageFrame1B8E(uint8_t x, uint8_t y, bool v)
 {
-    return StepStageFrameBody(x, y, v, SetVramAddresses, &FRAME_1B8E);
+    return StepStageFrameBody(x, y, v, &FRAME_1B8E, &CALLS_026E);
 }
 
 void abi_StepStageFrame1B8E(void)
@@ -1644,14 +1665,15 @@ void abi_SpawnStageObjectsRows011CEE(void)
  * number blends, starts the wave's script, picks the frame the character shows, moves the health bar one step towards
  * the health (with a sound each way), maps the stage banks and blends the two rows of the shown byte zField94 when it
  * changed.
- * HOW: StepStageFrameBody (stage_tick.c); this copy's health sounds are $0E and $4A; the bar's VRAM address routine is
- * SetVramAddresses.
+ * HOW: StepStageFrameBody (stage_tick.c) with the 026D group's calls (CALLS_026E: StepStageSequence026E, the 026F
+ * blends, StageScriptByWave026E, SetHealthBarAddress026E, BlendStageTileRows026E, RunStageGaugeFromFrameB026E);
+ * this copy's health sounds are $0E and $4A.
  * WAITS: no.
  * Entry: X and Y as the blends take them; V as the caller left it. Exit: as the last step left it.
  */
 StageExit StepStageFrame1CEE(uint8_t x, uint8_t y, bool v)
 {
-    return StepStageFrameBody(x, y, v, SetVramAddresses, &FRAME_1CEE);
+    return StepStageFrameBody(x, y, v, &FRAME_1CEE, &CALLS_026E);
 }
 
 void abi_StepStageFrame1CEE(void)

@@ -5014,3 +5014,216 @@ void abi_StageClearedWalkOff026D(void)
 {
     stage_regs_load_shim(StageClearedWalkOff026D(stage_regs_entry_shim()));
 }
+
+/* The census programs' number blends, each one's result as the blend steps leave it. */
+BlendStepEnd blend_stock_step_026f(uint8_t x, uint8_t y)
+{
+    return blend_stock_rows_step(BlendStageStockRows026F(x, y));
+}
+
+BlendStepEnd blend_score_add_step_026f(uint8_t x, uint8_t y)
+{
+    return blend_rows_of_player_step(BlendStageScoreAddRows026F(x, y));
+}
+
+BlendStepEnd blend_stock_step_031f(uint8_t x, uint8_t y)
+{
+    return blend_stock_rows_step(BlendStageStockRows031F(x, y));
+}
+
+BlendStepEnd blend_score_add_step_031f(uint8_t x, uint8_t y)
+{
+    return blend_rows_of_player_step(BlendStageScoreAddRows031F(x, y));
+}
+
+/*
+ * @routine 026E:6AF StepStageSequence026E
+ * @run 6B:8EAF
+ * WHAT IT DOES: Steps the stage's opening sequence one count (as StepStageSequence, 024E:6ED), with this program's
+ * tables, blends and list channel 4 for 2. Programs 064E, 122E, 1A2E, 1B8E and 1CEE hold the same bytes.
+ * HOW: StepStageSequenceAt (stage_sequence.c), the body of 024E:6ED, at $8EAF: its tables and return addresses
+ * move with it; the blends are this program's (BlendStageScoreRows026F, BlendStageStockRows026F,
+ * BlendStageScoreAddRows026F); ClearStageStateBytes's bytes are at $915D, so its C
+ * serves the call.
+ * WAITS: no.
+ * Entry: X and Y as the blends take them. Exit: as the last step left it.
+ * Nothing the game does loads this program (codemap.unloaded_programs), so nothing is known to reach it.
+ */
+StageExit StepStageSequence026E(uint8_t x, uint8_t y)
+{
+    static const SequenceBuild build = {
+        0x8EAF, 4, BlendStageScoreRows026F, blend_stock_step_026f, blend_score_add_step_026f
+    };
+
+    return StepStageSequenceAt(x, y, &build);
+}
+
+void abi_StepStageSequence026E(void)
+{
+    stage_exit_shim(StepStageSequence026E(cpu.x, cpu.y));
+}
+
+/*
+ * @routine 031E:6A3 StepStageSequence031E
+ * @run 6B:8EA3
+ * WHAT IT DOES: Steps the stage's opening sequence one count (as StepStageSequence, 024E:6ED), with this program's
+ * tables, blends and list channel 4 for 2. Programs 043E and 10DE hold the same bytes.
+ * HOW: StepStageSequenceAt (stage_sequence.c), the body of 024E:6ED, at $8EA3: its tables and return addresses
+ * move with it; the blends are this program's (BlendStageScoreRows031F, BlendStageStockRows031F,
+ * BlendStageScoreAddRows031F); ClearStageStateBytes's bytes are at $9151, so its C
+ * serves the call.
+ * WAITS: no.
+ * Entry: X and Y as the blends take them. Exit: as the last step left it.
+ * Nothing the game does loads this program (codemap.unloaded_programs), so nothing is known to reach it.
+ */
+StageExit StepStageSequence031E(uint8_t x, uint8_t y)
+{
+    static const SequenceBuild build = {
+        0x8EA3, 4, BlendStageScoreRows031F, blend_stock_step_031f, blend_score_add_step_031f
+    };
+
+    return StepStageSequenceAt(x, y, &build);
+}
+
+void abi_StepStageSequence031E(void)
+{
+    stage_exit_shim(StepStageSequence031E(cpu.x, cpu.y));
+}
+
+enum { GAUGE_SLOT = 85, GAUGE_FRAME_LIMIT = 0xD8, GAUGE_ROW = 2, GAUGE_SPAWN_RETURN = 0x8C27 };
+
+/* The census gauge frame's test at $8C2A: LDA of the gauge object's frame, A and N and Z from it. */
+static uint8_t gauge_frame_test(void)
+{
+    uint8_t frame = RD8(OBJ->frame[GAUGE_SLOT]);
+
+    cpu.a = frame;
+    abi_nz(frame);
+    return frame;
+}
+
+/* $8C2F on: the gauge object's X low byte compared with $D8 and one down unless equal, then GaugeTimerCheckAt with this
+ * gauge's $4A move (GaugeTimerCheckB026E's and 031E's body), which goes on from cpu: X, Y and V as they stand, C the
+ * compare's. */
+static void gauge_count_then_check(void)
+{
+    uint8_t x_lo = RD8(OBJ->x_lo[GAUGE_SLOT]);
+
+    cpu.a = x_lo;
+    abi_nz((uint8_t)(x_lo - GAUGE_FRAME_LIMIT));
+    abi_flag(P_C, x_lo >= GAUGE_FRAME_LIMIT);
+    if (x_lo != GAUGE_FRAME_LIMIT) {
+        abi_nz(DEC8(OBJ->x_lo[GAUGE_SLOT]));
+    }
+    GaugeTimerCheckAt((uint16_t)-0x4A);
+}
+
+/* $8C22 on: row 2 spawned by the program's spawn and the gauge value cleared until the object has a frame, then the
+ * count and the timer check. */
+static void gauge_spawn_then_count(SpawnedObject (*spawn)(uint8_t row))
+{
+    SpawnedObject spawned;
+
+    do {
+        cpu.x = GAUGE_ROW;
+        abi_nz(GAUGE_ROW);
+        jsr_push(GAUGE_SPAWN_RETURN);
+        spawned = spawn(GAUGE_ROW);
+        jsr_pop();
+        cpu.a = spawned.y_lo;
+        cpu.y = spawned.slot;
+        abi_nz(spawned.y_lo);
+        WR8(LEVEL->field2742, 0);
+    } while (gauge_frame_test() == 0);
+    gauge_count_then_check();
+}
+
+/*
+ * @routine 026E:422 RunStageGaugeB026E
+ * @run 6B:8C22
+ * @stop 8C2A
+ * WHAT IT DOES: The gauge object's frame, as RunStageGaugeB (024E:46C) with this program's spawn
+ * (SpawnStageObject026F). Programs 064E, 122E, 1A2E, 1B8E and 1CEE hold the same bytes.
+ * HOW: gauge_spawn_then_count with SpawnStageObject026F.
+ * WAITS: no.
+ * Entry: nothing. Exit: as the step the timer check took.
+ * Nothing the game does loads this program (codemap.unloaded_programs), so nothing is known to reach it.
+ */
+void abi_RunStageGaugeB026E(void)
+{
+    gauge_spawn_then_count(SpawnStageObject026F);
+}
+
+/*
+ * @routine 026E:42A RunStageGaugeFromFrameB026E
+ * @run 6B:8C2A
+ * @stop 8C39
+ * WHAT IT DOES: The gauge's frame where StepStageFrame026E enters it (as RunStageGaugeFromFrameB, 024E:474): without
+ * the object's frame, RunStageGaugeB026E; else its X low byte one down unless it is $D8, and the timer check
+ * (GaugeTimerCheckB026E). Programs 064E, 122E, 1A2E, 1B8E and 1CEE hold the same bytes.
+ * HOW: A test of the frame, then gauge_count_then_check.
+ * WAITS: no.
+ * Entry: X, Y and V as the timer check's step takes them. Exit: as the step the timer check took.
+ * Nothing the game does loads this program (codemap.unloaded_programs), so nothing is known to reach it.
+ */
+void abi_RunStageGaugeFromFrameB026E(void)
+{
+    if (gauge_frame_test() == 0) {
+        abi_RunStageGaugeB026E();
+        return;
+    }
+    gauge_count_then_check();
+}
+
+StageExit RunStageGaugeFromFrameB026E(void)
+{
+    StageExit done = { 0, 0, 0, false, false, 0, EXIT_CPU };
+
+    abi_RunStageGaugeFromFrameB026E();
+    return done;
+}
+
+/*
+ * @routine 031E:422 RunStageGaugeB031E
+ * @run 6B:8C22
+ * @stop 8C2A
+ * WHAT IT DOES: The gauge object's frame, as RunStageGaugeB (024E:46C) with this program's spawn
+ * (SpawnStageObject031F). Programs 043E and 10DE hold the same bytes.
+ * HOW: gauge_spawn_then_count with SpawnStageObject031F.
+ * WAITS: no.
+ * Entry: nothing. Exit: as the step the timer check took.
+ * Nothing the game does loads this program (codemap.unloaded_programs), so nothing is known to reach it.
+ */
+void abi_RunStageGaugeB031E(void)
+{
+    gauge_spawn_then_count(SpawnStageObject031F);
+}
+
+/*
+ * @routine 031E:42A RunStageGaugeFromFrameB031E
+ * @run 6B:8C2A
+ * @stop 8C39
+ * WHAT IT DOES: The gauge's frame where StepStageFrame031E enters it (as RunStageGaugeFromFrameB, 024E:474): without
+ * the object's frame, RunStageGaugeB031E; else its X low byte one down unless it is $D8, and the timer check
+ * (GaugeTimerCheckB031E). Programs 043E and 10DE hold the same bytes.
+ * HOW: A test of the frame, then gauge_count_then_check.
+ * WAITS: no.
+ * Entry: X, Y and V as the timer check's step takes them. Exit: as the step the timer check took.
+ * Nothing the game does loads this program (codemap.unloaded_programs), so nothing is known to reach it.
+ */
+void abi_RunStageGaugeFromFrameB031E(void)
+{
+    if (gauge_frame_test() == 0) {
+        abi_RunStageGaugeB031E();
+        return;
+    }
+    gauge_count_then_check();
+}
+
+StageExit RunStageGaugeFromFrameB031E(void)
+{
+    StageExit done = { 0, 0, 0, false, false, 0, EXIT_CPU };
+
+    abi_RunStageGaugeFromFrameB031E();
+    return done;
+}

@@ -238,6 +238,16 @@ StageRegs stage_regs_from_cpu_shim(StageRegs before);
 /* The registers and flags a routine is entered with, for one whose callee sees them unchanged. */
 StageRegs stage_regs_entry_shim(void);
 StageExit StepStageSequence(uint8_t x, uint8_t y);
+/* What differs between the builds of StepStageSequence: where it runs (its tables and return addresses move with it),
+ * the channel its lists start on, and the blends it reaches. */
+typedef struct {
+    uint16_t at;
+    uint8_t list_channel;
+    BlendStepEnd (*score_rows)(uint8_t x);
+    BlendStepEnd (*stock_step)(uint8_t x, uint8_t y);
+    BlendStepEnd (*add_step)(uint8_t x, uint8_t y);
+} SequenceBuild;
+StageExit StepStageSequenceAt(uint8_t x, uint8_t y, const SequenceBuild *build);
 
 StageExit StageScriptByWave(void);
 StageExit SetHealthBarAddress(void);
@@ -350,13 +360,27 @@ typedef struct { uint16_t first_return_1, first_return_2, second_return_1, secon
 StageSpawnEnd SpawnFirstPairBody(SpawnRow spawn, const SpawnPairLayout *layout);
 StageSpawnEnd SpawnSecondPairBody(SpawnRow spawn, const SpawnPairLayout *layout);
 typedef void (*SetBarAddress)(uint8_t lo, uint8_t hi);
+/* The routines a build of the frame step calls, each as its JSR or JMP reaches it in that build. */
+typedef struct {
+    StageExit (*sequence)(uint8_t x, uint8_t y);
+    BlendStepEnd (*stock)(uint8_t x, uint8_t y);
+    BlendStepEnd (*add)(uint8_t x, uint8_t y);
+    BlendStepEnd (*score)(uint8_t x);
+    StageExit (*wave)(void);
+    StageExit (*bar)(void);
+    uint8_t (*clear_bits)(uint8_t lo_mask, uint8_t hi_mask);
+    uint8_t (*set_bits)(uint8_t lo_mask, uint8_t hi_mask);
+    Sum (*map)(void);
+    TileRowsExit (*tile_rows)(uint8_t phase, uint8_t row_a, uint8_t row_b);
+    StageExit (*tail)(void);
+} StepFrameCalls;
 typedef struct {
     uint16_t sequence_return, stock_return, add_return, score_return, wave_return, bar_down_return, and_return, bar_up_return,
              or_return, sound_up_return, sound_down_return, map_return, blend_return_1, blend_return_2;
     uint16_t frame_table, tail_run;
     uint8_t sound_up, sound_down;   /* the health bar's sound commands */
 } StepFrameLayout;
-StageExit StepStageFrameBody(uint8_t x, uint8_t y, bool v, SetBarAddress set_bar, const StepFrameLayout *layout);
+StageExit StepStageFrameBody(uint8_t x, uint8_t y, bool v, const StepFrameLayout *layout, const StepFrameCalls *calls);
 
 StageExit EnterStageStateAt(StageRegs entry, uint16_t card_return);
 

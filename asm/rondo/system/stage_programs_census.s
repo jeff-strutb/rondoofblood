@@ -2628,6 +2628,38 @@ BossFlashMaskCell031E_at0:
     bne BossFlashMaskCell031E_at0
     rts
 
+; @routine 026E:422 RunStageGaugeB026E
+; @run 6B:8C22
+; @stop 8C2A
+; WHAT IT DOES: The gauge object's frame, as RunStageGaugeB (024E:46C) with this program's spawn (SpawnStageObject026F).
+; Programs 064E, 122E, 1A2E, 1B8E and 1CEE hold the same bytes.
+; HOW: SpawnStageObject026F for row 2, the gauge value cleared, running into RunStageGaugeFromFrameB026E.
+; WAITS: no.
+; Entry: nothing. Exit: as the step the timer check took.
+; Nothing the game does loads this program (codemap.unloaded_programs), so nothing is known to reach it.
+RunStageGaugeB026E:
+    ldx #$02
+    jsr SpawnStageObject026F
+    stz a:BossGaugeShown
+
+; @routine 026E:42A RunStageGaugeFromFrameB026E
+; @run 6B:8C2A
+; @stop 8C39
+; WHAT IT DOES: The gauge's frame where StepStageFrame026E enters it (as RunStageGaugeFromFrameB, 024E:474):
+; without the object's frame, RunStageGaugeB026E; else its X low byte one down unless it is $D8, and the timer
+; check (GaugeTimerCheckB026E). Programs 064E, 122E, 1A2E, 1B8E and 1CEE hold the same bytes.
+; HOW: A test of the frame, a compare and a DEC, running into GaugeTimerCheckB026E.
+; WAITS: no.
+; Entry: nothing. Exit: as the step the timer check took.
+; Nothing the game does loads this program (codemap.unloaded_programs), so nothing is known to reach it.
+RunStageGaugeFromFrameB026E:
+    lda a:OBJ_FRAME+85
+    beq RunStageGaugeB026E
+    lda a:OBJ_X_LO+85
+    cmp #$D8
+    beq GaugeTimerCheckB026E
+    dec a:OBJ_X_LO+85
+
 ; @routine 026E:439 GaugeTimerCheckB026E
 ; @run 6B:8C39
 ; WHAT IT DOES: While the life timer of slot 85 is zero, the gauge steps (GaugeStepB026E); else the boss gauge's flash
@@ -2739,6 +2771,38 @@ SetGaugeAddressB026E_at0:
     jsr SetVramAddresses026F
 SetGaugeAddressB026E_ret:
     rts
+
+; @routine 031E:422 RunStageGaugeB031E
+; @run 6B:8C22
+; @stop 8C2A
+; WHAT IT DOES: The gauge object's frame, as RunStageGaugeB (024E:46C) with this program's spawn (SpawnStageObject031F).
+; Programs 043E and 10DE hold the same bytes.
+; HOW: SpawnStageObject031F for row 2, the gauge value cleared, running into RunStageGaugeFromFrameB031E.
+; WAITS: no.
+; Entry: nothing. Exit: as the step the timer check took.
+; Nothing the game does loads this program (codemap.unloaded_programs), so nothing is known to reach it.
+RunStageGaugeB031E:
+    ldx #$02
+    jsr SpawnStageObject031F
+    stz a:BossGaugeShown
+
+; @routine 031E:42A RunStageGaugeFromFrameB031E
+; @run 6B:8C2A
+; @stop 8C39
+; WHAT IT DOES: The gauge's frame where StepStageFrame031E enters it (as RunStageGaugeFromFrameB, 024E:474):
+; without the object's frame, RunStageGaugeB031E; else its X low byte one down unless it is $D8, and the timer
+; check (GaugeTimerCheckB031E). Programs 043E and 10DE hold the same bytes.
+; HOW: A test of the frame, a compare and a DEC, running into GaugeTimerCheckB031E.
+; WAITS: no.
+; Entry: nothing. Exit: as the step the timer check took.
+; Nothing the game does loads this program (codemap.unloaded_programs), so nothing is known to reach it.
+RunStageGaugeFromFrameB031E:
+    lda a:OBJ_FRAME+85
+    beq RunStageGaugeB031E
+    lda a:OBJ_X_LO+85
+    cmp #$D8
+    beq GaugeTimerCheckB031E
+    dec a:OBJ_X_LO+85
 
 ; @routine 031E:439 GaugeTimerCheckB031E
 ; @run 6B:8C39
@@ -7373,3 +7437,143 @@ StageClearedWalkOff026D_at4:
     ldx #$05
     jsr VecStartListChannelKind2
     jmp StageBossWalkOut026D_at0
+
+; @routine 026E:6AF StepStageSequence026E
+; @run 6B:8EAF
+; WHAT IT DOES: Steps the stage's opening sequence one count (as StepStageSequence, 024E:6ED), with this program's
+; tables, blends and list channel 4 for 2. Programs 064E, 122E, 1A2E, 1B8E and 1CEE hold the same bytes.
+; HOW: As StepStageSequence: the count is StageVar350F; the tables of scripts, frames and lists are at $8F26, $8F33,
+; $8F40 and $8F4D, a byte each, by half the count; the list starts on channel 4.
+; WAITS: no.
+; Entry: X and Y as the blends take them. Exit: as the last step left it.
+; Nothing the game does loads this program (codemap.unloaded_programs), so nothing is known to reach it.
+StepStageSequence026EValues = $8F26 ; table StepStageSequence026E reads
+StepStageSequence026ETables = $8F33 ; table StepStageSequence026E reads
+StepStageSequence026ETables2 = $8F40 ; table StepStageSequence026E reads
+StepStageSequence026EValues2 = $8F4D ; table StepStageSequence026E reads
+ClearStageStateBytes026F = $915D ; ClearStageStateBytes's bytes (024F:19F) at this address
+StepStageSequence026E:
+    lda a:OBJ_FALL_DRIFT_DELAY+86+1
+    sta z:zTemp00
+    cmp #$1A
+    bne StepStageSequence026E_at0
+    rmb1 z:zPaused
+    stz a:OBJ_FALL_DRIFT_DELAY+86+1
+    lda a:OBJ_PAD_FORCED+86+1
+    eor #$01
+    sta a:OBJ_PAD_FORCED+86+1
+    beq StepStageSequence026E_at1
+    rmb0 z:zPaused
+StepStageSequence026E_at1:
+    rts
+StepStageSequence026E_at0:
+    inc a:OBJ_FALL_DRIFT_DELAY+86+1
+    bbs0 zTemp00,StepStageSequence026E_at2
+    lsr z:zTemp00
+    ldx z:zTemp00
+    lda a:StepStageSequence026EValues,x
+    ldx #$02
+    jsr VecStartScriptSlotKind4
+    ldx z:zTemp00
+    lda a:StepStageSequence026ETables,x
+    ldx #$0B
+    jsr VecStartScriptSlotKind4
+    ldx z:zTemp00
+    lda a:StepStageSequence026ETables2,x
+    sta a:OBJ_FRAME+87
+    ldx z:zTemp00
+    lda a:StepStageSequence026EValues2,x
+    beq StepStageSequence026E_at1
+    bmi StepStageSequence026E_at3
+    ldx #$04
+    jmp VecStartListChannelKind2
+StepStageSequence026E_at3:
+    lda #$64
+    clc
+    adc a:OBJ_PAD_FORCED+86+1
+    ldx #$04
+    jmp VecStartListChannelKind2
+StepStageSequence026E_at2:
+    lda z:zTemp00
+    cmp #$11
+    bne StepStageSequence026E_at1
+    lda a:OBJ_PAD_FORCED+86+1
+    bne StepStageSequence026E_at4
+    lda #$01
+    sta a:StageBlendOn+1
+    jsr ClearStageStateBytes026F
+    jmp BlendStageScoreRows026F
+StepStageSequence026E_at4:
+    stz a:StageBlendOn+1
+    jsr BlendStageStockRows026F
+    jmp BlendStageScoreAddRows026F
+
+; @routine 031E:6A3 StepStageSequence031E
+; @run 6B:8EA3
+; WHAT IT DOES: Steps the stage's opening sequence one count (as StepStageSequence, 024E:6ED), with this program's
+; tables, blends and list channel 4 for 2. Programs 043E and 10DE hold the same bytes.
+; HOW: As StepStageSequence: the count is StageVar350F; the tables of scripts, frames and lists are at $8F1A, $8F27,
+; $8F34 and $8F41, a byte each, by half the count; the list starts on channel 4.
+; WAITS: no.
+; Entry: X and Y as the blends take them. Exit: as the last step left it.
+; Nothing the game does loads this program (codemap.unloaded_programs), so nothing is known to reach it.
+StepStageSequence031EValues = $8F1A ; table StepStageSequence031E reads
+StepStageSequence031ETables = $8F27 ; table StepStageSequence031E reads
+StepStageSequence031ETables2 = $8F34 ; table StepStageSequence031E reads
+StepStageSequence031EValues2 = $8F41 ; table StepStageSequence031E reads
+ClearStageStateBytes031F = $9151 ; ClearStageStateBytes's bytes (024F:19F) at this address
+StepStageSequence031E:
+    lda a:OBJ_FALL_DRIFT_DELAY+86+1
+    sta z:zTemp00
+    cmp #$1A
+    bne StepStageSequence031E_at0
+    rmb1 z:zPaused
+    stz a:OBJ_FALL_DRIFT_DELAY+86+1
+    lda a:OBJ_PAD_FORCED+86+1
+    eor #$01
+    sta a:OBJ_PAD_FORCED+86+1
+    beq StepStageSequence031E_at1
+    rmb0 z:zPaused
+StepStageSequence031E_at1:
+    rts
+StepStageSequence031E_at0:
+    inc a:OBJ_FALL_DRIFT_DELAY+86+1
+    bbs0 zTemp00,StepStageSequence031E_at2
+    lsr z:zTemp00
+    ldx z:zTemp00
+    lda a:StepStageSequence031EValues,x
+    ldx #$02
+    jsr VecStartScriptSlotKind4
+    ldx z:zTemp00
+    lda a:StepStageSequence031ETables,x
+    ldx #$0B
+    jsr VecStartScriptSlotKind4
+    ldx z:zTemp00
+    lda a:StepStageSequence031ETables2,x
+    sta a:OBJ_FRAME+87
+    ldx z:zTemp00
+    lda a:StepStageSequence031EValues2,x
+    beq StepStageSequence031E_at1
+    bmi StepStageSequence031E_at3
+    ldx #$04
+    jmp VecStartListChannelKind2
+StepStageSequence031E_at3:
+    lda #$64
+    clc
+    adc a:OBJ_PAD_FORCED+86+1
+    ldx #$04
+    jmp VecStartListChannelKind2
+StepStageSequence031E_at2:
+    lda z:zTemp00
+    cmp #$11
+    bne StepStageSequence031E_at1
+    lda a:OBJ_PAD_FORCED+86+1
+    bne StepStageSequence031E_at4
+    lda #$01
+    sta a:StageBlendOn+1
+    jsr ClearStageStateBytes031F
+    jmp BlendStageScoreRows031F
+StepStageSequence031E_at4:
+    stz a:StageBlendOn+1
+    jsr BlendStageStockRows031F
+    jmp BlendStageScoreAddRows031F

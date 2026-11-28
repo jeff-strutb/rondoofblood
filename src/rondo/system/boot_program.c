@@ -19,10 +19,7 @@ enum {
     CARD_EX_MEMOPEN = 0xE0DE,
     CARD_RAM_BASE = 0xFFF5,            /* the card's byte naming its first CD RAM bank */
     CARD_VERSION_SUPER = 0x03,         /* ex_getver's X from the Super System Card 3.0 on */
-    LOAD_TABLE = 0x312F,               /* five bytes a record: the first sector (three bytes, from the disc's
-                                        * start), then the address of its list of ops */
     LOAD_RECORD = 0x05,
-    TRACK_START = 0x000F32,            /* the data track's first sector, taken off the record's sector */
     OP_BANKS = 0x00,                   /* op 0: MPR4 to MPR6 from the next three bytes (above zRamBaseBank) */
     VDC_MAWR = 0x00, VDC_VWR = 0x02, VDC_CR = 0x05
 };
@@ -126,6 +123,15 @@ static void map_card_banks(void)
     lda_shim((uint8_t)(bank + 3));
 }
 
+/* The build in sector 2. Its load table's records hold the first sector (three bytes, from the disc's start), then
+ * the address of their list of ops. */
+static const BootBuild BOOT_SECTOR2 = {
+    true, 0x23, 0x14,
+    0x304B, 0x3087, 0x308F, 0x307E, 0x30A5, 0x3128,
+    0x312F, 0x000F32,
+    abi_LoadBootBlocks, OldCardMain, abi_VecKernelStart
+};
+
 /*
  * @routine 0002:000 BootStart
  * @run F8:3000
@@ -141,6 +147,19 @@ static void map_card_banks(void)
  * Entry: from the boot block. Exit: never: a jump to $4000.
  */
 void BootStart(void)
+{
+    BootStartAt(&BOOT_SECTOR2);
+}
+
+/* Before ex_getver in a build with no cd_base calls: A 0 from the first loop's DEC A, N and Z from the DEY that left
+ * Y $FF. */
+static void no_cd_base_shim(void)
+{
+    cpu.a = 0x00;
+    abi_nz(0xFF);
+}
+
+void BootStartAt(const BootBuild *build)
 {
     uint8_t count, bank, answer;
     Sum sum;
@@ -162,30 +181,34 @@ void BootStart(void)
         }
     }
     fill_loops_shim();
-    wr8(zBiosBh, 0x81);
-    wr8(zBiosAl, 0x02);
-    wr8(zBiosCl, 0x01);
-    lda_shim(0x01);
-    call_orig(0x3039, CARD_CD_BASE);
-    wr8(zBiosBh, 0x82);
-    wr8(zBiosAl, 0x22);
-    wr8(zBiosCl, 0x02);
-    lda_shim(0x02);
-    call_orig(0x3048, CARD_CD_BASE);
-    call_orig(0x304B, CARD_EX_GETVER);
+    if (build->asks_cd_base) {                     /* sector 2 alone: its return addresses */
+        wr8(zBiosBh, 0x81);
+        wr8(zBiosAl, 0x02);
+        wr8(zBiosCl, 0x01);
+        lda_shim(0x01);
+        call_orig(0x3039, CARD_CD_BASE);
+        wr8(zBiosBh, 0x82);
+        wr8(zBiosAl, 0x22);
+        wr8(zBiosCl, 0x02);
+        lda_shim(0x02);
+        call_orig(0x3048, CARD_CD_BASE);
+    } else {
+        no_cd_base_shim();
+    }
+    call_orig(build->getver_ret, CARD_EX_GETVER);
     if (card_version_shim()) {
-        call_orig(0x3087, CARD_EX_MEMOPEN);
+        call_orig(build->memopen_ret, CARD_EX_MEMOPEN);
         if (!memopen_failed_shim(&bank)) {
             WR8(ZP->ram_base_bank, bank);
             cla_shim();
-            if (call_frame(0x308F, abi_LoadBootBlocks))
+            if (call_frame(build->load_ret, build->load_blocks))
                 return;
             bank = RD8(ZP->ram_base_bank);
             sum = add_bytes(bank, 0x01, false);
             tam(MPR2, sum.value);
             tam(MPR3, (uint8_t)(sum.value + 1));
             kernel_jump_shim(sum);
-            abi_VecKernelStart();                  /* JMP $4000 */
+            build->kernel();                       /* JMP $4000 */
             return;
         }
     }
@@ -193,16 +216,16 @@ void BootStart(void)
     do {
         wr8(zBiosCl, 0x00);
         wr8(zBiosCh, 0x00);
-        wr8(zBiosDl, 0x23);
+        wr8(zBiosDl, build->old_card_sector);
         wr8(zBiosDh, 0x01);
         wr8(zBiosBl, 0x00);
         wr8(zBiosBh, 0x40);
-        wr8(zBiosAl, 0x14);
-        lda_shim(0x14);
-        call_orig(0x307E, CARD_CD_READ);
+        wr8(zBiosAl, build->old_card_count);
+        lda_shim(build->old_card_count);
+        call_orig(build->old_read_ret, CARD_CD_READ);
         answer = tax_answer_shim();
     } while (answer != 0);
-    OldCardMain();                                 /* JMP $3099, JMP $4000 */
+    build->old_card();                             /* JMP to $4000 */
 }
 
 void abi_BootStart(void)
@@ -226,6 +249,11 @@ void abi_BootStart(void)
  */
 BootLoad LoadBootBlocks(uint8_t record)
 {
+    return LoadBootBlocksAt(&BOOT_SECTOR2, record);
+}
+
+BootLoad LoadBootBlocksAt(const BootBuild *build, uint8_t record)
+{
     BootLoad r = { 0 };
     uint8_t op, value, answer;
     Sum sum;
@@ -233,10 +261,10 @@ BootLoad LoadBootBlocks(uint8_t record)
     wr8(zBiosAl, record);
     wr8(zBiosBl, LOAD_RECORD);
     lda_shim(LOAD_RECORD);
-    call_orig(0x30A5, CARD_MA_MUL8U);
-    sum = add_bytes((uint8_t)LOAD_TABLE, rd8(zBiosCl), false);
+    call_orig(build->mul_ret, CARD_MA_MUL8U);
+    sum = add_bytes((uint8_t)build->load_table, rd8(zBiosCl), false);
     WR8(ZP->temp00, sum.value);
-    sum = add_bytes((uint8_t)(LOAD_TABLE >> 8), rd8(zBiosCh), sum.carry);
+    sum = add_bytes((uint8_t)(build->load_table >> 8), rd8(zBiosCh), sum.carry);
     WR8(ZP->temp01, sum.value);
     r.last = sum;
     value = RD8_PTR_Y(ZP->temp00, 3);
@@ -267,13 +295,13 @@ BootLoad LoadBootBlocks(uint8_t record)
         } else {
             do {
                 value = RD8_PTR_Y(ZP->temp00, 0);
-                sum = sub_bytes(value, (uint8_t)TRACK_START, true);
+                sum = sub_bytes(value, (uint8_t)build->track_start, true);
                 wr8(zBiosDl, sum.value);
                 value = RD8_PTR_Y(ZP->temp00, 1);
-                sum = sub_bytes(value, (uint8_t)(TRACK_START >> 8), sum.carry);
+                sum = sub_bytes(value, (uint8_t)(build->track_start >> 8), sum.carry);
                 wr8(zBiosCh, sum.value);
                 value = RD8_PTR_Y(ZP->temp00, 2);
-                sum = sub_bytes(value, (uint8_t)(TRACK_START >> 16), sum.carry);
+                sum = sub_bytes(value, (uint8_t)(build->track_start >> 16), sum.carry);
                 wr8(zBiosCl, sum.value);
                 wr8(zBiosDh, 0x01);
                 wr8(zBiosBl, 0x00);
@@ -288,7 +316,7 @@ BootLoad LoadBootBlocks(uint8_t record)
                 value = RD8_PTR_Y(ZP->temp08, 2);
                 wr8(zBiosAl, value);
                 cd_read_entry_shim(value, sum);
-                call_orig(0x3128, CARD_CD_READ);
+                call_orig(build->read_ret, CARD_CD_READ);
                 answer = tax_answer_shim();
                 r.y = cd_read_y_shim();
             } while (answer != 0);
@@ -304,8 +332,12 @@ BootLoad LoadBootBlocks(uint8_t record)
 
 void abi_LoadBootBlocks(void)
 {
-    BootLoad r = LoadBootBlocks(cpu.a);
+    abi_boot_load_exit(LoadBootBlocks(cpu.a));
+}
 
+/* LoadBootBlocks's exit registers and flags. */
+void abi_boot_load_exit(BootLoad r)
+{
     cpu.a = r.end;
     cpu.y = r.y;
     abi_nz(r.end);

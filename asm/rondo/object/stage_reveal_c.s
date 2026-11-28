@@ -23,8 +23,7 @@ RunRevealObject025A:
 ; HOW: LoadObjectRecord, table reads at eight times the argument from the base just past this routine (the records
 ; the argument selects lie further on), ApplyVelocity.
 ; WAITS: no.
-; Entry: X the object. Exit: A, Y and the flags as the last read or call left them; X kept. Nothing is known to
-; reach it.
+; Entry: X the object. Exit: X kept; no caller is known. Nothing is known to reach it.
 RevealRecords025A = $ADC1 ; eight bytes for each argument; those the argument selects lie past this base
 StartRevealObject025A:
     jsr VecLoadObjectRecord
@@ -55,13 +54,12 @@ StartRevealObject025A:
 ; @routine 025A:5C9 WaitRevealCondition025A
 ; @run 70:ADC9
 ; WHAT IT DOES: Clears the invulnerability timer; while a hit of 1 to 4 is taken and TestRevealCondition says so:
-; sets in zField91 the bit numbered by the previous slot's start argument, puts the previous slot at this place,
-; starts rising at $FF.A0 for $30 frames with frame OBJ_WORK_F and counts the state on. The hit is cleared every
-; frame. (Stage 00's overlay.)
+; sets in zField91 the bit numbered by the previous slot's start argument, puts this object at the previous slot's
+; place, starts rising at $FF.A0 for $30 frames with frame OBJ_WORK_F and counts the state on. The hit is cleared
+; every frame. (Stage 00's overlay.)
 ; HOW: Compares of OBJ_HIT_TAKEN, TestRevealCondition, BitMaskFromIndex, CopyObjectPlace with X and Y swapped.
 ; WAITS: no.
-; Entry: X the object. Exit: A, X, Y and the flags as its last instruction or call left them. Nothing is known to
-; reach it.
+; Entry: X the object. Exit: X kept; no caller is known. Nothing is known to reach it.
 WaitRevealCondition025A:
     stz a:OBJ_INVULN_TIMER,x
     lda a:OBJ_HIT_TAKEN,x
@@ -99,7 +97,7 @@ WaitRevealCondition025A_at0:
 ; once its condition has held long enough. (Stage 00's overlay.)
 ; HOW: A jump table through zTemp00-01.
 ; WAITS: no.
-; Entry: X the object. Exit: C set when the condition has held its count. Nothing is known to reach it.
+; Entry: X the object. Exit: C (true) set when the condition has held its count. Nothing is known to reach it.
 RevealTests025A = $AE1A ; the test for each argument 0 to 4
 TestRevealCondition025A:
     lda a:OBJ_START_ARG-1,x
@@ -117,7 +115,8 @@ TestRevealCondition025A:
 ; state restarts the count. (Stage 00's overlay.)
 ; HOW: A compare, INC and a compare.
 ; WAITS: no.
-; Entry: X the object. Exit: C the answer; A the state or the count. Nothing is known to reach it.
+; Entry: X the object. Exit: C (true) the answer; its caller (WaitRevealCondition, through TestRevealCondition) reads
+; C only. Nothing is known to reach it.
 RevealWhenPlayerState2025A:
     lda a:OBJ_STATE
     cmp #$02
@@ -142,7 +141,8 @@ RevealWhenPlayerState2025A_at1:
 ; frame restarts the count. (Stage 00's overlay.)
 ; HOW: A compare, INC and a compare; not yet long enough branches to the CLC and RTS of RevealWhenPlayerState2.
 ; WAITS: no.
-; Entry: X the object. Exit: C the answer; A the frame or the count. Nothing is known to reach it.
+; Entry: X the object. Exit: C (true) the answer; its caller (WaitRevealCondition, through TestRevealCondition) reads
+; C only. Nothing is known to reach it.
 RevealWhenPlayerFrame47025A:
     lda a:OBJ_FRAME
     cmp #$47
@@ -164,7 +164,8 @@ RevealWhenPlayerFrame47025A_at0:
 ; state restarts the count. (Stage 00's overlay.)
 ; HOW: A test, INC and a compare; not yet long enough branches to the CLC and RTS of RevealWhenPlayerState2.
 ; WAITS: no.
-; Entry: X the object. Exit: C the answer; A the state or the count. Nothing is known to reach it.
+; Entry: X the object. Exit: C (true) the answer; its caller (WaitRevealCondition, through TestRevealCondition) reads
+; C only. Nothing is known to reach it.
 RevealWhenPlayerState0025A:
     lda a:OBJ_STATE
     beq RevealWhenPlayerState0025A_at0
@@ -185,8 +186,7 @@ RevealWhenPlayerState0025A_at0:
 ; state 0. Until then, when that kind is $88, steps the frame list after this routine. (Stage 00's overlay.)
 ; HOW: ApplyVelocityY, DEC, StepObjectFrames.
 ; WAITS: no.
-; Entry: X the object. Exit: A, Y and the flags as the last instruction or call left them; X kept. Nothing is known
-; to reach it.
+; Entry: X the object. Exit: X kept; no caller is known. Nothing is known to reach it.
 RevealList025A = $AE91 ; the frame list after this routine, for kind $88
 RiseThenBecomeKind025A:
     jsr VecApplyVelocityY
@@ -235,8 +235,7 @@ RunRevealObject032A:
 ; HOW: LoadObjectRecord, table reads at eight times the argument from the base just past this routine (the records
 ; the argument selects lie further on), ApplyVelocity.
 ; WAITS: no.
-; Entry: X the object. Exit: A, Y and the flags as the last read or call left them; X kept. Nothing is known to
-; reach it.
+; Entry: X the object. Exit: X kept; no caller is known. Nothing is known to reach it.
 RevealRecords032A = $AE93 ; eight bytes for each argument; those the argument selects lie past this base
 StartRevealObject032A:
     jsr VecLoadObjectRecord
@@ -267,13 +266,12 @@ StartRevealObject032A:
 ; @routine 032A:693 WaitRevealCondition032A
 ; @run 74:AE93
 ; WHAT IT DOES: Clears the invulnerability timer; while a hit of 1 to 4 is taken and TestRevealCondition says so:
-; sets in zField91 the bit numbered by the previous slot's start argument, puts the previous slot at this place,
-; starts rising at $FF.A0 for $30 frames with frame OBJ_WORK_F and counts the state on. The hit is cleared every
-; frame. (A program nothing loads; its bank is that of the loaded copy at 12EA.)
+; sets in zField91 the bit numbered by the previous slot's start argument, puts this object at the previous slot's
+; place, starts rising at $FF.A0 for $30 frames with frame OBJ_WORK_F and counts the state on. The hit is cleared
+; every frame. (A program nothing loads; its bank is that of the loaded copy at 12EA.)
 ; HOW: Compares of OBJ_HIT_TAKEN, TestRevealCondition, BitMaskFromIndex, CopyObjectPlace with X and Y swapped.
 ; WAITS: no.
-; Entry: X the object. Exit: A, X, Y and the flags as its last instruction or call left them. Nothing is known to
-; reach it.
+; Entry: X the object. Exit: X kept; no caller is known. Nothing is known to reach it.
 BitMaskFromIndex032A = $A959 ; BitMaskFromIndex's bytes in this program
 WaitRevealCondition032A:
     stz a:OBJ_INVULN_TIMER,x
@@ -312,7 +310,7 @@ WaitRevealCondition032A_at0:
 ; once its condition has held long enough. (A program nothing loads; its bank is that of the loaded copy at 12EA.)
 ; HOW: A jump table through zTemp00-01.
 ; WAITS: no.
-; Entry: X the object. Exit: C set when the condition has held its count. Nothing is known to reach it.
+; Entry: X the object. Exit: C (true) set when the condition has held its count. Nothing is known to reach it.
 RevealTests032A = $AEE4 ; the test for each argument 0 to 4
 TestRevealCondition032A:
     lda a:OBJ_START_ARG-1,x
@@ -330,7 +328,8 @@ TestRevealCondition032A:
 ; state restarts the count. (A program nothing loads; its bank is that of the loaded copy at 12EA.)
 ; HOW: A compare, INC and a compare.
 ; WAITS: no.
-; Entry: X the object. Exit: C the answer; A the state or the count. Nothing is known to reach it.
+; Entry: X the object. Exit: C (true) the answer; its caller (WaitRevealCondition, through TestRevealCondition) reads
+; C only. Nothing is known to reach it.
 RevealWhenPlayerState2032A:
     lda a:OBJ_STATE
     cmp #$02
@@ -355,7 +354,8 @@ RevealWhenPlayerState2032A_at1:
 ; frame restarts the count. (A program nothing loads; its bank is that of the loaded copy at 12EA.)
 ; HOW: A compare, INC and a compare; not yet long enough branches to the CLC and RTS of RevealWhenPlayerState2.
 ; WAITS: no.
-; Entry: X the object. Exit: C the answer; A the frame or the count. Nothing is known to reach it.
+; Entry: X the object. Exit: C (true) the answer; its caller (WaitRevealCondition, through TestRevealCondition) reads
+; C only. Nothing is known to reach it.
 RevealWhenPlayerFrame47032A:
     lda a:OBJ_FRAME
     cmp #$47
@@ -377,7 +377,8 @@ RevealWhenPlayerFrame47032A_at0:
 ; state restarts the count. (A program nothing loads; its bank is that of the loaded copy at 12EA.)
 ; HOW: A test, INC and a compare; not yet long enough branches to the CLC and RTS of RevealWhenPlayerState2.
 ; WAITS: no.
-; Entry: X the object. Exit: C the answer; A the state or the count. Nothing is known to reach it.
+; Entry: X the object. Exit: C (true) the answer; its caller (WaitRevealCondition, through TestRevealCondition) reads
+; C only. Nothing is known to reach it.
 RevealWhenPlayerState0032A:
     lda a:OBJ_STATE
     beq RevealWhenPlayerState0032A_at0
@@ -399,8 +400,7 @@ RevealWhenPlayerState0032A_at0:
 ; its bank is that of the loaded copy at 12EA.)
 ; HOW: ApplyVelocityY, DEC, StepObjectFrames.
 ; WAITS: no.
-; Entry: X the object. Exit: A, Y and the flags as the last instruction or call left them; X kept. Nothing is known
-; to reach it.
+; Entry: X the object. Exit: X kept; no caller is known. Nothing is known to reach it.
 RevealList032A = $AF5B ; the frame list after this routine, for kind $88
 RiseThenBecomeKind032A:
     jsr VecApplyVelocityY
@@ -449,8 +449,7 @@ RunRevealObject044A:
 ; HOW: LoadObjectRecord, table reads at eight times the argument from the base just past this routine (the records
 ; the argument selects lie further on), ApplyVelocity.
 ; WAITS: no.
-; Entry: X the object. Exit: A, Y and the flags as the last read or call left them; X kept. Nothing is known to
-; reach it.
+; Entry: X the object. Exit: X kept; no caller is known. Nothing is known to reach it.
 RevealRecords044A = $AEC7 ; eight bytes for each argument; those the argument selects lie past this base
 StartRevealObject044A:
     jsr VecLoadObjectRecord
@@ -481,13 +480,12 @@ StartRevealObject044A:
 ; @routine 044A:6C7 WaitRevealCondition044A
 ; @run 74:AEC7
 ; WHAT IT DOES: Clears the invulnerability timer; while a hit of 1 to 4 is taken and TestRevealCondition says so:
-; sets in zField91 the bit numbered by the previous slot's start argument, puts the previous slot at this place,
-; starts rising at $FF.A0 for $30 frames with frame OBJ_WORK_F and counts the state on. The hit is cleared every
-; frame. (A program nothing loads; its bank is that of the loaded copy at 12EA.)
+; sets in zField91 the bit numbered by the previous slot's start argument, puts this object at the previous slot's
+; place, starts rising at $FF.A0 for $30 frames with frame OBJ_WORK_F and counts the state on. The hit is cleared
+; every frame. (A program nothing loads; its bank is that of the loaded copy at 12EA.)
 ; HOW: Compares of OBJ_HIT_TAKEN, TestRevealCondition, BitMaskFromIndex, CopyObjectPlace with X and Y swapped.
 ; WAITS: no.
-; Entry: X the object. Exit: A, X, Y and the flags as its last instruction or call left them. Nothing is known to
-; reach it.
+; Entry: X the object. Exit: X kept; no caller is known. Nothing is known to reach it.
 BitMaskFromIndex044A = $A959 ; BitMaskFromIndex's bytes in this program
 WaitRevealCondition044A:
     stz a:OBJ_INVULN_TIMER,x
@@ -526,7 +524,7 @@ WaitRevealCondition044A_at0:
 ; once its condition has held long enough. (A program nothing loads; its bank is that of the loaded copy at 12EA.)
 ; HOW: A jump table through zTemp00-01.
 ; WAITS: no.
-; Entry: X the object. Exit: C set when the condition has held its count. Nothing is known to reach it.
+; Entry: X the object. Exit: C (true) set when the condition has held its count. Nothing is known to reach it.
 RevealTests044A = $AF18 ; the test for each argument 0 to 4
 TestRevealCondition044A:
     lda a:OBJ_START_ARG-1,x
@@ -544,7 +542,8 @@ TestRevealCondition044A:
 ; state restarts the count. (A program nothing loads; its bank is that of the loaded copy at 12EA.)
 ; HOW: A compare, INC and a compare.
 ; WAITS: no.
-; Entry: X the object. Exit: C the answer; A the state or the count. Nothing is known to reach it.
+; Entry: X the object. Exit: C (true) the answer; its caller (WaitRevealCondition, through TestRevealCondition) reads
+; C only. Nothing is known to reach it.
 RevealWhenPlayerState2044A:
     lda a:OBJ_STATE
     cmp #$02
@@ -569,7 +568,8 @@ RevealWhenPlayerState2044A_at1:
 ; frame restarts the count. (A program nothing loads; its bank is that of the loaded copy at 12EA.)
 ; HOW: A compare, INC and a compare; not yet long enough branches to the CLC and RTS of RevealWhenPlayerState2.
 ; WAITS: no.
-; Entry: X the object. Exit: C the answer; A the frame or the count. Nothing is known to reach it.
+; Entry: X the object. Exit: C (true) the answer; its caller (WaitRevealCondition, through TestRevealCondition) reads
+; C only. Nothing is known to reach it.
 RevealWhenPlayerFrame47044A:
     lda a:OBJ_FRAME
     cmp #$47
@@ -591,7 +591,8 @@ RevealWhenPlayerFrame47044A_at0:
 ; state restarts the count. (A program nothing loads; its bank is that of the loaded copy at 12EA.)
 ; HOW: A test, INC and a compare; not yet long enough branches to the CLC and RTS of RevealWhenPlayerState2.
 ; WAITS: no.
-; Entry: X the object. Exit: C the answer; A the state or the count. Nothing is known to reach it.
+; Entry: X the object. Exit: C (true) the answer; its caller (WaitRevealCondition, through TestRevealCondition) reads
+; C only. Nothing is known to reach it.
 RevealWhenPlayerState0044A:
     lda a:OBJ_STATE
     beq RevealWhenPlayerState0044A_at0
@@ -613,8 +614,7 @@ RevealWhenPlayerState0044A_at0:
 ; its bank is that of the loaded copy at 12EA.)
 ; HOW: ApplyVelocityY, DEC, StepObjectFrames.
 ; WAITS: no.
-; Entry: X the object. Exit: A, Y and the flags as the last instruction or call left them; X kept. Nothing is known
-; to reach it.
+; Entry: X the object. Exit: X kept; no caller is known. Nothing is known to reach it.
 RevealList044A = $AF8F ; the frame list after this routine, for kind $88
 RiseThenBecomeKind044A:
     jsr VecApplyVelocityY
@@ -661,8 +661,7 @@ RunRevealObject051A:
 ; HOW: LoadObjectRecord, table reads at eight times the argument from the base just past this routine (the records
 ; the argument selects lie further on), ApplyVelocity.
 ; WAITS: no.
-; Entry: X the object. Exit: A, Y and the flags as the last read or call left them; X kept. Nothing is known to
-; reach it.
+; Entry: X the object. Exit: X kept; no caller is known. Nothing is known to reach it.
 RevealRecords051A = $AEF4 ; eight bytes for each argument; those the argument selects lie past this base
 StartRevealObject051A:
     jsr VecLoadObjectRecord
@@ -693,13 +692,12 @@ StartRevealObject051A:
 ; @routine 051A:6F4 WaitRevealCondition051A
 ; @run 70:AEF4
 ; WHAT IT DOES: Clears the invulnerability timer; while a hit of 1 to 4 is taken and TestRevealCondition says so:
-; sets in zField91 the bit numbered by the previous slot's start argument, puts the previous slot at this place,
-; starts rising at $FF.A0 for $30 frames with frame OBJ_WORK_F and counts the state on. The hit is cleared every
-; frame. (Stage 02's overlay.)
+; sets in zField91 the bit numbered by the previous slot's start argument, puts this object at the previous slot's
+; place, starts rising at $FF.A0 for $30 frames with frame OBJ_WORK_F and counts the state on. The hit is cleared
+; every frame. (Stage 02's overlay.)
 ; HOW: Compares of OBJ_HIT_TAKEN, TestRevealCondition, BitMaskFromIndex, CopyObjectPlace with X and Y swapped.
 ; WAITS: no.
-; Entry: X the object. Exit: A, X, Y and the flags as its last instruction or call left them. Nothing is known to
-; reach it.
+; Entry: X the object. Exit: X kept; no caller is known. Nothing is known to reach it.
 WaitRevealCondition051A:
     stz a:OBJ_INVULN_TIMER,x
     lda a:OBJ_HIT_TAKEN,x
@@ -737,7 +735,7 @@ WaitRevealCondition051A_at0:
 ; once its condition has held long enough. (Stage 02's overlay.)
 ; HOW: A jump table through zTemp00-01.
 ; WAITS: no.
-; Entry: X the object. Exit: C set when the condition has held its count. Nothing is known to reach it.
+; Entry: X the object. Exit: C (true) set when the condition has held its count. Nothing is known to reach it.
 RevealTests051A = $AF45 ; the test for each argument 0 to 4
 TestRevealCondition051A:
     lda a:OBJ_START_ARG-1,x
@@ -755,7 +753,8 @@ TestRevealCondition051A:
 ; state restarts the count. (Stage 02's overlay.)
 ; HOW: A compare, INC and a compare.
 ; WAITS: no.
-; Entry: X the object. Exit: C the answer; A the state or the count. Nothing is known to reach it.
+; Entry: X the object. Exit: C (true) the answer; its caller (WaitRevealCondition, through TestRevealCondition) reads
+; C only. Nothing is known to reach it.
 RevealWhenPlayerState2051A:
     lda a:OBJ_STATE
     cmp #$02
@@ -780,7 +779,8 @@ RevealWhenPlayerState2051A_at1:
 ; frame restarts the count. (Stage 02's overlay.)
 ; HOW: A compare, INC and a compare; not yet long enough branches to the CLC and RTS of RevealWhenPlayerState2.
 ; WAITS: no.
-; Entry: X the object. Exit: C the answer; A the frame or the count. Nothing is known to reach it.
+; Entry: X the object. Exit: C (true) the answer; its caller (WaitRevealCondition, through TestRevealCondition) reads
+; C only. Nothing is known to reach it.
 RevealWhenPlayerFrame47051A:
     lda a:OBJ_FRAME
     cmp #$47
@@ -802,7 +802,8 @@ RevealWhenPlayerFrame47051A_at0:
 ; state restarts the count. (Stage 02's overlay.)
 ; HOW: A test, INC and a compare; not yet long enough branches to the CLC and RTS of RevealWhenPlayerState2.
 ; WAITS: no.
-; Entry: X the object. Exit: C the answer; A the state or the count. Nothing is known to reach it.
+; Entry: X the object. Exit: C (true) the answer; its caller (WaitRevealCondition, through TestRevealCondition) reads
+; C only. Nothing is known to reach it.
 RevealWhenPlayerState0051A:
     lda a:OBJ_STATE
     beq RevealWhenPlayerState0051A_at0
@@ -823,8 +824,7 @@ RevealWhenPlayerState0051A_at0:
 ; state 0. Until then, when that kind is $88, steps the frame list after this routine. (Stage 02's overlay.)
 ; HOW: ApplyVelocityY, DEC, StepObjectFrames.
 ; WAITS: no.
-; Entry: X the object. Exit: A, Y and the flags as the last instruction or call left them; X kept. Nothing is known
-; to reach it.
+; Entry: X the object. Exit: X kept; no caller is known. Nothing is known to reach it.
 RevealList051A = $AFBC ; the frame list after this routine, for kind $88
 RiseThenBecomeKind051A:
     jsr VecApplyVelocityY
@@ -872,8 +872,7 @@ RunRevealObject05CA:
 ; HOW: LoadObjectRecord, table reads at eight times the argument from the base just past this routine (the records
 ; the argument selects lie further on), ApplyVelocity.
 ; WAITS: no.
-; Entry: X the object. Exit: A, Y and the flags as the last read or call left them; X kept. Nothing is known to
-; reach it.
+; Entry: X the object. Exit: X kept; no caller is known. Nothing is known to reach it.
 RevealRecords05CA = $AD8F ; eight bytes for each argument; those the argument selects lie past this base
 StartRevealObject05CA:
     jsr VecLoadObjectRecord
@@ -904,13 +903,12 @@ StartRevealObject05CA:
 ; @routine 05CA:58F WaitRevealCondition05CA
 ; @run 70:AD8F
 ; WHAT IT DOES: Clears the invulnerability timer; while a hit of 1 to 4 is taken and TestRevealCondition says so:
-; sets in zField91 the bit numbered by the previous slot's start argument, puts the previous slot at this place,
-; starts rising at $FF.A0 for $30 frames with frame OBJ_WORK_F and counts the state on. The hit is cleared every
-; frame. (Secret stage 02's overlay.)
+; sets in zField91 the bit numbered by the previous slot's start argument, puts this object at the previous slot's
+; place, starts rising at $FF.A0 for $30 frames with frame OBJ_WORK_F and counts the state on. The hit is cleared
+; every frame. (Secret stage 02's overlay.)
 ; HOW: Compares of OBJ_HIT_TAKEN, TestRevealCondition, BitMaskFromIndex, CopyObjectPlace with X and Y swapped.
 ; WAITS: no.
-; Entry: X the object. Exit: A, X, Y and the flags as its last instruction or call left them. Nothing is known to
-; reach it.
+; Entry: X the object. Exit: X kept; no caller is known. Nothing is known to reach it.
 WaitRevealCondition05CA:
     stz a:OBJ_INVULN_TIMER,x
     lda a:OBJ_HIT_TAKEN,x
@@ -948,7 +946,7 @@ WaitRevealCondition05CA_at0:
 ; once its condition has held long enough. (Secret stage 02's overlay.)
 ; HOW: A jump table through zTemp00-01.
 ; WAITS: no.
-; Entry: X the object. Exit: C set when the condition has held its count. Nothing is known to reach it.
+; Entry: X the object. Exit: C (true) set when the condition has held its count. Nothing is known to reach it.
 RevealTests05CA = $ADE0 ; the test for each argument 0 to 4
 TestRevealCondition05CA:
     lda a:OBJ_START_ARG-1,x
@@ -966,7 +964,8 @@ TestRevealCondition05CA:
 ; state restarts the count. (Secret stage 02's overlay.)
 ; HOW: A compare, INC and a compare.
 ; WAITS: no.
-; Entry: X the object. Exit: C the answer; A the state or the count. Nothing is known to reach it.
+; Entry: X the object. Exit: C (true) the answer; its caller (WaitRevealCondition, through TestRevealCondition) reads
+; C only. Nothing is known to reach it.
 RevealWhenPlayerState205CA:
     lda a:OBJ_STATE
     cmp #$02
@@ -991,7 +990,8 @@ RevealWhenPlayerState205CA_at1:
 ; frame restarts the count. (Secret stage 02's overlay.)
 ; HOW: A compare, INC and a compare; not yet long enough branches to the CLC and RTS of RevealWhenPlayerState2.
 ; WAITS: no.
-; Entry: X the object. Exit: C the answer; A the frame or the count. Nothing is known to reach it.
+; Entry: X the object. Exit: C (true) the answer; its caller (WaitRevealCondition, through TestRevealCondition) reads
+; C only. Nothing is known to reach it.
 RevealWhenPlayerFrame4705CA:
     lda a:OBJ_FRAME
     cmp #$47
@@ -1013,7 +1013,8 @@ RevealWhenPlayerFrame4705CA_at0:
 ; state restarts the count. (Secret stage 02's overlay.)
 ; HOW: A test, INC and a compare; not yet long enough branches to the CLC and RTS of RevealWhenPlayerState2.
 ; WAITS: no.
-; Entry: X the object. Exit: C the answer; A the state or the count. Nothing is known to reach it.
+; Entry: X the object. Exit: C (true) the answer; its caller (WaitRevealCondition, through TestRevealCondition) reads
+; C only. Nothing is known to reach it.
 RevealWhenPlayerState005CA:
     lda a:OBJ_STATE
     beq RevealWhenPlayerState005CA_at0
@@ -1034,8 +1035,7 @@ RevealWhenPlayerState005CA_at0:
 ; state 0. Until then, when that kind is $88, steps the frame list after this routine. (Secret stage 02's overlay.)
 ; HOW: ApplyVelocityY, DEC, StepObjectFrames.
 ; WAITS: no.
-; Entry: X the object. Exit: A, Y and the flags as the last instruction or call left them; X kept. Nothing is known
-; to reach it.
+; Entry: X the object. Exit: X kept; no caller is known. Nothing is known to reach it.
 RevealList05CA = $AE57 ; the frame list after this routine, for kind $88
 RiseThenBecomeKind05CA:
     jsr VecApplyVelocityY
@@ -1083,8 +1083,7 @@ RunRevealObject072A:
 ; HOW: LoadObjectRecord, table reads at eight times the argument from the base just past this routine (the records
 ; the argument selects lie further on), ApplyVelocity.
 ; WAITS: no.
-; Entry: X the object. Exit: A, Y and the flags as the last read or call left them; X kept. Nothing is known to
-; reach it.
+; Entry: X the object. Exit: X kept; no caller is known. Nothing is known to reach it.
 RevealRecords072A = $ADC3 ; eight bytes for each argument; those the argument selects lie past this base
 StartRevealObject072A:
     jsr VecLoadObjectRecord
@@ -1115,13 +1114,12 @@ StartRevealObject072A:
 ; @routine 072A:5C3 WaitRevealCondition072A
 ; @run 70:ADC3
 ; WHAT IT DOES: Clears the invulnerability timer; while a hit of 1 to 4 is taken and TestRevealCondition says so:
-; sets in zField91 the bit numbered by the previous slot's start argument, puts the previous slot at this place,
-; starts rising at $FF.A0 for $30 frames with frame OBJ_WORK_F and counts the state on. The hit is cleared every
-; frame. (Secret stage 03's overlay.)
+; sets in zField91 the bit numbered by the previous slot's start argument, puts this object at the previous slot's
+; place, starts rising at $FF.A0 for $30 frames with frame OBJ_WORK_F and counts the state on. The hit is cleared
+; every frame. (Secret stage 03's overlay.)
 ; HOW: Compares of OBJ_HIT_TAKEN, TestRevealCondition, BitMaskFromIndex, CopyObjectPlace with X and Y swapped.
 ; WAITS: no.
-; Entry: X the object. Exit: A, X, Y and the flags as its last instruction or call left them. Nothing is known to
-; reach it.
+; Entry: X the object. Exit: X kept; no caller is known. Nothing is known to reach it.
 WaitRevealCondition072A:
     stz a:OBJ_INVULN_TIMER,x
     lda a:OBJ_HIT_TAKEN,x
@@ -1159,7 +1157,7 @@ WaitRevealCondition072A_at0:
 ; once its condition has held long enough. (Secret stage 03's overlay.)
 ; HOW: A jump table through zTemp00-01.
 ; WAITS: no.
-; Entry: X the object. Exit: C set when the condition has held its count. Nothing is known to reach it.
+; Entry: X the object. Exit: C (true) set when the condition has held its count. Nothing is known to reach it.
 RevealTests072A = $AE14 ; the test for each argument 0 to 4
 TestRevealCondition072A:
     lda a:OBJ_START_ARG-1,x
@@ -1177,7 +1175,8 @@ TestRevealCondition072A:
 ; state restarts the count. (Secret stage 03's overlay.)
 ; HOW: A compare, INC and a compare.
 ; WAITS: no.
-; Entry: X the object. Exit: C the answer; A the state or the count. Nothing is known to reach it.
+; Entry: X the object. Exit: C (true) the answer; its caller (WaitRevealCondition, through TestRevealCondition) reads
+; C only. Nothing is known to reach it.
 RevealWhenPlayerState2072A:
     lda a:OBJ_STATE
     cmp #$02
@@ -1202,7 +1201,8 @@ RevealWhenPlayerState2072A_at1:
 ; frame restarts the count. (Secret stage 03's overlay.)
 ; HOW: A compare, INC and a compare; not yet long enough branches to the CLC and RTS of RevealWhenPlayerState2.
 ; WAITS: no.
-; Entry: X the object. Exit: C the answer; A the frame or the count. Nothing is known to reach it.
+; Entry: X the object. Exit: C (true) the answer; its caller (WaitRevealCondition, through TestRevealCondition) reads
+; C only. Nothing is known to reach it.
 RevealWhenPlayerFrame47072A:
     lda a:OBJ_FRAME
     cmp #$47
@@ -1224,7 +1224,8 @@ RevealWhenPlayerFrame47072A_at0:
 ; state restarts the count. (Secret stage 03's overlay.)
 ; HOW: A test, INC and a compare; not yet long enough branches to the CLC and RTS of RevealWhenPlayerState2.
 ; WAITS: no.
-; Entry: X the object. Exit: C the answer; A the state or the count. Nothing is known to reach it.
+; Entry: X the object. Exit: C (true) the answer; its caller (WaitRevealCondition, through TestRevealCondition) reads
+; C only. Nothing is known to reach it.
 RevealWhenPlayerState0072A:
     lda a:OBJ_STATE
     beq RevealWhenPlayerState0072A_at0
@@ -1245,8 +1246,7 @@ RevealWhenPlayerState0072A_at0:
 ; state 0. Until then, when that kind is $88, steps the frame list after this routine. (Secret stage 03's overlay.)
 ; HOW: ApplyVelocityY, DEC, StepObjectFrames.
 ; WAITS: no.
-; Entry: X the object. Exit: A, Y and the flags as the last instruction or call left them; X kept. Nothing is known
-; to reach it.
+; Entry: X the object. Exit: X kept; no caller is known. Nothing is known to reach it.
 RevealList072A = $AE8B ; the frame list after this routine, for kind $88
 RiseThenBecomeKind072A:
     jsr VecApplyVelocityY
@@ -1294,8 +1294,7 @@ RunRevealObject088C:
 ; HOW: LoadObjectRecord, table reads at eight times the argument from the base just past this routine (the records
 ; the argument selects lie further on), ApplyVelocity.
 ; WAITS: no.
-; Entry: X the object. Exit: A, Y and the flags as the last read or call left them; X kept. Nothing is known to
-; reach it.
+; Entry: X the object. Exit: X kept; no caller is known. Nothing is known to reach it.
 RevealRecords088C = $BEFA ; eight bytes for each argument; those the argument selects lie past this base
 StartRevealObject088C:
     jsr VecLoadObjectRecord
@@ -1326,13 +1325,12 @@ StartRevealObject088C:
 ; @routine 088C:6FA WaitRevealCondition088C
 ; @run 70:BEFA
 ; WHAT IT DOES: Clears the invulnerability timer; while a hit of 1 to 4 is taken and TestRevealCondition says so:
-; sets in zField91 the bit numbered by the previous slot's start argument, puts the previous slot at this place,
-; starts rising at $FF.A0 for $30 frames with frame OBJ_WORK_F and counts the state on. The hit is cleared every
-; frame. (Secret stage 04's overlay.)
+; sets in zField91 the bit numbered by the previous slot's start argument, puts this object at the previous slot's
+; place, starts rising at $FF.A0 for $30 frames with frame OBJ_WORK_F and counts the state on. The hit is cleared
+; every frame. (Secret stage 04's overlay.)
 ; HOW: Compares of OBJ_HIT_TAKEN, TestRevealCondition, BitMaskFromIndex, CopyObjectPlace with X and Y swapped.
 ; WAITS: no.
-; Entry: X the object. Exit: A, X, Y and the flags as its last instruction or call left them. Nothing is known to
-; reach it.
+; Entry: X the object. Exit: X kept; no caller is known. Nothing is known to reach it.
 WaitRevealCondition088C:
     stz a:OBJ_INVULN_TIMER,x
     lda a:OBJ_HIT_TAKEN,x
@@ -1370,7 +1368,7 @@ WaitRevealCondition088C_at0:
 ; once its condition has held long enough. (Secret stage 04's overlay.)
 ; HOW: A jump table through zTemp00-01.
 ; WAITS: no.
-; Entry: X the object. Exit: C set when the condition has held its count. Nothing is known to reach it.
+; Entry: X the object. Exit: C (true) set when the condition has held its count. Nothing is known to reach it.
 RevealTests088C = $BF4B ; the test for each argument 0 to 4
 TestRevealCondition088C:
     lda a:OBJ_START_ARG-1,x
@@ -1388,7 +1386,8 @@ TestRevealCondition088C:
 ; state restarts the count. (Secret stage 04's overlay.)
 ; HOW: A compare, INC and a compare.
 ; WAITS: no.
-; Entry: X the object. Exit: C the answer; A the state or the count. Nothing is known to reach it.
+; Entry: X the object. Exit: C (true) the answer; its caller (WaitRevealCondition, through TestRevealCondition) reads
+; C only. Nothing is known to reach it.
 RevealWhenPlayerState2088C:
     lda a:OBJ_STATE
     cmp #$02
@@ -1413,7 +1412,8 @@ RevealWhenPlayerState2088C_at1:
 ; frame restarts the count. (Secret stage 04's overlay.)
 ; HOW: A compare, INC and a compare; not yet long enough branches to the CLC and RTS of RevealWhenPlayerState2.
 ; WAITS: no.
-; Entry: X the object. Exit: C the answer; A the frame or the count. Nothing is known to reach it.
+; Entry: X the object. Exit: C (true) the answer; its caller (WaitRevealCondition, through TestRevealCondition) reads
+; C only. Nothing is known to reach it.
 RevealWhenPlayerFrame47088C:
     lda a:OBJ_FRAME
     cmp #$47
@@ -1435,7 +1435,8 @@ RevealWhenPlayerFrame47088C_at0:
 ; state restarts the count. (Secret stage 04's overlay.)
 ; HOW: A test, INC and a compare; not yet long enough branches to the CLC and RTS of RevealWhenPlayerState2.
 ; WAITS: no.
-; Entry: X the object. Exit: C the answer; A the state or the count. Nothing is known to reach it.
+; Entry: X the object. Exit: C (true) the answer; its caller (WaitRevealCondition, through TestRevealCondition) reads
+; C only. Nothing is known to reach it.
 RevealWhenPlayerState0088C:
     lda a:OBJ_STATE
     beq RevealWhenPlayerState0088C_at0
@@ -1456,8 +1457,7 @@ RevealWhenPlayerState0088C_at0:
 ; state 0. Until then, when that kind is $88, steps the frame list after this routine. (Secret stage 04's overlay.)
 ; HOW: ApplyVelocityY, DEC, StepObjectFrames.
 ; WAITS: no.
-; Entry: X the object. Exit: A, Y and the flags as the last instruction or call left them; X kept. Nothing is known
-; to reach it.
+; Entry: X the object. Exit: X kept; no caller is known. Nothing is known to reach it.
 RevealList088C = $BFC2 ; the frame list after this routine, for kind $88
 RiseThenBecomeKind088C:
     jsr VecApplyVelocityY
@@ -1504,8 +1504,7 @@ RunRevealObject0BFA:
 ; HOW: LoadObjectRecord, table reads at eight times the argument from the base just past this routine (the records
 ; the argument selects lie further on), ApplyVelocity.
 ; WAITS: no.
-; Entry: X the object. Exit: A, Y and the flags as the last read or call left them; X kept. Nothing is known to
-; reach it.
+; Entry: X the object. Exit: X kept; no caller is known. Nothing is known to reach it.
 RevealRecords0BFA = $AF65 ; eight bytes for each argument; those the argument selects lie past this base
 StartRevealObject0BFA:
     jsr VecLoadObjectRecord
@@ -1536,13 +1535,12 @@ StartRevealObject0BFA:
 ; @routine 0BFA:765 WaitRevealCondition0BFA
 ; @run 70:AF65
 ; WHAT IT DOES: Clears the invulnerability timer; while a hit of 1 to 4 is taken and TestRevealCondition says so:
-; sets in zField91 the bit numbered by the previous slot's start argument, puts the previous slot at this place,
-; starts rising at $FF.A0 for $30 frames with frame OBJ_WORK_F and counts the state on. The hit is cleared every
-; frame. (Stage 07's overlay.)
+; sets in zField91 the bit numbered by the previous slot's start argument, puts this object at the previous slot's
+; place, starts rising at $FF.A0 for $30 frames with frame OBJ_WORK_F and counts the state on. The hit is cleared
+; every frame. (Stage 07's overlay.)
 ; HOW: Compares of OBJ_HIT_TAKEN, TestRevealCondition, BitMaskFromIndex, CopyObjectPlace with X and Y swapped.
 ; WAITS: no.
-; Entry: X the object. Exit: A, X, Y and the flags as its last instruction or call left them. Nothing is known to
-; reach it.
+; Entry: X the object. Exit: X kept; no caller is known. Nothing is known to reach it.
 WaitRevealCondition0BFA:
     stz a:OBJ_INVULN_TIMER,x
     lda a:OBJ_HIT_TAKEN,x
@@ -1580,7 +1578,7 @@ WaitRevealCondition0BFA_at0:
 ; once its condition has held long enough. (Stage 07's overlay.)
 ; HOW: A jump table through zTemp00-01.
 ; WAITS: no.
-; Entry: X the object. Exit: C set when the condition has held its count. Nothing is known to reach it.
+; Entry: X the object. Exit: C (true) set when the condition has held its count. Nothing is known to reach it.
 RevealTests0BFA = $AFB6 ; the test for each argument 0 to 4
 TestRevealCondition0BFA:
     lda a:OBJ_START_ARG-1,x
@@ -1598,7 +1596,8 @@ TestRevealCondition0BFA:
 ; state restarts the count. (Stage 07's overlay.)
 ; HOW: A compare, INC and a compare.
 ; WAITS: no.
-; Entry: X the object. Exit: C the answer; A the state or the count. Nothing is known to reach it.
+; Entry: X the object. Exit: C (true) the answer; its caller (WaitRevealCondition, through TestRevealCondition) reads
+; C only. Nothing is known to reach it.
 RevealWhenPlayerState20BFA:
     lda a:OBJ_STATE
     cmp #$02
@@ -1623,7 +1622,8 @@ RevealWhenPlayerState20BFA_at1:
 ; frame restarts the count. (Stage 07's overlay.)
 ; HOW: A compare, INC and a compare; not yet long enough branches to the CLC and RTS of RevealWhenPlayerState2.
 ; WAITS: no.
-; Entry: X the object. Exit: C the answer; A the frame or the count. Nothing is known to reach it.
+; Entry: X the object. Exit: C (true) the answer; its caller (WaitRevealCondition, through TestRevealCondition) reads
+; C only. Nothing is known to reach it.
 RevealWhenPlayerFrame470BFA:
     lda a:OBJ_FRAME
     cmp #$47
@@ -1646,7 +1646,8 @@ RevealWhenPlayerFrame470BFA_at0:
 ; HOW: A test, INC and a compare; not yet long enough branches to the CLC and RTS of RevealWhenPlayerState2. Its
 ; last SEC and RTS are ReturnCarrySet0BFB, which it runs into.
 ; WAITS: no.
-; Entry: X the object. Exit: C the answer; A the state or the count. Nothing is known to reach it.
+; Entry: X the object. Exit: C (true) the answer; its caller (WaitRevealCondition, through TestRevealCondition) reads
+; C only. Nothing is known to reach it.
 RevealWhenPlayerState00BFA:
     lda a:OBJ_STATE
     beq RevealWhenPlayerState00BFA_at0
@@ -1665,8 +1666,7 @@ RevealWhenPlayerState00BFA_at0:
 ; state 0. Until then, when that kind is $88, steps the frame list after this routine. (Stage 07's overlay.)
 ; HOW: ApplyVelocityY, DEC, StepObjectFrames.
 ; WAITS: no.
-; Entry: X the object. Exit: A, Y and the flags as the last instruction or call left them; X kept. Nothing is known
-; to reach it.
+; Entry: X the object. Exit: X kept; no caller is known. Nothing is known to reach it.
 RevealList0BFA = $B02D ; the frame list after this routine, for kind $88
 RiseThenBecomeKind0BFA:
     jsr VecApplyVelocityY
@@ -1714,8 +1714,7 @@ RunRevealObject0CAA:
 ; HOW: LoadObjectRecord, table reads at eight times the argument from the base just past this routine (the records
 ; the argument selects lie further on), ApplyVelocity.
 ; WAITS: no.
-; Entry: X the object. Exit: A, Y and the flags as the last read or call left them; X kept. Nothing is known to
-; reach it.
+; Entry: X the object. Exit: X kept; no caller is known. Nothing is known to reach it.
 RevealRecords0CAA = $ADCB ; eight bytes for each argument; those the argument selects lie past this base
 StartRevealObject0CAA:
     jsr VecLoadObjectRecord
@@ -1746,13 +1745,12 @@ StartRevealObject0CAA:
 ; @routine 0CAA:5CB WaitRevealCondition0CAA
 ; @run 70:ADCB
 ; WHAT IT DOES: Clears the invulnerability timer; while a hit of 1 to 4 is taken and TestRevealCondition says so:
-; sets in zField91 the bit numbered by the previous slot's start argument, puts the previous slot at this place,
-; starts rising at $FF.A0 for $30 frames with frame OBJ_WORK_F and counts the state on. The hit is cleared every
-; frame. (Secret stage 07's overlay.)
+; sets in zField91 the bit numbered by the previous slot's start argument, puts this object at the previous slot's
+; place, starts rising at $FF.A0 for $30 frames with frame OBJ_WORK_F and counts the state on. The hit is cleared
+; every frame. (Secret stage 07's overlay.)
 ; HOW: Compares of OBJ_HIT_TAKEN, TestRevealCondition, BitMaskFromIndex, CopyObjectPlace with X and Y swapped.
 ; WAITS: no.
-; Entry: X the object. Exit: A, X, Y and the flags as its last instruction or call left them. Nothing is known to
-; reach it.
+; Entry: X the object. Exit: X kept; no caller is known. Nothing is known to reach it.
 WaitRevealCondition0CAA:
     stz a:OBJ_INVULN_TIMER,x
     lda a:OBJ_HIT_TAKEN,x
@@ -1790,7 +1788,7 @@ WaitRevealCondition0CAA_at0:
 ; once its condition has held long enough. (Secret stage 07's overlay.)
 ; HOW: A jump table through zTemp00-01.
 ; WAITS: no.
-; Entry: X the object. Exit: C set when the condition has held its count. Nothing is known to reach it.
+; Entry: X the object. Exit: C (true) set when the condition has held its count. Nothing is known to reach it.
 RevealTests0CAA = $AE1C ; the test for each argument 0 to 4
 TestRevealCondition0CAA:
     lda a:OBJ_START_ARG-1,x
@@ -1808,7 +1806,8 @@ TestRevealCondition0CAA:
 ; state restarts the count. (Secret stage 07's overlay.)
 ; HOW: A compare, INC and a compare.
 ; WAITS: no.
-; Entry: X the object. Exit: C the answer; A the state or the count. Nothing is known to reach it.
+; Entry: X the object. Exit: C (true) the answer; its caller (WaitRevealCondition, through TestRevealCondition) reads
+; C only. Nothing is known to reach it.
 RevealWhenPlayerState20CAA:
     lda a:OBJ_STATE
     cmp #$02
@@ -1833,7 +1832,8 @@ RevealWhenPlayerState20CAA_at1:
 ; frame restarts the count. (Secret stage 07's overlay.)
 ; HOW: A compare, INC and a compare; not yet long enough branches to the CLC and RTS of RevealWhenPlayerState2.
 ; WAITS: no.
-; Entry: X the object. Exit: C the answer; A the frame or the count. Nothing is known to reach it.
+; Entry: X the object. Exit: C (true) the answer; its caller (WaitRevealCondition, through TestRevealCondition) reads
+; C only. Nothing is known to reach it.
 RevealWhenPlayerFrame470CAA:
     lda a:OBJ_FRAME
     cmp #$47
@@ -1855,7 +1855,8 @@ RevealWhenPlayerFrame470CAA_at0:
 ; state restarts the count. (Secret stage 07's overlay.)
 ; HOW: A test, INC and a compare; not yet long enough branches to the CLC and RTS of RevealWhenPlayerState2.
 ; WAITS: no.
-; Entry: X the object. Exit: C the answer; A the state or the count. Nothing is known to reach it.
+; Entry: X the object. Exit: C (true) the answer; its caller (WaitRevealCondition, through TestRevealCondition) reads
+; C only. Nothing is known to reach it.
 RevealWhenPlayerState00CAA:
     lda a:OBJ_STATE
     beq RevealWhenPlayerState00CAA_at0
@@ -1876,8 +1877,7 @@ RevealWhenPlayerState00CAA_at0:
 ; state 0. Until then, when that kind is $88, steps the frame list after this routine. (Secret stage 07's overlay.)
 ; HOW: ApplyVelocityY, DEC, StepObjectFrames.
 ; WAITS: no.
-; Entry: X the object. Exit: A, Y and the flags as the last instruction or call left them; X kept. Nothing is known
-; to reach it.
+; Entry: X the object. Exit: X kept; no caller is known. Nothing is known to reach it.
 RevealList0CAA = $AE93 ; the frame list after this routine, for kind $88
 RiseThenBecomeKind0CAA:
     jsr VecApplyVelocityY
@@ -1925,8 +1925,7 @@ RunRevealObject0F6A:
 ; HOW: LoadObjectRecord, table reads at eight times the argument from the base just past this routine (the records
 ; the argument selects lie further on), ApplyVelocity.
 ; WAITS: no.
-; Entry: X the object. Exit: A, Y and the flags as the last read or call left them; X kept. Nothing is known to
-; reach it.
+; Entry: X the object. Exit: X kept; no caller is known. Nothing is known to reach it.
 RevealRecords0F6A = $ACEB ; eight bytes for each argument; those the argument selects lie past this base
 StartRevealObject0F6A:
     jsr VecLoadObjectRecord
@@ -1957,13 +1956,12 @@ StartRevealObject0F6A:
 ; @routine 0F6A:4EB WaitRevealCondition0F6A
 ; @run 70:ACEB
 ; WHAT IT DOES: Clears the invulnerability timer; while a hit of 1 to 4 is taken and TestRevealCondition says so:
-; sets in zField91 the bit numbered by the previous slot's start argument, puts the previous slot at this place,
-; starts rising at $FF.A0 for $30 frames with frame OBJ_WORK_F and counts the state on. The hit is cleared every
-; frame. (Secret stage 09's overlay.)
+; sets in zField91 the bit numbered by the previous slot's start argument, puts this object at the previous slot's
+; place, starts rising at $FF.A0 for $30 frames with frame OBJ_WORK_F and counts the state on. The hit is cleared
+; every frame. (Secret stage 09's overlay.)
 ; HOW: Compares of OBJ_HIT_TAKEN, TestRevealCondition, BitMaskFromIndex, CopyObjectPlace with X and Y swapped.
 ; WAITS: no.
-; Entry: X the object. Exit: A, X, Y and the flags as its last instruction or call left them. Nothing is known to
-; reach it.
+; Entry: X the object. Exit: X kept; no caller is known. Nothing is known to reach it.
 WaitRevealCondition0F6A:
     stz a:OBJ_INVULN_TIMER,x
     lda a:OBJ_HIT_TAKEN,x
@@ -2001,7 +1999,7 @@ WaitRevealCondition0F6A_at0:
 ; once its condition has held long enough. (Secret stage 09's overlay.)
 ; HOW: A jump table through zTemp00-01.
 ; WAITS: no.
-; Entry: X the object. Exit: C set when the condition has held its count. Nothing is known to reach it.
+; Entry: X the object. Exit: C (true) set when the condition has held its count. Nothing is known to reach it.
 RevealTests0F6A = $AD3C ; the test for each argument 0 to 4
 TestRevealCondition0F6A:
     lda a:OBJ_START_ARG-1,x
@@ -2019,7 +2017,8 @@ TestRevealCondition0F6A:
 ; state restarts the count. (Secret stage 09's overlay.)
 ; HOW: A compare, INC and a compare.
 ; WAITS: no.
-; Entry: X the object. Exit: C the answer; A the state or the count. Nothing is known to reach it.
+; Entry: X the object. Exit: C (true) the answer; its caller (WaitRevealCondition, through TestRevealCondition) reads
+; C only. Nothing is known to reach it.
 RevealWhenPlayerState20F6A:
     lda a:OBJ_STATE
     cmp #$02
@@ -2044,7 +2043,8 @@ RevealWhenPlayerState20F6A_at1:
 ; frame restarts the count. (Secret stage 09's overlay.)
 ; HOW: A compare, INC and a compare; not yet long enough branches to the CLC and RTS of RevealWhenPlayerState2.
 ; WAITS: no.
-; Entry: X the object. Exit: C the answer; A the frame or the count. Nothing is known to reach it.
+; Entry: X the object. Exit: C (true) the answer; its caller (WaitRevealCondition, through TestRevealCondition) reads
+; C only. Nothing is known to reach it.
 RevealWhenPlayerFrame470F6A:
     lda a:OBJ_FRAME
     cmp #$47
@@ -2066,7 +2066,8 @@ RevealWhenPlayerFrame470F6A_at0:
 ; state restarts the count. (Secret stage 09's overlay.)
 ; HOW: A test, INC and a compare; not yet long enough branches to the CLC and RTS of RevealWhenPlayerState2.
 ; WAITS: no.
-; Entry: X the object. Exit: C the answer; A the state or the count. Nothing is known to reach it.
+; Entry: X the object. Exit: C (true) the answer; its caller (WaitRevealCondition, through TestRevealCondition) reads
+; C only. Nothing is known to reach it.
 RevealWhenPlayerState00F6A:
     lda a:OBJ_STATE
     beq RevealWhenPlayerState00F6A_at0
@@ -2087,8 +2088,7 @@ RevealWhenPlayerState00F6A_at0:
 ; state 0. Until then, when that kind is $88, steps the frame list after this routine. (Secret stage 09's overlay.)
 ; HOW: ApplyVelocityY, DEC, StepObjectFrames.
 ; WAITS: no.
-; Entry: X the object. Exit: A, Y and the flags as the last instruction or call left them; X kept. Nothing is known
-; to reach it.
+; Entry: X the object. Exit: X kept; no caller is known. Nothing is known to reach it.
 RevealList0F6A = $ADB3 ; the frame list after this routine, for kind $88
 RiseThenBecomeKind0F6A:
     jsr VecApplyVelocityY
@@ -2135,8 +2135,7 @@ RunRevealObject101A:
 ; HOW: LoadObjectRecord, table reads at eight times the argument from the base just past this routine (the records
 ; the argument selects lie further on), ApplyVelocity.
 ; WAITS: no.
-; Entry: X the object. Exit: A, Y and the flags as the last read or call left them; X kept. Nothing is known to
-; reach it.
+; Entry: X the object. Exit: X kept; no caller is known. Nothing is known to reach it.
 RevealRecords101A = $AF45 ; eight bytes for each argument; those the argument selects lie past this base
 StartRevealObject101A:
     jsr VecLoadObjectRecord
@@ -2167,13 +2166,12 @@ StartRevealObject101A:
 ; @routine 101A:745 WaitRevealCondition101A
 ; @run 70:AF45
 ; WHAT IT DOES: Clears the invulnerability timer; while a hit of 1 to 4 is taken and TestRevealCondition says so:
-; sets in zField91 the bit numbered by the previous slot's start argument, puts the previous slot at this place,
-; starts rising at $FF.A0 for $30 frames with frame OBJ_WORK_F and counts the state on. The hit is cleared every
-; frame. (Stage 0A's overlay.)
+; sets in zField91 the bit numbered by the previous slot's start argument, puts this object at the previous slot's
+; place, starts rising at $FF.A0 for $30 frames with frame OBJ_WORK_F and counts the state on. The hit is cleared
+; every frame. (Stage 0A's overlay.)
 ; HOW: Compares of OBJ_HIT_TAKEN, TestRevealCondition, BitMaskFromIndex, CopyObjectPlace with X and Y swapped.
 ; WAITS: no.
-; Entry: X the object. Exit: A, X, Y and the flags as its last instruction or call left them. Nothing is known to
-; reach it.
+; Entry: X the object. Exit: X kept; no caller is known. Nothing is known to reach it.
 WaitRevealCondition101A:
     stz a:OBJ_INVULN_TIMER,x
     lda a:OBJ_HIT_TAKEN,x
@@ -2211,7 +2209,7 @@ WaitRevealCondition101A_at0:
 ; once its condition has held long enough. (Stage 0A's overlay.)
 ; HOW: A jump table through zTemp00-01.
 ; WAITS: no.
-; Entry: X the object. Exit: C set when the condition has held its count. Nothing is known to reach it.
+; Entry: X the object. Exit: C (true) set when the condition has held its count. Nothing is known to reach it.
 RevealTests101A = $AF96 ; the test for each argument 0 to 4
 TestRevealCondition101A:
     lda a:OBJ_START_ARG-1,x
@@ -2229,7 +2227,8 @@ TestRevealCondition101A:
 ; state restarts the count. (Stage 0A's overlay.)
 ; HOW: A compare, INC and a compare.
 ; WAITS: no.
-; Entry: X the object. Exit: C the answer; A the state or the count. Nothing is known to reach it.
+; Entry: X the object. Exit: C (true) the answer; its caller (WaitRevealCondition, through TestRevealCondition) reads
+; C only. Nothing is known to reach it.
 RevealWhenPlayerState2101A:
     lda a:OBJ_STATE
     cmp #$02
@@ -2254,7 +2253,8 @@ RevealWhenPlayerState2101A_at1:
 ; frame restarts the count. (Stage 0A's overlay.)
 ; HOW: A compare, INC and a compare; not yet long enough branches to the CLC and RTS of RevealWhenPlayerState2.
 ; WAITS: no.
-; Entry: X the object. Exit: C the answer; A the frame or the count. Nothing is known to reach it.
+; Entry: X the object. Exit: C (true) the answer; its caller (WaitRevealCondition, through TestRevealCondition) reads
+; C only. Nothing is known to reach it.
 RevealWhenPlayerFrame47101A:
     lda a:OBJ_FRAME
     cmp #$47
@@ -2276,7 +2276,8 @@ RevealWhenPlayerFrame47101A_at0:
 ; state restarts the count. (Stage 0A's overlay.)
 ; HOW: A test, INC and a compare; not yet long enough branches to the CLC and RTS of RevealWhenPlayerState2.
 ; WAITS: no.
-; Entry: X the object. Exit: C the answer; A the state or the count. Nothing is known to reach it.
+; Entry: X the object. Exit: C (true) the answer; its caller (WaitRevealCondition, through TestRevealCondition) reads
+; C only. Nothing is known to reach it.
 RevealWhenPlayerState0101A:
     lda a:OBJ_STATE
     beq RevealWhenPlayerState0101A_at0
@@ -2297,8 +2298,7 @@ RevealWhenPlayerState0101A_at0:
 ; state 0. Until then, when that kind is $88, steps the frame list after this routine. (Stage 0A's overlay.)
 ; HOW: ApplyVelocityY, DEC, StepObjectFrames.
 ; WAITS: no.
-; Entry: X the object. Exit: A, Y and the flags as the last instruction or call left them; X kept. Nothing is known
-; to reach it.
+; Entry: X the object. Exit: X kept; no caller is known. Nothing is known to reach it.
 RevealList101A = $B00D ; the frame list after this routine, for kind $88
 RiseThenBecomeKind101A:
     jsr VecApplyVelocityY
@@ -2346,8 +2346,7 @@ RunRevealObject10CA:
 ; HOW: LoadObjectRecord, table reads at eight times the argument from the base just past this routine (the records
 ; the argument selects lie further on), ApplyVelocity.
 ; WAITS: no.
-; Entry: X the object. Exit: A, Y and the flags as the last read or call left them; X kept. Nothing is known to
-; reach it.
+; Entry: X the object. Exit: X kept; no caller is known. Nothing is known to reach it.
 RevealRecords10CA = $AE22 ; eight bytes for each argument; those the argument selects lie past this base
 StartRevealObject10CA:
     jsr VecLoadObjectRecord
@@ -2378,13 +2377,12 @@ StartRevealObject10CA:
 ; @routine 10CA:622 WaitRevealCondition10CA
 ; @run 70:AE22
 ; WHAT IT DOES: Clears the invulnerability timer; while a hit of 1 to 4 is taken and TestRevealCondition says so:
-; sets in zField91 the bit numbered by the previous slot's start argument, puts the previous slot at this place,
-; starts rising at $FF.A0 for $30 frames with frame OBJ_WORK_F and counts the state on. The hit is cleared every
-; frame. (Secret stage 0A's overlay.)
+; sets in zField91 the bit numbered by the previous slot's start argument, puts this object at the previous slot's
+; place, starts rising at $FF.A0 for $30 frames with frame OBJ_WORK_F and counts the state on. The hit is cleared
+; every frame. (Secret stage 0A's overlay.)
 ; HOW: Compares of OBJ_HIT_TAKEN, TestRevealCondition, BitMaskFromIndex, CopyObjectPlace with X and Y swapped.
 ; WAITS: no.
-; Entry: X the object. Exit: A, X, Y and the flags as its last instruction or call left them. Nothing is known to
-; reach it.
+; Entry: X the object. Exit: X kept; no caller is known. Nothing is known to reach it.
 WaitRevealCondition10CA:
     stz a:OBJ_INVULN_TIMER,x
     lda a:OBJ_HIT_TAKEN,x
@@ -2422,7 +2420,7 @@ WaitRevealCondition10CA_at0:
 ; once its condition has held long enough. (Secret stage 0A's overlay.)
 ; HOW: A jump table through zTemp00-01.
 ; WAITS: no.
-; Entry: X the object. Exit: C set when the condition has held its count. Nothing is known to reach it.
+; Entry: X the object. Exit: C (true) set when the condition has held its count. Nothing is known to reach it.
 RevealTests10CA = $AE73 ; the test for each argument 0 to 4
 TestRevealCondition10CA:
     lda a:OBJ_START_ARG-1,x
@@ -2440,7 +2438,8 @@ TestRevealCondition10CA:
 ; state restarts the count. (Secret stage 0A's overlay.)
 ; HOW: A compare, INC and a compare.
 ; WAITS: no.
-; Entry: X the object. Exit: C the answer; A the state or the count. Nothing is known to reach it.
+; Entry: X the object. Exit: C (true) the answer; its caller (WaitRevealCondition, through TestRevealCondition) reads
+; C only. Nothing is known to reach it.
 RevealWhenPlayerState210CA:
     lda a:OBJ_STATE
     cmp #$02
@@ -2465,7 +2464,8 @@ RevealWhenPlayerState210CA_at1:
 ; frame restarts the count. (Secret stage 0A's overlay.)
 ; HOW: A compare, INC and a compare; not yet long enough branches to the CLC and RTS of RevealWhenPlayerState2.
 ; WAITS: no.
-; Entry: X the object. Exit: C the answer; A the frame or the count. Nothing is known to reach it.
+; Entry: X the object. Exit: C (true) the answer; its caller (WaitRevealCondition, through TestRevealCondition) reads
+; C only. Nothing is known to reach it.
 RevealWhenPlayerFrame4710CA:
     lda a:OBJ_FRAME
     cmp #$47
@@ -2487,7 +2487,8 @@ RevealWhenPlayerFrame4710CA_at0:
 ; state restarts the count. (Secret stage 0A's overlay.)
 ; HOW: A test, INC and a compare; not yet long enough branches to the CLC and RTS of RevealWhenPlayerState2.
 ; WAITS: no.
-; Entry: X the object. Exit: C the answer; A the state or the count. Nothing is known to reach it.
+; Entry: X the object. Exit: C (true) the answer; its caller (WaitRevealCondition, through TestRevealCondition) reads
+; C only. Nothing is known to reach it.
 RevealWhenPlayerState010CA:
     lda a:OBJ_STATE
     beq RevealWhenPlayerState010CA_at0
@@ -2508,8 +2509,7 @@ RevealWhenPlayerState010CA_at0:
 ; state 0. Until then, when that kind is $88, steps the frame list after this routine. (Secret stage 0A's overlay.)
 ; HOW: ApplyVelocityY, DEC, StepObjectFrames.
 ; WAITS: no.
-; Entry: X the object. Exit: A, Y and the flags as the last instruction or call left them; X kept. Nothing is known
-; to reach it.
+; Entry: X the object. Exit: X kept; no caller is known. Nothing is known to reach it.
 RevealList10CA = $AEEA ; the frame list after this routine, for kind $88
 RiseThenBecomeKind10CA:
     jsr VecApplyVelocityY
@@ -2556,8 +2556,7 @@ RunRevealObject117A:
 ; HOW: LoadObjectRecord, table reads at eight times the argument from the base just past this routine (the records
 ; the argument selects lie further on), ApplyVelocity.
 ; WAITS: no.
-; Entry: X the object. Exit: A, Y and the flags as the last read or call left them; X kept. Nothing is known to
-; reach it.
+; Entry: X the object. Exit: X kept; no caller is known. Nothing is known to reach it.
 RevealRecords117A = $AFA1 ; eight bytes for each argument; those the argument selects lie past this base
 StartRevealObject117A:
     jsr VecLoadObjectRecord
@@ -2588,13 +2587,12 @@ StartRevealObject117A:
 ; @routine 117A:7A1 WaitRevealCondition117A
 ; @run 70:AFA1
 ; WHAT IT DOES: Clears the invulnerability timer; while a hit of 1 to 4 is taken and TestRevealCondition says so:
-; sets in zField91 the bit numbered by the previous slot's start argument, puts the previous slot at this place,
-; starts rising at $FF.A0 for $30 frames with frame OBJ_WORK_F and counts the state on. The hit is cleared every
-; frame. (Stage 0B's overlay.)
+; sets in zField91 the bit numbered by the previous slot's start argument, puts this object at the previous slot's
+; place, starts rising at $FF.A0 for $30 frames with frame OBJ_WORK_F and counts the state on. The hit is cleared
+; every frame. (Stage 0B's overlay.)
 ; HOW: Compares of OBJ_HIT_TAKEN, TestRevealCondition, BitMaskFromIndex, CopyObjectPlace with X and Y swapped.
 ; WAITS: no.
-; Entry: X the object. Exit: A, X, Y and the flags as its last instruction or call left them. Nothing is known to
-; reach it.
+; Entry: X the object. Exit: X kept; no caller is known. Nothing is known to reach it.
 WaitRevealCondition117A:
     stz a:OBJ_INVULN_TIMER,x
     lda a:OBJ_HIT_TAKEN,x
@@ -2632,7 +2630,7 @@ WaitRevealCondition117A_at0:
 ; once its condition has held long enough. (Stage 0B's overlay.)
 ; HOW: A jump table through zTemp00-01.
 ; WAITS: no.
-; Entry: X the object. Exit: C set when the condition has held its count. Nothing is known to reach it.
+; Entry: X the object. Exit: C (true) set when the condition has held its count. Nothing is known to reach it.
 RevealTests117A = $AFF2 ; the test for each argument 0 to 4
 TestRevealCondition117A:
     lda a:OBJ_START_ARG-1,x
@@ -2650,7 +2648,8 @@ TestRevealCondition117A:
 ; state restarts the count. (Stage 0B's overlay.)
 ; HOW: A compare, INC and a compare.
 ; WAITS: no.
-; Entry: X the object. Exit: C the answer; A the state or the count. Nothing is known to reach it.
+; Entry: X the object. Exit: C (true) the answer; its caller (WaitRevealCondition, through TestRevealCondition) reads
+; C only. Nothing is known to reach it.
 RevealWhenPlayerState2117A:
     lda a:OBJ_STATE
     cmp #$02
@@ -2675,7 +2674,8 @@ RevealWhenPlayerState2117A_at1:
 ; frame restarts the count. (Stage 0B's overlay.)
 ; HOW: A compare, INC and a compare; not yet long enough branches to the CLC and RTS of RevealWhenPlayerState2.
 ; WAITS: no.
-; Entry: X the object. Exit: C the answer; A the frame or the count. Nothing is known to reach it.
+; Entry: X the object. Exit: C (true) the answer; its caller (WaitRevealCondition, through TestRevealCondition) reads
+; C only. Nothing is known to reach it.
 RevealWhenPlayerFrame47117A:
     lda a:OBJ_FRAME
     cmp #$47
@@ -2697,7 +2697,8 @@ RevealWhenPlayerFrame47117A_at0:
 ; state restarts the count. (Stage 0B's overlay.)
 ; HOW: A test, INC and a compare; not yet long enough branches to the CLC and RTS of RevealWhenPlayerState2.
 ; WAITS: no.
-; Entry: X the object. Exit: C the answer; A the state or the count. Nothing is known to reach it.
+; Entry: X the object. Exit: C (true) the answer; its caller (WaitRevealCondition, through TestRevealCondition) reads
+; C only. Nothing is known to reach it.
 RevealWhenPlayerState0117A:
     lda a:OBJ_STATE
     beq RevealWhenPlayerState0117A_at0
@@ -2718,8 +2719,7 @@ RevealWhenPlayerState0117A_at0:
 ; state 0. Until then, when that kind is $88, steps the frame list after this routine. (Stage 0B's overlay.)
 ; HOW: ApplyVelocityY, DEC, StepObjectFrames.
 ; WAITS: no.
-; Entry: X the object. Exit: A, Y and the flags as the last instruction or call left them; X kept. Nothing is known
-; to reach it.
+; Entry: X the object. Exit: X kept; no caller is known. Nothing is known to reach it.
 RevealList117A = $B069 ; the frame list after this routine, for kind $88
 RiseThenBecomeKind117A:
     jsr VecApplyVelocityY
@@ -2768,8 +2768,7 @@ RunRevealObject123B:
 ; HOW: LoadObjectRecord, table reads at eight times the argument from the base just past this routine (the records
 ; the argument selects lie further on), ApplyVelocity.
 ; WAITS: no.
-; Entry: X the object. Exit: A, Y and the flags as the last read or call left them; X kept. Nothing is known to
-; reach it.
+; Entry: X the object. Exit: X kept; no caller is known. Nothing is known to reach it.
 RevealRecords123B = $B0C5 ; eight bytes for each argument; those the argument selects lie past this base
 StartRevealObject123B:
     jsr VecLoadObjectRecord
@@ -2800,13 +2799,12 @@ StartRevealObject123B:
 ; @routine 123B:0C5 WaitRevealCondition123B
 ; @run 74:B0C5
 ; WHAT IT DOES: Clears the invulnerability timer; while a hit of 1 to 4 is taken and TestRevealCondition says so:
-; sets in zField91 the bit numbered by the previous slot's start argument, puts the previous slot at this place,
-; starts rising at $FF.A0 for $30 frames with frame OBJ_WORK_F and counts the state on. The hit is cleared every
-; frame. (A program nothing loads; its bank is that of the loaded copy at 12EA.)
+; sets in zField91 the bit numbered by the previous slot's start argument, puts this object at the previous slot's
+; place, starts rising at $FF.A0 for $30 frames with frame OBJ_WORK_F and counts the state on. The hit is cleared
+; every frame. (A program nothing loads; its bank is that of the loaded copy at 12EA.)
 ; HOW: Compares of OBJ_HIT_TAKEN, TestRevealCondition, BitMaskFromIndex, CopyObjectPlace with X and Y swapped.
 ; WAITS: no.
-; Entry: X the object. Exit: A, X, Y and the flags as its last instruction or call left them. Nothing is known to
-; reach it.
+; Entry: X the object. Exit: X kept; no caller is known. Nothing is known to reach it.
 BitMaskFromIndex123B = $A959 ; BitMaskFromIndex's bytes in this program
 WaitRevealCondition123B:
     stz a:OBJ_INVULN_TIMER,x
@@ -2845,7 +2843,7 @@ WaitRevealCondition123B_at0:
 ; once its condition has held long enough. (A program nothing loads; its bank is that of the loaded copy at 12EA.)
 ; HOW: A jump table through zTemp00-01.
 ; WAITS: no.
-; Entry: X the object. Exit: C set when the condition has held its count. Nothing is known to reach it.
+; Entry: X the object. Exit: C (true) set when the condition has held its count. Nothing is known to reach it.
 RevealTests123B = $B116 ; the test for each argument 0 to 4
 TestRevealCondition123B:
     lda a:OBJ_START_ARG-1,x
@@ -2863,7 +2861,8 @@ TestRevealCondition123B:
 ; state restarts the count. (A program nothing loads; its bank is that of the loaded copy at 12EA.)
 ; HOW: A compare, INC and a compare.
 ; WAITS: no.
-; Entry: X the object. Exit: C the answer; A the state or the count. Nothing is known to reach it.
+; Entry: X the object. Exit: C (true) the answer; its caller (WaitRevealCondition, through TestRevealCondition) reads
+; C only. Nothing is known to reach it.
 RevealWhenPlayerState2123B:
     lda a:OBJ_STATE
     cmp #$02
@@ -2888,7 +2887,8 @@ RevealWhenPlayerState2123B_at1:
 ; frame restarts the count. (A program nothing loads; its bank is that of the loaded copy at 12EA.)
 ; HOW: A compare, INC and a compare; not yet long enough branches to the CLC and RTS of RevealWhenPlayerState2.
 ; WAITS: no.
-; Entry: X the object. Exit: C the answer; A the frame or the count. Nothing is known to reach it.
+; Entry: X the object. Exit: C (true) the answer; its caller (WaitRevealCondition, through TestRevealCondition) reads
+; C only. Nothing is known to reach it.
 RevealWhenPlayerFrame47123B:
     lda a:OBJ_FRAME
     cmp #$47
@@ -2910,7 +2910,8 @@ RevealWhenPlayerFrame47123B_at0:
 ; state restarts the count. (A program nothing loads; its bank is that of the loaded copy at 12EA.)
 ; HOW: A test, INC and a compare; not yet long enough branches to the CLC and RTS of RevealWhenPlayerState2.
 ; WAITS: no.
-; Entry: X the object. Exit: C the answer; A the state or the count. Nothing is known to reach it.
+; Entry: X the object. Exit: C (true) the answer; its caller (WaitRevealCondition, through TestRevealCondition) reads
+; C only. Nothing is known to reach it.
 RevealWhenPlayerState0123B:
     lda a:OBJ_STATE
     beq RevealWhenPlayerState0123B_at0
@@ -2932,8 +2933,7 @@ RevealWhenPlayerState0123B_at0:
 ; its bank is that of the loaded copy at 12EA.)
 ; HOW: ApplyVelocityY, DEC, StepObjectFrames.
 ; WAITS: no.
-; Entry: X the object. Exit: A, Y and the flags as the last instruction or call left them; X kept. Nothing is known
-; to reach it.
+; Entry: X the object. Exit: X kept; no caller is known. Nothing is known to reach it.
 RevealList123B = $B18D ; the frame list after this routine, for kind $88
 RiseThenBecomeKind123B:
     jsr VecApplyVelocityY
@@ -2980,8 +2980,7 @@ RunRevealObject12EA:
 ; HOW: LoadObjectRecord, table reads at eight times the argument from the base just past this routine (the records
 ; the argument selects lie further on), ApplyVelocity.
 ; WAITS: no.
-; Entry: X the object. Exit: A, Y and the flags as the last read or call left them; X kept. Nothing is known to
-; reach it.
+; Entry: X the object. Exit: X kept; no caller is known. Nothing is known to reach it.
 RevealRecords12EA = $AD88 ; eight bytes for each argument; those the argument selects lie past this base
 StartRevealObject12EA:
     jsr VecLoadObjectRecord
@@ -3012,13 +3011,12 @@ StartRevealObject12EA:
 ; @routine 12EA:588 WaitRevealCondition12EA
 ; @run 74:AD88
 ; WHAT IT DOES: Clears the invulnerability timer; while a hit of 1 to 4 is taken and TestRevealCondition says so:
-; sets in zField91 the bit numbered by the previous slot's start argument, puts the previous slot at this place,
-; starts rising at $FF.A0 for $30 frames with frame OBJ_WORK_F and counts the state on. The hit is cleared every
-; frame. (Stage 0C's overlay.)
+; sets in zField91 the bit numbered by the previous slot's start argument, puts this object at the previous slot's
+; place, starts rising at $FF.A0 for $30 frames with frame OBJ_WORK_F and counts the state on. The hit is cleared
+; every frame. (Stage 0C's overlay.)
 ; HOW: Compares of OBJ_HIT_TAKEN, TestRevealCondition, BitMaskFromIndex, CopyObjectPlace with X and Y swapped.
 ; WAITS: no.
-; Entry: X the object. Exit: A, X, Y and the flags as its last instruction or call left them. Nothing is known to
-; reach it.
+; Entry: X the object. Exit: X kept; no caller is known. Nothing is known to reach it.
 BitMaskFromIndex12EA = $A959 ; BitMaskFromIndex's bytes in this program
 WaitRevealCondition12EA:
     stz a:OBJ_INVULN_TIMER,x
@@ -3057,7 +3055,7 @@ WaitRevealCondition12EA_at0:
 ; once its condition has held long enough. (Stage 0C's overlay.)
 ; HOW: A jump table through zTemp00-01.
 ; WAITS: no.
-; Entry: X the object. Exit: C set when the condition has held its count. Nothing is known to reach it.
+; Entry: X the object. Exit: C (true) set when the condition has held its count. Nothing is known to reach it.
 RevealTests12EA = $ADD9 ; the test for each argument 0 to 4
 TestRevealCondition12EA:
     lda a:OBJ_START_ARG-1,x
@@ -3075,7 +3073,8 @@ TestRevealCondition12EA:
 ; state restarts the count. (Stage 0C's overlay.)
 ; HOW: A compare, INC and a compare.
 ; WAITS: no.
-; Entry: X the object. Exit: C the answer; A the state or the count. Nothing is known to reach it.
+; Entry: X the object. Exit: C (true) the answer; its caller (WaitRevealCondition, through TestRevealCondition) reads
+; C only. Nothing is known to reach it.
 RevealWhenPlayerState212EA:
     lda a:OBJ_STATE
     cmp #$02
@@ -3100,7 +3099,8 @@ RevealWhenPlayerState212EA_at1:
 ; frame restarts the count. (Stage 0C's overlay.)
 ; HOW: A compare, INC and a compare; not yet long enough branches to the CLC and RTS of RevealWhenPlayerState2.
 ; WAITS: no.
-; Entry: X the object. Exit: C the answer; A the frame or the count. Nothing is known to reach it.
+; Entry: X the object. Exit: C (true) the answer; its caller (WaitRevealCondition, through TestRevealCondition) reads
+; C only. Nothing is known to reach it.
 RevealWhenPlayerFrame4712EA:
     lda a:OBJ_FRAME
     cmp #$47
@@ -3122,7 +3122,8 @@ RevealWhenPlayerFrame4712EA_at0:
 ; state restarts the count. (Stage 0C's overlay.)
 ; HOW: A test, INC and a compare; not yet long enough branches to the CLC and RTS of RevealWhenPlayerState2.
 ; WAITS: no.
-; Entry: X the object. Exit: C the answer; A the state or the count. Nothing is known to reach it.
+; Entry: X the object. Exit: C (true) the answer; its caller (WaitRevealCondition, through TestRevealCondition) reads
+; C only. Nothing is known to reach it.
 RevealWhenPlayerState012EA:
     lda a:OBJ_STATE
     beq RevealWhenPlayerState012EA_at0
@@ -3143,8 +3144,7 @@ RevealWhenPlayerState012EA_at0:
 ; state 0. Until then, when that kind is $88, steps the frame list after this routine. (Stage 0C's overlay.)
 ; HOW: ApplyVelocityY, DEC, StepObjectFrames.
 ; WAITS: no.
-; Entry: X the object. Exit: A, Y and the flags as the last instruction or call left them; X kept. Nothing is known
-; to reach it.
+; Entry: X the object. Exit: X kept; no caller is known. Nothing is known to reach it.
 RevealList12EA = $AE50 ; the frame list after this routine, for kind $88
 RiseThenBecomeKind12EA:
     jsr VecApplyVelocityY
@@ -3193,8 +3193,7 @@ RunRevealObject143A:
 ; HOW: LoadObjectRecord, table reads at eight times the argument from the base just past this routine (the records
 ; the argument selects lie further on), ApplyVelocity.
 ; WAITS: no.
-; Entry: X the object. Exit: A, Y and the flags as the last read or call left them; X kept. Nothing is known to
-; reach it.
+; Entry: X the object. Exit: X kept; no caller is known. Nothing is known to reach it.
 RevealRecords143A = $ADB8 ; eight bytes for each argument; those the argument selects lie past this base
 StartRevealObject143A:
     jsr VecLoadObjectRecord
@@ -3225,13 +3224,12 @@ StartRevealObject143A:
 ; @routine 143A:5B8 WaitRevealCondition143A
 ; @run 74:ADB8
 ; WHAT IT DOES: Clears the invulnerability timer; while a hit of 1 to 4 is taken and TestRevealCondition says so:
-; sets in zField91 the bit numbered by the previous slot's start argument, puts the previous slot at this place,
-; starts rising at $FF.A0 for $30 frames with frame OBJ_WORK_F and counts the state on. The hit is cleared every
-; frame. (A program nothing loads; its bank is that of the loaded copy at 12EA.)
+; sets in zField91 the bit numbered by the previous slot's start argument, puts this object at the previous slot's
+; place, starts rising at $FF.A0 for $30 frames with frame OBJ_WORK_F and counts the state on. The hit is cleared
+; every frame. (A program nothing loads; its bank is that of the loaded copy at 12EA.)
 ; HOW: Compares of OBJ_HIT_TAKEN, TestRevealCondition, BitMaskFromIndex, CopyObjectPlace with X and Y swapped.
 ; WAITS: no.
-; Entry: X the object. Exit: A, X, Y and the flags as its last instruction or call left them. Nothing is known to
-; reach it.
+; Entry: X the object. Exit: X kept; no caller is known. Nothing is known to reach it.
 BitMaskFromIndex143A = $A959 ; BitMaskFromIndex's bytes in this program
 WaitRevealCondition143A:
     stz a:OBJ_INVULN_TIMER,x
@@ -3270,7 +3268,7 @@ WaitRevealCondition143A_at0:
 ; once its condition has held long enough. (A program nothing loads; its bank is that of the loaded copy at 12EA.)
 ; HOW: A jump table through zTemp00-01.
 ; WAITS: no.
-; Entry: X the object. Exit: C set when the condition has held its count. Nothing is known to reach it.
+; Entry: X the object. Exit: C (true) set when the condition has held its count. Nothing is known to reach it.
 RevealTests143A = $AE09 ; the test for each argument 0 to 4
 TestRevealCondition143A:
     lda a:OBJ_START_ARG-1,x
@@ -3288,7 +3286,8 @@ TestRevealCondition143A:
 ; state restarts the count. (A program nothing loads; its bank is that of the loaded copy at 12EA.)
 ; HOW: A compare, INC and a compare.
 ; WAITS: no.
-; Entry: X the object. Exit: C the answer; A the state or the count. Nothing is known to reach it.
+; Entry: X the object. Exit: C (true) the answer; its caller (WaitRevealCondition, through TestRevealCondition) reads
+; C only. Nothing is known to reach it.
 RevealWhenPlayerState2143A:
     lda a:OBJ_STATE
     cmp #$02
@@ -3313,7 +3312,8 @@ RevealWhenPlayerState2143A_at1:
 ; frame restarts the count. (A program nothing loads; its bank is that of the loaded copy at 12EA.)
 ; HOW: A compare, INC and a compare; not yet long enough branches to the CLC and RTS of RevealWhenPlayerState2.
 ; WAITS: no.
-; Entry: X the object. Exit: C the answer; A the frame or the count. Nothing is known to reach it.
+; Entry: X the object. Exit: C (true) the answer; its caller (WaitRevealCondition, through TestRevealCondition) reads
+; C only. Nothing is known to reach it.
 RevealWhenPlayerFrame47143A:
     lda a:OBJ_FRAME
     cmp #$47
@@ -3335,7 +3335,8 @@ RevealWhenPlayerFrame47143A_at0:
 ; state restarts the count. (A program nothing loads; its bank is that of the loaded copy at 12EA.)
 ; HOW: A test, INC and a compare; not yet long enough branches to the CLC and RTS of RevealWhenPlayerState2.
 ; WAITS: no.
-; Entry: X the object. Exit: C the answer; A the state or the count. Nothing is known to reach it.
+; Entry: X the object. Exit: C (true) the answer; its caller (WaitRevealCondition, through TestRevealCondition) reads
+; C only. Nothing is known to reach it.
 RevealWhenPlayerState0143A:
     lda a:OBJ_STATE
     beq RevealWhenPlayerState0143A_at0
@@ -3357,8 +3358,7 @@ RevealWhenPlayerState0143A_at0:
 ; its bank is that of the loaded copy at 12EA.)
 ; HOW: ApplyVelocityY, DEC, StepObjectFrames.
 ; WAITS: no.
-; Entry: X the object. Exit: A, Y and the flags as the last instruction or call left them; X kept. Nothing is known
-; to reach it.
+; Entry: X the object. Exit: X kept; no caller is known. Nothing is known to reach it.
 RevealList143A = $AE80 ; the frame list after this routine, for kind $88
 RiseThenBecomeKind143A:
     jsr VecApplyVelocityY
@@ -3405,8 +3405,7 @@ RunRevealObject161A:
 ; HOW: LoadObjectRecord, table reads at eight times the argument from the base just past this routine (the records
 ; the argument selects lie further on), ApplyVelocity.
 ; WAITS: no.
-; Entry: X the object. Exit: A, Y and the flags as the last read or call left them; X kept. Nothing is known to
-; reach it.
+; Entry: X the object. Exit: X kept; no caller is known. Nothing is known to reach it.
 RevealRecords161A = $AFD1 ; eight bytes for each argument; those the argument selects lie past this base
 StartRevealObject161A:
     jsr VecLoadObjectRecord
@@ -3437,13 +3436,12 @@ StartRevealObject161A:
 ; @routine 161A:7D1 WaitRevealCondition161A
 ; @run 70:AFD1
 ; WHAT IT DOES: Clears the invulnerability timer; while a hit of 1 to 4 is taken and TestRevealCondition says so:
-; sets in zField91 the bit numbered by the previous slot's start argument, puts the previous slot at this place,
-; starts rising at $FF.A0 for $30 frames with frame OBJ_WORK_F and counts the state on. The hit is cleared every
-; frame. (Stage 0E's overlay.)
+; sets in zField91 the bit numbered by the previous slot's start argument, puts this object at the previous slot's
+; place, starts rising at $FF.A0 for $30 frames with frame OBJ_WORK_F and counts the state on. The hit is cleared
+; every frame. (Stage 0E's overlay.)
 ; HOW: Compares of OBJ_HIT_TAKEN, TestRevealCondition, BitMaskFromIndex, CopyObjectPlace with X and Y swapped.
 ; WAITS: no.
-; Entry: X the object. Exit: A, X, Y and the flags as its last instruction or call left them. Nothing is known to
-; reach it.
+; Entry: X the object. Exit: X kept; no caller is known. Nothing is known to reach it.
 WaitRevealCondition161A:
     stz a:OBJ_INVULN_TIMER,x
     lda a:OBJ_HIT_TAKEN,x
@@ -3481,7 +3479,7 @@ WaitRevealCondition161A_at0:
 ; once its condition has held long enough. (Stage 0E's overlay.)
 ; HOW: A jump table through zTemp00-01.
 ; WAITS: no.
-; Entry: X the object. Exit: C set when the condition has held its count. Nothing is known to reach it.
+; Entry: X the object. Exit: C (true) set when the condition has held its count. Nothing is known to reach it.
 RevealTests161A = $B022 ; the test for each argument 0 to 4
 TestRevealCondition161A:
     lda a:OBJ_START_ARG-1,x
@@ -3499,7 +3497,8 @@ TestRevealCondition161A:
 ; state restarts the count. (Stage 0E's overlay.)
 ; HOW: A compare, INC and a compare.
 ; WAITS: no.
-; Entry: X the object. Exit: C the answer; A the state or the count. Nothing is known to reach it.
+; Entry: X the object. Exit: C (true) the answer; its caller (WaitRevealCondition, through TestRevealCondition) reads
+; C only. Nothing is known to reach it.
 RevealWhenPlayerState2161A:
     lda a:OBJ_STATE
     cmp #$02
@@ -3524,7 +3523,8 @@ RevealWhenPlayerState2161A_at1:
 ; frame restarts the count. (Stage 0E's overlay.)
 ; HOW: A compare, INC and a compare; not yet long enough branches to the CLC and RTS of RevealWhenPlayerState2.
 ; WAITS: no.
-; Entry: X the object. Exit: C the answer; A the frame or the count. Nothing is known to reach it.
+; Entry: X the object. Exit: C (true) the answer; its caller (WaitRevealCondition, through TestRevealCondition) reads
+; C only. Nothing is known to reach it.
 RevealWhenPlayerFrame47161A:
     lda a:OBJ_FRAME
     cmp #$47
@@ -3546,7 +3546,8 @@ RevealWhenPlayerFrame47161A_at0:
 ; state restarts the count. (Stage 0E's overlay.)
 ; HOW: A test, INC and a compare; not yet long enough branches to the CLC and RTS of RevealWhenPlayerState2.
 ; WAITS: no.
-; Entry: X the object. Exit: C the answer; A the state or the count. Nothing is known to reach it.
+; Entry: X the object. Exit: C (true) the answer; its caller (WaitRevealCondition, through TestRevealCondition) reads
+; C only. Nothing is known to reach it.
 RevealWhenPlayerState0161A:
     lda a:OBJ_STATE
     beq RevealWhenPlayerState0161A_at0
@@ -3567,8 +3568,7 @@ RevealWhenPlayerState0161A_at0:
 ; state 0. Until then, when that kind is $88, steps the frame list after this routine. (Stage 0E's overlay.)
 ; HOW: ApplyVelocityY, DEC, StepObjectFrames.
 ; WAITS: no.
-; Entry: X the object. Exit: A, Y and the flags as the last instruction or call left them; X kept. Nothing is known
-; to reach it.
+; Entry: X the object. Exit: X kept; no caller is known. Nothing is known to reach it.
 RevealList161A = $B099 ; the frame list after this routine, for kind $88
 RiseThenBecomeKind161A:
     jsr VecApplyVelocityY
@@ -3616,8 +3616,7 @@ RunRevealObject16CA:
 ; HOW: LoadObjectRecord, table reads at eight times the argument from the base just past this routine (the records
 ; the argument selects lie further on), ApplyVelocity.
 ; WAITS: no.
-; Entry: X the object. Exit: A, Y and the flags as the last read or call left them; X kept. Nothing is known to
-; reach it.
+; Entry: X the object. Exit: X kept; no caller is known. Nothing is known to reach it.
 RevealRecords16CA = $ADAB ; eight bytes for each argument; those the argument selects lie past this base
 StartRevealObject16CA:
     jsr VecLoadObjectRecord
@@ -3648,13 +3647,12 @@ StartRevealObject16CA:
 ; @routine 16CA:5AB WaitRevealCondition16CA
 ; @run 70:ADAB
 ; WHAT IT DOES: Clears the invulnerability timer; while a hit of 1 to 4 is taken and TestRevealCondition says so:
-; sets in zField91 the bit numbered by the previous slot's start argument, puts the previous slot at this place,
-; starts rising at $FF.A0 for $30 frames with frame OBJ_WORK_F and counts the state on. The hit is cleared every
-; frame. (Secret stage 0E's overlay.)
+; sets in zField91 the bit numbered by the previous slot's start argument, puts this object at the previous slot's
+; place, starts rising at $FF.A0 for $30 frames with frame OBJ_WORK_F and counts the state on. The hit is cleared
+; every frame. (Secret stage 0E's overlay.)
 ; HOW: Compares of OBJ_HIT_TAKEN, TestRevealCondition, BitMaskFromIndex, CopyObjectPlace with X and Y swapped.
 ; WAITS: no.
-; Entry: X the object. Exit: A, X, Y and the flags as its last instruction or call left them. Nothing is known to
-; reach it.
+; Entry: X the object. Exit: X kept; no caller is known. Nothing is known to reach it.
 WaitRevealCondition16CA:
     stz a:OBJ_INVULN_TIMER,x
     lda a:OBJ_HIT_TAKEN,x
@@ -3692,7 +3690,7 @@ WaitRevealCondition16CA_at0:
 ; once its condition has held long enough. (Secret stage 0E's overlay.)
 ; HOW: A jump table through zTemp00-01.
 ; WAITS: no.
-; Entry: X the object. Exit: C set when the condition has held its count. Nothing is known to reach it.
+; Entry: X the object. Exit: C (true) set when the condition has held its count. Nothing is known to reach it.
 RevealTests16CA = $ADFC ; the test for each argument 0 to 4
 TestRevealCondition16CA:
     lda a:OBJ_START_ARG-1,x
@@ -3710,7 +3708,8 @@ TestRevealCondition16CA:
 ; state restarts the count. (Secret stage 0E's overlay.)
 ; HOW: A compare, INC and a compare.
 ; WAITS: no.
-; Entry: X the object. Exit: C the answer; A the state or the count. Nothing is known to reach it.
+; Entry: X the object. Exit: C (true) the answer; its caller (WaitRevealCondition, through TestRevealCondition) reads
+; C only. Nothing is known to reach it.
 RevealWhenPlayerState216CA:
     lda a:OBJ_STATE
     cmp #$02
@@ -3735,7 +3734,8 @@ RevealWhenPlayerState216CA_at1:
 ; frame restarts the count. (Secret stage 0E's overlay.)
 ; HOW: A compare, INC and a compare; not yet long enough branches to the CLC and RTS of RevealWhenPlayerState2.
 ; WAITS: no.
-; Entry: X the object. Exit: C the answer; A the frame or the count. Nothing is known to reach it.
+; Entry: X the object. Exit: C (true) the answer; its caller (WaitRevealCondition, through TestRevealCondition) reads
+; C only. Nothing is known to reach it.
 RevealWhenPlayerFrame4716CA:
     lda a:OBJ_FRAME
     cmp #$47
@@ -3757,7 +3757,8 @@ RevealWhenPlayerFrame4716CA_at0:
 ; state restarts the count. (Secret stage 0E's overlay.)
 ; HOW: A test, INC and a compare; not yet long enough branches to the CLC and RTS of RevealWhenPlayerState2.
 ; WAITS: no.
-; Entry: X the object. Exit: C the answer; A the state or the count. Nothing is known to reach it.
+; Entry: X the object. Exit: C (true) the answer; its caller (WaitRevealCondition, through TestRevealCondition) reads
+; C only. Nothing is known to reach it.
 RevealWhenPlayerState016CA:
     lda a:OBJ_STATE
     beq RevealWhenPlayerState016CA_at0
@@ -3778,8 +3779,7 @@ RevealWhenPlayerState016CA_at0:
 ; state 0. Until then, when that kind is $88, steps the frame list after this routine. (Secret stage 0E's overlay.)
 ; HOW: ApplyVelocityY, DEC, StepObjectFrames.
 ; WAITS: no.
-; Entry: X the object. Exit: A, Y and the flags as the last instruction or call left them; X kept. Nothing is known
-; to reach it.
+; Entry: X the object. Exit: X kept; no caller is known. Nothing is known to reach it.
 RevealList16CA = $AE73 ; the frame list after this routine, for kind $88
 RiseThenBecomeKind16CA:
     jsr VecApplyVelocityY
@@ -3826,8 +3826,7 @@ RunRevealObject18DA:
 ; HOW: LoadObjectRecord, table reads at eight times the argument from the base just past this routine (the records
 ; the argument selects lie further on), ApplyVelocity.
 ; WAITS: no.
-; Entry: X the object. Exit: A, Y and the flags as the last read or call left them; X kept. Nothing is known to
-; reach it.
+; Entry: X the object. Exit: X kept; no caller is known. Nothing is known to reach it.
 RevealRecords18DA = $ADB3 ; eight bytes for each argument; those the argument selects lie past this base
 StartRevealObject18DA:
     jsr VecLoadObjectRecord
@@ -3858,13 +3857,12 @@ StartRevealObject18DA:
 ; @routine 18DA:5B3 WaitRevealCondition18DA
 ; @run 70:ADB3
 ; WHAT IT DOES: Clears the invulnerability timer; while a hit of 1 to 4 is taken and TestRevealCondition says so:
-; sets in zField91 the bit numbered by the previous slot's start argument, puts the previous slot at this place,
-; starts rising at $FF.A0 for $30 frames with frame OBJ_WORK_F and counts the state on. The hit is cleared every
-; frame. (Stage 10's overlay.)
+; sets in zField91 the bit numbered by the previous slot's start argument, puts this object at the previous slot's
+; place, starts rising at $FF.A0 for $30 frames with frame OBJ_WORK_F and counts the state on. The hit is cleared
+; every frame. (Stage 10's overlay.)
 ; HOW: Compares of OBJ_HIT_TAKEN, TestRevealCondition, BitMaskFromIndex, CopyObjectPlace with X and Y swapped.
 ; WAITS: no.
-; Entry: X the object. Exit: A, X, Y and the flags as its last instruction or call left them. Nothing is known to
-; reach it.
+; Entry: X the object. Exit: X kept; no caller is known. Nothing is known to reach it.
 WaitRevealCondition18DA:
     stz a:OBJ_INVULN_TIMER,x
     lda a:OBJ_HIT_TAKEN,x
@@ -3902,7 +3900,7 @@ WaitRevealCondition18DA_at0:
 ; once its condition has held long enough. (Stage 10's overlay.)
 ; HOW: A jump table through zTemp00-01.
 ; WAITS: no.
-; Entry: X the object. Exit: C set when the condition has held its count. Nothing is known to reach it.
+; Entry: X the object. Exit: C (true) set when the condition has held its count. Nothing is known to reach it.
 RevealTests18DA = $AE04 ; the test for each argument 0 to 4
 TestRevealCondition18DA:
     lda a:OBJ_START_ARG-1,x
@@ -3920,7 +3918,8 @@ TestRevealCondition18DA:
 ; state restarts the count. (Stage 10's overlay.)
 ; HOW: A compare, INC and a compare.
 ; WAITS: no.
-; Entry: X the object. Exit: C the answer; A the state or the count. Nothing is known to reach it.
+; Entry: X the object. Exit: C (true) the answer; its caller (WaitRevealCondition, through TestRevealCondition) reads
+; C only. Nothing is known to reach it.
 RevealWhenPlayerState218DA:
     lda a:OBJ_STATE
     cmp #$02
@@ -3945,7 +3944,8 @@ RevealWhenPlayerState218DA_at1:
 ; frame restarts the count. (Stage 10's overlay.)
 ; HOW: A compare, INC and a compare; not yet long enough branches to the CLC and RTS of RevealWhenPlayerState2.
 ; WAITS: no.
-; Entry: X the object. Exit: C the answer; A the frame or the count. Nothing is known to reach it.
+; Entry: X the object. Exit: C (true) the answer; its caller (WaitRevealCondition, through TestRevealCondition) reads
+; C only. Nothing is known to reach it.
 RevealWhenPlayerFrame4718DA:
     lda a:OBJ_FRAME
     cmp #$47
@@ -3967,7 +3967,8 @@ RevealWhenPlayerFrame4718DA_at0:
 ; state restarts the count. (Stage 10's overlay.)
 ; HOW: A test, INC and a compare; not yet long enough branches to the CLC and RTS of RevealWhenPlayerState2.
 ; WAITS: no.
-; Entry: X the object. Exit: C the answer; A the state or the count. Nothing is known to reach it.
+; Entry: X the object. Exit: C (true) the answer; its caller (WaitRevealCondition, through TestRevealCondition) reads
+; C only. Nothing is known to reach it.
 RevealWhenPlayerState018DA:
     lda a:OBJ_STATE
     beq RevealWhenPlayerState018DA_at0
@@ -3988,8 +3989,7 @@ RevealWhenPlayerState018DA_at0:
 ; state 0. Until then, when that kind is $88, steps the frame list after this routine. (Stage 10's overlay.)
 ; HOW: ApplyVelocityY, DEC, StepObjectFrames.
 ; WAITS: no.
-; Entry: X the object. Exit: A, Y and the flags as the last instruction or call left them; X kept. Nothing is known
-; to reach it.
+; Entry: X the object. Exit: X kept; no caller is known. Nothing is known to reach it.
 RevealList18DA = $AE7B ; the frame list after this routine, for kind $88
 RiseThenBecomeKind18DA:
     jsr VecApplyVelocityY
@@ -4038,8 +4038,7 @@ RunRevealObject1A3B:
 ; HOW: LoadObjectRecord, table reads at eight times the argument from the base just past this routine (the records
 ; the argument selects lie further on), ApplyVelocity.
 ; WAITS: no.
-; Entry: X the object. Exit: A, Y and the flags as the last read or call left them; X kept. Nothing is known to
-; reach it.
+; Entry: X the object. Exit: X kept; no caller is known. Nothing is known to reach it.
 RevealRecords1A3B = $B7AD ; eight bytes for each argument; those the argument selects lie past this base
 StartRevealObject1A3B:
     jsr VecLoadObjectRecord
@@ -4070,13 +4069,12 @@ StartRevealObject1A3B:
 ; @routine 1A3B:7AD WaitRevealCondition1A3B
 ; @run 74:B7AD
 ; WHAT IT DOES: Clears the invulnerability timer; while a hit of 1 to 4 is taken and TestRevealCondition says so:
-; sets in zField91 the bit numbered by the previous slot's start argument, puts the previous slot at this place
-; (CopyObjectPlaceBack), starts rising at $FF.A0 for $30 frames with frame OBJ_WORK_F and counts the state on. The
-; hit is cleared every frame. (A program nothing loads; its bank is that of the loaded copy at 12EA.)
+; sets in zField91 the bit numbered by the previous slot's start argument, puts this object at the previous slot's
+; place (CopyObjectPlaceBack), starts rising at $FF.A0 for $30 frames with frame OBJ_WORK_F and counts the state on.
+; The hit is cleared every frame. (A program nothing loads; its bank is that of the loaded copy at 12EA.)
 ; HOW: Compares of OBJ_HIT_TAKEN, TestRevealCondition, BitMaskFromIndex, CopyObjectPlaceBack.
 ; WAITS: no.
-; Entry: X the object. Exit: A, X, Y and the flags as its last instruction or call left them. Nothing is known to
-; reach it.
+; Entry: X the object. Exit: X kept; no caller is known. Nothing is known to reach it.
 BitMaskFromIndex1A3B = $A959 ; BitMaskFromIndex's bytes in this program
 WaitRevealCondition1A3B:
     stz a:OBJ_INVULN_TIMER,x
@@ -4113,7 +4111,7 @@ WaitRevealCondition1A3B_at0:
 ; once its condition has held long enough. (A program nothing loads; its bank is that of the loaded copy at 12EA.)
 ; HOW: A jump table through zTemp00-01.
 ; WAITS: no.
-; Entry: X the object. Exit: C set when the condition has held its count. Nothing is known to reach it.
+; Entry: X the object. Exit: C (true) set when the condition has held its count. Nothing is known to reach it.
 RevealTests1A3B = $B7FC ; the test for each argument 0 to 4
 TestRevealCondition1A3B:
     lda a:OBJ_START_ARG-1,x
@@ -4131,7 +4129,8 @@ TestRevealCondition1A3B:
 ; state restarts the count. (A program nothing loads; its bank is that of the loaded copy at 12EA.)
 ; HOW: A compare, INC and a compare.
 ; WAITS: no.
-; Entry: X the object. Exit: C the answer; A the state or the count. Nothing is known to reach it.
+; Entry: X the object. Exit: C (true) the answer; its caller (WaitRevealCondition, through TestRevealCondition) reads
+; C only. Nothing is known to reach it.
 RevealWhenPlayerState21A3B:
     lda a:OBJ_STATE
     cmp #$02
@@ -4156,7 +4155,8 @@ RevealWhenPlayerState21A3B_at1:
 ; frame restarts the count. (A program nothing loads; its bank is that of the loaded copy at 12EA.)
 ; HOW: A compare, INC and a compare; not yet long enough branches to the CLC and RTS of RevealWhenPlayerState2.
 ; WAITS: no.
-; Entry: X the object. Exit: C the answer; A the frame or the count. Nothing is known to reach it.
+; Entry: X the object. Exit: C (true) the answer; its caller (WaitRevealCondition, through TestRevealCondition) reads
+; C only. Nothing is known to reach it.
 RevealWhenPlayerFrame471A3B:
     lda a:OBJ_FRAME
     cmp #$47
@@ -4178,7 +4178,8 @@ RevealWhenPlayerFrame471A3B_at0:
 ; state restarts the count. (A program nothing loads; its bank is that of the loaded copy at 12EA.)
 ; HOW: A test, INC and a compare; not yet long enough branches to the CLC and RTS of RevealWhenPlayerState2.
 ; WAITS: no.
-; Entry: X the object. Exit: C the answer; A the state or the count. Nothing is known to reach it.
+; Entry: X the object. Exit: C (true) the answer; its caller (WaitRevealCondition, through TestRevealCondition) reads
+; C only. Nothing is known to reach it.
 RevealWhenPlayerState01A3B:
     lda a:OBJ_STATE
     beq RevealWhenPlayerState01A3B_at0
@@ -4200,8 +4201,7 @@ RevealWhenPlayerState01A3B_at0:
 ; its bank is that of the loaded copy at 12EA.)
 ; HOW: ApplyVelocityY, DEC, StepObjectFrames.
 ; WAITS: no.
-; Entry: X the object. Exit: A, Y and the flags as the last instruction or call left them; X kept. Nothing is known
-; to reach it.
+; Entry: X the object. Exit: X kept; no caller is known. Nothing is known to reach it.
 RevealList1A3B = $B873 ; the frame list after this routine, for kind $88
 RiseThenBecomeKind1A3B:
     jsr VecApplyVelocityY
@@ -4250,8 +4250,7 @@ RunRevealObject1CFB:
 ; HOW: LoadObjectRecord, table reads at eight times the argument from the base just past this routine (the records
 ; the argument selects lie further on), ApplyVelocity.
 ; WAITS: no.
-; Entry: X the object. Exit: A, Y and the flags as the last read or call left them; X kept. Nothing is known to
-; reach it.
+; Entry: X the object. Exit: X kept; no caller is known. Nothing is known to reach it.
 RevealRecords1CFB = $B07D ; eight bytes for each argument; those the argument selects lie past this base
 StartRevealObject1CFB:
     jsr VecLoadObjectRecord
@@ -4282,13 +4281,12 @@ StartRevealObject1CFB:
 ; @routine 1CFB:07D WaitRevealCondition1CFB
 ; @run 74:B07D
 ; WHAT IT DOES: Clears the invulnerability timer; while a hit of 1 to 4 is taken and TestRevealCondition says so:
-; sets in zField91 the bit numbered by the previous slot's start argument, puts the previous slot at this place,
-; starts rising at $FF.A0 for $30 frames with frame OBJ_WORK_F and counts the state on. The hit is cleared every
-; frame. (A program nothing loads; its bank is that of the loaded copy at 12EA.)
+; sets in zField91 the bit numbered by the previous slot's start argument, puts this object at the previous slot's
+; place, starts rising at $FF.A0 for $30 frames with frame OBJ_WORK_F and counts the state on. The hit is cleared
+; every frame. (A program nothing loads; its bank is that of the loaded copy at 12EA.)
 ; HOW: Compares of OBJ_HIT_TAKEN, TestRevealCondition, BitMaskFromIndex, CopyObjectPlace with X and Y swapped.
 ; WAITS: no.
-; Entry: X the object. Exit: A, X, Y and the flags as its last instruction or call left them. Nothing is known to
-; reach it.
+; Entry: X the object. Exit: X kept; no caller is known. Nothing is known to reach it.
 BitMaskFromIndex1CFB = $A959 ; BitMaskFromIndex's bytes in this program
 WaitRevealCondition1CFB:
     stz a:OBJ_INVULN_TIMER,x
@@ -4327,7 +4325,7 @@ WaitRevealCondition1CFB_at0:
 ; once its condition has held long enough. (A program nothing loads; its bank is that of the loaded copy at 12EA.)
 ; HOW: A jump table through zTemp00-01.
 ; WAITS: no.
-; Entry: X the object. Exit: C set when the condition has held its count. Nothing is known to reach it.
+; Entry: X the object. Exit: C (true) set when the condition has held its count. Nothing is known to reach it.
 RevealTests1CFB = $B0CE ; the test for each argument 0 to 4
 TestRevealCondition1CFB:
     lda a:OBJ_START_ARG-1,x
@@ -4345,7 +4343,8 @@ TestRevealCondition1CFB:
 ; state restarts the count. (A program nothing loads; its bank is that of the loaded copy at 12EA.)
 ; HOW: A compare, INC and a compare.
 ; WAITS: no.
-; Entry: X the object. Exit: C the answer; A the state or the count. Nothing is known to reach it.
+; Entry: X the object. Exit: C (true) the answer; its caller (WaitRevealCondition, through TestRevealCondition) reads
+; C only. Nothing is known to reach it.
 RevealWhenPlayerState21CFB:
     lda a:OBJ_STATE
     cmp #$02
@@ -4370,7 +4369,8 @@ RevealWhenPlayerState21CFB_at1:
 ; frame restarts the count. (A program nothing loads; its bank is that of the loaded copy at 12EA.)
 ; HOW: A compare, INC and a compare; not yet long enough branches to the CLC and RTS of RevealWhenPlayerState2.
 ; WAITS: no.
-; Entry: X the object. Exit: C the answer; A the frame or the count. Nothing is known to reach it.
+; Entry: X the object. Exit: C (true) the answer; its caller (WaitRevealCondition, through TestRevealCondition) reads
+; C only. Nothing is known to reach it.
 RevealWhenPlayerFrame471CFB:
     lda a:OBJ_FRAME
     cmp #$47
@@ -4392,7 +4392,8 @@ RevealWhenPlayerFrame471CFB_at0:
 ; state restarts the count. (A program nothing loads; its bank is that of the loaded copy at 12EA.)
 ; HOW: A test, INC and a compare; not yet long enough branches to the CLC and RTS of RevealWhenPlayerState2.
 ; WAITS: no.
-; Entry: X the object. Exit: C the answer; A the state or the count. Nothing is known to reach it.
+; Entry: X the object. Exit: C (true) the answer; its caller (WaitRevealCondition, through TestRevealCondition) reads
+; C only. Nothing is known to reach it.
 RevealWhenPlayerState01CFB:
     lda a:OBJ_STATE
     beq RevealWhenPlayerState01CFB_at0
@@ -4414,8 +4415,7 @@ RevealWhenPlayerState01CFB_at0:
 ; its bank is that of the loaded copy at 12EA.)
 ; HOW: ApplyVelocityY, DEC, StepObjectFrames.
 ; WAITS: no.
-; Entry: X the object. Exit: A, Y and the flags as the last instruction or call left them; X kept. Nothing is known
-; to reach it.
+; Entry: X the object. Exit: X kept; no caller is known. Nothing is known to reach it.
 RevealList1CFB = $B145 ; the frame list after this routine, for kind $88
 RiseThenBecomeKind1CFB:
     jsr VecApplyVelocityY

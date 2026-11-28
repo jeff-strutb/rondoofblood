@@ -22,7 +22,6 @@
 #include "stage0a_objects_c.h"
 
 enum {
-    BOUNCE_STAYED = 1,       /* BounceArm's arm when BounceAtWalls did not turn round (C clear) */
     SCROLL_CLEAR = 0x0030, COLUMN_BLOCKS_CLEAR = 0x0088,
     FRAME_STAND = 0x74
 };
@@ -526,7 +525,6 @@ enum {
 void WalkOnFrameChange101C(uint8_t slot)
 {
     uint8_t y = 0, speed;
-    BounceArm bounce;
     PlayerDistance d;
 
     if (step_list(slot, 0xBB62, 0xBB31, &y) != FRAME_CHANGED) {
@@ -536,10 +534,10 @@ void WalkOnFrameChange101C(uint8_t slot)
     WR8(OBJ->vx_hi[slot], rd8((uint16_t)(WalkOnFrameChange101CSpeeds + 1 + speed)));
     WR8(OBJ->vx_lo[slot], rd8((uint16_t)(WalkOnFrameChange101CSpeeds + speed)));
     WR8(ZP->product.mid, 6);
-    jsr_push(0xBB4B);
-    bounce = BounceAtWalls(slot, speed);
-    jsr_pop();
-    if (bounce.arm.arm != BOUNCE_STAYED) {       /* it turned: C set */
+    cpu.x = slot;
+    cpu.y = speed;
+    call_routine(0xBB4B, 0xAB3A);                     /* the loaded stage's BounceAtWalls: C set when it turned */
+    if ((cpu.p & P_C) != 0) {
         ToState3_101C(slot);
         return;
     }
@@ -1184,9 +1182,10 @@ void BurstAfterHitsThenBecomeKind101F(uint8_t slot, uint8_t y)
         value = random_byte(0xD1D3);
         WR8(OBJ->vy_hi[slot], (uint8_t)((value & 0x1F) - 0x10));
         apply_velocity(slot, 0xD1DE);
-        jsr_push(0xD1E3);
-        (void)StartDebrisBurst(slot, 1, y);
-        jsr_pop();
+        cpu.a = 1;                                    /* the burst's timer */
+        cpu.x = slot;
+        cpu.y = y;
+        call_routine(0xD1E3, 0xA90B);                 /* the loaded stage's StartDebrisBurst */
         WR8(OBJ->vx_hi[slot], (uint8_t)(0 - RD8(OBJ->vx_hi[slot])));
         WR8(OBJ->vy_hi[slot], (uint8_t)(0 - RD8(OBJ->vy_hi[slot])));
         apply_velocity(slot, 0xD1F6);

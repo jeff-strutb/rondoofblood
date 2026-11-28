@@ -1420,9 +1420,9 @@ void PlayC725MovingAlongX117D(uint8_t slot)
     WR8(OBJ->vx_lo[slot], rd8((uint16_t)(PlayC725MovingAlongX117DSpeeds + entry)));
     if (RD8(OBJ->anim_step[slot]) >= 0x02) {
         WR8(ZP->product.mid, WALK_BOUNCE_HEIGHT);
-        jsr_push(0xC724);
-        (void)BounceAtWalls(slot, entry);
-        jsr_pop();
+        cpu.x = slot;
+        cpu.y = entry;
+        call_routine(0xC724, 0xAB3A);                 /* the loaded stage's BounceAtWalls */
     }
 }
 

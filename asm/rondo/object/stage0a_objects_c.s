@@ -8,7 +8,7 @@
 ; HOW: TAI block clears from KernelZeros, LoadStageEntryQ between a PHA and PLA of zField8E, MapOverlayBank7,
 ; StageSetUpScroll, a table read by zRasterEffect, StageSetUpScrollByEffect.
 ; WAITS: no.
-; Entry: X as the caller set it. Exit: A, X, Y and the flags as its last instruction or call left them.
+; Entry: X and Y as the block moves push them. Exit: as LoadStageEntry; X and V as the set-up code left them.
 SetUpStageScrollTwice100EEffects = $88CE ; 1 for each raster effect ($00 to $1D) that has the second set-up, else 0
 SetUpStageScrollTwice100E:
     lda a:ScrollXHiScreen
@@ -47,7 +47,7 @@ SetUpStageScrollTwice100E_at0:
 ; probe height 4 (Stage 0A's overlay).
 ; HOW: Two calls, then a jump or MoveAndLand.
 ; WAITS: no.
-; Entry: X as the caller set it. Exit: A, X, Y and the flags as its last instruction or call left them.
+; Entry: X the object. Exit: X kept; no caller reads more (it ends an object's handler).
 SlowPlayB971AndLand101B:
     jsr SlowByFacing101B
     ldy #$14
@@ -65,8 +65,8 @@ SlowPlayB971AndLand101B_at0:
 ; plays the frame list at $B913; when it ends restarts in state 2 (RestartIntoStateTwo101B) (Stage 0A's overlay).
 ; HOW: MoveAndLand, two calls, a call on Z.
 ; WAITS: no.
-; Entry: X as the caller set it; Y as the caller set it; C as the caller left it. Exit: A, X, Y and the flags as
-; its last instruction or call left them.
+; Entry: X the object; Y and C as the caller left them (MoveAndLand takes them). Exit: X kept; no caller reads more
+; (it ends an object's handler).
 LandSlowPlayB913_101B:
     lda #$04
     jsr VecMoveAndLand
@@ -84,7 +84,7 @@ LandSlowPlayB913_101B_at0:
 ; substate runs PlayRow14ThenRestart101B (Stage 0A's overlay).
 ; HOW: A test of OBJ_SUBSTATE and a branch into LandInTwoSteps101B's pieces.
 ; WAITS: no.
-; Entry: X as the caller set it. Exit: A, X, Y and the flags as its last instruction or call left them.
+; Entry: X the object. Exit: X kept; no caller reads more (it ends an object's handler).
 LandByRow16ThenLand101B:
     lda a:OBJ_SUBSTATE,x
     bne PlayRow14ThenRestart101B
@@ -98,7 +98,7 @@ LandByRow16ThenLand101B:
 ; state 8 with its animation from the start (Stage 0A's overlay).
 ; HOW: A store, a call, stores.
 ; WAITS: no.
-; Entry: X as the caller set it. Exit: A, X, Y and the flags as its last instruction or call left them.
+; Entry: X the object. Exit: X kept; no caller reads more (it ends an object's handler).
 FacePlayerIntoState8_101B:
     lda #$06
     sta a:OBJ_WORK_E,x
@@ -116,7 +116,7 @@ FacePlayerIntoState8_101B:
 ; 0A's overlay).
 ; HOW: ListByRowThenBox101C, then a call on Z.
 ; WAITS: no.
-; Entry: X as the caller set it. Exit: A, X, Y and the flags as its last instruction or call left them.
+; Entry: X the object. Exit: X kept; no caller reads more (it ends an object's handler).
 PlayB8E2ThenRestart101B:
     ldy #$06
     jsr ListByRowThenBox101C
@@ -131,7 +131,7 @@ PlayB8E2ThenRestart101B_at0:
 ; again; then moves on as LandThenChoose101B does (Stage 0A's overlay).
 ; HOW: CLY, the list, compares and branches into LandThenChoose101B's pieces.
 ; WAITS: no.
-; Entry: X as the caller set it. Exit: A, X, Y and the flags as its last instruction or call left them.
+; Entry: X the object. Exit: X kept; no caller reads more (it ends an object's handler).
 LandTwiceThenChoose101B:
     cly
     jsr ListByRowThenBox101C
@@ -153,9 +153,9 @@ LandTwiceThenChoose101B_at0:
 ; (Stage 0A's overlay).
 ; HOW: An ORA of slot 0's X speed bytes, two ROLs of the high byte, an EOR with OBJ_FACING_LEFT, AND #$01.
 ; WAITS: no.
-; Entry: X the object; C as the caller left it. Exit: C clear when the player's X speed is 0; else C set and A 0 (Z
-; set) when the speed is negative and the object faces left or the speed is positive and it faces right, A 1 (Z
-; clear) otherwise.
+; Entry: X the object. Exit: C clear (false) when the player's X speed is 0; else C set and A (differs) 0 (Z set)
+; when the speed is negative and the object faces left or the speed is positive and it faces right, 1 otherwise.
+; Callers (ChooseByPlayer101B, PounceChoice101B) read C and Z.
 PlayerMovesAsFacing101B:
     lda a:OBJ_VX_LO
     ora a:OBJ_VX_HI
@@ -177,8 +177,7 @@ PlayerMovesAsFacing101B_at0:
 ; runs CountWorkFThenState3_101C (Stage 0A's overlay).
 ; HOW: SideOfPlayer's bit 0 into OBJ_FACING_LEFT, DistanceXToPlayer and a compare, INC or a jump.
 ; WAITS: no.
-; Entry: X the object; A as the caller set it. Exit: A, X, Y and the flags as its last instruction or call left
-; them.
+; Entry: X the object. Exit: X kept; no caller reads more (it ends an object's handler).
 FacePlayerNextIfNear101C:
     jsr VecSideOfPlayer
     and #$01
@@ -199,7 +198,7 @@ FacePlayerNextIfNear101C_at0:
 ; $5C or more away shows frame $74, sets OBJ_WORK_F $10 and steps the state back (Stage 0A's overlay).
 ; HOW: StepObjectFrames, a speed read by twice the facing, BounceAtWalls, DistanceXToPlayer, stores and DEC.
 ; WAITS: no.
-; Entry: X as the caller set it. Exit: A, X, Y and the flags as its last instruction or call left them.
+; Entry: X the object. Exit: X kept; no caller reads more (it ends an object's handler).
 WalkOnFrameChange101CSpeeds = $BB6B ; the X speed for facing right ($0400) and left ($FC00), a word each
 WalkOnFrameChange101C:
     lda #$62
@@ -236,7 +235,7 @@ WalkOnFrameChange101C_at0:
 ; 0A's overlay).
 ; HOW: A test, then one of the two pieces.
 ; WAITS: no.
-; Entry: X the object. Exit: A, X, Y and the flags as its last instruction or call left them.
+; Entry: X the object. Exit: X kept; no caller reads more (it ends an object's handler).
 CountWorkFThenState3_101C:
     lda a:OBJ_WORK_F,x
     bne CountDownWorkF101C
@@ -246,7 +245,7 @@ CountWorkFThenState3_101C:
 ; WHAT IT DOES: Puts the object in state 3, substate 0 (Stage 0A's overlay).
 ; HOW: Two stores.
 ; WAITS: no.
-; Entry: X the object. Exit: A, X, Y and the flags as its last instruction or call left them.
+; Entry: X the object. Exit: X kept; no caller reads more (it ends an object's handler).
 ToState3_101C:
     lda #$03
     sta a:OBJ_STATE,x
@@ -258,7 +257,7 @@ ToState3_101C:
 ; WHAT IT DOES: Counts OBJ_WORK_F down by one (Stage 0A's overlay).
 ; HOW: DEC.
 ; WAITS: no.
-; Entry: X the object. Exit: A, X, Y and the flags as its last instruction or call left them.
+; Entry: X the object. Exit: X kept; no caller reads more (it ends an object's handler).
 CountDownWorkF101C:
     dec a:OBJ_WORK_F,x
     rts
@@ -269,7 +268,7 @@ CountDownWorkF101C:
 ; substate (Stage 0A's overlay).
 ; HOW: A test, then a jump or a jump table by the substate.
 ; WAITS: no.
-; Entry: X the object. Exit: A, X, Y and the flags as its last instruction or call left them.
+; Entry: X the object. Exit: as the routine it goes to.
 BySubstateUnlessWorkL101CJumps = $BEA0 ; the routine for each substate 0 to 3, a word each ($BEA8, $BEC0, $BEED, $BF02)
 BySubstateUnlessWorkL101C:
     lda a:OBJ_WORK_L,x
@@ -291,7 +290,7 @@ BySubstateUnlessWorkL101C_at0:
 ; the animation from the start (Stage 0A's overlay).
 ; HOW: DEC, then stores and INC.
 ; WAITS: no.
-; Entry: X the object. Exit: A, X, Y and the flags as its last instruction or call left them.
+; Entry: X the object. Exit: X kept; no caller reads more (it ends an object's handler).
 CountAnimTimerThenNextState101C:
     dec a:OBJ_ANIM_TIMER,x
     bne LandThenFrame74_101C+20
@@ -311,7 +310,8 @@ CountAnimTimerThenNextState101C:
 ; and at zero goes back to substate 0 with the animation from the start (Stage 0A's overlay).
 ; HOW: Compares of OBJ_X_LO, SideOfPlayer, a jump; stores and NegateVelocityX; DEC and stores.
 ; WAITS: no.
-; Entry: X as the caller set it. Exit: A, X, Y and the flags as its last instruction or call left them.
+; Entry: X the object; Y and C as the caller left them (LandThenFrame74_101C takes them). Exit: X kept; no caller
+; reads more (it ends an object's handler).
 HopBackOrWalk101C:
     lda a:OBJ_SUBSTATE,x
     bne HopBackOrWalk101C_at0
@@ -362,7 +362,7 @@ HopBackOrWalk101C_at4:
 ; MoveXAndAccelerate101D (Stage 0A's overlay).
 ; HOW: StepObjectFrames, SideOfPlayer's bit 0, a word read by it, stores and INC; or the piece.
 ; WAITS: no.
-; Entry: X the object. Exit: A, X, Y and the flags as its last instruction or call left them.
+; Entry: X the object. Exit: X kept; no caller reads more (it ends an object's handler).
 SetSpeedAwayFromPlayer101DSpeeds = $C5B9 ; the X speed when right of the player ($0400) and when left ($FC00), a word each
 SetSpeedAwayFromPlayer101D:
     lda #$F0
@@ -393,8 +393,7 @@ SetSpeedAwayFromPlayer101D:
 ; steps the state back (Stage 0A's overlay).
 ; HOW: ApplyVelocityX, a 16-bit add of a word by twice OBJ_WORK_H, DEC, stores.
 ; WAITS: no.
-; Entry: X the object; D as the caller left it. Exit: A, X, Y and the flags as its last instruction or call left
-; them.
+; Entry: X the object; D clear. Exit: X kept; no caller reads more (it ends an object's handler).
 MoveXAndAccelerate101DSteps = $C5EC ; the X speed step when right of the player (-$0020) and when left (+$0020), a word each
 MoveXAndAccelerate101D:
     jsr VecApplyVelocityX
@@ -425,8 +424,7 @@ MoveXAndAccelerate101D_at0:
 ; state runs PlayC792AndFall101D (Stage 0A's overlay).
 ; HOW: LoadObjectRecord, four reads by four times the slot less $10, ApplyVelocity, four more reads.
 ; WAITS: no.
-; Entry: X as the caller set it; D as the caller left it. Exit: A, X, Y and the flags as its last instruction or
-; call left them.
+; Entry: X the object; D clear. Exit: X kept; no caller reads more (it ends an object's handler).
 StartBySlotThenFall101DOffsets = $C739 ; the first move's X then Y (8.8 words) for each slot $10 to $18: X -6, 0 or 6 and Y -8, 0 or 8
 StartBySlotThenFall101DSpeeds = $C75D ; the X then Y speed (8.8 words) for each slot $10 to $18, e.g. $FED0,$FE00 for slot $10
 StartBySlotThenFall101D:
@@ -465,7 +463,7 @@ StartBySlotThenFall101D_at0:
 ; WHAT IT DOES: Plays the frame list at $C792, then falls under gravity and moves (Stage 0A's overlay).
 ; HOW: StepObjectFrames, ApplyGravity, then a jump to ApplyVelocity.
 ; WAITS: no.
-; Entry: X as the caller set it. Exit: A, X, Y and the flags as its last instruction or call left them.
+; Entry: X the object. Exit: X kept; no caller reads more (it ends an object's handler).
 PlayC792AndFall101D:
     lda #$92
     sta z:zTemp10
@@ -480,7 +478,7 @@ PlayC792AndFall101D:
 ; WHAT IT DOES: In state 0 starts the object from its record; in any other state does nothing (Stage 0A's overlay).
 ; HOW: A test and a jump to LoadObjectRecord.
 ; WAITS: no.
-; Entry: X the object. Exit: A, X, Y and the flags as its last instruction or call left them.
+; Entry: X the object. Exit: X kept; no caller reads more (it ends an object's handler).
 StartInState0_101D:
     lda a:OBJ_STATE,x
     bne StartInState0_101D_at0
@@ -494,7 +492,7 @@ StartInState0_101D_at0:
 ; 1 (Stage 0A's overlay).
 ; HOW: Stores and two INCs.
 ; WAITS: no.
-; Entry: X the object. Exit: A, X, Y and the flags as its last instruction or call left them.
+; Entry: X the object. Exit: X kept; no caller reads more.
 RestartAndCountWorkN101E:
     stz a:OBJ_ANIM_STEP,x
     stz a:OBJ_ANIM_TIMER,x
@@ -511,7 +509,7 @@ RestartAndCountWorkN101E:
 ; kind $9C in state 0 (Stage 0A's overlay).
 ; HOW: A compare of slot $10's kind, two stores or a jump table by the state.
 ; WAITS: no.
-; Entry: X the object. Exit: A, X, Y and the flags as its last instruction or call left them.
+; Entry: X the object. Exit: X kept; no caller reads more (it ends an object's handler).
 ByStateWhileSlot10IsC1_101EJumps = $CBA7 ; the routine for each state 0 to 3, a word each ($CBAF, $CBE5, $CCA5, $CCF5)
 ByStateWhileSlot10IsC1_101E:
     lda a:OBJ_KIND+16
@@ -538,8 +536,7 @@ ByStateWhileSlot10IsC1_101E_at0:
 ; slot gives; in any other state runs SpawnInTurnAndFall101E (Stage 0A's overlay).
 ; HOW: LoadObjectRecord, stores, two reads by twice the slot less $11, ApplyVelocity, four reads by four times it.
 ; WAITS: no.
-; Entry: X as the caller set it; D as the caller left it. Exit: A, X, Y and the flags as its last instruction or
-; call left them.
+; Entry: X the object; D clear. Exit: X kept; no caller reads more (it ends an object's handler).
 StartBySlotFrom11_101EMoves = $CC82 ; the first move's X speed high byte then Y speed high byte for each slot from $11, two bytes each (nine pairs stand before the code at $CC94)
 StartBySlotFrom11_101ESpeeds = $CDCB ; the X then Y speed (8.8 words) for each slot $11 to $18, e.g. $FF20,$FE00 for slot $11
 StartBySlotFrom11_101E:
@@ -588,7 +585,7 @@ StartBySlotFrom11_101E_at0:
 ; WHAT IT DOES: Runs SpawnInTurn101E, then falls under gravity and moves (Stage 0A's overlay).
 ; HOW: A call, ApplyGravity, then a jump to ApplyVelocity.
 ; WAITS: no.
-; Entry: X as the caller set it. Exit: A, X, Y and the flags as its last instruction or call left them.
+; Entry: X the object. Exit: X kept; no caller reads more (it ends an object's handler).
 SpawnInTurnAndFall101E:
     jsr SpawnInTurn101E
     jsr VecApplyGravity
@@ -610,8 +607,7 @@ SpawnInTurnAndFall101E:
 ; DistanceXToPlayer, a compare of slot 0's state, INC and DEC of the slots' OBJ_WORK_E and states, X speed high
 ; bytes of $08 or $F8, ApplyVelocityX on each slot.
 ; WAITS: no.
-; Entry: X as the caller set it; D as the caller left it. Exit: A, X, Y and the flags as its last instruction or
-; call left them.
+; Entry: X the object; D clear. Exit: X kept; no caller reads more (it ends an object's handler).
 ShiftAwayFromPlayer101FLimits = $D145 ; the highest OBJ_WORK_E for OBJ_START_ARG 0, by the slot below's OBJ_WORK_D 0 to 2: 0, 2, 4
 ShiftAwayFromPlayer101FScripts = $D148 ; OBJ_WORK_F, the first tile script, for OBJ_START_ARG 0 ($0A) and 1 ($10)
 ShiftAwayFromPlayer101F:
@@ -749,8 +745,8 @@ ShiftAwayFromPlayer101F_at7:
 ; negates, DrawTileScript, RecordObjectEvent, FindFreeSlotFrom50, StartObjectAtPlace; 16-bit adds of random
 ; offsets, a table read by zField92. A store of kind $93 just before the table read is overwritten.
 ; WAITS: no.
-; Entry: X as the caller set it; Y as the caller set it; D as the caller left it. Exit: A, X, Y and the flags as
-; its last instruction or call left them.
+; Entry: X the object; Y as the caller left it (the sound command and the debris burst save it); D clear. Exit: X
+; kept; no caller reads more (it ends an object's handler).
 BurstAfterHitsThenBecomeKind101FKinds = $D2B3 ; the new kind for each zField92 0 to 7: $93, then $84 seven times
 BurstAfterHitsThenBecomeKind101F:
     lda a:OBJ_STATE,x
@@ -881,7 +877,7 @@ BurstAfterHitsThenBecomeKind101F_at4:
 ; other state does nothing (Stage 0A's overlay).
 ; HOW: LoadObjectRecord and two stores.
 ; WAITS: no.
-; Entry: X the object. Exit: A, X, Y and the flags as its last instruction or call left them.
+; Entry: X the object. Exit: X kept; no caller reads more (it ends an object's handler).
 StartWithFrameFromArg101F:
     lda a:OBJ_STATE,x
     bne StartWithFrameFromArg101F_at0
@@ -898,7 +894,7 @@ StartWithFrameFromArg101F_at0:
 ; WHAT IT DOES: Runs StageTriggerObjectB, then sets the hit box's half height to 4 (Stage 0A's overlay).
 ; HOW: A call and a store.
 ; WAITS: no.
-; Entry: X as the caller set it. Exit: A, X, Y and the flags as its last instruction or call left them.
+; Entry: X the object. Exit: X kept; no caller reads more (it ends an object's handler).
 TriggerWithHalfHeight4_101F:
     jsr StageTriggerObjectB
     lda #$04
@@ -917,8 +913,7 @@ TriggerWithHalfHeight4_101F:
 ; HOW: LoadObjectRecord, NextRandom three times, word reads by twice the facing or substate bit,
 ; StepListByWorkF1020, TST, DEC and INC, a 16-bit add, ApplyVelocityX, a jump to MoveWithScrollY1020.
 ; WAITS: no.
-; Entry: X as the caller set it; D as the caller left it. Exit: A, X, Y and the flags as its last instruction or
-; call left them.
+; Entry: X the object; D clear. Exit: X kept; no caller reads more (it ends an object's handler).
 CrossFromRandomSide101FSpeeds = $D7F3 ; the X speed for facing 0 ($FF00) and 1 ($0100), a word each
 CrossFromRandomSide101FPlaces = $D7F7 ; the X place for facing 0 ($0110) and 1 (-$0010), a word each
 CrossFromRandomSide101FSteps = $D7FB ; the X speed step for substate bit 0 clear ($0018) and set (-$0018), a word each
@@ -1009,8 +1004,7 @@ CrossFromRandomSide101F_at3:
 ; 0A's overlay).
 ; HOW: LoadObjectRecord, a store, three table reads by OBJ_WORK_G and twice it, a 16-bit add.
 ; WAITS: no.
-; Entry: X the object; D as the caller left it. Exit: A, X, Y and the flags as its last instruction or call left
-; them.
+; Entry: X the object; Y as the caller left it. Exit: X kept; no caller reads more (it ends an object's handler).
 StartAtOffsetByWorkG1020Lists = $D962 ; OBJ_WORK_F for each OBJ_WORK_G 0 to 7: 2 or 3
 StartAtOffsetByWorkG1020Offsets = $D970 ; the X offset for each OBJ_WORK_G 0 to 7, a word each: 0, -$10, 8, $10, 0, -$18, $10, -8
 StartAtOffsetByWorkG1020Steps = $D980 ; OBJ_WORK_I then OBJ_WORK_J for each OBJ_WORK_G 0 to 7: the step of the angle OBJ_WORK_D-E, $0840, $F9C0, $0800 or $F8C0
@@ -1057,8 +1051,8 @@ StartAtOffsetByWorkG1020_at0:
 ; HOW: A tile read and AND #$FF, compares of the Y and X bytes, ClearObject, two calls, ApplyVelocityX,
 ; ScaleBySine, ApplyVelocity, a 16-bit add.
 ; WAITS: no.
-; Entry: X as the caller set it; D as the caller left it. Exit: A, X, Y and the flags as its last instruction or
-; call left them.
+; Entry: X the object; Y as the caller left it (the tile read is entered with it); D clear. Exit: X kept; no caller
+; reads more (it ends an object's handler).
 DriftUpWavingUntilTile1020:
     lda a:OBJ_WORK_H,x
     bne DriftUpWavingUntilTile1020_at0

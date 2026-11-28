@@ -101,15 +101,14 @@ static bool hit_and_condition(uint16_t at, uint16_t test_at, uint8_t slot)
 }
 
 /* Sets in zField91 the bit numbered by the previous slot's start argument. */
-static void mark_revealed(uint16_t at, uint8_t slot)
+static void mark_revealed(uint16_t at, uint16_t bit_mask, uint8_t slot)
 {
     uint8_t arg, bit;
 
     arg = previous_start_arg(slot);
-    jsr_push((uint16_t)(at + 0x17));
-    bit = BitMaskFromIndex(arg);          /* each program has these bytes at the address it calls */
-    jsr_pop();
-    bit = (uint8_t)(bit | RD8(ZP->field91));
+    cpu.y = arg;
+    call_routine((uint16_t)(at + 0x17), bit_mask);   /* the loaded program's BitMaskFromIndex, the mask in A */
+    bit = (uint8_t)(cpu.a | RD8(ZP->field91));
     WR8(ZP->field91, bit);
 }
 
@@ -124,10 +123,10 @@ static void start_rising(uint8_t slot)
 }
 
 /* WaitRevealCondition's body for every copy but one; at: that copy's run address. */
-void WaitRevealConditionAt(uint16_t at, uint8_t slot)
+void WaitRevealConditionAt(uint16_t at, uint16_t bit_mask, uint8_t slot)
 {
     if (hit_and_condition(at, (uint16_t)(at + REVEAL_TEST), slot)) {
-        mark_revealed(at, slot);
+        mark_revealed(at, bit_mask, slot);
         jsr_push((uint16_t)(at + 0x22));
         (void)CopyObjectPlace((uint8_t)(slot - 1), slot);
         jsr_pop();
@@ -137,10 +136,10 @@ void WaitRevealConditionAt(uint16_t at, uint8_t slot)
 }
 
 /* WaitRevealCondition in the copy that takes the previous slot's place with CopyObjectPlaceBack. */
-void WaitRevealConditionBackAt(uint16_t at, uint8_t slot)
+void WaitRevealConditionBackAt(uint16_t at, uint16_t bit_mask, uint8_t slot)
 {
     if (hit_and_condition(at, (uint16_t)(at + REVEAL_TEST_BACK), slot)) {
-        mark_revealed(at, slot);
+        mark_revealed(at, bit_mask, slot);
         jsr_push((uint16_t)(at + 0x21));
         (void)CopyObjectPlaceBack((uint8_t)(slot - 1), slot);
         jsr_pop();
@@ -261,7 +260,7 @@ void abi_StartRevealObject101A(void)
  */
 void WaitRevealCondition101A(uint8_t slot)
 {
-    WaitRevealConditionAt(0xAF45, slot);
+    WaitRevealConditionAt(0xAF45, 0xA855, slot);
 }
 
 void abi_WaitRevealCondition101A(void)
@@ -419,7 +418,7 @@ void abi_StartRevealObject117A(void)
  */
 void WaitRevealCondition117A(uint8_t slot)
 {
-    WaitRevealConditionAt(0xAFA1, slot);
+    WaitRevealConditionAt(0xAFA1, 0xA855, slot);
 }
 
 void abi_WaitRevealCondition117A(void)
@@ -577,7 +576,7 @@ void abi_StartRevealObject12EA(void)
  */
 void WaitRevealCondition12EA(uint8_t slot)
 {
-    WaitRevealConditionAt(0xAD88, slot);
+    WaitRevealConditionAt(0xAD88, 0xA959, slot);
 }
 
 void abi_WaitRevealCondition12EA(void)
@@ -735,7 +734,7 @@ void abi_StartRevealObject161A(void)
  */
 void WaitRevealCondition161A(uint8_t slot)
 {
-    WaitRevealConditionAt(0xAFD1, slot);
+    WaitRevealConditionAt(0xAFD1, 0xA855, slot);
 }
 
 void abi_WaitRevealCondition161A(void)
@@ -893,7 +892,7 @@ void abi_StartRevealObject025A(void)
  */
 void WaitRevealCondition025A(uint8_t slot)
 {
-    WaitRevealConditionAt(0xADC9, slot);
+    WaitRevealConditionAt(0xADC9, 0xA855, slot);
 }
 
 void abi_WaitRevealCondition025A(void)
@@ -1053,7 +1052,7 @@ void abi_StartRevealObject032A(void)
  */
 void WaitRevealCondition032A(uint8_t slot)
 {
-    WaitRevealConditionAt(0xAE93, slot);
+    WaitRevealConditionAt(0xAE93, 0xA959, slot);
 }
 
 void abi_WaitRevealCondition032A(void)
@@ -1214,7 +1213,7 @@ void abi_StartRevealObject044A(void)
  */
 void WaitRevealCondition044A(uint8_t slot)
 {
-    WaitRevealConditionAt(0xAEC7, slot);
+    WaitRevealConditionAt(0xAEC7, 0xA959, slot);
 }
 
 void abi_WaitRevealCondition044A(void)
@@ -1373,7 +1372,7 @@ void abi_StartRevealObject051A(void)
  */
 void WaitRevealCondition051A(uint8_t slot)
 {
-    WaitRevealConditionAt(0xAEF4, slot);
+    WaitRevealConditionAt(0xAEF4, 0xA855, slot);
 }
 
 void abi_WaitRevealCondition051A(void)
@@ -1532,7 +1531,7 @@ void abi_StartRevealObject05CA(void)
  */
 void WaitRevealCondition05CA(uint8_t slot)
 {
-    WaitRevealConditionAt(0xAD8F, slot);
+    WaitRevealConditionAt(0xAD8F, 0xA855, slot);
 }
 
 void abi_WaitRevealCondition05CA(void)
@@ -1691,7 +1690,7 @@ void abi_StartRevealObject072A(void)
  */
 void WaitRevealCondition072A(uint8_t slot)
 {
-    WaitRevealConditionAt(0xADC3, slot);
+    WaitRevealConditionAt(0xADC3, 0xA855, slot);
 }
 
 void abi_WaitRevealCondition072A(void)
@@ -1850,7 +1849,7 @@ void abi_StartRevealObject088C(void)
  */
 void WaitRevealCondition088C(uint8_t slot)
 {
-    WaitRevealConditionAt(0xBEFA, slot);
+    WaitRevealConditionAt(0xBEFA, 0xA855, slot);
 }
 
 void abi_WaitRevealCondition088C(void)
@@ -2008,7 +2007,7 @@ void abi_StartRevealObject0BFA(void)
  */
 void WaitRevealCondition0BFA(uint8_t slot)
 {
-    WaitRevealConditionAt(0xAF65, slot);
+    WaitRevealConditionAt(0xAF65, 0xA855, slot);
 }
 
 void abi_WaitRevealCondition0BFA(void)
@@ -2168,7 +2167,7 @@ void abi_StartRevealObject0CAA(void)
  */
 void WaitRevealCondition0CAA(uint8_t slot)
 {
-    WaitRevealConditionAt(0xADCB, slot);
+    WaitRevealConditionAt(0xADCB, 0xA855, slot);
 }
 
 void abi_WaitRevealCondition0CAA(void)
@@ -2327,7 +2326,7 @@ void abi_StartRevealObject0F6A(void)
  */
 void WaitRevealCondition0F6A(uint8_t slot)
 {
-    WaitRevealConditionAt(0xACEB, slot);
+    WaitRevealConditionAt(0xACEB, 0xA855, slot);
 }
 
 void abi_WaitRevealCondition0F6A(void)
@@ -2486,7 +2485,7 @@ void abi_StartRevealObject10CA(void)
  */
 void WaitRevealCondition10CA(uint8_t slot)
 {
-    WaitRevealConditionAt(0xAE22, slot);
+    WaitRevealConditionAt(0xAE22, 0xA855, slot);
 }
 
 void abi_WaitRevealCondition10CA(void)
@@ -2646,7 +2645,7 @@ void abi_StartRevealObject123B(void)
  */
 void WaitRevealCondition123B(uint8_t slot)
 {
-    WaitRevealConditionAt(0xB0C5, slot);
+    WaitRevealConditionAt(0xB0C5, 0xA959, slot);
 }
 
 void abi_WaitRevealCondition123B(void)
@@ -2807,7 +2806,7 @@ void abi_StartRevealObject143A(void)
  */
 void WaitRevealCondition143A(uint8_t slot)
 {
-    WaitRevealConditionAt(0xADB8, slot);
+    WaitRevealConditionAt(0xADB8, 0xA959, slot);
 }
 
 void abi_WaitRevealCondition143A(void)
@@ -2967,7 +2966,7 @@ void abi_StartRevealObject16CA(void)
  */
 void WaitRevealCondition16CA(uint8_t slot)
 {
-    WaitRevealConditionAt(0xADAB, slot);
+    WaitRevealConditionAt(0xADAB, 0xA855, slot);
 }
 
 void abi_WaitRevealCondition16CA(void)
@@ -3125,7 +3124,7 @@ void abi_StartRevealObject18DA(void)
  */
 void WaitRevealCondition18DA(uint8_t slot)
 {
-    WaitRevealConditionAt(0xADB3, slot);
+    WaitRevealConditionAt(0xADB3, 0xA855, slot);
 }
 
 void abi_WaitRevealCondition18DA(void)
@@ -3285,7 +3284,7 @@ void abi_StartRevealObject1A3B(void)
  */
 void WaitRevealCondition1A3B(uint8_t slot)
 {
-    WaitRevealConditionBackAt(0xB7AD, slot);
+    WaitRevealConditionBackAt(0xB7AD, 0xA959, slot);
 }
 
 void abi_WaitRevealCondition1A3B(void)
@@ -3446,7 +3445,7 @@ void abi_StartRevealObject1CFB(void)
  */
 void WaitRevealCondition1CFB(uint8_t slot)
 {
-    WaitRevealConditionAt(0xB07D, slot);
+    WaitRevealConditionAt(0xB07D, 0xA959, slot);
 }
 
 void abi_WaitRevealCondition1CFB(void)

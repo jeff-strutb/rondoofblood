@@ -8,12 +8,12 @@
 bool TestRevealConditionAt(uint16_t at, uint8_t slot);
 void RunRevealObjectAt(uint16_t at, uint8_t slot);
 void StartRevealObjectAt(uint16_t at, uint8_t slot);
-void WaitRevealConditionAt(uint16_t at, uint8_t slot);
+void WaitRevealConditionAt(uint16_t at, uint16_t bit_mask, uint8_t slot);
 bool RevealWhenPlayerState2At(uint8_t slot);
 bool RevealWhenPlayerFrame47At(uint8_t slot);
 bool RevealWhenPlayerState0At(uint8_t slot);
 void RiseThenBecomeKindAt(uint16_t at, uint8_t slot);
-void WaitRevealConditionBackAt(uint16_t at, uint8_t slot);
+void WaitRevealConditionBackAt(uint16_t at, uint16_t bit_mask, uint8_t slot);
 void RunRevealObject101A(uint8_t slot);
 void abi_RunRevealObject101A(void);
 void StartRevealObject101A(uint8_t slot);

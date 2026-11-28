@@ -24,7 +24,6 @@ enum {
 #define MariaObjectHandlers_TBL MariaObjectHandlers
 
 /* The handlers, each in its kind's file. */
-void MariaRunCompanions(void);                                       /* object/maria_objects_slots.c */
 void MariaAttackObject(void);                                        /* object/maria_objects_attack.c */
 void MariaItem5(void);                                               /* object/maria_objects_attack.c */
 void MariaItem3(void);                                               /* object/maria_objects_items2.c */

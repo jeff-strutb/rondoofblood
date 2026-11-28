@@ -31,26 +31,6 @@ static void p_sum(Sum s)
     abi_flag(P_V, s.overflow);
 }
 
-/* What a probe found: the answer in A, and N as the read left it (MariaObjectProbeBelow branches on it). */
-typedef struct {
-    uint8_t answer;
-    bool negative;
-} ProbeRead;
-
-/* N as the terrain read leaves it: from the answer, from the compare with $9C past the handled tiles, or as the
- * overlay's own read left it. */
-static bool read_negative(TileRead read)
-{
-    switch (read.kind) {
-    case TILE_PAST_HANDLED:
-        return ((uint8_t)(read.attribute - 0x9C) & 0x80) != 0;
-    case TILE_BY_ORIGINAL:
-        return (cpu.p & P_N) != 0;
-    default:
-        return (tile_answer(read) & 0x80) != 0;
-    }
-}
-
 /*
  * @routine 01E2:451 MariaObjectProbe
  * @run 6E:CC51
@@ -65,7 +45,6 @@ static bool read_negative(TileRead read)
 static ProbeRead probe(uint8_t object)
 {
     ProbeRead found;
-    TileRead read;
     uint8_t value, offset;
     Sum s;
 
@@ -90,15 +69,7 @@ static ProbeRead probe(uint8_t object)
     offset = RD8(ZP->temp05);
     s = add_bytes(value, offset, s.carry);
     WR8(ZP->temp01, s.value);
-    /* A stage overlay whose read has no C is entered with the processor as the JMP leaves it. */
-    cpu.x = object;
-    cpu.a = s.value;
-    abi_nz(s.value);
-    abi_flag(P_C, s.carry);
-    abi_flag(P_V, s.overflow);
-    read = StageTileRead();
-    found.answer = tile_answer(read);
-    found.negative = read_negative(read);
+    found = maria_tile_read(object, s);
     return found;
 }
 

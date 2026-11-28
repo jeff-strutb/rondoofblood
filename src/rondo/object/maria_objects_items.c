@@ -24,7 +24,6 @@ enum {
 #define MariaPieceSpeedsX_TBL MariaPieceSpeedsX
 
 Sum RichterObjectSetFall(uint8_t object, uint8_t low, bool carry); /* object/richter_objects.c */
-void MariaObjectAtPlayerPlace(void);                                /* object/maria_objects_slots.c */
 
 static void p_lda(uint8_t value)
 {
@@ -186,7 +185,7 @@ void MariaItem4Object(void)
     WR8(OBJ->hitbox_dy[object], ITEM4_HITBOX_DY);
     p_lda(ITEM4_WORK_N);
     WR8(OBJ->work_n[object], ITEM4_WORK_N);
-    MariaObjectAtPlayerPlace();
+    MariaObjectAtPlayerPlace(cpu.x);
 }
 
 void abi_MariaItem4Object(void)
@@ -255,7 +254,7 @@ void MariaObjectKind9(void)
     abi_flag(P_C, (from.player_2fe8 & 0x80) != 0);
     WR8(OBJ->facing_left[object], 0);
     jsr_push(0xCD4E);
-    MariaObjectAtPlayerPlace();
+    MariaObjectAtPlayerPlace(cpu.x);
     jsr_pop();
     p_lda(object);
     s = sub_bytes(object, SLOT_FIRST_PIECE, true);

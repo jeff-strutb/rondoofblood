@@ -117,8 +117,6 @@ static inline void pj_out(uint16_t ret)
 }
 
 /* Defined elsewhere, typed, and not declared in a header these files include. */
-uint8_t MariaObjectSlot(void);                                       /* object/richter_objects.c */
-void MariaObjectAtPlayerPlace(void);                                 /* object/maria_objects_slots.c */
 void MariaObjectSetFall(void);                                       /* object/maria_objects_items.c */
 
 static inline void pj_velocity_y(uint16_t ret)

@@ -255,7 +255,7 @@ void MariaSequenceObjectStart(void)
 {
     p_ldx_object();
     pj_from_player(0xCE84);
-    pj_proc(0xCE87, MariaObjectAtPlayerPlace);
+    pj_void_x(0xCE87, MariaObjectAtPlayerPlace);
     p_lda(3);
     pj_velocity_x(0xCE8C);
     pj_facing_velocity(0xCE8F);

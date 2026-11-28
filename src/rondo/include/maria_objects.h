@@ -95,6 +95,62 @@ void MariaKind2Drop(uint8_t slot);
 void MariaKind2Step(uint8_t slot);
 void MariaKind2Special(uint8_t slot);
 
+/* Z as an animation step leaves it: set when the animation stopped or its value is 0. */
+static inline bool animation_z(AnimationStep r)
+{
+    if (r.exact) {
+        return r.nz == 0;
+    }
+    return r.how != FRAME_SHOWN || r.frame == 0;
+}
+
+/* What a terrain read found: the answer in A, and N as the read left it. */
+typedef struct {
+    uint8_t answer;
+    bool negative;
+} ProbeRead;
+
+/*
+ * The stage overlay's terrain read ($8006, StageTileRead) of the point in zTemp00-03, reached with X the object and
+ * A, N, Z, C and V from the add that made the point's last byte: a stage overlay whose read has no C is entered with
+ * the processor as the call leaves it.
+ */
+static inline ProbeRead maria_tile_read(uint8_t object, Sum last)
+{
+    ProbeRead found;
+    TileRead read;
+
+    cpu.x = object;
+    cpu.a = last.value;
+    abi_nz(last.value);
+    abi_flag(P_C, last.carry);
+    abi_flag(P_V, last.overflow);
+    read = StageTileRead();
+    found.answer = tile_answer(read);
+    switch (read.kind) {
+    case TILE_PAST_HANDLED:
+        found.negative = ((uint8_t)(read.attribute - 0x9C) & 0x80) != 0;   /* the compare with $9C */
+        break;
+    case TILE_BY_ORIGINAL:
+        found.negative = (cpu.p & P_N) != 0;
+        break;
+    default:
+        found.negative = (found.answer & 0x80) != 0;
+        break;
+    }
+    return found;
+}
+
+/* object/maria_objects_slots.c */
+void MariaObjectAtPlayerPlace(uint8_t object);
+bool MariaObjectAnimationWait(uint8_t object);
+uint8_t MariaObjectKind1(void);
+uint8_t MariaObjectKind3(void);
+uint8_t MariaObjectKind4(void);
+void MariaRunCompanions(void);
+uint8_t MariaRunCompanionKind(uint8_t slot);
+uint8_t MariaObjectSlot(void);                                       /* object/richter_objects.c */
+
 /* object/maria_objects_probe.c: the terrain at a point offset from an object; each answer as A leaves it. */
 uint8_t MariaObjectProbe(uint8_t object);
 uint8_t MariaObjectProbeAt(uint8_t object, uint8_t across, uint8_t down);

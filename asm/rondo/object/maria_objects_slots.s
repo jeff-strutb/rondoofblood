@@ -3,7 +3,7 @@
 ; WHAT IT DOES: RichterObjectAtPlayerPlace at her address, the same bytes: puts an object where she is.
 ; HOW: RichterObjectAtPlayerPlace's body.
 ; WAITS: no.
-; Entry: X the object. Exit: A her Y's high byte, N and Z from it. X, Y, C and V kept.
+; Entry: X the object. Exit: X and Y kept. Its callers read only X after it.
 MariaObjectAtPlayerPlace:
     lda a:OBJ_X_LO
     sta z:zTemp00
@@ -33,7 +33,7 @@ MariaObjectAtPlayerPlace:
 ; end of its own timer it starts script 8 and is cleared.
 ; HOW: The stage overlay's read at $8006; MariaObjectAnimationWait, which ends this handler while the animation runs.
 ; WAITS: no.
-; Entry: zRichterObject the slot. Exit: the processor as the last step left it.
+; Entry: zRichterObject the slot. Exit: X the slot (the result); its caller reads nothing else.
 MariaObjectKind1:
     ldx z:zRichterObject
     lda a:OBJ_STATE,x
@@ -127,7 +127,7 @@ MariaObjectKind1_at3:
 ; HOW: MariaObjectTake2FE8, MariaObjectAtPlayerPlace, MariaObjectMarkOn; the tail JMPs to MariaObjectNextState and
 ; MariaObjectClear.
 ; WAITS: no.
-; Entry: zRichterObject the slot. Exit: the processor as the last step left it.
+; Entry: zRichterObject the slot. Exit: X the slot (the result); its caller reads nothing else.
 MariaObjectKind3:
     ldx z:zRichterObject
     lda a:OBJ_STATE
@@ -158,7 +158,7 @@ MariaObjectKind3_at0:
 ; moves, and stays at its place while its animation runs; cleared when it ends.
 ; HOW: MariaObjectPlaceByState (a BSR, then run on into at the end); MariaObjectMove, MariaObjectAnimationRunning.
 ; WAITS: no.
-; Entry: zRichterObject the slot. Exit: the processor as the last step left it.
+; Entry: zRichterObject the slot. Exit: X the slot (the result); its caller reads nothing else.
 MariaObjectKind4:
     ldx z:zRichterObject
     lda a:OBJ_STATE
@@ -184,7 +184,7 @@ MariaObjectKind4_at0:
 ; WHAT IT DOES: Runs her companions in slots 1 and 2.
 ; HOW: zRichterObject the slot, a BSR to MariaRunCompanionKind; X as the handler left it, one up, until 3.
 ; WAITS: no.
-; Entry: nothing. Exit: X 3, Z and C set, N clear; A, Y and V as the last handler left them.
+; Entry: nothing. Exit: X 3; its one caller (MariaRunObjects) loads X next and reads nothing else.
 MariaRunCompanions:
     ldx #$01
 MariaRunCompanions_at0:
@@ -201,7 +201,7 @@ MariaRunCompanions_at0:
 ; and 5).
 ; HOW: OBJ_KIND doubled; the JMP (table,X). A word past the four handlers goes to the routine at it.
 ; WAITS: no.
-; Entry: X the slot. Exit: as the handler.
+; Entry: X the slot. Exit: X (the result) as the handler leaves it.
 MariaRunCompanionKind:
     lda a:OBJ_KIND,x
     asl a
@@ -214,8 +214,9 @@ MariaRunCompanionKind:
 ; returns to its caller's caller: the caller's own work waits for the animation.
 ; HOW: MariaObjectAnimationTick; on Z clear the caller's return address is pulled (PLA PLA).
 ; WAITS: no.
-; Entry: X the object. Exit, Z set: as the tick. Otherwise A the return address's high byte, N and Z from it; the
-; rest as the tick left them. Returns true when it dropped the caller's return address: the caller then ends at once.
+; Entry: X the object. Exit: X kept. Returns true when it dropped the caller's return address (the tick left Z clear):
+; the caller then ends at once, and its caller (a run of the objects) reads X only. Its one caller (MariaObjectKind1)
+; loads A after a false.
 MariaObjectAnimationWait:
     jsr MariaObjectAnimationTick
     beq MariaObjectAnimationWait_at0

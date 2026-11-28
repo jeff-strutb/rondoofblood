@@ -2,10 +2,8 @@
  * Maria's objects (her overlay, bank $6E): the companions in slots 1 and 2, their handlers by kind, and the wait on
  * an object's animation that ends its caller.
  *
- * These routines hold the processor, as maria_objects_probe.c's do (they call the stage overlay's read at $8006
- * between their own steps): each is entered with the registers and flags as its caller left them in it, sets in it
- * what its assembly sets where the assembly sets it, gives each typed callee's exit to it as the callee returns, and
- * leaves in it what its assembly leaves. A C caller gives its own exit so far first.
+ * A handler reads its slot from zRichterObject, as the assembly's LDX does, and returns the X it leaves: the run of
+ * the companions (and of the other objects, MariaRunObjects) goes on from it and reads nothing else.
  */
 #include "machine.h"
 #include "ram.h"
@@ -27,28 +25,8 @@ enum {
 #define MariaCompanionXOffsets_TBL MariaCompanionXOffsets
 #define MariaCompanionHandlers_TBL MariaCompanionHandlers
 
-uint8_t MariaObjectSlot(void);                                      /* object/richter_objects.c */
 uint8_t MariaObjectTake2FE8(uint8_t object);                        /* object/richter_objects.c */
-uint8_t RichterObjectAtPlayerPlace(uint8_t object);                 /* object/richter_objects.c */
 
-static void p_lda(uint8_t value)
-{
-    cpu.a = value;
-    abi_nz(value);
-}
-
-static void p_sum(Sum s)
-{
-    p_lda(s.value);
-    abi_flag(P_C, s.carry);
-    abi_flag(P_V, s.overflow);
-}
-
-static void p_cmp(uint8_t reg, uint8_t operand)
-{
-    abi_nz((uint8_t)(reg - operand));
-    abi_flag(P_C, reg >= operand);
-}
 
 /*
  * @routine 01E4:584 MariaObjectAnimationWait
@@ -57,29 +35,28 @@ static void p_cmp(uint8_t reg, uint8_t operand)
  * returns to its caller's caller: the caller's own work waits for the animation.
  * HOW: MariaObjectAnimationTick; on Z clear the caller's return address is pulled (PLA PLA).
  * WAITS: no.
- * Entry: X the object. Exit, Z set: as the tick. Otherwise A the return address's high byte, N and Z from it; the
- * rest as the tick left them. Returns true when it dropped the caller's return address: the caller then ends at once.
+ * Entry: X the object. Exit: X kept. Returns true when it dropped the caller's return address (the tick left Z
+ * clear): the caller then ends at once, and its caller (a run of the objects) reads X only. Its one caller
+ * (MariaObjectKind1) loads A after a false.
  */
-bool MariaObjectAnimationWait(void)
+bool MariaObjectAnimationWait(uint8_t object)
 {
-    uint8_t high;
+    AnimationStep tick;
 
-    jsr_push(0xDD87);
-    animation_exit_shim(MariaObjectAnimationTick(cpu.x));
-    jsr_pop();
-    if (cpu.p & P_Z) {
+    JSR(0xDD87, tick = MariaObjectAnimationTick(object));
+    if (animation_z(tick)) {
         return false;
     }
-    pull8();
-    high = pull8();
-    p_lda(high);
+    (void)pull8();
+    (void)pull8();
     return true;
 }
 
 void abi_MariaObjectAnimationWait(void)
 {
-    MariaObjectAnimationWait();
+    (void)MariaObjectAnimationWait(cpu.x);
 }
+
 
 /*
  * @routine 01E1:52F MariaObjectAtPlayerPlace
@@ -87,17 +64,35 @@ void abi_MariaObjectAnimationWait(void)
  * WHAT IT DOES: RichterObjectAtPlayerPlace at her address, the same bytes: puts an object where she is.
  * HOW: RichterObjectAtPlayerPlace's body.
  * WAITS: no.
- * Entry: X the object. Exit: A her Y's high byte, N and Z from it. X, Y, C and V kept.
+ * Entry: X the object. Exit: X and Y kept. Its callers read only X after it.
  */
-void MariaObjectAtPlayerPlace(void)
+void MariaObjectAtPlayerPlace(uint8_t object)
 {
-    p_lda(RichterObjectAtPlayerPlace(cpu.x));
+    uint8_t value;
+
+    value = RD8(OBJ->x_lo[OBJECT_PLAYER]);
+    WR8(ZP->temp00, value);
+    value = RD8(OBJ->x_hi[OBJECT_PLAYER]);
+    WR8(ZP->temp01, value);
+    value = RD8(OBJ->y_lo[OBJECT_PLAYER]);
+    WR8(ZP->temp02, value);
+    value = RD8(OBJ->y_hi[OBJECT_PLAYER]);
+    WR8(ZP->temp03, value);
+    value = RD8(ZP->temp00);
+    WR8(OBJ->x_lo[object], value);
+    value = RD8(ZP->temp01);
+    WR8(OBJ->x_hi[object], value);
+    value = RD8(ZP->temp02);
+    WR8(OBJ->y_lo[object], value);
+    value = RD8(ZP->temp03);
+    WR8(OBJ->y_hi[object], value);
 }
 
 void abi_MariaObjectAtPlayerPlace(void)
 {
-    MariaObjectAtPlayerPlace();
+    MariaObjectAtPlayerPlace(cpu.x);
 }
+
 
 /*
  * @routine 01E1:58D MariaObjectKind1
@@ -110,140 +105,83 @@ void abi_MariaObjectAtPlayerPlace(void)
  * end of its own timer it starts script 8 and is cleared.
  * HOW: The stage overlay's read at $8006; MariaObjectAnimationWait, which ends this handler while the animation runs.
  * WAITS: no.
- * Entry: zRichterObject the slot. Exit: the processor as the last step left it.
+ * Entry: zRichterObject the slot. Exit: X the slot (the result); its caller reads nothing else.
  */
-void MariaObjectKind1(void)
+uint8_t MariaObjectKind1(void)
 {
-    uint8_t object, value, index;
+    uint8_t slot = RD8(ZP->richter_object);
+    uint8_t index, value;
     Sum s;
 
-    object = RD8(ZP->richter_object);
-    cpu.x = object;
-    abi_nz(object);
-    value = RD8(OBJ->state[object]);
-    p_lda(value);
-    if (value == 0) {
-        value = RD8(OBJ->anim_timer[object]);
-        p_lda(value);
-        if (value != 0) {
-            value = DEC8(OBJ->anim_timer[object]);
-            abi_nz(value);
-            if (value != 0) {
-                return;
-            }
+    if (RD8(OBJ->state[slot]) != 0) {
+        if (RD8(OBJ->anim_timer[slot]) != 0 && DEC8(OBJ->anim_timer[slot]) == 0) {
+            push8(slot);
+            JSR(0xC606, MariaStartHitScript(COMPANION_END_SCRIPT));
+            slot = pull8();
+            ClearObject(slot);
+            return slot;
         }
-        p_lda(COMPANION_ANIMATION);
-        jsr_push(0xC5A3);
-        animation_exit_shim(MariaObjectSetAnimation(object, COMPANION_ANIMATION));
+        index = RD8(OBJ->work_e[slot]);
+        value = (uint8_t)(~RD8(OBJ->work_d[slot]) + 1);
+        value = (uint8_t)(value + TBL8(MariaCompanionYOffsets, index));
+        WR8(OBJ->y_lo[slot], (uint8_t)(value + RD8(OBJ->y_lo[OBJECT_PLAYER])));
+        INC8(OBJ->work_d[slot]);
+        jsr_push(0xC624);
+        if (MariaObjectAnimationWait(slot)) {
+            return slot;                                  /* the wait returned to the run of the companions */
+        }
         jsr_pop();
-        p_lda(COMPANION_SPRITE_SET);
-        WR8(OBJ->sprite_set[object], COMPANION_SPRITE_SET);
-        abi_nz(INC8(OBJ->state[object]));
-        p_lda((uint8_t)(object - 1));
-        WR8(ZP->temp00, cpu.a);
-        value = RD8(ZP->frame_tick);
-        p_lda((uint8_t)(value & 0x02));
-        value = RD8(ZP->temp00);
-        p_lda((uint8_t)(cpu.a | value));
-        WR8(OBJ->work_e[object], cpu.a);
-        index = cpu.a;
-        cpu.y = index;
-        value = RD8(OBJ->y_lo[OBJECT_PLAYER]);
-        s = add_bytes(value, TBL8(MariaCompanionYOffsets, index), false);
-        p_sum(s);
-        WR8(OBJ->y_lo[object], s.value);
-        value = RD8(OBJ->y_hi[OBJECT_PLAYER]);
-        s = add_bytes(0, value, s.carry);
-        p_sum(s);
-        WR8(OBJ->y_hi[object], s.value);
-        value = RD8(OBJ->x_lo[OBJECT_PLAYER]);
-        s = add_bytes(value, TBL8(MariaCompanionXOffsets, index), false);
-        p_sum(s);
-        WR8(OBJ->x_lo[object], s.value);
-        value = RD8(OBJ->x_lo[OBJECT_PLAYER]);
-        p_lda(value);
-        WR8(ZP->temp00, value);
-        WR8(ZP->temp01, 0);
-        value = RD8(OBJ->y_lo[OBJECT_PLAYER]);
-        s = add_bytes(value, COMPANION_FOOT_ROWS, false);
-        p_sum(s);
-        WR8(ZP->temp02, s.value);
-        s = add_bytes(s.value, 0, s.carry);
-        p_sum(s);
-        WR8(ZP->temp03, s.value);
-        if (s.carry) {
-            return;
+        if (RD8(OBJ->anim_timer[OBJECT_PLAYER]) >= COMPANION_HIT_TIMER && RD8(PVARS->invincible_timer) == 0
+            && RD8(ZP->game_sub_mode) != SUB_MODE_ENDING) {
+            WR8(OBJ->work_d[slot], 0);
+            WR8(OBJ->state[slot], 0);
+            return slot;
         }
-        jsr_push(0xC5EC);
-        terrain_read_exit_shim(StageTileRead());
-        jsr_pop();
-        p_lda((uint8_t)(cpu.a & COMPANION_ON_FLOOR));
-        if (cpu.a == 0) {
-            return;
-        }
-        p_lda(COMPANION_HOLD);
-        WR8(OBJ->anim_timer[object], COMPANION_HOLD);
-        return;
+        ClearObject(slot);
+        return slot;
     }
-    value = RD8(OBJ->anim_timer[object]);
-    p_lda(value);
-    if (value != 0) {
-        value = DEC8(OBJ->anim_timer[object]);
-        abi_nz(value);
-        if (value == 0) {
-            push8(cpu.x);
-            p_lda(COMPANION_END_SCRIPT);
-            jsr_push(0xC606);
-            MariaStartHitScript(COMPANION_END_SCRIPT);
-            hit_script_exit_shim(COMPANION_END_SCRIPT);
-            jsr_pop();
-            cpu.x = pull8();
-            abi_nz(cpu.x);
-            ClearObject(cpu.x);
-            return;
-        }
+    if (RD8(OBJ->anim_timer[slot]) != 0 && DEC8(OBJ->anim_timer[slot]) != 0) {
+        return slot;
     }
-    index = RD8(OBJ->work_e[object]);
-    cpu.y = index;
-    abi_nz(index);
-    value = RD8(OBJ->work_d[object]);
-    p_lda((uint8_t)((uint8_t)(value ^ 0xFF) + 1));
-    s = add_bytes(cpu.a, TBL8(MariaCompanionYOffsets, index), false);
-    p_sum(s);
+    JSR(0xC5A3, (void)MariaObjectSetAnimation(slot, COMPANION_ANIMATION));
+    WR8(OBJ->sprite_set[slot], COMPANION_SPRITE_SET);
+    INC8(OBJ->state[slot]);
+    WR8(ZP->temp00, (uint8_t)(slot - 1));
+    index = (uint8_t)(RD8(ZP->frame_tick) & 0x02);
+    index = (uint8_t)(index | RD8(ZP->temp00));
+    WR8(OBJ->work_e[slot], index);
     value = RD8(OBJ->y_lo[OBJECT_PLAYER]);
-    s = add_bytes(s.value, value, false);
-    p_sum(s);
-    WR8(OBJ->y_lo[object], s.value);
-    abi_nz(INC8(OBJ->work_d[object]));
-    jsr_push(0xC624);
-    if (MariaObjectAnimationWait()) {
-        return;
+    s = add_bytes(value, TBL8(MariaCompanionYOffsets, index), false);
+    WR8(OBJ->y_lo[slot], s.value);
+    value = RD8(OBJ->y_hi[OBJECT_PLAYER]);
+    WR8(OBJ->y_hi[slot], add_bytes(0, value, s.carry).value);
+    value = RD8(OBJ->x_lo[OBJECT_PLAYER]);
+    WR8(OBJ->x_lo[slot], (uint8_t)(value + TBL8(MariaCompanionXOffsets, index)));
+    value = RD8(OBJ->x_lo[OBJECT_PLAYER]);
+    WR8(ZP->temp00, value);
+    WR8(ZP->temp01, 0);
+    value = RD8(OBJ->y_lo[OBJECT_PLAYER]);
+    s = add_bytes(value, COMPANION_FOOT_ROWS, false);
+    WR8(ZP->temp02, s.value);
+    s = add_bytes(s.value, 0, s.carry);                   /* ADC #0 of the low byte: the high byte of the point */
+    WR8(ZP->temp03, s.value);
+    if (s.carry) {
+        return slot;
     }
+    jsr_push(0xC5EC);
+    value = maria_tile_read(slot, s).answer;
     jsr_pop();
-    value = RD8(OBJ->anim_timer[OBJECT_PLAYER]);
-    p_lda(value);
-    p_cmp(value, COMPANION_HIT_TIMER);
-    if (value >= COMPANION_HIT_TIMER) {
-        value = RD8(PVARS->invincible_timer);
-        p_lda(value);
-        if (value == 0) {
-            value = RD8(ZP->game_sub_mode);
-            p_lda(value);
-            p_cmp(value, SUB_MODE_ENDING);
-            if (value != SUB_MODE_ENDING) {
-                WR8(OBJ->work_d[object], 0);
-                WR8(OBJ->state[object], 0);
-                return;
-            }
-        }
+    if (value & COMPANION_ON_FLOOR) {
+        WR8(OBJ->anim_timer[slot], COMPANION_HOLD);
     }
-    ClearObject(cpu.x);
+    return slot;
 }
 
 void abi_MariaObjectKind1(void)
 {
-    MariaObjectKind1();
+    cpu.x = MariaObjectKind1();
 }
+
 
 /*
  * @routine 01E1:645 MariaObjectKind3
@@ -254,59 +192,38 @@ void abi_MariaObjectKind1(void)
  * HOW: MariaObjectTake2FE8, MariaObjectAtPlayerPlace, MariaObjectMarkOn; the tail JMPs to MariaObjectNextState and
  * MariaObjectClear.
  * WAITS: no.
- * Entry: zRichterObject the slot. Exit: the processor as the last step left it.
+ * Entry: zRichterObject the slot. Exit: X the slot (the result); its caller reads nothing else.
  */
-void MariaObjectKind3(void)
+uint8_t MariaObjectKind3(void)
 {
-    uint8_t object, value, take;
+    uint8_t slot = RD8(ZP->richter_object);
 
-    object = RD8(ZP->richter_object);
-    cpu.x = object;
-    abi_nz(object);
-    value = RD8(OBJ->state[OBJECT_PLAYER]);
-    p_lda(value);
-    p_cmp(value, STATE_HIT);
-    if (value == STATE_HIT) {
-        MariaObjectClear(object);
-        return;
+    if (RD8(OBJ->state[OBJECT_PLAYER]) == STATE_HIT) {
+        MariaObjectClear(slot);
+        return slot;
     }
-    value = RD8(OBJ->state[object]);
-    p_lda(value);
-    if (value == 0) {
-        jsr_push(0xC656);
-        take = MariaObjectTake2FE8(object);
-        jsr_pop();
-        p_lda((uint8_t)(take << 1));
-        abi_flag(P_C, (take & 0x80) != 0);
-        jsr_push(0xC659);
-        MariaObjectAtPlayerPlace();
-        jsr_pop();
-        p_lda(KIND3_SPRITE_SET);
-        WR8(OBJ->sprite_set[object], KIND3_SPRITE_SET);
-        p_lda(KIND3_FRAME);
-        WR8(OBJ->frame[object], KIND3_FRAME);
-        p_lda(KIND3_TIMER);
-        WR8(OBJ->anim_timer[object], KIND3_TIMER);
-        abi_nz(MariaObjectNextState(object));
-        return;
+    if (RD8(OBJ->state[slot]) == 0) {
+        JSR(0xC656, (void)MariaObjectTake2FE8(slot));
+        JSR(0xC659, MariaObjectAtPlayerPlace(slot));
+        WR8(OBJ->sprite_set[slot], KIND3_SPRITE_SET);
+        WR8(OBJ->frame[slot], KIND3_FRAME);
+        WR8(OBJ->anim_timer[slot], KIND3_TIMER);
+        (void)MariaObjectNextState(slot);
+        return slot;
     }
-    jsr_push(0xC66E);
-    MariaObjectAtPlayerPlace();
-    jsr_pop();
-    jsr_push(0xC671);
-    p_lda(MariaObjectMarkOn(object));
-    jsr_pop();
-    value = DEC8(OBJ->anim_timer[object]);
-    abi_nz(value);
-    if (value == 0) {
-        MariaObjectClear(object);
+    JSR(0xC66E, MariaObjectAtPlayerPlace(slot));
+    JSR(0xC671, (void)MariaObjectMarkOn(slot));
+    if (DEC8(OBJ->anim_timer[slot]) == 0) {
+        MariaObjectClear(slot);
     }
+    return slot;
 }
 
 void abi_MariaObjectKind3(void)
 {
-    MariaObjectKind3();
+    cpu.x = MariaObjectKind3();
 }
+
 
 /*
  * @routine 01E1:67A MariaObjectKind4
@@ -316,63 +233,67 @@ void abi_MariaObjectKind3(void)
  * moves, and stays at its place while its animation runs; cleared when it ends.
  * HOW: MariaObjectPlaceByState (a BSR, then run on into at the end); MariaObjectMove, MariaObjectAnimationRunning.
  * WAITS: no.
- * Entry: zRichterObject the slot. Exit: the processor as the last step left it.
+ * Entry: zRichterObject the slot. Exit: X the slot (the result); its caller reads nothing else.
  */
-void MariaObjectKind4(void)
+uint8_t MariaObjectKind4(void)
 {
-    uint8_t object, value;
-    ObjectFromPlayer from;
+    uint8_t slot = RD8(ZP->richter_object);
+    AnimationStep running;
 
-    object = RD8(ZP->richter_object);
-    cpu.x = object;
-    abi_nz(object);
-    value = RD8(OBJ->state[OBJECT_PLAYER]);
-    p_lda(value);
-    p_cmp(value, STATE_HIT);
-    if (value == STATE_HIT) {
-        MariaObjectClear(object);
-        return;
+    if (RD8(OBJ->state[OBJECT_PLAYER]) == STATE_HIT) {
+        MariaObjectClear(slot);
+        return slot;
     }
-    value = RD8(OBJ->state[object]);
-    p_lda(value);
-    if (value == 0) {
-        jsr_push(0xC68B);
-        from = MariaObjectFromPlayer(object);
-        jsr_pop();
-        p_lda(from.facing);
-        abi_flag(P_C, (from.player_2fe8 & 0x80) != 0);
-        jsr_push(0xC68E);
-        p_lda(MariaObjectMarkOn(object));
-        jsr_pop();
-        jsr_push(0xC690);
-        MariaObjectPlaceByState(object);
-        jsr_pop();
-        p_lda(KIND4_SPRITE_SET);
-        WR8(OBJ->sprite_set[object], KIND4_SPRITE_SET);
-        p_lda(KIND4_ANIMATION);
-        jsr_push(0xC69A);
-        animation_exit_shim(MariaObjectSetAnimation(object, KIND4_ANIMATION));
-        jsr_pop();
-        abi_nz(MariaObjectNextState(object));
-        return;
+    if (RD8(OBJ->state[slot]) == 0) {
+        JSR(0xC68B, (void)MariaObjectFromPlayer(slot));
+        JSR(0xC68E, (void)MariaObjectMarkOn(slot));
+        JSR(0xC690, MariaObjectPlaceByState(slot));
+        WR8(OBJ->sprite_set[slot], KIND4_SPRITE_SET);
+        JSR(0xC69A, (void)MariaObjectSetAnimation(slot, KIND4_ANIMATION));
+        (void)MariaObjectNextState(slot);
+        return slot;
     }
-    jsr_push(0xC6A0);
-    abi_ended(ended_of_axis_move(MariaObjectMove(object)));
-    jsr_pop();
-    jsr_push(0xC6A3);
-    animation_exit_shim(MariaObjectAnimationRunning(object));
-    jsr_pop();
-    if (cpu.p & P_Z) {
-        MariaObjectClear(object);
-        return;
+    JSR(0xC6A0, (void)MariaObjectMove(slot));
+    JSR(0xC6A3, running = MariaObjectAnimationRunning(slot));
+    if (animation_z(running)) {
+        MariaObjectClear(slot);
+        return slot;
     }
-    MariaObjectPlaceByState(object);
+    MariaObjectPlaceByState(slot);                        /* on into it */
+    return slot;
 }
 
 void abi_MariaObjectKind4(void)
 {
-    MariaObjectKind4();
+    cpu.x = MariaObjectKind4();
 }
+
+
+/*
+ * @routine 01E1:6E3 MariaRunCompanions
+ * @run 6E:C6E3
+ * WHAT IT DOES: Runs her companions in slots 1 and 2.
+ * HOW: zRichterObject the slot, a BSR to MariaRunCompanionKind; X as the handler left it, one up, until 3.
+ * WAITS: no.
+ * Entry: nothing. Exit: X 3; its one caller (MariaRunObjects) loads X next and reads nothing else.
+ */
+void MariaRunCompanions(void)
+{
+    uint8_t slot = SLOT_FIRST_COMPANION;
+
+    do {
+        WR8(ZP->richter_object, slot);
+        JSR(0xC6E9, slot = MariaRunCompanionKind(slot));
+        slot++;
+    } while (slot != SLOT_END_COMPANIONS);
+}
+
+void abi_MariaRunCompanions(void)
+{
+    MariaRunCompanions();
+    cpu.x = SLOT_END_COMPANIONS;
+}
+
 
 /*
  * @routine 01E1:6EF MariaRunCompanionKind
@@ -381,69 +302,31 @@ void abi_MariaObjectKind4(void)
  * and 5).
  * HOW: OBJ_KIND doubled; the JMP (table,X). A word past the four handlers goes to the routine at it.
  * WAITS: no.
- * Entry: X the slot. Exit: as the handler.
+ * Entry: X the slot. Exit: X (the result) as the handler leaves it.
  */
-void MariaRunCompanionKind(void)
+uint8_t MariaRunCompanionKind(uint8_t slot)
 {
-    uint8_t kind = RD8(OBJ->kind[cpu.x]);
-    uint8_t doubled = (uint8_t)(kind << 1);
-    uint8_t lo, hi;
+    uint8_t doubled = (uint8_t)(RD8(OBJ->kind[slot]) << 1);
     uint16_t target;
 
-    p_lda(doubled);
-    abi_flag(P_C, (kind & 0x80) != 0);
-    cpu.x = doubled;
-    lo = TBL8(MariaCompanionHandlers, doubled);
-    hi = TBL8(MariaCompanionHandlers, doubled + 1);
-    target = (uint16_t)(lo | (hi << 8));
+    target = (uint16_t)(TBL8(MariaCompanionHandlers, doubled) | (TBL8(MariaCompanionHandlers, doubled + 1) << 8));
     switch (target) {
     case HANDLER_NONE:
-        cpu.x = MariaObjectSlot();
-        abi_nz(cpu.x);
-        break;
+        return MariaObjectSlot();
     case HANDLER_KIND1:
-        MariaObjectKind1();
-        break;
+        return MariaObjectKind1();
     case HANDLER_KIND3:
-        MariaObjectKind3();
-        break;
+        return MariaObjectKind3();
     case HANDLER_KIND4:
-        MariaObjectKind4();
-        break;
+        return MariaObjectKind4();
     default:
+        cpu.x = doubled;                                  /* a word that is none of these: its code, at the JMP */
         run_routine(target);
-        break;
+        return cpu.x;
     }
 }
 
 void abi_MariaRunCompanionKind(void)
 {
-    MariaRunCompanionKind();
-}
-
-/*
- * @routine 01E1:6E3 MariaRunCompanions
- * @run 6E:C6E3
- * WHAT IT DOES: Runs her companions in slots 1 and 2.
- * HOW: zRichterObject the slot, a BSR to MariaRunCompanionKind; X as the handler left it, one up, until 3.
- * WAITS: no.
- * Entry: nothing. Exit: X 3, Z and C set, N clear; A, Y and V as the last handler left them.
- */
-void MariaRunCompanions(void)
-{
-    cpu.x = SLOT_FIRST_COMPANION;
-    abi_nz(cpu.x);
-    do {
-        WR8(ZP->richter_object, cpu.x);
-        jsr_push(0xC6E9);
-        MariaRunCompanionKind();
-        jsr_pop();
-        cpu.x = (uint8_t)(cpu.x + 1);
-        p_cmp(cpu.x, SLOT_END_COMPANIONS);
-    } while (cpu.x != SLOT_END_COMPANIONS);
-}
-
-void abi_MariaRunCompanions(void)
-{
-    MariaRunCompanions();
+    cpu.x = MariaRunCompanionKind(cpu.x);
 }

@@ -447,7 +447,7 @@ StageSubModeStart3CD:
     jsr StageLoadRowMap3CD
     jsr StageResetScroll3CD
     jsr MapOverlayBanks5And6At802D
-    jsr RichterVecStart
+    jsr PlayerProgramStart
     jsr StageHudStart3CD
     jsr StageOpeningStart3CD
     jsr StageLevelStart3CD
@@ -839,7 +839,7 @@ StageSubModeDeath3CD:
     rts
 StageSubModeDeath3CD_at0:
     jsr MapOverlayBanks5And6At802D
-    jsr RichterVecCE1D
+    jsr PlayerProgramClearObjects
     jmp StageLevelStart3CD
 
 ; @routine 03CD:318 StageDeathPhase3CD
@@ -979,13 +979,13 @@ StageDeathFallLeft3CD:
 StageDeathFallStart3CD:
     jsr MapOverlayBanks5And6At802D
     lda #$00
-    jsr RichterVecSetAnimation
-    jsr RichterVecAnimationSound
+    jsr PlayerProgramSetAnimation
+    jsr PlayerProgramAnimationSound
     bra StageDeathFallStart3CD_at0
 StageDeathFallStart3CD_at2:
     jsr MapOverlayBanks5And6At802D
-    jsr RichterVecSetIdle
-    jsr RichterVecAnimationSound
+    jsr PlayerProgramAnimationTick
+    jsr PlayerProgramAnimationSound
     lda a:OBJ_SPRITE_ATTR+24
     beq StageDeathFallStart3CD_at1
     lda a:OBJ_X_HI+8
@@ -993,7 +993,7 @@ StageDeathFallStart3CD_at2:
     bcs StageDeathFallStart3CD_at0
 StageDeathFallStart3CD_at1:
     clx
-    jmp RichterVecCE73
+    jmp PlayerProgramApplyVelocity
 StageDeathFallStart3CD_at0:
     inc z:zFallStep
     rts
@@ -1055,8 +1055,8 @@ StageDeathFallRight3CD:
     jsr StageDeathFallStart3CD
 StageDeathFallRight3CD_at0:
     jsr MapOverlayBanks5And6At802D
-    jsr RichterVecSetIdle
-    jsr RichterVecAnimationSound
+    jsr PlayerProgramAnimationTick
+    jsr PlayerProgramAnimationSound
     lda a:OBJ_SPRITE_ATTR+24
     beq StageDeathFallRight3CD_at2
     lda a:OBJ_X_HI+8
@@ -1064,7 +1064,7 @@ StageDeathFallRight3CD_at0:
     bcc StageDeathFallRight3CD_at3
 StageDeathFallRight3CD_at2:
     clx
-    jmp RichterVecCE73
+    jmp PlayerProgramApplyVelocity
 StageDeathFallRight3CD_at3:
     inc z:zFallStep
     rts
@@ -1132,7 +1132,7 @@ StageClearedNextStage3CD:
     lda #$02
     sta z:zField8A
     jsr MapOverlayBanks5And6At802D
-    jsr RichterVecStart
+    jsr PlayerProgramStart
     jsr StageLevelStart3CD
     stz z:zPaused
     lda #$01
@@ -1163,7 +1163,7 @@ StageWalkSprite3CD:
     ldx z:zCharacter
     lda a:StageWalkSprites3CD,x
     sta a:OBJ_SPRITE_SET+72
-    jmp RichterVecAnimationSound
+    jmp PlayerProgramAnimationSound
 
 ; @routine 03CD:455 StageClearedWalkOut3CD
 ; @run 6B:8455
@@ -1349,7 +1349,7 @@ StageClearedWalkBack3CD_at0:
     stz a:OBJ_WORK_C
     lda #$02
     sta z:zField8A
-    jsr RichterVecStart
+    jsr PlayerProgramStart
     jsr StageWalkSprite3CD
     inc z:zField85
     rts
@@ -1763,7 +1763,7 @@ StageClearedEnding3CD:
     lda #$FF
     jsr VecSoundCommand
     jsr MapOverlayBanks5And6At802D
-    jsr RichterVecCE1D
+    jsr PlayerProgramClearObjects
     lda z:zField8C
     and #$7F
     bne StageClearedEnding3CD_at0
@@ -1912,8 +1912,8 @@ StageSubModeFade3CD_at3:
 ; WAITS: no.
 ; Entry: nothing. Exit: N and Z from the increment; A, X, Y, C and V as $A012 left them.
 StageFadeStart3CD:
-    jsr RichterVecC023
-    jsr RichterVecAnimationSound
+    jsr PlayerProgramDeathLeap
+    jsr PlayerProgramAnimationSound
     inc z:zField80
     rts
 
@@ -1936,11 +1936,11 @@ StageFadeStart3CD:
 StageFadeWait3CD:
     lda a:OBJ_SPRITE_SET+72
     pha
-    jsr RichterVecC076
+    jsr PlayerProgramDeathObjects
     pla
     cmp a:OBJ_SPRITE_SET+72
     beq StageFadeWait3CD_at1
-    jsr RichterVecAnimationSound
+    jsr PlayerProgramAnimationSound
 StageFadeWait3CD_at1:
     lda z:zField89
     bne StageFadeWait3CD_at0

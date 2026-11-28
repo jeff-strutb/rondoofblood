@@ -2272,8 +2272,8 @@ StageForcedWalkB026D_at0:
 MapOverlayBanks5And6_026D = $8089 ; MapOverlayBanks5And6's bytes (024D:0A0) in the 026D programs
 StageFallRightLand026D:
     jsr MapOverlayBanks5And6_026D
-    jsr MariaVecAnimationTick
-    jsr MariaVecAnimationSound
+    jsr PlayerProgramAnimationTick
+    jsr PlayerProgramAnimationSound
     lda a:OBJ_X_HI
     beq StageFallRightLand026D_at1
     lda a:OBJ_X_LO
@@ -2281,7 +2281,7 @@ StageFallRightLand026D:
     bcs StageFallRightLand026D_at0
 StageFallRightLand026D_at1:
     clx
-    jmp MariaVecObjectApplyVelocity
+    jmp PlayerProgramApplyVelocity
 StageFallRightLand026D_at0:
     inc z:zFallStep
     rts
@@ -2297,8 +2297,8 @@ StageFallRightLand026D_at0:
 StageFallPose026D:
     jsr MapOverlayBanks5And6_026D
     lda #$00
-    jsr MariaVecSetAnimation
-    jsr MariaVecAnimationSound
+    jsr PlayerProgramSetAnimation
+    jsr PlayerProgramAnimationSound
     bra StageFallRightLand026D_at0
 
 ; @routine 026D:374 StageFallRightDone026D
@@ -2351,8 +2351,8 @@ StageFallLeftDone026D:
 StageFallStepNext_026D = $83C1 ; StageFallStepNext's bytes (024D:3E9) in the 026D programs
 StageFallLeftLand026D:
     jsr MapOverlayBanks5And6_026D
-    jsr MariaVecAnimationTick
-    jsr MariaVecAnimationSound
+    jsr PlayerProgramAnimationTick
+    jsr PlayerProgramAnimationSound
     lda a:OBJ_X_HI
     beq StageFallLeftLand026D_at0
     lda a:OBJ_X_LO
@@ -2360,7 +2360,7 @@ StageFallLeftLand026D:
     bcc StageFallStepNext_026D
 StageFallLeftLand026D_at0:
     clx
-    jmp MariaVecObjectApplyVelocity
+    jmp PlayerProgramApplyVelocity
 
 ; @routine 026D:339 StageFallRight026D
 ; @run 6B:8339
@@ -2429,7 +2429,7 @@ StageRestartInPlace026D:
     lda #$02
     sta z:zField8A
     jsr MapOverlayBanks5And6_026D
-    jsr MariaVecStart
+    jsr PlayerProgramStart
     jsr SetUpStageObjects026E
     stz z:zFadeActive
     stz z:zPaused
@@ -2452,7 +2452,7 @@ StageShowStartFrame026D:
     ldx z:zCharacter
     lda a:StartFrameByCharacter026D,x
     sta a:OBJ_FRAME
-    jmp MariaVecAnimationSound
+    jmp PlayerProgramAnimationSound
 
 ; @routine 026D:49F StageClearedWaitScroll026D
 ; @run 6B:849F
@@ -6652,9 +6652,6 @@ StageFadeTimer026D = $8161 ; the fade timer at this address of this program
 StageScrollStepAt026D = $89EC ; the scroll step this program runs
 StepStageFrameAt026D = $8B23 ; the stage frame this program runs
 SetUpStageObjectsAt026D = $8A15 ; the object set up this program runs
-FrameBankEntryA00F = $A00F ; the player bank's entries
-FrameBankEntryA012 = $A012
-FrameBankEntryA015 = $A015
 StageModeSteps026D = $801F ; this program's table of sub-modes
 StageDeathPhases026D = $82ED ; its table of the death's phases
 StageClearedSteps026D = $843D ; its tables of the cleared stage's steps
@@ -6705,7 +6702,7 @@ StageSubModeDeath026D:
     rts
 StageSubModeDeath026D_at0:
     jsr MapOverlayBanks5And6At026D
-    jsr FrameBankEntryA015
+    jsr PlayerProgramClearObjects
     jmp SetUpStageObjectsAt026D
 
 ; @routine 026D:2E6 StageDeathPhase026D
@@ -6776,11 +6773,11 @@ StageClearedWalkOutB026D:
 StageFadeWait026D:
     lda a:OBJ_FRAME
     pha
-    jsr FrameBankEntryA00F
+    jsr PlayerProgramDeathObjects
     pla
     cmp a:OBJ_FRAME
     beq StageFadeWait026D_at0
-    jsr FrameBankEntryA012
+    jsr PlayerProgramAnimationSound
 StageFadeWait026D_at0:
     lda z:zField89
     bne *-21
@@ -6877,8 +6874,8 @@ StagePlayerToCentre026D_end:
 ; Entry: as StageFadeStart3CD.
 ; Nothing the game does loads this program (codemap.unloaded_programs), so nothing is known to reach it.
 StageFadeStart026D:
-    jsr RichterVecC023
-    jsr RichterVecAnimationSound
+    jsr PlayerProgramDeathLeap
+    jsr PlayerProgramAnimationSound
     inc z:zField80
     rts
 
@@ -6944,7 +6941,6 @@ EnterStageState026D_at2:
 ; WAITS: where the routines it calls wait.
 ; Entry: nothing.
 ; Nothing the game does loads this program (codemap.unloaded_programs), so nothing is known to reach it.
-StagePlayerBankEntryA003 = $A003 ; the player bank's entry
 ClearedWalkSides026D = $8416 ; the walk's step by side
 ClearedWalkEnds026D = $841A ; where the walk back ends, by side
 ClearedWalkTimers026D = $841C ; the walk back's OBJ_WORK_F, by side
@@ -7000,7 +6996,7 @@ StageClearedWalkBack026D_at0:
     stz a:OBJ_WORK_F
     lda #$02
     sta z:zField8A
-    jsr StagePlayerBankEntryA003
+    jsr PlayerProgramStart
     jsr StageShowStartFrame026D
     inc z:zField85
     rts
@@ -7075,7 +7071,7 @@ StageClearedEnding026D:
     lda #$FF
     jsr VecSoundCommand
     jsr MapOverlayBanks5And6At026D
-    jsr FrameBankEntryA015
+    jsr PlayerProgramClearObjects
     lda z:zField8C
     and #$7F
     bne StageClearedEnding026D_at0
@@ -7247,7 +7243,7 @@ StageStart026D:
     jsr ExpandStageVramRunsAt026D
     jsr InitStageAt026D
     jsr MapOverlayBanks5And6At026D
-    jsr StagePlayerBankEntryA003
+    jsr PlayerProgramStart
     jsr SpawnStageObjectsRows01At026D
     jsr SpawnStageObjectsRows34At026D
     jsr SetUpStageObjectsAt026D

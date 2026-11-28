@@ -131,6 +131,8 @@ static void effect_after_load(Exit *exit, PaletteLoad load)
 
 /* The slot's list address in zTemp00 and zTemp01: from the table for a negative list number (a word each), else
  * through the pointer the overlay keeps at POINTER (a table of the lists, a word each). */
+static void select_pointed_list(uint8_t list, uint16_t pointer);
+
 static void select_effect_list(uint8_t list, uint16_t negative_table, uint16_t pointer)
 {
     uint8_t y = (uint8_t)(list << 1);
@@ -140,6 +142,14 @@ static void select_effect_list(uint8_t list, uint16_t negative_table, uint16_t p
         WR8(ZP->temp01, rd8((uint16_t)(negative_table + 1 + y)));
         return;
     }
+    select_pointed_list(list, pointer);
+}
+
+/* The list's address through the pointer at POINTER alone (the number doubled, its top bit shifted out). */
+static void select_pointed_list(uint8_t list, uint16_t pointer)
+{
+    uint8_t y = (uint8_t)(list << 1);
+
     WR8(ZP->bios_a.lo, rd8(pointer));
     WR8(ZP->bios_a.hi, rd8((uint16_t)(pointer + 1)));
     WR8(ZP->temp00, RD8_PTR_Y(ZP->bios_a.lo, y));
@@ -228,18 +238,18 @@ typedef struct { bool set; bool v; } FadeV;
 
 /* One colour word of the fade: each of its three 3-bit components counted down by one unless it is zero; the V of
  * the last subtract it ran. */
-static FadeV fade_colour(uint8_t x)
+static FadeV fade_colour(uint16_t colours, uint8_t x)
 {
     uint8_t low, part, blue, high, carry_out, red;
     FadeV last = { false, false };
 
-    low = rd8((uint16_t)(EFFECT_COLOURS + x));
+    low = rd8((uint16_t)(colours + x));
     part = (uint8_t)(low & 0x07);
     if (part != 0) {
         part--;
     }
     WR8(ZP->temp02, part);
-    low = rd8((uint16_t)(EFFECT_COLOURS + x));
+    low = rd8((uint16_t)(colours + x));
     blue = (uint8_t)(low & 0x38);
     if (blue != 0) {
         last.v = sub_bytes(blue, 0x08, true).overflow;
@@ -248,10 +258,10 @@ static FadeV fade_colour(uint8_t x)
     }
     part = (uint8_t)(blue | RD8(ZP->temp02));
     WR8(ZP->temp02, part);
-    low = rd8((uint16_t)(EFFECT_COLOURS + x));
-    high = rd8((uint16_t)(EFFECT_COLOURS + 1 + x));
+    low = rd8((uint16_t)(colours + x));
+    high = rd8((uint16_t)(colours + 1 + x));
     carry_out = (uint8_t)(high & 1);
-    wr8((uint16_t)(EFFECT_COLOURS + 1 + x), (uint8_t)(high >> 1));
+    wr8((uint16_t)(colours + 1 + x), (uint8_t)(high >> 1));
     low = (uint8_t)((low >> 1) | (carry_out << 7));
     red = (uint8_t)(low & 0xE0);
     if (red != 0) {
@@ -261,10 +271,10 @@ static FadeV fade_colour(uint8_t x)
     }
     carry_out = (uint8_t)(red >> 7);
     red = (uint8_t)(red << 1);
-    high = rd8((uint16_t)(EFFECT_COLOURS + 1 + x));
-    wr8((uint16_t)(EFFECT_COLOURS + 1 + x), (uint8_t)((high << 1) | carry_out));
+    high = rd8((uint16_t)(colours + 1 + x));
+    wr8((uint16_t)(colours + 1 + x), (uint8_t)((high << 1) | carry_out));
     part = RD8(ZP->temp02);
-    wr8((uint16_t)(EFFECT_COLOURS + x), (uint8_t)(red | part));
+    wr8((uint16_t)(colours + x), (uint8_t)(red | part));
     return last;
 }
 
@@ -279,24 +289,29 @@ static Exit run_effect_fade(const EffectLayout *layout, uint8_t slot)
     Exit exit;
     uint8_t timer, y, value, count, low, high, x;
     FadeV seen, v = { false, false };
+    const EffectShape *shape = shape_of(layout);
 
-    timer = RD8(SLOTS->timer[slot]);
+    timer = slot_read(shape, COLUMN_TIMER, slot);
     if (timer != 0) {
-        return effect_exit(timer, DEC8(SLOTS->timer[slot]));
+        return effect_exit(timer, slot_add(shape, COLUMN_TIMER, slot, 0xFF));
     }
-    INC8(SLOTS->f24[slot]);
-    count = RD8(SLOTS->f24[slot]);
+    slot_add(shape, COLUMN_ROUNDS, slot, 1);
+    count = slot_read(shape, COLUMN_ROUNDS, slot);
     if (count >= FADE_ROUNDS) {
-        clear_effect_slot(shape_of(layout), slot);
+        clear_effect_slot(shape, slot);
         exit = effect_exit(count, (uint8_t)(count - FADE_ROUNDS));
         exit.c = true;
         exit.c_kept = false;
         return exit;
     }
-    select_effect_list(RD8(SLOTS->script[slot]), layout->fade_table, FADE_POINTER);
+    if (shape->fade_negative) {
+        select_effect_list(slot_read(shape, COLUMN_SCRIPT, slot), layout->fade_table, FADE_POINTER);
+    } else {
+        select_pointed_list(slot_read(shape, COLUMN_SCRIPT, slot), FADE_POINTER);
+    }
     y = 0;
     value = RD8_PTR_Y(ZP->temp00, y);
-    WR8(SLOTS->timer[slot], value);
+    slot_write(shape, COLUMN_TIMER, slot, value);
     x = slot;
     y++;
     for (;;) {
@@ -320,9 +335,9 @@ static Exit run_effect_fade(const EffectLayout *layout, uint8_t slot)
         WR8(ZP->temp09, high);
         WR8(VCE->addr_hi, high);
         y++;
-        block_move_tai(ADDR_OF(VCE->data_lo), EFFECT_COLOURS, EFFECT_COLOUR_BYTES, high, x, y);
+        block_move_tai(ADDR_OF(VCE->data_lo), shape->colours, EFFECT_COLOUR_BYTES, high, x, y);
         for (x = 0; x < EFFECT_COLOUR_BYTES; x = (uint8_t)(x + 2)) {
-            seen = fade_colour(x);
+            seen = fade_colour(shape->colours, x);
             if (seen.set) {
                 v = seen;
             }
@@ -331,7 +346,7 @@ static Exit run_effect_fade(const EffectLayout *layout, uint8_t slot)
         WR8(VCE->addr_lo, low);
         high = RD8(ZP->temp09);
         WR8(VCE->addr_hi, high);
-        block_move_tia(EFFECT_COLOURS, ADDR_OF(VCE->data_lo), EFFECT_COLOUR_BYTES, high, x, y);
+        block_move_tia(shape->colours, ADDR_OF(VCE->data_lo), EFFECT_COLOUR_BYTES, high, x, y);
     }
 }
 

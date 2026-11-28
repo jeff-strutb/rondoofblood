@@ -2,17 +2,23 @@
 #ifndef RONDO_LEAF_C_H
 #define RONDO_LEAF_C_H
 
+#include <stdbool.h>
 #include <stdint.h>
 
-void StepField82Table0A8D(void);
+/* StepField82Table*: zField82 as stepped and the table's byte at it. */
+typedef struct {
+    uint8_t step, value;
+} LeafTableStep;
+
+LeafTableStep StepField82Table0A8D(void);
 void abi_StepField82Table0A8D(void);
-void BecomeKindInA0A99(uint8_t slot);
+void BecomeKindInA0A99(uint8_t slot, uint8_t kind);
 void abi_BecomeKindInA0A99(void);
 void DriftWithScrollSpeed0A9A(uint8_t slot);
 void abi_DriftWithScrollSpeed0A9A(void);
 void CountDownThenState0A9A(uint8_t slot);
 void abi_CountDownThenState0A9A(void);
-void CountKind2CFrom30_0A9B(void);
+uint8_t CountKind2CFrom30_0A9B(void);
 void abi_CountKind2CFrom30_0A9B(void);
 void CheckPartnerOrHit0A9B(uint8_t slot);
 void abi_CheckPartnerOrHit0A9B(void);
@@ -36,9 +42,9 @@ void State4WhenHitTwice0AA0(uint8_t slot);
 void abi_State4WhenHitTwice0AA0(void);
 void StateOnAtColumn0AA0(uint8_t slot);
 void abi_StateOnAtColumn0AA0(void);
-void StepField82Table0BED(void);
+LeafTableStep StepField82Table0BED(void);
 void abi_StepField82Table0BED(void);
-void ReturnCarrySet0BFB(void);
+bool ReturnCarrySet0BFB(void);
 void abi_ReturnCarrySet0BFB(void);
 void OpenWhenGuardsDown0BFB(uint8_t slot);
 void abi_OpenWhenGuardsDown0BFB(void);
@@ -58,13 +64,13 @@ void MarkPartsByBlink0BFD(uint8_t slot);
 void abi_MarkPartsByBlink0BFD(void);
 void EaseWorkFToTarget0BFD(uint8_t slot);
 void abi_EaseWorkFToTarget0BFD(void);
-void SetNineAfterToState2_0BFE(void);
+void SetNineAfterToState2_0BFE(uint8_t slot);
 void abi_SetNineAfterToState2_0BFE(void);
-void ClampA50ToB0_0BFE(void);
+uint8_t ClampA50ToB0_0BFE(uint8_t value);
 void abi_ClampA50ToB0_0BFE(void);
-void SetNineAfterToState3_0BFE(void);
+void SetNineAfterToState3_0BFE(uint8_t slot);
 void abi_SetNineAfterToState3_0BFE(void);
-void SetNineFromYToState3_0BFE(uint8_t slot);
+void SetNineFromYToState3_0BFE(uint8_t slot, uint8_t part);
 void abi_SetNineFromYToState3_0BFE(void);
 void WorkIByStep0BFE(uint8_t slot);
 void abi_WorkIByStep0BFE(void);
@@ -80,9 +86,9 @@ void HitBoxOffWait40_0BFE(uint8_t slot);
 void abi_HitBoxOffWait40_0BFE(void);
 void StateOnAndMarkField8C0BFF(uint8_t slot);
 void abi_StateOnAndMarkField8C0BFF(void);
-void SetUpByStartArg0D2D(void);
+void SetUpByStartArg0D2D(uint8_t slot);
 void abi_SetUpByStartArg0D2D(void);
-void StepField82Table0D4D(void);
+LeafTableStep StepField82Table0D4D(void);
 void abi_StepField82Table0D4D(void);
 void State4WhenHit0D5B(uint8_t slot);
 void abi_State4WhenHit0D5B(void);
@@ -94,23 +100,23 @@ void LaunchByStep0D5C(uint8_t slot);
 void abi_LaunchByStep0D5C(void);
 void BecomeWorkLKind0D5C(uint8_t slot);
 void abi_BecomeWorkLKind0D5C(void);
-void BreakUnlessLeaderAlive0D5C(uint8_t slot);
+bool BreakUnlessLeaderAlive0D5C(uint8_t slot);
 void abi_BreakUnlessLeaderAlive0D5C(void);
-void BreakUpWhenHit0D5C(void);
+void BreakUpWhenHit0D5C(uint8_t slot);
 void abi_BreakUpWhenHit0D5C(void);
-void TurnBackPastColumn0D5C(uint8_t slot);
+void TurnBackPastColumn0D5C(uint8_t slot, uint8_t owner);
 void abi_TurnBackPastColumn0D5C(void);
 void SetFrame60_0D5C(uint8_t slot);
 void abi_SetFrame60_0D5C(void);
 void WakeSlotInStartArg0D5D(uint8_t slot);
 void abi_WakeSlotInStartArg0D5D(void);
-void OthersInState2_0D5D(void);
+uint8_t OthersInState2_0D5D(uint8_t slot);
 void abi_OthersInState2_0D5D(void);
 void PassRecordFromState2_0D5D(uint8_t slot);
 void abi_PassRecordFromState2_0D5D(void);
 void HitBoxWidthByFrame0D5D(uint8_t slot);
 void abi_HitBoxWidthByFrame0D5D(void);
-void WaitThenStepPattern0D5D(uint8_t slot);
+bool WaitThenStepPattern0D5D(uint8_t slot);
 void abi_WaitThenStepPattern0D5D(void);
 void LeapByNextFacing0D5E(uint8_t slot);
 void abi_LeapByNextFacing0D5E(void);

@@ -7401,3 +7401,946 @@ EffectFlashEnd0111:
     sta a:VCE_ADDR_LO
     tia EffectSecondSetUp+4,VCE_DATA_LO,$0100
     jmp EndingEffectList+96
+
+; @routine 14E1:260 EffectStep14E1
+; @run 6C:8260
+; WHAT IT DOES: One frame of the palette effects of the list program at sector 14E1, which has 8 slots: while
+; zPaused is not zero only slots 2 and 3 are run; otherwise slot 3 alone when it holds kind 5, else every slot from
+; 7 down to 0 that has a kind.
+; HOW: EffectStep's body with this program's shape and tables.
+; WAITS: no.
+; Entry, exit: as the same routine of version 1A31.
+; Nothing the game does loads this program, so nothing is known to reach it.
+EffectStep14E1:
+    lda z:zPaused
+    beq EffectStep14E1_at2
+    ldx #$02
+    bsr EffectStep14E1_at0
+    ldx #$03
+EffectStep14E1_at0:
+    lda a:ScriptSlotKind,x
+    bne EffectDispatch14E1
+    rts
+EffectStep14E1_at1:
+    ldx #$03
+    jmp EffectFlash14E1
+EffectStep14E1_at2:
+    lda a:ScriptSlotKind+3
+    cmp #$05
+    beq EffectStep14E1_at1
+    ldx #$07
+EffectStep14E1_at3:
+    lda a:ScriptSlotKind,x
+    beq EffectStep14E1_at4
+    stx z:zRichterObject
+    bsr EffectDispatch14E1
+    ldx z:zRichterObject
+EffectStep14E1_at4:
+    dex
+    bpl EffectStep14E1_at3
+    rts
+
+; @routine 14E1:28D EffectDispatch14E1
+; @run 6C:828D
+; WHAT IT DOES: Jumps to the handler of the effect kind in A (1 to 5) for the slot in X, in the list program at
+; sector 14E1.
+; HOW: The kind less one, doubled, indexes the program's table of handlers; JMP through zTemp00.
+; WAITS: no.
+; Entry, exit: as the same routine of version 1A31.
+; Nothing the game does loads this program, so nothing is known to reach it.
+EffectTypes14E1 = $829D
+EffectDispatch14E1:
+    dec a
+    asl a
+    tay
+    lda a:EffectTypes14E1,y
+    sta z:zTemp00
+    lda a:EffectTypes14E1+1,y
+    sta z:zTemp01
+    jmp (ZeroPage)
+
+; @routine 14E1:2A7 EffectList14E1
+; @run 6C:82A7
+; WHAT IT DOES: Effect kind 1 of the list program at sector 14E1: plays a list of packed palettes, one each time its
+; timer runs out, for the rounds the list names.
+; HOW: The list kind's body with this program's shape, tables and loader.
+; WAITS: no.
+; Entry, exit: as the same routine of version 1A31.
+; Nothing the game does loads this program, so nothing is known to reach it.
+LoadPackedPalette14E1 = $8462
+EffectLists14E1 = $893D
+EffectList14E1:
+    lda a:ScriptSlotKind+32,x
+    beq EffectList14E1_at0
+    dec a:ScriptSlotKind+32,x
+    rts
+EffectList14E1_at0:
+    lda a:ScriptSlotKind+8,x
+    bpl EffectList14E1_at1
+    asl a
+    tay
+    lda a:EffectLists14E1,y
+    sta z:zTemp00
+    lda a:EffectLists14E1+1,y
+    sta z:zTemp01
+    bra EffectList14E1_at2
+EffectList14E1_at1:
+    asl a
+    tay
+    lda a:OverlayEffectLists
+    sta z:zBiosAl
+    lda a:OverlayEffectLists+1
+    sta z:zBiosAh
+    lda (zBiosAl),y
+    sta z:zTemp00
+    iny
+    lda (zBiosAl),y
+    sta z:zTemp01
+EffectList14E1_at2:
+    cly
+    lda (zTemp00),y
+    sta a:ScriptSlotKind+32,x
+EffectList14E1_at3:
+    lda a:ScriptSlotKind+16,x
+    asl a
+    asl a
+    inc a
+    inc a
+    tay
+    lda (zTemp00),y
+    cmp #$FF
+    beq EffectList14E1_at4
+    jsr LoadPackedPalette14E1
+    inc a:ScriptSlotKind+16,x
+    bra EffectList14E1
+EffectList14E1_at4:
+    inc a:ScriptSlotKind+24,x
+    stz a:ScriptSlotKind+16,x
+    ldy #$01
+    lda (zTemp00),y
+    bmi EffectList14E1_at3
+    and #$7F
+    cmp a:ScriptSlotKind+24,x
+    bcs EffectList14E1_at3
+
+; @routine 14E1:320 EffectFade14E1
+; @run 6C:8320
+; WHAT IT DOES: Effect kind 2 of the list program at sector 14E1: darkens the list's palettes by one step in each
+; component, up to eight rounds. A list number's top bit is shifted out: every list comes through the pointer at
+; $9402.
+; HOW: The fade kind's body with this program's shape.
+; WAITS: no.
+; Entry, exit: as the same routine of version 1A31.
+; Nothing the game does loads this program, so nothing is known to reach it.
+ClearEffectSlot14E1 = $8307
+EffectFade14E1:
+    lda a:ScriptSlotKind+32,x
+    beq EffectFade14E1_at0
+    dec a:ScriptSlotKind+32,x
+    rts
+EffectFade14E1_at0:
+    inc a:ScriptSlotKind+24,x
+    lda a:ScriptSlotKind+24,x
+    cmp #$08
+    bcc EffectFade14E1_at1
+    jmp ClearEffectSlot14E1
+EffectFade14E1_at1:
+    lda a:ScriptSlotKind+8,x
+    asl a
+    tay
+    lda a:OverlayEffectFadeLists
+    sta z:zBiosAl
+    lda a:OverlayEffectFadeLists+1
+    sta z:zBiosAh
+    lda (zBiosAl),y
+    sta z:zTemp00
+    iny
+    lda (zBiosAl),y
+    sta z:zTemp01
+    cly
+    lda (zTemp00),y
+    sta a:ScriptSlotKind+32,x
+    iny
+EffectFade14E1_at2:
+    lda (zTemp00),y
+    cmp #$FF
+    bne EffectFade14E1_at3
+    rts
+EffectFade14E1_at3:
+    sta z:zTemp08
+    sta a:VCE_ADDR_LO
+    iny
+    lda (zTemp00),y
+    sta z:zTemp09
+    sta a:VCE_ADDR_HI
+    iny
+    tai VCE_DATA_LO,ScriptSlotKind+64,$0020
+    clx
+EffectFade14E1_at4:
+    lda a:ScriptSlotKind+64,x
+    and #$07
+    beq EffectFade14E1_at5
+    dec a
+EffectFade14E1_at5:
+    sta z:zTemp02
+    lda a:ScriptSlotKind+64,x
+    and #$38
+    beq EffectFade14E1_at6
+    sec
+    sbc #$08
+EffectFade14E1_at6:
+    ora z:zTemp02
+    sta z:zTemp02
+    lda a:ScriptSlotKind+64,x
+    lsr a:ScriptSlotKind+65,x
+    ror a
+    and #$E0
+    beq EffectFade14E1_at7
+    sec
+    sbc #$20
+EffectFade14E1_at7:
+    asl a
+    rol a:ScriptSlotKind+65,x
+    ora z:zTemp02
+    sta a:ScriptSlotKind+64,x
+    inx
+    inx
+    cpx #$20
+    bcc EffectFade14E1_at4
+    lda z:zTemp08
+    sta a:VCE_ADDR_LO
+    lda z:zTemp09
+    sta a:VCE_ADDR_HI
+    tia ScriptSlotKind+64,VCE_DATA_LO,$0020
+    jmp EffectFade14E1_at2
+
+; @routine 14E1:3BB EffectShade14E1
+; @run 6C:83BB
+; WHAT IT DOES: Effect kind 3 of the list program at sector 14E1: writes the list's palettes with each component
+; taken down by what zTemp08, zTemp09 and zTemp0A hold. This build does not set them.
+; HOW: The shade kind's body with this program's shape, which has no step setup.
+; WAITS: no.
+; Entry, exit: as the same routine of version 1A31.
+; Nothing the game does loads this program, so nothing is known to reach it.
+EffectShade14E1:
+    lda a:ScriptSlotKind+32,x
+    beq EffectShade14E1_at0
+    dec a:ScriptSlotKind+32,x
+    rts
+EffectShade14E1_at0:
+    inc a:ScriptSlotKind+24,x
+    lda a:ScriptSlotKind+24,x
+    cmp #$08
+    bcc EffectShade14E1_at1
+    jmp ClearEffectSlot14E1
+EffectShade14E1_at1:
+    lda a:ScriptSlotKind+8,x
+    asl a
+    tay
+    lda a:OverlayEffectShadeLists
+    sta z:zBiosAl
+    lda a:OverlayEffectShadeLists+1
+    sta z:zBiosAh
+    lda (zBiosAl),y
+    sta z:zTemp00
+    iny
+    lda (zBiosAl),y
+    sta z:zTemp01
+    cly
+    lda (zTemp00),y
+    sta a:ScriptSlotKind+32,x
+    iny
+EffectShade14E1_at2:
+    lda (zTemp00),y
+    cmp #$FF
+    bne EffectShade14E1_at3
+    rts
+EffectShade14E1_at3:
+    sta a:VCE_ADDR_LO
+    iny
+    lda (zTemp00),y
+    sta a:VCE_ADDR_HI
+    iny
+    lda (zTemp00),y
+    sta z:zTemp02
+    iny
+    lda (zTemp00),y
+    sta z:zTemp03
+    iny
+    sty z:zHitSlot
+    lda (zTemp02)
+    sta z:zTemp05
+EffectShade14E1_at4:
+    ldy #$01
+    lda (zTemp02),y
+    sta z:zTemp04
+EffectShade14E1_at5:
+    iny
+    lda (zTemp02),y
+    and #$07
+    sec
+    sbc z:zTemp08
+    bcs EffectShade14E1_at6
+    cla
+EffectShade14E1_at6:
+    sta z:zTemp0B
+    lda (zTemp02),y
+    and #$38
+    sec
+    sbc z:zTemp09
+    bcs EffectShade14E1_at7
+    cla
+EffectShade14E1_at7:
+    ora z:zTemp0B
+    sta z:zTemp0B
+    lda (zTemp02),y
+    asl z:zTemp04
+    ror a
+    and #$E0
+    sec
+    sbc z:zTemp0A
+    bcs EffectShade14E1_at8
+    cla
+EffectShade14E1_at8:
+    asl a
+    ora z:zTemp0B
+    sta a:VCE_DATA_LO
+    cla
+    rol a
+    sta a:VCE_DATA_HI
+    cpy #$09
+    bcc EffectShade14E1_at5
+    lda z:zTemp02
+    clc
+    adc #$09
+    sta z:zTemp02
+    bcc EffectShade14E1_at9
+    inc z:zTemp03
+EffectShade14E1_at9:
+    dec z:zTemp05
+    bpl EffectShade14E1_at4
+    ldy z:zHitSlot
+    jmp EffectShade14E1_at2
+
+; @routine 14E1:4A2 EffectColour14E1
+; @run 6C:84A2
+; WHAT IT DOES: Effect kind 4 of the list program at sector 14E1: writes one colour from a table of four bytes and
+; gives the slot back.
+; HOW: The colour kind's body with this program's shape and table.
+; WAITS: no.
+; Entry, exit: as the same routine of version 1A31.
+; Nothing the game does loads this program, so nothing is known to reach it.
+EffectColour14E1:
+    lda a:ScriptSlotKind+8,x
+    bmi EffectColour14E1_at0
+    asl a
+    asl a
+    adc a:OverlayEffectColourLists
+    sta z:zTemp00
+    cla
+    adc a:OverlayEffectColourLists+1
+    sta z:zTemp01
+    bra EffectColour14E1_at1
+EffectColour14E1_at0:
+    asl a
+    asl a
+    adc #$63
+    sta z:zTemp00
+    cla
+    adc #$89
+    sta z:zTemp01
+EffectColour14E1_at1:
+    cly
+    lda (zTemp00),y
+    sta a:VCE_ADDR_LO
+    iny
+    lda (zTemp00),y
+    sta a:VCE_ADDR_HI
+    iny
+    lda (zTemp00),y
+    sta a:VCE_DATA_LO
+    iny
+    lda (zTemp00),y
+    sta a:VCE_DATA_HI
+    jmp ClearEffectSlot14E1
+
+; @routine 14E1:4DC EffectFlash14E1
+; @run 6C:84DC
+; WHAT IT DOES: Effect kind 5 of the list program at sector 14E1: saves the VCE's colours the first round, writes
+; one colour over the listed palettes each round, and ends after the sixteenth.
+; HOW: The flash kind's body with this program's shape and tables.
+; WAITS: no.
+; Entry, exit: as the same routine of version 1A31.
+; Nothing the game does loads this program, so nothing is known to reach it.
+FlashColours14E1 = $858E
+FlashPalettes14E1 = $860E
+SavedBackground14E1 = $863D
+SavedSprites14E1 = $883D
+EffectFlash14E1:
+    lda #$01
+    sta z:zFadeActive
+    lda a:ScriptSlotKind+24,x
+    bne EffectFlash14E1_at0
+    lda #$00
+    sta a:VCE_ADDR_HI
+    lda #$00
+    sta a:VCE_ADDR_LO
+    tai VCE_DATA_LO,SavedBackground14E1,$0200
+    lda #$01
+    sta a:VCE_ADDR_HI
+    lda #$80
+    sta a:VCE_ADDR_LO
+    tai VCE_DATA_LO,SavedSprites14E1,$0100
+EffectFlash14E1_at0:
+    inc a:ScriptSlotKind+24,x
+    lda a:ScriptSlotKind+24,x
+    cmp #$10
+    bcc EffectFlash14E1_at1
+    jmp EffectFlashEnd14E1
+EffectFlash14E1_at1:
+    lda a:ScriptSlotKind+8,x
+    asl a
+    asl a
+    asl a
+    asl a
+    asl a
+    sta z:zTemp04
+    lda a:ScriptSlotKind+24,x
+    asl a
+    clc
+    adc z:zTemp04
+    tay
+    lda a:FlashColours14E1,y
+    sta z:zTemp02
+    lda a:FlashColours14E1+1,y
+    sta z:zTemp03
+    cly
+EffectFlash14E1_at2:
+    lda a:FlashPalettes14E1,y
+    cmp #$FF
+    bne EffectFlash14E1_at3
+    rts
+EffectFlash14E1_at3:
+    sta z:zTemp08
+    iny
+    lda a:FlashPalettes14E1,y
+    sta z:zTemp09
+    iny
+    clx
+EffectFlash14E1_at4:
+    lda z:zTemp02
+    sta a:ScriptSlotKind+64,x
+    lda z:zTemp03
+    sta a:ScriptSlotKind+65,x
+    inx
+    inx
+    cpx #$20
+    bcc EffectFlash14E1_at4
+    lda z:zTemp08
+    sta a:VCE_ADDR_LO
+    lda z:zTemp09
+    sta a:VCE_ADDR_HI
+    tia ScriptSlotKind+64,VCE_DATA_LO,$0020
+    jmp EffectFlash14E1_at2
+
+; @routine 14E1:567 EffectFlashEnd14E1
+; @run 6C:8567
+; WHAT IT DOES: The end of kind 5 in the list program at sector 14E1: clears zFadeActive, writes the saved colours
+; back and empties the slot.
+; HOW: The flash kind's end with this program's shape and buffers.
+; WAITS: no.
+; Entry: X the slot, Y kept. Exit: A $80, N set, Z clear; X, Y, C and V kept.
+; Nothing the game does loads this program, so nothing is known to reach it.
+EffectFlashEnd14E1:
+    stz z:zFadeActive
+    lda #$00
+    sta a:VCE_ADDR_HI
+    lda #$00
+    sta a:VCE_ADDR_LO
+    tia SavedBackground14E1,VCE_DATA_LO,$0200
+    lda #$01
+    sta a:VCE_ADDR_HI
+    lda #$80
+    sta a:VCE_ADDR_LO
+    tia SavedSprites14E1,VCE_DATA_LO,$0100
+    jmp ClearEffectSlot14E1
+
+; @routine 1531:255 EffectStep1531
+; @run 6C:8255
+; WHAT IT DOES: One frame of the palette effects of the list program at sector 1531, which has 8 slots: while
+; zPaused is not zero only slots 2 and 3 are run; otherwise slot 3 alone when it holds kind 5, else every slot from
+; 7 down to 0 that has a kind.
+; HOW: EffectStep's body with this program's shape and tables.
+; WAITS: no.
+; Entry, exit: as the same routine of version 1A31.
+; Nothing the game does loads this program, so nothing is known to reach it.
+EffectStep1531:
+    lda z:zPaused
+    beq EffectStep1531_at2
+    ldx #$02
+    bsr EffectStep1531_at0
+    ldx #$03
+EffectStep1531_at0:
+    lda a:ScriptSlotKind,x
+    bne EffectDispatch1531
+    rts
+EffectStep1531_at1:
+    ldx #$03
+    jmp EffectFlash1531
+EffectStep1531_at2:
+    lda a:ScriptSlotKind+3
+    cmp #$05
+    beq EffectStep1531_at1
+    ldx #$07
+EffectStep1531_at3:
+    lda a:ScriptSlotKind,x
+    beq EffectStep1531_at4
+    stx z:zRichterObject
+    bsr EffectDispatch1531
+    ldx z:zRichterObject
+EffectStep1531_at4:
+    dex
+    bpl EffectStep1531_at3
+    rts
+
+; @routine 1531:282 EffectDispatch1531
+; @run 6C:8282
+; WHAT IT DOES: Jumps to the handler of the effect kind in A (1 to 5) for the slot in X, in the list program at
+; sector 1531.
+; HOW: The kind less one, doubled, indexes the program's table of handlers; JMP through zTemp00.
+; WAITS: no.
+; Entry, exit: as the same routine of version 1A31.
+; Nothing the game does loads this program, so nothing is known to reach it.
+EffectTypes1531 = $8292
+EffectDispatch1531:
+    dec a
+    asl a
+    tay
+    lda a:EffectTypes1531,y
+    sta z:zTemp00
+    lda a:EffectTypes1531+1,y
+    sta z:zTemp01
+    jmp (ZeroPage)
+
+; @routine 1531:29C EffectList1531
+; @run 6C:829C
+; WHAT IT DOES: Effect kind 1 of the list program at sector 1531: plays a list of packed palettes, one each time its
+; timer runs out, for the rounds the list names.
+; HOW: The list kind's body with this program's shape, tables and loader.
+; WAITS: no.
+; Entry, exit: as the same routine of version 1A31.
+; Nothing the game does loads this program, so nothing is known to reach it.
+LoadPackedPalette1531 = $8457
+EffectLists1531 = $8932
+EffectList1531:
+    lda a:ScriptSlotKind+32,x
+    beq EffectList1531_at0
+    dec a:ScriptSlotKind+32,x
+    rts
+EffectList1531_at0:
+    lda a:ScriptSlotKind+8,x
+    bpl EffectList1531_at1
+    asl a
+    tay
+    lda a:EffectLists1531,y
+    sta z:zTemp00
+    lda a:EffectLists1531+1,y
+    sta z:zTemp01
+    bra EffectList1531_at2
+EffectList1531_at1:
+    asl a
+    tay
+    lda a:OverlayEffectLists
+    sta z:zBiosAl
+    lda a:OverlayEffectLists+1
+    sta z:zBiosAh
+    lda (zBiosAl),y
+    sta z:zTemp00
+    iny
+    lda (zBiosAl),y
+    sta z:zTemp01
+EffectList1531_at2:
+    cly
+    lda (zTemp00),y
+    sta a:ScriptSlotKind+32,x
+EffectList1531_at3:
+    lda a:ScriptSlotKind+16,x
+    asl a
+    asl a
+    inc a
+    inc a
+    tay
+    lda (zTemp00),y
+    cmp #$FF
+    beq EffectList1531_at4
+    jsr LoadPackedPalette1531
+    inc a:ScriptSlotKind+16,x
+    bra EffectList1531
+EffectList1531_at4:
+    inc a:ScriptSlotKind+24,x
+    stz a:ScriptSlotKind+16,x
+    ldy #$01
+    lda (zTemp00),y
+    bmi EffectList1531_at3
+    and #$7F
+    cmp a:ScriptSlotKind+24,x
+    bcs EffectList1531_at3
+
+; @routine 1531:315 EffectFade1531
+; @run 6C:8315
+; WHAT IT DOES: Effect kind 2 of the list program at sector 1531: darkens the list's palettes by one step in each
+; component, up to eight rounds. A list number's top bit is shifted out: every list comes through the pointer at
+; $9402.
+; HOW: The fade kind's body with this program's shape.
+; WAITS: no.
+; Entry, exit: as the same routine of version 1A31.
+; Nothing the game does loads this program, so nothing is known to reach it.
+EffectFade1531:
+    lda a:ScriptSlotKind+32,x
+    beq EffectFade1531_at0
+    dec a:ScriptSlotKind+32,x
+    rts
+EffectFade1531_at0:
+    inc a:ScriptSlotKind+24,x
+    lda a:ScriptSlotKind+24,x
+    cmp #$08
+    bcc EffectFade1531_at1
+    jmp ClearEffectSlot1531
+EffectFade1531_at1:
+    lda a:ScriptSlotKind+8,x
+    asl a
+    tay
+    lda a:OverlayEffectFadeLists
+    sta z:zBiosAl
+    lda a:OverlayEffectFadeLists+1
+    sta z:zBiosAh
+    lda (zBiosAl),y
+    sta z:zTemp00
+    iny
+    lda (zBiosAl),y
+    sta z:zTemp01
+    cly
+    lda (zTemp00),y
+    sta a:ScriptSlotKind+32,x
+    iny
+EffectFade1531_at2:
+    lda (zTemp00),y
+    cmp #$FF
+    bne EffectFade1531_at3
+    rts
+EffectFade1531_at3:
+    sta z:zTemp08
+    sta a:VCE_ADDR_LO
+    iny
+    lda (zTemp00),y
+    sta z:zTemp09
+    sta a:VCE_ADDR_HI
+    iny
+    tai VCE_DATA_LO,ScriptSlotKind+64,$0020
+    clx
+EffectFade1531_at4:
+    lda a:ScriptSlotKind+64,x
+    and #$07
+    beq EffectFade1531_at5
+    dec a
+EffectFade1531_at5:
+    sta z:zTemp02
+    lda a:ScriptSlotKind+64,x
+    and #$38
+    beq EffectFade1531_at6
+    sec
+    sbc #$08
+EffectFade1531_at6:
+    ora z:zTemp02
+    sta z:zTemp02
+    lda a:ScriptSlotKind+64,x
+    lsr a:ScriptSlotKind+65,x
+    ror a
+    and #$E0
+    beq EffectFade1531_at7
+    sec
+    sbc #$20
+EffectFade1531_at7:
+    asl a
+    rol a:ScriptSlotKind+65,x
+    ora z:zTemp02
+    sta a:ScriptSlotKind+64,x
+    inx
+    inx
+    cpx #$20
+    bcc EffectFade1531_at4
+    lda z:zTemp08
+    sta a:VCE_ADDR_LO
+    lda z:zTemp09
+    sta a:VCE_ADDR_HI
+    tia ScriptSlotKind+64,VCE_DATA_LO,$0020
+    jmp EffectFade1531_at2
+
+; @routine 1531:3B0 EffectShade1531
+; @run 6C:83B0
+; WHAT IT DOES: Effect kind 3 of the list program at sector 1531: writes the list's palettes with each component
+; taken down by what zTemp08, zTemp09 and zTemp0A hold. This build does not set them.
+; HOW: The shade kind's body with this program's shape, which has no step setup.
+; WAITS: no.
+; Entry, exit: as the same routine of version 1A31.
+; Nothing the game does loads this program, so nothing is known to reach it.
+EffectShade1531:
+    lda a:ScriptSlotKind+32,x
+    beq EffectShade1531_at0
+    dec a:ScriptSlotKind+32,x
+    rts
+EffectShade1531_at0:
+    inc a:ScriptSlotKind+24,x
+    lda a:ScriptSlotKind+24,x
+    cmp #$08
+    bcc EffectShade1531_at1
+    jmp ClearEffectSlot1531
+EffectShade1531_at1:
+    lda a:ScriptSlotKind+8,x
+    asl a
+    tay
+    lda a:OverlayEffectShadeLists
+    sta z:zBiosAl
+    lda a:OverlayEffectShadeLists+1
+    sta z:zBiosAh
+    lda (zBiosAl),y
+    sta z:zTemp00
+    iny
+    lda (zBiosAl),y
+    sta z:zTemp01
+    cly
+    lda (zTemp00),y
+    sta a:ScriptSlotKind+32,x
+    iny
+EffectShade1531_at2:
+    lda (zTemp00),y
+    cmp #$FF
+    bne EffectShade1531_at3
+    rts
+EffectShade1531_at3:
+    sta a:VCE_ADDR_LO
+    iny
+    lda (zTemp00),y
+    sta a:VCE_ADDR_HI
+    iny
+    lda (zTemp00),y
+    sta z:zTemp02
+    iny
+    lda (zTemp00),y
+    sta z:zTemp03
+    iny
+    sty z:zHitSlot
+    lda (zTemp02)
+    sta z:zTemp05
+EffectShade1531_at4:
+    ldy #$01
+    lda (zTemp02),y
+    sta z:zTemp04
+EffectShade1531_at5:
+    iny
+    lda (zTemp02),y
+    and #$07
+    sec
+    sbc z:zTemp08
+    bcs EffectShade1531_at6
+    cla
+EffectShade1531_at6:
+    sta z:zTemp0B
+    lda (zTemp02),y
+    and #$38
+    sec
+    sbc z:zTemp09
+    bcs EffectShade1531_at7
+    cla
+EffectShade1531_at7:
+    ora z:zTemp0B
+    sta z:zTemp0B
+    lda (zTemp02),y
+    asl z:zTemp04
+    ror a
+    and #$E0
+    sec
+    sbc z:zTemp0A
+    bcs EffectShade1531_at8
+    cla
+EffectShade1531_at8:
+    asl a
+    ora z:zTemp0B
+    sta a:VCE_DATA_LO
+    cla
+    rol a
+    sta a:VCE_DATA_HI
+    cpy #$09
+    bcc EffectShade1531_at5
+    lda z:zTemp02
+    clc
+    adc #$09
+    sta z:zTemp02
+    bcc EffectShade1531_at9
+    inc z:zTemp03
+EffectShade1531_at9:
+    dec z:zTemp05
+    bpl EffectShade1531_at4
+    ldy z:zHitSlot
+    jmp EffectShade1531_at2
+
+; @routine 1531:497 EffectColour1531
+; @run 6C:8497
+; WHAT IT DOES: Effect kind 4 of the list program at sector 1531: writes one colour from a table of four bytes and
+; gives the slot back.
+; HOW: The colour kind's body with this program's shape and table.
+; WAITS: no.
+; Entry, exit: as the same routine of version 1A31.
+; Nothing the game does loads this program, so nothing is known to reach it.
+EffectColour1531:
+    lda a:ScriptSlotKind+8,x
+    bmi EffectColour1531_at0
+    asl a
+    asl a
+    adc a:OverlayEffectColourLists
+    sta z:zTemp00
+    cla
+    adc a:OverlayEffectColourLists+1
+    sta z:zTemp01
+    bra EffectColour1531_at1
+EffectColour1531_at0:
+    asl a
+    asl a
+    adc #$4A
+    sta z:zTemp00
+    cla
+    adc #$89
+    sta z:zTemp01
+EffectColour1531_at1:
+    cly
+    lda (zTemp00),y
+    sta a:VCE_ADDR_LO
+    iny
+    lda (zTemp00),y
+    sta a:VCE_ADDR_HI
+    iny
+    lda (zTemp00),y
+    sta a:VCE_DATA_LO
+    iny
+    lda (zTemp00),y
+    sta a:VCE_DATA_HI
+    jmp ClearEffectSlot1531
+
+; @routine 1531:4D1 EffectFlash1531
+; @run 6C:84D1
+; WHAT IT DOES: Effect kind 5 of the list program at sector 1531: saves the VCE's colours the first round, writes
+; one colour over the listed palettes each round, and ends after the sixteenth.
+; HOW: The flash kind's body with this program's shape and tables.
+; WAITS: no.
+; Entry, exit: as the same routine of version 1A31.
+; Nothing the game does loads this program, so nothing is known to reach it.
+FlashColours1531 = $8583
+FlashPalettes1531 = $8603
+EffectFlash1531:
+    lda #$01
+    sta z:zFadeActive
+    lda a:ScriptSlotKind+24,x
+    bne EffectFlash1531_at0
+    lda #$00
+    sta a:VCE_ADDR_HI
+    lda #$00
+    sta a:VCE_ADDR_LO
+    tai VCE_DATA_LO,EffectColours1531,$0200
+    lda #$01
+    sta a:VCE_ADDR_HI
+    lda #$80
+    sta a:VCE_ADDR_LO
+    tai VCE_DATA_LO,EffectSpriteColours1531,$0100
+EffectFlash1531_at0:
+    inc a:ScriptSlotKind+24,x
+    lda a:ScriptSlotKind+24,x
+    cmp #$10
+    bcc EffectFlash1531_at1
+    jmp EffectRestoreColours1531
+EffectFlash1531_at1:
+    lda a:ScriptSlotKind+8,x
+    asl a
+    asl a
+    asl a
+    asl a
+    asl a
+    sta z:zTemp04
+    lda a:ScriptSlotKind+24,x
+    asl a
+    clc
+    adc z:zTemp04
+    tay
+    lda a:FlashColours1531,y
+    sta z:zTemp02
+    lda a:FlashColours1531+1,y
+    sta z:zTemp03
+    cly
+EffectFlash1531_at2:
+    lda a:FlashPalettes1531,y
+    cmp #$FF
+    bne EffectFlash1531_at3
+    rts
+EffectFlash1531_at3:
+    sta z:zTemp08
+    iny
+    lda a:FlashPalettes1531,y
+    sta z:zTemp09
+    iny
+    clx
+EffectFlash1531_at4:
+    lda z:zTemp02
+    sta a:ScriptSlotKind+64,x
+    lda z:zTemp03
+    sta a:ScriptSlotKind+65,x
+    inx
+    inx
+    cpx #$20
+    bcc EffectFlash1531_at4
+    lda z:zTemp08
+    sta a:VCE_ADDR_LO
+    lda z:zTemp09
+    sta a:VCE_ADDR_HI
+    tia ScriptSlotKind+64,VCE_DATA_LO,$0020
+    jmp EffectFlash1531_at2
+
+; @routine 1551:4A2 EffectColour1551
+; @run 6C:84A2
+; WHAT IT DOES: Effect kind 4 of the list program at sector 1551: writes one colour from a table of four bytes and
+; gives the slot back.
+; HOW: The colour kind's body with this program's shape and table.
+; WAITS: no.
+; Entry, exit: as the same routine of version 1A31.
+; Nothing the game does loads this program, so nothing is known to reach it.
+EffectColour1551:
+    lda a:ScriptSlotKind+8,x
+    bmi EffectColour1551_at0
+    asl a
+    asl a
+    adc a:OverlayEffectColourLists
+    sta z:zTemp00
+    cla
+    adc a:OverlayEffectColourLists+1
+    sta z:zTemp01
+    bra EffectColour1551_at1
+EffectColour1551_at0:
+    asl a
+    asl a
+    adc #$5D
+    sta z:zTemp00
+    cla
+    adc #$89
+    sta z:zTemp01
+EffectColour1551_at1:
+    cly
+    lda (zTemp00),y
+    sta a:VCE_ADDR_LO
+    iny
+    lda (zTemp00),y
+    sta a:VCE_ADDR_HI
+    iny
+    lda (zTemp00),y
+    sta a:VCE_DATA_LO
+    iny
+    lda (zTemp00),y
+    sta a:VCE_DATA_HI
+    jmp ClearEffectSlot14E1

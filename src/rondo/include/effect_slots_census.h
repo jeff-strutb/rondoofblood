@@ -281,4 +281,37 @@ void abi_RunListChannels0111(void);
 void abi_VecRunListChannels00C5(void);
 void abi_VecEffectStep00C5(void);
 
+Exit EffectStep1531(uint8_t y);
+void abi_EffectStep1531(void);
+Exit EffectDispatch1531(uint8_t type, uint8_t slot);
+void abi_EffectDispatch1531(void);
+Exit EffectList1531(uint8_t slot);
+void abi_EffectList1531(void);
+Exit EffectFade1531(uint8_t slot);
+void abi_EffectFade1531(void);
+Exit EffectShade1531(uint8_t slot);
+void abi_EffectShade1531(void);
+Exit EffectColour1531(uint8_t slot);
+void abi_EffectColour1531(void);
+Exit EffectFlash1531(uint8_t slot, uint8_t y);
+void abi_EffectFlash1531(void);
+Exit EffectStep14E1(uint8_t y);
+void abi_EffectStep14E1(void);
+Exit EffectDispatch14E1(uint8_t type, uint8_t slot);
+void abi_EffectDispatch14E1(void);
+Exit EffectList14E1(uint8_t slot);
+void abi_EffectList14E1(void);
+Exit EffectFade14E1(uint8_t slot);
+void abi_EffectFade14E1(void);
+Exit EffectShade14E1(uint8_t slot);
+void abi_EffectShade14E1(void);
+Exit EffectColour14E1(uint8_t slot);
+void abi_EffectColour14E1(void);
+Exit EffectFlash14E1(uint8_t slot, uint8_t y);
+void abi_EffectFlash14E1(void);
+Exit EffectFlashEnd14E1(uint8_t slot, uint8_t y);
+void abi_EffectFlashEnd14E1(void);
+Exit EffectColour1551(uint8_t slot);
+void abi_EffectColour1551(void);
+
 #endif

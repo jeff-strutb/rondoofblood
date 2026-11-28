@@ -684,6 +684,8 @@ static const LoadedTable COLOUR_TABLES[] = {
     { 0x1B91, 0x89CF }, { 0x1CF1, 0x89D1 }, { 0x25F7, 0x89C3 }
 };
 
+static const LoadedTable EIGHT_COLOUR_TABLES[] = { { 0x1551, 0x895D } };
+
 static uint16_t loaded_table(const LoadedTable *tables, unsigned count, uint16_t run, uint16_t own)
 {
     uint32_t loaded = resident_at(run);
@@ -702,6 +704,9 @@ static EffectLayout loaded_layout(const EffectLayout *layout)
 {
     EffectLayout loaded = *layout;
 
+    if (layout->handler[3] == 0x84A2) {          /* 14E1's handlers, which 1551 shares but for this table */
+        loaded.colour_table = loaded_table(EIGHT_COLOUR_TABLES, 1, 0x84A2, layout->colour_table);
+    }
     if (layout->handler[1] == 0x8362) {
         loaded.fade_table = loaded_table(FADE_TABLES, sizeof FADE_TABLES / sizeof FADE_TABLES[0], 0x8362,
                                          layout->fade_table);
@@ -4693,4 +4698,362 @@ void abi_VecRunListChannels00C5(void)
 void abi_VecEffectStep00C5(void)
 {
     run_routine(0x8360);
+}
+
+/*
+ * The list programs nothing loads whose effect slots are 8 bytes apart (sectors 14E1, 1531 and 1551; 1781 holds
+ * 14E1's bytes). 1551 differs from 14E1 only in table addresses.
+ */
+static const EffectShape SHAPE_EIGHT = { 8, 0x3C40, 7, 3, 0xFF, false, false };
+
+static const EffectLayout LAYOUT_1531 = {
+    0x8932, 0x0000, 0x894A, 0x82E4,
+    { 0x829C, 0x8315, 0x83B0, 0x8497, 0x84D1 }, 5,
+    0x8583, 0x8603, 0x8632, 0x8832,
+    0x0000, 0x0000,
+    0x8292, 0x825D, 0x827C,
+    0x8457, &SHAPE_EIGHT
+};
+
+static const EffectLayout LAYOUT_14E1 = {
+    0x893D, 0x0000, 0x8963, 0x82EF,
+    { 0x82A7, 0x8320, 0x83BB, 0x84A2, 0x84DC }, 5,
+    0x858E, 0x860E, 0x863D, 0x883D,
+    0x0000, 0x0000,
+    0x829D, 0x8268, 0x8287,
+    0x8462, &SHAPE_EIGHT
+};
+
+/* 1551's colour table differs; its other tables of kinds that read one are 14E1's. */
+static const EffectLayout LAYOUT_1551 = {
+    0x893D, 0x0000, 0x895D, 0x82EF,
+    { 0x82A7, 0x8320, 0x83BB, 0x84A2, 0x84DC }, 5,
+    0x858E, 0x860E, 0x863D, 0x883D,
+    0x0000, 0x0000,
+    0x829D, 0x8268, 0x8287,
+    0x8462, &SHAPE_EIGHT
+};
+
+/*
+ * @routine 1531:255 EffectStep1531
+ * @run 6C:8255
+ * WHAT IT DOES: One frame of the palette effects of the list program at sector 1531, which has 8 slots: while
+ * zPaused is not zero only slots 2 and 3 are run; otherwise slot 3 alone when it holds kind 5, else every slot from
+ * 7 down to 0 that has a kind.
+ * HOW: EffectStep's body with this program's shape and tables.
+ * WAITS: no.
+ * Entry, exit: as the same routine of version 1A31.
+ * Nothing the game does loads this program, so nothing is known to reach it.
+ */
+Exit EffectStep1531(uint8_t y)
+{
+    return run_effect_step(&LAYOUT_1531, y);
+}
+
+void abi_EffectStep1531(void)
+{
+    exit_shim(EffectStep1531(cpu.y));
+}
+
+/*
+ * @routine 1531:282 EffectDispatch1531
+ * @run 6C:8282
+ * WHAT IT DOES: Jumps to the handler of the effect kind in A (1 to 5) for the slot in X, in the list program at
+ * sector 1531.
+ * HOW: The kind less one, doubled, indexes the program's table of handlers; JMP through zTemp00.
+ * WAITS: no.
+ * Entry, exit: as the same routine of version 1A31.
+ * Nothing the game does loads this program, so nothing is known to reach it.
+ */
+Exit EffectDispatch1531(uint8_t type, uint8_t slot)
+{
+    return run_effect_dispatch(&LAYOUT_1531, type, slot);
+}
+
+void abi_EffectDispatch1531(void)
+{
+    exit_shim(EffectDispatch1531(cpu.a, cpu.x));
+}
+
+/*
+ * @routine 1531:29C EffectList1531
+ * @run 6C:829C
+ * WHAT IT DOES: Effect kind 1 of the list program at sector 1531: plays a list of packed palettes, one each time its
+ * timer runs out, for the rounds the list names.
+ * HOW: The list kind's body with this program's shape, tables and loader.
+ * WAITS: no.
+ * Entry, exit: as the same routine of version 1A31.
+ * Nothing the game does loads this program, so nothing is known to reach it.
+ */
+Exit EffectList1531(uint8_t slot)
+{
+    return run_effect_list(&LAYOUT_1531, slot);
+}
+
+void abi_EffectList1531(void)
+{
+    exit_shim(EffectList1531(cpu.x));
+}
+
+/*
+ * @routine 1531:315 EffectFade1531
+ * @run 6C:8315
+ * WHAT IT DOES: Effect kind 2 of the list program at sector 1531: darkens the list's palettes by one step in each
+ * component, up to eight rounds. A list number's top bit is shifted out: every list comes through the pointer at
+ * $9402.
+ * HOW: The fade kind's body with this program's shape.
+ * WAITS: no.
+ * Entry, exit: as the same routine of version 1A31.
+ * Nothing the game does loads this program, so nothing is known to reach it.
+ */
+Exit EffectFade1531(uint8_t slot)
+{
+    return run_effect_fade(&LAYOUT_1531, slot);
+}
+
+void abi_EffectFade1531(void)
+{
+    exit_shim(EffectFade1531(cpu.x));
+}
+
+/*
+ * @routine 1531:3B0 EffectShade1531
+ * @run 6C:83B0
+ * WHAT IT DOES: Effect kind 3 of the list program at sector 1531: writes the list's palettes with each component
+ * taken down by what zTemp08, zTemp09 and zTemp0A hold. This build does not set them.
+ * HOW: The shade kind's body with this program's shape, which has no step setup.
+ * WAITS: no.
+ * Entry, exit: as the same routine of version 1A31.
+ * Nothing the game does loads this program, so nothing is known to reach it.
+ */
+Exit EffectShade1531(uint8_t slot)
+{
+    return run_effect_shade_shaped(&SHAPE_EIGHT, slot);
+}
+
+void abi_EffectShade1531(void)
+{
+    exit_shim(EffectShade1531(cpu.x));
+}
+
+/*
+ * @routine 1531:497 EffectColour1531
+ * @run 6C:8497
+ * WHAT IT DOES: Effect kind 4 of the list program at sector 1531: writes one colour from a table of four bytes and
+ * gives the slot back.
+ * HOW: The colour kind's body with this program's shape and table.
+ * WAITS: no.
+ * Entry, exit: as the same routine of version 1A31.
+ * Nothing the game does loads this program, so nothing is known to reach it.
+ */
+Exit EffectColour1531(uint8_t slot)
+{
+    return run_effect_colour(&LAYOUT_1531, slot);
+}
+
+void abi_EffectColour1531(void)
+{
+    exit_shim(EffectColour1531(cpu.x));
+}
+
+/*
+ * @routine 1531:4D1 EffectFlash1531
+ * @run 6C:84D1
+ * WHAT IT DOES: Effect kind 5 of the list program at sector 1531: saves the VCE's colours the first round, writes
+ * one colour over the listed palettes each round, and ends after the sixteenth.
+ * HOW: The flash kind's body with this program's shape and tables.
+ * WAITS: no.
+ * Entry, exit: as the same routine of version 1A31.
+ * Nothing the game does loads this program, so nothing is known to reach it.
+ */
+Exit EffectFlash1531(uint8_t slot, uint8_t y)
+{
+    return run_effect_flash(&LAYOUT_1531, slot, y);
+}
+
+void abi_EffectFlash1531(void)
+{
+    exit_shim(EffectFlash1531(cpu.x, cpu.y));
+}
+
+/*
+ * @routine 14E1:260 EffectStep14E1
+ * @run 6C:8260
+ * WHAT IT DOES: One frame of the palette effects of the list program at sector 14E1, which has 8 slots: while
+ * zPaused is not zero only slots 2 and 3 are run; otherwise slot 3 alone when it holds kind 5, else every slot from
+ * 7 down to 0 that has a kind.
+ * HOW: EffectStep's body with this program's shape and tables.
+ * WAITS: no.
+ * Entry, exit: as the same routine of version 1A31.
+ * Nothing the game does loads this program, so nothing is known to reach it.
+ */
+Exit EffectStep14E1(uint8_t y)
+{
+    return run_effect_step(&LAYOUT_14E1, y);
+}
+
+void abi_EffectStep14E1(void)
+{
+    exit_shim(EffectStep14E1(cpu.y));
+}
+
+/*
+ * @routine 14E1:28D EffectDispatch14E1
+ * @run 6C:828D
+ * WHAT IT DOES: Jumps to the handler of the effect kind in A (1 to 5) for the slot in X, in the list program at
+ * sector 14E1.
+ * HOW: The kind less one, doubled, indexes the program's table of handlers; JMP through zTemp00.
+ * WAITS: no.
+ * Entry, exit: as the same routine of version 1A31.
+ * Nothing the game does loads this program, so nothing is known to reach it.
+ */
+Exit EffectDispatch14E1(uint8_t type, uint8_t slot)
+{
+    return run_effect_dispatch(&LAYOUT_14E1, type, slot);
+}
+
+void abi_EffectDispatch14E1(void)
+{
+    exit_shim(EffectDispatch14E1(cpu.a, cpu.x));
+}
+
+/*
+ * @routine 14E1:2A7 EffectList14E1
+ * @run 6C:82A7
+ * WHAT IT DOES: Effect kind 1 of the list program at sector 14E1: plays a list of packed palettes, one each time its
+ * timer runs out, for the rounds the list names.
+ * HOW: The list kind's body with this program's shape, tables and loader.
+ * WAITS: no.
+ * Entry, exit: as the same routine of version 1A31.
+ * Nothing the game does loads this program, so nothing is known to reach it.
+ */
+Exit EffectList14E1(uint8_t slot)
+{
+    return run_effect_list(&LAYOUT_14E1, slot);
+}
+
+void abi_EffectList14E1(void)
+{
+    exit_shim(EffectList14E1(cpu.x));
+}
+
+/*
+ * @routine 14E1:320 EffectFade14E1
+ * @run 6C:8320
+ * WHAT IT DOES: Effect kind 2 of the list program at sector 14E1: darkens the list's palettes by one step in each
+ * component, up to eight rounds. A list number's top bit is shifted out: every list comes through the pointer at
+ * $9402.
+ * HOW: The fade kind's body with this program's shape.
+ * WAITS: no.
+ * Entry, exit: as the same routine of version 1A31.
+ * Nothing the game does loads this program, so nothing is known to reach it.
+ */
+Exit EffectFade14E1(uint8_t slot)
+{
+    return run_effect_fade(&LAYOUT_14E1, slot);
+}
+
+void abi_EffectFade14E1(void)
+{
+    exit_shim(EffectFade14E1(cpu.x));
+}
+
+/*
+ * @routine 14E1:3BB EffectShade14E1
+ * @run 6C:83BB
+ * WHAT IT DOES: Effect kind 3 of the list program at sector 14E1: writes the list's palettes with each component
+ * taken down by what zTemp08, zTemp09 and zTemp0A hold. This build does not set them.
+ * HOW: The shade kind's body with this program's shape, which has no step setup.
+ * WAITS: no.
+ * Entry, exit: as the same routine of version 1A31.
+ * Nothing the game does loads this program, so nothing is known to reach it.
+ */
+Exit EffectShade14E1(uint8_t slot)
+{
+    return run_effect_shade_shaped(&SHAPE_EIGHT, slot);
+}
+
+void abi_EffectShade14E1(void)
+{
+    exit_shim(EffectShade14E1(cpu.x));
+}
+
+/*
+ * @routine 14E1:4A2 EffectColour14E1
+ * @run 6C:84A2
+ * WHAT IT DOES: Effect kind 4 of the list program at sector 14E1: writes one colour from a table of four bytes and
+ * gives the slot back.
+ * HOW: The colour kind's body with this program's shape and table.
+ * WAITS: no.
+ * Entry, exit: as the same routine of version 1A31.
+ * Nothing the game does loads this program, so nothing is known to reach it.
+ */
+Exit EffectColour14E1(uint8_t slot)
+{
+    return run_effect_colour(&LAYOUT_14E1, slot);
+}
+
+void abi_EffectColour14E1(void)
+{
+    exit_shim(EffectColour14E1(cpu.x));
+}
+
+/*
+ * @routine 14E1:4DC EffectFlash14E1
+ * @run 6C:84DC
+ * WHAT IT DOES: Effect kind 5 of the list program at sector 14E1: saves the VCE's colours the first round, writes
+ * one colour over the listed palettes each round, and ends after the sixteenth.
+ * HOW: The flash kind's body with this program's shape and tables.
+ * WAITS: no.
+ * Entry, exit: as the same routine of version 1A31.
+ * Nothing the game does loads this program, so nothing is known to reach it.
+ */
+Exit EffectFlash14E1(uint8_t slot, uint8_t y)
+{
+    return run_effect_flash(&LAYOUT_14E1, slot, y);
+}
+
+void abi_EffectFlash14E1(void)
+{
+    exit_shim(EffectFlash14E1(cpu.x, cpu.y));
+}
+
+/*
+ * @routine 14E1:567 EffectFlashEnd14E1
+ * @run 6C:8567
+ * WHAT IT DOES: The end of kind 5 in the list program at sector 14E1: clears zFadeActive, writes the saved colours
+ * back and empties the slot.
+ * HOW: The flash kind's end with this program's shape and buffers.
+ * WAITS: no.
+ * Entry: X the slot, Y kept. Exit: A $80, N set, Z clear; X, Y, C and V kept.
+ * Nothing the game does loads this program, so nothing is known to reach it.
+ */
+Exit EffectFlashEnd14E1(uint8_t slot, uint8_t y)
+{
+    return end_effect_flash(&LAYOUT_14E1, slot, y);
+}
+
+void abi_EffectFlashEnd14E1(void)
+{
+    exit_shim(EffectFlashEnd14E1(cpu.x, cpu.y));
+}
+
+/*
+ * @routine 1551:4A2 EffectColour1551
+ * @run 6C:84A2
+ * WHAT IT DOES: Effect kind 4 of the list program at sector 1551: writes one colour from a table of four bytes and
+ * gives the slot back.
+ * HOW: The colour kind's body with this program's shape and table.
+ * WAITS: no.
+ * Entry, exit: as the same routine of version 1A31.
+ * Nothing the game does loads this program, so nothing is known to reach it.
+ */
+Exit EffectColour1551(uint8_t slot)
+{
+    return run_effect_colour(&LAYOUT_1551, slot);
+}
+
+void abi_EffectColour1551(void)
+{
+    exit_shim(EffectColour1551(cpu.x));
 }

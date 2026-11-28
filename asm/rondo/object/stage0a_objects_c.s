@@ -78,6 +78,20 @@ LandSlowPlayB913_101B:
 LandSlowPlayB913_101B_at0:
     rts
 
+; @routine 101B:59F LandByRow16ThenLand101B
+; @run 70:B59F
+; WHAT IT DOES: In substate 0 plays list row $10 and lands as LandInTwoSteps101B does from $B5B5; in any other
+; substate runs PlayRow14ThenRestart101B (Stage 0A's overlay).
+; HOW: A test of OBJ_SUBSTATE and a branch into LandInTwoSteps101B's pieces.
+; WAITS: no.
+; Entry: X as the caller set it. Exit: A, X, Y and the flags as its last instruction or call left them.
+LandByRow16ThenLand101B:
+    lda a:OBJ_SUBSTATE,x
+    bne PlayRow14ThenRestart101B
+    ldy #$10
+    jsr ListByRowThenBox101C
+    bra StopOnLandingThenStep101B
+
 ; @routine 101B:5D0 FacePlayerIntoState8_101B
 ; @run 70:B5D0
 ; WHAT IT DOES: Sets OBJ_WORK_E 6, faces the player with that side's X speed (SpeedByPlayerSide101B) and starts
@@ -110,6 +124,28 @@ PlayB8E2ThenRestart101B:
     jsr RestartIntoStateTwo101B
 PlayB8E2ThenRestart101B_at0:
     rts
+
+; @routine 101B:67A LandTwiceThenChoose101B
+; @run 70:B67A
+; WHAT IT DOES: Plays list row 0; when it ends counts OBJ_SUBSTATE up and, at 2, OBJ_WORK_E and sets the speed
+; again; then moves on as LandThenChoose101B does (Stage 0A's overlay).
+; HOW: CLY, the list, compares and branches into LandThenChoose101B's pieces.
+; WAITS: no.
+; Entry: X as the caller set it. Exit: A, X, Y and the flags as its last instruction or call left them.
+LandTwiceThenChoose101B:
+    cly
+    jsr ListByRowThenBox101C
+    beq LandTwiceThenChoose101B_at0
+    bcc ChooseByPlayer101B
+    bra MoveThenPounceOrChoose101B
+LandTwiceThenChoose101B_at0:
+    inc a:OBJ_SUBSTATE,x
+    lda a:OBJ_SUBSTATE,x
+    cmp #$02
+    bne MoveThenPounceOrChoose101B
+    inc a:OBJ_WORK_E,x
+    jsr SpeedByPlayerSide101B
+    bra MoveThenPounceOrChoose101B
 
 ; @routine 101B:725 PlayerMovesAsFacing101B
 ; @run 70:B725

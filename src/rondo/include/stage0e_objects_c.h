@@ -8,6 +8,8 @@ void ResetScrollAndSetUpSection160E(void);
 void abi_ResetScrollAndSetUpSection160E(void);
 void HeadForRandomPoint161B(uint8_t slot);
 void abi_HeadForRandomPoint161B(void);
+void State6WhenBit7_161B(uint8_t slot);
+void abi_State6WhenBit7_161B(void);
 void StartWorkD50_161B(uint8_t slot);
 void abi_StartWorkD50_161B(void);
 void LandThenNextState161B(uint8_t slot);

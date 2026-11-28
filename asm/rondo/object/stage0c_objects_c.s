@@ -1,3 +1,21 @@
+; @routine 12CD:00C StageVec800C_12CD
+; @run 6B:800C
+; WHAT IT DOES: Goes to ProbeBoxes12D0.
+; HOW: JMP.
+; WAITS: no.
+; Entry: X as the caller set it. Exit: A, X, Y and the flags as its last instruction or call left them.
+StageVec800C_12CD:
+    jmp ProbeBoxes12D0
+
+; @routine 12CD:00F StageVec800F_12CD
+; @run 6B:800F
+; WHAT IT DOES: Goes to ProbeBoxesFlagged12D0.
+; HOW: JMP.
+; WAITS: no.
+; Entry: X as the caller set it. Exit: A, X, Y and the flags as its last instruction or call left them.
+StageVec800F_12CD:
+    jmp ProbeBoxesFlagged12D0
+
 ; @routine 12CD:0BF StageCameraStep12CD
 ; @run 6B:80BF
 ; WHAT IT DOES: The camera's frame with the overlay's bank 7 mapped, as StageCameraStep (Stage 0C's overlay).
@@ -84,6 +102,119 @@ StageSubStepPlay12CD_at4:
     asl a
     tax
     jmp (StageSubStepPlay12CDSteps,x)
+
+; @routine 12CD:513 StageSectionHandover12CD
+; @run 6B:8513
+; WHAT IT DOES: The stage's fifth sub-step: scrolls on, moving the player with the camera, until ScrollXLo reaches
+; 0; then moves to the next section, plays its music change, reloads the scroll tables, loads the section's entry
+; and starts the next sub-step's run (Stage 0C's overlay).
+; HOW: Table reads by zField8C, TAI fills from KernelZeros and calls of the overlay's set-up.
+; WAITS: no.
+; Entry: X as the caller set it; D as the caller left it. Exit: A, X, Y and the flags as its last instruction or
+; call left them.
+StageSectionHandover12CDScroll = $843C ; the scroll speed high byte for each of the two directions
+StageSectionHandover12CDPlayer = $843E ; what the player's X gains each frame, by direction
+StageSectionHandover12CD:
+    lda z:zField8C
+    dec a
+    and #$01
+    tay
+    lda a:StageSectionHandover12CDScroll,y
+    sta a:ScrollStepXHi
+    stz a:ScrollStepXLo
+    lda a:OBJ_X_LO
+    clc
+    adc a:StageSectionHandover12CDPlayer,y
+    sta a:OBJ_X_LO
+    jsr StageCameraStep12CD
+    jsr StepScrollAndRunObjects
+    lda a:ScrollXLo
+    beq StageSectionHandover12CD_at0
+    rts
+StageSectionHandover12CD_at0:
+    lda z:zField8C
+    cmp #$07
+    bcs StageSectionHandover12CD_at1
+    jsr StageSectionNext12CD
+    sta z:zField86
+    bra StageSectionHandover12CD_at2
+StageSectionHandover12CD_at1:
+    inc z:zField83
+    lda z:zStage
+    cmp #$83
+    beq StageSectionHandover12CD_at2
+    cmp #$89
+    beq StageSectionHandover12CD_at2
+    cmp #$0C
+    beq StageSectionHandover12CD_at3
+    cmp #$8C
+    beq StageSectionHandover12CD_at4
+    cmp #$8E
+    beq StageSectionHandover12CD_at2
+    smb4 z:zField8E
+    lda #$FE
+    jsr VecSoundCommand
+    bra StageSectionHandover12CD_at2
+StageSectionHandover12CD_at3:
+    lda z:zField92
+    cmp #$04
+    beq StageSectionHandover12CD_at4
+    lda #$1C
+    clc
+    adc z:zCharacter
+    jsr VecAdpcmLoad
+StageSectionHandover12CD_at4:
+    lda #$5B
+    sta z:zFadeSound
+    jsr VecSoundCommand
+StageSectionHandover12CD_at2:
+    smb1 z:zField8E
+    lda z:zField8C
+    cmp #$07
+    bcs StageSectionHandover12CD_at5
+    jsr StartStageListsT
+StageSectionHandover12CD_at5:
+    jsr ExpandStageVramRunsT
+    tai KernelZeros,ScrollXFrac,$0030
+    tai KernelZeros,ScrollColumnBlocks,$0088
+    lda z:zField8E
+    pha
+    jsr LoadStageEntryT
+    pla
+    sta z:zField8E
+    lda z:zRasterEffect
+    cmp #$0E
+    beq StageSectionHandover12CD_at6
+    cmp #$0F
+    bne StageSectionHandover12CD_at7
+StageSectionHandover12CD_at6:
+    jsr SetUpStageScrollTwice12CE
+    bra StageSectionHandover12CD_at8
+StageSectionHandover12CD_at7:
+    lda a:CameraMode
+    cmp #$0D
+    beq StageSectionHandover12CD_at9
+    cmp #$11
+    bne StageSectionHandover12CD_at8
+StageSectionHandover12CD_at9:
+    jsr MapOverlayBank7
+    jsr StageSetUpScroll12D5
+    jsr LoadStageEntryT
+StageSectionHandover12CD_at8:
+    rmb1 z:zField8E
+    lda z:zField8C
+    cmp #$09
+    bcs StageSectionHandover12CD_at10
+    cmp #$07
+    bcs StageSectionHandover12CD_at11
+StageSectionHandover12CD_at10:
+    jsr SetUpStageObjectsT
+StageSectionHandover12CD_at11:
+    stz z:zField8C
+    stz z:zPaused
+    lda #$01
+    sta z:zGameSubMode
+    rts
 
 ; @routine 12CD:7A1 StageDeathByStep12CD
 ; @run 6B:87A1
@@ -796,6 +927,64 @@ SetVramWriteAddress12CF:
     sty a:VDC_DATA_HI
     jmp VecSelectVramData
 
+; @routine 12D0:40F TileAddRowByColumnByte12D0
+; @run 6B:9C0F
+; WHAT IT DOES: A tile handler of Stage 0C's overlay: Y is the column's table byte plus 1; goes on to add zTemp02
+; by it.
+; HOW: LDA, INC, TAY and a branch into TileAddRow12D0.
+; WAITS: no.
+; Entry: nothing in the registers. Exit: A, X, Y and the flags as its last instruction or call left them.
+TileAddRowByColumnByte12D0Add = $9C7A ; a byte for each column zTemp00
+TileAddRowByColumnByte12D0:
+    ldy z:zTemp00
+    lda a:TileAddRowByColumnByte12D0Add,y
+    inc a
+    tay
+    bra TileAddRow12D0
+
+; @routine 12D0:418 TileIndexRowColumn12D0
+; @run 6B:9C18
+; WHAT IT DOES: A tile handler of Stage 0C's overlay: eight times zTemp02 plus the column's table byte plus 1 is
+; the index into TileRowFromIndex12D0's rows.
+; HOW: Shifts, an add, INC and a branch.
+; WAITS: no.
+; Entry: D as the caller left it. Exit: A, X, Y and the flags as its last instruction or call left them.
+TileIndexRowColumn12D0Add = $9C7A ; a byte for each column zTemp00
+TileIndexRowColumn12D0:
+    lda z:zTemp02
+    asl a
+    asl a
+    asl a
+    ldy z:zTemp00
+    clc
+    adc a:TileIndexRowColumn12D0Add,y
+    inc a
+    bra TileRowFromIndex12D0
+
+; @routine 12D0:426 TileAddRowAtColumn12D0
+; @run 6B:9C26
+; WHAT IT DOES: A tile handler of Stage 0C's overlay: Y is the column zTemp00, then runs into TileAddRow12D0.
+; HOW: LDY.
+; WAITS: no.
+; Entry: nothing in the registers. Exit: A, X, Y and the flags as its last instruction or call left them.
+TileAddRowAtColumn12D0:
+    ldy z:zTemp00
+
+; @routine 12D0:428 TileAddRow12D0
+; @run 6B:9C28
+; WHAT IT DOES: zTemp02 plus the table byte at Y plus 1, stored by TileRowStore12D0 (Stage 0C's overlay).
+; HOW: LDA, an add, INC and a branch.
+; WAITS: no.
+; Entry: Y as the caller set it; D as the caller left it. Exit: A, X, Y and the flags as its last instruction or
+; call left them.
+TileAddRow12D0Add = $9C7A ; a byte for each column zTemp00
+TileAddRow12D0:
+    lda z:zTemp02
+    clc
+    adc a:TileAddRow12D0Add,y
+    inc a
+    bra TileRowStore12D0
+
 ; @routine 12DA:7D8 StartSlot16KindByField92_12DA
 ; @run 70:AFD8
 ; WHAT IT DOES: With zField92 4 sets slot 0's OBJ_WORK_E $80 and OBJ_WORK_F $10. Counts OBJ_WORK_D down; at zero
@@ -1280,6 +1469,82 @@ LevelYWordByWorkD12DE:
     sta a:RasterWaterWanted
     lda a:LevelYWordByWorkD12DEWords+1,y
     sta a:LevelYHi
+    rts
+
+; @routine 12DF:026 RunTimerThenStep12DF
+; @run 71:D026
+; WHAT IT DOES: In state 0 loads the object's record; in state 1 counts the state on and sets OBJ_WORK_D to a
+; random timer (RandomTimerC0), or to $C0 when zCharacter is 0; in later states runs CountToSound12DF (Stage 0C's
+; overlay).
+; HOW: A test of OBJ_STATE and DEC A.
+; WAITS: no.
+; Entry: X the object. Exit: A, X, Y and the flags as its last instruction or call left them.
+RunTimerThenStep12DF:
+    lda a:OBJ_STATE,x
+    bne RunTimerThenStep12DF_at0
+    jmp VecLoadObjectRecord
+RunTimerThenStep12DF_at0:
+    dec a
+    bne CountToSound12DF
+    inc a:OBJ_STATE,x
+    lda z:zCharacter
+    beq TimerFromA_C0
+
+; @routine 12DF:041 CountToSound12DF
+; @run 71:D041
+; WHAT IT DOES: Unless zField83 is set, counts OBJ_WORK_D down; at 0 starts script $89 in script slot 5, gives
+; sound command $4F and takes a new random timer. Then, every frame, starts on list channel 4 the list numbered by
+; bits 1 to 3 of ScrollXLo (vector $403C) (Stage 0C's overlay).
+; HOW: DEC, StartScriptSlotKind1, SoundCommand, BSR to RandomTimerC0, then LSR and AND of ScrollXLo.
+; WAITS: no.
+; Entry: X as the caller set it; Y as the caller set it. Exit: A, X, Y and the flags as its last instruction or
+; call left them.
+CountToSound12DF:
+    lda z:zField83
+    bne CountToSound12DF_at0
+    dec a:OBJ_WORK_D,x
+    bne CountToSound12DF_at0
+    phx
+    ldx #$05
+    lda #$89
+    jsr VecStartScriptSlotKind1
+    plx
+    lda #$4F
+    jsr VecSoundCommand
+    bsr RandomTimerC0
+CountToSound12DF_at0:
+    lda a:ScrollXLo
+    lsr a
+    and #$07
+    phx
+    ldx #$04
+    jsr VecStartListChannelKind3
+    plx
+    rts
+
+; @routine 12DF:068 SetRasterByScroll12DF
+; @run 71:D068
+; WHAT IT DOES: zRasterEffect takes $1D while ScrollXHiScreen is 1 and ScrollXLo is $48 to $DF, otherwise 0 (Stage
+; 0C's overlay).
+; HOW: Compares and a store.
+; WAITS: no.
+; Entry: nothing in the registers. Exit: A, X, Y and the flags as its last instruction or call left them.
+SetRasterByScroll12DF:
+    lda a:ScrollXHiScreen
+    cmp #$01
+    bne SetRasterByScroll12DF_at0
+    lda a:ScrollXLo
+    cmp #$E0
+    bcs SetRasterByScroll12DF_at0
+    lda a:ScrollXLo
+    cmp #$48
+    bcc SetRasterByScroll12DF_at0
+    lda #$1D
+    sta z:zRasterEffect
+    rts
+SetRasterByScroll12DF_at0:
+    lda #$00
+    sta z:zRasterEffect
     rts
 
 ; @routine 12DF:087 StartFrameByArgSet6_12DF

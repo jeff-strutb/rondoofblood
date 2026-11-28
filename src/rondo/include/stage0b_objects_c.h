@@ -6,6 +6,28 @@
 
 void SetUpStageScrollTwice116E(void);
 void abi_SetUpStageScrollTwice116E(void);
+void RunThrowerByState1171(void);
+void abi_RunThrowerByState1171(void);
+void WaitThenThrowByArg1171(uint8_t slot);
+void abi_WaitThenThrowByArg1171(void);
+void ThrowByArg1171(uint8_t slot);
+void abi_ThrowByArg1171(void);
+void RunLeaperByState1171(void);
+void abi_RunLeaperByState1171(void);
+void FallAnimated1171(void);
+void abi_FallAnimated1171(void);
+void RunLeaperInBank4_117A(void);
+void abi_RunLeaperInBank4_117A(void);
+void MapBankThreeBack117A(void);
+void abi_MapBankThreeBack117A(void);
+void RunThrowerInBank4_117A(void);
+void abi_RunThrowerInBank4_117A(void);
+void HalveSpeeds117B(uint8_t slot);
+void abi_HalveSpeeds117B(void);
+void ClampSpeedX117B(uint8_t slot);
+void abi_ClampSpeedX117B(void);
+void CapRiseSpeed117B(uint8_t slot);
+void abi_CapRiseSpeed117B(void);
 void OrbitStepBack117C(uint8_t slot);
 void abi_OrbitStepBack117C(void);
 void OrbitStepForward117C(uint8_t slot);

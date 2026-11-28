@@ -18,6 +18,42 @@ ColumnsEnd PlayerAndCameraFrame(void);   /* object/camera.c */
 enum { PLAYER_PUSH_BYTES = 7 };   /* X as PlayerAndCameraFrame leaves it (camera.c) */
 
 /*
+ * @routine 12CD:00C StageVec800C_12CD
+ * @run 6B:800C
+ * WHAT IT DOES: Goes to ProbeBoxes12D0.
+ * HOW: JMP.
+ * WAITS: no.
+ * Entry: X as the caller set it. Exit: A, X, Y and the flags as its last instruction or call left them.
+ */
+void StageVec800C_12CD(void)
+{
+    run_routine(0x98BD);
+}
+
+void abi_StageVec800C_12CD(void)
+{
+    StageVec800C_12CD();
+}
+
+/*
+ * @routine 12CD:00F StageVec800F_12CD
+ * @run 6B:800F
+ * WHAT IT DOES: Goes to ProbeBoxesFlagged12D0.
+ * HOW: JMP.
+ * WAITS: no.
+ * Entry: X as the caller set it. Exit: A, X, Y and the flags as its last instruction or call left them.
+ */
+void StageVec800F_12CD(void)
+{
+    run_routine(0x991D);
+}
+
+void abi_StageVec800F_12CD(void)
+{
+    StageVec800F_12CD();
+}
+
+/*
  * @routine 12CD:0BF StageCameraStep12CD
  * @run 6B:80BF
  * WHAT IT DOES: The camera's frame with the overlay's bank 7 mapped, as StageCameraStep (Stage 0C's overlay).
@@ -147,6 +183,166 @@ at_8224:
 void abi_StageSubStepPlay12CD(void)
 {
     StageSubStepPlay12CD();
+}
+
+/*
+ * @routine 12CD:513 StageSectionHandover12CD
+ * @run 6B:8513
+ * WHAT IT DOES: The stage's fifth sub-step: scrolls on, moving the player with the camera, until ScrollXLo reaches
+ * 0; then moves to the next section, plays its music change, reloads the scroll tables, loads the section's entry
+ * and starts the next sub-step's run (Stage 0C's overlay).
+ * HOW: Table reads by zField8C, TAI fills from KernelZeros and calls of the overlay's set-up.
+ * WAITS: no.
+ * Entry: X as the caller set it; D as the caller left it. Exit: A, X, Y and the flags as its last instruction or
+ * call left them.
+ */
+enum {
+    StageSectionHandover12CDScroll = 0x843C,   /* the scroll speed high byte for each of the two directions */
+    StageSectionHandover12CDPlayer = 0x843E,   /* what the player's X gains each frame, by direction */
+};
+
+void StageSectionHandover12CD(void)
+{
+    op_lda(RD8(ZP->field8c));
+    cpu.a = f_dec(cpu.a);
+    op_and(0x01);
+    op_tay();
+    op_lda(rd8((uint16_t)(StageSectionHandover12CDScroll + cpu.y)));
+    WR8(SCROLLE->step_x_hi[0x00], cpu.a);
+    WR8(SCROLLE->step_x_lo[0x00], 0);
+    op_lda(RD8(OBJ->x_lo[0x00]));
+    op_clc();
+    op_adc(rd8((uint16_t)(StageSectionHandover12CDPlayer + cpu.y)));
+    WR8(OBJ->x_lo[0x00], cpu.a);
+    jsr_push(0x852F);
+    StageCameraStep12CD();
+    jsr_pop();
+    call_routine(0x8532, 0x8A4F);
+    op_lda(RD8(SCROLL->x_lo[0x00]));
+    if (!flag_z()) {
+        return;
+    }
+    op_lda(RD8(ZP->field8c));
+    op_cmp(0x07);
+    if (!flag_c()) {
+        call_routine(0x8541, 0x866A);
+        WR8(ZP->field86, cpu.a);
+    } else {
+        RMW8(ZP->field83, v, f_inc(v));
+        op_lda(RD8(ZP->stage));
+        op_cmp(0x83);
+        if (!flag_z()) {
+            op_cmp(0x89);
+            if (!flag_z()) {
+                op_cmp(0x0C);
+                if (!flag_z()) {
+                    op_cmp(0x8C);
+                    if (flag_z()) {
+                        goto at_8574;
+                    }
+                    op_cmp(0x8E);
+                    if (flag_z()) {
+                        goto at_857B;
+                    }
+                    RMW8(ZP->field8e, v, v | 0x10);
+                    op_lda(0xFE);
+                    {
+                        uint8_t command;
+
+                        jsr_push(0x8564);
+                        command = cpu.a;
+                        sound_command_exit_shim(command, SoundCommand(command, cpu.x, cpu.y));
+                        jsr_pop();
+                    }
+                    goto at_857B;
+                }
+                op_lda(RD8(ZP->field92));
+                op_cmp(0x04);
+                if (!flag_z()) {
+                    op_lda(0x1C);
+                    op_clc();
+                    op_adc(RD8(ZP->character));
+                    {
+                        AdpcmLoadRun run;
+
+                        jsr_push(0x8574);
+                        run = AdpcmLoad(cpu.a);
+                        adpcm_load_exit_shim(&run);
+                        jsr_pop();
+                    }
+                }
+at_8574:
+                op_lda(0x5B);
+                WR8(ZP->fade_sound, cpu.a);
+                {
+                    uint8_t command;
+
+                    jsr_push(0x857B);
+                    command = cpu.a;
+                    sound_command_exit_shim(command, SoundCommand(command, cpu.x, cpu.y));
+                    jsr_pop();
+                }
+            }
+        }
+    }
+at_857B:
+    RMW8(ZP->field8e, v, v | 0x02);
+    op_lda(RD8(ZP->field8c));
+    op_cmp(0x07);
+    if (!flag_c()) {
+        call_routine(0x8586, 0x88B1);
+    }
+    call_routine(0x8589, 0x8882);
+    op_tai(KernelZeros, ADDR_OF(SCROLL->x_frac[0x00]), 0x0030);
+    op_tai(KernelZeros, Scroll3E66, 0x0088);
+    op_lda(RD8(ZP->field8e));
+    op_pha();
+    call_routine(0x859D, 0x8952);
+    op_pla();
+    WR8(ZP->field8e, cpu.a);
+    op_lda(RD8(ZP->raster_effect));
+    op_cmp(0x0E);
+    if (!flag_z()) {
+        op_cmp(0x0F);
+        if (!flag_z()) {
+            goto at_85AF;
+        }
+    }
+    call_routine(0x85AD, 0x88FB);
+    goto at_85C3;
+at_85AF:
+    op_lda(RD8(SCROLLLIM->camera_mode));
+    op_cmp(0x0D);
+    if (!flag_z()) {
+        op_cmp(0x11);
+        if (!flag_z()) {
+            goto at_85C3;
+        }
+    }
+    call_routine(0x85BD, 0x80B7);
+    call_routine(0x85C0, 0xACD5);
+    call_routine(0x85C3, 0x8952);
+at_85C3:
+    RMW8(ZP->field8e, v, v & 0xFD);
+    op_lda(RD8(ZP->field8c));
+    op_cmp(0x09);
+    if (!flag_c()) {
+        op_cmp(0x07);
+        if (flag_c()) {
+            goto at_85D2;
+        }
+    }
+    call_routine(0x85D2, 0x8A5F);
+at_85D2:
+    WR8(ZP->field8c, 0);
+    WR8(ZP->paused, 0);
+    op_lda(0x01);
+    WR8(ZP->game_sub_mode, cpu.a);
+}
+
+void abi_StageSectionHandover12CD(void)
+{
+    StageSectionHandover12CD();
 }
 
 /*
@@ -1224,6 +1420,111 @@ void abi_SetVramWriteAddress12CF(void)
 }
 
 /*
+ * @routine 12D0:40F TileAddRowByColumnByte12D0
+ * @run 6B:9C0F
+ * WHAT IT DOES: A tile handler of Stage 0C's overlay: Y is the column's table byte plus 1; goes on to add zTemp02
+ * by it.
+ * HOW: LDA, INC, TAY and a branch into TileAddRow12D0.
+ * WAITS: no.
+ * Entry: nothing in the registers. Exit: A, X, Y and the flags as its last instruction or call left them.
+ */
+enum {
+    TileAddRowByColumnByte12D0Add = 0x9C7A,   /* a byte for each column zTemp00 */
+};
+
+void TileAddRowByColumnByte12D0(void)
+{
+    op_ldy(RD8(ZP->temp00));
+    op_lda(rd8((uint16_t)(TileAddRowByColumnByte12D0Add + cpu.y)));
+    cpu.a = f_inc(cpu.a);
+    op_tay();
+    TileAddRow12D0();
+}
+
+void abi_TileAddRowByColumnByte12D0(void)
+{
+    TileAddRowByColumnByte12D0();
+}
+
+/*
+ * @routine 12D0:418 TileIndexRowColumn12D0
+ * @run 6B:9C18
+ * WHAT IT DOES: A tile handler of Stage 0C's overlay: eight times zTemp02 plus the column's table byte plus 1 is
+ * the index into TileRowFromIndex12D0's rows.
+ * HOW: Shifts, an add, INC and a branch.
+ * WAITS: no.
+ * Entry: D as the caller left it. Exit: A, X, Y and the flags as its last instruction or call left them.
+ */
+enum {
+    TileIndexRowColumn12D0Add = 0x9C7A,   /* a byte for each column zTemp00 */
+};
+
+void TileIndexRowColumn12D0(void)
+{
+    op_lda(RD8(ZP->temp02));
+    cpu.a = f_asl(cpu.a);
+    cpu.a = f_asl(cpu.a);
+    cpu.a = f_asl(cpu.a);
+    op_ldy(RD8(ZP->temp00));
+    op_clc();
+    op_adc(rd8((uint16_t)(TileIndexRowColumn12D0Add + cpu.y)));
+    cpu.a = f_inc(cpu.a);
+    run_routine(0x9C39);
+}
+
+void abi_TileIndexRowColumn12D0(void)
+{
+    TileIndexRowColumn12D0();
+}
+
+/*
+ * @routine 12D0:426 TileAddRowAtColumn12D0
+ * @run 6B:9C26
+ * WHAT IT DOES: A tile handler of Stage 0C's overlay: Y is the column zTemp00, then runs into TileAddRow12D0.
+ * HOW: LDY.
+ * WAITS: no.
+ * Entry: nothing in the registers. Exit: A, X, Y and the flags as its last instruction or call left them.
+ */
+void TileAddRowAtColumn12D0(void)
+{
+    op_ldy(RD8(ZP->temp00));
+    /* falls into $9C28 */
+    TileAddRow12D0();
+}
+
+void abi_TileAddRowAtColumn12D0(void)
+{
+    TileAddRowAtColumn12D0();
+}
+
+/*
+ * @routine 12D0:428 TileAddRow12D0
+ * @run 6B:9C28
+ * WHAT IT DOES: zTemp02 plus the table byte at Y plus 1, stored by TileRowStore12D0 (Stage 0C's overlay).
+ * HOW: LDA, an add, INC and a branch.
+ * WAITS: no.
+ * Entry: Y as the caller set it; D as the caller left it. Exit: A, X, Y and the flags as its last instruction or
+ * call left them.
+ */
+enum {
+    TileAddRow12D0Add = 0x9C7A,   /* a byte for each column zTemp00 */
+};
+
+void TileAddRow12D0(void)
+{
+    op_lda(RD8(ZP->temp02));
+    op_clc();
+    op_adc(rd8((uint16_t)(TileAddRow12D0Add + cpu.y)));
+    cpu.a = f_inc(cpu.a);
+    run_routine(0x9C3D);
+}
+
+void abi_TileAddRow12D0(void)
+{
+    TileAddRow12D0();
+}
+
+/*
  * @routine 12DA:7D8 StartSlot16KindByField92_12DA
  * @run 70:AFD8
  * WHAT IT DOES: With zField92 4 sets slot 0's OBJ_WORK_E $80 and OBJ_WORK_F $10. Counts OBJ_WORK_D down; at zero
@@ -1974,6 +2275,137 @@ void LevelYWordByWorkD12DE(uint8_t slot)
 void abi_LevelYWordByWorkD12DE(void)
 {
     LevelYWordByWorkD12DE(cpu.x);
+}
+
+/*
+ * @routine 12DF:026 RunTimerThenStep12DF
+ * @run 71:D026
+ * WHAT IT DOES: In state 0 loads the object's record; in state 1 counts the state on and sets OBJ_WORK_D to a
+ * random timer (RandomTimerC0), or to $C0 when zCharacter is 0; in later states runs CountToSound12DF (Stage 0C's
+ * overlay).
+ * HOW: A test of OBJ_STATE and DEC A.
+ * WAITS: no.
+ * Entry: X the object. Exit: A, X, Y and the flags as its last instruction or call left them.
+ */
+void RunTimerThenStep12DF(uint8_t slot)
+{
+    op_lda(RD8(OBJ->state[slot]));
+    if (flag_z()) {
+        {
+            uint8_t nz;
+            bool carry;
+            uint8_t last;
+
+            last = LoadObjectRecord(slot, &nz, &carry);
+            load_record_exit_shim(last, nz, carry);
+        }
+        return;
+    }
+    cpu.a = f_dec(cpu.a);
+    if (!flag_z()) {
+        CountToSound12DF();
+        return;
+    }
+    RMW8(OBJ->state[slot], v, f_inc(v));
+    op_lda(RD8(ZP->character));
+    if (flag_z()) {
+        run_routine(0xD03B);
+        return;
+    }
+    /* falls into $D038 */
+    run_routine(0xD038);
+}
+
+void abi_RunTimerThenStep12DF(void)
+{
+    RunTimerThenStep12DF(cpu.x);
+}
+
+/*
+ * @routine 12DF:041 CountToSound12DF
+ * @run 71:D041
+ * WHAT IT DOES: Unless zField83 is set, counts OBJ_WORK_D down; at 0 starts script $89 in script slot 5, gives
+ * sound command $4F and takes a new random timer. Then, every frame, starts on list channel 4 the list numbered by
+ * bits 1 to 3 of ScrollXLo (vector $403C) (Stage 0C's overlay).
+ * HOW: DEC, StartScriptSlotKind1, SoundCommand, BSR to RandomTimerC0, then LSR and AND of ScrollXLo.
+ * WAITS: no.
+ * Entry: X as the caller set it; Y as the caller set it. Exit: A, X, Y and the flags as its last instruction or
+ * call left them.
+ */
+void CountToSound12DF(void)
+{
+    op_lda(RD8(ZP->field83));
+    if (flag_z()) {
+        RMW8(OBJ->work_d[cpu.x], v, f_dec(v));
+        if (flag_z()) {
+            op_phx();
+            op_ldx(0x05);
+            op_lda(0x89);
+            jsr_push(0xD052);
+            script_slot_exit_shim(StartScriptSlotKind1(cpu.a, cpu.x));
+            jsr_pop();
+            op_plx();
+            op_lda(0x4F);
+            {
+                uint8_t command;
+
+                jsr_push(0xD058);
+                command = cpu.a;
+                sound_command_exit_shim(command, SoundCommand(command, cpu.x, cpu.y));
+                jsr_pop();
+            }
+            call_routine(0xD05A, 0xD038);
+        }
+    }
+    op_lda(RD8(SCROLL->x_lo[0x00]));
+    cpu.a = f_lsr(cpu.a);
+    op_and(0x07);
+    op_phx();
+    op_ldx(0x04);
+    jsr_push(0xD066);
+    list_channel_exit_shim(StartListChannelKind3(cpu.a, cpu.x));
+    jsr_pop();
+    op_plx();
+}
+
+void abi_CountToSound12DF(void)
+{
+    CountToSound12DF();
+}
+
+/*
+ * @routine 12DF:068 SetRasterByScroll12DF
+ * @run 71:D068
+ * WHAT IT DOES: zRasterEffect takes $1D while ScrollXHiScreen is 1 and ScrollXLo is $48 to $DF, otherwise 0 (Stage
+ * 0C's overlay).
+ * HOW: Compares and a store.
+ * WAITS: no.
+ * Entry: nothing in the registers. Exit: A, X, Y and the flags as its last instruction or call left them.
+ */
+void SetRasterByScroll12DF(void)
+{
+    op_lda(RD8(SCROLLE->x_hi_screen[0x00]));
+    op_cmp(0x01);
+    if (flag_z()) {
+        op_lda(RD8(SCROLL->x_lo[0x00]));
+        op_cmp(0xE0);
+        if (!flag_c()) {
+            op_lda(RD8(SCROLL->x_lo[0x00]));
+            op_cmp(0x48);
+            if (flag_c()) {
+                op_lda(0x1D);
+                WR8(ZP->raster_effect, cpu.a);
+                return;
+            }
+        }
+    }
+    op_lda(0x00);
+    WR8(ZP->raster_effect, cpu.a);
+}
+
+void abi_SetRasterByScroll12DF(void)
+{
+    SetRasterByScroll12DF();
 }
 
 /*

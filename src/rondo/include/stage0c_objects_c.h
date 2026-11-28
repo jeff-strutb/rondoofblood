@@ -4,12 +4,18 @@
 
 #include <stdint.h>
 
+void StageVec800C_12CD(void);
+void abi_StageVec800C_12CD(void);
+void StageVec800F_12CD(void);
+void abi_StageVec800F_12CD(void);
 void StageCameraStep12CD(void);
 void abi_StageCameraStep12CD(void);
 void StageScrollSpeedsOff12CD(void);
 void abi_StageScrollSpeedsOff12CD(void);
 void StageSubStepPlay12CD(void);
 void abi_StageSubStepPlay12CD(void);
+void StageSectionHandover12CD(void);
+void abi_StageSectionHandover12CD(void);
 void StageDeathByStep12CD(void);
 void abi_StageDeathByStep12CD(void);
 void GaugeCheckAndStep12CE(void);
@@ -58,6 +64,14 @@ void SplitTens12CF(void);
 void abi_SplitTens12CF(void);
 void SetVramWriteAddress12CF(void);
 void abi_SetVramWriteAddress12CF(void);
+void TileAddRowByColumnByte12D0(void);
+void abi_TileAddRowByColumnByte12D0(void);
+void TileIndexRowColumn12D0(void);
+void abi_TileIndexRowColumn12D0(void);
+void TileAddRowAtColumn12D0(void);
+void abi_TileAddRowAtColumn12D0(void);
+void TileAddRow12D0(void);
+void abi_TileAddRow12D0(void);
 void StartSlot16KindByField92_12DA(void);
 void abi_StartSlot16KindByField92_12DA(void);
 void MarkSaveThenWaitSlot16_12DB(uint8_t slot);
@@ -88,6 +102,12 @@ void DripLevelYThenState3_12DE(void);
 void abi_DripLevelYThenState3_12DE(void);
 void LevelYWordByWorkD12DE(uint8_t slot);
 void abi_LevelYWordByWorkD12DE(void);
+void RunTimerThenStep12DF(uint8_t slot);
+void abi_RunTimerThenStep12DF(void);
+void CountToSound12DF(void);
+void abi_CountToSound12DF(void);
+void SetRasterByScroll12DF(void);
+void abi_SetRasterByScroll12DF(void);
 void StartFrameByArgSet6_12DF(uint8_t slot);
 void abi_StartFrameByArgSet6_12DF(void);
 

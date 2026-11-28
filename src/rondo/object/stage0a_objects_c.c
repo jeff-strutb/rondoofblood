@@ -130,6 +130,32 @@ void abi_LandSlowPlayB913_101B(void)
 }
 
 /*
+ * @routine 101B:59F LandByRow16ThenLand101B
+ * @run 70:B59F
+ * WHAT IT DOES: In substate 0 plays list row $10 and lands as LandInTwoSteps101B does from $B5B5; in any other
+ * substate runs PlayRow14ThenRestart101B (Stage 0A's overlay).
+ * HOW: A test of OBJ_SUBSTATE and a branch into LandInTwoSteps101B's pieces.
+ * WAITS: no.
+ * Entry: X as the caller set it. Exit: A, X, Y and the flags as its last instruction or call left them.
+ */
+void LandByRow16ThenLand101B(void)
+{
+    op_lda(RD8(OBJ->substate[cpu.x]));
+    if (!flag_z()) {
+        run_routine(0xB5C6);
+        return;
+    }
+    op_ldy(0x10);
+    call_routine(0xB5A9, 0xB87C);
+    run_routine(0xB5B5);
+}
+
+void abi_LandByRow16ThenLand101B(void)
+{
+    LandByRow16ThenLand101B();
+}
+
+/*
  * @routine 101B:5D0 FacePlayerIntoState8_101B
  * @run 70:B5D0
  * WHAT IT DOES: Sets OBJ_WORK_E 6, faces the player with that side's X speed (SpeedByPlayerSide101B) and starts
@@ -176,6 +202,44 @@ void PlayB8E2ThenRestart101B(void)
 void abi_PlayB8E2ThenRestart101B(void)
 {
     PlayB8E2ThenRestart101B();
+}
+
+/*
+ * @routine 101B:67A LandTwiceThenChoose101B
+ * @run 70:B67A
+ * WHAT IT DOES: Plays list row 0; when it ends counts OBJ_SUBSTATE up and, at 2, OBJ_WORK_E and sets the speed
+ * again; then moves on as LandThenChoose101B does (Stage 0A's overlay).
+ * HOW: CLY, the list, compares and branches into LandThenChoose101B's pieces.
+ * WAITS: no.
+ * Entry: X as the caller set it. Exit: A, X, Y and the flags as its last instruction or call left them.
+ */
+void LandTwiceThenChoose101B(void)
+{
+    op_cly();
+    call_routine(0xB67E, 0xB87C);
+    if (!flag_z()) {
+        if (!flag_c()) {
+            run_routine(0xB6B6);
+            return;
+        }
+        run_routine(0xB6AA);
+        return;
+    }
+    RMW8(OBJ->substate[cpu.x], v, f_inc(v));
+    op_lda(RD8(OBJ->substate[cpu.x]));
+    op_cmp(0x02);
+    if (!flag_z()) {
+        run_routine(0xB6AA);
+        return;
+    }
+    RMW8(OBJ->work_e[cpu.x], v, f_inc(v));
+    call_routine(0xB694, 0xB73B);
+    run_routine(0xB6AA);
+}
+
+void abi_LandTwiceThenChoose101B(void)
+{
+    LandTwiceThenChoose101B();
 }
 
 /*

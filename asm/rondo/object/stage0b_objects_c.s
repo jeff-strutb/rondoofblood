@@ -40,6 +40,244 @@ SetUpStageScrollTwice116E_at0:
     tai KernelZeros,ScrollXFrac,$0030
     tai KernelZeros,ScrollColumnBlocks,$0088
 
+; @routine 1173:110 RunThrowerByState1171
+; @run 6C:9110
+; WHAT IT DOES: In state 0 loads the object's record (LoadObjectRecordFromTable) and, for start argument 0, starts
+; two pieces (StartPieceInSlotsFrom28 for 0 and 1); otherwise runs WaitThenThrowByArg1171 (Stage 0B's bank-four
+; program).
+; HOW: A test of OBJ_STATE and a loop with Y kept on the stack.
+; WAITS: no.
+; Entry: X as the caller set it. Exit: A, X, Y and the flags as its last instruction or call left them.
+RunThrowerByState1171:
+    lda a:OBJ_STATE,x
+    beq RunThrowerByState1171_at0
+    jmp WaitThenThrowByArg1171
+RunThrowerByState1171_at0:
+    jsr LoadObjectRecordFromTable
+    lda a:OBJ_START_ARG,x
+    bne RunThrowerByState1171_at1
+    cly
+RunThrowerByState1171_at2:
+    phy
+    jsr StartPieceInSlotsFrom28
+    ply
+    iny
+    cpy #$02
+    bcc RunThrowerByState1171_at2
+RunThrowerByState1171_at1:
+    rts
+
+; @routine 1173:199 WaitThenThrowByArg1171
+; @run 6C:9199
+; WHAT IT DOES: Does nothing while slot $54 has frame 4. Counts the 16-bit OBJ_WORK_D:OBJ_WORK_E down to 0; at 0
+; runs the routine the table gives for the start argument (Stage 0B's bank-four program).
+; HOW: A 16-bit SBC and a jump table through zTemp00-01.
+; WAITS: no.
+; Entry: X the object; D as the caller left it. Exit: A, X, Y and the flags as its last instruction or call left
+; them.
+WaitThenThrowByArg1171Jumps = $91CC ; the routine for each start argument 0 to 4
+WaitThenThrowByArg1171:
+    lda a:OBJ_FACING_LEFT-4
+    cmp #$04
+    beq WaitThenThrowByArg1171_at0
+    lda a:OBJ_WORK_D,x
+    ora a:OBJ_WORK_E,x
+    beq WaitThenThrowByArg1171_at1
+    lda a:OBJ_WORK_E,x
+    sec
+    sbc #$01
+    sta a:OBJ_WORK_E,x
+    lda a:OBJ_WORK_D,x
+    sbc #$00
+    sta a:OBJ_WORK_D,x
+WaitThenThrowByArg1171_at0:
+    rts
+WaitThenThrowByArg1171_at1:
+    lda a:OBJ_START_ARG,x
+    asl a
+    tay
+    lda a:WaitThenThrowByArg1171Jumps,y
+    sta z:zTemp00
+    lda a:WaitThenThrowByArg1171Jumps+1,y
+    sta z:zTemp01
+    jmp (ZeroPage)
+
+; @routine 1173:22A ThrowByArg1171
+; @run 6C:922A
+; WHAT IT DOES: With a slot from $30 free (FindFreeSlotFrom30), starts a kind $38 object in it at this place, gives
+; it the start argument less 2 and reloads OBJ_WORK_E with a random 0 to $7F plus the table's byte for that value
+; (Stage 0B's bank-four program).
+; HOW: StartObjectAtPlace, NextRandom and a table read.
+; WAITS: no.
+; Entry: X the object; Y as the caller set it; D as the caller left it. Exit: A, X, Y and the flags as its last
+; instruction or call left them.
+ThrowByArg1171Waits = $924B ; the least wait for start argument 2 and 3: $48, $60
+ThrowByArg1171:
+    jsr VecFindFreeSlotFrom30
+    bcc ThrowByArg1171_at0
+    lda #$38
+    jsr VecStartObjectAtPlace
+    lda a:OBJ_START_ARG,x
+    sec
+    sbc #$02
+    sta a:OBJ_START_ARG,y
+    tay
+    jsr VecNextRandom
+    and #$7F
+    clc
+    adc a:ThrowByArg1171Waits,y
+    sta a:OBJ_WORK_E,x
+ThrowByArg1171_at0:
+    rts
+
+; @routine 1173:24D RunLeaperByState1171
+; @run 6C:924D
+; WHAT IT DOES: Checks the hit (KnockedUpWhenHitB) and runs the routine the table gives for the state (Stage 0B's
+; bank-four program).
+; HOW: A JSR and a jump table through zTemp00-01.
+; WAITS: no.
+; Entry: X as the caller set it. Exit: A, X, Y and the flags as its last instruction or call left them.
+RunLeaperByState1171Jumps = $9262 ; states 0 to 2: StartAtRandomSpeedAndHeight, SwingOnCosineThenLeapAtPlayer, FallAnimated1171
+RunLeaperByState1171:
+    jsr KnockedUpWhenHitB
+    lda a:OBJ_STATE,x
+    asl a
+    tay
+    lda a:RunLeaperByState1171Jumps,y
+    sta z:zTemp00
+    lda a:RunLeaperByState1171Jumps+1,y
+    sta z:zTemp01
+    jmp (ZeroPage)
+
+; @routine 1173:36F FallAnimated1171
+; @run 6C:936F
+; WHAT IT DOES: Steps the frame list at $9346, lands or breaks (LandOnRowThenDebris117C), adds $20/256 to the Y
+; speed and moves (Stage 0B's bank-four program).
+; HOW: StepObjectFrames, a 16-bit add and ApplyVelocity.
+; WAITS: no.
+; Entry: X as the caller set it; D as the caller left it. Exit: A, X, Y and the flags as its last instruction or
+; call left them.
+FallAnimated1171:
+    lda #$93
+    sta z:zTemp11
+    lda #$46
+    sta z:zTemp10
+    jsr VecStepObjectFrames
+    jsr LandOnRowThenDebris117C
+    lda a:OBJ_VY_LO,x
+    clc
+    adc #$20
+    sta a:OBJ_VY_LO,x
+    lda a:OBJ_VY_HI,x
+    adc #$00
+    sta a:OBJ_VY_HI,x
+    jmp VecApplyVelocity
+
+; @routine 117A:3F8 RunLeaperInBank4_117A
+; @run 70:ABF8
+; WHAT IT DOES: Maps the bank four above zMmuBase at $8000, runs the stage's bank-four routine
+; RunLeaperByState1171, and maps bank three above zMmuBase back (Stage 0B's overlay).
+; HOW: TAM #$10 around a JSR.
+; WAITS: no.
+; Entry: X as the caller set it; D as the caller left it. Exit: A, X, Y and the flags as its last instruction or
+; call left them.
+RunLeaperInBank4_117A:
+    lda #$04
+    clc
+    adc z:zRamBaseBank
+    tam #$10
+    jsr RunLeaperByState1171
+
+; @routine 117A:402 MapBankThreeBack117A
+; @run 70:AC02
+; WHAT IT DOES: Maps the bank three above zMmuBase back at $8000: the end of RunLeaperInBank4_117A and
+; RunThrowerInBank4_117A (Stage 0B's overlay).
+; HOW: LDA, ADC, TAM #$10.
+; WAITS: no.
+; Entry: D as the caller left it. Exit: A, X, Y and the flags as its last instruction or call left them.
+MapBankThreeBack117A:
+    lda #$03
+    clc
+    adc z:zRamBaseBank
+    tam #$10
+    rts
+
+; @routine 117A:40A RunThrowerInBank4_117A
+; @run 70:AC0A
+; WHAT IT DOES: Maps the bank four above zMmuBase at $8000, runs RunThrowerByState1171 and goes on into
+; RunLeaperInBank4_117A's end, which maps bank three above zMmuBase back (Stage 0B's overlay).
+; HOW: TAM #$10, a JSR and a branch to $AC02.
+; WAITS: no.
+; Entry: X as the caller set it; D as the caller left it. Exit: A, X, Y and the flags as its last instruction or
+; call left them.
+RunThrowerInBank4_117A:
+    lda #$04
+    clc
+    adc z:zRamBaseBank
+    tam #$10
+    jsr RunThrowerByState1171
+    bra MapBankThreeBack117A
+
+; @routine 117B:722 HalveSpeeds117B
+; @run 70:B722
+; WHAT IT DOES: Halves the signed X and Y speeds (Stage 0B's overlay).
+; HOW: ASL of the high byte into C, then ROR of both bytes.
+; WAITS: no.
+; Entry: X the object. Exit: A, X, Y and the flags as its last instruction or call left them.
+HalveSpeeds117B:
+    lda a:OBJ_VX_HI,x
+    asl a
+    ror a:OBJ_VX_HI,x
+    ror a:OBJ_VX_LO,x
+    lda a:OBJ_VY_HI,x
+    asl a
+    ror a:OBJ_VY_HI,x
+    ror a:OBJ_VY_LO,x
+    rts
+
+; @routine 117B:7CC ClampSpeedX117B
+; @run 70:B7CC
+; WHAT IT DOES: Keeps the X speed within -2 to 2 pixels: a high byte of 2 or more becomes 2, a negative one below
+; $FE becomes $FE, and then the low byte is cleared (Stage 0B's overlay).
+; HOW: Compares of OBJ_VX_HI by its sign.
+; WAITS: no.
+; Entry: X the object. Exit: A, X, Y and the flags as its last instruction or call left them.
+ClampSpeedX117B:
+    lda a:OBJ_VX_HI,x
+    bmi ClampSpeedX117B_at0
+    lda a:OBJ_VX_HI,x
+    cmp #$02
+    bcc ClampSpeedX117B_at1
+    lda #$02
+    sta a:OBJ_VX_HI,x
+    stz a:OBJ_VX_LO,x
+ClampSpeedX117B_at1:
+    rts
+ClampSpeedX117B_at0:
+    lda a:OBJ_VX_HI,x
+    cmp #$FE
+    bcs ClampSpeedX117B_at1
+    lda #$FE
+    sta a:OBJ_VX_HI,x
+    stz a:OBJ_VX_LO,x
+    rts
+
+; @routine 117B:7F1 CapRiseSpeed117B
+; @run 70:B7F1
+; WHAT IT DOES: When OBJ_VY_HI is below $FE as an unsigned byte, sets the Y speed to $FD00 (Stage 0B's overlay).
+; HOW: A compare and two stores.
+; WAITS: no.
+; Entry: X the object. Exit: A, X, Y and the flags as its last instruction or call left them.
+CapRiseSpeed117B:
+    lda a:OBJ_VY_HI,x
+    cmp #$FE
+    bcs CapRiseSpeed117B_at0
+    lda #$FD
+    sta a:OBJ_VY_HI,x
+    stz a:OBJ_VY_LO,x
+CapRiseSpeed117B_at0:
+    rts
+
 ; @routine 117C:10A OrbitStepBack117C
 ; @run 70:B90A
 ; WHAT IT DOES: Moves the object 1 pixel at angle OBJ_WORK_F and turns the angle back by 4; when it reaches $E0 it

@@ -71,6 +71,378 @@ void abi_SetUpStageScrollTwice116E(void)
 }
 
 /*
+ * @routine 1173:110 RunThrowerByState1171
+ * @run 6C:9110
+ * WHAT IT DOES: In state 0 loads the object's record (LoadObjectRecordFromTable) and, for start argument 0, starts
+ * two pieces (StartPieceInSlotsFrom28 for 0 and 1); otherwise runs WaitThenThrowByArg1171 (Stage 0B's bank-four
+ * program).
+ * HOW: A test of OBJ_STATE and a loop with Y kept on the stack.
+ * WAITS: no.
+ * Entry: X as the caller set it. Exit: A, X, Y and the flags as its last instruction or call left them.
+ */
+void RunThrowerByState1171(void)
+{
+    op_lda(RD8(OBJ->state[cpu.x]));
+    if (!flag_z()) {
+        WaitThenThrowByArg1171(cpu.x);
+        return;
+    }
+    call_routine(0x911B, 0x912C);
+    op_lda(RD8(OBJ->start_arg[cpu.x]));
+    if (flag_z()) {
+        op_cly();
+        do {
+            op_phy();
+            call_routine(0x9125, 0x91D6);
+            op_ply();
+            op_iny();
+            op_cpy(0x02);
+        } while (!flag_c());
+    }
+}
+
+void abi_RunThrowerByState1171(void)
+{
+    RunThrowerByState1171();
+}
+
+/*
+ * @routine 1173:199 WaitThenThrowByArg1171
+ * @run 6C:9199
+ * WHAT IT DOES: Does nothing while slot $54 has frame 4. Counts the 16-bit OBJ_WORK_D:OBJ_WORK_E down to 0; at 0
+ * runs the routine the table gives for the start argument (Stage 0B's bank-four program).
+ * HOW: A 16-bit SBC and a jump table through zTemp00-01.
+ * WAITS: no.
+ * Entry: X the object; D as the caller left it. Exit: A, X, Y and the flags as its last instruction or call left
+ * them.
+ */
+enum {
+    WaitThenThrowByArg1171Jumps = 0x91CC,   /* the routine for each start argument 0 to 4 */
+};
+
+void WaitThenThrowByArg1171(uint8_t slot)
+{
+    op_lda(RD8(OBJ->frame[0x54]));
+    op_cmp(0x04);
+    if (!flag_z()) {
+        op_lda(RD8(OBJ->work_d[slot]));
+        op_ora(RD8(OBJ->work_e[slot]));
+        if (flag_z()) {
+            goto at_91BA;
+        }
+        op_lda(RD8(OBJ->work_e[slot]));
+        op_sec();
+        op_sbc(0x01);
+        WR8(OBJ->work_e[slot], cpu.a);
+        op_lda(RD8(OBJ->work_d[slot]));
+        op_sbc(0x00);
+        WR8(OBJ->work_d[slot], cpu.a);
+    }
+    return;
+at_91BA:
+    op_lda(RD8(OBJ->start_arg[slot]));
+    cpu.a = f_asl(cpu.a);
+    op_tay();
+    op_lda(rd8((uint16_t)(WaitThenThrowByArg1171Jumps + cpu.y)));
+    WR8(ZP->temp00, cpu.a);
+    op_lda(rd8((uint16_t)(WaitThenThrowByArg1171Jumps + 1 + cpu.y)));
+    WR8(ZP->temp01, cpu.a);
+    run_routine(RD16_LH2(ZP->temp00, ZP->temp01));
+}
+
+void abi_WaitThenThrowByArg1171(void)
+{
+    WaitThenThrowByArg1171(cpu.x);
+}
+
+/*
+ * @routine 1173:22A ThrowByArg1171
+ * @run 6C:922A
+ * WHAT IT DOES: With a slot from $30 free (FindFreeSlotFrom30), starts a kind $38 object in it at this place, gives
+ * it the start argument less 2 and reloads OBJ_WORK_E with a random 0 to $7F plus the table's byte for that value
+ * (Stage 0B's bank-four program).
+ * HOW: StartObjectAtPlace, NextRandom and a table read.
+ * WAITS: no.
+ * Entry: X the object; Y as the caller set it; D as the caller left it. Exit: A, X, Y and the flags as its last
+ * instruction or call left them.
+ */
+enum {
+    ThrowByArg1171Waits = 0x924B,   /* the least wait for start argument 2 and 3: $48, $60 */
+};
+
+void ThrowByArg1171(uint8_t slot)
+{
+    {
+        uint8_t a;
+        bool found;
+        uint8_t found_slot;
+
+        jsr_push(0x922D);
+        found_slot = FindFreeSlotFrom30(&a, &found);
+        find_slot_exit_shim(found_slot, a, found);
+        jsr_pop();
+    }
+    if (flag_c()) {
+        op_lda(0x38);
+        jsr_push(0x9234);
+        copy_place_exit_shim(StartObjectAtPlace(cpu.a, slot, cpu.y));
+        jsr_pop();
+        op_lda(RD8(OBJ->start_arg[slot]));
+        op_sec();
+        op_sbc(0x02);
+        WR8(OBJ->start_arg[cpu.y], cpu.a);
+        op_tay();
+        jsr_push(0x9241);
+        random_exit_shim(NextRandom());
+        jsr_pop();
+        op_and(0x7F);
+        op_clc();
+        op_adc(rd8((uint16_t)(ThrowByArg1171Waits + cpu.y)));
+        WR8(OBJ->work_e[slot], cpu.a);
+    }
+}
+
+void abi_ThrowByArg1171(void)
+{
+    ThrowByArg1171(cpu.x);
+}
+
+/*
+ * @routine 1173:24D RunLeaperByState1171
+ * @run 6C:924D
+ * WHAT IT DOES: Checks the hit (KnockedUpWhenHitB) and runs the routine the table gives for the state (Stage 0B's
+ * bank-four program).
+ * HOW: A JSR and a jump table through zTemp00-01.
+ * WAITS: no.
+ * Entry: X as the caller set it. Exit: A, X, Y and the flags as its last instruction or call left them.
+ */
+enum {
+    RunLeaperByState1171Jumps = 0x9262,   /* states 0 to 2: StartAtRandomSpeedAndHeight, SwingOnCosineThenLeapAtPlayer, FallAnimated1171 */
+};
+
+void RunLeaperByState1171(void)
+{
+    call_routine(0x9250, 0x926A);
+    op_lda(RD8(OBJ->state[cpu.x]));
+    cpu.a = f_asl(cpu.a);
+    op_tay();
+    op_lda(rd8((uint16_t)(RunLeaperByState1171Jumps + cpu.y)));
+    WR8(ZP->temp00, cpu.a);
+    op_lda(rd8((uint16_t)(RunLeaperByState1171Jumps + 1 + cpu.y)));
+    WR8(ZP->temp01, cpu.a);
+    run_routine(RD16_LH2(ZP->temp00, ZP->temp01));
+}
+
+void abi_RunLeaperByState1171(void)
+{
+    RunLeaperByState1171();
+}
+
+/*
+ * @routine 1173:36F FallAnimated1171
+ * @run 6C:936F
+ * WHAT IT DOES: Steps the frame list at $9346, lands or breaks (LandOnRowThenDebris117C), adds $20/256 to the Y
+ * speed and moves (Stage 0B's bank-four program).
+ * HOW: StepObjectFrames, a 16-bit add and ApplyVelocity.
+ * WAITS: no.
+ * Entry: X as the caller set it; D as the caller left it. Exit: A, X, Y and the flags as its last instruction or
+ * call left them.
+ */
+void FallAnimated1171(void)
+{
+    op_lda(0x93);
+    WR8(ZP->temp11, cpu.a);
+    op_lda(0x46);
+    WR8(ZP->temp10, cpu.a);
+    {
+        uint8_t y;
+        FrameStep step;
+
+        jsr_push(0x937A);
+        y = cpu.y;
+        step = StepObjectFrames(cpu.x, &y);
+        step_frames_exit_shim(step, y);
+        jsr_pop();
+    }
+    call_routine(0x937D, 0xBBD8);
+    op_lda(RD8(OBJ->vy_lo[cpu.x]));
+    op_clc();
+    op_adc(0x20);
+    WR8(OBJ->vy_lo[cpu.x], cpu.a);
+    op_lda(RD8(OBJ->vy_hi[cpu.x]));
+    op_adc(0x00);
+    WR8(OBJ->vy_hi[cpu.x], cpu.a);
+    axis_move_exit_shim(ApplyVelocity(cpu.x));
+}
+
+void abi_FallAnimated1171(void)
+{
+    FallAnimated1171();
+}
+
+/*
+ * @routine 117A:3F8 RunLeaperInBank4_117A
+ * @run 70:ABF8
+ * WHAT IT DOES: Maps the bank four above zMmuBase at $8000, runs the stage's bank-four routine
+ * RunLeaperByState1171, and maps bank three above zMmuBase back (Stage 0B's overlay).
+ * HOW: TAM #$10 around a JSR.
+ * WAITS: no.
+ * Entry: X as the caller set it; D as the caller left it. Exit: A, X, Y and the flags as its last instruction or
+ * call left them.
+ */
+void RunLeaperInBank4_117A(void)
+{
+    op_lda(0x04);
+    op_clc();
+    op_adc(RD8(ZP->ram_base_bank));
+    op_tam(0x10);
+    call_routine(0xAC02, 0x924D);
+    /* falls into $AC02 */
+    MapBankThreeBack117A();
+}
+
+void abi_RunLeaperInBank4_117A(void)
+{
+    RunLeaperInBank4_117A();
+}
+
+/*
+ * @routine 117A:402 MapBankThreeBack117A
+ * @run 70:AC02
+ * WHAT IT DOES: Maps the bank three above zMmuBase back at $8000: the end of RunLeaperInBank4_117A and
+ * RunThrowerInBank4_117A (Stage 0B's overlay).
+ * HOW: LDA, ADC, TAM #$10.
+ * WAITS: no.
+ * Entry: D as the caller left it. Exit: A, X, Y and the flags as its last instruction or call left them.
+ */
+void MapBankThreeBack117A(void)
+{
+    op_lda(0x03);
+    op_clc();
+    op_adc(RD8(ZP->ram_base_bank));
+    op_tam(0x10);
+}
+
+void abi_MapBankThreeBack117A(void)
+{
+    MapBankThreeBack117A();
+}
+
+/*
+ * @routine 117A:40A RunThrowerInBank4_117A
+ * @run 70:AC0A
+ * WHAT IT DOES: Maps the bank four above zMmuBase at $8000, runs RunThrowerByState1171 and goes on into
+ * RunLeaperInBank4_117A's end, which maps bank three above zMmuBase back (Stage 0B's overlay).
+ * HOW: TAM #$10, a JSR and a branch to $AC02.
+ * WAITS: no.
+ * Entry: X as the caller set it; D as the caller left it. Exit: A, X, Y and the flags as its last instruction or
+ * call left them.
+ */
+void RunThrowerInBank4_117A(void)
+{
+    op_lda(0x04);
+    op_clc();
+    op_adc(RD8(ZP->ram_base_bank));
+    op_tam(0x10);
+    call_routine(0xAC14, 0x9110);
+    MapBankThreeBack117A();
+}
+
+void abi_RunThrowerInBank4_117A(void)
+{
+    RunThrowerInBank4_117A();
+}
+
+/*
+ * @routine 117B:722 HalveSpeeds117B
+ * @run 70:B722
+ * WHAT IT DOES: Halves the signed X and Y speeds (Stage 0B's overlay).
+ * HOW: ASL of the high byte into C, then ROR of both bytes.
+ * WAITS: no.
+ * Entry: X the object. Exit: A, X, Y and the flags as its last instruction or call left them.
+ */
+void HalveSpeeds117B(uint8_t slot)
+{
+    op_lda(RD8(OBJ->vx_hi[slot]));
+    cpu.a = f_asl(cpu.a);
+    RMW8(OBJ->vx_hi[slot], v, f_ror(v));
+    RMW8(OBJ->vx_lo[slot], v, f_ror(v));
+    op_lda(RD8(OBJ->vy_hi[slot]));
+    cpu.a = f_asl(cpu.a);
+    RMW8(OBJ->vy_hi[slot], v, f_ror(v));
+    RMW8(OBJ->vy_lo[slot], v, f_ror(v));
+}
+
+void abi_HalveSpeeds117B(void)
+{
+    HalveSpeeds117B(cpu.x);
+}
+
+/*
+ * @routine 117B:7CC ClampSpeedX117B
+ * @run 70:B7CC
+ * WHAT IT DOES: Keeps the X speed within -2 to 2 pixels: a high byte of 2 or more becomes 2, a negative one below
+ * $FE becomes $FE, and then the low byte is cleared (Stage 0B's overlay).
+ * HOW: Compares of OBJ_VX_HI by its sign.
+ * WAITS: no.
+ * Entry: X the object. Exit: A, X, Y and the flags as its last instruction or call left them.
+ */
+void ClampSpeedX117B(uint8_t slot)
+{
+    op_lda(RD8(OBJ->vx_hi[slot]));
+    if (flag_n()) {
+        goto at_B7E1;
+    }
+    op_lda(RD8(OBJ->vx_hi[slot]));
+    op_cmp(0x02);
+    if (flag_c()) {
+        op_lda(0x02);
+        WR8(OBJ->vx_hi[slot], cpu.a);
+        WR8(OBJ->vx_lo[slot], 0);
+    }
+at_B7E0:
+    return;
+at_B7E1:
+    op_lda(RD8(OBJ->vx_hi[slot]));
+    op_cmp(0xFE);
+    if (flag_c()) {
+        goto at_B7E0;
+    }
+    op_lda(0xFE);
+    WR8(OBJ->vx_hi[slot], cpu.a);
+    WR8(OBJ->vx_lo[slot], 0);
+}
+
+void abi_ClampSpeedX117B(void)
+{
+    ClampSpeedX117B(cpu.x);
+}
+
+/*
+ * @routine 117B:7F1 CapRiseSpeed117B
+ * @run 70:B7F1
+ * WHAT IT DOES: When OBJ_VY_HI is below $FE as an unsigned byte, sets the Y speed to $FD00 (Stage 0B's overlay).
+ * HOW: A compare and two stores.
+ * WAITS: no.
+ * Entry: X the object. Exit: A, X, Y and the flags as its last instruction or call left them.
+ */
+void CapRiseSpeed117B(uint8_t slot)
+{
+    op_lda(RD8(OBJ->vy_hi[slot]));
+    op_cmp(0xFE);
+    if (!flag_c()) {
+        op_lda(0xFD);
+        WR8(OBJ->vy_hi[slot], cpu.a);
+        WR8(OBJ->vy_lo[slot], 0);
+    }
+}
+
+void abi_CapRiseSpeed117B(void)
+{
+    CapRiseSpeed117B(cpu.x);
+}
+
+/*
  * @routine 117C:10A OrbitStepBack117C
  * @run 70:B90A
  * WHAT IT DOES: Moves the object 1 pixel at angle OBJ_WORK_F and turns the angle back by 4; when it reaches $E0 it

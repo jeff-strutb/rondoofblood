@@ -235,6 +235,29 @@ void abi_HeadForRandomPoint161B(void)
 }
 
 /*
+ * @routine 161B:7C6 State6WhenBit7_161B
+ * @run 70:B7C6
+ * WHAT IT DOES: With bit 7 of the object's hit flags set, goes to state 6 (Stage 0E's overlay).
+ * HOW: LDA, AND, STA.
+ * WAITS: no.
+ * Entry: X the object. Exit: A, X, Y and the flags as its last instruction or call left them.
+ */
+void State6WhenBit7_161B(uint8_t slot)
+{
+    op_lda(RD8(OBJ->hit_status[slot]));
+    op_and(0x80);
+    if (!flag_z()) {
+        op_lda(0x06);
+        WR8(OBJ->state[slot], cpu.a);
+    }
+}
+
+void abi_State6WhenBit7_161B(void)
+{
+    State6WhenBit7_161B(cpu.x);
+}
+
+/*
  * @routine 161B:7D3 StartWorkD50_161B
  * @run 70:B7D3
  * WHAT IT DOES: Starts the object with OBJ_WORK_D $50 and OBJ_WORK_E and OBJ_WORK_F 0 (Stage 0E's overlay).

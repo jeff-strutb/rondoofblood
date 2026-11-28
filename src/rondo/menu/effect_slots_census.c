@@ -47,7 +47,57 @@ typedef struct {
     uint16_t save_ret, restore_ret;
     uint16_t type_table, step_paused_ret, step_loop_ret;
     uint16_t loader;                /* where this overlay's packed palette loader runs */
+    const struct EffectShape *shape; /* NULL: the loaded engine's (SHAPE_LOADED) */
 } EffectLayout;
+
+/*
+ * What differs between the loaded engine and the earlier one of the list programs nothing loads (14E1, 1531, 1551):
+ * the earlier has 8 slots, its columns 8 bytes apart, a colour buffer 32 bytes lower, no negative list numbers in
+ * kind 2 and no step of its own in kind 3; its paused frame runs slots 2 and 3, tests the whole pause byte, and its
+ * running frame starts at slot 7.
+ */
+typedef struct EffectShape {
+    uint8_t stride;                 /* the columns' distance: the slot count */
+    uint16_t colours;               /* the 32 bytes kinds 2 and 5 build a palette in */
+    uint8_t top_slot, paused_slot;  /* the running frame's first slot; the paused frame's second */
+    uint8_t paused_mask;            /* the bits of zPaused that pause */
+    bool fade_negative;             /* kind 2 takes a negative list number from the overlay's own table */
+    bool shade_step;                /* kind 3 sets zTemp08 to zTemp0A from its count */
+} EffectShape;
+
+static const EffectShape SHAPE_LOADED = { 12, EFFECT_COLOURS, 0x0B, 0x0B, 0x01, true, true };
+
+enum { COLUMN_KIND, COLUMN_SCRIPT, COLUMN_CURSOR, COLUMN_ROUNDS, COLUMN_TIMER, SLOT_COLUMNS = 8 };
+
+static const EffectShape *shape_of(const EffectLayout *layout)
+{
+    return layout->shape != 0 ? layout->shape : &SHAPE_LOADED;
+}
+
+/* Where a slot column starts. */
+static uint16_t slot_column(const EffectShape *shape, uint8_t column)
+{
+    return (uint16_t)(COL(SLOTS->kind) + column * shape->stride);
+}
+
+/* INC and DEC abs,X of a slot's column: one read, one write; the new value. */
+static uint8_t slot_add(const EffectShape *shape, uint8_t column, uint8_t slot, uint8_t amount)
+{
+    uint8_t value = (uint8_t)(RD8_IDX(slot_column(shape, column), slot) + amount);
+
+    WR8_IDX(slot_column(shape, column), slot, value);
+    return value;
+}
+
+static uint8_t slot_read(const EffectShape *shape, uint8_t column, uint8_t slot)
+{
+    return RD8_IDX(slot_column(shape, column), slot);
+}
+
+static void slot_write(const EffectShape *shape, uint8_t column, uint8_t slot, uint8_t value)
+{
+    WR8_IDX(slot_column(shape, column), slot, value);
+}
 
 /* A plain Exit that keeps what it does not name. */
 static Exit effect_exit(uint8_t a, uint8_t nz)
@@ -61,16 +111,11 @@ static Exit effect_exit(uint8_t a, uint8_t nz)
 }
 
 /* The slot given back: all eight of its fields cleared, in the order of the columns. */
-static void clear_effect_slot(uint8_t slot)
+static void clear_effect_slot(const EffectShape *shape, uint8_t slot)
 {
-    WR8(SLOTS->kind[slot], 0);
-    WR8(SLOTS->script[slot], 0);
-    WR8(SLOTS->f18[slot], 0);
-    WR8(SLOTS->f24[slot], 0);
-    WR8(SLOTS->timer[slot], 0);
-    WR8(SLOTS->f3c[slot], 0);
-    WR8(SLOTS->f48[slot], 0);
-    WR8(SLOTS->f54[slot], 0);
+    for (uint8_t column = 0; column < SLOT_COLUMNS; column++) {
+        slot_write(shape, column, slot, 0);
+    }
 }
 
 /* What a palette load leaves in Y, C and V, laid over an exit. */
@@ -162,7 +207,7 @@ static Exit run_effect_list(const EffectLayout *layout, uint8_t slot)
             if (rounds >= count) {
                 continue;
             }
-            clear_effect_slot(slot);
+            clear_effect_slot(shape_of(layout), slot);
             exit = effect_exit(rounds, (uint8_t)(rounds - count));
             exit.c = false;
             exit.c_kept = false;
@@ -241,7 +286,7 @@ static Exit run_effect_fade(const EffectLayout *layout, uint8_t slot)
     INC8(SLOTS->f24[slot]);
     count = RD8(SLOTS->f24[slot]);
     if (count >= FADE_ROUNDS) {
-        clear_effect_slot(slot);
+        clear_effect_slot(shape_of(layout), slot);
         exit = effect_exit(count, (uint8_t)(count - FADE_ROUNDS));
         exit.c = true;
         exit.c_kept = false;
@@ -318,7 +363,7 @@ static Exit run_effect_shade(uint8_t slot)
     INC8(SLOTS->f24[slot]);
     count = RD8(SLOTS->f24[slot]);
     if (count >= SHADE_ROUNDS) {
-        clear_effect_slot(slot);
+        clear_effect_slot(&SHAPE_LOADED, slot);
         exit = effect_exit(count, (uint8_t)(count - SHADE_ROUNDS));
         exit.c = true;
         exit.c_kept = false;
@@ -435,7 +480,7 @@ static Exit run_effect_colour(const EffectLayout *layout, uint8_t slot)
     y++;
     value = RD8_PTR_Y(ZP->temp00, y);
     WR8(VCE->data_hi, value);
-    clear_effect_slot(slot);
+    clear_effect_slot(shape_of(layout), slot);
     exit = effect_exit(value, value);
     exit.y = y;
     exit.y_kept = false;
@@ -459,7 +504,7 @@ static Exit end_effect_flash(const EffectLayout *layout, uint8_t slot, uint8_t y
     WR8(VCE->addr_hi, 1);
     WR8(VCE->addr_lo, 0x80);
     block_move_tia(layout->saved_sprites, ADDR_OF(VCE->data_lo), SAVED_SPRITE_BYTES, 0x80, slot, y_in);
-    clear_effect_slot(slot);
+    clear_effect_slot(shape_of(layout), slot);
     exit = effect_exit(0x80, 0x80);
     return exit;
 }
@@ -951,7 +996,7 @@ void abi_EffectList0441(void)
  */
 void ClearEffectSlot0441(uint8_t slot)
 {
-    clear_effect_slot(slot);
+    clear_effect_slot(&SHAPE_LOADED, slot);
 }
 
 void abi_ClearEffectSlot0441(void)
@@ -1223,7 +1268,7 @@ void abi_EffectList0651(void)
  */
 void ClearEffectSlot0651(uint8_t slot)
 {
-    clear_effect_slot(slot);
+    clear_effect_slot(&SHAPE_LOADED, slot);
 }
 
 void abi_ClearEffectSlot0651(void)
@@ -1495,7 +1540,7 @@ void abi_EffectList1231(void)
  */
 void ClearEffectSlot1231(uint8_t slot)
 {
-    clear_effect_slot(slot);
+    clear_effect_slot(&SHAPE_LOADED, slot);
 }
 
 void abi_ClearEffectSlot1231(void)
@@ -1767,7 +1812,7 @@ void abi_EffectList1A31(void)
  */
 void ClearEffectSlot1A31(uint8_t slot)
 {
-    clear_effect_slot(slot);
+    clear_effect_slot(&SHAPE_LOADED, slot);
 }
 
 void abi_ClearEffectSlot1A31(void)
@@ -2117,7 +2162,7 @@ void abi_EffectList1B91(void)
  */
 void ClearEffectSlot1B91(uint8_t slot)
 {
-    clear_effect_slot(slot);
+    clear_effect_slot(&SHAPE_LOADED, slot);
 }
 
 void abi_ClearEffectSlot1B91(void)
@@ -2467,7 +2512,7 @@ void abi_EffectList25F7(void)
  */
 void ClearEffectSlot25F7(uint8_t slot)
 {
-    clear_effect_slot(slot);
+    clear_effect_slot(&SHAPE_LOADED, slot);
 }
 
 void abi_ClearEffectSlot25F7(void)
@@ -2817,7 +2862,7 @@ void abi_EffectList1CF1(void)
  */
 void ClearEffectSlot1CF1(uint8_t slot)
 {
-    clear_effect_slot(slot);
+    clear_effect_slot(&SHAPE_LOADED, slot);
 }
 
 void abi_ClearEffectSlot1CF1(void)
@@ -3167,7 +3212,7 @@ void abi_EffectList1845(void)
  */
 void ClearEffectSlot1845(uint8_t slot)
 {
-    clear_effect_slot(slot);
+    clear_effect_slot(&SHAPE_LOADED, slot);
 }
 
 void abi_ClearEffectSlot1845(void)
@@ -3439,7 +3484,7 @@ void abi_EffectList1AA0(void)
  */
 void ClearEffectSlot1AA0(uint8_t slot)
 {
-    clear_effect_slot(slot);
+    clear_effect_slot(&SHAPE_LOADED, slot);
 }
 
 void abi_ClearEffectSlot1AA0(void)
@@ -3711,7 +3756,7 @@ void abi_EffectList1C2F(void)
  */
 void ClearEffectSlot1C2F(uint8_t slot)
 {
-    clear_effect_slot(slot);
+    clear_effect_slot(&SHAPE_LOADED, slot);
 }
 
 void abi_ClearEffectSlot1C2F(void)
@@ -3983,7 +4028,7 @@ void abi_EffectList1DDA(void)
  */
 void ClearEffectSlot1DDA(uint8_t slot)
 {
-    clear_effect_slot(slot);
+    clear_effect_slot(&SHAPE_LOADED, slot);
 }
 
 void abi_ClearEffectSlot1DDA(void)
@@ -4245,7 +4290,7 @@ void abi_EffectList00C5(void)
  */
 void ClearEffectSlot00C5(uint8_t slot)
 {
-    clear_effect_slot(slot);
+    clear_effect_slot(&SHAPE_LOADED, slot);
 }
 
 void abi_ClearEffectSlot00C5(void)

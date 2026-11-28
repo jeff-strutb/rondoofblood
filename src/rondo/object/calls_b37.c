@@ -378,7 +378,7 @@ void ListByRowThenBox101C(uint8_t slot)
     }
     op_php();
     jsr_push(0xB88D);
-    HitBoxByFrameRow101B(slot);
+    hit_box_row_exit_shim(HitBoxByFrameRow101B(slot));
     jsr_pop();
     op_plp();
 }

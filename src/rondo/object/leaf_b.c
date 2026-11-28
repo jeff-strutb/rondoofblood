@@ -9,31 +9,14 @@
 #include "enemy_objects.h"
 #include "leaf_b.h"
 
-static void lda(uint8_t value) { cpu.a = value; abi_nz(value); }
-
-static void cmp(uint8_t reg, uint8_t value)
-{
-    abi_flag(P_C, reg >= value);
-    abi_nz((uint8_t)(reg - value));
-}
-
-static void adc(uint8_t value)
-{
-    Sum sum = add_bytes(cpu.a, value, (cpu.p & P_C) != 0);
-
-    lda(sum.value);
-    abi_flag(P_C, sum.carry);
-    abi_flag(P_V, sum.overflow);
-}
-
-static void sbc(uint8_t value)
-{
-    Sum difference = sub_bytes(cpu.a, value, (cpu.p & P_C) != 0);
-
-    lda(difference.value);
-    abi_flag(P_C, difference.carry);
-    abi_flag(P_V, difference.overflow);
-}
+enum {
+    HIT_BOX_FIRST_FRAME = 0x25,
+    HIT_BOX_DX = 0xB81D, HIT_BOX_DY = 0xB823, HIT_BOX_HALF_W = 0xB829, HIT_BOX_HALF_H = 0xB82F,
+    HIT_BOX_WORK_C = 0xB835, HIT_BOX_WORK_B = 0xB83B, HIT_BOX_ROWS = 0xB841,
+    LOW_BOX_FIRST_FRAME = 0x07, LOW_BOX_END_FRAME = 0x0E,
+    SUM_MOST = 0x18, SUM_LEAST = 0xEE,      /* the middle byte's bounds, $18 and -$12 */
+    MARKED_STATE_END = 0x07, MARKED_WAIT = 0x60, MARKED_FRAME = 0x1E, MARKED_ATTR = 0x10
+};
 
 /*
  * @routine 101B:7ED HitBoxByFrameRow101B
@@ -44,34 +27,40 @@ static void sbc(uint8_t value)
  * WAITS: no.
  * Entry: X object. Exit: A the last byte, N and Z from it, Y the row, C and V from the subtract, X kept.
  */
-void HitBoxByFrameRow101B(uint8_t slot)
+HitBoxRow HitBoxByFrameRow101B(uint8_t slot)
 {
-    uint8_t row;
+    HitBoxRow r;
+    uint8_t value;
 
-    lda(RD8(OBJ->frame[slot]));
-    abi_flag(P_C, true);
-    sbc(0x25);
-    cpu.y = cpu.a;
-    lda(rd8((uint16_t)(0xB841 + cpu.y)));
-    row = cpu.a;
-    cpu.y = row;
-    lda(rd8((uint16_t)(0xB81D + cpu.y)));
-    WR8(OBJ->hitbox_dx[slot], cpu.a);
-    lda(rd8((uint16_t)(0xB823 + cpu.y)));
-    WR8(OBJ->hitbox_dy[slot], cpu.a);
-    lda(rd8((uint16_t)(0xB829 + cpu.y)));
-    WR8(OBJ->hitbox_half_w[slot], cpu.a);
-    lda(rd8((uint16_t)(0xB82F + cpu.y)));
-    WR8(OBJ->hitbox_half_h[slot], cpu.a);
-    lda(rd8((uint16_t)(0xB835 + cpu.y)));
-    WR8(OBJ->work_c[slot], cpu.a);
-    lda(rd8((uint16_t)(0xB83B + cpu.y)));
-    WR8(OBJ->work_b[slot], cpu.a);
+    r.index = sub_bytes(RD8(OBJ->frame[slot]), HIT_BOX_FIRST_FRAME, true);
+    r.row = rd8((uint16_t)(HIT_BOX_ROWS + r.index.value));
+    value = rd8((uint16_t)(HIT_BOX_DX + r.row));
+    WR8(OBJ->hitbox_dx[slot], value);
+    value = rd8((uint16_t)(HIT_BOX_DY + r.row));
+    WR8(OBJ->hitbox_dy[slot], value);
+    value = rd8((uint16_t)(HIT_BOX_HALF_W + r.row));
+    WR8(OBJ->hitbox_half_w[slot], value);
+    value = rd8((uint16_t)(HIT_BOX_HALF_H + r.row));
+    WR8(OBJ->hitbox_half_h[slot], value);
+    value = rd8((uint16_t)(HIT_BOX_WORK_C + r.row));
+    WR8(OBJ->work_c[slot], value);
+    r.last = rd8((uint16_t)(HIT_BOX_WORK_B + r.row));
+    WR8(OBJ->work_b[slot], r.last);
+    return r;
+}
+
+void hit_box_row_exit_shim(HitBoxRow r)
+{
+    cpu.a = r.last;
+    abi_nz(r.last);
+    cpu.y = r.row;
+    abi_flag(P_C, r.index.carry);
+    abi_flag(P_V, r.index.overflow);
 }
 
 void abi_HitBoxByFrameRow101B(void)
 {
-    HitBoxByFrameRow101B(cpu.x);
+    hit_box_row_exit_shim(HitBoxByFrameRow101B(cpu.x));
 }
 
 /*
@@ -80,32 +69,23 @@ void abi_HitBoxByFrameRow101B(void)
  * WHAT IT DOES: Gives the object a low, forward hit box while its frame is 7 to 13, else a tall one (Stage 0E's overlay).
  * HOW: Two compares of the frame, four stores.
  * WAITS: no.
- * Entry: X object. Exit: A the half height, N 0, Z 0; C set only for frames from 14; X, Y and V kept.
+ * Entry: X object. Exit: X kept; no caller reads more (it ends an object's handler).
  */
 void HitBoxByFrameRange161C(uint8_t slot)
 {
-    lda(RD8(OBJ->frame[slot]));
-    cmp(cpu.a, 0x07);
-    if (cpu.a >= 0x07) {
-        cmp(cpu.a, 0x0E);
-        if (cpu.a < 0x0E) {
-            lda(0xF1);
-            WR8(OBJ->hitbox_dx[slot], cpu.a);
-            lda(0x0D);
-            WR8(OBJ->hitbox_dy[slot], cpu.a);
-            lda(0x10);
-            WR8(OBJ->hitbox_half_w[slot], cpu.a);
-            lda(0x0B);
-            WR8(OBJ->hitbox_half_h[slot], cpu.a);
-            return;
-        }
+    uint8_t frame = RD8(OBJ->frame[slot]);
+
+    if (frame >= LOW_BOX_FIRST_FRAME && frame < LOW_BOX_END_FRAME) {
+        WR8(OBJ->hitbox_dx[slot], 0xF1);
+        WR8(OBJ->hitbox_dy[slot], 0x0D);
+        WR8(OBJ->hitbox_half_w[slot], 0x10);
+        WR8(OBJ->hitbox_half_h[slot], 0x0B);
+        return;
     }
     WR8(OBJ->hitbox_dx[slot], 0);
     WR8(OBJ->hitbox_dy[slot], 0);
-    lda(0x0C);
-    WR8(OBJ->hitbox_half_w[slot], cpu.a);
-    lda(0x16);
-    WR8(OBJ->hitbox_half_h[slot], cpu.a);
+    WR8(OBJ->hitbox_half_w[slot], 0x0C);
+    WR8(OBJ->hitbox_half_h[slot], 0x16);
 }
 
 void abi_HitBoxByFrameRange161C(void)
@@ -121,43 +101,50 @@ void abi_HitBoxByFrameRange161C(void)
  * HOW: The band (OBJ_SCROLL_BAND, bits 0 to 6); four subtracts; the X difference, sign extended into zTemp10, off the
  * 24-bit position.
  * WAITS: no.
- * Entry: X object. Exit: A the new X high byte, N, Z, C and V from its subtract, Y the band, X kept.
+ * Entry: X object. Exit: X kept; no caller reads more.
  */
 void MoveXWithScrollBand117B(uint8_t slot)
 {
-    lda(RD8(OBJ->scroll_band[slot]));
-    lda((uint8_t)(cpu.a & 0x7F));
-    cpu.y = cpu.a;
-    lda(RD8(SCROLL->x_frac[cpu.y]));
-    abi_flag(P_C, true);
-    sbc(rd8((uint16_t)(ScrollBandFirst + cpu.y)));
-    WR8(ZP->temp00, cpu.a);
-    lda(RD8(SCROLL->x_lo[cpu.y]));
-    sbc(rd8((uint16_t)(ScrollBgxLo + cpu.y)));
-    WR8(ZP->temp01, cpu.a);
-    lda(RD8(SCROLL->y_frac[cpu.y]));
-    abi_flag(P_C, true);
-    sbc(rd8((uint16_t)(ScrollBandFourth + cpu.y)));
-    WR8(ZP->temp02, cpu.a);
-    wr8((uint16_t)(ScrollBandYFracStep + cpu.y), cpu.a);
-    lda(RD8(SCROLL->y_lo[cpu.y]));
-    sbc(rd8((uint16_t)(ScrollBgyLo + cpu.y)));
-    WR8(ZP->temp03, cpu.a);
+    uint8_t band, value, other;
+    Sum difference;
+
+    band = (uint8_t)(RD8(OBJ->scroll_band[slot]) & 0x7F);
+
+    value = RD8(SCROLL->x_frac[band]);
+    other = rd8((uint16_t)(ScrollBandFirst + band));
+    difference = sub_bytes(value, other, true);
+    WR8(ZP->temp00, difference.value);
+    value = RD8(SCROLL->x_lo[band]);
+    other = rd8((uint16_t)(ScrollBgxLo + band));
+    difference = sub_bytes(value, other, difference.carry);
+    WR8(ZP->temp01, difference.value);
+
+    value = RD8(SCROLL->y_frac[band]);
+    other = rd8((uint16_t)(ScrollBandFourth + band));
+    difference = sub_bytes(value, other, true);
+    WR8(ZP->temp02, difference.value);
+    wr8((uint16_t)(ScrollBandYFracStep + band), difference.value);
+    value = RD8(SCROLL->y_lo[band]);
+    other = rd8((uint16_t)(ScrollBgyLo + band));
+    difference = sub_bytes(value, other, difference.carry);
+    WR8(ZP->temp03, difference.value);
+
     WR8(ZP->temp10, 0);
-    lda(RD8(ZP->temp01));
-    if ((cpu.a & 0x80) != 0) {
-        abi_nz(DEC8(ZP->temp10));
+    if ((RD8(ZP->temp01) & 0x80) != 0) {
+        DEC8(ZP->temp10);
     }
-    lda(RD8(OBJ->x_frac[slot]));
-    abi_flag(P_C, true);
-    sbc(RD8(ZP->temp00));
-    WR8(OBJ->x_frac[slot], cpu.a);
-    lda(RD8(OBJ->x_lo[slot]));
-    sbc(RD8(ZP->temp01));
-    WR8(OBJ->x_lo[slot], cpu.a);
-    lda(RD8(OBJ->x_hi[slot]));
-    sbc(RD8(ZP->temp10));
-    WR8(OBJ->x_hi[slot], cpu.a);
+    value = RD8(OBJ->x_frac[slot]);
+    other = RD8(ZP->temp00);
+    difference = sub_bytes(value, other, true);
+    WR8(OBJ->x_frac[slot], difference.value);
+    value = RD8(OBJ->x_lo[slot]);
+    other = RD8(ZP->temp01);
+    difference = sub_bytes(value, other, difference.carry);
+    WR8(OBJ->x_lo[slot], difference.value);
+    value = RD8(OBJ->x_hi[slot]);
+    other = RD8(ZP->temp10);
+    difference = sub_bytes(value, other, difference.carry);
+    WR8(OBJ->x_hi[slot], difference.value);
 }
 
 void abi_MoveXWithScrollBand117B(void)
@@ -172,45 +159,52 @@ void abi_MoveXWithScrollBand117B(void)
  * middle byte between -$12 and $18.
  * HOW: The velocity sign extended through zTemp00 and added; two compares clamp.
  * WAITS: no.
- * Entry: X object, D clear. Exit: A the middle byte or its bound, N and Z from the last load or compare, C from the
- * compare, V from the high byte's add; X and Y kept.
+ * Entry: X object, D clear. Exit: C from the middle byte's compare with its bound (PlaceByOffsets0EBC
+ * adds it); X and Y kept.
  */
-void SumXVelocity0EBC(uint8_t slot)
+bool SumXVelocity0EBC(uint8_t slot)
 {
+    uint8_t value, other, middle;
+    Sum sum;
+
     WR8(ZP->temp00, 0);
-    lda(RD8(OBJ->vx_hi[slot]));
-    if ((cpu.a & 0x80) != 0) {
-        abi_nz(DEC8(ZP->temp00));
+    if ((RD8(OBJ->vx_hi[slot]) & 0x80) != 0) {
+        DEC8(ZP->temp00);
     }
-    lda(RD8(OBJ->vx_lo[slot]));
-    abi_flag(P_C, false);
-    adc(RD8(OBJ->vx_sum_frac[slot]));
-    WR8(OBJ->vx_sum_frac[slot], cpu.a);
-    lda(RD8(OBJ->vx_hi[slot]));
-    adc(RD8(OBJ->vx_sum[slot]));
-    WR8(OBJ->vx_sum[slot], cpu.a);
-    lda(RD8(ZP->temp00));
-    adc(RD8(OBJ->vx_sum_hi[slot]));
-    WR8(OBJ->vx_sum_hi[slot], cpu.a);
-    lda(RD8(OBJ->vx_sum[slot]));
-    if ((cpu.a & 0x80) == 0) {
-        cmp(cpu.a, 0x18);
-        if (cpu.a >= 0x18) {
-            lda(0x18);
-            WR8(OBJ->vx_sum[slot], cpu.a);
+    value = RD8(OBJ->vx_lo[slot]);
+    other = RD8(OBJ->vx_sum_frac[slot]);
+    sum = add_bytes(value, other, false);
+    WR8(OBJ->vx_sum_frac[slot], sum.value);
+    value = RD8(OBJ->vx_hi[slot]);
+    other = RD8(OBJ->vx_sum[slot]);
+    sum = add_bytes(value, other, sum.carry);
+    WR8(OBJ->vx_sum[slot], sum.value);
+    value = RD8(ZP->temp00);
+    other = RD8(OBJ->vx_sum_hi[slot]);
+    sum = add_bytes(value, other, sum.carry);
+    WR8(OBJ->vx_sum_hi[slot], sum.value);
+
+    middle = RD8(OBJ->vx_sum[slot]);
+    if ((middle & 0x80) == 0) {
+        if (middle >= SUM_MOST) {
+            WR8(OBJ->vx_sum[slot], SUM_MOST);
         }
-        return;
+        return middle >= SUM_MOST;
     }
-    cmp(cpu.a, 0xEE);
-    if (cpu.a < 0xEE) {
-        lda(0xEE);
-        WR8(OBJ->vx_sum[slot], cpu.a);
+    if (middle < SUM_LEAST) {
+        WR8(OBJ->vx_sum[slot], SUM_LEAST);
     }
+    return middle >= SUM_LEAST;
+}
+
+void sum_x_velocity_exit_shim(bool carry)
+{
+    abi_flag(P_C, carry);
 }
 
 void abi_SumXVelocity0EBC(void)
 {
-    SumXVelocity0EBC(cpu.x);
+    sum_x_velocity_exit_shim(SumXVelocity0EBC(cpu.x));
 }
 
 /*
@@ -220,21 +214,17 @@ void abi_SumXVelocity0EBC(void)
  * 08's overlay): Y velocity, hit box and animation cleared, attribute bit 4, frame $1E, OBJ_WORK_E $60, state 7.
  * HOW: Two tests of the state, one of slot $10's byte, the stores.
  * WAITS: no.
- * Entry: X object. Exit: A the state, zero, or 7, N and Z from it; C from the state's compare; X, Y and V kept.
+ * Entry: X object. Exit: X kept; no caller reads more.
  */
 void StopWhenSlot16Marked0E0C(uint8_t slot)
 {
-    lda(RD8(OBJ->state[slot]));
-    if (cpu.a == 0) {
+    uint8_t state, attr;
+
+    state = RD8(OBJ->state[slot]);
+    if (state == 0 || state >= MARKED_STATE_END) {
         return;
     }
-    cmp(cpu.a, 0x07);
-    if (cpu.a >= 0x07) {
-        return;
-    }
-    lda(RD8(OBJ->hit_status[0x10]));
-    lda((uint8_t)(cpu.a & 0x80));
-    if (cpu.a == 0) {
+    if ((RD8(OBJ->hit_status[0x10]) & 0x80) == 0) {
         return;
     }
     WR8(OBJ->vy_hi[slot], 0);
@@ -242,15 +232,11 @@ void StopWhenSlot16Marked0E0C(uint8_t slot)
     WR8(OBJ->hitbox_on[slot], 0);
     WR8(OBJ->anim_step[slot], 0);
     WR8(OBJ->anim_timer[slot], 0);
-    lda(RD8(OBJ->sprite_attr[slot]));
-    lda((uint8_t)(cpu.a | 0x10));
-    WR8(OBJ->sprite_attr[slot], cpu.a);
-    lda(0x1E);
-    WR8(OBJ->frame[slot], cpu.a);
-    lda(0x60);
-    WR8(OBJ->work_e[slot], cpu.a);
-    lda(0x07);
-    WR8(OBJ->state[slot], cpu.a);
+    attr = RD8(OBJ->sprite_attr[slot]);
+    WR8(OBJ->sprite_attr[slot], (uint8_t)(attr | MARKED_ATTR));
+    WR8(OBJ->frame[slot], MARKED_FRAME);
+    WR8(OBJ->work_e[slot], MARKED_WAIT);
+    WR8(OBJ->state[slot], MARKED_STATE_END);
 }
 
 void abi_StopWhenSlot16Marked0E0C(void)

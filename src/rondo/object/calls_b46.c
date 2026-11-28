@@ -1732,7 +1732,9 @@ void ChainFall0EBC(uint8_t slot)
             return;
         }
     }
-    sub_(SumXVelocity0EBC, slot, 0xBF6A);
+    jsr_push(0xBF6A);
+    sum_x_velocity_exit_shim(SumXVelocity0EBC(slot));
+    jsr_pop();
     PlaceByOffsets0EBC(slot);
 }
 
@@ -1768,7 +1770,9 @@ void ChainSwing0EBC(uint8_t slot)
             cmp(cpu.a, 0xFE);
         }
         if (cpu.a != 0xFE) {
-            sub_(SumXVelocity0EBC, slot, 0xBFA8);
+            jsr_push(0xBFA8);
+            sum_x_velocity_exit_shim(SumXVelocity0EBC(slot));
+            jsr_pop();
             sub_(NotePlaceAbovePrevious0EBC, slot, 0xBFAB);
             sub_(PlaceByOffsets0EBC, slot, 0xBFAE);
             step_list(slot, 0xC16A, true, 0xBFB9);

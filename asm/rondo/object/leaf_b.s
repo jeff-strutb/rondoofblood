@@ -4,7 +4,7 @@
 ; 08's overlay): Y velocity, hit box and animation cleared, attribute bit 4, frame $1E, OBJ_WORK_E $60, state 7.
 ; HOW: Two tests of the state, one of slot $10's byte, the stores.
 ; WAITS: no.
-; Entry: X object. Exit: A the state, zero, or 7, N and Z from it; C from the state's compare; X, Y and V kept.
+; Entry: X object. Exit: X kept; no caller reads more.
 StopWhenSlot16Marked0E0C:
     lda a:OBJ_STATE,x
     beq StopWhenSlot16Marked0E0C_at0
@@ -36,8 +36,8 @@ StopWhenSlot16Marked0E0C_at0:
 ; middle byte between -$12 and $18.
 ; HOW: The velocity sign extended through zTemp00 and added; two compares clamp.
 ; WAITS: no.
-; Entry: X object, D clear. Exit: A the middle byte or its bound, N and Z from the last load or compare, C from the
-; compare, V from the high byte's add; X and Y kept.
+; Entry: X object, D clear. Exit: C from the middle byte's compare with its bound (PlaceByOffsets0EBC
+; adds it); X and Y kept.
 SumXVelocity0EBC:
     stz z:zTemp00
     lda a:OBJ_VX_HI,x
@@ -114,7 +114,7 @@ HitBoxByFrameRow101B:
 ; HOW: The band (OBJ_SCROLL_BAND, bits 0 to 6); four subtracts; the X difference, sign extended into zTemp10, off the
 ; 24-bit position.
 ; WAITS: no.
-; Entry: X object. Exit: A the new X high byte, N, Z, C and V from its subtract, Y the band, X kept.
+; Entry: X object. Exit: X kept; no caller reads more.
 MoveXWithScrollBand117B:
     lda a:OBJ_SCROLL_BAND,x
     and #$7F
@@ -156,7 +156,7 @@ MoveXWithScrollBand117B_at0:
 ; WHAT IT DOES: Gives the object a low, forward hit box while its frame is 7 to 13, else a tall one (Stage 0E's overlay).
 ; HOW: Two compares of the frame, four stores.
 ; WAITS: no.
-; Entry: X object. Exit: A the half height, N 0, Z 0; C set only for frames from 14; X, Y and V kept.
+; Entry: X object. Exit: X kept; no caller reads more (it ends an object's handler).
 HitBoxByFrameRange161C:
     lda a:OBJ_FRAME,x
     cmp #$07

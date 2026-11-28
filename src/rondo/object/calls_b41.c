@@ -661,7 +661,9 @@ void ChooseByPlayer101B(uint8_t slot)
     WR8(OBJ->vx_lo[slot], 0);
     put_(COL(OBJ->work_f), slot, 0x40);
     put_(COL(OBJ->frame), slot, 0x2E);
-    sub_(HitBoxByFrameRow101B, slot, 0xB702);
+    jsr_push(0xB702);
+    hit_box_row_exit_shim(HitBoxByFrameRow101B(slot));
+    jsr_pop();
     state_(slot, 0x05);
     stop_here_(slot);
 }

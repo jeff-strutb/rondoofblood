@@ -1089,6 +1089,9 @@ def unloaded_programs(disc, mems):
             # a later sector that opens with its own jump table starts a program of its own (14E1 after 14DD)
             if run and jump_table(buf, (sec + run) * SECTOR, SECTOR)[0] is not None:
                 break
+            # as does a build of the boot program (03D1 after 03CD): it is linked at $3000 (boot_programs)
+            if run and buf[(sec + run) * SECTOR:(sec + run) * SECTOR + 16] == buf[2 * SECTOR:2 * SECTOR + 16]:
+                break
             run += 1
         w, targets = jump_table(buf, sec * SECTOR, run * SECTOR)
         if w is None:

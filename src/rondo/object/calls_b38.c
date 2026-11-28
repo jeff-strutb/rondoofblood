@@ -459,37 +459,72 @@ void abi_LandThenRestart101B(void)
 }
 
 /*
- * @routine 101B:5AB LandInTwoSteps101B
- * @run 70:B5AB
- * @stop B5D0
- * WHAT IT DOES: Lands with list row 10, then plays row 14 and restarts into state 2.
+ * @routine 101B:5C6 PlayRow14ThenRestart101B
+ * @run 70:B5C6
+ * WHAT IT DOES: Plays list row 14; at its end restarts into state 2.
  * HOW: The calls in turn.
  * WAITS: no.
  * Entry: X object. Exit: as the last call, compare or load left them.
  */
-void LandInTwoSteps101B(uint8_t slot)
+void PlayRow14ThenRestart101B(uint8_t slot)
 {
-    lda(RD8(OBJ->substate[slot]));
-    if (cpu.a == 0) {
-        ldy(0x0A);
-        sub_(ListByRowThenBox101C, slot, 0xB5B5);
-        lda(0x04);
-        jsr_push(0xB5BA);
-        mover_exit_shim(StopOnLanding(cpu.a, slot, cpu.y, (cpu.p & P_C) != 0), 0x01);
-        jsr_pop();
-        if ((cpu.p & P_C) == 0) {
-            return;
-        }
-        abi_nz(INC8(OBJ->substate[slot]));
-        jump_down_(slot);
-        return;
-    }
     ldy(0x0E);
     sub_(ListByRowThenBox101C, slot, 0xB5CB);
     if ((cpu.p & P_Z) == 0) {
         return;
     }
     RestartIntoStateTwo101B(slot);
+}
+
+void abi_PlayRow14ThenRestart101B(void)
+{
+    PlayRow14ThenRestart101B(cpu.x);
+}
+
+/*
+ * @routine 101B:5B5 StopOnLandingThenStep101B
+ * @run 70:B5B5
+ * WHAT IT DOES: Stops on landing; once landed counts OBJ_SUBSTATE on and restarts the list.
+ * HOW: The calls in turn.
+ * WAITS: no.
+ * Entry: X object. Exit: as the last call, compare or load left them.
+ */
+void StopOnLandingThenStep101B(uint8_t slot)
+{
+    lda(0x04);
+    jsr_push(0xB5BA);
+    mover_exit_shim(StopOnLanding(cpu.a, slot, cpu.y, (cpu.p & P_C) != 0), 0x01);
+    jsr_pop();
+    if ((cpu.p & P_C) == 0) {
+        return;
+    }
+    abi_nz(INC8(OBJ->substate[slot]));
+    jump_down_(slot);
+}
+
+void abi_StopOnLandingThenStep101B(void)
+{
+    StopOnLandingThenStep101B(cpu.x);
+}
+
+/*
+ * @routine 101B:5AB LandInTwoSteps101B
+ * @run 70:B5AB
+ * WHAT IT DOES: Lands with list row 10, then plays row 14 and restarts into state 2.
+ * HOW: The calls in turn; runs into StopOnLandingThenStep101B.
+ * WAITS: no.
+ * Entry: X object. Exit: as the last call, compare or load left them.
+ */
+void LandInTwoSteps101B(uint8_t slot)
+{
+    lda(RD8(OBJ->substate[slot]));
+    if (cpu.a != 0) {
+        PlayRow14ThenRestart101B(slot);
+        return;
+    }
+    ldy(0x0A);
+    sub_(ListByRowThenBox101C, slot, 0xB5B5);
+    StopOnLandingThenStep101B(slot);
 }
 
 void abi_LandInTwoSteps101B(void)

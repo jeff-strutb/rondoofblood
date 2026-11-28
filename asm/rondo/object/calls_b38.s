@@ -242,28 +242,42 @@ MoveFallLand0F6D:
 
 ; @routine 101B:5AB LandInTwoSteps101B
 ; @run 70:B5AB
-; @stop B5D0
 ; WHAT IT DOES: Lands with list row 10, then plays row 14 and restarts into state 2.
-; HOW: The calls in turn.
+; HOW: The calls in turn; runs into StopOnLandingThenStep101B.
 ; WAITS: no.
 ; Entry: X object. Exit: as the last call, compare or load left them.
 LandInTwoSteps101B:
     lda a:OBJ_SUBSTATE,x
-    bne LandInTwoSteps101B_at0
+    bne PlayRow14ThenRestart101B
     ldy #$0A
     jsr ListByRowThenBox101C
+
+; @routine 101B:5B5 StopOnLandingThenStep101B
+; @run 70:B5B5
+; WHAT IT DOES: Stops on landing; once landed counts OBJ_SUBSTATE on and restarts the list.
+; HOW: The calls in turn.
+; WAITS: no.
+; Entry: X object. Exit: as the last call, compare or load left them.
+StopOnLandingThenStep101B:
     lda #$04
     jsr VecStopOnLanding
-    bcc LandInTwoSteps101B_at1
+    bcc StopOnLandingThenStep101B_at0
     inc a:OBJ_SUBSTATE,x
     stz a:OBJ_ANIM_STEP,x
     stz a:OBJ_ANIM_TIMER,x
-LandInTwoSteps101B_at1:
+StopOnLandingThenStep101B_at0:
     rts
-LandInTwoSteps101B_at0:
+
+; @routine 101B:5C6 PlayRow14ThenRestart101B
+; @run 70:B5C6
+; WHAT IT DOES: Plays list row 14; at its end restarts into state 2.
+; HOW: The calls in turn.
+; WAITS: no.
+; Entry: X object. Exit: as the last call, compare or load left them.
+PlayRow14ThenRestart101B:
     ldy #$0E
     jsr ListByRowThenBox101C
-    bne LandInTwoSteps101B_at1
+    bne StopOnLandingThenStep101B_at0
     jmp RestartIntoStateTwo101B
 
 ; @routine 101B:7CC LandThenRestart101B

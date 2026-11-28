@@ -271,9 +271,10 @@ StageModeEventsStep152D_at1:
 ; WAITS: where the pieces it calls wait.
 ; Entry: nothing. Exit: as the sub-step's handler leaves them; it is entered with A and X twice the sub-step, N and Z
 ; from it, C its bit 7. Paused: as StagePausedFrame152D.
-StageOverlayWindow = $A000 ; the first byte under MPR5 of the bank the stage programs map at $A000 (MapOverlayBank7
-; and the bank pairs they map): their calls into it are named from it by offset. Nothing loads these programs, so
-; what is there is what another scene left
+StageOverlayWindow = $A000 ; the first byte under MPR5 of a stage bank the stage programs map at $A000: base+7
+; (MapOverlayBank7) or base+8 (with base+9 under MPR6, before the object run). Every stage scene loads both banks
+; with its own program, so calls into them are named from this by offset. Nothing loads these programs, so what is
+; there is what another scene left
 StagePlaySubSteps152D = $8112 ; the play sub-step handlers by zSubStep (StageSubModePlay)
 StageSubModePlay152D:
     jsr StageFadeTimer152D
@@ -284,14 +285,14 @@ StageSubModePlay152D:
 StageSubModePlay152D_at0:
     jsr StageModeEventsStep152D
     jsr MapOverlayBanks5And6At8021
-    jsr RunObjects1619
+    jsr PlayerProgramFrame
     lda z:zSubStep
     bne StageSubModePlay152D_at1
-    jsr RichterVecApplyMove
+    jsr PlayerOvlMoved
     jsr MapOverlayBank7At802C
     jsr StageOverlayWindow+$08D
     jsr MapOverlayBanks5And6At8021
-    jsr RichterVecC3A7
+    jsr PlayerProgramObjects
     jsr StageOverlayFrame152D
     jsr StageObjectHits152D
     jsr StageHudStep152D
@@ -358,7 +359,7 @@ StageSubStepDeath152D:
     stz z:zField80
     stz z:zField89
     jsr MapOverlayBank7At802C
-    jsr ClearScrollSpeeds
+    jsr StageOverlayWindow+$067
     stz a:PadForcedPress
     stz a:PadForcedPressB
     stz z:zFallStep
@@ -409,7 +410,7 @@ StageSubStepCleared152D_at2:
     sta z:zGameSubMode
     stz z:zField85
     jsr MapOverlayBank7At802C
-    jsr ClearScrollSpeeds
+    jsr StageOverlayWindow+$067
     stz a:PadForcedPress
     stz a:PadForcedPressB
     stz a:TimeSlowMode
@@ -435,7 +436,7 @@ StageSubStepFadeOut152D:
     stz z:zField80
     stz z:zField89
     jsr MapOverlayBank7At802C
-    jsr ClearScrollSpeeds
+    jsr StageOverlayWindow+$067
     rts
 
 ; @routine 152D:18A StageSubStepFadeOutB152D
@@ -460,7 +461,7 @@ StageSubStepFadeOutB152D:
     sta z:zField80
     stz z:zField89
     jsr MapOverlayBank7At802C
-    jsr ClearScrollSpeeds
+    jsr StageOverlayWindow+$067
     rts
 
 ; @routine 152D:19B StageSubStepBoss152D
@@ -485,7 +486,7 @@ StageSubStepBoss152D:
     stz z:zField80
     stz z:zField89
     jsr MapOverlayBank7At802C
-    jsr ClearScrollSpeeds
+    jsr StageOverlayWindow+$067
     stz a:PadForcedPress
     stz a:PadForcedPressB
     stz z:zFallStep
@@ -860,7 +861,7 @@ StageClearedWalkOut152D:
 ; step's increment; A, Y, C and V as StageOverlayFrame152D left them.
 StageClearedWaitObjects152D:
     jsr MapOverlayBanks5And6At8021
-    jsr RichterVecC3A7
+    jsr PlayerProgramObjects
     jsr MapOverlayBank7At802C
     jsr StageOverlayWindow+$08D
     jsr StageOverlayFrame152D
@@ -923,7 +924,7 @@ StageClearedWalk152D:
     rts
 StageClearedWalk152D_at0:
     jsr MapOverlayBank7At802C
-    jsr ClearScrollSpeeds
+    jsr StageOverlayWindow+$067
     stz a:ScrollStepYLo+6
     inc z:zField85
     rts
@@ -982,7 +983,7 @@ StageClearedWalkBack152D:
     lda a:StageWalkBackSteps152D,y
     sta a:OBJ_WORK_C
     jsr MapOverlayBanks5And6At8021
-    jsr RunObjects1619
+    jsr PlayerProgramFrame
     lda z:zField8C
     dec a
     and #$01
@@ -1126,7 +1127,7 @@ StageClearedBossWalk152D:
 ; them. Else: N and Z from the step's increment, the rest as the sound hook left them.
 StageBossScrollToDoor152D:
     jsr MapOverlayBanks5And6At8021
-    jsr RichterVecC3A7
+    jsr PlayerProgramObjects
     lda #$01
     sta a:ScrollStepYLo+6
     stz a:ScrollColumnBlocks+6
@@ -1140,7 +1141,7 @@ StageBossScrollToDoor152D:
     rts
 StageBossScrollToDoor152D_at0:
     jsr MapOverlayBank7At802C
-    jsr ClearScrollSpeeds
+    jsr StageOverlayWindow+$067
     stz a:ScrollStepYLo+6
     stz a:ScrollStepYLo
     lda #$3D
@@ -1166,7 +1167,7 @@ StageBossScrollToDoor152D_at0:
 ; from the step's increment; X, Y and V as StageOverlayFrame152D left them.
 StageBossWaitDoor152D:
     jsr MapOverlayBanks5And6At8021
-    jsr RichterVecC3A7
+    jsr PlayerProgramObjects
     jsr StageOverlayFrame152D
     lda a:OBJ_SUBSTATE+58
     cmp #$04
@@ -1201,9 +1202,9 @@ StageBossWalkOut152D:
     lda #$B8
     sta a:OBJ_WORK_B+16
     jsr MapOverlayBanks5And6At8021
-    jsr RunObjects1619
-    jsr RichterVecApplyMove
-    jsr RichterVecC3A7
+    jsr PlayerProgramFrame
+    jsr PlayerOvlMoved
+    jsr PlayerProgramObjects
     jsr MapOverlayBank7At802C
     jsr StageOverlayWindow+$08D
     jsr StageOverlayFrame152D
@@ -1294,7 +1295,7 @@ StageClearedWalkOff152D:
     sta a:OBJ_WORK_C
     sta a:OBJ_WORK_B+16
     jsr MapOverlayBanks5And6At8021
-    jsr RunObjects1619
+    jsr PlayerProgramFrame
     lda z:zField8C
     dec a
     and #$01
@@ -1545,7 +1546,7 @@ StageSubModeOpening152D:
     jsr StageModeEventsStep152D
     jsr StageHudStep152D
     jsr MapOverlayBanks5And6At8021
-    jsr RunObjects1619
+    jsr PlayerProgramFrame
     jsr StageOverlayFrame152D
     jsr MapOverlayBank7At802C
     jsr StageOverlayWindow+$08D
@@ -1827,7 +1828,7 @@ StageOverlayFrame152D:
     tam #$20
     inc a
     tam #$40
-    jsr RunObjects1619
+    jsr StageOverlayWindow+$000
     rts
 
 ; @routine 152D:748 StageLevelStart152D
@@ -1873,7 +1874,7 @@ StageLevelStart152D_at1:
     bcc StageLevelStart152D_at1
     ply
 StageLevelStart152D_at0:
-    jsr FaceThePlayerInSomeStatesC
+    jsr StageOverlayWindow+$DAF
     rts
 
 ; @routine 152D:77B DoorHandler152D

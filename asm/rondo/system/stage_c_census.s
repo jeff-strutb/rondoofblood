@@ -172,7 +172,7 @@ StageSubModeStep3CD:
 ; Entry: nothing. Exit: as $A000 leaves them.
 StageFrameA0003CD:
     jsr MapOverlayBanks5And6At802D
-    jmp RunObjects
+    jmp PlayerProgramFrame
 
 ; @routine 03CD:03E StageFrameA0093CD
 ; @run 6B:803E
@@ -191,7 +191,7 @@ StageFrameA0003CD:
 ; Entry: nothing. Exit: as $A009 leaves them.
 StageFrameA0093CD:
     jsr MapOverlayBanks5And6At802D
-    jmp RichterVecC3A7
+    jmp PlayerProgramObjects
 
 ; @routine 03CD:04C StageFrameA08D3CD
 ; @run 6B:804C
@@ -229,7 +229,7 @@ StageFrameA08D3CD:
 ; Entry: nothing. Exit: as $A067 leaves them.
 StageFrameA0673CD:
     jsr MapOverlayBank7At8044
-    jmp ClearScrollSpeeds
+    jmp StageOverlayWindow+$067
 
 ; @routine 03CD:058 DemoStart3CD
 ; @run 6B:8058
@@ -1563,7 +1563,7 @@ StageBossWalkOut3CD:
     sta a:OBJ_WORK_B+16
     jsr StageFrameA0003CD
     jsr VecPlayerAndCameraFrame
-    jsr RichterVecC3A7
+    jsr PlayerProgramObjects
     jsr StageFrameA08D3CD
     jsr StageOverlayFrame3CD
     lda a:OBJ_X_HI+8
@@ -2347,7 +2347,7 @@ StageOverlayFrame3CD:
     tam #$20
     inc a
     tam #$40
-    jsr RunObjects
+    jsr StageOverlayWindow+$000
     rts
 
 ; @routine 03CE:1B2 StageLevelStart3CD

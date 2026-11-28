@@ -14,10 +14,6 @@
 ; HOW: InitStageBody (stage_init.c) with this copy's return addresses and tables.
 ; WAITS: no.
 ; Entry: X and Y as the block moves push them. Exit: as LoadStageEntry; X and V as the set-up code left them.
-InitStageFirstSetUp = $A8EC ; the census stage programs' first set-up: the routine at $A8EC of the bank
-; MapOverlayBank7 maps (the loaded InitStage's is StageSetUpScroll, at $A94C); nothing loads these programs, so
-; what runs there is what another scene left
-InitStageSecondSetUp = $A94D ; the census stage programs' second set-up, at $A94D of the same bank
 EffectSecondSetUpCensus = $8889 ; not zero when the section's raster effect has a second set-up, by effect;
 ; at $8889 in each stage program of this file (as EffectSecondSetUp)
 InitStage026E:
@@ -41,7 +37,7 @@ InitStage026E_at0:
     pla
     sta z:zField8E
     jsr MapOverlayBank7At80A0
-    jsr InitStageFirstSetUp
+    jsr StageOverlayWindow+$8EC
     ldy z:zRasterEffect
     lda a:EffectSecondSetUpCensus,y
     beq InitStage026E_at1
@@ -52,7 +48,7 @@ InitStage026E_at0:
     bsr LoadStageEntry026E
     pla
     sta z:zField8E
-    jsr InitStageSecondSetUp
+    jsr StageOverlayWindow+$94D
 InitStage026E_at1:
     tai KernelZeros,ScrollXFrac,$0030
     tai KernelZeros,ScrollColumnBlocks,$0088
@@ -457,7 +453,7 @@ InitStage031E_at0:
     pla
     sta z:zField8E
     jsr MapOverlayBank7At80A0
-    jsr InitStageFirstSetUp
+    jsr StageOverlayWindow+$8EC
     ldy z:zRasterEffect
     lda a:EffectSecondSetUpCensus,y
     beq InitStage031E_at1
@@ -468,7 +464,7 @@ InitStage031E_at0:
     bsr LoadStageEntry031E
     pla
     sta z:zField8E
-    jsr InitStageSecondSetUp
+    jsr StageOverlayWindow+$94D
 InitStage031E_at1:
     tai KernelZeros,ScrollXFrac,$0030
     tai KernelZeros,ScrollColumnBlocks,$0088
@@ -863,7 +859,7 @@ InitStage043E_at0:
     pla
     sta z:zField8E
     jsr MapOverlayBank7At80A0
-    jsr InitStageFirstSetUp
+    jsr StageOverlayWindow+$8EC
     ldy z:zRasterEffect
     lda a:EffectSecondSetUpCensus,y
     beq InitStage043E_at1
@@ -874,7 +870,7 @@ InitStage043E_at0:
     bsr LoadStageEntry043E
     pla
     sta z:zField8E
-    jsr InitStageSecondSetUp
+    jsr StageOverlayWindow+$94D
 InitStage043E_at1:
     tai KernelZeros,ScrollXFrac,$0030
     tai KernelZeros,ScrollColumnBlocks,$0088
@@ -1269,7 +1265,7 @@ InitStage064E_at0:
     pla
     sta z:zField8E
     jsr MapOverlayBank7At80A0
-    jsr InitStageFirstSetUp
+    jsr StageOverlayWindow+$8EC
     ldy z:zRasterEffect
     lda a:EffectSecondSetUpCensus,y
     beq InitStage064E_at1
@@ -1280,7 +1276,7 @@ InitStage064E_at0:
     bsr LoadStageEntry064E
     pla
     sta z:zField8E
-    jsr InitStageSecondSetUp
+    jsr StageOverlayWindow+$94D
 InitStage064E_at1:
     tai KernelZeros,ScrollXFrac,$0030
     tai KernelZeros,ScrollColumnBlocks,$0088
@@ -1675,7 +1671,7 @@ InitStage10DE_at0:
     pla
     sta z:zField8E
     jsr MapOverlayBank7At80A0
-    jsr InitStageFirstSetUp
+    jsr StageOverlayWindow+$8EC
     ldy z:zRasterEffect
     lda a:EffectSecondSetUpCensus,y
     beq InitStage10DE_at1
@@ -1686,7 +1682,7 @@ InitStage10DE_at0:
     bsr LoadStageEntry10DE
     pla
     sta z:zField8E
-    jsr InitStageSecondSetUp
+    jsr StageOverlayWindow+$94D
 InitStage10DE_at1:
     tai KernelZeros,ScrollXFrac,$0030
     tai KernelZeros,ScrollColumnBlocks,$0088
@@ -2081,7 +2077,7 @@ InitStage122E_at0:
     pla
     sta z:zField8E
     jsr MapOverlayBank7At80A0
-    jsr InitStageFirstSetUp
+    jsr StageOverlayWindow+$8EC
     ldy z:zRasterEffect
     lda a:EffectSecondSetUpCensus,y
     beq InitStage122E_at1
@@ -2092,7 +2088,7 @@ InitStage122E_at0:
     bsr LoadStageEntry122E
     pla
     sta z:zField8E
-    jsr InitStageSecondSetUp
+    jsr StageOverlayWindow+$94D
 InitStage122E_at1:
     tai KernelZeros,ScrollXFrac,$0030
     tai KernelZeros,ScrollColumnBlocks,$0088
@@ -2487,7 +2483,7 @@ InitStage1A2E_at0:
     pla
     sta z:zField8E
     jsr MapOverlayBank7At80A0
-    jsr InitStageFirstSetUp
+    jsr StageOverlayWindow+$8EC
     ldy z:zRasterEffect
     lda a:EffectSecondSetUpCensus,y
     beq InitStage1A2E_at1
@@ -2498,7 +2494,7 @@ InitStage1A2E_at0:
     bsr LoadStageEntry1A2E
     pla
     sta z:zField8E
-    jsr InitStageSecondSetUp
+    jsr StageOverlayWindow+$94D
 InitStage1A2E_at1:
     tai KernelZeros,ScrollXFrac,$0030
     tai KernelZeros,ScrollColumnBlocks,$0088
@@ -2893,7 +2889,7 @@ InitStage1B8E_at0:
     pla
     sta z:zField8E
     jsr MapOverlayBank7At80A0
-    jsr InitStageFirstSetUp
+    jsr StageOverlayWindow+$8EC
     ldy z:zRasterEffect
     lda a:EffectSecondSetUpCensus,y
     beq InitStage1B8E_at1
@@ -2904,7 +2900,7 @@ InitStage1B8E_at0:
     bsr LoadStageEntry1B8E
     pla
     sta z:zField8E
-    jsr InitStageSecondSetUp
+    jsr StageOverlayWindow+$94D
 InitStage1B8E_at1:
     tai KernelZeros,ScrollXFrac,$0030
     tai KernelZeros,ScrollColumnBlocks,$0088
@@ -3299,7 +3295,7 @@ InitStage1CEE_at0:
     pla
     sta z:zField8E
     jsr MapOverlayBank7At80A0
-    jsr InitStageFirstSetUp
+    jsr StageOverlayWindow+$8EC
     ldy z:zRasterEffect
     lda a:EffectSecondSetUpCensus,y
     beq InitStage1CEE_at1
@@ -3310,7 +3306,7 @@ InitStage1CEE_at0:
     bsr LoadStageEntry1CEE
     pla
     sta z:zField8E
-    jsr InitStageSecondSetUp
+    jsr StageOverlayWindow+$94D
 InitStage1CEE_at1:
     tai KernelZeros,ScrollXFrac,$0030
     tai KernelZeros,ScrollColumnBlocks,$0088

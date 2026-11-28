@@ -1980,7 +1980,6 @@ EffectRestoreColours1531:
 ; WAITS: as the code at $A000.
 ; Entry: X as the scroll step takes it. Exit: as the code at $A000, entered with A the second bank, N and Z from it, C and V from the add.
 ; Nothing the game does loads these programs (codemap.unloaded_programs), so nothing is known to reach it.
-StageObjectsEntry026E = $A000 ; the overlay loaded at $A000, its first entry
 StepScrollAndRunObjects026E:
     jsr StageScrollStep026E
     lda #$08
@@ -1989,7 +1988,7 @@ StepScrollAndRunObjects026E:
     tam #$20
     inc a
     tam #$40
-    jmp StageObjectsEntry026E
+    jmp StageOverlayWindow+$000
 
 ; @routine 026D:18B StagePauseToggle026D
 ; @run 6B:818B
@@ -2051,7 +2050,7 @@ MapOverlayBank7_026D = $80A0 ; MapOverlayBank7's bytes (024D:0B7) in the 026D pr
 ; Nothing the game does loads this program (codemap.unloaded_programs), so nothing is known to reach it.
 StageCameraStep026D:
     jsr MapOverlayBank7_026D
-    jmp CameraStep
+    jmp StageOverlayWindow+$08D
 
 
 ; @routine 026D:0AE StageScrollSpeedsOff026D
@@ -2064,7 +2063,7 @@ StageCameraStep026D:
 ; Nothing the game does loads this program (codemap.unloaded_programs), so nothing is known to reach it.
 StageScrollSpeedsOff026D:
     jsr MapOverlayBank7_026D
-    jmp ClearScrollSpeeds
+    jmp StageOverlayWindow+$067
 
 ; @routine 026D:249 StageChooseClearKind026D
 ; @run 6B:8249
@@ -6361,7 +6360,7 @@ StageBossWalkOut14DD:
     sta a:OBJ_WORK_B+16
     jsr StageFrameA0003CD
     jsr VecPlayerAndCameraFrame
-    jsr RichterVecC3A7
+    jsr PlayerProgramObjects
     jsr StageFrameA08D3CD
     jsr StageOverlayFrame3CD
     lda a:OBJ_X_HI+8
@@ -6589,10 +6588,7 @@ StageFadeTimer026D = $8161 ; the fade timer at this address of this program
 StageScrollStepAt026D = $89EC ; the scroll step this program runs
 StepStageFrameAt026D = $8B23 ; the stage frame this program runs
 SetUpStageObjectsAt026D = $8A15 ; the object set up this program runs
-FrameBankEntryA000 = $A000 ; the player bank's entries
-FrameBankEntryA009 = $A009
-FrameBankEntryA00C = $A00C
-FrameBankEntryA00F = $A00F
+FrameBankEntryA00F = $A00F ; the player bank's entries
 FrameBankEntryA012 = $A012
 FrameBankEntryA015 = $A015
 StageModeSteps026D = $801F ; this program's table of sub-modes
@@ -6615,7 +6611,7 @@ StageModeStep026D:
 ; Nothing the game does loads this program (codemap.unloaded_programs), so nothing is known to reach it.
 StagePlayerFrame026D:
     jsr MapOverlayBanks5And6At026D
-    jmp FrameBankEntryA000
+    jmp PlayerProgramFrame
 
 ; @routine 026D:09A StagePlayerFrameB026D
 ; @run 6B:809A
@@ -6626,7 +6622,7 @@ StagePlayerFrame026D:
 ; Nothing the game does loads this program (codemap.unloaded_programs), so nothing is known to reach it.
 StagePlayerFrameB026D:
     jsr MapOverlayBanks5And6At026D
-    jmp FrameBankEntryA009
+    jmp PlayerProgramObjects
 
 ; @routine 026D:2CE StageSubModeDeath026D
 ; @run 6B:82CE
@@ -6981,13 +6977,12 @@ StageBossScrollToDoor026D_at0:
 ; WAITS: where the routines it calls wait.
 ; Entry: nothing.
 ; Nothing the game does loads this program (codemap.unloaded_programs), so nothing is known to reach it.
-StagePlayerBankEntryA009At026D = $A009 ; the player bank's entry
 StageBossWalkOut026D:
     lda #$B8
     sta a:OBJ_TALLY_WAIT
     jsr StagePlayerFrame026D
     jsr VecPlayerAndCameraFrame
-    jsr StagePlayerBankEntryA009At026D
+    jsr PlayerProgramObjects
     jsr StageCameraStep026D
     jsr StepScrollAndRunObjects026E
     lda a:OBJ_X_LO
@@ -7216,8 +7211,6 @@ StageStart026D:
 ClearedWalkPushes026D = $8414 ; the walk's scroll push by side
 LoadStageEntryAt026D = $8908 ; the stage entry's loader in this program
 StageSetUpAt026D = $88B1
-MapOverlayBanks5And6Alt026D = $80A0
-ClearedWalkBankEntry026D = $A8EC ; the player bank's entry
 StageClearedWalkOn026D:
     lda z:zField8C
     dec a
@@ -7294,8 +7287,8 @@ StageClearedWalkOn026D_at8:
     cmp #$11
     bne StageClearedWalkOn026D_at10
 StageClearedWalkOn026D_at9:
-    jsr MapOverlayBanks5And6Alt026D
-    jsr ClearedWalkBankEntry026D
+    jsr MapOverlayBank7_026D
+    jsr StageOverlayWindow+$8EC
     jsr LoadStageEntryAt026D
 StageClearedWalkOn026D_at10:
     rmb1 z:zField8E

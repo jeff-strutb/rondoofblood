@@ -1679,11 +1679,18 @@ void abi_RichterObjectStopY(void)
 
 /*
  * Richter's objects in bank $6E, from $C076 on: the pieces of his death, the dispatch of slots 1 to
- * 15 by kind (the 23 words at $C3BE), and each kind's handler. These bodies run on the register
+ * 15 by kind (the 23 words at $C3BE), and each kind's handler. The bodies not yet in typed C run on the register
  * file as their assembly does: the registers and flags each instruction leaves are in cpu as it
  * leaves them, and a call to typed C is followed by that callee's exit. Kinds are named by number
  * where the code does not settle what they are.
  */
+
+static void start_animation_exit_shim(StartedAnimation started)
+{
+    animation_exit_shim(started.animation);
+    cpu.a = 1;
+    abi_nz(started.state);
+}
 
 /* A JSR to typed C: the frame around the call. */
 #define JSR(ret, stmt) do { jsr_push(ret); stmt; jsr_pop(); } while (0)
@@ -1719,8 +1726,53 @@ static bool object_wait(uint16_t ret)
 enum {
     SLOT_END = 0x10, DEATH_PIECE_KIND = 1, DEATH_PIECE_TIMER_STEP = 2, DEATH_ROW_COUNT = 0x60,
     DEATH_ROW_TOP = 0x41, DEATH_POINTS = 6, DEATH_X_MIN = 0x10, DEATH_X_MAX = 0xF0, SCRIPT_DEATH_PIECE = 8,
-    PLAYER_STATE_HIT = 9
+    PLAYER_STATE_HIT = 9, DEATH_POINT_GAP = 0x40, DEATH_PIECE_LAST = 0x0F, DEATH_PIECE_ANIMATION = 0x14,
+    DEATH_END_ROW = 0x40, CAMERA_NO_SCROLL = 0x17
 };
+
+/* What the next call into the stage's code is entered with: the add's A, C and V, and X counted down from what
+ * that code left. */
+static uint8_t death_point_exit_shim(Sum high)
+{
+    abi_exit_sum(high);
+    cpu.x--;
+    abi_nz(cpu.x);
+    return cpu.x;
+}
+
+/* The stage's code is entered with A the player's OBJ_WORK_K, N and Z from it. */
+static void death_point_entry_shim(uint8_t value)
+{
+    cpu.a = value;
+    abi_nz(value);
+}
+
+/* RichterDeathSound's registers: its call pushes X and Y. */
+static void death_sound_entry_shim(uint8_t x, uint8_t y)
+{
+    cpu.x = x;
+    cpu.y = y;
+}
+
+/* A state handler outside this C is entered with X the state doubled. */
+static void death_state_entry_shim(uint8_t index)
+{
+    cpu.a = index;
+    cpu.x = index;
+    abi_nz(index);
+}
+
+/* Y twice the slot, which stays unless the animation's start moves it. */
+static void death_speed_index_shim(uint8_t index)
+{
+    cpu.y = index;
+}
+
+/* X the piece's slot, which RichterObjectAnimationWait reads. */
+static void death_piece_slot_shim(uint8_t slot)
+{
+    cpu.x = slot;
+}
 
 /*
  * @routine 01BD:11C RichterDeathPointStep
@@ -1729,20 +1781,22 @@ enum {
  * on and counts X down.
  * HOW: The JSR to $8009 (the C of the routine resident there), a 16-bit add of $0040, DEX.
  * WAITS: no.
- * Entry: X the count, the rest as the stage's code takes them. Exit: A the point's high byte, C and V from
- * its add, X one less, N and Z from it; Y as the stage's code left it.
+ * Entry: X the count, the rest as the stage's code takes them. Exit: the count left (X, N and Z from it),
+ * one below the X the stage's code left; A the point's high byte, C and V from its add (the next call to
+ * the stage's code is entered with them); Y as the stage's code left it.
  */
-void RichterDeathPointStep(void)
+uint8_t RichterDeathPointStep(uint8_t count)
 {
+    unsigned low;
+    Sum high;
+
+    cpu.x = count;
     call_routine(0xC11F, StageVecClearBitRows);
-    op_lda(RD8(ZP->temp08));
-    op_clc();
-    op_adc(0x40);
-    WR8(ZP->temp08, cpu.a);
-    op_cla();
-    op_adc(RD8(ZP->temp09));
-    WR8(ZP->temp09, cpu.a);
-    op_dex();
+    low = (unsigned)RD8(ZP->temp08) + DEATH_POINT_GAP;
+    WR8(ZP->temp08, (uint8_t)low);
+    high = add_bytes(0, RD8(ZP->temp09), low > 0xFF);
+    WR8(ZP->temp09, high.value);
+    return death_point_exit_shim(high);
 }
 
 /*
@@ -1753,20 +1807,25 @@ void RichterDeathPointStep(void)
  * counts down, and at 0 his frame and kind go.
  * HOW: RichterDeathPointStep X times.
  * WAITS: no.
- * Entry: X the count, zTemp08-09 the first point. Exit: counting, N and Z from OBJ_WORK_J, A zTemp0F; ended,
- * A zTemp0F, Z set. X 0; Y as the stage's code left it; C and V from the last point's add.
+ * Entry: the count (X), zTemp08-09 the first point. Exit: X 0; Y as the stage's code left it; no caller
+ * reads more.
  */
-void RichterDeathPointRow(void)
+void RichterDeathPointRow(uint8_t count)
 {
+    uint8_t value, left;
+
+    cpu.x = count;
     do {
-        op_lda(RD8(OBJ->work_k[0]));
-        WR8(ZP->temp0f, cpu.a);
-        JSR(0xC108, RichterDeathPointStep());
-    } while (!(cpu.p & P_Z));
-    op_lda(RD8(ZP->temp0f));
-    WR8(OBJ->work_k[0], cpu.a);
-    WR8(OBJ->work_j[0], f_dec(RD8(OBJ->work_j[0])));
-    if (!(cpu.p & P_Z)) {
+        value = RD8(OBJ->work_k[0]);
+        WR8(ZP->temp0f, value);
+        death_point_entry_shim(value);
+        jsr_push(0xC108);
+        left = RichterDeathPointStep(cpu.x);
+        jsr_pop();
+    } while (left != 0);
+    value = RD8(ZP->temp0f);
+    WR8(OBJ->work_k[0], value);
+    if (DEC8(OBJ->work_j[0]) != 0) {
         return;
     }
     WR8(OBJ->frame[0], 0);
@@ -1784,75 +1843,68 @@ void RichterDeathPointRow(void)
  * HOW: RichterObjectScrollAndMove, RichterObjectFall, RichterAnimationRunning, RichterDeathSound;
  * RichterDeathPointRow.
  * WAITS: no.
- * Entry: X 0. Exit: as its last step leaves the registers.
+ * Entry: the player's slot, 0 (X). Exit: X 0; Y as the callees and the loop leave it (a later sound call
+ * pushes it); no caller reads more.
  */
-void RichterDeathFrame(void)
+uint8_t RichterDeathFrame(uint8_t slot)
 {
     AnimationStep running;
+    uint8_t x, piece;
 
-    op_lda(RD8(OBJ->kind[cpu.x]));
-    if (cpu.p & P_Z) {
-        return;
+    if (RD8(OBJ->kind[slot]) == 0) {
+        return slot;
     }
-    op_lda(RD8(OBJ->state[0]));
-    if (!(cpu.p & P_Z)) {
-        op_lda(RD8(ZP->frame_tick));
-        op_and(0x01);
-        if (cpu.p & P_Z) {
-            JSR(0xC0E8, RichterObjectScrollAndMove());
-            JSR(0xC0EB, abi_exit_sum(RichterObjectFall(cpu.x)));
+    if (RD8(OBJ->state[0]) != 0) {
+        if ((RD8(ZP->frame_tick) & 0x01) == 0) {
+            jsr_push(0xC0E8);
+            axis_move_exit_shim(RichterObjectScrollAndMove(slot));
+            jsr_pop();
+            jsr_push(0xC0EB);
+            (void)RichterObjectFall(slot);
+            jsr_pop();
         }
-        op_lda(RD8(OBJ->work_j[0]));
-        op_cmp(DEATH_ROW_TOP);
-        if (cpu.p & P_C) {
-            WR8(OBJ->work_j[0], f_dec(RD8(OBJ->work_j[0])));
-            return;
+        if (RD8(OBJ->work_j[0]) >= DEATH_ROW_TOP) {
+            DEC8(OBJ->work_j[0]);
+            return slot;
         }
-        op_lda(0x60);
-        WR8(ZP->temp09, cpu.a);
-        op_lda(0x80);
-        WR8(ZP->temp08, cpu.a);
-        op_ldx(DEATH_POINTS);
-        RichterDeathPointRow();
-        return;
+        WR8(ZP->temp09, 0x60);
+        WR8(ZP->temp08, 0x80);
+        RichterDeathPointRow(DEATH_POINTS);
+        return 0;
     }
-    JSR(0xC09E, RichterObjectScrollAndMove());
-    op_lda(RD8(OBJ->x_lo[0]));
-    op_cmp(DEATH_X_MIN);
-    if (!(cpu.p & P_C)) {
-        op_lda(DEATH_X_MIN);
-        WR8(OBJ->x_lo[0], cpu.a);
-    } else {
-        op_cmp(DEATH_X_MAX);
-        if (cpu.p & P_C) {
-            op_lda(DEATH_X_MAX);
-            WR8(OBJ->x_lo[0], cpu.a);
-        }
+    jsr_push(0xC09E);
+    axis_move_exit_shim(RichterObjectScrollAndMove(slot));
+    jsr_pop();
+    x = RD8(OBJ->x_lo[0]);
+    if (x < DEATH_X_MIN) {
+        WR8(OBJ->x_lo[0], DEATH_X_MIN);
+    } else if (x >= DEATH_X_MAX) {
+        WR8(OBJ->x_lo[0], DEATH_X_MAX);
     }
-    JSR(0xC0B8, abi_exit_sum(RichterObjectFall(cpu.x)));
+    jsr_push(0xC0B8);
+    (void)RichterObjectFall(slot);
+    jsr_pop();
     jsr_push(0xC0BB);
     running = RichterAnimationRunning();
     jsr_pop();
     animation_exit_shim(running);
-    if (!(cpu.p & P_Z)) {
-        return;
+    if (running.nz != 0) {
+        return slot;
     }
-    op_ldy(1);
+    piece = 1;
     do {
-        op_lda(DEATH_PIECE_KIND);
-        WR8(OBJ->kind[cpu.y], cpu.a);
-        op_tya();
-        cpu.a = f_asl(cpu.a);
-        cpu.a = f_asl(cpu.a);
-        WR8(OBJ->anim_timer[cpu.y], cpu.a);
-        op_iny();
-        op_cpy(SLOT_END);
-    } while (!(cpu.p & P_Z));
-    op_lda(DEATH_ROW_COUNT);
-    WR8(OBJ->work_j[0], cpu.a);
+        WR8(OBJ->kind[piece], DEATH_PIECE_KIND);
+        WR8(OBJ->anim_timer[piece], (uint8_t)(piece << 2));
+        piece++;
+    } while (piece != SLOT_END);
+    WR8(OBJ->work_j[0], DEATH_ROW_COUNT);
     WR8(OBJ->work_k[0], 0);
-    JSR(0xC0DB, death_exit_shim(RichterDeathSound(cpu.x, cpu.y)));
-    WR8(OBJ->state[0], f_inc(RD8(OBJ->state[0])));
+    death_sound_entry_shim(slot, piece);
+    jsr_push(0xC0DB);
+    death_exit_shim(RichterDeathSound(slot, piece));
+    jsr_pop();
+    INC8(OBJ->state[0]);
+    return slot;
 }
 
 /*
@@ -1861,38 +1913,35 @@ void RichterDeathFrame(void)
  * WHAT IT DOES: One of the death's pieces, slots 1 to 15: its state's handler, if the slot holds an object.
  * HOW: zRichterObject keeps the slot; the four words at $C13D by OBJ_STATE.
  * WAITS: no.
- * Entry: X the slot. Exit: empty, A 0, Z set; else as the handler.
+ * Entry: the slot (X). Exit: X the slot, as the handler leaves it from zRichterObject (the caller counts
+ * on from it); Y as the handler leaves it.
  */
-void RichterDeathPieceFrame(void)
+uint8_t RichterDeathPieceFrame(uint8_t slot)
 {
     uint16_t entry, handler;
+    uint8_t index, low;
 
-    op_lda(RD8(OBJ->kind[cpu.x]));
-    if (cpu.p & P_Z) {
-        return;
+    if (RD8(OBJ->kind[slot]) == 0) {
+        return slot;
     }
-    WR8(ZP->richter_object, cpu.x);
-    op_lda(RD8(OBJ->state[cpu.x]));
-    cpu.a = f_asl(cpu.a);
-    op_tax();
-    entry = (uint16_t)(RichterDeathPieceStates + cpu.x);
-    handler = (uint16_t)(rd8(entry) | (rd8((uint16_t)(entry + 1)) << 8));
+    WR8(ZP->richter_object, slot);
+    index = (uint8_t)(RD8(OBJ->state[slot]) << 1);
+    entry = (uint16_t)(RichterDeathPieceStates + index);
+    low = rd8(entry);
+    handler = (uint16_t)(low | (rd8((uint16_t)(entry + 1)) << 8));
     switch (handler) {
     case 0xC145:
-        RichterDeathPieceStart();
-        break;
+        return RichterDeathPieceStart();
     case 0xC187:
-        RichterDeathPieceFly();
-        break;
+        return RichterDeathPieceFly();
     case 0xC190:
-        RichterDeathPieceFall();
-        break;
+        return RichterDeathPieceFall();
     case 0xC1A5:
-        RichterDeathPieceEnd();
-        break;
+        return RichterDeathPieceEnd();
     default:
+        death_state_entry_shim(index);
         run_routine(handler);
-        break;
+        return cpu.x;
     }
 }
 
@@ -1903,22 +1952,27 @@ void RichterDeathPieceFrame(void)
  * each of slots 1 to 15 as a piece.
  * HOW: RichterDeathFrame for slot 0; ScrollStep cleared; RichterDeathPieceFrame for X 1 to $0F.
  * WAITS: no.
- * Entry: nothing. Exit: X $10, N clear, Z and C set; A and Y as the last piece left them.
+ * Entry: nothing. Exit: X $10; Y as the last piece left it; no caller reads more.
  */
-void RichterDeathObjects(void)
+uint8_t RichterDeathObjects(void)
 {
-    op_clx();
-    JSR(0xC07A, RichterDeathFrame());
+    uint8_t slot;
+
+    jsr_push(0xC07A);
+    slot = RichterDeathFrame(0);
+    jsr_pop();
     WR8(SCROLLE->step_x_hi[0], 0);
     WR8(SCROLLE->step_x_lo[0], 0);
     WR8(SCROLLE->step_y_lo[0], 0);
     WR8(SCROLLE->step_y_hi[0], 0);
-    op_inx();
+    slot++;
     do {
-        JSR(0xC08A, RichterDeathPieceFrame());
-        op_inx();
-        op_cpx(SLOT_END);
-    } while (!(cpu.p & P_Z));
+        jsr_push(0xC08A);
+        slot = RichterDeathPieceFrame(slot);
+        jsr_pop();
+        slot++;
+    } while (slot != SLOT_END);
+    return slot;
 }
 
 /*
@@ -1929,35 +1983,38 @@ void RichterDeathObjects(void)
  * HOW: The slot's bytes at $C218 and $C228 as RichterObjectAtPlayer's offsets; Y speed $FF and the byte at
  * $C1E8; X speed the word at $C1F8; RichterObjectMarkOn; a jump to RichterObjectStartAnimation.
  * WAITS: no.
- * Entry: zRichterObject the slot. Exit: counting, N and Z from the timer; else as
- * RichterObjectStartAnimation.
+ * Entry: zRichterObject the slot. Exit: X the slot; Y as the animation's start leaves it once it starts;
+ * no caller reads more.
  */
-void RichterDeathPieceStart(void)
+uint8_t RichterDeathPieceStart(void)
 {
-    op_ldx(RD8(ZP->richter_object));
-    WR8(OBJ->anim_timer[cpu.x], f_dec(RD8(OBJ->anim_timer[cpu.x])));
-    if (!(cpu.p & P_Z)) {
-        return;
+    uint8_t slot = RD8(ZP->richter_object);
+    uint8_t value, index;
+
+    if (DEC8(OBJ->anim_timer[slot]) != 0) {
+        return slot;
     }
-    op_lda(rd8((uint16_t)(RichterDeathPieceOffsetsX + cpu.x)));
-    WR8(ZP->temp04, cpu.a);
-    op_lda(rd8((uint16_t)(RichterDeathPieceOffsetsY + cpu.x)));
-    WR8(ZP->temp06, cpu.a);
-    JSR(0xC15A, abi_exit_sum(RichterObjectAtPlayer(cpu.x)));
-    op_lda(rd8((uint16_t)(RichterDeathPieceSpeedsY + cpu.x)));
-    WR8(OBJ->vy_lo[cpu.x], cpu.a);
-    op_lda(0xFF);
-    WR8(OBJ->vy_hi[cpu.x], cpu.a);
-    op_txa();
-    cpu.a = f_asl(cpu.a);
-    op_tay();
-    op_lda(rd8((uint16_t)(RichterDeathPieceSpeedsX + cpu.y)));
-    WR8(OBJ->vx_lo[cpu.x], cpu.a);
-    op_lda(rd8((uint16_t)(RichterDeathPieceSpeedsX + 1 + cpu.y)));
-    WR8(OBJ->vx_hi[cpu.x], cpu.a);
-    JSR(0xC177, op_lda(RichterObjectMarkOn(cpu.x)));
-    op_lda(0x14);
-    RichterObjectStartAnimation();
+    value = rd8((uint16_t)(RichterDeathPieceOffsetsX + slot));
+    WR8(ZP->temp04, value);
+    value = rd8((uint16_t)(RichterDeathPieceOffsetsY + slot));
+    WR8(ZP->temp06, value);
+    jsr_push(0xC15A);
+    (void)RichterObjectAtPlayer(slot);
+    jsr_pop();
+    value = rd8((uint16_t)(RichterDeathPieceSpeedsY + slot));
+    WR8(OBJ->vy_lo[slot], value);
+    WR8(OBJ->vy_hi[slot], 0xFF);
+    index = (uint8_t)(slot << 1);
+    value = rd8((uint16_t)(RichterDeathPieceSpeedsX + index));
+    WR8(OBJ->vx_lo[slot], value);
+    value = rd8((uint16_t)(RichterDeathPieceSpeedsX + 1 + index));
+    WR8(OBJ->vx_hi[slot], value);
+    jsr_push(0xC177);
+    (void)RichterObjectMarkOn(slot);
+    jsr_pop();
+    death_speed_index_shim(index);
+    start_animation_exit_shim(RichterObjectStartAnimation(slot, DEATH_PIECE_ANIMATION));
+    return slot;
 }
 
 /*
@@ -1966,15 +2023,20 @@ void RichterDeathPieceStart(void)
  * WHAT IT DOES: A death piece moves with the scroll and falls slowly; then X against $0F.
  * HOW: RichterObjectScrollAndMove, RichterObjectFallSlow, CPX.
  * WAITS: no.
- * Entry: zRichterObject the slot. Exit: X the slot, N, Z and C from comparing it with $0F; A and V as the
- * fall left them.
+ * Entry: zRichterObject the slot. Exit: the slot (X); Z set (with N and C of the compare) for the last
+ * piece, which its callers branch on.
  */
-void RichterDeathPieceMove(void)
+uint8_t RichterDeathPieceMove(void)
 {
-    op_ldx(RD8(ZP->richter_object));
-    JSR(0xC181, RichterObjectScrollAndMove());
-    JSR(0xC184, abi_exit_sum(RichterObjectFallSlow(cpu.x)));
-    op_cpx(0x0F);
+    uint8_t slot = RD8(ZP->richter_object);
+
+    jsr_push(0xC181);
+    axis_move_exit_shim(RichterObjectScrollAndMove(slot));
+    jsr_pop();
+    jsr_push(0xC184);
+    (void)RichterObjectFallSlow(slot);
+    jsr_pop();
+    return slot;
 }
 
 /*
@@ -1983,16 +2045,22 @@ void RichterDeathPieceMove(void)
  * WHAT IT DOES: A death piece's state 1: moves until its animation ends, then the next state.
  * HOW: RichterDeathPieceMove, RichterObjectAnimationWait, a jump to RichterObjectNextState.
  * WAITS: no.
- * Entry: zRichterObject the slot. Exit: waiting, as RichterObjectAnimationWait; else as
- * RichterObjectNextState.
+ * Entry: zRichterObject the slot. Exit: X the slot; no caller reads more. Where the animation still runs,
+ * RichterObjectAnimationWait drops this routine's return address.
  */
-void RichterDeathPieceFly(void)
+uint8_t RichterDeathPieceFly(void)
 {
-    JSR(0xC18A, RichterDeathPieceMove());
+    uint8_t slot;
+
+    jsr_push(0xC18A);
+    slot = RichterDeathPieceMove();
+    jsr_pop();
+    death_piece_slot_shim(slot);
     if (object_wait(0xC18D)) {
-        return;
+        return slot;
     }
-    abi_nz(RichterObjectNextState(cpu.x));
+    (void)RichterObjectNextState(slot);
+    return slot;
 }
 
 /*
@@ -2002,23 +2070,22 @@ void RichterDeathPieceFly(void)
  * 0, starts the end's row ($40, OBJ_WORK_K 0) and goes on.
  * HOW: RichterDeathPieceMove; its RTS where it is not the last ($C186); RichterObjectNextState.
  * WAITS: no.
- * Entry: zRichterObject the slot. Exit: as RichterDeathPieceMove, or N and Z from OBJ_WORK_J, or as
- * RichterObjectNextState.
+ * Entry: zRichterObject the slot. Exit: X the slot; no caller reads more.
  */
-void RichterDeathPieceFall(void)
+uint8_t RichterDeathPieceFall(void)
 {
-    JSR(0xC193, RichterDeathPieceMove());
-    if (!(cpu.p & P_Z)) {
-        return;
+    uint8_t slot;
+
+    jsr_push(0xC193);
+    slot = RichterDeathPieceMove();
+    jsr_pop();
+    if (slot != DEATH_PIECE_LAST || RD8(OBJ->work_j[0]) != 0) {
+        return slot;
     }
-    op_lda(RD8(OBJ->work_j[0]));
-    if (!(cpu.p & P_Z)) {
-        return;
-    }
-    op_lda(0x40);
-    WR8(OBJ->work_j[0], cpu.a);
+    WR8(OBJ->work_j[0], DEATH_END_ROW);
     WR8(OBJ->work_k[0], 0);
-    abi_nz(RichterObjectNextState(cpu.x));
+    (void)RichterObjectNextState(slot);
+    return slot;
 }
 
 /*
@@ -2028,34 +2095,35 @@ void RichterDeathPieceFall(void)
  * and when the player's OBJ_WORK_J runs out clears slots 1 to 15 and sets zField89 to 1.
  * HOW: RichterDeathPieceMove; RichterDeathPointRow; ClearObject (through its kernel vector).
  * WAITS: no.
- * Entry: zRichterObject the slot. Exit: as its last step; ended, A 1, X the slot, N and Z from it.
+ * Entry: zRichterObject the slot. Exit: X the slot; Y as the stage's code left it on the last piece; no
+ * caller reads more.
  */
-void RichterDeathPieceEnd(void)
+uint8_t RichterDeathPieceEnd(void)
 {
-    JSR(0xC1A8, RichterDeathPieceMove());
-    if (!(cpu.p & P_Z)) {
-        return;
+    uint8_t slot, other;
+
+    jsr_push(0xC1A8);
+    slot = RichterDeathPieceMove();
+    jsr_pop();
+    if (slot != DEATH_PIECE_LAST) {
+        return slot;
     }
-    op_lda(0x6C);
-    WR8(ZP->temp09, cpu.a);
-    op_lda(0x00);
-    WR8(ZP->temp08, cpu.a);
-    op_ldx(DEATH_POINTS);
-    JSR(0xC1B7, RichterDeathPointRow());
-    op_ldx(RD8(ZP->richter_object));
-    op_lda(RD8(OBJ->work_j[0]));
-    if (!(cpu.p & P_Z)) {
-        return;
+    WR8(ZP->temp09, 0x6C);
+    WR8(ZP->temp08, 0x00);
+    jsr_push(0xC1B7);
+    RichterDeathPointRow(DEATH_POINTS);
+    jsr_pop();
+    slot = RD8(ZP->richter_object);
+    if (RD8(OBJ->work_j[0]) != 0) {
+        return slot;
     }
-    op_ldx(1);
-    do {
-        JSR(0xC1C3, ClearObject(cpu.x));
-        op_inx();
-        op_cpx(SLOT_END);
-    } while (!(cpu.p & P_Z));
-    op_lda(1);
-    WR8(ZP->field89, cpu.a);
-    op_ldx(RD8(ZP->richter_object));
+    for (other = 1; other != SLOT_END; other++) {
+        jsr_push(0xC1C3);
+        ClearObject(other);
+        jsr_pop();
+    }
+    WR8(ZP->field89, 1);
+    return RD8(ZP->richter_object);
 }
 
 enum { COMPANION_FIRST = 1, COMPANION_END = 3, SPRITE_SET_COMPANION = 3, COMPANION_DROP = 0x10,
@@ -2261,7 +2329,7 @@ void RichterCompanionKind4(void)
     op_ldx(RD8(ZP->richter_object));
     op_lda(RD8(OBJ->state[cpu.x]));
     if (!(cpu.p & P_Z)) {
-        JSR(0xC369, RichterObjectScrollAndMove());
+        JSR(0xC369, axis_move_exit_shim(RichterObjectScrollAndMove(cpu.x)));
         jsr_push(0xC36C);
         running = RichterObjectAnimationRunning(cpu.x);
         jsr_pop();
@@ -2521,7 +2589,7 @@ void RichterWhipFrame(void)
         JSR(0xC41E, abi_exit_loaded_object(RichterObjectAtPlayerPlace(cpu.x)));
         op_ldy(RD8(OBJ->state[0]));
         op_lda(rd8((uint16_t)(RichterWhipAnimations + cpu.y)));
-        RichterObjectStartAnimation();
+        start_animation_exit_shim(RichterObjectStartAnimation(cpu.x, cpu.a));
         return;
     }
     JSR(0xC42A, op_lda(RichterObjectMarkOff(cpu.x)));
@@ -2586,7 +2654,7 @@ void RichterKind22Frame(void)
     AnimationStep running;
 
     op_ldx(RD8(ZP->richter_object));
-    JSR(0xC573, RichterObjectScrollAndMove());
+    JSR(0xC573, axis_move_exit_shim(RichterObjectScrollAndMove(cpu.x)));
     jsr_push(0xC576);
     running = RichterObjectAnimationRunning(cpu.x);
     jsr_pop();
@@ -2602,14 +2670,20 @@ void RichterKind22Frame(void)
  * WHAT IT DOES: Starts an object's animation, sprite set 1, and its next state.
  * HOW: RichterObjectSetAnimation; runs on into RichterObjectNextState.
  * WAITS: no.
- * Entry: A the animation, X object. Exit: as RichterObjectNextState.
+ * Entry: the object and the animation (X, A). Exit: X kept; Y, C and V as RichterObjectSetAnimation left
+ * them, A 1, N and Z from the new state.
  */
-void RichterObjectStartAnimation(void)
+StartedAnimation RichterObjectStartAnimation(uint8_t slot, uint8_t animation)
 {
-    JSR(0xC5C0, animation_exit_shim(RichterObjectSetAnimation(cpu.x, cpu.a)));
-    op_lda(1);
-    WR8(OBJ->sprite_set[cpu.x], cpu.a);
-    abi_nz(RichterObjectNextState(cpu.x));
+    StartedAnimation started;
+
+    jsr_push(0xC5C0);
+    started.animation = RichterObjectSetAnimation(slot, animation);
+    jsr_pop();
+    animation_exit_shim(started.animation);
+    WR8(OBJ->sprite_set[slot], 1);
+    started.state = RichterObjectNextState(slot);
+    return started;
 }
 
 /*
@@ -2758,7 +2832,7 @@ void RichterKind2Fly(void)
             }
         }
     }
-    JSR(0xC635, RichterObjectScrollAndMove());
+    JSR(0xC635, axis_move_exit_shim(RichterObjectScrollAndMove(cpu.x)));
     op_lda(0x44);
     RichterObjectFallCapped();
 }
@@ -2808,7 +2882,7 @@ void RichterKind2Frame(void)
     WR8(OBJ->work_n[cpu.x], cpu.a);
     WR8(OBJ->hitbox_on[cpu.x], f_inc(RD8(OBJ->hitbox_on[cpu.x])));
     op_lda(7);
-    RichterObjectStartAnimation();
+    start_animation_exit_shim(RichterObjectStartAnimation(cpu.x, cpu.a));
 }
 
 /*
@@ -2905,7 +2979,7 @@ void RichterKind3Move(void)
     JSR(0xC6ED, RichterKind3Trail());
     JSR(0xC6F0, animation_exit_shim(RichterObjectAnimationTick(cpu.x)));
     JSR(0xC6F3, hitbox_on_exit(RichterObjectHitboxOn(cpu.x)));
-    JSR(0xC6F6, RichterObjectScrollAndMove());
+    JSR(0xC6F6, axis_move_exit_shim(RichterObjectScrollAndMove(cpu.x)));
     op_lda(RD8(OBJ->facing_left[cpu.x]));
     op_tay();
     op_lda(RD8(OBJ->vx_hi[cpu.x]));
@@ -3073,7 +3147,7 @@ void RichterKind3Rise(void)
         return;
     }
     JSR(0xC6A1, animation_exit_shim(RichterObjectAnimationTick(cpu.x)));
-    JSR(0xC6A4, RichterObjectScrollAndMove());
+    JSR(0xC6A4, axis_move_exit_shim(RichterObjectScrollAndMove(cpu.x)));
     op_lda(RD8(OBJ->y_lo[0]));
     op_clc();
     op_adc(0xEF);
@@ -3124,7 +3198,7 @@ void RichterKind3Start(void)
     op_lda(9);
     WR8(OBJ->work_n[cpu.x], cpu.a);
     op_lda(9);
-    RichterObjectStartAnimation();
+    start_animation_exit_shim(RichterObjectStartAnimation(cpu.x, cpu.a));
 }
 
 /*
@@ -3170,10 +3244,10 @@ void RichterKind9Frame(void)
         op_lda(3);
         JSR(0xC84A, velocity_y_from_table());
         op_lda(0x0C);
-        RichterObjectStartAnimation();
+        start_animation_exit_shim(RichterObjectStartAnimation(cpu.x, cpu.a));
         return;
     }
-    JSR(0xC852, RichterObjectScrollAndMove());
+    JSR(0xC852, axis_move_exit_shim(RichterObjectScrollAndMove(cpu.x)));
     if (object_wait(0xC855)) {
         return;
     }
@@ -3209,7 +3283,7 @@ void RichterKind5Throw(void)
     JSR(0xC8D1, negate_if_facing_left());
     op_lda(6);
     WR8(OBJ->work_n[cpu.x], cpu.a);
-    JSR(0xC8D9, RichterObjectStartAnimation());
+    JSR(0xC8D9, start_animation_exit_shim(RichterObjectStartAnimation(cpu.x, cpu.a)));
     op_lda(FRAME_KIND5);
     WR8(OBJ->frame[cpu.x], cpu.a);
 }
@@ -3349,7 +3423,7 @@ void RichterKind5Fly(void)
             return;
         }
     }
-    JSR(0xC8FC, RichterObjectScrollAndMove());
+    JSR(0xC8FC, axis_move_exit_shim(RichterObjectScrollAndMove(cpu.x)));
     JSR(0xC8FF, hitbox_on_exit(RichterObjectHitboxOn(cpu.x)));
     WR8(OBJ->work_p[cpu.x], 0);
 }
@@ -3365,7 +3439,7 @@ void RichterKind5Fly(void)
 void RichterKind5Stuck(void)
 {
     op_ldx(RD8(ZP->richter_object));
-    JSR(0xC957, RichterObjectScrollAndMove());
+    JSR(0xC957, axis_move_exit_shim(RichterObjectScrollAndMove(cpu.x)));
     WR8(OBJ->hurt_timer[cpu.x], f_dec(RD8(OBJ->hurt_timer[cpu.x])));
     if (!(cpu.p & P_Z)) {
         return;
@@ -3386,7 +3460,7 @@ void RichterObjectFall38(void)
 {
     op_ldx(RD8(ZP->richter_object));
     JSR(0xC965, abi_ended(clear_object_exit_shim(ClearObjectIfOffRange(cpu.x))));
-    JSR(0xC968, RichterObjectScrollAndMove());
+    JSR(0xC968, axis_move_exit_shim(RichterObjectScrollAndMove(cpu.x)));
     op_lda(RD8(OBJ->vy_lo[cpu.x]));
     op_clc();
     op_adc(FALL_PULL_38);
@@ -3851,7 +3925,7 @@ void RichterObjectProbeBelow(void)
 void RichterObjectHitAndMove(void)
 {
     JSR(0xCC2B, hitbox_on_exit(RichterObjectHitboxOn(cpu.x)));
-    JSR(0xCC2E, RichterObjectScrollAndMove());
+    JSR(0xCC2E, axis_move_exit_shim(RichterObjectScrollAndMove(cpu.x)));
 }
 
 /* $CC33 on: kind 4 lands: sound 5, set on the floor by the read's row, stopped, frame $56 for 3 frames. */
@@ -4279,12 +4353,14 @@ void RichterKind10Frame(void)
  * WHAT IT DOES: Moves an object by its velocity, Y then X.
  * HOW: ApplyVelocityY, then a tail jump to ApplyVelocityX (through their kernel vectors).
  * WAITS: no.
- * Entry: X object. Exit: as ApplyVelocityX.
+ * Entry: the object (X). Exit: X and Y kept; A, N, Z, C and V as ApplyVelocityX leaves them.
  */
-void RichterObjectApplyVelocity(void)
+AxisMove RichterObjectApplyVelocity(uint8_t slot)
 {
-    JSR(0xCE76, axis_move_exit_shim(ApplyVelocityY(cpu.x)));
-    axis_move_exit_shim(ApplyVelocityX(cpu.x));
+    jsr_push(0xCE76);
+    (void)ApplyVelocityY(slot);
+    jsr_pop();
+    return ApplyVelocityX(slot);
 }
 
 /*
@@ -4294,38 +4370,39 @@ void RichterObjectApplyVelocity(void)
  * HOW: ScrollSpeedX and ScrollSpeedY negated and added with their signs (zTemp10 the high byte);
  * RichterObjectAddXLow and RichterObjectAddXHigh; runs on into RichterObjectApplyVelocity.
  * WAITS: no.
- * Entry: X object. Exit: as RichterObjectApplyVelocity.
+ * Entry: the object (X). Exit: as RichterObjectApplyVelocity.
  */
-void RichterObjectScrollAndMove(void)
+AxisMove RichterObjectScrollAndMove(uint8_t slot)
 {
-    op_lda(RD8(SCROLLLIM->camera_mode));
-    op_cmp(0x17);
-    if (!(cpu.p & P_Z)) {
+    uint8_t step, value;
+    unsigned sum;
+    Sum low;
+
+    if (RD8(SCROLLLIM->camera_mode) != CAMERA_NO_SCROLL) {
         WR8(ZP->temp10, 0);
-        op_lda(rd8(ScrollSpeedX));
-        op_eor(0xFF);
-        cpu.a = f_inc(cpu.a);
-        if (cpu.p & P_N) {
-            WR8(ZP->temp10, f_dec(RD8(ZP->temp10)));
+        step = (uint8_t)-rd8(ScrollSpeedX);
+        if (step & 0x80) {
+            DEC8(ZP->temp10);
         }
-        JSR(0xCE53, abi_exit_sum(RichterObjectAddXLow(cpu.x, cpu.a)));
-        op_lda(RD8(ZP->temp10));
-        JSR(0xCE58, abi_exit_sum(RichterObjectAddXHigh(cpu.x, cpu.a, (cpu.p & P_C) != 0)));
+        jsr_push(0xCE53);
+        low = RichterObjectAddXLow(slot, step);
+        jsr_pop();
+        value = RD8(ZP->temp10);
+        jsr_push(0xCE58);
+        (void)RichterObjectAddXHigh(slot, value, low.carry);
+        jsr_pop();
         WR8(ZP->temp10, 0);
-        op_lda(rd8(ScrollSpeedY));
-        op_eor(0xFF);
-        cpu.a = f_inc(cpu.a);
-        if (cpu.p & P_N) {
-            WR8(ZP->temp10, f_dec(RD8(ZP->temp10)));
+        step = (uint8_t)-rd8(ScrollSpeedY);
+        if (step & 0x80) {
+            DEC8(ZP->temp10);
         }
-        op_clc();
-        op_adc(RD8(OBJ->y_lo[cpu.x]));
-        WR8(OBJ->y_lo[cpu.x], cpu.a);
-        op_lda(RD8(ZP->temp10));
-        op_adc(RD8(OBJ->y_hi[cpu.x]));
-        WR8(OBJ->y_hi[cpu.x], cpu.a);
+        sum = (unsigned)step + RD8(OBJ->y_lo[slot]);
+        WR8(OBJ->y_lo[slot], (uint8_t)sum);
+        value = RD8(ZP->temp10);
+        value = (uint8_t)(value + RD8(OBJ->y_hi[slot]) + (sum >> 8));
+        WR8(OBJ->y_hi[slot], value);
     }
-    RichterObjectApplyVelocity();
+    return RichterObjectApplyVelocity(slot);
 }
 
 /*
@@ -4390,7 +4467,7 @@ void RichterKind11Start(void)
     op_lda(KIND11_WOBBLE_FRAMES);
     WR8(OBJ->work_i[cpu.x], cpu.a);
     op_lda(8);
-    JSR(0xCF46, RichterObjectStartAnimation());
+    JSR(0xCF46, start_animation_exit_shim(RichterObjectStartAnimation(cpu.x, cpu.a)));
     op_lda(RD8(OBJ->kind[cpu.x]));
     op_cmp(KIND_ELEVEN_B);
     if (!(cpu.p & P_Z)) {
@@ -4415,7 +4492,7 @@ void RichterKind11Move(void)
 {
     JSR(0xCFE9, animation_exit_shim(RichterObjectAnimationTick(cpu.x)));
     JSR(0xCFEC, hitbox_on_exit(RichterObjectHitboxOn(cpu.x)));
-    JSR(0xCFEF, RichterObjectScrollAndMove());
+    JSR(0xCFEF, axis_move_exit_shim(RichterObjectScrollAndMove(cpu.x)));
     op_lda(RD8(OBJ->work_f[cpu.x]));
     WR8(ZP->temp00, cpu.a);
     op_lda(RD8(OBJ->work_g[cpu.x]));
@@ -4570,7 +4647,7 @@ void RichterKind6CircleStep(void)
     if (cpu.p & P_Z) {
         return;
     }
-    JSR(0xD040, RichterObjectApplyVelocity());
+    JSR(0xD040, axis_move_exit_shim(RichterObjectApplyVelocity(cpu.x)));
     op_lda(RD8(ZP->wave_counter));
     op_lda(RD8(OBJ->work_d[cpu.x]));
     op_clc();
@@ -4663,7 +4740,7 @@ void RichterKind8Fly(void)
     op_lda(RD8(OBJ->work_i[cpu.x]));
     if (!(cpu.p & P_Z)) {
         WR8(OBJ->work_i[cpu.x], f_dec(RD8(OBJ->work_i[cpu.x])));
-        RichterObjectScrollAndMove();
+        axis_move_exit_shim(RichterObjectScrollAndMove(cpu.x));
         return;
     }
     op_cpx(KIND8_LEAD);
@@ -4743,7 +4820,7 @@ void RichterKind8Fly(void)
     WR8(OBJ->vy_lo[cpu.x], cpu.a);
     op_lda(rd8((uint16_t)(RichterKind8Path + 3 + cpu.y)));
     WR8(OBJ->vy_hi[cpu.x], cpu.a);
-    JSR(0xD1DD, RichterObjectScrollAndMove());
+    JSR(0xD1DD, axis_move_exit_shim(RichterObjectScrollAndMove(cpu.x)));
 }
 
 /*
@@ -4807,7 +4884,7 @@ void RichterKind8Frame(void)
     WR8(OBJ->work_j[cpu.x], cpu.a);
     JSR(0xD114, op_lda(RichterObjectMarkOn(cpu.x)));
     op_lda(ANIM_KIND8_TAIL);
-    JSR(0xD119, RichterObjectStartAnimation());
+    JSR(0xD119, start_animation_exit_shim(RichterObjectStartAnimation(cpu.x, cpu.a)));
     JSR(0xD11C, hitbox_on_exit(RichterObjectHitboxOn(cpu.x)));
     op_cpx(KIND8_LEAD);
     if (!(cpu.p & P_Z)) {
@@ -5295,7 +5372,7 @@ void RichterKind15Frame(void)
     op_lda(rd8((uint16_t)(RichterKind15Frames + cpu.y)));
     WR8(OBJ->frame[cpu.x], cpu.a);
     JSR(0xD4ED, op_lda(RichterObjectMarkOn(cpu.x)));
-    JSR(0xD4F0, RichterObjectScrollAndMove());
+    JSR(0xD4F0, axis_move_exit_shim(RichterObjectScrollAndMove(cpu.x)));
     op_lda(RD8(OBJ->hit_by_slot[cpu.x]));
     if (!(cpu.p & P_Z)) {
         JSR(0xD4F8, RichterKind15Shot());
@@ -5403,7 +5480,7 @@ void RichterKind16Start(void)
     WR8(OBJ->sprite_attr[cpu.x], cpu.a);
     JSR(0xD60A, RichterKind6CircleStart());
     op_lda(ANIM_KIND6);
-    RichterObjectStartAnimation();
+    start_animation_exit_shim(RichterObjectStartAnimation(cpu.x, cpu.a));
 }
 
 /*
@@ -5495,7 +5572,7 @@ void RichterKind16Fly(void)
         JSR(0xD66B, RichterObjectNegateVelocityY());
     }
     WR8(OBJ->anim_timer[cpu.x], f_dec(RD8(OBJ->anim_timer[cpu.x])));
-    RichterObjectApplyVelocity();
+    axis_move_exit_shim(RichterObjectApplyVelocity(cpu.x));
 }
 
 /*
@@ -5669,7 +5746,7 @@ void RichterKind18Start(void)
     op_pla();
     JSR(0xD73C, scale_exit_shim(SetVelocityFromAngle(cpu.a, cpu.x)));
     op_lda(ANIM_KIND18);
-    RichterObjectStartAnimation();
+    start_animation_exit_shim(RichterObjectStartAnimation(cpu.x, cpu.a));
 }
 
 /*
@@ -5688,7 +5765,7 @@ void RichterKind18Fly(void)
     uint8_t next;
 
     op_ldx(RD8(ZP->richter_object));
-    JSR(0xD746, RichterObjectApplyVelocity());
+    JSR(0xD746, axis_move_exit_shim(RichterObjectApplyVelocity(cpu.x)));
     op_lda(RD8(OBJ->x_lo[cpu.x]));
     op_cmp(0x7C);
     if (!(cpu.p & P_C)) {
@@ -5782,7 +5859,7 @@ void RichterKind18Rise(void)
         RichterKind18End();
         return;
     }
-    JSR(0xD7C2, RichterObjectApplyVelocity());
+    JSR(0xD7C2, axis_move_exit_shim(RichterObjectApplyVelocity(cpu.x)));
     JSR(0xD7C5, RichterKind18Pair());
     op_lda(RD8(OBJ->anim_timer[cpu.x]));
     op_cmp(KIND18_FALL_AT);
@@ -5852,7 +5929,7 @@ void RichterKind18Points(void)
     do {
         op_lda(RD8(ZP->temp10));
         WR8(ZP->temp0f, cpu.a);
-        JSR(0xD82C, RichterDeathPointStep());
+        JSR(0xD82C, RichterDeathPointStep(cpu.x));
     } while (!(cpu.p & P_Z));
     op_lda(RD8(ZP->temp0f));
     op_ldx(RD8(ZP->richter_object));
@@ -6011,7 +6088,7 @@ void RichterKind19Fly(void)
             WR8(OBJ->work_m[cpu.x], f_inc(RD8(OBJ->work_m[cpu.x])));
         }
     }
-    JSR(0xD8F5, RichterObjectScrollAndMove());
+    JSR(0xD8F5, axis_move_exit_shim(RichterObjectScrollAndMove(cpu.x)));
     op_lda(RD8(OBJ->facing_left[cpu.x]));
     cpu.a = f_asl(cpu.a);
     op_tay();
@@ -6236,16 +6313,21 @@ void abi_RichterObjectSlotLast(void)
 }
 
 /* The wrappers: each body runs on the register file. */
-void abi_RichterDeathPointStep(void) { RichterDeathPointStep(); }
-void abi_RichterDeathPointRow(void) { RichterDeathPointRow(); }
-void abi_RichterDeathFrame(void) { RichterDeathFrame(); }
-void abi_RichterDeathPieceFrame(void) { RichterDeathPieceFrame(); }
-void abi_RichterDeathObjects(void) { RichterDeathObjects(); }
-void abi_RichterDeathPieceStart(void) { RichterDeathPieceStart(); }
-void abi_RichterDeathPieceMove(void) { RichterDeathPieceMove(); }
-void abi_RichterDeathPieceFly(void) { RichterDeathPieceFly(); }
-void abi_RichterDeathPieceFall(void) { RichterDeathPieceFall(); }
-void abi_RichterDeathPieceEnd(void) { RichterDeathPieceEnd(); }
+void abi_RichterDeathPointStep(void) { (void)RichterDeathPointStep(cpu.x); }
+void abi_RichterDeathPointRow(void) { RichterDeathPointRow(cpu.x); }
+void abi_RichterDeathFrame(void) { cpu.x = RichterDeathFrame(cpu.x); }
+void abi_RichterDeathPieceFrame(void) { cpu.x = RichterDeathPieceFrame(cpu.x); }
+void abi_RichterDeathObjects(void) { cpu.x = RichterDeathObjects(); }
+void abi_RichterDeathPieceStart(void) { cpu.x = RichterDeathPieceStart(); }
+void abi_RichterDeathPieceMove(void)
+{
+    cpu.x = RichterDeathPieceMove();
+    abi_nz((uint8_t)(cpu.x - DEATH_PIECE_LAST));
+    abi_flag(P_C, cpu.x >= DEATH_PIECE_LAST);
+}
+void abi_RichterDeathPieceFly(void) { cpu.x = RichterDeathPieceFly(); }
+void abi_RichterDeathPieceFall(void) { cpu.x = RichterDeathPieceFall(); }
+void abi_RichterDeathPieceEnd(void) { cpu.x = RichterDeathPieceEnd(); }
 void abi_RichterCompanionKind1(void) { RichterCompanionKind1(); }
 void abi_RichterCompanionKind3(void) { RichterCompanionKind3(); }
 void abi_RichterCompanionAtPlayer(void) { RichterCompanionAtPlayer(); }
@@ -6259,7 +6341,10 @@ void abi_RichterWhipSpark(void) { RichterWhipSpark(); }
 void abi_RichterWhipStrike(void) { RichterWhipStrike(); }
 void abi_RichterWhipFrame(void) { RichterWhipFrame(); }
 void abi_RichterKind22Frame(void) { RichterKind22Frame(); }
-void abi_RichterObjectStartAnimation(void) { RichterObjectStartAnimation(); }
+void abi_RichterObjectStartAnimation(void)
+{
+    start_animation_exit_shim(RichterObjectStartAnimation(cpu.x, cpu.a));
+}
 void abi_RichterObjectFallCapped(void) { RichterObjectFallCapped(); }
 void abi_RichterKind2Fly(void) { RichterKind2Fly(); }
 void abi_RichterKind2Frame(void) { RichterKind2Frame(); }
@@ -6304,8 +6389,8 @@ void abi_RichterKind4Burn(void) { RichterKind4Burn(); }
 void abi_RichterKind4Drop(void) { RichterKind4Drop(); }
 void abi_RichterKind4Frame(void) { RichterKind4Frame(); }
 void abi_RichterKind10Frame(void) { RichterKind10Frame(); }
-void abi_RichterObjectApplyVelocity(void) { RichterObjectApplyVelocity(); }
-void abi_RichterObjectScrollAndMove(void) { RichterObjectScrollAndMove(); }
+void abi_RichterObjectApplyVelocity(void) { axis_move_exit_shim(RichterObjectApplyVelocity(cpu.x)); }
+void abi_RichterObjectScrollAndMove(void) { axis_move_exit_shim(RichterObjectScrollAndMove(cpu.x)); }
 void abi_RichterAngleToObject(void) { RichterAngleToObject(); }
 void abi_RichterKind11Start(void) { RichterKind11Start(); }
 void abi_RichterKind11Move(void) { RichterKind11Move(); }

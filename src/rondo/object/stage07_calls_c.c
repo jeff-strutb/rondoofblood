@@ -5,7 +5,6 @@
 #include "machine.h"
 #include "ram.h"
 #include "access.h"
-#include "ops6280.h"
 #include "routines.h"
 #include "common_objects.h"
 #include "enemy_objects.h"
@@ -3407,7 +3406,7 @@ void abi_TurnUpTimed0BFE(void)
  * the hit box of that slot's frame $86, $8A or $8B, or no box for any other frame (Stage 07's overlay).
  * HOW: CopyObjectPlaceBack; three compares pick a four-byte row.
  * WAITS: no.
- * Entry: X the object. Exit: A, X, Y and the flags as its last instruction or call left them.
+ * Entry: X the object. Exit: X kept; no caller reads more.
  */
 enum {
     FollowPrevBoxByFrame0BFFBoxes = 0xD077,   /* X offset, Y offset, half width, half height per row */
@@ -3415,57 +3414,33 @@ enum {
 
 void FollowPrevBoxByFrame0BFF(uint8_t slot)
 {
-    op_lda(RD8(OBJ->state[slot]));
-    if (flag_z()) {
-        {
-            uint8_t nz;
-            bool carry;
-            uint8_t last;
+    uint8_t frame, box;
 
-            last = LoadObjectRecord(slot, &nz, &carry);
-            load_record_exit_shim(last, nz, carry);
-        }
+    if (RD8(OBJ->state[slot]) == 0) {
+        uint8_t nz;
+        bool carry;
+
+        (void)LoadObjectRecord(slot, &nz, &carry);
         return;
     }
-    op_txa();
-    op_tay();
-    op_dey();
-    jsr_push(0xD039);
-    copy_place_exit_shim(CopyObjectPlaceBack(cpu.y, slot));
-    jsr_pop();
-    op_lda(rd8((uint16_t)(COL(OBJ->facing_left) - 1 + slot)));
-    WR8(OBJ->facing_left[slot], cpu.a);
-    op_lda(rd8((uint16_t)(COL(OBJ->frame) - 1 + slot)));
-    op_cmp(0x86);
-    if (!flag_z()) {
-        op_cmp(0x8A);
-        if (flag_z()) {
-            goto at_D058;
-        }
-        op_cmp(0x8B);
-        if (flag_z()) {
-            goto at_D05C;
-        }
+    JSR(0xD039, (void)CopyObjectPlaceBack((uint8_t)(slot - 1), slot));
+    WR8(OBJ->facing_left[slot], rd8((uint16_t)(COL(OBJ->facing_left) - 1 + slot)));
+    frame = rd8((uint16_t)(COL(OBJ->frame) - 1 + slot));
+    if (frame == 0x86) {
+        box = 0;
+    } else if (frame == 0x8A) {
+        box = 4;
+    } else if (frame == 0x8B) {
+        box = 8;
+    } else {
         WR8(OBJ->hitbox_half_w[slot], 0);
         WR8(OBJ->hitbox_half_h[slot], 0);
         return;
     }
-    op_cly();
-    goto at_D05E;
-at_D058:
-    op_ldy(0x04);
-    goto at_D05E;
-at_D05C:
-    op_ldy(0x08);
-at_D05E:
-    op_lda(rd8((uint16_t)(FollowPrevBoxByFrame0BFFBoxes + cpu.y)));
-    WR8(OBJ->hitbox_dx[slot], cpu.a);
-    op_lda(rd8((uint16_t)(FollowPrevBoxByFrame0BFFBoxes + 1 + cpu.y)));
-    WR8(OBJ->hitbox_dy[slot], cpu.a);
-    op_lda(rd8((uint16_t)(FollowPrevBoxByFrame0BFFBoxes + 2 + cpu.y)));
-    WR8(OBJ->hitbox_half_w[slot], cpu.a);
-    op_lda(rd8((uint16_t)(FollowPrevBoxByFrame0BFFBoxes + 3 + cpu.y)));
-    WR8(OBJ->hitbox_half_h[slot], cpu.a);
+    WR8(OBJ->hitbox_dx[slot], rd8((uint16_t)(FollowPrevBoxByFrame0BFFBoxes + box)));
+    WR8(OBJ->hitbox_dy[slot], rd8((uint16_t)(FollowPrevBoxByFrame0BFFBoxes + 1 + box)));
+    WR8(OBJ->hitbox_half_w[slot], rd8((uint16_t)(FollowPrevBoxByFrame0BFFBoxes + 2 + box)));
+    WR8(OBJ->hitbox_half_h[slot], rd8((uint16_t)(FollowPrevBoxByFrame0BFFBoxes + 3 + box)));
 }
 
 void abi_FollowPrevBoxByFrame0BFF(void)
@@ -3479,35 +3454,17 @@ void abi_FollowPrevBoxByFrame0BFF(void)
  * WHAT IT DOES: Loads the object's record and draws item 9 of tile script group 0 (Stage 07's overlay).
  * HOW: LoadObjectRecord, then DrawTileScript.
  * WAITS: no.
- * Entry: X the object. Exit: A, X, Y and the flags as its last instruction or call left them.
+ * Entry: X the object. Exit: X kept; no caller reads more.
  */
-void LoadRecordDrawTiles09_0BFF(void)
+void LoadRecordDrawTiles09_0BFF(uint8_t slot)
 {
-    {
-        uint8_t nz;
-        bool carry;
-        uint8_t last;
-
-        jsr_push(0xD0B1);
-        last = LoadObjectRecord(cpu.x, &nz, &carry);
-        load_record_exit_shim(last, nz, carry);
-        jsr_pop();
-    }
-    op_lda(0x09);
-    op_cly();
-    {
-        uint8_t item;
-        uint8_t group;
-
-        item = cpu.a;
-        group = cpu.y;
-        abi_exit_tile_run(DrawTileScript(item, group), (uint8_t)((uint8_t)(item << 1) + 1));
-    }
+    load_record(slot, 0xD0B1);
+    (void)DrawTileScript(0x09, 0);
 }
 
 void abi_LoadRecordDrawTiles09_0BFF(void)
 {
-    LoadRecordDrawTiles09_0BFF();
+    LoadRecordDrawTiles09_0BFF(cpu.x);
 }
 
 /*
@@ -3518,95 +3475,45 @@ void abi_LoadRecordDrawTiles09_0BFF(void)
  * left 8), records its event and removes itself (Stage 07's overlay).
  * HOW: DrawTileScript; ApplyVelocityY and ApplyVelocity around StartDebrisBurst; RecordObjectEvent, ClearObject.
  * WAITS: no.
- * Entry: X the object. Exit: A, X, Y and the flags as its last instruction or call left them.
+ * Entry: X the object. Exit: X kept; no caller reads more.
  */
-void BreakWallOnHit0BFF(void)
+/* A burst of debris after one move by the speeds given. */
+static void burst_after_move(uint8_t slot, uint8_t vx, uint16_t move_ret, uint16_t burst_ret, uint8_t y)
 {
-    op_lda(RD8(OBJ->x_hi[cpu.x]));
-    if (!flag_z()) {
-        op_lda(0x09);
-        op_cly();
-        {
-            uint8_t item;
-            uint8_t group;
+    WR8(OBJ->vx_hi[slot], vx);
+    WR8(OBJ->vy_hi[slot], 0x10);
+    JSR(move_ret, (void)ApplyVelocity(slot));
+    JSR(burst_ret, (void)StartDebrisBurst(slot, 1, y));
+}
 
-            item = cpu.a;
-            group = cpu.y;
-            abi_exit_tile_run(DrawTileScript(item, group), (uint8_t)((uint8_t)(item << 1) + 1));
-        }
+void BreakWallOnHit0BFF(uint8_t slot)
+{
+    uint8_t y, stored, event, byte;
+    TileRun run;
+
+    if (RD8(OBJ->x_hi[slot]) != 0) {
+        (void)DrawTileScript(0x09, 0);
         return;
     }
-    op_lda(RD8(OBJ->hit_taken[cpu.x]));
-    op_cmp(0x05);
-    if (flag_z()) {
-        op_lda(0x0A);
-        op_cly();
-        {
-            uint8_t item;
-            uint8_t group;
-
-            jsr_push(0xD0CF);
-            item = cpu.a;
-            group = cpu.y;
-            abi_exit_tile_run(DrawTileScript(item, group), (uint8_t)((uint8_t)(item << 1) + 1));
-            jsr_pop();
-        }
-        op_lda(0x19);
-        {
-            uint8_t command;
-
-            jsr_push(0xD0D4);
-            command = cpu.a;
-            sound_command_exit_shim(command, SoundCommand(command, cpu.x, cpu.y));
-            jsr_pop();
-        }
-        op_lda(0xF0);
-        WR8(OBJ->vy_hi[cpu.x], cpu.a);
-        jsr_push(0xD0DC);
-        axis_move_exit_shim(ApplyVelocityY(cpu.x));
-        jsr_pop();
-        op_lda(0x01);
-        call_routine(0xD0E1, 0xA90B);
-        op_lda(0x04);
-        WR8(OBJ->vx_hi[cpu.x], cpu.a);
-        op_lda(0x10);
-        WR8(OBJ->vy_hi[cpu.x], cpu.a);
-        jsr_push(0xD0EE);
-        axis_move_exit_shim(ApplyVelocity(cpu.x));
-        jsr_pop();
-        op_lda(0x01);
-        call_routine(0xD0F3, 0xA90B);
-        op_lda(0xF8);
-        WR8(OBJ->vx_hi[cpu.x], cpu.a);
-        op_lda(0x10);
-        WR8(OBJ->vy_hi[cpu.x], cpu.a);
-        jsr_push(0xD100);
-        axis_move_exit_shim(ApplyVelocity(cpu.x));
-        jsr_pop();
-        op_lda(0x01);
-        call_routine(0xD105, 0xA90B);
-        {
-            uint8_t stored;
-            uint8_t event;
-            uint8_t byte;
-
-            jsr_push(0xD108);
-            if (!RecordObjectEvent(cpu.x, &stored, &event, &byte)) {
-                cpu.a = 0;
-                abi_nz(0);
-            } else {
-                record_event_exit_shim(event, stored, byte);
-            }
-            jsr_pop();
-        }
-        ClearObject(cpu.x);
+    if (RD8(OBJ->hit_taken[slot]) != 0x05) {
         return;
     }
+    JSR(0xD0CF, run = DrawTileScript(0x0A, 0));
+    abi_exit_tile_run(run, (uint8_t)((0x0A << 1) + 1));
+    y = cpu.y;                                            /* the Y the tile script leaves, kept by what follows */
+    JSR(0xD0D4, (void)SoundCommand(0x19, slot, y));
+    WR8(OBJ->vy_hi[slot], 0xF0);
+    JSR(0xD0DC, (void)ApplyVelocityY(slot));
+    JSR(0xD0E1, (void)StartDebrisBurst(slot, 1, y));
+    burst_after_move(slot, 0x04, 0xD0EE, 0xD0F3, y);
+    burst_after_move(slot, 0xF8, 0xD100, 0xD105, y);
+    JSR(0xD108, (void)RecordObjectEvent(slot, &stored, &event, &byte));
+    ClearObject(slot);
 }
 
 void abi_BreakWallOnHit0BFF(void)
 {
-    BreakWallOnHit0BFF();
+    BreakWallOnHit0BFF(cpu.x);
 }
 
 /*
@@ -3618,8 +3525,7 @@ void abi_BreakWallOnHit0BFF(void)
  * overlay).
  * HOW: A three-value OBJ_WORK_D; compares of OBJ_HIT_TAKEN; DrawTileScript.
  * WAITS: no.
- * Entry: X the object; D as the caller left it. Exit: A, X, Y and the flags as its last instruction or call left
- * them.
+ * Entry: X the object; D as the caller left it. Exit: X kept; no caller reads more.
  */
 enum {
     TileSwapOnHit0BFFFrames = 0xD175,   /* the frame shown while hit for each OBJ_START_ARG */
@@ -3627,82 +3533,36 @@ enum {
 
 void TileSwapOnHit0BFF(uint8_t slot)
 {
-    op_lda(RD8(OBJ->state[slot]));
-    if (flag_z()) {
-        {
-            uint8_t nz;
-            bool carry;
-            uint8_t last;
+    uint8_t hit, arg, item;
 
-            jsr_push(0xD11D);
-            last = LoadObjectRecord(slot, &nz, &carry);
-            load_record_exit_shim(last, nz, carry);
-            jsr_pop();
-        }
-        op_lda(0x04);
-        WR8(OBJ->hitbox_dy[0x00], cpu.a);
-        op_ldy(RD8(OBJ->start_arg[slot]));
-        op_lda(RD8(OBJ->hitbox_on[slot]));
-        op_ora(0x80);
-        WR8(OBJ->hitbox_on[slot], cpu.a);
+    if (RD8(OBJ->state[slot]) == 0) {
+        load_record(slot, 0xD11D);
+        WR8(OBJ->hitbox_dy[0], 0x04);
+        (void)RD8(OBJ->start_arg[slot]);
+        WR8(OBJ->hitbox_on[slot], (uint8_t)(RD8(OBJ->hitbox_on[slot]) | 0x80));
         return;
     }
-    op_lda(RD8(OBJ->work_d[slot]));
-    op_cmp(0x02);
-    if (flag_z()) {
-        RMW8(OBJ->work_d[slot], v, f_dec(v));
-        op_lda(RD8(OBJ->start_arg[slot]));
-        op_clc();
-        op_adc(0x26);
-        op_cly();
-        {
-            uint8_t item;
-            uint8_t group;
-
-            jsr_push(0xD142);
-            item = cpu.a;
-            group = cpu.y;
-            abi_exit_tile_run(DrawTileScript(item, group), (uint8_t)((uint8_t)(item << 1) + 1));
-            jsr_pop();
-        }
+    if (RD8(OBJ->work_d[slot]) == 0x02) {
+        DEC8(OBJ->work_d[slot]);
+        item = (uint8_t)(RD8(OBJ->start_arg[slot]) + 0x26);
+        JSR(0xD142, (void)DrawTileScript(item, 0));
     }
-    op_lda(RD8(OBJ->hit_taken[slot]));
-    if (!flag_z()) {
-        op_cmp(0x03);
-        if (!flag_c()) {
-            op_lda(RD8(OBJ->work_d[slot]));
-            if (!flag_z()) {
-                goto at_D174;
-            }
-            op_lda(0x02);
-            WR8(OBJ->work_d[slot], cpu.a);
-            op_ldy(RD8(OBJ->start_arg[slot]));
-            op_lda(rd8((uint16_t)(TileSwapOnHit0BFFFrames + cpu.y)));
-            WR8(OBJ->frame[slot], cpu.a);
-            return;
+    hit = RD8(OBJ->hit_taken[slot]);
+    if (hit != 0 && hit < 0x03) {
+        if (RD8(OBJ->work_d[slot]) == 0) {
+            WR8(OBJ->work_d[slot], 0x02);
+            arg = RD8(OBJ->start_arg[slot]);
+            WR8(OBJ->frame[slot], rd8((uint16_t)(TileSwapOnHit0BFFFrames + arg)));
         }
+        return;
     }
-    op_lda(RD8(OBJ->work_d[slot]));
-    if (!flag_z()) {
-        WR8(OBJ->work_d[slot], 0);
-        op_lda(RD8(OBJ->start_arg[slot]));
-        op_clc();
-        op_adc(0x1A);
-        op_cly();
-        {
-            uint8_t item;
-            uint8_t group;
-
-            jsr_push(0xD171);
-            item = cpu.a;
-            group = cpu.y;
-            abi_exit_tile_run(DrawTileScript(item, group), (uint8_t)((uint8_t)(item << 1) + 1));
-            jsr_pop();
-        }
-        WR8(OBJ->frame[slot], 0);
+    if (RD8(OBJ->work_d[slot]) == 0) {
+        return;
     }
-at_D174:
-    ;
+    WR8(OBJ->work_d[slot], 0);
+    item = (uint8_t)(RD8(OBJ->start_arg[slot]) + 0x1A);
+    JSR(0xD171, (void)DrawTileScript(item, 0));
+    WR8(OBJ->frame[slot], 0);
 }
 
 void abi_TileSwapOnHit0BFF(void)
@@ -3717,38 +3577,28 @@ void abi_TileSwapOnHit0BFF(void)
  * is set and the scroll is at screen 3 or more or its X low byte is $C8 or more (Stage 07's overlay).
  * HOW: Compares of the scroll; a store to slot 0.
  * WAITS: no.
- * Entry: X the object. Exit: A, X, Y and the flags as its last instruction or call left them.
+ * Entry: X the object. Exit: X kept; no caller reads more.
  */
 void FlipPlayerByScroll0BFF(uint8_t slot)
 {
-    op_lda(RD8(OBJ->state[slot]));
-    if (flag_z()) {
-        {
-            uint8_t nz;
-            bool carry;
-            uint8_t last;
+    uint8_t flip;
 
-            last = LoadObjectRecord(slot, &nz, &carry);
-            load_record_exit_shim(last, nz, carry);
-        }
+    if (RD8(OBJ->state[slot]) == 0) {
+        uint8_t nz;
+        bool carry;
+
+        (void)LoadObjectRecord(slot, &nz, &carry);
         return;
     }
-    op_ldy(0x80);
-    op_lda(RD8(OBJ->start_arg[slot]));
-    if (!flag_z()) {
-        op_lda(RD8(SCROLLE->x_hi_screen[0x00]));
-        op_cmp(0x03);
-        if (!flag_c()) {
-            op_lda(RD8(SCROLL->x_lo[0x00]));
-            op_cmp(0xC8);
-            if (!flag_c()) {
-                goto at_D19F;
-            }
+    flip = 0x80;
+    if (RD8(OBJ->start_arg[slot]) != 0) {
+        if (RD8(SCROLLE->x_hi_screen[0]) >= 0x03) {
+            flip = 0;
+        } else if (RD8(SCROLL->x_lo[0]) >= 0xC8) {
+            flip = 0;
         }
-        op_cly();
     }
-at_D19F:
-    WR8(OBJ->sprite_flip[0x00], cpu.y);
+    WR8(OBJ->sprite_flip[0], flip);
 }
 
 void abi_FlipPlayerByScroll0BFF(void)
@@ -3765,84 +3615,40 @@ void abi_FlipPlayerByScroll0BFF(void)
  * states sink with the player ($D22F) (Stage 07's overlay).
  * HOW: Arms by the state; StepObjectFrames; ClearObjectInY; the falls into $D220.
  * WAITS: no.
- * Entry: X the object. Exit: A, X, Y and the flags as its last instruction or call left them.
+ * Entry: X the object. Exit: X kept; no caller reads more.
  */
 void GrabAndSinkPlayer0BFF(uint8_t slot)
 {
-    op_lda(RD8(OBJ->state[slot]));
-    if (flag_z()) {
-        {
-            uint8_t nz;
-            bool carry;
-            uint8_t last;
+    uint8_t state, hit, pit, exit_y = 0;
 
-            jsr_push(0xD1DC);
-            last = LoadObjectRecord(slot, &nz, &carry);
-            load_record_exit_shim(last, nz, carry);
-            jsr_pop();
-        }
-        op_lda(RD8(OBJ->start_arg[slot]));
-        op_and(0x01);
-        WR8(OBJ->facing_left[slot], cpu.a);
+    state = RD8(OBJ->state[slot]);
+    if (state == 0) {
+        load_record(slot, 0xD1DC);
+        WR8(OBJ->facing_left[slot], (uint8_t)(RD8(OBJ->start_arg[slot]) & 0x01));
         return;
     }
-    op_pha();
-    op_lda(0xD2);
-    WR8(ZP->temp11, cpu.a);
-    op_lda(0x5D);
-    WR8(ZP->temp10, cpu.a);
-    {
-        uint8_t y;
-        FrameStep step;
-
-        jsr_push(0xD1F1);
-        y = cpu.y;
-        step = StepObjectFrames(slot, &y);
-        step_frames_exit_shim(step, y);
-        jsr_pop();
-    }
-    op_pla();
-    cpu.a = f_dec(cpu.a);
-    if (flag_z()) {
-        op_lda(RD8(OBJ->hit_taken[slot]));
-        if (flag_z()) {
-            JustReturn0BFF_22E();
+    push8(state);
+    WR8(ZP->temp11, 0xD2);                                /* the frame list at $D25D, high byte first */
+    WR8(ZP->temp10, 0x5D);
+    JSR(0xD1F1, (void)StepObjectFrames(slot, &exit_y));
+    state = pull8();
+    if (state == 1) {
+        hit = RD8(OBJ->hit_taken[slot]);
+        if (hit == 0 || hit >= 0x03) {
             return;
         }
-        op_cmp(0x03);
-        if (flag_c()) {
-            JustReturn0BFF_22E();
-            return;
-        }
-        op_lda(0xAE);
-        {
-            uint8_t command;
-
-            jsr_push(0xD203);
-            command = cpu.a;
-            sound_command_exit_shim(command, SoundCommand(command, slot, cpu.y));
-            jsr_pop();
-        }
-        RMW8(OBJ->state[slot], v, f_inc(v));
-        return;
+        JSR(0xD203, (void)SoundCommand(0xAE, slot, exit_y));
+        INC8(OBJ->state[slot]);
+    } else if (state == 2) {
+        pit = RD8(OBJ->start_arg[slot]);
+        JSR(0xD210, ClearObjectInY(pit));
+        WR8(OBJ->hitbox_on[0], 0);
+        WR8(OBJ->vy_hi[slot], 0x01);
+        WR8(OBJ->vy_hi[pit], 0x01);
+        StartKindA0AtPlayer0BFF(slot, 0x80, pit);         /* runs on into it */
+    } else {
+        SinkWithPlayer0BFF(slot);
     }
-    cpu.a = f_dec(cpu.a);
-    if (!flag_z()) {
-        SinkWithPlayer0BFF();
-        return;
-    }
-    op_ldy(RD8(OBJ->start_arg[slot]));
-    jsr_push(0xD210);
-    ClearObjectInY(cpu.y);
-    jsr_pop();
-    WR8(OBJ->hitbox_on[0x00], 0);
-    op_lda(0x01);
-    WR8(OBJ->vy_hi[slot], cpu.a);
-    WR8(OBJ->vy_hi[cpu.y], cpu.a);
-    op_lda(0x80);
-    WR8(OBJ->vy_lo[slot], cpu.a);
-    /* falls into $D220 */
-    StartKindA0AtPlayer0BFF();
 }
 
 void abi_GrabAndSinkPlayer0BFF(void)
@@ -3857,27 +3663,21 @@ void abi_GrabAndSinkPlayer0BFF(void)
  * object's state on (Stage 07's overlay).
  * HOW: A store, StartObjectAtPlace with X 0, INC.
  * WAITS: no.
- * Entry: X the object; Y the slot; A the Y speed low byte. Exit: A, X, Y and the flags as its last instruction or
- * call left them.
+ * Entry: X the object; Y the slot; A the Y speed low byte. Exit: X kept; no caller reads more.
  */
-void StartKindA0AtPlayer0BFF(void)
+void StartKindA0AtPlayer0BFF(uint8_t slot, uint8_t vy_lo, uint8_t pit)
 {
-    WR8(OBJ->vy_lo[cpu.y], cpu.a);
-    op_phx();
-    op_clx();
-    op_lda(0xA0);
-    jsr_push(0xD22A);
-    copy_place_exit_shim(StartObjectAtPlace(cpu.a, cpu.x, cpu.y));
-    jsr_pop();
-    op_plx();
-    RMW8(OBJ->state[cpu.x], v, f_inc(v));
-    /* falls into $D22E */
-    JustReturn0BFF_22E();
+    WR8(OBJ->vy_lo[slot], vy_lo);
+    WR8(OBJ->vy_lo[pit], vy_lo);
+    push8(slot);
+    JSR(0xD22A, (void)StartObjectAtPlace(0xA0, 0, pit));
+    slot = pull8();
+    INC8(OBJ->state[slot]);
 }
 
 void abi_StartKindA0AtPlayer0BFF(void)
 {
-    StartKindA0AtPlayer0BFF();
+    StartKindA0AtPlayer0BFF(cpu.x, cpu.a, cpu.y);
 }
 
 /*
@@ -3886,7 +3686,7 @@ void abi_StartKindA0AtPlayer0BFF(void)
  * WHAT IT DOES: Returns at once (Stage 07's overlay).
  * HOW: RTS.
  * WAITS: no.
- * Entry: nothing.. Exit: A, X, Y and the flags as its last instruction or call left them.
+ * Entry: nothing.. Exit: nothing changed.
  */
 void JustReturn0BFF_22E(void)
 {
@@ -3905,38 +3705,30 @@ void abi_JustReturn0BFF_22E(void)
  * the object's place (Stage 07's overlay).
  * HOW: ApplyVelocityY on both slots; copies from slot 0; CopyObjectPlace to slot 0.
  * WAITS: no.
- * Entry: X the object. Exit: A, X, Y and the flags as its last instruction or call left them.
+ * Entry: X the object. Exit: X kept; no caller reads more.
  */
-void SinkWithPlayer0BFF(void)
+void SinkWithPlayer0BFF(uint8_t slot)
 {
-    jsr_push(0xD232);
-    axis_move_exit_shim(ApplyVelocityY(cpu.x));
-    jsr_pop();
-    op_ldy(RD8(OBJ->start_arg[cpu.x]));
-    op_sxy();
-    jsr_push(0xD239);
-    axis_move_exit_shim(ApplyVelocityY(cpu.x));
-    jsr_pop();
-    op_sxy();
-    op_lda(0x10);
-    WR8(OBJ->work_e[0x00], cpu.a);
-    WR8(OBJ->work_f[0x00], 0);
-    op_lda(RD8(OBJ->frame[0x00]));
-    if (!flag_z()) {
-        WR8(OBJ->frame[cpu.y], cpu.a);
-        op_lda(RD8(OBJ->sprite_set[0x00]));
-        WR8(OBJ->sprite_set[cpu.y], cpu.a);
+    uint8_t pit, frame;
+
+    JSR(0xD232, (void)ApplyVelocityY(slot));
+    pit = RD8(OBJ->start_arg[slot]);
+    JSR(0xD239, (void)ApplyVelocityY(pit));
+    WR8(OBJ->work_e[0], 0x10);
+    WR8(OBJ->work_f[0], 0);
+    frame = RD8(OBJ->frame[0]);
+    if (frame != 0) {
+        WR8(OBJ->frame[pit], frame);
+        WR8(OBJ->sprite_set[pit], RD8(OBJ->sprite_set[0]));
     }
-    op_lda(RD8(OBJ->facing_left[0x00]));
-    WR8(OBJ->facing_left[cpu.y], cpu.a);
-    WR8(OBJ->frame[0x00], 0);
-    op_cly();
-    copy_place_exit_shim(CopyObjectPlace(cpu.x, cpu.y));
+    WR8(OBJ->facing_left[pit], RD8(OBJ->facing_left[0]));
+    WR8(OBJ->frame[0], 0);
+    (void)CopyObjectPlace(slot, 0);
 }
 
 void abi_SinkWithPlayer0BFF(void)
 {
-    SinkWithPlayer0BFF();
+    SinkWithPlayer0BFF(cpu.x);
 }
 
 /*
@@ -3946,34 +3738,22 @@ void abi_SinkWithPlayer0BFF(void)
  * overlay).
  * HOW: A test of the state; LoadObjectRecord or StepObjectFrames.
  * WAITS: no.
- * Entry: X the object. Exit: A, X, Y and the flags as its last instruction or call left them.
+ * Entry: X the object. Exit: X kept; no caller reads more.
  */
 void LoadOrPlayList0BFF(uint8_t slot)
 {
-    op_lda(RD8(OBJ->state[slot]));
-    if (flag_z()) {
-        {
-            uint8_t nz;
-            bool carry;
-            uint8_t last;
+    uint8_t exit_y = 0;
 
-            last = LoadObjectRecord(slot, &nz, &carry);
-            load_record_exit_shim(last, nz, carry);
-        }
+    if (RD8(OBJ->state[slot]) == 0) {
+        uint8_t nz;
+        bool carry;
+
+        (void)LoadObjectRecord(slot, &nz, &carry);
         return;
     }
-    op_lda(0xD2);
-    WR8(ZP->temp11, cpu.a);
-    op_lda(0x79);
-    WR8(ZP->temp10, cpu.a);
-    {
-        uint8_t y;
-        FrameStep step;
-
-        y = cpu.y;
-        step = StepObjectFrames(slot, &y);
-        step_frames_exit_shim(step, y);
-    }
+    WR8(ZP->temp11, 0xD2);                                /* the frame list at $D279, high byte first */
+    WR8(ZP->temp10, 0x79);
+    (void)StepObjectFrames(slot, &exit_y);
 }
 
 void abi_LoadOrPlayList0BFF(void)
@@ -3989,14 +3769,14 @@ void abi_LoadOrPlayList0BFF(void)
  * WAITS: no.
  * Entry: nothing.. Exit: C clear; A, X, Y and the other flags kept.
  */
-void ClearCarry0BFF(void)
+bool ClearCarry0BFF(void)
 {
-    op_clc();
+    return false;
 }
 
 void abi_ClearCarry0BFF(void)
 {
-    ClearCarry0BFF();
+    abi_flag(P_C, ClearCarry0BFF());
 }
 
 /*
@@ -4008,26 +3788,31 @@ void abi_ClearCarry0BFF(void)
  * WAITS: no.
  * Entry: X the object. Exit: C set when the player stands on it.
  */
-void StandOnUnlessSide2_0BFF(void)
+bool StandOnUnlessSide2_0BFF(uint8_t slot, SideResult *sides, ContactArm *contact)
 {
-    jsr_push(0xD30C);
-    side_of_player_exit_shim(SideOfPlayer(cpu.x));
-    jsr_pop();
-    op_and(0x02);
-    if (!flag_z()) {
-        ClearCarry0BFF();
-        return;
+    JSR(0xD30C, *sides = SideOfPlayer(slot));
+    if ((sides->sides & 0x02) != 0) {
+        return ClearCarry0BFF();
     }
-    op_lda(0x11);
-    WR8(ZP->temp08, cpu.a);
-    op_lda(0x1E);
-    WR8(ZP->temp09, cpu.a);
-    run_routine(0xAA35);
+    WR8(ZP->temp08, 0x11);
+    WR8(ZP->temp09, 0x1E);
+    *contact = ContactWithPlayer(slot);
+    return contact->contact;
 }
 
 void abi_StandOnUnlessSide2_0BFF(void)
 {
-    StandOnUnlessSide2_0BFF();
+    SideResult sides;
+    ContactArm contact;
+    bool stands = StandOnUnlessSide2_0BFF(cpu.x, &sides, &contact);
+
+    if ((sides.sides & 0x02) != 0) {
+        cpu.a = (uint8_t)(sides.sides & 0x02);
+        abi_nz(cpu.a);
+        abi_flag(P_C, stands);
+        return;
+    }
+    abi_ended(contact_exit_shim(contact));
 }
 
 /*
@@ -4038,48 +3823,33 @@ void abi_StandOnUnlessSide2_0BFF(void)
  * the state on; later states run on at $D343 (Stage 07's overlay).
  * HOW: Arms by the state; an OR into zField8F.
  * WAITS: no.
- * Entry: X the object. Exit: A, X, Y and the flags as its last instruction or call left them.
+ * Entry: X the object. Exit: X kept; no caller reads more.
  */
 void OpenWhenPartnerReady0BFF(uint8_t slot)
 {
-    op_lda(RD8(OBJ->state[slot]));
-    if (flag_z()) {
-        {
-            uint8_t nz;
-            bool carry;
-            uint8_t last;
+    uint8_t state, partner;
 
-            jsr_push(0xD323);
-            last = LoadObjectRecord(slot, &nz, &carry);
-            load_record_exit_shim(last, nz, carry);
-            jsr_pop();
-        }
+    state = RD8(OBJ->state[slot]);
+    if (state == 0) {
+        load_record(slot, 0xD323);
         if ((RD8(ZP->field8f) & 0x80) == 0) {
-            JustReturn0BFF_342();
             return;
         }
-        op_lda(0x1E);
-        WR8(OBJ->frame[slot], cpu.a);
-        RMW8(OBJ->state[slot], v, f_inc(v));
+        WR8(OBJ->frame[slot], 0x1E);
+        INC8(OBJ->state[slot]);
         SetRow7EAndDraw0BFF(slot);
         return;
     }
-    cpu.a = f_dec(cpu.a);
-    if (!flag_z()) {
-        DropToRow7E0BFF(slot);
+    if (state != 1) {
+        DropToRow7E0BFF(slot, (uint8_t)(state - 1));
         return;
     }
-    op_ldy(RD8(OBJ->start_arg[slot]));
-    op_lda(RD8(OBJ->state[cpu.y]));
-    op_cmp(0x02);
-    if (!flag_z()) {
-        JustReturn0BFF_342();
+    partner = RD8(OBJ->start_arg[slot]);
+    if (RD8(OBJ->state[partner]) != 0x02) {
         return;
     }
     RMW8(ZP->field8f, v, v | 0x80);
-    RMW8(OBJ->state[slot], v, f_inc(v));
-    /* falls into $D342 */
-    JustReturn0BFF_342();
+    INC8(OBJ->state[slot]);
 }
 
 void abi_OpenWhenPartnerReady0BFF(void)
@@ -4093,7 +3863,7 @@ void abi_OpenWhenPartnerReady0BFF(void)
  * WHAT IT DOES: Returns at once (Stage 07's overlay).
  * HOW: RTS.
  * WAITS: no.
- * Entry: nothing.. Exit: A, X, Y and the flags as its last instruction or call left them.
+ * Entry: nothing.. Exit: nothing changed.
  */
 void JustReturn0BFF_342(void)
 {
@@ -4111,52 +3881,34 @@ void abi_JustReturn0BFF_342(void)
  * low byte reaches $7E ($D369); in later states checks its tiles ($D377) (Stage 07's overlay).
  * HOW: DEC of the state in A; StepObjectFrames, a 16-bit add, ApplyVelocity, a compare.
  * WAITS: no.
- * Entry: X the object; A the state less 1. Exit: A, X, Y and the flags as its last instruction or call left them.
+ * Entry: X the object; A the state less 1. Exit: X kept; no caller reads more.
  */
-void DropToRow7E0BFF(uint8_t slot)
+void DropToRow7E0BFF(uint8_t slot, uint8_t state_less)
 {
-    cpu.a = f_dec(cpu.a);
-    if (!flag_z()) {
+    uint8_t exit_y = 0;
+    Sum sum;
+
+    if (state_less != 1) {
         RedrawIfTileChanged0BFF();
         return;
     }
-    op_lda(0xD3);
-    WR8(ZP->temp11, cpu.a);
-    op_lda(0x91);
-    WR8(ZP->temp10, cpu.a);
-    {
-        uint8_t y;
-        FrameStep step;
-
-        jsr_push(0xD351);
-        y = cpu.y;
-        step = StepObjectFrames(slot, &y);
-        step_frames_exit_shim(step, y);
-        jsr_pop();
+    WR8(ZP->temp11, 0xD3);                                /* the frame list at $D391, high byte first */
+    WR8(ZP->temp10, 0x91);
+    JSR(0xD351, (void)StepObjectFrames(slot, &exit_y));
+    sum = add_bytes(RD8(OBJ->vy_lo[slot]), 0x28, false);
+    WR8(OBJ->vy_lo[slot], sum.value);
+    if (sum.carry) {
+        INC8(OBJ->vy_hi[slot]);
     }
-    op_lda(RD8(OBJ->vy_lo[slot]));
-    op_clc();
-    op_adc(0x28);
-    WR8(OBJ->vy_lo[slot], cpu.a);
-    if (flag_c()) {
-        RMW8(OBJ->vy_hi[slot], v, f_inc(v));
+    JSR(0xD362, (void)ApplyVelocity(slot));
+    if (RD8(OBJ->y_lo[slot]) >= 0x7E) {
+        SetRow7EAndDraw0BFF(slot);                        /* runs on into it */
     }
-    jsr_push(0xD362);
-    axis_move_exit_shim(ApplyVelocity(slot));
-    jsr_pop();
-    op_lda(RD8(OBJ->y_lo[slot]));
-    op_cmp(0x7E);
-    if (!flag_c()) {
-        JustReturn0BFF_342();
-        return;
-    }
-    /* falls into $D369 */
-    SetRow7EAndDraw0BFF(slot);
 }
 
 void abi_DropToRow7E0BFF(void)
 {
-    DropToRow7E0BFF(cpu.x);
+    DropToRow7E0BFF(cpu.x, cpu.a);
 }
 
 /*
@@ -4165,15 +3917,13 @@ void abi_DropToRow7E0BFF(void)
  * WHAT IT DOES: Sets Y low $7E, steps the state on and draws item $0D of tile script group 0 (Stage 07's overlay).
  * HOW: Stores, then the fall into $D371.
  * WAITS: no.
- * Entry: X the object. Exit: A, X, Y and the flags as its last instruction or call left them.
+ * Entry: X the object. Exit: X kept; no caller reads more.
  */
 void SetRow7EAndDraw0BFF(uint8_t slot)
 {
-    op_lda(0x7E);
-    WR8(OBJ->y_lo[slot], cpu.a);
-    RMW8(OBJ->state[slot], v, f_inc(v));
-    /* falls into $D371 */
-    DrawTiles0D0BFF();
+    WR8(OBJ->y_lo[slot], 0x7E);
+    INC8(OBJ->state[slot]);
+    DrawTiles0D0BFF();                                    /* runs on into it */
 }
 
 void abi_SetRow7EAndDraw0BFF(void)
@@ -4187,20 +3937,11 @@ void abi_SetRow7EAndDraw0BFF(void)
  * WHAT IT DOES: Draws item $0D of tile script group 0 (Stage 07's overlay).
  * HOW: DrawTileScript.
  * WAITS: no.
- * Entry: nothing.. Exit: A, X, Y and the flags as its last instruction or call left them.
+ * Entry: nothing.. Exit: as DrawTileScript's; no caller reads more.
  */
 void DrawTiles0D0BFF(void)
 {
-    op_lda(0x0D);
-    op_cly();
-    {
-        uint8_t item;
-        uint8_t group;
-
-        item = cpu.a;
-        group = cpu.y;
-        abi_exit_tile_run(DrawTileScript(item, group), (uint8_t)((uint8_t)(item << 1) + 1));
-    }
+    (void)DrawTileScript(0x0D, 0);
 }
 
 void abi_DrawTiles0D0BFF(void)
@@ -4215,33 +3956,29 @@ void abi_DrawTiles0D0BFF(void)
  * item $0D of tile script group 0 (Stage 07's overlay).
  * HOW: SelectVramReadAddress, SelectVramData, a compare.
  * WAITS: no.
- * Entry: nothing.. Exit: A, X, Y and the flags as its last instruction or call left them.
+ * Entry: nothing.. Exit: X kept; no caller reads more.
  */
+/* The VRAM word at an address: its low byte, then its high byte, which no caller compares. */
+static uint8_t read_vram_low(uint16_t address, uint16_t select_ret, uint16_t data_ret)
+{
+    uint8_t low;
+
+    JSR(select_ret, SelectVramReadAddress());
+    st1((uint8_t)address);
+    st2((uint8_t)(address >> 8));
+    JSR(data_ret, SelectVramData());
+    low = RD8(VDC->data_lo);
+    (void)RD8(VDC->data_hi);
+    return low;
+}
+
 void RedrawIfTileChanged0BFF(void)
 {
-    op_lda(RD8(SCROLLE->x_hi_screen[0x00]));
-    if (!flag_z()) {
-        JustReturn0BFF_342();
+    if (RD8(SCROLLE->x_hi_screen[0]) != 0) {
         return;
     }
-    jsr_push(0xD37F);
-    SelectVramReadAddress();
-    cpu.a = STAGE_C_VDC_MARR;
-    abi_nz(STAGE_C_VDC_MARR);
-    jsr_pop();
-    op_st1(0x94);
-    op_st2(0x03);
-    jsr_push(0xD386);
-    SelectVramData();
-    cpu.a = STAGE_C_VDC_VRAM;
-    abi_nz(STAGE_C_VDC_VRAM);
-    jsr_pop();
-    op_lda(RD8(VDC->data_lo));
-    op_ldy(RD8(VDC->data_hi));
-    op_cmp(0xD0);
-    if (!flag_z()) {
+    if (read_vram_low(0x0394, 0xD37F, 0xD386) != 0xD0) {
         DrawTiles0D0BFF();
-        return;
     }
 }
 
@@ -4258,67 +3995,33 @@ void abi_RedrawIfTileChanged0BFF(void)
  * when it ends (Stage 07's overlay).
  * HOW: Arms by the state; StepObjectFrames.
  * WAITS: no.
- * Entry: X the object. Exit: A, X, Y and the flags as its last instruction or call left them.
+ * Entry: X the object. Exit: X kept; no caller reads more.
  */
 void AwaitHitThenList0BFF(uint8_t slot)
 {
-    op_lda(RD8(OBJ->state[slot]));
-    if (flag_z()) {
-        {
-            uint8_t nz;
-            bool carry;
-            uint8_t last;
+    uint8_t state, exit_y = 0;
+    FrameStep step;
 
-            jsr_push(0xD3A2);
-            last = LoadObjectRecord(slot, &nz, &carry);
-            load_record_exit_shim(last, nz, carry);
-            jsr_pop();
+    state = RD8(OBJ->state[slot]);
+    if (state == 0) {
+        load_record(slot, 0xD3A2);
+        if ((RD8(ZP->field8f) & 0x80) != 0) {
+            WR8(OBJ->frame[slot], 0x21);
+            INC8(OBJ->state[slot]);
+            INC8(OBJ->state[slot]);
         }
-        if ((RD8(ZP->field8f) & 0x80) == 0) {
-            goto at_D3BE;
+    } else if (state == 1) {
+        if (RD8(OBJ->hit_taken[slot]) >= 0x05) {
+            INC8(OBJ->state[slot]);
         }
-        op_lda(0x21);
-        WR8(OBJ->frame[slot], cpu.a);
-        RMW8(OBJ->state[slot], v, f_inc(v));
-        RMW8(OBJ->state[slot], v, f_inc(v));
-        return;
+    } else if (state == 2) {
+        WR8(ZP->temp11, 0xD3);                            /* the frame list at $D3D3, high byte first */
+        WR8(ZP->temp10, 0xD3);
+        JSR(0xD3CD, step = StepObjectFrames(slot, &exit_y));
+        if (step == FRAME_LIST_ENDED) {
+            INC8(OBJ->state[slot]);
+        }
     }
-    cpu.a = f_dec(cpu.a);
-    if (!flag_z()) {
-        goto at_D3BF;
-    }
-    op_lda(RD8(OBJ->hit_taken[slot]));
-    op_cmp(0x05);
-    if (!flag_c()) {
-        JustReturn0BFF_342();
-        return;
-    }
-    RMW8(OBJ->state[slot], v, f_inc(v));
-at_D3BE:
-    return;
-at_D3BF:
-    cpu.a = f_dec(cpu.a);
-    if (!flag_z()) {
-        goto at_D3BE;
-    }
-    op_lda(0xD3);
-    WR8(ZP->temp11, cpu.a);
-    op_lda(0xD3);
-    WR8(ZP->temp10, cpu.a);
-    {
-        uint8_t y;
-        FrameStep step;
-
-        jsr_push(0xD3CD);
-        y = cpu.y;
-        step = StepObjectFrames(slot, &y);
-        step_frames_exit_shim(step, y);
-        jsr_pop();
-    }
-    if (!flag_z()) {
-        goto at_D3BE;
-    }
-    RMW8(OBJ->state[slot], v, f_inc(v));
 }
 
 void abi_AwaitHitThenList0BFF(void)
@@ -4373,27 +4076,15 @@ void abi_CheckTileAndPartner0BFF(void)
  * overlay).
  * HOW: LoadObjectRecord, a negate and an add.
  * WAITS: no.
- * Entry: X the object; D as the caller left it. Exit: A, X, Y and the flags as its last instruction or call left
- * them.
+ * Entry: X the object; D as the caller left it. Exit: X kept; no caller reads more.
  */
 void LoadRecordScreenY0BFF(uint8_t slot)
 {
-    {
-        uint8_t nz;
-        bool carry;
-        uint8_t last;
+    uint8_t offset;
 
-        jsr_push(0xD474);
-        last = LoadObjectRecord(slot, &nz, &carry);
-        load_record_exit_shim(last, nz, carry);
-        jsr_pop();
-    }
-    op_lda(RD8(SCROLL->y_lo[0x00]));
-    op_eor(0xFF);
-    cpu.a = f_inc(cpu.a);
-    op_clc();
-    op_adc(RD8(OBJ->y_lo[slot]));
-    WR8(OBJ->y_lo[slot], cpu.a);
+    load_record(slot, 0xD474);
+    offset = (uint8_t)((RD8(SCROLL->y_lo[0]) ^ 0xFF) + 1);
+    WR8(OBJ->y_lo[slot], (uint8_t)(offset + RD8(OBJ->y_lo[slot])));
 }
 
 void abi_LoadRecordScreenY0BFF(void)
@@ -4408,52 +4099,33 @@ void abi_LoadRecordScreenY0BFF(void)
  * zField8C on, sets zSubStep 3, starts list channel $85 on channel 6 and steps the state on (Stage 07's overlay).
  * HOW: Compares; SelectVramReadAddress, SelectVramData; StartListChannelKind2.
  * WAITS: no.
- * Entry: X the object. Exit: A, X, Y and the flags as its last instruction or call left them.
+ * Entry: X the object. Exit: X kept; no caller reads more.
  */
-void SecretWallOnHit0BFF(void)
+void SecretWallOnHit0BFF(uint8_t slot)
 {
-    op_lda(RD8(PVARS->door_ready));
-    if (!flag_z()) {
-        op_lda(RD8(OBJ->hit_taken[cpu.x]));
-        if (!flag_z()) {
-            op_cmp(0x03);
-            if (!flag_c()) {
-                jsr_push(0xD493);
-                SelectVramReadAddress();
-                cpu.a = STAGE_C_VDC_MARR;
-                abi_nz(STAGE_C_VDC_MARR);
-                jsr_pop();
-                op_st1(0xBE);
-                op_st2(0x05);
-                jsr_push(0xD49A);
-                SelectVramData();
-                cpu.a = STAGE_C_VDC_VRAM;
-                abi_nz(STAGE_C_VDC_VRAM);
-                jsr_pop();
-                op_lda(RD8(VDC->data_lo));
-                op_ldy(RD8(VDC->data_hi));
-                op_cmp(0x17);
-                if (flag_z()) {
-                    RMW8(ZP->field8c, v, f_inc(v));
-                    op_lda(0x03);
-                    WR8(ZP->sub_step, cpu.a);
-                    op_phx();
-                    op_lda(0x85);
-                    op_ldx(0x06);
-                    jsr_push(0xD4B2);
-                    list_channel_exit_shim(StartListChannelKind2(cpu.a, cpu.x));
-                    jsr_pop();
-                    op_plx();
-                    RMW8(OBJ->state[cpu.x], v, f_inc(v));
-                }
-            }
-        }
+    uint8_t hit;
+
+    if (RD8(PVARS->door_ready) == 0) {
+        return;
     }
+    hit = RD8(OBJ->hit_taken[slot]);
+    if (hit == 0 || hit >= 0x03) {
+        return;
+    }
+    if (read_vram_low(0x05BE, 0xD493, 0xD49A) != 0x17) {
+        return;
+    }
+    INC8(ZP->field8c);
+    WR8(ZP->sub_step, 0x03);
+    push8(slot);
+    JSR(0xD4B2, (void)StartListChannelKind2(0x85, 0x06));
+    slot = pull8();
+    INC8(OBJ->state[slot]);
 }
 
 void abi_SecretWallOnHit0BFF(void)
 {
-    SecretWallOnHit0BFF();
+    SecretWallOnHit0BFF(cpu.x);
 }
 
 /*
@@ -4463,93 +4135,56 @@ void abi_SecretWallOnHit0BFF(void)
  * destinations from a table turned within each group of four by A's upper bits (Stage 07's overlay).
  * HOW: A loop of ClearVdcControlHigh, read and write addresses and eight word copies through the VDC.
  * WAITS: no.
- * Entry: A the list (bits 0 to 2) and the turn (bits 3 up). Exit: A, X, Y and the flags as its last instruction or
- * call left them.
+ * Entry: A the list (bits 0 to 2) and the turn (bits 3 up). Exit: no caller reads the registers or flags.
  */
 enum {
     CopyEightVramRows0BFFDestinations = 0xD569,   /* the eight VRAM destination addresses, low and high byte */
     CopyEightVramRows0BFFLists = 0xD579,   /* the source list address for each value of A's low bits, low and high */
 };
 
-void CopyEightVramRows0BFF(void)
+void CopyEightVramRows0BFF(uint8_t phase)
 {
-    op_pha();
-    op_and(0x07);
-    cpu.a = f_asl(cpu.a);
-    op_tay();
-    op_lda(rd8((uint16_t)(CopyEightVramRows0BFFLists + cpu.y)));
-    WR8(ZP->temp00, cpu.a);
-    op_lda(rd8((uint16_t)(CopyEightVramRows0BFFLists + 1 + cpu.y)));
-    WR8(ZP->temp01, cpu.a);
+    uint8_t list, group, row, pairs;
+
+    push8(phase);
+    list = (uint8_t)((phase & 0x07) << 1);
+    WR8(ZP->temp00, rd8((uint16_t)(CopyEightVramRows0BFFLists + list)));
+    WR8(ZP->temp01, rd8((uint16_t)(CopyEightVramRows0BFFLists + 1 + list)));
     WR8(ZP->temp02, 0);
-    op_pla();
-    cpu.a = f_lsr(cpu.a);
-    cpu.a = f_lsr(cpu.a);
-    cpu.a = f_lsr(cpu.a);
-    WR8(ZP->temp10, cpu.a);
+    WR8(ZP->temp10, (uint8_t)(pull8() >> 3));
     do {
-        jsr_push(0xD512);
-        ClearVdcControlHigh();
-        cpu.a = 0;
-        abi_nz(0);
-        jsr_pop();
-        jsr_push(0xD515);
-        SelectVramReadAddress();
-        cpu.a = STAGE_C_VDC_MARR;
-        abi_nz(STAGE_C_VDC_MARR);
-        jsr_pop();
-        op_lda(RD8_PTR(ZP->temp00));
-        WR8(VDC->data_lo, cpu.a);
-        op_ldy(0x01);
-        op_lda(RD8_PTR_Y(ZP->temp00, cpu.y));
-        WR8(VDC->data_hi, cpu.a);
-        jsr_push(0xD524);
-        SelectVramWriteAddress();
-        cpu.a = STAGE_C_VDC_MAWR;
-        jsr_pop();
-        op_lda(RD8(ZP->temp02));
-        op_and(0xFC);
-        WR8(ZP->temp03, cpu.a);
-        op_lda(RD8(ZP->temp02));
-        op_clc();
-        op_adc(RD8(ZP->temp10));
-        op_and(0x03);
-        op_ora(RD8(ZP->temp03));
-        cpu.a = f_asl(cpu.a);
-        op_tay();
-        op_lda(rd8((uint16_t)(CopyEightVramRows0BFFDestinations + cpu.y)));
-        WR8(VDC->data_lo, cpu.a);
-        op_lda(rd8((uint16_t)(CopyEightVramRows0BFFDestinations + 1 + cpu.y)));
-        WR8(VDC->data_hi, cpu.a);
-        jsr_push(0xD544);
-        SelectVramData();
-        cpu.a = STAGE_C_VDC_VRAM;
-        abi_nz(STAGE_C_VDC_VRAM);
-        jsr_pop();
-        op_ldy(0x08);
-        do {
-            op_lda(RD8(VDC->data_lo));
-            WR8(VDC->data_lo, cpu.a);
-            op_lda(RD8(VDC->data_hi));
-            WR8(VDC->data_hi, cpu.a);
-            op_dey();
-        } while (!flag_z());
-        op_lda(0x02);
-        op_clc();
-        op_adc(RD8(ZP->temp00));
-        WR8(ZP->temp00, cpu.a);
-        if (flag_c()) {
-            RMW8(ZP->temp01, v, f_inc(v));
+        JSR(0xD512, ClearVdcControlHigh());
+        JSR(0xD515, SelectVramReadAddress());
+        WR8(VDC->data_lo, RD8_PTR(ZP->temp00));
+        WR8(VDC->data_hi, RD8_PTR_Y(ZP->temp00, 1));
+        JSR(0xD524, SelectVramWriteAddress());
+        group = (uint8_t)(RD8(ZP->temp02) & 0xFC);
+        WR8(ZP->temp03, group);
+        row = RD8(ZP->temp02);
+        row = (uint8_t)((row + RD8(ZP->temp10)) & 0x03);
+        row = (uint8_t)((row | RD8(ZP->temp03)) << 1);
+        WR8(VDC->data_lo, rd8((uint16_t)(CopyEightVramRows0BFFDestinations + row)));
+        WR8(VDC->data_hi, rd8((uint16_t)(CopyEightVramRows0BFFDestinations + 1 + row)));
+        JSR(0xD544, SelectVramData());
+        for (pairs = 0x08; pairs != 0; pairs--) {
+            WR8(VDC->data_lo, RD8(VDC->data_lo));
+            WR8(VDC->data_hi, RD8(VDC->data_hi));
         }
-        RMW8(ZP->temp02, v, f_inc(v));
-        op_lda(RD8(ZP->temp02));
-        op_cmp(0x08);
-    } while (!flag_z());
+        {
+            Sum sum = add_bytes(0x02, RD8(ZP->temp00), false);
+
+            WR8(ZP->temp00, sum.value);
+            if (sum.carry) {
+                INC8(ZP->temp01);
+            }
+        }
+        INC8(ZP->temp02);
+    } while (RD8(ZP->temp02) != 0x08);
 }
 
 void abi_CopyEightVramRows0BFF(void)
 {
-    CopyEightVramRows0BFF();
+    CopyEightVramRows0BFF(cpu.a);
 }
 
 /*
@@ -4559,29 +4194,19 @@ void abi_CopyEightVramRows0BFF(void)
  * in the slot in its OBJ_START_ARG (Stage 07's overlay).
  * HOW: LoadObjectRecord; a test of bit 1; a store to slot Y.
  * WAITS: no.
- * Entry: X the object. Exit: A, X, Y and the flags as its last instruction or call left them.
+ * Entry: X the object. Exit: X kept; no caller reads more.
  */
 void LoadRecordFlagPartner0BFF(uint8_t slot)
 {
-    op_lda(RD8(OBJ->state[slot]));
-    if (flag_z()) {
-        {
-            uint8_t nz;
-            bool carry;
-            uint8_t last;
+    uint8_t partner;
 
-            jsr_push(0xD611);
-            last = LoadObjectRecord(slot, &nz, &carry);
-            load_record_exit_shim(last, nz, carry);
-            jsr_pop();
-        }
-        op_lda(rd8((uint16_t)(ProgressCharacter)));
-        op_and(0x02);
-        if (!flag_z()) {
-            op_ldy(RD8(OBJ->start_arg[slot]));
-            op_lda(0x0F);
-            WR8(OBJ->work_e[cpu.y], cpu.a);
-        }
+    if (RD8(OBJ->state[slot]) != 0) {
+        return;
+    }
+    load_record(slot, 0xD611);
+    if ((rd8(ProgressCharacter) & 0x02) != 0) {
+        partner = RD8(OBJ->start_arg[slot]);
+        WR8(OBJ->work_e[partner], 0x0F);
     }
 }
 

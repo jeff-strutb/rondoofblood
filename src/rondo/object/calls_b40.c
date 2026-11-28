@@ -777,7 +777,9 @@ void RunCarrier117B(uint8_t slot)
     sub_(CarrierPlatform117B, slot, 0xB138);
     sub_(SpeedXTowardTarget117B, slot, 0xB13B);
     sub_(PaceBackAndForth117B, slot, 0xB13E);
-    sub_(FarOffScreenX117B, slot, 0xB141);
+    jsr_push(0xB141);
+    leaf_b3_carry_exit_shim(FarOffScreenX117B(slot));
+    jsr_pop();
     if ((cpu.p & P_C) != 0) {
         sub_(SpeedXTowardTarget117B, slot, 0xB146);
         sub_(PaceBackAndForth117B, slot, 0xB149);

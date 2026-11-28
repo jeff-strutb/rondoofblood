@@ -964,7 +964,7 @@ void AimAtPlayerAcross088B(uint8_t slot)
     angle_exit_shim(AngleFromDelta());
     jsr_pop();
     jsr_push(0xB436);
-    ClampAngle088B();
+    clamp_angle_exit_shim(ClampAngle088B(cpu.a));
     jsr_pop();
     push8(cpu.a);
     lda(0x07);

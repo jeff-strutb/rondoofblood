@@ -4,7 +4,7 @@
 ; (secret stage 03's overlay).
 ; HOW: Loads, compares and stores in turn.
 ; WAITS: no.
-; Entry: X object. Exit: A 3, Y $27, C set, N and Z from the new substate; X kept.
+; Entry: X object. Exit: X kept; no caller reads a register after it.
 CalmSlots11To26_072C:
     ldy #$11
 CalmSlots11To26_072C_at0:
@@ -28,7 +28,7 @@ CalmSlots11To26_072C_at0:
 ; overlay).
 ; HOW: Loads, compares and stores in turn.
 ; WAITS: no.
-; Entry: Exit: A the angle; C from the last compare; X and Y kept.
+; Entry: A the angle. Exit: A the angle clamped; X and Y kept.
 ClampAngle088B:
     cmp #$C0
     bcs ClampAngle088B_at0
@@ -58,7 +58,7 @@ ClampAngle088B_at1:
 ; WHAT IT DOES: C set when the object's place is within X $7F-$81 and Y $1F-$21 (secret stage 07's overlay).
 ; HOW: Loads, compares and stores in turn.
 ; WAITS: no.
-; Entry: X object. Exit: C the answer; A the byte last read.
+; Entry: X object. Exit: C the answer; X kept.
 InWindow0CAC:
     lda a:OBJ_X_LO,x
     cmp #$7F
@@ -82,7 +82,7 @@ InWindow0CAC_at0:
 ; (Stage 09's overlay).
 ; HOW: Loads, compares and stores in turn.
 ; WAITS: no.
-; Entry: X object. Exit: as the last compare; X kept.
+; Entry: X object. Exit: X kept; no caller reads a register after it.
 StartByRoute0EBB:
     lda z:zField8C
     bmi StartByRoute0EBB_at0
@@ -107,7 +107,7 @@ StartByRoute0EBB_at0:
 ; WHAT IT DOES: Gravity of $48 a frame until the Y speed reaches 7 (Stage 09's overlay).
 ; HOW: Loads, compares and stores in turn.
 ; WAITS: no.
-; Entry: X object. Exit: as the compare or the add; X and Y kept.
+; Entry: X object. Exit: X kept; no caller reads a register after it.
 FallUpToSpeed7_0EBB:
     lda a:OBJ_VY_HI,x
     bmi FallUpToSpeed7_0EBB_at0
@@ -129,7 +129,7 @@ FallUpToSpeed7_0EBB_at1:
 ; overlay).
 ; HOW: Loads, compares and stores in turn.
 ; WAITS: no.
-; Entry: X object. Exit: as the compare or the add; Y the step; X kept.
+; Entry: X object. Exit: X kept; no caller reads a register after it.
 BobByTable0EBCSteps = $B91C ; the Y step, 16
 BobByTable0EBC:
     lda a:OBJ_WORK_E,x
@@ -154,7 +154,7 @@ BobByTable0EBC_at0:
 ; WHAT IT DOES: Keeps the place 18 dots above the slot before in OBJ_WORK_D to G (Stage 09's overlay).
 ; HOW: Loads, compares and stores in turn.
 ; WAITS: no.
-; Entry: X object. Exit: A the X high byte, N and Z from it, C and V from the Y add; X kept.
+; Entry: X object. Exit: C from the Y add (PlaceByOffsets0EBC adds it); X kept.
 NotePlaceAbovePrevious0EBC:
     lda #$EE
     clc
@@ -174,7 +174,7 @@ NotePlaceAbovePrevious0EBC:
 ; WHAT IT DOES: C set while the object's level X is under $150 (Stage 09's overlay).
 ; HOW: Loads, compares and stores in turn.
 ; WAITS: no.
-; Entry: X object. Exit: C the answer; A the byte last read; zTemp00 the low byte.
+; Entry: X object. Exit: C the answer; X kept; zTemp00 the low byte.
 LevelXBefore150_0EBE:
     lda a:ScrollXLo
     clc
@@ -201,7 +201,7 @@ LevelXBefore150_0EBE_at1:
 ; WHAT IT DOES: While the screen scrolls along X, moves the object by the table's word for the direction (Stage 09's overlay).
 ; HOW: Loads, compares and stores in turn.
 ; WAITS: no.
-; Entry: X object. Exit: as the add, or A 0 when still; Y the direction's offset; X kept.
+; Entry: X object. Exit: X kept; no caller reads a register after it.
 DriftWithScroll0EBFDrifts = $D695 ; the move by scroll direction, a word each
 DriftWithScroll0EBF:
     lda a:ScrollSpeedX
@@ -226,7 +226,7 @@ DriftWithScroll0EBF_at0:
 ; WHAT IT DOES: Counts OBJ_WORK_H down; at zero restarts the animation, sets the count 104 and goes to state 3 (Stage 0A's overlay).
 ; HOW: Loads, compares and stores in turn.
 ; WAITS: no.
-; Entry: X object. Exit: as the last load or compare left them; X kept.
+; Entry: X object. Exit: X kept; no caller reads a register after it.
 WaitThenState3_101B:
     lda a:OBJ_WORK_H,x
     bne WaitThenState3_101B_at0
@@ -247,7 +247,7 @@ WaitThenState3_101B_at0:
 ; WHAT IT DOES: Takes the facing's step off the X speed (Stage 0A's overlay).
 ; HOW: Loads, compares and stores in turn.
 ; WAITS: no.
-; Entry: X object. Exit: A the high byte, flags from its subtract; Y the facing's offset.
+; Entry: X object. Exit: X kept; no caller reads a register after it.
 SlowByFacing101BSteps = $B59B ; the step by facing, a word each
 SlowByFacing101B:
     lda a:OBJ_FACING_LEFT,x
@@ -268,7 +268,7 @@ SlowByFacing101B:
 ; WHAT IT DOES: Counts OBJ_WORK_K down (C clear); at zero sets it to 192, clears OBJ_WORK_P and goes to state 4 (C set).
 ; HOW: Loads, compares and stores in turn.
 ; WAITS: no.
-; Entry: X object. Exit: C whether the state changed; X kept.
+; Entry: X object. Exit: C the answer; X kept.
 CountToState4_101E:
     lda a:OBJ_WORK_K,x
     bne CountToState4_101E_at0
@@ -290,7 +290,7 @@ CountToState4_101E_at0:
 ; WHAT IT DOES: Adds this frame's scroll speed along Y to the object's Y (Stage 0A's overlay).
 ; HOW: Loads, compares and stores in turn.
 ; WAITS: no.
-; Entry: X object. Exit: A the Y high byte, flags from its add; X and Y kept.
+; Entry: X object. Exit: X kept; no caller reads a register after it.
 MoveWithScrollY1020:
     stz z:zTemp00
     lda a:ScrollSpeedY
@@ -312,7 +312,7 @@ MoveWithScrollY1020_at0:
 ; stage 0A's overlay).
 ; HOW: Loads, compares and stores in turn.
 ; WAITS: no.
-; Entry: X object. Exit: as the last load or compare left them; X kept.
+; Entry: X object. Exit: X kept; no caller reads a register after it.
 RestartWhenAboveSlot12_10CC:
     lda a:OBJ_Y_HI+18
     bne RestartWhenAboveSlot12_10CC_at0
@@ -330,7 +330,7 @@ RestartWhenAboveSlot12_10CC_at0:
 ; WHAT IT DOES: C set when the object is more than 32 dots off the screen along X (Stage 0B's overlay).
 ; HOW: Loads, compares and stores in turn.
 ; WAITS: no.
-; Entry: X object. Exit: C the answer; A the byte last read.
+; Entry: X object. Exit: C the answer; X kept.
 FarOffScreenX117B:
     lda a:OBJ_X_HI,x
     beq FarOffScreenX117B_at0
@@ -358,7 +358,7 @@ FarOffScreenX117B_at0:
 ; WHAT IT DOES: On the first screen, counts OBJ_WORK_E down (C clear); at zero state 4 (C set) (Stage 0B's overlay).
 ; HOW: Loads, compares and stores in turn.
 ; WAITS: no.
-; Entry: X object. Exit: C whether the state changed.
+; Entry: X object. Exit: C the answer; X kept.
 CountOnScreenToState4_117F:
     lda a:OBJ_X_HI,x
     bne CountOnScreenToState4_117F_at0
@@ -380,7 +380,7 @@ CountOnScreenToState4_117F_at1:
 ; WHAT IT DOES: State 3 with the animation restarted and the next of four counts in OBJ_WORK_E (Stage 0B's overlay).
 ; HOW: Loads, compares and stores in turn.
 ; WAITS: no.
-; Entry: X object. Exit: A the count; Y the index; X kept.
+; Entry: X object. Exit: X kept; no caller reads a register after it.
 NextWaitToState3_117FCounts = $D678 ; OBJ_WORK_E by OBJ_WORK_G's low two bits
 NextWaitToState3_117F:
     stz a:OBJ_ANIM_STEP,x
@@ -400,7 +400,7 @@ NextWaitToState3_117F:
 ; WHAT IT DOES: The next substate of a cycle of eight (OBJ_WORK_I); a 0 in the cycle means state 2 (Stage 0C's overlay).
 ; HOW: Loads, compares and stores in turn.
 ; WAITS: no.
-; Entry: X object. Exit: A the substate or 2; Y the place in the cycle.
+; Entry: X object. Exit: X kept; no caller reads a register after it.
 NextSubstateOrState2_12DBCycle = $B570 ; the substates in turn
 NextSubstateOrState2_12DB:
     lda a:OBJ_WORK_I,x
@@ -420,7 +420,7 @@ NextSubstateOrState2_12DB_at0:
 ; WHAT IT DOES: Raster effect $0B from line $C0 while the object is low on the first screen, else none (Stage 0C's overlay).
 ; HOW: Loads, compares and stores in turn.
 ; WAITS: no.
-; Entry: X object. Exit: as the last load or compare left them; X kept.
+; Entry: X object. Exit: X kept; no caller reads a register after it.
 RasterWhenLow12DB:
     lda a:OBJ_Y_HI,x
     bne RasterWhenLow12DB_at0
@@ -442,7 +442,7 @@ RasterWhenLow12DB_at0:
 ; WHAT IT DOES: Counts OBJ_WORK_K down (C clear); at zero sets it to 128, clears OBJ_WORK_P and goes to state 4 (C set).
 ; HOW: Loads, compares and stores in turn.
 ; WAITS: no.
-; Entry: X object. Exit: C whether the state changed; X kept.
+; Entry: X object. Exit: C the answer; X kept.
 CountToState4_12DC:
     lda a:OBJ_WORK_K,x
     bne CountToState4_12DC_at0
@@ -464,7 +464,7 @@ CountToState4_12DC_at0:
 ; WHAT IT DOES: The next substate of a cycle of eight (OBJ_WORK_N), the animation restarted (Stage 0C's overlay).
 ; HOW: Loads, compares and stores in turn.
 ; WAITS: no.
-; Entry: X object. Exit: A the substate; Y the place in the cycle.
+; Entry: X object. Exit: X kept; no caller reads a register after it.
 NextSubstateOfEight12DCCycle = $BD61 ; the substates in turn
 NextSubstateOfEight12DC:
     stz a:OBJ_ANIM_STEP,x
@@ -483,7 +483,7 @@ NextSubstateOfEight12DC:
 ; WHAT IT DOES: No X speed, an upward speed of -7, OBJ_WORK_L 48, substate on (Stage 0C's overlay).
 ; HOW: Loads, compares and stores in turn.
 ; WAITS: no.
-; Entry: X object. Exit: A $30; N and Z from the new substate; X kept.
+; Entry: X object. Exit: X kept; no caller reads a register after it.
 ThrowUp12DC:
     stz a:OBJ_VX_HI,x
     stz a:OBJ_VX_LO,x
@@ -501,7 +501,7 @@ ThrowUp12DC:
 ; WHAT IT DOES: Adds 6 to OBJ_WORK_D and counts OBJ_WORK_L; at zero sets it to 28 and counts the substate (Stage 0C's overlay).
 ; HOW: Loads, compares and stores in turn.
 ; WAITS: no.
-; Entry: X object. Exit: as the last load or compare left them; X kept.
+; Entry: X object. Exit: X kept; no caller reads a register after it.
 SpinCount12DC:
     lda a:OBJ_WORK_D,x
     clc
@@ -521,7 +521,7 @@ SpinCount12DC_at0:
 ; (Stage 0C's overlay).
 ; HOW: Loads, compares and stores in turn.
 ; WAITS: no.
-; Entry: X object. Exit: A $C0, N and Z from the new substate, Y twice the facing; X kept.
+; Entry: X object. Exit: X kept; no caller reads a register after it.
 LaunchUpByFacing12DCSpeeds = $BEE2 ; the X speed's byte by facing, a word each
 LaunchUpByFacing12DC:
     lda a:OBJ_FACING_LEFT,x
@@ -543,7 +543,7 @@ LaunchUpByFacing12DC:
 ; WHAT IT DOES: Under state 5, once hit: OBJ_WORK_L cleared, state 5 (secret stage 0C's overlay).
 ; HOW: Loads, compares and stores in turn.
 ; WAITS: no.
-; Entry: X object. Exit: as the last load or compare left them; X kept.
+; Entry: X object. Exit: X kept; no caller reads a register after it.
 HitToState5_13FB:
     lda a:OBJ_STATE,x
     cmp #$05
@@ -564,7 +564,7 @@ HitToState5_13FB_at0:
 ; (Stage 0E's overlay).
 ; HOW: Loads, compares and stores in turn.
 ; WAITS: no.
-; Entry: X object. Exit: C whether the state changed; X kept.
+; Entry: X object. Exit: C the answer; X kept.
 CountThenState4_161DCounts = $C6C6 ; the next count by OBJ_WORK_G's low two bits
 CountThenState4_161D:
     lda a:OBJ_WORK_H,x
@@ -590,7 +590,7 @@ CountThenState4_161D_at0:
 ; (Stage 10's overlay).
 ; HOW: Loads, compares and stores in turn.
 ; WAITS: no.
-; Entry: X object. Exit: as the last load or compare left them; X kept.
+; Entry: X object. Exit: X kept; no caller reads a register after it.
 StartAtLevelX100_18DB:
     lda a:ScrollXHiScreen
     cmp #$01
@@ -610,7 +610,7 @@ StartAtLevelX100_18DB_at0:
 ; WHAT IT DOES: When slot $18 reaches animation step 7: frame 1, attribute $10, OBJ_WORK_E 16, substate on (Stage 10's overlay).
 ; HOW: Loads, compares and stores in turn.
 ; WAITS: no.
-; Entry: X object. Exit: as the last load or compare left them; X kept.
+; Entry: X object. Exit: X kept; no caller reads a register after it.
 StartWhenSlot18Step7_18DB:
     lda a:OBJ_ANIM_STEP+24
     cmp #$07
@@ -630,7 +630,7 @@ StartWhenSlot18Step7_18DB_at0:
 ; WHAT IT DOES: The hit box on only in animation steps 6 to 11; else off with attribute $10 (Stage 10's overlay).
 ; HOW: Loads, compares and stores in turn.
 ; WAITS: no.
-; Entry: X object. Exit: A 2 or $10; X and Y kept.
+; Entry: X object. Exit: X kept; no caller reads a register after it.
 HitBoxByAnimationStep18DB:
     lda a:OBJ_ANIM_STEP,x
     cmp #$06

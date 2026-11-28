@@ -1644,7 +1644,9 @@ void StartChainAfter0EBC(uint8_t slot)
     WR8(OBJ->kind[cpu.x], cpu.a);
     cpu.x = (uint8_t)(cpu.x - 1);
     abi_nz(cpu.x);
-    sub_(NotePlaceAbovePrevious0EBC, slot, 0xBE5F);
+    jsr_push(0xBE5F);
+    leaf_b3_carry_exit_shim(NotePlaceAbovePrevious0EBC(slot));
+    jsr_pop();
     sub_(PlaceByOffsets0EBC, slot, 0xBE62);
     ListThen16_0EBC_(slot, 0xBE6D);
 }
@@ -1665,7 +1667,9 @@ void abi_StartChainAfter0EBC(void)
  */
 void ChainWait0EBC(uint8_t slot)
 {
-    sub_(NotePlaceAbovePrevious0EBC, slot, 0xBEF9);
+    jsr_push(0xBEF9);
+    leaf_b3_carry_exit_shim(NotePlaceAbovePrevious0EBC(slot));
+    jsr_pop();
     sub_(PlaceByOffsets0EBC, slot, 0xBEFC);
     step_list(slot, 0xC14B, true, 0xBF07);
     lda(RD8(OBJ->x_hi[slot]));
@@ -1699,7 +1703,9 @@ void abi_ChainWait0EBC(void)
  */
 void ChainFall0EBC(uint8_t slot)
 {
-    sub_(NotePlaceAbovePrevious0EBC, slot, 0xBF31);
+    jsr_push(0xBF31);
+    leaf_b3_carry_exit_shim(NotePlaceAbovePrevious0EBC(slot));
+    jsr_pop();
     put_(COL(OBJ->frame), slot, 0x0F);
     WR8(ZP->temp00, 0);
     lda(RD8(OBJ->vy_hi[slot]));
@@ -1773,7 +1779,9 @@ void ChainSwing0EBC(uint8_t slot)
             jsr_push(0xBFA8);
             sum_x_velocity_exit_shim(SumXVelocity0EBC(slot));
             jsr_pop();
-            sub_(NotePlaceAbovePrevious0EBC, slot, 0xBFAB);
+            jsr_push(0xBFAB);
+            leaf_b3_carry_exit_shim(NotePlaceAbovePrevious0EBC(slot));
+            jsr_pop();
             sub_(PlaceByOffsets0EBC, slot, 0xBFAE);
             step_list(slot, 0xC16A, true, 0xBFB9);
             return;
@@ -1799,7 +1807,9 @@ void abi_ChainSwing0EBC(void)
  */
 void ChainEnd0EBC(uint8_t slot)
 {
-    sub_(NotePlaceAbovePrevious0EBC, slot, 0xBFC9);
+    jsr_push(0xBFC9);
+    leaf_b3_carry_exit_shim(NotePlaceAbovePrevious0EBC(slot));
+    jsr_pop();
     sub_(PlaceByOffsets0EBC, slot, 0xBFCC);
     step_list(slot, 0xC150, true, 0xBFD7);
     if ((cpu.p & P_Z) == 0) {

@@ -537,7 +537,9 @@ void PacingDiver0EBE(uint8_t slot)
     if (cpu.a != 0) {
         return;
     }
-    sub_(LevelXBefore150_0EBE, slot, 0xCABA);
+    jsr_push(0xCABA);
+    leaf_b3_carry_exit_shim(LevelXBefore150_0EBE(slot));
+    jsr_pop();
     if ((cpu.p & P_C) == 0) {
         near_x(slot, 0xCABF);
         cmp(cpu.a, 0x30);

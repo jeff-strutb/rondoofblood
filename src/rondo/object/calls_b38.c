@@ -956,7 +956,9 @@ void AimUntilInWindow0CAC(uint8_t slot)
     abi_nz(cpu.a);
     velocity_from_a(slot, 0xB89A);
     move(slot, 0xB89D);
-    sub_(InWindow0CAC, slot, 0xB8A0);
+    jsr_push(0xB8A0);
+    leaf_b3_carry_exit_shim(InWindow0CAC(slot));
+    jsr_pop();
     if ((cpu.p & P_C) == 0) {
         return;
     }

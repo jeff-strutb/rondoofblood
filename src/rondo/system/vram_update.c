@@ -394,6 +394,72 @@ void abi_SelectBlockTablesK(void)
 }
 
 /*
+ * @routine 1176:00F SelectBlockTablesM
+ * @run 6F:A80F
+ * WHAT IT DOES: Selects the tile block's two tables for the block index in A: zTemp0C the first
+ * table's entry, zTemp04 the second's, for the stage whose overlay this is.
+ * HOW: select_block_tables, with this stage's tables at $B5EC and $A9EC.
+ * WAITS: no.
+ * Entry: A the block index. Exit: A the second pointer's high byte, N Z C V from its add, Y 0, X kept.
+ * Clobbers zTemp0C, zTemp0D, zTemp04 and zTemp05.
+ */
+Sum SelectBlockTablesM(uint8_t index)
+{
+    BlockTables tables = { 0xB5EC, 0xA9EC };
+
+    return select_block_tables(index, tables);
+}
+
+void abi_SelectBlockTablesM(void)
+{
+    block_tables_exit_shim(SelectBlockTablesM(cpu.a));
+}
+
+/*
+ * @routine 12D6:398 SelectBlockTablesN
+ * @run 6F:AB98
+ * WHAT IT DOES: Selects the tile block's two tables for the block index in A: zTemp0C the first
+ * table's entry, zTemp04 the second's, for the stage whose overlay this is.
+ * HOW: select_block_tables, with this stage's tables at $AEF5 and $AD75.
+ * WAITS: no.
+ * Entry: A the block index. Exit: A the second pointer's high byte, N Z C V from its add, Y 0, X kept.
+ * Clobbers zTemp0C, zTemp0D, zTemp04 and zTemp05.
+ */
+Sum SelectBlockTablesN(uint8_t index)
+{
+    BlockTables tables = { 0xAEF5, 0xAD75 };
+
+    return select_block_tables(index, tables);
+}
+
+void abi_SelectBlockTablesN(void)
+{
+    block_tables_exit_shim(SelectBlockTablesN(cpu.a));
+}
+
+/*
+ * @routine 1616:00F SelectBlockTablesO
+ * @run 6F:A80F
+ * WHAT IT DOES: Selects the tile block's two tables for the block index in A: zTemp0C the first
+ * table's entry, zTemp04 the second's, for the stage whose overlay this is.
+ * HOW: select_block_tables, with this stage's tables at $B1EC and $A9EC.
+ * WAITS: no.
+ * Entry: A the block index. Exit: A the second pointer's high byte, N Z C V from its add, Y 0, X kept.
+ * Clobbers zTemp0C, zTemp0D, zTemp04 and zTemp05.
+ */
+Sum SelectBlockTablesO(uint8_t index)
+{
+    BlockTables tables = { 0xB1EC, 0xA9EC };
+
+    return select_block_tables(index, tables);
+}
+
+void abi_SelectBlockTablesO(void)
+{
+    block_tables_exit_shim(SelectBlockTablesO(cpu.a));
+}
+
+/*
  * @routine 10C5:390 CopyTileBlockToVram10C5
  * @run 6F:A390
  * WHAT IT DOES: CopyTileBlockToVram's copy in the program at 10C5, its camera module $390 on.

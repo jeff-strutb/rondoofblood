@@ -334,6 +334,8 @@ class Map:
         self.roots = []             # (run, MPRs, how): handlers the code gives the card, followed after
         self.rooted = set()
         self.busy = set()
+        self.limits = {}            # disc offset of a table read with an unknown index -> bytes it may span
+        self.tables = {}            # disc offset of such a table -> the offsets of the words taken from it
 
     def badkey(self, key):
         self.badkeys.add(key)
@@ -609,9 +611,14 @@ class Map:
         every entry while it is code (decodes cleanly to a return within ENTRY_LOOK instructions); the words
         $0000 and $FFFF are empty slots, passed over."""
         out = []
+        d0, _ = self.place(addr, mpr)
+        lim = self.limits.get(d0) if one is None else None
+        taken = self.tables.setdefault(d0, {}) if one is None and d0 is not None else {}
         for k in range(first, first + 2 * TABLE_MAX, 2):
             if any(addr < t <= addr + k + 1 for t in out):
                 break                               # the table has reached one of its own targets: that is code
+            if lim is not None and k >= lim:
+                break                               # a first pass found an instruction starting in this word
             w = self.word((addr + k) & 0xFFFF, mpr)
             if w is None:
                 break
@@ -628,8 +635,30 @@ class Map:
             if not self.clean(td, w, mpr):
                 break
             out.append(w)
+            taken.setdefault(k, (w, tuple(mpr)))
             if one is not None:
                 break
+        return out
+
+    def table_limits(self):
+        """After a pass: where each table read with an unknown index must end. A word whose bytes hold the start of
+        an instruction in the body of one of the table's own earlier targets (the instructions that target's entry
+        reaches by branching, as MariaItem5Start's branch back to $C8ED reaches the bytes after MariaItem5States)
+        is code, not a word of the table: the table ends before it. Code reached from elsewhere does not end a
+        table: in a memory it does not run in, it can be the table's own bytes."""
+        starts_of = collections.defaultdict(set)    # (disc offset, run) of an entry -> its bodies' instruction starts
+        for (d, pc, _), body in self.bodies.items():
+            starts_of[(d, pc)].update(dd for dd, _ in body)
+        out = {}
+        for d0, ks in self.tables.items():
+            code = set()
+            for k in sorted(ks):
+                if k and (d0 + k in code or d0 + k + 1 in code):
+                    out[d0] = k
+                    break
+                w, mpr = ks[k]
+                td, _ = self.place(w, list(mpr))
+                code |= starts_of.get((td, w), set())
         return out
 
     def clean(self, d, pc, mpr):
@@ -807,12 +836,13 @@ class Map:
 
 # ------------------------------------------------------------------------------------------- roots
 
-def scene_map(disc, mem, key, kmpr, consts):
+def scene_map(disc, mem, key, kmpr, consts, limits=None):
     """Follow one memory from the kernel's vectors (and the scene overlay's entry); consts: fixed addresses whose
     one value a first pass found (every store to them in this memory the same known value; stores through an
     index or by block move are not counted)."""
     m = Map(disc, mem, key)
     m.gconst = consts or {}
+    m.limits = limits or {}
     for slot in range(0, 0x100, 3):          # the kernel's vector table: JMPs from $4000, empty slots zero
         run = 0x4000 + slot
         b = disc.buf[kernel_disc(run)]
@@ -831,12 +861,18 @@ def scene_map(disc, mem, key, kmpr, consts):
 
 
 def follow_all(disc, mems):
+    # Every memory is followed twice: the second pass ends each table read with an unknown index before the first
+    # word in which the first pass found an instruction starting (see Map.table_limits)
     maps = {}
-    boot = Map(disc, mems.boot, "boot")
     card = [0xFF, WORK, None, None, None, None, 0x1F, CARD_ROM]
-    boot.call(0 * SECTOR + 0x326, 0x2B26, St(card), "card calls $2B26")
-    boot.call(2 * SECTOR, 0x3000, St([0xFF, WORK, 0x80, 0x81, 0x82, 0x83, 0x84, CARD_ROM]), "boot block: run at $3000")
-    boot.drain()
+    limits = {}
+    for _ in range(2):
+        boot = Map(disc, mems.boot, "boot")
+        boot.limits = limits
+        boot.call(0 * SECTOR + 0x326, 0x2B26, St(card), "card calls $2B26")
+        boot.call(2 * SECTOR, 0x3000, St([0xFF, WORK, 0x80, 0x81, 0x82, 0x83, 0x84, CARD_ROM]), "boot block: run at $3000")
+        boot.drain()
+        limits = boot.table_limits()
     maps["boot"] = boot
     kmpr = mems.kernel_mpr
     for key, mem in mems.all():
@@ -844,15 +880,19 @@ def follow_all(disc, mems):
             continue
         m = scene_map(disc, mem, key, kmpr, None)
         consts = {a: next(iter(v)) for a, v in m.gstores.items() if len(v) == 1 and None not in v}
-        m = scene_map(disc, mem, key, kmpr, consts)
+        m = scene_map(disc, mem, key, kmpr, consts, m.table_limits())
         maps[key] = m
     for key, mem, mpr, targets in unloaded_programs(disc, mems):
-        m = Map(disc, mem, key)
-        for t in targets:
-            d, _ = m.place(t, mpr)
-            if d is not None:
-                m.call(d, t, St(mpr), "unloaded program's jump table")
-        m.drain()
+        limits = {}
+        for _ in range(2):
+            m = Map(disc, mem, key)
+            m.limits = limits
+            for t in targets:
+                d, _ = m.place(t, mpr)
+                if d is not None:
+                    m.call(d, t, St(mpr), "unloaded program's jump table")
+            m.drain()
+            limits = m.table_limits()
         maps[key] = m
     for m in maps.values():
         m.kstarts = m.kept()

@@ -4,12 +4,16 @@
 #include "routines.h"
 #include "ram.h"
 #include "stage_map.h"
+#include "stage_regs.h"
 
 enum {
     OBJECT_X = 84, OBJECT_Y = 85, LAST_STEP = 6, STEPS_DONE = 7, MODE_CD_FIRST = 0x0C, MODE_CD_SECOND = 0x10,
-    SPEED_TABLE = 0x9049, TIMER_TABLE = 0x904F, FADE_TABLE = 0x9056, FLAG_DONE = 0x01, BLEND_KEEP = 0x1F,
-    CD_RETURN = 0x8FD8, VELOCITY_Y_RETURN = 0x901B, VELOCITY_X_RETURN = 0x903D, RANDOM_RETURN = 0x909F,
-    MASK_RETURN = 0x90A1, MASK_RUN = 0x90B1, FADE_ROWS = 0x10
+    FLAG_DONE = 0x01, BLEND_KEEP = 0x1F, MASK_RUN = 0x90B1, FADE_ROWS = 0x10
+};
+
+/* The loaded ending: its tables, return addresses and the resident mask routine. */
+static const EndingBuild loaded_ending = {
+    true, 0x9049, 0x904F, 0x8FD8, 0x901B, 0x903D, 0x9056, 0x909F, 0x90A1, NULL
 };
 
 /* The overflow and carry of an axis move, as the original's add leaves them. */
@@ -33,7 +37,7 @@ static uint8_t move_high(AxisMove move)
 }
 
 /* Draws the fade from the step's table row: random bytes the mask routine takes, the address moving on a column each. */
-static StageExit draw_fade(uint8_t pick)
+static StageExit draw_fade(uint8_t pick, const EndingBuild *build)
 {
     StageExit end = { 0, 0, 0, false, false, 0, EXIT_X | EXIT_C | EXIT_V };
     uint8_t a = pick;
@@ -63,21 +67,23 @@ static StageExit draw_fade(uint8_t pick)
     a = pull8();
     a = (uint8_t)(a >> 2);
     x = (uint8_t)(a & 0x0C);
-    a = rd8((uint16_t)(FADE_TABLE + x));
+    a = rd8((uint16_t)(build->fade_table + x));
     WR8(ZP->temp10, a);
-    a = rd8((uint16_t)(FADE_TABLE + 1 + x));
+    a = rd8((uint16_t)(build->fade_table + 1 + x));
     WR8(ZP->temp11, a);
-    a = rd8((uint16_t)(FADE_TABLE + 2 + x));
+    a = rd8((uint16_t)(build->fade_table + 2 + x));
     WR8(ZP->temp12, a);
-    a = rd8((uint16_t)(FADE_TABLE + 3 + x));
+    a = rd8((uint16_t)(build->fade_table + 3 + x));
     WR8(ZP->product.lo, a);
     do {
-        jsr_push(RANDOM_RETURN);
+        jsr_push(build->random_return);
         random = NextRandom();
         jsr_pop();
         (void)random;
-        jsr_push(MASK_RETURN);
-        if (resident_at(MASK_RUN) == DISC(0x12CF, 0x0B1)) {
+        jsr_push(build->mask_return);
+        if (build->mask != NULL) {
+            mask = build->mask();
+        } else if (resident_at(MASK_RUN) == DISC(0x12CF, 0x0B1)) {
             mask = MaskVramRowsRandomLong();
         } else {
             mask = MaskVramRowsRandom();
@@ -102,8 +108,14 @@ static StageExit draw_fade(uint8_t pick)
     return end;
 }
 
+/* StepStageEnding's fade in the build given. */
+StageExit StepStageEndingFadeAt(uint8_t pick, const EndingBuild *build)
+{
+    return draw_fade(pick, build);
+}
+
 /* One step of the ending effect: the CD track when the stage's mode asks, the two objects' motion and the fade. */
-static StageExit step_stage_ending(uint8_t x, uint8_t y)
+StageExit StepStageEndingAt(uint8_t x, uint8_t y, const EndingBuild *build)
 {
     StageExit end = { 0, x, y, false, false, 0, 0 };
     StageExit played;
@@ -115,8 +127,8 @@ static StageExit step_stage_ending(uint8_t x, uint8_t y)
     a = RD8(OBJ->angle_lo[OBJECT_X]);
     if (a == 0) {
         a = RD8(ZP->stage);
-        if (a != 0 && a != MODE_CD_FIRST && a != MODE_CD_SECOND) {
-            jsr_push(CD_RETURN);
+        if (a != 0 && a != MODE_CD_FIRST && !(build->boss_check && a == MODE_CD_SECOND)) {
+            jsr_push(build->cd_return);
             play_track_exit_shim(CdPlayAgain(x, y));
             jsr_pop();
             played = stage_exit_from_cpu_shim();
@@ -146,13 +158,13 @@ static StageExit step_stage_ending(uint8_t x, uint8_t y)
             end.set |= EXIT_C;
             return end;
         }
-        a = rd8((uint16_t)(SPEED_TABLE + y));
+        a = rd8((uint16_t)(build->speeds + y));
         carry = (a & 0x01) != 0;
         a = (uint8_t)(a >> 1);
         WR8(OBJ->vy_hi[OBJECT_Y], a);
         a = carry ? 0x80 : 0;
         WR8(OBJ->vy_lo[OBJECT_Y], a);
-        a = rd8((uint16_t)(TIMER_TABLE + y));
+        a = rd8((uint16_t)(build->timers + y));
         WR8(OBJ->work_e[OBJECT_Y], a);
     }
     a = RD8(OBJ->life_timer[OBJECT_Y]);
@@ -163,7 +175,7 @@ static StageExit step_stage_ending(uint8_t x, uint8_t y)
         }
         WR8(OBJ->angle_hi[OBJECT_X], a);
     }
-    jsr_push(VELOCITY_Y_RETURN);
+    jsr_push(build->y_return);
     move = ApplyVelocityY(OBJECT_Y);
     jsr_pop();
     m = DEC8(OBJ->work_e[OBJECT_X]);
@@ -172,16 +184,16 @@ static StageExit step_stage_ending(uint8_t x, uint8_t y)
         y = RD8(OBJ->life_timer[OBJECT_X]);
         end.y = y;
         end.set |= EXIT_Y;
-        a = rd8((uint16_t)(SPEED_TABLE + y));
+        a = rd8((uint16_t)(build->speeds + y));
         carry = (a & 0x01) != 0;
         a = (uint8_t)(a >> 1);
         WR8(OBJ->vx_hi[OBJECT_X], a);
         a = carry ? 0x80 : 0;
         WR8(OBJ->vx_lo[OBJECT_X], a);
-        a = rd8((uint16_t)(TIMER_TABLE + y));
+        a = rd8((uint16_t)(build->timers + y));
         WR8(OBJ->work_e[OBJECT_X], a);
     }
-    jsr_push(VELOCITY_X_RETURN);
+    jsr_push(build->x_return);
     move = ApplyVelocityX(OBJECT_X);
     jsr_pop();
     end.a = move_high(move);
@@ -196,7 +208,7 @@ static StageExit step_stage_ending(uint8_t x, uint8_t y)
         return end;
     }
     a = RD8(OBJ->angle_hi[OBJECT_X]);
-    played = draw_fade(a);
+    played = draw_fade(a, build);
     played.set |= EXIT_X | EXIT_C | EXIT_V;
     return played;
 }
@@ -218,7 +230,7 @@ static StageExit step_stage_ending(uint8_t x, uint8_t y)
  */
 StageExit StepStageEnding(uint8_t x, uint8_t y)
 {
-    return step_stage_ending(x, y);
+    return StepStageEndingAt(x, y, &loaded_ending);
 }
 
 void abi_StepStageEnding(void)
@@ -238,7 +250,7 @@ void abi_StepStageEnding(void)
  */
 StageExit StepStageEndingFade(uint8_t pick)
 {
-    return draw_fade(pick);
+    return StepStageEndingFadeAt(pick, &loaded_ending);
 }
 
 void abi_StepStageEndingFade(void)

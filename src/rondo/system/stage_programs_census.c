@@ -5409,3 +5409,89 @@ void abi_StageSubStepPlay031D(void)
 {
     stage_regs_load_shim(StageSubStepPlay031D(stage_regs_entry_shim()));
 }
+
+/* StepStageEnding's build in the program at 026D. */
+static const EndingBuild ending_026e = {
+    false, 0x9007, 0x900D, 0x8F96, 0x8FD9, 0x8FFB, 0x9014, 0x905D, 0x905F, MaskVramRowsRandom026F
+};
+
+/*
+ * @routine 026E:786 StepStageEnding026E
+ * @run 6B:8F86
+ * WHAT IT DOES: StepStageEnding's code in the program at 026D, but for no stage $10 test, with this program's tables and fade.
+ * HOW: StepStageEndingAt (stage_ending.c) with ending_026e.
+ * WAITS: no.
+ * Entry: as StepStageEnding. Exit: as the last step left it.
+ * Nothing the game does loads this program (codemap.unloaded_programs), so nothing is known to reach it.
+ */
+StageExit StepStageEnding026E(uint8_t x, uint8_t y)
+{
+    return StepStageEndingAt(x, y, &ending_026e);
+}
+
+void abi_StepStageEnding026E(void)
+{
+    stage_exit_shim(StepStageEnding026E(cpu.x, cpu.y));
+}
+
+/*
+ * @routine 026F:024 StepStageEndingFade026F
+ * @run 6B:9024
+ * WHAT IT DOES: StepStageEndingFade's code in the program at 026D, with its rows at $9014 and its own mask routine.
+ * HOW: StepStageEndingFadeAt (stage_ending.c) with ending_026e.
+ * WAITS: no.
+ * Entry: A the pick. Exit: as the last column left it.
+ * Nothing the game does loads this program (codemap.unloaded_programs), so nothing is known to reach it.
+ */
+StageExit StepStageEndingFade026F(uint8_t pick)
+{
+    return StepStageEndingFadeAt(pick, &ending_026e);
+}
+
+void abi_StepStageEndingFade026F(void)
+{
+    stage_exit_shim(StepStageEndingFade026F(cpu.a));
+}
+
+/* StepStageEnding's build in the program at 031D. */
+static const EndingBuild ending_031e = {
+    false, 0x8FFB, 0x9001, 0x8F8A, 0x8FCD, 0x8FEF, 0x9008, 0x9051, 0x9053, MaskVramRowsRandom031F
+};
+
+/*
+ * @routine 031E:77A StepStageEnding031E
+ * @run 6B:8F7A
+ * WHAT IT DOES: StepStageEnding's code in the program at 031D, but for no stage $10 test, with this program's tables and fade.
+ * HOW: StepStageEndingAt (stage_ending.c) with ending_031e.
+ * WAITS: no.
+ * Entry: as StepStageEnding. Exit: as the last step left it.
+ * Nothing the game does loads this program (codemap.unloaded_programs), so nothing is known to reach it.
+ */
+StageExit StepStageEnding031E(uint8_t x, uint8_t y)
+{
+    return StepStageEndingAt(x, y, &ending_031e);
+}
+
+void abi_StepStageEnding031E(void)
+{
+    stage_exit_shim(StepStageEnding031E(cpu.x, cpu.y));
+}
+
+/*
+ * @routine 031F:018 StepStageEndingFade031F
+ * @run 6B:9018
+ * WHAT IT DOES: StepStageEndingFade's code in the program at 031D, with its rows at $9008 and its own mask routine.
+ * HOW: StepStageEndingFadeAt (stage_ending.c) with ending_031e.
+ * WAITS: no.
+ * Entry: A the pick. Exit: as the last column left it.
+ * Nothing the game does loads this program (codemap.unloaded_programs), so nothing is known to reach it.
+ */
+StageExit StepStageEndingFade031F(uint8_t pick)
+{
+    return StepStageEndingFadeAt(pick, &ending_031e);
+}
+
+void abi_StepStageEndingFade031F(void)
+{
+    stage_exit_shim(StepStageEndingFade031F(cpu.a));
+}

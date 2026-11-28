@@ -568,4 +568,12 @@ void abi_StageStart1CED(void);
 
 StageRegs StageSubStepPlay031D(StageRegs r);
 void abi_StageSubStepPlay031D(void);
+StageExit StepStageEnding026E(uint8_t x, uint8_t y);
+void abi_StepStageEnding026E(void);
+StageExit StepStageEndingFade026F(uint8_t pick);
+void abi_StepStageEndingFade026F(void);
+StageExit StepStageEnding031E(uint8_t x, uint8_t y);
+void abi_StepStageEnding031E(void);
+StageExit StepStageEndingFade031F(uint8_t pick);
+void abi_StepStageEndingFade031F(void);
 #endif

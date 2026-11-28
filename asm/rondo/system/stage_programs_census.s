@@ -7948,3 +7948,259 @@ StageSubStepPlay031D_next:
     asl a
     tax
     jmp (StagePlayHandlers031D,x)
+
+; @routine 026E:786 StepStageEnding026E
+; @run 6B:8F86
+; WHAT IT DOES: StepStageEnding's code in the program at 026D, but for no stage $10 test, with this program's tables and fade.
+; HOW: StepStageEnding's code at this address.
+; WAITS: no.
+; Entry: as StepStageEnding. Exit: as the last step left it.
+; Nothing the game does loads this program (codemap.unloaded_programs), so nothing is known to reach it.
+StageEndingSpeeds026E = $9007 ; a step's speed by step, from 1
+StageEndingTimers026E = $900D ; a step's timer by step, from 1
+StepStageEnding026E:
+    lda a:OBJ_STATE_BEFORE_HIT+84
+    bne StepStageEnding026E_at0
+    lda z:zStage
+    beq StepStageEnding026E_at1
+    cmp #$0C
+    beq StepStageEnding026E_at1
+    jsr VecCdPlayAgain
+StepStageEnding026E_at1:
+    inc a:OBJ_STATE_BEFORE_HIT+84
+StepStageEnding026E_at0:
+    dec a:OBJ_FLING_WAIT+85
+    bne StepStageEnding026E_at2
+    inc a:OBJ_DISSOLVE_CLOCK_D+85
+    ldy a:OBJ_DISSOLVE_CLOCK_D+85
+    cpy #$07
+    bne StepStageEnding026E_at3
+    stz a:OBJ_FRAME+85
+    smb0 z:zField8E
+    rts
+StepStageEnding026E_at3:
+    lda a:StageEndingSpeeds026E,y
+    lsr a
+    sta a:OBJ_VY_HI+85
+    cla
+    ror a
+    sta a:OBJ_VY_LO+85
+    lda a:StageEndingTimers026E,y
+    sta a:OBJ_FLING_WAIT+85
+StepStageEnding026E_at2:
+    lda a:OBJ_DISSOLVE_CLOCK_D+85
+    cmp #$06
+    bne StepStageEnding026E_at4
+    lda a:OBJ_FLING_WAIT+85
+    cmp #$1F
+    bne StepStageEnding026E_at5
+    stz a:OBJ_FRAME+84
+StepStageEnding026E_at5:
+    sta a:OBJ_CHILD_ORDER+84
+StepStageEnding026E_at4:
+    ldx #$55
+    jsr VecApplyVelocityY
+    dec a:OBJ_FLING_WAIT+84
+    bne StepStageEnding026E_at6
+    inc a:OBJ_DISSOLVE_CLOCK_D+84
+    ldy a:OBJ_DISSOLVE_CLOCK_D+84
+    lda a:StageEndingSpeeds026E,y
+    lsr a
+    sta a:OBJ_VX_HI+84
+    cla
+    ror a
+    sta a:OBJ_VX_LO+84
+    lda a:StageEndingTimers026E,y
+    sta a:OBJ_FLING_WAIT+84
+StepStageEnding026E_at6:
+    ldx #$54
+    jsr VecApplyVelocityX
+    lda a:OBJ_DISSOLVE_CLOCK_D+84
+    cmp #$06
+    beq StepStageEnding026E_at7
+    rts
+StepStageEnding026E_at7:
+    lda a:OBJ_CHILD_ORDER+84
+    bra StepStageEndingFade026F
+
+; @routine 026F:024 StepStageEndingFade026F
+; @run 6B:9024
+; WHAT IT DOES: StepStageEndingFade's code in the program at 026D, with its rows at $9014 and its own mask routine.
+; HOW: StepStageEndingFade's code at this address.
+; WAITS: no.
+; Entry: A the pick. Exit: as the last column left it.
+; Nothing the game does loads this program (codemap.unloaded_programs), so nothing is known to reach it.
+StageEndingFadeRows026E = $9014 ; four bytes a row: the VRAM address, the columns, the address step
+StepStageEndingFade026F:
+    sta z:SpritesLeft
+    cmp #$20
+    bcc StepStageEndingFade026F_at11
+    and #$1F
+    lsr a
+    bcc StepStageEndingFade026F_at12
+    clc
+    adc #$10
+StepStageEndingFade026F_at12:
+    adc #$20
+StepStageEndingFade026F_at11:
+    pha
+    and #$0F
+    sta z:zTemp10
+    lda #$10
+    sec
+    sbc z:zTemp10
+    sta z:SpritesLeft
+    pla
+    lsr a
+    lsr a
+    and #$0C
+    tax
+    lda a:StageEndingFadeRows026E,x
+    sta z:zTemp10
+    lda a:StageEndingFadeRows026E+1,x
+    sta z:zTemp11
+    lda a:StageEndingFadeRows026E+2,x
+    sta z:zTemp12
+    lda a:StageEndingFadeRows026E+3,x
+    sta z:zProduct0
+StepStageEndingFade026F_at14:
+    jsr VecNextRandom
+    bsr MaskVramRowsRandom026F
+    lda z:zTemp10
+    clc
+    adc z:zProduct0
+    sta z:zTemp10
+    bcc StepStageEndingFade026F_at13
+    inc z:zTemp11
+StepStageEndingFade026F_at13:
+    dec z:zTemp12
+    bne StepStageEndingFade026F_at14
+    rts
+
+; @routine 031E:77A StepStageEnding031E
+; @run 6B:8F7A
+; WHAT IT DOES: StepStageEnding's code in the program at 031D, but for no stage $10 test, with this program's tables and fade.
+; HOW: StepStageEnding's code at this address.
+; WAITS: no.
+; Entry: as StepStageEnding. Exit: as the last step left it.
+; Nothing the game does loads this program (codemap.unloaded_programs), so nothing is known to reach it.
+StageEndingSpeeds031E = $8FFB ; a step's speed by step, from 1
+StageEndingTimers031E = $9001 ; a step's timer by step, from 1
+StepStageEnding031E:
+    lda a:OBJ_STATE_BEFORE_HIT+84
+    bne StepStageEnding031E_at0
+    lda z:zStage
+    beq StepStageEnding031E_at1
+    cmp #$0C
+    beq StepStageEnding031E_at1
+    jsr VecCdPlayAgain
+StepStageEnding031E_at1:
+    inc a:OBJ_STATE_BEFORE_HIT+84
+StepStageEnding031E_at0:
+    dec a:OBJ_FLING_WAIT+85
+    bne StepStageEnding031E_at2
+    inc a:OBJ_DISSOLVE_CLOCK_D+85
+    ldy a:OBJ_DISSOLVE_CLOCK_D+85
+    cpy #$07
+    bne StepStageEnding031E_at3
+    stz a:OBJ_FRAME+85
+    smb0 z:zField8E
+    rts
+StepStageEnding031E_at3:
+    lda a:StageEndingSpeeds031E,y
+    lsr a
+    sta a:OBJ_VY_HI+85
+    cla
+    ror a
+    sta a:OBJ_VY_LO+85
+    lda a:StageEndingTimers031E,y
+    sta a:OBJ_FLING_WAIT+85
+StepStageEnding031E_at2:
+    lda a:OBJ_DISSOLVE_CLOCK_D+85
+    cmp #$06
+    bne StepStageEnding031E_at4
+    lda a:OBJ_FLING_WAIT+85
+    cmp #$1F
+    bne StepStageEnding031E_at5
+    stz a:OBJ_FRAME+84
+StepStageEnding031E_at5:
+    sta a:OBJ_CHILD_ORDER+84
+StepStageEnding031E_at4:
+    ldx #$55
+    jsr VecApplyVelocityY
+    dec a:OBJ_FLING_WAIT+84
+    bne StepStageEnding031E_at6
+    inc a:OBJ_DISSOLVE_CLOCK_D+84
+    ldy a:OBJ_DISSOLVE_CLOCK_D+84
+    lda a:StageEndingSpeeds031E,y
+    lsr a
+    sta a:OBJ_VX_HI+84
+    cla
+    ror a
+    sta a:OBJ_VX_LO+84
+    lda a:StageEndingTimers031E,y
+    sta a:OBJ_FLING_WAIT+84
+StepStageEnding031E_at6:
+    ldx #$54
+    jsr VecApplyVelocityX
+    lda a:OBJ_DISSOLVE_CLOCK_D+84
+    cmp #$06
+    beq StepStageEnding031E_at7
+    rts
+StepStageEnding031E_at7:
+    lda a:OBJ_CHILD_ORDER+84
+    bra StepStageEndingFade031F
+
+; @routine 031F:018 StepStageEndingFade031F
+; @run 6B:9018
+; WHAT IT DOES: StepStageEndingFade's code in the program at 031D, with its rows at $9008 and its own mask routine.
+; HOW: StepStageEndingFade's code at this address.
+; WAITS: no.
+; Entry: A the pick. Exit: as the last column left it.
+; Nothing the game does loads this program (codemap.unloaded_programs), so nothing is known to reach it.
+StageEndingFadeRows031E = $9008 ; four bytes a row: the VRAM address, the columns, the address step
+StepStageEndingFade031F:
+    sta z:SpritesLeft
+    cmp #$20
+    bcc StepStageEndingFade031F_at11
+    and #$1F
+    lsr a
+    bcc StepStageEndingFade031F_at12
+    clc
+    adc #$10
+StepStageEndingFade031F_at12:
+    adc #$20
+StepStageEndingFade031F_at11:
+    pha
+    and #$0F
+    sta z:zTemp10
+    lda #$10
+    sec
+    sbc z:zTemp10
+    sta z:SpritesLeft
+    pla
+    lsr a
+    lsr a
+    and #$0C
+    tax
+    lda a:StageEndingFadeRows031E,x
+    sta z:zTemp10
+    lda a:StageEndingFadeRows031E+1,x
+    sta z:zTemp11
+    lda a:StageEndingFadeRows031E+2,x
+    sta z:zTemp12
+    lda a:StageEndingFadeRows031E+3,x
+    sta z:zProduct0
+StepStageEndingFade031F_at14:
+    jsr VecNextRandom
+    bsr MaskVramRowsRandom031F
+    lda z:zTemp10
+    clc
+    adc z:zProduct0
+    sta z:zTemp10
+    bcc StepStageEndingFade031F_at13
+    inc z:zTemp11
+StepStageEndingFade031F_at13:
+    dec z:zTemp12
+    bne StepStageEndingFade031F_at14
+    rts

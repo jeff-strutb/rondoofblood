@@ -210,4 +210,13 @@ typedef struct {
 } PlayStepBuild;
 StageRegs StageSubStepPlayAt(StageRegs r, uint16_t at, const PlayStepBuild *build);
 
+/* What a build of StepStageEnding (024E:7C4) uses: whether stage $10 keeps its music too, its tables, its return addresses, and its mask routine (NULL for the loaded one). */
+typedef struct {
+    bool boss_check;
+    uint16_t speeds, timers, cd_return, y_return, x_return, fade_table, random_return, mask_return;
+    VramMaskExit (*mask)(void);
+} EndingBuild;
+StageExit StepStageEndingAt(uint8_t x, uint8_t y, const EndingBuild *build);
+StageExit StepStageEndingFadeAt(uint8_t pick, const EndingBuild *build);
+
 #endif

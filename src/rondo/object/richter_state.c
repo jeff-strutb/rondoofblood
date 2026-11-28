@@ -490,7 +490,7 @@ void abi_RichterVecSetAnimation(void)
 }
 
 /*
- * @routine 01B9:01B RichterVecSetIdle
+ * @routine 01B9:01B RichterVecAnimationTick
  * @run 6D:A01B
  * WHAT IT DOES: Goes to RichterAnimationTick.
  * HOW: One jump.

@@ -79,13 +79,13 @@ RichterVecCE1D:
 RichterVecSetAnimation:
     jmp RichterSetAnimation
 
-; @routine 01B9:01B RichterVecSetIdle
+; @routine 01B9:01B RichterVecAnimationTick
 ; @run 6D:A01B
 ; WHAT IT DOES: Goes to RichterAnimationTick.
 ; HOW: One jump.
 ; WAITS: no.
 ; Entry, exit: as RichterAnimationTick.
-RichterVecSetIdle:
+RichterVecAnimationTick:
     jmp RichterAnimationTick
 
 ; @routine 01B9:01E RichterVecCE73

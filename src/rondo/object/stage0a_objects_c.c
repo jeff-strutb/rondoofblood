@@ -123,7 +123,7 @@ static void load_record(uint8_t slot, uint16_t ret)
 }
 
 /* One load of the stage entry with zField8E kept on the stack around it; the registers as the code holds them. */
-static StageRegs load_entry_keeping_flags(StageRegs r, uint16_t ret)
+static StageRegs load_entry_keeping_flags(StageRegs r, uint16_t ret, StageExit (*load)(void))
 {
     uint8_t flags = RD8(ZP->field8e);
 
@@ -132,7 +132,7 @@ static StageRegs load_entry_keeping_flags(StageRegs r, uint16_t ret)
     stage_regs_load_shim(r);
     push8(flags);
     jsr_push(ret);
-    r = stage_regs_after(LoadStageEntryQ(), r);
+    r = stage_regs_after(load(), r);
     jsr_pop();
     flags = pull8();
     WR8(ZP->field8e, flags);
@@ -197,7 +197,7 @@ static void scatter(uint16_t low_column, uint16_t high_column, uint8_t object, u
 }
 
 StageExit SetUpStageScrollTwiceAt(StageRegs r, uint16_t effects, uint16_t first_set_up, uint16_t second_set_up,
-                                  StageExit (*load_last)(void))
+                                  StageExit (*load)(void))
 {
     StageExit end;
     ObjArm mapped;
@@ -211,7 +211,7 @@ StageExit SetUpStageScrollTwiceAt(StageRegs r, uint16_t effects, uint16_t first_
     r.nz = a;
     clear_scroll_state(r);
     WR8(OBJ->sprite_flip[0], 0);
-    r = load_entry_keeping_flags(r, 0x891B);
+    r = load_entry_keeping_flags(r, 0x891B, load);
     jsr_push(0x8921);
     mapped = MapOverlayBank7();
     jsr_pop();
@@ -226,11 +226,11 @@ StageExit SetUpStageScrollTwiceAt(StageRegs r, uint16_t effects, uint16_t first_
     r.nz = a;
     if (a != 0) {
         clear_scroll_state(r);
-        r = load_entry_keeping_flags(r, 0x893E);
+        r = load_entry_keeping_flags(r, 0x893E, load);
         r = stage_set_up(r, 0x8944, second_set_up);
     }
     clear_scroll_state(r);
-    end = load_last();                                                   /* falls into $8952 */
+    end = load();                                                        /* falls into $8952 */
     if ((end.set & EXIT_X) == 0) {
         end.x = r.x;
         end.set |= EXIT_X;

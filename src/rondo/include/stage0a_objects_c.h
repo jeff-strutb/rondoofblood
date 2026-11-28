@@ -6,9 +6,9 @@
 #include <stdint.h>
 #include "stage_map.h"
 
-/* SetUpStageScrollTwice for a stage: its effect table, its two set-ups and the load it falls into. */
+/* SetUpStageScrollTwice for a stage: its effect table, its two set-ups and its entry loader (called twice, then fallen into). */
 StageExit SetUpStageScrollTwiceAt(StageRegs r, uint16_t effects, uint16_t first_set_up, uint16_t second_set_up,
-                                  StageExit (*load_last)(void));
+                                  StageExit (*load)(void));
 
 StageExit SetUpStageScrollTwice100E(void);
 void abi_SetUpStageScrollTwice100E(void);

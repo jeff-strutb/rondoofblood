@@ -4,7 +4,8 @@
 ; the next state; then shows frame $79 or steps ($CCC0).
 ; HOW: StopOnLanding with SpriteFlipMask 8.
 ; WAITS: no.
-; Entry: X object. Exit: as the last instruction, call or jump left them.
+; Entry: X the object, Y as the dispatch left it (StopOnLanding's column when it is not falling pale). Exit: X kept; no
+; caller reads more (it ends an object's handler). It runs on into PictureByRise07DE.
 FallPaleAndLand07DE:
     lda a:OBJ_FALL_LO,x
     beq FallPaleAndLand07DE_at0
@@ -36,7 +37,7 @@ FallPaleAndLand07DE_at1:
 ; WHAT IT DOES: Frame $79 while falling; while rising, steps the list at $CCD6.
 ; HOW: The sign of the Y speed.
 ; WAITS: no.
-; Entry: X object. Exit: as the last instruction, call or jump left them.
+; Entry: X the object. Exit: X kept; no caller reads more (it ends an object's handler).
 PictureByRise07DEList = $CCD6 ; a frame list
 PictureByRise07DE:
     lda a:OBJ_VY_HI,x
@@ -56,7 +57,8 @@ PictureByRise07DE_at0:
 ; WHAT IT DOES: Sound $23 on the first screen and a debris burst with count 0.
 ; HOW: A tail jump to StartDebrisBurst.
 ; WAITS: no.
-; Entry: X object. Exit: as the last instruction, call or jump left them.
+; Entry: X the object, Y kept through the calls. Exit: as StartDebrisBurst (a tail jump) with A 0: true (C set) when
+; all six started; Y kept.
 DebrisWithSound07DE:
     lda #$23
     jsr VecSoundIfOnFirstScreen
@@ -69,7 +71,8 @@ DebrisWithSound07DE:
 ; the wait over, faces the player and goes on; checks the ground ($CD55).
 ; HOW: Substate branches.
 ; WAITS: no.
-; Entry: X object. Exit: as the last instruction, call or jump left them.
+; Entry: X the object, Y as the dispatch left it (the frame list's step keeps it when it holds, and it reaches the
+; probe). Exit: X kept; no caller reads more (it ends an object's handler).
 RestThenRise07DEList = $CD4C ; a frame list
 RestThenRise07DE:
     lda a:OBJ_SUBSTATE,x
@@ -120,7 +123,8 @@ RestThenRise07DE_at4:
 ; WHAT IT DOES: Without ground below (probe $2B), stops and goes to state 3.
 ; HOW: ProbeTerrain with SpriteFlipMask 8.
 ; WAITS: no.
-; Entry: X object. Exit: as the last instruction, call or jump left them.
+; Entry: X the object; Y and C as the step before left them (the probe's column and carry). Exit: X kept; no caller
+; reads more (it ends an object's handler).
 RestOffEdge07DE:
     lda #$08
     sta z:SpriteFlipMask
@@ -143,7 +147,7 @@ RestOffEdge07DE_at0:
 ; WHAT IT DOES: Steps the list at $CD4C and walks the way it faces while OBJ_PIECE_PLACE counts; at zero chooses ($CD9F).
 ; HOW: A speed table by facing; then the ground check.
 ; WAITS: no.
-; Entry: X object. Exit: as the last instruction, call or jump left them.
+; Entry: X the object. Exit: X kept; no caller reads more (it ends an object's handler).
 WalkThenChoose07DEList = $CD4C ; a frame list
 WalkThenChoose07DESpeeds = $CD9B ; VX words by facing
 WalkThenChoose07DE:
@@ -170,7 +174,8 @@ WalkThenChoose07DE:
 ; ($CDF2).
 ; HOW: NextRandom's high bits.
 ; WAITS: no.
-; Entry: X object. Exit: as the last instruction, call or jump left them.
+; Entry: X the object. Exit: X kept; no caller reads more (it ends an object's handler). For a leap it runs on into
+; WalkSpeedByFacing07DE.
 ChooseGhoulAttack07DEChoices = $CE04 ; sixteen choices
 ChooseGhoulAttack07DE:
     jsr VecSideOfPlayer
@@ -219,7 +224,7 @@ ChooseGhoulAttack07DE_at2:
 ; WHAT IT DOES: The X speed the table gives for the facing.
 ; HOW: Two loads.
 ; WAITS: no.
-; Entry: X object. Exit: as the last instruction, call or jump left them.
+; Entry: X the object. Exit: X kept; its callers read no register after it.
 WalkSpeedByFacing07DESpeeds = $CE14 ; VX words by facing
 WalkSpeedByFacing07DE:
     lda a:OBJ_FACING_LEFT,x
@@ -237,7 +242,8 @@ WalkSpeedByFacing07DE:
 ; ground check.
 ; HOW: FindFreeSlotFrom30 and StartObjectAtPlace.
 ; WAITS: no.
-; Entry: X object. Exit: as the last instruction, call or jump left them.
+; Entry: X the object, Y as the dispatch left it (it reaches the calls below). Exit: X kept; no caller reads more (it
+; ends an object's handler).
 ThrowAtListEnd07DEList = $CE40 ; a frame list
 ThrowAtListEnd07DE:
     lda #$40
@@ -265,7 +271,8 @@ ThrowAtListEnd07DE_at1:
 ; WHAT IT DOES: Substate 0: on landing takes the walking speed and bounces up to twice by the table; then substate 1 ($CE80).
 ; HOW: StopOnLanding with height $0A.
 ; WAITS: no.
-; Entry: X object. Exit: as the last instruction, call or jump left them.
+; Entry: X the object; Y and C as the dispatch left them (StopOnLanding's column and carry). Exit: X kept; no caller
+; reads more (it ends an object's handler).
 LeapAndBounce07DEBounces = $CE7C ; VY words by bounce
 LeapAndBounce07DE:
     lda a:OBJ_SUBSTATE,x
@@ -297,7 +304,7 @@ LeapAndBounce07DE_at1:
 ; rests ($CECD).
 ; HOW: MoveAndLand with height $0A.
 ; WAITS: no.
-; Entry: X object. Exit: as the last instruction, call or jump left them.
+; Entry: X the object. Exit: X kept; no caller reads more (it ends an object's handler).
 SlowAndLandAfterLeap07DESlows = $CEE2 ; X words by facing
 SlowAndLandAfterLeap07DE:
     lda a:OBJ_FACING_LEFT,x
@@ -348,7 +355,8 @@ SlowAndLandAfterLeap07DE_at1:
 ; WHAT IT DOES: Substate 0 starts a rise of -4; later bursts at Y $D0-$DF, falls, and shows the falling picture.
 ; HOW: Into PictureByRise07DE.
 ; WAITS: no.
-; Entry: X object. Exit: as the last instruction, call or jump left them.
+; Entry: X the object, Y as the dispatch left it (the debris sound's Y). Exit: X kept; no caller reads more (it ends an
+; object's handler). It runs on into PictureByRise07DE.
 DieRisingThenFall07DE:
     lda a:OBJ_SUBSTATE,x
     bne DieRisingThenFall07DE_at0
@@ -374,7 +382,7 @@ DieRisingThenFall07DE_at1:
 ; WHAT IT DOES: Palette $8B, moves down the Y speed and clears the object when the list at $CF27 ends.
 ; HOW: ApplyVelocityY and StepObjectFrames.
 ; WAITS: no.
-; Entry: X object. Exit: as the last instruction, call or jump left them.
+; Entry: X the object. Exit: X kept; no caller reads more (it ends an object's handler).
 SinkPaleAndClear07DEList = $CF27 ; a frame list
 SinkPaleAndClear07DE:
     lda #$8B
@@ -396,7 +404,8 @@ SinkPaleAndClear07DE_at0:
 ; $CF91 and moves sideways.
 ; HOW: Stores and tail jumps.
 ; WAITS: no.
-; Entry: X object. Exit: as the last instruction, call or jump left them.
+; Entry: X the object, Y as the dispatch left it (the sound's Y in state 0). Exit: X kept; no caller reads more (it
+; ends an object's handler).
 DroppedBoneRise07DESpeeds = $CF8D ; VX words by facing
 DroppedBoneRise07DEList = $CF91 ; a frame list
 DroppedBoneRise07DE:
@@ -429,7 +438,7 @@ DroppedBoneRise07DE_at0:
 ; WHAT IT DOES: Takes a killing hit ($CFB3) and goes to the state's handler.
 ; HOW: A table of handlers at $CFAB.
 ; WAITS: no.
-; Entry: X object. Exit: as the last instruction, call or jump left them.
+; Entry: X the object. Exit: as the handler leaves them.
 DieCheckThenByState07DEStates = $CFAB ; a handler per state
 DieCheckThenByState07DE:
     jsr DieWhenHit07DECFB3
@@ -447,7 +456,7 @@ DieCheckThenByState07DE:
 ; WHAT IT DOES: A hit under state 3 turns it into sprite set 3 rising slowly, without a hit box, in state 3.
 ; HOW: Stores.
 ; WAITS: no.
-; Entry: X object. Exit: as the last instruction, call or jump left them.
+; Entry: X the object. Exit: X kept; DieCheckThenByState07DE reads no register after it.
 DieWhenHit07DECFB3:
     lda a:OBJ_HIT_STATUS,x
     and #$80
@@ -475,7 +484,7 @@ DieWhenHit07DECFB3_at0:
 ; WHAT IT DOES: Loads the record; a random speed and X from one of two sides, a random Y, facing the player.
 ; HOW: Tables by NextRandom.
 ; WAITS: no.
-; Entry: X object. Exit: as the last instruction, call or jump left them.
+; Entry: X the object. Exit: X kept; no caller reads more (it ends an object's handler).
 EnterAtRandomEdge07DESides = $D01D ; VX word and X word by side
 EnterAtRandomEdge07DERows = $D025 ; four Y
 EnterAtRandomEdge07DE:

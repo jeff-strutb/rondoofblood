@@ -84,7 +84,8 @@ OvlSlot = $48
 ClipNext = $4A                  ; the next clip buffer (0-15)
 ClipSrc = $4C                   ; 3: a cell's graphics (ClipCell)
 ClipRows = $50                  ; the top rows of the overlay piece above the flat line
-ClipFlip = $52                  ; $80: the object flipped down
+ClipFlip = $52                  ; $0F: the object flipped down
+CgVer   = $54                   ; the sprite colours' version: one on whenever a table's differ from the last's
 ; diagnosis (nsat.py reads them from a BW-RAM dump): the sprite table's entries as the PC Engine's SAT would hold them
 VSatLog = $420000               ; 64 x 8: this table's entries so far (zp $00-$07 at each NativeSatEntry)
 VSatN   = $420F00               ; 2: entries so far
@@ -1817,13 +1818,36 @@ NativeSatDone:
     lda z:PalOver
     beq :+
     jsr MergeExtra
-:   lda z:MSnes                 ; CgBuf's sprite half the table's colours as well (what the raster effects read)
+:   lda z:MSnes                 ; the colours as the last table's (the other buffer): the same version, which the
+    tax                         ; S-CPU does not move again; else a new one (TableCgVer, scpu.s OamPart)
+    eor #$0100
+    tay
+    lda #$0080
+    sta z:MI
+:   lda f:SPRBANK,x
+    phx
+    tyx
+    cmp f:SPRBANK,x
+    plx
+    bne @cgnew
+    inx
+    inx
+    iny
+    iny
+    dec z:MI
+    bne :-
+    bra @cgver
+@cgnew:
+    inc z:CgVer
+@cgver:
+    lda z:MBuf
     tax
-    ldy #.loword(CgBuf) + $100
-    lda #$00FF
-    phb
-    mvn #^SprCg, #^CgBuf
-    plb
+    sep #$20
+    .a8
+    lda z:CgVer
+    sta f:TableCgVer,x
+    rep #$20
+    .a16
 .ifdef DIAG
     lda f:SprFrame              ; diagnosis: the table whole, its entries and its OAM, by SprFrame AND 3 (VSatDone)
     and #$0003

@@ -72,6 +72,7 @@ OamBuf2     = OamBuf + $220     ; 544: the second OAM buffer (the tables are bui
 SprCg       = $421000           ; 2 x 256: each buffer's table's sprite colours (CGRAM $80-$FF)
 PendMark    = $421400           ; 2 x 2: each buffer's table's cell upload mark (CellUpCount at its end)
 PendSpr     = $421404           ; 2: each buffer's table's SprFrame
+TableCgVer  = $421406           ; 2: each buffer's table's sprite colours' version (the S-CPU moves them when it changes)
 SlotUse     = $421420           ; 2 x 16: the slots each buffer's table uses (a bit each)
 TablePalOf  = $421410           ; 2 x 16: each buffer's table's PC Engine -> SNES sprite palette map ($FF none)
 RasterTableBig = $422000        ; 1024: raster.s's (effect 26's table of 112 bands)

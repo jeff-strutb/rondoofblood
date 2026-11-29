@@ -659,7 +659,18 @@ OamPart:
     sta $4304
     lda #$01
     sta $420B
-    lda #$80                    ; the sprite colours: CGRAM $80 on
+    rep #$20                    ; the sprite colours, when their version is not what CGRAM holds
+    .a16
+    lda OamB
+    and #$00FF
+    tax
+    sep #$20
+    .a8
+    lda f:TableCgVer,x
+    cmp PpuCgVer
+    beq @cgsame
+    sta PpuCgVer
+    lda #$80                    ; CGRAM $80 on
     sta $2121
     ldx #$2200
     stx $4300
@@ -679,6 +690,7 @@ OamPart:
     sta $4304
     lda #$01
     sta $420B
+@cgsame:
     lda OamSeqNow
     sta OamSeqShown
     rep #$20                    ; the table shown: the slots it uses, its frame and buffer
@@ -732,6 +744,8 @@ OamSeqShown:
     .byte 0
 OamB:
     .byte 0
+PpuCgVer:
+    .byte $FF                   ; the sprite colours' version CGRAM holds ($FF: none yet)
 OamSrc:
     .word .loword(OamBuf), .loword(OamBuf2)
 CgSrc:

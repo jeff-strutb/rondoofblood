@@ -61,7 +61,10 @@ NativeMapWrite:
     asl a
     tax
     lda f:NativeScratch+14
-    sta f:MapBuf,x
+    cmp f:MapBuf,x
+    bne :+
+    jmp @same                   ; the entry the picture has already: nothing to move
+:   sta f:MapBuf,x
     lda 1,s                     ; the column copy (MapCol: column-major, 64 entries a column), its column marked
     and #$003F
     xba
@@ -114,6 +117,7 @@ NativeMapWrite:
 @done:
     rep #$20
     .a16
+@same:
     plx
     pla
     rts

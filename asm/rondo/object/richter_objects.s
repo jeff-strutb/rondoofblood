@@ -920,7 +920,7 @@ RichterObjectStopY:
 ; each of slots 1 to 15 as a piece.
 ; HOW: RichterDeathFrame for slot 0; ScrollStep cleared; RichterDeathPieceFrame for X 1 to $0F.
 ; WAITS: no.
-; Entry: nothing. Exit: X $10, N clear, Z and C set; A and Y as the last piece left them.
+; Entry: nothing. Exit: X $10; Y as the last piece left it; no caller reads more.
 RichterDeathObjects:
     clx
     jsr RichterDeathFrame
@@ -946,7 +946,8 @@ RichterDeathObjects_at0:
 ; HOW: RichterObjectScrollAndMove, RichterObjectFall, RichterAnimationRunning, RichterDeathSound;
 ; RichterDeathPointRow.
 ; WAITS: no.
-; Entry: X 0. Exit: as its last step leaves the registers.
+; Entry: the player's slot, 0 (X). Exit: X 0; Y as the callees and the loop leave it (a later sound call
+; pushes it); no caller reads more.
 RichterDeathFrame:
     lda a:OBJ_KIND,x
     bne RichterDeathFrame_at0
@@ -1015,8 +1016,8 @@ RichterDeathFrame_at7:
 ; counts down, and at 0 his frame and kind go.
 ; HOW: RichterDeathPointStep X times.
 ; WAITS: no.
-; Entry: X the count, zTemp08-09 the first point. Exit: counting, N and Z from OBJ_WORK_J, A zTemp0F; ended,
-; A zTemp0F, Z set. X 0; Y as the stage's code left it; C and V from the last point's add.
+; Entry: the count (X), zTemp08-09 the first point. Exit: X 0; Y as the stage's code left it; no caller
+; reads more.
 RichterDeathPointRow:
     lda a:OBJ_WORK_K
     sta z:zTemp0F
@@ -1038,8 +1039,9 @@ RichterDeathPointRow_at0:
 ; on and counts X down.
 ; HOW: The JSR to $8009 (the C of the routine resident there), a 16-bit add of $0040, DEX.
 ; WAITS: no.
-; Entry: X the count, the rest as the stage's code takes them. Exit: A the point's high byte, C and V from
-; its add, X one less, N and Z from it; Y as the stage's code left it.
+; Entry: X the count, the rest as the stage's code takes them. Exit: the count left (X, N and Z from it),
+; one below the X the stage's code left; A the point's high byte, C and V from its add (the next call to the
+; stage's code is entered with them); Y as the stage's code left it.
 RichterDeathPointStep:
     jsr StageVecClearBitRows
     lda z:zTemp08
@@ -1057,7 +1059,8 @@ RichterDeathPointStep:
 ; WHAT IT DOES: One of the death's pieces, slots 1 to 15: its state's handler, if the slot holds an object.
 ; HOW: zRichterObject keeps the slot; the four words at $C13D by OBJ_STATE.
 ; WAITS: no.
-; Entry: X the slot. Exit: empty, A 0, Z set; else as the handler.
+; Entry: the slot (X). Exit: X the slot, as the handler leaves it from zRichterObject (the caller counts on
+; from it); Y as the handler leaves it.
 RichterDeathPieceFrame:
     lda a:OBJ_KIND,x
     bne RichterDeathPieceFrame_at0
@@ -1077,8 +1080,8 @@ RichterDeathPieceFrame_at1:
 ; HOW: The slot's bytes at $C218 and $C228 as RichterObjectAtPlayer's offsets; Y speed $FF and the byte at
 ; $C1E8; X speed the word at $C1F8; RichterObjectMarkOn; a jump to RichterObjectStartAnimation.
 ; WAITS: no.
-; Entry: zRichterObject the slot. Exit: counting, N and Z from the timer; else as
-; RichterObjectStartAnimation.
+; Entry: zRichterObject the slot. Exit: X the slot; Y as the animation's start leaves it once it starts; no
+; caller reads more.
 RichterDeathPieceStart:
     ldx z:zRichterObject
     dec a:OBJ_ANIM_TIMER,x
@@ -1110,8 +1113,8 @@ RichterDeathPieceStart_at0:
 ; WHAT IT DOES: A death piece moves with the scroll and falls slowly; then X against $0F.
 ; HOW: RichterObjectScrollAndMove, RichterObjectFallSlow, CPX.
 ; WAITS: no.
-; Entry: zRichterObject the slot. Exit: X the slot, N, Z and C from comparing it with $0F; A and V as the
-; fall left them.
+; Entry: zRichterObject the slot. Exit: the slot (X); Z set (with N and C of the compare) for the last
+; piece, which its callers branch on.
 RichterDeathPieceMove:
     ldx z:zRichterObject
     jsr RichterObjectScrollAndMove
@@ -1125,8 +1128,8 @@ RichterDeathPieceMove_at0:
 ; WHAT IT DOES: A death piece's state 1: moves until its animation ends, then the next state.
 ; HOW: RichterDeathPieceMove, RichterObjectAnimationWait, a jump to RichterObjectNextState.
 ; WAITS: no.
-; Entry: zRichterObject the slot. Exit: waiting, as RichterObjectAnimationWait; else as
-; RichterObjectNextState.
+; Entry: zRichterObject the slot. Exit: X the slot; no caller reads more. Where the animation still runs,
+; RichterObjectAnimationWait drops this routine's return address.
 RichterDeathPieceFly:
     jsr RichterDeathPieceMove
     jsr RichterObjectAnimationWait
@@ -1138,8 +1141,7 @@ RichterDeathPieceFly:
 ; 0, starts the end's row ($40, OBJ_WORK_K 0) and goes on.
 ; HOW: RichterDeathPieceMove; its RTS where it is not the last ($C186); RichterObjectNextState.
 ; WAITS: no.
-; Entry: zRichterObject the slot. Exit: as RichterDeathPieceMove, or N and Z from OBJ_WORK_J, or as
-; RichterObjectNextState.
+; Entry: zRichterObject the slot. Exit: X the slot; no caller reads more.
 RichterDeathPieceFall:
     jsr RichterDeathPieceMove
     bne RichterDeathPieceMove_at0
@@ -1156,7 +1158,8 @@ RichterDeathPieceFall:
 ; and when the player's OBJ_WORK_J runs out clears slots 1 to 15 and sets zField89 to 1.
 ; HOW: RichterDeathPieceMove; RichterDeathPointRow; ClearObject (through its kernel vector).
 ; WAITS: no.
-; Entry: zRichterObject the slot. Exit: as its last step; ended, A 1, X the slot, N and Z from it.
+; Entry: zRichterObject the slot. Exit: X the slot; Y as the stage's code left it on the last piece; no
+; caller reads more.
 RichterDeathPieceEnd:
     jsr RichterDeathPieceMove
     bne RichterDeathPieceMove_at0
@@ -1191,7 +1194,8 @@ RichterDeathPieceEnd_at0:
 ; HOW: RichterObjectSetAnimation; StageTileRead ($8006); RichterStartHitScript with X pushed;
 ; RichterObjectAnimationWait; ClearObject (through its kernel vector).
 ; WAITS: no.
-; Entry: zRichterObject the slot. Exit: as its last instruction or call left them.
+; Entry: zRichterObject the slot. Exit: X the slot; Y as its last table index or call leaves it; no caller
+; reads more.
 RichterCompanionKind1:
     ldx z:zRichterObject
     lda a:OBJ_STATE,x
@@ -1284,7 +1288,7 @@ RichterCompanionKind1_at3:
 ; HOW: RichterObjectTake2FE8, RichterObjectAtPlayerPlace, RichterObjectNextState, RichterObjectMarkOn;
 ; ClearObject (through its kernel vector).
 ; WAITS: no.
-; Entry: zRichterObject the slot. Exit: as its last instruction or call left them.
+; Entry: zRichterObject the slot. Exit: X the slot; no caller reads more.
 RichterCompanionKind3:
     ldx z:zRichterObject
     lda a:OBJ_STATE
@@ -1315,7 +1319,7 @@ RichterCompanionKind3_at0:
 ; WHAT IT DOES: Runs slots 1 and 2.
 ; HOW: zRichterObject each slot; RichterCompanionByKind.
 ; WAITS: no.
-; Entry: nothing. Exit: X 3, N clear, Z and C set; A and Y as the last handler left them.
+; Entry: nothing. Exit: X 3; Y as the last handler left it; no caller reads more.
 RichterCompanions:
     ldx #$01
 RichterCompanions_at0:
@@ -1332,7 +1336,8 @@ RichterCompanions_at0:
 ; RichterCompanionKind3, RichterCompanionKind4.
 ; HOW: The five words at $C340 by OBJ_KIND.
 ; WAITS: no.
-; Entry: X the slot. Exit: as the handler leaves them.
+; Entry: the slot (X). Exit: X as the handler leaves it (the slot, from zRichterObject, or for kind 0
+; zRichterObject); Y as the handler leaves it.
 RichterCompanionByKind:
     lda a:OBJ_KIND,x
     asl a
@@ -1347,7 +1352,7 @@ RichterCompanionByKind:
 ; HOW: RichterObjectFromPlayer, RichterObjectMarkOn, RichterCompanionAtPlayer, RichterObjectSetAnimation,
 ; RichterObjectNextState; RichterObjectScrollAndMove, RichterObjectAnimationRunning; ClearObject.
 ; WAITS: no.
-; Entry: zRichterObject the slot. Exit: as its last call left them.
+; Entry: zRichterObject the slot. Exit: X the slot; Y as its last call leaves it; no caller reads more.
 RichterCompanionKind4:
     ldx z:zRichterObject
     lda a:OBJ_STATE,x
@@ -1371,7 +1376,7 @@ RichterCompanionKind4_at0:
 ; $C386, two bytes at twice the slot less 1 plus the byte at $C396 by his state.
 ; HOW: A jump to RichterObjectAtPlayer with zTemp04 and zTemp06.
 ; WAITS: no.
-; Entry: X the slot. Exit: as RichterObjectAtPlayer, Y the offset.
+; Entry: the slot (X). Exit: X kept; Y the offset into the places; no caller reads more.
 RichterCompanionAtPlayer:
     txa
     dec a
@@ -1391,7 +1396,7 @@ RichterCompanionAtPlayer:
 ; WHAT IT DOES: Richter's objects' frame: slots 1 and 2, then each of slots 3 to 15 by its kind.
 ; HOW: RichterCompanions; RichterObjectByKind for X 3 to $0F.
 ; WAITS: no.
-; Entry: nothing. Exit: X $10, N clear, Z and C set; A and Y as the last handler left them.
+; Entry: nothing. Exit: X $10; Y as the last handler left it; no caller reads more.
 RichterObjects:
     jsr RichterCompanions
     ldx #$03
@@ -1407,7 +1412,7 @@ RichterObjects_at0:
 ; WHAT IT DOES: Runs an object of slots 3 to 15 by its kind: the 23 handlers at $C3BE.
 ; HOW: zRichterObject the slot; the jump by twice OBJ_KIND.
 ; WAITS: no.
-; Entry: X the slot. Exit: as the handler leaves them.
+; Entry: the slot (X). Exit: X and Y as the handler leaves them.
 RichterObjectByKind:
     stx z:zRichterObject
     lda a:OBJ_KIND,x
@@ -1420,7 +1425,7 @@ RichterObjectByKind:
 ; WHAT IT DOES: Marks the object on, then as RichterObjectFromPlayer.
 ; HOW: RichterObjectMarkOn; runs on into RichterObjectFromPlayer.
 ; WAITS: no.
-; Entry: X object. Exit: as RichterObjectFromPlayer.
+; Entry: the object (X). Exit: as RichterObjectFromPlayer.
 RichterObjectMarkThenFromPlayer:
     jsr RichterObjectMarkOn
 
@@ -1435,7 +1440,8 @@ RichterObjectMarkThenFromPlayer:
 ; RichterObjectCharge, RichterObjectQuicken, RichterObjectAnimationRunning, RichterChargePads,
 ; RichterObjectFlash, RichterWhipStrike, RichterObjectHitboxOn, RichterObjectMarkOn; ClearObject.
 ; WAITS: no.
-; Entry: zRichterObject the slot. Exit: as its last instruction or call left them.
+; Entry: zRichterObject the slot. Exit: X the slot; Y as its last table index or call leaves it; no caller
+; reads more.
 RichterWhipFrame:
     ldx z:zRichterObject
     lda a:OBJ_STATE,x
@@ -1492,8 +1498,8 @@ RichterWhipFrame_at1:
 ; the spark and PlayerWhipStruck; then OBJ_HIT_BY_SLOT is cleared.
 ; HOW: RichterWhipSpark.
 ; WAITS: no.
-; Entry: X the whip's slot. Exit: Y the hitter's slot; as the compares or RichterWhipSpark left the rest, A 1
-; after a strike.
+; Entry: the whip's slot (X). Exit: X kept; Y the hitter's slot, or as the spark left it; no caller reads
+; more.
 RichterWhipStrike:
     ldy a:OBJ_HIT_BY_SLOT,x
     cpy #$10
@@ -1514,8 +1520,7 @@ RichterWhipStrike_at0:
 ; the hit (StageHitReport's boxes), kind $16 in the next slot, frame $7D, sprite set 1, animation $1A.
 ; HOW: Averages by ADC and ROR; ClearObject (through its kernel vector), RichterObjectSetAnimation; X back.
 ; WAITS: no.
-; Entry: X the whip's slot. Exit: slot 4 in use, A its kind, N and Z from it; else X the whip's slot, N and
-; Z from it, A, Y, C and V as RichterObjectSetAnimation left them.
+; Entry: the whip's slot (X). Exit: X kept; Y as the spark's animation leaves it; no caller reads more.
 RichterWhipSpark:
     lda a:StageHitReport+2
     clc
@@ -1556,7 +1561,8 @@ RichterWhipSpark_at0:
 ; WHAT IT DOES: Kind $16, the whip's spark: moves with the scroll until its animation ends, then is emptied.
 ; HOW: RichterObjectScrollAndMove, RichterObjectAnimationRunning; ClearObject.
 ; WAITS: no.
-; Entry: zRichterObject the slot. Exit: as RichterObjectAnimationRunning.
+; Entry: zRichterObject the slot. Exit: X the slot; Y as the animation's step leaves it; no caller reads
+; more.
 RichterKind22Frame:
     ldx z:zRichterObject
     jsr RichterObjectScrollAndMove
@@ -1574,7 +1580,7 @@ RichterKind22Frame_at0:
 ; HOW: RichterFlagsAgainstFour; RichterObjectFromPlayer, RichterObjectAtPlayer, SetVelocityXFromTable,
 ; NegateVelocityXIfFacingLeft, SetVelocityYFromTable; runs on into RichterObjectStartAnimation.
 ; WAITS: no.
-; Entry: zRichterObject the slot. Exit: as its last step left them.
+; Entry: zRichterObject the slot. Exit: X the slot; Y as its last call leaves it; no caller reads more.
 RichterKind2Frame:
     ldx z:zRichterObject
     lda a:OBJ_STATE,x
@@ -1612,7 +1618,8 @@ RichterKind2Frame_at2:
 ; WHAT IT DOES: Starts an object's animation, sprite set 1, and its next state.
 ; HOW: RichterObjectSetAnimation; runs on into RichterObjectNextState.
 ; WAITS: no.
-; Entry: A the animation, X object. Exit: as RichterObjectNextState.
+; Entry: the object and the animation (X, A). Exit: X kept; Y, C and V as RichterObjectSetAnimation left
+; them, A 1, N and Z from the new state.
 RichterObjectStartAnimation:
     jsr RichterObjectSetAnimation
     lda #$01
@@ -1628,7 +1635,8 @@ RichterObjectStartAnimation:
 ; RichterObjectSetAnimation, RichterObjectAnimationRunning, RichterObjectHitboxByFrame; ClearObject;
 ; RichterObjectScrollAndMove; runs on into RichterObjectFallCapped.
 ; WAITS: no.
-; Entry: X the slot. Exit: as its last instruction or call left them.
+; Entry: the slot (X). Exit: X the slot; Y as its last call leaves it (its sounds push X and Y); no caller
+; reads more.
 RichterKind2Fly:
     lda a:OBJ_HITBOX_ON,x
     beq RichterKind2Fly_at0
@@ -1687,7 +1695,8 @@ RichterKind2Fly_at5:
 ; WHAT IT DOES: Adds A to an object's Y speed as a fall, held at $0700.
 ; HOW: RichterObjectSetFall; at 7 and up the speed is $0700.
 ; WAITS: no.
-; Entry: A the pull, X object. Exit: as RichterObjectSetFall, or A 7, N and Z from it, C set.
+; Entry: the object and the pull (X, A). Exit: X kept; A, N, Z, C and V as RichterObjectSetFall left them,
+; or as the compare with 7 and the hold at it did; no caller reads more.
 RichterObjectFallCapped:
     clc
     adc a:OBJ_VY_LO,x
@@ -1706,7 +1715,7 @@ RichterObjectFallCapped_at0:
 ; WHAT IT DOES: Kind 3: runs its state's handler.
 ; HOW: RichterStateDoubled; the five words at $C653.
 ; WAITS: no.
-; Entry: zRichterObject the slot. Exit: as the handler leaves them.
+; Entry: zRichterObject the slot. Exit: as the state's handler leaves X and Y.
 RichterKind3Frame:
     jsr RichterStateDoubled
     jmp (RichterKind3States,x)
@@ -1718,7 +1727,7 @@ RichterKind3Frame:
 ; HOW: RichterFlagsAgainstFour, RichterObjectFromPlayer, RichterObjectAtPlayer, SetVelocityXFromTable,
 ; NegateVelocityXIfFacingLeft; a jump to RichterObjectStartAnimation.
 ; WAITS: no.
-; Entry: zRichterObject the slot. Exit: as its last step left them.
+; Entry: zRichterObject the slot. Exit: X the slot; Y as its calls leave it; no caller reads more.
 RichterKind3Start:
     ldx z:zRichterObject
     lda a:OBJ_STATE
@@ -1750,7 +1759,7 @@ RichterKind3Start_at1:
 ; the scroll, held $11 above his Y; the next state when the count reaches 2.
 ; HOW: RichterObjectAnimationTick, RichterObjectScrollAndMove, RichterObjectNextState; ClearObject.
 ; WAITS: no.
-; Entry: zRichterObject the slot. Exit: as its last instruction or call left them.
+; Entry: zRichterObject the slot. Exit: X the slot; Y as its calls leave it; no caller reads more.
 RichterKind3Rise:
     ldx z:zRichterObject
     inc a:OBJ_WORK_E,x
@@ -1781,7 +1790,8 @@ RichterKind3Rise_at1:
 ; $C7C7 by facing (both bytes), sound $11; then the count, and as RichterKind3Move.
 ; HOW: SoundCommand; RichterKind3Count; runs on into RichterKind3Move.
 ; WAITS: no.
-; Entry: zRichterObject the slot. Exit: as RichterKind3Move.
+; Entry: zRichterObject the slot. Exit: X the slot; Y as its last table index or call leaves it; no caller
+; reads more.
 RichterKind3Out:
     ldx z:zRichterObject
     lda a:OBJ_WORK_P,x
@@ -1808,7 +1818,7 @@ RichterKind3Out_at0:
 ; sign turns.
 ; HOW: RichterKind3Trail, RichterObjectAnimationTick, RichterObjectHitboxOn, RichterObjectScrollAndMove.
 ; WAITS: no.
-; Entry: X the slot. Exit: as its last instruction left them.
+; Entry: the slot (X). Exit: X kept; Y its last table index, or as its calls leave it; no caller reads more.
 RichterKind3Move:
     jsr RichterKind3Trail
     jsr RichterObjectAnimationTick
@@ -1847,7 +1857,8 @@ RichterKind3Move_at0:
 ; HOW: The words at $C98D; SetVelocityYFromTable; SoundCommand; RichterObjectNextState; RichterKind3Count;
 ; ObjectTouchesPlayerBox; the X high bytes at $C7FD; ClearObject.
 ; WAITS: no.
-; Entry: zRichterObject the slot. Exit: as its last step left them.
+; Entry: zRichterObject the slot. Exit: X the slot; Y as its last table index or call leaves it; no caller
+; reads more.
 RichterKind3Back:
     ldx z:zRichterObject
     lda a:OBJ_ANIM_TIMER,x
@@ -1895,7 +1906,7 @@ RichterKind3Back_at2:
 ; WHAT IT DOES: Kind 3 after a deflection: falls as RichterObjectFall38, emptied when its timer runs out.
 ; HOW: RichterObjectFall38; ClearObject.
 ; WAITS: no.
-; Entry: zRichterObject the slot. Exit: counting, N and Z from the timer.
+; Entry: zRichterObject the slot. Exit: X the slot; Y as its calls leave it; no caller reads more.
 RichterKind3Drop:
     jsr RichterObjectFall38
     lda a:OBJ_ANIM_TIMER,x
@@ -1910,7 +1921,8 @@ RichterKind3Drop:
 ; high nibble; sound 7 every sixteenth count, or with animation $0B sound 8 every fourth.
 ; HOW: Tail jumps to SoundCommand; ClearObject at $FF.
 ; WAITS: no.
-; Entry: X the slot. Exit: as its last instruction or call left them.
+; Entry: the slot (X). Exit: X kept; Y the count's table index, or as its sound leaves it; no caller reads
+; more.
 RichterKind3Count:
     lda a:OBJ_WORK_E,x
     cmp #$FF
@@ -1947,7 +1959,8 @@ RichterKind3Count_at2:
 ; the next two slots.
 ; HOW: ClearObjectInYAndCopyPlace.
 ; WAITS: no.
-; Entry: X the slot. Exit: as its last instruction or call left them; Y the slot looked at.
+; Entry: the slot (X). Exit: X kept; Y the slot it looked at last, which a later sound call pushes; no
+; caller reads more.
 RichterKind3Trail:
     inc a:OBJ_WORK_F,x
     lda a:OBJ_WORK_F,x
@@ -1978,7 +1991,7 @@ RichterKind3Trail_at1:
 ; HOW: RichterObjectFromPlayer, SetVelocityYFromTable, RichterObjectStartAnimation;
 ; RichterObjectScrollAndMove, RichterObjectAnimationWait; ClearObject.
 ; WAITS: no.
-; Entry: zRichterObject the slot. Exit: as its last step left them.
+; Entry: zRichterObject the slot. Exit: X the slot; Y as its calls leave it; no caller reads more.
 RichterKind9Frame:
     ldx z:zRichterObject
     lda a:OBJ_STATE,x
@@ -1998,7 +2011,7 @@ RichterKind9Frame_at0:
 ; WHAT IT DOES: Kind 5: runs its state's handler.
 ; HOW: RichterStateDoubled; the four words at $C85E.
 ; WAITS: no.
-; Entry: zRichterObject the slot. Exit: as the handler leaves them.
+; Entry: zRichterObject the slot. Exit: as the state's handler leaves X and Y.
 RichterKind5Frame:
     jsr RichterStateDoubled
     jmp (RichterKind5States,x)
@@ -2009,7 +2022,7 @@ RichterKind5Frame:
 ; and throws as RichterKind5Start.
 ; HOW: OBJ_KIND; RichterKind5Start's aim from $C8A6.
 ; WAITS: no.
-; Entry: X the slot. Exit: as RichterKind5Throw.
+; Entry: the slot (X). Exit: X kept; Y as the throw leaves it; no caller reads more.
 RichterKind5Spread:
     inx
     lda #$05
@@ -2026,7 +2039,7 @@ RichterKind5Spread:
 ; first of three (slots 5, 8, $0B) spreads to the next two; each is aimed by its place and thrown.
 ; HOW: RichterFlagsAgainstFour; RichterKind5Spread; the words at $C866; runs on into RichterKind5Throw.
 ; WAITS: no.
-; Entry: zRichterObject the slot. Exit: as its last step left them.
+; Entry: zRichterObject the slot. Exit: X the slot; Y as its calls leave it; no caller reads more.
 RichterKind5Start:
     ldx z:zRichterObject
     lda a:OBJ_STATE
@@ -2062,7 +2075,8 @@ RichterKind5Start_at0:
 ; HOW: SoundCommand, RichterObjectFromPlayer, RichterObjectAtPlayer, SetVelocityXFromTable,
 ; NegateVelocityXIfFacingLeft, RichterObjectStartAnimation.
 ; WAITS: no.
-; Entry: X the slot. Exit: A $49, N and Z from the next state; the rest as RichterObjectStartAnimation.
+; Entry: the slot (X). Exit: X kept; Y as its calls leave it (its sound pushes X and Y); no caller reads
+; more.
 RichterKind5Throw:
     lda #$07
     jsr VecSoundCommand
@@ -2092,7 +2106,8 @@ RichterKind5Throw:
 ; HOW: ClearObjectIfOffRange; OBJ_HIT_BY_SLOT; RichterObjectScrollAndMove, RichterObjectHitboxOn,
 ; RichterObjectStopX; the words at $C98D; RichterObjectSetAnimation, SetVelocityYFromTable, SoundCommand.
 ; WAITS: no.
-; Entry: zRichterObject the slot. Exit: as its last instruction or call left them.
+; Entry: zRichterObject the slot. Exit: X the slot; Y its last table index or as its calls leave it; no
+; caller reads more.
 RichterKind5Fly:
     ldx z:zRichterObject
     jsr ClearObjectIfOffRange
@@ -2151,7 +2166,7 @@ RichterKind5Fly_at2:
 ; WHAT IT DOES: Kind 5 after a hit: moved with the scroll, emptied when its timer runs out.
 ; HOW: RichterObjectScrollAndMove; ClearObjectIfOffRange's jump to ClearObject ($C98A).
 ; WAITS: no.
-; Entry: zRichterObject the slot. Exit: counting, N and Z from the timer.
+; Entry: zRichterObject the slot. Exit: X the slot; no caller reads more.
 RichterKind5Stuck:
     ldx z:zRichterObject
     jsr RichterObjectScrollAndMove
@@ -2167,7 +2182,8 @@ RichterKind5Stuck_at0:
 ; HOW: ClearObjectIfOffRange, RichterObjectScrollAndMove, RichterObjectSetFall, a tail jump to
 ; RichterObjectAnimationTick.
 ; WAITS: no.
-; Entry: zRichterObject the slot. Exit: as RichterObjectAnimationTick.
+; Entry: zRichterObject the slot. Exit: X the slot; A, N, Z, C and Y as RichterObjectAnimationTick leaves
+; them.
 RichterObjectFall38:
     ldx z:zRichterObject
     jsr ClearObjectIfOffRange
@@ -2183,7 +2199,7 @@ RichterObjectFall38:
 ; WHAT IT DOES: Kind 6: runs its state's handler.
 ; HOW: RichterStateDoubled; the seven words at $C997.
 ; WAITS: no.
-; Entry: zRichterObject the slot. Exit: as the handler leaves them.
+; Entry: zRichterObject the slot. Exit: as the state's handler leaves X and Y.
 RichterKind6Frame:
     jsr RichterStateDoubled
     jmp (RichterKind6States,x)
@@ -2196,7 +2212,8 @@ RichterKind6Frame:
 ; state.
 ; HOW: SoundCommand; RichterObjectSetAnimation; RichterKind6CircleStart; a jump to RichterObjectNextState.
 ; WAITS: no.
-; Entry: zRichterObject the slot. Exit: as RichterObjectNextState.
+; Entry: zRichterObject the slot. Exit: X the slot; Y as its calls leave it (the sound pushes X and Y); no
+; caller reads more.
 RichterKind6Start:
     ldx z:zRichterObject
     txa
@@ -2243,7 +2260,7 @@ RichterKind6Start_at0:
 ; animation $0E and the next state.
 ; HOW: RichterKind6CircleStep, RichterObjectAnimationTick; RichterKind6Count's RTS ($CA36) before then.
 ; WAITS: no.
-; Entry: zRichterObject the slot. Exit: as its last instruction or call left them.
+; Entry: zRichterObject the slot. Exit: X the slot; Y as its calls leave it; no caller reads more.
 RichterKind6Circle:
     ldx z:zRichterObject
     jsr RichterKind6CircleStep
@@ -2261,8 +2278,8 @@ RichterKind6Circle:
 ; state.
 ; HOW: RichterObjectAnimationWait; a jump to RichterObjectNextState.
 ; WAITS: no.
-; Entry: zRichterObject the slot. Exit: waiting, as RichterObjectAnimationWait; else as
-; RichterObjectNextState.
+; Entry: zRichterObject the slot. Exit: X the slot; Y the timers' index once they are loaded; no caller
+; reads more. While the animation runs, RichterObjectAnimationWait drops this routine's return address.
 RichterKind6Hold:
     ldx z:zRichterObject
     jsr RichterObjectAnimationWait
@@ -2283,7 +2300,7 @@ RichterKind6Hold:
 ; then animation $0F and the next state.
 ; HOW: OBJ_HURT_TIMER and OBJ_ANIM_TIMER; RichterObjectSetAnimation, RichterObjectNextState.
 ; WAITS: no.
-; Entry: zRichterObject the slot. Exit: counting, N and Z from the count; else as RichterObjectNextState.
+; Entry: zRichterObject the slot. Exit: X the slot; Y as its calls leave it; no caller reads more.
 RichterKind6Count:
     ldx z:zRichterObject
     dec a:OBJ_HURT_TIMER,x
@@ -2303,7 +2320,8 @@ RichterKind6Count_at1:
 ; WHAT IT DOES: Kind 6: the next state once its animation ends.
 ; HOW: RichterObjectAnimationWait, a jump to RichterObjectNextState.
 ; WAITS: no.
-; Entry: zRichterObject the slot. Exit: as RichterObjectAnimationWait or RichterObjectNextState.
+; Entry: zRichterObject the slot. Exit: X the slot; no caller reads more. While the animation runs,
+; RichterObjectAnimationWait drops this routine's return address.
 RichterKind6Wait:
     ldx z:zRichterObject
     jsr RichterObjectAnimationWait
@@ -2315,7 +2333,8 @@ RichterKind6Wait:
 ; all in state 6 with animation $10 and sprite set 3.
 ; HOW: OBJ_STATE of each; RichterObjectSetAnimation with X pushed.
 ; WAITS: no.
-; Entry: zRichterObject the slot. Exit: as its last instruction or call left them.
+; Entry: zRichterObject the slot. Exit: X the slot; Y the slot looked at last, or as the last animation's
+; start leaves it; no caller reads more.
 RichterKind6Gather:
     ldx z:zRichterObject
     cpx #$0F
@@ -2352,8 +2371,8 @@ RichterKind6Gather_at3:
 ; TimeSlowMode off, emptied.
 ; HOW: RichterObjectAnimationWait; ClearObject.
 ; WAITS: no.
-; Entry: zRichterObject the slot. Exit: as RichterObjectAnimationWait, or A 2 and the rest as ClearObject
-; keeps them.
+; Entry: zRichterObject the slot. Exit: X the slot; no caller reads more. While the animation runs,
+; RichterObjectAnimationWait drops this routine's return address.
 RichterKind6Fade:
     ldx z:zRichterObject
     dec a:OBJ_Y_LO,x
@@ -2370,7 +2389,7 @@ RichterKind6Fade:
 ; cleared and a kind 3 companion in slot 1 or 2 is emptied. Then it is emptied.
 ; HOW: RichterClaimKind3Slot; ClearObjectInY (through its kernel vector); ClearObject.
 ; WAITS: no.
-; Entry: X the slot. Exit: as the last call left them.
+; Entry: the slot (X). Exit: X kept; Y the companion slot looked at; no caller reads more.
 RichterKind7End:
     lda a:PlayerKind7Caught
     bne RichterKind7End_at0
@@ -2407,7 +2426,8 @@ RichterKind7End_at2:
 ; HOW: RichterKind7End; RichterObjectFromPlayer, RichterObjectHitboxOn, RichterObjectAtPlayerPlace,
 ; RichterObjectNextState.
 ; WAITS: no.
-; Entry: zRichterObject the slot. Exit: as its last step left them.
+; Entry: zRichterObject the slot. Exit: X the slot; Y its last table index or as its calls leave it; no
+; caller reads more.
 RichterKind7Frame:
     ldx z:zRichterObject
     lda a:OBJ_STATE
@@ -2455,7 +2475,7 @@ RichterKind7Frame_at2:
 ; WHAT IT DOES: Kind 4: runs its state's handler.
 ; HOW: RichterStateDoubled; the six words at $CB72.
 ; WAITS: no.
-; Entry: zRichterObject the slot. Exit: as the handler leaves them.
+; Entry: zRichterObject the slot. Exit: as the state's handler leaves X and Y.
 RichterKind4Frame:
     jsr RichterStateDoubled
     jmp (RichterKind4States,x)
@@ -2468,7 +2488,7 @@ RichterKind4Frame:
 ; HOW: RichterFlagsAgainstFour, RichterObjectFromPlayer, RichterObjectAtPlayer, SetVelocityXFromTable,
 ; NegateVelocityXIfFacingLeft, SetVelocityYFromTable.
 ; WAITS: no.
-; Entry: zRichterObject the slot. Exit: as its last step left them.
+; Entry: zRichterObject the slot. Exit: X the slot; Y as its calls leave it; no caller reads more.
 RichterKind4Start:
     ldx z:zRichterObject
     lda a:OBJ_STATE
@@ -2505,7 +2525,8 @@ RichterKind4Start_at1:
 ; WHAT IT DOES: RichterObjectProbe straight below an object by A; its answer's bits 0, 4 and 5.
 ; HOW: zTemp06 A, zTemp04, 05 and 07 zero; AND #$31.
 ; WAITS: no.
-; Entry: A how far below, X the object. Exit: A the bits, N and Z from them; the rest as the read left them.
+; Entry: the slot and the pixels below it (X, A). Exit: the tile's attribute masked with $31 (A, N and Z
+; from it); X kept.
 RichterObjectProbeBelow:
     sta z:zTemp06
     stz z:zTemp07
@@ -2522,8 +2543,8 @@ RichterObjectProbeBelow:
 ; HOW: The point to zTemp00-03 (Y first; a carry out of its low byte is past the bottom); a tail jump to the
 ; stage overlay's read at $8006 (StageTileRead).
 ; WAITS: no.
-; Entry: X the object, zTemp04-07 the offset. Exit: past the bottom, A 0, N and Z from the add, C set, V from
-; it. Else as the stage's read.
+; Entry: the slot (X); zTemp04-07 the point's offset. Exit: the attribute of the tile there (A), 0 off the
+; map; X kept; Y as the tile read leaves it; the callers mask A.
 RichterObjectProbe:
     lda a:OBJ_Y_LO,x
     clc
@@ -2552,7 +2573,7 @@ RichterObjectProbe_at0:
 ; marked floor at its feet lands it; otherwise hitbox on and moved.
 ; HOW: RichterObjectProbeBelow; RichterKind4LandMarked and the landing; RichterObjectHitAndMove.
 ; WAITS: no.
-; Entry: zRichterObject the slot. Exit: as its last step left them.
+; Entry: zRichterObject the slot. Exit: X the slot; Y as its calls leave it; no caller reads more.
 RichterKind4Fall:
     ldx z:zRichterObject
     lda a:OBJ_Y_HI,x
@@ -2586,7 +2607,7 @@ RichterKind4Fall_at1:
 ; WHAT IT DOES: An object's hitbox on, then moved with the scroll.
 ; HOW: RichterObjectHitboxOn, RichterObjectScrollAndMove.
 ; WAITS: no.
-; Entry: X the object. Exit: as RichterObjectScrollAndMove.
+; Entry: the slot (X). Exit: X kept; the rest as the scroll and move leave it.
 RichterObjectHitAndMove:
     jsr RichterObjectHitboxOn
     jsr RichterObjectScrollAndMove
@@ -2597,7 +2618,7 @@ RichterObjectHitAndMove:
 ; WHAT IT DOES: Kind 4 lands on a marked floor: OBJ_WORK_D 1, then the landing.
 ; HOW: The landing's stores from $CC33.
 ; WAITS: no.
-; Entry: X the slot, zTemp02 the read's row. Exit: as RichterObjectNextState.
+; Entry: the slot (X). Exit: X kept; Y as the sound leaves it; no caller reads more.
 RichterKind4LandMarked:
     lda #$01
     sta a:OBJ_WORK_D,x
@@ -2624,7 +2645,7 @@ RichterKind4LandMarked_at0:
 ; HOW: RichterObjectHitAndMove; RichterObjectSetAnimation, SetVelocityXFromTable,
 ; NegateVelocityXIfFacingLeft, RichterObjectNextState.
 ; WAITS: no.
-; Entry: zRichterObject the slot. Exit: as its last step left them.
+; Entry: zRichterObject the slot. Exit: X the slot; Y as its calls leave it; no caller reads more.
 RichterKind4Landed:
     ldx z:zRichterObject
     jsr RichterObjectHitAndMove
@@ -2658,7 +2679,8 @@ RichterKind4Landed_at1:
 ; WHAT IT DOES: Kind 4 after a marked landing: hitbox and move until the animation ends, then emptied.
 ; HOW: RichterObjectHitAndMove, RichterObjectAnimationWait, ClearObject.
 ; WAITS: no.
-; Entry: zRichterObject the slot. Exit: as RichterObjectAnimationWait.
+; Entry: zRichterObject the slot. Exit: X the slot; no caller reads more. While the animation runs,
+; RichterObjectAnimationWait drops this routine's return address.
 RichterKind4Splash:
     ldx z:zRichterObject
     jsr RichterObjectHitAndMove
@@ -2675,7 +2697,8 @@ RichterKind4Splash:
 ; NudgeAngleByVelocityAndScroll; RichterObjectProbeBelow, SetVelocityYFromTable, MoveObjectUpBySigned;
 ; RichterObjectProbe; tail jumps to RichterObjectStopX and RichterObjectNextState; ClearObject.
 ; WAITS: no.
-; Entry: zRichterObject the slot. Exit: as its last step left them.
+; Entry: zRichterObject the slot. Exit: X the slot; Y as its last table index or call leaves it; no caller
+; reads more.
 RichterKind4Burn:
     ldx z:zRichterObject
     jsr RichterObjectAnimationRunning
@@ -2723,7 +2746,7 @@ RichterKind4Burn_at1:
 ; NudgeAngleByVelocityAndScroll, RichterObjectProbe, MoveObjectUpBySigned, RichterObjectStopY; a jump to
 ; RichterObjectFallCapped; ClearObject.
 ; WAITS: no.
-; Entry: zRichterObject the slot. Exit: as its last step left them.
+; Entry: zRichterObject the slot. Exit: X the slot; Y as its calls leave it; no caller reads more.
 RichterKind4Drop:
     ldx z:zRichterObject
     jsr RichterObjectAnimationRunning
@@ -2756,7 +2779,8 @@ RichterKind4Drop_at1:
 ; animation $12, its count one more), up to two after the first.
 ; HOW: The copy of the fields; RichterObjectSetAnimation on the new slot with X pushed.
 ; WAITS: no.
-; Entry: X the slot. Exit: as its last instruction or call left them; Y the next slot.
+; Entry: the slot (X). Exit: X kept; Y the next slot, or as the new flame's animation leaves it; no caller
+; reads more.
 RichterKind4Spawn:
     txa
     tay
@@ -2818,7 +2842,7 @@ RichterKind4Spawn_at1:
 ; WHAT IT DOES: Kind $0A, a flame of kind 4: runs its state's handler, kind 4's burning and dropping.
 ; HOW: RichterStateDoubled; the two words at $CE19.
 ; WAITS: no.
-; Entry: zRichterObject the slot. Exit: as the handler leaves them.
+; Entry: zRichterObject the slot. Exit: as the state's handler leaves X and Y.
 RichterKind10Frame:
     jsr RichterStateDoubled
     jmp (RichterKind10States,x)
@@ -2829,7 +2853,7 @@ RichterKind10Frame:
 ; HOW: ScrollSpeedX and ScrollSpeedY negated and added with their signs (zTemp10 the high byte);
 ; RichterObjectAddXLow and RichterObjectAddXHigh; runs on into RichterObjectApplyVelocity.
 ; WAITS: no.
-; Entry: X object. Exit: as RichterObjectApplyVelocity.
+; Entry: the object (X). Exit: as RichterObjectApplyVelocity.
 RichterObjectScrollAndMove:
     lda a:CameraMode
     cmp #$17
@@ -2863,7 +2887,7 @@ RichterObjectScrollAndMove_at1:
 ; WHAT IT DOES: Moves an object by its velocity, Y then X.
 ; HOW: ApplyVelocityY, then a tail jump to ApplyVelocityX (through their kernel vectors).
 ; WAITS: no.
-; Entry: X object. Exit: as ApplyVelocityX.
+; Entry: the object (X). Exit: X and Y kept; A, N, Z, C and V as ApplyVelocityX leaves them.
 RichterObjectApplyVelocity:
     jsr VecApplyVelocityY
     jmp VecApplyVelocityX
@@ -2873,7 +2897,7 @@ RichterObjectApplyVelocity:
 ; WHAT IT DOES: The angle from object X to object Y: the deltas of their positions into zTemp00-03.
 ; HOW: Two 16-bit subtracts; a tail jump to AngleFromDelta (through its kernel vector).
 ; WAITS: no.
-; Entry: X and Y the objects. Exit: as AngleFromDelta.
+; Entry: the two objects (X, Y). Exit: X kept; A, N, Z, C, V and Y as AngleFromDelta leaves them.
 RichterAngleToObject:
     lda a:OBJ_X_LO,y
     sec
@@ -2896,7 +2920,7 @@ RichterAngleToObject:
 ; WHAT IT DOES: Kind $0B: runs its state's handler.
 ; HOW: RichterStateDoubled; the two words at $CF12.
 ; WAITS: no.
-; Entry: zRichterObject the slot. Exit: as the handler leaves them.
+; Entry: zRichterObject the slot. Exit: as the state's handler leaves X and Y.
 RichterKind11Frame:
     jsr RichterStateDoubled
     jmp (RichterKind11States,x)
@@ -2908,7 +2932,8 @@ RichterKind11Frame:
 ; animation 8 started; sound $3D unless it is kind $0D, then sound $3E.
 ; HOW: RichterObjectMarkThenFromPlayer, RichterObjectAtPlayer, RichterObjectStartAnimation, SoundCommand.
 ; WAITS: no.
-; Entry: zRichterObject the slot. Exit: as SoundCommand with $3E.
+; Entry: zRichterObject the slot. Exit: X the slot; Y as its calls leave it (its sounds push X and Y); no
+; caller reads more.
 RichterKind11Start:
     ldx z:zRichterObject
     lda a:OBJ_ANIMATION_AT
@@ -2948,7 +2973,8 @@ RichterKind11Start_at1:
 ; map's second screen or off the screen's sides; else as RichterKind11Move.
 ; HOW: RichterObjectMarkOff; StartSoleScriptSlot with X pushed; ClearObject; runs on into RichterKind11Move.
 ; WAITS: no.
-; Entry: zRichterObject the slot. Exit: as its last step left them.
+; Entry: zRichterObject the slot. Exit: X the slot; Y its last table index or as its calls leave it; no
+; caller reads more.
 RichterKind11Fly:
     ldx z:zRichterObject
     lda a:OBJ_FACING_LEFT,x
@@ -3017,7 +3043,7 @@ RichterKind11Fly_at5:
 ; HOW: RichterObjectAnimationTick, RichterObjectHitboxOn, RichterObjectScrollAndMove; zTemp00-01; a tail jump
 ; to SetVelocityFromAngle (through its kernel vector).
 ; WAITS: no.
-; Entry: X the slot. Exit: as SetVelocityFromAngle.
+; Entry: the slot (X). Exit: X kept; Y as the velocity from the angle leaves it; no caller reads more.
 RichterKind11Move:
     jsr RichterObjectAnimationTick
     jsr RichterObjectHitboxOn
@@ -3034,7 +3060,7 @@ RichterKind11Move:
 ; WHAT IT DOES: Starts kind 6's circle: speed $04E0, its angle the byte at $D025 by slot, the count $46.
 ; HOW: Stores.
 ; WAITS: no.
-; Entry: X the slot. Exit: A $46, N and Z from it.
+; Entry: the slot (X). Exit: X and Y kept; A $46, N and Z from it.
 RichterKind6CircleStart:
     lda #$E0
     sta a:OBJ_WORK_F,x
@@ -3052,8 +3078,7 @@ RichterKind6CircleStart:
 ; the angle at its speed, the count up.
 ; HOW: RichterObjectApplyVelocity; zWaveCounter read; SetVelocityFromAngle (through its kernel vector).
 ; WAITS: no.
-; Entry: X the slot. Exit: at $73, A $73, Z and C set; else N and Z from the count, the rest as
-; SetVelocityFromAngle.
+; Entry: the slot (X). Exit: X kept; Y 0 after the velocity from the angle; no caller reads more.
 RichterKind6CircleStep:
     lda a:OBJ_ANIM_TIMER,x
     cmp #$73
@@ -3080,7 +3105,7 @@ RichterKind6CircleStep_at0:
 ; WHAT IT DOES: Kind $0C: runs its state's handler: its start, then kind 5's flight, stuck and fall.
 ; HOW: RichterStateDoubled; the four words at $D065.
 ; WAITS: no.
-; Entry: zRichterObject the slot. Exit: as the handler leaves them.
+; Entry: zRichterObject the slot. Exit: as the state's handler leaves X and Y.
 RichterKind12Frame:
     jsr RichterStateDoubled
     jmp (RichterKind12States,x)
@@ -3091,7 +3116,7 @@ RichterKind12Frame:
 ; three, his facing, and across by the word at $D0A0 by his facing.
 ; HOW: RichterKind5Throw; RichterObjectFromPlayer, RichterObjectAddXLow and RichterObjectAddXHigh.
 ; WAITS: no.
-; Entry: zRichterObject the slot. Exit: as RichterObjectAddXHigh, Y the offset.
+; Entry: zRichterObject the slot. Exit: X the slot; Y the facing's index; no caller reads more.
 RichterKind12Start:
     ldx z:zRichterObject
     jsr RichterKind5Throw
@@ -3127,7 +3152,8 @@ RichterKind12Start:
 ; RichterObjectStartAnimation, RichterObjectHitboxOn; RichterObjectMarkOff, SoundCommand, a tail jump to
 ; RichterObjectSetAnimation.
 ; WAITS: no.
-; Entry: zRichterObject the slot. Exit: as its last step left them.
+; Entry: zRichterObject the slot. Exit: X the slot; Y as its last loop, table index or call leaves it; no
+; caller reads more.
 RichterKind8Frame:
     ldx z:zRichterObject
     lda a:OBJ_STATE,x
@@ -3196,7 +3222,7 @@ RichterKind8Frame_at5:
 ; delay back and moves with the scroll; else it is emptied.
 ; HOW: OBJ_WORK_I the delay, OBJ_WORK_J the count; RichterKind11Move; RichterObjectScrollAndMove; ClearObject.
 ; WAITS: no.
-; Entry: X the slot. Exit: as its last step left them.
+; Entry: the slot (X). Exit: X kept; Y its last path index or as its calls leave it; no caller reads more.
 RichterKind8Fly:
     lda a:OBJ_WORK_I,x
     beq RichterKind8Fly_at0
@@ -3273,7 +3299,7 @@ RichterKind8Fly_at4:
 ; WHAT IT DOES: Kind $0D: runs its state's handler.
 ; HOW: RichterStateDoubled; the four words at $D2E4.
 ; WAITS: no.
-; Entry: zRichterObject the slot. Exit: as the handler leaves them.
+; Entry: zRichterObject the slot. Exit: as the state's handler leaves X and Y.
 RichterKind13Frame:
     jsr RichterStateDoubled
     jmp (RichterKind13States,x)
@@ -3283,7 +3309,8 @@ RichterKind13Frame:
 ; WHAT IT DOES: Kind $0D's state 0 as kind $0B's; once started, speed $0160, the wobble $3C, animation $17.
 ; HOW: RichterKind11Start; a tail jump to RichterObjectSetAnimation.
 ; WAITS: no.
-; Entry: zRichterObject the slot. Exit: as the last step left them.
+; Entry: zRichterObject the slot. Exit: X the slot; Y as its last table index, loop or call leaves it; no
+; caller reads more.
 RichterKind13Start:
     jsr RichterKind11Start
     lda a:OBJ_STATE,x
@@ -3305,7 +3332,8 @@ RichterKind13Start_at0:
 ; (slot 5) are emptied.
 ; HOW: RichterKind11Fly; ClearObject.
 ; WAITS: no.
-; Entry: zRichterObject the slot. Exit: as the last step left them.
+; Entry: zRichterObject the slot. Exit: X the slot; Y as its last table index, loop or call leaves it; no
+; caller reads more.
 RichterKind13Fly:
     jsr RichterKind11Fly
     lda a:OBJ_WORK_I,x
@@ -3323,7 +3351,8 @@ RichterKind13Fly_at0:
 ; animation $15, the next state, at his place, its pieces placed.
 ; HOW: RichterObjectFromPlayer, RichterObjectSetAnimation, RichterKind13AtPlayer; a jump to RichterKind13Place.
 ; WAITS: no.
-; Entry: zRichterObject the slot. Exit: as the last step left them.
+; Entry: zRichterObject the slot. Exit: X the slot; Y as its last table index, loop or call leaves it; no
+; caller reads more.
 RichterKind13Hold:
     ldx z:zRichterObject
     lda a:OBJ_SUBSTATE
@@ -3349,7 +3378,8 @@ RichterKind13Hold_at0:
 ; (the words at $D392 and $D396).
 ; HOW: RichterObjectAtPlayerPlace; RichterObjectAddXLow and RichterObjectAddXHigh.
 ; WAITS: no.
-; Entry: X the slot. Exit: as the last step left them.
+; Entry: the slot (X). Exit: X kept; Y the facing's index in the player's states $0B and $0C; no caller
+; reads more.
 RichterKind13AtPlayer:
     jsr RichterObjectAtPlayerPlace
     lda a:OBJ_STATE
@@ -3384,7 +3414,8 @@ RichterKind13AtPlayer_at1:
 ; HOW: RichterObjectFromPlayer, RichterKind13AtPlayer, RichterObjectAnimationRunning, RichterKind13Place;
 ; ClearObject with X pushed.
 ; WAITS: no.
-; Entry: zRichterObject the slot. Exit: as the last step left them.
+; Entry: zRichterObject the slot. Exit: X the slot; Y as its last table index, loop or call leaves it; no
+; caller reads more.
 RichterKind13Swing:
     ldx z:zRichterObject
     jsr RichterObjectFromPlayer
@@ -3407,7 +3438,7 @@ RichterKind13Swing_at1:
 ; WHAT IT DOES: Places kind $0D's pieces by its frame: the list at $DD48 by twice the frame less $6E.
 ; HOW: zTemp00-01; RichterKind13Pieces with X pushed.
 ; WAITS: no.
-; Entry: X the slot. Exit: X the slot, N and Z from it; the rest as RichterKind13Pieces left them.
+; Entry: the slot (X). Exit: X kept; Y as the pieces leave it; no caller reads more.
 RichterKind13Place:
     lda a:OBJ_FRAME,x
     sec
@@ -3430,8 +3461,8 @@ RichterKind13Place:
 ; each with hit timer $0D and its hitbox on.
 ; HOW: Reads through the zero page pointer; RichterObjectHitboxFrom with Y pushed.
 ; WAITS: no.
-; Entry: zTemp00-01 the list. Exit: X one past the last piece, N and Z from the count's DEC; the rest as the
-; last hitbox left them.
+; Entry: zTemp00-01 the list of pieces. Exit: X one past the last piece, Y past the list; no caller reads
+; more.
 RichterKind13Pieces:
     ldx #$06
     cly
@@ -3501,7 +3532,8 @@ RichterKind13Pieces_at1:
 ; NegateVelocityXIfFacingLeft, SetVelocityYFromTable, RichterObjectHitboxOn with X pushed and swapped;
 ; ClearObject.
 ; WAITS: no.
-; Entry: zRichterObject the slot. Exit: as its last instruction or call left them.
+; Entry: zRichterObject the slot. Exit: X the slot; Y as its last table index, loop or call leaves it; no
+; caller reads more.
 RichterKind14Frame:
     ldx z:zRichterObject
     lda a:OBJ_STATE,x
@@ -3605,7 +3637,8 @@ RichterKind14Frame_at4:
 ; on every eighth wave count.
 ; HOW: RichterObjectMarkOn, RichterObjectScrollAndMove, RichterKind15Shot; ClearObject.
 ; WAITS: no.
-; Entry: zRichterObject the slot. Exit: as its last instruction or call left them.
+; Entry: zRichterObject the slot. Exit: X the slot; Y as its last table index, loop or call leaves it; no
+; caller reads more.
 RichterKind15Frame:
     ldx z:zRichterObject
     txa
@@ -3640,8 +3673,7 @@ RichterKind15Frame_at1:
 ; first free slot from $30 to $3F at that object's place, $10 up and wobbling across by the wave counter.
 ; HOW: The point in zTemp00-03; ClearObject, RichterObjectToPoint; X pushed.
 ; WAITS: no.
-; Entry: A the striking object's slot, X the drop. Exit: X the drop, N and Z from it; the rest as the last step
-; left them.
+; Entry: the shot's slot and the slot that hit it (X, A). Exit: X kept; no caller reads more.
 RichterKind15Shot:
     phx
     tax
@@ -3699,7 +3731,7 @@ RichterKind15Shot_at2:
 ; WHAT IT DOES: Kind $10: runs its state's handler, some of them kind 6's.
 ; HOW: RichterStateDoubled; the seven words at $D5B3.
 ; WAITS: no.
-; Entry: zRichterObject the slot. Exit: as the handler leaves them.
+; Entry: zRichterObject the slot. Exit: as the state's handler leaves X and Y.
 RichterKind16Frame:
     jsr RichterStateDoubled
     jmp (RichterKind16States,x)
@@ -3711,7 +3743,8 @@ RichterKind16Frame:
 ; start, animation $16 started.
 ; HOW: SoundCommand; RichterKind6Places; RichterKind6CircleStart; a jump to RichterObjectStartAnimation.
 ; WAITS: no.
-; Entry: zRichterObject the slot. Exit: as RichterObjectStartAnimation.
+; Entry: zRichterObject the slot. Exit: X the slot; Y as its last table index, loop or call leaves it; no
+; caller reads more.
 RichterKind16Start:
     ldx z:zRichterObject
     txa
@@ -3759,7 +3792,8 @@ RichterKind16Start_at0:
 ; HOW: RichterObjectSetAnimation, RichterFindTarget, RichterAngleToObject, SetVelocityFromAngle with A pushed,
 ; RichterObjectHitboxOn, RichterObjectNextState.
 ; WAITS: no.
-; Entry: zRichterObject the slot. Exit: as its last step left them.
+; Entry: zRichterObject the slot. Exit: X the slot; Y as its last table index, loop or call leaves it; no
+; caller reads more.
 RichterKind16Aim:
     ldx z:zRichterObject
     dec a:OBJ_HURT_TIMER,x
@@ -3803,7 +3837,8 @@ RichterKind16Aim_at2:
 ; HOW: RichterObjectAnimationRunning; NegateVelocityX ($D869) and RichterObjectNegateVelocityY; a jump to
 ; RichterObjectApplyVelocity; RichterObjectStop.
 ; WAITS: no.
-; Entry: zRichterObject the slot. Exit: as its last step left them.
+; Entry: zRichterObject the slot. Exit: X the slot; Y as its last table index, loop or call leaves it; no
+; caller reads more.
 RichterKind16Fly:
     ldx z:zRichterObject
     jsr RichterObjectAnimationRunning
@@ -3834,7 +3869,8 @@ RichterKind16Fly_at0:
 ; clear, on the first screen across and down.
 ; HOW: A scan by Y.
 ; WAITS: no.
-; Entry: nothing. Exit: found, C set, Y the slot; else C clear, Y $58; A and N, Z as the last test left them.
+; Entry: nothing. Exit: true (C set) with the target's slot in Y, or false (C clear) with Y past the last
+; slot.
 RichterFindTarget:
     ldy #$10
 RichterFindTarget_at1:
@@ -3864,7 +3900,8 @@ RichterFindTarget_at0:
 ; HOW: RichterClaimKind3Slot, ClearObject; RichterObjectFromPlayer, RichterObjectAtPlayerPlace,
 ; RichterObjectNextState.
 ; WAITS: no.
-; Entry: zRichterObject the slot. Exit: as its last step left them.
+; Entry: zRichterObject the slot. Exit: X the slot; Y as its last table index, loop or call leaves it; no
+; caller reads more.
 RichterKind17Frame:
     ldx z:zRichterObject
     lda a:OBJ_SUBSTATE
@@ -3904,7 +3941,7 @@ RichterKind17Frame_at1:
 ; WHAT IT DOES: Kind $12: runs its state's handler.
 ; HOW: RichterStateDoubled; the seven words at $D6F2.
 ; WAITS: no.
-; Entry: zRichterObject the slot. Exit: as the handler leaves them.
+; Entry: zRichterObject the slot. Exit: as the state's handler leaves X and Y.
 RichterKind18Frame:
     jsr RichterStateDoubled
     jmp (RichterKind18States,x)
@@ -3916,7 +3953,8 @@ RichterKind18Frame:
 ; HOW: RichterObjectFromPlayer, RichterObjectAtPlayerPlace; the delta to zTemp00-03; AngleFromDelta,
 ; SetVelocityFromAngle with A pushed; a jump to RichterObjectStartAnimation.
 ; WAITS: no.
-; Entry: zRichterObject the slot. Exit: as RichterObjectStartAnimation.
+; Entry: zRichterObject the slot. Exit: X the slot; Y as its last table index, loop or call leaves it; no
+; caller reads more.
 RichterKind18Start:
     ldx z:zRichterObject
     lda a:OBJ_ANIMATION_AT
@@ -3959,7 +3997,9 @@ RichterKind18Start_at0:
 ; HOW: RichterObjectApplyVelocity; RichterObjectStop, RichterObjectAnimationWait; StartSoleScriptSlot with X pushed;
 ; runs on into RichterKind18Pair.
 ; WAITS: no.
-; Entry: zRichterObject the slot. Exit: as RichterKind18Pair, or the last compare.
+; Entry: zRichterObject the slot. Exit: X the slot; Y as its last table index, loop or call leaves it; no
+; caller reads more. While the animation runs, RichterObjectAnimationWait drops this routine's return
+; address.
 RichterKind18Fly:
     ldx z:zRichterObject
     jsr RichterObjectApplyVelocity
@@ -4002,7 +4042,7 @@ RichterKind18Fly_at0:
 ; WHAT IT DOES: The second half of kind $12 (the next slot) at its place.
 ; HOW: OBJ_X_LO and OBJ_Y_LO copied.
 ; WAITS: no.
-; Entry: X the slot. Exit: A its Y low byte, N and Z from it.
+; Entry: the slot (X). Exit: X kept; no caller reads more.
 RichterKind18Pair:
     lda a:OBJ_X_LO,x
     sta a:OBJ_X_LO+1,x
@@ -4016,7 +4056,8 @@ RichterKind18Pair:
 ; the next state.
 ; HOW: RichterKind18Mark, SetVelocityYFromTable, RichterObjectNextState.
 ; WAITS: no.
-; Entry: zRichterObject the slot. Exit: as its last step left them.
+; Entry: zRichterObject the slot. Exit: X the slot; Y as its last table index, loop or call leaves it; no
+; caller reads more.
 RichterKind18Hold:
     ldx z:zRichterObject
     jsr RichterKind18Mark
@@ -4038,7 +4079,8 @@ RichterKind18Hold_at0:
 ; HOW: RichterObjectApplyVelocity, RichterKind18Pair, RichterObjectAddXLow, SoundCommand; runs on into
 ; RichterKind18Mark.
 ; WAITS: no.
-; Entry: zRichterObject the slot. Exit: as RichterKind18Mark or RichterKind18End.
+; Entry: zRichterObject the slot. Exit: X the slot; Y as its last table index, loop or call leaves it; no
+; caller reads more.
 RichterKind18Rise:
     ldx z:zRichterObject
     dec a:OBJ_ANIM_TIMER,x
@@ -4074,7 +4116,7 @@ RichterKind18Rise_at0:
 ; WHAT IT DOES: Marks kind $12 on.
 ; HOW: RichterObjectMarkOn.
 ; WAITS: no.
-; Entry: X the slot. Exit: as RichterObjectMarkOn.
+; Entry: the slot (X). Exit: X kept; no caller reads more.
 RichterKind18Mark:
     jsr RichterObjectMarkOn
     rts
@@ -4084,7 +4126,7 @@ RichterKind18Mark:
 ; WHAT IT DOES: Kind $12's rise ends: $24 frames, the next state.
 ; HOW: A jump to RichterObjectNextState.
 ; WAITS: no.
-; Entry: X the slot. Exit: as RichterObjectNextState.
+; Entry: the slot (X). Exit: X kept; no caller reads more.
 RichterKind18End:
     lda #$24
     sta a:OBJ_ANIM_TIMER,x
@@ -4095,7 +4137,8 @@ RichterKind18End:
 ; WHAT IT DOES: Kind $12's end begins: $40 rows of points, the count cleared, unmarked, the next state.
 ; HOW: RichterObjectMarkOff; a jump to RichterObjectNextState.
 ; WAITS: no.
-; Entry: zRichterObject the slot. Exit: as RichterObjectNextState.
+; Entry: zRichterObject the slot. Exit: X the slot; Y as its last table index, loop or call leaves it; no
+; caller reads more.
 RichterKind18Fade:
     ldx z:zRichterObject
     lda #$40
@@ -4111,7 +4154,8 @@ RichterKind18Fade:
 ; halves emptied.
 ; HOW: RichterDeathPointStep; ClearObject.
 ; WAITS: no.
-; Entry: zRichterObject the slot. Exit: as its last step left them.
+; Entry: zRichterObject the slot. Exit: X the slot; Y as its last table index, loop or call leaves it; no
+; caller reads more.
 RichterKind18Points:
     ldx z:zRichterObject
     lda a:OBJ_WORK_E,x
@@ -4170,7 +4214,7 @@ RichterClaimKind3Slot_at2:
 ; WHAT IT DOES: Turns an object's vertical velocity round.
 ; HOW: A tail jump to NegateVelocityY (through its kernel vector).
 ; WAITS: no.
-; Entry: X object. Exit: as NegateVelocityY.
+; Entry: the slot (X). Exit: A, N, Z, C and V as NegateVelocityY leaves them.
 RichterObjectNegateVelocityY:
     jmp VecNegateVelocityY
 
@@ -4179,7 +4223,7 @@ RichterObjectNegateVelocityY:
 ; WHAT IT DOES: Kind $13: runs its state's handler.
 ; HOW: RichterStateDoubled; the three words at $D875.
 ; WAITS: no.
-; Entry: zRichterObject the slot. Exit: as the handler leaves them.
+; Entry: zRichterObject the slot. Exit: as the state's handler leaves X and Y.
 RichterKind19Frame:
     jsr RichterStateDoubled
     jmp (RichterKind19States,x)
@@ -4190,7 +4234,8 @@ RichterKind19Frame:
 ; facing, the next state, at him.
 ; HOW: RichterObjectFromPlayer, RichterObjectNextState; runs on into RichterKind19AtPlayer.
 ; WAITS: no.
-; Entry: zRichterObject the slot. Exit: as RichterKind19AtPlayer, or the compare.
+; Entry: zRichterObject the slot. Exit: X the slot; Y as its last table index, loop or call leaves it; no
+; caller reads more.
 RichterKind19Start:
     ldx z:zRichterObject
     lda a:OBJ_ANIMATION_AT
@@ -4208,7 +4253,7 @@ RichterKind19Start:
 ; WHAT IT DOES: Kind $13 at the player, offset ($F2, $FB).
 ; HOW: RichterObjectAtPlayer.
 ; WAITS: no.
-; Entry: X the slot. Exit: as RichterObjectAtPlayer.
+; Entry: the slot (X). Exit: X kept; no caller reads more.
 RichterKind19AtPlayer:
     lda #$F2
     sta z:zTemp04
@@ -4225,7 +4270,8 @@ RichterKind19AtPlayer_at0:
 ; HOW: RichterKind19AtPlayer, SetVelocityXFromTable, NegateVelocityXIfFacingLeft, RichterObjectNextState,
 ; ClearObjectInYAndCopyPlace.
 ; WAITS: no.
-; Entry: zRichterObject the slot. Exit: as its last step left them.
+; Entry: zRichterObject the slot. Exit: X the slot; Y as its last table index, loop or call leaves it; no
+; caller reads more.
 RichterKind19Hold:
     ldx z:zRichterObject
     jsr RichterKind19AtPlayer
@@ -4257,7 +4303,8 @@ RichterKind19Hold_at0:
 ; scroll; its X speed grows by the word at $D8D4 by facing; emptied once it is $20 into a screen beside.
 ; HOW: OBJ_WORK_M the stops; RichterObjectScrollAndMove; ClearObject.
 ; WAITS: no.
-; Entry: zRichterObject the slot. Exit: as its last instruction left them.
+; Entry: zRichterObject the slot. Exit: X the slot; Y as its last table index, loop or call leaves it; no
+; caller reads more.
 RichterKind19Fly:
     ldx z:zRichterObject
     lda a:OBJ_WORK_M,x
@@ -4303,7 +4350,8 @@ RichterKind19Fly_at1:
 ; and sound 9; hit timer $0A, hitbox on. Then as RichterKind20Swing.
 ; HOW: RichterObjectNextState, SoundCommand, a tail jump to RichterObjectHitboxOn; RichterKind20Swing.
 ; WAITS: no.
-; Entry: zRichterObject the slot. Exit: as its last step left them.
+; Entry: zRichterObject the slot. Exit: X the slot; Y as its last table index, loop or call leaves it; no
+; caller reads more.
 RichterKind20Frame:
     ldx z:zRichterObject
     lda a:OBJ_KIND+5
@@ -4338,7 +4386,7 @@ RichterKind20Frame_at1:
 ; (OBJ_HITBOX_ON 2 or more), clearing OBJ_HIT_BY_SLOT then.
 ; HOW: Stores.
 ; WAITS: no.
-; Entry: X the link. Exit: Y the tester's slot; A and the flags as the compare or the stores left them.
+; Entry: the slot (X). Exit: X kept; Y the slot that hit it; no caller reads more.
 RichterKind20Struck:
     stz a:OBJ_WORK_L+5
     ldy a:OBJ_HIT_BY_SLOT,x
@@ -4359,7 +4407,7 @@ RichterKind20Struck_at0:
 ; HOW: RichterKind20Struck; ScaleByCosine and ScaleBySine (through their kernel vectors), the product's high
 ; byte with its sign.
 ; WAITS: no.
-; Entry: X the link. Exit: A the Y high byte, N and Z from it, C and V from the add; Y as ScaleBySine left it.
+; Entry: the slot (X). Exit: X kept; Y 0 after the scales; no caller reads more.
 RichterKind20Swing:
     bsr RichterKind20Struck
     lda a:OBJ_WORK_G,x

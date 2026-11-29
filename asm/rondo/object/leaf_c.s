@@ -4,7 +4,8 @@
 ; $8000 overlay).
 ; HOW: INC, then a table read by the new step.
 ; WAITS: no.
-; Entry: nothing in the registers. Exit: A, X, Y and the flags as its last instruction or call left them.
+; Entry: nothing. Exit: the step and the byte; A the byte, Y the step, N and Z from the byte (the stage's
+; flow stores A).
 StepField82Table0A8DBytes = $9CAC ; the byte for each step of zField82
 StepField82Table0A8D:
     inc z:zField82
@@ -20,7 +21,7 @@ StepField82Table0A8D:
 ; overlay).
 ; HOW: Three stores.
 ; WAITS: no.
-; Entry: X the object; A the new kind. Exit: A, X, Y and the flags as its last instruction or call left them.
+; Entry: the object and the new kind (X and A). Exit: X kept; no caller reads more.
 BecomeKindInA0A99:
     sta a:OBJ_KIND,x
     lda #$03
@@ -34,8 +35,7 @@ BecomeKindInA0A99:
 ; sign (Stage 06's overlay).
 ; HOW: Bit 7 of the speed rolled down to bit 1 gives the word's index; a 16-bit add to the X position.
 ; WAITS: no.
-; Entry: X the object; C as the caller left it; D as the caller left it. Exit: A, X, Y and the flags as its last
-; instruction or call left them.
+; Entry: the object (X). Exit: X kept; no caller reads more.
 DriftWithScrollSpeed0A9ASteps = $AFB3 ; two X steps, a word each: for a speed of 0 to $7F, then for $80 up
 DriftWithScrollSpeed0A9A:
     lda a:ScrollSpeedX
@@ -60,7 +60,7 @@ DriftWithScrollSpeed0A9A_at0:
 ; WHAT IT DOES: Counts OBJ_WORK_D down; once it is zero, steps the object's state on (Stage 06's overlay).
 ; HOW: A load, then DEC or INC.
 ; WAITS: no.
-; Entry: X the object. Exit: A, X, Y and the flags as its last instruction or call left them.
+; Entry: the object (X). Exit: X kept; no caller reads more.
 CountDownThenState0A9A:
     lda a:OBJ_WORK_D,x
     beq CountDownThenState0A9A_at0
@@ -76,8 +76,7 @@ CountDownThenState0A9A_at0:
 ; 06's overlay).
 ; HOW: A loop over the slots with a compare of each kind.
 ; WAITS: no.
-; Entry: nothing in the registers. Exit: A and zTemp00 the count, N and Z from it; Y $40; C set from the last
-; compare.
+; Entry: nothing. Exit: the count (A, N and Z from it); Y $40, C set; X kept.
 CountKind2CFrom30_0A9B:
     stz z:zTemp00
     ldy #$30
@@ -100,8 +99,7 @@ CountKind2CFrom30_0A9B_at0:
 ; overlay).
 ; HOW: A compare of OBJ_WORK_I; the slot found by an add of X; stores.
 ; WAITS: no.
-; Entry: X the object; D as the caller left it. Exit: A, X, Y and the flags as its last instruction or call left
-; them.
+; Entry: the object (X). Exit: X kept; no caller reads more.
 CheckPartnerOrHit0A9B:
     lda a:OBJ_WORK_I,x
     cmp #$05
@@ -137,7 +135,7 @@ CheckPartnerOrHit0A9B_at0:
 ; overlay).
 ; HOW: Two arms by the substate; a search loop.
 ; WAITS: no.
-; Entry: X the object. Exit: A, X, Y and the flags as its last instruction or call left them.
+; Entry: the object (X). Exit: X kept; no caller reads more.
 WaitForSlotThenFind0A9C:
     lda a:OBJ_SUBSTATE,x
     bne WaitForSlotThenFind0A9C_at0
@@ -174,8 +172,7 @@ WaitForSlotThenFind0A9C_at3:
 ; sets it from a table by the state (Stage 06's overlay).
 ; HOW: A compare of Y, a 16-bit screen X from the scroll and two compares, a table read.
 ; WAITS: no.
-; Entry: X the object; D as the caller left it. Exit: A, X, Y and the flags as its last instruction or call left
-; them.
+; Entry: the object (X). Exit: X kept; no caller reads more.
 FlipBelowRow50AtRight0A9DFlips = $C767 ; the sprite flip byte by state
 FlipBelowRow50AtRight0A9D:
     lda a:OBJ_Y_LO,x
@@ -209,8 +206,7 @@ FlipBelowRow50AtRight0A9D_at2:
 ; OBJ_WORK_D, then steps the state on (Stage 06's overlay).
 ; HOW: The facing's base plus four times OBJ_WORK_D indexes the records.
 ; WAITS: no.
-; Entry: X the object; D as the caller left it. Exit: A, X, Y and the flags as its last instruction or call left
-; them.
+; Entry: the object (X). Exit: X kept; no caller reads more.
 SetSpeedByFacingAndStep0A9EBases = $C8AB ; the record index for each facing
 SetSpeedByFacingAndStep0A9ESpeeds = $C8AD ; X speed low, high, Y speed low, high per record
 SetSpeedByFacingAndStep0A9E:
@@ -240,7 +236,7 @@ SetSpeedByFacingAndStep0A9E:
 ; at $CF96, the stand that another routine jumps to as well (Stage 06's overlay).
 ; HOW: DEC; at zero a tail into the routine at $CF96, else three stores.
 ; WAITS: no.
-; Entry: X the object. Exit: A, X, Y and the flags as its last instruction or call left them.
+; Entry: the object (X). Exit: X kept; no caller reads more.
 RepeatOrStand0A9E:
     dec a:OBJ_WORK_K,x
     beq StandInState1_0A9E
@@ -255,8 +251,7 @@ RepeatOrStand0A9E:
 ; WHAT IT DOES: Gives the object the hit box of its frame from $92 on (Stage 06's overlay).
 ; HOW: Four times the frame less $92 indexes four-byte records: X and Y offset, half width, half height.
 ; WAITS: no.
-; Entry: X the object; D as the caller left it. Exit: A, X, Y and the flags as its last instruction or call left
-; them.
+; Entry: the object (X). Exit: X kept; no caller reads more.
 HitBoxByFrame0A9F_197Boxes = $D1B9 ; X offset, Y offset, half width, half height per frame
 HitBoxByFrame0A9F_197:
     lda a:OBJ_FRAME,x
@@ -281,7 +276,7 @@ HitBoxByFrame0A9F_197:
 ; 06's overlay).
 ; HOW: A table read by the state, a compare of OBJ_HIT_TAKEN, stores.
 ; WAITS: no.
-; Entry: X the object. Exit: A, X, Y and the flags as its last instruction or call left them.
+; Entry: the object (X). Exit: X kept; no caller reads more.
 StaggerWhenHit0A9FStates = $D5C2 ; nonzero for the states in which a hit counts
 StaggerWhenHit0A9F:
     ldy a:OBJ_STATE,x
@@ -304,8 +299,7 @@ StaggerWhenHit0A9F_at0:
 ; overlay).
 ; HOW: A compare, then four times the frame less $AD indexes four-byte records.
 ; WAITS: no.
-; Entry: X the object; D as the caller left it. Exit: A, X, Y and the flags as its last instruction or call left
-; them.
+; Entry: the object (X). Exit: X kept; no caller reads more.
 HitBoxByFrame0A9F_5F4Boxes = $DC3D ; X offset, Y offset, half width, half height per frame
 HitBoxByFrame0A9F_5F4:
     lda a:OBJ_FRAME,x
@@ -336,7 +330,7 @@ HitBoxByFrame0A9F_5F4_at0:
 ; OBJ_WORK_C by OBJ_WORK_K (Stage 06's overlay).
 ; HOW: OBJ_WORK_K's low three bits index the substates; the substate indexes OBJ_WORK_C's values.
 ; WAITS: no.
-; Entry: X the object. Exit: A, X, Y and the flags as its last instruction or call left them.
+; Entry: the object (X). Exit: X kept; no caller reads more.
 NextPatternStep0A9FSubstates = $D743 ; the substate for each of the eight steps
 NextPatternStep0A9FWorkC = $D74B ; OBJ_WORK_C for each substate
 NextPatternStep0A9F:
@@ -359,7 +353,7 @@ NextPatternStep0A9F:
 ; 06's overlay).
 ; HOW: Two compares, two stores.
 ; WAITS: no.
-; Entry: X the object. Exit: A, X, Y and the flags as its last instruction or call left them.
+; Entry: the object (X). Exit: X kept; no caller reads more.
 State4WhenHitTwice0AA0:
     lda a:OBJ_HIT_TAKEN,x
     cmp #$02
@@ -379,7 +373,7 @@ State4WhenHitTwice0AA0_at0:
 ; high byte 0, X low byte's top four bits equal to it) (Stage 06's overlay).
 ; HOW: Two compares and INC.
 ; WAITS: no.
-; Entry: X the object. Exit: A, X, Y and the flags as its last instruction or call left them.
+; Entry: the object (X). Exit: X kept; no caller reads more.
 StateOnAtColumn0AA0:
     lda a:OBJ_X_HI,x
     bne StateOnAtColumn0AA0_at0
@@ -397,7 +391,8 @@ StateOnAtColumn0AA0_at0:
 ; $8000 overlay).
 ; HOW: INC, then a table read by the new step.
 ; WAITS: no.
-; Entry: nothing in the registers. Exit: A, X, Y and the flags as its last instruction or call left them.
+; Entry: nothing. Exit: the step and the byte; A the byte, Y the step, N and Z from the byte (the stage's
+; flow stores A).
 StepField82Table0BEDBytes = $9CC4 ; the byte for each step of zField82
 StepField82Table0BED:
     inc z:zField82
@@ -412,7 +407,7 @@ StepField82Table0BED:
 ; WHAT IT DOES: Returns with the carry set (Stage 07's overlay).
 ; HOW: SEC.
 ; WAITS: no.
-; Entry: nothing in the registers. Exit: C set; A, X, Y and the other flags kept.
+; Entry: nothing. Exit: true (C set); A, X, Y and the other flags kept.
 ReturnCarrySet0BFB:
     sec
     rts
@@ -423,7 +418,7 @@ ReturnCarrySet0BFB:
 ; the hit box off, steps the next three slots' states on and goes to state 6, substate 0 (Stage 07's overlay).
 ; HOW: Two compares of the state, a search loop, stores.
 ; WAITS: no.
-; Entry: X the object. Exit: A, X, Y and the flags as its last instruction or call left them.
+; Entry: the object (X). Exit: X kept; no caller reads more.
 OpenWhenGuardsDown0BFB:
     lda a:OBJ_STATE,x
     cmp #$04
@@ -458,7 +453,7 @@ OpenWhenGuardsDown0BFB_at0:
 ; WHAT IT DOES: An object hit twice or more while in state 4 goes to state 5, substate 0 (Stage 07's overlay).
 ; HOW: Two compares, two stores.
 ; WAITS: no.
-; Entry: X the object. Exit: A, X, Y and the flags as its last instruction or call left them.
+; Entry: the object (X). Exit: X kept; no caller reads more.
 State5WhenHitInState4_0BFB:
     lda a:OBJ_HIT_TAKEN,x
     cmp #$02
@@ -478,7 +473,7 @@ State5WhenHitInState4_0BFB_at0:
 ; at -$60 a frame and steps its state on (Stage 07's overlay).
 ; HOW: A compare of ScrollXHiScreen, stores.
 ; WAITS: no.
-; Entry: X the object. Exit: A, X, Y and the flags as its last instruction or call left them.
+; Entry: the object (X). Exit: X kept; no caller reads more.
 RiseAtScreen3_0BFB:
     lda a:ScrollXHiScreen
     cmp #$03
@@ -500,7 +495,7 @@ RiseAtScreen3_0BFB_at0:
 ; the substate on (Stage 07's overlay).
 ; HOW: DEC, stores.
 ; WAITS: no.
-; Entry: X the object. Exit: A, X, Y and the flags as its last instruction or call left them.
+; Entry: the object (X). Exit: X kept; no caller reads more.
 CountThenFall0BFB:
     dec a:OBJ_WORK_H,x
     bne CountThenFall0BFB_at0
@@ -517,8 +512,7 @@ CountThenFall0BFB_at0:
 ; (Stage 07's overlay).
 ; HOW: A compare of the frame, a table read by the frame less $5C.
 ; WAITS: no.
-; Entry: X the object; D as the caller left it. Exit: A, X, Y and the flags as its last instruction or call left
-; them.
+; Entry: the object (X). Exit: X kept; no caller reads more.
 HitBoxXByFrame0BFDOffsets = $C059 ; the hit box's X offset for frames $5C to $61
 HitBoxXByFrame0BFD:
     lda #$02
@@ -543,7 +537,7 @@ HitBoxXByFrame0BFD_at0:
 ; at $C2B6, the stand that another routine jumps to as well (Stage 07's overlay).
 ; HOW: DEC; at zero a tail into the routine at $C2B6, else three stores.
 ; WAITS: no.
-; Entry: X the object. Exit: A, X, Y and the flags as its last instruction or call left them.
+; Entry: the object (X). Exit: X kept; no caller reads more.
 RepeatOrStand0BFD:
     dec a:OBJ_WORK_K,x
     beq Stand5COr5F_0BFD
@@ -558,8 +552,7 @@ RepeatOrStand0BFD:
 ; WHAT IT DOES: Gives the object the hit box of its frame from $6E on (Stage 07's overlay).
 ; HOW: Four times the frame less $6E indexes four-byte records.
 ; WAITS: no.
-; Entry: X the object; D as the caller left it. Exit: A, X, Y and the flags as its last instruction or call left
-; them.
+; Entry: the object (X). Exit: X kept; no caller reads more.
 HitBoxByFrame0BFDBoxes = $C4D9 ; X offset, Y offset, half width, half height per frame
 HitBoxByFrame0BFD:
     lda a:OBJ_FRAME,x
@@ -584,7 +577,7 @@ HitBoxByFrame0BFD:
 ; nine after it, and halves OBJ_WORK_O once it has been hit 5 times or more (Stage 07's overlay).
 ; HOW: A loop of ten stores from Y = X; a compare and LSR.
 ; WAITS: no.
-; Entry: X the object. Exit: A, X, Y and the flags as its last instruction or call left them.
+; Entry: the object (X). Exit: X kept; no caller reads more.
 MarkPartsByBlink0BFD:
     lda a:OBJ_STATE,x
     cmp #$01
@@ -619,8 +612,7 @@ MarkPartsByBlink0BFD_at0:
 ; HOW: Twice OBJ_WORK_J indexes the targets and the speeds; a compare picks the direction; 16-bit adds or
 ; subtracts.
 ; WAITS: no.
-; Entry: X the object; D as the caller left it. Exit: A, X, Y and the flags as its last instruction or call left
-; them.
+; Entry: the object (X). Exit: X kept; no caller reads more.
 EaseWorkFToTarget0BFDTargets = $C7CF ; the target high byte per step, two bytes apart
 EaseWorkFToTarget0BFDSpeeds = $C7D4 ; the speed per step, a word each
 EaseWorkFToTarget0BFD:
@@ -667,7 +659,7 @@ EaseWorkFToTarget0BFD_at1:
 ; WHAT IT DOES: Puts the nine slots after the object's in state 2, substate 0 (Stage 07's overlay).
 ; HOW: A loop from Y = X + 1.
 ; WAITS: no.
-; Entry: X the object. Exit: A, X, Y and the flags as its last instruction or call left them.
+; Entry: the object (X). Exit: X kept; no caller reads more.
 SetNineAfterToState2_0BFE:
     txa
     tay
@@ -689,7 +681,7 @@ SetNineAfterToState2_0BFE_at0:
 ; WHAT IT DOES: Clamps A to $50 to $B0 (Stage 07's overlay).
 ; HOW: Two compares.
 ; WAITS: no.
-; Entry: A the value. Exit: A the value clamped; N, Z and C from the last compare or load; X and Y kept.
+; Entry: the value (A). Exit: the value clamped (A); N, Z and C from the last compare or load; X and Y kept.
 ClampA50ToB0_0BFE:
     cmp #$50
     bcc ClampA50ToB0_0BFE_at0
@@ -709,7 +701,7 @@ ClampA50ToB0_0BFE_at1:
 ; OBJ_WORK_L (Stage 07's overlay).
 ; HOW: Y = X + 1, then the loop that follows.
 ; WAITS: no.
-; Entry: X the object. Exit: A, X, Y and the flags as its last instruction or call left them.
+; Entry: the object (X). Exit: X kept; no caller reads more.
 SetNineAfterToState3_0BFE:
     txa
     tay
@@ -721,7 +713,7 @@ SetNineAfterToState3_0BFE:
 ; OBJ_WORK_L (Stage 07's overlay).
 ; HOW: A loop of nine.
 ; WAITS: no.
-; Entry: X the object; Y the first slot. Exit: A, X, Y and the flags as its last instruction or call left them.
+; Entry: the object and the first slot (X and Y). Exit: X kept; no caller reads more.
 SetNineFromYToState3_0BFE:
     lda #$09
     sta z:zTemp01
@@ -742,7 +734,7 @@ SetNineFromYToState3_0BFE_at0:
 ; WHAT IT DOES: Sets OBJ_WORK_I from a table by OBJ_WORK_K and steps the substate on (Stage 07's overlay).
 ; HOW: A table read.
 ; WAITS: no.
-; Entry: X the object. Exit: A, X, Y and the flags as its last instruction or call left them.
+; Entry: the object (X). Exit: X kept; no caller reads more.
 WorkIByStep0BFEValues = $C9F3 ; OBJ_WORK_I for each value of OBJ_WORK_K
 WorkIByStep0BFE:
     ldy a:OBJ_WORK_K,x
@@ -757,7 +749,7 @@ WorkIByStep0BFE:
 ; substate on (Stage 07's overlay).
 ; HOW: DEC, stores.
 ; WAITS: no.
-; Entry: X the object. Exit: A, X, Y and the flags as its last instruction or call left them.
+; Entry: the object (X). Exit: X kept; no caller reads more.
 CountThenRewind0BFE:
     dec a:OBJ_WORK_I,x
     bne CountThenRewind0BFE_at0
@@ -775,7 +767,7 @@ CountThenRewind0BFE_at0:
 ; clears OBJ_PACE bits 3 to 6 and steps the substate on (Stage 07's overlay).
 ; HOW: Four times OBJ_WORK_K indexes the records.
 ; WAITS: no.
-; Entry: X the object. Exit: A, X, Y and the flags as its last instruction or call left them.
+; Entry: the object (X). Exit: X kept; no caller reads more.
 LaunchByStep0BFESpeeds = $CAA9 ; X speed low, high, Y speed low, high per step
 LaunchByStep0BFE:
     lda a:OBJ_WORK_K,x
@@ -803,7 +795,7 @@ LaunchByStep0BFE:
 ; (Stage 07's overlay).
 ; HOW: OBJ_WORK_F's low two bits index two tables.
 ; WAITS: no.
-; Entry: X the object. Exit: A, X, Y and the flags as its last instruction or call left them.
+; Entry: the object (X). Exit: X kept; no caller reads more.
 PickPhaseOfFour0BFESubstates = $CDA0 ; the substate of each phase
 PickPhaseOfFour0BFEWorkH = $CDA4 ; OBJ_WORK_H of each phase
 PickPhaseOfFour0BFE:
@@ -822,7 +814,7 @@ PickPhaseOfFour0BFE:
 ; WHAT IT DOES: Sets frame $89 and a wait of $28 in OBJ_WORK_D, and steps the substate on (Stage 07's overlay).
 ; HOW: Stores.
 ; WAITS: no.
-; Entry: X the object. Exit: A, X, Y and the flags as its last instruction or call left them.
+; Entry: the object (X). Exit: X kept; no caller reads more.
 SetFrame89Wait28_0BFE:
     lda #$28
     sta a:OBJ_WORK_D,x
@@ -836,7 +828,7 @@ SetFrame89Wait28_0BFE:
 ; WHAT IT DOES: Takes the hit box off, sets OBJ_WORK_K to $40 and steps the substate on (Stage 07's overlay).
 ; HOW: Stores.
 ; WAITS: no.
-; Entry: X the object. Exit: A, X, Y and the flags as its last instruction or call left them.
+; Entry: the object (X). Exit: X kept; no caller reads more.
 HitBoxOffWait40_0BFE:
     stz a:OBJ_HITBOX_ON,x
     lda #$40
@@ -850,7 +842,7 @@ HitBoxOffWait40_0BFE:
 ; overlay).
 ; HOW: INC, ORA; it runs into the RTS other steps jump to.
 ; WAITS: no.
-; Entry: X the object. Exit: A, X, Y and the flags as its last instruction or call left them.
+; Entry: the object (X). Exit: X kept; no caller reads more.
 StateOnAndMarkField8C0BFF:
     inc a:OBJ_STATE,x
     lda z:zField8C
@@ -865,7 +857,7 @@ StateOnAndMarkField8C0BFF:
 ; HOW: The record index in OBJ_START_ARG; a compare through two tables; table reads by twice the index and by the
 ; index.
 ; WAITS: no.
-; Entry: X the object. Exit: A, X, Y and the flags as its last instruction or call left them.
+; Entry: the object (X). Exit: X kept; no caller reads more.
 SetUpByStartArg0D2DWaits = $C1BC ; OBJ_WORK_D and OBJ_WORK_E per record
 SetUpByStartArg0D2DKeys = $C1D0 ; the byte each record is kept for
 SetUpByStartArg0D2DSizes = $C1E4 ; half width, half height per record
@@ -917,7 +909,8 @@ SetUpByStartArg0D2D_at1:
 ; $8000 overlay).
 ; HOW: INC, then a table read by the new step.
 ; WAITS: no.
-; Entry: nothing in the registers. Exit: A, X, Y and the flags as its last instruction or call left them.
+; Entry: nothing. Exit: the step and the byte; A the byte, Y the step, N and Z from the byte (the stage's
+; flow stores A).
 StepField82Table0D4DBytes = $9CE7 ; the byte for each step of zField82
 StepField82Table0D4D:
     inc z:zField82
@@ -933,7 +926,7 @@ StepField82Table0D4D:
 ; (Stage 08's overlay).
 ; HOW: Two tests, two stores.
 ; WAITS: no.
-; Entry: X the object. Exit: A, X, Y and the flags as its last instruction or call left them.
+; Entry: the object (X). Exit: X kept; no caller reads more.
 State4WhenHit0D5B:
     lda a:OBJ_HIT_STATUS,x
     and #$80
@@ -954,8 +947,7 @@ State4WhenHit0D5B_at0:
 ; HOW: Twice OBJ_WORK_J indexes the targets and the speeds; a compare picks the direction; 16-bit adds or
 ; subtracts.
 ; WAITS: no.
-; Entry: X the object; D as the caller left it. Exit: A, X, Y and the flags as its last instruction or call left
-; them.
+; Entry: the object (X). Exit: X kept; no caller reads more.
 EaseWorkFToTarget0D5BTargets = $B57B ; the target high byte per step, two bytes apart
 EaseWorkFToTarget0D5BSpeeds = $B580 ; the speed per step, a word each
 EaseWorkFToTarget0D5B:
@@ -1002,7 +994,7 @@ EaseWorkFToTarget0D5B_at1:
 ; WHAT IT DOES: Sets OBJ_WORK_I from a table by OBJ_WORK_K and steps the substate on (Stage 08's overlay).
 ; HOW: A table read.
 ; WAITS: no.
-; Entry: X the object. Exit: A, X, Y and the flags as its last instruction or call left them.
+; Entry: the object (X). Exit: X kept; no caller reads more.
 WorkIByStep0D5BValues = $B7A8 ; OBJ_WORK_I for each value of OBJ_WORK_K
 WorkIByStep0D5B:
     ldy a:OBJ_WORK_K,x
@@ -1017,7 +1009,7 @@ WorkIByStep0D5B:
 ; clears OBJ_PACE bits 3 to 6 and steps the substate on (Stage 08's overlay).
 ; HOW: Four times OBJ_WORK_K indexes the records.
 ; WAITS: no.
-; Entry: X the object. Exit: A, X, Y and the flags as its last instruction or call left them.
+; Entry: the object (X). Exit: X kept; no caller reads more.
 LaunchByStep0D5CSpeeds = $B85E ; X speed low, high, Y speed low, high per step
 LaunchByStep0D5C:
     lda a:OBJ_WORK_K,x
@@ -1044,7 +1036,7 @@ LaunchByStep0D5C:
 ; WHAT IT DOES: Turns the object into the kind in its OBJ_WORK_L, state 0 (Stage 08's overlay).
 ; HOW: Two stores.
 ; WAITS: no.
-; Entry: X the object. Exit: A, X, Y and the flags as its last instruction or call left them.
+; Entry: the object (X). Exit: X kept; no caller reads more.
 BecomeWorkLKind0D5C:
     lda a:OBJ_WORK_L,x
     sta a:OBJ_KIND,x
@@ -1057,7 +1049,7 @@ BecomeWorkLKind0D5C:
 ; $9C, state 0, and returns with C set; else with C clear (Stage 08's overlay).
 ; HOW: Two compares, stores.
 ; WAITS: no.
-; Entry: X the object. Exit: C set when the object was turned; A, N and Z from the last compare or store; X kept.
+; Entry: the object (X). Exit: true (C set) when the object was turned; X kept; the caller reads C alone.
 BreakUnlessLeaderAlive0D5C:
     ldy a:OBJ_WORK_D,x
     lda a:OBJ_KIND,y
@@ -1083,7 +1075,7 @@ BreakUnlessLeaderAlive0D5C_at1:
 ; its hit box and frame and goes to state 4 (Stage 08's overlay).
 ; HOW: Two tests, then a loop of six over X with Y the table's index, X kept on the stack.
 ; WAITS: no.
-; Entry: X the object. Exit: A, X, Y and the flags as its last instruction or call left them.
+; Entry: the object (X). Exit: X kept; no caller reads more.
 BreakUpWhenHit0D5CWorkN = $BA4C ; OBJ_WORK_N for each of the six pieces
 BreakUpWhenHit0D5C:
     lda a:OBJ_HIT_STATUS,x
@@ -1124,8 +1116,7 @@ BreakUpWhenHit0D5C_at0:
 ; OBJ_START_ARG, sets its X speed to -$20 and steps the substate on (Stage 08's overlay).
 ; HOW: A table read by the record's low seven bits, a compare, stores.
 ; WAITS: no.
-; Entry: X the object; Y the slot whose record counts. Exit: A, X, Y and the flags as its last instruction or call
-; left them.
+; Entry: the object and the slot whose record counts (X and Y). Exit: X kept; no caller reads more.
 TurnBackPastColumn0D5CColumns = $BAAC ; the X where the object turns, by record
 TurnBackPastColumn0D5C:
     lda a:OBJ_X_HI,x
@@ -1149,7 +1140,7 @@ TurnBackPastColumn0D5C_at0:
 ; WHAT IT DOES: Sets frame $60 and clears OBJ_WORK_C (Stage 08's overlay).
 ; HOW: Two stores, then the RTS at $BD7F, which other code branches to as well.
 ; WAITS: no.
-; Entry: X the object. Exit: A, X, Y and the flags as its last instruction or call left them.
+; Entry: the object (X). Exit: X kept; no caller reads more.
 SetFrame60_0D5C:
     lda #$60
     sta a:OBJ_FRAME,x
@@ -1161,7 +1152,7 @@ SetFrame60_0D5C:
 ; overlay).
 ; HOW: A test, a compare, INC A and a store.
 ; WAITS: no.
-; Entry: X the object. Exit: A, X, Y and the flags as its last instruction or call left them.
+; Entry: the object (X). Exit: X kept; no caller reads more.
 WakeSlotInStartArg0D5D:
     lda a:OBJ_START_ARG,x
     and #$7F
@@ -1181,8 +1172,8 @@ WakeSlotInStartArg0D5D_at0:
 ; returns Z set when one is (Stage 08's overlay).
 ; HOW: Two compares of X choose the slots; compares of their states.
 ; WAITS: no.
-; Entry: X the slot. Exit: Z set when another of slots $33 to $35 is in state 2; A that slot's state; C from the
-; compare; X and Y kept.
+; Entry: the slot (X). Exit: the state last looked at, 2 when another of slots $33 to $35 is in it (A; Z and
+; C from its compare with 2); X and Y kept.
 OthersInState2_0D5D:
     cpx #$33
     beq OthersInState2_0D5D_at0
@@ -1213,7 +1204,7 @@ OthersInState2_0D5D_at1:
 ; OBJ_START_ARG to the occupied slots from $10 on, up to $1A (Stage 08's overlay).
 ; HOW: Three compares, then a copy loop that stops at an empty slot.
 ; WAITS: no.
-; Entry: X the object. Exit: A, X, Y and the flags as its last instruction or call left them.
+; Entry: the object (X). Exit: X kept; no caller reads more.
 PassRecordFromState2_0D5D:
     cpx #$35
     bne PassRecordFromState2_0D5D_at0
@@ -1254,7 +1245,7 @@ PassRecordFromState2_0D5D_at2:
 ; WHAT IT DOES: Sets the hit box's half width to 8, or $13 for frame $2F (Stage 08's overlay).
 ; HOW: A compare, stores.
 ; WAITS: no.
-; Entry: X the object. Exit: A, X, Y and the flags as its last instruction or call left them.
+; Entry: the object (X). Exit: X kept; no caller reads more.
 HitBoxWidthByFrame0D5D:
     lda #$08
     sta a:OBJ_HITBOX_HALF_W,x
@@ -1273,8 +1264,8 @@ HitBoxWidthByFrame0D5D_at0:
 ; overlay).
 ; HOW: DEC, or eight times OBJ_START_ARG plus OBJ_WORK_I's low three bits indexing the waits.
 ; WAITS: no.
-; Entry: X the object; D as the caller left it. Exit: C set when the pattern stepped, clear while waiting; A and N,
-; Z as the last load or DEC left them; X kept.
+; Entry: the object (X). Exit: true (C set) when the pattern stepped, false while waiting; X kept; the
+; callers read C alone.
 WaitThenStepPattern0D5DWaits = $C52E ; eight waits for each record
 WaitThenStepPattern0D5D:
     lda a:OBJ_WORK_D,x
@@ -1309,7 +1300,7 @@ WaitThenStepPattern0D5D_at0:
 ; on (Stage 08's overlay).
 ; HOW: A table read by the next slot's OBJ_FACING_LEFT.
 ; WAITS: no.
-; Entry: X the object. Exit: A, X, Y and the flags as its last instruction or call left them.
+; Entry: the object (X). Exit: X kept; no caller reads more.
 LeapByNextFacing0D5EXSpeeds = $C924 ; the X speed high byte for each facing
 LeapByNextFacing0D5E:
     lda #$FE
@@ -1326,8 +1317,7 @@ LeapByNextFacing0D5E:
 ; (Stage 08's overlay).
 ; HOW: A compare of the frame, a table read by the frame less $8A.
 ; WAITS: no.
-; Entry: X the object; D as the caller left it. Exit: A, X, Y and the flags as its last instruction or call left
-; them.
+; Entry: the object (X). Exit: X kept; no caller reads more.
 HitBoxXByFrame0D5FOffsets = $D273 ; the hit box's X offset for frames $8A to $8F
 HitBoxXByFrame0D5F:
     lda #$02
@@ -1352,7 +1342,7 @@ HitBoxXByFrame0D5F_at0:
 ; at $D4D0, the stand that another routine jumps to as well (Stage 08's overlay).
 ; HOW: DEC; at zero a tail into the routine at $D4D0, else three stores.
 ; WAITS: no.
-; Entry: X the object. Exit: A, X, Y and the flags as its last instruction or call left them.
+; Entry: the object (X). Exit: X kept; no caller reads more.
 RepeatOrStand0D5F:
     dec a:OBJ_WORK_K,x
     beq BackToState1Frame0D5F
@@ -1367,8 +1357,7 @@ RepeatOrStand0D5F:
 ; WHAT IT DOES: Gives the object the hit box of its frame from $9C on (Stage 08's overlay).
 ; HOW: Four times the frame less $9C indexes four-byte records.
 ; WAITS: no.
-; Entry: X the object; D as the caller left it. Exit: A, X, Y and the flags as its last instruction or call left
-; them.
+; Entry: the object (X). Exit: X kept; no caller reads more.
 HitBoxByFrame0D5FBoxes = $D6F3 ; X offset, Y offset, half width, half height per frame
 HitBoxByFrame0D5F:
     lda a:OBJ_FRAME,x
@@ -1392,8 +1381,7 @@ HitBoxByFrame0D5F:
 ; WHAT IT DOES: Adds $10 to the object's Y speed, up to 4 pixels a frame (Stage 08's overlay).
 ; HOW: A 16-bit add and a clamp.
 ; WAITS: no.
-; Entry: X the object; D as the caller left it. Exit: A, X, Y and the flags as its last instruction or call left
-; them.
+; Entry: the object (X). Exit: X kept; no caller reads more.
 FallFasterTo4_0D60:
     lda a:OBJ_VY_LO,x
     clc
@@ -1416,8 +1404,7 @@ FallFasterTo4_0D60_at0:
 ; WHAT IT DOES: Moves the object up by zTemp02 pixels and clears its Y fraction (Stage 08's overlay).
 ; HOW: A 16-bit subtract.
 ; WAITS: no.
-; Entry: X the object; D as the caller left it. Exit: A, X, Y and the flags as its last instruction or call left
-; them.
+; Entry: the object (X); zTemp02 the pixels. Exit: X kept; no caller reads more.
 RiseByTemp02_0D60:
     lda a:OBJ_Y_LO,x
     sec
@@ -1435,7 +1422,7 @@ RiseByTemp02_0D60:
 ; 08's overlay).
 ; HOW: A test, stores.
 ; WAITS: no.
-; Entry: X the object. Exit: A, X, Y and the flags as its last instruction or call left them.
+; Entry: the object (X). Exit: X kept; no caller reads more.
 StartWhenWorkH0D6C:
     lda a:OBJ_WORK_H,x
     beq StartWhenWorkH0D6C_at0
@@ -1452,7 +1439,7 @@ StartWhenWorkH0D6C_at0:
 ; WHAT IT DOES: Sets sprite set 6, frame $62 and a 4 by 4 hit box offset by -$0C and 8 (Stage 08's overlay).
 ; HOW: Stores.
 ; WAITS: no.
-; Entry: X the object. Exit: A, X, Y and the flags as its last instruction or call left them.
+; Entry: the object (X). Exit: X kept; no caller reads more.
 SetUpSmallPiece0D6C:
     lda #$06
     sta a:OBJ_SPRITE_SET,x

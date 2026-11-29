@@ -4,7 +4,7 @@
 ; $58's overlay.)
 ; HOW: OBJ_STATE doubled indexes five words; a jump through zTemp00.
 ; WAITS: no.
-; Entry: X the object. Exit: A, X, Y and the flags as its last instruction or call left them.
+; Entry: X the object. Exit: X the object; Y and V as its last instruction or call that sets them left them.
 Scene58TextObjectStates = $87BD ; the five steps' addresses
 Scene58TextObject:
     lda a:OBJ_STATE,x
@@ -24,7 +24,7 @@ Scene58TextObject:
 ; HOW: SelectVramWriteAddress, a table word into the address port, SelectVramData, a loop of $400 ST1/ST2 zeros;
 ; table reads.
 ; WAITS: no.
-; Entry: X the object. Exit: A, X, Y and the flags as its last instruction or call left them.
+; Entry: X the object. Exit: X the object; Y and V as its last instruction or call that sets them left them.
 Scene58TextStartLines = $89E2 ; the address of each line, a word each
 Scene58TextStartVramRows = $8E72 ; the VRAM address of each line place, a word each
 Scene58TextStart:
@@ -73,7 +73,7 @@ Scene58TextStart_at0:
 ; WHAT IT DOES: Steps the pattern line's code on (OBJ_WORK_G), passing a space. (Scene $58's overlay.)
 ; HOW: INC.
 ; WAITS: no.
-; Entry: X the object. Exit: A, X, Y and the flags as its last instruction or call left them.
+; Entry: X the object. Exit: X the object; Y and V as its last instruction or call that sets them left them.
 Scene58TextSkipSpace:
     inc a:OBJ_WORK_G,x
     rts
@@ -85,7 +85,7 @@ Scene58TextSkipSpace:
 ; state stepped on. (Scene $58's overlay.)
 ; HOW: The VRAM address set; the code halved into the pattern's address; a loop of $80 bytes to the data port.
 ; WAITS: no.
-; Entry: X the object. Exit: A, X, Y and the flags as its last instruction or call left them.
+; Entry: X the object. Exit: X the object; Y and V as its last instruction or call that sets them left them.
 Scene58TextPatterns:
     stz z:zTemp08
     stz z:zBiosAl
@@ -130,7 +130,7 @@ Scene58TextPatterns_at1:
 ; HOW: The code's two bytes into zBiosAh and zBiosAl, zBiosB $3B40 and zBiosDh 0, ex_getfnt between PHX and PLX,
 ; then the glyph drawn.
 ; WAITS: no.
-; Entry: X the object. Exit: A, X, Y and the flags as its last instruction or call left them.
+; Entry: X the object. Exit: X the object; Y and V as its last instruction or call that sets them left them.
 Scene58TextWriteLines = $89E2 ; the address of each line, a word each
 Scene58TextWrite:
     dec a:OBJ_WORK_H,x
@@ -170,7 +170,7 @@ Scene58TextWrite:
 ; is zero. (Scene $58's overlay.)
 ; HOW: The draw, INC, a read through zTemp10.
 ; WAITS: no.
-; Entry: X the object. Exit: A, X, Y and the flags as its last instruction or call left them.
+; Entry: X the object. Exit: X the object; Y and V as its last instruction or call that sets them left them.
 Scene58TextNextGlyph:
     jsr Scene58TextDrawGlyph
     inc a:OBJ_WORK_G,x
@@ -187,7 +187,7 @@ Scene58TextNextGlyph:
 ; are cleared and the state steps on. (Scene $58's overlay.)
 ; HOW: Stores through zTemp10; a compare of X whose branch goes on either way.
 ; WAITS: no.
-; Entry: X the object. Exit: A, X, Y and the flags as its last instruction or call left them.
+; Entry: X the object. Exit: X the object; Y and V as its last instruction or call that sets them left them.
 Scene58TextLineDone:
     lda (zTemp10)
     sta a:OBJ_X_LO,x
@@ -203,7 +203,7 @@ Scene58TextLineDone_at0:
 ; WHAT IT DOES: Returns: the end the text steps branch to. (Scene $58's overlay.)
 ; HOW: RTS.
 ; WAITS: no.
-; Entry: nothing in the registers. Exit: A, X, Y and the flags as its last instruction or call left them.
+; Entry: nothing. Exit: everything kept.
 Scene58TextReturn:
     rts
 
@@ -213,7 +213,7 @@ Scene58TextReturn:
 ; $58's overlay.)
 ; HOW: A copy loop, then the draw.
 ; WAITS: no.
-; Entry: X the object. Exit: A, X, Y and the flags as its last instruction or call left them.
+; Entry: X the object. Exit: X the object; Y and V as its last instruction or call that sets them left them.
 Scene58TextBlankGlyphBlank = $88C6 ; the blank glyph's 32 bytes
 Scene58TextBlankGlyph:
     cly
@@ -232,7 +232,7 @@ Scene58TextBlankGlyph_at0:
 ; HOW: Four times the VRAM address set and $10 or $0F word pairs read, ORed and written back; the buffer shifted
 ; once.
 ; WAITS: no.
-; Entry: X the object. Exit: A, X, Y and the flags as its last instruction or call left them.
+; Entry: X the object. Exit: X the object; Y and V as its last instruction or call that sets them left them.
 Scene58TextDrawGlyph:
     stz z:zTemp08
     stz z:zBiosAl
@@ -309,7 +309,7 @@ Scene58TextDrawGlyph_at3:
 ; WHAT IT DOES: Shifts the 32-byte glyph buffer at $3B40 right by one bit, a word at a time. (Scene $58's overlay.)
 ; HOW: A loop of LSR and ROR, X kept.
 ; WAITS: no.
-; Entry: X as the caller set it. Exit: A, X, Y and the flags as its last instruction or call left them.
+; Entry: X the object, pushed around the loop. Exit: X the object.
 Scene58TextShiftGlyph:
     phx
     clx
@@ -330,7 +330,7 @@ Scene58TextShiftGlyph_at0:
 ; HOW: Shifts and adds into zTemp02-03; SelectVramWriteAddress and SelectVramReadAddress with the address, then
 ; SelectVramData as the tail.
 ; WAITS: no.
-; Entry: X the object. Exit: A, X, Y and the flags as its last instruction or call left them.
+; Entry: X the object. Exit: X the object; Y and V as its last instruction or call that sets them left them.
 Scene58TextGlyphVramAddressVramRows = $8E72 ; the VRAM address of each line place, a word each
 Scene58TextGlyphVramAddress:
     lda a:OBJ_WORK_G,x
@@ -370,7 +370,7 @@ Scene58TextGlyphVramAddress:
 ; WHAT IT DOES: The text object's state 3: moves by its Y speed. (Scene $58's overlay.)
 ; HOW: ApplyVelocityY.
 ; WAITS: no.
-; Entry: X the object. Exit: A, X, Y and the flags as its last instruction or call left them.
+; Entry: X the object. Exit: X the object; Y and V as its last instruction or call that sets them left them.
 Scene58TextRise:
     jsr VecApplyVelocityY
     rts
@@ -381,7 +381,7 @@ Scene58TextRise:
 ; OBJ_START_ARG and steps the state on. (Scene $58's overlay.)
 ; HOW: DEC, two table reads.
 ; WAITS: no.
-; Entry: X the object. Exit: A, X, Y and the flags as its last instruction or call left them.
+; Entry: X the object. Exit: X the object; Y and V as its last instruction or call that sets them left them.
 Scene58TextShowFrames = $8E7E ; the sprite frame of each line place
 Scene58TextShowSpriteSets = $8E84 ; the sprite set of each line place
 Scene58TextShow:
@@ -401,7 +401,7 @@ Scene58TextShow_at0:
 ; WHAT IT DOES: The text object's state 4: clears the object. (Scene $58's overlay.)
 ; HOW: A tail JMP to ClearObject.
 ; WAITS: no.
-; Entry: X the object. Exit: A, X, Y and the flags as its last instruction or call left them.
+; Entry: X the object. Exit: X the object; Y and V as its last instruction or call that sets them left them.
 Scene58TextEnd:
     jmp VecClearObject
 
@@ -411,7 +411,7 @@ Scene58TextEnd:
 ; step at $829F.
 ; HOW: A JMP to the routine loaded there.
 ; WAITS: no.
-; Entry: X as the caller set it. Exit: A, X, Y and the flags as its last instruction or call left them.
+; Entry: X as the caller set it. Exit: as the routine jumped to.
 SceneEffectsVecStep:
     jmp EffectStep1A31
 
@@ -422,7 +422,7 @@ SceneEffectsVecStep:
 ; less the count, and steps on at zero; after that the shake rides on $50.
 ; HOW: A test of the state; NextRandom's low four bits index the shake steps.
 ; WAITS: no.
-; Entry: X the object. Exit: A, X, Y and the flags as its last instruction or call left them.
+; Entry: X the object. Exit: X the object; Y and V as its last instruction or call that sets them left them.
 Scene5AQuakeScrollSteps = $8294 ; the shake step for each of 16 random values
 Scene5AQuakeScroll:
     lda a:OBJ_STATE,x
@@ -465,7 +465,7 @@ Scene5AQuakeScroll_at1:
 ; WHAT IT DOES: An object handler (kind 14) of the $5A overlay: sets the scroll's Y ($3E20) to a random shake step.
 ; HOW: NextRandom's low four bits index the shake steps.
 ; WAITS: no.
-; Entry: A as the caller set it. Exit: A, X, Y and the flags as its last instruction or call left them.
+; Entry: nothing. Exit: X kept; Y the step, V from NextRandom.
 Scene5AJitterScrollSteps = $8294 ; the shake step for each of 16 random values
 Scene5AJitterScroll:
     jsr VecNextRandom
@@ -481,7 +481,7 @@ Scene5AJitterScroll:
 ; $5A's overlay.)
 ; HOW: OBJ_STATE doubled indexes five words; a jump through zTemp00.
 ; WAITS: no.
-; Entry: X the object. Exit: A, X, Y and the flags as its last instruction or call left them.
+; Entry: X the object. Exit: X the object; Y and V as its last instruction or call that sets them left them.
 Scene5ATextObjectStates = $86CF ; the five steps' addresses
 Scene5ATextObject:
     lda a:OBJ_STATE,x
@@ -501,7 +501,7 @@ Scene5ATextObject:
 ; HOW: SelectVramWriteAddress, a table word into the address port, SelectVramData, a loop of $400 ST1/ST2 zeros;
 ; table reads.
 ; WAITS: no.
-; Entry: X the object. Exit: A, X, Y and the flags as its last instruction or call left them.
+; Entry: X the object. Exit: X the object; Y and V as its last instruction or call that sets them left them.
 Scene5ATextStartLines = $88F4 ; the address of each line, a word each
 Scene5ATextStartVramRows = $8D84 ; the VRAM address of each line place, a word each
 Scene5ATextStart:
@@ -550,7 +550,7 @@ Scene5ATextStart_at0:
 ; WHAT IT DOES: Steps the pattern line's code on (OBJ_WORK_G), passing a space. (Scene $5A's overlay.)
 ; HOW: INC.
 ; WAITS: no.
-; Entry: X the object. Exit: A, X, Y and the flags as its last instruction or call left them.
+; Entry: X the object. Exit: X the object; Y and V as its last instruction or call that sets them left them.
 Scene5ATextSkipSpace:
     inc a:OBJ_WORK_G,x
     rts
@@ -562,7 +562,7 @@ Scene5ATextSkipSpace:
 ; state stepped on. (Scene $5A's overlay.)
 ; HOW: The VRAM address set; the code halved into the pattern's address; a loop of $80 bytes to the data port.
 ; WAITS: no.
-; Entry: X the object. Exit: A, X, Y and the flags as its last instruction or call left them.
+; Entry: X the object. Exit: X the object; Y and V as its last instruction or call that sets them left them.
 Scene5ATextPatterns:
     stz z:zTemp08
     stz z:zBiosAl
@@ -607,7 +607,7 @@ Scene5ATextPatterns_at1:
 ; HOW: The code's two bytes into zBiosAh and zBiosAl, zBiosB $3B40 and zBiosDh 0, ex_getfnt between PHX and PLX,
 ; then the glyph drawn.
 ; WAITS: no.
-; Entry: X the object. Exit: A, X, Y and the flags as its last instruction or call left them.
+; Entry: X the object. Exit: X the object; Y and V as its last instruction or call that sets them left them.
 Scene5ATextWriteLines = $88F4 ; the address of each line, a word each
 Scene5ATextWrite:
     dec a:OBJ_WORK_H,x
@@ -647,7 +647,7 @@ Scene5ATextWrite:
 ; is zero. (Scene $5A's overlay.)
 ; HOW: The draw, INC, a read through zTemp10.
 ; WAITS: no.
-; Entry: X the object. Exit: A, X, Y and the flags as its last instruction or call left them.
+; Entry: X the object. Exit: X the object; Y and V as its last instruction or call that sets them left them.
 Scene5ATextNextGlyph:
     jsr Scene5ATextDrawGlyph
     inc a:OBJ_WORK_G,x
@@ -664,7 +664,7 @@ Scene5ATextNextGlyph:
 ; are cleared and the state steps on. (Scene $5A's overlay.)
 ; HOW: Stores through zTemp10; a compare of X whose branch goes on either way.
 ; WAITS: no.
-; Entry: X the object. Exit: A, X, Y and the flags as its last instruction or call left them.
+; Entry: X the object. Exit: X the object; Y and V as its last instruction or call that sets them left them.
 Scene5ATextLineDone:
     lda (zTemp10)
     sta a:OBJ_X_LO,x
@@ -680,7 +680,7 @@ Scene5ATextLineDone_at0:
 ; WHAT IT DOES: Returns: the end the text steps branch to. (Scene $5A's overlay.)
 ; HOW: RTS.
 ; WAITS: no.
-; Entry: nothing in the registers. Exit: A, X, Y and the flags as its last instruction or call left them.
+; Entry: nothing. Exit: everything kept.
 Scene5ATextReturn:
     rts
 
@@ -690,7 +690,7 @@ Scene5ATextReturn:
 ; $5A's overlay.)
 ; HOW: A copy loop, then the draw.
 ; WAITS: no.
-; Entry: X the object. Exit: A, X, Y and the flags as its last instruction or call left them.
+; Entry: X the object. Exit: X the object; Y and V as its last instruction or call that sets them left them.
 Scene5ATextBlankGlyphBlank = $87D8 ; the blank glyph's 32 bytes
 Scene5ATextBlankGlyph:
     cly
@@ -709,7 +709,7 @@ Scene5ATextBlankGlyph_at0:
 ; HOW: Four times the VRAM address set and $10 or $0F word pairs read, ORed and written back; the buffer shifted
 ; once.
 ; WAITS: no.
-; Entry: X the object. Exit: A, X, Y and the flags as its last instruction or call left them.
+; Entry: X the object. Exit: X the object; Y and V as its last instruction or call that sets them left them.
 Scene5ATextDrawGlyph:
     stz z:zTemp08
     stz z:zBiosAl
@@ -786,7 +786,7 @@ Scene5ATextDrawGlyph_at3:
 ; WHAT IT DOES: Shifts the 32-byte glyph buffer at $3B40 right by one bit, a word at a time. (Scene $5A's overlay.)
 ; HOW: A loop of LSR and ROR, X kept.
 ; WAITS: no.
-; Entry: X as the caller set it. Exit: A, X, Y and the flags as its last instruction or call left them.
+; Entry: X the object, pushed around the loop. Exit: X the object.
 Scene5ATextShiftGlyph:
     phx
     clx
@@ -807,7 +807,7 @@ Scene5ATextShiftGlyph_at0:
 ; HOW: Shifts and adds into zTemp02-03; SelectVramWriteAddress and SelectVramReadAddress with the address, then
 ; SelectVramData as the tail.
 ; WAITS: no.
-; Entry: X the object. Exit: A, X, Y and the flags as its last instruction or call left them.
+; Entry: X the object. Exit: X the object; Y and V as its last instruction or call that sets them left them.
 Scene5ATextGlyphVramAddressVramRows = $8D84 ; the VRAM address of each line place, a word each
 Scene5ATextGlyphVramAddress:
     lda a:OBJ_WORK_G,x
@@ -847,7 +847,7 @@ Scene5ATextGlyphVramAddress:
 ; WHAT IT DOES: The text object's state 3: moves by its Y speed. (Scene $5A's overlay.)
 ; HOW: ApplyVelocityY.
 ; WAITS: no.
-; Entry: X the object. Exit: A, X, Y and the flags as its last instruction or call left them.
+; Entry: X the object. Exit: X the object; Y and V as its last instruction or call that sets them left them.
 Scene5ATextRise:
     jsr VecApplyVelocityY
     rts
@@ -858,7 +858,7 @@ Scene5ATextRise:
 ; OBJ_START_ARG and steps the state on. (Scene $5A's overlay.)
 ; HOW: DEC, two table reads.
 ; WAITS: no.
-; Entry: X the object. Exit: A, X, Y and the flags as its last instruction or call left them.
+; Entry: X the object. Exit: X the object; Y and V as its last instruction or call that sets them left them.
 Scene5ATextShowFrames = $8D90 ; the sprite frame of each line place
 Scene5ATextShowSpriteSets = $8D96 ; the sprite set of each line place
 Scene5ATextShow:
@@ -878,6 +878,6 @@ Scene5ATextShow_at0:
 ; WHAT IT DOES: The text object's state 4: clears the object. (Scene $5A's overlay.)
 ; HOW: A tail JMP to ClearObject.
 ; WAITS: no.
-; Entry: X the object. Exit: A, X, Y and the flags as its last instruction or call left them.
+; Entry: X the object. Exit: X the object; Y and V as its last instruction or call that sets them left them.
 Scene5ATextEnd:
     jmp VecClearObject

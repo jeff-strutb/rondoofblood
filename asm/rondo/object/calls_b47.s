@@ -58,7 +58,7 @@ StandByFrame3_0F6C:
 ; @routine 0F6C:5C6 BrakeOrThrow0F6C
 ; @run 70:BDC6
 ; @stop BE22
-; WHAT IT DOES: Pressed keys count OBJ_WORK_F down to a slide; else every 16th frame spends a heart on a kind $AF piece.
+; WHAT IT DOES: A pressed key counts OBJ_WORK_F down to a slide; without one, or while the count runs, every 16th frame spends a heart on a kind $AF piece.
 ; HOW: The calls in turn.
 ; WAITS: no.
 ; Entry: X object. Exit: no caller reads a register after it.

@@ -277,7 +277,7 @@ void abi_StandByFrame3_0F6C(void)
  * @routine 0F6C:5C6 BrakeOrThrow0F6C
  * @run 70:BDC6
  * @stop BE22
- * WHAT IT DOES: Pressed keys count OBJ_WORK_F down to a slide; else every 16th frame spends a heart on a kind $AF piece.
+ * WHAT IT DOES: A pressed key counts OBJ_WORK_F down to a slide; without one, or while the count runs, every 16th frame spends a heart on a kind $AF piece.
  * HOW: The calls in turn.
  * WAITS: no.
  * Entry: X object. Exit: no caller reads a register after it.
@@ -286,10 +286,7 @@ void BrakeOrThrow0F6C(uint8_t slot)
 {
     uint8_t to, hearts;
 
-    if ((rd8(BiosJoyTrigger) & 0xEF) != 0) {
-        if (DEC8(OBJ->work_f[slot]) != 0) {
-            return;
-        }
+    if ((rd8(BiosJoyTrigger) & 0xEF) != 0 && DEC8(OBJ->work_f[slot]) == 0) {
         WR8(OBJ->work_e[0], 0x01);
         WR8(OBJ->work_d[0], 0x0D);
         restart_number_list(slot, 0xBDDF);

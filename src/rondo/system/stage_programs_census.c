@@ -1746,6 +1746,26 @@ void abi_StageFallLeftLand026D(void)
 }
 
 /*
+ * @routine 026D:3C1 StageFallStepNext026D
+ * @run 6B:83C1
+ * WHAT IT DOES: Counts the fall's step on: StageFallStepNext's bytes (024D:3E9) in the 026D programs, where
+ * StageFallLeftLand026D branches to it. Programs 031D, 043D, 064D, 10DD, 122D, 1A2D, 1B8D and 1CED hold the same bytes.
+ * HOW: StageFallStepNext.
+ * WAITS: no.
+ * Entry: nothing. Exit: N and Z from the new step. A, X, Y, C and V kept.
+ * Nothing the game does loads this program (codemap.unloaded_programs), so nothing is known to reach it.
+ */
+StageRegs StageFallStepNext026D(StageRegs r)
+{
+    return StageFallStepNext(r);
+}
+
+void abi_StageFallStepNext026D(void)
+{
+    stage_regs_load_shim(StageFallStepNext026D(stage_regs_entry_shim()));
+}
+
+/*
  * @routine 026D:339 StageFallRight026D
  * @run 6B:8339
  * @stop 834B

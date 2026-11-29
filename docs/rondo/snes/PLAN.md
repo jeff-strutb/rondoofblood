@@ -124,3 +124,14 @@ python3 tools/snes/cart.py [--diag|--prof] # build/snes/proto/rondo-sa1.sfc (unt
 build/snes/snesbox --core <srfx>/tools/toolchains/bsnes/bsnes_libretro.dylib --rom build/snes/proto/rondo-sa1.sfc --script S --out DIR
 python3 tools/snes/look.py DIR NAME        # state, frame times
 ```
+
+## Jeff's rulings (2026-11-28)
+
+1. **The bar for a rewritten hardware routine:** game logic and game RAM stay behaviour-exact to the decomp's C. Each
+   native video or sound routine is written to show the same thing (the same tiles, sprites, colours and scroll on
+   each line), derived from what the routine does; no runner gates it. Screenshots beside the original are a demo,
+   not a gate.
+2. **Data is transformed at build time:** graphics pre-decompressed into ROM, pointer tables widened to 24-bit, mode
+   3 tiles where a scene needs them, samples as BRR. The disc's bytes stay the source; the cart holds what the SNES
+   uses directly.
+3. Mode 3 or palette merging is decided per scene from the census.

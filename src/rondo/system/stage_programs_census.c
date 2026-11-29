@@ -910,12 +910,7 @@ void abi_MaskStageRow031F(void)
  */
 uint16_t SetStageTileVramAddress026E(void)
 {
-    uint8_t index = (uint8_t)(RD8(ZP->temp04) & 0xFE);
-    uint8_t lo = rd8((uint16_t)(0x8E4C + index));
-    uint8_t hi = rd8((uint16_t)(0x8E4D + index));
-
-    resident_tile_vram_933b(lo, hi);    /* JMP */
-    return (uint16_t)(lo | hi << 8);
+    return SetStageTileVramAddressAt(0x8E4C, resident_tile_vram_933b);
 }
 
 void abi_SetStageTileVramAddress026E(void)
@@ -953,12 +948,7 @@ void abi_SetHealthBarAddress026E(void)
  */
 uint16_t SetStageTileVramAddress031E(void)
 {
-    uint8_t index = (uint8_t)(RD8(ZP->temp04) & 0xFE);
-    uint8_t lo = rd8((uint16_t)(0x8E4C + index));
-    uint8_t hi = rd8((uint16_t)(0x8E4D + index));
-
-    resident_tile_vram_961c(lo, hi);    /* JMP */
-    return (uint16_t)(lo | hi << 8);
+    return SetStageTileVramAddressAt(0x8E4C, resident_tile_vram_961c);
 }
 
 void abi_SetStageTileVramAddress031E(void)

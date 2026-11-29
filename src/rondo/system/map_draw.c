@@ -171,14 +171,14 @@ void abi_SetVramAddressesLong(void)
 /* The VRAM address the tile row step zTemp04 (rounded down to even) names: its two bytes, low then high. */
 typedef struct { uint8_t lo, hi; } VramAddress;
 
-static VramAddress stage_tile_address(void)
+static VramAddress stage_tile_address(uint16_t table)
 {
     VramAddress address;
     uint8_t step = RD8(ZP->temp04);
     uint8_t index = (uint8_t)(step & 0xFE);
 
-    address.lo = rd8((uint16_t)(StageTileVramAddress + index));
-    address.hi = rd8((uint16_t)(StageTileVramAddress + 1 + index));
+    address.lo = rd8((uint16_t)(table + index));
+    address.hi = rd8((uint16_t)(table + 1 + index));
     return address;
 }
 
@@ -193,10 +193,18 @@ static VramAddress stage_tile_address(void)
  */
 static VramAddress set_stage_tile(void)
 {
-    VramAddress address = stage_tile_address();
+    VramAddress address = stage_tile_address(StageTileVramAddress);
 
     SetVramAddresses(address.lo, address.hi);
     return address;
+}
+
+uint16_t SetStageTileVramAddressAt(uint16_t table, void (*set)(uint8_t lo, uint8_t hi))
+{
+    VramAddress address = stage_tile_address(table);
+
+    set(address.lo, address.hi);        /* JMP */
+    return (uint16_t)(address.lo | address.hi << 8);
 }
 
 void SetStageTileVramAddress(void)
@@ -225,7 +233,7 @@ void abi_SetStageTileVramAddress(void)
  */
 static VramAddress set_stage_tileLong(void)
 {
-    VramAddress address = stage_tile_address();
+    VramAddress address = stage_tile_address(StageTileVramAddress);
 
     SetVramAddressesLong(address.lo, address.hi);
     return address;

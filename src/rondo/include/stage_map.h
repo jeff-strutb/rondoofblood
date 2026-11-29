@@ -33,6 +33,8 @@ void set_vram_addresses(uint8_t lo, uint8_t hi, uint16_t first_ret, uint16_t sec
 void SetVramAddresses(uint8_t lo, uint8_t hi);
 void SetVramAddressesLong(uint8_t lo, uint8_t hi);
 void SetStageTileVramAddress(void);
+/* SetStageTileVramAddress's body with a build's table and the setter its tail jumps to; returns the address read. */
+uint16_t SetStageTileVramAddressAt(uint16_t table, void (*set)(uint8_t lo, uint8_t hi));
 void SetStageTileVramAddressLong(void);
 /* What a blend leaves: A, X and the overflow; Y is 5, N 0, Z 1, C 1. */
 typedef struct { uint8_t a; uint8_t x; bool v; } TileRowsExit;

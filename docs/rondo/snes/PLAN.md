@@ -329,6 +329,23 @@ and it does not fit VRAM. Not built.**
   a BG tile has one palette. Death's palette byte was 0 in every frame (no hit flash in this run).
 - (4) Map: frames up to 13 x 13 tiles (104 pixels): a 64 x 64 map (8 KB), as expected.
 - (5) In-place edits: none of Death's cells were edited in place in any frame Death shows (CellPool never holds one).
+- **The slots' frames from the code** (after Death on BG2 was ruled out; every input-driven object seen in the no-input
+  run and three random-input runs, seeds 1-3 from frame 300: sets 0, 1, 3, 4, 8):
+
+  | object | slot | from the code | proven | cells (full rows) |
+  |---|---|---|---|---|
+  | Richter, set 0 | 0 | every set 0 frame draws from 10 cells ($182-$187 streamed, 4 in $1A0-$1A7): the game's own cells, fixed homes | yes | 10 (2) |
+  | companions, kind 4 | 1, 2 | RichterCompanionKind4 (01BD:34A): set 3, animation $1B only (frames 37-42) | yes | 1 each (1 each) |
+  | kind $28 | $18 | FollowObject19ThenStepListByMode: $BE33 by Death's mode 0-8, lists $BE3C 0-4; record frame 0 | yes | 6 (1) |
+  | kind $29 | $50 | states 0-3 (025C:31B, 348, 376, 38F): list $BB69, set 8 frames 18-23 | states 0-3 | 3 (1) |
+  | kind $29, state 4 | $50 | 025C:40D's phases: set 3, list $BCCC (frames 78-101), and seven kind $2A objects (slots $20-$26) | not excluded: nothing found sets its state 4, not proven | 12 (2), plus the seven |
+  | Death, kind $27 | $19 | the lists loaded by constant pointers in overlays 025B and 025C: set 4 frames 1-110, largest 22 | no: three computed frame writes (025B FlyInAndAnnounce +$1E, LoadRecordPlaceByKind's table, 025C LoadRecordThrowByNumber +$28) and code outside the two overlays not covered | 23 (3); set max 28 (4) |
+  | the whip, kind 1, set 1 | 3 | seen in the random runs (3 cells); not read yet. Richter's 29 object animations ($DA99) reach 11 cells in sets 1 and 3 | no | 3-11 (1-2) |
+  | Richter's other objects | 3-15 | 23 kinds by RichterObjectKinds ($C3BE), sub-weapons among them: none seen; whether stage 0 can give an item is not proven | no | - |
+
+  Total with the proven or scanned numbers: **47-55 cells** against the common table's 64, but **10-11 full rows** against
+  its 8: it fits only with slots sharing cell rows (a slot in part of a row is two DMAs, its top and bottom tile rows).
+  Not included: kind $29's state 4 (+9 cells and seven objects) and Richter's sub-weapons, which would not fit.
 - **A per-frame band line** (the OBSEL switch chosen each frame from where the objects are): in 799 of the 1,466
   frames the input-driven objects reach lines the gallop is on, so no line separates them; their slots still need
   the common table.

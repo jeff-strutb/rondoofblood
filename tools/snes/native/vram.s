@@ -41,7 +41,7 @@ NVSb    = $96                   ; the tile script's bank from $8000 (native.py S
 NVSp    = $97                   ; 3: the script's byte as a long address
 .exportzp NVRd, NVWr, NVLo, NVHi
 NV      = $000300               ; their long addresses: NV+NVRd ...
-CellPool = $414000              ; 64 cells x 128: sprite cells the game changes, in the SNES's format
+CellPool = $414000              ; 64 cells, in pairs of 256 bytes (quad rows): sprite cells the game changes, the SNES's form
 PoolOwner = $401800             ; 64 x 2: the cell each pool cell holds ($FFFF none)
 POOL    = 64
 
@@ -383,7 +383,8 @@ NVCellPlace:
     lda #$0010
     tsb z:NVTmp
 :   lda z:NVI
-    and #$0008                          ; row 8 on: the bottom tiles, + 64
+    and #$0008                          ; row 8 on: the bottom tiles, + 128 (quad rows: vlists.py)
+    asl a
     asl a
     asl a
     asl a
@@ -404,14 +405,22 @@ NVCellOwn:
     rts                                 ; in the pool already
 :   ldx #$0000
 @find:
-    ; pool cell X/2 (at CellPool + 64 X): free if no owner, or its owner's graphics are elsewhere now
+    ; pool cell k = X/2, in pairs as the lists' cells are (quad rows): its top half at CellPool + 256 (k >> 1) +
+    ; 64 (k AND 1), its bottom 128 bytes on; free if no owner, or its owner's graphics are elsewhere now
     txa
+    and #$0002
     asl a
     asl a
     asl a
     asl a
-    asl a
-    asl a
+    asl a                               ; 64 (k AND 1)
+    sta z:NVTmp
+    txa
+    and #$FFFC
+    xba
+    lsr a
+    lsr a                               ; 256 (k >> 1) = 64 (X AND $FFFC)
+    ora z:NVTmp
     clc
     adc #.loword(CellPool)
     sta z:NVPool
@@ -447,11 +456,14 @@ NVCellOwn:
     sta z:NVPool+2
     ldy #$0000
 @copy:
-    lda [NVPtr],y
+    lda [NVPtr],y                       ; the top half, then the bottom (128 bytes on in both)
     sta [NVPool],y
     iny
     iny
-    cpy #128
+    cpy #64
+    bne :+
+    ldy #128
+:   cpy #192
     bne @copy
     lda z:NVCell                        ; the cell's graphics are the pool cell's now
     asl a

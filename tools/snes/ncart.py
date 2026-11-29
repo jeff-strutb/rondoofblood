@@ -81,11 +81,11 @@ def vram_lists():
     return blob, report
 
 
-CELL_MASKS = 0x0F0000       # $CF:0000: the blob's cells' colour index masks (2 bytes each 128 bytes of the blob)
+CELL_MASKS = 0x0F0000       # $CF:0000: the blob's cells' colour index masks (2 bytes each 64 bytes of the blob)
 
 
 def cell_mask(cell):
-    """The colour indices a cell in the SNES's form (four 4bpp tiles) uses, as a bit mask; index 0 left out."""
+    """The colour indices 4bpp tiles in the SNES's form use, as a bit mask; index 0 left out."""
     m = 0
     for t in range(0, len(cell) - 31, 32):
         for r in range(8):
@@ -142,11 +142,12 @@ def main():
             rom[off:off + 0x2000] = bank_bytes(int(b, 16))
     import vlists
     rom[vlists.BLOB_ROM:vlists.BLOB_ROM + len(blob)] = blob
-    # the colour indices each 128 bytes of the blob use as a sprite cell (bit i: index i; 0 not counted), at
-    # CELL_MASKS: sprites.s merges two PC Engine sprite palettes into one SNES palette by the indices their cells use
+    # the colour indices each 64 bytes of the blob use as half a sprite cell, two tiles (bit i: index i; 0 not
+    # counted), at CELL_MASKS: sprites.s merges two PC Engine sprite palettes into one SNES palette by the indices their
+    # cells use (a cell's halves lie 128 bytes apart: vlists.py quad_rows)
     masks = bytearray()
-    for at in range(0, len(blob), 128):
-        masks += cell_mask(blob[at:at + 128]).to_bytes(2, "little")
+    for at in range(0, len(blob), 64):
+        masks += cell_mask(blob[at:at + 64]).to_bytes(2, "little")
     assert len(masks) <= 0x10000
     rom[CELL_MASKS:CELL_MASKS + len(masks)] = masks
     rom[0x7FDC:0x7FE0] = b"\xFF\xFF\x00\x00"

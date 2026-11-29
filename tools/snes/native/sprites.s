@@ -40,7 +40,7 @@ ObjPal  = $421200               ; 128: each OAM object's PC Engine palette
 ObjCell = $421280               ; 128 x 2: each OAM object's first PC Engine cell, bit 15 a 32 x 32 object's
 SlotMask = $421380              ; 8 x 2: the colour indices each SNES palette's colours serve this table (merge)
 SPRBANK = SprCg & $FF0000
-CELL_MASKS = $CF0000            ; ncart.py: 2 bytes for each 128 of the VRAM lists' blob (ROM $D0 on)
+CELL_MASKS = $CF0000            ; ncart.py: 2 bytes for each 64 of the VRAM lists' blob (ROM $D0 on)
 ; the sprite writer's own variables: a direct page in I-RAM (SprDP; D is SprDP inside the routines below, set by the
 ; entries from the game: NativeSatOpen, NativeSatEntry, NativeSatDone)
 SprDP   = $0400
@@ -86,14 +86,16 @@ ClipSrc = $4C                   ; 3: a cell's graphics (ClipCell)
 ClipRows = $50                  ; the top rows of the overlay piece above the flat line
 ClipFlip = $52                  ; $0F: the object flipped down
 CgVer   = $54                   ; the sprite colours' version: one on whenever a table's differ from the last's
+NoQueue = $56                   ; 1: TakeSlot queues nothing (SlotQuad queues the quad's cells together)
 ; diagnosis (nsat.py reads them from a BW-RAM dump): the sprite table's entries as the PC Engine's SAT would hold them
 VSatLog = $420000               ; 64 x 8: this table's entries so far (zp $00-$07 at each NativeSatEntry)
 VSatN   = $420F00               ; 2: entries so far
 ClipMark = $421780              ; 16 x 2: the upload count each clip buffer's upload is done at
-ClipBuf = $421800               ; 16 x 128: row-clipped copies of cells for the flat overlay (FlatOverlay)
+ClipBuf = $425000               ; 16 x 256: row-clipped copies of cells for the flat overlay (FlatOverlay), each as the
+                                ; lists' cells are (quad rows): its top half, and 128 bytes on its bottom half
 CLIPBANK = ClipBuf & $FF0000
-FLAT_COLOUR = $7C00
-CELL_LIST = 128                 ; the ready list's entries (native.inc CellUpList)             ; the PC Engine's $007 (blue 7) as the SNES's
+FLAT_COLOUR = $7C00             ; the PC Engine's $007 (blue 7) as the SNES's
+CELL_LIST = 128                 ; the ready list's entries (native.inc CellUpList)
 RasterFlatLineAt = RasterPal    ; raster.s RasterFlatLine (16-bit)
 VSatDone = $423000              ; 4 x $800, by SprFrame AND 3: the whole tables' entries (64 x 8), at + $200 its OAM, at
                                 ; + $700 its entries' count (2) and SprFrame (2)
@@ -1086,6 +1088,8 @@ SlotQuad:
     and #$007F
     sta f:SlotCursor
     ldy #$0000
+    lda #$0001                  ; the four cells' graphics go up together below
+    sta z:NoQueue
 @take:
     tya
     clc
@@ -1101,8 +1105,167 @@ SlotQuad:
     iny
     cpy #$0004
     bne @take
+    stz z:NoQueue
+    jsr QueueQuad
     lda z:QuadSlot
     clc
+    rts
+
+; The quad QuadSlot's four cells QuadCell.. new to it: when their graphics are one group of the lists' blob (quad rows:
+; CellSrc c, c + 64, c + 256, c + 320), four transfers of 128 bytes, one a row of the 32 x 32 object; else each cell
+; with graphics as two. 16-bit.
+QueueQuad:
+    .a16
+    .i16
+    lda z:QuadCell
+    asl a
+    adc z:QuadCell
+    tax
+    lda f:CellSrc+2,x           ; all four in the same bank, at the group's places
+    and #$00FF
+    beq @toeach
+    sta z:ClipSrc+2
+    cmp f:CellSrc+5,x
+    bne @each0
+    cmp f:CellSrc+8,x
+    bne @each0
+    cmp f:CellSrc+11,x
+    bne @each0
+    bra :+
+@toeach:
+    jmp @each
+@each0:
+    and #$00FF                  ; (the compares took the high byte too: again on the bank alone)
+    sta z:MI
+    lda f:CellSrc+5,x
+    and #$00FF
+    cmp z:MI
+    bne @toeach
+    lda f:CellSrc+8,x
+    and #$00FF
+    cmp z:MI
+    bne @toeach
+    lda f:CellSrc+11,x
+    and #$00FF
+    cmp z:MI
+    bne @toeach
+:   lda f:CellSrc,x
+    sta z:ClipSrc
+    clc
+    adc #64
+    cmp f:CellSrc+3,x
+    bne @toeach
+    lda z:ClipSrc
+    clc
+    adc #256
+    cmp f:CellSrc+6,x
+    bne @toeach
+    adc #64
+    cmp f:CellSrc+9,x
+    bne @toeach
+    lda z:QuadSlot
+    asl a
+    tax
+    lda f:SlotTileTab,x
+    asl a
+    asl a
+    asl a
+    asl a
+    clc
+    adc #$4000
+    sta z:MI3                   ; the quad's first VRAM word
+    lda #4
+    jsr ListRoom
+    ldy #$0000
+@row:
+    lda f:CellUpCount
+    and #CELL_LIST - 1
+    asl a
+    asl a
+    asl a
+    tax
+    lda z:ClipSrc
+    sta f:CellUpList,x
+    clc
+    adc #128
+    sta z:ClipSrc
+    lda z:ClipSrc+2
+    and #$00FF
+    sta f:CellUpList+2,x
+    lda z:MI3
+    sta f:CellUpList+4,x
+    clc
+    adc #$0100                  ; the next row of tiles
+    sta z:MI3
+    lda #128
+    sta f:CellUpList+6,x
+    lda f:CellUpCount
+    inc a
+    sta f:CellUpCount
+    iny
+    cpy #4
+    bne @row
+    rts
+@each:
+    ldy #$0000
+@one:
+    tya
+    clc
+    adc z:QuadCell
+    sta z:MI
+    asl a
+    adc z:MI
+    tax
+    lda f:CellSrc+2,x
+    and #$00FF
+    beq @none
+    sta z:ClipSrc+2
+    lda f:CellSrc,x
+    sta z:ClipSrc
+    tya
+    clc
+    adc z:QuadSlot
+    phy
+    jsr QueueCell
+    ply
+@none:
+    iny
+    cpy #4
+    bne @one
+    rts
+
+; A (16-bit): entries the ready list must have room for: waited on until the S-CPU has made room. 16-bit; X, Y kept.
+ListRoom:
+    .a16
+    .i16
+    sta z:MI
+    lda #CELL_LIST
+    sec
+    sbc z:MI
+    sta z:MI                    ; the count may be at most this far ahead
+    lda f:CellUpCount
+    sec
+    sbc f:CellUpDone
+    cmp z:MI
+    beq :+
+    bcs @wait
+:   rts
+@wait:
+    phx
+    sep #$20
+    .a8
+    jsr WaitStart
+    rep #$20
+    .a16
+:   lda f:CellUpCount
+    sec
+    sbc f:CellUpDone
+    cmp z:MI
+    beq :+
+    bcs :-
+:   ldx #$0002
+    jsr WaitEnd
+    plx
     rts
 
 ; Slot SlotTmp to cell CellTmp: the slot's last cell loses it, the cell's graphics queued for upload (the S-CPU takes
@@ -1158,6 +1321,8 @@ TakeSlot:
     lda f:CellSrc+2,x
     and #$00FF
     beq @none
+    lda z:NoQueue
+    bne @none                   ; a quad's cells: QueueQuad
     lda f:CellSrc,x
     sta z:ClipSrc
     lda f:CellSrc+2,x
@@ -1167,9 +1332,9 @@ TakeSlot:
 @none:
     rts
 
-; A (16-bit): a slot whose graphics (128 bytes, the SNES's four tiles, at ClipSrc) go up: two transfers in the
-; S-CPU's ready list (CellUpList: source 3, unused 1, VRAM word 2, bytes 2), its top two tiles to the slot's first
-; tile and its bottom two sixteen tiles on; the S-CPU only loads them into the DMA registers (scpu.s MoveCells). A
+; A (16-bit): a slot whose graphics (the SNES's four tiles: the top two at ClipSrc, the bottom two 128 bytes on) go
+; up: two transfers in the S-CPU's ready list (CellUpList: source 3, unused 1, VRAM word 2, bytes 2), its top two
+; tiles to the slot's first tile and its bottom two sixteen tiles on; the S-CPU only loads them into the DMA registers (scpu.s MoveCells). A
 ; full list is waited on. 16-bit.
 QueueCell:
     .a16
@@ -1226,7 +1391,7 @@ QueueCell:
     tax
     lda z:ClipSrc
     clc
-    adc #64
+    adc #128                    ; the bottom half, 128 bytes on (quad rows)
     sta f:CellUpList,x
     lda z:ClipSrc+2
     and #$00FF
@@ -1546,20 +1711,32 @@ ClipCell:
     sbc f:ClipMark,x
     bmi :-
     lda z:ClipNext
-    xba
-    lsr a                       ; x 128
+    xba                         ; x 256
     clc
     adc #.loword(ClipBuf)
     sta z:MSnes                 ; the buffer
     tax
     ldy #$0000
+:   lda [ClipSrc],y             ; the top half, then the bottom (128 bytes on in both)
+    sta f:CLIPBANK,x
+    inx
+    inx
+    iny
+    iny
+    cpy #64
+    bne :-
+    txa
+    clc
+    adc #64
+    tax
+    ldy #128
 :   lda [ClipSrc],y
     sta f:CLIPBANK,x
     inx
     inx
     iny
     iny
-    cpy #128
+    cpy #192
     bne :-
     ldy #$0000                  ; screen rows 0 .. ClipRows - 1 clear
 @row:
@@ -1571,7 +1748,8 @@ ClipCell:
     and #$0008
     asl a
     asl a
-    asl a                       ; the bottom tiles: + 64
+    asl a
+    asl a                       ; the bottom tiles: + 128
     sta z:MI3
     lda z:MI
     and #$0007
@@ -2216,18 +2394,19 @@ CellMaskOf:
     sbc #$00D0
     xba
     asl a
-    asl a                       ; (bank - $D0) << 10 ...
+    asl a
+    asl a                       ; (bank - $D0) << 11 ...
     sta z:MI
     lda f:CellSrc,x
     lsr a
     lsr a
     lsr a
     lsr a
-    lsr a
-    lsr a                       ; ... | address >> 6: the 128-byte block's mask, 2 bytes each
+    lsr a                       ; ... | address >> 5: the 64-byte half's mask, 2 bytes each
     ora z:MI
     tax
-    lda f:CELL_MASKS,x
+    lda f:CELL_MASKS,x          ; the top half's, and the bottom half's 128 bytes on
+    ora f:CELL_MASKS+4,x
     rts
 @all:
     lda #$FFFE

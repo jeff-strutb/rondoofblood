@@ -35,6 +35,7 @@ VP      = $5A                   ; 1: P on entry
 VRec    = $60                   ; 3: a scene's record
 VNum    = $63                   ; 1: its lists left
 VAt     = $64                   ; 2: the record's place
+VCs     = $66                   ; 2: a sprite cell's top half in its group
 
 .segment "GAME"
 .a8
@@ -422,24 +423,38 @@ NativeVlApply:
     beq @bat
     cmp #$0001
     beq @tiles
-    ; sprite cells: each one's graphics in ROM, its slot to be uploaded again
+    ; sprite cells: each one's graphics in ROM, its slot to be uploaded again. The lists' cells are in ROM in groups
+    ; of four by cell number (vlists.py, quad_rows): cells 0 and 1's top halves (64 bytes each), their bottom halves,
+    ; then cells 2 and 3's; VSrc is the first cell's group and CellSrc a cell's top half (its bottom 128 bytes on).
     lda z:VAddr
     asl a
     adc z:VAddr
     tax
     ldy z:VAddr
 @cell:
-    lda z:VSrc                          ; the same graphics as the cell has (the same place in ROM): no upload
-    cmp f:CellSrc,x
+    tya
+    and #$0002
+    xba
+    lsr a                               ; (c AND 2) x 128
+    sta z:VCs
+    tya
+    and #$0001
+    xba
+    lsr a
+    lsr a                               ; (c AND 1) x 64
+    ora z:VCs
+    clc
+    adc z:VSrc
+    sta z:VCs
+    cmp f:CellSrc,x                     ; the same graphics as the cell has (the same place in ROM): no upload
     bne @newsrc
     lda f:CellSrc+2,x
     eor z:VSrc+2
     and #$00FF
     bne @newsrc
-    clc
     bra @samesrc
 @newsrc:
-    lda z:VSrc
+    lda z:VCs
     sta f:CellSrc,x
     sep #$20
     .a8
@@ -452,13 +467,19 @@ NativeVlApply:
 @samesrc:
     rep #$21
     .a16
-    lda z:VSrc
-    adc #128
+    tya
+    and #$0003
+    cmp #$0003
+    bne :+
+    lda z:VSrc                          ; the group's last cell: the next group
+    clc
+    adc #512
     sta z:VSrc
-    iny
+:   iny
     tya
     asl a
     sty z:VI
+    clc
     adc z:VI
     tax
     dec z:VLen

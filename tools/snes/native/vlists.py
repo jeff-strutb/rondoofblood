@@ -15,8 +15,8 @@ bytes in banks the game never writes, so its output is fixed when the cart is bu
 What a list writes becomes, by where it lands in the PC Engine's VRAM (REGIONS, from what stage 0 shows there):
 BAT words (tilemap entries, converted at run time by NativeMapWrite with the palette plan), background tiles (the
 PC Engine's 4bpp tile format is the SNES's: the words as they are, DMA'd to the same word address), and sprite
-cells (16 x 16, four planes of sixteen rows: converted to four SNES 8 x 8 tiles, kept in ROM; the cell table
-CellSrc points at them and the sprite writer's cell allocator uploads them, sprites.s).
+cells (16 x 16, four planes of sixteen rows: converted to four SNES 8 x 8 tiles, kept in ROM in quad rows (quad_rows);
+the cell table CellSrc points at each one's top half and the sprite writer's cell allocator uploads them, sprites.s).
 
 The list's own RAM writes (zp $08-$0A, $11-$13, $16-$17: its counters, flag, pointer and write address as it
 leaves them) and its exit registers (Y, whether X ends 0, V) are worked out here and kept with the list, so the
@@ -217,6 +217,22 @@ def cell_tiles(words):
     return bytes(out)
 
 
+def quad_rows(first, cells):
+    """Cells first.. (each the SNES's four tiles, cell_tiles) in groups of four by cell number, as a 32 x 32 object's
+    rows lie in VRAM (sprites.s: a quad of slots holds cells c..c+3, c a multiple of four): for each group, cells 0 and
+    1's top halves (64 bytes each), their bottom halves, cells 2 and 3's top halves, their bottom halves; 512 bytes
+    a group, the cells the list does not write left zero. A whole quad goes up in four transfers of 128 bytes, a lone
+    cell in two of 64 (its top half, and 128 bytes on its bottom half); the op's source is the first cell's group."""
+    g0, g1 = first >> 2, (first + len(cells) - 1) >> 2
+    out = bytearray(512 * (g1 - g0 + 1))
+    for i, t in enumerate(cells):
+        c = first + i
+        at = 512 * ((c >> 2) - g0) + 128 * (c & 2) + 64 * (c & 1)
+        out[at:at + 64] = t[:64]
+        out[at + 128:at + 192] = t[64:]
+    return bytes(out)
+
+
 class Blob:
     def __init__(self):
         self.b = bytearray()
@@ -256,8 +272,8 @@ def ops_of(run, blob):
             if kind == 2:
                 if a % 64 or n % 64:
                     raise ListError("a sprite cell written in part: %04X + %d" % (a, n))
-                data = b"".join(cell_tiles(part[64 * i:64 * i + 64]) for i in range(n // 64))
-                ops.append((2, a // 64, n // 64, blob.put(data, 128, True)))
+                cells = [cell_tiles(part[64 * i:64 * i + 64]) for i in range(n // 64)]
+                ops.append((2, a // 64, n // 64, blob.put(quad_rows(a // 64, cells), 128, True)))
             else:
                 data = b"".join(w.to_bytes(2, "little") for w in part)
                 ops.append((kind, a, n, blob.put(data, 2, True)))

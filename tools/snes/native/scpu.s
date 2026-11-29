@@ -133,6 +133,13 @@ Boot:
     stz $2133
     lda #$80
     sta IR+VInidisp
+    rep #$20                    ; no cell uploads yet (sprites.s)
+    .a16
+    lda #$0000
+    sta f:CellUpCount
+    sta f:CellUpDone
+    sep #$20
+    .a8
     stz $2200                   ; the SA-1 runs
     lda #$81
     sta $4200                   ; NMI and the pad's auto-read on
@@ -156,6 +163,16 @@ Nmi:
     phk
     plb
     lda $4210
+    rep #$20
+    .a16
+    inc IR+NmiCount
+    sep #$20
+    .a8
+    ldy #0
+    jsr VMark                   ; diagnosis: the line at each step of the vertical blank (NmiLines)
+    jsr OamPart                 ; a finished sprite table whose cells are up: its OAM and colours first
+    ldy #2
+    jsr VMark                   ; diagnosis: the line here
     lda IR+FrameReady
     beq @regs
     stz IR+FrameReady
@@ -163,34 +180,23 @@ Nmi:
     beq :+
     stz IR+VCgDirty
     stz $2121
-    ldx #$2200                  ; CGRAM from the SA-1's buffer in BW-RAM
-    stx $4300
+    ldx #$2200                  ; the background colours from the SA-1's buffer in BW-RAM (the sprites' go with
+    stx $4300                   ; their table: OamPart)
     ldx #.loword(CgBuf)
     stx $4302
     lda #^CgBuf
     sta $4304
-    ldx #$0200
-    stx $4305
-    lda #$01
-    sta $420B
-:   lda IR+VOamDirty
-    beq :+
-    stz IR+VOamDirty
-    stz $2102
-    stz $2103
-    ldx #$0400
-    stx $4300
-    ldx #.loword(OamBuf)
-    stx $4302
-    lda #^OamBuf
-    sta $4304
-    ldx #$0220
+    ldx #$0100
     stx $4305
     lda #$01
     sta $420B
 :   jsr MoveMap
+    ldy #14
+    jsr VMark                   ; diagnosis: the line here
     jsr RasterVblank            ; RASTER: the finished frame's HDMA tables latched (raster.s)
 @regs:
+    ldy #4
+    jsr VMark                   ; diagnosis: the line here
     jsr RasterEveryVblank       ; RASTER: a flattened sprite palette put back (raster.s)
     lda IR+VInidisp
     sta $2100
@@ -204,8 +210,18 @@ Nmi:
     sta $210E
     lda IR+VBg1V+1
     sta $210E
+    ldy #6
+    jsr VMark                   ; diagnosis: the line here
     jsr MoveCells
+    ldy #8
+    jsr VMark                   ; diagnosis: the line here
+    jsr OamPart                 ; or once this vertical blank's cells have gone up
+    ldy #10
+    jsr VMark                   ; diagnosis: the line here
     jsr MoveUploads
+    ldy #12
+    jsr VMark                   ; diagnosis: the line here
+
 @pad:
     lda $4212
     and #$01
@@ -226,10 +242,168 @@ Nmi:
     pla
     rti
 
-; BG1's tilemap: each group of four rows MapBuf marks (VMapDirty, 16 bits) is two 256-byte blocks, its left
-; screen's and its right's (MapBuf is in the SNES's layout: native/map.s); at most six groups a vertical blank,
-; the rest the next.
+; BG1's tilemap: the S-CPU moves the changed part either by groups of four rows (VMapDirty, 16 bits: each group two
+; 256-byte blocks, its left screen's and its right's, from MapBuf in the SNES's layout; at most six a vertical
+; blank) or by columns (VMapCols, 64 bits: each column 2 x 64 bytes from MapCol with VRAM stepping 32 words; at most
+; sixteen a vertical blank), whichever moves fewer bytes: a scroll across changes columns, a scroll down rows. Every
+; change is marked in both, so when one set is done the other is cleared with it.
 MoveMap:
+    .a8
+    .i16
+    ldx #$0000                  ; the marks counted: columns x 128 bytes against groups x 512
+    stx MapCnt
+    ldy #$0000
+:   lda IR+VMapCols,y
+    jsr Pop8
+    iny
+    cpy #$0008
+    bne :-
+    lda MapCnt
+    sta MapColN
+    stz MapCnt
+    lda IR+VMapDirty
+    jsr Pop8
+    lda IR+VMapDirty+1
+    jsr Pop8
+    lda MapColN
+    ora MapCnt
+    bne :+
+    rts
+:   lda MapCnt
+    asl a
+    asl a                       ; 4 x groups
+    cmp MapColN
+    bcs :+
+    jmp MoveRows                ; fewer bytes by rows
+:
+    ; by columns
+    lda #16
+    sta MapBudget
+    ldx #$0000
+@c:
+    rep #$20
+    .a16
+    txa
+    lsr a
+    lsr a
+    lsr a
+    tay                         ; the column's byte
+    txa
+    and #$0007
+    sta MapWord                 ; its bit
+    sep #$20
+    .a8
+    phx
+    ldx MapWord
+    lda f:Bit8S,x
+    plx
+    and IR+VMapCols,y
+    beq @cnext
+    lda MapBudget
+    beq @cout
+    dec MapBudget
+    phx
+    ldx MapWord
+    lda f:Bit8S,x
+    plx
+    eor #$FF
+    and IR+VMapCols,y
+    sta IR+VMapCols,y
+    jsr MoveMapColumn
+@cnext:
+    inx
+    cpx #64
+    bne @c
+@cout:
+    rep #$20
+    .a16
+    lda IR+VMapCols
+    ora IR+VMapCols+2
+    ora IR+VMapCols+4
+    ora IR+VMapCols+6
+    bne :+
+    stz IR+VMapDirty            ; every change moved
+:   sep #$20
+    .a8
+    rts
+
+; column X (0-63): its 64 entries, the top 32 into the screen's top, the bottom 32 into the screen below, VRAM
+; stepping a row (32 words) a word. X kept.
+MoveMapColumn:
+    .a8
+    .i16
+    lda #$81
+    sta $2115
+    lda #$01
+    sta $4300
+    lda #$18
+    sta $4301
+    lda #^MapCol
+    sta $4304
+    rep #$20
+    .a16
+    txa
+    and #$001F
+    sta MapWord
+    txa
+    and #$0020
+    beq :+
+    lda #$0400                  ; the right screens
+    ora MapWord
+    sta MapWord
+:   lda MapWord
+    sta $2116
+    txa
+    xba
+    lsr a                       ; 128 x column
+    clc
+    adc #.loword(MapCol)
+    sta $4302
+    lda #64
+    sta $4305
+    sep #$20
+    .a8
+    lda #$01
+    sta $420B
+    rep #$20
+    .a16
+    lda MapWord
+    ora #$0800                  ; the screen below
+    sta $2116
+    lda #64                     ; the source has moved on by 64
+    sta $4305
+    sep #$20
+    .a8
+    lda #$01
+    sta $420B
+    rts
+
+; A: count its bits into MapCnt. X kept.
+Pop8:
+    .a8
+    phx
+    pha
+    and #$0F
+    tax
+    lda f:Nib,x
+    clc
+    adc MapCnt
+    sta MapCnt
+    pla
+    lsr a
+    lsr a
+    lsr a
+    lsr a
+    tax
+    lda f:Nib,x
+    clc
+    adc MapCnt
+    sta MapCnt
+    plx
+    rts
+MoveRows:
+    .a8
+    .i16
     rep #$20
     .a16
     lda IR+VMapDirty
@@ -265,7 +439,13 @@ MoveMap:
     cpx #16
     bne @g
 @out:
-    sep #$20
+    lda IR+VMapDirty
+    bne :+
+    stz IR+VMapCols             ; every change moved
+    stz IR+VMapCols+2
+    stz IR+VMapCols+4
+    stz IR+VMapCols+6
+:   sep #$20
     .a8
     rts
 
@@ -310,6 +490,13 @@ MoveCells:
     sta $4300
     lda #$18
     sta $4301
+    lda #254                    ; the last line to start one on: with a table waiting, room left for its OAM
+    sta CellEnd
+    lda IR+OamSeq
+    cmp OamSeqShown
+    beq @cell
+    lda #OAM_LINE - 2
+    sta CellEnd
 @cell:
     rep #$20
     .a16
@@ -328,13 +515,14 @@ MoveCells:
 :   rep #$20
     .a16
     lda VNow
-    cmp #254
+    cmp CellEnd
     bcc :+
     lda IR+VInidisp-1
     bmi :+
     sep #$20
     rts
 :   lda f:CellUpDone
+    and #$007F
     asl a
     asl a
     tax
@@ -403,7 +591,6 @@ MoveCells:
     .a16
     lda f:CellUpDone
     inc a
-    and #$007F
     sta f:CellUpDone
     jmp @cell
 @done:
@@ -414,6 +601,147 @@ MoveCells:
 
 CellSrcLo:
     .word 0
+CellEnd:
+    .word 0
+
+; The sprite table the SA-1 finished last (OamSeq), once the cell uploads it needs are done (CellUpDone at or past its
+; PendMark) and while the vertical blank leaves room (or the display is forced blank): its OAM and its 256 sprite
+; colours (CGRAM $80 on), from its buffer; then it is the one shown (ShownSpr, OamShownBuf). A table superseded
+; before it went up is never shown; the newer one's mark covers its cells.
+OAM_LINE = 254                  ; the last line to start it on: 800 bytes of DMA, about five lines, done by 261
+OamPart:
+    .a8
+    .i16
+    lda IR+OamSeq
+    cmp OamSeqShown
+    bne :+
+    inc OamWhy
+    rts
+:   sta OamSeqNow
+    jsr VLine
+    ldx IR+VInidisp-1           ; forced blank: any line
+    bmi @time
+    cmp #225
+    bcs :+
+    inc OamWhy+1
+    rts
+:   rep #$20
+    .a16
+    lda VNow
+    cmp #OAM_LINE
+    sep #$20
+    .a8
+    bcc @time
+    inc OamWhy+2
+    rts
+@time:
+    lda OamSeqNow
+    and #$01
+    sta OamB
+    rep #$20
+    .a16
+    and #$00FF
+    asl a
+    tax
+    lda f:CellUpDone
+    sec
+    sbc f:PendMark,x
+    bpl :+
+    sep #$20
+    .a8
+    inc OamWhy+3
+    rts                         ; its cells not all up yet
+:   .a16
+    stz $2102
+    lda f:OamSrc,x              ; OAM: its buffer to $2104
+    sta $4302
+    ldx #$0400
+    stx $4300
+    lda #$0220
+    sta $4305
+    sep #$20
+    .a8
+    lda #^OamBuf
+    sta $4304
+    lda #$01
+    sta $420B
+    lda #$80                    ; the sprite colours: CGRAM $80 on
+    sta $2121
+    ldx #$2200
+    stx $4300
+    rep #$20
+    .a16
+    lda OamB
+    and #$00FF
+    asl a
+    tax
+    lda f:CgSrc,x
+    sta $4302
+    lda #$0100
+    sta $4305
+    sep #$20
+    .a8
+    lda #^SprCg
+    sta $4304
+    lda #$01
+    sta $420B
+    lda OamSeqNow
+    sta OamSeqShown
+    rep #$20                    ; the table shown: the slots it uses, its frame and buffer
+    .a16
+    lda OamB
+    and #$00FF
+    asl a
+    asl a
+    asl a
+    asl a
+    tax
+    ldy #$0000
+:   lda f:SlotUse,x
+    sta IR+ShownUse,y
+    inx
+    inx
+    iny
+    iny
+    cpy #16
+    bne :-
+    sep #$20
+    .a8
+    rep #$20
+    .a16
+    lda OamB
+    and #$00FF
+    tax
+    sep #$20
+    .a8
+    lda f:PendSpr,x
+    sta IR+ShownSpr
+    lda OamB
+    sta IR+OamShownBuf
+    rep #$20                    ; diagnosis: when it went up, by its frame
+    .a16
+    lda f:PendSpr,x
+    and #$003F
+    asl a
+    tax
+    lda IR+NmiCount
+    sta f:$421600,x
+    sep #$20
+    .a8
+    rts
+
+OamWhy:
+    .byte 0, 0, 0, 0
+OamSeqNow:
+    .byte 0
+OamSeqShown:
+    .byte 0
+OamB:
+    .byte 0
+OamSrc:
+    .word .loword(OamBuf), .loword(OamBuf2)
+CgSrc:
+    .word .loword(SprCg), .loword(SprCg) + $100
 CellBank:
     .word 0
 CellT:
@@ -535,6 +863,33 @@ VLine:
 :   lda VNow
     rts
 
+; Y: a step (0, 2, ...): the V counter into NmiLines, 16 vertical blanks of eight steps (diagnosis: snesbox wram).
+VMark:
+    .a8
+    .i16
+    jsr VLine
+    rep #$20
+    .a16
+    lda IR+NmiCount
+    and #$000F
+    asl a
+    asl a
+    asl a
+    asl a
+    sta VMarkAt
+    tya
+    clc
+    adc VMarkAt
+    tax
+    lda VNow
+    sta f:NmiLines,x
+    sep #$20
+    .a8
+    rts
+VMarkAt:
+    .word 0
+NmiLines = $7F0000              ; 16 x 16 bytes
+
 UpChunk:
     .word 0
 VNow:
@@ -548,6 +903,14 @@ MapBits:
     .word 0
 MapBudget:
     .word 0
+MapCnt:
+    .word 0
+MapColN:
+    .word 0
+Nib:
+    .byte 0, 1, 1, 2, 1, 2, 2, 3, 1, 2, 2, 3, 2, 3, 3, 4
+Bit8S:
+    .byte $01, $02, $04, $08, $10, $20, $40, $80
 MapWord:
     .word 0
 Zero:

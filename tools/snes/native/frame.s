@@ -280,14 +280,19 @@ Native_FrameInterrupt:
     CRUMB 22
     jsr R_FrameModeDispatch__6A6Bxxxx
     CHKS 6
+.ifndef NO_RASTER
+    lda a:RasterEffectNow       ; the frame's raster effect: on the PC Engine its raster interrupts come after the
+    beq :+                      ; vertical blank's video part and the frame's logic (measured on Beetle, stage $10's
+    jsr NativeRasterFrame       ; effect 24), and before the sprite writer, which reads RasterFlatLine (raster.s)
+:
+.endif
     ; MPR3 base+0, MPR4 base+$0A, MPR5 base+7: the sprite overlay's entry 0 (WriteObjectSprites), the sprite table
     CRUMB 23
     jsr E_130800_8000__68726Fxx
     CHKS 7
     lda #$13
     jsr Native_SelectVdcRegister
-    lda #$01                    ; st2 #$10: the VDC's sprite table DMA: the OAM buffer goes up
-    sta f:VOamDirty
+    jsr NativeSatDone           ; st2 #$10: the VDC's sprite table DMA: the table handed to the S-CPU (sprites.s)
     stz z:zFrameBusy
     stz z:zSoundBusy
     lda a:ScreenWideFlag
@@ -332,6 +337,12 @@ LateFrame:
     jsr NativeCr
     ldx #$00
     jsr Native_WriteBandScroll
+.ifndef NO_RASTER
+    lda a:RasterEffectNow       ; LateFrame zeroed RasterStep and set the raster line again: the steps run again
+    beq :+
+    jsr NativeRasterFrame
+:
+.endif
     jsr Native_SoundFrameTick
     bra FrameInterruptExit
 

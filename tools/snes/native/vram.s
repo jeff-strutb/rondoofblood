@@ -23,7 +23,7 @@
 .include "homes.inc"
 
 .export Native_SetVramAddresses, Native_AndVramData, Native_OrVramData, Native_BlendStageTileRows
-.export NVReadWord, NVWriteWord, NativeWordLo, NativeWordHi, NativeWriteAtLo, NativeWriteAtHi
+.export NVReadWord, NVWriteWord, NativeTileOpWord, Native_WriteTile, Native_SetVramFromScript, Native_NextVramLine
 .import NativeMapWrite
 
 ; I-RAM $0380-$039F (the native direct page $0300, offsets $80 on)
@@ -37,6 +37,8 @@ NVPtr   = $8A                   ; 3: the cell's graphics
 NVCell  = $8E                   ; 2
 NVPool  = $90                   ; 3: a pool cell
 NVI     = $94                   ; 2
+NVSb    = $96                   ; the tile script's bank from $8000 (native.py SCRIPT_BANK sets it: $000396)
+NVSp    = $97                   ; 3: the script's byte as a long address
 .exportzp NVRd, NVWr, NVLo, NVHi
 NV      = $000300               ; their long addresses: NV+NVRd ...
 CellPool = $414000              ; 64 cells x 128: sprite cells the game changes, in the SNES's format
@@ -91,28 +93,117 @@ Native_OrVramData:
     lda f:NV+NVHi
     rts
 
-; The tile scripts' writes (native.py, SPLICES): A the low byte of the word to write; A its high byte, the word
-; written at the write place and the place moved on; A the write place's low byte; its high byte. A and P kept.
+;
+; The tile scripts (tile_script.s): each word they write goes to the write place whole, and the write place is set
+; whole; nothing is stepped a byte at a time. The script is read where RunTileScript's translated copy reads it:
+; below $8000 bank $40, from $8000 the bank NVSb its caller's copy gives (native.py, SCRIPT_BANK).
+
+; RunTileScript's op 0 (0047:4CB-4DA): the script's next two bytes, a literal tile word (low byte first), written at
+; the write place; the script on two bytes. Exit: A the high byte, N and Z from the last step of the script's
+; pointer (AdvanceTileScript), C and V kept; X and Y kept. On into RunTileScript.
 .a8
 .i8
-NativeWordLo:
+NativeTileOpWord:
+    jsr ScriptByte
     sta f:NV+NVLo
-    rts
-.a8
-.i8
-NativeWordHi:
+    jsr ScriptStep
+    jsr ScriptByte
     sta f:NV+NVHi
-    jmp NVWriteWord
+    jsr NVWriteWord
+    jmp ScriptStep
+
+; WriteTile (0047:513): the tile A with the attribute zTemp04 above it, one word at the write place. Exit: A kept,
+; N and Z from it; X, Y, C and V kept.
 .a8
 .i8
-NativeWriteAtLo:
+Native_WriteTile:
+    pha
+    sta f:NV+NVLo
+    lda z:zTemp04
+    sta f:NV+NVHi
+    jsr NVWriteWord
+    pla
+    rts
+
+; SetVramFromScript (0047:51E): the write register selected, the script's next two bytes the write place and the
+; line's start (zTemp00-01), the script on two bytes, the data port selected. Exit: A 2, N 0, Z 0; X, Y, C, V kept.
+.a8
+.i8
+Native_SetVramFromScript:
+    stz z:zVdcReg                       ; SelectVramWriteAddress
+    jsr ScriptByte
+    sta z:zTemp00
+    jsr ScriptStep
+    jsr ScriptByte
+    sta z:zTemp01
+    jsr ScriptStep
+    jsr LineToWritePlace
+    lda #$02                            ; SelectVramData
+    sta z:zVdcReg
+    rts
+
+; NextVramLine (0047:538): the line's start (zTemp00-01) $40 words on, the write place there, the data port
+; selected. Exit: A 2, N 0, Z 0, C and V from the high byte's add; X and Y kept.
+.a8
+.i8
+Native_NextVramLine:
+    stz z:zVdcReg                       ; SelectVramWriteAddress
+    lda z:zTemp00
+    clc
+    adc #$40
+    sta z:zTemp00
+    lda #$00
+    adc z:zTemp01
+    sta z:zTemp01
+    jsr LineToWritePlace
+    lda #$02                            ; SelectVramData: N 0, Z 0; C and V the add's
+    sta z:zVdcReg
+    rts
+
+; the write place to the line's start, zTemp00-01. A and P kept.
+.a8
+.i8
+LineToWritePlace:
+    php
+    rep #$20
+    .a16
+    pha
+    lda z:zTemp00
     sta f:NV+NVWr
+    pla
+    plp
     rts
+
+; A: the script's byte at zTemp02-03. X, Y and P kept.
 .a8
 .i8
-NativeWriteAtHi:
-    sta f:NV+NVWr+1
+ScriptByte:
+    php
+    lda z:zTemp02
+    sta f:NV+NVSp
+    lda z:zTemp03
+    sta f:NV+NVSp+1
+    bmi :+
+    lda #$40
+    bra :++
+:   lda f:NV+NVSb
+:   sta f:NV+NVSp+2
+    phd
+    pea $0300
+    pld
+    lda [NVSp]
+    pld
+    plp
     rts
+
+; AdvanceTileScript (0047:550): the script's pointer one on. N and Z from the byte stepped; A, X, Y, C, V kept.
+.a8
+.i8
+ScriptStep:
+    inc z:zTemp02
+    bne :+
+    inc z:zTemp03
+:   rts
 
 ; ------------------------------------------------------------------------------------------- one word
 

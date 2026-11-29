@@ -19,8 +19,9 @@
 .i8
 
 ; X (16-bit) a BAT word address, A (16-bit) the BAT entry: the SNES entry into MapBuf, which is BG1's 64 x 64
-; tilemap as the SNES lays it out (four 32 x 32 screens: column 32 on +$400 words, row 32 on +$800), and the
-; row's group of four marked for the S-CPU. 16-bit A and X; A, X kept.
+; tilemap as the SNES lays it out (four 32 x 32 screens: column 32 on +$400 words, row 32 on +$800), and into
+; MapCol, its column-major copy; the row's group of four and the column marked for the S-CPU, which moves whichever
+; is less (a scroll across writes columns, one down rows). 16-bit A and X; A, X kept.
 .a8
 .i8
 NativeMapWrite:
@@ -61,6 +62,40 @@ NativeMapWrite:
     tax
     lda f:NativeScratch+14
     sta f:MapBuf,x
+    lda 1,s                     ; the column copy (MapCol: column-major, 64 entries a column), its column marked
+    and #$003F
+    xba
+    lsr a                       ; 128 x column
+    sta f:NativeScratch+16
+    lda 1,s
+    and #$0FC0
+    lsr a
+    lsr a
+    lsr a
+    lsr a
+    lsr a                       ; 2 x row
+    ora f:NativeScratch+16
+    tax
+    lda f:NativeScratch+14
+    sta f:MapCol,x
+    lda 1,s
+    and #$003F
+    lsr a
+    lsr a
+    lsr a
+    tax                         ; the column's byte of VMapCols
+    lda 1,s
+    and #$0007
+    phx
+    tax
+    sep #$20
+    .a8
+    lda f:Bit8,x
+    plx
+    ora f:VMapCols,x
+    sta f:VMapCols,x
+    rep #$20
+    .a16
     lda 1,s                     ; the BAT address: its group of four rows, (address >> 8) AND 15
     xba
     and #$000F

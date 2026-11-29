@@ -750,6 +750,8 @@ class Emitter:
                 d1, run1, lab = self.splice_at[d]
                 after = (d1, run1, mpr)
                 lines.append(("%s:" % self.label(k), 0))
+                if lab in SCRIPT_BANK:
+                    lines += [("    " + t, sz) for t, sz in self.script_bank(k)]
                 lines.append(("    jsr %s ; a hardware act of this routine, native (SPLICES)" % lab, 3))
                 if after in self.g.nodes:
                     lines.append(("    jmp %s" % self.target(after), 3))
@@ -907,6 +909,8 @@ class Emitter:
             if not cs:
                 return self.trap("call to code not followed", k)
             c["jsr"] += 1
+            if self.target(cs[0]) in SCRIPT_BANK:
+                return self.script_bank(k) + [("jsr %s" % self.target(cs[0]), 3)]
             return [("jsr %s" % self.target(cs[0]), 3)]
         if name == "jmp" and mode == "abs":
             if target >= 0xE000:
@@ -1087,6 +1091,22 @@ class Emitter:
         return [("php", 1), ("bit z:$%02X" % ((zp + 1) & 0xFF), 2), ("bmi *+%d" % (2 + 1 + 2 + 2), 2), ("plp", 1)] + \
             insn + [("bra *+%d" % (2 + size(fpath)), 2)] + fpath
 
+    def script_bank(self, k):
+        """The tile script's bank for the native routines that read it (SCRIPT_BANK), from copy k's banks as
+        indirect() reads RunTileScript's pointer zTemp02: below $8000 bank $40 (the native routine tells by the
+        pointer's top bit), from $8000 the ROM bank holding MPR4-6's banks, or bank $40 where it holds them."""
+        d, pc, mpr = k
+        W = POINTERS.get(("RunTileScript", 0x02), set(WINDOWS))
+        if 3 in W and mpr[3] != 0x6A:
+            return self.trap("tile script with MPR3 not the kernel's", k)
+        far = sorted(W & {4, 5, 6})
+        need = [w for w in far if not (mpr[w] in BW40 and BW40[mpr[w]] == w << 13)]
+        sb = 0x40 if not need else self.homes.state_bank(tuple(mpr[w] if w in far else "*" for w in (4, 5, 6)))
+        if sb is None:
+            return self.trap("tile script read under MPR4-6 %s" % (mpr[4:7],), k)
+        self.count["tile script bank given"] += 1
+        return [("php", 1), ("pha", 1), ("lda #$%02X" % sb, 2), ("sta f:$000396", 4), ("pla", 1), ("plp", 1)]
+
     def indirect_low(self, k, name, mode, zp, insn, W):
         """A pointer read with MPR3 other than the kernel's $6A (the sprite writer maps base+0 there): below $4000
         it is work RAM (bank $40); from $4000 the kernel's $69, MPR3's bank and MPR4-6's, all read only, from
@@ -1203,15 +1223,16 @@ SPLICES = [(_SPR + 0x8000, _SPR + 0x800F, 0x800F, "NativeSatOpen"),
            (_SPR + 0x8052, _SPR + 0x8065, 0x8065, "NativeSatClear"),
            # TerrainTileRead's copy in stage 0's overlay (024F:67F, run $967F): the BAT entry under a point read
            # back from VRAM (the read address, then the data port): read from the BAT as the game wrote it (map.s)
-           (0x24F * 2048 + 0x6CB, 0x24F * 2048 + 0x6E7, 0x96E7, "NativeBatRead")] + [
-    # the tile scripts (tile_script.s, the kernel's 0047): what they wrote to the VDC is the word at the write place
-    # (its low byte, then its high byte, which writes it and moves the place on) and the write place itself (its low
-    # byte, then its high); vram.s
-    (_K + o, _K + o + 3, 0x6000 + o + 3, lab) for o, lab in (
-        (0x4CD, "NativeWordLo"), (0x4D5, "NativeWordHi"),          # RunTileScript's op 0, a literal word
-        (0x514, "NativeWordLo"), (0x519, "NativeWordHi"),          # WriteTile
-        (0x523, "NativeWriteAtLo"), (0x52D, "NativeWriteAtHi"),    # SetVramFromScript
-        (0x542, "NativeWriteAtLo"), (0x54A, "NativeWriteAtHi"))]   # NextVramLine
+           (0x24F * 2048 + 0x6CB, 0x24F * 2048 + 0x6E7, 0x96E7, "NativeBatRead"),
+           # RunTileScript's op 0 (tile_script.s, the kernel's 0047:4CB-4DA), a literal tile word: its two script
+           # bytes read and written as one word at the write place (vram.s); WriteTile, SetVramFromScript and
+           # NextVramLine go native whole (their VDC stores), each writing a word or setting the write place once
+           (_K + 0x4CB, _K + 0x4DB, 0x64DB, "NativeTileOpWord")]
+
+# The native routines that read the tile script (zTemp02-03, as RunTileScript reads it): the caller's copy gives them
+# the ROM bank its windows are read from at $8000 on (vram.s NVSb), set just before the call, every register and
+# flag kept.
+SCRIPT_BANK = {"NativeTileOpWord", "Native_SetVramFromScript"}
 
 # The banks the native routines read, by the window the original reads them through: their homes go to homes.inc.
 NATIVE_HOMES = [(0x73, 6), (0x74, 6),       # CopyTileBlockToVram's block graphics: base + $0B (+1), MPR6

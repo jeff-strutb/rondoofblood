@@ -13,6 +13,7 @@
  *   census on|off      write a line to OUT/census.csv for every frame run while on
  *   vdump NAME         OUT/NAME.vid: the core's video snapshot (rondo_video_snapshot: VRAM 64K words,
  *                      the SAT 256 words, the colour table 512 words, the VDC registers)
+ *   vdumpif N          while the census is on, OUT/vFRAME.vid for every frame showing N or more sprite palettes
  *
  * A census line, all from the snapshot after the frame:
  *   frame, sprites shown (SAT entries on the screen), sprites by size WxH (16x16 16x32 16x64 32x16 32x32
@@ -186,6 +187,8 @@ enum { SNAP = 65536 * 2 + 256 * 2 + 512 * 2 + 19 * 4 };
 static uint8_t snap[SNAP + 4096];
 static FILE *census_f;
 static int census_on;
+static unsigned vdump_if;  /* vdumpif N: a snapshot of every census frame with N or more sprite palettes */
+static FILE *open_out(const char *name, const char *ext);
 
 static unsigned w16(const uint8_t *p, unsigned i) { return p[2 * i] | p[2 * i + 1] << 8; }
 static unsigned reg(unsigned r) { const uint8_t *p = snap + 65536 * 2 + 512 + 1024 + 4 * r; return p[0] | p[1] << 8; }
@@ -266,6 +269,13 @@ static void census(void)
             __builtin_popcount(spal), ml, ms, mc, __builtin_popcount(vis), __builtin_popcount(all),
             __builtin_popcount(bgp), __builtin_popcount(spp), sw, cr, mo, cells, spal, vis, all,
             z ? z[0x81] : 0, z ? z[0xA1] : 0, z ? z[0x30] : 0, z ? z[0x45] : 0);
+    if (vdump_if && (unsigned)__builtin_popcount(spal) >= vdump_if) {
+        char nm[32];
+        snprintf(nm, sizeof nm, "v%lu", frames);
+        FILE *f = open_out(nm, "vid");
+        fwrite(snap, 1, core_video(snap), f);
+        fclose(f);
+    }
 }
 
 static void run(unsigned long n)
@@ -417,6 +427,8 @@ static int run_script(const char *script)
             FILE *f = open_out(a1, "vid");
             fwrite(snap, 1, len, f);
             fclose(f);
+        } else if (!strcmp(cmd, "vdumpif") && k == 2) {
+            vdump_if = (unsigned)strtoul(a1, NULL, 10);
         } else if (!strcmp(cmd, "census") && k == 2) {
             census_on = !strcmp(a1, "on");
         } else {

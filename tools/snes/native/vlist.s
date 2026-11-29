@@ -429,6 +429,16 @@ NativeVlApply:
     tax
     ldy z:VAddr
 @cell:
+    lda z:VSrc                          ; the same graphics as the cell has (the same place in ROM): no upload
+    cmp f:CellSrc,x
+    bne @newsrc
+    lda f:CellSrc+2,x
+    eor z:VSrc+2
+    and #$00FF
+    bne @newsrc
+    clc
+    bra @samesrc
+@newsrc:
     lda z:VSrc
     sta f:CellSrc,x
     sep #$20
@@ -439,6 +449,7 @@ NativeVlApply:
     lda f:CellSlot,x                    ; its slot, if it has one, to be uploaded again (sprites.s)
     ora #$80
     sta f:CellSlot,x
+@samesrc:
     rep #$21
     .a16
     lda z:VSrc

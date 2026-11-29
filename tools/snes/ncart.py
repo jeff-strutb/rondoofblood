@@ -3,6 +3,7 @@
 assembled and linked, with the disc's bytes placed where native.py's homes put them.
 
     python3 tools/snes/ncart.py         writes build/snes/native/rondo-native.sfc (untracked: it holds game data)
+    python3 tools/snes/ncart.py --src raster.s=PATH ...   PATH assembled in place of native/raster.s
 
 ROM (4 MB, SA-1; the Super MMC at its power-on banks: $C0-$FF the whole ROM, $00-$1F:$8000 its first MB):
   $000000  bank $00:8000-$FFFF: the S-CPU's start and vertical blank, the SA-1's start and interrupt, the header
@@ -11,6 +12,7 @@ ROM (4 MB, SA-1; the Super MMC at its power-on banks: $C0-$FF the whole ROM, $00
            stage's $6B, $6D and $6E, at their logical addresses (native.py, BW40)
   $080000  $C8 on: the read-only banks, each at the offset of the window it is read through (game.json,
            rom_layout)
+  $0F0000  $CF: the sprite cells' colour index masks (CELL_MASKS)
   $100000  $D0 on: the VRAM lists as the SNES's data (native/vlists.py: the lists' tables, their descriptors, the
            tiles and the converted sprite cells; vlists.inc names the tables)
 The bytes are those of codemap's stage00-R memory with scene $12's move into $6C (native.py, MOVES).
@@ -78,18 +80,37 @@ def vram_lists():
     return blob, report
 
 
+CELL_MASKS = 0x0F0000       # $CF:0000: the blob's cells' colour index masks (2 bytes each 128 bytes of the blob)
+
+
+def cell_mask(cell):
+    """The colour indices a cell in the SNES's form (four 4bpp tiles) uses, as a bit mask; index 0 left out."""
+    m = 0
+    for t in range(0, len(cell) - 31, 32):
+        for r in range(8):
+            p = (cell[t + 2 * r], cell[t + 2 * r + 1], cell[t + 16 + 2 * r], cell[t + 17 + 2 * r])
+            for x in range(8):
+                m |= 1 << sum((p[k] >> x & 1) << k for k in range(4))
+    return m & 0xFFFE
+
+
 def main():
     import native
     os.makedirs(OUT, exist_ok=True)
     info = json.load(open(os.path.join(OUT, "game.json")))
     blob, vreport = vram_lists()
     objs = []
+    # --src NAME=PATH: PATH assembled in place of native/NAME (a file being changed in the same tree)
+    alt = dict(a.split("=", 1) for a in sys.argv[sys.argv.index("--src") + 1:] if "=" in a) if "--src" in sys.argv \
+        else {}
     srcs = [os.path.join(OUT, "game.s"), os.path.join(OUT, "stubs.s")] + \
-        [os.path.join(ND, f) for f in sorted(os.listdir(ND)) if f.endswith(".s")]
+        [alt.get(f, os.path.join(ND, f)) for f in sorted(os.listdir(ND)) if f.endswith(".s")]
+    # the raster effects (raster.s, the raster agent's): until it is in the tree, frame.s leaves out its calls
+    defs = [] if os.path.exists(os.path.join(ND, "raster.s")) else ["-D", "NO_RASTER"]
     for src in srcs:
         o = os.path.join(OUT, os.path.basename(src)[:-2] + ".o")
-        run([CA65, "-g", "--cpu", "65816", "--auto-import", "-I", ND, "-I", INC, "-I", OUT, "-l", o[:-2] + ".lst", "-o", o,
-             src])
+        run([CA65, "-g", "--cpu", "65816", "--auto-import", "-I", ND, "-I", INC, "-I", OUT] + defs +
+            ["-l", o[:-2] + ".lst", "-o", o, src])
         objs.append(o)
     linked = os.path.join(OUT, "linked.bin")
     run([LD65, "-C", os.path.join(ND, "cart.cfg"), "-m", os.path.join(OUT, "cart.map"), "-Ln",
@@ -112,6 +133,13 @@ def main():
             rom[off:off + 0x2000] = bank_bytes(int(b, 16))
     import vlists
     rom[vlists.BLOB_ROM:vlists.BLOB_ROM + len(blob)] = blob
+    # the colour indices each 128 bytes of the blob use as a sprite cell (bit i: index i; 0 not counted), at
+    # CELL_MASKS: sprites.s merges two PC Engine sprite palettes into one SNES palette by the indices their cells use
+    masks = bytearray()
+    for at in range(0, len(blob), 128):
+        masks += cell_mask(blob[at:at + 128]).to_bytes(2, "little")
+    assert len(masks) <= 0x10000
+    rom[CELL_MASKS:CELL_MASKS + len(masks)] = masks
     rom[0x7FDC:0x7FE0] = b"\xFF\xFF\x00\x00"
     s = sum(rom) & 0xFFFF
     rom[0x7FDC:0x7FDE] = (s ^ 0xFFFF).to_bytes(2, "little")

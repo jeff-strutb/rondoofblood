@@ -89,6 +89,7 @@ Native_ClearScreenState:
     ldx #$0000
 @fill:
     sta f:MapBuf,x
+    sta f:MapCol,x              ; and its column copy (map.s)
     inx
     inx
     cpx #$2000
@@ -113,6 +114,10 @@ Native_ClearScreenState:
     sta f:VMapDirty+5
     sta f:VMapDirty+6
     sta f:VMapDirty+7
+    ldx #$07
+:   sta f:VMapCols,x
+    dex
+    bpl :-
     lda #$02
     ldx #$00
     ldy #$FF                    ; N 1, Z 0

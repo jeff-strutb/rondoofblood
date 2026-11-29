@@ -33,6 +33,12 @@ VUpTail     = $0231             ; the next entry the SA-1 fills (the SA-1 writes
 VUpQueue    = $0232             ; 16 x 8: source (3), VRAM word address (2), bytes (2), unused (1)
 VUpSize     = 16
 ; the raster interface (PLAN.md 5.1.4; raster.s, the raster agent's): the frame's BG1 scroll by line, by HDMA
+VMapCols    = $02C8             ; 8: one bit per tilemap column changed (BG1's 64; map.s, scpu.s MoveMap)
+OamSeq      = $02C0             ; the sprite tables finished (8-bit, counting): table n is in buffer n AND 1 (sprites.s)
+ShownSpr    = $02C1             ; the S-CPU: the SprFrame of the table on screen (sprites.s frees slots older than it)
+OamShownBuf = $02C2             ; the S-CPU: the buffer of the table on screen (0, 1)
+ShownUse    = $02D0             ; 16: the S-CPU: the slots the table on screen uses (a bit each; sprites.s SlotUse)
+NmiCount    = $02C3             ; 16-bit: the S-CPU's vertical blanks (diagnosis)
 VRaster     = $02B4             ; 0: no raster table this frame (BG1's scroll is VBg1H/VBg1V); else the S-CPU runs
                                 ; RasterTable on an HDMA channel for the frame it shows
 RasterTable = $401F00           ; 256: the HDMA table (BW-RAM bank $40), as raster.s builds it
@@ -58,10 +64,19 @@ SlotCursor  = $4018B0           ; 2: where the next free slot is looked for
 SlotCell    = $401900           ; 128 x 2: the PC Engine cell each OAM cell slot holds ($FFFF none)
 SprPalShadow = $401A00          ; 16 x 32: the PC Engine's sprite palettes as SNES colours (NativeColour)
 SlotFrame   = $401C00           ; 128: the frame each slot was last used
-CellUpCount = $401C80           ; 2: the cell uploads' ring of 128: the next entry the SA-1 fills
-CellUpDone  = $401C82           ; 2: the next the S-CPU moves (in each vertical blank, as time allows)
+CellUpCount = $401C80           ; 2: the cell uploads queued (a count: the ring of 128's next entry is it AND 127)
+CellUpDone  = $401C82           ; 2: the cell uploads the S-CPU has moved (in each vertical blank, as time allows)
 CellUpList  = $401D00           ; 128 x 4: source (3), slot (1)
+; ---- BW-RAM bank $42 (bank $40's buffers for the sprite tables' hand-over, sprites.s and scpu.s)
+OamBuf2     = OamBuf + $220     ; 544: the second OAM buffer (the tables are built in the two by turns)
+SprCg       = $421000           ; 2 x 256: each buffer's table's sprite colours (CGRAM $80-$FF)
+PendMark    = $421400           ; 2 x 2: each buffer's table's cell upload mark (CellUpCount at its end)
+PendSpr     = $421404           ; 2: each buffer's table's SprFrame
+SlotUse     = $421420           ; 2 x 16: the slots each buffer's table uses (a bit each)
+TablePalOf  = $421410           ; 2 x 16: each buffer's table's PC Engine -> SNES sprite palette map ($FF none)
+RasterTableBig = $422000        ; 1024: raster.s's (effect 26's table of 112 bands)
 ; ---- BW-RAM bank $41
 MapBuf      = $410000           ; 8 KB: BG1's 64 x 64 tilemap in the SNES's layout (four 32 x 32 screens)
+MapCol      = $416000           ; 8 KB: MapBuf by columns (column c's 64 entries at 128 c), for the S-CPU's column moves
 BatWords    = $412000           ; 8 KB: the BAT's entries as the game wrote them, 64 x 64 row-major: the game reads
                                 ; them back (TerrainTileRead: a tile's terrain from its entry), so they are kept

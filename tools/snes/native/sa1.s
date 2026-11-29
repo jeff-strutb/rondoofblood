@@ -59,8 +59,13 @@ Sa1Reset:
     dex
     bpl :-
     lda #$0000
-    sta f:CellUpCount
     sta f:SprFrame
+    sta f:$400B76               ; sprites.s TableOn: no table open
+    ldx #$001E                  ; no slot used by either buffer's table (native.inc SlotUse)
+:   sta f:SlotUse,x
+    dex
+    dex
+    bpl :-
     sta f:SlotCursor
     lda #$FFFF                  ; no PC Engine sprite palette in a SNES one
     ldx #$000E

@@ -4,7 +4,7 @@
 ; speeds from the tables at $BE2A, then clears this one.
 ; HOW: A loop of two; the piece number in zBurstCount.
 ; WAITS: no.
-; Entry: X object. Exit: as the last instruction, call or jump left them.
+; Entry: X the object. Exit: X kept; no caller reads more (it ends an object's handler).
 BurstIntoTwoPieces051BArgs = $BE2A ; two pieces: start argument
 BurstIntoTwoPieces051BCounts = $BE2C ; two pieces: OBJ_PIECE_NEXT
 BurstIntoTwoPieces051BXHigh = $BE2E ; two pieces: X speed high
@@ -49,7 +49,7 @@ BurstIntoTwoPieces051B_at1:
 ; and goes to state 4.
 ; HOW: Stores.
 ; WAITS: no.
-; Entry: X object. Exit: as the last instruction, call or jump left them.
+; Entry: X the object. Exit: X kept; no caller reads more (it ends an object's handler).
 LoadThenByStartArgSign051B:
     jsr VecLoadObjectRecord
     lda #$01
@@ -72,7 +72,7 @@ LoadThenByStartArgSign051B_at0:
 ; WHAT IT DOES: Slows the X speed, steps list $14 ($C200) until it ends, then goes to state 2, else moves and lands.
 ; HOW: SlowByFacing051B, StepListByNumber051B, MoveAndLand with height 4.
 ; WAITS: no.
-; Entry: X object. Exit: as the last instruction, call or jump left them.
+; Entry: X the object. Exit: X kept; no caller reads more (it ends an object's handler).
 SlowAndLandWhileList14_051B:
     jsr SlowByFacing051B
     ldy #$14
@@ -91,7 +91,7 @@ SlowAndLandWhileList14_051B_at0:
 ; state $0A facing the other way. Moves and lands while the list runs.
 ; HOW: Calls and compares.
 ; WAITS: no.
-; Entry: X object. Exit: as the last instruction, call or jump left them.
+; Entry: X the object. Exit: X kept; no caller reads more (it ends an object's handler).
 FaceOffThePlayer051B:
     lda a:OBJ_FACING_LEFT
     eor a:OBJ_FACING_LEFT,x
@@ -146,7 +146,8 @@ FaceOffThePlayer051B_at4:
 ; WHAT IT DOES: Moves and lands, slows, steps list 8 and goes to state 2 when it ends.
 ; HOW: MoveAndLand, SlowByFacing051B, StepListByNumber051B.
 ; WAITS: no.
-; Entry: X object. Exit: as the last instruction, call or jump left them.
+; Entry: X the object; Y and C as the dispatch left them (MoveAndLand's column and carry). Exit: X kept; no caller
+; reads more (it ends an object's handler).
 LandSlowList8_051B:
     lda #$04
     jsr VecMoveAndLand
@@ -163,7 +164,7 @@ LandSlowList8_051B_at0:
 ; WHAT IT DOES: Takes the value for the facing in the table at $BF03 from the X speed.
 ; HOW: A 16-bit subtraction.
 ; WAITS: no.
-; Entry: X object. Exit: as the last instruction, call or jump left them.
+; Entry: X the object. Exit: X kept; its callers set Y and the flags again before reading them.
 SlowByFacing051BSteps = $BF03 ; a word per facing
 SlowByFacing051B:
     lda a:OBJ_FACING_LEFT,x
@@ -184,7 +185,7 @@ SlowByFacing051B:
 ; WHAT IT DOES: Substate 0 steps list $10 and lands ($BF1D); substate 1 is $BF2E.
 ; HOW: StepListByNumber051B.
 ; WAITS: no.
-; Entry: X object. Exit: as the last instruction, call or jump left them.
+; Entry: X the object. Exit: X kept; no caller reads more (it ends an object's handler).
 List10ThenLand051B:
     lda a:OBJ_SUBSTATE,x
     bne List0EThenState2_051B
@@ -197,7 +198,8 @@ List10ThenLand051B:
 ; WHAT IT DOES: Substate 0 steps list $0A and lands ($BF1D); substate 1 is $BF2E.
 ; HOW: StepListByNumber051B.
 ; WAITS: no.
-; Entry: X object. Exit: as the last instruction, call or jump left them.
+; Entry: X the object. Exit: X kept; no caller reads more (it ends an object's handler). It runs on into
+; NextSubstateOnLanding051B.
 List0AThenLand051B:
     lda a:OBJ_SUBSTATE,x
     bne List0EThenState2_051B
@@ -209,7 +211,8 @@ List0AThenLand051B:
 ; WHAT IT DOES: Stops on landing; landed, the next substate with the animation from its start.
 ; HOW: StopOnLanding with height 4.
 ; WAITS: no.
-; Entry: X object. Exit: as the last instruction, call or jump left them.
+; Entry: X the object; Y and C as the frame list's step left them (StopOnLanding's column and carry). Exit: X kept; no
+; caller reads more (it ends an object's handler).
 NextSubstateOnLanding051B:
     lda #$04
     jsr VecStopOnLanding
@@ -225,7 +228,7 @@ NextSubstateOnLanding051B_at0:
 ; WHAT IT DOES: Steps list $0E and goes to state 2 when it ends.
 ; HOW: StepListByNumber051B.
 ; WAITS: no.
-; Entry: X object. Exit: as the last instruction, call or jump left them.
+; Entry: X the object. Exit: X kept; no caller reads more (it ends an object's handler).
 List0EThenState2_051B:
     ldy #$0E
     jsr StepListByNumber051B
@@ -237,7 +240,7 @@ List0EThenState2_051B:
 ; WHAT IT DOES: Velocity by $C0A3 with OBJ_PIECE_PLACE 6, then state 8 from its start.
 ; HOW: SpeedByPlayerSide051B and stores.
 ; WAITS: no.
-; Entry: X object. Exit: as the last instruction, call or jump left them.
+; Entry: X the object. Exit: X kept; no caller reads more (it ends an object's handler).
 StartState8_051B:
     lda #$06
     sta a:OBJ_PIECE_PLACE,x
@@ -255,7 +258,7 @@ StartState8_051B:
 ; goes to state 8 ($BF38), set to state 7 ($BF65).
 ; HOW: DistanceXToPlayer, the kind in slot 3 and BiosPadState.
 ; WAITS: no.
-; Entry: X object. Exit: as the last instruction, call or jump left them.
+; Entry: X the object. Exit: X kept; no caller reads more (it ends an object's handler).
 DecideByDistance051B:
     jsr VecDistanceXToPlayer
     cmp #$40
@@ -273,7 +276,7 @@ DecideByDistance051B:
 ; WHAT IT DOES: Velocity by $C0A3 with OBJ_PIECE_PLACE 4, then state 7 rising at -4.
 ; HOW: SpeedByPlayerSide051B and stores.
 ; WAITS: no.
-; Entry: X object. Exit: as the last instruction, call or jump left them.
+; Entry: X the object. Exit: X kept; no caller reads more (it ends an object's handler).
 StartState7_051B:
     lda #$04
     sta a:OBJ_PIECE_PLACE,x
@@ -293,7 +296,7 @@ StartState7_051B:
 ; otherwise reloads the count ($BFAE). Substate 1 counts down ($BFB7).
 ; HOW: PlayerHeadingToObject051B.
 ; WAITS: no.
-; Entry: X object. Exit: as the last instruction, call or jump left them.
+; Entry: X the object. Exit: X kept; no caller reads more (it ends an object's handler).
 WaitWhileCharged051B:
     lda a:OBJ_SUBSTATE,x
     bne CountThenState2_051B
@@ -308,7 +311,7 @@ WaitWhileCharged051B:
 ; WHAT IT DOES: Velocity by $C0A3 with OBJ_PIECE_PLACE 2, then state 6 rising at -6.
 ; HOW: SpeedByPlayerSide051B and stores.
 ; WAITS: no.
-; Entry: X object. Exit: as the last instruction, call or jump left them.
+; Entry: X the object. Exit: X kept; no caller reads more (it ends an object's handler).
 StartState6_051B:
     lda #$02
     sta a:OBJ_PIECE_PLACE,x
@@ -328,7 +331,7 @@ StartState6_051B_at0:
 ; WHAT IT DOES: A wait of $50 in OBJ_SWOOP_SPEED_LO and the next substate.
 ; HOW: Stores.
 ; WAITS: no.
-; Entry: X object. Exit: as the last instruction, call or jump left them.
+; Entry: X the object. Exit: X kept; no caller reads more (it ends an object's handler).
 ReloadWaitThenNext051B:
     lda #$50
     sta a:OBJ_SWOOP_SPEED_LO,x
@@ -340,7 +343,7 @@ ReloadWaitThenNext051B:
 ; WHAT IT DOES: Counts OBJ_SWOOP_SPEED_LO down and goes to state 2 at zero.
 ; HOW: A decrement.
 ; WAITS: no.
-; Entry: X object. Exit: as the last instruction, call or jump left them.
+; Entry: X the object. Exit: X kept; no caller reads more (it ends an object's handler).
 CountThenState2_051B:
     dec a:OBJ_SWOOP_SPEED_LO,x
     bne StartState6_051B_at0
@@ -351,7 +354,7 @@ CountThenState2_051B:
 ; WHAT IT DOES: Steps list 6 and goes to state 2 when it ends.
 ; HOW: StepListByNumber051B.
 ; WAITS: no.
-; Entry: X object. Exit: as the last instruction, call or jump left them.
+; Entry: X the object. Exit: X kept; no caller reads more (it ends an object's handler).
 List6ThenState2_051B:
     ldy #$06
     jsr StepListByNumber051B
@@ -365,7 +368,7 @@ List6ThenState2_051B_at0:
 ; WHAT IT DOES: Goes to the substate's handler.
 ; HOW: A table of handlers at $BFDC.
 ; WAITS: no.
-; Entry: X object. Exit: as the last instruction, call or jump left them.
+; Entry: X the object. Exit: as the handler leaves them.
 BySubstate051BBFCASubstates = $BFDC ; a handler per substate
 BySubstate051BBFCA:
     lda a:OBJ_SUBSTATE,x
@@ -383,7 +386,7 @@ BySubstate051BBFCA:
 ; while the list runs looks at the player ($C01E) when the step's carry is clear.
 ; HOW: StepListByNumber051B and the substate as the count.
 ; WAITS: no.
-; Entry: X object. Exit: as the last instruction, call or jump left them.
+; Entry: X the object. Exit: X kept; no caller reads more (it ends an object's handler).
 List0TwiceThenTurn051B:
     cly
     jsr StepListByNumber051B
@@ -405,7 +408,8 @@ List0TwiceThenTurn051B_at0:
 ; list runs looks at the player ($C01E) when the step's carry is clear.
 ; HOW: StepListByNumber051B.
 ; WAITS: no.
-; Entry: X object. Exit: as the last instruction, call or jump left them.
+; Entry: X the object. Exit: X kept; no caller reads more (it ends an object's handler). At the list's end it runs on
+; into MoveLandThenLookOrJump051B.
 List2ThenTurnBack051B:
     ldy #$02
     jsr StepListByNumber051B
@@ -422,7 +426,8 @@ List2ThenTurnBack051B_at0:
 ; WHAT IT DOES: Moves and lands; off the ground (bit 0 clear) goes to state 7 ($BF65), else looks at the player ($C01E).
 ; HOW: MoveAndLand with height 4.
 ; WAITS: no.
-; Entry: X object. Exit: as the last instruction, call or jump left them.
+; Entry: X the object; Y and C as the step before left them (MoveAndLand's column and carry). Exit: X kept; no caller
+; reads more (it ends an object's handler).
 MoveLandThenLookOrJump051B:
     lda #$04
     jsr VecMoveAndLand
@@ -436,7 +441,7 @@ MoveLandThenLookOrJump051B:
 ; player moves away with the list stopped, to state 5.
 ; HOW: DistanceXToPlayer, facing, PlayerHeadingToObject051B.
 ; WAITS: no.
-; Entry: X object. Exit: as the last instruction, call or jump left them.
+; Entry: X the object. Exit: X kept; no caller reads more (it ends an object's handler).
 ChooseAttackByPlayer051B:
     jsr VecDistanceXToPlayer
     cmp #$28
@@ -494,7 +499,8 @@ ChooseAttackByPlayer051B_at4:
 ; object's facing.
 ; HOW: The player's X speed bytes; two ROLs bring the sign to bit 0.
 ; WAITS: no.
-; Entry: X object, C as passed. Exit: C the answer; A, N and Z by the arm.
+; Entry: X the object. Exit: true (C set) when the player moves along X; then *differs (A, Z) is 1 when his speed's
+; sign is not the object's facing, else 0. Not moving: C clear, A 0, Z set.
 PlayerHeadingToObject051B:
     lda a:OBJ_VX_LO
     ora a:OBJ_VX_HI
@@ -515,7 +521,8 @@ PlayerHeadingToObject051B_at0:
 ; WHAT IT DOES: Faces the player and takes the X speed the table at $C0BD holds for the facing and OBJ_PIECE_PLACE.
 ; HOW: SideOfPlayer and a word table.
 ; WAITS: no.
-; Entry: X object. Exit: as the last instruction, call or jump left them.
+; Entry: X the object. Exit: Y the table offset and C the bit shifted out of it (the next MoveAndLand's column and
+; carry where a caller runs on into one).
 SpeedByPlayerSide051BSpeeds = $C0BD ; X speed words
 SpeedByPlayerSide051B:
     jsr VecSideOfPlayer
@@ -535,7 +542,7 @@ SpeedByPlayerSide051B:
 ; WHAT IT DOES: Goes to the substate's handler.
 ; HOW: A table of handlers at $C0E7.
 ; WAITS: no.
-; Entry: X object. Exit: as the last instruction, call or jump left them.
+; Entry: X the object. Exit: as the handler leaves them.
 BySubstate051BC0D5Substates = $C0E7 ; a handler per substate
 BySubstate051BC0D5:
     lda a:OBJ_SUBSTATE,x
@@ -553,7 +560,7 @@ BySubstate051BC0D5:
 ; next slot, starts four pieces ($B6ED), records the event, sound $81, and leaps by the player's side.
 ; HOW: As BreakWhenCameraReaches051B, then a speed from the table at $C14C and -4 upward.
 ; WAITS: no.
-; Entry: X object. Exit: as the last instruction, call or jump left them.
+; Entry: X the object. Exit: X kept; no caller reads more (it ends an object's handler).
 BreakAndLeapWhenCameraReaches051BSpeeds = $C14C ; X speed words by side
 BreakAndLeapWhenCameraReaches051B:
     lda a:OBJ_X_HI,x
@@ -609,7 +616,7 @@ BreakAndLeapWhenCameraReaches051B_at0:
 ; WHAT IT DOES: Steps list $0C and, on landing, goes to state 2 ($C15C).
 ; HOW: StepListByNumber051B, StopOnLanding with height 4.
 ; WAITS: no.
-; Entry: X object. Exit: as the last instruction, call or jump left them.
+; Entry: X the object. Exit: X kept; no caller reads more (it ends an object's handler).
 ListCStateTwoOnLanding051B:
     ldy #$0C
     jsr StepListByNumber051B
@@ -622,7 +629,7 @@ ListCStateTwoOnLanding051B:
 ; WHAT IT DOES: Velocity by $C0A3 with OBJ_PIECE_PLACE 0, then state 2 from its start.
 ; HOW: SpeedByPlayerSide051B and stores.
 ; WAITS: no.
-; Entry: X object. Exit: as the last instruction, call or jump left them.
+; Entry: X the object. Exit: X kept; no caller reads more (it ends an object's handler).
 StartState2_051B:
     stz a:OBJ_PIECE_PLACE,x
     jsr SpeedByPlayerSide051B
@@ -639,7 +646,7 @@ StartState2_051B_at0:
 ; WHAT IT DOES: The hit box and OBJ_WORK_C and B from the tables, by the frame from $29.
 ; HOW: A row index table, then six columns.
 ; WAITS: no.
-; Entry: X object. Exit: as the last instruction, call or jump left them.
+; Entry: X the object. Exit: Y the frame's row (returned), A its OBJ_WORK_B byte.
 SetHitBoxByFrameTable051BDx = $C1A1 ; X offsets by row
 SetHitBoxByFrameTable051BDy = $C1A7 ; Y offsets by row
 SetHitBoxByFrameTable051BHalfW = $C1AD ; half widths by row
@@ -673,7 +680,8 @@ SetHitBoxByFrameTable051B:
 ; WHAT IT DOES: Steps the list the table at $C213 names for Y, then sets the hit box by the frame ($C171), keeping the step's flags.
 ; HOW: PHP and PLP around the call.
 ; WAITS: no.
-; Entry: X object, Y the list number doubled. Exit: the step's flags; A, X, Y as the calls left them.
+; Entry: X the object, Y the list's number (doubled). Exit: the step's flags (Z the list ended, C the frame changed:
+; the PLP), and Y the hit box row (returned), A that row's OBJ_WORK_B byte.
 StepListByNumber051BLists = $C213 ; list addresses
 StepListByNumber051B:
     lda a:StepListByNumber051BLists,y

@@ -4,7 +4,7 @@
 ; later it falls ($C809).
 ; HOW: Tables by slot less $10.
 ; WAITS: no.
-; Entry: X object. Exit: as the last instruction, call or jump left them.
+; Entry: X the object. Exit: X kept; no caller reads more (it ends an object's handler).
 LoadPieceBySlot051BFrames = $C85E ; frames by slot
 LoadPieceBySlot051BXSpeeds = $C864 ; X speed words by slot
 LoadPieceBySlot051BYSpeeds = $C870 ; Y speed words by slot
@@ -38,7 +38,7 @@ LoadPieceBySlot051B:
 ; WHAT IT DOES: State 0 loads the record as sprite set 6 frame $0C; later does nothing.
 ; HOW: Stores.
 ; WAITS: no.
-; Entry: X object. Exit: as the last instruction, call or jump left them.
+; Entry: X the object. Exit: X kept; no caller reads more (it ends an object's handler).
 LoadPictureFrame0C_051B:
     lda a:OBJ_STATE,x
     bne LoadPictureFrame0C_051B_at0
@@ -56,7 +56,8 @@ LoadPictureFrame0C_051B_at0:
 ; WHAT IT DOES: State 0 loads the record and picks the first wait ($C909); later counts and emits ($C915).
 ; HOW: A branch by state.
 ; WAITS: no.
-; Entry: X object. Exit: as the last instruction, call or jump left them.
+; Entry: X the object. Exit: X kept; no caller reads more (it ends an object's handler). In state 0 it runs on into
+; RandomTimer10.
 EmitBubbles051B:
     lda a:OBJ_STATE,x
     bne SpawnPointFromTables
@@ -70,7 +71,7 @@ EmitBubbles051B:
 ; horizontal speed times 64.
 ; HOW: Tables by start argument and count; two cosine speeds.
 ; WAITS: no.
-; Entry: X object. Exit: as the last instruction, call or jump left them.
+; Entry: X the object. Exit: X kept; no caller reads more (it ends an object's handler).
 BubbleRiseAndSway051BRows = $C97C ; first row by start argument
 BubbleRiseAndSway051BMotion = $CAE4 ; VY word and drift word by row
 BubbleRiseAndSway051BSwing = $CB04 ; swing magnitude words by count
@@ -207,7 +208,7 @@ BubbleRiseAndSway051B_at7:
 ; the tile script its 16-byte piece record names, with the record's hit box. Later: breaks by hits ($CB4F).
 ; HOW: As the stage's other piece objects.
 ; WAITS: no.
-; Entry: X object. Exit: as the last instruction, call or jump left them.
+; Entry: X the object. Exit: X kept; no caller reads more (it ends an object's handler).
 PieceObjectInit051B:
     lda a:OBJ_STATE,x
     bne BreakPieceByHits051B
@@ -241,7 +242,7 @@ PieceObjectInit051B_at0:
 ; WHAT IT DOES: A with bit Y set.
 ; HOW: A shift loop.
 ; WAITS: no.
-; Entry: Y the bit. Exit: A the mask, Y 0, C and N, Z from the last compare.
+; Entry: Y the bit number. Exit: A the mask (1 shifted left Y times); Y 0; Z and C set, N clear (the last CPY #0).
 BitOfY051B:
     lda #$01
 BitOfY051B_at0:
@@ -260,7 +261,7 @@ BitOfY051B_at1:
 ; the record's kind, at rest.
 ; HOW: Piece records of 16 bytes by OBJ_PIECE_PLACE, a hit-type table at $B0DE.
 ; WAITS: no.
-; Entry: X object. Exit: as the last instruction, call or jump left them.
+; Entry: X the object. Exit: X kept; no caller reads more (it ends an object's handler).
 BreakPieceByHits051BHits = $B07E
 BreakPieceByHits051BTaken = $B0DE ; whether a piece takes a hit type
 BreakPieceByHits051B:
@@ -336,7 +337,7 @@ BreakPieceByHits051B_at2:
 ; WHAT IT DOES: Facing left, negates the X speed.
 ; HOW: A 16-bit negation.
 ; WAITS: no.
-; Entry: X object. Exit: as the last instruction, call or jump left them.
+; Entry: X the object. Exit: X kept; its callers set A and the flags again before reading them.
 NegateSpeedIfFacingLeft051B:
     lda a:OBJ_FACING_LEFT,x
     beq NegateSpeedIfFacingLeft051B_at0
@@ -359,7 +360,7 @@ NegateSpeedIfFacingLeft051B_at0:
 ; WHAT IT DOES: Gives slot Y this object's facing.
 ; HOW: One byte.
 ; WAITS: no.
-; Entry: X object, Y the other. Exit: A the facing.
+; Entry: X the object, Y the other. Exit: X and Y kept; its callers load A again.
 CopyFacingToY051B:
     lda a:OBJ_FACING_LEFT,x
     sta a:OBJ_FACING_LEFT,y
@@ -370,7 +371,8 @@ CopyFacingToY051B:
 ; WHAT IT DOES: Gives slot Y this object's X plus zTemp00-01, taken the other way when facing left.
 ; HOW: The offset negated in place by facing.
 ; WAITS: no.
-; Entry: X object, Y the other, zTemp00-01 the offset. Exit: A the X high byte.
+; Entry: X the object, Y the other, zTemp00-01 the distance ahead. Exit: the other's new X high byte (A; N and Z from
+; it, which its callers test); X and Y kept.
 PlaceAheadInY051B:
     lda a:OBJ_FACING_LEFT,x
     beq PlaceAheadInY051B_at0
@@ -401,7 +403,7 @@ PlaceAheadInY051B_at0:
 ; screen 3.
 ; HOW: A loop over the eight.
 ; WAITS: no.
-; Entry: X object. Exit: as the last instruction, call or jump left them.
+; Entry: X the object. Exit: X kept (pushed and pulled); SetUpSegmentChain051B loads A again.
 StartEightState2WhenHit051B:
     lda a:OBJ_STATE,x
     cmp #$02
@@ -431,7 +433,7 @@ StartEightState2WhenHit051B_at1:
 ; low or more.
 ; HOW: X high, then X low against the player's.
 ; WAITS: no.
-; Entry: X object. Exit: as the last instruction, call or jump left them.
+; Entry: X the object. Exit: X kept; SetUpSegmentChain051B loads A again.
 FacePlayerByPlace051B:
     lda a:OBJ_X_HI,x
     beq FacePlayerByPlace051B_at0

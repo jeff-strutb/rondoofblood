@@ -532,7 +532,8 @@ void StartScriptWhenOtherAdvances051B(uint8_t slot)
     part = (uint8_t)(RD8(ZP->field82) + 1);
     row = (uint8_t)((uint8_t)(part << 1) + (part >> 7));                       /* ASL, then ADC with its carry */
     row = (uint8_t)(row + RD8(ZP->character));
-    CALL(0xC646, (void)StartScriptSlotKind1(rd8((uint16_t)(StartScriptWhenOtherAdvances051BScripts + row)), 0x08));
+    row = rd8((uint16_t)(StartScriptWhenOtherAdvances051BScripts + row));
+    CALL(0xC646, (void)StartScriptSlotKind1(row, 0x08));
     slot = pull8();
     (void)RecordObjectEvent(slot, &stored, &event, &byte);
 }

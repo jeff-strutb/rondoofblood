@@ -517,6 +517,8 @@ MoveCells:
     sta f:CellLog,x
     lda #$00
     sta f:CellLog+1,x
+    sta f:CellLog+$80,x
+    sta f:CellLog+$81,x
     stx CellLogAt
 .endif
     lda #$80
@@ -533,6 +535,12 @@ MoveCells:
     lda #OAM_LINE - 1
     sta CellEnd
 @pair:
+.ifdef DIAG
+    ldx CellLogAt
+    lda f:CellLog+$80,x         ; diagnosis: the pairs looked at
+    inc a
+    sta f:CellLog+$80,x
+.endif
     rep #$20
     .a16
     lda f:CellUpDone
@@ -540,6 +548,11 @@ MoveCells:
     bne :+
     sep #$20
     .a8
+.ifdef DIAG
+    lda #1
+    ldx CellLogAt
+    sta f:CellLog+$81,x
+.endif
     rts
 :   sep #$20
     .a8
@@ -548,9 +561,21 @@ MoveCells:
     jsr VLine
     cmp #225
     bcs :+
+.ifdef DIAG
+    pha
+    lda #2
+    ldx CellLogAt
+    sta f:CellLog+$81,x
+    pla
+.endif
     rts
 :   cmp CellEnd
     bcc @go
+.ifdef DIAG
+    lda #3
+    ldx CellLogAt
+    sta f:CellLog+$81,x
+.endif
     rts
 @go:
     ldy #$0002                  ; two transfers (a cell)
@@ -596,7 +621,7 @@ CellEnd:
     .word 0
 CellLogAt:
     .word 0
-CellLog = $7F0100               ; 64 x 2, by vertical blank: the line MoveCells starts at, the cells it moves
+CellLog = $7F1000               ; 64 x 2, by vertical blank: the line MoveCells starts at, the cells it moves
 
 ; The sprite table the SA-1 finished last (OamSeq), once the cell uploads it needs are done (CellUpDone at or past its
 ; PendMark) and while the vertical blank leaves room (or the display is forced blank): its OAM and its 256 sprite

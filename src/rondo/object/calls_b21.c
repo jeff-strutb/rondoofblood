@@ -286,7 +286,7 @@ void WalkByTable12DE(uint8_t slot)
     if ((cpu.p & P_C) == 0) {
         return;
     }
-    MoveBounceByTable12DE(slot);
+    MoveBounceByTable12DE(slot, cpu.y);
 }
 
 void abi_WalkByTable12DE(void)

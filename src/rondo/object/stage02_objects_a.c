@@ -2,8 +2,35 @@
  * Stage 02's objects, runs B000-BAFF.
  */
 #include "stage_obj_ops.h"
+#include "object_lift_c.h"
+#include "stage_enemies_l7.h"
 #include "stage02_objects_a.h"
 #include "calls_b.h"
+
+enum {
+    BounceSpeeds051BTable = 0xB1C3,             /* eight rows: VX low, high, VY low, high */
+    StepListThenFallOrLeave051BList = 0xB21E,
+    CountCheckThenByState051BStates = 0xB2FF,
+    TurnListThenState2_051BLists = 0xB498,      /* list addresses by OBJ_SWOOP_SPEED_HI xor OBJ_FACING_LEFT */
+    LandThenBySubstate051BSubstates = 0xB50E,
+    ThrowOnAnimation051BList = 0xB57A,
+    ThrowOnAnimation051BKinds = 0xB59D,         /* the thrown kind by throw */
+    ThrowOnAnimation051BSpeeds = 0xB5A5,        /* X high and Y high by throw */
+    BySubstate051B678Substates = 0xB68A,
+    HitThenByState051B730States = 0xB760,
+    StepListB819List = 0xB819,
+    LandWithSpeedsB7CFSpeeds = 0xB83A,          /* five rows: VX low, high, VY low, high */
+    StepThenCountOutOrLand051BList = 0xB86C,
+    CountBoxHitByState051B871States = 0xB88C,
+    SwayThenState2_051BList = 0xB950,
+    SwayThenState2_051BSpeeds = 0xB961,         /* the X speed high byte by direction */
+    BySubstate051B963Substates = 0xB975,
+    NextAttackFromList051BOrder = 0xB99D,       /* eight substates in turn */
+    AnimateThenDropThree051BList = 0xBA06,
+};
+
+/* JSR to a routine of this file. */
+#define CALL(ret, call) do { jsr_push(ret); call; jsr_pop(); } while (0)
 
 /*
  * @routine 051B:195 BounceSpeeds051B
@@ -12,31 +39,23 @@
  * WHAT IT DOES: In state 0 loads the record, sets sprite set 4 and picks one of eight speed pairs at random; else goes on at $B203.
  * HOW: A table row of four bytes by NextRandom's low three bits.
  * WAITS: no.
- * Entry: X object. Exit: as the last instruction, call or jump left them.
+ * Entry: X the object. Exit: X kept; no caller reads more (it ends an object's handler).
  */
 void BounceSpeeds051B(uint8_t slot)
 {
-    lda(RD8(OBJ->state[slot]));
-    if (NE) {
-        run_routine(0xB203);
+    uint8_t row;
+
+    if (RD8(OBJ->state[slot]) != 0) {
+        StepListThenFallOrLeave051B(slot);
         return;
     }
-    JSR(0xB19D, k_load_record());
-    lda(0x04);
-    WR8(OBJ->sprite_set[slot], cpu.a);
-    JSR(0xB1A5, k_random());
-    and_a(0x07);
-    asl_a();
-    asl_a();
-    tay();
-    lda(rd8((uint16_t)(0xB1C4 + cpu.y)));
-    WR8(OBJ->vx_hi[slot], cpu.a);
-    lda(rd8((uint16_t)(0xB1C3 + cpu.y)));
-    WR8(OBJ->vx_lo[slot], cpu.a);
-    lda(rd8((uint16_t)(0xB1C6 + cpu.y)));
-    WR8(OBJ->vy_hi[slot], cpu.a);
-    lda(rd8((uint16_t)(0xB1C5 + cpu.y)));
-    WR8(OBJ->vy_lo[slot], cpu.a);
+    load_record(slot, 0xB19D);
+    WR8(OBJ->sprite_set[slot], 0x04);
+    row = (uint8_t)((random_byte(0xB1A5) & 0x07) << 2);
+    WR8(OBJ->vx_hi[slot], rd8((uint16_t)(BounceSpeeds051BTable + 1 + row)));
+    WR8(OBJ->vx_lo[slot], rd8((uint16_t)(BounceSpeeds051BTable + row)));
+    WR8(OBJ->vy_hi[slot], rd8((uint16_t)(BounceSpeeds051BTable + 3 + row)));
+    WR8(OBJ->vy_lo[slot], rd8((uint16_t)(BounceSpeeds051BTable + 2 + row)));
 }
 
 void abi_BounceSpeeds051B(void)
@@ -50,19 +69,20 @@ void abi_BounceSpeeds051B(void)
  * WHAT IT DOES: Steps the list at $B21E; on the first screen below its top (Y high 0 or negative) falls under gravity, else the slot is cleared.
  * HOW: StepObjectFrames, then ApplyGravityUnlimited and ApplyVelocity, or ClearObject.
  * WAITS: no.
- * Entry: X object. Exit: as the last instruction, call or jump left them.
+ * Entry: X the object. Exit: X kept; no caller reads more (it ends an object's handler).
  */
 void StepListThenFallOrLeave051B(uint8_t slot)
 {
-    list_to_temp10(0xB21E);
-    JSR(0xB20E, k_step_frames());
-    lda(RD8(OBJ->y_hi[slot]));
-    if (NE && PL) {
-        k_clear();
+    uint8_t high, y = 0;
+
+    (void)step_list(slot, StepListThenFallOrLeave051BList, &y, 0xB20E);
+    high = RD8(OBJ->y_hi[slot]);
+    if (high != 0 && (high & 0x80) == 0) {
+        ClearObject(slot);
         return;
     }
-    JSR(0xB21B, k_gravity_unlimited());
-    k_move();
+    (void)gravity_unlimited(slot, 0xB21B);
+    (void)ApplyVelocity(slot);
 }
 
 void abi_StepListThenFallOrLeave051B(void)
@@ -76,13 +96,14 @@ void abi_StepListThenFallOrLeave051B(void)
  * WHAT IT DOES: Counts OBJ_WORK_F up, runs the hit check at $B30D and goes to the state's handler.
  * HOW: A table of handlers at $B2FF.
  * WAITS: no.
- * Entry: X object. Exit: as the last instruction, call or jump left them.
+ * Entry: X the object. Exit: as the handler leaves them.
  */
 void CountCheckThenByState051B(uint8_t slot)
 {
-    abi_nz(INC8(OBJ->swoop_speed_lo[slot]));
-    call_routine(0xB2ED, 0xB30D);
-    jump_by_state(cpu.x, 0xB2FF);
+    INC8(OBJ->swoop_speed_lo[slot]);
+    CALL(0xB2ED, (void)StateSixOnStatusBit7(slot));
+    cpu.x = slot;                                         /* the state's handler takes the object in X */
+    jump_by_state(slot, CountCheckThenByState051BStates);
 }
 
 void abi_CountCheckThenByState051B(void)
@@ -96,27 +117,25 @@ void abi_CountCheckThenByState051B(void)
  * WHAT IT DOES: Runs $B4B0 for the hit box, steps the list picked by the swoop speed and facing, and when it ends sets the box and state 2.
  * HOW: A table of list addresses at $B498.
  * WAITS: no.
- * Entry: X object. Exit: as the last instruction, call or jump left them.
+ * Entry: X the object. Exit: X kept; no caller reads more (it ends an object's handler).
  */
 void TurnListThenState2_051B(uint8_t slot)
 {
-    call_routine(0xB478, 0xB4B0);
-    slot = cpu.x;
-    lda(RD8(OBJ->swoop_speed_hi[slot]));
-    eor_a(RD8(OBJ->facing_left[slot]));
-    asl_a();
-    tay();
-    lda(rd8((uint16_t)(0xB498 + cpu.y)));
-    WR8(ZP->temp10, cpu.a);
-    lda(rd8((uint16_t)(0xB499 + cpu.y)));
-    WR8(ZP->temp11, cpu.a);
-    JSR(0xB48D, k_step_frames());
-    if (NE) {
+    uint8_t row;
+
+    CALL(0xB478, SetHitBoxByFrame051B(slot));
+    row = RD8(OBJ->swoop_speed_hi[slot]);
+    row = (uint8_t)((row ^ RD8(OBJ->facing_left[slot])) << 1);
+    WR8(ZP->temp10, rd8((uint16_t)(TurnListThenState2_051BLists + row)));
+    WR8(ZP->temp11, rd8((uint16_t)(TurnListThenState2_051BLists + 1 + row)));
+    jsr_push(0xB48D);
+    if (StepObjectFrames(slot, &row) != FRAME_LIST_ENDED) {
+        jsr_pop();
         return;
     }
-    call_routine(0xB492, 0xB4BF);
-    lda(0x02);
-    WR8(OBJ->state[cpu.x], cpu.a);
+    jsr_pop();
+    CALL(0xB492, (void)SetHitBox0C18(slot));
+    WR8(OBJ->state[slot], 0x02);
 }
 
 void abi_TurnListThenState2_051B(void)
@@ -130,27 +149,23 @@ void abi_TurnListThenState2_051B(void)
  * WHAT IT DOES: Sets the hit box by the frame: $0A and $0B stretched ($B4CD), $0D crouched ($B4E2), else the standing box ($B4BF).
  * HOW: Compares, then goes to the arm.
  * WAITS: no.
- * Entry: X object. Exit: as the last instruction, call or jump left them.
+ * Entry: X the object. Exit: X kept; TurnListThenState2_051B reads no register after it. Otherwise it runs on into
+ * SetHitBox0C18.
  */
 void SetHitBoxByFrame051B(uint8_t slot)
 {
-    lda(RD8(OBJ->frame[slot]));
-    cmp(cpu.a, 0x0A);
-    if (EQ) {
-        run_routine(0xB4CD);
+    uint8_t frame;
+
+    frame = RD8(OBJ->frame[slot]);
+    if (frame == 0x0A || frame == 0x0B) {
+        SetHitBoxStretched051B(slot);
         return;
     }
-    cmp(cpu.a, 0x0B);
-    if (EQ) {
-        run_routine(0xB4CD);
+    if (frame == 0x0D) {
+        SetHitBoxCrouched051B(slot);
         return;
     }
-    cmp(cpu.a, 0x0D);
-    if (EQ) {
-        run_routine(0xB4E2);
-        return;
-    }
-    run_routine(0xB4BF);
+    (void)SetHitBox0C18(slot);
 }
 
 void abi_SetHitBoxByFrame051B(void)
@@ -164,18 +179,14 @@ void abi_SetHitBoxByFrame051B(void)
  * WHAT IT DOES: The stretched hit box: offset -8, 4; half size $14 by $14.
  * HOW: Four stores.
  * WAITS: no.
- * Entry: X object. Exit: as the last instruction, call or jump left them.
+ * Entry: X the object. Exit: X kept; its callers read no register after it.
  */
 void SetHitBoxStretched051B(uint8_t slot)
 {
-    lda(0xF8);
-    WR8(OBJ->hitbox_dx[slot], cpu.a);
-    lda(0x04);
-    WR8(OBJ->hitbox_dy[slot], cpu.a);
-    lda(0x14);
-    WR8(OBJ->hitbox_half_w[slot], cpu.a);
-    lda(0x14);
-    WR8(OBJ->hitbox_half_h[slot], cpu.a);
+    WR8(OBJ->hitbox_dx[slot], 0xF8);
+    WR8(OBJ->hitbox_dy[slot], 0x04);
+    WR8(OBJ->hitbox_half_w[slot], 0x14);
+    WR8(OBJ->hitbox_half_h[slot], 0x14);
 }
 
 void abi_SetHitBoxStretched051B(void)
@@ -189,18 +200,14 @@ void abi_SetHitBoxStretched051B(void)
  * WHAT IT DOES: The crouched hit box: offset 9, 2; half size $0C by $17.
  * HOW: Four stores.
  * WAITS: no.
- * Entry: X object. Exit: as the last instruction, call or jump left them.
+ * Entry: X the object. Exit: X kept; its callers read no register after it.
  */
 void SetHitBoxCrouched051B(uint8_t slot)
 {
-    lda(0x09);
-    WR8(OBJ->hitbox_dx[slot], cpu.a);
-    lda(0x02);
-    WR8(OBJ->hitbox_dy[slot], cpu.a);
-    lda(0x0C);
-    WR8(OBJ->hitbox_half_w[slot], cpu.a);
-    lda(0x17);
-    WR8(OBJ->hitbox_half_h[slot], cpu.a);
+    WR8(OBJ->hitbox_dx[slot], 0x09);
+    WR8(OBJ->hitbox_dy[slot], 0x02);
+    WR8(OBJ->hitbox_half_w[slot], 0x0C);
+    WR8(OBJ->hitbox_half_h[slot], 0x17);
 }
 
 void abi_SetHitBoxCrouched051B(void)
@@ -214,19 +221,19 @@ void abi_SetHitBoxCrouched051B(void)
  * WHAT IT DOES: Asks StopOnLanding with height 4, then goes to the substate's handler.
  * HOW: A table of handlers at $B50E.
  * WAITS: no.
- * Entry: X object. Exit: as the last instruction, call or jump left them.
+ * Entry: X the object; Y and C as the dispatch left them (StopOnLanding's column and carry). Exit: as the substate's
+ * handler leaves them.
  */
-void LandThenBySubstate051B(uint8_t slot)
+void LandThenBySubstate051B(uint8_t slot, uint8_t y, bool carry)
 {
-    (void)slot;
-    lda(0x04);
-    JSR(0xB4FC, k_stop_on_landing());
-    jump_by_substate(cpu.x, 0xB50E);
+    (void)stop_on_landing(slot, y, carry, 0xB4FC);
+    cpu.x = slot;                                         /* the substate's handler takes the object in X */
+    jump_by_substate(slot, LandThenBySubstate051BSubstates);
 }
 
 void abi_LandThenBySubstate051B(void)
 {
-    LandThenBySubstate051B(cpu.x);
+    LandThenBySubstate051B(cpu.x, cpu.y, (cpu.p & P_C) != 0);
 }
 
 /*
@@ -236,49 +243,37 @@ void abi_LandThenBySubstate051B(void)
  * from $30, its kind and speeds by OBJ_FALL_LO, which counts the throws.
  * HOW: FindFreeSlotFrom30, StartObjectAtPlace, speeds from a table, one step of movement for the new object.
  * WAITS: no.
- * Entry: X object. Exit: as the last instruction, call or jump left them.
+ * Entry: X the object. Exit: X kept; no caller reads more (it ends an object's handler).
  */
 void ThrowOnAnimation051B(uint8_t slot)
 {
-    list_to_temp10(0xB57A);
-    JSR(0xB53A, k_step_frames());
-    if (EQ) {
-        k_clear();
+    FrameStep step;
+    uint8_t to, throw_number, kind, row, y = 0;
+
+    step = step_list(slot, ThrowOnAnimation051BList, &y, 0xB53A);
+    if (step == FRAME_LIST_ENDED) {
+        ClearObject(slot);
         return;
     }
-    if (CC) {
+    if (step == FRAME_HELD || RD8(OBJ->frame[slot]) < 0x1D) {
         return;
     }
-    lda(RD8(OBJ->frame[slot]));
-    cmp(cpu.a, 0x1D);
-    if (CC) {
+    if (!find_slot(FindFreeSlotFrom30, &to, 0xB54B)) {
         return;
     }
-    JSR(0xB54B, k_free_from30());
-    if (CC) {
-        return;
-    }
-    lda(0x15);
-    JSR(0xB552, k_sound());
-    phy();
-    lda(RD8(OBJ->fall_lo[cpu.x]));
-    tay();
-    lda(rd8((uint16_t)(0xB59D + cpu.y)));
-    ply();
-    JSR(0xB55E, k_start_at_place());
-    phx();
-    lda(RD8(OBJ->fall_lo[cpu.x]));
-    asl_a();
-    tax();
-    lda(rd8((uint16_t)(0xB5A5 + cpu.x)));
-    WR8(OBJ->vx_hi[cpu.y], cpu.a);
-    lda(rd8((uint16_t)(0xB5A6 + cpu.x)));
-    WR8(OBJ->vy_hi[cpu.y], cpu.a);
-    plx();
-    sxy();
-    JSR(0xB575, k_move());
-    sxy();
-    abi_nz(INC8(OBJ->fall_lo[cpu.x]));
+    sound(0x15, slot, to, 0xB552);
+    push8(to);
+    throw_number = RD8(OBJ->fall_lo[slot]);
+    kind = rd8((uint16_t)(ThrowOnAnimation051BKinds + throw_number));
+    to = pull8();
+    start_at_place(kind, slot, to, 0xB55E);
+    push8(slot);
+    row = (uint8_t)(RD8(OBJ->fall_lo[slot]) << 1);
+    WR8(OBJ->vx_hi[to], rd8((uint16_t)(ThrowOnAnimation051BSpeeds + row)));
+    WR8(OBJ->vy_hi[to], rd8((uint16_t)(ThrowOnAnimation051BSpeeds + 1 + row)));
+    slot = pull8();
+    move(to, 0xB575);
+    INC8(OBJ->fall_lo[slot]);
 }
 
 void abi_ThrowOnAnimation051B(void)
@@ -292,11 +287,12 @@ void abi_ThrowOnAnimation051B(void)
  * WHAT IT DOES: Goes to the substate's handler.
  * HOW: A table of handlers at $B68A.
  * WAITS: no.
- * Entry: X object. Exit: as the last instruction, call or jump left them.
+ * Entry: X the object. Exit: as the handler leaves them.
  */
 void BySubstate051B678(uint8_t slot)
 {
-    jump_by_substate(slot, 0xB68A);
+    cpu.x = slot;                                         /* the substate's handler takes the object in X */
+    jump_by_substate(slot, BySubstate051B678Substates);
 }
 
 void abi_BySubstate051B678(void)
@@ -311,51 +307,36 @@ void abi_BySubstate051B678(void)
  * names, clears the next slot, starts four pieces ($B6ED), records the event, sound $81, and goes on as the broken thing.
  * HOW: A compare of X high and X low / 16, then the calls in turn.
  * WAITS: no.
- * Entry: X object. Exit: as the last instruction, call or jump left them.
+ * Entry: X the object. Exit: X kept; no caller reads more (it ends an object's handler).
  */
 void BreakWhenCameraReaches051B(uint8_t slot)
 {
-    lda(RD8(OBJ->x_hi[slot]));
-    if (NE) {
+    uint8_t column, item, y, stored, event, byte;
+    ObjArm pieces;
+
+    if (RD8(OBJ->x_hi[slot]) != 0) {
         return;
     }
-    lda(RD8(OBJ->start_arg[slot]));
-    and_a(0x0F);
-    WR8(ZP->temp00, cpu.a);
-    lda(RD8(OBJ->x_lo[slot]));
-    lsr_a();
-    lsr_a();
-    lsr_a();
-    lsr_a();
-    cmp(cpu.a, RD8(ZP->temp00));
-    if (CS) {
+    WR8(ZP->temp00, (uint8_t)(RD8(OBJ->start_arg[slot]) & 0x0F));
+    column = (uint8_t)(RD8(OBJ->x_lo[slot]) >> 4);
+    if (column >= RD8(ZP->temp00)) {
         return;
     }
-    lda(RD8(OBJ->start_arg[slot]));
-    and_a(0x70);
-    lsr_a();
-    lsr_a();
-    lsr_a();
-    lsr_a();
-    inc_a();
-    cpu.y = 0;
-    JSR(0xB6C6, k_draw_tiles());
-    txa();
-    tay();
-    iny();
-    JSR(0xB6CC, k_clear_in_y());
-    call_routine(0xB6CF, 0xB6ED);
-    JSR(0xB6D2, k_record_event());
-    lda(0x81);
-    JSR(0xB6D7, k_sound());
-    lda(0x02);
-    WR8(OBJ->hitbox_on[cpu.x], cpu.a);
-    lda(RD8(OBJ->loop_flags[cpu.x]));
-    ora_a(0x40);
-    WR8(OBJ->loop_flags[cpu.x], cpu.a);
-    lda(0x0E);
-    WR8(OBJ->frame[cpu.x], cpu.a);
-    abi_nz(INC8(OBJ->substate[cpu.x]));
+    item = (uint8_t)(((RD8(OBJ->start_arg[slot]) & 0x70) >> 4) + 1);
+    CALL(0xB6C6, (void)DrawTileScript(item, 0));
+    clear_slot((uint8_t)(slot + 1), 0xB6CC);
+    CALL(0xB6CF, pieces = StartFourPiecesWithCount(slot));
+    y = pieces.second;                                    /* the last slot searched */
+    jsr_push(0xB6D2);
+    if (RecordObjectEvent(slot, &stored, &event, &byte)) {
+        y = byte;
+    }
+    jsr_pop();
+    sound(0x81, slot, y, 0xB6D7);
+    WR8(OBJ->hitbox_on[slot], 0x02);
+    WR8(OBJ->loop_flags[slot], (uint8_t)(RD8(OBJ->loop_flags[slot]) | 0x40));
+    WR8(OBJ->frame[slot], 0x0E);
+    INC8(OBJ->substate[slot]);
 }
 
 void abi_BreakWhenCameraReaches051B(void)
@@ -370,25 +351,17 @@ void abi_BreakWhenCameraReaches051B(void)
  * to the state's handler.
  * HOW: A table of handlers at $B760.
  * WAITS: no.
- * Entry: X object. Exit: as the last instruction, call or jump left them.
+ * Entry: X the object. Exit: as the handler leaves them.
  */
 void HitThenByState051B730(uint8_t slot)
 {
-    lda(RD8(OBJ->state[slot]));
-    cmp(cpu.a, 0x04);
-    if (CC) {
-        lda(RD8(OBJ->hit_status[slot]));
-        and_a(0x80);
-        if (NE) {
-            WR8(OBJ->anim_step[slot], 0);
-            WR8(OBJ->anim_timer[slot], 0);
-            lda(0x20);
-            WR8(OBJ->piece_place[slot], cpu.a);
-            lda(0x04);
-            WR8(OBJ->state[slot], cpu.a);
-        }
+    if (RD8(OBJ->state[slot]) < 0x04 && (RD8(OBJ->hit_status[slot]) & 0x80) != 0) {
+        restart_animation(slot);
+        WR8(OBJ->piece_place[slot], 0x20);
+        WR8(OBJ->state[slot], 0x04);
     }
-    jump_by_state(slot, 0xB760);
+    cpu.x = slot;                                         /* the state's handler takes the object in X */
+    jump_by_state(slot, HitThenByState051B730States);
 }
 
 void abi_HitThenByState051B730(void)
@@ -402,19 +375,20 @@ void abi_HitThenByState051B730(void)
  * WHAT IT DOES: Steps the list at $B819 and goes on at $B7CF.
  * HOW: StepObjectFrames, then into LandWithSpeedsB7CF.
  * WAITS: no.
- * Entry: X object, Y kept unless the step sets it. Exit: as LandWithSpeedsB7CF.
+ * Entry: X the object, Y as the dispatch left it (the frame list's step keeps it when it holds). Exit: X kept; no
+ * caller reads more (it ends an object's handler). It runs on into LandWithSpeedsB7CF.
  */
-void StepListB819(uint8_t slot)
+void StepListB819(uint8_t slot, uint8_t y)
 {
-    (void)slot;
-    list_to_temp10(0xB819);
-    JSR(0xB7CF, k_step_frames());
-    run_routine(0xB7CF);
+    FrameStep step;
+
+    step = step_list(slot, StepListB819List, &y, 0xB7CF);
+    LandWithSpeedsB7CF(slot, y, step == FRAME_CHANGED);
 }
 
 void abi_StepListB819(void)
 {
-    StepListB819(cpu.x);
+    StepListB819(cpu.x, cpu.y);
 }
 
 /*
@@ -424,53 +398,47 @@ void abi_StepListB819(void)
  * four at $B83A that OBJ_WORK_D picks and, while it is under 5, counts it up, with sound $2C the first time.
  * HOW: StopOnLanding with its flags kept by PHP and PLP across the wall test.
  * WAITS: no.
- * Entry: X object, Y and C as the frame step left them. Exit: as the last instruction left them.
+ * Entry: X the object; Y and C as the frame list's step left them (StopOnLanding's column and carry). Exit: X kept; no
+ * caller reads more (it ends an object's handler).
  */
-void LandWithSpeedsB7CF(uint8_t slot)
+void LandWithSpeedsB7CF(uint8_t slot, uint8_t y, bool carry)
 {
-    lda(0x06);
-    JSR(0xB7D4, k_stop_on_landing());
-    push8((uint8_t)((cpu.p | P_B) & (uint8_t)~P_T));
-    and_a(0x02);
-    if (NE) {
+    Mover m;
+    uint8_t row;
+    bool landed;
+
+    jsr_push(0xB7D4);
+    m = StopOnLanding(0x06, slot, y, carry);
+    jsr_pop();
+    mover_exit_shim(m, 0x01);
+    push8((uint8_t)(cpu.p | P_B));                        /* PHP: the landing's flags across the AND */
+    if ((m.hits & 0x02) != 0) {
         cpu.p = pull8();
-        lda(RD8(OBJ->hit_status[slot]));
-        ora_a(0x80);
-        WR8(OBJ->hit_status[slot], cpu.a);
+        WR8(OBJ->hit_status[slot], (uint8_t)(RD8(OBJ->hit_status[slot]) | 0x80));
         return;
     }
     cpu.p = pull8();
-    if (CC) {
+    landed = (m.hits & 0x01) != 0;
+    if (!landed) {
         return;
     }
-    lda(RD8(OBJ->work_d[slot]));
-    asl_a();
-    asl_a();
-    tay();
-    lda(rd8((uint16_t)(0xB83B + cpu.y)));
-    WR8(OBJ->vx_hi[slot], cpu.a);
-    lda(rd8((uint16_t)(0xB83A + cpu.y)));
-    WR8(OBJ->vx_lo[slot], cpu.a);
-    lda(rd8((uint16_t)(0xB83D + cpu.y)));
-    WR8(OBJ->vy_hi[slot], cpu.a);
-    lda(rd8((uint16_t)(0xB83C + cpu.y)));
-    WR8(OBJ->vy_lo[slot], cpu.a);
-    lda(RD8(OBJ->work_d[slot]));
-    cmp(cpu.a, 0x05);
-    if (CS) {
+    row = (uint8_t)(RD8(OBJ->piece_next[slot]) << 2);
+    WR8(OBJ->vx_hi[slot], rd8((uint16_t)(LandWithSpeedsB7CFSpeeds + 1 + row)));
+    WR8(OBJ->vx_lo[slot], rd8((uint16_t)(LandWithSpeedsB7CFSpeeds + row)));
+    WR8(OBJ->vy_hi[slot], rd8((uint16_t)(LandWithSpeedsB7CFSpeeds + 3 + row)));
+    WR8(OBJ->vy_lo[slot], rd8((uint16_t)(LandWithSpeedsB7CFSpeeds + 2 + row)));
+    if (RD8(OBJ->piece_next[slot]) >= 0x05) {
         return;
     }
-    lda(RD8(OBJ->work_d[slot]));
-    if (EQ) {
-        lda(0x2C);
-        JSR(0xB815, k_sound());
+    if (RD8(OBJ->piece_next[slot]) == 0) {
+        sound(0x2C, slot, row, 0xB815);
     }
-    abi_nz(INC8(OBJ->work_d[cpu.x]));
+    INC8(OBJ->piece_next[slot]);
 }
 
 void abi_LandWithSpeedsB7CF(void)
 {
-    LandWithSpeedsB7CF(cpu.x);
+    LandWithSpeedsB7CF(cpu.x, cpu.y, (cpu.p & P_C) != 0);
 }
 
 /*
@@ -479,24 +447,25 @@ void abi_LandWithSpeedsB7CF(void)
  * WHAT IT DOES: Steps the list at $B86C; counts OBJ_PIECE_PLACE down and clears the object at zero, else goes on at $B7CF.
  * HOW: No hit box meanwhile.
  * WAITS: no.
- * Entry: X object. Exit: as the last instruction, call or jump left them.
+ * Entry: X the object, Y as the dispatch left it (the frame list's step keeps it when it holds, and it reaches the
+ * calls after). Exit: X kept; no caller reads more (it ends an object's handler).
  */
-void StepThenCountOutOrLand051B(uint8_t slot)
+void StepThenCountOutOrLand051B(uint8_t slot, uint8_t y)
 {
+    FrameStep step;
+
     WR8(OBJ->hitbox_on[slot], 0);
-    list_to_temp10(0xB86C);
-    JSR(0xB860, k_step_frames());
-    abi_nz(DEC8(OBJ->piece_place[slot]));
-    if (EQ) {
-        k_clear();
+    step = step_list(slot, StepThenCountOutOrLand051BList, &y, 0xB860);
+    if (DEC8(OBJ->piece_place[slot]) == 0) {
+        ClearObject(slot);
         return;
     }
-    run_routine(0xB7CF);
+    LandWithSpeedsB7CF(slot, y, step == FRAME_CHANGED);
 }
 
 void abi_StepThenCountOutOrLand051B(void)
 {
-    StepThenCountOutOrLand051B(cpu.x);
+    StepThenCountOutOrLand051B(cpu.x, cpu.y);
 }
 
 /*
@@ -505,14 +474,15 @@ void abi_StepThenCountOutOrLand051B(void)
  * WHAT IT DOES: Counts OBJ_WORK_J up, sets the hit box ($B894), checks for a hit ($B8E7) and goes to the state's handler.
  * HOW: A table of handlers at $B88C.
  * WAITS: no.
- * Entry: X object. Exit: as the last instruction, call or jump left them.
+ * Entry: X the object. Exit: as the handler leaves them.
  */
 void CountBoxHitByState051B871(uint8_t slot)
 {
-    abi_nz(INC8(OBJ->work_j[slot]));
-    call_routine(0xB877, 0xB894);
-    call_routine(0xB87A, 0xB8E7);
-    jump_by_state(cpu.x, 0xB88C);
+    INC8(OBJ->work_j[slot]);
+    CALL(0xB877, SetHitBoxByFrame051B894(slot));
+    CALL(0xB87A, State3WhenHit051B(slot));
+    cpu.x = slot;                                         /* the state's handler takes the object in X */
+    jump_by_state(slot, CountBoxHitByState051B871States);
 }
 
 void abi_CountBoxHitByState051B871(void)
@@ -526,48 +496,36 @@ void abi_CountBoxHitByState051B871(void)
  * WHAT IT DOES: The hit box by the frame: none at frame 0, a long one at 5 and a longer one at 6, else the standing one.
  * HOW: Compares and stores.
  * WAITS: no.
- * Entry: X object. Exit: as the last instruction, call or jump left them.
+ * Entry: X the object. Exit: X kept; CountBoxHitByState051B871 reads no register after it.
  */
 void SetHitBoxByFrame051B894(uint8_t slot)
 {
-    lda(RD8(OBJ->frame[slot]));
-    if (EQ) {
+    uint8_t frame;
+
+    frame = RD8(OBJ->frame[slot]);
+    if (frame == 0) {
         WR8(OBJ->hitbox_half_w[slot], 0);
         WR8(OBJ->hitbox_half_h[slot], 0);
         return;
     }
-    cmp(cpu.a, 0x05);
-    if (EQ) {
-        lda(0xD4);
-        WR8(OBJ->hitbox_dx[slot], cpu.a);
-        lda(0xF8);
-        WR8(OBJ->hitbox_dy[slot], cpu.a);
-        lda(0x3C);
-        WR8(OBJ->hitbox_half_w[slot], cpu.a);
-        lda(0x10);
-        WR8(OBJ->hitbox_half_h[slot], cpu.a);
+    if (frame == 0x05) {
+        WR8(OBJ->hitbox_dx[slot], 0xD4);
+        WR8(OBJ->hitbox_dy[slot], 0xF8);
+        WR8(OBJ->hitbox_half_w[slot], 0x3C);
+        WR8(OBJ->hitbox_half_h[slot], 0x10);
         return;
     }
-    cmp(cpu.a, 0x06);
-    if (EQ) {
-        lda(0xC8);
-        WR8(OBJ->hitbox_dx[slot], cpu.a);
-        lda(0xF8);
-        WR8(OBJ->hitbox_dy[slot], cpu.a);
-        lda(0x48);
-        WR8(OBJ->hitbox_half_w[slot], cpu.a);
-        lda(0x10);
-        WR8(OBJ->hitbox_half_h[slot], cpu.a);
+    if (frame == 0x06) {
+        WR8(OBJ->hitbox_dx[slot], 0xC8);
+        WR8(OBJ->hitbox_dy[slot], 0xF8);
+        WR8(OBJ->hitbox_half_w[slot], 0x48);
+        WR8(OBJ->hitbox_half_h[slot], 0x10);
         return;
     }
-    lda(0xF4);
-    WR8(OBJ->hitbox_dx[slot], cpu.a);
-    lda(0xF0);
-    WR8(OBJ->hitbox_dy[slot], cpu.a);
-    lda(0x1C);
-    WR8(OBJ->hitbox_half_w[slot], cpu.a);
-    lda(0x28);
-    WR8(OBJ->hitbox_half_h[slot], cpu.a);
+    WR8(OBJ->hitbox_dx[slot], 0xF4);
+    WR8(OBJ->hitbox_dy[slot], 0xF0);
+    WR8(OBJ->hitbox_half_w[slot], 0x1C);
+    WR8(OBJ->hitbox_half_h[slot], 0x28);
 }
 
 void abi_SetHitBoxByFrame051B894(void)
@@ -581,22 +539,17 @@ void abi_SetHitBoxByFrame051B894(void)
  * WHAT IT DOES: Under state 3, a hit (OBJ_HIT_STATUS bit 7) goes to state 3, substate 0.
  * HOW: Two tests.
  * WAITS: no.
- * Entry: X object. Exit: as the last instruction, call or jump left them.
+ * Entry: X the object. Exit: X kept; CountBoxHitByState051B871 reads no register after it.
  */
 void State3WhenHit051B(uint8_t slot)
 {
-    lda(RD8(OBJ->state[slot]));
-    cmp(cpu.a, 0x03);
-    if (CS) {
+    if (RD8(OBJ->state[slot]) >= 0x03) {
         return;
     }
-    lda(RD8(OBJ->hit_status[slot]));
-    and_a(0x80);
-    if (EQ) {
+    if ((RD8(OBJ->hit_status[slot]) & 0x80) == 0) {
         return;
     }
-    lda(0x03);
-    WR8(OBJ->state[slot], cpu.a);
+    WR8(OBJ->state[slot], 0x03);
     WR8(OBJ->substate[slot], 0);
 }
 
@@ -611,19 +564,15 @@ void abi_State3WhenHit051B(void)
  * WHAT IT DOES: Loads the record, clears the slot two on and starts a kind $25 object there at this one's place.
  * HOW: The calls in turn.
  * WAITS: no.
- * Entry: X object. Exit: as the last instruction, call or jump left them.
+ * Entry: X the object. Exit: X kept; no caller reads more (it ends an object's handler).
  */
 void LoadThenPartTwoSlotsOn051B(uint8_t slot)
 {
-    (void)slot;
-    JSR(0xB901, k_load_record());
-    txa();
-    tay();
-    iny();
-    iny();
-    JSR(0xB908, k_clear_in_y());
-    lda(0x25);
-    JSR(0xB90D, k_start_at_place());
+    uint8_t part = (uint8_t)(slot + 2);
+
+    load_record(slot, 0xB901);
+    clear_slot(part, 0xB908);
+    start_at_place(0x25, slot, part, 0xB90D);
 }
 
 void abi_LoadThenPartTwoSlotsOn051B(void)
@@ -638,37 +587,30 @@ void abi_LoadThenPartTwoSlotsOn051B(void)
  * sideways by the speed OBJ_FALL_LO picks, turning every $20 moves.
  * HOW: StepObjectFrames, ApplyVelocityX, a count in OBJ_SWOOP_SPEED_HI.
  * WAITS: no.
- * Entry: X object. Exit: as the last instruction, call or jump left them.
+ * Entry: X the object. Exit: X kept; no caller reads more (it ends an object's handler).
  */
 void SwayThenState2_051B(uint8_t slot)
 {
-    lda(RD8(OBJ->work_j[slot]));
-    and_a(0x3F);
-    if (EQ) {
-        lda(0x02);
-        WR8(OBJ->state[slot], cpu.a);
+    uint8_t direction, count, y = 0;
+
+    if ((RD8(OBJ->work_j[slot]) & 0x3F) == 0) {
+        WR8(OBJ->state[slot], 0x02);
         WR8(OBJ->substate[slot], 0);
         return;
     }
-    list_to_temp10(0xB950);
-    JSR(0xB929, k_step_frames());
-    if (CC) {
+    if (step_list(slot, SwayThenState2_051BList, &y, 0xB929) != FRAME_CHANGED) {
         return;
     }
-    ldy(RD8(OBJ->fall_lo[slot]));
-    lda(rd8((uint16_t)(0xB961 + cpu.y)));
-    WR8(OBJ->vx_hi[slot], cpu.a);
+    direction = RD8(OBJ->fall_lo[slot]);
+    WR8(OBJ->vx_hi[slot], rd8((uint16_t)(SwayThenState2_051BSpeeds + direction)));
     WR8(OBJ->vx_lo[slot], 0);
-    JSR(0xB93A, k_move_x());
-    abi_nz(INC8(OBJ->swoop_speed_hi[slot]));
-    lda(RD8(OBJ->swoop_speed_hi[slot]));
-    cmp(cpu.a, 0x20);
-    if (CC) {
+    move_x(slot, 0xB93A);
+    INC8(OBJ->swoop_speed_hi[slot]);
+    count = RD8(OBJ->swoop_speed_hi[slot]);
+    if (count < 0x20) {
         return;
     }
-    lda(RD8(OBJ->fall_lo[slot]));
-    eor_a(0x01);
-    WR8(OBJ->fall_lo[slot], cpu.a);
+    WR8(OBJ->fall_lo[slot], (uint8_t)(RD8(OBJ->fall_lo[slot]) ^ 0x01));
     WR8(OBJ->swoop_speed_hi[slot], 0);
 }
 
@@ -683,11 +625,12 @@ void abi_SwayThenState2_051B(void)
  * WHAT IT DOES: Goes to the substate's handler.
  * HOW: A table of handlers at $B975.
  * WAITS: no.
- * Entry: X object. Exit: as the last instruction, call or jump left them.
+ * Entry: X the object. Exit: as the handler leaves them.
  */
 void BySubstate051B963(uint8_t slot)
 {
-    jump_by_substate(slot, 0xB975);
+    cpu.x = slot;                                         /* the substate's handler takes the object in X */
+    jump_by_substate(slot, BySubstate051B963Substates);
 }
 
 void abi_BySubstate051B963(void)
@@ -701,23 +644,21 @@ void abi_BySubstate051B963(void)
  * WHAT IT DOES: Takes the next substate from the eight at $B99D, counted by OBJ_SWOOP_SPEED_LO; substate 0 means state 1.
  * HOW: A table read; the animation restarts for another substate.
  * WAITS: no.
- * Entry: X object. Exit: as the last instruction, call or jump left them.
+ * Entry: X the object. Exit: X kept; no caller reads more (it ends an object's handler).
  */
 void NextAttackFromList051B(uint8_t slot)
 {
-    lda(RD8(OBJ->swoop_speed_lo[slot]));
-    and_a(0x07);
-    tay();
-    abi_nz(INC8(OBJ->swoop_speed_lo[slot]));
-    lda(rd8((uint16_t)(0xB99D + cpu.y)));
-    WR8(OBJ->substate[slot], cpu.a);
-    if (EQ) {
-        lda(0x01);
-        WR8(OBJ->state[slot], cpu.a);
+    uint8_t turn, substate;
+
+    turn = (uint8_t)(RD8(OBJ->swoop_speed_lo[slot]) & 0x07);
+    INC8(OBJ->swoop_speed_lo[slot]);
+    substate = rd8((uint16_t)(NextAttackFromList051BOrder + turn));
+    WR8(OBJ->substate[slot], substate);
+    if (substate == 0) {
+        WR8(OBJ->state[slot], 0x01);
         return;
     }
-    WR8(OBJ->anim_step[slot], 0);
-    WR8(OBJ->anim_timer[slot], 0);
+    restart_animation(slot);
 }
 
 void abi_NextAttackFromList051B(void)
@@ -731,23 +672,15 @@ void abi_NextAttackFromList051B(void)
  * WHAT IT DOES: Half the time, with the player within $70, goes to substate 3; else to the next substate.
  * HOW: NextRandom bit 0, DistanceXToPlayer.
  * WAITS: no.
- * Entry: X object. Exit: as the last instruction, call or jump left them.
+ * Entry: X the object. Exit: X kept; no caller reads more (it ends an object's handler).
  */
 void SubstateThreeIfNear051B(uint8_t slot)
 {
-    (void)slot;
-    JSR(0xB9A8, k_random());
-    and_a(0x01);
-    if (NE) {
-        JSR(0xB9AF, k_distance_x());
-        cmp(cpu.a, 0x70);
-        if (CC) {
-            lda(0x03);
-            WR8(OBJ->substate[cpu.x], cpu.a);
-            return;
-        }
+    if ((random_byte(0xB9A8) & 0x01) != 0 && distance_x(slot, 0xB9AF).distance < 0x70) {
+        WR8(OBJ->substate[slot], 0x03);
+        return;
     }
-    abi_nz(INC8(OBJ->substate[cpu.x]));
+    INC8(OBJ->substate[slot]);
 }
 
 void abi_SubstateThreeIfNear051B(void)
@@ -762,49 +695,41 @@ void abi_SubstateThreeIfNear051B(void)
  * in free slots from $51, numbered 0 to 2 in OBJ_START_ARG.
  * HOW: A walk over slots $51-$56 for empty ones.
  * WAITS: no.
- * Entry: X object. Exit: as the last instruction, call or jump left them.
+ * Entry: X the object, Y as the dispatch left it (the sound's Y when the frame list holds). Exit: X kept; no caller
+ * reads more (it ends an object's handler).
  */
-void AnimateThenDropThree051B(uint8_t slot)
+void AnimateThenDropThree051B(uint8_t slot, uint8_t y)
 {
-    list_to_temp10(0xBA06);
-    JSR(0xB9C8, k_step_frames());
-    if (EQ) {
+    FrameStep step;
+    uint8_t piece;
+
+    step = step_list(slot, AnimateThenDropThree051BList, &y, 0xB9C8);
+    if (step == FRAME_LIST_ENDED) {
         WR8(OBJ->piece_place[slot], 0);
-        lda(0x01);
-        WR8(OBJ->state[slot], cpu.a);
+        WR8(OBJ->state[slot], 0x01);
         WR8(OBJ->substate[slot], 0);
         return;
     }
-    lda(RD8(OBJ->anim_step[slot]));
-    cmp(cpu.a, 0x0F);
-    if (NE) {
+    if (RD8(OBJ->anim_step[slot]) != 0x0F) {
         return;
     }
-    lda(0x25);
-    JSR(0xB9D6, k_sound());
+    sound(0x25, slot, y, 0xB9D6);
     WR8(ZP->temp00, 0);
-    ldy(0x51);
-    do {
-        lda(RD8(OBJ->kind[cpu.y]));
-        if (EQ) {
-            JSR(0xB9E2, k_clear_in_y());
-            lda(0x43);
-            JSR(0xB9E7, k_start_at_place());
-            lda(RD8(ZP->temp00));
-            WR8(OBJ->start_arg[cpu.y], cpu.a);
-            abi_nz(INC8(ZP->temp00));
-            lda(RD8(ZP->temp00));
-            cmp(cpu.a, 0x03);
-            if (EQ) {
-                return;
-            }
+    for (piece = 0x51; piece < 0x57; piece++) {
+        if (RD8(OBJ->kind[piece]) != 0) {
+            continue;
         }
-        iny();
-        cmp(cpu.y, 0x57);
-    } while (CC);
+        clear_slot(piece, 0xB9E2);
+        start_at_place(0x43, slot, piece, 0xB9E7);
+        WR8(OBJ->start_arg[piece], RD8(ZP->temp00));
+        INC8(ZP->temp00);
+        if (RD8(ZP->temp00) == 0x03) {
+            return;
+        }
+    }
 }
 
 void abi_AnimateThenDropThree051B(void)
 {
-    AnimateThenDropThree051B(cpu.x);
+    AnimateThenDropThree051B(cpu.x, cpu.y);
 }

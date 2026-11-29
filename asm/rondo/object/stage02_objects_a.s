@@ -4,7 +4,7 @@
 ; WHAT IT DOES: In state 0 loads the record, sets sprite set 4 and picks one of eight speed pairs at random; else goes on at $B203.
 ; HOW: A table row of four bytes by NextRandom's low three bits.
 ; WAITS: no.
-; Entry: X object. Exit: as the last instruction, call or jump left them.
+; Entry: X the object. Exit: X kept; no caller reads more (it ends an object's handler).
 BounceSpeeds051BTable = $B1C3 ; eight rows: VX low, high, VY low, high
 BounceSpeeds051B:
     lda a:OBJ_STATE,x
@@ -32,7 +32,7 @@ BounceSpeeds051B:
 ; WHAT IT DOES: Steps the list at $B21E; on the first screen below its top (Y high 0 or negative) falls under gravity, else the slot is cleared.
 ; HOW: StepObjectFrames, then ApplyGravityUnlimited and ApplyVelocity, or ClearObject.
 ; WAITS: no.
-; Entry: X object. Exit: as the last instruction, call or jump left them.
+; Entry: X the object. Exit: X kept; no caller reads more (it ends an object's handler).
 StepListThenFallOrLeave051B:
     lda #$1E
     sta z:zTemp10
@@ -52,7 +52,7 @@ StepListThenFallOrLeave051B_at0:
 ; WHAT IT DOES: Counts OBJ_WORK_F up, runs the hit check at $B30D and goes to the state's handler.
 ; HOW: A table of handlers at $B2FF.
 ; WAITS: no.
-; Entry: X object. Exit: as the last instruction, call or jump left them.
+; Entry: X the object. Exit: as the handler leaves them.
 CountCheckThenByState051BStates = $B2FF ; a handler per state
 CountCheckThenByState051B:
     inc a:OBJ_SWOOP_SPEED_LO,x
@@ -71,7 +71,7 @@ CountCheckThenByState051B:
 ; WHAT IT DOES: Runs $B4B0 for the hit box, steps the list picked by the swoop speed and facing, and when it ends sets the box and state 2.
 ; HOW: A table of list addresses at $B498.
 ; WAITS: no.
-; Entry: X object. Exit: as the last instruction, call or jump left them.
+; Entry: X the object. Exit: X kept; no caller reads more (it ends an object's handler).
 TurnListThenState2_051BLists = $B498 ; list addresses by OBJ_SWOOP_SPEED_HI xor OBJ_FACING_LEFT
 TurnListThenState2_051B:
     jsr SetHitBoxByFrame051B
@@ -96,7 +96,8 @@ TurnListThenState2_051B_at0:
 ; WHAT IT DOES: Sets the hit box by the frame: $0A and $0B stretched ($B4CD), $0D crouched ($B4E2), else the standing box ($B4BF).
 ; HOW: Compares, then goes to the arm.
 ; WAITS: no.
-; Entry: X object. Exit: as the last instruction, call or jump left them.
+; Entry: X the object. Exit: X kept; TurnListThenState2_051B reads no register after it. Otherwise it runs on into
+; SetHitBox0C18.
 SetHitBoxByFrame051B:
     lda a:OBJ_FRAME,x
     cmp #$0A
@@ -111,7 +112,7 @@ SetHitBoxByFrame051B:
 ; WHAT IT DOES: The stretched hit box: offset -8, 4; half size $14 by $14.
 ; HOW: Four stores.
 ; WAITS: no.
-; Entry: X object. Exit: as the last instruction, call or jump left them.
+; Entry: X the object. Exit: X kept; its callers read no register after it.
 SetHitBoxStretched051B:
     lda #$F8
     sta a:OBJ_HITBOX_DX,x
@@ -128,7 +129,7 @@ SetHitBoxStretched051B:
 ; WHAT IT DOES: The crouched hit box: offset 9, 2; half size $0C by $17.
 ; HOW: Four stores.
 ; WAITS: no.
-; Entry: X object. Exit: as the last instruction, call or jump left them.
+; Entry: X the object. Exit: X kept; its callers read no register after it.
 SetHitBoxCrouched051B:
     lda #$09
     sta a:OBJ_HITBOX_DX,x
@@ -145,7 +146,8 @@ SetHitBoxCrouched051B:
 ; WHAT IT DOES: Asks StopOnLanding with height 4, then goes to the substate's handler.
 ; HOW: A table of handlers at $B50E.
 ; WAITS: no.
-; Entry: X object. Exit: as the last instruction, call or jump left them.
+; Entry: X the object; Y and C as the dispatch left them (StopOnLanding's column and carry). Exit: as the substate's
+; handler leaves them.
 LandThenBySubstate051BSubstates = $B50E ; a handler per substate
 LandThenBySubstate051B:
     lda #$04
@@ -165,7 +167,7 @@ LandThenBySubstate051B:
 ; from $30, its kind and speeds by OBJ_FALL_LO, which counts the throws.
 ; HOW: FindFreeSlotFrom30, StartObjectAtPlace, speeds from a table, one step of movement for the new object.
 ; WAITS: no.
-; Entry: X object. Exit: as the last instruction, call or jump left them.
+; Entry: X the object. Exit: X kept; no caller reads more (it ends an object's handler).
 ThrowOnAnimation051BKinds = $B59D ; the thrown kind by throw
 ThrowOnAnimation051BSpeeds = $B5A5 ; X high and Y high by throw
 ThrowOnAnimation051B:
@@ -212,7 +214,7 @@ ThrowOnAnimation051B_at1:
 ; WHAT IT DOES: Goes to the substate's handler.
 ; HOW: A table of handlers at $B68A.
 ; WAITS: no.
-; Entry: X object. Exit: as the last instruction, call or jump left them.
+; Entry: X the object. Exit: as the handler leaves them.
 BySubstate051B678Substates = $B68A ; a handler per substate
 BySubstate051B678:
     lda a:OBJ_SUBSTATE,x
@@ -230,7 +232,7 @@ BySubstate051B678:
 ; names, clears the next slot, starts four pieces ($B6ED), records the event, sound $81, and goes on as the broken thing.
 ; HOW: A compare of X high and X low / 16, then the calls in turn.
 ; WAITS: no.
-; Entry: X object. Exit: as the last instruction, call or jump left them.
+; Entry: X the object. Exit: X kept; no caller reads more (it ends an object's handler).
 BreakWhenCameraReaches051B:
     lda a:OBJ_X_HI,x
     bne BreakWhenCameraReaches051B_at0
@@ -278,7 +280,7 @@ BreakWhenCameraReaches051B_at0:
 ; to the state's handler.
 ; HOW: A table of handlers at $B760.
 ; WAITS: no.
-; Entry: X object. Exit: as the last instruction, call or jump left them.
+; Entry: X the object. Exit: as the handler leaves them.
 HitThenByState051B730States = $B760 ; a handler per state
 HitThenByState051B730:
     lda a:OBJ_STATE,x
@@ -308,7 +310,8 @@ HitThenByState051B730_at0:
 ; WHAT IT DOES: Steps the list at $B819 and goes on at $B7CF.
 ; HOW: StepObjectFrames, then into LandWithSpeedsB7CF.
 ; WAITS: no.
-; Entry: X object, Y kept unless the step sets it. Exit: as LandWithSpeedsB7CF.
+; Entry: X the object, Y as the dispatch left it (the frame list's step keeps it when it holds). Exit: X kept; no
+; caller reads more (it ends an object's handler). It runs on into LandWithSpeedsB7CF.
 StepListB819:
     lda #$19
     sta z:zTemp10
@@ -322,7 +325,8 @@ StepListB819:
 ; four at $B83A that OBJ_WORK_D picks and, while it is under 5, counts it up, with sound $2C the first time.
 ; HOW: StopOnLanding with its flags kept by PHP and PLP across the wall test.
 ; WAITS: no.
-; Entry: X object, Y and C as the frame step left them. Exit: as the last instruction left them.
+; Entry: X the object; Y and C as the frame list's step left them (StopOnLanding's column and carry). Exit: X kept; no
+; caller reads more (it ends an object's handler).
 LandWithSpeedsB7CFSpeeds = $B83A ; five rows: VX low, high, VY low, high
 LandWithSpeedsB7CF:
     lda #$06
@@ -367,7 +371,8 @@ LandWithSpeedsB7CF_at2:
 ; WHAT IT DOES: Steps the list at $B86C; counts OBJ_PIECE_PLACE down and clears the object at zero, else goes on at $B7CF.
 ; HOW: No hit box meanwhile.
 ; WAITS: no.
-; Entry: X object. Exit: as the last instruction, call or jump left them.
+; Entry: X the object, Y as the dispatch left it (the frame list's step keeps it when it holds, and it reaches the
+; calls after). Exit: X kept; no caller reads more (it ends an object's handler).
 StepThenCountOutOrLand051B:
     stz a:OBJ_HITBOX_ON,x
     lda #$6C
@@ -386,7 +391,7 @@ StepThenCountOutOrLand051B_at0:
 ; WHAT IT DOES: Counts OBJ_WORK_J up, sets the hit box ($B894), checks for a hit ($B8E7) and goes to the state's handler.
 ; HOW: A table of handlers at $B88C.
 ; WAITS: no.
-; Entry: X object. Exit: as the last instruction, call or jump left them.
+; Entry: X the object. Exit: as the handler leaves them.
 CountBoxHitByState051B871States = $B88C ; a handler per state
 CountBoxHitByState051B871:
     inc a:OBJ_WORK_J,x
@@ -406,7 +411,7 @@ CountBoxHitByState051B871:
 ; WHAT IT DOES: The hit box by the frame: none at frame 0, a long one at 5 and a longer one at 6, else the standing one.
 ; HOW: Compares and stores.
 ; WAITS: no.
-; Entry: X object. Exit: as the last instruction, call or jump left them.
+; Entry: X the object. Exit: X kept; CountBoxHitByState051B871 reads no register after it.
 SetHitBoxByFrame051B894:
     lda a:OBJ_FRAME,x
     beq SetHitBoxByFrame051B894_at2
@@ -453,7 +458,7 @@ SetHitBoxByFrame051B894_at2:
 ; WHAT IT DOES: Under state 3, a hit (OBJ_HIT_STATUS bit 7) goes to state 3, substate 0.
 ; HOW: Two tests.
 ; WAITS: no.
-; Entry: X object. Exit: as the last instruction, call or jump left them.
+; Entry: X the object. Exit: X kept; CountBoxHitByState051B871 reads no register after it.
 State3WhenHit051B:
     lda a:OBJ_STATE,x
     cmp #$03
@@ -472,7 +477,7 @@ State3WhenHit051B_at0:
 ; WHAT IT DOES: Loads the record, clears the slot two on and starts a kind $25 object there at this one's place.
 ; HOW: The calls in turn.
 ; WAITS: no.
-; Entry: X object. Exit: as the last instruction, call or jump left them.
+; Entry: X the object. Exit: X kept; no caller reads more (it ends an object's handler).
 LoadThenPartTwoSlotsOn051B:
     jsr VecLoadObjectRecord
     txa
@@ -490,7 +495,7 @@ LoadThenPartTwoSlotsOn051B:
 ; sideways by the speed OBJ_FALL_LO picks, turning every $20 moves.
 ; HOW: StepObjectFrames, ApplyVelocityX, a count in OBJ_SWOOP_SPEED_HI.
 ; WAITS: no.
-; Entry: X object. Exit: as the last instruction, call or jump left them.
+; Entry: X the object. Exit: X kept; no caller reads more (it ends an object's handler).
 SwayThenState2_051BSpeeds = $B961 ; the X speed high byte by direction
 SwayThenState2_051B:
     lda a:OBJ_WORK_J,x
@@ -528,7 +533,7 @@ SwayThenState2_051B_at1:
 ; WHAT IT DOES: Goes to the substate's handler.
 ; HOW: A table of handlers at $B975.
 ; WAITS: no.
-; Entry: X object. Exit: as the last instruction, call or jump left them.
+; Entry: X the object. Exit: as the handler leaves them.
 BySubstate051B963Substates = $B975 ; a handler per substate
 BySubstate051B963:
     lda a:OBJ_SUBSTATE,x
@@ -545,7 +550,7 @@ BySubstate051B963:
 ; WHAT IT DOES: Takes the next substate from the eight at $B99D, counted by OBJ_SWOOP_SPEED_LO; substate 0 means state 1.
 ; HOW: A table read; the animation restarts for another substate.
 ; WAITS: no.
-; Entry: X object. Exit: as the last instruction, call or jump left them.
+; Entry: X the object. Exit: X kept; no caller reads more (it ends an object's handler).
 NextAttackFromList051BOrder = $B99D ; eight substates in turn
 NextAttackFromList051B:
     lda a:OBJ_SWOOP_SPEED_LO,x
@@ -568,7 +573,7 @@ NextAttackFromList051B_at0:
 ; WHAT IT DOES: Half the time, with the player within $70, goes to substate 3; else to the next substate.
 ; HOW: NextRandom bit 0, DistanceXToPlayer.
 ; WAITS: no.
-; Entry: X object. Exit: as the last instruction, call or jump left them.
+; Entry: X the object. Exit: X kept; no caller reads more (it ends an object's handler).
 SubstateThreeIfNear051B:
     jsr VecNextRandom
     and #$01
@@ -589,7 +594,8 @@ SubstateThreeIfNear051B_at0:
 ; in free slots from $51, numbered 0 to 2 in OBJ_START_ARG.
 ; HOW: A walk over slots $51-$56 for empty ones.
 ; WAITS: no.
-; Entry: X object. Exit: as the last instruction, call or jump left them.
+; Entry: X the object, Y as the dispatch left it (the sound's Y when the frame list holds). Exit: X kept; no caller
+; reads more (it ends an object's handler).
 AnimateThenDropThree051B:
     lda #$06
     sta z:zTemp10

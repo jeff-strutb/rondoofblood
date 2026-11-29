@@ -1462,6 +1462,26 @@ def progress(disc, mems, maps, cps):
     for d, n in pieces.items():
         for x in range(d, d + n):
             owner[x] = d
+    # reached code in no routine body whose bytes are, from where its stretch starts, a filed routine's bytes at the
+    # same run address is a copy of that routine, as a body is (the stages' $8018, $8087, BossGaugeFlash ...)
+    stretch = []
+    for x in srt:
+        if x in canon or owner.get(x) is not None:
+            continue
+        if stretch and stretch[-1][1] == x:
+            stretch[-1][1] = x + 1
+        else:
+            stretch.append([x, x + 1])
+    for a, b in stretch:
+        r = runs_of.get(a)
+        t = None if r is None else at_run.get((r, buf[a:a + 8]))
+        if t is None or t == a or buf[a:b] != buf[t:t + (b - a)]:
+            continue
+        for j in range(b - a):
+            canon.setdefault(a + j, t + j)
+    for done in (done1, done2):
+        for x in [x for x in done if x in canon]:
+            done.add(root(x))
     pname = {p["disc"]: p["name"] for p in filed_}
     boxes = collections.Counter()
     loose = []                              # reached code in no routine body and no filed routine: stretches

@@ -1106,7 +1106,7 @@ void AimOrBackToState1_0BFE(uint8_t slot)
     JSR(0xC813, angle = AngleFromNinthToPlayer0BFD(slot, &slot));
     if (angle.a >= 0x50 && angle.a < 0xB0) {
         cpu.x = slot;
-        JSR(0xC81E, SetNineAfterToState2_0BFE());         /* takes the object in X */
+        JSR(0xC81E, SetNineAfterToState2_0BFE(slot));
         WR8(OBJ->work_i[slot], 0x60);
         INC8(OBJ->substate[slot]);
         return;
@@ -1162,7 +1162,7 @@ uint8_t AimNineLinksAtPlayer0BFE(uint8_t slot, uint8_t *exit_x)
 
     JSR(0xC87A, angle = AngleFromNinthToPlayer0BFD(slot, &slot));
     cpu.a = angle.a;
-    JSR(0xC87D, ClampA50ToB0_0BFE());                     /* the angle in and out in A */
+    JSR(0xC87D, cpu.a = ClampA50ToB0_0BFE(cpu.a));      /* the angle in and out in A */
     aim = (uint8_t)(cpu.a & 0xF8);
     WR8(OBJ->work_h[slot], aim);
     WR8(ZP->temp00, aim);
@@ -1199,7 +1199,7 @@ void CollapseAndClear0BFE(uint8_t slot)
 {
     if (RD8(OBJ->substate[slot]) == 0) {
         cpu.x = slot;
-        JSR(0xC8F4, SetNineAfterToState3_0BFE());         /* takes the object in X */
+        JSR(0xC8F4, SetNineAfterToState3_0BFE(slot));
         WR8(OBJ->frame[slot], 0x78);
         WR8(OBJ->work_o[slot], 0x60);
         WR8(OBJ->hitbox_on[slot], 0);

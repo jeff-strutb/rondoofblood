@@ -35,7 +35,8 @@ RCnt    = RW + $4C              ; 16
 RNewH   = RW + $4E              ; 16
 RNewV   = RW + $50              ; 16
 RTDone  = RW + $52              ; 16: lines the TM table covers so far
-RSPtr   = RW + $54              ; the scroll table's next byte
+RLen    = RW + $02              ; 16: the scroll table's bytes, its end included (the S-CPU copies them)
+RSPtr   = RW + $5E              ; 16: the scroll table's next byte
 RTPtr   = RW + $55              ; the TM table's next byte
 RTmCur  = RW + $56              ; TM of the band being drawn
 RTmNew  = RW + $57
@@ -43,7 +44,10 @@ RBits   = RW + $58              ; VRaster's bits
 RIdx    = RW + $59              ; the effect doubled
 RTmp    = RW + $5A              ; 16
 RCol    = RW + $5C              ; 16
-RT      = .loword(RasterTable)  ; 256
+.ifndef RasterTableBig
+RasterTableBig = $422000        ; 1,024 (native.inc, the stage 0 agent's: effect 26's 112 bands need 561 bytes)
+.endif
+RT_SIZE = 1024
 RTm     = .loword(RasterTm)     ; 128
 
 COLOUR_FLAT_LO = $00            ; the PC Engine's $007 (blue 7) as the SNES's: blue 31
@@ -217,6 +221,7 @@ TmOfCr:
 .a8
 .i8
 ScrollEv:
+    phx
     phy
     lda a:ScrollBgxLo,x
     sta a:RNewH
@@ -242,6 +247,7 @@ ScrollEv:
     sep #$20
     .a8
     ply
+    plx
     rts
 
 ; The scroll table's entries for lines RSDone + 1 to A (16-bit) with the band being drawn. A16; Y used.
@@ -264,27 +270,31 @@ ScrollCloseTo:
     sta a:RSDone
     sep #$20
     .a8
-    ldy a:RSPtr
-    cpy #256-6
+    rep #$10
+    .i16
+    ldx a:RSPtr
+    cpx #RT_SIZE-6
     bcc :+
-    jsl NativeTrap              ; more bands than the table holds (effect 26's 112): PLAN.md 5.4
+    jsl NativeTrap              ; more bands than the table holds
     .word $FFD1
 :   lda a:RCnt
-    sta a:RT,y
-    iny
+    sta f:RasterTableBig,x
+    inx
     lda a:RCurH
-    sta a:RT,y
-    iny
+    sta f:RasterTableBig,x
+    inx
     lda a:RCurH+1
-    sta a:RT,y
-    iny
+    sta f:RasterTableBig,x
+    inx
     lda a:RCurV
-    sta a:RT,y
-    iny
+    sta f:RasterTableBig,x
+    inx
     lda a:RCurV+1
-    sta a:RT,y
-    iny
-    sty a:RSPtr
+    sta f:RasterTableBig,x
+    inx
+    stx a:RSPtr
+    sep #$10
+    .i8
     rep #$20
     .a16
     bra @loop
@@ -366,6 +376,7 @@ NativeRasterFrame:
     sep #$20
     .a8
     stz a:RSPtr
+    stz a:RSPtr+1
     stz a:RTPtr
     lda #$01
     sta a:RBits
@@ -423,9 +434,15 @@ NativeRasterFrame:
     jsr ScrollCloseTo
     sep #$20
     .a8
-    ldy a:RSPtr
+    rep #$10
+    .i16
+    ldx a:RSPtr
     lda #$00
-    sta a:RT,y
+    sta f:RasterTableBig,x
+    inx
+    stx a:RLen
+    sep #$10
+    .i8
     lda a:RBits
     and #$02
     beq :+
@@ -1287,7 +1304,9 @@ Effect31:
 
 ; The flatten (raster.c flatten_colours): colours $101-$10F (sprite palette 0's 1-15) kept in SavedColours as the
 ; VCE reads them back (colour $101 at index 15 down to $10F at index 1; the high byte's top seven bits read 1),
-; all fifteen made $007 from the next line, the control with the frame's flicker mask, compare $121 (line 225).
+; all fifteen made $007, the control with the frame's flicker mask, compare $121 (line 225). Measured on Beetle (stage 9,
+; effect 23): the writes land during line L + 1, which shows the low colours flat and the high not yet; line L + 2 is the
+; first wholly flat line and the first with the flicker's control, so both are taken from L + 2.
 .a8
 .i8
 Flatten:
@@ -1337,9 +1356,10 @@ Flatten:
     cmp #$FFFF
     bne :+
     lda a:RLine
-    cmp #224
+    cmp #223
     bcs :+
     inc a
+    inc a                       ; the first line wholly flat: L + 2 (measured, PLAN.md 5.4)
     sta a:RFlat
     sep #$20
     .a8
@@ -1353,7 +1373,9 @@ Flatten:
     tax
     lda z:zVdcCrLo
     and a:FlickerMasks,x
+    inc a:RLine                 ; written after the fifteen colours: it shows from L + 2 (measured)
     jsr CrEv
+    dec a:RLine
     inc a:RasterStep
     lda #$21
     sta a:RNext
@@ -1370,15 +1392,15 @@ Restore:
 
 ; ------------------------------------------------------------------------------------------- the S-CPU
 
-; In the S-CPU's vertical blank, from work RAM. The tables in WRAM bank $7E: the scroll at $2000 (256), TM at $2100
-; (128), the three palette channels' at $2200, $2240, $2280. HDMA channels: 5 BG1HOFS/BG1VOFS (mode 3), 6 TM
+; In the S-CPU's vertical blank, from work RAM. The tables in WRAM bank $7E: the scroll at $2000 (1,024), TM at $2400
+; (128), the three palette channels' at $2500, $2540, $2580. HDMA channels: 5 BG1HOFS/BG1VOFS (mode 3), 6 TM
 ; (mode 0), 2-4 CGRAM (mode 3 to $2121: the address twice, a colour), one colour a line each.
 
 .segment "SCPU"
 
 HScroll = $7E2000
-HTm     = $7E2100
-HPal    = $7E2200
+HTm     = $7E2400
+HPal    = $7E2500
 
 ; RasterVblank (scpu.s, the FrameReady block, after the buffers moved): the finished frame's tables latched. The last
 ; flatten's colours first put back from CgBuf (what CGRAM holds as the frame's colours: just moved, or unchanged).
@@ -1403,11 +1425,17 @@ RasterVblank:
     stz $2183
     ldx #$8000                  ; A to B, one register: $2180
     stx $4300
-    ldx #.loword(RasterTable)
+    ldx #.loword(RasterTableBig)
     stx $4302
-    lda #^RasterTable
+    lda #^RasterTableBig
     sta $4304
-    ldx #256
+    rep #$20
+    .a16
+    lda f:RasterPal+2           ; its length (NativeRasterFrame)
+    and #$07FF
+    tax
+    sep #$20
+    .a8
     stx $4305
     lda #$01
     sta $420B
@@ -1572,7 +1600,7 @@ BuildPal:
     asl a
     ora #$80
     sta RBase                   ; CGRAM word address of the slot's colour 0
-    ldx #$0000                  ; the table's byte (WRAM $7E:2200 + $40 j)
+    ldx #$0000                  ; the table's byte (WRAM $7E:2500 + $40 j)
     lda #$00
     sta RJ
 @chan:

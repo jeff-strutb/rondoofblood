@@ -838,6 +838,7 @@ void abi_MariaHurtLandOnMarkedFeet(void)
  * calls his landing's sound, hers calls its own address: her Y speed's high byte 2, then a JSR to itself, without end.
  * HOW: LDA #2, STA OBJ_VY_HI, JSR $B5F7: each round makes the same store and pushes another return address ($B5FF);
  * the stack wraps in its page. The BRA after it is never reached.
+ * The original JSRs to itself without end, filling the stack; the C loops in its place.
  * WAITS: never ends.
  * Entry: nothing. Exit: none: the JSR to itself never returns (an original-game loop; each pass pushes another
  * return).

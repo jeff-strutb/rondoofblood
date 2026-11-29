@@ -562,7 +562,9 @@ void FaceOrCharge101B(uint8_t slot)
     lda(RD8(OBJ->substate[slot]));
     if (cpu.a == 0) {
         ldy(0x12);
-        sub_(ListByRowThenBox101C, slot, 0xB518);
+        jsr_push(0xB518);
+        (void)ListByRowThenBox101C(slot, cpu.y);
+        jsr_pop();
         near_x(slot, 0xB51B);
         cmp(cpu.a, 0x40);
         if (cpu.a < 0x40) {
@@ -585,7 +587,9 @@ void FaceOrCharge101B(uint8_t slot)
         }
     }
     ldy(0x04);
-    sub_(ListByRowThenBox101C, slot, 0xB543);
+    jsr_push(0xB543);
+    (void)ListByRowThenBox101C(slot, cpu.y);
+    jsr_pop();
     if ((cpu.p & P_Z) != 0) {
         RestartIntoStateTwo101B(slot);
         return;
@@ -714,7 +718,9 @@ void abi_MoveThenPounceOrChoose101B(void)
 void LandThenChoose101B(uint8_t slot)
 {
     ldy(0x02);
-    sub_(ListByRowThenBox101C, slot, 0xB69B);
+    jsr_push(0xB69B);
+    (void)ListByRowThenBox101C(slot, cpu.y);
+    jsr_pop();
     if ((cpu.p & P_Z) != 0) {
         WR8(OBJ->substate[slot], 0);
         WR8(OBJ->work_e[slot], 0);

@@ -51,11 +51,12 @@ static void jump_through(uint16_t table, uint8_t index, uint8_t slot)
 /* ListByRowThenBox101C with its row in Y, as it takes it; true (Z set) when the list ended. */
 static bool list_ended_by_row(uint8_t slot, uint8_t row, uint16_t ret)
 {
-    cpu.y = row;
+    FrameStep step;
+
     jsr_push(ret);
-    ListByRowThenBox101C(slot);
+    step = ListByRowThenBox101C(slot, row);
     jsr_pop();
-    return (cpu.p & P_Z) != 0;
+    return step == FRAME_LIST_ENDED;
 }
 
 /* Points zTemp10-11 at the frame list and steps it. */

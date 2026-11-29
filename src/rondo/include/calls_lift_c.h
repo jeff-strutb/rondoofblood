@@ -42,6 +42,14 @@ static inline bool side_bit1_shim(uint8_t *slot, uint16_t ret)
     return (cpu.p & P_C) != 0;
 }
 
+/* The contact test where Y is neither passed on nor read after. */
+static inline bool contact_x_shim(uint8_t slot, uint16_t ret)
+{
+    cpu.x = slot;
+    call_routine(ret, CONTACT_WITH_PLAYER);
+    return (cpu.p & P_C) != 0;
+}
+
 static inline void sound(uint8_t command, uint8_t slot, uint8_t y, uint16_t ret)
 {
     jsr_push(ret);

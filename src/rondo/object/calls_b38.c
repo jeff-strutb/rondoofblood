@@ -261,7 +261,7 @@ void FallToPushLine0EBB(uint8_t slot)
         abi_nz(INC8(OBJ->state[slot]));
     }
     jsr_push(0xB3E3);
-    PushOnWhenHit0EBC();
+    push_hit_exit_shim(PushOnWhenHit0EBC(cpu.x));
     jsr_pop();
 }
 
@@ -446,7 +446,9 @@ void abi_MoveFallLand0F6D(void)
 void LandThenRestart101B(uint8_t slot)
 {
     ldy(0x0C);
-    sub_(ListByRowThenBox101C, slot, 0xB7D1);
+    jsr_push(0xB7D1);
+    (void)ListByRowThenBox101C(slot, cpu.y);
+    jsr_pop();
     lda(0x04);
     jsr_push(0xB7D6);
     mover_exit_shim(StopOnLanding(cpu.a, slot, cpu.y, (cpu.p & P_C) != 0), 0x01);
@@ -473,7 +475,9 @@ void abi_LandThenRestart101B(void)
 void PlayRow14ThenRestart101B(uint8_t slot)
 {
     ldy(0x0E);
-    sub_(ListByRowThenBox101C, slot, 0xB5CB);
+    jsr_push(0xB5CB);
+    (void)ListByRowThenBox101C(slot, cpu.y);
+    jsr_pop();
     if ((cpu.p & P_Z) == 0) {
         return;
     }
@@ -527,7 +531,9 @@ void LandInTwoSteps101B(uint8_t slot)
         return;
     }
     ldy(0x0A);
-    sub_(ListByRowThenBox101C, slot, 0xB5B5);
+    jsr_push(0xB5B5);
+    (void)ListByRowThenBox101C(slot, cpu.y);
+    jsr_pop();
     StopOnLandingThenStep101B(slot);
 }
 

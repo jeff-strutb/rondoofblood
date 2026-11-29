@@ -1061,7 +1061,9 @@ void RunBell0EBB(uint8_t slot)
     }
     sub_(ThrowBarrels0EBC, slot, 0xB40B);
     step_list(slot, 0xB42C, true, 0xB416);
-    void_(PushOnWhenHit0EBC, 0xB419);
+    jsr_push(0xB419);
+    push_hit_exit_shim(PushOnWhenHit0EBC(slot));
+    jsr_pop();
     rol_column_(slot, COL(OBJ->work_d));
     sub_(RideBell0EBB, slot, 0xB41F);
     sub_(LoopFlagBit00EBC_18C, slot, 0xB422);
@@ -1355,7 +1357,9 @@ void SwingingBell0EBC(uint8_t slot)
         abi_SpawnScattered0EBB();
         jsr_pop();
     }
-    void_(PushOffWhenHit0EBC, 0xBC89);
+    jsr_push(0xBC89);
+    push_hit_exit_shim(PushOffWhenHit0EBC(slot));
+    jsr_pop();
     rol_column_(slot, COL(OBJ->work_o));
     ldy(0x11);
     lda(RD8(OBJ->work_i[cpu.y]));
@@ -1483,7 +1487,9 @@ void BellDownTo0EBC(uint8_t slot)
     jsr_push(0xBD55);
     abi_SpawnScattered0EBB();
     jsr_pop();
-    void_(PushOffWhenHit0EBC, 0xBD58);
+    jsr_push(0xBD58);
+    push_hit_exit_shim(PushOffWhenHit0EBC(slot));
+    jsr_pop();
     rol_column_(slot, COL(OBJ->work_o));
     lda(RD8(OBJ->work_d[slot]));
     cmp(cpu.a, 0xFC);
@@ -1531,7 +1537,9 @@ void RideRaft0EBC(uint8_t slot)
         put_(COL(OBJ->vx_hi), slot, 0x01);
         return;
     }
-    void_(PushOnWhenHit0EBC, 0xB886);
+    jsr_push(0xB886);
+    push_hit_exit_shim(PushOnWhenHit0EBC(slot));
+    jsr_pop();
     rol_column_(slot, COL(OBJ->work_d));
     lda(RD8(ZP->sub_step));
     cmp(cpu.a, 0x02);
@@ -1598,7 +1606,9 @@ void SwingRaft0EBC(uint8_t slot)
         }
         return;
     }
-    void_(PushOnWhenHit0EBC, 0xB9D6);
+    jsr_push(0xB9D6);
+    push_hit_exit_shim(PushOnWhenHit0EBC(slot));
+    jsr_pop();
     rol_column_(slot, COL(OBJ->work_d));
     sub_(SwingingPlatform0EBC, slot, 0xB9DC);
     lda(RD8(OBJ->work_d[slot]));

@@ -4,7 +4,7 @@
 ; WHAT IT DOES: Walks; within 88 dots along X state 5, else the count towards state 6.
 ; HOW: The calls in turn.
 ; WAITS: no.
-; Entry: X object. Exit: as the last call, compare or load left them.
+; Entry: X object. Exit: no caller reads a register after it.
 NearStateElseCount0E0B:
     jsr WalkByStateTurning0E0B
     lda a:OBJ_FACING_LEFT,x
@@ -24,7 +24,7 @@ NearStateElseCount0E0B_at0:
 ; WHAT IT DOES: Walks; at 120 or more dots along X state 4, else the count towards state 6.
 ; HOW: The calls in turn.
 ; WAITS: no.
-; Entry: X object. Exit: as the last call, compare or load left them.
+; Entry: X object. Exit: no caller reads a register after it.
 FarStateElseCount0E0B:
     jsr WalkByStateTurning0E0B
     lda a:OBJ_FACING_LEFT,x
@@ -45,7 +45,7 @@ FarStateElseCount0E0B_at0:
 ; WHAT IT DOES: Spawns with its sound; cleared unless slot $10 is kind $23.
 ; HOW: The calls in turn.
 ; WAITS: no.
-; Entry: X object. Exit: as the last call, compare or load left them.
+; Entry: X object. Exit: no caller reads a register after it.
 SpawnThenClearUnless23_0E0C:
     jsr SpawnWithSoundAtRandom0E0C
     lda a:OBJ_KIND+16
@@ -61,7 +61,7 @@ SpawnThenClearUnless23_0E0C_at0:
 ; WHAT IT DOES: The player's push from the object's X speed, then bit 0 of its loop flags.
 ; HOW: The calls in turn.
 ; WAITS: no.
-; Entry: X object. Exit: as the last call, compare or load left them.
+; Entry: X object. Exit: no caller reads a register after it.
 PushBySpeed0EBB:
     lda a:OBJ_VX_LO,x
     sta z:zPushXLo
@@ -75,7 +75,7 @@ PushBySpeed0EBB:
 ; WHAT IT DOES: Unless bit 0 of zPlayerPush: the test at $AA35 with $20 by $16; carry set when it hits (bits 1 and 2 cleared and bit 4 set), else the push zeroed.
 ; HOW: The calls in turn.
 ; WAITS: no.
-; Entry: Exit: as the last call, compare or load left them.
+; Entry: X object. Exit: C when the push applies.
 PushOnWhenHit0EBC:
     tst #$01,z:zPlayerPush
     bne PushOnWhenHit0EBC_at0
@@ -103,7 +103,7 @@ PushOnWhenHit0EBC_at0:
 ; WHAT IT DOES: Unless bit 0 of zPlayerPush: the test at $AA35 with $20 by $16; carry set when it hits (bits 1 and 2 cleared), else the push zeroed.
 ; HOW: The calls in turn.
 ; WAITS: no.
-; Entry: Exit: as the last call, compare or load left them.
+; Entry: X object. Exit: C when the push applies.
 PushOffWhenHit0EBC:
     tst #$01,z:zPlayerPush
     bne PushOffWhenHit0EBC_at0
@@ -130,7 +130,7 @@ PushOffWhenHit0EBC_at0:
 ; WHAT IT DOES: Faces the player and animates; at the list's end becomes kind $9C.
 ; HOW: The calls in turn.
 ; WAITS: no.
-; Entry: X object. Exit: as the last call, compare or load left them.
+; Entry: X object. Exit: no caller reads a register after it.
 AnimateThenBecome9C_0EBF:
     ldy #$08
     jsr FaceAndAnimate0EBF
@@ -147,7 +147,7 @@ AnimateThenBecome9C_0EBF_at0:
 ; WHAT IT DOES: A jump on to the code at $D6BA.
 ; HOW: The calls in turn.
 ; WAITS: no.
-; Entry: Exit: as the last call, compare or load left them.
+; Entry: nothing. Exit: as the code jumped to.
 OnToD6BA0ECBTarget = $D6BA ; a routine of this overlay
 OnToD6BA0ECB:
     jmp OnToD6BA0ECBTarget
@@ -158,7 +158,7 @@ OnToD6BA0ECB:
 ; WHAT IT DOES: Plays the frame list at row Y of the table after it and sets the hit box by frame, keeping the list's flags.
 ; HOW: The calls in turn.
 ; WAITS: no.
-; Entry: X object. Exit: as the last call, compare or load left them.
+; Entry: X object, Y the row. Exit: Z and C from the animation step (kept over the box).
 ListByRowThenBox101CLists = $B88F ; frame lists
 ListByRowThenBox101C:
     lda a:ListByRowThenBox101CLists,y
@@ -177,7 +177,7 @@ ListByRowThenBox101C:
 ; WHAT IT DOES: Plays the list at $BCE1: at its end frame $74 and state 1; on a step with carry, SpawnAtStep101C with 3 and 1.
 ; HOW: The calls in turn.
 ; WAITS: no.
-; Entry: X object. Exit: as the last call, compare or load left them.
+; Entry: X object. Exit: no caller reads a register after it.
 ListSpawnOrFrame101C:
     lda #$E1
     sta z:zTemp10
@@ -200,7 +200,7 @@ ListSpawnOrFrame101C_at0:
 ; WHAT IT DOES: Loads; bit 7 of the start argument moves into OBJ_WORK_L; slot $1A faces left.
 ; HOW: The calls in turn.
 ; WAITS: no.
-; Entry: X object. Exit: as the last call, compare or load left them.
+; Entry: X object. Exit: no caller reads a register after it.
 LoadThenTakeBit7_101C:
     jsr LoadThenSet101C_307
     asl a:OBJ_START_ARG,x
@@ -219,7 +219,7 @@ LoadThenTakeBit7_101C_at0:
 ; WHAT IT DOES: Substate on; with start argument $18 only once event $2A is recorded.
 ; HOW: The calls in turn.
 ; WAITS: no.
-; Entry: X object. Exit: as the last call, compare or load left them.
+; Entry: X object. Exit: no caller reads a register after it.
 SubstateUnlessEvent101C:
     ldy a:OBJ_START_ARG,x
     cpy #$18
@@ -240,7 +240,7 @@ SubstateUnlessEvent101C_at1:
 ; WHAT IT DOES: Once loaded, starts list channel 4 with a list by the scroll's low bits, every frame.
 ; HOW: The calls in turn.
 ; WAITS: no.
-; Entry: X object. Exit: as the last call, compare or load left them.
+; Entry: X object. Exit: no caller reads a register after it.
 ScriptByScroll117B:
     lda a:OBJ_STATE,x
     bne ScriptByScroll117B_at0
@@ -261,7 +261,7 @@ ScriptByScroll117B_at0:
 ; WHAT IT DOES: State 4 from 120 dots; list 1 and the state choice, then goes on into the end of GuardThenRush117E.
 ; HOW: The calls in turn.
 ; WAITS: no.
-; Entry: X object. Exit: as the last call, compare or load left them.
+; Entry: X object. Exit: no caller reads a register after it.
 ListCheckThenRush117E:
     jsr VecDistanceXToPlayer
     cmp #$78
@@ -283,7 +283,7 @@ ListCheckThenRush117E_at0:
 ; WHAT IT DOES: One more of the stock (decimal, held at 99), and sound $52.
 ; HOW: The calls in turn.
 ; WAITS: no.
-; Entry: Exit: as the last call, compare or load left them.
+; Entry: X and Y as the caller holds them (the sound command keeps them). Exit: no caller reads a register after it.
 StockUpWithSound12CF:
     sed
     lda z:zStock
@@ -304,7 +304,7 @@ StockUpWithSound12CF_at0:
 ; WHAT IT DOES: Steers and spawns while the list at $BDE4 plays; at its end state 2.
 ; HOW: The calls in turn.
 ; WAITS: no.
-; Entry: X object. Exit: as the last call, compare or load left them.
+; Entry: X object. Exit: no caller reads a register after it.
 BobSpawnWhileList12DC:
     jsr SteerAndBob12DC
     jsr SpawnThreeAtStep12DC
@@ -325,7 +325,7 @@ BobSpawnWhileList12DC:
 ; WHAT IT DOES: Steers and falls; on the floor state 2.
 ; HOW: The calls in turn.
 ; WAITS: no.
-; Entry: X object. Exit: as the last call, compare or load left them.
+; Entry: X object. Exit: no caller reads a register after it.
 BobFallThenState2_12DC:
     jsr SteerAndBob12DC
     jsr FallToFloorA4_12DC
@@ -342,7 +342,7 @@ BobFallThenState2_12DC_at0:
 ; WHAT IT DOES: A dissolve step; after OBJ_WORK_L of them the object is cleared.
 ; HOW: The calls in turn.
 ; WAITS: no.
-; Entry: X object. Exit: as the last call, compare or load left them.
+; Entry: X object. Exit: no caller reads a register after it.
 DissolveThenClear12DC:
     jsr DissolveStepWorkO12DC
     dec a:OBJ_WORK_L,x
@@ -357,7 +357,7 @@ DissolveThenClear12DC_at0:
 ; WHAT IT DOES: The VRAM write address, then the end of VramReadByArg161E.
 ; HOW: The calls in turn.
 ; WAITS: no.
-; Entry: X object. Exit: as the last call, compare or load left them.
+; Entry: X object. Exit: no caller reads a register after it.
 VramWriteByArg161E:
     jsr VecSelectVramWriteAddress
     bra VramReadByArg161E+3
@@ -368,7 +368,7 @@ VramWriteByArg161E:
 ; WHAT IT DOES: Sets the VDC read address (low byte by the start argument and zTemp08, high byte 4) and selects the data port.
 ; HOW: The calls in turn.
 ; WAITS: no.
-; Entry: X object. Exit: as the last call, compare or load left them.
+; Entry: X object. Exit: no caller reads a register after it.
 VramReadByArg161E:
     jsr VecSelectVramReadAddress
     lda #$05
@@ -388,7 +388,7 @@ VramReadByArg161E:
 ; WHAT IT DOES: Once loaded, starts list channel 4 with a list by the scroll's low bits, every frame.
 ; HOW: The calls in turn.
 ; WAITS: no.
-; Entry: X object. Exit: as the last call, compare or load left them.
+; Entry: X object. Exit: no caller reads a register after it.
 ScriptByScroll161F:
     lda a:OBJ_STATE,x
     bne ScriptByScroll161F_at0
@@ -413,7 +413,7 @@ ScriptByScroll161F_at0:
 ; WHAT IT DOES: Plays the list at $B901, then goes on into the end of ListRiseFasterThenClear16CC.
 ; HOW: The calls in turn.
 ; WAITS: no.
-; Entry: X object. Exit: as the last call, compare or load left them.
+; Entry: X object. Exit: no caller reads a register after it.
 ListThenRiseFaster16CC:
     lda #$01
     sta z:zTemp10
@@ -428,7 +428,7 @@ ListThenRiseFaster16CC:
 ; WHAT IT DOES: Loads the record and zeroes the 112 bytes at $3F90.
 ; HOW: The calls in turn.
 ; WAITS: no.
-; Entry: X object. Exit: as the last call, compare or load left them.
+; Entry: X object. Exit: no caller reads a register after it.
 LoadThenClearBuffer18DDBuffer = $3F90 ; 112 bytes zeroed
 LoadThenClearBuffer18DD:
     jsr VecLoadObjectRecord

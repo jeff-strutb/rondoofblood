@@ -3,7 +3,7 @@
 ; WHAT IT DOES: A spark thrown at random, rising until its list ends.
 ; HOW: The calls in turn.
 ; WAITS: no.
-; Entry: X object. Exit: as the last call, compare or load left them.
+; Entry: X object. Exit: no caller reads a register after it.
 SparkPop0CAD:
     lda a:OBJ_STATE,x
     bne SparkPop0CAD_at0
@@ -39,7 +39,7 @@ SparkPop0CAD_at1:
 ; WHAT IT DOES: Walks the state's list at OBJ_WORK_E's speed; on turning at a wall takes the next state from a table.
 ; HOW: The calls in turn.
 ; WAITS: no.
-; Entry: X object. Exit: as the last call, compare or load left them.
+; Entry: X object. Exit: no caller reads a register after it.
 WalkByStateTurning0E0BLists = $B2DA ; frame lists by state from 4
 WalkByStateTurning0E0BTurns = $B2FC ; state after a turn
 WalkByStateTurning0E0BSpeeds = $B2FE ; vx by OBJ_WORK_E
@@ -78,7 +78,7 @@ WalkByStateTurning0E0B_at0:
 ; WHAT IT DOES: At frame $17 lunges (sounds $CD, $1F); at the list's end state 5.
 ; HOW: The calls in turn.
 ; WAITS: no.
-; Entry: X object. Exit: as the last call, compare or load left them.
+; Entry: X object. Exit: no caller reads a register after it.
 LungeFromList0E0BSpeeds = $B470 ; vx by facing
 LungeFromList0E0B:
     lda #$63
@@ -111,7 +111,7 @@ LungeFromList0E0B_at1:
 ; WHAT IT DOES: At step 2 shakes (raster stage 3) and starts six kind $2E objects; at the list's end substate 1.
 ; HOW: The calls in turn.
 ; WAITS: no.
-; Entry: X object. Exit: as the last call, compare or load left them.
+; Entry: X object. Exit: no caller reads a register after it.
 BurstRow10CC:
     lda #$D6
     sta z:zTemp10
@@ -150,7 +150,7 @@ BurstRow10CC_at1:
 ; WHAT IT DOES: Runs the list OBJ_WORK_I picks, stomping (sound $1F) at two frames; at its end state 7 with a random wait.
 ; HOW: The calls in turn.
 ; WAITS: no.
-; Entry: X object. Exit: as the last call, compare or load left them.
+; Entry: X object. Exit: no caller reads a register after it.
 ListByWorkIStomp117EWaits = $CC9B ; four waits
 ListByWorkIStomp117ELists = $CC9F ; frame lists by OBJ_WORK_I
 ListByWorkIStomp117E:
@@ -190,7 +190,7 @@ ListByWorkIStomp117E_at1:
 ; WHAT IT DOES: Flickers in, showing more often as OBJ_WORK_E runs down; then hit-tested.
 ; HOW: The calls in turn.
 ; WAITS: no.
-; Entry: X object. Exit: as the last call, compare or load left them.
+; Entry: X object. Exit: no caller reads a register after it.
 FlickerIn12DBMasks = $B49B ; flicker mask by sixteenth
 FlickerIn12DB:
     lda #$A3
@@ -229,7 +229,7 @@ FlickerIn12DB_at2:
 ; WHAT IT DOES: Steers and runs the list, spitting kind $2F at frame $25; at its end state 2.
 ; HOW: The calls in turn.
 ; WAITS: no.
-; Entry: X object. Exit: as the last call, compare or load left them.
+; Entry: X object. Exit: no caller reads a register after it.
 SpitWhileList12DC:
     jsr SteerAndBob12DC
     jsr SpawnWhileEarly12DC

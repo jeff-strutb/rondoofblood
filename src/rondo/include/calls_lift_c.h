@@ -235,6 +235,42 @@ static inline bool move_carry_shim(AxisMove moved)
     return (cpu.p & P_C) != 0;
 }
 
+/* JSR HomeAroundSlot16_13FC+$51, its tail from the compare of the angles: heading is within 4 of zTemp02 - speed up
+ * to WorkByteA; else slow down by StreamStepLo. */
+static inline void home_tail(uint8_t heading, uint8_t slot)
+{
+    uint8_t aim, speed, top;
+    Sum low, high;
+
+    aim = RD8(ZP->temp02);
+    if ((uint8_t)(heading - aim + 0x04) < 0x08) {
+        speed = RD8(OBJ->work_e[slot]);
+        top = rd8(WorkByteA);
+        if (speed >= top) {
+            top = rd8(WorkByteA);
+            WR8(OBJ->work_e[slot], top);
+            WR8(OBJ->work_f[slot], 0);
+            return;
+        }
+        speed = RD8(OBJ->work_f[slot]);
+        low = add_bytes(speed, rd8(WorkByteB), false);
+        WR8(OBJ->work_f[slot], low.value);
+        speed = RD8(OBJ->work_e[slot]);
+        high = add_bytes(speed, 0x00, low.carry);
+        WR8(OBJ->work_e[slot], high.value);
+        return;
+    }
+    if (RD8(OBJ->work_e[slot]) == 0) {
+        return;
+    }
+    speed = RD8(OBJ->work_f[slot]);
+    low = sub_bytes(speed, rd8(StreamStepLo), true);
+    WR8(OBJ->work_f[slot], low.value);
+    speed = RD8(OBJ->work_e[slot]);
+    high = sub_bytes(speed, 0x00, low.carry);
+    WR8(OBJ->work_e[slot], high.value);
+}
+
 /* The piece thrown on a matched count: a free slot by find, the kind at this place, a sound when ret_sound is given,
  * the speeds of the entry, and a first move. X indexes the speeds and then the piece, the object's slot kept in
  * zRichterObject. */

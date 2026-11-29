@@ -27,7 +27,7 @@ void StepThenBank8_13EE(void);
 void abi_StepThenBank8_13EE(void);
 void LoadLevelStream13EE(void);
 void abi_LoadLevelStream13EE(void);
-void HomeBesidePlayer13FC(uint8_t slot);
+void HomeBesidePlayer13FC(uint8_t slot, uint8_t y);
 void abi_HomeBesidePlayer13FC(void);
 void LoadScatterByArg18DC(uint8_t slot);
 void abi_LoadScatterByArg18DC(void);

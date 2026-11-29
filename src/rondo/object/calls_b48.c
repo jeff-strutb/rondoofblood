@@ -12,143 +12,7 @@
 #include "calls_b.h"
 #include "calls_b3.h"
 #include "calls_b48.h"
-
-static void lda(uint8_t value) { cpu.a = value; abi_nz(value); }
-
-static void cmp(uint8_t reg, uint8_t value)
-{
-    abi_flag(P_C, reg >= value);
-    abi_nz((uint8_t)(reg - value));
-}
-
-/* JSR LoadObjectRecord's vector. */
-static void load_record(uint8_t slot, uint16_t ret)
-{
-    uint8_t nz, last;
-    bool carry;
-
-    jsr_push(ret);
-    last = LoadObjectRecord(slot, &nz, &carry);
-    load_record_exit_shim(last, nz, carry);
-    jsr_pop();
-}
-
-/* LDA #command and JSR SoundCommand's vector. */
-static void sound(uint8_t command, uint16_t ret)
-{
-    CommandCall call;
-
-    lda(command);
-    jsr_push(ret);
-    call = SoundCommand(command, cpu.x, cpu.y);
-    sound_command_exit_shim(command, call);
-    jsr_pop();
-}
-
-/* The frame list's address into zTemp11 then zTemp10 (or the other way round), and JSR StepObjectFrames. */
-static void step_list(uint8_t slot, uint16_t list, bool low_first, uint16_t ret)
-{
-    uint8_t y = cpu.y;
-    FrameStep step;
-
-    if (low_first) {
-        lda((uint8_t)list);
-        WR8(ZP->temp10, cpu.a);
-        lda((uint8_t)(list >> 8));
-        WR8(ZP->temp11, cpu.a);
-    } else {
-        lda((uint8_t)(list >> 8));
-        WR8(ZP->temp11, cpu.a);
-        lda((uint8_t)list);
-        WR8(ZP->temp10, cpu.a);
-    }
-    jsr_push(ret);
-    step = StepObjectFrames(slot, &y);
-    step_frames_exit_shim(step, y);
-    jsr_pop();
-}
-
-static void clear_slot_in_y(uint16_t ret)
-{
-    jsr_push(ret);
-    ClearObjectInY(cpu.y);
-    jsr_pop();
-}
-
-/* LDA #kind and JSR StartObjectAtPlace: the object at X's place, in slot Y. */
-static void start_at_place(uint8_t kind, uint16_t ret)
-{
-    lda(kind);
-    jsr_push(ret);
-    copy_place_exit_shim(StartObjectAtPlace(cpu.a, cpu.x, cpu.y));
-    jsr_pop();
-}
-
-/* JSR FindFreeSlotFrom30's vector: true when a slot was found, in Y. */
-static bool find_from30(uint16_t ret)
-{
-    uint8_t found_a, to;
-    bool found;
-
-    jsr_push(ret);
-    to = FindFreeSlotFrom30(&found_a, &found);
-    find_slot_exit_shim(to, found_a, found);
-    jsr_pop();
-    return found;
-}
-
-static void move(uint8_t slot, uint16_t ret)
-{
-    jsr_push(ret);
-    axis_move_exit_shim(ApplyVelocity(slot));
-    jsr_pop();
-}
-static void add_a(uint8_t value, bool carry_in)
-{
-    Sum sum = add_bytes(cpu.a, value, carry_in);
-
-    lda(sum.value);
-    abi_flag(P_C, sum.carry);
-    abi_flag(P_V, sum.overflow);
-}
-
-static void random_a(uint16_t ret)
-{
-    jsr_push(ret);
-    random_exit_shim(NextRandom());
-    jsr_pop();
-}
-
-static void pull_x(void)
-{
-    cpu.x = pull8();
-    abi_nz(cpu.x);
-}
-
-static void ldy(uint8_t value)
-{
-    cpu.y = value;
-    abi_nz(value);
-}
-
-static void velocity_from_a(uint8_t slot, uint16_t ret)
-{
-    jsr_push(ret);
-    scale_exit_shim(SetVelocityFromAngle(cpu.a, slot));
-    jsr_pop();
-}
-
-/* ROL of A through the carry. */
-static void rol_a(void)
-{
-    bool out = (cpu.a & 0x80) != 0;
-
-    lda((uint8_t)((cpu.a << 1) | ((cpu.p & P_C) != 0 ? 1 : 0)));
-    abi_flag(P_C, out);
-}
-
-#include "ops6280.h"
-#include "ops6280.h"
+#include "calls_lift_c.h"
 #include "calls_b9.h"
 #include "calls_b14.h"
 #include "calls_b16.h"
@@ -156,250 +20,158 @@ static void rol_a(void)
 #include "calls_b38.h"
 #include "calls_b43.h"
 #include "calls_b47.h"
-#include "calls_b43.h"
+#include "common_objects.h"
 
-/* Resident routines of the boss overlay on the registers. */
-void abi_StepListByNumberTableC585(void);
-void abi_ClearAnimationThenStepListC585(void);
-void abi_StepListByNumberTable(void);
-void abi_ToggleFacing(void);
-void abi_StageTileReadVector9991(void);
-
-/* A routine of the same overlay called by the JSR whose return address is ret - 1. */
-static void sub_(void (*to)(uint8_t), uint8_t slot, uint16_t ret)
-{
-    jsr_push(ret);
-    to(slot);
-    jsr_pop();
-}
-
-static void put_(uint16_t column, uint8_t slot, uint8_t value)
-{
-    lda(value);
-    WR8_IDX(column, slot, cpu.a);
-}
-
-/* Byte `at` + Y of a table to a column. */
-static void from_(uint16_t column, uint8_t slot, uint16_t at)
-{
-    lda(rd8((uint16_t)(at + cpu.y)));
-    WR8_IDX(column, slot, cpu.a);
-}
-
-static void asl_(void)
-{
-    abi_flag(P_C, (cpu.a & 0x80) != 0);
-    lda((uint8_t)(cpu.a << 1));
-}
-
-static void tay_(void)
-{
-    cpu.y = cpu.a;
-}
-
-static void state_(uint8_t slot, uint8_t state)
-{
-    put_(COL(OBJ->state), slot, state);
-}
-
-static void mirror_x_(uint8_t slot, uint16_t ret)
-{
-    jsr_push(ret);
-    negate_exit_shim(NegateVelocityX(slot));
-    jsr_pop();
-}
-
-static void turn_(uint16_t ret)
-{
-    TurnAngleResult turned;
-
-    jsr_push(ret);
-    turned = TurnAngleToward();
-    turn_angle_exit_shim(turned);
-    jsr_pop();
-}
-
-static void sxy_(void)
-{
-    uint8_t t = cpu.x;
-
-    cpu.x = cpu.y;
-    cpu.y = t;
-}
-
-/* JSR to a vector for an angle: what it leaves on the registers. */
-static void angle_(AngleExit (*to)(uint8_t), uint8_t slot, uint16_t ret)
-{
-    jsr_push(ret);
-    angle_exit_shim(to(slot));
-    jsr_pop();
-}
-
-static void stop_here_(uint8_t slot)
-{
-    WR8(OBJ->anim_step[slot], 0);
-    WR8(OBJ->anim_timer[slot], 0);
-}
-
-static void leap_in0F6D_(uint8_t slot);
-static void shade_up18DD_(uint8_t slot);
-static void shade_amount18DD_(uint8_t slot, bool half);
-
-static bool find_from20_(uint16_t ret)
-{
-    uint8_t found_a, to;
-    bool found;
-
-    jsr_push(ret);
-    to = FindFreeSlotFrom20(&found_a, &found);
-    find_slot_exit_shim(to, found_a, found);
-    jsr_pop();
-    return found;
-}
-
-/* The tail of HomeAroundSlot16_13FC (its code from the compare of the angles on, A the new angle). */
-static void home_tail_(uint8_t slot)
-{
-    add_a((uint8_t)~RD8(ZP->temp02), true);
-    add_a(0x04, false);
-    cmp(cpu.a, 0x08);
-    if (cpu.a < 0x08) {
-        lda(RD8(OBJ->work_e[slot]));
-        cmp(cpu.a, rd8(WorkByteA));
-        if ((cpu.p & P_C) != 0) {
-            lda(rd8(WorkByteA));
-            WR8(OBJ->work_e[slot], cpu.a);
-            WR8(OBJ->work_f[slot], 0);
-            return;
-        }
-        lda(RD8(OBJ->work_f[slot]));
-        add_a(rd8(WorkByteB), false);
-        WR8(OBJ->work_f[slot], cpu.a);
-        lda(RD8(OBJ->work_e[slot]));
-        add_a(0x00, (cpu.p & P_C) != 0);
-        WR8(OBJ->work_e[slot], cpu.a);
-        return;
-    }
-    lda(RD8(OBJ->work_e[slot]));
-    if (cpu.a == 0) {
-        return;
-    }
-    lda(RD8(OBJ->work_f[slot]));
-    add_a((uint8_t)~rd8(StreamStepLo), true);
-    WR8(OBJ->work_f[slot], cpu.a);
-    lda(RD8(OBJ->work_e[slot]));
-    add_a((uint8_t)~0x00, (cpu.p & P_C) != 0);
-    WR8(OBJ->work_e[slot], cpu.a);
-}
-
-static void shared3_(uint8_t a, uint8_t b, uint8_t c)
-{
-    lda(a);
-    wr8(WorkByteA, cpu.a);
-    lda(b);
-    wr8(WorkByteB, cpu.a);
-    lda(c);
-    wr8(StreamStepLo, cpu.a);
-}
-
-
-void abi_StreamScrollStep(void);
+void abi_StreamScrollStep(void);                           /* system/vectors.c */
 void abi_StreamFullWalk(void);
 void abi_ClearEnemySlots(void);
 
-static void void_(void (*to)(void), uint16_t ret)
+enum {
+    LEAP_DRAG = 0xC222,
+    MASK_COLUMN = 0xC2E4,
+    STAGE_BANK_PAIR = 0xAD57, STAGE_ENTRY = 0xA000, LEVEL_STREAMS = 0x9F7E,
+    MAP_BANK7 = 0x80B7, FADE_TAIL_B = 0xA41D, FADE_TAIL = 0xA3F7,
+    BESIDE_LIST = 0xBE1C, BESIDE_SIDES = 0xBE18,
+    SCATTER_FIRST = 0xBC05, FLIGHT_BEYOND = 0xBC07, LIST_18DC = 0xBD6B, LIST_BEYOND = 0xBD76,
+    SHADES = 0x3F90, SHADE_LAST = 0x1B, SHADE_MIDDLE = 0x0E
+};
+
+/* The stage's bank pair at first + zRamBaseBank mapped at $A000 and $C000 (CLC, ADC, TAM, INC, TAM): A and the
+ * add's flags go on to what follows. */
+static void map_pair_shim(uint8_t first)
 {
-    jsr_push(ret);
-    to();
+    Sum bank = add_bytes(first, RD8(ZP->ram_base_bank), false);
+
+    tam(0x20, bank.value);
+    cpu.a = (uint8_t)(bank.value + 1);
+    abi_nz(cpu.a);
+    abi_flag(P_C, bank.carry);
+    abi_flag(P_V, bank.overflow);
+    tam(0x40, cpu.a);
+}
+
+/* The index registers as LoadLevelStream13EE leaves them for StreamFullWalk. */
+static void stream_walk_shim(uint8_t y, bool flags_cleared)
+{
+    cpu.y = y;
+    if (flags_cleared) {
+        cpu.x = 0xFF;
+    }
+    jsr_push(0x8AA1);
+    abi_StreamFullWalk();
     jsr_pop();
 }
 
-static void move_x_(uint8_t slot, uint16_t ret)
+/* A JMP on with A and X. */
+static void on_with_shim(uint8_t a, uint8_t slot, uint16_t target)
 {
+    cpu.x = slot;
+    cpu.a = a;
+    abi_nz(a);
+    run_routine(target);
+}
+
+/* JSR DeathPointStep0F6D (RichterDeathPointStep's copy): one column, X counted down: false at 0. */
+static bool mask_column_shim(uint8_t *count)
+{
+    cpu.x = *count;
+    call_routine(0xC2C8, MASK_COLUMN);
+    *count = cpu.x;
+    return cpu.x != 0;
+}
+
+static uint8_t number_list(uint8_t slot, FrameStep *step, uint16_t ret)
+{
+    L8NumberStep list;
+
     jsr_push(ret);
-    axis_move_exit_shim(ApplyVelocityX(slot));
+    list = StepListByNumberTableC585(slot, 0);          /* the entry Y is not read */
     jsr_pop();
+    if (step != 0) {
+        *step = list.step;
+    }
+    return list.y;
+}
+
+static uint8_t restart_number_list(uint8_t slot, uint16_t ret)
+{
+    L8NumberStep list;
+
+    jsr_push(ret);
+    list = ClearAnimationThenStepListC585(slot, 0);
+    jsr_pop();
+    return list.y;
+}
+
+/* The probe beside the feet, and at a wall the X speed stopped. */
+static void stop_at_side(uint8_t *slot, uint8_t *y, uint16_t ret)
+{
+    bool wall;
+
+    jsr_push(ret);
+    wall = StepSideOffsetProbe0F6D(slot, y);
+    jsr_pop();
+    if (wall) {
+        WR8(OBJ->vx_lo[*slot], 0);
+        WR8(OBJ->vx_hi[*slot], 0);
+    }
+}
+
+static bool fall_and_land(uint8_t slot, uint8_t y, uint16_t ret)
+{
+    bool landed;
+
+    jsr_push(ret);
+    landed = MoveFallLand0F6D(slot, y);
+    jsr_pop();
+    return landed;
 }
 
 /* LeapFromPlayer0F6D's start (also ShedAndBurst0F6D's): faces the player, list 5, a leap by the facing. */
-static void leap_in0F6D_(uint8_t slot)
+static void leap_in(uint8_t slot)
 {
-    lda(0x10);
-    WR8(OBJ->sprite_attr[slot], cpu.a);
-    jsr_push(0xC171);
-    side_of_player_exit_shim(SideOfPlayer(slot));
-    jsr_pop();
-    lda((uint8_t)(cpu.a & 0x01));
-    WR8(OBJ->facing_left[slot], cpu.a);
-    lda(0x05);
-    WR8(OBJ->work_d[slot], cpu.a);
-    void_(abi_ClearAnimationThenStepListC585, 0xC17E);
-    lda(0xC0);
-    WR8(OBJ->vy_lo[slot], cpu.a);
-    lda(0xFD);
-    WR8(OBJ->vy_hi[slot], cpu.a);
-    lda(0x40);
-    WR8(OBJ->vx_lo[slot], cpu.a);
-    lda(0x01);
-    WR8(OBJ->vx_hi[slot], cpu.a);
-    lda(RD8(OBJ->facing_left[slot]));
-    if (cpu.a != 0) {
-        mirror_x_(slot, 0xC19A);
+    uint8_t side;
+
+    WR8(OBJ->sprite_attr[slot], 0x10);
+    side = (uint8_t)(side_of_player(slot, 0xC171) & 0x01);
+    WR8(OBJ->facing_left[slot], side);
+    WR8(OBJ->work_d[slot], 0x05);
+    (void)restart_number_list(slot, 0xC17E);
+    WR8(OBJ->vy_lo[slot], 0xC0);
+    WR8(OBJ->vy_hi[slot], 0xFD);
+    WR8(OBJ->vx_lo[slot], 0x40);
+    WR8(OBJ->vx_hi[slot], 0x01);
+    if (RD8(OBJ->facing_left[slot]) != 0) {
+        negate_x(slot, 0xC19A);
     }
-    abi_nz(INC8(OBJ->substate[slot]));
+    INC8(OBJ->substate[slot]);
 }
 
-/* The step of byte Y: its distance from the nearer end (halved when `half`) plus 1, plus the frame's bit on carry. */
-static void shade_amount18DD_(uint8_t slot, bool half)
+/* A shade byte's step: its distance from the nearer end of the 28 (halved for the fading way), plus 1, plus the
+ * frame's bit when the halving or the subtraction left C set. Into zTemp00. */
+static void shade_amount(uint8_t slot, uint8_t index, bool halve)
 {
-    lda(cpu.y);
-    cmp(cpu.a, 0x0E);
-    if (cpu.a >= 0x0E) {
-        WR8(ZP->temp00, cpu.a);
-        lda(0x1B);
-        add_a((uint8_t)~RD8(ZP->temp00), true);
-    }
-    if (half) {
-        abi_flag(P_C, (cpu.a & 0x01) != 0);
-        lda((uint8_t)(cpu.a >> 1));
-    }
-    lda((uint8_t)(cpu.a + 1));
-    WR8(ZP->temp00, cpu.a);
-    if ((cpu.p & P_C) != 0) {
-        lda(RD8(OBJ->work_d[slot]));
-        abi_flag(P_C, false);
-        add_a(RD8(ZP->temp00), (cpu.p & P_C) != 0);
-        WR8(ZP->temp00, cpu.a);
-    }
-}
-
-static void shade_up18DD_(uint8_t slot)
-{
-    ldy(0x1B);
-    do {
-        lda(rd8((uint16_t)(0x3F90 + cpu.y)));
-        if ((cpu.p & P_N) != 0) {
-            shade_amount18DD_(slot, false);
-            lda(rd8((uint16_t)(0x3F90 + cpu.y)));
-            abi_flag(P_C, false);
-            add_a(RD8(ZP->temp00), (cpu.p & P_C) != 0);
-            lda((uint8_t)(cpu.a & 0x7F));
-            lda((uint8_t)(cpu.a | 0x80));
-            wr8((uint16_t)(0x3F90 + cpu.y), cpu.a);
-        }
-        cpu.y = (uint8_t)(cpu.y - 1);
-        abi_nz(cpu.y);
-    } while ((cpu.p & P_N) == 0);
-}
-
-/* A tail JMP to LoadObjectRecord's vector. */
-static void load_record_tail_(uint8_t slot)
-{
-    uint8_t nz, last;
+    uint8_t amount, bit;
     bool carry;
+    Sum sum;
 
-    last = LoadObjectRecord(slot, &nz, &carry);
-    load_record_exit_shim(last, nz, carry);
+    amount = index;
+    carry = index >= SHADE_MIDDLE;
+    if (carry) {
+        WR8(ZP->temp00, index);
+        amount = (uint8_t)(SHADE_LAST - RD8(ZP->temp00));
+        carry = index <= SHADE_LAST;
+    }
+    if (halve) {
+        carry = (amount & 0x01) != 0;
+        amount >>= 1;
+    }
+    WR8(ZP->temp00, (uint8_t)(amount + 1));
+    if (carry) {
+        bit = RD8(OBJ->work_d[slot]);
+        sum = add_bytes(bit, RD8(ZP->temp00), false);
+        WR8(ZP->temp00, sum.value);
+    }
 }
 
 /*
@@ -409,79 +181,59 @@ static void load_record_tail_(uint8_t slot)
  * WHAT IT DOES: Leaps from the player, lands, then slides to a stop and hops.
  * HOW: The calls in turn.
  * WAITS: no.
- * Entry: X object. Exit: as the last call, compare or load left them.
+ * Entry: X object. Exit: no caller reads a register after it.
  */
 void LeapFromPlayer0F6D(uint8_t slot)
 {
-    lda(RD8(OBJ->substate[slot]));
-    if (cpu.a == 0) {
-        leap_in0F6D_(slot);
+    FrameStep step;
+    uint8_t substate, index, speed, y;
+    Sum low, high;
+
+    substate = RD8(OBJ->substate[slot]);
+    if (substate == 0) {
+        leap_in(slot);
         return;
     }
-    lda((uint8_t)(cpu.a - 1));
-    if (cpu.a == 0) {
-        void_(abi_StepListByNumberTableC585, 0xC1A4);
-        cpu.x = slot;
-        jsr_push(0xC1A7);
-        abi_StepSideOffsetProbe0F6D();
-        jsr_pop();
-        if ((cpu.p & P_C) != 0) {
-            WR8(OBJ->vx_lo[slot], 0);
-            WR8(OBJ->vx_hi[slot], 0);
-        }
-        jsr_push(0xC1B2);
-        (void)MoveFallLand0F6D(slot, cpu.y);
-        jsr_pop();
-        if ((cpu.p & P_C) == 0) {
+    if (substate == 1) {
+        y = number_list(slot, 0, 0xC1A4);
+        stop_at_side(&slot, &y, 0xC1A7);
+        if (!fall_and_land(slot, y, 0xC1B2)) {
             return;
         }
-        put_(COL(OBJ->work_d), slot, 0x06);
-        void_(abi_ClearAnimationThenStepListC585, 0xC1BC);
-        put_(COL(OBJ->vx_lo), slot, 0x40);
-        put_(COL(OBJ->vx_hi), slot, 0x01);
-        lda(RD8(OBJ->facing_left[slot]));
-        if (cpu.a != 0) {
-            mirror_x_(slot, 0xC1CE);
+        WR8(OBJ->work_d[slot], 0x06);
+        (void)restart_number_list(slot, 0xC1BC);
+        WR8(OBJ->vx_lo[slot], 0x40);
+        WR8(OBJ->vx_hi[slot], 0x01);
+        if (RD8(OBJ->facing_left[slot]) != 0) {
+            negate_x(slot, 0xC1CE);
         }
-        abi_nz(INC8(OBJ->substate[slot]));
+        INC8(OBJ->substate[slot]);
         return;
     }
-    void_(abi_StepListByNumberTableC585, 0xC1D5);
-    if ((cpu.p & P_Z) != 0) {
+    y = number_list(slot, &step, 0xC1D5);
+    if (step == FRAME_LIST_ENDED) {
         WR8(OBJ->sprite_attr[slot], 0);
-        put_(COL(OBJ->invuln_timer), slot, 0x60);
+        WR8(OBJ->invuln_timer[slot], 0x60);
         FaceHopStateTen0F6C(slot);
         return;
     }
-    move_x_(slot, 0xC1DA);
-    cpu.x = slot;
-    jsr_push(0xC1DD);
-    abi_StepSideOffsetProbe0F6D();
-    jsr_pop();
-    if ((cpu.p & P_C) != 0) {
-        WR8(OBJ->vx_lo[slot], 0);
-        WR8(OBJ->vx_hi[slot], 0);
-    }
-    lda(RD8(OBJ->vx_lo[slot]));
-    lda((uint8_t)(cpu.a | RD8(OBJ->vx_hi[slot])));
-    if (cpu.a == 0) {
+    move_x(slot, 0xC1DA);
+    stop_at_side(&slot, &y, 0xC1DD);
+    speed = RD8(OBJ->vx_lo[slot]);
+    speed |= RD8(OBJ->vx_hi[slot]);
+    if (speed == 0) {
         return;
     }
-    lda(RD8(OBJ->vx_hi[slot]));
-    WR8(ZP->temp00, cpu.a);
-    lda(RD8(OBJ->facing_left[slot]));
-    asl_();
-    tay_();
-    lda(rd8((uint16_t)(0xC222 + cpu.y)));
-    abi_flag(P_C, false);
-    add_a(RD8(OBJ->vx_lo[slot]), (cpu.p & P_C) != 0);
-    WR8(OBJ->vx_lo[slot], cpu.a);
-    lda(rd8((uint16_t)(0xC223 + cpu.y)));
-    add_a(RD8(OBJ->vx_hi[slot]), (cpu.p & P_C) != 0);
-    WR8(OBJ->vx_hi[slot], cpu.a);
-    lda((uint8_t)(cpu.a ^ RD8(ZP->temp00)));
-    lda((uint8_t)(cpu.a & 0x80));
-    if (cpu.a != 0) {
+    speed = RD8(OBJ->vx_hi[slot]);
+    WR8(ZP->temp00, speed);
+    index = (uint8_t)(RD8(OBJ->facing_left[slot]) << 1);
+    speed = table_byte(LEAP_DRAG, index);
+    low = add_bytes(speed, RD8(OBJ->vx_lo[slot]), false);
+    WR8(OBJ->vx_lo[slot], low.value);
+    speed = table_byte(LEAP_DRAG + 1, index);
+    high = add_bytes(speed, RD8(OBJ->vx_hi[slot]), low.carry);
+    WR8(OBJ->vx_hi[slot], high.value);
+    if (((high.value ^ RD8(ZP->temp00)) & 0x80) != 0) {
         WR8(OBJ->vx_hi[slot], 0);
         WR8(OBJ->vx_lo[slot], 0);
     }
@@ -499,112 +251,80 @@ void abi_LeapFromPlayer0F6D(void)
  * WHAT IT DOES: Leaps, sheds pieces while its list plays, then dissolves into a kind $22 in slot $16.
  * HOW: The calls in turn.
  * WAITS: no.
- * Entry: X object. Exit: as the last call, compare or load left them.
+ * Entry: X object. Exit: no caller reads a register after it.
  */
 void ShedAndBurst0F6D(uint8_t slot)
 {
-    lda(RD8(OBJ->substate[slot]));
-    if (cpu.a == 0) {
-        leap_in0F6D_(slot);
+    FrameStep step;
+    uint8_t substate, y, to, value, count;
+
+    substate = RD8(OBJ->substate[slot]);
+    if (substate == 0) {
+        leap_in(slot);                                  /* JMP LeapFromPlayer0F6D+5 */
         return;
     }
-    lda((uint8_t)(cpu.a - 1));
-    if (cpu.a == 0) {
-        void_(abi_StepListByNumberTableC585, 0xC234);
-        cpu.x = slot;
-        jsr_push(0xC237);
-        abi_StepSideOffsetProbe0F6D();
-        jsr_pop();
-        if ((cpu.p & P_C) != 0) {
-            WR8(OBJ->vx_lo[slot], 0);
-            WR8(OBJ->vx_hi[slot], 0);
-        }
-        jsr_push(0xC242);
-        (void)MoveFallLand0F6D(slot, cpu.y);
-        jsr_pop();
-        if ((cpu.p & P_C) == 0) {
+    if (substate == 1) {
+        y = number_list(slot, 0, 0xC234);
+        stop_at_side(&slot, &y, 0xC237);
+        if (!fall_and_land(slot, y, 0xC242)) {
             return;
         }
-        put_(COL(OBJ->work_d), slot, 0x07);
-        void_(abi_ClearAnimationThenStepListC585, 0xC24C);
-        abi_nz(INC8(OBJ->substate[slot]));
-        sound(0xD5, 0xC254);
+        WR8(OBJ->work_d[slot], 0x07);
+        y = restart_number_list(slot, 0xC24C);
+        INC8(OBJ->substate[slot]);
+        sound(0xD5, slot, y, 0xC254);
         return;
     }
-    lda((uint8_t)(cpu.a - 1));
-    if (cpu.a == 0) {
-        void_(abi_StepListByNumberTableC585, 0xC25B);
-        if ((cpu.p & P_Z) == 0) {
-            op_tst(0x03, RD8(ZP->wave_counter));
-            if ((cpu.p & P_Z) == 0) {
-                return;
-            }
-            if (!find_from20_(0xC265)) {
-                return;
-            }
-            start_at_place(0x9B, 0xC26C);
-            sxy_();
-            random_a(0xC270);
-            lda((uint8_t)(cpu.a & 0x0F));
-            add_a((uint8_t)~0x07, true);
-            WR8(OBJ->vx_hi[cpu.x], cpu.a);
-            jsr_push(0xC27B);
-            axis_move_exit_shim(ApplyVelocityX(cpu.x));
-            jsr_pop();
-            random_a(0xC27E);
-            lda((uint8_t)(cpu.a & 0x0F));
-            WR8(OBJ->vy_hi[cpu.x], cpu.a);
-            jsr_push(0xC286);
-            axis_move_exit_shim(ApplyVelocityY(cpu.x));
-            jsr_pop();
-            sxy_();
-            if (!find_from30(0xC28A)) {
-                return;
-            }
-            start_at_place(0xAF, 0xC291);
+    if (substate == 2) {
+        (void)number_list(slot, &step, 0xC25B);
+        if (step == FRAME_LIST_ENDED) {
+            WR8(OBJ->work_p[0x50], 0);
+            WR8(OBJ->work_o[0x50], 0x40);
+            INC8(OBJ->substate[slot]);
             return;
         }
-        cpu.a = 0;
-        WR8(OBJ->work_p[0x50], cpu.a);
-        lda(0x40);
-        WR8(OBJ->work_o[0x50], cpu.a);
-        abi_nz(INC8(OBJ->substate[slot]));
+        if ((RD8(ZP->wave_counter) & 0x03) != 0) {
+            return;
+        }
+        if (!find_slot(FindFreeSlotFrom20, &to, 0xC265)) {
+            return;
+        }
+        start_at_place(0x9B, slot, to, 0xC26C);
+        value = (uint8_t)((random_byte(0xC270) & 0x0F) - 0x07);    /* SXY: X the piece until the end */
+        WR8(OBJ->vx_hi[to], value);
+        move_x(to, 0xC27B);
+        value = (uint8_t)(random_byte(0xC27E) & 0x0F);
+        WR8(OBJ->vy_hi[to], value);
+        move_y(to, 0xC286);
+        if (!find_slot(FindFreeSlotFrom30, &to, 0xC28A)) {
+            return;
+        }
+        start_at_place(0xAF, slot, to, 0xC291);
         return;
     }
-    lda(RD8(OBJ->work_o[0x50]));
-    cmp(cpu.a, 0x10);
-    if (cpu.a >= 0x10) {
-        op_tst(0x0F, RD8(ZP->wave_counter));
-        if ((cpu.p & P_Z) != 0) {
-            if (find_from20_(0xC2AE)) {
-                start_at_place(0xAF, 0xC2B5);
-            }
+    if (RD8(OBJ->work_o[0x50]) >= 0x10 && (RD8(ZP->wave_counter) & 0x0F) == 0) {
+        if (find_slot(FindFreeSlotFrom20, &to, 0xC2AE)) {
+            start_at_place(0xAF, slot, to, 0xC2B5);
         }
     }
-    push8(cpu.x);
-    lda(0x3C);
-    WR8(ZP->temp09, cpu.a);
-    lda(0x00);
-    WR8(ZP->temp08, cpu.a);
-    cpu.x = 0x03;
-    abi_nz(cpu.x);
+    push8(slot);                                        /* PHX: X counts the columns */
+    WR8(ZP->temp09, 0x3C);
+    WR8(ZP->temp08, 0x00);
+    count = 0x03;
     do {
-        lda(RD8(OBJ->work_p[0x50]));
-        WR8(ZP->temp0f, cpu.a);
-        call_routine(0xC2C8, 0xC2E4);
-    } while ((cpu.p & P_Z) == 0);
-    lda(RD8(ZP->temp0f));
-    WR8(OBJ->work_p[0x50], cpu.a);
-    abi_nz(DEC8(OBJ->work_o[0x50]));
-    if ((cpu.p & P_Z) != 0) {
-        pull_x();
-        ldy(0x16);
-        clear_slot_in_y(0xC2DA);
-        start_at_place(0x22, 0xC2DF);
+        value = RD8(OBJ->work_p[0x50]);
+        WR8(ZP->temp0f, value);
+    } while (mask_column_shim(&count));
+    value = RD8(ZP->temp0f);
+    WR8(OBJ->work_p[0x50], value);
+    if (DEC8(OBJ->work_o[0x50]) == 0) {
+        slot = pull8();
+        clear_slot(0x16, 0xC2DA);
+        start_at_place(0x22, slot, 0x16, 0xC2DF);
         ClearObject(slot);
         return;
     }
-    pull_x();
+    (void)pull8();
 }
 
 void abi_ShedAndBurst0F6D(void)
@@ -619,12 +339,12 @@ void abi_ShedAndBurst0F6D(void)
  * WHAT IT DOES: The routine at $80B7, then on into the effect fade at $A41D.
  * HOW: The calls in turn.
  * WAITS: no.
- * Entry: Exit: as the last call, compare or load left them.
+ * Entry: nothing. Exit: the fade tail's.
  */
 void MapThenFadeB10BD(void)
 {
-    call_routine(0x80C2, 0x80B7);
-    run_routine(0xA41D);
+    call_routine(0x80C2, MAP_BANK7);                      /* MapOverlayBank7 */
+    run_routine(FADE_TAIL_B);
 }
 
 void abi_MapThenFadeB10BD(void)
@@ -639,12 +359,12 @@ void abi_MapThenFadeB10BD(void)
  * WHAT IT DOES: The routine at $80B7, then on into the effect fade at $A3F7.
  * HOW: The calls in turn.
  * WAITS: no.
- * Entry: Exit: as the last call, compare or load left them.
+ * Entry: nothing. Exit: the fade tail's.
  */
 void MapThenFade10BD(void)
 {
-    call_routine(0x80C8, 0x80B7);
-    run_routine(0xA3F7);
+    call_routine(0x80C8, MAP_BANK7);                      /* MapOverlayBank7 */
+    run_routine(FADE_TAIL);
 }
 
 void abi_MapThenFade10BD(void)
@@ -659,22 +379,12 @@ void abi_MapThenFade10BD(void)
  * WHAT IT DOES: Maps bank 8's pair then the stage's own and steps the object stream.
  * HOW: The calls in turn.
  * WAITS: no.
- * Entry: Exit: as the last call, compare or load left them.
+ * Entry: nothing. Exit: StreamScrollStep's.
  */
 void ScrollStepInBanks13EE(void)
 {
-    lda(0x08);
-    abi_flag(P_C, false);
-    add_a(RD8(ZP->ram_base_bank), (cpu.p & P_C) != 0);
-    tam(0x20, cpu.a);
-    lda((uint8_t)(cpu.a + 1));
-    tam(0x40, cpu.a);
-    lda(rd8(0xAD57));
-    abi_flag(P_C, false);
-    add_a(RD8(ZP->ram_base_bank), (cpu.p & P_C) != 0);
-    tam(0x20, cpu.a);
-    lda((uint8_t)(cpu.a + 1));
-    tam(0x40, cpu.a);
+    map_pair_shim(0x08);
+    map_pair_shim(rd8(STAGE_BANK_PAIR));
     jsr_push(0x8A4E);
     abi_StreamScrollStep();
     jsr_pop();
@@ -692,20 +402,15 @@ void abi_ScrollStepInBanks13EE(void)
  * WHAT IT DOES: Steps the stream, maps bank 8's pair and goes to $A000.
  * HOW: The calls in turn.
  * WAITS: no.
- * Entry: Exit: as the last call, compare or load left them.
+ * Entry: nothing. Exit: the stage entry's.
  */
 void StepThenBank8_13EE(void)
 {
     jsr_push(0x8A52);
     ScrollStepInBanks13EE();
     jsr_pop();
-    lda(0x08);
-    abi_flag(P_C, false);
-    add_a(RD8(ZP->ram_base_bank), (cpu.p & P_C) != 0);
-    tam(0x20, cpu.a);
-    lda((uint8_t)(cpu.a + 1));
-    tam(0x40, cpu.a);
-    run_routine(0xA000);
+    map_pair_shim(0x08);
+    run_routine(STAGE_ENTRY);
 }
 
 void abi_StepThenBank8_13EE(void)
@@ -720,50 +425,37 @@ void abi_StepThenBank8_13EE(void)
  * WHAT IT DOES: Clears the enemies, takes the level's stream by zField83 (clearing the events if asked), walks it and steps.
  * HOW: The calls in turn.
  * WAITS: no.
- * Entry: Exit: as the last call, compare or load left them.
+ * Entry: nothing. Exit: the stage entry's.
  */
 void LoadLevelStream13EE(void)
 {
+    uint8_t index, value, flag, i;
+    bool clear;
+
     jsr_push(0x8A62);
     abi_ClearEnemySlots();
     jsr_pop();
-    call_routine(0x8A65, 0x80B7);
-    lda(RD8(ZP->field83));
-    asl_();
-    asl_();
-    tay_();
-    lda(rd8((uint16_t)(0x9F7E + cpu.y)));
-    wr8(LevelStreamLo, cpu.a);
-    lda(rd8((uint16_t)(0x9F7F + cpu.y)));
-    wr8(LevelStreamHi, cpu.a);
-    lda(rd8((uint16_t)(0x9F80 + cpu.y)));
-    wr8(LevelAxis, cpu.a);
-    lda(rd8((uint16_t)(0x9F81 + cpu.y)));
-    if (cpu.a != 0) {
-        cpu.x = 0x1F;
-        abi_nz(cpu.x);
+    call_routine(0x8A65, MAP_BANK7);                      /* MapOverlayBank7 */
+    index = (uint8_t)(RD8(ZP->field83) << 2);
+    value = table_byte(LEVEL_STREAMS, index);
+    wr8(LevelStreamLo, value);
+    value = table_byte(LEVEL_STREAMS + 1, index);
+    wr8(LevelStreamHi, value);
+    value = table_byte(LEVEL_STREAMS + 2, index);
+    wr8(LevelAxis, value);
+    flag = table_byte(LEVEL_STREAMS + 3, index);
+    clear = flag != 0;
+    if (clear) {
+        i = 0x1F;
         do {
-            wr8((uint16_t)(EventFlags + cpu.x), 0);
-            cpu.x = (uint8_t)(cpu.x - 1);
-            abi_nz(cpu.x);
-        } while ((cpu.p & P_N) == 0);
+            wr8((uint16_t)(EventFlags + i), 0);
+            i--;
+        } while ((i & 0x80) == 0);
     }
-    lda(0x08);
-    abi_flag(P_C, false);
-    add_a(RD8(ZP->ram_base_bank), (cpu.p & P_C) != 0);
-    tam(0x20, cpu.a);
-    lda((uint8_t)(cpu.a + 1));
-    tam(0x40, cpu.a);
-    lda(rd8(0xAD57));
-    abi_flag(P_C, false);
-    add_a(RD8(ZP->ram_base_bank), (cpu.p & P_C) != 0);
-    tam(0x20, cpu.a);
-    lda((uint8_t)(cpu.a + 1));
-    tam(0x40, cpu.a);
-    jsr_push(0x8AA1);
-    abi_StreamFullWalk();
-    jsr_pop();
-    StepThenBank8_13EE();
+    map_pair_shim(0x08);
+    map_pair_shim(rd8(STAGE_BANK_PAIR));
+    stream_walk_shim(index, clear);
+    StepThenBank8_13EE();                               /* a tail jump */
 }
 
 void abi_LoadLevelStream13EE(void)
@@ -778,70 +470,63 @@ void abi_LoadLevelStream13EE(void)
  * WHAT IT DOES: Flies toward a point beside the player as its list plays; after OBJ_WORK_I rounds goes to state 2.
  * HOW: The calls in turn.
  * WAITS: no.
- * Entry: X object. Exit: as the last call, compare or load left them.
+ * Entry: X object, Y (it reaches a sound). Exit: no caller reads a register after it.
  */
-void HomeBesidePlayer13FC(uint8_t slot)
+void HomeBesidePlayer13FC(uint8_t slot, uint8_t y)
 {
-    step_list(slot, 0xBE1C, true, 0xBD91);
-    if ((cpu.p & P_Z) != 0) {
-        abi_nz(DEC8(OBJ->work_i[slot]));
-        if ((cpu.p & P_Z) != 0) {
-            WR8(ZP->raster_effect, 0);
-            WR8(ZP->raster_arg, 0);
-            WR8(OBJ->hitbox_on[slot], 0);
-            stop_here_(slot);
-            state_(slot, 0x02);
-            WR8(OBJ->substate[slot], 0);
-            return;
-        }
+    FrameStep step;
+    AngleExit aim;
+    uint8_t value, index, heading;
+    Sum low, high;
+
+    step = step_list(slot, BESIDE_LIST, &y, 0xBD91);
+    if (step == FRAME_LIST_ENDED && DEC8(OBJ->work_i[slot]) == 0) {
+        WR8(ZP->raster_effect, 0);
+        WR8(ZP->raster_arg, 0);
+        WR8(OBJ->hitbox_on[slot], 0);
+        restart_animation(slot);
+        WR8(OBJ->state[slot], 0x02);
+        WR8(OBJ->substate[slot], 0);
+        return;
     }
-    lda(RD8(OBJ->frame[slot]));
-    cmp(cpu.a, 0x43);
-    if (cpu.a == 0x43) {
-        sound(0x49, 0xBDBA);
+    if (RD8(OBJ->frame[slot]) == 0x43) {
+        sound(0x49, slot, y, 0xBDBA);
     }
-    lda(RD8(OBJ->work_f[slot]));
-    WR8(ZP->temp00, cpu.a);
-    lda(RD8(OBJ->work_e[slot]));
-    WR8(ZP->temp01, cpu.a);
-    lda(RD8(OBJ->work_d[slot]));
-    velocity_from_a(slot, 0xBDCA);
+    value = RD8(OBJ->work_f[slot]);
+    WR8(ZP->temp00, value);
+    value = RD8(OBJ->work_e[slot]);
+    WR8(ZP->temp01, value);
+    velocity_from(RD8(OBJ->work_d[slot]), slot, 0xBDCA);
     move(slot, 0xBDCD);
-    shared3_(0x03, 0x0C, 0x0E);
-    lda(RD8(OBJ->work_k[slot]));
-    rol_a();
-    rol_a();
-    lda((uint8_t)(cpu.a & 0x01));
-    asl_();
-    tay_();
-    lda(RD8(OBJ->x_lo[0]));
-    abi_flag(P_C, false);
-    add_a(rd8((uint16_t)(0xBE18 + cpu.y)), (cpu.p & P_C) != 0);
-    WR8(ZP->temp08, cpu.a);
-    lda(RD8(OBJ->x_hi[0]));
-    add_a(rd8((uint16_t)(0xBE19 + cpu.y)), (cpu.p & P_C) != 0);
-    WR8(ZP->temp09, cpu.a);
-    lda(0x48);
-    WR8(ZP->temp0a, cpu.a);
-    lda(0x00);
-    WR8(ZP->temp0b, cpu.a);
-    angle_(AngleToPoint, slot, 0xBE01);
-    WR8(ZP->temp02, cpu.a);
-    lda(0x08);
-    WR8(ZP->temp00, cpu.a);
-    lda(RD8(OBJ->work_d[slot]));
-    WR8(ZP->temp01, cpu.a);
-    turn_(0xBE0F);
-    lda((uint8_t)(cpu.a & 0xF8));
-    WR8(OBJ->work_d[slot], cpu.a);
+    wr8(WorkByteA, 0x03);
+    wr8(WorkByteB, 0x0C);
+    wr8(StreamStepLo, 0x0E);
+    index = (uint8_t)((RD8(OBJ->work_k[slot]) >> 7) << 1);      /* by the side kept in bit 7 */
+    value = RD8(OBJ->x_lo[0]);
+    low = add_bytes(value, table_byte(BESIDE_SIDES, index), false);
+    WR8(ZP->temp08, low.value);
+    value = RD8(OBJ->x_hi[0]);
+    high = add_bytes(value, table_byte(BESIDE_SIDES + 1, index), low.carry);
+    WR8(ZP->temp09, high.value);
+    WR8(ZP->temp0a, 0x48);
+    WR8(ZP->temp0b, 0x00);
+    jsr_push(0xBE01);
+    aim = AngleToPoint(slot);
+    jsr_pop();
+    WR8(ZP->temp02, aim.a);
+    WR8(ZP->temp00, 0x08);
+    value = RD8(OBJ->work_d[slot]);
+    WR8(ZP->temp01, value);
+    heading = (uint8_t)(turn_toward(0xBE0F) & 0xF8);
+    WR8(OBJ->work_d[slot], heading);
     jsr_push(0xBE17);
-    home_tail_(slot);
+    home_tail(heading, slot);                           /* JSR HomeAroundSlot16_13FC+$51 */
     jsr_pop();
 }
 
 void abi_HomeBesidePlayer13FC(void)
 {
-    HomeBesidePlayer13FC(cpu.x);
+    HomeBesidePlayer13FC(cpu.x, cpu.y);
 }
 
 /*
@@ -851,35 +536,29 @@ void abi_HomeBesidePlayer13FC(void)
  * WHAT IT DOES: Loads, steps by facing, then moves once at random, more for a non-zero argument.
  * HOW: The calls in turn.
  * WAITS: no.
- * Entry: X object. Exit: as the last call, compare or load left them.
+ * Entry: X object. Exit: no caller reads a register after it.
  */
 void LoadScatterByArg18DC(uint8_t slot)
 {
-    lda(RD8(OBJ->state[slot]));
-    if (cpu.a != 0) {
-        run_routine(0xBC07);
+    uint8_t state, value;
+
+    state = RD8(OBJ->state[slot]);
+    if (state != 0) {
+        on_with_shim(state, slot, FLIGHT_BEYOND);
         return;
     }
     load_record(slot, 0xBBCA);
-    ldy(RD8(OBJ->facing_left[slot]));
-    from_(COL(OBJ->vx_hi), slot, 0xBC05);
-    move_x_(slot, 0xBBD6);
-    random_a(0xBBD9);
-    lda((uint8_t)(cpu.a & 0x0F));
-    add_a((uint8_t)~0x08, true);
-    WR8(OBJ->vx_hi[slot], cpu.a);
-    lda(RD8(OBJ->start_arg[slot]));
-    if (cpu.a != 0) {
-        random_a(0xBBE9);
-        lda((uint8_t)(cpu.a & 0x3F));
-        add_a((uint8_t)~0x20, true);
-        WR8(OBJ->vy_hi[slot], cpu.a);
+    value = table_byte(SCATTER_FIRST, RD8(OBJ->facing_left[slot]));
+    WR8(OBJ->vx_hi[slot], value);
+    move_x(slot, 0xBBD6);
+    value = (uint8_t)((random_byte(0xBBD9) & 0x0F) - 0x08);
+    WR8(OBJ->vx_hi[slot], value);
+    if (RD8(OBJ->start_arg[slot]) != 0) {
+        value = (uint8_t)((random_byte(0xBBE9) & 0x3F) - 0x20);
     } else {
-        random_a(0xBBF6);
-        lda((uint8_t)(cpu.a & 0x1F));
-        add_a((uint8_t)~0x10, true);
-        WR8(OBJ->vy_hi[slot], cpu.a);
+        value = (uint8_t)((random_byte(0xBBF6) & 0x1F) - 0x10);
     }
+    WR8(OBJ->vy_hi[slot], value);
     move(slot, 0xBC01);
     WR8(OBJ->vx_hi[slot], 0);
 }
@@ -896,22 +575,23 @@ void abi_LoadScatterByArg18DC(void)
  * WHAT IT DOES: Once loaded with argument 0 plays the list at $BD6B and is cleared; else on to $BD76.
  * HOW: The calls in turn.
  * WAITS: no.
- * Entry: X object. Exit: as the last call, compare or load left them.
+ * Entry: X object. Exit: no caller reads a register after it.
  */
 void LoadThenList18DC_54D(uint8_t slot)
 {
-    lda(RD8(OBJ->state[slot]));
-    if (cpu.a == 0) {
-        load_record_tail_(slot);
+    uint8_t argument, nz, y = 0;
+    bool carry;
+
+    if (RD8(OBJ->state[slot]) == 0) {
+        (void)LoadObjectRecord(slot, &nz, &carry);      /* a tail jump */
         return;
     }
-    lda(RD8(OBJ->start_arg[slot]));
-    if (cpu.a != 0) {
-        run_routine(0xBD76);
+    argument = RD8(OBJ->start_arg[slot]);
+    if (argument != 0) {
+        on_with_shim(argument, slot, LIST_BEYOND);
         return;
     }
-    step_list(slot, 0xBD6B, true, 0xBD65);
-    if ((cpu.p & P_Z) != 0) {
+    if (step_list(slot, LIST_18DC, &y, 0xBD65) == FRAME_LIST_ENDED) {
         ClearObject(slot);
     }
 }
@@ -928,35 +608,35 @@ void abi_LoadThenList18DC_54D(void)
  * WHAT IT DOES: Moves the 28 marked bytes at $3F90 down, or up while the boss's health is under the gauge, more toward the middle.
  * HOW: The calls in turn.
  * WAITS: no.
- * Entry: X object. Exit: as the last call, compare or load left them.
+ * Entry: X object. Exit: no caller reads a register after it.
  */
 void ShadeToGauge18DD(uint8_t slot)
 {
-    lda(RD8(ZP->wave_counter));
-    lda((uint8_t)(cpu.a & 0x01));
-    WR8(OBJ->work_d[slot], cpu.a);
-    lda(RD8(OBJ->health[0x10]));
-    if ((cpu.p & P_N) == 0) {
-        cmp(cpu.a, rd8(BossGaugeShown));
-        if ((cpu.p & P_Z) == 0 && (cpu.p & P_C) == 0) {
-            shade_up18DD_(slot);
-            return;
-        }
+    uint8_t health, shown, index, value;
+    bool rising = false;
+    Sum sum;
+
+    value = (uint8_t)(RD8(ZP->wave_counter) & 0x01);
+    WR8(OBJ->work_d[slot], value);
+    health = RD8(OBJ->health[0x10]);
+    if ((health & 0x80) == 0) {
+        shown = rd8(BossGaugeShown);
+        rising = health < shown;
     }
-    ldy(0x1B);
+    index = SHADE_LAST;
     do {
-        lda(rd8((uint16_t)(0x3F90 + cpu.y)));
-        if ((cpu.p & P_N) != 0) {
-            shade_amount18DD_(slot, true);
-            lda(rd8((uint16_t)(0x3F90 + cpu.y)));
-            add_a((uint8_t)~RD8(ZP->temp00), true);
-            lda((uint8_t)(cpu.a & 0x7F));
-            lda((uint8_t)(cpu.a | 0x80));
-            wr8((uint16_t)(0x3F90 + cpu.y), cpu.a);
+        if ((rd8((uint16_t)(SHADES + index)) & 0x80) != 0) {
+            shade_amount(slot, index, !rising);
+            value = rd8((uint16_t)(SHADES + index));
+            if (rising) {
+                sum = add_bytes(value, RD8(ZP->temp00), false);
+            } else {
+                sum = sub_bytes(value, RD8(ZP->temp00), true);
+            }
+            wr8((uint16_t)(SHADES + index), (uint8_t)((sum.value & 0x7F) | 0x80));
         }
-        cpu.y = (uint8_t)(cpu.y - 1);
-        abi_nz(cpu.y);
-    } while ((cpu.p & P_N) == 0);
+        index--;
+    } while ((index & 0x80) == 0);
 }
 
 void abi_ShadeToGauge18DD(void)

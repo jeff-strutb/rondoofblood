@@ -4,7 +4,7 @@
 ; WHAT IT DOES: Leaps from the player, lands, then slides to a stop and hops.
 ; HOW: The calls in turn.
 ; WAITS: no.
-; Entry: X object. Exit: as the last call, compare or load left them.
+; Entry: X object. Exit: no caller reads a register after it.
 LeapFromPlayer0F6DDrag = $C222 ; vx change by facing
 MaskColumnByRandom0F6D = $C2E4 ; a routine of this overlay
 EffectFadeTail10BDLow = $A3F7 ; in the resident effect fade, as mapped here
@@ -105,7 +105,7 @@ LeapFromPlayer0F6D_at6:
 ; WHAT IT DOES: Leaps, sheds pieces while its list plays, then dissolves into a kind $22 in slot $16.
 ; HOW: The calls in turn.
 ; WAITS: no.
-; Entry: X object. Exit: as the last call, compare or load left them.
+; Entry: X object. Exit: no caller reads a register after it.
 ShedAndBurst0F6D:
     lda a:OBJ_SUBSTATE,x
     bne ShedAndBurst0F6D_at0
@@ -207,7 +207,7 @@ ShedAndBurst0F6D_at9:
 ; WHAT IT DOES: The routine at $80B7, then on into the effect fade at $A41D.
 ; HOW: The calls in turn.
 ; WAITS: no.
-; Entry: Exit: as the last call, compare or load left them.
+; Entry: nothing. Exit: the fade tail's.
 MapThenFadeB10BD:
     jsr MapOverlayBank7
     jmp EffectFadeTail10BD
@@ -218,7 +218,7 @@ MapThenFadeB10BD:
 ; WHAT IT DOES: The routine at $80B7, then on into the effect fade at $A3F7.
 ; HOW: The calls in turn.
 ; WAITS: no.
-; Entry: Exit: as the last call, compare or load left them.
+; Entry: nothing. Exit: the fade tail's.
 MapThenFade10BD:
     jsr MapOverlayBank7
     jmp EffectFadeTail10BDLow
@@ -229,7 +229,7 @@ MapThenFade10BD:
 ; WHAT IT DOES: Maps bank 8's pair then the stage's own and steps the object stream.
 ; HOW: The calls in turn.
 ; WAITS: no.
-; Entry: Exit: as the last call, compare or load left them.
+; Entry: nothing. Exit: StreamScrollStep's.
 ScrollStepInBanks13EE:
     lda #$08
     clc
@@ -252,7 +252,7 @@ ScrollStepInBanks13EE:
 ; WHAT IT DOES: Steps the stream, maps bank 8's pair and goes to $A000.
 ; HOW: The calls in turn.
 ; WAITS: no.
-; Entry: Exit: as the last call, compare or load left them.
+; Entry: nothing. Exit: the stage entry's.
 StepThenBank8_13EE:
     jsr ScrollStepInBanks13EE
     lda #$08
@@ -269,7 +269,7 @@ StepThenBank8_13EE:
 ; WHAT IT DOES: Clears the enemies, takes the level's stream by zField83 (clearing the events if asked), walks it and steps.
 ; HOW: The calls in turn.
 ; WAITS: no.
-; Entry: Exit: as the last call, compare or load left them.
+; Entry: nothing. Exit: the stage entry's.
 LoadLevelStream13EE:
     jsr VecClearEnemySlots
     jsr MapOverlayBank7
@@ -312,7 +312,7 @@ LoadLevelStream13EE_at0:
 ; WHAT IT DOES: Flies toward a point beside the player as its list plays; after OBJ_WORK_I rounds goes to state 2.
 ; HOW: The calls in turn.
 ; WAITS: no.
-; Entry: X object. Exit: as the last call, compare or load left them.
+; Entry: X object, Y (it reaches a sound). Exit: no caller reads a register after it.
 HomeBesidePlayer13FCSides = $BE18 ; x offset word by side
 HomeBesidePlayer13FC:
     lda #$1C
@@ -387,7 +387,7 @@ HomeBesidePlayer13FC_at1:
 ; WHAT IT DOES: Loads, steps by facing, then moves once at random, more for a non-zero argument.
 ; HOW: The calls in turn.
 ; WAITS: no.
-; Entry: X object. Exit: as the last call, compare or load left them.
+; Entry: X object. Exit: no caller reads a register after it.
 LoadScatterByArg18DCSteps = $BC05 ; first vx_hi by facing
 LoadScatterByArg18DC:
     lda a:OBJ_STATE,x
@@ -427,7 +427,7 @@ LoadScatterByArg18DC_at1:
 ; WHAT IT DOES: Once loaded with argument 0 plays the list at $BD6B and is cleared; else on to $BD76.
 ; HOW: The calls in turn.
 ; WAITS: no.
-; Entry: X object. Exit: as the last call, compare or load left them.
+; Entry: X object. Exit: no caller reads a register after it.
 LoadThenList18DC_54D:
     lda a:OBJ_STATE,x
     bne LoadThenList18DC_54D_at0
@@ -451,7 +451,7 @@ LoadThenList18DC_54D_at1:
 ; WHAT IT DOES: Moves the 28 marked bytes at $3F90 down, or up while the boss's health is under the gauge, more toward the middle.
 ; HOW: The calls in turn.
 ; WAITS: no.
-; Entry: X object. Exit: as the last call, compare or load left them.
+; Entry: X object. Exit: no caller reads a register after it.
 ShadeToGauge18DDShades = $3F90 ; 28 marked bytes
 ShadeToGauge18DD:
     lda z:zWaveCounter

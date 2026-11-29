@@ -83,42 +83,6 @@ static void set_shared(uint8_t top, uint8_t up, uint8_t down)
     wr8(StreamStepLo, down);
 }
 
-/* JSR HomeAroundSlot16_13FC+$51, its tail from the compare of the angles: heading is within 4 of zTemp02 - speed up
- * to WorkByteA; else slow down by StreamStepLo. */
-static void home_tail(uint8_t heading, uint8_t slot)
-{
-    uint8_t aim, speed, top;
-    Sum low, high;
-
-    aim = RD8(ZP->temp02);
-    if ((uint8_t)(heading - aim + 0x04) < 0x08) {
-        speed = RD8(OBJ->work_e[slot]);
-        top = rd8(WorkByteA);
-        if (speed >= top) {
-            top = rd8(WorkByteA);
-            WR8(OBJ->work_e[slot], top);
-            WR8(OBJ->work_f[slot], 0);
-            return;
-        }
-        speed = RD8(OBJ->work_f[slot]);
-        low = add_bytes(speed, rd8(WorkByteB), false);
-        WR8(OBJ->work_f[slot], low.value);
-        speed = RD8(OBJ->work_e[slot]);
-        high = add_bytes(speed, 0x00, low.carry);
-        WR8(OBJ->work_e[slot], high.value);
-        return;
-    }
-    if (RD8(OBJ->work_e[slot]) == 0) {
-        return;
-    }
-    speed = RD8(OBJ->work_f[slot]);
-    low = sub_bytes(speed, rd8(StreamStepLo), true);
-    WR8(OBJ->work_f[slot], low.value);
-    speed = RD8(OBJ->work_e[slot]);
-    high = sub_bytes(speed, 0x00, low.carry);
-    WR8(OBJ->work_e[slot], high.value);
-}
-
 /* The swoop's turn toward the point beside the player (offset in zTemp08-0B), the shared tail, and its 16-bit time
  * in OBJ_WORK_H-I counted down: at 0 the hit box goes off and the substate steps. */
 static void swoop_turn(uint8_t slot, uint16_t ret_aim, uint16_t ret_turn, uint16_t ret_tail)

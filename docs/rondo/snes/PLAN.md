@@ -250,6 +250,36 @@ frame's double buffers the NMI frame moves; sound through the hand-ported driver
 voice lines through the MSU-1. Checked in place: the game's RAM against the decompilation's C (a RAM trace over the
 3,000-frame run, frame by frame, of every byte the C writes) and the picture unchanged (0 of 20 dumps, nsat.py and
 the screenshots). Not yet built: the tilemap, palette and memory-layout converters, the NMI frame.
+## 4c. The sprite design that uses the SNES's capacity (2026-11-29; Jeff's rulings, not built)
+
+**Where the time went.** The limit is the vertical blank's VRAM bandwidth, not the CPU. The cart sent 64-byte pieces,
+each with its own register setup: 1,490 master clocks a piece, ~540 of them DMA. The DMA itself moves a byte per 8
+master clocks (~165 bytes a line). And the sprites used two fixed 16 KB OBSEL windows of VRAM's 64 KB.
+
+**The design.**
+- **Full-strip uploads.** Sprite VRAM is laid out in full-width strips (16 tiles, 512 bytes a tile row). Each object
+  frame's graphics are stored in ROM already in strip order, so a slot fills in one DMA (up to 28 cells, 3.5 KB).
+  Expected room: ~40 cells a vertical blank with OAM, colours and map sent only when changed (~2.5x the cart's).
+- **All of VRAM for sprites, by line.** OBSEL's name base and gap pick any two of the eight 8 KB tables. HDMA switches
+  them by screen band, so every table the backgrounds don't use holds sprite graphics.
+- **Residency by stage part** for the deterministic, repeating objects (the carriage, wheels, horses: set 6; set 5),
+  their uploads scheduled ahead at build time.
+- **Fixed per-object slots** for the objects that follow input (Death, set 4, kind $27 BossFrameRoutines 025B:471;
+  its two objects of set 8, kinds $28 025C:5F8 and $29 025C:2C9; Richter's whip pieces, sets 1 and 3, kind 4;
+  Richter, set 0, streamed by the game into fixed cells as the original does). Each slot is filled by one DMA when its
+  object's frame changes; OAM is written from the metasprites and the slot's tile base. No lookup at run time.
+
+**The input-driven demand (measured, both traces: no input, random input from frame 300).** New-frame cells a game
+frame for these objects: max 23, 99th percentile 21, median 0. Largest frames: set 4 28 cells (frames 120-122),
+set 8 28 (81-83), set 3 12, set 1 11, set 0 8; seen in the runs: set 4 23, set 8 6, set 3 1, set 1 3. All of them
+changing at once to their largest frames: 87 cells. A code proof that they can't was judged too costly and may not
+hold.
+
+**Jeff's ruling, 2026-11-29: "Headroom + stress test."** Build with the ~40-cell headroom; the cart counts every
+vertical blank whose uploads don't fit; a long automated random-input run searches for the worst case. Any overflow
+is reported with its frame, and the fix is targeted residency for those objects. (An overflow would show one object's
+graphics a frame late; game state is not affected.)
+
 ## 5. Work order for stage 0 (the next prototype)
 
 1. Rebuild the translator's output without imitation: every window operand and pointer table resolved at

@@ -19,11 +19,11 @@ MariaStateClimbLow:
 ; Entry: nothing. Exit: nothing its callers read (each goes on to MariaNotePressesB, which loads A first).
 MariaClimbMove:
     jsr MariaStopMoving
-    lda a:OBJ_SCROLL_BAND
+    lda a:OBJ_ANIMATION_AT
     sta z:zClimbStepBefore
     jsr MariaAnimationRunning
     beq MariaClimbMove_to1
-    lda a:OBJ_SCROLL_BAND
+    lda a:OBJ_ANIMATION_AT
     cmp z:zClimbStepBefore
     beq MariaClimbMove_to1
     lda a:OBJ_STATE

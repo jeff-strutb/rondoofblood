@@ -694,7 +694,7 @@ void GateStates101E(uint8_t slot)
     WR8(OBJ->frame[slot], cpu.a);
     lda(RD8_IDX((uint16_t)(COL(OBJ->kind) - 2), slot));
     cmp(cpu.a, 0xBB);
-    StartMarkerLeft101F(slot);
+    StartMarkerLeft101F(slot, (cpu.p & P_Z) != 0);
 }
 
 void abi_GateStates101E(void)

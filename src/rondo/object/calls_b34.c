@@ -355,7 +355,7 @@ void RetreatFar12DC(uint8_t slot)
     WR8(OBJ->work_i[slot], cpu.a);
     lda(RD8(OBJ->work_h[slot]));
     lda((uint8_t)(cpu.a & 0x03));
-    FaceIfThenAttack12DC(slot);
+    FaceIfThenAttack12DC(slot, (cpu.p & P_Z) != 0);
 }
 
 void abi_RetreatFar12DC(void)

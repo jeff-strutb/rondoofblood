@@ -281,7 +281,8 @@ MariaItem6Piece:
 ; next state.
 ; HOW: The stores, then the tail JMP to MariaObjectStartAnimation.
 ; WAITS: no.
-; Entry: X the object. Exit: as MariaObjectStartAnimation.
+; Entry: X the object. Exit: X kept; its callers read only X after it (each reaches it by a tail JMP that ends a
+; handler).
 MariaItem6PieceHitbox:
     lda #$04
     sta a:OBJ_HITBOX_HALF_H,x

@@ -7,7 +7,7 @@
 ; HOW: Her OBJ_STATE and OBJ_FRAME; MariaObjectNextState, MariaObjectFromPlayer, MariaObjectAtPlayer; OBJ_WORK_D as the
 ; spawn's flag; ClearObject by the tail JMP.
 ; WAITS: no.
-; Entry: zRichterObject the slot. Exit: as the last step made.
+; Entry: zRichterObject the slot. Exit: X the slot (the result); MariaRunObjects reads nothing else.
 MariaKind17:
     ldx z:zRichterObject
     lda a:OBJ_STATE,x
@@ -86,7 +86,7 @@ MariaKind17_at6:
 ; MariaObjectMove, MariaObjectFallCapped; MariaObjectStopY, the velocity tables, MariaObjectFacingVelocity,
 ; MariaObjectNextState; ClearObject by the tail JMP.
 ; WAITS: no.
-; Entry: zRichterObject the slot. Exit: as the last step made.
+; Entry: zRichterObject the slot. Exit: X the slot (the result); MariaRunObjects reads nothing else.
 MariaKind23:
     ldx z:zRichterObject
     lda a:OBJ_STATE,x
@@ -160,7 +160,7 @@ MariaKind23_at4:
 ; MariaObjectStartAnimation; MariaObjectFallCapped, MariaObjectMove, MariaObjectAnimationRunning's Z, ClearObject by the
 ; tail JMP.
 ; WAITS: no.
-; Entry: zRichterObject the slot. Exit: as the last step made.
+; Entry: zRichterObject the slot. Exit: X the slot (the result); MariaRunObjects reads nothing else.
 MariaKind24:
     ldx z:zRichterObject
     lda a:OBJ_STATE,x

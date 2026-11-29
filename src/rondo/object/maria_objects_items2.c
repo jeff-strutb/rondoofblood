@@ -414,7 +414,7 @@ void MariaItem6Piece(void)
         p_lda(TBL8(MariaPieceVx, cpu.y));
         pj_velocity_x(0xD135);
         pj_facing_velocity(0xD138);
-        MariaItem6PieceHitbox();
+        MariaItem6PieceHitbox(cpu.x);
         return;
     }
     MariaItem6PieceFly();
@@ -460,27 +460,22 @@ void abi_MariaItem6PieceFly(void)
  * next state.
  * HOW: The stores, then the tail JMP to MariaObjectStartAnimation.
  * WAITS: no.
- * Entry: X the object. Exit: as MariaObjectStartAnimation.
+ * Entry: X the object. Exit: X kept; its callers read only X after it (each reaches it by a tail JMP that ends a
+ * handler).
  */
-void MariaItem6PieceHitbox(void)
+void MariaItem6PieceHitbox(uint8_t slot)
 {
-    p_lda(P_HALF_H);
-    WR8(OBJ->hitbox_half_h[cpu.x], P_HALF_H);
-    p_lda(P_HALF_W);
-    WR8(OBJ->hitbox_half_w[cpu.x], P_HALF_W);
-    p_lda(P_DX);
-    WR8(OBJ->hitbox_dx[cpu.x], P_DX);
-    p_lda(1);
-    WR8(OBJ->hitbox_on[cpu.x], 1);
-    p_lda(P_WORK_N);
-    WR8(OBJ->work_n[cpu.x], P_WORK_N);
-    p_lda(0);
-    pj_start_animation(0);
+    WR8(OBJ->hitbox_half_h[slot], P_HALF_H);
+    WR8(OBJ->hitbox_half_w[slot], P_HALF_W);
+    WR8(OBJ->hitbox_dx[slot], P_DX);
+    WR8(OBJ->hitbox_on[slot], 1);
+    WR8(OBJ->work_n[slot], P_WORK_N);
+    MariaObjectStartAnimation(slot, 0);
 }
 
 void abi_MariaItem6PieceHitbox(void)
 {
-    MariaItem6PieceHitbox();
+    MariaItem6PieceHitbox(cpu.x);
 }
 
 /* ------------------------------------------------------------------------------------------------ item 8 */

@@ -39,9 +39,6 @@ void MariaKind19(void);                                              /* object/m
 void MariaKind15(void);                                              /* object/maria_objects_kind15.c */
 void MariaKind16(void);                                              /* object/maria_objects_kind15.c */
 void MariaKind22(void);                                              /* object/maria_objects_kind15.c */
-void MariaKind17(void);                                              /* object/maria_objects_kind23.c */
-void MariaKind23(void);                                              /* object/maria_objects_kind23.c */
-void MariaKind24(void);                                              /* object/maria_objects_kind23.c */
 
 /*
  * @routine 01E1:731 MariaRunObjectSlot
@@ -119,7 +116,7 @@ void MariaRunObjectSlot(void)
         MariaKind16();
         break;
     case KIND_17:
-        MariaKind17();
+        cpu.x = MariaKind17();
         break;
     case KIND_18:
         MariaKind18();
@@ -137,10 +134,10 @@ void MariaRunObjectSlot(void)
         MariaKind22();
         break;
     case KIND_23:
-        MariaKind23();
+        cpu.x = MariaKind23();
         break;
     case KIND_24:
-        MariaKind24();
+        cpu.x = MariaKind24();
         break;
     default:
         p_jump_elsewhere(target);

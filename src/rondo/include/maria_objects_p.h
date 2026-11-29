@@ -388,7 +388,6 @@ void MariaItem3Fly(void);
 void MariaItem3Rush(void);
 void MariaItem6(void);
 void MariaItem6Piece(void);
-void MariaItem6PieceHitbox(void);
 void MariaItem6PieceFly(void);
 void MariaItem8(void);
 

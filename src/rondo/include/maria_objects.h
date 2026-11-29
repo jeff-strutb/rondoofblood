@@ -171,6 +171,14 @@ void MariaSequenceObjectClear(uint8_t slot);
 uint8_t MariaSequenceObjectTurn(void);
 uint8_t MariaSequenceObjectFall(void);
 
+/* object/maria_objects_kind23.c */
+uint8_t MariaKind17(void);
+uint8_t MariaKind23(void);
+uint8_t MariaKind24(void);
+
+/* object/maria_objects_items2.c */
+void MariaItem6PieceHitbox(uint8_t slot);
+
 /* object/maria_objects_probe.c: the terrain at a point offset from an object; each answer as A leaves it. */
 uint8_t MariaObjectProbe(uint8_t object);
 uint8_t MariaObjectProbeAt(uint8_t object, uint8_t across, uint8_t down);

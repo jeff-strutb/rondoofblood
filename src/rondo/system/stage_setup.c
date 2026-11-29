@@ -191,10 +191,9 @@ void abi_RestoreStageBanksLong(void)
 const StageBanks stage_banks_024f = { SaveAndMapStageBanks, RestoreStageBanks };
 const StageBanks stage_banks_05bf = { SaveAndMapStageBanksLong, RestoreStageBanksLong };
 
-typedef struct { uint16_t slot, frame, kind, x_lo, y_lo; } SpawnTables;
 
 /* A row of a stage's spawn tables: the object it names is emptied and given its frame, kind and position low bytes. */
-static SpawnedObject spawn_from_row(uint8_t row, const SpawnTables *t, uint16_t ret)
+SpawnedObject StageSpawnFromRow(uint8_t row, const SpawnTables *t, uint16_t ret)
 {
     SpawnedObject out;
     uint8_t byte;
@@ -230,7 +229,7 @@ static const SpawnTables spawn_b = { StageSpawnSlotB, StageSpawnFrameB, StageSpa
  */
 SpawnedObject SpawnStageObject(uint8_t row)
 {
-    return spawn_from_row(row, &spawn_a, 0x93B7);
+    return StageSpawnFromRow(row, &spawn_a, 0x93B7);
 }
 
 void abi_SpawnStageObject(void)
@@ -253,7 +252,7 @@ void abi_SpawnStageObject(void)
  */
 SpawnedObject SpawnStageObjectLong(uint8_t row)
 {
-    return spawn_from_row(row, &spawn_b, 0x96C9);
+    return StageSpawnFromRow(row, &spawn_b, 0x96C9);
 }
 
 void abi_SpawnStageObjectLong(void)

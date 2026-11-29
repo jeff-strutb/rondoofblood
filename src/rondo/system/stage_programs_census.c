@@ -89,28 +89,6 @@ static void resident_jump_shim(Sum bank)
     run_routine(0xA000);
 }
 
-/* A row of a program's five spawn tables (slot, frame, sprite set, X low, Y low): SpawnStageObject's body. */
-static SpawnedObject spawn_row(uint8_t row, const uint16_t tables[5], uint16_t ret)
-{
-    SpawnedObject out;
-    uint8_t byte;
-
-    out.slot = rd8((uint16_t)(tables[0] + row));
-    jsr_push(ret);
-    ClearObjectInY(out.slot);
-    jsr_pop();
-    byte = rd8((uint16_t)(tables[1] + row));
-    WR8(OBJ->frame[out.slot], byte);
-    byte = rd8((uint16_t)(tables[2] + row));
-    WR8(OBJ->f2a10[out.slot], byte);
-    byte = rd8((uint16_t)(tables[3] + row));
-    WR8(OBJ->x_lo[out.slot], byte);
-    byte = rd8((uint16_t)(tables[4] + row));
-    WR8(OBJ->y_lo[out.slot], byte);
-    out.y_lo = byte;
-    return out;
-}
-
 /*
  * @routine 026D:0B4 ResetStageVariables026D
  * @run 6B:80B4
@@ -1189,9 +1167,9 @@ void abi_StartStageLists1CEE(void)
  */
 SpawnedObject SpawnStageObject026F(uint8_t row)
 {
-    static const uint16_t tables[5] = { 0x938E, 0x9396, 0x939E, 0x93A6, 0x93AE };
+    static const SpawnTables tables = { 0x938E, 0x9396, 0x939E, 0x93A6, 0x93AE };
 
-    return spawn_row(row, tables, 0x9375);
+    return StageSpawnFromRow(row, &tables, 0x9375);
 }
 
 void abi_SpawnStageObject026F(void)
@@ -1214,9 +1192,9 @@ void abi_SpawnStageObject026F(void)
  */
 SpawnedObject SpawnStageObject031F(uint8_t row)
 {
-    static const uint16_t tables[5] = { 0x966F, 0x9677, 0x967F, 0x9687, 0x968F };
+    static const SpawnTables tables = { 0x966F, 0x9677, 0x967F, 0x9687, 0x968F };
 
-    return spawn_row(row, tables, 0x9656);
+    return StageSpawnFromRow(row, &tables, 0x9656);
 }
 
 void abi_SpawnStageObject031F(void)

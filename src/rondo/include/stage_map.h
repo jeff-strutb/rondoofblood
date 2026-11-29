@@ -68,6 +68,9 @@ VramMaskExit MaskVramRowsRandomLong(void);
 
 /* system/stage_setup.c: the slot the object went to, and the Y low it was given (A at exit). */
 typedef struct { uint8_t slot; uint8_t y_lo; } SpawnedObject;
+/* A stage build's five spawn tables, and the body its row spawn runs; ret is its JSR's return address. */
+typedef struct { uint16_t slot, frame, kind, x_lo, y_lo; } SpawnTables;
+SpawnedObject StageSpawnFromRow(uint8_t row, const SpawnTables *t, uint16_t ret);
 SpawnedObject SpawnStageObject(uint8_t row);
 SpawnedObject SpawnStageObjectLong(uint8_t row);
 

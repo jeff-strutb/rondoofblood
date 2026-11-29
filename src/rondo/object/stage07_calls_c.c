@@ -1633,6 +1633,7 @@ void SideStepByArg0BFD(uint8_t slot)
 
     side = (uint8_t)(RD8(OBJ->start_arg[slot]) & 0x01);
     WR8(OBJ->vx_hi[slot], rd8((uint16_t)(SideStepByArg0BFDSpeeds + side)));
+    OffsetUpByArg0BFD(slot);                                 /* runs on into $C0BD */
 }
 
 void abi_SideStepByArg0BFD(void)

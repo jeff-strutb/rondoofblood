@@ -293,6 +293,95 @@ effect 12: the raster agent's, 5.1.4).
    whether any code reads a window bank before its scene loads (the boot's and the title's: skipped here); `(zp),y`
    with zp $FF.
 
+## 5.4 Raster effects (the raster agent's: `tools/snes/native/raster.s`)
+
+**What the original does.** At the vertical blank the frame interrupt copies the game's scroll into the bands
+(RasterStart), writes band 0's scroll and CR, and sets the first compare line (RasterLine + $40). Each raster
+interrupt runs one step of the frame's effect (`RasterEffectNow`, 30 handlers, raster.c): it writes a band's scroll
+(BXR/BYR, often through the working band 8), sometimes CR bit 6 (raster.c calls it "background"; the VDC draws sprites
+only when CR bit 6 is set, mednafen vdc.cpp `CR_cache & 0x40`, so it is **sprites off below the line**), sometimes
+sprite palette 0's colours $101-$10F (saved, made $007, put back at line 225), and the next compare value. No handler
+writes anything else to the video chips: **no effect is a rotation or a scale**, so none takes mode 7.
+
+**When a step shows (measured).** A step run at line L (compare value R, L = R - $40) writes during line L; its scroll
+shows from line L + 1, and the first line after a BYR write shows row BYR + 1, so line n > L shows row BYR + (n - L).
+Measured on Beetle PCE (the original's prologue, effect 12, `vdump` + `dump` + `shot` at consecutive frames: the shot of
+frame k+1 uses the bands of frame k's dump): the model with the band from L + 1 matches 250/256 pixels at line 79
+against 234 for a band from L, the same at line 183, and equal elsewhere. Read the same way, the game's own numbers
+agree: effect 12 sets band 3's Y + $3F at line $3F, band 4's + $4F at $4F, band 1's + $7F at $7F, so each band shows
+its scroll as if from the top (row = Y + n). A next compare fires only past the current line and up to line 225 (the
+compare at 225 comes before the vertical blank's interrupt, mednafen `IncRCR`). On the SNES, line s shows row
+VOFS + s, so a band is **BG1VOFS = BYR - L, BG1HOFS = BXR, from SNES line L + 1**; the SNES shows the PC Engine's
+lines 1-224 (VDW $E0: 225 lines, 0-224) as its lines 1-224, as frame.s already has band 0 (BG1VOFS = BYR).
+
+**Native form.** `NativeRasterFrame` (SA-1, called by the frame interrupt after band 0 and CR, and by LateFrame) runs
+the effect's steps for the whole frame, each step making the RAM writes the handler makes (RasterStep, the working
+band 8, band 1 or 2 where an effect writes them, SavedColours), and records what it shows from the next line:
+
+- `RasterTable` ($40:1F00, 256): BG1HOFS/BG1VOFS, HDMA mode 3 (one entry a band, 127 lines at most an entry).
+- `RasterTm` ($40:0E00, 128): TM by line (BG1 from CR bit 7, OBJ from bit 6), when a step writes CR.
+- `RasterPal` ($40:0E80): +0 the first SNES line sprite palette 0 is flat on; +$40 on, the builder's work bytes.
+- `VRaster` bits 0/1/2: which of them the frame has.
+
+The S-CPU (`RasterVblank`, in scpu.s's FrameReady block, after the buffers): latches the finished frame's tables into
+WRAM ($7E:2000 scroll, $7E:2100 TM, $7E:2200-22BF palette) by DMA through $2180 and runs them on HDMA channels **5**
+(BG1HOFS/VOFS, mode 3), **6** (TM, mode 0) and **2, 3, 4** (CGRAM, mode 3 to $2121: the address twice and one colour;
+channel j makes colours 1+j, 4+j, 7+j, 10+j, 13+j flat on five successive lines from the flat line, so all fifteen
+are flat by line + 4; the lines before rewrite a colour with its own value). PC Engine sprite palette 0's SNES
+palette is `PalSlotOf[0]` at the FrameReady (the OAM moved with it); the colours put back are CgBuf's.
+`RasterEveryVblank` (scpu.s, every vertical blank) puts the flat colours back, also when the SA-1's frame was late. An
+effect of 0 at the FrameReady, or VRaster 0, turns the channels off. Channel 0 stays the vertical blank's DMA.
+
+| effect | what changes by line (PC Engine) | SNES | built |
+|---|---|---|---|
+| 1 | band 1 from the first line | ch 5 | yes |
+| 2 | band 1, then from line $80 band 0's X at Y $7F (Y high band 0's) | ch 5 | yes |
+| 3 | band 1 to a line from band 3's Y / 2; band 2 + $6F; band 0 at Y $BF | ch 5 | yes |
+| 4 | band 0's X with band 1's Y | ch 5 | yes |
+| 5 | bands 1, 2 (+$1F), 1 (+$3F), 0 (+$BF) at $1F, $3F, $BF | ch 5 | yes |
+| 6, 7 | band 4; five table steps (Effect6Bands/YAdds or Effect7YAdds words/Lines); band 1 at Y $DB / $11B | ch 5 | yes |
+| 8 | band 5 one line further; two table steps; band 0 at $6F; sprites off from $A0; palette 0 flat + sprites every other frame from $A1 | ch 5, 6, 2-4 | yes |
+| 9, 10 | band 0; band 1 at $13F / $15F; band 0 at $7F / $9F | ch 5 | yes |
+| 11 | sprites off below the first line | ch 6 | yes |
+| **12** | **stage 0, the prologue: band 2 from line 1, band 3 from 64, band 4 from 80, band 1 from 128, band 5's X at row $B9 from 184** | ch 5 | **yes, run on bsnes** |
+| 13 | band 4 one line further; four table steps (words); band 0 at $CF, sprites off when ScrollXLo+7 is not 0 | ch 5, 6 | yes |
+| 14 | band 4; band 0 at $2F; palette 0 flat from line $D2 | ch 5, 6, 2-4 | yes |
+| 15 | band 2 to the water line; 20 two-line bands from band 1 plus WaterWave by zFrameTick; band 0 at $1B7 | ch 5 | yes |
+| 16, 17, 30 | a band; table steps; a last band | ch 5 | yes |
+| 18 | a fixed band to band 2's Y; band 1 built from band 0 (RAM: band 1 written); the fixed band | ch 5 | yes |
+| 19, 20 | bands 0/1/2 (19) or 3/0/1/6/4 (20) with sprites off between two moving lines | ch 5, 6 | yes |
+| 21 | bands 2, 1, 3, 0; sprites off in the last when zRasterStage is 3 | ch 5, 6 | yes |
+| 22 | band 2 at $110 to $67, band 0 + $27 | ch 5 | yes |
+| 23, 29 | palette 0 flat from line $C2 / $D9 (sprites every other frame) | ch 6, 2-4 | yes |
+| 24 | band 0; 16 bands from band 1 plus DeepWave by zWaveCounter, two or three lines apart (RAM: band 2's X) | ch 5 | yes |
+| 25 | palette 0 flat from the first line | ch 6, 2-4 | yes |
+| 26, 27 | marked bands (RasterMarks) every 2 / 8 lines, still or DeepWave | ch 5 | 27 yes; **26 does not fit** (112 bands, 560 bytes): stops with trap $FFD1 |
+| 28 | band 3; 11 two-line bands shaken by zRandom3; band 0 at $7F | ch 5 | yes |
+| 31 | sprites off from the first line to line $17; then sprites on and band 1 at Y $17; band 0 at Y $A7 from line $A8 | ch 5, 6 | yes |
+
+Effects 32-127 (the original jumps into the code after its table) stop with trap $FFD0.
+
+**Measured (bsnes, `build/snes/rrun`, stage 0):** the frame's table for effect 12 is five bands, 63 + 16 + 48 + 56 + 41
+lines; the bands move per frame as the original's do (Beetle r1-r4 against bsnes q0-q3: band 2 a pixel every two to
+four frames, band 3 one, band 4 four, band 5 eight a frame); RasterStep ends at 4 as on the PC Engine; no stop in
+3,000 frames. The ground band shows from line 184 (build/snes/shots/native-s0-raster-1500.png, -3000.png beside
+original-pce-s0-raster.png). Effects other than 12 are written from raster.c but not run: no stage that uses them
+runs yet.
+
+**Not the same as the original (for a ruling):**
+1. Values a step reads that the game's logic writes during the frame (zFrameTick: 15, 28; zWaveCounter: 24, 26, 27;
+   zRandom3: 28; ScrollXLo+7: 13; zRasterStage: 21; RasterMarks: 26, 27; zVdcCrLo: the sprite on/off) are read at the
+   frame's start; on the PC Engine a step reads them at its line, before or after the logic's write depending on the
+   logic's timing. The bands themselves (copied at the vertical blank) are the same either way. Effect 12 reads none.
+2. The game's logic reads bands 1 and 2 (ColumnDue, RowDueAt) and effects 18, 24, 31 write them: natively those
+   writes happen at the frame's start, on the PC Engine at their lines.
+3. The flatten reaches all fifteen colours by line L + 5 (three channels, one colour a line each); the PC Engine's
+   colours change in the middle of line L.
+4. Only BG off with sprites on: the PC Engine fills with colour $100 (sprite palette 0's colour 0), the SNES's TM 0
+   shows CGRAM 0. No handler turns BG off (they all change bit 6), so only a CR from the game could.
+5. Sprites and the BG are a line apart already (frame.s / sprites.s: OAM Y = the PC Engine's line, which the SNES draws
+   one line lower); the raster bands follow the BG.
+
 ## 5.2 Saves (Jeff's direction, 2026-11-28; design, not built)
 
 The original keeps one backup file in the System Card's backup RAM through the card's `bm_*` calls:

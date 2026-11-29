@@ -36,6 +36,9 @@ VUpSize     = 16
 VRaster     = $02B4             ; 0: no raster table this frame (BG1's scroll is VBg1H/VBg1V); else the S-CPU runs
                                 ; RasterTable on an HDMA channel for the frame it shows
 RasterTable = $401F00           ; 256: the HDMA table (BW-RAM bank $40), as raster.s builds it
+RasterTm    = $400E00           ; 128: a TM HDMA table (sprites off below a line), raster.s's
+RasterPal   = $400E80           ; 128: the line sprite palette 0 is flattened at and its 15 saved colours, raster.s's
+                                ; VRaster: bit 0 RasterTable (scroll), bit 1 RasterTm, bit 2 the flatten
 
 ; ---- BW-RAM bank $40, below work RAM
 CgBuf       = $400000           ; 512: CGRAM as the game's colours make it

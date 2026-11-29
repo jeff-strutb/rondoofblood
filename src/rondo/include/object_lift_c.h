@@ -116,4 +116,26 @@ static inline void record_event(uint8_t slot, uint16_t ret)
     jsr_pop();
 }
 
+/*
+ * JMP (ZeroPage) through a word table by an index the bytes double: the address into zTemp00-01, then the routine
+ * there entered as the jump leaves the registers: X the object, Y the doubled index, A the address's high byte (N
+ * and Z from it) and C the index's bit 7 (the ASL's).
+ */
+static inline void jump_by_table(uint16_t table, uint8_t index, uint8_t slot)
+{
+    uint8_t offset = (uint8_t)(index << 1);
+    uint8_t lo, hi;
+
+    lo = rd8((uint16_t)(table + offset));
+    WR8(ZP->temp00, lo);
+    hi = rd8((uint16_t)(table + 1 + offset));
+    WR8(ZP->temp01, hi);
+    cpu.x = slot;
+    cpu.y = offset;
+    cpu.a = hi;
+    abi_nz(hi);
+    abi_flag(P_C, (index & 0x80) != 0);
+    run_routine(RD16_LH2(ZP->temp00, ZP->temp01));
+}
+
 #endif

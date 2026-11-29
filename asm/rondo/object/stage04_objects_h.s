@@ -4,7 +4,7 @@
 ; random dive speed (turned by facing) and goes on.
 ; HOW: ScaleByCosine, NextRandom.
 ; WAITS: no.
-; Entry: X object. Exit: as the last instruction, call or jump left them.
+; Entry: X the object. Exit: X kept; no caller reads more (it ends an object's handler).
 BatSwoop07DFList = $D08F ; a frame list
 BatSwoop07DFDives = $D098 ; VX word and VY word, eight dives
 BatSwoop07DF:
@@ -58,7 +58,8 @@ BatSwoop07DF_at1:
 ; WHAT IT DOES: Steps the list at $D08F and falls, bursting debris at Y $D0-$DF.
 ; HOW: DebrisWithSound07DE, ApplyGravityUnlimited.
 ; WAITS: no.
-; Entry: X object. Exit: as the last instruction, call or jump left them.
+; Entry: X the object, Y as the dispatch left it (the frame list's step keeps it when it holds, and the debris sound
+; takes it). Exit: X kept; no caller reads more (it ends an object's handler).
 FallBurstAtLine07DFList = $D08F ; a frame list
 FallBurstAtLine07DF:
     lda #$D0
@@ -80,7 +81,8 @@ FallBurstAtLine07DF_at0:
 ; WHAT IT DOES: State 0 loads the record as frame 1; later steps the list at $D344 and checks for breaking ($D2FD).
 ; HOW: StepObjectFrames.
 ; WAITS: no.
-; Entry: X object. Exit: as the last instruction, call or jump left them.
+; Entry: X the object. Exit: X kept; no caller reads more (it ends an object's handler). Past state 0 it runs on into
+; BreakWhenHitOrPassed07DF.
 CandleBox07DFList = $D344 ; a frame list
 CandleBox07DF:
     lda a:OBJ_STATE,x
@@ -102,7 +104,7 @@ CandleBox07DF_at0:
 ; OBJ_START_ARG holds, and starts in a free slot from $50 a kind $9C rising (kind $38) or a kind $9B.
 ; HOW: RightOfObject4DWithin, FindFreeSlotFrom50.
 ; WAITS: no.
-; Entry: X object. Exit: as the last instruction, call or jump left them.
+; Entry: X the object. Exit: X kept; no caller reads more (it ends an object's handler).
 BreakWhenHitOrPassed07DF:
     lda #$50
     jsr RightOfObject4DWithin
@@ -133,7 +135,7 @@ BreakWhenHitOrPassed07DF_at0:
 ; breaking ($D2FD).
 ; HOW: StepObjectFrames, then into BreakWhenHitOrPassed07DF.
 ; WAITS: no.
-; Entry: X object. Exit: as the last instruction, call or jump left them.
+; Entry: X the object. Exit: X kept; no caller reads more (it ends an object's handler).
 StandWithBox07DFList = $D38E ; a frame list
 StandWithBox07DF:
     lda a:OBJ_STATE,x
@@ -157,7 +159,7 @@ StandWithBox07DF_at0:
 ; WHAT IT DOES: Goes to the state's handler.
 ; HOW: A table of handlers at $D414.
 ; WAITS: no.
-; Entry: X object. Exit: as the last instruction, call or jump left them.
+; Entry: X the object. Exit: as the handler leaves them.
 ByState07DFD402States = $D414 ; a handler per state
 ByState07DFD402:
     lda a:OBJ_STATE,x
@@ -174,7 +176,7 @@ ByState07DFD402:
 ; WHAT IT DOES: Loads the record as frame 5, the hit box and wait the argument picks.
 ; HOW: Tables by argument.
 ; WAITS: no.
-; Entry: X object. Exit: as the last instruction, call or jump left them.
+; Entry: X the object. Exit: X kept; no caller reads more (it ends an object's handler).
 LoadBreakable07DFWaits = $D3EE ; wait by argument
 LoadBreakable07DFSizes = $D3F2 ; half width and height by argument
 LoadBreakable07DFOffsets = $D3F6 ; X and Y offsets by argument
@@ -204,7 +206,7 @@ LoadBreakable07DF:
 ; WHAT IT DOES: While hit ($D4E1), counts OBJ_PIECE_PLACE down and at zero goes on; otherwise reloads it.
 ; HOW: TakeHitByArgument07DF.
 ; WAITS: no.
-; Entry: X object. Exit: as the last instruction, call or jump left them.
+; Entry: X the object. Exit: X kept; no caller reads more (it ends an object's handler).
 CountWhileHit07DF:
     jsr TakeHitByArgument07DF
     bcc CountWhileHit07DF_at1
@@ -225,7 +227,7 @@ CountWhileHit07DF_at1:
 ; WHAT IT DOES: Goes to the handler for OBJ_START_ARG.
 ; HOW: A table of handlers at $D3FA.
 ; WAITS: no.
-; Entry: X object. Exit: as the last instruction, call or jump left them.
+; Entry: X the object. Exit: as the argument's handler leaves them.
 ByArgument07DFD465Handlers = $D3FA ; a handler per argument
 ByArgument07DFD465:
     lda a:OBJ_START_ARG,x
@@ -242,7 +244,7 @@ ByArgument07DFD465:
 ; WHAT IT DOES: Goes to the substate's handler.
 ; HOW: A table of handlers at $D489.
 ; WAITS: no.
-; Entry: X object. Exit: as the last instruction, call or jump left them.
+; Entry: X the object. Exit: as the handler leaves them.
 BySubstate07DFD477Substates = $D489 ; a handler per substate
 BySubstate07DFD477:
     lda a:OBJ_SUBSTATE,x
@@ -259,7 +261,7 @@ BySubstate07DFD477:
 ; WHAT IT DOES: The frame and wait the argument picks, sound $3A, next substate.
 ; HOW: Tables.
 ; WAITS: no.
-; Entry: X object. Exit: as the last instruction, call or jump left them.
+; Entry: X the object. Exit: X kept; no caller reads more (it ends an object's handler).
 StartBreakingByArgument07DFFrames = $D3EA ; frame by argument
 StartBreakingByArgument07DFWaits = $D3EC ; wait by argument
 StartBreakingByArgument07DF:
@@ -279,7 +281,7 @@ StartBreakingByArgument07DF:
 ; becomes the kind the argument picks at rest.
 ; HOW: A table of kinds.
 ; WAITS: no.
-; Entry: X object. Exit: as the last instruction, call or jump left them.
+; Entry: X the object. Exit: X kept; no caller reads more (it ends an object's handler).
 RiseThenBecomeByArgument07DFKinds = $D3F0 ; kind by argument
 RiseThenBecomeByArgument07DFList = $D524 ; a frame list
 RiseThenBecomeByArgument07DF:
@@ -314,7 +316,8 @@ RiseThenBecomeByArgument07DF_at1:
 ; WHAT IT DOES: Clears the invulnerability; a hit type of 1-4 goes to the handler for OBJ_START_ARG, else carry clear.
 ; HOW: A table of handlers at $D3FE.
 ; WAITS: no.
-; Entry: X object. Exit: C as the handler or clear.
+; Entry: X the object. Exit: C clear when it took no hit of 1 to 4; else as the argument's handler leaves it (C its
+; answer), which CountWhileHit07DF tests.
 TakeHitByArgument07DFHandlers = $D3FE ; a handler per argument
 TakeHitByArgument07DF:
     stz a:OBJ_INVULN_TIMER,x
@@ -339,7 +342,7 @@ TakeHitByArgument07DF_at0:
 ; WHAT IT DOES: Carry set when the player is in state 2.
 ; HOW: A compare of slot 0's state.
 ; WAITS: no.
-; Entry: none. Exit: C the answer, A the state.
+; Entry: X the object. Exit: true (C set) when the player is in state 2.
 PlayerInState2_07DF:
     lda a:OBJ_STATE
     cmp #$02
@@ -355,7 +358,7 @@ PlayerInState2_07DF_at0:
 ; WHAT IT DOES: Goes to the state's handler.
 ; HOW: A table of handlers at $D53F.
 ; WAITS: no.
-; Entry: X object. Exit: as the last instruction, call or jump left them.
+; Entry: X the object. Exit: as the handler leaves them.
 ByState07DFD52DStates = $D53F ; a handler per state
 ByState07DFD52D:
     lda a:OBJ_STATE,x
@@ -373,7 +376,7 @@ ByState07DFD52D:
 ; 2, and on.
 ; HOW: A walk of the kinds.
 ; WAITS: no.
-; Entry: X object. Exit: as the last instruction, call or jump left them.
+; Entry: X the object. Exit: X kept; no caller reads more (it ends an object's handler).
 LeaveWhenClearedAtEnd07DF:
     lda a:PlayerDoorReady
     beq LeaveWhenClearedAtEnd07DF_at2
@@ -407,7 +410,8 @@ LeaveWhenClearedAtEnd07DF_at2:
 ; $82 in the slot OBJ_START_ARG names with a count of $10; state 3 counts back to state 1 with sound $4F.
 ; HOW: Branches by state.
 ; WAITS: no.
-; Entry: X object. Exit: as the last instruction, call or jump left them.
+; Entry: X the object, Y as the dispatch left it (the last sound's Y). Exit: X kept; no caller reads more (it ends an
+; object's handler).
 FallingSpikeTrap07E0:
     lda a:OBJ_STATE,x
     bne FallingSpikeTrap07E0_at0
@@ -454,7 +458,7 @@ FallingSpikeTrap07E0_at3:
 ; counter) and steps the list at $D8DF.
 ; HOW: StartScriptSlotKind1 when the slot is empty.
 ; WAITS: no.
-; Entry: X object. Exit: as the last instruction, call or jump left them.
+; Entry: X the object. Exit: X kept; no caller reads more (it ends an object's handler).
 FlickeringTorch07E0List = $D8DF ; a frame list
 FlickeringTorch07E0Scripts = $D8EA ; two scripts
 FlickeringTorch07E0:
@@ -490,7 +494,7 @@ FlickeringTorch07E0_at1:
 ; WHAT IT DOES: State 0 loads the record as sprite set 6, frame $1D. Once zField8C is set, rises 2 a frame until off the top.
 ; HOW: Branches by state.
 ; WAITS: no.
-; Entry: X object. Exit: as the last instruction, call or jump left them.
+; Entry: X the object. Exit: X kept; no caller reads more (it ends an object's handler).
 RaisedWhenFlag07E0:
     lda a:OBJ_STATE,x
     bne RaisedWhenFlag07E0_at1
@@ -519,7 +523,7 @@ RaisedWhenFlag07E0_at2:
 ; WHAT IT DOES: State 0 loads the record with the frame OBJ_START_ARG, sprite set 6.
 ; HOW: Stores.
 ; WAITS: no.
-; Entry: X object. Exit: as the last instruction, call or jump left them.
+; Entry: X the object. Exit: X kept; no caller reads more (it ends an object's handler).
 PictureByArgument07E0:
     lda a:OBJ_STATE,x
     bne PictureByArgument07E0_at0
@@ -536,7 +540,7 @@ PictureByArgument07E0_at0:
 ; WHAT IT DOES: Goes to the state's handler.
 ; HOW: A table of handlers at $D93B.
 ; WAITS: no.
-; Entry: X object. Exit: as the last instruction, call or jump left them.
+; Entry: X the object. Exit: as the handler leaves them.
 ByState07E0D929States = $D93B ; a handler per state
 ByState07E0D929:
     lda a:OBJ_STATE,x
@@ -554,7 +558,8 @@ ByState07E0D929:
 ; exit OBJ_START_ARG's low digit plus one: sub-step 3, sound $90, a count of 4.
 ; HOW: Tests of the door and hit.
 ; WAITS: no.
-; Entry: X object. Exit: as the last instruction, call or jump left them.
+; Entry: X the object, Y as the dispatch left it (the sound's Y). Exit: X kept; no caller reads more (it ends an
+; object's handler).
 ExitDoorWhenHit07E0:
     lda a:OBJ_SWOOP_SPEED_LO,x
     bne ExitDoorWhenHit07E0_at0
@@ -595,7 +600,7 @@ ExitDoorWhenHit07E0_at1:
 ; WHAT IT DOES: Goes on once zField85 is 2.
 ; HOW: A compare.
 ; WAITS: no.
-; Entry: X object. Exit: as the last instruction, call or jump left them.
+; Entry: X the object. Exit: X kept; no caller reads more (it ends an object's handler).
 NextWhenPart2_07E0:
     lda z:zField85
     cmp #$02
@@ -608,7 +613,7 @@ NextWhenPart2_07E0:
 ; WHAT IT DOES: After four waits of OBJ_PIECE_NEXT, goes on and sets zField8C bit 7.
 ; HOW: A count in OBJ_PIECE_PLACE.
 ; WAITS: no.
-; Entry: X object. Exit: as the last instruction, call or jump left them.
+; Entry: X the object. Exit: X kept; no caller reads more (it ends an object's handler).
 FlagAfterFourWaits07E0:
     dec a:OBJ_PIECE_NEXT,x
     bne FlagAfterFourWaits07E0_at1
@@ -633,7 +638,7 @@ FlagAfterFourWaits07E0_at1:
 ; becomes the argument plus one.
 ; HOW: Reads of ProgressCharacter.
 ; WAITS: no.
-; Entry: X object. Exit: as the last instruction, call or jump left them.
+; Entry: X the object. Exit: X kept; no caller reads more (it ends an object's handler).
 SetExitWhenFlagCleared07E0:
     lda z:zField8C
     bmi SetExitWhenFlagCleared07E0_at1

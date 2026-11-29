@@ -43,7 +43,7 @@ void WrapToTop10CC(uint8_t slot);
 void abi_WrapToTop10CC(void);
 void LandStartShield10CC(uint8_t slot);
 void abi_LandStartShield10CC(void);
-void ListThrow117F(uint8_t slot);
+void ListThrow117F(uint8_t slot, uint8_t y);
 void abi_ListThrow117F(void);
 void BobUntilRandom161B(uint8_t slot);
 void abi_BobUntilRandom161B(void);

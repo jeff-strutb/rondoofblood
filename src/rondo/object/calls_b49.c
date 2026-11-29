@@ -628,7 +628,7 @@ void AppearThenWalk0EBF(uint8_t slot)
         abi_nz(INC8(OBJ->state[slot]));
         WR8(OBJ->substate[slot], 0);
     }
-    StopAtWall0EC0(slot);
+    StopAtWall0EC0(slot, cpu.y, (cpu.p & P_C) != 0);
 }
 
 void abi_AppearThenWalk0EBF(void)

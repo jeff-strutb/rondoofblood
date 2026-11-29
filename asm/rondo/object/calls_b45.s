@@ -4,7 +4,7 @@
 ; WHAT IT DOES: Without a floor ahead stops in state 3.
 ; HOW: The calls in turn.
 ; WAITS: no.
-; Entry: X object. Exit: as the last call, compare or load left them.
+; Entry: X object, Y and C (they reach the terrain probe). Exit: no caller reads a register after it.
 ColumnBumps0ECB = $D8F7 ; press counts by column
 ColumnRaised0ECB = $D90F ; column pressed
 ColumnTimers0ECB = $D927 ; counts until it rises
@@ -35,7 +35,7 @@ StopAtWall0EC0_at0:
 ; WHAT IT DOES: Walks while the list plays; after OBJ_WORK_E, ChooseAfterWalk0EC0.
 ; HOW: The calls in turn.
 ; WAITS: no.
-; Entry: X object. Exit: as the last call, compare or load left them.
+; Entry: X object. Exit: no caller reads a register after it.
 WalkUntilCount0EC0Speeds = $D869 ; vx by facing
 WalkUntilCount0EC0:
     lda #$1A
@@ -61,7 +61,7 @@ WalkUntilCount0EC0:
 ; WHAT IT DOES: Faces the player and by chance goes to state 6, state 4 or leaps.
 ; HOW: The calls in turn.
 ; WAITS: no.
-; Entry: X object. Exit: as the last call, compare or load left them.
+; Entry: X object. Exit: no caller reads a register after it.
 ChooseAfterWalk0EC0Choices = $D8D2 ; action by chance
 ChooseAfterWalk0EC0:
     jsr VecSideOfPlayer
@@ -111,7 +111,7 @@ ChooseAfterWalk0EC0_at2:
 ; WHAT IT DOES: Takes the X speed by the facing.
 ; HOW: The calls in turn.
 ; WAITS: no.
-; Entry: X object. Exit: as the last call, compare or load left them.
+; Entry: X object. Exit: no caller reads a register after it.
 SpeedByFacing0EC0Speeds = $D8E2 ; vx by facing
 SpeedByFacing0EC0:
     lda a:OBJ_FACING_LEFT,x
@@ -129,7 +129,7 @@ SpeedByFacing0EC0:
 ; WHAT IT DOES: Plays the list at $D90E; at its end starts a kind $41 and goes to state 4.
 ; HOW: The calls in turn.
 ; WAITS: no.
-; Entry: X object. Exit: as the last call, compare or load left them.
+; Entry: X object, Y (it reaches the terrain probe). Exit: no caller reads a register after it.
 ListSpawnThenState4_0EC0:
     lda #$0E
     sta z:zTemp10
@@ -156,7 +156,7 @@ ListSpawnThenState4_0EC0_at0:
 ; WHAT IT DOES: Bounces twice on landing, then SlideToStop0EC0.
 ; HOW: The calls in turn.
 ; WAITS: no.
-; Entry: X object. Exit: as the last call, compare or load left them.
+; Entry: X object, Y (the landing probe column). Exit: no caller reads a register after it.
 BounceThenSlide0EC0Bounces = $D94A ; vy word by bounce
 BounceThenSlide0EC0:
     lda a:OBJ_SUBSTATE,x
@@ -188,7 +188,7 @@ BounceThenSlide0EC0_at1:
 ; WHAT IT DOES: Slows by the facing; stops in state 3 at a wall, at 0 speed or off a ledge.
 ; HOW: The calls in turn.
 ; WAITS: no.
-; Entry: X object. Exit: as the last call, compare or load left them.
+; Entry: X object. Exit: no caller reads a register after it.
 SlideToStop0EC0Drag = $D9B0 ; vx change by facing
 SlideToStop0EC0:
     lda a:OBJ_FACING_LEFT,x
@@ -240,7 +240,7 @@ SlideToStop0EC0_at1:
 ; WHAT IT DOES: A jump on to the code at $D409.
 ; HOW: The calls in turn.
 ; WAITS: no.
-; Entry: Exit: as the last call, compare or load left them.
+; Entry and exit: the target's.
 OnToD409_0ECB:
     jmp OnToD409_0ECBTarget
 
@@ -250,7 +250,7 @@ OnToD409_0ECB:
 ; WHAT IT DOES: A jump on to the code at $D987.
 ; HOW: The calls in turn.
 ; WAITS: no.
-; Entry: Exit: as the last call, compare or load left them.
+; Entry and exit: the target's.
 OnToD987_0ECB:
     jmp OnToD987_0ECBTarget
 
@@ -260,7 +260,7 @@ OnToD987_0ECB:
 ; WHAT IT DOES: The player standing on the 23 columns bumps the counters of those under it and sinks 2 dots.
 ; HOW: The calls in turn.
 ; WAITS: no.
-; Entry: X object. Exit: as the last call, compare or load left them.
+; Entry: X object. Exit: no caller reads a register after it.
 RippleUnderPlayer0ECBBumps = $D8F7 ; bump counter by column
 RippleUnderPlayer0ECB:
     lda a:RichterColumnHit
@@ -309,7 +309,7 @@ RippleUnderPlayer0ECB_at0:
 ; WHAT IT DOES: ColumnStep0ECB for each of the 23 columns, clearing its bumps.
 ; HOW: The calls in turn.
 ; WAITS: no.
-; Entry: Exit: as the last call, compare or load left them.
+; Entry: nothing. Exit: no caller reads a register after it.
 StepColumns0ECB:
     clx
 StepColumns0ECB_at0:
@@ -326,7 +326,7 @@ StepColumns0ECB_at0:
 ; WHAT IT DOES: Column X: drawn pressed when first bumped, and again 8 counts after the bumps stop.
 ; HOW: The calls in turn.
 ; WAITS: no.
-; Entry: Exit: as the last call, compare or load left them.
+; Entry: X the column. Exit: X kept; no caller reads more.
 ColumnStep0ECB:
     lda a:ColumnRaised0ECB,x
     bne ColumnStep0ECB_at0
@@ -354,7 +354,7 @@ ColumnStep0ECB_at2:
 ; WHAT IT DOES: Column X's cell with the word of the table at $D5C8.
 ; HOW: The calls in turn.
 ; WAITS: no.
-; Entry: Exit: as the last call, compare or load left them.
+; Entry: X the column. Exit: X kept; no caller reads more.
 ColumnDown0ECBCells = $D5C8 ; cell word by column
 ColumnDown0ECB:
     jsr ColumnPoint0ECB
@@ -374,7 +374,7 @@ ColumnDown0ECB:
 ; WHAT IT DOES: Column X's cell with the word of the table at $D5F6.
 ; HOW: The calls in turn.
 ; WAITS: no.
-; Entry: Exit: as the last call, compare or load left them.
+; Entry: X the column. Exit: X kept; no caller reads more.
 ColumnUp0ECBCells = $D5F6 ; cell word by column
 ColumnUp0ECB:
     jsr ColumnPoint0ECB
@@ -394,7 +394,7 @@ ColumnUp0ECB:
 ; WHAT IT DOES: Column X's screen point from the object's place.
 ; HOW: The calls in turn.
 ; WAITS: no.
-; Entry: Exit: as the last call, compare or load left them.
+; Entry: X the column. Exit: X kept; no caller reads more.
 ColumnPoint0ECBOffsets = $D4FC ; x lo, x hi, y lo, y hi by column
 ColumnPoint0ECB:
     ldy z:zRichterObject
@@ -420,7 +420,7 @@ ColumnPoint0ECB:
 ; WHAT IT DOES: The player standing on the 20 columns bumps the counters of those under it and sinks 2 dots.
 ; HOW: The calls in turn.
 ; WAITS: no.
-; Entry: X object. Exit: as the last call, compare or load left them.
+; Entry: X object. Exit: no caller reads a register after it.
 RippleUnderPlayerB0ECBBumps = $D93F ; bump counter by column
 RippleUnderPlayerB0ECB:
     lda a:RichterColumnHit
@@ -469,7 +469,7 @@ RippleUnderPlayerB0ECB_at0:
 ; WHAT IT DOES: ColumnStepB0ECB for each of the 20 columns, clearing its bumps.
 ; HOW: The calls in turn.
 ; WAITS: no.
-; Entry: Exit: as the last call, compare or load left them.
+; Entry: nothing. Exit: no caller reads a register after it.
 StepColumnsB0ECB:
     clx
 StepColumnsB0ECB_at0:
@@ -486,7 +486,7 @@ StepColumnsB0ECB_at0:
 ; WHAT IT DOES: Column X: drawn pressed when first bumped, and again 8 counts after the bumps stop.
 ; HOW: The calls in turn.
 ; WAITS: no.
-; Entry: Exit: as the last call, compare or load left them.
+; Entry: X the column. Exit: X kept; no caller reads more.
 ColumnStepB0ECB:
     lda a:ColumnRaisedB0ECB,x
     bne ColumnStepB0ECB_at0
@@ -514,7 +514,7 @@ ColumnStepB0ECB_at2:
 ; WHAT IT DOES: Column X's cell with the word of the table at $D7FD.
 ; HOW: The calls in turn.
 ; WAITS: no.
-; Entry: Exit: as the last call, compare or load left them.
+; Entry: X the column. Exit: X kept; no caller reads more.
 ColumnDownB0ECBCells = $D7FD ; cell word by column
 ColumnDownB0ECB:
     jsr ColumnPointB0ECB
@@ -534,7 +534,7 @@ ColumnDownB0ECB:
 ; WHAT IT DOES: Column X's cell with the word of the table at $D825.
 ; HOW: The calls in turn.
 ; WAITS: no.
-; Entry: Exit: as the last call, compare or load left them.
+; Entry: X the column. Exit: X kept; no caller reads more.
 ColumnUpB0ECBCells = $D825 ; cell word by column
 ColumnUpB0ECB:
     jsr ColumnPointB0ECB
@@ -554,7 +554,7 @@ ColumnUpB0ECB:
 ; WHAT IT DOES: Column X's screen point from the object's place.
 ; HOW: The calls in turn.
 ; WAITS: no.
-; Entry: Exit: as the last call, compare or load left them.
+; Entry: X the column. Exit: X kept; no caller reads more.
 ColumnPointB0ECBOffsets = $D7AD ; x lo, x hi, y lo, y hi by column
 ColumnPointB0ECB:
     ldy z:zRichterObject
@@ -580,7 +580,7 @@ ColumnPointB0ECB:
 ; WHAT IT DOES: After 128 counts at frame 2: sound $19 and seven kind $B1 pieces in slots $11-$17.
 ; HOW: The calls in turn.
 ; WAITS: no.
-; Entry: X object. Exit: as the last call, compare or load left them.
+; Entry: X object. Exit: no caller reads a register after it.
 SevenFromFrame2_0F6B:
     jsr ListThenScatter0F6B
     inc a:OBJ_WORK_E,x
@@ -614,7 +614,7 @@ SevenFromFrame2_0F6B_at0:
 ; WHAT IT DOES: OBJ_WORK_O the half and OBJ_WORK_N how near the object is to the level ends at screens 4 and 5.
 ; HOW: The calls in turn.
 ; WAITS: no.
-; Entry: X object. Exit: as the last call, compare or load left them.
+; Entry: X object. Exit: no caller reads a register after it.
 SideOfLevelEnds10CC:
     lda a:OBJ_X_LO,x
     clc
@@ -672,7 +672,7 @@ SideOfLevelEnds10CC_at5:
 ; WHAT IT DOES: Halves OBJ_WORK_F and hops by the facing.
 ; HOW: The calls in turn.
 ; WAITS: no.
-; Entry: X object. Exit: as the last call, compare or load left them.
+; Entry: X object. Exit: no caller reads a register after it.
 TurnHop10CCSpeeds = $BB87 ; vx by facing
 TurnHop10CC:
     lsr a:OBJ_WORK_F,x
@@ -698,7 +698,7 @@ TurnHop10CC:
 ; WHAT IT DOES: Past the level's end substate 4; else lands playing its list, then substate 1.
 ; HOW: The calls in turn.
 ; WAITS: no.
-; Entry: X object. Exit: as the last call, compare or load left them.
+; Entry: X object, Y (it reaches the landing probe). Exit: no caller reads a register after it.
 LandUnlessPast10CC:
     jsr SideOfLevelEnds10CC
     lda a:OBJ_WORK_N,x
@@ -729,7 +729,7 @@ LandUnlessPast10CC_at1:
 ; WHAT IT DOES: With $35 set: clears the random words and counters and sets $7E-$7F to $C64B.
 ; HOW: The calls in turn.
 ; WAITS: no.
-; Entry: Exit: as the last call, compare or load left them.
+; Entry: nothing. Exit: no caller reads a register after it.
 ResetKernelWords13ED:
     lda z:zGameRunning
     beq ResetKernelWords13ED_at0
@@ -754,7 +754,7 @@ ResetKernelWords13ED_at0:
 ; WHAT IT DOES: Holds the scroll limit; after OBJ_WORK_E sets raster effect $0B and sinks.
 ; HOW: The calls in turn.
 ; WAITS: no.
-; Entry: X object. Exit: as the last call, compare or load left them.
+; Entry: X object. Exit: no caller reads a register after it.
 LimitThenSink13FB:
     lda #$03
     sta a:ScrollXMaxHi
@@ -780,7 +780,7 @@ LimitThenSink13FB_at0:
 ; WHAT IT DOES: The substate's handler.
 ; HOW: The calls in turn.
 ; WAITS: no.
-; Entry: X object. Exit: as the last call, compare or load left them.
+; Entry: X object. Exit: no caller reads a register after it.
 BySubstate13FBHandlers = $B592 ; handler by substate
 BySubstate13FB:
     stz a:OBJ_WORK_L,x
@@ -799,7 +799,7 @@ BySubstate13FB:
 ; WHAT IT DOES: Hit box off, OBJ_WORK_I 192, substate on.
 ; HOW: The calls in turn.
 ; WAITS: no.
-; Entry: X object. Exit: as the last call, compare or load left them.
+; Entry: X object. Exit: no caller reads a register after it.
 HideThenWait13FC:
     stz a:OBJ_HITBOX_ON,x
     stz a:OBJ_ANIM_STEP,x
@@ -815,7 +815,7 @@ HideThenWait13FC:
 ; WHAT IT DOES: Once loaded takes a random delay; as it runs out a script and sound $4F; every frame a list on channel 4 by the scroll.
 ; HOW: The calls in turn.
 ; WAITS: no.
-; Entry: X object. Exit: as the last call, compare or load left them.
+; Entry: X object. Exit: no caller reads a register after it.
 TimedCry13FD:
     lda a:OBJ_STATE,x
     bne TimedCry13FD_at0
@@ -861,7 +861,7 @@ TimedCry13FD_at3:
 ; WHAT IT DOES: Runs $B82E; after OBJ_WORK_D launches and steps the state.
 ; HOW: The calls in turn.
 ; WAITS: no.
-; Entry: X object. Exit: as the last call, compare or load left them.
+; Entry: X object, Y (it reaches the sound in DripAbove16CC). Exit: no caller reads a register after it.
 ThenLaunch16CB:
     jsr DripAbove16CC
     dec a:OBJ_WORK_D,x
@@ -884,7 +884,7 @@ ThenLaunch16CB_at0:
 ; WHAT IT DOES: At step 7 of slot $18's list restarts.
 ; HOW: The calls in turn.
 ; WAITS: no.
-; Entry: X object. Exit: as the last call, compare or load left them.
+; Entry: X object. Exit: no caller reads a register after it.
 RestartWithSlot18Step7_18DB:
     lda a:OBJ_ANIM_STEP+24
     beq RestartWithSlot18Step7_18DB_at0
@@ -903,7 +903,7 @@ RestartWithSlot18Step7_18DB_at1:
 ; WHAT IT DOES: Three rounds of substate 2, then state 6.
 ; HOW: The calls in turn.
 ; WAITS: no.
-; Entry: X object. Exit: as the last call, compare or load left them.
+; Entry: X object. Exit: no caller reads a register after it.
 CountRoundsThenState6_18DC:
     dec a:OBJ_WORK_E,x
     bne CountRoundsThenState6_18DC_at0
@@ -928,7 +928,7 @@ CountRoundsThenState6_18DC_at1:
 ; WHAT IT DOES: After OBJ_WORK_E state 6.
 ; HOW: The calls in turn.
 ; WAITS: no.
-; Entry: X object. Exit: as the last call, compare or load left them.
+; Entry: X object. Exit: no caller reads a register after it.
 CountThenState6_18DC:
     dec a:OBJ_WORK_E,x
     bne CountThenState6_18DC_at0
@@ -945,7 +945,7 @@ CountThenState6_18DC_at0:
 ; WHAT IT DOES: After OBJ_WORK_E: no frame, 32 counts, substate on.
 ; HOW: The calls in turn.
 ; WAITS: no.
-; Entry: X object. Exit: as the last call, compare or load left them.
+; Entry: X object. Exit: no caller reads a register after it.
 CountThenHold18DC:
     dec a:OBJ_WORK_E,x
     bne CountThenHold18DC_at0

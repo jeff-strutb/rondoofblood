@@ -1000,7 +1000,7 @@ void FallThenBurst12DE(uint8_t slot)
         return;
     }
     jsr_push(0xCF09);
-    StartEightAtBE_12DE();
+    StartEightAtBE_12DE(slot, cpu.y);
     jsr_pop();
     jsr_push(0xCF0C);
     ClearObject(slot);

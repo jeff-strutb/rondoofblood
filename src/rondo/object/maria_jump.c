@@ -268,7 +268,7 @@ static void land_on_mark(MExit *e, uint8_t x, uint8_t y)
     mx_regs(e, r_cmp(r_lda(regs_kept(), value), value, LANDING_SPEED_TOP));
     if (value == LANDING_SPEED_TOP) {
         jsr_push(0xAB19);
-        mx_regs(e, MariaReplaceSlotsOneTwoKind5());
+        MariaReplaceSlotsOneTwoKind5();
         jsr_pop();
         jsr_push(0xAB1E);
         mx_sound(e, SOUND_LANDED, SoundCommand(SOUND_LANDED, mx_x_from(x, y, *e), mx_y_from(x, y, *e)));
@@ -476,7 +476,7 @@ MExit MariaJumpLand(uint8_t x, uint8_t y)
     MariaPadForcesOff();
     jsr_pop();
     jsr_push(0xAAE0);
-    mx_regs(&e, MariaReplaceSlotsOneTwoKind5());
+    MariaReplaceSlotsOneTwoKind5();
     jsr_pop();
     jsr_push(0xAAE5);
     mx_sound(&e, SOUND_LANDED, SoundCommand(SOUND_LANDED, mx_x_from(x, y, e), mx_y_from(x, y, e)));
@@ -647,7 +647,7 @@ static bool landing_checks(MExit *e, uint8_t x, uint8_t y, bool fall)
         return true;
     }
     jsr_push(0xAA99);
-    mx_then(e, MariaCheckBit3Under(mx_x_from(x, y, *e), mx_y_from(x, y, *e)));
+    MariaCheckBit3Under();
     jsr_pop();
     return false;
 }
@@ -777,7 +777,7 @@ MExit MariaStateFall(uint8_t x, uint8_t y)
         return e;
     }
     jsr_push(0xACDE);
-    mx_then(&e, MariaCheckBit3Under(mx_x_from(x, y, e), mx_y_from(x, y, e)));
+    MariaCheckBit3Under();
     jsr_pop();
     value = RD8(OBJ->vy_lo[OBJECT_PLAYER]);
     lo = add_bytes(value, FALL_GRAVITY, false);

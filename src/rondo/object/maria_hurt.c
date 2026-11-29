@@ -1089,7 +1089,7 @@ MExit MariaHurtKnocked(uint8_t x, uint8_t y)
             mx_then(&e, MariaJumpLand(column, mx_y_from(x, y, e)));
             jsr_pop();
             jsr_push(0xB5D8);
-            mx_regs(&e, MariaReplaceSlotsOneTwoKind5());
+            MariaReplaceSlotsOneTwoKind5();
             jsr_pop();
             mx_regs(&e, r_lda(regs_kept(), SOUND_LAND_HURT));
             mx_sound(&e, SOUND_LAND_HURT,
@@ -1114,7 +1114,7 @@ MExit MariaHurtKnocked(uint8_t x, uint8_t y)
         return e;
     }
     jsr_push(0xB5CA);
-    mx_then(&e, MariaCheckBit3Under(mx_x_from(x, y, e), mx_y_from(x, y, e)));
+    MariaCheckBit3Under();
     jsr_pop();
     mx_regs(&e, MariaGravityLight());
     return e;
@@ -1172,7 +1172,7 @@ MExit MariaHurtThrown(uint8_t x, uint8_t y)
                     WR8(OBJ->vy_hi[OBJECT_PLAYER], 0);
                     mx_regs(&e, r_v(r_c(r_lda(regs_kept(), row.value), row.carry), row.overflow));
                     jsr_push(0xB537);
-                    mx_regs(&e, MariaReplaceSlotsOneTwoKind5());
+                    MariaReplaceSlotsOneTwoKind5();
                     jsr_pop();
                     timer = RD8(OBJ->hurt_timer[OBJECT_PLAYER]);
                     mx_regs(&e, r_cmp(r_lda(regs_kept(), timer), timer, HOLD_STOPPED));
@@ -1198,7 +1198,7 @@ MExit MariaHurtThrown(uint8_t x, uint8_t y)
                 }
             }
             jsr_push(0xB54A);
-            mx_then(&e, MariaCheckBit3Under(mx_x_from(x, y, e), mx_y_from(x, y, e)));
+            MariaCheckBit3Under();
             jsr_pop();
         }
     }
@@ -1235,7 +1235,7 @@ MExit MariaHurtThrownLanded(void)
     mx_regs(&e, r_tst(regs_kept(), THROWN_LAND_EVERY, count));
     if ((count & THROWN_LAND_EVERY) == 0) {
         jsr_push(0xB576);
-        mx_regs(&e, MariaReplaceSlotsOneTwoKind5());
+        MariaReplaceSlotsOneTwoKind5();
         jsr_pop();
     }
     jsr_push(0xB579);

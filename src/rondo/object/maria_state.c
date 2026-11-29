@@ -64,10 +64,12 @@ MExit MariaStateDispatch(uint8_t x, uint8_t y)
         handler = mx_none();
         break;
     case STATE_WALK_AT:
-        handler = MariaStateWalk(doubled, y);
+        MariaStateWalk();
+        handler = mx_none();
         break;
     case STATE_CROUCH_AT:
-        handler = MariaStateCrouch(doubled, y);
+        MariaStateCrouch();
+        handler = mx_none();
         break;
     case STATE_JUMP_AT:
         handler = MariaStateJump(doubled, y);

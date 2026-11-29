@@ -198,6 +198,30 @@ SAT word 3's priority flip from OBJ_SPRITE_FLIP stay run-time inputs of the obje
   set, the rest of the objects in slots, chosen at build time so every band's set and every vertical blank's slot
   uploads fit. The rule for choosing (which objects go to slots) is the open design point.
 
+**The chooser** (`tools/snes/port/placement.py`, over the cart's 3,000-frame run traced every frame: snesbox `trace`
+of the object tables and the zero page). Expected before it ran: the gallop's set 6 (the carriage and horses, 126
+cells, 772 frame changes in 240 frames) resident; Death's set 4 (one object, 23-cell frames, 136 changes in 240) and
+the rest in slots; the windows near full with set 6 resident (A ~100-125 of 128); slot uploads peaking at ~23-28 cells
+in a game frame (Death's changes), against a room of 20 a vertical blank (2,560 bytes: ~15 of the ~22 lines the cart
+left the cells): over in Death's change frames unless set 4 is resident too, which the windows may not hold.
+
+**Measured: no assignment fits both budgets** (2,591 game frames; per part, every subset of its sets made resident
+tried; windows 128 cells; room 20 cells a vertical blank, also tried at 24 and 29):
+
+| part (run's stage frames) | best choice: resident / in slots | window A resident + slots | window B | windows fit | slot uploads a frame: most, median | frames over 20 (24, 29) |
+|---|---|---|---|---|---|---|
+| 0-10 | 5, 6 / - | 18 + 0 | 3 + 0 | yes | 0, 0 | 0 |
+| 11-911 | - / 5, 6 | 0 + 134 | 0 + 99 | **no** | 62, 0 | 118 (84, 77) |
+| 912-1496 | 4, 8 / 5, 6 | 86 + 40 | 0 + 41 | yes | 62, 8 | 152 (112, 112) |
+| 1497-2591 | 0, 6 / 3, 4, 5, 8 | 77 + 46 | 118 + 5 | yes | 23, 12 | 5 (0, 0) |
+
+Why: set 6 (the carriage and horses) alone needs 152 cells in window B in part 11-911 and 131 in 912-1496 (more than a
+window as one resident set); as eight objects in slots it reserves 134 cells in A and its frame changes reach 62
+cells in a game frame (7.9 KB: twice a vertical blank). Death's set 4 needs 85-99 cells in A resident, 23 a change in
+a slot. Only the last part fits, with room 24. What would change the numbers (not built, a decision): parts finer than
+the original's loads (the gallop's cycle resident per part, Death's frames by part), more bands than two (OBSEL's
+name base switched at two lines), or the objects' slots sized and shared by part rather than one slot per object.
+
 **The interface spec for porters (draft).** A hand-ported routine: reads and writes the game's RAM at the
 decompilation's addresses (work RAM $2000-$3FFF as BW-RAM bank $40, zero page in I-RAM with D = 0: the game state
 exact to the C); reads the stage's data from the build's SNES-form tables at 24-bit addresses (rom_alloc symbols: no

@@ -14,6 +14,8 @@
  *   wram NAME       S-CPU work RAM (128 KB) as DIR/NAME.wram
  *   poke BB:AAAA V [N]  write byte V (hex) at BB:AAAA through the S-CPU bus; with N, before each of N frames run
  *   reset           the console's reset (retro_reset): the cart's RAM and BW-RAM kept, as on the cart
+ *   trace NAME A N [A2 N2]  from then on, after every frame, the bus's bytes A..A+N-1 (and A2..) appended to
+ *                   DIR/NAME.trc (hex addresses and lengths)
  * Memory is read through the core's S-CPU bus between frames (I-RAM, BW-RAM: no side effects).
  */
 #include <dlfcn.h>
@@ -138,11 +140,24 @@ static uint8_t (*bus_read)(uint32_t);
 static void (*bus_write)(uint32_t, uint8_t);
 static void (*snapshot)(uint8_t *);
 
+/* trace NAME FROM LEN [FROM LEN]: after every frame run from then on, the bus's bytes FROM..FROM+LEN-1 (two ranges at
+ * most) appended to OUT/NAME.trc */
+static FILE *trace_f;
+static uint32_t trace_at[2], trace_n[2];
+static void trace_frame(void)
+{
+    if (!trace_f)
+        return;
+    for (int r = 0; r < 2; r++)
+        for (uint32_t i = 0; i < trace_n[r]; i++)
+            fputc(bus_read(trace_at[r] + i), trace_f);
+}
 static void run(unsigned long n)
 {
     while (n--) {
         run_p();
         frames++;
+        trace_frame();
     }
 }
 
@@ -273,6 +288,15 @@ int main(int argc, char **argv)
             FILE *f = open_out(a1, "wram");
             fwrite(snap, 1, 0x20000, f);
             fclose(f);
+        } else if (!strcmp(cmd, "trace")) {
+            char nm[128];
+            unsigned a0 = 0, n0 = 0, a1_ = 0, n1 = 0;
+            if (sscanf(line, "%*s %127s %x %x %x %x", nm, &a0, &n0, &a1_, &n1) < 3) {
+                fprintf(stderr, "snesbox: bad line: %s", line);
+                return 2;
+            }
+            trace_f = open_out(nm, "trc");
+            trace_at[0] = a0; trace_n[0] = n0; trace_at[1] = a1_; trace_n[1] = n1;
         } else if (!strcmp(cmd, "reset") && c == 1) {
             reset_p();
         } else if (!strcmp(cmd, "poke") && c >= 2) {
@@ -295,6 +319,8 @@ int main(int argc, char **argv)
         }
     }
     fclose(s);
+    if (trace_f)
+        fclose(trace_f);
     printf("snesbox: %lu frames\n", frames);
     return 0;
 }

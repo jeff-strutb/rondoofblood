@@ -16,7 +16,7 @@ Everything a writer needs to start. The full rules are in PROCEDURE.md; read a s
 
 - Typed C: parameters and return values, named fields (`OBJ->…`, `ZP->…`), named constants, ordinary `if`, loops
   and calls.
-- **No instruction steps** (PROCEDURE section 3): no `op_*` calls from `ops6280.h`, no register file stepped
+- **No instruction steps** (PROCEDURE section 3): no one-call-per-instruction C (the old `op_*` steps; `ops6280.h` is gone), no register file stepped
   instruction by instruction. Registers and flags appear only where a value really passes through them, and in
   the routine's `abi_` wrapper.
 - Calls into an overlay window go to the routine loaded there (`routine_at`, `resident_at`), not to one file's copy.

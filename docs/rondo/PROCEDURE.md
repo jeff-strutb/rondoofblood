@@ -40,7 +40,7 @@ locals, loops, structs and named RAM are preferred where exactness allows,
 as Aladdin's strategy advises for the native step.
 
 No instruction steps (Jeff, 2026-11-28): a routine's body is not written one
-call per instruction (`op_lda`, `op_cmp` and the rest of `ops6280.h`), nor
+call per instruction (`op_lda`, `op_cmp` and the like, from the removed `ops6280.h`), nor
 by stepping a register file instruction by instruction. It says what the
 routine does: typed parameters and return values, named fields, ordinary
 `if`, loops and calls. Registers and flags appear where a value really

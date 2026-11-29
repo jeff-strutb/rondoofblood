@@ -12,7 +12,7 @@ other warnings are counted and listed, and do not fail.
 
 It also checks that the files link: run on every file, it fails on a function or variable that one file uses
 and no file defines, other than the machine's interface (the headers that stand for the CPU, its memory and the
-original code: machine.h, ops6280.h, access.h, card.h, card_access.h) and the C library. A routine whose C body is
+original code: machine.h, access.h, card.h, card_access.h) and the C library. A routine whose C body is
 deleted while others still call it fails here, as compiling one file at a time cannot show.
 
     python3 tools/rondo/ccheck.py            every file, and the link; exit 1 if any fails
@@ -35,7 +35,7 @@ FLAGS = ["-std=c11", "-O2", "-Wall", "-Wextra",
          "-Werror=incompatible-pointer-types", "-Werror=uninitialized", "-Werror=sometimes-uninitialized",
          "-I", os.path.join(TOP, "src", "rondo", "include"), "-I", os.path.join(TOP, "syscard", "include")]
 WARNING = re.compile(r"warning: .*\[(-W[\w-]+)\]")
-INTERFACE = [os.path.join(TOP, "src", "rondo", "include", h) for h in ("machine.h", "ops6280.h", "access.h")] + \
+INTERFACE = [os.path.join(TOP, "src", "rondo", "include", h) for h in ("machine.h", "access.h")] + \
             [os.path.join(TOP, "syscard", "include", h) for h in ("card.h", "card_access.h")]
 LIBC = {"memcpy", "memset", "memmove", "memcmp", "bzero", "abort"}
 

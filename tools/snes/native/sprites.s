@@ -499,7 +499,10 @@ EmitCell:
     cmp #128
     bcc :+
     jmp @skip
-:   lda z:Ovl                   ; sprite palette 0 below the flat line (the raster effects 8, 14, 23, 25, 29)
+:   lda z:FlatLine              ; sprite palette 0 below the flat line (the raster effects 8, 14, 23, 25, 29)
+    cmp #224
+    bcs @plain                  ; no flat line on the picture
+    lda z:Ovl
     bne @plain
     lda z:SPal
     and #$00FF
@@ -507,9 +510,6 @@ EmitCell:
     cmp #FLATPAL                ; a test build: another palette flattened in place of 0
 .endif
     bne @plain
-    lda z:FlatLine
-    cmp #224
-    bcs @plain                  ; no flat line on the picture
     lda z:SBig
     and #$00FF
     beq :+
@@ -573,34 +573,28 @@ EmitCell:
     jsr SlotSingle
 @tile:
     jsr SlotTile
-    pha
+    sta z:MI3                   ; the tile (its ninth bit the attribute's bit 0)
     lda z:OamIdx
     asl a
     asl a
     clc
     adc z:OamW
     tax                         ; OAM byte offset in this table's buffer
-    sep #$20
-    .a8
-    lda z:SX
-    sta f:OamBuf,x
-    lda z:SY                    ; the SNES draws an object from the line after its Y
+    lda z:SY                    ; Y (the SNES draws an object from the line after it) and X
     dec a
-    sta f:OamBuf+1,x
-    rep #$20
-    .a16
-    pla
-    sep #$20
-    .a8
-    sta f:OamBuf+2,x
     xba
-    and #$01
-    ora z:SAttr
-    sta f:OamBuf+3,x
-    rep #$20
-    .a16
-    lda z:OamIdx                ; what the table's end needs of the object: its PC Engine palette and cell
-    tax
+    and #$FF00
+    sta z:MI2
+    lda z:SX
+    and #$00FF
+    ora z:MI2
+    sta f:OamBuf,x
+    lda z:SAttr                 ; the tile and the attribute
+    and #$00FF
+    xba
+    ora z:MI3
+    sta f:OamBuf+2,x
+    ldx z:OamIdx                ; what the table's end needs of the object: its PC Engine palette and cell
     sep #$20
     .a8
     lda z:SPal
@@ -789,22 +783,28 @@ SlotTileTab:                    ; by slot: its first tile, 4 (q AND 3) + 64 (q >
 SetWin:
     .a16
     .i16
+    phx
     and #$0001
     sta z:Win
-    xba
-    asl a
-    sta z:WOffC                 ; 512 w
-    lsr a
-    sta z:WOffS                 ; 256 w
-    lsr a
-    sta z:WOffF                 ; 128 w
-    lsr a
-    lsr a
-    lsr a
-    sta z:WOffU                 ; 16 w
-    xba
-    asl a
-    sta z:WVram                 ; $2000 w (512 x 16 w): the window's VRAM words
+    beq :+
+    ldx #$0200
+    stx z:WOffC                 ; 512 w
+    ldx #$0100
+    stx z:WOffS                 ; 256 w
+    ldx #$0080
+    stx z:WOffF                 ; 128 w
+    ldx #$0010
+    stx z:WOffU                 ; 16 w
+    ldx #$2000
+    stx z:WVram                 ; $2000 w: the window's VRAM words
+    plx
+    rts
+:   stz z:WOffC
+    stz z:WOffS
+    stz z:WOffF
+    stz z:WOffU
+    stz z:WVram
+    plx
     rts
 
 ; The windows the piece at SY (SBig: 32 tall) needs: Need 1 A, 2 B, 3 both. 16-bit.

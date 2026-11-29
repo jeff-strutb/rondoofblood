@@ -413,6 +413,25 @@ and it does not fit VRAM. Not built.**
   the video. The planner's numbers with every game frame planned (`plan4c/tables.py`, band line 120): 1.45 cells a
   frame before the loop, 0 in the loop, 236 late cells at a room of 14 (230 of them the parts' seeds at g 0, 836,
   900, 1485).
+- **The objects with no metasprite and the two bad phases (2026-11-29): one cause, fixed.** Traced (objects' sets
+  and frames and the state every frame, 3,000 frames): of the 1,913, the ones before the game's frames had RAM not
+  yet set up; the rest were sets 5 and 6 (the horses 81, 82, the wheels 75-78, 83), 690 of them with a part on the
+  picture. Two causes. (1) The cart's g ran **one behind** the timeline's in every frame (2,803 of 2,803): the
+  timeline's g 0 is the stage's first frame in mode $05 (sprlayout.py trace_frames), one tick before the first
+  object write, where the cart started its count; each frame used the state of the frame before, so where the
+  horses change frame the record was missing or its cells elsewhere (game frames 1,840 and 1,882). The count now
+  starts at 1. (2) A record was left out when any of the frame's cells had no place in the state, though the planner
+  places only the cells on the picture (an object off the screen's edge took the whole horse with it): the record
+  is now kept, such an object flagged not drawn (flags bit 2) and counted when it is on the picture (+14).
+  **Measured** (3,000 frames, no input): **12 of 12 sampled pictures pixel-identical**; objects with no metasprite
+  **0**; flagged objects on the picture **1** (the planner's 3 cells with no room, g 873, 1,462, 1,467: item 3);
+  counters 357 / 196 / 0 / 0 / 14 / 0 / 0 / 1; **2,759 SA-1 frames finished** (old cart 2,627; fewer than the
+  2,832 before because the horses and wheels are drawn now).
+- **The hearts' digits drawn as two blocks: vram.s, from before 4c.** NVGetN and NVPutN (the runs of words the
+  stage's edits read and write) kept their buffer index in X across NVCellPlace, which leaves X the cell x 3: a
+  run's five words were all read into and written from NVBuf + 3 x cell, so BlendStageTileRows wrote one word to
+  all five rows (the hearts' cells $194-$195, rows 6-10, plane 0: solid blocks), and wrote past NVBuf.
+  X is kept around the call now; the digits are right (the pool's cell matches the glyphs, sprcheck identical).
 - **A per-frame band line** (the OBSEL switch chosen each frame from where the objects are): in 799 of the 1,466
   frames the input-driven objects reach lines the gallop is on, so no line separates them; their slots still need
   the common table.

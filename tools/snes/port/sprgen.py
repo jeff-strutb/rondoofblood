@@ -11,7 +11,7 @@ What the cart reads (sprdata.inc names each table; 24-bit pointers, little-endia
               dx left (each signed), wide (bit 0), the part's attribute byte (b4: bit 7 priority, low nibble palette,
               bits 4-6 the pattern's: an add carries into bit 7 as on the PC Engine), objects right, objects left,
               then 4 bytes an object: dy, dx (signed, from the part's place), tile (low 8), flags (bit 0 tile bit 8,
-              bit 1 32 x 32, bit 6 flipped across, bit 7 flipped down)
+              bit 1 32 x 32, bit 2 its cell has no place in the state: not drawn (sets 5, 6), bit 6 flipped across, bit 7 flipped down)
   SdSlotOf    88: each object slot's sprite slot (0-5) or $FF
   SdSlot      6 x 8: base tile (2), VRAM word (2), width in cells (1), rows (1), unused (2)
   SdSlotGfx   per slot set (1, 3, 4, 8: 4 x 3) a table 256 x 5 parts x 4: graphics (3), rows (1); 0: none
@@ -112,7 +112,9 @@ def build(blob, blob_base, base):
     out.put(bytes(lptr), "SdListPtr")
 
     # ---- records
-    def record(st_, fr, tile_of):
+    def record(st_, fr, tile_of, unplaced=False):
+        """unplaced: an object whose cell tile_of has no place for is kept, flagged not drawn (bit 2): sets 5 and 6,
+        whose states place only the cells on the picture at the frames that use them (sprlayout.needs)"""
         desc, parts_ = sets[st_][fr]
         r = bytearray([len(parts_)]) + struct.pack("<H", desc)
         for pt, objs in parts_:
@@ -127,9 +129,13 @@ def build(blob, blob_base, base):
                 for dy, dx, cell, big, hf, vf in objs[left]:
                     t = tile_of(cell, big)
                     if t is None:
-                        return None
-                    ob.append(bytes([(dy - py) & 0xFF, (dx - px) & 0xFF, t & 0xFF,
-                                     (t >> 8) | (2 if big else 0) | (0x40 if hf else 0) | (0x80 if vf else 0)]))
+                        if not unplaced:
+                            return None
+                        t, off = 0, 4
+                    else:
+                        off = 0
+                    ob.append(bytes([(dy - py) & 0xFF, (dx - px) & 0xFF, t & 0xFF, (t >> 8) | off |
+                                     (2 if big else 0) | (0x40 if hf else 0) | (0x80 if vf else 0)]))
                 sides.append(ob)
             r += bytes([len(sides[0]), len(sides[1])]) + b"".join(sides[0]) + b"".join(sides[1])
         return bytes(r)
@@ -300,9 +306,7 @@ def build(blob, blob_base, base):
                 tab = bytearray(256 * 3)
                 for fr in sets.get(st_, {}):
                     rk = (st_, fr, key)
-                    rec = record(st_, fr, tile56)
-                    if rec is None:
-                        continue
+                    rec = record(st_, fr, tile56, unplaced=True)
                     if rec not in rec_cache:
                         rec_cache[rec] = out.put(rec, whole=True)
                     tab[3 * fr:3 * fr + 3] = p24(rec_cache[rec])

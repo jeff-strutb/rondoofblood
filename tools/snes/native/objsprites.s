@@ -36,7 +36,8 @@ HandOver = $421400              ; 2 x 32 by buffer: OAM changed, CG changed, OBS
 SprCount = $421480              ; the counters (16-bit each): +0 vertical blanks ending with loads due not done,
                                 ; +2 the most cells waiting then, +4 objects with no slot or a frame larger than it,
                                 ; +6 frames with both palettes 3 and 4 (part 4's shared SNES palette), +8 objects past
-                                ; OAM's 128, +10 objects whose set or frame has no metasprite, +12 loads posted late
+                                ; OAM's 128, +10 objects whose set or frame has no metasprite, +12 loads posted late,
+                                ; +14 objects on the picture whose cell has no place in the state (sets 5, 6)
 ; the native direct page ($00:0400)
 DP       = $0400
 Rec      = $00                  ; 3: the frame's record
@@ -270,7 +271,8 @@ GameFrame:
     sta f:SprGOn
     rep #$20
     .a16
-    stz z:G
+    lda #$0001                  ; g 1: the timeline's g 0 is the stage's first frame in mode $05 (sprlayout.py
+    sta z:G                     ; trace_frames), one tick before its first object write (the stage's loading between)
     lda #.loword(SdLoads)
     sta z:LoadP
     lda #.loword(SdLoadsPh)
@@ -822,6 +824,21 @@ NextPart:
     .a8
     rts
 
+; an object on the picture whose flags (bit 2) say its cell has no place in the state (sets 5 and 6: off the picture
+; wherever the build's timeline uses the state): counted (SprCount+14); Z clear. Y the object's tile byte; A 16-bit.
+Unplaced:
+    .a16
+    iny
+    lda [Rec],y
+    dey
+    and #$0004
+    beq :+
+    lda f:SprCount+14
+    inc a
+    sta f:SprCount+14
+    lda #$0001
+:   rts
+
 ; a set or frame with no metasprite: nothing drawn (counted); the C's RAM as far as it is known
 NoRecord:
     .a8
@@ -1010,6 +1027,8 @@ Objects:
     lda z:ObjX
     cmp #256
     bpl @off
+    jsr Unplaced                ; a cell with no place in this state: not drawn (counted)
+    bne @off
     lda z:OamI
     cmp #128
     bcc @put

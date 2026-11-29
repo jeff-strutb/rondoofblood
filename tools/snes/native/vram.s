@@ -375,7 +375,9 @@ NVGetN:
     sta f:NVBuf,x
     bra @n
 @spr:
+    phx                         ; NVCellPlace leaves X its own (the cell x 3): the buffer index kept
     jsr NVCellPlace
+    plx
     sep #$20
     .a8
     ldy z:NVOff
@@ -431,7 +433,9 @@ NVPutN:
     jsr NVWriteWord             ; (keeps P, D and the registers)
     bra @n
 @spr:
+    phx                         ; NVCellPlace leaves X its own (the cell x 3): the buffer index kept
     jsr NVCellPlace
+    plx
     sep #$20
     .a8
     ldy z:NVOff                 ; a word written as it was changes nothing

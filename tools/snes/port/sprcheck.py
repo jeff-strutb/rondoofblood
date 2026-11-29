@@ -67,8 +67,7 @@ def snes_sprites(vid, obsel_lower):
 
 
 def pce_sprites(ir, bw, rom):
-    sys.path.insert(0, os.path.join(TOP, "build", "snes", "s4c", "tools"))
-    import writer as W
+    import sprwriter as W
     game = bw[0x2000:0xE000]
     es = W.write(game, ir)
     cs = bw[0x1000:0x1600]

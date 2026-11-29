@@ -79,7 +79,8 @@ Reset:
     jml Boot
 
 NmiRom:
-    jml Nmi
+    jml $C00000 | Nmi           ; the vertical blank's code from ROM at FastROM speed: the SCPU segment lies at ROM
+                                ; $000200 on, the offset of its copy in work RAM, so $C0:xxxx runs the same bytes
 IrqRom:
 CopRom:
     rti
@@ -141,6 +142,8 @@ Boot:
     sep #$20
     .a8
     stz $2200                   ; the SA-1 runs
+    lda #$01
+    sta $420D                   ; MEMSEL: FastROM (the vertical blank's code runs from $C0)
     lda #$81
     sta $4200                   ; NMI and the pad's auto-read on
 Main:
@@ -160,8 +163,8 @@ Nmi:
     tcd
     sep #$20
     .a8
-    phk
-    plb
+    pha                         ; the data bank $00: the PPU's registers and this code's variables (its copy in
+    plb                         ; work RAM; the code itself runs in bank $C0)
     lda $4210
     rep #$20
     .a16

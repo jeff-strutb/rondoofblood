@@ -3,7 +3,7 @@
 ; WHAT IT DOES: Falls without the speed limit and moves.
 ; HOW: ApplyGravityUnlimited and a tail jump to ApplyVelocity.
 ; WAITS: no.
-; Entry: X object. Exit: as the last instruction, call or jump left them.
+; Entry: X the object. Exit: X kept; no caller reads more (it ends an object's handler).
 FallStep07DE:
     jsr VecApplyGravityUnlimited
     jmp VecApplyVelocity

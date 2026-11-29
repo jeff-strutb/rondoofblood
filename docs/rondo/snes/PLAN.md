@@ -432,6 +432,31 @@ and it does not fit VRAM. Not built.**
   run's five words were all read into and written from NVBuf + 3 x cell, so BlendStageTileRows wrote one word to
   all five rows (the hearts' cells $194-$195, rows 6-10, plane 0: solid blocks), and wrote past NVBuf.
   X is kept around the call now; the digits are right (the pool's cell matches the glyphs, sprcheck identical).
+- **Loads late at the part starts, and the real vertical blank room (2026-11-29).** The old counter (+0, vertical
+  blanks ending with loads queued) counted loads posted early as well. New, always on: each ring entry carries its
+  due game frame (SdLoads' last byte: frames ahead; the cart's own uploads due at once), the hand-over the table's g;
+  after the ring stops, entries due by the table shown are late (+16 vertical blanks, +18 halves, +24 the most at
+  once); +20/+22 the fewest and most 64-byte halves moved when the line limit ended the ring. Measured before
+  changes (3,000 frames): **291 late vertical blanks, 6,540 late halves**, 4,856 at g 828-937 and 777 at g
+  1,483-1,499; the room **9-10 halves (~5 cells)** where the line ended it, 16% of those vertical blanks none (the
+  planner had assumed 14 cells). Where the vertical blank goes (`ncart.py --diag`, NmiLines, median line): starts
+  225, sprites' hand-over to 232, the map to 239, raster to 241, the ring to 250, background uploads to 250; lines
+  254-261 unused. Three changes, each measured:
+  1. The planner (`plan4c/tables.py`): a part's seeded units are loaded at their first use, not all at the part's
+     start; the table holding most of the part's first 8 frames' units is kept off the picture the 30 frames before
+     the part, so its seeds go up then. Planner: late cells at room 14 **236 -> 0**, 1.85 cells a frame before the
+     loop, the loop 0. Cart: 6,540 -> 3,552 late halves (the g 1,485 burst gone).
+  2. The ring may start loads until line 257 (was 250) when no background upload waits. Cart: 3,552 -> 323; the
+     line-limited vertical blanks 370 -> 86, their room 14-16 halves.
+  3. The ring's loop: channel 0's registers by direct page, the line read every second load, one width switch a
+     load. Cart: **323 -> 120 late halves** (28 vertical blanks, 18 at most at once), the room **18-20 halves**
+     (6-8 while background uploads wait: then the ring stops at 250). The schedule's room set to the measured 7
+     cells (no change in the cart's lateness).
+  **Now** (3,000 frames, no input): late **120 halves** (60 cells; 116 before the loop: g 836-901, where the part
+  loads' background uploads hold the ring to line 250, and the cart's own uploads of streamed cells to their four
+  fixed places, 8 halves a cell, add 8-10 halves a frame to the schedule's 12-28 there); 12 of 12 sampled pictures
+  identical; counters 36 / 18 / 0 / 0 / 14 / 0 / 0 / 0 / 28 / 120 / 8 / 20 / 18; **2,756 SA-1 frames finished**.
+  Not met: 0 late before the loop.
 - **A per-frame band line** (the OBSEL switch chosen each frame from where the objects are): in 799 of the 1,466
   frames the input-driven objects reach lines the gallop is on, so no line separates them; their slots still need
   the common table.

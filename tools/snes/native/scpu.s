@@ -226,10 +226,6 @@ Nmi:
 .endif
     jsr SprVblank               ; a finished sprite table: its OAM, colours, OBSEL and slots (objsprites.s's hand-over)
 .ifdef DIAG
-    ldy #0
-    jsr OamLog
-.endif
-.ifdef DIAG
     ldy #2
     jsr VMark                   ; diagnosis: the line here
 .endif
@@ -555,7 +551,11 @@ MoveMapBlock:
 ; T2 and T3 from the top, the lower band's table from line SPR_CUT); each sprite slot whose wanted graphics differ
 ; from what it holds, by DMA (one for a full-width slot, one a tile row for a narrower one).
 SPR_CUT  = 120                  ; sprgen.py CUT: the lower band's first line
-SPR_RING_END = 250              ; the last line a cell load may start on
+SPR_RING_END = 250              ; the last line a cell load may start on while background uploads wait (MoveUploads
+                                ; after it, to line 254)
+SPR_RING_LAST = 257             ; with none waiting: the line is looked at every second load (~1 line each), so the
+                                ; last two end by 260, the vertical blank's end 261
+                                ; (measured: the vertical blank's other steps end by line 241 at the median)
 SprSeqS  = $3000 + $02D0        ; objsprites.s's I-RAM, as the S-CPU sees it
 SprShownS = $3000 + $02D1
 RingTailS = $3000 + $02D2
@@ -627,6 +627,8 @@ SprVblank:
     ldx SprHo
     lda f:HandOverS+2,x         ; the lower band's OBSEL
     sta ObselTab+3
+    lda f:HandOverS+3,x         ; the shown table's game frame (low byte)
+    sta SprGS
     ldy #$0000
 @slot:
     rep #$20
@@ -762,31 +764,51 @@ SprRing:
     .i16
     lda #$80
     sta $2115
-    ldx #$1801
-    stx $4300
-@next:
+    phd
+    pea $4300                   ; D: channel 0's registers ($4300-$4306)
+    pld
+    ldx #$1801                  ; A to B, two registers: $2118/9
+    stx z:$00
     rep #$20
     .a16
+    stz SprMv
+@next:
     lda RingHeadS
     cmp RingTailS
-    bne :+
+    beq @empty
+    lda SprMv                   ; the line looked at every second load (one each ~1 line)
+    lsr a
+    bcs @go
     sep #$20
     .a8
-    rts
-:   sep #$20
-    .a8
     lda IR+VInidisp
-    bmi @go
-    jsr VLine
+    bmi @go16
+    lda $213F                   ; the counters' latch flip-flops reset
+    lda $2137                   ; H and V latched
+    lda $213D
+    xba
+    lda $213D
+    and #$01
+    xba
     rep #$20
     .a16
-    lda VNow
-    cmp #SPR_RING_END
-    bcs @over
     cmp #225
     bcc @over
-@go:
+    cmp #SPR_RING_LAST
+    bcs @over
+    cmp #SPR_RING_END
+    bcc @go
+    sep #$20
+    .a8
+    lda IR+VUpHead              ; past SPR_RING_END only with no background upload waiting
+    cmp IR+VUpTail
     rep #$20
+    .a16
+    bne @over
+    bra @go
+@go16:
+    rep #$20
+@go:
     .a16
     lda RingHeadS
     and #$00FF
@@ -795,23 +817,41 @@ SprRing:
     asl a
     tax
     lda f:CellRingS,x
-    sta $4302
-    lda f:CellRingS+4,x
-    sta $2116
+    sta z:$02                   ; source
+    lda f:CellRingS+2,x
+    sta z:$04                   ; bank (and $4305, set next)
     lda f:CellRingS+6,x
-    sta $4305
+    sta z:$05                   ; bytes
+    lda f:CellRingS+4,x
+    sta $2116                   ; VRAM word
     sep #$20
     .a8
-    lda f:CellRingS+2,x
-    sta $4304
     lda #$01
     sta $420B
     rep #$20
     .a16
     inc RingHeadS
+    inc SprMv
     bra @next
+@empty:
+    pld
+    sep #$20
+    .a8
+    rts
 @over:
     .a16
+    pld
+    lda SprMv                   ; the room: cells moved before the line limit (fewest +20, most +22)
+    cmp f:SprCountS+22
+    bcc :+
+    sta f:SprCountS+22
+:   lda f:SprCountS+20
+    beq :+
+    cmp SprMv
+    bcc :++
+:   lda SprMv
+    sta f:SprCountS+20
+:   jsr SprLate
     lda RingTailS
     sec
     sbc RingHeadS
@@ -826,7 +866,56 @@ SprRing:
     .a8
     rts
 
+; The cells left in the ring due by the table shown (their due game frame's low byte at or before SprGS): late.
+; Counted: the vertical blank (+16), the cells (+18), the most at once (+24). A 16-bit.
+SprLate:
+    .a16
+    stz SprT
+    lda RingHeadS
+@l:
+    cmp RingTailS
+    beq @done
+    pha
+    and #$00FF
+    asl a
+    asl a
+    asl a
+    tax
+    sep #$20
+    .a8
+    lda f:CellRingS+3,x
+    sec
+    sbc SprGS
+    beq :+
+    bpl @nl
+:   rep #$20
+    .a16
+    inc SprT
+@nl:
+    rep #$20
+    .a16
+    pla
+    inc a
+    bra @l
+@done:
+    lda SprT
+    beq @out
+    clc
+    adc f:SprCountS+18
+    sta f:SprCountS+18
+    lda f:SprCountS+16
+    inc a
+    sta f:SprCountS+16
+    lda SprT
+    cmp f:SprCountS+24
+    bcc @out
+    sta f:SprCountS+24
+@out:
+    rts
+
 SprB:   .byte 0
+SprGS:  .byte 0
+SprMv:  .word 0
 SprR:   .word 0
 SprHo:  .word 0
 SprT:   .word 0, 0

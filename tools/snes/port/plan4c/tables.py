@@ -10,7 +10,9 @@ size = lambda u: 4 if u >= 0x1000 else 1
 ROOM = 7
 LOOP_SRC_END = 5400
 FREE_T = 2                      # a part's first frames' table, filled during the W_FREE frames before it
-W_FREE = 0                      # off: measured, it made the loop load 558 cells a period (PLAN 4c)             # the loop's periods taken from before the first run's death sequence (from g ~5,426)
+W_FREE = 0                      # off: measured, it made the loop load 558 cells a period (PLAN 4c)
+W_AHEAD = 30                    # a part's first table kept off the picture this many frames before the part starts
+FIRST_F = 8                     # the part's first frames whose cells pick that table             # the loop's periods taken from before the first run's death sequence (from g ~5,426)
 
 def plan(cut=128, end=None, loops=3):
     S.CUTS = [cut]
@@ -96,11 +98,22 @@ def plan(cut=128, end=None, loops=3):
             tabs = [set(), set(), set()]
             tabs[FREE_T] = first
         seeds[i0] = tabs
+    # each part's first table (the seed table with most of its first frames' units): off the picture the W_AHEAD
+    # frames before the part, so its seeds can go up then
+    ahead = {}
+    for i0, tabs in seeds.items():
+        if i0 == 0:
+            continue
+        first = set().union(*(need[seq[i]] for i in range(i0, min(len(seq), i0 + FIRST_F))))
+        r = max(range(3), key=lambda t: (sum(size(k[0]) for k in tabs[t] & first), -t))
+        for i in range(max(0, i0 - W_AHEAD), i0):
+            ahead[i] = r
+    pending = [dict() for _ in range(3)]                     # table -> seeded unit -> its load (due at first use)
     for i, g in enumerate(seq):
         if i in seeds:                                  # a part's start: its tables seeded (its own load)
             for t in range(3):
                 lastd = {c: v[1] for c, v in cells[t].items()}
-                cells[t].clear(); where[t].clear()
+                cells[t].clear(); where[t].clear(); pending[t].clear()
                 fr = sorted({(x, y) for x in range(8) for y in range(8)} & free0, key=lambda c: (c[1], c[0]))
                 for k in sorted(seeds[i][t], key=lambda k: -size(k[0])):
                     q = k[0] >= 0x1000
@@ -111,10 +124,10 @@ def plan(cut=128, end=None, loops=3):
                     for c in S.cover(pl, q):
                         fr.remove(c); cells[t][c] = (k, i - 1)
                     where[t][k] = pl
-                    loads.append({"unit": k, "table": t, "by": i, "after": aft, "seed": True, "place": pl})
+                    pending[t][k] = {"unit": k, "table": t, "after": aft, "seed": True, "place": pl}
         N = need[seq[i]] if False else need[g]
         nxt_seed = min([i0 for i0 in seeds if i0 > i] or [1 << 30])
-        avoid = FREE_T if W_FREE and 0 < nxt_seed - i <= W_FREE else None       # the next part's table kept off screen
+        avoid = FREE_T if W_FREE and 0 < nxt_seed - i <= W_FREE else ahead.get(i)  # the next part's table kept off
         t = max([t for t in range(3) if t != avoid], key=lambda t: (sum(size(k[0]) for k in N if k in where[t]), -t))
         C, W = cells[t], where[t]
         for k in sorted(N - set(W), key=lambda k: -size(k[0])):
@@ -138,12 +151,15 @@ def plan(cut=128, end=None, loops=3):
             for c in S.cover(pl, q):
                 if c in C:
                     W.pop(C[c][0], None)
+                    pending[t].pop(C[c][0], None)
             loads.append({"unit": k, "table": t, "by": i, "after": after, "place": pl})
             W[k] = pl
             for c in S.cover(pl, q):
                 C[c] = (k, i)
         for k in N:
             if k in W:
+                if k in pending[t]:                     # a seeded unit's first use: its load due now
+                    loads.append(dict(pending[t].pop(k), by=i))
                 for c in S.cover(W[k], k[0] >= 0x1000):
                     C[c] = (k, i)
         pick[g] = t

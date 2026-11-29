@@ -21,8 +21,8 @@ What the cart reads (sprdata.inc names each table; 24-bit pointers, little-endia
   SdPal       5 x 16: by part, each PC Engine sprite palette's SNES palette ($FF none)
   SdStateG    (LOOP0 + LOOP) x 2: by game frame, the state (index) of sets 5 and 6; SdStatePh LOOP x 2 the steady loop's
   SdState     n x 8: set 5's frame table (3), set 6's (3), the lower band's table (0-2), unused
-  SdLoads     the cell loads by game frame: g (2), VRAM word (2), source (3), cells (1: 1, or 4 a quad's top
-              row pair), sorted by g, ending $FFFF; SdLoadsPh the steady loop's by phase
+  SdLoads     the cell loads by game frame: g (2), VRAM word (2), source (3), frames ahead (1: its due
+              frame less g), sorted by g, ending $FFFF; SdLoadsPh the steady loop's by phase
 """
 import collections
 import os
@@ -332,16 +332,19 @@ def build(blob, blob_base, base):
 
     # ---- the loads: each into its table at its place, from the cell's graphics of its part; due by its frame,
     # posted from the vertical blank after the place's last display (latest first under the room)
-    room = 14
+    room = 7                                        # cells a vertical blank: measured (PLAN 4c), 14-16 halves
     loadv = collections.Counter()
     posted = []
     for l in sorted(loads, key=lambda l: l["by"]):
         sz = 4 if l["unit"][0] >= 0x1000 else 1
         lo = max(l["after"] + 1, l["by"] - 60)
         vb = min(range(l["by"], lo - 1, -1), key=lambda x: (loadv[x] + sz > room, loadv[x]))
+        if loadv[vb] + sz > room:
+            rep["cells over the room (the schedule's model)"] += sz
         loadv[vb] += sz
         posted.append((seq[vb] if vb < len(seq) else seq[-1], l))
     for p, at in t3_part.items():
+        rep["T3 cells loaded at part %d's start" % p] = sum(4 if u >= 0x1000 else 1 for u in at)
         for u, pl in at.items():
             posted.append((parts[p], {"unit": (u, p), "place": pl, "table": -1}))
     ents_abs, ents_ph = bytearray(), bytearray()
@@ -359,7 +362,8 @@ def build(blob, blob_base, base):
                 rep["loads with no graphics"] += 1
                 continue
             w = base_t + 16 * (2 * (x + dx) + 32 * (y + dy))
-            e = struct.pack("<HH", gv if gv < n_abs else (gv - loop0) % S.LOOP, w) + p24(new(o)) + b"\x01"
+            ahead = max(0, min(255, (seq[l["by"]] if "by" in l else gv) - gv))     # frames before its due frame
+            e = struct.pack("<HH", gv if gv < n_abs else (gv - loop0) % S.LOOP, w) + p24(new(o)) + bytes([ahead])
             if gv < n_abs:
                 ents_abs += e
             elif gv < loop0 + 3 * S.LOOP:

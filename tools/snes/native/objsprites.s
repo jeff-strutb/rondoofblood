@@ -28,16 +28,19 @@ RingHead = $02D4                ; 16-bit: the ring's next entry to move (the S-C
 SprG     = $02D6                ; 16-bit: the game frame of the last table finished
 SprGOn   = $02D8                ; 1: g counts (game mode $05)
 ; BW-RAM bank $42
-CellRing = $420400              ; 256 x 8: source (3), unused, VRAM word (2), bytes (2)
+CellRing = $420400              ; 256 x 8: source (3), due game frame (low byte), VRAM word (2), bytes (2)
 CellDirty = $420C00             ; 512: a cell the game edited this table (vram.s), its places to get it
 DirtyList = $420E00             ; 64 x 2: those cells
 DirtyN   = $420E80              ; 2
-HandOver = $421400              ; 2 x 32 by buffer: OAM changed, CG changed, OBSEL lower, unused; 6 x 4 slot wants
+HandOver = $421400              ; 2 x 32 by buffer: OAM changed, CG changed, OBSEL lower, g (low byte); 6 x 4 slot wants
 SprCount = $421480              ; the counters (16-bit each): +0 vertical blanks ending with loads due not done,
                                 ; +2 the most cells waiting then, +4 objects with no slot or a frame larger than it,
                                 ; +6 frames with both palettes 3 and 4 (part 4's shared SNES palette), +8 objects past
                                 ; OAM's 128, +10 objects whose set or frame has no metasprite, +12 loads posted late,
-                                ; +14 objects on the picture whose cell has no place in the state (sets 5, 6)
+                                ; +14 objects on the picture whose cell has no place in the state (sets 5, 6),
+                                ; +16 vertical blanks ending with cells due by the table shown not loaded (late), +18
+                                ; those cells, +20 and +22 the fewest and most cells moved in a vertical blank the line
+                                ; limit ended, +24 the most cells late at once (scpu.s SprRing)
 ; the native direct page ($00:0400)
 DP       = $0400
 Rec      = $00                  ; 3: the frame's record
@@ -75,6 +78,7 @@ Cnt      = $3E                  ; 2
 HiB      = $40                  ; OamHigh's bits
 GfxP     = $41                  ; 3: the slot set's graphics table
 FIx      = $44                  ; 2
+Due      = $46                  ; 2: the game frame a load posted now is due by (its low byte goes into the ring)
 
 .segment "GAME"
 .a8
@@ -409,6 +413,12 @@ GameFrame:
 ; the load at [LoadP] (or [LoadPh]): its 64 bytes of the cell's top half and 64 of its bottom half into the ring
 PostLoad:
     .a16
+    ldy #$0007
+    lda [LoadP],y               ; frames ahead of its due frame, from its own game frame
+    and #$00FF
+    clc
+    adc [LoadP]
+    sta z:Due
     ldy #$0002
     lda [LoadP],y               ; VRAM word
     sta z:Tmp
@@ -422,6 +432,12 @@ PostLoad:
     bra PostCell
 PostLoadPh:
     .a16
+    ldy #$0007
+    lda [LoadPh],y
+    and #$00FF
+    clc
+    adc z:G
+    sta z:Due
     ldy #$0002
     lda [LoadPh],y
     sta z:Tmp
@@ -471,6 +487,12 @@ CellRingPush:
     sta f:CellRing,x
     lda 1,s                     ; the bank
     sta f:CellRing+2,x
+    sep #$20
+    .a8
+    lda z:Due                   ; the due frame's low byte (the S-CPU's lateness count)
+    sta f:CellRing+3,x
+    rep #$20
+    .a16
     tya
     sta f:CellRing+4,x
     lda #64
@@ -536,6 +558,8 @@ SprHomeUpload:
     asl a
     asl a
     tax
+    lda z:G                     ; due by the table being made
+    sta z:Due
     ldy #$0004
 @h:
     lda f:SdHome,x
@@ -1437,6 +1461,8 @@ Finish:
     clc
     adc #$69
     sta f:HandOver+2,x
+    lda z:G                     ; the table's game frame (low byte: the S-CPU's lateness count)
+    sta f:HandOver+3,x
     lda f:SprSeq                ; handed over (SprSeq's low bit: this buffer)
     inc a
     sta f:SprSeq

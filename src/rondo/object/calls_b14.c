@@ -72,7 +72,6 @@ static void gravity(uint8_t slot, uint16_t ret)
     jsr_pop();
 }
 
-/* BNE after StepObjectFrames: true when the list ended. */
 /* JSR FindFreeSlotFrom30's vector: true when a slot was found, in Y. */
 static void move(uint8_t slot, uint16_t ret)
 {

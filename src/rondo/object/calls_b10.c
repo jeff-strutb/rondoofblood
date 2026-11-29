@@ -100,7 +100,6 @@ static void clear_this(uint8_t slot, uint16_t ret)
     ClearObject(slot);
     jsr_pop();
 }
-/* LDA, ASL, TAY: a word index from an object column. */
 /* ROL of A through the carry. */
 static RandomResult random_(uint16_t ret)
 {

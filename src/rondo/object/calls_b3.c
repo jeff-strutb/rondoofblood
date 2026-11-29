@@ -63,7 +63,6 @@ static void start_at_place(uint8_t kind, uint8_t from, uint8_t to, uint16_t ret)
     jsr_pop();
 }
 
-
 static void clear_slot(uint8_t object, uint16_t ret)
 {
     jsr_push(ret);

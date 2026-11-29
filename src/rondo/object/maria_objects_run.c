@@ -30,8 +30,6 @@ void MariaItem3(void);                                               /* object/m
 void MariaItem6(void);                                               /* object/maria_objects_items2.c */
 void MariaItem8(void);                                               /* object/maria_objects_items2.c */
 void MariaItem6Piece(void);                                          /* object/maria_objects_items2.c */
-void MariaCrash0Object(void);                                        /* object/maria_objects_crash0.c */
-void MariaCrash0Piece(void);                                         /* object/maria_objects_crash0.c */
 
 /*
  * @routine 01E1:731 MariaRunObjectSlot
@@ -97,7 +95,7 @@ void MariaRunObjectSlot(void)
         cpu.x = MariaItem4Extra();
         break;
     case KIND_13:
-        MariaCrash0Object();
+        cpu.x = MariaCrash0Object();
         break;
     case KIND_14:
         cpu.x = MariaCrash1Object();
@@ -121,7 +119,7 @@ void MariaRunObjectSlot(void)
         MariaItem6Piece();
         break;
     case KIND_21:
-        MariaCrash0Piece();
+        cpu.x = MariaCrash0Piece();
         break;
     case KIND_22:
         cpu.x = MariaKind22();

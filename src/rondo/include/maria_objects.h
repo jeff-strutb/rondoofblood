@@ -223,6 +223,17 @@ uint8_t MariaCrash1Cross(void);
 uint8_t MariaCrash1Go(void);
 void MariaCrash1Leave(uint8_t slot);
 
+/* object/maria_objects_crash0.c */
+uint8_t MariaCrash0Object(void);
+void MariaCrash0Clear(uint8_t slot);
+uint8_t MariaCrash0Start(void);
+uint8_t MariaCrash0Rise(void);
+uint8_t MariaCrash0Hover(void);
+uint8_t MariaCrash0Rain(void);
+uint8_t MariaCrash0Leave(void);
+uint8_t MariaCrash0Drop(uint8_t slot);
+uint8_t MariaCrash0Piece(void);
+
 /* object/maria_objects_probe.c: the terrain at a point offset from an object; each answer as A leaves it. */
 uint8_t MariaObjectProbe(uint8_t object);
 uint8_t MariaObjectProbeAt(uint8_t object, uint8_t across, uint8_t down);

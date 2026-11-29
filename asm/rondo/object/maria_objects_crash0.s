@@ -4,7 +4,8 @@
 ; rise, hover, rain, leave).
 ; HOW: MariaStateDoubled, then the JMP (table,X).
 ; WAITS: no.
-; Entry: zRichterObject the slot. Exit: the processor as the state's routine left it.
+; Entry: zRichterObject the slot. Exit: X (the result) as the state's routine leaves it, the slot; MariaRunObjects
+; reads nothing else.
 MariaCrash0Object:
     jsr MariaStateDoubled
     jmp (MariaCrash0States,x)
@@ -14,7 +15,7 @@ MariaCrash0Object:
 ; WHAT IT DOES: Clears crash kind 0's object when she is hit or below the screen before it starts.
 ; HOW: The tail JMP to ClearObject through the kernel's vector.
 ; WAITS: no.
-; Entry: X the object. Exit: all registers and flags kept.
+; Entry: X the object. Exit: X kept.
 MariaCrash0Clear:
     jmp VecClearObject
 
@@ -27,8 +28,7 @@ MariaCrash0Clear:
 ; HOW: Her OBJ_STATE, OBJ_Y_HI and OBJ_FRAME; MariaStartScriptSlot3, MariaObjectFromPlayer, MariaSetVelocityYFromTable;
 ; the tail JMP to MariaObjectNextState.
 ; WAITS: no.
-; Entry: zRichterObject the slot. Exit: waiting, A her frame, N, Z and C from comparing it with $52; else as the
-; routine jumped to.
+; Entry: zRichterObject the slot. Exit: X the slot (the result).
 MariaCrash0Start:
     ldx z:zRichterObject
     lda a:OBJ_STATE
@@ -79,7 +79,7 @@ MariaCrash0Start_at0:
 ; HOW: MariaObjectApplyVelocity; her OBJ_STATE and OBJ_Y_HI; zFieldD2; the Y difference plus 8 against $10; the tail
 ; JMPs to MariaObjectNextState and ClearObject.
 ; WAITS: no.
-; Entry: zRichterObject the slot. Exit: as the last test, or the routine jumped to.
+; Entry: zRichterObject the slot. Exit: X the slot (the result).
 MariaCrash0Rise:
     ldx z:zRichterObject
     jsr MariaObjectApplyVelocity
@@ -131,7 +131,7 @@ MariaCrash0Rise_at0:
 ; HOW: MariaObjectApplyVelocity; DEC of OBJ_ANIM_TIMER; MariaObjectStop, SoundCommand, the tail JMP to
 ; MariaObjectNextState.
 ; WAITS: no.
-; Entry: zRichterObject the slot. Exit: as the timer's DEC, or MariaObjectNextState.
+; Entry: zRichterObject the slot; Y as the run of the objects carries it in. Exit: X the slot (the result).
 MariaCrash0Hover:
     ldx z:zRichterObject
     jsr MariaObjectApplyVelocity
@@ -160,7 +160,7 @@ MariaCrash0Hover_at1:
 ; HOW: MariaObjectApplyVelocity; DEC of OBJ_ANIM_TIMER and its low five bits; MariaStartScriptSlot3; the JMP to
 ; MariaCrash0Drop; the tail JMP to MariaObjectNextState.
 ; WAITS: no.
-; Entry: zRichterObject the slot. Exit: as MariaCrash0Drop, or MariaObjectNextState.
+; Entry: zRichterObject the slot. Exit: X the slot (the result).
 MariaCrash0Rain:
     ldx z:zRichterObject
     jsr MariaObjectApplyVelocity
@@ -189,7 +189,7 @@ MariaCrash0Rain_at0:
 ; (PlayerKeptRasterStage) and is cleared.
 ; HOW: MariaObjectMove; the tail JMP to ClearObject.
 ; WAITS: no.
-; Entry: zRichterObject the slot. Exit: as the compare, or ClearObject.
+; Entry: zRichterObject the slot. Exit: X the slot (the result).
 MariaCrash0Leave:
     ldx z:zRichterObject
     jsr MariaObjectMove
@@ -211,8 +211,7 @@ MariaCrash0Leave_at0:
 ; HOW: zWaveCounter; the piece's slot in X by SXY while the object's is in Y and on the stack; the velocity tables and
 ; MariaObjectFacingVelocity for the piece.
 ; WAITS: no.
-; Entry: X the object. Exit: odd frame, A 1, Z clear; slot taken, A its kind, Z clear; else A the next slot, N, Z
-; and C from comparing it with 9 (cleared at 9). Y as the last step left it.
+; Entry: X the object. Exit: X (the result) as it came: the PLX gives it back.
 MariaCrash0Drop:
     lda z:zWaveCounter
     and #$01
@@ -282,8 +281,7 @@ MariaCrash0Drop_at2:
 ; cleared; its hitbox is live one frame in eight.
 ; HOW: The stores, MariaObjectMove, zWaveCounter; INC of OBJ_HITBOX_ON; the tail JMP to ClearObject.
 ; WAITS: no.
-; Entry: zRichterObject the slot. Exit: A the frame count's low three bits, N and Z from them; at the eighth, as the
-; INC; or as ClearObject.
+; Entry: zRichterObject the slot. Exit: X the slot (the result); MariaRunObjects reads nothing else.
 MariaCrash0Piece:
     ldx z:zRichterObject
     lda #$60

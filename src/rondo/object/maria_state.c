@@ -60,7 +60,8 @@ MExit MariaStateDispatch(uint8_t x, uint8_t y)
     y = mx_y_from(x, y, e);
     switch (target) {
     case STATE_STAND_AT:
-        handler = MariaStateStand(doubled, y);
+        MariaStateStand();
+        handler = mx_none();
         break;
     case STATE_WALK_AT:
         handler = MariaStateWalk(doubled, y);

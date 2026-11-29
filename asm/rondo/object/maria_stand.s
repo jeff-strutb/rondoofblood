@@ -6,8 +6,7 @@
 ; HOW: MariaAnimationRunning's Z; MariaStandFrame; OBJ_WORK_A compared with $20; MariaReadColumns, MariaHasNoFooting,
 ; MariaLandOnFloor; the tail JMP to MariaStand.
 ; WAITS: no.
-; Entry: X and Y the caller's. Exit: held, A $20, Z and C set; not in state 0, A the state, N and Z from it; else as
-; MariaStand.
+; Entry: nothing. Exit: nothing its caller reads.
 MariaStandAttackFrame:
     jsr MariaAnimationRunning
     beq MariaStandAttackFrame_at0
@@ -32,7 +31,7 @@ MariaStandAttackFrame_at1:
 ; WHAT IT DOES: State 0: the step's handler, from MariaStandSteps (still, the attack, the item crash).
 ; HOW: A BSR to MariaStepIndex, then the JMP (table,X).
 ; WAITS: no.
-; Entry: X and Y the caller's. Exit: as the step's handler, after A and X the step doubled and C its bit 7.
+; Entry: nothing. Exit: nothing its caller reads.
 MariaStateStand:
     bsr MariaStepIndex
     jmp (MariaStandSteps,x)
@@ -45,8 +44,8 @@ MariaStateStand:
 ; HOW: MariaReadColumns, MariaHasNoFooting, MariaJumpPressed, MariaLandOnFloor, MariaTryItemCrash and MariaUseItem,
 ; each carry set firing; PLA, PLA, then the JMP to MariaToFall, MariaJump, MariaCrashOnGround or MariaAttackFromUse.
 ; WAITS: no.
-; Entry: X and Y the caller's. Exit: nothing fired, as MariaUseItem with C clear. Fired, the caller's return address
-; gone and S two higher; as the routine jumped to, after A the return address's high byte.
+; Entry: nothing. Exit: true when it dropped its caller's return (PLA PLA) and went on to her fall, jump, crash or
+; item: the caller then ends at once. False: nothing its callers read (each makes its next call).
 MariaGroundChecks:
     jsr MariaReadColumns
     jsr MariaHasNoFooting
@@ -87,8 +86,7 @@ MariaGroundChecks_at3:
 ; zPadHeld; MariaSetAnimation, MariaAnimationTick, MariaAnimationRunning; the pad's forced presses off before facing.
 ; The walk runs on into MariaSetAnimationZero.
 ; WAITS: no.
-; Entry: X and Y the caller's. Exit: as the check or move that ended it; standing on with no direction, Y 1, Z set, N
-; clear, V bit 6 of zPadHeld; facing with button I held, Y the facing, Z clear, V bit 6 of zPadHeld.
+; Entry: nothing. Exit: nothing its callers read.
 MariaStandFrame:
     jsr MariaGroundChecks
     jsr MariaLedgeCheck
@@ -167,9 +165,8 @@ MariaStandFrame_at5:
 ; high (MariaReadBelow); the reach from the offset less zTemp00 for the low, less the column's RichterColumnX for the
 ; high. Animation 0 unless she was walking. The pad's forced presses go off first.
 ; WAITS: no.
-; Entry: X the column, zTemp00 the low ledge's X, zTemp01 low or high. Exit: A 2, N and Z clear, X the state; Y the
-; column's offset index (low) or the reach (high), or as MariaSetAnimation; C set unless she was standing, or as
-; MariaSetAnimation; V from the reach's last add or subtract.
+; Entry: X the column (MariaLedgeCheck leaves it; MariaColumnOffset and RichterColumnX are read by it). Exit: nothing
+; its callers read (each reaches it by a tail JMP that ends her state's frame).
 MariaClimbStart:
     jsr MariaPadForcesOff
     stz z:zFieldC4

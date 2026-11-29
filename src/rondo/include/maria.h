@@ -32,6 +32,25 @@ static inline bool animation_z(AnimationStep r)
     return r.how != FRAME_SHOWN || r.frame == 0;
 }
 
+/*
+ * What MariaLedgeCheck leaves for its callers: C, the answer, and X the column MariaClimbStart is given. Its C in
+ * object/player_terrain.c gives them only through its exit shim, so they are read back from it (on a copy of the
+ * processor, which is left as it was).
+ */
+typedef struct { bool found; uint8_t column; } LedgeFound;
+void maria_ledge_check_exit_shim(MariaLedge check);
+static inline LedgeFound ledge_found(MariaLedge ledge)
+{
+    Cpu saved = cpu;
+    LedgeFound f;
+
+    maria_ledge_check_exit_shim(ledge);
+    f.found = (cpu.p & P_C) != 0;
+    f.column = cpu.x;
+    cpu = saved;
+    return f;
+}
+
 enum { R_A = 0x01, R_X = 0x02, R_Y = 0x04, R_NZ = 0x08, R_C = 0x10, R_V = 0x20, R_B = 0x40 };
 
 typedef struct {
@@ -920,11 +939,11 @@ void MariaHitReact(void);
 /* object/maria_stand.c */
 /* A routine that may pull its caller's return address off the stack (PLA, PLA) and jump on: dropped says it did. */
 typedef struct { MExit e; bool dropped; } MariaDrop;
-MariaDrop MariaGroundChecks(uint8_t x, uint8_t y);
-MExit MariaStandFrame(uint8_t x, uint8_t y);
-MExit MariaStandAttackFrame(uint8_t x, uint8_t y);
-MExit MariaStateStand(uint8_t x, uint8_t y);
-MExit MariaClimbStart(uint8_t column);
+bool MariaGroundChecks(void);
+void MariaStandFrame(void);
+void MariaStandAttackFrame(void);
+void MariaStateStand(void);
+void MariaClimbStart(uint8_t column);
 
 /* object/maria_ground.c */
 MExit MariaStateWalk(uint8_t x, uint8_t y);

@@ -14,10 +14,10 @@
 #include "dissolve_b.h"
 #include "pickup_b.h"
 
-static void sound(uint8_t command, uint8_t slot, uint8_t kept_y, uint16_t ret)
+static void sound(uint8_t command, uint8_t slot, uint16_t ret)
 {
     jsr_push(ret);
-    sound_command_exit_shim(command, SoundCommand(command, slot, kept_y));
+    sound_command_exit_shim(command, SoundCommand(command, slot, 0));
     jsr_pop();
 }
 
@@ -99,7 +99,7 @@ static void erode_eight(uint8_t slot, void (*one)(uint8_t piece), uint16_t ret)
     (void)pull8();
 }
 
-static void hit_check(uint8_t slot, uint8_t kept_y, uint16_t at)
+static void hit_check(uint8_t slot, uint16_t at)
 {
     uint8_t taken;
 
@@ -110,17 +110,17 @@ static void hit_check(uint8_t slot, uint8_t kept_y, uint16_t at)
     if (taken == 0 || taken >= 5) {
         return;
     }
-    sound(0x0B, slot, kept_y, (uint16_t)(at + 0x15));
+    sound(0x0B, slot, (uint16_t)(at + 0x15));
     WR8(OBJ->pickup_timer[slot], 0x10);
     WR8(OBJ->state[slot], 6);
 }
 
-static Jump pickup_dispatch(uint8_t slot, uint8_t kept_y, void (*check)(uint8_t slot, uint8_t kept_y), uint16_t at)
+static Jump pickup_dispatch(uint8_t slot, void (*check)(uint8_t slot), uint16_t at)
 {
     JumpTableLayout layout = { (uint16_t)(at + 0x15) };
 
     jsr_push((uint16_t)(at + 3));
-    check(slot, kept_y);
+    check(slot);
     jsr_pop();
     return JumpByStateTableBody(slot, &layout);
 }
@@ -187,11 +187,11 @@ static void pickup_start(uint8_t slot, const PickupStart *s, uint16_t at)
     RMW8(ZP->field8e, old, old | 0x08);
     WR8(ZP->fade_sound, 0x5C);
     if (rd8(TimeSlowMode) == 0) {
-        /* X is TimeSlowMode's 0 and Y the script, as the script's start left it */
+        /* X is TimeSlowMode's 0 */
         jsr_push((uint16_t)(pc + 14));
-        sound_command_exit_shim(0xFF, SoundCommand(0xFF, 0, s->script));
+        sound_command_exit_shim(0xFF, SoundCommand(0xFF, 0, 0));
         jsr_pop();
-        sound(0x5C, 0, s->script, (uint16_t)(pc + 19));
+        sound(0x5C, 0, (uint16_t)(pc + 19));
     }
     (void)pull8();
 }
@@ -287,18 +287,20 @@ static void pickup_fall(uint8_t slot, uint8_t y, uint16_t list, uint8_t command,
     if ((mover.hits & 0x01) == 0) {                /* no floor under it */
         return;
     }
-    sound(command, slot, mover.wall.column, (uint16_t)(at + 0x17));
+    sound(command, slot, (uint16_t)(at + 0x17));
     (void)INC8(OBJ->state[slot]);
 }
 
 /* The frames play; at one of them a sound. */
-static void pickup_rest(uint8_t slot, uint8_t y, uint16_t list, uint8_t frame, uint8_t command, uint16_t at)
+static void pickup_rest(uint8_t slot, uint16_t list, uint8_t frame, uint8_t command, uint16_t at)
 {
+    uint8_t y = 0;
+
     (void)step_list(slot, list, &y, (uint16_t)(at + 0x0B));
     if (RD8(OBJ->frame[slot]) != frame) {
         return;
     }
-    sound(command, slot, y, (uint16_t)(at + 0x17));
+    sound(command, slot, (uint16_t)(at + 0x17));
 }
 
 /* The graphics erode while the count runs; then the stage's sub-step 6 and the object cleared. */
@@ -322,15 +324,16 @@ static void pickup_erase(uint8_t slot, void (*erode)(uint8_t slot), uint16_t at)
  * HOW: Compares of the state and OBJ_HIT_TAKEN; SoundCommand through its vector.
  * WAITS: no.
  * Entry: X object. Exit: as the last compare, or A 6 with the flags of its load.
+ * The Y the sound command pushes and pulls back is given as 0: nothing reads that stack byte.
  */
-void SubStepPickupHitCheck05CA6B3(uint8_t slot, uint8_t kept_y)
+void SubStepPickupHitCheck05CA6B3(uint8_t slot)
 {
-    hit_check(slot, kept_y, 0xAEB3);
+    hit_check(slot, 0xAEB3);
 }
 
 void abi_SubStepPickupHitCheck05CA6B3(void)
 {
-    SubStepPickupHitCheck05CA6B3(cpu.x, cpu.y);
+    SubStepPickupHitCheck05CA6B3(cpu.x);
 }
 
 /*
@@ -342,14 +345,14 @@ void abi_SubStepPickupHitCheck05CA6B3(void)
  * WAITS: no.
  * Entry: X object. Exit: as the code jumped to; A the handler's high byte, Y the doubled state, C the state's bit 7.
  */
-Jump SubStepPickup05CA690(uint8_t slot, uint8_t kept_y)
+Jump SubStepPickup05CA690(uint8_t slot)
 {
-    return pickup_dispatch(slot, kept_y, SubStepPickupHitCheck05CA6B3, 0xAE90);
+    return pickup_dispatch(slot, SubStepPickupHitCheck05CA6B3, 0xAE90);
 }
 
 void abi_SubStepPickup05CA690(void)
 {
-    Jump jump = SubStepPickup05CA690(cpu.x, cpu.y);
+    Jump jump = SubStepPickup05CA690(cpu.x);
 
     jump_shim(jump.end, jump.target);
 }
@@ -362,6 +365,7 @@ void abi_SubStepPickup05CA690(void)
  * HOW: The calls through the kernel's vectors and cd_fade.
  * WAITS: no.
  * Entry: X object. Exit: X restored, N and Z from it; A, Y, C and V as the calls left them.
+ * The Y the sound command pushes and pulls back is given as 0: nothing reads that stack byte.
  */
 void SubStepPickupStart05CA6D3(uint8_t slot)
 {
@@ -456,6 +460,7 @@ void abi_SubStepPickupSecondScripts05CA765(void)
  * HOW: StepObjectFrames, StopOnLanding, SoundCommand through their vectors.
  * WAITS: no.
  * Entry: X object. Exit: as StopOnLanding, or as the sound with N and Z from the new state.
+ * The Y the sound command pushes and pulls back is given as 0: nothing reads that stack byte.
  */
 void SubStepPickupFall05CA7A8(uint8_t slot, uint8_t y)
 {
@@ -474,15 +479,16 @@ void abi_SubStepPickupFall05CA7A8(void)
  * HOW: StepObjectFrames, a compare of the frame, SoundCommand through its vector.
  * WAITS: no.
  * Entry: X object. Exit: as the compare or the sound.
+ * The Y the sound command pushes and pulls back is given as 0: nothing reads that stack byte.
  */
-void SubStepPickupRest05CA7C3(uint8_t slot, uint8_t y)
+void SubStepPickupRest05CA7C3(uint8_t slot)
 {
-    pickup_rest(slot, y, 0xAFDB, 0x0D, 0x51, 0xAFC3);
+    pickup_rest(slot, 0xAFDB, 0x0D, 0x51, 0xAFC3);
 }
 
 void abi_SubStepPickupRest05CA7C3(void)
 {
-    SubStepPickupRest05CA7C3(cpu.x, cpu.y);
+    SubStepPickupRest05CA7C3(cpu.x);
 }
 
 /*
@@ -568,15 +574,16 @@ void abi_SubStepPickupErase05CB01A(void)
  * HOW: Compares of the state and OBJ_HIT_TAKEN; SoundCommand through its vector.
  * WAITS: no.
  * Entry: X object. Exit: as the last compare, or A 6 with the flags of its load.
+ * The Y the sound command pushes and pulls back is given as 0: nothing reads that stack byte.
  */
-void SubStepPickupHitCheck072A6E7(uint8_t slot, uint8_t kept_y)
+void SubStepPickupHitCheck072A6E7(uint8_t slot)
 {
-    hit_check(slot, kept_y, 0xAEE7);
+    hit_check(slot, 0xAEE7);
 }
 
 void abi_SubStepPickupHitCheck072A6E7(void)
 {
-    SubStepPickupHitCheck072A6E7(cpu.x, cpu.y);
+    SubStepPickupHitCheck072A6E7(cpu.x);
 }
 
 /*
@@ -588,14 +595,14 @@ void abi_SubStepPickupHitCheck072A6E7(void)
  * WAITS: no.
  * Entry: X object. Exit: as the code jumped to; A the handler's high byte, Y the doubled state, C the state's bit 7.
  */
-Jump SubStepPickup072A6C4(uint8_t slot, uint8_t kept_y)
+Jump SubStepPickup072A6C4(uint8_t slot)
 {
-    return pickup_dispatch(slot, kept_y, SubStepPickupHitCheck072A6E7, 0xAEC4);
+    return pickup_dispatch(slot, SubStepPickupHitCheck072A6E7, 0xAEC4);
 }
 
 void abi_SubStepPickup072A6C4(void)
 {
-    Jump jump = SubStepPickup072A6C4(cpu.x, cpu.y);
+    Jump jump = SubStepPickup072A6C4(cpu.x);
 
     jump_shim(jump.end, jump.target);
 }
@@ -608,6 +615,7 @@ void abi_SubStepPickup072A6C4(void)
  * HOW: The calls through the kernel's vectors and cd_fade.
  * WAITS: no.
  * Entry: X object. Exit: X restored, N and Z from it; A, Y, C and V as the calls left them.
+ * The Y the sound command pushes and pulls back is given as 0: nothing reads that stack byte.
  */
 void SubStepPickupStart072A707(uint8_t slot)
 {
@@ -702,6 +710,7 @@ void abi_SubStepPickupSecondScripts072A795(void)
  * HOW: StepObjectFrames, StopOnLanding, SoundCommand through their vectors.
  * WAITS: no.
  * Entry: X object. Exit: as StopOnLanding, or as the sound with N and Z from the new state.
+ * The Y the sound command pushes and pulls back is given as 0: nothing reads that stack byte.
  */
 void SubStepPickupFall072A7D8(uint8_t slot, uint8_t y)
 {
@@ -720,15 +729,16 @@ void abi_SubStepPickupFall072A7D8(void)
  * HOW: StepObjectFrames, a compare of the frame, SoundCommand through its vector.
  * WAITS: no.
  * Entry: X object. Exit: as the compare or the sound.
+ * The Y the sound command pushes and pulls back is given as 0: nothing reads that stack byte.
  */
-void SubStepPickupRest072A7F3(uint8_t slot, uint8_t y)
+void SubStepPickupRest072A7F3(uint8_t slot)
 {
-    pickup_rest(slot, y, 0xB00B, 0x0D, 0x51, 0xAFF3);
+    pickup_rest(slot, 0xB00B, 0x0D, 0x51, 0xAFF3);
 }
 
 void abi_SubStepPickupRest072A7F3(void)
 {
-    SubStepPickupRest072A7F3(cpu.x, cpu.y);
+    SubStepPickupRest072A7F3(cpu.x);
 }
 
 /*
@@ -814,15 +824,16 @@ void abi_SubStepPickupErase072B04A(void)
  * HOW: Compares of the state and OBJ_HIT_TAKEN; SoundCommand through its vector.
  * WAITS: no.
  * Entry: X object. Exit: as the last compare, or A 6 with the flags of its load.
+ * The Y the sound command pushes and pulls back is given as 0: nothing reads that stack byte.
  */
-void SubStepPickupHitCheck088C7EE(uint8_t slot, uint8_t kept_y)
+void SubStepPickupHitCheck088C7EE(uint8_t slot)
 {
-    hit_check(slot, kept_y, 0xBFEE);
+    hit_check(slot, 0xBFEE);
 }
 
 void abi_SubStepPickupHitCheck088C7EE(void)
 {
-    SubStepPickupHitCheck088C7EE(cpu.x, cpu.y);
+    SubStepPickupHitCheck088C7EE(cpu.x);
 }
 
 /*
@@ -834,14 +845,14 @@ void abi_SubStepPickupHitCheck088C7EE(void)
  * WAITS: no.
  * Entry: X object. Exit: as the code jumped to; A the handler's high byte, Y the doubled state, C the state's bit 7.
  */
-Jump SubStepPickup088C7CB(uint8_t slot, uint8_t kept_y)
+Jump SubStepPickup088C7CB(uint8_t slot)
 {
-    return pickup_dispatch(slot, kept_y, SubStepPickupHitCheck088C7EE, 0xBFCB);
+    return pickup_dispatch(slot, SubStepPickupHitCheck088C7EE, 0xBFCB);
 }
 
 void abi_SubStepPickup088C7CB(void)
 {
-    Jump jump = SubStepPickup088C7CB(cpu.x, cpu.y);
+    Jump jump = SubStepPickup088C7CB(cpu.x);
 
     jump_shim(jump.end, jump.target);
 }
@@ -854,6 +865,7 @@ void abi_SubStepPickup088C7CB(void)
  * HOW: The calls through the kernel's vectors and cd_fade.
  * WAITS: no.
  * Entry: X object. Exit: X restored, N and Z from it; A, Y, C and V as the calls left them.
+ * The Y the sound command pushes and pulls back is given as 0: nothing reads that stack byte.
  */
 void SubStepPickupStart088D00E(uint8_t slot)
 {
@@ -948,6 +960,7 @@ void abi_SubStepPickupSecondScripts088D0A1(void)
  * HOW: StepObjectFrames, StopOnLanding, SoundCommand through their vectors.
  * WAITS: no.
  * Entry: X object. Exit: as StopOnLanding, or as the sound with N and Z from the new state.
+ * The Y the sound command pushes and pulls back is given as 0: nothing reads that stack byte.
  */
 void SubStepPickupFall088D0E4(uint8_t slot, uint8_t y)
 {
@@ -966,15 +979,16 @@ void abi_SubStepPickupFall088D0E4(void)
  * HOW: StepObjectFrames, a compare of the frame, SoundCommand through its vector.
  * WAITS: no.
  * Entry: X object. Exit: as the compare or the sound.
+ * The Y the sound command pushes and pulls back is given as 0: nothing reads that stack byte.
  */
-void SubStepPickupRest088D0FF(uint8_t slot, uint8_t y)
+void SubStepPickupRest088D0FF(uint8_t slot)
 {
-    pickup_rest(slot, y, 0xC117, 0x58, 0x51, 0xC0FF);
+    pickup_rest(slot, 0xC117, 0x58, 0x51, 0xC0FF);
 }
 
 void abi_SubStepPickupRest088D0FF(void)
 {
-    SubStepPickupRest088D0FF(cpu.x, cpu.y);
+    SubStepPickupRest088D0FF(cpu.x);
 }
 
 /*
@@ -1060,15 +1074,16 @@ void abi_SubStepPickupErase088D156(void)
  * HOW: Compares of the state and OBJ_HIT_TAKEN; SoundCommand through its vector.
  * WAITS: no.
  * Entry: X object. Exit: as the last compare, or A 6 with the flags of its load.
+ * The Y the sound command pushes and pulls back is given as 0: nothing reads that stack byte.
  */
-void SubStepPickupHitCheck09EC534(uint8_t slot, uint8_t kept_y)
+void SubStepPickupHitCheck09EC534(uint8_t slot)
 {
-    hit_check(slot, kept_y, 0xBD34);
+    hit_check(slot, 0xBD34);
 }
 
 void abi_SubStepPickupHitCheck09EC534(void)
 {
-    SubStepPickupHitCheck09EC534(cpu.x, cpu.y);
+    SubStepPickupHitCheck09EC534(cpu.x);
 }
 
 /*
@@ -1080,14 +1095,14 @@ void abi_SubStepPickupHitCheck09EC534(void)
  * WAITS: no.
  * Entry: X object. Exit: as the code jumped to; A the handler's high byte, Y the doubled state, C the state's bit 7.
  */
-Jump SubStepPickup09EC511(uint8_t slot, uint8_t kept_y)
+Jump SubStepPickup09EC511(uint8_t slot)
 {
-    return pickup_dispatch(slot, kept_y, SubStepPickupHitCheck09EC534, 0xBD11);
+    return pickup_dispatch(slot, SubStepPickupHitCheck09EC534, 0xBD11);
 }
 
 void abi_SubStepPickup09EC511(void)
 {
-    Jump jump = SubStepPickup09EC511(cpu.x, cpu.y);
+    Jump jump = SubStepPickup09EC511(cpu.x);
 
     jump_shim(jump.end, jump.target);
 }
@@ -1100,6 +1115,7 @@ void abi_SubStepPickup09EC511(void)
  * HOW: The calls through the kernel's vectors and cd_fade.
  * WAITS: no.
  * Entry: X object. Exit: X restored, N and Z from it; A, Y, C and V as the calls left them.
+ * The Y the sound command pushes and pulls back is given as 0: nothing reads that stack byte.
  */
 void SubStepPickupStart09EC554(uint8_t slot)
 {
@@ -1195,6 +1211,7 @@ void abi_SubStepPickupSecondScripts09EC5E6(void)
  * HOW: StepObjectFrames, StopOnLanding, SoundCommand through their vectors.
  * WAITS: no.
  * Entry: X object. Exit: as StopOnLanding, or as the sound with N and Z from the new state.
+ * The Y the sound command pushes and pulls back is given as 0: nothing reads that stack byte.
  */
 void SubStepPickupFall09EC62D(uint8_t slot, uint8_t y)
 {
@@ -1213,15 +1230,16 @@ void abi_SubStepPickupFall09EC62D(void)
  * HOW: StepObjectFrames, a compare of the frame, SoundCommand through its vector.
  * WAITS: no.
  * Entry: X object. Exit: as the compare or the sound.
+ * The Y the sound command pushes and pulls back is given as 0: nothing reads that stack byte.
  */
-void SubStepPickupRest09EC648(uint8_t slot, uint8_t y)
+void SubStepPickupRest09EC648(uint8_t slot)
 {
-    pickup_rest(slot, y, 0xBE60, 0x0D, 0x51, 0xBE48);
+    pickup_rest(slot, 0xBE60, 0x0D, 0x51, 0xBE48);
 }
 
 void abi_SubStepPickupRest09EC648(void)
 {
-    SubStepPickupRest09EC648(cpu.x, cpu.y);
+    SubStepPickupRest09EC648(cpu.x);
 }
 
 /*
@@ -1307,15 +1325,16 @@ void abi_SubStepPickupErase09EC69F(void)
  * HOW: Compares of the state and OBJ_HIT_TAKEN; SoundCommand through its vector.
  * WAITS: no.
  * Entry: X object. Exit: as the last compare, or A 6 with the flags of its load.
+ * The Y the sound command pushes and pulls back is given as 0: nothing reads that stack byte.
  */
-void SubStepPickupHitCheck0B4B13E(uint8_t slot, uint8_t kept_y)
+void SubStepPickupHitCheck0B4B13E(uint8_t slot)
 {
-    hit_check(slot, kept_y, 0xB13E);
+    hit_check(slot, 0xB13E);
 }
 
 void abi_SubStepPickupHitCheck0B4B13E(void)
 {
-    SubStepPickupHitCheck0B4B13E(cpu.x, cpu.y);
+    SubStepPickupHitCheck0B4B13E(cpu.x);
 }
 
 /*
@@ -1327,14 +1346,14 @@ void abi_SubStepPickupHitCheck0B4B13E(void)
  * WAITS: no.
  * Entry: X object. Exit: as the code jumped to; A the handler's high byte, Y the doubled state, C the state's bit 7.
  */
-Jump SubStepPickup0B4B11B(uint8_t slot, uint8_t kept_y)
+Jump SubStepPickup0B4B11B(uint8_t slot)
 {
-    return pickup_dispatch(slot, kept_y, SubStepPickupHitCheck0B4B13E, 0xB11B);
+    return pickup_dispatch(slot, SubStepPickupHitCheck0B4B13E, 0xB11B);
 }
 
 void abi_SubStepPickup0B4B11B(void)
 {
-    Jump jump = SubStepPickup0B4B11B(cpu.x, cpu.y);
+    Jump jump = SubStepPickup0B4B11B(cpu.x);
 
     jump_shim(jump.end, jump.target);
 }
@@ -1347,6 +1366,7 @@ void abi_SubStepPickup0B4B11B(void)
  * HOW: The calls through the kernel's vectors and cd_fade.
  * WAITS: no.
  * Entry: X object. Exit: X restored, N and Z from it; A, Y, C and V as the calls left them.
+ * The Y the sound command pushes and pulls back is given as 0: nothing reads that stack byte.
  */
 void SubStepPickupStart0B4B15E(uint8_t slot)
 {
@@ -1441,6 +1461,7 @@ void abi_SubStepPickupSecondScripts0B4B1F0(void)
  * HOW: StepObjectFrames, StopOnLanding, SoundCommand through their vectors.
  * WAITS: no.
  * Entry: X object. Exit: as StopOnLanding, or as the sound with N and Z from the new state.
+ * The Y the sound command pushes and pulls back is given as 0: nothing reads that stack byte.
  */
 void SubStepPickupFall0B4B233(uint8_t slot, uint8_t y)
 {
@@ -1459,15 +1480,16 @@ void abi_SubStepPickupFall0B4B233(void)
  * HOW: StepObjectFrames, a compare of the frame, SoundCommand through its vector.
  * WAITS: no.
  * Entry: X object. Exit: as the compare or the sound.
+ * The Y the sound command pushes and pulls back is given as 0: nothing reads that stack byte.
  */
-void SubStepPickupRest0B4B24E(uint8_t slot, uint8_t y)
+void SubStepPickupRest0B4B24E(uint8_t slot)
 {
-    pickup_rest(slot, y, 0xB266, 0x0D, 0x51, 0xB24E);
+    pickup_rest(slot, 0xB266, 0x0D, 0x51, 0xB24E);
 }
 
 void abi_SubStepPickupRest0B4B24E(void)
 {
-    SubStepPickupRest0B4B24E(cpu.x, cpu.y);
+    SubStepPickupRest0B4B24E(cpu.x);
 }
 
 /*
@@ -1553,15 +1575,16 @@ void abi_SubStepPickupErase0B4B2A5(void)
  * HOW: Compares of the state and OBJ_HIT_TAKEN; SoundCommand through its vector.
  * WAITS: no.
  * Entry: X object. Exit: as the last compare, or A 6 with the flags of its load.
+ * The Y the sound command pushes and pulls back is given as 0: nothing reads that stack byte.
  */
-void SubStepPickupHitCheck0CAA6FF(uint8_t slot, uint8_t kept_y)
+void SubStepPickupHitCheck0CAA6FF(uint8_t slot)
 {
-    hit_check(slot, kept_y, 0xAEFF);
+    hit_check(slot, 0xAEFF);
 }
 
 void abi_SubStepPickupHitCheck0CAA6FF(void)
 {
-    SubStepPickupHitCheck0CAA6FF(cpu.x, cpu.y);
+    SubStepPickupHitCheck0CAA6FF(cpu.x);
 }
 
 /*
@@ -1573,14 +1596,14 @@ void abi_SubStepPickupHitCheck0CAA6FF(void)
  * WAITS: no.
  * Entry: X object. Exit: as the code jumped to; A the handler's high byte, Y the doubled state, C the state's bit 7.
  */
-Jump SubStepPickup0CAA6DC(uint8_t slot, uint8_t kept_y)
+Jump SubStepPickup0CAA6DC(uint8_t slot)
 {
-    return pickup_dispatch(slot, kept_y, SubStepPickupHitCheck0CAA6FF, 0xAEDC);
+    return pickup_dispatch(slot, SubStepPickupHitCheck0CAA6FF, 0xAEDC);
 }
 
 void abi_SubStepPickup0CAA6DC(void)
 {
-    Jump jump = SubStepPickup0CAA6DC(cpu.x, cpu.y);
+    Jump jump = SubStepPickup0CAA6DC(cpu.x);
 
     jump_shim(jump.end, jump.target);
 }
@@ -1593,6 +1616,7 @@ void abi_SubStepPickup0CAA6DC(void)
  * HOW: The calls through the kernel's vectors and cd_fade.
  * WAITS: no.
  * Entry: X object. Exit: X restored, N and Z from it; A, Y, C and V as the calls left them.
+ * The Y the sound command pushes and pulls back is given as 0: nothing reads that stack byte.
  */
 void SubStepPickupStart0CAA71F(uint8_t slot)
 {
@@ -1687,6 +1711,7 @@ void abi_SubStepPickupSecondScripts0CAA7B1(void)
  * HOW: StepObjectFrames, StopOnLanding, SoundCommand through their vectors.
  * WAITS: no.
  * Entry: X object. Exit: as StopOnLanding, or as the sound with N and Z from the new state.
+ * The Y the sound command pushes and pulls back is given as 0: nothing reads that stack byte.
  */
 void SubStepPickupFall0CAA7F4(uint8_t slot, uint8_t y)
 {
@@ -1705,15 +1730,16 @@ void abi_SubStepPickupFall0CAA7F4(void)
  * HOW: StepObjectFrames, a compare of the frame, SoundCommand through its vector.
  * WAITS: no.
  * Entry: X object. Exit: as the compare or the sound.
+ * The Y the sound command pushes and pulls back is given as 0: nothing reads that stack byte.
  */
-void SubStepPickupRest0CAB00F(uint8_t slot, uint8_t y)
+void SubStepPickupRest0CAB00F(uint8_t slot)
 {
-    pickup_rest(slot, y, 0xB027, 0x0D, 0x51, 0xB00F);
+    pickup_rest(slot, 0xB027, 0x0D, 0x51, 0xB00F);
 }
 
 void abi_SubStepPickupRest0CAB00F(void)
 {
-    SubStepPickupRest0CAB00F(cpu.x, cpu.y);
+    SubStepPickupRest0CAB00F(cpu.x);
 }
 
 /*
@@ -1799,15 +1825,16 @@ void abi_SubStepPickupErase0CAB066(void)
  * HOW: Compares of the state and OBJ_HIT_TAKEN; SoundCommand through its vector.
  * WAITS: no.
  * Entry: X object. Exit: as the last compare, or A 6 with the flags of its load.
+ * The Y the sound command pushes and pulls back is given as 0: nothing reads that stack byte.
  */
-void SubStepPickupHitCheck0E0A4C3(uint8_t slot, uint8_t kept_y)
+void SubStepPickupHitCheck0E0A4C3(uint8_t slot)
 {
-    hit_check(slot, kept_y, 0xACC3);
+    hit_check(slot, 0xACC3);
 }
 
 void abi_SubStepPickupHitCheck0E0A4C3(void)
 {
-    SubStepPickupHitCheck0E0A4C3(cpu.x, cpu.y);
+    SubStepPickupHitCheck0E0A4C3(cpu.x);
 }
 
 /*
@@ -1819,14 +1846,14 @@ void abi_SubStepPickupHitCheck0E0A4C3(void)
  * WAITS: no.
  * Entry: X object. Exit: as the code jumped to; A the handler's high byte, Y the doubled state, C the state's bit 7.
  */
-Jump SubStepPickup0E0A4A0(uint8_t slot, uint8_t kept_y)
+Jump SubStepPickup0E0A4A0(uint8_t slot)
 {
-    return pickup_dispatch(slot, kept_y, SubStepPickupHitCheck0E0A4C3, 0xACA0);
+    return pickup_dispatch(slot, SubStepPickupHitCheck0E0A4C3, 0xACA0);
 }
 
 void abi_SubStepPickup0E0A4A0(void)
 {
-    Jump jump = SubStepPickup0E0A4A0(cpu.x, cpu.y);
+    Jump jump = SubStepPickup0E0A4A0(cpu.x);
 
     jump_shim(jump.end, jump.target);
 }
@@ -1839,6 +1866,7 @@ void abi_SubStepPickup0E0A4A0(void)
  * HOW: The calls through the kernel's vectors and cd_fade.
  * WAITS: no.
  * Entry: X object. Exit: X restored, N and Z from it; A, Y, C and V as the calls left them.
+ * The Y the sound command pushes and pulls back is given as 0: nothing reads that stack byte.
  */
 void SubStepPickupStart0E0A4E3(uint8_t slot)
 {
@@ -1933,6 +1961,7 @@ void abi_SubStepPickupSecondScripts0E0A575(void)
  * HOW: StepObjectFrames, StopOnLanding, SoundCommand through their vectors.
  * WAITS: no.
  * Entry: X object. Exit: as StopOnLanding, or as the sound with N and Z from the new state.
+ * The Y the sound command pushes and pulls back is given as 0: nothing reads that stack byte.
  */
 void SubStepPickupFall0E0A5B8(uint8_t slot, uint8_t y)
 {
@@ -1951,15 +1980,16 @@ void abi_SubStepPickupFall0E0A5B8(void)
  * HOW: StepObjectFrames, a compare of the frame, SoundCommand through its vector.
  * WAITS: no.
  * Entry: X object. Exit: as the compare or the sound.
+ * The Y the sound command pushes and pulls back is given as 0: nothing reads that stack byte.
  */
-void SubStepPickupRest0E0A5D3(uint8_t slot, uint8_t y)
+void SubStepPickupRest0E0A5D3(uint8_t slot)
 {
-    pickup_rest(slot, y, 0xADEB, 0x0D, 0x51, 0xADD3);
+    pickup_rest(slot, 0xADEB, 0x0D, 0x51, 0xADD3);
 }
 
 void abi_SubStepPickupRest0E0A5D3(void)
 {
-    SubStepPickupRest0E0A5D3(cpu.x, cpu.y);
+    SubStepPickupRest0E0A5D3(cpu.x);
 }
 
 /*
@@ -2045,15 +2075,16 @@ void abi_SubStepPickupErase0E0A62A(void)
  * HOW: Compares of the state and OBJ_HIT_TAKEN; SoundCommand through its vector.
  * WAITS: no.
  * Entry: X object. Exit: as the last compare, or A 6 with the flags of its load.
+ * The Y the sound command pushes and pulls back is given as 0: nothing reads that stack byte.
  */
-void SubStepPickupHitCheck0F6A5EF(uint8_t slot, uint8_t kept_y)
+void SubStepPickupHitCheck0F6A5EF(uint8_t slot)
 {
-    hit_check(slot, kept_y, 0xADEF);
+    hit_check(slot, 0xADEF);
 }
 
 void abi_SubStepPickupHitCheck0F6A5EF(void)
 {
-    SubStepPickupHitCheck0F6A5EF(cpu.x, cpu.y);
+    SubStepPickupHitCheck0F6A5EF(cpu.x);
 }
 
 /*
@@ -2065,14 +2096,14 @@ void abi_SubStepPickupHitCheck0F6A5EF(void)
  * WAITS: no.
  * Entry: X object. Exit: as the code jumped to; A the handler's high byte, Y the doubled state, C the state's bit 7.
  */
-Jump SubStepPickup0F6A5CC(uint8_t slot, uint8_t kept_y)
+Jump SubStepPickup0F6A5CC(uint8_t slot)
 {
-    return pickup_dispatch(slot, kept_y, SubStepPickupHitCheck0F6A5EF, 0xADCC);
+    return pickup_dispatch(slot, SubStepPickupHitCheck0F6A5EF, 0xADCC);
 }
 
 void abi_SubStepPickup0F6A5CC(void)
 {
-    Jump jump = SubStepPickup0F6A5CC(cpu.x, cpu.y);
+    Jump jump = SubStepPickup0F6A5CC(cpu.x);
 
     jump_shim(jump.end, jump.target);
 }
@@ -2085,6 +2116,7 @@ void abi_SubStepPickup0F6A5CC(void)
  * HOW: The calls through the kernel's vectors and cd_fade.
  * WAITS: no.
  * Entry: X object. Exit: X restored, N and Z from it; A, Y, C and V as the calls left them.
+ * The Y the sound command pushes and pulls back is given as 0: nothing reads that stack byte.
  */
 void SubStepPickupStart0F6A60F(uint8_t slot)
 {
@@ -2179,6 +2211,7 @@ void abi_SubStepPickupSecondScripts0F6A6A1(void)
  * HOW: StepObjectFrames, StopOnLanding, SoundCommand through their vectors.
  * WAITS: no.
  * Entry: X object. Exit: as StopOnLanding, or as the sound with N and Z from the new state.
+ * The Y the sound command pushes and pulls back is given as 0: nothing reads that stack byte.
  */
 void SubStepPickupFall0F6A6E4(uint8_t slot, uint8_t y)
 {
@@ -2197,15 +2230,16 @@ void abi_SubStepPickupFall0F6A6E4(void)
  * HOW: StepObjectFrames, a compare of the frame, SoundCommand through its vector.
  * WAITS: no.
  * Entry: X object. Exit: as the compare or the sound.
+ * The Y the sound command pushes and pulls back is given as 0: nothing reads that stack byte.
  */
-void SubStepPickupRest0F6A6FF(uint8_t slot, uint8_t y)
+void SubStepPickupRest0F6A6FF(uint8_t slot)
 {
-    pickup_rest(slot, y, 0xAF17, 0x0D, 0x51, 0xAEFF);
+    pickup_rest(slot, 0xAF17, 0x0D, 0x51, 0xAEFF);
 }
 
 void abi_SubStepPickupRest0F6A6FF(void)
 {
-    SubStepPickupRest0F6A6FF(cpu.x, cpu.y);
+    SubStepPickupRest0F6A6FF(cpu.x);
 }
 
 /*
@@ -2291,15 +2325,16 @@ void abi_SubStepPickupErase0F6A756(void)
  * HOW: Compares of the state and OBJ_HIT_TAKEN; SoundCommand through its vector.
  * WAITS: no.
  * Entry: X object. Exit: as the last compare, or A 6 with the flags of its load.
+ * The Y the sound command pushes and pulls back is given as 0: nothing reads that stack byte.
  */
-void SubStepPickupHitCheck10CA746(uint8_t slot, uint8_t kept_y)
+void SubStepPickupHitCheck10CA746(uint8_t slot)
 {
-    hit_check(slot, kept_y, 0xAF46);
+    hit_check(slot, 0xAF46);
 }
 
 void abi_SubStepPickupHitCheck10CA746(void)
 {
-    SubStepPickupHitCheck10CA746(cpu.x, cpu.y);
+    SubStepPickupHitCheck10CA746(cpu.x);
 }
 
 /*
@@ -2311,14 +2346,14 @@ void abi_SubStepPickupHitCheck10CA746(void)
  * WAITS: no.
  * Entry: X object. Exit: as the code jumped to; A the handler's high byte, Y the doubled state, C the state's bit 7.
  */
-Jump SubStepPickup10CA723(uint8_t slot, uint8_t kept_y)
+Jump SubStepPickup10CA723(uint8_t slot)
 {
-    return pickup_dispatch(slot, kept_y, SubStepPickupHitCheck10CA746, 0xAF23);
+    return pickup_dispatch(slot, SubStepPickupHitCheck10CA746, 0xAF23);
 }
 
 void abi_SubStepPickup10CA723(void)
 {
-    Jump jump = SubStepPickup10CA723(cpu.x, cpu.y);
+    Jump jump = SubStepPickup10CA723(cpu.x);
 
     jump_shim(jump.end, jump.target);
 }
@@ -2331,6 +2366,7 @@ void abi_SubStepPickup10CA723(void)
  * HOW: The calls through the kernel's vectors and cd_fade.
  * WAITS: no.
  * Entry: X object. Exit: X restored, N and Z from it; A, Y, C and V as the calls left them.
+ * The Y the sound command pushes and pulls back is given as 0: nothing reads that stack byte.
  */
 void SubStepPickupStart10CA766(uint8_t slot)
 {
@@ -2425,6 +2461,7 @@ void abi_SubStepPickupSecondScripts10CA7FD(void)
  * HOW: StepObjectFrames, StopOnLanding, SoundCommand through their vectors.
  * WAITS: no.
  * Entry: X object. Exit: as StopOnLanding, or as the sound with N and Z from the new state.
+ * The Y the sound command pushes and pulls back is given as 0: nothing reads that stack byte.
  */
 void SubStepPickupFall10CB040(uint8_t slot, uint8_t y)
 {
@@ -2443,15 +2480,16 @@ void abi_SubStepPickupFall10CB040(void)
  * HOW: StepObjectFrames, a compare of the frame, SoundCommand through its vector.
  * WAITS: no.
  * Entry: X object. Exit: as the compare or the sound.
+ * The Y the sound command pushes and pulls back is given as 0: nothing reads that stack byte.
  */
-void SubStepPickupRest10CB05B(uint8_t slot, uint8_t y)
+void SubStepPickupRest10CB05B(uint8_t slot)
 {
-    pickup_rest(slot, y, 0xB073, 0x0D, 0x51, 0xB05B);
+    pickup_rest(slot, 0xB073, 0x0D, 0x51, 0xB05B);
 }
 
 void abi_SubStepPickupRest10CB05B(void)
 {
-    SubStepPickupRest10CB05B(cpu.x, cpu.y);
+    SubStepPickupRest10CB05B(cpu.x);
 }
 
 /*
@@ -2537,15 +2575,16 @@ void abi_SubStepPickupErase10CB0B2(void)
  * HOW: Compares of the state and OBJ_HIT_TAKEN; SoundCommand through its vector.
  * WAITS: no.
  * Entry: X object. Exit: as the last compare, or A 6 with the flags of its load.
+ * The Y the sound command pushes and pulls back is given as 0: nothing reads that stack byte.
  */
-void SubStepPickupHitCheck13FA709(uint8_t slot, uint8_t kept_y)
+void SubStepPickupHitCheck13FA709(uint8_t slot)
 {
-    hit_check(slot, kept_y, 0xAF09);
+    hit_check(slot, 0xAF09);
 }
 
 void abi_SubStepPickupHitCheck13FA709(void)
 {
-    SubStepPickupHitCheck13FA709(cpu.x, cpu.y);
+    SubStepPickupHitCheck13FA709(cpu.x);
 }
 
 /*
@@ -2557,14 +2596,14 @@ void abi_SubStepPickupHitCheck13FA709(void)
  * WAITS: no.
  * Entry: X object. Exit: as the code jumped to; A the handler's high byte, Y the doubled state, C the state's bit 7.
  */
-Jump SubStepPickup13FA6E6(uint8_t slot, uint8_t kept_y)
+Jump SubStepPickup13FA6E6(uint8_t slot)
 {
-    return pickup_dispatch(slot, kept_y, SubStepPickupHitCheck13FA709, 0xAEE6);
+    return pickup_dispatch(slot, SubStepPickupHitCheck13FA709, 0xAEE6);
 }
 
 void abi_SubStepPickup13FA6E6(void)
 {
-    Jump jump = SubStepPickup13FA6E6(cpu.x, cpu.y);
+    Jump jump = SubStepPickup13FA6E6(cpu.x);
 
     jump_shim(jump.end, jump.target);
 }
@@ -2577,6 +2616,7 @@ void abi_SubStepPickup13FA6E6(void)
  * HOW: The calls through the kernel's vectors and cd_fade.
  * WAITS: no.
  * Entry: X object. Exit: X restored, N and Z from it; A, Y, C and V as the calls left them.
+ * The Y the sound command pushes and pulls back is given as 0: nothing reads that stack byte.
  */
 void SubStepPickupStart13FA729(uint8_t slot)
 {
@@ -2672,6 +2712,7 @@ void abi_SubStepPickupSecondScripts13FA7BB(void)
  * HOW: StepObjectFrames, StopOnLanding, SoundCommand through their vectors.
  * WAITS: no.
  * Entry: X object. Exit: as StopOnLanding, or as the sound with N and Z from the new state.
+ * The Y the sound command pushes and pulls back is given as 0: nothing reads that stack byte.
  */
 void SubStepPickupFall13FB002(uint8_t slot, uint8_t y)
 {
@@ -2690,15 +2731,16 @@ void abi_SubStepPickupFall13FB002(void)
  * HOW: StepObjectFrames, a compare of the frame, SoundCommand through its vector.
  * WAITS: no.
  * Entry: X object. Exit: as the compare or the sound.
+ * The Y the sound command pushes and pulls back is given as 0: nothing reads that stack byte.
  */
-void SubStepPickupRest13FB01D(uint8_t slot, uint8_t y)
+void SubStepPickupRest13FB01D(uint8_t slot)
 {
-    pickup_rest(slot, y, 0xB035, 0x0E, 0x51, 0xB01D);
+    pickup_rest(slot, 0xB035, 0x0E, 0x51, 0xB01D);
 }
 
 void abi_SubStepPickupRest13FB01D(void)
 {
-    SubStepPickupRest13FB01D(cpu.x, cpu.y);
+    SubStepPickupRest13FB01D(cpu.x);
 }
 
 /*
@@ -2784,15 +2826,16 @@ void abi_SubStepPickupErase13FB074(void)
  * HOW: Compares of the state and OBJ_HIT_TAKEN; SoundCommand through its vector.
  * WAITS: no.
  * Entry: X object. Exit: as the last compare, or A 6 with the flags of its load.
+ * The Y the sound command pushes and pulls back is given as 0: nothing reads that stack byte.
  */
-void SubStepPickupHitCheck16CA71F(uint8_t slot, uint8_t kept_y)
+void SubStepPickupHitCheck16CA71F(uint8_t slot)
 {
-    hit_check(slot, kept_y, 0xAF1F);
+    hit_check(slot, 0xAF1F);
 }
 
 void abi_SubStepPickupHitCheck16CA71F(void)
 {
-    SubStepPickupHitCheck16CA71F(cpu.x, cpu.y);
+    SubStepPickupHitCheck16CA71F(cpu.x);
 }
 
 /*
@@ -2804,14 +2847,14 @@ void abi_SubStepPickupHitCheck16CA71F(void)
  * WAITS: no.
  * Entry: X object. Exit: as the code jumped to; A the handler's high byte, Y the doubled state, C the state's bit 7.
  */
-Jump SubStepPickup16CA6FC(uint8_t slot, uint8_t kept_y)
+Jump SubStepPickup16CA6FC(uint8_t slot)
 {
-    return pickup_dispatch(slot, kept_y, SubStepPickupHitCheck16CA71F, 0xAEFC);
+    return pickup_dispatch(slot, SubStepPickupHitCheck16CA71F, 0xAEFC);
 }
 
 void abi_SubStepPickup16CA6FC(void)
 {
-    Jump jump = SubStepPickup16CA6FC(cpu.x, cpu.y);
+    Jump jump = SubStepPickup16CA6FC(cpu.x);
 
     jump_shim(jump.end, jump.target);
 }
@@ -2824,6 +2867,7 @@ void abi_SubStepPickup16CA6FC(void)
  * HOW: The calls through the kernel's vectors and cd_fade.
  * WAITS: no.
  * Entry: X object. Exit: X restored, N and Z from it; A, Y, C and V as the calls left them.
+ * The Y the sound command pushes and pulls back is given as 0: nothing reads that stack byte.
  */
 void SubStepPickupStart16CA73F(uint8_t slot)
 {
@@ -2918,6 +2962,7 @@ void abi_SubStepPickupSecondScripts16CA7CD(void)
  * HOW: StepObjectFrames, StopOnLanding, SoundCommand through their vectors.
  * WAITS: no.
  * Entry: X object. Exit: as StopOnLanding, or as the sound with N and Z from the new state.
+ * The Y the sound command pushes and pulls back is given as 0: nothing reads that stack byte.
  */
 void SubStepPickupFall16CB010(uint8_t slot, uint8_t y)
 {
@@ -2936,15 +2981,16 @@ void abi_SubStepPickupFall16CB010(void)
  * HOW: StepObjectFrames, a compare of the frame, SoundCommand through its vector.
  * WAITS: no.
  * Entry: X object. Exit: as the compare or the sound.
+ * The Y the sound command pushes and pulls back is given as 0: nothing reads that stack byte.
  */
-void SubStepPickupRest16CB02B(uint8_t slot, uint8_t y)
+void SubStepPickupRest16CB02B(uint8_t slot)
 {
-    pickup_rest(slot, y, 0xB043, 0x0D, 0x51, 0xB02B);
+    pickup_rest(slot, 0xB043, 0x0D, 0x51, 0xB02B);
 }
 
 void abi_SubStepPickupRest16CB02B(void)
 {
-    SubStepPickupRest16CB02B(cpu.x, cpu.y);
+    SubStepPickupRest16CB02B(cpu.x);
 }
 
 /*
@@ -3030,15 +3076,16 @@ void abi_SubStepPickupErase16CB082(void)
  * HOW: Compares of the state and OBJ_HIT_TAKEN; SoundCommand through its vector.
  * WAITS: no.
  * Entry: X object. Exit: as the last compare, or A 6 with the flags of its load.
+ * The Y the sound command pushes and pulls back is given as 0: nothing reads that stack byte.
  */
-void SubStepPickupHitCheck18DA727(uint8_t slot, uint8_t kept_y)
+void SubStepPickupHitCheck18DA727(uint8_t slot)
 {
-    hit_check(slot, kept_y, 0xAF27);
+    hit_check(slot, 0xAF27);
 }
 
 void abi_SubStepPickupHitCheck18DA727(void)
 {
-    SubStepPickupHitCheck18DA727(cpu.x, cpu.y);
+    SubStepPickupHitCheck18DA727(cpu.x);
 }
 
 /*
@@ -3050,14 +3097,14 @@ void abi_SubStepPickupHitCheck18DA727(void)
  * WAITS: no.
  * Entry: X object. Exit: as the code jumped to; A the handler's high byte, Y the doubled state, C the state's bit 7.
  */
-Jump SubStepPickup18DA704(uint8_t slot, uint8_t kept_y)
+Jump SubStepPickup18DA704(uint8_t slot)
 {
-    return pickup_dispatch(slot, kept_y, SubStepPickupHitCheck18DA727, 0xAF04);
+    return pickup_dispatch(slot, SubStepPickupHitCheck18DA727, 0xAF04);
 }
 
 void abi_SubStepPickup18DA704(void)
 {
-    Jump jump = SubStepPickup18DA704(cpu.x, cpu.y);
+    Jump jump = SubStepPickup18DA704(cpu.x);
 
     jump_shim(jump.end, jump.target);
 }
@@ -3070,6 +3117,7 @@ void abi_SubStepPickup18DA704(void)
  * HOW: The calls through the kernel's vectors and cd_fade.
  * WAITS: no.
  * Entry: X object. Exit: X restored, N and Z from it; A, Y, C and V as the calls left them.
+ * The Y the sound command pushes and pulls back is given as 0: nothing reads that stack byte.
  */
 void SubStepPickupStart18DA747(uint8_t slot)
 {
@@ -3164,6 +3212,7 @@ void abi_SubStepPickupSecondScripts18DA7D5(void)
  * HOW: StepObjectFrames, StopOnLanding, SoundCommand through their vectors.
  * WAITS: no.
  * Entry: X object. Exit: as StopOnLanding, or as the sound with N and Z from the new state.
+ * The Y the sound command pushes and pulls back is given as 0: nothing reads that stack byte.
  */
 void SubStepPickupFall18DB018(uint8_t slot, uint8_t y)
 {
@@ -3182,15 +3231,16 @@ void abi_SubStepPickupFall18DB018(void)
  * HOW: StepObjectFrames, a compare of the frame, SoundCommand through its vector.
  * WAITS: no.
  * Entry: X object. Exit: as the compare or the sound.
+ * The Y the sound command pushes and pulls back is given as 0: nothing reads that stack byte.
  */
-void SubStepPickupRest18DB033(uint8_t slot, uint8_t y)
+void SubStepPickupRest18DB033(uint8_t slot)
 {
-    pickup_rest(slot, y, 0xB04B, 0x0D, 0x51, 0xB033);
+    pickup_rest(slot, 0xB04B, 0x0D, 0x51, 0xB033);
 }
 
 void abi_SubStepPickupRest18DB033(void)
 {
-    SubStepPickupRest18DB033(cpu.x, cpu.y);
+    SubStepPickupRest18DB033(cpu.x);
 }
 
 /*

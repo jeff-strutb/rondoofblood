@@ -46,6 +46,7 @@ HitToState4Frame0EBD_at0:
 ; HOW: The tests and stores in turn.
 ; WAITS: no.
 ; Entry: X object. Exit: A 6 or as the test; C from the state's compare; X kept.
+; The Y the sound command pushes and pulls back is given as 0: nothing reads that stack byte.
 HitSoundAndSix0EBF:
     lda a:OBJ_STATE,x
     cmp #$06
@@ -144,6 +145,7 @@ HitToState11_101B_at0:
 ; HOW: The tests and stores in turn.
 ; WAITS: no.
 ; Entry: X object. Exit: A 4 or 0; X kept.
+; The Y the sound command pushes and pulls back is given as 0: nothing reads that stack byte.
 HitSoundToState4_101C:
     lda a:OBJ_HIT_STATUS,x
     and #$80
@@ -224,6 +226,7 @@ CycleWhileUnderState2_101C_at0:
 ; HOW: The tests and stores in turn.
 ; WAITS: no.
 ; Entry: X object. Exit: as the last test or load; X kept.
+; The Y the sound command pushes and pulls back is given as 0: nothing reads that stack byte.
 HitBringDownSlots101C:
     lda a:OBJ_STATE,x
     cmp #$04
@@ -265,6 +268,7 @@ HitBringDownSlots101C_at0:
 ; HOW: The tests and stores in turn.
 ; WAITS: no.
 ; Entry: X object. Exit: as the last call or compare; X kept.
+; The Y the sound command pushes and pulls back is given as 0: nothing reads that stack byte.
 ToState4WhenPlayerClose101D:
     lda a:OBJ_STATE,x
     cmp #$04
@@ -526,6 +530,7 @@ HitHold32_161B_at0:
 ; WAITS: no.
 ; Entry: X object. Exit: as the last test or load; X kept.
 HitToState7_161CSounds = $BB18 ; the sound by OBJ_WORK_K
+; The Y the sound command pushes and pulls back is given as 0: nothing reads that stack byte.
 HitToState7_161C:
     lda a:OBJ_HIT_STATUS,x
     and #$80

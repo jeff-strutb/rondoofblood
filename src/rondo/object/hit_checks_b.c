@@ -25,10 +25,10 @@ static void sta_state(uint8_t slot, uint8_t value)
     WR8(OBJ->state[slot], value);
 }
 
-static void sound(uint8_t command, uint8_t slot, uint8_t kept_y, uint16_t ret)
+static void sound(uint8_t command, uint8_t slot, uint16_t ret)
 {
     jsr_push(ret);
-    sound_command_exit_shim(command, SoundCommand(command, slot, kept_y));
+    sound_command_exit_shim(command, SoundCommand(command, slot, 0));
     jsr_pop();
 }
 
@@ -245,19 +245,20 @@ void abi_MarkWhenPlayerNear0EBD(void)
  * HOW: The tests and stores in turn.
  * WAITS: no.
  * Entry: X object. Exit: A 4 or 0; X kept.
+ * The Y the sound command pushes and pulls back is given as 0: nothing reads that stack byte.
  */
-void HitSoundToState4_101C(uint8_t slot, uint8_t kept_y)
+void HitSoundToState4_101C(uint8_t slot)
 {
     if (!hit_bit(slot)) {
         return;
     }
-    sound(0xDD, slot, kept_y, 0xBABA);
+    sound(0xDD, slot, 0xBABA);
     sta_state(slot, 4);
 }
 
 void abi_HitSoundToState4_101C(void)
 {
-    HitSoundToState4_101C(cpu.x, cpu.y);
+    HitSoundToState4_101C(cpu.x);
 }
 
 /*
@@ -292,16 +293,16 @@ void abi_HitBoxSizeByFrame101C(void)
  * WAITS: no.
  * Entry: X object. Exit: as the last test or load; X kept.
  */
-uint8_t CycleWhileUnderState2_101C(uint8_t slot, uint8_t kept_y)
+void CycleWhileUnderState2_101C(uint8_t slot)
 {
     uint8_t step, which, y;
 
     if (RD8(OBJ->start_arg[slot]) != 0 || state_under(slot, 2)) {
-        return kept_y;
+        return;
     }
     WR8(OBJ->work_m[slot], 0xFF);
     if (DEC8(OBJ->work_i[slot]) != 0) {
-        return kept_y;
+        return;
     }
     WR8(OBJ->work_i[slot], 0xE0);
     step = RD8(OBJ->work_l[slot]);
@@ -315,12 +316,11 @@ uint8_t CycleWhileUnderState2_101C(uint8_t slot, uint8_t kept_y)
     if (RD8(OBJ->work_l[slot]) >= 0x0E) {
         WR8(OBJ->work_l[slot], 0);
     }
-    return y;
 }
 
 void abi_CycleWhileUnderState2_101C(void)
 {
-    cpu.y = CycleWhileUnderState2_101C(cpu.x, cpu.y);    /* its caller's next sound keeps Y */
+    CycleWhileUnderState2_101C(cpu.x);
 }
 
 /*
@@ -331,8 +331,9 @@ void abi_CycleWhileUnderState2_101C(void)
  * HOW: The tests and stores in turn.
  * WAITS: no.
  * Entry: X object. Exit: as the last call or compare; X kept.
+ * The Y the sound command pushes and pulls back is given as 0: nothing reads that stack byte.
  */
-void ToState4WhenPlayerClose101D(uint8_t slot, uint8_t kept_y)
+void ToState4WhenPlayerClose101D(uint8_t slot)
 {
     PlayerDistance distance;
 
@@ -351,7 +352,7 @@ void ToState4WhenPlayerClose101D(uint8_t slot, uint8_t kept_y)
     if (distance.distance >= 0x20) {
         return;
     }
-    sound(0xD7, slot, kept_y, 0xC429);
+    sound(0xD7, slot, 0xC429);
     WR8(OBJ->anim_step[slot], 0);
     WR8(OBJ->anim_timer[slot], 0);
     sta_state(slot, 4);
@@ -360,7 +361,7 @@ void ToState4WhenPlayerClose101D(uint8_t slot, uint8_t kept_y)
 
 void abi_ToState4WhenPlayerClose101D(void)
 {
-    ToState4WhenPlayerClose101D(cpu.x, cpu.y);
+    ToState4WhenPlayerClose101D(cpu.x);
 }
 
 /*
@@ -396,8 +397,9 @@ void abi_HitToState5_101D(void)
  * HOW: The tests and stores in turn.
  * WAITS: no.
  * Entry: X object. Exit: as the last test or load; X kept.
+ * The Y the sound command pushes and pulls back is given as 0: nothing reads that stack byte.
  */
-void HitBringDownSlots101C(uint8_t slot, uint8_t kept_y)
+void HitBringDownSlots101C(uint8_t slot)
 {
     uint8_t other;
 
@@ -405,8 +407,8 @@ void HitBringDownSlots101C(uint8_t slot, uint8_t kept_y)
         return;
     }
     if (slot == 0x11) {
-        sound(0xDE, slot, kept_y, 0xBFF7);
-        sound(0xFE, slot, kept_y, 0xBFFC);
+        sound(0xDE, slot, 0xBFF7);
+        sound(0xFE, slot, 0xBFFC);
         for (other = 0x12; other != 0x1E; other++) {
             WR8(OBJ->hit_taken[other], 0x05);
             WR8(OBJ->work_n[other], 0x01);
@@ -423,7 +425,7 @@ void HitBringDownSlots101C(uint8_t slot, uint8_t kept_y)
 
 void abi_HitBringDownSlots101C(void)
 {
-    HitBringDownSlots101C(cpu.x, cpu.y);
+    HitBringDownSlots101C(cpu.x);
 }
 
 /*
@@ -494,6 +496,7 @@ void abi_HalveWhenHit12DE(void)
  * HOW: The tests and stores in turn.
  * WAITS: no.
  * Entry: X object. Exit: as the last test or load; X kept.
+ * The Y the sound command pushes and pulls back is given as 0: nothing reads that stack byte.
  */
 void HitToState7_161C(uint8_t slot)
 {
@@ -504,7 +507,7 @@ void HitToState7_161C(uint8_t slot)
     }
     which = RD8(OBJ->work_k[slot]);
     jsr_push(0xBB06);
-    (void)SoundIfOnFirstScreen(rd8((uint16_t)(0xBB18 + which)), slot, which);
+    (void)SoundIfOnFirstScreen(rd8((uint16_t)(0xBB18 + which)), slot, 0);
     jsr_pop();
     WR8(OBJ->hitbox_on[slot], 0);
     WR8(OBJ->anim_step[slot], 0);
@@ -703,13 +706,14 @@ void abi_StartSixAt0EBF(void)
  * HOW: The tests and stores in turn.
  * WAITS: no.
  * Entry: X object. Exit: A 6 or as the test; C from the state's compare; X kept.
+ * The Y the sound command pushes and pulls back is given as 0: nothing reads that stack byte.
  */
-void HitSoundAndSix0EBF(uint8_t slot, uint8_t kept_y)
+void HitSoundAndSix0EBF(uint8_t slot)
 {
     if (RD8(OBJ->state[slot]) == 0x06 || !hit_bit(slot)) {
         return;
     }
-    sound(0xC7, slot, kept_y, 0xD0FE);
+    sound(0xC7, slot, 0xD0FE);
     jsr_push(0xD101);
     StartSixAt0EBF(slot);
     jsr_pop();
@@ -721,5 +725,5 @@ void HitSoundAndSix0EBF(uint8_t slot, uint8_t kept_y)
 
 void abi_HitSoundAndSix0EBF(void)
 {
-    HitSoundAndSix0EBF(cpu.x, cpu.y);
+    HitSoundAndSix0EBF(cpu.x);
 }

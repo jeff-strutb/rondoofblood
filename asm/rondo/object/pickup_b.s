@@ -95,6 +95,7 @@ SubStepPickup05CA690:
 ; HOW: Compares of the state and OBJ_HIT_TAKEN; SoundCommand through its vector.
 ; WAITS: no.
 ; Entry: X object. Exit: as the last compare, or A 6 with the flags of its load.
+; The Y the sound command pushes and pulls back is given as 0: nothing reads that stack byte.
 SubStepPickupHitCheck05CA6B3:
     lda a:OBJ_STATE,x
     cmp #$06
@@ -119,6 +120,7 @@ SubStepPickupHitCheck05CA6B3_at0:
 ; HOW: The calls through the kernel's vectors and cd_fade.
 ; WAITS: no.
 ; Entry: X object. Exit: X restored, N and Z from it; A, Y, C and V as the calls left them.
+; The Y the sound command pushes and pulls back is given as 0: nothing reads that stack byte.
 SubStepPickupStart05CA6D3:
     jsr VecLoadObjectRecord
     lda #$C0
@@ -261,6 +263,7 @@ SubStepPickupSpawn05CA78E_at0:
 ; HOW: StepObjectFrames, StopOnLanding, SoundCommand through their vectors.
 ; WAITS: no.
 ; Entry: X object. Exit: as StopOnLanding, or as the sound with N and Z from the new state.
+; The Y the sound command pushes and pulls back is given as 0: nothing reads that stack byte.
 SubStepPickupFall05CA7A8:
     lda #$AF
     sta z:zTemp11
@@ -282,6 +285,7 @@ SubStepPickupFall05CA7A8_at0:
 ; HOW: StepObjectFrames, a compare of the frame, SoundCommand through its vector.
 ; WAITS: no.
 ; Entry: X object. Exit: as the compare or the sound.
+; The Y the sound command pushes and pulls back is given as 0: nothing reads that stack byte.
 SubStepPickupRest05CA7C3:
     lda #$AF
     sta z:zTemp11
@@ -474,6 +478,7 @@ SubStepPickup072A6C4:
 ; HOW: Compares of the state and OBJ_HIT_TAKEN; SoundCommand through its vector.
 ; WAITS: no.
 ; Entry: X object. Exit: as the last compare, or A 6 with the flags of its load.
+; The Y the sound command pushes and pulls back is given as 0: nothing reads that stack byte.
 SubStepPickupHitCheck072A6E7:
     lda a:OBJ_STATE,x
     cmp #$06
@@ -498,6 +503,7 @@ SubStepPickupHitCheck072A6E7_at0:
 ; HOW: The calls through the kernel's vectors and cd_fade.
 ; WAITS: no.
 ; Entry: X object. Exit: X restored, N and Z from it; A, Y, C and V as the calls left them.
+; The Y the sound command pushes and pulls back is given as 0: nothing reads that stack byte.
 SubStepPickupStart072A707:
     jsr VecLoadObjectRecord
     lda #$C0
@@ -638,6 +644,7 @@ SubStepPickupSpawn072A7BE_at0:
 ; HOW: StepObjectFrames, StopOnLanding, SoundCommand through their vectors.
 ; WAITS: no.
 ; Entry: X object. Exit: as StopOnLanding, or as the sound with N and Z from the new state.
+; The Y the sound command pushes and pulls back is given as 0: nothing reads that stack byte.
 SubStepPickupFall072A7D8:
     lda #$B0
     sta z:zTemp11
@@ -659,6 +666,7 @@ SubStepPickupFall072A7D8_at0:
 ; HOW: StepObjectFrames, a compare of the frame, SoundCommand through its vector.
 ; WAITS: no.
 ; Entry: X object. Exit: as the compare or the sound.
+; The Y the sound command pushes and pulls back is given as 0: nothing reads that stack byte.
 SubStepPickupRest072A7F3:
     lda #$B0
     sta z:zTemp11
@@ -851,6 +859,7 @@ SubStepPickup088C7CB:
 ; HOW: Compares of the state and OBJ_HIT_TAKEN; SoundCommand through its vector.
 ; WAITS: no.
 ; Entry: X object. Exit: as the last compare, or A 6 with the flags of its load.
+; The Y the sound command pushes and pulls back is given as 0: nothing reads that stack byte.
 SubStepPickupHitCheck088C7EE:
     lda a:OBJ_STATE,x
     cmp #$06
@@ -875,6 +884,7 @@ SubStepPickupHitCheck088C7EE_at0:
 ; HOW: The calls through the kernel's vectors and cd_fade.
 ; WAITS: no.
 ; Entry: X object. Exit: X restored, N and Z from it; A, Y, C and V as the calls left them.
+; The Y the sound command pushes and pulls back is given as 0: nothing reads that stack byte.
 SubStepPickupStart088D00E:
     jsr VecLoadObjectRecord
     lda #$07
@@ -1017,6 +1027,7 @@ SubStepPickupSpawn088D0CA_at0:
 ; HOW: StepObjectFrames, StopOnLanding, SoundCommand through their vectors.
 ; WAITS: no.
 ; Entry: X object. Exit: as StopOnLanding, or as the sound with N and Z from the new state.
+; The Y the sound command pushes and pulls back is given as 0: nothing reads that stack byte.
 SubStepPickupFall088D0E4:
     lda #$C1
     sta z:zTemp11
@@ -1038,6 +1049,7 @@ SubStepPickupFall088D0E4_at0:
 ; HOW: StepObjectFrames, a compare of the frame, SoundCommand through its vector.
 ; WAITS: no.
 ; Entry: X object. Exit: as the compare or the sound.
+; The Y the sound command pushes and pulls back is given as 0: nothing reads that stack byte.
 SubStepPickupRest088D0FF:
     lda #$C1
     sta z:zTemp11
@@ -1095,6 +1107,7 @@ SubStepPickup09EC511:
 ; HOW: Compares of the state and OBJ_HIT_TAKEN; SoundCommand through its vector.
 ; WAITS: no.
 ; Entry: X object. Exit: as the last compare, or A 6 with the flags of its load.
+; The Y the sound command pushes and pulls back is given as 0: nothing reads that stack byte.
 SubStepPickupHitCheck09EC534:
     lda a:OBJ_STATE,x
     cmp #$06
@@ -1119,6 +1132,7 @@ SubStepPickupHitCheck09EC534_at0:
 ; HOW: The calls through the kernel's vectors and cd_fade.
 ; WAITS: no.
 ; Entry: X object. Exit: X restored, N and Z from it; A, Y, C and V as the calls left them.
+; The Y the sound command pushes and pulls back is given as 0: nothing reads that stack byte.
 SubStepPickupStart09EC554:
     jsr VecLoadObjectRecord
     lda #$C0
@@ -1264,6 +1278,7 @@ SubStepPickupSpawn09EC613_at0:
 ; HOW: StepObjectFrames, StopOnLanding, SoundCommand through their vectors.
 ; WAITS: no.
 ; Entry: X object. Exit: as StopOnLanding, or as the sound with N and Z from the new state.
+; The Y the sound command pushes and pulls back is given as 0: nothing reads that stack byte.
 SubStepPickupFall09EC62D:
     lda #$BE
     sta z:zTemp11
@@ -1285,6 +1300,7 @@ SubStepPickupFall09EC62D_at0:
 ; HOW: StepObjectFrames, a compare of the frame, SoundCommand through its vector.
 ; WAITS: no.
 ; Entry: X object. Exit: as the compare or the sound.
+; The Y the sound command pushes and pulls back is given as 0: nothing reads that stack byte.
 SubStepPickupRest09EC648:
     lda #$BE
     sta z:zTemp11
@@ -1485,6 +1501,7 @@ SubStepPickup0B4B11B:
 ; HOW: Compares of the state and OBJ_HIT_TAKEN; SoundCommand through its vector.
 ; WAITS: no.
 ; Entry: X object. Exit: as the last compare, or A 6 with the flags of its load.
+; The Y the sound command pushes and pulls back is given as 0: nothing reads that stack byte.
 SubStepPickupHitCheck0B4B13E:
     lda a:OBJ_STATE,x
     cmp #$06
@@ -1509,6 +1526,7 @@ SubStepPickupHitCheck0B4B13E_at0:
 ; HOW: The calls through the kernel's vectors and cd_fade.
 ; WAITS: no.
 ; Entry: X object. Exit: X restored, N and Z from it; A, Y, C and V as the calls left them.
+; The Y the sound command pushes and pulls back is given as 0: nothing reads that stack byte.
 SubStepPickupStart0B4B15E:
     jsr VecLoadObjectRecord
     lda #$C0
@@ -1651,6 +1669,7 @@ SubStepPickupSpawn0B4B219_at0:
 ; HOW: StepObjectFrames, StopOnLanding, SoundCommand through their vectors.
 ; WAITS: no.
 ; Entry: X object. Exit: as StopOnLanding, or as the sound with N and Z from the new state.
+; The Y the sound command pushes and pulls back is given as 0: nothing reads that stack byte.
 SubStepPickupFall0B4B233:
     lda #$B2
     sta z:zTemp11
@@ -1672,6 +1691,7 @@ SubStepPickupFall0B4B233_at0:
 ; HOW: StepObjectFrames, a compare of the frame, SoundCommand through its vector.
 ; WAITS: no.
 ; Entry: X object. Exit: as the compare or the sound.
+; The Y the sound command pushes and pulls back is given as 0: nothing reads that stack byte.
 SubStepPickupRest0B4B24E:
     lda #$B2
     sta z:zTemp11
@@ -1864,6 +1884,7 @@ SubStepPickup0CAA6DC:
 ; HOW: Compares of the state and OBJ_HIT_TAKEN; SoundCommand through its vector.
 ; WAITS: no.
 ; Entry: X object. Exit: as the last compare, or A 6 with the flags of its load.
+; The Y the sound command pushes and pulls back is given as 0: nothing reads that stack byte.
 SubStepPickupHitCheck0CAA6FF:
     lda a:OBJ_STATE,x
     cmp #$06
@@ -1888,6 +1909,7 @@ SubStepPickupHitCheck0CAA6FF_at0:
 ; HOW: The calls through the kernel's vectors and cd_fade.
 ; WAITS: no.
 ; Entry: X object. Exit: X restored, N and Z from it; A, Y, C and V as the calls left them.
+; The Y the sound command pushes and pulls back is given as 0: nothing reads that stack byte.
 SubStepPickupStart0CAA71F:
     jsr VecLoadObjectRecord
     lda #$C0
@@ -2030,6 +2052,7 @@ SubStepPickupSpawn0CAA7DA_at0:
 ; HOW: StepObjectFrames, StopOnLanding, SoundCommand through their vectors.
 ; WAITS: no.
 ; Entry: X object. Exit: as StopOnLanding, or as the sound with N and Z from the new state.
+; The Y the sound command pushes and pulls back is given as 0: nothing reads that stack byte.
 SubStepPickupFall0CAA7F4:
     lda #$B0
     sta z:zTemp11
@@ -2051,6 +2074,7 @@ SubStepPickupFall0CAA7F4_at0:
 ; HOW: StepObjectFrames, a compare of the frame, SoundCommand through its vector.
 ; WAITS: no.
 ; Entry: X object. Exit: as the compare or the sound.
+; The Y the sound command pushes and pulls back is given as 0: nothing reads that stack byte.
 SubStepPickupRest0CAB00F:
     lda #$B0
     sta z:zTemp11
@@ -2179,6 +2203,7 @@ SubStepPickup0E0A4A0:
 ; HOW: Compares of the state and OBJ_HIT_TAKEN; SoundCommand through its vector.
 ; WAITS: no.
 ; Entry: X object. Exit: as the last compare, or A 6 with the flags of its load.
+; The Y the sound command pushes and pulls back is given as 0: nothing reads that stack byte.
 SubStepPickupHitCheck0E0A4C3:
     lda a:OBJ_STATE,x
     cmp #$06
@@ -2203,6 +2228,7 @@ SubStepPickupHitCheck0E0A4C3_at0:
 ; HOW: The calls through the kernel's vectors and cd_fade.
 ; WAITS: no.
 ; Entry: X object. Exit: X restored, N and Z from it; A, Y, C and V as the calls left them.
+; The Y the sound command pushes and pulls back is given as 0: nothing reads that stack byte.
 SubStepPickupStart0E0A4E3:
     jsr VecLoadObjectRecord
     lda #$C0
@@ -2345,6 +2371,7 @@ SubStepPickupSpawn0E0A59E_at0:
 ; HOW: StepObjectFrames, StopOnLanding, SoundCommand through their vectors.
 ; WAITS: no.
 ; Entry: X object. Exit: as StopOnLanding, or as the sound with N and Z from the new state.
+; The Y the sound command pushes and pulls back is given as 0: nothing reads that stack byte.
 SubStepPickupFall0E0A5B8:
     lda #$AD
     sta z:zTemp11
@@ -2366,6 +2393,7 @@ SubStepPickupFall0E0A5B8_at0:
 ; HOW: StepObjectFrames, a compare of the frame, SoundCommand through its vector.
 ; WAITS: no.
 ; Entry: X object. Exit: as the compare or the sound.
+; The Y the sound command pushes and pulls back is given as 0: nothing reads that stack byte.
 SubStepPickupRest0E0A5D3:
     lda #$AD
     sta z:zTemp11
@@ -2423,6 +2451,7 @@ SubStepPickup0F6A5CC:
 ; HOW: Compares of the state and OBJ_HIT_TAKEN; SoundCommand through its vector.
 ; WAITS: no.
 ; Entry: X object. Exit: as the last compare, or A 6 with the flags of its load.
+; The Y the sound command pushes and pulls back is given as 0: nothing reads that stack byte.
 SubStepPickupHitCheck0F6A5EF:
     lda a:OBJ_STATE,x
     cmp #$06
@@ -2447,6 +2476,7 @@ SubStepPickupHitCheck0F6A5EF_at0:
 ; HOW: The calls through the kernel's vectors and cd_fade.
 ; WAITS: no.
 ; Entry: X object. Exit: X restored, N and Z from it; A, Y, C and V as the calls left them.
+; The Y the sound command pushes and pulls back is given as 0: nothing reads that stack byte.
 SubStepPickupStart0F6A60F:
     jsr VecLoadObjectRecord
     lda #$C0
@@ -2589,6 +2619,7 @@ SubStepPickupSpawn0F6A6CA_at0:
 ; HOW: StepObjectFrames, StopOnLanding, SoundCommand through their vectors.
 ; WAITS: no.
 ; Entry: X object. Exit: as StopOnLanding, or as the sound with N and Z from the new state.
+; The Y the sound command pushes and pulls back is given as 0: nothing reads that stack byte.
 SubStepPickupFall0F6A6E4:
     lda #$AF
     sta z:zTemp11
@@ -2610,6 +2641,7 @@ SubStepPickupFall0F6A6E4_at0:
 ; HOW: StepObjectFrames, a compare of the frame, SoundCommand through its vector.
 ; WAITS: no.
 ; Entry: X object. Exit: as the compare or the sound.
+; The Y the sound command pushes and pulls back is given as 0: nothing reads that stack byte.
 SubStepPickupRest0F6A6FF:
     lda #$AF
     sta z:zTemp11
@@ -2809,6 +2841,7 @@ SubStepPickup10CA723:
 ; HOW: Compares of the state and OBJ_HIT_TAKEN; SoundCommand through its vector.
 ; WAITS: no.
 ; Entry: X object. Exit: as the last compare, or A 6 with the flags of its load.
+; The Y the sound command pushes and pulls back is given as 0: nothing reads that stack byte.
 SubStepPickupHitCheck10CA746:
     lda a:OBJ_STATE,x
     cmp #$06
@@ -2833,6 +2866,7 @@ SubStepPickupHitCheck10CA746_at0:
 ; HOW: The calls through the kernel's vectors and cd_fade.
 ; WAITS: no.
 ; Entry: X object. Exit: X restored, N and Z from it; A, Y, C and V as the calls left them.
+; The Y the sound command pushes and pulls back is given as 0: nothing reads that stack byte.
 SubStepPickupStart10CA766:
     jsr VecLoadObjectRecord
     lda #$C0
@@ -2977,6 +3011,7 @@ SubStepPickupSpawn10CB026_at0:
 ; HOW: StepObjectFrames, StopOnLanding, SoundCommand through their vectors.
 ; WAITS: no.
 ; Entry: X object. Exit: as StopOnLanding, or as the sound with N and Z from the new state.
+; The Y the sound command pushes and pulls back is given as 0: nothing reads that stack byte.
 SubStepPickupFall10CB040:
     lda #$B0
     sta z:zTemp11
@@ -2998,6 +3033,7 @@ SubStepPickupFall10CB040_at0:
 ; HOW: StepObjectFrames, a compare of the frame, SoundCommand through its vector.
 ; WAITS: no.
 ; Entry: X object. Exit: as the compare or the sound.
+; The Y the sound command pushes and pulls back is given as 0: nothing reads that stack byte.
 SubStepPickupRest10CB05B:
     lda #$B0
     sta z:zTemp11
@@ -3055,6 +3091,7 @@ SubStepPickup13FA6E6:
 ; HOW: Compares of the state and OBJ_HIT_TAKEN; SoundCommand through its vector.
 ; WAITS: no.
 ; Entry: X object. Exit: as the last compare, or A 6 with the flags of its load.
+; The Y the sound command pushes and pulls back is given as 0: nothing reads that stack byte.
 SubStepPickupHitCheck13FA709:
     lda a:OBJ_STATE,x
     cmp #$06
@@ -3079,6 +3116,7 @@ SubStepPickupHitCheck13FA709_at0:
 ; HOW: The calls through the kernel's vectors and cd_fade.
 ; WAITS: no.
 ; Entry: X object. Exit: X restored, N and Z from it; A, Y, C and V as the calls left them.
+; The Y the sound command pushes and pulls back is given as 0: nothing reads that stack byte.
 SubStepPickupStart13FA729:
     jsr VecLoadObjectRecord
     lda #$C0
@@ -3224,6 +3262,7 @@ SubStepPickupSpawn13FA7E8_at0:
 ; HOW: StepObjectFrames, StopOnLanding, SoundCommand through their vectors.
 ; WAITS: no.
 ; Entry: X object. Exit: as StopOnLanding, or as the sound with N and Z from the new state.
+; The Y the sound command pushes and pulls back is given as 0: nothing reads that stack byte.
 SubStepPickupFall13FB002:
     lda #$B0
     sta z:zTemp11
@@ -3245,6 +3284,7 @@ SubStepPickupFall13FB002_at0:
 ; HOW: StepObjectFrames, a compare of the frame, SoundCommand through its vector.
 ; WAITS: no.
 ; Entry: X object. Exit: as the compare or the sound.
+; The Y the sound command pushes and pulls back is given as 0: nothing reads that stack byte.
 SubStepPickupRest13FB01D:
     lda #$B0
     sta z:zTemp11
@@ -3444,6 +3484,7 @@ SubStepPickup16CA6FC:
 ; HOW: Compares of the state and OBJ_HIT_TAKEN; SoundCommand through its vector.
 ; WAITS: no.
 ; Entry: X object. Exit: as the last compare, or A 6 with the flags of its load.
+; The Y the sound command pushes and pulls back is given as 0: nothing reads that stack byte.
 SubStepPickupHitCheck16CA71F:
     lda a:OBJ_STATE,x
     cmp #$06
@@ -3468,6 +3509,7 @@ SubStepPickupHitCheck16CA71F_at0:
 ; HOW: The calls through the kernel's vectors and cd_fade.
 ; WAITS: no.
 ; Entry: X object. Exit: X restored, N and Z from it; A, Y, C and V as the calls left them.
+; The Y the sound command pushes and pulls back is given as 0: nothing reads that stack byte.
 SubStepPickupStart16CA73F:
     jsr VecLoadObjectRecord
     lda #$C0
@@ -3608,6 +3650,7 @@ SubStepPickupSpawn16CA7F6_at0:
 ; HOW: StepObjectFrames, StopOnLanding, SoundCommand through their vectors.
 ; WAITS: no.
 ; Entry: X object. Exit: as StopOnLanding, or as the sound with N and Z from the new state.
+; The Y the sound command pushes and pulls back is given as 0: nothing reads that stack byte.
 SubStepPickupFall16CB010:
     lda #$B0
     sta z:zTemp11
@@ -3629,6 +3672,7 @@ SubStepPickupFall16CB010_at0:
 ; HOW: StepObjectFrames, a compare of the frame, SoundCommand through its vector.
 ; WAITS: no.
 ; Entry: X object. Exit: as the compare or the sound.
+; The Y the sound command pushes and pulls back is given as 0: nothing reads that stack byte.
 SubStepPickupRest16CB02B:
     lda #$B0
     sta z:zTemp11
@@ -3757,6 +3801,7 @@ SubStepPickup18DA704:
 ; HOW: Compares of the state and OBJ_HIT_TAKEN; SoundCommand through its vector.
 ; WAITS: no.
 ; Entry: X object. Exit: as the last compare, or A 6 with the flags of its load.
+; The Y the sound command pushes and pulls back is given as 0: nothing reads that stack byte.
 SubStepPickupHitCheck18DA727:
     lda a:OBJ_STATE,x
     cmp #$06
@@ -3781,6 +3826,7 @@ SubStepPickupHitCheck18DA727_at0:
 ; HOW: The calls through the kernel's vectors and cd_fade.
 ; WAITS: no.
 ; Entry: X object. Exit: X restored, N and Z from it; A, Y, C and V as the calls left them.
+; The Y the sound command pushes and pulls back is given as 0: nothing reads that stack byte.
 SubStepPickupStart18DA747:
     jsr VecLoadObjectRecord
     lda #$C0
@@ -3921,6 +3967,7 @@ SubStepPickupSpawn18DA7FE_at0:
 ; HOW: StepObjectFrames, StopOnLanding, SoundCommand through their vectors.
 ; WAITS: no.
 ; Entry: X object. Exit: as StopOnLanding, or as the sound with N and Z from the new state.
+; The Y the sound command pushes and pulls back is given as 0: nothing reads that stack byte.
 SubStepPickupFall18DB018:
     lda #$B0
     sta z:zTemp11
@@ -3942,6 +3989,7 @@ SubStepPickupFall18DB018_at0:
 ; HOW: StepObjectFrames, a compare of the frame, SoundCommand through its vector.
 ; WAITS: no.
 ; Entry: X object. Exit: as the compare or the sound.
+; The Y the sound command pushes and pulls back is given as 0: nothing reads that stack byte.
 SubStepPickupRest18DB033:
     lda #$B0
     sta z:zTemp11

@@ -34,7 +34,6 @@ StageSplitTens152DAt9405 = $9405 ; StageSplitTens152D's bytes (152F:40A) at this
 StageStockCheck152DAt87B7 = $87B7 ; StageStockCheck152D's bytes (152D:580) at this address
 TallyNext152DAt9128 = $9128 ; TallyNext152D's bytes (152F:123) at this address
 StageSubStepNone152DAt81D3 = $81D3 ; StageSubStepNone152D's byte (152D:120, an RTS) at this address
-StageSubStepNone152DAt95FB = $95FB ; StageSubStepNone152D's byte (152D:120, an RTS) at this address
 DemoPadBuffer3CD = $A000 ; the demo recorder's pad bytes from $A000, under bank $40 above zRamBaseBank (DemoStart3CD)
 StageEntryA3CD:
     jmp StageSubModeStep3CD
@@ -4736,12 +4735,12 @@ StageHitTestObject3CD:
     stz a:OBJ_HIT_STATUS+80,x
     lda a:OBJ_EVENT_ID+56,x
     bne StageHitTestObject3CD_at0
-    jmp StageSubStepNone152DAt95FB
+    jmp StageHitTestNone3CD
 StageHitTestObject3CD_at0:
     lda a:OBJ_WORK_I+72,x
     ora a:OBJ_WORK_K+40,x
     bne StageHitTestObject3CD_at1
-    jmp StageSubStepNone152DAt95FB
+    jmp StageHitTestNone3CD
 StageHitTestObject3CD_at1:
     lda a:OBJ_WORK_I,x
     sta z:zTemp01
@@ -4762,7 +4761,7 @@ StageHitTestObject3CD_at3:
     sta a:StreamStepHi
     lda a:OBJ_SPRITE_ATTR+24,x
     adc z:zTemp00
-    bne StageSubStepNone152DAt95FB
+    bne StageHitTestNone3CD
     stz z:zTemp00
     lda a:OBJ_WORK_J+56,x
     bpl StageHitTestObject3CD_at4
@@ -4773,7 +4772,7 @@ StageHitTestObject3CD_at4:
     sta a:StreamStepHi+1
     lda a:OBJ_X_LO+64,x
     adc z:zTemp00
-    bne StageSubStepNone152DAt95FB
+    bne StageHitTestNone3CD
     lda a:OBJ_EVENT_ID+56,x
     bpl StageHitTestObject3CD_at5
     cly
@@ -4812,6 +4811,17 @@ StageHitTestObject3CD_at8:
 StageHitTestObject3CD_at9:
     dey
     bpl StageHitTestObject3CD_at6
+
+; @routine 03CF:5FB StageHitTestNone3CD
+; @run 6B:95FB
+; @unreachable 6B:95FB-6B:95FB no read the game makes loads sectors 03CD to 03D0 or their six copies, so this byte
+; is never in memory (as StageHitTestObject3CD, 03CF:55F).
+; WHAT IT DOES: Nothing: the return StageHitTestObject3CD goes to for an object it does not test.
+; HOW: RTS.
+; WAITS: no.
+; Entry, exit: all kept.
+StageHitTestNone3CD:
+    rts
 
 ; @routine 03CF:5FC StageHitHandler3CD
 ; @run 6B:95FC

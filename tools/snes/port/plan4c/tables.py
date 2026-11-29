@@ -8,6 +8,9 @@ import sprlayout as S
 tl = pickle.load(open('build/snes/port/stage00-sprtime.pkl', 'rb'))
 size = lambda u: 4 if u >= 0x1000 else 1
 ROOM = 7
+LOOP_SRC_END = 5400
+FREE_T = 2                      # a part's first frames' table, filled during the W_FREE frames before it
+W_FREE = 0                      # off: measured, it made the loop load 558 cells a period (PLAN 4c)             # the loop's periods taken from before the first run's death sequence (from g ~5,426)
 
 def plan(cut=128, end=None, loops=3):
     S.CUTS = [cut]
@@ -16,7 +19,7 @@ def plan(cut=128, end=None, loops=3):
     st = S.streamed(tl, set(parts))
     loop0 = parts[-1]
     po = lambda g: max(i for i, p in enumerate(parts) if g >= p)
-    seq = [g for g in sorted(nd) if g < loop0]
+    seq = list(range(loop0))
     src = {g: g for g in seq}
     for it in range(loops):
         for k in range(S.LOOP):
@@ -27,7 +30,26 @@ def plan(cut=128, end=None, loops=3):
     top = set().union(*(n[0] for n in nd.values()))
     shared = (top & set().union(*(n[1] for n in nd.values()))) | fixed
     cap_cells = 64 - sum(size(u) for u in shared)
-    need = {g: frozenset((u, po(src[g])) for u in nd.get(src[g], ((), ()))[1] if u not in shared) for g in seq}
+    # each frame's units: a frame no run sampled takes its neighbours'; the loop's phases every period's
+    sampled = sorted(nd)
+    import bisect as _b
+    loopu = collections.defaultdict(set)
+    for g, n in nd.items():
+        if loop0 <= g < LOOP_SRC_END:
+            loopu[(g - loop0) % S.LOOP] |= n[1]
+
+    def units(g):
+        if g >= loop0:
+            return loopu[(g - loop0) % S.LOOP]
+        if g in nd:
+            return nd[g][1]
+        i = _b.bisect_left(sampled, g)
+        out = set()
+        for j in (i - 1, i):
+            if 0 <= j < len(sampled) and po(sampled[j]) == po(g):
+                out |= nd[sampled[j]][1]
+        return out
+    need = {g: frozenset((u, po(src[g])) for u in units(src[g]) if u not in shared) for g in seq}
     pos = {g: i for i, g in enumerate(seq)}
     uses = collections.defaultdict(list)
     for g in seq:
@@ -38,9 +60,11 @@ def plan(cut=128, end=None, loops=3):
         L = uses[k]; j = bisect.bisect_right(L, i)
         return L[j] if j < len(L) else 1 << 30
     free0 = {(x, y) for x in range(8) for y in range(8)}
+    shared_at = {}
     for u in sorted(shared, key=lambda u: -u):               # the shared units' fixed places
         q = u >= 0x1000
         pl = S.positions(free0, q)[0]
+        shared_at[u] = pl
         free0 -= set(S.cover(pl, q))
     cells = [dict() for _ in range(3)]                        # table -> cell place -> (unit, last display)
     where = [dict() for _ in range(3)]                        # table -> unit -> place
@@ -61,10 +85,21 @@ def plan(cut=128, end=None, loops=3):
                     if sum(size(k[0]) for k in tabs[t] | st_) <= cap_cells]
             if opts:
                 tabs[min(opts)[1]] |= st_
+        if i0 > 0 and W_FREE:
+            # after the first part: one table only, the next part's first frames as far as they fit, loaded during
+            # the W frames before it into the table those frames leave free (FREE_T); the others fill as needed
+            first = set()
+            for i in idx:
+                if sum(size(k[0]) for k in first | need[seq[i]]) > cap_cells:
+                    break
+                first |= need[seq[i]]
+            tabs = [set(), set(), set()]
+            tabs[FREE_T] = first
         seeds[i0] = tabs
     for i, g in enumerate(seq):
         if i in seeds:                                  # a part's start: its tables seeded (its own load)
             for t in range(3):
+                lastd = {c: v[1] for c, v in cells[t].items()}
                 cells[t].clear(); where[t].clear()
                 fr = sorted({(x, y) for x in range(8) for y in range(8)} & free0, key=lambda c: (c[1], c[0]))
                 for k in sorted(seeds[i][t], key=lambda k: -size(k[0])):
@@ -72,12 +107,15 @@ def plan(cut=128, end=None, loops=3):
                     pl = next((pl for pl in S.positions(set(fr), q)), None)
                     if pl is None:
                         continue
+                    aft = max([lastd.get(c, -1) for c in S.cover(pl, q)])
                     for c in S.cover(pl, q):
                         fr.remove(c); cells[t][c] = (k, i - 1)
                     where[t][k] = pl
-                    loads.append({"unit": k, "table": t, "by": i, "after": i - 60, "seed": True, "place": pl})
+                    loads.append({"unit": k, "table": t, "by": i, "after": aft, "seed": True, "place": pl})
         N = need[seq[i]] if False else need[g]
-        t = max(range(3), key=lambda t: (sum(size(k[0]) for k in N if k in where[t]), -t))
+        nxt_seed = min([i0 for i0 in seeds if i0 > i] or [1 << 30])
+        avoid = FREE_T if W_FREE and 0 < nxt_seed - i <= W_FREE else None       # the next part's table kept off screen
+        t = max([t for t in range(3) if t != avoid], key=lambda t: (sum(size(k[0]) for k in N if k in where[t]), -t))
         C, W = cells[t], where[t]
         for k in sorted(N - set(W), key=lambda k: -size(k[0])):
             q = k[0] >= 0x1000
@@ -109,6 +147,9 @@ def plan(cut=128, end=None, loops=3):
                 for c in S.cover(W[k], k[0] >= 0x1000):
                     C[c] = (k, i)
         pick[g] = t
+    global LAST
+    LAST = {"shared_at": shared_at, "free0": free0, "src": src, "loop0": loop0, "parts": parts, "nd": nd,
+            "drift": drift, "streamed": st}
     return seq, loads, pick
 
 

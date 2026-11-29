@@ -45,53 +45,7 @@ Sa1Reset:
     ldx #.loword(BW40Image)
     ldy #$2000
     mvn #^BW40Image, #$40
-    lda #$FFFF                  ; no PC Engine sprite cell has an OAM slot yet in either window (native.inc
-    ldx #$03FE                  ; CellSlotW)
-:   sta f:CellSlotW,x
-    dex
-    dex
-    bpl :-
-    ldx #$01FE                  ; the cell slots of both windows: no cell in any (sprites.s)
-:   sta f:SlotCellW,x
-    dex
-    dex
-    bpl :-
-    lda #$0000                  ; none used
-    ldx #$00FE
-:   sta f:SlotFrameW,x
-    dex
-    dex
-    bpl :-
-    lda #$0000
-    sta f:SprFrame
-    sta f:$000434               ; sprites.s TableOn: no table open
-    lda #128                    ; sprites.s OamHigh: both buffers' tables filled every entry
-    sta f:$00043C
-    sta f:$00043E
-    lda #$0000
-    sta f:$421700               ; sprites.s VWait (diagnosis)
-    sta f:$421702
-    ldx #$003E                  ; no slot used by either buffer's table (native.inc SlotUseW)
-:   sta f:SlotUseW,x
-    dex
-    dex
-    bpl :-
-    sta f:SlotCursor
-    lda #$FFFF                  ; no PC Engine sprite palette in a SNES one
-    ldx #$000E
-:   sta f:PalSlotOf,x
-    dex
-    dex
-    bpl :-
-    sta f:SlotPal
-    sta f:SlotPal+2
-    sta f:SlotPal+4
-    sta f:SlotPal+6
-    lda #$0000
-    sta f:SlotPalFrame
-    sta f:SlotPalFrame+2
-    sta f:SlotPalFrame+4
-    sta f:SlotPalFrame+6
+    jsl SprInit                 ; the sprites' hand-over, the cell ring, g (objsprites.s)
     lda #$FFFF
     ldx #$007E
 :   sta f:$401800,x             ; vram.s PoolOwner: no pool cell taken

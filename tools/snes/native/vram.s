@@ -333,12 +333,7 @@ NVWriteWord:
     lda z:NVLo
     sta [NVPtr],y
     ldx z:NVCell
-    lda f:CellSlotW,x                   ; its slot in each window, if it has one, to be uploaded again (sprites.s)
-    ora #$80
-    sta f:CellSlotW,x
-    lda f:CellSlotW+512,x
-    ora #$80
-    sta f:CellSlotW+512,x
+    jsl SprCellDirty                    ; its fixed places given its edited graphics at the table's end
     rep #$20
     .a16
 @out:
@@ -475,12 +470,7 @@ NVPutN:
     sta [NVPtr],y
     phx
     ldx z:NVCell
-    lda f:CellSlotW,x           ; its slot in each window, if it has one, to be uploaded again (sprites.s)
-    ora #$80
-    sta f:CellSlotW,x
-    lda f:CellSlotW+512,x
-    ora #$80
-    sta f:CellSlotW+512,x
+    jsl SprCellDirty            ; its fixed places given its edited graphics at the table's end
     plx
 @same:
     rep #$20

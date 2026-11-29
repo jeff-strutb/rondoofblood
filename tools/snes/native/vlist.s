@@ -463,13 +463,20 @@ NativeVlApply:
     .a8
     lda z:VSrc+2
     sta f:CellSrc+2,x
+    rep #$30                            ; its fixed places (Richter's, the streamed ones) given the graphics
+    .a16
+    phy
+    lda z:VSrc+2
+    and #$00FF
+    tax
+    phx
     tyx
-    lda f:CellSlotW,x                   ; its slot in each window, if it has one, to be uploaded again (sprites.s)
-    ora #$80
-    sta f:CellSlotW,x
-    lda f:CellSlotW+512,x
-    ora #$80
-    sta f:CellSlotW+512,x
+    ply
+    lda z:VCs
+    jsl SprHomeUpload                   ; objsprites.s
+    ply
+    sep #$20
+    .a8
 @samesrc:
     rep #$21
     .a16

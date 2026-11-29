@@ -1336,9 +1336,7 @@ def filed_names(*files):
 # address first), and clearing the room left.
 _SPR = 0x261 * 2048 - 0x8000
 _K = 0x47 * 2048
-SPLICES = [(_SPR + 0x8000, _SPR + 0x800F, 0x800F, "NativeSatOpen"),
-           (_SPR + 0x8176, _SPR + 0x8188, 0x8188, "NativeSatEntry"),
-           (_SPR + 0x8052, _SPR + 0x8065, 0x8065, "NativeSatClear"),
+SPLICES = [
            # TerrainTileRead's copy in stage 0's overlay (024F:67F, run $967F): the BAT entry under a point read
            # back from VRAM (the read address, then the data port): read from the BAT as the game wrote it (map.s)
            (0x24F * 2048 + 0x6CB, 0x24F * 2048 + 0x6E7, 0x96E7, "NativeBatRead"),
@@ -1369,7 +1367,9 @@ NATIVE_STATES = {"Frame": (0x6C, 0x6F, 0x74)}   # the frame interrupt's overlay 
 # VramListFromTableC (0251:142) is the frame overlay's VramListFromIndex for lists from $80: native with it (vlist.s),
 # so each list is taken by its number from the build's tables.
 FORCE_NATIVE = filed_names("audio/adpcm.s", "audio/adpcm_read.s", "audio/sound_calls.s", "audio/sound_driver.s",
-                           "system/disc_load.s") | {"VramListFromTableC"} | SOUND_CALLERS
+                           "system/disc_load.s") | {"VramListFromTableC",
+                                                    # the sprite writer, hand-ported whole (objsprites.s, PLAN 4c)
+                                                    "loose_0261_000"} | SOUND_CALLERS
 
 
 def main():

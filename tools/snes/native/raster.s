@@ -1529,14 +1529,15 @@ RasterVblank:
     lda RLatch
     and #$02
     beq :+
-    lda #$60
+    lda #$E0                    ; channel 7: OBSEL (scpu.s SprHdma, objsprites.s)
     bra :++
-:   lda #$20
+:   lda #$A0
 :   sta $420C
     rts
 @off:
     stz RLatch
-    stz $420C
+    lda #$80
+    sta $420C
     rts
 
 RLatch: .byte 0                 ; VRaster's bits as latched

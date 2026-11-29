@@ -7,6 +7,7 @@
 .p816
 .smart -
 .include "native.inc"
+.include "sprdata.inc"
 
 .import Sa1Reset, Sa1Irq, Sa1Nmi, Sa1Brk
 .import RasterVblank                      ; raster.s (the raster effects' HDMA)
@@ -147,22 +148,15 @@ Boot:
     sta $2107
     lda #$01
     sta $210B
-    lda #$62                    ; OBSEL: size 3 (16 x 16 and 32 x 32), names at word $4000
+    lda #$61                    ; OBSEL: size 3 (16 x 16 and 32 x 32), names at T2 (word $2000), second T3 (objsprites.s)
     sta $2101
     stz $212C
     stz $2133
     lda #$80
     sta IR+VInidisp
-    rep #$20                    ; no cell uploads yet (sprites.s)
-    .a16
-    lda #$0000
-    sta f:CellUpCount
-    sta f:CellUpDone
-    sta f:SkipCount
-    sta f:LateCount
-    sta f:CellWaitCount
-    sep #$20
-    .a8
+    jsr SprHdma                 ; OBSEL's HDMA (channel 7; raster.s's HDMAEN writes keep it on)
+    lda #$80
+    sta $420C
     ; the sound before the game: the SPC700 driver uploaded through its IPL (about 1.9 s, the display off), the
     ; mailbox emptied, the MSU-1 looked for, the voices' file at the start of the MSU-1's data file
     lda #^SPC_IMAGE
@@ -186,10 +180,7 @@ Boot:
     stz $2200                   ; the SA-1 runs
     lda #$01
     sta $420D                   ; MEMSEL: FastROM (the vertical blank's code runs from $C0)
-    lda #SPLIT                  ; the line interrupt at the windows' switch (sprites.s SPLIT)
-    sta $4209
-    stz $420A
-    lda #$A1
+    lda #$81
     sta $4200                   ; NMI, the V counter's interrupt and the pad's auto-read on
     cli                         ; the line interrupt taken (the reset left interrupts masked)
 Main:
@@ -220,10 +211,8 @@ Nmi:
     pha                         ; the data bank $00: the PPU's registers and this code's variables (its copy in
     plb                         ; work RAM; the code itself runs in bank $C0)
     lda $4210
-    lda #$62                    ; the objects' window A ($4000) from the top (the line interrupt: B)
+    lda #$61                    ; OBSEL from the top: T2 and T3 (the HDMA switches the lower band's table)
     sta $2101
-    lda IR+OamSeq               ; the last table finished before this vertical blank (CellWaitCount)
-    sta NmiSeq0
     rep #$20
     .a16
     inc IR+NmiCount
@@ -235,7 +224,7 @@ Nmi:
     ldy #16
     jsr VMark                   ; (twice: VMark's own cost)
 .endif
-    jsr OamPart                 ; a finished sprite table whose cells are up: its OAM and colours first
+    jsr SprVblank               ; a finished sprite table: its OAM, colours, OBSEL and slots (objsprites.s's hand-over)
 .ifdef DIAG
     ldy #0
     jsr OamLog
@@ -288,32 +277,7 @@ Nmi:
     ldy #6
     jsr VMark                   ; diagnosis: the line here
 .endif
-    jsr MoveCells
-.ifdef DIAG
-    ldy #8
-    jsr VMark                   ; diagnosis: the line here
-.endif
-    jsr OamPart                 ; or once this vertical blank's cells have gone up
-    lda OamLast
-    cmp #4
-    bne :+
-    lda NmiSeq0                 ; diagnosis: a table finished before this vertical blank, not shown: its cells not up
-    sec
-    sbc OamSeqShown
-    beq :+
-    bmi :+
-    rep #$20
-    .a16
-    lda f:CellWaitCount
-    inc a
-    sta f:CellWaitCount
-    sep #$20
-    .a8
-:
-.ifdef DIAG
-    ldy #1
-    jsr OamLog
-.endif
+    jsr SprRing                 ; the cells' loads the SA-1 queued, as the vertical blank allows
 .ifdef DIAG
     ldy #10
     jsr VMark                   ; diagnosis: the line here
@@ -586,194 +550,47 @@ MoveMapBlock:
     .a16
     rts
 
-; The sprite cells' transfers the SA-1 readied (native.inc CellUpList: source, VRAM word, bytes; sprites.s QueueCell):
-; each one's registers loaded and its DMA started, in order, in the vertical blank (or forced blank) as time allows,
-; the line checked once for each pair. With a sprite table waiting for its cells, room is left for its OAM.
-MoveCells:
+; The sprites' part of the vertical blank (objsprites.s's hand-over). A table finished since the last one shown
+; (SprSeq): its OAM (544 bytes) and, when they changed, its sprite colours (CGRAM $80 on); OBSEL by HDMA (channel 7:
+; T2 and T3 from the top, the lower band's table from line SPR_CUT); each sprite slot whose wanted graphics differ
+; from what it holds, by DMA (one for a full-width slot, one a tile row for a narrower one).
+SPR_CUT  = 120                  ; sprgen.py CUT: the lower band's first line
+SPR_RING_END = 250              ; the last line a cell load may start on
+SprSeqS  = $3000 + $02D0        ; objsprites.s's I-RAM, as the S-CPU sees it
+SprShownS = $3000 + $02D1
+RingTailS = $3000 + $02D2
+RingHeadS = $3000 + $02D4
+CellRingS = $420400
+HandOverS = $421400
+SprCountS = $421480
+
+SprVblank:
     .a8
     .i16
-.ifdef DIAG
-    jsr VLine                   ; diagnosis: the line the cells start at and how many go, by vertical blank (CellLog)
-    pha
-    rep #$20
-    .a16
-    lda IR+NmiCount
-    and #$003F
-    asl a
-    tax
-    sep #$20
-    .a8
-    pla
-    sta f:CellLog,x
-    lda #$00
-    sta f:CellLog+1,x
-    sta f:CellLog+$80,x
-    sta f:CellLog+$81,x
-    stx CellLogAt
-.endif
-    lda #$80
-    sta $2115
-    lda #$01
-    sta $4300
-    lda #$18
-    sta $4301
-    lda #254                    ; the last line to start a pair on: with a table waiting, room left for its OAM
-    sta CellEnd
-    lda IR+OamSeq
-    cmp OamSeqShown
-    beq @pair
-    lda #OAM_LINE - 4           ; a pair takes up to about two lines
-    sta CellEnd
-@pair:
-.ifdef DIAG
-    ldx CellLogAt
-    lda f:CellLog+$80,x         ; diagnosis: the pairs looked at
-    inc a
-    sta f:CellLog+$80,x
-.endif
-    rep #$20
-    .a16
-    lda f:CellUpDone
-    cmp f:CellUpCount
+    lda SprSeqS
+    cmp SprShownS
     bne :+
-    sep #$20
-    .a8
-.ifdef DIAG
-    lda #1
-    ldx CellLogAt
-    sta f:CellLog+$81,x
-.endif
     rts
-:   sep #$20
-    .a8
-    lda IR+VInidisp             ; forced blank: any line
-    bmi @go
-    jsr VLine
-    cmp #225
-    bcs :+
-.ifdef DIAG
-    pha
-    lda #2
-    ldx CellLogAt
-    sta f:CellLog+$81,x
-    pla
-.endif
-    rts
-:   cmp CellEnd
-    bcc @go
-.ifdef DIAG
-    lda #3
-    ldx CellLogAt
-    sta f:CellLog+$81,x
-.endif
-    rts
-@go:
-    ldy #$0002                  ; two transfers (a cell)
-@one:
-    rep #$20
-    .a16
-    lda f:CellUpDone
-    and #$007F
-    asl a
-    asl a
-    asl a
-    tax
-    lda f:CellUpList,x
-    sta $4302
-    lda f:CellUpList+4,x
-    sta $2116
-    lda f:CellUpList+6,x
-    sta $4305
-    sep #$20
-    .a8
-    lda f:CellUpList+2,x
-    sta $4304
-    lda #$01
-    sta $420B
-    rep #$20
-    .a16
-    lda f:CellUpDone
-    inc a
-    sta f:CellUpDone
-    sep #$20
-    .a8
-.ifdef DIAG
-    ldx CellLogAt
-    lda f:CellLog+1,x
-    inc a
-    sta f:CellLog+1,x
-.endif
-    dey
-    bne @one
-    jmp @pair
-
-CellEnd:
-    .word 0
-CellLogAt:
-    .word 0
-CellLog = $7F1000               ; 64 x 2, by vertical blank: the line MoveCells starts at, the cells it moves
-
-; The sprite table the SA-1 finished last (OamSeq), once the cell uploads it needs are done (CellUpDone at or past its
-; PendMark) and while the vertical blank leaves room (or the display is forced blank): its OAM and its 256 sprite
-; colours (CGRAM $80 on), from its buffer; then it is the one shown (ShownSpr, OamShownBuf). A table superseded
-; before it went up is never shown; the newer one's mark covers its cells.
-OAM_LINE = 256                  ; it starts before this line: 800 bytes of DMA and the setup, under five lines, so done
-                                ; before line 261 ends (the PPU reads OAM again from line 0)
-OamPart:
-    .a8
-    .i16
-    lda IR+OamSeq
-    cmp OamSeqShown
-    bne :+
-    inc OamWhy
-    lda #1
-    sta OamLast
-    rts
-:   sta OamSeqNow
-    jsr VLine
-    ldx IR+VInidisp-1           ; forced blank: any line
-    bmi @time
-    cmp #225
-    bcs :+
-    inc OamWhy+1
-    lda #2
-    sta OamLast
-    rts
-:   rep #$20
-    .a16
-    lda VNow
-    cmp #OAM_LINE
-    sep #$20
-    .a8
-    bcc @time
-    inc OamWhy+2
-    lda #3
-    sta OamLast
-    rts
-@time:
-    lda OamSeqNow
+:   sta SprShownS
     and #$01
-    sta OamB
+    sta SprB
     rep #$20
     .a16
     and #$00FF
-    asl a
-    tax
-    lda f:CellUpDone
-    sec
-    sbc f:PendMark,x
-    bpl :+
-    sep #$20
-    .a8
-    inc OamWhy+3
-    lda #4
-    sta OamLast
-    rts                         ; its cells not all up yet
-:   .a16
-    stz $2102
-    lda f:OamSrc,x              ; OAM: its buffer to $2104
+    xba
+    lsr a
+    lsr a
+    lsr a
+    sta SprHo                   ; 32 x buffer
+    lda SprB
+    and #$00FF
+    beq :+
+    lda #.loword(OamBuf) + $220
+    bra :++
+:   lda #.loword(OamBuf)
+:   stz $2102
     sta $4302
-    ldx #$0400
+    ldx #$0400                  ; one register: $2104
     stx $4300
     lda #$0220
     sta $4305
@@ -783,28 +600,20 @@ OamPart:
     sta $4304
     lda #$01
     sta $420B
-    rep #$20                    ; the sprite colours, when their version is not what CGRAM holds
-    .a16
-    lda OamB
-    and #$00FF
-    tax
-    sep #$20
-    .a8
-    lda f:TableCgVer,x
-    cmp PpuCgVer
-    beq @cgsame
-    sta PpuCgVer
-    lda #$80                    ; CGRAM $80 on
+    ldx SprHo
+    lda f:HandOverS+1,x         ; the colours changed
+    beq @cgdone
+    lda #$80
     sta $2121
     ldx #$2200
     stx $4300
     rep #$20
     .a16
-    lda OamB
+    lda SprB
     and #$00FF
-    asl a
-    tax
-    lda f:CgSrc,x
+    xba
+    clc
+    adc #.loword(SprCg)
     sta $4302
     lda #$0100
     sta $4305
@@ -814,81 +623,218 @@ OamPart:
     sta $4304
     lda #$01
     sta $420B
-@cgsame:
-    lda #5
-    sta OamLast
-    lda OamSeqNow               ; diagnosis: tables never shown (a newer one finished first), counted
-    sec
-    sbc OamSeqShown
-    dec a
-    rep #$21
-    .a16
-    and #$00FF
-    adc f:SkipCount
-    sta f:SkipCount
-    sep #$20
-    .a8
-    lda OamSeqNow
-    sta OamSeqShown
-    rep #$20                    ; the table shown: its frame and buffer (the SA-1 keeps the slots it uses: sprites.s
-    .a16                        ; SatOpen)
-    sep #$20
-    .a8
+@cgdone:
+    ldx SprHo
+    lda f:HandOverS+2,x         ; the lower band's OBSEL
+    sta ObselTab+3
+    ldy #$0000
+@slot:
     rep #$20
     .a16
-    lda OamB
-    and #$00FF
+    tya
+    asl a
+    asl a
+    clc
+    adc SprHo
     tax
-    sep #$20
-    .a8
-    lda f:PendSpr,x
-    sta IR+ShownSpr
-    lda OamB
-    sta IR+OamShownBuf
-    rep #$20                    ; diagnosis: when it went up, by its frame
-    .a16
-    lda f:PendSpr,x
-    and #$003F
+    lda f:HandOverS+4,x         ; wanted: source, bank, rows
+    sta SprT
+    lda f:HandOverS+6,x
+    sta SprT+2
+    ora SprT
+    beq @snext
+    tya
+    asl a
     asl a
     tax
-    lda IR+NmiCount
-    sta f:$421600,x
-    txa                         ; diagnosis: tables shown more than one vertical blank after they were handed over
-    asl a                       ; (VTabLog: 4 bytes a table, by SprFrame AND 63)
-    tax
-    lda IR+NmiCount
-    sec
-    sbc f:$421502,x
-    cmp #$0002
-    bcc :+
-    lda f:LateCount
-    inc a
-    sta f:LateCount
-:   sep #$20
+    lda SprT
+    cmp SlotHas,x
+    bne @load
+    lda SprT+2
+    cmp SlotHas+2,x
+    beq @snext
+@load:
+    lda SprT
+    sta SlotHas,x
+    lda SprT+2
+    sta SlotHas+2,x
+    jsr SlotDma
+@snext:
+    .a16
+    iny
+    cpy #$0006
+    bne @slot
+    sep #$20
     .a8
     rts
 
-OamWhy:
-    .byte 0, 0, 0, 0
-OamLast:
-    .byte 0                     ; diagnosis: how OamPart last ended (1 nothing new, 2 not in a blank, 3 late, 4 its cells
-                                ; not up, 5 shown)
-OamSeqNow:
-    .byte 0
-OamSeqShown:
-    .byte 0
-OamB:
-    .byte 0
-PpuCgVer:
-    .byte $FF                   ; the sprite colours' version CGRAM holds ($FF: none yet)
-SkipCount = $7F1200             ; diagnosis (16-bit): tables never shown
-CellWaitCount = $7F1204         ; (16-bit) vertical blanks ending with a table finished before them waiting for its
-                                ; cells (one finished during the vertical blank is not counted)
-LateCount = $7F1202             ; diagnosis (16-bit): tables shown a vertical blank or more late
-OamSrc:
-    .word .loword(OamBuf), .loword(OamBuf2)
-CgSrc:
-    .word .loword(SprCg), .loword(SprCg) + $100
+; OBSEL's HDMA for the frame shown (channel 7; RasterVblank adds it to HDMAEN)
+SprHdma:
+    .a8
+    .i16
+    stz $4370                   ; one register, A to B, direct
+    lda #$01
+    sta $4371                   ; $2101
+    ldx #.loword(ObselTab)
+    stx $4372
+    stz $4374
+    rts
+
+; slot Y's graphics (SprT: source, SprT+2 bank, SprT+3 rows) into its place (SdSlot: VRAM word, width). A 16-bit.
+SlotDma:
+    .a16
+    phy
+    tya
+    asl a
+    asl a
+    asl a
+    tax
+    lda f:SdSlot+2,x            ; VRAM word
+    sta SprV
+    lda f:SdSlot+4,x            ; width
+    and #$00FF
+    sta SprW
+    sep #$20
+    .a8
+    lda #$80
+    sta $2115
+    ldx #$1801
+    stx $4300
+    lda SprT+2
+    sta $4304
+    lda SprT+3
+    sta SprR
+    stz SprR+1
+    rep #$20
+    .a16
+    lda SprT
+    sta $4302
+    lda SprW
+    cmp #$0008
+    bne @narrow
+    lda SprV                    ; full width: rows x 1 KB, one DMA
+    sta $2116
+    lda SprR
+    xba
+    asl a
+    asl a
+    sta $4305
+    sep #$20
+    .a8
+    lda #$01
+    sta $420B
+    rep #$20
+    .a16
+    ply
+    rts
+@narrow:
+    lda SprW                    ; a tile row at a time: width x 64 bytes, VRAM 256 words a row on
+    xba
+    lsr a
+    lsr a
+    sta SprW
+    lda SprR
+    asl a
+    sta SprR
+:   lda SprV
+    sta $2116
+    lda SprW
+    sta $4305
+    sep #$20
+    .a8
+    lda #$01
+    sta $420B
+    rep #$20
+    .a16
+    lda SprV
+    clc
+    adc #$0100
+    sta SprV
+    dec SprR
+    bne :-
+    ply
+    rts
+
+; The ring's cell loads (64 bytes each, channel 0) while the line is before SPR_RING_END (any line in forced blank).
+; With loads left: the vertical blank counted (SprCount+0), the most left kept (SprCount+2).
+SprRing:
+    .a8
+    .i16
+    lda #$80
+    sta $2115
+    ldx #$1801
+    stx $4300
+@next:
+    rep #$20
+    .a16
+    lda RingHeadS
+    cmp RingTailS
+    bne :+
+    sep #$20
+    .a8
+    rts
+:   sep #$20
+    .a8
+    lda IR+VInidisp
+    bmi @go
+    jsr VLine
+    rep #$20
+    .a16
+    lda VNow
+    cmp #SPR_RING_END
+    bcs @over
+    cmp #225
+    bcc @over
+@go:
+    rep #$20
+    .a16
+    lda RingHeadS
+    and #$00FF
+    asl a
+    asl a
+    asl a
+    tax
+    lda f:CellRingS,x
+    sta $4302
+    lda f:CellRingS+4,x
+    sta $2116
+    lda f:CellRingS+6,x
+    sta $4305
+    sep #$20
+    .a8
+    lda f:CellRingS+2,x
+    sta $4304
+    lda #$01
+    sta $420B
+    rep #$20
+    .a16
+    inc RingHeadS
+    bra @next
+@over:
+    .a16
+    lda RingTailS
+    sec
+    sbc RingHeadS
+    and #$00FF
+    cmp f:SprCountS+2
+    bcc :+
+    sta f:SprCountS+2
+:   lda f:SprCountS
+    inc a
+    sta f:SprCountS
+    sep #$20
+    .a8
+    rts
+
+SprB:   .byte 0
+SprR:   .word 0
+SprHo:  .word 0
+SprT:   .word 0, 0
+SprV:   .word 0
+SprW:   .word 0
+SlotHas: .res 24, 0
+ObselTab:
+    .byte SPR_CUT, $61, $01, $69, $00
 
 ; The tile uploads the SA-1 queued (native.inc VUpQueue), in their order, 1 KB at a time (about six lines of DMA)
 ; while the time allows: in the vertical blank (lines 225-253) with the display on; with it forced blank, until
@@ -1003,33 +949,6 @@ VLine:
     rts
 :   lda VNow
     rts
-
-; Y: 0 or 1: OamPart's ending, OamSeq and OamSeqShown into OamLogs (4 bytes a vertical blank, 64; diagnosis).
-OamLog:
-    .a8
-    .i16
-    rep #$20
-    .a16
-    lda IR+NmiCount
-    and #$003F
-    asl a
-    asl a
-    tax
-    sep #$20
-    .a8
-    cpy #0
-    bne :+
-    lda IR+OamSeq
-    sta f:OamLogs,x
-    lda OamLast
-    sta f:OamLogs+1,x
-    rts
-:   lda OamLast
-    sta f:OamLogs+2,x
-    lda OamSeqShown
-    sta f:OamLogs+3,x
-    rts
-OamLogs = $7F1300
 
 ; Y: a step (0, 2, ...): the V counter into NmiLines, 16 vertical blanks of eight steps (diagnosis: snesbox wram).
 VMark:

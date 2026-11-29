@@ -17,7 +17,7 @@
 .export Native_WaitVblankDisplayOff, Native_WriteBandScroll
 .export Bios_E069
 
-.import Native_LoadSceneScript, Native_AdpcmLoad, Native_SoundFrameTick, E_130800_8000__68726Fxx
+.import Native_LoadSceneScript, Native_AdpcmLoad, Native_SoundFrameTick
 .import Native_WriteScreenTiming
 .import L_ModeEnding_at0__6A6Bxxxx, R_RasterStart__6Axxxxxx, R_FrameModeDispatch__6A6Bxxxx
 .import E_128800_8000__6A6C6F74, E_128803_8003__6A6C6F74, R_NextRandom__6A6Cxxxx
@@ -290,11 +290,10 @@ Native_FrameInterrupt:
 .endif
     ; MPR3 base+0, MPR4 base+$0A, MPR5 base+7: the sprite overlay's entry 0 (WriteObjectSprites), the sprite table
     CRUMB 23
-    jsr E_130800_8000__68726Fxx
+    jsr Native_WriteObjectSprites   ; the sprite writer, hand-ported (objsprites.s): OAM, handed to the S-CPU
     CHKS 7
     lda #$13
     jsr Native_SelectVdcRegister
-    jsr NativeSatDone           ; st2 #$10: the VDC's sprite table DMA: the table handed to the S-CPU (sprites.s)
     stz z:zFrameBusy
     stz z:zSoundBusy
     lda a:ScreenWideFlag

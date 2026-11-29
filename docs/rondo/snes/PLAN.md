@@ -397,6 +397,22 @@ and it does not fit VRAM. Not built.**
     late cells at a room of 7, 10, 14 cells a vertical blank: 195, 7, **0**; 621 metasprite versions (~60 KB) and
     1,737 scheduled loads (~10 KB). Expected for step 2: per-cell uploads with up to eight DMA channels started
     together (~1,600 master clocks a cell), so 14 cells ~22,000 clocks beside OAM and colours.
+- **Step 2-3 built (2026-11-29; work in progress).** `tools/snes/native/objsprites.s`: WriteObjectSprites and
+  EmitObjectSprites hand-ported (the object list, each part's tests, the 64-sprite budget, the RAM the C leaves but
+  zTemp00-07), OAM from the metasprites (`tools/snes/port/sprgen.py`: 0.83 MB: records, slot graphics, the sets 5 and
+  6 states and loads, the fixed places, the palettes by part); `scpu.s` SprVblank/SprRing (OAM, sprite colours when
+  changed, OBSEL by HDMA channel 7 at line 120, the slots by DMA, the cell ring); `vlist.s`'s cell ops and `vram.s`'s
+  edits give the fixed places their graphics; `sprites.s` (the slot cache), the translated writer and its splices,
+  the line interrupt at 160 gone. Counters always on ($42:1480: vertical blanks ending with loads waiting, the most
+  waiting, objects with no slot or too large, frames with palettes 3 and 4, objects past OAM's 128, objects with no
+  metasprite). **Measured** (bsnes, 3,000 frames from power-on, no input): **2,832 SA-1 frames finished** (old cart
+  2,627); counters 338 / 191 / 0 / 0 / 14 / 1,913; the pending picture against the PC Engine's (`tools/snes/port/
+  sprcheck.py`, 12 dumps 7 frames apart from frame 2,007): **10 of 12 pixel-identical**, 2 (game frames 1,840 and
+  1,882: loop phases 95 and 7) with the horses (slots 81, 82) drawn from the wrong cells. Not done: why those two
+  phases; the 1,913 objects with no metasprite and the 338 late vertical blanks; the RAM check; the stress test;
+  the video. The planner's numbers with every game frame planned (`plan4c/tables.py`, band line 120): 1.45 cells a
+  frame before the loop, 0 in the loop, 236 late cells at a room of 14 (230 of them the parts' seeds at g 0, 836,
+  900, 1485).
 - **A per-frame band line** (the OBSEL switch chosen each frame from where the objects are): in 799 of the 1,466
   frames the input-driven objects reach lines the gallop is on, so no line separates them; their slots still need
   the common table.

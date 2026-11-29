@@ -3,7 +3,7 @@
 ; WHAT IT DOES: Bounces about the screen for OBJ_WORK_G counts, then (sound $54) stops and goes to state 2.
 ; HOW: The calls in turn.
 ; WAITS: no.
-; Entry: X object. Exit: as the last call, compare or load left them.
+; Entry: X object, Y as the dispatch left it (it reaches the calls below). Exit: no caller reads a register after it.
 BouncingOrb088B:
     lda a:OBJ_SUBSTATE,x
     bne BouncingOrb088B_at0
@@ -80,7 +80,7 @@ BouncingOrb088B_at6:
 ; WHAT IT DOES: Swings at a cosine speed about its anchor (OBJ_WORK_M-N), snapping back to it at each end of the swing.
 ; HOW: The calls in turn.
 ; WAITS: no.
-; Entry: X object. Exit: as the last call, compare or load left them.
+; Entry: X object. Exit: no caller reads a register after it.
 SwingingPlatform0EBCAmplitudes = $BAB6 ; by argument
 SwingingPlatform0EBCRates = $BABA ; phase rate by argument
 SwingingPlatform0EBC:
@@ -168,7 +168,7 @@ SwingingPlatform0EBC_at0:
 ; WHAT IT DOES: On screens 1-3 one kind $2F in slot $13; from 5, a kind $AA when slots $13-$1F are empty.
 ; HOW: The calls in turn.
 ; WAITS: no.
-; Entry: X object. Exit: as the last call, compare or load left them.
+; Entry: X object. Exit: no caller reads a register after it.
 ThrowBarrels0EBC:
     lda a:OBJ_X_LO,x
     bmi ThrowBarrels0EBC_at0
@@ -235,7 +235,7 @@ ThrowBarrels0EBC_at3:
 ; WHAT IT DOES: Nearer than $40, or after waiting, jumps (state 6); with slot 3 in use and the player at a pad, a bigger jump (state 7).
 ; HOW: The calls in turn.
 ; WAITS: no.
-; Entry: X object. Exit: as the last call, compare or load left them.
+; Entry: X object. Exit: no caller reads a register after it.
 PounceChoice101BLowJump = $B5D0 ; the code before it
 PounceChoice101BCheck = $B725 ; a routine of this overlay
 PounceChoice101B:
@@ -296,7 +296,7 @@ PounceChoice101B_at2:
 ; WHAT IT DOES: Leaps (flickering) until it lands, then lies spitting kind $2E every eighth count.
 ; HOW: The calls in turn.
 ; WAITS: no.
-; Entry: X object. Exit: as the last call, compare or load left them.
+; Entry: X object. Exit: no caller reads a register after it.
 LeapingFish101CLists = $BA08 ; frame lists by argument
 LeapingFish101C:
     lda a:OBJ_STATE,x
@@ -371,7 +371,7 @@ LeapingFish101C_at2:
 ; WHAT IT DOES: A shield on slot $10: struck lightly it carries the player to its edge and bounces them.
 ; HOW: The calls in turn.
 ; WAITS: no.
-; Entry: X object. Exit: as the last call, compare or load left them.
+; Entry: X object. Exit: no caller reads a register after it.
 ShieldOnSlot10_12DEOffsets = $D010 ; box offset by frame
 ShieldOnSlot10_12DE:
     lda a:OBJ_STATE,x
@@ -443,7 +443,7 @@ ShieldOnSlot10_12DE_at4:
 ; WHAT IT DOES: Flies in from the side nearer slot 0, bobbing by a cosine, showing the next frame pair while rising.
 ; HOW: The calls in turn.
 ; WAITS: no.
-; Entry: X object. Exit: as the last call, compare or load left them.
+; Entry: X object. Exit: no caller reads a register after it.
 SwoopingBird161E:
     lda a:OBJ_STATE,x
     bne SwoopingBird161E_at0
@@ -526,7 +526,7 @@ SwoopingBird161E_at4:
 ; WHAT IT DOES: Loads a ring of twelve kind $AA segments (starting its partner on the other side), unless it is one of them.
 ; HOW: The calls in turn.
 ; WAITS: no.
-; Entry: X object. Exit: as the last call, compare or load left them.
+; Entry: X object. Exit: no caller reads a register after it.
 StartRingByArg161FShowOne = $D403 ; the code before it: frame $39
 StartRingByArg161F:
     jsr VecLoadObjectRecord
@@ -606,7 +606,7 @@ StartRingByArg161F_at0:
 ; WHAT IT DOES: Faces and hops at the end of its list, falling to Y $78; at the next list's end goes back a state.
 ; HOW: The calls in turn.
 ; WAITS: no.
-; Entry: X object. Exit: as the last call, compare or load left them.
+; Entry: X object. Exit: no caller reads a register after it.
 HopThenFall18DBSpeeds = $B6F6 ; vx by facing
 HopThenFall18DB:
     jsr SpawnAtRandom18DB

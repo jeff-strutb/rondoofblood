@@ -23,7 +23,7 @@ void ShieldOnSlot10_12DE(uint8_t slot);
 void abi_ShieldOnSlot10_12DE(void);
 void StartRingByArg161F(uint8_t slot);
 void abi_StartRingByArg161F(void);
-void BouncingOrb088B(uint8_t slot);
+void BouncingOrb088B(uint8_t slot, uint8_t y);
 void abi_BouncingOrb088B(void);
 void HopThenFall18DB(uint8_t slot);
 void abi_HopThenFall18DB(void);

@@ -13,7 +13,7 @@
 #include "calls_b.h"
 #include "calls_b3.h"
 
-void StopMusicOnStep18DB(uint8_t slot);
+void StopMusicOnStep18DB(uint8_t slot, uint8_t y);
 void abi_StopMusicOnStep18DB(void);
 void ArcAndSpin0EBD(uint8_t slot);
 void abi_ArcAndSpin0EBD(void);
@@ -21,7 +21,7 @@ void KnockedLoose117D(uint8_t slot);
 void abi_KnockedLoose117D(void);
 void AccelerateToSpeed117E(uint8_t slot);
 void abi_AccelerateToSpeed117E(void);
-void ChargeUntilListEnds117F(uint8_t slot);
+void ChargeUntilListEnds117F(uint8_t slot, uint8_t y);
 void abi_ChargeUntilListEnds117F(void);
 void TurnQuarterAlt12DE(uint8_t slot);
 void abi_TurnQuarterAlt12DE(void);

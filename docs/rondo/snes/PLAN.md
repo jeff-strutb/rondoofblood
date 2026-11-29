@@ -372,6 +372,17 @@ and it does not fit VRAM. Not built.**
     a place, ~1.7 MB. The greedy plan does not settle into the 130-frame loop (two periods differ), and its prefetch
     (rows of the next frames' units in spare room) made the peaks worse. Against an estimated 3-4 rows a vertical
     blank leaves (not measured yet: it needs the new vertical blank), the gallop's steps are 2-2.5 times over.
+  - **OBSEL's name select per frame** (the coordinator's model; `tools/snes/port/plan4c/cover.py`, `windows.py`): the top
+    band (above 128) on T3 (its cells 16-41 a part, the streamed and edited cells fixed there); below, each game frame
+    picks one of T4-T6 by HDMA, each frame's cells all in the table it picks; cells drawn on both sides of the line,
+    and the drifting ones, at the same index in every table (1-10 cells). **The loop (g 1,485 on) fits three static
+    tables: 50, 35 and 52 cells (cut 128; 54, 54, 35 at cut 120), 20 duplicated, no uploads.** The parts before it do
+    not fit static tables (56 maximal frame sets, 169 distinct cells in part 2-835), so they go in windows: two of the
+    three tables a window, one kept, one filled during the window before. Cut 128: 192 windows (3-5 game frames the
+    shortest), 1,016 row writes in g 0-1,484 (0.7 a frame), rows a vertical blank median 0, 99th percentile 4, most 4
+    at a budget of 4, 7 rows late (the part starts at g 2, 836, 900); plus the loop's entry at g 1,485, where two of
+    its three tables (~10 rows) can only be written once part 900's frames stop showing them. ROM estimated ~1.0 MB
+    of row graphics (1 KB a write, before folding repeats) and ~0.4 MB of metasprite versions (192 windows + 3).
 - **A per-frame band line** (the OBSEL switch chosen each frame from where the objects are): in 799 of the 1,466
   frames the input-driven objects reach lines the gallop is on, so no line separates them; their slots still need
   the common table.

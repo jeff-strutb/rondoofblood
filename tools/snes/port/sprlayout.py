@@ -635,3 +635,79 @@ def row_plan(tl, cuts, ahead=6, loop_iters=8, budget=4):
                     touched[bb].add(c[1])
         writes[g] = {b: sorted(r) for b, r in touched.items() if r}
     return {"writes": writes, "moves": moves, "late": late_units, "order": order, "loop0": loop0}
+
+
+# ---------------------------------------------------------------- tables chosen per frame (OBSEL's name select)
+def table_plan(tl, cut=128, tables=3, tries=40):
+    """Sets 5 and 6 with no uploads in a part: the top band (above `cut`) on T3; the bands below on one of `tables`
+    tables (T4-T6), chosen per game frame (OBSEL's name select by HDMA), each table holding a fixed set of cells for
+    the part, so that every frame's cells below the line are all in the table it picks. Cells drawn on both sides of
+    the line at the same index in T3 and every lower table; the streamed and edited cells fixed in T3, the drifting
+    ones fixed in every table they reach. Returns, per part (the loop's: per phase), the tables' cells and each
+    frame's table, or the part and frame that could not be covered."""
+    import random
+    global CUTS
+    CUTS = [cut]
+    parts = parts_of_time(tl)
+    nd, drift = needs(tl)
+    st = streamed(tl, set(parts))
+    loop0 = parts[-1]
+    size = lambda us: sum(4 if u >= 0x1000 else 1 for u in us)
+    out = {"parts": []}
+    for i, g0 in enumerate(parts):
+        g1 = parts[i + 1] if i + 1 < len(parts) else None
+        frames = {}
+        if g1 is not None:
+            for g in range(g0, g1):
+                if g in nd:
+                    frames[g] = nd[g]
+        else:
+            for g, n in nd.items():
+                if loop0 <= g < ALIVE_END:
+                    k = (g - loop0) % LOOP
+                    f = frames.setdefault(k, (set(), set()))
+                    f[0].update(n[0])
+                    f[1].update(n[1])
+        top = set().union(*(f[0] for f in frames.values())) if frames else set()
+        bot_all = set().union(*(f[1] for f in frames.values())) if frames else set()
+        cross = top & bot_all
+        fixed_top = {u for u in top if (u & 0xFFF) in st or u in drift}
+        fixed_bot = {u for u in bot_all if (u & 0xFFF) in st or u in drift}
+        top_cells = size(top | fixed_bot)                  # T3: the top band's cells (indices shared below too)
+        shared = cross | fixed_bot                          # in every lower table at its T3 index
+        cap = 64 - size(shared)                             # a lower table's own room
+        need = {g: f[1] - shared for g, f in frames.items()}
+        best = None
+        rnd = random.Random(1)
+        keys = sorted(need, key=lambda g: -size(need[g]))
+        for t in range(tries):
+            if t:
+                rnd.shuffle(keys)
+            tabs = [set() for _ in range(tables)]
+            pick, ok = {}, True
+            for g in keys:
+                opts = [(size(tabs[j] | need[g]) - size(tabs[j]), j) for j in range(tables)
+                        if size(tabs[j] | need[g]) <= cap]
+                if not opts:
+                    ok = False
+                    bad = g
+                    break
+                d, j = min(opts)
+                tabs[j] |= need[g]
+                pick[g] = j
+            if ok:
+                score = sum(size(x) for x in tabs)
+                if best is None or score < best[0]:
+                    best = (score, tabs, pick)
+        part = {"from": g0, "top cells": top_cells, "shared": size(shared), "room a lower table": cap,
+                "most a frame": max([size(n) for n in need.values()] or [0]),
+                "distinct below": size(bot_all - shared)}
+        if best is None:
+            part["failed at"] = bad
+        else:
+            part["tables"] = [size(x) for x in best[1]]
+            part["duplicated"] = sum(size(x) for x in best[1]) - size(set().union(*best[1]))
+            part["pick"] = best[2]
+            part["cells"] = best[1]
+        out["parts"].append(part)
+    return out

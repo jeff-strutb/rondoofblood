@@ -398,24 +398,27 @@ class Homes:
                 self.at[k] = len(self.slots) - 1
         return ROM_LAYOUT_FIRST + self.at[k], w << 13
 
-    def state_bank(self, banks):
+    def state_bank(self, banks, low=None):
         """A ROM bank holding the read-only banks (w4, w5, w6) at $8000, $A000 and $C000 ("*": a window not
-        read), or None if one of them is written (its one home is in bank $40) or not known."""
-        if None in banks or any(b in WRITTEN for b in banks):
+        read), and low's {window: bank} (MPR2-3) at theirs; None if one of them is written (its one home is in
+        bank $40) or not known."""
+        want = {4 + j: b for j, b in enumerate(banks) if b != "*"}
+        want.update(low or {})
+        if None in want.values() or any(b in WRITTEN for b in want.values()):
             return None
-        if banks not in self.states:
+        key = tuple(sorted(want.items()))
+        if key not in self.states:
             for i, sl in enumerate(self.slots):
-                if all(b == "*" or sl.get(4 + j) in (None, b) for j, b in enumerate(banks)):
+                if all(sl.get(w) in (None, b) for w, b in want.items()):
                     break
             else:
                 self.slots.append({})
                 i = len(self.slots) - 1
-            for j, b in enumerate(banks):
-                if b != "*":
-                    self.slots[i][4 + j] = b
-                    self.at.setdefault((b, 4 + j), i)
-            self.states[banks] = i
-        return ROM_LAYOUT_FIRST + self.states[banks]
+            for w, b in want.items():
+                self.slots[i][w] = b
+                self.at.setdefault((b, w), i)
+            self.states[key] = i
+        return ROM_LAYOUT_FIRST + self.states[key]
 
 
 # What the pointer at an indirect site can point into, by routine and zero page pointer: windows 1-3 (work RAM,
@@ -433,6 +436,12 @@ POINTERS = {
     ("BitmapBitShifted", 0x0C): {5},        # SelectBlockTables: $AAAC + 8 x block
     ("DrawBlockColumn", 0x04): {5, 6},      # SelectBlockTables: $A9EC + 64 x block (past $C000 from block 88)
     ("DrawBlockRow", 0x04): {5, 6},
+    # the sprite table writer's object list ($12), sprite set's frame table ($00) and frame description ($10):
+    # read through MPR3-5 as the frame interrupt maps them (base+0, base+$0A, base+7; CENSUS.md, spritedefs.py
+    # reads every stage's frames through those three), never MPR6
+    ("loose_0261_000", 0x12): {1, 2, 3, 4, 5},
+    ("loose_0261_000", 0x00): {1, 2, 3, 4, 5},
+    ("loose_0261_000", 0x10): {1, 2, 3, 4, 5},
 }
 
 
@@ -477,8 +486,9 @@ def owners(disc, reached):
 
 
 def scan_natives():
-    """Labels the hand-written native routines define (tools/snes/native/*.s)."""
-    have = set()
+    """Labels the hand-written native routines define (tools/snes/native/*.s), and the native labels they
+    import from each other (a stub stands in for one not written yet)."""
+    have, wanted = set(), set()
     nd = os.path.join(HERE, "native")
     for f in sorted(os.listdir(nd)) if os.path.isdir(nd) else ():
         if f.endswith(".s") or f.endswith(".inc"):
@@ -486,7 +496,9 @@ def scan_natives():
                 mm = re.match(r"(Native_\w+|Bios_\w+):", ln)
                 if mm:
                     have.add(mm.group(1))
-    return have
+                if ln.startswith(".import"):
+                    wanted |= set(re.findall(r"\b(Native_\w+|Bios_\w+)", ln))
+    return have, wanted
 
 
 # ------------------------------------------------------------------------------------------- emission
@@ -502,12 +514,19 @@ class Emitter:
         self.traps = []              # (id, why, where)
         self.natives_used = {}       # native label -> why
         hwr = set()
+        self.splice_at = {}
+        self.spliced = set()
+        for d0, d1, run1, lab in SPLICES:
+            self.splice_at[d0] = (d1, run1, lab)
+            self.spliced |= set(range(d0, d1))
         for k in g.nodes:
             n, name, mode, ops, target = g.dec(k[0], k[1])
-            if hw_insn(name, mode, ops):
+            if hw_insn(name, mode, ops) and k[0] not in self.spliced:
                 hwr.add(self.own[k[0]][0])
         self.hw = hwr | FORCE_NATIVE
-        self.have = scan_natives()
+        self.have, wanted = scan_natives()
+        for lab in wanted:
+            self.natives_used.setdefault(lab, "a native routine's call")
 
     # ---- names
     def sid(self, k):
@@ -589,10 +608,24 @@ class Emitter:
     def run(self):
         g = self.g
         units = collections.OrderedDict()
+        rep = {}
         for k in sorted(g.nodes, key=nkey):
             name = self.own[k[0]][0]
             if name in self.hw:
                 continue
+            lab = self.label(k)
+            if lab in rep:
+                # the same instruction under banks that differ only in windows it does not depend on: one copy.
+                # Its successors must be the same copies too.
+                r = rep[lab]
+                mine = sorted((kind, self.target(x)) for kind, x in g.succ[k]) + \
+                    sorted(self.target(x) for x in g.calls[k])
+                theirs = sorted((kind, self.target(x)) for kind, x in g.succ[r]) + \
+                    sorted(self.target(x) for x in g.calls[r])
+                if mine != theirs:
+                    self.errors.append("copies of %s go on to different copies: %s / %s" % (lab, mine, theirs))
+                continue
+            rep[lab] = k
             units.setdefault(name, []).append(k)
         self.pushed = self.find_pushed_returns()
         out = [".p816", ".a8", ".i8", ".smart -", '.include "native.inc"', '.segment "GAME"']
@@ -607,6 +640,15 @@ class Emitter:
         out += self.emit_tables()
         out += self.exports()
         stubs = self.stubs()
+        homes = ["; homes.inc -- generated by native.py: the ROM homes of the banks the native routines read",
+                 "; (Home_<bank>_<window>: the address of the bank's first byte, read through that window)."]
+        for b, w in NATIVE_HOMES:
+            sb, base = self.homes.home(b, w)
+            homes.append("Home_%02X_%d = $%02X%04X" % (b, w, sb, base))
+        for nm, banks in NATIVE_STATES.items():
+            homes.append("State_%s = $%02X       ; MPR4-6 %s" % (nm, self.homes.state_bank(banks), banks))
+        with open(os.path.join(OUT, "homes.inc"), "w") as f:
+            f.write("\n".join(homes) + "\n")
         os.makedirs(OUT, exist_ok=True)
         with open(os.path.join(OUT, "game.s"), "w") as f:
             f.write("\n".join(out) + "\n")
@@ -617,7 +659,7 @@ class Emitter:
                 "hardware_routines": sorted(self.hw), "natives_used": self.natives_used,
                 "natives_missing": sorted(set(self.natives_used) - self.have),
                 "rom_layout": [{("%d" % w): "%02X" % b for w, b in sorted(sl.items())} for sl in self.homes.slots],
-                "states": {" ".join("%02X" % b if isinstance(b, int) else b for b in k): "%02X" % (ROM_LAYOUT_FIRST + v) for k, v in
+                "states": {" ".join("MPR%d=%02X" % wb for wb in k): "%02X" % (ROM_LAYOUT_FIRST + v) for k, v in
                            self.homes.states.items()},
                 "sizes": dict(sizes.most_common())}
         with open(os.path.join(OUT, "game.json"), "w") as f:
@@ -631,12 +673,12 @@ class Emitter:
 
     def layout(self, name, ks):
         """Emission order: chains of fall-throughs from the routine's entries, then the rest."""
-        mine = set(ks)
+        bylab = {self.label(k): k for k in ks}
         fall = {}
         for k in ks:
             for kind, s in self.g.succ[k]:
-                if kind in ("fall", "cont") and s in mine:
-                    fall[k] = s
+                if kind in ("fall", "cont") and s[0] != "native" and self.label(s) in bylab:
+                    fall[k] = bylab[self.label(s)]
         has_pred = set(fall.values())
         starts = sorted([k for k in ks if k not in has_pred], key=lambda k: (self.sid(k), nkey(k)))
         order, done = [], set()
@@ -653,12 +695,25 @@ class Emitter:
         for i, k in enumerate(order):
             d, pc, mpr = k
             n, name, mode, ops, target = self.g.dec(d, pc)
+            if d in self.splice_at:
+                d1, run1, lab = self.splice_at[d]
+                after = (d1, run1, mpr)
+                lines.append(("%s:" % self.label(k), 0))
+                lines.append(("    jsr %s ; a hardware act of this routine, native (SPLICES)" % lab, 3))
+                if after in self.g.nodes:
+                    lines.append(("    jmp %s" % self.target(after), 3))
+                else:
+                    lines += [("    " + t, sz) for t, sz in self.trap("after a native splice: not followed", k)]
+                self.count["splice: native"] += 1
+                continue
+            if d in self.spliced:
+                continue
             lines.append(("%s:" % self.label(k), 0))
             for text, size in self.insn(k, n, name, mode, ops, target):
                 lines.append(("    " + text, size))
             nxt = [s for kind, s in self.g.succ[k] if kind in ("fall", "cont")]
             following = order[i + 1] if i + 1 < len(order) else None
-            if nxt and nxt[0] != following:
+            if nxt and (following is None or self.target(nxt[0]) != self.label(following)):
                 lines.append(("    jmp %s" % self.target(nxt[0]), 3))
                 self.count["fall-through jump"] += 1
             elif not nxt and name not in ("rts", "rti", "jmp", "bra", "brk") and not (
@@ -687,6 +742,7 @@ class Emitter:
             if text.endswith(":") and not text.startswith(" "):
                 pos[text[:-1]] = at
             at += size
+        # distances measured with every @BR at its long size: shortening one only brings others closer
         out, at = [], 0
         for text, size in lines:
             mm = re.match(r"    @BR (\w+) (\w+)$", text)
@@ -694,13 +750,12 @@ class Emitter:
                 op, tl = mm.groups()
                 if tl in pos and -120 < pos[tl] - (at + 2) < 120:
                     out.append(("    %s %s" % (op, tl), 2))
-                    at += 2
                     self.count["branch short"] += 1
                 else:
                     out.append(("    %s *+5" % BRANCH[op], 2))
                     out.append(("    jmp %s" % tl, 3))
-                    at += 5
                     self.count["branch over a jump"] += 1
+                at += size
                 continue
             out.append((text, size))
             at += size
@@ -745,14 +800,22 @@ class Emitter:
         entered with): what the native routines call. R_<routine>__<MPR3-6> names the filed ones."""
         out = ["", "; ---- entries the native routines call: E_<disc>_<run>__<MPR3-MPR6>, R_<routine>__<MPR3-MPR6>"]
         done = set()
-        for key in sorted(self.m.keep, key=nkey):
+        labels = {}
+        for b in asmbuild.filed_pieces(self.disc.buf):
+            for off, nm in b["labels"].items():
+                labels[b["disc"] + off] = nm
+        targets = {c for k in self.g.nodes for c in self.g.calls[k] if c[0] != "native"} | \
+            {x for k in self.g.nodes for kind, x in self.g.succ[k] if kind == "jump" and x[0] != "native"}
+        keys = sorted(set(self.m.keep) | targets | {k for k in self.g.nodes if k[0] in labels}, key=nkey)
+        for key in keys:
             k = (key[0], key[1], key[2])
             if k not in self.g.nodes or self.own[k[0]][0] in self.hw:
                 continue
             st = "".join("%02X" % b if b is not None else "xx" for b in k[2][3:7])
             lab = self.label(k)
             for alias in ("E_%06X_%04X__%s" % (k[0], k[1], st),
-                          ("R_%s__%s" % (self.own[k[0]][0], st)) if self.own[k[0]][1] == k[0] else None):
+                          ("R_%s__%s" % (self.own[k[0]][0], st)) if self.own[k[0]][1] == k[0] else None,
+                          ("L_%s__%s" % (labels[k[0]], st)) if k[0] in labels else None):
                 if alias and alias not in done:
                     done.add(alias)
                     out += ["%s := %s" % (alias, lab), ".export %s" % alias]
@@ -763,7 +826,7 @@ class Emitter:
                "; written yet stops the SA-1 with its number (game.json, natives_missing).",
                ".p816", ".a8", ".i8", '.include "native.inc"', '.segment "GAME"']
         for i, lab in enumerate(sorted(set(self.natives_used) - self.have)):
-            out += ["%s:" % lab, "    jsl NativeMissing", "    .word %d" % i]
+            out += [".export %s" % lab, "%s:" % lab, "    jsl NativeMissing", "    .word %d" % i]
         return "\n".join(out) + "\n"
 
     # ---- one instruction
@@ -928,12 +991,12 @@ class Emitter:
         bit (below $8000: bank $40)."""
         c = self.count
         d, pc, mpr = k
-        txt = {"izp": "(z:$%02X)", "izy": "(z:$%02X),y", "izx": "(z:$%02X,x)"}[mode] % zp
+        txt = {"izp": "($%02X)", "izy": "($%02X),y", "izx": "($%02X,x)"}[mode] % zp
         insn = [("%s %s" % (name, txt), 2)]
         W = POINTERS.get((self.own[d][0], zp), set(WINDOWS))
         near = W & {1, 2, 3}
         if 3 in near and mpr[3] != 0x6A:
-            return self.trap("pointer into MPR3, whose bank is $%s" % ("%02X" % mpr[3] if mpr[3] else "??"), k)
+            return self.indirect_low(k, name, mode, zp, insn, W)
         far = sorted(W & {4, 5, 6})
         need = [w for w in far if not (mpr[w] in BW40 and BW40[mpr[w]] == w << 13)]
         if not need:
@@ -941,23 +1004,54 @@ class Emitter:
             return insn
         if name in STORES:
             return self.trap("store through a pointer into a read-only bank's window", k)
-        banks = tuple(mpr[w] if w in far else "*" for w in (4, 5, 6))
-        sb = self.homes.state_bank(banks)
-        if sb is None:
-            fpath = self.trap("pointer into MPR4-6 %s" % ("/".join("%02X" % b if isinstance(b, int) else str(b)
-                                                                      for b in banks)), k)
+        if mode == "izx":
+            return self.trap("(zp,x) read through a window outside bank $40", k)
+
+        def path(ws):
+            banks = tuple(mpr[w] if w in ws else "*" for w in (4, 5, 6))
+            sb = self.homes.state_bank(banks)
+            if sb is None:
+                return self.trap("pointer into MPR4-6 %s" % "/".join(
+                    "%02X" % b if isinstance(b, int) else str(b) for b in banks), k)
+            return self.with_db(k, sb, insn, name)
+        size = lambda lines: sum(sz for _, sz in lines)
+        whole = tuple(mpr[w] if w in far else "*" for w in (4, 5, 6))
+        split = 6 in far and len(far) > 1 and self.homes.state_bank(whole) is None
+        # BIT of the pointer's high byte: N its bit 7 (MPR4-6 at $8000 on), V its bit 6 (MPR6 at $C000); each
+        # path's PLP puts back the flags the instruction comes in with
+        if split:
+            p6, p45 = path([6]), path([w for w in far if w != 6])
+            fpath = [("bvs *+%d" % (2 + 1 + size(p45) + 2), 2), ("plp", 1)] + p45 + \
+                [("bra *+%d" % (2 + 1 + size(p6)), 2), ("plp", 1)] + p6
+            c["indirect: split at $C000"] += 1
         else:
-            fpath = self.with_db(k, sb, insn, name)
+            fpath = [("plp", 1)] + path(far)
         if not near:
             c["indirect: the windows' ROM bank"] += 1
-            return fpath
-        if mode == "izx":
-            return self.trap("(zp,x) that can be near or far", k)
-        fsz = sum(s for _, s in fpath)
+            return [("php", 1), ("bit z:$%02X" % ((zp + 1) & 0xFF), 2)] + fpath
         c["indirect: by the pointer's top bit"] += 1
-        # php: BIT sets N, V and Z; the PLP on each path puts back the flags the instruction comes in with
         return [("php", 1), ("bit z:$%02X" % ((zp + 1) & 0xFF), 2), ("bmi *+%d" % (2 + 1 + 2 + 2), 2), ("plp", 1)] + \
-            insn + [("bra *+%d" % (2 + 1 + fsz), 2), ("plp", 1)] + fpath
+            insn + [("bra *+%d" % (2 + size(fpath)), 2)] + fpath
+
+    def indirect_low(self, k, name, mode, zp, insn, W):
+        """A pointer read with MPR3 other than the kernel's $6A (the sprite writer maps base+0 there): below $4000
+        it is work RAM (bank $40); from $4000 the kernel's $69, MPR3's bank and MPR4-6's, all read only, from
+        one ROM bank holding them at their windows. BIT of the high byte: N or V set is $4000 or above."""
+        d, pc, mpr = k
+        if mpr[3] is None:
+            return self.trap("pointer into MPR3, whose bank is not known", k)
+        if name in STORES or mode == "izx":
+            return self.trap("store or (zp,x) through MPR3 $%02X" % mpr[3], k)
+        banks = tuple(mpr[w] if w in W else "*" for w in (4, 5, 6))
+        sb = self.homes.state_bank(banks, {2: 0x69, 3: mpr[3]})
+        if sb is None:
+            return self.trap("pointer into MPR3-6 $%02X %s" % (mpr[3], banks), k)
+        far = [("plp", 1)] + self.with_db(k, sb, insn, name)
+        self.count["indirect: MPR3 not the kernel's"] += 1
+        fs = sum(sz for _, sz in far)
+        # php, bit, bmi far, bvs far, plp, insn, bra done, far
+        return [("php", 1), ("bit z:$%02X" % ((zp + 1) & 0xFF), 2), ("bmi *+%d" % (2 + 2 + 1 + 2 + 2), 2),
+                ("bvs *+%d" % (2 + 1 + 2 + 2), 2), ("plp", 1)] + insn + [("bra *+%d" % (2 + fs), 2)] + far
 
     def jump_indirect(self, k, mode, ops, st):
         d, pc, mpr = k
@@ -1043,6 +1137,21 @@ def filed_names(*files):
 # Families that go native whole, whatever their instructions: the PSG sound driver and its calls (an SPC700 driver
 # replaces them), ADPCM and CD audio (MSU-1), the backup memory (SRAM) and the disc loading (LoadSceneScript and
 # its parts: placing a scene's data is decided at build time).
+# A routine whose logic is the game's and which touches the hardware in a few places keeps its logic translated,
+# each such place replaced by a native routine: (first disc offset, disc offset after, run address after, label).
+# The sprite table writer (WriteObjectSprites/EmitObjectSprites, 00D1:000; in stage 0 its copy at $72:$8000,
+# disc $130800): opening the sprite table, writing one entry (its eight bytes at zp $00-$07, written high
+# address first), and clearing the room left.
+_SPR = 0x261 * 2048 - 0x8000
+SPLICES = [(_SPR + 0x8000, _SPR + 0x800F, 0x800F, "NativeSatOpen"),
+           (_SPR + 0x8176, _SPR + 0x8188, 0x8188, "NativeSatEntry"),
+           (_SPR + 0x8052, _SPR + 0x8065, 0x8065, "NativeSatClear")]
+
+# The banks the native routines read, by the window the original reads them through: their homes go to homes.inc.
+NATIVE_HOMES = [(0x73, 6), (0x74, 6)]       # CopyTileBlockToVram's block graphics: base + $0B (+1), MPR6
+# The window states the native routines read pointers under: a ROM bank with those banks at $8000-$DFFF.
+NATIVE_STATES = {"Frame": (0x6C, 0x6F, 0x74)}   # the frame interrupt's overlay entries (base+4, +7, +$0C)
+
 FORCE_NATIVE = filed_names("audio/adpcm.s", "audio/adpcm_read.s", "audio/sound_calls.s", "audio/sound_driver.s",
                            "system/disc_load.s")
 

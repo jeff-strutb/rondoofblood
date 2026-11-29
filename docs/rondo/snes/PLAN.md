@@ -135,6 +135,66 @@ phase and no phase switch. Measured on this branch (the tool's output):
   (the calls through the stage overlay's vectors in the sound driver's banks, a codemap state the native
   sound calls no longer produce but whose copies are still translated).
 
+### 5.1.1 The native cart and the routines written so far
+
+`python3 tools/snes/ncart.py` assembles game.s, stubs.s and `tools/snes/native/*.s` and lays the ROM out
+(`build/snes/native/rondo-native.sfc`, untracked): bank $00 the S-CPU's and SA-1's own code, $C1 the code bank,
+$C2:2000 bank $40's boot image (work RAM zero, $69, $6A, $6B, $6D, $6E at their logical addresses), $C8 on the
+read-only banks at their windows' offsets (game.json `rom_layout`; the window states pointers are read under
+are ROM banks of their own, game.json `states`). `python3 tools/snes/nlook.py DIR NAME` reads a snesbox dump:
+where the SA-1 stopped (a trap's number or the native routine not written yet) and the frame times.
+
+The machine (native.inc): the SA-1 runs the game with D = 0 (zero page in I-RAM), S = $01xx, the data bank $40;
+the S-CPU (scpu.s) gives it an IRQ at each NMI (the VDC's vertical blank interrupt, sa1.s `Sa1Irq`, the time
+logged around the outer one), and in vertical blank, once the SA-1 has finished a frame, DMAs CGRAM (`CgBuf`),
+OAM (`OamBuf`) and up to six changed groups of four tilemap rows (`MapBuf`, BG1 64 x 64 in the SNES's screen
+layout), and sets INIDISP, TM and BG1's scroll. Mode 1, BG1 tiles from word $1000 (the PC Engine's tile $100 is
+the SNES's 0: the prologue's BAT uses tiles $110-$1E8 and background palettes 0-2, measured from pcesnap's
+snapshots in build/snes/census/s0snap), objects 16 x 16 / 32 x 32 at word $4000.
+
+Native routines written (each from its routine's assembly; every RAM write it makes, its exit registers):
+`frame.s` KernelStart (with the prototype's way into stage 0), FrameInterrupt and LateFrame (the calls into
+the game go to the copies for the banks the original maps), SelectVdcRegister, ResetDisplayControl,
+ClearVdcControlHigh, WaitVblankDisplayOff, WriteBandScroll (band 0's scroll as BG1's), the card's
+cd_pause/cd_fade/ex_scrsiz/ex_joysns; `video.s` ResetGameState, ClearScreenState, colours (GRB333 to
+BGR555, palette p to SNES palette p AND 7) and BAT entries; `map.s` CopyTileBlockToVram and the tilemap
+write; `palette.s` LoadPackedPalette, EffectColour0251, EffectFade0251 (colours read back from CgBuf, the
+inverse of the conversion); `quiet.s` the sound calls, CD audio, AdpcmLoad and LoadSceneScript as their RAM
+effects (nothing played: the SPC700 driver and the MSU-1 are not built; nothing loaded: the homes hold the
+bytes); `sprites.s` the sprite table writer's three hardware acts (SPLICES: its logic stays translated) as
+OAM objects; `helpers.s` TST and the block moves.
+
+**Measured (bsnes, snesbox, `build/snes/nrun/go.sh g 300`):** the SA-1 boots, runs KernelStart, ModeEnding's
+stage entry (ResetGameState, LoadSceneScript for scenes 5, $00, $10, $12, StageEnter, StageLoad, the stage's
+set-up through its map drawing: CopyTileBlockToVram), takes the frame interrupts (LateFrame while the entry
+runs, then FrameInterrupt with the frame overlay's entries, the mode's frame and the sprite writer: 121 objects
+in OAM, 195 colours in CGRAM) and stops at the first native routine not written: **RunListChannel0251**, the
+list channels that run VRAM lists during the stage. The picture is still forced blank (black,
+build/snes/shots/native-s0-g.png); no stage frame has run, so **the SA-1's time for a stage frame is not
+measured yet**.
+
+## 5.1.2 Handover (2026-11-28): what is next, in order
+
+1. **VRAM lists at build time.** `VramListRun`/`VramCommands*` (vram_update.s, the C's vram_list and
+   vram_commands) decoded in Python over the disc's bytes: each list a scene's overlay call ($80-$83, the boot
+   overlay's entry 2 through `SceneCallTable`) or a list channel (`RunListChannel0251`, `VramListFromTableC`:
+   lists by number from the overlay's tables, $901F and the list table at $9400) runs. Each list's output as
+   SNES data in ROM: BAT words to tilemap entries, tile words (the 4bpp format is the SNES's) to BG1's or the
+   objects' VRAM, sprite cells converted to the slot layout sprites.s describes. Then RunListChannel0251 native:
+   its channel logic as the original (kinds 1, 3, other), each list a queue of DMAs (native.inc `VUpQueue`, the
+   S-CPU moving them).
+2. The remaining natives on the prologue's path as they stop it (stubs.s numbers them; nlook.py names them):
+   the map's RunTileScript/WriteTile/SetVramAddressXY family into MapBuf (map.s), BlendStageTileRows,
+   ClearStageBitRows, MaskVramRowsRandom, the raster effects (RasterStart's handlers: the prologue's effect 12,
+   by HDMA from the band tables), WriteScreenTiming's wide screen.
+3. Sprites: the cell slots (a table PC Engine cell -> SNES slot in place of AND 127, filled as cells are first
+   used each frame), the prologue's ninth sprite palette and the 16 x 64 trunk's object count (CENSUS.md).
+4. With stage frames running: the SA-1 frame time (nlook.py), and screenshots beside the original's
+   (build/snes/census/s0snap, build/rondo/runs/game1).
+
+Rules kept: the translated logic is never edited by hand; a site native.py cannot resolve stops (game.json
+`traps`) rather than guess; a native routine is written from its routine's assembly and C with every RAM write.
+
 ## 5.2 Saves (Jeff's direction, 2026-11-28; design, not built)
 
 The original keeps one backup file in the System Card's backup RAM through the card's `bm_*` calls:
@@ -204,6 +264,11 @@ loads before. The numbers above are what is loaded before a scene runs.
 ## 8. Reproducing what exists
 
 ```bash
+python3 tools/snes/native.py [--stats]     # the native translation: build/snes/native/{game.s,stubs.s,game.json}
+python3 tools/snes/ncart.py                # build/snes/native/rondo-native.sfc (untracked)
+build/snes/snesbox --core <srfx>/tools/toolchains/bsnes/bsnes_libretro.dylib --rom build/snes/native/rondo-native.sfc --script S --out DIR
+python3 tools/snes/nlook.py DIR NAME       # where the SA-1 stopped, frame times
+# the first prototype (imitation design, superseded; kept for its measurements in section 1):
 python3 tools/snes/translate.py            # stage 0's code (still the imitation design's output)
 python3 tools/snes/cart.py [--diag|--prof] # build/snes/proto/rondo-sa1.sfc (untracked)
 build/snes/snesbox --core <srfx>/tools/toolchains/bsnes/bsnes_libretro.dylib --rom build/snes/proto/rondo-sa1.sfc --script S --out DIR

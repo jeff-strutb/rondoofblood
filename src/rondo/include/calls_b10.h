@@ -13,7 +13,7 @@
 #include "calls_b.h"
 #include "calls_b3.h"
 
-void FallCountThenShoot10CC(uint8_t slot);
+void FallCountThenShoot10CC(uint8_t slot, uint8_t y);
 void abi_FallCountThenShoot10CC(void);
 void LoadWithArms117F(uint8_t slot);
 void abi_LoadWithArms117F(void);
@@ -31,13 +31,13 @@ void ListThenWalkByFacing18DC(uint8_t slot);
 void abi_ListThenWalkByFacing18DC(void);
 void SinkToB8_05CB(uint8_t slot);
 void abi_SinkToB8_05CB(void);
-void ListThenJumpWhen0B4C(uint8_t slot);
+void ListThenJumpWhen0B4C(uint8_t slot, uint8_t y);
 void abi_ListThenJumpWhen0B4C(void);
 void LoadAboveRightWithPartner0EBD(uint8_t slot);
 void abi_LoadAboveRightWithPartner0EBD(void);
 void SegmentBySlot101D(uint8_t slot);
 void abi_SegmentBySlot101D(void);
-void SoundAtStep9ThenState4_161C(uint8_t slot);
+void SoundAtStep9ThenState4_161C(uint8_t slot, uint8_t y);
 void abi_SoundAtStep9ThenState4_161C(void);
 void ListSinkToB8Then16CC(uint8_t slot);
 void abi_ListSinkToB8Then16CC(void);
@@ -45,7 +45,7 @@ void FallDissolvingThenBecome22_05CB(uint8_t slot);
 void abi_FallDissolvingThenBecome22_05CB(void);
 void LoadOnCircle0CAC(uint8_t slot);
 void abi_LoadOnCircle0CAC(void);
-void ListFallCountThen0E0C(uint8_t slot);
+void ListFallCountThen0E0C(uint8_t slot, uint8_t y);
 void abi_ListFallCountThen0E0C(void);
 void PickNextSubstate101C(uint8_t slot);
 void abi_PickNextSubstate101C(void);
@@ -53,7 +53,7 @@ void LoadShotByArg101C(uint8_t slot);
 void abi_LoadShotByArg101C(void);
 void LoadItemByArg161F(uint8_t slot);
 void abi_LoadItemByArg161F(void);
-void ListByAThenCheck117E(uint8_t slot);
+void ListByAThenCheck117E(uint8_t slot, uint8_t pick);
 void abi_ListByAThenCheck117E(void);
 void BobThenClear088C(uint8_t slot);
 void abi_BobThenClear088C(void);

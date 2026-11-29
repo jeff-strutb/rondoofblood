@@ -601,7 +601,7 @@ void ListCheckThenRush117E(uint8_t slot)
     }
     lda(0x01);
     jsr_push(0xCB7E);
-    ListByAThenCheck117E(slot);
+    ListByAThenCheck117E(slot, cpu.a);
     jsr_pop();
     lda(RD8(OBJ->facing_left[slot]));
     lda((uint8_t)(cpu.a ^ 0x01));

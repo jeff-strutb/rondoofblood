@@ -3459,7 +3459,8 @@ RichterKind13Place:
 ; WHAT IT DOES: Places kind $0D's six pieces (slots 6 to 11) round slot 5 by the list at zTemp00-01: a count,
 ; then for each its Y offset, its X offset (taken from the lead's X when he faces left), and its hitbox;
 ; each with hit timer $0D and its hitbox on.
-; HOW: Reads through the zero page pointer; RichterObjectHitboxFrom with Y pushed.
+; HOW: Reads through the zero page pointer; RichterObjectHitboxFrom with Y pushed. The Z it takes is that of the INY
+; after the hitbox byte, never set here, so a byte of 0 takes the table's first hitbox, not none.
 ; WAITS: no.
 ; Entry: zTemp00-01 the list of pieces. Exit: X one past the last piece, Y past the list; no caller reads
 ; more.

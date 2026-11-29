@@ -5092,7 +5092,8 @@ Sum RichterObjectNegateVelocityY(uint8_t slot);
  * WHAT IT DOES: Places kind $0D's six pieces (slots 6 to 11) round slot 5 by the list at zTemp00-01: a count,
  * then for each its Y offset, its X offset (taken from the lead's X when he faces left), and its hitbox;
  * each with hit timer $0D and its hitbox on.
- * HOW: Reads through the zero page pointer; RichterObjectHitboxFrom with Y pushed.
+ * HOW: Reads through the zero page pointer; RichterObjectHitboxFrom with Y pushed. The Z it takes is that of the INY
+ * after the hitbox byte, never set here, so a byte of 0 takes the table's first hitbox, not none.
  * WAITS: no.
  * Entry: zTemp00-01 the list of pieces. Exit: X one past the last piece, Y past the list; no caller reads
  * more.
@@ -5142,7 +5143,8 @@ void RichterKind13Pieces(void)
         push8(at);
         x_shim(piece);
         jsr_push(0xD409);
-        hitbox_exit_shim(RichterObjectHitboxFrom(piece, hitbox, hitbox == 0));
+        /* The Z taken is the INY's, not the load's: a hitbox byte of 0 takes the table's first entry. */
+        hitbox_exit_shim(RichterObjectHitboxFrom(piece, hitbox, at == 0));
         jsr_pop();
         at = pull8();
         y_shim(at);
@@ -5980,18 +5982,14 @@ uint8_t RichterKind18Fly(void)
     axis_move_exit_shim(RichterObjectApplyVelocity(slot));
     jsr_pop();
     place = RD8(OBJ->x_lo[slot]);
-    if (place < 0x7C || place >= 0x84) {
-        RichterKind18Pair(slot);
-        return slot;
+    if (place >= 0x7C && place < 0x84) {
+        place = RD8(OBJ->y_lo[slot]);
+        if (place >= 0x48 && place < 0x58) {
+            jsr_push(0xD75F);
+            RichterObjectStop(slot);
+            jsr_pop();
+        }
     }
-    place = RD8(OBJ->y_lo[slot]);
-    if (place < 0x48 || place >= 0x58) {
-        RichterKind18Pair(slot);
-        return slot;
-    }
-    jsr_push(0xD75F);
-    RichterObjectStop(slot);
-    jsr_pop();
     if (object_wait(slot, 0xD762)) {
         return slot;
     }

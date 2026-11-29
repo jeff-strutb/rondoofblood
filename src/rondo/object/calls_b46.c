@@ -1129,13 +1129,13 @@ void RideBell0EBB(uint8_t slot)
         cpu.a = 0;
         add_a(RD8(ZP->temp02), (cpu.p & P_C) != 0);
         if (cpu.a != 0) {
-            DebrisBelow0EBB(slot);
+            DebrisBelow0EBB(slot, cpu.y);
             return;
         }
         lda(RD8(OBJ->y_lo[slot]));
         cmp(cpu.a, RD8(ZP->temp01));
         if ((cpu.p & P_C) != 0) {
-            DebrisBelow0EBB(slot);
+            DebrisBelow0EBB(slot, cpu.y);
             return;
         }
     }

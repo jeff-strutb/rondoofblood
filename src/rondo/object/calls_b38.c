@@ -255,7 +255,9 @@ void FallToPushLine0EBB(uint8_t slot)
     lda(RD8(OBJ->y_lo[slot]));
     cmp(cpu.a, 0x9A);
     if (cpu.a >= 0x9A) {
-        sub_(DebrisBelow0EBB, slot, 0xB3DD);
+        jsr_push(0xB3DD);
+        DebrisBelow0EBB(slot, cpu.y);
+        jsr_pop();
         abi_nz(INC8(OBJ->state[slot]));
     }
     jsr_push(0xB3E3);

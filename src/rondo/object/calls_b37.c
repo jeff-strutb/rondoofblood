@@ -736,7 +736,7 @@ void BobSpawnWhileList12DC(uint8_t slot)
     SteerAndBob12DC(slot);
     jsr_pop();
     jsr_push(0xBDCE);
-    SpawnThreeAtStep12DC(slot);
+    SpawnThreeAtStep12DC(slot, cpu.y);
     jsr_pop();
     step_list(slot, 0xBDE4, true, 0xBDD9);
     if ((cpu.p & P_Z) == 0) {

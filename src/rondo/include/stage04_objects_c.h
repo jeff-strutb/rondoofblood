@@ -2,6 +2,7 @@
 #ifndef RONDO_STAGE04_OBJECTS_C_H
 #define RONDO_STAGE04_OBJECTS_C_H
 
+#include <stdbool.h>
 #include <stdint.h>
 
 void ByState07DABE5E(uint8_t slot);
@@ -22,9 +23,9 @@ void FollowBodyUntilHurt07DB(uint8_t slot);
 void abi_FollowBodyUntilHurt07DB(void);
 void LeapByBodyFacing07DB(uint8_t slot);
 void abi_LeapByBodyFacing07DB(void);
-void HitsThenByState07DC014(uint8_t slot);
+void HitsThenByState07DC014(uint8_t slot, uint8_t y);
 void abi_HitsThenByState07DC014(void);
-void BossPartsWhenHit07DD(uint8_t slot);
+void BossPartsWhenHit07DD(uint8_t slot, uint8_t y);
 void abi_BossPartsWhenHit07DD(void);
 void NothingState07DD(uint8_t slot);
 void abi_NothingState07DD(void);
@@ -32,9 +33,9 @@ void BossSetUp07DD(uint8_t slot);
 void abi_BossSetUp07DD(void);
 void CircleBodyTwoBelow07DD(uint8_t slot);
 void abi_CircleBodyTwoBelow07DD(void);
-void CountSparksThenFall07DD(uint8_t slot);
+uint8_t CountSparksThenFall07DD(uint8_t slot);
 void abi_CountSparksThenFall07DD(void);
-void SparksAtCounts07DD(uint8_t slot);
+uint8_t SparksAtCounts07DD(uint8_t slot);
 void abi_SparksAtCounts07DD(void);
 void CheckHeadThenByState07DD(uint8_t slot);
 void abi_CheckHeadThenByState07DD(void);

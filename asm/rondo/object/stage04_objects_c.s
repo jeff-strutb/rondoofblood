@@ -3,7 +3,7 @@
 ; WHAT IT DOES: Goes to the state's handler.
 ; HOW: A table of handlers at $BE70.
 ; WAITS: no.
-; Entry: X object. Exit: as the last instruction, call or jump left them.
+; Entry: X the object. Exit: as the handler leaves them.
 ByState07DABE5EStates = $BE70 ; a handler per state
 ByState07DABE5E:
     lda a:OBJ_STATE,x
@@ -21,7 +21,7 @@ ByState07DABE5E:
 ; speed the table gives, number 2 hops at a speed by the player's distance. Facing left turns it.
 ; HOW: Speed tables.
 ; WAITS: no.
-; Entry: X object. Exit: as the last instruction, call or jump left them.
+; Entry: X the object. Exit: X kept; no caller reads more (it ends an object's handler).
 LaunchByKindOfShot07DASpeeds = $BEC9 ; VX words by number
 LaunchByKindOfShot07DAHops = $BECD ; VX words by distance / 32
 LaunchByKindOfShot07DB:
@@ -70,7 +70,7 @@ LaunchByKindOfShot07DB_at2:
 ; WHAT IT DOES: Takes the speed high bytes the table gives for OBJ_PIECE_PLACE, turned when facing left, and moves one step.
 ; HOW: A tail jump to ApplyVelocity.
 ; WAITS: no.
-; Entry: X object. Exit: as the last instruction, call or jump left them.
+; Entry: X the object. Exit: X kept; LaunchByKindOfShot07DB reads no register after it.
 StartShotByNumber07DASpeeds = $BEF9 ; VX high and VY high by number
 StartShotByNumber07DB:
     lda a:OBJ_PIECE_PLACE,x
@@ -91,7 +91,7 @@ StartShotByNumber07DB_at0:
 ; WHAT IT DOES: Steps the list at $BF2F and moves; number 2 falls by $1C, others count their life out to the next state.
 ; HOW: StepObjectFrames and ApplyVelocity.
 ; WAITS: no.
-; Entry: X object. Exit: as the last instruction, call or jump left them.
+; Entry: X the object. Exit: X kept; no caller reads more (it ends an object's handler).
 FlyThenNextOrFall07DAList = $BF2F ; a frame list
 FlyThenNextOrFall07DB:
     lda #$BF
@@ -123,7 +123,7 @@ FlyThenNextOrFall07DB_at1:
 ; WHAT IT DOES: Steps the list at $BF2F and moves, accelerating by the table until the speed reaches its limit, then goes on.
 ; HOW: A 16-bit add and a compare of both bytes.
 ; WAITS: no.
-; Entry: X object. Exit: as the last instruction, call or jump left them.
+; Entry: X the object. Exit: X kept; no caller reads more (it ends an object's handler).
 SteerBackUntilSpeed07DAList = $BF2F ; a frame list
 SteerBackUntilSpeed07DASteer = $BF78 ; step word and limit word by direction
 SteerBackUntilSpeed07DB:
@@ -158,7 +158,7 @@ SteerBackUntilSpeed07DB_at0:
 ; WHAT IT DOES: Steps the list at $BF2F and moves.
 ; HOW: A tail jump to ApplyVelocity.
 ; WAITS: no.
-; Entry: X object. Exit: as the last instruction, call or jump left them.
+; Entry: X the object. Exit: X kept; no caller reads more (it ends an object's handler).
 StepAndMove07DBF80List = $BF2F ; a frame list
 StepAndMove07DBF80:
     lda #$BF
@@ -173,7 +173,7 @@ StepAndMove07DBF80:
 ; WHAT IT DOES: Goes to the state's handler.
 ; HOW: A table of handlers at $BFA0.
 ; WAITS: no.
-; Entry: X object. Exit: as the last instruction, call or jump left them.
+; Entry: X the object. Exit: as the handler leaves them.
 ByState07DABF8EStates = $BFA0 ; a handler per state
 ByState07DABF8E:
     lda a:OBJ_STATE,x
@@ -191,7 +191,7 @@ ByState07DABF8E:
 ; attribute, and goes on.
 ; HOW: Reads of slot X+1.
 ; WAITS: no.
-; Entry: X object. Exit: as the last instruction, call or jump left them.
+; Entry: X the object. Exit: X kept; no caller reads more (it ends an object's handler).
 FollowBodyUntilHurt07DB:
     lda a:OBJ_SPRITE_ATTR+1,x
     sta a:OBJ_SPRITE_ATTR,x
@@ -214,7 +214,7 @@ FollowBodyUntilHurt07DB_at0:
 ; WHAT IT DOES: Rises at -2 with the X speed the next slot's facing picks, and goes on.
 ; HOW: A table.
 ; WAITS: no.
-; Entry: X object. Exit: as the last instruction, call or jump left them.
+; Entry: X the object. Exit: X kept; no caller reads more (it ends an object's handler).
 LeapByBodyFacing07DASpeeds = $C00C ; VX high by facing
 LeapByBodyFacing07DB:
     lda #$FE
@@ -230,7 +230,8 @@ LeapByBodyFacing07DB:
 ; WHAT IT DOES: Takes the hits ($C031) and goes to the state's handler.
 ; HOW: A table of handlers at $C029.
 ; WAITS: no.
-; Entry: X object. Exit: as the last instruction, call or jump left them.
+; Entry: X the object, Y as the dispatch left it (BossPartsWhenHit07DD's sound may take it). Exit: as the handler
+; leaves them.
 HitsThenByState07DC014States = $C029 ; a handler per state
 HitsThenByState07DC014:
     jsr BossPartsWhenHit07DD
@@ -250,7 +251,8 @@ HitsThenByState07DC014:
 ; and puts this and the next two slots in states 3, 4 and 4.
 ; HOW: A 16-bit map position and status tests.
 ; WAITS: no.
-; Entry: X object. Exit: as the last instruction, call or jump left them.
+; Entry: X the object, Y the dispatch's (the sound's Y unless the event is marked). Exit: X kept;
+; HitsThenByState07DC014 reads no register after it. It runs on into NothingState07DD's RTS.
 BossPartsWhenHit07DD:
     lda a:OBJ_STATE,x
     cmp #$02
@@ -309,7 +311,7 @@ BossPartsWhenHit07DD_at2:
 ; WHAT IT DOES: Does nothing: the handler of the state the table at $C029 gives no work.
 ; HOW: An RTS.
 ; WAITS: no.
-; Entry: none. Exit: unchanged.
+; Entry: X the object. Exit: X kept; no caller reads more (it ends an object's handler).
 NothingState07DD:
     rts
 
@@ -319,7 +321,7 @@ NothingState07DD:
 ; and a kind $AC object in the next two slots.
 ; HOW: ClearObjectInY and StartObjectAtPlace.
 ; WAITS: no.
-; Entry: X object. Exit: as the last instruction, call or jump left them.
+; Entry: X the object. Exit: X kept; no caller reads more (it ends an object's handler).
 BossSetUp07DAPlaces = $C0D7 ; X word by section from 1
 BossSetUp07DD:
     lda z:zField92
@@ -352,7 +354,7 @@ BossSetUp07DD_at0:
 ; WHAT IT DOES: Steps the list at $C11A and places itself on a circle around the object two slots on, its height halved.
 ; HOW: CopyObjectPlaceBack, ApplyVelocityX $34, SetVelocityFromAngle magnitude $0600, VX halved.
 ; WAITS: no.
-; Entry: X object. Exit: as the last instruction, call or jump left them.
+; Entry: X the object. Exit: X kept; no caller reads more (it ends an object's handler).
 CircleBodyTwoBelow07DAList = $C11A ; a frame list
 CircleBodyTwoBelow07DD:
     lda #$C1
@@ -390,7 +392,7 @@ CircleBodyTwoBelow07DD:
 ; WHAT IT DOES: Counts out sparks ($C12C), then falls.
 ; HOW: ApplyGravityUnlimited and a tail jump to ApplyVelocityY.
 ; WAITS: no.
-; Entry: X object. Exit: as the last instruction, call or jump left them.
+; Entry: X the object. Exit: X as SparksAtCounts07DD leaves it; no caller reads more (it ends an object's handler).
 CountSparksThenFall07DD:
     jsr SparksAtCounts07DD
     jsr VecApplyGravityUnlimited
@@ -402,7 +404,8 @@ CountSparksThenFall07DD:
 ; speed, and moves it.
 ; HOW: A search of the table; X kept in zClimbStepBefore, the row in zBurstCount.
 ; WAITS: no.
-; Entry: X object. Exit: as the last instruction, call or jump left them.
+; Entry: X the object. Exit: X the object, or, when a spark started, the byte read back from zClimbStepBefore (where it
+; was kept); CountSparksThenFall07DD goes on with it.
 SparksAtCounts07DATimes = $C166 ; sixteen counts
 SparksAtCounts07DASpeeds = $C176 ; VX high by count
 SparksAtCounts07DD:
@@ -442,7 +445,7 @@ SparksAtCounts07DD_at2:
 ; WHAT IT DOES: Falls away when the part below is gone ($C1A5) and goes to the state's handler.
 ; HOW: A table of handlers at $C19B.
 ; WAITS: no.
-; Entry: X object. Exit: as the last instruction, call or jump left them.
+; Entry: X the object. Exit: as the handler leaves them.
 CheckHeadThenByState07DAStates = $C19B ; a handler per state
 CheckHeadThenByState07DD:
     jsr FallWithoutHead07DD
@@ -461,7 +464,7 @@ CheckHeadThenByState07DD:
 ; flag bit 1 cleared and a wait of $50.
 ; HOW: The kind of slot X-1.
 ; WAITS: no.
-; Entry: X object. Exit: as the last instruction, call or jump left them.
+; Entry: X the object. Exit: X kept; CheckHeadThenByState07DD reads no register after it.
 FallWithoutHead07DD:
     lda a:OBJ_KIND-1,x
     cmp #$AA
@@ -489,7 +492,7 @@ FallWithoutHead07DD_at0:
 ; WHAT IT DOES: Loads the record with a wait of $20.
 ; HOW: LoadObjectRecord.
 ; WAITS: no.
-; Entry: X object. Exit: as the last instruction, call or jump left them.
+; Entry: X the object. Exit: X kept; no caller reads more (it ends an object's handler).
 LoadWithWait20_07DD:
     jsr VecLoadObjectRecord
     lda #$20
@@ -502,7 +505,7 @@ LoadWithWait20_07DD:
 ; on with a wait of $20 and $80.
 ; HOW: A word table as in WaterLevelByDistance051B.
 ; WAITS: no.
-; Entry: X object. Exit: as the last instruction, call or jump left them.
+; Entry: X the object. Exit: X kept; no caller reads more (it ends an object's handler).
 FlickerWaterThenNext07DAList = $C21A ; a frame list
 FlickerWaterThenNext07DALevels = $C21F ; water level words
 FlickerWaterThenNext07DD:

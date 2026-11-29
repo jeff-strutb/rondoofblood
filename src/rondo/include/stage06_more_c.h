@@ -2,25 +2,27 @@
 #ifndef RONDO_STAGE06_MORE_C_H
 #define RONDO_STAGE06_MORE_C_H
 
+#include <stdbool.h>
 #include <stdint.h>
+#include "routines.h"
 
 void RunByState0A9A(uint8_t slot);
 void abi_RunByState0A9A(void);
-void SwingDirectionAbout40_0A9B(void);
+void SwingDirectionAbout40_0A9B(uint8_t slot);
 void abi_SwingDirectionAbout40_0A9B(void);
-void LastPartBecomeKind2C0A9B(void);
+void LastPartBecomeKind2C0A9B(uint8_t slot);
 void abi_LastPartBecomeKind2C0A9B(void);
 void RunByState0A9B_379(uint8_t slot);
 void abi_RunByState0A9B_379(void);
-void LoadRecordAndEvent0A9B(void);
+void LoadRecordAndEvent0A9B(uint8_t slot);
 void abi_LoadRecordAndEvent0A9B(void);
 void RunByState0A9B_3D0(uint8_t slot);
 void abi_RunByState0A9B_3D0(void);
-void FallAndMove0A9B(void);
+void FallAndMove0A9B(uint8_t slot);
 void abi_FallAndMove0A9B(void);
 void RunByState0A9B_419(uint8_t slot);
 void abi_RunByState0A9B_419(void);
-void BuildListsUntilScrollY6_0A9B(void);
+void BuildListsUntilScrollY6_0A9B(uint8_t slot);
 void abi_BuildListsUntilScrollY6_0A9B(void);
 void RunByState0A9B_560(uint8_t slot);
 void abi_RunByState0A9B_560(void);
@@ -30,35 +32,35 @@ void RunByStartArg0A9B(uint8_t slot);
 void abi_RunByStartArg0A9B(void);
 void RunBySubstate0A9B(uint8_t slot);
 void abi_RunBySubstate0A9B(void);
-void LightHitCheckByArg0A9B(uint8_t slot);
+bool LightHitCheckByArg0A9B(uint8_t slot);
 void abi_LightHitCheckByArg0A9B(void);
-void StartWithTwoKindCB0A9B(void);
+void StartWithTwoKindCB0A9B(uint8_t slot, uint8_t y);
 void abi_StartWithTwoKindCB0A9B(void);
-void PlayUntilHitThenBurst0A9B(void);
+void PlayUntilHitThenBurst0A9B(uint8_t slot, uint8_t y);
 void abi_PlayUntilHitThenBurst0A9B(void);
-void StartKindCBFrom38_0A9B(void);
+void StartKindCBFrom38_0A9B(uint8_t slot);
 void abi_StartKindCBFrom38_0A9B(void);
 void ShowFrameByArg0A9C(uint8_t slot);
 void abi_ShowFrameByArg0A9C(void);
-void SinkPairWhileStoodOn0A9C(void);
+void SinkPairWhileStoodOn0A9C(uint8_t slot, uint8_t y);
 void abi_SinkPairWhileStoodOn0A9C(void);
 void MarkAndSoundAB0A9C(uint8_t slot, uint8_t y);
 void abi_MarkAndSoundAB0A9C(void);
-void ShakeThenDropOnPair0A9C(void);
+void ShakeThenDropOnPair0A9C(uint8_t slot);
 void abi_ShakeThenDropOnPair0A9C(void);
 void FallWhenSlotBeforeGone0A9C(uint8_t slot);
 void abi_FallWhenSlotBeforeGone0A9C(void);
-void RiseToYInA0A9C(uint8_t slot);
+void RiseToYInA0A9C(uint8_t slot, uint8_t target);
 void abi_RiseToYInA0A9C(void);
 void StartKind27InXRange0A9D(uint8_t slot);
 void abi_StartKind27InXRange0A9D(void);
 void PlainReturn0A9D(void);
 void abi_PlainReturn0A9D(void);
-void StartKind27InY0A9D(uint8_t slot);
+void StartKind27InY0A9D(uint8_t slot, uint8_t piece);
 void abi_StartKind27InY0A9D(void);
-void PlayerXInRange0A9D(uint8_t slot);
+bool PlayerXInRange0A9D(uint8_t slot);
 void abi_PlayerXInRange0A9D(void);
-void FacePlayerThenChoose0A9D(void);
+void FacePlayerThenChoose0A9D(uint8_t slot);
 void abi_FacePlayerThenChoose0A9D(void);
 void SetWorkD4_0A9E(uint8_t slot);
 void abi_SetWorkD4_0A9E(void);

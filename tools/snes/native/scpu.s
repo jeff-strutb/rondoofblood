@@ -487,6 +487,9 @@ Pop8:
     .a8
     phx
     pha
+    xba                         ; B 0: TAX with 16-bit X takes B as X's high byte
+    lda #$00
+    xba
     and #$0F
     tax
     lda f:Nib,x

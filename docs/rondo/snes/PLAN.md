@@ -515,6 +515,23 @@ Richter, HUD as the original. The lightning flash (1500) shows the sky white whe
      waits a vertical blank, and the table after it is shown instead (never shown). The waits come from the map
      moves' time, not from the number of cells. Next: what MoveMap moves in those frames (rows or columns, how many,
      why every frame) and whether it can be made smaller or moved after the cells.
+2c. **The vertical blank's map moves (2026-11-29).** Measured (scratch builds logging the V counter around MoveMap and
+   counting MoveMapColumn and MoveMapBlock, frames 2525-2545): in the frames the SA-1 finished, MoveMap runs from line
+   226 to 249-251 and moves **nothing** (0 columns, 0 row blocks in 20 frames). Its counts of the marks are garbage
+   (208 "columns", 52 "row groups" logged): Pop8 does `and #$0F / tax` and `lsr x4 / tax` with 8-bit A and 16-bit X,
+   and TAX then takes B (the accumulator's high byte, whatever the code before left) as X's high byte, so it reads
+   past Nib; a non-zero count skips the early return and the column loop walks all 64 columns (~23 lines) finding no
+   mark. When B happens to be 0 the counts are right and MoveMap returns at once (those frames: line 232 -> 237).
+   **Fix:** Pop8 clears B before each TAX. **Expected:** MoveCells starts at 228-240 in every frame (not 250-252);
+   cell-wait vertical blanks 649 -> the entry's ~150 and under 50 more; tables never shown 607 -> 300-400 (those
+   whose SA-1 frame ends after line 225 remain: the SA-1's frame interrupt comes at the end of the S-CPU's vertical
+   blank, now ~20 lines earlier in those frames, so somewhat fewer); frames finished 2,544 or more.
+   **Measured** (bsnes, 3,000 frames from power-on): medians 56/73/81/84% at 900/1500/2100/3000; **2,586** SA-1
+   frames finished (2,544 before); tables never shown **7** (607), shown late **0** (16), cell-wait vertical blanks
+   **5** (649); no wait for room in the upload ring. Better than expected on the never-shown tables: with the S-CPU's
+   vertical blank ~20 lines shorter, the SA-1's frame interrupt comes that much earlier and its frames end before
+   line 225. The shown table against the PPU: 0 pixels differ at 600, 1800, 2400; 75 at 1200 and 218 at 3000, both at
+   cells a list reloaded that frame (the carriage's $1B8-$1BA, Richter's $182-$185), the race seen before.
 3. **Done (2026-11-29): the sound in the native cart.** The SA-1's calls (`native/snd.s`): SoundCommand,
    SoundFrameTick, SoundStopAll, AdpcmLoad, CdSearchTrack, CdPlayOnce/Repeat/Again, cd_pause and cd_fade post to the
    mailbox (BW-RAM $40:0700, the model's state at $40:07C0) through `tools/snes/sound/sa1/soundcall.s`, assembled

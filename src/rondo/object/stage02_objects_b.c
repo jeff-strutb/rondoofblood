@@ -610,7 +610,7 @@ void BobOnCosine051B(uint8_t slot)
 {
     WR8(ZP->temp00, 0x00);
     WR8(ZP->temp01, 0x01);
-    scale_by(ScaleByCosine, RD8(OBJ->work_d[slot]), 0xBD86);
+    scale_by(ScaleByCosine, RD8(OBJ->work_d[slot]), 0xBD87);
     WR8(OBJ->vy_hi[slot], RD8(ZP->plane_rows_left));
     WR8(OBJ->vy_lo[slot], RD8(ZP->sprite_flip_mask));
     move(slot, 0xBD94);

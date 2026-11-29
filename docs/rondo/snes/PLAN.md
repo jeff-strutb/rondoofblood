@@ -346,6 +346,23 @@ and it does not fit VRAM. Not built.**
   Total with the proven or scanned numbers: **47-55 cells** against the common table's 64, but **10-11 full rows** against
   its 8: it fits only with slots sharing cell rows (a slot in part of a row is two DMAs, its top and bottom tile rows).
   Not included: kind $29's state 4 (+9 cells and seven objects) and Richter's sub-weapons, which would not fit.
+- **Step 1, the layout tool (`tools/snes/port/sprlayout.py`), first numbers (2026-11-29).** Measured first
+  (`sprlayout.py measure`, traces of the cart: no input and two random-input seeds, 12,000 frames each):
+  - Sets 5 and 6 and every cell's graphics are the same in every run by game frame g (the lists' loads at g 2, 836,
+    900, 1485; Richter's $182-$187 apart), but for the wheels and three small objects (slots 59, 75-79: placed up to
+    8 pixels differently) and the death sequence (sub-mode 4, from Richter's death: g 5,555 and 9,820 in the runs).
+    From g 1,485 sets 5 and 6 repeat every 130 game frames until then.
+  - The slots in T2 (Death 3 rows, Richter's 10 cells, kind $28 4 x 2, the whip 4 x 1, kind $29 4 x 2, the companions
+    2 x 1 each): 6 cells of row 4 and row 7's first four spare.
+  - Sets 5 and 6 at fixed places per epoch (one place a cell, the same in every band table it is drawn in, an
+    upload whenever the place's content changes): placements exist for bands [0, 128), [128, 168), [168, 224)
+    (T3, T4, T5) in 13-frame epochs, but they need **7,300-10,600 cell uploads in the first 1,741 game frames** (5-6 a
+    frame) with **47-65 cells due in one vertical blank** at the gallop's steps; a single cell is two 64-byte DMAs
+    (~2,900 master clocks), so ~7 fit the ~20,000 clocks a vertical blank leaves: 4,000-5,300 uploads late. The bound
+    with places chosen freely each frame (Belady, which fixed metasprite tiles cannot use): 3,800-4,800 cells, 63-78
+    in a frame on demand. The bottom bands' demand: 30-52 cells a frame, 94-180 distinct a part, against the 64 of the
+    one table a band adds to the common one. **Stopped here: the gallop's residency does not fit the vertical blank
+    (the brief's stop condition).**
 - **A per-frame band line** (the OBSEL switch chosen each frame from where the objects are): in 799 of the 1,466
   frames the input-driven objects reach lines the gallop is on, so no line separates them; their slots still need
   the common table.

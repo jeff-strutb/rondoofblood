@@ -174,6 +174,39 @@ both placed at build time, below). The sound driver: "Hand-port the game's drive
   SNES format, no per-word lookups); SA-1 frames finished of 3,000 from 2,627 to about 2,900 (the boot's ~85 and a few
   long frames remain).
 
+## 4b. Phase 1: the build-time formats and the porters' interface (2026-11-29; in progress)
+
+**Built: metasprites** (`tools/snes/port/metasprite.py`). Stage 0's sprite sets (SpriteSetTable $81A3; layer_draw.s
+EmitObjectSprites) as SNES metasprites: per set, per frame, per facing, its SNES objects (16 x 16 / 32 x 32) with
+their Y and X offsets from the object's place, their flips, the part's priority and palette, and the cell their
+graphics come from (bound to an SNES tile by the placement below). Expected: spritedefs.py's stage00 count (578
+distinct frames, 1,597 parts; 26 objects at most in a frame). Measured: 703 frames over the sets (578 distinct),
+1,937 parts, 2,452 objects, 26 at most; **every part, both facings (3,874), drawn the PC Engine's way and from its
+objects, pixel by pixel as (cell, pixel in the cell): 0 differ.** The palette byte of the object (replace or add) and
+SAT word 3's priority flip from OBJ_SPRITE_FLIP stay run-time inputs of the object code, as in EmitObjectSprites.
+
+**The placement (stage-part sets + per-object dynamic slots): measured, a decision needed before it is built.**
+- Cells drawn per part of the prologue (Beetle, 4,841 frames; by set where a part's cells name one set): 20, 210,
+  252, 258, 168 in all; set 6 (8 objects: the carriage and the horses) 126 of them in every part but the first; 194
+  of the 399 cells the stage's frames use are in more than one set's frames (the sets share graphics).
+- Per-object slots alone (each object's slot holding its current frame, the whole frame DMA'd on a change; the
+  cart, 240 frames from power-on 2,400): 18 cells a frame on average (2.3 KB, ~14 lines of DMA), **55 at most**
+  (7 KB: more than a vertical blank's ~3.7 KB), slots totalling 89 cells; set 6's objects change frame 772 times in
+  240 frames, set 4's (Death) object 136 times with up to 23 new cells.
+- Stage-part sets alone: the parts need up to 203 cells in window A (4a: more than 128 a band).
+- **So a mix is needed**: the frames of an object's animation cycle that repeat (the gallop) resident in the part's
+  set, the rest of the objects in slots, chosen at build time so every band's set and every vertical blank's slot
+  uploads fit. The rule for choosing (which objects go to slots) is the open design point.
+
+**The interface spec for porters (draft).** A hand-ported routine: reads and writes the game's RAM at the
+decompilation's addresses (work RAM $2000-$3FFF as BW-RAM bank $40, zero page in I-RAM with D = 0: the game state
+exact to the C); reads the stage's data from the build's SNES-form tables at 24-bit addresses (rom_alloc symbols: no
+windows, no MPRs); writes video only through the SNES forms: OAM from metasprites (sprites), SNES tilemap entries
+(background), BGR555 colours (palettes), HDMA tables (raster), SNES-tile edits (in-place graphics), each into the
+frame's double buffers the NMI frame moves; sound through the hand-ported driver's command interface, CD audio and
+voice lines through the MSU-1. Checked in place: the game's RAM against the decompilation's C (a RAM trace over the
+3,000-frame run, frame by frame, of every byte the C writes) and the picture unchanged (0 of 20 dumps, nsat.py and
+the screenshots). Not yet built: the tilemap, palette and memory-layout converters, the NMI frame.
 ## 5. Work order for stage 0 (the next prototype)
 
 1. Rebuild the translator's output without imitation: every window operand and pointer table resolved at

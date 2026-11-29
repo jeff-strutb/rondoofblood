@@ -1,77 +1,14 @@
 /*
  * Maria's objects (her overlay's $C000-$DFFF, bank $6E: sectors 01E1-01E4): what object/maria_objects*.c share.
  *
- * The exits use maria.h's Regs and MExit. A callee's result that is a plain register set (Ended, Sum, ScaleResult,
- * SoleSlot) becomes Regs here. Before a call that goes to the routine at a run address (a stage overlay's entry at
- * $8006 or $8009), the exit so far is given to the processor (ox_flush): that routine is entered with the registers
- * the assembly has there, and what it leaves is in the processor; what follows is counted from it.
+ * Each routine takes and returns what its callers really pass and read. A handler reads its slot from zRichterObject
+ * and returns the X it leaves, which is all the runs of the objects (MariaRunObjects, MariaRunCompanions) read.
  */
 #ifndef RONDO_MARIA_OBJECTS_H
 #define RONDO_MARIA_OBJECTS_H
 
 #include "maria.h"
 #include "enemy_objects.h"
-
-/* Ended (A, N and Z, C, V, Y; X kept) as Regs. */
-static inline Regs regs_of_ended(Ended e)
-{
-    Regs r = regs_kept();
-
-    if (e.a_set) {
-        r = r_a_only(r, e.a);
-    }
-    if (e.nz_set) {
-        r = r_nz(r, e.nz);
-    }
-    if (e.c_set) {
-        r = r_c(r, e.c);
-    }
-    if (e.v_set) {
-        r = r_v(r, e.v);
-    }
-    if (e.y_set) {
-        r = r_y_only(r, e.y);
-    }
-    return r;
-}
-
-/* An add's or a subtract's result in A: N and Z from it, C and V. */
-static inline Regs regs_of_sum(Sum s)
-{
-    return r_v(r_c(r_lda(regs_kept(), s.value), s.carry), s.overflow);
-}
-
-/* A velocity from a table (MariaSetVelocityXFromTable, MariaSetVelocityYFromTable): A the high byte, C the entry's
- * bit 7, Y the doubled entry. */
-static inline Regs regs_of_velocity_table(ObjArm r)
-{
-    return r_c(r_y_only(r_lda(regs_kept(), r.first), r.y), r.flag);
-}
-
-/* SetVelocityFromAngle: A, N and Z, C, V when an add ran, Y 0. */
-static inline Regs regs_of_scale(ScaleResult s)
-{
-    Regs r = r_c(r_y_only(r_a_only(regs_kept(), s.a), 0), s.carry);
-
-    r = r_nz(r, s.nz);
-    if (s.v_set) {
-        r = r_v(r, s.overflow);
-    }
-    return r;
-}
-
-/* StartSoleScriptSlot: Y the script; A the script started or slot 3's kind refused, N and Z from it, C started. */
-static inline Regs regs_of_sole_slot(SoleSlot s)
-{
-    return r_c(r_y_only(r_lda(regs_kept(), s.started ? s.script : s.busy_kind), s.script), s.started);
-}
-
-/* The exit so far, into the processor, before a call to the routine at a run address. */
-static inline void ox_flush(MExit *e)
-{
-    mx_exit(*e);
-    *e = mx_none();
-}
 
 /* A JSR: its frame with the disc's return address around the call. */
 #ifndef JSR
@@ -255,6 +192,12 @@ uint8_t MariaItem5Fly(void);
 void MariaObjectState2Work6(uint8_t slot);
 uint8_t MariaItem5Fall(void);
 uint8_t MariaItem5Return(void);
+
+/* object/maria_objects_run.c */
+uint8_t MariaRunObjectSlot(uint8_t slot);
+void MariaRunObjects(void);
+void MariaObjectMarkFromPlayer(uint8_t object);
+void MariaObjectAddPlayerHitbox(uint8_t object);
 
 /* object/maria_objects_probe.c: the terrain at a point offset from an object; each answer as A leaves it. */
 uint8_t MariaObjectProbe(uint8_t object);

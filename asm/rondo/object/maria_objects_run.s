@@ -4,7 +4,7 @@
 ; reach it: the code map follows no path into $C385.
 ; HOW: A BSR to MariaObjectMarkOn, then on into MariaObjectFromPlayer.
 ; WAITS: no.
-; Entry: X the object. Exit: as MariaObjectFromPlayer.
+; Entry: X the object. Exit: X kept.
 MariaObjectMarkFromPlayer:
     bsr MariaObjectMarkOn
 
@@ -14,7 +14,7 @@ MariaObjectMarkFromPlayer:
 ; Y, each sign-extended to 16 bits. Nothing is known to reach it: the code map follows no path into $C558.
 ; HOW: zTemp00 the high byte ($FF for a negative offset), the 16-bit adds.
 ; WAITS: no.
-; Entry: X the object. Exit: A its Y's high byte, N, Z, C and V from the add. X and Y kept.
+; Entry: X the object. Exit: X and Y kept.
 MariaObjectAddPlayerHitbox:
     stz z:zTemp00
     lda a:OBJ_HITBOX_DX
@@ -45,7 +45,9 @@ MariaObjectAddPlayerHitbox_to1:
 ; WHAT IT DOES: A frame of her objects: her companions in slots 1 and 2, then the objects of slots 3 to 15.
 ; HOW: MariaRunCompanions; a BSR to MariaRunObjectSlot for each slot, X as the handler left it, one up, until $10.
 ; WAITS: no.
-; Entry: nothing. Exit: X $10, Z and C set, N clear; A, Y and V as the last handler left them.
+; Entry: nothing. Exit: X $10. Its callers (the stage programs, through PlayerProgramObjects and
+; PlayerProgramDeathObjects, and MariaDeathObjects) read nothing it leaves: every path from each of them writes A, Y
+; and V before it reads them, and the run's X is reloaded.
 MariaRunObjects:
     jsr MariaRunCompanions
     ldx #$03
@@ -62,7 +64,7 @@ MariaRunObjects_to1:
 ; ends at once).
 ; HOW: OBJ_KIND doubled, the JMP (table,X).
 ; WAITS: no.
-; Entry: X the slot. Exit: the processor as the handler left it.
+; Entry: X the slot. Exit: X (the result) as the handler leaves it, which MariaRunObjects steps on.
 MariaRunObjectSlot:
     stx z:zRichterObject
     lda a:OBJ_KIND,x

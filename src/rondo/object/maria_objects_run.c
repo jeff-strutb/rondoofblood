@@ -2,15 +2,13 @@
  * Maria's objects (her overlay, bank $6E): the frame's run of them, her companions in slots 1 and 2 and then every
  * object of slots 3 to 15 by its kind (MariaObjectHandlers, 25 kinds); and two pieces of her object code that nothing
  * is known to reach.
- *
- * These routines hold the processor (maria_objects_p.h).
  */
 #include "machine.h"
 #include "ram.h"
 #include "access.h"
 #include "routines.h"
 #include "maria.h"
-#include "maria_objects_p.h"
+#include "maria_objects.h"
 
 enum {
     OBJECT_PLAYER = 0, SLOT_FIRST_OBJECT = 3, SLOT_END = 0x10,
@@ -23,7 +21,6 @@ enum {
 
 #define MariaObjectHandlers_TBL MariaObjectHandlers
 
-/* The handlers, each in its kind's file. */
 
 /*
  * @routine 01E1:731 MariaRunObjectSlot
@@ -32,108 +29,80 @@ enum {
  * ends at once).
  * HOW: OBJ_KIND doubled, the JMP (table,X).
  * WAITS: no.
- * Entry: X the slot. Exit: the processor as the handler left it.
+ * Entry: X the slot. Exit: X (the result) as the handler leaves it, which MariaRunObjects steps on.
  */
-void MariaRunObjectSlot(void)
+uint8_t MariaRunObjectSlot(uint8_t slot)
 {
-    uint8_t kind, lo, hi;
+    uint8_t doubled, lo;
     uint16_t target;
 
-    WR8(ZP->richter_object, cpu.x);
-    kind = RD8(OBJ->kind[cpu.x]);
-    p_lda(kind);
-    p_asl();
-    p_ldx(cpu.a);
-    lo = TBL8(MariaObjectHandlers, cpu.x);
-    hi = TBL8(MariaObjectHandlers, cpu.x + 1);
-    target = (uint16_t)(lo | (hi << 8));
+    WR8(ZP->richter_object, slot);
+    doubled = (uint8_t)(RD8(OBJ->kind[slot]) << 1);
+    lo = TBL8(MariaObjectHandlers, doubled);
+    target = (uint16_t)(lo | (TBL8(MariaObjectHandlers, doubled + 1) << 8));
     switch (target) {
     case KIND_NONE:
-        cpu.x = MariaObjectSlot();
-        abi_nz(cpu.x);
-        break;
+        return MariaObjectSlot();
     case KIND_1:
-        cpu.x = MariaAttackObject();
-        break;
+        return MariaAttackObject();
     case KIND_2:
-        cpu.x = MariaKind2();
-        break;
+        return MariaKind2();
     case KIND_3:
-        cpu.x = MariaItem3();
-        break;
+        return MariaItem3();
     case KIND_4:
-        cpu.x = MariaItem4Object();
-        break;
+        return MariaItem4Object();
     case KIND_5:
-        cpu.x = MariaItem5();
-        break;
+        return MariaItem5();
     case KIND_6:
-        cpu.x = MariaItem6();
-        break;
+        return MariaItem6();
     case KIND_7:
-        cpu.x = MariaItem7Part();
-        break;
+        return MariaItem7Part();
     case KIND_8:
-        cpu.x = MariaItem8();
-        break;
+        return MariaItem8();
     case KIND_9:
-        cpu.x = MariaObjectKind9();
-        break;
+        return MariaObjectKind9();
     case KIND_10:
-        cpu.x = MariaSequenceObject();
-        break;
+        return MariaSequenceObject();
     case KIND_11:
-        cpu.x = MariaKind11();
-        break;
+        return MariaKind11();
     case KIND_12:
-        cpu.x = MariaItem4Extra();
-        break;
+        return MariaItem4Extra();
     case KIND_13:
-        cpu.x = MariaCrash0Object();
-        break;
+        return MariaCrash0Object();
     case KIND_14:
-        cpu.x = MariaCrash1Object();
-        break;
+        return MariaCrash1Object();
     case KIND_15:
-        cpu.x = MariaKind15();
-        break;
+        return MariaKind15();
     case KIND_16:
-        cpu.x = MariaKind16();
-        break;
+        return MariaKind16();
     case KIND_17:
-        cpu.x = MariaKind17();
-        break;
+        return MariaKind17();
     case KIND_18:
-        cpu.x = MariaKind18();
-        break;
+        return MariaKind18();
     case KIND_19:
-        cpu.x = MariaKind19();
-        break;
+        return MariaKind19();
     case KIND_20:
-        cpu.x = MariaItem6Piece();
-        break;
+        return MariaItem6Piece();
     case KIND_21:
-        cpu.x = MariaCrash0Piece();
-        break;
+        return MariaCrash0Piece();
     case KIND_22:
-        cpu.x = MariaKind22();
-        break;
+        return MariaKind22();
     case KIND_23:
-        cpu.x = MariaKind23();
-        break;
+        return MariaKind23();
     case KIND_24:
-        cpu.x = MariaKind24();
-        break;
+        return MariaKind24();
     default:
-        p_jump_elsewhere(target);
-        break;
+        cpu.x = doubled;                                 /* a word that is none of these: its code, at the JMP */
+        run_routine(target);
+        return cpu.x;
     }
 }
 
 void abi_MariaRunObjectSlot(void)
 {
-    MariaRunObjectSlot();
+    cpu.x = MariaRunObjectSlot(cpu.x);
 }
+
 
 /*
  * @routine 01E1:724 MariaRunObjects
@@ -141,29 +110,30 @@ void abi_MariaRunObjectSlot(void)
  * WHAT IT DOES: A frame of her objects: her companions in slots 1 and 2, then the objects of slots 3 to 15.
  * HOW: MariaRunCompanions; a BSR to MariaRunObjectSlot for each slot, X as the handler left it, one up, until $10.
  * WAITS: no.
- * Entry: nothing. Exit: X $10, Z and C set, N clear; A, Y and V as the last handler left them.
+ * Entry: nothing. Exit: X $10. Its callers (the stage programs, through PlayerProgramObjects and
+ * PlayerProgramDeathObjects, and MariaDeathObjects) read nothing it leaves: every path from each of them writes A, Y
+ * and V before it reads them, and the run's X is reloaded.
  */
 void MariaRunObjects(void)
 {
-    jsr_push(0xC727);
-    MariaRunCompanions();
-    jsr_pop();
-    p_ldx(SLOT_FIRST_OBJECT);
+    uint8_t slot;
+
+    JSR(0xC727, MariaRunCompanions());
+    slot = SLOT_FIRST_OBJECT;
     do {
-        jsr_push(0xC72B);
-        MariaRunObjectSlot();
-        jsr_pop();
-        p_ldx((uint8_t)(cpu.x + 1));
-        p_cmp(cpu.x, SLOT_END);
-    } while (!p_z());
+        JSR(0xC72B, slot = MariaRunObjectSlot(slot));
+        slot++;
+    } while (slot != SLOT_END);
 }
 
 void abi_MariaRunObjects(void)
 {
     MariaRunObjects();
+    cpu.x = SLOT_END;
 }
 
 /* ------------------------------------------------------------------------------------------------ unreached */
+
 
 /*
  * @routine 01E1:385 MariaObjectMarkFromPlayer
@@ -172,18 +142,19 @@ void abi_MariaRunObjects(void)
  * reach it: the code map follows no path into $C385.
  * HOW: A BSR to MariaObjectMarkOn, then on into MariaObjectFromPlayer.
  * WAITS: no.
- * Entry: X the object. Exit: as MariaObjectFromPlayer.
+ * Entry: X the object. Exit: X kept.
  */
-void MariaObjectMarkFromPlayer(void)
+void MariaObjectMarkFromPlayer(uint8_t object)
 {
-    pj_mark_on(0xC387);
-    pj_from_player(0);
+    JSR(0xC387, (void)MariaObjectMarkOn(object));
+    (void)MariaObjectFromPlayer(object);
 }
 
 void abi_MariaObjectMarkFromPlayer(void)
 {
-    MariaObjectMarkFromPlayer();
+    MariaObjectMarkFromPlayer(cpu.x);
 }
+
 
 /*
  * @routine 01E1:558 MariaObjectAddPlayerHitbox
@@ -192,35 +163,34 @@ void abi_MariaObjectMarkFromPlayer(void)
  * Y, each sign-extended to 16 bits. Nothing is known to reach it: the code map follows no path into $C558.
  * HOW: zTemp00 the high byte ($FF for a negative offset), the 16-bit adds.
  * WAITS: no.
- * Entry: X the object. Exit: A its Y's high byte, N, Z, C and V from the add. X and Y kept.
+ * Entry: X the object. Exit: X and Y kept.
  */
-void MariaObjectAddPlayerHitbox(void)
+void MariaObjectAddPlayerHitbox(uint8_t object)
 {
+    uint8_t value;
+    Sum s;
+
     WR8(ZP->temp00, 0);
-    p_lda(RD8(OBJ->hitbox_dx[OBJECT_PLAYER]));
-    if (p_n()) {
-        abi_nz(DEC8(ZP->temp00));
+    value = RD8(OBJ->hitbox_dx[OBJECT_PLAYER]);
+    if (value & 0x80) {
+        DEC8(ZP->temp00);
     }
-    abi_flag(P_C, false);
-    p_adc(RD8(OBJ->x_lo[cpu.x]));
-    WR8(OBJ->x_lo[cpu.x], cpu.a);
-    p_lda(RD8(ZP->temp00));
-    p_adc(RD8(OBJ->x_hi[cpu.x]));
-    WR8(OBJ->x_hi[cpu.x], cpu.a);
+    s = add_bytes(value, RD8(OBJ->x_lo[object]), false);
+    WR8(OBJ->x_lo[object], s.value);
+    value = RD8(ZP->temp00);
+    WR8(OBJ->x_hi[object], add_bytes(value, RD8(OBJ->x_hi[object]), s.carry).value);
     WR8(ZP->temp00, 0);
-    p_lda(RD8(OBJ->hitbox_dy[OBJECT_PLAYER]));
-    if (p_n()) {
-        abi_nz(DEC8(ZP->temp00));
+    value = RD8(OBJ->hitbox_dy[OBJECT_PLAYER]);
+    if (value & 0x80) {
+        DEC8(ZP->temp00);
     }
-    abi_flag(P_C, false);
-    p_adc(RD8(OBJ->y_lo[cpu.x]));
-    WR8(OBJ->y_lo[cpu.x], cpu.a);
-    p_lda(RD8(ZP->temp00));
-    p_adc(RD8(OBJ->y_hi[cpu.x]));
-    WR8(OBJ->y_hi[cpu.x], cpu.a);
+    s = add_bytes(value, RD8(OBJ->y_lo[object]), false);
+    WR8(OBJ->y_lo[object], s.value);
+    value = RD8(ZP->temp00);
+    WR8(OBJ->y_hi[object], add_bytes(value, RD8(OBJ->y_hi[object]), s.carry).value);
 }
 
 void abi_MariaObjectAddPlayerHitbox(void)
 {
-    MariaObjectAddPlayerHitbox();
+    MariaObjectAddPlayerHitbox(cpu.x);
 }

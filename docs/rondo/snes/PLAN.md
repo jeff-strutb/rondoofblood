@@ -496,6 +496,42 @@ and it does not fit VRAM. Not built.**
   against 0.38 for its bytes).
   **Video**: build/snes/shots/native-4c-50s.mp4 (50.0 s from power-on, 512 x 448, 60.0988 frames a second, sound at
   48 kHz from the core: snesbox `--wav`, `--raw` piped to ffmpeg).
+- **Stage 0's object kinds from the code, and the sprite budget from them (2026-11-29).** The objects come from no
+  spawn table (stage 0's StageSpawn A and B tables are empty) but from the object bank $70 (sector 0259: RunObjects
+  from slot $10, DispatchByKind's table at $AB3A, kinds $01-$30), the level stream's records at set-up, and what those
+  spawn. By kind (sets, frames the code can set; slots; who makes it):
+  - The stream at set-up: $20 the controller (slot $10, set 3 frame 0); $21 x10 ($2E-$37, set 6 9-10); $22
+    ($51-$52, set 6 1-5, 19-23); $23 ($4B-$4E, set 6 7-8, 11-12, 24-27); $24 ($3B, set 6 6); $25 ($53, set 6 13-18,
+    28); $26 ($4F, set 6 29); $27 Death ($19, set 4 0-38); $2C ($3A, set 3 frame 0).
+  - Death's: $28 ($18, set 8 0-17, 47-63, 106-110); $29 ($50, set 8 18-39, then set 3 78-101); $2A x7 ($20-$26,
+    started by $29: set 8 40-46, then set 3 56-77, FallAlongListUntilGround 025C:461 and FallThenTurnAtTimerEnd
+    025C:58E write set 3); $2D ($50, set 8 64-90, 93-105); $2E ($30, set 8 111); $2F (any free of $20-$3F, from
+    Death and $2D: set 3 78-101); $30 ($20-$3F, from $2D: set 8 64-75, 79-81, 91-92). The controller: more $21 in
+    $30-$3F; in the ending slot $53 copies Richter's set 0 and frame, then becomes $31 (set 6 frame 0).
+  - $9A debris x6 ($30-$3F, set 3 frame 21) from Richter on a floor column with attribute bit 3 (whether stage 0 has
+    one: not read); the HUD (kind 0, $54-$57: set 5 1-4, 21; set 3 frame 0 in $56).
+  - Richter's slots 0-15: Richter (set 0); the whip (kind 1, slot 3: set 1 2-7, 9-14, 16-21, 23-28, 30-31, charged
+    142-145); its spark (kind $16, slot 4: set 1 125-126); dust (kind 4, slots 1-2: set 3 37-42); his death pieces
+    (kind 1, slots 1-15: set 1 98-108); the continue screen (slots 0-7 set 5 13-20, slot 8 set 3 frame 4).
+  - None in stage 0: drops and pickups (every record's death number and drop 0), so no item in hand, no
+    sub-weapon and no item crash (the hearts stay $10, the crash costs $21: every stress run ends with item 0 and
+    hearts $10). The whip has no frames 32-39 (item kinds' animations); 125-126 are the spark's.
+  - Every set/frame on an object in the four stress runs is one of these (set 1 98-105 on slots 1-8: the death
+    pieces; set 3 56-98 on 32-38 and 80: $2A, $2F, $29; set 8 24-111 on 32-48 and 80: $29, $2A, $30, $2D, $2E).
+  - Not narrowed: the counts of $2F and $30 (lifetimes not read: any free slot of $20-$3F), slot $53's ending frames
+    (Richter's own), whether $29/$2A and $2D/$30/$2E overlap in time (the stress runs: $2A g 5,786-5,861, $2D
+    6,472-6,722, $30 6,623-6,775, $2E from 6,660).
+  **The budget** (`tools/snes/port/sprbudget.py`: each kind sized from its frames' cells; one shared resident copy
+  (the union of its frames) where several objects or few frames, a slot (its largest frame in rows of 8) for one
+  object with many frames): Richter 10 (resident), the whip 4, its spark 1, dust 3, death pieces 6, debris 1; Death
+  24 (slot); $28 8 (slot); $29/$2D 32 (one slot: $2D's frames to 28 cells; $29's set 3 at most 12 fit it); $2A 8;
+  $2E 6; $2F 27; $30 21. **Cells that follow input, by phase**: the carriage before Death 25; Death's fight with
+  $29/$2A **124**; with $2D/$30/$2E **143**; the ending 25; the continue screen 17. **Room for them**: T2 (the one
+  table every band sees) 64; the band tables beside sets 5 and 6 (in the fight: a frame needs at most 15 cells
+  above the line and 42 below; the lower band's three tables hold 126-148 cells of them over the fight) about 22
+  more as shared cells (a place in T3 and in each lower table), about 32 with T7 as a fourth lower table. **Short
+  in the fight by 38 and 57 cells (28 and 47 with T7)**; the kinds that make it: the $29/$2D slot (32), Death (24),
+  $2F (27), $30 (21). The other phases fit in T2. Stopped here for Jeff's decision.
 - **A per-frame band line** (the OBSEL switch chosen each frame from where the objects are): in 799 of the 1,466
   frames the input-driven objects reach lines the gallop is on, so no line separates them; their slots still need
   the common table.

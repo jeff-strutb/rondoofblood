@@ -165,8 +165,8 @@ MariaStandFrame_at5:
 ; high (MariaReadBelow); the reach from the offset less zTemp00 for the low, less the column's RichterColumnX for the
 ; high. Animation 0 unless she was walking. The pad's forced presses go off first.
 ; WAITS: no.
-; Entry: X the column (MariaLedgeCheck leaves it; MariaColumnOffset and RichterColumnX are read by it). Exit: nothing
-; its callers read (each reaches it by a tail JMP that ends her state's frame).
+; Entry: X the column (MariaLedgeCheck leaves it; MariaColumnOffset and RichterColumnX are read by it). Exit:
+; nothing its callers read (each reaches it by a tail JMP that ends her state's frame).
 MariaClimbStart:
     jsr MariaPadForcesOff
     stz z:zFieldC4

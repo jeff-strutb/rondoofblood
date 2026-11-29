@@ -22,7 +22,8 @@ MariaVecDeathObjects:
 ; run of her objects.
 ; HOW: MariaDeathFrame, PlayerAndCameraFrame (through the kernel's vector at $40D8), MariaRunObjects.
 ; WAITS: no.
-; Entry: X and Y the caller's. Exit: as MariaRunObjects.
+; Entry: nothing. Exit: nothing its callers read (the stage programs, through PlayerProgramDeathObjects, write A, X, Y
+; and the flags first).
 MariaDeathObjects:
     jsr MariaDeathFrame
     jsr VecPlayerAndCameraFrame

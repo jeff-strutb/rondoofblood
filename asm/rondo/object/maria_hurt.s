@@ -3,7 +3,7 @@
 ; WHAT IT DOES: State 9, the hit's reaction: the step's handler from MariaHurtSteps.
 ; HOW: MariaStepIndex, then the JMP (table,X).
 ; WAITS: no.
-; Entry: X and Y the caller's. Exit: as the step's handler, after A and X the step doubled and C its bit 7.
+; Entry: nothing. Exit: nothing its caller reads.
 MariaStateHurt:
     jsr MariaStepIndex
     jmp (MariaHurtSteps,x)
@@ -15,8 +15,7 @@ MariaStateHurt:
 ; that is the way she faces.
 ; HOW: The kind in bits 0 to 2 of OBJ_HIT_TAKEN; the hitter's X high byte's sign, or its X low against hers.
 ; WAITS: no.
-; Entry: nothing. Exit: A OBJ_KNOCK_FORWARD, N and Z from it; X the hitter's slot when it was read; C from the last
-; compare made. Y and V kept.
+; Entry: nothing. Exit: nothing its callers read (each loads A or calls next).
 MariaHurtSide:
     lda a:OBJ_FACING_LEFT
     sta a:OBJ_WORK_L
@@ -63,7 +62,7 @@ MariaHurtSide_at1:
 ; the JMPs to MariaHurtKindThree and MariaHurtKindFour; MariaStopMoving; OBJ_STATE_BEFORE_HIT doubled, the JMP
 ; (table,X).
 ; WAITS: no.
-; Entry: Y the caller's. Exit: as the handler it ended in.
+; Entry: nothing. Exit: nothing its caller reads.
 MariaHurtStart:
     jsr MariaReadColumns
     jsr MariaFloorCheck
@@ -103,7 +102,7 @@ MariaHurtStart_at3:
 ; WHAT IT DOES: A hit in item 4's state ($10): item 4 ended (MariaClearSlot5AsKind9), then knocked up.
 ; HOW: MariaClearSlot5AsKind9, then a branch to MariaHurtKnockUp.
 ; WAITS: no.
-; Entry: X and Y the caller's. Exit: as MariaHurtKnockUp.
+; Entry: nothing. Exit: nothing its caller reads.
 MariaHurtFromItem4:
     jsr MariaClearSlot5AsKind9
     bra MariaHurtKnockUp
@@ -113,7 +112,7 @@ MariaHurtFromItem4:
 ; WHAT IT DOES: A hit in her pad sequence's move (state $11): its object in slot 15 emptied, then knocked up.
 ; HOW: ClearObject, then a branch to MariaHurtKnockUp.
 ; WAITS: no.
-; Entry: Y the caller's. Exit: as MariaHurtKnockUp.
+; Entry: nothing. Exit: nothing its caller reads.
 MariaHurtFromSequence:
     ldx #$0F
     jsr VecClearObject
@@ -124,7 +123,7 @@ MariaHurtFromSequence:
 ; WHAT IT DOES: A hit while standing or walking: knocked up at step 1 or unless the hit's low bits are 1; then down.
 ; HOW: OBJ_STEP_BEFORE_HIT and bits 0 and 1 of OBJ_HIT_TAKEN; on into MariaHurtKnockUp or the JMP to MariaHurtDown.
 ; WAITS: no.
-; Entry: X and Y the caller's. Exit: as MariaHurtKnockUp or MariaHurtDown.
+; Entry: nothing. Exit: nothing its caller reads.
 MariaHurtFromStand:
     lda a:OBJ_FALL_LO
     cmp #$01
@@ -140,7 +139,7 @@ MariaHurtFromStand:
 ; effects.
 ; HOW: MariaSetAnimation, the stores, the JMP to MariaHitSoundAndEffects.
 ; WAITS: no.
-; Entry: X and Y the caller's. Exit: as MariaHitSoundAndEffects.
+; Entry: nothing. Exit: nothing its callers read (each loads A next, or ends her state's frame).
 MariaHurtKnockUp:
     lda #$02
     sta a:OBJ_SUBSTATE
@@ -159,7 +158,7 @@ MariaHurtKnockUp:
 ; WHAT IT DOES: Puts her down: step 6 with animation $1A, then the hit's sound and effects.
 ; HOW: MariaSetAnimation, the JMP to MariaHitSoundAndEffects.
 ; WAITS: no.
-; Entry: X and Y the caller's. Exit: as MariaHitSoundAndEffects.
+; Entry: nothing. Exit: nothing its caller reads.
 MariaHurtDown:
     lda #$06
     sta a:OBJ_SUBSTATE
@@ -173,7 +172,7 @@ MariaHurtDown:
 ; are 1 else step 1, frame $16 for 8 frames; then the hit's sound and effects.
 ; HOW: OBJ_STEP_BEFORE_HIT and bits 0 and 1 of OBJ_HIT_TAKEN; the JMPs to MariaHurtKnockUp and MariaHitSoundAndEffects.
 ; WAITS: no.
-; Entry: X and Y the caller's. Exit: as MariaHurtKnockUp or MariaHitSoundAndEffects.
+; Entry: nothing. Exit: nothing its caller reads.
 MariaHurtFromCrouch:
     lda a:OBJ_FALL_LO
     bne MariaHurtKnockUp
@@ -198,7 +197,7 @@ MariaHurtFromCrouch_at0:
 ; WHAT IT DOES: A hit in the air, on the ledge ahead or in the hit's own state: knocked up, at Y speed $FE00.
 ; HOW: MariaHurtKnockUp, then the speed.
 ; WAITS: no.
-; Entry: X and Y the caller's. Exit: A $FE, N and Z from it; the rest as MariaHurtKnockUp left it.
+; Entry: nothing. Exit: nothing its caller reads.
 MariaHurtInAir:
     jsr MariaHurtKnockUp
     lda #$00
@@ -212,7 +211,7 @@ MariaHurtInAir:
 ; WHAT IT DOES: A hit of kind 5 on the ledge behind her: knocked up, at Y speed $FB00.
 ; HOW: MariaHurtKnockUp, then the speed.
 ; WAITS: no.
-; Entry: X and Y the caller's. Exit: A $FB, N and Z from it; the rest as MariaHurtKnockUp left it.
+; Entry: nothing. Exit: nothing its caller reads.
 MariaHurtClimbKindFive:
     jsr MariaHurtKnockUp
     lda #$00
@@ -227,7 +226,7 @@ MariaHurtClimbKindFive:
 ; $20 frames, step 3, then the hit's sound and effects.
 ; HOW: The kind; the stores; a branch into MariaHitSoundAndEffects.
 ; WAITS: no.
-; Entry: X and Y the caller's. Exit: as MariaHurtClimbKindFive or MariaHitSoundAndEffects.
+; Entry: nothing. Exit: nothing its caller reads.
 MariaHurtWhileClimbing:
     lda a:OBJ_HIT_TAKEN
     and #$07
@@ -246,7 +245,8 @@ MariaHurtWhileClimbing:
 ; WHAT IT DOES: Sound $66 for a hit with neither bit 5 nor bit 6 of OBJ_HIT_TAKEN, then the hit's effects.
 ; HOW: TST, SoundCommand, and on into MariaHitEffects.
 ; WAITS: no.
-; Entry: X and Y the caller's. Exit: as MariaHitEffects.
+; Entry: nothing (the X and Y SoundCommand pushes and pulls back are not game state). Exit: nothing its callers
+; read.
 MariaHitSoundAndEffects:
     tst #$60,a:OBJ_HIT_TAKEN
     bne MariaHitEffects
@@ -260,8 +260,7 @@ MariaHitSoundAndEffects:
 ; up), script 1; bit 6 the slowing (sound $24, PlayerSlowTimer $01FF), script $1C. The hit is cleared.
 ; HOW: TST of OBJ_HIT_TAKEN; ClearObject, SoundCommand; the tail JMP to MariaStartHitScript.
 ; WAITS: no.
-; Entry: X and Y the caller's. Exit: none of them, A kept, Z set from the last TST, N and V its bits 7 and 6; else as
-; MariaStartHitScript.
+; Entry: nothing. Exit: nothing its callers read.
 MariaHitEffects:
     tst #$10,a:OBJ_HIT_TAKEN
     bne MariaHitEffects_at0
@@ -309,7 +308,7 @@ MariaHitEffects_at2:
 ; HOW: MariaStopMoving, MariaHurtThrowKinds by the state she was hit in, MariaClearSlot5AsKind9, MariaLiftThree;
 ; MariaSetAnimation, SoundCommand, the JMP to MariaHitEffects.
 ; WAITS: no.
-; Entry: X and Y the caller's. Exit: as MariaHitEffects.
+; Entry: nothing. Exit: nothing its caller reads.
 MariaHurtKindThree:
     jsr MariaStopMoving
     ldx a:OBJ_WORK_G
@@ -357,7 +356,7 @@ MariaHurtKindThree_at2:
 ; the hit's effects.
 ; HOW: As MariaHurtKindThree.
 ; WAITS: no.
-; Entry: X and Y the caller's. Exit: as MariaHitEffects.
+; Entry: nothing. Exit: nothing its caller reads.
 MariaHurtKindFour:
     lda #$01
     sta a:OBJ_WORK_L
@@ -397,8 +396,7 @@ MariaHurtKindFour_at0:
 ; MariaSetAnimation, MariaThrownLandSpeedsX; MariaCheckBit3Under, MariaGravityLight and the tail JMP to
 ; MariaAnimationTick.
 ; WAITS: no.
-; Entry: X and Y the caller's. Exit: landed, A the speed's high byte, N and Z from it, Y the side doubled; else as
-; MariaAnimationTick.
+; Entry: nothing. Exit: nothing its caller reads.
 MariaHurtThrown:
     jsr MariaReadColumns
     lda a:OBJ_Y_HI
@@ -450,7 +448,7 @@ MariaHurtThrown_at3:
 ; HOW: TST of zWaveCounter, MariaReplaceSlotsOneTwoKind5; MariaReadColumns and MariaFloorCheck (INC of her Y between);
 ; MariaAnimationWait, which ends the step while it runs, then the JMP to the crouch's end ($B63B); DEC of the step.
 ; WAITS: no.
-; Entry: nothing. Exit: as the routine it ended in; back, N and Z from the step.
+; Entry: nothing. Exit: nothing its caller reads.
 MariaHurtThrownLanded:
     tst #$07,z:zWaveCounter
     bne MariaHurtThrownLanded_to1
@@ -479,7 +477,7 @@ MariaHurtThrownLanded_at1:
 ; PlayerHeld; MariaJumpLand, MariaReplaceSlotsOneTwoKind5, SoundCommand; MariaOnMarkedFloor, MariaFeetOnMarkedFloor and
 ; their hurt landings; MariaCheckBit3Under; the tail JMP to MariaGravityLight.
 ; WAITS: no.
-; Entry: X and Y the caller's. Exit: as the routine it ended in.
+; Entry: nothing. Exit: nothing its caller reads.
 MariaHurtKnocked:
     jsr MariaAnimationTick
     bsr MariaKnockSpeedX
@@ -522,7 +520,7 @@ MariaHurtKnocked_to2:
 ; MariaLandOnMarked.
 ; HOW: PlayerHeld; the JMP to MariaLandOnMarked.
 ; WAITS: held, never ends.
-; Entry: X and Y the caller's. Exit: as MariaLandOnMarked.
+; Entry: nothing. Exit: nothing its caller reads.
 MariaHurtLandOnMarked:
     lda a:PlayerHeld
     bne MariaHurtHeldLanding
@@ -536,7 +534,7 @@ MariaHurtLandOnMarked:
 ; fall speed and as MariaLandOnMarkedFeet.
 ; HOW: PlayerHeld; the JMP to MariaLandOnMarkedFeet.
 ; WAITS: held, never ends.
-; Entry: X and Y the caller's. Exit: as MariaLandOnMarkedFeet.
+; Entry: nothing. Exit: nothing its caller reads.
 MariaHurtLandOnMarkedFeet:
     lda a:PlayerHeld
     bne MariaHurtHeldLandingFeet
@@ -551,7 +549,8 @@ MariaHurtLandOnMarkedFeet:
 ; HOW: LDA #2, STA OBJ_VY_HI, JSR $B5F7: each round makes the same store and pushes another return address ($B5FF);
 ; the stack wraps in its page. The BRA after it is never reached.
 ; WAITS: never ends.
-; Entry: anything. Exit: none.
+; Entry: nothing. Exit: none: the JSR to itself never returns (an original-game loop; each pass pushes another
+; return).
 MariaHurtHeldLanding:
     lda #$02
     sta a:OBJ_VY_HI
@@ -564,7 +563,7 @@ MariaHurtHeldLanding:
 ; MariaHurtHeldLanding, which never returns.
 ; HOW: LDA #2, STA OBJ_VY_HI, JSR $B5F7.
 ; WAITS: never ends.
-; Entry: anything. Exit: none.
+; Entry: nothing. Exit: none: its JSR to MariaHurtHeldLanding never returns.
 MariaHurtHeldLandingFeet:
     lda #$02
     sta a:OBJ_VY_HI
@@ -576,7 +575,7 @@ MariaHurtHeldLandingFeet:
 ; WHAT IT DOES: Gives her the knock's X speed for the side the hit throws her to ($FF00 left, $0100 right).
 ; HOW: MariaKnockSpeeds by OBJ_KNOCK_RIGHT doubled.
 ; WAITS: no.
-; Entry: nothing. Exit: A the high byte, N and Z from it; Y the side doubled; C bit 7 of the side. X and V kept.
+; Entry: nothing. Exit: nothing its callers read (each loads A next).
 MariaKnockSpeedX:
     lda a:OBJ_WORK_L
     asl a
@@ -592,7 +591,7 @@ MariaKnockSpeedX:
 ; WHAT IT DOES: The slide's first step: the knock speed, then as MariaHurtSlide.
 ; HOW: A BSR to MariaKnockSpeedX, on into MariaHurtSlide.
 ; WAITS: no.
-; Entry: nothing. Exit: as MariaHurtSlide.
+; Entry: nothing. Exit: nothing its caller reads.
 MariaHurtSlideStart:
     bsr MariaKnockSpeedX
 
@@ -603,7 +602,7 @@ MariaHurtSlideStart:
 ; HOW: MariaFloorCheck (MariaReadColumns before the second), MariaToFall by its JMP, MariaLandOnFloor; DEC of
 ; OBJ_HIT_FRAMES.
 ; WAITS: no.
-; Entry: nothing. Exit: as MariaToFall; frames left, N and Z from them; ended, A 0, Z set.
+; Entry: nothing. Exit: nothing its callers read.
 MariaHurtSlide:
     jsr MariaFloorCheck
     bcs MariaHurtSlide_to1
@@ -636,8 +635,7 @@ MariaHurtSlide_crouch:
 ; step 1 or 5 back in her ledge's hold.
 ; HOW: DEC of OBJ_HIT_FRAMES; OBJ_STATE_BEFORE_HIT and OBJ_STEP_BEFORE_HIT; the JMP to MariaClimbHold.
 ; WAITS: no.
-; Entry: nothing. Exit: waiting, N and Z from the frames left; else A the step, N, Z and C from comparing it with 1
-; or 5, or as MariaClimbHold.
+; Entry: nothing. Exit: nothing its caller reads.
 MariaHurtResume:
     dec a:OBJ_FALL_HI
     bne MariaHurtResume_at0
@@ -659,7 +657,7 @@ MariaHurtResume_at1:
 ; WHAT IT DOES: Runs the animation's time but keeps the frame she shows; stands her when it ends.
 ; HOW: Her frame on the stack around MariaAnimationTick; OBJ_HURT_TIMER $FF ends it; the tail JMP to MariaStand.
 ; WAITS: no.
-; Entry: nothing. Exit: running, A the timer, N, Z and C from comparing it with $FF; else as MariaStand.
+; Entry: nothing. Exit: nothing its caller reads.
 MariaHurtHoldFrame:
     lda a:OBJ_FRAME
     pha
@@ -680,7 +678,7 @@ MariaHurtHoldFrame_to1:
 ; HOW: MariaFloorCheck (MariaReadColumns before the second), MariaToFall by its JMP, MariaLandOnFloor, PlayerHeld, a
 ; branch to MariaHurtHoldFrame, MariaAnimationRunning, the JMP to MariaStand.
 ; WAITS: no.
-; Entry: nothing. Exit: as the routine it ended in.
+; Entry: nothing. Exit: nothing its caller reads.
 MariaHurtDownStep:
     jsr MariaFloorCheck
     bcs MariaHurtDownStep_at0

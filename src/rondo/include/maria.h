@@ -1016,35 +1016,35 @@ void MariaStateSlide(void);
 void MariaStateSlideAir(void);
 
 /* object/maria_hurt.c */
-Regs MariaHurtSide(void);
-MExit MariaHitEffects(uint8_t x, uint8_t y);
-MExit MariaHitSoundAndEffects(uint8_t x, uint8_t y);
-MExit MariaHurtKnockUp(uint8_t x, uint8_t y);
-MExit MariaHurtDown(uint8_t x, uint8_t y);
-MExit MariaHurtFromStand(uint8_t x, uint8_t y);
-MExit MariaHurtFromCrouch(uint8_t x, uint8_t y);
-MExit MariaHurtInAir(uint8_t x, uint8_t y);
-MExit MariaHurtClimbKindFive(uint8_t x, uint8_t y);
-MExit MariaHurtWhileClimbing(uint8_t x, uint8_t y);
-MExit MariaHurtFromItem4(uint8_t x, uint8_t y);
-MExit MariaHurtFromSequence(uint8_t y);
-MExit MariaHurtKindThree(uint8_t x, uint8_t y);
-MExit MariaHurtKindFour(uint8_t x, uint8_t y);
-MExit MariaHurtStart(uint8_t x, uint8_t y);
-Regs MariaKnockSpeedX(void);
-MExit MariaHurtSlide(void);
-MExit MariaHurtSlideStart(void);
-MExit MariaHurtResume(void);
-MExit MariaHurtHoldFrame(void);
-MExit MariaHurtDownStep(void);
+void MariaHurtSide(void);
+void MariaHitEffects(void);
+void MariaHitSoundAndEffects(void);
+void MariaHurtKnockUp(void);
+void MariaHurtDown(void);
+void MariaHurtFromStand(void);
+void MariaHurtFromCrouch(void);
+void MariaHurtInAir(void);
+void MariaHurtClimbKindFive(void);
+void MariaHurtWhileClimbing(void);
+void MariaHurtFromItem4(void);
+void MariaHurtFromSequence(void);
+void MariaHurtKindThree(void);
+void MariaHurtKindFour(void);
+void MariaHurtStart(void);
+void MariaKnockSpeedX(void);
+void MariaHurtSlide(void);
+void MariaHurtSlideStart(void);
+void MariaHurtResume(void);
+void MariaHurtHoldFrame(void);
+void MariaHurtDownStep(void);
 void MariaHurtHeldLanding(void);
 void MariaHurtHeldLandingFeet(void);
-MExit MariaHurtLandOnMarked(uint8_t x, uint8_t y);
-MExit MariaHurtLandOnMarkedFeet(uint8_t x, uint8_t y);
-MExit MariaHurtKnocked(uint8_t x, uint8_t y);
-MExit MariaHurtThrown(uint8_t x, uint8_t y);
-MExit MariaHurtThrownLanded(void);
-MExit MariaStateHurt(uint8_t x, uint8_t y);
+void MariaHurtLandOnMarked(void);
+void MariaHurtLandOnMarkedFeet(void);
+void MariaHurtKnocked(void);
+void MariaHurtThrown(void);
+void MariaHurtThrownLanded(void);
+void MariaStateHurt(void);
 
 /* object/maria_item4.c */
 void MariaCopyVramWord(void);
@@ -1072,9 +1072,9 @@ MExit MariaFrame(uint8_t x, uint8_t y);
 MExit MariaVecFrame(uint8_t x, uint8_t y);
 
 /* object/maria_death.c */
-MExit MariaDeathLeap(uint8_t x, uint8_t y);
-MExit MariaDeathFrame(uint8_t x, uint8_t y);
-MExit MariaVecDeathLeap(uint8_t x, uint8_t y);
+void MariaDeathLeap(void);
+void MariaDeathFrame(void);
+void MariaVecDeathLeap(void);
 void MariaVecClearObjectsBut(void);
 
 void abi_MariaObjectApplyVelocity(void);                           /* object/richter_objects.c */

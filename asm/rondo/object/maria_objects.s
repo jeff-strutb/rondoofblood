@@ -34,7 +34,8 @@ MariaObjectStopY:
 ; WHAT IT DOES: Clears bit 4 of an object's sprite attribute (the bit MariaObjectMarkOn sets).
 ; HOW: The AND, then a branch to MariaObjectMarkOn's store.
 ; WAITS: no.
-; Entry: X the object. Exit: A the new attribute, N and Z from it. X, Y, C and V kept.
+; Entry: X the object. Exit: X and Y kept; A the new attribute, which its one caller (MariaKind15Swoop) does not read:
+; its next step is MariaObjectAnimationTick, by X.
 MariaObjectMarkOff:
     lda a:OBJ_SPRITE_ATTR,x
     and #$EF
@@ -46,8 +47,8 @@ MariaObjectMarkOff:
 ; time back to normal and the pad's forced presses off.
 ; HOW: OBJ_KIND, and OBJ_STATE for kind $0C; ClearObject.
 ; WAITS: no.
-; Entry: nothing. Exit: A the last byte read (slot 15's kind, or its state), X $10, Z and C set, N clear. Y and V
-; kept.
+; Entry: nothing. Exit: X $10, Y kept. Its callers (the stage programs, through PlayerProgramClearObjects) read
+; nothing it leaves: each goes on to a level start or object set-up that loads its own registers, or loads A.
 MariaClearObjectsBut:
     ldx #$01
 MariaClearObjectsBut_at2:
@@ -76,7 +77,7 @@ MariaClearObjectsBut_at0:
 ; MariaSlotPlaces, the pair picked by MariaSlotPlaceByState and the slot.
 ; HOW: (slot - 1) * 2 plus the state's entry; the offsets to zTemp04 and zTemp06; the tail JMP to MariaObjectAtPlayer.
 ; WAITS: no.
-; Entry: X the object. Exit: Y the pair's index; as MariaObjectAtPlayer. X kept.
+; Entry: X the object. Exit: X kept. Its one caller (MariaObjectKind4) loads A next and reads nothing else.
 MariaObjectPlaceByState:
     txa
     dec a
@@ -97,8 +98,9 @@ MariaObjectPlaceByState:
 ; else slot 2 when it is empty.
 ; HOW: OBJ_KIND; ClearObject, kind 3. X is kept on the stack.
 ; WAITS: no.
-; Entry: X kept. Exit: A the last kind read or 3, N and Z from X; C from comparing slot 1's kind with 3 when it was
-; out, else kept. Y and V kept.
+; Entry: X kept. Exit: X as it came (pulled back). Its callers (MariaItem7Part, MariaKind18) go on to a store and
+; the tail JMP to ClearObject, which take X, and read nothing else. (claim_kind3_slot also gives the full register
+; exit for Richter's copy in object/richter_objects.c, whose C still takes it.)
 MariaClaimKind3Slot:
     phx
     ldx #$01
@@ -124,8 +126,8 @@ MariaClaimKind3Slot_at2:
 ; WHAT IT DOES: Starts an object's animation, sprite set 1, and moves it to its next state.
 ; HOW: MariaObjectSetAnimation, the store, the tail JMP to MariaObjectNextState.
 ; WAITS: no.
-; Entry: A the animation, X the object. Exit: A 1, N and Z from the new state; Y and C as MariaObjectSetAnimation left
-; them. X and V kept.
+; Entry: A the animation, X the object. Exit: X kept. Its callers read only X after it: those that JSR load A or
+; read X next (MariaKind24's TXA); those that tail-JMP end a handler, after which MariaRunObjects reads X.
 MariaObjectStartAnimation:
     jsr MariaObjectSetAnimation
     lda #$01
@@ -140,8 +142,8 @@ MariaObjectStartAnimation:
 ; either way.
 ; HOW: The hitter's slot in Y; its columns read by Y.
 ; WAITS: no.
-; Entry: X the object. Exit: Y the hitter's slot. Taken, A the hitter's health, N and Z from the new OBJ_WORK_D, C
-; set. Not, C clear, with A and N, Z from the last read or compare (A kept when the slot was below 16). X and V kept.
+; Entry: X the object. Exit: C (the result) set when taken, clear when not; X kept. Its callers (MariaKind2Walk,
+; MariaKind2Walk2, MariaKind2State5) branch on C and read nothing else: the next steps take X only.
 MariaObjectHitByChecked:
     ldy a:OBJ_WORK_O,x
     cpy #$10
@@ -167,8 +169,7 @@ MariaObjectHitByChecked_at0:
 ; WHAT IT DOES: Puts an object's Y ten rows above hers, and three more unless her frame is $42.
 ; HOW: 16-bit adds of $FFF6 and $FFFD.
 ; WAITS: no.
-; Entry: X the object. Exit: frame $42, A $42, Z and C set. Else A the object's Y high byte, N and Z from it, C and
-; V from the add. X and Y kept.
+; Entry: X the object. Exit: X and Y kept. Its callers (MariaItem4ExtraFollow, MariaItem4ExtraHeld) load A next.
 MariaObjectAbovePlayer:
     lda a:OBJ_Y_LO
     clc
@@ -197,7 +198,8 @@ MariaObjectAbovePlayer_at0:
 ; zWaveCounter only (frame 0 on even ones).
 ; HOW: A subtract and an add; bit 0 of zWaveCounter.
 ; WAITS: no.
-; Entry: X the object. Exit: A bit 0 of zWaveCounter, N and Z from it; C and V from the add. X and Y kept.
+; Entry: X the object. Exit: X and Y kept. Its callers read only X after it: MariaSequenceObjectTurn loads A next,
+; and MariaSequenceObjectRise reaches it by a tail branch that ends the handler.
 MariaObjectFrameFromPlayer:
     lda a:OBJ_FRAME
     sec
@@ -219,7 +221,7 @@ MariaObjectFrameFromPlayer_at0:
 ; (high).
 ; HOW: The speed to zTemp00-01, then SetVelocityFromAngle (through the kernel's vector at $4048).
 ; WAITS: no.
-; Entry: X the object. Exit: as SetVelocityFromAngle.
+; Entry: X the object. Exit: X kept. Its one caller (MariaItem3Rush) goes on to MariaObjectMove, which takes X only.
 MariaObjectVelocityFromWork:
     lda a:OBJ_WORK_E,x
     sta z:zTemp00
@@ -234,7 +236,9 @@ MariaObjectVelocityFromWork:
 ; WHAT IT DOES: Starts a script in script slot 3 as kind 5, unless slot 3 is in use.
 ; HOW: StartSoleScriptSlot (through the kernel's vector at $4042) with X 3; X kept on the stack.
 ; WAITS: no.
-; Entry: A the script, X kept. Exit: A, Y and C as StartSoleScriptSlot left them, N and Z from X. V kept.
+; Entry: A the script, X kept. Exit: X as it came (pulled back), Y the script (StartSoleScriptSlot leaves it there).
+; Its callers load A next, and the two that call SoundCommand next (MariaKind15Fly, MariaKind15Swoop) give it that Y,
+; which they know as the script they passed.
 MariaStartScriptSlot3:
     phx
     ldx #$03
@@ -249,7 +253,8 @@ MariaStartScriptSlot3:
 ; HOW: OBJ_X_HI 0 is on the screen, $FF the screen to the left (off when X is below $D0), any other past the right
 ; (off from $30 on).
 ; WAITS: no.
-; Entry: X the object. Exit: A 0 or 1, N and Z from it; C from the compare when one was made. X, Y and V kept.
+; Entry: X the object. Exit: A 1 (true) or 0, Z from it; X and Y kept. Its callers (MariaCrash1Come, MariaCrash1Cross,
+; MariaCrash1Leave) branch on Z and read nothing else.
 MariaObjectFarOffScreen:
     lda a:OBJ_X_HI,x
     beq MariaObjectFarOffScreen_at0
@@ -275,7 +280,8 @@ MariaObjectFarOffScreen_at2:
 ; WHAT IT DOES: Gives an object frame $24, clears zFieldD2, and moves the object to its next state.
 ; HOW: The stores, the tail JMP to MariaObjectNextState.
 ; WAITS: no.
-; Entry: X the object. Exit: A $24, N and Z from the new state. X, Y, C and V kept.
+; Entry: X the object. Exit: X and Y kept. Its one caller (MariaCrash1Come) reaches it by a tail branch that ends the
+; handler, after which MariaRunObjects reads X only.
 MariaObjectFrame24Next:
     lda #$24
     sta a:OBJ_FRAME,x
@@ -287,7 +293,8 @@ MariaObjectFrame24Next:
 ; WHAT IT DOES: Gives an object the frame MariaFrameByPlayerFrame pairs with hers (from frame $53).
 ; HOW: Her frame less $53 indexes the table.
 ; WAITS: no.
-; Entry: X the object. Exit: A the frame, N and Z from it; Y the index; C and V from the subtract. X kept.
+; Entry: X the object. Exit: X kept. Its callers (MariaCrash1Cross, MariaCrash1Go) go on to
+; MariaObjectMove or load A, and read nothing else.
 MariaObjectFrameByPlayerFrame:
     lda a:OBJ_FRAME
     sec
@@ -302,7 +309,7 @@ MariaObjectFrameByPlayerFrame:
 ; WHAT IT DOES: Gives an object frame $25.
 ; HOW: One store.
 ; WAITS: no.
-; Entry: X the object. Exit: A $25, N and Z from it. X, Y, C and V kept.
+; Entry: X the object. Exit: X and Y kept. Its one caller (MariaCrash1Go) loads A next.
 MariaObjectFrame25:
     lda #$25
     sta a:OBJ_FRAME,x

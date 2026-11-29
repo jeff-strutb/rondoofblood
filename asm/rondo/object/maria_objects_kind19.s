@@ -267,8 +267,8 @@ MariaKind19End_at0:
 ; HOW: The place less its own X and Y into zTemp00-03; AngleFromDelta, TurnAngleToward with step 8, SetVelocityFromAngle
 ; by the tail JMP (the kernel's vectors at $404E, $406C and $4048).
 ; WAITS: no.
-; Entry: X the object. Exit: X kept; its one caller (MariaKind19Aim) goes on to MariaObjectApplyVelocity, which takes
-; X only.
+; Entry: X the object. Exit: X kept; its one caller (MariaKind19Aim) goes on to MariaObjectApplyVelocity, which
+; takes X only.
 MariaObjectAimAtPlace:
     txa
     sec

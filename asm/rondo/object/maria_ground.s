@@ -290,8 +290,8 @@ MariaBit3Burst_at0:
 ; HOW: zTemp00 the value, zBurstCount the count; FindFreeSlotFrom30, StartObjectAtPlace (both through the kernel's
 ; vectors). Y is kept on the stack.
 ; WAITS: no.
-; Entry: A the value for OBJ_WORK_D, X the object they start from (Y is pushed and pulled back: not game state). Exit:
-; nothing its one caller (MariaBit3Burst) reads: it pulls A next.
+; Entry: A the value for OBJ_WORK_D, X the object they start from (Y is pushed and pulled back: not game state).
+; Exit: nothing its one caller (MariaBit3Burst) reads: it pulls A next.
 MariaStart9AObjects:
     sta z:zTemp00
     phy
@@ -322,8 +322,8 @@ MariaStart9AObjects_at0:
 ; HOW: The facing on the stack; MariaFaceByPad with zPadHeld, MariaJumpPressed, the edge, MariaSlideAhead by the
 ; facing and a BSR to MariaReadAhead.
 ; WAITS: no.
-; Entry: nothing. Exit: C (the result) set when she may slide (her facing set by the pad); clear, her facing put back.
-; Its callers branch on C and read nothing else.
+; Entry: nothing. Exit: C (the result) set when she may slide (her facing set by the pad); clear, her facing put
+; back. Its callers branch on C and read nothing else.
 MariaSlideCheck:
     lda a:OBJ_FACING_LEFT
     pha

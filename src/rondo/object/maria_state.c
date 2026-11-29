@@ -88,7 +88,8 @@ MExit MariaStateDispatch(uint8_t x, uint8_t y)
         handler = mx_none();
         break;
     case STATE_HURT_AT:
-        handler = MariaStateHurt(doubled, y);
+        MariaStateHurt();
+        handler = mx_none();
         break;
     case STATE_LANDED_AT:
         MariaStateLanded();

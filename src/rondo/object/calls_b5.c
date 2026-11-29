@@ -462,7 +462,14 @@ void abi_SoundA0AndSink09EB(void)
  */
 void ListThenState5When0B4C(uint8_t slot, uint8_t y)
 {
-    step_list_y(slot, 0xBAFD, false, &y, 0xBAEC);
+    FrameStep step;
+
+    WR8(ZP->temp11, 0xBA);
+    WR8(ZP->temp10, 0xFD);
+    jsr_push(0xBAEC);
+    step = StepObjectFrames(slot, &y);
+    jsr_pop();
+    abi_flag(P_C, step == FRAME_CHANGED);        /* the step's C goes into the fall's terrain probe */
     cpu.x = slot;
     cpu.y = y;
     call_routine(0xBAEF, 0xB77C);                /* the resident test answers in C */

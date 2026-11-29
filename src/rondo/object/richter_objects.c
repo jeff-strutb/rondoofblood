@@ -2445,11 +2445,11 @@ uint8_t RichterObjectByKind(uint8_t slot)
     case 0xC858: return RichterKind5Frame();
     case 0xC991: return RichterKind6Frame();
     case 0xCB01: return RichterKind7Frame();
-    case 0xD0BA: RichterKind8Frame(); break;
+    case 0xD0BA: return RichterKind8Frame();
     case 0xC83B: return RichterKind9Frame();
     case 0xCE13: return RichterKind10Frame();
-    case 0xCF0C: RichterKind11Frame(); break;
-    case 0xD05F: RichterKind12Frame(); break;
+    case 0xCF0C: return RichterKind11Frame();
+    case 0xD05F: return RichterKind12Frame();
     case 0xD2DE: RichterKind13Frame(); break;
     case 0xD41A: RichterKind14Frame(); break;
     case 0xD4DA: RichterKind15Frame(); break;
@@ -2800,14 +2800,6 @@ static void velocity_y_from_table(void)
 static void negate_if_facing_left(void)
 {
     abi_ended(negate_velocity_exit_shim(NegateVelocityXIfFacingLeft(cpu.x)));
-}
-
-static void flags_against_four(void)
-{
-    EndedX r = richter_flags_against_four_exit_shim(RichterFlagsAgainstFour());
-
-    abi_ended(r.end);
-    cpu.x = r.x;
 }
 
 static void state_doubled(void)
@@ -4607,31 +4599,34 @@ AxisMove RichterObjectScrollAndMove(uint8_t slot)
     return RichterObjectApplyVelocity(slot);
 }
 
+AngleExit RichterAngleToObject(uint8_t slot, uint8_t target);
+void RichterKind11Move(uint8_t slot);
+void RichterKind8Fly(uint8_t slot);
+
 /*
  * @routine 01BE:6E7 RichterAngleToObject
  * @run 6E:CEE7
  * WHAT IT DOES: The angle from object X to object Y: the deltas of their positions into zTemp00-03.
  * HOW: Two 16-bit subtracts; a tail jump to AngleFromDelta (through its kernel vector).
  * WAITS: no.
- * Entry: X and Y the objects. Exit: as AngleFromDelta.
+ * Entry: the two objects (X, Y). Exit: X kept; A, N, Z, C, V and Y as AngleFromDelta leaves them.
  */
-void RichterAngleToObject(void)
+AngleExit RichterAngleToObject(uint8_t slot, uint8_t target)
 {
-    op_lda(RD8(OBJ->x_lo[cpu.y]));
-    op_sec();
-    op_sbc(RD8(OBJ->x_lo[cpu.x]));
-    WR8(ZP->temp00, cpu.a);
-    op_lda(RD8(OBJ->x_hi[cpu.y]));
-    op_sbc(RD8(OBJ->x_hi[cpu.x]));
-    WR8(ZP->temp01, cpu.a);
-    op_lda(RD8(OBJ->y_lo[cpu.y]));
-    op_sec();
-    op_sbc(RD8(OBJ->y_lo[cpu.x]));
-    WR8(ZP->temp02, cpu.a);
-    op_lda(RD8(OBJ->y_hi[cpu.y]));
-    op_sbc(RD8(OBJ->y_hi[cpu.x]));
-    WR8(ZP->temp03, cpu.a);
-    angle_exit_shim(AngleFromDelta());
+    uint8_t value;
+    unsigned difference;
+
+    value = RD8(OBJ->x_lo[target]);
+    difference = (unsigned)value - RD8(OBJ->x_lo[slot]);
+    WR8(ZP->temp00, (uint8_t)difference);
+    value = RD8(OBJ->x_hi[target]);
+    WR8(ZP->temp01, (uint8_t)(value - RD8(OBJ->x_hi[slot]) - ((difference >> 8) & 1)));
+    value = RD8(OBJ->y_lo[target]);
+    difference = (unsigned)value - RD8(OBJ->y_lo[slot]);
+    WR8(ZP->temp02, (uint8_t)difference);
+    value = RD8(OBJ->y_hi[target]);
+    WR8(ZP->temp03, (uint8_t)(value - RD8(OBJ->y_hi[slot]) - ((difference >> 8) & 1)));
+    return AngleFromDelta();
 }
 
 enum { KIND11_STEP = 2, KIND11_SOUND_OTHER = 0x3D, KIND11_SOUND = 0x3E, KIND_ELEVEN_B = 0x0D,
@@ -4645,39 +4640,40 @@ enum { KIND11_STEP = 2, KIND11_SOUND_OTHER = 0x3D, KIND11_SOUND = 0x3E, KIND_ELE
  * animation 8 started; sound $3D unless it is kind $0D, then sound $3E.
  * HOW: RichterObjectMarkThenFromPlayer, RichterObjectAtPlayer, RichterObjectStartAnimation, SoundCommand.
  * WAITS: no.
- * Entry: zRichterObject the slot. Exit: as SoundCommand with $3E.
+ * Entry: zRichterObject the slot. Exit: X the slot; Y as its calls leave it (its sounds push X and Y); no
+ * caller reads more.
  */
-void RichterKind11Start(void)
+uint8_t RichterKind11Start(void)
 {
-    op_ldx(RD8(ZP->richter_object));
-    op_lda(RD8(OBJ->animation_at[0]));
-    op_cmp(KIND11_STEP);
-    if (!(cpu.p & P_Z)) {
-        return;
+    uint8_t slot = object_ldx_shim();
+    uint8_t angle;
+
+    if (RD8(OBJ->animation_at[0]) != KIND11_STEP) {
+        return slot;
     }
-    JSR(0xCF23, from_player_exit(RichterObjectMarkThenFromPlayer(cpu.x)));
-    op_lda(0);
-    WR8(ZP->temp04, cpu.a);
-    op_lda(0xF8);
-    WR8(ZP->temp06, cpu.a);
-    JSR(0xCF2E, abi_exit_sum(RichterObjectAtPlayer(cpu.x)));
-    WR8(OBJ->work_g[cpu.x], f_inc(RD8(OBJ->work_g[cpu.x])));
-    op_lda(rd8((uint16_t)(RichterKind11Angles + cpu.x)));
-    WR8(OBJ->work_d[cpu.x], cpu.a);
-    op_lda(8);
-    WR8(OBJ->work_n[cpu.x], cpu.a);
-    op_lda(KIND11_WOBBLE_FRAMES);
-    WR8(OBJ->work_i[cpu.x], cpu.a);
-    op_lda(8);
-    JSR(0xCF46, start_animation_exit_shim(RichterObjectStartAnimation(cpu.x, cpu.a)));
-    op_lda(RD8(OBJ->kind[cpu.x]));
-    op_cmp(KIND_ELEVEN_B);
-    if (!(cpu.p & P_Z)) {
-        op_lda(KIND11_SOUND_OTHER);
-        JSR(0xCF52, sound_exit(cpu.a));
+    jsr_push(0xCF23);
+    (void)RichterObjectMarkThenFromPlayer(slot);
+    jsr_pop();
+    WR8(ZP->temp04, 0);
+    WR8(ZP->temp06, 0xF8);
+    jsr_push(0xCF2E);
+    (void)RichterObjectAtPlayer(slot);
+    jsr_pop();
+    INC8(OBJ->work_g[slot]);
+    angle = rd8((uint16_t)(RichterKind11Angles + slot));
+    WR8(OBJ->work_d[slot], angle);
+    WR8(OBJ->work_n[slot], 8);
+    WR8(OBJ->work_i[slot], KIND11_WOBBLE_FRAMES);
+    jsr_push(0xCF46);
+    start_animation_exit_shim(RichterObjectStartAnimation(slot, 8));
+    jsr_pop();
+    if (RD8(OBJ->kind[slot]) != KIND_ELEVEN_B) {
+        jsr_push(0xCF52);
+        sound_exit(KIND11_SOUND_OTHER);
+        jsr_pop();
     }
-    op_lda(KIND11_SOUND);
-    sound_exit(cpu.a);
+    sound_exit(KIND11_SOUND);
+    return slot;
 }
 
 /*
@@ -4688,19 +4684,29 @@ void RichterKind11Start(void)
  * HOW: RichterObjectAnimationTick, RichterObjectHitboxOn, RichterObjectScrollAndMove; zTemp00-01; a tail jump
  * to SetVelocityFromAngle (through its kernel vector).
  * WAITS: no.
- * Entry: X the slot. Exit: as SetVelocityFromAngle.
+ * Entry: the slot (X). Exit: X kept; Y as the velocity from the angle leaves it; no caller reads more.
  */
-void RichterKind11Move(void)
+void RichterKind11Move(uint8_t slot)
 {
-    JSR(0xCFE9, animation_exit_shim(RichterObjectAnimationTick(cpu.x)));
-    JSR(0xCFEC, hitbox_on_exit(RichterObjectHitboxOn(cpu.x)));
-    JSR(0xCFEF, axis_move_exit_shim(RichterObjectScrollAndMove(cpu.x)));
-    op_lda(RD8(OBJ->work_f[cpu.x]));
-    WR8(ZP->temp00, cpu.a);
-    op_lda(RD8(OBJ->work_g[cpu.x]));
-    WR8(ZP->temp01, cpu.a);
-    op_lda(RD8(OBJ->work_d[cpu.x]));
-    scale_exit_shim(SetVelocityFromAngle(cpu.a, cpu.x));
+    AnimationStep animation;
+    uint8_t value, angle;
+
+    jsr_push(0xCFE9);
+    animation = RichterObjectAnimationTick(slot);
+    animation_exit_shim(animation);
+    jsr_pop();
+    jsr_push(0xCFEC);
+    hitbox_on_exit(RichterObjectHitboxOn(slot));
+    jsr_pop();
+    jsr_push(0xCFEF);
+    axis_move_exit_shim(RichterObjectScrollAndMove(slot));
+    jsr_pop();
+    value = RD8(OBJ->work_f[slot]);
+    WR8(ZP->temp00, value);
+    value = RD8(OBJ->work_g[slot]);
+    WR8(ZP->temp01, value);
+    angle = RD8(OBJ->work_d[slot]);
+    scale_exit_shim(SetVelocityFromAngle(angle, slot));
 }
 
 /*
@@ -4712,83 +4718,68 @@ void RichterKind11Move(void)
  * map's second screen or off the screen's sides; else as RichterKind11Move.
  * HOW: RichterObjectMarkOff; StartSoleScriptSlot with X pushed; ClearObject; runs on into RichterKind11Move.
  * WAITS: no.
- * Entry: zRichterObject the slot. Exit: as its last step left them.
+ * Entry: zRichterObject the slot. Exit: X the slot; Y its last table index or as its calls leave it; no
+ * caller reads more.
  */
-void RichterKind11Fly(void)
+uint8_t RichterKind11Fly(void)
 {
-    bool grow = false;
+    uint8_t slot = object_ldx_shim();
+    uint8_t index, value, script, high;
+    unsigned sum;
+    bool grow;
 
-    op_ldx(RD8(ZP->richter_object));
-    op_lda(RD8(OBJ->facing_left[cpu.x]));
-    op_clc();
-    op_adc(RD8(OBJ->work_j[cpu.x]));
-    op_tay();
-    op_lda(RD8(OBJ->work_d[cpu.x]));
-    op_clc();
-    op_adc(rd8((uint16_t)(RichterKind11Wobble + cpu.y)));
-    WR8(OBJ->work_d[cpu.x], cpu.a);
-    op_lda(RD8(OBJ->work_i[cpu.x]));
-    if (cpu.p & P_Z) {
-        grow = true;
-    } else {
-        WR8(OBJ->work_i[cpu.x], f_dec(RD8(OBJ->work_i[cpu.x])));
-        if (cpu.p & P_Z) {
-            JSR(0xCF90, op_lda(RichterObjectMarkOff(cpu.x)));
-            op_lda(RD8(OBJ->work_i[cpu.x]));
-            op_and(0x0F);
-            if (cpu.p & P_Z) {
-                op_phx();
-                op_ldy(1);
-                op_lda(RD8(OBJ->kind[cpu.x]));
-                op_cmp(KIND11_SCRIPT_KIND);
-                if (cpu.p & P_Z) {
-                    op_ldy(3);
-                }
-                op_tya();
-                op_ldx(3);
-                JSR(0xCFA9, sole_slot_exit_shim(StartSoleScriptSlot(cpu.a, cpu.x)));
-                op_plx();
+    index = RD8(OBJ->facing_left[slot]);
+    index = (uint8_t)(index + RD8(OBJ->work_j[slot]));
+    y_shim(index);
+    value = RD8(OBJ->work_d[slot]);
+    WR8(OBJ->work_d[slot], (uint8_t)(value + rd8((uint16_t)(RichterKind11Wobble + index))));
+    grow = RD8(OBJ->work_i[slot]) == 0;
+    if (!grow && DEC8(OBJ->work_i[slot]) == 0) {
+        jsr_push(0xCF90);
+        (void)RichterObjectMarkOff(slot);
+        jsr_pop();
+        if ((RD8(OBJ->work_i[slot]) & 0x0F) == 0) {
+            push8(slot);
+            script = 1;
+            if (RD8(OBJ->kind[slot]) == KIND11_SCRIPT_KIND) {
+                script = 3;
             }
-            grow = true;
+            y_shim(script);
+            x_shim(3);
+            jsr_push(0xCFA9);
+            sole_slot_exit_shim(StartSoleScriptSlot(script, 3));
+            jsr_pop();
+            slot = pull8();
+            x_shim(slot);
         }
+        grow = true;
     }
     if (grow) {
-        op_lda(KIND11_ANGLE_STEP);
-        op_clc();
-        op_adc(RD8(OBJ->work_f[cpu.x]));
-        WR8(OBJ->work_f[cpu.x], cpu.a);
-        op_cla();
-        op_adc(RD8(OBJ->work_g[cpu.x]));
-        WR8(OBJ->work_g[cpu.x], cpu.a);
-        op_cmp(KIND11_TURN);
-        if (cpu.p & P_Z) {
-            WR8(OBJ->work_f[cpu.x], 0);
+        sum = (unsigned)KIND11_ANGLE_STEP + RD8(OBJ->work_f[slot]);
+        WR8(OBJ->work_f[slot], (uint8_t)sum);
+        value = (uint8_t)((sum >> 8) + RD8(OBJ->work_g[slot]));
+        WR8(OBJ->work_g[slot], value);
+        if (value == KIND11_TURN) {
+            WR8(OBJ->work_f[slot], 0);
         }
-        op_tay();
-        op_lda(rd8((uint16_t)(RichterKind11WobbleSteps + cpu.y)));
-        WR8(OBJ->work_j[cpu.x], cpu.a);
+        y_shim(value);
+        value = rd8((uint16_t)(RichterKind11WobbleSteps + value));
+        WR8(OBJ->work_j[slot], value);
     }
-    op_lda(RD8(OBJ->y_hi[cpu.x]));
-    if (!(cpu.p & P_Z) && !(cpu.p & P_N)) {
-        op_cmp(2);
-        if (cpu.p & P_Z) {
-            ClearObject(cpu.x);
-            return;
-        }
+    high = RD8(OBJ->y_hi[slot]);
+    if (high == 2) {
+        ClearObject(slot);
+        return slot;
     }
-    op_lda(RD8(OBJ->x_hi[cpu.x]));
-    if (!(cpu.p & P_Z)) {
-        op_lda(RD8(OBJ->x_lo[cpu.x]));
-        op_cmp(0x20);
-        if (cpu.p & P_C) {
-            op_cmp(0xE0);
-            if (!(cpu.p & P_C)) {
-                ClearObject(cpu.x);
-                return;
-            }
+    if (RD8(OBJ->x_hi[slot]) != 0) {
+        value = RD8(OBJ->x_lo[slot]);
+        if (value >= 0x20 && value < 0xE0) {
+            ClearObject(slot);
+            return slot;
         }
     }
-    RichterKind11Move();
+    RichterKind11Move(slot);
+    return slot;
 }
 
 /*
@@ -4797,18 +4788,20 @@ void RichterKind11Fly(void)
  * WHAT IT DOES: Kind $0B: runs its state's handler.
  * HOW: RichterStateDoubled; the two words at $CF12.
  * WAITS: no.
- * Entry: zRichterObject the slot. Exit: as the handler leaves them.
+ * Entry: zRichterObject the slot. Exit: as the state's handler leaves X and Y.
  */
-void RichterKind11Frame(void)
+uint8_t RichterKind11Frame(void)
 {
     uint16_t handler;
 
-    JSR(0xCF0F, state_doubled());
+    jsr_push(0xCF0F);
+    state_doubled();
+    jsr_pop();
     handler = state_handler(RichterKind11States);
     switch (handler) {
-    case 0xCF16: RichterKind11Start(); break;
-    case 0xCF6F: RichterKind11Fly(); break;
-    default: run_routine(handler); break;
+    case 0xCF16: return RichterKind11Start();
+    case 0xCF6F: return RichterKind11Fly();
+    default: run_routine(handler); return cpu.x;
     }
 }
 
@@ -4871,32 +4864,39 @@ void RichterKind6CircleStep(uint8_t slot)
  * three, his facing, and across by the word at $D0A0 by his facing.
  * HOW: RichterKind5Throw; RichterObjectFromPlayer, RichterObjectAddXLow and RichterObjectAddXHigh.
  * WAITS: no.
- * Entry: zRichterObject the slot. Exit: as RichterObjectAddXHigh, Y the offset.
+ * Entry: zRichterObject the slot. Exit: X the slot; Y the facing's index; no caller reads more.
  */
-void RichterKind12Start(void)
+uint8_t RichterKind12Start(void)
 {
-    op_ldx(RD8(ZP->richter_object));
-    JSR(0xD072, RichterKind5Throw(cpu.x));
-    op_txa();
-    op_sec();
-    op_sbc(KIND5_FIRST_SLOTS_A);
-    cpu.a = f_asl(cpu.a);
-    op_tay();
-    op_lda(rd8((uint16_t)(RichterKind12Drops + cpu.y)));
-    op_clc();
-    op_adc(RD8(OBJ->y_lo[cpu.x]));
-    WR8(OBJ->y_lo[cpu.x], cpu.a);
-    op_lda(rd8((uint16_t)(RichterKind12Drops + 1 + cpu.y)));
-    op_adc(RD8(OBJ->y_hi[cpu.x]));
-    WR8(OBJ->y_hi[cpu.x], cpu.a);
-    JSR(0xD08E, from_player_exit(RichterObjectFromPlayer(cpu.x)));
-    op_lda(RD8(OBJ->facing_left[0]));
-    cpu.a = f_asl(cpu.a);
-    op_tay();
-    op_lda(rd8((uint16_t)(RichterKind12Across + cpu.y)));
-    JSR(0xD099, abi_exit_sum(RichterObjectAddXLow(cpu.x, cpu.a)));
-    op_lda(rd8((uint16_t)(RichterKind12Across + 1 + cpu.y)));
-    JSR(0xD09F, abi_exit_sum(RichterObjectAddXHigh(cpu.x, cpu.a, (cpu.p & P_C) != 0)));
+    uint8_t slot = object_ldx_shim();
+    uint8_t index, value;
+    unsigned sum;
+    Sum low;
+
+    jsr_push(0xD072);
+    RichterKind5Throw(slot);
+    jsr_pop();
+    index = (uint8_t)((uint8_t)(slot - KIND5_FIRST_SLOTS_A) << 1);
+    y_shim(index);
+    value = rd8((uint16_t)(RichterKind12Drops + index));
+    sum = (unsigned)value + RD8(OBJ->y_lo[slot]);
+    WR8(OBJ->y_lo[slot], (uint8_t)sum);
+    value = rd8((uint16_t)(RichterKind12Drops + 1 + index));
+    WR8(OBJ->y_hi[slot], (uint8_t)(value + RD8(OBJ->y_hi[slot]) + (sum >> 8)));
+    jsr_push(0xD08E);
+    (void)RichterObjectFromPlayer(slot);
+    jsr_pop();
+    index = (uint8_t)(RD8(OBJ->facing_left[0]) << 1);
+    y_shim(index);
+    value = rd8((uint16_t)(RichterKind12Across + index));
+    jsr_push(0xD099);
+    low = RichterObjectAddXLow(slot, value);
+    jsr_pop();
+    value = rd8((uint16_t)(RichterKind12Across + 1 + index));
+    jsr_push(0xD09F);
+    (void)RichterObjectAddXHigh(slot, value, low.carry);
+    jsr_pop();
+    return slot;
 }
 
 /*
@@ -4905,20 +4905,22 @@ void RichterKind12Start(void)
  * WHAT IT DOES: Kind $0C: runs its state's handler: its start, then kind 5's flight, stuck and fall.
  * HOW: RichterStateDoubled; the four words at $D065.
  * WAITS: no.
- * Entry: zRichterObject the slot. Exit: as the handler leaves them.
+ * Entry: zRichterObject the slot. Exit: as the state's handler leaves X and Y.
  */
-void RichterKind12Frame(void)
+uint8_t RichterKind12Frame(void)
 {
     uint16_t handler;
 
-    JSR(0xD062, state_doubled());
+    jsr_push(0xD062);
+    state_doubled();
+    jsr_pop();
     handler = state_handler(RichterKind12States);
     switch (handler) {
-    case 0xD06D: RichterKind12Start(); break;
-    case 0xC8DF: RichterKind5Fly(); break;
-    case 0xC952: RichterKind5Stuck(); break;
-    case 0xC960: (void)RichterObjectFall38(); break;
-    default: run_routine(handler); break;
+    case 0xD06D: return RichterKind12Start();
+    case 0xC8DF: return RichterKind5Fly();
+    case 0xC952: return RichterKind5Stuck();
+    case 0xC960: return RichterObjectFall38();
+    default: run_routine(handler); return cpu.x;
     }
 }
 
@@ -4935,94 +4937,74 @@ enum { KIND8_LEAD = 5, KIND8_FIRST_TAIL = 6, KIND_CHAIN = 8, KIND8_ANGLE = 0xA4,
  * delay back and moves with the scroll; else it is emptied.
  * HOW: OBJ_WORK_I the delay, OBJ_WORK_J the count; RichterKind11Move; RichterObjectScrollAndMove; ClearObject.
  * WAITS: no.
- * Entry: X the slot. Exit: as its last step left them.
+ * Entry: the slot (X). Exit: X kept; Y its last path index or as its calls leave it; no caller reads
+ * more.
  */
-void RichterKind8Fly(void)
+void RichterKind8Fly(uint8_t slot)
 {
-    op_lda(RD8(OBJ->work_i[cpu.x]));
-    if (!(cpu.p & P_Z)) {
-        WR8(OBJ->work_i[cpu.x], f_dec(RD8(OBJ->work_i[cpu.x])));
-        axis_move_exit_shim(RichterObjectScrollAndMove(cpu.x));
-        return;
-    }
-    op_cpx(KIND8_LEAD);
-    if (cpu.p & P_Z) {
-        op_ldy(RD8(OBJ->facing_left[cpu.x]));
-        op_lda(RD8(OBJ->work_d[cpu.x]));
-        op_clc();
-        op_adc(rd8((uint16_t)(RichterKind11Wobble + cpu.y)));
-        WR8(OBJ->work_d[cpu.x], cpu.a);
-        op_lda(KIND8_GROW);
-        op_clc();
-        op_adc(RD8(OBJ->work_f[cpu.x]));
-        WR8(OBJ->work_f[cpu.x], cpu.a);
-        op_cla();
-        op_adc(RD8(OBJ->work_g[cpu.x]));
-        WR8(OBJ->work_g[cpu.x], cpu.a);
-        JSR(0xD172, RichterKind11Move());
-        op_lda(RD8(OBJ->work_j[cpu.x]));
-        cpu.a = f_asl(cpu.a);
-        cpu.a = f_asl(cpu.a);
-        op_tay();
-        op_lda(RD8(OBJ->vx_lo[cpu.x]));
-        wr8((uint16_t)(RichterKind8Path + cpu.y), cpu.a);
-        op_lda(RD8(OBJ->vx_hi[cpu.x]));
-        wr8((uint16_t)(RichterKind8Path + 1 + cpu.y), cpu.a);
-        op_lda(RD8(OBJ->vy_lo[cpu.x]));
-        wr8((uint16_t)(RichterKind8Path + 2 + cpu.y), cpu.a);
-        op_lda(RD8(OBJ->vy_hi[cpu.x]));
-        wr8((uint16_t)(RichterKind8Path + 3 + cpu.y), cpu.a);
-        WR8(OBJ->work_j[cpu.x], f_inc(RD8(OBJ->work_j[cpu.x])));
-        op_lda(RD8(OBJ->y_hi[cpu.x]));
-        op_cmp(2);
-        if (cpu.p & P_Z) {
-            ClearObject(cpu.x);
-            return;
-        }
-        op_lda(RD8(OBJ->x_hi[cpu.x]));
-        if (cpu.p & P_Z) {
-            return;
-        }
-        op_lda(RD8(OBJ->x_lo[cpu.x]));
-        op_cmp(0x60);
-        if (!(cpu.p & P_C)) {
-            return;
-        }
-        op_cmp(0xA0);
-        if (cpu.p & P_C) {
-            return;
-        }
-        if (cpu.p & P_Z) {
-            ClearObject(cpu.x);
-            return;
-        }
-        ClearObject(cpu.x);
-        return;
-    }
-    {
-        uint8_t before = (uint8_t)(cpu.x - 1);
+    uint8_t facing, value, index;
+    unsigned sum;
 
-        op_lda(RD8(OBJ->kind[before]));
-    }
-    if (cpu.p & P_Z) {
-        ClearObject(cpu.x);
+    x_shim(slot);
+    if (RD8(OBJ->work_i[slot]) != 0) {
+        DEC8(OBJ->work_i[slot]);
+        axis_move_exit_shim(RichterObjectScrollAndMove(slot));
         return;
     }
-    op_lda(RD8(OBJ->work_j[KIND8_LEAD]));
-    op_sec();
-    op_sbc(RD8(OBJ->work_j[cpu.x]));
-    cpu.a = f_asl(cpu.a);
-    cpu.a = f_asl(cpu.a);
-    op_tay();
-    op_lda(rd8((uint16_t)(RichterKind8Path + cpu.y)));
-    WR8(OBJ->vx_lo[cpu.x], cpu.a);
-    op_lda(rd8((uint16_t)(RichterKind8Path + 1 + cpu.y)));
-    WR8(OBJ->vx_hi[cpu.x], cpu.a);
-    op_lda(rd8((uint16_t)(RichterKind8Path + 2 + cpu.y)));
-    WR8(OBJ->vy_lo[cpu.x], cpu.a);
-    op_lda(rd8((uint16_t)(RichterKind8Path + 3 + cpu.y)));
-    WR8(OBJ->vy_hi[cpu.x], cpu.a);
-    JSR(0xD1DD, axis_move_exit_shim(RichterObjectScrollAndMove(cpu.x)));
+    if (slot == KIND8_LEAD) {
+        facing = RD8(OBJ->facing_left[slot]);
+        y_shim(facing);
+        value = RD8(OBJ->work_d[slot]);
+        WR8(OBJ->work_d[slot], (uint8_t)(value + rd8((uint16_t)(RichterKind11Wobble + facing))));
+        sum = (unsigned)KIND8_GROW + RD8(OBJ->work_f[slot]);
+        WR8(OBJ->work_f[slot], (uint8_t)sum);
+        value = (uint8_t)((sum >> 8) + RD8(OBJ->work_g[slot]));
+        WR8(OBJ->work_g[slot], value);
+        jsr_push(0xD172);
+        RichterKind11Move(slot);
+        jsr_pop();
+        index = (uint8_t)(RD8(OBJ->work_j[slot]) << 2);
+        y_shim(index);
+        value = RD8(OBJ->vx_lo[slot]);
+        wr8((uint16_t)(RichterKind8Path + index), value);
+        value = RD8(OBJ->vx_hi[slot]);
+        wr8((uint16_t)(RichterKind8Path + 1 + index), value);
+        value = RD8(OBJ->vy_lo[slot]);
+        wr8((uint16_t)(RichterKind8Path + 2 + index), value);
+        value = RD8(OBJ->vy_hi[slot]);
+        wr8((uint16_t)(RichterKind8Path + 3 + index), value);
+        INC8(OBJ->work_j[slot]);
+        if (RD8(OBJ->y_hi[slot]) == 2) {
+            ClearObject(slot);
+            return;
+        }
+        if (RD8(OBJ->x_hi[slot]) == 0) {
+            return;
+        }
+        value = RD8(OBJ->x_lo[slot]);
+        if (value >= 0x60 && value < 0xA0) {
+            ClearObject(slot);
+        }
+        return;
+    }
+    if (RD8(OBJ->kind[(uint8_t)(slot - 1)]) == 0) {
+        ClearObject(slot);
+        return;
+    }
+    value = RD8(OBJ->work_j[KIND8_LEAD]);
+    index = (uint8_t)((uint8_t)(value - RD8(OBJ->work_j[slot])) << 2);
+    y_shim(index);
+    value = rd8((uint16_t)(RichterKind8Path + index));
+    WR8(OBJ->vx_lo[slot], value);
+    value = rd8((uint16_t)(RichterKind8Path + 1 + index));
+    WR8(OBJ->vx_hi[slot], value);
+    value = rd8((uint16_t)(RichterKind8Path + 2 + index));
+    WR8(OBJ->vy_lo[slot], value);
+    value = rd8((uint16_t)(RichterKind8Path + 3 + index));
+    WR8(OBJ->vy_hi[slot], value);
+    jsr_push(0xD1DD);
+    axis_move_exit_shim(RichterObjectScrollAndMove(slot));
+    jsr_pop();
 }
 
 /*
@@ -5036,69 +5018,76 @@ void RichterKind8Fly(void)
  * RichterObjectStartAnimation, RichterObjectHitboxOn; RichterObjectMarkOff, SoundCommand, a tail jump to
  * RichterObjectSetAnimation.
  * WAITS: no.
- * Entry: zRichterObject the slot. Exit: as its last step left them.
+ * Entry: zRichterObject the slot. Exit: X the slot; Y as its last loop, table index or call leaves it; no
+ * caller reads more.
  */
-void RichterKind8Frame(void)
+uint8_t RichterKind8Frame(void)
 {
-    op_ldx(RD8(ZP->richter_object));
-    op_lda(RD8(OBJ->state[cpu.x]));
-    if (!(cpu.p & P_Z)) {
-        RichterKind8Fly();
-        return;
+    uint8_t slot = object_ldx_shim();
+    uint8_t other, value;
+    bool at_four;
+    AnimationStep animation;
+
+    if (RD8(OBJ->state[slot]) != 0) {
+        RichterKind8Fly(slot);
+        return slot;
     }
-    op_ldx(RD8(ZP->richter_object));
-    op_lda(RD8(OBJ->state[0]));
-    op_cmp(PLAYER_STATE_HURT);
-    if (cpu.p & P_Z) {
-        ClearObject(cpu.x);
-        return;
+    slot = object_ldx_shim();
+    if (RD8(OBJ->state[0]) == PLAYER_STATE_HURT) {
+        ClearObject(slot);
+        return slot;
     }
-    JSR(0xD0D3, flags_against_four());
-    if (!(cpu.p & P_Z)) {
-        return;
+    jsr_push(0xD0D3);
+    at_four = flags_against_four_shim(&slot);
+    jsr_pop();
+    if (!at_four) {
+        return slot;
     }
-    op_cpx(KIND8_LEAD);
-    if (cpu.p & P_Z) {
-        op_ldy(KIND8_FIRST_TAIL);
-        op_lda(KIND_CHAIN);
+    if (slot == KIND8_LEAD) {
+        other = KIND8_FIRST_TAIL;
         do {
-            WR8(OBJ->kind[cpu.y], cpu.a);
-            op_iny();
-            op_cpy(SLOT_END);
-        } while (!(cpu.p & P_Z));
+            WR8(OBJ->kind[other], KIND_CHAIN);
+            other++;
+        } while (other != SLOT_END);
+        y_shim(other);
     }
-    JSR(0xD0E9, from_player_exit(RichterObjectFromPlayer(cpu.x)));
-    op_lda(0);
-    WR8(ZP->temp04, cpu.a);
-    op_lda(0xE8);
-    WR8(ZP->temp06, cpu.a);
-    JSR(0xD0F4, abi_exit_sum(RichterObjectAtPlayer(cpu.x)));
-    op_lda(0);
-    WR8(OBJ->work_f[cpu.x], cpu.a);
-    op_lda(1);
-    WR8(OBJ->work_g[cpu.x], cpu.a);
-    op_lda(KIND8_ANGLE);
-    WR8(OBJ->work_d[cpu.x], cpu.a);
-    op_lda(KIND8_HIT);
-    WR8(OBJ->work_n[cpu.x], cpu.a);
-    op_lda(rd8((uint16_t)(RichterKind8Delays + cpu.x)));
-    WR8(OBJ->work_i[cpu.x], cpu.a);
-    WR8(OBJ->work_j[cpu.x], cpu.a);
-    JSR(0xD114, op_lda(RichterObjectMarkOn(cpu.x)));
-    op_lda(ANIM_KIND8_TAIL);
-    JSR(0xD119, start_animation_exit_shim(RichterObjectStartAnimation(cpu.x, cpu.a)));
-    JSR(0xD11C, hitbox_on_exit(RichterObjectHitboxOn(cpu.x)));
-    op_cpx(KIND8_LEAD);
-    if (!(cpu.p & P_Z)) {
-        return;
+    jsr_push(0xD0E9);
+    (void)RichterObjectFromPlayer(slot);
+    jsr_pop();
+    WR8(ZP->temp04, 0);
+    WR8(ZP->temp06, 0xE8);
+    jsr_push(0xD0F4);
+    (void)RichterObjectAtPlayer(slot);
+    jsr_pop();
+    WR8(OBJ->work_f[slot], 0);
+    WR8(OBJ->work_g[slot], 1);
+    WR8(OBJ->work_d[slot], KIND8_ANGLE);
+    WR8(OBJ->work_n[slot], KIND8_HIT);
+    value = rd8((uint16_t)(RichterKind8Delays + slot));
+    WR8(OBJ->work_i[slot], value);
+    WR8(OBJ->work_j[slot], value);
+    jsr_push(0xD114);
+    (void)RichterObjectMarkOn(slot);
+    jsr_pop();
+    jsr_push(0xD119);
+    start_animation_exit_shim(RichterObjectStartAnimation(slot, ANIM_KIND8_TAIL));
+    jsr_pop();
+    jsr_push(0xD11C);
+    hitbox_on_exit(RichterObjectHitboxOn(slot));
+    jsr_pop();
+    if (slot != KIND8_LEAD) {
+        return slot;
     }
-    JSR(0xD124, op_lda(RichterObjectMarkOff(cpu.x)));
-    op_lda(SOUND_KIND8);
-    JSR(0xD129, sound_exit(cpu.a));
-    op_lda(SPRITE_SET_COMPANION);
-    WR8(OBJ->sprite_set[cpu.x], cpu.a);
-    op_lda(ANIM_KIND8_LEAD);
-    animation_exit_shim(RichterObjectSetAnimation(cpu.x, cpu.a));
+    jsr_push(0xD124);
+    (void)RichterObjectMarkOff(slot);
+    jsr_pop();
+    jsr_push(0xD129);
+    sound_exit(SOUND_KIND8);
+    jsr_pop();
+    WR8(OBJ->sprite_set[slot], SPRITE_SET_COMPANION);
+    animation = RichterObjectSetAnimation(slot, ANIM_KIND8_LEAD);
+    animation_exit_shim(animation);
+    return slot;
 }
 
 enum { KIND13_LEAD = 5, KIND13_PIECES = 6, KIND13_FIRST_PIECE = 6, KIND13_END_SLOT = 0x0F, KIND13_HIT = 0x0D,
@@ -5718,7 +5707,7 @@ void RichterKind16Aim(void)
         abi_nz(RichterObjectNextState(cpu.x));
         return;
     }
-    JSR(0xD62D, RichterAngleToObject());
+    JSR(0xD62D, angle_exit_shim(RichterAngleToObject(cpu.x, cpu.y)));
     op_pha();
     op_lda(0x80);
     WR8(ZP->temp00, cpu.a);
@@ -6597,17 +6586,17 @@ void abi_RichterKind4Frame(void) { cpu.x = RichterKind4Frame(); }
 void abi_RichterKind10Frame(void) { cpu.x = RichterKind10Frame(); }
 void abi_RichterObjectApplyVelocity(void) { axis_move_exit_shim(RichterObjectApplyVelocity(cpu.x)); }
 void abi_RichterObjectScrollAndMove(void) { axis_move_exit_shim(RichterObjectScrollAndMove(cpu.x)); }
-void abi_RichterAngleToObject(void) { RichterAngleToObject(); }
-void abi_RichterKind11Start(void) { RichterKind11Start(); }
-void abi_RichterKind11Move(void) { RichterKind11Move(); }
-void abi_RichterKind11Fly(void) { RichterKind11Fly(); }
-void abi_RichterKind11Frame(void) { RichterKind11Frame(); }
+void abi_RichterAngleToObject(void) { angle_exit_shim(RichterAngleToObject(cpu.x, cpu.y)); }
+void abi_RichterKind11Start(void) { cpu.x = RichterKind11Start(); }
+void abi_RichterKind11Move(void) { RichterKind11Move(cpu.x); }
+void abi_RichterKind11Fly(void) { cpu.x = RichterKind11Fly(); }
+void abi_RichterKind11Frame(void) { cpu.x = RichterKind11Frame(); }
 void abi_RichterKind6CircleStart(void) { RichterKind6CircleStart(cpu.x); }
 void abi_RichterKind6CircleStep(void) { RichterKind6CircleStep(cpu.x); }
-void abi_RichterKind12Start(void) { RichterKind12Start(); }
-void abi_RichterKind12Frame(void) { RichterKind12Frame(); }
-void abi_RichterKind8Fly(void) { RichterKind8Fly(); }
-void abi_RichterKind8Frame(void) { RichterKind8Frame(); }
+void abi_RichterKind12Start(void) { cpu.x = RichterKind12Start(); }
+void abi_RichterKind12Frame(void) { cpu.x = RichterKind12Frame(); }
+void abi_RichterKind8Fly(void) { RichterKind8Fly(cpu.x); }
+void abi_RichterKind8Frame(void) { cpu.x = RichterKind8Frame(); }
 void abi_RichterKind13Pieces(void) { RichterKind13Pieces(); }
 void abi_RichterKind13Place(void) { RichterKind13Place(); }
 void abi_RichterKind13AtPlayer(void) { RichterKind13AtPlayer(); }

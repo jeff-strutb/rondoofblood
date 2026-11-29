@@ -42,6 +42,9 @@ MB_VOICE_SET = $10  ; value the in-game voices' context (bits 0-6: their clips i
                     ; image, which stops the voice playing. The voices themselves come as MB_SOUND $62 up.
 MB_LINE_PLAY = $11  ; value an MSU-1 track: a voice line, played once
 MB_VOICE_STOP = $12 ; the in-game voice and a voice line playing stop
+MB_VOICE_PLAY = $14 ; value an in-game voice command ($62 up) the driver passes on (not held by music $60): played
+                    ; by SoundStartVoice's priorities (the SA-1's model of the driver posts it after the MB_SOUND,
+                    ; so the S-CPU needs no answer from the driver: SOUND.md 11)
 MB_LINE_OPEN = $13  ; value an MSU-1 track: a voice line opened ahead (the scene engine's port posts it at the
                     ; scene's load, so the line starts on its frame; SOUND.md, "Cutscene voices")
 

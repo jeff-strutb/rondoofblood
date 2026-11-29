@@ -693,6 +693,45 @@ same tracks and voice clips started, opened, faded and stopped at the same game 
 check of section 7 still 0 differ; cart code a few hundred bytes larger (the ported routines, ~350 bytes), the
 mailbox's entries as many as before.
 
+
+## 11. The S-CPU never waits on the SPC700 (2026-11-29: plan and expectations)
+
+Asked by the coordinating session after section 7's finding: the S-CPU must not block on the driver. Measured before
+(a test cart starting each of the 13 pieces of music, an effect the frame after; `SND_LOG`'s SoundService lines):
+a music start's frame 52-53 lines (3.4 ms: the S-CPU waits while the driver starts six channels), the frame after
+17-201 lines (up to 12.8 ms: the S-CPU waits for the start's first tick, up to 25.2 ms, to end before the next
+item goes); every other frame at most 18 lines, median 4.
+
+**The design.** The S-CPU's items to the driver (commands, ticks, the voice's start, key-on, end and stop) go into a
+queue in work RAM. Each frame it sends what the driver takes: an item is written and its answer waited for up to
+3 ms (`SPC_QUICK`: an idle driver answers in ~100 us, nine ticks in ten end within 2.4 ms), and all the waiting in
+a frame stops at 8 ms (`SPC_FRAME`); unanswered, the item stays the one in flight and the S-CPU goes on with its
+frame, and looks again the next frame. An item unanswered for a second gives the driver up. The voice's stream goes only when the queue is empty, within a frame's share. The
+driver's answer to a command is no longer needed: whether a command is an in-game voice the driver passes on (not
+held by music $60) is what the SA-1's model of the driver already works out for C and V (section 3), so the SA-1
+posts the voice to the voice side itself (`MB_VOICE_PLAY`), in the game's order. The driver is not changed: it gets
+the same commands and ticks in the same order, a frame or two late at a music start.
+
+**Expected (written before the build):** no frame over the others' most (18 lines) at a music start; ticks held in
+the queue at most two frames there; the driver's state and the S-DSP against the decompilation (`cover.py`, section 7) 0 differ, as are the C
+and V checks; the in-game voices as before (voicecheck, the native cart's voice starts by game frame).
+
+**Measured (2026-11-29).**
+- The music-start cart: the start's frame and the two after it at most 57 lines (3.6 ms), against 201 (12.8 ms)
+  before; elsewhere at most 21, median 5 (18 and 4 before). Not the expected 18: an item waits up to 3 ms for the
+  driver, and a music's start command keeps the driver 3.4 ms. The first build waited only ~300 us an item and
+  starved the voice's stream (its prefill took 52 frames, and $65 never sounded): the waits were set as above.
+- The native cart (both builds from the same HEAD, the sound's log on, `SND_VBLANKS`: the vertical blanks each
+  SoundService run saw): before, 8 of 2,915 runs crossed a vertical blank, up to 3 frames, every one an in-game
+  voice's start (its prefill, 50 handshakes of ~340 us, all waited for); now none of 2,926 (at most 214 lines). The
+  game's RAM by game frame the same (2,790 game frames; only the vertical blanks' count differs), the 13 requests the
+  same by game frame, the driver check 0 differ. The voices key on 1 tick later than before (the 8 kHz ones) to 4
+  (the 16 kHz ones): the prefill now goes within the frame's waits, over two to four frames, where it held the
+  S-CPU before; on the test cart the 16 kHz voice $73 keys on at 11.747 s, 17 ms later than before, and plays
+  as before (correlation 0.992-1.000 with its BRR to the end).
+- Every effect and piece of music (`cover.py`): the driver's state and the S-DSP 0 differ; the C and V checks 0
+  differ (8 seeds).
+
 ## Handover
 
 Done (2026-11-29): the driver hand-ported under ruling 9 (section 9): the S-DSP written where the original

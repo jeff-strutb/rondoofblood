@@ -59,6 +59,9 @@ def main():
             items.append((f + 900, "MB_SOUND", 0xFE, "the music's fade"))
         items.append((f + MUSIC_FRAMES, "MB_SOUND", 0xFF, "the stop-all"))
         f += MUSIC_FRAMES + 10
+    for fr, kind, val, note in list(items):  # the voices: as the SA-1's model posts them after the command
+        if kind == "MB_SOUND" and 0x62 <= val <= 0xE9:
+            items.append((fr, "MB_VOICE_PLAY", val, "(the model: the driver passes it on)"))
     items.sort(key=lambda x: x[0])
     if f >= 0xFFFF:
         sys.exit("cover: %d frames do not fit the schedule's 16 bits" % f)

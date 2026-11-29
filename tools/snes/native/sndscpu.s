@@ -7,5 +7,6 @@ VOX_MSU = 1
 FAST_LOAD = 1                   ; the driver's image through the SPC700 loader, three bytes a handshake
 .ifdef DIAG
 SND_LOG = 1                     ; diagnosis: the mailbox's entries logged as taken (WRAM $7F2000)
+SND_VBLANKS = $0032C3           ; and the vertical blanks each SoundService run saw (scpu.s NmiCount, I-RAM)
 .endif
 .include "sound.s"

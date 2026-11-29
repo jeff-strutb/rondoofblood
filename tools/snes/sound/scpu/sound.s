@@ -34,9 +34,14 @@ MSU_TRACK = $2004
 MSU_VOLUME = $2006
 MSU_CONTROL = $2007
 CD_VOLUME = 128                 ; the CD's level: SOUND.md, "Levels"
-SPC_WAIT = 20000                ; tries before the SPC700 is given up on for one item (about 100 ms): an item that
-                                ; follows a tick waits for the tick to end, and a piece of music's first tick takes up
-                                ; to 25.3 ms (SOUND.md 7: every piece measured); 20 ms gave the driver up there
+SPC_QUICK = 600                 ; tries a send waits for the driver's answer (about 3 ms, 5 us a try): an idle driver
+                                ; takes an item within ~100 us, and nine ticks in ten end within 2.4 ms (SOUND.md 11);
+                                ; a driver busier (a music's start, a long tick) answers later, and the item waits in
+                                ; flight while the S-CPU goes on
+SPC_FRAME = 1600                ; tries in all a frame (about 8 ms): past them, what is left waits for the next frame
+SPC_DEAD = 60                   ; frames an item may stay unanswered before the driver is given up (1 s; the longest
+                                ; tick measured is 25 ms)
+Q_ENTRIES = 64                  ; the queue of items to the driver
 
 .segment "SNDBSS"
 SpcCount:   .res 1              ; the count of items sent to the driver
@@ -80,6 +85,21 @@ FlCount:    .res 1              ; FAST_LOAD: the handshake count
 FlAddr:     .res 2
 FlTrip:     .res 2
 FlRem:      .res 1
+; the items to the driver, in order (port 1, port 2, port 3 each), and the one in flight
+QHead:      .res 1
+QTail:      .res 1
+Q:          .res Q_ENTRIES * 3
+QP3:        .res 1              ; port 3 of the next item put (the voice's start: its pitch's high byte)
+QTmp:       .res 2
+QTmp1:      .res 1
+QTmp2:      .res 1
+Inflight:   .res 1              ; an item sent and not answered yet
+LastSent:   .res 1              ; its port 0 (the count, bit 7 for the stream's bytes)
+InflightFrames: .res 1
+FrameTries: .res 2              ; tries left this frame (SPC_FRAME at SoundService's start)
+PrefillDue: .res 2              ; the voice's prefill still to send before its key-on
+KonDue:     .res 1              ; the key-on to send after the prefill
+Keyed:      .res 1              ; keyed on: the stream follows what the S-DSP takes
 
 .segment "SOUNDCODE"
 
@@ -361,6 +381,8 @@ SoundInit:
     lda #0
     sta f:$7F9FFE               ; the timing's pairs: none yet
     sta f:$7F9FFF
+    sta f:$7F2000               ; the mailbox's log: empty
+    sta f:$7F2001
 .endif
     lda #0
     sta f:MbHead
@@ -375,6 +397,15 @@ SoundInit:
     stz FadeBy+1
     stz MsuOk
     stz VoxOk                   ; (VoiceInit, after this, turns the voices on)
+    stz QHead
+    stz QTail
+    stz QP3
+    stz Inflight
+    stz InflightFrames
+    stz PrefillDue
+    stz PrefillDue+1
+    stz KonDue
+    stz Keyed
     lda MSU_ID                  ; "S-MSU1"
     cmp #'S'
     bne :+
@@ -399,8 +430,17 @@ SoundService:
 .ifdef SND_LOG
     jsr TimeIn                  ; diagnosis: the line SoundService starts on (SND_LOG: WRAM $7F:A000 on)
 .endif
-    jsr FadeFrame
-    jsr VoiceFeed
+    ldx #SPC_FRAME
+    stx FrameTries
+    lda Inflight                ; an item unanswered for a second: the driver is not running
+    beq :+
+    inc InflightFrames
+    lda InflightFrames
+    cmp #SPC_DEAD
+    bcc :+
+    stz SpcOk
+:   jsr FadeFrame
+    jsr VoiceBudgetFrame
 @next:
     lda f:MbTail
     cmp f:MbHead
@@ -420,15 +460,26 @@ SoundService:
     cmp #MB_SOUND
     bne :+
     xba
-    jsr SpcCommand
+    ldx #$00
+    jsr QPut                    ; a command
     bra @taken
 :   cmp #MB_TICK
     bne :+
     xba
     pha
-    jsr SpcTick
+    and #$01
+    ora #$80
+    tax
+    lda #$00
+    jsr QPut                    ; a tick
     pla
     jsr VoiceTick
+    bra @taken
+:   cmp #MB_VOICE_PLAY
+    bne :+
+    xba
+    sta f:MbVoice
+    jsr VoiceStart              ; SoundStartVoice
     bra @taken
 :   cmp #MB_VOICE_SET
     bne :+
@@ -444,6 +495,7 @@ SoundService:
     sta f:MbTail
     bra @next
 @done:
+    jsr SpcFrame                ; to the driver what it takes now; the rest waits for the next frame
     jsr Status
 .ifdef SND_LOG
     jsr TimeOut                 ; and the line it ends on
@@ -453,7 +505,8 @@ SoundService:
 
 .ifdef SND_LOG
 ; TimeIn, TimeOut (a8 i16): the V counter at SoundService's start and end, a pair of words a frame at $7F:A000 on
-; (the count of pairs at $7F:9FFE, up to 4,096). A, B and X are not kept.
+; (the count of pairs at $7F:9FFE, up to 4,096). With SND_VBLANKS (the address of a byte the S-CPU's NMI counts
+; up), the vertical blanks each run saw, a byte a run at $7F:E000. A, B and X are not kept.
 TimeV:
     lda $2137                   ; the H and V counters latched
     lda $213F                   ; the counters' read toggles reset
@@ -481,6 +534,11 @@ TimeIn:
     cpx #$FFFF
     beq :+
     sta f:$7FA000,x
+.ifdef SND_VBLANKS
+    sep #$20
+    lda f:SND_VBLANKS           ; the S-CPU's vertical blanks so far (its NMI counts them)
+    sta f:$7F9FFD
+.endif
 :   sep #$20
     ply
     rts
@@ -490,6 +548,24 @@ TimeOut:
     cpx #$FFFF
     beq :+
     sta f:$7FA002,x
+.ifdef SND_VBLANKS
+    sep #$20                    ; the vertical blanks during this run, a byte a run at $7F:E000 on
+    lda f:SND_VBLANKS
+    sec
+    sbc f:$7F9FFD
+    phx
+    pha
+    rep #$20
+    txa
+    lsr a
+    lsr a
+    tax
+    sep #$20
+    pla
+    sta f:$7FE000,x
+    plx
+    rep #$20
+.endif
     lda f:$7F9FFE
     inc a
     sta f:$7F9FFE
@@ -562,61 +638,200 @@ Status:
     rts
 
 ; ------------------------------------------------------------------------------------------- SPC700
-; SpcSend: A the command, X the flags. Waits for the driver to take it. A the driver's answer.
-SpcSend:
-    sta APUIO1
+; The link to the driver. Items (a command, a tick, the voice's start, key-on, end and stop) are put in a queue in
+; order and sent while the driver answers at once; an item it does not answer within SPC_QUICK stays in flight,
+; and nothing more is sent until it is answered, at a later look (this frame's, or the next's). The voice's stream
+; goes only when the queue is empty. Nothing here waits for a busy driver.
+
+; QPut: A port 1, X port 2 (its low byte), QP3 port 3: an item at the queue's end (full, dropped: the driver has
+; not taken 63 items, so it is not running). QP3 back to 0.
+QPut:
+    sta QTmp1
     txa
-    sta APUIO2
-    lda SpcCount                ; 1-127: bit 7 marks the voice's stream (SpcData)
+    sta QTmp2
+    lda QHead
+    inc a
+    and #Q_ENTRIES - 1
+    cmp QTail
+    beq @full
+    rep #$20
+    lda QHead
+    and #$00FF
+    sta QTmp
+    asl a
+    adc QTmp                    ; x 3 (C clear: the shift of a value under 64)
+    tax
+    sep #$20
+    lda QTmp1
+    sta Q,x
+    lda QTmp2
+    sta Q+1,x
+    lda QP3
+    sta Q+2,x
+    lda QHead
+    inc a
+    and #Q_ENTRIES - 1
+    sta QHead
+@full:
+    stz QP3
+    rts
+
+; Answered: C clear when nothing is in flight (the item in flight answered, now or before, waited for within the
+; frame's tries left); C set while it is not.
+Answered:
+    lda Inflight
+    beq @yes
+    lda LastSent
+    ldx FrameTries
+    beq @no
+:   cmp APUIO0
+    beq @took
+    dex
+    bne :-
+@no:
+    stx FrameTries
+    sec
+    rts
+@took:
+    stx FrameTries
+    stz Inflight
+    stz InflightFrames
+@yes:
+    clc
+    rts
+
+; Go: A 0, or $80 for the stream's bytes; ports 1-3 written. The item sent (port 0 the count, moved on) and its
+; answer waited for, up to SPC_QUICK tries and the frame's tries left. C clear answered; C set in flight. Y kept.
+Go:
+    sta QTmp1
+    lda SpcCount                ; 1-127: bit 7 marks the voice's stream
     inc a
     and #$7F
     bne :+
     inc a
 :   sta SpcCount
+    ora QTmp1
+    sta LastSent
     sta APUIO0
-    ldx #SPC_WAIT
+    phy
+    ldy #SPC_QUICK
+    ldx FrameTries
+    beq @late
 :   cmp APUIO0
-    beq :+
+    beq @took
     dex
+    beq @late
+    dey
     bne :-
-    stz SpcOk                   ; no answer: the driver is not running
-    lda #0
+@late:
+    stx FrameTries
+    ply
+    lda #1
+    sta Inflight
+    stz InflightFrames
+    sec
     rts
-:   lda APUIO1
-    rts
-
-; SpcCommand: A a sound command. An ADPCM voice the driver passes back is kept for the voice side.
-SpcCommand:
-    pha
-    lda SpcOk
-    bne :+
-    pla
-    rts
-:   pla
-    pha
-    ldx #0
-    jsr SpcSend
-    cmp #1
-    bne :+
-    pla
-    sta f:MbVoice
-    jmp VoiceStart              ; SoundStartVoice, here
-:   pla
+@took:
+    stx FrameTries
+    ply
+    clc
     rts
 
-; SpcTick: A the pause bit.
-SpcTick:
-    pha
+; Pump: the queue's items sent while the driver takes them. C clear: the link is free (the queue empty, nothing in
+; flight); C set: an item is in flight. With no driver, the queue is dropped.
+Pump:
     lda SpcOk
     bne :+
-    pla
+    stz QHead
+    stz QTail
+    stz Inflight
+    clc
     rts
-:   pla
-    and #$01
-    ora #$80
+:   jsr Answered
+    bcs @busy
+@next:
+    lda QTail
+    cmp QHead
+    beq @free
+    rep #$20
+    and #$00FF
+    sta QTmp
+    asl a
+    adc QTmp
     tax
+    sep #$20
+    lda Q+2,x
+    sta APUIO3
+    lda Q,x
+    sta APUIO1
+    lda Q+1,x
+    sta APUIO2
+    lda QTail
+    inc a
+    and #Q_ENTRIES - 1
+    sta QTail
+    lda #$00
+    jsr Go
+    bcc @next
+@busy:
+    sec
+    rts
+@free:
+    clc
+    rts
+
+; SpcFrame: the frame's sending: the queue; then, the link free, the voice's prefill and its key-on, or its stream.
+SpcFrame:
+    jsr Pump
+    bcs @out
+    lda VoxOk
+    beq @out
+    rep #$20
+    lda PrefillDue
+    beq @prefilled
+    sta VCount
+    sep #$20
+    jsr Stream                  ; C set: stopped in flight
+    php
+    rep #$20
+    lda VCount
+    bpl :+
     lda #0
-    jmp SpcSend
+:   sta PrefillDue
+    sep #$20
+    plp
+    bcs @out
+    rep #$20
+    lda VoiceLeft               ; all sent (a clip shorter than the prefill): no more to wait for
+    sep #$20
+    bne :+
+    rep #$20
+    stz PrefillDue
+:   rep #$20
+    lda PrefillDue
+@prefilled:
+    sep #$20
+    bne @out
+    lda KonDue
+    beq @feed
+    stz KonDue                  ; the prefill in: the key-on
+    lda #1
+    sta Keyed
+    rep #$20
+    stz VoiceSent
+    stz VoiceBudget
+    sep #$20
+    stz VoiceBudget+2
+    lda #$00
+    ldx #$10
+    jsr QPut
+    jsr Pump
+    bra @out
+@feed:
+    jsr VoiceFeed
+@out:
+    sep #$20
+    rts
 
 ; ------------------------------------------------------------------------------------------- the voice
 ; The in-game ADPCM voices: the sound commands $62 up, which the driver passes back after its own checks.
@@ -625,28 +840,15 @@ SpcTick:
 ; the driver's ring on S-DSP voice 6: a prefill of four frames before the key-on, then each frame what the
 ; S-DSP took. All routines: a8, i16.
 
-; SpcData: A, B and VTmp+2 three stream bytes, in that order.
+; SpcData: A, B and VTmp+2 three stream bytes, in that order, sent (the link free). C set: in flight.
 SpcData:
     sta APUIO1
     xba
     sta APUIO2
     lda VTmp+2
     sta APUIO3
-    lda SpcCount
-    inc a
-    and #$7F
-    bne :+
-    inc a
-:   sta SpcCount
-    ora #$80
-    sta APUIO0
-    ldx #SPC_WAIT
-:   cmp APUIO0
-    beq :+
-    dex
-    bne :-
-    stz SpcOk
-:   rts
+    lda #$80
+    jmp Go
 
 .ifdef VOX_MSU
 ; VoxAt: the MSU-1's data port to VPos, an offset into the voices' file (the file at VoxBank:VoxStart in the MSU-1's
@@ -786,12 +988,15 @@ VoiceStop:
     beq :+
     lda #0
     ldx #$04
-    jsr SpcSend
+    jsr QPut                    ; stop
 :   rep #$20
     stz VoicePlay
     stz VoiceLeft
+    stz PrefillDue
     sep #$20
     stz VoiceEndDue
+    stz KonDue
+    stz Keyed
     rts
 
 ; EntryAt: VPos at the command's entry in the context's table: 272 + context x 408 + (command - $62) x 3.
@@ -963,10 +1168,10 @@ PlayClip:
     jsr NextVox
     sta VoicePlay+1
     pla
-    sta APUIO3                  ; the pitch: high in port 3, low in port 1
+    sta QP3                     ; the pitch: high in port 3, low in port 1
     pla
     ldx #$40
-    jsr SpcSend                 ; start
+    jsr QPut                    ; start
     lda VTmp
     sta VPos
     lda VTmp+1
@@ -980,7 +1185,7 @@ PlayClip:
     stx StAddr
     lda #1
     sta VoiceEndDue
-    rep #$20                    ; the prefill: four frames
+    rep #$20                    ; the prefill: four frames, sent when the link is free (SpcFrame), then the key-on
     lda VoicePer
     lsr a
     lsr a
@@ -988,19 +1193,13 @@ PlayClip:
     lsr a
     lsr a
     lsr a
-    sta VCount
-    inc VCount
+    inc a
+    sta PrefillDue
     sep #$20
-    jsr Stream
-    lda #0
-    ldx #$10
-    jsr SpcSend                 ; key on
+    lda #1
+    sta KonDue
+    stz Keyed
     stz VoiceFlags              ; played
-    rep #$20
-    stz VoiceSent
-    stz VoiceBudget
-    sep #$20
-    stz VoiceBudget+2
     rts
 
 ; Stream: VCount the bytes to send at most (16-bit), in threes from the stream's place (StBank,
@@ -1056,6 +1255,7 @@ Stream:
     xba
     pla
     jsr SpcData
+    php                         ; C set: in flight (the bytes are sent: the place moves on)
 .ifdef VOX_MSU
     rep #$20                    ; the place three bytes on
     lda StAddr
@@ -1072,6 +1272,8 @@ Stream:
     ldx RdAddr
     stx StAddr
 .endif
+    plp
+    bcs @busy
     bra @more
 @end:
     sep #$20
@@ -1080,15 +1282,25 @@ Stream:
     stz VoiceEndDue
     lda #0
     ldx #$08
-    jsr SpcSend                 ; the last block ends the sample
-:   rts
+    jsr QPut                    ; the last block ends the sample
+    jsr Pump
+    rts
+:   clc
+    rts
 @done:
     sep #$20
+    clc
+    rts
+@busy:
+    sep #$20
+    sec
     rts
 
-; VoiceFeed: once a frame: what the S-DSP took this frame, sent on.
-VoiceFeed:
+; VoiceBudgetFrame: once a frame, keyed on: what the S-DSP takes in a frame, added to what it has taken.
+VoiceBudgetFrame:
     lda VoxOk
+    beq @done
+    lda Keyed
     beq @done
     rep #$20
     lda VoiceLeft
@@ -1105,7 +1317,21 @@ VoiceFeed:
     lda VoiceBudget+2
     adc #0
     sta VoiceBudget+2
+@done:
+    rts
+
+; VoiceFeed: the link free, keyed on: what the S-DSP has taken and was not yet sent, sent on (a frame the link was
+; busy, the next frame sends both).
+VoiceFeed:
+    lda Keyed
+    beq @done
     rep #$20
+    lda VoiceLeft
+    sep #$20
+    bne :+
+    lda VoiceEndDue
+    beq @done
+:   rep #$20
     lda VoiceBudget+1           ; whole bytes the S-DSP has taken
     sec
     sbc VoiceSent

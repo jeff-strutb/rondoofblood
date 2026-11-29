@@ -153,6 +153,8 @@ SCHEDULE:
     .byte MB_SOUND, $3D         ; a paired effect: noise on one, a tone on the other
     .word 600
     .byte MB_SOUND, $73         ; an in-game voice over the CD track: $73, 5.8 s, streamed on voice 6
+    .word 600
+    .byte MB_VOICE_PLAY, $73    ; (the SA-1's model posts it: the driver passes the voice on)
     .word 960
     .byte MB_SOUND, $17
     .word 1000

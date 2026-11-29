@@ -265,6 +265,10 @@ Command:
     sta MCmdIn
     cmp #$62
     bcc :+
+    lda #MB_VOICE_PLAY          ; the driver passes the voice on: the S-CPU's voice side plays it
+    xba
+    lda MArg
+    jsr Post
     jmp Voice
 :   cmp #$55
     bcc :+

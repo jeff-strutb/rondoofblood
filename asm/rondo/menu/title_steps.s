@@ -103,7 +103,7 @@ TitleScreenStep:
 ; @run 6B:8205
 ; WHAT IT DOES: The screen's first sub-mode: the screen state cleared, the objects' fields at
 ; $2A68, $2A8A, $2A8B, $2A70 and $2A71 cleared, list 1 started on channel 0 as kind 2 and script 3
-; on slot 0 as kind 1, zTemp3F and the script's step cleared, and on to the next sub-mode.
+; on slot 0 as kind 1, zTitleBeginCleared and the script's step cleared, and on to the next sub-mode.
 ; HOW: ClearScreenState, five stores, the two starts, two stores and zGameSubMode counted up.
 ; WAITS: no.
 ; Entry: X the doubled sub-mode and Y kept (ClearScreenState saves them). Exit: A and Y 3, X 0, N and Z from the new sub-mode; C and V kept.
@@ -118,7 +118,7 @@ TitleScreenBegin:
     jsr VecStartListChannel0Kind2
     lda #$03
     jsr VecStartScriptSlot0Kind1
-    stz z:$3F
+    stz z:zTitleBeginCleared
     stz z:zWaitTimer4
     inc z:zGameSubMode
     rts

@@ -16,7 +16,7 @@
 #include "effects_unrun.h"
 
 enum {
-    EFFECT_COLOURS = 0x3C60, EFFECT_LIST_POINTER = 0x9402, EFFECT_COLOUR_BYTES = 0x20, EFFECT_ROUNDS = 8,
+    EFFECT_COLOURS = 0x3C60, EFFECT_COLOUR_BYTES = 0x20, EFFECT_ROUNDS = 8,
     LIST_END = 0xFF
 };
 
@@ -55,8 +55,8 @@ static void select_effect_list(uint8_t list, uint16_t negative_table)
         WR8(ZP->temp01, rd8((uint16_t)(negative_table + 1 + y)));
         return;
     }
-    WR8(ZP->bios_a.lo, rd8(EFFECT_LIST_POINTER));
-    WR8(ZP->bios_a.hi, rd8(EFFECT_LIST_POINTER + 1));
+    WR8(ZP->bios_a.lo, rd8(OverlayEffectFadeLists));
+    WR8(ZP->bios_a.hi, rd8(OverlayEffectFadeLists + 1));
     WR8(ZP->temp00, RD8_PTR_Y(ZP->bios_a.lo, y));
     y++;
     WR8(ZP->temp01, RD8_PTR_Y(ZP->bios_a.lo, y));
@@ -179,7 +179,7 @@ static Exit effect_fade(uint8_t slot, uint16_t table)
  */
 Exit EndingEffectFadeA(uint8_t slot)
 {
-    return effect_fade(slot, 0x9412);
+    return effect_fade(slot, EndingFadeNegativeListsA);
 }
 
 void abi_EndingEffectFadeA(void)
@@ -198,7 +198,7 @@ void abi_EndingEffectFadeA(void)
  */
 Exit EndingEffectFadeB(uint8_t slot)
 {
-    return effect_fade(slot, 0x940E);
+    return effect_fade(slot, EndingFadeNegativeListsB);
 }
 
 void abi_EndingEffectFadeB(void)
@@ -217,7 +217,7 @@ void abi_EndingEffectFadeB(void)
  */
 Exit EndingEffectFadeC(uint8_t slot)
 {
-    return effect_fade(slot, 0x9410);
+    return effect_fade(slot, EndingFadeNegativeListsC);
 }
 
 void abi_EndingEffectFadeC(void)
@@ -236,7 +236,7 @@ void abi_EndingEffectFadeC(void)
  */
 Exit EndingEffectFadeD(uint8_t slot)
 {
-    return effect_fade(slot, 0x9416);
+    return effect_fade(slot, EndingFadeNegativeListsD);
 }
 
 void abi_EndingEffectFadeD(void)

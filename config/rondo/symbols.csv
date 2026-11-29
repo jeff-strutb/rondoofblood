@@ -1167,3 +1167,8 @@ DD74,abs,MariaKind24Speeds,kind 24's X and Y speed words at its start, four byte
 371F,abs,StageSavedMpr6,MPR6 kept across a stage routine (SaveAndMapStageBanks); the same byte as StageVar371E+1
 26CC,abs,AdpcmReadStub,3 bytes of code the kernel's ADPCM read builds and calls: TMA or TAM; the MPR mask; RTS (0046:45E STA $26CD; 463 STA $26CC; 468 STA $26CE; 46B JSR $26CC)
 26CF,abs,AdpcmReadSavedBank,the bank the kernel's ADPCM read found in the window it maps; put back at its end (0046:46E STA; 4B5 LDA)
+3F,zp,zTitleBeginCleared,cleared by TitleScreenBegin; no filed routine reads it
+9412,abs,EndingFadeNegativeListsA,sector 1E65's ending overlay: EndingEffectFadeA's table of palette lists for a negative list number; a word each
+940E,abs,EndingFadeNegativeListsB,sector 20C0's ending overlay: EndingEffectFadeB's table of palette lists for a negative list number; a word each
+9410,abs,EndingFadeNegativeListsC,sector 224F's ending overlay: EndingEffectFadeC's table of palette lists for a negative list number; a word each
+9416,abs,EndingFadeNegativeListsD,sector 23FA's ending overlay: EndingEffectFadeD's table of palette lists for a negative list number; a word each

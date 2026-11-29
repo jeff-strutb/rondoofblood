@@ -107,10 +107,12 @@ MExit MariaStateDispatch(uint8_t x, uint8_t y)
         handler = mx_none();
         break;
     case STATE_ITEM4_AT:
-        handler = MariaStateItem4(y);
+        MariaStateItem4();
+        handler = mx_none();
         break;
     case STATE_SEQUENCE_AT:
-        handler = MariaStateSequence();
+        MariaStateSequence();
+        handler = mx_none();
         break;
     default:
         mx_exit(e);

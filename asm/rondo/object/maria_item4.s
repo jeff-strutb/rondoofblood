@@ -4,7 +4,7 @@
 ; air).
 ; HOW: STZ, MariaStepIndex, the JMP (table,X).
 ; WAITS: no.
-; Entry: Y the caller's. Exit: as the step's handler, after A and X the step doubled and C its bit 7.
+; Entry: nothing. Exit: nothing its caller reads.
 MariaStateItem4:
     stz a:OBJ_HITBOX_ON+5
     jsr MariaStepIndex
@@ -19,7 +19,7 @@ MariaStateItem4:
 ; Z; MariaReadColumns, MariaFloorCheck, MariaSolidUnderColumn, the columns' bits 2 and 5; MariaItem4Still and the JMP to
 ; MariaItem4ToAir.
 ; WAITS: no.
-; Entry: nothing. Exit: as the routine it ended in.
+; Entry: nothing. Exit: nothing its caller reads.
 MariaItem4Start:
     jsr MariaReadColumns
     jsr MariaLandOnFloor
@@ -47,7 +47,7 @@ MariaItem4Start_at1:
 ; WHAT IT DOES: Item 4 on the ground: animation $28, standing still, step 1.
 ; HOW: MariaSetAnimation, MariaItem4Still, the store.
 ; WAITS: no.
-; Entry: nothing. Exit: A 1, N and Z from it; X the other side; Y and C as MariaSetAnimation left them.
+; Entry: nothing. Exit: nothing its callers read.
 MariaItem4Landed:
     lda #$28
     jsr MariaSetAnimation
@@ -62,8 +62,7 @@ MariaItem4Landed:
 ; (from $10 on, $40 more and $10 less), and counts OBJ_WORK_D on; Z set once it reaches $20.
 ; HOW: zTemp00, zTemp01 and zTemp03 set up; a BSR to MariaCopyVramWord four times; INC of OBJ_WORK_D, CMP #$20.
 ; WAITS: no.
-; Entry: nothing. Exit: A OBJ_WORK_D, N, Z and C from comparing it with $20; Y 4. X kept, V from the subtract when it
-; was made, else kept.
+; Entry: nothing. Exit: Z (true) when OBJ_FLASH_FRAMES has counted to $20; its one caller branches on it.
 MariaItem4CopyTiles:
     lda a:OBJ_FLASH_FRAMES
     cmp #$10
@@ -98,8 +97,7 @@ MariaItem4CopyTiles_to1:
 ; HOW: The VDC's read address, then its write address, from the data ports; the data selected; the word read from the
 ; data ports and written back to them, low byte first.
 ; WAITS: no.
-; Entry: zTemp00 the low byte of both addresses, zTemp01 the read's high byte, zTemp03 the write's. Exit: A the high
-; byte copied, N and Z from it. X, Y, C and V as SelectVramData left them (kept).
+; Entry: nothing. Exit: nothing its one caller reads (it loads A next).
 MariaCopyVramWord:
     jsr VecSelectVramReadAddress
     lda z:zTemp00
@@ -123,7 +121,7 @@ MariaCopyVramWord:
 ; WHAT IT DOES: Item 4's jump: lifted three rows, Y speed $FE80, then in the air.
 ; HOW: MariaLiftThree, the stores, on into MariaItem4ToAir.
 ; WAITS: no.
-; Entry: nothing. Exit: as MariaItem4ToAir; C and V as MariaLiftThree left them.
+; Entry: nothing. Exit: nothing its caller reads.
 MariaItem4Jump:
     jsr MariaLiftThree
     lda #$80
@@ -136,7 +134,7 @@ MariaItem4Jump:
 ; WHAT IT DOES: Item 4 in the air: the pad's third and fourth overrides cleared, step 2.
 ; HOW: The stores.
 ; WAITS: no.
-; Entry: nothing. Exit: A 2, N and Z from it. X, Y, C and V kept.
+; Entry: nothing. Exit: nothing its callers read.
 MariaItem4ToAir:
     stz a:PadOverrides+2
     stz a:PadOverrides+3
@@ -154,7 +152,7 @@ MariaItem4ToAir:
 ; MariaJumpPressed and the JMP to MariaItem4Jump; MariaLandOnFloor; BBR5 and BBR7 of zPadHeld; MariaItem4Blocked under
 ; PHP and PLP; MariaAnimationTick, MariaItem4WalkSpeeds.
 ; WAITS: no.
-; Entry: Y the caller's. Exit: as the routine it ended in, or the store of the other side's override.
+; Entry: nothing. Exit: nothing its caller reads.
 MariaItem4Walk:
     jsr MariaStopX
     jsr MariaItem4Cancel
@@ -226,7 +224,7 @@ MariaItem4Walk_at2:
 ; WHAT IT DOES: Item 4 standing still: frame $42; then the pad override of the side she faces away from cleared.
 ; HOW: The store; OBJ_FACING_LEFT XOR 1 indexes PadOverrides' third byte on.
 ; WAITS: no.
-; Entry: nothing. Exit: A the other side, X it, N and Z from it. Y, C and V kept.
+; Entry: nothing. Exit: nothing its callers read.
 MariaItem4Still:
     lda #$42
     sta a:OBJ_FRAME
@@ -243,8 +241,8 @@ MariaItem4Still_to1:
 ; columns), any of bits 2 and 5 of MariaLowColumnsBlocked's answer, else its bit 5.
 ; HOW: MariaLowColumnsBlocked, the AND; then CPX #2 and CPX #0, whose branches both go to the RTS.
 ; WAITS: no.
-; Entry: nothing. Exit: Z clear when blocked, with N, Z and C from the compares of X; A the AND. X, Y and V as
-; MariaLowColumnsBlocked left them.
+; Entry: nothing. Exit: Z (the result): set when the way ahead is open (no blocking bits, or X 2 or 0 from the column
+; check); its callers branch on it after the nudge back (PHP, PLP).
 MariaItem4Blocked:
     lda a:RichterColumnHit
     ora a:RichterColumnHit+1
@@ -276,7 +274,7 @@ MariaItem4Blocked_at2:
 ; RichterColumnHit by X; MariaReplaceSlotsOneTwoKind5, SoundCommand, MariaStopMoving and the JMP to MariaItem4Landed;
 ; MariaCheckBit3Under; the 16-bit add.
 ; WAITS: no.
-; Entry: Y the caller's. Exit: as the routine it ended in, or the last compare.
+; Entry: nothing. Exit: nothing its caller reads.
 MariaItem4Air:
     jsr MariaItem4Cancel
     bcc MariaItem4Air_at0
@@ -346,7 +344,7 @@ MariaItem4Air_at7:
 ; falls, else she jumps.
 ; HOW: A BSR to MariaClearSlot5AsKind9; the JMPs to MariaToFall and MariaJump.
 ; WAITS: no.
-; Entry: Y the caller's (the sound is given it). Exit: as MariaToFall or MariaJump.
+; Entry: nothing. Exit: nothing its callers read.
 MariaItem4End:
     bsr MariaClearSlot5AsKind9
     lda #$30
@@ -363,7 +361,7 @@ MariaItem4End_to1:
 ; WHAT IT DOES: Whether item 4 is called off: button II pressed with up held.
 ; HOW: Bit 1 of zPadPressed, bit 4 of zPadHeld.
 ; WAITS: no.
-; Entry: nothing. Exit: C the answer; A the last AND, N and Z from it. X, Y and V kept.
+; Entry: nothing. Exit: C (the result) set when II is pressed with up held; its callers branch on C.
 MariaItem4Cancel:
     lda z:zPadPressed
     and #$02
@@ -385,7 +383,7 @@ MariaItem4Cancel_at0:
 ; HOW: MariaAnimationTick; MariaReadColumns, MariaFloorCheck, MariaSolidUnderColumn and the JMP to MariaStand, or
 ; MariaToFall; MariaReadColumns, MariaHasNoFooting, MariaLandOnFloor.
 ; WAITS: no.
-; Entry: nothing. Exit: as the routine it ended in, or the step's INC, or the last check.
+; Entry: nothing. Exit: nothing its caller reads.
 MariaStateSequence:
     jsr MariaAnimationTick
     lda a:OBJ_FRAME

@@ -1047,20 +1047,20 @@ MExit MariaHurtThrownLanded(void);
 MExit MariaStateHurt(uint8_t x, uint8_t y);
 
 /* object/maria_item4.c */
-Regs MariaCopyVramWord(void);
-Regs MariaItem4CopyTiles(void);
-Regs MariaItem4Cancel(void);
-MExit MariaItem4End(uint8_t y);
-Regs MariaItem4ToAir(void);
-Regs MariaItem4Jump(void);
-Regs MariaItem4Still(void);
-MExit MariaItem4Blocked(void);
-MExit MariaItem4Landed(void);
-MExit MariaItem4Start(void);
-MExit MariaItem4Walk(uint8_t y);
-MExit MariaItem4Air(uint8_t y);
-MExit MariaStateItem4(uint8_t y);
-MExit MariaStateSequence(void);
+void MariaCopyVramWord(void);
+bool MariaItem4CopyTiles(void);
+bool MariaItem4Cancel(void);
+void MariaItem4End(void);
+void MariaItem4ToAir(void);
+void MariaItem4Jump(void);
+void MariaItem4Still(void);
+bool MariaItem4Blocked(void);
+void MariaItem4Landed(void);
+void MariaItem4Start(void);
+void MariaItem4Walk(void);
+void MariaItem4Air(void);
+void MariaStateItem4(void);
+void MariaStateSequence(void);
 
 /* object/maria_state.c */
 MExit MariaStateDispatch(uint8_t x, uint8_t y);

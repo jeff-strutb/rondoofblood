@@ -554,6 +554,21 @@ Richter, HUD as the original. The lightning flash (1500) shows the sky white whe
      when the cell has no changed slot in either window. **Measured:** 0 of 40 dumps differ (and 0 at 600-3000);
      medians 56/73/82/84%; frames finished **2,559** (27 fewer than before: the re-uploads into new slots and their
      TakeSlot); never shown 8, late 0, cell-wait vertical blanks 4.
+2e. **The 441 SA-1 frames of 3,000 not finished (2026-11-29, at 2a78534d; measured, not fixed).** SA-1 frames finished
+   every 25 frames from power-on (bsnes), and the profile (`ncart.py --prof`, nprof.py; 55 frames a dump):
+   - **Power-on to ~125: 118.** The S-CPU uploads the SPC700 driver through the IPL with the SA-1 held (item 3).
+   - **~125-450: 198.** The stage's first ~200 game frames run at half rate: every frame 110-120% (64 logged at 330),
+     so each takes two vertical blanks. The profile there is the ordinary frame's (the sprite writer 11%, EmitCell
+     11%, Piece16Tall 4%, SatEntry 4%) with the in-place VRAM edits' NVCellPlace 4% and NVWriteWord 2%: ~20% over.
+   - **~1125-1300: 98.** Frames of 186-300% (SA-1 frames ~1150-1180 on): the profile is half in the in-place sprite
+     VRAM edits: NVCellPlace 19.6%, NVWriteWord 11.5%, NVReadWord 9.5%, Native_MaskVramRowsRandom 5.8%,
+     MaskStageRow 2.4%, MaskStageRowCopy 2.0% (51%). MaskVramRowsRandom masks sprite cells' rows word by word, and
+     each word goes through NVReadWord/NVWriteWord, which work out the word's cell, its pool place and its byte place
+     again (NVCellPlace) for every word.
+   - **~1800-1875: 14; 2100-2175: 4; 2500-3000: 44.** Single frames over 100% (up to ~150%); the profile at 2,740 is
+     the ordinary frame's (idle 42%).
+   - **Next (not built):** the in-place edits' place worked out once per run of words in the same cell (the mask
+     effect's words come in rows of a cell), which the 1125-1300 stretch needs most; then the entry's ~20%.
 3. **Done (2026-11-29): the sound in the native cart.** The SA-1's calls (`native/snd.s`): SoundCommand,
    SoundFrameTick, SoundStopAll, AdpcmLoad, CdSearchTrack, CdPlayOnce/Repeat/Again, cd_pause and cd_fade post to the
    mailbox (BW-RAM $40:0700, the model's state at $40:07C0) through `tools/snes/sound/sa1/soundcall.s`, assembled

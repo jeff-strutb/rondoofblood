@@ -68,8 +68,8 @@ def main():
                                                                                           "$30, $2E"),
                   ("E", "the ending"), ("C", "the continue screen")):
         tot = sum(r[7] for r in rows if p in r[8])
-        print("phase %-2s (%s): %3d cells that follow input; the table every band sees (T2) holds 64, the band tables "
-              "~22 more as shared cells (~32 with T7 a fourth lower table)" % (p, pn, tot))
+        print("phase %-2s (%s): %3d cells that follow input; the table every band sees (T2) holds 64, the lower band's tables "
+              "~10 more as shared cells at best (~22 with T7 a fourth lower table)" % (p, pn, tot))
 
 
 if __name__ == "__main__":

@@ -528,10 +528,21 @@ and it does not fit VRAM. Not built.**
   $2E 6; $2F 27; $30 21. **Cells that follow input, by phase**: the carriage before Death 25; Death's fight with
   $29/$2A **124**; with $2D/$30/$2E **143**; the ending 25; the continue screen 17. **Room for them**: T2 (the one
   table every band sees) 64; the band tables beside sets 5 and 6 (in the fight: a frame needs at most 15 cells
-  above the line and 42 below; the lower band's three tables hold 126-148 cells of them over the fight) about 22
-  more as shared cells (a place in T3 and in each lower table), about 32 with T7 as a fourth lower table. **Short
-  in the fight by 38 and 57 cells (28 and 47 with T7)**; the kinds that make it: the $29/$2D slot (32), Death (24),
-  $2F (27), $30 (21). The other phases fit in T2. Stopped here for Jeff's decision.
+  above the line and 42 below; the lower band's three tables, as the planner fills them for the loop, use 62, 61 and
+  38 of their 64 places, the 5 shared included) about 2 more as shared cells (a place in T3 and in each lower
+  table), about 10 with the loop's cells rebalanced across the three, about 22 with T7 as a fourth lower table.
+  **Short in the fight by about 50 and 69 cells (38 and 57 with T7)**; the kinds that make it: the $29/$2D slot
+  (32), Death (24), $2F (27), $30 (21). The other phases fit in T2.
+  **Read further from the code (the coordinator's questions):** $30's list ($C0FC: 17 pairs) lives 61 frames + its
+  start; $2D starts one every fourth wave-counter frame until it is hurt (SpawnType30EveryFourthFrame 025C:797), so
+  16 at once. $2F's list ($C076: 24 pairs of 2 frames, 78-101) lives 48 frames + its start; $2D starts one at each of
+  eight marks a 64-frame wave (SpawnType2FAtWaveMarks 025C:7ED), Death on hits. Every live copy plays the same
+  list a few frames apart, so between them all its frames are on the picture: one shared copy (27, 21 cells) is the
+  least either needs; a slot per object would be 16 x 8 cells for $30. Death ($27), $28 and $2D are drawn in the
+  same frames (seed 2, g 6,472-6,722), and $29 and $2D share slot $50, so the fight's peak is the $2D half: 143.
+  A pool of slots taken at spawn does not lower that peak (the single objects already have slots, the many-copy
+  kinds one shared copy each), and it would assign at run time where Jeff's ruling places at build time.
+  Stopped here for Jeff's decision.
 - **A per-frame band line** (the OBSEL switch chosen each frame from where the objects are): in 799 of the 1,466
   frames the input-driven objects reach lines the gallop is on, so no line separates them; their slots still need
   the common table.

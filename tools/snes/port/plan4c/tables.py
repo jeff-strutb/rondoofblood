@@ -164,7 +164,7 @@ def plan(cut=128, end=None, loops=3):
                     C[c] = (k, i)
         pick[g] = t
     global LAST
-    LAST = {"shared_at": shared_at, "free0": free0, "src": src, "loop0": loop0, "parts": parts, "nd": nd,
+    LAST = {"cells": cells, "shared_at": shared_at, "free0": free0, "src": src, "loop0": loop0, "parts": parts, "nd": nd,
             "drift": drift, "streamed": st}
     return seq, loads, pick
 

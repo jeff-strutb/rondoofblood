@@ -1199,7 +1199,10 @@ void abi_AimAwayThenDelay0EBF(void)
 void FlyUntilCount0EBF(uint8_t slot)
 {
     ldy(0x02);
-    sub_(FaceAndAnimate0EBF, slot, 0xD433);
+    cpu.x = slot;
+    jsr_push(0xD433);
+    abi_FaceAndAnimate0EBF();
+    jsr_pop();
     abi_nz(DEC8(OBJ->work_d[slot]));
     if ((cpu.p & P_Z) == 0) {
         axis_move_exit_shim(ApplyVelocityX(slot));

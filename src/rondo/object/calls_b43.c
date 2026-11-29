@@ -990,7 +990,7 @@ void PieceWhenDue0EBF(uint8_t slot)
     }
     abi_nz(INC8(OBJ->work_e[slot]));
     jsr_push(0xD52C);
-    ClearOneEmptyOf20to27_0EBF();
+    abi_ClearOneEmptyOf20to27_0EBF();
     jsr_pop();
     if ((cpu.p & P_C) != 0) {
         push8(cpu.y);

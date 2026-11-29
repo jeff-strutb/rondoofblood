@@ -708,7 +708,7 @@ void HopBackOrWalk101C(uint8_t slot, uint8_t y, bool carry)
     if (substate == 1) {
         cpu.y = y;
         abi_flag(P_C, carry);
-        LandThenFrame74_101C(slot);
+        LandThenFrame74_101C(slot, cpu.y);
         return;
     }
     if (DEC8(OBJ->anim_timer[slot]) == 0) {

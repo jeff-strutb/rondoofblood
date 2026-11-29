@@ -13,11 +13,11 @@
 #include "calls_b.h"
 #include "calls_b3.h"
 
-void FaceAndAnimate0EBE(uint8_t slot);
+FrameStep FaceAndAnimate0EBE(uint8_t slot, uint8_t *y);
 void abi_FaceAndAnimate0EBE(void);
-void FaceAndAnimate0EBF(uint8_t slot);
+FrameStep FaceAndAnimate0EBF(uint8_t slot, uint8_t *y);
 void abi_FaceAndAnimate0EBF(void);
-void FaceAndAnimate161C(uint8_t slot);
+FrameStep FaceAndAnimate161C(uint8_t slot, uint8_t *y);
 void abi_FaceAndAnimate161C(void);
 void LoadFrameByArg05CC(uint8_t slot);
 void abi_LoadFrameByArg05CC(void);
@@ -29,11 +29,11 @@ void StartKind9BOnBeat101B(uint8_t slot);
 void abi_StartKind9BOnBeat101B(void);
 void RestartIntoStateTwo101B(uint8_t slot);
 void abi_RestartIntoStateTwo101B(void);
-void LandThenFrame74_101C(uint8_t slot);
+void LandThenFrame74_101C(uint8_t slot, uint8_t y);
 void abi_LandThenFrame74_101C(void);
 void WakeWhenNear101F(uint8_t slot);
 void abi_WakeWhenNear101F(void);
-void SoundHitOffWait10CC(uint8_t slot);
+void SoundHitOffWait10CC(uint8_t slot, uint8_t y);
 void abi_SoundHitOffWait10CC(void);
 void LoadByPieceSlot16CC(uint8_t slot);
 void abi_LoadByPieceSlot16CC(void);
@@ -47,7 +47,7 @@ void CallWhenLowAndDue0EBC(uint8_t slot);
 void abi_CallWhenLowAndDue0EBC(void);
 void ClearUnlessScriptFive12DB(uint8_t slot);
 void abi_ClearUnlessScriptFive12DB(void);
-void WaitThenScriptSound16CB(uint8_t slot);
+void WaitThenScriptSound16CB(uint8_t slot, uint8_t y);
 void abi_WaitThenScriptSound16CB(void);
 void ListThenWait05CB(uint8_t slot);
 void abi_ListThenWait05CB(void);
@@ -59,7 +59,7 @@ void StartSevenKind26_0E0C(uint8_t slot);
 void abi_StartSevenKind26_0E0C(void);
 void FaceCallStateTwelve0F6C(uint8_t slot);
 void abi_FaceCallStateTwelve0F6C(void);
-void ClearOneEmptyOf20to27_0EBF(void);
+bool ClearOneEmptyOf20to27_0EBF(uint8_t *empty);
 void abi_ClearOneEmptyOf20to27_0EBF(void);
 
 #endif

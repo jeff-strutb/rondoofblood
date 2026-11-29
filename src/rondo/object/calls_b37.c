@@ -337,7 +337,8 @@ void AnimateThenBecome9C_0EBF(uint8_t slot)
 {
     ldy(0x08);
     jsr_push(0xD467);
-    FaceAndAnimate0EBF(slot);
+    cpu.x = slot;
+    abi_FaceAndAnimate0EBF();
     jsr_pop();
     if ((cpu.p & P_Z) == 0) {
         return;

@@ -1,0 +1,278 @@
+/*
+ * snesbox: the prototype cart run headless on the cycle-accurate bsnes core (the Stunt Race FX decomp's
+ * patched build: tools/toolchains/bsnes in that repo), with its speed shortcuts off, as sfxbox runs it.
+ *
+ *   snesbox --core LIB --rom ROM --script FILE --out DIR
+ *
+ * Script, one command per line ('#' starts a comment):
+ *   wait N          run N frames, the pad released
+ *   press B[+B] N   hold buttons N frames (B Y SELECT START UP DOWN LEFT RIGHT A X L R)
+ *   shot NAME       the last frame as DIR/NAME.ppm
+ *   iram NAME       the SA-1's I-RAM ($00:3000-$37FF, 2 KB) as DIR/NAME.iram
+ *   bwram NAME      BW-RAM ($40:0000-$43:FFFF, 256 KB) as DIR/NAME.bwram
+ *   video NAME      VRAM (64 KB), OAM (544 B) and CGRAM (512 B) as DIR/NAME.vid
+ *   wram NAME       S-CPU work RAM (128 KB) as DIR/NAME.wram
+ * Memory is read through the core's S-CPU bus between frames (I-RAM, BW-RAM: no side effects).
+ */
+#include <dlfcn.h>
+#include <stdint.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+
+#include "libretro.h"
+
+static const char *outdir;
+static unsigned pixfmt = RETRO_PIXEL_FORMAT_0RGB1555;
+static uint32_t frame[512 * 512];
+static unsigned fw, fh;
+static uint16_t pad;
+static unsigned long frames;
+
+static bool env(unsigned cmd, void *data)
+{
+    switch (cmd) {
+    case RETRO_ENVIRONMENT_GET_SYSTEM_DIRECTORY:
+    case RETRO_ENVIRONMENT_GET_SAVE_DIRECTORY:
+        *(const char **)data = outdir;
+        return true;
+    case RETRO_ENVIRONMENT_SET_PIXEL_FORMAT:
+        pixfmt = *(const unsigned *)data;
+        return true;
+    case RETRO_ENVIRONMENT_GET_CAN_DUPE:
+        *(bool *)data = true;
+        return true;
+    case RETRO_ENVIRONMENT_GET_VARIABLE: {
+        /* sfxbox's answers: no speed shortcuts (scanline PPU, fast DSP, delayed coprocessor sync), no
+           overclock; and no entropy, so work RAM starts the same every run */
+        struct retro_variable *v = data;
+        static const char *fixed[][2] = {
+            { "bsnes_ppu_fast", "OFF" }, { "bsnes_dsp_fast", "OFF" }, { "bsnes_coprocessor_delayed_sync", "OFF" },
+            { "bsnes_cpu_overclock", "100" }, { "bsnes_cpu_sfx_overclock", "100" },
+            { "bsnes_cpu_sa1_overclock", "100" }, { "bsnes_sa1_overclock", "100" }, { "bsnes_entropy", "None" },
+            { "bsnes_hotfixes", "OFF" },
+        };
+        for (unsigned i = 0; i < sizeof fixed / sizeof fixed[0]; i++)
+            if (!strcmp(v->key, fixed[i][0])) {
+                v->value = fixed[i][1];
+                return true;
+            }
+        return false;
+    }
+    default:
+        return false;
+    }
+}
+
+static void video(const void *data, unsigned w, unsigned h, size_t pitch)
+{
+    if (!data)
+        return;
+    if (w > 512) w = 512;
+    if (h > 512) h = 512;
+    fw = w;
+    fh = h;
+    for (unsigned y = 0; y < h; y++) {
+        const uint8_t *row = (const uint8_t *)data + y * pitch;
+        for (unsigned x = 0; x < w; x++) {
+            uint32_t c;
+            if (pixfmt == RETRO_PIXEL_FORMAT_XRGB8888)
+                c = ((const uint32_t *)row)[x];
+            else {
+                uint16_t p = ((const uint16_t *)row)[x];
+                if (pixfmt == RETRO_PIXEL_FORMAT_RGB565)
+                    c = ((p >> 11 & 31) << 19) | ((p >> 5 & 63) << 10) | ((p & 31) << 3);
+                else
+                    c = ((p >> 10 & 31) << 19) | ((p >> 5 & 31) << 11) | ((p & 31) << 3);
+            }
+            frame[y * 512 + x] = c;
+        }
+    }
+}
+
+static void audio(int16_t l, int16_t r) { (void)l; (void)r; }
+static size_t audio_batch(const int16_t *d, size_t n) { (void)d; return n; }
+static void poll(void) {}
+static int16_t input(unsigned port, unsigned device, unsigned index, unsigned id)
+{
+    (void)index;
+    if (port || device != RETRO_DEVICE_JOYPAD)
+        return 0;
+    if (id == RETRO_DEVICE_ID_JOYPAD_MASK)
+        return (int16_t)pad;
+    return (pad >> id) & 1;
+}
+
+static uint16_t buttons(const char *s)
+{
+    static const struct { const char *n; unsigned id; } b[] = {
+        { "B", RETRO_DEVICE_ID_JOYPAD_B }, { "Y", RETRO_DEVICE_ID_JOYPAD_Y },
+        { "SELECT", RETRO_DEVICE_ID_JOYPAD_SELECT }, { "START", RETRO_DEVICE_ID_JOYPAD_START },
+        { "UP", RETRO_DEVICE_ID_JOYPAD_UP }, { "DOWN", RETRO_DEVICE_ID_JOYPAD_DOWN },
+        { "LEFT", RETRO_DEVICE_ID_JOYPAD_LEFT }, { "RIGHT", RETRO_DEVICE_ID_JOYPAD_RIGHT },
+        { "A", RETRO_DEVICE_ID_JOYPAD_A }, { "X", RETRO_DEVICE_ID_JOYPAD_X },
+        { "L", RETRO_DEVICE_ID_JOYPAD_L }, { "R", RETRO_DEVICE_ID_JOYPAD_R },
+    };
+    uint16_t m = 0;
+    char buf[128];
+    snprintf(buf, sizeof buf, "%s", s);
+    for (char *t = strtok(buf, "+"); t; t = strtok(NULL, "+")) {
+        unsigned i;
+        for (i = 0; i < sizeof b / sizeof b[0]; i++)
+            if (!strcmp(t, b[i].n))
+                break;
+        if (i == sizeof b / sizeof b[0]) {
+            fprintf(stderr, "snesbox: unknown button %s\n", t);
+            exit(2);
+        }
+        m |= 1u << b[i].id;
+    }
+    return m;
+}
+
+static void (*run_p)(void);
+static uint8_t (*bus_read)(uint32_t);
+static void (*snapshot)(uint8_t *);
+
+static void run(unsigned long n)
+{
+    while (n--) {
+        run_p();
+        frames++;
+    }
+}
+
+static FILE *open_out(const char *name, const char *ext)
+{
+    char path[4096];
+    snprintf(path, sizeof path, "%s/%s.%s", outdir, name, ext);
+    FILE *f = fopen(path, "wb");
+    if (!f) {
+        perror(path);
+        exit(1);
+    }
+    return f;
+}
+
+static void dump_bus(const char *name, const char *ext, uint32_t from, uint32_t n)
+{
+    FILE *f = open_out(name, ext);
+    for (uint32_t i = 0; i < n; i++)
+        fputc(bus_read(from + i), f);
+    fclose(f);
+}
+
+static void *sym(void *lib, const char *n)
+{
+    void *p = dlsym(lib, n);
+    if (!p) {
+        fprintf(stderr, "snesbox: core has no %s\n", n);
+        exit(1);
+    }
+    return p;
+}
+
+int main(int argc, char **argv)
+{
+    const char *core = NULL, *rom = NULL, *script = NULL;
+    for (int i = 1; i + 1 < argc; i += 2) {
+        if (!strcmp(argv[i], "--core")) core = argv[i + 1];
+        else if (!strcmp(argv[i], "--rom")) rom = argv[i + 1];
+        else if (!strcmp(argv[i], "--script")) script = argv[i + 1];
+        else if (!strcmp(argv[i], "--out")) outdir = argv[i + 1];
+    }
+    if (!core || !rom || !script || !outdir) {
+        fprintf(stderr, "usage: snesbox --core LIB --rom ROM --script FILE --out DIR\n");
+        return 2;
+    }
+    void *lib = dlopen(core, RTLD_NOW | RTLD_LOCAL);
+    if (!lib) {
+        fprintf(stderr, "snesbox: %s\n", dlerror());
+        return 1;
+    }
+    ((void (*)(retro_environment_t))sym(lib, "retro_set_environment"))(env);
+    ((void (*)(retro_video_refresh_t))sym(lib, "retro_set_video_refresh"))(video);
+    ((void (*)(retro_audio_sample_t))sym(lib, "retro_set_audio_sample"))(audio);
+    ((void (*)(retro_audio_sample_batch_t))sym(lib, "retro_set_audio_sample_batch"))(audio_batch);
+    ((void (*)(retro_input_poll_t))sym(lib, "retro_set_input_poll"))(poll);
+    ((void (*)(retro_input_state_t))sym(lib, "retro_set_input_state"))(input);
+    ((void (*)(void))sym(lib, "retro_init"))();
+    run_p = (void (*)(void))sym(lib, "retro_run");
+    bus_read = (uint8_t (*)(uint32_t))sym(lib, "sfxbox_core_bus_read");
+    snapshot = (void (*)(uint8_t *))sym(lib, "sfxbox_core_snapshot");
+    FILE *rf = fopen(rom, "rb");
+    if (!rf) {
+        perror(rom);
+        return 1;
+    }
+    fseek(rf, 0, SEEK_END);
+    long n = ftell(rf);
+    fseek(rf, 0, SEEK_SET);
+    uint8_t *data = malloc((size_t)n);
+    if (fread(data, 1, (size_t)n, rf) != (size_t)n) {
+        fprintf(stderr, "snesbox: short read %s\n", rom);
+        return 1;
+    }
+    fclose(rf);
+    struct retro_game_info gi = { rom, data, (size_t)n, NULL };
+    if (!((bool (*)(const struct retro_game_info *))sym(lib, "retro_load_game"))(&gi)) {
+        fprintf(stderr, "snesbox: the core did not load %s\n", rom);
+        return 1;
+    }
+    ((void (*)(unsigned, unsigned))sym(lib, "retro_set_controller_port_device"))(0, RETRO_DEVICE_JOYPAD);
+    FILE *s = fopen(script, "r");
+    if (!s) {
+        perror(script);
+        return 1;
+    }
+    char line[512];
+    static uint8_t snap[0x20000 + 0x10000 + 0x10000 + 544 + 512 + 0x10000];
+    while (fgets(line, sizeof line, s)) {
+        char cmd[32], a1[128];
+        unsigned long k = 0;
+        char *h = strchr(line, '#');
+        if (h) *h = 0;
+        int c = sscanf(line, "%31s %127s %lu", cmd, a1, &k);
+        if (c <= 0)
+            continue;
+        if (!strcmp(cmd, "wait") && c >= 2) {
+            pad = 0;
+            run(strtoul(a1, NULL, 10));
+        } else if (!strcmp(cmd, "press") && c == 3) {
+            pad = buttons(a1);
+            run(k);
+            pad = 0;
+        } else if (!strcmp(cmd, "shot") && c == 2) {
+            FILE *f = open_out(a1, "ppm");
+            fprintf(f, "P6\n%u %u\n255\n", fw, fh);
+            for (unsigned y = 0; y < fh; y++)
+                for (unsigned x = 0; x < fw; x++) {
+                    uint32_t p = frame[y * 512 + x];
+                    fputc(p >> 16 & 255, f);
+                    fputc(p >> 8 & 255, f);
+                    fputc(p & 255, f);
+                }
+            fclose(f);
+        } else if (!strcmp(cmd, "iram") && c == 2) {
+            dump_bus(a1, "iram", 0x003000, 0x800);
+        } else if (!strcmp(cmd, "bwram") && c == 2) {
+            dump_bus(a1, "bwram", 0x400000, 0x40000);
+        } else if (!strcmp(cmd, "video") && c == 2) {
+            snapshot(snap);
+            FILE *f = open_out(a1, "vid");
+            fwrite(snap + 0x30000, 1, 0x10000 + 544 + 512, f);
+            fclose(f);
+        } else if (!strcmp(cmd, "wram") && c == 2) {
+            snapshot(snap);
+            FILE *f = open_out(a1, "wram");
+            fwrite(snap, 1, 0x20000, f);
+            fclose(f);
+        } else {
+            fprintf(stderr, "snesbox: bad line: %s", line);
+            return 2;
+        }
+    }
+    fclose(s);
+    printf("snesbox: %lu frames\n", frames);
+    return 0;
+}

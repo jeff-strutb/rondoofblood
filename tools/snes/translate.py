@@ -93,19 +93,15 @@ class Unit:
         self.name, self.key, self.insns = name, key, []
 
 
-def main():
-    key = sys.argv[1] if len(sys.argv) > 1 else "stage00-R"
-    patch_body()
-    disc = codemap.Disc()
-    mems = codemap.Memories(disc)
-    mem = dict(mems.all())[key]
+def build_map(disc, mems, key, mem):
+    """codemap's map of one memory, two passes as codemap.follow_all makes them, and the code after a call
+    whose callee may pull its caller's return address followed too (on its other paths the callee returns,
+    so the code after the call runs; codemap stops there)."""
     kmpr = mems.kernel_mpr
     m = codemap.scene_map(disc, mem, key, kmpr, None)
     consts = {a: next(iter(v)) for a, v in m.gstores.items() if len(v) == 1 and None not in v}
     m = codemap.scene_map(disc, mem, key, kmpr, consts, m.table_limits())
-    # After a call whose callee pulls its caller's return address on some paths, the map does not go on (the
-    # call may not come back); on its other paths the callee returns, so the code after the call is followed
-    # too, as a root, with the MPRs of the call.
+    tried = set()
     while True:
         kept = m.kept()
         reached_now = {(d, pc) for d, pcs in kept.items() for pc in pcs}
@@ -115,17 +111,96 @@ def main():
             n, name, mode, ops, target = disc.decode(d, pc)
             if name not in ("jsr", "bsr") or target >= 0xE000:
                 continue
-            for s in m.at.get((d, pc), ()):
-                td = m.place(target, s)[0] if target >> 13 != pc >> 13 else d + target - pc
-                if (td, target) in consumed and (d + n, pc + n) not in reached_now:
-                    new.append((d + n, pc + n, s))
+            for st in m.at.get((d, pc), ()):
+                td = m.place(target, st)[0] if target >> 13 != pc >> 13 else d + target - pc
+                if (td, target) in consumed and (d + n, pc + n) not in reached_now and \
+                        (d + n, pc + n, st) not in tried:
+                    tried.add((d + n, pc + n, st))
+                    new.append((d + n, pc + n, st))
         if not new:
             break
-        for d, pc, s in new:
+        for d, pc, st in new:
             m.caller = None
-            m.call(d, pc, codemap.St(s), "after a call whose callee may pull its return address")
+            m.call(d, pc, codemap.St(st), "after a call whose callee may pull its return address")
         m.drain()
-    keys = sorted((d, pc) for d, pcs in kept.items() for pc in pcs)
+    m.kentries = {(k[0], k[1]) for k in m.keep}
+    return m
+
+
+class Phases:
+    """The maps of the memories one run goes through, seen as one: an instruction is reached if any phase
+    reaches it, under the MPRs of every phase; an address in a window is one disc byte only where every
+    phase that loaded that bank agrees, else None (the runtime picks the code loaded there)."""
+
+    def __init__(self, maps):
+        self.maps = maps
+        self.at = collections.defaultdict(set)
+        for m in maps:
+            for k, v in m.at.items():
+                self.at[k] |= v
+        self.keep = set().union(*(m.keep for m in maps))
+        self.rtsd = set().union(*(m.rtsd for m in maps))
+        self.consumed = set().union(*(m.consumed for m in maps))
+
+    def place(self, pc, mpr):
+        ds = set()
+        for m in self.maps:
+            d, why = m.place(pc, mpr)
+            if d is not None:
+                ds.add(d)
+        if len(ds) == 1:
+            return ds.pop(), None
+        return None, "differs by phase" if ds else "not placed"
+
+
+# The prototype's run: the boot's memory (KernelStart, scenes 4 and 6), then stage 0's. In stage 0's memory
+# bank $6C's first three sectors are $251-$253, not the boot's $C5-$C7: scene $12 reads $249-$253 to banks
+# $68, $6B and $6F, and its overlay call moves $251-$253 into $6C. codemap does not follow that move (it
+# models the disc reads); the original's RAM in the prologue (Beetle, the census run) has $6C = $251, $252,
+# and $253 with its variables changed, which the translated game reproduces.
+# The boot phase is taken only as far as KernelStart and the scene overlay's entry (which its scene loads
+# call) reach in it: its other code (the title, the menus) does not run in the prototype.
+PHASES = {"stage00-R": [("boot04-06", None, (0x43 * 2048 + 0xF9, 0x40F9)), ("stage00-R", {0x6C: [(0, 0x251, 3)]}, None)]}
+
+
+def reached_from(m, root):
+    """{disc: {run}} of the bodies the code map's call graph reaches from the entry at root (disc, run)."""
+    work = [k for k in m.keep if root in m.bodies.get(k, ()) or (k[1] == 0x8006 and k[2][4] == codemap.BASE + 4)]
+    seen = set()
+    while work:
+        k = work.pop()
+        if k in seen:
+            continue
+        seen.add(k)
+        work += [c for c in m.graph.get(k, ()) if c in m.keep]
+    out = {}
+    for k in seen:
+        for (d, pc) in m.bodies.get(k, ()):
+            out.setdefault(d, set()).add(pc)
+    return out
+
+
+def main():
+    key = sys.argv[1] if len(sys.argv) > 1 else "stage00-R"
+    patch_body()
+    disc = codemap.Disc()
+    mems = codemap.Memories(disc)
+    allm = dict(mems.all())
+    maps = []
+    keys = set()
+    for name, moves, root in PHASES.get(key, [(key, None, None)]):
+        mem = codemap.Mem(allm[name])
+        for bank, runs in (moves or {}).items():
+            for off, sector, count in runs:
+                a = mem.b[bank]
+                for i in range(count * 2048):
+                    a[off + i] = sector * 2048 + i
+        mm = build_map(disc, mems, name, mem)
+        maps.append(mm)
+        kept = mm.kept() if root is None else reached_from(mm, root)
+        keys |= {(d, pc) for d, pcs in kept.items() for pc in pcs}
+    m = Phases(maps)
+    keys = sorted(keys)
     reached = set(keys)
     t = Translator(disc, m, reached, key)
     t.run(keys)
@@ -259,8 +334,31 @@ class Translator:
         return list(units.values())
 
     # ------------------------------------------------------------------ emission
+    def find_pushed_returns(self, units):
+        """LDA #hi, PHA, LDA #lo, PHA: a return address the code pushes for a later RTS (the address less one).
+        The stack holds the translated code's addresses, so the two immediates become the translated
+        instruction's address less one (all of the code is in one bank). {(disc, run): ('>' or '<', label)}."""
+        out = {}
+        for u in units:
+            ins = u.insns
+            for i in range(len(ins) - 3):
+                dd = [self.dec(*k) for k in ins[i:i + 4]]
+                if [x[1] for x in dd] != ["lda", "pha", "lda", "pha"] or dd[0][2] != "imm" or dd[2][2] != "imm":
+                    continue
+                if any(ins[i + j + 1][0] != ins[i + j][0] + dd[j][0] for j in range(3)):
+                    continue                          # not one straight run of instructions
+                target = ((dd[0][3][0] << 8) | dd[2][3][0]) + 1
+                d0, pc0 = ins[i]
+                tk = self.target_key(d0, pc0, target)
+                if tk is None or tk not in self.reached:
+                    continue
+                out[ins[i]] = (">", lab(*tk))
+                out[ins[i + 2]] = ("<", lab(*tk))
+        return out
+
     def run(self, keys):
         units = self.pieces(keys)
+        self.pushed_return = self.find_pushed_returns(units)
         self.unit_of = {k: u for u in units for k in u.insns}
         out = [".p816", ".a8", ".i8", ".smart -", '.include "runtime.inc"', ""]
         bank_size = 0
@@ -279,6 +377,7 @@ class Translator:
             bodies.append((bank, u, lines))
         nbanks = bank + 1
         if nbanks > 1:
+            print("units by size:", sorted(((sz, n) for n, sz in sizes.items()), reverse=True)[:5], sum(sizes.values()))
             raise SystemExit("translate: the memory's code needs %d banks; one is all the JSR/RTS model allows" % nbanks)
         for b in range(nbanks):
             out.append('.segment "GAME%02d"' % b)
@@ -288,6 +387,7 @@ class Translator:
                 out.append("; ---- %s  (%s)" % (u.name, "%04X:%03X run %04X" % (u.key[1] // 2048, u.key[1] % 2048,
                                                                                    u.key[2])))
                 out += [ln for ln, _ in lines]
+        out += self.harness()
         entries = self.entries()
         os.makedirs(OUT, exist_ok=True)
         with open(os.path.join(OUT, "game.s"), "w") as f:
@@ -305,6 +405,33 @@ class Translator:
         for e in self.errors[:40]:
             print("  refused:", e)
 
+    def label_of(self, name):
+        for k, v in self.names.items():
+            if v == name and k in self.reached:
+                return lab(*k)
+        raise SystemExit("translate: no reached routine named " + name)
+
+    def harness(self):
+        """The prototype's way into stage 0. KernelStart runs as the original does (RAM cleared, the card's
+        set-up, scenes 4 and 6, the interrupt handlers); its last instruction, the jump to KernelIdle, comes
+        here instead. A new game reaches the prologue through the opening's screens (mode 10, ModeEnding) with
+        zStage $40 (stage 0, bit 6: a new run; the original's RAM at the prologue, read from the Beetle
+        harness, shows it), and Richter chosen (zCharacter 0) with no character's scene loaded yet
+        (zCharacterLoaded $FF, as ModeBoot leaves it), with the map size ModeBoot gives the card (ex_scrsiz 5,
+        64 x 64). The harness sets those and runs what ModeEnding does
+        when the screens are done (ModeEnding_at0: ResetGameState, scene 5, StageEnter, ResetScoreCounters,
+        mode 5), as inside that frame: zFrameBusy set and interrupts on, so the frame interrupts it waits
+        on take the late-frame path (video and sound only). Then zFrameBusy is cleared and the kernel idles;
+        from the next frame interrupt the stage's frames run."""
+        return ["", "; ---- the prototype's harness (translate.py: harness)", ".export ProtoEntry, ProtoHarness",
+                "ProtoEntry := %s" % self.label_of("KernelStart"),
+                "ProtoHarness:", "    sei", "    lda #$01", "    sta z:$33 ; zFrameBusy", "    cli",
+                "    lda #$05", "    jsl Bios_E069 ; ex_scrsiz: the 64 x 64 map ModeBoot sets",
+                "    lda #$40", "    sta z:$81 ; zStage: stage 0, a new run", "    stz z:$9F ; zCharacter",
+                "    lda #$FF", "    sta z:$A0 ; zCharacterLoaded", "    lda #$0A", "    sta z:$30 ; zGameMode",
+                "    jsr %s ; ModeEnding_at0" % self.label_of("ModeEnding_at0"),
+                "    sei", "    stz z:$33 ; zFrameBusy", "    cli", "    jmp %s ; KernelIdle" % self.label_of("KernelIdle")]
+
     def entries(self):
         """Every entry the code map followed: the runtime's lookup by (bank at the target, run address)."""
         out = {}
@@ -315,15 +442,18 @@ class Translator:
             bank = mpr[pc >> 13]
             if bank is None:
                 continue
-            out[(bank, pc)] = lab(d, pc)
-        # the targets of tables and pushed returns are entries too (codemap enters them as calls)
+            out[(bank, pc, d)] = lab(d, pc)
+        # (bank, run) can hold different code in different phases: each entry carries its first two disc
+        # bytes, which the runtime compares with what is loaded there (Lookup)
         return sorted(out.items())
 
     def entry_table(self, entries):
-        s = ['', '.segment "ENTRY"', '; the entry points: bank, run address, 24-bit translated address',
+        s = ['', '.segment "ENTRY"', '; the entry points: bank, run address, translated address (in GameBank), the first two disc bytes',
              '.export EntryTable, EntryCount', '; sorted by bank, then run address; the code is all in bank GameBank', 'EntryCount: .word %d' % len(entries), 'EntryTable:']
-        for (bank, pc), l in entries:
-            s.append("    .byte $%02X\n    .word $%04X, %s" % (bank, pc, l))
+        buf = self.disc.buf
+        for (bank, pc, d), l in entries:
+            s.append("    .byte $%02X\n    .word $%04X, .loword(%s)\n    .byte $%02X, $%02X" % (
+                bank, pc, l, buf[d], buf[d + 1]))
         return "\n".join(s) + "\n"
 
     def err(self, d, pc, why):
@@ -339,6 +469,11 @@ class Translator:
                 add("; %s" % nm, 0)
             add("%s:" % lab(d, pc), 0)
             n, name, mode, ops, target = self.dec(d, pc)
+            if u.name == "KernelStart" and name == "jmp" and self.names.get(self.target_key(d, pc, target)) == \
+                    "KernelIdle":
+                add("    jmp ProtoHarness ; the prototype's harness, in place of jmp KernelIdle", 3)
+                self.count["harness hook"] += 1
+                continue
             for text, size in self.insn(u, d, pc, n, name, mode, ops, target):
                 add("    " + text, size)
             # fall-through into code the unit does not hold next
@@ -346,10 +481,14 @@ class Translator:
                 nx = self.next_of(d, pc, n)
                 following = u.insns[i + 1] if i + 1 < len(u.insns) else None
                 if nx != following:
-                    if nx is None or nx not in self.reached:
+                    if nx is None and (pc + n) & 0x1FFF == 0:
+                        add("    jsl HwJmpDyn ; into the next window, whose bank differs by phase", 4)
+                        add("    .word $%04X" % ((pc + n) & 0xFFFF), 2)
+                        self.count["fall-through into a window found at run time"] += 1
+                    elif nx is None or nx not in self.reached:
                         self.err(d, pc, "falls through into code not reached")
                     else:
-                        add("jmp %s" % lab(*nx), 3)
+                        add("    jmp %s" % lab(*nx), 3)
                         self.count["fall-through jml"] += 1
         return self.relax(lines, u)
 
@@ -494,6 +633,10 @@ class Translator:
             c["plain"] += 1
             return [(name if mode == "imp" else name + " a", 1)]
         if mode == "imm":
+            pushed = self.pushed_return.get((d, pc))
+            if pushed:
+                c["return address pushed: translated"] += 1
+                return [("%s #%s(%s-1)" % (name, pushed[0], pushed[1]), 2)]
             c["plain"] += 1
             return [("%s #$%02X" % (name, ops[0]), 2)]
         if mode in ("zp", "zpx", "zpy"):
@@ -509,7 +652,7 @@ class Translator:
 
     def indirect(self, d, pc, name, mode, zp, st):
         c = self.count
-        txt = {"izp": "(z:$%02X)", "izy": "(z:$%02X),y", "izx": "(z:$%02X,x)"}[mode] % zp
+        txt = {"izp": "($%02X)", "izy": "($%02X),y", "izx": "($%02X,x)"}[mode] % zp
         kind = {"izy": 0, "izp": 1, "izx": 2}[mode]
         if name not in LONG_OPS:
             self.err(d, pc, "indirect operand on %s" % name)
@@ -587,7 +730,13 @@ if __name__ == "__main__":
     sys.setrecursionlimit(200000)
     threading.stack_size(1 << 30)
     rc = []
-    th = threading.Thread(target=lambda: rc.append(main()))
+    def guarded():
+        try:
+            rc.append(main())
+        except SystemExit as e:
+            print(e)
+            rc.append(1)
+    th = threading.Thread(target=guarded)
     th.start()
     th.join()
     sys.exit(rc[0] if rc else 1)

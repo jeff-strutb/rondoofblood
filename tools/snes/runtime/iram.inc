@@ -1,0 +1,66 @@
+; iram.inc -- the SA-1's I-RAM, shared by both processors ($00:3000-$37FF on both buses).
+;
+; The SA-1's helpers run with the direct page at $3000, so the dp names below (d...) are offsets into it.
+
+RING        = $43C000           ; BW-RAM: the SA-1's events for the S-CPU (the PC Engine's video writes), 16 KB
+RINGSIZE    = $2000             ; (8 KB; $43:E000-$FFFF is the DIAG builds' helper trace)
+TRACE       = $43E000           ; DIAG: 1024 x 8: return address (3), S (2), InFrame, the frame count (2)
+
+RingWp      = $3000             ; 16-bit: where the SA-1 writes the next event
+RingRp      = $3002             ; 16-bit: where the S-CPU reads the next event
+SaFrames    = $3004             ; 16-bit: frame interrupts the SA-1 has taken
+SaReady     = $3006             ; the SA-1 has booted and wants frames
+Ptr         = $3008             ; 3: the inline bytes after a helper's JSL
+dpPtr        = $08
+Ea          = $300B             ; 3: an effective address
+dpEa         = $0B
+Tmp         = $300E             ; 2
+Tmp2        = $3010             ; 2
+Mpr         = $3012             ; 8: the HuC6280's MPRs as the game set them
+MmuBank     = $301A             ; 8: each window's bank home: SNES bank
+MmuHi       = $3022             ; 8: each window's bank home: the high byte of its 16-bit base
+FarStub     = $302A             ; 6: op, 24-bit address, CLI or NOP, RTL
+IoTempAddr  = $3030             ; an I/O byte read for an ALU instruction
+VdcSel      = $3031             ; the VDC register the game selected
+VdcStatus   = $3032             ; the VDC status the game reads ($20 vblank)
+VdcLatch    = $3033             ; VWR's low byte, kept until the high byte writes the word
+VdcReg      = $3034             ; 20 words: the VDC's registers as written ($3034-$305B)
+VceAddr     = $305C             ; 16-bit: the colour address
+VceLatch    = $305E
+EvLen       = $305F             ; bytes in EvBuf
+VramReqAddr = $3060             ; 16-bit
+VramReqFlag = $3062             ; set by the S-CPU when VramReqData holds the word asked for
+VramReqData = $3063             ; 16-bit
+VramCache   = $3065             ; 16-bit: the word a VRR read is returning
+IrqVec      = $3068             ; 3 x 3: the translated handlers ex_setvec gave (1 VDC, 2 external, 3 timer)
+PadNow      = $3071             ; 16-bit: the SNES pad as the S-CPU read it (JOY1)
+InFrame     = $3073             ; frame handlers running (nesting)
+TimeLog     = $3100             ; 64 x 8: per frame: start V, start H, end V, end H (16-bit each)
+TimeIdx     = $3074             ; 16-bit: next TimeLog entry (bytes)
+TimeTmp     = $3076             ; 4
+BlkKind     = $307A
+BlkSrc      = $307B             ; 16-bit
+BlkDst      = $307D             ; 16-bit
+BlkLen      = $307F             ; 16-bit
+BlkAlt      = $3081
+JmpTarget   = $3082             ; 3: where a dispatch helper goes
+EvBuf       = $3088             ; 8: the event being written
+TrapCode    = $3090             ; 2: why the SA-1 stopped (0 none)
+TrapWhere   = $3092             ; 3: the return address of the helper that trapped
+MvnStub     = $3095             ; 4: MVN dst, src; RTL
+Counters    = $30C0             ; 8 x 16-bit: helper call counts in the frame (diagnostic)
+BootStage   = $30A8             ; how far the SA-1's boot has got (diagnostic)
+VramSync    = $30A9             ; the SA-1 waits for the S-CPU to drain the ring
+LkBank      = $30AA             ; 16-bit: Lookup's key bank
+LkLo        = $30AC             ; 16-bit
+LkHi        = $30AE             ; 16-bit
+LkMid       = $30B0             ; 16-bit
+LastRet     = $30B2             ; 3: the last helper call's return address (DIAG builds)
+SampPc      = $30B5             ; 3: where the SA-1 was at the last NMI (DIAG builds)
+DbgIdx      = $30B8             ; 16-bit (DIAG builds)
+DbgLog      = $3300             ; 64 x 4: interrupt entries (1) and frame ends (2) with S (DIAG builds)
+LastS       = $30BA             ; 16-bit: S inside the last helper (DIAG builds)
+TraceIdx    = $30BC             ; 16-bit (DIAG builds)
+LkSig       = $30BE             ; 16-bit: the two bytes loaded at the address looked up
+GameBank    = $C1               ; the translated game's code bank (ROM $010000)
+ColShadow   = $3400             ; 512 words: the VCE's colours as written ($3400-$37FF)

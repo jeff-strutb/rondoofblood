@@ -23,6 +23,15 @@
 /* A JSR: its frame with the disc's return address around the call. */
 #define JSR_AT(ret, stmt) do { jsr_push(ret); stmt; jsr_pop(); } while (0)
 
+/* Z as an animation step leaves it: set when the animation stopped or its value is 0. */
+static inline bool animation_z(AnimationStep r)
+{
+    if (r.exact) {
+        return r.nz == 0;
+    }
+    return r.how != FRAME_SHOWN || r.frame == 0;
+}
+
 enum { R_A = 0x01, R_X = 0x02, R_Y = 0x04, R_NZ = 0x08, R_C = 0x10, R_V = 0x20, R_B = 0x40 };
 
 typedef struct {
@@ -879,33 +888,33 @@ void MariaDeathSound(void);
 void MariaDie(void);
 /* object/maria_attack.c */
 typedef struct { MExit e; bool claimed; } MariaClaim;
-MariaClaim MariaAttackSlot(uint8_t y);
-MExit MariaStandAttack(void);
+bool MariaAttackSlot(uint8_t *slot);
+void MariaStandAttack(void);
 MExit stand_attack_animation(uint8_t animation_number);
-MExit MariaSequenceMoveStart(uint8_t x, uint8_t y);
-MExit MariaThrowItem(uint8_t x, uint8_t y);
-MExit MariaAttackAndThrow(uint8_t x, uint8_t y);
-MExit MariaAttack(uint8_t x, uint8_t y);
-MExit MariaAttackFromUse(uint8_t x, uint8_t y);
-MExit MariaCrashOnGround(uint8_t x, uint8_t y);
-MExit MariaCrashInAir(uint8_t x, uint8_t y);
-Regs MariaCrashRecover(void);
-Regs MariaClimbHold(void);
-MExit MariaCrashEnd(void);
-MExit MariaCrashTurn(void);
-MExit MariaCrashWait(void);
-MExit MariaCrashSignal(void);
-MExit MariaCrashRise(void);
-MExit MariaCrashFall(void);
-MExit MariaCrashLand(void);
-MExit MariaCrashPhase(void);
-MExit MariaCrashPhaseB(void);
-MExit MariaCrashFrame(void);
-MExit MariaSetAnimationZero(void);
-Regs MariaSpeedWalk(void);
-Regs MariaLiftThree(void);
-Regs MariaJumpSpeed(void);
-MExit MariaJump(void);
+bool MariaSequenceMoveStart(void);
+bool MariaThrowItem(void);
+void MariaAttackAndThrow(void);
+bool MariaAttack(void);
+void MariaAttackFromUse(void);
+void MariaCrashOnGround(void);
+void MariaCrashInAir(void);
+void MariaCrashRecover(void);
+void MariaClimbHold(void);
+void MariaCrashEnd(void);
+void MariaCrashTurn(void);
+void MariaCrashWait(void);
+void MariaCrashSignal(void);
+void MariaCrashRise(void);
+void MariaCrashFall(void);
+void MariaCrashLand(void);
+void MariaCrashPhase(void);
+void MariaCrashPhaseB(void);
+void MariaCrashFrame(void);
+void MariaSetAnimationZero(void);
+void MariaSpeedWalk(void);
+void MariaLiftThree(void);
+void MariaJumpSpeed(void);
+void MariaJump(void);
 void MariaHitReact(void);
 
 /* object/maria_stand.c */

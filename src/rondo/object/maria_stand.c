@@ -96,7 +96,7 @@ MariaDrop MariaGroundChecks(uint8_t x, uint8_t y)
     if (jump) {
         r.dropped = true;
         mx_regs(&r.e, drop_caller());
-        mx_then(&r.e, MariaJump());
+        MariaJump();
         return r;
     }
     jsr_push(0xA5FD);
@@ -109,7 +109,7 @@ MariaDrop MariaGroundChecks(uint8_t x, uint8_t y)
     if (crash.how == CRASH_STARTED) {
         r.dropped = true;
         mx_regs(&r.e, drop_caller());
-        mx_then(&r.e, MariaCrashOnGround(x_after(x, y, r.e), y_after(x, y, r.e)));
+        MariaCrashOnGround();
         return r;
     }
     jsr_push(0xA605);
@@ -119,7 +119,7 @@ MariaDrop MariaGroundChecks(uint8_t x, uint8_t y)
     if (use.end.c_set && use.end.c) {
         r.dropped = true;
         mx_regs(&r.e, drop_caller());
-        mx_then(&r.e, MariaAttackFromUse(x_after(x, y, r.e), y_after(x, y, r.e)));
+        MariaAttackFromUse();
         return r;
     }
     return r;
@@ -386,7 +386,7 @@ MExit MariaStandFrame(uint8_t x, uint8_t y)
     }
     WR8(OBJ->state[OBJECT_PLAYER], STATE_WALK);
     WR8(OBJ->substate[OBJECT_PLAYER], 0);
-    mx_then(&e, MariaSetAnimationZero());
+    MariaSetAnimationZero();
     return e;
 }
 
@@ -486,7 +486,7 @@ MExit MariaStateStand(uint8_t x, uint8_t y)
         mx_then(&e, MariaStandAttackFrame(doubled, y));
         break;
     case STAND_CRASH_STEP:
-        mx_then(&e, MariaCrashFrame());
+        MariaCrashFrame();
         break;
     default:
         mx_exit(e);

@@ -4,7 +4,7 @@
 ; MariaCrashOnGround.
 ; HOW: The store, then a branch into MariaCrashOnGround's start.
 ; WAITS: no.
-; Entry: X and Y the caller's. Exit: as MariaCrashOnGround.
+; Entry: nothing. Exit: nothing its callers read (each reaches it by a tail JMP that ends her state's frame).
 MariaCrashInAir:
     lda #$05
     sta a:OBJ_SUBSTATE
@@ -18,8 +18,7 @@ MariaCrashInAir:
 ; HOW: The stores, then the crash's start (MariaSetAnimation, MariaStopMoving, ClearObject, SoundCommand when the
 ; crash has a sound, the tail JMP to MariaPadForcesOff).
 ; WAITS: no.
-; Entry: X and Y the caller's. Exit: A $FF, N and Z from it; X zCrashKind and C and V from its subtract, or X, Y, C
-; and V as SoundCommand left them; Y as MariaSetAnimation left it with no sound.
+; Entry: nothing. Exit: nothing its callers read (each reaches it by a tail JMP that ends her state's frame).
 MariaCrashOnGround:
     lda #$00
     sta a:OBJ_STATE
@@ -56,7 +55,9 @@ MariaCrashOnGround_at0:
 ; $29, the pad's forced presses off, all speed gone.
 ; HOW: SoundCommand, ClearObject, MariaSetAnimation, MariaPadForcesOff, then the tail JMP to MariaStopMoving.
 ; WAITS: no.
-; Entry: X and Y the caller's (SoundCommand is given them). Exit: as MariaSetAnimation, after A $29 and X 15.
+; Entry: nothing (SoundCommand only pushes the X and Y it is given and pulls them back: not game state). Exit: Z (the
+; result) as MariaSetAnimation left it: MariaPadForcesOff and MariaStopMoving keep the flags, and MariaAttack's
+; callers branch on it.
 MariaSequenceMoveStart:
     lda #$6A
     jsr VecSoundCommand
@@ -79,7 +80,9 @@ MariaSequenceMoveStart:
 ; (1), or her attack's object (0).
 ; HOW: The sign, then zero, of PlayerAttackKind; on into MariaAttackSlot.
 ; WAITS: no.
-; Entry: X and Y the caller's. Exit: as MariaSequenceMoveStart, MariaThrowItem or MariaAttackSlot.
+; Entry: nothing. Exit: Z (the result): set when her attack's object started, or as the item's throw or the sequence's
+; move left it. Its JSR callers (MariaClimbAttack, MariaCrouchAttack, MariaAttackFromUse) branch on it; the rest reach
+; it by a tail JMP that ends her state's frame.
 MariaAttack:
     lda a:PlayerAttackKind
     bmi MariaSequenceMoveStart
@@ -91,8 +94,8 @@ MariaAttack:
 ; the pad's second forced press is cleared. With both out, nothing.
 ; HOW: OBJ_KIND not zero is out; ClearObject, then SoundCommand.
 ; WAITS: no.
-; Entry: Y the caller's (SoundCommand is given it). Exit: both out, A slot 4's kind, N and Z from it, X 4. Started,
-; A 0, Z set, N clear; X, Y, C and V as SoundCommand left them (X the slot when the command was dropped).
+; Entry: nothing. Exit: Z (the result) set when it started her attack's object, and X the slot (in *slot); its callers
+; branch on Z, and MariaThrowItem takes X.
 MariaAttackSlot:
     ldx #$03
     lda a:OBJ_KIND,x
@@ -121,8 +124,8 @@ MariaAttackSlot_at0:
 ; HOW: PlayerAttackKind read for its sign and again for zero; a BSR to MariaAttack, whose Z says the object started;
 ; on into MariaStandAttack.
 ; WAITS: no.
-; Entry: X and Y the caller's. Exit: as MariaSequenceMoveStart, MariaAttackAndThrow, MariaAttack when nothing started,
-; or MariaStandAttack.
+; Entry: nothing. Exit: nothing its caller reads (MariaGroundChecks reaches it by a tail JMP that ends her state's
+; frame).
 MariaAttackFromUse:
     lda a:PlayerAttackKind
     bmi MariaSequenceMoveStart
@@ -136,7 +139,7 @@ MariaAttackFromUse:
 ; WHAT IT DOES: Puts her in the standing attack: state 0, step 1, animation $20.
 ; HOW: MariaSetAnimation between the stores.
 ; WAITS: no.
-; Entry: nothing. Exit: A 1, N and Z from it; Y and C as MariaSetAnimation left them; X and V kept.
+; Entry: nothing. Exit: nothing its callers read (MariaAttackAndThrow goes on to MariaThrowItem, which loads A first).
 MariaStandAttack:
     lda #$00
     sta a:OBJ_STATE
@@ -153,7 +156,7 @@ MariaStandAttack_done:
 ; WHAT IT DOES: The standing attack, then the item thrown.
 ; HOW: A BSR to MariaStandAttack, then on into MariaThrowItem.
 ; WAITS: no.
-; Entry: X and Y the caller's. Exit: as MariaThrowItem.
+; Entry: nothing. Exit: nothing its caller reads (MariaAttackFromUse reaches it by a branch that ends the frame).
 MariaAttackAndThrow:
     bsr MariaStandAttack
 
@@ -166,11 +169,8 @@ MariaAttackAndThrow:
 ; of the item's number in slot 5, or 8 when 5 is out, and the pad's second forced press is cleared.
 ; HOW: SoundCommand, then by item; MariaAttackSlot, ClearObject, MariaSetAnimation and MariaStopMoving.
 ; WAITS: no.
-; Entry: X and Y the caller's (SoundCommand is given them). Exit: item 7, as MariaAttackSlot when it started nothing;
-; with no slot from 5 to 14, A slot 14's kind, X 15, Y as MariaAttackSlot left X, Z and C set; else A and Y that X,
-; N and Z from it, X the slot, C clear past slot 5. Item 4, in a state giving 2: A 2, X the state, Z and C set; else
-; X 5 and A zField94, N and Z from it less $50, C clear, or with $50 hearts A $0C, X 9, C set. Other items: A 0, Z
-; set, X the slot, C item 4 or more, V bit 6 of slot 5's kind, Y as SoundCommand left it.
+; Entry: nothing (SoundCommand only pushes the X and Y it is given and pulls them back: not game state). Exit: Z (the
+; result) as its last step left it, which MariaAttack's callers branch on.
 MariaThrowItem:
     lda #$69
     jsr VecSoundCommand
@@ -249,7 +249,7 @@ MariaThrowItem_at7:
 ; then the crash's frame handler by its kind (MariaCrashHandlers).
 ; HOW: MariaReadColumns, MariaHasNoFooting's carry, MariaLandOnFloor; zCrashKind doubled, the JMP (table,X).
 ; WAITS: no.
-; Entry: nothing. Exit: as the kind's handler, after A and X the doubled kind and C its bit 7.
+; Entry: nothing. Exit: nothing its caller reads (it ends her state's frame).
 MariaCrashFrame:
     jsr MariaReadColumns
     jsr MariaHasNoFooting
@@ -267,7 +267,7 @@ MariaCrashFrame_at0:
 ; (MariaCrashRecover, then standing in state 0, or her ledge's hold).
 ; HOW: MariaAnimationRunning's Z; the tail JMPs to MariaStand and MariaClimbHold.
 ; WAITS: no.
-; Entry: nothing. Exit: running, as MariaAnimationRunning; else as MariaStand, or MariaClimbHold.
+; Entry: nothing. Exit: nothing its caller reads.
 MariaCrashEnd:
     stz a:TimeSlowMode
     jsr MariaAnimationRunning
@@ -287,7 +287,7 @@ MariaCrashEnd_at0:
 ; WHAT IT DOES: The end of a crash for her: the item's first use to come again, and no hit timer.
 ; HOW: PlayerItemFirstUse 1; OBJ_ANIM_TIMER $20, then 0.
 ; WAITS: no.
-; Entry: nothing. Exit: A $20, N and Z from it. X, Y, C and V kept.
+; Entry: nothing. Exit: nothing its callers read (each loads A next).
 MariaCrashRecover:
     lda #$01
     sta a:PlayerItemFirstUse
@@ -303,8 +303,7 @@ MariaCrashRecover_done:
 ; and the phase goes on; after that, when the animation has stopped, the crash's end.
 ; HOW: MariaAnimationTick and the frame, MariaSetAnimation; MariaAnimationRunning's Z, then MariaCrashEnd's tail.
 ; WAITS: no.
-; Entry: nothing. Exit: phase 0, A the frame, N, Z and C from comparing it with $52, or after the turn as
-; MariaSetAnimation with N and Z from the new phase; later, as MariaAnimationRunning, or the crash's end.
+; Entry: nothing. Exit: nothing its caller reads.
 MariaCrashTurn:
     lda z:zCrashPhase
     bne MariaCrashTurn_at0
@@ -325,7 +324,7 @@ MariaCrashTurn_at0:
 ; WHAT IT DOES: The crash frame of kind 1: its phase's handler, from MariaCrashPhases (wait, signal, rise).
 ; HOW: zCrashPhase doubled; the JMP (table,X).
 ; WAITS: no.
-; Entry: nothing. Exit: as the phase's handler.
+; Entry: nothing. Exit: nothing its caller reads.
 MariaCrashPhase:
     lda z:zCrashPhase
     asl a
@@ -338,8 +337,7 @@ MariaCrashPhase:
 ; on.
 ; HOW: MariaAnimationTick and the frame; MariaStartHitScript; INC zCrashPhase.
 ; WAITS: no.
-; Entry: nothing. Exit: A the frame, N, Z and C from comparing it with $52; at frame $52, as MariaStartHitScript with
-; $1B, N and Z from the new phase, C set.
+; Entry: nothing. Exit: nothing its callers read.
 MariaCrashWait:
     jsr MariaAnimationTick
     lda a:OBJ_FRAME
@@ -358,8 +356,7 @@ MariaCrashWait_at0:
 ; time back to normal, she may leave the top of the map with no push, and the phase goes on.
 ; HOW: The test, MariaSetAnimation, the stores, INC zCrashPhase.
 ; WAITS: no.
-; Entry: nothing. Exit: waiting, A 0, Z set. Else A 1, N and Z from the new phase; Y and C as MariaSetAnimation left
-; them.
+; Entry: nothing. Exit: nothing its callers read (MariaCrashLand loads A next).
 MariaCrashSignal:
     lda z:zFieldD2
     bne MariaCrashSignal_at0
@@ -384,7 +381,7 @@ MariaCrashSignal_at0:
 ; the crash's end for her and a jump, from no higher than row 0.
 ; HOW: MariaAnimationTick; MariaCrashRecover; her Y below $10 is set to 0; the tail JMP to MariaJump.
 ; WAITS: no.
-; Entry: nothing. Exit: waiting, A 0, Z set, and C and Y as MariaAnimationTick left them. Else as MariaJump.
+; Entry: nothing. Exit: nothing its caller reads.
 MariaCrashRise:
     jsr MariaAnimationTick
     lda #$01
@@ -408,7 +405,7 @@ MariaCrashRise_at0:
 ; time back to normal and the crash's end.
 ; HOW: zCrashPhase; the tail JMP to MariaCrashWait; MariaAnimationRunning's Z, then MariaCrashEnd's tail.
 ; WAITS: no.
-; Entry: nothing. Exit: as MariaCrashWait, MariaAnimationRunning, or the crash's end.
+; Entry: nothing. Exit: nothing its caller reads.
 MariaCrashFall:
     lda z:zCrashPhase
     bne MariaCrashFall_to1
@@ -426,7 +423,7 @@ MariaCrashFall_at0:
 ; WHAT IT DOES: The crash frame of kind 0: its phase's handler, from MariaCrashPhasesB (wait, land, rise).
 ; HOW: zCrashPhase doubled; the JMP (table,X).
 ; WAITS: no.
-; Entry: nothing. Exit: as the phase's handler.
+; Entry: nothing. Exit: nothing its caller reads.
 MariaCrashPhaseB:
     lda z:zCrashPhase
     asl a
@@ -438,7 +435,7 @@ MariaCrashPhaseB:
 ; WHAT IT DOES: Phase 1 of crash kind 0: MariaCrashSignal, and once that has moved the phase on, animation $2D.
 ; HOW: MariaCrashSignal, then zCrashPhase compared with 1; the tail JMP to MariaSetAnimation.
 ; WAITS: no.
-; Entry: nothing. Exit: still phase 1, A 1, Z and C set. Else as MariaSetAnimation.
+; Entry: nothing. Exit: nothing its caller reads.
 MariaCrashLand:
     jsr MariaCrashSignal
     lda z:zCrashPhase
@@ -454,7 +451,7 @@ MariaCrashLand_at0:
 ; WHAT IT DOES: Sets her animation 0.
 ; HOW: The tail JMP to MariaSetAnimation.
 ; WAITS: no.
-; Entry: nothing. Exit: as MariaSetAnimation.
+; Entry: nothing. Exit: nothing its one caller (MariaClimbLowFrame) reads: it goes on to MariaSpeedWalk.
 MariaSetAnimationZero:
     lda #$00
     jmp MariaSetAnimation
@@ -464,8 +461,7 @@ MariaSetAnimationZero:
 ; WHAT IT DOES: Gives her the walking speed the way she faces ($0160 right, $FEA0 left).
 ; HOW: MariaWalkSpeeds by OBJ_FACING_LEFT doubled.
 ; WAITS: no.
-; Entry: nothing. Exit: A the speed's high byte, N and Z from it; Y the facing doubled; C bit 7 of the facing. X and V
-; kept.
+; Entry: nothing. Exit: nothing its callers read (each loads A next, PLAs, or ends her state's frame).
 MariaSpeedWalk:
     lda a:OBJ_FACING_LEFT
     asl a
@@ -485,8 +481,7 @@ MariaSpeedWalk_done:
 ; HOW: A BSR to MariaJumpSpeed; BBS5 and BBS7 of zPadHeld (two reads) give Y 0 or 1 for the facing; MariaSetAnimation,
 ; MariaSpeedWalk; her old facing from the stack compared with the new.
 ; WAITS: no.
-; Entry: nothing. Exit: straight up or across backward, as MariaSetAnimation with $0A. Across forward, A the facing, Z
-; and C set; Y as MariaSpeedWalk left it.
+; Entry: nothing. Exit: nothing its callers read (each reaches it by a tail JMP that ends her state's frame).
 MariaJump:
     stz a:PlayerMayLeaveTop
     stz a:PadForcedPressB
@@ -525,7 +520,7 @@ MariaJump_at1:
 ; (up), and lifts her three rows.
 ; HOW: Her Y plus ScrollYLo, the scroll's screen and the carry; MariaStopMoving; on into MariaLiftThree.
 ; WAITS: no.
-; Entry: nothing. Exit: as MariaLiftThree.
+; Entry: nothing. Exit: nothing its one caller (MariaJump) reads: it clears Y and tests the pad next.
 MariaJumpSpeed:
     lda a:OBJ_Y_LO
     clc
@@ -545,8 +540,7 @@ MariaJumpSpeed:
 ; WHAT IT DOES: Moves her up three rows, no higher than the top of the map (Y $0000).
 ; HOW: A 16-bit subtract; a high byte of $FF is put back to zero.
 ; WAITS: no.
-; Entry: nothing. Exit: A her Y's high byte, N, Z and C from comparing it with $FF, V from the subtract; at the top A
-; $FF, Z and C set. X and Y kept.
+; Entry: nothing. Exit: nothing its callers read (each loads A next).
 MariaLiftThree:
     lda a:OBJ_Y_LO
     sec
@@ -569,8 +563,7 @@ MariaLiftThree_at0:
 ; OBJ_WORK_A by low or high ledge, her animation stopped (OBJ_HURT_TIMER $FF), step 0.
 ; HOW: (state - 5) / 2 picks MariaClimbFrames and MariaClimbWork.
 ; WAITS: no.
-; Entry: nothing. Exit: A $FF, N and Z from it; Y the ledge's index; C bit 0 of state less 5, V from that subtract.
-; X kept.
+; Entry: nothing. Exit: nothing its callers read.
 MariaClimbHold:
     stz a:PlayerAttackKind
     lda a:OBJ_STATE

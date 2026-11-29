@@ -504,7 +504,7 @@ MExit MariaHurtKindThree(uint8_t x, uint8_t y)
             jsr_pop();
         }
         jsr_push(0xB47F);
-        mx_regs(&e, MariaLiftThree());
+        MariaLiftThree();
         jsr_pop();
         WR8(OBJ->vy_lo[OBJECT_PLAYER], THROW_VY_LO);
         WR8(OBJ->vy_hi[OBJECT_PLAYER], THROW_GROUND_VY_HI);
@@ -555,7 +555,7 @@ MExit MariaHurtKindFour(uint8_t x, uint8_t y)
     WR8(OBJ->vy_lo[OBJECT_PLAYER], 0);
     WR8(OBJ->vy_hi[OBJECT_PLAYER], THROW_FOUR_VY_HI);
     jsr_push(0xB4EA);
-    mx_regs(&e, MariaLiftThree());
+    MariaLiftThree();
     jsr_pop();
     WR8(OBJ->vx_lo[OBJECT_PLAYER], THROW_FOUR_VX_LO);
     WR8(OBJ->vx_hi[OBJECT_PLAYER], THROW_FOUR_VX_HI);
@@ -825,7 +825,7 @@ MExit MariaHurtResume(void)
             return e;
         }
     }
-    mx_regs(&e, MariaClimbHold());
+    MariaClimbHold();
     return e;
 }
 

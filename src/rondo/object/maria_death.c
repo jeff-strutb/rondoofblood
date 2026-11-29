@@ -41,7 +41,7 @@ MExit MariaDeathLeap(uint8_t x, uint8_t y)
     mx_regs(&e, MariaHurtSide());
     jsr_pop();
     jsr_push(0xC48A);
-    mx_regs(&e, MariaLiftThree());
+    MariaLiftThree();
     jsr_pop();
     WR8(OBJ->vy_lo[OBJECT_PLAYER], LEAP_VY_LO);
     WR8(OBJ->vy_hi[OBJECT_PLAYER], LEAP_VY_HI);

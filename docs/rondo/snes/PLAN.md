@@ -419,26 +419,52 @@ not raster.s's: the sprite writer's flatten (sprites.s), and the BAT width of a 
    scroll; on the PC Engine they come some 40 cycles after the BYR write, close to line L + 1's start (CR is latched at
    its HDS start, BYR a cycle later). Not measured: no stage reached so far runs them (19 and 20 are the opening's).
 
-## 5.2 Saves (Jeff's direction, 2026-11-28; design, not built)
+### For the later stages (what porting each stage must look at)
 
-The original keeps one backup file in the System Card's backup RAM through the card's `bm_*` calls:
-`BackupRead` (0048:424) reads it to RAM at `SaveBuffer` ($7D00, kernel bank $6A), $90 bytes, under the file
-name at $6C9A; `BackupWrite` (0048:443) deletes the old file and writes $7D00 back when `bm_free` leaves room
-for $92 bytes; `BackupFormat` (0048:47A) formats the backup RAM. The game's own save code works only on the RAM
-copy: `SaveProgress` (0045:3D7) reads the file, copies the character's progress into the slot `zSaveSlot`
-names (`SaveSlotOffsets`, $53D4: where each slot lies in the file; `StagesReached` $3F43 and `StagesVisited`
-$3F4D, stage bits by character, are what it copies) and writes it back; `SaveScore` (0045:3E1) first adds the
-stage's score to the slot's BCD total (`SaveScoreTotal`, $7D1F), stopping at 999999.
+- **BAT width.** Stage 0's BAT is 64 x 64 (MWR $50), the SNES's BG1 64 x 64. A stage whose MWR gives a 32- or
+  128-wide (or 32-tall) BAT wraps BXR/BYR at that size on the PC Engine; BG1's tilemap and its scroll (frame.s, map.s)
+  must then wrap the same way, or the raster bands (whose BG1HOFS/VOFS are the BAT's X and Y) show the wrong columns.
+- **The sprite flatten** (effects 8, 14, 23, 25, 29: stages 09, 0A, 0B and others) is the sprite writer's (5.4).
+- **Effects 19 and 20** (the opening): their CR writes after a scroll are taken from L + 1, not measured (5.4).
 
-Natively: the file is the same $90 bytes, kept in battery-backed BW-RAM at $43:F000-$43:F08F (outside every
-home and buffer native.py and native.inc place), with a two-byte check word after it ($43:F090) standing for
-the card's file header (present and whole). `Native_BackupRead` copies it to $40:7D00 (the game's
-`SaveBuffer`, at its logical address in bank $40) and answers as `bm_read` does (found / not found, from the
-check word); `Native_BackupWrite` copies $40:7D00 back and writes the check word, answering as the original's
-path through `bm_delete`, `bm_free` and `bm_write` does with room always there; `Native_BackupFormat` clears the
-file and its check word. `SaveProgress` and `SaveScore` stay translated logic. Nothing of the card's BRAM
-format (its header, directory or free count) exists at run time. Cart header: map mode $23, cart type **$35**
-(SA-1, RAM, battery) in place of $34, RAM size $08 (256 KB, all of BW-RAM, of which 146 bytes are the save).
+## 5.2 Saves (Jeff's direction, 2026-11-28; built: `tools/snes/native/save.s`)
+
+**What the game saves.** One backup file in the System Card's backup RAM, $90 bytes, named by the 12 bytes at $6C9A
+("X DRACULA X "), kept in RAM at `SaveBuffer` ($7D00, kernel bank $6A). It holds three slots of $30 bytes at the
+offsets `SaveSlotOffsets` gives ($53D4: 0, $30, $60). In a slot, from the code that writes it (game_mode.s
+SaveProgress/SaveScore/ModeScreen, file_menu.s): +0 the character (`ProgressCharacter`), +1 to +$14 the stage bits by
+character, reached then visited (`StagesReached` $3F43, `StagesVisited` $3F4D, $14 bytes), +$1D-$1E the continues
+used (BCD), +$1F-$21 the total score (BCD, held at 999999), +$25 the flag the bonus stage ($8A) sets; the rest of the
+slot (its name, marks) is the file menu's.
+
+**When it reads and writes.** The title's set-up reads it (TitleSetUp: whether it read without trouble). The file
+menu reads it (FileMenuReadSave): 0 shows the slots; 1 (no file) clears $7D00-$7D8F and writes it; $FF (not
+formatted) formats, then does the same; any other answer (2, a bad checksum) goes to page $0D. A write that answers 1
+(no room) also goes to page $0D; any other non-zero answer spins. Leaving the file menu writes it
+(FileMenuLeaveStep). A stage's end and a death write the slot (SaveProgress, SaveScore: read, change the slot,
+write), and the bonus stage sets its flag the same way. The game uses only A from the calls (`tax`, `beq`, `dec`)
+and the flags it sets; the registers after them are overwritten before use (checked at each caller).
+
+**The card's calls, from syscard/src/backup.c.** BackupRead (0048:424) gives bm_read _AX $6C9A, _BX $7D00, _CX $90,
+_DX 0: A 0 read, 1 no such file, 2 bad checksum (the bytes still copied), $FF not formatted; _CX the bytes read. 
+BackupWrite (0048:443) gives _AX the name, runs bm_delete, then bm_free (_CX the bytes free: end less next free less
+a $12-byte header, 0 if negative; untouched if not formatted), compares _CX with $92 (`cmp`, `sbc #0`, `bmi`: A 1 if
+less), then gives bm_write _AX, _BX $7D00, _CX $90, _DX 0: A 0 written, 1 no room, $FF not formatted. The card's
+checksum rule: a file's check word plus the 16-bit sum of its name and data is zero (bm_sum_file, bm_write).
+BackupFormat (0048:47A) gives bm_format _AX $6C8F, the 11-byte password "!BM FORMAT!" (the card compares it with its
+own): A 0, or 1 for a wrong one, which stops the game in BackupFailed. Every call ends with interrupts on (bm_close).
+
+**Native (save.s).** The save region is **$43:F000-$43:F0FF** of the cart's battery-backed BW-RAM (cart type $35),
+outside every work area (native.inc's homes and buffers, RasterPal, the sprite tables); only save.s touches it:
+$43:F000-$43:F08F the file's bytes in the game's own layout, $43:F090 its check word (the card's rule), $43:F092
+"RNDO" once formatted (standing for the card's signature), $43:F096 $5A while the file is there. The three natives
+answer as the card's calls do, with the same _AX-_DX the game's routines leave: read copies the bytes to $40:7D00 and
+checks the sum (2 on a mismatch); write deletes, answers bm_free's room as $0092 (the region holds the file: the $90
+bytes and the closing zero length the game asks for), copies $40:7D00 in and writes the check word; format checks the
+password and marks the region formatted with no file. Fresh SRAM reads as not formatted, so the file menu formats it
+and writes a cleared file, as on a new System Card. Not written: the card's own work bytes (zero page $EC-$F1,
+$22B3-$22B4), which the game never reads. `SaveProgress`, `SaveScore` and the file menu stay translated logic.
+Cart header (header.s): map mode $23, type **$35** (SA-1, RAM, battery), RAM $08 (256 KB).
 
 ## 5.3 Scenes and cutscenes (Jeff's direction, 2026-11-28; design, not built)
 

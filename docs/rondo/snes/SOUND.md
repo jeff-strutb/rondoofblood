@@ -143,8 +143,9 @@ requests to a mailbox; the S-CPU drains it once a frame.
 
 ### The mailbox (`tools/snes/sound/scpu/mailbox.inc`)
 
-64 bytes at `SND_MBOX`, default $00:37C0 (the last 64 bytes of I-RAM, on both buses); the runtime's owner
-places it. A ring of 16 two-byte entries (kind, value) at +$10; the SA-1 writes at `MbHead` (+0) and moves
+192 bytes at `SND_MBOX`, default $00:3700 (I-RAM, on both buses), and the SA-1's sound model
+(`sa1/soundcall.s`) after it at $00:37C0; the runtime's owner places them. A ring of 64 two-byte entries
+(kind, value) at +$40 (a frame's burst of commands fits: the random checks send up to 18 in a frame); the SA-1 writes at `MbHead` (+0) and moves
 it on, the S-CPU reads from `MbTail` (+1); each writes only its own index; full, the SA-1 waits. One ring
 for everything keeps the game's order (a command, a tick, a CD play).
 
@@ -197,6 +198,68 @@ voice lines on tracks 100 + record, and the in-game voice:
   the clip runs out. At 16 kHz that is 150 bytes, 50 handshakes, a frame; the ring holds 0.9 s at 16 kHz
   against a lead of four frames, so the APU clock's drift (32,040 against 32,000 Hz) does not matter.
 
+### C and V after SoundCommand (the derivation)
+
+Game code reads the C and V `SoundCommand` returns (section 8, 6), so the native `SoundCommand` must return
+the original's. From the decomp's C:
+
+- `SoundCommand` (`sound_calls.c`) taken: `driver_entry_shim` sets C and V from `map_sound_banks`'s add,
+  $0D + zRamBaseBank ($68 on the 3.0 card): C 0, V 0. Then `driver_command_exit_shim` (`sound_driver.c`)
+  sets them by the path `SoundDriverCommand` took; a flag it does not set keeps the entry's 0. Not taken
+  (zSoundBusy bit 7, a command going in when the frame interrupt sends one): C kept, V bit 6 of zSoundBusy
+  (0); natively none is dropped (ruled), so this path does not occur.
+- The paths, each flag worked out from the shim and the adds it reports:
+
+| Path | C | V |
+|---|---|---|
+| $FF stop, $FC, held by music $60 | 1 | 0 |
+| $FE fade, $FD | 1 | 0 |
+| music ($55-$61) | 1 | the overflow of 0 + $B8 + carry: 0 |
+| effect taken (single or paired) | 1 | bit 6 of zSoundChannelsOn before it (effect channel 6 on) |
+| effect lower than what plays (`DRIVER_EFFECT_LOW`) | 0 | the overflow of (command x 3) >> 8 + $B7: 0 |
+| voice dropped | 0 | the table address's add: 0 |
+| voice played (or left waiting by the play) | 1 | `ad_play`'s exit: bit 6 of the CD unit's interrupt enables ($1802) before it |
+| voice left waiting because the unit still plays after `ad_stop` | 1 | bit 6 of the ADPCM control as `ad_stop` read it |
+
+- **The voice's V.** Bit 6 of $1802 is set by the BIOS only when it starts a CD transfer
+  (`cd_irq.c`, `TSB IRQ_PLAY_BITS`) and cleared by the transfer-started interrupt (`OWED_DMA`) and by
+  `BUS_ABORT_IRQS`; every load the game makes (`AdpcmLoad`, scene loads) waits until its transfer is
+  done, so at a voice command from game code it is clear: V 0. The one way it is not is a voice sent
+  while a cutscene's voice line streams from the disc (`ad_cplay`, a transfer every 32 sectors, its
+  set and clear in the CD interrupt); the stages play voices from a loaded image, and no case of a voice
+  command during a stream is known, but this has not been proven for every scene script. The "unit still plays after `ad_stop`" path is the
+  ADPCM hardware's stop latency; natively `ad_stop` stops at once and the path does not occur.
+- **What decides the path** is driver state: `SoundCommandIn`; zSoundChannelsOn bits 0, 6 and 7;
+  `SoundChannelCommand` and `SoundChannelPriority` of channels 6 and 7; `SoundFading` and `SoundFadeStep`;
+  `SoundPaused`; and for voices `SoundVoicePriority`, `SoundVoiceFlags`, whether ADPCM plays, and zStage.
+  These change at commands, at each tick's pause (on pausing: effect $53, ADPCM stopped; on going on:
+  channels 6 and 7 given back) and fade (channels 0-5 off after 19 steps of 16 ticks), and when a
+  channel's sequence ends. A sequence's end comes a fixed number of ticks after its start: measured with
+  the decomp's own driver (`ref/psgref`) for all 84 effects from a fresh driver, and again after each of
+  the 82 that end, the same every time (0 differ); two loop for ever ($2B, $42). Effect channels count
+  every tick, paused or not; music channel 0 only unpaused ticks, and only music $60's matters (115
+  ticks), as only `SoundCommandIn` $60 holds commands. Whether ADPCM plays is the clip's frames.
+- So the CPU side can work the path out without the SPC700. `flagmodel.py` is the model, and its tables
+  are built from the disc and the driver's C (`soundcall.bin`, 14,999 bytes: the effects' priorities and
+  durations, music $60's, the voices' priorities, each context's clip frames). Against the decomp's exit
+  flags (`ref/psgref`, which now runs `sound_command_exit_shim` and gives the ADPCM unit the clips'
+  frames) over 30 random schedules of 400 steps (effects, music, voices of stage 1's image, the controls,
+  pause on and off, ticks) it gives the same C and V for all 3,078 commands.
+- `sa1/soundcall.s` is the same model in 65816 for the SA-1: `SndCommand`, `SndFrameTick`, `SndStopAll`,
+  `SndAdpcmLoad`, `SndModelInit`. It posts to the mailbox and returns C and V from the model; X, Y and A
+  are kept (the original's A, and N and Z from it, are the MPR4 bank its wrapper restores, which is the
+  runtime's to give). It reads zStage (`SND_ZSTAGE`) for the voices' set, as `SoundStartVoice` does. Run
+  on bsnes (`test/flagtest.s`, the same code on the S-CPU) over 8 random schedules, 1,635 commands, its C
+  and V are the decomp's for every one (`test/flagcheck.py`).
+- Two driver bugs these checks found, both a branch after a store (a store sets no flags, on the SPC700
+  and the 65816 alike): the SPC700 driver's `SoundCheckPause` ran its pausing half again on going on, and
+  the model's tick did the same; both now test the bit itself. The main test schedule now pauses and goes
+  on in the middle of an effect, and still matches the decomp tick for tick.
+- Because the native call returns the original's C and V on every path, every reader of them is exact,
+  followed to the end by the scanner or not: the 129 C and 576 V paths it could not finish need nothing
+  more. What is left outside the model is the two hardware cases above, with the evidence that the game's
+  in-game voices do not meet them.
+
 ## 4. Build-time conversions (`tools/snes/sound/`)
 
 All from the disc (`build/rondo/disc/track02.bin` from `tools/rondo/disc.py`, and the Redump .bin files for
@@ -212,19 +275,30 @@ the audio), all into `build/snes/sound/`; nothing of the game is in the reposito
 - `adpcm.py streams`: the seven voice lines to `rondo-(100+N).pcm`: the MSM5205's decoding (high nibble
   first, 12 bits from $800, the DAC's 10 bits), resampled to 44.1 kHz by a windowed sinc (a 1 kHz test
   tone comes through within 0.05%). `adpcm.py voices` measures the in-game voices.
-- `voices.py` (with `brrenc.c`): the in-game voices as BRR (`voices.bin`). Which voices can play with which
-  image comes from the code: the decomp's code map (`tools/rondo/codemap.py`) follows every memory the
-  game builds and knows A where the code calls `SoundCommand`; where A is not known there (a routine that
-  passes its caller's A on, such as `SoundIfOnFirstScreen`), the A at that routine's own calls, on up. A
-  stage's memory goes with its image (`StageAdpcm`/`StageAdpcmSecret` + character, the second set on
-  stages $0C up), the boss's image ($22 + character, `ModeStage`) with every stage's voices and both sets,
-  the menus' ($24) with theirs. Each (image, set, character, command) gives the span `SoundStartVoice`
-  plays (the second character's +$3FF6), decoded from the MSM5205's start and encoded as BRR at the clip's
-  own rate (no resampling; the S-DSP's pitch gives it), the same clips shared. All of them: 52 contexts,
-  389 clips, 2,346,336 bytes (`voices.json` lists each context's commands). The test cart's (image $0A,
-  Richter, first set): 16 clips, 107,182 bytes.
-  Not found this way: voices whose command the code reads from a table just before the call (A unknown to
-  the code map at the read); for those the S-CPU plays nothing and notes the command in `MbVoiceMiss`.
+- `voices.py` (with `brrenc.c`): the in-game voices as BRR (`voices.bin`), for every voice the game can
+  play with each image. Which those are comes from the code. The decomp's code map
+  (`tools/rondo/codemap.py`) follows every memory the game builds and knows A where the code calls
+  `SoundCommand`. Traced back along each call's routine, the sound at every call in the stages is one of
+  (census of the stage memories' call sites): an immediate (3,607); the routine's own entry A, a routine
+  that passes its caller's sound on such as `SoundIfOnFirstScreen` or `StageStartSound` (250, and 50 more
+  by a PLA of the A it pushed on entry): the A at that routine's own calls, followed on up; a byte of one
+  of ten sound tables (185), read over its entries (two for RichterKind18Sounds, MariaCrash1Sounds,
+  ContinueVoices, StageSelectVoices and CollectHearts' table, four for StartAtCountWithSound0CAC's, and up
+  to the next byte of code for MariaCrashSounds, StrikeSoundsByStep13FB, SegmentDies051B, PickNextAction's
+  and StartSoundedPiece's records); zFadeSound (50): every value the memory stores there (and the
+  unknown store, `StageStartSound`'s, is the sound that routine sends itself); and three sites where a
+  call comes between, none of them a voice (constants $5B and $60, and an overlay's routine at the same
+  address). The menus' scene script sends one more, voice $7B (`ScriptSound` in the attract script at
+  $8F98, walked command by command); the code the game never loads (the code map's "unloaded" programs)
+  is left out. A stage's memory goes with its image (`StageAdpcm`/`StageAdpcmSecret` + character, the
+  second set on stages $0C up); the boss's image ($22 + character) goes with the memory of the one stage
+  whose code raises the boss event (`ClearUnlessScriptFive12DB`, stage $0C) with the boss scene ($5E)
+  loaded over it, as `ModeStage` loads them (13 voices for Richter, 18 for Maria, against every stage's
+  before); the menus' ($24) with the menus' memories. Each (image, set, character, command) gives the span
+  `SoundStartVoice` plays (the second character's +$3FF6), decoded from the MSM5205's start and encoded as
+  BRR at the clip's own rate (no resampling; the S-DSP's pitch gives it), the same clips shared. All of
+  them: 50 contexts, 268 clips, 1,602,391 bytes (`voices.json` lists each context's commands). The test
+  cart's (image $0A, Richter, first set): 93,570 bytes.
 - `flagreaders.py`: the C and V readers after `SoundCommand` (section 3).
 - `ref/psgref.c`: the decompilation's own `sound_driver.c` and `sound_calls.c`, linked on the host with a
   memory and a PSG register log, to give the original's voice parameters frame by frame: the check's
@@ -315,8 +389,14 @@ Results:
 - A bug the first voice run showed, and its cause: the driver read the count's wrap from 127 to 1 as
   stream data (`MOV dp,A` sets no flags on the SPC700, so `BMI` saw the compare's N); it now tests the
   count itself.
-- Not shown yet: the pause, `SoundStopAll`, every effect and piece of music (the schedule has eight), a
-  voice cut off by a higher one, the SPC700's time per tick, and anything on hardware.
+- **The pause:** the schedule pauses at frame 1000, in the middle of effect $17, and goes on at 1030; the
+  driver's voices still match the decomp's tick for tick (it found the `SoundCheckPause` bug, section 3).
+- **C and V:** `test/flagtest.s` runs `sa1/soundcall.s` with random schedules (`test/flagcheck.py`: up to
+  18 commands a frame, effects, music, controls, stage 1's voices, pause on and off): 8 schedules, 1,635
+  commands, every C and V the decomp's. `flagmodel.py check` (the model in Python against the decomp):
+  30 schedules, 3,070 commands, 0 differ.
+- Not shown yet: `SoundStopAll`, every effect and piece of music (the schedule has eight), a voice cut off
+  by a higher one, the SPC700's time per tick, and anything on hardware.
 
 ## 8. Rulings
 
@@ -340,49 +420,37 @@ The record of each:
 5. Levels from mednafen's mix (section 6); tones of 16 kHz and up silent (11 of 42,804 tone frames); no
    pre-emphasis (it doubled the BRR error of the full forms: worst 8.5 steps against 1.1).
 
-Needing a ruling:
+Ruled since (2026-11-29), and done:
 
-6. **C and V after `SoundCommand`.** The original returns C and V from inside its driver (the path the
-   command took), and some of the game's code reads them. `flagreaders.py` (its output in
-   build/snes/sound/flagreaders.txt) finds, from the assembly, C read by 26 instructions on paths from 32
-   call sites, and V by 5 PHPs from 7. The readers of C (asm/rondo/, file:line, BCC unless marked):
-   object/calls_b10.s:103, calls_b15.s:501, calls_b16.s:601 (ROL), calls_b19.s:639, calls_b29.s:138,
-   calls_b3.s:11, calls_b33.s:76 (BCS), calls_b47.s:198, 223, 286, 362, 386, calls_b48.s:45, 70, 118,
-   calls_b8.s:509, camera.s:9 (ADC), enemies_l6_stage08.s:416, enemies_l8_st22.s:43,
-   enemies_l8_st25_more.s:133, enemies_stage0c_temp.s:354, stage02_objects_c.s:394, 417,
-   stage04_objects_d.s:267, stage04_objects_h.s:212, stage06_more_c.s:400. The PHPs reading V:
-   object/maria_item4.s:194, 205, stage02_objects_c.s:692, system/stage_b_census.s:2608,
-   stage_c_census.s:3153. Most are a routine that ends by calling SoundCommand and whose caller tests C as
-   that routine's answer (for example `PushByAnswer088A` after `StepListByIndex088A`). The native
-   SoundCommand returns at once, and its C and V are not the driver's. Making them the original's needs
-   the driver's command result back on the SA-1 (the SPC700 driver working out the original's exit flags,
-   the SA-1 waiting on the S-CPU and the SPC700), or each reader's path shown not to matter. Paths the tool
-   could not follow to the end (indirect jumps, data, returns more than four levels up): 129 for C, 576
-   for V.
-7. **Voices found only from the code map.** A voice whose command the code takes from a table just before
-   `SoundCommand` (A unknown to the code map there) has no clip and plays nothing (`MbVoiceMiss`). The
-   table-fed calls met on the way include the hit-sound and crash-sound tables, `RichterKind18Sounds`,
-   `MariaCrashSounds`, `MariaCrash1Sounds`, `StrikeSoundsByStep13FB`, `SegmentDies051BSounds`,
-   `StartAtCountWithSound0CAC`, `CollectHeartsField94s`, `zFadeSound`, and the menus' `StageSelectVoices`
-   and `ContinueVoices`. Reading those tables in each memory would complete the list; it is not done.
-8. **ROM for the voices:** 2.35 MB for every context. The boss image's context takes every stage's
-   voices, both sets, which is most of it; the boss scene's own voices alone would be smaller.
+6. **C and V after `SoundCommand`** (ruled: exact wherever game code reads them). Done: section 3, "C
+   and V after SoundCommand". The scanner (`flagreaders.py`) found C read by 26 instructions from 32
+   call sites and V by 5 PHPs from 7, and could not finish 129 C and 576 V paths; the native call
+   (`sa1/soundcall.s`) now returns the original's C and V on every path, so all of them, followed or not,
+   are exact, outside the two hardware cases that section names.
+7. **Table-fed voices** (ruled: complete them). Done: section 4, `voices.py`. Every source of the sound at
+   every call is resolved; nothing is left to `MbVoiceMiss` but a voice sent with an image whose context
+   has no clip for it, which the code does not do.
+8. **ROM for the voices** (ruled: restrict the boss context). Done: 1,602,391 bytes for every context,
+   against 2,346,336; the boss context is the boss scene's own.
 
 ## Handover
 
-Done: the SPC700 driver (all the original's commands, the pause and fade, and the in-game voice's stream
-on voice 6), its RAM image, the S-CPU's upload, mailbox, MSU-1 service and voice side (`SoundStartVoice`,
-the feeder), the converters for the CD tracks, voice lines and in-game voices, the test cart, `soundbox`,
-`check.py`, `voicecheck.py` and `flagreaders.py`. Commits on `snes-port`: the driver and test cart, the
-voice lines, this design, the in-game voices, then this update.
+Done: the SPC700 driver (all the original's commands, the pause and fade, the in-game voice's stream on
+voice 6), its RAM image, the S-CPU's upload, mailbox, MSU-1 service and voice side, the SA-1's native sound
+calls with the original's C and V (`sa1/soundcall.s`, `flagmodel.py`), the converters for the CD tracks,
+voice lines and in-game voices (every voice the code can play), the test carts (`test/main.s`,
+`test/flagtest.s`), `soundbox`, `check.py`, `voicecheck.py`, `flagcheck.py` and `flagreaders.py`. Commits on
+`snes-port`: the driver and test cart, the voice lines, this design, the in-game voices, their design,
+then the C and V model, the complete voices and the pause fix.
 
 Next:
-- The SA-1 runtime's owner: place `SND_MBOX`; hook `SoundCommand`, `SoundFrameTick`, `SoundStopAll`,
-  `AdpcmLoad` ($10, every call), `CdPlayOnce`/`Repeat`/`Again`, `CdSearchTrack`, `cd_fade`, `cd_pause`,
-  `AdpcmPlayFromDisc`, `ad_stop` to post entries; on the S-CPU call `SpcUpload`, `SoundInit`, `VoiceInit`
-  (the voices' file at a bank's start) at boot and `SoundService` once a frame, outside vertical blank (a
-  voice's stream takes about 2 ms of it a frame at 16 kHz); the C and V readers (section 8, 6).
+- The SA-1 runtime's owner: place `SND_MBOX` (192 bytes) and `SND_MODEL` (64), and say where zStage is
+  (`SND_ZSTAGE`); call `SndModelInit` at boot, and make the game's `SoundCommand`, `SoundFrameTick`,
+  `SoundStopAll` and `AdpcmLoad` (every call, with the $10 value) the native `SndCommand`, `SndFrameTick`,
+  `SndStopAll`, `SndAdpcmLoad`, and the CD and ADPCM calls post their entries; link `soundcall.bin`
+  (`SndTables`, in one bank). Give A, N and Z after `SndCommand` as the original's wrapper leaves them (the
+  MPR4 bank of the call site). On the S-CPU: `SpcUpload`, `SoundInit`, `VoiceInit` at boot (the voices'
+  file at a bank's start) and `SoundService` once a frame, outside vertical blank.
 - The video side: post `MB_STREAMSEEK` at a scene's load; keep to the data port's half of the MSU-1.
-- The table-fed voices (section 8, 7); the boss context's size (8).
-- More checks: every effect and piece of music through `check.py`, the pause, `SoundStopAll`, a voice cut
-  off by a higher one, the SPC700's time per tick with a voice streaming; a faster upload than the IPL.
+- More checks: every effect and piece of music through `check.py`, `SoundStopAll`, a voice cut off by a
+  higher one, the SPC700's time per tick with a voice streaming; a faster upload than the IPL.

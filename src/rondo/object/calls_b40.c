@@ -774,7 +774,9 @@ void abi_LoadCarrier117B(void)
 void RunCarrier117B(uint8_t slot)
 {
     sub_(PlaceAtLevelWhenCount117B, slot, 0xB135);
-    sub_(CarrierPlatform117B, slot, 0xB138);
+    jsr_push(0xB138);
+    CarrierPlatform117B(slot, cpu.y);
+    jsr_pop();
     sub_(SpeedXTowardTarget117B, slot, 0xB13B);
     sub_(PaceBackAndForth117B, slot, 0xB13E);
     jsr_push(0xB141);

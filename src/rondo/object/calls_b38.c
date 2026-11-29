@@ -281,7 +281,9 @@ void abi_FallToPushLine0EBB(void)
  */
 void CarryThenByState12DD(uint8_t slot)
 {
-    sub_(PlatformCarry12DD, slot, 0xC74F);
+    jsr_push(0xC74F);
+    PlatformCarry12DD(slot, cpu.y);
+    jsr_pop();
     lda(RD8(OBJ->state[slot]));
     run_by_a_(0xC761);
 }

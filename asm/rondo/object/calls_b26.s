@@ -3,7 +3,7 @@
 ; WHAT IT DOES: Carries the player up while rising out of the water; at Y $A4: sound $A3, the water effects off, state on.
 ; HOW: The calls in turn.
 ; WAITS: no.
-; Entry: X object. Exit: as the last call, compare or load left them.
+; Entry: X object, Y as the dispatch left it (it reaches the calls below). Exit: no caller reads a register after it.
 SinkOnWater09EB:
     lda #$20
     sta z:zTemp08
@@ -60,7 +60,7 @@ SinkOnWater09EB_at2:
 ; WHAT IT DOES: Loads at one side of the screen with a kind $2D partner in the next slot; with that slot taken, gone.
 ; HOW: The calls in turn.
 ; WAITS: no.
-; Entry: X object. Exit: as the last call, compare or load left them.
+; Entry: X object. Exit: no caller reads a register after it.
 LoadAtSideWithPartner0EBDSides = $C4F2 ; x and vx by side, four bytes
 LoadAtSideWithPartner0EBDHeights = $C4FA ; eight heights
 LoadAtSideWithPartner0EBD:
@@ -121,7 +121,7 @@ LoadAtSideWithPartner0EBD_at2:
 ; WHAT IT DOES: From frame $41 pops off by the facing; then breaks into six kind $3A pieces and goes.
 ; HOW: The calls in turn.
 ; WAITS: no.
-; Entry: X object. Exit: as the last call, compare or load left them.
+; Entry: X object. Exit: no caller reads a register after it.
 BurstIntoSix0EBEPops = $CB53 ; vx high by frame
 BurstIntoSix0EBEPieces = $CD74 ; eight bytes per piece
 BurstIntoSix0EBE:
@@ -181,7 +181,7 @@ BurstIntoSix0EBE_at2:
 ; WHAT IT DOES: Rises swaying to Y $C4, then waits $10 counts and goes.
 ; HOW: The calls in turn.
 ; WAITS: no.
-; Entry: X object. Exit: as the last call, compare or load left them.
+; Entry: X object. Exit: no caller reads a register after it.
 RiseSwayThenGo0F6D:
     lda a:OBJ_STATE,x
     bne RiseSwayThenGo0F6D_at0
@@ -241,7 +241,7 @@ RiseSwayThenGo0F6D_at3:
 ; WHAT IT DOES: A platform: stood on it goes down and carries the player; the player's flags keep it still.
 ; HOW: The calls in turn.
 ; WAITS: no.
-; Entry: X object. Exit: as the last call, compare or load left them.
+; Entry: X object, Y as the dispatch left it (it reaches the calls below). Exit: no caller reads a register after it.
 CarrierPlatform117B:
     lda a:RichterColumnHit
     ora a:RichterColumnHit+1
@@ -299,7 +299,7 @@ CarrierPlatform117B_at1:
 ; WHAT IT DOES: Stood on carries the player (clearing eight bytes of $7D00); struck, pushes by its speed against the player's.
 ; HOW: The calls in turn.
 ; WAITS: no.
-; Entry: X object. Exit: as the last call, compare or load left them.
+; Entry: X object, Y as the dispatch left it (it reaches the calls below). Exit: no caller reads a register after it.
 PlatformCarry12DD:
     lda #$17
     sta z:zTemp08
@@ -361,7 +361,7 @@ PlatformCarry12DD_at2:
 ; WHAT IT DOES: Turns toward the player as it moves, for its 16-bit lifetime, pulsing OBJ_WORK_G-H (sound $46 each pulse).
 ; HOW: The calls in turn.
 ; WAITS: no.
-; Entry: X object. Exit: as the last call, compare or load left them.
+; Entry: X object. Exit: no caller reads a register after it.
 SeekingOrb13FD:
     lda #$C0
     sta z:zTemp00
@@ -419,7 +419,7 @@ SeekingOrb13FD_at1:
 ; WHAT IT DOES: Faces and waits for OBJ_WORK_D counts, then spits kind $2F objects (sound 7) every eighth count of OBJ_WORK_E.
 ; HOW: The calls in turn.
 ; WAITS: no.
-; Entry: X object. Exit: as the last call, compare or load left them.
+; Entry: X object, Y as the dispatch left it (it reaches the calls below). Exit: no caller reads a register after it.
 SpitThenRest161B:
     lda a:OBJ_SUBSTATE,x
     bne SpitThenRest161B_at0

@@ -163,6 +163,7 @@ Boot:
     stz $420A
     lda #$A1
     sta $4200                   ; NMI, the V counter's interrupt and the pad's auto-read on
+    cli                         ; the line interrupt taken (the reset left interrupts masked)
 Main:
     wai
     bra Main

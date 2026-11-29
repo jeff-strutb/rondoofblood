@@ -7,7 +7,6 @@
  * and keeps what it left.
  */
 #include "machine.h"
-#include "ops6280.h"
 #include "ram.h"
 #include "routines.h"
 

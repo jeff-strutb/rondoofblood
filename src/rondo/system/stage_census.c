@@ -10,7 +10,6 @@
  * rest of the frame step are not filed here.
  */
 #include "machine.h"
-#include "ops6280.h"
 #include "access.h"
 #include "routines.h"
 #include "ram.h"

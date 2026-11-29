@@ -1,6 +1,5 @@
 /* The stage overlay's object set-up: the enemies cleared, the stream placed, the frame started. */
 #include "machine.h"
-#include "ops6280.h"
 #include "access.h"
 #include "routines.h"
 #include "ram.h"

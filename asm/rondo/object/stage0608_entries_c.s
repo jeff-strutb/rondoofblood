@@ -8,7 +8,7 @@
 ; HOW: TAI from the kernel's zero bytes; the calls to the routines loaded at $8952, $80B7, $A94C and $A9B1, each to
 ; the one the overlay holds; a table read by zRasterEffect.
 ; WAITS: no.
-; Entry: X as the caller set it. Exit: A, X, Y and the flags as its last instruction or call left them.
+; Entry: X as the caller set it. Exit: as LoadStageEntryI at $8952, which it runs on into.
 ReloadStageEntryAndScroll0A8ERasterReload = $88CE ; nonzero for the raster effects that load twice
 ReloadStageEntryAndScroll0A8E:
     lda a:ScrollXHiScreen
@@ -47,8 +47,8 @@ ReloadStageEntryAndScroll0A8E_at0:
 ; bit in zField8F, turns into the record's next kind and stops (Stage 06's overlay).
 ; HOW: SoundCommand, StartDebrisBurst, table reads by the record and the step, ApplyVelocity; BitMaskFromIndex.
 ; WAITS: no.
-; Entry: X the object; Y as the caller left it (the sound command keeps it). Exit: A, X, Y and the flags as its
-; last instruction or call left them.
+; Entry: X the object; Y as the caller left it (the sound command keeps it). Exit: X kept; no caller reads
+; more (it ends an object's handler).
 DebrisFlightStep0A9ASteps = $B677 ; the number of steps of each record
 DebrisFlightStep0A9AKinds = $B67C ; the kind each record turns into
 DebrisFlightStep0A9ASpeeds = $B67D ; X and Y speed high bytes per step
@@ -93,7 +93,7 @@ DebrisFlightStep0A9A_at0:
 ; (Stage 06's overlay).
 ; HOW: LoadObjectRecord, three stores.
 ; WAITS: no.
-; Entry: X the object. Exit: A, X, Y and the flags as its last instruction or call left them.
+; Entry: X the object. Exit: X kept; no caller reads more (it ends an object's handler).
 LoadWaitAndClearWork0A9E:
     jsr VecLoadObjectRecord
     lda #$50
@@ -109,8 +109,8 @@ LoadWaitAndClearWork0A9E:
 ; bit in zField8F, turns into the record's next kind and stops (Stage 07's overlay).
 ; HOW: SoundCommand, StartDebrisBurst, table reads by the record and the step, ApplyVelocity; BitMaskFromIndex.
 ; WAITS: no.
-; Entry: X the object; Y as the caller left it (the sound command keeps it). Exit: A, X, Y and the flags as its
-; last instruction or call left them.
+; Entry: X the object; Y as the caller left it (the sound command keeps it). Exit: X kept; no caller reads
+; more (it ends an object's handler).
 DebrisFlightStep0BFASteps = $B036 ; the number of steps of each record
 DebrisFlightStep0BFAKinds = $B03B ; the kind each record turns into
 DebrisFlightStep0BFASpeeds = $B03C ; X and Y speed high bytes per step
@@ -155,7 +155,7 @@ DebrisFlightStep0BFA_at0:
 ; (Stage 08's overlay).
 ; HOW: An add into Y; it runs into FollowYAndCount0D5C.
 ; WAITS: no.
-; Entry: X the object. Exit: A, X, Y and the flags as its last instruction or call left them.
+; Entry: X the object. Exit: X kept; no caller reads more (it ends an object's handler).
 FollowYWithOffset0D5C:
     lda a:OBJ_WORK_D,x
     clc

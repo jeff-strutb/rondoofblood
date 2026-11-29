@@ -5,7 +5,6 @@
 #include "machine.h"
 #include "ram.h"
 #include "access.h"
-#include "ops6280.h"
 #include "routines.h"
 #include "common_objects.h"
 #include "enemy_objects.h"
@@ -31,42 +30,69 @@ enum {
  * HOW: TAI from the kernel's zero bytes; the calls to the routines loaded at $8952, $80B7, $A94C and $A9B1, each to
  * the one the overlay holds; a table read by zRasterEffect.
  * WAITS: no.
- * Entry: X as the caller set it. Exit: A, X, Y and the flags as its last instruction or call left them.
+ * Entry: X as the caller set it. Exit: as LoadStageEntryI at $8952, which it runs on into.
  */
 enum {
     ReloadStageEntryAndScroll0A8ERasterReload = 0x88CE,   /* nonzero for the raster effects that load twice */
 };
 
+/* The registers the block moves push and the callees are entered with, set where the assembly loads them. */
+static void reload_a_shim(uint8_t value)
+{
+    cpu.a = value;
+    abi_nz(value);
+}
+
+static void reload_y_shim(uint8_t value)
+{
+    cpu.y = value;
+    abi_nz(value);
+}
+
+/* The scroll's tables zeroed from the kernel's zero bytes. */
+static void clear_scroll_tables(void)
+{
+    tai(KernelZeros, ADDR_OF(SCROLL->x_frac[0x00]), 0x0030);
+    tai(KernelZeros, ADDR_OF(SCROLLE->f3e66[0x00]), 0x0088);
+}
+
+/* LoadStageEntryI at $8952 with zField8E kept across it. */
+static void load_entry_keeping_field8e(uint16_t ret)
+{
+    uint8_t kept = RD8(ZP->field8e);
+
+    reload_a_shim(kept);
+    push8(kept);
+    call_routine(ret, 0x8952);
+    kept = pull8();
+    reload_a_shim(kept);
+    WR8(ZP->field8e, kept);
+}
+
 void ReloadStageEntryAndScroll0A8E(void)
 {
-    op_lda(RD8(SCROLLE->x_hi_screen[0x00]));
-    WR8(ZP->bios_a.lo, cpu.a);
-    op_lda(RD8(SCROLL->x_lo[0x00]));
-    WR8(ZP->bios_a.hi, cpu.a);
-    op_tai(KernelZeros, ADDR_OF(SCROLL->x_frac[0x00]), 0x0030);
-    op_tai(KernelZeros, ADDR_OF(SCROLLE->f3e66[0x00]), 0x0088);
+    uint8_t value, effect;
+
+    value = RD8(SCROLLE->x_hi_screen[0x00]);
+    WR8(ZP->bios_a.lo, value);
+    value = RD8(SCROLL->x_lo[0x00]);
+    reload_a_shim(value);
+    WR8(ZP->bios_a.hi, value);
+    clear_scroll_tables();
     WR8(OBJ->sprite_flip[0x00], 0);
-    op_lda(RD8(ZP->field8e));
-    op_pha();
-    call_routine(0x891B, 0x8952);
-    op_pla();
-    WR8(ZP->field8e, cpu.a);
+    load_entry_keeping_field8e(0x891B);
     call_routine(0x8921, 0x80B7);
     call_routine(0x8924, 0xA94C);
-    op_ldy(RD8(ZP->raster_effect));
-    op_lda(rd8((uint16_t)(ReloadStageEntryAndScroll0A8ERasterReload + cpu.y)));
-    if (!flag_z()) {
-        op_tai(KernelZeros, ADDR_OF(SCROLL->x_frac[0x00]), 0x0030);
-        op_tai(KernelZeros, ADDR_OF(SCROLLE->f3e66[0x00]), 0x0088);
-        op_lda(RD8(ZP->field8e));
-        op_pha();
-        call_routine(0x893E, 0x8952);
-        op_pla();
-        WR8(ZP->field8e, cpu.a);
+    effect = RD8(ZP->raster_effect);
+    reload_y_shim(effect);
+    value = rd8((uint16_t)(ReloadStageEntryAndScroll0A8ERasterReload + effect));
+    reload_a_shim(value);
+    if (value != 0) {
+        clear_scroll_tables();
+        load_entry_keeping_field8e(0x893E);
         call_routine(0x8944, 0xA9B1);
     }
-    op_tai(KernelZeros, ADDR_OF(SCROLL->x_frac[0x00]), 0x0030);
-    op_tai(KernelZeros, ADDR_OF(SCROLLE->f3e66[0x00]), 0x0088);
+    clear_scroll_tables();
     /* falls into $8952 */
     run_routine(0x8952);
 }

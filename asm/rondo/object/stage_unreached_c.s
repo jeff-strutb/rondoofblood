@@ -3,7 +3,7 @@
 ; WHAT IT DOES: Draws tile script 0, item $0B, and clears the object (Stage 00's overlay).
 ; HOW: DrawTileScript and ClearObject. The pointer table before it ends here.
 ; WAITS: no.
-; Entry: X as the caller set it. Exit: A, X, Y and the flags as its last instruction or call left them.
+; Entry: X the object. Exit: X kept; no caller reads more (it ends an object's handler).
 DrawScriptBThenClear025A:
     lda #$0B
     cly
@@ -19,7 +19,7 @@ DrawScriptBThenClear025A:
 ; HOW: LoadObjectRecord, a table read, BitMaskFromIndex (the program's copy, at $A855 or $A959), an AND with
 ; zField91, ClearObjectInY and StartObjectAtPlace. The $A959 programs are ones nothing loads.
 ; WAITS: no.
-; Entry: X as the caller set it. Exit: A, X, Y and the flags as its last instruction or call left them.
+; Entry: X the object. Exit: X kept; no caller reads more (it ends an object's handler).
 StartNextUnlessTaken025AFrames = $AD64 ; the frame for each OBJ_START_ARG
 StartNextUnlessTaken025A:
     lda a:OBJ_STATE,x
@@ -48,7 +48,7 @@ StartNextUnlessTaken025A_at0:
 ; HOW: LoadObjectRecord, a table read, BitMaskFromIndex (the program's copy, at $A855 or $A959), an AND with
 ; zField91, ClearObjectInY and StartObjectAtPlace. The $A959 programs are ones nothing loads.
 ; WAITS: no.
-; Entry: X as the caller set it. Exit: A, X, Y and the flags as its last instruction or call left them.
+; Entry: X the object. Exit: X kept; no caller reads more (it ends an object's handler).
 StartNextUnlessTaken032AFrames = $AE36 ; the frame for each OBJ_START_ARG
 StartNextUnlessTaken032A:
     lda a:OBJ_STATE,x
@@ -77,7 +77,7 @@ StartNextUnlessTaken032A_at0:
 ; HOW: LoadObjectRecord, a table read, BitMaskFromIndex (the program's copy, at $A855 or $A959), an AND with
 ; zField91, ClearObjectInY and StartObjectAtPlace. The $A959 programs are ones nothing loads.
 ; WAITS: no.
-; Entry: X as the caller set it. Exit: A, X, Y and the flags as its last instruction or call left them.
+; Entry: X the object. Exit: X kept; no caller reads more (it ends an object's handler).
 StartNextUnlessTaken044AFrames = $AE6A ; the frame for each OBJ_START_ARG
 StartNextUnlessTaken044A:
     lda a:OBJ_STATE,x
@@ -106,7 +106,7 @@ StartNextUnlessTaken044A_at0:
 ; HOW: LoadObjectRecord, a table read, BitMaskFromIndex (the program's copy, at $A855 or $A959), an AND with
 ; zField91, ClearObjectInY and StartObjectAtPlace. The $A959 programs are ones nothing loads.
 ; WAITS: no.
-; Entry: X as the caller set it. Exit: A, X, Y and the flags as its last instruction or call left them.
+; Entry: X the object. Exit: X kept; no caller reads more (it ends an object's handler).
 StartNextUnlessTaken051AFrames = $AE97 ; the frame for each OBJ_START_ARG
 StartNextUnlessTaken051A:
     lda a:OBJ_STATE,x
@@ -135,7 +135,7 @@ StartNextUnlessTaken051A_at0:
 ; HOW: LoadObjectRecord, a table read, BitMaskFromIndex (the program's copy, at $A855 or $A959), an AND with
 ; zField91, ClearObjectInY and StartObjectAtPlace. The $A959 programs are ones nothing loads.
 ; WAITS: no.
-; Entry: X as the caller set it. Exit: A, X, Y and the flags as its last instruction or call left them.
+; Entry: X the object. Exit: X kept; no caller reads more (it ends an object's handler).
 StartNextUnlessTaken05CAFrames = $AD32 ; the frame for each OBJ_START_ARG
 StartNextUnlessTaken05CA:
     lda a:OBJ_STATE,x
@@ -164,7 +164,7 @@ StartNextUnlessTaken05CA_at0:
 ; HOW: LoadObjectRecord, a table read, BitMaskFromIndex (the program's copy, at $A855 or $A959), an AND with
 ; zField91, ClearObjectInY and StartObjectAtPlace. The $A959 programs are ones nothing loads.
 ; WAITS: no.
-; Entry: X as the caller set it. Exit: A, X, Y and the flags as its last instruction or call left them.
+; Entry: X the object. Exit: X kept; no caller reads more (it ends an object's handler).
 StartNextUnlessTaken072AFrames = $AD66 ; the frame for each OBJ_START_ARG
 StartNextUnlessTaken072A:
     lda a:OBJ_STATE,x
@@ -195,8 +195,7 @@ StartNextUnlessTaken072A_at0:
 ; HOW: Two loops of ClearObjectInY, StartObjectAtPlace and LoadRecordInSlotY07DF counted in zTemp04, with the
 ; height carried in zTemp02-03.
 ; WAITS: no.
-; Entry: X as the caller set it; D as the caller left it. Exit: A, X, Y and the flags as its last instruction or
-; call left them.
+; Entry: X the object. Exit: X kept; no caller reads more (it ends an object's handler).
 SetUpSlotChain07DFSlotValues = $D68D ; OBJ_WORK_G by slot number: the first byte read is at $D6BA, for slot $2D
 SetUpSlotChain07DF:
     stz a:HitAttackFlags
@@ -316,8 +315,7 @@ SetUpSlotChain07DF_at1:
 ; that amount (half of it for $4C) (Stage 04's overlay).
 ; HOW: Compares, DEC, NextRandom, subtracts through zTemp00.
 ; WAITS: no.
-; Entry: X the object; D as the caller left it. Exit: A, X, Y and the flags as its last instruction or call left
-; them.
+; Entry: X the object. Exit: X kept; no caller reads more (it ends an object's handler).
 ShakeAnchorOrSag07DF:
     lda a:OBJ_WORK_I,x
     cmp #$03
@@ -360,8 +358,7 @@ ShakeAnchorOrSag07DF_at1:
 ; WHAT IT DOES: Loads the object record of the slot in Y, keeping X and Y (Stage 04's overlay).
 ; HOW: PHX, TYA, TAX, PHY around LoadObjectRecord.
 ; WAITS: no.
-; Entry: X as the caller set it; Y as the caller set it. Exit: A, X, Y and the flags as its last instruction or
-; call left them.
+; Entry: X the object, Y the slot to load. Exit: X and Y kept (pulled).
 LoadRecordInSlotY07DF:
     phx
     tya
@@ -380,8 +377,7 @@ LoadRecordInSlotY07DF:
 ; HOW: DEC A, TAY, ClearObjectInY, StartObjectAtPlace, byte subtracts without borrow into the high bytes,
 ; LoadRecordInSlotY07DF.
 ; WAITS: no.
-; Entry: X as the caller set it; A as the caller set it; D as the caller left it. Exit: A, X, Y and the flags as
-; its last instruction or call left them.
+; Entry: X the object, A its slot number. Exit: X kept; no caller reads more (it ends an object's handler).
 StartAheadOfSlot07DF:
     dec a
     tay
@@ -426,8 +422,7 @@ StartAheadOfSlot07DF:
 ; HOW: Branches on Y, SetVelocityFromAngle, ApplyVelocity, CopyObjectPlace through PHX/PLY, two VRAM loops of 16
 ; bytes from a table with ST2 $73 as the high byte.
 ; WAITS: no.
-; Entry: X as the caller set it; D as the caller left it. Exit: A, X, Y and the flags as its last instruction or
-; call left them.
+; Entry: X the object. Exit: X kept; no caller reads more (it ends an object's handler).
 SwingSlotChain07DFTiles = $D845 ; the low tile bytes of the two strips
 SwingSlotChain07DF:
     ldy a:OBJ_WORK_I,x
@@ -585,7 +580,7 @@ SwingSlotChain07DF_at8:
 ; of this program starts nothing.
 ; HOW: LoadObjectRecord, a table read, BitMaskFromIndex at $A855, an AND with zField91, ClearObjectInY.
 ; WAITS: no.
-; Entry: X as the caller set it. Exit: A, X, Y and the flags as its last instruction or call left them.
+; Entry: X the object. Exit: X kept; no caller reads more (it ends an object's handler).
 ClearNextUnlessTaken088CFrames = $BE9D ; the frame for each OBJ_START_ARG
 ClearNextUnlessTaken088C:
     lda a:OBJ_STATE,x
@@ -611,8 +606,7 @@ ClearNextUnlessTaken088C_at0:
 ; overlay).
 ; HOW: NextRandom AND 7 indexes the table with Y kept, then a branch.
 ; WAITS: no.
-; Entry: Y as the caller set it; A as the caller set it. Exit: A, X, Y and the flags as its last instruction or
-; call left them.
+; Entry: X the object, Y the slot to start in. Exit: as StartKindInYGuarded0A9C.
 StartListedKind0A9CKinds = $BA4C ; the eight kinds
 StartListedKind0A9C:
     jsr VecNextRandom
@@ -638,7 +632,7 @@ ReturnOnly0B4D123:
 ; OBJ_WORK_D $C0 and steps the state on (Secret stage 06's overlay).
 ; HOW: ApplyGravityUnlimited, ApplyVelocity, a compare.
 ; WAITS: no.
-; Entry: X the object. Exit: A, X, Y and the flags as its last instruction or call left them.
+; Entry: X the object. Exit: X kept; no caller reads more (it ends an object's handler).
 FallToB4ThenOn0B4D:
     jsr VecApplyGravityUnlimited
     jsr VecApplyVelocity
@@ -661,7 +655,7 @@ FallToB4ThenOn0B4D_at0:
 ; HOW: LoadObjectRecord, a table read, BitMaskFromIndex (the program's copy, at $A855 or $A959), an AND with
 ; zField91, ClearObjectInY and StartObjectAtPlace. The $A959 programs are ones nothing loads.
 ; WAITS: no.
-; Entry: X as the caller set it. Exit: A, X, Y and the flags as its last instruction or call left them.
+; Entry: X the object. Exit: X kept; no caller reads more (it ends an object's handler).
 StartNextUnlessTaken0BFAFrames = $AF08 ; the frame for each OBJ_START_ARG
 StartNextUnlessTaken0BFA:
     lda a:OBJ_STATE,x
@@ -690,7 +684,7 @@ StartNextUnlessTaken0BFA_at0:
 ; HOW: LoadObjectRecord, a table read, BitMaskFromIndex (the program's copy, at $A855 or $A959), an AND with
 ; zField91, ClearObjectInY and StartObjectAtPlace. The $A959 programs are ones nothing loads.
 ; WAITS: no.
-; Entry: X as the caller set it. Exit: A, X, Y and the flags as its last instruction or call left them.
+; Entry: X the object. Exit: X kept; no caller reads more (it ends an object's handler).
 StartNextUnlessTaken0CAAFrames = $AD6E ; the frame for each OBJ_START_ARG
 StartNextUnlessTaken0CAA:
     lda a:OBJ_STATE,x
@@ -718,8 +712,7 @@ StartNextUnlessTaken0CAA_at0:
 ; HOW: A 16-bit add and a test of OBJ_HIT_TAKEN. The table before StartAndAnimate0D5C and after it names these
 ; states.
 ; WAITS: no.
-; Entry: X the object; D as the caller left it. Exit: A, X, Y and the flags as its last instruction or call left
-; them.
+; Entry: X the object. Exit: X kept; no caller reads more (it ends an object's handler).
 TurnDownUntilHit0D5C:
     lda #$80
     clc
@@ -739,8 +732,7 @@ TurnDownUntilHit0D5C:
 ; SetInvulnThenSwing0D5C, else SwingAtAngle0D5C (Stage 08's overlay).
 ; HOW: A 16-bit add and a test of OBJ_HIT_TAKEN; falls into the piece.
 ; WAITS: no.
-; Entry: X the object; D as the caller left it. Exit: A, X, Y and the flags as its last instruction or call left
-; them.
+; Entry: X the object. Exit: X kept; no caller reads more (it ends an object's handler).
 TurnUpUntilHit0D5C:
     lda #$80
     clc
@@ -758,7 +750,7 @@ TurnUpUntilHit0D5C:
 ; WHAT IT DOES: Sets the invulnerability timer $10 and runs SwingAtAngle0D5C (Stage 08's overlay).
 ; HOW: A store and a jump.
 ; WAITS: no.
-; Entry: X as the caller set it. Exit: A, X, Y and the flags as its last instruction or call left them.
+; Entry: X the object. Exit: X kept; no caller reads more (it ends an object's handler).
 SetInvulnThenSwing0D5C:
     lda #$10
     sta a:OBJ_INVULN_TIMER,x
@@ -770,7 +762,7 @@ SetInvulnThenSwing0D5C:
 ; SwingAtAngle0D5C (Stage 08's overlay).
 ; HOW: DEC and CPX.
 ; WAITS: no.
-; Entry: X the object. Exit: A, X, Y and the flags as its last instruction or call left them.
+; Entry: X the object. Exit: X kept; no caller reads more (it ends an object's handler).
 CountAngleDown0D5C:
     dec a:OBJ_WORK_E,x
     cpx #$24
@@ -788,7 +780,7 @@ CountAngleDown0D5C_at0:
 ; and does not test. Then SwingAtAngle0D5C (Stage 08's overlay).
 ; HOW: INC and CPX.
 ; WAITS: no.
-; Entry: X the object. Exit: A, X, Y and the flags as its last instruction or call left them.
+; Entry: X the object. Exit: X kept; no caller reads more (it ends an object's handler).
 CountAngleUp0D5C:
     inc a:OBJ_WORK_E,x
     cpx #$24
@@ -807,7 +799,7 @@ CountAngleUp0D5C_at0:
 ; SwingAtAngle0D5C (Stage 08's overlay).
 ; HOW: DEC, a compare, INC.
 ; WAITS: no.
-; Entry: X the object. Exit: A, X, Y and the flags as its last instruction or call left them.
+; Entry: X the object. Exit: X kept; no caller reads more (it ends an object's handler).
 CountAngleDownTo72_0D5C:
     dec a:OBJ_WORK_E,x
     lda a:OBJ_WORK_E,x
@@ -824,7 +816,7 @@ CountAngleDownTo72_0D5C:
 ; into SwingAtAngle0D5C (Stage 08's overlay).
 ; HOW: INC, a compare, DEC.
 ; WAITS: no.
-; Entry: X the object. Exit: A, X, Y and the flags as its last instruction or call left them.
+; Entry: X the object. Exit: X kept; no caller reads more (it ends an object's handler).
 CountAngleUpTo0E_0D5C:
     inc a:OBJ_WORK_E,x
     lda a:OBJ_WORK_E,x
@@ -842,8 +834,7 @@ CountAngleUpTo0E_0D5C:
 ; HOW: SetVelocityFromAngle, shifts, the old place kept in OBJ_WORK_G-J, CopyObjectPlace and SXY, ApplyVelocity,
 ; 16-bit subtracts, ContactWithPlayer.
 ; WAITS: no.
-; Entry: X as the caller set it; D as the caller left it. Exit: A, X, Y and the flags as its last instruction or
-; call left them.
+; Entry: X the object. Exit: X kept; no caller reads more (it ends an object's handler).
 SwingAtAngle0D5C:
     lda a:OBJ_WORK_D,x
     beq CountAngleDownTo72_0D5C+18
@@ -931,7 +922,7 @@ SwingAtAngle0D5C_at2:
 ; WHAT IT DOES: Moves the object. It follows a jump to the same place (Stage 09's overlay).
 ; HOW: JMP ApplyVelocity.
 ; WAITS: no.
-; Entry: X as the caller set it. Exit: A, X, Y and the flags as its last instruction or call left them.
+; Entry: X the object. Exit: X kept; no caller reads more (it ends an object's handler).
 ApplyVelocityOnly0EBE:
     jmp VecApplyVelocity
 
@@ -943,7 +934,7 @@ ApplyVelocityOnly0EBE:
 ; HOW: LoadObjectRecord, a table read, BitMaskFromIndex (the program's copy, at $A855 or $A959), an AND with
 ; zField91, ClearObjectInY and StartObjectAtPlace. The $A959 programs are ones nothing loads.
 ; WAITS: no.
-; Entry: X as the caller set it. Exit: A, X, Y and the flags as its last instruction or call left them.
+; Entry: X the object. Exit: X kept; no caller reads more (it ends an object's handler).
 StartNextUnlessTaken0F6AFrames = $AC8E ; the frame for each OBJ_START_ARG
 StartNextUnlessTaken0F6A:
     lda a:OBJ_STATE,x
@@ -972,7 +963,7 @@ StartNextUnlessTaken0F6A_at0:
 ; HOW: LoadObjectRecord, a table read, BitMaskFromIndex (the program's copy, at $A855 or $A959), an AND with
 ; zField91, ClearObjectInY and StartObjectAtPlace. The $A959 programs are ones nothing loads.
 ; WAITS: no.
-; Entry: X as the caller set it. Exit: A, X, Y and the flags as its last instruction or call left them.
+; Entry: X the object. Exit: X kept; no caller reads more (it ends an object's handler).
 StartNextUnlessTaken101AFrames = $AEE8 ; the frame for each OBJ_START_ARG
 StartNextUnlessTaken101A:
     lda a:OBJ_STATE,x
@@ -1002,8 +993,7 @@ StartNextUnlessTaken101A_at0:
 ; HOW: StepObjectFrames with the list at $CFC8, NextRandom, SetVelocityFromAngle, ApplyVelocity, AngleToPoint,
 ; TurnAngleToward, 16-bit adds and subtracts.
 ; WAITS: no.
-; Entry: X the object; A as the caller set it; D as the caller left it. Exit: A, X, Y and the flags as its last
-; instruction or call left them.
+; Entry: X the object. Exit: X kept; no caller reads more (it ends an object's handler).
 CircleNearPlayer101EPoints = $CFA8 ; eight points about the player: an X word and a Y word each
 CircleNearPlayer101E:
     jsr VecSideOfPlayer
@@ -1111,8 +1101,7 @@ CircleNearPlayer101E_at3:
 ; 8, starts a kind $9D object at its place in a free slot from $30 (Stage 0A's overlay).
 ; HOW: ApplyGravity, ApplyVelocityY, FindFreeSlotFrom30, StartObjectAtPlace.
 ; WAITS: no.
-; Entry: X the object; Y as the caller set it. Exit: A, X, Y and the flags as its last instruction or call left
-; them.
+; Entry: X the object. Exit: X kept; no caller reads more (it ends an object's handler).
 FallDroppingKind9D101E:
     jsr VecApplyGravity
     jsr VecApplyVelocityY
@@ -1139,7 +1128,7 @@ FallDroppingKind9D101E_at1:
 ; HOW: LoadObjectRecord, a table read, BitMaskFromIndex (the program's copy, at $A855 or $A959), an AND with
 ; zField91, ClearObjectInY and StartObjectAtPlace. The $A959 programs are ones nothing loads.
 ; WAITS: no.
-; Entry: X as the caller set it. Exit: A, X, Y and the flags as its last instruction or call left them.
+; Entry: X the object. Exit: X kept; no caller reads more (it ends an object's handler).
 StartNextUnlessTaken10CAFrames = $ADC5 ; the frame for each OBJ_START_ARG
 StartNextUnlessTaken10CA:
     lda a:OBJ_STATE,x
@@ -1168,7 +1157,7 @@ StartNextUnlessTaken10CA_at0:
 ; HOW: LoadObjectRecord, a table read, BitMaskFromIndex (the program's copy, at $A855 or $A959), an AND with
 ; zField91, ClearObjectInY and StartObjectAtPlace. The $A959 programs are ones nothing loads.
 ; WAITS: no.
-; Entry: X as the caller set it. Exit: A, X, Y and the flags as its last instruction or call left them.
+; Entry: X the object. Exit: X kept; no caller reads more (it ends an object's handler).
 StartNextUnlessTaken117AFrames = $AF44 ; the frame for each OBJ_START_ARG
 StartNextUnlessTaken117A:
     lda a:OBJ_STATE,x
@@ -1203,7 +1192,7 @@ ReturnOnly117F75F:
 ; WHAT IT DOES: Clears the object (Stage 0B's overlay).
 ; HOW: JMP ClearObject.
 ; WAITS: no.
-; Entry: X as the caller set it. Exit: A, X, Y and the flags as its last instruction or call left them.
+; Entry: X the object. Exit: X kept; no caller reads more (it ends an object's handler).
 ClearObjectOnly117F760:
     jmp VecClearObject
 
@@ -1224,7 +1213,7 @@ ReturnOnly117F763:
 ; HOW: LoadObjectRecord, a table read, BitMaskFromIndex (the program's copy, at $A855 or $A959), an AND with
 ; zField91, ClearObjectInY and StartObjectAtPlace. The $A959 programs are ones nothing loads.
 ; WAITS: no.
-; Entry: X as the caller set it. Exit: A, X, Y and the flags as its last instruction or call left them.
+; Entry: X the object. Exit: X kept; no caller reads more (it ends an object's handler).
 StartNextUnlessTaken123BFrames = $B068 ; the frame for each OBJ_START_ARG
 StartNextUnlessTaken123B:
     lda a:OBJ_STATE,x
@@ -1253,7 +1242,7 @@ StartNextUnlessTaken123B_at0:
 ; HOW: LoadObjectRecord, a table read, BitMaskFromIndex (the program's copy, at $A855 or $A959), an AND with
 ; zField91, ClearObjectInY and StartObjectAtPlace. The $A959 programs are ones nothing loads.
 ; WAITS: no.
-; Entry: X as the caller set it. Exit: A, X, Y and the flags as its last instruction or call left them.
+; Entry: X the object. Exit: X kept; no caller reads more (it ends an object's handler).
 StartNextUnlessTaken12EAFrames = $AD2B ; the frame for each OBJ_START_ARG
 StartNextUnlessTaken12EA:
     lda a:OBJ_STATE,x
@@ -1280,7 +1269,7 @@ StartNextUnlessTaken12EA_at0:
 ; 0C's overlay).
 ; HOW: LoadObjectRecord, DrawTileScript.
 ; WAITS: no.
-; Entry: X as the caller set it. Exit: A, X, Y and the flags as its last instruction or call left them.
+; Entry: X the object. Exit: X kept; no caller reads more (it ends an object's handler).
 DrawScript5At13FB155:
     jsr VecLoadObjectRecord
     lda #$05
@@ -1296,7 +1285,7 @@ DrawScript5At13FB155:
 ; the state on (Secret stage 0C's overlay).
 ; HOW: Compares, ContactWithPlayer at $AA35, DrawTileScript, RecordObjectEvent.
 ; WAITS: no.
-; Entry: X as the caller set it. Exit: A, X, Y and the flags as its last instruction or call left them.
+; Entry: X the object. Exit: X kept; no caller reads more (it ends an object's handler).
 StartWhenThreeThenDraw13FB:
     lda a:ScrollXHiScreen
     cmp #$03
@@ -1328,8 +1317,7 @@ StartWhenThreeThenDraw13FB_at0:
 ; Y speed and moves down by it (Secret stage 0C's overlay).
 ; HOW: ContactWithPlayer at $AA35, a 16-bit add, ApplyVelocityY.
 ; WAITS: no.
-; Entry: X as the caller set it; D as the caller left it. Exit: A, X, Y and the flags as its last instruction or
-; call left them.
+; Entry: X the object. Exit: X kept; no caller reads more (it ends an object's handler).
 PushThenFall13FB:
     lda #$10
     sta z:zTemp08
@@ -1353,7 +1341,7 @@ PushThenFall13FB:
 ; 0C's overlay).
 ; HOW: A jump table through zTemp00-01.
 ; WAITS: no.
-; Entry: X the object. Exit: A, X, Y and the flags as its last instruction or call left them.
+; Entry: X the object. Exit: as the routine it goes to.
 ByState13FB1B2States = $B1C4 ; the routine for each state 0 to 4, a word each
 ByState13FB1B2:
     lda a:OBJ_STATE,x
@@ -1370,7 +1358,7 @@ ByState13FB1B2:
 ; WHAT IT DOES: Loads the record and sets OBJ_WORK_D $A0 (Secret stage 0C's overlay).
 ; HOW: LoadObjectRecord.
 ; WAITS: no.
-; Entry: X the object. Exit: A, X, Y and the flags as its last instruction or call left them.
+; Entry: X the object. Exit: X kept; no caller reads more (it ends an object's handler).
 StartWithTimerA0_13FB:
     jsr VecLoadObjectRecord
     lda #$A0
@@ -1383,7 +1371,7 @@ StartWithTimerA0_13FB:
 ; on (Secret stage 0C's overlay).
 ; HOW: DEC, StartScriptSlotKind1 with X kept.
 ; WAITS: no.
-; Entry: X as the caller set it. Exit: A, X, Y and the flags as its last instruction or call left them.
+; Entry: X the object. Exit: X kept; no caller reads more (it ends an object's handler).
 CountThenScript87_13FB:
     dec a:OBJ_WORK_D,x
     bne CountThenScript87_13FB_at0
@@ -1405,7 +1393,7 @@ CountThenScript87_13FB_at0:
 ; overlay).
 ; HOW: DEC, StartScriptSlotKind1, StartSoleScriptSlot, ClearObjectInY, a table read, StartObjectAtPlace.
 ; WAITS: no.
-; Entry: X as the caller set it. Exit: A, X, Y and the flags as its last instruction or call left them.
+; Entry: X the object. Exit: X kept; no caller reads more (it ends an object's handler).
 CountThenScript88_13FBKinds = $B215 ; the kind for each zField92
 CountThenScript88_13FB:
     dec a:OBJ_WORK_D,x
@@ -1435,7 +1423,7 @@ CountThenScript88_13FB_at0:
 ; once slot $10 is empty sets OBJ_WORK_D $50 and steps the state on (Secret stage 0C's overlay).
 ; HOW: A loop, a test of the kind.
 ; WAITS: no.
-; Entry: X the object. Exit: A, X, Y and the flags as its last instruction or call left them.
+; Entry: X the object. Exit: X kept; no caller reads more (it ends an object's handler).
 FillSaveBytesThenWait13FB:
     ldy #$2C
     lda #$01
@@ -1458,7 +1446,7 @@ FillSaveBytesThenWait13FB_at1:
 ; stage 0C's overlay).
 ; HOW: DEC, StartScriptSlotKind1 with X kept.
 ; WAITS: no.
-; Entry: X as the caller set it. Exit: A, X, Y and the flags as its last instruction or call left them.
+; Entry: X the object. Exit: X kept; no caller reads more (it ends an object's handler).
 CountThenScript86_13FB:
     dec a:OBJ_WORK_D,x
     bne CountThenScript86_13FB_at0
@@ -1481,7 +1469,7 @@ CountThenScript86_13FB_at0:
 ; runs FallOrClearBelow13FB (Secret stage 0C's overlay).
 ; HOW: LoadObjectRecord, a four-byte table read, a branch past the table.
 ; WAITS: no.
-; Entry: X the object. Exit: A, X, Y and the flags as its last instruction or call left them.
+; Entry: X the object. Exit: X kept; no caller reads more (it ends an object's handler).
 StartThrownByArg13FBSpeeds = $B27A ; an X speed word and a Y speed word for each OBJ_WORK_D
 StartThrownByArg13FB:
     lda a:OBJ_STATE,x
@@ -1509,7 +1497,7 @@ StartThrownByArg13FB:
 ; moves (Secret stage 0C's overlay).
 ; HOW: BEQ and BMI, ApplyGravityUnlimited, ApplyVelocity.
 ; WAITS: no.
-; Entry: X the object. Exit: A, X, Y and the flags as its last instruction or call left them.
+; Entry: X the object. Exit: X kept; no caller reads more (it ends an object's handler).
 FallOrClearBelow13FB:
     lda a:OBJ_Y_HI,x
     beq FallOrClearBelow13FB_at0
@@ -1528,8 +1516,7 @@ FallOrClearBelow13FB_at0:
 ; HOW: StepObjectFrames with the list at $BAF7, SetVelocityFromAngle, ApplyVelocity, AngleToPoint, TurnAngleToward,
 ; a call, 16-bit window tests. A phase table names both copies.
 ; WAITS: no.
-; Entry: X the object; D as the caller left it. Exit: A, X, Y and the flags as its last instruction or call left
-; them.
+; Entry: X the object. Exit: X kept; no caller reads more (it ends an object's handler).
 ChaseSlot13_13FC:
     lda #$F7
     sta z:zTemp10
@@ -1620,8 +1607,7 @@ ChaseSlot13_13FC_at1:
 ; stage 0C's overlay).
 ; HOW: StepObjectFrames with the list at $BF70, CopyObjectPlaceBack, SetVelocityFromAngle, ApplyVelocity.
 ; WAITS: no.
-; Entry: X the object; D as the caller left it. Exit: A, X, Y and the flags as its last instruction or call left
-; them.
+; Entry: X the object. Exit: X kept; no caller reads more (it ends an object's handler).
 OrbitSlot13_13FCOffsets = $BF6E ; the angle offset for each OBJ_START_ARG
 OrbitSlot13_13FC:
     lda #$70
@@ -1663,8 +1649,7 @@ OrbitSlot13_13FC_at0:
 ; 0C's overlay).
 ; HOW: As ChaseSlot13_13FC.
 ; WAITS: no.
-; Entry: X the object; D as the caller left it. Exit: A, X, Y and the flags as its last instruction or call left
-; them.
+; Entry: X the object. Exit: X kept; no caller reads more (it ends an object's handler).
 ChaseSlot13Again13FC:
     lda #$F7
     sta z:zTemp10
@@ -1756,8 +1741,7 @@ ChaseSlot13Again13FC_at1:
 ; HOW: A word table of lists, StepObjectFrames, CopyObjectPlaceBack, SetVelocityFromAngle, ApplyVelocityX, the
 ; offset table of OrbitSlot13_13FC.
 ; WAITS: no.
-; Entry: X the object; D as the caller left it. Exit: A, X, Y and the flags as its last instruction or call left
-; them.
+; Entry: X the object. Exit: X kept; no caller reads more (it ends an object's handler).
 OrbitSlot13X13FDOffsets = $BF6E ; the angle offset for each OBJ_START_ARG
 OrbitSlot13X13FDLists = $C0B1 ; the frame list for each OBJ_START_ARG, a word each
 OrbitSlot13X13FD:
@@ -1804,7 +1788,7 @@ OrbitSlot13X13FD_at0:
 ; stage 0C's overlay).
 ; HOW: StepObjectFrames with the list at $BAF7, a call, DEC.
 ; WAITS: no.
-; Entry: X as the caller set it. Exit: A, X, Y and the flags as its last instruction or call left them.
+; Entry: X the object. Exit: X kept; no caller reads more (it ends an object's handler).
 PuffsThenClear13FD:
     lda #$F7
     sta z:zTemp10
@@ -1824,8 +1808,7 @@ PuffsThenClear13FD_at0:
 ; the object's place with Y low $B0 (Secret stage 0C's overlay).
 ; HOW: NextRandom, FindFreeSlotFrom20, SoundCommand, StartObjectAtPlace.
 ; WAITS: no.
-; Entry: X as the caller set it; Y as the caller set it; A as the caller set it. Exit: A, X, Y and the flags as its
-; last instruction or call left them.
+; Entry: X the object. Exit: X kept; no caller reads more.
 MaybeStartKind9C13FD:
     jsr VecNextRandom
     and #$07
@@ -1849,7 +1832,7 @@ MaybeStartKind9C13FD_at0:
 ; HOW: LoadObjectRecord, a table read, BitMaskFromIndex (the program's copy, at $A855 or $A959), an AND with
 ; zField91, ClearObjectInY and StartObjectAtPlace. The $A959 programs are ones nothing loads.
 ; WAITS: no.
-; Entry: X as the caller set it. Exit: A, X, Y and the flags as its last instruction or call left them.
+; Entry: X the object. Exit: X kept; no caller reads more (it ends an object's handler).
 StartNextUnlessTaken143AFrames = $AD5B ; the frame for each OBJ_START_ARG
 StartNextUnlessTaken143A:
     lda a:OBJ_STATE,x
@@ -1878,7 +1861,7 @@ StartNextUnlessTaken143A_at0:
 ; HOW: LoadObjectRecord, a table read, BitMaskFromIndex (the program's copy, at $A855 or $A959), an AND with
 ; zField91, ClearObjectInY and StartObjectAtPlace. The $A959 programs are ones nothing loads.
 ; WAITS: no.
-; Entry: X as the caller set it. Exit: A, X, Y and the flags as its last instruction or call left them.
+; Entry: X the object. Exit: X kept; no caller reads more (it ends an object's handler).
 StartNextUnlessTaken161AFrames = $AF74 ; the frame for each OBJ_START_ARG
 StartNextUnlessTaken161A:
     lda a:OBJ_STATE,x
@@ -1904,7 +1887,7 @@ StartNextUnlessTaken161A_at0:
 ; WHAT IT DOES: Counts OBJ_WORK_H down and clears the object at 0 (Stage 0E's overlay).
 ; HOW: DEC, a jump.
 ; WAITS: no.
-; Entry: X the object. Exit: A, X, Y and the flags as its last instruction or call left them.
+; Entry: X the object. Exit: X kept; no caller reads more (it ends an object's handler).
 CountWorkHThenClear161B:
     dec a:OBJ_WORK_H,x
     bne CountWorkHThenClear161B_at0
@@ -1920,7 +1903,7 @@ CountWorkHThenClear161B_at0:
 ; HOW: LoadObjectRecord, a table read, BitMaskFromIndex (the program's copy, at $A855 or $A959), an AND with
 ; zField91, ClearObjectInY and StartObjectAtPlace. The $A959 programs are ones nothing loads.
 ; WAITS: no.
-; Entry: X as the caller set it. Exit: A, X, Y and the flags as its last instruction or call left them.
+; Entry: X the object. Exit: X kept; no caller reads more (it ends an object's handler).
 StartNextUnlessTaken16CAFrames = $AD4E ; the frame for each OBJ_START_ARG
 StartNextUnlessTaken16CA:
     lda a:OBJ_STATE,x
@@ -1949,7 +1932,7 @@ StartNextUnlessTaken16CA_at0:
 ; HOW: LoadObjectRecord, a table read, BitMaskFromIndex (the program's copy, at $A855 or $A959), an AND with
 ; zField91, ClearObjectInY and StartObjectAtPlace. The $A959 programs are ones nothing loads.
 ; WAITS: no.
-; Entry: X as the caller set it. Exit: A, X, Y and the flags as its last instruction or call left them.
+; Entry: X the object. Exit: X kept; no caller reads more (it ends an object's handler).
 StartNextUnlessTaken18DAFrames = $AD56 ; the frame for each OBJ_START_ARG
 StartNextUnlessTaken18DA:
     lda a:OBJ_STATE,x
@@ -1978,7 +1961,7 @@ StartNextUnlessTaken18DA_at0:
 ; HOW: LoadObjectRecord, a table read, BitMaskFromIndex (the program's copy, at $A855 or $A959), an AND with
 ; zField91, ClearObjectInY and StartObjectAtPlace. The $A959 programs are ones nothing loads.
 ; WAITS: no.
-; Entry: X as the caller set it. Exit: A, X, Y and the flags as its last instruction or call left them.
+; Entry: X the object. Exit: X kept; no caller reads more (it ends an object's handler).
 StartNextUnlessTaken1A3BFrames = $B750 ; the frame for each OBJ_START_ARG
 StartNextUnlessTaken1A3B:
     lda a:OBJ_STATE,x
@@ -2007,7 +1990,7 @@ StartNextUnlessTaken1A3B_at0:
 ; HOW: LoadObjectRecord, a table read, BitMaskFromIndex (the program's copy, at $A855 or $A959), an AND with
 ; zField91, ClearObjectInY and StartObjectAtPlace. The $A959 programs are ones nothing loads.
 ; WAITS: no.
-; Entry: X as the caller set it. Exit: A, X, Y and the flags as its last instruction or call left them.
+; Entry: X the object. Exit: X kept; no caller reads more (it ends an object's handler).
 StartNextUnlessTaken1CFAFrames = $B020 ; the frame for each OBJ_START_ARG
 BitMaskFromIndex1CFA = $A959 ; BitMaskFromIndex's bytes in this program
 StartNextUnlessTaken1CFA:

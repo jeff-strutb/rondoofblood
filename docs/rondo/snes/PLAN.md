@@ -2,6 +2,12 @@
 
 Target: SNES + SA-1 (10.74 MHz 65816) + MSU-1, ExHiROM-size cart. Branch `snes-port`.
 
+**THE HARDEST RULE OF THIS PORT ([CLAUDE.md](../../../CLAUDE.md)):** a true native SNES port. Nothing imitates the PC Engine: no
+static recompilation or translation (the game code is hand-ported from the decompilation's assembly and C), and no
+layer that converts PC Engine-shaped output (sprite table, VRAM addresses, background map, palette or scroll writes,
+PSG/ADPCM/CD) at runtime. Data is converted at build time; the code drives the SNES hardware directly. Jeff,
+2026-11-29: "We are NOT building a static recombination here. We are NOT trying to imitate a PCE."
+
 **The architecture (Jeff's direction, 2026-11-28):** "The goal is not to make the SNES act like a PCE but to
 port the pure game to the native power of an SNES." No imitation layer anywhere. The game logic comes from
 the decompilation as native 65816 on the SA-1, with the typed C in `src/rondo` as its specification; every

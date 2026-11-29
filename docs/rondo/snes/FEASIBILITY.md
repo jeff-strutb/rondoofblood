@@ -1,5 +1,11 @@
 # Rondo of Blood on the SNES: feasibility
 
+**THE HARDEST RULE OF THIS PORT ([CLAUDE.md](../../../CLAUDE.md)):** a true native SNES port. Nothing imitates the PC Engine: no
+static recompilation or translation (the game code is hand-ported from the decompilation's assembly and C), and no
+layer that converts PC Engine-shaped output (sprite table, VRAM addresses, background map, palette or scroll writes,
+PSG/ADPCM/CD) at runtime. Data is converted at build time; the code drives the SNES hardware directly. Jeff,
+2026-11-29: "We are NOT building a static recombination here. We are NOT trying to imitate a PCE."
+
 Status, 2026-11-28: **feasible**, on an SNES cart with the SA-1 and MSU-1. Every place the game goes over the
 SNES's limits has a native fix (below), and the hardware it needs exists and runs on the FXPak Pro. One number is
 still open: the SA-1's time per frame for the native design. It is being measured on bsnes as stage 0 is rebuilt
@@ -12,8 +18,8 @@ work order) and [CENSUS.md](CENSUS.md) (the palette and sprite counts, scene by 
 
 A true native port of the game, built from the decompilation. Nothing imitates the PC Engine.
 
-- **Game logic:** native 65816 on the SA-1 (10.74 MHz), from the decompilation's assembly, with its typed C as the
-  specification of what each routine does.
+- **Game logic:** native 65816 on the SA-1 (10.74 MHz), hand-ported from the decompilation's assembly and typed C
+  (no translation), written to drive the SNES hardware directly.
 - **Loading:** each scene's code and data are placed in ROM (or BW-RAM where they really are RAM) and addressed when
   the cart is built. The decompilation's code map knows what every scene loads where.
 - **Video:** the SNES's own means. Background modes and layers (mode 3's 8bpp layer where a scene needs it), OAM built

@@ -1608,7 +1608,9 @@ ScreenRun ModeScreen(void)
     wr8(zField8E, 1);
     run.field_a3 = rd8(zFieldA3);
     wr8(zField83, run.field_a3);
+    jsr_push(0x5482);                                       /* a JSR, then the RTS */
     SetGameMode(MODE_STAGE);
+    jsr_pop();
     return run;
 }
 

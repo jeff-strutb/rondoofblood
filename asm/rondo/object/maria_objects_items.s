@@ -4,8 +4,8 @@
 ; plus the carry.
 ; HOW: RichterObjectSetFall's body.
 ; WAITS: no.
-; Entry: A the low byte, C the carry, X the object. Exit: A the high byte, N and Z from it, C and V from its add.
-; X and Y kept.
+; Entry: A the Y speed's new low byte, C the carry into its high byte, X the object. Exit: X kept; its one caller
+; (MariaObjectKind9) reads nothing else.
 MariaObjectSetFall:
     sta a:OBJ_VY_LO,x
     cla
@@ -21,7 +21,7 @@ MariaObjectSetFall:
 ; PlayerKind7Caught set it is cleared at once, and zField93 (the item in hand) with it; PlayerKind7Caught is cleared.
 ; HOW: The attack's slot in Y; the copies; MariaClaimKind3Slot; the tail JMPs to ClearObject.
 ; WAITS: no.
-; Entry: zRichterObject the slot. Exit: the processor as the last step left it.
+; Entry: zRichterObject the slot. Exit: X the slot (the result); MariaRunObjects reads nothing else.
 MariaItem7Part:
     ldx z:zRichterObject
     ldy a:OBJ_WORK_D,x
@@ -76,7 +76,7 @@ MariaItem7Part_at1:
 ; OBJ_WORK_N $0D; cleared once her Y's high byte is 1 (she is below the first screen).
 ; HOW: The tail JMPs to MariaObjectAtPlayerPlace and ClearObject.
 ; WAITS: no.
-; Entry: zRichterObject the slot. Exit: as MariaObjectAtPlayerPlace, or with the processor as the clear found it.
+; Entry: zRichterObject the slot. Exit: X the slot (the result); MariaRunObjects reads nothing else.
 MariaItem4Object:
     ldx z:zRichterObject
     lda a:OBJ_Y_HI
@@ -103,7 +103,7 @@ MariaItem4Object_at0:
 ; HOW: ClearObject for the new slots; MariaObjectFromPlayer, MariaObjectAtPlayerPlace, MariaSetVelocityYFromTable;
 ; MariaObjectMove, MariaObjectSetFall; the tail JMPs to MariaObjectNextState and ClearObject.
 ; WAITS: no.
-; Entry: zRichterObject the slot. Exit: the processor as the last step left it.
+; Entry: zRichterObject the slot. Exit: X the slot (the result); MariaRunObjects reads nothing else.
 MariaObjectKind9:
     ldx z:zRichterObject
     lda a:OBJ_STATE,x
@@ -167,7 +167,7 @@ MariaObjectKind9_at4:
 ; jump or table found goes to it.
 ; HOW: The tail JMP to ClearObject (the kernel's vector at $4054).
 ; WAITS: no.
-; Entry: X the object. Exit: as ClearObject: everything kept.
+; Entry: X the object. Exit: X kept.
 MariaObjectClearAfterSpeeds:
     jmp VecClearObject
 
@@ -176,7 +176,8 @@ MariaObjectClearAfterSpeeds:
 ; WHAT IT DOES: An object falls by $0038 a frame, with animation 7 and its next state.
 ; HOW: The stores, then the tail JMP to MariaObjectStartAnimation.
 ; WAITS: no.
-; Entry: X the object. Exit: as MariaObjectStartAnimation.
+; Entry: X the object. Exit: X kept; its one caller (MariaItem4ExtraStart) reaches it by a tail JMP that ends the
+; handler.
 MariaObjectFallStart7:
     lda #$38
     sta a:OBJ_FALL_LO,x

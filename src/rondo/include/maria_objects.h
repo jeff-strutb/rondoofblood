@@ -151,6 +151,14 @@ void MariaRunCompanions(void);
 uint8_t MariaRunCompanionKind(uint8_t slot);
 uint8_t MariaObjectSlot(void);                                       /* object/richter_objects.c */
 
+/* object/maria_objects_items.c */
+void MariaObjectSetFall(uint8_t object, uint8_t low, bool carry);
+uint8_t MariaItem7Part(void);
+uint8_t MariaItem4Object(void);
+uint8_t MariaObjectKind9(void);
+void MariaObjectClearAfterSpeeds(uint8_t object);
+void MariaObjectFallStart7(uint8_t object);
+
 /* object/maria_objects_probe.c: the terrain at a point offset from an object; each answer as A leaves it. */
 uint8_t MariaObjectProbe(uint8_t object);
 uint8_t MariaObjectProbeAt(uint8_t object, uint8_t across, uint8_t down);

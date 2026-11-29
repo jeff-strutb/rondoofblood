@@ -117,7 +117,6 @@ static inline void pj_out(uint16_t ret)
 }
 
 /* Defined elsewhere, typed, and not declared in a header these files include. */
-void MariaObjectSetFall(void);                                       /* object/maria_objects_items.c */
 
 static inline void pj_velocity_y(uint16_t ret)
 {

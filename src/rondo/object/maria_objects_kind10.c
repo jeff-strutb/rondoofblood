@@ -21,7 +21,6 @@ enum {
     K10_START = 0xCE7F, K10_RISE = 0xCEB7, K10_TURN = 0xCEEA, K10_FALL = 0xCF22
 };
 
-void MariaObjectFallStart7(void);                                    /* object/maria_objects_items.c */
 
 /* ------------------------------------------------------------------------------------------------ kind 12 */
 
@@ -91,7 +90,7 @@ void MariaItem4ExtraStart(void)
             }
             p_lda(RD8(OBJ->x_lo[OBJECT_PLAYER]));
             WR8(OBJ->x_lo[cpu.x], cpu.a);
-            MariaObjectFallStart7();
+            MariaObjectFallStart7(cpu.x);
             return;
         }
     }

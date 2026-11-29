@@ -12,8 +12,6 @@
 #include "stage_enemies_l7.h"
 #include "dissolve_b.h"
 
-static void lda(uint8_t value) { cpu.a = value; abi_nz(value); }
-
 /* PlayerKeepsLastPoint set, then the object's phase's handler from the table. */
 static Jump keep_point_jump(uint8_t slot, uint16_t table)
 {
@@ -22,110 +20,82 @@ static Jump keep_point_jump(uint8_t slot, uint16_t table)
     wr8(PlayerKeepsLastPoint, 1);
     return JumpByPhaseTableBody(slot, &layout);
 }
-static void ldx(uint8_t value) { cpu.x = value; abi_nz(value); }
-
-static void cmp(uint8_t reg, uint8_t value)
-{
-    abi_flag(P_C, reg >= value);
-    abi_nz((uint8_t)(reg - value));
-}
-
-static void add(uint8_t value, bool carry_in)
-{
-    Sum sum = add_bytes(cpu.a, value, carry_in);
-
-    lda(sum.value);
-    abi_flag(P_C, sum.carry);
-    abi_flag(P_V, sum.overflow);
-}
-
 /* The 64 VRAM words from zBiosCl-Ch on: every fourth one, from the row zTemp00 names, ANDed with zTemp01-02. */
-void DissolveWordsAt(uint16_t at)
+void DissolveWordsAt(uint16_t at, uint8_t y)
 {
-    push8(cpu.y);
-    cpu.y = 0;
+    uint8_t word, value;
+    Sum sum;
+
+    push8(y);                                    /* the caller's Y, kept */
+    word = 0;
     do {
-        lda(cpu.y);
-        lda((uint8_t)(cpu.a & 3));
-        cmp(cpu.a, RD8(ZP->temp00));
-        if ((cpu.p & P_Z) != 0) {
+        if ((word & 3) == RD8(ZP->temp00)) {
             jsr_push((uint16_t)(at + 0x0C));
             SelectVramWriteAddress();
-            cpu.a = 0x00;
             jsr_pop();
-            lda(RD8(ZP->bios_c.lo));
-            WR8(VDC->data_lo, cpu.a);
-            lda(RD8(ZP->bios_c.hi));
-            WR8(VDC->data_hi, cpu.a);
+            value = RD8(ZP->bios_c.lo);
+            WR8(VDC->data_lo, value);
+            value = RD8(ZP->bios_c.hi);
+            WR8(VDC->data_hi, value);
             jsr_push((uint16_t)(at + 0x19));
             SelectVramReadAddress();
-            lda(0x01);
             jsr_pop();
-            lda(RD8(ZP->bios_c.lo));
-            WR8(VDC->data_lo, cpu.a);
-            lda(RD8(ZP->bios_c.hi));
-            WR8(VDC->data_hi, cpu.a);
+            value = RD8(ZP->bios_c.lo);
+            WR8(VDC->data_lo, value);
+            value = RD8(ZP->bios_c.hi);
+            WR8(VDC->data_hi, value);
             jsr_push((uint16_t)(at + 0x26));
             SelectVramData();
-            lda(0x02);
             jsr_pop();
-            lda(RD8(VDC->data_lo));
-            lda((uint8_t)(cpu.a & RD8(ZP->temp01)));
-            WR8(VDC->data_lo, cpu.a);
-            lda(RD8(VDC->data_hi));
-            lda((uint8_t)(cpu.a & RD8(ZP->temp02)));
-            WR8(VDC->data_hi, cpu.a);
+            value = RD8(VDC->data_lo);
+            WR8(VDC->data_lo, (uint8_t)(value & RD8(ZP->temp01)));
+            value = RD8(VDC->data_hi);
+            WR8(VDC->data_hi, (uint8_t)(value & RD8(ZP->temp02)));
         }
-        lda(RD8(ZP->bios_c.lo));
-        add(1, false);
-        WR8(ZP->bios_c.lo, cpu.a);
-        lda(RD8(ZP->bios_c.hi));
-        add(0, (cpu.p & P_C) != 0);
-        WR8(ZP->bios_c.hi, cpu.a);
-        cpu.y = (uint8_t)(cpu.y + 1);
-        cmp(cpu.y, 0x40);
-    } while (cpu.y < 0x40);
-    cpu.y = pull8();
-    abi_nz(cpu.y);
+        value = RD8(ZP->bios_c.lo);
+        sum = add_bytes(value, 1, false);
+        WR8(ZP->bios_c.lo, sum.value);
+        value = RD8(ZP->bios_c.hi);
+        sum = add_bytes(value, 0, sum.carry);
+        WR8(ZP->bios_c.hi, sum.value);
+        word++;
+    } while (word < 0x40);
+    (void)pull8();
 }
 
 /* What differs between the copies of the step: the object columns, the frames it runs on and the phase's step. */
 typedef struct { uint16_t clock, phase, table; uint8_t mask, step; } Dissolve;
 
 /* On its frames: the next mask applied to the patterns zero-page $26FF to $2700 name, and the phase stepped. */
-static void dissolve_step(uint8_t slot, const Dissolve *d, void (*words)(void), uint16_t at)
+
+static void dissolve_step(uint8_t slot, const Dissolve *d, void (*words)(uint8_t y), uint16_t at)
 {
-    lda(RD8_IDX(d->clock, slot));
-    lda((uint8_t)(cpu.a & d->mask));
-    if (cpu.a != 0) {
+    uint8_t pattern, offset, value;
+
+    if ((RD8_IDX(d->clock, slot) & d->mask) != 0) {
         return;
     }
-    push8(cpu.x);
-    lda(RD8_IDX(d->phase, slot));
+    push8(slot);
+    value = RD8_IDX(d->phase, slot);
     jsr_push((uint16_t)(at + 0x0E));
-    DissolveMask();
+    DissolveMask(value);
     jsr_pop();
-    ldx(rd8(WorkByteA));
+    pattern = rd8(WorkByteA);
     do {
-        cpu.a = cpu.x;
-        abi_flag(P_C, (cpu.a & 0x80) != 0);
-        lda((uint8_t)(cpu.a << 1));
-        cpu.y = cpu.a;
-        lda(rd8((uint16_t)(d->table + cpu.y)));
-        WR8(ZP->bios_c.lo, cpu.a);
-        lda(rd8((uint16_t)(d->table + 1 + cpu.y)));
-        WR8(ZP->bios_c.hi, cpu.a);
+        offset = (uint8_t)(pattern << 1);
+        value = rd8((uint16_t)(d->table + offset));
+        WR8(ZP->bios_c.lo, value);
+        value = rd8((uint16_t)(d->table + 1 + offset));
+        WR8(ZP->bios_c.hi, value);
         jsr_push((uint16_t)(at + 0x21));
-        words();
+        words(offset);                           /* Y is the table offset: the words routine keeps it */
         jsr_pop();
-        cpu.x = (uint8_t)(cpu.x + 1);
-        cmp(cpu.x, rd8(WorkByteB));
-    } while ((cpu.p & P_C) == 0);
-    ldx(pull8());
-    lda(RD8_IDX(d->phase, slot));
-    add(d->step, false);
-    lda((uint8_t)(cpu.a & 0x3F));
-    WR8_IDX(d->phase, slot, cpu.a);
+        pattern++;
+    } while (pattern < rd8(WorkByteB));
+    slot = pull8();
+    value = RD8_IDX(d->phase, slot);
+    value = (uint8_t)((uint8_t)(value + d->step) & 0x3F);
+    WR8_IDX(d->phase, slot, value);
 }
 
 /*
@@ -137,44 +107,33 @@ static void dissolve_step(uint8_t slot, const Dissolve *d, void (*words)(void), 
  * WAITS: no.
  * Entry: A the phase. Exit: A zTemp02's byte, N and Z from it; C from the last shift; X, Y and V kept.
  */
-void DissolveMask(void)
+void DissolveMask(uint8_t phase)
 {
     uint8_t value;
+    bool carry;
 
-    push8(cpu.a);
-    abi_flag(P_C, (cpu.a & 0x08) != 0);
-    lda((uint8_t)(cpu.a >> 4));
-    WR8(ZP->temp00, cpu.a);
-    lda(pull8());
-    lda((uint8_t)(cpu.a & 0x0F));
-    WR8(ZP->temp03, cpu.a);
-    lda(1);
-    WR8(ZP->temp01, cpu.a);
+    push8(phase);
+    WR8(ZP->temp00, (uint8_t)(phase >> 4));
+    WR8(ZP->temp03, (uint8_t)(pull8() & 0x0F));
+    WR8(ZP->temp01, 1);
     WR8(ZP->temp02, 0);
-    for (;;) {
-        lda(RD8(ZP->temp03));
-        if (cpu.a == 0) {
-            break;
-        }
+    while (RD8(ZP->temp03) != 0) {
         value = RD8(ZP->temp01);
-        abi_flag(P_C, (value & 0x80) != 0);
+        carry = (value & 0x80) != 0;
         WR8(ZP->temp01, (uint8_t)(value << 1));
         value = RD8(ZP->temp02);
-        WR8(ZP->temp02, (uint8_t)((value << 1) | ((cpu.p & P_C) != 0 ? 1 : 0)));
-        abi_flag(P_C, (value & 0x80) != 0);
-        abi_nz(DEC8(ZP->temp03));
+        WR8(ZP->temp02, (uint8_t)((value << 1) | (carry ? 1 : 0)));
+        (void)DEC8(ZP->temp03);
     }
-    lda(RD8(ZP->temp01));
-    lda((uint8_t)(cpu.a ^ 0xFF));
-    WR8(ZP->temp01, cpu.a);
-    lda(RD8(ZP->temp02));
-    lda((uint8_t)(cpu.a ^ 0xFF));
-    WR8(ZP->temp02, cpu.a);
+    value = RD8(ZP->temp01);
+    WR8(ZP->temp01, (uint8_t)(value ^ 0xFF));
+    value = RD8(ZP->temp02);
+    WR8(ZP->temp02, (uint8_t)(value ^ 0xFF));
 }
 
 void abi_DissolveMask(void)
 {
-    DissolveMask();
+    DissolveMask(cpu.a);
 }
 
 /*
@@ -186,14 +145,14 @@ void abi_DissolveMask(void)
  * WAITS: no.
  * Entry: zTemp00-02 the mask, zBiosCl-Ch the address. Exit: C 1, Y restored, N and Z from it, V from the last add; X kept.
  */
-void DissolveWords0E0A260(void)
+void DissolveWords0E0A260(uint8_t y)
 {
-    DissolveWordsAt(0xAA60);
+    DissolveWordsAt(0xAA60, y);
 }
 
 void abi_DissolveWords0E0A260(void)
 {
-    DissolveWords0E0A260();
+    DissolveWords0E0A260(cpu.y);
 }
 
 /*
@@ -227,14 +186,14 @@ void abi_DissolveStep0E0B7ED(void)
  * WAITS: no.
  * Entry: zTemp00-02 the mask, zBiosCl-Ch the address. Exit: C 1, Y restored, N and Z from it, V from the last add; X kept.
  */
-void DissolveWords10CA29D(void)
+void DissolveWords10CA29D(uint8_t y)
 {
-    DissolveWordsAt(0xAA9D);
+    DissolveWordsAt(0xAA9D, y);
 }
 
 void abi_DissolveWords10CA29D(void)
 {
-    DissolveWords10CA29D();
+    DissolveWords10CA29D(cpu.y);
 }
 
 /*
@@ -246,14 +205,14 @@ void abi_DissolveWords10CA29D(void)
  * WAITS: no.
  * Entry and exit: as DissolveMask.
  */
-void DissolveMask10CA272(void)
+void DissolveMask10CA272(uint8_t phase)
 {
-    DissolveMask();
+    DissolveMask(phase);
 }
 
 void abi_DissolveMask10CA272(void)
 {
-    DissolveMask10CA272();
+    DissolveMask10CA272(cpu.a);
 }
 
 /*
@@ -287,14 +246,14 @@ void abi_DissolveStep10CC5E1(void)
  * WAITS: no.
  * Entry: zTemp00-02 the mask, zBiosCl-Ch the address. Exit: C 1, Y restored, N and Z from it, V from the last add; X kept.
  */
-void DissolveWords12DA365(void)
+void DissolveWords12DA365(uint8_t y)
 {
-    DissolveWordsAt(0xAB65);
+    DissolveWordsAt(0xAB65, y);
 }
 
 void abi_DissolveWords12DA365(void)
 {
-    DissolveWords12DA365();
+    DissolveWords12DA365(cpu.y);
 }
 
 /*
@@ -306,14 +265,14 @@ void abi_DissolveWords12DA365(void)
  * WAITS: no.
  * Entry and exit: as DissolveMask.
  */
-void DissolveMask12DA33A(void)
+void DissolveMask12DA33A(uint8_t phase)
 {
-    DissolveMask();
+    DissolveMask(phase);
 }
 
 void abi_DissolveMask12DA33A(void)
 {
-    DissolveMask12DA33A();
+    DissolveMask12DA33A(cpu.a);
 }
 
 /*
@@ -347,14 +306,14 @@ void abi_DissolveStep12DE65E(void)
  * WAITS: no.
  * Entry: zTemp00-02 the mask, zBiosCl-Ch the address. Exit: C 1, Y restored, N and Z from it, V from the last add; X kept.
  */
-void DissolveWords13FA365(void)
+void DissolveWords13FA365(uint8_t y)
 {
-    DissolveWordsAt(0xAB65);
+    DissolveWordsAt(0xAB65, y);
 }
 
 void abi_DissolveWords13FA365(void)
 {
-    DissolveWords13FA365();
+    DissolveWords13FA365(cpu.y);
 }
 
 /*
@@ -366,14 +325,14 @@ void abi_DissolveWords13FA365(void)
  * WAITS: no.
  * Entry and exit: as DissolveMask.
  */
-void DissolveMask13FA33A(void)
+void DissolveMask13FA33A(uint8_t phase)
 {
-    DissolveMask();
+    DissolveMask(phase);
 }
 
 void abi_DissolveMask13FA33A(void)
 {
-    DissolveMask13FA33A();
+    DissolveMask13FA33A(cpu.a);
 }
 
 /*
@@ -407,14 +366,14 @@ void abi_DissolveStep13FC0EA(void)
  * WAITS: no.
  * Entry: zTemp00-02 the mask, zBiosCl-Ch the address. Exit: C 1, Y restored, N and Z from it, V from the last add; X kept.
  */
-void DissolveWords16CA260(void)
+void DissolveWords16CA260(uint8_t y)
 {
-    DissolveWordsAt(0xAA60);
+    DissolveWordsAt(0xAA60, y);
 }
 
 void abi_DissolveWords16CA260(void)
 {
-    DissolveWords16CA260();
+    DissolveWords16CA260(cpu.y);
 }
 
 /*

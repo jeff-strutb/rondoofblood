@@ -3390,7 +3390,7 @@ void abi_SubStepPickupErase18DB08A(void)
  */
 void ErodeVramWords05CC09F(void)
 {
-    DissolveWordsAt(0xB89F);
+    DissolveWordsAt(0xB89F, cpu.y);
 }
 
 void abi_ErodeVramWords05CC09F(void)
@@ -3427,7 +3427,7 @@ void abi_ErodePattern05CC058(void)
  */
 void ErodeVramWords072C541(void)
 {
-    DissolveWordsAt(0xBD41);
+    DissolveWordsAt(0xBD41, cpu.y);
 }
 
 void abi_ErodeVramWords072C541(void)
@@ -3464,7 +3464,7 @@ void abi_ErodePattern072C520(void)
  */
 void ErodeVramWords0B4D1BD(void)
 {
-    DissolveWordsAt(0xC1BD);
+    DissolveWordsAt(0xC1BD, cpu.y);
 }
 
 void abi_ErodeVramWords0B4D1BD(void)

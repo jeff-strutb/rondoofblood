@@ -24,7 +24,7 @@
 
 .export Native_SetVramAddresses, Native_AndVramData, Native_OrVramData, Native_BlendStageTileRows
 .export NVReadWord, NVWriteWord, NativeTileOpWord, Native_WriteTile, Native_SetVramFromScript, Native_NextVramLine
-.import NativeMapWrite
+.import NativeMapWrite, NativeTileWord
 
 ; I-RAM $0380-$039F (the native direct page $0300, offsets $80 on)
 NVRd    = $80                   ; 16-bit: the word the next read takes
@@ -287,8 +287,10 @@ NVWriteWord:
 @notbat:
     cmp #$2000
     bcs :+
-    jsl NativeTrap
-    .word $FFF9
+    tax                                 ; a background tile word: menu.s NativeTileWord
+    lda z:NVLo
+    jsr NativeTileWord
+    bra @out
 :   jsr NVCellPlace
     sep #$20                            ; a word written as it was changes nothing: no upload
     .a8

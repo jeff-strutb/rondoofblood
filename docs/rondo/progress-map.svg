@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="1200" height="812" viewBox="0 0 1200 812" font-family="-apple-system,Segoe UI,Helvetica,Arial,sans-serif">
 <rect width="1200" height="812" fill="#ffffff"/>
-<text x="8" y="22" font-size="16" font-weight="600" fill="#24292f">Rondo of Blood: M1 99.8%  M2 99.7%, every routine, sized by its code bytes</text>
+<text x="8" y="22" font-size="16" font-weight="600" fill="#24292f">Rondo of Blood: M1 100.0%  M2 100.0%, every routine, sized by its code bytes</text>
 <rect x="8" y="32" width="12" height="12" fill="#1f6feb"/>
 <text x="24" y="42" font-size="12" fill="#57606a">M2 (counts in M1 too)</text>
 <rect x="185" y="32" width="12" height="12" fill="#8cb4f5"/>
@@ -2695,7 +2695,7 @@
 <rect x="397.3" y="702.3" width="9.9" height="10.7" fill="#1f6feb"><title>FallToLineInA0EBA  0EBA:7A9 at AFA9  44 B  M2  [Stage 09]</title></rect>
 <rect x="407.7" y="702.3" width="9.9" height="10.7" fill="#1f6feb"><title>BellRiseTo0EBC  0EBC:441 at BC41  44 B  M2  [Stage 09]</title></rect>
 <rect x="418.1" y="702.3" width="9.9" height="10.7" fill="#1f6feb"><title>SpeedRowByWorkI0EBF  0EBF:25D at D25D  44 B  M2  [Stage 09]</title></rect>
-<rect x="428.5" y="702.3" width="9.9" height="10.7" fill="#d0d7de"><title>(not filed)  0EC0:493 at DC93  44 B  to do  [Stage 09]</title></rect>
+<rect x="428.5" y="702.3" width="9.9" height="10.7" fill="#1f6feb"><title>FloatToLine0EC0  0EC0:493 at DC93  44 B  M2  [Stage 09]</title></rect>
 <rect x="438.9" y="702.3" width="9.7" height="10.7" fill="#1f6feb"><title>StruckDoor0EBB  0EBB:172 at B172  43 B  M2  [Stage 09]</title></rect>
 <rect x="449.0" y="702.3" width="9.7" height="10.7" fill="#1f6feb"><title>LoadWithStage4Setup0EBB  0EBB:3A2 at B3A2  43 B  M2  [Stage 09]</title></rect>
 <rect x="459.2" y="702.3" width="9.7" height="10.7" fill="#1f6feb"><title>DoorRouteByHit0EBD  0EBD:27C at C27C  43 B  M2  [Stage 09]</title></rect>
@@ -2721,8 +2721,8 @@
 <rect x="375.3" y="733.2" width="9.6" height="9.4" fill="#1f6feb"><title>StateByPlace0EBF  0EBF:1E4 at D1E4  38 B  M2  [Stage 09]</title></rect>
 <rect x="375.3" y="743.1" width="9.6" height="9.2" fill="#1f6feb"><title>HitToState4Frame0EBD  0EBD:45F at C45F  37 B  M2  [Stage 09]</title></rect>
 <rect x="375.3" y="752.8" width="9.6" height="9.2" fill="#1f6feb"><title>HitSoundAndSix0EBF  0EBF:0EB at D0EB  37 B  M2  [Stage 09]</title></rect>
-<rect x="375.3" y="762.4" width="9.6" height="9.2" fill="#d0d7de"><title>(not filed)  0EBF:4B1 at D4B1  37 B  to do  [Stage 09]</title></rect>
-<rect x="375.3" y="772.1" width="9.6" height="9.2" fill="#d0d7de"><title>(not filed)  0EBF:4D6 at D4D6  37 B  to do  [Stage 09]</title></rect>
+<rect x="375.3" y="762.4" width="9.6" height="9.2" fill="#1f6feb"><title>OrbitStepBack0EBF  0EBF:4B1 at D4B1  37 B  M2  [Stage 09]</title></rect>
+<rect x="375.3" y="772.1" width="9.6" height="9.2" fill="#1f6feb"><title>OrbitStepForward0EBF  0EBF:4D6 at D4D6  37 B  M2  [Stage 09]</title></rect>
 <rect x="375.3" y="781.8" width="9.6" height="9.2" fill="#1f6feb"><title>ColumnPoint0ECB  0ECB:4D7 at D4D7  37 B  M2  [Stage 09]</title></rect>
 <rect x="375.3" y="791.4" width="9.6" height="9.2" fill="#1f6feb"><title>ColumnPointB0ECB  0ECB:788 at D788  37 B  M2  [Stage 09]</title></rect>
 <rect x="375.3" y="801.1" width="9.6" height="8.9" fill="#1f6feb"><title>RouteAfterDoor0EBB  0EBB:1C6 at B1C6  36 B  M2  [Stage 09]</title></rect>
@@ -2738,7 +2738,7 @@
 <rect x="385.4" y="733.1" width="8.4" height="9.6" fill="#1f6feb"><title>PlaceAtRandom0EBF  0EBF:648 at D648  34 B  M2  [Stage 09]</title></rect>
 <rect x="385.4" y="743.2" width="8.4" height="9.3" fill="#1f6feb"><title>LevelXBefore150_0EBE  0EBE:1EF at C9EF  33 B  M2  [Stage 09]</title></rect>
 <rect x="385.4" y="753.0" width="8.4" height="9.3" fill="#1f6feb"><title>PieceWhenDue0EBF  0EBF:521 at D521  33 B  M2  [Stage 09]</title></rect>
-<rect x="385.4" y="762.8" width="8.4" height="9.3" fill="#d0d7de"><title>(not filed)  0ECC:2A5 at DAA5  33 B  to do  [Stage 09]</title></rect>
+<rect x="385.4" y="762.8" width="8.4" height="9.3" fill="#1f6feb"><title>ClearBannerArea0ECC  0ECC:2A5 at DAA5  33 B  M2  [Stage 09]</title></rect>
 <rect x="385.4" y="772.6" width="8.4" height="9.0" fill="#1f6feb"><title>PushOnWhenHit0EBC  0EBC:0DE at B8DE  32 B  M2  [Stage 09]</title></rect>
 <rect x="385.4" y="782.0" width="8.4" height="9.0" fill="#1f6feb"><title>ToState6WhenHitOrAway0EBC  0EBC:5FF at BDFF  32 B  M2  [Stage 09]</title></rect>
 <rect x="385.4" y="791.5" width="8.4" height="9.0" fill="#1f6feb"><title>HitBecomesKind38_0EBD  0EBD:248 at C248  32 B  M2  [Stage 09]</title></rect>
@@ -2834,13 +2834,13 @@
 <rect x="446.3" y="784.8" width="5.3" height="5.5" fill="#1f6feb"><title>StopPush0EBB  0EBB:4EE at B4EE  13 B  M2  [Stage 09]</title></rect>
 <rect x="452.1" y="784.8" width="5.3" height="5.5" fill="#1f6feb"><title>PushBySpeed0EBB  0EBB:533 at B533  13 B  M2  [Stage 09]</title></rect>
 <rect x="457.9" y="784.8" width="5.3" height="5.5" fill="#1f6feb"><title>RasterByScreenSide0EBC  0EBC:060 at B860  13 B  M2  [Stage 09]</title></rect>
-<rect x="463.6" y="784.8" width="5.3" height="5.5" fill="#d0d7de"><title>(not filed)  0EBF:3A8 at D3A8  13 B  to do  [Stage 09]</title></rect>
+<rect x="463.6" y="784.8" width="5.3" height="5.5" fill="#1f6feb"><title>SoundEveryFourthFrame0EBF  0EBF:3A8 at D3A8  13 B  M2  [Stage 09]</title></rect>
 <rect x="446.3" y="790.8" width="4.6" height="6.2" fill="#1f6feb"><title>StepColumns0ECB  0ECB:477 at D477  13 B  M2  [Stage 09]</title></rect>
 <rect x="446.3" y="797.5" width="4.6" height="6.2" fill="#1f6feb"><title>StepColumnsB0ECB  0ECB:728 at D728  13 B  M2  [Stage 09]</title></rect>
-<rect x="446.3" y="804.3" width="4.6" height="5.7" fill="#d0d7de"><title>(not filed)  0EBF:49C at D49C  12 B  to do  [Stage 09]</title></rect>
+<rect x="446.3" y="804.3" width="4.6" height="5.7" fill="#1f6feb"><title>LoadRecordStartAngle40_0EBF  0EBF:49C at D49C  12 B  M2  [Stage 09]</title></rect>
 <rect x="451.4" y="790.8" width="5.5" height="4.4" fill="#1f6feb"><title>StageSectionNext0EAD  0EAD:66A at 866A  11 B  M2  [Stage 09]</title></rect>
 <rect x="457.4" y="790.8" width="5.5" height="4.4" fill="#1f6feb"><title>UnpushThenMoveX0EBB  0EBB:4E3 at B4E3  11 B  M2  [Stage 09]</title></rect>
-<rect x="463.4" y="790.8" width="5.5" height="4.4" fill="#d0d7de"><title>(not filed)  0EBE:4E7 at CCE7  11 B  to do  [Stage 09]</title></rect>
+<rect x="463.4" y="790.8" width="5.5" height="4.4" fill="#1f6feb"><title>NextSubstateOnLanding0EBE  0EBE:4E7 at CCE7  11 B  M2  [Stage 09]</title></rect>
 <rect x="451.4" y="795.7" width="4.6" height="4.6" fill="#1f6feb"><title>BellEndBelow0EBB  0EBB:56A at B56A  10 B  M2  [Stage 09]</title></rect>
 <rect x="451.4" y="800.8" width="4.6" height="4.6" fill="#1f6feb"><title>LowerSlotInY20_0EBD  0EBD:714 at C714  10 B  M2  [Stage 09]</title></rect>
 <rect x="451.4" y="805.9" width="4.6" height="4.1" fill="#1f6feb"><title>CountWord_FG_0EBC  0EBC:0D5 at B8D5  9 B  M2  [Stage 09]</title></rect>
@@ -5376,7 +5376,7 @@
 <rect x="728.3" y="522.3" width="6.6" height="6.8" fill="#1f6feb"><title>SubStepPickupWait10CA7B0  10CA:7B0 at AFB0  20 B  M2  [Secret stage 0A]</title></rect>
 <rect x="728.3" y="529.5" width="6.6" height="6.8" fill="#1f6feb"><title>CountScriptsThenStepList  10CB:3BE at B3BE  20 B  M2  [Secret stage 0A]</title></rect>
 <rect x="728.3" y="536.8" width="6.6" height="6.8" fill="#1f6feb"><title>ListThenSubstate1_10CC  10CC:468 at BC68  20 B  M2  [Secret stage 0A]</title></rect>
-<rect x="735.4" y="507.7" width="7.2" height="6.2" fill="#d0d7de"><title>(not filed)  10CD:4FD at C4FD  20 B  to do  [Secret stage 0A]</title></rect>
+<rect x="735.4" y="507.7" width="7.2" height="6.2" fill="#1f6feb"><title>StartFrameByArgSet6_10CD  10CD:4FD at C4FD  20 B  M2  [Secret stage 0A]</title></rect>
 <rect x="743.2" y="507.7" width="6.8" height="6.2" fill="#1f6feb"><title>ListThenSubstate3_10CC  10CC:001 at B801  19 B  M2  [Secret stage 0A]</title></rect>
 <rect x="750.5" y="507.7" width="6.8" height="6.2" fill="#1f6feb"><title>FallWhenSlot16Ready10CC  10CC:659 at BE59  19 B  M2  [Secret stage 0A]</title></rect>
 <rect x="757.8" y="507.7" width="6.5" height="6.2" fill="#1f6feb"><title>RunRevealObject10CA  10CA:5CD at ADCD  18 B  M2  [Secret stage 0A]</title></rect>
@@ -5494,7 +5494,7 @@
 <rect x="701.5" y="658.1" width="8.4" height="8.1" fill="#1f6feb"><title>BlendStageRowsOfPlayer  05BF:181 at 9181  30 B  M2  [Secret stage 02]</title></rect>
 <rect x="701.5" y="666.7" width="8.4" height="8.1" fill="#1f6feb"><title>SetUpEntryFromLeft  05CB:232 at B232  30 B  M2  [Secret stage 02]</title></rect>
 <rect x="701.5" y="675.2" width="8.4" height="8.1" fill="#1f6feb"><title>StepListThenTurnAround  05CB:3F3 at B3F3  30 B  M2  [Secret stage 02]</title></rect>
-<rect x="710.4" y="621.7" width="8.8" height="7.7" fill="#d0d7de"><title>(not filed)  05CB:47F at B47F  30 B  to do  [Secret stage 02]</title></rect>
+<rect x="710.4" y="621.7" width="8.8" height="7.7" fill="#1f6feb"><title>StepListThenTurnAround05CB  05CB:47F at B47F  30 B  M2  [Secret stage 02]</title></rect>
 <rect x="719.6" y="621.7" width="8.4" height="7.7" fill="#1f6feb"><title>ResetStageVariables05BD  05BD:0CB at 80CB  29 B  M2  [Secret stage 02]</title></rect>
 <rect x="728.6" y="621.7" width="8.4" height="7.7" fill="#1f6feb"><title>StartStageListsC  05BE:0B1 at 88B1  29 B  M2  [Secret stage 02]</title></rect>
 <rect x="737.5" y="621.7" width="8.4" height="7.7" fill="#1f6feb"><title>(not filed)  05BF:5C0 at 95C0  29 B  M2  [Secret stage 02]</title></rect>
@@ -5669,7 +5669,7 @@
 <rect x="765.0" y="770.5" width="6.3" height="7.2" fill="#1f6feb"><title>LoadRecordThenClearAtSubStep3  0F6B:1CA at B1CA  21 B  M2  [Secret stage 09]</title></rect>
 <rect x="736.8" y="778.2" width="7.1" height="6.1" fill="#1f6feb"><title>HitTilePiece0F6A  0F6A:0A8 at A8A8  20 B  M2  [Secret stage 09]</title></rect>
 <rect x="736.8" y="784.8" width="7.1" height="6.1" fill="#1f6feb"><title>SubStepPickupWait0F6A654  0F6A:654 at AE54  20 B  M2  [Secret stage 09]</title></rect>
-<rect x="736.8" y="791.4" width="7.1" height="6.1" fill="#d0d7de"><title>(not filed)  0F6B:1DF at B1DF  20 B  to do  [Secret stage 09]</title></rect>
+<rect x="736.8" y="791.4" width="7.1" height="6.1" fill="#1f6feb"><title>StartFrameByArgSet6_0F6B  0F6B:1DF at B1DF  20 B  M2  [Secret stage 09]</title></rect>
 <rect x="736.8" y="798.0" width="7.1" height="5.8" fill="#1f6feb"><title>MoveUpUntilY40  0F6B:44A at B44A  19 B  M2  [Secret stage 09]</title></rect>
 <rect x="736.8" y="804.2" width="7.1" height="5.8" fill="#1f6feb"><title>ResetPieceAndAdvance  0F6B:51C at B51C  19 B  M2  [Secret stage 09]</title></rect>
 <rect x="744.4" y="778.2" width="6.6" height="6.2" fill="#1f6feb"><title>ResetOrbitAndAdvance  0F6B:59E at B59E  19 B  M2  [Secret stage 09]</title></rect>
@@ -5681,7 +5681,7 @@
 <rect x="744.4" y="797.7" width="6.5" height="5.9" fill="#1f6feb"><title>JumpByStateTable0F6C3C0  0F6C:3C0 at BBC0  18 B  M2  [Secret stage 09]</title></rect>
 <rect x="744.4" y="804.1" width="6.5" height="5.9" fill="#1f6feb"><title>StepListByNumberTableC585  0F6D:365 at C365  18 B  M2  [Secret stage 09]</title></rect>
 <rect x="751.4" y="784.9" width="6.3" height="5.8" fill="#1f6feb"><title>CountDownThenCopyPhase  0F6B:50B at B50B  17 B  M2  [Secret stage 09]</title></rect>
-<rect x="758.2" y="784.9" width="6.3" height="5.8" fill="#d0d7de"><title>(not filed)  0F6D:2E4 at C2E4  17 B  to do  [Secret stage 09]</title></rect>
+<rect x="758.2" y="784.9" width="6.3" height="5.8" fill="#1f6feb"><title>DeathPointStep0F6D  0F6D:2E4 at C2E4  17 B  M2  [Secret stage 09]</title></rect>
 <rect x="765.0" y="784.9" width="6.3" height="5.8" fill="#1f6feb"><title>ErodePattern0F6D679  0F6D:679 at C679  17 B  M2  [Secret stage 09]</title></rect>
 <rect x="751.4" y="791.2" width="5.6" height="6.1" fill="#1f6feb"><title>SubStepPickupErase0F6A756  0F6A:756 at AF56  16 B  M2  [Secret stage 09]</title></rect>
 <rect x="751.4" y="797.7" width="5.6" height="6.1" fill="#1f6feb"><title>StandByFrame3_0F6C  0F6C:5B6 at BDB6  16 B  M2  [Secret stage 09]</title></rect>
@@ -5807,7 +5807,7 @@
 <rect x="883.1" y="460.7" width="7.0" height="6.5" fill="#1f6feb"><title>CheckedJump18DC2D0  18DC:2D0 at BAD0  21 B  M2  [Stage 10]</title></rect>
 <rect x="883.1" y="467.6" width="7.0" height="6.1" fill="#1f6feb"><title>HitTilePiece18DA  18DA:0A8 at A8A8  20 B  M2  [Stage 10]</title></rect>
 <rect x="883.1" y="474.2" width="7.0" height="6.1" fill="#1f6feb"><title>SubStepPickupWait18DA788  18DA:788 at AF88  20 B  M2  [Stage 10]</title></rect>
-<rect x="883.1" y="480.9" width="7.0" height="6.1" fill="#d0d7de"><title>(not filed)  18DD:271 at C271  20 B  to do  [Stage 10]</title></rect>
+<rect x="883.1" y="480.9" width="7.0" height="6.1" fill="#1f6feb"><title>StartFrameByArgSet6_18DD  18DD:271 at C271  20 B  M2  [Stage 10]</title></rect>
 <rect x="883.1" y="487.5" width="7.0" height="5.5" fill="#1f6feb"><title>RunRevealObject18DA  18DA:55E at AD5E  18 B  M2  [Stage 10]</title></rect>
 <rect x="890.5" y="460.7" width="6.2" height="6.2" fill="#1f6feb"><title>TestRevealCondition18DA  18DA:5F2 at ADF2  18 B  M2  [Stage 10]</title></rect>
 <rect x="897.2" y="460.7" width="6.2" height="6.2" fill="#1f6feb"><title>JumpByStateTable18DB1AE  18DB:1AE at B1AE  18 B  M2  [Stage 10]</title></rect>
@@ -5936,7 +5936,7 @@
 <rect x="1037.7" y="451.6" width="6.3" height="6.8" fill="#1f6feb"><title>StartFallWithFrame21  088B:084 at B084  20 B  M2  [Secret stage 04]</title></rect>
 <rect x="1044.5" y="451.6" width="6.3" height="6.8" fill="#1f6feb"><title>FallThenSoundAtPeak  088B:098 at B098  20 B  M2  [Secret stage 04]</title></rect>
 <rect x="1051.3" y="451.6" width="6.3" height="6.8" fill="#1f6feb"><title>NearPlayerThenPlaceOrState11  088B:25B at B25B  20 B  M2  [Secret stage 04]</title></rect>
-<rect x="1016.7" y="459.0" width="6.5" height="6.6" fill="#d0d7de"><title>(not filed)  088C:592 at BD92  20 B  to do  [Secret stage 04]</title></rect>
+<rect x="1016.7" y="459.0" width="6.5" height="6.6" fill="#1f6feb"><title>StartFrameByArgSet6_088C  088C:592 at BD92  20 B  M2  [Secret stage 04]</title></rect>
 <rect x="1016.7" y="466.1" width="6.5" height="6.6" fill="#1f6feb"><title>SubStepPickupWait088D054  088D:054 at C054  20 B  M2  [Secret stage 04]</title></rect>
 <rect x="1016.7" y="473.2" width="6.5" height="6.3" fill="#1f6feb"><title>StartListSoundThenSpawn20  088A:41E at AC1E  19 B  M2  [Secret stage 04]</title></rect>
 <rect x="1016.7" y="479.9" width="6.5" height="6.3" fill="#1f6feb"><title>SetFrameThenCountToNext  088A:724 at AF24  19 B  M2  [Secret stage 04]</title></rect>
@@ -6069,7 +6069,7 @@
 <rect x="1176.6" y="454.7" width="6.9" height="6.5" fill="#1f6feb"><title>PlayHitSound0B49  0B49:2FE at A2FE  21 B  M2  [Secret stage 06]</title></rect>
 <rect x="1184.0" y="454.7" width="6.9" height="6.5" fill="#1f6feb"><title>SubStepPickup0B4B11B  0B4B:11B at B11B  21 B  M2  [Secret stage 06]</title></rect>
 <rect x="1191.4" y="454.7" width="6.6" height="6.5" fill="#1f6feb"><title>HitTilePiece0B4A  0B4A:0A8 at A8A8  20 B  M2  [Secret stage 06]</title></rect>
-<rect x="1161.1" y="461.7" width="7.1" height="6.1" fill="#d0d7de"><title>(not filed)  0B4A:38B at AB8B  20 B  to do  [Secret stage 06]</title></rect>
+<rect x="1161.1" y="461.7" width="7.1" height="6.1" fill="#1f6feb"><title>StartFrameByArgSet6_0B4A  0B4A:38B at AB8B  20 B  M2  [Secret stage 06]</title></rect>
 <rect x="1161.1" y="468.3" width="7.1" height="6.1" fill="#1f6feb"><title>SubStepPickupWait0B4B1A3  0B4B:1A3 at B1A3  20 B  M2  [Secret stage 06]</title></rect>
 <rect x="1161.1" y="474.8" width="7.1" height="6.1" fill="#1f6feb"><title>LoadFrame4OrFall0B4C  0B4C:7FF at BFFF  20 B  M2  [Secret stage 06]</title></rect>
 <rect x="1161.1" y="481.4" width="7.1" height="5.7" fill="#1f6feb"><title>LoadRecordFacingLeftRising  0B4A:4F4 at ACF4  19 B  M2  [Secret stage 06]</title></rect>
@@ -6198,7 +6198,7 @@
 <rect x="881.8" y="565.0" width="6.3" height="6.7" fill="#1f6feb"><title>HitTilePiece09EA  09EA:0A8 at A8A8  20 B  M2  [Secret stage 05]</title></rect>
 <rect x="881.8" y="572.1" width="6.3" height="6.7" fill="#1f6feb"><title>RaiseStateAfterSlot10  09EC:059 at B859  20 B  M2  [Secret stage 05]</title></rect>
 <rect x="881.8" y="579.3" width="6.3" height="6.7" fill="#1f6feb"><title>SubStepPickupWait09EC599  09EC:599 at BD99  20 B  M2  [Secret stage 05]</title></rect>
-<rect x="881.8" y="586.5" width="6.3" height="6.7" fill="#d0d7de"><title>(not filed)  09EC:7A8 at BFA8  20 B  to do  [Secret stage 05]</title></rect>
+<rect x="881.8" y="586.5" width="6.3" height="6.7" fill="#1f6feb"><title>StartFrameByArgSet6_09EC  09EC:7A8 at BFA8  20 B  M2  [Secret stage 05]</title></rect>
 <rect x="881.8" y="593.6" width="6.3" height="6.3" fill="#1f6feb"><title>StepWithHitTable  09EA:547 at AD47  19 B  M2  [Secret stage 05]</title></rect>
 <rect x="888.6" y="565.0" width="7.0" height="5.7" fill="#1f6feb"><title>PickWaterLevel  09EB:51E at B51E  19 B  M2  [Secret stage 05]</title></rect>
 <rect x="896.1" y="565.0" width="7.0" height="5.7" fill="#1f6feb"><title>SwayThenFlip  09ED:00C at C00C  19 B  M2  [Secret stage 05]</title></rect>
@@ -6332,7 +6332,7 @@
 <rect x="881.0" y="692.9" width="6.7" height="6.2" fill="#1f6feb"><title>SubStepPickupWait13FA76E  13FA:76E at AF6E  20 B  M2  [Secret stage 0C]</title></rect>
 <rect x="881.0" y="699.6" width="6.7" height="6.2" fill="#1f6feb"><title>SpawnOddFramesAnswer13FB  13FB:493 at B493  20 B  M2  [Secret stage 0C]</title></rect>
 <rect x="888.2" y="672.1" width="7.3" height="5.7" fill="#1f6feb"><title>ListThenSubstate13FC  13FC:04B at B84B  20 B  M2  [Secret stage 0C]</title></rect>
-<rect x="896.0" y="672.1" width="7.3" height="5.7" fill="#d0d7de"><title>(not filed)  13FD:444 at C444  20 B  to do  [Secret stage 0C]</title></rect>
+<rect x="896.0" y="672.1" width="7.3" height="5.7" fill="#1f6feb"><title>StartFrameByArgSet6_13FD  13FD:444 at C444  20 B  M2  [Secret stage 0C]</title></rect>
 <rect x="903.8" y="672.1" width="6.9" height="5.7" fill="#1f6feb"><title>ListMoveY13FC  13FC:1A8 at B9A8  19 B  M2  [Secret stage 0C]</title></rect>
 <rect x="911.2" y="672.1" width="6.5" height="5.7" fill="#1f6feb"><title>JumpByStateTable13FB13D  13FB:13D at B13D  18 B  M2  [Secret stage 0C]</title></rect>
 <rect x="888.2" y="678.4" width="5.7" height="6.5" fill="#1f6feb"><title>ByState13FB1B2  13FB:1B2 at B1B2  18 B  M2  [Secret stage 0C]</title></rect>
@@ -6448,7 +6448,7 @@
 <rect x="898.0" y="772.3" width="6.4" height="6.8" fill="#1f6feb"><title>SubStepPickup072A6C4  072A:6C4 at AEC4  21 B  M2  [Secret stage 03]</title></rect>
 <rect x="905.0" y="772.3" width="6.1" height="6.8" fill="#1f6feb"><title>HitTilePiece072A  072A:0A8 at A8A8  20 B  M2  [Secret stage 03]</title></rect>
 <rect x="911.6" y="772.3" width="6.1" height="6.8" fill="#1f6feb"><title>SubStepPickupWait072A748  072A:748 at AF48  20 B  M2  [Secret stage 03]</title></rect>
-<rect x="883.8" y="779.6" width="6.9" height="6.1" fill="#d0d7de"><title>(not filed)  072D:0C0 at C0C0  20 B  to do  [Secret stage 03]</title></rect>
+<rect x="883.8" y="779.6" width="6.9" height="6.1" fill="#1f6feb"><title>StartFrameByArgSet6_072D  072D:0C0 at C0C0  20 B  M2  [Secret stage 03]</title></rect>
 <rect x="883.8" y="786.2" width="6.9" height="5.7" fill="#1f6feb"><title>StartRisingPiece  072B:1C9 at B1C9  19 B  M2  [Secret stage 03]</title></rect>
 <rect x="883.8" y="792.4" width="6.9" height="5.7" fill="#1f6feb"><title>StartLevelPiece  072B:264 at B264  19 B  M2  [Secret stage 03]</title></rect>
 <rect x="883.8" y="798.7" width="6.9" height="5.4" fill="#1f6feb"><title>RunRevealObject072A  072A:56E at AD6E  18 B  M2  [Secret stage 03]</title></rect>
@@ -6704,7 +6704,7 @@
 <rect x="1171.6" y="567.2" width="6.2" height="6.7" fill="#1f6feb"><title>SubStepPickupWait16CA780  16CA:780 at AF80  20 B  M2  [Secret stage 0E]</title></rect>
 <rect x="1178.3" y="567.2" width="6.2" height="6.7" fill="#1f6feb"><title>StepScatterAlongList  16CB:74F at B74F  20 B  M2  [Secret stage 0E]</title></rect>
 <rect x="1185.1" y="567.2" width="6.2" height="6.7" fill="#1f6feb"><title>ListThenClearOnCount16CC  16CC:3E0 at BBE0  20 B  M2  [Secret stage 0E]</title></rect>
-<rect x="1191.8" y="567.2" width="6.2" height="6.7" fill="#d0d7de"><title>(not filed)  16CC:595 at BD95  20 B  to do  [Secret stage 0E]</title></rect>
+<rect x="1191.8" y="567.2" width="6.2" height="6.7" fill="#1f6feb"><title>StartFrameByArgSet6_16CC  16CC:595 at BD95  20 B  M2  [Secret stage 0E]</title></rect>
 <rect x="1171.6" y="574.4" width="6.3" height="6.0" fill="#1f6feb"><title>RunRevealObject16CA  16CA:556 at AD56  18 B  M2  [Secret stage 0E]</title></rect>
 <rect x="1171.6" y="580.8" width="6.3" height="6.0" fill="#1f6feb"><title>TestRevealCondition16CA  16CA:5EA at ADEA  18 B  M2  [Secret stage 0E]</title></rect>
 <rect x="1171.6" y="587.3" width="6.3" height="6.0" fill="#1f6feb"><title>JumpByPhaseTable16CB226  16CB:226 at B226  18 B  M2  [Secret stage 0E]</title></rect>
@@ -6816,7 +6816,7 @@
 <rect x="1030.7" y="688.7" width="5.9" height="7.6" fill="#1f6feb"><title>CheckThenJump0E0C0CC  0E0C:0CC at B8CC  21 B  M2  [Secret stage 08]</title></rect>
 <rect x="1004.4" y="696.8" width="7.4" height="6.1" fill="#1f6feb"><title>CheckedJump0E0C4A8  0E0C:4A8 at BCA8  21 B  M2  [Secret stage 08]</title></rect>
 <rect x="1004.4" y="703.4" width="7.4" height="5.8" fill="#1f6feb"><title>HitTilePiece0E0A  0E0A:0A8 at A8A8  20 B  M2  [Secret stage 08]</title></rect>
-<rect x="1004.4" y="709.8" width="7.4" height="5.8" fill="#d0d7de"><title>(not filed)  0E0A:3D4 at ABD4  20 B  to do  [Secret stage 08]</title></rect>
+<rect x="1004.4" y="709.8" width="7.4" height="5.8" fill="#1f6feb"><title>StartFrameByArgSet6_0E0A  0E0A:3D4 at ABD4  20 B  M2  [Secret stage 08]</title></rect>
 <rect x="1004.4" y="716.1" width="7.4" height="5.8" fill="#1f6feb"><title>SubStepPickupWait0E0A528  0E0A:528 at AD28  20 B  M2  [Secret stage 08]</title></rect>
 <rect x="1012.3" y="696.8" width="6.2" height="6.9" fill="#1f6feb"><title>CountThenStartRow0E0B  0E0B:781 at B781  20 B  M2  [Secret stage 08]</title></rect>
 <rect x="1019.0" y="696.8" width="5.5" height="6.9" fill="#1f6feb"><title>HalveDirectionWhenHurt  0E0B:099 at B099  18 B  M2  [Secret stage 08]</title></rect>
@@ -7000,7 +7000,7 @@
 <rect x="1153.3" y="663.6" width="8.5" height="9.1" fill="#1f6feb"><title>Scene58CommandPlaceTimed  267B:142 at 8142  38 B  M2  [Scenes 58-59]</title></rect>
 <rect x="1153.3" y="673.2" width="8.5" height="9.1" fill="#1f6feb"><title>Scene58CommandPlaceWorked  267B:168 at 8168  38 B  M2  [Scenes 58-59]</title></rect>
 <rect x="1153.3" y="682.7" width="8.5" height="7.0" fill="#1f6feb"><title>Scene58SparkleFall  267B:61F at 861F  30 B  M2  [Scenes 58-59]</title></rect>
-<rect x="1162.3" y="653.8" width="7.1" height="7.9" fill="#d0d7de"><title>(not filed)  267B:198 at 8198  28 B  to do  [Scenes 58-59]</title></rect>
+<rect x="1162.3" y="653.8" width="7.1" height="7.9" fill="#1f6feb"><title>Scene58PlaceObject  267B:198 at 8198  28 B  M2  [Scenes 58-59]</title></rect>
 <rect x="1169.9" y="653.8" width="7.1" height="7.9" fill="#1f6feb"><title>Scene58Sparkles  267B:5B3 at 85B3  28 B  M2  [Scenes 58-59]</title></rect>
 <rect x="1177.5" y="653.8" width="6.8" height="7.9" fill="#1f6feb"><title>Scene58Shake  267B:66B at 866B  27 B  M2  [Scenes 58-59]</title></rect>
 <rect x="1184.9" y="653.8" width="6.6" height="7.9" fill="#1f6feb"><title>Scene58CommandPlaceNext  267B:113 at 8113  26 B  M2  [Scenes 58-59]</title></rect>
@@ -7026,7 +7026,7 @@
 <rect x="1193.1" y="668.7" width="4.9" height="5.4" fill="#1f6feb"><title>Scene58ShowObjectsAndClear  267B:468 at 8468  14 B  M2  [Scenes 58-59]</title></rect>
 <rect x="1182.0" y="674.7" width="3.9" height="4.7" fill="#1f6feb"><title>Scene58Frame  267B:028 at 8028  10 B  M2  [Scenes 58-59]</title></rect>
 <rect x="1182.0" y="679.9" width="3.9" height="4.7" fill="#1f6feb"><title>Scene58WaitForRun  267B:032 at 8032  10 B  M2  [Scenes 58-59]</title></rect>
-<rect x="1182.0" y="685.1" width="3.9" height="4.7" fill="#d0d7de"><title>(not filed)  267B:18E at 818E  10 B  to do  [Scenes 58-59]</title></rect>
+<rect x="1182.0" y="685.1" width="3.9" height="4.7" fill="#1f6feb"><title>Scene58ClearObjects  267B:18E at 818E  10 B  M2  [Scenes 58-59]</title></rect>
 <rect x="1186.4" y="674.7" width="3.9" height="4.2" fill="#1f6feb"><title>Scene58SlideThenList  267B:698 at 8698  9 B  M2  [Scenes 58-59]</title></rect>
 <rect x="1190.7" y="674.7" width="3.4" height="4.2" fill="#1f6feb"><title>Scene58CommandStartList  267B:0D4 at 80D4  8 B  M2  [Scenes 58-59]</title></rect>
 <rect x="1194.6" y="674.7" width="3.4" height="4.2" fill="#1f6feb"><title>Scene58CommandStartScript1  267B:0DC at 80DC  8 B  M2  [Scenes 58-59]</title></rect>
@@ -7055,13 +7055,13 @@
 <rect x="1058.8" y="742.8" width="11.4" height="10.2" fill="#1f6feb"><title>Scene5ATextWrite  2703:76B at 876B  59 B  M2  [Scenes 5A-5B]</title></rect>
 <rect x="1058.8" y="753.6" width="11.4" height="9.1" fill="#1f6feb"><title>Scene5ACommandLoadBanks  2703:1D6 at 81D6  53 B  M2  [Scenes 5A-5B]</title></rect>
 <rect x="1070.7" y="720.4" width="9.7" height="10.4" fill="#1f6feb"><title>Scene5AScrollLayers  2703:48F at 848F  51 B  M2  [Scenes 5A-5B]</title></rect>
-<rect x="1080.9" y="720.4" width="9.1" height="10.4" fill="#d0d7de"><title>(not filed)  2703:2A4 at 82A4  48 B  to do  [Scenes 5A-5B]</title></rect>
+<rect x="1080.9" y="720.4" width="9.1" height="10.4" fill="#1f6feb"><title>Scene5ALoadPatterns  2703:2A4 at 82A4  48 B  M2  [Scenes 5A-5B]</title></rect>
 <rect x="1090.4" y="720.4" width="9.1" height="10.4" fill="#1f6feb"><title>Scene5ASlide  2703:5D2 at 85D2  48 B  M2  [Scenes 5A-5B]</title></rect>
 <rect x="1100.0" y="720.4" width="8.7" height="10.4" fill="#1f6feb"><title>Scene5ACycleLists  2703:558 at 8558  46 B  M2  [Scenes 5A-5B]</title></rect>
 <rect x="1070.7" y="731.3" width="7.4" height="10.2" fill="#1f6feb"><title>Scene5ACommandPlaceTitleObjectA  2703:188 at 8188  39 B  M2  [Scenes 5A-5B]</title></rect>
 <rect x="1070.7" y="742.1" width="7.4" height="10.2" fill="#1f6feb"><title>Scene5ACommandPlaceTitleObjectB  2703:1AF at 81AF  39 B  M2  [Scenes 5A-5B]</title></rect>
 <rect x="1070.7" y="752.8" width="7.4" height="9.9" fill="#1f6feb"><title>Scene5ACommandPlaceTimed  2703:13C at 813C  38 B  M2  [Scenes 5A-5B]</title></rect>
-<rect x="1078.6" y="731.3" width="7.7" height="7.4" fill="#d0d7de"><title>(not filed)  2703:53A at 853A  30 B  to do  [Scenes 5A-5B]</title></rect>
+<rect x="1078.6" y="731.3" width="7.7" height="7.4" fill="#1f6feb"><title>Scene5ASparkleFall  2703:53A at 853A  30 B  M2  [Scenes 5A-5B]</title></rect>
 <rect x="1086.9" y="731.3" width="7.2" height="7.4" fill="#1f6feb"><title>Scene5ASparkles  2703:4CE at 84CE  28 B  M2  [Scenes 5A-5B]</title></rect>
 <rect x="1094.6" y="731.3" width="6.9" height="7.4" fill="#1f6feb"><title>Scene5AShake  2703:586 at 8586  27 B  M2  [Scenes 5A-5B]</title></rect>
 <rect x="1102.0" y="731.3" width="6.6" height="7.4" fill="#1f6feb"><title>Scene5ACommandPlaceNext  2703:10D at 810D  26 B  M2  [Scenes 5A-5B]</title></rect>
@@ -7104,7 +7104,7 @@
 <rect x="1078.4" y="788.1" width="8.5" height="7.4" fill="#1f6feb"><title>Scene0ECommandPlaceTitleObjectB  1E61:1AB at 81AB  39 B  M2  [Scenes 0E-0F]</title></rect>
 <rect x="1078.4" y="796.0" width="8.5" height="7.2" fill="#1f6feb"><title>Scene0ECommandPlaceTimed  1E61:138 at 8138  38 B  M2  [Scenes 0E-0F]</title></rect>
 <rect x="1078.4" y="803.6" width="8.5" height="6.4" fill="#1f6feb"><title>EndingBegin1E61  1E61:00B at 800B  34 B  M2  [Scenes 0E-0F]</title></rect>
-<rect x="1087.4" y="780.2" width="7.3" height="6.0" fill="#d0d7de"><title>(not filed)  1E61:168 at 8168  28 B  to do  [Scenes 0E-0F]</title></rect>
+<rect x="1087.4" y="780.2" width="7.3" height="6.0" fill="#1f6feb"><title>Scene0EPlaceObject  1E61:168 at 8168  28 B  M2  [Scenes 0E-0F]</title></rect>
 <rect x="1095.2" y="780.2" width="6.8" height="6.0" fill="#1f6feb"><title>Scene0ECommandPlaceNext  1E61:109 at 8109  26 B  M2  [Scenes 0E-0F]</title></rect>
 <rect x="1102.4" y="780.2" width="6.2" height="6.0" fill="#1f6feb"><title>Scene0EScriptStep  1E61:062 at 8062  24 B  M2  [Scenes 0E-0F]</title></rect>
 <rect x="1087.4" y="786.7" width="5.4" height="6.2" fill="#1f6feb"><title>Scene0EPlayListOnce  1E61:3F4 at 83F4  22 B  M2  [Scenes 0E-0F]</title></rect>
@@ -7119,7 +7119,7 @@
 <rect x="1103.7" y="793.4" width="4.9" height="4.5" fill="#1f6feb"><title>Scene0EObjectsStep  1E61:207 at 8207  15 B  M2  [Scenes 0E-0F]</title></rect>
 <rect x="1092.9" y="798.5" width="4.8" height="4.7" fill="#1f6feb"><title>Scene0EFrameList  1E61:44E at 844E  15 B  M2  [Scenes 0E-0F]</title></rect>
 <rect x="1092.9" y="803.6" width="4.8" height="2.9" fill="#1f6feb"><title>Scene0EFrame  1E61:031 at 8031  10 B  M2  [Scenes 0E-0F]</title></rect>
-<rect x="1092.9" y="807.1" width="4.8" height="2.9" fill="#d0d7de"><title>(not filed)  1E61:15E at 815E  10 B  to do  [Scenes 0E-0F]</title></rect>
+<rect x="1092.9" y="807.1" width="4.8" height="2.9" fill="#1f6feb"><title>Scene0EClearObjects  1E61:15E at 815E  10 B  M2  [Scenes 0E-0F]</title></rect>
 <rect x="1098.2" y="798.5" width="3.3" height="3.8" fill="#1f6feb"><title>Scene0EPieceStart  1E61:277 at 8277  9 B  M2  [Scenes 0E-0F]</title></rect>
 <rect x="1102.0" y="798.5" width="3.3" height="3.8" fill="#1f6feb"><title>Scene0EPieceStartB  1E61:2D2 at 82D2  9 B  M2  [Scenes 0E-0F]</title></rect>
 <rect x="1105.8" y="798.5" width="2.9" height="3.8" fill="#1f6feb"><title>Scene0ECommandStartScript1  1E61:0D2 at 80D2  8 B  M2  [Scenes 0E-0F]</title></rect>
@@ -7127,7 +7127,7 @@
 <rect x="1098.2" y="806.6" width="3.2" height="3.4" fill="#1f6feb"><title>Scene0ECommandStartScript3  1E61:0E2 at 80E2  8 B  M2  [Scenes 0E-0F]</title></rect>
 <rect x="1101.9" y="802.7" width="3.1" height="3.5" fill="#1f6feb"><title>Scene0ECommandPlayAdpcm  1E61:0EA at 80EA  8 B  M2  [Scenes 0E-0F]</title></rect>
 <rect x="1105.5" y="802.7" width="3.1" height="3.5" fill="#1f6feb"><title>Scene0ECommandCdPlay  1E61:0F2 at 80F2  8 B  M2  [Scenes 0E-0F]</title></rect>
-<rect x="1101.9" y="806.7" width="2.9" height="3.3" fill="#d0d7de"><title>(not filed)  1E61:0CB at 80CB  7 B  to do  [Scenes 0E-0F]</title></rect>
+<rect x="1101.9" y="806.7" width="2.9" height="3.3" fill="#1f6feb"><title>Scene0ECommandStartList  1E61:0CB at 80CB  7 B  M2  [Scenes 0E-0F]</title></rect>
 <rect x="1105.3" y="806.7" width="2.4" height="3.3" fill="#1f6feb"><title>(not filed)  1E61:09F at 809F  6 B  M2  [Scenes 0E-0F]</title></rect>
 <rect x="1108.2" y="806.7" width="0.5" height="3.3" fill="#d0d7de"><title>(not filed)  1E61:009 at 8009  2 B  to do  [Scenes 0E-0F]</title></rect>
 <rect x="1110.6" y="691.8" width="46.4" height="54.5" fill="#f6f8fa" stroke="#ffffff"/>
@@ -7140,7 +7140,7 @@
 <rect x="1121.5" y="709.8" width="9.8" height="9.1" fill="#1f6feb"><title>Scene02CommandPlaceTimed  224B:12E at 812E  38 B  M2  [Scenes 02-03]</title></rect>
 <rect x="1131.9" y="709.8" width="7.9" height="9.1" fill="#1f6feb"><title>Scene02Bob  224B:2B5 at 82B5  31 B  M2  [Scenes 02-03]</title></rect>
 <rect x="1140.3" y="709.8" width="7.1" height="9.1" fill="#1f6feb"><title>Scene02Begin  224B:00B at 800B  28 B  M2  [Scenes 02-03]</title></rect>
-<rect x="1148.0" y="709.8" width="7.1" height="9.1" fill="#d0d7de"><title>(not filed)  224B:15E at 815E  28 B  to do  [Scenes 02-03]</title></rect>
+<rect x="1148.0" y="709.8" width="7.1" height="9.1" fill="#1f6feb"><title>Scene02PlaceObject  224B:15E at 815E  28 B  M2  [Scenes 02-03]</title></rect>
 <rect x="1121.5" y="719.4" width="6.9" height="8.7" fill="#1f6feb"><title>Scene02CommandPlaceNext  224B:0FF at 80FF  26 B  M2  [Scenes 02-03]</title></rect>
 <rect x="1121.5" y="728.6" width="6.9" height="8.0" fill="#1f6feb"><title>Scene02ScriptStep  224B:058 at 8058  24 B  M2  [Scenes 02-03]</title></rect>
 <rect x="1121.5" y="737.0" width="6.9" height="7.3" fill="#1f6feb"><title>Scene02PlayListOnce  224B:2DE at 82DE  22 B  M2  [Scenes 02-03]</title></rect>
@@ -7156,14 +7156,14 @@
 <rect x="1149.3" y="726.0" width="5.7" height="5.8" fill="#1f6feb"><title>Scene02FrameList  224B:338 at 8338  15 B  M2  [Scenes 02-03]</title></rect>
 <rect x="1136.9" y="732.2" width="4.1" height="6.3" fill="#1f6feb"><title>Scene02ScrollUp  224B:299 at 8299  12 B  M2  [Scenes 02-03]</title></rect>
 <rect x="1136.9" y="739.1" width="4.1" height="5.2" fill="#1f6feb"><title>Scene02Frame  224B:027 at 8027  10 B  M2  [Scenes 02-03]</title></rect>
-<rect x="1141.4" y="732.2" width="5.1" height="4.1" fill="#d0d7de"><title>(not filed)  224B:154 at 8154  10 B  to do  [Scenes 02-03]</title></rect>
+<rect x="1141.4" y="732.2" width="5.1" height="4.1" fill="#1f6feb"><title>Scene02ClearObjects  224B:154 at 8154  10 B  M2  [Scenes 02-03]</title></rect>
 <rect x="1141.4" y="736.9" width="5.1" height="3.7" fill="#1f6feb"><title>Scene02ScrollSet  224B:290 at 8290  9 B  M2  [Scenes 02-03]</title></rect>
 <rect x="1141.4" y="741.1" width="5.1" height="3.2" fill="#1f6feb"><title>Scene02CommandStartScript1  224B:0C8 at 80C8  8 B  M2  [Scenes 02-03]</title></rect>
 <rect x="1147.1" y="732.2" width="3.8" height="4.4" fill="#1f6feb"><title>Scene02CommandStartScript2  224B:0D0 at 80D0  8 B  M2  [Scenes 02-03]</title></rect>
 <rect x="1151.3" y="732.2" width="3.8" height="4.4" fill="#1f6feb"><title>Scene02CommandStartScript3  224B:0D8 at 80D8  8 B  M2  [Scenes 02-03]</title></rect>
 <rect x="1147.1" y="737.1" width="5.0" height="3.3" fill="#1f6feb"><title>Scene02CommandPlayAdpcm  224B:0E0 at 80E0  8 B  M2  [Scenes 02-03]</title></rect>
 <rect x="1147.1" y="741.0" width="5.0" height="3.3" fill="#1f6feb"><title>Scene02CommandCdPlay  224B:0E8 at 80E8  8 B  M2  [Scenes 02-03]</title></rect>
-<rect x="1152.5" y="737.1" width="2.6" height="5.5" fill="#d0d7de"><title>(not filed)  224B:0C1 at 80C1  7 B  to do  [Scenes 02-03]</title></rect>
+<rect x="1152.5" y="737.1" width="2.6" height="5.5" fill="#1f6feb"><title>Scene02CommandStartList  224B:0C1 at 80C1  7 B  M2  [Scenes 02-03]</title></rect>
 <rect x="1152.5" y="743.1" width="2.6" height="1.2" fill="#d0d7de"><title>(not filed)  224B:009 at 8009  2 B  to do  [Scenes 02-03]</title></rect>
 <rect x="1157.1" y="691.8" width="42.9" height="54.5" fill="#f6f8fa" stroke="#ffffff"/>
 <rect x="1158.6" y="693.3" width="26.3" height="15.9" fill="#1f6feb"><title>EndingEffectFadeB  20C0:371 at 8371  169 B  M2  [Scenes 0C-0D]</title></rect>
@@ -7174,7 +7174,7 @@
 <rect x="1168.9" y="709.6" width="9.5" height="9.6" fill="#1f6feb"><title>Scene0CCommandPlaceTitleObjectB  20BC:1AF at 81AF  39 B  M2  [Scenes 0C-0D]</title></rect>
 <rect x="1178.9" y="709.6" width="9.3" height="9.6" fill="#1f6feb"><title>Scene0CBegin  20BC:00B at 800B  38 B  M2  [Scenes 0C-0D]</title></rect>
 <rect x="1188.7" y="709.6" width="9.3" height="9.6" fill="#1f6feb"><title>Scene0CCommandPlaceTimed  20BC:13C at 813C  38 B  M2  [Scenes 0C-0D]</title></rect>
-<rect x="1168.9" y="719.7" width="7.6" height="8.5" fill="#d0d7de"><title>(not filed)  20BC:16C at 816C  28 B  to do  [Scenes 0C-0D]</title></rect>
+<rect x="1168.9" y="719.7" width="7.6" height="8.5" fill="#1f6feb"><title>Scene0CPlaceObject  20BC:16C at 816C  28 B  M2  [Scenes 0C-0D]</title></rect>
 <rect x="1168.9" y="728.7" width="7.6" height="7.9" fill="#1f6feb"><title>Scene0CCommandPlaceNext  20BC:10D at 810D  26 B  M2  [Scenes 0C-0D]</title></rect>
 <rect x="1168.9" y="737.1" width="7.6" height="7.2" fill="#1f6feb"><title>Scene0CScriptStep  20BC:066 at 8066  24 B  M2  [Scenes 0C-0D]</title></rect>
 <rect x="1177.0" y="719.7" width="7.0" height="7.1" fill="#1f6feb"><title>Scene0CPlayListOnce  20BC:28F at 828F  22 B  M2  [Scenes 0C-0D]</title></rect>
@@ -7186,13 +7186,13 @@
 <rect x="1183.8" y="727.3" width="6.8" height="4.8" fill="#1f6feb"><title>Scene0CObjectsStep  20BC:20B at 820B  15 B  M2  [Scenes 0C-0D]</title></rect>
 <rect x="1191.2" y="727.3" width="6.8" height="4.8" fill="#1f6feb"><title>Scene0CFrameList  20BC:2E9 at 82E9  15 B  M2  [Scenes 0C-0D]</title></rect>
 <rect x="1183.8" y="732.6" width="3.8" height="5.6" fill="#1f6feb"><title>Scene0CFrame  20BC:035 at 8035  10 B  M2  [Scenes 0C-0D]</title></rect>
-<rect x="1183.8" y="738.7" width="3.8" height="5.6" fill="#d0d7de"><title>(not filed)  20BC:162 at 8162  10 B  to do  [Scenes 0C-0D]</title></rect>
+<rect x="1183.8" y="738.7" width="3.8" height="5.6" fill="#1f6feb"><title>Scene0CClearObjects  20BC:162 at 8162  10 B  M2  [Scenes 0C-0D]</title></rect>
 <rect x="1188.1" y="732.6" width="4.7" height="3.5" fill="#1f6feb"><title>Scene0CCommandStartScript1  20BC:0D6 at 80D6  8 B  M2  [Scenes 0C-0D]</title></rect>
 <rect x="1193.3" y="732.6" width="4.7" height="3.5" fill="#1f6feb"><title>Scene0CCommandStartScript2  20BC:0DE at 80DE  8 B  M2  [Scenes 0C-0D]</title></rect>
 <rect x="1188.1" y="736.6" width="4.6" height="3.6" fill="#1f6feb"><title>Scene0CCommandStartScript3  20BC:0E6 at 80E6  8 B  M2  [Scenes 0C-0D]</title></rect>
 <rect x="1188.1" y="740.7" width="4.6" height="3.6" fill="#1f6feb"><title>Scene0CCommandPlayAdpcm  20BC:0EE at 80EE  8 B  M2  [Scenes 0C-0D]</title></rect>
 <rect x="1193.1" y="736.6" width="4.9" height="3.4" fill="#1f6feb"><title>Scene0CCommandCdPlay  20BC:0F6 at 80F6  8 B  M2  [Scenes 0C-0D]</title></rect>
-<rect x="1193.1" y="740.4" width="3.7" height="3.8" fill="#d0d7de"><title>(not filed)  20BC:0CF at 80CF  7 B  to do  [Scenes 0C-0D]</title></rect>
+<rect x="1193.1" y="740.4" width="3.7" height="3.8" fill="#1f6feb"><title>Scene0CCommandStartList  20BC:0CF at 80CF  7 B  M2  [Scenes 0C-0D]</title></rect>
 <rect x="1197.3" y="740.4" width="0.7" height="3.8" fill="#d0d7de"><title>(not filed)  20BC:009 at 8009  2 B  to do  [Scenes 0C-0D]</title></rect>
 <rect x="1110.6" y="746.3" width="33.0" height="65.7" fill="#f6f8fa" stroke="#ffffff"/>
 <rect x="1112.1" y="747.8" width="29.5" height="36.3" fill="#1f6feb"><title>IplStart  0000:326 at 2B26  431 B  M2  [Boot]</title></rect>

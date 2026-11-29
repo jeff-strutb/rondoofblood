@@ -24,8 +24,6 @@ enum {
 #define MariaObjectHandlers_TBL MariaObjectHandlers
 
 /* The handlers, each in its kind's file. */
-void MariaAttackObject(void);                                        /* object/maria_objects_attack.c */
-void MariaItem5(void);                                               /* object/maria_objects_attack.c */
 
 /*
  * @routine 01E1:731 MariaRunObjectSlot
@@ -55,7 +53,7 @@ void MariaRunObjectSlot(void)
         abi_nz(cpu.x);
         break;
     case KIND_1:
-        MariaAttackObject();
+        cpu.x = MariaAttackObject();
         break;
     case KIND_2:
         cpu.x = MariaKind2();
@@ -67,7 +65,7 @@ void MariaRunObjectSlot(void)
         cpu.x = MariaItem4Object();
         break;
     case KIND_5:
-        MariaItem5();
+        cpu.x = MariaItem5();
         break;
     case KIND_6:
         cpu.x = MariaItem6();

@@ -6,8 +6,8 @@
  * The attack's object starts beside her, flies out falling and slowing, turns and falls, then homes back on her
  * hitbox's middle; it is cleared when it reaches her.
  *
- * These routines hold the processor (see maria_objects_slots.c): each typed callee's exit is given to it as the
- * callee returns.
+ * A handler and its state routines read the slot from zRichterObject, as the assembly's LDX does, and return the X
+ * they leave, which is all MariaRunObjects reads.
  */
 #include "machine.h"
 #include "ram.h"
@@ -30,57 +30,46 @@ enum {
 #define MariaAttackAngles_TBL MariaAttackAngles
 #define MariaItem5States_TBL MariaItem5States
 
-ObjArm MariaStateDoubled(void);                                     /* object/player_leaves.c */
 
-static void p_lda(uint8_t value)
+/*
+ * @routine 01E1:76D MariaAttackObject
+ * @run 6E:C76D
+ * WHAT IT DOES: The handler of kind 1, her attack's object: its state's step (MariaAttackStates: start, fly, fall,
+ * return).
+ * HOW: MariaStateDoubled, then the JMP (table,X).
+ * WAITS: no.
+ * Entry: zRichterObject the slot. Exit: X (the result) as the state's routine leaves it, the slot; MariaRunObjects
+ * reads nothing else.
+ */
+uint8_t MariaAttackObject(void)
 {
-    cpu.a = value;
-    abi_nz(value);
+    uint8_t index, lo;
+    uint16_t target;
+
+    JSR(0xC770, index = MariaStateDoubled().first);
+    lo = TBL8(MariaAttackStates, index);
+    target = (uint16_t)(lo | (TBL8(MariaAttackStates, index + 1) << 8));
+    switch (target) {
+    case ATTACK_START:
+        return MariaAttackStart();
+    case ATTACK_FLY:
+        return MariaAttackFly();
+    case ATTACK_FALL:
+        return MariaAttackFall();
+    case ATTACK_RETURN:
+        return MariaAttackReturn();
+    default:
+        cpu.x = index;                                   /* a word that is none of these: its code, at the JMP */
+        run_routine(target);
+        return cpu.x;
+    }
 }
 
-static void p_sum(Sum s)
+void abi_MariaAttackObject(void)
 {
-    p_lda(s.value);
-    abi_flag(P_C, s.carry);
-    abi_flag(P_V, s.overflow);
+    cpu.x = MariaAttackObject();
 }
 
-static void p_cmp(uint8_t reg, uint8_t operand)
-{
-    abi_nz((uint8_t)(reg - operand));
-    abi_flag(P_C, reg >= operand);
-}
-
-/* A velocity from a table: A the high byte, C the entry's bit 7, Y the doubled entry. */
-static void p_obj_arm(ObjArm r)
-{
-    regs_exit(regs_of_velocity_table(r));
-}
-
-/* LDX zRichterObject. */
-static uint8_t p_ldx_object(void)
-{
-    cpu.x = RD8(ZP->richter_object);
-    abi_nz(cpu.x);
-    return cpu.x;
-}
-
-/* JSR MariaStateDoubled, then the JMP (table,X) by the doubled state: the word read, for the caller's switch. */
-static uint16_t state_handler(uint16_t ret, uint16_t table)
-{
-    ObjArm r;
-    uint8_t lo, hi;
-
-    jsr_push(ret);
-    r = MariaStateDoubled();
-    jsr_pop();
-    p_lda(r.first);
-    abi_flag(P_C, r.flag);
-    cpu.x = r.first;
-    lo = rd8((uint16_t)(table + r.first));
-    hi = rd8((uint16_t)(table + r.first + 1));
-    return (uint16_t)(lo | (hi << 8));
-}
 
 /*
  * @routine 01E1:77B MariaAttackStart
@@ -91,71 +80,40 @@ static uint16_t state_handler(uint16_t ret, uint16_t table)
  * HOW: MariaObjectFromPlayer, MariaObjectAtPlayer, the velocity tables, MariaObjectFacingVelocity; on into
  * MariaObjectStartAnimation.
  * WAITS: no.
- * Entry: zRichterObject the slot. Exit: as MariaObjectStartAnimation.
+ * Entry: zRichterObject the slot. Exit: X the slot (the result); its callers read only X after it.
  */
-void MariaAttackStart(void)
+uint8_t MariaAttackStart(void)
 {
-    uint8_t object = p_ldx_object();
-    uint8_t state;
-    ObjectFromPlayer from;
+    uint8_t slot = RD8(ZP->richter_object);
 
-    jsr_push(0xC780);
-    from = MariaObjectFromPlayer(object);
-    jsr_pop();
-    p_lda(from.facing);
-    abi_flag(P_C, (from.player_2fe8 & 0x80) != 0);
-    p_lda(START_ACROSS);
+    JSR(0xC780, (void)MariaObjectFromPlayer(slot));
     WR8(ZP->temp04, START_ACROSS);
-    p_lda(START_DOWN);
     WR8(ZP->temp06, START_DOWN);
-    jsr_push(0xC78B);
-    p_sum(MariaObjectAtPlayer(object));
-    jsr_pop();
-    state = RD8(OBJ->state[OBJECT_PLAYER]);
-    p_lda(state);
-    p_cmp(state, STATE_CROUCH);
-    if (state == STATE_CROUCH) {
-        p_lda(START_ACROSS);
+    JSR(0xC78B, (void)MariaObjectAtPlayer(slot));
+    if (RD8(OBJ->state[OBJECT_PLAYER]) == STATE_CROUCH) {
         WR8(ZP->temp04, START_ACROSS);
-        p_lda(CROUCH_DOWN);
         WR8(ZP->temp06, CROUCH_DOWN);
-        jsr_push(0xC79D);
-        p_sum(MariaObjectAtPlayer(object));
-        jsr_pop();
+        JSR(0xC79D, (void)MariaObjectAtPlayer(slot));
     }
-    p_lda(ATTACK_HALF);
-    WR8(OBJ->hitbox_half_h[object], ATTACK_HALF);
-    p_lda(ATTACK_HALF);
-    WR8(OBJ->hitbox_half_w[object], ATTACK_HALF);
-    p_lda(ATTACK_DX);
-    WR8(OBJ->hitbox_dx[object], ATTACK_DX);
-    p_lda(1);
-    WR8(OBJ->hitbox_on[object], 1);
-    p_lda(0);
-    jsr_push(0xC7B6);
-    p_obj_arm(MariaSetVelocityXFromTable(object, 0));
-    jsr_pop();
-    jsr_push(0xC7B9);
-    abi_ended(MariaObjectFacingVelocity(object));
-    jsr_pop();
-    p_lda(1);
-    jsr_push(0xC7BE);
-    p_obj_arm(MariaSetVelocityYFromTable(object, 1));
-    jsr_pop();
-    p_lda(FALL_START_LO);
-    WR8(OBJ->fall_lo[object], FALL_START_LO);
-    p_lda(FALL_START_HI);
-    WR8(OBJ->fall_hi[object], FALL_START_HI);
-    p_lda(ATTACK_WORK_N);
-    WR8(OBJ->work_n[object], ATTACK_WORK_N);
-    p_lda(0);
-    MariaObjectStartAnimation(object, 0);
+    WR8(OBJ->hitbox_half_h[slot], ATTACK_HALF);
+    WR8(OBJ->hitbox_half_w[slot], ATTACK_HALF);
+    WR8(OBJ->hitbox_dx[slot], ATTACK_DX);
+    WR8(OBJ->hitbox_on[slot], 1);
+    JSR(0xC7B6, (void)MariaSetVelocityXFromTable(slot, 0));
+    JSR(0xC7B9, (void)MariaObjectFacingVelocity(slot));
+    JSR(0xC7BE, (void)MariaSetVelocityYFromTable(slot, 1));
+    WR8(OBJ->fall_lo[slot], FALL_START_LO);
+    WR8(OBJ->fall_hi[slot], FALL_START_HI);
+    WR8(OBJ->work_n[slot], ATTACK_WORK_N);
+    MariaObjectStartAnimation(slot, 0);                   /* on into it, A 0 */
+    return slot;
 }
 
 void abi_MariaAttackStart(void)
 {
-    MariaAttackStart();
+    cpu.x = MariaAttackStart();
 }
+
 
 /*
  * @routine 01E1:7DA MariaAttackFly
@@ -165,43 +123,32 @@ void abi_MariaAttackStart(void)
  * HOW: MariaObjectAnimationTick, MariaObjectMove, MariaObjectFallCapped, MariaObjectAccelerate (Z clear on the sign's
  * change); the tail JMP to MariaObjectStartAnimation.
  * WAITS: no.
- * Entry: zRichterObject the slot. Exit: as MariaObjectAccelerate, or MariaObjectStartAnimation.
+ * Entry: zRichterObject the slot. Exit: X the slot (the result).
  */
-void MariaAttackFly(void)
+uint8_t MariaAttackFly(void)
 {
-    uint8_t object = p_ldx_object();
+    uint8_t slot = RD8(ZP->richter_object);
+    Ended turned;
 
-    jsr_push(0xC7DF);
-    animation_exit_shim(MariaObjectAnimationTick(object));
-    jsr_pop();
-    jsr_push(0xC7E2);
-    abi_ended(ended_of_axis_move(MariaObjectMove(object)));
-    jsr_pop();
-    jsr_push(0xC7E5);
-    abi_ended(MariaObjectFallCapped(object));
-    jsr_pop();
-    jsr_push(0xC7E8);
-    abi_ended(MariaObjectAccelerate(object));
-    jsr_pop();
-    if (cpu.p & P_Z) {
-        return;
+    JSR(0xC7DF, (void)MariaObjectAnimationTick(slot));
+    JSR(0xC7E2, (void)MariaObjectMove(slot));
+    JSR(0xC7E5, (void)MariaObjectFallCapped(slot));
+    JSR(0xC7E8, turned = MariaObjectAccelerate(slot));
+    if (turned.a == 0) {                                  /* its sign bit did not change */
+        return slot;
     }
-    p_lda(TURN_VY);
-    jsr_push(0xC7EF);
-    p_obj_arm(MariaSetVelocityYFromTable(object, TURN_VY));
-    jsr_pop();
-    p_lda(TURN_FALL_LO);
-    WR8(OBJ->fall_lo[object], TURN_FALL_LO);
-    p_lda(0);
-    WR8(OBJ->fall_hi[object], 0);
-    p_lda(1);
-    MariaObjectStartAnimation(object, 1);
+    JSR(0xC7EF, (void)MariaSetVelocityYFromTable(slot, TURN_VY));
+    WR8(OBJ->fall_lo[slot], TURN_FALL_LO);
+    WR8(OBJ->fall_hi[slot], 0);
+    MariaObjectStartAnimation(slot, 1);
+    return slot;
 }
 
 void abi_MariaAttackFly(void)
 {
-    MariaAttackFly();
+    cpu.x = MariaAttackFly();
 }
+
 
 /*
  * @routine 01E1:7FF MariaAttackFall
@@ -212,46 +159,35 @@ void abi_MariaAttackFly(void)
  * HOW: MariaObjectNearPlayer (C set when it is at her), MariaObjectApplyVelocity, MariaObjectFallCapped,
  * MariaObjectAnimationRunning; the tail JMPs to ClearObject and MariaObjectStartAnimation.
  * WAITS: no.
- * Entry: zRichterObject the slot. Exit: as the last step left the processor.
+ * Entry: zRichterObject the slot. Exit: X the slot (the result).
  */
-void MariaAttackFall(void)
+uint8_t MariaAttackFall(void)
 {
-    uint8_t object = p_ldx_object();
-    uint8_t facing, angle;
+    uint8_t slot = RD8(ZP->richter_object);
+    Ended near;
+    AnimationStep running;
 
-    jsr_push(0xC804);
-    abi_ended(MariaObjectNearPlayer(object));
-    jsr_pop();
-    if (cpu.p & P_C) {
-        ClearObject(object);
-        return;
+    JSR(0xC804, near = MariaObjectNearPlayer(slot));
+    if (near.c) {
+        ClearObject(slot);
+        return slot;
     }
-    jsr_push(0xC809);
-    abi_ended(ended_of_axis_move(MariaObjectApplyVelocity(object)));
-    jsr_pop();
-    jsr_push(0xC80C);
-    abi_ended(MariaObjectFallCapped(object));
-    jsr_pop();
-    jsr_push(0xC80F);
-    animation_exit_shim(MariaObjectAnimationRunning(object));
-    jsr_pop();
-    if (!(cpu.p & P_Z)) {
-        return;
+    JSR(0xC809, (void)MariaObjectApplyVelocity(slot));
+    JSR(0xC80C, (void)MariaObjectFallCapped(slot));
+    JSR(0xC80F, running = MariaObjectAnimationRunning(slot));
+    if (!animation_z(running)) {
+        return slot;
     }
-    facing = RD8(OBJ->facing_left[object]);
-    cpu.y = facing;
-    abi_nz(facing);
-    angle = TBL8(MariaAttackAngles, facing);
-    p_lda(angle);
-    WR8(OBJ->work_d[object], angle);
-    p_lda(2);
-    MariaObjectStartAnimation(object, 2);
+    WR8(OBJ->work_d[slot], TBL8(MariaAttackAngles, RD8(OBJ->facing_left[slot])));
+    MariaObjectStartAnimation(slot, 2);
+    return slot;
 }
 
 void abi_MariaAttackFall(void)
 {
-    MariaAttackFall();
+    cpu.x = MariaAttackFall();
 }
+
 
 /*
  * @routine 01E1:825 MariaAttackReturn
@@ -262,154 +198,116 @@ void abi_MariaAttackFall(void)
  * HOW: MariaObjectNearPlayer, MariaObjectApplyVelocity, MariaObjectAnimationTick; her Y on the stack around
  * AngleToPlayer and SetVelocityFromAngle (the kernel's vectors at $404B and $4048).
  * WAITS: no.
- * Entry: zRichterObject the slot. Exit: A her Y's low byte, N and Z from it; C and V as SetVelocityFromAngle left
- * them, Y 0.
+ * Entry: zRichterObject the slot. Exit: X the slot (the result).
  */
-void MariaAttackReturn(void)
+uint8_t MariaAttackReturn(void)
 {
-    uint8_t object = p_ldx_object();
+    uint8_t slot = RD8(ZP->richter_object);
     uint8_t value, angle;
+    Ended near;
     Sum s;
-    AngleExit toward;
 
-    jsr_push(0xC82A);
-    abi_ended(MariaObjectNearPlayer(object));
-    jsr_pop();
-    if (cpu.p & P_C) {
-        ClearObject(object);
-        return;
+    JSR(0xC82A, near = MariaObjectNearPlayer(slot));
+    if (near.c) {
+        ClearObject(slot);
+        return slot;
     }
-    jsr_push(0xC82F);
-    abi_ended(ended_of_axis_move(MariaObjectApplyVelocity(object)));
-    jsr_pop();
-    jsr_push(0xC832);
-    animation_exit_shim(MariaObjectAnimationTick(object));
-    jsr_pop();
+    JSR(0xC82F, (void)MariaObjectApplyVelocity(slot));
+    JSR(0xC832, (void)MariaObjectAnimationTick(slot));
     WR8(ZP->temp00, 0);
-    value = RD8(OBJ->hitbox_dy[OBJECT_PLAYER]);
-    p_lda(value);
-    if (value & 0x80) {
-        abi_nz(DEC8(ZP->temp00));
+    if (RD8(OBJ->hitbox_dy[OBJECT_PLAYER]) & 0x80) {
+        DEC8(ZP->temp00);
     }
+    /* Her Y, kept on the stack while it is moved to her point for the aim. */
     value = RD8(OBJ->y_lo[OBJECT_PLAYER]);
-    p_lda(value);
     push8(value);
     s = add_bytes(value, RD8(OBJ->hitbox_dy[OBJECT_PLAYER]), false);
-    p_sum(s);
     WR8(OBJ->y_lo[OBJECT_PLAYER], s.value);
     value = RD8(OBJ->y_hi[OBJECT_PLAYER]);
-    p_lda(value);
     push8(value);
-    s = add_bytes(value, RD8(ZP->temp00), s.carry);
-    p_sum(s);
-    WR8(OBJ->y_hi[OBJECT_PLAYER], s.value);
-    value = RD8(OBJ->state[OBJECT_PLAYER]);
-    p_lda(value);
-    p_cmp(value, STATE_CROUCH);
-    if (value != STATE_CROUCH) {
+    WR8(OBJ->y_hi[OBJECT_PLAYER], add_bytes(value, RD8(ZP->temp00), s.carry).value);
+    if (RD8(OBJ->state[OBJECT_PLAYER]) != STATE_CROUCH) {
         value = RD8(OBJ->y_lo[OBJECT_PLAYER]);
         s = add_bytes(value, RETURN_STANDING_DOWN, false);
-        p_sum(s);
         WR8(OBJ->y_lo[OBJECT_PLAYER], s.value);
-        p_lda(0xFF);
-        s = add_bytes(0xFF, RD8(OBJ->y_hi[OBJECT_PLAYER]), s.carry);
-        p_sum(s);
-        WR8(OBJ->y_hi[OBJECT_PLAYER], s.value);
+        WR8(OBJ->y_hi[OBJECT_PLAYER], add_bytes(0xFF, RD8(OBJ->y_hi[OBJECT_PLAYER]), s.carry).value);
     }
-    jsr_push(0xC86A);
-    toward = AngleToPlayer(object);
-    jsr_pop();
-    angle_exit_shim(toward);
-    push8(cpu.a);
-    p_lda(0);
+    JSR(0xC86A, angle = AngleToPlayer(slot).a);
+    push8(angle);
     WR8(ZP->temp00, 0);
-    p_lda(RETURN_SPEED_HI);
     WR8(ZP->temp01, RETURN_SPEED_HI);
     angle = pull8();
-    p_lda(angle);
-    jsr_push(0xC877);
-    regs_exit(regs_of_scale(SetVelocityFromAngle(angle, object)));
-    jsr_pop();
-    value = pull8();
-    p_lda(value);
-    WR8(OBJ->y_hi[OBJECT_PLAYER], value);
-    value = pull8();
-    p_lda(value);
-    WR8(OBJ->y_lo[OBJECT_PLAYER], value);
+    JSR(0xC877, (void)SetVelocityFromAngle(angle, slot));
+    WR8(OBJ->y_hi[OBJECT_PLAYER], pull8());
+    WR8(OBJ->y_lo[OBJECT_PLAYER], pull8());
+    return slot;
 }
 
 void abi_MariaAttackReturn(void)
 {
-    MariaAttackReturn();
+    cpu.x = MariaAttackReturn();
 }
 
+
 /*
- * @routine 01E1:76D MariaAttackObject
- * @run 6E:C76D
- * WHAT IT DOES: The handler of kind 1, her attack's object: its state's step (MariaAttackStates: start, fly, fall,
- * return).
+ * @routine 01E1:8DF MariaItem5
+ * @run 6E:C8DF
+ * WHAT IT DOES: The handler of kind 5, item 5: its state's step (MariaItem5States: start, fly, fall, return).
  * HOW: MariaStateDoubled, then the JMP (table,X).
  * WAITS: no.
- * Entry: zRichterObject the slot. Exit: as the state's step.
+ * Entry: zRichterObject the slot. Exit: X (the result) as the state's routine leaves it, the slot; MariaRunObjects
+ * reads nothing else.
  */
-void MariaAttackObject(void)
+uint8_t MariaItem5(void)
 {
-    uint16_t target = state_handler(0xC770, MariaAttackStates);
+    uint8_t index, lo;
+    uint16_t target;
 
+    JSR(0xC8E2, index = MariaStateDoubled().first);
+    lo = TBL8(MariaItem5States, index);
+    target = (uint16_t)(lo | (TBL8(MariaItem5States, index + 1) << 8));
     switch (target) {
-    case ATTACK_START:
-        MariaAttackStart();
-        break;
-    case ATTACK_FLY:
-        MariaAttackFly();
-        break;
-    case ATTACK_FALL:
-        MariaAttackFall();
-        break;
-    case ATTACK_RETURN:
-        MariaAttackReturn();
-        break;
+    case ITEM5_START:
+        return MariaItem5Start();
+    case ITEM5_FLY:
+        return MariaItem5Fly();
+    case ITEM5_FALL:
+        return MariaItem5Fall();
+    case ITEM5_RETURN:
+        return MariaItem5Return();
     default:
+        cpu.x = index;                                   /* a word that is none of these: its code, at the JMP */
         run_routine(target);
-        break;
+        return cpu.x;
     }
 }
 
-void abi_MariaAttackObject(void)
+void abi_MariaItem5(void)
 {
-    MariaAttackObject();
+    cpu.x = MariaItem5();
 }
 
-/* From $C910: the attack's start, then item 5's speeds and attribute, and her facing back from the stack. */
-static void item5_start_tail(void)
+/* $C906 on: her facing turned (when `turn`), then the attack's start and item 5's own speeds; her facing comes back
+ * from the stack, where MariaItem5Start put it. */
+static uint8_t item5_start_tail(uint8_t slot, bool turn)
 {
-    uint8_t object, value;
+    uint8_t value;
 
-    jsr_push(0xC913);
-    MariaAttackStart();
-    jsr_pop();
-    object = cpu.x;
-    p_lda(ITEM5_VX);
-    jsr_push(0xC918);
-    p_obj_arm(MariaSetVelocityXFromTable(object, ITEM5_VX));
-    jsr_pop();
-    jsr_push(0xC91B);
-    abi_ended(MariaObjectFacingVelocity(object));
-    jsr_pop();
-    p_lda(ITEM5_VY);
-    jsr_push(0xC920);
-    p_obj_arm(MariaSetVelocityYFromTable(object, ITEM5_VY));
-    jsr_pop();
-    p_lda(ITEM5_FALL_LO);
-    WR8(OBJ->fall_lo[object], ITEM5_FALL_LO);
-    p_lda(0);
-    WR8(OBJ->fall_hi[object], 0);
-    p_lda(ITEM5_ATTR);
-    WR8(OBJ->sprite_attr[object], ITEM5_ATTR);
-    value = pull8();
-    p_lda(value);
-    WR8(OBJ->facing_left[OBJECT_PLAYER], value);
+    if (turn) {
+        value = (uint8_t)((RD8(OBJ->facing_left[OBJECT_PLAYER]) ^ 0x01) & 0x01);
+        WR8(OBJ->facing_left[OBJECT_PLAYER], value);
+    }
+    JSR(0xC913, slot = MariaAttackStart());
+    JSR(0xC918, (void)MariaSetVelocityXFromTable(slot, ITEM5_VX));
+    JSR(0xC91B, (void)MariaObjectFacingVelocity(slot));
+    JSR(0xC920, (void)MariaSetVelocityYFromTable(slot, ITEM5_VY));
+    WR8(OBJ->fall_lo[slot], ITEM5_FALL_LO);
+    WR8(OBJ->fall_hi[slot], 0);
+    WR8(OBJ->sprite_attr[slot], ITEM5_ATTR);
+    WR8(OBJ->facing_left[OBJECT_PLAYER], pull8());
+    return slot;
 }
+
 
 /*
  * @routine 01E1:8ED MariaItem5Pair
@@ -419,31 +317,19 @@ static void item5_start_tail(void)
  * HOW: Entered by MariaItem5Start's branch, with her facing on the stack: OBJ_KIND 5 one slot up, her facing
  * flipped, then the start's tail.
  * WAITS: no.
- * Entry: X the slot, her facing pushed. Exit: as MariaItem5Start.
+ * Entry: X the slot; her facing on the stack (MariaItem5Start's PHA). Exit: X the slot (the result).
  */
-void MariaItem5Pair(void)
+uint8_t MariaItem5Pair(uint8_t slot)
 {
-    uint8_t object = cpu.x;
-    uint8_t value;
-
-    cpu.x = (uint8_t)(object + 1);
-    abi_nz(cpu.x);
-    p_lda(KIND_ITEM5);
-    WR8(OBJ->kind[cpu.x], KIND_ITEM5);
-    cpu.x = object;
-    abi_nz(cpu.x);
-    value = RD8(OBJ->facing_left[OBJECT_PLAYER]);
-    p_lda(value);
-    p_lda((uint8_t)(value ^ 0x01));
-    p_lda((uint8_t)(cpu.a & 0x01));
-    WR8(OBJ->facing_left[OBJECT_PLAYER], cpu.a);
-    item5_start_tail();
+    WR8(OBJ->kind[slot + 1], KIND_ITEM5);
+    return item5_start_tail(slot, true);
 }
 
 void abi_MariaItem5Pair(void)
 {
-    MariaItem5Pair();
+    cpu.x = MariaItem5Pair(cpu.x);
 }
+
 
 /*
  * @routine 01E1:8F6 MariaItem5Start
@@ -452,31 +338,25 @@ void abi_MariaItem5Pair(void)
  * a frame and sprite attribute $85. From slot 5 or 8 it is the first of a pair (MariaItem5Pair).
  * HOW: Her facing on the stack; MariaAttackStart; the velocity tables and MariaObjectFacingVelocity.
  * WAITS: no.
- * Entry: zRichterObject the slot. Exit: A her facing, N and Z from it; the rest as the velocity table left them.
+ * Entry: zRichterObject the slot. Exit: X the slot (the result).
  */
-void MariaItem5Start(void)
+uint8_t MariaItem5Start(void)
 {
-    uint8_t value, object;
+    uint8_t slot;
 
-    value = RD8(OBJ->facing_left[OBJECT_PLAYER]);
-    p_lda(value);
-    push8(value);
-    object = p_ldx_object();
-    p_cmp(object, ITEM5_FIRST);
-    if (object != ITEM5_FIRST) {
-        p_cmp(object, ITEM5_SECOND);
+    push8(RD8(OBJ->facing_left[OBJECT_PLAYER]));
+    slot = RD8(ZP->richter_object);
+    if (slot == ITEM5_FIRST || slot == ITEM5_SECOND) {
+        return MariaItem5Pair(slot);
     }
-    if (object == ITEM5_FIRST || object == ITEM5_SECOND) {
-        MariaItem5Pair();
-        return;
-    }
-    item5_start_tail();
+    return item5_start_tail(slot, false);
 }
 
 void abi_MariaItem5Start(void)
 {
-    MariaItem5Start();
+    cpu.x = MariaItem5Start();
 }
+
 
 /*
  * @routine 01E2:134 MariaItem5Fly
@@ -484,17 +364,18 @@ void abi_MariaItem5Start(void)
  * WHAT IT DOES: Item 5 flying out: as her attack's object.
  * HOW: The tail JMP to MariaAttackFly.
  * WAITS: no.
- * Entry, exit: as MariaAttackFly.
+ * Entry: zRichterObject the slot. Exit: as MariaAttackFly: X the slot (the result).
  */
-void MariaItem5Fly(void)
+uint8_t MariaItem5Fly(void)
 {
-    MariaAttackFly();
+    return MariaAttackFly();
 }
 
 void abi_MariaItem5Fly(void)
 {
-    MariaItem5Fly();
+    cpu.x = MariaItem5Fly();
 }
+
 
 /*
  * @routine 01E2:137 MariaObjectState2Work6
@@ -503,27 +384,20 @@ void abi_MariaItem5Fly(void)
  * MariaItem5Fly's jump and no call, jump or table found goes to it.
  * HOW: A compare of OBJ_STATE with 2.
  * WAITS: no.
- * Entry: X the object. Exit: not state 2, A the state, N, Z and C from comparing it with 2. Else A 6, N and Z from
- * it, C set. X, Y and V kept.
+ * Entry: X the object. Exit: X kept.
  */
-void MariaObjectState2Work6(void)
+void MariaObjectState2Work6(uint8_t slot)
 {
-    uint8_t object = cpu.x;
-    uint8_t state = RD8(OBJ->state[object]);
-
-    p_lda(state);
-    p_cmp(state, STATE2);
-    if (state != STATE2) {
-        return;
+    if (RD8(OBJ->state[slot]) == STATE2) {
+        WR8(OBJ->work_a[slot], STATE2_WORK_A);
     }
-    p_lda(STATE2_WORK_A);
-    WR8(OBJ->work_a[object], STATE2_WORK_A);
 }
 
 void abi_MariaObjectState2Work6(void)
 {
-    MariaObjectState2Work6();
+    MariaObjectState2Work6(cpu.x);
 }
+
 
 /*
  * @routine 01E2:145 MariaItem5Fall
@@ -531,17 +405,18 @@ void abi_MariaObjectState2Work6(void)
  * WHAT IT DOES: Item 5 after its turn: as her attack's object.
  * HOW: The tail JMP to MariaAttackFall.
  * WAITS: no.
- * Entry, exit: as MariaAttackFall.
+ * Entry: zRichterObject the slot. Exit: as MariaAttackFall: X the slot (the result).
  */
-void MariaItem5Fall(void)
+uint8_t MariaItem5Fall(void)
 {
-    MariaAttackFall();
+    return MariaAttackFall();
 }
 
 void abi_MariaItem5Fall(void)
 {
-    MariaItem5Fall();
+    cpu.x = MariaItem5Fall();
 }
+
 
 /*
  * @routine 01E2:148 MariaItem5Return
@@ -549,50 +424,14 @@ void abi_MariaItem5Fall(void)
  * WHAT IT DOES: Item 5 homing back: as her attack's object.
  * HOW: The tail JMP to MariaAttackReturn.
  * WAITS: no.
- * Entry, exit: as MariaAttackReturn.
+ * Entry: zRichterObject the slot. Exit: as MariaAttackReturn: X the slot (the result).
  */
-void MariaItem5Return(void)
+uint8_t MariaItem5Return(void)
 {
-    MariaAttackReturn();
+    return MariaAttackReturn();
 }
 
 void abi_MariaItem5Return(void)
 {
-    MariaItem5Return();
-}
-
-/*
- * @routine 01E1:8DF MariaItem5
- * @run 6E:C8DF
- * WHAT IT DOES: The handler of kind 5, item 5: its state's step (MariaItem5States: start, fly, fall, return).
- * HOW: MariaStateDoubled, then the JMP (table,X).
- * WAITS: no.
- * Entry: zRichterObject the slot. Exit: as the state's step.
- */
-void MariaItem5(void)
-{
-    uint16_t target = state_handler(0xC8E2, MariaItem5States);
-
-    switch (target) {
-    case ITEM5_START:
-        MariaItem5Start();
-        break;
-    case ITEM5_FLY:
-        MariaItem5Fly();
-        break;
-    case ITEM5_FALL:
-        MariaItem5Fall();
-        break;
-    case ITEM5_RETURN:
-        MariaItem5Return();
-        break;
-    default:
-        run_routine(target);
-        break;
-    }
-}
-
-void abi_MariaItem5(void)
-{
-    MariaItem5();
+    cpu.x = MariaItem5Return();
 }

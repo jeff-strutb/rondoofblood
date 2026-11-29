@@ -4,7 +4,8 @@
 ; return).
 ; HOW: MariaStateDoubled, then the JMP (table,X).
 ; WAITS: no.
-; Entry: zRichterObject the slot. Exit: as the state's step.
+; Entry: zRichterObject the slot. Exit: X (the result) as the state's routine leaves it, the slot; MariaRunObjects
+; reads nothing else.
 MariaAttackObject:
     jsr MariaStateDoubled
     jmp (MariaAttackStates,x)
@@ -17,7 +18,7 @@ MariaAttackObject:
 ; HOW: MariaObjectFromPlayer, MariaObjectAtPlayer, the velocity tables, MariaObjectFacingVelocity; on into
 ; MariaObjectStartAnimation.
 ; WAITS: no.
-; Entry: zRichterObject the slot. Exit: as MariaObjectStartAnimation.
+; Entry: zRichterObject the slot. Exit: X the slot (the result); its callers read only X after it.
 MariaAttackStart:
     ldx z:zRichterObject
     jsr MariaObjectFromPlayer
@@ -63,7 +64,7 @@ MariaAttackStart_at0:
 ; HOW: MariaObjectAnimationTick, MariaObjectMove, MariaObjectFallCapped, MariaObjectAccelerate (Z clear on the sign's
 ; change); the tail JMP to MariaObjectStartAnimation.
 ; WAITS: no.
-; Entry: zRichterObject the slot. Exit: as MariaObjectAccelerate, or MariaObjectStartAnimation.
+; Entry: zRichterObject the slot. Exit: X the slot (the result).
 MariaAttackFly:
     ldx z:zRichterObject
     jsr MariaObjectAnimationTick
@@ -90,7 +91,7 @@ MariaAttackFly_at0:
 ; HOW: MariaObjectNearPlayer (C set when it is at her), MariaObjectApplyVelocity, MariaObjectFallCapped,
 ; MariaObjectAnimationRunning; the tail JMPs to ClearObject and MariaObjectStartAnimation.
 ; WAITS: no.
-; Entry: zRichterObject the slot. Exit: as the last step left the processor.
+; Entry: zRichterObject the slot. Exit: X the slot (the result).
 MariaAttackFall:
     ldx z:zRichterObject
     jsr MariaObjectNearPlayer
@@ -117,8 +118,7 @@ MariaAttackFall_at0:
 ; HOW: MariaObjectNearPlayer, MariaObjectApplyVelocity, MariaObjectAnimationTick; her Y on the stack around
 ; AngleToPlayer and SetVelocityFromAngle (the kernel's vectors at $404B and $4048).
 ; WAITS: no.
-; Entry: zRichterObject the slot. Exit: A her Y's low byte, N and Z from it; C and V as SetVelocityFromAngle left
-; them, Y 0.
+; Entry: zRichterObject the slot. Exit: X the slot (the result).
 MariaAttackReturn:
     ldx z:zRichterObject
     jsr MariaObjectNearPlayer
@@ -169,7 +169,8 @@ MariaAttackReturn_at1:
 ; WHAT IT DOES: The handler of kind 5, item 5: its state's step (MariaItem5States: start, fly, fall, return).
 ; HOW: MariaStateDoubled, then the JMP (table,X).
 ; WAITS: no.
-; Entry: zRichterObject the slot. Exit: as the state's step.
+; Entry: zRichterObject the slot. Exit: X (the result) as the state's routine leaves it, the slot; MariaRunObjects
+; reads nothing else.
 MariaItem5:
     jsr MariaStateDoubled
     jmp (MariaItem5States,x)
@@ -181,7 +182,7 @@ MariaItem5:
 ; HOW: Entered by MariaItem5Start's branch, with her facing on the stack: OBJ_KIND 5 one slot up, her facing
 ; flipped, then the start's tail.
 ; WAITS: no.
-; Entry: X the slot, her facing pushed. Exit: as MariaItem5Start.
+; Entry: X the slot; her facing on the stack (MariaItem5Start's PHA). Exit: X the slot (the result).
 MariaItem5Pair:
     inx
     lda #$05
@@ -195,7 +196,7 @@ MariaItem5Pair:
 ; a frame and sprite attribute $85. From slot 5 or 8 it is the first of a pair (MariaItem5Pair).
 ; HOW: Her facing on the stack; MariaAttackStart; the velocity tables and MariaObjectFacingVelocity.
 ; WAITS: no.
-; Entry: zRichterObject the slot. Exit: A her facing, N and Z from it; the rest as the velocity table left them.
+; Entry: zRichterObject the slot. Exit: X the slot (the result).
 MariaItem5Start:
     lda a:OBJ_FACING_LEFT
     pha
@@ -232,7 +233,7 @@ MariaItem5Start_at1:
 ; WHAT IT DOES: Item 5 flying out: as her attack's object.
 ; HOW: The tail JMP to MariaAttackFly.
 ; WAITS: no.
-; Entry, exit: as MariaAttackFly.
+; Entry: zRichterObject the slot. Exit: as MariaAttackFly: X the slot (the result).
 MariaItem5Fly:
     jmp MariaAttackFly
 
@@ -242,8 +243,7 @@ MariaItem5Fly:
 ; MariaItem5Fly's jump and no call, jump or table found goes to it.
 ; HOW: A compare of OBJ_STATE with 2.
 ; WAITS: no.
-; Entry: X the object. Exit: not state 2, A the state, N, Z and C from comparing it with 2. Else A 6, N and Z from
-; it, C set. X, Y and V kept.
+; Entry: X the object. Exit: X kept.
 MariaObjectState2Work6:
     lda a:OBJ_STATE,x
     cmp #$02
@@ -259,7 +259,7 @@ MariaObjectState2Work6_at0:
 ; WHAT IT DOES: Item 5 after its turn: as her attack's object.
 ; HOW: The tail JMP to MariaAttackFall.
 ; WAITS: no.
-; Entry, exit: as MariaAttackFall.
+; Entry: zRichterObject the slot. Exit: as MariaAttackFall: X the slot (the result).
 MariaItem5Fall:
     jmp MariaAttackFall
 
@@ -268,6 +268,6 @@ MariaItem5Fall:
 ; WHAT IT DOES: Item 5 homing back: as her attack's object.
 ; HOW: The tail JMP to MariaAttackReturn.
 ; WAITS: no.
-; Entry, exit: as MariaAttackReturn.
+; Entry: zRichterObject the slot. Exit: as MariaAttackReturn: X the slot (the result).
 MariaItem5Return:
     jmp MariaAttackReturn

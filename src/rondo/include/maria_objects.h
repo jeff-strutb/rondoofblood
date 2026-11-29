@@ -242,6 +242,20 @@ uint8_t MariaCrash0Leave(void);
 uint8_t MariaCrash0Drop(uint8_t slot);
 uint8_t MariaCrash0Piece(void);
 
+/* object/maria_objects_attack.c */
+uint8_t MariaAttackObject(void);
+uint8_t MariaAttackStart(void);
+uint8_t MariaAttackFly(void);
+uint8_t MariaAttackFall(void);
+uint8_t MariaAttackReturn(void);
+uint8_t MariaItem5(void);
+uint8_t MariaItem5Pair(uint8_t slot);
+uint8_t MariaItem5Start(void);
+uint8_t MariaItem5Fly(void);
+void MariaObjectState2Work6(uint8_t slot);
+uint8_t MariaItem5Fall(void);
+uint8_t MariaItem5Return(void);
+
 /* object/maria_objects_probe.c: the terrain at a point offset from an object; each answer as A leaves it. */
 uint8_t MariaObjectProbe(uint8_t object);
 uint8_t MariaObjectProbeAt(uint8_t object, uint8_t across, uint8_t down);

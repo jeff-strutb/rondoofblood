@@ -5,14 +5,15 @@
  * zFieldD2 is the meeting of the crash and its object: the object sets it to 1 when it reaches her (within $10 across);
  * her crash phase (MariaCrashSignal) sets it to 2; at 2 the object goes on (MariaObjectFrame24Next clears it).
  *
- * These routines hold the processor (maria_objects_p.h).
+ * A handler and its state routines read the slot from zRichterObject, as the assembly's LDX does, and return the X
+ * they leave, which is all MariaRunObjects reads. The routines reached by a branch take the slot.
  */
 #include "machine.h"
 #include "ram.h"
 #include "access.h"
 #include "routines.h"
 #include "maria.h"
-#include "maria_objects_p.h"
+#include "maria_objects.h"
 
 enum {
     OBJECT_PLAYER = 0, STATE_HIT = 9, CRASH_FRAME_HELD = 0x52, MET = 1, RELEASED = 2, NEAR = 0x10, NEAR_SPAN = 0x20,
@@ -23,38 +24,26 @@ enum {
 
 #define MariaCrash1Sides_TBL MariaCrash1Sides
 #define MariaCrash1Sounds_TBL MariaCrash1Sounds
+#define MariaCrash1States_TBL MariaCrash1States
 
-/* Within $10 across of her on the first screen: zFieldD2 1, the meeting. Returns false when not (the BCS taken). */
-static bool met_her(void)
+/* Her hit, or her Y's high byte 1 (below the screen): the tests the start and the coming clear by. */
+static bool player_gone(void)
 {
-    uint8_t value = RD8(OBJ->x_hi[cpu.x]);
-
-    p_lda(value);
-    if (value != 0) {
-        return false;
-    }
-    p_lda(RD8(OBJ->x_lo[cpu.x]));
-    abi_flag(P_C, true);
-    p_sbc(RD8(OBJ->x_lo[OBJECT_PLAYER]));
-    abi_flag(P_C, false);
-    p_adc(NEAR);
-    p_cmp(cpu.a, NEAR_SPAN);
-    if (cpu.a >= NEAR_SPAN) {
-        return false;
-    }
-    p_lda(MET);
-    WR8(ZP->fieldd2, MET);
-    return true;
+    return RD8(OBJ->state[OBJECT_PLAYER]) == STATE_HIT || (uint8_t)(RD8(OBJ->y_hi[OBJECT_PLAYER]) - 1) == 0;
 }
 
-/* BSR or JSR to MariaObjectFarOffScreen; cleared when it is far off the screen (the tail JMP to ClearObject). */
-static void clear_if_far(uint16_t ret)
+/* On the first screen within $10 across of her: the meeting the coming and the going set zFieldD2 for. */
+static bool near_player(uint8_t slot)
 {
-    pj_far_off_screen(ret);
-    if (!p_z()) {
-        ClearObject(cpu.x);
+    uint8_t x;
+
+    if (RD8(OBJ->x_hi[slot]) != 0) {
+        return false;
     }
+    x = RD8(OBJ->x_lo[slot]);
+    return (uint8_t)(x - RD8(OBJ->x_lo[OBJECT_PLAYER]) + NEAR) < NEAR_SPAN;
 }
+
 
 /*
  * @routine 01E3:273 MariaCrash1Object
@@ -63,37 +52,38 @@ static void clear_if_far(uint16_t ret)
  * to her, cross twice, go).
  * HOW: MariaStateDoubled, then the JMP (table,X).
  * WAITS: no.
- * Entry: zRichterObject the slot. Exit: the processor as the state's routine left it.
+ * Entry: zRichterObject the slot. Exit: X (the result) as the state's routine leaves it, the slot; MariaRunObjects
+ * reads nothing else.
  */
-void MariaCrash1Object(void)
+uint8_t MariaCrash1Object(void)
 {
+    uint8_t index, lo;
     uint16_t target;
 
-    pj_state_doubled(0xD276);
-    target = p_table_word(MariaCrash1States);
+    JSR(0xD276, index = MariaStateDoubled().first);
+    lo = TBL8(MariaCrash1States, index);
+    target = (uint16_t)(lo | (TBL8(MariaCrash1States, index + 1) << 8));
     switch (target) {
     case K14_START:
-        MariaCrash1Start();
-        break;
+        return MariaCrash1Start();
     case K14_COME:
-        MariaCrash1Come();
-        break;
+        return MariaCrash1Come();
     case K14_CROSS:
-        MariaCrash1Cross();
-        break;
+        return MariaCrash1Cross();
     case K14_GO:
-        MariaCrash1Go();
-        break;
+        return MariaCrash1Go();
     default:
-        p_jump_elsewhere(target);
-        break;
+        cpu.x = index;                                   /* a word that is none of these: its code, at the JMP */
+        run_routine(target);
+        return cpu.x;
     }
 }
 
 void abi_MariaCrash1Object(void)
 {
-    MariaCrash1Object();
+    cpu.x = MariaCrash1Object();
 }
+
 
 /*
  * @routine 01E3:283 MariaCrash1Clear
@@ -101,17 +91,18 @@ void abi_MariaCrash1Object(void)
  * WHAT IT DOES: Clears crash kind 1's object when she is hit or below the screen.
  * HOW: The tail JMP to ClearObject through the kernel's vector.
  * WAITS: no.
- * Entry: X the object. Exit: all registers and flags kept.
+ * Entry: X the object. Exit: X kept.
  */
-void MariaCrash1Clear(void)
+void MariaCrash1Clear(uint8_t slot)
 {
-    ClearObject(cpu.x);
+    ClearObject(slot);
 }
 
 void abi_MariaCrash1Clear(void)
 {
-    MariaCrash1Clear();
+    MariaCrash1Clear(cpu.x);
 }
+
 
 /*
  * @routine 01E3:286 MariaCrash1Start
@@ -121,65 +112,45 @@ void abi_MariaCrash1Clear(void)
  * her Y (kept in OBJ_WORK_D) and her X (kept in OBJ_WORK_E), sprite set 1, frame $25, and enters from the side.
  * HOW: Her OBJ_STATE, OBJ_Y_HI and OBJ_FRAME; MariaStartScriptSlot3, MariaObjectFromPlayer; on into MariaCrash1Enter.
  * WAITS: no.
- * Entry: zRichterObject the slot. Exit: waiting, A her frame, N, Z and C from comparing it with $52; else as
- * MariaCrash1Clear or MariaCrash1Enter.
+ * Entry: zRichterObject the slot. Exit: X the slot (the result).
  */
-void MariaCrash1Start(void)
+uint8_t MariaCrash1Start(void)
 {
+    uint8_t slot = RD8(ZP->richter_object);
     uint8_t value;
 
-    p_ldx_object();
-    value = RD8(OBJ->state[OBJECT_PLAYER]);
-    p_lda(value);
-    p_cmp(value, STATE_HIT);
-    if (value == STATE_HIT) {
-        MariaCrash1Clear();
-        return;
+    if (player_gone()) {
+        MariaCrash1Clear(slot);
+        return slot;
     }
-    value = RD8(OBJ->y_hi[OBJECT_PLAYER]);
-    p_lda((uint8_t)(value - 1));
-    if (cpu.a == 0) {
-        MariaCrash1Clear();
-        return;
+    if (RD8(OBJ->frame[OBJECT_PLAYER]) != CRASH_FRAME_HELD) {
+        MariaCrash1Wait(slot);
+        return slot;
     }
-    value = RD8(OBJ->frame[OBJECT_PLAYER]);
-    p_lda(value);
-    p_cmp(value, CRASH_FRAME_HELD);
-    if (value != CRASH_FRAME_HELD) {
-        MariaCrash1Wait();
-        return;
-    }
-    cpu.a = 0;
-    pj_script_slot3(0xD2A0);
-    p_lda(K14_HALF_H);
-    WR8(OBJ->hitbox_half_h[cpu.x], K14_HALF_H);
-    p_lda(K14_HALF_W);
-    WR8(OBJ->hitbox_half_w[cpu.x], K14_HALF_W);
-    p_lda(0);
-    WR8(OBJ->hitbox_dx[cpu.x], 0);
-    p_lda(0);
-    WR8(OBJ->hitbox_dy[cpu.x], 0);
-    p_lda(1);
-    WR8(OBJ->hitbox_on[cpu.x], 1);
-    p_lda(K14_WORK_N);
-    WR8(OBJ->work_n[cpu.x], K14_WORK_N);
-    pj_from_player(0xD2C1);
-    p_lda(RD8(OBJ->y_lo[OBJECT_PLAYER]));
-    WR8(OBJ->y_lo[cpu.x], cpu.a);
-    WR8(OBJ->work_d[cpu.x], cpu.a);
-    p_lda(RD8(OBJ->x_lo[OBJECT_PLAYER]));
-    WR8(OBJ->work_e[cpu.x], cpu.a);
-    p_lda(K14_SPRITE_SET);
-    WR8(OBJ->sprite_set[cpu.x], K14_SPRITE_SET);
-    p_lda(K14_FRAME);
-    WR8(OBJ->frame[cpu.x], K14_FRAME);
-    MariaCrash1Enter();
+    JSR(0xD2A0, MariaStartScriptSlot3(slot, 0));
+    WR8(OBJ->hitbox_half_h[slot], K14_HALF_H);
+    WR8(OBJ->hitbox_half_w[slot], K14_HALF_W);
+    WR8(OBJ->hitbox_dx[slot], 0);
+    WR8(OBJ->hitbox_dy[slot], 0);
+    WR8(OBJ->hitbox_on[slot], 1);
+    WR8(OBJ->work_n[slot], K14_WORK_N);
+    JSR(0xD2C1, (void)MariaObjectFromPlayer(slot));
+    value = RD8(OBJ->y_lo[OBJECT_PLAYER]);
+    WR8(OBJ->y_lo[slot], value);
+    WR8(OBJ->work_d[slot], value);
+    value = RD8(OBJ->x_lo[OBJECT_PLAYER]);
+    WR8(OBJ->work_e[slot], value);
+    WR8(OBJ->sprite_set[slot], K14_SPRITE_SET);
+    WR8(OBJ->frame[slot], K14_FRAME);
+    MariaCrash1Enter(slot);                               /* on into it */
+    return slot;
 }
 
 void abi_MariaCrash1Start(void)
 {
-    MariaCrash1Start();
+    cpu.x = MariaCrash1Start();
 }
+
 
 /*
  * @routine 01E3:2DA MariaCrash1Enter
@@ -190,43 +161,27 @@ void abi_MariaCrash1Start(void)
  * HOW: The facing doubled; MariaObjectNextState, the velocity table, MariaObjectFacingVelocity; bit 7 of the X speed
  * rolled into bit 0; the tail JMP to SoundCommand.
  * WAITS: no.
- * Entry: X the object. Exit: as SoundCommand.
+ * Entry: X the object. Exit: X kept; its callers end their handler after it.
  */
-void MariaCrash1Enter(void)
+void MariaCrash1Enter(uint8_t slot)
 {
-    uint8_t index;
+    uint8_t side, value;
 
-    p_lda(RD8(OBJ->facing_left[cpu.x]));
-    p_asl();
-    p_ldy(cpu.a);
-    index = cpu.y;
-    p_lda(TBL8(MariaCrash1Sides, index));
-    WR8(OBJ->x_lo[cpu.x], cpu.a);
-    p_lda(TBL8(MariaCrash1Sides, index + 1));
-    WR8(OBJ->x_hi[cpu.x], cpu.a);
-    pj_next_state(0xD2EE);
-    p_lda(K14_VX);
-    pj_velocity_x(0xD2F3);
-    pj_facing_velocity(0xD2F6);
-    p_lda(RD8(OBJ->vx_hi[cpu.x]));
-    p_asl();
-    {
-        bool c = p_c();
-        bool out = (cpu.a & 0x80) != 0;
-
-        p_lda((uint8_t)((cpu.a << 1) | (c ? 1 : 0)));
-        abi_flag(P_C, out);
-    }
-    p_lda((uint8_t)(cpu.a & 0x01));
-    p_ldy(cpu.a);
-    p_lda(TBL8(MariaCrash1Sounds, cpu.y));
-    pj_sound(0);
+    side = (uint8_t)(RD8(OBJ->facing_left[slot]) << 1);
+    WR8(OBJ->x_lo[slot], TBL8(MariaCrash1Sides, side));
+    WR8(OBJ->x_hi[slot], TBL8(MariaCrash1Sides, side + 1));
+    JSR(0xD2EE, (void)MariaObjectNextState(slot));
+    JSR(0xD2F3, (void)MariaSetVelocityXFromTable(slot, K14_VX));
+    JSR(0xD2F6, (void)MariaObjectFacingVelocity(slot));
+    value = (uint8_t)(RD8(OBJ->vx_hi[slot]) >> 7);       /* ASL, ROL, AND #1: the sign */
+    (void)SoundCommand(TBL8(MariaCrash1Sounds, value), slot, value);
 }
 
 void abi_MariaCrash1Enter(void)
 {
-    MariaCrash1Enter();
+    MariaCrash1Enter(cpu.x);
 }
+
 
 /*
  * @routine 01E3:304 MariaCrash1Wait
@@ -234,16 +189,18 @@ void abi_MariaCrash1Enter(void)
  * WHAT IT DOES: Crash kind 1's object waiting for her crash's frame: nothing more this frame.
  * HOW: RTS (the branch from MariaCrash1Start).
  * WAITS: no.
- * Entry, exit: all registers and flags kept.
+ * Entry: X the object. Exit: X kept.
  */
-void MariaCrash1Wait(void)
+void MariaCrash1Wait(uint8_t slot)
 {
+    (void)slot;
 }
 
 void abi_MariaCrash1Wait(void)
 {
-    MariaCrash1Wait();
+    MariaCrash1Wait(cpu.x);
 }
+
 
 /*
  * @routine 01E3:307 MariaCrash1Come
@@ -254,41 +211,36 @@ void abi_MariaCrash1Wait(void)
  * HOW: MariaObjectMove; her OBJ_STATE and OBJ_Y_HI; zFieldD2; the X difference plus $10 against $20; a BSR to
  * MariaObjectFarOffScreen and the tail JMP to ClearObject.
  * WAITS: no.
- * Entry: zRichterObject the slot. Exit: met, A 1; released, as MariaObjectFrame24Next; else as
- * MariaObjectFarOffScreen, or ClearObject.
+ * Entry: zRichterObject the slot. Exit: X the slot (the result).
  */
-void MariaCrash1Come(void)
+uint8_t MariaCrash1Come(void)
 {
-    uint8_t value;
+    uint8_t slot = RD8(ZP->richter_object);
+    bool far;
 
-    p_ldx_object();
-    pj_move(0xD30C);
-    value = RD8(OBJ->state[OBJECT_PLAYER]);
-    p_lda(value);
-    p_cmp(value, STATE_HIT);
-    if (value != STATE_HIT) {
-        value = RD8(OBJ->y_hi[OBJECT_PLAYER]);
-        p_lda((uint8_t)(value - 1));
-        if (cpu.a != 0) {
-            value = RD8(ZP->fieldd2);
-            p_lda(value);
-            p_cmp(value, RELEASED);
-            if (value == RELEASED) {
-                pj_frame24_next(0);
-                return;
-            }
-            if (met_her()) {
-                return;
-            }
+    JSR(0xD30C, (void)MariaObjectMove(slot));
+    if (!player_gone()) {
+        if (RD8(ZP->fieldd2) == RELEASED) {
+            MariaObjectFrame24Next(slot);
+            return slot;
+        }
+        if (near_player(slot)) {
+            WR8(ZP->fieldd2, MET);
+            return slot;
         }
     }
-    clear_if_far(0xD339);
+    JSR(0xD339, far = MariaObjectFarOffScreen(slot));
+    if (far) {
+        ClearObject(slot);
+    }
+    return slot;
 }
 
 void abi_MariaCrash1Come(void)
 {
-    MariaCrash1Come();
+    cpu.x = MariaCrash1Come();
 }
+
 
 /*
  * @routine 01E3:367 MariaCrash1Cross
@@ -298,36 +250,33 @@ void abi_MariaCrash1Come(void)
  * (MariaCrash1Enter).
  * HOW: BSRs to MariaObjectFrameByPlayerFrame and MariaObjectFarOffScreen; MariaObjectMove; the JMP to MariaCrash1Enter.
  * WAITS: no.
- * Entry: zRichterObject the slot. Exit: on screen, as MariaObjectFarOffScreen; else as MariaCrash1Enter.
+ * Entry: zRichterObject the slot. Exit: X the slot (the result).
  */
-void MariaCrash1Cross(void)
+uint8_t MariaCrash1Cross(void)
 {
+    uint8_t slot = RD8(ZP->richter_object);
     uint8_t value;
+    bool far;
 
-    p_ldx_object();
-    pj_frame_by_player_frame(0xD36B);
-    pj_move(0xD36E);
-    pj_far_off_screen(0xD370);
-    if (p_z()) {
-        return;
+    JSR(0xD36B, MariaObjectFrameByPlayerFrame(slot));
+    JSR(0xD36E, (void)MariaObjectMove(slot));
+    JSR(0xD370, far = MariaObjectFarOffScreen(slot));
+    if (!far) {
+        return slot;
     }
-    p_lda(K14_MIRROR);
-    abi_flag(P_C, true);
-    p_sbc(RD8(OBJ->y_lo[cpu.x]));
-    abi_flag(P_C, false);
-    p_adc(K14_MIRROR);
-    WR8(OBJ->y_lo[cpu.x], cpu.a);
-    value = RD8(OBJ->facing_left[cpu.x]);
-    p_lda((uint8_t)(value ^ 0xFF));
-    p_lda((uint8_t)(cpu.a & 0x01));
-    WR8(OBJ->facing_left[cpu.x], cpu.a);
-    MariaCrash1Enter();
+    value = (uint8_t)(K14_MIRROR - RD8(OBJ->y_lo[slot]) + K14_MIRROR);
+    WR8(OBJ->y_lo[slot], value);
+    value = (uint8_t)((RD8(OBJ->facing_left[slot]) ^ 0xFF) & 0x01);
+    WR8(OBJ->facing_left[slot], value);
+    MariaCrash1Enter(slot);
+    return slot;
 }
 
 void abi_MariaCrash1Cross(void)
 {
-    MariaCrash1Cross();
+    cpu.x = MariaCrash1Cross();
 }
+
 
 /*
  * @routine 01E3:39A MariaCrash1Go
@@ -338,31 +287,33 @@ void abi_MariaCrash1Cross(void)
  * HOW: MariaObjectMove, BSRs to MariaObjectFrame25 and MariaObjectFrameByPlayerFrame; the X difference plus $10 against
  * $20; on into MariaObjectFrame25, or the branch to MariaCrash1Leave.
  * WAITS: no.
- * Entry: zRichterObject the slot. Exit: met, as MariaObjectFrame25; else as MariaCrash1Leave.
+ * Entry: zRichterObject the slot. Exit: X the slot (the result).
  */
-void MariaCrash1Go(void)
+uint8_t MariaCrash1Go(void)
 {
-    uint8_t value;
+    uint8_t slot = RD8(ZP->richter_object);
 
-    p_ldx_object();
-    pj_move(0xD39F);
-    pj_frame25(0xD3A1);
-    value = RD8(ZP->fieldd2);
-    p_lda(value);
-    if (value == 0) {
-        pj_frame_by_player_frame(0xD3A7);
-        if (met_her()) {
-            pj_frame25(0);
-            return;
-        }
+    JSR(0xD39F, (void)MariaObjectMove(slot));
+    JSR(0xD3A1, MariaObjectFrame25(slot));
+    if (RD8(ZP->fieldd2) != 0) {
+        MariaCrash1Leave(slot);
+        return slot;
     }
-    MariaCrash1Leave();
+    JSR(0xD3A7, MariaObjectFrameByPlayerFrame(slot));
+    if (!near_player(slot)) {
+        MariaCrash1Leave(slot);
+        return slot;
+    }
+    WR8(ZP->fieldd2, MET);
+    MariaObjectFrame25(slot);                             /* on into it */
+    return slot;
 }
 
 void abi_MariaCrash1Go(void)
 {
-    MariaCrash1Go();
+    cpu.x = MariaCrash1Go();
 }
+
 
 /*
  * @routine 01E3:3C4 MariaCrash1Leave
@@ -370,14 +321,19 @@ void abi_MariaCrash1Go(void)
  * WHAT IT DOES: Clears crash kind 1's object once it is far off the screen.
  * HOW: MariaObjectFarOffScreen's Z; the tail JMP to ClearObject.
  * WAITS: no.
- * Entry: X the object. Exit: as MariaObjectFarOffScreen, or ClearObject.
+ * Entry: X the object. Exit: X kept.
  */
-void MariaCrash1Leave(void)
+void MariaCrash1Leave(uint8_t slot)
 {
-    clear_if_far(0xD3C7);
+    bool far;
+
+    JSR(0xD3C7, far = MariaObjectFarOffScreen(slot));
+    if (far) {
+        ClearObject(slot);
+    }
 }
 
 void abi_MariaCrash1Leave(void)
 {
-    MariaCrash1Leave();
+    MariaCrash1Leave(cpu.x);
 }

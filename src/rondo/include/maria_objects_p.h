@@ -391,17 +391,6 @@ void MariaItem6Piece(void);
 void MariaItem6PieceFly(void);
 void MariaItem8(void);
 
-/* object/maria_objects_crash.c */
-void MariaCrash1Object(void);
-void MariaCrash1Clear(void);
-void MariaCrash1Start(void);
-void MariaCrash1Enter(void);
-void MariaCrash1Wait(void);
-void MariaCrash1Come(void);
-void MariaCrash1Cross(void);
-void MariaCrash1Go(void);
-void MariaCrash1Leave(void);
-
 /* object/maria_objects_crash0.c */
 void MariaCrash0Object(void);
 void MariaCrash0Clear(void);

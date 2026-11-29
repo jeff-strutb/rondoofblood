@@ -212,6 +212,17 @@ void MariaObjectSteerByPad(uint8_t slot);
 uint8_t MariaKind15Spawn(void);
 uint8_t MariaKind15Rain(void);
 
+/* object/maria_objects_crash.c */
+uint8_t MariaCrash1Object(void);
+void MariaCrash1Clear(uint8_t slot);
+uint8_t MariaCrash1Start(void);
+void MariaCrash1Enter(uint8_t slot);
+void MariaCrash1Wait(uint8_t slot);
+uint8_t MariaCrash1Come(void);
+uint8_t MariaCrash1Cross(void);
+uint8_t MariaCrash1Go(void);
+void MariaCrash1Leave(uint8_t slot);
+
 /* object/maria_objects_probe.c: the terrain at a point offset from an object; each answer as A leaves it. */
 uint8_t MariaObjectProbe(uint8_t object);
 uint8_t MariaObjectProbeAt(uint8_t object, uint8_t across, uint8_t down);

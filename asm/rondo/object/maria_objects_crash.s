@@ -4,7 +4,8 @@
 ; to her, cross twice, go).
 ; HOW: MariaStateDoubled, then the JMP (table,X).
 ; WAITS: no.
-; Entry: zRichterObject the slot. Exit: the processor as the state's routine left it.
+; Entry: zRichterObject the slot. Exit: X (the result) as the state's routine leaves it, the slot; MariaRunObjects
+; reads nothing else.
 MariaCrash1Object:
     jsr MariaStateDoubled
     jmp (MariaCrash1States,x)
@@ -14,7 +15,7 @@ MariaCrash1Object:
 ; WHAT IT DOES: Clears crash kind 1's object when she is hit or below the screen.
 ; HOW: The tail JMP to ClearObject through the kernel's vector.
 ; WAITS: no.
-; Entry: X the object. Exit: all registers and flags kept.
+; Entry: X the object. Exit: X kept.
 MariaCrash1Clear:
     jmp VecClearObject
 
@@ -25,8 +26,7 @@ MariaCrash1Clear:
 ; her Y (kept in OBJ_WORK_D) and her X (kept in OBJ_WORK_E), sprite set 1, frame $25, and enters from the side.
 ; HOW: Her OBJ_STATE, OBJ_Y_HI and OBJ_FRAME; MariaStartScriptSlot3, MariaObjectFromPlayer; on into MariaCrash1Enter.
 ; WAITS: no.
-; Entry: zRichterObject the slot. Exit: waiting, A her frame, N, Z and C from comparing it with $52; else as
-; MariaCrash1Clear or MariaCrash1Enter.
+; Entry: zRichterObject the slot. Exit: X the slot (the result).
 MariaCrash1Start:
     ldx z:zRichterObject
     lda a:OBJ_STATE
@@ -71,7 +71,7 @@ MariaCrash1Start:
 ; HOW: The facing doubled; MariaObjectNextState, the velocity table, MariaObjectFacingVelocity; bit 7 of the X speed
 ; rolled into bit 0; the tail JMP to SoundCommand.
 ; WAITS: no.
-; Entry: X the object. Exit: as SoundCommand.
+; Entry: X the object. Exit: X kept; its callers end their handler after it.
 MariaCrash1Enter:
     lda a:OBJ_FACING_LEFT,x
     asl a
@@ -97,7 +97,7 @@ MariaCrash1Enter:
 ; WHAT IT DOES: Crash kind 1's object waiting for her crash's frame: nothing more this frame.
 ; HOW: RTS (the branch from MariaCrash1Start).
 ; WAITS: no.
-; Entry, exit: all registers and flags kept.
+; Entry: X the object. Exit: X kept.
 MariaCrash1Wait:
     rts
 
@@ -109,8 +109,7 @@ MariaCrash1Wait:
 ; HOW: MariaObjectMove; her OBJ_STATE and OBJ_Y_HI; zFieldD2; the X difference plus $10 against $20; a BSR to
 ; MariaObjectFarOffScreen and the tail JMP to ClearObject.
 ; WAITS: no.
-; Entry: zRichterObject the slot. Exit: met, A 1; released, as MariaObjectFrame24Next; else as
-; MariaObjectFarOffScreen, or ClearObject.
+; Entry: zRichterObject the slot. Exit: X the slot (the result).
 MariaCrash1Come:
     ldx z:zRichterObject
     jsr MariaObjectMove
@@ -149,7 +148,7 @@ MariaCrash1Come_at1:
 ; (MariaCrash1Enter).
 ; HOW: BSRs to MariaObjectFrameByPlayerFrame and MariaObjectFarOffScreen; MariaObjectMove; the JMP to MariaCrash1Enter.
 ; WAITS: no.
-; Entry: zRichterObject the slot. Exit: on screen, as MariaObjectFarOffScreen; else as MariaCrash1Enter.
+; Entry: zRichterObject the slot. Exit: X the slot (the result).
 MariaCrash1Cross:
     ldx z:zRichterObject
     bsr MariaObjectFrameByPlayerFrame
@@ -178,7 +177,7 @@ MariaCrash1Cross_at0:
 ; HOW: MariaObjectMove, BSRs to MariaObjectFrame25 and MariaObjectFrameByPlayerFrame; the X difference plus $10 against
 ; $20; on into MariaObjectFrame25, or the branch to MariaCrash1Leave.
 ; WAITS: no.
-; Entry: zRichterObject the slot. Exit: met, as MariaObjectFrame25; else as MariaCrash1Leave.
+; Entry: zRichterObject the slot. Exit: X the slot (the result).
 MariaCrash1Go:
     ldx z:zRichterObject
     jsr MariaObjectMove
@@ -203,7 +202,7 @@ MariaCrash1Go:
 ; WHAT IT DOES: Clears crash kind 1's object once it is far off the screen.
 ; HOW: MariaObjectFarOffScreen's Z; the tail JMP to ClearObject.
 ; WAITS: no.
-; Entry: X the object. Exit: as MariaObjectFarOffScreen, or ClearObject.
+; Entry: X the object. Exit: X kept.
 MariaCrash1Leave:
     jsr MariaObjectFarOffScreen
     bne MariaCrash1Leave_to1

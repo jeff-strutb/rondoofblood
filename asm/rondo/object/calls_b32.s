@@ -3,7 +3,7 @@
 ; WHAT IT DOES: Placed at the slot OBJ_WORK_D names, thrown at random, then given a random course.
 ; HOW: The calls in turn.
 ; WAITS: no.
-; Entry: X object. Exit: as the last call, compare or load left them.
+; Entry: X object. Exit: no caller reads a register after it.
 ThrownPiece072BDrifts = $B0E1 ; vx, four
 ThrownPiece072BRises = $B0E9 ; vy, four
 ThrownPiece072B:
@@ -53,7 +53,7 @@ ThrownPiece072B:
 ; WHAT IT DOES: Frame by the start argument; for 4 it rides slot 0, lit near the middle, until struck or the screen ends.
 ; HOW: The calls in turn.
 ; WAITS: no.
-; Entry: X object. Exit: as the last call, compare or load left them.
+; Entry: X object. Exit: no caller reads a register after it.
 RiderOfSlot0_088C:
     lda a:OBJ_STATE,x
     bne RiderOfSlot0_088C_at0
@@ -93,7 +93,7 @@ RiderOfSlot0_088C_at4:
 ; WHAT IT DOES: Waits for the route to be set, then (sound $C8) sinks $20 counts and goes.
 ; HOW: The calls in turn.
 ; WAITS: no.
-; Entry: X object. Exit: as the last call, compare or load left them.
+; Entry: X object, Y as the dispatch left it (it reaches the calls below). Exit: no caller reads a register after it.
 LiftWhenRoute0EBB:
     lda a:OBJ_STATE,x
     bne LiftWhenRoute0EBB_at0
@@ -131,7 +131,7 @@ LiftWhenRoute0EBB_at1:
 ; WHAT IT DOES: Notes (OBJ_WORK_K of slots $11 and $13) when it passes under the places they stand for.
 ; HOW: The calls in turn.
 ; WAITS: no.
-; Entry: X object. Exit: as the last call, compare or load left them.
+; Entry: X object. Exit: no caller reads a register after it.
 NoteBellPositions0EBCStepB22B = $B22B ; a routine of this overlay
 NoteBellPositions0EBC:
     jsr NoteBellPositions0EBCStepB22B
@@ -179,7 +179,7 @@ NoteBellPositions0EBC_at1:
 ; WHAT IT DOES: A shard thrown up at one of four speeds; falling fast, becomes kind $83.
 ; HOW: The calls in turn.
 ; WAITS: no.
-; Entry: X object. Exit: as the last call, compare or load left them.
+; Entry: X object. Exit: no caller reads a register after it.
 ShardUpThenRest0F6DRises = $C513 ; vy, four
 ShardUpThenRest0F6DDrifts = $C51B ; vx, four
 ShardUpThenRest0F6D:
@@ -227,7 +227,7 @@ ShardUpThenRest0F6D_at1:
 ; WHAT IT DOES: Flies; hit by the player, speeds off by the offset from slot 0 (state on) or, struck, falls back (state 3).
 ; HOW: The calls in turn.
 ; WAITS: no.
-; Entry: X object. Exit: as the last call, compare or load left them.
+; Entry: X object. Exit: no caller reads a register after it.
 FlyUntilHit101CSpeeds = $BD7C ; vx by facing
 FlyUntilHit101C:
     jsr VecApplyVelocityX
@@ -276,7 +276,7 @@ FlyUntilHit101C_at1:
 ; WHAT IT DOES: Fills the free slots with kind $9A bits along a ring, then becomes kind $88 at level X $20C.
 ; HOW: The calls in turn.
 ; WAITS: no.
-; Entry: X object. Exit: as the last call, compare or load left them.
+; Entry: X object. Exit: no caller reads a register after it.
 SpewAndSettle12DASteps = $AECE ; vx and vy, eight of two
 SpewAndSettle12DA:
     lda a:OBJ_STATE,x
@@ -326,7 +326,7 @@ SpewAndSettle12DA_at1:
 ; WHAT IT DOES: On screen, drips kind $32 objects into slots $1C-$1F at random intervals.
 ; HOW: The calls in turn.
 ; WAITS: no.
-; Entry: X object. Exit: as the last call, compare or load left them.
+; Entry: X object. Exit: no caller reads a register after it.
 DripSpawner161B:
     lda a:OBJ_STATE,x
     bne DripSpawner161B_at0

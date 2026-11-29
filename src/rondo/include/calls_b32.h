@@ -13,7 +13,7 @@
 #include "calls_b.h"
 #include "calls_b3.h"
 
-void LiftWhenRoute0EBB(uint8_t slot);
+void LiftWhenRoute0EBB(uint8_t slot, uint8_t y);
 void abi_LiftWhenRoute0EBB(void);
 void RiderOfSlot0_088C(uint8_t slot);
 void abi_RiderOfSlot0_088C(void);

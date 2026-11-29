@@ -9,7 +9,9 @@
 ;                 (build/snes/sound/spc.img) goes in through the SPC700's IPL and starts. Display off or
 ;                 not, it takes about a second; interrupts may stay on.
 ;   SoundInit     after SpcUpload: the mailbox emptied, the MSU-1 looked for.
-;   SoundService  once a frame, with the frame's other work: the mailbox drained.
+;   SoundService  once a frame, with the frame's other work: the mailbox drained, the voice fed.
+;   VoiceInit     A:X the voices' file (build/snes/sound/voices.bin, voices.py) in ROM, Y as for
+;                 SpcUpload. Without it the in-game voices play nothing.
 ;
 ; All three: DB $00 (the S-CPU's registers and the mailbox in bank $00), any M and X on entry, kept.
 
@@ -18,7 +20,7 @@
 
 .include "mailbox.inc"
 
-.export SpcUpload, SoundInit, SoundService
+.export SpcUpload, SoundInit, SoundService, VoiceInit
 
 APUIO0 = $2140
 APUIO1 = $2141
@@ -48,6 +50,30 @@ CdPlaying:  .res 1
 AudioFrames: .res 2
 StatusNow:  .res 1
 FadeArg:    .res 1
+; the in-game voice (SoundStartVoice's state, and the stream)
+VoxBank:    .res 1              ; the voices' file: its bank, the address it starts at
+VoxStart:   .res 2
+VoxOk:      .res 1
+VoxCtx:     .res 1              ; the context of the image loaded ($FF none)
+VoxImage:   .res 1              ; the $10 value less its set bit, $FF none
+VoxSet:     .res 1              ; its set bit
+VoicePri:   .res 1              ; SoundVoicePriority
+VoiceFlags: .res 1              ; SoundVoiceFlags: bit 7 the second set, bit 0 waiting
+VoiceCmd:   .res 1              ; SoundVoiceIndex's command
+VoicePlay:  .res 2              ; frames the voice still plays: ad_stat's "playing"
+VoiceLeft:  .res 2              ; stream bytes still to send
+VoiceSent:  .res 2              ; sent since the key-on
+VoiceBudget: .res 3             ; 8.8: what the S-DSP has taken since the key-on
+VoicePer:   .res 2              ; 8.8 bytes a frame
+VoiceEndDue: .res 1             ; the stream's end still to be marked
+VPos:       .res 3              ; the stream's place: a file offset
+VTmp:       .res 3
+VCount:     .res 2
+RdBank:     .res 1              ; NextVox's place in ROM
+RdAddr:     .res 2
+StBank:     .res 1              ; the stream's place in ROM
+StAddr:     .res 2
+Paused:     .res 1
 
 .segment "SOUNDCODE"
 
@@ -162,6 +188,7 @@ SoundInit:
     stz FadeBy
     stz FadeBy+1
     stz MsuOk
+    stz VoxOk                   ; (VoiceInit, after this, turns the voices on)
     lda MSU_ID                  ; "S-MSU1"
     cmp #'S'
     bne :+
@@ -184,6 +211,7 @@ SoundService:
     sep #$20
     rep #$10
     jsr FadeFrame
+    jsr VoiceFeed
 @next:
     lda f:MbTail
     cmp f:MbHead
@@ -205,7 +233,15 @@ SoundService:
 :   cmp #MB_TICK
     bne :+
     xba
+    pha
     jsr SpcTick
+    pla
+    jsr VoiceTick
+    bra @taken
+:   cmp #MB_VOICE
+    bne :+
+    xba
+    jsr VoiceImage
     bra @taken
 :   xba
     jsr CdRequest               ; A the value, B the kind
@@ -262,8 +298,9 @@ SpcSend:
     sta APUIO1
     txa
     sta APUIO2
-    lda SpcCount
+    lda SpcCount                ; 1-127: bit 7 marks the voice's stream (SpcData)
     inc a
+    and #$7F
     bne :+
     inc a
 :   sta SpcCount
@@ -281,37 +318,523 @@ SpcSend:
 
 ; SpcCommand: A a sound command. An ADPCM voice the driver passes back is kept for the voice side.
 SpcCommand:
-    ldx SpcOk
-    beq :+
+    pha
+    lda SpcOk
+    bne :+
+    pla
+    rts
+:   pla
     pha
     ldx #0
     jsr SpcSend
     cmp #1
-    bne :++
+    bne :+
     pla
-    sta f:MbVoice               ; the voice side (pending: SOUND.md) takes it from here
-:   rts
+    sta f:MbVoice
+    jmp VoiceStart              ; SoundStartVoice, here
 :   pla
     rts
 
 ; SpcTick: A the pause bit.
 SpcTick:
-    ldx SpcOk
-    beq :+
+    pha
+    lda SpcOk
+    bne :+
+    pla
+    rts
+:   pla
     and #$01
     ora #$80
     tax
     lda #0
-    jsr SpcSend
+    jmp SpcSend
+
+; ------------------------------------------------------------------------------------------- the voice
+; The in-game ADPCM voices: the sound commands $62 up, which the driver passes back after its own checks.
+; SoundStartVoice's priorities and waiting are kept here as the original keeps them against the ADPCM
+; unit; "playing" (ad_stat) is the clip's frames still to play. The clip's BRR (voices.py) is streamed into
+; the driver's ring on S-DSP voice 6: a prefill of four frames before the key-on, then each frame what the
+; S-DSP took. All routines: a8, i16.
+
+; SpcData: A, B and VTmp+2 three stream bytes, in that order.
+SpcData:
+    sta APUIO1
+    xba
+    sta APUIO2
+    lda VTmp+2
+    sta APUIO3
+    lda SpcCount
+    inc a
+    and #$7F
+    bne :+
+    inc a
+:   sta SpcCount
+    ora #$80
+    sta APUIO0
+    ldx #SPC_WAIT
+:   cmp APUIO0
+    beq :+
+    dex
+    bne :-
+    stz SpcOk
 :   rts
+
+; VoxAt: VPos, an offset into the voices' file, to its place in ROM (RdBank, RdAddr).
+VoxAt:
+    rep #$20
+    lda VoxStart
+    bne @lorom
+    lda VPos                    ; 64 KB banks
+    sta RdAddr
+    sep #$20
+    lda VPos+2
+    clc
+    adc VoxBank
+    sta RdBank
+    rts
+@lorom:
+    .a16
+    lda VPos                    ; 32 KB banks at $8000
+    ora #$8000
+    sta RdAddr
+    lda VPos+1                  ; offset bits 8-23, then down 7: the bank's number
+    lsr a
+    lsr a
+    lsr a
+    lsr a
+    lsr a
+    lsr a
+    lsr a
+    sep #$20
+    .a8
+    clc
+    adc VoxBank
+    sta RdBank
+    rts
+
+; NextVox: A the byte at RdBank:RdAddr; the place moves on, into the next bank at its end.
+NextVox:
+    phb
+    lda RdBank
+    pha
+    plb
+    ldx RdAddr
+    lda a:$0000,x
+    plb
+    inx
+    bne :+
+    inc RdBank
+    ldx VoxStart
+:   stx RdAddr
+    rts
+
+; VoiceInit: A the file's bank, X its address (a bank's start), Y the address banks start at.
+VoiceInit:
+    php
+    sep #$20
+    rep #$10
+    sta VoxBank
+    sty VoxStart
+    lda #$FF
+    sta VoxCtx
+    sta VoxImage
+    stz VoicePri
+    stz VoiceFlags
+    stz VoiceEndDue
+    stz Paused
+    rep #$20
+    stz VoicePlay
+    stz VoiceLeft
+    sep #$20
+    lda #1
+    sta VoxOk
+    plp
+    rts
+
+; VoiceImage: A the MB_VOICE value: AdpcmLoad's image | the second set << 6 | the character << 7.
+VoiceImage:
+    pha
+    lda VoxOk
+    bne :+
+    pla
+    rts
+:   pla
+    pha
+    and #$40
+    sta VoxSet
+    pla
+    pha
+    and #$BF
+    cmp VoxImage
+    beq :+                      ; "already there": AdpcmLoad stops nothing
+    sta VoxImage
+    jsr VoiceStop               ; AdpcmLoad stops the unit before it loads
+:   pla
+    rep #$20                    ; its context: the file's byte 16 + the value
+    and #$00FF
+    clc
+    adc #16
+    sta VPos
+    sep #$20
+    stz VPos+2
+    jsr VoxAt
+    jsr NextVox
+    sta VoxCtx
+    rts
+
+; VoiceStop: ad_stop: the voice off, its stream dropped.
+VoiceStop:
+    rep #$20
+    lda VoicePlay
+    ora VoiceLeft
+    sep #$20
+    beq :+
+    lda #0
+    ldx #$04
+    jsr SpcSend
+:   rep #$20
+    stz VoicePlay
+    stz VoiceLeft
+    sep #$20
+    stz VoiceEndDue
+    rts
+
+; EntryAt: VPos at the command's entry in the context's table: 272 + context x 408 + (command - $62) x 3.
+EntryAt:
+    rep #$20
+    lda VoxCtx
+    and #$00FF
+    sta VCount
+    asl a
+    asl a
+    asl a                       ; x8
+    sta VPos
+    asl a                       ; x16
+    clc
+    adc VPos                    ; x24
+    sta VPos
+    lda VCount
+    xba                         ; x256
+    clc
+    adc VPos
+    sta VPos
+    lda VCount
+    asl a
+    asl a
+    asl a
+    asl a
+    asl a
+    asl a
+    asl a                       ; x128
+    clc
+    adc VPos
+    sta VPos                    ; x408
+    lda VoiceCmd
+    and #$00FF
+    sec
+    sbc #$0062
+    sta VCount
+    asl a
+    clc
+    adc VCount
+    clc
+    adc VPos
+    clc
+    adc #272
+    sta VPos
+    sep #$20
+    lda #0
+    adc #0
+    sta VPos+2
+    rts
+
+; VoiceStart: A a voice command (SoundStartVoice).
+VoiceStart:
+    sta VoiceCmd
+    lda VoxOk
+    bne :+
+    rts
+:
+    rep #$20
+    lda VoicePlay
+    sep #$20
+    bne :+
+    lda VoiceFlags              ; nothing playing, nothing waiting: no priority
+    and #$01
+    bne :+
+    stz VoicePri
+:   lda VoxSet                  ; the set: the second from $72 on stages $0C up
+    beq @set1
+    lda VoiceCmd
+    cmp #$72
+    bcc @set1
+    lda VoiceFlags
+    ora #$80
+    bra @set2
+@set1:
+    lda VoiceFlags
+    and #$7F
+@set2:
+    sta VoiceFlags
+    lda VoxCtx
+    cmp #$FF
+    beq @miss
+    lda VoiceCmd
+    cmp #$EA
+    bcs @miss
+    jsr EntryAt
+    jsr VoxAt
+    jsr NextVox
+    sta VTmp
+    jsr NextVox
+    sta VTmp+1
+    jsr NextVox                 ; the voice's priority
+    cmp VoicePri
+    bcs @take
+    lda VoiceFlags              ; lower than what plays: dropped, unless the flags are not 0
+    bne :+
+    rts
+:   lda VoicePri
+@take:
+    sta VoicePri
+    jsr VoiceStop               ; ad_stop; ad_stat then says it is not playing
+    jmp PlayClip
+@miss:
+    lda VoiceCmd
+    sta f:MbVoiceMiss
+    rts
+
+; PlayClip: VTmp the clip (KernelAdpcmPlay): its stream started, the voice keyed on after the prefill.
+PlayClip:
+    rep #$20
+    lda VTmp
+    cmp #$FFFF
+    sep #$20
+    bne :+
+    lda VoiceCmd                ; no clip for it in this context: nothing plays (SOUND.md)
+    sta f:MbVoiceMiss
+    stz VoiceFlags
+    rts
+:   rep #$20                    ; the directory's offset, at the file's byte 5
+    lda #5
+    sta VPos
+    sep #$20
+    stz VPos+2
+    jsr VoxAt
+    jsr NextVox
+    sta VPos
+    jsr NextVox
+    sta VPos+1
+    jsr NextVox
+    sta VPos+2
+    rep #$20                    ; + clip x 11
+    lda VTmp
+    asl a
+    sta VCount                  ; x2
+    asl a
+    asl a                       ; x8
+    clc
+    adc VCount                  ; x10
+    clc
+    adc VTmp                    ; x11
+    clc
+    adc VPos
+    sta VPos
+    sep #$20
+    lda VPos+2
+    adc #0
+    sta VPos+2
+    jsr VoxAt
+    jsr NextVox                 ; the clip's BRR: its offset
+    sta VTmp
+    jsr NextVox
+    sta VTmp+1
+    jsr NextVox
+    sta VTmp+2
+    jsr NextVox                 ; its length
+    sta VoiceLeft
+    jsr NextVox
+    sta VoiceLeft+1
+    jsr NextVox                 ; the pitch
+    pha
+    jsr NextVox
+    pha
+    jsr NextVox                 ; bytes a frame (8.8)
+    sta VoicePer
+    jsr NextVox
+    sta VoicePer+1
+    jsr NextVox                 ; frames it plays
+    sta VoicePlay
+    jsr NextVox
+    sta VoicePlay+1
+    pla
+    sta APUIO3                  ; the pitch: high in port 3, low in port 1
+    pla
+    ldx #$40
+    jsr SpcSend                 ; start
+    lda VTmp
+    sta VPos
+    lda VTmp+1
+    sta VPos+1
+    lda VTmp+2
+    sta VPos+2
+    jsr VoxAt
+    lda RdBank
+    sta StBank
+    ldx RdAddr
+    stx StAddr
+    lda #1
+    sta VoiceEndDue
+    rep #$20                    ; the prefill: four frames
+    lda VoicePer
+    lsr a
+    lsr a
+    lsr a
+    lsr a
+    lsr a
+    lsr a
+    sta VCount
+    inc VCount
+    sep #$20
+    jsr Stream
+    lda #0
+    ldx #$10
+    jsr SpcSend                 ; key on
+    stz VoiceFlags              ; played
+    rep #$20
+    stz VoiceSent
+    stz VoiceBudget
+    sep #$20
+    stz VoiceBudget+2
+    rts
+
+; Stream: VCount the bytes to send at most (16-bit), in threes from the stream's place (StBank,
+; StAddr) while the clip has any left; its end marked when they run out.
+Stream:
+    lda StBank
+    sta RdBank
+    ldx StAddr
+    stx RdAddr
+@more:
+    rep #$20
+    lda VoiceLeft
+    beq @end
+    lda VCount
+    beq @done
+    bmi @done
+    sec
+    sbc #3
+    sta VCount
+    lda VoiceLeft
+    sec
+    sbc #3
+    sta VoiceLeft
+    lda VoiceSent
+    clc
+    adc #3
+    sta VoiceSent
+    sep #$20
+    jsr NextVox
+    pha
+    jsr NextVox
+    pha
+    jsr NextVox
+    sta VTmp+2
+    pla
+    xba
+    pla
+    jsr SpcData
+    lda RdBank
+    sta StBank
+    ldx RdAddr
+    stx StAddr
+    bra @more
+@end:
+    sep #$20
+    lda VoiceEndDue
+    beq :+
+    stz VoiceEndDue
+    lda #0
+    ldx #$08
+    jsr SpcSend                 ; the last block ends the sample
+:   rts
+@done:
+    sep #$20
+    rts
+
+; VoiceFeed: once a frame: what the S-DSP took this frame, sent on.
+VoiceFeed:
+    lda VoxOk
+    beq @done
+    rep #$20
+    lda VoiceLeft
+    sep #$20
+    bne :+
+    lda VoiceEndDue
+    beq @done
+:   rep #$20
+    lda VoiceBudget
+    clc
+    adc VoicePer
+    sta VoiceBudget
+    sep #$20
+    lda VoiceBudget+2
+    adc #0
+    sta VoiceBudget+2
+    rep #$20
+    lda VoiceBudget+1           ; whole bytes the S-DSP has taken
+    sec
+    sbc VoiceSent
+    bcc @none
+    beq @none
+    sta VCount
+    sep #$20
+    jsr Stream
+@none:
+    sep #$20
+@done:
+    rts
+
+; VoiceTick: A the pause bit, at each tick (SoundDriverTick's ADPCM part).
+VoiceTick:
+    sta Paused
+    lda VoxOk
+    beq @done
+    rep #$20
+    lda VoicePlay
+    beq :+
+    dec VoicePlay
+:   sep #$20
+    lda Paused
+    beq :+
+    jmp VoiceStop               ; paused: ADPCM stopped
+:   rep #$20
+    lda VoicePlay
+    sep #$20
+    bne @done
+    lda VoiceFlags              ; free, and a voice waiting: played (natively none ever waits)
+    and #$01
+    beq @done
+    jsr EntryAt
+    jsr VoxAt
+    jsr NextVox
+    sta VTmp
+    jsr NextVox
+    sta VTmp+1
+    jmp PlayClip
+@done:
+    rts
 
 ; ------------------------------------------------------------------------------------------- MSU-1
 ; CdRequest: A the value, B the kind.
 CdRequest:
-    ldx MsuOk
+    pha
+    lda MsuOk
     bne :+
+    pla
     rts
-:   xba
+:   pla
+    xba
     cmp #MB_CDSEEK
     bne :+
     xba

@@ -22,6 +22,7 @@ MbVoice     = SND_MBOX + $03    ; S-CPU writes: the last ADPCM voice command the
 MbDataOwner = SND_MBOX + $04    ; the MSU-1 data port's user (MBD_ below): see SOUND.md, "MSU-1"
 MbCdTrack   = SND_MBOX + $05    ; S-CPU writes: the CD track (game numbering) playing, $FF none
 MbAudioFrames = SND_MBOX + $06  ; S-CPU writes: 16-bit, frames since the MSU-1 track started (for a scene's sync)
+MbVoiceMiss = SND_MBOX + $08    ; S-CPU writes: the last voice command it had no clip for
 MbRing      = SND_MBOX + $10    ; 16 entries of 2 bytes: kind, value
 MB_ENTRIES  = 16
 
@@ -33,7 +34,8 @@ MB_CDREPEAT = $03   ; CdPlayRepeat, CdPlayAgain: value the track
 MB_CDSEEK   = $04   ; CdSearchTrack: value the track; the MSU-1 opens it so its play starts at once
 MB_CDFADE   = $05   ; cd_fade: value the fade ($00 off, $08 6.0 s, $0C 2.5 s; bit 1 the voice's, else the CD's)
 MB_CDSTOP   = $06   ; cd_pause: the CD's audio stops
-MB_VOICE    = $10   ; reserved: an in-game ADPCM voice, pending Jeff's ruling (SOUND.md, "Rulings needed")
+MB_VOICE    = $10   ; AdpcmLoad: value the image | the second set << 6 (zStage & $7F >= $0C) | zCharacter bit 0 << 7;
+                    ; posted at every call, "already there" too. The voices themselves come as MB_SOUND $62 up.
 MB_STREAM   = $11   ; AdpcmPlayFromDisc (a scene's voice line): value its record (0-6); MSU-1 track 100 + it
 MB_VOICESTOP = $12  ; ad_stop: a voice line playing stops
 MB_STREAMSEEK = $13 ; a scene's voice line opened ahead (no original call: the scene engine's port posts it

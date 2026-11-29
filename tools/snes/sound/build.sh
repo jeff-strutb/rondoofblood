@@ -13,6 +13,8 @@ mkdir -p "$OUT"
 rm -f "$OUT/driver.bin"
 "$ASAR" --symbols=wla "$HERE/spc/driver.asm" "$OUT/driver.bin"
 python3 "$HERE/sounddata.py"
+cc -std=c11 -O2 -Wall "$HERE/brrenc.c" -o "$OUT/brrenc"
+python3 "$HERE/voices.py" --only 0A:0:0 --out "$OUT/voices-test.bin"
 cc -std=c11 -O1 -w -I "$TOP/src/rondo/include" -I "$TOP/syscard/include" "$HERE/ref/psgref.c" \
     "$TOP/src/rondo/audio/sound_driver.c" "$TOP/src/rondo/audio/sound_calls.c" -o "$OUT/psgref"
 ca65 --cpu 65816 -I "$HERE/scpu" -D SND_MBOX='$0300' -o "$OUT/sound.o" "$HERE/scpu/sound.s"

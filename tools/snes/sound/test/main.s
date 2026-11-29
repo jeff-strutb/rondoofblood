@@ -7,8 +7,8 @@
 .smart
 
 .include "mailbox.inc"
-.import SpcUpload, SoundInit, SoundService
-.import __SPCIMG_LOAD__
+.import SpcUpload, SoundInit, SoundService, VoiceInit
+.import __SPCIMG_LOAD__, __VOICES_LOAD__
 
 .segment "TESTBSS"
 Frame:  .res 2
@@ -45,6 +45,10 @@ Reset:
     ldy #$8000
     jsr SpcUpload
     jsr SoundInit
+    lda #^__VOICES_LOAD__
+    ldx #.loword(__VOICES_LOAD__)
+    ldy #$8000
+    jsr VoiceInit
     rep #$20
     stz Frame
     stz Sched
@@ -125,6 +129,8 @@ IrqHandler:
 SCHEDULE:
     .word 10
     .byte MB_CDREPEAT, $07      ; stage 1's track (StageTrack[0] = 7)
+    .word 12
+    .byte MB_VOICE, $0A         ; stage 1's ADPCM image for Richter (StageAdpcm[0] = $0A), first set
     .word 20
     .byte MB_SOUND, $01         ; a tone effect
     .word 120
@@ -133,17 +139,19 @@ SCHEDULE:
     .byte MB_SOUND, $1D         ; high notes (periods under 28)
     .word 440
     .byte MB_SOUND, $3D         ; a paired effect: noise on one, a tone on the other
-    .word 740
+    .word 600
+    .byte MB_SOUND, $73         ; an in-game voice over the CD track: $73, 5.8 s, streamed on voice 6
+    .word 960
     .byte MB_SOUND, $17
-    .word 860
+    .word 1080
     .byte MB_SOUND, $5D         ; PSG music, six channels
-    .word 1220
+    .word 1440
     .byte MB_SOUND, $FE         ; the music's fade
-    .word 1400
+    .word 1620
     .byte MB_CDFADE, $0C        ; the CD faded, 2.5 s
-    .word 1560
+    .word 1780
     .byte MB_STREAMSEEK, $03    ; a scene's voice line opened ahead
-    .word 1600
+    .word 1820
     .byte MB_STREAM, $03        ; and started: AdpcmPlayFromDisc record 3, MSU-1 track 103
     .word $FFFF
 
@@ -151,7 +159,7 @@ SCHEDULE:
     .byte "RONDO SOUND TEST     "   ; $FFC0 title
     .byte $20                       ; LoROM
     .byte $00                       ; ROM only
-    .byte $07                       ; 128 KB
+    .byte $08                       ; 256 KB
     .byte $00, $00, $33, $00
     .word $FFFF, $0000
 .segment "VECTORS"
@@ -162,3 +170,12 @@ SCHEDULE:
     .incbin "spc.img", 0, $8000
 .segment "SPCIMG2"
     .incbin "spc.img", $8000
+; the voices for the test's image only (voices.py --only 0A:0:0), 32 KB a bank
+.segment "VOICES"
+    .incbin "voices-test.bin", 0, $8000
+.segment "VOICES2"
+    .incbin "voices-test.bin", $8000, $8000
+.segment "VOICES3"
+    .incbin "voices-test.bin", $10000, $8000
+.segment "VOICES4"
+    .incbin "voices-test.bin", $18000

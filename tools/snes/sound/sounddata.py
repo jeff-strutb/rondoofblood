@@ -51,6 +51,7 @@ TABLES = [
 CODE, WAVESRC, GAINTAB, VOLTAB, ATTNIB, NOISEP = 0x0600, 0x1E00, 0x1F00, 0x1F20, 0x1F60, 0x1F70
 DIR, PITCHTAB, WAVES, NOISE = 0x2000, 0x2400, 0x4400, 0xBD20
 NOISESRC = 0xFF
+VOICESRC, RING, RING_LEN = 0xFE, 0x4A00, 900 * 9    # the in-game voice's stream (driver.asm)
 NOISE_SAMPLES = 28672           # 1792 BRR blocks: the room above the game's data, below the IPL ROM
 SPC_END = 0xFFC0
 
@@ -400,6 +401,9 @@ def main():
             n1 = 0x7 if bits[16 * b + k + 1] else 0x9
             noise.append(n0 << 4 | n1)
     struct.pack_into("<HH", directory, 4 * NOISESRC, NOISE, NOISE)
+    struct.pack_into("<HH", directory, 4 * VOICESRC, RING, RING)
+    if WAVES + len(brr) > RING or RING + RING_LEN > lo:
+        sys.exit("sounddata: the voice ring at $%04X does not fit" % RING)
     if NOISE + len(noise) > SPC_END or NOISE <= hi:
         sys.exit("sounddata: the noise sample does not fit at $%04X" % NOISE)
 

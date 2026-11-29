@@ -10,6 +10,7 @@
  *   voices.txt  after each of the driver's ticks (its write to TickCount), its voices' parameters, in
  *               psgref's line format, so tools/snes/sound/check.py can compare them with the original's
  *   dsp.txt     every S-DSP register write: tick, register, value
+ *   echo.txt    each item the driver answers: tick, the count it echoes on port 0
  *   msu.txt     each frame: the MSU-1's status byte ($2000), read from the bus (no side effects)
  *   apuram.bin  SPC RAM at the end
  * The ROM's .msu and -N.pcm files sit beside it (the core finds them by its name).
@@ -23,7 +24,7 @@
 #include "libretro.h"
 
 static const char *outdir;
-static FILE *dspwav, *mixwav, *voices, *dsptxt, *msutxt;
+static FILE *dspwav, *mixwav, *voices, *dsptxt, *msutxt, *echo;
 static uint32_t dsp_samples, mix_samples;
 static uint8_t *apuram;
 static unsigned long ticks;
@@ -87,6 +88,8 @@ static void dsp_sample(int16_t l, int16_t r) { put16(dspwav, l); put16(dspwav, r
 static void apu_write(uint16_t address, uint8_t data, int phase)
 {
     (void)phase;
+    if (address == 0x00F4 && echo)
+        fprintf(echo, "%lu %02X\n", ticks, data);
     if (address == 0x00F2) {
         dsp_addr = data;
     } else if (address == 0x00F3) {
@@ -170,6 +173,7 @@ int main(int argc, char **argv)
     voices = open_out("voices.txt");
     dsptxt = open_out("dsp.txt");
     msutxt = open_out("msu.txt");
+    echo = open_out("echo.txt");
     wav_header(dspwav, 32000, 0);
     wav_header(mixwav, 48000, 0);
     *(void (**)(int16_t, int16_t))sym(lib, "sfxbox_dsp_sample") = dsp_sample;
@@ -221,6 +225,7 @@ int main(int argc, char **argv)
     fclose(voices);
     fclose(dsptxt);
     fclose(msutxt);
+    fclose(echo);
     FILE *a = open_out("apuram.bin");
     fwrite(apuram, 1, 0x10000, a);
     fclose(a);

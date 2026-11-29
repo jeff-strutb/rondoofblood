@@ -93,6 +93,22 @@ zTickFlags   = $1F      ; the tick's flags from the S-CPU
 zPausedIn    = $20      ; the game's pause bit as the tick brought it (zPaused bit 0)
 zKon         = $21      ; voices to key on in this output pass
 zVolA        = $22      ; output: the channel volume's attenuation
+zRingLo      = $23      ; the voice ring: where the next streamed byte goes
+zRingHi      = $24
+zBlk         = $25      ; that byte's place in its BRR block (0 the header)
+zLastLo      = $26      ; the header of the last block begun
+zLastHi      = $27
+
+; ------------------------------------------------------------------------------- the voice stream
+; An in-game ADPCM voice plays on S-DSP voice 6 from a ring of BRR blocks the S-CPU streams in ahead of it
+; (tools/snes/sound/voices.py makes the BRR; scpu/sound.s feeds it). The ring's last block loops to its
+; first, so the voice plays on round it; the stream's own last block ends it.
+RING      = $4A00
+RING_LEN  = 900*9
+RING_END  = RING+RING_LEN
+RING_LAST = RING_END-9
+VOICESRC  = $FE         ; its sample number: start and loop at RING
+VOICE_VOL = 127
 
 ; ------------------------------------------------------------------------------- globals
 CommandIn    = $0580    ; SoundCommandIn
@@ -281,11 +297,16 @@ MainLoop:
     bne MainLoop
     cmp.b a, zCount
     beq MainLoop
-    mov.b zCount, a
+    mov.b zCount, a             ; (a store sets no flags: the test is on the count itself)
+    mov a, zCount
+    bmi .data                   ; bit 7 of the count: three bytes of the voice's stream
     mov a, PORT2
     mov.b zTickFlags, a
     bmi .tick
-    mov a, PORT1
+    and a, #$5C
+    beq +
+    jmp VoiceItem
++   mov a, PORT1
     mov.b zResult, #0
     call SoundDriverCommand
     call OutUpdate
@@ -309,6 +330,100 @@ MainLoop:
     call OutUpdate
     inc TickCount               ; the tick is done (the checks watch this write)
     bra MainLoop
+.data
+    mov a, PORT1
+    call RingPut
+    mov a, PORT2
+    call RingPut
+    mov a, PORT3
+    call RingPut
+    mov a, zCount
+    mov PORT0, a
+    jmp MainLoop
+
+; RingPut: A the stream's next byte, into the ring. A block's header has its end and loop flags cleared,
+; and both set on the ring's last block.
+RingPut:
+    mov y, zBlk
+    bne .store
+    and a, #$FC
+    mov.b zT0, a
+    mov a, zRingLo
+    mov.b zLastLo, a
+    mov a, zRingHi
+    mov.b zLastHi, a
+    cmp a, #RING_LAST>>8
+    bne +
+    mov a, zRingLo
+    cmp a, #RING_LAST&$FF
+    bne +
+    mov a, zT0
+    or a, #$03
+    bra .store
++   mov a, zT0
+.store
+    mov y, #0
+    mov (zRingLo)+y, a
+    incw.b zRingLo
+    inc.b zBlk
+    mov a, zBlk
+    cmp a, #9
+    bne +
+    mov.b zBlk, #0
++   mov a, zRingHi
+    cmp a, #RING_END>>8
+    bne +
+    mov a, zRingLo
+    cmp a, #RING_END&$FF
+    bne +
+    mov.b zRingLo, #RING&$FF
+    mov.b zRingHi, #RING>>8
++   ret
+
+; VoiceItem: zTickFlags bit 6 start (ports 1 and 3 the pitch), bit 4 key on, bit 3 the stream's end,
+; bit 2 stop. Answered when done.
+VoiceItem:
+    mov a, zTickFlags
+    and a, #$40
+    beq .kon
+    mov DSPADDR, #$5C : mov DSPDATA, #$40          ; KOF: voice 6 off while the ring is filled anew
+    mov.b zRingLo, #RING&$FF
+    mov.b zRingHi, #RING>>8
+    mov.b zBlk, #0
+    mov DSPADDR, #$62
+    mov a, PORT1
+    mov DSPDATA, a
+    mov DSPADDR, #$63
+    mov a, PORT3
+    mov DSPDATA, a
+    mov DSPADDR, #$64 : mov DSPDATA, #VOICESRC
+    mov DSPADDR, #$65 : mov DSPDATA, #$00          ; GAIN, not ADSR
+    mov DSPADDR, #$67 : mov DSPDATA, #$7F
+    mov DSPADDR, #$60 : mov DSPDATA, #VOICE_VOL
+    mov DSPADDR, #$61 : mov DSPDATA, #VOICE_VOL
+.kon
+    mov a, zTickFlags
+    and a, #$10
+    beq .end
+    mov DSPADDR, #$5C : mov DSPDATA, #$00
+    mov DSPADDR, #$4C : mov DSPDATA, #$40
+.end
+    mov a, zTickFlags
+    and a, #$08
+    beq .stop
+    mov y, #0                   ; the last block begun ends the sample, with no loop
+    mov a, (zLastLo)+y
+    and a, #$FC
+    or a, #$01
+    mov (zLastLo)+y, a
+.stop
+    mov a, zTickFlags
+    and a, #$04
+    beq +
+    mov DSPADDR, #$5C : mov DSPDATA, #$40
++   mov a, zCount
+    mov PORT0, a
+    jmp MainLoop
 
 ; =============================================================================== the voices' parameters
 ; SoundSilenceAll: every voice off, the main volume down. zChannel and zVoice 0 at the end.

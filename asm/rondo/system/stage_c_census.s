@@ -4816,7 +4816,7 @@ StageHitTestObject3CD_at9:
 ; @run 6B:95FB
 ; @unreachable 6B:95FB-6B:95FB no read the game makes loads sectors 03CD to 03D0 or their six copies, so this byte
 ; is never in memory (as StageHitTestObject3CD, 03CF:55F).
-; WHAT IT DOES: Nothing: the return StageHitTestObject3CD goes to for an object it does not test.
+; WHAT IT DOES: Nothing: the return StageHitTestObject3CD goes to for an object it does not test, and falls into.
 ; HOW: RTS.
 ; WAITS: no.
 ; Entry, exit: all kept.

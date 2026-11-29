@@ -399,4 +399,7 @@ StageRegs StageBossWaitDoor3CDAt(StageRegs r, const BossDoorBuild *build);
 typedef struct { uint16_t at, calls[4], slots; uint8_t count; uint16_t flag; } WaitObjectsBuild;
 StageRegs StageClearedWaitObjects3CDAt(StageRegs r, const WaitObjectsBuild *build);
 
+StageRegs StageHitTestNone3CD(StageRegs r);
+void abi_StageHitTestNone3CD(void);
+
 #endif

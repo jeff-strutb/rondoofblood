@@ -6711,12 +6711,12 @@ StageRegs StageHitTestObject3CD(StageRegs r)
     WR8(OBJ->hit_status[80 + r.x], 0);
     r = loaded(r, RD8(OBJ->event_id[56 + r.x]));
     if (r.a == 0) {
-        return StageSubStepNone152D(r);
+        return StageHitTestNone3CD(r);
     }
     value = RD8(OBJ->work_i[72 + r.x]);
     r = loaded(r, (uint8_t)(value | RD8(OBJ->work_k[40 + r.x])));
     if (r.a == 0) {
-        return StageSubStepNone152D(r);
+        return StageHitTestNone3CD(r);
     }
     offset = facing_offset(r.x);
     value = RD8(OBJ->x_hi[8 + r.x]);
@@ -6728,7 +6728,7 @@ StageRegs StageHitTestObject3CD(StageRegs r)
     r.c = sum.carry;
     r.v = sum.overflow;
     if (r.a != 0) {
-        return StageSubStepNone152D(r);
+        return StageHitTestNone3CD(r);
     }
     offset = signed_offset(ADDR_OF8(OBJ->work_j[56 + r.x]));
     value = RD8(OBJ->x_frac[48 + r.x]);
@@ -6740,7 +6740,7 @@ StageRegs StageHitTestObject3CD(StageRegs r)
     r.c = sum.carry;
     r.v = sum.overflow;
     if (r.a != 0) {
-        return StageSubStepNone152D(r);
+        return StageHitTestNone3CD(r);
     }
     r = loaded(r, RD8(OBJ->event_id[56 + r.x]));
     r.y = (r.a & 0x80) != 0 ? 0x00 : 0x0F;
@@ -6754,7 +6754,7 @@ StageRegs StageHitTestObject3CD(StageRegs r)
         }
     }
     r.nz = r.y;
-    return StageSubStepNone152D(r);
+    return StageHitTestNone3CD(r);
 }
 
 void abi_StageHitTestObject3CD(void)
@@ -8580,4 +8580,24 @@ StageRegs TallyCount031F(StageRegs r)
 void abi_TallyCount031F(void)
 {
     regs_exit_shim(TallyCount031F(regs_entry_shim()));
+}
+
+/*
+ * @routine 03CF:5FB StageHitTestNone3CD
+ * @run 6B:95FB
+ * @unreachable 6B:95FB-6B:95FB no read the game makes loads sectors 03CD to 03D0 or their six copies, so this byte
+ * is never in memory (as StageHitTestObject3CD, 03CF:55F).
+ * WHAT IT DOES: Nothing: the return StageHitTestObject3CD goes to for an object it does not test, and falls into.
+ * HOW: RTS.
+ * WAITS: no.
+ * Entry, exit: all kept.
+ */
+StageRegs StageHitTestNone3CD(StageRegs r)
+{
+    return r;
+}
+
+void abi_StageHitTestNone3CD(void)
+{
+    regs_exit_shim(StageHitTestNone3CD(regs_entry_shim()));
 }

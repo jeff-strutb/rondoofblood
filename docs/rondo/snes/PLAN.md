@@ -389,6 +389,14 @@ and it does not fit VRAM. Not built.**
     (644ba83c + 03ae7cb1: under 2 cells a vertical blank on average, at most 7 a table, 5 cell-wait vertical blanks
     and 7 tables never shown in 3,000 frames): better in the loop, worse before it; the window planner extends each
     window as far as it can and does not minimise the changes, which is what a better planner would do next.
+  - **The planner settled (`plan4c/tables.py` `plan`, band line 120)**: the lower band's T4-T6 seeded at each part's
+    start from a greedy cover of its frames (645 cells, loaded in the 60 frames before the part: the stage's own
+    loading time for g 2); each frame picks the table holding most of its cells; a missing cell goes into the place
+    with the most room before it (last shown longest ago, up to 8 frames), then the one needed furthest ahead. Before
+    the loop **1.36 cells a frame** (old cart: under 2), the loop **0** (its tables static after the first period);
+    late cells at a room of 7, 10, 14 cells a vertical blank: 195, 7, **0**; 621 metasprite versions (~60 KB) and
+    1,737 scheduled loads (~10 KB). Expected for step 2: per-cell uploads with up to eight DMA channels started
+    together (~1,600 master clocks a cell), so 14 cells ~22,000 clocks beside OAM and colours.
 - **A per-frame band line** (the OBSEL switch chosen each frame from where the objects are): in 799 of the 1,466
   frames the input-driven objects reach lines the gallop is on, so no line separates them; their slots still need
   the common table.

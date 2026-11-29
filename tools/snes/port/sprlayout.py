@@ -376,3 +376,262 @@ def smooth(ups, room):
         load[best] += cells(u)
         at[best].append(u)
     return at, late
+
+
+# ---------------------------------------------------------------- the strip planner (full-row uploads, prefetched)
+def strip_plan(tl, cuts, E, loop_iters=6):
+    """Sets 5 and 6 by epoch of E game frames: every unit an epoch's bands draw is resident for the whole epoch, at
+    one place (cell, the same in every band table it is drawn in); a unit kept from the epoch before keeps its place;
+    new units go into cells no unit of the epoch before uses in those bands, packed into as few rows as can be, and
+    each band table's rows so changed are written whole (8 cells, 1 KB a row; adjacent rows one DMA) in the vertical
+    blanks of the epoch before. Fixed units (streamed, edited, drifting) at fixed places. Returns the epochs, each
+    with its places and its row writes, or the epoch that found no room."""
+    global CUTS
+    CUTS = cuts
+    parts = parts_of_time(tl)
+    nd, drift = needs(tl)
+    st = streamed(tl, set(parts))
+    NB = len(cuts) + 1
+    used = set().union(*(set().union(*n) for n in nd.values()))
+    fixed = sorted({u for u in used if (u & 0xFFF) in st} | set(drift), key=lambda u: -u)
+    fband = {u: {b for n in nd.values() for b in range(NB) if u in n[b]} | ({b for b in range(NB)} if u in drift
+                                                                             else set()) for u in fixed}
+    taken = {b: set() for b in range(NB)}         # cells the fixed units hold, by band table
+    fixed_at = {}
+    for u in fixed:
+        q = u >= 0x1000
+        p = next(p for p in positions({(x, y) for x in range(8) for y in range(8)}, q)
+                 if all(c not in taken[b] for b in fband[u] for c in cover(p, q)))
+        fixed_at[u] = p
+        for b in fband[u]:
+            taken[b] |= set(cover(p, q))
+    loop0 = parts[-1]
+    part_of = lambda g: max(i for i, p in enumerate(parts) if g >= p)
+    # the epochs: (from, to) in game frames; the loop's (phase) iterated until its places repeat
+    spans = []
+    for i, g0 in enumerate(parts[:-1]):
+        for a in range(g0, parts[i + 1], E):
+            spans.append((a, min(a + E, parts[i + 1]), None))
+    def epoch_uses(a, b_, ph):
+        uses = collections.defaultdict(set)
+        if ph is None:
+            for g in range(a, b_):
+                for b, us in enumerate(nd.get(g, ()) or ()):
+                    for u in us:
+                        if u not in fixed_at:
+                            uses[u].add(b)
+        else:
+            for g, n in nd.items():
+                if loop0 <= g < ALIVE_END and ph <= (g - loop0) % LOOP < ph + (b_ - a):
+                    for b, us in enumerate(n):
+                        for u in us:
+                            if u not in fixed_at:
+                                uses[u].add(b)
+        return uses
+    epochs = []
+    prev_at, prev_uses = {}, {}
+    def place_epoch(a, b_, ph, uses):
+        nonlocal prev_at, prev_uses
+        key = lambda u: (u, part_of(a))
+        at = {}
+        busy = {b: set(taken[b]) for b in range(NB)}        # cells this epoch's units hold
+        prevbusy = {b: set(taken[b]) for b in range(NB)}    # cells the epoch before shows
+        for u, bs in prev_uses.items():
+            for b in bs:
+                prevbusy[b] |= set(cover(prev_at[u[0]], u[0] >= 0x1000))
+        new = []
+        for u, bs in uses.items():
+            if (u, part_of(a)) in prev_uses and prev_uses[(u, part_of(a))] >= bs:
+                at[u] = prev_at[u]
+                for b in bs:
+                    busy[b] |= set(cover(at[u], u >= 0x1000))
+            else:
+                new.append(u)
+        writes = collections.defaultdict(set)              # band -> rows written
+        # new units: quads first, then by band set; into cells free now and before, rows already written first
+        for u in sorted(new, key=lambda u: (u < 0x1000, -len(uses[u]), u)):
+            q, bs = u >= 0x1000, uses[u]
+            cand = [p for p in positions({(x, y) for x in range(8) for y in range(8)}, q)
+                    if all(c not in busy[b] and c not in prevbusy[b] for b in bs for c in cover(p, q))]
+            if not cand:
+                return None, u
+            p = min(cand, key=lambda p: (-sum(1 for b in bs for c in cover(p, q) if c[1] in writes[b]),
+                                          p[1], p[0]))
+            at[u] = p
+            for b in bs:
+                busy[b] |= set(cover(p, q))
+                writes[b] |= {c[1] for c in cover(p, q)}
+        prev_at = at
+        prev_uses = {(u, part_of(a)): bs for u, bs in uses.items()}
+        return {"from": a, "to": b_, "phase": ph, "at": at, "uses": dict(uses), "writes": dict(writes)}, None
+    for a, b_, ph in spans:
+        ep, bad = place_epoch(a, b_, ph, epoch_uses(a, b_, ph))
+        if ep is None:
+            return {"failed": (a, bad)}
+        epochs.append(ep)
+    loopeps = []
+    for it in range(loop_iters):
+        this = []
+        for a in range(0, LOOP, E):
+            ep, bad = place_epoch(loop0 + it * LOOP + a, loop0 + it * LOOP + min(a + E, LOOP), a,
+                                  epoch_uses(0, min(a + E, LOOP) - a, a))
+            if ep is None:
+                return {"failed": (loop0 + it * LOOP + a, bad)}
+            this.append(ep)
+        loopeps.append(this)
+        if it and [e["at"] for e in this] == [e["at"] for e in loopeps[-2]]:
+            break
+    return {"epochs": epochs, "loop": loopeps, "fixed": fixed_at, "taken": {b: len(t) for b, t in taken.items()},
+            "converged": len(loopeps) > 1 and [e["at"] for e in loopeps[-1]] == [e["at"] for e in loopeps[-2]]}
+
+
+def strip_costs(plan, E, rows_per_vblank):
+    """Each epoch's row writes spread over the vertical blanks of the epoch before (adjacent rows of a band table one
+    DMA): per vertical blank the rows written, and the rows that did not fit (late)."""
+    seq = plan["epochs"] + plan["loop"][0] + plan["loop"][-1]
+    per, late, dmas, total = [], 0, 0, 0
+    for ep in seq:
+        n = sum(len(r) for r in ep["writes"].values())
+        total += n
+        for b, rows in ep["writes"].items():
+            rs = sorted(rows)
+            dmas += sum(1 for i, r in enumerate(rs) if i == 0 or rs[i - 1] != r - 1)
+        # the rows go up in the E vertical blanks before the epoch
+        k = max(1, ep["to"] - ep["from"])
+        left = n
+        for v in range(k):
+            m = min(rows_per_vblank, left)
+            per.append(m)
+            left -= m
+        late += left
+    return {"row writes": total, "DMAs": dmas, "late rows": late,
+            "rows a vblank: max": max(per), "median": sorted(per)[len(per) // 2]}
+
+
+def row_plan(tl, cuts, ahead=6, loop_iters=8, budget=4):
+    """Sets 5 and 6 placed as they come (the build-time plan of what a run does): each band table 8 rows of 8 cells;
+    a unit (a cell, a quad) at one place at a time, the same in every band table it is drawn in, loaded there when a
+    band first draws it; places for the cells due in a vertical blank chosen to share rows; every band table row so
+    changed is written whole (1 KB, adjacent rows one DMA) in that vertical blank. A cell not needed now nor in the
+    next `ahead` frames gives its place up, the one needed furthest ahead first. Returns the writes by game frame,
+    the places' changes (each one a new version of the frames that draw the unit), and the loop's convergence."""
+    global CUTS
+    CUTS = cuts
+    parts = parts_of_time(tl)
+    nd, drift = needs(tl)
+    st = streamed(tl, set(parts))
+    NB = len(cuts) + 1
+    po = lambda g: max(i for i, p in enumerate(parts) if g >= p)
+    loop0 = parts[-1]
+    fixed = {u for n in nd.values() for us in n for u in us if (u & 0xFFF) in st or u in drift}
+    # fixed units: the same place for the whole stage, in every band table
+    occ = {b: {} for b in range(NB)}                   # band -> cell -> unit key
+    place = {}
+    free_all = {(x, y) for x in range(8) for y in range(8)}
+    fband = {u: {b for n in nd.values() for b in range(NB) if u in n[b]} for u in fixed}
+    for u in sorted(fixed, key=lambda u: -u):
+        q = u >= 0x1000
+        p = next(p for p in positions(free_all, q) if all(occ[b].get(c) is None for b in fband[u] for c in cover(p, q)))
+        place[("F", u)] = p
+        for b in fband[u]:
+            for c in cover(p, q):
+                occ[b][c] = ("F", u)
+    gs = sorted(g for g in nd if g < loop0)
+    seq = [(g, g) for g in gs]                         # (game frame, the frame of nd it draws)
+    for it in range(loop_iters):
+        seq += [(loop0 + it * LOOP + k, loop0 + k) for k in range(LOOP)]
+    need = {}
+    loopsrc = collections.defaultdict(set)             # the loop's phases: every alive period's units
+    for g, n in nd.items():
+        if loop0 <= g < ALIVE_END:
+            for b in range(NB):
+                loopsrc[(g - loop0) % LOOP, b] |= n[b]
+    for g, src in seq:
+        for b in range(NB):
+            us = loopsrc[(src - loop0) % LOOP, b] if src >= loop0 else (nd[src][b] if src in nd else set())
+            need[g, b] = {(u, po(src)) for u in us if u not in fixed}
+    order = [g for g, s in seq]
+    pos_of = {g: i for i, g in enumerate(order)}
+    uses = collections.defaultdict(list)
+    for g in order:
+        for b in range(NB):
+            for k in need[g, b]:
+                uses[k, b].append(pos_of[g])
+    import bisect
+
+    def nxt(k, b, i):
+        L = uses[k, b]
+        j = bisect.bisect_left(L, i)
+        return L[j] if j < len(L) else 1 << 30
+    writes, moves, late_units = {}, [], 0
+    for i, g in enumerate(order):
+        touched = collections.defaultdict(set)
+        now = {b: need[g, b] for b in range(NB)}
+        units = collections.defaultdict(set)
+        for b in range(NB):
+            for k in now[b]:
+                units[k].add(b)
+        # due now, then the next frames' units while this vertical blank has rows to spare (into cells nothing
+        # needs before them)
+        todo = [(k, B, 0) for k, B in sorted(units.items(), key=lambda kv: (kv[0][0] < 0x1000, -len(kv[1]), kv[0]))]
+        for j in range(1, ahead + 1):
+            if i + j >= len(order):
+                break
+            fut = collections.defaultdict(set)
+            for b in range(NB):
+                for k in need[order[i + j], b]:
+                    fut[k].add(b)
+            todo += [(k, B, j) for k, B in sorted(fut.items(), key=lambda kv: (kv[0][0] < 0x1000, kv[0]))]
+        busy = {b: set(now[b]) for b in range(NB)}
+        for k, B, j in todo:
+            q = k[0] >= 0x1000
+            if j:
+                rows_now = sum(len(r) for r in touched.values())
+                if rows_now >= budget:
+                    break
+                for jj in range(j):                    # nothing needed before frame i + j may be displaced
+                    for b in range(NB):
+                        busy[b] |= need.get((order[i + jj], b), set()) if i + jj < len(order) else set()
+            p = place.get(k)
+            if p is not None and all(occ[b].get(c) == k for b in B for c in cover(p, q)):
+                continue
+
+            def freeable(bb, c):
+                o = occ[bb].get(c)
+                return o is None or o == k or (o[0] != "F" and o not in busy[bb])
+            cand = []
+            for pp in positions({(x, y) for x in range(8) for y in range(8)}, q):
+                if all(freeable(bb, c) for bb in B for c in cover(pp, q)):
+                    loads = [(bb, c) for bb in B for c in cover(pp, q) if occ[bb].get(c) != k]
+                    score = (len(loads) > 0 and pp != p, -sum(1 for bb, c in loads if c[1] in touched[bb]),
+                             len({(bb, c[1]) for bb, c in loads}),
+                             -min([nxt(occ[bb][c], bb, i) for bb, c in loads if occ[bb].get(c)] or [1 << 31]))
+                    cand.append((score, pp))
+            if not cand:
+                late_units += 0 if j else 1
+                continue
+            pp = min(cand)[1]
+            if j and min(cand)[0][2] > 0 and not any(c[1] in touched[bb] for bb in B for c in cover(pp, q)) and \
+                    sum(len(r) for r in touched.values()) + 1 > budget:
+                continue
+            if pp != p:
+                if p is not None:
+                    for bb in range(NB):
+                        for c in cover(p, q):
+                            if occ[bb].get(c) == k:
+                                del occ[bb][c]
+                place[k] = pp
+                moves.append((g, k))
+            for bb in B:
+                for c in cover(pp, q):
+                    o = occ[bb].get(c)
+                    if o == k:
+                        continue
+                    if o:
+                        for c2 in cover(place[o], o[0] >= 0x1000):
+                            if occ[bb].get(c2) == o:
+                                del occ[bb][c2]
+                    occ[bb][c] = k
+                    touched[bb].add(c[1])
+        writes[g] = {b: sorted(r) for b, r in touched.items() if r}
+    return {"writes": writes, "moves": moves, "late": late_units, "order": order, "loop0": loop0}

@@ -363,6 +363,15 @@ and it does not fit VRAM. Not built.**
     in a frame on demand. The bottom bands' demand: 30-52 cells a frame, 94-180 distinct a part, against the 64 of the
     one table a band adds to the common one. **Stopped here: the gallop's residency does not fit the vertical blank
     (the brief's stop condition).**
+  - Rerun as full-row uploads (`row_plan`: each band table 8 rows of 8 cells, a row written whole, 1 KB one DMA;
+    places chosen as units come so the cells due together share rows; a unit's place the same in every band table
+    it is drawn in; a place change is a new version of the frames that draw it). Band line 128: rows due a vertical
+    blank median 0, 99th percentile 7, most 10 (241 of ~2,500 game frames over 4 rows, 360 over 3: the gallop's
+    steps, from g ~400 on); 30 units with no place in their frame; ROM ~1.4 MB of row graphics for the frames
+    before the loop and one period, 920 place changes. Bands at 128 and 168: 99th percentile 10, most 14, 5 without
+    a place, ~1.7 MB. The greedy plan does not settle into the 130-frame loop (two periods differ), and its prefetch
+    (rows of the next frames' units in spare room) made the peaks worse. Against an estimated 3-4 rows a vertical
+    blank leaves (not measured yet: it needs the new vertical blank), the gallop's steps are 2-2.5 times over.
 - **A per-frame band line** (the OBSEL switch chosen each frame from where the objects are): in 799 of the 1,466
   frames the input-driven objects reach lines the gallop is on, so no line separates them; their slots still need
   the common table.

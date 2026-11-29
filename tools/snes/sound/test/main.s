@@ -135,11 +135,14 @@ NmiHandler:
 IrqHandler:
     rti
 
+.ifdef COVER
+.include "cover.inc"            ; every effect and piece of music (cover.py)
+.else
 SCHEDULE:
     .word 10
-    .byte MB_CDREPEAT, $07      ; stage 1's track (StageTrack[0] = 7)
+    .byte MB_MSU_LOOP, $08      ; stage 1's track (StageTrack[0] = 7: MSU-1 track 8), repeating
     .word 12
-    .byte MB_VOICE, $0A         ; stage 1's ADPCM image for Richter (StageAdpcm[0] = $0A), first set
+    .byte MB_VOICE_SET, $80     ; stage 1's voices for Richter (image $0A, first set: the test file's context 0), new
     .word 20
     .byte MB_SOUND, $01         ; a tone effect
     .word 120
@@ -161,12 +164,13 @@ SCHEDULE:
     .word 1440
     .byte MB_SOUND, $FE         ; the music's fade
     .word 1620
-    .byte MB_CDFADE, $0C        ; the CD faded, 2.5 s
+    .byte MB_MSU_FADE, 75       ; the music faded, 2.5 s (150 frames / 2)
     .word 1780
-    .byte MB_STREAMSEEK, $03    ; a scene's voice line opened ahead
+    .byte MB_LINE_OPEN, 103     ; a scene's voice line opened ahead (record 3: MSU-1 track 103)
     .word 1820
-    .byte MB_STREAM, $03        ; and started: AdpcmPlayFromDisc record 3, MSU-1 track 103
+    .byte MB_LINE_PLAY, 103     ; and started
     .word $FFFF
+.endif
 
 .segment "HEADER"
     .byte "RONDO SOUND TEST     "   ; $FFC0 title

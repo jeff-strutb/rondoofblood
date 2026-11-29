@@ -1,10 +1,11 @@
 #!/usr/bin/env python3
 """check.py -- the native SPC700 driver, tick by tick, against the decompilation's own driver.
 
-    python3 tools/snes/sound/check.py RUNDIR [--log] [TICKS]
+    python3 tools/snes/sound/check.py RUNDIR [--log | --sched FILE] [TICKS]
 
 RUNDIR is soundbox's output (state.txt, dsp.txt, wram.bin). The commands and ticks the driver was sent are
-the test cart's schedule (test/main.s, SCHEDULE), or with --log the mailbox's entries as the S-CPU took them
+the test cart's schedule (test/main.s, SCHEDULE; with --sched, another, as cover.py's cover.inc), or with --log
+the mailbox's entries as the S-CPU took them
 (a --diag build of the native cart: sndscpu.s SND_LOG, WRAM $7F:2000). They are run through psgref, the
 game's C driver on the host, in the same order: each of the driver's ticks is one SoundFrameTick.
 
@@ -37,8 +38,8 @@ GLOBALS = {"CommandIn": "SoundCommandIn", "Fading": "SoundFading", "FadeStep": "
 DP_ORIG, RAM_ORIG = 0x2050, 0x22D0
 
 
-def schedule():
-    src = open(os.path.join(HERE, "test", "main.s")).read()
+def schedule(path=None):
+    src = open(path or os.path.join(HERE, "test", "main.s")).read()
     body = src[src.index("SCHEDULE:"):]
     items = re.findall(r"\.word (\$?[0-9A-Fa-f]+)\s*\n\s*\.byte (MB_\w+), \$?([0-9A-Fa-f]+)", body)
     out = {}
@@ -51,8 +52,8 @@ def schedule():
     return out
 
 
-def script_from_schedule(ticks):
-    sched = schedule()
+def script_from_schedule(ticks, path=None):
+    sched = schedule(path)
     script = []
     for f in range(ticks):
         script.extend(sched.get(f, []))
@@ -113,9 +114,12 @@ class Moved:
         """The original's address of a native one; None if it is not in what was moved."""
         if a == 0:
             return 0
-        for orig, snes, n in self.runs:
-            if snes <= a <= snes + n:
+        for orig, snes, n in self.runs:         # inside a run first, then one past a run's end
+            if snes <= a < snes + n:
                 return orig + a - snes
+        for orig, snes, n in self.runs:
+            if a == snes + n:
+                return orig + n
         return None
 
 
@@ -293,7 +297,7 @@ def check_dsp(run, got, traces, sym, info):
 
 
 def main():
-    args = [a for a in sys.argv[1:] if not a.startswith("--")]
+    args = [a for i, a in enumerate(sys.argv[1:], 1) if not a.startswith("--") and sys.argv[i - 1] != "--sched"]
     run = args[0]
     got = []
     for line in open(os.path.join(run, "state.txt")):
@@ -301,7 +305,8 @@ def main():
         got.append((bytes.fromhex(dp), bytes.fromhex(ram)))
     ticks = int(args[1]) if len(args) > 1 else len(got)
     got = got[:ticks]
-    script = script_from_log(run) if "--log" in sys.argv else script_from_schedule(ticks)
+    sched = sys.argv[sys.argv.index("--sched") + 1] if "--sched" in sys.argv else None
+    script = script_from_log(run) if "--log" in sys.argv else script_from_schedule(ticks, sched)
     rams, traces = run_psgref(run, script)
     sym = symbols()
     info = json.load(open(os.path.join(OUT, "spc.json")))

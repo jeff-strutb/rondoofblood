@@ -62,6 +62,11 @@ def cue_files(ref):
     return files
 
 
+def msu_track(t):
+    """The MSU-1 track the game's CD track t is (the cart asks for it by this number: sndgame.py's table)."""
+    return t + 1
+
+
 def read_span(files, first, end):
     out = bytearray()
     lba = first
@@ -92,7 +97,7 @@ def main():
     for t in args.tracks or range(TRACKS):
         first, end = table[t]
         pcm = read_span(files, first, end)
-        path = os.path.join(args.out, "%s-%d.pcm" % (args.base, t + 1))
+        path = os.path.join(args.out, "%s-%d.pcm" % (args.base, msu_track(t)))
         with open(path, "wb") as f:
             f.write(b"MSU1" + struct.pack("<I", 0))
             f.write(pcm)

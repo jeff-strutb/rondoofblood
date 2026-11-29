@@ -21,26 +21,29 @@ MbTail      = SND_MBOX + $01    ; S-CPU writes: the next entry it reads (0-15)
 MbStatus    = SND_MBOX + $02    ; S-CPU writes, each frame: see MBS_ below
 MbVoice     = SND_MBOX + $03    ; S-CPU writes: the last ADPCM voice command the sound driver passed on
 MbDataOwner = SND_MBOX + $04    ; the MSU-1 data port's user (MBD_ below): see SOUND.md, "MSU-1"
-MbCdTrack   = SND_MBOX + $05    ; S-CPU writes: the CD track (game numbering) playing, $FF none
+MbCdTrack   = SND_MBOX + $05    ; S-CPU writes: the MSU-1 track open, $FF none
 MbAudioFrames = SND_MBOX + $06  ; S-CPU writes: 16-bit, frames since the MSU-1 track started (for a scene's sync)
 MbVoiceMiss = SND_MBOX + $08    ; S-CPU writes: the last voice command it had no clip for
 MbRing      = SND_MBOX + $40    ; 64 entries of 2 bytes: kind, value (a frame's burst of commands fits)
 MB_ENTRIES  = 64
 
-; Kinds. Each names the original call it stands for.
-MB_SOUND    = $00   ; SoundCommand: value the command (SoundStopAll: $FF, the same stop)
-MB_TICK     = $01   ; SoundFrameTick: value bit 0 the game's zPaused bit 0
-MB_CDONCE   = $02   ; CdPlayOnce: value the game's track (CdTrackTable index)
-MB_CDREPEAT = $03   ; CdPlayRepeat, CdPlayAgain: value the track
-MB_CDSEEK   = $04   ; CdSearchTrack: value the track; the MSU-1 opens it so its play starts at once
-MB_CDFADE   = $05   ; cd_fade: value the fade ($00 off, $08 6.0 s, $0C 2.5 s; bit 1 the voice's, else the CD's)
-MB_CDSTOP   = $06   ; cd_pause: the CD's audio stops
-MB_VOICE    = $10   ; AdpcmLoad: value the image | the second set << 6 (zStage & $7F >= $0C) | zCharacter bit 0 << 7;
-                    ; posted at every call, "already there" too. The voices themselves come as MB_SOUND $62 up.
-MB_STREAM   = $11   ; AdpcmPlayFromDisc (a scene's voice line): value its record (0-6); MSU-1 track 100 + it
-MB_VOICESTOP = $12  ; ad_stop: a voice line playing stops
-MB_STREAMSEEK = $13 ; a scene's voice line opened ahead (no original call: the scene engine's port posts it
-                    ; at the scene's load, so the line starts on its frame; SOUND.md, "Cutscene voices")
+; Kinds: what the S-CPU is asked to do, in SNES terms (SOUND.md, section 10). The MSU-1 tracks are fixed at build
+; time (sndgame.py: the game's tracks and voice lines by msu.py's and adpcm.py's numbering).
+MB_SOUND    = $00   ; a sound command to the SPC700's driver: value the command
+MB_TICK     = $01   ; a tick of the driver: value bit 0 the game's pause bit
+MB_MSU_PLAY = $02   ; value an MSU-1 track: played once, at full volume
+MB_MSU_LOOP = $03   ; value an MSU-1 track: played repeating, at full volume
+MB_MSU_OPEN = $04   ; value an MSU-1 track: opened ahead, so its play starts at once
+MB_MSU_FADE = $05   ; value a fade's length in frames / 2: the music (a track, not a voice line) fades to silence
+MB_MSU_STOP = $06   ; the music stops (a voice line playing goes on)
+MB_LINE_FADE = $07  ; value frames / 2: the voice line fades to silence
+MB_MSU_FULL = $08   ; the music's fade off: full volume (a voice line playing is left as it is)
+MB_VOICE_SET = $10  ; value the in-game voices' context (bits 0-6: their clips in the voices file); bit 7 a new
+                    ; image, which stops the voice playing. The voices themselves come as MB_SOUND $62 up.
+MB_LINE_PLAY = $11  ; value an MSU-1 track: a voice line, played once
+MB_VOICE_STOP = $12 ; the in-game voice and a voice line playing stop
+MB_LINE_OPEN = $13  ; value an MSU-1 track: a voice line opened ahead (the scene engine's port posts it at the
+                    ; scene's load, so the line starts on its frame; SOUND.md, "Cutscene voices")
 
 ; MbStatus bits
 MBS_MSU     = $01   ; an MSU-1 is there

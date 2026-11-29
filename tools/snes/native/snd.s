@@ -1,13 +1,15 @@
-; snd.s -- the game's sound, CD audio and ADPCM calls, native, on the SA-1: they post to the sound mailbox
-; (tools/snes/sound/scpu/mailbox.inc), which the S-CPU drains once a frame (sndscpu.s: the SPC700 driver, the
-; MSU-1), and leave the RAM and registers the original's calls leave. docs/rondo/snes/SOUND.md is the design;
-; the model that returns SoundCommand's C and V is tools/snes/sound/sa1/soundcall.s, assembled here into its own
-; bank (SNDBANK, layout.py) with its tables (build/snes/sound/soundcall.bin).
+; snd.s -- the game's sound, CD audio and ADPCM calls, native, on the SA-1: they post requests in SNES terms to the
+; sound mailbox (tools/snes/sound/scpu/mailbox.inc), which the S-CPU drains once a frame (sndscpu.s: the SPC700
+; driver, the MSU-1). docs/rondo/snes/SOUND.md is the design (sections 3 and 10); the model that returns
+; SoundCommand's C and V (whether the driver took the command, as game code in other stages reads it) is
+; tools/snes/sound/sa1/soundcall.s, assembled here into its own bank (SNDBANK, layout.py) with its tables
+; (build/snes/sound/soundcall.bin) and the build's sound tables (sndgame.bin: the MSU-1 track of each of the game's
+; tracks and voice lines).
 ;
 ; Where things are: the mailbox at BW-RAM $40:0700 (192 bytes) and the model's state at $40:07C0 (64), which the
 ; translated game reaches with its data bank $40 and the S-CPU long; zStage in the game's zero page (I-RAM, D 0).
-; SndMpr (I-RAM $03A8): MPR4 at the call, given before each call to SoundCommand and SoundStopAll by the caller's
-; translated copy (native.py snd_mprs), which the original's wrapper returns in A.
+; No PC Engine call shape is kept: what the translated game read of the original calls' returns
+; (tools/snes/sound/callreaders.py) is read only by the routines hand-ported in sndgame.s.
 
 .p816
 .smart -
@@ -15,23 +17,22 @@
 SND_MBOX   = $0700              ; (bank $40: the game's data bank)
 SND_MODEL  = $07C0
 SND_ZSTAGE = $81                ; zStage (ram.inc), in the zero page
+SG_TRACKS = 0                   ; sndgame.bin (tools/snes/sound/sndgame.py): the game's tracks' MSU-1 tracks
+SG_LINES  = 20                  ; the voice lines' MSU-1 tracks
 
 .include "native.inc"
 .include "ram.inc"
 
-SndMpr  = $0003A8               ; MPR4 at the call (native.py snd_mprs)
-
 .export Native_SoundFrameTick, Native_SoundCommand, Native_SoundStopAll, Native_AdpcmLoad
-.export Native_CdSearchTrack, Native_CdPlayOnce, Native_CdPlayRepeat, Native_CdPlayAgain
-.export Bios_E018, Bios_E02D, NativeSndInit
+.export Native_CdSearchTrack, Native_CdPlayOnce, Native_CdPlayRepeat, Native_CdPlayAgain, Native_AdpcmPlayFromDisc
+.export NativeMusicFade, NativeMusicFull, NativeMusicStop, NativeSndInit, SndGame
 
 .segment "GAME"
 .a8
 .i8
 
-; SoundFrameTick (0043:366), from the frame interrupt (frame.s): busy returns with A zSoundBusy; else the tick
-; posted between setting and clearing zSoundBusy. Exit: A the bank put back into MPR4 ($6C, the frame overlay's
-; in the frame interrupt), N and Z from it; X, Y, C and V kept.
+; SoundFrameTick (0043:366), from the frame interrupt (frame.s): busy, nothing; else the tick posted between setting
+; and clearing zSoundBusy (game state: SoundCommand reads it). X, Y kept.
 .a8
 .i8
 Native_SoundFrameTick:
@@ -42,13 +43,11 @@ Native_SoundFrameTick:
     lda z:zPaused
     jsl SndFrameTickFar
     stz z:zSoundBusy
-    lda #$6C
 @busy:
     rts
 
-; SoundCommand (0043:393): A the command. Dropped while zSoundBusy bit 7 is set (A kept, N and V from it, Z from
-; A AND it, as BIT leaves them); else posted, the model's C and V, A the caller's MPR4 (SndMpr), N and Z from it;
-; X and Y kept. zSoundBusy set and cleared around it, as the original's.
+; SoundCommand (0043:393): A the command. Dropped while zSoundBusy bit 7 is set (N and V from it, Z from A AND it,
+; as its BIT leaves them); else posted, C and V the model's (the driver took it or not). A, X and Y kept.
 .a8
 .i8
 Native_SoundCommand:
@@ -59,29 +58,21 @@ Native_SoundCommand:
     sta z:zSoundBusy
     pla
     jsl SndCommandFar           ; C and V the original's driver's
-    stz z:zSoundBusy
-    lda f:SndMpr                ; (C and V kept)
+    stz z:zSoundBusy            ; (A and the flags kept)
 @out:
     rts
 
-; SoundStopAll (0043:33F): posted. Exit: A the caller's MPR4, X and Y kept, N and Z from X (its last PLX); C and V
-; as on entry (the model's stop gives none: SOUND.md).
+; SoundStopAll (0043:33F): posted. A, X and Y kept.
 .a8
 .i8
 Native_SoundStopAll:
     jsl SndStopAllFar
-    lda f:SndMpr
-    phx
-    plx
     rts
 
-; AdpcmLoad (0048:643): A the sound. Posted at every call ("already there" too: the S-CPU's voice side keeps the
-; image, MB_VOICE: the sound | the second set << 6 (zStage AND $7F from $0C) | zCharacter bit 0 << 7). Already
-; loaded (zMusicWanted): A kept, N 0, Z 1, C 1. Else zMusicWanted, zTemp00-01 at its record (AdpcmRecords + 4 x
-; the sound), BiosAdpcmBusy 0; exit A 0, N 0, Z 1, C 1. Not written: the card's argument bytes (zBiosDl, zBiosCh,
-; zBiosCl, zBiosAl, zBiosDh, zBiosBh, zBiosBl) and X, Y and V as its transfer leaves them, as LoadSceneScript leaves
-; the card's (PLAN 5.1.2); the CD's pause before the load is not made (the voices play over the MSU-1's music:
-; SOUND.md, ruling 1).
+; AdpcmLoad (0048:643): A the ADPCM image. The game's zMusicWanted; the in-game voices' context posted at every call
+; ("already there" too: the set goes with zStage, and whether the image is new decides whether the voice playing
+; stops: soundcall.s SndAdpcmLoad) from the image, the second set (zStage AND $7F from $0C) and zCharacter bit 0.
+; A, X and Y kept.
 .a8
 .i8
 Native_AdpcmLoad:
@@ -102,93 +93,102 @@ Native_AdpcmLoad:
     ora #$80
 :   jsl SndAdpcmLoadFar
     pla
-    cmp z:zMusicWanted
-    beq @out
     sta z:zMusicWanted
-    asl a
-    asl a
-    clc
-    adc #<AdpcmRecords
-    sta z:zTemp00
-    lda #$00
-    adc #>AdpcmRecords
-    sta z:zTemp01
-    stz a:BiosAdpcmBusy
-    lda #$00
-    sec
-@out:
     rts
 
-; CD audio (disc_load.s), the track and play mode the game keeps (zCdTrack, zCdPlayMode) and the request posted.
-; CdSearchTrack (0048:79E): $FF does nothing (A kept, N 0, Z 1, C 1). Else posted (MB_CDSEEK); A 0, X and Y kept,
-; N and Z from X.
+; CD audio (disc_load.s): the game's track (0-19) is MSU-1 track SndGame[track] (the build's table); zCdTrack keeps
+; the MSU-1 track asked for, for CdPlayAgain. CdSearchTrack (0048:79E): $FF nothing; else the track opened ahead.
+; CdPlayOnce, CdPlayRepeat: A the game's track, played once or repeating. CdPlayAgain: zCdTrack again, repeating.
+; X and Y kept.
 .a8
 .i8
 Native_CdSearchTrack:
     cmp #$FF
     beq @out
+    phy
+    jsr MsuTrack
     sta z:zCdTrack
-    ldy #MB_CDSEEK
+    ldy #MB_MSU_OPEN
     jsl SndPostFar
-    lda #$00
-    cpx #$00
+    ply
 @out:
     rts
-
-; CdPlayOnce (mode $42, MB_CDONCE), CdPlayRepeat ($41, MB_CDREPEAT), CdPlayAgain (zCdTrack, repeating). Exit: A 0
-; (the fade's), X and Y kept.
 .a8
 .i8
 Native_CdPlayOnce:
-    pha
-    lda #$42
-    bra NativeCdPlay
-.a8
-.i8
-Native_CdPlayAgain:
-    lda z:zCdTrack
+    phy
+    jsr MsuTrack
+    sta z:zCdTrack
+    ldy #MB_MSU_PLAY
+    jsl SndPostFar
+    ply
+    rts
 .a8
 .i8
 Native_CdPlayRepeat:
-    pha
-    lda #$41
+    phy
+    jsr MsuTrack
+    bra CdLoop
 .a8
 .i8
-NativeCdPlay:
-    sta z:zCdPlayMode
-    pla
-    sta z:zCdTrack
+Native_CdPlayAgain:
     phy
-    ldy #MB_CDREPEAT
-    pha
-    lda z:zCdPlayMode
-    cmp #$42
-    bne :+
-    ldy #MB_CDONCE
-:   pla
+    lda z:zCdTrack
+CdLoop:
+    sta z:zCdTrack
+    ldy #MB_MSU_LOOP
     jsl SndPostFar
     ply
-    lda #$00
     rts
 
-; cd_pause (E018): MB_CDSTOP. cd_fade (E02D): A the fade, MB_CDFADE. Exit A 0 (the card's: done at once).
+; MsuTrack: A the game's track: A its MSU-1 track. X kept.
+MsuTrack:
+    phx
+    tax
+    lda f:SndGame+SG_TRACKS,x
+    plx
+    rts
+
+; AdpcmPlayFromDisc (0048:6EB): A the voice line's record (0-6): its MSU-1 track (SndGame), played once. X, Y kept.
 .a8
 .i8
-Bios_E018:
+Native_AdpcmPlayFromDisc:
+    phx
     phy
-    ldy #MB_CDSTOP
+    tax
+    lda f:SndGame+SG_LINES,x
+    ldy #MB_LINE_PLAY
     jsl SndPostFar
     ply
-    lda #$00
+    plx
+    rts
+
+; NativeMusicFade: A a fade's length in frames / 2: the music fades to silence (the card's cd_fade with bit 3 and
+; not bit 1: the CD's). NativeMusicFull: the fade off, the music at full volume (cd_fade 0). NativeMusicStop: the
+; music stops (the card's cd_pause). A, X and Y kept.
+.a8
+.i8
+NativeMusicFade:
+    phy
+    ldy #MB_MSU_FADE
+    jsl SndPostFar
+    ply
     rts
 .a8
 .i8
-Bios_E02D:
+NativeMusicFull:
     phy
-    ldy #MB_CDFADE
+    ldy #MB_MSU_FULL
     jsl SndPostFar
     ply
-    lda #$00
+    rts
+.a8
+.i8
+NativeMusicStop:
+    phy
+    ldy #MB_MSU_STOP
+    jsl SndPostFar
+    ply
     rts
 
 ; At the SA-1's boot (sa1.s): the model's state, empty (SoundDrvInit).
@@ -198,6 +198,8 @@ NativeSndInit:
 
 .segment "SNDBANK"
 ; (SndTables, soundcall.bin, is sndtab.s's: soundcall.s imports it)
+SndGame:
+    .incbin "sndgame.bin"
 
 ; the far entries (the game calls from its own bank); the data bank stays the game's $40
 .a8

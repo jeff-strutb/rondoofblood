@@ -18,6 +18,7 @@ python3 "$HERE/sounddata.py"
 cc -std=c11 -O2 -Wall "$HERE/brrenc.c" -o "$OUT/brrenc"
 python3 "$HERE/voices.py"
 python3 "$HERE/voices.py" --only 0A:0:0 --out "$OUT/voices-test.bin"
+python3 "$HERE/sndgame.py"                                   # the native calls' tables (MSU-1 tracks, ported routines')
 python3 -c "import sys; p=sys.argv[1]; b=open(p,'rb').read(); assert len(b) <= 0x20000; open(p,'wb').write(b + bytes(0x20000 - len(b)))" "$OUT/voices-test.bin"   # the test cart's four banks
 cc -std=c11 -O1 -w -I "$TOP/src/rondo/include" -I "$TOP/syscard/include" "$HERE/ref/psgref.c" \
     "$TOP/src/rondo/audio/sound_driver.c" "$TOP/src/rondo/audio/sound_calls.c" -o "$OUT/psgref"

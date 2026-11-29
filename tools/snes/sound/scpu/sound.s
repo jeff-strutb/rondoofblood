@@ -33,9 +33,10 @@ MSU_ID = $2002
 MSU_TRACK = $2004
 MSU_VOLUME = $2006
 MSU_CONTROL = $2007
-STREAM_TRACK = 100              ; a voice line's MSU-1 track: 100 + its record
 CD_VOLUME = 128                 ; the CD's level: SOUND.md, "Levels"
-SPC_WAIT = 4000                 ; tries before the SPC700 is given up on for one item (about 20 ms)
+SPC_WAIT = 20000                ; tries before the SPC700 is given up on for one item (about 100 ms): an item that
+                                ; follows a tick waits for the tick to end, and a piece of music's first tick takes up
+                                ; to 25.3 ms (SOUND.md 7: every piece measured); 20 ms gave the driver up there
 
 .segment "SNDBSS"
 SpcCount:   .res 1              ; the count of items sent to the driver
@@ -57,7 +58,6 @@ VoxBank:    .res 1              ; the voices' file: its bank, the address it sta
 VoxStart:   .res 2
 VoxOk:      .res 1
 VoxCtx:     .res 1              ; the context of the image loaded ($FF none)
-VoxImage:   .res 1              ; the $10 value less its set bit, $FF none
 VoxSet:     .res 1              ; its set bit
 VoicePri:   .res 1              ; SoundVoicePriority
 VoiceFlags: .res 1              ; SoundVoiceFlags: bit 7 the second set, bit 0 waiting
@@ -430,10 +430,10 @@ SoundService:
     pla
     jsr VoiceTick
     bra @taken
-:   cmp #MB_VOICE
+:   cmp #MB_VOICE_SET
     bne :+
     xba
-    jsr VoiceImage
+    jsr VoiceSet
     bra @taken
 :   xba
     jsr CdRequest               ; A the value, B the kind
@@ -736,7 +736,6 @@ VoiceInit:
     sty VoxStart
     lda #$FF
     sta VoxCtx
-    sta VoxImage
     stz VoicePri
     stz VoiceFlags
     stz VoiceEndDue
@@ -753,8 +752,9 @@ VoiceInit:
     plp
     rts
 
-; VoiceImage: A the MB_VOICE value: AdpcmLoad's image | the second set << 6 | the character << 7.
-VoiceImage:
+; VoiceSet: A the MB_VOICE_SET value: the voices' context (bits 0-5), the second set (bit 6), a new image (bit 7:
+; the voice playing stops, as the original's load stops the unit).
+VoiceSet:
     pha
     lda VoxOk
     bne :+
@@ -765,23 +765,16 @@ VoiceImage:
     and #$40
     sta VoxSet
     pla
+    bit #$80
+    beq :+
     pha
-    and #$BF
-    cmp VoxImage
-    beq :+                      ; "already there": AdpcmLoad stops nothing
-    sta VoxImage
-    jsr VoiceStop               ; AdpcmLoad stops the unit before it loads
-:   pla
-    rep #$20                    ; its context: the file's byte 16 + the value
-    and #$00FF
-    clc
-    adc #16
-    sta VPos
-    sep #$20
-    stz VPos+2
-    jsr VoxAt
-    jsr NextVox
-    sta VoxCtx
+    jsr VoiceStop
+    pla
+:   and #$3F
+    cmp #$3F
+    bne :+
+    lda #$FF                    ; no context: the voices play nothing (MbVoiceMiss)
+:   sta VoxCtx
     rts
 
 ; VoiceStop: ad_stop: the voice off, its stream dropped.
@@ -1166,73 +1159,91 @@ CdRequest:
     rts
 :   pla
     xba
-    cmp #MB_CDSEEK
+    cmp #MB_MSU_OPEN
     bne :+
     xba
-    jmp CdOpen
-:   cmp #MB_CDONCE
+    jmp MsuOpen
+:   cmp #MB_MSU_PLAY
     bne :+
     xba
-    jsr CdOpen
+    jsr MsuOpen
     lda #$01
-    jmp CdPlay
-:   cmp #MB_CDREPEAT
+    jmp MsuPlay
+:   cmp #MB_MSU_LOOP
     bne :+
     xba
-    jsr CdOpen
+    jsr MsuOpen
     lda #$03
-    jmp CdPlay
-:   cmp #MB_CDFADE
+    jmp MsuPlay
+:   cmp #MB_MSU_FADE
     bne :+
     xba
-    jmp CdFade
-:   cmp #MB_CDSTOP
+    ldy #1
+    jmp MsuFade
+:   cmp #MB_LINE_FADE
+    bne :+
+    xba
+    ldy #2
+    jmp MsuFade
+:   cmp #MB_MSU_FULL
+    bne :+
+    lda CdPlaying
+    cmp #1
+    bne @played
+    stz FadeBy
+    stz FadeBy+1
+    lda #CD_VOLUME
+    sta MSU_VOLUME
+    rts
+:   cmp #MB_MSU_STOP
+    bne :+
+    lda CdPlaying
+    cmp #1
     beq @stop
-    cmp #MB_STREAMSEEK
+    rts
+:   cmp #MB_LINE_OPEN
     bne :+
     xba
-    jmp StreamOpen
-:   cmp #MB_STREAM
-    bne @notstream
+    jmp LineOpen
+:   cmp #MB_LINE_PLAY
+    bne @notline
     xba
-    jsr StreamOpen
+    jsr LineOpen
     lda #$01
-    jsr CdPlay
+    jsr MsuPlay
     lda CdPlaying
     beq @played
     lda #2
     sta CdPlaying               ; 2: a voice line plays
 @played:
     rts
-@notstream:
-    cmp #MB_VOICESTOP
+@notline:
+    cmp #MB_VOICE_STOP
     bne :+
+    jsr VoiceStop
     lda CdPlaying
     cmp #2
     bne :+
 @stop:
     stz MSU_CONTROL
     stz CdPlaying
-:   rts                         ; MB_VOICE: pending (SOUND.md)
+:   rts
 
-; StreamOpen: A a voice line's record (AdpcmStreamRecords). Its MSU-1 track, 100 on, opened.
-StreamOpen:
-    clc
-    adc #STREAM_TRACK
+; LineOpen: A a voice line's MSU-1 track, opened (a music track is opened again after it).
+LineOpen:
     sta MSU_TRACK
     stz MSU_TRACK+1
     lda #$FF
-    sta CdTrack                 ; a CD track is opened again after it
+    sta CdTrack
     sta f:MbCdTrack
     jmp WaitOpen
 
-; CdOpen: A the game's track. Its MSU-1 track (the game's number plus one) opened, unless it is already.
-CdOpen:
+; MsuOpen: A an MSU-1 track, opened unless it is already.
+MsuOpen:
     cmp CdTrack
     beq @open
     sta CdTrack
     sta f:MbCdTrack
-    inc a
     sta MSU_TRACK
     stz MSU_TRACK+1             ; the write of the high byte opens it
     jmp WaitOpen
@@ -1248,9 +1259,8 @@ WaitOpen:
     bne :-
 :   rts
 
-; CdPlay: A the MSU-1 control: $01 once, $03 repeating. Full volume, no fade (the BIOS's play is
-; followed by cd_fade(0) in the game's own play routine).
-CdPlay:
+; MsuPlay: A the MSU-1 control: $01 once, $03 repeating. Full volume, no fade.
+MsuPlay:
     pha
     lda MSU_STATUS
     and #$08                    ; no such track
@@ -1272,34 +1282,37 @@ CdPlay:
     stz CdPlaying
     rts
 
-; CdFade: A the cd_fade value. Bit 3 on: down to silence, linearly, over 6.0 s or (bit 2) 2.5 s, as the
-; CD unit's fader does; off: back to full volume. Bit 1 (the voice's fade) is the voice side's.
-CdFade:
-    sta FadeArg                 ; bit 1: the voice line's fade, else the CD's: the MSU-1's audio, if it
-    and #$02                    ; is the one playing
-    beq :+
-    lda #2
-:   bne :+
-    lda #1
-:   cmp CdPlaying
+; MsuFade: A the fade's length in frames / 2 (1-255), Y what it fades (1 the music, 2 a voice line): if that is
+; what plays, the volume falls linearly to silence over the frames (FadeBy = CD_VOLUME x 256 / frames, by the
+; S-CPU's divider: CD_VOLUME x 128 / A).
+MsuFade:
+    sta FadeArg
+    tya
+    cmp CdPlaying
     bne @done
     lda FadeArg
-    bit #$08
-    bne @start
-    stz FadeBy
-    stz FadeBy+1
-    lda #CD_VOLUME
-    sta MSU_VOLUME
+    beq @done
+    rep #$20
+    lda #CD_VOLUME * 128
+    sta $4204                   ; WRDIVL/H
+    sep #$20
+    lda FadeArg
+    sta $4206                   ; WRDIVB: the quotient 16 cycles on
+    nop
+    nop
+    nop
+    nop
+    nop
+    nop
+    nop
+    nop
+    rep #$20
+    lda $4214                   ; RDDIVL/H
+    sta FadeBy
+    lda #CD_VOLUME * 256
+    sta FadeVol
+    sep #$20
 @done:
-    rts
-@start:
-    ldx #CD_VOLUME * 256 / 360  ; 6.0 s at 60 frames
-    bit #$04
-    beq :+
-    ldx #CD_VOLUME * 256 / 150  ; 2.5 s
-:   stx FadeBy
-    ldx #CD_VOLUME * 256
-    stx FadeVol
     rts
 
 ; FadeFrame: a frame of the fade.

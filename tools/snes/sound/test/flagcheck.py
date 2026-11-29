@@ -54,13 +54,21 @@ def main():
         "-D", "SND_ZSTAGE=$0390", "-o", os.path.join(OUT, "soundcall.o"), os.path.join(SOUND, "sa1", "soundcall.s"))
     run("ca65", "--cpu", "65816", "-I", os.path.join(SOUND, "scpu"), "-I", OUT, "--bin-include-dir", OUT,
         "-D", "SND_MBOX=$0300", "-o", os.path.join(OUT, "flagtest.o"), os.path.join(HERE, "flagtest.s"))
-    run("ld65", "-C", os.path.join(HERE, "test.cfg"), "-o", os.path.join(OUT, "flagtest.sfc"),
-        os.path.join(OUT, "flagtest.o"), os.path.join(OUT, "sound.o"), os.path.join(OUT, "soundcall.o"))
+    run("ld65", "-C", os.path.join(HERE, "test.cfg"), "-m", os.path.join(OUT, "flagtest.map"), "-o",
+        os.path.join(OUT, "flagtest.sfc"), os.path.join(OUT, "flagtest.o"), os.path.join(OUT, "sound.o"),
+        os.path.join(OUT, "soundcall.o"))
+    # the test's own frames lag the console's when a frame's sound work (the voice's stream, the driver's long
+    # ticks) takes more than a frame, so it is run until it has made every command: LogAt (TESTBSS + 6) is checked
+    testbss = [int(l.split()[1], 16) for l in open(os.path.join(OUT, "flagtest.map")) if l.startswith("TESTBSS  ")][0]
     rundir = os.path.join(OUT, "flagrun")
     os.makedirs(rundir, exist_ok=True)
     run(os.path.join(OUT, "soundbox"), "--core", core, "--rom", os.path.join(OUT, "flagtest.sfc"),
-        "--frames", str(frame + 200), "--out", rundir)
+        "--frames", str(2 * frame + 400), "--out", rundir)
     wram = open(os.path.join(rundir, "wram.bin"), "rb").read()
+    made = (wram[testbss + 6] | wram[testbss + 7] << 8) // 8
+    if made != ncmd:
+        print("the test made %d of its %d commands in the frames run" % (made, ncmd))
+        return 1
     log = [wram[0x10000 + 8 * k] for k in range(ncmd)]          # C, V; then the model after it
     want = [l.split() for l in flagmodel.psgref("\n".join(script) + "\n", os.path.join(OUT, "voices.bin"), ctx)
             if l.startswith("X ")]

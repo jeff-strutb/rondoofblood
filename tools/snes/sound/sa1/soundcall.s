@@ -2,11 +2,12 @@
 ; original returns, C and V included, from the same logic and state (docs/rondo/snes/SOUND.md, "C and V
 ; after SoundCommand"; tools/snes/sound/flagmodel.py is the same model, checked against the decomp).
 ;
-;   SndCommand    SoundCommand: A the command. Exit: C and V as the original's driver leaves them; X, Y and
-;                 A kept (the original's A and N, Z are the MPR4 bank its wrapper restores: the runtime's).
+;   SndCommand    SoundCommand: A the command. Exit: C and V as the original's driver leaves them (whether it
+;                 took the command, as the game reads it); X, Y and A kept.
 ;   SndFrameTick  SoundFrameTick: A zPaused. Posts the tick; the model's tick.
 ;   SndStopAll    SoundStopAll. Posts $FF; the model's stop.
-;   SndAdpcmLoad  AdpcmLoad: A the mailbox's $10 value (image | second set << 6 | character << 7).
+;   SndAdpcmLoad  AdpcmLoad: A the image | the second set << 6 | the character << 7 (the game's state). Posts
+;                 MB_VOICE_SET: the context (from the model's table), the set, and whether the image is new.
 ;   SndModelInit  at boot (SoundDrvInit).
 ; Any M and X on entry, kept. DB must reach SND_MBOX, SND_MODEL and SND_ZSTAGE (bank $00 or $40 for
 ; BW-RAM, as the runtime has them); the tables are read long.
@@ -192,18 +193,16 @@ SndAdpcmLoad:
     phy
     pha
     sta MArg
-    lda #MB_VOICE
-    xba
-    lda MArg
-    jsr Post
-    lda MArg
+    stz MCh                     ; bit 7: a new image (AdpcmLoad stops the unit before it loads)
     and #$BF
     cmp MImage
     beq :+
     sta MImage
-    rep #$20                    ; AdpcmLoad stops the unit before it loads
+    rep #$20
     stz MVLeft
     sep #$20
+    lda #$80
+    sta MCh
 :   rep #$20
     lda MArg
     and #$00FF
@@ -211,6 +210,17 @@ SndAdpcmLoad:
     sep #$20
     lda f:SndTables+T_CTXOF,x
     sta MCtx
+    and #$3F                    ; the context ($3F none: the contexts are fewer than 63, voices.py)
+    ora MCh
+    sta MCh
+    lda MArg
+    and #$40                    ; the second set
+    ora MCh
+    pha
+    lda #MB_VOICE_SET
+    xba
+    pla
+    jsr Post
     pla
     ply
     plx

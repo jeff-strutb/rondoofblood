@@ -166,19 +166,25 @@ requests to a mailbox; the S-CPU drains it once a frame.
 it on, the S-CPU reads from `MbTail` (+1); each writes only its own index; full, the SA-1 waits. One ring
 for everything keeps the game's order (a command, a tick, a CD play).
 
-| Kind | The game's call | Value |
-|---|---|---|
-| $00 `MB_SOUND` | `SoundCommand` (and `SoundStopAll` as $FF) | the command |
-| $01 `MB_TICK` | `SoundFrameTick` | bit 0 of zPaused |
-| $02 `MB_CDONCE` | `CdPlayOnce` | the game's track |
-| $03 `MB_CDREPEAT` | `CdPlayRepeat`, `CdPlayAgain` (zCdTrack) | the game's track |
-| $04 `MB_CDSEEK` | `CdSearchTrack` | the game's track |
-| $05 `MB_CDFADE` | `cd_fade` | its argument |
-| $06 `MB_CDSTOP` | `cd_pause` | - |
-| $10 `MB_VOICE` | `AdpcmLoad` (every call, "already there" too) | the image, + $40 on stages $0C up (zStage & $7F), + $80 for zCharacter bit 0 |
-| $11 `MB_STREAM` | `AdpcmPlayFromDisc` | the record (0-6) |
-| $12 `MB_VOICESTOP` | `ad_stop` | - |
-| $13 `MB_STREAMSEEK` | (none: the scene engine's port, at the scene's load) | the record |
+| Kind | What the S-CPU is asked | Value | Posted by (SA-1, `native/snd.s`) |
+|---|---|---|---|
+| $00 `MB_SOUND` | a command to the SPC700's driver | the command | SoundCommand, SoundStopAll ($FF) |
+| $01 `MB_TICK` | a tick of the driver | bit 0 of zPaused | SoundFrameTick |
+| $02 `MB_MSU_PLAY` | an MSU-1 track played once, full volume | the MSU-1 track | CdPlayOnce |
+| $03 `MB_MSU_LOOP` | an MSU-1 track played repeating | the MSU-1 track | CdPlayRepeat, CdPlayAgain |
+| $04 `MB_MSU_OPEN` | a track opened ahead (its play starts at once) | the MSU-1 track | CdSearchTrack |
+| $05 `MB_MSU_FADE` | the music faded to silence | the fade's frames / 2 | the ported cd_fade callers (sndgame.s) |
+| $06 `MB_MSU_STOP` | the music stopped | - | the ported cd_pause callers |
+| $07 `MB_LINE_FADE` | the voice line faded | the frames / 2 | (no caller in stage 0) |
+| $08 `MB_MSU_FULL` | the music's fade off, full volume | - | StageFadeTimer (the card's cd_fade 0) |
+| $10 `MB_VOICE_SET` | the in-game voices' context | bits 0-5 the context ($3F none), 6 the second set, 7 a new image (the voice playing stops) | AdpcmLoad, through `soundcall.s` |
+| $11 `MB_LINE_PLAY` | a voice line played once | the MSU-1 track | AdpcmPlayFromDisc |
+| $12 `MB_VOICE_STOP` | the in-game voice and a voice line stopped | - | (no caller in stage 0) |
+| $13 `MB_LINE_OPEN` | a voice line opened ahead | the MSU-1 track | the scene engine's port, at a scene's load |
+
+The MSU-1 tracks are the build's (`sndgame.py`, from `msu.py`'s and `adpcm.py`'s numbering: the game's track t is
+MSU-1 track t + 1 because the converter names its file so, and voice line N is 100 + N); the SA-1 reads them from
+the table and the S-CPU plays what it is given (section 10).
 
 The in-game voices themselves are `MB_SOUND` commands $62 up: the driver applies its own checks (the
 music-$60 hold, `SoundCommandIn`) and passes the command back, and the S-CPU plays it.
@@ -200,11 +206,11 @@ side's state (`SoundVoiceFlags`, `SoundVoicePriority`, `SoundVoiceIndex`) lives 
 
 ### The S-CPU side (`tools/snes/sound/scpu/sound.s`)
 
-`SpcUpload` (the IPL; the image is 41,077 bytes, about 1.9 s on bsnes), `SoundInit`, `VoiceInit` (the
-voices' file in ROM), and `SoundService` once a frame: sound commands and ticks to the driver, CD requests
-to the MSU-1 (track = game track + 1, volume 128, repeat for mode $41; seek opens the track so its play
-starts at once), the fade stepped each frame (linear to 0 over 360 or 150 frames, as the CD unit's fader),
-voice lines on tracks 100 + record, and the in-game voice:
+`SpcUpload` (the IPL, or with FAST_LOAD the loader), `SoundInit`, `VoiceInit` (the voices' file in ROM or the
+MSU-1's data file), and `SoundService` once a frame: sound commands and ticks to the driver, the MSU-1 requests as
+they come (the track given, volume 128; open selects it so its play starts at once), a fade stepped each frame
+(linear to 0 over the frames asked, by the S-CPU's divider: 128 x 128 / (frames / 2) a frame in 8.8, the CD unit's
+fader's step), and the in-game voice:
 - `VoiceStart` is `SoundStartVoice` against the native voice: no priority when nothing plays or waits; the
   second set from $72 on stages $0C up; a voice of lower priority dropped unless the flags are not 0; the
   playing one stopped (`ad_stop`) and the new one played. "Playing" (`ad_stat`) is the clip's frames still
@@ -289,7 +295,7 @@ the audio), all into `build/snes/sound/`; nothing of the game is in the reposito
   waveform's 31 steps, the BRR's 4 bits against the waveform's 5), the noise sample (28,672 samples of the
   generator, recorded, exact as BRR: nibble 7 at shift 10), `NOISEP` and `GAINTAB`. It reports the pitch
   conversion's error over every note and fine part (section 9). `SND_OUT` builds it elsewhere.
-- `msu.py`: the twenty game tracks to `rondo-N.pcm` (N = track + 1): "MSU1", loop point 0, then the
+- `msu.py`: the twenty game tracks to `rondo-N.pcm` (N = `msu_track(t)`, t + 1): "MSU1", loop point 0, then the
   disc's audio sectors for the track's span, byte for byte (Red Book is the MSU-1's format).
 - `adpcm.py streams`: the seven voice lines to `rondo-(100+N).pcm`: the MSM5205's decoding (high nibble
   first, 12 bits from $800, the DAC's 10 bits), resampled to 44.1 kHz by a windowed sinc (a 1 kHz test
@@ -339,14 +345,14 @@ one when there is none.
 
 ### Cutscene voices
 
-A scene's voice line: when the scene loads, the scene engine's port posts `MB_STREAMSEEK` with the line's
-record (known from the scene's script at build time), and the S-CPU opens track 100 + record (the MSU-1's
-audio busy flag, then idle). At the script step with PlayAdpcm, the port posts `MB_STREAM`; the S-CPU
-starts the track on that frame's service. The line then runs at its own rate while the scene runs by
+A scene's voice line: when the scene loads, the scene engine's port posts `MB_LINE_OPEN` with the line's MSU-1
+track (known from the scene's script at build time), and the S-CPU opens it (the MSU-1's audio busy flag, then
+idle). At the script step with PlayAdpcm, AdpcmPlayFromDisc posts `MB_LINE_PLAY`; the S-CPU starts the track on
+that frame's service. The line then runs at its own rate while the scene runs by
 frames, as on the PC Engine (where no scene waits on the ADPCM after starting it). `MbAudioFrames` counts
 frames from the start for anything that wants to check the two against each other. It ends by itself (played
-once), or on `MB_VOICESTOP` (ad_stop), or when a CD track is played (one MSU-1 audio stream, as the drive
-plays one thing). `cd_fade` with bit 1 fades it.
+once), or on `MB_VOICE_STOP` (ad_stop), or when a CD track is played (one MSU-1 audio stream, as the drive
+plays one thing). `MB_LINE_FADE` fades it.
 
 ### The data port and the audio together
 
@@ -440,6 +446,31 @@ Results (the hand-ported driver, 2026-11-29; `check.py` RUNDIR, with `--log` for
   30 schedules, 3,070 commands, 0 differ.
 - Not shown yet: `SoundStopAll`, every effect and piece of music (the schedule has eight, stage 0 four), a
   voice cut off by a higher one, and anything on hardware.
+
+**Every effect and piece of music (2026-11-29: expectations before the run).** `test/cover.py` schedules, on the
+test cart: each effect $01-$54 alone until its sequence ends (the loops $2B and $42 for 300 frames, then a stop);
+the voices $65 (priority 0) cut off by $64 (16), and $72 (0) dropped while $73 (15) plays; each piece of music
+$55-$61 for 30 s, ended by the stop-all, with the second balance table and back in $55, a pause in $56, the fade
+in $57: 122 entries, 31,283 frames. Expected: 31,283 ticks, the driver's state and the S-DSP 0 differ, as for the
+schedules before (the routines are the same; this reaches every sequence command the game's data uses); the
+voice cut off keyed on with $64's pitch 20 frames after $65's, the dropped one not keyed on. The SPC700's longest
+tick is not known beforehand: random schedules of many effects and music at once have measured 24.8 ms, and
+past the S-CPU's wait for an answer (`SPC_WAIT`, about 20 ms) the S-CPU gives the driver up for good; one
+piece of music at a time is expected below that, and the run measures it.
+
+**Measured.** 31,283 ticks: the driver's state 22,054,515 values, 0 differ; the S-DSP 981,332 values, 0 differ;
+pitch against the original's period before its rounding worst 2.6 cents (periods of 28 and up) and 7.6 above 4 kHz,
+as the conversion's own figures. The voices: $65 keyed on at tick 7153, then at 7173 voice 6 keyed off and on again
+for $64, which sounds to 7328 (its 155 frames; $65's 80 would have ended at 7233) and then silence; $73 keyed on at
+7353, and $72 at 7383 keys nothing (dropped). Not what was expected: **the first tick of eight of the thirteen
+pieces of music takes 19.6-25.2 ms** (all six channels start; $5A 25.2, $5E 23.7, $5D 23.2, $56 23.1, $60 20.9, $57
+20.4), longer than the S-CPU waited for an answer: an item that follows such a tick in the same service (a command
+the same game frame, the voice's stream) would have had the S-CPU give the driver up, and with it all sound, for
+good. That is what silenced the C and V test's random schedule in the build before (24.8 ms at 16.37 s). So
+`SPC_WAIT` is now 20,000 tries (about 100 ms, four times the longest tick measured); a driver that answers costs
+nothing more. Checked: the same random schedule with the longer wait keeps its driver to the end (ticks to 29.7 s,
+not 16.4). The ticks over a frame also mean the driver falls a tick behind the game at a music's start; the
+ticks are queued and none is lost, and the C and V model counts the game's ticks, not the driver's.
 
 ## 8. Rulings
 
@@ -591,6 +622,77 @@ through the relocation; (2) every S-DSP value (SRCN, pitch, GAIN, VOL) each tick
 applied to the original's own state (`psgref` with `PSGREF_NOTES`: the note and fine part behind each period);
 (3) the recording from power-on (dsp.wav, mix.wav).
 
+## 10. CD audio and voices in SNES terms, with their callers hand-ported (2026-11-29: plan and expectations)
+
+Asked by the coordinating session: the game asks the MSU-1 and the SPC700 directly in SNES terms (MSU-1 track
+numbers and the voices' data offsets fixed at build time; no BIOS-shaped calls, no track + 1, no MPR4 in A). Jeff,
+typed, when told that the translated game code reads what those calls return: "Port callers too". How this meets
+the rule: the calls become SNES requests, and every routine of the game that depends on what the PC Engine calls
+returned is hand-ported, so nothing PC Engine-shaped is kept for it.
+
+**What the game reads of what the calls return** (measured before building: `callreaders.py --up 12`, over the
+stage 0 cart's program as native.py translates it, every path from each call into callees and out through twelve
+levels of returns):
+
+| Call (stage 0 cart) | Call sites | Read afterwards |
+|---|---|---|
+| SoundCommand | 78 in 61 routines | A (the MPR4 bank) once: RichterInvincibleTick's `cmp #$10` after sound $31 (the bank is never $10, so the second sound never follows the first); N, Z, C, V: no reader on any path in this memory |
+| SoundStopAll, StopSound, FadeAndStopSound, SoundIfOnFirstScreen | 5, 2, 1, 2 | nothing |
+| cd_pause (the card's $E018) | 2: EnterStageState, StagePauseCdThenStock | A: both loop until the card answers 0 (`tax / bne`) |
+| cd_fade ($E02D) | 8 sites in 6 routines (tail jumps counted, found as the build first failed to link): FlyInAndAnnounce025B (stage 0's boss intro), ModeAttractPlay, FadeAndStopSound, StageDoorTouched, StepScrollThenMoveOrFadeOut with $0C (the CD, 2.5 s); StageFadeTimer with $0C and 0 (the fade off) | nothing (the X and Y read after are the callers' own, kept) |
+| CdPlayAgain, CdSearchTrack | 3, 3 | nothing |
+| AdpcmLoad | 8 in 6 routines | nothing: not A or the flags, not the record pointer it leaves in zTemp00-01, not BiosAdpcmBusy (read by nothing outside the disc routines); zCdTrack and zCdPlayMode are read by nothing outside them either |
+
+Paths still not followed to the end: returns past twelve levels (the mode loop), native routines and the card's
+other calls on the way, and five reaching an RTI; the run's RAM check below covers them.
+
+**The design.**
+- The mailbox's CD and voice entries become SNES requests: play MSU-1 track T once, or repeating; open track T
+  ahead; fade the MSU-1's music, or its voice line, to silence over F frames; stop the music; play the voice line
+  on track T; select the in-game voices' context C (its clips in the voices file at an offset fixed at build
+  time); stop the voices. The S-CPU does what they say: no track + 1, no cd_fade bit decoding, no image numbers.
+- Build-time tables (from the disc, in the sound bank): the MSU-1 track of each of the game's twenty tracks
+  (`msu.py`'s numbering), of each voice line (100 + record), and the voices' context of each ADPCM image, set and
+  character (`voices.py`).
+- The SA-1's native calls: CdPlayOnce, CdPlayRepeat, CdPlayAgain, CdSearchTrack post the MSU-1 track from the
+  table (zCdTrack keeps it, for CdPlayAgain); AdpcmLoad keeps the game's zMusicWanted and posts the context;
+  AdpcmPlayFromDisc (a stub until now) posts the line's track. SoundCommand and SoundStopAll return no MPR4: A is
+  left as it was (the command); native.py no longer gives the copy's MPR4 at the sound calls (`snd_mprs`). C and V
+  stay what the original's driver would give (`soundcall.s`'s model of the driver's state): the game's own result
+  of the command, read by code in other stages (section 3).
+- Hand-ported (new `native/sndgame.s`), behaviour-exact to the decompilation, calling the translated code by its
+  exported entries: RichterInvincibleTick (its A read becomes the branch the bank gives), EnterStageState and
+  StagePauseCdThenStock (the stop asked once: the MSU-1 answers at once, so the card's retry loop never repeats),
+  FlyInAndAnnounce025B (with HoldByWorkD/E025B's return-dropping as the branches they are), ModeAttractPlay,
+  FadeAndStopSound and StopSound, StageFadeTimer, StageDoorTouched, StepScrollThenMoveOrFadeOut (the fade asked in
+  frames; StageFadeTimer's cd_fade 0 as "the fade off": `MB_MSU_FULL`). Their own callers read only X and Y after
+  them (callreaders on the ported routines), which they leave as the originals do. Their tables (FlyInAndAnnounce025B's seven, the
+  invincibility's marks and scripts) are taken from the disc at build time into the sound bank.
+- AdpcmLoadFixed (the attract's fixed image) is not reached in stage 0; it stays a stub, with its image not yet
+  among the voices' contexts.
+
+**Measured (2026-11-29).** The native cart, 3,000 frames, against the build before the change (both `--diag`):
+- The game's RAM (zero page and work RAM, `snesbox trace`) after each game frame (the snapshots with the SA-1
+  between frames, matched by zFrameTick): 1,677 game frames, nothing differs but zCdTrack (now the MSU-1 track),
+  zCdPlayMode (no longer written) and zFrameCount (the vblanks taken: the new build has fewer late frames, so from
+  game frame 735 it is up to 3 vblanks earlier). zTemp00-01 and BiosAdpcmBusy never differ at a frame's end.
+- The requests (the mailbox's log, the old run's put in the new terms): the same 10, by game frame 0 differ (by
+  tick, two are 2 ticks earlier: the late frames, as above); voice 6 keyed on for the same clips at the same game
+  frames (5, 0 differ); the MSU-1's state frame by frame the same (opened 23 frames, then playing repeating).
+- The driver check (section 7) 0 differ; the SA-1 frames' sound time unchanged.
+- The test cart: the music's fade starts on its frame and is silent 150 frames on, the same step as before
+  (128 x 128 / 75 = 218 = 128 x 256 / 150 in 8.8); the voice line opens and plays on its frames; the CD under the
+  voice at 0.505 of the mix.
+- The C and V model (`flagcheck.py`, 8 seeds, 1,647 commands): 0 differ. (The check now runs the test until it has
+  made every command: the test's own frames run behind the console's when a frame's sound work takes more than a
+  frame, which had left the last commands unmade; the test now says so instead of comparing zeros.)
+
+**Expected:** after the change, over the 3,000-frame run, the game's RAM (its zero page and work RAM) after every
+game frame the same as the current build's (0 differ: the ported routines do what the translated ones did); the
+same tracks and voice clips started, opened, faded and stopped at the same game frames (0 differ); the driver
+check of section 7 still 0 differ; cart code a few hundred bytes larger (the ported routines, ~350 bytes), the
+mailbox's entries as many as before.
+
 ## Handover
 
 Done (2026-11-29): the driver hand-ported under ruling 9 (section 9): the S-DSP written where the original
@@ -617,9 +719,10 @@ Next (as it was before the hookup):
   (`SndTables`, in one bank). Give A, N and Z after `SndCommand` as the original's wrapper leaves them (the
   MPR4 bank of the call site). On the S-CPU: `SpcUpload`, `SoundInit`, `VoiceInit` at boot (the voices'
   file at a bank's start) and `SoundService` once a frame, outside vertical blank.
-- The video side: post `MB_STREAMSEEK` at a scene's load; keep to the data port's half of the MSU-1.
+- The video side: post `MB_LINE_OPEN` at a scene's load; keep to the data port's half of the MSU-1.
 - More checks: every effect and piece of music through `check.py` (stage 0 and the test schedule play twelve),
   `SoundStopAll`, a voice cut off by a higher one.
-- Still PC Engine-shaped, and not this driver's (PLAN.md 4a, "CD audio, voices"): the mailbox entries named for
-  the BIOS calls and the `SoundCommand` model's MPR4 return; the native design there is the hand-ported game
-  asking the MSU-1 and the SPC700 directly.
+- Done (section 10): the CD and voice calls in SNES terms, their stage 0 callers hand-ported. Left: AdpcmLoadFixed
+  (the attract's fixed image, a stub, not among the voices' contexts), and in other stages' memories the same
+  analysis (`callreaders.py`) for the routines that read the calls' returns there (C after SoundCommand, read in
+  other stages: section 3).

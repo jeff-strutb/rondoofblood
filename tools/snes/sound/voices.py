@@ -278,6 +278,8 @@ def main():
         brr_blobs.append(bytes(blob))
         directory.append((pitch, per_frame, frames))
 
+    if len(tables) >= 0x3F:         # the mailbox's MB_VOICE_SET carries a context in 6 bits, $3F none
+        sys.exit("voices: %d contexts do not fit the mailbox's 6 bits" % len(tables))
     head = 16 + 256 + 3 * 136 * len(tables)
     dir_at = head
     brr_at = dir_at + 11 * len(clips)

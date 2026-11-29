@@ -208,7 +208,7 @@ MariaKind16Circle_at2:
 ; HOW: OBJ_STATE; the stores, MariaObjectMarkOn, the velocity tables, MariaObjectFacingVelocity, MariaObjectNextState;
 ; MariaObjectApplyVelocity, the 16-bit add (CLA and ADC for the high byte), SoundCommand.
 ; WAITS: no.
-; Entry: zRichterObject the slot; Y as the run of the objects carries it in. Exit: X the slot (the result);
+; Entry: zRichterObject the slot (the Y its sound pushes is not game state). Exit: X the slot (the result);
 ; MariaRunObjects reads nothing else.
 MariaKind22:
     ldx z:zRichterObject

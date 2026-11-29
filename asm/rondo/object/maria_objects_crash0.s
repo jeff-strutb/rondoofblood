@@ -131,7 +131,7 @@ MariaCrash0Rise_at0:
 ; HOW: MariaObjectApplyVelocity; DEC of OBJ_ANIM_TIMER; MariaObjectStop, SoundCommand, the tail JMP to
 ; MariaObjectNextState.
 ; WAITS: no.
-; Entry: zRichterObject the slot; Y as the run of the objects carries it in. Exit: X the slot (the result).
+; Entry: zRichterObject the slot (the Y its sound pushes is not game state). Exit: X the slot (the result).
 MariaCrash0Hover:
     ldx z:zRichterObject
     jsr MariaObjectApplyVelocity

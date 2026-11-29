@@ -354,7 +354,7 @@ void abi_MariaKind16Circle(void)
  * HOW: OBJ_STATE; the stores, MariaObjectMarkOn, the velocity tables, MariaObjectFacingVelocity, MariaObjectNextState;
  * MariaObjectApplyVelocity, the 16-bit add (CLA and ADC for the high byte), SoundCommand.
  * WAITS: no.
- * Entry: zRichterObject the slot; Y as the run of the objects carries it in. Exit: X the slot (the result);
+ * Entry: zRichterObject the slot (the Y its sound pushes is not game state). Exit: X the slot (the result);
  * MariaRunObjects reads nothing else.
  */
 uint8_t MariaKind22(void)
@@ -390,8 +390,9 @@ uint8_t MariaKind22(void)
     if (RD8(OBJ->x_hi[slot]) == 0) {
         return slot;
     }
-    /* Y here is the handler's entry Y, which nothing on this path writes (the velocity steps keep it). */
-    JSR(0xD776, (void)SoundCommand(K22_SOUND, slot, cpu.y));
+    /* SoundCommand and SoundDriverCommand only push Y and pull it back (and a paired effect's entry pushes it again
+     * and drops it): nothing reads its value, so the Y given is not game state (PROCEDURE section 3). */
+    JSR(0xD776, (void)SoundCommand(K22_SOUND, slot, 0));
     WR8(OBJ->x_hi[slot], 0);
     WR8(OBJ->y_hi[slot], 0);
     return slot;

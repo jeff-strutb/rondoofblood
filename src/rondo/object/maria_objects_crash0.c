@@ -203,7 +203,7 @@ void abi_MariaCrash0Rise(void)
  * HOW: MariaObjectApplyVelocity; DEC of OBJ_ANIM_TIMER; MariaObjectStop, SoundCommand, the tail JMP to
  * MariaObjectNextState.
  * WAITS: no.
- * Entry: zRichterObject the slot; Y as the run of the objects carries it in. Exit: X the slot (the result).
+ * Entry: zRichterObject the slot (the Y its sound pushes is not game state). Exit: X the slot (the result).
  */
 uint8_t MariaCrash0Hover(void)
 {
@@ -219,8 +219,9 @@ uint8_t MariaCrash0Hover(void)
     }
     JSR(0xD4B3, MariaObjectStop(slot));
     WR8(OBJ->anim_timer[slot], K13_RAIN_TIME);
-    /* Y here is the handler's entry Y, which nothing on this path writes (the velocity and stop steps keep it). */
-    JSR(0xD4BD, (void)SoundCommand(K13_RAIN_SOUND, slot, cpu.y));
+    /* SoundCommand and SoundDriverCommand only push Y and pull it back (and a paired effect's entry pushes it again
+     * and drops it): nothing reads its value, so the Y given is not game state (PROCEDURE section 3). */
+    JSR(0xD4BD, (void)SoundCommand(K13_RAIN_SOUND, slot, 0));
     (void)MariaObjectNextState(slot);
     return slot;
 }

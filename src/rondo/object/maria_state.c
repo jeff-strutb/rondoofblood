@@ -72,10 +72,12 @@ MExit MariaStateDispatch(uint8_t x, uint8_t y)
         handler = mx_none();
         break;
     case STATE_JUMP_AT:
-        handler = MariaStateJump(doubled, y);
+        MariaStateJump();
+        handler = mx_none();
         break;
     case STATE_FALL_AT:
-        handler = MariaStateFall(doubled, y);
+        MariaStateFall();
+        handler = mx_none();
         break;
     case STATE_CLIMB_LOW_AT:
         MariaStateClimbLow();
@@ -89,7 +91,8 @@ MExit MariaStateDispatch(uint8_t x, uint8_t y)
         handler = MariaStateHurt(doubled, y);
         break;
     case STATE_LANDED_AT:
-        handler = MariaStateLanded();
+        MariaStateLanded();
+        handler = mx_none();
         break;
     case STATE_SLIDE_HELD_AT:
         handler = MariaStateSlideHeld(doubled, y);

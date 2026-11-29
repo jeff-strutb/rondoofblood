@@ -351,7 +351,7 @@ MExit MariaStateSlideAir(uint8_t x, uint8_t y)
     MExit e = mx_none();
     FloorResult floor;
     MarkedFloor marked;
-    MExit feet;
+    bool feet;
     uint8_t value, column;
     Sum lo, hi;
     bool jump;
@@ -390,7 +390,7 @@ MExit MariaStateSlideAir(uint8_t x, uint8_t y)
                     }
                 }
             }
-            mx_then(&e, MariaJumpLand(column, mx_y_from(x, y, e)));
+            MariaJumpLand(column);
             return e;
         }
     }
@@ -399,15 +399,14 @@ MExit MariaStateSlideAir(uint8_t x, uint8_t y)
     jsr_pop();
     mx_on_marked(&e, marked);
     if (marked.how == FLOOR_MARKED || marked.how == FLOOR_MARKED_DOWN) {
-        mx_then(&e, MariaLandOnMarked(mx_x_from(x, y, e), mx_y_from(x, y, e)));
+        MariaLandOnMarked();
         return e;
     }
     jsr_push(0xB23A);
     feet = MariaFeetOnMarkedFloor();
     jsr_pop();
-    mx_then(&e, feet);
-    if (mx_carry(e)) {
-        mx_then(&e, MariaLandOnMarkedFeet(mx_x_from(x, y, e), mx_y_from(x, y, e)));
+    if (feet) {
+        MariaLandOnMarkedFeet();
         return e;
     }
     jsr_push(0xB242);
@@ -431,7 +430,7 @@ MExit MariaStateSlideAir(uint8_t x, uint8_t y)
     jsr_pop();
     mx_regs(&e, r_c(regs_kept(), jump));
     if (jump) {
-        mx_then(&e, MariaSecondJump());
+        MariaSecondJump();
         return e;
     }
     mx_animation(&e, MariaAnimationTick());

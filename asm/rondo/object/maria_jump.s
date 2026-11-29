@@ -3,8 +3,7 @@
 ; WHAT IT DOES: Light gravity: her Y speed $0030 more, held to $07xx on the way down (the low byte cleared there).
 ; HOW: A 16-bit add; a high byte of 7 or more, not negative, clears the low.
 ; WAITS: no.
-; Entry: nothing. Exit: A the high byte, N and Z from it, or from comparing it with 7; C the add's, or the compare's;
-; V the add's. X and Y kept.
+; Entry: nothing. Exit: nothing its callers read.
 MariaGravityLight:
     lda a:OBJ_VY_LO
     clc
@@ -27,8 +26,8 @@ MariaGravityLight_at0:
 ; instead, C clear.
 ; HOW: MariaReadUnderFeet; the tests; the tails of MariaOnMarkedFloor (SEC or CLC, RTS).
 ; WAITS: no.
-; Entry: nothing. Exit: A the last value loaded or tested, N and Z from it or its compare; C the answer; Y and V as
-; MariaReadUnderFeet left them.
+; Entry: nothing. Exit: C (the result) set when her feet are on a marked floor she lands on (through
+; MariaOnMarkedFloor's SEC; its CLC otherwise); its callers branch on C and read nothing else.
 MariaFeetOnMarkedFloor:
     lda a:OBJ_Y_LO
     cmp #$10
@@ -60,7 +59,7 @@ MariaFeetOnMarkedFloor_at1:
 ; MariaFeetOnMarkedFloor, MariaCheckBit3Under; MariaJumpGravity, MariaAnimationTick, MariaNoteItemPress, MariaUseItem,
 ; MariaJumpPressed; each ending in its tail JMP.
 ; WAITS: no.
-; Entry: X and Y the caller's. Exit: as the routine it ended in; else as the last check made.
+; Entry: nothing. Exit: nothing its caller reads.
 MariaStateJump:
     lda z:zFieldC6
     bne MariaStateJump_at0
@@ -108,7 +107,7 @@ MariaStateJump_at6:
 ; HOW: MariaLiftByColumn, MariaMarkedAbove's Z, PlayerWallLeft and PlayerWallRight; MariaStand by its tail JMP, or
 ; MariaPadForcesOff, MariaReplaceSlotsOneTwoKind5, SoundCommand, MariaSetAnimation and the tail JMP to MariaStopMoving.
 ; WAITS: no.
-; Entry: X the column, Y the caller's. Exit: as MariaStand, or MariaSetAnimation.
+; Entry: X the column (the floor check's; MariaLiftByColumn takes it). Exit: nothing its callers read.
 MariaJumpLand:
     jsr MariaLiftByColumn
     jsr MariaMarkedAbove
@@ -143,7 +142,7 @@ MariaJumpLand_at0:
 ; left), then onto a ledge's hold.
 ; HOW: The add and subtract, then a branch into MariaLandOnMarked's landing.
 ; WAITS: no.
-; Entry: X and Y the caller's. Exit: as MariaLandOnMarked.
+; Entry: nothing. Exit: nothing its callers read.
 MariaLandOnMarkedFeet:
     lda a:OBJ_Y_LO
     clc
@@ -158,7 +157,7 @@ MariaLandOnMarkedFeet:
 ; WHAT IT DOES: Lands her on a marked floor: her Y up by column 0's row in its tile, then onto a ledge's hold.
 ; HOW: A subtract of RichterColumnRow; the landing on a mark (MariaLandOnMarked_tail on).
 ; WAITS: no.
-; Entry: X and Y the caller's. Exit: as the hold's last read or its Y's subtract.
+; Entry: nothing. Exit: nothing its callers read.
 MariaLandOnMarked:
     lda a:OBJ_Y_LO
     sec
@@ -214,8 +213,7 @@ MariaLandOnMarked_at1:
 ; WHAT IT DOES: Gives her the hold on a ledge for a pose: frame, state and OBJ_ANIMATION from her tables.
 ; HOW: MariaLedgeFrames, MariaLedgeStates, MariaLedgeAnimations by X.
 ; WAITS: no.
-; Entry: X the pose (her facing, plus 2 for the ledge behind her). Exit: A the animation, N and Z from it. X, Y, C and V
-; kept.
+; Entry: X the pose. Exit: nothing its callers read (each pulls X next).
 MariaLedgePose:
     lda a:MariaLedgeFrames,x
     sta a:OBJ_FRAME
@@ -230,7 +228,7 @@ MariaLedgePose:
 ; WHAT IT DOES: Puts her Y at the ledge's, her animation stopped and step 0, and loads her facing.
 ; HOW: The stores, then LDX of OBJ_FACING_LEFT.
 ; WAITS: no.
-; Entry: A her new Y's low byte. Exit: A $FF, X the facing, N and Z from it. Y, C and V kept.
+; Entry: A her new Y. Exit: X her facing (the result), which its callers pose her by.
 MariaLedgeHoldAt:
     sta a:OBJ_Y_LO
     lda #$FF
@@ -247,7 +245,7 @@ MariaLedgeHoldAt:
 ; HOW: Two reads by MariaReadBelow; the hold behind (poses 2 and 3, MariaLedgeNudgeXBehind and MariaLedgeNudgeYBehind),
 ; or a branch into MariaLandOnMarked's hold ahead.
 ; WAITS: no.
-; Entry: X and Y the caller's. Exit: as the hold's last read or its Y's subtract.
+; Entry: nothing. Exit: nothing its callers read.
 MariaLandOnMarkedBack:
     lda a:OBJ_X_LO
     clc
@@ -298,8 +296,7 @@ MariaLandOnMarkedBack_at1:
 ; WHAT IT DOES: Reads the terrain at her X, $16 rows below her, for bit 2.
 ; HOW: zTemp00 her X; MariaReadBelow with her Y plus $16 and its carry; AND #4.
 ; WAITS: no.
-; Entry: X and Y the caller's (the read's handler is entered with them). Exit: A bit 2 of the read, N and Z from it;
-; Y, C and V as MariaReadBelow left them. X kept.
+; Entry: nothing. Exit: A the read's bit 2 (the result), Z from it; its callers branch on Z.
 MariaLedgeFloorBelow:
     lda a:OBJ_X_LO
     sta z:zTemp00
@@ -316,7 +313,7 @@ MariaLedgeFloorBelow:
 ; animation runs, nothing more; when it has stopped, she crouches (state 2, step 0, frame $1B).
 ; HOW: MariaReadColumns, MariaHasNoFooting and the JMP to MariaToFall, MariaLandOnFloor, MariaAnimationWait.
 ; WAITS: no.
-; Entry: nothing. Exit: as the routine it ended in; else A 0, Z set.
+; Entry: nothing. Exit: nothing its caller reads.
 MariaStateLanded:
     jsr MariaReadColumns
     jsr MariaHasNoFooting
@@ -336,16 +333,16 @@ MariaStateLanded_footing:
 ; @routine 01DE:440 MariaJumpGravity
 ; @run 6D:AC40
 ; WHAT IT DOES: Her jump's gravity, except in the hover: animation $11 on the way down in its first four steps.
-; HOW: OBJ_ANIMATION, the Y speed's sign and OBJ_SCROLL_BAND (the animation's step); the tail JMP to MariaFallGravity.
+; HOW: OBJ_ANIMATION, the Y speed's sign and OBJ_ANIMATION_AT (the animation's step); the tail JMP to MariaFallGravity.
 ; WAITS: no.
-; Entry: nothing. Exit: hovering, A the step, N, Z and C from comparing it with 4; else as MariaFallGravity.
+; Entry: nothing. Exit: nothing its one caller reads (it goes on to MariaAnimationTick).
 MariaJumpGravity:
     lda a:OBJ_WORK_A
     cmp #$11
     bne MariaJumpGravity_at0
     lda a:OBJ_VY_HI
     bmi MariaJumpGravity_at0
-    lda a:OBJ_SCROLL_BAND
+    lda a:OBJ_ANIMATION_AT
     cmp #$04
     bcs MariaJumpGravity_at0
     rts
@@ -360,7 +357,7 @@ MariaJumpGravity_at0:
 ; HOW: MariaClaimSlotsB, MariaStopMoving, MariaSetAnimation; BBS5 and BBS7 of zPadHeld (two reads); the tail JMPs to
 ; MariaSetAnimation and MariaSpeedWalk.
 ; WAITS: no.
-; Entry: nothing. Exit: as MariaSetAnimation with $14, or MariaSpeedWalk.
+; Entry: nothing. Exit: nothing its callers read (each reaches it by a tail JMP that ends her state's frame).
 MariaSecondJump:
     jsr MariaClaimSlotsB
     stz z:zFieldC6
@@ -394,7 +391,7 @@ MariaSecondJump_to1:
 ; MariaFeetOnMarkedFloor, MariaCheckBit3Under; the 16-bit add; MariaAnimationTick, MariaNoteItemPress, MariaUseItem,
 ; MariaJumpPressed; each ending in its tail JMP.
 ; WAITS: no.
-; Entry: X and Y the caller's. Exit: as the routine it ended in; else as the last check made.
+; Entry: nothing. Exit: nothing its caller reads.
 MariaStateFall:
     jsr MariaReadColumns
     jsr MariaFloorCheck

@@ -33,6 +33,13 @@ static inline bool animation_z(AnimationStep r)
 }
 
 /*
+ * A typed callee whose C gives its exit only through its exit shim (the shared terrain and state code): the shim
+ * applied to a copy of the processor right after the call, for the flag or register its caller branches on; the
+ * processor is left as it was.
+ */
+#define SHIM_EXIT(out, shim_call) do { Cpu saved_ = cpu; shim_call; (out) = cpu; cpu = saved_; } while (0)
+
+/*
  * What MariaLedgeCheck leaves for its callers: C, the answer, and X the column MariaClimbStart is given. Its C in
  * object/player_terrain.c gives them only through its exit shim, so they are read back from it (on a copy of the
  * processor, which is left as it was).
@@ -966,20 +973,20 @@ void MariaStandUp(void);
 void MariaStateCrouch(void);
 
 /* object/maria_jump.c */
-Regs MariaGravityLight(void);
-MExit MariaJumpGravity(void);
-Regs MariaLedgePose(uint8_t pose);
-Regs MariaLedgeHoldAt(uint8_t y_lo);
-MExit MariaLedgeFloorBelow(uint8_t x, uint8_t y);
-MExit MariaLandOnMarked(uint8_t x, uint8_t y);
-MExit MariaLandOnMarkedBack(uint8_t x, uint8_t y);
-MExit MariaLandOnMarkedFeet(uint8_t x, uint8_t y);
-MExit MariaFeetOnMarkedFloor(void);
-MExit MariaJumpLand(uint8_t x, uint8_t y);
-MExit MariaStateLanded(void);
-MExit MariaSecondJump(void);
-MExit MariaStateJump(uint8_t x, uint8_t y);
-MExit MariaStateFall(uint8_t x, uint8_t y);
+void MariaGravityLight(void);
+void MariaJumpGravity(void);
+void MariaLedgePose(uint8_t pose);
+uint8_t MariaLedgeHoldAt(uint8_t y_lo);
+uint8_t MariaLedgeFloorBelow(void);
+void MariaLandOnMarked(void);
+void MariaLandOnMarkedBack(void);
+void MariaLandOnMarkedFeet(void);
+bool MariaFeetOnMarkedFloor(void);
+void MariaJumpLand(uint8_t column);
+void MariaStateLanded(void);
+void MariaSecondJump(void);
+void MariaStateJump(void);
+void MariaStateFall(void);
 
 /* object/maria_climb.c */
 uint8_t MariaReadAtOffset(uint8_t offset);

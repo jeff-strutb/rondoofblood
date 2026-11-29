@@ -991,7 +991,7 @@ MExit MariaHurtLandOnMarked(uint8_t x, uint8_t y)
     }
     WR8(OBJ->vy_hi[OBJECT_PLAYER], LAND_VY_HI);
     mx_regs(&e, r_lda(regs_kept(), LAND_VY_HI));
-    mx_then(&e, MariaLandOnMarked(x, y));
+    MariaLandOnMarked();
     return e;
 }
 
@@ -1020,7 +1020,7 @@ MExit MariaHurtLandOnMarkedFeet(uint8_t x, uint8_t y)
     }
     WR8(OBJ->vy_hi[OBJECT_PLAYER], LAND_VY_HI);
     mx_regs(&e, r_lda(regs_kept(), LAND_VY_HI));
-    mx_then(&e, MariaLandOnMarkedFeet(x, y));
+    MariaLandOnMarkedFeet();
     return e;
 }
 
@@ -1046,7 +1046,7 @@ MExit MariaHurtKnocked(uint8_t x, uint8_t y)
     MExit e = mx_none();
     FloorResult floor;
     MarkedFloor marked;
-    MExit feet;
+    bool feet;
     uint8_t value, column;
 
     jsr_push(0xB596);
@@ -1058,7 +1058,7 @@ MExit MariaHurtKnocked(uint8_t x, uint8_t y)
     value = RD8(OBJ->vy_hi[OBJECT_PLAYER]);
     mx_regs(&e, r_lda(regs_kept(), value));
     if (value & 0x80) {
-        mx_regs(&e, MariaGravityLight());
+        MariaGravityLight();
         return e;
     }
     jsr_push(0xB5A0);
@@ -1080,13 +1080,13 @@ MExit MariaHurtKnocked(uint8_t x, uint8_t y)
             if (value == 0) {
                 WR8(OBJ->vy_hi[OBJECT_PLAYER], LAND_VY_HI);
                 mx_regs(&e, r_lda(regs_kept(), LAND_VY_HI));
-                mx_then(&e, MariaJumpLand(column, mx_y_from(x, y, e)));
+                MariaJumpLand(column);
                 return e;
             }
             WR8(OBJ->vy_hi[OBJECT_PLAYER], HELD_VY_HI);
             mx_regs(&e, r_lda(regs_kept(), HELD_VY_HI));
             jsr_push(0xB5D5);
-            mx_then(&e, MariaJumpLand(column, mx_y_from(x, y, e)));
+            MariaJumpLand(column);
             jsr_pop();
             jsr_push(0xB5D8);
             MariaReplaceSlotsOneTwoKind5();
@@ -1108,15 +1108,14 @@ MExit MariaHurtKnocked(uint8_t x, uint8_t y)
     jsr_push(0xB5C2);
     feet = MariaFeetOnMarkedFloor();
     jsr_pop();
-    mx_then(&e, feet);
-    if (mx_carry(e)) {
+    if (feet) {
         mx_then(&e, MariaHurtLandOnMarkedFeet(mx_x_from(x, y, e), mx_y_from(x, y, e)));
         return e;
     }
     jsr_push(0xB5CA);
     MariaCheckBit3Under();
     jsr_pop();
-    mx_regs(&e, MariaGravityLight());
+    MariaGravityLight();
     return e;
 }
 
@@ -1203,7 +1202,7 @@ MExit MariaHurtThrown(uint8_t x, uint8_t y)
         }
     }
     jsr_push(0xB54D);
-    mx_regs(&e, MariaGravityLight());
+    MariaGravityLight();
     jsr_pop();
     mx_animation(&e, MariaAnimationTick());
     return e;

@@ -581,6 +581,25 @@ Richter, HUD as the original. The lightning flash (1500) shows the sky white whe
    125-450 159 (163), 406 in all (441): **2,594** frames finished; medians 56/76/80/87%; never shown 8, late 0,
    cell waits 4; 0 of 20 dumps and 0 at 600-3000 differ. Better than expected in frames: the edits' frames were
    longer than two vertical blanks by little, so a smaller cut brought many back to two.
+2g. **The stage's first ~200 game frames (power-on ~125-450; measured, no fix yet).** Every frame there takes 110-120%
+   (zFrameTick, SaFrames and the frame interrupts: 10 game frames, 10 SA-1 frames, 20 interrupts every 20 video
+   frames: half rate). The profile there against later play, per game frame (busy lines a game frame: 364 against
+   194): the sprite writer 56.6 / 33.1, EmitCell 56.8 / 28.9, Piece16Tall 23.7 / 5.8, SatEntry 21.0 / 15.2,
+   FastSingleA/B 21.8 / 9.4, PieceNeed 11.1 / 6.5, the in-place edits (NVCellPlace, NVReadWord, NVWriteWord,
+   BlendStageTileRows) 43.2 / 0, the game's objects (DispatchByKind0259, RunObjects) 26 / 13. The PC Engine draws
+   17 sprites 16 x 64 and 5 of 16 x 32 a frame there (stage frames 0-200; later 1 and 4), so ~2x the pieces. A frame
+   comes back to one vertical blank only under ~98%, so it needs ~20% of a frame (~36,000 SA-1 cycles) less; no one
+   change measured here gives that: the in-place edits are ~16% of these frames, the 16-wide tall pieces' own work
+   (Piece16Tall, the per-piece bounds and flat tests in EmitCell) ~5-6%. Both together would reach it.
+2h. **The boot's SPC700 upload (measured, no change yet).** The SA-1 starts at power-on frame ~119 (SaReady between
+   117 and 121): the IPL takes 41,082 bytes in ~117 frames (~49 us a byte). What goes up (spc.img): the driver's
+   code 4,504; output tables 432; the sample directory 1,024; PITCHTAB 8,192; the waveforms 1,530; the game's tables
+   and sequences 9,271; the noise sample 16,128 (39%: the PSG's LFSR as BRR, which the SPC700 could make itself).
+   Can the SA-1 run meanwhile: its posts go to a 64-entry ring that only SoundService drains, and the stage's first
+   sound calls (the stage's CD track, voices $72 at its start) would wait or come all at once; the MSU-1 requests are
+   in the same ring. Faster: a small loader through the IPL first, then three bytes a handshake (ports 1-3, port 0 a
+   counter), the SPC700 storing through a pointer and Y: about 25 us a byte by the two loops' cycles -> ~60 frames;
+   with the noise sample made by the SPC700 (25,000 bytes up) ~38 frames.
 3. **Done (2026-11-29): the sound in the native cart.** The SA-1's calls (`native/snd.s`): SoundCommand,
    SoundFrameTick, SoundStopAll, AdpcmLoad, CdSearchTrack, CdPlayOnce/Repeat/Again, cd_pause and cd_fade post to the
    mailbox (BW-RAM $40:0700, the model's state at $40:07C0) through `tools/snes/sound/sa1/soundcall.s`, assembled

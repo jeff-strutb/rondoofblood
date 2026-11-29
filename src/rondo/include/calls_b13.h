@@ -19,7 +19,7 @@ void ShudderWhenHit16CB(uint8_t slot, uint8_t y);
 void abi_ShudderWhenHit16CB(void);
 void SwayDownThenState0EBF(uint8_t slot);
 void abi_SwayDownThenState0EBF(void);
-void OrbitPrevious117F(uint8_t slot);
+uint8_t OrbitPrevious117F(uint8_t slot);
 void abi_OrbitPrevious117F(void);
 void TurnThenSubstate12DC(uint8_t slot);
 void abi_TurnThenSubstate12DC(void);

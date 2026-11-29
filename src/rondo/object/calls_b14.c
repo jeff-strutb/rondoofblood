@@ -672,7 +672,7 @@ void abi_LoadThenRideSlot10_09EC(void)
  * WAITS: no.
  * Entry: X object. Exit: as the last call, compare or load left them.
  */
-void StartSevenKind26_0E0C(uint8_t slot)
+uint8_t StartSevenKind26_0E0C(uint8_t slot)
 {
     uint8_t object = 0x18, value;
 
@@ -685,11 +685,12 @@ void StartSevenKind26_0E0C(uint8_t slot)
         (void)INC8(ZP->temp00);
         object++;
     } while (object < 0x1F);
+    return object;
 }
 
 void abi_StartSevenKind26_0E0C(void)
 {
-    StartSevenKind26_0E0C(cpu.x);
+    cpu.y = StartSevenKind26_0E0C(cpu.x);    /* the Y its caller's sound command keeps */
 }
 
 /*

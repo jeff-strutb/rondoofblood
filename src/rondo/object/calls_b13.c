@@ -215,15 +215,18 @@ void abi_SwayDownThenState0EBF(void)
  * WAITS: no.
  * Entry: X object. Exit: as the last call, compare or load left them.
  */
-void OrbitPrevious117F(uint8_t slot)
+uint8_t OrbitPrevious117F(uint8_t slot)
 {
     uint8_t value;
+    uint8_t source;
     Sum sum;
 
     if (RD8(OBJ->work_m[slot]) != 0) {
-        copy_back((uint8_t)(slot - 1), slot, 0xD216);
+        source = (uint8_t)(slot - 1);
+        copy_back(source, slot, 0xD216);
     } else {
-        copy_back((uint8_t)(slot - 2), slot, 0xD21C);
+        source = (uint8_t)(slot - 2);
+        copy_back(source, slot, 0xD21C);
         value = RD8(OBJ->y_lo[slot]);
         sum = add_bytes(value, 0x04, false);
         WR8(OBJ->y_lo[slot], sum.value);
@@ -238,11 +241,12 @@ void OrbitPrevious117F(uint8_t slot)
     value = RD8(OBJ->work_e[slot]);
     velocity_from_angle(value, slot, 0xD23A);
     move(slot, 0xD23D);
+    return source;
 }
 
 void abi_OrbitPrevious117F(void)
 {
-    OrbitPrevious117F(cpu.x);
+    cpu.y = OrbitPrevious117F(cpu.x);    /* the Y its caller's sound command keeps */
 }
 
 /*

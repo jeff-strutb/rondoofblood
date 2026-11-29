@@ -55,7 +55,7 @@ void FallThenLandCall088B(uint8_t slot);
 void abi_FallThenLandCall088B(void);
 void LoadThenRideSlot10_09EC(uint8_t slot);
 void abi_LoadThenRideSlot10_09EC(void);
-void StartSevenKind26_0E0C(uint8_t slot);
+uint8_t StartSevenKind26_0E0C(uint8_t slot);
 void abi_StartSevenKind26_0E0C(void);
 void FaceCallStateTwelve0F6C(uint8_t slot);
 void abi_FaceCallStateTwelve0F6C(void);

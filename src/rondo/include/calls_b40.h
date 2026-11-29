@@ -13,9 +13,9 @@
 #include "calls_b.h"
 #include "calls_b3.h"
 
-void LoadByArgTables16CC(uint8_t slot);
+void LoadByArgTables16CC(uint8_t slot, uint8_t y);
 void abi_LoadByArgTables16CC(void);
-void SpawnFallThenWait16CC(uint8_t slot);
+void SpawnFallThenWait16CC(uint8_t slot, uint8_t y);
 void abi_SpawnFallThenWait16CC(void);
 void LoadArcBySlot10CD(uint8_t slot);
 void abi_LoadArcBySlot10CD(void);
@@ -25,9 +25,9 @@ void WalkByList117D(uint8_t slot);
 void abi_WalkByList117D(void);
 void DropOnFrame117D(uint8_t slot);
 void abi_DropOnFrame117D(void);
-void LoadRandomFall0E0C(uint8_t slot);
+void LoadRandomFall0E0C(uint8_t slot, uint8_t y);
 void abi_LoadRandomFall0E0C(void);
-void FallUntilFloor0E0C(uint8_t slot);
+void FallUntilFloor0E0C(uint8_t slot, uint8_t y);
 void abi_FallUntilFloor0E0C(void);
 void LoadShard161C(uint8_t slot);
 void abi_LoadShard161C(void);
@@ -49,7 +49,7 @@ void ListSink12DB(uint8_t slot);
 void abi_ListSink12DB(void);
 void RiseThenAim12DB(uint8_t slot);
 void abi_RiseThenAim12DB(void);
-void SpillThenEnd101F(uint8_t slot);
+void SpillThenEnd101F(uint8_t slot, uint8_t y);
 void abi_SpillThenEnd101F(void);
 void ThrowWhileCounting12DB(uint8_t slot);
 void abi_ThrowWhileCounting12DB(void);

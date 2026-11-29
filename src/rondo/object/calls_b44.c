@@ -513,24 +513,24 @@ void FourMaskedRows088C(void)
     }
     WR8(ZP->bios_c.hi, cpu.a);
     jsr_push(0xBCC2);
-    AndVramWithMask088C();
+    AndVramWithMask088C(cpu.x);
     jsr_pop();
     lda(RD8(ZP->bios_c.lo));
     add_a(0x10, false);
     WR8(ZP->bios_c.lo, cpu.a);
     jsr_push(0xBCCB);
-    AndVramWithMask088C();
+    AndVramWithMask088C(cpu.x);
     jsr_pop();
     lda(RD8(ZP->bios_c.lo));
     add_a(0x10, false);
     WR8(ZP->bios_c.lo, cpu.a);
     jsr_push(0xBCD4);
-    AndVramWithMask088C();
+    AndVramWithMask088C(cpu.x);
     jsr_pop();
     lda(RD8(ZP->bios_c.lo));
     add_a(0x10, false);
     WR8(ZP->bios_c.lo, cpu.a);
-    AndVramWithMask088C();
+    AndVramWithMask088C(cpu.x);
 }
 
 void abi_FourMaskedRows088C(void)

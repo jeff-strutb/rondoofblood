@@ -13,6 +13,7 @@
  *   video NAME      VRAM (64 KB), OAM (544 B) and CGRAM (512 B) as DIR/NAME.vid
  *   wram NAME       S-CPU work RAM (128 KB) as DIR/NAME.wram
  *   poke BB:AAAA V [N]  write byte V (hex) at BB:AAAA through the S-CPU bus; with N, before each of N frames run
+ *   reset           the console's reset (retro_reset): the cart's RAM and BW-RAM kept, as on the cart
  * Memory is read through the core's S-CPU bus between frames (I-RAM, BW-RAM: no side effects).
  */
 #include <dlfcn.h>
@@ -132,6 +133,7 @@ static uint16_t buttons(const char *s)
 }
 
 static void (*run_p)(void);
+static void (*reset_p)(void);
 static uint8_t (*bus_read)(uint32_t);
 static void (*bus_write)(uint32_t, uint8_t);
 static void (*snapshot)(uint8_t *);
@@ -200,6 +202,7 @@ int main(int argc, char **argv)
     ((void (*)(retro_input_state_t))sym(lib, "retro_set_input_state"))(input);
     ((void (*)(void))sym(lib, "retro_init"))();
     run_p = (void (*)(void))sym(lib, "retro_run");
+    reset_p = (void (*)(void))sym(lib, "retro_reset");
     bus_read = (uint8_t (*)(uint32_t))sym(lib, "sfxbox_core_bus_read");
     bus_write = (void (*)(uint32_t, uint8_t))sym(lib, "sfxbox_core_bus_write");
     snapshot = (void (*)(uint8_t *))sym(lib, "sfxbox_core_snapshot");
@@ -270,6 +273,8 @@ int main(int argc, char **argv)
             FILE *f = open_out(a1, "wram");
             fwrite(snap, 1, 0x20000, f);
             fclose(f);
+        } else if (!strcmp(cmd, "reset") && c == 1) {
+            reset_p();
         } else if (!strcmp(cmd, "poke") && c >= 2) {
             unsigned bank, addr, v, n = 0;
             if (sscanf(line, "%*s %x:%x %x %u", &bank, &addr, &v, &n) < 3) {

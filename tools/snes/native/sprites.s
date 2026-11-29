@@ -40,7 +40,7 @@ ObjPal  = $421200               ; 128: each OAM object's PC Engine palette
 ObjCell = $421280               ; 128 x 2: each OAM object's first PC Engine cell, bit 15 a 32 x 32 object's
 SlotMask = $421380              ; 8 x 2: the colour indices each SNES palette's colours serve this table (merge)
 SPRBANK = SprCg & $FF0000
-CELL_MASKS = $CF0000            ; ncart.py: 2 bytes for each 64 of the VRAM lists' blob (ROM $D0 on)
+.import CELL_MASKS, VLISTS_BANK ; ncart.py (layout.py): 2 bytes for each 64 of the VRAM lists' blob; its first bank
 ; the sprite writer's own variables: a direct page in I-RAM (SprDP; D is SprDP inside the routines below, set by the
 ; entries from the game: NativeSatOpen, NativeSatEntry, NativeSatDone)
 SprDP   = $0400
@@ -2842,14 +2842,14 @@ CellMaskOf:
     tax
     lda f:CellSrc+2,x
     and #$00FF
-    cmp #$00D0
+    cmp #VLISTS_BANK
     bcc @all
     sec
-    sbc #$00D0
+    sbc #VLISTS_BANK
     xba
     asl a
     asl a
-    asl a                       ; (bank - $D0) << 11 ...
+    asl a                       ; (bank - the blob's first) << 11 ...
     sta z:MI
     lda f:CellSrc,x
     lsr a

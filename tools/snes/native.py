@@ -375,7 +375,8 @@ def stats(disc, m, g, live):
 # every other bank is read only and lives in ROM, as often as the windows it is read through need.
 BW40 = {0xF8: 0x2000, 0x69: 0x4000, 0x6A: 0x6000, 0x6B: 0x8000, 0x6D: 0xA000, 0x6E: 0xC000}
 WRITTEN = {0xF8, 0x6A, 0x6E}
-ROM_LAYOUT_FIRST = 0xC8          # ROM $080000 on: the read-only banks, each at the offset of a window it is read at
+import layout  # noqa: E402
+ROM_LAYOUT_FIRST = layout.ROM_LAYOUT_FIRST   # the read-only banks, each at the offset of a window it is read at
 LONG_OPS = {"lda", "sta", "ora", "and", "eor", "adc", "cmp", "sbc"}
 SETS_NZ = {"lda", "ldx", "ldy", "and", "ora", "eor", "adc", "sbc", "cmp", "cpx", "cpy", "inc", "dec", "asl",
            "lsr", "rol", "ror", "bit"}

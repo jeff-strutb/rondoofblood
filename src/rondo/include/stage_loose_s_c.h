@@ -1,0 +1,90 @@
+/* The routines of object/stage_loose_s_c.c. */
+#ifndef RONDO_STAGE_LOOSE_S_C_H
+#define RONDO_STAGE_LOOSE_S_C_H
+
+#include <stdint.h>
+
+void HitTilePiece05CA(uint8_t slot);
+void abi_HitTilePiece05CA(void);
+void BounceThenOpen05CA(uint8_t slot);
+void abi_BounceThenOpen05CA(void);
+void HitTilePiece072A(uint8_t slot);
+void abi_HitTilePiece072A(void);
+void BounceThenOpen072A(uint8_t slot);
+void abi_BounceThenOpen072A(void);
+void HitTilePiece088A(uint8_t slot);
+void abi_HitTilePiece088A(void);
+void BounceThenOpen088A(uint8_t slot);
+void abi_BounceThenOpen088A(void);
+void HitTilePiece09EA(uint8_t slot);
+void abi_HitTilePiece09EA(void);
+void BounceThenOpen09EA(uint8_t slot);
+void abi_BounceThenOpen09EA(void);
+void HitTilePiece0B4A(uint8_t slot);
+void abi_HitTilePiece0B4A(void);
+void BounceThenOpen0B4A(uint8_t slot);
+void abi_BounceThenOpen0B4A(void);
+void HitTilePiece0CAA(uint8_t slot);
+void abi_HitTilePiece0CAA(void);
+void BounceThenOpen0CAA(uint8_t slot);
+void abi_BounceThenOpen0CAA(void);
+void HitTilePiece0E0A(uint8_t slot);
+void abi_HitTilePiece0E0A(void);
+void BounceThenOpen0E0A(uint8_t slot);
+void abi_BounceThenOpen0E0A(void);
+void HitTilePiece0EBA(uint8_t slot);
+void abi_HitTilePiece0EBA(void);
+void BounceThenOpen0EBA(uint8_t slot);
+void abi_BounceThenOpen0EBA(void);
+void HitTilePiece0F6A(uint8_t slot);
+void abi_HitTilePiece0F6A(void);
+void BounceThenOpen0F6A(uint8_t slot);
+void abi_BounceThenOpen0F6A(void);
+void HitTilePiece13FA(uint8_t slot);
+void abi_HitTilePiece13FA(void);
+void BounceThenOpen13FA(uint8_t slot);
+void abi_BounceThenOpen13FA(void);
+void HitTilePiece16CA(uint8_t slot);
+void abi_HitTilePiece16CA(void);
+void BounceThenOpen16CA(uint8_t slot);
+void abi_BounceThenOpen16CA(void);
+void HitTilePiece18DA(uint8_t slot);
+void abi_HitTilePiece18DA(void);
+void BounceThenOpen18DA(uint8_t slot);
+void abi_BounceThenOpen18DA(void);
+void ShatterStartParts0CAD(uint8_t slot);
+void abi_ShatterStartParts0CAD(void);
+void ShatterLaterStates0CAD(uint8_t slot, uint8_t state);
+void abi_ShatterLaterStates0CAD(void);
+void RaftFollow0EBC(uint8_t slot);
+void abi_RaftFollow0EBC(void);
+void RollOnBeyond0EBB(uint8_t slot);
+void abi_RollOnBeyond0EBB(void);
+void ReturnOnly0EBC5A8(uint8_t slot);
+void abi_ReturnOnly0EBC5A8(void);
+void ReturnOnly0F6C796(uint8_t slot);
+void abi_ReturnOnly0F6C796(void);
+void ReturnOnly0F6D04B(uint8_t slot);
+void abi_ReturnOnly0F6D04B(void);
+void LoadFromSide0EBDLater(uint8_t slot);
+void abi_LoadFromSide0EBDLater(void);
+void BackAwayFromPlayer0F6C(uint8_t slot);
+void abi_BackAwayFromPlayer0F6C(void);
+void RunRipple0ECB(uint8_t slot);
+void abi_RunRipple0ECB(void);
+void RunRippleB0ECB(uint8_t slot);
+void abi_RunRippleB0ECB(void);
+void DrawColumnCell0ECB(uint8_t slot);
+void abi_DrawColumnCell0ECB(void);
+void ShowMessage0ECC(uint8_t slot);
+void abi_ShowMessage0ECC(void);
+void FlightBeyond18DC(uint8_t slot);
+void abi_FlightBeyond18DC(void);
+void FlightSecondBeyond18DC(uint8_t slot);
+void abi_FlightSecondBeyond18DC(void);
+void ListBeyond18DC(uint8_t slot, uint8_t arg);
+void abi_ListBeyond18DC(void);
+void ListSecondBeyond18DC(uint8_t slot);
+void abi_ListSecondBeyond18DC(void);
+
+#endif

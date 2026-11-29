@@ -1339,7 +1339,6 @@ void abi_LandThenNextState(void)
 /*
  * @routine 0E0C:045 LoadThenSwingAndDrop
  * @run 70:B845
- * @stop B8C0
  * WHAT IT DOES: In state 0 loads the object's record, puts it at Y low $F0, gives it the X speed high the table at $B86D names by its facing, moves it along X, takes the other X speed high from the table at $B86F and sets OBJ_WORK_D to $80. Later it sets its Y speed from the cosine of OBJ_WORK_D with length $0C00, moves along Y, adds 8 to OBJ_WORK_D and, when that carries, restarts it at $80, puts the object at Y low $F0, moves along X, counts OBJ_WORK_E up and clears the object at 5 or sets its Y position from the table at $B8C0.
  * HOW: LoadObjectRecord, ApplyVelocityX, ScaleByCosine, ApplyVelocityY, table reads (bank 70), ClearObject.
  * WAITS: no.

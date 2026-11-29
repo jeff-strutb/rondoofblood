@@ -12,8 +12,6 @@ EffectFadeTail10BD = $A41D ; in the resident effect fade
 StageBankPair13EE = $AD57 ; the stage's bank pair
 StageEntry13EE = $A000 ; the stage's entry
 LevelStreams13EE = $9F7E ; stream position, axis and flag by zField83
-FlightBeyond18DC = $BC07 ; a routine of this overlay
-ListBeyond18DC = $BD76 ; a routine of this overlay
 LeapFromPlayer0F6D:
     lda a:OBJ_SUBSTATE,x
     bne LeapFromPlayer0F6D_at0

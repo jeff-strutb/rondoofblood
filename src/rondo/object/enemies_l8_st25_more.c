@@ -183,7 +183,7 @@ static Ended walk_other_shim(Ended e, uint8_t y)
     abi_flag(P_C, e.c);
     abi_flag(P_V, e.v);
     cpu.y = y;
-    call_original(0xBCD3);
+    run_routine(0xBCD3);
     return ended_of_cpu_shim();
 }
 

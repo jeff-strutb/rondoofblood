@@ -960,10 +960,9 @@ StepOrClearByKind_at0:
 ; Entry: X object, Y kept unless a callee sets it. Exit: state 0: the last load or negate; else as StepListAndMove.
 StartSideDrifterVxHi = $BB89 ; a table of the loaded overlay, read here
 StartSideDrifterVyLo = $BB8D ; a table of the loaded overlay, read here
-StartSideDrifterBeyond = $BB97 ; code of the loaded overlay
 StartSideDrifter:
     lda a:OBJ_STATE,x
-    bne StartSideDrifterBeyond
+    bne StepListAndMove
     jsr VecLoadObjectRecord
     ldy a:OBJ_FACING_LEFT,x
     lda a:StartSideDrifterVxHi,y
@@ -987,15 +986,16 @@ StartSideDrifter:
 StartSideDrifter_at0:
     rts
 
-; @routine 0CAC:399 StepListAndMove
-; @run 70:BB99
+; @routine 0CAC:397 StepListAndMove
+; @run 70:BB97
 ; WHAT IT DOES: Steps the animation list that a table at $BBAC names for the object's timer-index (doubled) and moves the object (the part of the routine at $BB4E after its table).
 ; HOW: A table read (bank 70), StepObjectFrames, a tail jump into ApplyVelocity.
 ; WAITS: no.
 ; Entry: X object, Y kept unless the step sets it. Exit: as ApplyVelocity, Y from the step.
 StepListAndMoveListPointer = $BBAC ; a table of the loaded overlay, read here
 StepListAndMove:
-    bit z:zTemp0A,x
+    lda a:OBJ_WORK_D,x
+    asl a
     tay
     lda a:StepListAndMoveListPointer,y
     sta z:zTemp10

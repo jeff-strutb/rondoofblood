@@ -6,7 +6,6 @@
 ; Entry: X object. Exit: no caller reads a register after it.
 LoadFromSide0EBDWaits = $C420 ; OBJ_WORK_H
 LoadFromSide0EBDRises = $C424 ; vy high byte
-LoadFromSide0EBDLater = $C3C9 ; the other states' code of this overlay
 LoadFromSide0EBD:
     lda a:OBJ_STATE,x
     beq LoadFromSide0EBD_at0

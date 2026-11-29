@@ -6,8 +6,6 @@
 ; WAITS: no.
 ; Entry: X object. Exit: as the last call, compare or load left them.
 Stage4SetUp0EBB = $9277 ; a routine of the bank mapped there
-RollOnBeyond0EBB = $B995 ; a routine of this overlay
-RaftFollow0EBC = $B96F ; a routine of this overlay
 PathLoopWordA0EBB = $3DBD ; set after the path's loops
 PathLoopWordB0EBB = $3DBE ; set after the path's loops
 StruckDoor0EBB:

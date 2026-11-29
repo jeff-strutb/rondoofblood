@@ -395,13 +395,13 @@ StepListB5FEToState4:
 
 ; @routine 0E0C:045 LoadThenSwingAndDrop
 ; @run 70:B845
-; @stop B8C0
 ; WHAT IT DOES: In state 0 loads the object's record, puts it at Y low $F0, gives it the X speed high the table at $B86D names by its facing, moves it along X, takes the other X speed high from the table at $B86F and sets OBJ_WORK_D to $80. Later it sets its Y speed from the cosine of OBJ_WORK_D with length $0C00, moves along Y, adds 8 to OBJ_WORK_D and, when that carries, restarts it at $80, puts the object at Y low $F0, moves along X, counts OBJ_WORK_E up and clears the object at 5 or sets its Y position from the table at $B8C0.
 ; HOW: LoadObjectRecord, ApplyVelocityX, ScaleByCosine, ApplyVelocityY, table reads (bank 70), ClearObject.
 ; WAITS: no.
 ; Entry: X object. Exit: the last instruction's registers.
 LoadThenSwingAndDropLimits = $A914 ; a table of the loaded overlay, compared against here
 LoadThenSwingAndDropVxHi = $B86D ; a table of the loaded overlay, read here
+LoadThenSwingAndDropHeights = $B8C0 ; the Y place for each pass, a word each
 LoadThenSwingAndDrop:
     lda a:OBJ_STATE,x
     bne LoadThenSwingAndDrop+$2C
@@ -418,9 +418,40 @@ LoadThenSwingAndDrop:
     lda #$80
     sta a:OBJ_WORK_D,x
     rts
-    cpx #$20
-    cpx a:LoadThenSwingAndDropLimits
-    brk
+    .byte $E0,$20                       ; the X speed high bytes by facing, before the move along X
+    .byte $EC,$14                       ; and after it
+    lda #$00
+    sta z:zTemp00
+    lda #$0C
+    sta z:zTemp01
+    lda a:OBJ_WORK_D,x
+    jsr VecScaleByCosine
+    lda z:zProduct2
+    sta a:OBJ_VY_HI,x
+    lda z:zProduct1
+    sta a:OBJ_VY_LO,x
+    jsr VecApplyVelocityY
+    lda a:OBJ_WORK_D,x
+    clc
+    adc #$08
+    sta a:OBJ_WORK_D,x
+    bcc StoreYHigh0E0C+3
+    lda #$80
+    sta a:OBJ_WORK_D,x
+    lda #$F0
+    sta a:OBJ_Y_LO,x
+    jsr VecApplyVelocityX
+    inc a:OBJ_WORK_E,x
+    lda a:OBJ_WORK_E,x
+    cmp #$05
+    bcc LoadThenSwingAndDrop_down
+    jmp VecClearObject
+LoadThenSwingAndDrop_down:
+    asl a
+    tay
+    lda a:LoadThenSwingAndDropHeights,y
+    sta a:OBJ_Y_LO,x
+    lda a:LoadThenSwingAndDropHeights+1,y
 
 ; @routine 0E0C:128 LoadThenRiseFast
 ; @run 70:B928

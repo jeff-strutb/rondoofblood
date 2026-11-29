@@ -2209,8 +2209,8 @@ void abi_StartScatteringPiece(void)
 }
 
 /*
- * @routine 0CAC:399 StepListAndMove
- * @run 70:BB99
+ * @routine 0CAC:397 StepListAndMove
+ * @run 70:BB97
  * WHAT IT DOES: Steps the animation list that a table at $BBAC names for the object's timer-index (doubled) and moves the object (the part of the routine at $BB4E after its table).
  * HOW: A table read (bank 70), StepObjectFrames, a tail jump into ApplyVelocity.
  * WAITS: no.

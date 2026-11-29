@@ -12,7 +12,7 @@
 
 /* A hit piece's first frame: not hit-tested for 24 frames, and the tile script that its piece's item, from the table at
  * `items` by OBJ_WORK_E, plus OBJ_WORK_D plus 1 gives. */
-static void hit_tile_piece(uint8_t slot, uint16_t items)
+void HitTilePieceBody(uint8_t slot, uint16_t items)
 {
     uint8_t piece, item, count;
     Sum sum;
@@ -31,7 +31,7 @@ static void hit_tile_piece(uint8_t slot, uint16_t items)
 
 /* BounceThenOpen with its tables at `tables`: the bounces of each piece, five bytes on what it becomes, six on the
  * speeds. */
-static void bounce_then_open(uint8_t slot, uint16_t tables)
+void BounceThenOpenBody(uint8_t slot, uint16_t tables)
 {
     enum { HOLDS = 5, SPEEDS = 6 };
     uint8_t piece, bounces, count, a, y;
@@ -92,7 +92,7 @@ static void bounce_then_open(uint8_t slot, uint16_t tables)
  */
 void HitTilePiece101A(uint8_t slot)
 {
-    hit_tile_piece(slot, 0xB019);
+    HitTilePieceBody(slot, 0xB019);
     BounceThenOpen101A(slot);
 }
 
@@ -113,7 +113,7 @@ void abi_HitTilePiece101A(void)
  */
 void BounceThenOpen101A(uint8_t slot)
 {
-    bounce_then_open(slot, 0xB016);
+    BounceThenOpenBody(slot, 0xB016);
 }
 
 void abi_BounceThenOpen101A(void)
@@ -134,7 +134,7 @@ void abi_BounceThenOpen101A(void)
  */
 void HitTilePiece117A(uint8_t slot)
 {
-    hit_tile_piece(slot, 0xB075);
+    HitTilePieceBody(slot, 0xB075);
     BounceThenOpen117A(slot, cpu.y);
 }
 
@@ -156,7 +156,7 @@ void abi_HitTilePiece117A(void)
  */
 void HitTilePiece12DA(uint8_t slot)
 {
-    hit_tile_piece(slot, 0xAEE1);
+    HitTilePieceBody(slot, 0xAEE1);
     BounceThenOpen12DA(slot);
 }
 
@@ -177,7 +177,7 @@ void abi_HitTilePiece12DA(void)
  */
 void BounceThenOpen12DA(uint8_t slot)
 {
-    bounce_then_open(slot, 0xAEDE);
+    BounceThenOpenBody(slot, 0xAEDE);
 }
 
 void abi_BounceThenOpen12DA(void)
@@ -198,7 +198,7 @@ void abi_BounceThenOpen12DA(void)
  */
 void HitTilePiece161A(uint8_t slot)
 {
-    hit_tile_piece(slot, 0xB0A5);
+    HitTilePieceBody(slot, 0xB0A5);
     BounceThenOpen161A(slot, cpu.y);
 }
 

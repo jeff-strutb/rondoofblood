@@ -13,7 +13,6 @@ ColumnRaisedB0ECB = $D957 ; column pressed
 ColumnTimersB0ECB = $D96F ; counts until it rises
 OnToD409_0ECBTarget = $D409 ; a routine of this overlay
 OnToD987_0ECBTarget = $D987 ; a routine of this overlay
-DrawColumnCell0ECB = $D595 ; a routine of this overlay
 StopAtWall0EC0:
     lda #$0A
     sta z:zProduct1

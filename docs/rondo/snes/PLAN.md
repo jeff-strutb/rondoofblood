@@ -280,6 +280,37 @@ vertical blank whose uploads don't fit; a long automated random-input run search
 is reported with its frame, and the fix is targeted residency for those objects. (An overflow would show one object's
 graphics a frame late; game state is not affected.)
 
+**Step 1's budget check, first result (2026-11-29, measured on the cart at cb35ec30).** The backgrounds use VRAM
+tables T0 (BG1's map) and T1 (BG1's tiles) only; T2-T7 are free (384 cells). OBSEL can make one table common to every
+band at most (base T2, the band's second table from T3-T6): 64 cells, 8 full-width rows. The input-driven objects
+share lines with the gallop (Death -8..171, the gallop 128..207), so their slots go in the common table. By each
+set's largest frame they need 96 cells (15 rows; kind $28 6 cells, proven from its table at $BE33 and lists at
+$BE3C); the largest frames seen in the run ~46-50. Per frame at most 54 cells in a band. Held for a ruling; then
+Jeff's question: Death on BG2 (below).
+
+**Death on BG2 (Jeff: "Could Death be moved to the BG2 layer?"): analysis, not built. Expected before measuring:**
+- (1) Priorities. Death (slot $19) is drawn after slots 84-87, 80-83 and 0-24 (the object list, $81BF) and before
+  26-79, so the sprites in front of it are set 5, kind $29, the gallop ($22, $25), Richter, the whip and kind $28;
+  behind it the carriage's kinds $21, $23, $24, $26. Expected: Death's parts all in front of the background (attribute
+  bit 7), BG1's tiles all low priority, and every other sprite in front of the background. Then BG2 high priority for
+  Death, OAM in SAT order, the sprites before Death S3 and after it S2, reproduce the PC Engine's order exactly (the
+  SNES takes the first sprite in OAM order and then its level against the layers, as the PC Engine takes the first in
+  SAT order and then its background bit). Overlaps with Death: kind $28 follows Death's place, so in most of Death's
+  frames; Richter and the whip in some. Not exact if any part of Death or of an overlapping sprite is behind the
+  background, if a frame's 64-sprite budget ends inside Death's parts, or if a line has more than 16 PC Engine sprites
+  where Death is (the PC Engine drops sprites; BG2 drops none). Expected: none of these, or a handful of frames.
+- (2) VRAM. Death's parts at offsets on the 8-pixel grid relative to each other would cost no tiles beyond its
+  cells' (162 cells, 648 tiles, 20.7 KB over the stage; 85-99 cells a part, 10.9-12.7 KB); off the grid, each frame is
+  cut again, ~60-110 tiles a frame. Expected: mostly on the grid, Death's tiles a part ~11-16 KB. Against VRAM: BG1's
+  tiles and map 16 KB, BG2's map 8 KB (64 x 64), leaving 40 KB, of which sprites keep 24-32 KB (three to four
+  tables): it fits only if a part's Death tiles are 8-16 KB, loaded at the part's start.
+- (3) Palettes. Death's parts in one or two sprite palettes, its hit flash another (the palette byte, replace or add);
+  BG palettes 3-7 free (stage 0's BG1 uses 0-2): expected to fit, if no 8 x 8 tile mixes pixels of two palettes.
+- (4) Map and edges. Death's frames up to ~96 x 96: horizontally the screen shows all 256 columns of a 32-wide map, so
+  a 64-wide map is needed; vertically 224 + the frame's height > 256, so 64 high. Expected: 64 x 64 (8 KB).
+- (5) In-place edits. Expected: the mask stretch (power-on frames ~1125-1300, MaskVramRowsRandom) edits cells of
+  Death's (its appearance). If so, the composed BG2 tiles need the same edits.
+
 ## 5. Work order for stage 0 (the next prototype)
 
 1. Rebuild the translator's output without imitation: every window operand and pointer table resolved at

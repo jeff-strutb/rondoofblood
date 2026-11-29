@@ -1,0 +1,53 @@
+# Porting a stage: the playbook (lessons from stage 0)
+
+Read [CLAUDE.md](../../../CLAUDE.md) first: a true native port, nothing imitating the PC Engine. This page is the
+short method; the detail behind each line is in PLAN 4a-4c and HANDOVER-4c.
+
+## The order, per stage
+
+1. **Enumerate from the game's data, not from runs.** The stage's object bank's kind table (stage 0: bank $70, sector
+   0259, $AB3A), each kind's handler, what spawns it (spawn tables, objects spawning objects, Richter's sub-weapons,
+   item crash, pickups), its sprite set and the frames its code can set, how many can exist at once. Include the
+   stage's ending and boss as parts of their own. Runs only validate.
+2. **Split the kinds:** deterministic (a pure function of the game frame: check the code for pad, player-state or
+   random reads) and input-driven.
+3. **Plan sprite VRAM at build time** (`tools/snes/port/`): deterministic sets resident by stage part, animated by
+   OBSEL name select per frame and band through HDMA (a repeating loop costs no uploads); input-driven kinds in fixed
+   slots in the table every band shares (T2), sized from their frames. Report the fit per part and band before
+   building; if it doesn't fit, stop and report by how much.
+4. **Palettes, BG, raster** per stage from the census: more than 8 palettes on screen means HDMA palette bands or
+   merging; check every candidate against the original's colours.
+5. **Build, then check:** `sprcheck.py` sampled pictures pixel-identical; game RAM against the previous build with
+   every difference explained; frames finished and the vblank counters.
+6. **Stress test before calling it done:** random input, several seeds, long enough to reach the stage's end and
+   boss. Counters: slot misses, late loads, unplaced objects, traps. Every trap there is unported code play reaches.
+7. A 50 s video with sound (`snesbox --wav`).
+
+## SNES budget facts (measured on stage 0)
+
+- Sprites on one line see 16 KB: 128 cells of 16x16. The PC Engine's game expects far more; OBSEL name select by
+  band is how the SNES reaches the rest of VRAM.
+- VRAM is written only between frames: ~37 lines. Fixed costs were ~10 lines (OAM 3.8, map 4.6, raster 1.2, entry
+  0.5). DMA moves ~170 bytes a line; each DMA start costs ~950 master clocks of setup.
+- One DMA start writes one contiguous VRAM run (one $2116 address): a 16x16 cell is two 64-byte halves 256 words
+  apart. Batch loads only where the planner placed them side by side.
+- Send OAM, colours and the map only when they change.
+- A BG layer suits one rigid object whose parts sit on the 8-pixel grid and use one palette per tile (Death and the
+  carriage both failed this).
+- The S-CPU must never block on the SPC700: queue and check back next frame.
+
+## Bugs that cost the most time (check for them first)
+
+- The planner's game frame and the cart's off by one: every frame drew the previous frame's sprites.
+- A whole sprite record dropped when one piece was off screen.
+- 8-bit A with 16-bit X: TAX takes B as X's high byte (MoveMap's garbage counts; a buffer index lost across a call).
+- The S-CPU never unmasked interrupts: the line interrupt never fired, and a checker that modelled the design
+  instead of reading the real picture could not see it.
+- Routines reached only by play (the ending's Native_ClearStageBitRows) trap: the stress test finds them.
+
+## How to work
+
+- Write the expected numbers before each change; measure after; one change at a time.
+- When Jeff has ruled headroom plus a stress test, don't go back to proofs.
+- Work alone in one session (no subagents); compact rather than start a new session.
+- Lead with the SNES's own technique when a budget doesn't fit, and check it against the original before using it.

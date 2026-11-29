@@ -708,7 +708,8 @@ void BobFallThenState2_12DC(uint8_t slot)
     SteerAndBob12DC(slot);
     jsr_pop();
     jsr_push(0xBEEB);
-    FallToFloorA4_12DC(slot);
+    cpu.x = slot;
+    abi_FallToFloorA4_12DC();
     jsr_pop();
     if ((cpu.p & P_C) == 0) {
         return;

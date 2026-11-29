@@ -3,7 +3,7 @@
 ; WHAT IT DOES: Goes to the substate's handler.
 ; HOW: A table of handlers at $D82E.
 ; WAITS: no.
-; Entry: X object. Exit: as the last instruction, call or jump left them.
+; Entry: X the object. Exit: as the handler leaves them.
 BySubstate0940D81CHandlers = $D82E ; a handler per substate
 BySubstate0940D81C:
     lda a:OBJ_SUBSTATE,x
@@ -20,7 +20,7 @@ BySubstate0940D81C:
 ; WHAT IT DOES: Picks one of two kinds at random and goes to the next substate.
 ; HOW: NextRandom.
 ; WAITS: no.
-; Entry: X object. Exit: as the last instruction, call or jump left them.
+; Entry: X the object. Exit: X kept; no caller reads more (it ends an object's handler).
 PickMinionKind0940:
     jsr VecNextRandom
     and #$01
@@ -34,7 +34,7 @@ PickMinionKind0940:
 ; WHAT IT DOES: Starts the picked kind in an empty slot of $34-$37, facing this way, each keeping the other's slot; with none, state 2 ($D86F).
 ; HOW: A walk of the kinds.
 ; WAITS: no.
-; Entry: X object. Exit: as the last instruction, call or jump left them.
+; Entry: X the object. Exit: X kept; no caller reads more (it ends an object's handler).
 StartMinion0940Kinds = $D86D ; two kinds
 StartMinion0940:
     ldy a:OBJ_PIECE_PLACE,x
@@ -65,7 +65,7 @@ StartMinion0940_at1:
 ; WHAT IT DOES: State 2, substate 0.
 ; HOW: Stores.
 ; WAITS: no.
-; Entry: X object. Exit: as the last instruction, call or jump left them.
+; Entry: X the object. Exit: X kept; no caller reads more (it ends an object's handler).
 EndSummon0940:
     lda #$02
     sta a:OBJ_STATE,x
@@ -77,7 +77,7 @@ EndSummon0940:
 ; WHAT IT DOES: Once the minion's slot no longer holds its kind, state 2.
 ; HOW: A compare of the kind.
 ; WAITS: no.
-; Entry: X object. Exit: as the last instruction, call or jump left them.
+; Entry: X the object. Exit: X kept; no caller reads more (it ends an object's handler).
 WaitWhileMinionLives0940Kinds = $D86D ; two kinds
 WaitWhileMinionLives0940:
     ldy a:OBJ_PIECE_PLACE,x
@@ -94,7 +94,7 @@ WaitWhileMinionLives0940:
 ; WHAT IT DOES: State 0 loads it off the right with a wait. Every wait starts a kind $3C drop with a random argument in an empty slot of $30-$33.
 ; HOW: ClearObjectInY, StartObjectAtPlace, NextRandom.
 ; WAITS: no.
-; Entry: X object. Exit: as the last instruction, call or jump left them.
+; Entry: X the object. Exit: X kept; no caller reads more (it ends an object's handler).
 DripEmitter0940:
     lda a:OBJ_STATE,x
     bne DripEmitter0940_at0
@@ -134,7 +134,7 @@ DripEmitter0940_at3:
 ; WHAT IT DOES: State 0 loads it. While its drop (OBJ_WORK_D) is kind $3C, steps the list at $D904 with the frame's X offset; else cleared.
 ; HOW: StepObjectFrames.
 ; WAITS: no.
-; Entry: X object. Exit: as the last instruction, call or jump left them.
+; Entry: X the object. Exit: X kept; no caller reads more (it ends an object's handler).
 SplashOfDrop0940List = $D904 ; a frame list
 SplashOfDrop0940Dx = $D925 ; X offset by frame
 SplashOfDrop0940:
@@ -172,7 +172,7 @@ SplashOfDrop0940_at2:
 ; WHAT IT DOES: As SplashOfDrop0940 with the list at $D963 and both offsets.
 ; HOW: StepObjectFrames.
 ; WAITS: no.
-; Entry: X object. Exit: as the last instruction, call or jump left them.
+; Entry: X the object. Exit: X kept; no caller reads more (it ends an object's handler).
 TrailOfDrop0940List = $D963 ; a frame list
 TrailOfDrop0940Offsets = $D98C ; X and Y offset by frame
 TrailOfDrop0940:
@@ -210,7 +210,7 @@ TrailOfDrop0940_at2:
 ; WHAT IT DOES: Sets the door ready and runs ExitWhenDoorHit093A.
 ; HOW: A store and a tail jump.
 ; WAITS: no.
-; Entry: X object. Exit: as the last instruction, call or jump left them.
+; Entry: X the object. Exit: X kept; no caller reads more (it ends an object's handler).
 ReadyDoorThenExit0940:
     lda #$01
     sta a:PlayerDoorReady
@@ -221,7 +221,9 @@ ReadyDoorThenExit0940:
 ; WHAT IT DOES: Sets the door ready and runs the stage trigger object ($8AFC).
 ; HOW: A store and a tail jump.
 ; WAITS: no.
-; Entry: X object. Exit: as the last instruction, call or jump left them.
+; Entry: X the object. Exit: as StageTriggerObjectB (a tail jump into the stage overlay at $8000, through
+; routine_at: two stage overlays hold that code, and its typed result is private to its file); no caller reads
+; more (it ends an object's handler).
 ReadyDoorThenTrigger0940:
     lda #$01
     sta a:PlayerDoorReady
@@ -232,7 +234,7 @@ ReadyDoorThenTrigger0940:
 ; WHAT IT DOES: Goes to the state's handler.
 ; HOW: A table of handlers at $D9BE.
 ; WAITS: no.
-; Entry: X object. Exit: as the last instruction, call or jump left them.
+; Entry: X the object. Exit: as the handler leaves them.
 ByState0940D9ACHandlers = $D9BE ; a handler per state
 ByState0940D9AC:
     lda a:OBJ_STATE,x
@@ -249,7 +251,8 @@ ByState0940D9AC:
 ; WHAT IT DOES: A platform: frame 7 for odd numbers. Once the player stands on it ($30 by $16), starts a kind $33 below and: even numbers sink at $0140 with a wait; others at $DA19.
 ; HOW: ContactWithPlayer.
 ; WAITS: no.
-; Entry: X object. Exit: as the last instruction, call or jump left them.
+; Entry: X the object. Exit: X kept; no caller reads more (it ends an object's handler). With a rider it runs on into
+; HoldPlayerForRide0940 with A $80, or goes to HoldPlayerForOtherRide0940 with the new object's slot.
 ElevatorWaitForRider0940:
     tst #$01,a:OBJ_START_ARG,x
     beq ElevatorWaitForRider0940_at0
@@ -282,7 +285,8 @@ ElevatorWaitForRider0940_at0:
 ; WHAT IT DOES: The player's piece place A, start pose 2 and swoop count 0; loop flag bit 0, then on ($DA15).
 ; HOW: Stores.
 ; WAITS: no.
-; Entry: X object. Exit: as the last instruction, call or jump left them.
+; Entry: A the player's piece place, X the object. Exit: X and Y kept; HoldPlayerForOtherRide0940 reads Y after it
+; (it keeps the new object's slot). It runs on into NextStateOfPlatform0940.
 HoldPlayerForRide0940:
     sta a:OBJ_PIECE_PLACE
     lda #$02
@@ -297,7 +301,7 @@ HoldPlayerForRide0940:
 ; WHAT IT DOES: Goes on.
 ; HOW: An increment.
 ; WAITS: no.
-; Entry: X object. Exit: as the last instruction, call or jump left them.
+; Entry: X the object. Exit: X and Y kept; its callers read no other register after it.
 NextStateOfPlatform0940:
     inc a:OBJ_STATE,x
 NextStateOfPlatform0940_at0:
@@ -308,7 +312,9 @@ NextStateOfPlatform0940_at0:
 ; WHAT IT DOES: Holds the player with $40 ($DA02), marks the other object's argument and goes on.
 ; HOW: HoldPlayerForRide0940.
 ; WAITS: no.
-; Entry: X object. Exit: as the last instruction, call or jump left them.
+; Entry: X the object, Y the other object's slot. Exit: X kept; no caller reads more (it ends an object's handler).
+; The state goes on twice: once in HoldPlayerForRide0940, which runs on into NextStateOfPlatform0940 before it
+; returns, and once more after, as the bytes do.
 HoldPlayerForOtherRide0940:
     lda #$40
     bsr HoldPlayerForRide0940
@@ -321,7 +327,7 @@ HoldPlayerForOtherRide0940:
 ; WHAT IT DOES: With the player's weight, floats to Y $9C; the wait over, on.
 ; HOW: FloatToLine0940.
 ; WAITS: no.
-; Entry: X object. Exit: as the last instruction, call or jump left them.
+; Entry: X the object. Exit: X kept; no caller reads more (it ends an object's handler).
 FloatThenNext0940:
     lda #$30
     sta z:zTemp08
@@ -341,7 +347,7 @@ FloatThenNext0940_at0:
 ; WHAT IT DOES: Follows the scroll bands ($DB20), floats to Y $9C and drifts ($DAC6). After its wait, a standing player is pushed along, with a dip as they step on.
 ; HOW: ContactWithPlayer and zPlayerPush.
 ; WAITS: no.
-; Entry: X object. Exit: as the last instruction, call or jump left them.
+; Entry: X the object. Exit: X kept; no caller reads more (it ends an object's handler).
 RideAndCarryPlayer0940:
     jsr MoveAgainstScrollBand0940
     lda #$9C
@@ -393,7 +399,7 @@ RideAndCarryPlayer0940_at3:
 ; WHAT IT DOES: Steps the list at $DB15 (odd numbers' frames 6 on). At the argument's end frame turns back at -$0190; else eases toward rest from the left, and moves sideways.
 ; HOW: ApplyVelocityX.
 ; WAITS: no.
-; Entry: X object. Exit: as the last instruction, call or jump left them.
+; Entry: X the object. Exit: X kept; RideAndCarryPlayer0940 reads no register after it.
 DriftWithTheCurrent0940List = $DB15 ; a frame list
 DriftWithTheCurrent0940Ends = $DB1E ; end frame by argument
 DriftWithTheCurrent0940:
@@ -439,7 +445,7 @@ DriftWithTheCurrent0940_at2:
 ; WHAT IT DOES: Moves the object against its scroll band's movement this frame, in X and Y.
 ; HOW: The band's scroll less the main one, subtracted from the position.
 ; WAITS: no.
-; Entry: X object. Exit: as the last instruction, call or jump left them.
+; Entry: X the object. Exit: X kept; RideAndCarryPlayer0940 reads no register after it.
 MoveAgainstScrollBand0940:
     lda a:OBJ_SCROLL_BAND,x
     and #$7F
@@ -497,7 +503,7 @@ MoveAgainstScrollBand0940_at1:
 ; WHAT IT DOES: On map screens other than 0 and 3, every wait starts a kind $46 object in a free slot from $20; the next wait is this one's argument, or $20 before screen 3.
 ; HOW: FindFreeSlotFrom20.
 ; WAITS: no.
-; Entry: X object. Exit: as the last instruction, call or jump left them.
+; Entry: X the object. Exit: X kept; no caller reads more (it ends an object's handler).
 SpawnAtScreensEnds0940:
     lda a:OBJ_STATE,x
     bne SpawnAtScreensEnds0940_at0
@@ -532,7 +538,9 @@ SpawnAtScreensEnds0940_at2:
 ; WHAT IT DOES: State 0: loads it with attribute $8F at a random place, facing the player, leaping at -$0A with sound $98. Later at $DD4A.
 ; HOW: Position tables.
 ; WAITS: no.
-; Entry: X object. Exit: as the last instruction, call or jump left them.
+; Entry: X the object. Exit: X kept; no caller reads more (it ends an object's handler). Later states go to
+; FishFlight0940 with the state. Y at SoundCommand (a tail jump) is passed as 0: it only pushes and pulls it back
+; (Jeff, 2026-11-28).
 FishLeapOut0940Ys = $DD3E ; four Y
 FishLeapOut0940Xs = $DD42 ; eight X
 FishLeapOut0940:
@@ -569,7 +577,9 @@ FishLeapOut0940:
 ; WHAT IT DOES: State 1: a hit turns it into sprite set 3 rising slowly; else its paling counts out, at Y $A0-$AF bursting debris, moving and falling while the list at $DDAD steps. Later at $DDC0.
 ; HOW: StartDebrisBurst.
 ; WAITS: no.
-; Entry: X object. Exit: as the last instruction, call or jump left them.
+; Entry: A the state (not 0), X the object. Exit: X kept; no caller reads more (it ends an object's handler). Y at
+; SoundCommand and StartDebrisBurst is passed as 0: each only pushes and pulls it back, and nothing reads it after
+; (Jeff, 2026-11-28).
 FishFlight0940List = $DDAD ; a frame list
 FishFlight0940:
     dec a
@@ -625,7 +635,7 @@ FishFlight0940_at2:
 ; WHAT IT DOES: Palette $8B, moves down and is cleared when the list at $DDD9 ends.
 ; HOW: ApplyVelocityY.
 ; WAITS: no.
-; Entry: X object. Exit: as the last instruction, call or jump left them.
+; Entry: X the object. Exit: X kept; no caller reads more (it ends an object's handler).
 FishSink0940List = $DDD9 ; a frame list
 FishSink0940:
     lda #$8B

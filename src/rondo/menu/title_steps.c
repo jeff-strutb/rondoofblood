@@ -163,7 +163,7 @@ void abi_TitleSetUp(void)
  * @run 6B:8205
  * WHAT IT DOES: The screen's first sub-mode: the screen state cleared, the objects' fields at
  * $2A68, $2A8A, $2A8B, $2A70 and $2A71 cleared, list 1 started on channel 0 as kind 2 and script 3
- * on slot 0 as kind 1, zTemp3F and the script's step cleared, and on to the next sub-mode.
+ * on slot 0 as kind 1, zTitleBeginCleared and the script's step cleared, and on to the next sub-mode.
  * HOW: ClearScreenState, five stores, the two starts, two stores and zGameSubMode counted up.
  * WAITS: no.
  * Entry: X the doubled sub-mode and Y kept (ClearScreenState saves them). Exit: A and Y 3, X 0, N and Z from the new sub-mode; C and V kept.
@@ -186,7 +186,7 @@ Exit TitleScreenBegin(uint8_t kept_x, uint8_t kept_y)
     jsr_push(0x8221);
     (void)StartScriptSlot0Kind1(3);
     jsr_pop();
-    WR8(ZP->_gap_003F[0], 0);
+    WR8(ZP->title_begin_cleared, 0);
     WR8(ZP->wait_timer4, 0);
     exit.a = 3;
     exit.x = 0;

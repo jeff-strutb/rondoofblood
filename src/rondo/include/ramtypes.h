@@ -65,7 +65,8 @@ typedef struct {
     uint8_t fade_active; /* zFadeActive */
     uint8_t _gap_003D[1]; /* no name yet: $203D-$203D */
     uint8_t attract_step; /* zAttractStep */
-    uint8_t _gap_003F[6]; /* no name yet: $203F-$2044 */
+    uint8_t title_begin_cleared; /* zTitleBeginCleared */
+    uint8_t _gap_0040[5]; /* no name yet: $2040-$2044 */
     uint8_t raster_effect; /* zRasterEffect */
     uint8_t raster_arg; /* zRasterArg */
     uint8_t frame_count; /* zFrameCount */
@@ -220,6 +221,7 @@ _Static_assert(ZeroPageRec_BASE + offsetof(ZeroPageRec, vdc_status) + 0 == zVdcS
 _Static_assert(ZeroPageRec_BASE + offsetof(ZeroPageRec, paused) + 0 == zPaused, "ZeroPageRec.paused is not at zPaused");
 _Static_assert(ZeroPageRec_BASE + offsetof(ZeroPageRec, fade_active) + 0 == zFadeActive, "ZeroPageRec.fade_active is not at zFadeActive");
 _Static_assert(ZeroPageRec_BASE + offsetof(ZeroPageRec, attract_step) + 0 == zAttractStep, "ZeroPageRec.attract_step is not at zAttractStep");
+_Static_assert(ZeroPageRec_BASE + offsetof(ZeroPageRec, title_begin_cleared) + 0 == zTitleBeginCleared, "ZeroPageRec.title_begin_cleared is not at zTitleBeginCleared");
 _Static_assert(ZeroPageRec_BASE + offsetof(ZeroPageRec, raster_effect) + 0 == zRasterEffect, "ZeroPageRec.raster_effect is not at zRasterEffect");
 _Static_assert(ZeroPageRec_BASE + offsetof(ZeroPageRec, raster_arg) + 0 == zRasterArg, "ZeroPageRec.raster_arg is not at zRasterArg");
 _Static_assert(ZeroPageRec_BASE + offsetof(ZeroPageRec, frame_count) + 0 == zFrameCount, "ZeroPageRec.frame_count is not at zFrameCount");

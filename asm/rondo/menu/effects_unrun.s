@@ -24,15 +24,15 @@ EndingEffectFadeA_at1:
     asl a
     tay
     bcc EndingEffectFadeA_at2
-    lda a:$9412,y
+    lda a:EndingFadeNegativeListsA,y
     sta z:zTemp00
-    lda a:$9413,y
+    lda a:EndingFadeNegativeListsA+1,y
     sta z:zTemp01
     bra EndingEffectFadeA_at3
 EndingEffectFadeA_at2:
-    lda a:$9402
+    lda a:OverlayEffectFadeLists
     sta z:zBiosAl
-    lda a:$9403
+    lda a:OverlayEffectFadeLists+1
     sta z:zBiosAh
     lda (zBiosAl),y
     sta z:zTemp00
@@ -123,15 +123,15 @@ EndingEffectFadeB_at1:
     asl a
     tay
     bcc EndingEffectFadeB_at2
-    lda a:$940E,y
+    lda a:EndingFadeNegativeListsB,y
     sta z:zTemp00
-    lda a:$940F,y
+    lda a:EndingFadeNegativeListsB+1,y
     sta z:zTemp01
     bra EndingEffectFadeB_at3
 EndingEffectFadeB_at2:
-    lda a:$9402
+    lda a:OverlayEffectFadeLists
     sta z:zBiosAl
-    lda a:$9403
+    lda a:OverlayEffectFadeLists+1
     sta z:zBiosAh
     lda (zBiosAl),y
     sta z:zTemp00
@@ -222,15 +222,15 @@ EndingEffectFadeC_at1:
     asl a
     tay
     bcc EndingEffectFadeC_at2
-    lda a:$9410,y
+    lda a:EndingFadeNegativeListsC,y
     sta z:zTemp00
-    lda a:$9411,y
+    lda a:EndingFadeNegativeListsC+1,y
     sta z:zTemp01
     bra EndingEffectFadeC_at3
 EndingEffectFadeC_at2:
-    lda a:$9402
+    lda a:OverlayEffectFadeLists
     sta z:zBiosAl
-    lda a:$9403
+    lda a:OverlayEffectFadeLists+1
     sta z:zBiosAh
     lda (zBiosAl),y
     sta z:zTemp00
@@ -321,15 +321,15 @@ EndingEffectFadeD_at1:
     asl a
     tay
     bcc EndingEffectFadeD_at2
-    lda a:$9416,y
+    lda a:EndingFadeNegativeListsD,y
     sta z:zTemp00
-    lda a:$9417,y
+    lda a:EndingFadeNegativeListsD+1,y
     sta z:zTemp01
     bra EndingEffectFadeD_at3
 EndingEffectFadeD_at2:
-    lda a:$9402
+    lda a:OverlayEffectFadeLists
     sta z:zBiosAl
-    lda a:$9403
+    lda a:OverlayEffectFadeLists+1
     sta z:zBiosAh
     lda (zBiosAl),y
     sta z:zTemp00

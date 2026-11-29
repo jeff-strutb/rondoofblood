@@ -797,11 +797,11 @@ void abi_ListThenResetOther0EBD(void)
  * WAITS: no.
  * Entry: X object. Exit: as the last call, compare or load left them.
  */
-bool FallToFloorA4_12DC(uint8_t slot, uint8_t y, bool carry)
+bool FallToFloorA4_12DC(uint8_t slot, uint8_t *y, bool carry)
 {
     WR8(ZP->product.mid, 0x04);
     jsr_push(0xBBFD);
-    (void)ProbeTerrain(0x22, slot, y, carry);
+    *y = ProbeTerrain(0x22, slot, *y, carry).column;
     jsr_pop();
     move(slot, 0xBC00);
     gravity(slot, 0xBC03);
@@ -814,8 +814,10 @@ bool FallToFloorA4_12DC(uint8_t slot, uint8_t y, bool carry)
 
 void abi_FallToFloorA4_12DC(void)
 {
-    bool landed = FallToFloorA4_12DC(cpu.x, cpu.y, (cpu.p & P_C) != 0);
+    uint8_t y = cpu.y;
+    bool landed = FallToFloorA4_12DC(cpu.x, &y, (cpu.p & P_C) != 0);
 
+    cpu.y = y;                                  /* the probed column, which a caller's sound command keeps */
     abi_flag(P_C, landed);                      /* its callers branch on C */
 }
 
@@ -827,11 +829,11 @@ void abi_FallToFloorA4_12DC(void)
  * WAITS: no.
  * Entry: X object. Exit: as the last call, compare or load left them.
  */
-bool FallToFloor93_12DE(uint8_t slot, uint8_t y, bool carry)
+bool FallToFloor93_12DE(uint8_t slot, uint8_t *y, bool carry)
 {
     WR8(ZP->product.mid, 0x0A);
     jsr_push(0xCAFD);
-    (void)ProbeTerrain(0x22, slot, y, carry);
+    *y = ProbeTerrain(0x22, slot, *y, carry).column;
     jsr_pop();
     move(slot, 0xCB00);
     gravity(slot, 0xCB03);
@@ -844,8 +846,10 @@ bool FallToFloor93_12DE(uint8_t slot, uint8_t y, bool carry)
 
 void abi_FallToFloor93_12DE(void)
 {
-    bool landed = FallToFloor93_12DE(cpu.x, cpu.y, (cpu.p & P_C) != 0);
+    uint8_t y = cpu.y;
+    bool landed = FallToFloor93_12DE(cpu.x, &y, (cpu.p & P_C) != 0);
 
+    cpu.y = y;                                  /* the probed column, which a caller's sound command keeps */
     abi_flag(P_C, landed);                      /* its callers branch on C */
 }
 

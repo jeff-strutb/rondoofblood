@@ -61,7 +61,7 @@ void FallListThenClear0EC0(uint8_t slot);
 void abi_FallListThenClear0EC0(void);
 void LoadHitBoxAndSpawn117F(uint8_t slot);
 void abi_LoadHitBoxAndSpawn117F(void);
-void SpawnWhileEarly12DC(uint8_t slot);
+uint8_t SpawnWhileEarly12DC(uint8_t slot, uint8_t y);
 void abi_SpawnWhileEarly12DC(void);
 void NextSubstateByTable13FC(uint8_t slot);
 void abi_NextSubstateByTable13FC(void);

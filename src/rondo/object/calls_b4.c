@@ -795,20 +795,20 @@ void abi_LoadHitBoxAndSpawn117F(void)
  * WAITS: no.
  * Entry: X object. Exit: as the last call, compare or load left them.
  */
-void SpawnWhileEarly12DC(uint8_t slot)
+uint8_t SpawnWhileEarly12DC(uint8_t slot, uint8_t y)
 {
     if (RD8(OBJ->anim_step[slot]) >= 0x05) {
-        return;
+        return y;
     }
     if ((RD8(OBJ->work_h[slot]) & 0x07) != 0) {
-        return;
+        return y;
     }
-    (void)start_in_free_slot(slot, false, 0x2E, 0xBDC0, 0xBDC7);
+    return start_in_free_slot(slot, false, 0x2E, 0xBDC0, 0xBDC7);
 }
 
 void abi_SpawnWhileEarly12DC(void)
 {
-    SpawnWhileEarly12DC(cpu.x);
+    cpu.y = SpawnWhileEarly12DC(cpu.x, cpu.y);  /* the Y its caller carries on */
 }
 
 /*

@@ -77,10 +77,23 @@ MSh     = $38
 MBuf16  = $3A
 OamHigh = $3C
 PT      = $40
+FlatLine = $42                  ; the first SNES line sprite palette 0 is flat on ($FFFF none: raster.s RasterFlatLine)
+FlatSlot = $44                  ; the SNES palette of the flat colours this table ($FF none yet)
+Ovl     = $46                   ; 1: an object of the flat overlay (as given); 2: and its slot is OvlSlot
+OvlSlot = $48
+ClipNext = $4A                  ; the next clip buffer (0-15)
+ClipSrc = $4C                   ; 3: a cell's graphics (ClipCell)
+ClipRows = $50                  ; the top rows of the overlay piece above the flat line
+ClipFlip = $52                  ; $80: the object flipped down
 ; diagnosis (nsat.py reads them from a BW-RAM dump): the sprite table's entries as the PC Engine's SAT would hold them
 VSatLog = $420000               ; 64 x 8: this table's entries so far (zp $00-$07 at each NativeSatEntry)
 VSatN   = $420F00               ; 2: entries so far
-VSatDone = $423000              ; 2 x $800, by buffer: the last whole table's entries (64 x 8), at + $200 its OAM, at
+ClipMark = $421780              ; 16 x 2: the upload count each clip buffer's upload is done at
+ClipBuf = $421800               ; 16 x 128: row-clipped copies of cells for the flat overlay (FlatOverlay)
+CLIPBANK = ClipBuf & $FF0000
+FLAT_COLOUR = $7C00             ; the PC Engine's $007 (blue 7) as the SNES's
+RasterFlatLineAt = RasterPal    ; raster.s RasterFlatLine (16-bit)
+VSatDone = $423000              ; 4 x $800, by SprFrame AND 3: the whole tables' entries (64 x 8), at + $200 its OAM, at
                                 ; + $700 its entries' count (2) and SprFrame (2)
 VTabLog = $421500               ; 64 x 4 by SprFrame AND 63: uploads the table queued (2), NmiCount at its hand-over
 VShownLog = $421600             ; 64 x 2 by SprFrame AND 63: NmiCount when the S-CPU showed it (scpu.s)
@@ -110,6 +123,15 @@ NativeSatOpen:
     lda #$0000
     sta z:OamIdx
     sta z:PalOver
+    sta z:Ovl
+    lda #$00FF
+    sta z:FlatSlot
+.ifdef FLATTEST
+    lda #FLATTEST               ; a test build (ncart.py --flattest LINE): the flat line forced
+.else
+    lda f:RasterFlatLineAt      ; where sprite palette 0 is flat this frame (raster.s, set before the sprite writer)
+.endif
+    sta z:FlatLine
     lda f:OamSeq                ; this table's buffer: the other one from the last handed over
     inc a
     and #$0001
@@ -431,9 +453,67 @@ EmitCell:
     cmp #128
     bcc :+
     jmp @skip
-:   ; the cell's OAM slot (one 16 x 16 cell, or a 32 x 32 object's four in a quad), its graphics queued for upload
-    ; when the slot is new to it
+:   lda z:Ovl                   ; sprite palette 0 below the flat line (the raster effects 8, 14, 23, 25, 29)
+    bne @plain
+    lda z:SPal
+    and #$00FF
+.ifdef FLATPAL
+    cmp #FLATPAL                ; a test build: another palette flattened in place of 0
+.endif
+    bne @plain
+    lda z:FlatLine
+    cmp #224
+    bcs @plain                  ; no flat line on the picture
     lda z:SBig
+    and #$00FF
+    beq :+
+    lda #16
+:   clc
+    adc #16
+    adc z:SY                    ; the line below the object
+    sec
+    sbc z:FlatLine
+    beq @plain
+    bmi @plain                  ; wholly above the flat line
+    lda z:SY
+    sec
+    sbc z:FlatLine
+    bmi @cross
+    ; wholly on or below it: in the flat colours
+    jsr FlatSlotGet
+    asl a
+    sta z:MI2
+    lda z:SAttr
+    pha
+    lda z:SPal
+    pha
+    sep #$20
+    .a8
+    lda z:SAttr
+    and #$F1
+    ora z:MI2
+    sta z:SAttr
+    lda #$10
+    sta z:SPal
+    rep #$20
+    .a16
+    jsr EmitCell
+    pla
+    sta z:SPal
+    pla
+    sta z:SAttr
+    jmp @skip
+@cross:
+    jsr FlatOverlay             ; crossing it: its pieces from the line down, flat, in front of it
+@plain:
+    ; the cell's OAM slot (one 16 x 16 cell, or a 32 x 32 object's four in a quad), its graphics queued for upload
+    ; when the slot is new to it
+    lda z:Ovl
+    cmp #$0002
+    bne :+
+    lda z:OvlSlot               ; a clipped copy's slot
+    bra @tile
+:   lda z:SBig
     and #$00FF
     beq @single
     lda z:SCell
@@ -1036,6 +1116,8 @@ TakeSlot:
     beq :+
     cmp z:CellTmp
     beq :+                      ; the same cell (its graphics again)
+    cmp #$0200
+    bcs :+                      ; a clipped copy (FlatOverlay): no cell's
     tax                         ; the cell it held, if that cell still says so, has no slot now
     lda f:CellSlot,x
     and #$007F
@@ -1170,8 +1252,8 @@ PalSlot:
 @take:
     stx z:PalP
     lda f:SlotPal,x             ; the PC Engine palette it held has none now
-    cmp #$FF
-    beq :+
+    cmp #$10
+    bcs :+
     rep #$20
     .a16
     and #$000F
@@ -1206,6 +1288,358 @@ Bit16:
 .i8
 NativeSatClear:
     ldx #$FF
+    rts
+
+; ------------------------------------------------------------------------------------------- the flat overlay
+;
+; Raster effects 8, 14, 23, 25 and 29 turn sprite palette 0's fifteen colours into $007 from a line down (raster.s
+; gives the first SNES line wholly flat, RasterFlatLine). An object in palette 0 wholly on or below it is drawn in a
+; SNES palette of those flat colours (FlatSlot); one crossing it gets, in front of it in OAM, its pieces from the line
+; down in the flat palette: a piece wholly below with its own cell, the piece the line crosses with a copy of its
+; cell whose rows above the line are clear (ClipBuf, uploaded like a changed cell).
+
+; A (16-bit): this table's flat SNES palette, taken the first time (one no object used this table). 16-bit.
+FlatSlotGet:
+    .a16
+    .i16
+    lda z:FlatSlot
+    and #$00FF
+    cmp #$0008
+    bcc @have
+    ldx #$0000
+@look:
+    sep #$20
+    .a8
+    lda f:SlotPalFrame,x
+    cmp f:SprFrame
+    bne @take
+    rep #$20
+    .a16
+    inx
+    cpx #$0008
+    bne @look
+    jsl NativeTrap              ; all eight SNES sprite palettes used this table: none for the flat colours
+    .word $FFF3
+@take:
+    .a8
+    lda f:SlotPal,x             ; the PC Engine palette it held has none now
+    cmp #$10
+    bcs :+
+    phx
+    rep #$20
+    .a16
+    and #$000F
+    tax
+    sep #$20
+    .a8
+    lda #$FF
+    sta f:PalSlotOf,x
+    plx
+:   lda #$10
+    sta f:SlotPal,x
+    lda f:SprFrame
+    sta f:SlotPalFrame,x
+    txa
+    sta z:FlatSlot
+    rep #$20
+    .a16
+    txa
+@have:
+    rts
+
+; The object at SX, SY (SBig: 32 x 32), cell SCell, which the flat line crosses: its pieces from the line down as
+; overlay objects, flat. Everything about the object kept. 16-bit.
+FlatOverlay:
+    .a16
+    .i16
+    lda z:SX
+    pha
+    lda z:SY
+    pha
+    lda z:SCell
+    pha
+    lda z:SAttr                 ; SAttr and SBig
+    pha
+    lda z:SPal
+    pha
+    jsr FlatSlotGet
+    asl a
+    sta z:MI2
+    sep #$20
+    .a8
+    lda z:SAttr
+    and #$F1
+    ora z:MI2
+    sta z:SAttr
+    stz z:ClipFlip+1
+    and #$80
+    beq :+
+    lda #$0F                    ; flipped down: cell row 15 - k on screen row k
+:   sta z:ClipFlip
+    lda #$10
+    sta z:SPal
+    lda #$00
+    sta z:SBig
+    rep #$20
+    .a16
+    lda #$0001
+    sta z:Ovl
+    ldy #$0000                  ; piece y: column y AND 1, row y >> 1 (one piece for a 16 x 16 object)
+@piece:
+    tya
+    and #$0001
+    sta z:MI3
+    lda 3,s                     ; one piece of a 16 x 16 object: in its place
+    and #$0100
+    beq :+
+    lda z:SAttr
+    and #$0040
+    beq :+
+    lda z:MI3
+    eor #$0001
+    sta z:MI3
+:   lda z:MI3
+    asl a
+    asl a
+    asl a
+    asl a
+    clc
+    adc 9,s                     ; the object's SX
+    sta z:SX
+    tya
+    lsr a
+    sta z:MI3
+    lda 3,s
+    and #$0100
+    beq :+
+    lda z:SAttr
+    and #$0080
+    beq :+
+    lda z:MI3
+    eor #$0001
+    sta z:MI3
+:   lda z:MI3
+    asl a
+    asl a
+    asl a
+    asl a
+    clc
+    adc 7,s                     ; the object's SY
+    sta z:SY
+    tya
+    clc
+    adc 5,s
+    sta z:SCell
+    lda z:SY                    ; wholly above the line: nothing
+    clc
+    adc #16
+    sec
+    sbc z:FlatLine
+    beq @next
+    bmi @next
+    phy
+    lda z:SY
+    sec
+    sbc z:FlatLine
+    bpl @whole
+    eor #$FFFF                  ; the piece's top rows above the line
+    inc a
+    sta z:ClipRows
+    lda z:SCell
+    jsr ClipCell
+    sta z:OvlSlot
+    lda #$0002
+    sta z:Ovl
+    jsr EmitCell
+    lda #$0001
+    sta z:Ovl
+    bra @done1
+@whole:
+    jsr EmitCell
+@done1:
+    ply
+@next:
+    iny
+    lda 3,s                     ; SAttr/SBig as they came: 32 x 32 has four pieces
+    and #$0100
+    beq @out
+    cpy #$0004
+    beq @out
+    jmp @piece
+@out:
+    lda #$0000
+    sta z:Ovl
+    pla
+    sta z:SPal
+    pla
+    sta z:SAttr
+    pla
+    sta z:SCell
+    pla
+    sta z:SY
+    pla
+    sta z:SX
+    rts
+
+; A (16-bit): a PC Engine cell -> A a slot holding a copy of its graphics whose top ClipRows rows on the screen are
+; clear (bottom rows of the cell when ClipFlip), queued for upload; the slot is this table's. 16-bit.
+ClipCell:
+    .a16
+    .i16
+    sta z:MI
+    asl a
+    adc z:MI
+    tax
+    lda f:CellSrc,x
+    sta z:ClipSrc
+    lda f:CellSrc+2,x
+    and #$00FF
+    sta z:ClipSrc+2
+    lda z:ClipNext              ; the next clip buffer, once its last upload is done
+    asl a
+    tax
+:   lda f:CellUpDone
+    sec
+    sbc f:ClipMark,x
+    bmi :-
+    lda z:ClipNext
+    xba
+    lsr a                       ; x 128
+    clc
+    adc #.loword(ClipBuf)
+    sta z:MSnes                 ; the buffer
+    tax
+    ldy #$0000
+:   lda [ClipSrc],y
+    sta f:CLIPBANK,x
+    inx
+    inx
+    iny
+    iny
+    cpy #128
+    bne :-
+    ldy #$0000                  ; screen rows 0 .. ClipRows - 1 clear
+@row:
+    cpy z:ClipRows
+    bcs @rowsdone
+    tya
+    eor z:ClipFlip              ; flipped down: cell row 15 - k
+    sta z:MI
+    and #$0008
+    asl a
+    asl a
+    asl a                       ; the bottom tiles: + 64
+    sta z:MI3
+    lda z:MI
+    and #$0007
+    asl a
+    ora z:MI3
+    clc
+    adc z:MSnes
+    tax
+    lda #$0000
+    sta f:CLIPBANK,x   ; left tile: planes 0-1, then 2-3
+    sta f:CLIPBANK+16,x
+    sta f:CLIPBANK+32,x ; right tile
+    sta f:CLIPBANK+48,x
+    iny
+    bra @row
+@rowsdone:
+@again:
+    lda #$FFFF                  ; a free slot: the first to prefer, else the first free
+    sta z:Cand
+    ldy #$0080
+    lda f:SlotCursor
+    tax
+@look:
+    jsr SlotFree
+    bcs @nx
+    beq @found
+    lda z:Cand
+    bpl @nx
+    txa
+    sta z:Cand
+@nx:
+    inx
+    txa
+    and #$007F
+    tax
+    dey
+    bne @look
+    lda z:Cand
+    bmi :+
+    tax
+    bra @found
+:   jsr WaitShown               ; none free: the next table shown frees the shown one's
+    bcs :+
+    jmp @again
+:   jsl NativeTrap              ; no slot for the copy
+    .word $FFF2
+@found:
+    txa
+    sta z:SlotTmp
+    inc a
+    and #$007F
+    sta f:SlotCursor
+    lda z:SlotTmp               ; the cell it held loses it
+    asl a
+    tax
+    lda f:SlotCell,x
+    cmp #$0200
+    bcs :+
+    tax
+    lda f:CellSlot,x
+    and #$007F
+    cmp z:SlotTmp
+    bne :+
+    sep #$20
+    .a8
+    lda #$FF
+    sta f:CellSlot,x
+    rep #$20
+    .a16
+:   lda z:SlotTmp
+    asl a
+    tax
+    lda #$FFFE                  ; no cell's: a copy
+    sta f:SlotCell,x
+    lda z:SlotTmp
+    tax
+    sep #$20
+    .a8
+    jsr UseSlot
+    rep #$20
+    .a16
+:   lda f:CellUpCount           ; queued (the ring full: wait)
+    sec
+    sbc f:CellUpDone
+    cmp #$0080
+    bcs :-
+    lda f:CellUpCount
+    and #$007F
+    asl a
+    asl a
+    tax
+    lda z:MSnes
+    sta f:CellUpList,x
+    lda z:SlotTmp
+    xba
+    ora #^ClipBuf
+    sta f:CellUpList+2,x
+    lda f:CellUpCount
+    inc a
+    sta f:CellUpCount
+    pha
+    lda z:ClipNext
+    asl a
+    tax
+    pla
+    sta f:ClipMark,x            ; the buffer free again once this upload is done
+    lda z:ClipNext
+    inc a
+    and #$000F
+    sta z:ClipNext
+    lda z:SlotTmp
     rts
 
 ; ------------------------------------------------------------------------------------------- the table's end
@@ -1273,7 +1707,39 @@ NativeSatDone:
     bne @palnext
     lda f:SlotPal,x
     cmp #$10
-    bcs @palnext
+    bcc @pce
+    bne @palnext
+    rep #$20                    ; the flat colours (FlatOverlay)
+    .a16
+    tya
+    asl a
+    asl a
+    asl a
+    asl a
+    asl a
+    clc
+    adc z:MSnes
+    tax
+    lda #$0000
+    sta f:SPRBANK,x
+    lda #FLAT_COLOUR
+    ldy #15
+:   inx
+    inx
+    sta f:SPRBANK,x
+    dey
+    bne :-
+    txa                         ; Y back: the palette (x - MSnes - 30) / 32
+    sec
+    sbc z:MSnes
+    lsr a
+    lsr a
+    lsr a
+    lsr a
+    lsr a
+    tay
+    bra @palnext
+@pce:
     rep #$20
     .a16
     and #$000F
@@ -1329,7 +1795,8 @@ NativeSatDone:
     mvn #^SprCg, #^CgBuf
     plb
 .ifdef DIAG
-    lda z:MBuf                  ; diagnosis: the table whole, its entries and its OAM, by buffer (VSatDone)
+    lda f:SprFrame              ; diagnosis: the table whole, its entries and its OAM, by SprFrame AND 3 (VSatDone)
+    and #$0003
     xba
     asl a
     asl a
@@ -1468,9 +1935,18 @@ MergeExtra:
     .a8
     lda f:SlotPalFrame,x
     cmp f:SprFrame
+    bne @no8
+    lda f:SlotPal,x
+    cmp #$10                    ; the flat colours: never merged into
+    beq @no8
     rep #$20
     .a16
-    bne @no
+    bra @yes
+@no8:
+    rep #$20
+    .a16
+    jmp @no
+@yes:
     txa
     asl a
     tax

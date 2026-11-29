@@ -171,6 +171,8 @@ Nmi:
 .ifdef DIAG
     ldy #0
     jsr VMark                   ; diagnosis: the line at each step of the vertical blank (NmiLines)
+    ldy #16
+    jsr VMark                   ; (twice: VMark's own cost)
 .endif
     jsr OamPart                 ; a finished sprite table whose cells are up: its OAM and colours first
 .ifdef DIAG
@@ -912,8 +914,19 @@ VMark:
     jsr VLine
     rep #$20
     .a16
+    sep #$20
+    .a8
+    lda $213C                   ; and H (latched with V)
+    sta HNow
+    lda $213C
+    and #$01
+    sta HNow+1
+    rep #$20
+    .a16
     lda IR+NmiCount
     and #$000F
+    asl a
+    asl a
     asl a
     asl a
     asl a
@@ -925,12 +938,17 @@ VMark:
     tax
     lda VNow
     sta f:NmiLines,x
+    lda HNow
+    and #$01FF
+    sta f:NmiLines+32,x
     sep #$20
     .a8
     rts
 VMarkAt:
     .word 0
-NmiLines = $7F0000              ; 16 x 16 bytes
+HNow:
+    .word 0
+NmiLines = $7F0000              ; 16 x 64 bytes: V by step (16), then H by step (32 on)
 
 UpChunk:
     .word 0

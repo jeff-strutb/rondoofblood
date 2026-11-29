@@ -110,6 +110,10 @@ def main():
     defs = [] if os.path.exists(os.path.join(ND, "raster.s")) else ["-D", "NO_RASTER"]
     if "--diag" in sys.argv:        # the diagnosis the dumps read (nsat.py: the sprite tables; the vertical blank's lines)
         defs += ["-D", "DIAG"]
+    if "--flattest" in sys.argv:    # sprites.s's flat overlay tested: sprite palette 0 flat from this line every frame
+        defs += ["-D", "FLATTEST=" + sys.argv[sys.argv.index("--flattest") + 1]]
+    if "--flatpal" in sys.argv:     # and with this PC Engine palette in place of 0 (stage 0 seldom draws palette 0)
+        defs += ["-D", "FLATPAL=" + sys.argv[sys.argv.index("--flatpal") + 1]]
     if "--prof" in sys.argv:        # the SA-1 sampled at every line by its timer (sa1.s PROFILE; nprof.py reads it)
         defs += ["-D", "PROFILE"]
     for src in srcs:

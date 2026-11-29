@@ -29,3 +29,6 @@ design, routine and commit against it before building anything.
 
 If a design, a constraint or existing code seems to need any PC Engine-shaped interface: **stop and ask Jeff.**
 Do not build it, and do not keep one alive "for now".
+
+Before porting a stage, read [docs/rondo/snes/STAGE-PLAYBOOK.md](docs/rondo/snes/STAGE-PLAYBOOK.md): the method, the measured SNES
+budgets and the bugs to check for first. Add to it whenever a stage teaches something new.

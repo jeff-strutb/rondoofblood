@@ -64,6 +64,35 @@ header (what it does), and called where the translated logic calls the original.
 | **Loading** | `LoadSceneScript`, `SceneReadSectors`, `StageLoad`, the scene lists | a build-time table of what each scene puts in each bank; "loading" becomes selecting that scene's code bank and data layout (section 4) |
 | **Saves** | `bm_*` calls | BW-RAM/SRAM |
 
+### 3.1 Scenes' data: ROM and MSU-1 (Jeff's ruling, 2026-11-29: "measure, then MSU-1 scene loads")
+
+**How it meets the architecture:** code and the data code reads are placed in ROM at build time (one allocator,
+layout.py); a scene's graphics, which only VRAM ever sees, are converted at build time and streamed from the MSU-1
+data file into VRAM by the S-CPU when the scene loads (the SNES's own expansion port, DMA from $2001); nothing
+imitates the disc or the PC Engine's memory.
+
+**Measured (2026-11-29; codemap and native.py's graph for every one of codemap's 81 memories, vlists.py's runs of
+every scene call and frame channel list; tools in the raster agent's scratch, reproducible from codemap.Memories):**
+- Every scene load together: 7.5 MB read from the disc (7.17 MB of distinct sectors); 4.8 MB of it is what the 81
+  memories hold when built.
+- **Read by code** (executed, or read through an absolute operand, in any memory): **1.27 MB**; read only through
+  pointers whose windows codemap does not know (conservatively any mapped bank): **0.57 MB** more.
+- **Read only by the VRAM lists** (their sources, in no bank code reads): **3.39-3.67 MB** (the smaller excluding what
+  pointers might reach); converted, the lists' output (distinct runs) is **4.5 MB** of VRAM words (409 runs of scene
+  calls and frame channel lists; 9,760 channel-table entries did not convert: table reads past their end, which the
+  next step separates from real lists).
+- **Neither** (loaded, but in no memory's final banks read by code or lists): **2.2 MB**: data overwritten before any
+  measured memory's end, lists not converted, or unused; not yet classified.
+- The voices (the sound agent's BRR): 1.6 MB.
+
+**Design.** ROM (4 MB, no MMC): the code banks, the banks code reads (1.27-1.84 MB of the disc's bytes, as window banks
+by layout.py), the VRAM lists' descriptor tables. The MSU-1 data file: each scene's converted VRAM graphics (about 4.5
+MB) as one run per scene load, which the native LoadSceneScript asks the S-CPU to stream into VRAM (seek, then DMA from
+$2001 at the vertical blanks, the display off as the original's loads have it); and the voices, which the S-CPU feeds
+the SPC700 from $2001. **Open before building:** the 2.2 MB "neither": if it is all VRAM-only or unused, ROM holds
+about 1.3-1.9 MB of data plus the code; if all of it had to stay, about 4 MB of data, over with the code. The next step
+classifies it (the memories at each scene load, not only at their end; the channel tables' real lengths).
+
 ## 4. Memory and loading at build time
 
 - **Code:** per scene combination (a stage's memory, as `codemap.py` builds it), its reached code translated

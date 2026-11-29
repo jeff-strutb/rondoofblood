@@ -39,6 +39,8 @@ NVPool  = $90                   ; 3: a pool cell
 NVI     = $94                   ; 2
 NVSb    = $96                   ; the tile script's bank from $8000 (native.py SCRIPT_BANK sets it: $000396)
 NVSp    = $97                   ; 3: the script's byte as a long address
+NVN     = $9A                   ; 2: NVGetN/NVPutN: words left
+NVBuf   = $421800               ; 256: NVGetN's and NVPutN's words, low byte then high
 .exportzp NVRd, NVWr, NVLo, NVHi
 NV      = $000300               ; their long addresses: NV+NVRd ...
 CellPool = $414000              ; 64 cells, in pairs of 256 bytes (quad rows): sprite cells the game changes, the SNES's form
@@ -347,6 +349,157 @@ NVWriteWord:
     plp
     rts
 
+; ------------------------------------------------------------------------------------------- runs of words
+; NVGetN: A (8-bit) words from the read place on into NVBuf (low byte, high byte each), the read place moved on past
+; them, as NVReadWord would read them one at a time. NVPutN: A words from NVBuf to the write place on, as NVWriteWord
+; would write them (a word that changes takes its cell into the pool and marks the cell's slots to go up again).
+; Each word of a sprite cell is placed from the cell's graphics worked out once for the cell (NVCellPlace keeps
+; them) with no per-word entry and exit; other words go through NVReadWord/NVWriteWord. Entry and exit 8-bit; X and
+; Y and the flags kept; A changed.
+.a8
+.i8
+NVGetN:
+    php
+    phx
+    phy
+    phd
+    pea $0300
+    pld
+    rep #$30
+    .a16
+    .i16
+    and #$00FF
+    sta z:NVN
+    ldx #$0000
+@w:
+    lda z:NVRd
+    cmp #$2000
+    bcs @spr
+    jsr NVReadWord              ; (keeps P, D and the registers)
+    lda z:NVLo
+    sta f:NVBuf,x
+    bra @n
+@spr:
+    jsr NVCellPlace
+    sep #$20
+    .a8
+    ldy z:NVOff
+    lda [NVPtr],y
+    sta f:NVBuf+1,x
+    rep #$21
+    .a16
+    tya
+    adc #32
+    tay
+    sep #$20
+    .a8
+    lda [NVPtr],y
+    sta f:NVBuf,x
+    rep #$20
+    .a16
+    inc z:NVRd
+@n:
+    inx
+    inx
+    dec z:NVN
+    bne @w
+    sep #$30
+    .a8
+    .i8
+    pld
+    ply
+    plx
+    plp
+    rts
+
+.a8
+.i8
+NVPutN:
+    php
+    phx
+    phy
+    phd
+    pea $0300
+    pld
+    rep #$30
+    .a16
+    .i16
+    and #$00FF
+    sta z:NVN
+    ldx #$0000
+@w:
+    lda z:NVWr
+    cmp #$2000
+    bcs @spr
+    lda f:NVBuf,x
+    sta z:NVLo
+    jsr NVWriteWord             ; (keeps P, D and the registers)
+    bra @n
+@spr:
+    jsr NVCellPlace
+    sep #$20
+    .a8
+    ldy z:NVOff                 ; a word written as it was changes nothing
+    lda [NVPtr],y
+    cmp f:NVBuf+1,x
+    bne @change
+    rep #$21
+    .a16
+    tya
+    adc #32
+    tay
+    sep #$20
+    .a8
+    lda [NVPtr],y
+    cmp f:NVBuf,x
+    beq @same
+@change:
+    rep #$20
+    .a16
+    phx
+    jsr NVCellOwn
+    plx
+    sep #$20
+    .a8
+    ldy z:NVOff
+    lda f:NVBuf+1,x
+    sta [NVPtr],y
+    rep #$21
+    .a16
+    tya
+    adc #32
+    tay
+    sep #$20
+    .a8
+    lda f:NVBuf,x
+    sta [NVPtr],y
+    phx
+    ldx z:NVCell
+    lda f:CellSlotW,x           ; its slot in each window, if it has one, to be uploaded again (sprites.s)
+    ora #$80
+    sta f:CellSlotW,x
+    lda f:CellSlotW+512,x
+    ora #$80
+    sta f:CellSlotW+512,x
+    plx
+@same:
+    rep #$20
+    .a16
+    inc z:NVWr
+@n:
+    inx
+    inx
+    dec z:NVN
+    bne @w
+    sep #$30
+    .a8
+    .i8
+    pld
+    ply
+    plx
+    plp
+    rts
+
 ; A (16-bit): a sprite word's address. NVCell its cell, NVPtr the cell's graphics, NVOff its high byte's place in
 ; them. 16-bit, D $0300.
 .a8
@@ -526,6 +679,8 @@ Native_BlendStageTileRows:
     lda z:zTemp04
     lsr a
     bcs @odd
+    lda #$05                    ; the five words, read as one run, changed, written as one run
+    jsr NVGetN
     ldy #$00
     ldx a:StageBlendStep
 @even:
@@ -536,21 +691,32 @@ Native_BlendStageTileRows:
     asl a
     rol z:zTemp03
     sta z:zTemp02
-    jsr NVReadWord
-    lda f:NV+NVLo
+    phx
+    tya
+    asl a
+    tax
+    lda f:NVBuf,x
     and #$0F
     ora z:zTemp02
+    sta f:NVBuf,x
     sta f:NV+NVLo
-    lda f:NV+NVHi
+    lda f:NVBuf+1,x
     and #$FC
     ora z:zTemp03
+    sta f:NVBuf+1,x
     sta f:NV+NVHi
-    jsr NVWriteWord
+    plx
     iny
     cpy #$05
     bne @even
+    lda #$05
+    jsr NVPutN
+    lda f:NV+NVHi               ; A the last word's high byte, the flags from the count, as one word at a time left
+    cpy #$05
     rts
 @odd:
+    lda #$05
+    jsr NVGetN
     ldy #$00
     ldx a:StageBlendStep
 @odd1:
@@ -558,17 +724,24 @@ Native_BlendStageTileRows:
     asl a
     asl a
     sta z:zTemp02
-    jsr NVReadWord
-    lda f:NV+NVHi
+    phx
+    tya
+    asl a
+    tax
+    lda f:NVBuf+1,x
     and #$0F
     ora z:zTemp02
-    sta f:NV+NVHi
-    jsr NVWriteWord
+    sta f:NVBuf+1,x
+    plx
     iny
     cpy #$05
     bne @odd1
+    lda #$05
+    jsr NVPutN
     inc z:zTemp04
     jsr StageTileAt
+    lda #$05
+    jsr NVGetN
     ldy #$00
     ldx a:StageBlendStep
 @odd2:
@@ -578,16 +751,25 @@ Native_BlendStageTileRows:
     rol z:zTemp02
     asl a
     rol z:zTemp02
-    jsr NVReadWord
-    lda f:NV+NVLo
+    phx
+    tya
+    asl a
+    tax
+    lda f:NVBuf,x
     and #$FC
     ora z:zTemp02
+    sta f:NVBuf,x
     sta f:NV+NVLo
-    jsr NVWriteWord
-    lda f:NV+NVHi
+    lda f:NVBuf+1,x
+    sta f:NV+NVHi
+    plx
     iny
     cpy #$05
     bne @odd2
+    lda #$05
+    jsr NVPutN
+    lda f:NV+NVHi
+    cpy #$05
     rts
 
 ; SetStageTileVramAddress (024E:687): the step zTemp04 (rounded down to even) picks a word of StageTileVramAddress
@@ -669,13 +851,23 @@ Native_MaskVramRowsRandom:
     ldx z:zTemp10
     ldy z:zTemp11
     jsr Native_SetVramAddresses
+    lda #$40                    ; the $40 words as one run
+    jsr NVGetN
     ldx #$80
+    ldy #$00
 @rd:
-    jsr NVReadWord
-    lda f:NV+NVLo
+    phx
+    tyx
+    lda f:NVBuf,x
+    plx
     sta a:StageMaskBuffer-1,x
-    lda f:NV+NVHi
+    phx
+    tyx
+    lda f:NVBuf+1,x
+    plx
     sta a:StageMaskBuffer-2,x
+    iny
+    iny
     dex
     dex
     bne @rd
@@ -716,14 +908,30 @@ Native_MaskVramRowsRandom:
     dey
     bne @row
 @back:
+    php                         ; (C and V as the masking left them)
+    phy
     ldx #$80
+    ldy #$00
 @wr:
     lda a:StageMaskBuffer-1,x
-    sta f:NV+NVLo
+    phx
+    tyx
+    sta f:NVBuf,x
+    plx
     lda a:StageMaskBuffer-2,x
-    sta f:NV+NVHi
-    jsr NVWriteWord
+    phx
+    tyx
+    sta f:NVBuf+1,x
+    plx
+    iny
+    iny
     dex
     dex
     bne @wr
+    lda #$40
+    jsr NVPutN
+    ply
+    plp
+    lda a:StageMaskBuffer       ; A the last byte written, X 0, N 0 and Z 1 as the word loop's end left them
+    ldx #$00
     rts

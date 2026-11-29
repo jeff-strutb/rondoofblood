@@ -591,6 +591,25 @@ Richter, HUD as the original. The lightning flash (1500) shows the sky white whe
    comes back to one vertical blank only under ~98%, so it needs ~20% of a frame (~36,000 SA-1 cycles) less; no one
    change measured here gives that: the in-place edits are ~16% of these frames, the 16-wide tall pieces' own work
    (Piece16Tall, the per-piece bounds and flat tests in EmitCell) ~5-6%. Both together would reach it.
+2g'. **The first frames: (a) and (b) built (2026-11-29).** Expected beforehand (from 2g's profile): (a) the in-place
+   edits per run of words ~5-10% of those frames off, (b) the 16-wide tall path ~5-6% off, together ~110-120% ->
+   ~95-105%, about half the first ~200 game frames back to one vertical blank.
+   - (a) NVGetN/NVPutN (vram.s): a run of words read into / written from NVBuf ($42:1800) with no per-word entry
+     and exit, each word placed from NVCellPlace's kept cell; BlendStageTileRows (its five words) and
+     MaskVramRowsRandom (its $40) go through them, their exit registers and flags as before.
+   - (b) SatEntry's 16-wide path: the X bounds and the flat test once a sprite, then each piece's Y bounds and OAM
+     room, and EmitCell from its slot (Placed); with sprite palette 0 flattened on the picture, piece by piece as
+     before.
+   - Found on the way (a 4-pixel HUD difference at frames ~270 and ~300, there in the earlier builds too): a 32 x 32
+     quad still in its slots re-uploaded a changed cell in place (QuadUse) while the table on screen drew it. Now a
+     quad with a changed cell whose slot another table draws is no hit: its four go as 16 x 16 objects, Rehome's way.
+   - **Measured:** the first frames 110-120% -> **103-112%** (64 logged at power-on 330): still two vertical blanks
+     each (159 of the 3,000 not finished there, as before); the mask stretch 1125-1300 64 -> **50**. Frames finished
+     **2,591** (2,594): (a) and (b) gave 2,614, the quad change took 23 back (a quad that has lost a cell to Rehome
+     goes as four objects from then on: no new quads). 0 of 79 dumps differ (20 from 1000 every 97, 19 from 150
+     every 15, 20 from 1150 every 7, 20 from 1003 every 61) and 0 at 600-3000. **Against the expectation:** short;
+     the in-place edits were a smaller part of these frames than the profile build's shares said (3 points of 7).
+     Left there: the sprite writer 10.8%, EmitCell 9.1%, SatEntry 7.6%, the slot path ~6%, the in-place runs ~7%.
 2h. **The boot's SPC700 upload (measured, no change yet).** The SA-1 starts at power-on frame ~119 (SaReady between
    117 and 121): the IPL takes 41,082 bytes in ~117 frames (~49 us a byte). What goes up (spc.img): the driver's
    code 4,504; output tables 432; the sample directory 1,024; PITCHTAB 8,192; the waveforms 1,530; the game's tables

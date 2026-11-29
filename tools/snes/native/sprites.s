@@ -111,6 +111,11 @@ PlanLast = $80                  ; zFrameTick at the last table
 PlanIdx = $82                   ; the next load's place in SPRPLAN (bytes)
 PlanC   = $84                   ; the load's cell | window B << 15
 PlanV   = $86                   ; the cell it replaces ($FFFF none)
+QHitTmp = $94                   ; OtherUses: the slot
+Placed  = $8C                   ; EmitCell: 1 when its caller made its bounds and flat tests
+TallY   = $8E                   ; SatEntry's 16-wide path: the sprite's Y, its cell, its last piece's cell offset
+TallC   = $90
+TallF   = $92
 AltBase = $8A                   ; Rehome: this window's AltSlot (its low 16 bits)
 AltSlotA = $420200              ; 512, by cell: the slot it had before its last, window A (Rehome; bit 7 and garbage:
 AltSlotB = $420D00              ; checked before use), window B
@@ -395,8 +400,9 @@ SatEntry:
     .a8
     lda z:SFl
     and #$01
-    bne @wide
-    ; 16 wide: 16 x 16 pieces down the height, cells c, c+2, c+4, c+6 (the height's low cell bits ignored)
+    beq :+
+    jmp @wide
+:   ; 16 wide: 16 x 16 pieces down the height, cells c, c+2, c+4, c+6 (the height's low cell bits ignored)
     lda #$00
     sta z:SBig
     rep #$20
@@ -413,7 +419,18 @@ SatEntry:
 :   lda z:SCell
     and #$FFF9                  ; 64 tall: bits 1-2 ignored
     sta z:SCell
-:   ldx #$0000                  ; the piece's offset down
+:   lda z:FlatLine              ; sprite palette 0 flattened on the picture: each piece as before (EmitCell)
+    cmp #224
+    bcs @tallfast
+    lda z:Ovl
+    bne @tallfast
+    lda z:SPal
+    and #$00FF
+.ifdef FLATPAL
+    cmp #FLATPAL
+.endif
+    bne @tallfast
+    ldx #$0000                  ; the piece's offset down
 @tall:
     jsr Piece16Tall
     txa
@@ -422,6 +439,72 @@ SatEntry:
     tax
     cpx z:SH
     bcc @tall
+    brl @out
+@tallfast:
+    ; the sprite's tests once (EmitCell's X bounds and flat test), then each piece's Y bounds and OAM room here and
+    ; the rest of EmitCell from its slot (Placed): the same objects as piece by piece
+    lda z:SX
+    cmp #256
+    bpl @tallout
+    cmp #$FFE0
+    bmi @tallout
+    lda z:SY
+    sta z:TallY
+    lda z:SCell
+    sta z:TallC
+    lda z:SH
+    lsr a
+    lsr a
+    lsr a
+    sec
+    sbc #2
+    sta z:TallF                 ; the last piece's cell offset (2 x pieces - 2)
+    lda #$0001
+    sta z:Placed
+    ldx #$0000                  ; the piece's offset down; PT 2 x (X / 16)
+@tf:
+    txa
+    clc
+    adc z:TallY
+    cmp #224
+    bpl @tfnext                 ; below the picture
+    cmp #$FFE0
+    bmi @tfnext                 ; above it by more than an object
+    sta z:SY
+    lda z:OamIdx
+    cmp #128
+    bcs @tfdone
+    txa
+    lsr a
+    lsr a
+    lsr a                       ; 2 x (X / 16)
+    sta z:PT
+    lda z:SAttr
+    and #$0080
+    beq :+
+    lda z:TallF
+    sec
+    sbc z:PT
+    sta z:PT
+:   lda z:TallC
+    clc
+    adc z:PT
+    sta z:SCell
+    jsr EmitCell
+@tfnext:
+    txa
+    clc
+    adc #16
+    tax
+    cpx z:SH
+    bcc @tf
+@tfdone:
+    stz z:Placed
+    lda z:TallY
+    sta z:SY
+    lda z:TallC
+    sta z:SCell
+@tallout:
     brl @out
 @wide:
     rep #$20
@@ -571,7 +654,10 @@ EmitCell:
     .a16
     .i16
     phx
-    lda z:SY
+    lda z:Placed                ; the caller made the bounds and flat tests (SatEntry's 16-wide path)
+    beq :+
+    jmp @plain
+:   lda z:SY
     cmp #224
     bmi :+
     jmp @skip                   ; below the picture
@@ -1931,6 +2017,37 @@ RehomeW:
 @out:
     rts
 
+; A (16-bit): a slot of the window (SetWin). Z clear when a table other than the one being built uses it there (the
+; other buffer's SlotUseW, ShownUseW). A changed; X, Y kept. 16-bit.
+OtherUses:
+    .a16
+    .i16
+    phx
+    sta z:QHitTmp
+    lsr a
+    lsr a
+    lsr a
+    clc
+    adc z:WOffU
+    sta z:MI2
+    lda z:MBuf32
+    eor #$0020
+    clc
+    adc z:MI2
+    tax
+    sep #$20
+    .a8
+    lda f:SlotUseW,x
+    ldx z:MI2
+    ora f:ShownUseW,x
+    ldx z:QHitTmp
+    and f:SlotBitT,x
+    rep #$20
+    .a16
+    plx
+    and #$00FF
+    rts
+
 ; A (16-bit): a 32 x 32 sprite's first PC Engine cell (a multiple of four) -> the first slot of its quad, in the
 ; windows Need says, C clear; C set: no quad free and none to wait for. 16-bit.
 SlotQuad:
@@ -2057,7 +2174,13 @@ QuadHit:
     bit #$0003
     bne @no
     sta z:MSlot
-    ldy #$0001
+    lda z:SlotTmp2              ; a cell of it changed whose slot another table draws: no hit (its four go as 16 x
+    bit #$0080                  ; 16 objects, Rehome's way: a table on screen never sees a cell's new graphics)
+    beq :+
+    lda z:MSlot
+    jsr OtherUses
+    bne @no
+:   ldy #$0001
 @chk:
     tya
     clc
@@ -2066,6 +2189,13 @@ QuadHit:
     jsr CellHit
     bcs @no
     sta z:MI3
+    lda z:SlotTmp2
+    bit #$0080
+    beq :+
+    lda z:MI3
+    jsr OtherUses
+    bne @no
+:   lda z:MI3
     tya
     clc
     adc z:MSlot

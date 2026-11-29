@@ -3,7 +3,7 @@
 ; WHAT IT DOES: Clears the object off the first screen or without an argument, and when the list at $C573 ends.
 ; HOW: StepObjectFrames.
 ; WAITS: no.
-; Entry: X object. Exit: as the last instruction, call or jump left them.
+; Entry: X the object. Exit: X kept; no caller reads more (it ends an object's handler).
 SparkOnFirstScreen07DAList = $C573 ; a frame list
 SparkOnFirstScreen07DD:
     lda a:OBJ_X_HI,x
@@ -30,7 +30,7 @@ SparkOnFirstScreen07DD_at2:
 ; free slot, others in an empty one of $43-$4D) and picks the next wait.
 ; HOW: A 16-bit countdown.
 ; WAITS: no.
-; Entry: X object. Exit: as the last instruction, call or jump left them.
+; Entry: X the object. Exit: X kept; no caller reads more (it ends an object's handler).
 EmitAfterWait07DAWaits = $C5E7 ; wait words by number
 EmitAfterWait07DD:
     lda a:OBJ_STATE,x
@@ -87,7 +87,7 @@ EmitAfterWait07DD_at5:
 ; WHAT IT DOES: Steps the list at $C610 ($C604) and goes to the state's handler.
 ; HOW: A table of handlers at $C600.
 ; WAITS: no.
-; Entry: X object. Exit: as the last instruction, call or jump left them.
+; Entry: X the object. Exit: as the handler leaves them.
 StepThenByState07DDC5EBStates = $C600 ; a handler per state
 StepThenByState07DDC5EB:
     jsr StepList07DDC610
@@ -105,7 +105,7 @@ StepThenByState07DDC5EB:
 ; WHAT IT DOES: Steps the list at $C610.
 ; HOW: A tail jump to StepObjectFrames.
 ; WAITS: no.
-; Entry: X object. Exit: as the last instruction, call or jump left them.
+; Entry: X the object. Exit: as StepObjectFrames (a tail jump); StepThenByState07DDC5EB reads no register after it.
 StepList07DDC610List = $C610 ; a frame list
 StepList07DDC610:
     lda #$10
@@ -145,7 +145,7 @@ ScrollShortOfRightEnd07DD_at1:
 ; Without: placed at the right or the left of the screen by the player's side, as EnterFromEdgeBySide051B.
 ; HOW: LoadObjectRecord, two NextRandom, ScrollShortOfRightEnd07DD.
 ; WAITS: no.
-; Entry: X object. Exit: as the last instruction, call or jump left them.
+; Entry: X the object. Exit: X kept; no caller reads more (it ends an object's handler).
 EnterBySideOrFloat07DD:
     jsr VecLoadObjectRecord
     lda a:OBJ_START_ARG,x
@@ -197,7 +197,7 @@ EnterBySideOrFloat07DD_at1:
 ; WHAT IT DOES: At X $0110 with X speed $FEC0, then Y from the player's ($C6AA).
 ; HOW: Stores.
 ; WAITS: no.
-; Entry: X object. Exit: as the last instruction, call or jump left them.
+; Entry: X the object. Exit: X kept; its callers read no register after it. It runs on into PlaceAbovePlayer07DD.
 PlaceRightWalkingLeft07DD:
     lda #$01
     sta a:OBJ_X_HI,x
@@ -213,7 +213,7 @@ PlaceRightWalkingLeft07DD:
 ; WHAT IT DOES: Y the player's less $10.
 ; HOW: A 16-bit subtraction.
 ; WAITS: no.
-; Entry: X object. Exit: as the last instruction, call or jump left them.
+; Entry: X the object. Exit: X kept; its callers read no register after it.
 PlaceAbovePlayer07DD:
     lda a:OBJ_Y_LO
     sec
@@ -229,7 +229,7 @@ PlaceAbovePlayer07DD:
 ; WHAT IT DOES: As BobOnCosine051B: Y speed from the cosine of OBJ_WORK_D, magnitude 1.0; moves, and advances the angle by 2.
 ; HOW: ScaleByCosine and ApplyVelocity.
 ; WAITS: no.
-; Entry: X object. Exit: as the last instruction, call or jump left them.
+; Entry: X the object. Exit: X kept; no caller reads more (it ends an object's handler).
 BobOnCosine07DD:
     lda #$00
     sta z:zTemp00
@@ -253,7 +253,7 @@ BobOnCosine07DD:
 ; WHAT IT DOES: Breaks the chain on a hit ($C702) and goes to the state's handler.
 ; HOW: A table of handlers at $C6F6.
 ; WAITS: no.
-; Entry: X object. Exit: as the last instruction, call or jump left them.
+; Entry: X the object. Exit: as the handler leaves them.
 HitThenByState07DDC6E1States = $C6F6 ; a handler per state
 HitThenByState07DDC6E1:
     jsr BreakChainOnHit07DD
@@ -272,7 +272,7 @@ HitThenByState07DDC6E1:
 ; take attack powers from the table; this one goes to state 4 without a hit box or picture.
 ; HOW: A loop over slots X+2 to X+7.
 ; WAITS: no.
-; Entry: X object. Exit: as the last instruction, call or jump left them.
+; Entry: X the object. Exit: X kept (pushed and pulled); HitThenByState07DDC6E1 reads no register after it.
 BreakChainOnHit07DAPowers = $C740 ; OBJ_ATTACK_POWER by link
 BreakChainOnHit07DD:
     lda a:OBJ_HIT_STATUS,x
@@ -313,7 +313,7 @@ BreakChainOnHit07DD_at1:
 ; and $FF to substate 2.
 ; HOW: ClearObjectInY and StartObjectAtPlace.
 ; WAITS: no.
-; Entry: X object. Exit: as the last instruction, call or jump left them.
+; Entry: X the object. Exit: X kept; no caller reads more (it ends an object's handler).
 LoadWithRider07DD:
     jsr VecLoadObjectRecord
     lda #$60
@@ -341,7 +341,7 @@ LoadWithRider07DD_at0:
 ; WHAT IT DOES: Goes to the substate's handler.
 ; HOW: A table of handlers at $C782.
 ; WAITS: no.
-; Entry: X object. Exit: as the last instruction, call or jump left them.
+; Entry: X the object. Exit: as the handler leaves them.
 BySubstate07DDC770Substates = $C782 ; a handler per substate
 BySubstate07DDC770:
     lda a:OBJ_SUBSTATE,x
@@ -358,7 +358,8 @@ BySubstate07DDC770:
 ; WHAT IT DOES: On the first screen, once left of the X the table gives for slot Y's argument, slows to $0020 and goes on.
 ; HOW: Y is the caller's; the argument's low seven bits index the table.
 ; WAITS: no.
-; Entry: X object, Y a slot. Exit: as the last instruction left them.
+; Entry: X the object, Y as the dispatch left it (the slot whose OBJ_START_ARG it reads, as the bytes index it). Exit:
+; X kept; no caller reads more (it ends an object's handler).
 StopAtPlaceOfRider07DAPlaces = $C7A9 ; X by argument
 StopAtPlaceOfRider07DD:
     lda a:OBJ_X_HI,x
@@ -382,7 +383,7 @@ StopAtPlaceOfRider07DD_at0:
 ; WHAT IT DOES: Falls; landing at Y $B8 on the first screen, bounces up to three times by the table, then goes to state 2.
 ; HOW: ApplyGravity and ApplyVelocity; OBJ_WORK_J counts the bounces.
 ; WAITS: no.
-; Entry: X object. Exit: as the last instruction, call or jump left them.
+; Entry: X the object. Exit: X kept; no caller reads more (it ends an object's handler).
 BounceToRest07DABounces = $C7E3 ; VY words by bounce
 BounceToRest07DD:
     jsr VecApplyGravity
@@ -411,7 +412,7 @@ BounceToRest07DD:
 ; WHAT IT DOES: Goes to state 2.
 ; HOW: A store.
 ; WAITS: no.
-; Entry: X object. Exit: as the last instruction, call or jump left them.
+; Entry: X the object. Exit: X kept; no caller reads more (it ends an object's handler).
 StartState2_07DD:
     lda #$02
     sta a:OBJ_STATE,x
@@ -423,7 +424,8 @@ StartState2_07DD_at0:
 ; WHAT IT DOES: Within $30 of the player, state 2; else drifts left at $FFC0 and bobs ($C7FF).
 ; HOW: DistanceXToPlayer, ApplyVelocityX.
 ; WAITS: no.
-; Entry: X object. Exit: as the last instruction, call or jump left them.
+; Entry: X the object. Exit: X kept; no caller reads more (it ends an object's handler). It runs on into
+; BobSlowlyOnCosine07DD.
 DriftAwayWhenFar07DD:
     jsr VecDistanceXToPlayer
     cmp #$30
@@ -439,7 +441,7 @@ DriftAwayWhenFar07DD:
 ; WHAT IT DOES: Y speed from the cosine of OBJ_WORK_D at $20, moves down it and advances the angle by 2; each turn resets Y to $CE.
 ; HOW: ScaleByCosine and ApplyVelocityY.
 ; WAITS: no.
-; Entry: X object. Exit: as the last instruction, call or jump left them.
+; Entry: X the object. Exit: X kept; no caller reads more (it ends an object's handler).
 BobSlowlyOnCosine07DD:
     lda #$20
     sta z:zTemp00

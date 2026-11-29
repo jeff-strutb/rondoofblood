@@ -135,7 +135,7 @@ void abi_BounceThenOpen101A(void)
 void HitTilePiece117A(uint8_t slot)
 {
     hit_tile_piece(slot, 0xB075);
-    BounceThenOpen117A(slot);
+    BounceThenOpen117A(slot, cpu.y);
 }
 
 void abi_HitTilePiece117A(void)
@@ -199,7 +199,7 @@ void abi_BounceThenOpen12DA(void)
 void HitTilePiece161A(uint8_t slot)
 {
     hit_tile_piece(slot, 0xB0A5);
-    BounceThenOpen161A(slot);
+    BounceThenOpen161A(slot, cpu.y);
 }
 
 void abi_HitTilePiece161A(void)

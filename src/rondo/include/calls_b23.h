@@ -13,9 +13,9 @@
 #include "calls_b.h"
 #include "calls_b3.h"
 
-void BounceThenOpen117A(uint8_t slot);
+void BounceThenOpen117A(uint8_t slot, uint8_t y);
 void abi_BounceThenOpen117A(void);
-void BounceThenOpen161A(uint8_t slot);
+void BounceThenOpen161A(uint8_t slot, uint8_t y);
 void abi_BounceThenOpen161A(void);
 void LeadOrLaunch101E(uint8_t slot);
 void abi_LeadOrLaunch101E(void);

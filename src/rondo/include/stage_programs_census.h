@@ -598,4 +598,26 @@ void abi_StageVecTerrainLookup031D(void);
 LookupEnd StageVecTerrainLookupAlt031D(uint8_t probe, uint8_t object);
 void abi_StageVecTerrainLookupAlt031D(void);
 
+/* The stage gate's builds. */
+void StageGateByState026F(uint8_t slot);
+void abi_StageGateByState026F(void);
+StageRegs StageGateShow026F(StageRegs r);
+void abi_StageGateShow026F(void);
+StageRegs StageDoorTouched026F(StageRegs r);
+void abi_StageDoorTouched026F(void);
+StageRegs StageGateRise026F(StageRegs r);
+void abi_StageGateRise026F(void);
+StageRegs StageGateFall026F(StageRegs r);
+void abi_StageGateFall026F(void);
+void StageGateByState0320(uint8_t slot);
+void abi_StageGateByState0320(void);
+StageRegs StageGateShow0320(StageRegs r);
+void abi_StageGateShow0320(void);
+StageRegs StageDoorTouched0320(StageRegs r);
+void abi_StageDoorTouched0320(void);
+StageRegs StageGateRise0320(StageRegs r);
+void abi_StageGateRise0320(void);
+StageRegs StageGateFall0320(StageRegs r);
+void abi_StageGateFall0320(void);
+
 #endif

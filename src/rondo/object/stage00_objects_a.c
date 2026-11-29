@@ -2,6 +2,7 @@
  * Stage 00's last objects: the gate and boss dispatchers and the fly-in at 025B.
  */
 #include "stage_obj_ops.h"
+#include "stage_regs.h"
 #include "stage00_objects_a.h"
 #include "calls_b.h"
 
@@ -43,17 +44,23 @@ static void script_in_slot5(uint8_t (*start)(uint8_t, uint8_t), uint8_t slot, ui
  */
 void StageGateByState(uint8_t slot)
 {
+    StageGateByStateAt(slot, STAGE_GATE_HANDLERS, STAGE_GATE_NOTHING);
+}
+
+/* StageGateByState's body, with a build's handler table and the address of its handler that only returns. */
+void StageGateByStateAt(uint8_t slot, uint16_t handlers, uint16_t nothing)
+{
     uint8_t state, offset, lo, hi;
     uint16_t handler;
 
     state = RD8(OBJ->state[slot]);
     offset = (uint8_t)(state << 1);
-    lo = rd8((uint16_t)(STAGE_GATE_HANDLERS + offset));
+    lo = rd8((uint16_t)(handlers + offset));
     WR8(ZP->temp00, lo);
-    hi = rd8((uint16_t)(STAGE_GATE_HANDLERS + 1 + offset));
+    hi = rd8((uint16_t)(handlers + 1 + offset));
     WR8(ZP->temp01, hi);
     handler = (uint16_t)(lo | (hi << 8));
-    if (handler != STAGE_GATE_NOTHING) {
+    if (handler != nothing) {
         /* the handler is entered with X the object, Y the doubled state, A the address's high byte */
         cpu.x = slot;
         cpu.y = offset;

@@ -5540,3 +5540,193 @@ void abi_StageVecTerrainLookupAlt031D(void)
 {
     lookup_exit_shim(StageVecTerrainLookupAlt031D(cpu.a, cpu.x));
 }
+
+/*
+ * @routine 0270:1DD StageGateByState026F
+ * @run 6B:99DD
+ * WHAT IT DOES: StageGateByState (0250:1BB) in this program.
+ * HOW: The same code with its own table of handlers at $99EF. The programs at 064F and 122F hold the same bytes.
+ * WAITS: no.
+ * Entry, exit: as StageGateByState.
+ * Nothing the game does loads this program (codemap.unloaded_programs), so nothing is known to reach it.
+ */
+void StageGateByState026F(uint8_t slot)
+{
+    StageGateByStateAt(slot, 0x99EF, 0x9A0C);
+}
+
+void abi_StageGateByState026F(void)
+{
+    StageGateByState026F(cpu.x);
+}
+
+/*
+ * @routine 0270:1FD StageGateShow026F
+ * @run 6B:99FD
+ * WHAT IT DOES: StageGateShow (0250:1DB) in this program.
+ * HOW: The same code with its own frames at $9A0D and its own return address. The programs at 064F and 122F hold the same bytes.
+ * WAITS: no.
+ * Entry, exit: as StageGateShow.
+ * Nothing the game does loads this program (codemap.unloaded_programs), so nothing is known to reach it.
+ */
+StageRegs StageGateShow026F(StageRegs r)
+{
+    return StageGateShowAt(r, 0x99FD, 0x9A0D);
+}
+
+void abi_StageGateShow026F(void)
+{
+    stage_regs_load_shim(StageGateShow026F(regs_entry_shim()));
+}
+
+/*
+ * @routine 0270:211 StageDoorTouched026F
+ * @run 6B:9A11
+ * WHAT IT DOES: StageDoorTouched (0250:1EF) in this program.
+ * HOW: The same code with its own return address. The programs at 064F and 122F hold the same bytes.
+ * WAITS: no.
+ * Entry, exit: as StageDoorTouched.
+ * Nothing the game does loads this program (codemap.unloaded_programs), so nothing is known to reach it.
+ */
+StageRegs StageDoorTouched026F(StageRegs r)
+{
+    return StageDoorTouchedAt(r, 0x9A11);
+}
+
+void abi_StageDoorTouched026F(void)
+{
+    stage_regs_load_shim(StageDoorTouched026F(regs_entry_shim()));
+}
+
+/*
+ * @routine 0270:281 StageGateRise026F
+ * @run 6B:9A81
+ * WHAT IT DOES: StageGateRise (0250:25F) in this program.
+ * HOW: The same code with its own frames at $9A0D, return address and sound $66. The programs at 064F and 122F hold the same bytes.
+ * WAITS: no.
+ * Entry, exit: as StageGateRise.
+ * Nothing the game does loads this program (codemap.unloaded_programs), so nothing is known to reach it.
+ */
+StageRegs StageGateRise026F(StageRegs r)
+{
+    return StageGateRiseAt(r, 0x9A81, 0x9A0D, 0x66);
+}
+
+void abi_StageGateRise026F(void)
+{
+    stage_regs_load_shim(StageGateRise026F(regs_entry_shim()));
+}
+
+/*
+ * @routine 0270:2E6 StageGateFall026F
+ * @run 6B:9AE6
+ * WHAT IT DOES: StageGateFall (0250:2C4) in this program.
+ * HOW: The same code with its own frames at $9A0D, return address and sound $66. The programs at 064F and 122F hold the same bytes.
+ * WAITS: no.
+ * Entry, exit: as StageGateFall.
+ * Nothing the game does loads this program (codemap.unloaded_programs), so nothing is known to reach it.
+ */
+StageRegs StageGateFall026F(StageRegs r)
+{
+    return StageGateFallAt(r, 0x9AE6, 0x9A0D, 0x66);
+}
+
+void abi_StageGateFall026F(void)
+{
+    stage_regs_load_shim(StageGateFall026F(regs_entry_shim()));
+}
+
+/*
+ * @routine 0320:45F StageGateByState0320
+ * @run 6B:9C5F
+ * WHAT IT DOES: StageGateByState (0250:1BB) in this program.
+ * HOW: The same code with its own table of handlers at $9C71. The programs at 0440 and 10E0 hold the same bytes.
+ * WAITS: no.
+ * Entry, exit: as StageGateByState.
+ * Nothing the game does loads this program (codemap.unloaded_programs), so nothing is known to reach it.
+ */
+void StageGateByState0320(uint8_t slot)
+{
+    StageGateByStateAt(slot, 0x9C71, 0x9C8E);
+}
+
+void abi_StageGateByState0320(void)
+{
+    StageGateByState0320(cpu.x);
+}
+
+/*
+ * @routine 0320:47F StageGateShow0320
+ * @run 6B:9C7F
+ * WHAT IT DOES: StageGateShow (0250:1DB) in this program.
+ * HOW: The same code with its own frames at $9C8F and its own return address. The programs at 0440 and 10E0 hold the same bytes.
+ * WAITS: no.
+ * Entry, exit: as StageGateShow.
+ * Nothing the game does loads this program (codemap.unloaded_programs), so nothing is known to reach it.
+ */
+StageRegs StageGateShow0320(StageRegs r)
+{
+    return StageGateShowAt(r, 0x9C7F, 0x9C8F);
+}
+
+void abi_StageGateShow0320(void)
+{
+    stage_regs_load_shim(StageGateShow0320(regs_entry_shim()));
+}
+
+/*
+ * @routine 0320:493 StageDoorTouched0320
+ * @run 6B:9C93
+ * WHAT IT DOES: StageDoorTouched (0250:1EF) in this program.
+ * HOW: The same code with its own return address. The programs at 0440 and 10E0 hold the same bytes.
+ * WAITS: no.
+ * Entry, exit: as StageDoorTouched.
+ * Nothing the game does loads this program (codemap.unloaded_programs), so nothing is known to reach it.
+ */
+StageRegs StageDoorTouched0320(StageRegs r)
+{
+    return StageDoorTouchedAt(r, 0x9C93);
+}
+
+void abi_StageDoorTouched0320(void)
+{
+    stage_regs_load_shim(StageDoorTouched0320(regs_entry_shim()));
+}
+
+/*
+ * @routine 0320:503 StageGateRise0320
+ * @run 6B:9D03
+ * WHAT IT DOES: StageGateRise (0250:25F) in this program.
+ * HOW: The same code with its own frames at $9C8F, return address and sound $66. The programs at 0440 and 10E0 hold the same bytes.
+ * WAITS: no.
+ * Entry, exit: as StageGateRise.
+ * Nothing the game does loads this program (codemap.unloaded_programs), so nothing is known to reach it.
+ */
+StageRegs StageGateRise0320(StageRegs r)
+{
+    return StageGateRiseAt(r, 0x9D03, 0x9C8F, 0x66);
+}
+
+void abi_StageGateRise0320(void)
+{
+    stage_regs_load_shim(StageGateRise0320(regs_entry_shim()));
+}
+
+/*
+ * @routine 0320:568 StageGateFall0320
+ * @run 6B:9D68
+ * WHAT IT DOES: StageGateFall (0250:2C4) in this program.
+ * HOW: The same code with its own frames at $9C8F, return address and sound $66. The programs at 0440 and 10E0 hold the same bytes.
+ * WAITS: no.
+ * Entry, exit: as StageGateFall.
+ * Nothing the game does loads this program (codemap.unloaded_programs), so nothing is known to reach it.
+ */
+StageRegs StageGateFall0320(StageRegs r)
+{
+    return StageGateFallAt(r, 0x9D68, 0x9C8F, 0x66);
+}
+
+void abi_StageGateFall0320(void)
+{
+    stage_regs_load_shim(StageGateFall0320(regs_entry_shim()));
+}

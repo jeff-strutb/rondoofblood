@@ -10,6 +10,9 @@
 #include "stage_map.h"
 #include "stage_regs.h"
 
+/* Where the loaded builds of the gate's steps run, and the sound their steps end with. */
+enum { GATE_SHOW_AT = 0x99DB, GATE_RISE_AT = 0x9A5F, GATE_FALL_AT = 0x9AC4, GATE_SOUND = 0x71 };
+
 /* Defined elsewhere, typed, and not declared in a header. */
 void ClearObject(uint8_t object);                    /* object/lifecycle.c */
 void ClearObjectInY(uint8_t object);                 /* object/lifecycle.c */
@@ -292,8 +295,9 @@ static Regs start_list_5(Regs r, uint16_t ret)
     return r;
 }
 
-/* The gate's frame by its side (the start argument's bit 0) and step, and that frame's list. */
-static Regs gate_frame(Regs r, uint16_t list_ret)
+/* The gate's frame by its side (the start argument's bit 0) and step, and that frame's list. frames is the build's
+ * table of first frames by side; the list offsets by side follow it two bytes on. */
+static Regs gate_frame(Regs r, uint16_t list_ret, uint16_t frames)
 {
     uint8_t side;
     Sum sum;
@@ -302,9 +306,9 @@ static Regs gate_frame(Regs r, uint16_t list_ret)
     WR8(OBJ->gate_wait[r.x], 0x04);
     side = (uint8_t)(RD8(OBJ->start_arg[r.x]) & 0x01);
     r.y = side;
-    sum = add_bytes(rd8((uint16_t)(StageGateFrames + side)), RD8(OBJ->gate_step[r.x]), false);
+    sum = add_bytes(rd8((uint16_t)(frames + side)), RD8(OBJ->gate_step[r.x]), false);
     WR8(OBJ->frame[r.x], sum.value);
-    sum = add_bytes(sum.value, rd8((uint16_t)(StageGateLists + side)), false);
+    sum = add_bytes(sum.value, rd8((uint16_t)(frames + (StageGateLists - StageGateFrames) + side)), false);
     r = regs_loaded(r, sum.value);
     r.c = sum.carry;
     r.v = sum.overflow;
@@ -321,17 +325,23 @@ static Regs gate_frame(Regs r, uint16_t list_ret)
  */
 StageRegs StageGateShow(StageRegs r)
 {
+    return StageGateShowAt(r, GATE_SHOW_AT, StageGateFrames);
+}
+
+/* StageGateShow's body: at is the address the build runs at, frames its table. */
+StageRegs StageGateShowAt(StageRegs r, uint16_t at, uint16_t frames)
+{
     uint8_t last, state;
     bool carry;
 
     stage_regs_load_shim(r);
-    jsr_push(0x99DE);
+    jsr_push((uint16_t)(at + 0x03));
     last = LoadObjectRecord(r.x, &state, &carry);
     jsr_pop();
     load_record_exit_shim(last, state, carry);
     r = stage_regs_from_cpu_shim(r);
     r.y = (uint8_t)(RD8(OBJ->start_arg[r.x]) & 0x01);
-    r = regs_loaded(r, rd8((uint16_t)(StageGateFrames + r.y)));
+    r = regs_loaded(r, rd8((uint16_t)(frames + r.y)));
     WR8(OBJ->frame[r.x], r.a);
     return r;
 }
@@ -376,6 +386,12 @@ void abi_StageGateWaitRoom(void)
  */
 StageRegs StageGateRise(StageRegs r)
 {
+    return StageGateRiseAt(r, GATE_RISE_AT, StageGateFrames, GATE_SOUND);
+}
+
+/* StageGateRise's body: at is the address the build runs at, frames its table, sound its last step's command. */
+StageRegs StageGateRiseAt(StageRegs r, uint16_t at, uint16_t frames, uint8_t sound)
+{
     r.nz = DEC8(OBJ->gate_wait[r.x]);
     if (r.nz != 0) {
         return r;
@@ -384,13 +400,13 @@ StageRegs StageGateRise(StageRegs r)
     r = regs_loaded(r, RD8(OBJ->gate_step[r.x]));
     r = regs_compared(r, r.a, 0x04);
     if (r.a != 0x04) {
-        return gate_frame(r, 0x9A9B);
+        return gate_frame(r, (uint16_t)(at + 0x3C), frames);
     }
     r.nz = INC8(OBJ->state[r.x]);
     r = regs_loaded(r, (uint8_t)(RD8(ZP->field8c) | 0x80));
     WR8(ZP->field8c, r.a);
-    r = regs_loaded(r, 0x71);
-    return sound_tail(r, 0x71);
+    r = regs_loaded(r, sound);
+    return sound_tail(r, sound);
 }
 
 void abi_StageGateRise(void)
@@ -408,17 +424,23 @@ void abi_StageGateRise(void)
  */
 StageRegs StageGateFall(StageRegs r)
 {
+    return StageGateFallAt(r, GATE_FALL_AT, StageGateFrames, GATE_SOUND);
+}
+
+/* StageGateFall's body, as StageGateRiseAt. */
+StageRegs StageGateFallAt(StageRegs r, uint16_t at, uint16_t frames, uint8_t sound)
+{
     r.nz = DEC8(OBJ->gate_wait[r.x]);
     if (r.nz != 0) {
         return r;
     }
     r.nz = DEC8(OBJ->gate_step[r.x]);
     if (!(r.nz & 0x80)) {
-        return gate_frame(r, 0x9AF5);
+        return gate_frame(r, (uint16_t)(at + 0x31), frames);
     }
     r.nz = INC8(OBJ->state[r.x]);
-    r = regs_loaded(r, 0x71);
-    return sound_tail(r, 0x71);
+    r = regs_loaded(r, sound);
+    return sound_tail(r, sound);
 }
 
 void abi_StageGateFall(void)

@@ -12,7 +12,7 @@
 
 typedef StageRegs Regs;
 
-enum { ROW_WORDS = 0x40, DOOR_SOUND_TYPE = 0x0C };
+enum { ROW_WORDS = 0x40, DOOR_SOUND_TYPE = 0x0C, DOOR_AT = 0x99EF };
 
 /*
  * @routine 024F:364 StageClearVramRowsOn
@@ -150,6 +150,12 @@ void abi_StageHitReportTop(void)
  */
 StageRegs StageDoorTouched(StageRegs r)
 {
+    return StageDoorTouchedAt(r, DOOR_AT);
+}
+
+/* StageDoorTouched's body: at is the address the build runs at. */
+StageRegs StageDoorTouchedAt(StageRegs r, uint16_t at)
+{
     uint8_t value, arg;
 
     value = (uint8_t)(rd8(StageDoorHeld) ^ 0x01);
@@ -195,7 +201,7 @@ StageRegs StageDoorTouched(StageRegs r)
         push8(r.x);
         r.x = 6;
         r.nz = 6;
-        jsr_push(0x9A43);
+        jsr_push((uint16_t)(at + 0x54));
         r.a = StartListChannelKind2(r.a, 6);
         jsr_pop();
         r.x = pull8();

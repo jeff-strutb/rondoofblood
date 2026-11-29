@@ -219,4 +219,12 @@ typedef struct {
 StageExit StepStageEndingAt(uint8_t x, uint8_t y, const EndingBuild *build);
 StageExit StepStageEndingFadeAt(uint8_t pick, const EndingBuild *build);
 
+/* The stage gate's states (the loaded builds: object/stage00_objects_a.c, stage_pickups.c, stage_attack.c), for the
+ * other builds of the same code. */
+void StageGateByStateAt(uint8_t slot, uint16_t handlers, uint16_t nothing);
+StageRegs StageGateShowAt(StageRegs r, uint16_t at, uint16_t frames);
+StageRegs StageDoorTouchedAt(StageRegs r, uint16_t at);
+StageRegs StageGateRiseAt(StageRegs r, uint16_t at, uint16_t frames, uint8_t sound);
+StageRegs StageGateFallAt(StageRegs r, uint16_t at, uint16_t frames, uint8_t sound);
+
 #endif

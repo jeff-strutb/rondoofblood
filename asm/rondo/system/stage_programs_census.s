@@ -8325,3 +8325,343 @@ StageVecTerrainLookup031D:
 ; Entry, exit: as TerrainLookupAlt0320.
 StageVecTerrainLookupAlt031D:
     jmp TerrainLookupAlt0320
+
+; @routine 0270:1DD StageGateByState026F
+; @run 6B:99DD
+; WHAT IT DOES: StageGateByState (0250:1BB) in this program.
+; HOW: The same code with its own table of handlers at $99EF. The programs at 064F and 122F hold the same bytes.
+; WAITS: no.
+; Entry, exit: as StageGateByState.
+; Nothing the game does loads this program (codemap.unloaded_programs), so nothing is known to reach it.
+StageGateHandlers026F = $99EF ; a handler per state
+StageGateByState026F:
+    lda a:OBJ_STATE,x
+    asl a
+    tay
+    lda a:StageGateHandlers026F,y
+    sta z:zTemp00
+    lda a:StageGateHandlers026F+1,y
+    sta z:zTemp01
+    jmp (ZeroPage)
+
+; @routine 0270:1FD StageGateShow026F
+; @run 6B:99FD
+; WHAT IT DOES: StageGateShow (0250:1DB) in this program.
+; HOW: The same code with its own frames at $9A0D and its own return address. The programs at 064F and 122F hold the same bytes.
+; WAITS: no.
+; Entry, exit: as StageGateShow.
+; Nothing the game does loads this program (codemap.unloaded_programs), so nothing is known to reach it.
+StageGateFrames026F = $9A0D ; a gate's first frame by side
+StageGateLists026F = $9A0F ; added to a gate's frame to give its list by side
+StageGateShow026F:
+    jsr VecLoadObjectRecord
+    lda a:OBJ_START_ARG,x
+    and #$01
+    tay
+    lda a:StageGateFrames026F,y
+    sta a:OBJ_FRAME,x
+    rts
+
+; @routine 0270:211 StageDoorTouched026F
+; @run 6B:9A11
+; WHAT IT DOES: StageDoorTouched (0250:1EF) in this program.
+; HOW: The same code with its own return address. The programs at 064F and 122F hold the same bytes.
+; WAITS: no.
+; Entry, exit: as StageDoorTouched.
+; Nothing the game does loads this program (codemap.unloaded_programs), so nothing is known to reach it.
+StageDoorTouched026F:
+    lda a:StageDoorHeld
+    eor #$01
+    and a:PlayerDoorReady
+    beq StageDoorTouched026F_at2
+    lda a:OBJ_HIT_TAKEN,x
+    beq StageDoorTouched026F_at2
+    cmp #$03
+    bcs StageDoorTouched026F_at2
+    lda a:OBJ_START_ARG,x
+    and #$0F
+    inc a
+    sta z:zField8C
+    lda a:CameraMode
+    cmp #$01
+    beq StageDoorTouched026F_at0
+    cmp #$18
+    bne StageDoorTouched026F_at1
+StageDoorTouched026F_at0:
+    stz a:CameraMode
+StageDoorTouched026F_at1:
+    lda #$03
+    sta z:zSubStep
+    inc a:OBJ_STATE,x
+    stz a:OBJ_GATE_STEP,x
+    lda #$04
+    sta a:OBJ_GATE_WAIT,x
+    lda a:OBJ_START_ARG,x
+    and #$F0
+    beq StageDoorTouched026F_at3
+    stz z:zRasterEffect
+    stz a:CameraMode
+    cmp #$F0
+    beq StageDoorTouched026F_at2
+    lsr a
+    lsr a
+    lsr a
+    lsr a
+    ora #$80
+    phx
+    ldx #$06
+    jsr VecStartListChannelKind2
+    plx
+StageDoorTouched026F_at2:
+    rts
+StageDoorTouched026F_at3:
+    lda a:OBJ_START_ARG,x
+    cmp #$02
+    bcc StageDoorTouched026F_at2
+    cmp #$06
+    bcs StageDoorTouched026F_at2
+    lda #$0C
+    jmp BiosCdFade
+
+; @routine 0270:281 StageGateRise026F
+; @run 6B:9A81
+; WHAT IT DOES: StageGateRise (0250:25F) in this program.
+; HOW: The same code with its own frames at $9A0D, return address and sound $66. The programs at 064F and 122F hold the same bytes.
+; WAITS: no.
+; Entry, exit: as StageGateRise.
+; Nothing the game does loads this program (codemap.unloaded_programs), so nothing is known to reach it.
+StageGateRise026F:
+    dec a:OBJ_GATE_WAIT,x
+    bne StageGateRise026F_at1
+    inc a:OBJ_GATE_STEP,x
+    lda a:OBJ_GATE_STEP,x
+    cmp #$04
+    bne StageGateRise026F_at0
+    inc a:OBJ_STATE,x
+    lda z:zField8C
+    ora #$80
+    sta z:zField8C
+    lda #$66
+    jmp VecSoundCommand
+StageGateRise026F_at0:
+    lda #$04
+    sta a:OBJ_GATE_WAIT,x
+    lda a:OBJ_START_ARG,x
+    and #$01
+    tay
+    lda a:StageGateFrames026F,y
+    clc
+    adc a:OBJ_GATE_STEP,x
+    sta a:OBJ_FRAME,x
+    clc
+    adc a:StageGateLists026F,y
+    phx
+    ldx #$05
+    jsr VecStartListChannelKind2
+    plx
+StageGateRise026F_at1:
+    rts
+
+; @routine 0270:2E6 StageGateFall026F
+; @run 6B:9AE6
+; WHAT IT DOES: StageGateFall (0250:2C4) in this program.
+; HOW: The same code with its own frames at $9A0D, return address and sound $66. The programs at 064F and 122F hold the same bytes.
+; WAITS: no.
+; Entry, exit: as StageGateFall.
+; Nothing the game does loads this program (codemap.unloaded_programs), so nothing is known to reach it.
+StageGateFall026F:
+    dec a:OBJ_GATE_WAIT,x
+    bne StageGateFall026F_at1
+    dec a:OBJ_GATE_STEP,x
+    bpl StageGateFall026F_at0
+    inc a:OBJ_STATE,x
+    lda #$66
+    jmp VecSoundCommand
+StageGateFall026F_at0:
+    lda #$04
+    sta a:OBJ_GATE_WAIT,x
+    lda a:OBJ_START_ARG,x
+    and #$01
+    tay
+    lda a:StageGateFrames026F,y
+    clc
+    adc a:OBJ_GATE_STEP,x
+    sta a:OBJ_FRAME,x
+    clc
+    adc a:StageGateLists026F,y
+    phx
+    ldx #$05
+    jsr VecStartListChannelKind2
+    plx
+StageGateFall026F_at1:
+    rts
+
+; @routine 0320:45F StageGateByState0320
+; @run 6B:9C5F
+; WHAT IT DOES: StageGateByState (0250:1BB) in this program.
+; HOW: The same code with its own table of handlers at $9C71. The programs at 0440 and 10E0 hold the same bytes.
+; WAITS: no.
+; Entry, exit: as StageGateByState.
+; Nothing the game does loads this program (codemap.unloaded_programs), so nothing is known to reach it.
+StageGateHandlers0320 = $9C71 ; a handler per state
+StageGateByState0320:
+    lda a:OBJ_STATE,x
+    asl a
+    tay
+    lda a:StageGateHandlers0320,y
+    sta z:zTemp00
+    lda a:StageGateHandlers0320+1,y
+    sta z:zTemp01
+    jmp (ZeroPage)
+
+; @routine 0320:47F StageGateShow0320
+; @run 6B:9C7F
+; WHAT IT DOES: StageGateShow (0250:1DB) in this program.
+; HOW: The same code with its own frames at $9C8F and its own return address. The programs at 0440 and 10E0 hold the same bytes.
+; WAITS: no.
+; Entry, exit: as StageGateShow.
+; Nothing the game does loads this program (codemap.unloaded_programs), so nothing is known to reach it.
+StageGateFrames0320 = $9C8F ; a gate's first frame by side
+StageGateLists0320 = $9C91 ; added to a gate's frame to give its list by side
+StageGateShow0320:
+    jsr VecLoadObjectRecord
+    lda a:OBJ_START_ARG,x
+    and #$01
+    tay
+    lda a:StageGateFrames0320,y
+    sta a:OBJ_FRAME,x
+    rts
+
+; @routine 0320:493 StageDoorTouched0320
+; @run 6B:9C93
+; WHAT IT DOES: StageDoorTouched (0250:1EF) in this program.
+; HOW: The same code with its own return address. The programs at 0440 and 10E0 hold the same bytes.
+; WAITS: no.
+; Entry, exit: as StageDoorTouched.
+; Nothing the game does loads this program (codemap.unloaded_programs), so nothing is known to reach it.
+StageDoorTouched0320:
+    lda a:StageDoorHeld
+    eor #$01
+    and a:PlayerDoorReady
+    beq StageDoorTouched0320_at2
+    lda a:OBJ_HIT_TAKEN,x
+    beq StageDoorTouched0320_at2
+    cmp #$03
+    bcs StageDoorTouched0320_at2
+    lda a:OBJ_START_ARG,x
+    and #$0F
+    inc a
+    sta z:zField8C
+    lda a:CameraMode
+    cmp #$01
+    beq StageDoorTouched0320_at0
+    cmp #$18
+    bne StageDoorTouched0320_at1
+StageDoorTouched0320_at0:
+    stz a:CameraMode
+StageDoorTouched0320_at1:
+    lda #$03
+    sta z:zSubStep
+    inc a:OBJ_STATE,x
+    stz a:OBJ_GATE_STEP,x
+    lda #$04
+    sta a:OBJ_GATE_WAIT,x
+    lda a:OBJ_START_ARG,x
+    and #$F0
+    beq StageDoorTouched0320_at3
+    stz z:zRasterEffect
+    stz a:CameraMode
+    cmp #$F0
+    beq StageDoorTouched0320_at2
+    lsr a
+    lsr a
+    lsr a
+    lsr a
+    ora #$80
+    phx
+    ldx #$06
+    jsr VecStartListChannelKind2
+    plx
+StageDoorTouched0320_at2:
+    rts
+StageDoorTouched0320_at3:
+    lda a:OBJ_START_ARG,x
+    cmp #$02
+    bcc StageDoorTouched0320_at2
+    cmp #$06
+    bcs StageDoorTouched0320_at2
+    lda #$0C
+    jmp BiosCdFade
+
+; @routine 0320:503 StageGateRise0320
+; @run 6B:9D03
+; WHAT IT DOES: StageGateRise (0250:25F) in this program.
+; HOW: The same code with its own frames at $9C8F, return address and sound $66. The programs at 0440 and 10E0 hold the same bytes.
+; WAITS: no.
+; Entry, exit: as StageGateRise.
+; Nothing the game does loads this program (codemap.unloaded_programs), so nothing is known to reach it.
+StageGateRise0320:
+    dec a:OBJ_GATE_WAIT,x
+    bne StageGateRise0320_at1
+    inc a:OBJ_GATE_STEP,x
+    lda a:OBJ_GATE_STEP,x
+    cmp #$04
+    bne StageGateRise0320_at0
+    inc a:OBJ_STATE,x
+    lda z:zField8C
+    ora #$80
+    sta z:zField8C
+    lda #$66
+    jmp VecSoundCommand
+StageGateRise0320_at0:
+    lda #$04
+    sta a:OBJ_GATE_WAIT,x
+    lda a:OBJ_START_ARG,x
+    and #$01
+    tay
+    lda a:StageGateFrames0320,y
+    clc
+    adc a:OBJ_GATE_STEP,x
+    sta a:OBJ_FRAME,x
+    clc
+    adc a:StageGateLists0320,y
+    phx
+    ldx #$05
+    jsr VecStartListChannelKind2
+    plx
+StageGateRise0320_at1:
+    rts
+
+; @routine 0320:568 StageGateFall0320
+; @run 6B:9D68
+; WHAT IT DOES: StageGateFall (0250:2C4) in this program.
+; HOW: The same code with its own frames at $9C8F, return address and sound $66. The programs at 0440 and 10E0 hold the same bytes.
+; WAITS: no.
+; Entry, exit: as StageGateFall.
+; Nothing the game does loads this program (codemap.unloaded_programs), so nothing is known to reach it.
+StageGateFall0320:
+    dec a:OBJ_GATE_WAIT,x
+    bne StageGateFall0320_at1
+    dec a:OBJ_GATE_STEP,x
+    bpl StageGateFall0320_at0
+    inc a:OBJ_STATE,x
+    lda #$66
+    jmp VecSoundCommand
+StageGateFall0320_at0:
+    lda #$04
+    sta a:OBJ_GATE_WAIT,x
+    lda a:OBJ_START_ARG,x
+    and #$01
+    tay
+    lda a:StageGateFrames0320,y
+    clc
+    adc a:OBJ_GATE_STEP,x
+    sta a:OBJ_FRAME,x
+    clc
+    adc a:StageGateLists0320,y
+    phx
+    ldx #$05
+    jsr VecStartListChannelKind2
+    plx
+StageGateFall0320_at1:
+    rts

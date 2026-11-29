@@ -16,6 +16,8 @@ item from tools/snes/layout.py's allocator, in the order asked, each at the next
   VLISTS       the VRAM lists as the SNES's data (native/vlists.py: the lists' tables, their descriptors, the tiles
                and the converted sprite cells; vlists.inc names the tables)
   CELL_MASKS   the sprite cells' colour index masks; the symbol CELL_MASKS
+  SPRPLAN      the prologue's sprite cell loads planned ahead (spriteplan.py: build/snes/native/sprplan.bin, made
+               from the measured run build/snes/census/ws00c when it is there); the symbol SPRPLAN
   SPC_IMAGE    the SPC700 driver's RAM image (build/snes/sound/spc.img, tools/snes/sound/build.sh): the S-CPU
                uploads it at boot (sndscpu.s); the symbol SPC_IMAGE
 ncart.py prints where each went. Beside the ROM, the MSU-1's data file (rondo-native.msu): the in-game voices
@@ -121,6 +123,13 @@ def main():
     for at in range(0, len(blob), 64):
         masks += cell_mask(blob[at:at + 64]).to_bytes(2, "little")
     cell_masks = rom_alloc.take("CELL_MASKS", len(masks))
+    # the prologue's sprite cell loads planned ahead (spriteplan.py, from the measured run when it is there)
+    import spriteplan
+    if os.path.exists(os.path.join(spriteplan.RUN, "census.csv")):
+        spriteplan.main()
+    pp = os.path.join(OUT, "sprplan.bin")
+    plan = open(pp, "rb").read() if os.path.exists(pp) else b"\xFF\xFF"
+    plan_at = rom_alloc.take("SPRPLAN", len(plan))
     spc = open(os.path.join(SOUND, "spc.img"), "rb").read()
     spc_at = rom_alloc.take("SPC_IMAGE", len(spc))
     cfg = open(os.path.join(ND, "cart.cfg")).read()
@@ -136,7 +145,9 @@ def main():
         "    VLISTS_BANK: type = export, value = $%02X;   # the VRAM lists' blob's first bank (layout.py)" %
         layout.Rom.bank(vbase),
         "    SPC_IMAGE:  type = export, value = $%06X;   # the SPC700's RAM image (layout.py)" %
-        (layout.Rom.bank(spc_at) << 16 | (spc_at & 0xFFFF))]))
+        (layout.Rom.bank(spc_at) << 16 | (spc_at & 0xFFFF)),
+        "    SPRPLAN:    type = export, value = $%06X;   # the sprite cells' planned loads (spriteplan.py)" %
+        (layout.Rom.bank(plan_at) << 16 | (plan_at & 0xFFFF))]))
     with open(os.path.join(OUT, "cart.cfg"), "w") as f:
         f.write(cfg)
     objs = []
@@ -184,6 +195,7 @@ def main():
     rom[vbase:vbase + len(blob)] = blob
     rom[cell_masks:cell_masks + len(masks)] = masks
     rom[spc_at:spc_at + len(spc)] = spc
+    rom[plan_at:plan_at + len(plan)] = plan
     rom[0x7FDC:0x7FE0] = b"\xFF\xFF\x00\x00"
     s = sum(rom) & 0xFFFF
     rom[0x7FDC:0x7FDE] = (s ^ 0xFFFF).to_bytes(2, "little")

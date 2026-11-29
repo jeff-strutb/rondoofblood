@@ -476,6 +476,45 @@ Richter, HUD as the original. The lightning flash (1500) shows the sky white whe
      sprite palette 15 equals the colour table's. The wheels change cells every frame (SAT 6641 $0F8/$0FA, 6642
      $0FC/$0FE, 6643 $0F9/$0FB, 6644 $0FC/$0FE/$0FF): the PC Engine's picture is a different turn of the wheel, a
      frame apart from the SAT it was matched by.
+2b. **Jeff's ruling on 2a (2026-11-29): "Finer parts, uploads scheduled ahead". The build, and the numbers expected
+   before it was made:**
+   - `tools/snes/spriteplan.py` (new): from the measured run (build/snes/census/ws00c; pcesnap's census now logs
+     zFrameTick, column frame_tick), the game's frames counted from the stage's first (g: zFrameTick unwrapped; on
+     Beetle it steps 0, 1 or 2 a video frame: 407, 4,040 and 393 times), each window's cells at each g as sprites.s
+     draws them. Per window: the cells a frame needs are there at it; ahead of that, at each g at most 3 cells needed
+     within the next 30 game frames are brought in, each over the resident cell used again furthest ahead (only if
+     that is later), never one g or g - 1 draws. Result: 1,625 loads in A (18 at g 0, then at most 3 a frame) and
+     142 in B over 4,827 game frames; no cell needed late after g 0. `sprplan.bin` (10,604 bytes, ROM via
+     rom_alloc.take): (g, cell | window, the cell replaced).
+   - sprites.s (PlanStep, PlanLoad): at each table's end, after its hand-over (so its upload mark waits for none
+     of them), its g (zFrameTick unwrapped from the first table in game mode $05) and the loads due by it: into the
+     replaced cell's slot when it holds it and no table shown, finished or being built uses it, into the free slot
+     SlotSingle would take when it replaces none, else not made (the cell then comes on demand when drawn). A 32 x 32
+     piece not already in a quad is drawn as four 16 x 16 objects (no new quads: the plan is by cell). The in-place
+     reloads (Richter's streamed patterns, $194-$19E, $1B0-$1BE) stay as they are.
+   - Simulated beforehand (per video frame of the run, the plan replayed 3 frames late, on-demand as the oldest free
+     slot): window A 0-6 cells on demand in the prologue, B none; 3 frames early: 353. So the cart's count was
+     checked first: tables matched to the run by their whole SAT (rain left out) at cart g 855, 1391, 1923, 2391
+     equal the run's at g + 1 every time; the loads due at a table's end are those up to its g + 1 (PLAN_AHEAD).
+   - **Expected** (3,000 frames from power-on; before: 942 / 577 / 36 with the old counter): cells a vertical blank
+     at most 6 after the stage's first frames, typically 0-1; cell-wait vertical blanks the entry's (~255 by frame
+     900) and under 50 more; tables late under 10; never shown 300-450; medians within 2 points of 64/72/79/82%;
+     frames finished 2,487 + 20-60.
+   - **Measured** (bsnes; CellWaitCount now counts only tables finished before the vertical blank: the old count
+     took tables the SA-1 finished during it too; the build without the plan, measured the same way: 793 / 573 / 35,
+     2,487 frames). With the plan: medians **56/73/82/83%** at 900/1500/2100/3000; **2,544** frames finished;
+     tables shown late **16**; never shown **607**; cell-wait vertical blanks **649** (150 by frame 900). The gallop's
+     peaks are gone: transfers queued a table at most 14 (7 cells, every 12 frames) against 52-54 before; in 3,000
+     frames (`--diag`, BW-RAM $42:1710) 695 planned loads made, 24 not made, 112 cells on demand in one window, 161
+     taken into the other window for pieces on the split, 23 new in both. Correct: 0 pixels differ at 600, 1800,
+     2400, 3000 (75 at 1200: cells $1B8-$1BA reloaded by a list that frame, the race seen before; 2 of 20 scanned).
+   - **Against the expectation:** uploads and late tables as expected; cell-wait vertical blanks and never-shown
+     tables not. Cause, measured (V counter at each step of the S-CPU's vertical blank, frames 2525-2565): in the
+     frames where the SA-1 finished a frame, the background's moves (CGRAM and MoveMap) run from line 225 to 249-252,
+     so MoveCells starts at 250-252 and moves 0-2 transfers before the OAM's deadline; one cell (2 transfers) then
+     waits a vertical blank, and the table after it is shown instead (never shown). The waits come from the map
+     moves' time, not from the number of cells. Next: what MoveMap moves in those frames (rows or columns, how many,
+     why every frame) and whether it can be made smaller or moved after the cells.
 3. **Done (2026-11-29): the sound in the native cart.** The SA-1's calls (`native/snd.s`): SoundCommand,
    SoundFrameTick, SoundStopAll, AdpcmLoad, CdSearchTrack, CdPlayOnce/Repeat/Again, cd_pause and cd_fade post to the
    mailbox (BW-RAM $40:0700, the model's state at $40:07C0) through `tools/snes/sound/sa1/soundcall.s`, assembled

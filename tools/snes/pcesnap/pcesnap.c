@@ -29,7 +29,7 @@
  *   32x32: a 32x16 sprite is two objects across, every other shape one), the distinct 16x16 pattern cells
  *   the shown sprites use, the masks of the sprite palettes and of the background palettes (on the screen,
  *   in the BAT), and four work RAM bytes: zStage ($2081), zStageRequested ($20A1), zGameMode ($2030) and
- *   zRasterEffect ($2045).
+ *   zRasterEffect ($2045), then zFrameTick ($2032: the game's frames).
  *
  *   cc -O2 -I RONDO/tools/toolchains/src/pce/libretro-common/include -o build/snes/pcesnap tools/snes/pcesnap/pcesnap.c   (RONDO: the rondoofblood checkout)
  */
@@ -270,11 +270,11 @@ static void census(void)
                 break;
             }
     const uint8_t *z = wram();
-    fprintf(census_f, "%lu,%u,%u,%u,%u,%u,%u,%u,%u,%u,%u,%u,%u,%u,%u,%u,%u,%04X,%u,%u,%04X,%04X,%04X,%02X,%02X,%02X,%02X\n",
+    fprintf(census_f, "%lu,%u,%u,%u,%u,%u,%u,%u,%u,%u,%u,%u,%u,%u,%u,%u,%u,%04X,%u,%u,%04X,%04X,%04X,%02X,%02X,%02X,%02X,%02X\n",
             frames, shown, size[0][0], size[0][1], size[0][2], size[1][0], size[1][1], size[1][2],
             __builtin_popcount(spal), ml, ms, mc, __builtin_popcount(vis), __builtin_popcount(all),
             __builtin_popcount(bgp), __builtin_popcount(spp), sw, cr, mo, cells, spal, vis, all,
-            z ? z[0x81] : 0, z ? z[0xA1] : 0, z ? z[0x30] : 0, z ? z[0x45] : 0);
+            z ? z[0x81] : 0, z ? z[0xA1] : 0, z ? z[0x30] : 0, z ? z[0x45] : 0, z ? z[0x32] : 0);
     if (satlog_f)
         fwrite(sat, 1, 512, satlog_f);
     if (cellog_f) {
@@ -537,7 +537,7 @@ int main(int argc, char **argv)
     fprintf(census_f, "frame,sprites,s16x16,s16x32,s16x64,s32x16,s32x32,s32x64,spr_palettes,max_line_sprites,"
                       "max_line_slivers,max_line_cells,bg_palettes_screen,bg_palettes_bat,ct_bg_palettes,"
                       "ct_spr_palettes,screen_w,cr,max_line_snes_objects,sprite_cells,spr_pal_mask,bg_pal_mask_screen,"
-                      "bg_pal_mask_bat,stage,stage_requested,game_mode,raster_effect\n");
+                      "bg_pal_mask_bat,stage,stage_requested,game_mode,raster_effect,frame_tick\n");
     int rc = run_script(script);
     fclose(census_f);
     fprintf(stderr, "pcesnap: %lu frames\n", frames);

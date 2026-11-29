@@ -41,7 +41,7 @@ ObjCell = $421280               ; 128 x 2: each OAM object's first PC Engine cel
 ObjHi   = $421480               ; 128: each OAM object's high-table bits (bit 0 X's ninth, bit 1 32 x 32)
 SlotMask = $421380              ; 8 x 2: the colour indices each SNES palette's colours serve this table (merge)
 SPRBANK = SprCg & $FF0000
-.import CELL_MASKS, VLISTS_BANK ; ncart.py (layout.py): 2 bytes for each 64 of the VRAM lists' blob; its first bank
+.import CELL_MASKS, VLISTS_BANK, SPRPLAN ; SPRPLAN: tools/snes/spriteplan.py's loads (ncart.py) ; ncart.py (layout.py): 2 bytes for each 64 of the VRAM lists' blob; its first bank
 ; the sprite writer's own variables: a direct page in I-RAM (SprDP; D is SprDP inside the routines below, set by the
 ; entries from the game: NativeSatOpen, NativeSatEntry, NativeSatDone)
 SprDP   = $0400
@@ -105,10 +105,30 @@ KM      = $74                   ; BuildKeys: its busy bits (16-bit, the high byt
 KSpr    = $76                   ; BuildKeys: SprFrame
 KBest   = $78                   ; FreeScan: the best key so far (8-bit)
 KBestS  = $7A                   ; FreeScan: its slot
+PlanOn  = $7C                   ; the plan (PlanStep): 1 once a table in game mode $05 has been seen
+PlanG   = $7E                   ; this table's game frame, zFrameTick unwrapped from the stage's first
+PlanLast = $80                  ; zFrameTick at the last table
+PlanIdx = $82                   ; the next load's place in SPRPLAN (bytes)
+PlanC   = $84                   ; the load's cell | window B << 15
+PlanV   = $86                   ; the cell it replaces ($FFFF none)
+PLAN_AHEAD = 1                  ; the run's game frame at a table's end is the cart's plus 1 (measured: SAT-matched
+                                ; tables at cart g 855-2391 equal the run's at g + 1): loads up to it are due
 KeyW    = $420C00               ; 2 x 128, by window: each slot's key for the free slot searches (FreeScan): $FF
                                 ; empty, 0 busy (used by this table, the last finished or the one on screen), else
                                 ; the tables since its last use (1-254: the more, the better)
 SPLIT   = 160                   ; window B from this picture row down (scpu.s: the line interrupt switches OBSEL)
+.macro DCOUNT n
+.ifdef DIAG
+    php
+    rep #$20
+    pha
+    lda f:$421710 + 2 * n
+    inc a
+    sta f:$421710 + 2 * n
+    pla
+    plp
+.endif
+.endmacro
 ; diagnosis (nsat.py reads them from a BW-RAM dump): the sprite table's entries as the PC Engine's SAT would hold them
 VSatLog = $420000               ; 64 x 8: this table's entries so far (zp $00-$07 at each NativeSatEntry)
 VSatN   = $420F00               ; 2: entries so far
@@ -858,6 +878,124 @@ SlotTileTab:                    ; by slot: its first tile, 4 (q AND 3) + 64 (q >
     .word 4 * ((sl >> 2) & 3) + 64 * (sl >> 4) + 2 * (sl & 1) + 32 * ((sl >> 1) & 1)
 .endrepeat
 
+; ------------------------------------------------------------------------------------------- the plan
+; The prologue's cell loads planned at build time (tools/snes/spriteplan.py; PLAN.md 5.1.5, 2b): at each table's end
+; (after its hand-over, so its upload mark does not include them),
+; this table's game frame (zFrameTick unwrapped from the first table in game mode $05) and the loads whose g (the
+; run's) is at most it plus PLAN_AHEAD, each into the slot of the cell it replaces when that holds it and nothing shown,
+; finished or being built uses it (SlotFree), into the first free slot when it replaces none; else none (the cell then
+; comes on demand when drawn). 16-bit A, X, Y; D SprDP.
+PlanStep:
+    .a16
+    .i16
+    sep #$20
+    .a8
+    lda f:$000000 + zGameMode
+    cmp #$05
+    beq :+
+    stz z:PlanOn                ; not the stage: the plan waits for its first frame
+    rep #$20
+    .a16
+    rts
+:   .a8
+    lda z:PlanOn
+    bne :+
+    inc z:PlanOn                ; the stage's first table: g 0
+    lda f:$000000 + zFrameTick
+    sta z:PlanLast
+    rep #$20
+    .a16
+    stz z:PlanG
+    stz z:PlanIdx
+    bra @due
+:   .a8
+    lda f:$000000 + zFrameTick
+    sec
+    sbc z:PlanLast              ; the game frames since the last table
+    sta z:PlanV                 ; (as work)
+    stz z:PlanV+1
+    lda f:$000000 + zFrameTick
+    sta z:PlanLast
+    rep #$20
+    .a16
+    lda z:PlanV
+    clc
+    adc z:PlanG
+    sta z:PlanG
+@due:
+    rep #$20
+    .a16
+@next:
+    ldx z:PlanIdx
+    lda f:SPRPLAN,x
+    cmp #$FFFF
+    beq @done
+    sec
+    sbc #PLAN_AHEAD
+    bcc :+                      ; (g 0)
+    cmp z:PlanG
+    beq :+
+    bcs @done                   ; not due yet
+:   lda f:SPRPLAN+2,x
+    sta z:PlanC
+    lda f:SPRPLAN+4,x
+    sta z:PlanV
+    txa
+    clc
+    adc #6
+    sta z:PlanIdx
+    jsr PlanLoad
+    bra @next
+@done:
+    rts
+
+PlanLoad:
+    .a16
+    .i16
+    lda z:PlanC                 ; its window
+    asl a
+    lda #$0000
+    rol a
+    jsr SetWin
+    lda z:PlanC
+    and #$03FF
+    sta z:CellTmp
+    jsr CellHit                 ; there already: nothing
+    bcs :+
+    rts
+:   lda z:PlanV
+    cmp #$FFFF
+    beq @empty
+    sta z:CellTmp               ; the slot of the cell it replaces, if that is there and free
+    jsr CellHit
+    bcs @no
+    tax
+    jsr SlotFree
+    bcs @no
+    stx z:SlotTmp
+@take:
+    DCOUNT 0
+    lda z:PlanC
+    and #$03FF
+    sta z:CellTmp
+    jmp TakeSlot                ; the cell's graphics queued; the slot this table's (UseSlot)
+@empty:
+    jsr FreeScan1               ; none replaced: the free slot SlotSingle would take
+    bcs @no
+    stx z:SlotTmp
+    txa
+    inc a
+    and #$007F
+    sta f:SlotCursor
+    bra @take
+@no:
+    DCOUNT 1
+    rts
+
+
+; DCOUNT (diagnosis, BW-RAM $42:1710): 0 plan loads made, 1 plan loads not made, 2 new slots in one window (SlotSingle),
+; 3 a slot taken in the other window for a piece on the split, 4 new slots in both windows
+
 ;The common case inline (EmitCell): a piece needing one window whose cell, or 32 x 32 quad, is in its slot there
 ; unchanged (CellSlotW's bit 7 clear). Each does what SlotSingle or SlotQuad does then (CellHit, then HitUse or
 ; QuadUse: UseSlot on each slot), with the window's tables at constant offsets: C clear and A the slot (a quad's
@@ -1514,6 +1652,7 @@ SlotSingle:
 :   jsl NativeTrap              ; more cells in one table than the 128 slots
     .word $FFF6
 @found1:
+    DCOUNT 2
     txa
     sta z:SlotTmp
     inc a
@@ -1552,6 +1691,7 @@ SlotSingle:
     bcs @tryb
     txa
     sta z:SlotTmp
+    DCOUNT 3
     jsr TakeSlot                ; B now
     lda #$0000
     jsr SetWin
@@ -1576,6 +1716,7 @@ SlotSingle:
     bcs @new2
     txa
     sta z:SlotTmp
+    DCOUNT 3
     jsr TakeSlot                ; A now
     lda #$0001
     jsr SetWin
@@ -1621,6 +1762,7 @@ SlotSingle:
 :   jsl NativeTrap              ; no slot free in both windows
     .word $FFF1
 @found2:
+    DCOUNT 4
     txa
     sta z:SlotTmp
     inc a
@@ -1675,6 +1817,8 @@ SlotQuad:
     clc
     rts
 @new:
+    sec                         ; not there as a quad: drawn as four 16 x 16 objects, their cells as the plan has
+    rts                         ; them (spriteplan.py plans by cell: no new quads)
     lda #$FFFF                  ; a quad free in every window needed (or holding the quad there already)
     sta z:Cand
     ldy #$0020
@@ -3040,6 +3184,7 @@ SatDone:
     sta f:OamSeq
     rep #$20
     .a16
+    jsr PlanStep                ; the plan's loads due by this table, queued after its mark: it waits for none
 @out:
     pld
     ply

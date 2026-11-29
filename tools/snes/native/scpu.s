@@ -201,6 +201,8 @@ Main:
     bra Main
 NmiDone:
     .byte 0
+NmiSeq0:
+    .byte 0
 
 Nmi:
     rep #$30
@@ -220,6 +222,8 @@ Nmi:
     lda $4210
     lda #$62                    ; the objects' window A ($4000) from the top (the line interrupt: B)
     sta $2101
+    lda IR+OamSeq               ; the last table finished before this vertical blank (CellWaitCount)
+    sta NmiSeq0
     rep #$20
     .a16
     inc IR+NmiCount
@@ -293,6 +297,11 @@ Nmi:
     lda OamLast
     cmp #4
     bne :+
+    lda NmiSeq0                 ; diagnosis: a table finished before this vertical blank, not shown: its cells not up
+    sec
+    sbc OamSeqShown
+    beq :+
+    bmi :+
     rep #$20
     .a16
     lda f:CellWaitCount
@@ -870,7 +879,8 @@ OamB:
 PpuCgVer:
     .byte $FF                   ; the sprite colours' version CGRAM holds ($FF: none yet)
 SkipCount = $7F1200             ; diagnosis (16-bit): tables never shown
-CellWaitCount = $7F1204
+CellWaitCount = $7F1204         ; (16-bit) vertical blanks ending with a table finished before them waiting for its
+                                ; cells (one finished during the vertical blank is not counted)
 LateCount = $7F1202             ; diagnosis (16-bit): tables shown a vertical blank or more late
 OamSrc:
     .word .loword(OamBuf), .loword(OamBuf2)

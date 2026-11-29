@@ -12,11 +12,11 @@
 #include "calls_b.h"
 #include "calls_b3.h"
 #include "calls_b26.h"
+#include "calls_lift_c.h"
 #include "calls_b2.h"
 #include "leaf_b.h"
 
 enum {
-    CONTACT = 0xAA35,                       /* ContactWithPlayer's copy loaded with the overlay */
     BURST_FRAME = 0x41, BURST_POPS = 0xCB53, BURST_PIECES = 0xCD74, BURST_COUNT = 6, BURST_PIECE_KIND = 0x3A,
     SPIT_LIST = 0xB3AE, SPIT_KIND = 0x2F, SPIT_SOUND = 0x07, SPIT_REST_SOUND = 0x89, SPIT_WAIT = 0x40,
     PARTNER_SIDES = 0xC4F2, PARTNER_HEIGHTS = 0xC4FA, PARTNER_KIND = 0x2D,
@@ -24,115 +24,6 @@ enum {
     SWAY_END_Y = 0xC4, SWAY_WAIT = 0x10,
     ORB_SOUND = 0x46
 };
-
-static uint8_t table_byte(uint16_t table, uint8_t index)
-{
-    return rd8((uint16_t)(table + index));
-}
-
-/* JSR to the contact test loaded with the overlay: true when the player stands on the object. y: Y at the call,
- * left as the test leaves it. */
-static bool contact_shim(uint8_t slot, uint8_t *y, uint16_t ret)
-{
-    cpu.x = slot;
-    cpu.y = *y;
-    call_routine(ret, CONTACT);
-    *y = cpu.y;
-    return (cpu.p & P_C) != 0;
-}
-
-static void sound(uint8_t command, uint8_t slot, uint8_t y, uint16_t ret)
-{
-    jsr_push(ret);
-    (void)SoundCommand(command, slot, y);
-    jsr_pop();
-}
-
-/* The frame list's address into zTemp10 and zTemp11, and the step; y: Y at the call, left as the step leaves it. */
-static void step_list(uint8_t slot, uint16_t list, uint8_t *y, uint16_t ret)
-{
-    WR8(ZP->temp10, (uint8_t)list);
-    WR8(ZP->temp11, (uint8_t)(list >> 8));
-    jsr_push(ret);
-    (void)StepObjectFrames(slot, y);
-    jsr_pop();
-}
-
-/* JSR FindFreeSlotFrom30: true when a slot was found; *to is the slot it ends on, found or not. */
-static bool find_from30(uint8_t *to, uint16_t ret)
-{
-    uint8_t last_type;
-    bool found;
-
-    jsr_push(ret);
-    *to = FindFreeSlotFrom30(&last_type, &found);
-    jsr_pop();
-    return found;
-}
-
-static void start_at_place(uint8_t kind, uint8_t from, uint8_t to, uint16_t ret)
-{
-    jsr_push(ret);
-    (void)StartObjectAtPlace(kind, from, to);
-    jsr_pop();
-}
-
-static void load_record(uint8_t slot, uint16_t ret)
-{
-    uint8_t nz;
-    bool carry;
-
-    jsr_push(ret);
-    (void)LoadObjectRecord(slot, &nz, &carry);
-    jsr_pop();
-}
-
-static uint8_t side_of_player(uint8_t slot, uint16_t ret)
-{
-    SideResult side;
-
-    jsr_push(ret);
-    side = SideOfPlayer(slot);
-    jsr_pop();
-    return side.sides;
-}
-
-static uint8_t random_byte(uint16_t ret)
-{
-    RandomResult random;
-
-    jsr_push(ret);
-    random = NextRandom();
-    jsr_pop();
-    return random.value;
-}
-
-static void restart_animation(uint8_t slot)
-{
-    WR8(OBJ->anim_step[slot], 0);
-    WR8(OBJ->anim_timer[slot], 0);
-}
-
-static void move_x(uint8_t slot, uint16_t ret)
-{
-    jsr_push(ret);
-    (void)ApplyVelocityX(slot);
-    jsr_pop();
-}
-
-static void move_y(uint8_t slot, uint16_t ret)
-{
-    jsr_push(ret);
-    (void)ApplyVelocityY(slot);
-    jsr_pop();
-}
-
-static void move(uint8_t slot, uint16_t ret)
-{
-    jsr_push(ret);
-    (void)ApplyVelocity(slot);
-    jsr_pop();
-}
 
 /* The player pushed by the object's X speed. */
 static void push_by_speed(uint8_t slot)
@@ -172,7 +63,7 @@ void BurstIntoSix0EBE(uint8_t slot)
     i = 0;
     do {
         wr8(zHitSlot, i);
-        if (!find_from30(&to, 0xCD2F)) {
+        if (!find_slot(FindFreeSlotFrom30, &to, 0xCD2F)) {
             break;
         }
         start_at_place(BURST_PIECE_KIND, slot, to, 0xCD36);
@@ -220,7 +111,7 @@ void SpitThenRest161B(uint8_t slot, uint8_t y)
             facing = (uint8_t)(side_of_player(slot, 0xB4CD) & 0x01);
             WR8(OBJ->facing_left[slot], facing);
         }
-        step_list(slot, SPIT_LIST, &y, 0xB4DD);
+        (void)step_list(slot, SPIT_LIST, &y, 0xB4DD);
         if (DEC8(OBJ->work_d[slot]) != 0) {
             return;
         }
@@ -230,7 +121,7 @@ void SpitThenRest161B(uint8_t slot, uint8_t y)
         INC8(OBJ->substate[slot]);
         return;
     }
-    step_list(slot, SPIT_LIST, &y, 0xB501);
+    (void)step_list(slot, SPIT_LIST, &y, 0xB501);
     if (DEC8(OBJ->work_d[slot]) == 0) {
         DEC8(OBJ->state[slot]);
         WR8(OBJ->substate[slot], 0);
@@ -239,7 +130,7 @@ void SpitThenRest161B(uint8_t slot, uint8_t y)
     if ((RD8(OBJ->work_e[slot]) & 0x07) != 0) {
         return;
     }
-    if (!find_from30(&to, 0xB517)) {
+    if (!find_slot(FindFreeSlotFrom30, &to, 0xB517)) {
         return;
     }
     sound(SPIT_SOUND, slot, to, 0xB51E);
@@ -353,9 +244,7 @@ void LoadAtSideWithPartner0EBD(uint8_t slot)
         ClearObject(slot);
         return;
     }
-    jsr_push(0xC4DE);
-    ClearObjectInY(partner);
-    jsr_pop();
+    clear_slot(partner, 0xC4DE);
     start_at_place(PARTNER_KIND, slot, partner, 0xC4E3);
     value = RD8(OBJ->facing_left[slot]);
     WR8(OBJ->facing_left[partner], value);
@@ -391,13 +280,13 @@ void SinkOnWater09EB(uint8_t slot, uint8_t y)
     jsr_push(0xB2C9);
     y = PickWaterLevel().y;
     jsr_pop();
-    step_list(slot, WATER_LIST, &y, 0xB2D4);
+    (void)step_list(slot, WATER_LIST, &y, 0xB2D4);
     jsr_push(0xB2D7);
     y = SpawnEveryFew09EB_3C4(slot, y);
     jsr_pop();
     move_y(slot, 0xB2DA);
     if ((RD8(OBJ->work_g[slot]) & 0x01) == 0) {
-        if (find_from30(&to, 0xB2E4)) {
+        if (find_slot(FindFreeSlotFrom30, &to, 0xB2E4)) {
             start_at_place(SPIT_KIND, slot, to, 0xB2EB);
         }
         y = to;

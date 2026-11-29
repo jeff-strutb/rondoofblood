@@ -3,7 +3,7 @@
 ; WHAT IT DOES: Comes in from behind the player at its height, from screen 2 until the scroll's limit; other states go to $C3C9.
 ; HOW: The calls in turn.
 ; WAITS: no.
-; Entry: X object. Exit: as the last call, compare or load left them.
+; Entry: X object. Exit: no caller reads a register after it.
 LoadFromSide0EBDWaits = $C420 ; OBJ_WORK_H
 LoadFromSide0EBDRises = $C424 ; vy high byte
 LoadFromSide0EBDLater = $C3C9 ; the other states' code of this overlay
@@ -64,7 +64,7 @@ LoadFromSide0EBD_at4:
 ; WHAT IT DOES: Weaves for OBJ_WORK_G counts; unless the player is near then, leaps (sound $CB) and goes on.
 ; HOW: The calls in turn.
 ; WAITS: no.
-; Entry: X object. Exit: as the last call, compare or load left them.
+; Entry: X object, Y as the dispatch left it (it reaches the calls below). Exit: no caller reads a register after it.
 WeaveThenDive0EBFWaits = $D747 ; pairs of waits
 WeaveThenDive0EBF:
     lda #$57
@@ -125,7 +125,7 @@ WeaveThenDive0EBF_at0:
 ; WHAT IT DOES: A shard flung by its start argument, falling at most 3 a count.
 ; HOW: The calls in turn.
 ; WAITS: no.
-; Entry: X object. Exit: as the last call, compare or load left them.
+; Entry: X object. Exit: no caller reads a register after it.
 ShardByArgArc0F6CPlacesX = $B9D9 ; first step
 ShardByArgArc0F6CPlacesY = $B9E0 ; first step
 ShardByArgArc0F6CSpeedsX = $B9E7 ; vx by argument
@@ -186,7 +186,7 @@ ShardByArgArc0F6C_at2:
 ; WHAT IT DOES: A piece arcing by its start argument toward the player's side; landing, leaves a kind $9B object and goes.
 ; HOW: The calls in turn.
 ; WAITS: no.
-; Entry: X object. Exit: as the last call, compare or load left them.
+; Entry: X object. Exit: no caller reads a register after it.
 PieceArcThenRest0F6DFrames = $C4AA ; frame by argument
 PieceArcThenRest0F6DSpeeds = $C4AC ; vx by argument
 PieceArcThenRest0F6DRises = $C4B0 ; vy by argument
@@ -252,7 +252,7 @@ PieceArcThenRest0F6D_at4:
 ; WHAT IT DOES: Debris spreading by slot until its time or the top of the screen; then kind $9C, with a kind $83 left there.
 ; HOW: The calls in turn.
 ; WAITS: no.
-; Entry: X object. Exit: as the last call, compare or load left them.
+; Entry: X object, Y as the dispatch left it (it reaches the calls below). Exit: no caller reads a register after it.
 DebrisFallThenGround12DCSteps = $B9EF ; vx step by slot
 DebrisFallThenGround12DCLifts = $BA07 ; vy step by slot
 DebrisFallThenGround12DC:
@@ -321,7 +321,7 @@ DebrisFallThenGround12DC_at3:
 ; WHAT IT DOES: Flies in from the right, or now and then from the left, above slot 0, sometimes with a kind $2D rider.
 ; HOW: The calls in turn.
 ; WAITS: no.
-; Entry: X object. Exit: as the last call, compare or load left them.
+; Entry: X object. Exit: no caller reads a register after it.
 LoadFlyInByArg161B:
     jsr VecLoadObjectRecord
     lda #$04
@@ -381,7 +381,7 @@ LoadFlyInByArg161B_at2:
 ; WHAT IT DOES: Arms itself with its hit box and three numbered kind $25 parts, two scripts, substate on.
 ; HOW: The calls in turn.
 ; WAITS: no.
-; Entry: X object. Exit: as the last call, compare or load left them.
+; Entry: X object. Exit: no caller reads a register after it.
 RaiseArmed18DB:
     lda #$59
     sta a:OBJ_FRAME,x

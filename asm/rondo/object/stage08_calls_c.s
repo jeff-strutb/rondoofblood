@@ -3553,7 +3553,7 @@ AnimateFollowingYForCount0D5F_at1:
 ; cleared (Stage 08's overlay).
 ; HOW: LoadObjectRecord and ORs; StepObjectFrames, kind compares, 16-bit copies and subtracts.
 ; WAITS: no.
-; Entry: X the object. Exit: A, X, Y and the flags as its last instruction or call left them.
+; Entry: X the object. Exit: X kept; no caller reads more.
 RideAboveOwner0D60:
     lda a:OBJ_STATE,x
     bne RideAboveOwner0D60_at0
@@ -3647,7 +3647,8 @@ RideAboveOwner0D60_at7:
 ; HOW: DistanceXToPlayer clamped, a table read, ContactWithPlayer, then the speeds copied and halved with LSR and
 ; ROR.
 ; WAITS: no.
-; Entry: X the object. Exit: A, X, Y and the flags as its last instruction or call left them.
+; Entry: X the object. Exit: X kept; its callers read only X. The PHP and PLP keep the C of the ASL (the speed's
+; sign) across the ROR, into the ADC: the C has it as sign.
 CarryPlayerByHeightTable0D60Heights = $DB74 ; the height above $16 for each of 16 distances
 CarryPlayerByHeightTable0D60:
     jsr VecDistanceXToPlayer
@@ -3702,7 +3703,7 @@ CarryPlayerByHeightTable0D60_at2:
 ; 08's overlay).
 ; HOW: LoadObjectRecord, INC, an OR of OBJ_LOOP_FLAGS, NegateVelocityX.
 ; WAITS: no.
-; Entry: X the object. Exit: A, X, Y and the flags as its last instruction or call left them.
+; Entry: X the object. Exit: X kept; no caller reads more.
 StartDrifting0D60:
     jsr VecLoadObjectRecord
     inc a:OBJ_STATE,x
@@ -3731,7 +3732,7 @@ StartDrifting0D60_at1:
 ; WHAT IT DOES: Returns at once: the end the routines around it share (Stage 08's overlay).
 ; HOW: An RTS.
 ; WAITS: no.
-; Entry: nothing in the registers. Exit: A, X, Y and the flags as its last instruction or call left them.
+; Entry: nothing in the registers. Exit: all kept.
 ReturnOnly0D60:
     rts
 
@@ -3746,7 +3747,8 @@ ReturnOnly0D60:
 ; HOW: LoadObjectRecord and DEC; a scan of the slots with compares; FindFreeSlotFrom30, StartObjectAtPlace and
 ; table reads by the scroll's Y shifted three bits; NextRandom.
 ; WAITS: no.
-; Entry: X the object. Exit: A, X, Y and the flags as its last instruction or call left them.
+; Entry: X the object. Exit: X kept; no caller reads more. The PHX and PLX only keep the object across the use of X
+; as the table index: the C keeps it in slot.
 SpawnKindC5WhenClear0D60MinX = $DDC0 ; the X a kind $C5 must have reached, per OBJ_START_ARG
 SpawnKindC5WhenClear0D60MinY = $DDC2 ; the Y a kind $C5 must have reached, per OBJ_START_ARG
 SpawnKindC5WhenClear0D60X = $DDC4 ; the new object's X low byte by the scroll's Y over 8
@@ -3856,7 +3858,7 @@ SpawnKindC5WhenClear0D60_at3:
 ; since the AND comes before the shifts (Stage 08's overlay).
 ; HOW: A word table read by twice the low bits, a test, a byte table read, SoundCommand.
 ; WAITS: no.
-; Entry: X the object. Exit: A, X, Y and the flags as its last instruction or call left them.
+; Entry: X the object. Exit: X kept; its callers read only X.
 LevelWordByStep0D6CWords = $DB12 ; the level word for each of eight steps
 LevelWordByStep0D6CSounds = $DB52 ; nonzero when the sound plays
 LevelWordByStep0D6C:
@@ -3888,7 +3890,7 @@ LevelWordByStep0D6C_at0:
 ; 08's overlay).
 ; HOW: A TST of the counter, then falls into the next routine.
 ; WAITS: no.
-; Entry: X the object. Exit: A, X, Y and the flags as its last instruction or call left them.
+; Entry: X the object. Exit: X kept; CountUpThenRestoreScroll0D6C reads only X.
 SpawnKind9EEvery8_0D6C:
     tst #$07,z:zWaveCounter
     bne ReturnOnly0D6C
@@ -3901,7 +3903,8 @@ SpawnKind9EEvery8_0D6C:
 ; (Stage 08's overlay).
 ; HOW: FindFreeSlotFrom20, StartObjectAtPlace, NextRandom twice with ApplyVelocityY and ApplyVelocityX three times.
 ; WAITS: no.
-; Entry: X the object. Exit: A, X, Y and the flags as its last instruction or call left them.
+; Entry: X the object. Exit: X kept; its callers read only X. The PHX and PLX only keep the object across the SXY
+; that puts the new slot in X: the C keeps it in slot.
 SpawnKind9EScattered0D6CSteps = $DD1A ; the X step for each argument's low four bits
 SpawnKind9EScattered0D6C:
     jsr VecFindFreeSlotFrom20
@@ -3943,7 +3946,7 @@ SpawnKind9EScattered0D6C:
 ; WHAT IT DOES: Returns at once: the end the routines around it share (Stage 08's overlay).
 ; HOW: An RTS.
 ; WAITS: no.
-; Entry: nothing in the registers. Exit: A, X, Y and the flags as its last instruction or call left them.
+; Entry: nothing in the registers. Exit: all kept.
 ReturnOnly0D6C:
     rts
 
@@ -3954,8 +3957,7 @@ ReturnOnly0D6C:
 ; HOW: Shifts build the source in zTemp12 and zProductLo; ClearVdcControlHigh, then per row SelectVramWriteAddress,
 ; SelectVramData and four word writes counted in zMultiplierHi.
 ; WAITS: no.
-; Entry: A the block's index; zTemp10-11 the VRAM address. Exit: A, X, Y and the flags as its last instruction or
-; call left them.
+; Entry: A the block's index; zTemp10-11 the VRAM address. Exit: no caller reads a register.
 CopyBlockToVram0D6C:
     stz z:zProduct0
     asl a
@@ -4014,7 +4016,7 @@ CopyBlockToVram0D6C_at0:
 ; and steps its state on (Stage 08's overlay).
 ; HOW: ApplyGravity, ApplyVelocityY, a compare and stores.
 ; WAITS: no.
-; Entry: X the object. Exit: A, X, Y and the flags as its last instruction or call left them.
+; Entry: X the object. Exit: X kept; no caller reads more.
 FallToB0ThenArm0D6C:
     jsr VecApplyGravity
     jsr VecApplyVelocityY
@@ -4035,7 +4037,7 @@ FallToB0ThenArm0D6C_at0:
 ; place, 12 pixels left and 8 down, and steps its state on with OBJ_WORK_M 4 and OBJ_WORK_L 0 (Stage 08's overlay).
 ; HOW: A compare, ClearObjectInY, StartObjectAtPlace, ApplyVelocityX and ApplyVelocityY on the new slot, stores.
 ; WAITS: no.
-; Entry: X the object. Exit: A, X, Y and the flags as its last instruction or call left them.
+; Entry: X the object. Exit: X kept; no caller reads more.
 Kind9BAtFifthHit0D6C:
     lda a:OBJ_HIT_TAKEN,x
     cmp #$05
@@ -4065,7 +4067,7 @@ Kind9BAtFifthHit0D6C_at0:
 ; the two random numbers drawn in A beside those moves are not read (Stage 08's overlay).
 ; HOW: StartObjectAtPlace, NextRandom with ApplyVelocityX, NextRandom with ApplyVelocityY, on the new slot.
 ; WAITS: no.
-; Entry: X the object; Y the new slot. Exit: A, X, Y and the flags as its last instruction or call left them.
+; Entry: X the object; Y the new slot. Exit: X and Y kept; SpawnKind9EEvery8Counts0D6C reads them.
 StartKind9EInY0D6C:
     lda #$9E
     jsr VecStartObjectAtPlace
@@ -4087,7 +4089,8 @@ StartKind9EInY0D6C:
 ; X and Y steps a table gives by OBJ_WORK_L (Stage 08's overlay).
 ; HOW: FindFreeSlotFrom20, StartObjectAtPlace, a pair read by twice OBJ_WORK_L, ApplyVelocityX and ApplyVelocityY.
 ; WAITS: no.
-; Entry: X the object. Exit: C set when an object was started; Y its slot.
+; Entry: X the object. Exit: C set when an object was started (returned); Y its slot; X kept.
+; StartKind5CRowsThenMask0D6C reads only C and X. The PHY and PLY only keep the new slot across the table reads.
 StartKind5CByWorkL0D6CSteps = $DE59 ; X step, Y step for each OBJ_WORK_L
 StartKind5CByWorkL0D6C:
     jsr VecFindFreeSlotFrom20
@@ -4122,7 +4125,8 @@ StartKind5CByWorkL0D6C_at0:
 ; overlay).
 ; HOW: Five times OBJ_WORK_L indexes the records; three calls with zTemp08, zTemp09 $3F and zTemp0F set.
 ; WAITS: no.
-; Entry: X the object. Exit: A, X, Y and the flags as its last instruction or call left them.
+; Entry: X the object. Exit: X kept; StartKind5CRowsThenMask0D6C reads no register after it. The PHY and PLY only
+; keep the record's index across MaskVramWords0D6C.
 MaskTilesByRecord0D6CRecords = $DF83 ; the VRAM column, then the mask bytes, five bytes per record
 MaskTilesByRecord0D6C:
     lda a:OBJ_WORK_L,x
@@ -4158,8 +4162,9 @@ MaskTilesByRecord0D6C:
 ; high mask bytes zTemp0F's low four bits pick (Stage 08's overlay).
 ; HOW: A loop of SelectVramReadAddress, SelectVramWriteAddress and SelectVramData with a read, AND and write.
 ; WAITS: no.
-; Entry: zTemp08 the address low byte; zTemp09 its high byte; zTemp0F the offset and mask nibbles. Exit: A, X, Y
-; and the flags as its last instruction or call left them.
+; Entry: zTemp08 the address low byte; zTemp09 its high byte; zTemp0F the offset and mask nibbles. Exit: no caller
+; reads a register. The PHX, PHY, PLY and PLX only keep X and the mask's index across the VRAM selects, which take
+; the address in X and Y: the C keeps them in locals.
 MaskVramWords0D6CMasksLo = $DF6B ; the low byte's mask for each of eight entries
 MaskVramWords0D6CMasksHi = $DF73 ; the high byte's mask for each of eight entries
 MaskVramWords0D6C:

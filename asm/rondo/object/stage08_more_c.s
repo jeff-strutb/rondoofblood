@@ -3,7 +3,7 @@
 ; WHAT IT DOES: Runs the routine for the object's state (Stage 08's overlay).
 ; HOW: A jump table by the state.
 ; WAITS: no.
-; Entry: X the object. Exit: A, X, Y and the flags as its last instruction or call left them.
+; Entry: X the object. Exit: X kept; no caller reads more.
 ActByState0D2D_284Jumps = $C296 ; the routine for each state, a word each
 ActByState0D2D_284:
     lda a:OBJ_STATE,x
@@ -21,7 +21,7 @@ ActByState0D2D_284:
 ; zero, and otherwise reloads OBJ_WORK_E from OBJ_WORK_D (Stage 08's overlay).
 ; HOW: A call, then DEC or INC, or a copy.
 ; WAITS: no.
-; Entry: X the object. Exit: A, X, Y and the flags as its last instruction or call left them.
+; Entry: X the object. Exit: X kept; no caller reads more.
 CountDownOnHitResult0D2D:
     jsr HitRoutineByArg0D2D
     bcc CountDownOnHitResult0D2D_at0
@@ -42,7 +42,7 @@ CountDownOnHitResult0D2D_at0:
 ; WHAT IT DOES: Runs the routine for the object's OBJ_START_ARG (Stage 08's overlay).
 ; HOW: A jump table by OBJ_START_ARG.
 ; WAITS: no.
-; Entry: X the object. Exit: A, X, Y and the flags as its last instruction or call left them.
+; Entry: X the object. Exit: X kept; no caller reads more.
 ActByArg0D2DJumps = $C234 ; the routine for each OBJ_START_ARG, a word each
 ActByArg0D2D:
     lda a:OBJ_START_ARG,x
@@ -59,7 +59,7 @@ ActByArg0D2D:
 ; WHAT IT DOES: Runs the routine for the object's substate (Stage 08's overlay).
 ; HOW: A jump table by the substate.
 ; WAITS: no.
-; Entry: X the object. Exit: A, X, Y and the flags as its last instruction or call left them.
+; Entry: X the object. Exit: X kept; no caller reads more.
 ActBySubstate0D2DJumps = $C331 ; the routine for each substate, a word each
 ActBySubstate0D2D:
     lda a:OBJ_SUBSTATE,x
@@ -77,7 +77,8 @@ ActBySubstate0D2D:
 ; this frame, runs the routine a table gives by OBJ_START_ARG, else returns C clear (Stage 08's overlay).
 ; HOW: A store, a compare of OBJ_HIT_TAKEN, then a jump table by OBJ_START_ARG or CLC.
 ; WAITS: no.
-; Entry: X the object. Exit: C clear when no such hit was taken; else as the routine for OBJ_START_ARG leaves it.
+; Entry: X the object. Exit: C clear when no such hit was taken; else as the routine for OBJ_START_ARG leaves it
+; (returned: CountDownOnHitResult0D2D branches on it); X kept.
 HitRoutineByArg0D2DJumps = $C25C ; the routine for each OBJ_START_ARG, a word each
 HitRoutineByArg0D2D:
     stz a:OBJ_INVULN_TIMER,x
@@ -102,7 +103,7 @@ HitRoutineByArg0D2D_at0:
 ; WHAT IT DOES: Returns with C clear; the piece CheckPlayerStillNoPad0D2D ends in (Stage 08's overlay).
 ; HOW: CLC.
 ; WAITS: no.
-; Entry: nothing in the registers. Exit: C clear.
+; Entry: nothing in the registers. Exit: C clear (returned false).
 ReturnCarryClear0D2D:
     clc
     rts
@@ -113,7 +114,8 @@ ReturnCarryClear0D2D:
 ; overlay).
 ; HOW: A compare of slot 0's state and a test of zPadHeld.
 ; WAITS: no.
-; Entry: nothing in the registers. Exit: C set when the player is in state 0 and zPadHeld is 0; else C clear.
+; Entry: nothing in the registers. Exit: C set when the player is in state 0 and zPadHeld is 0, else C clear
+; (returned).
 CheckPlayerStillNoPad0D2D:
     lda a:OBJ_STATE
     cmp #$00
@@ -131,7 +133,7 @@ CheckPlayerStillNoPad0D2D_at0:
 ; WHAT IT DOES: Runs the routine for the object's state (Stage 08's overlay).
 ; HOW: A jump table by the state.
 ; WAITS: no.
-; Entry: X the object. Exit: A, X, Y and the flags as its last instruction or call left them.
+; Entry: X the object. Exit: X kept; no caller reads more.
 ActByState0D2D_3CFJumps = $C3E1 ; the routine for each state, a word each
 ActByState0D2D_3CF:
     lda a:OBJ_STATE,x
@@ -186,7 +188,7 @@ MoveAndSwingByCosine0D2D_at0:
 ; WHAT IT DOES: Runs the routine for the object's state (Stage 08's overlay).
 ; HOW: A jump table by the state.
 ; WAITS: no.
-; Entry: X the object. Exit: A, X, Y and the flags as its last instruction or call left them.
+; Entry: X the object. Exit: X kept; no caller reads more.
 ActByState0D2D_4D6Jumps = $C4E8 ; the routine for each state, a word each
 ActByState0D2D_4D6:
     lda a:OBJ_STATE,x
@@ -251,7 +253,7 @@ FollowLinkOrLeaveScreen0D2D_at1:
 ; (Stage 08's overlay).
 ; HOW: TAM of MPR6, a call, then the piece.
 ; WAITS: no.
-; Entry: X the object. Exit: A, X, Y and the flags as its last instruction or call left them.
+; Entry: X the object. Exit: X kept; no caller reads more.
 RunKindsInBankC0D5A:
     lda #$0C
     clc
@@ -264,7 +266,7 @@ RunKindsInBankC0D5A:
 ; WHAT IT DOES: Maps bank 9 past zRamBaseBank at $C000 (Stage 08's overlay).
 ; HOW: An add and TAM of MPR6.
 ; WAITS: no.
-; Entry: D as the caller left it. Exit: A, X, Y and the flags as its last instruction or call left them.
+; Entry: D as the caller left it. Exit: MPR6 the bank nine above zRamBaseBank; no caller reads a register.
 MapBank9AtC000_0D5A:
     lda #$09
     clc
@@ -278,7 +280,7 @@ MapBank9AtC000_0D5A:
 ; (Stage 08's overlay).
 ; HOW: TAM of MPR6, a call, then MapBank9AtC000_0D5A.
 ; WAITS: no.
-; Entry: X the object. Exit: A, X, Y and the flags as its last instruction or call left them.
+; Entry: X the object. Exit: X kept; no caller reads more.
 RunStateTableInBank19_0D5A:
     lda #$19
     clc
@@ -293,7 +295,7 @@ RunStateTableInBank19_0D5A:
 ; (Stage 08's overlay).
 ; HOW: TAM of MPR6, a call, then MapBank9AtC000_0D5A.
 ; WAITS: no.
-; Entry: X the object. Exit: A, X, Y and the flags as its last instruction or call left them.
+; Entry: X the object. Exit: X kept; no caller reads more.
 RunOtherStateTableInBank19_0D5A:
     lda #$19
     clc
@@ -1858,7 +1860,7 @@ StartWithFrameFromArg0D5F_at0:
 ; WHAT IT DOES: Runs the routine for the object's state (Stage 08's overlay).
 ; HOW: A jump table by the state.
 ; WAITS: no.
-; Entry: X the object. Exit: A, X, Y and the flags as its last instruction or call left them.
+; Entry: X the object. Exit: X kept; no caller reads more.
 ActByState0D60Jumps = $DA07 ; the routine for each state, a word each
 ActByState0D60:
     lda a:OBJ_STATE,x
@@ -1876,8 +1878,8 @@ ActByState0D60:
 ; below its middle, stopping at the first that has tile bits $21 (Stage 08's overlay).
 ; HOW: 16-bit adds into zTemp00-03 and TerrainTileRead twice, an AND #$21, then the next routine.
 ; WAITS: no.
-; Entry: X the object. Exit: A the tile's bits $21, Z clear when a point has them; zTemp00 the column and zTemp02
-; the row in the tile.
+; Entry: X the object. Exit: A the tile's bits $21, Z clear when a point has them (returned); zTemp00 the column
+; and zTemp02 the row of the last point read; X kept, Y as TerrainTileRead left it.
 ProbeFloorThreePoints0D60:
     lda a:OBJ_X_LO,x
     clc
@@ -1922,8 +1924,8 @@ ProbeFloorThreePoints0D60_at0:
 ; WHAT IT DOES: Reads the map 16 pixels below the object's place (Stage 08's overlay).
 ; HOW: A 16-bit add into zTemp00-03, TerrainTileRead, AND #$21.
 ; WAITS: no.
-; Entry: X the object. Exit: A the tile's bits $21, Z clear when it has them; zTemp00 the column and zTemp02 the
-; row in the tile.
+; Entry: X the object. Exit: A the tile's bits $21, Z clear when it has them (returned); zTemp00 the column and
+; zTemp02 the row; X kept, Y as TerrainTileRead left it.
 FloorUnderCentre0D60:
     lda a:OBJ_X_LO,x
     sta z:zTemp00
@@ -1948,7 +1950,7 @@ FloorUnderCentre0D60:
 ; HOW: ApplyVelocityX, a word table read by the speed's sign, TerrainTileRead, a subtract of the column or an add
 ; from a table by it, NegateVelocityX.
 ; WAITS: no.
-; Entry: X the object. Exit: A, X, Y and the flags as its last instruction or call left them.
+; Entry: X the object. Exit: X kept; its callers read only X.
 MoveXAndBounceOffWalls0D60Pushes = $DB02 ; the push back right for each column in the tile
 MoveXAndBounceOffWalls0D60Offsets = $DB0A ; the probe's X offset, plus 1, moving right then left, a word each
 MoveXAndBounceOffWalls0D60:
@@ -2008,7 +2010,7 @@ MoveXAndBounceOffWalls0D60_at1:
 ; 08's overlay).
 ; HOW: Copies, 16-bit subtracts into the speeds, then a call.
 ; WAITS: no.
-; Entry: X the object. Exit: A, X, Y and the flags as its last instruction or call left them.
+; Entry: X the object. Exit: X kept; no caller reads more.
 RideSlotAndCarryPlayer0D60:
     lda a:OBJ_X_FRAC,x
     sta a:OBJ_WORK_I,x
@@ -2058,7 +2060,8 @@ RideSlotAndCarryPlayer0D60:
 ; HOW: Calls, ApplyVelocityY, ProbeFloorThreePoints0D60, FallFasterTo4_0D60, compares, SoundCommand,
 ; NegateVelocityX, RiseByTemp02_0D60, stores, then the frame piece.
 ; WAITS: no.
-; Entry: X the object. Exit: A, X, Y and the flags as its last instruction or call left them.
+; Entry: X the object. Exit: X kept; no caller reads more. The PHA and PLA keep the tile's bits across the landing
+; test: the C keeps them in a local.
 RollAndLandOnFloor0D60:
     jsr CarryPlayerByHeightTable0D60
     jsr MoveXAndBounceOffWalls0D60
@@ -2108,7 +2111,7 @@ RollAndLandOnFloor0D60_at3:
 ; HOW: Calls, FloorUnderCentre0D60, RiseByTemp02_0D60, compares of the X bytes, ClearObject, stores, the frame
 ; piece.
 ; WAITS: no.
-; Entry: X the object. Exit: A, X, Y and the flags as its last instruction or call left them.
+; Entry: X the object. Exit: X kept; no caller reads more.
 RollUntilFloorEnds0D60:
     jsr CarryPlayerByHeightTable0D60
     jsr MoveXAndBounceOffWalls0D60
@@ -2146,7 +2149,7 @@ RollUntilFloorEnds0D60_at1:
 ; WHAT IT DOES: Carries the player, puts the object in state 2 and rolls its frames (Stage 08's overlay).
 ; HOW: A call, a store, the frame piece.
 ; WAITS: no.
-; Entry: X the object. Exit: A, X, Y and the flags as its last instruction or call left them.
+; Entry: X the object. Exit: X kept; no caller reads more.
 CarryThenState2_0D60:
     jsr CarryPlayerByHeightTable0D60
     lda #$02
@@ -2159,7 +2162,7 @@ CarryThenState2_0D60:
 ; overlay).
 ; HOW: A call, DEC, a store.
 ; WAITS: no.
-; Entry: X the object. Exit: A, X, Y and the flags as its last instruction or call left them.
+; Entry: X the object. Exit: X kept; no caller reads more.
 CarryAndCountToState3_0D60:
     jsr CarryPlayerByHeightTable0D60
     dec a:OBJ_WORK_G,x
@@ -2175,7 +2178,7 @@ CarryAndCountToState3_0D60_at0:
 ; otherwise, wrapping round (Stage 08's overlay).
 ; HOW: INC and a compare of OBJ_ANIM_TIMER, INC or DEC of the frame, compares, then ReturnOnly0D60.
 ; WAITS: no.
-; Entry: X the object. Exit: A, X, Y and the flags as its last instruction or call left them.
+; Entry: X the object. Exit: X kept; no caller reads more.
 RollFrames0D60:
     lda #$10
     inc a:OBJ_ANIM_TIMER,x
@@ -2205,7 +2208,7 @@ RollFrames0D60_at1:
 ; ActByStateKind5B0D6C, $5C by FlyAndFallKind5C0D6C; other kinds nothing (Stage 08's overlay).
 ; HOW: Kind compares, then a jump table by the state or a piece.
 ; WAITS: no.
-; Entry: X the object. Exit: A, X, Y and the flags as its last instruction or call left them.
+; Entry: X the object. Exit: X kept; RunKindsInBankC0D5A reads no register after it.
 ActByKind59To5C0D6CJumps = $DA2F ; the routine for each state of kind $59, a word each
 ActByKind59To5C0D6C:
     lda a:OBJ_KIND,x
@@ -2240,7 +2243,8 @@ ActByKind59To5C0D6C_at0:
 ; $31 and the scroll's X limit to $0280, and steps the state on (Stage 08's overlay).
 ; HOW: A call with X kept on the stack, stores, INC.
 ; WAITS: no.
-; Entry: X the object. Exit: A, X, Y and the flags as its last instruction or call left them.
+; Entry: X the object. Exit: X kept; no caller reads more. The PHX and PLX only keep the object across
+; DrawBlockListToVram0D6C: the C keeps it in slot.
 DrawList6AndSetScroll0D6C:
     phx
     lda #$06
@@ -2266,7 +2270,8 @@ DrawList6AndSetScroll0D6C:
 ; (Stage 08's overlay).
 ; HOW: Stores, two calls, compares, DECs, DrawBlockListToVram0D6C, INC and compares.
 ; WAITS: no.
-; Entry: X the object. Exit: A, X, Y and the flags as its last instruction or call left them.
+; Entry: X the object. Exit: X kept; no caller reads more. The PHX and PLX only keep the object across
+; DrawBlockListToVram0D6C: the C keeps it in slot.
 CountDownAndDrawLists0D6C:
     lda #$23
     sta a:StageVramBuffer+19
@@ -2316,7 +2321,7 @@ CountDownAndDrawLists0D6C_at3:
 ; to $0700 and the player's OBJ_HITBOX_ON 1, and clears the object (Stage 08's overlay).
 ; HOW: Two calls, INC, stores, RecordObjectEvent, ClearObject.
 ; WAITS: no.
-; Entry: X the object. Exit: A, X, Y and the flags as its last instruction or call left them.
+; Entry: X the object. Exit: X kept; no caller reads more.
 CountUpThenRestoreScroll0D6C:
     jsr SpawnKind9EEvery8_0D6C
     jsr LevelWordByStep0D6C
@@ -2343,7 +2348,7 @@ CountUpThenRestoreScroll0D6C_at0:
 ; to VRAM (CopyBlockToVram0D6C), 4 on per block, until $FE gives a new address or $FF ends it (Stage 08's overlay).
 ; HOW: A word table read by twice A, a loop of reads through zTemp00 with calls, and adds of 4.
 ; WAITS: no.
-; Entry: A the list's index; X the object. Exit: A, X, Y and the flags as its last instruction or call left them.
+; Entry: A the list's index. Exit: no caller reads a register (they keep X with PHX and PLX).
 DrawBlockListToVram0D6CLists = $DC5D ; the address of each block list, a word each
 DrawBlockListToVram0D6C:
     asl a
@@ -2388,7 +2393,7 @@ DrawBlockListToVram0D6C_at0:
 ; WHAT IT DOES: Returns; what ActByKind59To5C0D6C runs for kind $5A (Stage 08's overlay).
 ; HOW: RTS.
 ; WAITS: no.
-; Entry: nothing in the registers. Exit: A, X, Y and the flags as its last instruction or call left them.
+; Entry: nothing in the registers. Exit: all kept.
 ReturnForKind5A0D6C:
     rts
 
@@ -2397,7 +2402,7 @@ ReturnForKind5A0D6C:
 ; WHAT IT DOES: Runs the routine for the object's state (Stage 08's overlay).
 ; HOW: A jump table by the state.
 ; WAITS: no.
-; Entry: X the object. Exit: A, X, Y and the flags as its last instruction or call left them.
+; Entry: X the object. Exit: X kept; no caller reads more.
 ActByStateKind5B0D6CJumps = $DD3C ; the routine for each state, a word each
 ActByStateKind5B0D6C:
     lda a:OBJ_STATE,x
@@ -2417,7 +2422,8 @@ ActByStateKind5B0D6C:
 ; HOW: A kind compare, DEC, three calls each needing C set, a call with X kept on the stack, stores, INC and a
 ; compare.
 ; WAITS: no.
-; Entry: X the object. Exit: A, X, Y and the flags as its last instruction or call left them.
+; Entry: X the object. Exit: X kept; no caller reads more. The PHX and PLX only keep the object across
+; MaskTilesByRecord0D6C: the C keeps it in slot.
 StartKind5CRowsThenMask0D6C:
     lda a:OBJ_KIND+30
     cmp #$9B
@@ -2455,7 +2461,7 @@ StartKind5CRowsThenMask0D6C_at0:
 ; overlay).
 ; HOW: DEC, ClearObject, TST #$07, FindFreeSlotFrom20, a call, SoundCommand, a store.
 ; WAITS: no.
-; Entry: X the object. Exit: A, X, Y and the flags as its last instruction or call left them.
+; Entry: X the object. Exit: X kept; no caller reads more.
 SpawnKind9EEvery8Counts0D6C:
     dec a:OBJ_WORK_M,x
     bne SpawnKind9EEvery8Counts0D6C_at0
@@ -2481,7 +2487,7 @@ SpawnKind9EEvery8Counts0D6C_at1:
 ; HOW: Stores and word table reads by twice the slot's low bits; or DEC, ClearObject, ApplyVelocityX and
 ; ApplyVelocityY, a 16-bit add.
 ; WAITS: no.
-; Entry: X the object. Exit: A, X, Y and the flags as its last instruction or call left them.
+; Entry: X the object. Exit: X kept; no caller reads more.
 FlyAndFallKind5C0D6CSpeedsX = $DED6 ; the X speed for each of the slot's low two bits, a word each
 FlyAndFallKind5C0D6CSpeedsY = $DEDE ; the Y speed for each of the slot's low two bits, a word each
 FlyAndFallKind5C0D6C:

@@ -363,7 +363,6 @@ MExit MariaClimbLetGo(void)
     MExit e = mx_none();
     uint8_t held;
     LadderCheck ladder;
-    AnimThen fall;
 
     jsr_push(0xAF9E);
     MariaClearPadOverrides();
@@ -381,9 +380,7 @@ MExit MariaClimbLetGo(void)
             return e;
         }
         WR8(PVARS->may_leave_top, 0);
-        fall = MariaToFall();
-        mx_animation(&e, fall.animation);
-        mx_regs(&e, fall.regs);
+        MariaToFall();
         return e;
     }
     WR8(PVARS->may_leave_top, 0);
@@ -560,7 +557,6 @@ MExit MariaClimbHighFrame(uint8_t x, uint8_t y)
     MExit use;
     OffsetRead read;
     Sum less;
-    AnimThen stand;
 
     if (hold_checks(&e, true)) {
         return e;
@@ -610,9 +606,7 @@ MExit MariaClimbHighFrame(uint8_t x, uint8_t y)
         mx_then(&e, MariaClimbPad());
         return e;
     }
-    stand = MariaStand();
-    mx_animation(&e, stand.animation);
-    mx_regs(&e, stand.regs);
+    MariaStand();
     return e;
 }
 
@@ -799,7 +793,6 @@ MExit MariaClimbUp(void)
 {
     MExit e = mx_none();
     AnimationStep running;
-    AnimThen stand;
 
     jsr_push(0xAF34);
     running = MariaAnimationRunning();
@@ -808,9 +801,7 @@ MExit MariaClimbUp(void)
     if (!mx_zero(mx_one_animation(running))) {
         return e;
     }
-    stand = MariaStand();
-    mx_animation(&e, stand.animation);
-    mx_regs(&e, stand.regs);
+    MariaStand();
     return e;
 }
 

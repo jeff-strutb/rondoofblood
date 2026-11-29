@@ -159,19 +159,16 @@ MExit MariaItem4End(uint8_t y)
 {
     MExit e = mx_none();
     uint8_t step;
-    AnimThen fall;
 
     mx_regs(&e, r_x_only(r_a_only(regs_kept(), 0x19), SLOT_ITEM));
     jsr_push(0xB8C8);
-    mx_sound(&e, 0x19, MariaClearSlot5AsKind9(y));
+    MariaClearSlot5AsKind9();
     jsr_pop();
     WR8(OBJ->anim_timer[OBJECT_PLAYER], ITEM4_END_TIMER);
     step = RD8(OBJ->substate[OBJECT_PLAYER]);
     mx_regs(&e, r_cmp(r_lda(regs_kept(), step), step, STEP_AIR));
     if (step == STEP_AIR) {
-        fall = MariaToFall();
-        mx_animation(&e, fall.animation);
-        mx_regs(&e, fall.regs);
+        MariaToFall();
         return e;
     }
     mx_then(&e, MariaJump());
@@ -742,7 +739,6 @@ MExit MariaStateSequence(void)
     FloorResult floor;
     FootingCheck footing;
     uint8_t frame, timer;
-    AnimThen moved;
 
     jsr_push(0xB8ED);
     mx_animation(&e, MariaAnimationTick());
@@ -766,18 +762,14 @@ MExit MariaStateSequence(void)
                 jsr_pop();
                 if (mx_zero(e)) {
                     WR8(PVARS->attack_kind, 0);
-                    moved = MariaStand();
-                    mx_animation(&e, moved.animation);
-                    mx_regs(&e, moved.regs);
+                    MariaStand();
                     return e;
                 }
             }
             WR8(PVARS->attack_kind, 0);
             jsr_push(0xB914);
-            moved = MariaToFall();
+            MariaToFall();
             jsr_pop();
-            mx_animation(&e, moved.animation);
-            mx_regs(&e, moved.regs);
             mx_regs(&e, r_nz(regs_kept(), INC8(OBJ->substate[OBJECT_PLAYER])));
             return e;
         }

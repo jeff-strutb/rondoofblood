@@ -52,13 +52,13 @@ uint8_t MariaKind11(void)
         WR8(OBJ->hitbox_half_w[slot], K11_HALF);
         WR8(OBJ->hitbox_on[slot], 1);
         WR8(OBJ->work_n[slot], K11_WORK_N);
-        JSR(0xD9D1, (void)MariaObjectSetAnimation(slot, K11_ANIMATION));
+        JSR_AT(0xD9D1, (void)MariaObjectSetAnimation(slot, K11_ANIMATION));
         WR8(OBJ->sprite_set[slot], K11_SPRITE_SET);
         (void)MariaObjectNextState(slot);
         return slot;
     }
-    JSR(0xD9DC, (void)MariaObjectMove(slot));
-    JSR(0xD9DF, running = MariaObjectAnimationRunning(slot));
+    JSR_AT(0xD9DC, (void)MariaObjectMove(slot));
+    JSR_AT(0xD9DF, running = MariaObjectAnimationRunning(slot));
     if (animation_z(running)) {
         ClearObject(slot);
     }
@@ -95,7 +95,7 @@ uint8_t MariaKind18(void)
         if (RD8(OBJ->frame[OBJECT_PLAYER]) != K18_FRAME_AT) {
             return slot;
         }
-        JSR(0xDA41, (void)MariaObjectNextState(slot));
+        JSR_AT(0xDA41, (void)MariaObjectNextState(slot));
         WR8(OBJ->sprite_set[slot], 1);
         WR8(OBJ->frame[slot], K18_FRAME);
     } else {
@@ -104,19 +104,19 @@ uint8_t MariaKind18(void)
             if (frame == K18_HOLD_A || frame == K18_HOLD_B) {
                 WR8(ZP->temp04, K18_HELD_DX);
                 WR8(ZP->temp06, K18_HELD_DY);
-                JSR(0xDA7A, (void)MariaObjectAtPlayer(slot));
+                JSR_AT(0xDA7A, (void)MariaObjectAtPlayer(slot));
                 (void)MariaObjectFromPlayer(slot);
                 return slot;
             }
-            JSR(0xDA6C, MariaClaimKind3Slot(slot));
+            JSR_AT(0xDA6C, MariaClaimKind3Slot(slot));
             ClearObject(slot);
             return slot;
         }
     }
-    JSR(0xDA4E, (void)MariaObjectFromPlayer(slot));
+    JSR_AT(0xDA4E, (void)MariaObjectFromPlayer(slot));
     WR8(ZP->temp04, K18_DX);
     WR8(ZP->temp06, K18_DY);
-    JSR(0xDA59, (void)MariaObjectAtPlayer(slot));
+    JSR_AT(0xDA59, (void)MariaObjectAtPlayer(slot));
     return slot;
 }
 
@@ -141,7 +141,7 @@ uint8_t MariaKind19(void)
     uint8_t index, lo;
     uint16_t target;
 
-    JSR(0xDA80, index = MariaStateDoubled().first);
+    JSR_AT(0xDA80, index = MariaStateDoubled().first);
     lo = TBL8(MariaKind19States, index);
     target = (uint16_t)(lo | (TBL8(MariaKind19States, index + 1) << 8));
     switch (target) {
@@ -194,10 +194,10 @@ uint8_t MariaKind19Start(void)
     WR8(OBJ->hitbox_half_w[slot], K19_HALF_W);
     WR8(OBJ->hitbox_on[slot], 1);
     WR8(OBJ->work_n[slot], K19_WORK_N);
-    JSR(0xDAB7, (void)MariaObjectFromPlayer(slot));
+    JSR_AT(0xDAB7, (void)MariaObjectFromPlayer(slot));
     WR8(ZP->temp04, K19_DX);
     WR8(ZP->temp06, K19_DY);
-    JSR(0xDAC2, (void)MariaObjectAtPlayer(slot));
+    JSR_AT(0xDAC2, (void)MariaObjectAtPlayer(slot));
     WR8(OBJ->facing_left[slot], 0);
     MariaObjectStartAnimation(slot, TBL8(MariaKind19Animations, slot - SLOT_FIRST));
     return slot;
@@ -224,22 +224,22 @@ uint8_t MariaKind19Aim(void)
     uint8_t slot = RD8(ZP->richter_object);
     uint8_t index;
 
-    JSR(0xDAD5, (void)MariaObjectAnimationTick(slot));
-    JSR(0xDAD8, MariaObjectAimAtPlace(slot));
-    JSR(0xDADB, (void)MariaObjectApplyVelocity(slot));
+    JSR_AT(0xDAD5, (void)MariaObjectAnimationTick(slot));
+    JSR_AT(0xDAD8, MariaObjectAimAtPlace(slot));
+    JSR_AT(0xDADB, (void)MariaObjectApplyVelocity(slot));
     index = (uint8_t)(slot - SLOT_FIRST);
     if (RD8(OBJ->y_lo[slot]) >= TBL8(MariaKind19TargetsY, index)) {
         return slot;
     }
     if (slot == SLOT_LAST) {
-        JSR(0xDAF2, (void)SoundCommand(K19_SOUND, slot, index));   /* Y the slot less 5 */
+        JSR_AT(0xDAF2, (void)SoundCommand(K19_SOUND, slot, index));   /* Y the slot less 5 */
         WR8(PVARS->time_slow_mode, 1);
         WR8(ZP->fade_count, 1);
         WR8(ZP->fade_active, 1);
     }
     index = (uint8_t)(slot - SLOT_FIRST);
     WR8(OBJ->anim_timer[slot], TBL8(MariaKind19Waits, index));
-    JSR(0xDB09, MariaObjectStop(slot));
+    JSR_AT(0xDB09, MariaObjectStop(slot));
     (void)MariaObjectNextState(slot);
     return slot;
 }
@@ -268,7 +268,7 @@ uint8_t MariaKind19Wait(void)
         (void)MariaObjectAnimationTick(slot);
         return slot;
     }
-    JSR(0xDB20, (void)MariaSetVelocityYFromTable(slot, K19_FALL_ENTRY));
+    JSR_AT(0xDB20, (void)MariaSetVelocityYFromTable(slot, K19_FALL_ENTRY));
     WR8(OBJ->fall_lo[slot], K19_FALL_LO);
     WR8(OBJ->fall_hi[slot], K19_FALL_HI);
     (void)MariaObjectNextState(slot);
@@ -295,8 +295,8 @@ uint8_t MariaKind19Fall(void)
 {
     uint8_t slot = RD8(ZP->richter_object);
 
-    JSR(0xDB32, (void)MariaObjectApplyVelocity(slot));
-    JSR(0xDB35, (void)MariaObjectFallCapped(slot));
+    JSR_AT(0xDB32, (void)MariaObjectApplyVelocity(slot));
+    JSR_AT(0xDB35, (void)MariaObjectFallCapped(slot));
     INC8(OBJ->anim_timer[slot]);
     if (RD8(OBJ->anim_timer[slot]) != K19_FALL_FRAMES) {
         return slot;
@@ -353,7 +353,7 @@ uint8_t MariaKind19End(void)
     uint8_t slot = RD8(ZP->richter_object);
     AnimationStep running;
 
-    JSR(0xDB62, running = MariaObjectAnimationRunning(slot));
+    JSR_AT(0xDB62, running = MariaObjectAnimationRunning(slot));
     if (!animation_z(running)) {
         return slot;
     }
@@ -395,12 +395,12 @@ void MariaObjectAimAtPlace(uint8_t slot)
     s = sub_bytes(value, RD8(OBJ->y_lo[slot]), true);
     WR8(ZP->temp02, s.value);
     WR8(ZP->temp03, sub_bytes(0, RD8(OBJ->y_hi[slot]), s.carry).value);
-    JSR(0xDB95, angle = AngleFromDelta().a);
+    JSR_AT(0xDB95, angle = AngleFromDelta().a);
     WR8(ZP->temp02, angle);
     WR8(ZP->temp00, K19_TURN);
     value = RD8(OBJ->fly_angle[slot]);
     WR8(ZP->temp01, value);
-    JSR(0xDBA3, turned = TurnAngleToward());
+    JSR_AT(0xDBA3, turned = TurnAngleToward());
     angle = (uint8_t)((turned.equal ? turned.angle : turned.last.value) & K19_ANGLE_MASK);
     WR8(OBJ->fly_angle[slot], angle);
     push8(angle);

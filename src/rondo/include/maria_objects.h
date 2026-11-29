@@ -10,11 +10,6 @@
 #include "maria.h"
 #include "enemy_objects.h"
 
-/* A JSR: its frame with the disc's return address around the call. */
-#ifndef JSR
-#define JSR(ret, call) do { jsr_push(ret); call; jsr_pop(); } while (0)
-#endif
-
 /* object/maria_objects_kind2.c: the state routines give back X, the slot; the rest take it. */
 uint8_t MariaKind2(void);
 uint8_t MariaKind2Start(void);

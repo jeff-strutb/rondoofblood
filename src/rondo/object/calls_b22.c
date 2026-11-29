@@ -208,6 +208,12 @@ static void step_list_y(uint8_t slot, uint16_t list, bool low_first, uint8_t *y,
     jsr_pop();
 }
 
+static void resident_y(uint8_t slot, uint8_t y, uint16_t ret, uint16_t run)
+{
+    cpu.y = y;
+    resident(slot, ret, run);
+}
+
 /*
  * @routine 12DC:491 SteerAndBob12DC
  * @run 70:BC91

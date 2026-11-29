@@ -452,19 +452,22 @@ void abi_ListFallMove0B4D(void)
  * WAITS: no.
  * Entry: X object. Exit: as the last call, compare or load left them.
  */
-void LandOnRowThenDebris117C(uint8_t slot, uint8_t y)
+bool LandOnRowThenDebris117C(uint8_t slot, uint8_t y)
 {
-    if ((RD8(OBJ->y_lo[slot]) & 0xF0) != 0xD0) {
-        return;
+    uint8_t row = (uint8_t)(RD8(OBJ->y_lo[slot]) & 0xF0);
+
+    if (row != 0xD0) {
+        return row > 0xD0;                       /* C as the compare with $D0 leaves it */
     }
     sound(0x23, slot, y, 0xBBE6);
     cpu.a = 0;                                  /* StartDebrisBurst takes A, X and the Y it keeps */
     cpu.x = slot;
     cpu.y = y;
     run_routine(0xA90B);
+    return (cpu.p & P_C) != 0;                   /* the debris burst's */
 }
 
 void abi_LandOnRowThenDebris117C(void)
 {
-    LandOnRowThenDebris117C(cpu.x, cpu.y);
+    abi_flag(P_C, LandOnRowThenDebris117C(cpu.x, cpu.y));    /* the front-column landing after it takes C */
 }

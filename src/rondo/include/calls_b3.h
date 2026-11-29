@@ -39,7 +39,7 @@ void LoadFrame4OrFall0B4C(uint8_t slot);
 void abi_LoadFrame4OrFall0B4C(void);
 void ListFallMove0B4D(uint8_t slot);
 void abi_ListFallMove0B4D(void);
-void LandOnRowThenDebris117C(uint8_t slot, uint8_t y);
+bool LandOnRowThenDebris117C(uint8_t slot, uint8_t y);
 void abi_LandOnRowThenDebris117C(void);
 
 #endif

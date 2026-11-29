@@ -147,15 +147,17 @@ static bool check_near(uint8_t slot, uint16_t ret_side, uint16_t ret_distance)
     return true;
 }
 
-/* LandOnRowThenDebris117C (calls_b3.c): Y and C as it leaves them (its typed C does not return C). */
+/* LandOnRowThenDebris117C (calls_b3.c): its carry, and Y as it leaves it. */
 static bool land_on_row_shim(uint8_t slot, uint8_t *y)
 {
+    bool carry;
+
     cpu.y = *y;
     jsr_push(0xC1D1);
-    LandOnRowThenDebris117C(slot, *y);
+    carry = LandOnRowThenDebris117C(slot, *y);
     jsr_pop();
     *y = cpu.y;
-    return (cpu.p & P_C) != 0;
+    return carry;
 }
 
 /* WalkByStateList12DD (calls_b23.c) takes X from the registers. */

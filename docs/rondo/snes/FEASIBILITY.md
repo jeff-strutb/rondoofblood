@@ -22,6 +22,13 @@ A true native port of the game, built from the decompilation. Nothing imitates t
 - **Sound:** a native SPC700 driver for the sound effects; CD audio and ADPCM voices from MSU-1.
 - **Data** is transformed at build time from the disc's own bytes: graphics decompressed, pointer tables widened to
   24-bit, tiles in the form each scene's mode uses, samples as BRR.
+- **Saves:** the original's persistent saves in the System Card's backup RAM (save slots, stages reached and
+  visited, scores) go to the cart's battery-backed SRAM, through native save routines written from the game's.
+- **Cutscenes:** the opening, the endings and the in-stage scenes, drawn by the game's scene engine with ADPCM voices,
+  are ported natively like the stages: the scene engine as native code, its pictures through the SNES's video, the
+  MSU-1 data port streaming their large graphics, and the voices as MSU-1 audio.
+- **Everything the original does is ported** (Jeff, 2026-11-28): stages, menus, cutscenes, sound, music, voices and
+  saves.
 
 Jeff's rulings on how the port is judged:
 - Game logic and game RAM stay behaviour-exact to the decompilation's C.

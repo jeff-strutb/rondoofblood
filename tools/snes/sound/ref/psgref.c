@@ -17,6 +17,10 @@
  * waveform last loaded (from $BD11, 32 bytes each; -1 none, ? not one of them), and "Rn" when the channel's
  * waveform was reset (the DDA bit set then cleared) n times this frame.
  *
+ * With PSGREF_NOTES set, each channel's entry adds "nN fF": the note and fine part its period was last set from
+ * (SoundSetFrequency's SoundPeriods index and zSoundFine). With PSGREF_RAM set, before each trace line a line
+ * "M n DP ALT RAM": the driver's direct page $2050-$205D, zSoundAltBalance, and its work RAM $22D0-$25FF, in hex.
+ *
  * With PSGREF_FLAGS set, after each command a line "X command C V" (the flags SoundCommand returns, as
  * sound_command_exit_shim gives them) and after each frame "S n on c6 c7 p6 p7 in" (zSoundChannelsOn,
  * the effect channels' commands and priorities, SoundCommandIn). PSGREF_VOICES names a voices file
@@ -38,11 +42,18 @@ static uint8_t mpr[8];
 typedef struct {
     uint8_t ctl, bal, freq_lo, freq_hi, noise, wave_data[32];
     int wave_writes, resets, wave;
+    int note, fine;             /* the note and fine part SoundSetFrequency last set the period from; -1 none */
 } Chan;
 static Chan ch[6];
 static uint8_t sel, mainvol;
+static int last_period_read = -1;  /* the last SoundPeriods index read: SoundSetFrequency's note times two */
 
-uint8_t rd8(uint16_t a) { return mem[a]; }
+uint8_t rd8(uint16_t a)
+{
+    if (a >= SoundPeriods && a < SoundPeriods + 0x102)
+        last_period_read = a - SoundPeriods;
+    return mem[a];
+}
 
 void wr8(uint16_t a, uint8_t v)
 {
@@ -52,7 +63,14 @@ void wr8(uint16_t a, uint8_t v)
         switch (a) {
         case PsgSelect: sel = v & 7; break;
         case PsgMainVolume: mainvol = v; break;
-        case PsgFreqLo: if (sel < 6) c->freq_lo = v; break;
+        case PsgFreqLo:
+            /* SoundSetFrequency's write: its last SoundPeriods read was the note's low byte (index note * 2) */
+            if (sel < 6) {
+                c->freq_lo = v;
+                c->note = last_period_read >> 1;
+                c->fine = mem[zSoundFine];
+            }
+            break;
         case PsgFreqHi: if (sel < 6) c->freq_hi = v & 0x0F; break;
         case PsgControl:
             if (sel < 6) {
@@ -119,16 +137,32 @@ void ad_stat_exit_shim(AdStat s) { (void)s; }
 void ad_stop_exit_shim(uint8_t c) { (void)c; }
 void kernel_play_exit_shim(KernelPlay p) { (void)p; }
 
+static int notes;
+
 static void trace(unsigned long frame)
 {
     printf("F %lu main %02X", frame, mainvol);
     for (int i = 0; i < 6; i++) {
         Chan *c = &ch[i];
         printf(" | %02X %02X %03X %02X %d", c->ctl, c->bal, (c->freq_hi << 8) | c->freq_lo, c->noise, c->wave);
+        if (notes)
+            printf(" n%d f%d", c->note, c->fine);
         if (c->resets)
             printf(" R%d", c->resets);
         c->resets = 0;
     }
+    printf("\n");
+}
+
+/* The driver's own state after a frame: its direct page ($2050-$205D, $2071) and its work RAM ($22D0-$25FF). */
+static void ram(unsigned long frame)
+{
+    printf("M %lu ", frame);
+    for (unsigned a = 0x2050; a <= 0x205D; a++)
+        printf("%02X", mem[a]);
+    printf(" %02X ", mem[zSoundAltBalance]);
+    for (unsigned a = 0x22D0; a <= 0x25FF; a++)
+        printf("%02X", mem[a]);
     printf("\n");
 }
 
@@ -142,6 +176,7 @@ int main(int argc, char **argv)
 {
     FILE *f;
     int flags = getenv("PSGREF_FLAGS") != NULL;
+    int rams = getenv("PSGREF_RAM") != NULL;
     char line[256];
     unsigned long frame = 0;
 
@@ -155,7 +190,11 @@ int main(int argc, char **argv)
         return 1;
     }
     fclose(f);
-    for (int i = 0; i < 6; i++) ch[i].wave = -1;
+    for (int i = 0; i < 6; i++) {
+        ch[i].wave = -1;
+        ch[i].note = ch[i].fine = -1;
+    }
+    notes = getenv("PSGREF_NOTES") != NULL;
     if (getenv("PSGREF_VOICES")) {
         FILE *v = fopen(getenv("PSGREF_VOICES"), "rb");
         if (v) {
@@ -200,6 +239,8 @@ int main(int argc, char **argv)
                     adpcm_left--;
                 if (flags)
                     state(frame);
+                if (rams)
+                    ram(frame);
                 trace(frame++);
             }
         }

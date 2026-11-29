@@ -1,11 +1,13 @@
 # Rondo of Blood on the SNES: sound
 
-Status, 2026-11-28. The native SPC700 driver plays the game's sound effects and PSG music on bsnes, the
-MSU-1 plays the game's CD tracks and its cutscene voice lines, and the in-game ADPCM voices play as BRR
-streamed into the SPC700 over the MSU-1's music (Jeff's ruling). Checked on bsnes (below, "What has been
-shown"): over 2,033 ticks of a test schedule, every voice's parameters are the same as the decompilation's
-own driver gives, tick for tick, and every S-DSP register the output stage writes is what the output law
-says; an in-game voice plays its whole clip on voice 6 while the CD track goes on under it at its volume.
+Status, 2026-11-29. The game's own sound driver, hand-ported to the SPC700 and writing the S-DSP directly
+(ruling 9: no PSG layer), plays the game's sound effects and music on bsnes; the MSU-1 plays the game's CD
+tracks and its cutscene voice lines, and the in-game ADPCM voices play as BRR streamed into the SPC700 over
+the MSU-1's music (Jeff's ruling). Checked on bsnes (section 7): over the native cart's 3,000-frame stage 0
+run (2,924 ticks) and the test cart's schedule (2,046 ticks), the driver's whole state after every tick (all
+93 channel fields of 8 channels, its globals) is the decompilation's driver's, and every S-DSP value is the
+build-time conversion of the original's own state: 0 differ; an in-game voice plays its whole clip on voice 6
+while the CD track goes on under it at its volume.
 
 The architecture (Jeff's direction): a true native port, nothing imitating the PC Engine. The game's
 sound effects and PSG music on a native SPC700 driver; the Red Book CD audio and the cutscene voice lines
@@ -14,8 +16,9 @@ the MSU-1's music (ruled 2026-11-28); game state behaviour-exact to the C; data 
 from the disc's bytes.
 
 How this meets it: the SPC700 driver is the game's sound driver written routine for routine in SPC700
-code from `src/rondo/audio/sound_driver.c`, and its output is set on the S-DSP's own voices (BRR samples,
-pitch, GAIN, VOL). There is no PSG register file, no PSG write protocol and no CD or ADPCM unit model.
+code from `src/rondo/audio/sound_driver.c`, and where the original writes its chip it writes the S-DSP's own
+voices (BRR instruments, S-DSP pitches, GAIN, VOL), from tables converted at build time, with its data at SNES
+addresses. There is no PSG register file or parameter set, no PSG write protocol and no CD or ADPCM unit model.
 The CD tracks and voice lines are PCM made at build time from the disc's sectors; the in-game voices are
 BRR made at build time from the disc's ADPCM images, and `SoundStartVoice`'s priorities run on the S-CPU
 against the native voice's own state.
@@ -102,27 +105,41 @@ Two kinds:
   by shift and add, the SPC700's MUL gives the same product. Quirks are kept: the release that counts on
   without end, the glide lookahead whose place is not saved, an index that reads past a table, a tempo
   phase of 0 that would hang the glide's shift loop as it hangs the original.
-- **The voices.** Where the original sets a PSG channel's volume, balance, frequency, noise or waveform,
-  the driver sets that voice's parameters (`vCtl`, `vBal`, `vFreq`, `vNoise`, `vWave`, `vMain`), as the
-  values the routine computes. After each command and each tick, `OutUpdate` sets S-DSP voices 0-5:
-  - a waveform is a BRR loop, in one of four forms (32, 16, 8 or 4 samples a cycle, each holding the
-    harmonics below its own Nyquist) chosen so its sample rate stays within the S-DSP's 32 kHz and nothing
-    aliases (`PITCHTAB`, by the 12-bit period: the form and the pitch, P = S x 14318.18 / period); a tone
-    the S-DSP cannot carry (16 kHz and up: periods 6 and under) is silent;
-  - noise (voices 4 and 5, waveform $FF) is a BRR sample of the PSG's own noise, its 18-bit LFSR, played
-    at the rate the noise frequency gives (`NOISEP`), so the two noise channels have their own rates;
-  - GAIN carries the channel volume's attenuation and VOL each side's balance and main volume, in the
-    PSG's 1.5 dB steps (balance and main through the PSG's nibble scale); 31 steps or more is silence;
-  - a voice is keyed on when a waveform was loaded (the PSG's waveform reset) or it changes between
-    waveform and noise; a change of form takes effect at the loop, with no restart.
+- **The S-DSP, written where the original writes its chip** (ruling 9; section 9 has the design and its
+  numbers). Each routine of the original that writes the PSG writes S-DSP voice 0-5 itself, at the same point,
+  from tables converted at build time; nothing keeps the PSG's registers or values:
+  - `SoundSetFrequency`: the pitch from `SPitch` by note plus the fine part's share of `SStep` (the original's own
+    step, its low bytes' difference, converted to pitch), in the units of the BRR form the note plays in
+    (`SForm`); SRCN the waveform's instrument (`WAVESRC`) in that form. A waveform has six forms: 128 and 64
+    samples a cycle (each of its 32 samples held 4 or 2 times, for the low notes, where the pitch register
+    needs the long loop for its precision) and 32, 16, 8 and 4 (each holding the harmonics below its own
+    Nyquist); each note's form is the longest whose register stays within 4096 over the note's step, so
+    nothing aliases. A note of 16 kHz and up plays the silent sample. A form's change takes effect at the
+    loop, with no restart.
+  - noise (waveform $FF, voices 4 and 5): the recorded noise sample (ruling 10) at `NOISEP`'s pitch for the
+    noise frequency (the note less one), so the two noise channels keep their own rates; keyed on when the voice
+    changes between tone and noise. On voices 0-3 the original's noise write changes nothing, natively too.
+  - `SoundSetControl`: GAIN by the volume (`GAINTAB`, 1.5 dB a step); each side's VOL from `BALVOL` by the
+    channel's pan (the balance converted: each side's VOL, and the volume at or below which that side is
+    silent, as the original's total attenuation of 31 steps and more is silence).
+  - `SoundLoadWave`: GAIN and VOL 0, the instrument the waveform's BRR, keyed on (its first sample, as the
+    original's waveform reset).
+  - the main volume (only ever $FF or 0): voices 0-5's VOL from the VOL each last set, or 0. MVOL is not used:
+    voice 6, the in-game ADPCM voice, does not take the original's main volume.
+  - The key-ons of a command or a tick go out in one KON write at its end.
+- **The data at SNES addresses.** The game's sequences and the driver's tables are moved at build time
+  (`sounddata.py`): the tables from $3600, the sequences from $38B0, every address in them relocated (349: the
+  jumps and calls, the music lists, the effect entries and the sequence addresses they point at). The one
+  sequence that follows the modulation table in the driver block goes first, right after the table, as the
+  table's last word reads its first byte.
 - **Timing.** One tick for each `SoundFrameTick` the game makes (the mailbox carries them), so the sound
   keeps the game's frames as the original keeps its frame interrupt.
 
-SPC RAM: $00-$22 direct page, $0200-$05D7 the channels and voices, $0600-$16A0 code (limit $1DFF), $1E00
-the output tables, $2000 the sample directory, $2400-$43FF `PITCHTAB`, $4400 the waveforms (1.5 KB),
-$4A00-$69A3 the voice ring, $87AC-$B913 and $BD10 the game's tables and sequences **at the driver block's
-own addresses**, so every address in them (jumps, calls, the music lists, the effect pointers) is used as
-it stands, and $BD20-$FC1F the noise sample. Free: $69A4-$87AB (7.7 KB) and $B914-$BD0F.
+SPC RAM: $00-$27 direct page, $0200-$04E7 the channels, $0580-$05BF the globals and the voices' S-DSP state,
+$0600-$17A6 code (limit $17FF), $1800-$1BFF the tables (`SPitch`, `SStep`, `SForm`, `WAVESRC`, `GAINTAB`,
+`NOISEP`, `BALVOL`), $1C00 the loader at boot, $1D00 the sample directory (0 the noise sample, 1 the voice ring,
+2 silence, 3 on the waveforms' six forms), $2100-$257B the waveforms' BRR, $3600-$5924 the game's tables and
+sequences, $5A00-$79A3 the voice ring, $7A00-$B8FF the noise sample. Free: $B900-$FFBF (18 KB) and smaller gaps.
 
 Talking to the S-CPU: port 0 a count (1-127), port 1 a command, port 2 flags (bit 7 a tick, bit 0 the
 pause bit). A command runs at once and is answered (port 0 the count, port 1: 0 taken, 1 an ADPCM voice
@@ -130,8 +147,8 @@ for the S-CPU's voice side, 2 held by music $60); a tick is answered at once and
 running. The voice's stream: port 0 with bit 7 set carries three stream bytes in ports 1-3; port 2 $40
 starts a voice (ports 1 and 3 its pitch), $10 keys it on, $08 ends its stream, $04 stops it.
 
-**The in-game voice** plays on S-DSP voice 6 (0-5 are the PSG's) from a ring of 900 BRR blocks at
-$4A00-$69A3 (8,100 bytes; sample $FE starts and loops there). The ring's last block has the loop flag, so
+**The in-game voice** plays on S-DSP voice 6 (0-5 are the music's and the effects') from a ring of 900 BRR blocks
+at $5A00-$79A3 (8,100 bytes; sample 1 starts and loops there). The ring's last block has the loop flag, so
 the voice goes round it; `RingPut` clears the flags of every header the stream brings and sets them on
 that last block; the stream's end sets the end flag, without loop, on its last block, and the voice stops
 there. VOL 127, GAIN 127; the PSG's main volume does not touch it, as it does not touch the ADPCM.
@@ -266,10 +283,12 @@ All from the disc (`build/rondo/disc/track02.bin` from `tools/rondo/disc.py`, an
 the audio), all into `build/snes/sound/`; nothing of the game is in the repository.
 
 - `sounddata.py`: SPC RAM (`spc.img`, `spc.json`). It walks every sequence the effects and the music reach
-  (8,062 bytes), keeps those and the driver's tables at their own addresses, makes each used waveform's
-  four forms as BRR (worst error 0.7-2.1 of the PSG's 31 steps, the BRR's 4 bits against the waveform's
-  5), the noise sample (28,672 samples of the LFSR, exact as BRR: nibble 7 at shift 10), `PITCHTAB`,
-  `NOISEP` and the volume tables.
+  (8,062 bytes) and moves them and the driver's tables to SNES addresses, relocating the 349 addresses in
+  them (sections 2 and 9); converts `SoundPeriods` to `SPitch`, `SStep` and `SForm` and `SoundBalances` to
+  `BALVOL`; makes each used waveform's six forms as BRR (the four short ones' worst error 0.7-2.1 of the
+  waveform's 31 steps, the BRR's 4 bits against the waveform's 5), the noise sample (28,672 samples of the
+  generator, recorded, exact as BRR: nibble 7 at shift 10), `NOISEP` and `GAINTAB`. It reports the pitch
+  conversion's error over every note and fine part (section 9). `SND_OUT` builds it elsewhere.
 - `msu.py`: the twenty game tracks to `rondo-N.pcm` (N = track + 1): "MSU1", loop point 0, then the
   disc's audio sectors for the track's span, byte for byte (Red Book is the MSU-1's format).
 - `adpcm.py streams`: the seven voice lines to `rondo-(100+N).pcm`: the MSM5205's decoding (high nibble
@@ -301,8 +320,9 @@ the audio), all into `build/snes/sound/`; nothing of the game is in the reposito
   cart's (image $0A, Richter, first set): 93,570 bytes.
 - `flagreaders.py`: the C and V readers after `SoundCommand` (section 3).
 - `ref/psgref.c`: the decompilation's own `sound_driver.c` and `sound_calls.c`, linked on the host with a
-  memory and a PSG register log, to give the original's voice parameters frame by frame: the check's
-  reference, not part of the port.
+  memory and a log of its chip writes, to give the original's state frame by frame (with `PSGREF_RAM` its
+  RAM, with `PSGREF_NOTES` the note and fine part behind each period): the check's reference, not part of
+  the port.
 
 ## 5. MSU-1 files
 
@@ -368,13 +388,36 @@ python3 tools/snes/sound/check.py DIR
 python3 tools/snes/sound/test/voicecheck.py DIR
 ```
 
-Results:
-- **Voices against the original:** 2,033 ticks, every voice's on/volume, balance, period, noise, waveform
-  and waveform loads, and the main volume, the same as `psgref` (the decompilation's C) gives for the
-  same schedule: 0 differ.
-- **The output law:** 25,098 S-DSP register values (SRCN, pitch, GAIN, VOL) checked: 0 differ.
-- **The sound:** effect $01's tone measured at 698.95 Hz in the S-DSP's output, against the PSG's 699.13
-  Hz for its period $0A0.
+The native cart (stage 0, the game's own stream): a `--diag` build (`tools/snes/ncart.py --diag`) logs the
+mailbox's entries as the S-CPU takes them, and `check.py` reads them back from the run's `wram.bin`:
+
+```
+build/snes/sound/soundbox --core <bsnes_libretro.dylib> --rom build/snes/native/rondo-native.sfc --frames 3000 --out DIR
+python3 tools/snes/sound/check.py DIR --log
+```
+
+Results (the hand-ported driver, 2026-11-29; `check.py` RUNDIR, with `--log` for the native cart):
+- **The driver's state against the original's:** after every tick, every one of the 93 channel fields of all
+  8 channels and the 9 globals and direct page bytes (`check.py`: by name from `ram.h`, the sequence
+  addresses through the relocation), against the decompilation's driver's RAM (`psgref`): the test cart's
+  schedule, 2,046 ticks, 1,442,430 values, 0 differ; the native cart's stage 0 run, 2,924 ticks, 2,061,420
+  values, 0 differ. (The first run found one: `TremoloWait` on channels 6 and 7 counted on from tick 2,684,
+  because the new `SoundSetControl` used `zT2`, which `SoundVolumeTick` keeps across its call as "the tremolo
+  waits"; the S-DSP routines have their own work byte now.)
+- **The S-DSP against the conversion:** SRCN, pitch, GAIN, VOL of voices 0-5 and the waveform loads after
+  every tick, against the build-time conversion applied to the original's own state: 57,006 values (test
+  cart) and 54,432 (native cart), 0 differ.
+- **Pitch:** the S-DSP's pitch against the original's period over the voices that sound: test cart 2,128
+  voice-ticks at periods of 28 and up, worst 12.5 cents against the rounded period (the original's own
+  whole-period steps) and 1.5 cents against the period before its rounding (the conversion); 47 above 4 kHz,
+  worst 0.2. Native cart: 208 voice-ticks, worst 3.6 and 1.3.
+- **The sound:** effect $01's tone measured at 699.22 Hz in the S-DSP's output (39 and 100 periods by
+  autocorrelation), what its register gives (2,864 in the 32-sample form); the original's period $0A0 is
+  699.13 Hz (+0.2 cents). From power-on, every tick where the original sounds nothing (and no in-game voice
+  streams) is silent in the recording (rms 0.0: 2,146 ticks of the native cart, 787 of the test cart), and
+  every tick where it sounds has sound (207 and 896 ticks). The test cart against the old driver's recording,
+  aligned at the first sound: the level in 0.1 s windows median 1.000 of the old (p10 0.93, p90 1.15, the noise
+  windows), the tones correlating 0.95-0.99.
 - **MSU-1:** status $32 (playing, repeating) from the CD request; the mix carries track 7 (correlation
   0.998 with the .pcm in a stretch with no S-DSP sound); the 2.5 s fade falls linearly. The voice line:
   status $02 on the seek, $12 (playing once) on the play, correlation 0.9998 with its .pcm, gain 0.5022.
@@ -395,8 +438,8 @@ Results:
   18 commands a frame, effects, music, controls, stage 1's voices, pause on and off): 8 schedules, 1,635
   commands, every C and V the decomp's. `flagmodel.py check` (the model in Python against the decomp):
   30 schedules, 3,070 commands, 0 differ.
-- Not shown yet: `SoundStopAll`, every effect and piece of music (the schedule has eight), a voice cut off
-  by a higher one, the SPC700's time per tick, and anything on hardware.
+- Not shown yet: `SoundStopAll`, every effect and piece of music (the schedule has eight, stage 0 four), a
+  voice cut off by a higher one, and anything on hardware.
 
 ## 8. Rulings
 
@@ -443,10 +486,118 @@ Ruled 2026-11-29 under the native rule (CLAUDE.md), replacing the PSG layer of s
 10. **Noise: a recorded sample.** The original's noise as a build-time looping BRR sample (as built: the PSG
     generator's output recorded, 16,128 bytes), played as an instrument, not a generator run at run time.
 
+## 9. The hand-ported driver (ruling 9): design, and the numbers expected before it was built
+
+Written 2026-11-29 before the build, from the code and the baseline measured on the old driver (the native cart,
+3,000 frames on bsnes, `soundbox`'s new `times.txt` and the S-CPU's diagnosis timing in `scpu/sound.s`).
+
+**What changes.** The routines that decide what sounds (sections 1-2: commands, sequences, envelope, slides,
+vibrato, glides, loops, priorities, pause, fade) stay the hand-written SPC700 port of `sound_driver.c` they are.
+What goes is the PSG layer: the voices' PSG parameters (`vCtl`, `vBal`, `vFreq`, `vNoise`, `vWave`, `vMain`), the
+output stage `OutUpdate` that mapped them to the S-DSP after every command and tick, `PITCHTAB` (the S-DSP pitch by
+PSG period), the PSG's nibble law (`ATTNIB`, `VOLTAB`), and the PSG period and balance tables in the running cart.
+Each routine of the original that writes the PSG writes the S-DSP itself, at the same point and with values from
+tables converted at build time:
+
+| The original's write | The native write |
+|---|---|
+| `SoundSetFrequency`: the period from `SoundPeriods` by note, less the fine part's share of the step (its low bytes' difference) | the voice's pitch from `SPitch` by note (the S-DSP pitch of that note's period) plus the fine part's share of `SStep` (the pitch the original's own whole step reaches, converted), in the units of the form the note plays in (`SForm`: the waveform's BRR form, and with it SRCN, chosen per note at build time); 16 kHz and up the silent sample |
+| noise (waveform $FF, channels 4 and 5): the note less one as the noise frequency | the recorded noise sample (ruling 10) at `NOISEP`'s pitch for that frequency, SRCN to it (and key-on) when the voice changes from tone to noise, and back |
+| `SoundSetControl`: control = the volume, balance = `SoundBalances` by pan | GAIN = `GAINTAB` by the volume; VOL L/R from `BALVOL` by pan (the balance converted: each side's VOL and the volume at or below which that side is silent) |
+| `SoundLoadWave`: the channel off and the 32 samples loaded | GAIN and VOL 0, SRCN the waveform's BRR instrument (`WAVESRC`) in the voice's form, key-on |
+| `SoundSilenceChannel`, `SoundSilenceAll` | GAIN 0 (and VOL 0) |
+| the main volume ($FF or 0: `SoundVolumeFull`, `SoundSilenceAll`, a sequence's end while paused, no channel on) | VOL of voices 0-5 from their own VOL (`VolL`/`VolR`, what `SoundSetControl` last set) or 0; MVOL is not used because voice 6 (the in-game ADPCM) does not take the PSG's main volume |
+
+The key-ons a command or a tick makes are written once at its end (one KON write). The game's sequences, the
+music and effect tables and the driver's own tables (lengths, offsets, envelope presets, modulation) are moved at
+build time to SNES addresses of their own (`sounddata.py` relocates every pointer: the jumps and calls in the
+sequences, the music lists, the effect entries and the sequence addresses they point at), not kept at the PC
+Engine's addresses. The sample directory is compacted (SRCN 0 the noise, 1 the voice's ring, 2 a silent sample,
+3 on the waveforms' forms; as built, six: below).
+
+**What is knowingly not the same.** The original's pitch is an integer PSG period; the native pitch is the S-DSP's
+14-bit pitch. At a note (fine 0) the native pitch is the original period's frequency rounded to the S-DSP's step;
+between notes the fine part's share is taken on the pitch, where the original takes it on the period and rounds
+it to a whole period. Expected difference: under 1.5 cents between two notes from the interpolation, and up to one
+period step where the original's periods are small (above 4 kHz, periods under 28: 3.6% and more), where the
+original's own pitch moves in whole periods and the native pitch moves smoothly. To be measured over the run (the
+largest difference in cents, and the frames where it is over 5 cents).
+
+*Revised before the driver ran (2026-11-29), from the conversion's own numbers:* with the four forms of the old driver
+(32, 16, 8, 4 samples a cycle) the pitch register of a low note is small (134 for the lowest note in the 32-sample
+form: a step of 13 cents), and the conversion's error measured over every note and fine part was up to 15.5 cents.
+So the waveforms get six forms, 128, 64, 32, 16, 8 and 4 samples a cycle (the 128 and 64 hold each of the 32
+samples 4 or 2 times: the waveform's own stepped shape), and each note's form is chosen at build time (`SForm`):
+the longest whose register stays within 4096 over the note's whole step. Measured by `sounddata.py` over all 128
+notes and 256 fine parts: the native pitch against the original's period before its rounding, worst 4.0 cents
+(the lowest notes, in the 128-sample form), 1.5-2.3 cents from the note at period 2,154 up (the interpolation on
+the pitch), 7.6 cents below period 28; against the original's rounded period, up to 60 cents at periods near 30
+(the original's whole-period steps there). This costs 3,672 bytes more of BRR (the upload, below).
+
+**SPC RAM, expected.**
+
+| Range | What | Bytes |
+|---|---|---|
+| $0000-$002F | direct page | |
+| $0100-$01FF | stack | |
+| $0200-$04E7 | the channels' 93 fields of 8 | 744 |
+| $0580-$0588 | the driver's globals, the main volume, TickCount | |
+| $0590-$05BF | the voices' S-DSP state: VolL, VolR, the instrument, the form, tone or noise, loads this tick | 48 |
+| $0600-$17FF | the driver's code (limit) | ~4,350 (as built: 4,519) |
+| $1800-$1BFF | `SPitch` (256), `SStep` (256), `SForm` (128), `WAVESRC` (152), `GAINTAB` (32), `NOISEP` (64), `BALVOL` (128) | 1,016 |
+| $1C00-$1C9D | the loader (boot only) | |
+| $1D00-$203B | the sample directory (DIR $1D), 207 entries | 828 |
+| $2100-$257B | the waveforms as BRR (34 x 6 forms) and the silent sample | 5,211 |
+| $3600-$5924 | the game's tables and sequences, relocated (lengths, offsets, envelope presets, effects, music, modulation, then the sequences: the one after the modulation table first, as the table's last read takes its first byte) | 8,997 |
+| $5A00-$79A3 | the in-game voice's ring | 8,100 (not uploaded) |
+| $7A00-$B8FF | the noise sample | 16,128 |
+| $B900-$FFBF | free | 18,112 |
+
+**Expected numbers** (against the old driver, measured):
+
+| | Old (measured) | Expected |
+|---|---|---|
+| driver code | 4,504 B | ~4,350 B (OutUpdate's 333 and the parameter routines' 266 out, ~420 of direct S-DSP writes in) |
+| image uploaded | 41,158 B (with block headers) | ~32,500 B (`PITCHTAB` 8,192 out); revised with the six forms: 36,751 B as built |
+| boot upload (power-on to the driver's start) | 1.351 s, 81 frames (32.8 us a byte) | ~1.07 s, ~64 frames; revised: ~1.21 s, ~72 frames |
+| SPC700 time a tick (from its answer to TickCount) | median 719 us (`OutUpdate` on every tick), 90% 719, 99% 3,031, max 9,188 | median ~0.3 ms (a tick with nothing playing no longer runs an output pass); with channels playing ~0.2 ms more than before (the S-DSP written at each write instead of once); 99% ~3.2 ms, max ~9.4 ms |
+| S-CPU time a frame (SoundService, lines of 63.6 us) | median 4, 90% 70, 99% 88, max 144; mean 19.9 (1.27 ms) | the same within a line or two: its time is the voice's stream handshakes and the items' answers, which this change does not touch |
+
+**Measured (2026-11-29, as built), against the expectations above:**
+
+| | Old (measured) | Expected | Measured |
+|---|---|---|---|
+| driver code | 4,504 B | ~4,350 B | 4,482 B ($0600-$1781) |
+| image uploaded | 41,158 B | ~32,500 B, revised 36,751 | 36,714 B (36,662 of data in 12 blocks) |
+| boot upload (power-on to the driver's start) | 1.351 s, 81 frames | ~1.07 s, revised ~1.21 s, ~72 frames | 1.212 s (S-DSP sample 38,773), 72.8 frames |
+| SPC700 time a tick | median 719 us, 99% 3,031, max 9,188 | median ~0.3 ms; 99% ~3.2 ms, max ~9.4 ms | median 438 us, 90% 438, 99% 2,625, max 8,969; tick for tick against the old (aligned at the first long tick), -656 to +250 us, median -281 |
+| S-CPU time a frame (SoundService) | lines median 4, 90% 70, 99% 88, max 144; mean 1.27 ms | the same within a line or two | median 4, 90% 70, 99% 88, max 137; mean 18.5 lines (1.17 ms) |
+
+Where it differs from the expectation, and why: the code is 130 bytes over the estimate (the direct S-DSP
+writes took about 580 bytes, not 420); the idle tick is 438 us, not ~0.3 ms, because stage 0 is never idle:
+effect $42, one of the two that loop for ever, plays on channels 6 and 7 through the run, so the median tick
+is that effect's tick (the old driver's 719 us was the same work plus `OutUpdate`); the long ticks (7.4-9.0 ms,
+28 of them) are $42's note starts with their glides (the glide's divide and shift loops), as before. The
+upload is the revised figure: the six forms' 3,672 bytes more of BRR.
+
+How measured: `soundbox`'s `times.txt` (the S-DSP's sample count at each item the driver answers and at each
+tick's `TickCount`; a tick is answered as it starts) and, in a `--diag` cart (`SND_LOG`), the V counter at
+`SoundService`'s start and end each frame (`scpu/sound.s`, WRAM $7F:A000, the count of pairs at $7F:9FFE).
+
+**The checks.** (1) The driver's state after every tick, every one of the 93 channel fields of all 8 channels and
+its globals and direct page state, equal to the decompilation's driver's RAM ($2050-$205D, $2071, $22D0-$25FF:
+`psgref` with `PSGREF_RAM`) over the native cart's 3,000-frame stage 0 run, with the sequence addresses compared
+through the relocation; (2) every S-DSP value (SRCN, pitch, GAIN, VOL) each tick leaves, against the conversion
+applied to the original's own state (`psgref` with `PSGREF_NOTES`: the note and fine part behind each period);
+(3) the recording from power-on (dsp.wav, mix.wav).
+
 ## Handover
 
-Done: the SPC700 driver (all the original's commands, the pause and fade, the in-game voice's stream on
-voice 6), its RAM image, the S-CPU's upload, mailbox, MSU-1 service and voice side, the SA-1's native sound
+Done (2026-11-29): the driver hand-ported under ruling 9 (section 9): the S-DSP written where the original
+writes its chip, the notes as S-DSP pitches with six BRR forms chosen per note, the balance as VOL, the recorded
+noise sample, the data at SNES addresses; checked against the decompilation's driver by its whole state and its
+S-DSP output (section 7). Before that: the SPC700 driver (all the original's commands, the pause and fade, the
+in-game voice's stream on voice 6), its RAM image, the S-CPU's upload, mailbox, MSU-1 service and voice side, the SA-1's native sound
 calls with the original's C and V (`sa1/soundcall.s`, `flagmodel.py`), the converters for the CD tracks,
 voice lines and in-game voices (every voice the code can play), the test carts (`test/main.s`,
 `test/flagtest.s`), `soundbox`, `check.py`, `voicecheck.py`, `flagcheck.py` and `flagreaders.py`. Commits on
@@ -467,5 +618,8 @@ Next (as it was before the hookup):
   MPR4 bank of the call site). On the S-CPU: `SpcUpload`, `SoundInit`, `VoiceInit` at boot (the voices'
   file at a bank's start) and `SoundService` once a frame, outside vertical blank.
 - The video side: post `MB_STREAMSEEK` at a scene's load; keep to the data port's half of the MSU-1.
-- More checks: every effect and piece of music through `check.py`, `SoundStopAll`, a voice cut off by a
-  higher one, the SPC700's time per tick with a voice streaming; a faster upload than the IPL.
+- More checks: every effect and piece of music through `check.py` (stage 0 and the test schedule play twelve),
+  `SoundStopAll`, a voice cut off by a higher one.
+- Still PC Engine-shaped, and not this driver's (PLAN.md 4a, "CD audio, voices"): the mailbox entries named for
+  the BIOS calls and the `SoundCommand` model's MPR4 return; the native design there is the hand-ported game
+  asking the MSU-1 and the SPC700 directly.

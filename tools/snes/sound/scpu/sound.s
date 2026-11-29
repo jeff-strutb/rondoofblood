@@ -357,6 +357,11 @@ SoundInit:
     php
     sep #$20
     rep #$10
+.ifdef SND_LOG
+    lda #0
+    sta f:$7F9FFE               ; the timing's pairs: none yet
+    sta f:$7F9FFF
+.endif
     lda #0
     sta f:MbHead
     sta f:MbTail
@@ -391,6 +396,9 @@ SoundService:
     php
     sep #$20
     rep #$10
+.ifdef SND_LOG
+    jsr TimeIn                  ; diagnosis: the line SoundService starts on (SND_LOG: WRAM $7F:A000 on)
+.endif
     jsr FadeFrame
     jsr VoiceFeed
 @next:
@@ -437,10 +445,58 @@ SoundService:
     bra @next
 @done:
     jsr Status
+.ifdef SND_LOG
+    jsr TimeOut                 ; and the line it ends on
+.endif
     plp
     rts
 
 .ifdef SND_LOG
+; TimeIn, TimeOut (a8 i16): the V counter at SoundService's start and end, a pair of words a frame at $7F:A000 on
+; (the count of pairs at $7F:9FFE, up to 4,096). A, B and X are not kept.
+TimeV:
+    lda $2137                   ; the H and V counters latched
+    lda $213F                   ; the counters' read toggles reset
+    lda $213D
+    xba
+    lda $213D
+    and #$01
+    xba
+    rep #$20
+    tay
+    lda f:$7F9FFE
+    cmp #4096
+    bcs :+
+    asl a
+    asl a
+    tax
+    tya
+    rts
+:   ldx #$FFFF
+    tya
+    rts
+TimeIn:
+    phy
+    jsr TimeV
+    cpx #$FFFF
+    beq :+
+    sta f:$7FA000,x
+:   sep #$20
+    ply
+    rts
+TimeOut:
+    phy
+    jsr TimeV
+    cpx #$FFFF
+    beq :+
+    sta f:$7FA002,x
+    lda f:$7F9FFE
+    inc a
+    sta f:$7F9FFE
+:   sep #$20
+    ply
+    rts
+
 ; LogEntry: A the value, B the kind (a8 i16): appended to the log at $7F:2002 (count at $7F:2000). A, B, X kept.
 LogEntry:
     phx

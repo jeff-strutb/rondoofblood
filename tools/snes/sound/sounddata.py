@@ -7,14 +7,18 @@ Reads build/rondo/disc/track02.bin (tools/rondo/disc.py makes it) and the assemb
 build/snes/sound/driver.bin (asar, tools/snes/sound/build.sh). Nothing here is game data in the
 repository: the image is built into build/.
 
-What goes into SPC RAM (docs/rondo/snes/SOUND.md, "SPC RAM"):
+What goes into SPC RAM (docs/rondo/snes/SOUND.md, sections 2 and 9):
   $0600  the driver's code
-  $1E00  WAVESRC, GAINTAB, VOLTAB, ATTNIB, NOISEP: the output stage's tables
-  $2000  the S-DSP's sample directory
-  $2400  PITCHTAB: by the PSG's 12-bit period, the S-DSP pitch and the waveform's form
-  $4400  the waveforms as BRR, four forms each
-  $87AC-$B913, $BD10  the game's sound tables and sequences, at the driver block's own addresses
-  $BD20  the noise sample: the PSG's noise generator's output as BRR
+  $1800  SPITCH, SSTEP, SFORM (the notes as S-DSP pitches and the form each plays in), WAVESRC (the
+         waveforms' BRR instruments), GAINTAB, NOISEP, BALVOL (the balance by pan as each side's VOL)
+  $1D00  the S-DSP's sample directory: 0 the noise sample, 1 the in-game voice's ring, 2 silence, 3 on the
+         waveforms' six forms
+  $2100  the waveforms as BRR, six forms each, and the silent sample
+  $3600  the driver's tables (command lengths, offsets, envelope presets, effects, music, modulation), then
+         from $38B0 every sequence the effects and the music reach, moved here with every address in them
+         (jumps, calls, the music lists, the effect entries and the sequence addresses they point at) relocated
+  $5A00  (the in-game voice's ring, not uploaded)
+  $7A00  the noise sample: the original's noise generator's output recorded as BRR (ruling 10)
 
 The driver block is sectors $4D-$56 of the data track at $8000-$CFFF (banks $75-$77): the routine tags
 (004D:5F1 is run at 75:85F1) place it.
@@ -29,30 +33,37 @@ import sys
 HERE = os.path.dirname(os.path.abspath(__file__))
 TOP = os.path.dirname(os.path.dirname(os.path.dirname(HERE)))
 TRACK = os.path.join(TOP, "build", "rondo", "disc", "track02.bin")
-OUT = os.path.join(TOP, "build", "snes", "sound")
+OUT = os.environ.get("SND_OUT") or os.path.join(TOP, "build", "snes", "sound")   # SND_OUT: build elsewhere
 DRIVER = os.path.join(OUT, "driver.bin")
 
 SECTOR = 2048
 DRIVER_SECTOR, DRIVER_BASE, DRIVER_SIZE = 0x4D, 0x8000, 0x5000
 
-# the game's tables (src/rondo/include/ram.h) and how many bytes the driver reads of each
+# the game's tables (src/rondo/include/ram.h); SoundBalances and SoundPeriods are converted (BALVOL, SPITCH and
+# SSTEP), the others moved as they are
 SoundBalances, SoundOffsetTable, SoundAttackPresets, SoundRatePresets = 0x87AC, 0x88BF, 0x8D31, 0x8D51
 SoundPeriods, SoundModulationTable, SoundCommandLengths = 0x8F8E, 0x908E, 0xB7A2
 SoundEffectTable, SoundMusicTable, SoundWaves = 0xB7FB, 0xB8FA, 0xBD11
 EFFECTS, MUSIC_FIRST, MUSIC_COUNT = 0x55, 0x55, 13
 NULL_SEQUENCE = 0xBD10          # an $FF the music lists point their unused channels at
-TABLES = [
-    (SoundBalances, 32), (SoundOffsetTable, 64), (SoundAttackPresets, 32), (SoundRatePresets, 10),
-    (SoundPeriods, 256), (SoundModulationTable, 257), (SoundCommandLengths, 32),
-    (SoundEffectTable, 3 * EFFECTS), (SoundMusicTable, 2 * MUSIC_COUNT),
-]
 
 # SPC RAM (driver.asm's equates)
-CODE, WAVESRC, GAINTAB, VOLTAB, ATTNIB, NOISEP = 0x0600, 0x1E00, 0x1F00, 0x1F20, 0x1F60, 0x1F70
-DIR, PITCHTAB, WAVES, NOISE = 0x2000, 0x2400, 0x4400, 0xBD20
-NOISESRC = 0xFF
-VOICESRC, RING, RING_LEN = 0xFE, 0x4A00, 900 * 9    # the in-game voice's stream (driver.asm)
-NOISE_SAMPLES = 28672           # 1792 BRR blocks: the room above the game's data, below the IPL ROM
+CODE, SPITCH, SSTEP, SFORM, WAVESRC = 0x0600, 0x1800, 0x1900, 0x1A00, 0x1A80
+GAINTAB, NOISEP, BALVOL = 0x1B20, 0x1B40, 0x1B80
+WAVE_COUNT = 152                # WAVESRC's entries: the waveforms at SoundWaves
+DIR, WAVES, NOISE = 0x1D00, 0x2100, 0x7A00
+NOISESRC, VOICESRC, SILENTSRC, WAVE_FIRST = 0, 1, 2, 3
+RING, RING_LEN = 0x5A00, 900 * 9    # the in-game voice's stream (driver.asm)
+LOADER = (0x1C00, 0x1CA0)       # the SPC700 loader's own RAM while the image comes up (spc/loader.asm)
+# the driver's tables at their SNES addresses (driver.asm), and the sequences after them
+RELOCATED = [   # (the original's address, bytes, the SNES address)
+    (SoundCommandLengths, 32, 0x3600), (SoundOffsetTable, 64, 0x3620), (SoundAttackPresets, 42, 0x3660),
+    (SoundEffectTable, 3 * EFFECTS + 2 * MUSIC_COUNT, 0x3690), (SoundModulationTable, 256, 0x37B0),
+]
+# The modulation table's last word reads one byte past it (SoundModulate at phase 255), the first byte of the
+# sequence that follows it in the driver block: that sequence's run goes first, right after the table.
+SEQUENCES = 0x38B0
+NOISE_SAMPLES = 28672           # 1792 BRR blocks
 SPC_END = 0xFFC0
 
 # levels (SOUND.md, "Levels"): a waveform's full swing, +-31 in the PSG's centred units, is +-7168 here;
@@ -64,8 +75,9 @@ GAIN_FULL, VOL_FULL = 127, 85
 PSG_CLOCK = 3579545.4545        # the HuC6280's 21.477 MHz / 6
 DSP_RATE = 32000.0
 SCALE_TAB = [0x00, 0x03, 0x05, 0x07, 0x09, 0x0B, 0x0D, 0x0F, 0x10, 0x13, 0x15, 0x17, 0x19, 0x1B, 0x1D, 0x1F]
-FORMS = (32, 16, 8, 4)          # samples a cycle; the form number is the index
-FORM_SAMPLES = (32, 16, 16, 16)
+FORMS = (128, 64, 32, 16, 8, 4)     # samples a cycle; the form number is the index
+FORM_SAMPLES = (128, 64, 32, 16, 16, 16)
+HELD = 32                       # forms longer than the waveform hold each of its samples (2 or 4 times)
 EMPHASIS_LIMIT = 1.0         # off: measured, the emphasis costs the BRR more than it gives (SOUND.md)
 
 # The S-DSP's interpolation table (its gaussian; the hardware's 512 values, as bsnes and blargg's
@@ -155,6 +167,7 @@ def walk(blk, report):
     seen = set()
     waves = set()
     patches = {}
+    pointers = set()
     odd = []
     todo = []
     for name, a, paired in starts:
@@ -185,6 +198,7 @@ def walk(blk, report):
                 odd.append("%s: envelope %s at $%04X reads past its presets" % (name, args, a))
             nxt = a + 1 + n
             if b in (0xFD, 0xFE):
+                pointers.add(a + 1)
                 t = args[0] | args[1] << 8
                 if not DRIVER_BASE <= t < DRIVER_BASE + DRIVER_SIZE:
                     patches[a + 1] = NULL_SEQUENCE
@@ -198,7 +212,7 @@ def walk(blk, report):
     for m in lists:
         seen.update(range(m, m + 12))
     report.extend(odd)
-    return seen, waves, patches
+    return seen, waves, patches, pointers
 
 
 # ------------------------------------------------------------------------------------------ BRR
@@ -294,13 +308,19 @@ def gauss_response(nu):
 
 
 def wave_forms(wave):
-    """The four forms of a 32-sample PSG waveform (0-31 each): 32, 16, 8 and 4 samples a cycle, each
-    holding the harmonics below its own Nyquist (the 32's all of them), with the interpolation's treble
-    loss undone up to EMPHASIS_LIMIT."""
+    """The six forms of a 32-sample waveform (0-31 each): 128 and 64 samples a cycle, each of its samples
+    held 4 or 2 times (its own stepped shape, for the low notes, where the pitch register needs the longer
+    loop for its precision); 32, 16, 8 and 4, each holding the harmonics below its own Nyquist (the 32's all
+    of them), with the interpolation's treble loss undone up to EMPHASIS_LIMIT."""
     c = [2 * w - 31 for w in wave]          # centred: the PSG's 0-31 is 0-62 in its DAC's steps
-    spec = [sum(c[n] * cmath.exp(-2j * math.pi * k * n / 32) for n in range(32)) / 32 for k in range(32)]
     forms = []
+    for per in FORMS:
+        if per > HELD:
+            forms.append([c[m * HELD // per] * UNIT for m in range(per)])
+    spec = [sum(c[n] * cmath.exp(-2j * math.pi * k * n / 32) for n in range(32)) / 32 for k in range(32)]
     for f, per in enumerate(FORMS):
+        if per > HELD:
+            continue
         count = FORM_SAMPLES[f]
         keep = []
         for k in range(32):
@@ -327,21 +347,65 @@ def psg_noise(count):
 
 
 # ------------------------------------------------------------------------------------------ tables
-def pitch_entry(value):
-    """PITCHTAB's word for a 12-bit PSG period: form << 14 | S-DSP pitch, 0 when it cannot sound."""
-    period = value or 4096
-    freq = PSG_CLOCK / (32 * period)
-    for f, per in enumerate(FORMS):
-        if per * freq <= DSP_RATE:              # the form's sample rate within the S-DSP's: no aliasing
-            break
-    else:
-        f, per = 3, 4
-        if freq >= DSP_RATE / 2:                # a tone the S-DSP's output cannot carry
-            return 0
-    p = round(per * freq * 4096 / DSP_RATE)
-    if p > 0x3FFF:
-        return 0
-    return f << 14 | p
+def psg_pitch(period):
+    """The S-DSP pitch, in the 32-sample form's units, of the tone a 12-bit period of the original gives (0 is
+    4096): the waveform's 32 samples a cycle at PSG_CLOCK / 32 / period cycles a second."""
+    return PSG_CLOCK / (period or 4096) * 4096 / DSP_RATE
+
+
+def period_at(blk, n, fine):
+    """The original's period for note n (0-127) and a fine part (SoundSetFrequency): the note's period less
+    the high byte of the fine part times the step, the step the low bytes' difference."""
+    y = 2 * n
+    lo, hi, nxt = blk[SoundPeriods + y], blk[SoundPeriods + 1 + y], blk[SoundPeriods + 2 + y]
+    sub = ((lo - nxt) & 0xFF) * fine >> 8
+    return ((hi << 8 | lo) - sub) & 0xFFF
+
+
+def note_pitches(blk, report):
+    """SPITCH, SSTEP and SFORM by note. The form: the longest whose pitch register, across the note's whole
+    step, stays within 4096 (its sample rate within 32 kHz; the longer the loop, the finer the register's
+    steps); a note of 16 kHz and up silent ($FF). In that form's units: the pitch of the note's period, and
+    what the fine part's whole share adds (the pitch of the period less the original's whole step, its low
+    bytes' difference, less the note's). Reported: the native pitch against the original's period before its
+    rounding to a whole period (the conversion's own error), and against the rounded period."""
+    spitch, sstep, sform, worst = [], [], [], [0.0, 0.0, 0.0]
+    for n in range(128):
+        y = 2 * n
+        lo, hi, nxt = blk[SoundPeriods + y], blk[SoundPeriods + 1 + y], blk[SoundPeriods + 2 + y]
+        full, stepq = (hi << 8 | lo) & 0xFFF, (lo - nxt) & 0xFF
+        p0 = psg_pitch(full)
+        end = full - stepq
+        top = psg_pitch(end) if end > 0 else float("inf")
+        if p0 * FORMS[-1] / 32 >= 8192:                     # 16 kHz and up
+            spitch.append(0)
+            sstep.append(0)
+            sform.append(0xFF)
+            continue
+        form, limit = len(FORMS) - 1, 8191                  # the shortest, up to 16 kHz, if none fits
+        for f, per in enumerate(FORMS):
+            if top * per / 32 <= 4096:
+                form, limit = f, 4096
+                break
+        scale = FORMS[form] / 32
+        base = round(p0 * scale)
+        step = max(0, min(limit - base, round((top - p0) * scale)))
+        spitch.append(base)
+        sstep.append(step)
+        sform.append(form)
+        for f in range(256):
+            nat = (base + (f * step >> 8)) / scale
+            exact = full - stepq * f / 256
+            if exact < 7 or nat * FORMS[-1] / 32 >= 8191:
+                continue
+            k = 0 if exact >= 28 else 1
+            worst[k] = max(worst[k], abs(1200 * math.log2(nat / psg_pitch(exact))))
+            if exact >= 28:
+                worst[2] = max(worst[2], abs(1200 * math.log2(nat / psg_pitch(period_at(blk, n, f)))))
+    report.append("pitch: the native pitch against the original's period before its rounding, worst %.2f cents at "
+                  "periods of 28 and up, %.1f below 28; against the rounded period %.1f cents at 28 and up"
+                  % tuple(worst))
+    return spitch, sstep, sform, worst
 
 
 def noise_pitch(n):
@@ -349,48 +413,135 @@ def noise_pitch(n):
     return min(0x3FFF, round(shifts * 4096 / DSP_RATE))
 
 
+def balance_vol(byte):
+    """BALVOL's entry for a balance byte of SoundBalances: each side's VOL (the nibble's attenuation, 1.5 dB a
+    step from SCALE_TAB, at VOL_FULL), and the volume at or below which that side is silent (the original's
+    total attenuation of 31 steps and more is silence)."""
+    out = []
+    for nib in (byte >> 4, byte & 15):
+        att = 31 - SCALE_TAB[nib]
+        out.append((round(VOL_FULL * 2 ** (-att / 4)) if att < 31 else 0, att))
+    return bytes([out[0][0], out[1][0], out[0][1], out[1][1]])
+
+
+def gain(vol):
+    return 0 if vol == 0 else round(GAIN_FULL * 2 ** (-(31 - vol) / 4))
+
+
+# ------------------------------------------------------------------------------------------ relocation
+def relocate(blk, seen, patches, pointers, report):
+    """The driver's tables at their SNES addresses, and the sequences from SEQUENCES in runs (seen bytes with
+    gaps under 16 taken whole, as the driver block has them); every address in them relocated. Returns the
+    blocks of SPC RAM, the runs ([original, SNES, length]) and the relocating function."""
+    tables = set()
+    for a, n, _ in RELOCATED:
+        tables.update(range(a, a + n))
+    seq = sorted(a for a in seen if a not in tables)
+    runs = []
+    start = prev = seq[0]
+    for a in seq[1:] + [None]:
+        if a is not None and a - prev < 16:
+            prev = a
+            continue
+        runs.append([start, prev + 1 - start])
+        if a is not None:
+            start = prev = a
+    after = SoundModulationTable + 256
+    first = [r for r in runs if r[0] == after]
+    if len(first) != 1:
+        raise SystemExit("sounddata: no sequence starts at $%04X, after the modulation table" % after)
+    runs.remove(first[0])
+    runs.insert(0, first[0])
+    at = SEQUENCES
+    for r in runs:
+        r.insert(1, at)
+        at += r[2]
+    placed = [[a, snes, n] for a, n, snes in RELOCATED] + runs
+
+    def moved(a):
+        for orig, snes, n in runs:
+            if orig <= a < orig + n:
+                return snes + a - orig
+        raise SystemExit("sounddata: $%04X, an address in the sequences, is not in what was moved" % a)
+
+    mem = {}
+    for orig, snes, n in placed:
+        for i in range(n):
+            mem[snes + i] = blk[orig + i]
+    fixed = set()
+
+    def fix(orig_at, target=None):
+        snes_at = None
+        for o, s_, n in placed:
+            if o <= orig_at < o + n - 1:
+                snes_at = s_ + orig_at - o
+        if snes_at is None:
+            raise SystemExit("sounddata: the address at $%04X is not in what was moved" % orig_at)
+        t = target if target is not None else blk.word(orig_at)
+        t = moved(t)
+        mem[snes_at], mem[snes_at + 1] = t & 0xFF, t >> 8
+        fixed.add(orig_at)
+
+    for a in pointers:                                      # jumps and calls
+        fix(a, patches.get(a))
+    for c in range(1, EFFECTS):                             # the effect entries, and the addresses they point at
+        e = SoundEffectTable + 3 * c + 1
+        fix(e)
+        p = blk.word(e)
+        fix(p)
+        if c >= 0x3D:
+            fix(p + 2)
+    for i in range(MUSIC_COUNT):                            # the music lists
+        e = SoundMusicTable + 2 * i
+        fix(e)
+        m = blk.word(e)
+        for k in range(6):
+            fix(m + 2 * k)
+    report.append("relocated: %d runs of sequences, %d bytes from $%04X to $%04X; %d addresses" % (
+        len(runs), at - SEQUENCES, SEQUENCES, at - 1, len(fixed)))
+    lo = min(mem)
+    image = bytes(mem.get(x, 0) for x in range(lo, max(mem) + 1))
+    return lo, image, placed, moved
+
+
 def main():
     report = []
     blk = Block(disc())
-    seen, waves, patches = walk(blk, report)
+    seen, waves, patches, pointers = walk(blk, report)
     if blk[NULL_SEQUENCE] != 0xFF:
         sys.exit("sounddata: $%04X is not the $FF the music lists use" % NULL_SEQUENCE)
+    seen.add(NULL_SEQUENCE)
+    data_at, data, placed, moved = relocate(blk, seen, patches, pointers, report)
+    if data_at + len(data) > RING:
+        sys.exit("sounddata: the game's data runs into the voice ring at $%04X" % RING)
 
-    # the game's data at its own addresses
-    data = {}
-    for a, n in TABLES:
-        for i in range(n):
-            data[a + i] = blk[a + i]
-    for a in seen:
-        data[a] = blk[a]
-    for a, t in patches.items():
-        data[a], data[a + 1] = t & 0xFF, t >> 8
-    data[NULL_SEQUENCE] = 0xFF
-    lo, hi = min(data), max(data)
-
-    # waveforms: four forms each
+    # the waveforms: six forms each, as BRR instruments; the silent sample after them
     waves = sorted(waves)
-    if len(waves) * 4 > 0xFF:
+    if WAVE_FIRST + len(waves) * len(FORMS) > 0x100 or max(waves) >= WAVE_COUNT:
         sys.exit("sounddata: %d waveforms do not fit the sample numbers" % len(waves))
-    wavesrc = bytearray([0xFF] * 256)
-    directory = bytearray(1024)
+    wavesrc = bytearray([0xFF] * WAVE_COUNT)
+    entries = WAVE_FIRST + len(FORMS) * len(waves)
+    directory = bytearray(4 * entries)
     brr = bytearray()
     errors = {}
     for j, w in enumerate(waves):
         samples = [blk[SoundWaves + 32 * w + i] & 0x1F for i in range(32)]
-        wavesrc[w] = 4 * j
+        wavesrc[w] = WAVE_FIRST + len(FORMS) * j
         worst = 0.0
         for f, xs in enumerate(wave_forms(samples)):
             raw, played = brr_loop(xs)
             at = WAVES + len(brr)
             brr += raw
-            struct.pack_into("<HH", directory, 4 * (4 * j + f), at, at)
+            struct.pack_into("<HH", directory, 4 * (WAVE_FIRST + len(FORMS) * j + f), at, at)
             worst = max(worst, max(abs(p - x) for p, x in zip(played, xs)) / UNIT / 2)
         errors["%d" % w] = round(worst, 3)
-    if WAVES + len(brr) > lo:
-        sys.exit("sounddata: the waveforms run into the game's data at $%04X" % lo)
+    silent = WAVES + len(brr)
+    brr += bytes([0x03]) + bytes(8)                 # one block of silence, looping
+    struct.pack_into("<HH", directory, 4 * SILENTSRC, silent, silent)
+    if DIR + len(directory) > WAVES or WAVES + len(brr) > data_at:
+        sys.exit("sounddata: the waveforms run into the game's data at $%04X" % data_at)
 
-    # the noise: +-31 exactly (nibble 7 at shift 10, no filter)
+    # the noise, recorded: +-31 exactly (nibble 7 at shift 10, no filter)
     bits = psg_noise(NOISE_SAMPLES)
     noise = bytearray()
     for b in range(NOISE_SAMPLES // 16):
@@ -402,41 +553,34 @@ def main():
             noise.append(n0 << 4 | n1)
     struct.pack_into("<HH", directory, 4 * NOISESRC, NOISE, NOISE)
     struct.pack_into("<HH", directory, 4 * VOICESRC, RING, RING)
-    if WAVES + len(brr) > RING or RING + RING_LEN > lo:
-        sys.exit("sounddata: the voice ring at $%04X does not fit" % RING)
-    if NOISE + len(noise) > SPC_END or NOISE <= hi:
-        sys.exit("sounddata: the noise sample does not fit at $%04X" % NOISE)
+    if RING + RING_LEN > NOISE or NOISE + len(noise) > SPC_END:
+        sys.exit("sounddata: the voice ring or the noise sample does not fit")
 
-    gaintab = bytes(round(GAIN_FULL * 2 ** (-a / 4)) for a in range(32))
-    voltab = bytes(round(VOL_FULL * 2 ** (-b / 4)) for b in range(64))
-    attnib = bytes(31 - s for s in SCALE_TAB)
+    spitch, sstep, sform, worst = note_pitches(blk, report)
+    pitches = b"".join(struct.pack("<H", p) for p in spitch)
+    steps = b"".join(struct.pack("<H", p) for p in sstep)
+    balvol = b"".join(balance_vol(blk[SoundBalances + e]) for e in range(32))
+    gaintab = bytes(gain(v) for v in range(32))
     noisep = b"".join(struct.pack("<H", noise_pitch(n)) for n in range(32))
-    pitchtab = b"".join(struct.pack("<H", pitch_entry(v)) for v in range(4096))
 
     try:
         code = open(DRIVER, "rb").read()
     except OSError:
         sys.exit("sounddata: %s missing: assemble the driver first (build.sh)" % DRIVER)
-    if CODE + len(code) > WAVESRC:
-        sys.exit("sounddata: the driver's code overruns $%04X" % WAVESRC)
+    if CODE + len(code) > SPITCH:
+        sys.exit("sounddata: the driver's code overruns $%04X" % SPITCH)
 
-    blocks = [(CODE, code), (WAVESRC, bytes(wavesrc)), (GAINTAB, gaintab), (VOLTAB, voltab),
-              (ATTNIB, attnib), (NOISEP, noisep), (DIR, bytes(directory)), (PITCHTAB, pitchtab),
-              (WAVES, bytes(brr)), (NOISE, bytes(noise))]
-    # the game's data in runs, gaps under 16 bytes filled with zero
-    addrs = sorted(data)
-    run = [addrs[0]]
-    for a in addrs[1:]:
-        if a - run[-1] < 16:
-            run.extend(range(run[-1] + 1, a + 1))
-        else:
-            blocks.append((run[0], bytes(data.get(x, 0) for x in run)))
-            run = [a]
-    blocks.append((run[0], bytes(data.get(x, 0) for x in run)))
+    blocks = [(CODE, code), (SPITCH, pitches), (SSTEP, steps), (SFORM, bytes(sform)), (WAVESRC, bytes(wavesrc)),
+              (GAINTAB, gaintab),
+              (NOISEP, noisep), (BALVOL, balvol), (DIR, bytes(directory)), (WAVES, bytes(brr)),
+              (data_at, data), (NOISE, bytes(noise))]
     blocks.sort()
     for (a0, b0), (a1, _) in zip(blocks, blocks[1:]):
         if a0 + len(b0) > a1:
             sys.exit("sounddata: $%04X-$%04X overlaps $%04X" % (a0, a0 + len(b0) - 1, a1))
+    for a, b in blocks:
+        if a < LOADER[1] and a + len(b) > LOADER[0]:
+            sys.exit("sounddata: $%04X-$%04X overlaps the loader" % (a, a + len(b) - 1))
 
     os.makedirs(OUT, exist_ok=True)
     img = bytearray()
@@ -447,15 +591,24 @@ def main():
     info = {
         "blocks": [["$%04X" % a, len(b)] for a, b in blocks],
         "bytes": sum(len(b) for _, b in blocks),
-        "game_data": ["$%04X" % lo, "$%04X" % hi, len(data)],
+        "image": len(img),
+        "code": len(code),
+        "game_data": ["$%04X" % data_at, "$%04X" % (data_at + len(data) - 1), len(data)],
+        "moved": placed,
         "waveforms": waves,
-        "brr_worst_error_psg_steps": errors,
+        "wavesrc": {str(w): wavesrc[w] for w in waves},
+        "spitch": spitch,
+        "sstep": sstep,
+        "sform": sform,
+        "pitch_worst_cents": worst,
+        "brr_worst_error_steps": errors,
         "noise_samples": NOISE_SAMPLES,
         "notes": report,
     }
     json.dump(info, open(os.path.join(OUT, "spc.json"), "w"), indent=1)
-    print("spc.img: %d blocks, %d bytes; %d waveforms; game data $%04X-$%04X (%d bytes)"
-          % (len(blocks), info["bytes"], len(waves), lo, hi, len(data)))
+    print("spc.img: %d blocks, %d bytes (%d with the headers); the driver %d; %d waveforms; the game's data "
+          "$%04X-$%04X (%d bytes)" % (len(blocks), info["bytes"], len(img), len(code), len(waves), data_at,
+                                      data_at + len(data) - 1, len(data)))
     for line in report:
         print("note:", line)
 

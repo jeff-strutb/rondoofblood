@@ -7,10 +7,13 @@
  * DIR gets:
  *   dsp.wav     the S-DSP's own output, 32 kHz stereo, as the chip makes it (before the core's resampler)
  *   mix.wav     the core's audio output: the S-DSP and the MSU-1 mixed, at the core's rate
- *   voices.txt  after each of the driver's ticks (its write to TickCount), its voices' parameters, in
- *               psgref's line format, so tools/snes/sound/check.py can compare them with the original's
+ *   state.txt   after each of the driver's ticks (its write to TickCount), its state: "M n DP RAM", SPC RAM
+ *               $0000-$002F and $0200-$05BF in hex, for tools/snes/sound/check.py to compare with the original's
  *   dsp.txt     every S-DSP register write: tick, register, value
  *   echo.txt    each item the driver answers: tick, the count it echoes on port 0
+ *   times.txt   "E n" at each answer and "T n" at each tick's end, n the S-DSP's samples so far (32 kHz): a tick's
+ *               SPC700 time is from the answer that starts it (a tick is answered first) to its T; "S n" at the
+ *               first S-DSP write, the driver's start (the end of the upload)
  *   msu.txt     each frame: the MSU-1's status byte ($2000), read from the bus (no side effects)
  *   apuram.bin  SPC RAM at the end; wram.bin the S-CPU's work RAM at the end
  * The ROM's .msu and -N.pcm files sit beside it (the core finds them by its name).
@@ -24,14 +27,13 @@
 #include "libretro.h"
 
 static const char *outdir;
-static FILE *dspwav, *mixwav, *voices, *dsptxt, *msutxt, *echo;
+static FILE *dspwav, *mixwav, *state, *dsptxt, *msutxt, *echo, *times;
 static uint32_t dsp_samples, mix_samples;
 static uint8_t *apuram;
 static unsigned long ticks;
 static int dsp_addr;
 
-enum { TICK_COUNT = 0x0587, V_MAIN = 0x0586, V_CTL = 0x0590, V_BAL = 0x0598, V_FLO = 0x05A0, V_FHI = 0x05A8,
-       V_NOISE = 0x05B0, V_WAVE = 0x05B8, V_TICKED = 0x05D0 };
+enum { TICK_COUNT = 0x0587 };
 
 static bool env(unsigned cmd, void *data)
 {
@@ -88,23 +90,27 @@ static void dsp_sample(int16_t l, int16_t r) { put16(dspwav, l); put16(dspwav, r
 static void apu_write(uint16_t address, uint8_t data, int phase)
 {
     (void)phase;
-    if (address == 0x00F4 && echo)
+    if (address == 0x00F4 && echo) {
         fprintf(echo, "%lu %02X\n", ticks, data);
+        fprintf(times, "E %u\n", dsp_samples);
+    }
     if (address == 0x00F2) {
         dsp_addr = data;
     } else if (address == 0x00F3) {
+        static int started;
+        if (!started++)
+            fprintf(times, "S %u\n", dsp_samples);   /* the first S-DSP write: the driver's start */
         fprintf(dsptxt, "%lu %02X %02X\n", ticks, dsp_addr & 0x7F, data);
     } else if (address == TICK_COUNT && apuram && data == (uint8_t)(apuram[TICK_COUNT] + 1)) {
-        /* the tick is done: its voices, before this write lands (the hook runs first) */
-        fprintf(voices, "F %lu main %02X", ticks, apuram[V_MAIN]);
-        for (int v = 0; v < 6; v++) {
-            int wave = apuram[V_WAVE + v] == 0xFF ? -1 : apuram[V_WAVE + v];
-            fprintf(voices, " | %02X %02X %03X %02X %d", apuram[V_CTL + v], apuram[V_BAL + v],
-                    (apuram[V_FHI + v] & 0x0F) << 8 | apuram[V_FLO + v], apuram[V_NOISE + v], wave);
-            if (apuram[V_TICKED + v])
-                fprintf(voices, " R%d", apuram[V_TICKED + v]);
-        }
-        fprintf(voices, "\n");
+        /* the tick is done: the driver's state, before this write lands (the hook runs first) */
+        fprintf(times, "T %u\n", dsp_samples);
+        fprintf(state, "M %lu ", ticks);
+        for (int a = 0x0000; a < 0x0030; a++)
+            fprintf(state, "%02X", apuram[a]);
+        fputc(' ', state);
+        for (int a = 0x0200; a < 0x05C0; a++)
+            fprintf(state, "%02X", apuram[a]);
+        fputc('\n', state);
         ticks++;
     }
 }
@@ -170,10 +176,11 @@ int main(int argc, char **argv)
     }
     dspwav = open_out("dsp.wav");
     mixwav = open_out("mix.wav");
-    voices = open_out("voices.txt");
+    state = open_out("state.txt");
     dsptxt = open_out("dsp.txt");
     msutxt = open_out("msu.txt");
     echo = open_out("echo.txt");
+    times = open_out("times.txt");
     wav_header(dspwav, 32000, 0);
     wav_header(mixwav, 48000, 0);
     *(void (**)(int16_t, int16_t))sym(lib, "sfxbox_dsp_sample") = dsp_sample;
@@ -222,10 +229,11 @@ int main(int argc, char **argv)
     wav_header(mixwav, (uint32_t)(av.timing.sample_rate + 0.5), mix_samples);
     fclose(dspwav);
     fclose(mixwav);
-    fclose(voices);
+    fclose(state);
     fclose(dsptxt);
     fclose(msutxt);
     fclose(echo);
+    fclose(times);
     FILE *a = open_out("apuram.bin");
     fwrite(apuram, 1, 0x10000, a);
     fclose(a);

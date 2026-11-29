@@ -1,17 +1,18 @@
 ; driver.asm -- the native SPC700 sound driver for Rondo of Blood on the SNES.
 ;
-; It plays the game's sound effects and its PSG music. It is written from what the game's own sound
-; driver does (src/rondo/audio/sound_driver.c, the typed C of asm/rondo/audio/sound_driver.s): the same
-; sequence commands, notes, envelopes, slides, vibrato, tremolo, glides, loops and priorities, routine for
-; routine, with the same values. Where the original sets a PSG channel's volume, balance, frequency, noise
-; or waveform, this driver keeps that voice's parameters (vCtl, vBal, vFreq, vNoise, vWave) and its output
-; stage (OutUpdate) sets the S-DSP's voices from them: a BRR loop of the waveform at the pitch the period
-; gives, the PSG's volume law as GAIN and VOL. Nothing models the PSG's registers or its write protocol.
+; It plays the game's sound effects and its music. It is the game's own sound driver hand-ported to the
+; SPC700 (src/rondo/audio/sound_driver.c, the typed C of asm/rondo/audio/sound_driver.s): the same sequence
+; commands, notes, envelopes, slides, vibrato, tremolo, glides, loops and priorities, routine for routine,
+; with the same values. Where the original writes its sound chip, this driver writes the S-DSP, at the same
+; point: a note's pitch from the S-DSP pitches its notes were converted to at build time (SPitch, SStep), the
+; waveform as a BRR instrument in the form that pitch needs, the volume as GAIN, the balance by pan as each
+; side's VOL (BALVOL), the noise as the recorded noise sample at its pitch (NOISEP). Nothing keeps the
+; original chip's registers or values.
 ;
-; The game's sequence data and tables are uploaded at the addresses the game has them at ($87AC-$B913, the
-; driver block's own addresses), so every address inside the data (jumps, calls, the music lists) is used
-; as it stands. tools/snes/sound/sounddata.py builds that and the BRR samples, the pitch table and the
-; volume tables from the disc. docs/rondo/snes/SOUND.md is the design.
+; The game's sequences and the driver's tables are at SNES addresses of their own (from $3600): sounddata.py
+; moves them there at build time and relocates every address inside them (jumps, calls, the music lists, the
+; effect entries). It builds them, the BRR instruments, the noise sample and the pitch and volume tables from
+; the disc. docs/rondo/snes/SOUND.md is the design (sections 2 and 9).
 ;
 ; Assembled by asar 1.91 (arch spc700). The output is SPC RAM from $0600.
 ;
@@ -38,26 +39,30 @@ PORT2 = $F6
 PORT3 = $F7
 
 ; ------------------------------------------------------------------------------- what sounddata.py places
-WAVESRC   = $1E00       ; 256: a waveform's first sample number (its four forms follow), $FF none
-GAINTAB   = $1F00       ; 32: GAIN by the channel volume's attenuation (31 less the volume)
-VOLTAB    = $1F20       ; 64: VOL by the balance's and main volume's attenuation together
-ATTNIB    = $1F60       ; 16: attenuation of a balance or main volume nibble, in 1.5 dB steps
-NOISEP    = $1F70       ; 32 words: the noise sample's pitch by the noise frequency
-DIRPAGE   = $20         ; the sample directory, $2000
-PITCHTAB  = $2400       ; 4096 words: by the 12-bit period, the pitch and (bits 14-15) the waveform's form; 0 silent
-NOISESRC  = $FF         ; the noise sample's number
+SPITCH    = $1800       ; 128 words by note (index the note times two): the S-DSP pitch of the note, in the
+                        ; units of the form it plays in
+SSTEP     = $1900       ; 128 words by note: the pitch the fine part's whole share of the step adds
+SFORM     = $1A00       ; 128 by note: the form it plays in (0-5: 128, 64, 32, 16, 8, 4 samples a cycle), $FF
+                        ; silent (16 kHz and up)
+WAVESRC   = $1A80       ; 152: a waveform's BRR instrument, its first sample number (its six forms follow)
+GAINTAB   = $1B20       ; 32: GAIN by the volume (0-31)
+NOISEP    = $1B40       ; 32 words: the noise sample's pitch by the noise frequency
+BALVOL    = $1B80       ; 32 x 4 by the balance entry (pan, +16 the second set): VOL left, VOL right, and the
+                        ; volume at or below which each side is silent
+DIRPAGE   = $1D         ; the sample directory, $1D00
+NOISESRC  = 0           ; the noise sample's number
+SILENTSRC = 2           ; a silent sample: a voice with no instrument, or a pitch the S-DSP cannot carry
 MVOL      = 97          ; the main volume (SOUND.md: levels)
 
-; ------------------------------------------------------------------------------- the game's tables (its addresses)
-SoundBalances        = $87AC
-SoundOffsetTable     = $88BF
-SoundAttackPresets   = $8D31
-SoundRatePresets     = $8D51
-SoundPeriods         = $8F8E
-SoundModulationTable = $908E
-SoundCommandLengths  = $B7A2
-SoundEffectTable     = $B7FB
-SoundMusicTable      = $B8FA
+; ------------------------------------------------------------------------------- the driver's tables (relocated)
+SoundCommandLengths  = $3600    ; 32
+SoundOffsetTable     = $3620    ; 64
+SoundAttackPresets   = $3660    ; 32, then the ten rates
+SoundRatePresets     = $3680
+SoundEffectTable     = $3690    ; 255: by effect command, the priority and its sequence's address
+SoundMusicTable      = $378F    ; 26: by music command less $55, its six channels' sequences
+SoundModulationTable = $37B0    ; 256 (a word read at each of 256 places: the last reads the next byte)
+SEQUENCES            = $38B0    ; the sequences from here, the one that follows the table in the driver block first
 
 ; ------------------------------------------------------------------------------- direct page
 zWordLo      = $00      ; zSoundWordLo/Hi: a product, a pointer, the pitch offset
@@ -92,7 +97,7 @@ zResult      = $1E      ; a command's result for the S-CPU
 zTickFlags   = $1F      ; the tick's flags from the S-CPU
 zPausedIn    = $20      ; the game's pause bit as the tick brought it (zPaused bit 0)
 zKon         = $21      ; voices to key on in this output pass
-zVolA        = $22      ; output: the channel volume's attenuation
+zVox         = $22      ; the S-DSP routines' own work byte (zT2 is SoundVolumeTick's across them)
 zRingLo      = $23      ; the voice ring: where the next streamed byte goes
 zRingHi      = $24
 zBlk         = $25      ; that byte's place in its BRR block (0 the header)
@@ -103,11 +108,11 @@ zLastHi      = $27
 ; An in-game ADPCM voice plays on S-DSP voice 6 from a ring of BRR blocks the S-CPU streams in ahead of it
 ; (tools/snes/sound/voices.py makes the BRR; scpu/sound.s feeds it). The ring's last block loops to its
 ; first, so the voice plays on round it; the stream's own last block ends it.
-RING      = $4A00
+RING      = $5A00
 RING_LEN  = 900*9
 RING_END  = RING+RING_LEN
 RING_LAST = RING_END-9
-VOICESRC  = $FE         ; its sample number: start and loop at RING
+VOICESRC  = 1           ; its sample number: start and loop at RING
 VOICE_VOL = 127
 
 ; ------------------------------------------------------------------------------- globals
@@ -117,18 +122,15 @@ FadeStep     = $0582    ; SoundFadeStep
 InCommand    = $0583    ; SoundInCommand
 Paused       = $0584    ; SoundPaused
 FullTempo    = $0585    ; SoundFullTempo (nothing sets it; kept as the original reads it)
-vMain        = $0586    ; the main volume as the driver set it (left nibble, right nibble)
+MainVol      = $0586    ; the main volume: $FF full, 0 off (voices 0-5's VOL 0)
 TickCount    = $0587    ; 16-bit: ticks run (for the checks)
-; the voices' parameters, by voice 0-5, as the driver sets them
-vCtl         = $0590    ; on (bit 7) and volume (0-31)
-vBal         = $0598    ; balance: left nibble, right nibble
-vFreqLo      = $05A0    ; the 12-bit period
-vFreqHi      = $05A8
-vNoise       = $05B0    ; noise on (bit 7) and frequency (0-31): voices 4 and 5 only
-vWave        = $05B8    ; the waveform loaded, $FF none
-vReload      = $05C0    ; a waveform was loaded and the voice starts it from its first sample
-vMode        = $05C8    ; output: what the voice was keyed on with: 0 never, 1 a waveform, 2 noise
-vTicked      = $05D0    ; reloads this tick (for the checks)
+; the S-DSP voices 0-5, as the driver last set them
+VolL         = $0590    ; VOL left and right as SoundSetControl set them (written while MainVol is not 0)
+VolR         = $0598
+Inst         = $05A0    ; the BRR instrument loaded (WAVESRC's sample number), $FF none
+Form         = $05A8    ; its form by the note (SFORM: 0-5), $FF silent
+Mode         = $05B0    ; 0 the instrument, 1 the noise sample (voices 4 and 5)
+Loads        = $05B8    ; waveform loads this tick (for the checks)
 
 ; ------------------------------------------------------------------------------- the channels: 8 bytes each
 !f = $0200
@@ -264,7 +266,7 @@ Start:
     mov DSPADDR, #$0C : mov DSPDATA, #MVOL         ; MVOLL
     mov DSPADDR, #$1C : mov DSPDATA, #MVOL         ; MVOLR
     mov x, #0
--   mov a, x                    ; each voice: no ADSR (GAIN), gain 0, volume 0
+-   mov a, x                    ; each voice: no ADSR (GAIN), gain 0, volume 0, the silent sample
     or a, #$05
     mov DSPADDR, a : mov DSPDATA, #$00             ; ADSR1: GAIN mode
     mov a, x
@@ -275,17 +277,19 @@ Start:
     or a, #$01
     mov DSPADDR, a : mov DSPDATA, #$00             ; VOLR
     mov a, x
+    or a, #$04
+    mov DSPADDR, a : mov DSPDATA, #SILENTSRC       ; SRCN
+    mov a, x
     clrc
     adc a, #$10
     mov x, a
     bpl -
     mov a, #$FF
     mov x, #5
--   mov vWave+x, a
+-   mov Inst+x, a               ; no instrument loaded
     dec x
     bpl -
     call SoundInit
-    call OutUpdate
     mov PORT0, #0
     mov PORT1, #0
     mov PORT3, #$A5
@@ -309,7 +313,7 @@ MainLoop:
 +   mov a, PORT1
     mov.b zResult, #0
     call SoundDriverCommand
-    call OutUpdate
+    call KeyOn
     mov a, zResult
     mov PORT1, a
     mov a, zCount
@@ -323,11 +327,11 @@ MainLoop:
     mov.b zPausedIn, a
     mov a, #0
     mov x, #5
--   mov vTicked+x, a
+-   mov Loads+x, a
     dec x
     bpl -
     call SoundDriverTick
-    call OutUpdate
+    call KeyOn
     inc TickCount               ; the tick is done (the checks watch this write)
     bra MainLoop
 .data
@@ -425,27 +429,58 @@ VoiceItem:
     mov PORT0, a
     jmp MainLoop
 
-; =============================================================================== the voices' parameters
-; SoundSilenceAll: every voice off, the main volume down. zChannel and zVoice 0 at the end.
+; =============================================================================== the S-DSP voices
+; Where the original writes its sound chip for the selected channel, these write S-DSP voice zVoice (0-5: the
+; music's channels 0-5, the effects' channels 6 and 7 on voices 4 and 5, as the original puts them on its
+; channels 4 and 5).
+
+; SoundSilenceAll: every voice's GAIN 0, then the main volume off. zChannel and zVoice 0 at the end.
 SoundSilenceAll:
     mov x, #5
 -   mov.b zChannel, x
     mov.b zVoice, x
-    mov a, #0
-    mov vCtl+x, a
+    mov a, x
+    xcn a
+    or a, #$07
+    mov DSPADDR, a
+    mov DSPDATA, #0             ; GAIN
     dec x
     bpl -
     mov a, #0
-    mov vMain, a
-    ret
+    jmp SetMain
 
-; SoundVolumeFull
+; SoundVolumeFull: the main volume full.
 SoundVolumeFull:
     mov a, #$FF
-    mov vMain, a
+    ; (falls into SetMain)
+
+; SetMain: A the main volume, $FF or 0. Voices 0-5's VOL: their own (VolL, VolR) when $FF, 0 when 0. Nothing
+; changes when it is already that (the VOLs are already what it makes them). X and Y kept.
+SetMain:
+    cmp a, MainVol
+    bne +
+    ret
++   mov MainVol, a
+    push x
+    mov x, #5
+-   mov a, x
+    xcn a
+    mov DSPADDR, a
+    mov a, MainVol
+    beq +
+    mov a, VolL+x
++   mov DSPDATA, a              ; VOL left
+    inc DSPADDR
+    mov a, MainVol
+    beq +
+    mov a, VolR+x
++   mov DSPDATA, a              ; VOL right
+    dec x
+    bpl -
+    pop x
     ret
 
-; EffectHolds: X channel. zHeld set when X is 4 or 5 and an effect plays on its PSG channel (6 or 7).
+; EffectHolds: X channel. zHeld set when X is 4 or 5 and an effect plays on its voice (6 or 7).
 EffectHolds:
     mov.b zHeld, #0
     cmp x, #4
@@ -457,8 +492,7 @@ EffectHolds:
     mov.b zHeld, #1
 +   ret
 
-; SoundSilenceChannel: X channel. Its envelope level $1F and phase off; the voice off and balanced to 0
-; unless held.
+; SoundSilenceChannel: X channel. Its envelope level $1F and phase off; unless held, the voice's GAIN and VOL 0.
 SoundSilenceChannel:
     mov a, #$1F
     mov EnvelopeLevel+x, a
@@ -469,44 +503,86 @@ SoundSilenceChannel:
     bne +
     push x
     mov x, zVoice
-    mov a, #0
-    mov vCtl+x, a
-    mov vBal+x, a
+    call VoiceOff
     pop x
 +   ret
 
-; SoundSetControl: A volume (0-31), X channel. The voice on at that volume (off at 0), its balance from
-; SoundBalances by the channel's pan (the second set of 16 with zAltBalance).
+; VoiceOff: X voice. Its VOL (and VolL, VolR) and GAIN 0. zT3 its registers' base.
+VoiceOff:
+    mov a, #0
+    mov VolL+x, a
+    mov VolR+x, a
+    mov a, x
+    xcn a
+    mov.b zT3, a
+    mov DSPADDR, a
+    mov DSPDATA, #0             ; VOL left
+    inc DSPADDR
+    mov DSPDATA, #0             ; VOL right
+    or a, #$07
+    mov DSPADDR, a
+    mov DSPDATA, #0             ; GAIN
+    ret
+
+; SoundSetControl: A volume (0-31), X channel. Unless held: GAIN by the volume (0 off); each side's VOL from
+; BALVOL by the channel's pan (the second 16 with zAltBalance), 0 where the volume is at or below the side's
+; limit; VOL written as set while the main volume is on.
 SoundSetControl:
     mov.b zT0, a
     call EffectHolds
     mov a, zHeld
     bne .done
-    mov a, zT0
-    beq +
-    or a, #$80
-+   push x
-    mov x, zVoice
-    mov vCtl+x, a
-    pop x
     mov a, Pan+x
-    mov y, a
+    mov.b zT1, a
     mov a, zAltBalance
     beq +
-    mov a, SoundBalances+16+y
-    bra ++
-+   mov a, SoundBalances+y
-++
+    mov a, #16
++   clrc
+    adc.b a, zT1
+    asl a
+    asl a
+    mov.b zVox, a               ; the balance entry times 4
     push x
     mov x, zVoice
-    mov vBal+x, a
-    pop x
+    mov a, x
+    xcn a
+    mov.b zT3, a
+    or a, #$07
+    mov DSPADDR, a
+    mov y, zT0
+    mov a, GAINTAB+y
+    mov DSPDATA, a              ; GAIN
+    mov y, zVox
+    mov a, BALVOL+2+y           ; left: silent at or below this volume
+    cmp.b a, zT0
+    mov a, #0
+    bcs +
+    mov a, BALVOL+y
++   mov VolL+x, a
+    mov a, BALVOL+3+y           ; right
+    cmp.b a, zT0
+    mov a, #0
+    bcs +
+    mov a, BALVOL+1+y
++   mov VolR+x, a
+    mov a, MainVol
+    beq +
+    mov a, zT3
+    mov DSPADDR, a
+    mov a, VolL+x
+    mov DSPDATA, a              ; VOL left
+    inc DSPADDR
+    mov a, VolR+x
+    mov DSPDATA, a              ; VOL right
++   pop x
 .done
     ret
 
-; SoundSetFrequency: A the fine part, X channel, Y the note. The voice's period: the note's period less
-; the fine part's share of the step to the next note (the low bytes' difference, as the original takes it);
-; on a channel whose waveform is noise ($FF), the noise frequency, the note less one. Unless held.
+; SoundSetFrequency: A the fine part, X channel, Y the note. Unless held: the voice's pitch, the note's
+; (SPitch) plus the fine part's share of the step to the next (SStep), in the waveform's form the note plays
+; in (SForm), silent at 16 kHz and up. On a channel whose
+; waveform is noise ($FF), voices 4 and 5: the noise sample at the pitch of the note less one (NOISEP); the
+; voice keyed on when it changes between the two.
 SoundSetFrequency:
     mov.b zFine, a
     mov.b zT1, y
@@ -514,46 +590,138 @@ SoundSetFrequency:
     mov a, zHeld
     beq +
     ret
-+   mov a, ChannelWave+x
++   push x
+    mov a, ChannelWave+x
+    mov x, zVoice
     cmp a, #$FF
     bne .tone
+    cmp x, #4
+    bcc .done                   ; voices 0-3 play no noise: the original's noise there changes nothing
+    mov a, x
+    xcn a
+    mov.b zT3, a
     mov a, zT1
     dec a
     and a, #$1F
-    or a, #$80
-    push x
-    mov x, zVoice
-    mov vNoise+x, a
+    asl a
+    mov y, a
+    mov a, zT3
+    or a, #$02
+    mov DSPADDR, a
+    mov a, NOISEP+y
+    mov DSPDATA, a              ; pitch
+    inc DSPADDR
+    mov a, NOISEP+1+y
+    mov DSPDATA, a
+    mov a, Mode+x
+    bne .done
+    inc a
+    mov Mode+x, a               ; to the noise sample
+    mov a, zT3
+    or a, #$04
+    mov DSPADDR, a
+    mov DSPDATA, #NOISESRC      ; SRCN
+    call KeyLater
+.done
     pop x
     ret
 .tone
-    mov a, zT1
-    asl a
-    mov y, a                    ; the note times two (8 bits, as the original's index)
-    mov.b zT2, y
-    mov a, SoundPeriods+y
-    setc
-    sbc a, SoundPeriods+2+y     ; the step: low bytes only
-    mov y, zFine
-    mul ya                      ; Y the product's high byte
-    mov.b zT3, y
-    mov y, zT2
-    push x
-    mov x, zVoice
+    mov a, x
+    xcn a
+    mov.b zT3, a
+    mov a, Mode+x
+    beq +
     mov a, #0
-    mov vNoise+x, a
-    mov a, SoundPeriods+y
-    setc
-    sbc a, zT3
-    mov vFreqLo+x, a
-    mov a, SoundPeriods+1+y
-    sbc a, #0
-    mov vFreqHi+x, a
+    mov Mode+x, a               ; from the noise sample back to the instrument
+    call KeyLater
++   mov a, zT1
+    asl a
+    mov.b zVox, a               ; the note times two (8 bits, as the original's index)
+    mov y, a
+    mov a, SSTEP+y              ; the share: (fine x step) >> 8
+    mov y, zFine
+    mul ya
+    mov.b zPtrLo, y
+    mov y, zVox
+    mov a, SSTEP+1+y
+    mov y, zFine
+    mul ya
+    clrc
+    adc.b a, zPtrLo
+    mov.b zPtrLo, a
+    mov a, y
+    adc a, #0
+    mov.b zPtrHi, a
+    mov y, zVox
+    mov a, SPITCH+y             ; plus the note's pitch
+    clrc
+    adc.b a, zPtrLo
+    mov.b zPtrLo, a
+    mov a, SPITCH+1+y
+    adc.b a, zPtrHi
+    mov.b zPtrHi, a
+    mov a, zT1
+    and a, #$7F
+    mov y, a
+    mov a, SFORM+y              ; the note's form
+    mov Form+x, a
+    bmi +                       ; silent: the pitch is left as it was
+    mov a, zT3
+    or a, #$02
+    mov DSPADDR, a
+    mov a, zPtrLo
+    mov DSPDATA, a              ; pitch
+    inc DSPADDR
+    mov a, zPtrHi
+    mov DSPDATA, a
++   call VoiceSrcn
     pop x
     ret
 
-; SoundLoadWave: A waveform, X channel. $FF loads none; unless held, the voice off, its balance 0 and the
-; waveform loaded: the voice starts it from its first sample when it next sounds.
+; VoiceSrcn: X voice, zT3 its registers' base. SRCN: the instrument in the voice's form; the silent sample
+; when it has none or its pitch is silent. Not on a voice playing the noise sample.
+VoiceSrcn:
+    mov a, Mode+x
+    bne .done
+    mov a, Form+x
+    bmi .silent
+    mov a, Inst+x
+    cmp a, #$FF
+    beq .silent
+    clrc
+    adc a, Form+x
+    bra .set
+.silent
+    mov a, #SILENTSRC
+.set
+    push a
+    mov a, zT3
+    or a, #$04
+    mov DSPADDR, a
+    pop a
+    mov DSPDATA, a              ; SRCN
+.done
+    ret
+
+; KeyLater: X voice. Keyed on when the command or the tick ends (KeyOn: one KON write for all).
+KeyLater:
+    mov a, ChannelBits+x
+    or.b a, zKon
+    mov.b zKon, a
+    ret
+
+; KeyOn: the voices keyed on in this command or tick.
+KeyOn:
+    mov a, zKon
+    beq +
+    mov DSPADDR, #$4C
+    mov DSPDATA, a              ; KON
+    mov.b zKon, #0
++   ret
+
+; SoundLoadWave: A waveform, X channel. $FF loads none; unless held, the voice's GAIN and VOL 0, its
+; instrument the waveform's BRR (WAVESRC), started from its first sample (keyed on). On a voice playing the
+; noise sample the instrument waits for the noise to end, as the original's waveform does.
 SoundLoadWave:
     cmp a, #$FF
     bne +
@@ -565,17 +733,18 @@ SoundLoadWave:
     ret
 +   push x
     mov x, zVoice
-    mov a, #0
-    mov vBal+x, a
-    mov vCtl+x, a
-    mov a, zT0
-    mov vWave+x, a
-    mov a, #1
-    mov vReload+x, a
-    mov a, vTicked+x
+    call VoiceOff
+    mov y, zT0
+    mov a, WAVESRC+y
+    mov Inst+x, a
+    mov a, Loads+x
     inc a
-    mov vTicked+x, a
-    pop x
+    mov Loads+x, a
+    mov a, Mode+x
+    bne +
+    call VoiceSrcn
+    call KeyLater
++   pop x
     ret
 
 ; =============================================================================== small routines
@@ -603,11 +772,8 @@ SoundDriverStopAll:
     bpl -
     mov Fading, a
     mov.b zChannelsOn, a
-    call SoundSilenceAll
-    mov x, zVoice               ; the noise of the voice left selected (0), as the original writes it
-    mov a, #0
-    mov vNoise+x, a
-    ret
+    jmp SoundSilenceAll         ; (the original's noise and LFO writes that follow touch no voice of the
+                                ; S-DSP: its channel 0 has no noise)
 
 SoundStartFade:
     mov a, Fading
@@ -1709,7 +1875,7 @@ CmdReturn:                      ; $FF: back from a call, or the sequence's end
     mov a, Paused
     beq +
     mov a, #0
-    mov vMain, a
+    call SetMain
 +   cmp x, #4
     bcc +
     mov a, #0
@@ -2195,7 +2361,7 @@ RunChannels:
     bne -
     mov a, zChannelsOn
     bne +
-    mov vMain, a
+    call SetMain
 +   mov a, #0
     mov InCommand, a
     ret
@@ -2219,172 +2385,4 @@ SoundDriverTick:
     mov x, #0
     jmp RunChannels
 
-; =============================================================================== the output stage
-; OutUpdate: each voice's S-DSP registers from its parameters. A voice sounds when it is on with a volume,
-; and has a waveform (or, voices 4 and 5, noise on). Its sample is the waveform's BRR loop in the form its
-; pitch needs (PITCHTAB), or the noise sample; GAIN carries the channel volume's attenuation and VOL each
-; side's balance and main volume, both from the PSG's 1.5 dB steps; a total of 31 steps or more is silence.
-; The voice is keyed on when a waveform was loaded, or it changes between waveform and noise; otherwise
-; a new form takes effect at the sample's loop.
-OutUpdate:
-    mov.b zKon, #0
-    mov x, #0
-.voice
-    mov a, x
-    xcn a
-    mov.b zT3, a                ; the voice's register base
-    mov a, vCtl+x
-    bpl .mute
-    and a, #$1F
-    beq .mute
-    eor a, #$1F
-    mov.b zVolA, a              ; 31 less the volume
-    cmp x, #4
-    bcc .tone
-    mov a, vNoise+x
-    bpl .tone
-    and a, #$1F
-    asl a
-    mov y, a
-    mov a, NOISEP+y
-    mov.b zT1, a
-    mov a, NOISEP+1+y
-    mov.b zT2, a
-    mov.b zT0, #NOISESRC
-    mov a, #2
-    bra .set
-.mute
-    mov a, zT3
-    or a, #$07
-    mov DSPADDR, a
-    mov DSPDATA, #0             ; GAIN 0
-    jmp .next
-.tone
-    mov a, vWave+x
-    cmp a, #$FF
-    beq .mute
-    mov y, a
-    mov a, WAVESRC+y
-    cmp a, #$FF
-    beq .mute
-    mov.b zT0, a
-    mov a, vFreqLo+x
-    mov.b zPtrLo, a
-    mov a, vFreqHi+x
-    and a, #$0F
-    asl.b zPtrLo
-    rol a
-    clrc
-    adc a, #PITCHTAB>>8
-    mov.b zPtrHi, a
-    mov y, #0
-    mov a, (zPtrLo)+y
-    mov.b zT1, a
-    inc y
-    mov a, (zPtrLo)+y
-    mov.b zT2, a
-    or.b a, zT1
-    beq .mute                   ; above what the S-DSP can play: silent
-    mov a, zT2
-    and a, #$3F
-    push a
-    mov a, zT2
-    xcn a
-    lsr a
-    lsr a
-    and a, #$03                 ; the form: bits 14-15
-    clrc
-    adc.b a, zT0
-    mov.b zT0, a
-    pop a
-    mov.b zT2, a
-    mov a, #1
-.set
-    cmp a, vMode+x              ; key on: a new waveform, or between waveform and noise
-    bne +
-    mov y, a
-    mov a, vReload+x
-    beq ++
-    mov a, y
-+   mov vMode+x, a
-    mov a, #0
-    mov vReload+x, a
-    mov a, ChannelBits+x
-    or.b a, zKon
-    mov.b zKon, a
-++  mov a, zT3                  ; SRCN, PITCH
-    or a, #$04
-    mov DSPADDR, a
-    mov a, zT0
-    mov DSPDATA, a
-    mov a, zT3
-    or a, #$02
-    mov DSPADDR, a
-    mov a, zT1
-    mov DSPDATA, a
-    mov a, zT3
-    or a, #$03
-    mov DSPADDR, a
-    mov a, zT2
-    mov DSPDATA, a
-    mov a, zT3                  ; GAIN
-    or a, #$07
-    mov DSPADDR, a
-    mov y, zVolA
-    mov a, GAINTAB+y
-    mov DSPDATA, a
-    mov a, vBal+x               ; VOL left
-    xcn a
-    and a, #$0F
-    mov y, a
-    mov a, vMain
-    xcn a
-    and a, #$0F
-    call SideVolume
-    mov.b zT1, a
-    mov a, zT3
-    mov DSPADDR, a
-    mov a, zT1
-    mov DSPDATA, a
-    mov a, vBal+x               ; VOL right
-    and a, #$0F
-    mov y, a
-    mov a, vMain
-    and a, #$0F
-    call SideVolume
-    mov.b zT1, a
-    mov a, zT3
-    or a, #$01
-    mov DSPADDR, a
-    mov a, zT1
-    mov DSPDATA, a
-.next
-    inc x
-    cmp x, #6
-    beq +
-    jmp .voice
-+   mov DSPADDR, #$4C
-    mov a, zKon
-    mov DSPDATA, a
-    ret
-
-; SideVolume: Y the balance nibble, A the main volume nibble, zVolA the volume's attenuation. A the VOL.
-SideVolume:
-    push y
-    mov y, a
-    mov a, ATTNIB+y
-    pop y
-    clrc
-    adc a, ATTNIB+y             ; the side's attenuation (0-62)
-    mov.b zT2, a
-    clrc
-    adc.b a, zVolA
-    cmp a, #31
-    bcc +
-    mov a, #0
-    ret
-+   mov y, zT2
-    mov a, VOLTAB+y
-    ret
-
-assert pc() <= $1E00, "the driver's code overruns the tables at $1E00"
+assert pc() <= SPITCH, "the driver's code overruns its tables"

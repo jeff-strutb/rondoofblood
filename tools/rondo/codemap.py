@@ -1441,6 +1441,12 @@ def progress(disc, mems, maps, cps):
             continue
         for j in range(n):
             canon.setdefault(d + j, t + j)
+    # bytes ruled not code (config/rondo/not_code.csv: a table the map follows into, data that decodes) count nowhere
+    with open(os.path.join(TOP, "config", "rondo", "not_code.csv"), newline="", encoding="utf-8") as f:
+        for row in csv.DictReader(f):
+            sector, off = row["place"].split(":")
+            d = int(sector, 16) * SECTOR + int(off, 16)
+            code.difference_update(range(d, d + int(row["bytes"])))
     srt = sorted(code)
 
     def root(x):
@@ -1464,9 +1470,13 @@ def progress(disc, mems, maps, cps):
             owner[x] = d
     # reached code in no routine body whose bytes are, from where its stretch starts, a filed routine's bytes at the
     # same run address is a copy of that routine, as a body is (the stages' $8018, $8087, BossGaugeFlash ...)
+    # (and so are the bytes of a body past the filed copy it starts with: no filed routine holds them either)
+    filed_byte = set()
+    for p in filed_:
+        filed_byte.update(range(p["disc"], p["disc"] + p["end"]))
     stretch = []
     for x in srt:
-        if x in canon or owner.get(x) is not None:
+        if x in canon or x in filed_byte or x in done1:
             continue
         if stretch and stretch[-1][1] == x:
             stretch[-1][1] = x + 1
@@ -1474,10 +1484,8 @@ def progress(disc, mems, maps, cps):
             stretch.append([x, x + 1])
     # a stretch can copy part of a routine, run across two, or be moved with no JSR and no absolute operand into
     # itself (needs_origin False): match it piece by piece, from each place to as far as the bytes agree
-    filed_byte = set()
     anywhere = {}                           # the next 8 bytes -> a filed byte there, at any run address
     for p in filed_:
-        filed_byte.update(range(p["disc"], p["disc"] + p["end"]))
         for o in range(p["end"]):
             anywhere.setdefault(buf[p["disc"] + o:p["disc"] + o + 8], p["disc"] + o)
     for a, b in stretch:

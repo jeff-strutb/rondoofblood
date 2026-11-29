@@ -2348,7 +2348,6 @@ StageFallLeftDone026D:
 ; WAITS: no.
 ; Entry: nothing. Exit: counting: N and Z from the new step; else as $A01E.
 ; Nothing the game does loads this program (codemap.unloaded_programs), so nothing is known to reach it.
-StageFallStepNext_026D = $83C1 ; StageFallStepNext's bytes (024D:3E9) in the 026D programs
 StageFallLeftLand026D:
     jsr MapOverlayBanks5And6_026D
     jsr PlayerProgramAnimationTick
@@ -2357,10 +2356,22 @@ StageFallLeftLand026D:
     beq StageFallLeftLand026D_at0
     lda a:OBJ_X_LO
     cmp #$F0
-    bcc StageFallStepNext_026D
+    bcc StageFallStepNext026D
 StageFallLeftLand026D_at0:
     clx
     jmp PlayerProgramApplyVelocity
+
+; @routine 026D:3C1 StageFallStepNext026D
+; @run 6B:83C1
+; WHAT IT DOES: Counts the fall's step on: StageFallStepNext's bytes (024D:3E9) in the 026D programs, where
+; StageFallLeftLand026D branches to it. Programs 031D, 043D, 064D, 10DD, 122D, 1A2D, 1B8D and 1CED hold the same bytes.
+; HOW: StageFallStepNext.
+; WAITS: no.
+; Entry: nothing. Exit: N and Z from the new step. A, X, Y, C and V kept.
+; Nothing the game does loads this program (codemap.unloaded_programs), so nothing is known to reach it.
+StageFallStepNext026D:
+    inc z:zFallStep
+    rts
 
 ; @routine 026D:339 StageFallRight026D
 ; @run 6B:8339
@@ -2401,8 +2412,8 @@ StageFallLeft026D:
     lda a:OBJ_KIND+80
     cmp #$30
     bne StageFallLeft026D_at0
-    bsr StageFallStepNext_026D
-    bra StageFallStepNext_026D
+    bsr StageFallStepNext026D
+    bra StageFallStepNext026D
 StageFallLeft026D_at0:
     lda #$C0
     sta a:OBJ_VX_LO

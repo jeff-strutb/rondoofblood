@@ -841,8 +841,6 @@ void abi_CrushingPlatform161F(void)
  */
 void OpenArena0E0B(uint8_t slot, uint8_t effect, uint8_t y)
 {
-    uint8_t old;
-
     wr8(zRasterEffect, effect);
     wr8(zRasterArg, 0xBF);
     wr8(ScrollXMaxHi, 0x02);

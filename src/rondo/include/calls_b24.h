@@ -13,17 +13,17 @@
 #include "calls_b.h"
 #include "calls_b3.h"
 
-void SwingBack16CB(uint8_t slot);
+void SwingBack16CB(uint8_t slot, uint8_t y);
 void abi_SwingBack16CB(void);
-void SwingForth16CB(uint8_t slot);
+void SwingForth16CB(uint8_t slot, uint8_t y);
 void abi_SwingForth16CB(void);
 void PaceUntilHit161C(uint8_t slot);
 void abi_PaceUntilHit161C(void);
-void FollowHolder0EBD(uint8_t slot);
+void FollowHolder0EBD(uint8_t slot, uint8_t y);
 void abi_FollowHolder0EBD(void);
 void LoadShardByArg0E0C(uint8_t slot);
 void abi_LoadShardByArg0E0C(void);
-void StrikeByFrame117E(uint8_t slot);
+void StrikeByFrame117E(uint8_t slot, uint8_t y);
 void abi_StrikeByFrame117E(void);
 void DecideWhenNearOrHit13FB(uint8_t slot);
 void abi_DecideWhenNearOrHit13FB(void);

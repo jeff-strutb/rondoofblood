@@ -6,7 +6,7 @@
 ; Entry: X the doubled sub-mode and Y kept. Exit: A $FF, X 0, N and Z from the new state; Y and C from the character
 ; where the script is picked by it, else Y $FF and C kept.
 Scene0CTickCopy = $803F ; the engine's routine at this place, whose bytes another overlay's C serves
-Scene0CAdvanceCopy = $8057 ; the engine's routine at this place, whose bytes another overlay's C serves
+Scene0CCommandLengths = $8046 ; the length in bytes of each script command, by its number
 Scene0CCommands = $8081 ; script command handlers
 Scene0CClearCopy = $8162 ; the engine's routine at this place, whose bytes another overlay's C serves
 Scene0CPlaceCopy = $816C ; the engine's routine at this place, whose bytes another overlay's C serves
@@ -48,6 +48,23 @@ Scene0CFrame:
     jsr Scene0CObjectsStep
     rts
 
+; @routine 20BC:057 Scene0CScriptAdvance
+; @run 6B:8057
+; WHAT IT DOES: As Scene5CScriptAdvance (25D3:041), at this overlay's place in the shared engine: steps the script
+; past its command and runs on into Scene0CScriptStep.
+; HOW: The shared body of scene_engine.c with this overlay's shift ($16).
+; WAITS: as Scene5CScriptAdvance.
+; Entry, exit: as Scene5CScriptAdvance.
+Scene0CScriptAdvance:
+    lda (zScriptPtr)
+    tax
+    lda a:Scene0CCommandLengths,x
+    clc
+    adc z:zScriptPtr
+    sta z:zScriptPtr
+    bcc Scene0CScriptStep
+    inc z:zScriptPtrHi
+
 ; @routine 20BC:066 Scene0CScriptStep
 ; @run 6B:8066
 ; WHAT IT DOES: As Scene5CScriptStep (25D3:050), at this overlay's place in the shared engine.
@@ -81,7 +98,7 @@ Scene0CCommandStartListAndClear:
     jsr VecClearScreenState
     jsr Scene0CClearCopy
     tai KernelZeros,ScrollXFrac,$00EE
-    bra Scene0CAdvanceCopy
+    bra Scene0CScriptAdvance
 
 ; @routine 20BC:0D6 Scene0CCommandStartScript1
 ; @run 6B:80D6
@@ -92,7 +109,7 @@ Scene0CCommandStartListAndClear:
 Scene0CCommandStartScript1:
     lda (zScriptPtr),y
     jsr VecStartScriptSlot0Kind1
-    jmp Scene0CAdvanceCopy
+    jmp Scene0CScriptAdvance
 
 ; @routine 20BC:0DE Scene0CCommandStartScript2
 ; @run 6B:80DE
@@ -103,7 +120,7 @@ Scene0CCommandStartScript1:
 Scene0CCommandStartScript2:
     lda (zScriptPtr),y
     jsr VecStartScriptSlot0Kind2
-    jmp Scene0CAdvanceCopy
+    jmp Scene0CScriptAdvance
 
 ; @routine 20BC:0E6 Scene0CCommandStartScript3
 ; @run 6B:80E6
@@ -114,7 +131,7 @@ Scene0CCommandStartScript2:
 Scene0CCommandStartScript3:
     lda (zScriptPtr),y
     jsr VecStartScriptSlot0Kind3
-    jmp Scene0CAdvanceCopy
+    jmp Scene0CScriptAdvance
 
 ; @routine 20BC:0EE Scene0CCommandPlayAdpcm
 ; @run 6B:80EE
@@ -125,7 +142,7 @@ Scene0CCommandStartScript3:
 Scene0CCommandPlayAdpcm:
     lda (zScriptPtr),y
     jsr VecAdpcmPlayFromDisc
-    jmp Scene0CAdvanceCopy
+    jmp Scene0CScriptAdvance
 
 ; @routine 20BC:0F6 Scene0CCommandCdPlay
 ; @run 6B:80F6
@@ -136,7 +153,7 @@ Scene0CCommandPlayAdpcm:
 Scene0CCommandCdPlay:
     lda (zScriptPtr),y
     jsr VecCdPlayOnce
-    jmp Scene0CAdvanceCopy
+    jmp Scene0CScriptAdvance
 
 ; @routine 20BC:0FE Scene0CCommandPlaceKind
 ; @run 6B:80FE
@@ -151,7 +168,7 @@ Scene0CCommandPlaceKind:
     iny
     lda (zScriptPtr),y
     sta a:OBJ_KIND,x
-    jmp Scene0CAdvanceCopy
+    jmp Scene0CScriptAdvance
 
 ; @routine 20BC:10D Scene0CCommandPlaceNext
 ; @run 6B:810D
@@ -171,7 +188,7 @@ Scene0CCommandPlaceNext:
     sta a:OBJ_SPRITE_SET,x
     lda #$02
     sta a:OBJ_KIND,x
-    jmp Scene0CAdvanceCopy
+    jmp Scene0CScriptAdvance
 
 ; @routine 20BC:127 Scene0CCommandPlaceFrame
 ; @run 6B:8127
@@ -189,7 +206,7 @@ Scene0CCommandPlaceFrame:
     iny
     lda (zScriptPtr),y
     sta a:OBJ_SPRITE_SET,x
-    jmp Scene0CAdvanceCopy
+    jmp Scene0CScriptAdvance
 
 ; @routine 20BC:13C Scene0CCommandPlaceTimed
 ; @run 6B:813C
@@ -215,7 +232,7 @@ Scene0CCommandPlaceTimed:
     sta a:OBJ_FLASH_FRAMES,x
     lda #$03
     sta a:OBJ_KIND,x
-    jmp Scene0CAdvanceCopy
+    jmp Scene0CScriptAdvance
 
 ; @routine 20BC:188 Scene0CCommandPlaceTitleObjectA
 ; @run 6B:8188
@@ -240,7 +257,7 @@ Scene0CCommandPlaceTitleObjectA:
     sta a:OBJ_CHILD_ORDER,x
     lda #$C8
     sta a:OBJ_Y_LO,x
-    jmp Scene0CAdvanceCopy
+    jmp Scene0CScriptAdvance
 
 ; @routine 20BC:1AF Scene0CCommandPlaceTitleObjectB
 ; @run 6B:81AF
@@ -265,7 +282,7 @@ Scene0CCommandPlaceTitleObjectB:
     sta a:OBJ_CHILD_ORDER,x
     lda #$D8
     sta a:OBJ_Y_LO,x
-    jmp Scene0CAdvanceCopy
+    jmp Scene0CScriptAdvance
 
 ; @routine 20BC:1D6 Scene0CCommandLoadBanks
 ; @run 6B:81D6
@@ -303,7 +320,7 @@ Scene0CCommandLoadBanks_at0:
     lda z:zTemp00
     cmp #$04
     bne Scene0CCommandLoadBanks_at0
-    jmp Scene0CAdvanceCopy
+    jmp Scene0CScriptAdvance
 
 ; @routine 20BC:20B Scene0CObjectsStep
 ; @run 6B:820B

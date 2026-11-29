@@ -557,6 +557,24 @@ void abi_Scene0EFrame(void)
 }
 
 /*
+ * @routine 1E61:053 Scene0EScriptAdvance
+ * @run 6B:8053
+ * WHAT IT DOES: As Scene5CScriptAdvance (25D3:041), at this overlay's place in the shared engine: steps the script
+ * past its command and runs on into Scene0EScriptStep.
+ * HOW: The shared body of scene_engine.c with this overlay's shift ($12).
+ * WAITS: as Scene5CScriptAdvance.
+ * Entry, exit: as Scene5CScriptAdvance. */
+Exit Scene0EScriptAdvance(void)
+{
+    return SceneScriptAdvance(&SCENE_0E);
+}
+
+void abi_Scene0EScriptAdvance(void)
+{
+    exit_shim(Scene0EScriptAdvance());
+}
+
+/*
  * @routine 1E61:062 Scene0EScriptStep
  * @run 6B:8062
  * WHAT IT DOES: As Scene5CScriptStep (25D3:050), at this overlay's place in the shared engine.

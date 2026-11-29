@@ -7,6 +7,8 @@
 
 Exit Scene02Frame(void);
 void abi_Scene02Frame(void);
+Exit Scene02ScriptAdvance(void);
+void abi_Scene02ScriptAdvance(void);
 Exit Scene02ScriptStep(void);
 void abi_Scene02ScriptStep(void);
 Exit Scene02CommandStartListAndClear(void);

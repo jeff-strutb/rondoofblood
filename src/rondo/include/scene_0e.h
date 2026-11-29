@@ -7,6 +7,8 @@
 
 Exit Scene0EFrame(void);
 void abi_Scene0EFrame(void);
+Exit Scene0EScriptAdvance(void);
+void abi_Scene0EScriptAdvance(void);
 Exit Scene0EScriptStep(void);
 void abi_Scene0EScriptStep(void);
 Exit Scene0ECommandStartListAndClear(void);

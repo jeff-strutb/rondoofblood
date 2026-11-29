@@ -3,7 +3,7 @@
 ; WHAT IT DOES: Loads the record, starts list channel 2 with list $84, a wait of $50, and a kind $39 object below and a kind $41 above.
 ; HOW: ClearObjectInY and StartObjectAtPlace.
 ; WAITS: no.
-; Entry: X object. Exit: as the last instruction, call or jump left them.
+; Entry: X the object. Exit: X kept; no caller reads more (it ends an object's handler).
 SetUpRidersAround093F:
     jsr VecLoadObjectRecord
     phx
@@ -31,7 +31,7 @@ SetUpRidersAround093F:
 ; WHAT IT DOES: Goes on once on the first screen.
 ; HOW: X high.
 ; WAITS: no.
-; Entry: X object. Exit: as the last instruction, call or jump left them.
+; Entry: X the object. Exit: X kept; no caller reads more (it ends an object's handler).
 NextOnFirstScreen093F:
     lda a:OBJ_X_HI,x
     bne NextOnFirstScreen093F_at0
@@ -44,7 +44,7 @@ NextOnFirstScreen093F_at0:
 ; WHAT IT DOES: Walks ($D0DD) leftward; at map X below $0720 goes to state 3. Counts the pause down ($D144).
 ; HOW: The map X from the camera.
 ; WAITS: no.
-; Entry: X object. Exit: as the last instruction, call or jump left them.
+; Entry: X the object. Exit: X kept; no caller reads more (it ends an object's handler).
 WalkLeftUntilMap720_093F:
     jsr StepAndPickSpeed093F
     stz a:OBJ_SWOOP_SPEED_LO,x
@@ -72,7 +72,8 @@ WalkLeftUntilMap720_093F_at1:
 ; WHAT IT DOES: Steps the list at $D137; on a new frame takes the speed for OBJ_SWOOP_SPEED_LO and moves turning at walls ($D0F3).
 ; HOW: StepObjectFrames.
 ; WAITS: no.
-; Entry: X object. Exit: as the last instruction, call or jump left them.
+; Entry: X the object. Exit: X kept; its callers read no register after it. On a new frame it runs on into
+; MoveTurningAtWalls093F with the direction as the probe's column.
 StepAndPickSpeed093FSpeeds = $D135 ; VX high by direction
 StepAndPickSpeed093FList = $D137 ; a frame list
 StepAndPickSpeed093F:
@@ -88,10 +89,10 @@ StepAndPickSpeed093F:
 
 ; @routine 093F:0F3 MoveTurningAtWalls093F
 ; @run 71:D0F3
-; WHAT IT DOES: Moves sideways; when the terrain ahead is solid at probes 9 and 2, turns back and moves.
+; WHAT IT DOES: Moves sideways; with no floor ahead (probe 9) or a wall ahead (probe 2), turns back and moves.
 ; HOW: ApplyVelocityX and two ProbeTerrain with SpriteFlipMask 8.
 ; WAITS: no.
-; Entry: X object. Exit: as the last instruction, call or jump left them.
+; Entry: X the object, Y the first probe's column. Exit: X kept; its callers read no register after it.
 MoveTurningAtWalls093F:
     jsr VecApplyVelocityX
     lda #$08
@@ -133,7 +134,7 @@ MoveTurningAtWalls093F_at1:
 ; WHAT IT DOES: Counts OBJ_PIECE_PLACE out and goes to state 4.
 ; HOW: A countdown.
 ; WAITS: no.
-; Entry: X object. Exit: as the last instruction, call or jump left them.
+; Entry: X the object. Exit: X kept; its callers read no register after it.
 CountPauseThenState4_093F:
     lda a:OBJ_PIECE_PLACE,x
     beq CountPauseThenState4_093F_at0
@@ -150,7 +151,7 @@ CountPauseThenState4_093F_at0:
 ; WHAT IT DOES: Walks rightward; from map X $07A0 goes to state 2. Counts the pause down.
 ; HOW: The map X from the camera.
 ; WAITS: no.
-; Entry: X object. Exit: as the last instruction, call or jump left them.
+; Entry: X the object. Exit: X kept; no caller reads more (it ends an object's handler).
 WalkRightUntilMap8A0_093F:
     jsr StepAndPickSpeed093F
     lda #$01
@@ -180,7 +181,7 @@ WalkRightUntilMap8A0_093F_at1:
 ; WHAT IT DOES: Goes to the substate's handler.
 ; HOW: A table of handlers at $D196.
 ; WAITS: no.
-; Entry: X object. Exit: as the last instruction, call or jump left them.
+; Entry: X the object. Exit: as the handler leaves them.
 BySubstate093FD184Handlers = $D196 ; a handler per substate
 BySubstate093FD184:
     lda a:OBJ_SUBSTATE,x
@@ -197,7 +198,7 @@ BySubstate093FD184:
 ; WHAT IT DOES: Restarts the animation, a random repeat count and the next substate from the table by count.
 ; HOW: NextRandom and a table.
 ; WAITS: no.
-; Entry: X object. Exit: as the last instruction, call or jump left them.
+; Entry: X the object. Exit: X kept; no caller reads more (it ends an object's handler).
 PickNextAttack093FOrder = $D1C0 ; substates in turn
 PickNextAttack093F:
     stz a:OBJ_ANIM_STEP,x
@@ -218,7 +219,8 @@ PickNextAttack093F:
 ; WHAT IT DOES: Steps the list at $D200, at step 8 sounding $95 and $1A, moving forward turning at walls; at its end a pause of $40 and the next substate.
 ; HOW: MoveTurningAtWalls093F.
 ; WAITS: no.
-; Entry: X object. Exit: as the last instruction, call or jump left them.
+; Entry: X the object. Exit: X kept; no caller reads more (it ends an object's handler). Y at both SoundCommands is
+; passed as 0: it only pushes and pulls it back, and the LDY that follows sets Y (Jeff, 2026-11-28).
 SlashForward093FList = $D200 ; a frame list
 SlashForward093FSpeeds = $D219 ; VX high by facing
 SlashForward093F:
@@ -255,7 +257,7 @@ SlashForward093F_at3:
 ; WHAT IT DOES: Steps the list at $D23D, backing on new frames; the pause over, ends the attack ($D325).
 ; HOW: MoveTurningAtWalls093F.
 ; WAITS: no.
-; Entry: X object. Exit: as the last instruction, call or jump left them.
+; Entry: X the object. Exit: X kept; no caller reads more (it ends an object's handler).
 BackStepWaiting093FList = $D23D ; a frame list
 BackStepWaiting093FSpeeds = $D24A ; VX high by facing
 BackStepWaiting093F:
@@ -281,7 +283,8 @@ BackStepWaiting093F_at1:
 ; WHAT IT DOES: As SlashForward093F with the list at $D285, sounding $95 and 7 at step 9; at its end substate 2.
 ; HOW: MoveTurningAtWalls093F.
 ; WAITS: no.
-; Entry: X object. Exit: as the last instruction, call or jump left them.
+; Entry: X the object. Exit: X kept; no caller reads more (it ends an object's handler). Y at both SoundCommands is
+; passed as 0: it only pushes and pulls it back, and the LDY that follows sets Y (Jeff, 2026-11-28).
 ThrustForward093FSpeeds = $D283 ; VX high by facing
 ThrustForward093FList = $D285 ; a frame list
 ThrustForward093F:
@@ -317,7 +320,8 @@ ThrustForward093F_at2:
 ; WHAT IT DOES: Steps the list at $D30A, throwing a kind $3B object with sounds $1B and $96 at frame $24; at its end repeats from step 6 while OBJ_WORK_K lasts, then ends the attack.
 ; HOW: FindFreeSlotFrom30.
 ; WAITS: no.
-; Entry: X object. Exit: as the last instruction, call or jump left them.
+; Entry: X the object. Exit: X kept; no caller reads more (it ends an object's handler). Y at both SoundCommands is
+; passed as 0: it only pushes and pulls it back, and the slot search sets Y (Jeff, 2026-11-28).
 ThrowRepeatedly093FList = $D30A ; a frame list
 ThrowRepeatedly093F:
     lda #$0A
@@ -357,7 +361,7 @@ ThrowRepeatedly093F_at2:
 ; WHAT IT DOES: State 3 from its start with the next pause from the table.
 ; HOW: A count of attacks in OBJ_SWOOP_SPEED_HI.
 ; WAITS: no.
-; Entry: X object. Exit: as the last instruction, call or jump left them.
+; Entry: X the object. Exit: X kept; no caller reads more (it ends an object's handler).
 EndAttack093FPauses = $D340 ; four pauses
 EndAttack093F:
     stz a:OBJ_ANIM_STEP,x
@@ -377,7 +381,7 @@ EndAttack093F:
 ; WHAT IT DOES: Goes to the substate's handler.
 ; HOW: A table of handlers at $D356.
 ; WAITS: no.
-; Entry: X object. Exit: as the last instruction, call or jump left them.
+; Entry: X the object. Exit: as the handler leaves them.
 BySubstate093FD344Handlers = $D356 ; a handler per substate
 BySubstate093FD344:
     lda a:OBJ_SUBSTATE,x
@@ -394,7 +398,8 @@ BySubstate093FD344:
 ; WHAT IT DOES: Sound $97, a count of $40 and the next substate.
 ; HOW: SoundCommand.
 ; WAITS: no.
-; Entry: X object. Exit: as the last instruction, call or jump left them.
+; Entry: X the object. Exit: X kept; no caller reads more (it ends an object's handler). Y at SoundCommand is passed
+; as 0: it only pushes and pulls it back, and nothing reads it after (Jeff, 2026-11-28).
 RoarThenWait093F:
     lda #$97
     jsr VecSoundCommand
@@ -408,7 +413,7 @@ RoarThenWait093F:
 ; WHAT IT DOES: Steps the list at $D386, counting and raining ($D391); at its end the next substate with a count of $80.
 ; HOW: StepObjectFrames.
 ; WAITS: no.
-; Entry: X object. Exit: as the last instruction, call or jump left them.
+; Entry: X the object. Exit: X kept; no caller reads more (it ends an object's handler).
 RainDown093FList = $D386 ; a frame list
 RainDown093F:
     lda #$86
@@ -430,7 +435,9 @@ RainDown093F_at0:
 ; WHAT IT DOES: At one of eight counts starts a kind $9E drop with sound $18 and the row's speeds, and moves it.
 ; HOW: X kept in zClimbStepBefore, the row in zBurstCount.
 ; WAITS: no.
-; Entry: X object. Exit: as the last instruction, call or jump left them.
+; Entry: X the object. Exit: X kept (read back from zClimbStepBefore when a drop started); no caller reads more (it
+; ends an object's handler). Y at SoundCommand is passed as 0: it only pushes and pulls it back, and nothing reads
+; it after (Jeff, 2026-11-28).
 RainAtCounts093FTimes = $D3CB ; eight counts
 RainAtCounts093FSpeeds = $D3D3 ; VX high and VY high by row
 RainAtCounts093F:
@@ -471,7 +478,7 @@ RainAtCounts093F_at2:
 ; WHAT IT DOES: Every other count of OBJ_WORK_D dissolves a strip of tiles by OBJ_WORK_L; at the end becomes kind $93 rising.
 ; HOW: DissolveStrips093F.
 ; WAITS: no.
-; Entry: X object. Exit: as the last instruction, call or jump left them.
+; Entry: X the object. Exit: X kept; no caller reads more (it ends an object's handler).
 DissolveThenBurst093F:
     dec a:OBJ_PIECE_NEXT,x
     beq DissolveThenBurst093F_at1
@@ -504,7 +511,8 @@ DissolveThenBurst093F_at1:
 ; WHAT IT DOES: Makes the mask ($D429) and applies it to ten tile strips ($D454).
 ; HOW: X the strip.
 ; WAITS: no.
-; Entry: X object. Exit: as the last instruction, call or jump left them.
+; Entry: A the dissolve step (OBJ_WORK_L), X the object (pushed and pulled back). Exit: X kept;
+; DissolveThenBurst093F reads no register after it.
 DissolveStrips093F:
     phx
     jsr MakeDissolveMask093F
@@ -522,7 +530,7 @@ DissolveStrips093F_at0:
 ; WHAT IT DOES: From A: zTemp00 the line (high nibble), zTemp01-02 all bits but the low nibble's.
 ; HOW: A shift loop and inversion.
 ; WAITS: no.
-; Entry: X object. Exit: as the last instruction, call or jump left them.
+; Entry: A the step. Exit: DissolveStrips093F reads no register after it.
 MakeDissolveMask093F:
     pha
     lsr a
@@ -557,7 +565,7 @@ MakeDissolveMask093F_at1:
 ; WHAT IT DOES: Dissolves the strip at the VRAM address the table gives for X.
 ; HOW: DissolveWords093F.
 ; WAITS: no.
-; Entry: X object. Exit: as the last instruction, call or jump left them.
+; Entry: X the strip. Exit: X kept; DissolveStrips093F reads no other register after it.
 DissolveStripX093FPlaces = $D465 ; VRAM address per strip
 DissolveStripX093F:
     txa
@@ -575,7 +583,8 @@ DissolveStripX093F:
 ; WHAT IT DOES: Over $40 words from the address in zBiosCl-Ch, masks the words whose index low bits are zTemp00.
 ; HOW: Reads and writes each word through the VDC.
 ; WAITS: no.
-; Entry: X object. Exit: as the last instruction, call or jump left them.
+; Entry: zBiosCl-Ch the address, zTemp00-02 the mask. Exit: DissolveStripX093F reads no register after it. The Y it
+; pushes and pulls back is pushed as 0: nothing reads it between (Jeff, 2026-11-28).
 DissolveWords093F:
     phy
     cly
@@ -621,7 +630,7 @@ DissolveWords093F_at1:
 ; WHAT IT DOES: State 0 loads it with the facing's speed and $1B upward, and moves.
 ; HOW: ApplyVelocity; later states at $D4DF.
 ; WAITS: no.
-; Entry: X object. Exit: as the last instruction, call or jump left them.
+; Entry: X the object. Exit: X kept; no caller reads more (it ends an object's handler).
 ThrownDagger093FSpeeds = $D4DD ; VX high by facing
 ThrownDagger093F:
     lda a:OBJ_STATE,x
@@ -640,7 +649,7 @@ ThrownDagger093F:
 ; WHAT IT DOES: Goes to the state's handler.
 ; HOW: A table of handlers at $D538.
 ; WAITS: no.
-; Entry: X object. Exit: as the last instruction, call or jump left them.
+; Entry: X the object. Exit: as the handler leaves them.
 ByState093FD526Handlers = $D538 ; a handler per state
 ByState093FD526:
     lda a:OBJ_STATE,x
@@ -658,7 +667,7 @@ ByState093FD526:
 ; WHAT IT DOES: Substate 0 hops by the facing without loop flag bit 1; substate 1 falls ($D569).
 ; HOW: A speed table.
 ; WAITS: no.
-; Entry: X object. Exit: as the last instruction, call or jump left them.
+; Entry: X the object. Exit: X kept; no caller reads more (it ends an object's handler).
 HopFromFacing093FSpeeds = $D565 ; VX words by facing
 HopFromFacing093F:
     lda a:OBJ_SUBSTATE,x
@@ -683,7 +692,7 @@ HopFromFacing093F:
 ; WHAT IT DOES: Falls without the speed limit and moves.
 ; HOW: ApplyGravityUnlimited and a tail jump.
 ; WAITS: no.
-; Entry: X object. Exit: as the last instruction, call or jump left them.
+; Entry: X the object. Exit: X kept; no caller reads more (it ends an object's handler).
 FallStep093F:
     jsr VecApplyGravityUnlimited
     jmp VecApplyVelocity
@@ -693,7 +702,7 @@ FallStep093F:
 ; WHAT IT DOES: State 0 loads it. Then, while the slot below holds kind $38, takes its place, facing, hit box setting and the frame's hit box; else cleared.
 ; HOW: Reads of slot X-1.
 ; WAITS: no.
-; Entry: X object. Exit: as the last instruction, call or jump left them.
+; Entry: X the object. Exit: X kept; no caller reads more (it ends an object's handler).
 ShieldOnHolder093FBoxes = $D691 ; four bytes by frame from 1
 ShieldOnHolder093F:
     lda a:OBJ_STATE,x
@@ -738,7 +747,7 @@ ShieldOnHolder093F_at2:
 ; WHAT IT DOES: Goes to the state's handler.
 ; HOW: A table of handlers at $D757.
 ; WAITS: no.
-; Entry: X object. Exit: as the last instruction, call or jump left them.
+; Entry: X the object. Exit: as the handler leaves them.
 ByState093FD745Handlers = $D757 ; a handler per state
 ByState093FD745:
     lda a:OBJ_STATE,x
@@ -755,7 +764,7 @@ ByState093FD745:
 ; WHAT IT DOES: Loads the record and sets the wait ($D766).
 ; HOW: The calls in turn.
 ; WAITS: no.
-; Entry: X object. Exit: as the last instruction, call or jump left them.
+; Entry: X the object. Exit: X kept; no caller reads more (it ends an object's handler).
 LoadThenWaitByArgument093F:
     jsr VecLoadObjectRecord
     jsr WaitByArgument093F
@@ -766,7 +775,7 @@ LoadThenWaitByArgument093F:
 ; WHAT IT DOES: The wait OBJ_START_ARG picks.
 ; HOW: A table.
 ; WAITS: no.
-; Entry: X object. Exit: as the last instruction, call or jump left them.
+; Entry: X the object. Exit: X kept; its callers read no register after it.
 WaitByArgument093FWaits = $D770 ; wait by argument
 WaitByArgument093F:
     ldy a:OBJ_START_ARG,x
@@ -779,7 +788,8 @@ WaitByArgument093F:
 ; WHAT IT DOES: On landing (height $0A) goes on walking left at -2.
 ; HOW: StopOnLanding.
 ; WAITS: no.
-; Entry: X object. Exit: as the last instruction, call or jump left them.
+; Entry: X the object. Exit: X kept; no caller reads more (it ends an object's handler). The landing test's Y and C
+; (those the handler was entered with) are passed as 0 and false.
 WalkLeftOnLanding093F:
     lda #$0A
     jsr VecStopOnLanding
@@ -796,7 +806,7 @@ WalkLeftOnLanding093F_at0:
 ; WHAT IT DOES: Steps the list OBJ_START_ARG picks and walks with the ground, turning at walls ($D810), off the ground to state 1; the wait over, state 3.
 ; HOW: Frames $86-$87 do not move.
 ; WAITS: no.
-; Entry: X object. Exit: as the last instruction, call or jump left them.
+; Entry: X the object. Exit: X kept; no caller reads more (it ends an object's handler).
 WalkAndPause093FLists = $D7D3 ; list address by argument
 WalkAndPause093F:
     lda a:OBJ_START_ARG,x
@@ -840,7 +850,7 @@ WalkAndPause093F_at1:
 ; WHAT IT DOES: Turns the speed and facing about.
 ; HOW: NegateVelocityX.
 ; WAITS: no.
-; Entry: X object. Exit: as the last instruction, call or jump left them.
+; Entry: X the object. Exit: X kept; no caller reads more (it ends an object's handler).
 TurnBack093F:
     jsr VecNegateVelocityX
     lda a:OBJ_FACING_LEFT,x
@@ -853,7 +863,7 @@ TurnBack093F:
 ; WHAT IT DOES: Steps the list at $D511 and takes the hit box the frame names; cleared at the list's end.
 ; HOW: A box table by frame from $2B.
 ; WAITS: no.
-; Entry: X object. Exit: as the last instruction, call or jump left them.
+; Entry: X the object. Exit: X kept; no caller reads more (it ends an object's handler).
 FlyDagger093FList = $D511 ; a frame list
 FlyDagger093FBoxes = $D71D ; four bytes by frame
 FlyDagger093F:

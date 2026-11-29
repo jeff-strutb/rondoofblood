@@ -1,19 +1,24 @@
 # Rondo of Blood on the SNES: sound
 
-Status, 2026-11-28. The native SPC700 driver plays the game's sound effects and PSG music on bsnes, and the
-MSU-1 plays the game's CD tracks and its cutscene voice lines. Checked on bsnes (below, "What has been
-shown"): over 1,786 ticks of a test schedule, every voice's parameters are the same as the decompilation's
+Status, 2026-11-28. The native SPC700 driver plays the game's sound effects and PSG music on bsnes, the
+MSU-1 plays the game's CD tracks and its cutscene voice lines, and the in-game ADPCM voices play as BRR
+streamed into the SPC700 over the MSU-1's music (Jeff's ruling). Checked on bsnes (below, "What has been
+shown"): over 2,033 ticks of a test schedule, every voice's parameters are the same as the decompilation's
 own driver gives, tick for tick, and every S-DSP register the output stage writes is what the output law
-says. The in-game ADPCM voices are not done: they need Jeff's ruling ("Rulings needed", 1).
+says; an in-game voice plays its whole clip on voice 6 while the CD track goes on under it at its volume.
 
 The architecture (Jeff's direction): a true native port, nothing imitating the PC Engine. The game's
-sound effects and PSG music on a native SPC700 driver; the Red Book CD audio and the ADPCM voices on the
-MSU-1; game state behaviour-exact to the C; data transformed at build time from the disc's bytes.
+sound effects and PSG music on a native SPC700 driver; the Red Book CD audio and the cutscene voice lines
+on the MSU-1; the in-game ADPCM voices as BRR the S-CPU streams into the SPC700, mixed by the S-DSP over
+the MSU-1's music (ruled 2026-11-28); game state behaviour-exact to the C; data transformed at build time
+from the disc's bytes.
 
 How this meets it: the SPC700 driver is the game's sound driver written routine for routine in SPC700
 code from `src/rondo/audio/sound_driver.c`, and its output is set on the S-DSP's own voices (BRR samples,
 pitch, GAIN, VOL). There is no PSG register file, no PSG write protocol and no CD or ADPCM unit model.
-The CD tracks and voice lines are PCM made at build time from the disc's sectors.
+The CD tracks and voice lines are PCM made at build time from the disc's sectors; the in-game voices are
+BRR made at build time from the disc's ADPCM images, and `SoundStartVoice`'s priorities run on the S-CPU
+against the native voice's own state.
 
 ## 1. What the game's sound does (from the decompilation)
 
@@ -115,13 +120,21 @@ Two kinds:
 
 SPC RAM: $00-$22 direct page, $0200-$05D7 the channels and voices, $0600-$16A0 code (limit $1DFF), $1E00
 the output tables, $2000 the sample directory, $2400-$43FF `PITCHTAB`, $4400 the waveforms (1.5 KB),
-$87AC-$B913 and $BD10 the game's tables and sequences **at the driver block's own addresses**, so every
-address in them (jumps, calls, the music lists, the effect pointers) is used as it stands, and $BD20-$FC1F
-the noise sample. Free: $4A00-$87AB (15.8 KB) and $B914-$BD0F.
+$4A00-$69A3 the voice ring, $87AC-$B913 and $BD10 the game's tables and sequences **at the driver block's
+own addresses**, so every address in them (jumps, calls, the music lists, the effect pointers) is used as
+it stands, and $BD20-$FC1F the noise sample. Free: $69A4-$87AB (7.7 KB) and $B914-$BD0F.
 
-Talking to the S-CPU: port 0 a count, port 1 a command, port 2 flags (bit 7 a tick, bit 0 the pause bit).
-A command runs at once and is answered (port 0 the count, port 1: 0 taken, 1 an ADPCM voice for the voice
-side, 2 held by music $60); a tick is answered at once and then run. Port 3 $A5 once running.
+Talking to the S-CPU: port 0 a count (1-127), port 1 a command, port 2 flags (bit 7 a tick, bit 0 the
+pause bit). A command runs at once and is answered (port 0 the count, port 1: 0 taken, 1 an ADPCM voice
+for the S-CPU's voice side, 2 held by music $60); a tick is answered at once and then run. Port 3 $A5 once
+running. The voice's stream: port 0 with bit 7 set carries three stream bytes in ports 1-3; port 2 $40
+starts a voice (ports 1 and 3 its pitch), $10 keys it on, $08 ends its stream, $04 stops it.
+
+**The in-game voice** plays on S-DSP voice 6 (0-5 are the PSG's) from a ring of 900 BRR blocks at
+$4A00-$69A3 (8,100 bytes; sample $FE starts and loops there). The ring's last block has the loop flag, so
+the voice goes round it; `RingPut` clears the flags of every header the stream brings and sets them on
+that last block; the stream's end sets the end flag, without loop, on its last block, and the voice stops
+there. VOL 127, GAIN 127; the PSG's main volume does not touch it, as it does not touch the ADPCM.
 
 ## 3. The request path: SA-1 to S-CPU to SPC700 and MSU-1
 
@@ -144,30 +157,45 @@ for everything keeps the game's order (a command, a tick, a CD play).
 | $04 `MB_CDSEEK` | `CdSearchTrack` | the game's track |
 | $05 `MB_CDFADE` | `cd_fade` | its argument |
 | $06 `MB_CDSTOP` | `cd_pause` | - |
-| $10 `MB_VOICE` | an in-game voice | reserved: pending the ruling |
+| $10 `MB_VOICE` | `AdpcmLoad` (every call, "already there" too) | the image, + $40 on stages $0C up (zStage & $7F), + $80 for zCharacter bit 0 |
 | $11 `MB_STREAM` | `AdpcmPlayFromDisc` | the record (0-6) |
 | $12 `MB_VOICESTOP` | `ad_stop` | - |
 | $13 `MB_STREAMSEEK` | (none: the scene engine's port, at the scene's load) | the record |
 
+The in-game voices themselves are `MB_SOUND` commands $62 up: the driver applies its own checks (the
+music-$60 hold, `SoundCommandIn`) and passes the command back, and the S-CPU plays it.
+
 Back from the S-CPU: `MbStatus` (+2: MSU-1 there, audio playing, driver running, fading), `MbVoice` (+3:
 the last voice command the driver passed on), `MbDataOwner` (+4), `MbCdTrack` (+5), `MbAudioFrames` (+6,
-16-bit: frames since the MSU-1's track started).
+16-bit: frames since the MSU-1's track started), `MbVoiceMiss` (+8: the last voice command with no clip
+for the image loaded).
 
 For the SA-1 side's hooks: the native `SoundCommand`, `SoundFrameTick` and `SoundStopAll` post an entry
 and return. What they return to the game must be what the C's wrappers return where a caller reads it
 (`sound_command_exit_shim`: A the MPR4 bank restored, X and Y kept, N and Z from A; C and V as the
 driver's path left them). A and X/Y are fixed by the wrapper; C and V come from inside the driver and are
-not known on the SA-1. A static look over the 296 `jsr SoundCommand` sites found branches on C after
-them, but on paths that pass a label or another call first; this is not settled and is the SA-1 side's
-to check site by site. The CD calls' returns are the BIOS's (`play_track_exit_shim` etc.). The voice
-side's state (`SoundVoiceFlags`, `SoundVoicePriority`) is the voice ruling's.
+not known on the SA-1. `tools/snes/sound/flagreaders.py` follows every path on from the
+game's 598 calls (through labels, both ways at branches, into callees and back, and out through returns
+to callers four levels up): C as SoundCommand leaves it reaches 26 reading instructions from 32 call
+sites, and V reaches 5 (all PHP) from 7 ("Rulings", 6). The CD calls' returns are the BIOS's (`play_track_exit_shim` etc.). The voice
+side's state (`SoundVoiceFlags`, `SoundVoicePriority`, `SoundVoiceIndex`) lives on the S-CPU.
 
 ### The S-CPU side (`tools/snes/sound/scpu/sound.s`)
 
-`SpcUpload` (the IPL; the image is 40,834 bytes, about 1.9 s on bsnes), `SoundInit`, and `SoundService`
-once a frame: sound commands and ticks to the driver, CD requests to the MSU-1 (track = game track + 1,
-volume 128, repeat for mode $41; seek opens the track so its play starts at once), the fade stepped each
-frame (linear to 0 over 360 or 150 frames, as the CD unit's fader), voice lines on tracks 100 + record.
+`SpcUpload` (the IPL; the image is 41,077 bytes, about 1.9 s on bsnes), `SoundInit`, `VoiceInit` (the
+voices' file in ROM), and `SoundService` once a frame: sound commands and ticks to the driver, CD requests
+to the MSU-1 (track = game track + 1, volume 128, repeat for mode $41; seek opens the track so its play
+starts at once), the fade stepped each frame (linear to 0 over 360 or 150 frames, as the CD unit's fader),
+voice lines on tracks 100 + record, and the in-game voice:
+- `VoiceStart` is `SoundStartVoice` against the native voice: no priority when nothing plays or waits; the
+  second set from $72 on stages $0C up; a voice of lower priority dropped unless the flags are not 0; the
+  playing one stopped (`ad_stop`) and the new one played. "Playing" (`ad_stat`) is the clip's frames still
+  to play. `VoiceTick` at each tick: while paused, the voice stopped (`SoundCheckPause`, `SoundDriverTick`);
+  a waiting voice played when free (natively a play never fails, so none waits).
+- The clip: a start item with its pitch, a prefill of four frames' worth of BRR, the key-on, then each
+  frame the bytes the S-DSP played that frame (8.8 a frame, from the clip's rate), and the end item when
+  the clip runs out. At 16 kHz that is 150 bytes, 50 handshakes, a frame; the ring holds 0.9 s at 16 kHz
+  against a lead of four frames, so the APU clock's drift (32,040 against 32,000 Hz) does not matter.
 
 ## 4. Build-time conversions (`tools/snes/sound/`)
 
@@ -184,6 +212,20 @@ the audio), all into `build/snes/sound/`; nothing of the game is in the reposito
 - `adpcm.py streams`: the seven voice lines to `rondo-(100+N).pcm`: the MSM5205's decoding (high nibble
   first, 12 bits from $800, the DAC's 10 bits), resampled to 44.1 kHz by a windowed sinc (a 1 kHz test
   tone comes through within 0.05%). `adpcm.py voices` measures the in-game voices.
+- `voices.py` (with `brrenc.c`): the in-game voices as BRR (`voices.bin`). Which voices can play with which
+  image comes from the code: the decomp's code map (`tools/rondo/codemap.py`) follows every memory the
+  game builds and knows A where the code calls `SoundCommand`; where A is not known there (a routine that
+  passes its caller's A on, such as `SoundIfOnFirstScreen`), the A at that routine's own calls, on up. A
+  stage's memory goes with its image (`StageAdpcm`/`StageAdpcmSecret` + character, the second set on
+  stages $0C up), the boss's image ($22 + character, `ModeStage`) with every stage's voices and both sets,
+  the menus' ($24) with theirs. Each (image, set, character, command) gives the span `SoundStartVoice`
+  plays (the second character's +$3FF6), decoded from the MSM5205's start and encoded as BRR at the clip's
+  own rate (no resampling; the S-DSP's pitch gives it), the same clips shared. All of them: 52 contexts,
+  389 clips, 2,346,336 bytes (`voices.json` lists each context's commands). The test cart's (image $0A,
+  Richter, first set): 16 clips, 107,182 bytes.
+  Not found this way: voices whose command the code reads from a table just before the call (A unknown to
+  the code map at the read); for those the S-CPU plays nothing and notes the command in `MbVoiceMiss`.
+- `flagreaders.py`: the C and V readers after `SoundCommand` (section 3).
 - `ref/psgref.c`: the decompilation's own `sound_driver.c` and `sound_calls.c`, linked on the host with a
   memory and a PSG register log, to give the original's voice parameters frame by frame: the check's
   reference, not part of the port.
@@ -196,7 +238,6 @@ Beside the ROM, its name the ROM's: `rondo.msu` (the data file) and `rondo-N.pcm
 |---|---|
 | 1-20 | the game's CD tracks 0-19 (`CdTrackTable`), looping at 0 when played repeating |
 | 100-106 | the cutscene voice lines (`AdpcmStreamRecords` 0-6), played once |
-| (pending) | the in-game voices, if the ruling puts them on the MSU-1 |
 
 `rondo.msu`'s contents are the video side's (the scenes' pictures, streamed through the data port); the
 sound uses none of it. An MSU-1 needs the file to be enabled (bsnes, sd2snes), so the build writes an empty
@@ -228,84 +269,120 @@ streams both from its SD card, and heavy data reads during audio are not measure
 The PC Engine's mix, from Beetle PCE (mednafen, the project's reference emulator): a PSG channel at full
 volume swings +-3,587 (the PSG at 0.678 with CD), CD audio at 0.5 of full scale, ADPCM at 0.42735 x its
 12-bit sample. On the SNES: the MSU-1 at volume 128 (0.502) for CD tracks and voice lines, the voice lines'
-samples scaled to keep the ADPCM's level against the CD's; the waveforms at +-7,168 for the PSG's +-31,
+samples scaled to keep the ADPCM's level against the CD's; the in-game voices' BRR at 9.20 x the 12-bit
+sample on voice 6 (VOL and GAIN 127 under MVOL 97), the same level against the MSU-1's CD; the waveforms at +-7,168 for the PSG's +-31,
 GAIN 127, VOL 85, MVOL 97, which gives a full PSG channel +-3,579 out of the S-DSP, with headroom for six.
 
 ## 7. What has been shown (bsnes, `tools/snes/sound/test/`)
 
-The test cart (`test/main.s`, plain LoROM, no SA-1) uploads the driver, posts a schedule to the mailbox
-as the SA-1 would, and plays: CD track 7 (stage 1's) repeating from frame 10, effects $01 (a tone), $09
-(noise), $1D (notes above 4 kHz), $3D (paired: noise and a tone), $17, music $5D (six channels), the
-music's fade, the CD's 2.5 s fade, then voice line 3 opened ahead and played. `soundbox` runs it on the
-patched bsnes core and records the S-DSP's own output, the core's mix, every S-DSP register write, the
-driver's voices after each tick (on its write of `TickCount`) and the MSU-1's status each frame.
+The test cart (`test/main.s`, plain LoROM, 256 KB, no SA-1) uploads the driver, posts a schedule to the
+mailbox as the SA-1 would, and plays: CD track 7 (stage 1's) repeating from frame 10; stage 1's ADPCM image
+for Richter ($10 entry $0A) at 12; effects $01 (a tone), $09 (noise), $1D (notes above 4 kHz), $3D
+(paired: noise and a tone); the in-game voice $73 at 600 (5.8 s) over the CD track; $17, music $5D (six
+channels), the music's fade, the CD's 2.5 s fade, then voice line 3 opened ahead and played. `soundbox`
+runs it on the patched bsnes core and records the S-DSP's own output, the core's mix, every S-DSP register
+write, the driver's voices after each tick (on its write of `TickCount`), each item the driver answers,
+and the MSU-1's status each frame.
 
 ```
 tools/snes/sound/build.sh
 python3 tools/snes/sound/msu.py --ref <the disc> --base soundtest 7
 python3 tools/snes/sound/adpcm.py streams --base soundtest 3
 cp build/snes/sound/soundtest.sfc build/snes/sound/msu/
-build/snes/sound/soundbox --core <bsnes_libretro.dylib> --rom build/snes/sound/msu/soundtest.sfc --frames 1900 --out DIR
+build/snes/sound/soundbox --core <bsnes_libretro.dylib> --rom build/snes/sound/msu/soundtest.sfc --frames 2150 --out DIR
 python3 tools/snes/sound/check.py DIR
+python3 tools/snes/sound/test/voicecheck.py DIR
 ```
 
 Results:
-- **Voices against the original:** 1,786 ticks, every voice's on/volume, balance, period, noise, waveform
+- **Voices against the original:** 2,033 ticks, every voice's on/volume, balance, period, noise, waveform
   and waveform loads, and the main volume, the same as `psgref` (the decompilation's C) gives for the
   same schedule: 0 differ.
-- **The output law:** 23,616 S-DSP register values (SRCN, pitch, GAIN, VOL) checked: 0 differ.
+- **The output law:** 25,098 S-DSP register values (SRCN, pitch, GAIN, VOL) checked: 0 differ.
 - **The sound:** effect $01's tone measured at 698.95 Hz in the S-DSP's output, against the PSG's 699.13
   Hz for its period $0A0.
 - **MSU-1:** status $32 (playing, repeating) from the CD request; the mix carries track 7 (correlation
-  0.94 with the .pcm, through the core's resampler and the S-DSP's sound on top; gain 0.5008 for volume
-  128/255 = 0.5020); the 2.5 s fade falls linearly (0.50, 0.43, 0.38, 0.33, 0.28 of the track at 0.25 s
-  steps). The voice line: status $02 on the seek, $12 (playing once) on the play, correlation 0.9998 with
-  its .pcm, gain 0.5022.
-- Not shown yet: the pause, `SoundStopAll`, every effect and piece of music (the schedule has seven),
-  the SPC700's time per tick, and anything on hardware.
+  0.998 with the .pcm in a stretch with no S-DSP sound); the 2.5 s fade falls linearly. The voice line:
+  status $02 on the seek, $12 (playing once) on the play, correlation 0.9998 with its .pcm, gain 0.5022.
+- **The in-game voice:** $73's BRR is 28.2 dB above its error against the ADPCM it came from (the BRR's
+  4 bits); on voice 6, keyed on at 11.948 s, the S-DSP's output against that BRR at its pitch correlates
+  0.992-1.000 in every half second to the clip's end (gain 0.955-0.997: the interpolation's treble loss),
+  so the stream never ran dry; after its end the S-DSP is silent until the next effect.
+- **The CD under it:** the MSU-1's status stays $32 throughout; the mix, fitted as a x the CD track + b x
+  the S-DSP's output over four one-second stretches of the voice, gives a = 0.5035-0.5072 (the CD at its
+  volume, 0.502) and b = 0.989-0.999, with 6.5-15.8% of the mix left over (the core's resampler): the
+  music goes on under the voice.
+- A bug the first voice run showed, and its cause: the driver read the count's wrap from 127 to 1 as
+  stream data (`MOV dp,A` sets no flags on the SPC700, so `BMI` saw the compare's N); it now tests the
+  count itself.
+- Not shown yet: the pause, `SoundStopAll`, every effect and piece of music (the schedule has eight), a
+  voice cut off by a higher one, the SPC700's time per tick, and anything on hardware.
 
-## 8. Rulings needed
+## 8. Rulings
 
-1. **In-game ADPCM voices with the CD track.** Jeff's direction puts the ADPCM voices on the MSU-1, but
-   the MSU-1 has one audio stream, and the in-game voices play while the stage's CD track plays (evidence:
-   `StageLoad` loads the stage's ADPCM image and seeks its track; the stages' objects send voice commands
-   $62 up during play). Putting a voice on the MSU-1 would stop the music. Measured: 170 voice entries,
-   807,210 ADPCM bytes in all (1.6 M samples; 908 KB as BRR); a stage's image is 64 KB of ADPCM (73,728
-   bytes as BRR, more than the 15.8 KB of SPC RAM free). Ways that keep both, for the ruling, none built:
-   (a) the voices as BRR streamed into the SPC700 by the S-CPU while they play (about 9 KB/s at 16 kHz),
-   mixed by the S-DSP with the PSG voices on voices 6-7; (b) the same with the BRR read from the MSU-1's
-   data port, which the video side also uses; (c) MSU-1 voices that interrupt the stage music (not the
-   same sound). The cutscene voice lines are not affected (the drive never plays CD audio with them) and
-   are done on the MSU-1.
-2. **Noise as a BRR sample, not the S-DSP's noise.** PLAN.md section 3 planned the PSG's noise "by the
-   DSP's noise". The S-DSP has one noise clock for all voices; the game plays two noise channels at two
-   rates at once in 3,483 frames. The driver plays the PSG's own LFSR as a BRR sample on each voice
-   instead, at each channel's rate. The loop is 28,672 shifts (the PSG's repeats after 262,143), so at the
-   fastest rates it repeats every 0.26-0.51 s. Please confirm.
+Ruled (2026-11-28): the in-game voices as BRR streamed into the SPC700 by the S-CPU, over the MSU-1's
+music; the noise as a BRR sample of the PSG's own generator; no dropped commands or skipped ticks
+natively; the driver's memory in SPC RAM; the levels, the silent tones above 16 kHz and no pre-emphasis.
+The record of each:
+
+1. **In-game voices.** The MSU-1 has one audio stream and the in-game voices play while the stage's CD
+   track plays (`StageLoad` loads the stage's ADPCM image and seeks its track; the stages' objects send
+   voice commands $62 up during play), so they are BRR on S-DSP voice 6 (sections 2-4). The cutscene
+   voice lines stay on the MSU-1 (the drive never plays CD audio with them).
+2. **Noise as a BRR sample.** PLAN.md section 3 planned the PSG's noise by the DSP's noise; the S-DSP has
+   one noise clock and the game plays two noise channels at two rates at once in 3,483 frames. The loop
+   is 28,672 shifts (the PSG's repeats after 262,143): at the fastest rates it repeats every 0.26-0.51 s.
 3. **The original's timing artifacts.** On the PC Engine a `SoundCommand` is dropped when the frame
    interrupt's own sound call is going in, and a frame's tick is skipped while a command is going in
    (`zSoundBusy`). Natively commands and ticks are queued in order and none is dropped or skipped.
-4. **The driver's RAM.** Its work RAM leaves the game's RAM ($2050-$205D, $22D0-$25FF) for SPC RAM.
-   Nothing outside the driver reads it (section 1); if game RAM must still hold it byte for byte, the
-   SA-1 side would have to keep a copy the sound never uses.
-5. **Choices made on evidence, to confirm.** Levels from mednafen's mix (section 6). Tones the S-DSP's
-   32 kHz output cannot carry (16 kHz and up, 11 of 42,804 tone frames) are silent, and the band-limited
-   forms drop harmonics above 16 kHz. No pre-emphasis against the S-DSP's interpolation: tried in the
-   converter, it doubled the BRR error of the full forms (worst 8.5 steps against 1.1), so it is off.
+4. **The driver's RAM** leaves the game's RAM ($2050-$205D, $22D0-$25FF) for SPC RAM; nothing outside
+   the driver reads it.
+5. Levels from mednafen's mix (section 6); tones of 16 kHz and up silent (11 of 42,804 tone frames); no
+   pre-emphasis (it doubled the BRR error of the full forms: worst 8.5 steps against 1.1).
+
+Needing a ruling:
+
+6. **C and V after `SoundCommand`.** The original returns C and V from inside its driver (the path the
+   command took), and some of the game's code reads them. `flagreaders.py` (its output in
+   build/snes/sound/flagreaders.txt) finds, from the assembly, C read by 26 instructions on paths from 32
+   call sites, and V by 5 PHPs from 7. The readers of C (asm/rondo/, file:line, BCC unless marked):
+   object/calls_b10.s:103, calls_b15.s:501, calls_b16.s:601 (ROL), calls_b19.s:639, calls_b29.s:138,
+   calls_b3.s:11, calls_b33.s:76 (BCS), calls_b47.s:198, 223, 286, 362, 386, calls_b48.s:45, 70, 118,
+   calls_b8.s:509, camera.s:9 (ADC), enemies_l6_stage08.s:416, enemies_l8_st22.s:43,
+   enemies_l8_st25_more.s:133, enemies_stage0c_temp.s:354, stage02_objects_c.s:394, 417,
+   stage04_objects_d.s:267, stage04_objects_h.s:212, stage06_more_c.s:400. The PHPs reading V:
+   object/maria_item4.s:194, 205, stage02_objects_c.s:692, system/stage_b_census.s:2608,
+   stage_c_census.s:3153. Most are a routine that ends by calling SoundCommand and whose caller tests C as
+   that routine's answer (for example `PushByAnswer088A` after `StepListByIndex088A`). The native
+   SoundCommand returns at once, and its C and V are not the driver's. Making them the original's needs
+   the driver's command result back on the SA-1 (the SPC700 driver working out the original's exit flags,
+   the SA-1 waiting on the S-CPU and the SPC700), or each reader's path shown not to matter. Paths the tool
+   could not follow to the end (indirect jumps, data, returns more than four levels up): 129 for C, 576
+   for V.
+7. **Voices found only from the code map.** A voice whose command the code takes from a table just before
+   `SoundCommand` (A unknown to the code map there) has no clip and plays nothing (`MbVoiceMiss`). The
+   table-fed calls met on the way include the hit-sound and crash-sound tables, `RichterKind18Sounds`,
+   `MariaCrashSounds`, `MariaCrash1Sounds`, `StrikeSoundsByStep13FB`, `SegmentDies051BSounds`,
+   `StartAtCountWithSound0CAC`, `CollectHeartsField94s`, `zFadeSound`, and the menus' `StageSelectVoices`
+   and `ContinueVoices`. Reading those tables in each memory would complete the list; it is not done.
+8. **ROM for the voices:** 2.35 MB for every context. The boss image's context takes every stage's
+   voices, both sets, which is most of it; the boss scene's own voices alone would be smaller.
 
 ## Handover
 
-Done: the SPC700 driver (all the original's commands, the pause and fade), its RAM image, the S-CPU's
-upload, mailbox and MSU-1 service, the CD track and voice line converters, the test cart, `soundbox` and
-`check.py`. Commits on `snes-port`: the driver and test cart, then the voice lines.
+Done: the SPC700 driver (all the original's commands, the pause and fade, and the in-game voice's stream
+on voice 6), its RAM image, the S-CPU's upload, mailbox, MSU-1 service and voice side (`SoundStartVoice`,
+the feeder), the converters for the CD tracks, voice lines and in-game voices, the test cart, `soundbox`,
+`check.py`, `voicecheck.py` and `flagreaders.py`. Commits on `snes-port`: the driver and test cart, the
+voice lines, this design, the in-game voices, then this update.
 
 Next:
 - The SA-1 runtime's owner: place `SND_MBOX`; hook `SoundCommand`, `SoundFrameTick`, `SoundStopAll`,
-  `CdPlayOnce`/`Repeat`/`Again`, `CdSearchTrack`, `cd_fade`, `cd_pause`, `AdpcmPlayFromDisc`, `ad_stop`
-  to post entries; call `SpcUpload` at boot and `SoundService` once a frame on the S-CPU; check the
-  callers that read C or V after `SoundCommand` (section 3).
+  `AdpcmLoad` ($10, every call), `CdPlayOnce`/`Repeat`/`Again`, `CdSearchTrack`, `cd_fade`, `cd_pause`,
+  `AdpcmPlayFromDisc`, `ad_stop` to post entries; on the S-CPU call `SpcUpload`, `SoundInit`, `VoiceInit`
+  (the voices' file at a bank's start) at boot and `SoundService` once a frame, outside vertical blank (a
+  voice's stream takes about 2 ms of it a frame at 16 kHz); the C and V readers (section 8, 6).
 - The video side: post `MB_STREAMSEEK` at a scene's load; keep to the data port's half of the MSU-1.
-- After the ruling on in-game voices: the voice side (`SoundStartVoice`'s priority and waiting, on the
-  S-CPU), and its converter.
-- More checks: every effect and piece of music through `check.py` (extend the schedule), the pause,
-  `SoundStopAll`, the SPC700's time per tick; a faster upload than the IPL (1.9 s).
+- The table-fed voices (section 8, 7); the boss context's size (8).
+- More checks: every effect and piece of music through `check.py`, the pause, `SoundStopAll`, a voice cut
+  off by a higher one, the SPC700's time per tick with a voice streaming; a faster upload than the IPL.

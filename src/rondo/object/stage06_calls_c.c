@@ -967,7 +967,7 @@ void abi_FreeSlotFrom38_0A9B(void)
  * (Stage 06's overlay).
  * HOW: Table reads by OBJ_WORK_D and twice it; the moves; a test of zWaveCounter; FindFreeSlotFrom20.
  * WAITS: no.
- * Entry: X the object; Y as the caller set it. Exit: X kept; no caller reads more.
+ * Entry: X the object. Exit: X kept; no caller reads more.
  */
 enum {
     ArcAndShedKind9B0A9BFrames = 0xB80F,   /* the frame per OBJ_WORK_D */

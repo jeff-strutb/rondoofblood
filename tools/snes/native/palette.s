@@ -131,20 +131,11 @@ NativeColourRead:
     lda f:SprPalShadow,x
     bra @have
 @bg:
-    txa
-    and #$000F
-    sta f:NativeScratch+44
-    txa
-    and #$0070
-    ora f:NativeScratch+44
-    sta f:NativeScratch+44
-    txa
-    and #$0100
-    lsr a
-    ora f:NativeScratch+44
+    txa                         ; a background colour: from the shadow of all sixteen palettes (video.s NativeColour)
+    and #$00FF
     asl a
     tax
-    lda f:CgBuf,x               ; BGR555
+    lda f:$429000,x             ; BGR555 (video.s BgPalShadow)
 @have:
     sta f:NativeScratch+46
     and #$001C                  ; red's top three bits -> GRB bits 3-5

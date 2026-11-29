@@ -21,6 +21,10 @@
 .import Native_WaitVblankDisplayOff, Native_ClearVdcControlHigh
 .import R_SelectVramWriteAddress__6Axxxxxx, R_SelectVramData__6Axxxxxx
 
+.ifdef DIAG
+ColourLog = $428000
+.endif
+BgPalShadow = $429000           ; 16 x 32: the PC Engine's background palettes as SNES colours (NativeColour)
 .segment "GAME"
 .a8
 .i8
@@ -154,6 +158,24 @@ NativeColour:
     .i16
     pha
     phx
+.ifdef DIAG
+    pha                         ; diagnosis: each PC Engine colour's writes counted, its last value and the frame
+    txa                         ; (ColourLog: 512 x 8 at $42:8000; nlook-style dumps read it)
+    asl a
+    asl a
+    asl a
+    tax
+    lda f:ColourLog,x
+    inc a
+    sta f:ColourLog,x
+    lda 1,s
+    sta f:ColourLog+2,x
+    lda f:SaFrames
+    sta f:ColourLog+4,x
+    lda 3,s
+    tax
+    pla
+.endif
     sta f:NativeScratch+4       ; GRB
     ; the CGRAM byte offset: 2 x (palette AND 7) x 16 + colour, + $100 for sprites
     txa
@@ -206,8 +228,21 @@ NativeColour:
     txa
     cmp #$0100                  ; CgBuf's byte offset: sprites from $100
     bcs @spr
-    pla
-    sta f:CgBuf,x               ; a background colour: palette p AND 7 (stage 0 uses 0-4 and 6: CENSUS.md)
+    lda 3,s                     ; a background colour: into the shadow of all sixteen PC Engine palettes (as the
+    asl a                       ; SNES's colours; NativeColourRead reads them back), and palettes 0-7 into the SNES's
+    tax                         ; 0-7. The palette plan for stage 0: its BAT uses palettes 0-2 only (the census, every
+    lda 1,s                     ; frame of the prologue), and the stage loads all sixteen (8-10 as zeros), so 8-15
+    sta f:BgPalShadow,x         ; are not shown (with "AND 7" they wrote over 0-7: the ground band went black)
+    lda 3,s
+    and #$0080
+    bne :+
+    lda 3,s
+    and #$007F
+    asl a
+    tax
+    lda 1,s
+    sta f:CgBuf,x
+:   pla
     bra @dirty
 @spr:
     ; a sprite colour: into the PC Engine palette's shadow, and into the SNES palette it has this frame if any

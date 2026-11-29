@@ -433,6 +433,16 @@ Ruled since (2026-11-29), and done:
 8. **ROM for the voices** (ruled: restrict the boss context). Done: 1,602,391 bytes for every context,
    against 2,346,336; the boss context is the boss scene's own.
 
+Ruled 2026-11-29 under the native rule (CLAUDE.md), replacing the PSG layer of section 2 and ruling 2:
+
+9. **The driver: hand-port the game's driver.** The game's own sound driver (`src/rondo/audio/sound_driver.c`,
+   `asm/rondo/audio/sound_driver.s`) is hand-ported to the SPC700, its sequence and envelope behaviour exact,
+   writing the S-DSP directly: no PSG channel parameters (period, control, balance, 5-bit wave) kept and mapped each
+   tick, no PSG layer. The music data, the pitch tables and the waveform instruments are converted at build time
+   into the driver's SNES form (S-DSP pitches, BRR instruments).
+10. **Noise: a recorded sample.** The original's noise as a build-time looping BRR sample (as built: the PSG
+    generator's output recorded, 16,128 bytes), played as an instrument, not a generator run at run time.
+
 ## Handover
 
 Done: the SPC700 driver (all the original's commands, the pause and fade, the in-game voice's stream on

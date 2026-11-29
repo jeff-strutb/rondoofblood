@@ -138,6 +138,11 @@ of the SA-1's profile samples (`ncart.py --prof`, nprof.py, 55 frames a dump, th
 | The frame | frame.s FrameInterrupt/LateFrame: the VDC's vertical blank interrupt and the frame overlay's entries; sa1.s takes an S-CPU IRQ as the VDC's | Imitation: the PCE frame and vsync model | ~1% | An SNES frame: the S-CPU's NMI starts the SA-1's game frame; double-buffered OAM, CGRAM, tilemap and HDMA handed to the vertical blank |
 | VRAM lists, scenes | vlist.s RunListChannel0251 and NativeVlScene run the game's list kinds; vlists.py converts the lists' graphics at build time | Mixed: the graphics are converted at build time (allowed), the list machinery keeps PCE VRAM addresses | small | The lists become build-time load records (SNES VRAM address, ROM source, length) the hand-ported loader DMAs |
 
+**Jeff's answers (2026-11-29, typed):** the native design approved, except the run-time tile cache for interactive
+stages (left out; stage 0 does not need it; fixed per-object dynamic VRAM slots planned at build time are the
+recommendation, his answer to come). The sound driver: "Hand-port the game's driver" (SOUND.md, ruling 9). Noise:
+"Recorded sample" (SOUND.md, ruling 10).
+
 **The sprite design (native).**
 - *Build time:* every stage's sprite sets (SpriteSetTable at $81A3 in the frame overlay, a word a set: the set's frame
   table; a frame: a count, then 5 bytes a part: SAT word 3's high byte (width, height, flips), Y and X offsets, the
@@ -152,9 +157,9 @@ of the SA-1's profile samples (`ncart.py --prof`, nprof.py, 55 frames a dump, th
   palette (the object's palette byte replaces or adds, as EmitObjectSprites does) as the SNES palette the stage
   part's palette plan gives it. No SAT, no cell lookups, no slot cache.
 - *What cannot be fixed at build time (evidence):* (1) the graphics a stage part needs in interactive play depend on
-  the player (the prologue's run is input-free, later stages are not): the part plan covers the measured runs, and a
-  frame not in them needs its tiles streamed: an SNES-native VRAM tile cache keyed by the build-time tile numbers,
-  filled by DMA from ROM (SNES-format tiles), not by PCE cells; (2) Richter's streamed patterns (cells $182-$187,
+  the player (the prologue's run is input-free, later stages are not): the part plan covers the measured runs; for
+  the rest, not a run-time tile cache (Jeff: left out) but VRAM placed at build time (per-object slots: the ruling to
+  come); (2) Richter's streamed patterns (cells $182-$187,
   reloaded every few frames by the list channel: cellog 256-484 frames each in the prologue) are animation frames
   DMA'd into fixed SNES tiles, the source chosen by the hand-ported routine from build-time SNES-format graphics;
   (3) the masks and blends (MaskVramRowsRandom with zRandom, BlendStageTileRows by StageBlendStep) are computed at

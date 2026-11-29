@@ -3,7 +3,8 @@
 ; WHAT IT DOES: Checks the head for a hit ($D734) and goes to the state's handler.
 ; HOW: A table of handlers at $D4FF.
 ; WAITS: no.
-; Entry: X object. Exit: as the last instruction, call or jump left them.
+; Entry: X the object, Y as the dispatch left it (the sound's Y when the body is hit). Exit: as the handler leaves
+; them.
 ChainHeadByState051BStates = $D4FF ; a handler per state
 ChainHeadByState051B:
     jsr KillHeadWhenBodyHit051B
@@ -22,7 +23,7 @@ ChainHeadByState051B:
 ; speed and counts, and makes the next slot kind $4A.
 ; HOW: LoadObjectRecord, StepObjectFrames and ClearObject on slot X+1.
 ; WAITS: no.
-; Entry: X object. Exit: as the last instruction, call or jump left them.
+; Entry: X the object. Exit: X kept; no caller reads more (it ends an object's handler).
 SetUpFlyingHead051BList = $D4C4 ; a frame list
 SetUpFlyingHead051B:
     jsr VecLoadObjectRecord
@@ -61,7 +62,8 @@ SetUpFlyingHead051B:
 ; starts a count of $30. Then moves as $D59C.
 ; HOW: AngleToPlayer from slot X+1, SetVelocityFromAngle.
 ; WAITS: no.
-; Entry: X object. Exit: as the last instruction, call or jump left them.
+; Entry: X the object. Exit: X kept; no caller reads more (it ends an object's handler). It runs on into
+; PlaceFlyingBody051B.
 AimFlyingHead051B:
     jsr FlyingHeadParts051B
     lda a:OBJ_SUBSTATE,x
@@ -105,7 +107,7 @@ AimFlyingHead051B_at1:
 ; with the camera, and advances the angle unless the head is gone.
 ; HOW: ScaleByCosine and ScaleBySine into X+1.
 ; WAITS: no.
-; Entry: X object. Exit: as the last instruction, call or jump left them.
+; Entry: X the object. Exit: X kept; its callers read no register after it.
 PlaceFlyingBody051B:
     inx
     jsr MoveWithScroll051B
@@ -166,7 +168,7 @@ PlaceFlyingBody051B_at2:
 ; the third list and, at its end, goes back.
 ; HOW: StepObjectFrames on slot X+1; the hit count of X+1.
 ; WAITS: no.
-; Entry: X object. Exit: as the last instruction, call or jump left them.
+; Entry: X the object. Exit: X kept; its callers read no register after it.
 FlyingHeadParts051BList0 = $D4C4 ; a frame list
 FlyingHeadParts051BList1 = $D4C9 ; a frame list
 FlyingHeadParts051BList2 = $D4D0 ; a frame list
@@ -232,7 +234,7 @@ FlyingHeadParts051B_at4:
 ; count over, turns the velocity back and goes on.
 ; HOW: 16-bit adds of VX into the two swing words.
 ; WAITS: no.
-; Entry: X object. Exit: as the last instruction, call or jump left them.
+; Entry: X the object. Exit: X kept; FlyingHeadShrink051B reads no register after it.
 FlyingHeadSwell051B:
     jsr FlyingHeadParts051B
     jsr PlaceFlyingBody051B
@@ -268,7 +270,7 @@ FlyingHeadSwell051B_at0:
 ; WHAT IT DOES: State 3: as state 2 until the next, then back to state 1 with the swing sizes taken from the next slot.
 ; HOW: A call and four copies.
 ; WAITS: no.
-; Entry: X object. Exit: as the last instruction, call or jump left them.
+; Entry: X the object. Exit: X kept; no caller reads more (it ends an object's handler).
 FlyingHeadShrink051B:
     jsr FlyingHeadSwell051B
     lda a:OBJ_STATE,x
@@ -292,7 +294,7 @@ FlyingHeadShrink051B_at0:
 ; WHAT IT DOES: Every fourth frame, a kind $4B drop beside the next slot at one of eight offsets, 12 above.
 ; HOW: FindFreeSlotFrom30 and NextRandom.
 ; WAITS: no.
-; Entry: X object. Exit: as the last instruction, call or jump left them.
+; Entry: X the object. Exit: X kept; its callers read no register after it.
 DripFromBody051BOffsets = $D72C ; X offset words
 DripFromBody051B:
     tst #$03,z:zWaveCounter
@@ -334,7 +336,7 @@ DripFromBody051B_at0:
 ; box off.
 ; HOW: SoundCommand and RecordObjectEvent.
 ; WAITS: no.
-; Entry: X object. Exit: as the last instruction, call or jump left them.
+; Entry: X the object, Y the dispatch's (the sound's Y). Exit: X kept; ChainHeadByState051B reads no register after it.
 KillHeadWhenBodyHit051B:
     lda a:OBJ_STATE,x
     cmp #$04
@@ -357,7 +359,7 @@ KillHeadWhenBodyHit051B_at0:
 ; WHAT IT DOES: Adds the camera's signed X speed to the object's X.
 ; HOW: A signed 8-bit add to the 16-bit X.
 ; WAITS: no.
-; Entry: X object. Exit: A the X high byte.
+; Entry: X the object (the body). Exit: X kept; PlaceFlyingBody051B reads no register after it.
 MoveWithScroll051B:
     stz z:zTemp00
     lda a:ScrollSpeedX
@@ -378,7 +380,7 @@ MoveWithScroll051B_at0:
 ; steps the next slot's list and moves it down, flickering; off the bottom both slots are cleared.
 ; HOW: ApplyVelocityY on slot X+1.
 ; WAITS: no.
-; Entry: X object. Exit: as the last instruction, call or jump left them.
+; Entry: X the object. Exit: X kept; no caller reads more (it ends an object's handler).
 FlyingHeadFall051BList = $D4D0 ; a frame list
 FlyingHeadFall051B:
     lda a:OBJ_SUBSTATE,x
@@ -427,7 +429,7 @@ FlyingHeadFall051B_at1:
 ; WHAT IT DOES: One frame in eight, a kind $9D splash in a free slot within 8 of the next slot each way.
 ; HOW: Two signed random offsets.
 ; WAITS: no.
-; Entry: X object. Exit: as the last instruction, call or jump left them.
+; Entry: X the object. Exit: X kept; FlyingHeadFall051B reads no register after it.
 SplashBesideBody051B:
     lda z:zWaveCounter
     and #$07
@@ -477,7 +479,7 @@ SplashBesideBody051B_at2:
 ; WHAT IT DOES: State 0 loads the record; later clears the object once the slot below holds no object.
 ; HOW: The kind of slot X-1.
 ; WAITS: no.
-; Entry: X object. Exit: as the last instruction, call or jump left them.
+; Entry: X the object. Exit: X kept; no caller reads more (it ends an object's handler).
 ClearWhenSlotBelowGone051B:
     lda a:OBJ_STATE,x
     bne ClearWhenSlotBelowGone051B_at0
@@ -494,7 +496,8 @@ ClearWhenSlotBelowGone051B_at1:
 ; WHAT IT DOES: State 0 loads the record as sprite set 6, then steps ($D839); later rises ($D845).
 ; HOW: A branch by state.
 ; WAITS: no.
-; Entry: X object. Exit: as the last instruction, call or jump left them.
+; Entry: X the object. Exit: X kept; no caller reads more (it ends an object's handler). In state 0 it runs on into
+; StepBubbleList051B.
 RisingBubblePicture051B:
     lda a:OBJ_STATE,x
     bne RiseAndClearAtListEnd051B
@@ -507,7 +510,7 @@ RisingBubblePicture051B:
 ; WHAT IT DOES: Steps the list at $D4DB.
 ; HOW: StepObjectFrames.
 ; WAITS: no.
-; Entry: X object. Exit: as the last instruction, call or jump left them.
+; Entry: X the object. Exit: the step (Z the list ended); RiseAndClearAtListEnd051B tests only Z.
 StepBubbleList051BList = $D4DB ; a frame list
 StepBubbleList051B:
     lda #$DB
@@ -522,7 +525,7 @@ StepBubbleList051B:
 ; WHAT IT DOES: Rises one dot, steps the list and clears the object at its end.
 ; HOW: StepBubbleList051B.
 ; WAITS: no.
-; Entry: X object. Exit: as the last instruction, call or jump left them.
+; Entry: X the object. Exit: X kept; no caller reads more (it ends an object's handler).
 RiseAndClearAtListEnd051B:
     dec a:OBJ_Y_LO,x
     bsr StepBubbleList051B

@@ -3,7 +3,7 @@
 ; WHAT IT DOES: OpenArena0E0B with raster effect $0B in A: the entry two bytes before it.
 ; HOW: The calls in turn.
 ; WAITS: no.
-; Entry: X object. Exit: as the last call, compare or load left them.
+; Entry: X object, Y as the dispatch left it (it reaches the calls below). Exit: no caller reads a register after it.
 OpenArenaWithRaster0E0B:
     lda #$0B
 
@@ -12,7 +12,7 @@ OpenArenaWithRaster0E0B:
 ; WHAT IT DOES: Falls to the line its argument gives; stepped on there, dips.
 ; HOW: The calls in turn.
 ; WAITS: no.
-; Entry: X object. Exit: as the last call, compare or load left them.
+; Entry: X object. Exit: no caller reads a register after it.
 WeightPlatform0EBA:
     lda a:OBJ_STATE,x
     bne WeightPlatform0EBA_at0
@@ -55,7 +55,7 @@ WeightPlatform0EBA_at1:
 ; WHAT IT DOES: A bell: a hard hit rings it (sound $3A) and records it; $C0 counts on, the state counts on.
 ; HOW: The calls in turn.
 ; WAITS: no.
-; Entry: X object. Exit: as the last call, compare or load left them.
+; Entry: X object, Y as the dispatch left it (it reaches the calls below). Exit: no caller reads a register after it.
 BellStruck0EBB:
     lda a:OBJ_STATE,x
     bne BellStruck0EBB_at0
@@ -101,7 +101,7 @@ BellStruck0EBB_at1:
 ; WHAT IT DOES: Holds the player hidden at its place; at step 19 starts nine kind $BE objects and drops the player below.
 ; HOW: The calls in turn.
 ; WAITS: no.
-; Entry: X object. Exit: as the last call, compare or load left them.
+; Entry: X object. Exit: no caller reads a register after it.
 HoldAndSwallow101D:
     lda a:OBJ_SUBSTATE,x
     bne HoldAndSwallow101D_at0
@@ -146,7 +146,7 @@ HoldAndSwallow101D_at0:
 ; WHAT IT DOES: Paces toward the player, readying an attack when it can (sound $46) or every $60 counts.
 ; HOW: The calls in turn.
 ; WAITS: no.
-; Entry: X object. Exit: as the last call, compare or load left them.
+; Entry: X object, Y as the dispatch left it (it reaches the calls below). Exit: no caller reads a register after it.
 ArmedPace10CC:
     lda a:OBJ_WORK_F,x
     bne ArmedPace10CC_at0
@@ -190,7 +190,7 @@ ArmedPace10CC_at2:
 ; WHAT IT DOES: Sinks to Y $78 while its list runs; then allows the player to be, faces the player and goes on.
 ; HOW: The calls in turn.
 ; WAITS: no.
-; Entry: X object. Exit: as the last call, compare or load left them.
+; Entry: X object. Exit: no caller reads a register after it.
 SinkThenTurn18DB:
     lda #$95
     sta z:zTemp10
@@ -233,7 +233,7 @@ SinkThenTurn18DB_at0:
 ; WHAT IT DOES: A bubble at a random spot with one of four lists, gone when it ends.
 ; HOW: The calls in turn.
 ; WAITS: no.
-; Entry: X object. Exit: as the last call, compare or load left them.
+; Entry: X object. Exit: no caller reads a register after it.
 BubbleAtRandom18DDLists = $C11D ; frame lists by argument
 BubbleAtRandom18DD:
     lda a:OBJ_STATE,x

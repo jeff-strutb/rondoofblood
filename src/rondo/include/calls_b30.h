@@ -21,11 +21,11 @@ void SinkThenTurn18DB(uint8_t slot);
 void abi_SinkThenTurn18DB(void);
 void HoldAndSwallow101D(uint8_t slot);
 void abi_HoldAndSwallow101D(void);
-void ArmedPace10CC(uint8_t slot);
+void ArmedPace10CC(uint8_t slot, uint8_t y);
 void abi_ArmedPace10CC(void);
-void BellStruck0EBB(uint8_t slot);
+void BellStruck0EBB(uint8_t slot, uint8_t y);
 void abi_BellStruck0EBB(void);
-void OpenArenaWithRaster0E0B(uint8_t slot);
+void OpenArenaWithRaster0E0B(uint8_t slot, uint8_t y);
 void abi_OpenArenaWithRaster0E0B(void);
 
 #endif

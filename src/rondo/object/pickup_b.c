@@ -14,164 +14,117 @@
 #include "dissolve_b.h"
 #include "pickup_b.h"
 
-/*
- * Written on the register file, as the code keeps its registers across these calls: each load, compare, push and call
- * of the assembly is here in its order, a callee's registers left by its exit shim.
- */
-static void lda(uint8_t value) { cpu.a = value; abi_nz(value); }
-static void ldx(uint8_t value) { cpu.x = value; abi_nz(value); }
-
-static void cmp(uint8_t reg, uint8_t value)
+static void sound(uint8_t command, uint8_t slot, uint8_t kept_y, uint16_t ret)
 {
-    abi_flag(P_C, reg >= value);
-    abi_nz((uint8_t)(reg - value));
-}
-
-/* JSR SoundCommand's vector with A the command. */
-static void sound(uint8_t command, uint16_t ret)
-{
-    CommandCall call;
-
-    lda(command);
     jsr_push(ret);
-    call = SoundCommand(command, cpu.x, cpu.y);
-    sound_command_exit_shim(command, call);
+    sound_command_exit_shim(command, SoundCommand(command, slot, kept_y));
     jsr_pop();
 }
 
 static void script(uint8_t number, uint8_t at_slot, uint16_t ret)
 {
     jsr_push(ret);
-    script_slot_exit_shim(StartScriptSlotKind1(number, at_slot));
+    (void)StartScriptSlotKind1(number, at_slot);
     jsr_pop();
 }
 
-/* LDA of the frame list's two halves into zTemp11 and zTemp10, and one StepObjectFrames. */
-static void step_list(uint8_t slot, uint16_t list, uint16_t ret)
+/* The list at zTemp10-11 stepped; *y is changed only when the frame steps or the list ends. */
+static FrameStep step_list(uint8_t slot, uint16_t list, uint8_t *y, uint16_t ret)
 {
-    uint8_t y = cpu.y;
     FrameStep step;
 
-    lda((uint8_t)(list >> 8));
-    WR8(ZP->temp11, cpu.a);
-    lda((uint8_t)list);
-    WR8(ZP->temp10, cpu.a);
+    WR8(ZP->temp11, (uint8_t)(list >> 8));
+    WR8(ZP->temp10, (uint8_t)list);
     jsr_push(ret);
-    step = StepObjectFrames(slot, &y);
-    step_frames_exit_shim(step, y);
+    step = StepObjectFrames(slot, y);
     jsr_pop();
+    return step;
 }
 
-/* 64 VRAM words from zBiosCl-Ch on: each read, its low byte shifted left and its high byte right, and written back. */
-static void erode_words(uint16_t at)
+/* The 64 VRAM words from zBiosCl on: the low byte shifted left, the high byte right. */
+static void erode_words(uint8_t y, uint16_t at)
 {
-    uint8_t value, old;
+    uint8_t word, value;
 
-    push8(cpu.y);
-    cpu.y = 0;
-    do {
+    push8(y);                                    /* the caller's Y, kept */
+    for (word = 0; word < 0x40; word++) {
         jsr_push((uint16_t)(at + 5));
         SelectVramWriteAddress();
-        cpu.a = 0x00;
         jsr_pop();
-        lda(RD8(ZP->bios_c.lo));
-        WR8(VDC->data_lo, cpu.a);
-        lda(RD8(ZP->bios_c.hi));
-        WR8(VDC->data_hi, cpu.a);
+        value = RD8(ZP->bios_c.lo);
+        WR8(VDC->data_lo, value);
+        value = RD8(ZP->bios_c.hi);
+        WR8(VDC->data_hi, value);
         jsr_push((uint16_t)(at + 0x12));
         SelectVramReadAddress();
-        lda(0x01);
         jsr_pop();
-        lda(RD8(ZP->bios_c.lo));
-        WR8(VDC->data_lo, cpu.a);
-        lda(RD8(ZP->bios_c.hi));
-        WR8(VDC->data_hi, cpu.a);
+        value = RD8(ZP->bios_c.lo);
+        WR8(VDC->data_lo, value);
+        value = RD8(ZP->bios_c.hi);
+        WR8(VDC->data_hi, value);
         jsr_push((uint16_t)(at + 0x1F));
         SelectVramData();
-        lda(0x02);
         jsr_pop();
         value = RD8(VDC->data_lo);
-        abi_flag(P_C, (value & 0x80) != 0);
-        lda((uint8_t)(value << 1));
-        WR8(VDC->data_lo, cpu.a);
-        old = RD8(VDC->data_hi);
-        abi_flag(P_C, (old & 0x01) != 0);
-        lda((uint8_t)(old >> 1));
-        WR8(VDC->data_hi, cpu.a);
-        INC8(ZP->bios_c.lo);
-        cpu.y = (uint8_t)(cpu.y + 1);
-        cmp(cpu.y, 0x40);
-    } while (cpu.y < 0x40);
-    cpu.y = pull8();
-    abi_nz(cpu.y);
+        WR8(VDC->data_lo, (uint8_t)(value << 1));
+        value = RD8(VDC->data_hi);
+        WR8(VDC->data_hi, (uint8_t)(value >> 1));
+        (void)INC8(ZP->bios_c.lo);
+    }
+    (void)pull8();
 }
 
-/* The VRAM address of pattern X from a table of words, into zBiosCl-Ch, and its words eroded. */
-static void erode_pattern(uint16_t table, void (*words)(void), uint16_t ret)
+/* The piece's VRAM address from the table, and the words there; they are given the table offset in Y. */
+static void erode_pattern(uint8_t piece, uint16_t table, void (*words)(uint8_t y), uint16_t ret)
 {
-    cpu.a = cpu.x;
-    abi_flag(P_C, (cpu.a & 0x80) != 0);
-    lda((uint8_t)(cpu.a << 1));
-    cpu.y = cpu.a;
-    lda(rd8((uint16_t)(table + cpu.y)));
-    WR8(ZP->bios_c.lo, cpu.a);
-    lda(rd8((uint16_t)(table + 1 + cpu.y)));
-    WR8(ZP->bios_c.hi, cpu.a);
+    uint8_t offset = (uint8_t)(piece << 1);
+
+    WR8(ZP->bios_c.lo, rd8((uint16_t)(table + offset)));
+    WR8(ZP->bios_c.hi, rd8((uint16_t)(table + 1 + offset)));
     jsr_push(ret);
-    words();
+    words(offset);
     jsr_pop();
 }
 
-/* Patterns 0 to 7, X restored. */
-static void erode_eight(void (*one)(void), uint16_t ret)
+static void erode_eight(uint8_t slot, void (*one)(uint8_t piece), uint16_t ret)
 {
-    push8(cpu.x);
-    cpu.x = 0;
-    do {
+    uint8_t piece;
+
+    push8(slot);
+    for (piece = 0; piece < 8; piece++) {
         jsr_push(ret);
-        one();
+        one(piece);
         jsr_pop();
-        cpu.x = (uint8_t)(cpu.x + 1);
-        cmp(cpu.x, 8);
-    } while (cpu.x < 8);
-    ldx(pull8());
+    }
+    (void)pull8();
 }
 
-/* In states under 6, a pending hit of 1 to 4 plays sound $0B and takes the object to state 6 for 16 frames. */
-static void hit_check(uint8_t slot, uint16_t at)
+static void hit_check(uint8_t slot, uint8_t kept_y, uint16_t at)
 {
-    lda(RD8(OBJ->state[slot]));
-    cmp(cpu.a, 6);
-    if (cpu.a >= 6) {
+    uint8_t taken;
+
+    if (RD8(OBJ->state[slot]) >= 6) {
         return;
     }
-    lda(RD8(OBJ->hit_taken[slot]));
-    if (cpu.a == 0) {
+    taken = RD8(OBJ->hit_taken[slot]);
+    if (taken == 0 || taken >= 5) {
         return;
     }
-    cmp(cpu.a, 5);
-    if (cpu.a >= 5) {
-        return;
-    }
-    sound(0x0B, (uint16_t)(at + 0x15));
-    lda(0x10);
-    WR8(OBJ->pickup_timer[slot], cpu.a);
-    lda(6);
-    WR8(OBJ->state[slot], cpu.a);
+    sound(0x0B, slot, kept_y, (uint16_t)(at + 0x15));
+    WR8(OBJ->pickup_timer[slot], 0x10);
+    WR8(OBJ->state[slot], 6);
 }
 
-/* The dispatcher: the hit check, then the handler of the state, from the table behind it. */
-static Jump pickup_dispatch(uint8_t slot, void (*check)(void), uint16_t at)
+static Jump pickup_dispatch(uint8_t slot, uint8_t kept_y, void (*check)(uint8_t slot, uint8_t kept_y), uint16_t at)
 {
     JumpTableLayout layout = { (uint16_t)(at + 0x15) };
 
     jsr_push((uint16_t)(at + 3));
-    check();
+    check(slot, kept_y);
     jsr_pop();
     return JumpByStateTableBody(slot, &layout);
 }
 
-/* What differs between the stages' starts. */
 typedef struct {
     uint8_t sprite_set;          /* stored first when the start gives one (has_set) */
     bool has_set;
@@ -185,243 +138,179 @@ typedef struct {
 /* The object placed, its list channel and script started, the CD faded and a sound (or all sound) given. */
 static void pickup_start(uint8_t slot, const PickupStart *s, uint16_t at)
 {
-    uint8_t nz, last;
+    uint8_t nz, x;
     bool carry;
     uint16_t pc = (uint16_t)(at + 3);
-    Sum diff;
+    Sum diff = { 0 };
 
     jsr_push(pc);
-    last = LoadObjectRecord(slot, &nz, &carry);
-    load_record_exit_shim(last, nz, carry);
+    (void)LoadObjectRecord(slot, &nz, &carry);
     jsr_pop();
     if (s->has_set) {
-        lda(s->sprite_set);
-        WR8(OBJ->sprite_set[slot], cpu.a);
+        WR8(OBJ->sprite_set[slot], s->sprite_set);
         pc = (uint16_t)(pc + 5);
     }
-    lda(0xC0);
-    WR8(OBJ->pickup_timer[slot], cpu.a);
+    WR8(OBJ->pickup_timer[slot], 0xC0);
     pc = (uint16_t)(pc + 5);
     if (!s->level_x) {
         WR8(OBJ->x_hi[slot], 0);
         WR8(OBJ->y_hi[slot], 0);
         pc = (uint16_t)(pc + 6);
     }
-    lda(s->x);
+    x = s->x;
     pc = (uint16_t)(pc + 2);
     if (s->less_scroll) {
-        diff = sub_bytes(cpu.a, RD8(SCROLL->x_lo[0]), true);
-        lda(diff.value);
-        abi_flag(P_C, diff.carry);
-        abi_flag(P_V, diff.overflow);
+        diff = sub_bytes(x, RD8(SCROLL->x_lo[0]), true);
+        x = diff.value;
         pc = (uint16_t)(pc + 4);
     }
-    WR8(OBJ->x_lo[slot], cpu.a);
+    WR8(OBJ->x_lo[slot], x);
     pc = (uint16_t)(pc + 3);
-    if (s->level_x) {
-        lda(0x04);
-        diff = sub_bytes(cpu.a, rd8(ScrollXHiScreen), (cpu.p & P_C) != 0);
-        lda(diff.value);
-        abi_flag(P_C, diff.carry);
-        abi_flag(P_V, diff.overflow);
-        WR8(OBJ->x_hi[slot], cpu.a);
+    if (s->level_x) {                            /* always with less_scroll, whose borrow it takes */
+        WR8(OBJ->x_hi[slot], sub_bytes(0x04, rd8(ScrollXHiScreen), diff.carry).value);
         WR8(OBJ->y_hi[slot], 0);
         pc = (uint16_t)(pc + 11);
     }
-    lda(s->y);
-    WR8(OBJ->y_lo[slot], cpu.a);
+    WR8(OBJ->y_lo[slot], s->y);
     pc = (uint16_t)(pc + 5);
-    push8(cpu.x);
-    lda(s->list);
-    ldx(s->list_at);
+    push8(slot);
     pc = (uint16_t)(pc + 8);
     jsr_push(pc);
-    list_channel_exit_shim(StartListChannelKind2(s->list, s->list_at));
+    (void)StartListChannelKind2(s->list, s->list_at);
     jsr_pop();
-    lda(s->script);
-    ldx(s->script_at);
     pc = (uint16_t)(pc + 7);
     script(s->script, s->script_at, pc);
-    lda(0x0C);
     pc = (uint16_t)(pc + 5);
     jsr_push(pc);
     (void)vec_cd_fade(0x0C);
-    cd_fade_exit_shim(0x0C);
     jsr_pop();
     RMW8(ZP->field8e, old, old | 0x08);
-    lda(0x5C);
-    WR8(ZP->fade_sound, cpu.a);
-    ldx(rd8(TimeSlowMode));
-    if (cpu.x == 0) {
+    WR8(ZP->fade_sound, 0x5C);
+    if (rd8(TimeSlowMode) == 0) {
+        /* X is TimeSlowMode's 0 and Y the script, as the script's start left it */
         jsr_push((uint16_t)(pc + 14));
-        lda(0xFF);
-        {
-            CommandCall call = SoundCommand(0xFF, cpu.x, cpu.y);
-
-            sound_command_exit_shim(0xFF, call);
-        }
+        sound_command_exit_shim(0xFF, SoundCommand(0xFF, 0, s->script));
         jsr_pop();
-        sound(0x5C, (uint16_t)(pc + 19));
+        sound(0x5C, 0, s->script, (uint16_t)(pc + 19));
     }
-    ldx(pull8());
+    (void)pull8();
 }
 
 /* The frames play while the wait counts down, then the next state. */
 static void pickup_wait(uint8_t slot, uint16_t list, uint16_t at)
 {
-    uint8_t left;
+    uint8_t y = 0;
 
-    step_list(slot, list, (uint16_t)(at + 0x0B));
-    left = DEC8(OBJ->pickup_timer[slot]);
-    abi_nz(left);
-    if (left == 0) {
-        abi_nz(INC8(OBJ->state[slot]));
+    (void)step_list(slot, list, &y, (uint16_t)(at + 0x0B));
+    if (DEC8(OBJ->pickup_timer[slot]) == 0) {
+        (void)INC8(OBJ->state[slot]);
     }
 }
 
 /* Each time the frame list ends, one more script; after the last, a fixed frame and the next state. */
 static void pickup_first_scripts(uint8_t slot, uint16_t list, uint8_t base, uint8_t script_at, uint8_t count, uint8_t frame, uint16_t at)
 {
-    Sum number;
+    uint8_t y = 0;
 
-    step_list(slot, list, (uint16_t)(at + 0x0B));
-    if (cpu.a != 0) {
+    if (step_list(slot, list, &y, (uint16_t)(at + 0x0B)) != FRAME_LIST_ENDED) {
         return;
     }
-    push8(cpu.x);
-    lda(RD8(OBJ->pickup_count[slot]));
-    number = add_bytes(cpu.a, base, false);
-    lda(number.value);
-    abi_flag(P_C, number.carry);
-    abi_flag(P_V, number.overflow);
-    ldx(script_at);
-    script(cpu.a, cpu.x, (uint16_t)(at + 0x19));
-    ldx(pull8());
-    INC8(OBJ->pickup_count[slot]);
-    lda(RD8(OBJ->pickup_count[slot]));
-    cmp(cpu.a, count);
-    if (cpu.a < count) {
+    push8(slot);
+    script((uint8_t)(RD8(OBJ->pickup_count[slot]) + base), script_at, (uint16_t)(at + 0x19));
+    slot = pull8();
+    (void)INC8(OBJ->pickup_count[slot]);
+    if (RD8(OBJ->pickup_count[slot]) < count) {
         return;
     }
     WR8(OBJ->pickup_count[slot], 0);
-    lda(frame);
-    WR8(OBJ->frame[slot], cpu.a);
-    abi_nz(INC8(OBJ->state[slot]));
+    WR8(OBJ->frame[slot], frame);
+    (void)INC8(OBJ->state[slot]);
 }
 
 /* Every fourth frame one more script; after the eighth, the pieces spawned and the object made hittable. */
-static void pickup_second_scripts(uint8_t slot, uint8_t base, uint8_t script_at, uint8_t count, void (*spawn)(void), bool raster_off,
-                                  uint16_t at)
+static void pickup_second_scripts(uint8_t slot, uint8_t base, uint8_t script_at, uint8_t count, void (*spawn)(uint8_t slot),
+                                  bool raster_off, uint16_t at)
 {
-    Sum number;
-
-    lda(RD8(ZP->wave_counter));
-    lda((uint8_t)(cpu.a & 3));
-    if (cpu.a != 0) {
+    if ((RD8(ZP->wave_counter) & 3) != 0) {
         return;
     }
-    push8(cpu.x);
-    lda(RD8(OBJ->pickup_count[slot]));
-    number = add_bytes(cpu.a, base, false);
-    lda(number.value);
-    abi_flag(P_C, number.carry);
-    abi_flag(P_V, number.overflow);
-    ldx(script_at);
-    script(cpu.a, cpu.x, (uint16_t)(at + 0x12));
-    ldx(pull8());
-    INC8(OBJ->pickup_count[slot]);
-    lda(RD8(OBJ->pickup_count[slot]));
-    cmp(cpu.a, count);
-    if (cpu.a < count) {
+    push8(slot);
+    script((uint8_t)(RD8(OBJ->pickup_count[slot]) + base), script_at, (uint16_t)(at + 0x12));
+    slot = pull8();
+    (void)INC8(OBJ->pickup_count[slot]);
+    if (RD8(OBJ->pickup_count[slot]) < count) {
         return;
     }
     jsr_push((uint16_t)(at + 0x20));
-    spawn();
+    spawn(slot);
     jsr_pop();
     if (raster_off) {
         WR8(ZP->raster_effect, 0);
         WR8(ZP->raster_arg, 0);
     }
-    lda(1);
-    WR8(OBJ->hitbox_on[slot], cpu.a);
-    abi_nz(INC8(OBJ->state[slot]));
+    WR8(OBJ->hitbox_on[slot], 1);
+    (void)INC8(OBJ->state[slot]);
 }
 
 /* Eight pieces of one kind in free slots from $20 on, each told this object's slot. */
-static void pickup_spawn(uint8_t kind, uint16_t at)
+static void pickup_spawn(uint8_t slot, uint8_t kind, uint16_t at)
 {
-    uint8_t found_a, to, last;
+    uint8_t found_a, to, piece;
     bool found;
 
-    WR8(ZP->temp00, cpu.x);
-    push8(cpu.x);
-    cpu.x = 0;
-    do {
+    WR8(ZP->temp00, slot);
+    push8(slot);
+    for (piece = 0; piece < 8; piece++) {
         jsr_push((uint16_t)(at + 7));
         to = FindFreeSlotFrom20(&found_a, &found);
-        find_slot_exit_shim(to, found_a, found);
         jsr_pop();
         if (!found) {
             break;
         }
-        lda(kind);
         jsr_push((uint16_t)(at + 0x0E));
-        last = StartObjectAtPlace(cpu.a, cpu.x, cpu.y);
-        copy_place_exit_shim(last);
+        (void)StartObjectAtPlace(kind, piece, to);  /* X is the piece's count here */
         jsr_pop();
-        lda(RD8(ZP->temp00));
-        WR8(OBJ->pickup_timer[cpu.y], cpu.a);
-        cpu.x = (uint8_t)(cpu.x + 1);
-        cmp(cpu.x, 8);
-    } while (cpu.x < 8);
-    ldx(pull8());
+        WR8(OBJ->pickup_timer[to], RD8(ZP->temp00));
+    }
+    (void)pull8();
 }
 
 /* The frames play as it falls; on landing a sound and the next state. */
-static void pickup_fall(uint8_t slot, uint16_t list, uint8_t command, uint16_t at)
+static void pickup_fall(uint8_t slot, uint8_t y, uint16_t list, uint8_t command, uint16_t at)
 {
     Mover mover;
 
-    step_list(slot, list, (uint16_t)(at + 0x0B));
-    lda(0);
+    (void)step_list(slot, list, &y, (uint16_t)(at + 0x0B));
     jsr_push((uint16_t)(at + 0x10));
-    mover = StopOnLanding(cpu.a, slot, cpu.y, (cpu.p & P_C) != 0);
-    mover_exit_shim(mover, 0x01);
+    mover = StopOnLanding(0, slot, y, false);    /* the carry in is not used */
     jsr_pop();
-    if ((cpu.p & P_C) == 0) {
+    if ((mover.hits & 0x01) == 0) {                /* no floor under it */
         return;
     }
-    sound(command, (uint16_t)(at + 0x17));
-    abi_nz(INC8(OBJ->state[slot]));
+    sound(command, slot, mover.wall.column, (uint16_t)(at + 0x17));
+    (void)INC8(OBJ->state[slot]);
 }
 
 /* The frames play; at one of them a sound. */
-static void pickup_rest(uint8_t slot, uint16_t list, uint8_t frame, uint8_t command, uint16_t at)
+static void pickup_rest(uint8_t slot, uint8_t y, uint16_t list, uint8_t frame, uint8_t command, uint16_t at)
 {
-    step_list(slot, list, (uint16_t)(at + 0x0B));
-    lda(RD8(OBJ->frame[slot]));
-    cmp(cpu.a, frame);
-    if (cpu.a != frame) {
+    (void)step_list(slot, list, &y, (uint16_t)(at + 0x0B));
+    if (RD8(OBJ->frame[slot]) != frame) {
         return;
     }
-    sound(command, (uint16_t)(at + 0x17));
+    sound(command, slot, y, (uint16_t)(at + 0x17));
 }
 
 /* The graphics erode while the count runs; then the stage's sub-step 6 and the object cleared. */
-static void pickup_erase(uint8_t slot, void (*erode)(void), uint16_t at)
+static void pickup_erase(uint8_t slot, void (*erode)(uint8_t slot), uint16_t at)
 {
-    uint8_t left;
-
     jsr_push((uint16_t)(at + 3));
-    erode();
+    erode(slot);
     jsr_pop();
-    left = DEC8(OBJ->pickup_timer[slot]);
-    abi_nz(left);
-    if (left != 0) {
+    if (DEC8(OBJ->pickup_timer[slot]) != 0) {
         return;
     }
-    lda(6);
-    WR8(ZP->sub_step, cpu.a);
+    WR8(ZP->sub_step, 6);
     ClearObject(slot);
 }
 
@@ -434,14 +323,14 @@ static void pickup_erase(uint8_t slot, void (*erode)(void), uint16_t at)
  * WAITS: no.
  * Entry: X object. Exit: as the last compare, or A 6 with the flags of its load.
  */
-void SubStepPickupHitCheck05CA6B3(uint8_t slot)
+void SubStepPickupHitCheck05CA6B3(uint8_t slot, uint8_t kept_y)
 {
-    hit_check(slot, 0xAEB3);
+    hit_check(slot, kept_y, 0xAEB3);
 }
 
 void abi_SubStepPickupHitCheck05CA6B3(void)
 {
-    SubStepPickupHitCheck05CA6B3(cpu.x);
+    SubStepPickupHitCheck05CA6B3(cpu.x, cpu.y);
 }
 
 /*
@@ -453,14 +342,14 @@ void abi_SubStepPickupHitCheck05CA6B3(void)
  * WAITS: no.
  * Entry: X object. Exit: as the code jumped to; A the handler's high byte, Y the doubled state, C the state's bit 7.
  */
-Jump SubStepPickup05CA690(uint8_t slot)
+Jump SubStepPickup05CA690(uint8_t slot, uint8_t kept_y)
 {
-    return pickup_dispatch(slot, abi_SubStepPickupHitCheck05CA6B3, 0xAE90);
+    return pickup_dispatch(slot, kept_y, SubStepPickupHitCheck05CA6B3, 0xAE90);
 }
 
 void abi_SubStepPickup05CA690(void)
 {
-    Jump jump = SubStepPickup05CA690(cpu.x);
+    Jump jump = SubStepPickup05CA690(cpu.x, cpu.y);
 
     jump_shim(jump.end, jump.target);
 }
@@ -531,14 +420,14 @@ void abi_SubStepPickupFirstScripts05CA735(void)
  * WAITS: no.
  * Entry: X object. Exit: X restored, N and Z from it; A, Y, C and V as the calls left them.
  */
-void SubStepPickupSpawn05CA78E(void)
+void SubStepPickupSpawn05CA78E(uint8_t slot)
 {
-    pickup_spawn(0x23, 0xAF8E);
+    pickup_spawn(slot, 0x23, 0xAF8E);
 }
 
 void abi_SubStepPickupSpawn05CA78E(void)
 {
-    SubStepPickupSpawn05CA78E();
+    SubStepPickupSpawn05CA78E(cpu.x);
 }
 
 /*
@@ -568,14 +457,14 @@ void abi_SubStepPickupSecondScripts05CA765(void)
  * WAITS: no.
  * Entry: X object. Exit: as StopOnLanding, or as the sound with N and Z from the new state.
  */
-void SubStepPickupFall05CA7A8(uint8_t slot)
+void SubStepPickupFall05CA7A8(uint8_t slot, uint8_t y)
 {
-    pickup_fall(slot, 0xAFDB, 0x2C, 0xAFA8);
+    pickup_fall(slot, y, 0xAFDB, 0x2C, 0xAFA8);
 }
 
 void abi_SubStepPickupFall05CA7A8(void)
 {
-    SubStepPickupFall05CA7A8(cpu.x);
+    SubStepPickupFall05CA7A8(cpu.x, cpu.y);
 }
 
 /*
@@ -586,14 +475,14 @@ void abi_SubStepPickupFall05CA7A8(void)
  * WAITS: no.
  * Entry: X object. Exit: as the compare or the sound.
  */
-void SubStepPickupRest05CA7C3(uint8_t slot)
+void SubStepPickupRest05CA7C3(uint8_t slot, uint8_t y)
 {
-    pickup_rest(slot, 0xAFDB, 0x0D, 0x51, 0xAFC3);
+    pickup_rest(slot, y, 0xAFDB, 0x0D, 0x51, 0xAFC3);
 }
 
 void abi_SubStepPickupRest05CA7C3(void)
 {
-    SubStepPickupRest05CA7C3(cpu.x);
+    SubStepPickupRest05CA7C3(cpu.x, cpu.y);
 }
 
 /*
@@ -606,14 +495,14 @@ void abi_SubStepPickupRest05CA7C3(void)
  * Entry: zBiosCl-Ch the address (zBiosCl steps through the 64 words). Exit: A the last word's new high byte, C 1,
  * N and Z from Y restored; X, Y and V kept.
  */
-void ErodeVramWords05CA43C(void)
+void ErodeVramWords05CA43C(uint8_t y)
 {
-    erode_words(0xAC3C);
+    erode_words(y, 0xAC3C);
 }
 
 void abi_ErodeVramWords05CA43C(void)
 {
-    ErodeVramWords05CA43C();
+    ErodeVramWords05CA43C(cpu.y);
 }
 
 /*
@@ -624,14 +513,14 @@ void abi_ErodeVramWords05CA43C(void)
  * WAITS: no.
  * Entry: X the pattern (0 to 7). Exit: as the erosion; X kept, Y twice X.
  */
-void ErodePattern05CA41B(void)
+void ErodePattern05CA41B(uint8_t piece)
 {
-    erode_pattern(0xAC2C, ErodeVramWords05CA43C, 0xAC2B);
+    erode_pattern(piece, 0xAC2C, ErodeVramWords05CA43C, 0xAC2B);
 }
 
 void abi_ErodePattern05CA41B(void)
 {
-    ErodePattern05CA41B();
+    ErodePattern05CA41B(cpu.x);
 }
 
 /*
@@ -642,14 +531,14 @@ void abi_ErodePattern05CA41B(void)
  * WAITS: no.
  * Entry: nothing. Exit: X restored, N and Z from it; C 1; else as the last pattern.
  */
-void ErodePatterns05CA40F(void)
+void ErodePatterns05CA40F(uint8_t slot)
 {
-    erode_eight(ErodePattern05CA41B, 0xAC14);
+    erode_eight(slot, ErodePattern05CA41B, 0xAC14);
 }
 
 void abi_ErodePatterns05CA40F(void)
 {
-    ErodePatterns05CA40F();
+    ErodePatterns05CA40F(cpu.x);
 }
 
 /*
@@ -680,14 +569,14 @@ void abi_SubStepPickupErase05CB01A(void)
  * WAITS: no.
  * Entry: X object. Exit: as the last compare, or A 6 with the flags of its load.
  */
-void SubStepPickupHitCheck072A6E7(uint8_t slot)
+void SubStepPickupHitCheck072A6E7(uint8_t slot, uint8_t kept_y)
 {
-    hit_check(slot, 0xAEE7);
+    hit_check(slot, kept_y, 0xAEE7);
 }
 
 void abi_SubStepPickupHitCheck072A6E7(void)
 {
-    SubStepPickupHitCheck072A6E7(cpu.x);
+    SubStepPickupHitCheck072A6E7(cpu.x, cpu.y);
 }
 
 /*
@@ -699,14 +588,14 @@ void abi_SubStepPickupHitCheck072A6E7(void)
  * WAITS: no.
  * Entry: X object. Exit: as the code jumped to; A the handler's high byte, Y the doubled state, C the state's bit 7.
  */
-Jump SubStepPickup072A6C4(uint8_t slot)
+Jump SubStepPickup072A6C4(uint8_t slot, uint8_t kept_y)
 {
-    return pickup_dispatch(slot, abi_SubStepPickupHitCheck072A6E7, 0xAEC4);
+    return pickup_dispatch(slot, kept_y, SubStepPickupHitCheck072A6E7, 0xAEC4);
 }
 
 void abi_SubStepPickup072A6C4(void)
 {
-    Jump jump = SubStepPickup072A6C4(cpu.x);
+    Jump jump = SubStepPickup072A6C4(cpu.x, cpu.y);
 
     jump_shim(jump.end, jump.target);
 }
@@ -777,14 +666,14 @@ void abi_SubStepPickupFirstScripts072A765(void)
  * WAITS: no.
  * Entry: X object. Exit: X restored, N and Z from it; A, Y, C and V as the calls left them.
  */
-void SubStepPickupSpawn072A7BE(void)
+void SubStepPickupSpawn072A7BE(uint8_t slot)
 {
-    pickup_spawn(0x23, 0xAFBE);
+    pickup_spawn(slot, 0x23, 0xAFBE);
 }
 
 void abi_SubStepPickupSpawn072A7BE(void)
 {
-    SubStepPickupSpawn072A7BE();
+    SubStepPickupSpawn072A7BE(cpu.x);
 }
 
 /*
@@ -814,14 +703,14 @@ void abi_SubStepPickupSecondScripts072A795(void)
  * WAITS: no.
  * Entry: X object. Exit: as StopOnLanding, or as the sound with N and Z from the new state.
  */
-void SubStepPickupFall072A7D8(uint8_t slot)
+void SubStepPickupFall072A7D8(uint8_t slot, uint8_t y)
 {
-    pickup_fall(slot, 0xB00B, 0x2C, 0xAFD8);
+    pickup_fall(slot, y, 0xB00B, 0x2C, 0xAFD8);
 }
 
 void abi_SubStepPickupFall072A7D8(void)
 {
-    SubStepPickupFall072A7D8(cpu.x);
+    SubStepPickupFall072A7D8(cpu.x, cpu.y);
 }
 
 /*
@@ -832,14 +721,14 @@ void abi_SubStepPickupFall072A7D8(void)
  * WAITS: no.
  * Entry: X object. Exit: as the compare or the sound.
  */
-void SubStepPickupRest072A7F3(uint8_t slot)
+void SubStepPickupRest072A7F3(uint8_t slot, uint8_t y)
 {
-    pickup_rest(slot, 0xB00B, 0x0D, 0x51, 0xAFF3);
+    pickup_rest(slot, y, 0xB00B, 0x0D, 0x51, 0xAFF3);
 }
 
 void abi_SubStepPickupRest072A7F3(void)
 {
-    SubStepPickupRest072A7F3(cpu.x);
+    SubStepPickupRest072A7F3(cpu.x, cpu.y);
 }
 
 /*
@@ -852,14 +741,14 @@ void abi_SubStepPickupRest072A7F3(void)
  * Entry: zBiosCl-Ch the address (zBiosCl steps through the 64 words). Exit: A the last word's new high byte, C 1,
  * N and Z from Y restored; X, Y and V kept.
  */
-void ErodeVramWords072A444(void)
+void ErodeVramWords072A444(uint8_t y)
 {
-    erode_words(0xAC44);
+    erode_words(y, 0xAC44);
 }
 
 void abi_ErodeVramWords072A444(void)
 {
-    ErodeVramWords072A444();
+    ErodeVramWords072A444(cpu.y);
 }
 
 /*
@@ -870,14 +759,14 @@ void abi_ErodeVramWords072A444(void)
  * WAITS: no.
  * Entry: X the pattern (0 to 7). Exit: as the erosion; X kept, Y twice X.
  */
-void ErodePattern072A423(void)
+void ErodePattern072A423(uint8_t piece)
 {
-    erode_pattern(0xAC34, ErodeVramWords072A444, 0xAC33);
+    erode_pattern(piece, 0xAC34, ErodeVramWords072A444, 0xAC33);
 }
 
 void abi_ErodePattern072A423(void)
 {
-    ErodePattern072A423();
+    ErodePattern072A423(cpu.x);
 }
 
 /*
@@ -888,14 +777,14 @@ void abi_ErodePattern072A423(void)
  * WAITS: no.
  * Entry: nothing. Exit: X restored, N and Z from it; C 1; else as the last pattern.
  */
-void ErodePatterns072A417(void)
+void ErodePatterns072A417(uint8_t slot)
 {
-    erode_eight(ErodePattern072A423, 0xAC1C);
+    erode_eight(slot, ErodePattern072A423, 0xAC1C);
 }
 
 void abi_ErodePatterns072A417(void)
 {
-    ErodePatterns072A417();
+    ErodePatterns072A417(cpu.x);
 }
 
 /*
@@ -926,14 +815,14 @@ void abi_SubStepPickupErase072B04A(void)
  * WAITS: no.
  * Entry: X object. Exit: as the last compare, or A 6 with the flags of its load.
  */
-void SubStepPickupHitCheck088C7EE(uint8_t slot)
+void SubStepPickupHitCheck088C7EE(uint8_t slot, uint8_t kept_y)
 {
-    hit_check(slot, 0xBFEE);
+    hit_check(slot, kept_y, 0xBFEE);
 }
 
 void abi_SubStepPickupHitCheck088C7EE(void)
 {
-    SubStepPickupHitCheck088C7EE(cpu.x);
+    SubStepPickupHitCheck088C7EE(cpu.x, cpu.y);
 }
 
 /*
@@ -945,14 +834,14 @@ void abi_SubStepPickupHitCheck088C7EE(void)
  * WAITS: no.
  * Entry: X object. Exit: as the code jumped to; A the handler's high byte, Y the doubled state, C the state's bit 7.
  */
-Jump SubStepPickup088C7CB(uint8_t slot)
+Jump SubStepPickup088C7CB(uint8_t slot, uint8_t kept_y)
 {
-    return pickup_dispatch(slot, abi_SubStepPickupHitCheck088C7EE, 0xBFCB);
+    return pickup_dispatch(slot, kept_y, SubStepPickupHitCheck088C7EE, 0xBFCB);
 }
 
 void abi_SubStepPickup088C7CB(void)
 {
-    Jump jump = SubStepPickup088C7CB(cpu.x);
+    Jump jump = SubStepPickup088C7CB(cpu.x, cpu.y);
 
     jump_shim(jump.end, jump.target);
 }
@@ -1023,14 +912,14 @@ void abi_SubStepPickupFirstScripts088D071(void)
  * WAITS: no.
  * Entry: X object. Exit: X restored, N and Z from it; A, Y, C and V as the calls left them.
  */
-void SubStepPickupSpawn088D0CA(void)
+void SubStepPickupSpawn088D0CA(uint8_t slot)
 {
-    pickup_spawn(0x2E, 0xC0CA);
+    pickup_spawn(slot, 0x2E, 0xC0CA);
 }
 
 void abi_SubStepPickupSpawn088D0CA(void)
 {
-    SubStepPickupSpawn088D0CA();
+    SubStepPickupSpawn088D0CA(cpu.x);
 }
 
 /*
@@ -1060,14 +949,14 @@ void abi_SubStepPickupSecondScripts088D0A1(void)
  * WAITS: no.
  * Entry: X object. Exit: as StopOnLanding, or as the sound with N and Z from the new state.
  */
-void SubStepPickupFall088D0E4(uint8_t slot)
+void SubStepPickupFall088D0E4(uint8_t slot, uint8_t y)
 {
-    pickup_fall(slot, 0xC117, 0x2C, 0xC0E4);
+    pickup_fall(slot, y, 0xC117, 0x2C, 0xC0E4);
 }
 
 void abi_SubStepPickupFall088D0E4(void)
 {
-    SubStepPickupFall088D0E4(cpu.x);
+    SubStepPickupFall088D0E4(cpu.x, cpu.y);
 }
 
 /*
@@ -1078,14 +967,14 @@ void abi_SubStepPickupFall088D0E4(void)
  * WAITS: no.
  * Entry: X object. Exit: as the compare or the sound.
  */
-void SubStepPickupRest088D0FF(uint8_t slot)
+void SubStepPickupRest088D0FF(uint8_t slot, uint8_t y)
 {
-    pickup_rest(slot, 0xC117, 0x58, 0x51, 0xC0FF);
+    pickup_rest(slot, y, 0xC117, 0x58, 0x51, 0xC0FF);
 }
 
 void abi_SubStepPickupRest088D0FF(void)
 {
-    SubStepPickupRest088D0FF(cpu.x);
+    SubStepPickupRest088D0FF(cpu.x, cpu.y);
 }
 
 /*
@@ -1098,14 +987,14 @@ void abi_SubStepPickupRest088D0FF(void)
  * Entry: zBiosCl-Ch the address (zBiosCl steps through the 64 words). Exit: A the last word's new high byte, C 1,
  * N and Z from Y restored; X, Y and V kept.
  */
-void ErodeVramWords088C55C(void)
+void ErodeVramWords088C55C(uint8_t y)
 {
-    erode_words(0xBD5C);
+    erode_words(y, 0xBD5C);
 }
 
 void abi_ErodeVramWords088C55C(void)
 {
-    ErodeVramWords088C55C();
+    ErodeVramWords088C55C(cpu.y);
 }
 
 /*
@@ -1116,14 +1005,14 @@ void abi_ErodeVramWords088C55C(void)
  * WAITS: no.
  * Entry: X the pattern (0 to 7). Exit: as the erosion; X kept, Y twice X.
  */
-void ErodePattern088C53B(void)
+void ErodePattern088C53B(uint8_t piece)
 {
-    erode_pattern(0xBD4C, ErodeVramWords088C55C, 0xBD4B);
+    erode_pattern(piece, 0xBD4C, ErodeVramWords088C55C, 0xBD4B);
 }
 
 void abi_ErodePattern088C53B(void)
 {
-    ErodePattern088C53B();
+    ErodePattern088C53B(cpu.x);
 }
 
 /*
@@ -1134,14 +1023,14 @@ void abi_ErodePattern088C53B(void)
  * WAITS: no.
  * Entry: nothing. Exit: X restored, N and Z from it; C 1; else as the last pattern.
  */
-void ErodePatterns088C52F(void)
+void ErodePatterns088C52F(uint8_t slot)
 {
-    erode_eight(ErodePattern088C53B, 0xBD34);
+    erode_eight(slot, ErodePattern088C53B, 0xBD34);
 }
 
 void abi_ErodePatterns088C52F(void)
 {
-    ErodePatterns088C52F();
+    ErodePatterns088C52F(cpu.x);
 }
 
 /*
@@ -1172,14 +1061,14 @@ void abi_SubStepPickupErase088D156(void)
  * WAITS: no.
  * Entry: X object. Exit: as the last compare, or A 6 with the flags of its load.
  */
-void SubStepPickupHitCheck09EC534(uint8_t slot)
+void SubStepPickupHitCheck09EC534(uint8_t slot, uint8_t kept_y)
 {
-    hit_check(slot, 0xBD34);
+    hit_check(slot, kept_y, 0xBD34);
 }
 
 void abi_SubStepPickupHitCheck09EC534(void)
 {
-    SubStepPickupHitCheck09EC534(cpu.x);
+    SubStepPickupHitCheck09EC534(cpu.x, cpu.y);
 }
 
 /*
@@ -1191,14 +1080,14 @@ void abi_SubStepPickupHitCheck09EC534(void)
  * WAITS: no.
  * Entry: X object. Exit: as the code jumped to; A the handler's high byte, Y the doubled state, C the state's bit 7.
  */
-Jump SubStepPickup09EC511(uint8_t slot)
+Jump SubStepPickup09EC511(uint8_t slot, uint8_t kept_y)
 {
-    return pickup_dispatch(slot, abi_SubStepPickupHitCheck09EC534, 0xBD11);
+    return pickup_dispatch(slot, kept_y, SubStepPickupHitCheck09EC534, 0xBD11);
 }
 
 void abi_SubStepPickup09EC511(void)
 {
-    Jump jump = SubStepPickup09EC511(cpu.x);
+    Jump jump = SubStepPickup09EC511(cpu.x, cpu.y);
 
     jump_shim(jump.end, jump.target);
 }
@@ -1269,14 +1158,14 @@ void abi_SubStepPickupFirstScripts09EC5B6(void)
  * WAITS: no.
  * Entry: X object. Exit: X restored, N and Z from it; A, Y, C and V as the calls left them.
  */
-void SubStepPickupSpawn09EC613(void)
+void SubStepPickupSpawn09EC613(uint8_t slot)
 {
-    pickup_spawn(0x32, 0xBE13);
+    pickup_spawn(slot, 0x32, 0xBE13);
 }
 
 void abi_SubStepPickupSpawn09EC613(void)
 {
-    SubStepPickupSpawn09EC613();
+    SubStepPickupSpawn09EC613(cpu.x);
 }
 
 /*
@@ -1307,14 +1196,14 @@ void abi_SubStepPickupSecondScripts09EC5E6(void)
  * WAITS: no.
  * Entry: X object. Exit: as StopOnLanding, or as the sound with N and Z from the new state.
  */
-void SubStepPickupFall09EC62D(uint8_t slot)
+void SubStepPickupFall09EC62D(uint8_t slot, uint8_t y)
 {
-    pickup_fall(slot, 0xBE60, 0x2C, 0xBE2D);
+    pickup_fall(slot, y, 0xBE60, 0x2C, 0xBE2D);
 }
 
 void abi_SubStepPickupFall09EC62D(void)
 {
-    SubStepPickupFall09EC62D(cpu.x);
+    SubStepPickupFall09EC62D(cpu.x, cpu.y);
 }
 
 /*
@@ -1325,14 +1214,14 @@ void abi_SubStepPickupFall09EC62D(void)
  * WAITS: no.
  * Entry: X object. Exit: as the compare or the sound.
  */
-void SubStepPickupRest09EC648(uint8_t slot)
+void SubStepPickupRest09EC648(uint8_t slot, uint8_t y)
 {
-    pickup_rest(slot, 0xBE60, 0x0D, 0x51, 0xBE48);
+    pickup_rest(slot, y, 0xBE60, 0x0D, 0x51, 0xBE48);
 }
 
 void abi_SubStepPickupRest09EC648(void)
 {
-    SubStepPickupRest09EC648(cpu.x);
+    SubStepPickupRest09EC648(cpu.x, cpu.y);
 }
 
 /*
@@ -1345,14 +1234,14 @@ void abi_SubStepPickupRest09EC648(void)
  * Entry: zBiosCl-Ch the address (zBiosCl steps through the 64 words). Exit: A the last word's new high byte, C 1,
  * N and Z from Y restored; X, Y and V kept.
  */
-void ErodeVramWords09ED150(void)
+void ErodeVramWords09ED150(uint8_t y)
 {
-    erode_words(0xC150);
+    erode_words(y, 0xC150);
 }
 
 void abi_ErodeVramWords09ED150(void)
 {
-    ErodeVramWords09ED150();
+    ErodeVramWords09ED150(cpu.y);
 }
 
 /*
@@ -1363,14 +1252,14 @@ void abi_ErodeVramWords09ED150(void)
  * WAITS: no.
  * Entry: X the pattern (0 to 7). Exit: as the erosion; X kept, Y twice X.
  */
-void ErodePattern09ED12F(void)
+void ErodePattern09ED12F(uint8_t piece)
 {
-    erode_pattern(0xC140, ErodeVramWords09ED150, 0xC13F);
+    erode_pattern(piece, 0xC140, ErodeVramWords09ED150, 0xC13F);
 }
 
 void abi_ErodePattern09ED12F(void)
 {
-    ErodePattern09ED12F();
+    ErodePattern09ED12F(cpu.x);
 }
 
 /*
@@ -1381,14 +1270,14 @@ void abi_ErodePattern09ED12F(void)
  * WAITS: no.
  * Entry: nothing. Exit: X restored, N and Z from it; C 1; else as the last pattern.
  */
-void ErodePatterns09ED123(void)
+void ErodePatterns09ED123(uint8_t slot)
 {
-    erode_eight(ErodePattern09ED12F, 0xC128);
+    erode_eight(slot, ErodePattern09ED12F, 0xC128);
 }
 
 void abi_ErodePatterns09ED123(void)
 {
-    ErodePatterns09ED123();
+    ErodePatterns09ED123(cpu.x);
 }
 
 /*
@@ -1419,14 +1308,14 @@ void abi_SubStepPickupErase09EC69F(void)
  * WAITS: no.
  * Entry: X object. Exit: as the last compare, or A 6 with the flags of its load.
  */
-void SubStepPickupHitCheck0B4B13E(uint8_t slot)
+void SubStepPickupHitCheck0B4B13E(uint8_t slot, uint8_t kept_y)
 {
-    hit_check(slot, 0xB13E);
+    hit_check(slot, kept_y, 0xB13E);
 }
 
 void abi_SubStepPickupHitCheck0B4B13E(void)
 {
-    SubStepPickupHitCheck0B4B13E(cpu.x);
+    SubStepPickupHitCheck0B4B13E(cpu.x, cpu.y);
 }
 
 /*
@@ -1438,14 +1327,14 @@ void abi_SubStepPickupHitCheck0B4B13E(void)
  * WAITS: no.
  * Entry: X object. Exit: as the code jumped to; A the handler's high byte, Y the doubled state, C the state's bit 7.
  */
-Jump SubStepPickup0B4B11B(uint8_t slot)
+Jump SubStepPickup0B4B11B(uint8_t slot, uint8_t kept_y)
 {
-    return pickup_dispatch(slot, abi_SubStepPickupHitCheck0B4B13E, 0xB11B);
+    return pickup_dispatch(slot, kept_y, SubStepPickupHitCheck0B4B13E, 0xB11B);
 }
 
 void abi_SubStepPickup0B4B11B(void)
 {
-    Jump jump = SubStepPickup0B4B11B(cpu.x);
+    Jump jump = SubStepPickup0B4B11B(cpu.x, cpu.y);
 
     jump_shim(jump.end, jump.target);
 }
@@ -1516,14 +1405,14 @@ void abi_SubStepPickupFirstScripts0B4B1C0(void)
  * WAITS: no.
  * Entry: X object. Exit: X restored, N and Z from it; A, Y, C and V as the calls left them.
  */
-void SubStepPickupSpawn0B4B219(void)
+void SubStepPickupSpawn0B4B219(uint8_t slot)
 {
-    pickup_spawn(0x22, 0xB219);
+    pickup_spawn(slot, 0x22, 0xB219);
 }
 
 void abi_SubStepPickupSpawn0B4B219(void)
 {
-    SubStepPickupSpawn0B4B219();
+    SubStepPickupSpawn0B4B219(cpu.x);
 }
 
 /*
@@ -1553,14 +1442,14 @@ void abi_SubStepPickupSecondScripts0B4B1F0(void)
  * WAITS: no.
  * Entry: X object. Exit: as StopOnLanding, or as the sound with N and Z from the new state.
  */
-void SubStepPickupFall0B4B233(uint8_t slot)
+void SubStepPickupFall0B4B233(uint8_t slot, uint8_t y)
 {
-    pickup_fall(slot, 0xB266, 0x2C, 0xB233);
+    pickup_fall(slot, y, 0xB266, 0x2C, 0xB233);
 }
 
 void abi_SubStepPickupFall0B4B233(void)
 {
-    SubStepPickupFall0B4B233(cpu.x);
+    SubStepPickupFall0B4B233(cpu.x, cpu.y);
 }
 
 /*
@@ -1571,14 +1460,14 @@ void abi_SubStepPickupFall0B4B233(void)
  * WAITS: no.
  * Entry: X object. Exit: as the compare or the sound.
  */
-void SubStepPickupRest0B4B24E(uint8_t slot)
+void SubStepPickupRest0B4B24E(uint8_t slot, uint8_t y)
 {
-    pickup_rest(slot, 0xB266, 0x0D, 0x51, 0xB24E);
+    pickup_rest(slot, y, 0xB266, 0x0D, 0x51, 0xB24E);
 }
 
 void abi_SubStepPickupRest0B4B24E(void)
 {
-    SubStepPickupRest0B4B24E(cpu.x);
+    SubStepPickupRest0B4B24E(cpu.x, cpu.y);
 }
 
 /*
@@ -1591,14 +1480,14 @@ void abi_SubStepPickupRest0B4B24E(void)
  * Entry: zBiosCl-Ch the address (zBiosCl steps through the 64 words). Exit: A the last word's new high byte, C 1,
  * N and Z from Y restored; X, Y and V kept.
  */
-void ErodeVramWords0B4A355(void)
+void ErodeVramWords0B4A355(uint8_t y)
 {
-    erode_words(0xAB55);
+    erode_words(y, 0xAB55);
 }
 
 void abi_ErodeVramWords0B4A355(void)
 {
-    ErodeVramWords0B4A355();
+    ErodeVramWords0B4A355(cpu.y);
 }
 
 /*
@@ -1609,14 +1498,14 @@ void abi_ErodeVramWords0B4A355(void)
  * WAITS: no.
  * Entry: X the pattern (0 to 7). Exit: as the erosion; X kept, Y twice X.
  */
-void ErodePattern0B4A334(void)
+void ErodePattern0B4A334(uint8_t piece)
 {
-    erode_pattern(0xAB45, ErodeVramWords0B4A355, 0xAB44);
+    erode_pattern(piece, 0xAB45, ErodeVramWords0B4A355, 0xAB44);
 }
 
 void abi_ErodePattern0B4A334(void)
 {
-    ErodePattern0B4A334();
+    ErodePattern0B4A334(cpu.x);
 }
 
 /*
@@ -1627,14 +1516,14 @@ void abi_ErodePattern0B4A334(void)
  * WAITS: no.
  * Entry: nothing. Exit: X restored, N and Z from it; C 1; else as the last pattern.
  */
-void ErodePatterns0B4A328(void)
+void ErodePatterns0B4A328(uint8_t slot)
 {
-    erode_eight(ErodePattern0B4A334, 0xAB2D);
+    erode_eight(slot, ErodePattern0B4A334, 0xAB2D);
 }
 
 void abi_ErodePatterns0B4A328(void)
 {
-    ErodePatterns0B4A328();
+    ErodePatterns0B4A328(cpu.x);
 }
 
 /*
@@ -1665,14 +1554,14 @@ void abi_SubStepPickupErase0B4B2A5(void)
  * WAITS: no.
  * Entry: X object. Exit: as the last compare, or A 6 with the flags of its load.
  */
-void SubStepPickupHitCheck0CAA6FF(uint8_t slot)
+void SubStepPickupHitCheck0CAA6FF(uint8_t slot, uint8_t kept_y)
 {
-    hit_check(slot, 0xAEFF);
+    hit_check(slot, kept_y, 0xAEFF);
 }
 
 void abi_SubStepPickupHitCheck0CAA6FF(void)
 {
-    SubStepPickupHitCheck0CAA6FF(cpu.x);
+    SubStepPickupHitCheck0CAA6FF(cpu.x, cpu.y);
 }
 
 /*
@@ -1684,14 +1573,14 @@ void abi_SubStepPickupHitCheck0CAA6FF(void)
  * WAITS: no.
  * Entry: X object. Exit: as the code jumped to; A the handler's high byte, Y the doubled state, C the state's bit 7.
  */
-Jump SubStepPickup0CAA6DC(uint8_t slot)
+Jump SubStepPickup0CAA6DC(uint8_t slot, uint8_t kept_y)
 {
-    return pickup_dispatch(slot, abi_SubStepPickupHitCheck0CAA6FF, 0xAEDC);
+    return pickup_dispatch(slot, kept_y, SubStepPickupHitCheck0CAA6FF, 0xAEDC);
 }
 
 void abi_SubStepPickup0CAA6DC(void)
 {
-    Jump jump = SubStepPickup0CAA6DC(cpu.x);
+    Jump jump = SubStepPickup0CAA6DC(cpu.x, cpu.y);
 
     jump_shim(jump.end, jump.target);
 }
@@ -1762,14 +1651,14 @@ void abi_SubStepPickupFirstScripts0CAA781(void)
  * WAITS: no.
  * Entry: X object. Exit: X restored, N and Z from it; A, Y, C and V as the calls left them.
  */
-void SubStepPickupSpawn0CAA7DA(void)
+void SubStepPickupSpawn0CAA7DA(uint8_t slot)
 {
-    pickup_spawn(0x2F, 0xAFDA);
+    pickup_spawn(slot, 0x2F, 0xAFDA);
 }
 
 void abi_SubStepPickupSpawn0CAA7DA(void)
 {
-    SubStepPickupSpawn0CAA7DA();
+    SubStepPickupSpawn0CAA7DA(cpu.x);
 }
 
 /*
@@ -1799,14 +1688,14 @@ void abi_SubStepPickupSecondScripts0CAA7B1(void)
  * WAITS: no.
  * Entry: X object. Exit: as StopOnLanding, or as the sound with N and Z from the new state.
  */
-void SubStepPickupFall0CAA7F4(uint8_t slot)
+void SubStepPickupFall0CAA7F4(uint8_t slot, uint8_t y)
 {
-    pickup_fall(slot, 0xB027, 0x2C, 0xAFF4);
+    pickup_fall(slot, y, 0xB027, 0x2C, 0xAFF4);
 }
 
 void abi_SubStepPickupFall0CAA7F4(void)
 {
-    SubStepPickupFall0CAA7F4(cpu.x);
+    SubStepPickupFall0CAA7F4(cpu.x, cpu.y);
 }
 
 /*
@@ -1817,14 +1706,14 @@ void abi_SubStepPickupFall0CAA7F4(void)
  * WAITS: no.
  * Entry: X object. Exit: as the compare or the sound.
  */
-void SubStepPickupRest0CAB00F(uint8_t slot)
+void SubStepPickupRest0CAB00F(uint8_t slot, uint8_t y)
 {
-    pickup_rest(slot, 0xB027, 0x0D, 0x51, 0xB00F);
+    pickup_rest(slot, y, 0xB027, 0x0D, 0x51, 0xB00F);
 }
 
 void abi_SubStepPickupRest0CAB00F(void)
 {
-    SubStepPickupRest0CAB00F(cpu.x);
+    SubStepPickupRest0CAB00F(cpu.x, cpu.y);
 }
 
 /*
@@ -1837,14 +1726,14 @@ void abi_SubStepPickupRest0CAB00F(void)
  * Entry: zBiosCl-Ch the address (zBiosCl steps through the 64 words). Exit: A the last word's new high byte, C 1,
  * N and Z from Y restored; X, Y and V kept.
  */
-void ErodeVramWords0CAA367(void)
+void ErodeVramWords0CAA367(uint8_t y)
 {
-    erode_words(0xAB67);
+    erode_words(y, 0xAB67);
 }
 
 void abi_ErodeVramWords0CAA367(void)
 {
-    ErodeVramWords0CAA367();
+    ErodeVramWords0CAA367(cpu.y);
 }
 
 /*
@@ -1855,14 +1744,14 @@ void abi_ErodeVramWords0CAA367(void)
  * WAITS: no.
  * Entry: X the pattern (0 to 7). Exit: as the erosion; X kept, Y twice X.
  */
-void ErodePattern0CAA346(void)
+void ErodePattern0CAA346(uint8_t piece)
 {
-    erode_pattern(0xAB57, ErodeVramWords0CAA367, 0xAB56);
+    erode_pattern(piece, 0xAB57, ErodeVramWords0CAA367, 0xAB56);
 }
 
 void abi_ErodePattern0CAA346(void)
 {
-    ErodePattern0CAA346();
+    ErodePattern0CAA346(cpu.x);
 }
 
 /*
@@ -1873,14 +1762,14 @@ void abi_ErodePattern0CAA346(void)
  * WAITS: no.
  * Entry: nothing. Exit: X restored, N and Z from it; C 1; else as the last pattern.
  */
-void ErodePatterns0CAA33A(void)
+void ErodePatterns0CAA33A(uint8_t slot)
 {
-    erode_eight(ErodePattern0CAA346, 0xAB3F);
+    erode_eight(slot, ErodePattern0CAA346, 0xAB3F);
 }
 
 void abi_ErodePatterns0CAA33A(void)
 {
-    ErodePatterns0CAA33A();
+    ErodePatterns0CAA33A(cpu.x);
 }
 
 /*
@@ -1911,14 +1800,14 @@ void abi_SubStepPickupErase0CAB066(void)
  * WAITS: no.
  * Entry: X object. Exit: as the last compare, or A 6 with the flags of its load.
  */
-void SubStepPickupHitCheck0E0A4C3(uint8_t slot)
+void SubStepPickupHitCheck0E0A4C3(uint8_t slot, uint8_t kept_y)
 {
-    hit_check(slot, 0xACC3);
+    hit_check(slot, kept_y, 0xACC3);
 }
 
 void abi_SubStepPickupHitCheck0E0A4C3(void)
 {
-    SubStepPickupHitCheck0E0A4C3(cpu.x);
+    SubStepPickupHitCheck0E0A4C3(cpu.x, cpu.y);
 }
 
 /*
@@ -1930,14 +1819,14 @@ void abi_SubStepPickupHitCheck0E0A4C3(void)
  * WAITS: no.
  * Entry: X object. Exit: as the code jumped to; A the handler's high byte, Y the doubled state, C the state's bit 7.
  */
-Jump SubStepPickup0E0A4A0(uint8_t slot)
+Jump SubStepPickup0E0A4A0(uint8_t slot, uint8_t kept_y)
 {
-    return pickup_dispatch(slot, abi_SubStepPickupHitCheck0E0A4C3, 0xACA0);
+    return pickup_dispatch(slot, kept_y, SubStepPickupHitCheck0E0A4C3, 0xACA0);
 }
 
 void abi_SubStepPickup0E0A4A0(void)
 {
-    Jump jump = SubStepPickup0E0A4A0(cpu.x);
+    Jump jump = SubStepPickup0E0A4A0(cpu.x, cpu.y);
 
     jump_shim(jump.end, jump.target);
 }
@@ -2008,14 +1897,14 @@ void abi_SubStepPickupFirstScripts0E0A545(void)
  * WAITS: no.
  * Entry: X object. Exit: X restored, N and Z from it; A, Y, C and V as the calls left them.
  */
-void SubStepPickupSpawn0E0A59E(void)
+void SubStepPickupSpawn0E0A59E(uint8_t slot)
 {
-    pickup_spawn(0x22, 0xAD9E);
+    pickup_spawn(slot, 0x22, 0xAD9E);
 }
 
 void abi_SubStepPickupSpawn0E0A59E(void)
 {
-    SubStepPickupSpawn0E0A59E();
+    SubStepPickupSpawn0E0A59E(cpu.x);
 }
 
 /*
@@ -2045,14 +1934,14 @@ void abi_SubStepPickupSecondScripts0E0A575(void)
  * WAITS: no.
  * Entry: X object. Exit: as StopOnLanding, or as the sound with N and Z from the new state.
  */
-void SubStepPickupFall0E0A5B8(uint8_t slot)
+void SubStepPickupFall0E0A5B8(uint8_t slot, uint8_t y)
 {
-    pickup_fall(slot, 0xADEB, 0x2C, 0xADB8);
+    pickup_fall(slot, y, 0xADEB, 0x2C, 0xADB8);
 }
 
 void abi_SubStepPickupFall0E0A5B8(void)
 {
-    SubStepPickupFall0E0A5B8(cpu.x);
+    SubStepPickupFall0E0A5B8(cpu.x, cpu.y);
 }
 
 /*
@@ -2063,14 +1952,14 @@ void abi_SubStepPickupFall0E0A5B8(void)
  * WAITS: no.
  * Entry: X object. Exit: as the compare or the sound.
  */
-void SubStepPickupRest0E0A5D3(uint8_t slot)
+void SubStepPickupRest0E0A5D3(uint8_t slot, uint8_t y)
 {
-    pickup_rest(slot, 0xADEB, 0x0D, 0x51, 0xADD3);
+    pickup_rest(slot, y, 0xADEB, 0x0D, 0x51, 0xADD3);
 }
 
 void abi_SubStepPickupRest0E0A5D3(void)
 {
-    SubStepPickupRest0E0A5D3(cpu.x);
+    SubStepPickupRest0E0A5D3(cpu.x, cpu.y);
 }
 
 /*
@@ -2083,14 +1972,14 @@ void abi_SubStepPickupRest0E0A5D3(void)
  * Entry: zBiosCl-Ch the address (zBiosCl steps through the 64 words). Exit: A the last word's new high byte, C 1,
  * N and Z from Y restored; X, Y and V kept.
  */
-void ErodeVramWords0E0A39E(void)
+void ErodeVramWords0E0A39E(uint8_t y)
 {
-    erode_words(0xAB9E);
+    erode_words(y, 0xAB9E);
 }
 
 void abi_ErodeVramWords0E0A39E(void)
 {
-    ErodeVramWords0E0A39E();
+    ErodeVramWords0E0A39E(cpu.y);
 }
 
 /*
@@ -2101,14 +1990,14 @@ void abi_ErodeVramWords0E0A39E(void)
  * WAITS: no.
  * Entry: X the pattern (0 to 7). Exit: as the erosion; X kept, Y twice X.
  */
-void ErodePattern0E0A37D(void)
+void ErodePattern0E0A37D(uint8_t piece)
 {
-    erode_pattern(0xAB8E, ErodeVramWords0E0A39E, 0xAB8D);
+    erode_pattern(piece, 0xAB8E, ErodeVramWords0E0A39E, 0xAB8D);
 }
 
 void abi_ErodePattern0E0A37D(void)
 {
-    ErodePattern0E0A37D();
+    ErodePattern0E0A37D(cpu.x);
 }
 
 /*
@@ -2119,14 +2008,14 @@ void abi_ErodePattern0E0A37D(void)
  * WAITS: no.
  * Entry: nothing. Exit: X restored, N and Z from it; C 1; else as the last pattern.
  */
-void ErodePatterns0E0A371(void)
+void ErodePatterns0E0A371(uint8_t slot)
 {
-    erode_eight(ErodePattern0E0A37D, 0xAB76);
+    erode_eight(slot, ErodePattern0E0A37D, 0xAB76);
 }
 
 void abi_ErodePatterns0E0A371(void)
 {
-    ErodePatterns0E0A371();
+    ErodePatterns0E0A371(cpu.x);
 }
 
 /*
@@ -2157,14 +2046,14 @@ void abi_SubStepPickupErase0E0A62A(void)
  * WAITS: no.
  * Entry: X object. Exit: as the last compare, or A 6 with the flags of its load.
  */
-void SubStepPickupHitCheck0F6A5EF(uint8_t slot)
+void SubStepPickupHitCheck0F6A5EF(uint8_t slot, uint8_t kept_y)
 {
-    hit_check(slot, 0xADEF);
+    hit_check(slot, kept_y, 0xADEF);
 }
 
 void abi_SubStepPickupHitCheck0F6A5EF(void)
 {
-    SubStepPickupHitCheck0F6A5EF(cpu.x);
+    SubStepPickupHitCheck0F6A5EF(cpu.x, cpu.y);
 }
 
 /*
@@ -2176,14 +2065,14 @@ void abi_SubStepPickupHitCheck0F6A5EF(void)
  * WAITS: no.
  * Entry: X object. Exit: as the code jumped to; A the handler's high byte, Y the doubled state, C the state's bit 7.
  */
-Jump SubStepPickup0F6A5CC(uint8_t slot)
+Jump SubStepPickup0F6A5CC(uint8_t slot, uint8_t kept_y)
 {
-    return pickup_dispatch(slot, abi_SubStepPickupHitCheck0F6A5EF, 0xADCC);
+    return pickup_dispatch(slot, kept_y, SubStepPickupHitCheck0F6A5EF, 0xADCC);
 }
 
 void abi_SubStepPickup0F6A5CC(void)
 {
-    Jump jump = SubStepPickup0F6A5CC(cpu.x);
+    Jump jump = SubStepPickup0F6A5CC(cpu.x, cpu.y);
 
     jump_shim(jump.end, jump.target);
 }
@@ -2254,14 +2143,14 @@ void abi_SubStepPickupFirstScripts0F6A671(void)
  * WAITS: no.
  * Entry: X object. Exit: X restored, N and Z from it; A, Y, C and V as the calls left them.
  */
-void SubStepPickupSpawn0F6A6CA(void)
+void SubStepPickupSpawn0F6A6CA(uint8_t slot)
 {
-    pickup_spawn(0x23, 0xAECA);
+    pickup_spawn(slot, 0x23, 0xAECA);
 }
 
 void abi_SubStepPickupSpawn0F6A6CA(void)
 {
-    SubStepPickupSpawn0F6A6CA();
+    SubStepPickupSpawn0F6A6CA(cpu.x);
 }
 
 /*
@@ -2291,14 +2180,14 @@ void abi_SubStepPickupSecondScripts0F6A6A1(void)
  * WAITS: no.
  * Entry: X object. Exit: as StopOnLanding, or as the sound with N and Z from the new state.
  */
-void SubStepPickupFall0F6A6E4(uint8_t slot)
+void SubStepPickupFall0F6A6E4(uint8_t slot, uint8_t y)
 {
-    pickup_fall(slot, 0xAF17, 0x2C, 0xAEE4);
+    pickup_fall(slot, y, 0xAF17, 0x2C, 0xAEE4);
 }
 
 void abi_SubStepPickupFall0F6A6E4(void)
 {
-    SubStepPickupFall0F6A6E4(cpu.x);
+    SubStepPickupFall0F6A6E4(cpu.x, cpu.y);
 }
 
 /*
@@ -2309,14 +2198,14 @@ void abi_SubStepPickupFall0F6A6E4(void)
  * WAITS: no.
  * Entry: X object. Exit: as the compare or the sound.
  */
-void SubStepPickupRest0F6A6FF(uint8_t slot)
+void SubStepPickupRest0F6A6FF(uint8_t slot, uint8_t y)
 {
-    pickup_rest(slot, 0xAF17, 0x0D, 0x51, 0xAEFF);
+    pickup_rest(slot, y, 0xAF17, 0x0D, 0x51, 0xAEFF);
 }
 
 void abi_SubStepPickupRest0F6A6FF(void)
 {
-    SubStepPickupRest0F6A6FF(cpu.x);
+    SubStepPickupRest0F6A6FF(cpu.x, cpu.y);
 }
 
 /*
@@ -2329,14 +2218,14 @@ void abi_SubStepPickupRest0F6A6FF(void)
  * Entry: zBiosCl-Ch the address (zBiosCl steps through the 64 words). Exit: A the last word's new high byte, C 1,
  * N and Z from Y restored; X, Y and V kept.
  */
-void ErodeVramWords0F6D69A(void)
+void ErodeVramWords0F6D69A(uint8_t y)
 {
-    erode_words(0xC69A);
+    erode_words(y, 0xC69A);
 }
 
 void abi_ErodeVramWords0F6D69A(void)
 {
-    ErodeVramWords0F6D69A();
+    ErodeVramWords0F6D69A(cpu.y);
 }
 
 /*
@@ -2347,14 +2236,14 @@ void abi_ErodeVramWords0F6D69A(void)
  * WAITS: no.
  * Entry: X the pattern (0 to 7). Exit: as the erosion; X kept, Y twice X.
  */
-void ErodePattern0F6D679(void)
+void ErodePattern0F6D679(uint8_t piece)
 {
-    erode_pattern(0xC68A, ErodeVramWords0F6D69A, 0xC689);
+    erode_pattern(piece, 0xC68A, ErodeVramWords0F6D69A, 0xC689);
 }
 
 void abi_ErodePattern0F6D679(void)
 {
-    ErodePattern0F6D679();
+    ErodePattern0F6D679(cpu.x);
 }
 
 /*
@@ -2365,14 +2254,14 @@ void abi_ErodePattern0F6D679(void)
  * WAITS: no.
  * Entry: nothing. Exit: X restored, N and Z from it; C 1; else as the last pattern.
  */
-void ErodePatterns0F6D66D(void)
+void ErodePatterns0F6D66D(uint8_t slot)
 {
-    erode_eight(ErodePattern0F6D679, 0xC672);
+    erode_eight(slot, ErodePattern0F6D679, 0xC672);
 }
 
 void abi_ErodePatterns0F6D66D(void)
 {
-    ErodePatterns0F6D66D();
+    ErodePatterns0F6D66D(cpu.x);
 }
 
 /*
@@ -2403,14 +2292,14 @@ void abi_SubStepPickupErase0F6A756(void)
  * WAITS: no.
  * Entry: X object. Exit: as the last compare, or A 6 with the flags of its load.
  */
-void SubStepPickupHitCheck10CA746(uint8_t slot)
+void SubStepPickupHitCheck10CA746(uint8_t slot, uint8_t kept_y)
 {
-    hit_check(slot, 0xAF46);
+    hit_check(slot, kept_y, 0xAF46);
 }
 
 void abi_SubStepPickupHitCheck10CA746(void)
 {
-    SubStepPickupHitCheck10CA746(cpu.x);
+    SubStepPickupHitCheck10CA746(cpu.x, cpu.y);
 }
 
 /*
@@ -2422,14 +2311,14 @@ void abi_SubStepPickupHitCheck10CA746(void)
  * WAITS: no.
  * Entry: X object. Exit: as the code jumped to; A the handler's high byte, Y the doubled state, C the state's bit 7.
  */
-Jump SubStepPickup10CA723(uint8_t slot)
+Jump SubStepPickup10CA723(uint8_t slot, uint8_t kept_y)
 {
-    return pickup_dispatch(slot, abi_SubStepPickupHitCheck10CA746, 0xAF23);
+    return pickup_dispatch(slot, kept_y, SubStepPickupHitCheck10CA746, 0xAF23);
 }
 
 void abi_SubStepPickup10CA723(void)
 {
-    Jump jump = SubStepPickup10CA723(cpu.x);
+    Jump jump = SubStepPickup10CA723(cpu.x, cpu.y);
 
     jump_shim(jump.end, jump.target);
 }
@@ -2500,14 +2389,14 @@ void abi_SubStepPickupFirstScripts10CA7CD(void)
  * WAITS: no.
  * Entry: X object. Exit: X restored, N and Z from it; A, Y, C and V as the calls left them.
  */
-void SubStepPickupSpawn10CB026(void)
+void SubStepPickupSpawn10CB026(uint8_t slot)
 {
-    pickup_spawn(0x2A, 0xB026);
+    pickup_spawn(slot, 0x2A, 0xB026);
 }
 
 void abi_SubStepPickupSpawn10CB026(void)
 {
-    SubStepPickupSpawn10CB026();
+    SubStepPickupSpawn10CB026(cpu.x);
 }
 
 /*
@@ -2537,14 +2426,14 @@ void abi_SubStepPickupSecondScripts10CA7FD(void)
  * WAITS: no.
  * Entry: X object. Exit: as StopOnLanding, or as the sound with N and Z from the new state.
  */
-void SubStepPickupFall10CB040(uint8_t slot)
+void SubStepPickupFall10CB040(uint8_t slot, uint8_t y)
 {
-    pickup_fall(slot, 0xB073, 0x2C, 0xB040);
+    pickup_fall(slot, y, 0xB073, 0x2C, 0xB040);
 }
 
 void abi_SubStepPickupFall10CB040(void)
 {
-    SubStepPickupFall10CB040(cpu.x);
+    SubStepPickupFall10CB040(cpu.x, cpu.y);
 }
 
 /*
@@ -2555,14 +2444,14 @@ void abi_SubStepPickupFall10CB040(void)
  * WAITS: no.
  * Entry: X object. Exit: as the compare or the sound.
  */
-void SubStepPickupRest10CB05B(uint8_t slot)
+void SubStepPickupRest10CB05B(uint8_t slot, uint8_t y)
 {
-    pickup_rest(slot, 0xB073, 0x0D, 0x51, 0xB05B);
+    pickup_rest(slot, y, 0xB073, 0x0D, 0x51, 0xB05B);
 }
 
 void abi_SubStepPickupRest10CB05B(void)
 {
-    SubStepPickupRest10CB05B(cpu.x);
+    SubStepPickupRest10CB05B(cpu.x, cpu.y);
 }
 
 /*
@@ -2575,14 +2464,14 @@ void abi_SubStepPickupRest10CB05B(void)
  * Entry: zBiosCl-Ch the address (zBiosCl steps through the 64 words). Exit: A the last word's new high byte, C 1,
  * N and Z from Y restored; X, Y and V kept.
  */
-void ErodeVramWords10CA314(void)
+void ErodeVramWords10CA314(uint8_t y)
 {
-    erode_words(0xAB14);
+    erode_words(y, 0xAB14);
 }
 
 void abi_ErodeVramWords10CA314(void)
 {
-    ErodeVramWords10CA314();
+    ErodeVramWords10CA314(cpu.y);
 }
 
 /*
@@ -2593,14 +2482,14 @@ void abi_ErodeVramWords10CA314(void)
  * WAITS: no.
  * Entry: X the pattern (0 to 7). Exit: as the erosion; X kept, Y twice X.
  */
-void ErodePattern10CA2F3(void)
+void ErodePattern10CA2F3(uint8_t piece)
 {
-    erode_pattern(0xAB04, ErodeVramWords10CA314, 0xAB03);
+    erode_pattern(piece, 0xAB04, ErodeVramWords10CA314, 0xAB03);
 }
 
 void abi_ErodePattern10CA2F3(void)
 {
-    ErodePattern10CA2F3();
+    ErodePattern10CA2F3(cpu.x);
 }
 
 /*
@@ -2611,14 +2500,14 @@ void abi_ErodePattern10CA2F3(void)
  * WAITS: no.
  * Entry: nothing. Exit: X restored, N and Z from it; C 1; else as the last pattern.
  */
-void ErodePatterns10CA2E7(void)
+void ErodePatterns10CA2E7(uint8_t slot)
 {
-    erode_eight(ErodePattern10CA2F3, 0xAAEC);
+    erode_eight(slot, ErodePattern10CA2F3, 0xAAEC);
 }
 
 void abi_ErodePatterns10CA2E7(void)
 {
-    ErodePatterns10CA2E7();
+    ErodePatterns10CA2E7(cpu.x);
 }
 
 /*
@@ -2649,14 +2538,14 @@ void abi_SubStepPickupErase10CB0B2(void)
  * WAITS: no.
  * Entry: X object. Exit: as the last compare, or A 6 with the flags of its load.
  */
-void SubStepPickupHitCheck13FA709(uint8_t slot)
+void SubStepPickupHitCheck13FA709(uint8_t slot, uint8_t kept_y)
 {
-    hit_check(slot, 0xAF09);
+    hit_check(slot, kept_y, 0xAF09);
 }
 
 void abi_SubStepPickupHitCheck13FA709(void)
 {
-    SubStepPickupHitCheck13FA709(cpu.x);
+    SubStepPickupHitCheck13FA709(cpu.x, cpu.y);
 }
 
 /*
@@ -2668,14 +2557,14 @@ void abi_SubStepPickupHitCheck13FA709(void)
  * WAITS: no.
  * Entry: X object. Exit: as the code jumped to; A the handler's high byte, Y the doubled state, C the state's bit 7.
  */
-Jump SubStepPickup13FA6E6(uint8_t slot)
+Jump SubStepPickup13FA6E6(uint8_t slot, uint8_t kept_y)
 {
-    return pickup_dispatch(slot, abi_SubStepPickupHitCheck13FA709, 0xAEE6);
+    return pickup_dispatch(slot, kept_y, SubStepPickupHitCheck13FA709, 0xAEE6);
 }
 
 void abi_SubStepPickup13FA6E6(void)
 {
-    Jump jump = SubStepPickup13FA6E6(cpu.x);
+    Jump jump = SubStepPickup13FA6E6(cpu.x, cpu.y);
 
     jump_shim(jump.end, jump.target);
 }
@@ -2746,14 +2635,14 @@ void abi_SubStepPickupFirstScripts13FA78B(void)
  * WAITS: no.
  * Entry: X object. Exit: X restored, N and Z from it; A, Y, C and V as the calls left them.
  */
-void SubStepPickupSpawn13FA7E8(void)
+void SubStepPickupSpawn13FA7E8(uint8_t slot)
 {
-    pickup_spawn(0x44, 0xAFE8);
+    pickup_spawn(slot, 0x44, 0xAFE8);
 }
 
 void abi_SubStepPickupSpawn13FA7E8(void)
 {
-    SubStepPickupSpawn13FA7E8();
+    SubStepPickupSpawn13FA7E8(cpu.x);
 }
 
 /*
@@ -2784,14 +2673,14 @@ void abi_SubStepPickupSecondScripts13FA7BB(void)
  * WAITS: no.
  * Entry: X object. Exit: as StopOnLanding, or as the sound with N and Z from the new state.
  */
-void SubStepPickupFall13FB002(uint8_t slot)
+void SubStepPickupFall13FB002(uint8_t slot, uint8_t y)
 {
-    pickup_fall(slot, 0xB035, 0x2C, 0xB002);
+    pickup_fall(slot, y, 0xB035, 0x2C, 0xB002);
 }
 
 void abi_SubStepPickupFall13FB002(void)
 {
-    SubStepPickupFall13FB002(cpu.x);
+    SubStepPickupFall13FB002(cpu.x, cpu.y);
 }
 
 /*
@@ -2802,14 +2691,14 @@ void abi_SubStepPickupFall13FB002(void)
  * WAITS: no.
  * Entry: X object. Exit: as the compare or the sound.
  */
-void SubStepPickupRest13FB01D(uint8_t slot)
+void SubStepPickupRest13FB01D(uint8_t slot, uint8_t y)
 {
-    pickup_rest(slot, 0xB035, 0x0E, 0x51, 0xB01D);
+    pickup_rest(slot, y, 0xB035, 0x0E, 0x51, 0xB01D);
 }
 
 void abi_SubStepPickupRest13FB01D(void)
 {
-    SubStepPickupRest13FB01D(cpu.x);
+    SubStepPickupRest13FB01D(cpu.x, cpu.y);
 }
 
 /*
@@ -2822,14 +2711,14 @@ void abi_SubStepPickupRest13FB01D(void)
  * Entry: zBiosCl-Ch the address (zBiosCl steps through the 64 words). Exit: A the last word's new high byte, C 1,
  * N and Z from Y restored; X, Y and V kept.
  */
-void ErodeVramWords13FD615(void)
+void ErodeVramWords13FD615(uint8_t y)
 {
-    erode_words(0xC615);
+    erode_words(y, 0xC615);
 }
 
 void abi_ErodeVramWords13FD615(void)
 {
-    ErodeVramWords13FD615();
+    ErodeVramWords13FD615(cpu.y);
 }
 
 /*
@@ -2840,14 +2729,14 @@ void abi_ErodeVramWords13FD615(void)
  * WAITS: no.
  * Entry: X the pattern (0 to 7). Exit: as the erosion; X kept, Y twice X.
  */
-void ErodePattern13FD5F4(void)
+void ErodePattern13FD5F4(uint8_t piece)
 {
-    erode_pattern(0xC605, ErodeVramWords13FD615, 0xC604);
+    erode_pattern(piece, 0xC605, ErodeVramWords13FD615, 0xC604);
 }
 
 void abi_ErodePattern13FD5F4(void)
 {
-    ErodePattern13FD5F4();
+    ErodePattern13FD5F4(cpu.x);
 }
 
 /*
@@ -2858,14 +2747,14 @@ void abi_ErodePattern13FD5F4(void)
  * WAITS: no.
  * Entry: nothing. Exit: X restored, N and Z from it; C 1; else as the last pattern.
  */
-void ErodePatterns13FD5E8(void)
+void ErodePatterns13FD5E8(uint8_t slot)
 {
-    erode_eight(ErodePattern13FD5F4, 0xC5ED);
+    erode_eight(slot, ErodePattern13FD5F4, 0xC5ED);
 }
 
 void abi_ErodePatterns13FD5E8(void)
 {
-    ErodePatterns13FD5E8();
+    ErodePatterns13FD5E8(cpu.x);
 }
 
 /*
@@ -2896,14 +2785,14 @@ void abi_SubStepPickupErase13FB074(void)
  * WAITS: no.
  * Entry: X object. Exit: as the last compare, or A 6 with the flags of its load.
  */
-void SubStepPickupHitCheck16CA71F(uint8_t slot)
+void SubStepPickupHitCheck16CA71F(uint8_t slot, uint8_t kept_y)
 {
-    hit_check(slot, 0xAF1F);
+    hit_check(slot, kept_y, 0xAF1F);
 }
 
 void abi_SubStepPickupHitCheck16CA71F(void)
 {
-    SubStepPickupHitCheck16CA71F(cpu.x);
+    SubStepPickupHitCheck16CA71F(cpu.x, cpu.y);
 }
 
 /*
@@ -2915,14 +2804,14 @@ void abi_SubStepPickupHitCheck16CA71F(void)
  * WAITS: no.
  * Entry: X object. Exit: as the code jumped to; A the handler's high byte, Y the doubled state, C the state's bit 7.
  */
-Jump SubStepPickup16CA6FC(uint8_t slot)
+Jump SubStepPickup16CA6FC(uint8_t slot, uint8_t kept_y)
 {
-    return pickup_dispatch(slot, abi_SubStepPickupHitCheck16CA71F, 0xAEFC);
+    return pickup_dispatch(slot, kept_y, SubStepPickupHitCheck16CA71F, 0xAEFC);
 }
 
 void abi_SubStepPickup16CA6FC(void)
 {
-    Jump jump = SubStepPickup16CA6FC(cpu.x);
+    Jump jump = SubStepPickup16CA6FC(cpu.x, cpu.y);
 
     jump_shim(jump.end, jump.target);
 }
@@ -2993,14 +2882,14 @@ void abi_SubStepPickupFirstScripts16CA79D(void)
  * WAITS: no.
  * Entry: X object. Exit: X restored, N and Z from it; A, Y, C and V as the calls left them.
  */
-void SubStepPickupSpawn16CA7F6(void)
+void SubStepPickupSpawn16CA7F6(uint8_t slot)
 {
-    pickup_spawn(0x2A, 0xAFF6);
+    pickup_spawn(slot, 0x2A, 0xAFF6);
 }
 
 void abi_SubStepPickupSpawn16CA7F6(void)
 {
-    SubStepPickupSpawn16CA7F6();
+    SubStepPickupSpawn16CA7F6(cpu.x);
 }
 
 /*
@@ -3030,14 +2919,14 @@ void abi_SubStepPickupSecondScripts16CA7CD(void)
  * WAITS: no.
  * Entry: X object. Exit: as StopOnLanding, or as the sound with N and Z from the new state.
  */
-void SubStepPickupFall16CB010(uint8_t slot)
+void SubStepPickupFall16CB010(uint8_t slot, uint8_t y)
 {
-    pickup_fall(slot, 0xB043, 0x2C, 0xB010);
+    pickup_fall(slot, y, 0xB043, 0x2C, 0xB010);
 }
 
 void abi_SubStepPickupFall16CB010(void)
 {
-    SubStepPickupFall16CB010(cpu.x);
+    SubStepPickupFall16CB010(cpu.x, cpu.y);
 }
 
 /*
@@ -3048,14 +2937,14 @@ void abi_SubStepPickupFall16CB010(void)
  * WAITS: no.
  * Entry: X object. Exit: as the compare or the sound.
  */
-void SubStepPickupRest16CB02B(uint8_t slot)
+void SubStepPickupRest16CB02B(uint8_t slot, uint8_t y)
 {
-    pickup_rest(slot, 0xB043, 0x0D, 0x51, 0xB02B);
+    pickup_rest(slot, y, 0xB043, 0x0D, 0x51, 0xB02B);
 }
 
 void abi_SubStepPickupRest16CB02B(void)
 {
-    SubStepPickupRest16CB02B(cpu.x);
+    SubStepPickupRest16CB02B(cpu.x, cpu.y);
 }
 
 /*
@@ -3068,14 +2957,14 @@ void abi_SubStepPickupRest16CB02B(void)
  * Entry: zBiosCl-Ch the address (zBiosCl steps through the 64 words). Exit: A the last word's new high byte, C 1,
  * N and Z from Y restored; X, Y and V kept.
  */
-void ErodeVramWords16CA2D7(void)
+void ErodeVramWords16CA2D7(uint8_t y)
 {
-    erode_words(0xAAD7);
+    erode_words(y, 0xAAD7);
 }
 
 void abi_ErodeVramWords16CA2D7(void)
 {
-    ErodeVramWords16CA2D7();
+    ErodeVramWords16CA2D7(cpu.y);
 }
 
 /*
@@ -3086,14 +2975,14 @@ void abi_ErodeVramWords16CA2D7(void)
  * WAITS: no.
  * Entry: X the pattern (0 to 7). Exit: as the erosion; X kept, Y twice X.
  */
-void ErodePattern16CA2B6(void)
+void ErodePattern16CA2B6(uint8_t piece)
 {
-    erode_pattern(0xAAC7, ErodeVramWords16CA2D7, 0xAAC6);
+    erode_pattern(piece, 0xAAC7, ErodeVramWords16CA2D7, 0xAAC6);
 }
 
 void abi_ErodePattern16CA2B6(void)
 {
-    ErodePattern16CA2B6();
+    ErodePattern16CA2B6(cpu.x);
 }
 
 /*
@@ -3104,14 +2993,14 @@ void abi_ErodePattern16CA2B6(void)
  * WAITS: no.
  * Entry: nothing. Exit: X restored, N and Z from it; C 1; else as the last pattern.
  */
-void ErodePatterns16CA2AA(void)
+void ErodePatterns16CA2AA(uint8_t slot)
 {
-    erode_eight(ErodePattern16CA2B6, 0xAAAF);
+    erode_eight(slot, ErodePattern16CA2B6, 0xAAAF);
 }
 
 void abi_ErodePatterns16CA2AA(void)
 {
-    ErodePatterns16CA2AA();
+    ErodePatterns16CA2AA(cpu.x);
 }
 
 /*
@@ -3142,14 +3031,14 @@ void abi_SubStepPickupErase16CB082(void)
  * WAITS: no.
  * Entry: X object. Exit: as the last compare, or A 6 with the flags of its load.
  */
-void SubStepPickupHitCheck18DA727(uint8_t slot)
+void SubStepPickupHitCheck18DA727(uint8_t slot, uint8_t kept_y)
 {
-    hit_check(slot, 0xAF27);
+    hit_check(slot, kept_y, 0xAF27);
 }
 
 void abi_SubStepPickupHitCheck18DA727(void)
 {
-    SubStepPickupHitCheck18DA727(cpu.x);
+    SubStepPickupHitCheck18DA727(cpu.x, cpu.y);
 }
 
 /*
@@ -3161,14 +3050,14 @@ void abi_SubStepPickupHitCheck18DA727(void)
  * WAITS: no.
  * Entry: X object. Exit: as the code jumped to; A the handler's high byte, Y the doubled state, C the state's bit 7.
  */
-Jump SubStepPickup18DA704(uint8_t slot)
+Jump SubStepPickup18DA704(uint8_t slot, uint8_t kept_y)
 {
-    return pickup_dispatch(slot, abi_SubStepPickupHitCheck18DA727, 0xAF04);
+    return pickup_dispatch(slot, kept_y, SubStepPickupHitCheck18DA727, 0xAF04);
 }
 
 void abi_SubStepPickup18DA704(void)
 {
-    Jump jump = SubStepPickup18DA704(cpu.x);
+    Jump jump = SubStepPickup18DA704(cpu.x, cpu.y);
 
     jump_shim(jump.end, jump.target);
 }
@@ -3239,14 +3128,14 @@ void abi_SubStepPickupFirstScripts18DA7A5(void)
  * WAITS: no.
  * Entry: X object. Exit: X restored, N and Z from it; A, Y, C and V as the calls left them.
  */
-void SubStepPickupSpawn18DA7FE(void)
+void SubStepPickupSpawn18DA7FE(uint8_t slot)
 {
-    pickup_spawn(0x31, 0xAFFE);
+    pickup_spawn(slot, 0x31, 0xAFFE);
 }
 
 void abi_SubStepPickupSpawn18DA7FE(void)
 {
-    SubStepPickupSpawn18DA7FE();
+    SubStepPickupSpawn18DA7FE(cpu.x);
 }
 
 /*
@@ -3276,14 +3165,14 @@ void abi_SubStepPickupSecondScripts18DA7D5(void)
  * WAITS: no.
  * Entry: X object. Exit: as StopOnLanding, or as the sound with N and Z from the new state.
  */
-void SubStepPickupFall18DB018(uint8_t slot)
+void SubStepPickupFall18DB018(uint8_t slot, uint8_t y)
 {
-    pickup_fall(slot, 0xB04B, 0x2C, 0xB018);
+    pickup_fall(slot, y, 0xB04B, 0x2C, 0xB018);
 }
 
 void abi_SubStepPickupFall18DB018(void)
 {
-    SubStepPickupFall18DB018(cpu.x);
+    SubStepPickupFall18DB018(cpu.x, cpu.y);
 }
 
 /*
@@ -3294,14 +3183,14 @@ void abi_SubStepPickupFall18DB018(void)
  * WAITS: no.
  * Entry: X object. Exit: as the compare or the sound.
  */
-void SubStepPickupRest18DB033(uint8_t slot)
+void SubStepPickupRest18DB033(uint8_t slot, uint8_t y)
 {
-    pickup_rest(slot, 0xB04B, 0x0D, 0x51, 0xB033);
+    pickup_rest(slot, y, 0xB04B, 0x0D, 0x51, 0xB033);
 }
 
 void abi_SubStepPickupRest18DB033(void)
 {
-    SubStepPickupRest18DB033(cpu.x);
+    SubStepPickupRest18DB033(cpu.x, cpu.y);
 }
 
 /*
@@ -3314,14 +3203,14 @@ void abi_SubStepPickupRest18DB033(void)
  * Entry: zBiosCl-Ch the address (zBiosCl steps through the 64 words). Exit: A the last word's new high byte, C 1,
  * N and Z from Y restored; X, Y and V kept.
  */
-void ErodeVramWords18DA29F(void)
+void ErodeVramWords18DA29F(uint8_t y)
 {
-    erode_words(0xAA9F);
+    erode_words(y, 0xAA9F);
 }
 
 void abi_ErodeVramWords18DA29F(void)
 {
-    ErodeVramWords18DA29F();
+    ErodeVramWords18DA29F(cpu.y);
 }
 
 /*
@@ -3332,14 +3221,14 @@ void abi_ErodeVramWords18DA29F(void)
  * WAITS: no.
  * Entry: X the pattern (0 to 7). Exit: as the erosion; X kept, Y twice X.
  */
-void ErodePattern18DA27E(void)
+void ErodePattern18DA27E(uint8_t piece)
 {
-    erode_pattern(0xAA8F, ErodeVramWords18DA29F, 0xAA8E);
+    erode_pattern(piece, 0xAA8F, ErodeVramWords18DA29F, 0xAA8E);
 }
 
 void abi_ErodePattern18DA27E(void)
 {
-    ErodePattern18DA27E();
+    ErodePattern18DA27E(cpu.x);
 }
 
 /*
@@ -3350,14 +3239,14 @@ void abi_ErodePattern18DA27E(void)
  * WAITS: no.
  * Entry: nothing. Exit: X restored, N and Z from it; C 1; else as the last pattern.
  */
-void ErodePatterns18DA272(void)
+void ErodePatterns18DA272(uint8_t slot)
 {
-    erode_eight(ErodePattern18DA27E, 0xAA77);
+    erode_eight(slot, ErodePattern18DA27E, 0xAA77);
 }
 
 void abi_ErodePatterns18DA272(void)
 {
-    ErodePatterns18DA272();
+    ErodePatterns18DA272(cpu.x);
 }
 
 /*
@@ -3388,14 +3277,14 @@ void abi_SubStepPickupErase18DB08A(void)
  * WAITS: no.
  * Entry: zBiosCl-Ch the address, zTemp00-02 the row and masks. Exit: zBiosCl-Ch 64 on; Y kept.
  */
-void ErodeVramWords05CC09F(void)
+void ErodeVramWords05CC09F(uint8_t y)
 {
-    DissolveWordsAt(0xB89F, cpu.y);
+    DissolveWordsAt(0xB89F, y);
 }
 
 void abi_ErodeVramWords05CC09F(void)
 {
-    ErodeVramWords05CC09F();
+    ErodeVramWords05CC09F(cpu.y);
 }
 
 /*
@@ -3406,14 +3295,14 @@ void abi_ErodeVramWords05CC09F(void)
  * WAITS: no.
  * Entry: X the pattern (0 to 7). Exit: as the erosion; X kept, Y twice X.
  */
-void ErodePattern05CC058(void)
+void ErodePattern05CC058(uint8_t piece)
 {
-    erode_pattern(0xB869, ErodeVramWords05CC09F, 0xB868);
+    erode_pattern(piece, 0xB869, ErodeVramWords05CC09F, 0xB868);
 }
 
 void abi_ErodePattern05CC058(void)
 {
-    ErodePattern05CC058();
+    ErodePattern05CC058(cpu.x);
 }
 
 /*
@@ -3425,14 +3314,14 @@ void abi_ErodePattern05CC058(void)
  * WAITS: no.
  * Entry: zBiosCl-Ch the address, zTemp00-02 the row and masks. Exit: zBiosCl-Ch 64 on; Y kept.
  */
-void ErodeVramWords072C541(void)
+void ErodeVramWords072C541(uint8_t y)
 {
-    DissolveWordsAt(0xBD41, cpu.y);
+    DissolveWordsAt(0xBD41, y);
 }
 
 void abi_ErodeVramWords072C541(void)
 {
-    ErodeVramWords072C541();
+    ErodeVramWords072C541(cpu.y);
 }
 
 /*
@@ -3443,14 +3332,14 @@ void abi_ErodeVramWords072C541(void)
  * WAITS: no.
  * Entry: X the pattern (0 to 7). Exit: as the erosion; X kept, Y twice X.
  */
-void ErodePattern072C520(void)
+void ErodePattern072C520(uint8_t piece)
 {
-    erode_pattern(0xBD31, ErodeVramWords072C541, 0xBD30);
+    erode_pattern(piece, 0xBD31, ErodeVramWords072C541, 0xBD30);
 }
 
 void abi_ErodePattern072C520(void)
 {
-    ErodePattern072C520();
+    ErodePattern072C520(cpu.x);
 }
 
 /*
@@ -3462,14 +3351,14 @@ void abi_ErodePattern072C520(void)
  * WAITS: no.
  * Entry: zBiosCl-Ch the address, zTemp00-02 the row and masks. Exit: zBiosCl-Ch 64 on; Y kept.
  */
-void ErodeVramWords0B4D1BD(void)
+void ErodeVramWords0B4D1BD(uint8_t y)
 {
-    DissolveWordsAt(0xC1BD, cpu.y);
+    DissolveWordsAt(0xC1BD, y);
 }
 
 void abi_ErodeVramWords0B4D1BD(void)
 {
-    ErodeVramWords0B4D1BD();
+    ErodeVramWords0B4D1BD(cpu.y);
 }
 
 /*
@@ -3480,12 +3369,12 @@ void abi_ErodeVramWords0B4D1BD(void)
  * WAITS: no.
  * Entry: X the pattern (0 to 7). Exit: as the erosion; X kept, Y twice X.
  */
-void ErodePattern0B4D19E(void)
+void ErodePattern0B4D19E(uint8_t piece)
 {
-    erode_pattern(0xC1AF, ErodeVramWords0B4D1BD, 0xC1AE);
+    erode_pattern(piece, 0xC1AF, ErodeVramWords0B4D1BD, 0xC1AE);
 }
 
 void abi_ErodePattern0B4D19E(void)
 {
-    ErodePattern0B4D19E();
+    ErodePattern0B4D19E(cpu.x);
 }

@@ -1267,7 +1267,7 @@ StartWithSpeedByWorkE0D5D_at0:
 ; WHAT IT DOES: Runs the routine for the object's state (Stage 08's overlay).
 ; HOW: A jump table by the state.
 ; WAITS: no.
-; Entry: X the object. Exit: A, X, Y and the flags as its last instruction or call left them.
+; Entry: X the object. Exit: X kept; no caller reads more.
 ActByState0D5E_0A6Jumps = $C8B8 ; the routine for each state, a word each
 ActByState0D5E_0A6:
     lda a:OBJ_STATE,x
@@ -1284,7 +1284,7 @@ ActByState0D5E_0A6:
 ; WHAT IT DOES: Falls under gravity and moves by its speed (Stage 08's overlay).
 ; HOW: ApplyGravityUnlimited and ApplyVelocity.
 ; WAITS: no.
-; Entry: X the object. Exit: A, X, Y and the flags as its last instruction or call left them.
+; Entry: X the object. Exit: X kept; no caller reads more.
 FallUnderGravity0D5E:
     jsr VecApplyGravityUnlimited
     jmp VecApplyVelocity
@@ -1295,7 +1295,7 @@ FallUnderGravity0D5E:
 ; player is less than $4C away, then checks the ground ahead (TurnAtLedgeOrWall0D5E) (Stage 08's overlay).
 ; HOW: A call, SideOfPlayer, DistanceXToPlayer and a compare, then the piece.
 ; WAITS: no.
-; Entry: X the object. Exit: A, X, Y and the flags as its last instruction or call left them.
+; Entry: X the object. Exit: X kept; no caller reads more.
 WalkTowardUntilNear0D5E:
     jsr WalkWhileFrameChangesC
     jsr VecSideOfPlayer
@@ -1316,7 +1316,8 @@ WalkTowardUntilNear0D5E_at0:
 ; restarts the animation in state 4 (Stage 08's overlay).
 ; HOW: ProbeTerrain request 9, an AND of the three TileHit bytes, ProbeTerrain request $22, stores or DEC.
 ; WAITS: no.
-; Entry: X the object. Exit: A, X, Y and the flags as its last instruction or call left them.
+; Entry: X the object; Y and C as the caller left them, the first probe's column and carry. Exit: X kept; no
+; caller reads more.
 TurnAtLedgeOrWall0D5E:
     lda #$0A
     sta z:SpriteFlipMask
@@ -1359,7 +1360,7 @@ TurnAtLedgeOrWall0D5E_at2:
 ; player is $6C or more away, then checks the ground ahead (TurnAtLedgeOrWall0D5E) (Stage 08's overlay).
 ; HOW: A call, SideOfPlayer flipped, DistanceXToPlayer and a compare, then the piece.
 ; WAITS: no.
-; Entry: X the object. Exit: A, X, Y and the flags as its last instruction or call left them.
+; Entry: X the object. Exit: X kept; no caller reads more.
 WalkAwayUntilFar0D5E:
     jsr WalkWhileFrameChangesC
     jsr VecSideOfPlayer
@@ -1379,7 +1380,7 @@ WalkAwayUntilFar0D5E_at0:
 ; WHAT IT DOES: Runs the routine for the object's substate (Stage 08's overlay).
 ; HOW: A jump table by the substate.
 ; WAITS: no.
-; Entry: X the object. Exit: A, X, Y and the flags as its last instruction or call left them.
+; Entry: X the object. Exit: X kept; no caller reads more.
 ActBySubstate0D5EJumps = $CADD ; the routine for each substate, a word each
 ActBySubstate0D5E:
     lda a:OBJ_SUBSTATE,x
@@ -1397,7 +1398,8 @@ ActBySubstate0D5E:
 ; overlay).
 ; HOW: INC, a call, then a jump table by the state.
 ; WAITS: no.
-; Entry: X the object. Exit: A, X, Y and the flags as its last instruction or call left them.
+; Entry: X the object; Y as the caller left it, which State5WhenStruck0D5E hands on. Exit: X kept; no caller reads
+; more.
 ActByStateAfterStruckCheck0D5EJumps = $CC75 ; the routine for each state, a word each
 ActByStateAfterStruckCheck0D5E:
     inc a:OBJ_WORK_D,x
@@ -1417,7 +1419,7 @@ ActByStateAfterStruckCheck0D5E:
 ; player and goes to state 4 when it is less than 8 away (Stage 08's overlay).
 ; HOW: A call, a store, a test of OBJ_WORK_D's low six bits, SideOfPlayer, DistanceXToPlayer and a compare.
 ; WAITS: no.
-; Entry: X the object. Exit: A, X, Y and the flags as its last instruction or call left them.
+; Entry: X the object; Y and C as the caller left them, which reach the probe. Exit: X kept; no caller reads more.
 WalkForwardUntilClose0D5E:
     jsr WalkOnFloorOrFall0D5E
     lda a:OBJ_FACING_LEFT,x
@@ -1443,7 +1445,7 @@ WalkForwardUntilClose0D5E_at0:
 ; HOW: A call, an EOR and a store, a test of OBJ_WORK_D's low six bits, SideOfPlayer, DistanceXToPlayer and a
 ; compare.
 ; WAITS: no.
-; Entry: X the object. Exit: A, X, Y and the flags as its last instruction or call left them.
+; Entry: X the object; Y and C as the caller left them, which reach the probe. Exit: X kept; no caller reads more.
 WalkBackUntilAway0D5E:
     jsr WalkOnFloorOrFall0D5E
     lda a:OBJ_FACING_LEFT,x
@@ -1469,7 +1471,7 @@ WalkBackUntilAway0D5E_at0:
 ; place a table gives by OBJ_START_ARG, and puts its X and Y speeds at their start (Stage 08's overlay).
 ; HOW: A call, a copy loop of four buffers, a table read less $3F and four stores.
 ; WAITS: no.
-; Entry: X the object. Exit: A, X, Y and the flags as its last instruction or call left them.
+; Entry: X the object. Exit: X kept; no caller reads more.
 RoamAndKeepSpeedHistory0D5EVxHi = $B2F3 ; the X speed high byte history at $B2F4; read one byte below
 RoamAndKeepSpeedHistory0D5EVxLo = $B373 ; the X speed low byte history at $B374; read one byte below
 RoamAndKeepSpeedHistory0D5EVyHi = $B3F3 ; the Y speed high byte history at $B3F4; read one byte below
@@ -1514,7 +1516,7 @@ RoamAndKeepSpeedHistory0D5E_at0:
 ; WHAT IT DOES: Runs the routine for the object's state (Stage 08's overlay).
 ; HOW: A jump table by the state.
 ; WAITS: no.
-; Entry: X the object. Exit: A, X, Y and the flags as its last instruction or call left them.
+; Entry: X the object. Exit: X kept; no caller reads more.
 ActByState0D5F_083Jumps = $D095 ; the routine for each state, a word each
 ActByState0D5F_083:
     lda a:OBJ_STATE,x
@@ -1533,7 +1535,8 @@ ActByState0D5F_083:
 ; state (Stage 08's overlay).
 ; HOW: Three pieces, two calls, then a jump table by the state.
 ; WAITS: no.
-; Entry: X the object. Exit: A, X, Y and the flags as its last instruction or call left them.
+; Entry: X the object; Y as the caller left it, which ContactWithPlayer and SkipFrameWhenSlowed0D5F may change
+; before FallWithLowerProbe0D5F probes with it. Exit: X kept; no caller reads more.
 BlockActUnlessSlowed0D5FJumps = $D19E ; the routine for each state, a word each
 BlockActUnlessSlowed0D5F:
     jsr BlockContact14By20_0D5F
@@ -1559,7 +1562,7 @@ BlockActUnlessSlowed0D5F_at0:
 ; 08's overlay).
 ; HOW: Two stores, then a jump.
 ; WAITS: no.
-; Entry: X the object. Exit: as ContactWithPlayer: C set when the player stands on it.
+; Entry: X the object. Exit: as ContactWithPlayer: C set when the player stands on it (returned).
 BlockContact14By20_0D5F:
     lda #$14
     sta z:zTemp08
@@ -1573,7 +1576,7 @@ BlockContact14By20_0D5F:
 ; (Stage 08's overlay).
 ; HOW: A compare, a test, stores.
 ; WAITS: no.
-; Entry: X the object. Exit: A, X, Y and the flags as its last instruction or call left them.
+; Entry: X the object. Exit: X and Y kept; BlockActUnlessSlowed0D5F reads only X and Y.
 State4WhenDead0D5F:
     lda a:OBJ_STATE,x
     cmp #$04
@@ -1595,7 +1598,8 @@ State4WhenDead0D5F_at0:
 ; 08's overlay).
 ; HOW: Compares of the state and the mode; a table read by $18 plus the count.
 ; WAITS: no.
-; Entry: X the object. Exit: C set when the frame is skipped; else C clear.
+; Entry: X the object; Y as the caller left it. Exit: C set when the frame is skipped, else C clear (returned); Y
+; the pattern's index when time is slowed in a state other than 0 and 4, else kept (through *y).
 SkipFrameWhenSlowed0D5FMode1 = $A146 ; the time-slowing pattern bytes read in the other modes; nonzero skips
 SkipFrameWhenSlowed0D5FMode2 = $A166 ; the time-slowing pattern bytes read in mode 2; nonzero skips
 SkipFrameWhenSlowed0D5F:
@@ -1638,7 +1642,7 @@ SkipFrameWhenSlowed0D5F_at0:
 ; HOW: LoadObjectRecord, a loop of ClearObjectInY and StartObjectAtPlace counting OBJ_START_ARG down, an AND and
 ; EOR, three calls.
 ; WAITS: no.
-; Entry: X the object. Exit: A, X, Y and the flags as its last instruction or call left them.
+; Entry: X the object. Exit: X kept; no caller reads more.
 StartWithKind52Followers0D5F:
     jsr VecLoadObjectRecord
     lda a:OBJ_START_ARG,x
@@ -1684,7 +1688,7 @@ StartWithKind52Followers0D5F_at0:
 ; WHAT IT DOES: Runs CountWaitThenState2_0D5F and CountWaitThenState3_0D5F (Stage 08's overlay).
 ; HOW: Two calls.
 ; WAITS: no.
-; Entry: X the object. Exit: A, X, Y and the flags as its last instruction or call left them.
+; Entry: X the object. Exit: X kept; no caller reads more.
 CountBothWaits0D5F:
     jsr CountWaitThenState2_0D5F
     jsr CountWaitThenState3_0D5F
@@ -1696,7 +1700,7 @@ CountBothWaits0D5F:
 ; restarts the animation in state 2 (Stage 08's overlay).
 ; HOW: An ORA test, a call and stores, or a 16-bit subtract.
 ; WAITS: no.
-; Entry: X the object. Exit: A, X, Y and the flags as its last instruction or call left them.
+; Entry: X the object. Exit: X kept; CountBothWaits0D5F reads only X.
 CountWaitThenState2_0D5F:
     lda a:OBJ_WORK_D,x
     ora a:OBJ_WORK_E,x
@@ -1723,7 +1727,7 @@ CountWaitThenState2_0D5F_at0:
 ; random word (RandomWordFG0D5F) and restarts the animation in state 3, substate 0 (Stage 08's overlay).
 ; HOW: A test, an ORA test, a call and stores, or a 16-bit subtract.
 ; WAITS: no.
-; Entry: X the object. Exit: A, X, Y and the flags as its last instruction or call left them.
+; Entry: X the object. Exit: X kept; CountBothWaits0D5F reads only X.
 CountWaitThenState3_0D5F:
     lda a:OBJ_X_HI,x
     bne CountWaitThenState3_0D5F_at0
@@ -1753,7 +1757,7 @@ CountWaitThenState3_0D5F_at0:
 ; WHAT IT DOES: Runs the routine for the object's substate (Stage 08's overlay).
 ; HOW: A jump table by the substate.
 ; WAITS: no.
-; Entry: X the object. Exit: A, X, Y and the flags as its last instruction or call left them.
+; Entry: X the object. Exit: X kept; no caller reads more.
 ActBySubstate0D5FJumps = $D3D0 ; the routine for each substate, a word each
 ActBySubstate0D5F:
     lda a:OBJ_SUBSTATE,x
@@ -1770,7 +1774,7 @@ ActBySubstate0D5F:
 ; WHAT IT DOES: Runs the routine for the object's state (Stage 08's overlay).
 ; HOW: A jump table by the state.
 ; WAITS: no.
-; Entry: X the object. Exit: A, X, Y and the flags as its last instruction or call left them.
+; Entry: X the object. Exit: X kept; no caller reads more.
 ActByState0D5F_54AJumps = $D55C ; the routine for each state, a word each
 ActByState0D5F_54A:
     lda a:OBJ_STATE,x
@@ -1787,7 +1791,7 @@ ActByState0D5F_54A:
 ; WHAT IT DOES: Runs ActByState0D5F_630, then KeepYOfWorkFSlot0D5F (Stage 08's overlay).
 ; HOW: A call and a jump.
 ; WAITS: no.
-; Entry: X the object. Exit: A, X, Y and the flags as its last instruction or call left them.
+; Entry: X the object. Exit: X kept; no caller reads more.
 ActThenKeepYOfSlot0D5F:
     jsr ActByState0D5F_630
     jmp KeepYOfWorkFSlot0D5F
@@ -1797,7 +1801,8 @@ ActThenKeepYOfSlot0D5F:
 ; WHAT IT DOES: Runs the routine for the object's state (Stage 08's overlay).
 ; HOW: A jump table by the state.
 ; WAITS: no.
-; Entry: X the object. Exit: A, X, Y and the flags as its last instruction or call left them.
+; Entry: X the object. Exit: X kept by each state's routine (StartWithKind55Step0D5F, WaitThenSoundAndHitBox0D5F,
+; AnimateHitBoxForCount0D5F); ActThenKeepYOfSlot0D5F reads only X.
 ActByState0D5F_630Jumps = $D642 ; the routine for each state, a word each
 ActByState0D5F_630:
     lda a:OBJ_STATE,x
@@ -1815,7 +1820,8 @@ ActByState0D5F_630:
 ; the state on (Stage 08's overlay).
 ; HOW: DEC, SoundCommand, stores, INC.
 ; WAITS: no.
-; Entry: X the object. Exit: A, X, Y and the flags as its last instruction or call left them.
+; Entry: X the object; Y as the caller left it, which SoundCommand keeps. Exit: X kept; ActThenKeepYOfSlot0D5F
+; reads only X.
 WaitThenSoundAndHitBox0D5F:
     dec a:OBJ_WORK_E,x
     bne WaitThenSoundAndHitBox0D5F_at0
@@ -1835,7 +1841,7 @@ WaitThenSoundAndHitBox0D5F_at0:
 ; (Stage 08's overlay).
 ; HOW: A test, LoadObjectRecord, two stores.
 ; WAITS: no.
-; Entry: X the object. Exit: A, X, Y and the flags as its last instruction or call left them.
+; Entry: X the object. Exit: X kept; no caller reads more.
 StartWithFrameFromArg0D5F:
     lda a:OBJ_STATE,x
     bne StartWithFrameFromArg0D5F_at0

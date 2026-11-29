@@ -85,9 +85,9 @@ MaskVramRowsRandomLong:
     ldx #$80
 MaskVramRowsRandomLong_at0:
     lda a:VDC_DATA_LO
-    sta a:$3B3F,x
+    sta a:StageMaskBuffer-1,x
     lda a:VDC_DATA_HI
-    sta a:$3B3E,x
+    sta a:StageMaskBuffer-2,x
     dex
     dex
     bne MaskVramRowsRandomLong_at0
@@ -130,9 +130,9 @@ MaskVramRowsRandomLong_at6:
 MaskVramRowsRandomLong_at3:
     ldx #$80
 MaskVramRowsRandomLong_at7:
-    lda a:$3B3F,x
+    lda a:StageMaskBuffer-1,x
     sta a:VDC_DATA_LO
-    lda a:$3B3E,x
+    lda a:StageMaskBuffer-2,x
     sta a:VDC_DATA_HI
     dex
     dex

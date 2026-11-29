@@ -1020,13 +1020,14 @@ VramListFromTableQ:
 ; Every overlay has its own copy of these 15 bytes with its own table, so each is a routine of its own; VramListFromIndex branches here.
 ; WAITS: no.
 ; Entry: A the list number ($80 or more). Exit: as VramListRun.
+VramListFromTableRLists = $8F58 ; a table of VRAM list pointers
 VramListFromTableR:
     asl a
     tay
-    lda a:$8F58,y
-    sta z:$14
-    lda a:$8F59,y
-    sta z:$15
+    lda a:VramListFromTableRLists,y
+    sta z:zProduct1
+    lda a:VramListFromTableRLists+1,y
+    sta z:zProduct2
     cly
     bra VramListRun
 
@@ -1057,13 +1058,14 @@ VramListFromTableS:
 ; Every overlay has its own copy of these 15 bytes with its own table, so each is a routine of its own; VramListFromIndex branches here.
 ; WAITS: no.
 ; Entry: A the list number ($80 or more). Exit: as VramListRun.
+VramListFromTableTLists = $9089 ; a table of VRAM list pointers
 VramListFromTableT:
     asl a
     tay
-    lda a:$9089,y
-    sta z:$14
-    lda a:$908A,y
-    sta z:$15
+    lda a:VramListFromTableTLists,y
+    sta z:zProduct1
+    lda a:VramListFromTableTLists+1,y
+    sta z:zProduct2
     cly
     bra VramListRun
 
@@ -1075,13 +1077,14 @@ VramListFromTableT:
 ; Every overlay has its own copy of these 15 bytes with its own table, so each is a routine of its own; VramListFromIndex branches here.
 ; WAITS: no.
 ; Entry: A the list number ($80 or more). Exit: as VramListRun.
+VramListFromTableULists = $917E ; a table of VRAM list pointers
 VramListFromTableU:
     asl a
     tay
-    lda a:$917E,y
-    sta z:$14
-    lda a:$917F,y
-    sta z:$15
+    lda a:VramListFromTableULists,y
+    sta z:zProduct1
+    lda a:VramListFromTableULists+1,y
+    sta z:zProduct2
     cly
     bra VramListRun
 

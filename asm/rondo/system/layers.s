@@ -329,21 +329,24 @@ ScrollXPlusOffsetB_at1:
 ; HOW: The body is scroll_plus_offset's; the table is at $AB09.
 ; WAITS: no.
 ; Entry, exit: as ScrollXPlusOffset.
+ScrollXPlusOffsetCLoAlt = $AB07 ; the alternate offset low bytes
+ScrollXPlusOffsetCLo = $AB09 ; the offset low bytes
+ScrollXPlusOffsetCHi = $AB0B ; the offset high bytes
 ScrollXPlusOffsetC:
     lda a:ScrollOffsetSwitch
     beq ScrollXPlusOffsetC_at0
     lda a:ScrollXLo,x
     clc
-    adc a:$AB07,y
+    adc a:ScrollXPlusOffsetCLoAlt,y
     bra ScrollXPlusOffsetC_at1
 ScrollXPlusOffsetC_at0:
     lda a:ScrollXLo,x
     clc
-    adc a:$AB09,y
+    adc a:ScrollXPlusOffsetCLo,y
 ScrollXPlusOffsetC_at1:
     sta z:zTemp02
     lda a:ScrollXHiScreen,x
-    adc a:$AB0B,y
+    adc a:ScrollXPlusOffsetCHi,y
     and #$0F
     sta z:zTemp03
     rts
@@ -474,6 +477,7 @@ AdvanceScrollXB:
 ; HOW: See advance_scroll.
 ; WAITS: no.
 ; Entry, exit: as AdvanceScrollX.
+AdvanceScrollXCSigns = $AAB0 ; AdvanceScrollX's sign extension by the step's sign
 AdvanceScrollXC:
     lda a:ScrollStepXHi,x
     rol a
@@ -488,7 +492,7 @@ AdvanceScrollXC:
     adc a:ScrollXLo,x
     sta a:ScrollXLo,x
     lda #$00
-    adc a:$AAB0,y
+    adc a:AdvanceScrollXCSigns,y
     pha
     clc
     adc a:ScrollXHi,x

@@ -1293,12 +1293,13 @@ ProbeBoxesFlagged10C0_at0:
 ; WAITS: no.
 ; Entry: A probe, X object. Exit: A 4, N 0, Z 1, C 1, Y 16, X kept, V from the last column's read or add.
 ; Clobbers zTemp00-0D.
+ProbeBoxes12D0Probes = $D09B ; the probe table: a pointer to each probe's four columns of offsets
 ProbeBoxes12D0:
     asl a
     tay
-    lda a:$D09B,y
+    lda a:ProbeBoxes12D0Probes,y
     sta z:zTemp0C
-    lda a:$D09C,y
+    lda a:ProbeBoxes12D0Probes+1,y
     sta z:zTemp0D
     cly
     sty z:zTemp0A
@@ -1357,15 +1358,16 @@ ProbeBoxes12D0_at0:
 ; HOW: The shared second-look body with the same table at $D09B.
 ; WAITS: no.
 ; Entry, exit: as ProbeBoxes12D0.
+ProbeBoxesFlagged12D0Probes = $D09B ; the probe table: a pointer to each probe's four columns of offsets
 ProbeBoxesFlagged12D0:
     pha
     jsr ProbeBoxes12D0
     pla
     asl a
     tay
-    lda a:$D09B,y
+    lda a:ProbeBoxesFlagged12D0Probes,y
     sta z:zTemp0C
-    lda a:$D09C,y
+    lda a:ProbeBoxesFlagged12D0Probes+1,y
     sta z:zTemp0D
     cly
     sty z:zTemp0A

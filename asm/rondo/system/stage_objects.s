@@ -790,6 +790,7 @@ SetUpStageObjectsP_at0:
 ; WAITS: it can wait where a handler's code does.
 ; Entry: X the caller's. Exit: as RunObjects.
 StageObjectRecordsQ = $9D8A ; four bytes by zField83: the stream's place, the axis, clear the flags
+SetUpStageObjectsQStreamBankOffset = $AD1B ; the second bank pair's offset above the RAM base bank
 SetUpStageObjectsQ:
     jsr VecClearEnemySlots
     jsr MapOverlayBank7
@@ -817,7 +818,7 @@ SetUpStageObjectsQ_at0:
     tam #$20
     inc a
     tam #$40
-    lda a:$AD1B
+    lda a:SetUpStageObjectsQStreamBankOffset
     clc
     adc z:zRamBaseBank
     tam #$20
@@ -887,6 +888,7 @@ SetUpStageObjectsR_at0:
 ; WAITS: it can wait where a handler's code does.
 ; Entry: X the caller's. Exit: as RunObjects.
 StageObjectRecordsS = $9D54 ; four bytes by zField83: the stream's place, the axis, clear the flags
+SetUpStageObjectsSStreamBankOffset = $AD36 ; the second bank pair's offset above the RAM base bank
 SetUpStageObjectsS:
     jsr VecClearEnemySlots
     jsr MapOverlayBank7
@@ -914,7 +916,7 @@ SetUpStageObjectsS_at0:
     tam #$20
     inc a
     tam #$40
-    lda a:$AD36
+    lda a:SetUpStageObjectsSStreamBankOffset
     clc
     adc z:zRamBaseBank
     tam #$20
@@ -935,6 +937,7 @@ SetUpStageObjectsS_at0:
 ; WAITS: it can wait where a handler's code does.
 ; Entry: X the caller's. Exit: as RunObjects.
 StageObjectRecordsT = $9F7E ; four bytes by zField83: the stream's place, the axis, clear the flags
+SetUpStageObjectsTStreamBankOffset = $ACF7 ; the second bank pair's offset above the RAM base bank
 SetUpStageObjectsT:
     jsr VecClearEnemySlots
     jsr MapOverlayBank7
@@ -962,7 +965,7 @@ SetUpStageObjectsT_at0:
     tam #$20
     inc a
     tam #$40
-    lda a:$ACF7
+    lda a:SetUpStageObjectsTStreamBankOffset
     clc
     adc z:zRamBaseBank
     tam #$20
@@ -983,6 +986,7 @@ SetUpStageObjectsT_at0:
 ; WAITS: it can wait where a handler's code does.
 ; Entry: X the caller's. Exit: as RunObjects.
 StageObjectRecordsU = $9E26 ; four bytes by zField83: the stream's place, the axis, clear the flags
+SetUpStageObjectsUStreamBankOffset = $AD31 ; the second bank pair's offset above the RAM base bank
 SetUpStageObjectsU:
     jsr VecClearEnemySlots
     jsr MapOverlayBank7
@@ -1010,7 +1014,7 @@ SetUpStageObjectsU_at0:
     tam #$20
     inc a
     tam #$40
-    lda a:$AD31
+    lda a:SetUpStageObjectsUStreamBankOffset
     clc
     adc z:zRamBaseBank
     tam #$20

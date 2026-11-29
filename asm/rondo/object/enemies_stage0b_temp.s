@@ -245,13 +245,14 @@ NoOpStateA:
 ; WAITS: no.
 ; Entry: X object. Exit: A the low speed byte; N, Z from it; C bit 7 of the facing byte; Y the
 ; entry's offset; X kept.
+SetXSpeedFromFacingSpeeds = $BD0F ; X speed words by facing
 SetXSpeedFromFacing:
     lda a:OBJ_FACING_LEFT,x
     asl a
     tay
-    lda a:$BD10,y
+    lda a:SetXSpeedFromFacingSpeeds+1,y
     sta a:OBJ_VX_HI,x
-    lda a:$BD0F,y
+    lda a:SetXSpeedFromFacingSpeeds,y
     sta a:OBJ_VX_LO,x
     rts
 
@@ -315,9 +316,10 @@ NoOpStateB:
 ; WAITS: no.
 ; Entry: X object. Exit: A 8; N, Z from the step byte's new value; Y the facing byte; X and C
 ; kept.
+LaunchHopByFacingVxHis = $C01E ; the X speed high bytes this routine reads
 LaunchHopByFacing:
     ldy a:OBJ_FACING_LEFT,x
-    lda a:$C01E,y
+    lda a:LaunchHopByFacingVxHis,y
     sta a:OBJ_VX_HI,x
     lda #$FD
     sta a:OBJ_VY_HI,x
@@ -357,13 +359,14 @@ CountdownStopThenState2_at1:
 ; WAITS: no.
 ; Entry: X object, Y the list's offset, D clear. Exit: as StepObjectFrames. Clobbers zTemp00,
 ; zTemp10-11.
+StepFramesFacingPlayerDLists = $B60A ; a list's address by index
 StepFramesFacingPlayerD:
     jsr VecSideOfPlayer
     and #$01
     sta a:OBJ_FACING_LEFT,x
-    lda a:$B60A,y
+    lda a:StepFramesFacingPlayerDLists,y
     sta z:zTemp10
-    lda a:$B60B,y
+    lda a:StepFramesFacingPlayerDLists+1,y
     sta z:zTemp11
     jmp VecStepObjectFrames
 
@@ -376,18 +379,20 @@ StepFramesFacingPlayerD:
 ; WAITS: no.
 ; Entry: X object, D clear. Exit: A the side bit (0) or the new X speed's high byte after the
 ; negate, N, Z, C and V from it; Y the entry's offset; X kept. Clobbers zTemp00.
+PickSpeedAndTurnFromTableVxLos = $B6E2 ; the X speed words this routine reads
+PickSpeedAndTurnFromTableVyLos = $B6E4 ; the Y speed words this routine reads
 PickSpeedAndTurnFromTable:
     lda a:OBJ_WORK_I,x
     asl a
     asl a
     tay
-    lda a:$B6E3,y
+    lda a:PickSpeedAndTurnFromTableVxLos+1,y
     sta a:OBJ_VX_HI,x
-    lda a:$B6E2,y
+    lda a:PickSpeedAndTurnFromTableVxLos,y
     sta a:OBJ_VX_LO,x
-    lda a:$B6E5,y
+    lda a:PickSpeedAndTurnFromTableVyLos+1,y
     sta a:OBJ_VY_HI,x
-    lda a:$B6E4,y
+    lda a:PickSpeedAndTurnFromTableVyLos,y
     sta a:OBJ_VY_LO,x
     inc a:OBJ_WORK_E,x
     jsr VecSideOfPlayer
@@ -542,6 +547,8 @@ SwingOnCosineB:
 ; WAITS: no.
 ; Entry: X object, D clear. Exit: first step: A the timer, N, Z from the new step, C and V from
 ; NextRandom, Y its index; later as TurnOnRandomBeatWalkFollowC.
+TurnOnRandomBeatWalkCVxHis = $B87B ; the X speeds this routine reads
+TurnOnRandomBeatWalkCWorkDs = $B87F ; what OBJ_WORK_D gets
 TurnOnRandomBeatWalkC:
     lda a:OBJ_SUBSTATE,x
     bne TurnOnRandomBeatWalkFollowC
@@ -549,14 +556,14 @@ TurnOnRandomBeatWalkC:
     and #$01
     asl a
     tay
-    lda a:$B87B,y
+    lda a:TurnOnRandomBeatWalkCVxHis,y
     sta a:OBJ_VX_HI,x
-    lda a:$B87B+1,y
+    lda a:TurnOnRandomBeatWalkCVxHis+1,y
     sta a:OBJ_VX_LO,x
     jsr VecNextRandom
     and #$07
     tay
-    lda a:$B87F,y
+    lda a:TurnOnRandomBeatWalkCWorkDs,y
     sta a:OBJ_WORK_D,x
     stz a:OBJ_ANIM_STEP,x
     stz a:OBJ_ANIM_TIMER,x
@@ -593,6 +600,7 @@ TurnOnRandomBeatWalkFollowC_done:
 ; WAITS: no.
 ; Entry: X object, D clear. Exit: A $40 and N, Z clear; C from the side compare; V from the
 ; random numbers; Y the table index.
+StartFlyerAtRandomWaits = $BA49 ; OBJ_WORK_G, four at random
 StartFlyerAtRandom:
     jsr VecLoadObjectRecord
     lda #$8F
@@ -603,7 +611,7 @@ StartFlyerAtRandom:
     jsr VecNextRandom
     and #$03
     tay
-    lda a:$BA49,y
+    lda a:StartFlyerAtRandomWaits,y
     sta a:OBJ_WORK_G,x
     jsr VecSideOfPlayer
     and #$01
@@ -624,6 +632,8 @@ StartFlyerAtRandom:
 ; WAITS: no.
 ; Entry: X object, D clear. Exit: A the Y byte, N, Z from it; C, V from the second NextRandom;
 ; Y its index. Clobbers zTemp00.
+PlaceAtRandomOnEdgeXs = $BA8A ; X words by facing and three random bits
+PlaceAtRandomOnEdgeYs = $BABA ; four Y low bytes
 PlaceAtRandomOnEdge:
     lda #$10
     sta z:zTemp00
@@ -642,15 +652,15 @@ PlaceAtRandomOnEdge_at0:
     clc
     adc z:zTemp00
     tay
-    lda a:$BA8B,y
+    lda a:PlaceAtRandomOnEdgeXs+1,y
     sta a:OBJ_X_HI,x
-    lda a:$BA8A,y
+    lda a:PlaceAtRandomOnEdgeXs,y
     sta a:OBJ_X_LO,x
     stz a:OBJ_Y_HI,x
     jsr VecNextRandom
     and #$03
     tay
-    lda a:$BABA,y
+    lda a:PlaceAtRandomOnEdgeYs,y
     sta a:OBJ_Y_LO,x
     rts
 
@@ -663,7 +673,7 @@ PlaceAtRandomOnEdge_at0:
 ; WAITS: no.
 ; Entry: X object, D clear. Exit: as the last test, add or compare left them; Y 0 after the scale.
 SwoopOnCosineC:
-    lda a:$2ABC
+    lda a:OBJ_FRAME+84
     cmp #$04
     beq SwoopOnCosine_at0
     lda #$A0
@@ -787,6 +797,7 @@ BurstWhenFlaggedHitB_at0:
 ; HOW: The body SpawnSixPiecesA has, with this type and table.
 ; WAITS: no.
 ; Entry: X object, D clear. Exit: as SpawnSixPiecesA.
+SpawnSixPiecesBPieces = $B596 ; four bytes per piece: OBJ_WORK_D, OBJ_WORK_E, X and Y speed high bytes
 SpawnSixPiecesB:
     cly
 SpawnSixPiecesB_at1:
@@ -800,13 +811,13 @@ SpawnSixPiecesB_at1:
     asl a
     asl a
     tax
-    lda a:$B596,x
+    lda a:SpawnSixPiecesBPieces,x
     sta a:OBJ_WORK_D,y
-    lda a:$B597,x
+    lda a:SpawnSixPiecesBPieces+1,x
     sta a:OBJ_WORK_E,y
-    lda a:$B598,x
+    lda a:SpawnSixPiecesBPieces+2,x
     sta a:OBJ_VX_HI,y
-    lda a:$B599,x
+    lda a:SpawnSixPiecesBPieces+3,x
     sta a:OBJ_VY_HI,y
     ldx z:zRichterObject
     ldy z:zHitSlot
@@ -954,6 +965,7 @@ SpawnType2AThenRestartTimer_at2:
 ; script: the draft stops there, so liftcmp does not judge them.
 ; WAITS: no.
 ; Entry, exit: as PickStateByPlayerDistance.
+PickStateByPlayerDistanceCStates = $B663 ; the states this routine picks from
 PickStateByPlayerDistanceC:
     stz a:OBJ_SUBSTATE,x
     lda a:OBJ_X_HI,x
@@ -971,7 +983,7 @@ PickStateByPlayerDistanceC_at1:
     jsr VecPlayerDistanceSum
     and #$0F
     tay
-    lda a:$B663,y
+    lda a:PickStateByPlayerDistanceCStates,y
     sta a:OBJ_STATE,x
     rts
 
@@ -1070,22 +1082,25 @@ KnockedUpWhenHit_at0:
 ; WAITS: no.
 ; Entry: X object, D clear. Exit: A the half height, N, Z from it, C from the row's shift, V from the subtract
 ; of $29, Y the row's offset.
+SetHitboxFromFrameRowsCRows = $C2B9 ; each frame's row
+SetHitboxFromFrameRowsCDxs = $C2D2 ; the hitbox offsets by row
+SetHitboxFromFrameRowsCHalfWs = $C2D4 ; the hitbox half sizes by row
 SetHitboxFromFrameRowsC:
     lda a:OBJ_FRAME,x
     sec
     sbc #$29
     tay
-    lda a:$C2B9,y
+    lda a:SetHitboxFromFrameRowsCRows,y
     asl a
     asl a
     tay
-    lda a:$C2D2,y
+    lda a:SetHitboxFromFrameRowsCDxs,y
     sta a:OBJ_HITBOX_DX,x
-    lda a:$C2D3,y
+    lda a:SetHitboxFromFrameRowsCDxs+1,y
     sta a:OBJ_HITBOX_DY,x
-    lda a:$C2D4,y
+    lda a:SetHitboxFromFrameRowsCHalfWs,y
     sta a:OBJ_HITBOX_HALF_W,x
-    lda a:$C2D5,y
+    lda a:SetHitboxFromFrameRowsCHalfWs+1,y
     sta a:OBJ_HITBOX_HALF_H,x
     rts
 
@@ -1099,6 +1114,8 @@ SetHitboxFromFrameRowsC:
 ; WAITS: no.
 ; Entry: X object, D clear. Exit: state 0: as LoadObjectRecord; otherwise A the facing, N, Z from it, C 0, V from
 ; the subtract of $29, Y the row's offset.
+FollowPreviousPieceDxs = $C2EE ; the hitbox offsets this routine reads
+FollowPreviousPieceHalfWs = $C2F0 ; the hitbox half sizes this routine reads
 FollowPreviousPiece:
     lda a:OBJ_STATE,x
     bne FollowPreviousPiece_at0
@@ -1108,9 +1125,9 @@ FollowPreviousPiece_at0:
     tay
     dey
     jsr VecCopyObjectPlaceBack
-    lda a:$324F,x
+    lda a:OBJ_HIT_REACTION+87,x
     sta a:OBJ_HITBOX_ON,x
-    lda a:$2A67,x
+    lda a:OBJ_FRAME-1,x
     sec
     sbc #$29
     cmp #$13
@@ -1120,15 +1137,15 @@ FollowPreviousPiece_at1:
     asl a
     asl a
     tay
-    lda a:$C2EE,y
+    lda a:FollowPreviousPieceDxs,y
     sta a:OBJ_HITBOX_DX,x
-    lda a:$C2EF,y
+    lda a:FollowPreviousPieceDxs+1,y
     sta a:OBJ_HITBOX_DY,x
-    lda a:$C2F0,y
+    lda a:FollowPreviousPieceHalfWs,y
     sta a:OBJ_HITBOX_HALF_W,x
-    lda a:$C2F1,y
+    lda a:FollowPreviousPieceHalfWs+1,y
     sta a:OBJ_HITBOX_HALF_H,x
-    lda a:$2ABF,x
+    lda a:OBJ_FRAME+87,x
     sta a:OBJ_FACING_LEFT,x
     rts
 
@@ -1266,6 +1283,7 @@ SwingOnCosineThenLeapAtPlayer_at0:
 ; WAITS: no.
 ; Entry: X object, Y kept to the frame step, D clear. Exit: state 0: A the X speed's low byte, N, Z from it, C 0,
 ; V from ApplyVelocityY, Y the facing index; later A, N, Z, C, V from ApplyVelocityX, Y the step's.
+LaunchWithSoundThenDriftSpeeds = $B992 ; X speed words by facing
 LaunchWithSoundThenDrift:
     lda a:OBJ_STATE,x
     bne LaunchWithSoundThenDrift_at0
@@ -1278,9 +1296,9 @@ LaunchWithSoundThenDrift:
     lda a:OBJ_FACING_LEFT,x
     asl a
     tay
-    lda a:$B993,y
+    lda a:LaunchWithSoundThenDriftSpeeds+1,y
     sta a:OBJ_VX_HI,x
-    lda a:$B992,y
+    lda a:LaunchWithSoundThenDriftSpeeds,y
     sta a:OBJ_VX_LO,x
     rts
 LaunchWithSoundThenDrift_at0:
@@ -1336,6 +1354,7 @@ StartAtRandomSpeedAndHeight:
 ; WAITS: no.
 ; Entry: X object, D clear. Exit: A 2 and N, Z clear, C and V from the add of $48 when it charged; else as the
 ; animation step, the position test or the distance compare left them.
+ChargeWhenPlayerNearBVxHis = $B5F3 ; the X speed high byte by facing
 ChargeWhenPlayerNearB:
     cly
     jsr StepFramesFacingPlayerD
@@ -1351,7 +1370,7 @@ ChargeWhenPlayerNearB:
     and #$80
     sta a:OBJ_SCROLL_BAND,x
     ldy a:OBJ_FACING_LEFT,x
-    lda a:$B5F3,y
+    lda a:ChargeWhenPlayerNearBVxHis,y
     sta a:OBJ_VX_HI,x
     lda #$02
     sta a:OBJ_VY_HI,x

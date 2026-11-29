@@ -1680,15 +1680,16 @@ TerrainLookupI_at0:
 ; The same code as TerrainLookupAlt; this overlay's probe table is at $D2CF.
 ; WAITS: no.
 ; Entry and exit: as TerrainLookupI.
+TerrainLookupAltIProbes = $D2CF ; the probe table: a pointer to each probe's four columns of offsets
 TerrainLookupAltI:
     pha
     jsr TerrainLookupI
     pla
     asl a
     tay
-    lda a:$D2CF,y
+    lda a:TerrainLookupAltIProbes,y
     sta z:zTemp0C
-    lda a:$D2D0,y
+    lda a:TerrainLookupAltIProbes+1,y
     sta z:zTemp0D
     cly
     sty z:zTemp0A
@@ -1827,15 +1828,16 @@ TerrainLookupJ_at0:
 ; The same code as TerrainLookupAlt; this overlay's probe table is at $D9A2.
 ; WAITS: no.
 ; Entry and exit: as TerrainLookupJ.
+TerrainLookupAltJProbes = $D9A2 ; the probe table: a pointer to each probe's four columns of offsets
 TerrainLookupAltJ:
     pha
     jsr TerrainLookupJ
     pla
     asl a
     tay
-    lda a:$D9A2,y
+    lda a:TerrainLookupAltJProbes,y
     sta z:zTemp0C
-    lda a:$D9A3,y
+    lda a:TerrainLookupAltJProbes+1,y
     sta z:zTemp0D
     cly
     sty z:zTemp0A
@@ -1974,15 +1976,16 @@ TerrainLookupK_at0:
 ; The same code as TerrainLookupAlt; this overlay's probe table is at $D6C8.
 ; WAITS: no.
 ; Entry and exit: as TerrainLookupK.
+TerrainLookupAltKProbes = $D6C8 ; the probe table: a pointer to each probe's four columns of offsets
 TerrainLookupAltK:
     pha
     jsr TerrainLookupK
     pla
     asl a
     tay
-    lda a:$D6C8,y
+    lda a:TerrainLookupAltKProbes,y
     sta z:zTemp0C
-    lda a:$D6C9,y
+    lda a:TerrainLookupAltKProbes+1,y
     sta z:zTemp0D
     cly
     sty z:zTemp0A

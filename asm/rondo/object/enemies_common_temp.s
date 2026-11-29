@@ -503,15 +503,17 @@ PickAngleAtRandomB:
 ; HOW: StepObjectFrames, then ApplyVelocityX.
 ; WAITS: no.
 ; Entry, exit: as WalkWhileFrameChangesB.
+WalkWhileFrameChangesDLists = $BF56 ; a list's address by index
+WalkWhileFrameChangesDVxHis = $BF5A ; the X speed high bytes by the same index
 WalkWhileFrameChangesD:
-    lda a:$BF56,y
+    lda a:WalkWhileFrameChangesDLists,y
     sta z:zTemp10
-    lda a:$BF57,y
+    lda a:WalkWhileFrameChangesDLists+1,y
     sta z:zTemp11
     jsr VecStepObjectFrames
     bcc WalkWhileFrameChangesD_at0
     ldy a:OBJ_WORK_E,x
-    lda a:$BF5A,y
+    lda a:WalkWhileFrameChangesDVxHis,y
     sta a:OBJ_VX_HI,x
     jsr VecApplyVelocityX
 WalkWhileFrameChangesD_at0:

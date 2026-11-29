@@ -285,7 +285,7 @@ StruckDoor12D0_at3:
     cmp #$06
     bcs StruckDoor12D0_at0
     lda #$0C
-    jmp $E02D
+    jmp BiosCdFade
 
 ; @routine 161B:533 FallToFloorOne161B
 ; @run 70:B533

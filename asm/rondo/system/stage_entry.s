@@ -1941,6 +1941,7 @@ LoadStageEntryP_at2:
 ; Entry: zField83 the section. Exit: A the record's last byte, Y the record's length so far, N and Z from Y.
 ; Clobbers zTemp00-01.
 StageEntryRecordsQ = $9CBA ; the section's entry record by zField83
+LoadStageEntryQXLoAdds = $8A32 ; the X low byte added to the player's start for the second character
 LoadStageEntryQ:
     stz z:zRasterStage
     lda z:zField83
@@ -1986,7 +1987,7 @@ LoadStageEntryQ:
     sta a:CameraMode
     lda (zTemp00),y
     iny
-    sta a:Scroll3E66
+    sta a:ScrollColumnBlocks
     lda (zTemp00),y
     iny
     sta a:ScrollXMinHi
@@ -2034,7 +2035,7 @@ LoadStageEntryQ_at0:
     tax
     lda a:OBJ_X_LO
     clc
-    adc a:$8A32,x
+    adc a:LoadStageEntryQXLoAdds,x
     sta a:OBJ_X_LO
     lda (zTemp00),y
     iny
@@ -2182,6 +2183,7 @@ LoadStageEntryR_at2:
 ; Entry: zField83 the section. Exit: A the record's last byte, Y the record's length so far, N and Z from Y.
 ; Clobbers zTemp00-01.
 StageEntryRecordsS = $9CD4 ; the section's entry record by zField83
+LoadStageEntrySXLoAdds = $8A32 ; the X low byte added to the player's start for the second character
 LoadStageEntryS:
     stz z:zRasterStage
     lda z:zField83
@@ -2227,7 +2229,7 @@ LoadStageEntryS:
     sta a:CameraMode
     lda (zTemp00),y
     iny
-    sta a:Scroll3E66
+    sta a:ScrollColumnBlocks
     lda (zTemp00),y
     iny
     sta a:ScrollXMinHi
@@ -2275,7 +2277,7 @@ LoadStageEntryS_at0:
     tax
     lda a:OBJ_X_LO
     clc
-    adc a:$8A32,x
+    adc a:LoadStageEntrySXLoAdds,x
     sta a:OBJ_X_LO
     lda (zTemp00),y
     iny
@@ -2302,6 +2304,7 @@ LoadStageEntryS_at2:
 ; Entry: zField83 the section. Exit: A the record's last byte, Y the record's length so far, N and Z from Y.
 ; Clobbers zTemp00-01.
 StageEntryRecordsT = $9F5E ; the section's entry record by zField83
+LoadStageEntryTXLoAdds = $8A32 ; the X low byte added to the player's start for the second character
 LoadStageEntryT:
     stz z:zRasterStage
     lda z:zField83
@@ -2347,7 +2350,7 @@ LoadStageEntryT:
     sta a:CameraMode
     lda (zTemp00),y
     iny
-    sta a:Scroll3E66
+    sta a:ScrollColumnBlocks
     lda (zTemp00),y
     iny
     sta a:ScrollXMinHi
@@ -2395,7 +2398,7 @@ LoadStageEntryT_at0:
     tax
     lda a:OBJ_X_LO
     clc
-    adc a:$8A32,x
+    adc a:LoadStageEntryTXLoAdds,x
     sta a:OBJ_X_LO
     lda (zTemp00),y
     iny
@@ -2422,6 +2425,7 @@ LoadStageEntryT_at2:
 ; Entry: zField83 the section. Exit: A the record's last byte, Y the record's length so far, N and Z from Y.
 ; Clobbers zTemp00-01.
 StageEntryRecordsU = $9CE6 ; the section's entry record by zField83
+LoadStageEntryUXLoAdds = $8A32 ; the X low byte added to the player's start for the second character
 LoadStageEntryU:
     stz z:zRasterStage
     lda z:zField83
@@ -2467,7 +2471,7 @@ LoadStageEntryU:
     sta a:CameraMode
     lda (zTemp00),y
     iny
-    sta a:Scroll3E66
+    sta a:ScrollColumnBlocks
     lda (zTemp00),y
     iny
     sta a:ScrollXMinHi
@@ -2515,7 +2519,7 @@ LoadStageEntryU_at0:
     tax
     lda a:OBJ_X_LO
     clc
-    adc a:$8A32,x
+    adc a:LoadStageEntryUXLoAdds,x
     sta a:OBJ_X_LO
     lda (zTemp00),y
     iny

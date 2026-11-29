@@ -14,6 +14,8 @@ PlaySound58A:
 ; HOW: drop_item_with_tables.
 ; WAITS: no.
 ; Entry: X object. Exit: as the last instruction that ran. The drop arm ran in no script; the draft stops there.
+MaybeDropItemByPlayerDistance1019Limits = $AC4C ; a table of the loaded overlay, compared against here
+MaybeDropItemByPlayerDistance1019Words = $AC54 ; a table of the loaded overlay, read here
 MaybeDropItemByPlayerDistance1019:
     lda a:OBJ_HIT_TAKEN,x
     cmp #$05
@@ -31,14 +33,14 @@ MaybeDropItemByPlayerDistance1019:
     asl a
     sta z:zTemp00
     jsr VecNextRandom
-    cmp a:$AC4C,y
+    cmp a:MaybeDropItemByPlayerDistance1019Limits,y
     bcs RichterStandStep1
     jsr VecPlayerDistanceSum
     and #$0F
     clc
     adc z:zTemp00
     tay
-    lda a:$AC54,y
+    lda a:MaybeDropItemByPlayerDistance1019Words,y
     sta z:zTemp00
     jsr VecFindFreeSlotFrom30
     bcc RichterStandStep1
@@ -101,6 +103,7 @@ CountDownThenStartPieceInSlots18To1B_at2:
 ; HOW: LoadObjectRecord, StepObjectFrames, SettleWhenLowOnFirstRow, SideOfPlayer, NextRandom, SetVelocityFromAngle, ApplyVelocity, AngleToPoint, TurnAngleToward, 16-bit adds in memory.
 ; WAITS: no.
 ; Entry: X object, Y kept unless the step sets it. Exit: as the last instruction that ran.
+ChaseWanderingPointWithSpeedRampOffsets = $B406 ; eight points around the player: X then Y offset, a word each
 ChaseWanderingPointWithSpeedRamp:
     lda a:OBJ_STATE,x
     bne ChaseWanderingPointWithSpeedRamp_at0
@@ -151,17 +154,17 @@ ChaseWanderingPointWithSpeedRamp_at1:
     tay
     lda a:OBJ_X_LO
     clc
-    adc a:$B406,y
+    adc a:ChaseWanderingPointWithSpeedRampOffsets,y
     sta z:zTemp08
     lda a:OBJ_X_HI
-    adc a:$B407,y
+    adc a:ChaseWanderingPointWithSpeedRampOffsets+1,y
     sta z:zTemp09
     lda a:OBJ_Y_LO
     clc
-    adc a:$B408,y
+    adc a:ChaseWanderingPointWithSpeedRampOffsets+2,y
     sta z:zTemp0A
     lda a:OBJ_Y_HI
-    adc a:$B409,y
+    adc a:ChaseWanderingPointWithSpeedRampOffsets+3,y
     sta z:zTemp0B
     jsr VecAngleToPoint
     sta z:zTemp02

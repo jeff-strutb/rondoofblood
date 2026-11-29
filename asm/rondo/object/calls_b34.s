@@ -919,10 +919,10 @@ CountDownThenSpreadStates161E_at0:
     sta a:OBJ_STATE,x
     sta a:OBJ_STATE-2,x
     stz a:OBJ_WORK_E,x
-    stz a:StageVar350E,x
+    stz a:OBJ_WORK_E-2,x
     inc a
     sta a:OBJ_STATE-1,x
-    stz a:StageVar350E+1,x
+    stz a:OBJ_WORK_E-1,x
     inc a
     sta a:OBJ_STATE+1,x
     lda #$40

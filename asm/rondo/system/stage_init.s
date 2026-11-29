@@ -121,6 +121,8 @@ InitStageC:
 ; HOW: Two loads and stores, then runs into the code InitStageC also branches to.
 ; WAITS: no.
 ; Entry: X and Y as the block moves push them. Exit: as LoadStageEntry; X and V as the set-up code left them.
+SetUpStageScrollTwice12CESetUp = $ACD5 ; the overlay's first set-up
+SetUpStageScrollTwice12CESetUpByEffect = $AD3A ; its second, for the effects that have one
 SetUpStageScrollTwice12CE:
     lda a:ScrollXHiScreen
     sta z:zBiosAl
@@ -135,7 +137,7 @@ SetUpStageScrollTwice12CE:
     pla
     sta z:zField8E
     jsr MapOverlayBank7
-    jsr $ACD5
+    jsr SetUpStageScrollTwice12CESetUp
     ldy z:zRasterEffect
     lda a:EffectSecondSetUp,y
     beq ScriptPlaceTitleObjectB
@@ -146,6 +148,6 @@ SetUpStageScrollTwice12CE:
     bsr LoadStageEntryT
     pla
     sta z:zField8E
-    jsr $AD3A
+    jsr SetUpStageScrollTwice12CESetUpByEffect
     tai KernelZeros,ScrollXFrac,$0030
     tai KernelZeros,ScrollColumnBlocks,$0088

@@ -118,10 +118,10 @@ void MariaRunObjects(void)
 {
     uint8_t slot;
 
-    JSR(0xC727, MariaRunCompanions());
+    JSR_AT(0xC727, MariaRunCompanions());
     slot = SLOT_FIRST_OBJECT;
     do {
-        JSR(0xC72B, slot = MariaRunObjectSlot(slot));
+        JSR_AT(0xC72B, slot = MariaRunObjectSlot(slot));
         slot++;
     } while (slot != SLOT_END);
 }
@@ -146,7 +146,7 @@ void abi_MariaRunObjects(void)
  */
 void MariaObjectMarkFromPlayer(uint8_t object)
 {
-    JSR(0xC387, (void)MariaObjectMarkOn(object));
+    JSR_AT(0xC387, (void)MariaObjectMarkOn(object));
     (void)MariaObjectFromPlayer(object);
 }
 

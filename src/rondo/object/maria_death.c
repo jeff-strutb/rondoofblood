@@ -51,7 +51,7 @@ MExit MariaDeathLeap(uint8_t x, uint8_t y)
     mx_animation(&e, MariaSetAnimation(animation.value));
     jsr_pop();
     jsr_push(0xC4A0);
-    mx_sound(&e, 0x60, MariaDeathSound(mx_x_from(x, y, e), mx_y_from(x, y, e)));
+    MariaDeathSound();
     jsr_pop();
     WR8(OBJ->substate[OBJECT_PLAYER], 0);
     WR8(OBJ->state[OBJECT_PLAYER], STATE_DEATH_LEAP);

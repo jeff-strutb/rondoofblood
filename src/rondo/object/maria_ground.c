@@ -98,7 +98,6 @@ MExit MariaStateWalk(uint8_t x, uint8_t y)
     MariaLedge ledge;
     bool jump, up, held;
     uint8_t facing;
-    AnimThen moved;
 
     jsr_push(0xA7EE);
     mx_columns(&e, MariaReadColumns());
@@ -117,9 +116,7 @@ MExit MariaStateWalk(uint8_t x, uint8_t y)
         jsr_pop();
         mx_floor(&e, floor);
         if (floor.how == FLOOR_NONE) {
-            moved = MariaToFall();
-            mx_animation(&e, moved.animation);
-            mx_regs(&e, moved.regs);
+            MariaToFall();
             return e;
         }
     }
@@ -163,9 +160,7 @@ MExit MariaStateWalk(uint8_t x, uint8_t y)
     jsr_pop();
     mx_regs(&e, r_c(regs_kept(), up));
     if (up) {
-        moved = MariaCrouch();
-        mx_animation(&e, moved.animation);
-        mx_regs(&e, moved.regs);
+        MariaCrouch();
         return e;
     }
     jsr_push(0xA82F);
@@ -178,9 +173,7 @@ MExit MariaStateWalk(uint8_t x, uint8_t y)
         mx_regs(&e, MariaSpeedWalk());
         return e;
     }
-    moved = MariaStand();
-    mx_animation(&e, moved.animation);
-    mx_regs(&e, moved.regs);
+    MariaStand();
     return e;
 }
 
@@ -708,7 +701,6 @@ MariaDrop MariaCrouchChecks(uint8_t x, uint8_t y)
     FootingCheck footing;
     ItemCrash crash;
     TurnWindow use;
-    AnimThen fall;
 
     jsr_push(0xA8E0);
     mx_columns(&r.e, MariaReadColumns());
@@ -720,9 +712,7 @@ MariaDrop MariaCrouchChecks(uint8_t x, uint8_t y)
     if (footing.no_floor) {
         r.dropped = true;
         mx_regs(&r.e, drop_caller());
-        fall = MariaToFall();
-        mx_animation(&r.e, fall.animation);
-        mx_regs(&r.e, fall.regs);
+        MariaToFall();
         return r;
     }
     jsr_push(0xA8E8);
@@ -921,7 +911,6 @@ MExit MariaStandUp(uint8_t x, uint8_t y)
     MExit e = mx_none();
     MariaDrop checks;
     AnimationWaitEnd wait;
-    AnimThen stand;
 
     jsr_push(0xA93D);
     checks = MariaGroundChecks(x, y);
@@ -937,9 +926,7 @@ MExit MariaStandUp(uint8_t x, uint8_t y)
         return e;
     }
     jsr_pop();
-    stand = MariaStand();
-    mx_animation(&e, stand.animation);
-    mx_regs(&e, stand.regs);
+    MariaStand();
     return e;
 }
 

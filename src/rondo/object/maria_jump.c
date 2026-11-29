@@ -443,7 +443,6 @@ MExit MariaJumpLand(uint8_t x, uint8_t y)
     MExit e = mx_none();
     uint8_t value;
     bool hard = false;
-    AnimThen stand;
 
     jsr_push(0xAABB);
     mx_lift(&e, MariaLiftByColumn(x));
@@ -469,9 +468,7 @@ MExit MariaJumpLand(uint8_t x, uint8_t y)
         value = RD8(OBJ->vy_hi[OBJECT_PLAYER]);
         mx_regs(&e, r_cmp(r_lda(regs_kept(), value), value, HARD_LANDING));
         if (value < HARD_LANDING) {
-            stand = MariaStand();
-            mx_animation(&e, stand.animation);
-            mx_regs(&e, stand.regs);
+            MariaStand();
             return e;
         }
     }
@@ -513,7 +510,6 @@ MExit MariaStateLanded(void)
     MExit e = mx_none();
     FootingCheck footing;
     AnimationWaitEnd wait;
-    AnimThen fall;
 
     jsr_push(0xAC22);
     mx_columns(&e, MariaReadColumns());
@@ -523,9 +519,7 @@ MExit MariaStateLanded(void)
     jsr_pop();
     mx_footing(&e, footing);
     if (footing.no_floor) {
-        fall = MariaToFall();
-        mx_animation(&e, fall.animation);
-        mx_regs(&e, fall.regs);
+        MariaToFall();
         return e;
     }
     jsr_push(0xAC2D);

@@ -104,20 +104,20 @@ uint8_t MariaKind2Start(void)
 {
     uint8_t slot = RD8(ZP->richter_object);
 
-    JSR(0xC964, (void)MariaObjectFromPlayer(slot));
+    JSR_AT(0xC964, (void)MariaObjectFromPlayer(slot));
     WR8(ZP->temp04, 2);
     WR8(ZP->temp06, 0xFE);
-    JSR(0xC96F, (void)MariaObjectAtPlayer(slot));
+    JSR_AT(0xC96F, (void)MariaObjectAtPlayer(slot));
     WR8(OBJ->hitbox_half_h[slot], K2_HALF_H);
     WR8(OBJ->hitbox_half_w[slot], K2_HALF_W);
     WR8(OBJ->hitbox_on[slot], 1);
-    JSR(0xC983, (void)MariaSetVelocityXFromTable(slot, 1));
-    JSR(0xC986, (void)MariaObjectFacingVelocity(slot));
+    JSR_AT(0xC983, (void)MariaSetVelocityXFromTable(slot, 1));
+    JSR_AT(0xC986, (void)MariaObjectFacingVelocity(slot));
     WR8(OBJ->fall_lo[slot], K2_FALL);
     WR8(OBJ->fall_hi[slot], 0);
     WR8(OBJ->work_n[slot], K2_WORK_N);
     WR8(OBJ->wall_turns[slot], K2_TURNS);
-    JSR(0xC99E, MariaObjectStartAnimation(slot, 0));
+    JSR_AT(0xC99E, MariaObjectStartAnimation(slot, 0));
     WR8(OBJ->frame[slot], K2_START_FRAME);
     return slot;
 }
@@ -147,15 +147,15 @@ uint8_t MariaKind2Walk(void)
     uint8_t answer, y_hi;
     bool hit;
 
-    JSR(0xC9A9, hit = MariaObjectHitByChecked(slot));
+    JSR_AT(0xC9A9, hit = MariaObjectHitByChecked(slot));
     if (hit) {
         MariaKind2Turn(slot);
         return slot;
     }
-    JSR(0xC9AE, (void)MariaObjectMove(slot));
-    JSR(0xC9B1, (void)MariaObjectFallCapped(slot));
+    JSR_AT(0xC9AE, (void)MariaObjectMove(slot));
+    JSR_AT(0xC9B1, (void)MariaObjectFallCapped(slot));
     if (RD8(OBJ->work_a[slot]) != 0) {
-        JSR(0xC9B9, (void)MariaObjectAnimationTick(slot));
+        JSR_AT(0xC9B9, (void)MariaObjectAnimationTick(slot));
     }
     y_hi = RD8(OBJ->y_hi[slot]);
     if (y_hi == K2_BELOW_SCREEN) {
@@ -163,30 +163,30 @@ uint8_t MariaKind2Walk(void)
         return slot;
     }
     if (y_hi != K2_ABOVE && !(RD8(OBJ->vy_hi[slot]) & 0x80)) {
-        JSR(0xC9D1, answer = MariaObjectProbeBelowAny(slot, K2_ROWS));
+        JSR_AT(0xC9D1, answer = MariaObjectProbeBelowAny(slot, K2_ROWS));
         if (answer != 0) {
             if (answer & K2_BIT5) {
                 MariaKind2Leap(slot);
                 return slot;
             }
-            JSR(0xC9DF, answer = MariaObjectProbeBelow(slot, 0));
+            JSR_AT(0xC9DF, answer = MariaObjectProbeBelow(slot, 0));
             if (answer == 0) {
                 MariaKind2Land(slot);
                 return slot;
             }
         }
     }
-    JSR(0xC9E6, answer = MariaObjectProbeBelowAny(slot, 0));
+    JSR_AT(0xC9E6, answer = MariaObjectProbeBelowAny(slot, 0));
     if (answer & K2_BIT5) {
         MariaKind2Leap(slot);
         return slot;
     }
-    JSR(0xC9F4, answer = MariaObjectProbeAt(slot, 0, K2_ROWS));
+    JSR_AT(0xC9F4, answer = MariaObjectProbeAt(slot, 0, K2_ROWS));
     if (answer & K2_BIT3) {
         MariaKind2Step(slot);
         return slot;
     }
-    JSR(0xCA05, answer = MariaObjectProbeAtBit1(slot, TBL8(MariaKind2WallAhead, RD8(OBJ->facing_left[slot])), 0));
+    JSR_AT(0xCA05, answer = MariaObjectProbeAtBit1(slot, TBL8(MariaKind2WallAhead, RD8(OBJ->facing_left[slot])), 0));
     if (answer == 0) {
         MariaKind2Edge(slot);
         return slot;
@@ -208,9 +208,9 @@ void abi_MariaKind2Walk(void)
 static void turn_into(uint8_t slot, uint8_t state)
 {
     WR8(OBJ->state[slot], state);
-    JSR(0xCA1F, (void)MariaSetVelocityYFromTable(slot, 3));
-    JSR(0xCA24, (void)MariaSetVelocityXFromTable(slot, 2));
-    JSR(0xCA27, (void)MariaObjectFacingVelocity(slot));
+    JSR_AT(0xCA1F, (void)MariaSetVelocityYFromTable(slot, 3));
+    JSR_AT(0xCA24, (void)MariaSetVelocityXFromTable(slot, 2));
+    JSR_AT(0xCA27, (void)MariaObjectFacingVelocity(slot));
     WR8(OBJ->frame[slot], K2_TURN_FRAME);
 }
 
@@ -251,12 +251,12 @@ void MariaKind2Edge(uint8_t slot)
     if (RD8(OBJ->vy_hi[slot]) != K2_ABOVE) {
         return;
     }
-    JSR(0xCA3A, answer = MariaObjectProbeBelowAny(slot, K2_ROWS));
+    JSR_AT(0xCA3A, answer = MariaObjectProbeBelowAny(slot, K2_ROWS));
     if (answer & K2_BIT5) {
         MariaKind2Leap(slot);
         return;
     }
-    JSR(0xCA46, answer = MariaObjectProbeBelowAny(slot, 0));
+    JSR_AT(0xCA46, answer = MariaObjectProbeBelowAny(slot, 0));
     if (answer & K2_BIT5) {
         MariaKind2Leap(slot);
     }
@@ -281,12 +281,12 @@ void MariaKind2Land(uint8_t slot)
 {
     uint8_t y_lo;
 
-    JSR(0xCA53, (void)MariaObjectProbeBelowAny(slot, K2_ROWS));
+    JSR_AT(0xCA53, (void)MariaObjectProbeBelowAny(slot, K2_ROWS));
     y_lo = RD8(OBJ->y_lo[slot]);
     WR8(OBJ->y_lo[slot], (uint8_t)(y_lo - RD8(ZP->temp02)));
-    JSR(0xCA5F, MariaObjectStopY(slot));
+    JSR_AT(0xCA5F, MariaObjectStopY(slot));
     WR8(OBJ->y_frac[slot], 0);
-    JSR(0xCA67, MariaObjectStartAnimation(slot, 4));
+    JSR_AT(0xCA67, MariaObjectStartAnimation(slot, 4));
     WR8(OBJ->state[slot], K2_STATE_LANDED);
 }
 
@@ -359,37 +359,37 @@ void MariaKind2Walk2(uint8_t slot)
     uint8_t answer, y_lo;
     bool hit;
 
-    JSR(0xCA87, hit = MariaObjectHitByChecked(slot));
+    JSR_AT(0xCA87, hit = MariaObjectHitByChecked(slot));
     if (hit) {
         MariaKind2Turn(slot);
         return;
     }
-    JSR(0xCA8C, (void)MariaObjectAnimationTick(slot));
-    JSR(0xCA8F, (void)MariaObjectMove(slot));
+    JSR_AT(0xCA8C, (void)MariaObjectAnimationTick(slot));
+    JSR_AT(0xCA8F, (void)MariaObjectMove(slot));
     WR8(ZP->temp06, K2_ROWS);
     WR8(ZP->temp07, 0);
     WR8(ZP->temp04, 0);
     WR8(ZP->temp05, 0);
-    JSR(0xCA9C, answer = MariaObjectProbe(slot));
+    JSR_AT(0xCA9C, answer = MariaObjectProbe(slot));
     if (answer & K2_BIT7) {
         y_lo = RD8(OBJ->y_lo[slot]);
         WR8(OBJ->y_lo[slot], (uint8_t)(y_lo - RD8(ZP->temp02)));
         return;
     }
-    JSR(0xCAAB, answer = MariaObjectProbeAtSolid(slot, TBL8(MariaKind2FloorAhead, RD8(OBJ->facing_left[slot])),
+    JSR_AT(0xCAAB, answer = MariaObjectProbeAtSolid(slot, TBL8(MariaKind2FloorAhead, RD8(OBJ->facing_left[slot])),
                                                  K2_ROWS));
     if (answer == 0) {
         MariaKind2Drop(slot);
         return;
     }
-    JSR(0xCAB8, answer = MariaObjectProbeAtBit1(slot, TBL8(MariaKind2DropAhead, RD8(OBJ->facing_left[slot])), 2));
+    JSR_AT(0xCAB8, answer = MariaObjectProbeAtBit1(slot, TBL8(MariaKind2DropAhead, RD8(OBJ->facing_left[slot])), 2));
     if (answer != 0) {
         MariaKind2Drop(slot);
         return;
     }
-    JSR(0xCAC0, answer = MariaObjectProbeAtSolid(slot, 0, K2_ROWS));
+    JSR_AT(0xCAC0, answer = MariaObjectProbeAtSolid(slot, 0, K2_ROWS));
     if (answer & K2_BIT4) {
-        JSR(0xCAC9, (void)MariaSetVelocityYFromTable(slot, 0x0E));
+        JSR_AT(0xCAC9, (void)MariaSetVelocityYFromTable(slot, 0x0E));
     }
 }
 
@@ -410,11 +410,11 @@ void abi_MariaKind2Walk2(void)
  */
 void MariaKind2Leap(uint8_t slot)
 {
-    JSR(0xCADD, (void)MariaSetVelocityYFromTable(slot, 3));
-    JSR(0xCAE2, (void)MariaSetVelocityXFromTable(slot, 0x0A));
-    JSR(0xCAE5, (void)MariaObjectFacingVelocity(slot));
+    JSR_AT(0xCADD, (void)MariaSetVelocityYFromTable(slot, 3));
+    JSR_AT(0xCAE2, (void)MariaSetVelocityXFromTable(slot, 0x0A));
+    JSR_AT(0xCAE5, (void)MariaObjectFacingVelocity(slot));
     if (RD8(OBJ->state[slot]) != K2_STATE_FALL_WALK) {
-        JSR(0xCAF1, MariaObjectStartAnimation(slot, 4));
+        JSR_AT(0xCAF1, MariaObjectStartAnimation(slot, 4));
     }
     WR8(OBJ->state[slot], K2_STATE_FALL_WALK);
 }
@@ -435,8 +435,8 @@ void abi_MariaKind2Leap(void)
  */
 void MariaKind2Drop(uint8_t slot)
 {
-    JSR(0xCAFC, (void)MariaSetVelocityYFromTable(slot, 3));
-    JSR(0xCB01, MariaObjectStartAnimation(slot, 5));
+    JSR_AT(0xCAFC, (void)MariaSetVelocityYFromTable(slot, 3));
+    JSR_AT(0xCB01, MariaObjectStartAnimation(slot, 5));
     WR8(OBJ->state[slot], K2_STATE_WALK);
 }
 
@@ -462,8 +462,8 @@ uint8_t MariaKind2Air(void)
     uint8_t slot = RD8(ZP->richter_object);
     uint8_t answer, y_hi;
 
-    JSR(0xCB0C, (void)MariaObjectMove(slot));
-    JSR(0xCB0F, (void)MariaObjectFallCapped(slot));
+    JSR_AT(0xCB0C, (void)MariaObjectMove(slot));
+    JSR_AT(0xCB0F, (void)MariaObjectFallCapped(slot));
     y_hi = RD8(OBJ->y_hi[slot]);
     if (y_hi == K2_BELOW_SCREEN) {
         MariaKind2Clear(slot);
@@ -473,9 +473,9 @@ uint8_t MariaKind2Air(void)
         MariaKind2Edge(slot);
         return slot;
     }
-    JSR(0xCB2E, answer = MariaObjectProbeBelowAny(slot, K2_ROWS));
+    JSR_AT(0xCB2E, answer = MariaObjectProbeBelowAny(slot, K2_ROWS));
     if (answer == 0) {
-        JSR(0xCB5E, answer = MariaObjectProbeAt(slot, 0, K2_ROWS));
+        JSR_AT(0xCB5E, answer = MariaObjectProbeAt(slot, 0, K2_ROWS));
         if (answer & K2_BIT3) {
             MariaKind2Step(slot);
             return slot;
@@ -487,14 +487,14 @@ uint8_t MariaKind2Air(void)
         MariaKind2Leap(slot);
         return slot;
     }
-    JSR(0xCB3C, answer = MariaObjectProbeBelow(slot, 0));
+    JSR_AT(0xCB3C, answer = MariaObjectProbeBelow(slot, 0));
     if (answer != 0) {
         MariaKind2Edge(slot);
         return slot;
     }
-    JSR(0xCB44, MariaKind2Land(slot));
-    JSR(0xCB49, (void)MariaSetVelocityXFromTable(slot, 1));
-    JSR(0xCB4C, (void)MariaObjectFacingVelocity(slot));
+    JSR_AT(0xCB44, MariaKind2Land(slot));
+    JSR_AT(0xCB49, (void)MariaSetVelocityXFromTable(slot, 1));
+    JSR_AT(0xCB4C, (void)MariaObjectFacingVelocity(slot));
     WR8(OBJ->state[slot], K2_STATE_LANDED);
     WR8(OBJ->hitbox_on[slot], 1);
     return slot;
@@ -524,9 +524,9 @@ void MariaKind2Step(uint8_t slot)
     WR8(OBJ->y_lo[slot], (uint8_t)(y_lo - RD8(ZP->temp02)));
     y_lo = RD8(OBJ->y_lo[slot]);
     WR8(OBJ->y_lo[slot], (uint8_t)(6 + y_lo));
-    JSR(0xCB77, MariaObjectStopY(slot));
-    JSR(0xCB7C, (void)MariaSetVelocityXFromTable(slot, 6));
-    JSR(0xCB7F, (void)MariaObjectFacingVelocity(slot));
+    JSR_AT(0xCB77, MariaObjectStopY(slot));
+    JSR_AT(0xCB7C, (void)MariaSetVelocityXFromTable(slot, 6));
+    JSR_AT(0xCB7F, (void)MariaObjectFacingVelocity(slot));
     WR8(OBJ->state[slot], K2_STATE_CLIMB);
     (void)MariaObjectSetAnimation(slot, 0x0A);
 }
@@ -558,26 +558,26 @@ uint8_t MariaKind2State5(void)
         ClearObject(slot);
         return slot;
     }
-    JSR(0xCBA1, hit = MariaObjectHitByChecked(slot));
+    JSR_AT(0xCBA1, hit = MariaObjectHitByChecked(slot));
     if (hit) {
         MariaKind2Turn(slot);
         return slot;
     }
-    JSR(0xCBA9, (void)MariaObjectAnimationTick(slot));
+    JSR_AT(0xCBA9, (void)MariaObjectAnimationTick(slot));
     if (RD8(SCROLLLIM->camera_mode) == K2_CAMERA_SPECIAL) {
-        JSR(0xCBB3, MariaKind2Special(slot));
+        JSR_AT(0xCBB3, MariaKind2Special(slot));
     }
-    JSR(0xCBB6, (void)MariaObjectMove(slot));
-    JSR(0xCBC1, answer = MariaObjectProbeAtBit1(slot, TBL8(MariaKind2StepAhead, RD8(OBJ->facing_left[slot])), 2));
+    JSR_AT(0xCBB6, (void)MariaObjectMove(slot));
+    JSR_AT(0xCBC1, answer = MariaObjectProbeAtBit1(slot, TBL8(MariaKind2StepAhead, RD8(OBJ->facing_left[slot])), 2));
     if (answer == 0) {
         return slot;
     }
     y_lo = RD8(OBJ->y_lo[slot]);
     WR8(OBJ->y_lo[slot], (uint8_t)(0xFA + y_lo));
-    JSR(0xCBCF, MariaKind2Drop(slot));
-    JSR(0xCBD4, (void)MariaSetVelocityXFromTable(slot, 7));
-    JSR(0xCBD7, (void)MariaObjectFacingVelocity(slot));
-    JSR(0xCBDC, (void)MariaSetVelocityYFromTable(slot, 0));
+    JSR_AT(0xCBCF, MariaKind2Drop(slot));
+    JSR_AT(0xCBD4, (void)MariaSetVelocityXFromTable(slot, 7));
+    JSR_AT(0xCBD7, (void)MariaObjectFacingVelocity(slot));
+    JSR_AT(0xCBDC, (void)MariaSetVelocityYFromTable(slot, 0));
     return slot;
 }
 
@@ -608,7 +608,7 @@ void MariaKind2Special(uint8_t slot)
     }
     WR8(OBJ->vy_lo[slot], 0x80);
     WR8(OBJ->vy_hi[slot], 0);
-    JSR(0xCBF8, (void)MariaObjectAgainstScroll(slot));
+    JSR_AT(0xCBF8, (void)MariaObjectAgainstScroll(slot));
 }
 
 void abi_MariaKind2Special(void)

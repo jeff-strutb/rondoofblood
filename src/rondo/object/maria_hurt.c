@@ -418,7 +418,7 @@ MExit MariaHurtFromItem4(uint8_t x, uint8_t y)
 
     mx_regs(&e, r_x_only(r_a_only(regs_kept(), 0x19), 5));
     jsr_push(0xB363);
-    mx_sound(&e, 0x19, MariaClearSlot5AsKind9(y));
+    MariaClearSlot5AsKind9();
     jsr_pop();
     mx_then(&e, MariaHurtKnockUp(mx_x_from(x, y, e), mx_y_from(x, y, e)));
     return e;
@@ -500,7 +500,7 @@ MExit MariaHurtKindThree(uint8_t x, uint8_t y)
             mx_regs(&e, r_cmp(regs_kept(), kind, 2));
             mx_regs(&e, r_x_only(r_a_only(regs_kept(), 0x19), 5));
             jsr_push(0xB46E);
-            mx_sound(&e, 0x19, MariaClearSlot5AsKind9(mx_y_from(x, y, e)));
+            MariaClearSlot5AsKind9();
             jsr_pop();
         }
         jsr_push(0xB47F);
@@ -549,7 +549,7 @@ MExit MariaHurtKindFour(uint8_t x, uint8_t y)
     if (kind == 2) {
         mx_regs(&e, r_x_only(r_a_only(regs_kept(), 0x19), 5));
         jsr_push(0xB4DD);
-        mx_sound(&e, 0x19, MariaClearSlot5AsKind9(mx_y_from(x, y, e)));
+        MariaClearSlot5AsKind9();
         jsr_pop();
     }
     WR8(OBJ->vy_lo[OBJECT_PLAYER], 0);
@@ -733,7 +733,6 @@ MExit MariaHurtSlide(void)
 {
     MExit e = mx_none();
     FloorResult floor;
-    AnimThen fall;
     uint8_t left;
 
     jsr_push(0xB622);
@@ -750,9 +749,7 @@ MExit MariaHurtSlide(void)
         jsr_pop();
         mx_floor(&e, floor);
         if (floor.how == FLOOR_NONE) {
-            fall = MariaToFall();
-            mx_animation(&e, fall.animation);
-            mx_regs(&e, fall.regs);
+            MariaToFall();
             return e;
         }
     }
@@ -849,7 +846,6 @@ MExit MariaHurtHoldFrame(void)
 {
     MExit e = mx_none();
     uint8_t frame = RD8(OBJ->frame[OBJECT_PLAYER]), timer;
-    AnimThen stand;
 
     push8(frame);
     jsr_push(0xB67B);
@@ -862,9 +858,7 @@ MExit MariaHurtHoldFrame(void)
     if (timer != HOLD_STOPPED) {
         return e;
     }
-    stand = MariaStand();
-    mx_animation(&e, stand.animation);
-    mx_regs(&e, stand.regs);
+    MariaStand();
     return e;
 }
 
@@ -887,7 +881,6 @@ MExit MariaHurtDownStep(void)
 {
     MExit e = mx_none();
     FloorResult floor;
-    AnimThen moved;
     AnimationStep running;
     uint8_t held;
 
@@ -905,9 +898,7 @@ MExit MariaHurtDownStep(void)
         jsr_pop();
         mx_floor(&e, floor);
         if (floor.how == FLOOR_NONE) {
-            moved = MariaToFall();
-            mx_animation(&e, moved.animation);
-            mx_regs(&e, moved.regs);
+            MariaToFall();
             return e;
         }
     }
@@ -927,9 +918,7 @@ MExit MariaHurtDownStep(void)
     if (!mx_zero(mx_one_animation(running))) {
         return e;
     }
-    moved = MariaStand();
-    mx_animation(&e, moved.animation);
-    mx_regs(&e, moved.regs);
+    MariaStand();
     return e;
 }
 

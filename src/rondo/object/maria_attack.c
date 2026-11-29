@@ -575,9 +575,7 @@ static MExit crash_end(void)
     mx_regs(&e, r_lda(regs_kept(), state));
     if (state == STATE_STAND) {
         WR8(PVARS->may_leave_top, 0);
-        AnimThen stand = MariaStand();
-        mx_animation(&e, stand.animation);
-        mx_regs(&e, stand.regs);
+        MariaStand();
         return e;
     }
     WR8(OBJ->substate[OBJECT_PLAYER], 0);

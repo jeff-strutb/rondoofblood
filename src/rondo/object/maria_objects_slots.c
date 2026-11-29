@@ -43,7 +43,7 @@ bool MariaObjectAnimationWait(uint8_t object)
 {
     AnimationStep tick;
 
-    JSR(0xDD87, tick = MariaObjectAnimationTick(object));
+    JSR_AT(0xDD87, tick = MariaObjectAnimationTick(object));
     if (animation_z(tick)) {
         return false;
     }
@@ -116,7 +116,7 @@ uint8_t MariaObjectKind1(void)
     if (RD8(OBJ->state[slot]) != 0) {
         if (RD8(OBJ->anim_timer[slot]) != 0 && DEC8(OBJ->anim_timer[slot]) == 0) {
             push8(slot);
-            JSR(0xC606, MariaStartHitScript(COMPANION_END_SCRIPT));
+            JSR_AT(0xC606, MariaStartHitScript(COMPANION_END_SCRIPT));
             slot = pull8();
             ClearObject(slot);
             return slot;
@@ -143,7 +143,7 @@ uint8_t MariaObjectKind1(void)
     if (RD8(OBJ->anim_timer[slot]) != 0 && DEC8(OBJ->anim_timer[slot]) != 0) {
         return slot;
     }
-    JSR(0xC5A3, (void)MariaObjectSetAnimation(slot, COMPANION_ANIMATION));
+    JSR_AT(0xC5A3, (void)MariaObjectSetAnimation(slot, COMPANION_ANIMATION));
     WR8(OBJ->sprite_set[slot], COMPANION_SPRITE_SET);
     INC8(OBJ->state[slot]);
     WR8(ZP->temp00, (uint8_t)(slot - 1));
@@ -203,16 +203,16 @@ uint8_t MariaObjectKind3(void)
         return slot;
     }
     if (RD8(OBJ->state[slot]) == 0) {
-        JSR(0xC656, (void)MariaObjectTake2FE8(slot));
-        JSR(0xC659, MariaObjectAtPlayerPlace(slot));
+        JSR_AT(0xC656, (void)MariaObjectTake2FE8(slot));
+        JSR_AT(0xC659, MariaObjectAtPlayerPlace(slot));
         WR8(OBJ->sprite_set[slot], KIND3_SPRITE_SET);
         WR8(OBJ->frame[slot], KIND3_FRAME);
         WR8(OBJ->anim_timer[slot], KIND3_TIMER);
         (void)MariaObjectNextState(slot);
         return slot;
     }
-    JSR(0xC66E, MariaObjectAtPlayerPlace(slot));
-    JSR(0xC671, (void)MariaObjectMarkOn(slot));
+    JSR_AT(0xC66E, MariaObjectAtPlayerPlace(slot));
+    JSR_AT(0xC671, (void)MariaObjectMarkOn(slot));
     if (DEC8(OBJ->anim_timer[slot]) == 0) {
         MariaObjectClear(slot);
     }
@@ -245,16 +245,16 @@ uint8_t MariaObjectKind4(void)
         return slot;
     }
     if (RD8(OBJ->state[slot]) == 0) {
-        JSR(0xC68B, (void)MariaObjectFromPlayer(slot));
-        JSR(0xC68E, (void)MariaObjectMarkOn(slot));
-        JSR(0xC690, MariaObjectPlaceByState(slot));
+        JSR_AT(0xC68B, (void)MariaObjectFromPlayer(slot));
+        JSR_AT(0xC68E, (void)MariaObjectMarkOn(slot));
+        JSR_AT(0xC690, MariaObjectPlaceByState(slot));
         WR8(OBJ->sprite_set[slot], KIND4_SPRITE_SET);
-        JSR(0xC69A, (void)MariaObjectSetAnimation(slot, KIND4_ANIMATION));
+        JSR_AT(0xC69A, (void)MariaObjectSetAnimation(slot, KIND4_ANIMATION));
         (void)MariaObjectNextState(slot);
         return slot;
     }
-    JSR(0xC6A0, (void)MariaObjectMove(slot));
-    JSR(0xC6A3, running = MariaObjectAnimationRunning(slot));
+    JSR_AT(0xC6A0, (void)MariaObjectMove(slot));
+    JSR_AT(0xC6A3, running = MariaObjectAnimationRunning(slot));
     if (animation_z(running)) {
         MariaObjectClear(slot);
         return slot;
@@ -283,7 +283,7 @@ void MariaRunCompanions(void)
 
     do {
         WR8(ZP->richter_object, slot);
-        JSR(0xC6E9, slot = MariaRunCompanionKind(slot));
+        JSR_AT(0xC6E9, slot = MariaRunCompanionKind(slot));
         slot++;
     } while (slot != SLOT_END_COMPANIONS);
 }

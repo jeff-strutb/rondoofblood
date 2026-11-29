@@ -21,7 +21,7 @@ MariaVecAnimationSound:
 ; WHAT IT DOES: Goes to MariaSetAnimation.
 ; HOW: One jump.
 ; WAITS: no.
-; Entry, exit: as MariaSetAnimation.
+; Entry: A the animation. Exit: nothing its callers read (the stage's fall pose goes on to MariaVecAnimationSound).
 MariaVecSetAnimation:
     jmp MariaSetAnimation
 
@@ -30,7 +30,7 @@ MariaVecSetAnimation:
 ; WHAT IT DOES: Goes to MariaAnimationTick.
 ; HOW: One jump.
 ; WAITS: no.
-; Entry, exit: as MariaAnimationTick.
+; Entry: nothing. Exit: nothing its callers read (the stage's landings go on to MariaVecAnimationSound).
 MariaVecAnimationTick:
     jmp MariaAnimationTick
 
@@ -59,10 +59,8 @@ MariaVecApplyMoveAndPush:
 ; $10 is ended first by MariaClearSlot5AsKind9.
 ; HOW: MariaSpikeBelow, then the hit's fields.
 ; WAITS: no.
-; Entry: nothing. Exit: camera mode $18, A $18, Z and C set. Not pushed, A the camera mode, Z set, N and V the push's
-; bits 7 and 6, C from comparing the mode with $18. Held, A OBJ_ANIM_TIMER or PlayerMayLeaveTop, N and Z from it, C as
-; before, V the push's bit 6. No spike, as MariaSpikeBelow. A spike: A the state, N, Z and C from comparing it with
-; $10, X, Y and V as MariaSpikeBelow left them; from state $10, as MariaClearSlot5AsKind9.
+; Entry: nothing. Exit: nothing its caller (MariaFrame) reads: MariaStateFrame, next, loads A first, and the X and Y
+; it passes on only reach pushes that are pulled back.
 MariaHitWhilePushed:
     lda a:CameraMode
     cmp #$18
@@ -93,8 +91,8 @@ MariaHitWhilePushed_at0:
 ; HOW: Each point's X from MariaColumnOffset pulled one pixel in toward her, its Y from MariaFootYByState by state;
 ; the terrain from MariaReadAbove.
 ; WAITS: no.
-; Entry: nothing. Exit: Y, C and V as the last read left them (Y the state when the row was off the map). Found, A 2,
-; N and Z from it, X the point. Else A 0, X 3, Z and C set, N clear.
+; Entry: nothing. Exit: Z clear (true) when a spike was found; its one caller (MariaHitWhilePushed) branches on Z and
+; reads nothing else.
 MariaSpikeBelow:
     clx
 MariaSpikeBelow_at2:
@@ -128,8 +126,9 @@ MariaSpikeBelow_at1:
 ; next, so all end standing with her animation's list started.
 ; HOW: zField8A doubled is the index into MariaStartHandlers; the JMP (table,X) reads the word there.
 ; WAITS: no.
-; Entry: Y the caller's (MariaClearWork's block move saves it). Exit: as MariaStartStand. A word in the table that is
-; not one of the four goes to the routine at it with A and X the index, N and Z from it, C bit 7 of zField8A.
+; Entry: nothing its routines read as a value (MariaClearWork's block move pushes A, X and Y and pulls them back: not
+; game state). Exit: nothing its callers read. A word in the table that is not one of the four goes to the routine at
+; it with A and X the index, N and Z from it, C bit 7 of zField8A.
 MariaStart:
     lda z:zField8A
     asl a
@@ -141,7 +140,7 @@ MariaStart:
 ; WHAT IT DOES: Starts a new run: clears zField93 and sets zField94 to $10, then as MariaStartHealth.
 ; HOW: Runs on into it.
 ; WAITS: no.
-; Entry: X and Y the caller's. Exit: as MariaStartStand.
+; Entry: nothing. Exit: as MariaStartStand.
 MariaStartNew:
     stz z:zField93
     lda #$10
@@ -152,7 +151,7 @@ MariaStartNew:
 ; WHAT IT DOES: Fills her health ($5C), then as MariaStartClear.
 ; HOW: Runs on into it.
 ; WAITS: no.
-; Entry: X and Y the caller's. Exit: as MariaStartStand.
+; Entry: nothing. Exit: as MariaStartStand.
 MariaStartHealth:
     lda #$5C
     sta z:zPlayerHealth
@@ -163,7 +162,8 @@ MariaStartHealth:
 ; OBJ_WORK_N and gives her a frame of the hit timer; then as MariaStartStand.
 ; HOW: MariaClearWork, MariaClearKeepPlace, three stores of 1, and on into MariaStartStand.
 ; WAITS: no.
-; Entry: A, X and Y as they stand (MariaClearWork's block move pushes and pulls them). Exit: as MariaStartStand.
+; Entry: nothing (MariaClearWork's block move pushes A, X and Y and pulls them back: not game state, so the C gives it
+; 0). Exit: as MariaStartStand.
 MariaStartClear:
     jsr MariaClearWork
     jsr MariaClearKeepPlace
@@ -179,7 +179,7 @@ MariaStartClear:
 ; WHAT IT DOES: Marks the item's first use to come, stands her, and runs on into MariaAnimationSound.
 ; HOW: MariaStand, then the sound's instructions.
 ; WAITS: no.
-; Entry: nothing. Exit: as MariaAnimationSound; C, and V where it sets it, as MariaSetAnimation left them.
+; Entry: nothing. Exit: nothing its callers read.
 MariaStartStand:
     lda #$01
     sta a:PlayerItemFirstUse
@@ -191,7 +191,7 @@ MariaStartStand:
 ; HOW: MariaAnimationSounds by OBJ_FRAME, then StartListChannelKind2 with X 7 (the tail JMP through the kernel's
 ; vector at $400F).
 ; WAITS: no.
-; Entry: nothing. Exit: A 2, N 0, Z 0, X 7, Y the animation. C and V kept.
+; Entry: nothing. Exit: nothing its callers read.
 MariaAnimationSound:
     ldy a:OBJ_FRAME
     lda a:MariaAnimationSounds,y
@@ -205,8 +205,7 @@ MariaAnimationSound:
 ; timer back to one frame; with all of them gone, starts script 9 and ends the stage's step (zSubStep 5).
 ; HOW: OBJ_KIND not zero is an object out. Entered by the state frame's branch.
 ; WAITS: no.
-; Entry: nothing. Exit: waiting, A $FF, N and Z from the timer. An object out, A 1, N and Z from it, X its slot, C
-; clear past slot 1 (kept at slot 1). Over, A 5, N and Z from it, X 7, Y 9, C set.
+; Entry: nothing. Exit: nothing its caller reads (it ends her state's frame).
 MariaDyingStep:
     jsr MariaStopX
     lda #$FF
@@ -243,7 +242,7 @@ MariaDyingStep_at1:
 ; HOW: Entered by the state frame's branch when she has fallen off the bottom of the map; MariaStopX, then on into
 ; MariaDeathSound.
 ; WAITS: no.
-; Entry: X and Y the caller's. Exit: as MariaDeathSound.
+; Entry: nothing. Exit: as MariaDeathSound: nothing its caller reads (it ends her state's frame).
 MariaDie:
     stz z:zPlayerHealth
     inc a:PlayerDying
@@ -258,8 +257,8 @@ MariaDie:
 ; WHAT IT DOES: Fades the music out and plays the death's sound.
 ; HOW: FadeAndStopSound, then the tail JMP to SoundCommand $60 through the kernel's vector at $401B.
 ; WAITS: no.
-; Entry: X and Y the caller's (FadeAndStopSound leaves them; SoundCommand is given them). Exit: as SoundCommand
-; with $60.
+; Entry: nothing (FadeAndStopSound and SoundCommand only push the X and Y they are given and pull them back: not game
+; state, so the C gives them 0). Exit: nothing its callers read.
 MariaDeathSound:
     jsr VecFadeAndStopSound
     lda #$60
@@ -271,7 +270,8 @@ MariaDeathSound:
 ; the state and step she was in kept in OBJ_WORK_G and OBJ_WORK_H, state 9 step 0, and the hit's script 8.
 ; HOW: The stores, then on into MariaStartHitScript.
 ; WAITS: no.
-; Entry: nothing. Exit: as MariaStartHitScript with 8.
+; Entry: nothing. Exit: as MariaStartHitScript with 8; its one caller goes on into MariaHeldFrame, which loads A first
+; and reads nothing it leaves.
 MariaHitReact:
     jsr MariaPadForcesOff
     lda a:OBJ_HIT_TAKEN
@@ -293,7 +293,7 @@ MariaHitReact:
 ; WHAT IT DOES: Stands her: may not leave the top, state 0, step 0, animation 1, all speed gone.
 ; HOW: MariaSetAnimation, then the tail JMP to MariaStopMoving.
 ; WAITS: no.
-; Entry: nothing. Exit: as MariaSetAnimation; X and V kept.
+; Entry: nothing. Exit: nothing its callers read (they end her state's frame, or go on to MariaAnimationSound).
 MariaStand:
     stz a:PlayerMayLeaveTop
     lda #$00
@@ -309,7 +309,7 @@ MariaStand:
 ; WHAT IT DOES: Crouches her: the pad's forced presses off, state 2, step 3, animation $0E, all speed gone.
 ; HOW: MariaPadForcesOff, MariaSetAnimation, and on into MariaStopMoving.
 ; WAITS: no.
-; Entry: nothing. Exit: as MariaSetAnimation; X and V kept.
+; Entry: nothing. Exit: nothing its callers read (they end her state's frame).
 MariaCrouch:
     jsr MariaPadForcesOff
     lda #$02
@@ -346,7 +346,7 @@ MariaStopX:
 ; forced presses off.
 ; HOW: MariaSetAnimation, the stores, MariaStopX, and on into MariaPadForcesOff.
 ; WAITS: no.
-; Entry: nothing. Exit: A 4, N and Z from it; C, and Y and V where it sets them, as MariaSetAnimation left them; X kept.
+; Entry: nothing. Exit: nothing its callers read.
 MariaToFall:
     lda #$04
     sta a:OBJ_STATE
@@ -367,7 +367,8 @@ MariaToFall:
 ; WHAT IT DOES: Empties object slot 5 and gives it kind 9, marks the item's first use to come, and plays sound $19.
 ; HOW: ClearObject on slot 5, the stores, then the tail JMP to SoundCommand through the kernel's vector at $401B.
 ; WAITS: no.
-; Entry: Y the caller's (SoundCommand is given it). Exit: as SoundCommand with $19; X 5 given to it.
+; Entry: nothing (SoundCommand only pushes the Y it is given and pulls it back: not game state, so the C gives it 0).
+; Exit: nothing its callers read.
 MariaClearSlot5AsKind9:
     ldx #$05
     jsr VecClearObject

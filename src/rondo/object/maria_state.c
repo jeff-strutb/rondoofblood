@@ -281,7 +281,7 @@ MExit MariaStateFrame(uint8_t x, uint8_t y)
     value = RD8(PVARS2->dying);
     mx_regs(&e, r_lda(regs_kept(), value));
     if (value != 0) {
-        mx_dying(&e, MariaDyingStep());
+        MariaDyingStep();
         return e;
     }
     value = RD8(OBJ->y_hi[OBJECT_PLAYER]);
@@ -290,13 +290,13 @@ MExit MariaStateFrame(uint8_t x, uint8_t y)
         value = (uint8_t)(value - 1);
         mx_regs(&e, r_lda(regs_kept(), value));
         if (value == 0) {
-            mx_sound(&e, 0x60, MariaDie(mx_x_from(x, y, e), mx_y_from(x, y, e)));
+            MariaDie();
             return e;
         }
         value = RD8(OBJ->y_lo[OBJECT_PLAYER]);
         mx_regs(&e, r_cmp(r_lda(regs_kept(), value), value, BELOW_THE_MAP));
         if (value >= BELOW_THE_MAP) {
-            mx_sound(&e, 0x60, MariaDie(mx_x_from(x, y, e), mx_y_from(x, y, e)));
+            MariaDie();
             return e;
         }
     }
@@ -456,7 +456,7 @@ MExit MariaFrame(uint8_t x, uint8_t y)
     jsr_pop();
     mx_turn(&e, window);
     jsr_push(0xA08A);
-    mx_push_hit(&e, MariaHitWhilePushed());
+    MariaHitWhilePushed();
     jsr_pop();
     jsr_push(0xA08D);
     mx_then(&e, MariaStateFrame(mx_x_from(x, y, e), mx_y_from(x, y, e)));
@@ -473,7 +473,7 @@ MExit MariaFrame(uint8_t x, uint8_t y)
     mx_regs(&e, r_lda(regs_kept(), value));
     if (value != 0) {
         jsr_push(0xA09C);
-        mx_regs(&e, MariaAnimationSound());
+        MariaAnimationSound();
         jsr_pop();
     }
     value = RD8(OBJ->frame[OBJECT_PLAYER]);

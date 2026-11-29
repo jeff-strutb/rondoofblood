@@ -20,6 +20,9 @@
 #include "player_objects.h"
 #include "richter.h"
 
+/* A JSR: its frame with the disc's return address around the call. */
+#define JSR_AT(ret, stmt) do { jsr_push(ret); stmt; jsr_pop(); } while (0)
+
 enum { R_A = 0x01, R_X = 0x02, R_Y = 0x04, R_NZ = 0x08, R_C = 0x10, R_V = 0x20, R_B = 0x40 };
 
 typedef struct {
@@ -848,31 +851,32 @@ LowColumns MariaLowColumnsBlocked(void);                           /* object/pla
 void MariaClearPadOverrides(void);                                 /* object/player_input.c */
 
 /* object/maria_frame.c */
-MariaSpike MariaSpikeBelow(void);
-MariaPushHit MariaHitWhilePushed(void);
+bool MariaSpikeBelow(void);
+void MariaHitWhilePushed(void);
 void maria_push_hit_exit_shim(MariaPushHit hit);
-MariaDying MariaDyingStep(void);
+void MariaDyingStep(void);
 void maria_dying_exit_shim(MariaDying step);
 /* What an animation set left, then the registers set after it (its wrapper gives the animation's exit first). */
 typedef struct { AnimationStep animation; Regs regs; } AnimThen;
-Regs MariaAnimationSound(void);
+void MariaAnimationSound(void);
 void abi_MariaAnimationSound(void);
 void abi_MariaStart(void);
-AnimationStep MariaVecSetAnimation(uint8_t animation);
-AnimationStep MariaVecAnimationTick(void);
-Regs MariaVecAnimationSound(void);
+void MariaVecSetAnimation(uint8_t animation);
+void MariaVecAnimationTick(void);
+void MariaVecAnimationSound(void);
 void MariaStopX(void);
 void MariaStopMoving(void);
-AnimThen MariaStand(void);
-AnimThen MariaCrouch(void);
-AnimThen MariaToFall(void);
-AnimThen MariaStartStand(void);
-AnimThen MariaStartClear(uint8_t a, uint8_t x, uint8_t y);
-AnimThen MariaStartHealth(uint8_t x, uint8_t y);
-AnimThen MariaStartNew(uint8_t x, uint8_t y);
-CommandCall MariaClearSlot5AsKind9(uint8_t y);
-CommandCall MariaDeathSound(uint8_t x, uint8_t y);
-CommandCall MariaDie(uint8_t x, uint8_t y);
+void MariaStand(void);
+void MariaCrouch(void);
+void MariaToFall(void);
+void MariaStartStand(void);
+void MariaStartClear(void);
+void MariaStartHealth(void);
+void MariaStartNew(void);
+void MariaStart(void);
+void MariaClearSlot5AsKind9(void);
+void MariaDeathSound(void);
+void MariaDie(void);
 /* object/maria_attack.c */
 typedef struct { MExit e; bool claimed; } MariaClaim;
 MariaClaim MariaAttackSlot(uint8_t y);

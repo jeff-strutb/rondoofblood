@@ -75,7 +75,6 @@ MariaDrop MariaGroundChecks(uint8_t x, uint8_t y)
     ItemCrash crash;
     TurnWindow use;
     bool jump;
-    AnimThen fall;
 
     jsr_push(0xA5F0);
     mx_columns(&r.e, MariaReadColumns());
@@ -87,9 +86,7 @@ MariaDrop MariaGroundChecks(uint8_t x, uint8_t y)
     if (footing.no_floor) {
         r.dropped = true;
         mx_regs(&r.e, drop_caller());
-        fall = MariaToFall();
-        mx_animation(&r.e, fall.animation);
-        mx_regs(&r.e, fall.regs);
+        MariaToFall();
         return r;
     }
     jsr_push(0xA5F8);
@@ -278,7 +275,6 @@ MExit MariaStandFrame(uint8_t x, uint8_t y)
     bool up;
     uint8_t value, held, facing;
     AnimationStep animation;
-    AnimThen crouch;
 
     jsr_push(0xA61F);
     checks = MariaGroundChecks(x, y);
@@ -300,9 +296,7 @@ MExit MariaStandFrame(uint8_t x, uint8_t y)
     jsr_pop();
     mx_regs(&e, r_c(regs_kept(), up));
     if (up) {
-        crouch = MariaCrouch();
-        mx_animation(&e, crouch.animation);
-        mx_regs(&e, crouch.regs);
+        MariaCrouch();
         return e;
     }
     value = RD8(OBJ->substate[OBJECT_PLAYER]);
@@ -419,7 +413,6 @@ MExit MariaStandAttackFrame(uint8_t x, uint8_t y)
     AnimationStep running;
     FootingCheck footing;
     uint8_t value;
-    AnimThen stand;
 
     jsr_push(0xA4C7);
     running = MariaAnimationRunning();
@@ -452,9 +445,7 @@ MExit MariaStandAttackFrame(uint8_t x, uint8_t y)
     if (value != STATE_STAND) {
         return e;
     }
-    stand = MariaStand();
-    mx_animation(&e, stand.animation);
-    mx_regs(&e, stand.regs);
+    MariaStand();
     return e;
 }
 

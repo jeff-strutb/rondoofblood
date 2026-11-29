@@ -52,7 +52,7 @@ uint8_t MariaCrash0Object(void)
     uint8_t index, lo;
     uint16_t target;
 
-    JSR(0xD3D6, index = MariaStateDoubled().first);
+    JSR_AT(0xD3D6, index = MariaStateDoubled().first);
     lo = TBL8(MariaCrash0States, index);
     target = (uint16_t)(lo | (TBL8(MariaCrash0States, index + 1) << 8));
     switch (target) {
@@ -122,7 +122,7 @@ uint8_t MariaCrash0Start(void)
     if (RD8(OBJ->frame[OBJECT_PLAYER]) != CRASH_FRAME_HELD) {
         return slot;
     }
-    JSR(0xD401, MariaStartScriptSlot3(slot, K13_SCRIPT));
+    JSR_AT(0xD401, MariaStartScriptSlot3(slot, K13_SCRIPT));
     value = RD8(ZP->raster_stage);
     WR8(PVARS->kept_raster_stage, value);
     WR8(ZP->raster_stage, K13_RASTER);
@@ -132,12 +132,12 @@ uint8_t MariaCrash0Start(void)
     WR8(OBJ->hitbox_dy[slot], K13_DY);
     WR8(OBJ->hitbox_on[slot], 1);
     WR8(OBJ->work_n[slot], K13_WORK_N);
-    JSR(0xD429, (void)MariaObjectFromPlayer(slot));
+    JSR_AT(0xD429, (void)MariaObjectFromPlayer(slot));
     value = RD8(OBJ->x_lo[OBJECT_PLAYER]);
     WR8(OBJ->x_lo[slot], value);
     WR8(OBJ->sprite_set[slot], K13_SPRITE_SET);
     WR8(OBJ->frame[slot], K13_FRAME);
-    JSR(0xD43E, (void)MariaSetVelocityYFromTable(slot, K13_VY));
+    JSR_AT(0xD43E, (void)MariaSetVelocityYFromTable(slot, K13_VY));
     (void)MariaObjectNextState(slot);
     return slot;
 }
@@ -165,12 +165,12 @@ uint8_t MariaCrash0Rise(void)
     uint8_t slot = RD8(ZP->richter_object);
     uint8_t y;
 
-    JSR(0xD447, (void)MariaObjectApplyVelocity(slot));
+    JSR_AT(0xD447, (void)MariaObjectApplyVelocity(slot));
     if (!player_gone()) {
         if (RD8(ZP->fieldd2) == RELEASED) {
             WR8(OBJ->frame[slot], K13_HOVER_FRAME);
             WR8(ZP->fieldd2, 0);
-            JSR(0xD490, (void)MariaSetVelocityYFromTable(slot, K13_HOVER_VY));
+            JSR_AT(0xD490, (void)MariaSetVelocityYFromTable(slot, K13_HOVER_VY));
             WR8(OBJ->anim_timer[slot], K13_HOVER_TIME);
             (void)MariaObjectNextState(slot);
             return slot;
@@ -209,7 +209,7 @@ uint8_t MariaCrash0Hover(void)
 {
     uint8_t slot = RD8(ZP->richter_object);
 
-    JSR(0xD49D, (void)MariaObjectApplyVelocity(slot));
+    JSR_AT(0xD49D, (void)MariaObjectApplyVelocity(slot));
     if (RD8(OBJ->y_hi[slot]) == ABOVE) {
         WR8(OBJ->y_lo[slot], 0);
         WR8(OBJ->y_hi[slot], 0);
@@ -217,11 +217,11 @@ uint8_t MariaCrash0Hover(void)
     if (DEC8(OBJ->anim_timer[slot]) != 0) {
         return slot;
     }
-    JSR(0xD4B3, MariaObjectStop(slot));
+    JSR_AT(0xD4B3, MariaObjectStop(slot));
     WR8(OBJ->anim_timer[slot], K13_RAIN_TIME);
     /* SoundCommand and SoundDriverCommand only push Y and pull it back (and a paired effect's entry pushes it again
      * and drops it): nothing reads its value, so the Y given is not game state (PROCEDURE section 3). */
-    JSR(0xD4BD, (void)SoundCommand(K13_RAIN_SOUND, slot, 0));
+    JSR_AT(0xD4BD, (void)SoundCommand(K13_RAIN_SOUND, slot, 0));
     (void)MariaObjectNextState(slot);
     return slot;
 }
@@ -247,16 +247,16 @@ uint8_t MariaCrash0Rain(void)
 {
     uint8_t slot = RD8(ZP->richter_object);
 
-    JSR(0xD4C5, (void)MariaObjectApplyVelocity(slot));
+    JSR_AT(0xD4C5, (void)MariaObjectApplyVelocity(slot));
     if (DEC8(OBJ->anim_timer[slot]) == 0) {
-        JSR(0xD4E0, (void)MariaSetVelocityYFromTable(slot, K13_LEAVE_VY));
+        JSR_AT(0xD4E0, (void)MariaSetVelocityYFromTable(slot, K13_LEAVE_VY));
         WR8(ZP->fieldd2, MET);
         WR8(OBJ->frame[slot], K13_FRAME);
         (void)MariaObjectNextState(slot);
         return slot;
     }
     if ((RD8(OBJ->anim_timer[slot]) & K13_SCRIPT_EVERY) == K13_SCRIPT_EVERY) {
-        JSR(0xD4D8, MariaStartScriptSlot3(slot, K13_SCRIPT));
+        JSR_AT(0xD4D8, MariaStartScriptSlot3(slot, K13_SCRIPT));
     }
     return MariaCrash0Drop(slot);
 }
@@ -281,7 +281,7 @@ uint8_t MariaCrash0Leave(void)
     uint8_t slot = RD8(ZP->richter_object);
     uint8_t value;
 
-    JSR(0xD4F1, (void)MariaObjectMove(slot));
+    JSR_AT(0xD4F1, (void)MariaObjectMove(slot));
     if (RD8(OBJ->y_hi[slot]) != ABOVE) {
         return slot;
     }
@@ -334,9 +334,9 @@ uint8_t MariaCrash0Drop(uint8_t slot)
     WR8(OBJ->x_hi[piece], value);
     WR8(OBJ->sprite_set[piece], PIECE_SPRITE_SET);
     WR8(OBJ->frame[piece], PIECE_FRAME);
-    JSR(0xD556, (void)MariaSetVelocityXFromTable(piece, PIECE_VX));
-    JSR(0xD559, (void)MariaObjectFacingVelocity(piece));
-    JSR(0xD55E, (void)MariaSetVelocityYFromTable(piece, PIECE_VY));
+    JSR_AT(0xD556, (void)MariaSetVelocityXFromTable(piece, PIECE_VX));
+    JSR_AT(0xD559, (void)MariaObjectFacingVelocity(piece));
+    JSR_AT(0xD55E, (void)MariaSetVelocityYFromTable(piece, PIECE_VY));
     WR8(OBJ->work_n[piece], PIECE_WORK_N);
     slot = pull8();
     value = (uint8_t)((RD8(OBJ->piece_place[slot]) + 1) & PIECE_PLACES);
@@ -376,7 +376,7 @@ uint8_t MariaCrash0Piece(void)
     WR8(OBJ->hitbox_dy[slot], P21_DY);
     index = (uint8_t)(((slot & 0x01) ^ RD8(ZP->wave_counter)) & 0x03);
     WR8(OBJ->frame[slot], TBL8(MariaCrash0PieceFrames, index));
-    JSR(0xD5E5, (void)MariaObjectMove(slot));
+    JSR_AT(0xD5E5, (void)MariaObjectMove(slot));
     if (RD8(OBJ->y_hi[slot]) == BELOW_SCREEN) {
         ClearObject(slot);
         return slot;

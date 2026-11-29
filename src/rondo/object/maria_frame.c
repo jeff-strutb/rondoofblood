@@ -27,32 +27,13 @@ enum {
     SOUND_DEATH = 0x60, SLOT5_KIND = 9, SOUND_SLOT5 = 0x19, HIT_SCRIPT = 8
 };
 
-static AnimThen anim_then(AnimationStep animation, Regs regs)
-{
-    AnimThen r;
-
-    r.animation = animation;
-    r.regs = regs;
-    return r;
-}
-
-static void anim_then_exit_shim(AnimThen r)
-{
-    animation_exit_shim(r.animation);
-    regs_exit(r.regs);
-}
-
 /*
- * The JMP (table,X) of a dispatch: the word it read goes to that routine's C. A target that is none of the
- * dispatcher's own is reached by its run address, with the registers as the jump leaves them.
+ * What callers read: nothing after her state frame or any of her vectors (every caller writes A, X, Y and the flags
+ * first), so the routines here give back only what one of her own routines branches on.
  */
-static void jump_to_routine(uint16_t target, Regs at_jump)
-{
-    regs_exit(at_jump);
-    run_routine(target);
-}
 
 /* ------------------------------------------------------------------------------------------------ vectors */
+
 
 /*
  * @routine 01DD:003 MariaVecStart
@@ -67,6 +48,7 @@ void abi_MariaVecStart(void)
     abi_MariaStart();
 }
 
+
 /*
  * @routine 01DD:012 MariaVecAnimationSound
  * @run 6D:A012
@@ -75,15 +57,16 @@ void abi_MariaVecStart(void)
  * WAITS: no.
  * Entry, exit: as MariaAnimationSound.
  */
-Regs MariaVecAnimationSound(void)
+void MariaVecAnimationSound(void)
 {
-    return MariaAnimationSound();
+    MariaAnimationSound();
 }
 
 void abi_MariaVecAnimationSound(void)
 {
-    regs_exit(MariaVecAnimationSound());
+    MariaVecAnimationSound();
 }
+
 
 /*
  * @routine 01DD:018 MariaVecSetAnimation
@@ -91,17 +74,18 @@ void abi_MariaVecAnimationSound(void)
  * WHAT IT DOES: Goes to MariaSetAnimation.
  * HOW: One jump.
  * WAITS: no.
- * Entry, exit: as MariaSetAnimation.
+ * Entry: A the animation. Exit: nothing its callers read (the stage's fall pose goes on to MariaVecAnimationSound).
  */
-AnimationStep MariaVecSetAnimation(uint8_t animation)
+void MariaVecSetAnimation(uint8_t animation)
 {
-    return MariaSetAnimation(animation);
+    (void)MariaSetAnimation(animation);
 }
 
 void abi_MariaVecSetAnimation(void)
 {
-    animation_exit_shim(MariaVecSetAnimation(cpu.a));
+    MariaVecSetAnimation(cpu.a);
 }
+
 
 /*
  * @routine 01DD:01B MariaVecAnimationTick
@@ -109,17 +93,18 @@ void abi_MariaVecSetAnimation(void)
  * WHAT IT DOES: Goes to MariaAnimationTick.
  * HOW: One jump.
  * WAITS: no.
- * Entry, exit: as MariaAnimationTick.
+ * Entry: nothing. Exit: nothing its callers read (the stage's landings go on to MariaVecAnimationSound).
  */
-AnimationStep MariaVecAnimationTick(void)
+void MariaVecAnimationTick(void)
 {
-    return MariaAnimationTick();
+    (void)MariaAnimationTick();
 }
 
 void abi_MariaVecAnimationTick(void)
 {
-    animation_exit_shim(MariaVecAnimationTick());
+    MariaVecAnimationTick();
 }
+
 
 /*
  * @routine 01DD:01E MariaVecObjectApplyVelocity
@@ -133,6 +118,7 @@ void abi_MariaVecObjectApplyVelocity(void)
 {
     abi_MariaObjectApplyVelocity();
 }
+
 
 /*
  * @routine 01DD:027 MariaVecApplyMoveAndPush
@@ -149,6 +135,7 @@ void abi_MariaVecApplyMoveAndPush(void)
 
 /* ------------------------------------------------------------------------------------------------ the start */
 
+
 /*
  * @routine 01DD:12A MariaStart
  * @run 6D:A12A
@@ -156,50 +143,45 @@ void abi_MariaVecApplyMoveAndPush(void)
  * next, so all end standing with her animation's list started.
  * HOW: zField8A doubled is the index into MariaStartHandlers; the JMP (table,X) reads the word there.
  * WAITS: no.
- * Entry: Y the caller's (MariaClearWork's block move saves it). Exit: as MariaStartStand. A word in the table that is
- * not one of the four goes to the routine at it with A and X the index, N and Z from it, C bit 7 of zField8A.
+ * Entry: nothing its routines read as a value (MariaClearWork's block move pushes A, X and Y and pulls them back:
+ * not game state). Exit: nothing its callers read. A word in the table that is not one of the four goes to the
+ * routine at it with A and X the index, N and Z from it, C bit 7 of zField8A.
  */
-typedef struct { bool elsewhere; AnimThen started; } MariaStartEnd;
-
-MariaStartEnd MariaStart(uint8_t y)
+void MariaStart(void)
 {
     uint8_t how = RD8(ZP->field8a);
     uint8_t doubled = (uint8_t)(how << 1);
     uint8_t lo = TBL8(MariaStartHandlers, doubled);
-    uint8_t hi = TBL8(MariaStartHandlers, (uint8_t)(doubled + 1));
-    uint16_t target = (uint16_t)(lo | (hi << 8));
-    MariaStartEnd end = { false, { { 0 }, { 0 } } };
+    uint16_t target = (uint16_t)(lo | (TBL8(MariaStartHandlers, (uint8_t)(doubled + 1)) << 8));
 
     switch (target) {
     case START_NEW:
-        end.started = MariaStartNew(doubled, y);
+        MariaStartNew();
         break;
     case START_HEALTH:
-        end.started = MariaStartHealth(doubled, y);
+        MariaStartHealth();
         break;
     case START_STAND:
-        end.started = MariaStartStand();
+        MariaStartStand();
         break;
     case START_CLEAR:
-        end.started = MariaStartClear(doubled, doubled, y);
+        MariaStartClear();
         break;
     default:
-        end.elsewhere = true;
-        jump_to_routine(target, r_c(r_ldx(r_lda(regs_kept(), doubled), doubled), (how & 0x80) != 0));
+        cpu.a = doubled;                                  /* its code, entered as the JMP leaves the processor */
+        cpu.x = doubled;
+        abi_nz(doubled);
+        abi_flag(P_C, (how & 0x80) != 0);
+        run_routine(target);
         break;
     }
-    return end;
 }
 
 void abi_MariaStart(void)
 {
-    MariaStartEnd end = MariaStart(cpu.y);
-
-    /* Sent elsewhere, that routine's wrapper has left the processor as its code does. */
-    if (!end.elsewhere) {
-        anim_then_exit_shim(end.started);
-    }
+    MariaStart();
 }
+
 
 /*
  * @routine 01DD:139 MariaStartNew
@@ -207,19 +189,20 @@ void abi_MariaStart(void)
  * WHAT IT DOES: Starts a new run: clears zField93 and sets zField94 to $10, then as MariaStartHealth.
  * HOW: Runs on into it.
  * WAITS: no.
- * Entry: X and Y the caller's. Exit: as MariaStartStand.
+ * Entry: nothing. Exit: as MariaStartStand.
  */
-AnimThen MariaStartNew(uint8_t x, uint8_t y)
+void MariaStartNew(void)
 {
     WR8(ZP->field93, 0);
     WR8(ZP->field94, START_FIELD94);
-    return MariaStartHealth(x, y);
+    MariaStartHealth();
 }
 
 void abi_MariaStartNew(void)
 {
-    anim_then_exit_shim(MariaStartNew(cpu.x, cpu.y));
+    MariaStartNew();
 }
+
 
 /*
  * @routine 01DD:13F MariaStartHealth
@@ -227,18 +210,19 @@ void abi_MariaStartNew(void)
  * WHAT IT DOES: Fills her health ($5C), then as MariaStartClear.
  * HOW: Runs on into it.
  * WAITS: no.
- * Entry: X and Y the caller's. Exit: as MariaStartStand.
+ * Entry: nothing. Exit: as MariaStartStand.
  */
-AnimThen MariaStartHealth(uint8_t x, uint8_t y)
+void MariaStartHealth(void)
 {
     WR8(ZP->player_health, HEALTH_FULL);
-    return MariaStartClear(HEALTH_FULL, x, y);
+    MariaStartClear();
 }
 
 void abi_MariaStartHealth(void)
 {
-    anim_then_exit_shim(MariaStartHealth(cpu.x, cpu.y));
+    MariaStartHealth();
 }
+
 
 /*
  * @routine 01DD:143 MariaStartClear
@@ -247,26 +231,24 @@ void abi_MariaStartHealth(void)
  * OBJ_WORK_N and gives her a frame of the hit timer; then as MariaStartStand.
  * HOW: MariaClearWork, MariaClearKeepPlace, three stores of 1, and on into MariaStartStand.
  * WAITS: no.
- * Entry: A, X and Y as they stand (MariaClearWork's block move pushes and pulls them). Exit: as MariaStartStand.
+ * Entry: nothing (MariaClearWork's block move pushes A, X and Y and pulls them back: not game state, so the C gives
+ * it 0). Exit: as MariaStartStand.
  */
-AnimThen MariaStartClear(uint8_t a, uint8_t x, uint8_t y)
+void MariaStartClear(void)
 {
-    jsr_push(0xA146);
-    MariaClearWork(a, x, y);
-    jsr_pop();
-    jsr_push(0xA149);
-    MariaClearKeepPlace();
-    jsr_pop();
+    JSR_AT(0xA146, MariaClearWork(0, 0, 0));
+    JSR_AT(0xA149, (void)MariaClearKeepPlace());
     WR8(OBJ->hitbox_on[OBJECT_PLAYER], START_LIVE);
     WR8(OBJ->work_n[OBJECT_PLAYER], START_LIVE);
     WR8(OBJ->anim_timer[OBJECT_PLAYER], START_LIVE);
-    return MariaStartStand();
+    MariaStartStand();
 }
 
 void abi_MariaStartClear(void)
 {
-    anim_then_exit_shim(MariaStartClear(cpu.a, cpu.x, cpu.y));
+    MariaStartClear();
 }
+
 
 /*
  * @routine 01DD:158 MariaStartStand
@@ -274,24 +256,20 @@ void abi_MariaStartClear(void)
  * WHAT IT DOES: Marks the item's first use to come, stands her, and runs on into MariaAnimationSound.
  * HOW: MariaStand, then the sound's instructions.
  * WAITS: no.
- * Entry: nothing. Exit: as MariaAnimationSound; C, and V where it sets it, as MariaSetAnimation left them.
+ * Entry: nothing. Exit: nothing its callers read.
  */
-AnimThen MariaStartStand(void)
+void MariaStartStand(void)
 {
-    AnimThen r;
-
     WR8(PVARS->item_first_use, START_STANDING);
-    jsr_push(0xA160);
-    r = MariaStand();
-    jsr_pop();
-    r.regs = r_then(r.regs, MariaAnimationSound());
-    return r;
+    JSR_AT(0xA160, MariaStand());
+    MariaAnimationSound();
 }
 
 void abi_MariaStartStand(void)
 {
-    anim_then_exit_shim(MariaStartStand());
+    MariaStartStand();
 }
+
 
 /*
  * @routine 01DD:160 MariaAnimationSound
@@ -300,23 +278,22 @@ void abi_MariaStartStand(void)
  * HOW: MariaAnimationSounds by OBJ_FRAME, then StartListChannelKind2 with X 7 (the tail JMP through the kernel's
  * vector at $400F).
  * WAITS: no.
- * Entry: nothing. Exit: A 2, N 0, Z 0, X 7, Y the animation. C and V kept.
+ * Entry: nothing. Exit: nothing its callers read.
  */
-Regs MariaAnimationSound(void)
+void MariaAnimationSound(void)
 {
     uint8_t animation = RD8(OBJ->frame[OBJECT_PLAYER]);
-    uint8_t list = TBL8(MariaAnimationSounds, animation);
-    uint8_t kind = StartListChannelKind2(list, LIST_CHANNEL_PLAYER);
 
-    return r_lda(r_x_only(r_y_only(regs_kept(), animation), LIST_CHANNEL_PLAYER), kind);
+    (void)StartListChannelKind2(TBL8(MariaAnimationSounds, animation), LIST_CHANNEL_PLAYER);
 }
 
 void abi_MariaAnimationSound(void)
 {
-    regs_exit(MariaAnimationSound());
+    MariaAnimationSound();
 }
 
 /* ------------------------------------------------------------------------------------------------ stand, crouch, fall */
+
 
 /*
  * @routine 01DE:040 MariaStand
@@ -324,26 +301,22 @@ void abi_MariaAnimationSound(void)
  * WHAT IT DOES: Stands her: may not leave the top, state 0, step 0, animation 1, all speed gone.
  * HOW: MariaSetAnimation, then the tail JMP to MariaStopMoving.
  * WAITS: no.
- * Entry: nothing. Exit: as MariaSetAnimation; X and V kept.
+ * Entry: nothing. Exit: nothing its callers read (they end her state's frame, or go on to MariaAnimationSound).
  */
-AnimThen MariaStand(void)
+void MariaStand(void)
 {
-    AnimationStep animation;
-
     WR8(PVARS->may_leave_top, 0);
     WR8(OBJ->state[OBJECT_PLAYER], STATE_STAND);
     WR8(OBJ->substate[OBJECT_PLAYER], 0);
-    jsr_push(0xA852);
-    animation = MariaSetAnimation(ANIMATION_STAND);
-    jsr_pop();
+    JSR_AT(0xA852, (void)MariaSetAnimation(ANIMATION_STAND));
     MariaStopMoving();
-    return anim_then(animation, regs_kept());
 }
 
 void abi_MariaStand(void)
 {
-    anim_then_exit_shim(MariaStand());
+    MariaStand();
 }
+
 
 /*
  * @routine 01DE:055 MariaCrouch
@@ -351,28 +324,22 @@ void abi_MariaStand(void)
  * WHAT IT DOES: Crouches her: the pad's forced presses off, state 2, step 3, animation $0E, all speed gone.
  * HOW: MariaPadForcesOff, MariaSetAnimation, and on into MariaStopMoving.
  * WAITS: no.
- * Entry: nothing. Exit: as MariaSetAnimation; X and V kept.
+ * Entry: nothing. Exit: nothing its callers read (they end her state's frame).
  */
-AnimThen MariaCrouch(void)
+void MariaCrouch(void)
 {
-    AnimationStep animation;
-
-    jsr_push(0xA858);
-    MariaPadForcesOff();
-    jsr_pop();
+    JSR_AT(0xA858, MariaPadForcesOff());
     WR8(OBJ->state[OBJECT_PLAYER], STATE_CROUCH);
     WR8(OBJ->substate[OBJECT_PLAYER], STEP_CROUCH);
-    jsr_push(0xA867);
-    animation = MariaSetAnimation(ANIMATION_CROUCH);
-    jsr_pop();
+    JSR_AT(0xA867, (void)MariaSetAnimation(ANIMATION_CROUCH));
     MariaStopMoving();
-    return anim_then(animation, regs_kept());
 }
 
 void abi_MariaCrouch(void)
 {
-    anim_then_exit_shim(MariaCrouch());
+    MariaCrouch();
 }
+
 
 /*
  * @routine 01DE:067 MariaStopMoving
@@ -394,6 +361,7 @@ void abi_MariaStopMoving(void)
     MariaStopMoving();
 }
 
+
 /*
  * @routine 01DE:06D MariaStopX
  * @run 6D:A86D
@@ -413,6 +381,7 @@ void abi_MariaStopX(void)
     MariaStopX();
 }
 
+
 /*
  * @routine 01DE:074 MariaToFall
  * @run 6D:A874
@@ -420,67 +389,27 @@ void abi_MariaStopX(void)
  * forced presses off.
  * HOW: MariaSetAnimation, the stores, MariaStopX, and on into MariaPadForcesOff.
  * WAITS: no.
- * Entry: nothing. Exit: A 4, N and Z from it; C, and Y and V where it sets them, as MariaSetAnimation left them; X kept.
+ * Entry: nothing. Exit: nothing its callers read.
  */
-AnimThen MariaToFall(void)
+void MariaToFall(void)
 {
-    AnimationStep animation;
-
     WR8(OBJ->state[OBJECT_PLAYER], STATE_FALL);
     WR8(OBJ->substate[OBJECT_PLAYER], 0);
-    jsr_push(0xA883);
-    animation = MariaSetAnimation(ANIMATION_FALL);
-    jsr_pop();
+    JSR_AT(0xA883, (void)MariaSetAnimation(ANIMATION_FALL));
     WR8(OBJ->vy_lo[OBJECT_PLAYER], 0);
     WR8(OBJ->vy_hi[OBJECT_PLAYER], FALL_VY_HI);
     WR8(OBJ->work_d[OBJECT_PLAYER], FALL_WORK_D);
-    jsr_push(0xA895);
-    MariaStopX();
-    jsr_pop();
+    JSR_AT(0xA895, MariaStopX());
     MariaPadForcesOff();
-    return anim_then(animation, r_lda(regs_kept(), FALL_WORK_D));
 }
 
 void abi_MariaToFall(void)
 {
-    anim_then_exit_shim(MariaToFall());
+    MariaToFall();
 }
 
 /* ------------------------------------------------------------------------------------------------ the spike check */
 
-
-/*
- * The registers the spike check leaves. The read leaves Y, C and V (and, when the stage's original code answered,
- * everything: the processor holds it). Otherwise Y is the state the LDY loaded.
- */
-static void spike_exit_shim(MariaSpike probe)
-{
-    if (!(probe.on_the_map && probe.read.kind == TILE_BY_ORIGINAL)) {
-        cpu.y = probe.state;
-    }
-    read_above_exit_shim(probe.read, probe.on_the_map);
-    cpu.x = probe.column;
-    if (probe.found) {
-        cpu.a = TILE_SPIKE;
-        abi_nz(TILE_SPIKE);
-        return;
-    }
-    cpu.a = 0;
-    abi_nz(0);
-    abi_flag(P_C, true);
-}
-
-/* The Y the spike check leaves, for a call that is given it: worked out from what it read, as its wrapper gives it. */
-static uint8_t spike_y(MariaSpike probe)
-{
-    Cpu saved = cpu;
-    uint8_t y;
-
-    spike_exit_shim(probe);
-    y = cpu.y;
-    cpu = saved;
-    return y;
-}
 
 /*
  * @routine 01DD:0EF MariaSpikeBelow
@@ -489,50 +418,44 @@ static uint8_t spike_y(MariaSpike probe)
  * HOW: Each point's X from MariaColumnOffset pulled one pixel in toward her, its Y from MariaFootYByState by state;
  * the terrain from MariaReadAbove.
  * WAITS: no.
- * Entry: nothing. Exit: Y, C and V as the last read left them (Y the state when the row was off the map). Found, A 2,
- * N and Z from it, X the point. Else A 0, X 3, Z and C set, N clear.
+ * Entry: nothing. Exit: Z clear (true) when a spike was found; its one caller (MariaHitWhilePushed) branches on Z
+ * and reads nothing else.
  */
-MariaSpike MariaSpikeBelow(void)
+bool MariaSpikeBelow(void)
 {
-    MariaSpike probe = { false, 0, 0, false, { TILE_EMPTY_PAGE, 0, 0, 0, 0, 0, { false, 0, false, false, false } } };
     ColumnOffset offset;
-    uint8_t across, base, foot;
-    Sum column, row;
+    TileRead read;
+    uint8_t column, across, value, state;
+    Sum row;
 
-    for (probe.column = 0; probe.column < SPIKE_COLUMNS; probe.column++) {
-        jsr_push(0xA0F3);
-        offset = MariaColumnOffset(probe.column);
-        jsr_pop();
+    for (column = 0; column < SPIKE_COLUMNS; column++) {
+        JSR_AT(0xA0F3, offset = MariaColumnOffset(column));
         across = offset.value;
         if (across != 0) {
             across = (across & 0x80) ? (uint8_t)(across + 1) : (uint8_t)(across - 1);
         }
-        base = RD8(OBJ->x_lo[OBJECT_PLAYER]);
-        column = add_bytes(across, base, false);
-        WR8(ZP->temp00, column.value);
-        base = RD8(OBJ->y_lo[OBJECT_PLAYER]);
-        probe.state = RD8(OBJ->state[OBJECT_PLAYER]);
-        foot = TBL8(MariaFootYByState, probe.state);
-        row = add_bytes(base, foot, false);
-        probe.on_the_map = row.carry;
+        value = RD8(OBJ->x_lo[OBJECT_PLAYER]);
+        WR8(ZP->temp00, (uint8_t)(across + value));
+        value = RD8(OBJ->y_lo[OBJECT_PLAYER]);
+        state = RD8(OBJ->state[OBJECT_PLAYER]);
+        row = add_bytes(value, TBL8(MariaFootYByState, state), false);
         /* The read may hand the tile to the stage's code, which is entered with X the point and Y the state. */
-        cpu.x = probe.column;
-        cpu.y = probe.state;
-        jsr_push(0xA10E);
-        probe.read = MariaReadAbove(row.value, row.carry);
-        jsr_pop();
-        if (tile_answer(probe.read) & TILE_SPIKE) {
-            probe.found = true;
-            return probe;
+        cpu.x = column;
+        cpu.y = state;
+        JSR_AT(0xA10E, read = MariaReadAbove(row.value, row.carry));
+        if (tile_answer(read) & TILE_SPIKE) {
+            return true;
         }
     }
-    return probe;
+    return false;
 }
 
 void abi_MariaSpikeBelow(void)
 {
-    spike_exit_shim(MariaSpikeBelow());
+    cpu.a = MariaSpikeBelow() ? TILE_SPIKE : 0;
+    abi_nz(cpu.a);
 }
+
 
 /*
  * @routine 01E0:0B2 MariaClearSlot5AsKind9
@@ -540,26 +463,20 @@ void abi_MariaSpikeBelow(void)
  * WHAT IT DOES: Empties object slot 5 and gives it kind 9, marks the item's first use to come, and plays sound $19.
  * HOW: ClearObject on slot 5, the stores, then the tail JMP to SoundCommand through the kernel's vector at $401B.
  * WAITS: no.
- * Entry: Y the caller's (SoundCommand is given it). Exit: as SoundCommand with $19; X 5 given to it.
+ * Entry: nothing (SoundCommand only pushes the Y it is given and pulls it back: not game state, so the C gives it
+ * 0). Exit: nothing its callers read.
  */
-CommandCall MariaClearSlot5AsKind9(uint8_t y)
+void MariaClearSlot5AsKind9(void)
 {
-    jsr_push(0xB8B7);
-    ClearObject(OBJECT_SLOT5);
-    jsr_pop();
+    JSR_AT(0xB8B7, ClearObject(OBJECT_SLOT5));
     WR8(PVARS->item_first_use, START_STANDING);
     WR8(OBJ->kind[OBJECT_SLOT5], SLOT5_KIND);
-    return SoundCommand(SOUND_SLOT5, OBJECT_SLOT5, y);
+    (void)SoundCommand(SOUND_SLOT5, OBJECT_SLOT5, 0);
 }
 
 void abi_MariaClearSlot5AsKind9(void)
 {
-    CommandCall sound = MariaClearSlot5AsKind9(cpu.y);
-
-    /* A and X as the tail JMP leaves them: a dropped command keeps them, a taken one leaves the driver's. */
-    cpu.a = SOUND_SLOT5;
-    cpu.x = OBJECT_SLOT5;
-    sound_command_exit_shim(SOUND_SLOT5, sound);
+    MariaClearSlot5AsKind9();
 }
 
 
@@ -571,101 +488,43 @@ void abi_MariaClearSlot5AsKind9(void)
  * $10 is ended first by MariaClearSlot5AsKind9.
  * HOW: MariaSpikeBelow, then the hit's fields.
  * WAITS: no.
- * Entry: nothing. Exit: camera mode $18, A $18, Z and C set. Not pushed, A the camera mode, Z set, N and V the push's
- * bits 7 and 6, C from comparing the mode with $18. Held, A OBJ_ANIM_TIMER or PlayerMayLeaveTop, N and Z from it, C as
- * before, V the push's bit 6. No spike, as MariaSpikeBelow. A spike: A the state, N, Z and C from comparing it with
- * $10, X, Y and V as MariaSpikeBelow left them; from state $10, as MariaClearSlot5AsKind9.
+ * Entry: nothing. Exit: nothing its caller (MariaFrame) reads: MariaStateFrame, next, loads A first, and the X and Y
+ * it passes on only reach pushes that are pulled back.
  */
-MariaPushHit MariaHitWhilePushed(void)
+void MariaHitWhilePushed(void)
 {
-    MariaPushHit hit = { PUSH_HIT_CAMERA, 0, 0, 0, 0,
-                         { false, 0, 0, false, { TILE_EMPTY_PAGE, 0, 0, 0, 0, 0, { false, 0, false, false, false } } },
-                         false, { false, { 0, false, false }, 0, { 0 } } };
+    uint8_t held;
+    bool spike;
 
-    hit.camera = RD8(SCROLLLIM->camera_mode);
-    if (hit.camera == CAMERA_PUSH_IGNORED) {
-        return hit;
+    if (RD8(SCROLLLIM->camera_mode) == CAMERA_PUSH_IGNORED) {
+        return;
     }
-    hit.push = RD8(ZP->player_push);
-    hit.how = PUSH_HIT_NOT_PUSHED;
-    if (!(hit.push & PUSH_ON_FLOOR)) {
-        return hit;
+    if (!(RD8(ZP->player_push) & PUSH_ON_FLOOR)) {
+        return;
     }
-    hit.held = RD8(OBJ->anim_timer[OBJECT_PLAYER]);
-    hit.held |= RD8(PVARS->may_leave_top);
-    hit.how = PUSH_HIT_HELD;
-    if (hit.held != 0) {
-        return hit;
+    held = RD8(OBJ->anim_timer[OBJECT_PLAYER]);
+    held = (uint8_t)(held | RD8(PVARS->may_leave_top));
+    if (held != 0) {
+        return;
     }
-    jsr_push(0xA0D5);
-    hit.spike = MariaSpikeBelow();
-    jsr_pop();
-    hit.how = PUSH_HIT_NO_SPIKE;
-    if (!hit.spike.found) {
-        return hit;
+    JSR_AT(0xA0D5, spike = MariaSpikeBelow());
+    if (!spike) {
+        return;
     }
-    hit.how = PUSH_HIT_SPIKE;
     WR8(OBJ->hit_taken[OBJECT_PLAYER], HIT_KIND_SPIKE);
     WR8(OBJ->health[OBJECT_PLAYER], SPIKE_HIT_TIMER);
-    hit.state = RD8(OBJ->state[OBJECT_PLAYER]);
-    if (hit.state == STATE_10) {
-        hit.state10 = true;
-        jsr_push(0xA0EB);
-        hit.sound = MariaClearSlot5AsKind9(spike_y(hit.spike));
-        jsr_pop();
+    if (RD8(OBJ->state[OBJECT_PLAYER]) == STATE_10) {
+        JSR_AT(0xA0EB, MariaClearSlot5AsKind9());
     }
     WR8(OBJ->state[OBJECT_PLAYER], STATE_STAND);
-    return hit;
-}
-
-void maria_push_hit_exit_shim(MariaPushHit hit)
-{
-
-    switch (hit.how) {
-    case PUSH_HIT_CAMERA:
-        cpu.a = CAMERA_PUSH_IGNORED;
-        abi_nz(0);
-        abi_flag(P_C, true);
-        break;
-    case PUSH_HIT_NOT_PUSHED:
-        cpu.a = hit.camera;
-        abi_nz(0);
-        abi_flag(P_N, (hit.push & 0x80) != 0);
-        abi_flag(P_V, (hit.push & 0x40) != 0);
-        abi_flag(P_C, hit.camera >= CAMERA_PUSH_IGNORED);
-        break;
-    case PUSH_HIT_HELD:
-        cpu.a = hit.held;
-        abi_nz(hit.held);
-        abi_flag(P_V, (hit.push & 0x40) != 0);
-        abi_flag(P_C, hit.camera >= CAMERA_PUSH_IGNORED);
-        break;
-    case PUSH_HIT_NO_SPIKE:
-        spike_exit_shim(hit.spike);
-        break;
-    case PUSH_HIT_SPIKE:
-        spike_exit_shim(hit.spike);
-        if (hit.state10) {
-            cpu.a = SOUND_SLOT5;
-            cpu.x = OBJECT_SLOT5;
-            sound_command_exit_shim(SOUND_SLOT5, hit.sound);
-        } else {
-            cpu.a = hit.state;
-            abi_nz((uint8_t)(hit.state - STATE_10));
-            abi_flag(P_C, hit.state >= STATE_10);
-        }
-        break;
-    }
 }
 
 void abi_MariaHitWhilePushed(void)
 {
-    maria_push_hit_exit_shim(MariaHitWhilePushed());
+    MariaHitWhilePushed();
 }
 
 /* ------------------------------------------------------------------------------------------------ her death */
-
-
 
 
 /*
@@ -676,72 +535,37 @@ void abi_MariaHitWhilePushed(void)
  * timer back to one frame; with all of them gone, starts script 9 and ends the stage's step (zSubStep 5).
  * HOW: OBJ_KIND not zero is an object out. Entered by the state frame's branch.
  * WAITS: no.
- * Entry: nothing. Exit: waiting, A $FF, N and Z from the timer. An object out, A 1, N and Z from it, X its slot, C
- * clear past slot 1 (kept at slot 1). Over, A 5, N and Z from it, X 7, Y 9, C set.
+ * Entry: nothing. Exit: nothing its caller reads (it ends her state's frame).
  */
-MariaDying MariaDyingStep(void)
+void MariaDyingStep(void)
 {
-    MariaDying step = { DYING_WAITING, 0, 0 };
+    uint8_t object;
 
-    jsr_push(0xA19A);
-    MariaStopX();
-    jsr_pop();
+    JSR_AT(0xA19A, MariaStopX());
     WR8(OBJ->y_lo[OBJECT_PLAYER], DYING_Y_LO);
     WR8(OBJ->y_hi[OBJECT_PLAYER], 0);
     WR8(OBJ->frame[OBJECT_PLAYER], 0);
-    step.timer = DEC8(PVARS2->dying_timer);
-    if (step.timer != 0) {
-        return step;
+    if (DEC8(PVARS2->dying_timer) != 0) {
+        return;
     }
-    for (step.object = OBJECT_FIRST_OTHER; step.object < OBJECT_END; step.object++) {
-        if (RD8(OBJ->kind[step.object]) != 0) {
+    for (object = OBJECT_FIRST_OTHER; object < OBJECT_END; object++) {
+        if (RD8(OBJ->kind[object]) != 0) {
             WR8(PVARS2->dying_timer, DYING_HOLD);
-            step.how = DYING_OBJECT_LEFT;
-            return step;
+            return;
         }
-        jsr_push(0xA1B4);
-        ClearObject(step.object);
-        jsr_pop();
+        JSR_AT(0xA1B4, ClearObject(object));
     }
-    jsr_push(0xA1BE);
-    MariaStartHitScript(SCRIPT_DEATH);
-    jsr_pop();
+    JSR_AT(0xA1BE, MariaStartHitScript(SCRIPT_DEATH));
     WR8(ZP->sub_step, DEATH_SUB_STEP);
     WR8(PVARS->door_ready, 0);
     WR8(PVARS2->dying, 0);
-    step.how = DYING_OVER;
-    return step;
-}
-
-void maria_dying_exit_shim(MariaDying step)
-{
-
-    switch (step.how) {
-    case DYING_WAITING:
-        cpu.a = DYING_Y_LO;
-        abi_nz(step.timer);
-        break;
-    case DYING_OBJECT_LEFT:
-        cpu.a = DYING_HOLD;
-        cpu.x = step.object;
-        abi_nz(DYING_HOLD);
-        if (step.object != OBJECT_FIRST_OTHER) {
-            abi_flag(P_C, false);
-        }
-        break;
-    case DYING_OVER:
-        hit_script_exit_shim(SCRIPT_DEATH);
-        cpu.a = DEATH_SUB_STEP;
-        abi_nz(DEATH_SUB_STEP);
-        abi_flag(P_C, true);
-        break;
-    }
 }
 
 void abi_MariaDyingStep(void)
 {
-    maria_dying_exit_shim(MariaDyingStep());
+    MariaDyingStep();
 }
+
 
 /*
  * @routine 01DD:1E1 MariaDeathSound
@@ -749,24 +573,20 @@ void abi_MariaDyingStep(void)
  * WHAT IT DOES: Fades the music out and plays the death's sound.
  * HOW: FadeAndStopSound, then the tail JMP to SoundCommand $60 through the kernel's vector at $401B.
  * WAITS: no.
- * Entry: X and Y the caller's (FadeAndStopSound leaves them; SoundCommand is given them). Exit: as SoundCommand
- * with $60.
+ * Entry: nothing (FadeAndStopSound and SoundCommand only push the X and Y they are given and pull them back: not
+ * game state, so the C gives them 0). Exit: nothing its callers read.
  */
-CommandCall MariaDeathSound(uint8_t x, uint8_t y)
+void MariaDeathSound(void)
 {
-    jsr_push(0xA1E4);
-    FadeAndStopSound(x, y);
-    jsr_pop();
-    return SoundCommand(SOUND_DEATH, x, y);
+    JSR_AT(0xA1E4, (void)FadeAndStopSound(0, 0));
+    (void)SoundCommand(SOUND_DEATH, 0, 0);
 }
 
 void abi_MariaDeathSound(void)
 {
-    CommandCall sound = MariaDeathSound(cpu.x, cpu.y);
-
-    cpu.a = SOUND_DEATH;
-    sound_command_exit_shim(SOUND_DEATH, sound);
+    MariaDeathSound();
 }
+
 
 /*
  * @routine 01DD:1CF MariaDie
@@ -776,27 +596,23 @@ void abi_MariaDeathSound(void)
  * HOW: Entered by the state frame's branch when she has fallen off the bottom of the map; MariaStopX, then on into
  * MariaDeathSound.
  * WAITS: no.
- * Entry: X and Y the caller's. Exit: as MariaDeathSound.
+ * Entry: nothing. Exit: as MariaDeathSound: nothing its caller reads (it ends her state's frame).
  */
-CommandCall MariaDie(uint8_t x, uint8_t y)
+void MariaDie(void)
 {
     WR8(ZP->player_health, 0);
     INC8(PVARS2->dying);
     WR8(PVARS2->dying_timer, DEATH_TIMER);
     WR8(OBJ->state[OBJECT_PLAYER], STATE_DYING);
-    jsr_push(0xA1E1);
-    MariaStopX();
-    jsr_pop();
-    return MariaDeathSound(x, y);
+    JSR_AT(0xA1E1, MariaStopX());
+    MariaDeathSound();
 }
 
 void abi_MariaDie(void)
 {
-    CommandCall sound = MariaDie(cpu.x, cpu.y);
-
-    cpu.a = SOUND_DEATH;
-    sound_command_exit_shim(SOUND_DEATH, sound);
+    MariaDie();
 }
+
 
 /*
  * @routine 01DD:334 MariaHitReact
@@ -805,15 +621,14 @@ void abi_MariaDie(void)
  * the state and step she was in kept in OBJ_WORK_G and OBJ_WORK_H, state 9 step 0, and the hit's script 8.
  * HOW: The stores, then on into MariaStartHitScript.
  * WAITS: no.
- * Entry: nothing. Exit: as MariaStartHitScript with 8.
+ * Entry: nothing. Exit: as MariaStartHitScript with 8; its one caller goes on into MariaHeldFrame, which loads A
+ * first and reads nothing it leaves.
  */
 void MariaHitReact(void)
 {
     uint8_t kind, value;
 
-    jsr_push(0xA337);
-    MariaPadForcesOff();
-    jsr_pop();
+    JSR_AT(0xA337, MariaPadForcesOff());
     kind = (uint8_t)(RD8(OBJ->hit_taken[OBJECT_PLAYER]) & 0x07);
     WR8(OBJ->anim_timer[OBJECT_PLAYER], TBL8(MariaHitTimers, kind));
     value = RD8(OBJ->state[OBJECT_PLAYER]);
@@ -828,5 +643,4 @@ void MariaHitReact(void)
 void abi_MariaHitReact(void)
 {
     MariaHitReact();
-    hit_script_exit_shim(HIT_SCRIPT);
 }

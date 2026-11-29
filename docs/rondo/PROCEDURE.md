@@ -53,6 +53,10 @@ A stack byte nothing reads is not game state (Jeff, 2026-11-28): a register or f
 and pulls back, or pushes below the stack pointer where nothing reads it, need not be carried into the C. Say so
 in the routine's header.
 
+An original bug that would wreck the machine (a return to a wrong address left on the stack, and the like) is
+documented, not reproduced (Jeff, 2026-11-28): the C returns normally and its header says what the original does on
+that path. Bugs that only give odd but defined results are kept as the original has them.
+
 It also makes every access where the assembly makes it:
 
 - Every work RAM read, write, push and pull in the assembly's order and

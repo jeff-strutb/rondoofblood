@@ -382,7 +382,7 @@ static bool scene_02_handler(uint16_t target, uint8_t object, ObjExit *out)
     }
 }
 
-static const SceneOverlay SCENE_02 = { 8, scene_02_handler };
+const SceneOverlay SCENE_02 = { 8, scene_02_handler };
 
 /*
  * @routine 224B:027 Scene02Frame

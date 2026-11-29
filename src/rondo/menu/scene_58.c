@@ -15,7 +15,7 @@
 static bool scene_58_command(uint16_t target, uint8_t index, bool carry, Exit *out);
 bool scene_58_handler(uint16_t target, uint8_t object, ObjExit *out);
 
-static const SceneLayoutB LAYOUT = {
+const SceneLayoutB SCENE_58_LAYOUT = {
     0x8065, 0x8250, Scene58ObjectsStep, 0x8043, 0x8082, 0x826F, 0x818E, 0x8198, scene_58_command, scene_58_handler
 };
 
@@ -139,7 +139,7 @@ void abi_Scene58Begin(void)
  */
 Exit Scene58Frame(void)
 {
-    return SceneBFrame(&LAYOUT, 0x8028);
+    return SceneBFrame(&SCENE_58_LAYOUT, 0x8028);
 }
 
 void abi_Scene58Frame(void)
@@ -175,7 +175,7 @@ void abi_Scene58WaitForRun(void)
  */
 Exit Scene58ScriptAdvance(void)
 {
-    return SceneBScriptAdvance(&LAYOUT);
+    return SceneBScriptAdvance(&SCENE_58_LAYOUT);
 }
 
 void abi_Scene58ScriptAdvance(void)
@@ -193,7 +193,7 @@ void abi_Scene58ScriptAdvance(void)
  */
 Exit Scene58ScriptStep(void)
 {
-    return SceneBScriptStep(&LAYOUT);
+    return SceneBScriptStep(&SCENE_58_LAYOUT);
 }
 
 void abi_Scene58ScriptStep(void)
@@ -229,7 +229,7 @@ void abi_Scene58CommandEnd(void)
  */
 Exit Scene58CommandSubModeTwo(void)
 {
-    return SceneBCommandSubModeTwo(&LAYOUT);
+    return SceneBCommandSubModeTwo(&SCENE_58_LAYOUT);
 }
 
 void abi_Scene58CommandSubModeTwo(void)
@@ -247,7 +247,7 @@ void abi_Scene58CommandSubModeTwo(void)
  */
 Exit Scene58CommandSetScroll(void)
 {
-    return SceneBCommandSetScroll(&LAYOUT);
+    return SceneBCommandSetScroll(&SCENE_58_LAYOUT);
 }
 
 void abi_Scene58CommandSetScroll(void)
@@ -265,7 +265,7 @@ void abi_Scene58CommandSetScroll(void)
  */
 Exit Scene58CommandStartListAndClear(void)
 {
-    return SceneBCommandStartListAndClear(&LAYOUT, 0x80C0);
+    return SceneBCommandStartListAndClear(&SCENE_58_LAYOUT, 0x80C0);
 }
 
 void abi_Scene58CommandStartListAndClear(void)
@@ -283,7 +283,7 @@ void abi_Scene58CommandStartListAndClear(void)
  */
 Exit Scene58CommandStartList(void)
 {
-    return SceneBCommandStartList(&LAYOUT, 0x80D4);
+    return SceneBCommandStartList(&SCENE_58_LAYOUT, 0x80D4);
 }
 
 void abi_Scene58CommandStartList(void)
@@ -301,7 +301,7 @@ void abi_Scene58CommandStartList(void)
  */
 Exit Scene58CommandStartScript1(void)
 {
-    return SceneBCommandStartScript1(&LAYOUT, 0x80DC);
+    return SceneBCommandStartScript1(&SCENE_58_LAYOUT, 0x80DC);
 }
 
 void abi_Scene58CommandStartScript1(void)
@@ -319,7 +319,7 @@ void abi_Scene58CommandStartScript1(void)
  */
 Exit Scene58CommandStartScript2(void)
 {
-    return SceneBCommandStartScript2(&LAYOUT, 0x80E4);
+    return SceneBCommandStartScript2(&SCENE_58_LAYOUT, 0x80E4);
 }
 
 void abi_Scene58CommandStartScript2(void)
@@ -337,7 +337,7 @@ void abi_Scene58CommandStartScript2(void)
  */
 Exit Scene58CommandStartScript3(void)
 {
-    return SceneBCommandStartScript3(&LAYOUT, 0x80EC);
+    return SceneBCommandStartScript3(&SCENE_58_LAYOUT, 0x80EC);
 }
 
 void abi_Scene58CommandStartScript3(void)
@@ -355,7 +355,7 @@ void abi_Scene58CommandStartScript3(void)
  */
 Exit Scene58CommandPlayAdpcm(void)
 {
-    return SceneBCommandPlayAdpcm(&LAYOUT, 0x80F4);
+    return SceneBCommandPlayAdpcm(&SCENE_58_LAYOUT, 0x80F4);
 }
 
 void abi_Scene58CommandPlayAdpcm(void)
@@ -373,7 +373,7 @@ void abi_Scene58CommandPlayAdpcm(void)
  */
 Exit Scene58CommandCdPlay(uint8_t index)
 {
-    return SceneBCommandCdPlay(&LAYOUT, 0x80FC, index);
+    return SceneBCommandCdPlay(&SCENE_58_LAYOUT, 0x80FC, index);
 }
 
 void abi_Scene58CommandCdPlay(void)
@@ -391,7 +391,7 @@ void abi_Scene58CommandCdPlay(void)
  */
 Exit Scene58CommandPlaceKind(void)
 {
-    return SceneBCommandPlaceKind(&LAYOUT, 0x8104);
+    return SceneBCommandPlaceKind(&SCENE_58_LAYOUT, 0x8104);
 }
 
 void abi_Scene58CommandPlaceKind(void)
@@ -409,7 +409,7 @@ void abi_Scene58CommandPlaceKind(void)
  */
 Exit Scene58CommandPlaceNext(void)
 {
-    return SceneBCommandPlaceNext(&LAYOUT, 0x8113);
+    return SceneBCommandPlaceNext(&SCENE_58_LAYOUT, 0x8113);
 }
 
 void abi_Scene58CommandPlaceNext(void)
@@ -427,7 +427,7 @@ void abi_Scene58CommandPlaceNext(void)
  */
 Exit Scene58CommandPlaceFrame(void)
 {
-    return SceneBCommandPlaceFrame(&LAYOUT, 0x812D);
+    return SceneBCommandPlaceFrame(&SCENE_58_LAYOUT, 0x812D);
 }
 
 void abi_Scene58CommandPlaceFrame(void)
@@ -445,7 +445,7 @@ void abi_Scene58CommandPlaceFrame(void)
  */
 Exit Scene58CommandPlaceTimed(void)
 {
-    return SceneBCommandPlaceTimed(&LAYOUT, 0x8142);
+    return SceneBCommandPlaceTimed(&SCENE_58_LAYOUT, 0x8142);
 }
 
 void abi_Scene58CommandPlaceTimed(void)
@@ -463,7 +463,7 @@ void abi_Scene58CommandPlaceTimed(void)
  */
 Exit Scene58CommandPlaceWorked(void)
 {
-    return SceneBCommandPlaceWorked(&LAYOUT, 0x8168);
+    return SceneBCommandPlaceWorked(&SCENE_58_LAYOUT, 0x8168);
 }
 
 void abi_Scene58CommandPlaceWorked(void)
@@ -481,7 +481,7 @@ void abi_Scene58CommandPlaceWorked(void)
  */
 Exit Scene58CommandPlaceTitleObjectALow(void)
 {
-    return SceneBCommandPlaceTitleObjectALow(&LAYOUT, 0x81B4);
+    return SceneBCommandPlaceTitleObjectALow(&SCENE_58_LAYOUT, 0x81B4);
 }
 
 void abi_Scene58CommandPlaceTitleObjectALow(void)
@@ -499,7 +499,7 @@ void abi_Scene58CommandPlaceTitleObjectALow(void)
  */
 Exit Scene58CommandPlaceTitleObjectB(void)
 {
-    return SceneBCommandPlaceTitleObjectB(&LAYOUT, 0x81DE);
+    return SceneBCommandPlaceTitleObjectB(&SCENE_58_LAYOUT, 0x81DE);
 }
 
 void abi_Scene58CommandPlaceTitleObjectB(void)
@@ -517,7 +517,7 @@ void abi_Scene58CommandPlaceTitleObjectB(void)
  */
 Exit Scene58CommandBranchOnProgress(void)
 {
-    return SceneBCommandBranchOnProgress(&LAYOUT);
+    return SceneBCommandBranchOnProgress(&SCENE_58_LAYOUT);
 }
 
 void abi_Scene58CommandBranchOnProgress(void)
@@ -535,7 +535,7 @@ void abi_Scene58CommandBranchOnProgress(void)
  */
 Exit Scene58CommandLoadBanks(void)
 {
-    return SceneBCommandLoadBanks(&LAYOUT, 0x821B);
+    return SceneBCommandLoadBanks(&SCENE_58_LAYOUT, 0x821B);
 }
 
 void abi_Scene58CommandLoadBanks(void)
@@ -553,7 +553,7 @@ void abi_Scene58CommandLoadBanks(void)
  */
 Exit Scene58ObjectsStep(void)
 {
-    return SceneBObjectsStep(&LAYOUT);
+    return SceneBObjectsStep(&SCENE_58_LAYOUT);
 }
 
 void abi_Scene58ObjectsStep(void)
@@ -572,7 +572,7 @@ void abi_Scene58ObjectsStep(void)
  */
 ObjExit Scene58DispatchKind(uint8_t kind, uint8_t object)
 {
-    return SceneBDispatchKind(&LAYOUT, kind, object);
+    return SceneBDispatchKind(&SCENE_58_LAYOUT, kind, object);
 }
 
 void abi_Scene58DispatchKind(void)

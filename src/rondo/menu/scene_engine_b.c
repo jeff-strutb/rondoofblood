@@ -275,7 +275,7 @@ Exit SceneBCommandSetScroll(const SceneLayoutB *ov)
 }
 
 /* The copy of EndingClearObjects at the overlay's place: ClearObject for every slot. */
-static void scene_clear_objects(const SceneLayoutB *ov)
+void SceneBClearObjects(const SceneLayoutB *ov)
 {
     uint8_t slot;
 
@@ -288,7 +288,7 @@ static void scene_clear_objects(const SceneLayoutB *ov)
 
 /* The copy of EndingPlaceObject at the overlay's place: the object cleared, then its X and Y from the four script
  * bytes after Y. Leaves A the last byte, Y on it, X and C kept. */
-static Exit scene_place_object(const SceneLayoutB *ov, uint8_t object, uint8_t y)
+Exit SceneBPlaceObject(const SceneLayoutB *ov, uint8_t object, uint8_t y)
 {
     Exit exit = { 0 };
     uint8_t value;
@@ -327,7 +327,7 @@ Exit SceneBCommandStartListAndClear(const SceneLayoutB *ov, uint16_t at)
     ClearScreenState(wait_regs_xy_shim(0, 3));
     jsr_pop();
     jsr_push((uint16_t)(at + 11));
-    scene_clear_objects(ov);
+    SceneBClearObjects(ov);
     jsr_pop();
     block_move_tai(KernelZeros, ScrollXFrac, 0x00EE, VDC_REG_VRAM_A, SCENE_OBJECTS, 0xFF);
     return SceneBScriptAdvance(ov);
@@ -399,7 +399,7 @@ Exit SceneBCommandPlaceKind(const SceneLayoutB *ov, uint16_t at)
 
     object = RD8_PTR_Y(ZP->script_ptr, 3);
     jsr_push((uint16_t)(at + 6));
-    (void)scene_place_object(ov, object, 3);
+    (void)SceneBPlaceObject(ov, object, 3);
     jsr_pop();
     y = 7;
     y++;
@@ -414,7 +414,7 @@ Exit SceneBCommandPlaceNext(const SceneLayoutB *ov, uint16_t at)
 
     object = RD8_PTR_Y(ZP->script_ptr, 3);
     jsr_push((uint16_t)(at + 6));
-    (void)scene_place_object(ov, object, 3);
+    (void)SceneBPlaceObject(ov, object, 3);
     jsr_pop();
     y = 7;
     y++;
@@ -433,7 +433,7 @@ Exit SceneBCommandPlaceFrame(const SceneLayoutB *ov, uint16_t at)
 
     object = RD8_PTR_Y(ZP->script_ptr, 3);
     jsr_push((uint16_t)(at + 6));
-    (void)scene_place_object(ov, object, 3);
+    (void)SceneBPlaceObject(ov, object, 3);
     jsr_pop();
     y = 7;
     y++;
@@ -451,7 +451,7 @@ Exit SceneBCommandPlaceTimed(const SceneLayoutB *ov, uint16_t at)
 
     object = RD8_PTR_Y(ZP->script_ptr, 3);
     jsr_push((uint16_t)(at + 6));
-    (void)scene_place_object(ov, object, 3);
+    (void)SceneBPlaceObject(ov, object, 3);
     jsr_pop();
     y = 7;
     y++;
@@ -477,7 +477,7 @@ Exit SceneBCommandPlaceWorked(const SceneLayoutB *ov, uint16_t at)
 
     object = RD8_PTR_Y(ZP->script_ptr, 3);
     jsr_push((uint16_t)(at + 6));
-    (void)scene_place_object(ov, object, 3);
+    (void)SceneBPlaceObject(ov, object, 3);
     jsr_pop();
     y = 7;
     y++;

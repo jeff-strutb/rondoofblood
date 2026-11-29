@@ -24,6 +24,8 @@ typedef struct {
 } SceneLayoutB;
 
 Exit SceneBBegin(uint16_t at, uint8_t script_lo, uint8_t script_hi, uint8_t kept_x, uint8_t kept_y);
+void SceneBClearObjects(const SceneLayoutB *ov);
+Exit SceneBPlaceObject(const SceneLayoutB *ov, uint8_t object, uint8_t y);
 Exit SceneBFrame(const SceneLayoutB *ov, uint16_t at);
 Exit SceneBWaitForRun(void);
 Exit SceneBScriptAdvance(const SceneLayoutB *ov);

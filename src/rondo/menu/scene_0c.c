@@ -184,7 +184,7 @@ static bool scene_0c_handler(uint16_t target, uint8_t object, ObjExit *out)
     }
 }
 
-static const SceneOverlay SCENE_0C = { 22, scene_0c_handler };
+const SceneOverlay SCENE_0C = { 22, scene_0c_handler };
 
 /*
  * @routine 20BC:035 Scene0CFrame

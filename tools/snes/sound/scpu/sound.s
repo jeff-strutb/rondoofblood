@@ -29,6 +29,7 @@ MSU_ID = $2002
 MSU_TRACK = $2004
 MSU_VOLUME = $2006
 MSU_CONTROL = $2007
+STREAM_TRACK = 100              ; a voice line's MSU-1 track: 100 + its record
 CD_VOLUME = 128                 ; the CD's level: SOUND.md, "Levels"
 SPC_WAIT = 4000                 ; tries before the SPC700 is given up on for one item (about 20 ms)
 
@@ -46,6 +47,7 @@ CdTrack:    .res 1              ; the game's track open on the MSU-1, $FF none
 CdPlaying:  .res 1
 AudioFrames: .res 2
 StatusNow:  .res 1
+FadeArg:    .res 1
 
 .segment "SOUNDCODE"
 
@@ -319,22 +321,56 @@ CdRequest:
     xba
     jsr CdOpen
     lda #$01
-    bra CdPlay
+    jmp CdPlay
 :   cmp #MB_CDREPEAT
     bne :+
     xba
     jsr CdOpen
     lda #$03
-    bra CdPlay
+    jmp CdPlay
 :   cmp #MB_CDFADE
     bne :+
     xba
     jmp CdFade
 :   cmp #MB_CDSTOP
+    beq @stop
+    cmp #MB_STREAMSEEK
     bne :+
+    xba
+    jmp StreamOpen
+:   cmp #MB_STREAM
+    bne @notstream
+    xba
+    jsr StreamOpen
+    lda #$01
+    jsr CdPlay
+    lda CdPlaying
+    beq @played
+    lda #2
+    sta CdPlaying               ; 2: a voice line plays
+@played:
+    rts
+@notstream:
+    cmp #MB_VOICESTOP
+    bne :+
+    lda CdPlaying
+    cmp #2
+    bne :+
+@stop:
     stz MSU_CONTROL
     stz CdPlaying
-:   rts                         ; the reserved voice kinds: nothing yet
+:   rts                         ; MB_VOICE: pending (SOUND.md)
+
+; StreamOpen: A a voice line's record (AdpcmStreamRecords). Its MSU-1 track, 100 on, opened.
+StreamOpen:
+    clc
+    adc #STREAM_TRACK
+    sta MSU_TRACK
+    stz MSU_TRACK+1
+    lda #$FF
+    sta CdTrack                 ; a CD track is opened again after it
+    sta f:MbCdTrack
+    jmp WaitOpen
 
 ; CdOpen: A the game's track. Its MSU-1 track (the game's number plus one) opened, unless it is already.
 CdOpen:
@@ -345,13 +381,18 @@ CdOpen:
     inc a
     sta MSU_TRACK
     stz MSU_TRACK+1             ; the write of the high byte opens it
-    ldx #0
-:   bit MSU_STATUS              ; busy (bit 6) while it opens
-    bvc @open
-    dex
-    bne :-
+    jmp WaitOpen
 @open:
     rts
+
+; WaitOpen: while the MSU-1 opens the track (audio busy, bit 6), with a limit.
+WaitOpen:
+    ldx #0
+:   bit MSU_STATUS
+    bvc :+
+    dex
+    bne :-
+:   rts
 
 ; CdPlay: A the MSU-1 control: $01 once, $03 repeating. Full volume, no fade (the BIOS's play is
 ; followed by cd_fade(0) in the game's own play routine).
@@ -380,8 +421,15 @@ CdPlay:
 ; CdFade: A the cd_fade value. Bit 3 on: down to silence, linearly, over 6.0 s or (bit 2) 2.5 s, as the
 ; CD unit's fader does; off: back to full volume. Bit 1 (the voice's fade) is the voice side's.
 CdFade:
-    bit #$02
+    sta FadeArg                 ; bit 1: the voice line's fade, else the CD's: the MSU-1's audio, if it
+    and #$02                    ; is the one playing
+    beq :+
+    lda #2
+:   bne :+
+    lda #1
+:   cmp CdPlaying
     bne @done
+    lda FadeArg
     bit #$08
     bne @start
     stz FadeBy

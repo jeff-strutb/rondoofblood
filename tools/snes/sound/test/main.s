@@ -141,6 +141,10 @@ SCHEDULE:
     .byte MB_SOUND, $FE         ; the music's fade
     .word 1400
     .byte MB_CDFADE, $0C        ; the CD faded, 2.5 s
+    .word 1560
+    .byte MB_STREAMSEEK, $03    ; a scene's voice line opened ahead
+    .word 1600
+    .byte MB_STREAM, $03        ; and started: AdpcmPlayFromDisc record 3, MSU-1 track 103
     .word $FFFF
 
 .segment "HEADER"

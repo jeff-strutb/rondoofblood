@@ -33,13 +33,15 @@ MB_CDREPEAT = $03   ; CdPlayRepeat, CdPlayAgain: value the track
 MB_CDSEEK   = $04   ; CdSearchTrack: value the track; the MSU-1 opens it so its play starts at once
 MB_CDFADE   = $05   ; cd_fade: value the fade ($00 off, $08 6.0 s, $0C 2.5 s; bit 1 the voice's, else the CD's)
 MB_CDSTOP   = $06   ; cd_pause: the CD's audio stops
-MB_VOICE    = $10   ; reserved: an ADPCM voice, pending Jeff's ruling (SOUND.md, "Rulings needed")
-MB_STREAM   = $11   ; reserved: AdpcmPlayFromDisc (a cutscene's voice line), value its record
-MB_VOICESTOP = $12  ; reserved: ad_stop
+MB_VOICE    = $10   ; reserved: an in-game ADPCM voice, pending Jeff's ruling (SOUND.md, "Rulings needed")
+MB_STREAM   = $11   ; AdpcmPlayFromDisc (a scene's voice line): value its record (0-6); MSU-1 track 100 + it
+MB_VOICESTOP = $12  ; ad_stop: a voice line playing stops
+MB_STREAMSEEK = $13 ; a scene's voice line opened ahead (no original call: the scene engine's port posts it
+                    ; at the scene's load, so the line starts on its frame; SOUND.md, "Cutscene voices")
 
 ; MbStatus bits
 MBS_MSU     = $01   ; an MSU-1 is there
-MBS_CD      = $02   ; the MSU-1's audio is playing
+MBS_CD      = $02   ; the MSU-1's audio is playing (a CD track or a voice line)
 MBS_SPC     = $04   ; the sound driver is running
 MBS_FADING  = $08   ; a fade is going
 

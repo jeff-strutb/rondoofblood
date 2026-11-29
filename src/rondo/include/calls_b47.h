@@ -13,7 +13,7 @@
 #include "calls_b.h"
 #include "calls_b3.h"
 
-void StepSideOffsetProbe0F6D(uint8_t slot);
+bool StepSideOffsetProbe0F6D(uint8_t *slot, uint8_t *y);
 void abi_StepSideOffsetProbe0F6D(void);
 void RiseOrCircle0F6B(uint8_t slot);
 void abi_RiseOrCircle0F6B(void);
@@ -31,7 +31,7 @@ void LeapBack0F6C(uint8_t slot);
 void abi_LeapBack0F6C(void);
 void HopInTwo0F6D(uint8_t slot);
 void abi_HopInTwo0F6D(void);
-void AttackRounds0F6D(uint8_t slot);
+void AttackRounds0F6D(uint8_t slot, uint8_t y);
 void abi_AttackRounds0F6D(void);
 
 #endif

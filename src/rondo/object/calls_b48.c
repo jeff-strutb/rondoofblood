@@ -421,7 +421,10 @@ void LeapFromPlayer0F6D(uint8_t slot)
     lda((uint8_t)(cpu.a - 1));
     if (cpu.a == 0) {
         void_(abi_StepListByNumberTableC585, 0xC1A4);
-        sub_(StepSideOffsetProbe0F6D, slot, 0xC1A7);
+        cpu.x = slot;
+        jsr_push(0xC1A7);
+        abi_StepSideOffsetProbe0F6D();
+        jsr_pop();
         if ((cpu.p & P_C) != 0) {
             WR8(OBJ->vx_lo[slot], 0);
             WR8(OBJ->vx_hi[slot], 0);
@@ -451,7 +454,10 @@ void LeapFromPlayer0F6D(uint8_t slot)
         return;
     }
     move_x_(slot, 0xC1DA);
-    sub_(StepSideOffsetProbe0F6D, slot, 0xC1DD);
+    cpu.x = slot;
+    jsr_push(0xC1DD);
+    abi_StepSideOffsetProbe0F6D();
+    jsr_pop();
     if ((cpu.p & P_C) != 0) {
         WR8(OBJ->vx_lo[slot], 0);
         WR8(OBJ->vx_hi[slot], 0);
@@ -505,7 +511,10 @@ void ShedAndBurst0F6D(uint8_t slot)
     lda((uint8_t)(cpu.a - 1));
     if (cpu.a == 0) {
         void_(abi_StepListByNumberTableC585, 0xC234);
-        sub_(StepSideOffsetProbe0F6D, slot, 0xC237);
+        cpu.x = slot;
+        jsr_push(0xC237);
+        abi_StepSideOffsetProbe0F6D();
+        jsr_pop();
         if ((cpu.p & P_C) != 0) {
             WR8(OBJ->vx_lo[slot], 0);
             WR8(OBJ->vx_hi[slot], 0);

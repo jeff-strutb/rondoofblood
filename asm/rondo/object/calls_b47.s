@@ -4,7 +4,7 @@
 ; WHAT IT DOES: Rises circling to Y $98 shedding pieces; then lists and substate on.
 ; HOW: The calls in turn.
 ; WAITS: no.
-; Entry: X object. Exit: as the last call, compare or load left them.
+; Entry: X object. Exit: no caller reads a register after it.
 RiseOrCircle0F6B:
     lda a:OBJ_Y_LO,x
     cmp #$98
@@ -45,7 +45,7 @@ RiseOrCircle0F6B_at0:
 ; WHAT IT DOES: State 6 with frame 3 and OBJ_WORK_F 8.
 ; HOW: The calls in turn.
 ; WAITS: no.
-; Entry: X object. Exit: as the last call, compare or load left them.
+; Entry: X object. Exit: no caller reads a register after it.
 StandByFrame3_0F6C:
     lda #$08
     sta a:OBJ_WORK_F,x
@@ -61,7 +61,7 @@ StandByFrame3_0F6C:
 ; WHAT IT DOES: Pressed keys count OBJ_WORK_F down to a slide; else every 16th frame spends a heart on a kind $AF piece.
 ; HOW: The calls in turn.
 ; WAITS: no.
-; Entry: X object. Exit: as the last call, compare or load left them.
+; Entry: X object. Exit: no caller reads a register after it.
 BrakeOrThrow0F6C:
     lda a:BiosJoyTrigger
     and #$EF
@@ -112,7 +112,7 @@ BrakeOrThrow0F6C_at1:
 ; WHAT IT DOES: Keeps 8 dots behind the player, turning at walls; stands with frame 3 once there, or walks off.
 ; HOW: The calls in turn.
 ; WAITS: no.
-; Entry: X object. Exit: as the last call, compare or load left them.
+; Entry: X object. Exit: no caller reads a register after it.
 FollowPlayer0F6C:
     lda z:zPlayerHealth
     beq FollowPlayer0F6C_at0
@@ -191,7 +191,7 @@ FollowPlayer0F6C_at6:
 ; WHAT IT DOES: Falls; on landing takes the boss's values and goes on into FaceHopStateTen0F6C.
 ; HOW: The calls in turn.
 ; WAITS: no.
-; Entry: X object. Exit: as the last call, compare or load left them.
+; Entry: X object. Exit: no caller reads a register after it.
 FallThenHop0F6C:
     jsr StepListByNumberTableC585
     jsr StepSideOffsetProbe0F6D
@@ -216,7 +216,7 @@ FallThenHop0F6C_at0:
 ; WHAT IT DOES: On landing, hops again, leaps away, or goes to state 12 by the distance and the count.
 ; HOW: The calls in turn.
 ; WAITS: no.
-; Entry: X object. Exit: as the last call, compare or load left them.
+; Entry: X object. Exit: no caller reads a register after it.
 LandThenChooseHop0F6C:
     jsr StepListByNumberTableC585
     jsr StepSideOffsetProbe0F6D
@@ -246,7 +246,7 @@ LandThenChooseHop0F6C_at0:
 ; WHAT IT DOES: Leaps from the player in state 11.
 ; HOW: The calls in turn.
 ; WAITS: no.
-; Entry: X object. Exit: as the last call, compare or load left them.
+; Entry: X object. Exit: no caller reads a register after it.
 LeapBack0F6C:
     jsr VecSideOfPlayer
     and #$01
@@ -277,7 +277,7 @@ LeapBack0F6C_at0:
 ; WHAT IT DOES: Lands, plays list 15, then hops again or attacks by the distance.
 ; HOW: The calls in turn.
 ; WAITS: no.
-; Entry: X object. Exit: as the last call, compare or load left them.
+; Entry: X object. Exit: no caller reads a register after it.
 HopInTwo0F6D:
     lda a:OBJ_SUBSTATE,x
     bne HopInTwo0F6D_at0
@@ -314,7 +314,7 @@ HopInTwo0F6D_at3:
 ; WHAT IT DOES: A leaping attack: leap, land with a sound, slide to a stop, then hop or attack again.
 ; HOW: The calls in turn.
 ; WAITS: no.
-; Entry: X object. Exit: as the last call, compare or load left them.
+; Entry: X object, Y (it reaches a sound). Exit: no caller reads a register after it.
 AttackRounds0F6DDrag = $C160 ; vx change by facing
 AttackRounds0F6D:
     lda a:OBJ_SUBSTATE,x
@@ -424,7 +424,7 @@ AttackRounds0F6D_at10:
 ; WHAT IT DOES: The side probe of the second offset pairs, by the direction of the X speed.
 ; HOW: The calls in turn.
 ; WAITS: no.
-; Entry: X object. Exit: as the last call, compare or load left them.
+; Entry: X object. Exit: C at a wall; X and Y as the tile read leaves them.
 StepSideOffsetProbe0F6D:
     lda a:OBJ_VX_HI,x
     asl a

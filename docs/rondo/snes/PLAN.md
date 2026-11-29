@@ -311,6 +311,28 @@ Jeff's question: Death on BG2 (below).
 - (5) In-place edits. Expected: the mask stretch (power-on frames ~1125-1300, MaskVramRowsRandom) edits cells of
   Death's (its appearance). If so, the composed BG2 tiles need the same edits.
 
+**Measured (the cart's 3,000 frames, 1,466 game frames with Death; the C's sprite writer modelled over the trace, each
+pixel from the cells' graphics as CellSrc gave them that frame; scratch tools build/snes/s4c/tools): not pixel-exact,
+and it does not fit VRAM. Not built.**
+- (1) Priorities: exact. 0 pixels of Death's differ in all 1,466 frames, with the background opaque or not, under
+  BG2 high priority for Death, BG1 all low (measured: 0 of its 4,096 map entries high), OAM in SAT order, the
+  sprites before Death S3 and after it S2. Death's parts are all in front of the background; over Death's pixels the
+  gallop ($22) and kinds $28, $29 and set 5 are in front, kind $26 behind. The 64-sprite budget never cut Death; 4
+  frames have a line over the PC Engine's 16, none at Death. Better than expected (no exceptions).
+- (2) VRAM: does not fit. Death's parts are off the 8-pixel grid relative to each other (15 of its 696 parts at an x
+  and y offset that is a multiple of 8; the commonest (5, 2), (4, 0), (3, 0)), so each frame is cut into tiles of its
+  own: the 26 frames shown in the run need **1,371** distinct tiles (43.9 KB, flips folded, the best grid offset per
+  frame); all of set 4's frames, both facings, **2,196-2,326** a graphics version (70-74 KB), more than VRAM. Against
+  the expectation (~11-16 KB a part): far over.
+- (3) Palettes: not exact. Death draws in sprite palettes 9 and 10; both use colour indices 1-6 and 13-15, so they
+  cannot share one BG palette, and 154 tiles in 8 of the frames shown (set 4 frames 7, 8, 15-20) hold pixels of both:
+  a BG tile has one palette. Death's palette byte was 0 in every frame (no hit flash in this run).
+- (4) Map: frames up to 13 x 13 tiles (104 pixels): a 64 x 64 map (8 KB), as expected.
+- (5) In-place edits: none of Death's cells were edited in place in any frame Death shows (CellPool never holds one).
+- **A per-frame band line** (the OBSEL switch chosen each frame from where the objects are): in 799 of the 1,466
+  frames the input-driven objects reach lines the gallop is on, so no line separates them; their slots still need
+  the common table.
+
 ## 5. Work order for stage 0 (the next prototype)
 
 1. Rebuild the translator's output without imitation: every window operand and pointer table resolved at

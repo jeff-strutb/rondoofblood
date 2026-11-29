@@ -519,7 +519,9 @@ void FallThenHop0F6C(uint8_t slot)
         WR8(OBJ->vx_lo[slot], 0);
         WR8(OBJ->vx_hi[slot], 0);
     }
-    sub_(MoveFallLand0F6D, slot, 0xBF59);
+    jsr_push(0xBF59);
+    (void)MoveFallLand0F6D(slot, cpu.y);
+    jsr_pop();
     if ((cpu.p & P_C) == 0) {
         return;
     }
@@ -553,7 +555,9 @@ void LandThenChooseHop0F6C(uint8_t slot)
         WR8(OBJ->vx_lo[slot], 0);
         WR8(OBJ->vx_hi[slot], 0);
     }
-    sub_(MoveFallLand0F6D, slot, 0xBFDB);
+    jsr_push(0xBFDB);
+    (void)MoveFallLand0F6D(slot, cpu.y);
+    jsr_pop();
     if ((cpu.p & P_C) == 0) {
         return;
     }
@@ -642,7 +646,9 @@ void HopInTwo0F6D(uint8_t slot)
             WR8(OBJ->vx_lo[slot], 0);
             WR8(OBJ->vx_hi[slot], 0);
         }
-        sub_(MoveFallLand0F6D, slot, 0xC062);
+        jsr_push(0xC062);
+        (void)MoveFallLand0F6D(slot, cpu.y);
+        jsr_pop();
         if ((cpu.p & P_C) == 0) {
             return;
         }
@@ -707,7 +713,9 @@ void AttackRounds0F6D(uint8_t slot)
             WR8(OBJ->vx_lo[slot], 0);
             WR8(OBJ->vx_hi[slot], 0);
         }
-        sub_(MoveFallLand0F6D, slot, 0xC0EB);
+        jsr_push(0xC0EB);
+        (void)MoveFallLand0F6D(slot, cpu.y);
+        jsr_pop();
         if ((cpu.p & P_C) == 0) {
             return;
         }

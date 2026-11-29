@@ -426,7 +426,9 @@ void LeapFromPlayer0F6D(uint8_t slot)
             WR8(OBJ->vx_lo[slot], 0);
             WR8(OBJ->vx_hi[slot], 0);
         }
-        sub_(MoveFallLand0F6D, slot, 0xC1B2);
+        jsr_push(0xC1B2);
+        (void)MoveFallLand0F6D(slot, cpu.y);
+        jsr_pop();
         if ((cpu.p & P_C) == 0) {
             return;
         }
@@ -508,7 +510,9 @@ void ShedAndBurst0F6D(uint8_t slot)
             WR8(OBJ->vx_lo[slot], 0);
             WR8(OBJ->vx_hi[slot], 0);
         }
-        sub_(MoveFallLand0F6D, slot, 0xC242);
+        jsr_push(0xC242);
+        (void)MoveFallLand0F6D(slot, cpu.y);
+        jsr_pop();
         if ((cpu.p & P_C) == 0) {
             return;
         }

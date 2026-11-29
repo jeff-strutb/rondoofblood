@@ -4,7 +4,7 @@
 ; WHAT IT DOES: Speed 8 towards screen point ($80, $20), frame 8, substate on.
 ; HOW: The calls in turn.
 ; WAITS: no.
-; Entry: X object. Exit: as the last call, compare or load left them.
+; Entry: X object. Exit: no caller reads a register after it.
 AimAtPoint088B:
     jsr SetTimersOf12To15
     lda #$80
@@ -40,7 +40,7 @@ AimAtPoint088B:
 ; WHAT IT DOES: When OBJ_WORK_D is one of a table's counts, throws a piece with that entry's speeds and sounds.
 ; HOW: The calls in turn.
 ; WAITS: no.
-; Entry: X object. Exit: as the last call, compare or load left them.
+; Entry: X object. Exit: X the object; Y and C, which the caller's landing test takes.
 ThrowOnCounts0B4CCounts = $BEC3 ; counts that throw
 ThrowOnCounts0B4CSpeeds = $BED3 ; vx_hi, vy_hi by entry
 ThrowOnCounts0B4C:
@@ -82,7 +82,7 @@ ThrowOnCounts0B4C_at2:
 ; WHAT IT DOES: Plays its list flying to point ($80, $20); once in the window, OBJ_WORK_E 192 and substate on.
 ; HOW: The calls in turn.
 ; WAITS: no.
-; Entry: X object. Exit: as the last call, compare or load left them.
+; Entry: X object. Exit: no caller reads a register after it.
 AimUntilInWindow0CAC:
     lda #$AB
     sta z:zTemp10
@@ -117,7 +117,7 @@ AimUntilInWindow0CAC_at0:
 ; WHAT IT DOES: Every fourth frame plays its list and falls; every eighth sheds a kind $9C piece; cleared after OBJ_WORK_E frames.
 ; HOW: The calls in turn.
 ; WAITS: no.
-; Entry: X object. Exit: as the last call, compare or load left them.
+; Entry: X object. Exit: no caller reads a register after it.
 FallShedding0E0C:
     dec a:OBJ_WORK_E,x
     bne FallShedding0E0C_at0
@@ -154,7 +154,7 @@ FallShedding0E0C_at1:
 ; WHAT IT DOES: Falls; from Y $9A the debris and the state on; pushes the player it hits.
 ; HOW: The calls in turn.
 ; WAITS: no.
-; Entry: X object. Exit: as the last call, compare or load left them.
+; Entry: X object, Y as the dispatch left it (the debris keeps it). Exit: no caller reads a register after it.
 FallToPushLine0EBB:
     jsr FallUpToSpeed7_0EBB
     jsr VecApplyVelocityY
@@ -173,7 +173,7 @@ FallToPushLine0EBB_at0:
 ; WHAT IT DOES: The hit check, then the state's handler.
 ; HOW: The calls in turn.
 ; WAITS: no.
-; Entry: X object. Exit: as the last call, compare or load left them.
+; Entry: X object. Exit: no caller reads a register after it.
 HitCheckThenByState0EBDStates = $C18B ; handler by state
 HitCheckThenByState0EBD:
     jsr HitBecomesKind38_0EBD
@@ -193,7 +193,7 @@ HitCheckThenByState0EBD:
 ; WHAT IT DOES: A weak hit chooses 2; else by the distance along X in steps of 16, the table's handler.
 ; HOW: The calls in turn.
 ; WAITS: no.
-; Entry: X object. Exit: as the last call, compare or load left them.
+; Entry: X object. Exit: no caller reads a register after it.
 ChooseActByDistance0EBEActs = $C8AD ; act by distance
 ChooseActByDistance0EBEHandlers = $C8BD ; handler by act
 ChooseActByDistance0EBE:
@@ -224,7 +224,7 @@ ChooseActByDistance0EBE_at0:
 ; WHAT IT DOES: Moves, speeds the fall by $20 and stops on a landing.
 ; HOW: The calls in turn.
 ; WAITS: no.
-; Entry: X object. Exit: as the last call, compare or load left them.
+; Entry: X object, Y as the caller holds it (the landing test takes it). Exit: C on landing, as StopOnLandingNoMove leaves it.
 MoveFallLand0F6D:
     lda #$04
     sta z:zProduct1
@@ -245,7 +245,7 @@ MoveFallLand0F6D:
 ; WHAT IT DOES: Lands with list row 10, then plays row 14 and restarts into state 2.
 ; HOW: The calls in turn; runs into StopOnLandingThenStep101B.
 ; WAITS: no.
-; Entry: X object. Exit: as the last call, compare or load left them.
+; Entry: X object. Exit: no caller reads a register after it.
 LandInTwoSteps101B:
     lda a:OBJ_SUBSTATE,x
     bne PlayRow14ThenRestart101B
@@ -257,7 +257,7 @@ LandInTwoSteps101B:
 ; WHAT IT DOES: Stops on landing; once landed counts OBJ_SUBSTATE on and restarts the list.
 ; HOW: The calls in turn.
 ; WAITS: no.
-; Entry: X object. Exit: as the last call, compare or load left them.
+; Entry: X object; Y and C as the caller left them (the landing test takes them). Exit: as the landing test.
 StopOnLandingThenStep101B:
     lda #$04
     jsr VecStopOnLanding
@@ -273,7 +273,7 @@ StopOnLandingThenStep101B_at0:
 ; WHAT IT DOES: Plays list row 14; at its end restarts into state 2.
 ; HOW: The calls in turn.
 ; WAITS: no.
-; Entry: X object. Exit: as the last call, compare or load left them.
+; Entry: X object. Exit: no caller reads a register after it.
 PlayRow14ThenRestart101B:
     ldy #$0E
     jsr ListByRowThenBox101C
@@ -286,7 +286,7 @@ PlayRow14ThenRestart101B:
 ; WHAT IT DOES: Row 12 of the lists until it lands, then goes on into RestartIntoStateTwo101B.
 ; HOW: The calls in turn.
 ; WAITS: no.
-; Entry: X object. Exit: as the last call, compare or load left them.
+; Entry: X object. Exit: as the landing test or the restart.
 LandThenRestart101B:
     ldy #$0C
     jsr ListByRowThenBox101C
@@ -300,7 +300,7 @@ LandThenRestart101B:
 ; WHAT IT DOES: Every 16 frames throws a kind $9C piece at random; cleared after OBJ_WORK_D frames.
 ; HOW: The calls in turn.
 ; WAITS: no.
-; Entry: X object. Exit: as the last call, compare or load left them.
+; Entry: X object. Exit: no caller reads a register after it.
 SpillThenClear101D:
     lda #$10
     sta a:OBJ_SPRITE_ATTR,x
@@ -337,7 +337,7 @@ SpillThenClear101D_at1:
 ; WHAT IT DOES: Plays the list at $CB01, bobbing from its step 11; at its end state 2.
 ; HOW: The calls in turn.
 ; WAITS: no.
-; Entry: X object. Exit: as the last call, compare or load left them.
+; Entry: X object. Exit: no caller reads a register after it.
 BobWhileList101E:
     lda a:OBJ_ANIM_STEP,x
     cmp #$0B
@@ -364,7 +364,7 @@ BobWhileList101E_at1:
 ; WHAT IT DOES: Every 192 frames, once it has none, starts pieces in the next three slots.
 ; HOW: The calls in turn.
 ; WAITS: no.
-; Entry: X object. Exit: as the last call, compare or load left them.
+; Entry: X object. Exit: no caller reads a register after it.
 RearmWhenAllStarted101F:
     lda a:OBJ_STATE,x
     bne RearmWhenAllStarted101F_at0
@@ -395,7 +395,7 @@ RearmWhenAllStarted101F_at2:
 ; WHAT IT DOES: Copies $B3EC-$B4DB to $7D10 and is cleared.
 ; HOW: The calls in turn.
 ; WAITS: no.
-; Entry: X object. Exit: as the last call, compare or load left them.
+; Entry: X object. Exit: no caller reads a register after it.
 CopyRowsThenClear117BSource = $B3DC ; page copied from its byte 16
 CopyRowsThenClear117B:
     lda #$00
@@ -420,7 +420,7 @@ CopyRowsThenClear117B_at0:
 ; WHAT IT DOES: When OBJ_WORK_D is one of a table's counts, throws a piece with that entry's speeds and sounds.
 ; HOW: The calls in turn.
 ; WAITS: no.
-; Entry: X object. Exit: as the last call, compare or load left them.
+; Entry: X object. Exit: X the object; Y and C, which the caller's landing test takes.
 ThrowOnCounts117DCounts = $C7D3 ; counts that throw
 ThrowOnCounts117DSpeeds = $C7DB ; vx_hi, vy_hi by entry
 ThrowOnCounts117D:
@@ -462,7 +462,7 @@ ThrowOnCounts117D_at2:
 ; WHAT IT DOES: Plays the list at $B682, rasters and drips; on its count aims at point ($80, $70) and substate on.
 ; HOW: The calls in turn.
 ; WAITS: no.
-; Entry: X object. Exit: as the last call, compare or load left them.
+; Entry: X object. Exit: no caller reads a register after it.
 DripThenAim12DB:
     lda #$82
     sta z:zTemp10
@@ -499,7 +499,7 @@ DripThenAim12DB_at0:
 ; WHAT IT DOES: When OBJ_WORK_F's low six bits are one of a table's counts, throws a kind $9E piece with that entry's speeds.
 ; HOW: The calls in turn.
 ; WAITS: no.
-; Entry: X object. Exit: as the last call, compare or load left them.
+; Entry: X object. Exit: X the object; Y and C, which the caller's landing test takes.
 ThrowOnCounts12DBCounts = $B816 ; counts that throw
 ThrowOnCounts12DBSpeeds = $B81E ; vx_hi, vy_hi by entry
 ThrowOnCounts12DB:
@@ -540,7 +540,7 @@ ThrowOnCounts12DB_at2:
 ; WHAT IT DOES: Carries the player, then the state's handler.
 ; HOW: The calls in turn.
 ; WAITS: no.
-; Entry: X object. Exit: as the last call, compare or load left them.
+; Entry: X object, Y as the dispatch left it (it reaches the calls below). Exit: no caller reads a register after it.
 CarryThenByState12DDStates = $C761 ; handler by state
 CarryThenByState12DD:
     jsr PlatformCarry12DD
@@ -559,7 +559,7 @@ CarryThenByState12DD:
 ; WHAT IT DOES: Moves at its angle and turns it by up to 8 towards the point above slot 0.
 ; HOW: The calls in turn.
 ; WAITS: no.
-; Entry: X object. Exit: as the last call, compare or load left them.
+; Entry: X object. Exit: no caller reads a register after it.
 MoveTurningToSlot0_13FD:
     lda #$C0
     sta z:zTemp00
@@ -592,7 +592,7 @@ MoveTurningToSlot0_13FD:
 ; WHAT IT DOES: Counts, the hit checks, then the state's handler.
 ; HOW: The calls in turn.
 ; WAITS: no.
-; Entry: X object. Exit: as the last call, compare or load left them.
+; Entry: X object. Exit: no caller reads a register after it.
 ChecksThenByState161CStates = $BF9B ; handler by state
 ChecksThenByState161C:
     inc a:OBJ_WORK_E,x
@@ -614,7 +614,7 @@ ChecksThenByState161C:
 ; WHAT IT DOES: Four rows of four cells of tile word $0110 at the address by its argument.
 ; HOW: The calls in turn.
 ; WAITS: no.
-; Entry: X object. Exit: as the last call, compare or load left them.
+; Entry: X object. Exit: no caller reads a register after it.
 FillFourColumns161E:
     lda #$04
     sta z:zTemp00
@@ -641,7 +641,7 @@ FillFourColumns161E_at0:
 ; WHAT IT DOES: Plays the list at $B901; on its count aims 64 above the player and takes substate 1 or 2.
 ; HOW: The calls in turn.
 ; WAITS: no.
-; Entry: X object. Exit: as the last call, compare or load left them.
+; Entry: X object. Exit: no caller reads a register after it.
 ListThenAimOnCount16CC:
     lda #$01
     sta z:zTemp10

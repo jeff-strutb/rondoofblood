@@ -810,7 +810,9 @@ void ThrowAndRise117D(uint8_t slot)
         ClearObject(slot);
         return;
     }
-    sub_(ThrowOnCounts117D, slot, 0xC758);
+    jsr_push(0xC758);
+    throw_exit_shim(ThrowOnCounts117D(slot));
+    jsr_pop();
     lda(0x06);
     jsr_push(0xC75D);
     mover_exit_shim(StopOnLanding(cpu.a, slot, cpu.y, (cpu.p & P_C) != 0), 0x01);

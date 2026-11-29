@@ -292,7 +292,9 @@ void RideThrowing0B4C(uint8_t slot)
         return;
     }
     abi_nz(DEC8(OBJ->work_d[slot]));
-    sub_(ThrowOnCounts0B4C, slot, 0xBE41);
+    jsr_push(0xBE41);
+    throw_exit_shim(ThrowOnCounts0B4C(slot));
+    jsr_pop();
     sub_(ScriptByFrame0B4C, slot, 0xBE44);
     jsr_push(0xBE47);
     abi_FallToGroundAt98();

@@ -13,9 +13,13 @@
 #include "calls_b.h"
 #include "calls_b3.h"
 
-void FallToPushLine0EBB(uint8_t slot);
+/* What a throw on a count leaves: the object, Y and C. */
+typedef struct { uint8_t slot; uint8_t y; bool carry; } ThrowEnd;
+
+void throw_exit_shim(ThrowEnd end);
+void FallToPushLine0EBB(uint8_t slot, uint8_t y);
 void abi_FallToPushLine0EBB(void);
-void CarryThenByState12DD(uint8_t slot);
+void CarryThenByState12DD(uint8_t slot, uint8_t y);
 void abi_CarryThenByState12DD(void);
 void ChecksThenByState161C(uint8_t slot);
 void abi_ChecksThenByState161C(void);
@@ -25,13 +29,13 @@ void ChooseActByDistance0EBE(uint8_t slot);
 void abi_ChooseActByDistance0EBE(void);
 void CopyRowsThenClear117B(uint8_t slot);
 void abi_CopyRowsThenClear117B(void);
-void MoveFallLand0F6D(uint8_t slot);
+bool MoveFallLand0F6D(uint8_t slot, uint8_t y);
 void abi_MoveFallLand0F6D(void);
 void LandThenRestart101B(uint8_t slot);
 void abi_LandThenRestart101B(void);
 void PlayRow14ThenRestart101B(uint8_t slot);
 void abi_PlayRow14ThenRestart101B(void);
-void StopOnLandingThenStep101B(uint8_t slot);
+void StopOnLandingThenStep101B(uint8_t slot, uint8_t y, bool carry);
 void abi_StopOnLandingThenStep101B(void);
 void LandInTwoSteps101B(uint8_t slot);
 void abi_LandInTwoSteps101B(void);
@@ -43,11 +47,11 @@ void ListThenAimOnCount16CC(uint8_t slot);
 void abi_ListThenAimOnCount16CC(void);
 void AimAtPoint088B(uint8_t slot);
 void abi_AimAtPoint088B(void);
-void ThrowOnCounts0B4C(uint8_t slot);
+ThrowEnd ThrowOnCounts0B4C(uint8_t slot);
 void abi_ThrowOnCounts0B4C(void);
-void ThrowOnCounts117D(uint8_t slot);
+ThrowEnd ThrowOnCounts117D(uint8_t slot);
 void abi_ThrowOnCounts117D(void);
-void ThrowOnCounts12DB(uint8_t slot);
+ThrowEnd ThrowOnCounts12DB(uint8_t slot);
 void abi_ThrowOnCounts12DB(void);
 void FallShedding0E0C(uint8_t slot);
 void abi_FallShedding0E0C(void);

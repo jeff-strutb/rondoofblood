@@ -348,7 +348,7 @@ void LandByRow16ThenLand101B(uint8_t slot)
         return;
     }
     (void)list_ended_by_row(slot, 0x10, 0xB5A9);
-    StopOnLandingThenStep101B(slot);                  /* Y and C as the list left them */
+    StopOnLandingThenStep101B(slot, cpu.y, (cpu.p & P_C) != 0);   /* Y and C as the list left them */
 }
 
 void abi_LandByRow16ThenLand101B(void)

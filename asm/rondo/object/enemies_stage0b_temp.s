@@ -903,6 +903,7 @@ StartFromScreenEdgeByPlayer_at2:
 ; WAITS: no.
 ; Entry: X object, D clear. Exit: A $A0, N set, Z clear, C and V as StartObjectAtPlace left them,
 ; Y the slot; when the player is low, A $A0 and C, N, Z from the compare of the player's Y with $70.
+PieceTypes1173 = $9204 ; the type of the object started, by the low three bits of OBJ_WORK_F
 StartPieceInSlotsFrom28:
     lda a:OBJ_Y_LO
     cmp #$70
@@ -922,7 +923,7 @@ StartPieceInSlotsFrom28_at1:
     lda a:OBJ_WORK_F,x
     and #$07
     tay
-    lda a:$9204,y
+    lda a:PieceTypes1173,y
     ply
     jsr VecStartObjectAtPlace
 StartPieceInSlotsFrom28_at0:
@@ -1159,14 +1160,15 @@ FollowPreviousPiece_at1:
 ; WAITS: no.
 ; Entry: X object, D clear. Exit: A the record's last byte, Y 11, N and Z from the new state, C bit 3 of the
 ; packed byte; X, V kept.
+ObjectRecords1173 = $AD37 ; the overlay's object record addresses by kind, from kind 1
 LoadObjectRecordFromTable:
     lda a:OBJ_KIND,x
     dec a
     asl a
     tay
-    lda a:$AD37,y
+    lda a:ObjectRecords1173,y
     sta z:zTemp10
-    lda a:$AD38,y
+    lda a:ObjectRecords1173+1,y
     sta z:zTemp11
     cly
     lda (zTemp10),y
@@ -1228,6 +1230,7 @@ LoadObjectRecordFromTable:
 ; WAITS: no.
 ; Entry: X object, Y kept to the frame step, D clear. Exit: as the last test, add or call left them: after a leap
 ; A, N, Z from the new state.
+LeapSpeeds1173 = $934F ; eight rows of X speed low, high and Y speed low, high
 SwingOnCosineThenLeapAtPlayer:
     lda #$93
     sta z:zTemp11
@@ -1258,13 +1261,13 @@ SwingOnCosineThenLeapAtPlayer:
     asl a
     asl a
     tay
-    lda a:$934F,y
+    lda a:LeapSpeeds1173,y
     sta a:OBJ_VX_LO,x
-    lda a:$9350,y
+    lda a:LeapSpeeds1173+1,y
     sta a:OBJ_VX_HI,x
-    lda a:$9351,y
+    lda a:LeapSpeeds1173+2,y
     sta a:OBJ_VY_LO,x
-    lda a:$9352,y
+    lda a:LeapSpeeds1173+3,y
     sta a:OBJ_VY_HI,x
     lda a:OBJ_FACING_LEFT,x
     beq SwingOnCosineThenLeapAtPlayer_at1
@@ -1318,6 +1321,8 @@ LaunchWithSoundThenDrift_at0:
 ; WAITS: no.
 ; Entry: X object, D clear. Exit: A the side bit and N, Z from it, C from SideOfPlayer's compare (or the second
 ; random's add), V from the random; Y the table index of the Y low byte.
+RandomStarts1173 = $92D4 ; two rows of X speed low, high and X low, high
+RandomStartY1173 = $92DC ; four Y low bytes
 StartAtRandomSpeedAndHeight:
     jsr LoadObjectRecordFromTable
     jsr VecNextRandom
@@ -1326,18 +1331,18 @@ StartAtRandomSpeedAndHeight:
     asl a
     asl a
     tay
-    lda a:$92D5,y
+    lda a:RandomStarts1173+1,y
     sta a:OBJ_VX_HI,x
-    lda a:$92D4,y
+    lda a:RandomStarts1173,y
     sta a:OBJ_VX_LO,x
-    lda a:$92D7,y
+    lda a:RandomStarts1173+3,y
     sta a:OBJ_X_HI,x
-    lda a:$92D6,y
+    lda a:RandomStarts1173+2,y
     sta a:OBJ_X_LO,x
     jsr VecNextRandom
     and #$03
     tay
-    lda a:$92DC,y
+    lda a:RandomStartY1173,y
     sta a:OBJ_Y_LO,x
     jsr VecSideOfPlayer
     and #$01

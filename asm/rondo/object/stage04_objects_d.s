@@ -4,7 +4,7 @@
 ; goes back a state.
 ; HOW: CopyObjectPlaceBack, ApplyVelocityY $23, SetVelocityFromAngle magnitude $1000.
 ; WAITS: no.
-; Entry: X object. Exit: as the last instruction, call or jump left them.
+; Entry: X the object. Exit: X kept; no caller reads more (it ends an object's handler).
 SwingAroundNextAndSound07DAList = $C21A ; a frame list
 SwingAroundNextAndSound07DD:
     lda #$C2
@@ -46,7 +46,7 @@ SwingAroundNextAndSound07DD_at0:
 ; WHAT IT DOES: Counts, takes the hurt time ($C2D0), drops without the arm ($C2E2) and goes to the state's handler.
 ; HOW: A table of handlers at $C2C6.
 ; WAITS: no.
-; Entry: X object. Exit: as the last instruction, call or jump left them.
+; Entry: X the object. Exit: as the handler leaves them.
 CountHitsThenByState07DAStates = $C2C6 ; a handler per state
 CountHitsThenByState07DD:
     inc a:OBJ_PIECE_NEXT,x
@@ -66,7 +66,7 @@ CountHitsThenByState07DD:
 ; WHAT IT DOES: Sets the hurt time the table gives for a hit's type and $18 frames of invulnerability.
 ; HOW: OBJ_HIT_TAKEN indexes the table.
 ; WAITS: no.
-; Entry: X object. Exit: as the last instruction, call or jump left them.
+; Entry: X the object. Exit: X kept; CountHitsThenByState07DD reads no register after it.
 HurtTimeByHit07DATimes = $A27D ; hurt time by hit type
 HurtTimeByHit07DD:
     lda a:OBJ_HIT_TAKEN,x
@@ -85,7 +85,7 @@ HurtTimeByHit07DD_at0:
 ; animation restarted, no hit box and a wait of $30.
 ; HOW: The kind of slot X-1.
 ; WAITS: no.
-; Entry: X object. Exit: as the last instruction, call or jump left them.
+; Entry: X the object. Exit: X kept; CountHitsThenByState07DD reads no register after it.
 DropWithoutBase07DD:
     lda a:OBJ_STATE,x
     cmp #$02
@@ -112,7 +112,7 @@ DropWithoutBase07DD_at0:
 ; bobs and drifts by screen side; else sits at Y $8E.
 ; HOW: Reads of slots X-2 and X-1.
 ; WAITS: no.
-; Entry: X object. Exit: as the last instruction, call or jump left them.
+; Entry: X the object. Exit: X kept; no caller reads more (it ends an object's handler).
 TailByBodyState07DABobs = $C360 ; Y step by phase
 TailByBodyState07DASpeeds = $C362 ; VX words by screen side
 TailByBodyState07DAList = $C366 ; a frame list
@@ -164,7 +164,7 @@ TailByBodyState07DD_at2:
 ; WHAT IT DOES: Counts OBJ_PIECE_PLACE out, reloads $30 and goes on.
 ; HOW: A countdown.
 ; WAITS: no.
-; Entry: X object. Exit: as the last instruction, call or jump left them.
+; Entry: X the object. Exit: X kept; no caller reads more (it ends an object's handler).
 NextStateAfterWait30_07DD:
     dec a:OBJ_PIECE_PLACE,x
     bne NextStateAfterWait30_07DD_at0
@@ -181,7 +181,8 @@ NextStateAfterWait30_07DD_at0:
 ; counts down, and at eight counts throws embers ($C3D1).
 ; HOW: A search of the counts.
 ; WAITS: no.
-; Entry: X object. Exit: as the last instruction, call or jump left them.
+; Entry: X the object. Exit: X kept; no caller reads more (it ends an object's handler). At a count in its table it
+; goes on into ThrowEmberOfRow07DD with Y the row.
 BurningWaterAtCounts07DAList = $C3B4 ; a frame list
 BurningWaterAtCounts07DALevels = $C3C1 ; water level words
 BurningWaterAtCounts07DATimes = $C3F5 ; eight counts
@@ -220,7 +221,8 @@ BurningWaterAtCounts07DD_at1:
 ; WHAT IT DOES: Starts a kind $9E ember with the speed pair Y picks and moves it.
 ; HOW: The row doubled kept in zBurstCount.
 ; WAITS: no.
-; Entry: X object, Y the row. Exit: as the last instruction left them.
+; Entry: X the object, Y the row of the count that matched. Exit: X kept (pushed and pulled); no caller reads more (it
+; ends an object's handler).
 ThrowEmberOfRow07DASpeeds = $C3FD ; VX high and VY high by row
 ThrowEmberOfRow07DD:
     tya
@@ -249,7 +251,7 @@ ThrowEmberOfRow07DD_at0:
 ; the next wait from the table.
 ; HOW: FindEmptyOf30to34_07DD and NextRandom.
 ; WAITS: no.
-; Entry: X object. Exit: as the last instruction, call or jump left them.
+; Entry: X the object. Exit: X kept; no caller reads more (it ends an object's handler).
 SpawnWhenSlotsFree07DAWaits = $C445 ; four waits per argument
 SpawnWhenSlotsFree07DD:
     lda a:OBJ_STATE,x
@@ -286,7 +288,7 @@ SpawnWhenSlotsFree07DD_at2:
 ; WHAT IT DOES: Y the first of slots $30-$34 holding no object, carry set; carry clear when none is.
 ; HOW: A walk of the kinds.
 ; WAITS: no.
-; Entry: none. Exit: C found, Y the slot or $35.
+; Entry: nothing. Exit: true (C set) with Y the first empty slot of $30 to $34; else C clear, Y $35.
 FindEmptyOf30to34_07DD:
     ldy #$30
 FindEmptyOf30to34_07DD_at0:
@@ -306,7 +308,7 @@ FindEmptyOf30to34_07DD_at1:
 ; WHAT IT DOES: Goes to the state's handler.
 ; HOW: A table of handlers at $C46F.
 ; WAITS: no.
-; Entry: X object. Exit: as the last instruction, call or jump left them.
+; Entry: X the object. Exit: as the handler leaves them.
 ByState07DAC45DStates = $C46F ; a handler per state
 ByState07DAC45D:
     lda a:OBJ_STATE,x
@@ -324,7 +326,7 @@ ByState07DAC45D:
 ; $1C or $24 holds kind $35 (then cleared). Takes the X for number and facing.
 ; HOW: NextRandom and the kinds of three slots.
 ; WAITS: no.
-; Entry: X object. Exit: as the last instruction, call or jump left them.
+; Entry: X the object. Exit: X kept; no caller reads more (it ends an object's handler).
 EnterFromRandomSide07DAPlaces = $C4C6 ; X words by number and facing
 EnterFromRandomSide07DD:
     jsr VecLoadObjectRecord
@@ -372,7 +374,8 @@ EnterFromRandomSide07DD_at3:
 ; WHAT IT DOES: On landing, takes the walking speed for the facing and goes on.
 ; HOW: StopOnLanding with height $0C.
 ; WAITS: no.
-; Entry: X object. Exit: as the last instruction, call or jump left them.
+; Entry: X the object; Y and C as the dispatch left them (StopOnLanding's column and carry). Exit: X kept; no caller
+; reads more (it ends an object's handler).
 WalkOnLanding07DASpeeds = $C4EA ; VX words by facing
 WalkOnLanding07DD:
     lda #$0C
@@ -395,7 +398,8 @@ WalkOnLanding07DD_at0:
 ; moves and lands: a wall sends it to state 3, off the ground to state 1.
 ; HOW: RightOfObject4DWithin, MoveAndLand with height $0C.
 ; WAITS: no.
-; Entry: X object. Exit: as the last instruction, call or jump left them.
+; Entry: X the object, Y as the dispatch left it (the sound's Y). Exit: X kept; no caller reads more (it ends an
+; object's handler).
 WalkUntilNearSlot4D07DALists = $C544 ; list addresses
 WalkUntilNearSlot4D07DD:
     lda #$60

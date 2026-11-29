@@ -44,9 +44,6 @@ RBits   = RW + $58              ; VRaster's bits
 RIdx    = RW + $59              ; the effect doubled
 RTmp    = RW + $5A              ; 16
 RCol    = RW + $5C              ; 16
-.ifndef RasterTableBig
-RasterTableBig = $422000        ; 1,024 (native.inc, the stage 0 agent's: effect 26's 112 bands need 561 bytes)
-.endif
 RT_SIZE = 1024
 RTm     = .loword(RasterTm)     ; 128
 
@@ -1403,7 +1400,7 @@ HTm     = $7E2400
 HPal    = $7E2500
 
 ; RasterVblank (scpu.s, the FrameReady block, after the buffers moved): the finished frame's tables latched. The last
-; flatten's colours first put back from CgBuf (what CGRAM holds as the frame's colours: just moved, or unchanged).
+; flatten's colours first put back from the shown table's SprCg (what CGRAM holds for it).
 ; A 8-bit, X and Y 16-bit, the data bank $00.
 .a8
 .i16
@@ -1411,7 +1408,7 @@ RasterVblank:
     lda RLatch
     and #$04
     beq :+
-    jsr PalFromCgBuf            ; RSlot's colours 1-15 into RSave
+    jsr PalFromSprCg            ; RSlot's colours 1-15 into RSave
     jsr PalRestore
 :   lda f:$400000+RasterEffectNow
     bne :+
@@ -1456,7 +1453,7 @@ RasterVblank:
 :   lda RNew
     and #$04
     beq @prog
-    lda f:PalSlotOf             ; the SNES palette PC Engine sprite palette 0 has with this OAM
+    jsr ShownPal0               ; the SNES palette PC Engine sprite palette 0 has in the table on screen
     cmp #$08
     bcs @noflat
     sta RSlot
@@ -1466,7 +1463,7 @@ RasterVblank:
     sta RFirst
     sep #$20
     .a8
-    jsr PalFromCgBuf
+    jsr PalFromSprCg
     jsr BuildPal
     bra @prog
 @noflat:
@@ -1536,13 +1533,34 @@ RasterEveryVblank:
     lda RLatch
     and #$04
     beq :+
+    jsr PalFromSprCg
     jsr PalRestore
 :   rts
 
-; RSave: RSlot's colours 1-15 from CgBuf (30 bytes).
+; A: the SNES palette of PC Engine sprite palette 0 in the sprite table on screen (TablePalOf of OamShownBuf; $FF
+; none). A 8-bit, X 16-bit.
 .a8
 .i16
-PalFromCgBuf:
+ShownPal0:
+    rep #$20
+    .a16
+    lda $3000+OamShownBuf
+    and #$0001
+    asl a
+    asl a
+    asl a
+    asl a
+    tax
+    sep #$20
+    .a8
+    lda f:TablePalOf,x
+    rts
+
+; RSave: RSlot's colours 1-15 from the sprite colours of the table on screen (SprCg + 256 OamShownBuf: what CGRAM
+; holds for it), 30 bytes.
+.a8
+.i16
+PalFromSprCg:
     rep #$20
     .a16
     lda RSlot
@@ -1551,12 +1569,16 @@ PalFromCgBuf:
     lsr a
     lsr a
     lsr a                       ; x 32
-    clc
-    adc #$0102                  ; sprite palettes from CgBuf $100; colour 1
+    ora #$0002                  ; colour 1
+    sta RTmpS
+    lda $3000+OamShownBuf
+    and #$0001
+    xba                         ; x 256
+    ora RTmpS
     tax
     ldy #$0000
 @c:
-    lda f:CgBuf,x
+    lda f:SprCg,x
     sta RSave,y
     inx
     inx
@@ -1714,3 +1736,4 @@ RBase:  .byte 0
 RJ:     .byte 0
 RC:     .byte 0
 RSave:  .res 30
+RTmpS:  .word 0

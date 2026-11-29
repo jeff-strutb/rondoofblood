@@ -16,21 +16,6 @@
 enum { OBJECT_PLAYER = 0, PROBE_ROW_STEP = 0x40, PROBE_ROW_LO = 0x80, PROBE_ROW_HI = 0x60, PROBE_ROW_POINTS = 6,
        STAGE_STEP_DONE = 1 };
 
-/* LDA: A, N and Z from it. */
-static void p_lda(uint8_t value)
-{
-    cpu.a = value;
-    abi_nz(value);
-}
-
-/* An ADC's result into the processor: A, N and Z, C, V. */
-static void p_sum(Sum s)
-{
-    p_lda(s.value);
-    abi_flag(P_C, s.carry);
-    abi_flag(P_V, s.overflow);
-}
-
 /*
  * @routine 01E2:451 MariaObjectProbe
  * @run 6E:CC51
@@ -229,29 +214,32 @@ void abi_MariaObjectProbeBelowAny(void)
  * counts X down.
  * HOW: The JSR to $8009 (the C of the routine resident there), a 16-bit add of $0040, DEX.
  * WAITS: no.
- * Entry: X the count, the rest as the stage's code takes them. Exit: A the point's high byte, C and V from its add, X
- * one less, N and Z from it; Y as the stage's code left it.
+ * Entry: X the count, A OBJ_WORK_K's value: the registers the stage's routine is entered with. Exit: X (*count) one
+ * less than the stage's routine left it, Z (the result) from it; its one caller loops on Z.
  */
-void MariaStagePointStep(void)
+bool MariaStagePointStep(uint8_t *count, uint8_t value)
 {
-    uint8_t value;
-    Sum lo, hi;
+    Sum lo;
 
+    cpu.a = value;                                        /* the stage's routine is entered with these */
+    cpu.x = *count;
     call_routine(0xC476, OverlayEntry3);
     value = RD8(ZP->temp08);
     lo = add_bytes(value, PROBE_ROW_STEP, false);
     WR8(ZP->temp08, lo.value);
     value = RD8(ZP->temp09);
-    hi = add_bytes(0, value, lo.carry);
-    WR8(ZP->temp09, hi.value);
-    p_sum(hi);
-    cpu.x = (uint8_t)(cpu.x - 1);
-    abi_nz(cpu.x);
+    WR8(ZP->temp09, add_bytes(0, value, lo.carry).value);
+    *count = (uint8_t)(cpu.x - 1);                        /* X as the stage's routine left it */
+    return *count == 0;
 }
 
 void abi_MariaStagePointStep(void)
 {
-    MariaStagePointStep();
+    uint8_t count = cpu.x;
+    bool zero = MariaStagePointStep(&count, cpu.a);
+
+    cpu.x = count;
+    abi_nz(zero ? 0 : 1);
 }
 
 /*
@@ -261,33 +249,28 @@ void abi_MariaStagePointStep(void)
  * A; whatever the stage's code leaves in zTemp0F is her OBJ_WORK_K after; her OBJ_WORK_J counts one down.
  * HOW: MariaStagePointStep six times (X 6 down to 0).
  * WAITS: no.
- * Entry: as the stage's code takes them. Exit: A zTemp0F, N and Z from the new OBJ_WORK_J, X 0; C and V from the
- * last point's add; Y as the stage's code left it.
+ * Entry: nothing. Exit: Z (the result) from the new OBJ_WORK_J; its one caller branches on it.
  */
-void MariaStagePointRow(void)
+bool MariaStagePointRow(void)
 {
-    uint8_t value;
+    uint8_t value, count = PROBE_ROW_POINTS;
+    bool zero;
 
     WR8(ZP->temp09, PROBE_ROW_HI);
     WR8(ZP->temp08, PROBE_ROW_LO);
-    cpu.x = PROBE_ROW_POINTS;
     do {
         value = RD8(OBJ->work_k[OBJECT_PLAYER]);
-        p_lda(value);
         WR8(ZP->temp0f, value);
-        jsr_push(0xC468);
-        MariaStagePointStep();
-        jsr_pop();
-    } while (!(cpu.p & P_Z));
+        JSR_AT(0xC468, zero = MariaStagePointStep(&count, value));
+    } while (!zero);
     value = RD8(ZP->temp0f);
-    cpu.a = value;
     WR8(OBJ->work_k[OBJECT_PLAYER], value);
-    abi_nz(DEC8(OBJ->work_j[OBJECT_PLAYER]));
+    return DEC8(OBJ->work_j[OBJECT_PLAYER]) == 0;
 }
 
 void abi_MariaStagePointRow(void)
 {
-    MariaStagePointRow();
+    abi_nz(MariaStagePointRow() ? 0 : 1);
 }
 
 /*
@@ -298,33 +281,19 @@ void abi_MariaStagePointRow(void)
  * HOW: MariaReadColumns, MariaFloorCheck, MariaLandOnFloor; a BSR to MariaStagePointRow, whose Z says the count ran
  * out.
  * WAITS: no.
- * Entry: nothing. Exit: as MariaStagePointRow; at the end A 1, N and Z from it.
+ * Entry: nothing. Exit: nothing its caller reads (MariaDeathFrame reaches it by a tail JMP).
  */
 void MariaStagePointFrame(void)
 {
-    ColumnsEnd columns;
-    FloorResult floor;
-    LandingLift landing;
+    bool done;
 
-    jsr_push(0xC446);
-    columns = MariaReadColumns();
-    jsr_pop();
-    columns_exit_shim(columns);
-    jsr_push(0xC449);
-    floor = MariaFloorCheck();
-    jsr_pop();
-    floor_check_exit_shim(floor);
-    jsr_push(0xC44C);
-    landing = MariaLandOnFloor();
-    jsr_pop();
-    landing_exit_shim(landing);
-    jsr_push(0xC44E);
-    MariaStagePointRow();
-    jsr_pop();
-    if (!(cpu.p & P_Z)) {
+    JSR_AT(0xC446, (void)MariaReadColumns());
+    JSR_AT(0xC449, (void)MariaFloorCheck());
+    JSR_AT(0xC44C, (void)MariaLandOnFloor());
+    JSR_AT(0xC44E, done = MariaStagePointRow());
+    if (!done) {
         return;
     }
-    p_lda(STAGE_STEP_DONE);
     WR8(ZP->field89, STAGE_STEP_DONE);
 }
 

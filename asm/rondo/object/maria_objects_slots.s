@@ -214,9 +214,9 @@ MariaRunCompanionKind:
 ; returns to its caller's caller: the caller's own work waits for the animation.
 ; HOW: MariaObjectAnimationTick; on Z clear the caller's return address is pulled (PLA PLA).
 ; WAITS: no.
-; Entry: X the object. Exit: X kept. Returns true when it dropped the caller's return address (the tick left Z clear):
-; the caller then ends at once, and its caller (a run of the objects) reads X only. Its one caller (MariaObjectKind1)
-; loads A after a false.
+; Entry: X the object. Exit: X kept. Returns true when it dropped the caller's return address (the tick left Z
+; clear): the caller then ends at once, and its caller (a run of the objects) reads X only. Its one caller
+; (MariaObjectKind1) loads A after a false.
 MariaObjectAnimationWait:
     jsr MariaObjectAnimationTick
     beq MariaObjectAnimationWait_at0

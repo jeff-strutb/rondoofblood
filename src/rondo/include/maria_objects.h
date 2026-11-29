@@ -192,6 +192,9 @@ uint8_t MariaObjectProbeAtBit1(uint8_t object, uint8_t across, uint8_t down);
 uint8_t MariaObjectProbeAtSolid(uint8_t object, uint8_t across, uint8_t down);
 uint8_t MariaObjectProbeBelow(uint8_t object, uint8_t down);
 uint8_t MariaObjectProbeBelowAny(uint8_t object, uint8_t down);
+bool MariaStagePointStep(uint8_t *count, uint8_t value);
+bool MariaStagePointRow(void);
+void MariaStagePointFrame(void);
 
 /* Defined elsewhere, typed, and not declared in routines.h or maria.h. */
 Sum MariaObjectAgainstScroll(uint8_t object);                       /* object/richter_objects.c */

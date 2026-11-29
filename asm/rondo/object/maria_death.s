@@ -29,7 +29,7 @@ MariaVecClearObjectsBut:
 ; MariaBit3Burst; the 16-bit add; MariaLandOnFloor, MariaAnimationRunning; the JMP to MariaStagePointFrame and a branch
 ; into its end.
 ; WAITS: no.
-; Entry: X and Y the caller's. Exit: as the routine it ended in, or the last test.
+; Entry: nothing. Exit: nothing its caller reads.
 MariaDeathFrame:
     lda a:OBJ_SUBSTATE
     beq MariaDeathFrame_to1
@@ -110,8 +110,7 @@ MariaDeathFrame_at7:
 ; HOW: MariaHurtSide, MariaLiftThree, MariaSetAnimation, MariaDeathSound, MariaStartHitScript; the tail JMP to it when
 ; held.
 ; WAITS: no.
-; Entry: X and Y the caller's. Exit: as MariaStartHitScript with $0B, then TST of PlayerHeld (Z set, N and V its
-; bits 7 and 6), or as MariaStartHitScript with 1.
+; Entry: nothing. Exit: nothing its callers read.
 MariaDeathLeap:
     jsr MariaHurtSide
     jsr MariaLiftThree

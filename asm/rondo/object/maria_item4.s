@@ -241,8 +241,8 @@ MariaItem4Still_to1:
 ; columns), any of bits 2 and 5 of MariaLowColumnsBlocked's answer, else its bit 5.
 ; HOW: MariaLowColumnsBlocked, the AND; then CPX #2 and CPX #0, whose branches both go to the RTS.
 ; WAITS: no.
-; Entry: nothing. Exit: Z (the result): set when the way ahead is open (no blocking bits, or X 2 or 0 from the column
-; check); its callers branch on it after the nudge back (PHP, PLP).
+; Entry: nothing. Exit: Z (the result): set when the way ahead is open (no blocking bits, or X 2 or 0 from the
+; column check); its callers branch on it after the nudge back (PHP, PLP).
 MariaItem4Blocked:
     lda a:RichterColumnHit
     ora a:RichterColumnHit+1

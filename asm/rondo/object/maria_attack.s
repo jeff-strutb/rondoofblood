@@ -55,8 +55,8 @@ MariaCrashOnGround_at0:
 ; $29, the pad's forced presses off, all speed gone.
 ; HOW: SoundCommand, ClearObject, MariaSetAnimation, MariaPadForcesOff, then the tail JMP to MariaStopMoving.
 ; WAITS: no.
-; Entry: nothing (SoundCommand only pushes the X and Y it is given and pulls them back: not game state). Exit: Z (the
-; result) as MariaSetAnimation left it: MariaPadForcesOff and MariaStopMoving keep the flags, and MariaAttack's
+; Entry: nothing (SoundCommand only pushes the X and Y it is given and pulls them back: not game state). Exit: Z
+; (the result) as MariaSetAnimation left it: MariaPadForcesOff and MariaStopMoving keep the flags, and MariaAttack's
 ; callers branch on it.
 MariaSequenceMoveStart:
     lda #$6A
@@ -80,9 +80,9 @@ MariaSequenceMoveStart:
 ; (1), or her attack's object (0).
 ; HOW: The sign, then zero, of PlayerAttackKind; on into MariaAttackSlot.
 ; WAITS: no.
-; Entry: nothing. Exit: Z (the result): set when her attack's object started, or as the item's throw or the sequence's
-; move left it. Its JSR callers (MariaClimbAttack, MariaCrouchAttack, MariaAttackFromUse) branch on it; the rest reach
-; it by a tail JMP that ends her state's frame.
+; Entry: nothing. Exit: Z (the result): set when her attack's object started, or as the item's throw or the
+; sequence's move left it. Its JSR callers (MariaClimbAttack, MariaCrouchAttack, MariaAttackFromUse) branch on it;
+; the rest reach it by a tail JMP that ends her state's frame.
 MariaAttack:
     lda a:PlayerAttackKind
     bmi MariaSequenceMoveStart
@@ -94,8 +94,8 @@ MariaAttack:
 ; the pad's second forced press is cleared. With both out, nothing.
 ; HOW: OBJ_KIND not zero is out; ClearObject, then SoundCommand.
 ; WAITS: no.
-; Entry: nothing. Exit: Z (the result) set when it started her attack's object, and X the slot (in *slot); its callers
-; branch on Z, and MariaThrowItem takes X.
+; Entry: nothing. Exit: Z (the result) set when it started her attack's object, and X the slot (in *slot); its
+; callers branch on Z, and MariaThrowItem takes X.
 MariaAttackSlot:
     ldx #$03
     lda a:OBJ_KIND,x
@@ -139,7 +139,8 @@ MariaAttackFromUse:
 ; WHAT IT DOES: Puts her in the standing attack: state 0, step 1, animation $20.
 ; HOW: MariaSetAnimation between the stores.
 ; WAITS: no.
-; Entry: nothing. Exit: nothing its callers read (MariaAttackAndThrow goes on to MariaThrowItem, which loads A first).
+; Entry: nothing. Exit: nothing its callers read (MariaAttackAndThrow goes on to MariaThrowItem, which loads A
+; first).
 MariaStandAttack:
     lda #$00
     sta a:OBJ_STATE
@@ -169,8 +170,8 @@ MariaAttackAndThrow:
 ; of the item's number in slot 5, or 8 when 5 is out, and the pad's second forced press is cleared.
 ; HOW: SoundCommand, then by item; MariaAttackSlot, ClearObject, MariaSetAnimation and MariaStopMoving.
 ; WAITS: no.
-; Entry: nothing (SoundCommand only pushes the X and Y it is given and pulls them back: not game state). Exit: Z (the
-; result) as its last step left it, which MariaAttack's callers branch on.
+; Entry: nothing (SoundCommand only pushes the X and Y it is given and pulls them back: not game state). Exit: Z
+; (the result) as its last step left it, which MariaAttack's callers branch on.
 MariaThrowItem:
     lda #$69
     jsr VecSoundCommand

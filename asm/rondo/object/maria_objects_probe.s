@@ -5,7 +5,7 @@
 ; HOW: MariaReadColumns, MariaFloorCheck, MariaLandOnFloor; a BSR to MariaStagePointRow, whose Z says the count ran
 ; out.
 ; WAITS: no.
-; Entry: nothing. Exit: as MariaStagePointRow; at the end A 1, N and Z from it.
+; Entry: nothing. Exit: nothing its caller reads (MariaDeathFrame reaches it by a tail JMP).
 MariaStagePointFrame:
     jsr MariaReadColumns
     jsr MariaFloorCheck
@@ -24,8 +24,7 @@ MariaStagePointFrame_at0:
 ; A; whatever the stage's code leaves in zTemp0F is her OBJ_WORK_K after; her OBJ_WORK_J counts one down.
 ; HOW: MariaStagePointStep six times (X 6 down to 0).
 ; WAITS: no.
-; Entry: as the stage's code takes them. Exit: A zTemp0F, N and Z from the new OBJ_WORK_J, X 0; C and V from the
-; last point's add; Y as the stage's code left it.
+; Entry: nothing. Exit: Z (the result) from the new OBJ_WORK_J; its one caller branches on it.
 MariaStagePointRow:
     lda #$60
     sta z:zTemp09
@@ -48,8 +47,8 @@ MariaStagePointRow_at0:
 ; counts X down.
 ; HOW: The JSR to $8009 (the C of the routine resident there), a 16-bit add of $0040, DEX.
 ; WAITS: no.
-; Entry: X the count, the rest as the stage's code takes them. Exit: A the point's high byte, C and V from its add, X
-; one less, N and Z from it; Y as the stage's code left it.
+; Entry: X the count, A OBJ_WORK_K's value: the registers the stage's routine is entered with. Exit: X (*count) one
+; less than the stage's routine left it, Z (the result) from it; its one caller loops on Z.
 MariaStagePointStep:
     jsr OverlayEntry3
     lda z:zTemp08
@@ -68,8 +67,7 @@ MariaStagePointStep:
 ; bit 7 set.
 ; HOW: The offset to zTemp06 (zTemp04, zTemp05 and zTemp07 zero), MariaObjectProbe, then AND #$11, or CLA on N set.
 ; WAITS: no.
-; Entry: A rows down, X the object. Exit: A the bits, N and Z from them; or A 0 with N set; the rest as
-; MariaObjectProbe left them.
+; Entry: A rows down, X the object. Exit: A the bits, or 0; X kept. Its callers branch on Z from it.
 MariaObjectProbeBelow:
     sta z:zTemp06
     stz z:zTemp07
@@ -88,7 +86,7 @@ MariaObjectProbeBelow_at0:
 ; WHAT IT DOES: Reads the terrain A rows below an object: bits 0, 4 and 5 of the answer.
 ; HOW: The offset to zTemp06 (zTemp04, zTemp05 and zTemp07 zero), MariaObjectProbe, then AND #$31.
 ; WAITS: no.
-; Entry: A rows down, X the object. Exit: A the bits, N and Z from them; the rest as MariaObjectProbe left them.
+; Entry: A rows down, X the object. Exit: A the bits, Z from them; X kept. Its callers read A and Z.
 MariaObjectProbeBelowAny:
     sta z:zTemp06
     stz z:zTemp07
@@ -105,8 +103,8 @@ MariaObjectProbeBelowAny:
 ; HOW: The point to zTemp00-03 (its Y first; a carry out of the low byte is the bottom), then the tail JMP to the
 ; stage overlay's read at $8006 (StageTileRead).
 ; WAITS: no.
-; Entry: X the object, zTemp04-07 the offset. Exit: past the bottom, A 0, N and Z from the Y add, C set, V from it.
-; Else as the stage's read left the processor.
+; Entry: X the object, zTemp04-07 the offset. Exit: A the answer (0 past the bottom), N as the read left it (past the
+; bottom, from the Y add); X kept. Its callers read A, and MariaObjectProbeBelow N; nothing else.
 MariaObjectProbe:
     lda a:OBJ_Y_LO,x
     clc
@@ -133,7 +131,7 @@ MariaObjectProbe_at0:
 ; WHAT IT DOES: MariaObjectProbeAt's answer, bit 1 only.
 ; HOW: A BSR to MariaObjectProbeAt, then AND #$02.
 ; WAITS: no.
-; Entry: as MariaObjectProbeAt. Exit: A the bit, N and Z from it; the rest as MariaObjectProbe left them.
+; Entry: as MariaObjectProbeAt. Exit: A the bit, Z from it; X kept. Its callers branch on Z.
 MariaObjectProbeAtBit1:
     bsr MariaObjectProbeAt
     and #$02
@@ -144,7 +142,7 @@ MariaObjectProbeAtBit1:
 ; WHAT IT DOES: MariaObjectProbeAt's answer, bits 0 and 4 only.
 ; HOW: A BSR to MariaObjectProbeAt, then AND #$11.
 ; WAITS: no.
-; Entry: as MariaObjectProbeAt. Exit: A the bits, N and Z from them; the rest as MariaObjectProbe left them.
+; Entry: as MariaObjectProbeAt. Exit: A the bits, Z from them; X kept. Its callers read A and Z.
 MariaObjectProbeAtSolid:
     bsr MariaObjectProbeAt
     and #$11
@@ -156,7 +154,7 @@ MariaObjectProbeAtSolid:
 ; HOW: The offsets to zTemp04 and zTemp06 (read back for their signs, which make zTemp05 and zTemp07), then the tail
 ; JMP to MariaObjectProbe.
 ; WAITS: no.
-; Entry: A across, Y down, X the object. Exit: as MariaObjectProbe.
+; Entry: A across, Y down, X the object. Exit: A the answer; X kept. Its callers read A only.
 MariaObjectProbeAt:
     stz z:zTemp07
     stz z:zTemp05

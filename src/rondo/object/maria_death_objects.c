@@ -1,15 +1,13 @@
 /*
- * Her death's objects frame and her overlay's vectors to the run of her objects (bank $6E and $6D). The run of her
- * objects (MariaRunObjects, maria_objects_run.c) holds the processor, so the frame does too: each call's exit is given
- * to the registers as it returns, and the run's is the frame's.
+ * Her death's objects frame and her overlay's vectors to the run of her objects (bank $6E and $6D).
  */
 #include "machine.h"
 #include "ram.h"
 #include "access.h"
 #include "routines.h"
 #include "maria.h"
+#include "maria_objects.h"
 
-void MariaRunObjects(void);                                         /* object/maria_objects_run.c */
 void abi_MariaRunObjects(void);                                     /* object/maria_objects_run.c */
 ColumnsEnd PlayerAndCameraFrame(void);                              /* object/camera.c */
 
@@ -20,22 +18,14 @@ ColumnsEnd PlayerAndCameraFrame(void);                              /* object/ca
  * run of her objects.
  * HOW: MariaDeathFrame, PlayerAndCameraFrame (through the kernel's vector at $40D8), MariaRunObjects.
  * WAITS: no.
- * Entry: X and Y the caller's. Exit: as MariaRunObjects.
+ * Entry: nothing. Exit: nothing its callers read (the stage programs, through PlayerProgramDeathObjects, write A, X, Y
+ * and the flags first).
  */
 void MariaDeathObjects(void)
 {
-    MExit death;
-
-    jsr_push(0xC3A2);
-    death = MariaDeathFrame(cpu.x, cpu.y);
-    jsr_pop();
-    mx_exit(death);
-    jsr_push(0xC3A5);
-    columns_exit_shim(PlayerAndCameraFrame());
-    jsr_pop();
-    jsr_push(0xC3A8);
-    MariaRunObjects();
-    jsr_pop();
+    JSR_AT(0xC3A2, MariaDeathFrame());
+    JSR_AT(0xC3A5, (void)PlayerAndCameraFrame());
+    JSR_AT(0xC3A8, MariaRunObjects());
 }
 
 void abi_MariaDeathObjects(void)

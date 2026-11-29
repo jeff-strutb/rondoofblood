@@ -532,6 +532,28 @@ Richter, HUD as the original. The lightning flash (1500) shows the sky white whe
    vertical blank ~20 lines shorter, the SA-1's frame interrupt comes that much earlier and its frames end before
    line 225. The shown table against the PPU: 0 pixels differ at 600, 1800, 2400; 75 at 1200 and 218 at 3000, both at
    cells a list reloaded that frame (the carriage's $1B8-$1BA, Richter's $182-$185), the race seen before.
+2d. **The cell-reload race (2026-11-29).** Two causes, from the --diag dumps where the shown table differed:
+   - *The checker's:* nsat drew the shown table from CellSrc as it is at the dump, but a list or an in-place write
+     can change a cell's graphics for the table being built after the shown one was made (at 3000: Richter's
+     $182-$187 had 14 transfers queued, VRAM still the shown table's). Now each --diag table records its objects'
+     cells and their graphics then (VSatDone + $420; a cell the game edits in place, CellPool, copied to bank $43),
+     and `tools/snes/nsat.py` (now in the tree) draws from those. Also its test for an object above the top: an
+     object whose Y is 240-255 shows its last row on line 0. With both: 0 of 20 dumps 97 frames apart differ but
+     one: q4 below.
+   - *The cart's:* the carriage's $1B5 (a pool cell the game edits in place) at frame 1388: the next table's
+     re-upload of the changed cell went into the slot the shown table draws it from (HitUse: "the same slot, its
+     graphics up again"), and that table was not shown in the same vertical blank (it finished during it), so the
+     shown table showed the new graphics for a frame (26 pixels). **Fix:** a changed cell whose slot a table other
+     than the one being built uses (the other buffer's SlotUseW, ShownUseW) gives that slot up: the slot keeps the
+     old graphics as no cell's ($FFFE) for the table that shows them, and the cell takes a new slot (Rehome).
+     **Expected:** 0 of 20 dumps (97 frames apart from 1000) and 0 of 20 (61 apart from 1003) differ; uploads per
+     table and the counts (never shown 7, late 0, cell waits 5, frames finished 2,586) within a few of before.
+     A cell the game changes every frame or two (Richter's streamed patterns) would then search for a slot each
+     time: the first build measured 2,505 frames finished. So the slot given up is kept (AltSlot, by cell and window)
+     and taken back at the next change when no table uses it (255 of 286 in 3,000 frames); and Rehome returns at once
+     when the cell has no changed slot in either window. **Measured:** 0 of 40 dumps differ (and 0 at 600-3000);
+     medians 56/73/82/84%; frames finished **2,559** (27 fewer than before: the re-uploads into new slots and their
+     TakeSlot); never shown 8, late 0, cell-wait vertical blanks 4.
 3. **Done (2026-11-29): the sound in the native cart.** The SA-1's calls (`native/snd.s`): SoundCommand,
    SoundFrameTick, SoundStopAll, AdpcmLoad, CdSearchTrack, CdPlayOnce/Repeat/Again, cd_pause and cd_fade post to the
    mailbox (BW-RAM $40:0700, the model's state at $40:07C0) through `tools/snes/sound/sa1/soundcall.s`, assembled

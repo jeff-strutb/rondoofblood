@@ -111,6 +111,10 @@ PlanLast = $80                  ; zFrameTick at the last table
 PlanIdx = $82                   ; the next load's place in SPRPLAN (bytes)
 PlanC   = $84                   ; the load's cell | window B << 15
 PlanV   = $86                   ; the cell it replaces ($FFFF none)
+AltBase = $8A                   ; Rehome: this window's AltSlot (its low 16 bits)
+AltSlotA = $420200              ; 512, by cell: the slot it had before its last, window A (Rehome; bit 7 and garbage:
+AltSlotB = $420D00              ; checked before use), window B
+PoolSnapAt = $88                ; diagnosis (SatDone): the next pool cell snapshot's place in bank $43
 PLAN_AHEAD = 1                  ; the run's game frame at a table's end is the cart's plus 1 (measured: SAT-matched
                                 ; tables at cart g 855-2391 equal the run's at g + 1): loads up to it are due
 KeyW    = $420C00               ; 2 x 128, by window: each slot's key for the free slot searches (FreeScan): $FF
@@ -140,6 +144,7 @@ FLAT_COLOUR = $7C00             ; the PC Engine's $007 (blue 7) as the SNES's
 CELL_LIST = 128                 ; the ready list's entries (native.inc CellUpList)
 RasterFlatLineAt = RasterPal    ; raster.s RasterFlatLine (16-bit)
 VSatDone = $423000              ; 4 x $800, by SprFrame AND 3: the whole tables' entries (64 x 8), at + $200 its OAM, at
+                                ; + $420 each object's cell and its graphics then (5 bytes: cell, CellSrc), at
                                 ; + $700 its entries' count (2) and SprFrame (2)
 VTabLog = $421500               ; 64 x 4 by SprFrame AND 63: uploads the table queued (2), NmiCount at its hand-over
 VShownLog = $421600             ; 64 x 2 by SprFrame AND 63: NmiCount when the S-CPU showed it (scpu.s)
@@ -994,7 +999,8 @@ PlanLoad:
 
 
 ; DCOUNT (diagnosis, BW-RAM $42:1710): 0 plan loads made, 1 plan loads not made, 2 new slots in one window (SlotSingle),
-; 3 a slot taken in the other window for a piece on the split, 4 new slots in both windows
+; 3 a slot taken in the other window for a piece on the split, 4 new slots in both windows, 5 a changed cell's slot
+; left to the table on screen (Rehome), 6 its slot before taken back
 
 ;The common case inline (EmitCell): a piece needing one window whose cell, or 32 x 32 quad, is in its slot there
 ; unchanged (CellSlotW's bit 7 clear). Each does what SlotSingle or SlotQuad does then (CellHit, then HitUse or
@@ -1604,6 +1610,7 @@ SlotSingle:
     .a16
     .i16
     sta z:CellTmp
+    jsr Rehome
     lda z:Need
     cmp #$0003
     beq @both
@@ -1775,6 +1782,153 @@ SlotSingle:
     jsr SetWin
     jsr TakeSlot
     lda z:SlotTmp
+    rts
+
+; CellTmp a cell. In each window Need asks for: when its slot there holds it with graphics changed since (CellSlotW
+; bit 7) and a table other than the one being built uses the slot (the other buffer's SlotUseW, or ShownUseW), the slot
+; is given up to that table: it keeps the old graphics as no cell's ($FFFE: SlotFree frees it once no table uses it)
+; and the cell has no slot there, so SlotSingle takes it a new one: a shown table never sees a cell's new graphics.
+; 16-bit.
+Rehome:
+    .a16
+    .i16
+    ldx z:CellTmp               ; nothing changed in either window (the common case): nothing to do
+    sep #$20
+    .a8
+    lda f:CellSlotW,x
+    cmp #$80
+    bcc :+
+    cmp #$FF
+    bne @some
+:   lda f:CellSlotW+512,x
+    cmp #$80
+    bcc :+
+    cmp #$FF
+    bne @some
+:   rep #$20
+    .a16
+    rts
+@some:
+    rep #$20
+    .a16
+    lda z:Need
+    lsr a
+    bcc :+
+    lda #$0000
+    jsr RehomeW
+:   lda z:Need
+    and #$0002
+    beq :+
+    lda #$0001
+    jsr RehomeW
+:   rts
+RehomeW:
+    .a16
+    .i16
+    jsr SetWin
+    lda #.loword(AltSlotA)      ; this window's AltSlot
+    ldx z:Win
+    beq :+
+    lda #.loword(AltSlotB)
+:   sta z:AltBase
+    lda z:CellTmp
+    clc
+    adc z:WOffC
+    tax
+    lda f:CellSlotW,x
+    and #$00FF
+    cmp #$0080
+    bcs :+
+    jmp @out                    ; none changed
+:   cmp #$00FF
+    bne :+
+    jmp @out                    ; none ($FF)
+:
+    and #$007F
+    sta z:MI3                   ; its slot
+    asl a
+    adc z:WOffS
+    tax
+    lda f:SlotCellW,x
+    cmp z:CellTmp
+    beq :+
+    jmp @out
+:
+    lda z:MI3                   ; the slot's byte in the use bits
+    lsr a
+    lsr a
+    lsr a
+    clc
+    adc z:WOffU
+    sta z:MI2
+    lda z:MBuf32
+    eor #$0020                  ; the other buffer's table
+    clc
+    adc z:MI2
+    tax
+    sep #$20
+    .a8
+    lda f:SlotUseW,x
+    ldx z:MI2
+    ora f:ShownUseW,x
+    ldx z:MI3
+    and f:SlotBitT,x
+    rep #$20
+    .a16
+    bne :+
+    jmp @out                    ; no other table uses it: re-uploaded in place (HitUse)
+:
+    lda z:MI3
+    asl a
+    adc z:WOffS
+    tax
+    lda #$FFFE                  ; the old graphics, no cell's
+    sta f:SlotCellW,x
+    lda z:CellTmp
+    clc
+    adc z:WOffC
+    tax
+    sep #$20
+    .a8
+    lda #$FF
+    sta f:CellSlotW,x
+    rep #$20
+    .a16
+    DCOUNT 5
+    ; the slot the cell had before this one (AltSlot), if it still holds old graphics of no cell's and no table uses
+    ; it, is the cell's again (a cell changed every frame goes between two slots, with no search)
+    lda z:CellTmp
+    clc
+    adc z:AltBase
+    tax
+    lda f:AltSlotA & $FF0000,x
+    pha
+    lda z:MI3
+    sep #$20
+    .a8
+    sta f:AltSlotA & $FF0000,x  ; the slot given up: the cell's next other slot
+    rep #$20
+    .a16
+    pla
+    and #$007F
+    tax
+    asl a
+    adc z:WOffS
+    tay
+    phx
+    tyx
+    lda f:SlotCellW,x
+    plx
+    cmp #$FFFE
+    bne @out
+    cpx z:MI3
+    beq @out
+    jsr SlotFree
+    bcs @out
+    stx z:SlotTmp
+    jsr TakeSlot                ; its graphics up into it
+    DCOUNT 6
+@out:
     rts
 
 ; A (16-bit): a 32 x 32 sprite's first PC Engine cell (a multiple of four) -> the first slot of its quad, in the
@@ -3145,6 +3299,95 @@ SatDone:
     lda f:SprFrame
     and #$00FF
     sta f:VSatDone + $702,x
+    ; and each OAM object's cell with its graphics as they are now (CellSrc), 5 bytes an object at + $420: a
+    ; checker draws the table from these, not from CellSrc later (a list may reload a cell after the table)
+    txa
+    clc
+    adc #.loword(VSatDone) + $420
+    tay                         ; Y: the record
+    lda f:SprFrame
+    and #$0003
+    xba
+    asl a
+    asl a
+    asl a
+    asl a
+    asl a                       ; x $2000
+    sta z:PoolSnapAt
+    ldx #$0000                  ; X: the object x 2
+@rec:
+    txa
+    lsr a
+    cmp z:OamIdx
+    bcc :+
+    jmp @recd
+:   lda f:ObjCell,x
+    phx
+    tyx
+    sta f:VSatDone & $FF0000,x
+    and #$03FF
+    sta z:MI
+    asl a
+    adc z:MI
+    tax                         ; 3 x the cell
+    lda f:CellSrc+1,x
+    and #$FF00
+    cmp #$4100                  ; a cell the game changes in place (vram.s CellPool, bank $41): its graphics
+    bne @rom                    ; copied as they are now (PoolSnap), the record pointing there
+    phy
+    lda f:CellSrc,x
+    pha
+    lda z:PoolSnapAt
+    tay                         ; its place: $43:(SprFrame AND 3) x $2000 + 256 k
+    clc
+    adc #$0100
+    sta z:PoolSnapAt
+    plx
+    phx
+    lda #$003F
+    phb
+    mvn #$41, #$43              ; the top half
+    plb
+    pla
+    clc
+    adc #$0080
+    tax
+    tya
+    clc
+    adc #$0040
+    tay
+    lda #$003F
+    phb
+    mvn #$41, #$43              ; the bottom half, 128 bytes on
+    plb
+    tya
+    sec
+    sbc #$00C0
+    ply
+    tyx
+    sta f:VSatDone & $FF0000 + 2,x
+    lda #$0043
+    sta f:VSatDone & $FF0000 + 4,x
+    bra @recn
+@rom:
+    lda f:CellSrc,x
+    pha
+    lda f:CellSrc+1,x
+    tyx
+    sta f:VSatDone & $FF0000 + 3,x
+    pla
+    sta f:VSatDone & $FF0000 + 2,x
+@recn:
+    plx
+    iny
+    iny
+    iny
+    iny
+    iny
+    inx
+    inx
+    jmp @rec
+@recd:
 .endif
     lda f:SprFrame
     and #$003F                  ; diagnosis: the uploads this table queued, the vertical blanks so far

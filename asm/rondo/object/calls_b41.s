@@ -4,7 +4,7 @@
 ; WHAT IT DOES: Every fourth count: throws and scripts, hopping higher on landing; at the list's end becomes kind $30.
 ; HOW: The calls in turn.
 ; WAITS: no.
-; Entry: X object. Exit: as the last call, compare or load left them.
+; Entry: X object. Exit: no caller reads a register after it.
 RideThrowing0B4CHops = $BE83 ; vy word by hop
 RideThrowing0B4C:
     lda a:OBJ_WORK_H,x
@@ -49,7 +49,7 @@ RideThrowing0B4C_at1:
 ; WHAT IT DOES: Facing as the player does it goes into PounceChoice101B's leap; else walks in, slows, and may turn back into state 10.
 ; HOW: The calls in turn.
 ; WAITS: no.
-; Entry: X object. Exit: as the last call, compare or load left them.
+; Entry: X object. Exit: no caller reads a register after it.
 FaceOrCharge101B:
     lda a:OBJ_FACING_LEFT
     eor a:OBJ_FACING_LEFT,x
@@ -104,7 +104,7 @@ FaceOrCharge101B_at4:
 ; WHAT IT DOES: Plays row 2 to a landing, then by the distance and the player's state: wait, walk, turn or attack.
 ; HOW: The calls in turn; runs into MoveThenPounceOrChoose101B.
 ; WAITS: no.
-; Entry: X object. Exit: as the last call, compare or load left them.
+; Entry: X object. Exit: no caller reads a register after it.
 LandThenChoose101B:
     ldy #$02
     jsr ListByRowThenBox101C
@@ -121,7 +121,7 @@ LandThenChoose101B_at0:
 ; WHAT IT DOES: Moves and lands; then by a random bit leaps as PounceChoice101B does, or chooses (ChooseByPlayer101B).
 ; HOW: The calls in turn; the leap is the code at $B5FD, written out here.
 ; WAITS: no.
-; Entry: X object. Exit: as the last call, compare or load left them.
+; Entry: X object; Y and C as the caller left them (the landing test takes them). Exit: no caller reads a register after it.
 MoveThenPounceOrChoose101B:
     lda #$04
     jsr VecMoveAndLand
@@ -135,7 +135,7 @@ MoveThenPounceOrChoose101B:
 ; WHAT IT DOES: By the distance and the player's state: waits, walks, turns or attacks.
 ; HOW: The calls in turn.
 ; WAITS: no.
-; Entry: X object. Exit: as the last call, compare or load left them.
+; Entry: X object. Exit: no caller reads a register after it.
 ChooseByPlayer101BProbe = $B725 ; a routine of this overlay
 ChooseByPlayer101B:
     jsr VecDistanceXToPlayer
@@ -194,7 +194,7 @@ ChooseByPlayer101B_at5:
 ; WHAT IT DOES: Circles toward one of eight points with a swelling speed; when slot $11 names it near the top, state on.
 ; HOW: The calls in turn.
 ; WAITS: no.
-; Entry: X object. Exit: as the last call, compare or load left them.
+; Entry: X object. Exit: no caller reads a register after it.
 CircleUntilSignal101DPoints = $C16F ; x and y words by choice
 CircleUntilSignal101D:
     lda a:OBJ_WORK_M+17
@@ -268,7 +268,7 @@ CircleUntilSignal101D_at2:
 ; WHAT IT DOES: Turns while the list plays; then aims from the next slot beside the player and fills the trail with that angle.
 ; HOW: The calls in turn.
 ; WAITS: no.
-; Entry: X object. Exit: as the last call, compare or load left them.
+; Entry: X object, Y as the dispatch left it (it reaches the calls below). Exit: no caller reads a register after it.
 TurnThenTrail101ETurns = $CAD5 ; turn by facing
 TurnThenTrail101EOffsets = $CAD7 ; X offset word
 TurnThenTrail101ETrail = $C7FC ; the leader's angles
@@ -320,7 +320,7 @@ TurnThenTrail101E_at0:
 ; WHAT IT DOES: While not in sub-mode 3: moves with the scroll and, as its delay runs out, starts copies of its works.
 ; HOW: The calls in turn.
 ; WAITS: no.
-; Entry: X object. Exit: as the last call, compare or load left them.
+; Entry: X object. Exit: no caller reads a register after it.
 RearmInPlay101F:
     lda z:zGameSubMode
     cmp #$03
@@ -365,7 +365,7 @@ RearmInPlay101F_at3:
 ; WHAT IT DOES: Flies turning toward one of four points at random rates; after OBJ_WORK_H frames goes to state 3.
 ; HOW: The calls in turn.
 ; WAITS: no.
-; Entry: X object. Exit: as the last call, compare or load left them.
+; Entry: X object, Y as the dispatch left it (it reaches the calls below). Exit: no caller reads a register after it.
 OrbitTowardPoint12DBPoints = $B523 ; x, y by chance
 OrbitTowardPoint12DBRates = $B52B ; turn rate by chance
 OrbitTowardPoint12DB:
@@ -428,7 +428,7 @@ OrbitTowardPoint12DB_at1:
 ; WHAT IT DOES: Counts OBJ_WORK_L: turning down while it runs, aiming at the player on its last step, else filling the trail.
 ; HOW: The calls in turn.
 ; WAITS: no.
-; Entry: X object. Exit: as the last call, compare or load left them.
+; Entry: X object, Y as the caller holds it. Exit: Y and C, which the caller's fall takes.
 AimTrailThenSteer12DCTrail = $BA41 ; the leader's angles
 AimTrailThenSteer12DC:
     lda a:OBJ_WORK_L,x
@@ -480,7 +480,7 @@ AimTrailThenSteer12DC_at1:
 ; WHAT IT DOES: Aims at the hit box point of the object in OBJ_WORK_L, off by a random side, and substate on.
 ; HOW: The calls in turn.
 ; WAITS: no.
-; Entry: X object. Exit: as the last call, compare or load left them.
+; Entry: X object. Exit: no caller reads a register after it.
 AimAheadOfOwner161DSpreads = $C3D0 ; angle spread by chance
 AimAheadOfOwner161D:
     ldy a:OBJ_WORK_L,x
@@ -528,7 +528,7 @@ AimAheadOfOwner161D_at0:
 ; WHAT IT DOES: Once off the left edge and not yet drawn: draws four rows of four cells from the argument's tile list.
 ; HOW: The calls in turn.
 ; WAITS: no.
-; Entry: X object. Exit: as the last call, compare or load left them.
+; Entry: X object. Exit: no caller reads a register after it.
 DrawColumnWhenReady161EFirst = $CDC5 ; first row by argument
 DrawColumnWhenReady161ERows = $CDC9 ; tile index by row
 DrawColumnWhenReady161ETiles = $CDD1 ; tile low bytes

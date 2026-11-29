@@ -423,7 +423,7 @@ void LandTwiceThenChoose101B(uint8_t slot)
             ChooseByPlayer101B(slot);
             return;
         }
-        MoveThenPounceOrChoose101B(slot);
+        MoveThenPounceOrChoose101B(slot, cpu.y, (cpu.p & P_C) != 0);
         return;
     }
     INC8(OBJ->substate[slot]);
@@ -435,7 +435,7 @@ void LandTwiceThenChoose101B(uint8_t slot)
         SpeedByPlayerSide101B(slot);
         jsr_pop();
     }
-    MoveThenPounceOrChoose101B(slot);
+    MoveThenPounceOrChoose101B(slot, cpu.y, (cpu.p & P_C) != 0);
 }
 
 void abi_LandTwiceThenChoose101B(void)

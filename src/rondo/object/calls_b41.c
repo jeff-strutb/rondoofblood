@@ -47,11 +47,14 @@ static void restart_two_shim(uint8_t slot)
     RestartIntoStateTwo101B(slot);                           /* a tail jump */
 }
 
-static void speed_by_side(uint8_t slot, uint16_t ret)
+static Speed101B speed_by_side(uint8_t slot, uint16_t ret)
 {
+    Speed101B left;
+
     jsr_push(ret);
-    SpeedByPlayerSide101B(slot);
+    left = SpeedByPlayerSide101B(slot);
     jsr_pop();
+    return left;
 }
 
 static uint8_t move_and_land(uint8_t slot, uint8_t y, bool carry, uint16_t ret)
@@ -572,16 +575,20 @@ void LandThenChoose101B(uint8_t slot)
     jsr_push(0xB69B);
     step = ListByRowThenBox101C(slot, 0x02);
     jsr_pop();
-    row = box_row_shim();                                    /* SpeedByPlayerSide101B's Y is not returned */
+    row = box_row_shim();
     if (step == FRAME_LIST_ENDED) {
+        Speed101B left;
+
         WR8(OBJ->substate[slot], 0);
         WR8(OBJ->work_e[slot], 0);
-        speed_by_side(slot, 0xB6AA);
+        left = speed_by_side(slot, 0xB6AA);
+        MoveThenPounceOrChoose101B(slot, left.y, left.carry);   /* runs on with the call's Y and C */
+        return;
     } else if (step != FRAME_CHANGED) {
         ChooseByPlayer101B(slot);
         return;
     }
-    MoveThenPounceOrChoose101B(slot, row, step == FRAME_CHANGED);
+    MoveThenPounceOrChoose101B(slot, row, true);             /* the list changed frame */
 }
 
 void abi_LandThenChoose101B(void)

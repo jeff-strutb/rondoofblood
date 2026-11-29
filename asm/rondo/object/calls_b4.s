@@ -263,7 +263,8 @@ FallListThenClear0EC0_at0:
 ; WHAT IT DOES: Faces the player and takes the X speed of that side and OBJ_WORK_E (Stage 0A's overlay).
 ; HOW: The calls in turn.
 ; WAITS: no.
-; Entry: X object. Exit: as the last call, compare or load left them.
+; Entry: X object. Exit: Y the table index (the side bit eor OBJ_WORK_E, doubled; two callers pass it into
+; MoveAndLand), C that eor's bit 7, A the X speed's low byte, N and Z from it. X kept.
 SpeedByPlayerSide101BSpeeds = $B755 ; X speed words
 SpeedByPlayerSide101B:
     jsr VecSideOfPlayer

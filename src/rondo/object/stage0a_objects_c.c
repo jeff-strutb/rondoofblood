@@ -430,10 +430,14 @@ void LandTwiceThenChoose101B(uint8_t slot)
     landings = RD8(OBJ->substate[slot]);
     abi_flag(P_C, landings >= 2);
     if (landings == 2) {
+        Speed101B left;
+
         INC8(OBJ->work_e[slot]);
         jsr_push(0xB694);
-        SpeedByPlayerSide101B(slot);
+        left = SpeedByPlayerSide101B(slot);
         jsr_pop();
+        MoveThenPounceOrChoose101B(slot, left.y, left.carry);
+        return;
     }
     MoveThenPounceOrChoose101B(slot, cpu.y, (cpu.p & P_C) != 0);
 }

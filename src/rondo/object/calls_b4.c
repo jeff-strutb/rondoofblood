@@ -962,28 +962,40 @@ void abi_ListMoveCount0E0C_4E0(void)
  * WHAT IT DOES: Faces the player and takes the X speed of that side and OBJ_WORK_E (Stage 0A's overlay).
  * HOW: The calls in turn.
  * WAITS: no.
- * Entry: X object. Exit: as the last call, compare or load left them.
+ * Entry: X object. Exit: Y the table index (the side bit eor OBJ_WORK_E, doubled; two callers pass it into
+ * MoveAndLand), C that eor's bit 7, A the X speed's low byte, N and Z from it. X kept.
  */
-void SpeedByPlayerSide101B(uint8_t slot)
+Speed101B SpeedByPlayerSide101B(uint8_t slot)
 {
+    Speed101B left;
     SideResult side;
-    uint8_t bit, entry, speed;
+    uint8_t bit, entry, row, speed;
 
     jsr_push(0xB73E);
     side = SideOfPlayer(slot);
     jsr_pop();
     bit = (uint8_t)(side.sides & 0x01);
     WR8(OBJ->facing_left[slot], bit);
-    entry = (uint8_t)((bit ^ RD8(OBJ->work_e[slot])) << 1);
+    row = (uint8_t)(bit ^ RD8(OBJ->work_e[slot]));
+    entry = (uint8_t)(row << 1);
     speed = rd8((uint16_t)(0xB756 + entry));
     WR8(OBJ->vx_hi[slot], speed);
     speed = rd8((uint16_t)(0xB755 + entry));
     WR8(OBJ->vx_lo[slot], speed);
+    left.y = entry;
+    left.carry = (row & 0x80) != 0;
+    left.speed_lo = speed;
+    return left;
 }
 
 void abi_SpeedByPlayerSide101B(void)
 {
-    SpeedByPlayerSide101B(cpu.x);
+    Speed101B left = SpeedByPlayerSide101B(cpu.x);
+
+    cpu.a = left.speed_lo;
+    cpu.y = left.y;
+    abi_nz(left.speed_lo);
+    abi_flag(P_C, left.carry);
 }
 
 /*

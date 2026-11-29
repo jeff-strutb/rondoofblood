@@ -75,7 +75,9 @@ void ListMoveCount0E0C_32D(uint8_t slot);
 void abi_ListMoveCount0E0C_32D(void);
 void ListMoveCount0E0C_4E0(uint8_t slot);
 void abi_ListMoveCount0E0C_4E0(void);
-void SpeedByPlayerSide101B(uint8_t slot);
+/* The Y and C SpeedByPlayerSide101B leaves, and the speed byte in A. */
+typedef struct { uint8_t y; bool carry; uint8_t speed_lo; } Speed101B;
+Speed101B SpeedByPlayerSide101B(uint8_t slot);
 void abi_SpeedByPlayerSide101B(void);
 void RunThenCountClear12DE(uint8_t slot);
 void abi_RunThenCountClear12DE(void);

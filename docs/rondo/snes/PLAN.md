@@ -496,7 +496,14 @@ Richter, HUD as the original. The lightning flash (1500) shows the sky white whe
    law (0 differ); the MSU-1 plays track 8 ($32) from then on; voice 6 keyed for each voice, the last clip's 468 BRR
    bytes in the SPC700's ring equal to the file's. Frame time with it (frames from power-on now include the
    upload): medians 64/72/79/82% at 900/1500/2100/3000, 2,487 SA-1 frames finished.
-4. The lightning flash's colour (1500) from the effect lists' writes (the ColourLog --diag shows each write).
+4. **Done (2026-11-29): the lightning flash is the original's; the pair was a different moment.** Background
+   palette 0 every frame through the flash on the cart (SA-1 frames 1022-1258, CgBuf) against Beetle's colour table
+   every 8 stage frames (1030-1278, vdump), converted as NativeColour converts: each of the 32 PC Engine states is
+   one the cart shows, in the same order. Both go up to white ($1FF in all sixteen) and hold it about 96 frames (PC
+   Engine stage frames 1086-1174; the cart's SA-1 frames 1080-1175), then come down by the same steps. The earlier
+   pair-s0-1500 matched the PC Engine by SAT to stage frame 1200, on the way down ($097..., light blue), while the
+   cart's shot was in the white hold. The cart reaches the same states 6 frames before the stage frame on the way up
+   and 3 on the way down (frames the cart ran late in the hold).
 5. Refilling the OBSEL windows by part of the stage (the whole prologue does not fit one resident set).
 6. Not yet checked (rulings 2, 4, 5): whether anything reads the BIOS argument bytes LoadSceneScript leaves; whether
    any code reads a window bank before its scene loads; `(zp),y` with zp $FF.

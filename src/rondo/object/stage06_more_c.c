@@ -13,6 +13,9 @@
 #include "stage_enemies_l8.h"
 #include "richter.h"
 #include "stage_ops_c.h"
+#include "stage_obj_ops.h"
+#include "leaf_c.h"
+#include "stage06_calls_c.h"
 #include "stage06_more_c.h"
 
 /*
@@ -836,7 +839,7 @@ void SinkPairWhileStoodOn0A9C(void)
     op_dex();
     RMW8(OBJ->work_d[cpu.x], v, f_inc(v));
     RMW8(OBJ->state[cpu.x], v, f_inc(v));
-    MarkAndSoundAB0A9C(cpu.x);
+    MarkAndSoundAB0A9C(cpu.x, cpu.y);
     return;
 at_BB49:
     op_lda(RD8(OBJ->work_f[cpu.x]));
@@ -1015,27 +1018,18 @@ void abi_SinkPairWhileStoodOn0A9C(void)
  * SinkPairWhileStoodOn0A9C enters directly (Stage 06's overlay).
  * HOW: INC, then SoundCommand.
  * WAITS: no.
- * Entry: X the object. Exit: A, X, Y and the flags as its last instruction or call left them.
+ * Entry: X the object; Y as the caller set it, which the sound command keeps. Exit: X kept; no caller reads more.
  */
-void MarkAndSoundAB0A9C(uint8_t slot)
+void MarkAndSoundAB0A9C(uint8_t slot, uint8_t y)
 {
-    RMW8(OBJ->work_f[slot], v, f_inc(v));
-    op_lda(0xAB);
-    {
-        uint8_t command;
-
-        jsr_push(0xBC74);
-        command = cpu.a;
-        sound_command_exit_shim(command, SoundCommand(command, slot, cpu.y));
-        jsr_pop();
-    }
-    /* falls into $BC74 */
-    run_routine(0xBC74);
+    INC8(OBJ->work_f[slot]);
+    JSR(0xBC74, (void)SoundCommand(0xAB, slot, y));
+    ReturnAfterSound0A9C();                               /* falls into the RTS at $BC74 */
 }
 
 void abi_MarkAndSoundAB0A9C(void)
 {
-    MarkAndSoundAB0A9C(cpu.x);
+    MarkAndSoundAB0A9C(cpu.x, cpu.y);
 }
 
 /*

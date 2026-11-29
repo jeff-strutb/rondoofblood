@@ -45,6 +45,8 @@ RBits   = RW + $58              ; VRaster's bits
 RIdx    = RW + $59              ; the effect doubled
 RTmp    = RW + $5A              ; 16
 RCol    = RW + $5C              ; 16
+RCurHRaw = RW + $60             ; 16: the band being drawn as the PC Engine has it: BXR
+RCurVRaw = RW + $62             ; 16: and its BYR - L
 RT_SIZE = 1024
 RTm     = .loword(RasterTm)     ; 128
 
@@ -233,12 +235,13 @@ ScrollEv:
     cmp #224
     bcs @out                    ; from line 225 on: not shown
     jsr ScrollCloseTo           ; the band before it ends at line RLine
-    lda a:RNewH
-    sta a:RCurH
     lda a:RNewV
     sec
     sbc a:RLine
-    sta a:RCurV                 ; line n shows row BYR + n - L
+    sta a:RCurVRaw              ; line n shows row BYR + n - L
+    lda a:RNewH
+    sta a:RCurHRaw
+    jsr FoldCur
 @out:
     sep #$20
     .a8
@@ -246,11 +249,29 @@ ScrollEv:
     plx
     rts
 
+; The band being drawn as the SNES's map holds the BAT (map.s NativeFoldHV): RCurHRaw/RCurVRaw to RCurH/RCurV. A16, I8.
+.a16
+.i8
+FoldCur:
+    rep #$10
+    .i16
+    ldx a:RCurVRaw
+    lda a:RCurHRaw
+    jsr NativeFoldHV
+    sta a:RCurH
+    stx a:RCurV
+    sep #$10
+    .i8
+    rts
+
 ; The scroll table's entries for lines RSDone + 1 to A (16-bit) with the band being drawn. A16; Y used.
 .a16
 .i8
 ScrollCloseTo:
     sta a:RTo
+.ifdef DIAG
+    jsr FoldCheck
+.endif
 @loop:
     lda a:RTo
     sec
@@ -355,6 +376,49 @@ TmCloseTo:
 @done:
     rts
 
+; DIAG: the fold's two conditions (PLAN.md 5.5) on the band being drawn over lines RSDone + 1 to RTo, when the BAT is
+; 128 x 32: its view within one half (BXR AND $1FF at most $100), and its rows within one 256 (rows (BYR - L + n) AND
+; $1FF from the first line to the last rising and below $100). Else the SNES's map shows other columns or rows than
+; the PC Engine's: stops, trap $FFD2. A16, I8; A kept.
+.ifdef DIAG
+.a16
+.i8
+FoldCheck:
+    pha
+    lda f:BatShape
+    and #$0006
+    cmp #$0002
+    bne @ok
+    lda a:RTo
+    cmp a:RSDone
+    beq @ok
+    bcc @ok
+    lda a:RCurHRaw
+    and #$01FF
+    cmp #$0101
+    bcs @bad
+    lda a:RSDone
+    inc a
+    clc
+    adc a:RCurVRaw
+    and #$01FF
+    sta a:RCnt                  ; the first line's row
+    lda a:RTo
+    clc
+    adc a:RCurVRaw
+    and #$01FF                  ; the last line's row
+    cmp #$0100
+    bcs @bad
+    cmp a:RCnt
+    bcc @bad
+@ok:
+    pla
+    rts
+@bad:
+    jsl NativeTrap
+    .word $FFD2
+.endif
+
 ; ------------------------------------------------------------------------------------------- the frame
 
 ; NativeRasterFrame: the frame's raster effect, all its steps, from the first compare line (RasterLine) as the frame
@@ -377,13 +441,18 @@ NativeRasterFrame:
     lda #$01
     sta a:RBits
     lda a:ScrollBgxLo           ; band 0, as the frame interrupt wrote it (line 0's row BYR)
-    sta a:RCurH
+    sta a:RCurHRaw
     lda a:ScrollBgxHi
-    sta a:RCurH+1
+    sta a:RCurHRaw+1
     lda a:ScrollBgyLo
-    sta a:RCurV
+    sta a:RCurVRaw
     lda a:ScrollBgyHi
-    sta a:RCurV+1
+    sta a:RCurVRaw+1
+    rep #$20
+    .a16
+    jsr FoldCur
+    sep #$20
+    .a8
     lda a:VdcCrShadow
     jsr TmOfCr
     lda a:RTmNew

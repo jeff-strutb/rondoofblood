@@ -89,6 +89,8 @@ NativeTrapTable:
 .a8
 .i8
 Native_KernelStart:
+    lda #$05                    ; the BAT's shape: the prototype's way into stage 0 (below) has the stage's 64 x 64
+    sta f:BatShape              ; from the start (the card's boot leaves 32 x 32; ex_scrsiz sets the rest)
     ldx #$00
 @zp:
     stz z:$00,x                 ; tai KernelZeros,ZeroPage,zRamBaseBank
@@ -448,16 +450,32 @@ Native_WaitVblankDisplayOff:
 Native_WriteBandScroll:
     lda #$07
     jsr Native_SelectVdcRegister
-    lda a:ScrollBgxLo,x
-    sta f:VBg1H
-    lda a:ScrollBgxHi,x
-    sta f:VBg1H+1
     lda #$08
     jsr Native_SelectVdcRegister
-    lda a:ScrollBgyLo,x
-    sta f:VBg1V
+    lda a:ScrollBgyLo,x         ; BXR, BYR: BG1's scroll, as the SNES's map holds the BAT (map.s NativeFoldHV)
+    sta f:NativeScratch+20
     lda a:ScrollBgyHi,x
-    sta f:VBg1V+1
+    sta f:NativeScratch+21
+    lda a:ScrollBgxLo,x
+    sta f:NativeScratch+22
+    lda a:ScrollBgxHi,x
+    sta f:NativeScratch+23
+    phx
+    rep #$30
+    .a16
+    .i16
+    lda f:NativeScratch+20
+    tax
+    lda f:NativeScratch+22
+    jsr NativeFoldHV
+    sta f:VBg1H
+    txa
+    sta f:VBg1V
+    sep #$30
+    .a8
+    .i8
+    plx
+    lda a:ScrollBgyHi,x         ; exit: A BYR's high byte, N and Z from it
     rts
 
 ; ------------------------------------------------------------------------------------------- the card
@@ -472,10 +490,36 @@ Bios_E02D:
     lda #$00
     rts
 
-; ex_scrsiz: the map's size: BG1's is 64 x 64 (scpu.s).
+; ex_scrsiz (0000:E069, syscard video.c): the BAT's size, MWR bits 4-6: the shape the SNES's map holds the BAT in
+; (map.s BatShape, MapFold); a new shape places the whole BAT again from what the game wrote. Exit as the card's: A the
+; register (its dot bits, kept by the card from its boot, not kept here: 0), Y the bits, N and Z from A, C clear; X
+; and V kept.
 .a8
 .i8
 Bios_E069:
+    and #$07
+    pha
+    phx
+    cmp f:BatShape
+    beq :+
+    sta f:BatShape
+    php
+    rep #$30
+    .a16
+    .i16
+    jsr NativeMapRebuild
+    plp
+    .a8
+    .i8
+:   plx
+    pla
+    asl a
+    asl a
+    asl a
+    asl a
+    tay
+    clc
+    ora #$00
     rts
 
 ; ex_joysns (0000:E063): the pad. The SNES's buttons as the PC Engine's: B is I, Y is II, SELECT, START is

@@ -448,12 +448,34 @@ are never called: NativeRasterFrame stands for them):
 - sound: AdpcmLoadFixed, AdpcmPlayFromDisc (the sound agent's family); one loose routine (0065:021).
 
 **Past the SNES's limits.**
-- **The title's BAT is 128 x 32** (TitleSetUp's ex_scrsiz 3: MWR bits 4-6 = 011, syscard video.c; stage 0's 5 is
-  64 x 64), 1,024 pixels wide; the SNES's BG1 is at most 64 tiles (512 pixels) wide. Its raster effect 1 shows band 0
-  at X 0 above line $11 and band 1 at X $300 below (columns 0-31 and 96-127). Natively: the BAT's columns go to the
-  64-wide tilemap modulo 64 when no frame shows a column and the one 64 away at once (true of these two bands); else
-  each band's half of the BAT gets its own tilemap, switched by HDMA on BG1SC ($2107) with the band. To be settled
-  from the title's and the menu's BAT writes before building.
+- **The BAT's shapes (measured, built).** Beetle, the new-game path from power-on, RAM every 4 frames over frames
+  300-980 and video snapshots: only **mode 0** (ModeBoot, the boot overlay's logo screen) uses the **128 x 32** BAT
+  (ex_scrsiz 3; MWR bits 4-6 = 011, syscard video.c); before it the card's 32 x 32; the attract (mode 2) and the file
+  menu (mode 4) are 64 x 64 like the stages. Mode 0 runs raster effect 1: band 0 at X 0 above a line that moves from
+  $10 to $FA (8 lines every 4 frames), band 1 below it at X $300 sliding to $200 ($20 every 4 frames), Y 0. Its BAT:
+  columns 6-31 the logo (rows 0-25), columns 64-97 rows 0-2 (what band 1 shows), the rest fill ($0110). Columns modulo
+  64 would collide (64-97 over 0-31 in rows 0-2), so **the fold**: the right half (columns 64-127) goes to rows 32-63
+  of the SNES's 64 x 64 map (BAT (c, r) to (c - 64, r + 32)); a band whose BXR is 512-1023 is shown with BG1HOFS
+  BXR - 512 and BG1VOFS (BYR - L) + 256. Static, no work a frame: map.s MapFold places each BAT write, NativeFoldHV
+  turns a band's BXR/BYR into the SNES's registers (raster.s ScrollEv and band 0's start, frame.s WriteBandScroll),
+  Bios_E069 (ex_scrsiz) keeps the shape in BatShape ($40:0EFE) and, when it changes, places the whole BAT again from
+  BatWords (the PC Engine shows the same VRAM with the new shape). The game's RAM (BXR, BYR, the bands, the BAT
+  address space, BatWords) is unchanged: only the SNES's places and registers are folded. The other shapes: 64 x 64 as
+  it is; 64 x 32 written again 32 rows on, 32 x 64 again 32 columns on, 32 x 32 at all
+  four corners, so the PC Engine's wrap at 256 is the SNES's at 512; 128 x 64 is past the SNES's map and stops (trap $FFD3).
+  **The fold's two conditions:** a band's view stays within one half (BXR AND $1FF at most $100), and its rows within
+  one 256 ((BYR - L + n) AND $1FF rising and below $100 over its lines). Enforced by tests, not only written down:
+  `rastercheck.py --fold` runs the frame's raster steps (the reference port) over the original's frames and checks
+  every band of every 128 x 32 frame: **133 frames of the mode 0 path (Beetle, frames 300-980 and the title run), 0
+  bands across** (a frame changed to put band 1 at X $350 is caught); and a DIAG build's raster.s stops with trap
+  $FFD2 on any band that breaks them (FoldCheck, in ScrollCloseTo).
+  **Stage 0 unchanged:** the cart's bytes differ only in the code bank ($C1: the new code in frame.s, map.s and raster.s
+  and everything after it moved) and the header's checksum; every data bank is the same. Behaviour: for shape 5
+  MapFold gives the address itself and no second place, NativeFoldHV gives BXR/BYR themselves, and KernelStart sets
+  BatShape 5 before anything is written, so ex_scrsiz 5 changes nothing. Checked on bsnes at frames 600, 1200 and 1800:
+  in both builds every BAT word the game wrote is in MapBuf at its 64 x 64 place, as the SNES entry of it (4,096 of
+  4,096). Dumps at the same console frame differ as a whole, because the new code's cycles move where the SA-1's
+  frames end; no comparison at the same game frame was possible (the SA-1 is inside a frame at every frame boundary).
 - Sprites and palettes: CENSUS.md's "menus (new game)" row: 46 sprites, 68 SNES objects, 4 sprite palettes, 5 BG
   palettes on screen (6 in the BAT); within the SNES's limits. The opening after the file menu (13-14 BG palettes) is
   5.3's, not this.

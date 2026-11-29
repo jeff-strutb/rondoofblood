@@ -7,6 +7,7 @@ scroll, TM, the first flat line), by the rules in PLAN.md 5.4. It is compared wi
 RasterTableBig, RasterTm, RasterFlatLine and the RAM.
 
     python3 tools/snes/rastercheck.py BWRAM IRAM
+    python3 tools/snes/rastercheck.py --fold DUMP.ram...     (the 128 x 32 BAT's fold over the original's frames)
 
 BWRAM/IRAM: snesbox dumps after a frame that ran NativeRasterFrame, before the next frame's interrupt.
 """
@@ -519,5 +520,47 @@ def main():
     return 1 if bad or ram_bad or f.flat != flat else 0
 
 
+def fold_check(paths):
+    """The 128 x 32 BAT's fold (PLAN.md 5.5) over the original's frames: Beetle dumps (pcesnap `dump`: banks $68-$87
+    and $F8). For each frame whose BAT is 128 x 32 (the card's MWR copy, $2242), the frame's raster steps are run (the
+    reference above, from the dump's bands) and each band is checked: its view within one half (BXR AND $1FF at most
+    $100) and its rows within one 256 (BYR - L + n AND $1FF rising and below $100 over its lines)."""
+    bad = judged = 0
+    for path in paths:
+        r = open(path, 'rb').read()
+        wr = lambda a: r[16 + 0x20 * 8192 + (a - 0x2000)]
+        shape = (wr(0x2242) >> 4) & 7
+        if shape not in (2, 3):
+            continue
+        m = bytearray(0x10000)
+        m[0x2000:0x4000] = r[16 + 0x20 * 8192:16 + 0x21 * 8192]
+        m[0x4000:0x6000] = r[16 + 1 * 8192:16 + 2 * 8192]
+        zp = bytes(m[0x2000:0x2100])
+        m[EFFECT_NOW] = zp[0x45]
+        m[RASTER_LINE] = zp[0x46]
+        m[RASTER_STEP] = 0
+        f = Frame(m, zp, 0)
+        f.frame([0] * 16)
+        bands = [(-1, m[BGXL] | m[BGXH] << 8, m[BGYL] | m[BGYH] << 8)] + f.scroll if zp[0x45] else \
+            [(-1, m[SXL] | m[SXH] << 8, m[SYL] | m[SYH] << 8)]
+        judged += 1
+        for i, (L, X, B) in enumerate(bands):
+            first = L + 1 if L >= 0 else 1
+            last = (bands[i + 1][0] if i + 1 < len(bands) else 224)
+            last = min(last, 224)
+            if first > last:
+                continue
+            V = B - (L if L >= 0 else 0)
+            rows = [(V + n) & 0x1FF for n in (first, last)]
+            ok = (X & 0x1FF) <= 0x100 and rows[0] <= rows[1] and rows[1] < 0x100
+            if not ok:
+                bad += 1
+                print('%s: band at line %d: X %03X rows %03X-%03X: across the fold' % (path, first, X, rows[0], rows[1]))
+    print('fold check: %d frames with a 128 x 32 BAT, %d bands across the fold' % (judged, bad))
+    return 1 if bad else 0
+
+
 if __name__ == '__main__':
+    if len(sys.argv) > 2 and sys.argv[1] == '--fold':
+        sys.exit(fold_check(sys.argv[2:]))
     sys.exit(main())

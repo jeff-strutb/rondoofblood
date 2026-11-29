@@ -252,7 +252,7 @@ uint8_t ThrowBarrels0EBC(uint8_t slot, uint8_t y)
 
 void abi_ThrowBarrels0EBC(void)
 {
-    (void)ThrowBarrels0EBC(cpu.x, cpu.y);
+    cpu.y = ThrowBarrels0EBC(cpu.x, cpu.y);
 }
 
 /*

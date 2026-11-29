@@ -181,7 +181,7 @@ MExit MariaStateSlideHeld(uint8_t x, uint8_t y)
     jsr_pop();
     mx_ledge(&e, ledge);
     if (mx_carry(e)) {
-        mx_then(&e, MariaClimbStart(mx_x_from(x, y, e)));
+        MariaClimbStart(ledge_found(ledge).column);
         return e;
     }
     step = RD8(OBJ->animation_at[OBJECT_PLAYER]);

@@ -22,39 +22,109 @@ enum {
     CLIMB_LOW_NEAR = 7, CLIMB_HIGH_EDGE_ADD = 7,
     STATE_CLIMB_LOW_EDGE = 5, STATE_CLIMB_LOW_OPEN = 6, STATE_CLIMB_HIGH_EDGE = 7, STATE_CLIMB_HIGH_OPEN = 8
 };
-
 #define MariaStandSteps_TBL MariaStandSteps
 
-/* ------------------------------------------------------------------------------------------------ the ground checks */
+/*
+ * What callers read: after her state frame nothing. MariaGroundChecks' callers need to know whether it dropped their
+ * return (PLA PLA, then a tail JMP): it returns that; MariaClimbStart takes the column MariaLedgeCheck left in X.
+ */
 
-/* PLA, PLA: the caller's return address taken off the stack; A the second byte pulled, N and Z from it. */
-static Regs drop_caller(void)
+/* What MariaLedgeCheck leaves for its callers' BCC and for MariaClimbStart: C, and X the column. */
+static LedgeFound ledge_of(MariaLedge ledge)
 {
-    uint8_t value;
-
-    pull8();
-    value = pull8();
-    return r_lda(regs_kept(), value);
+    return ledge_found(ledge);
 }
 
-/* The X and Y a chain leaves from known registers at its start, for a call made after it that is given them. */
-static uint8_t x_after(uint8_t x, uint8_t y, MExit e)
-{
-    MExit t = mx_none();
 
-    mx_regs(&t, r_y_only(r_x_only(regs_kept(), x), y));
-    mx_then(&t, e);
-    return mx_x(t);
+/*
+ * @routine 01DD:4C4 MariaStandAttackFrame
+ * @run 6D:A4C4
+ * WHAT IT DOES: Step 1 of standing, the attack: while her animation runs, as standing still (MariaStandFrame), and
+ * with OBJ_WORK_A $20 (the attack's animation) still set that is all; when it has stopped, or OBJ_WORK_A has changed,
+ * the columns under her, a landing with footing, and back to standing in state 0.
+ * HOW: MariaAnimationRunning's Z; MariaStandFrame; OBJ_WORK_A compared with $20; MariaReadColumns, MariaHasNoFooting,
+ * MariaLandOnFloor; the tail JMP to MariaStand.
+ * WAITS: no.
+ * Entry: nothing. Exit: nothing its caller reads.
+ */
+void MariaStandAttackFrame(void)
+{
+    AnimationStep running;
+    FootingCheck footing;
+
+    JSR_AT(0xA4C7, running = MariaAnimationRunning());
+    if (!animation_z(running)) {
+        JSR_AT(0xA4CC, MariaStandFrame());
+        if (RD8(OBJ->work_a[OBJECT_PLAYER]) == ATTACK_ANIMATION) {
+            return;
+        }
+    }
+    JSR_AT(0xA4D7, (void)MariaReadColumns());
+    JSR_AT(0xA4DA, footing = MariaHasNoFooting());
+    if (!footing.no_floor) {
+        JSR_AT(0xA4DF, (void)MariaLandOnFloor());
+    }
+    if (RD8(OBJ->state[OBJECT_PLAYER]) != STATE_STAND) {
+        return;
+    }
+    MariaStand();
 }
 
-static uint8_t y_after(uint8_t x, uint8_t y, MExit e)
+void abi_MariaStandAttackFrame(void)
 {
-    MExit t = mx_none();
-
-    mx_regs(&t, r_y_only(r_x_only(regs_kept(), x), y));
-    mx_then(&t, e);
-    return mx_y(t);
+    MariaStandAttackFrame();
 }
+
+
+/*
+ * @routine 01DD:5E2 MariaStateStand
+ * @run 6D:A5E2
+ * WHAT IT DOES: State 0: the step's handler, from MariaStandSteps (still, the attack, the item crash).
+ * HOW: A BSR to MariaStepIndex, then the JMP (table,X).
+ * WAITS: no.
+ * Entry: nothing. Exit: nothing its caller reads.
+ */
+void MariaStateStand(void)
+{
+    uint8_t step, doubled, lo;
+    uint16_t target;
+
+    JSR_AT(0xA5E4, step = MariaStepIndex());
+    doubled = (uint8_t)(step << 1);
+    lo = TBL8(MariaStandSteps, doubled);
+    target = (uint16_t)(lo | (TBL8(MariaStandSteps, doubled + 1) << 8));
+    switch (target) {
+    case STAND_STILL_STEP:
+        MariaStandFrame();
+        break;
+    case STAND_ATTACK_STEP:
+        MariaStandAttackFrame();
+        break;
+    case STAND_CRASH_STEP:
+        MariaCrashFrame();
+        break;
+    default:
+        cpu.a = doubled;                                  /* its code, entered as the JMP leaves the processor */
+        cpu.x = doubled;
+        abi_nz(doubled);
+        abi_flag(P_C, (step & 0x80) != 0);
+        run_routine(target);
+        break;
+    }
+}
+
+void abi_MariaStateStand(void)
+{
+    MariaStateStand();
+}
+
+/* PLA PLA: her caller's return taken off the stack. */
+static void drop_caller(void)
+{
+    (void)pull8();
+    (void)pull8();
+}
+
 
 /*
  * @routine 01DD:5ED MariaGroundChecks
@@ -65,192 +135,50 @@ static uint8_t y_after(uint8_t x, uint8_t y, MExit e)
  * HOW: MariaReadColumns, MariaHasNoFooting, MariaJumpPressed, MariaLandOnFloor, MariaTryItemCrash and MariaUseItem,
  * each carry set firing; PLA, PLA, then the JMP to MariaToFall, MariaJump, MariaCrashOnGround or MariaAttackFromUse.
  * WAITS: no.
- * Entry: X and Y the caller's. Exit: nothing fired, as MariaUseItem with C clear. Fired, the caller's return address
- * gone and S two higher; as the routine jumped to, after A the return address's high byte.
+ * Entry: nothing. Exit: true when it dropped its caller's return (PLA PLA) and went on to her fall, jump, crash or
+ * item: the caller then ends at once. False: nothing its callers read (each makes its next call).
  */
-MariaDrop MariaGroundChecks(uint8_t x, uint8_t y)
+bool MariaGroundChecks(void)
 {
-    MariaDrop r = { mx_none(), false };
     FootingCheck footing;
     ItemCrash crash;
     TurnWindow use;
     bool jump;
 
-    jsr_push(0xA5F0);
-    mx_columns(&r.e, MariaReadColumns());
-    jsr_pop();
-    jsr_push(0xA5F3);
-    footing = MariaHasNoFooting();
-    jsr_pop();
-    mx_footing(&r.e, footing);
+    JSR_AT(0xA5F0, (void)MariaReadColumns());
+    JSR_AT(0xA5F3, footing = MariaHasNoFooting());
     if (footing.no_floor) {
-        r.dropped = true;
-        mx_regs(&r.e, drop_caller());
+        drop_caller();
         MariaToFall();
-        return r;
+        return true;
     }
-    jsr_push(0xA5F8);
-    jump = MariaJumpPressed();
-    jsr_pop();
-    mx_regs(&r.e, r_c(regs_kept(), jump));
+    JSR_AT(0xA5F8, jump = MariaJumpPressed());
     if (jump) {
-        r.dropped = true;
-        mx_regs(&r.e, drop_caller());
+        drop_caller();
         MariaJump();
-        return r;
+        return true;
     }
-    jsr_push(0xA5FD);
-    mx_landing(&r.e, MariaLandOnFloor());
-    jsr_pop();
-    jsr_push(0xA600);
-    crash = MariaTryItemCrash();
-    jsr_pop();
-    mx_crash(&r.e, crash);
+    JSR_AT(0xA5FD, (void)MariaLandOnFloor());
+    JSR_AT(0xA600, crash = MariaTryItemCrash());
     if (crash.how == CRASH_STARTED) {
-        r.dropped = true;
-        mx_regs(&r.e, drop_caller());
+        drop_caller();
         MariaCrashOnGround();
-        return r;
+        return true;
     }
-    jsr_push(0xA605);
-    use = MariaUseItem();
-    jsr_pop();
-    mx_turn(&r.e, use);
+    JSR_AT(0xA605, use = MariaUseItem());
     if (use.end.c_set && use.end.c) {
-        r.dropped = true;
-        mx_regs(&r.e, drop_caller());
+        drop_caller();
         MariaAttackFromUse();
-        return r;
+        return true;
     }
-    return r;
+    return false;
 }
 
 void abi_MariaGroundChecks(void)
 {
-    mx_exit(MariaGroundChecks(cpu.x, cpu.y).e);
+    (void)MariaGroundChecks();
 }
 
-/* ------------------------------------------------------------------------------------------------ the ledge */
-
-/*
- * @routine 01DD:746 MariaClimbStart
- * @run 6D:A746
- * WHAT IT DOES: Takes hold of the ledge MariaLedgeCheck found, to climb it: the low ledge (zTemp01 0) or the high one,
- * each in one of two holds by whether the point past the ledge's edge reads bit 2: states 5 and 6 low, 7 and 8 high.
- * PlayerClimbReach is how far she has to go across to the edge; on the high ledge she faces the way the reach points.
- * She stops, and the state's step is 2.
- * HOW: The column's offset (MariaColumnOffset) and 8 more past it, read $0A below her for the low ledge, $1E for the
- * high (MariaReadBelow); the reach from the offset less zTemp00 for the low, less the column's RichterColumnX for the
- * high. Animation 0 unless she was walking. The pad's forced presses go off first.
- * WAITS: no.
- * Entry: X the column, zTemp00 the low ledge's X, zTemp01 low or high. Exit: A 2, N and Z clear, X the state; Y the
- * column's offset index (low) or the reach (high), or as MariaSetAnimation; C set unless she was standing, or as
- * MariaSetAnimation; V from the reach's last add or subtract.
- */
-MExit MariaClimbStart(uint8_t column)
-{
-    MExit e = mx_none();
-    ColumnOffset offset;
-    TileRead read;
-    uint8_t value, base, state, was, reach_y;
-    bool past;
-    Sum across, reach, row;
-    AnimationStep animation;
-
-    jsr_push(0xA749);
-    MariaPadForcesOff();
-    jsr_pop();
-    WR8(ZP->fieldc4, 0);
-    WR8(PVARS->may_leave_top, 1);
-    if (RD8(ZP->temp01) == 0) {
-        value = RD8(ZP->temp00);
-        push8(value);
-        jsr_push(0xA75A);
-        offset = MariaColumnOffset(column);
-        jsr_pop();
-        base = RD8(OBJ->x_lo[OBJECT_PLAYER]);
-        across = add_bytes(add_bytes(offset.value, base, false).value, CLIMB_PAST_EDGE, false);
-        WR8(ZP->temp00, across.value);
-        base = RD8(OBJ->y_lo[OBJECT_PLAYER]);
-        row = add_bytes(base, CLIMB_LOW_BELOW, false);
-        /* The read may hand the tile to the stage's code, entered with X the column and Y the offset's index. */
-        cpu.x = column;
-        cpu.y = offset.index;
-        jsr_push(0xA76C);
-        read = MariaReadBelow(row.value, row.carry);
-        jsr_pop();
-        past = (tile_answer(read) & CLIMB_EDGE_BIT) != 0;
-        value = pull8();
-        WR8(ZP->temp00, value);
-        jsr_push(past ? 0xA776 : 0xA79E);
-        offset = MariaColumnOffset(column);
-        jsr_pop();
-        base = RD8(ZP->temp00);
-        across = sub_bytes(offset.value, base, true);
-        if (past) {
-            reach = sub_bytes(across.value, CLIMB_PAST_EDGE, true);
-            state = STATE_CLIMB_LOW_EDGE;
-        } else {
-            reach = add_bytes(add_bytes(across.value, CLIMB_LOW_NEAR, false).value, CLIMB_PAST_EDGE, false);
-            state = STATE_CLIMB_LOW_OPEN;
-        }
-        reach_y = offset.index;
-    } else {
-        jsr_push(0xA7AE);
-        offset = MariaColumnOffset(column);
-        jsr_pop();
-        base = RD8(OBJ->x_lo[OBJECT_PLAYER]);
-        across = add_bytes(add_bytes(offset.value, base, false).value, CLIMB_PAST_EDGE, false);
-        WR8(ZP->temp00, across.value);
-        base = RD8(OBJ->y_lo[OBJECT_PLAYER]);
-        row = add_bytes(base, CLIMB_HIGH_BELOW, false);
-        cpu.x = column;
-        cpu.y = offset.index;
-        jsr_push(0xA7C0);
-        read = MariaReadBelow(row.value, row.carry);
-        jsr_pop();
-        past = (tile_answer(read) & CLIMB_EDGE_BIT) != 0;
-        jsr_push(past ? 0xA7C7 : 0xA7E3);
-        offset = MariaColumnOffset(column);
-        jsr_pop();
-        base = RD8(PVARS->column_x[column]);
-        across = sub_bytes(offset.value, base, true);
-        if (past) {
-            reach = add_bytes(across.value, CLIMB_HIGH_EDGE_ADD, false);
-            state = STATE_CLIMB_HIGH_EDGE;
-        } else {
-            reach = across;
-            state = STATE_CLIMB_HIGH_OPEN;
-        }
-        reach_y = reach.value;
-        WR8(OBJ->facing_left[OBJECT_PLAYER], 0);
-        if (reach.value & 0x80) {
-            INC8(OBJ->facing_left[OBJECT_PLAYER]);
-        }
-    }
-    WR8(PVARS->climb_reach, reach.value);
-    was = RD8(OBJ->state[OBJECT_PLAYER]);
-    mx_regs(&e, r_v(r_cmp(r_y_only(regs_kept(), reach_y), was, STATE_WALK), reach.overflow));
-    if (was != STATE_WALK) {
-        mx_regs(&e, r_lda(regs_kept(), ANIMATION_WALK));
-        jsr_push(0xA78D);
-        animation = MariaSetAnimation(ANIMATION_WALK);
-        jsr_pop();
-        mx_animation(&e, animation);
-    }
-    WR8(OBJ->substate[OBJECT_PLAYER], CLIMB_STEP);
-    WR8(OBJ->state[OBJECT_PLAYER], state);
-    mx_regs(&e, r_x_only(r_lda(regs_kept(), CLIMB_STEP), state));
-    MariaStopMoving();
-    return e;
-}
-
-void abi_MariaClimbStart(void)
-{
-    mx_exit(MariaClimbStart(cpu.x));
-}
-
-/* ------------------------------------------------------------------------------------------------ standing still */
 
 /*
  * @routine 01DD:61C MariaStandFrame
@@ -264,241 +192,177 @@ void abi_MariaClimbStart(void)
  * zPadHeld; MariaSetAnimation, MariaAnimationTick, MariaAnimationRunning; the pad's forced presses off before facing.
  * The walk runs on into MariaSetAnimationZero.
  * WAITS: no.
- * Entry: X and Y the caller's. Exit: as the check or move that ended it; standing on with no direction, Y 1, Z set, N
- * clear, V bit 6 of zPadHeld; facing with button I held, Y the facing, Z clear, V bit 6 of zPadHeld.
+ * Entry: nothing. Exit: nothing its callers read.
  */
-MExit MariaStandFrame(uint8_t x, uint8_t y)
+void MariaStandFrame(void)
 {
-    MExit e = mx_none();
-    MariaDrop checks;
-    MariaLedge ledge;
-    bool up;
+    LedgeFound ledge;
+    AnimationStep running;
     uint8_t value, held, facing;
-    AnimationStep animation;
+    bool up, idle;
 
     jsr_push(0xA61F);
-    checks = MariaGroundChecks(x, y);
-    if (checks.dropped) {
-        return checks.e;
+    if (MariaGroundChecks()) {
+        return;                                           /* the checks took this routine's return */
     }
     jsr_pop();
-    mx_then(&e, checks.e);
-    jsr_push(0xA622);
-    ledge = MariaLedgeCheck();
-    jsr_pop();
-    mx_ledge(&e, ledge);
-    if (mx_carry(e)) {
-        mx_then(&e, MariaClimbStart(x_after(x, y, e)));
-        return e;
+    JSR_AT(0xA622, ledge = ledge_of(MariaLedgeCheck()));
+    if (ledge.found) {
+        MariaClimbStart(ledge.column);
+        return;
     }
-    jsr_push(0xA62A);
-    up = MariaUpHeld();
-    jsr_pop();
-    mx_regs(&e, r_c(regs_kept(), up));
+    JSR_AT(0xA62A, up = MariaUpHeld());
     if (up) {
         MariaCrouch();
-        return e;
+        return;
     }
-    value = RD8(OBJ->substate[OBJECT_PLAYER]);
-    mx_regs(&e, r_cmp(r_lda(regs_kept(), value), value, STEP_ATTACK));
-    if (value != STEP_ATTACK) {
-        value = RD8(ZP->pad_pressed);
-        mx_regs(&e, r_tst(regs_kept(), PAD_UP, value));
-        if (value & PAD_UP) {
+    if (RD8(OBJ->substate[OBJECT_PLAYER]) != STEP_ATTACK) {
+        if (RD8(ZP->pad_pressed) & PAD_UP) {
             WR8(OBJ->work_a[OBJECT_PLAYER], ANIMATION_STAND_LOOK);
-            mx_regs(&e, r_lda(regs_kept(), ANIMATION_STAND_LOOK));
-            jsr_push(0xA643);
-            mx_animation(&e, MariaSetAnimation(ANIMATION_STAND_LOOK));
-            jsr_pop();
+            JSR_AT(0xA643, (void)MariaSetAnimation(ANIMATION_STAND_LOOK));
             WR8(OBJ->scroll_band[OBJECT_PLAYER], STEP_CROUCH_LOOK);
             WR8(OBJ->hurt_timer[OBJECT_PLAYER], LOOK_TIMER);
-            mx_regs(&e, r_lda(regs_kept(), LOOK_TIMER));
-            jsr_push(0xA650);
-            mx_animation(&e, MariaAnimationTick());
-            jsr_pop();
+            JSR_AT(0xA650, (void)MariaAnimationTick());
         } else {
             value = RD8(OBJ->state[OBJECT_PLAYER]);
-            mx_regs(&e, r_lda(regs_kept(), value));
             if (value != STATE_STAND) {
                 value = RD8(PVARS2->start_pose);
-                mx_regs(&e, r_lda(regs_kept(), value));
             }
             if (value != 0) {
                 WR8(OBJ->frame[OBJECT_PLAYER], STAND_FRAME_START);
-                mx_regs(&e, r_lda(regs_kept(), STAND_FRAME_START));
             } else {
-                jsr_push(0xA666);
-                animation = MariaAnimationRunning();
-                jsr_pop();
-                mx_animation(&e, animation);
-                if (mx_zero(mx_one_animation(animation))) {
-                    bool idle = false;
-
-                    value = RD8(ZP->player_push);
-                    value &= 0x01;
-                    mx_regs(&e, r_lda(regs_kept(), value));
-                    if (value == 0) {
+                JSR_AT(0xA666, running = MariaAnimationRunning());
+                if (animation_z(running)) {
+                    idle = false;
+                    if ((RD8(ZP->player_push) & 0x01) == 0) {
                         value = RD8(PVARS->column_hit[0]);
                         value &= RD8(PVARS->column_hit[1]);
                         value &= RD8(PVARS->column_hit[2]);
-                        value &= COLUMN_SOLID;
-                        mx_regs(&e, r_lda(regs_kept(), value));
-                        idle = value != 0;
+                        idle = (value & COLUMN_SOLID) != 0;
                     }
                     if (idle) {
-                        value = INC8(OBJ->work_a[OBJECT_PLAYER]);
+                        INC8(OBJ->work_a[OBJECT_PLAYER]);
                         value = RD8(OBJ->work_a[OBJECT_PLAYER]);
-                        mx_regs(&e, r_lda(regs_kept(), value));
-                        jsr_push(0xA684);
-                        mx_animation(&e, MariaSetAnimation(value));
-                        jsr_pop();
+                        JSR_AT(0xA684, (void)MariaSetAnimation(value));
                     } else {
-                        mx_regs(&e, r_lda(regs_kept(), ANIMATION_STAND_LOOK));
-                        jsr_push(0xA696);
-                        mx_animation(&e, MariaSetAnimation(ANIMATION_STAND_LOOK));
-                        jsr_pop();
+                        JSR_AT(0xA696, (void)MariaSetAnimation(ANIMATION_STAND_LOOK));
                     }
                 }
             }
         }
     }
     facing = 0;
-    mx_regs(&e, r_y_only(regs_kept(), facing));
     held = RD8(ZP->pad_held);
-    mx_regs(&e, r_tst(regs_kept(), PAD_RIGHT, held));
     if (!(held & PAD_RIGHT)) {
         facing = 1;
-        mx_regs(&e, r_ldy(regs_kept(), facing));
         held = RD8(ZP->pad_held);
-        mx_regs(&e, r_tst(regs_kept(), PAD_LEFT, held));
         if (!(held & PAD_LEFT)) {
-            return e;
+            return;
         }
     }
-    jsr_push(0xA69B);
-    MariaPadForcesOff();
-    jsr_pop();
+    JSR_AT(0xA69B, MariaPadForcesOff());
     WR8(OBJ->facing_left[OBJECT_PLAYER], facing);
-    held = RD8(ZP->pad_held);
-    mx_regs(&e, r_tst(regs_kept(), PAD_I, held));
-    if (held & PAD_I) {
-        return e;
+    if (RD8(ZP->pad_held) & PAD_I) {
+        return;
     }
     WR8(OBJ->state[OBJECT_PLAYER], STATE_WALK);
     WR8(OBJ->substate[OBJECT_PLAYER], 0);
-    MariaSetAnimationZero();
-    return e;
+    MariaSetAnimationZero();                              /* on into it */
 }
 
 void abi_MariaStandFrame(void)
 {
-    mx_exit(MariaStandFrame(cpu.x, cpu.y));
+    MariaStandFrame();
 }
 
-/*
- * @routine 01DD:4C4 MariaStandAttackFrame
- * @run 6D:A4C4
- * WHAT IT DOES: Step 1 of standing, the attack: while her animation runs, as standing still (MariaStandFrame), and
- * with OBJ_WORK_A $20 (the attack's animation) still set that is all; when it has stopped, or OBJ_WORK_A has changed,
- * the columns under her, a landing with footing, and back to standing in state 0.
- * HOW: MariaAnimationRunning's Z; MariaStandFrame; OBJ_WORK_A compared with $20; MariaReadColumns, MariaHasNoFooting,
- * MariaLandOnFloor; the tail JMP to MariaStand.
- * WAITS: no.
- * Entry: X and Y the caller's. Exit: held, A $20, Z and C set; not in state 0, A the state, N and Z from it; else as
- * MariaStand.
- */
-MExit MariaStandAttackFrame(uint8_t x, uint8_t y)
-{
-    MExit e = mx_none();
-    AnimationStep running;
-    FootingCheck footing;
-    uint8_t value;
 
-    jsr_push(0xA4C7);
-    running = MariaAnimationRunning();
-    jsr_pop();
-    mx_animation(&e, running);
-    if (!mx_zero(mx_one_animation(running))) {
-        jsr_push(0xA4CC);
-        mx_then(&e, MariaStandFrame(x_after(x, y, e), y_after(x, y, e)));
-        jsr_pop();
-        value = RD8(OBJ->work_a[OBJECT_PLAYER]);
-        mx_regs(&e, r_cmp(r_lda(regs_kept(), value), value, ATTACK_ANIMATION));
-        if (value == ATTACK_ANIMATION) {
-            return e;
+/*
+ * @routine 01DD:746 MariaClimbStart
+ * @run 6D:A746
+ * WHAT IT DOES: Takes hold of the ledge MariaLedgeCheck found, to climb it: the low ledge (zTemp01 0) or the high one,
+ * each in one of two holds by whether the point past the ledge's edge reads bit 2: states 5 and 6 low, 7 and 8 high.
+ * PlayerClimbReach is how far she has to go across to the edge; on the high ledge she faces the way the reach points.
+ * She stops, and the state's step is 2.
+ * HOW: The column's offset (MariaColumnOffset) and 8 more past it, read $0A below her for the low ledge, $1E for the
+ * high (MariaReadBelow); the reach from the offset less zTemp00 for the low, less the column's RichterColumnX for the
+ * high. Animation 0 unless she was walking. The pad's forced presses go off first.
+ * WAITS: no.
+ * Entry: X the column (MariaLedgeCheck leaves it; MariaColumnOffset and RichterColumnX are read by it). Exit:
+ * nothing its callers read (each reaches it by a tail JMP that ends her state's frame).
+ */
+void MariaClimbStart(uint8_t column)
+{
+    ColumnOffset offset;
+    TileRead read;
+    uint8_t value, base, state;
+    bool past;
+    Sum across, reach, row;
+
+    JSR_AT(0xA749, MariaPadForcesOff());
+    WR8(ZP->fieldc4, 0);
+    WR8(PVARS->may_leave_top, 1);
+    if (RD8(ZP->temp01) == 0) {
+        value = RD8(ZP->temp00);
+        push8(value);
+        JSR_AT(0xA75A, offset = MariaColumnOffset(column));
+        base = RD8(OBJ->x_lo[OBJECT_PLAYER]);
+        across = add_bytes(add_bytes(offset.value, base, false).value, CLIMB_PAST_EDGE, false);
+        WR8(ZP->temp00, across.value);
+        base = RD8(OBJ->y_lo[OBJECT_PLAYER]);
+        row = add_bytes(base, CLIMB_LOW_BELOW, false);
+        /* The read may hand the tile to the stage's code, entered with X the column and Y the offset's index. */
+        cpu.x = column;
+        cpu.y = offset.index;
+        JSR_AT(0xA76C, read = MariaReadBelow(row.value, row.carry));
+        past = (tile_answer(read) & CLIMB_EDGE_BIT) != 0;
+        value = pull8();
+        WR8(ZP->temp00, value);
+        JSR_AT(past ? 0xA776 : 0xA79E, offset = MariaColumnOffset(column));
+        base = RD8(ZP->temp00);
+        across = sub_bytes(offset.value, base, true);
+        if (past) {
+            reach = sub_bytes(across.value, CLIMB_PAST_EDGE, true);
+            state = STATE_CLIMB_LOW_EDGE;
+        } else {
+            reach = add_bytes(add_bytes(across.value, CLIMB_LOW_NEAR, false).value, CLIMB_PAST_EDGE, false);
+            state = STATE_CLIMB_LOW_OPEN;
+        }
+    } else {
+        JSR_AT(0xA7AE, offset = MariaColumnOffset(column));
+        base = RD8(OBJ->x_lo[OBJECT_PLAYER]);
+        across = add_bytes(add_bytes(offset.value, base, false).value, CLIMB_PAST_EDGE, false);
+        WR8(ZP->temp00, across.value);
+        base = RD8(OBJ->y_lo[OBJECT_PLAYER]);
+        row = add_bytes(base, CLIMB_HIGH_BELOW, false);
+        cpu.x = column;
+        cpu.y = offset.index;
+        JSR_AT(0xA7C0, read = MariaReadBelow(row.value, row.carry));
+        past = (tile_answer(read) & CLIMB_EDGE_BIT) != 0;
+        JSR_AT(past ? 0xA7C7 : 0xA7E3, offset = MariaColumnOffset(column));
+        base = RD8(PVARS->column_x[column]);
+        across = sub_bytes(offset.value, base, true);
+        if (past) {
+            reach = add_bytes(across.value, CLIMB_HIGH_EDGE_ADD, false);
+            state = STATE_CLIMB_HIGH_EDGE;
+        } else {
+            reach = across;
+            state = STATE_CLIMB_HIGH_OPEN;
+        }
+        WR8(OBJ->facing_left[OBJECT_PLAYER], 0);
+        if (reach.value & 0x80) {
+            INC8(OBJ->facing_left[OBJECT_PLAYER]);
         }
     }
-    jsr_push(0xA4D7);
-    mx_columns(&e, MariaReadColumns());
-    jsr_pop();
-    jsr_push(0xA4DA);
-    footing = MariaHasNoFooting();
-    jsr_pop();
-    mx_footing(&e, footing);
-    if (!footing.no_floor) {
-        jsr_push(0xA4DF);
-        mx_landing(&e, MariaLandOnFloor());
-        jsr_pop();
+    WR8(PVARS->climb_reach, reach.value);
+    if (RD8(OBJ->state[OBJECT_PLAYER]) != STATE_WALK) {
+        JSR_AT(0xA78D, (void)MariaSetAnimation(ANIMATION_WALK));
     }
-    value = RD8(OBJ->state[OBJECT_PLAYER]);
-    mx_regs(&e, r_lda(regs_kept(), value));
-    if (value != STATE_STAND) {
-        return e;
-    }
-    MariaStand();
-    return e;
+    WR8(OBJ->substate[OBJECT_PLAYER], CLIMB_STEP);
+    WR8(OBJ->state[OBJECT_PLAYER], state);
+    MariaStopMoving();
 }
 
-void abi_MariaStandAttackFrame(void)
+void abi_MariaClimbStart(void)
 {
-    mx_exit(MariaStandAttackFrame(cpu.x, cpu.y));
-}
-
-/*
- * @routine 01DD:5E2 MariaStateStand
- * @run 6D:A5E2
- * WHAT IT DOES: State 0: the step's handler, from MariaStandSteps (still, the attack, the item crash).
- * HOW: A BSR to MariaStepIndex, then the JMP (table,X).
- * WAITS: no.
- * Entry: X and Y the caller's. Exit: as the step's handler, after A and X the step doubled and C its bit 7.
- */
-MExit MariaStateStand(uint8_t x, uint8_t y)
-{
-    MExit e = mx_none();
-    uint8_t step, doubled, lo, hi;
-    uint16_t target;
-    Regs at_jump;
-
-    jsr_push(0xA5E4);
-    step = MariaStepIndex();
-    jsr_pop();
-    doubled = (uint8_t)(step << 1);
-    at_jump = r_c(r_ldx(r_lda(regs_kept(), doubled), doubled), (step & 0x80) != 0);
-    mx_regs(&e, at_jump);
-    lo = TBL8(MariaStandSteps, doubled);
-    hi = TBL8(MariaStandSteps, doubled + 1);
-    target = (uint16_t)(lo | (hi << 8));
-    switch (target) {
-    case STAND_STILL_STEP:
-        mx_then(&e, MariaStandFrame(doubled, y));
-        break;
-    case STAND_ATTACK_STEP:
-        mx_then(&e, MariaStandAttackFrame(doubled, y));
-        break;
-    case STAND_CRASH_STEP:
-        MariaCrashFrame();
-        break;
-    default:
-        mx_exit(e);
-        run_routine(target);
-        e.elsewhere = true;
-        break;
-    }
-    (void)x;
-    return e;
-}
-
-void abi_MariaStateStand(void)
-{
-    mx_exit(MariaStateStand(cpu.x, cpu.y));
+    MariaClimbStart(cpu.x);
 }

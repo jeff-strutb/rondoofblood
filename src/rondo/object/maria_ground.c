@@ -152,7 +152,7 @@ MExit MariaStateWalk(uint8_t x, uint8_t y)
     jsr_pop();
     mx_ledge(&e, ledge);
     if (mx_carry(e)) {
-        mx_then(&e, MariaClimbStart(x_after(x, y, e)));
+        MariaClimbStart(ledge_found(ledge).column);
         return e;
     }
     jsr_push(0xA827);
@@ -913,16 +913,13 @@ void abi_MariaCrouchStart(void)
 MExit MariaStandUp(uint8_t x, uint8_t y)
 {
     MExit e = mx_none();
-    MariaDrop checks;
     AnimationWaitEnd wait;
 
     jsr_push(0xA93D);
-    checks = MariaGroundChecks(x, y);
-    if (checks.dropped) {
-        return checks.e;
+    if (MariaGroundChecks()) {
+        return e;
     }
     jsr_pop();
-    mx_then(&e, checks.e);
     jsr_push(0xA940);
     wait = MariaAnimationWait();
     mx_animation(&e, wait.step);

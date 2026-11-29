@@ -49,6 +49,10 @@ entered with them) and in the `abi_` wrapper. The C filed before this rule
 in that form is being lifted to it. The end goal after the decompilation
 is platform-agnostic C, as srfx and Aladdin have; this is the step towards it.
 
+A stack byte nothing reads is not game state (Jeff, 2026-11-28): a register or flag that a routine only pushes
+and pulls back, or pushes below the stack pointer where nothing reads it, need not be carried into the C. Say so
+in the routine's header.
+
 It also makes every access where the assembly makes it:
 
 - Every work RAM read, write, push and pull in the assembly's order and

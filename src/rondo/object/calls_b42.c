@@ -268,7 +268,7 @@ uint8_t HomeOnPoint16CB(uint8_t slot)
 
 void abi_HomeOnPoint16CB(void)
 {
-    (void)HomeOnPoint16CB(cpu.x);
+    cpu.y = HomeOnPoint16CB(cpu.x);
 }
 
 /*

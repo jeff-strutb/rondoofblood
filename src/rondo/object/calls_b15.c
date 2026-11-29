@@ -203,7 +203,7 @@ uint8_t AnimateThenDrift0EBE(uint8_t slot)
 
 void abi_AnimateThenDrift0EBE(void)
 {
-    (void)AnimateThenDrift0EBE(cpu.x);
+    cpu.y = AnimateThenDrift0EBE(cpu.x);
 }
 
 /*

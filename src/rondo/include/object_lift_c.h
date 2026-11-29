@@ -66,4 +66,54 @@ static inline void copy_place_back(uint8_t from, uint8_t to, uint16_t ret)
     jsr_pop();
 }
 
+/* The Y LoadObjectRecord leaves (its record's length). */
+enum { RECORD_EXIT_Y = 0x0B };
+
+/* JSR MoveAndLand with a probe height of 4: the hits (bit 0 landed, bit 1 walled). */
+static inline uint8_t move_and_land(uint8_t slot, uint8_t column, bool carry, uint16_t ret)
+{
+    Mover m;
+
+    jsr_push(ret);
+    m = MoveAndLand(0x04, slot, column, carry);
+    jsr_pop();
+    return m.hits;
+}
+
+/* JSR StopOnLanding with a probe height of 4: true when it landed (its C). */
+static inline bool stop_on_landing(uint8_t slot, uint8_t column, bool carry, uint16_t ret)
+{
+    Mover m;
+
+    jsr_push(ret);
+    m = StopOnLanding(0x04, slot, column, carry);
+    jsr_pop();
+    return (m.hits & 0x01) != 0;
+}
+
+/* The C ApplyGravity or ApplyGravityUnlimited leaves: the add's carry, or set at the limit. */
+static inline bool gravity_carry(GravityResult g)
+{
+    return g.gained ? g.carried : true;
+}
+
+static inline GravityResult gravity_unlimited(uint8_t slot, uint16_t ret)
+{
+    GravityResult g;
+
+    jsr_push(ret);
+    g = ApplyGravityUnlimited(slot);
+    jsr_pop();
+    return g;
+}
+
+static inline void record_event(uint8_t slot, uint16_t ret)
+{
+    uint8_t stored, event, byte;
+
+    jsr_push(ret);
+    (void)RecordObjectEvent(slot, &stored, &event, &byte);
+    jsr_pop();
+}
+
 #endif

@@ -2,6 +2,7 @@
 #ifndef RONDO_STAGE02_OBJECTS_D_H
 #define RONDO_STAGE02_OBJECTS_D_H
 
+#include <stdbool.h>
 #include <stdint.h>
 
 void FallingRubble051B(uint8_t slot);
@@ -20,9 +21,9 @@ void FlickerColoursThenDrawWater051B(uint8_t slot);
 void abi_FlickerColoursThenDrawWater051B(void);
 void DrawWaterTiles051B(uint8_t slot);
 void abi_DrawWaterTiles051B(void);
-void CopyEightWordsToVram051B(uint8_t slot);
+void CopyEightWordsToVram051B(uint8_t row);
 void abi_CopyEightWordsToVram051B(void);
-void MergeEightWordsToVram051B(uint8_t slot);
+void MergeEightWordsToVram051B(uint8_t row);
 void abi_MergeEightWordsToVram051B(void);
 void LoadAndRecordFlipped051B(uint8_t slot);
 void abi_LoadAndRecordFlipped051B(void);
@@ -40,9 +41,9 @@ void CarryTouchingPlayer051B(uint8_t slot);
 void abi_CarryTouchingPlayer051B(void);
 void SinkAndThrowOnTouch051B(uint8_t slot);
 void abi_SinkAndThrowOnTouch051B(void);
-void StartPiece4CBeside051B(uint8_t slot);
+void StartPiece4CBeside051B(uint8_t slot, uint8_t to);
 void abi_StartPiece4CBeside051B(void);
-void SetKindAndPlaceOfY051B(uint8_t slot);
+void SetKindAndPlaceOfY051B(uint8_t slot, uint8_t to, uint8_t kind);
 void abi_SetKindAndPlaceOfY051B(void);
 void BreakRaftIntoSix051B(uint8_t slot);
 void abi_BreakRaftIntoSix051B(void);

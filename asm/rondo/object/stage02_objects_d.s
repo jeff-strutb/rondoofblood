@@ -5,7 +5,7 @@
 ; $62 up. Later states count out, starting a kind $50 object every eighth count.
 ; HOW: Branches by state.
 ; WAITS: no.
-; Entry: X object. Exit: as the last instruction, call or jump left them.
+; Entry: X the object. Exit: X kept; no caller reads more (it ends an object's handler).
 FallingRubble051BLists = $C38C ; list addresses by start argument
 FallingRubble051B:
     lda a:OBJ_STATE,x
@@ -81,7 +81,7 @@ FallingRubble051B_at6:
 ; clearing the object at its end.
 ; HOW: Branches by state.
 ; WAITS: no.
-; Entry: X object. Exit: as the last instruction, call or jump left them.
+; Entry: X the object. Exit: X kept; no caller reads more (it ends an object's handler).
 RisingPuff051B:
     lda a:OBJ_STATE,x
     bne RisingPuff051B_at0
@@ -112,7 +112,7 @@ RisingPuff051B_at1:
 ; WHAT IT DOES: State 0 loads the record, takes the frame from OBJ_START_ARG and sprite set 6.
 ; HOW: Stores.
 ; WAITS: no.
-; Entry: X object. Exit: as the last instruction, call or jump left them.
+; Entry: X the object. Exit: X kept; no caller reads more (it ends an object's handler).
 LoadPictureByStartArg051B:
     lda a:OBJ_STATE,x
     bne LoadPictureByStartArg051B_at0
@@ -130,7 +130,7 @@ LoadPictureByStartArg051B_at0:
 ; OBJ_START_ARG and sub-step 3, and fades the CD out.
 ; HOW: cd_fade $0C by a tail jump.
 ; WAITS: no.
-; Entry: X object. Exit: as the last instruction, call or jump left them.
+; Entry: X the object. Exit: X kept; no caller reads more (it ends an object's handler).
 FadeOutWhenDoorHit051B:
     lda a:OBJ_STATE,x
     bne FadeOutWhenDoorHit051B_at0
@@ -161,7 +161,7 @@ FadeOutWhenDoorHit051B_at1:
 ; empty sets zField8C $80 and sub-step 3.
 ; HOW: Branches by state.
 ; WAITS: no.
-; Entry: X object. Exit: as the last instruction, call or jump left them.
+; Entry: X the object. Exit: X kept; no caller reads more (it ends an object's handler).
 EndAfterScripts051B:
     lda a:OBJ_STATE,x
     bne EndAfterScripts051B_at1
@@ -197,7 +197,7 @@ EndAfterScripts051B_at2:
 ; WHAT IT DOES: State 0 loads the record with sprite set 6; then steps the list the table at $C4A1 names for OBJ_START_ARG.
 ; HOW: A tail jump to StepObjectFrames.
 ; WAITS: no.
-; Entry: X object. Exit: as the last instruction, call or jump left them.
+; Entry: X the object. Exit: X kept; no caller reads more (it ends an object's handler).
 StepListByStartArg051BLists = $C4A1 ; list addresses
 StepListByStartArg051B:
     lda a:OBJ_STATE,x
@@ -219,7 +219,8 @@ StepListByStartArg051B_at0:
 ; place ($C4E8), else draws the water ($C4F5).
 ; HOW: StartScriptSlotKind4 twice with a number from the table at $C4B6.
 ; WAITS: no.
-; Entry: X object. Exit: as the last instruction, call or jump left them.
+; Entry: X the object. Exit: X kept; no caller reads more (it ends an object's handler). In state 0 it runs on into
+; CopyScrollToTimer.
 FlickerColoursThenDrawWater051BScripts = $C4B6 ; sixteen script numbers
 FlickerColoursThenDrawWater051B:
     phx
@@ -247,7 +248,7 @@ FlickerColoursThenDrawWater051B:
 ; RAM base: eight and two of the moving rows ($C56B), then five merged rows ($C58F).
 ; HOW: MPR4 changed around the three loops; zTemp08-09 the source.
 ; WAITS: no.
-; Entry: X object. Exit: as the last instruction, call or jump left them.
+; Entry: X the object. Exit: X kept; no caller reads more (it ends an object's handler).
 DrawWaterTiles051B:
     lda a:ScrollStepXLo+6
     eor a:ScrollStepXHi+6
@@ -329,7 +330,8 @@ DrawWaterTiles051B_at4:
 ; WHAT IT DOES: Copies the eight words at (zTemp08) to VRAM $1800 plus 16 times Y.
 ; HOW: Through the VDC data ports.
 ; WAITS: no.
-; Entry: Y the row. Exit: Y kept.
+; Entry: Y the row: eight words of zTemp08's tiles to VRAM row Y of the water. Exit: Y kept (pushed and pulled);
+; DrawWaterTiles051B reads no other register.
 CopyEightWordsToVram051B:
     jsr VecSelectVramWriteAddress
     tya
@@ -359,7 +361,7 @@ CopyEightWordsToVram051B_at0:
 ; WHAT IT DOES: Writes the eight words at (zTemp08) to VRAM $18A0 plus 16 times Y, reading the VRAM word first each time.
 ; HOW: The read address set as the write address.
 ; WAITS: no.
-; Entry: Y the row. Exit: Y kept.
+; Entry: Y the row. Exit: Y kept (pushed and pulled); DrawWaterTiles051B reads no other register.
 MergeEightWordsToVram051B:
     jsr VecSelectVramWriteAddress
     tya
@@ -400,7 +402,7 @@ MergeEightWordsToVram051B_at0:
 ; WHAT IT DOES: Loads the record, sets the player's sprite flip byte to $C0 and records the event.
 ; HOW: The calls in turn.
 ; WAITS: no.
-; Entry: X object. Exit: as the last instruction, call or jump left them.
+; Entry: X the object. Exit: X kept; no caller reads more (it ends an object's handler).
 LoadAndRecordFlipped051B:
     jsr VecLoadObjectRecord
     lda #$C0
@@ -413,7 +415,7 @@ LoadAndRecordFlipped051B:
 ; zField8E bit 7 and records the event.
 ; HOW: Done once, kept in OBJ_PIECE_NEXT.
 ; WAITS: no.
-; Entry: X object. Exit: as the last instruction, call or jump left them.
+; Entry: X the object. Exit: X kept; no caller reads more (it ends an object's handler).
 CloseScrollOnce051B:
     lda a:OBJ_STATE,x
     bne CloseScrollOnce051B_at0
@@ -444,7 +446,7 @@ CloseScrollOnce051B_at3:
 ; WHAT IT DOES: Once zField8F bit 3 is set, puts 8 into the low digit of the OBJ_START_ARG of the object OBJ_START_ARG names.
 ; HOW: Done once, kept in OBJ_PIECE_NEXT.
 ; WAITS: no.
-; Entry: X object. Exit: as the last instruction, call or jump left them.
+; Entry: X the object. Exit: X kept; no caller reads more (it ends an object's handler).
 MarkOtherWhenFlag051B:
     lda a:OBJ_STATE,x
     bne MarkOtherWhenFlag051B_at0
@@ -470,7 +472,7 @@ MarkOtherWhenFlag051B_at1:
 ; twice zField82 + 1 plus the character, and records the event.
 ; HOW: StartScriptSlotKind1.
 ; WAITS: no.
-; Entry: X object. Exit: as the last instruction, call or jump left them.
+; Entry: X the object. Exit: X kept; no caller reads more (it ends an object's handler).
 StartScriptWhenOtherAdvances051BScripts = $9C1A ; a script per stage part and character
 StartScriptWhenOtherAdvances051B:
     lda a:OBJ_STATE,x
@@ -502,7 +504,7 @@ StartScriptWhenOtherAdvances051B_at1:
 ; the player while the screen scrolls, checks for the player ($C736) and sinks on a new touch ($C781).
 ; HOW: The calls in turn; OBJ_WORK_K marks a touch that began this frame.
 ; WAITS: no.
-; Entry: X object. Exit: as the last instruction, call or jump left them.
+; Entry: X the object. Exit: X kept; no caller reads more (it ends an object's handler).
 RaftOnWater051B:
     lda a:OBJ_STATE,x
     bne RaftOnWater051B_at0
@@ -560,7 +562,7 @@ RaftOnWater051B_at4:
 ; how far it has drifted from the kept map X.
 ; HOW: ScaleByCosine; the angle steps by $0180.
 ; WAITS: no.
-; Entry: X object. Exit: as the last instruction, call or jump left them.
+; Entry: X the object. Exit: X kept; RaftOnWater051B reads no register after it.
 SwingAndDrift051B:
     lda #$B0
     sta z:zTemp00
@@ -608,7 +610,7 @@ SwingAndDrift051B_at0:
 ; clears that bit.
 ; HOW: ContactWithPlayer.
 ; WAITS: no.
-; Entry: X object. Exit: as the last instruction, call or jump left them.
+; Entry: X the object. Exit: X kept; RaftOnWater051B reads no register after it.
 CarryTouchingPlayer051B:
     stz a:OBJ_RAIN_COUNT,x
     lda #$20
@@ -650,7 +652,7 @@ CarryTouchingPlayer051B_at1:
 ; OBJ_KNOCK_FORWARD; while bobbing, takes Y from the table at $C7E6.
 ; HOW: A 15-frame bob.
 ; WAITS: no.
-; Entry: X object. Exit: as the last instruction, call or jump left them.
+; Entry: X the object. Exit: X kept; RaftOnWater051B reads no register after it.
 SinkAndThrowOnTouch051BBob = $C7E6 ; Y by bob step
 SinkAndThrowOnTouch051B:
     lda a:OBJ_WORK_J,x
@@ -685,7 +687,7 @@ SinkAndThrowOnTouch051B_at3:
 ; WHAT IT DOES: Kind $4C into $C7B9.
 ; HOW: One load, then on.
 ; WAITS: no.
-; Entry: X object, Y a free slot. Exit: as $C7B9.
+; Entry: X the object, Y the free slot. Exit: as SetKindAndPlaceOfY051B, which it runs on into with A $4C.
 StartPiece4CBeside051B:
     lda #$4C
 
@@ -694,7 +696,7 @@ StartPiece4CBeside051B:
 ; WHAT IT DOES: Gives slot Y the kind in A and this object's Y low and X.
 ; HOW: Four stores.
 ; WAITS: no.
-; Entry: A kind, X object, Y the other slot. Exit: A the X high byte.
+; Entry: A the kind, X the object, Y the other slot. Exit: X and Y kept; its callers read no other register.
 SetKindAndPlaceOfY051B:
     sta a:OBJ_KIND,y
     lda a:OBJ_Y_LO,x
@@ -710,7 +712,7 @@ SetKindAndPlaceOfY051B:
 ; WHAT IT DOES: Clears slots $10-$15 and starts a kind $4D piece in each at this place, sound $19, and clears this object.
 ; HOW: ClearObjectInY and SetKindAndPlaceOfY051B per slot.
 ; WAITS: no.
-; Entry: X object. Exit: as the last instruction, call or jump left them.
+; Entry: X the object. Exit: X kept; no caller reads more (it ends an object's handler).
 BreakRaftIntoSix051B:
     ldy #$10
 BreakRaftIntoSix051B_at0:
@@ -730,7 +732,7 @@ BreakRaftIntoSix051B_at0:
 ; WHAT IT DOES: State 0 loads the record as sprite set 6 frame $37; else falls ($C809).
 ; HOW: A branch by state.
 ; WAITS: no.
-; Entry: X object. Exit: as the last instruction, call or jump left them.
+; Entry: X the object. Exit: X kept; no caller reads more (it ends an object's handler).
 DebrisFall051B:
     lda a:OBJ_STATE,x
     bne FallAndClearBelow051B
@@ -746,7 +748,7 @@ DebrisFall051B:
 ; WHAT IT DOES: Falls by $28 a frame and clears the object on Y screen 1.
 ; HOW: A 16-bit add to the Y speed, then ApplyVelocityY and ApplyVelocityX.
 ; WAITS: no.
-; Entry: X object. Exit: as the last instruction, call or jump left them.
+; Entry: X the object. Exit: X kept; no caller reads more (it ends an object's handler).
 FallAndClearBelow051B:
     lda a:OBJ_VY_LO,x
     clc

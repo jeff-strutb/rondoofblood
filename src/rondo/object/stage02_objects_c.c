@@ -30,28 +30,6 @@ enum {
 /* JSR to a routine of this file that keeps the object in X. */
 #define CALL(ret, call) do { jsr_push(ret); call; jsr_pop(); } while (0)
 
-/* JSR MoveAndLand with a probe height of 4: the hits (bit 0 landed, bit 1 walled). */
-static uint8_t move_and_land(uint8_t slot, uint8_t column, bool carry, uint16_t ret)
-{
-    Mover m;
-
-    jsr_push(ret);
-    m = MoveAndLand(0x04, slot, column, carry);
-    jsr_pop();
-    return m.hits;
-}
-
-/* JSR StopOnLanding with a probe height of 4: true when it landed (its C). */
-static bool stop_on_landing(uint8_t slot, uint8_t column, bool carry, uint16_t ret)
-{
-    Mover m;
-
-    jsr_push(ret);
-    m = StopOnLanding(0x04, slot, column, carry);
-    jsr_pop();
-    return (m.hits & 0x01) != 0;
-}
-
 /*
  * @routine 051C:5E5 BurstIntoTwoPieces051B
  * @run 70:BDE5

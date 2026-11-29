@@ -168,11 +168,15 @@ Nmi:
     inc IR+NmiCount
     sep #$20
     .a8
+.ifdef DIAG
     ldy #0
     jsr VMark                   ; diagnosis: the line at each step of the vertical blank (NmiLines)
+.endif
     jsr OamPart                 ; a finished sprite table whose cells are up: its OAM and colours first
+.ifdef DIAG
     ldy #2
     jsr VMark                   ; diagnosis: the line here
+.endif
     lda IR+FrameReady
     beq @regs
     stz IR+FrameReady
@@ -191,12 +195,16 @@ Nmi:
     lda #$01
     sta $420B
 :   jsr MoveMap
+.ifdef DIAG
     ldy #14
     jsr VMark                   ; diagnosis: the line here
+.endif
     jsr RasterVblank            ; RASTER: the finished frame's HDMA tables latched (raster.s)
 @regs:
+.ifdef DIAG
     ldy #4
     jsr VMark                   ; diagnosis: the line here
+.endif
     jsr RasterEveryVblank       ; RASTER: a flattened sprite palette put back (raster.s)
     lda IR+VInidisp
     sta $2100
@@ -210,17 +218,25 @@ Nmi:
     sta $210E
     lda IR+VBg1V+1
     sta $210E
+.ifdef DIAG
     ldy #6
     jsr VMark                   ; diagnosis: the line here
+.endif
     jsr MoveCells
+.ifdef DIAG
     ldy #8
     jsr VMark                   ; diagnosis: the line here
+.endif
     jsr OamPart                 ; or once this vertical blank's cells have gone up
+.ifdef DIAG
     ldy #10
     jsr VMark                   ; diagnosis: the line here
+.endif
     jsr MoveUploads
+.ifdef DIAG
     ldy #12
     jsr VMark                   ; diagnosis: the line here
+.endif
 
 @pad:
     lda $4212
@@ -490,6 +506,21 @@ MoveCells:
     sta $4300
     lda #$18
     sta $4301
+    jsr VLine                   ; diagnosis: the line the cells start at and how many go, by vertical blank (CellLog)
+    pha
+    rep #$20
+    .a16
+    lda IR+NmiCount
+    and #$003F
+    asl a
+    tax
+    sep #$20
+    .a8
+    pla
+    sta f:CellLog,x
+    lda #$00
+    sta f:CellLog+1,x
+    stx CellLogAt
     lda #254                    ; the last line to start one on: with a table waiting, room left for its OAM
     sta CellEnd
     lda IR+OamSeq
@@ -592,6 +623,14 @@ MoveCells:
     lda f:CellUpDone
     inc a
     sta f:CellUpDone
+    ldx CellLogAt
+    sep #$20
+    .a8
+    lda f:CellLog+1,x
+    inc a
+    sta f:CellLog+1,x
+    rep #$20
+    .a16
     jmp @cell
 @done:
     .a16
@@ -603,6 +642,9 @@ CellSrcLo:
     .word 0
 CellEnd:
     .word 0
+CellLogAt:
+    .word 0
+CellLog = $7F0100               ; 64 x 2, by vertical blank: the line MoveCells starts at, the cells it moves
 
 ; The sprite table the SA-1 finished last (OamSeq), once the cell uploads it needs are done (CellUpDone at or past its
 ; PendMark) and while the vertical blank leaves room (or the display is forced blank): its OAM and its 256 sprite

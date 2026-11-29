@@ -5,6 +5,7 @@
 .smart -
 .include "native.inc"
 .export Sa1Reset, Sa1Irq, Sa1Nmi, NativeTrap, NativeMissing, Sa1Brk
+ProfIdx = $43E000                ; the profile's ring index (bytes)
 .import Native_KernelStart, NativeFrame, BW40Image
 
 .segment "SA1CODE"
@@ -60,7 +61,13 @@ Sa1Reset:
     bpl :-
     lda #$0000
     sta f:SprFrame
-    sta f:$400B76               ; sprites.s TableOn: no table open
+    sta f:$000434               ; sprites.s TableOn: no table open
+    lda #128                    ; sprites.s OamHigh: both buffers' tables filled every entry
+    sta f:$00043C
+    sta f:$00043E
+    lda #$0000
+    sta f:$421700               ; sprites.s VWait (diagnosis)
+    sta f:$421702
     ldx #$001E                  ; no slot used by either buffer's table (native.inc SlotUse)
 :   sta f:SlotUse,x
     dex
@@ -102,8 +109,22 @@ Sa1Reset:
     plb
     lda #$68
     sta z:$DB                   ; zRamBaseBank
+.ifdef PROFILE
+    lda #$00                    ; the profile (ncart.py --prof): the SA-1's timer at H 200 of every line, its IRQ
+    sta f:ProfIdx               ; recording where the SA-1 was (Sa1Irq)
+    sta f:ProfIdx+1
+    lda #$C8
+    sta f:$002212               ; HCNT
+    lda #$00
+    sta f:$002213
+    lda #$01
+    sta f:$002210               ; TMC: H timer, HV mode
+    lda #$C0
+    sta f:$00220A               ; CIE: the S-CPU's interrupt and the timer's
+.else
     lda #$80
     sta f:$00220A               ; CIE: the S-CPU's interrupt on
+.endif
     lda #$01
     sta f:SaReady
     jml Native_KernelStart
@@ -112,6 +133,46 @@ Sa1Reset:
 ; entered as the VDC's interrupt enters it; the time is logged around the outer one (a frame that overruns
 ; takes the next interrupts nested, as the original does).
 Sa1Irq:
+.ifdef PROFILE
+    php                         ; the timer's interrupt: where the SA-1 was (PB:PC) into the ring at $43:0000
+    rep #$20                    ; (A whole: an 8-bit A's hidden high byte kept too)
+    .a16
+    pha
+    sep #$20
+    .a8
+    lda f:$002301               ; CFR: bit 6 the timer
+    bit #$40
+    beq @frame
+    and #$80                    ; CIC: the timer's interrupt taken; the S-CPU's kept as it is (a clear bit in CIC
+    eor #$C0                    ; arms an interrupt again): taken already unless its flag is up
+    sta f:$00220B
+    rep #$30
+    .a16
+    .i16
+    phx
+    lda f:ProfIdx
+    tax
+    lda 7,s                     ; PC (the IRQ's frame: P, PC, PB above our P, A (2), X (2))
+    sta f:$430000,x
+    lda 9,s                     ; PB (and the byte above)
+    sta f:$430002,x
+    txa
+    clc
+    adc #4
+    cmp #$E000
+    bcc :+
+    lda #$0000
+:   sta f:ProfIdx
+    plx
+    pla
+    plp
+    rti
+@frame:
+    rep #$20
+    .a16
+    pla
+    plp
+.endif
     rep #$30
     .a16
     .i16
@@ -156,7 +217,13 @@ Sa1Irq:
     pea $4040
     plb
     plb
+.ifdef PROFILE
+    lda f:$002301               ; CIC: the S-CPU's interrupt taken; the timer's kept as it is (see above)
+    and #$40
+    eor #$C0
+.else
     lda #$80
+.endif
     sta f:$00220B               ; CIC: the S-CPU's interrupt taken
     lda f:IrqCount
     inc a

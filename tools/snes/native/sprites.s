@@ -36,41 +36,47 @@
 
 .export NativeSatOpen, NativeSatEntry, NativeSatClear, NativeSatDone
 
-OamIdx  = $400B40               ; 16-bit: the next OAM entry (0-127)
-SX      = $400B42               ; 16-bit: the screen X of the piece
-SY      = $400B44               ; 16-bit
-SCell   = $400B46               ; 16-bit: the PC Engine cell
-SAttr   = $400B48               ; the OAM attribute byte without the tile's ninth bit
-SBig    = $400B49               ; 1: a 32 x 32 object
-SH      = $400B4A               ; 16-bit: the sprite's height
-SFl     = $400B4C               ; the entry's high attribute byte
-SlotTmp = $400B50               ; 2
-SlotTmp2 = $400B52              ; 2
-CellTmp = $400B54               ; 2
-QuadCell = $400B56              ; 2
-QuadSlot = $400B58              ; 2
-PalQ    = $400B5A               ; 2
-PalP    = $400B5C               ; 2
-PalN    = $400B5E               ; 2
-OamW    = $400B60               ; 16: this table's OAM buffer: 0 (OamBuf) or $220 (the second)
-PalOver = $400B62               ; 16: PC Engine palettes this table with no SNES palette of their own (merged at its end)
-SPal    = $400B64               ; 16: the entry's PC Engine palette
-MI2     = $400B66               ; 16
-Cand    = $400B68               ; 16: a free slot or quad used too lately to prefer ($FFFF none)
-MI3     = $400B6A               ; 16
-MQ      = $400B6C               ; 16: a palette's colour index mask
-MP      = $400B6E               ; 16: the PC Engine palette whose cells' mask is taken
-MSlot   = $400B70               ; 16
-MI      = $400B72               ; 16
-MBuf    = $400B74               ; 16: this table's buffer (0, 1)
-TableOn = $400B76               ; a table opened and not handed over
-MSnes   = $400B78               ; 16: a SNES palette's byte offset in SprCg (merge)
-MSh     = $400B7A               ; 16: the extra palette's offset in SprPalShadow
 ObjPal  = $421200               ; 128: each OAM object's PC Engine palette
 ObjCell = $421280               ; 128 x 2: each OAM object's first PC Engine cell, bit 15 a 32 x 32 object's
 SlotMask = $421380              ; 8 x 2: the colour indices each SNES palette's colours serve this table (merge)
 SPRBANK = SprCg & $FF0000
 CELL_MASKS = $CF0000            ; ncart.py: 2 bytes for each 128 of the VRAM lists' blob (ROM $D0 on)
+; the sprite writer's own variables: a direct page in I-RAM (SprDP; D is SprDP inside the routines below, set by the
+; entries from the game: NativeSatOpen, NativeSatEntry, NativeSatDone)
+SprDP   = $0400
+OamIdx  = $00
+SX      = $02
+SY      = $04
+SCell   = $06
+SAttr   = $08
+SBig    = $09
+SH      = $0A
+SFl     = $0C
+SlotTmp = $0E
+SlotTmp2= $10
+CellTmp = $12
+QuadCell= $14
+QuadSlot= $16
+PalQ    = $18
+PalP    = $1A
+PalN    = $1C
+OamW    = $1E
+PalOver = $20
+SPal    = $22
+MI2     = $24
+Cand    = $26
+MI3     = $28
+MQ      = $2A
+MP      = $2C
+MSlot   = $2E
+MI      = $30
+MBuf    = $32
+TableOn = $34
+MSnes   = $36
+MSh     = $38
+MBuf16  = $3A
+OamHigh = $3C
+PT      = $40
 ; diagnosis (nsat.py reads them from a BW-RAM dump): the sprite table's entries as the PC Engine's SAT would hold them
 VSatLog = $420000               ; 64 x 8: this table's entries so far (zp $00-$07 at each NativeSatEntry)
 VSatN   = $420F00               ; 2: entries so far
@@ -88,6 +94,9 @@ VShownLog = $421600             ; 64 x 2 by SprFrame AND 63: NmiCount when the S
 .a8
 .i8
 NativeSatOpen:
+    phd
+    pea SprDP
+    pld
     lda #$00                    ; diagnosis: the entries this table gets, as the PC Engine's SAT would hold them
     sta f:VSatN
     sta f:VSatN+1
@@ -95,24 +104,25 @@ NativeSatOpen:
     inc a
     sta f:SprFrame
     lda #$01
-    sta f:TableOn
+    sta z:TableOn
     rep #$20
     .a16
     lda #$0000
-    sta f:OamIdx
-    sta f:PalOver
+    sta z:OamIdx
+    sta z:PalOver
     lda f:OamSeq                ; this table's buffer: the other one from the last handed over
     inc a
     and #$0001
-    sta f:MBuf
+    sta z:MBuf
     beq :+
     lda #$0220
-:   sta f:OamW
-    lda f:MBuf                  ; this table's slots used: none yet
+:   sta z:OamW
+    lda z:MBuf                  ; this table's slots used: none yet
     asl a
     asl a
     asl a
     asl a
+    sta z:MBuf16
     tax
     lda #$0000
     sta f:SlotUse,x
@@ -125,6 +135,7 @@ NativeSatOpen:
     sta f:SlotUse+14,x
     sep #$20
     .a8
+    pld
     lda #$02
     sta z:zVdcReg
     rts
@@ -135,9 +146,13 @@ NativeSatOpen:
 .i8
 NativeSatEntry:
     phx
+    phd
+    pea SprDP
+    pld
     rep #$30
     .a16
     .i16
+.ifdef DIAG
     lda f:VSatN                 ; diagnosis: the entry (zp $00-$07) into VSatLog
     cmp #64
     bcs :+
@@ -145,65 +160,66 @@ NativeSatEntry:
     asl a
     asl a
     tax
-    lda z:$00
+    lda f:$000000
     sta f:VSatLog,x
-    lda z:$02
+    lda f:$000002
     sta f:VSatLog+2,x
-    lda z:$04
+    lda f:$000004
     sta f:VSatLog+4,x
-    lda z:$06
+    lda f:$000006
     sta f:VSatLog+6,x
     lda f:VSatN
     inc a
     sta f:VSatN
 :
-    lda z:$06                   ; Y + 64, high byte first in zp
+.endif
+    lda f:$000006                   ; Y + 64, high byte first in zp
     xba
     sec
     sbc #64
-    sta f:SY
-    lda z:$04
+    sta z:SY
+    lda f:$000004
     xba
     sec
     sbc #32
-    sta f:SX
-    lda z:$02
+    sta z:SX
+    lda f:$000002
     xba
     lsr a
     and #$03FF
-    sta f:SCell
+    sta z:SCell
     sep #$20
     .a8
-    lda z:$00
-    sta f:SFl
+    lda f:$000000
+    sta z:SFl
     ; OAM attribute: V flip bit 7, H flip bit 6, priority 2 (in front of BG1) or 1 (behind), the SNES sprite
     ; palette the PC Engine's has this frame
-    lda z:$01
+    lda f:$000001
     jsr PalSlot
     asl a
-    sta f:SAttr
-    lda z:$01
+    sta z:SAttr
+    lda f:$000001
     bmi :+
     lda #$10
     bra :++
 :   lda #$20
-:   ora f:SAttr
-    sta f:SAttr
-    lda z:$00
+:   ora z:SAttr
+    sta z:SAttr
+    lda f:$000000
     and #$08
     beq :+
     lda #$40
-    ora f:SAttr
-    sta f:SAttr
-:   lda z:$00
+    ora z:SAttr
+    sta z:SAttr
+:   lda f:$000000
     bpl :+
     lda #$80
-    ora f:SAttr
-    sta f:SAttr
+    ora z:SAttr
+    sta z:SAttr
 :   ; the height
     rep #$20
     .a16
-    lda f:SFl
+    lda z:SFl
     and #$0030
     beq @h16
     cmp #$0010
@@ -216,29 +232,29 @@ NativeSatEntry:
 @h32:
     lda #32
 @hset:
-    sta f:SH
+    sta z:SH
     sep #$20
     .a8
-    lda f:SFl
+    lda z:SFl
     and #$01
     bne @wide
     ; 16 wide: 16 x 16 pieces down the height, cells c, c+2, c+4, c+6 (the height's low cell bits ignored)
     lda #$00
-    sta f:SBig
+    sta z:SBig
     rep #$20
     .a16
-    lda f:SH
+    lda z:SH
     cmp #16
     beq :++
     cmp #32
     bne :+
-    lda f:SCell
+    lda z:SCell
     and #$FFFD                  ; 32 tall: bit 1 ignored
-    sta f:SCell
+    sta z:SCell
     bra :++
-:   lda f:SCell
+:   lda z:SCell
     and #$FFF9                  ; 64 tall: bits 1-2 ignored
-    sta f:SCell
+    sta z:SCell
 :   ldx #$0000                  ; the piece's offset down
 @tall:
     jsr Piece16Tall
@@ -246,46 +262,46 @@ NativeSatEntry:
     clc
     adc #16
     tax
-    cpx a:.loword(SH)
+    cpx z:SH
     bcc @tall
     brl @out
 @wide:
     rep #$20
     .a16
-    lda f:SCell
+    lda z:SCell
     and #$FFFE                  ; 32 wide: bit 0 ignored
-    sta f:SCell
-    lda f:SH
+    sta z:SCell
+    lda z:SH
     cmp #16
     bne @big
     ; 32 x 16: two 16 x 16, c and c+1 (swapped when flipped)
     sep #$20
     .a8
     lda #$00
-    sta f:SBig
+    sta z:SBig
     rep #$20
     .a16
-    lda f:SAttr
+    lda z:SAttr
     and #$0040
     beq :+
-    lda f:SX
+    lda z:SX
     clc
     adc #16
-    sta f:SX
+    sta z:SX
     jsr EmitCell
-    lda f:SX
+    lda z:SX
     sec
     sbc #16
-    sta f:SX
-    inc a:.loword(SCell)
+    sta z:SX
+    inc z:SCell
     jsr EmitCell
     brl @out
 :   jsr EmitCell
-    lda f:SX
+    lda z:SX
     clc
     adc #16
-    sta f:SX
-    inc a:.loword(SCell)
+    sta z:SX
+    inc z:SCell
     jsr EmitCell
     brl @out
 @big:
@@ -293,52 +309,53 @@ NativeSatEntry:
     sep #$20
     .a8
     lda #$01
-    sta f:SBig
+    sta z:SBig
     rep #$20
     .a16
-    lda f:SCell
+    lda z:SCell
     and #$FFFC
-    sta f:SCell
-    lda f:SH
+    sta z:SCell
+    lda z:SH
     cmp #32
     bne :+
     jsr EmitCell
     brl @out
-:   lda f:SCell
+:   lda z:SCell
     and #$FFF8
-    sta f:SCell
-    lda f:SAttr
+    sta z:SCell
+    lda z:SAttr
     and #$0080                  ; vertically flipped: the lower half first
     beq :+
-    lda f:SCell
+    lda z:SCell
     clc
     adc #4
-    sta f:SCell
+    sta z:SCell
     jsr EmitCell
-    lda f:SY
+    lda z:SY
     clc
     adc #32
-    sta f:SY
-    lda f:SCell
+    sta z:SY
+    lda z:SCell
     sec
     sbc #4
-    sta f:SCell
+    sta z:SCell
     jsr EmitCell
     brl @out
 :   jsr EmitCell
-    lda f:SY
+    lda z:SY
     clc
     adc #32
-    sta f:SY
-    lda f:SCell
+    sta z:SY
+    lda z:SCell
     clc
     adc #4
-    sta f:SCell
+    sta z:SCell
     jsr EmitCell
 @out:
     sep #$30
     .a8
     .i8
+    pld
     plx
     lda z:$00
     ldy #$FF                    ; N 1, Z 0
@@ -352,40 +369,40 @@ Piece16Tall:
     .a16
     .i16
     phx
-    lda f:SCell
+    lda z:SCell
     pha
-    lda f:SY
+    lda z:SY
     pha
     txa
     lsr a
     lsr a
     lsr a                       ; 2 x (X / 16)
-    sta f:NativeScratch+20
-    lda f:SAttr
+    sta z:PT
+    lda z:SAttr
     and #$0080
     beq :+
-    lda f:SH                    ; flipped: the cell from the other end
+    lda z:SH                    ; flipped: the cell from the other end
     lsr a
     lsr a
     lsr a
     sec
     sbc #2
     sec
-    sbc f:NativeScratch+20
-    sta f:NativeScratch+20
-:   lda f:SCell
+    sbc z:PT
+    sta z:PT
+:   lda z:SCell
     clc
-    adc f:NativeScratch+20
-    sta f:SCell
+    adc z:PT
+    sta z:SCell
     txa
     clc
-    adc f:SY
-    sta f:SY
+    adc z:SY
+    sta z:SY
     jsr EmitCell
     pla
-    sta f:SY
+    sta z:SY
     pla
-    sta f:SCell
+    sta z:SCell
     plx
     rts
 
@@ -396,51 +413,51 @@ EmitCell:
     .a16
     .i16
     phx
-    lda f:SY
+    lda z:SY
     cmp #224
     bmi :+
     jmp @skip                   ; below the picture
 :   cmp #$FFE0
     bpl :+
     jmp @skip                   ; above it by more than an object
-:   lda f:SX
+:   lda z:SX
     cmp #256
     bmi :+
     jmp @skip
 :   cmp #$FFE0
     bpl :+
     jmp @skip
-:   lda f:OamIdx
+:   lda z:OamIdx
     cmp #128
     bcc :+
     jmp @skip
 :   ; the cell's OAM slot (one 16 x 16 cell, or a 32 x 32 object's four in a quad), its graphics queued for upload
     ; when the slot is new to it
-    lda f:SBig
+    lda z:SBig
     and #$00FF
     beq @single
-    lda f:SCell
+    lda z:SCell
     jsr SlotQuad
     bcc @tile
     jsr EmitFour                ; no quad: four 16 x 16 objects
     jmp @skip
 @single:
-    lda f:SCell
+    lda z:SCell
     jsr SlotSingle
 @tile:
     jsr SlotTile
     pha
-    lda f:OamIdx
+    lda z:OamIdx
     asl a
     asl a
     clc
-    adc f:OamW
+    adc z:OamW
     tax                         ; OAM byte offset in this table's buffer
     sep #$20
     .a8
-    lda f:SX
+    lda z:SX
     sta f:OamBuf,x
-    lda f:SY                    ; the SNES draws an object from the line after its Y
+    lda z:SY                    ; the SNES draws an object from the line after its Y
     dec a
     sta f:OamBuf+1,x
     rep #$20
@@ -451,70 +468,75 @@ EmitCell:
     sta f:OamBuf+2,x
     xba
     and #$01
-    ora f:SAttr
+    ora z:SAttr
     sta f:OamBuf+3,x
     rep #$20
     .a16
-    lda f:OamIdx                ; what the table's end needs of the object: its PC Engine palette and cell
+    lda z:OamIdx                ; what the table's end needs of the object: its PC Engine palette and cell
     tax
     sep #$20
     .a8
-    lda f:SPal
+    lda z:SPal
     sta f:ObjPal,x
     rep #$20
     .a16
     txa
     asl a
     tax
-    lda f:SBig
+    lda z:SBig
     and #$00FF
     beq :+
     lda #$8000
-:   ora f:SCell
+:   ora z:SCell
     sta f:ObjCell,x
-    ; the high table: two bits for the object, X's ninth bit and the size
-    lda f:OamIdx
+    ; the high table: two bits for the object, X's ninth bit and the size, at bits 2 (index AND 3)
+    lda z:OamIdx
+    and #$0003
+    sta z:MI3                   ; k: the object's place in its byte
+    asl a
+    asl a
+    sta z:MI2
+    lda z:SX
+    and #$0100                  ; X's ninth bit
+    xba
+    ora z:MI2
+    sta z:MI2
+    lda z:SBig
+    and #$0001
+    asl a                       ; + 2 if 32 x 32
+    ora z:MI2
+    tax                         ; 4 k + the bits
+    sep #$20
+    .a8
+    lda f:HiBits,x              ; the bits in their place
+    sta z:MI2
+    rep #$20
+    .a16
+    lda z:MI3
+    tax
+    sep #$20
+    .a8
+    lda f:HiMask,x              ; the other objects' bits
+    sta z:MI3
+    rep #$20
+    .a16
+    lda z:OamIdx
     lsr a
     lsr a
     clc
-    adc f:OamW
+    adc z:OamW
     tax
-    lda f:OamIdx
-    and #$0003
-    asl a
-    sta f:NativeScratch+28      ; the bits' place
-    lda f:SX
-    and #$0100
-    beq :+
-    lda #$0001
-:   sta f:NativeScratch+30
     sep #$20
     .a8
-    lda f:SBig
-    beq :+
-    lda #$02
-    ora f:NativeScratch+30
-    sta f:NativeScratch+30
-:   lda #$03
-    sta f:NativeScratch+31
-    lda f:NativeScratch+28
-    beq @put
-@sh:
-    asl a:.loword(NativeScratch+30)
-    asl a:.loword(NativeScratch+31)
-    dec a
-    bne @sh
-@put:
-    lda f:NativeScratch+31
-    eor #$FF
-    and f:OamBuf+$200,x
-    ora f:NativeScratch+30
+    lda f:OamBuf+$200,x
+    and z:MI3
+    ora z:MI2
     sta f:OamBuf+$200,x
     rep #$20
     .a16
-    lda f:OamIdx
+    lda z:OamIdx
     inc a
-    sta f:OamIdx
+    sta z:OamIdx
 @skip:
     plx
     rts
@@ -526,58 +548,58 @@ EmitCell:
 EmitFour:
     .a16
     .i16
-    lda f:SX
+    lda z:SX
     pha
-    lda f:SY
+    lda z:SY
     pha
-    lda f:SCell
+    lda z:SCell
     pha
     sep #$20
     .a8
     lda #$00
-    sta f:SBig
+    sta z:SBig
     rep #$20
     .a16
     ldy #$0000
 @one:
     tya                         ; piece y: column y AND 1, row y >> 1; on the screen flipped as the object is
     and #$0001
-    sta f:CellTmp
-    lda f:SAttr
+    sta z:CellTmp
+    lda z:SAttr
     and #$0040
     beq :+
-    lda f:CellTmp
+    lda z:CellTmp
     eor #$0001
-    sta f:CellTmp
-:   lda f:CellTmp
+    sta z:CellTmp
+:   lda z:CellTmp
     asl a
     asl a
     asl a
     asl a
     clc
     adc 5,s
-    sta f:SX
+    sta z:SX
     tya
     lsr a
-    sta f:CellTmp
-    lda f:SAttr
+    sta z:CellTmp
+    lda z:SAttr
     and #$0080
     beq :+
-    lda f:CellTmp
+    lda z:CellTmp
     eor #$0001
-    sta f:CellTmp
-:   lda f:CellTmp
+    sta z:CellTmp
+:   lda z:CellTmp
     asl a
     asl a
     asl a
     asl a
     clc
     adc 3,s
-    sta f:SY
+    sta z:SY
     tya
     clc
     adc 1,s
-    sta f:SCell
+    sta z:SCell
     phy
     jsr EmitCell
     ply
@@ -585,15 +607,15 @@ EmitFour:
     cpy #$0004
     bne @one
     pla
-    sta f:SCell
+    sta z:SCell
     pla
-    sta f:SY
+    sta z:SY
     pla
-    sta f:SX
+    sta z:SX
     sep #$20
     .a8
     lda #$01
-    sta f:SBig
+    sta z:SBig
     rep #$20
     .a16
     rts
@@ -604,27 +626,9 @@ EmitFour:
 SlotTile:
     .a16
     .i16
-    sta f:SlotTmp
-    and #$0001
     asl a
-    sta f:SlotTmp2              ; 2 (s AND 1)
-    lda f:SlotTmp
-    and #$0002
-    asl a
-    asl a
-    asl a
-    asl a
-    ora f:SlotTmp2
-    sta f:SlotTmp2              ; + 32 (s >> 1 AND 1)
-    lda f:SlotTmp
-    and #$000C                  ; 4 (q AND 3)
-    ora f:SlotTmp2
-    sta f:SlotTmp2
-    lda f:SlotTmp
-    and #$0070                  ; 64 (q >> 2) = 4 (s AND $70)
-    asl a
-    asl a
-    ora f:SlotTmp2
+    tax
+    lda f:SlotTileTab,x
     rts
 
 ; X (16-bit): a slot. C clear: free, Z set as well when it is one to prefer (empty, or last used more than three
@@ -643,7 +647,7 @@ SlotFree:
     beq @prefer
     txa
     and #$0007
-    sta f:MI2                   ; its bit
+    sta z:MI2                   ; its bit
     txa
     lsr a
     lsr a
@@ -656,15 +660,15 @@ SlotFree:
     ora f:SlotUse+16,x
     ora f:ShownUse,x
     pha
-    lda f:MI2
+    lda z:MI2
     tax
     pla
     and f:Bit8T,x
-    sta f:MI2
+    sta z:MI2
     plx
     rep #$20
     .a16
-    lda f:MI2
+    lda z:MI2
     and #$00FF
     bne @busy
     sep #$20
@@ -694,38 +698,77 @@ UseSlot:
     .i16
     lda f:SprFrame
     sta f:SlotFrame,x
+    phy
     phx
     rep #$20
     .a16
     txa
     and #$0007
-    sta f:MI2
+    sta z:MI2
     txa
     lsr a
     lsr a
     lsr a
-    sta f:MI3
-    lda f:MBuf
-    asl a
-    asl a
-    asl a
-    asl a
-    clc
-    adc f:MI3
-    pha
-    lda f:MI2
+    ora z:MBuf16                ; + 16 x the buffer
+    tay
+    lda z:MI2
     tax
     sep #$20
     .a8
     lda f:Bit8T,x
-    plx
+    tyx
     ora f:SlotUse,x
     sta f:SlotUse,x
     plx
+    ply
     rts
+
+; diagnosis: the SA-1's waits for the S-CPU in lines, by kind (X 0: a table shown, 2: room in the upload ring), at
+; VWait. WaitStart: 8-bit A, kept; WaitEnd: 16-bit A, X the kind.
+WaitStart:
+    .a8
+    pha
+    lda f:$002302               ; latch
+    lda f:$002305
+    sta f:VWaitT+1
+    lda f:$002304
+    sta f:VWaitT
+    pla
+    rts
+WaitEnd:
+    .a16
+    .i16
+    sep #$20
+    .a8
+    lda f:$002302
+    lda f:$002305
+    xba
+    lda f:$002304
+    rep #$20
+    .a16
+    and #$01FF
+    sec
+    sbc f:VWaitT
+    bpl :+
+    clc
+    adc #262
+:   clc
+    adc f:VWait,x
+    sta f:VWait,x
+    rts
+VWaitT = $421704
+VWait  = $421700                ; 2 x 2: lines waited for a table shown, for room in the ring (diagnosis)
 
 Bit8T:
     .byte $01, $02, $04, $08, $10, $20, $40, $80
+HiBits:                         ; by 4 x (OAM index AND 3) + bits: the bits in their place in the high table byte
+    .byte $00, $01, $02, $03, $00, $04, $08, $0C, $00, $10, $20, $30, $00, $40, $80, $C0
+HiMask:
+    .byte $FC, $F3, $CF, $3F
+SlotTileTab:                    ; by slot: its first tile, 4 (q AND 3) + 64 (q >> 2) + 2 (s AND 1) + 32 (s >> 1 AND 1)
+.repeat 128, sl
+    .word 4 * ((sl >> 2) & 3) + 64 * (sl >> 4) + 2 * (sl & 1) + 32 * ((sl >> 1) & 1)
+.endrepeat
 
 ; The SA-1 waits for the S-CPU to show the last table finished, whose slots it then holds as the shown one's. C set:
 ; it is on screen already, so nothing frees more: nothing waited. 16-bit.
@@ -740,10 +783,13 @@ WaitShown:
     lda f:PendSpr,x
     cmp f:ShownSpr
     beq @none
+    jsr WaitStart
 :   cmp f:ShownSpr
     bne :-
     rep #$20
     .a16
+    ldx #$0000
+    jsr WaitEnd
     clc
     rts
 @none:
@@ -756,36 +802,36 @@ WaitShown:
 SlotSingle:
     .a16
     .i16
-    sta f:CellTmp
+    sta z:CellTmp
     tax
     lda f:CellSlot,x
     and #$00FF
     cmp #$00FF
     beq @new
-    sta f:SlotTmp2              ; bit 7: the graphics changed
+    sta z:SlotTmp2              ; bit 7: the graphics changed
     and #$007F
-    sta f:SlotTmp
+    sta z:SlotTmp
     asl a
     tax
     lda f:SlotCell,x
-    cmp f:CellTmp
+    cmp z:CellTmp
     bne @new
-    lda f:SlotTmp
+    lda z:SlotTmp
     tax
     sep #$20
     .a8
     jsr UseSlot
     rep #$20
     .a16
-    lda f:SlotTmp2
+    lda z:SlotTmp2
     bit #$0080
     beq :+
     jsr TakeSlot                ; the same slot, its graphics up again
-:   lda f:SlotTmp
+:   lda z:SlotTmp
     rts
 @new:
     lda #$FFFF                  ; a free slot from the cursor on: the first to prefer, else the first free
-    sta f:Cand
+    sta z:Cand
     ldy #$0080
     lda f:SlotCursor
     tax
@@ -793,10 +839,10 @@ SlotSingle:
     jsr SlotFree
     bcs @next
     beq @found
-    lda f:Cand
+    lda z:Cand
     bpl @next
     txa
-    sta f:Cand
+    sta z:Cand
 @next:
     inx
     txa
@@ -804,24 +850,24 @@ SlotSingle:
     tax
     dey
     bne @look
-    lda f:Cand
+    lda z:Cand
     bmi :+
     tax
     bra @found
 :   jsr WaitShown               ; none free: the next table shown frees the shown one's
     bcs :+
-    lda f:CellTmp
+    lda z:CellTmp
     bra @new
 :   jsl NativeTrap              ; more cells in one table than the 128 slots
     .word $FFF6
 @found:
     txa
-    sta f:SlotTmp
+    sta z:SlotTmp
     inc a
     and #$007F
     sta f:SlotCursor
     jsr TakeSlot
-    lda f:SlotTmp
+    lda z:SlotTmp
     rts
 
 ; A (16-bit): a 32 x 32 sprite's first PC Engine cell (a multiple of four) -> the first slot of its quad, C clear;
@@ -829,7 +875,7 @@ SlotSingle:
 SlotQuad:
     .a16
     .i16
-    sta f:QuadCell
+    sta z:QuadCell
     tax
     lda f:CellSlot,x
     and #$00FF
@@ -841,27 +887,27 @@ SlotQuad:
     beq :+
     jmp @new
 :
-    sta f:QuadSlot
+    sta z:QuadSlot
     ldy #$0000                  ; the four cells in the quad's four slots, each slot still theirs
 @chk:
     tya
     clc
-    adc f:QuadSlot
+    adc z:QuadSlot
     asl a
     tax
     tya
     clc
-    adc f:QuadCell
+    adc z:QuadCell
     cmp f:SlotCell,x
     bne @new
     tax
     lda f:CellSlot,x
     and #$007F
-    sta f:SlotTmp
+    sta z:SlotTmp
     tya
     clc
-    adc f:QuadSlot
-    cmp f:SlotTmp
+    adc z:QuadSlot
+    cmp z:SlotTmp
     bne @new
     iny
     cpy #$0004
@@ -870,8 +916,8 @@ SlotQuad:
 @use:
     tya
     clc
-    adc f:QuadSlot
-    sta f:SlotTmp
+    adc z:QuadSlot
+    sta z:SlotTmp
     tax
     sep #$20
     .a8
@@ -880,8 +926,8 @@ SlotQuad:
     .a16
     tya
     clc
-    adc f:QuadCell
-    sta f:CellTmp
+    adc z:QuadCell
+    sta z:CellTmp
     tax
     lda f:CellSlot,x
     bit #$0080
@@ -892,12 +938,12 @@ SlotQuad:
 :   iny
     cpy #$0004
     bne @use
-    lda f:QuadSlot
+    lda z:QuadSlot
     clc
     rts
 @new:
     lda #$FFFF                  ; a quad all of whose slots are free: the first to prefer, else the first free
-    sta f:Cand
+    sta z:Cand
     ldy #$0020
     lda f:SlotCursor
     and #$007C
@@ -906,12 +952,12 @@ SlotQuad:
     phy
     ldy #$0004
     lda #$0000
-    sta f:MI                    ; 0: all four to prefer
+    sta z:MI                    ; 0: all four to prefer
 @q:
     jsr SlotFree
     bcs @busy
     beq :+
-    sta f:MI
+    sta z:MI
 :   inx
     dey
     bne @q
@@ -920,12 +966,12 @@ SlotQuad:
     dex
     dex
     ply
-    lda f:MI
+    lda z:MI
     beq @found
-    lda f:Cand
+    lda z:Cand
     bpl @next
     txa
-    sta f:Cand
+    sta z:Cand
     bra @next
 @busy:
     txa                         ; back to the quad's first slot
@@ -940,19 +986,19 @@ SlotQuad:
     tax
     dey
     bne @look
-    lda f:Cand
+    lda z:Cand
     bmi :+
     tax
     bra @found
 :   jsr WaitShown
     bcs :+
-    lda f:QuadCell
+    lda z:QuadCell
     brl @new
 :   sec                         ; none: four 16 x 16 objects
     rts
 @found:
     txa
-    sta f:QuadSlot
+    sta z:QuadSlot
     clc
     adc #$0004
     and #$007F
@@ -961,19 +1007,19 @@ SlotQuad:
 @take:
     tya
     clc
-    adc f:QuadCell
-    sta f:CellTmp
+    adc z:QuadCell
+    sta z:CellTmp
     tya
     clc
-    adc f:QuadSlot
-    sta f:SlotTmp
+    adc z:QuadSlot
+    sta z:SlotTmp
     phy
     jsr TakeSlot
     ply
     iny
     cpy #$0004
     bne @take
-    lda f:QuadSlot
+    lda z:QuadSlot
     clc
     rts
 
@@ -982,18 +1028,18 @@ SlotQuad:
 TakeSlot:
     .a16
     .i16
-    lda f:SlotTmp
+    lda z:SlotTmp
     asl a
     tax
     lda f:SlotCell,x
     cmp #$FFFF
     beq :+
-    cmp f:CellTmp
+    cmp z:CellTmp
     beq :+                      ; the same cell (its graphics again)
     tax                         ; the cell it held, if that cell still says so, has no slot now
     lda f:CellSlot,x
     and #$007F
-    cmp f:SlotTmp
+    cmp z:SlotTmp
     bne :+
     sep #$20
     .a8
@@ -1001,17 +1047,17 @@ TakeSlot:
     sta f:CellSlot,x
     rep #$20
     .a16
-:   lda f:SlotTmp
+:   lda z:SlotTmp
     asl a
     tax
-    lda f:CellTmp
+    lda z:CellTmp
     sta f:SlotCell,x
     tax
     sep #$20
     .a8
-    lda f:SlotTmp
+    lda z:SlotTmp
     sta f:CellSlot,x
-    lda f:SlotTmp
+    lda z:SlotTmp
     rep #$20
     .a16
     and #$00FF
@@ -1021,18 +1067,33 @@ TakeSlot:
     jsr UseSlot
     rep #$20
     .a16
-    lda f:CellTmp               ; its graphics, if a list has loaded the cell
+    lda z:CellTmp               ; its graphics, if a list has loaded the cell
     asl a
-    adc f:CellTmp
+    adc z:CellTmp
     tax
     lda f:CellSrc+2,x
     and #$00FF
     beq @none
-:   lda f:CellUpCount           ; the ring full: wait for the S-CPU
+    lda f:CellUpCount           ; the ring full: wait for the S-CPU
+    sec
+    sbc f:CellUpDone
+    cmp #$0080
+    bcc @room
+    sep #$20
+    .a8
+    jsr WaitStart
+    rep #$20
+    .a16
+:   lda f:CellUpCount
     sec
     sbc f:CellUpDone
     cmp #$0080
     bcs :-
+    phx
+    ldx #$0002
+    jsr WaitEnd
+    plx
+@room:
     lda f:CellUpCount
     and #$007F
     asl a
@@ -1045,10 +1106,10 @@ TakeSlot:
     plx
     lda f:CellSrc+2,x
     and #$00FF
-    sta f:SlotTmp2
-    lda f:SlotTmp
+    sta z:SlotTmp2
+    lda z:SlotTmp
     xba
-    ora f:SlotTmp2
+    ora z:SlotTmp2
     tyx
     sta f:CellUpList+2,x
     lda f:CellUpCount
@@ -1064,8 +1125,8 @@ PalSlot:
     .a8
     .i16
     and #$0F
-    sta f:PalQ
-    sta f:SPal
+    sta z:PalQ
+    sta z:SPal
     rep #$20
     .a16
     and #$000F
@@ -1096,18 +1157,18 @@ PalSlot:
     bne @look
     rep #$20                    ; none: merged at the table's end
     .a16
-    lda f:PalQ
+    lda z:PalQ
     and #$000F
     tax
-    lda f:PalOver
+    lda z:PalOver
     ora f:Bit16,x
-    sta f:PalOver
+    sta z:PalOver
     sep #$20
     .a8
     lda #$00
     rts
 @take:
-    stx a:.loword(PalP)
+    stx z:PalP
     lda f:SlotPal,x             ; the PC Engine palette it held has none now
     cmp #$FF
     beq :+
@@ -1119,19 +1180,19 @@ PalSlot:
     .a8
     lda #$FF
     sta f:PalSlotOf,x
-    ldx a:.loword(PalP)
-:   lda f:PalQ
+    ldx z:PalP
+:   lda z:PalQ
     sta f:SlotPal,x
     lda f:SprFrame
     sta f:SlotPalFrame,x
     rep #$20
     .a16
-    lda f:PalQ
+    lda z:PalQ
     and #$000F
     tax
     sep #$20
     .a8
-    lda a:.loword(PalP)
+    lda z:PalP
     sta f:PalSlotOf,x
     rts
 
@@ -1162,19 +1223,28 @@ NativeSatDone:
     pha
     phx
     phy
-    lda f:TableOn
+    phd
+    pea SprDP
+    pld
+    lda z:TableOn
     and #$00FF
     bne :+
     jmp @out
-:   lda f:OamIdx                ; the objects past the table's: below the picture
+:   lda z:MBuf                  ; the objects past the table's, up to those this buffer's last table filled: below
+    asl a                       ; the picture
+    tax
+    lda z:OamHigh,x
+    sta z:MI3
+    lda z:OamIdx
+    sta z:OamHigh,x
 @clr:
-    cmp #128
+    cmp z:MI3
     bcs @cleared
     pha
     asl a
     asl a
     clc
-    adc f:OamW
+    adc z:OamW
     tax
     sep #$20
     .a8
@@ -1187,11 +1257,11 @@ NativeSatDone:
     bra @clr
 @cleared:
     ; the table's sprite colours: each SNES palette used this table, the PC Engine one's sixteen from SprPalShadow
-    lda f:MBuf
+    lda z:MBuf
     xba
     clc
     adc #.loword(SprCg)
-    sta f:MSnes                 ; this table's SprCg
+    sta z:MSnes                 ; this table's SprCg
     ldy #$0000
 @pal:
     tya
@@ -1222,7 +1292,7 @@ NativeSatDone:
     asl a
     asl a
     clc
-    adc f:MSnes
+    adc z:MSnes
     tay
     lda #$001F
     phb
@@ -1235,7 +1305,7 @@ NativeSatDone:
     iny
     cpy #$0008
     bne @pal
-    lda f:MBuf                  ; the table's map of PC Engine palettes to SNES ones, for the raster effects
+    lda z:MBuf                  ; the table's map of PC Engine palettes to SNES ones, for the raster effects
     asl a
     asl a
     asl a
@@ -1248,22 +1318,23 @@ NativeSatDone:
     phb
     mvn #^PalSlotOf, #^TablePalOf
     plb
-    lda f:PalOver
+    lda z:PalOver
     beq :+
     jsr MergeExtra
-:   lda f:MSnes                 ; CgBuf's sprite half the table's colours as well (what the raster effects read)
+:   lda z:MSnes                 ; CgBuf's sprite half the table's colours as well (what the raster effects read)
     tax
     ldy #.loword(CgBuf) + $100
     lda #$00FF
     phb
     mvn #^SprCg, #^CgBuf
     plb
-    lda f:MBuf                  ; diagnosis: the table whole, its entries and its OAM, by buffer (VSatDone)
+.ifdef DIAG
+    lda z:MBuf                  ; diagnosis: the table whole, its entries and its OAM, by buffer (VSatDone)
     xba
     asl a
     asl a
     asl a
-    sta f:MI
+    sta z:MI
     clc
     adc #.loword(VSatDone)
     tay
@@ -1272,11 +1343,11 @@ NativeSatDone:
     phb
     mvn #^VSatLog, #^VSatDone
     plb
-    lda f:MI
+    lda z:MI
     clc
     adc #.loword(VSatDone) + $200
     tay
-    lda f:OamW
+    lda z:OamW
     clc
     adc #.loword(OamBuf)
     tax
@@ -1284,18 +1355,20 @@ NativeSatDone:
     phb
     mvn #^OamBuf, #^VSatDone
     plb
-    lda f:MI
+    lda z:MI
     tax
     lda f:VSatN
     sta f:VSatDone + $700,x
     lda f:SprFrame
     and #$00FF
     sta f:VSatDone + $702,x
+.endif
+    lda f:SprFrame
     and #$003F                  ; diagnosis: the uploads this table queued, the vertical blanks so far
     asl a
     asl a
     tax
-    lda f:MBuf
+    lda z:MBuf
     eor #$0001
     asl a
     tay
@@ -1310,25 +1383,26 @@ NativeSatDone:
     lda f:NmiCount
     sta f:VTabLog+2,x
     ; the hand-over: this table's upload mark and frame, then its number (OamSeq last: the S-CPU reads it first)
-    lda f:MBuf
+    lda z:MBuf
     asl a
     tax
     lda f:CellUpCount
     sta f:PendMark,x
-    lda f:MBuf
+    lda z:MBuf
     tax
     sep #$20
     .a8
     lda f:SprFrame
     sta f:PendSpr,x
     lda #$00
-    sta f:TableOn
+    sta z:TableOn
     lda f:OamSeq
     inc a
     sta f:OamSeq
     rep #$20
     .a16
 @out:
+    pld
     ply
     plx
     pla
@@ -1363,7 +1437,7 @@ MergeExtra:
     tya
     asl a
     tax
-    lda f:MQ
+    lda z:MQ
     sta f:SlotMask,x
     iny
     cpy #$0008
@@ -1373,7 +1447,7 @@ MergeExtra:
     tya
     asl a
     tax
-    lda f:PalOver
+    lda z:PalOver
     and f:Bit16,x
     bne :+
     jmp @qnext
@@ -1384,11 +1458,11 @@ MergeExtra:
     lsr a
     lsr a
     lsr a
-    sta f:MSh                   ; its colours in SprPalShadow
+    sta z:MSh                   ; its colours in SprPalShadow
     lda #$0000
-    sta f:MSlot
+    sta z:MSlot
 @try:
-    lda f:MSlot                 ; SNES palette MSlot: used this table, and agreeing on the indices both serve
+    lda z:MSlot                 ; SNES palette MSlot: used this table, and agreeing on the indices both serve
     tax
     sep #$20
     .a8
@@ -1401,33 +1475,33 @@ MergeExtra:
     asl a
     tax
     lda f:SlotMask,x
-    and f:MQ
-    sta f:MI                    ; the shared indices
-    lda f:MSlot
+    and z:MQ
+    sta z:MI                    ; the shared indices
+    lda z:MSlot
     asl a
     asl a
     asl a
     asl a
     asl a
     clc
-    adc f:MSnes
-    sta f:PalP                  ; the SNES palette's colours in SprCg
+    adc z:MSnes
+    sta z:PalP                  ; the SNES palette's colours in SprCg
     phy
     ldy #$0000
 @agree:
     tyx
     lda f:Bit16,x
-    and f:MI
+    and z:MI
     beq @agreenext
     tya
     clc
-    adc f:PalP
+    adc z:PalP
     tax
     lda f:SPRBANK,x
     pha
     tya
     clc
-    adc f:MSh
+    adc z:MSh
     tax
     pla
     cmp f:SprPalShadow,x
@@ -1442,9 +1516,9 @@ MergeExtra:
 @disagree:
     ply
 @no:
-    lda f:MSlot
+    lda z:MSlot
     inc a
-    sta f:MSlot
+    sta z:MSlot
     cmp #$0008
     bne @try
     jsl NativeTrap              ; no SNES palette agrees with it: not merged (PLAN.md)
@@ -1455,17 +1529,17 @@ MergeExtra:
 @put:
     tyx
     lda f:Bit16,x
-    and f:MQ
+    and z:MQ
     beq @putnext
     tya
     clc
-    adc f:MSh
+    adc z:MSh
     tax
     lda f:SprPalShadow,x
     pha
     tya
     clc
-    adc f:PalP
+    adc z:PalP
     tax
     pla
     sta f:SPRBANK,x
@@ -1475,32 +1549,32 @@ MergeExtra:
     cpy #$0020
     bne @put
     ply
-    lda f:MSlot                 ; the SNES palette serves its indices too
+    lda z:MSlot                 ; the SNES palette serves its indices too
     asl a
     tax
     lda f:SlotMask,x
-    ora f:MQ
+    ora z:MQ
     sta f:SlotMask,x
-    lda f:MBuf                  ; the table's map
+    lda z:MBuf                  ; the table's map
     asl a
     asl a
     asl a
     asl a
-    sta f:MI
+    sta z:MI
     tya
     clc
-    adc f:MI
+    adc z:MI
     tax
     sep #$20
     .a8
-    lda f:MSlot
+    lda z:MSlot
     sta f:TablePalOf,x
     rep #$20
     .a16
     ldx #$0000                  ; its objects' OAM palette
 @obj:
     txa
-    cmp f:OamIdx
+    cmp z:OamIdx
     bcs @qnext
     sep #$20
     .a8
@@ -1514,16 +1588,16 @@ MergeExtra:
     asl a
     asl a
     clc
-    adc f:OamW
+    adc z:OamW
     tax
     sep #$20
     .a8
-    lda f:MSlot
+    lda z:MSlot
     asl a
-    sta f:MI
+    sta z:MI
     lda f:OamBuf+3,x
     and #$F1
-    ora f:MI
+    ora z:MI
     sta f:OamBuf+3,x
     rep #$20
     .a16
@@ -1549,22 +1623,22 @@ PalCellMask:
     .i16
     phx
     phy
-    sta f:MP
+    sta z:MP
     lda #$0000
-    sta f:MQ
+    sta z:MQ
     ldx #$0000
 @obj:
     txa
-    cmp f:OamIdx
+    cmp z:OamIdx
     bcs @out
     sep #$20
     .a8
     lda f:ObjPal,x
-    cmp f:MP
+    cmp z:MP
     rep #$20
     .a16
     bne @next
-    lda f:MP+1
+    lda z:MP+1
     and #$00FF
     bne @next
     phx
@@ -1580,8 +1654,8 @@ PalCellMask:
 @cell:
     pha
     jsr CellMaskOf
-    ora f:MQ
-    sta f:MQ
+    ora z:MQ
+    sta z:MQ
     pla
     inc a
     dey
@@ -1600,9 +1674,9 @@ PalCellMask:
 CellMaskOf:
     .a16
     .i16
-    sta f:MI
+    sta z:MI
     asl a
-    adc f:MI
+    adc z:MI
     tax
     lda f:CellSrc+2,x
     and #$00FF
@@ -1613,7 +1687,7 @@ CellMaskOf:
     xba
     asl a
     asl a                       ; (bank - $D0) << 10 ...
-    sta f:MI
+    sta z:MI
     lda f:CellSrc,x
     lsr a
     lsr a
@@ -1621,7 +1695,7 @@ CellMaskOf:
     lsr a
     lsr a
     lsr a                       ; ... | address >> 6: the 128-byte block's mask, 2 bytes each
-    ora f:MI
+    ora z:MI
     tax
     lda f:CELL_MASKS,x
     rts

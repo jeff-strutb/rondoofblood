@@ -91,7 +91,7 @@ def main():
             clocks = (v1 - v0) * 1364 + ((h1 & 0x7FF) - (h0 & 0x7FF)) * 4
             if clocks < 0:
                 clocks += FRAME
-            rows.append((i, clocks + (k - 1 if k else 0) * FRAME * 0, k))
+            rows.append((i, clocks + k * FRAME, k))   # the start is at the frame interrupt: k vblanks past, k frames more
         if rows:
             ts = sorted(r[1] / FRAME for r in rows)
             print("frame times (share of one frame, %d logged): min %.1f%%, median %.1f%%, max %.1f%%" % (

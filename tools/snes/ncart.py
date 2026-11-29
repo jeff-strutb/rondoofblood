@@ -4,6 +4,7 @@ assembled and linked, with the disc's bytes placed where native.py's homes put t
 
     python3 tools/snes/ncart.py         writes build/snes/native/rondo-native.sfc (untracked: it holds game data)
     python3 tools/snes/ncart.py --src raster.s=PATH ...   PATH assembled in place of native/raster.s
+    python3 tools/snes/ncart.py --prof  the profile build: the SA-1's place sampled every line (tools/snes/nprof.py)
 
 ROM (4 MB, SA-1; the Super MMC at its power-on banks: $C0-$FF the whole ROM, $00-$1F:$8000 its first MB):
   $000000  bank $00:8000-$FFFF: the S-CPU's start and vertical blank, the SA-1's start and interrupt, the header
@@ -107,6 +108,10 @@ def main():
         [alt.get(f, os.path.join(ND, f)) for f in sorted(os.listdir(ND)) if f.endswith(".s")]
     # the raster effects (raster.s, the raster agent's): until it is in the tree, frame.s leaves out its calls
     defs = [] if os.path.exists(os.path.join(ND, "raster.s")) else ["-D", "NO_RASTER"]
+    if "--diag" in sys.argv:        # the diagnosis the dumps read (nsat.py: the sprite tables; the vertical blank's lines)
+        defs += ["-D", "DIAG"]
+    if "--prof" in sys.argv:        # the SA-1 sampled at every line by its timer (sa1.s PROFILE; nprof.py reads it)
+        defs += ["-D", "PROFILE"]
     for src in srcs:
         o = os.path.join(OUT, os.path.basename(src)[:-2] + ".o")
         run([CA65, "-g", "--cpu", "65816", "--auto-import", "-I", ND, "-I", INC, "-I", OUT] + defs +

@@ -1334,13 +1334,13 @@ void abi_FaceHitThenByState0BFE(void)
  * otherwise goes on to DodgeOrCountToState5_0BFE (Stage 07's overlay).
  * HOW: StepWhileLanded0BFE, DistanceXToPlayer and a compare.
  * WAITS: no.
- * Entry: X the object. Exit: X kept; no caller reads more.
+ * Entry: X the object; Y as the caller set it, for StepWhileLanded0BFE. Exit: X kept; no caller reads more.
  */
-void AdvanceUntilNear0BFE(uint8_t slot)
+void AdvanceUntilNear0BFE(uint8_t slot, uint8_t y)
 {
     PlayerDistance distance;
 
-    JSR(0xCCCC, StepWhileLanded0BFE(slot));
+    JSR(0xCCCC, StepWhileLanded0BFE(slot, y));
     WR8(OBJ->work_e[slot], RD8(OBJ->facing_left[slot]));
     JSR(0xCCD5, distance = DistanceXToPlayer(slot));
     if (distance.distance >= 0x54) {
@@ -1352,7 +1352,7 @@ void AdvanceUntilNear0BFE(uint8_t slot)
 
 void abi_AdvanceUntilNear0BFE(void)
 {
-    AdvanceUntilNear0BFE(cpu.x);
+    AdvanceUntilNear0BFE(cpu.x, cpu.y);
 }
 
 /*
@@ -1397,13 +1397,13 @@ void abi_DodgeOrCountToState5_0BFE(void)
  * X goes to state 3, otherwise goes on to DodgeOrCountToState5_0BFE (Stage 07's overlay).
  * HOW: StepWhileLanded0BFE, EOR #1, DistanceXToPlayer and a compare.
  * WAITS: no.
- * Entry: X the object. Exit: X kept; no caller reads more.
+ * Entry: X the object; Y as the caller set it, for StepWhileLanded0BFE. Exit: X kept; no caller reads more.
  */
-void BackOffUntilFar0BFE(uint8_t slot)
+void BackOffUntilFar0BFE(uint8_t slot, uint8_t y)
 {
     PlayerDistance distance;
 
-    JSR(0xCD4A, StepWhileLanded0BFE(slot));
+    JSR(0xCD4A, StepWhileLanded0BFE(slot, y));
     WR8(OBJ->work_e[slot], (uint8_t)(RD8(OBJ->facing_left[slot]) ^ 0x01));
     JSR(0xCD55, distance = DistanceXToPlayer(slot));
     if (distance.distance < 0x6C) {
@@ -1415,7 +1415,7 @@ void BackOffUntilFar0BFE(uint8_t slot)
 
 void abi_BackOffUntilFar0BFE(void)
 {
-    BackOffUntilFar0BFE(cpu.x);
+    BackOffUntilFar0BFE(cpu.x, cpu.y);
 }
 
 /*

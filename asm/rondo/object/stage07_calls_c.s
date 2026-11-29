@@ -3034,7 +3034,8 @@ FlipPlayerByScroll0BFF_at1:
 ; states sink with the player ($D22F) (Stage 07's overlay).
 ; HOW: Arms by the state; StepObjectFrames; ClearObjectInY; the falls into $D220.
 ; WAITS: no.
-; Entry: X the object. Exit: A, X, Y and the flags as its last instruction or call left them.
+; Entry: X the object; Y as the caller set it (a held frame keeps it).
+; Exit: A, X, Y and the flags as its last instruction or call left them.
 GrabAndSinkPlayer0BFF:
     lda a:OBJ_STATE,x
     bne GrabAndSinkPlayer0BFF_at0

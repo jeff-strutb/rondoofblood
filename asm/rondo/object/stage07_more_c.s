@@ -1028,7 +1028,8 @@ FaceHitThenByState0BFE:
 ; otherwise goes on to DodgeOrCountToState5_0BFE (Stage 07's overlay).
 ; HOW: StepWhileLanded0BFE, DistanceXToPlayer and a compare.
 ; WAITS: no.
-; Entry: X the object. Exit: A, X, Y and the flags as its last instruction or call left them.
+; Entry: X the object; Y as the caller set it, for StepWhileLanded0BFE.
+; Exit: A, X, Y and the flags as its last instruction or call left them.
 AdvanceUntilNear0BFE:
     jsr StepWhileLanded0BFE
     lda a:OBJ_FACING_LEFT,x
@@ -1084,7 +1085,8 @@ DodgeOrCountToState5_0BFE_at1:
 ; X goes to state 3, otherwise goes on to DodgeOrCountToState5_0BFE (Stage 07's overlay).
 ; HOW: StepWhileLanded0BFE, EOR #1, DistanceXToPlayer and a compare.
 ; WAITS: no.
-; Entry: X the object. Exit: A, X, Y and the flags as its last instruction or call left them.
+; Entry: X the object; Y as the caller set it, for StepWhileLanded0BFE.
+; Exit: A, X, Y and the flags as its last instruction or call left them.
 BackOffUntilFar0BFE:
     jsr StepWhileLanded0BFE
     lda a:OBJ_FACING_LEFT,x

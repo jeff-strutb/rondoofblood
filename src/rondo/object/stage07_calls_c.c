@@ -28,11 +28,12 @@ static void load_record(uint8_t slot, uint16_t ret)
     JSR(ret, (void)LoadObjectRecord(slot, &nz, &carry));
 }
 
-/* The frame list's address into zTemp10-11, low byte first, and one step of it. */
+/* The frame list's address into zTemp10-11, low byte first, and one step of it. *exit_y is Y in and out: a held
+ * frame keeps it. A caller with none to give passes 0, for a Y nothing reads. */
 static FrameStep step_list(uint8_t slot, uint16_t list, uint16_t ret, uint8_t *exit_y)
 {
     FrameStep step;
-    uint8_t y = 0;
+    uint8_t y = exit_y != 0 ? *exit_y : 0;
 
     WR8(ZP->temp10, (uint8_t)list);
     WR8(ZP->temp11, (uint8_t)(list >> 8));
@@ -607,11 +608,11 @@ void abi_WobbleThenLeap0BFB(void)
  * WAITS: no.
  * Entry: X the object; Y as the caller set it. Exit: X kept; no caller reads more.
  */
-void AnimateUntilLanded0BFB(uint8_t slot)
+void AnimateUntilLanded0BFB(uint8_t slot, uint8_t y)
 {
     FrameStep step;
     Mover mover;
-    uint8_t column;
+    uint8_t column = y;
 
     step = step_list(slot, 0xB47F, 0xB462, &column);
     JSR(0xB467, mover = StopOnLanding(0x08, slot, column, step == FRAME_CHANGED));
@@ -626,7 +627,7 @@ void AnimateUntilLanded0BFB(uint8_t slot)
 
 void abi_AnimateUntilLanded0BFB(void)
 {
-    AnimateUntilLanded0BFB(cpu.x);
+    AnimateUntilLanded0BFB(cpu.x, cpu.y);
 }
 
 /*
@@ -1158,9 +1159,9 @@ void abi_PiecesBoxThenByState0BFC(void)
  * WAITS: no.
  * Entry: X the object; Y as the caller set it. Exit: X kept; no caller reads more.
  */
-void WalkUntilProbeBit1_0BFC(uint8_t slot)
+void WalkUntilProbeBit1_0BFC(uint8_t slot, uint8_t y)
 {
-    uint8_t column;
+    uint8_t column = y;
     AxisMove move;
     Probe probe;
 
@@ -1181,7 +1182,7 @@ void WalkUntilProbeBit1_0BFC(uint8_t slot)
 
 void abi_WalkUntilProbeBit1_0BFC(void)
 {
-    WalkUntilProbeBit1_0BFC(cpu.x);
+    WalkUntilProbeBit1_0BFC(cpu.x, cpu.y);
 }
 
 /*
@@ -3061,9 +3062,9 @@ enum {
     StepWhileLanded0BFESpeeds = 0xCD04,   /* the X speed high byte for each OBJ_WORK_E */
 };
 
-void StepWhileLanded0BFE(uint8_t slot)
+void StepWhileLanded0BFE(uint8_t slot, uint8_t y)
 {
-    uint8_t column;
+    uint8_t column = y;
 
     if (step_list(slot, 0xCD06, 0xCCED, &column) == FRAME_CHANGED) {
         column = RD8(OBJ->work_e[slot]);
@@ -3076,7 +3077,7 @@ void StepWhileLanded0BFE(uint8_t slot)
 
 void abi_StepWhileLanded0BFE(void)
 {
-    StepWhileLanded0BFE(cpu.x);
+    StepWhileLanded0BFE(cpu.x, cpu.y);
 }
 
 /*
@@ -3616,11 +3617,11 @@ void abi_FlipPlayerByScroll0BFF(void)
  * states sink with the player ($D22F) (Stage 07's overlay).
  * HOW: Arms by the state; StepObjectFrames; ClearObjectInY; the falls into $D220.
  * WAITS: no.
- * Entry: X the object. Exit: X kept; no caller reads more.
+ * Entry: X the object; Y as the caller set it (a held frame keeps it). Exit: X kept; no caller reads more.
  */
-void GrabAndSinkPlayer0BFF(uint8_t slot)
+void GrabAndSinkPlayer0BFF(uint8_t slot, uint8_t y)
 {
-    uint8_t state, hit, pit, exit_y = 0;
+    uint8_t state, hit, pit, exit_y = y;
 
     state = RD8(OBJ->state[slot]);
     if (state == 0) {
@@ -3654,7 +3655,7 @@ void GrabAndSinkPlayer0BFF(uint8_t slot)
 
 void abi_GrabAndSinkPlayer0BFF(void)
 {
-    GrabAndSinkPlayer0BFF(cpu.x);
+    GrabAndSinkPlayer0BFF(cpu.x, cpu.y);
 }
 
 /*

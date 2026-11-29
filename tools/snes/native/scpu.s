@@ -153,6 +153,7 @@ Boot:
     sta f:CellUpDone
     sta f:SkipCount
     sta f:LateCount
+    sta f:CellWaitCount
     sep #$20
     .a8
     stz $2200                   ; the SA-1 runs
@@ -256,6 +257,17 @@ Nmi:
     jsr VMark                   ; diagnosis: the line here
 .endif
     jsr OamPart                 ; or once this vertical blank's cells have gone up
+    lda OamLast
+    cmp #4
+    bne :+
+    rep #$20
+    .a16
+    lda f:CellWaitCount
+    inc a
+    sta f:CellWaitCount
+    sep #$20
+    .a8
+:
 .ifdef DIAG
     ldy #1
     jsr OamLog
@@ -823,6 +835,7 @@ OamB:
 PpuCgVer:
     .byte $FF                   ; the sprite colours' version CGRAM holds ($FF: none yet)
 SkipCount = $7F1200             ; diagnosis (16-bit): tables never shown
+CellWaitCount = $7F1204
 LateCount = $7F1202             ; diagnosis (16-bit): tables shown a vertical blank or more late
 OamSrc:
     .word .loword(OamBuf), .loword(OamBuf2)

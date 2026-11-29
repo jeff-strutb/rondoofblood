@@ -411,8 +411,25 @@ Richter, HUD as the original. The lightning flash (1500) shows the sky white whe
    not yet re-uploaded for the table on screen, as in the earlier build (1 in 20).
    Still there: frames of 100-145% where a table takes many new cells (the searches, and now the waits for room in
    the upload ring: 5,900 lines in 3,000 frames, most in the entry); 578 tables never shown, 34 late (item 2).
-2. Cell supply in a vertical blank: SA-1-built register words, merged transfers for contiguous slots, so a gallop
-   step's ~20 cells (and the stage's 15-cell list loads) fit one vertical blank: no table late.
+2. **Stopped (2026-11-29): the cell supply cannot be reached in one vertical blank; needs Jeff's ruling.** Measured
+   (bsnes, frame 3000; `--diag` NmiLines/CellLog, the ready list and VTabLog):
+   - A gallop step's table queues up to 52-54 transfers: 26-27 cell uploads, 3,328 bytes (14 of the 52 are 7 cells
+     needed in both windows, pieces across line 160); the common tables 16-26 transfers (8-13 cells); every
+     transfer 64 bytes (single cells: top and bottom halves, 16 tiles apart in VRAM, 128 bytes apart in ROM).
+   - A transfer costs 1,490 master clocks (21 transfers in lines 229-252): ~540 the DMA, ~950 the S-CPU's setup.
+     A rewritten loop (the ready list's words straight into the DMA registers through the direct page, one budget
+     from the V counter instead of a line read each pair) measured the same rate, so it was not kept.
+   - The time cells have: from the end of the map moves (line 228-244 measured) to the last line a transfer may
+     start with a table waiting (252: its OAM and colours, 800 bytes, from 256), 8-24 lines, 21 transfers at best.
+   - So 3,328 bytes need 19.5 lines of DMA alone (8 clocks a byte): at most 24 are there, and only when the map
+     moves are short; with the setup, 54 lines. No register work makes a 26-cell step fit one vertical blank.
+     What would: the constant one-frame display delay (needs Jeff), or fewer bytes (the split line per frame so few
+     pieces need both windows: -27% here; still 14.5 lines of DMA). Tables of up to ~10 cells fit now when the map
+     moves are short.
+   - Counted (`CellWaitCount`, WRAM $7F1204, always on): vertical blanks that end with the last finished table
+     still waiting for its cells: 1,060 by frame 3,000 (347 of them in the entry, to frame 900); tables never shown
+     578, shown late 34. Many "never shown" are frames past ~88%: the SA-1's frame starts at the end of the S-CPU's
+     vertical blank (line ~255) and a table finished after line 225 misses the next one.
 3. The sound hookup (SOUND.md's SA-1 handover): soundcall.s in its own bank behind JSL (`SNDBANK` in layout.CODE),
    the SPC image and voices through `rom_alloc.take`, SpcUpload/SoundInit/VoiceInit at boot and SoundService in the
    S-CPU's main loop, the CD calls posting to the mailbox, A/N/Z after SndCommand as the call site's MPR4 (a per-copy

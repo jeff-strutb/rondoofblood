@@ -290,7 +290,7 @@ void RiseOrCircle0F6B(uint8_t slot)
     jsr_push(0xB698);
     axis_move_exit_shim(ApplyVelocityY(slot));
     jsr_pop();
-    ListThenScatter0F6B();
+    (void)ListThenScatter0F6B(slot);
 }
 
 void abi_RiseOrCircle0F6B(void)

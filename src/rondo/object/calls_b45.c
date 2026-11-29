@@ -932,7 +932,7 @@ void abi_SlideToStop0EC0(void)
 void SevenFromFrame2_0F6B(uint8_t slot)
 {
     jsr_push(0xB6D7);
-    ListThenScatter0F6B();
+    cpu.y = ListThenScatter0F6B(slot);
     jsr_pop();
     abi_nz(INC8(OBJ->work_e[slot]));
     lda(RD8(OBJ->work_e[slot]));

@@ -13,7 +13,7 @@
 #include "calls_b.h"
 #include "calls_b3.h"
 
-void AnimateThenDrift0EBE(uint8_t slot);
+uint8_t AnimateThenDrift0EBE(uint8_t slot);
 void abi_AnimateThenDrift0EBE(void);
 void AnimateThenDrift161C(uint8_t slot);
 void abi_AnimateThenDrift161C(void);

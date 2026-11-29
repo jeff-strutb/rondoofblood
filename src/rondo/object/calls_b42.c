@@ -220,11 +220,12 @@ void abi_TimeThenHome16CB(void)
  * WHAT IT DOES: Flies on its heading turning to one of the points, speeding up on target and slowing off it.
  * HOW: The calls in turn.
  * WAITS: no.
- * Entry: X object. Exit: no caller reads a register after it.
+ * Entry: X object. Exit: Y as the angle to the point leaves it (a caller keeps it across a CD play).
  */
-void HomeOnPoint16CB(uint8_t slot)
+uint8_t HomeOnPoint16CB(uint8_t slot)
 {
-    uint8_t y = 0, value, index, aim, heading;
+    uint8_t y = 0, value, index, aim, heading, last_y;
+    AngleExit point;
 
     (void)step_list(slot, POINT_LIST, &y, 0xB47A);
     value = RD8(OBJ->work_g[slot]);
@@ -241,7 +242,11 @@ void HomeOnPoint16CB(uint8_t slot)
     WR8(ZP->temp0a, value);
     value = table_byte(POINTS + 3, index);
     WR8(ZP->temp0b, value);
-    aim = angle_to_point(slot, 0xB4AA);
+    jsr_push(0xB4AA);
+    point = AngleToPoint(slot);
+    jsr_pop();
+    aim = point.a;
+    last_y = point.y;                                     /* the turn keeps it */
     heading = (uint8_t)(turn_by(RD8(OBJ->work_e[slot]), aim, 0x02, 0xB4B8) & 0xFE);
     WR8(OBJ->work_e[slot], heading);
     aim = RD8(ZP->temp02);
@@ -249,20 +254,21 @@ void HomeOnPoint16CB(uint8_t slot)
         if (RD8(OBJ->work_f[slot]) >= 0x01 && RD8(OBJ->work_g[slot]) >= 0xC0) {
             WR8(OBJ->work_f[slot], 0x01);
             WR8(OBJ->work_g[slot], 0xC0);
-            return;
+            return last_y;
         }
         SPEED_STEP(OBJ->work_g[slot], OBJ->work_f[slot], add_bytes, false);
-        return;
+        return last_y;
     }
     if (RD8(OBJ->work_f[slot]) == 0 && RD8(OBJ->work_g[slot]) < 0x80) {
-        return;
+        return last_y;
     }
     SPEED_STEP(OBJ->work_g[slot], OBJ->work_f[slot], sub_bytes, true);
+    return last_y;
 }
 
 void abi_HomeOnPoint16CB(void)
 {
-    HomeOnPoint16CB(cpu.x);
+    (void)HomeOnPoint16CB(cpu.x);
 }
 
 /*

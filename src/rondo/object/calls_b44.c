@@ -258,7 +258,7 @@ static void land_tail_(uint8_t slot)
     mover_exit_shim(StopOnLanding(cpu.a, slot, cpu.y, (cpu.p & P_C) != 0), 0x01);
     jsr_pop();
     if ((cpu.p & P_C) == 0) {
-        LeaveWhenOff088B(slot);
+        LeaveWhenOff088B(slot, cpu.y);
         return;
     }
     abi_(abi_ClearStageTimers, 0xB138);
@@ -883,7 +883,7 @@ void FallWithRow6_088B(uint8_t slot)
     probe_(slot, 0x04, 0x09, 0xB2C0);
     lda((uint8_t)(cpu.a & 0x01));
     if (cpu.a == 0) {
-        LeaveWhenOff088B(slot);
+        LeaveWhenOff088B(slot, cpu.y);
         return;
     }
     sound(0x54, 0xB2C9);
@@ -1004,7 +1004,7 @@ void FlyRow16_088B(uint8_t slot)
 {
     row_(0x10, 0xB47C);
     move(slot, 0xB47F);
-    LeaveWhenOff088B(slot);
+    LeaveWhenOff088B(slot, cpu.y);
 }
 
 void abi_FlyRow16_088B(void)
@@ -1041,7 +1041,7 @@ void LandWithBurst088B(uint8_t slot)
         put_(COL(OBJ->work_b), slot, 0x12);
         abi_nz(INC8(OBJ->substate[slot]));
     }
-    LeaveWhenOff088B(slot);
+    LeaveWhenOff088B(slot, cpu.y);
 }
 
 void abi_LandWithBurst088B(void)

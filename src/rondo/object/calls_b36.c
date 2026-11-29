@@ -12,9 +12,9 @@
 #include "calls_b.h"
 #include "calls_b3.h"
 #include "calls_b36.h"
+#include "calls_b43.h"
 #include "calls_lift_c.h"
 
-void abi_LeaveWhenOff088B(void);                           /* object/calls_b43.c */
 
 enum {
     ROUTE_SOUND = 0xC8,
@@ -24,16 +24,6 @@ enum {
     SCATTER_STEPS = 0xB58D, SCATTER_ANGLES = 0xB58F, SCATTER_HEADINGS = 0xB591, SCATTER_LIST = 0xB5A2,
     DOOR_LIST_SLOT = 0x06, DOOR_FADE = 0x0C
 };
-
-/* The jump to LeaveWhenOff088B (calls_b43.c, still on the registers), with A, X and Y as the add left them. */
-static void leave_when_off_shim(uint8_t slot, uint8_t a, uint8_t y)
-{
-    cpu.a = a;
-    abi_nz(a);
-    cpu.x = slot;
-    cpu.y = y;
-    abi_LeaveWhenOff088B();
-}
 
 static uint8_t distance_sum(uint8_t slot, bool carry_in, uint16_t ret)
 {
@@ -72,13 +62,6 @@ static void launch_at_angle(uint8_t slot, uint8_t bits)
     angle = pull8();
     velocity_from(angle, slot, 0xBFEC);
     INC8(OBJ->state[slot]);
-}
-
-/* The registers' C and V as the last add left them, for the routine jumped to. */
-static void add_exit_shim(Sum sum)
-{
-    abi_flag(P_C, sum.carry);
-    abi_flag(P_V, sum.overflow);
 }
 
 /*
@@ -310,8 +293,7 @@ void AccelUntilStill088B(uint8_t slot)
     WR8(OBJ->vx_hi[slot], high.value);
     either = (uint8_t)(high.value | RD8(OBJ->vx_lo[slot]));
     if (either != 0) {
-        add_exit_shim(high);
-        leave_when_off_shim(slot, either, index);
+        LeaveWhenOff088B(slot, index);
         return;
     }
     WR8(OBJ->state[slot], 0x03);

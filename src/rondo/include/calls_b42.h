@@ -19,7 +19,7 @@ void HoldPlayer16CC(uint8_t slot);
 void abi_HoldPlayer16CC(void);
 void TimeThenHome16CB(uint8_t slot);
 void abi_TimeThenHome16CB(void);
-void HomeOnPoint16CB(uint8_t slot);
+uint8_t HomeOnPoint16CB(uint8_t slot);
 void abi_HomeOnPoint16CB(void);
 void HomeAboveSlot16_0E0C(uint8_t slot);
 void abi_HomeAboveSlot16_0E0C(void);

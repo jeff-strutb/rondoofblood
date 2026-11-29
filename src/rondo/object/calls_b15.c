@@ -184,25 +184,26 @@ static FrameStep step_list_both(uint8_t slot, uint16_t list, bool low_first, uin
  * WHAT IT DOES: Faces the player and animates; with carry set from that, moves across at the speed OBJ_WORK_E picks.
  * HOW: The calls in turn.
  * WAITS: no.
- * Entry: X object. Exit: as the last call, compare or load left them.
+ * Entry: X object. Exit: Y OBJ_WORK_E when it moved, else as the animation left it.
  */
-void AnimateThenDrift0EBE(uint8_t slot)
+uint8_t AnimateThenDrift0EBE(uint8_t slot)
 {
     uint8_t index, speed;
 
     resident_call(slot, 0, 0xCB75, 0xCB86);             /* face and animate: C a new frame */
     if ((cpu.p & P_C) == 0) {
-        return;
+        return cpu.y;
     }
     index = RD8(OBJ->work_e[slot]);
     speed = rd8((uint16_t)(0xCB84 + index));
     WR8(OBJ->vx_hi[slot], speed);
     move_x(slot, 0xCB83);
+    return index;
 }
 
 void abi_AnimateThenDrift0EBE(void)
 {
-    AnimateThenDrift0EBE(cpu.x);
+    (void)AnimateThenDrift0EBE(cpu.x);
 }
 
 /*

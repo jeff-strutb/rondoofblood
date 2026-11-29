@@ -4,7 +4,7 @@
 ; WHAT IT DOES: Sets the timers, takes a speed from a random row; substate on, then LandWithRow4_088B.
 ; HOW: The calls in turn.
 ; WAITS: no.
-; Entry: X object. Exit: as the last call, compare or load left them.
+; Entry: X object. Exit: no caller reads a register after it.
 RandomRowThenFall088B:
     lda a:OBJ_SUBSTATE,x
     bne LandWithRow4_088B
@@ -21,7 +21,7 @@ RandomRowThenFall088B:
 ; WHAT IT DOES: Falls on list row 4; on landing clears the timers, state 3 and two sounds; else LeaveWhenOff088B.
 ; HOW: The calls in turn.
 ; WAITS: no.
-; Entry: X object. Exit: as the last call, compare or load left them.
+; Entry: X object. Exit: no caller reads a register after it.
 LandWithRow4_088B:
     ldy #$04
     jsr StepListByIndex088A
@@ -40,7 +40,7 @@ LandWithRow4_088B:
 ; WHAT IT DOES: Once off the screen: sounds $54 and 2, the timers cleared, state 10.
 ; HOW: The calls in turn.
 ; WAITS: no.
-; Entry: X object. Exit: as the last call, compare or load left them.
+; Entry: X object, Y (it reaches the sound commands). Exit: no caller reads a register after it.
 LeaveWhenOff088B:
     lda a:OBJ_X_HI,x
     ora a:OBJ_Y_HI,x
@@ -74,7 +74,7 @@ LeaveWhenOff088B_at1:
 ; WHAT IT DOES: While slot $10 is on the first screen runs its handler by OBJ_WORK_D; else ClearFrame.
 ; HOW: The calls in turn.
 ; WAITS: no.
-; Entry: X object. Exit: as the last call, compare or load left them.
+; Entry: X object. Exit: no caller reads a register after it.
 LoadThenByWorkOverOrigin088BHandlers = $B6BF ; handler by step
 LoadThenByWorkOverOrigin088B:
     lda a:OBJ_STATE,x
@@ -106,7 +106,7 @@ LoadThenByWorkOverOrigin088B_at0:
 ; WHAT IT DOES: Loads and takes a heading by the start argument.
 ; HOW: The calls in turn.
 ; WAITS: no.
-; Entry: X object. Exit: as the last call, compare or load left them.
+; Entry: X object. Exit: no caller reads a register after it.
 LoadHeadingByArg0E0CHeadings = $BDA1 ; heading by argument
 LoadHeadingByArg0E0C:
     lda a:OBJ_STATE,x
@@ -127,7 +127,7 @@ LoadHeadingByArg0E0C:
 ; WHAT IT DOES: Plays the list at $BDB7 and moves.
 ; HOW: The calls in turn.
 ; WAITS: no.
-; Entry: X object. Exit: as the last call, compare or load left them.
+; Entry: X object. Exit: no caller reads a register after it.
 ListAndMove0E0C_5A8:
     lda #$B7
     sta z:zTemp10
@@ -143,7 +143,7 @@ ListAndMove0E0C_5A8:
 ; WHAT IT DOES: The routine at $D400 of the stage's bank 12 in MPR6, then bank 9 again.
 ; HOW: The calls in turn.
 ; WAITS: no.
-; Entry: Exit: as the last call, compare or load left them.
+; Entry: X and Y reach the bank's routine. Exit: no caller reads a register after it.
 Bank12EntryD400 = $D400 ; a routine of the bank mapped here
 CallD400InBank12_0EBA:
     lda #$0C
@@ -163,7 +163,7 @@ CallD400InBank12_0EBA:
 ; WHAT IT DOES: The routine at $D403 of the stage's bank 12 in MPR6, then bank 9 again.
 ; HOW: The calls in turn.
 ; WAITS: no.
-; Entry: Exit: as the last call, compare or load left them.
+; Entry: X and Y reach the bank's routine. Exit: no caller reads a register after it.
 Bank12EntryD403 = $D403 ; a routine of the bank mapped here
 CallD403InBank12_0EBA:
     lda #$0C
@@ -183,7 +183,7 @@ CallD403InBank12_0EBA:
 ; WHAT IT DOES: The routine at $D406 of the stage's bank 12 in MPR6, then bank 9 again.
 ; HOW: The calls in turn.
 ; WAITS: no.
-; Entry: Exit: as the last call, compare or load left them.
+; Entry: X and Y reach the bank's routine. Exit: no caller reads a register after it.
 Bank12EntryD406 = $D406 ; a routine of the bank mapped here
 CallD406InBank12_0EBA:
     lda #$0C
@@ -203,7 +203,7 @@ CallD406InBank12_0EBA:
 ; WHAT IT DOES: Once: loads, takes the frame from the start argument, sprite set 6.
 ; HOW: The calls in turn.
 ; WAITS: no.
-; Entry: X object. Exit: as the last call, compare or load left them.
+; Entry: X object. Exit: no caller reads a register after it.
 LoadFrameByArgSet6_0EBB:
     lda a:OBJ_STATE,x
     bne LoadFrameByArgSet6_0EBB_at0
@@ -221,7 +221,7 @@ LoadFrameByArgSet6_0EBB_at0:
 ; WHAT IT DOES: Sets the raster by the screen's side; every 128 frames starts a kind $A3 piece to the left.
 ; HOW: The calls in turn.
 ; WAITS: no.
-; Entry: X object. Exit: as the last call, compare or load left them.
+; Entry: X object. Exit: no caller reads a register after it.
 SpawnByScreenSide0EBC:
     lda a:OBJ_STATE,x
     bne SpawnByScreenSide0EBC_at0
@@ -258,7 +258,7 @@ SpawnByScreenSide0EBC_at2:
 ; WHAT IT DOES: Shows its frame, a dot higher when bit 6 of the scroll Y differs from $3E54.
 ; HOW: The calls in turn.
 ; WAITS: no.
-; Entry: X object. Exit: as the last call, compare or load left them.
+; Entry: X object. Exit: no caller reads a register after it.
 BobByScrollBit0EBC:
     jsr LoadFrameByArgSet6_0EBB
     lda a:ScrollYLo
@@ -275,7 +275,7 @@ BobByScrollBit0EBC_at0:
 ; WHAT IT DOES: The state for FrameByWorkOrRun0EBD.
 ; HOW: The calls in turn.
 ; WAITS: no.
-; Entry: X object. Exit: as the last call, compare or load left them.
+; Entry: X object. Exit: no caller reads a register after it.
 StateThenFrameByWork0EBD:
     lda a:OBJ_STATE,x
 
@@ -285,7 +285,7 @@ StateThenFrameByWork0EBD:
 ; WHAT IT DOES: Z set: loads with the frame by OBJ_WORK_D; else CountThenKind9B_0EBD.
 ; HOW: The calls in turn.
 ; WAITS: no.
-; Entry: X object. Exit: as the last call, compare or load left them.
+; Entry: X object, Z set for a new object. Exit: no caller reads a register after it.
 FrameByWorkOrRun0EBDFrames = $C0CE ; frame by choice
 FrameByWorkOrRun0EBD:
     bne CountThenKind9B_0EBD
@@ -301,7 +301,7 @@ FrameByWorkOrRun0EBD:
 ; WHAT IT DOES: Falls until OBJ_WORK_E runs out, then becomes kind $9B.
 ; HOW: The calls in turn.
 ; WAITS: no.
-; Entry: X object. Exit: as the last call, compare or load left them.
+; Entry: X object. Exit: no caller reads a register after it.
 CountThenKind9B_0EBD:
     dec a:OBJ_WORK_E,x
     bne CountThenKind9B_0EBD_at0
@@ -319,7 +319,7 @@ CountThenKind9B_0EBD_at0:
 ; WHAT IT DOES: Faces the player, chooses an act and steps the state.
 ; HOW: The calls in turn.
 ; WAITS: no.
-; Entry: X object. Exit: as the last call, compare or load left them.
+; Entry: X object. Exit: no caller reads a register after it.
 FaceThenChoose0EBE:
     jsr VecSideOfPlayer
     and #$01
@@ -335,7 +335,7 @@ FaceThenChoose0EBE:
 ; WHAT IT DOES: Drifts toward the player; within 76 dots state 3; then TurnAtEdges0EBE.
 ; HOW: The calls in turn.
 ; WAITS: no.
-; Entry: X object. Exit: as the last call, compare or load left them.
+; Entry: X object. Exit: no caller reads a register after it.
 ChaseNear0EBE:
     jsr AnimateThenDrift0EBE
     jsr VecSideOfPlayer
@@ -355,7 +355,7 @@ ChaseNear0EBE_at0:
 ; WHAT IT DOES: State 5 at a ledge or wall; else state 4 once OBJ_WORK_D runs out.
 ; HOW: The calls in turn.
 ; WAITS: no.
-; Entry: X object. Exit: as the last call, compare or load left them.
+; Entry: X object, Y and C (they reach the terrain probe). Exit: no caller reads a register after it.
 TurnAtEdges0EBE:
     lda #$04
     sta z:zProduct1
@@ -395,7 +395,7 @@ TurnAtEdges0EBE_at2:
 ; WHAT IT DOES: Drifts away from the player; from 108 dots state 2; then TurnAtEdges0EBE.
 ; HOW: The calls in turn.
 ; WAITS: no.
-; Entry: X object. Exit: as the last call, compare or load left them.
+; Entry: X object. Exit: no caller reads a register after it.
 RetreatFar0EBE:
     jsr AnimateThenDrift0EBE
     jsr VecSideOfPlayer
@@ -416,7 +416,7 @@ RetreatFar0EBE_at0:
 ; WHAT IT DOES: Loads and runs PieceWhenDue0EBF four times; later runs it each time OBJ_WORK_D is 0.
 ; HOW: The calls in turn.
 ; WAITS: no.
-; Entry: X object. Exit: as the last call, compare or load left them.
+; Entry: X object. Exit: no caller reads a register after it.
 FourPiecesThenCount0EBF:
     lda a:OBJ_STATE,x
     bne FourPiecesThenCount0EBF_at0
@@ -442,7 +442,7 @@ FourPiecesThenCount0EBF_at0:
 ; WHAT IT DOES: Starts the next kind of eight in a free slot of $20-$27 (argument 0), else PieceAtLevelEnd0EBF.
 ; HOW: The calls in turn.
 ; WAITS: no.
-; Entry: X object. Exit: as the last call, compare or load left them.
+; Entry: X object. Exit: no caller reads a register after it.
 PieceWhenDue0EBFKinds = $D542 ; kind by count
 PieceWhenDue0EBF:
     lda a:OBJ_START_ARG,x
@@ -468,7 +468,7 @@ PieceWhenDue0EBF_at0:
 ; WHAT IT DOES: Short of the level's end: starts kind $38 in a free slot of $10-$12.
 ; HOW: The calls in turn.
 ; WAITS: no.
-; Entry: X object. Exit: as the last call, compare or load left them.
+; Entry: X object. Exit: no caller reads a register after it.
 PieceAtLevelEnd0EBF:
     lda a:ScrollXHiScreen
     cmp a:ScrollXMaxHi
@@ -505,7 +505,7 @@ PieceAtLevelEnd0EBF_at2:
 ; WHAT IT DOES: Steps its list; every eighth frame starts a kind $9C piece in slots $12-$1F scattered around.
 ; HOW: The calls in turn.
 ; WAITS: no.
-; Entry: X object. Exit: as the last call, compare or load left them.
+; Entry: X object. Exit: Y the list index, or the slot searched or filled (a caller sounds with it).
 ListThenScatter0F6B:
     jsr StepListByNumberTable
     tst #$07,z:zWaveCounter
@@ -545,7 +545,7 @@ ListThenScatter0F6B_at1:
 ; WHAT IT DOES: Loads and heads for the player, off by a random angle, at a random speed of four.
 ; HOW: The calls in turn.
 ; WAITS: no.
-; Entry: X object. Exit: as the last call, compare or load left them.
+; Entry: X object. Exit: no caller reads a register after it.
 LoadAimScattered10CDSpeeds = $C1D0 ; speed word by chance
 LoadAimScattered10CD:
     lda a:OBJ_STATE,x
@@ -578,7 +578,7 @@ LoadAimScattered10CD:
 ; WHAT IT DOES: Plays the list at $C1F8 and moves; hit box on at frame $70; cleared at its end.
 ; HOW: The calls in turn.
 ; WAITS: no.
-; Entry: X object. Exit: as the last call, compare or load left them.
+; Entry: X object. Exit: no caller reads a register after it.
 ListMoveUntil10CD:
     lda #$F8
     sta z:zTemp10
@@ -603,7 +603,7 @@ ListMoveUntil10CD_at1:
 ; WHAT IT DOES: While the player is low, starts copies of its works as its delay runs out.
 ; HOW: The calls in turn.
 ; WAITS: no.
-; Entry: X object. Exit: as the last call, compare or load left them.
+; Entry: X object. Exit: no caller reads a register after it.
 RearmWhileLow10CD:
     lda a:OBJ_STATE,x
     bne RearmWhileLow10CD_at0
@@ -643,7 +643,7 @@ RearmWhileLow10CD_at3:
 ; WHAT IT DOES: Orbits with top speed 6; once slot $10's OBJ_WORK_I is set takes it into OBJ_WORK_L and goes to state 3.
 ; HOW: The calls in turn.
 ; WAITS: no.
-; Entry: X object. Exit: as the last call, compare or load left them.
+; Entry: X object. Exit: no caller reads a register after it.
 OrbitThenAct13FC:
     lda #$F7
     sta z:zTemp10
@@ -672,7 +672,7 @@ OrbitThenAct13FC_at0:
 ; WHAT IT DOES: Swoops turning to a point beside the player until the time in OBJ_WORK_H-I runs out; then substate on.
 ; HOW: The calls in turn.
 ; WAITS: no.
-; Entry: X object. Exit: as the last call, compare or load left them.
+; Entry: X object. Exit: no caller reads a register after it.
 SwoopWhileTimed13FC:
     lda #$E9
     sta z:zTemp10
@@ -735,7 +735,7 @@ SwoopWhileTimed13FC_at0:
 ; WHAT IT DOES: Orbits for OBJ_WORK_I counts, then raster effect $0B from line $BF, hit box on, substate on.
 ; HOW: The calls in turn.
 ; WAITS: no.
-; Entry: X object. Exit: as the last call, compare or load left them.
+; Entry: X object. Exit: no caller reads a register after it.
 OrbitCountThenRaster13FC:
     lda #$F7
     sta z:zTemp10
@@ -773,7 +773,7 @@ OrbitCountThenRaster13FC_at0:
 ; WHAT IT DOES: Orbits with top speed 4; once slot $10's OBJ_WORK_I is set takes it into OBJ_WORK_L and goes to state 3.
 ; HOW: The calls in turn.
 ; WAITS: no.
-; Entry: X object. Exit: as the last call, compare or load left them.
+; Entry: X object. Exit: no caller reads a register after it.
 OrbitThenAct13FD:
     lda #$F7
     sta z:zTemp10
@@ -802,7 +802,7 @@ OrbitThenAct13FD_at0:
 ; WHAT IT DOES: Swoops turning to a point beside the player until the time in OBJ_WORK_H-I runs out; then substate on.
 ; HOW: The calls in turn.
 ; WAITS: no.
-; Entry: X object. Exit: as the last call, compare or load left them.
+; Entry: X object. Exit: no caller reads a register after it.
 SwoopWhileTimed13FD:
     lda #$E9
     sta z:zTemp10
@@ -865,7 +865,7 @@ SwoopWhileTimed13FD_at0:
 ; WHAT IT DOES: Moves until slots $11 and $12 are both at substate 2, then the state on.
 ; HOW: The calls in turn.
 ; WAITS: no.
-; Entry: X object. Exit: as the last call, compare or load left them.
+; Entry: X object. Exit: no caller reads a register after it.
 MoveUntilBothReady13FD:
     jsr MoveTurningToSlot0_13FD
     lda a:OBJ_SUBSTATE+17
@@ -888,7 +888,7 @@ MoveUntilBothReady13FD_at0:
 ; WHAT IT DOES: Homes; on five counts starts a script; at 0, EndHoming16CB.
 ; HOW: The calls in turn.
 ; WAITS: no.
-; Entry: X object. Exit: as the last call, compare or load left them.
+; Entry: X object. Exit: no caller reads a register after it.
 HomeWithCues16CBCounts = $B42D ; counts with a script
 HomeWithCues16CBScripts = $B432 ; script by count
 HomeWithCues16CB:
@@ -918,7 +918,7 @@ HomeWithCues16CB_at0:
 ; WHAT IT DOES: Changes the bits of zField8E, plays the track again, hit box on, state on.
 ; HOW: The calls in turn.
 ; WAITS: no.
-; Entry: X object. Exit: as the last call, compare or load left them.
+; Entry: X object, Y (kept on the stack by the CD play). Exit: no caller reads a register after it.
 EndHoming16CB:
     rmb3 z:zField8E
     rmb4 z:zField8E
@@ -939,7 +939,7 @@ EndHoming16CB:
 ; WHAT IT DOES: Homes and spawns; after OBJ_WORK_D with slot $16 empty goes back to state 2.
 ; HOW: The calls in turn.
 ; WAITS: no.
-; Entry: X object. Exit: as the last call, compare or load left them.
+; Entry: X object. Exit: no caller reads a register after it.
 HomeSpawningThenRest16CB:
     jsr SpawnFromCount32_16CB
     jsr HomeOnPoint16CB
@@ -963,7 +963,7 @@ HomeSpawningThenRest16CB_at1:
 ; WHAT IT DOES: Every fourth count starts a kind $9A drop at a random place across, with sound $19 every sixteenth.
 ; HOW: The calls in turn.
 ; WAITS: no.
-; Entry: X object. Exit: as the last call, compare or load left them.
+; Entry: X object, Y (it reaches the sound command). Exit: no caller reads a register after it.
 DripAbove16CC:
     lda a:OBJ_WORK_D,x
     and #$03
@@ -1002,7 +1002,7 @@ DripAbove16CC_at0:
 ; WHAT IT DOES: OBJ_WORK_D on by 2; slot $11 also runs HoldPlayer16CC.
 ; HOW: The calls in turn.
 ; WAITS: no.
-; Entry: X object. Exit: as the last call, compare or load left them.
+; Entry: X object. Exit: no caller reads a register after it.
 CountThenHold16CC:
     lda a:OBJ_WORK_D,x
     clc
@@ -1020,7 +1020,7 @@ CountThenHold16CC_at0:
 ; WHAT IT DOES: Loads, steps by facing and takes a speed.
 ; HOW: The calls in turn.
 ; WAITS: no.
-; Entry: X object. Exit: as the last call, compare or load left them.
+; Entry: X object. Exit: no caller reads a register after it.
 LoadAimByFacing18DCSteps = $BF39 ; first vx_hi by facing
 LoadAimByFacing18DCSpeeds = $BF3B ; vx by facing
 LoadAimByFacing18DC:
@@ -1047,7 +1047,7 @@ LoadAimByFacing18DC:
 ; WHAT IT DOES: Flies speeding up with a list channel; every other count drops a kind $2A piece.
 ; HOW: The calls in turn.
 ; WAITS: no.
-; Entry: X object. Exit: as the last call, compare or load left them.
+; Entry: X object. Exit: no caller reads a register after it.
 FlyAccelDropping18DCAccel = $BF3F ; vx change by facing
 FlyAccelDropping18DC:
     lda #$8F
@@ -1091,7 +1091,7 @@ FlyAccelDropping18DC_at0:
 ; WHAT IT DOES: Loads a piece at its place by slot, then OrbitSlot16_18DD.
 ; HOW: The calls in turn.
 ; WAITS: no.
-; Entry: X object. Exit: as the last call, compare or load left them.
+; Entry: X object. Exit: no caller reads a register after it.
 LoadOrbiter18DDHeadings = $C054 ; heading by slot
 LoadOrbiter18DDPlaces = $C058 ; x, y by slot
 LoadOrbiter18DD:
@@ -1129,7 +1129,7 @@ LoadOrbiter18DD:
 ; WHAT IT DOES: Spirals toward slot $10 ever faster; cleared once on the other side of it.
 ; HOW: The calls in turn.
 ; WAITS: no.
-; Entry: X object. Exit: as the last call, compare or load left them.
+; Entry: X object. Exit: no caller reads a register after it.
 OrbitSlot16_18DDSides = $C0C1 ; side kept by slot
 OrbitSlot16_18DD:
     lda a:OBJ_WORK_F,x

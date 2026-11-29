@@ -308,7 +308,7 @@ TimeThenHome16CB_at0:
 ; WHAT IT DOES: Flies on its heading turning to one of the points, speeding up on target and slowing off it.
 ; HOW: The calls in turn.
 ; WAITS: no.
-; Entry: X object. Exit: no caller reads a register after it.
+; Entry: X object. Exit: Y as the angle to the point leaves it (a caller keeps it across a CD play).
 HomeOnPoint16CBPoints = $B510 ; x and y words by choice
 HomeOnPoint16CB:
     lda #$30

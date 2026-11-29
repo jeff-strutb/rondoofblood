@@ -134,7 +134,7 @@ ListThenResetOther0EBD_at0:
 ; WHAT IT DOES: Faces the player and animates; with carry set from that, moves across at the speed OBJ_WORK_E picks.
 ; HOW: The calls in turn.
 ; WAITS: no.
-; Entry: X object. Exit: as the last call, compare or load left them.
+; Entry: X object. Exit: Y OBJ_WORK_E when it moved, else as the animation left it.
 AnimateThenDrift0EBESpeeds = $CB84 ; vx high byte by OBJ_WORK_E
 AnimateThenDrift0EBE:
     cly

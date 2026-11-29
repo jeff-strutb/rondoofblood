@@ -3,7 +3,7 @@
 ; WHAT IT DOES: On the first screen follows its rider ($C83D); once the object OBJ_START_ARG names is hit, goes on.
 ; HOW: A read of that object's hit type.
 ; WAITS: no.
-; Entry: X object. Exit: as the last instruction, call or jump left them.
+; Entry: X the object. Exit: X kept; no caller reads more (it ends an object's handler).
 AdvanceWhenRiderHit07DE:
     lda a:OBJ_X_HI,x
     bne AdvanceWhenRiderHit07DE_at0
@@ -20,7 +20,7 @@ AdvanceWhenRiderHit07DE_at0:
 ; WHAT IT DOES: With an argument under $80, on the first screen: takes the place of the object it names and moves down 4.
 ; HOW: CopyObjectPlaceBack and a tail jump to ApplyVelocityY.
 ; WAITS: no.
-; Entry: X object. Exit: as the last instruction, call or jump left them.
+; Entry: X the object. Exit: X kept; its callers read no register after it.
 FollowCarrier07DE:
     lda a:OBJ_START_ARG,x
     bmi FollowCarrier07DE_at0
@@ -41,7 +41,7 @@ FollowCarrier07DE_at0:
 ; a hit box and 3 health, and six kind $35 segments two slots on, with their numbers, waits $03 up by 8 and parent.
 ; HOW: A loop of ClearObjectInY and StartObjectAtPlace.
 ; WAITS: no.
-; Entry: X object. Exit: as the last instruction, call or jump left them.
+; Entry: X the object. Exit: X kept; no caller reads more (it ends an object's handler).
 RaiseSixSegments07DEList = $C8BC ; a frame list
 RaiseSixSegments07DE:
     jsr FollowCarrier07DE
@@ -100,7 +100,7 @@ RaiseSixSegments07DE_at2:
 ; the cosine of OBJ_FALL_LO ($0140 plus).
 ; HOW: AngleToPlayerOffset, TurnAngleToward, ScaleByCosine, SetVelocityFromAngle.
 ; WAITS: no.
-; Entry: X object. Exit: as the last instruction, call or jump left them.
+; Entry: X the object. Exit: X kept; no caller reads more (it ends an object's handler).
 HomingOnPlayer07DEList = $C922 ; a frame list
 HomingOnPlayer07DE:
     lda #$22
@@ -149,7 +149,7 @@ HomingOnPlayer07DE:
 ; WHAT IT DOES: Counts OBJ_PIECE_PLACE out and clears the object.
 ; HOW: A countdown.
 ; WAITS: no.
-; Entry: X object. Exit: as the last instruction, call or jump left them.
+; Entry: X the object. Exit: X kept; no caller reads more (it ends an object's handler).
 CountThenClear07DE:
     dec a:OBJ_PIECE_PLACE,x
     bne CountThenClear07DE_at0
@@ -162,7 +162,7 @@ CountThenClear07DE_at0:
 ; WHAT IT DOES: Goes to the state's handler.
 ; HOW: A table of handlers at $C946.
 ; WAITS: no.
-; Entry: X object. Exit: as the last instruction, call or jump left them.
+; Entry: X the object. Exit: as the handler leaves them.
 ByState07DEC934States = $C946 ; a handler per state
 ByState07DEC934:
     lda a:OBJ_STATE,x
@@ -179,7 +179,7 @@ ByState07DEC934:
 ; WHAT IT DOES: Follows its body; once the body is in state 3, counts OBJ_PIECE_NEXT out, takes its frame and a wait of $40.
 ; HOW: The body's slot in OBJ_WORK_L.
 ; WAITS: no.
-; Entry: X object. Exit: as the last instruction, call or jump left them.
+; Entry: X the object. Exit: X kept; no caller reads more (it ends an object's handler).
 SegmentWaitForBody07DEFrames = $C970 ; frames by segment
 SegmentWaitForBody07DE:
     ldy a:OBJ_WORK_L,x
@@ -204,7 +204,7 @@ SegmentWaitForBody07DE_at0:
 ; sound $10. Else swings: the radius grows to six steps, and the angle swings by a pendulum of two accelerations.
 ; HOW: ScaleByCosine; a 16-bit angle and speed.
 ; WAITS: no.
-; Entry: X object. Exit: as the last instruction, call or jump left them.
+; Entry: X the object. Exit: X kept; no caller reads more (it ends an object's handler).
 SegmentSwing07DEPulls = $C9F6 ; acceleration words by half
 SegmentSwing07DE:
     ldy a:OBJ_WORK_L,x
@@ -270,7 +270,8 @@ SegmentSwing07DE_at2:
 ; before and 4 down, others from the one before.
 ; HOW: CopyObjectPlaceBack, SetVelocityFromAngle, ApplyVelocity.
 ; WAITS: no.
-; Entry: X object. Exit: as the last instruction, call or jump left them.
+; Entry: X the object. Exit: X kept, Y 0 (SetVelocityFromAngle's, which ApplyVelocity keeps); SegmentSwing07DE's sound
+; takes that Y.
 PlaceAlongChain07DE:
     txa
     tay
@@ -303,7 +304,7 @@ PlaceAlongChain07DE_at1:
 ; WHAT IT DOES: Goes to the state's handler.
 ; HOW: A table of handlers at $CA43.
 ; WAITS: no.
-; Entry: X object. Exit: as the last instruction, call or jump left them.
+; Entry: X the object. Exit: as the handler leaves them.
 ByState07DECA31States = $CA43 ; a handler per state
 ByState07DECA31:
     lda a:OBJ_STATE,x
@@ -320,7 +321,7 @@ ByState07DECA31:
 ; WHAT IT DOES: Takes the attribute and place of the slot below and the frame for the angle to the player.
 ; HOW: AngleToPlayer in eighths from frame $85.
 ; WAITS: no.
-; Entry: X object. Exit: as the last instruction, call or jump left them.
+; Entry: X the object. Exit: X kept; no caller reads more (it ends an object's handler).
 FaceFrameTowardPlayer07DE:
     lda a:OBJ_SPRITE_ATTR-1,x
     sta a:OBJ_SPRITE_ATTR,x
@@ -349,7 +350,7 @@ FaceFrameTowardPlayer07DE:
 ; OBJ_PIECE_NEXT out between emissions.
 ; HOW: A loop with Y on the stack.
 ; WAITS: no.
-; Entry: X object. Exit: as the last instruction, call or jump left them.
+; Entry: X the object. Exit: X kept; no caller reads more (it ends an object's handler).
 EmitFourThenWait07DE:
     lda a:OBJ_STATE,x
     bne EmitFourThenWait07DE_at1
@@ -379,7 +380,7 @@ EmitFourThenWait07DE_at1:
 ; OBJ_START_ARG.
 ; HOW: FindEmptyOf20to27_07DE.
 ; WAITS: no.
-; Entry: X object. Exit: as the last instruction, call or jump left them.
+; Entry: X the object. Exit: X kept; its callers read no register after it.
 EmitOneOfEight07DEKinds = $CAA9 ; eight kinds
 EmitOneOfEight07DE:
     inc a:OBJ_PIECE_PLACE,x
@@ -402,7 +403,7 @@ EmitOneOfEight07DE_at0:
 ; WHAT IT DOES: Clears and gives in Y the first empty slot of $20-$27, carry set; carry clear when none is.
 ; HOW: A walk of the kinds, then ClearObjectInY.
 ; WAITS: no.
-; Entry: none. Exit: C found, Y the slot.
+; Entry: nothing. Exit: true (C set) with Y the first empty slot of $20 to $27, cleared; else C clear, Y $28.
 FindEmptyOf20to27_07DE:
     ldy #$20
 FindEmptyOf20to27_07DE_at0:
@@ -423,7 +424,7 @@ FindEmptyOf20to27_07DE_at1:
 ; WHAT IT DOES: Counts the rise down ($CAF0), takes a hit ($CB13) and goes to the state's handler.
 ; HOW: A table of handlers at $CADC.
 ; WAITS: no.
-; Entry: X object. Exit: as the last instruction, call or jump left them.
+; Entry: X the object. Exit: as the handler leaves them.
 AscendHitThenByState07DEStates = $CADC ; a handler per state
 AscendHitThenByState07DE:
     jsr CountRiseTime07DE
@@ -442,7 +443,7 @@ AscendHitThenByState07DE:
 ; WHAT IT DOES: In state 5 counts the 16-bit OBJ_SWOOP_SPEED out and goes to state 8.
 ; HOW: A 16-bit decrement.
 ; WAITS: no.
-; Entry: X object. Exit: as the last instruction, call or jump left them.
+; Entry: X the object. Exit: X kept; AscendHitThenByState07DE reads no register after it.
 CountRiseTime07DE:
     lda a:OBJ_STATE,x
     cmp #$05
@@ -466,7 +467,7 @@ CountRiseTime07DE_at0:
 ; WHAT IT DOES: A hit under state 9 turns it into sprite set 3 rising slowly, without a hit box, in state 9.
 ; HOW: Stores.
 ; WAITS: no.
-; Entry: X object. Exit: as the last instruction, call or jump left them.
+; Entry: X the object. Exit: X kept; AscendHitThenByState07DE reads no register after it.
 DieWhenHit07DE:
     lda a:OBJ_HIT_STATUS,x
     and #$80
@@ -495,7 +496,7 @@ DieWhenHit07DE_at0:
 ; at -0.75.
 ; HOW: NextRandom and a table.
 ; WAITS: no.
-; Entry: X object. Exit: as the last instruction, call or jump left them.
+; Entry: X the object. Exit: X kept; no caller reads more (it ends an object's handler).
 SetUpGhost07DELives = $CB72 ; lives
 SetUpGhost07DE:
     jsr VecLoadObjectRecord
@@ -523,7 +524,7 @@ SetUpGhost07DE:
 ; WHAT IT DOES: Puts the object at a random X and Y from the tables, shifted to the screen edge the camera moves toward.
 ; HOW: Two NextRandom and ShiftByScrollDirection07DE.
 ; WAITS: no.
-; Entry: X object. Exit: as the last instruction, call or jump left them.
+; Entry: X the object. Exit: X kept; SetUpGhost07DE reads no register after it.
 RandomPlaceByScroll07DEX = $CB9C ; eight X
 RandomPlaceByScroll07DEY = $CBA4 ; four Y
 RandomPlaceByScroll07DE:
@@ -547,7 +548,7 @@ RandomPlaceByScroll07DE:
 ; WHAT IT DOES: When the camera scrolls sideways, moves X by the table's step for its direction.
 ; HOW: The sign of ScrollSpeedX.
 ; WAITS: no.
-; Entry: X object. Exit: as the last instruction, call or jump left them.
+; Entry: X the object. Exit: X kept; RandomPlaceByScroll07DE reads no register after it.
 ShiftByScrollDirection07DESteps = $CBC7 ; X words by direction
 ShiftByScrollDirection07DE:
     lda a:ScrollSpeedX
@@ -572,7 +573,7 @@ ShiftByScrollDirection07DE_at0:
 ; WHAT IT DOES: Sways sideways on the cosine of OBJ_WORK_J and rises; above Y $E0 on the first screen goes on.
 ; HOW: ScaleByCosine, ApplyVelocityX and ApplyVelocity.
 ; WAITS: no.
-; Entry: X object. Exit: as the last instruction, call or jump left them.
+; Entry: X the object. Exit: X kept; no caller reads more (it ends an object's handler).
 SwayAndRise07DE:
     lda #$A0
     sta z:zTemp00
@@ -602,7 +603,7 @@ SwayAndRise07DE_at0:
 ; more from the player, leaps with a random speed, sound $8F, and goes on.
 ; HOW: ScaleBySine and ScaleByCosine.
 ; WAITS: no.
-; Entry: X object. Exit: as the last instruction, call or jump left them.
+; Entry: X the object. Exit: X kept; no caller reads more (it ends an object's handler).
 GhostDrift07DELeaps = $CC79 ; X speed words
 GhostDrift07DEList = $CC89 ; a frame list
 GhostDrift07DE:

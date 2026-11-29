@@ -2,6 +2,7 @@
 #ifndef RONDO_STAGE04_OBJECTS_F_H
 #define RONDO_STAGE04_OBJECTS_F_H
 
+#include <stdbool.h>
 #include <stdint.h>
 
 void AdvanceWhenRiderHit07DE(uint8_t slot);
@@ -30,7 +31,7 @@ void EmitFourThenWait07DE(uint8_t slot);
 void abi_EmitFourThenWait07DE(void);
 void EmitOneOfEight07DE(uint8_t slot);
 void abi_EmitOneOfEight07DE(void);
-void FindEmptyOf20to27_07DE(uint8_t slot);
+bool FindEmptyOf20to27_07DE(uint8_t *found);
 void abi_FindEmptyOf20to27_07DE(void);
 void AscendHitThenByState07DE(uint8_t slot);
 void abi_AscendHitThenByState07DE(void);

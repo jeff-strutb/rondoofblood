@@ -1097,9 +1097,9 @@ TerrainLookupAltE:
     pla
     asl a
     tay
-    lda a:$BD92,y
+    lda a:TerrainProbeTablesE,y
     sta z:zTemp0C
-    lda a:$BD93,y
+    lda a:TerrainProbeTablesE+1,y
     sta z:zTemp0D
     cly
     sty z:zTemp0A
@@ -1244,9 +1244,9 @@ TerrainLookupAltF:
     pla
     asl a
     tay
-    lda a:$D658,y
+    lda a:TerrainProbeTablesF,y
     sta z:zTemp0C
-    lda a:$D659,y
+    lda a:TerrainProbeTablesF+1,y
     sta z:zTemp0D
     cly
     sty z:zTemp0A
@@ -1391,9 +1391,9 @@ TerrainLookupAltG:
     pla
     asl a
     tay
-    lda a:$D771,y
+    lda a:TerrainProbeTablesG,y
     sta z:zTemp0C
-    lda a:$D772,y
+    lda a:TerrainProbeTablesG+1,y
     sta z:zTemp0D
     cly
     sty z:zTemp0A

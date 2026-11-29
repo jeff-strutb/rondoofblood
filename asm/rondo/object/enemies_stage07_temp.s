@@ -164,6 +164,7 @@ ScrollNotAtRightEnd_clear:
 ; WAITS: no.
 ; Entry: X object. Exit: A the last byte loaded; N, Z from it; C bit 7 of the frame minus $2A
 ; (the shift); V from the subtract; Y the row's offset; X kept.
+SetHitboxSizeFromFrameRows = $BAC9 ; two bytes by frame less $2A: hitbox half width, half height
 SetHitboxSizeFromFrame:
     lda a:OBJ_FRAME,x
     beq SetHitboxSizeFromFrame_clear
@@ -171,9 +172,9 @@ SetHitboxSizeFromFrame:
     sbc #$2A
     asl a
     tay
-    lda a:$BAC9,y
+    lda a:SetHitboxSizeFromFrameRows,y
     sta a:OBJ_HITBOX_HALF_W,x
-    lda a:$BACA,y
+    lda a:SetHitboxSizeFromFrameRows+1,y
     sta a:OBJ_HITBOX_HALF_H,x
     rts
 SetHitboxSizeFromFrame_clear:
@@ -387,6 +388,7 @@ AnimateThenRemove_at0:
 ; WAITS: no.
 ; Entry: X object, D clear. Exit: A the last row byte, N, Z from it, C and V from ApplyVelocityY,
 ; Y the row offset; past state 0 as FallAndLeaveWhenLow.
+StartWithRecordTableRowRows = $BBF5 ; eight bytes by OBJ_WORK_D: first Y speed high, frame, X speed low and high, Y speed low and high
 StartWithRecordTableRow:
     lda a:OBJ_STATE,x
     bne FallAndLeaveWhenLow
@@ -397,19 +399,19 @@ StartWithRecordTableRow:
     asl a
     tay
     phy
-    lda a:$BBF5,y
+    lda a:StartWithRecordTableRowRows,y
     sta a:OBJ_VY_HI,x
     jsr VecApplyVelocityY
     ply
-    lda a:$BBF6,y
+    lda a:StartWithRecordTableRowRows+1,y
     sta a:OBJ_FRAME,x
-    lda a:$BBF8,y
+    lda a:StartWithRecordTableRowRows+3,y
     sta a:OBJ_VX_HI,x
-    lda a:$BBF7,y
+    lda a:StartWithRecordTableRowRows+2,y
     sta a:OBJ_VX_LO,x
-    lda a:$BBFA,y
+    lda a:StartWithRecordTableRowRows+5,y
     sta a:OBJ_VY_HI,x
-    lda a:$BBF9,y
+    lda a:StartWithRecordTableRowRows+4,y
     sta a:OBJ_VY_LO,x
     rts
 
@@ -482,25 +484,28 @@ CountTimerPairDownThenSpawn36_at1:
 ; WAITS: no.
 ; Entry: X object, D clear. Exit: removed: A the distance, N, Z, C from its compare with $18; otherwise
 ; A, N, Z, C, V from NegateVelocityX when it ran, else A the side bit and N, Z from it.
+StartAtRandomSpeedTowardPlayerSpeeds = $BB20 ; the first X speed high byte by the low three bits of PlayerDistanceSum
+StartAtRandomSpeedTowardPlayerWords = $BB28 ; X speed low and high by the low two bits of PlayerDistanceSum
 StartAtRandomSpeedTowardPlayer:
     jsr VecLoadObjectRecord
     jsr VecPlayerDistanceSum
     and #$07
     tay
-    lda a:$BB20,y
+    lda a:StartAtRandomSpeedTowardPlayerSpeeds,y
     sta a:OBJ_VX_HI,x
     jsr VecApplyVelocityX
     jsr VecDistanceXToPlayer
     cmp #$18
-    bcs RichterLowColumnsBlocked
+    bcs StartAtRandomSpeedTowardPlayer_far
     jmp VecClearObject
+StartAtRandomSpeedTowardPlayer_far:
     jsr VecPlayerDistanceSum
     and #$03
     asl a
     tay
-    lda a:$BB29,y
+    lda a:StartAtRandomSpeedTowardPlayerWords+1,y
     sta a:OBJ_VX_HI,x
-    lda a:$BB28,y
+    lda a:StartAtRandomSpeedTowardPlayerWords,y
     sta a:OBJ_VX_LO,x
     jsr VecSideOfPlayer
     and #$01

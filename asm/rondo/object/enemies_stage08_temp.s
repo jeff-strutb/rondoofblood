@@ -169,9 +169,11 @@ SetPhase4_at0:
 ; WAITS: no.
 ; Entry: X object. Exit: A the last byte loaded; N, Z from the new state; C and V from the add
 ; of the block start; Y the entry's offset; X kept. Clobbers zTemp00.
+SetSpeedFromPhaseTableBlocks = $B23F ; the offset of each facing's block of speeds, by OBJ_FACING_LEFT
+SetSpeedFromPhaseTableSpeeds = $B241 ; four bytes by phase: X speed low and high, Y speed low and high
 SetSpeedFromPhaseTable:
     ldy a:OBJ_FACING_LEFT,x
-    lda a:$B23F,y
+    lda a:SetSpeedFromPhaseTableBlocks,y
     sta z:zTemp00
     lda a:OBJ_WORK_D,x
     asl a
@@ -179,13 +181,13 @@ SetSpeedFromPhaseTable:
     clc
     adc z:zTemp00
     tay
-    lda a:$B242,y
+    lda a:SetSpeedFromPhaseTableSpeeds+1,y
     sta a:OBJ_VX_HI,x
-    lda a:$B241,y
+    lda a:SetSpeedFromPhaseTableSpeeds,y
     sta a:OBJ_VX_LO,x
-    lda a:$B244,y
+    lda a:SetSpeedFromPhaseTableSpeeds+3,y
     sta a:OBJ_VY_HI,x
-    lda a:$B243,y
+    lda a:SetSpeedFromPhaseTableSpeeds+2,y
     sta a:OBJ_VY_LO,x
     inc a:OBJ_STATE,x
     rts
@@ -246,6 +248,7 @@ EnterState3WithTallHitbox:
 ; Entry: X object. Exit: A the last byte loaded (or the frame minus $5A when under); N, Z from
 ; it; C clear when under, else bit 6 of the row number; V from the subtract; Y the row's offset
 ; when read; X kept.
+SetHitboxFromFrameRowsBRows = $CF12 ; four bytes by frame less $5A: hitbox DX, DY, half width, half height
 SetHitboxFromFrameRowsB:
     lda a:OBJ_FRAME,x
     sec
@@ -254,13 +257,13 @@ SetHitboxFromFrameRowsB:
     asl a
     asl a
     tay
-    lda a:$CF12,y
+    lda a:SetHitboxFromFrameRowsBRows,y
     sta a:OBJ_HITBOX_DX,x
-    lda a:$CF13,y
+    lda a:SetHitboxFromFrameRowsBRows+1,y
     sta a:OBJ_HITBOX_DY,x
-    lda a:$CF14,y
+    lda a:SetHitboxFromFrameRowsBRows+2,y
     sta a:OBJ_HITBOX_HALF_W,x
-    lda a:$CF15,y
+    lda a:SetHitboxFromFrameRowsBRows+3,y
     sta a:OBJ_HITBOX_HALF_H,x
 SetHitboxFromFrameRowsB_at0:
     rts
@@ -304,7 +307,7 @@ StartFacingPlayerThenCheck_at0:
 ; Entry: X object, D clear. Exit: A, N, Z, C from the last compare, load or decrement; Y as the
 ; animation step left it; X and V kept. Clobbers zTemp10-11.
 AnimateThenCountToState3:
-    lda a:$2ABC
+    lda a:OBJ_FRAME+$54
     cmp #$04
     beq AnimateThenCountToState3_at0
     lda #$B1
@@ -378,10 +381,11 @@ PickPhaseAtRandomB_at0:
 ; HOW: LoadObjectRecord, one table read.
 ; WAITS: no.
 ; Entry: X object, D clear. Exit: A the timer, N, Z from it; C from the record; Y the next_kind.
+StartWithTimerByNextKindTimers = $C96F ; the OBJ_WORK_D timer by OBJ_START_ARG
 StartWithTimerByNextKind:
     jsr VecLoadObjectRecord
     ldy a:OBJ_START_ARG,x
-    lda a:$C96F,y
+    lda a:StartWithTimerByNextKindTimers,y
     sta a:OBJ_WORK_D,x
     stz a:OBJ_WORK_E,x
     stz a:OBJ_WORK_F,x
@@ -394,12 +398,13 @@ StartWithTimerByNextKind:
 ; HOW: StepFramesFacingPlayerE with Y 0, then ApplyVelocityX.
 ; WAITS: no.
 ; Entry, exit: as WalkWhileFrameChanges.
+WalkWhileFrameChangesCSpeeds = $C9A2 ; the X speed high byte by OBJ_WORK_E
 WalkWhileFrameChangesC:
     cly
     jsr StepFramesFacingPlayerE
     bcc WalkWhileFrameChangesC_at0
     ldy a:OBJ_WORK_E,x
-    lda a:$C9A2,y
+    lda a:WalkWhileFrameChangesCSpeeds,y
     sta a:OBJ_VX_HI,x
     jsr VecApplyVelocityX
 WalkWhileFrameChangesC_at0:
@@ -413,13 +418,14 @@ WalkWhileFrameChangesC_at0:
 ; WAITS: no.
 ; Entry: X object, Y the list's offset, D clear. Exit: as StepObjectFrames. Clobbers zTemp00,
 ; zTemp10-11.
+StepFramesFacingPlayerELists = $C9B9 ; frame list pointers, a word each, by Y
 StepFramesFacingPlayerE:
     jsr VecSideOfPlayer
     and #$01
     sta a:OBJ_FACING_LEFT,x
-    lda a:$C9B9,y
+    lda a:StepFramesFacingPlayerELists,y
     sta z:zTemp10
-    lda a:$C9BA,y
+    lda a:StepFramesFacingPlayerELists+1,y
     sta z:zTemp11
     jmp VecStepObjectFrames
 
@@ -430,6 +436,7 @@ StepFramesFacingPlayerE:
 ; HOW: LoadObjectRecord, one table read.
 ; WAITS: no.
 ; Entry: X object, D clear. Exit: A the frame, N, Z from it; C bit 3 of next_kind; Y 0 or 1.
+StartWithFrameByNextKindFrames = $CCC7 ; the frame by bit 4 of OBJ_START_ARG
 StartWithFrameByNextKind:
     jsr VecLoadObjectRecord
     stz a:OBJ_WORK_F,x
@@ -440,7 +447,7 @@ StartWithFrameByNextKind:
     lsr a
     and #$01
     tay
-    lda a:$CCC7,y
+    lda a:StartWithFrameByNextKindFrames,y
     sta a:OBJ_FRAME,x
     rts
 
@@ -453,6 +460,7 @@ StartWithFrameByNextKind:
 ; WAITS: no.
 ; Entry: X object, D clear. Exit: as StepObjectFrames, or at the end A 2 and N, Z from the new
 ; state. Clobbers zTemp10-11.
+AnimateByKindThenNextStateLists = $CD0F ; two frame list pointers, by bit 4 of OBJ_START_ARG
 AnimateByKindThenNextState:
     lda a:OBJ_START_ARG,x
     lsr a
@@ -462,9 +470,9 @@ AnimateByKindThenNextState:
     and #$01
     asl a
     tay
-    lda a:$CD0F,y
+    lda a:AnimateByKindThenNextStateLists,y
     sta z:zTemp10
-    lda a:$CD10,y
+    lda a:AnimateByKindThenNextStateLists+1,y
     sta z:zTemp11
     jsr VecStepObjectFrames
     bne AnimateByKindThenNextState_at0
@@ -484,6 +492,7 @@ AnimateByKindThenNextState_at0:
 ; WAITS: no.
 ; Entry: X object, D clear. Exit: after a spawn as StartObjectAtPlace left them; pausing: A the timer, N, Z from it,
 ; Y the table index; otherwise the failing test or the step's flags.
+AnimateAndSpawnThenPauseWaits = $CAC7 ; the OBJ_WORK_D wait by the low two bits of OBJ_WORK_F
 AnimateAndSpawnThenPause:
     lda a:OBJ_START_ARG,x
     bne AnimateAndSpawnThenPause_at0
@@ -511,7 +520,7 @@ AnimateAndSpawnThenPause_at1:
     lda a:OBJ_WORK_F,x
     and #$03
     tay
-    lda a:$CAC7,y
+    lda a:AnimateAndSpawnThenPauseWaits,y
     sta a:OBJ_WORK_D,x
 AnimateAndSpawnThenPause_at2:
     rts
@@ -523,6 +532,7 @@ AnimateAndSpawnThenPause_at2:
 ; HOW: The shared body.
 ; WAITS: no.
 ; Entry, exit: as StartLobTowardPlayer.
+StartLobTowardPlayerBSpeeds = $CBED ; X speed low and high by the distance to the player over 32
 StartLobTowardPlayerB:
     lda a:OBJ_STATE,x
     bne StepLobArcB
@@ -538,9 +548,9 @@ StartLobTowardPlayerB:
     lsr a
     asl a
     tay
-    lda a:$CBEE,y
+    lda a:StartLobTowardPlayerBSpeeds+1,y
     sta a:OBJ_VX_HI,x
-    lda a:$CBED,y
+    lda a:StartLobTowardPlayerBSpeeds,y
     sta a:OBJ_VX_LO,x
     lda #$FB
     sta a:OBJ_VY_HI,x

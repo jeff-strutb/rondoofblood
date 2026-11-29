@@ -493,13 +493,14 @@ JumpByStateTable0B4D08F:
 ; HOW: The table's two bytes go to zTemp00-01 and the code is jumped through them.
 ; WAITS: no.
 ; Entry: X object. Exit: as the code jumped to; A the high byte, Y the doubled state.
+JumpByStateTable0BFC12BTable = $B93D ; a handler's address per OBJ_STATE value
 JumpByStateTable0BFC12B:
     lda a:OBJ_STATE,x
     asl a
     tay
-    lda a:$B93D,y
+    lda a:JumpByStateTable0BFC12BTable,y
     sta z:zTemp00
-    lda a:$B93E,y
+    lda a:JumpByStateTable0BFC12BTable+1,y
     sta z:zTemp01
     jmp (ZeroPage)
 

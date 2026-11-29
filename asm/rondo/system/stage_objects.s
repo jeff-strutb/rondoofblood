@@ -401,6 +401,7 @@ SetUpStageObjectsH_at0:
 ; WAITS: it can wait where a handler's code does.
 ; Entry: X the caller's. Exit: as RunObjects.
 StageObjectRecordsI = $9E30 ; four bytes by zField83: the stream's place, the axis, clear the flags
+SetUpStageObjectsIValues = $ACE3 ; table SetUpStageObjectsI reads: the overlay's second bank offset
 SetUpStageObjectsI:
     jsr VecClearEnemySlots
     jsr MapOverlayBank7
@@ -428,7 +429,7 @@ SetUpStageObjectsI_at0:
     tam #$20
     inc a
     tam #$40
-    lda a:$ACE3
+    lda a:SetUpStageObjectsIValues
     clc
     adc z:zRamBaseBank
     tam #$20
@@ -498,6 +499,7 @@ SetUpStageObjectsJ_at0:
 ; WAITS: it can wait where a handler's code does.
 ; Entry: X the caller's. Exit: as RunObjects.
 StageObjectRecordsK = $9E05 ; four bytes by zField83: the stream's place, the axis, clear the flags
+SetUpStageObjectsKValues = $ACA7 ; table SetUpStageObjectsK reads: the overlay's second bank offset
 SetUpStageObjectsK:
     jsr VecClearEnemySlots
     jsr MapOverlayBank7
@@ -525,7 +527,7 @@ SetUpStageObjectsK_at0:
     tam #$20
     inc a
     tam #$40
-    lda a:$ACA7
+    lda a:SetUpStageObjectsKValues
     clc
     adc z:zRamBaseBank
     tam #$20
@@ -595,6 +597,7 @@ SetUpStageObjectsL_at0:
 ; WAITS: it can wait where a handler's code does.
 ; Entry: X the caller's. Exit: as RunObjects.
 StageObjectRecordsM = $9EA1 ; four bytes by zField83: the stream's place, the axis, clear the flags
+SetUpStageObjectsMValues = $AD91 ; table SetUpStageObjectsM reads: the overlay's second bank offset
 SetUpStageObjectsM:
     jsr VecClearEnemySlots
     jsr MapOverlayBank7
@@ -622,7 +625,7 @@ SetUpStageObjectsM_at0:
     tam #$20
     inc a
     tam #$40
-    lda a:$AD91
+    lda a:SetUpStageObjectsMValues
     clc
     adc z:zRamBaseBank
     tam #$20

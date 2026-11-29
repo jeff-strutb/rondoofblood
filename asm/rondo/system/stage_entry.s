@@ -976,6 +976,7 @@ LoadStageEntryH_at2:
 ; Entry: zField83 the section. Exit: A the record's last byte, Y the record's length so far, N and Z from Y.
 ; Clobbers zTemp00-01.
 StageEntryRecordsI = $9D50 ; the section's entry record by zField83
+LoadStageEntryIXLoAdds = $8A32 ; table LoadStageEntryI reads
 LoadStageEntryI:
     stz z:zRasterStage
     lda z:zField83
@@ -1021,7 +1022,7 @@ LoadStageEntryI:
     sta a:CameraMode
     lda (zTemp00),y
     iny
-    sta a:Scroll3E66
+    sta a:ScrollColumnBlocks
     lda (zTemp00),y
     iny
     sta a:ScrollXMinHi
@@ -1069,7 +1070,7 @@ LoadStageEntryI_at0:
     tax
     lda a:OBJ_X_LO
     clc
-    adc a:$8A32,x
+    adc a:LoadStageEntryIXLoAdds,x
     sta a:OBJ_X_LO
     lda (zTemp00),y
     iny
@@ -1217,6 +1218,7 @@ LoadStageEntryJ_at2:
 ; Entry: zField83 the section. Exit: A the record's last byte, Y the record's length so far, N and Z from Y.
 ; Clobbers zTemp00-01.
 StageEntryRecordsK = $9D05 ; the section's entry record by zField83
+LoadStageEntryKXLoAdds = $8A32 ; table LoadStageEntryK reads
 LoadStageEntryK:
     stz z:zRasterStage
     lda z:zField83
@@ -1262,7 +1264,7 @@ LoadStageEntryK:
     sta a:CameraMode
     lda (zTemp00),y
     iny
-    sta a:Scroll3E66
+    sta a:ScrollColumnBlocks
     lda (zTemp00),y
     iny
     sta a:ScrollXMinHi
@@ -1310,7 +1312,7 @@ LoadStageEntryK_at0:
     tax
     lda a:OBJ_X_LO
     clc
-    adc a:$8A32,x
+    adc a:LoadStageEntryKXLoAdds,x
     sta a:OBJ_X_LO
     lda (zTemp00),y
     iny
@@ -1458,6 +1460,7 @@ LoadStageEntryL_at2:
 ; Entry: zField83 the section. Exit: A the record's last byte, Y the record's length so far, N and Z from Y.
 ; Clobbers zTemp00-01.
 StageEntryRecordsM = $9D41 ; the section's entry record by zField83
+LoadStageEntryMXLoAdds = $8A32 ; table LoadStageEntryM reads
 LoadStageEntryM:
     stz z:zRasterStage
     lda z:zField83
@@ -1503,7 +1506,7 @@ LoadStageEntryM:
     sta a:CameraMode
     lda (zTemp00),y
     iny
-    sta a:Scroll3E66
+    sta a:ScrollColumnBlocks
     lda (zTemp00),y
     iny
     sta a:ScrollXMinHi
@@ -1551,7 +1554,7 @@ LoadStageEntryM_at0:
     tax
     lda a:OBJ_X_LO
     clc
-    adc a:$8A32,x
+    adc a:LoadStageEntryMXLoAdds,x
     sta a:OBJ_X_LO
     lda (zTemp00),y
     iny

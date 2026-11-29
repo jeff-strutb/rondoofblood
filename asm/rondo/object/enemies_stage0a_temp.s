@@ -84,13 +84,14 @@ BreakWhenHit_at0:
 ; HOW: The table's two bytes go to zTemp00-01 and the code is jumped through them.
 ; WAITS: no.
 ; Entry: X object. Exit: as the code jumped to; A the high byte, Y the doubled state.
+JumpByStateTableCHandlers = $C058 ; a handler's address per OBJ_STATE value
 JumpByStateTableC:
     lda a:OBJ_STATE,x
     asl a
     tay
-    lda a:$C058,y
+    lda a:JumpByStateTableCHandlers,y
     sta z:zTemp00
-    lda a:$C059,y
+    lda a:JumpByStateTableCHandlers+1,y
     sta z:zTemp01
     jmp (ZeroPage)
 
@@ -123,7 +124,7 @@ StartWithPartner:
 ; WAITS: no.
 ; Entry: X object, Y the probe's column, C passed on. Exit: the mover's registers, then N and Z of the new state when landed.
 StopWhenLanded:
-    lda a:$2ABC
+    lda a:OBJ_FRAME+$54
     cmp #$04
     beq StopWhenLanded_at0
     lda #$04
@@ -166,17 +167,18 @@ WalkAndAttackA_at0:
 ; HOW: StepObjectFrames, SlowToPlayer, NegateVelocityX, BounceWithHeight4.
 ; WAITS: no.
 ; Entry: X object, A the phase, Y the probe's column. Exit: the step's flags when no new frame; else as BounceAtWalls.
+WalkByPhaseSteps = $C0ED ; four bytes by phase: the frame list pointer, the X speed low and high
 WalkByPhase:
     asl a
     asl a
     tay
-    lda a:$C0ED,y
+    lda a:WalkByPhaseSteps,y
     sta z:zTemp10
-    lda a:$C0EE,y
+    lda a:WalkByPhaseSteps+1,y
     sta z:zTemp11
-    lda a:$C0EF,y
+    lda a:WalkByPhaseSteps+2,y
     sta a:OBJ_VX_LO,x
-    lda a:$C0F0,y
+    lda a:WalkByPhaseSteps+3,y
     sta a:OBJ_VX_HI,x
     jsr VecStepObjectFrames
     bcc WalkByPhase_at0
@@ -293,6 +295,7 @@ ChasePlayerA_at0:
     lda a:OBJ_FACING_LEFT,x
     sta a:OBJ_WORK_H,x
     jsr ChooseNextMove
+ChasePlayerA_testY:
     jsr VecDistanceYToPlayer
     cmp #$40
     bcc ChasePlayerA_at1
@@ -322,7 +325,7 @@ ChasePlayerB_at0:
     eor #$01
     sta a:OBJ_WORK_H,x
     jsr ChooseNextMove
-    bra $C19E
+    bra ChasePlayerA_testY
 
 ; @routine 0A9D:1CF ChooseNextMove
 ; @run 71:C1CF
@@ -332,6 +335,9 @@ ChasePlayerB_at0:
 ; HOW: DistanceXToPlayer, PlayerDistanceSum (twice, with the carry the compares left), table reads (bank 71).
 ; WAITS: no.
 ; Entry: X object, C entry (it reaches PlayerDistanceSum when a compare did not set it). Exit: the last compare, AND, DEC or INC.
+ChooseNextMoveOrder = $C21B ; eight moves in turn, by OBJ_WORK_M: an index into ChooseNextMoveStates
+ChooseNextMoveStates = $C223 ; the next state for each move
+ChooseNextMoveWaits = $C226 ; the OBJ_WORK_F wait by the low two bits of PlayerDistanceSum
 ChooseNextMove:
     lda a:OBJ_SUBSTATE
     cmp #$01
@@ -355,14 +361,14 @@ ChooseNextMove_at0:
     jsr VecPlayerDistanceSum
     and #$03
     tay
-    lda a:$C226,y
+    lda a:ChooseNextMoveWaits,y
     sta a:OBJ_WORK_F,x
     lda a:OBJ_WORK_M,x
     and #$07
     tay
-    lda a:$C21B,y
+    lda a:ChooseNextMoveOrder,y
     tay
-    lda a:$C223,y
+    lda a:ChooseNextMoveStates,y
     sta a:OBJ_STATE,x
     inc a:OBJ_WORK_M,x
 ChooseNextMove_at1:
@@ -375,6 +381,7 @@ ChooseNextMove_at1:
 ; HOW: StepObjectFrames, SoundIfOnFirstScreen, BounceWithHeight4.
 ; WAITS: no.
 ; Entry: X object, Y kept unless a callee sets it. Exit: see the wrapper.
+StepAndLungeSpeeds = $C25E ; the X speed high byte by OBJ_FACING_LEFT
 StepAndLunge:
     lda #$C2
     sta z:zTemp11
@@ -389,7 +396,7 @@ StepAndLunge:
     lda #$1F
     jsr VecSoundIfOnFirstScreen
     ldy a:OBJ_FACING_LEFT,x
-    lda a:$C25E,y
+    lda a:StepAndLungeSpeeds,y
     sta a:OBJ_VX_HI,x
     jsr BounceWithHeight4
 StepAndLunge_at1:
@@ -450,13 +457,15 @@ TurnWhenWaitEnds_at0:
 ; HOW: StepObjectFrames, PlayerDistanceSum, a tail jump into SoundIfOnFirstScreen.
 ; WAITS: no.
 ; Entry: X object, Y kept unless a callee sets it. Exit: see the wrapper.
+StepAndShoutWaits = $C2E0 ; the OBJ_WORK_F wait by the low two bits of PlayerDistanceSum
+StepAndShoutLists = $C2E4 ; frame list pointers, a word each, by OBJ_WORK_I
 StepAndShout:
     lda a:OBJ_WORK_I,x
     asl a
     tay
-    lda a:$C2E4,y
+    lda a:StepAndShoutLists,y
     sta z:zTemp10
-    lda a:$C2E5,y
+    lda a:StepAndShoutLists+1,y
     sta z:zTemp11
     jsr VecStepObjectFrames
     beq StepAndShout_at0
@@ -477,7 +486,7 @@ StepAndShout_at0:
     jsr VecPlayerDistanceSum
     and #$03
     tay
-    lda a:$C2E0,y
+    lda a:StepAndShoutWaits,y
     sta a:OBJ_WORK_F,x
 StepAndShout_at1:
     rts
@@ -517,6 +526,7 @@ StepWithArmor_at0:
 ; HOW: StepObjectFrames, SoundIfOnFirstScreen, BounceWithHeight4.
 ; WAITS: no.
 ; Entry: X object, Y kept unless a callee sets it. Exit: see the wrapper.
+StepAndPounceSpeeds = $C3BD ; X speed low and high by frame less $0C (four bytes) and OBJ_FACING_LEFT (two)
 StepAndPounce:
     lda #$03
     sta a:OBJ_WORK_C+1,x
@@ -546,9 +556,9 @@ StepAndPounce_at2:
     clc
     adc z:zTemp00
     tay
-    lda a:$C3BE,y
+    lda a:StepAndPounceSpeeds+1,y
     sta a:OBJ_VX_HI,x
-    lda a:$C3BD,y
+    lda a:StepAndPounceSpeeds,y
     sta a:OBJ_VX_LO,x
     jsr BounceWithHeight4
 StepAndPounce_at1:
@@ -570,6 +580,7 @@ StepAndPounce_at0:
 ; HOW: StepObjectFrames, DEC, a scan of the table, ShootArrow (reached by a branch).
 ; WAITS: no.
 ; Entry: X object, Y kept unless the step sets it. Exit: see the wrapper.
+FlashAndCountCues = $C43B ; the eight OBJ_WORK_L counts at which an arrow is shot
 FlashAndCount:
     lda #$8A
     sta a:OBJ_SPRITE_ATTR,x
@@ -585,7 +596,7 @@ FlashAndCount_at0:
     cly
 FlashAndCount_at1:
     lda a:OBJ_WORK_L,x
-    cmp a:$C43B,y
+    cmp a:FlashAndCountCues,y
     beq ShootArrow
     iny
     cpy #$08
@@ -601,11 +612,12 @@ FlashAndCount_at1:
 ; Untraced: one byte.
 ; WAITS: no.
 ; Entry: X object, Y the cue's index. Exit: see the wrapper.
+ShootArrowSpeeds = $C443 ; X and Y speed high bytes by the cue's index
 ShootArrow:
     stx z:zRichterObject
     sty z:zHitSlot
     jsr VecFindFreeSlotFrom30
-    bcc LaunchHopByF3510
+    bcc ShootArrow_done
     lda #$9C
     jsr VecStartObjectAtPlace
     lda #$15
@@ -613,14 +625,15 @@ ShootArrow:
     lda z:zHitSlot
     asl a
     tax
-    lda a:$C443,x
+    lda a:ShootArrowSpeeds,x
     sta a:OBJ_VX_HI,y
-    lda a:$C444,x
+    lda a:ShootArrowSpeeds+1,x
     sta a:OBJ_VY_HI,y
     sxy
     jsr VecApplyVelocity
     sxy
     ldx z:zRichterObject
+ShootArrow_done:
     rts
 ; @routine 0A9D:453 FollowPartner
 ; @run 71:C453
@@ -632,6 +645,7 @@ ShootArrow:
 ; Curated cases: tools/rondo/curated/follow_partner.txt (the traced arms with the partner of kind $24).
 ; WAITS: no.
 ; Entry: X object, Y kept unless a callee sets it. Exit: see the wrapper.
+FollowPartnerRows = $C4AA ; four bytes by the partner's frame less 1: hitbox DX, DY, half width, half height
 FollowPartner:
     lda a:OBJ_STATE,x
     bne FollowPartner_at0
@@ -649,25 +663,25 @@ FollowPartner_at1:
     tay
     dey
     jsr VecCopyObjectPlaceBack
-    lda a:$2A67,x
+    lda a:OBJ_FRAME-1,x
     sec
     sbc #$01
     asl a
     asl a
     tay
-    lda a:$C4AA,y
+    lda a:FollowPartnerRows,y
     sta a:OBJ_HITBOX_DX,x
-    lda a:$C4AB,y
+    lda a:FollowPartnerRows+1,y
     sta a:OBJ_HITBOX_DY,x
-    lda a:$C4AC,y
+    lda a:FollowPartnerRows+2,y
     sta a:OBJ_HITBOX_HALF_W,x
-    lda a:$C4AD,y
+    lda a:FollowPartnerRows+3,y
     sta a:OBJ_HITBOX_HALF_H,x
-    lda a:$2ABF,x
+    lda a:OBJ_FACING_LEFT-1,x
     sta a:OBJ_FACING_LEFT,x
-    lda a:$324F,x
+    lda a:OBJ_HITBOX_ON-1,x
     sta a:OBJ_HITBOX_ON,x
-    lda a:$274F,x
+    lda a:OBJ_KIND-1,x
     cmp #$24
     beq FollowPartner_at2
     jmp VecClearObject
@@ -734,6 +748,7 @@ HopAndSettle_at0:
 ; Untraced: frames $86 and over (CD32).
 ; WAITS: no.
 ; Entry: X object. Exit: frame under $86: A the table byte, Y the index, C and V from the subtract; else A the frame, the compare's flags.
+SetHitboxByFrameDxs = $CD39 ; the hitbox X offset by frame less $80
 SetHitboxByFrame:
     lda #$02
     sta a:OBJ_HITBOX_ON,x
@@ -743,7 +758,7 @@ SetHitboxByFrame:
     sec
     sbc #$80
     tay
-    lda a:$CD39,y
+    lda a:SetHitboxByFrameDxs,y
     sta a:OBJ_HITBOX_DX,x
     rts
 SetHitboxByFrame_at0:

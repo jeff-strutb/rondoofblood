@@ -427,9 +427,10 @@ FaceThePlayerInSomeStatesC_at0:
 ; HOW: The shared body.
 ; WAITS: no.
 ; Entry, exit: as FaceThePlayerInSomeStates.
+FaceThePlayerInSomeStatesDFacingLefts = $C00F ; by OBJ_STATE: not zero where the object turns to the player
 FaceThePlayerInSomeStatesD:
     ldy a:OBJ_STATE,x
-    lda a:$C00F,y
+    lda a:FaceThePlayerInSomeStatesDFacingLefts,y
     beq FaceThePlayerInSomeStatesD_at0
     jsr VecSideOfPlayer
     and #$01
@@ -443,11 +444,12 @@ FaceThePlayerInSomeStatesD_at0:
 ; HOW: The shared body.
 ; WAITS: no.
 ; Entry, exit: as ThrowByNextKind.
+ThrowByNextKindBVxHis = $CDB4 ; the X speed high byte by bit 0 of OBJ_START_ARG
 ThrowByNextKindB:
     lda a:OBJ_START_ARG,x
     and #$01
     tay
-    lda a:$CDB4,y
+    lda a:ThrowByNextKindBVxHis,y
     sta a:OBJ_VX_HI,x
     lda a:OBJ_START_ARG,x
     asl a
@@ -468,14 +470,15 @@ ThrowByNextKindB:
 ; HOW: The shared body.
 ; WAITS: no.
 ; Entry, exit: as PickTimersAtRandom.
+PickTimersAtRandomBWorkEs = $CDCA ; four pairs by a random number: OBJ_WORK_E, OBJ_WORK_D
 PickTimersAtRandomB:
     jsr VecNextRandom
     and #$03
     asl a
     tay
-    lda a:$CDCA,y
+    lda a:PickTimersAtRandomBWorkEs,y
     sta a:OBJ_WORK_E,x
-    lda a:$CDCB,y
+    lda a:PickTimersAtRandomBWorkEs+1,y
     sta a:OBJ_WORK_D,x
     rts
 
@@ -485,14 +488,15 @@ PickTimersAtRandomB:
 ; HOW: The shared body.
 ; WAITS: no.
 ; Entry, exit: as PickAngleAtRandom.
+PickAngleAtRandomBWorkGs = $CDE6 ; four pairs by a random number: OBJ_WORK_G, OBJ_WORK_F
 PickAngleAtRandomB:
     jsr VecNextRandom
     and #$03
     asl a
     tay
-    lda a:$CDE6,y
+    lda a:PickAngleAtRandomBWorkGs,y
     sta a:OBJ_WORK_G,x
-    lda a:$CDE7,y
+    lda a:PickAngleAtRandomBWorkGs+1,y
     sta a:OBJ_WORK_F,x
     rts
 

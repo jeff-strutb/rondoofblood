@@ -705,7 +705,8 @@ void abi_SubstateUnlessEvent101C(void)
 void BobFallThenState2_12DC(uint8_t slot)
 {
     jsr_push(0xBEE8);
-    SteerAndBob12DC(slot);
+    cpu.x = slot;
+    abi_SteerAndBob12DC();
     jsr_pop();
     jsr_push(0xBEEB);
     cpu.x = slot;
@@ -735,7 +736,8 @@ void abi_BobFallThenState2_12DC(void)
 void BobSpawnWhileList12DC(uint8_t slot)
 {
     jsr_push(0xBDCB);
-    SteerAndBob12DC(slot);
+    cpu.x = slot;
+    abi_SteerAndBob12DC();
     jsr_pop();
     jsr_push(0xBDCE);
     SpawnThreeAtStep12DC(slot, cpu.y);

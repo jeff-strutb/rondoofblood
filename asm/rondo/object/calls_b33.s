@@ -3,7 +3,7 @@
 ; WHAT IT DOES: A route door (on zField82 3 first needing the kind 7 catch); the argument's high digit picks a list channel, else arguments 2-5 fade the music.
 ; HOW: The calls in turn.
 ; WAITS: no.
-; Entry: X object. Exit: as the last call, compare or load left them.
+; Entry: X object. Exit: no caller reads a register after it.
 DoorWithSecret0EBB:
     lda z:zField82
     cmp #$03
@@ -65,7 +65,7 @@ DoorWithSecret0EBB_at2:
 ; WHAT IT DOES: Slides, braking by the facing's step until it would turn back (or the list ends, or an edge): then hit-tested and $BD30.
 ; HOW: The calls in turn.
 ; WAITS: no.
-; Entry: X object. Exit: as the last call, compare or load left them.
+; Entry: X object. Exit: no caller reads a register after it.
 BrakeSlide0F6CBrakes = $BE61 ; step by facing
 BrakeSlide0F6CThen = $BD30 ; a routine of this overlay
 BrakeSlide0F6C:
@@ -102,7 +102,7 @@ BrakeSlide0F6C_at0:
 ; WHAT IT DOES: Rides the kind $2F object before it with the box for its frame (sound $12 when hit); gone without it.
 ; HOW: The calls in turn.
 ; WAITS: no.
-; Entry: X object. Exit: as the last call, compare or load left them.
+; Entry: X object, Y as the dispatch left it (it reaches the calls below). Exit: no caller reads a register after it.
 ShieldPartByLeader117EBoxes = $CE70 ; hit box by the leader's frame
 ShieldPartByLeader117E:
     lda a:OBJ_STATE,x
@@ -157,7 +157,7 @@ ShieldPartByLeader117E_at2:
 ; WHAT IT DOES: Fills the free slots with kind $9A bits along a ring, then becomes kind $88 at level X $20C.
 ; HOW: The calls in turn.
 ; WAITS: no.
-; Entry: X object. Exit: as the last call, compare or load left them.
+; Entry: X object. Exit: no caller reads a register after it.
 SpewAndSettle13FASteps = $AE96 ; vx and vy, eight of two
 SpewAndSettle13FA:
     lda a:OBJ_STATE,x
@@ -207,7 +207,7 @@ SpewAndSettle13FA_at1:
 ; WHAT IT DOES: At the player's height (exactly $1E) pushes them along, by direction, within a reach that depends on the character.
 ; HOW: The calls in turn.
 ; WAITS: no.
-; Entry: X object. Exit: as the last call, compare or load left them.
+; Entry: X object. Exit: no caller reads a register after it.
 ConveyorByCharacter161EReaches = $CF6B ; reach by side
 ConveyorByCharacter161EPushes = $CF6D ; push X by direction
 ConveyorByCharacter161E:

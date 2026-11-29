@@ -17,7 +17,7 @@ void BrakeSlide0F6C(uint8_t slot);
 void abi_BrakeSlide0F6C(void);
 void SpewAndSettle13FA(uint8_t slot);
 void abi_SpewAndSettle13FA(void);
-void ShieldPartByLeader117E(uint8_t slot);
+void ShieldPartByLeader117E(uint8_t slot, uint8_t y);
 void abi_ShieldPartByLeader117E(void);
 void DoorWithSecret0EBB(uint8_t slot);
 void abi_DoorWithSecret0EBB(void);

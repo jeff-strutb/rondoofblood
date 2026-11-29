@@ -942,19 +942,9 @@ UseSlot:
     rep #$20
     .a16
     txa
-    clc
-    adc z:WOffF
-    tax
-    sep #$20
-    .a8
-    lda f:SprFrame
-    sta f:SlotFrameW,x
-    rep #$20
-    .a16
-    lda 1,s
     and #$0007
     sta z:MI2
-    lda 1,s
+    txa
     lsr a
     lsr a
     lsr a
@@ -968,8 +958,23 @@ UseSlot:
     .a8
     lda f:Bit8T,x
     tyx
+    sta z:MI2
+    and f:SlotUseW,x
+    bne @done                   ; used by this table already
+    lda z:MI2
     ora f:SlotUseW,x
     sta f:SlotUseW,x
+    rep #$20
+    .a16
+    lda 1,s
+    clc
+    adc z:WOffF
+    tax
+    sep #$20
+    .a8
+    lda f:SprFrame
+    sta f:SlotFrameW,x
+@done:
     plx
     ply
     rts

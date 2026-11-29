@@ -25,7 +25,26 @@ enum {
 
 #define MariaStateHandlers_TBL MariaStateHandlers
 
-/* ------------------------------------------------------------------------------------------------ the state frame */
+/*
+ * What callers read: nothing after MariaFrame (every caller of $A000 writes A, X, Y and the flags first) and nothing
+ * after MariaStateFrame (MariaCheckTurnWindow, next, loads A, and its callers X). The X and Y MariaInvincibleTick
+ * gives its sounds are only pushed and pulled back: not game state.
+ */
+
+
+/*
+ * @routine 01DD:000 MariaVecFrame
+ * @run 6D:A000
+ * WHAT IT DOES: Her overlay's first vector: goes to MariaFrame.
+ * HOW: One jump.
+ * WAITS: no.
+ * Entry, exit: as MariaFrame.
+ */
+void abi_MariaVecFrame(void)
+{
+    MariaFrame();
+}
+
 
 /*
  * @routine 01DD:2C8 MariaStateDispatch
@@ -34,18 +53,15 @@ enum {
  * and its directions dropped first.
  * HOW: The pad bytes ANDed with $F0; OBJ_STATE doubled, the JMP (table,X).
  * WAITS: no.
- * Entry: X and Y the caller's. Exit: as the state's handler, after A and X the state doubled and C its bit 7.
+ * Entry: nothing. Exit: nothing its callers read. A word in the table that is none of her states' goes to the
+ * routine at it with A and X the state doubled, N and Z from it, C bit 7 of the state.
  */
-MExit MariaStateDispatch(uint8_t x, uint8_t y)
+void MariaStateDispatch(void)
 {
-    MExit e = mx_none();
-    uint8_t value, state, doubled, lo, hi;
+    uint8_t value, state, doubled, lo;
     uint16_t target;
-    MExit handler;
 
-    value = RD8(OBJ->y_hi[OBJECT_PLAYER]);
-    mx_regs(&e, r_cmp(r_lda(regs_kept(), value), value, BELOW_THE_MAP));
-    if (value == BELOW_THE_MAP) {
+    if (RD8(OBJ->y_hi[OBJECT_PLAYER]) == BELOW_THE_MAP) {
         value = (uint8_t)(RD8(ZP->pad_held) & PAD_DIRECTIONS);
         WR8(ZP->pad_held, value);
         value = (uint8_t)(RD8(ZP->pad_pressed) & PAD_DIRECTIONS);
@@ -53,82 +69,66 @@ MExit MariaStateDispatch(uint8_t x, uint8_t y)
     }
     state = RD8(OBJ->state[OBJECT_PLAYER]);
     doubled = (uint8_t)(state << 1);
-    mx_regs(&e, r_c(r_ldx(r_lda(regs_kept(), doubled), doubled), (state & 0x80) != 0));
     lo = TBL8(MariaStateHandlers, doubled);
-    hi = TBL8(MariaStateHandlers, doubled + 1);
-    target = (uint16_t)(lo | (hi << 8));
-    y = mx_y_from(x, y, e);
+    target = (uint16_t)(lo | (TBL8(MariaStateHandlers, doubled + 1) << 8));
     switch (target) {
     case STATE_STAND_AT:
         MariaStateStand();
-        handler = mx_none();
         break;
     case STATE_WALK_AT:
         MariaStateWalk();
-        handler = mx_none();
         break;
     case STATE_CROUCH_AT:
         MariaStateCrouch();
-        handler = mx_none();
         break;
     case STATE_JUMP_AT:
         MariaStateJump();
-        handler = mx_none();
         break;
     case STATE_FALL_AT:
         MariaStateFall();
-        handler = mx_none();
         break;
     case STATE_CLIMB_LOW_AT:
         MariaStateClimbLow();
-        handler = mx_none();
         break;
     case STATE_CLIMB_HIGH_AT:
         MariaStateClimbHigh();
-        handler = mx_none();
         break;
     case STATE_HURT_AT:
         MariaStateHurt();
-        handler = mx_none();
         break;
     case STATE_LANDED_AT:
         MariaStateLanded();
-        handler = mx_none();
         break;
     case STATE_SLIDE_HELD_AT:
         MariaStateSlideHeld();
-        handler = mx_none();
         break;
     case STATE_SLIDE_AIR_AT:
         MariaStateSlideAir();
-        handler = mx_none();
         break;
     case STATE_SLIDE_AT:
         MariaStateSlide();
-        handler = mx_none();
         break;
     case STATE_ITEM4_AT:
         MariaStateItem4();
-        handler = mx_none();
         break;
     case STATE_SEQUENCE_AT:
         MariaStateSequence();
-        handler = mx_none();
         break;
     default:
-        mx_exit(e);
+        cpu.a = doubled;                                  /* its code, entered as the JMP leaves the processor */
+        cpu.x = doubled;
+        abi_nz(doubled);
+        abi_flag(P_C, (state & 0x80) != 0);
         run_routine(target);
-        e.elsewhere = true;
-        return e;
+        break;
     }
-    mx_then(&e, handler);
-    return e;
 }
 
 void abi_MariaStateDispatch(void)
 {
-    mx_exit(MariaStateDispatch(cpu.x, cpu.y));
+    MariaStateDispatch();
 }
+
 
 /*
  * @routine 01DD:299 MariaHeldFrame
@@ -138,56 +138,35 @@ void abi_MariaStateDispatch(void)
  * state's handler runs; else the frame ends here. Not held, the state's handler.
  * HOW: PlayerHeld, OBJ_STATE, PlayerHeldCount, zPadPressed; MariaStartHitScript; on into MariaStateDispatch.
  * WAITS: no.
- * Entry: X and Y the caller's. Exit: as MariaStateDispatch; held, A the count or the press, N and Z from it.
+ * Entry: nothing. Exit: nothing its callers read.
  */
-MExit MariaHeldFrame(uint8_t x, uint8_t y)
+void MariaHeldFrame(void)
 {
-    MExit e = mx_none();
-    uint8_t value;
-
-    value = RD8(PVARS->held);
-    mx_regs(&e, r_lda(regs_kept(), value));
-    if (value != 0) {
-        value = RD8(OBJ->state[OBJECT_PLAYER]);
-        mx_regs(&e, r_cmp(r_lda(regs_kept(), value), value, STATE_HIT));
-        if (value != STATE_HIT) {
-            value = RD8(PVARS->held_count);
-            mx_regs(&e, r_lda(regs_kept(), value));
-            if (value == 0) {
-                mx_regs(&e, r_a_only(regs_kept(), SCRIPT_HOLD_START));
-                jsr_push(0xA2AE);
-                MariaStartHitScript(SCRIPT_HOLD_START);
-                jsr_pop();
-                mx_script(&e, SCRIPT_HOLD_START);
-                mx_regs(&e, r_nz(regs_kept(), INC8(PVARS->held_count)));
-            }
-            value = RD8(ZP->pad_pressed);
-            mx_regs(&e, r_lda(regs_kept(), value));
-            if (value == 0) {
-                return e;
-            }
-            INC8(PVARS->held_count);
-            value = RD8(PVARS->held_count);
-            mx_regs(&e, r_cmp(r_lda(regs_kept(), value), value, HOLD_PRESSES));
-            if (value != HOLD_PRESSES) {
-                return e;
-            }
-            WR8(PVARS->held, 0);
-            mx_regs(&e, r_lda(regs_kept(), SCRIPT_HIT_OVER));
-            jsr_push(0xA2C8);
-            MariaStartHitScript(SCRIPT_HIT_OVER);
-            jsr_pop();
-            mx_script(&e, SCRIPT_HIT_OVER);
-        }
+    if (RD8(PVARS->held) == 0 || RD8(OBJ->state[OBJECT_PLAYER]) == STATE_HIT) {
+        MariaStateDispatch();
+        return;
     }
-    mx_then(&e, MariaStateDispatch(mx_x_from(x, y, e), mx_y_from(x, y, e)));
-    return e;
+    if (RD8(PVARS->held_count) == 0) {
+        JSR_AT(0xA2AE, MariaStartHitScript(SCRIPT_HOLD_START));
+        INC8(PVARS->held_count);
+    }
+    if (RD8(ZP->pad_pressed) == 0) {
+        return;
+    }
+    INC8(PVARS->held_count);
+    if (RD8(PVARS->held_count) != HOLD_PRESSES) {
+        return;
+    }
+    WR8(PVARS->held, 0);
+    JSR_AT(0xA2C8, MariaStartHitScript(SCRIPT_HIT_OVER));
+    MariaStateDispatch();                                 /* on into it */
 }
 
 void abi_MariaHeldFrame(void)
 {
-    mx_exit(MariaHeldFrame(cpu.x, cpu.y));
+    MariaHeldFrame();
 }
+
 
 /*
  * @routine 01DD:282 MariaHitTaken
@@ -196,37 +175,26 @@ void abi_MariaHeldFrame(void)
  * her hit reaction. Then as MariaHeldFrame.
  * HOW: PlayerHeld; MariaStartHitScript or MariaHitReact; a branch, or a run on, into MariaHeldFrame.
  * WAITS: no.
- * Entry: X and Y the caller's. Exit: as MariaHeldFrame.
+ * Entry: nothing. Exit: nothing its callers read.
  */
-MExit MariaHitTaken(uint8_t x, uint8_t y)
+void MariaHitTaken(void)
 {
-    MExit e = mx_none();
-    uint8_t held;
-
     WR8(OBJ->anim_timer[OBJECT_PLAYER], HIT_TIMER);
-    held = RD8(PVARS->held);
-    mx_regs(&e, r_lda(regs_kept(), held));
-    if (held != 0) {
-        mx_regs(&e, r_lda(regs_kept(), SCRIPT_HELD_HIT));
-        jsr_push(0xA291);
-        MariaStartHitScript(SCRIPT_HELD_HIT);
-        jsr_pop();
-        mx_script(&e, SCRIPT_HELD_HIT);
+    if (RD8(PVARS->held) != 0) {
+        JSR_AT(0xA291, MariaStartHitScript(SCRIPT_HELD_HIT));
         WR8(OBJ->hit_taken[OBJECT_PLAYER], 0);
-    } else {
-        jsr_push(0xA299);
-        MariaHitReact();
-        jsr_pop();
-        mx_script(&e, 8);
+        MariaHeldFrame();
+        return;
     }
-    mx_then(&e, MariaHeldFrame(mx_x_from(x, y, e), mx_y_from(x, y, e)));
-    return e;
+    JSR_AT(0xA299, MariaHitReact());
+    MariaHeldFrame();                                     /* on into it */
 }
 
 void abi_MariaHitTaken(void)
 {
-    mx_exit(MariaHitTaken(cpu.x, cpu.y));
+    MariaHitTaken();
 }
+
 
 /*
  * @routine 01DD:307 MariaOutOfHealth
@@ -236,41 +204,52 @@ void abi_MariaHitTaken(void)
  * the top cleared, her hitbox off, sound $68.
  * HOW: The stores; the JMP to MariaHitTaken; the tail JMP to SoundCommand.
  * WAITS: no.
- * Entry: X and Y the caller's. Exit: as MariaHitTaken, or SoundCommand with $68.
+ * Entry: nothing. Exit: nothing its caller reads (the SoundCommand it ends in only pushes the X and Y it is given
+ * and pulls them back: not game state).
  */
-MExit MariaOutOfHealth(uint8_t x, uint8_t y)
+void MariaOutOfHealth(void)
 {
-    MExit e = mx_none();
-    uint8_t keep, hit;
-
     WR8(ZP->player_health, 0);
-    keep = RD8(PVARS2->keeps_last_point);
-    mx_regs(&e, r_cmp(r_lda(regs_kept(), keep), keep, KEEP_LAST_POINT));
-    if (keep == KEEP_LAST_POINT) {
+    if (RD8(PVARS2->keeps_last_point) == KEEP_LAST_POINT) {
         INC8(ZP->player_health);
-        mx_then(&e, MariaHitTaken(x, y));
-        return e;
+        MariaHitTaken();
+        return;
     }
-    hit = RD8(OBJ->hit_taken[OBJECT_PLAYER]);
-    mx_regs(&e, r_tst(regs_kept(), HIT_HELD_BIT, hit));
-    if (hit & HIT_HELD_BIT) {
+    if (RD8(OBJ->hit_taken[OBJECT_PLAYER]) & HIT_HELD_BIT) {
         WR8(PVARS->held, 1);
-        mx_regs(&e, r_lda(regs_kept(), 1));
     }
     WR8(ZP->player_health, 0);
     WR8(ZP->sub_step, SUB_STEP_LIFE_LOST);
     WR8(PVARS->door_ready, 0);
     WR8(PVARS->may_leave_top, 0);
     WR8(OBJ->hitbox_on[OBJECT_PLAYER], 0);
-    mx_regs(&e, r_lda(regs_kept(), SOUND_LIFE_LOST));
-    mx_sound(&e, SOUND_LIFE_LOST, SoundCommand(SOUND_LIFE_LOST, mx_x_from(x, y, e), mx_y_from(x, y, e)));
-    return e;
+    (void)SoundCommand(SOUND_LIFE_LOST, 0, 0);
 }
 
 void abi_MariaOutOfHealth(void)
 {
-    mx_exit(MariaOutOfHealth(cpu.x, cpu.y));
+    MariaOutOfHealth();
 }
+
+/* $A265 on: the hit's damage off her health (OBJ_HEALTH and a half); out of it, the life lost, else the hit. */
+static void hit_damage(void)
+{
+    uint8_t value;
+    Sum left;
+
+    value = (uint8_t)(RD8(OBJ->health[OBJECT_PLAYER]) >> 1);
+    value = (uint8_t)(value + RD8(OBJ->health[OBJECT_PLAYER]));
+    WR8(OBJ->health[OBJECT_PLAYER], value);
+    value = RD8(ZP->player_health);
+    left = sub_bytes(value, RD8(OBJ->health[OBJECT_PLAYER]), true);
+    WR8(ZP->player_health, left.value);
+    if (!left.carry || left.value == 0) {
+        MariaOutOfHealth();
+        return;
+    }
+    MariaHitTaken();
+}
+
 
 /*
  * @routine 01DD:1E9 MariaStateFrame
@@ -284,135 +263,76 @@ void abi_MariaOutOfHealth(void)
  * OBJ_ANIMATION and OBJ_STATE; OBJ_HEALTH (the hit's damage) with LSR and ADC; zPlayerHealth's SBC; branches and JMPs to
  * MariaDyingStep, MariaDie, MariaOutOfHealth, MariaHitTaken, MariaHeldFrame and MariaStateDispatch.
  * WAITS: no.
- * Entry: X and Y the caller's. Exit: as the routine it ended in.
+ * Entry: nothing. Exit: nothing its one caller (MariaFrame) reads: MariaCheckTurnWindow, next, loads A first.
  */
-MExit MariaStateFrame(uint8_t x, uint8_t y)
+void MariaStateFrame(void)
 {
-    MExit e = mx_none();
-    uint8_t value, kind, damage;
-    Sum more, left;
+    uint8_t value, kind;
 
-    value = RD8(PVARS2->dying);
-    mx_regs(&e, r_lda(regs_kept(), value));
-    if (value != 0) {
+    if (RD8(PVARS2->dying) != 0) {
         MariaDyingStep();
-        return e;
+        return;
     }
     value = RD8(OBJ->y_hi[OBJECT_PLAYER]);
-    mx_regs(&e, r_lda(regs_kept(), value));
     if (!(value & 0x80)) {
-        value = (uint8_t)(value - 1);
-        mx_regs(&e, r_lda(regs_kept(), value));
-        if (value == 0) {
+        if ((uint8_t)(value - 1) == 0 || RD8(OBJ->y_lo[OBJECT_PLAYER]) >= BELOW_THE_MAP) {
             MariaDie();
-            return e;
-        }
-        value = RD8(OBJ->y_lo[OBJECT_PLAYER]);
-        mx_regs(&e, r_cmp(r_lda(regs_kept(), value), value, BELOW_THE_MAP));
-        if (value >= BELOW_THE_MAP) {
-            MariaDie();
-            return e;
+            return;
         }
     }
-    jsr_push(0xA200);
-    mx_invincible(&e, MariaInvincibleTick(mx_x_from(x, y, e), mx_y_from(x, y, e)));
-    jsr_pop();
-    value = RD8(OBJ->anim_timer[OBJECT_PLAYER]);
-    mx_regs(&e, r_lda(regs_kept(), value));
-    if (value != 0) {
+    JSR_AT(0xA200, (void)MariaInvincibleTick(0, 0));
+    if (RD8(OBJ->anim_timer[OBJECT_PLAYER]) != 0) {
         WR8(OBJ->hit_taken[OBJECT_PLAYER], 0);
-        value = DEC8(OBJ->anim_timer[OBJECT_PLAYER]);
-        mx_regs(&e, r_nz(regs_kept(), value));
-        if (value != 0) {
-            mx_then(&e, MariaHeldFrame(mx_x_from(x, y, e), mx_y_from(x, y, e)));
-            return e;
+        if (DEC8(OBJ->anim_timer[OBJECT_PLAYER]) != 0) {
+            MariaHeldFrame();
+            return;
         }
         value = RD8(PVARS->held);
         value |= RD8(PVARS->slow_timer_lo);
         value |= RD8(PVARS->slow_timer_hi);
-        mx_regs(&e, r_lda(regs_kept(), value));
         if (value == 0) {
-            mx_regs(&e, r_lda(regs_kept(), SCRIPT_HIT_OVER));
-            jsr_push(0xA220);
-            MariaStartHitScript(SCRIPT_HIT_OVER);
-            jsr_pop();
-            mx_script(&e, SCRIPT_HIT_OVER);
+            JSR_AT(0xA220, MariaStartHitScript(SCRIPT_HIT_OVER));
         }
     }
-    value = RD8(OBJ->hit_taken[OBJECT_PLAYER]);
-    mx_regs(&e, r_lda(regs_kept(), value));
-    if (value == 0) {
-        mx_then(&e, MariaHeldFrame(mx_x_from(x, y, e), mx_y_from(x, y, e)));
-        return e;
+    if (RD8(OBJ->hit_taken[OBJECT_PLAYER]) == 0) {
+        MariaHeldFrame();
+        return;
     }
-    kind = (uint8_t)(RD8(OBJ->hit_taken[OBJECT_PLAYER]) & HIT_KIND_MASK);
-    mx_regs(&e, r_cmp(r_lda(regs_kept(), kind), kind, HIT_KIND_FIVE));
-    if (kind == HIT_KIND_FIVE) {
-        value = RD8(PVARS->may_leave_top);
-        mx_regs(&e, r_lda(regs_kept(), value));
-        if (value == 0) {
-            WR8(OBJ->hit_taken[OBJECT_PLAYER], 0);
-            mx_then(&e, MariaStateDispatch(mx_x_from(x, y, e), mx_y_from(x, y, e)));
-            return e;
-        }
+    if ((RD8(OBJ->hit_taken[OBJECT_PLAYER]) & HIT_KIND_MASK) == HIT_KIND_FIVE && RD8(PVARS->may_leave_top) == 0) {
+        WR8(OBJ->hit_taken[OBJECT_PLAYER], 0);
+        MariaStateDispatch();
+        return;
     }
     value = RD8(OBJ->animation[OBJECT_PLAYER]);
-    mx_regs(&e, r_cmp(r_lda(regs_kept(), value), value, ANIMATION_CRASH));
-    bool dropped = false, reacts_only = false;
-    if (value != ANIMATION_CRASH) {
-        mx_regs(&e, r_cmp(regs_kept(), value, ANIMATION_CRASH_AIR));
-    }
     if (value == ANIMATION_CRASH || value == ANIMATION_CRASH_AIR) {
         kind = (uint8_t)(RD8(OBJ->hit_taken[OBJECT_PLAYER]) & HIT_KIND_MASK);
-        mx_regs(&e, r_cmp(r_lda(regs_kept(), kind), kind, HIT_KIND_THREE));
-        dropped = kind < HIT_KIND_THREE;
-    } else {
-        value = RD8(OBJ->state[OBJECT_PLAYER]);
-        mx_regs(&e, r_cmp(r_lda(regs_kept(), value), value, STATE_ITEM4));
-        if (value == STATE_ITEM4) {
-            kind = (uint8_t)(RD8(OBJ->hit_taken[OBJECT_PLAYER]) & HIT_KIND_MASK);
-            mx_regs(&e, r_cmp(r_lda(regs_kept(), kind), kind, HIT_KIND_THREE));
-            if (kind >= HIT_KIND_THREE) {
-                reacts_only = true;
-            } else {
-                dropped = true;
-            }
+        if (kind >= HIT_KIND_THREE) {
+            hit_damage();
+            return;
         }
-    }
-    if (dropped) {
         WR8(OBJ->hit_taken[OBJECT_PLAYER], 0);
-        mx_then(&e, MariaStateDispatch(mx_x_from(x, y, e), mx_y_from(x, y, e)));
-        return e;
+        MariaStateDispatch();
+        return;
     }
-    if (reacts_only) {
-        jsr_push(0xA299);
-        MariaHitReact();
-        jsr_pop();
-        mx_script(&e, 8);
-        mx_then(&e, MariaHeldFrame(mx_x_from(x, y, e), mx_y_from(x, y, e)));
-        return e;
+    if (RD8(OBJ->state[OBJECT_PLAYER]) != STATE_ITEM4) {
+        hit_damage();
+        return;
     }
-    damage = RD8(OBJ->health[OBJECT_PLAYER]);
-    more = add_bytes((uint8_t)(damage >> 1), RD8(OBJ->health[OBJECT_PLAYER]), false);
-    WR8(OBJ->health[OBJECT_PLAYER], more.value);
-    value = RD8(ZP->player_health);
-    left = sub_bytes(value, RD8(OBJ->health[OBJECT_PLAYER]), true);
-    WR8(ZP->player_health, left.value);
-    mx_regs(&e, r_v(r_c(r_lda(regs_kept(), left.value), left.carry), left.overflow));
-    if (!left.carry || left.value == 0) {
-        mx_then(&e, MariaOutOfHealth(mx_x_from(x, y, e), mx_y_from(x, y, e)));
-        return e;
+    kind = (uint8_t)(RD8(OBJ->hit_taken[OBJECT_PLAYER]) & HIT_KIND_MASK);
+    if (kind >= HIT_KIND_THREE) {
+        JSR_AT(0xA299, MariaHitReact());                  /* the BCS to MariaHitTaken's JSR */
+        MariaHeldFrame();
+        return;
     }
-    mx_then(&e, MariaHitTaken(mx_x_from(x, y, e), mx_y_from(x, y, e)));
-    return e;
+    WR8(OBJ->hit_taken[OBJECT_PLAYER], 0);
+    MariaStateDispatch();
 }
 
 void abi_MariaStateFrame(void)
 {
-    mx_exit(MariaStateFrame(cpu.x, cpu.y));
+    MariaStateFrame();
 }
 
-/* ------------------------------------------------------------------------------------------------ her frame */
 
 /*
  * @routine 01DD:050 MariaFrame
@@ -424,31 +344,22 @@ void abi_MariaStateFrame(void)
  * HOW: OBJ_FRAME kept on the stack across the frame's calls; MariaAnimationHitboxIndex by animation, four bytes of
  * MariaAnimationHitbox.
  * WAITS: no.
- * Entry: X and Y the caller's. Exit: A the hitbox's last byte, N and Z from it, X the hitbox's offset, C bit 6 of the
- * index; Y and V as the last call left them.
+ * Entry: nothing. Exit: nothing its callers read.
  */
-MExit MariaFrame(uint8_t x, uint8_t y)
+void MariaFrame(void)
 {
-    MExit e = mx_none();
     uint8_t value, before, index, offset;
-    TurnWindow window;
 
-    value = RD8(OBJ->work_e[OBJECT_PLAYER]);
-    mx_regs(&e, r_lda(regs_kept(), value));
-    if (value != 0) {
+    if (RD8(OBJ->work_e[OBJECT_PLAYER]) != 0) {
         DEC8(OBJ->work_e[OBJECT_PLAYER]);
         value = RD8(ZP->pad_held);
         WR8(ZP->pad_previous, value);
         value = RD8(OBJ->work_f[OBJECT_PLAYER]);
         WR8(ZP->pad_held, value);
         WR8(ZP->pad_pressed, value);
-        mx_regs(&e, r_lda(regs_kept(), value));
     } else {
         WR8(PVARS2->start_pose, 0);
-        jsr_push(0xA06B);
-        value = MariaReadPad();
-        jsr_pop();
-        mx_regs(&e, r_lda(regs_kept(), value));
+        JSR_AT(0xA06B, (void)MariaReadPad());
     }
     value = RD8(PVARS->forced_press);
     value |= RD8(ZP->pad_pressed);
@@ -456,74 +367,29 @@ MExit MariaFrame(uint8_t x, uint8_t y)
     WR8(ZP->pad_pressed, value);
     before = RD8(OBJ->frame[OBJECT_PLAYER]);
     push8(before);
-    mx_regs(&e, r_lda(regs_kept(), before));
-    jsr_push(0xA07C);
-    MariaClearPadOverrides();
-    jsr_pop();
-    value = RD8(OBJ->event_id[OBJECT_PLAYER]);
-    mx_regs(&e, r_lda(regs_kept(), value));
-    if (value != 0) {
-        mx_regs(&e, r_nz(regs_kept(), DEC8(OBJ->event_id[OBJECT_PLAYER])));
+    JSR_AT(0xA07C, MariaClearPadOverrides());
+    if (RD8(OBJ->event_id[OBJECT_PLAYER]) != 0) {
+        DEC8(OBJ->event_id[OBJECT_PLAYER]);
     }
-    jsr_push(0xA087);
-    window = MariaPadSequence();
-    jsr_pop();
-    mx_turn(&e, window);
-    jsr_push(0xA08A);
-    MariaHitWhilePushed();
-    jsr_pop();
-    jsr_push(0xA08D);
-    mx_then(&e, MariaStateFrame(mx_x_from(x, y, e), mx_y_from(x, y, e)));
-    jsr_pop();
-    jsr_push(0xA090);
-    window = MariaCheckTurnWindow();
-    jsr_pop();
-    mx_turn(&e, window);
-    jsr_push(0xA093);
-    mx_hearts(&e, MariaCheckItemHearts());
-    jsr_pop();
+    JSR_AT(0xA087, (void)MariaPadSequence());
+    JSR_AT(0xA08A, MariaHitWhilePushed());
+    JSR_AT(0xA08D, MariaStateFrame());
+    JSR_AT(0xA090, (void)MariaCheckTurnWindow());
+    JSR_AT(0xA093, (void)MariaCheckItemHearts());
     before = pull8();
-    value = (uint8_t)(before ^ RD8(OBJ->frame[OBJECT_PLAYER]));
-    mx_regs(&e, r_lda(regs_kept(), value));
-    if (value != 0) {
-        jsr_push(0xA09C);
-        MariaAnimationSound();
-        jsr_pop();
+    if ((uint8_t)(before ^ RD8(OBJ->frame[OBJECT_PLAYER])) != 0) {
+        JSR_AT(0xA09C, MariaAnimationSound());
     }
     value = RD8(OBJ->frame[OBJECT_PLAYER]);
     index = TBL8(MariaAnimationHitboxIndex, value);
     offset = (uint8_t)(index << 2);
-    value = TBL8(MariaAnimationHitbox, offset);
-    WR8(OBJ->hitbox_dx[OBJECT_PLAYER], value);
-    value = TBL8(MariaAnimationHitbox, offset + 1);
-    WR8(OBJ->hitbox_dy[OBJECT_PLAYER], value);
-    value = TBL8(MariaAnimationHitbox, offset + 2);
-    WR8(OBJ->hitbox_half_w[OBJECT_PLAYER], value);
-    value = TBL8(MariaAnimationHitbox, offset + 3);
-    WR8(OBJ->hitbox_half_h[OBJECT_PLAYER], value);
-    mx_regs(&e, r_c(r_lda(r_x_only(regs_kept(), offset), value), (index & 0x40) != 0));
-    return e;
+    WR8(OBJ->hitbox_dx[OBJECT_PLAYER], TBL8(MariaAnimationHitbox, offset));
+    WR8(OBJ->hitbox_dy[OBJECT_PLAYER], TBL8(MariaAnimationHitbox, offset + 1));
+    WR8(OBJ->hitbox_half_w[OBJECT_PLAYER], TBL8(MariaAnimationHitbox, offset + 2));
+    WR8(OBJ->hitbox_half_h[OBJECT_PLAYER], TBL8(MariaAnimationHitbox, offset + 3));
 }
 
 void abi_MariaFrame(void)
 {
-    mx_exit(MariaFrame(cpu.x, cpu.y));
-}
-
-/*
- * @routine 01DD:000 MariaVecFrame
- * @run 6D:A000
- * WHAT IT DOES: Her overlay's first vector: goes to MariaFrame.
- * HOW: One jump.
- * WAITS: no.
- * Entry, exit: as MariaFrame.
- */
-MExit MariaVecFrame(uint8_t x, uint8_t y)
-{
-    return MariaFrame(x, y);
-}
-
-void abi_MariaVecFrame(void)
-{
-    mx_exit(MariaVecFrame(cpu.x, cpu.y));
+    MariaFrame();
 }

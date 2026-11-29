@@ -1063,13 +1063,12 @@ void MariaStateItem4(void);
 void MariaStateSequence(void);
 
 /* object/maria_state.c */
-MExit MariaStateDispatch(uint8_t x, uint8_t y);
-MExit MariaHeldFrame(uint8_t x, uint8_t y);
-MExit MariaHitTaken(uint8_t x, uint8_t y);
-MExit MariaOutOfHealth(uint8_t x, uint8_t y);
-MExit MariaStateFrame(uint8_t x, uint8_t y);
-MExit MariaFrame(uint8_t x, uint8_t y);
-MExit MariaVecFrame(uint8_t x, uint8_t y);
+void MariaStateDispatch(void);
+void MariaHeldFrame(void);
+void MariaHitTaken(void);
+void MariaOutOfHealth(void);
+void MariaStateFrame(void);
+void MariaFrame(void);
 
 /* object/maria_death.c */
 void MariaDeathLeap(void);

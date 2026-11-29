@@ -1669,6 +1669,11 @@ def todo(disc, mems, maps):
     buf = disc.buf
     import asmbuild
     filed_ = asmbuild.filed_pieces(buf)
+    not_code = {}                           # a place ruled not code (config/rondo/not_code.csv) -> why
+    with open(os.path.join(TOP, "config", "rondo", "not_code.csv"), newline="", encoding="utf-8") as f:
+        for row in csv.DictReader(f):
+            sector, off = row["place"].split(":")
+            not_code[int(sector, 16) * SECTOR + int(off, 16)] = row["reason"]
     pieces = sorted((p["disc"], p["disc"] + p["end"], p["name"]) for p in filed_)
     first = {}                              # (run address, first 8 bytes) -> the filed routines starting so
     for p in filed_:
@@ -1714,6 +1719,8 @@ def todo(disc, mems, maps):
                     if a_ != d and e_ - a_ <= end - d and buf[d:d + e_ - a_] == buf[a_:e_]:
                         status, name = ("copy" if e_ - a_ == end - d else "starts with a copy"), nm_
                         break
+            if status == "to do" and d in not_code:
+                status, name = "not code", not_code[d]
             rows.append((names.get(d // SECTOR, "Not loaded"), d, pc, end - d, status, name))
     rows.sort(key=lambda r: r[1])
     return rows
@@ -1805,7 +1812,7 @@ def main():
         for r in rows:
             b[r[4]] += r[3]
         print(f"to-do list: {path}")
-        for k in ("done", "C unfinished", "assembly only", "copy", "starts with a copy", "to do"):
+        for k in ("done", "C unfinished", "assembly only", "copy", "starts with a copy", "not code", "to do"):
             print(f"  {k:14} {c[k]:6,} routines {b[k]:9,} B")
     if "--check" in sys.argv[1:]:
         res, miss = check(disc, mems, maps, cps)

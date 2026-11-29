@@ -4,7 +4,8 @@
 ; it turned.
 ; HOW: ApplyVelocityX, two ProbeTerrain on the side of the movement, the answers in TileHit.
 ; WAITS: no.
-; Entry: X object, Y and C for the probe. Exit: C whether it turned.
+; Entry: X the object, Y the first probe's column, zProduct1 the probe height. Exit: true (C set) when it bounced off a
+; wall (its X speed turned round and moved again); X kept.
 BounceOffWallsHigh07DA:
     jsr VecApplyVelocityX
     lda #$09
@@ -44,7 +45,7 @@ BounceOffWallsHigh07DA_at0:
 ; WHAT IT DOES: Goes to the state's handler.
 ; HOW: A table of handlers at $ABEF.
 ; WAITS: no.
-; Entry: X object. Exit: as the last instruction, call or jump left them.
+; Entry: X the object. Exit: as the handler leaves them.
 ByState07DAABDDStates = $ABEF ; a handler per state
 ByState07DAABDD:
     lda a:OBJ_STATE,x
@@ -62,7 +63,7 @@ ByState07DAABDD:
 ; pose 2, swoop count 0 and attack flags 2.
 ; HOW: Stores.
 ; WAITS: no.
-; Entry: X object. Exit: as the last instruction, call or jump left them.
+; Entry: X the object. Exit: X kept; no caller reads more (it ends an object's handler).
 LoadAndLockPlayer07DA:
     jsr VecLoadObjectRecord
     jsr VecRecordObjectEvent
@@ -84,7 +85,8 @@ LoadAndLockPlayer07DA:
 ; the attack flags and goes on.
 ; HOW: StopSound and SoundCommand.
 ; WAITS: no.
-; Entry: X object. Exit: as the last instruction, call or jump left them.
+; Entry: X the object, Y as the dispatch left it (it reaches the calls below). Exit: X kept; no caller reads more (it
+; ends an object's handler).
 StopSoundWhenTimeRuns07DA:
     lda #$10
     sta a:OBJ_PIECE_PLACE
@@ -106,7 +108,8 @@ StopSoundWhenTimeRuns07DA_at0:
 ; shards ($ACAF) and waits $80.
 ; HOW: DrawTileScript and a call.
 ; WAITS: no.
-; Entry: X object. Exit: as the last instruction, call or jump left them.
+; Entry: X the object. Exit: X as ThrowShards07DA leaves it (read back from zClimbStepBefore); no caller reads more (it
+; ends an object's handler).
 FlickerThenShatter07DALevels = $AC60 ; water level words
 FlickerThenShatter07DA:
     dec a:OBJ_PIECE_NEXT,x
@@ -136,7 +139,7 @@ FlickerThenShatter07DA_at0:
 ; $4B, starts a kind $AA object here and clears this one.
 ; HOW: ClearObjectInY, StartObjectAtPlace.
 ; WAITS: no.
-; Entry: X object. Exit: as the last instruction, call or jump left them.
+; Entry: X the object. Exit: X kept; no caller reads more (it ends an object's handler).
 FlickerThenDrop07DALevels = $AC9F ; water level words
 FlickerThenDrop07DA:
     dec a:OBJ_PIECE_NEXT,x
@@ -166,7 +169,8 @@ FlickerThenDrop07DA_at0:
 ; $ACFE, eight bytes each.
 ; HOW: FindFreeSlotFrom20; the row in zBurstCount, X kept in zClimbStepBefore.
 ; WAITS: no.
-; Entry: X object. Exit: as the last search, compare or load left them.
+; Entry: X the object. Exit: X the byte read back from zClimbStepBefore after each shard (where it was kept), which
+; FlickerThenShatter07DA goes on with.
 ThrowShards07DAShards = $ACFE ; $18 rows: count, X, Y, VX high and low, VY high and low, wait
 ThrowShards07DA:
     cly
@@ -211,7 +215,7 @@ ThrowShards07DA_at1:
 ; WHAT IT DOES: State 0 loads the record; then waits out OBJ_PIECE_PLACE, then steps the list OBJ_PIECE_NEXT picks and falls.
 ; HOW: StepObjectFrames, ApplyGravityUnlimited, ApplyVelocity.
 ; WAITS: no.
-; Entry: X object. Exit: as the last instruction, call or jump left them.
+; Entry: X the object. Exit: X kept; no caller reads more (it ends an object's handler).
 FallAfterWaitList07DALists = $ADE7 ; list addresses
 FallAfterWaitList07DA:
     lda a:OBJ_STATE,x
@@ -240,7 +244,7 @@ FallAfterWaitList07DA_at1:
 ; flickers every fourth frame by its number, slows by the table, moves and returns to its place when low.
 ; HOW: Eight-byte rows of speeds; a place word per number.
 ; WAITS: no.
-; Entry: X object. Exit: as the last instruction, call or jump left them.
+; Entry: X the object. Exit: X kept; no caller reads more (it ends an object's handler).
 FloatingLanterns07DAPlaces = $AF05 ; X and Y by number
 FloatingLanterns07DASpeeds = $AF0D ; eight bytes by number: VX word, VY word, VY limit, VY step, VX step
 FloatingLanterns07DA:
@@ -330,7 +334,7 @@ FloatingLanterns07DA_at4:
 ; WHAT IT DOES: State 0 sets a count of 3. Then each frame starts script $80 or $81 in slot 4 and swaps which every third frame.
 ; HOW: StartScriptSlotKind4.
 ; WAITS: no.
-; Entry: X object. Exit: as the last instruction, call or jump left them.
+; Entry: X the object. Exit: X kept; no caller reads more (it ends an object's handler).
 PaletteSwapEveryThird07DA:
     lda a:OBJ_STATE,x
     bne PaletteSwapEveryThird07DA_at0
@@ -362,7 +366,7 @@ PaletteSwapEveryThird07DA_at1:
 ; WHAT IT DOES: Goes to the state's handler.
 ; HOW: A table of handlers at $AF6F.
 ; WAITS: no.
-; Entry: X object. Exit: as the last instruction, call or jump left them.
+; Entry: X the object. Exit: as the handler leaves them.
 ByState07DAAF5DStates = $AF6F ; a handler per state
 ByState07DAAF5D:
     lda a:OBJ_STATE,x
@@ -379,7 +383,7 @@ ByState07DAAF5D:
 ; WHAT IT DOES: Loads the record with the frame and speeds OBJ_START_ARG picks and a wait of $28.
 ; HOW: Tables by argument.
 ; WAITS: no.
-; Entry: X object. Exit: as the last instruction, call or jump left them.
+; Entry: X the object. Exit: X kept; no caller reads more (it ends an object's handler).
 LoadShard07DAFrames = $AFD7 ; frame by argument
 LoadShard07DASpeeds = $AFDB ; VX word, VY word by argument
 LoadShard07DA:
@@ -408,7 +412,8 @@ LoadShard07DA:
 ; WHAT IT DOES: Once zField92 is clear, counts the wait out, records the event and goes on, with sound $4E for number 0.
 ; HOW: RecordObjectEvent.
 ; WAITS: no.
-; Entry: X object. Exit: as the last instruction, call or jump left them.
+; Entry: X the object, Y as the dispatch left it (the sound's Y unless the event is marked). Exit: X kept; no caller
+; reads more (it ends an object's handler).
 CountOutWhenFlagged07DA:
     lda z:zField92
     bne CountOutWhenFlagged07DA_at0
@@ -428,7 +433,7 @@ CountOutWhenFlagged07DA_at0:
 ; WHAT IT DOES: Steps the list OBJ_START_ARG picks from the table at $AFEB and falls.
 ; HOW: StepObjectFrames, ApplyGravityUnlimited, ApplyVelocity.
 ; WAITS: no.
-; Entry: X object. Exit: as the last instruction, call or jump left them.
+; Entry: X the object. Exit: X kept; no caller reads more (it ends an object's handler).
 FallWithListByArgument07DALists = $AFEB ; list addresses
 FallWithListByArgument07DA:
     lda a:OBJ_START_ARG,x
@@ -448,7 +453,7 @@ FallWithListByArgument07DA:
 ; numbered. Then follows the object in the slot below, orbiting it: a hit turns the swing, which eases back.
 ; HOW: The angle history at $B1D0, shifted each frame; a 16-bit swing.
 ; WAITS: no.
-; Entry: X object. Exit: as the last instruction, call or jump left them.
+; Entry: X the object. Exit: X kept; no caller reads more (it ends an object's handler).
 TrailedOrbit07DAKicks = $B17E ; swing kick by side
 TrailedOrbit07DAHistory = $B1D0 ; 32 angles, newest first
 TrailedOrbit07DB:
@@ -551,7 +556,7 @@ TrailedOrbit07DB_at4:
 ; WHAT IT DOES: Shifts the 32-angle history along and puts this object's angle first.
 ; HOW: A copy from the end.
 ; WAITS: no.
-; Entry: X object. Exit: as the last instruction, call or jump left them.
+; Entry: X the object. Exit: X kept; TrailedOrbit07DB reads no register after it.
 ShiftAngleHistory07DABefore = $B1CF ; the byte before the history
 ShiftAngleHistory07DAHistory = $B1D0 ; 32 angles, newest first
 ShiftAngleHistory07DB:
@@ -570,7 +575,7 @@ ShiftAngleHistory07DB_at0:
 ; WHAT IT DOES: When the swing speed changes sign, takes one from the easing, down to 1.
 ; HOW: An EOR of the old and new high bytes.
 ; WAITS: no.
-; Entry: X object. Exit: as the last instruction, call or jump left them.
+; Entry: X the object. Exit: X kept; TrailedOrbit07DB reads no register after it.
 DampSwingAtTurn07DB:
     lda a:OBJ_SWOOP_SPEED_LO,x
     eor a:OBJ_FALL_LO,x
@@ -587,7 +592,7 @@ DampSwingAtTurn07DB_at0:
 ; WHAT IT DOES: Each time the angle passes the bottom ($40), takes a quarter off the swing speed, stopping the easing at zero.
 ; HOW: A signed 16-bit divide by four; OBJ_WORK_J the half passed.
 ; WAITS: no.
-; Entry: X object. Exit: as the last instruction, call or jump left them.
+; Entry: X the object. Exit: X kept; TrailedOrbit07DB reads no register after it.
 DampSwingAtBottom07DB:
     lda a:OBJ_WORK_J,x
     beq DampSwingAtBottom07DB_at1
@@ -634,7 +639,7 @@ DampSwingAtBottom07DB_at2:
 ; WHAT IT DOES: Keeps the angle between $C0 and $80 round the top: past $80 it stops there, and below 0 it stops at 0.
 ; HOW: Compares; a stop clears the swing speed.
 ; WAITS: no.
-; Entry: X object. Exit: as the last instruction, call or jump left them.
+; Entry: X the object. Exit: X kept; TrailedOrbit07DB reads no register after it.
 ClampSwingAngle07DB:
     lda a:OBJ_PIECE_NEXT,x
     cmp #$C0
@@ -664,7 +669,7 @@ ClampSwingAngle07DB_at1:
 ; WHAT IT DOES: State 0 loads the record and drops by the link's number; later follows the chain ($B1A0).
 ; HOW: ApplyVelocityY.
 ; WAITS: no.
-; Entry: X object. Exit: as the last instruction, call or jump left them.
+; Entry: X the object. Exit: X kept; no caller reads more (it ends an object's handler).
 LinkLoadThenFollow07DADrops = $B199 ; VY high by link
 LinkLoadThenFollow07DB:
     lda a:OBJ_STATE,x
@@ -681,7 +686,7 @@ LinkLoadThenFollow07DB:
 ; WHAT IT DOES: Takes the angle from the history by the link's number and places itself at that angle from the link below.
 ; HOW: CopyObjectPlaceBack and SetVelocityFromAngle with magnitude $0800.
 ; WAITS: no.
-; Entry: X object. Exit: as the last instruction, call or jump left them.
+; Entry: X the object. Exit: X kept; no caller reads more (it ends an object's handler).
 LinkFollowChain07DADelays = $B1C8 ; history position by link
 LinkFollowChain07DAHistory = $B1D0 ; 32 angles, newest first
 LinkFollowChain07DB:
@@ -710,7 +715,7 @@ LinkFollowChain07DB_at0:
 ; WHAT IT DOES: Goes to the state's handler.
 ; HOW: A table of handlers at $B202.
 ; WAITS: no.
-; Entry: X object. Exit: as the last instruction, call or jump left them.
+; Entry: X the object. Exit: as the handler leaves them.
 ByState07DAB1F0States = $B202 ; a handler per state
 ByState07DAB1F0:
     lda a:OBJ_STATE,x
@@ -727,7 +732,7 @@ ByState07DAB1F0:
 ; WHAT IT DOES: Steps the list at $B234, bobbing on the cosine of a stepping angle at half speed.
 ; HOW: ScaleByCosine, ApplyVelocityY.
 ; WAITS: no.
-; Entry: X object. Exit: as the last instruction, call or jump left them.
+; Entry: X the object. Exit: X kept; no caller reads more (it ends an object's handler).
 BobOnList07DAList = $B234 ; a frame list
 BobOnList07DAB234:
     lda #$34
@@ -754,7 +759,7 @@ BobOnList07DAB234:
 ; WHAT IT DOES: Steps the list at $B234 and sinks at $0140 to Y $BC, then goes on.
 ; HOW: ApplyVelocityY.
 ; WAITS: no.
-; Entry: X object. Exit: as the last instruction, call or jump left them.
+; Entry: X the object. Exit: X kept; no caller reads more (it ends an object's handler).
 SinkToLineBC07DAList = $B234 ; a frame list
 SinkToLineBC07DB:
     lda #$34
@@ -781,7 +786,7 @@ SinkToLineBC07DB_at0:
 ; WHAT IT DOES: Goes to the state's handler.
 ; HOW: A table of handlers at $B273.
 ; WAITS: no.
-; Entry: X object. Exit: as the last instruction, call or jump left them.
+; Entry: X the object. Exit: as the handler leaves them.
 ByState07DAB261States = $B273 ; a handler per state
 ByState07DAB261:
     lda a:OBJ_STATE,x
@@ -798,7 +803,7 @@ ByState07DAB261:
 ; WHAT IT DOES: Steps the list at $B297; once the player is in substate 1, restarts the animation and goes on.
 ; HOW: The player's substate.
 ; WAITS: no.
-; Entry: X object. Exit: as the last instruction, call or jump left them.
+; Entry: X the object. Exit: X kept; no caller reads more (it ends an object's handler).
 WaitForPlayerState07DAList = $B297 ; a frame list
 WaitForPlayerState07DB:
     lda #$97
@@ -820,7 +825,7 @@ WaitForPlayerState07DB_at0:
 ; WHAT IT DOES: Steps the list at $B2CC; at its end fades the CD out ($0C) and goes on.
 ; HOW: cd_fade.
 ; WAITS: no.
-; Entry: X object. Exit: as the last instruction, call or jump left them.
+; Entry: X the object. Exit: X kept; no caller reads more (it ends an object's handler).
 FadeCdAtListEnd07DAList = $B2CC ; a frame list
 FadeCdAtListEnd07DB:
     lda #$CC
@@ -841,7 +846,7 @@ FadeCdAtListEnd07DB:
 ; WHAT IT DOES: Counts the wait down by two; at zero raises mode event bit 1, sets zFieldA3 to 9 and clears the object.
 ; HOW: Stores.
 ; WAITS: no.
-; Entry: X object. Exit: as the last instruction, call or jump left them.
+; Entry: X the object. Exit: X kept; no caller reads more (it ends an object's handler).
 EndStageAfterCount07DB:
     dec a:OBJ_PIECE_NEXT,x
     dec a:OBJ_PIECE_NEXT,x
@@ -858,7 +863,7 @@ EndStageAfterCount07DB_at0:
 ; WHAT IT DOES: Expands the stage lists of part 3 and goes back to part 2, then clears the object.
 ; HOW: ExpandStageListsE with zField82 set around it.
 ; WAITS: no.
-; Entry: X object. Exit: as the last instruction, call or jump left them.
+; Entry: X the object. Exit: X kept; no caller reads more (it ends an object's handler).
 ExpandListsForPart3_07DB:
     lda #$03
     sta z:zField82
@@ -874,7 +879,8 @@ ExpandListsForPart3_07DB:
 ; WHAT IT DOES: Counts OBJ_FALL_LO, bursts when hit and flagged ($B311) and goes to the state's handler.
 ; HOW: A table of handlers at $B303.
 ; WAITS: no.
-; Entry: X object. Exit: as the last instruction, call or jump left them.
+; Entry: X the object, Y as the dispatch left it (BurstWhenFlaggedHit's sound takes it). Exit: as the handler leaves
+; them.
 CountCheckThenByState07DAStates = $B303 ; a handler per state
 CountCheckThenByState07DB:
     inc a:OBJ_FALL_LO,x

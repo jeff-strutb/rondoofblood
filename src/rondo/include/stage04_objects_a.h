@@ -2,21 +2,22 @@
 #ifndef RONDO_STAGE04_OBJECTS_A_H
 #define RONDO_STAGE04_OBJECTS_A_H
 
+#include <stdbool.h>
 #include <stdint.h>
 
-void BounceOffWallsHigh07DA(uint8_t slot);
+bool BounceOffWallsHigh07DA(uint8_t slot, uint8_t y);
 void abi_BounceOffWallsHigh07DA(void);
 void ByState07DAABDD(uint8_t slot);
 void abi_ByState07DAABDD(void);
 void LoadAndLockPlayer07DA(uint8_t slot);
 void abi_LoadAndLockPlayer07DA(void);
-void StopSoundWhenTimeRuns07DA(uint8_t slot);
+void StopSoundWhenTimeRuns07DA(uint8_t slot, uint8_t y);
 void abi_StopSoundWhenTimeRuns07DA(void);
-void FlickerThenShatter07DA(uint8_t slot);
+uint8_t FlickerThenShatter07DA(uint8_t slot);
 void abi_FlickerThenShatter07DA(void);
 void FlickerThenDrop07DA(uint8_t slot);
 void abi_FlickerThenDrop07DA(void);
-void ThrowShards07DA(uint8_t slot);
+uint8_t ThrowShards07DA(uint8_t slot);
 void abi_ThrowShards07DA(void);
 void FallAfterWaitList07DA(uint8_t slot);
 void abi_FallAfterWaitList07DA(void);
@@ -28,7 +29,7 @@ void ByState07DAAF5D(uint8_t slot);
 void abi_ByState07DAAF5D(void);
 void LoadShard07DA(uint8_t slot);
 void abi_LoadShard07DA(void);
-void CountOutWhenFlagged07DA(uint8_t slot);
+void CountOutWhenFlagged07DA(uint8_t slot, uint8_t entry_y);
 void abi_CountOutWhenFlagged07DA(void);
 void FallWithListByArgument07DA(uint8_t slot);
 void abi_FallWithListByArgument07DA(void);
@@ -62,7 +63,7 @@ void EndStageAfterCount07DB(uint8_t slot);
 void abi_EndStageAfterCount07DB(void);
 void ExpandListsForPart3_07DB(uint8_t slot);
 void abi_ExpandListsForPart3_07DB(void);
-void CountCheckThenByState07DB(uint8_t slot);
+void CountCheckThenByState07DB(uint8_t slot, uint8_t y);
 void abi_CountCheckThenByState07DB(void);
 
 #endif

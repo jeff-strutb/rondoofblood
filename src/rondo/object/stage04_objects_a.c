@@ -2,8 +2,75 @@
  * Stage 04's objects, runs AA35-B300.
  */
 #include "stage_obj_ops.h"
+#include "object_lift_c.h"
+#include "stage_enemies_l7.h"
 #include "stage04_objects_a.h"
 #include "calls_b.h"
+
+enum {
+    ByState07DAABDDStates = 0xABEF,
+    FlickerThenShatter07DALevels = 0xAC60,      /* water level words */
+    FlickerThenDrop07DALevels = 0xAC9F,         /* water level words */
+    ThrowShards07DAShards = 0xACFE,             /* $18 rows: count, X, Y, VX high and low, VY high and low, wait */
+    FallAfterWaitList07DALists = 0xADE7,        /* list addresses */
+    FloatingLanterns07DAPlaces = 0xAF05,        /* X and Y by number */
+    FloatingLanterns07DASpeeds = 0xAF0D,        /* eight bytes by number: VX word, VY word, VY limit, VY step, VX step */
+    ByState07DAAF5DStates = 0xAF6F,
+    LoadShard07DAFrames = 0xAFD7,               /* frame by argument */
+    LoadShard07DASpeeds = 0xAFDB,               /* VX word, VY word by argument */
+    FallWithListByArgument07DALists = 0xAFEB,   /* list addresses */
+    TrailedOrbit07DAKicks = 0xB17E,             /* swing kick by side */
+    AngleHistory07DA = 0xB1D0,                  /* 32 angles, newest first */
+    LinkLoadThenFollow07DADrops = 0xB199,       /* VY high by link */
+    LinkFollowChain07DADelays = 0xB1C8,         /* history position by link */
+    ByState07DAB1F0States = 0xB202,
+    BobOnList07DAList = 0xB234,                 /* a frame list */
+    ByState07DAB261States = 0xB273,
+    WaitForPlayerState07DAList = 0xB297,
+    FadeCdAtListEnd07DAList = 0xB2CC,
+    CountCheckThenByState07DAStates = 0xB303,
+    SOUND_STOP = 0xFF,                          /* StopSound's command */
+    STAGE_FADE = 0x0C,
+};
+
+/* JSR to a routine of this file. */
+#define CALL(ret, call) do { jsr_push(ret); call; jsr_pop(); } while (0)
+
+static AxisMove move_x_carry(uint8_t slot, uint16_t ret)
+{
+    AxisMove m;
+
+    CALL(ret, m = ApplyVelocityX(slot));
+    return m;
+}
+
+/* JSR StopSound's vector: StopSound sends command $FF, a jump into SoundCommand. */
+static void stop_sound(uint8_t slot, uint8_t y, uint16_t ret)
+{
+    sound(SOUND_STOP, slot, y, ret);
+}
+
+/* The water level from a table of words by the count's low three bits. */
+static void water_level(uint16_t levels, uint8_t count)
+{
+    uint8_t row = (uint8_t)((count & 0x07) << 1);
+
+    WR8(LEVELW->y.lo, rd8((uint16_t)(levels + row)));
+    WR8(LEVELW->y.hi, rd8((uint16_t)(levels + 1 + row)));
+}
+
+/* A step list chosen by a doubled number, then gravity and the move (the handlers end in JMP ApplyVelocity). */
+static void fall_on_list(uint8_t slot, uint16_t lists, uint8_t number, uint16_t step_ret, uint16_t gravity_ret)
+{
+    uint8_t row = (uint8_t)(number << 1);
+    uint8_t y = row;
+
+    WR8(ZP->temp10, rd8((uint16_t)(lists + row)));
+    WR8(ZP->temp11, rd8((uint16_t)(lists + 1 + row)));
+    CALL(step_ret, (void)StepObjectFrames(slot, &y));
+    (void)gravity_unlimited(slot, gravity_ret);
+    (void)ApplyVelocity(slot);
+}
 
 void abi_VecStopSound(void);   /* system/vectors.c */
 
@@ -14,49 +81,37 @@ void abi_VecStopSound(void);   /* system/vectors.c */
  * it turned.
  * HOW: ApplyVelocityX, two ProbeTerrain on the side of the movement, the answers in TileHit.
  * WAITS: no.
- * Entry: X object, Y and C for the probe. Exit: C whether it turned.
+ * Entry: X the object, Y the first probe's column, zProduct1 the probe height. Exit: true (C set) when it bounced off
+ * a wall (its X speed turned round and moved again); X kept.
  */
-void BounceOffWallsHigh07DA(uint8_t slot)
+bool BounceOffWallsHigh07DA(uint8_t slot, uint8_t y)
 {
-    JSR(0xAA38, k_move_x());
-    lda(0x09);
-    JSR(0xAA3D, k_probe());
-    slot = cpu.x;
-    lda(RD8(OBJ->vx_hi[slot]));
-    rol_a();
-    rol_a();
-    and_a(0x01);
-    eor_a(0x01);
-    tay();
-    lda(rd8((uint16_t)(TileHit + 1 + cpu.y)));
-    and_a(0x01);
-    if (NE) {
-        lda(0x02);
-        JSR(0xAA53, k_probe());
-        slot = cpu.x;
-        lda(RD8(OBJ->vx_hi[slot]));
-        rol_a();
-        rol_a();
-        and_a(0x01);
-        eor_a(0x01);
-        asl_a();
-        tay();
-        lda(rd8((uint16_t)(TileHit + cpu.y)));
-        ora_a(rd8((uint16_t)(TileHit + 1 + cpu.y)));
-        and_a(0x02);
-        if (EQ) {
-            clc();
-            return;
+    AxisMove moved;
+    uint8_t side, next, hits, speed;
+
+    moved = move_x_carry(slot, 0xAA38);
+    (void)probe_terrain(0x09, slot, y, move_carry(moved), 0xAA3D);
+    speed = RD8(OBJ->vx_hi[slot]);
+    side = (uint8_t)((speed >> 7) ^ 0x01);
+    next = (uint8_t)(side + 1);
+    if ((RD8(LEVEL->tile_hit[next]) & 0x01) == 0) {
+        (void)probe_terrain(0x02, slot, side, (speed & 0x40) != 0, 0xAA53);   /* C: bit 6, from the second ROL */
+        side = (uint8_t)(((RD8(OBJ->vx_hi[slot]) >> 7) ^ 0x01) << 1);
+        next = (uint8_t)(side + 1);
+        hits = RD8(LEVEL->tile_hit[side]);
+        hits = (uint8_t)(hits | RD8(LEVEL->tile_hit[next]));
+        if ((hits & 0x02) == 0) {
+            return false;
         }
     }
-    JSR(0xAA6D, k_negate_x());
-    JSR(0xAA70, k_move_x());
-    sec();
+    negate_x(slot, 0xAA6D);
+    move_x(slot, 0xAA70);
+    return true;
 }
 
 void abi_BounceOffWallsHigh07DA(void)
 {
-    BounceOffWallsHigh07DA(cpu.x);
+    abi_flag(P_C, BounceOffWallsHigh07DA(cpu.x, cpu.y));
 }
 
 /*
@@ -65,11 +120,12 @@ void abi_BounceOffWallsHigh07DA(void)
  * WHAT IT DOES: Goes to the state's handler.
  * HOW: A table of handlers at $ABEF.
  * WAITS: no.
- * Entry: X object. Exit: as the last instruction, call or jump left them.
+ * Entry: X the object. Exit: as the handler leaves them.
  */
 void ByState07DAABDD(uint8_t slot)
 {
-    jump_by_state(slot, 0xABEF);
+    cpu.x = slot;                                         /* the state's handler takes the object in X */
+    jump_by_state(slot, ByState07DAABDDStates);
 }
 
 void abi_ByState07DAABDD(void)
@@ -84,23 +140,18 @@ void abi_ByState07DAABDD(void)
  * pose 2, swoop count 0 and attack flags 2.
  * HOW: Stores.
  * WAITS: no.
- * Entry: X object. Exit: as the last instruction, call or jump left them.
+ * Entry: X the object. Exit: X kept; no caller reads more (it ends an object's handler).
  */
 void LoadAndLockPlayer07DA(uint8_t slot)
 {
-    (void)slot;
-    JSR(0xABFA, k_load_record());
-    JSR(0xABFD, k_record_event());
+    load_record(slot, 0xABFA);
+    record_event(slot, 0xABFD);
     WR8(ZP->field92, 0);
-    lda(0x40);
-    WR8(OBJ->work_d[cpu.x], cpu.a);
-    lda(0x10);
-    WR8(OBJ->work_e[0], cpu.a);
-    lda(0x02);
-    WR8(PVARS2->start_pose, cpu.a);
-    WR8(OBJ->work_f[0], 0);
-    lda(0x02);
-    wr8(HitAttackFlags, cpu.a);
+    WR8(OBJ->piece_next[slot], 0x40);
+    WR8(OBJ->piece_place[0], 0x10);
+    WR8(PVARS2->start_pose, 0x02);
+    WR8(OBJ->swoop_speed_lo[0], 0);
+    wr8(HitAttackFlags, 0x02);
 }
 
 void abi_LoadAndLockPlayer07DA(void)
@@ -115,29 +166,25 @@ void abi_LoadAndLockPlayer07DA(void)
  * the attack flags and goes on.
  * HOW: StopSound and SoundCommand.
  * WAITS: no.
- * Entry: X object. Exit: as the last instruction, call or jump left them.
+ * Entry: X the object, Y as the dispatch left it (it reaches the calls below). Exit: X kept; no caller reads more (it
+ * ends an object's handler).
  */
-void StopSoundWhenTimeRuns07DA(uint8_t slot)
+void StopSoundWhenTimeRuns07DA(uint8_t slot, uint8_t y)
 {
-    (void)slot;
-    lda(0x10);
-    WR8(OBJ->work_e[0], cpu.a);
-    lda(RD8(PVARS->time_slow_mode));
-    if (NE) {
+    WR8(OBJ->piece_place[0], 0x10);
+    if (RD8(PVARS->time_slow_mode) != 0) {
         return;
     }
-    lda(0xC0);
-    WR8(OBJ->work_e[0], cpu.a);
-    JSR(0xAC29, abi_VecStopSound());
-    lda(0x56);
-    JSR(0xAC2E, k_sound());
+    WR8(OBJ->piece_place[0], 0xC0);
+    stop_sound(slot, y, 0xAC29);
+    sound(0x56, slot, y, 0xAC2E);
     wr8(HitAttackFlags, 0);
-    abi_nz(INC8(OBJ->state[cpu.x]));
+    INC8(OBJ->state[slot]);
 }
 
 void abi_StopSoundWhenTimeRuns07DA(void)
 {
-    StopSoundWhenTimeRuns07DA(cpu.x);
+    StopSoundWhenTimeRuns07DA(cpu.x, cpu.y);
 }
 
 /*
@@ -147,34 +194,25 @@ void abi_StopSoundWhenTimeRuns07DA(void)
  * shards ($ACAF) and waits $80.
  * HOW: DrawTileScript and a call.
  * WAITS: no.
- * Entry: X object. Exit: as the last instruction, call or jump left them.
+ * Entry: X the object. Exit: X as ThrowShards07DA leaves it (read back from zClimbStepBefore); no caller reads more
+ * (it ends an object's handler).
  */
-void FlickerThenShatter07DA(uint8_t slot)
+uint8_t FlickerThenShatter07DA(uint8_t slot)
 {
-    abi_nz(DEC8(OBJ->work_d[slot]));
-    if (EQ) {
-        lda(0x03);
-        cpu.y = 0;
-        JSR(0xAC40, k_draw_tiles());
-        call_routine(0xAC43, 0xACAF);
-        lda(0x80);
-        WR8(OBJ->work_d[cpu.x], cpu.a);
-        abi_nz(INC8(OBJ->state[cpu.x]));
-        return;
+    if (DEC8(OBJ->piece_next[slot]) != 0) {
+        water_level(FlickerThenShatter07DALevels, RD8(OBJ->piece_next[slot]));
+        return slot;
     }
-    lda(RD8(OBJ->work_d[slot]));
-    and_a(0x07);
-    asl_a();
-    tay();
-    lda(rd8((uint16_t)(0xAC60 + cpu.y)));
-    WR8(LEVELW->y.lo, cpu.a);
-    lda(rd8((uint16_t)(0xAC61 + cpu.y)));
-    WR8(LEVELW->y.hi, cpu.a);
+    CALL(0xAC40, (void)DrawTileScript(0x03, 0));
+    CALL(0xAC43, slot = ThrowShards07DA(slot));
+    WR8(OBJ->piece_next[slot], 0x80);
+    INC8(OBJ->state[slot]);
+    return slot;
 }
 
 void abi_FlickerThenShatter07DA(void)
 {
-    FlickerThenShatter07DA(cpu.x);
+    cpu.x = FlickerThenShatter07DA(cpu.x);
 }
 
 /*
@@ -184,30 +222,20 @@ void abi_FlickerThenShatter07DA(void)
  * $4B, starts a kind $AA object here and clears this one.
  * HOW: ClearObjectInY, StartObjectAtPlace.
  * WAITS: no.
- * Entry: X object. Exit: as the last instruction, call or jump left them.
+ * Entry: X the object. Exit: X kept; no caller reads more (it ends an object's handler).
  */
 void FlickerThenDrop07DA(uint8_t slot)
 {
-    abi_nz(DEC8(OBJ->work_d[slot]));
-    if (NE) {
-        lda(RD8(OBJ->work_d[slot]));
-        and_a(0x07);
-        asl_a();
-        tay();
-        lda(rd8((uint16_t)(0xAC9F + cpu.y)));
-        WR8(LEVELW->y.lo, cpu.a);
-        lda(rd8((uint16_t)(0xACA0 + cpu.y)));
-        WR8(LEVELW->y.hi, cpu.a);
+    if (DEC8(OBJ->piece_next[slot]) != 0) {
+        water_level(FlickerThenDrop07DALevels, RD8(OBJ->piece_next[slot]));
         return;
     }
     WR8(LEVELW->y.lo, 0);
     WR8(LEVELW->y.hi, 0);
     WR8(PVARS->time_slow_mode, 0);
-    ldy(0x4B);
-    JSR(0xAC97, k_clear_in_y());
-    lda(0xAA);
-    JSR(0xAC9C, k_start_at_place());
-    k_clear();
+    clear_slot(0x4B, 0xAC97);
+    start_at_place(0xAA, slot, 0x4B, 0xAC9C);
+    ClearObject(slot);
 }
 
 void abi_FlickerThenDrop07DA(void)
@@ -222,52 +250,39 @@ void abi_FlickerThenDrop07DA(void)
  * $ACFE, eight bytes each.
  * HOW: FindFreeSlotFrom20; the row in zBurstCount, X kept in zClimbStepBefore.
  * WAITS: no.
- * Entry: X object. Exit: as the last search, compare or load left them.
+ * Entry: X the object. Exit: X the byte read back from zClimbStepBefore after each shard (where it was kept), which
+ * FlickerThenShatter07DA goes on with.
  */
-void ThrowShards07DA(uint8_t slot)
+uint8_t ThrowShards07DA(uint8_t slot)
 {
-    (void)slot;
-    cpu.y = 0;
+    uint8_t shard, to, row;
+
+    shard = 0;
     do {
-        WR8(ZP->burst_count, cpu.y);
-        JSR(0xACB5, k_free_from20());
-        if (CC) {
-            return;
+        WR8(ZP->burst_count, shard);
+        if (!find_slot(FindFreeSlotFrom20, &to, 0xACB5)) {
+            return slot;
         }
-        lda(0x3F);
-        WR8(OBJ->kind[cpu.y], cpu.a);
-        WR8(ZP->climb_step_before, cpu.x);
-        lda(RD8(ZP->burst_count));
-        asl_a();
-        asl_a();
-        asl_a();
-        tax();
-        lda(rd8((uint16_t)(0xACFE + cpu.x)));
-        WR8(OBJ->work_d[cpu.y], cpu.a);
-        lda(rd8((uint16_t)(0xACFF + cpu.x)));
-        WR8(OBJ->x_lo[cpu.y], cpu.a);
-        lda(rd8((uint16_t)(0xAD00 + cpu.x)));
-        WR8(OBJ->y_lo[cpu.y], cpu.a);
-        lda(rd8((uint16_t)(0xAD01 + cpu.x)));
-        WR8(OBJ->vx_hi[cpu.y], cpu.a);
-        lda(rd8((uint16_t)(0xAD02 + cpu.x)));
-        WR8(OBJ->vx_lo[cpu.y], cpu.a);
-        lda(rd8((uint16_t)(0xAD03 + cpu.x)));
-        WR8(OBJ->vy_hi[cpu.y], cpu.a);
-        lda(rd8((uint16_t)(0xAD04 + cpu.x)));
-        WR8(OBJ->vy_lo[cpu.y], cpu.a);
-        lda(rd8((uint16_t)(0xAD05 + cpu.x)));
-        WR8(OBJ->work_e[cpu.y], cpu.a);
-        ldx(RD8(ZP->climb_step_before));
-        ldy(RD8(ZP->burst_count));
-        iny();
-        cmp(cpu.y, 0x18);
-    } while (CC);
+        WR8(OBJ->kind[to], 0x3F);
+        WR8(ZP->climb_step_before, slot);
+        row = (uint8_t)(RD8(ZP->burst_count) << 3);
+        WR8(OBJ->piece_next[to], rd8((uint16_t)(ThrowShards07DAShards + row)));
+        WR8(OBJ->x_lo[to], rd8((uint16_t)(ThrowShards07DAShards + 1 + row)));
+        WR8(OBJ->y_lo[to], rd8((uint16_t)(ThrowShards07DAShards + 2 + row)));
+        WR8(OBJ->vx_hi[to], rd8((uint16_t)(ThrowShards07DAShards + 3 + row)));
+        WR8(OBJ->vx_lo[to], rd8((uint16_t)(ThrowShards07DAShards + 4 + row)));
+        WR8(OBJ->vy_hi[to], rd8((uint16_t)(ThrowShards07DAShards + 5 + row)));
+        WR8(OBJ->vy_lo[to], rd8((uint16_t)(ThrowShards07DAShards + 6 + row)));
+        WR8(OBJ->piece_place[to], rd8((uint16_t)(ThrowShards07DAShards + 7 + row)));
+        slot = RD8(ZP->climb_step_before);
+        shard = (uint8_t)(RD8(ZP->burst_count) + 1);
+    } while (shard < 0x18);
+    return slot;
 }
 
 void abi_ThrowShards07DA(void)
 {
-    ThrowShards07DA(cpu.x);
+    cpu.x = ThrowShards07DA(cpu.x);
 }
 
 /*
@@ -276,30 +291,22 @@ void abi_ThrowShards07DA(void)
  * WHAT IT DOES: State 0 loads the record; then waits out OBJ_PIECE_PLACE, then steps the list OBJ_PIECE_NEXT picks and falls.
  * HOW: StepObjectFrames, ApplyGravityUnlimited, ApplyVelocity.
  * WAITS: no.
- * Entry: X object. Exit: as the last instruction, call or jump left them.
+ * Entry: X the object. Exit: X kept; no caller reads more (it ends an object's handler).
  */
 void FallAfterWaitList07DA(uint8_t slot)
 {
-    lda(RD8(OBJ->state[slot]));
-    if (EQ) {
-        k_load_record();
+    uint8_t nz;
+    bool carry;
+
+    if (RD8(OBJ->state[slot]) == 0) {
+        (void)LoadObjectRecord(slot, &nz, &carry);
         return;
     }
-    lda(RD8(OBJ->work_e[slot]));
-    if (NE) {
-        abi_nz(DEC8(OBJ->work_e[slot]));
+    if (RD8(OBJ->piece_place[slot]) != 0) {
+        DEC8(OBJ->piece_place[slot]);
         return;
     }
-    lda(RD8(OBJ->work_d[slot]));
-    asl_a();
-    tay();
-    lda(rd8((uint16_t)(0xADE7 + cpu.y)));
-    WR8(ZP->temp10, cpu.a);
-    lda(rd8((uint16_t)(0xADE8 + cpu.y)));
-    WR8(ZP->temp11, cpu.a);
-    JSR(0xADE1, k_step_frames());
-    JSR(0xADE4, k_gravity_unlimited());
-    k_move();
+    fall_on_list(slot, FallAfterWaitList07DALists, RD8(OBJ->piece_next[slot]), 0xADE1, 0xADE4);
 }
 
 void abi_FallAfterWaitList07DA(void)
@@ -314,94 +321,63 @@ void abi_FallAfterWaitList07DA(void)
  * flickers every fourth frame by its number, slows by the table, moves and returns to its place when low.
  * HOW: Eight-byte rows of speeds; a place word per number.
  * WAITS: no.
- * Entry: X object. Exit: as the last instruction, call or jump left them.
+ * Entry: X the object. Exit: X kept; no caller reads more (it ends an object's handler).
  */
 void FloatingLanterns07DA(uint8_t slot)
 {
-    lda(RD8(OBJ->state[slot]));
-    if (EQ) {
-        JSR(0xAE51, k_load_record());
-        JSR(0xAE54, k_record_event());
-        slot = cpu.x;
-        lda(RD8(OBJ->start_arg[slot]));
-        asl_a();
-        asl_a();
-        asl_a();
-        tay();
-        WR8(OBJ->work_d[slot], cpu.a);
-        lda(rd8((uint16_t)(0xAF0E + cpu.y)));
-        WR8(OBJ->vx_hi[slot], cpu.a);
-        lda(rd8((uint16_t)(0xAF0D + cpu.y)));
-        WR8(OBJ->vx_lo[slot], cpu.a);
-        lda(rd8((uint16_t)(0xAF10 + cpu.y)));
-        WR8(OBJ->vy_hi[slot], cpu.a);
-        lda(rd8((uint16_t)(0xAF0F + cpu.y)));
-        WR8(OBJ->vy_lo[slot], cpu.a);
+    uint8_t row, limit, lo, step;
+    bool carry;
+
+    if (RD8(OBJ->state[slot]) == 0) {
+        load_record(slot, 0xAE51);
+        record_event(slot, 0xAE54);
+        row = (uint8_t)(RD8(OBJ->start_arg[slot]) << 3);
+        WR8(OBJ->piece_next[slot], row);
+        WR8(OBJ->vx_hi[slot], rd8((uint16_t)(FloatingLanterns07DASpeeds + 1 + row)));
+        WR8(OBJ->vx_lo[slot], rd8((uint16_t)(FloatingLanterns07DASpeeds + row)));
+        WR8(OBJ->vy_hi[slot], rd8((uint16_t)(FloatingLanterns07DASpeeds + 3 + row)));
+        WR8(OBJ->vy_lo[slot], rd8((uint16_t)(FloatingLanterns07DASpeeds + 2 + row)));
         WR8(OBJ->x_hi[slot], 0);
-        lda(0xFF);
-        WR8(OBJ->y_hi[slot], cpu.a);
-        lda(RD8(OBJ->start_arg[slot]));
-        asl_a();
-        tay();
-        lda(rd8((uint16_t)(0xAF05 + cpu.y)));
-        WR8(OBJ->x_lo[slot], cpu.a);
-        WR8(OBJ->work_e[slot], cpu.a);
-        lda(rd8((uint16_t)(0xAF06 + cpu.y)));
-        WR8(OBJ->y_lo[slot], cpu.a);
-        WR8(OBJ->work_f[slot], cpu.a);
-        lda(RD8(ZP->field83));
-        if (NE) {
-            lda(0x80);
-            WR8(OBJ->sprite_flip[slot], cpu.a);
+        WR8(OBJ->y_hi[slot], 0xFF);
+        row = (uint8_t)(RD8(OBJ->start_arg[slot]) << 1);
+        lo = rd8((uint16_t)(FloatingLanterns07DAPlaces + row));
+        WR8(OBJ->x_lo[slot], lo);
+        WR8(OBJ->piece_place[slot], lo);
+        lo = rd8((uint16_t)(FloatingLanterns07DAPlaces + 1 + row));
+        WR8(OBJ->y_lo[slot], lo);
+        WR8(OBJ->swoop_speed_lo[slot], lo);
+        if (RD8(ZP->field83) != 0) {
+            WR8(OBJ->sprite_flip[slot], 0x80);
         }
         return;
     }
-    lda(0x29);
-    WR8(OBJ->frame[slot], cpu.a);
-    lda(RD8(ZP->wave_counter));
-    and_a(0x03);
-    cmp(cpu.a, RD8(OBJ->start_arg[slot]));
-    if (EQ) {
+    WR8(OBJ->frame[slot], 0x29);
+    lo = (uint8_t)(RD8(ZP->wave_counter) & 0x03);
+    if (lo == RD8(OBJ->start_arg[slot])) {
         WR8(OBJ->frame[slot], 0);
     }
-    ldy(RD8(OBJ->work_d[slot]));
-    lda(RD8(OBJ->vy_hi[slot]));
-    cmp(cpu.a, rd8((uint16_t)(0xAF13 + cpu.y)));
-    if (CC) {
-        lda(RD8(OBJ->vy_lo[slot]));
-        clc();
-        adc_a(rd8((uint16_t)(0xAF11 + cpu.y)));
-        WR8(OBJ->vy_lo[slot], cpu.a);
-        lda(RD8(OBJ->vy_hi[slot]));
-        adc_a(0x00);
-        WR8(OBJ->vy_hi[slot], cpu.a);
-        lda(RD8(OBJ->vx_lo[slot]));
-        sec();
-        sbc_a(rd8((uint16_t)(0xAF12 + cpu.y)));
-        WR8(OBJ->vx_lo[slot], cpu.a);
-        lda(RD8(OBJ->vx_hi[slot]));
-        sbc_a(0x00);
-        WR8(OBJ->vx_hi[slot], cpu.a);
+    row = RD8(OBJ->piece_next[slot]);
+    limit = RD8(OBJ->vy_hi[slot]);
+    if (limit < rd8((uint16_t)(FloatingLanterns07DASpeeds + 6 + row))) {
+        lo = RD8(OBJ->vy_lo[slot]);
+        step = rd8((uint16_t)(FloatingLanterns07DASpeeds + 4 + row));
+        carry = lo + step > 0xFF;
+        WR8(OBJ->vy_lo[slot], (uint8_t)(lo + step));
+        WR8(OBJ->vy_hi[slot], (uint8_t)(RD8(OBJ->vy_hi[slot]) + carry));
+        lo = RD8(OBJ->vx_lo[slot]);
+        step = rd8((uint16_t)(FloatingLanterns07DASpeeds + 5 + row));
+        carry = lo >= step;
+        WR8(OBJ->vx_lo[slot], (uint8_t)(lo - step));
+        WR8(OBJ->vx_hi[slot], (uint8_t)(RD8(OBJ->vx_hi[slot]) - !carry));
     }
-    JSR(0xAEE2, k_move());
-    slot = cpu.x;
-    lda(RD8(OBJ->y_hi[slot]));
-    cmp(cpu.a, 0x01);
-    if (NE) {
-        return;
-    }
-    lda(RD8(OBJ->y_lo[slot]));
-    cmp(cpu.a, 0x20);
-    if (CC) {
+    move(slot, 0xAEE2);
+    if (RD8(OBJ->y_hi[slot]) != 0x01 || RD8(OBJ->y_lo[slot]) < 0x20) {
         return;
     }
     WR8(OBJ->x_hi[slot], 0);
-    lda(0xFF);
-    WR8(OBJ->y_hi[slot], cpu.a);
-    lda(RD8(OBJ->work_e[slot]));
-    WR8(OBJ->x_lo[slot], cpu.a);
-    lda(RD8(OBJ->work_f[slot]));
-    WR8(OBJ->y_lo[slot], cpu.a);
+    WR8(OBJ->y_hi[slot], 0xFF);
+    WR8(OBJ->x_lo[slot], RD8(OBJ->piece_place[slot]));
+    WR8(OBJ->y_lo[slot], RD8(OBJ->swoop_speed_lo[slot]));
 }
 
 void abi_FloatingLanterns07DA(void)
@@ -415,34 +391,26 @@ void abi_FloatingLanterns07DA(void)
  * WHAT IT DOES: State 0 sets a count of 3. Then each frame starts script $80 or $81 in slot 4 and swaps which every third frame.
  * HOW: StartScriptSlotKind4.
  * WAITS: no.
- * Entry: X object. Exit: as the last instruction, call or jump left them.
+ * Entry: X the object. Exit: X kept; no caller reads more (it ends an object's handler).
  */
 void PaletteSwapEveryThird07DA(uint8_t slot)
 {
-    lda(RD8(OBJ->state[slot]));
-    if (EQ) {
-        JSR(0xAF35, k_load_record());
-        lda(0x03);
-        WR8(OBJ->work_d[cpu.x], cpu.a);
+    uint8_t script;
+
+    if (RD8(OBJ->state[slot]) == 0) {
+        load_record(slot, 0xAF35);
+        WR8(OBJ->piece_next[slot], 0x03);
         return;
     }
-    phx();
-    lda(RD8(OBJ->work_e[slot]));
-    and_a(0x01);
-    clc();
-    adc_a(0x80);
-    ldx(0x04);
-    JSR(0xAF49, k_script4());
-    plx();
-    abi_nz(DEC8(OBJ->work_d[cpu.x]));
-    if (NE) {
+    push8(slot);
+    script = (uint8_t)((RD8(OBJ->piece_place[slot]) & 0x01) + 0x80);
+    CALL(0xAF49, (void)StartScriptSlotKind4(script, 0x04));
+    slot = pull8();
+    if (DEC8(OBJ->piece_next[slot]) != 0) {
         return;
     }
-    lda(0x03);
-    WR8(OBJ->work_d[cpu.x], cpu.a);
-    lda(RD8(OBJ->work_e[cpu.x]));
-    eor_a(0x01);
-    WR8(OBJ->work_e[cpu.x], cpu.a);
+    WR8(OBJ->piece_next[slot], 0x03);
+    WR8(OBJ->piece_place[slot], (uint8_t)(RD8(OBJ->piece_place[slot]) ^ 0x01));
 }
 
 void abi_PaletteSwapEveryThird07DA(void)
@@ -456,11 +424,12 @@ void abi_PaletteSwapEveryThird07DA(void)
  * WHAT IT DOES: Goes to the state's handler.
  * HOW: A table of handlers at $AF6F.
  * WAITS: no.
- * Entry: X object. Exit: as the last instruction, call or jump left them.
+ * Entry: X the object. Exit: as the handler leaves them.
  */
 void ByState07DAAF5D(uint8_t slot)
 {
-    jump_by_state(slot, 0xAF6F);
+    cpu.x = slot;                                         /* the state's handler takes the object in X */
+    jump_by_state(slot, ByState07DAAF5DStates);
 }
 
 void abi_ByState07DAAF5D(void)
@@ -474,29 +443,21 @@ void abi_ByState07DAAF5D(void)
  * WHAT IT DOES: Loads the record with the frame and speeds OBJ_START_ARG picks and a wait of $28.
  * HOW: Tables by argument.
  * WAITS: no.
- * Entry: X object. Exit: as the last instruction, call or jump left them.
+ * Entry: X the object. Exit: X kept; no caller reads more (it ends an object's handler).
  */
 void LoadShard07DA(uint8_t slot)
 {
-    JSR(0xAF78, k_load_record());
-    slot = cpu.x;
-    ldy(RD8(OBJ->start_arg[slot]));
-    lda(rd8((uint16_t)(0xAFD7 + cpu.y)));
-    WR8(OBJ->frame[slot], cpu.a);
-    lda(0x28);
-    WR8(OBJ->work_d[slot], cpu.a);
-    lda(RD8(OBJ->start_arg[slot]));
-    asl_a();
-    asl_a();
-    tay();
-    lda(rd8((uint16_t)(0xAFDC + cpu.y)));
-    WR8(OBJ->vx_hi[slot], cpu.a);
-    lda(rd8((uint16_t)(0xAFDB + cpu.y)));
-    WR8(OBJ->vx_lo[slot], cpu.a);
-    lda(rd8((uint16_t)(0xAFDE + cpu.y)));
-    WR8(OBJ->vy_hi[slot], cpu.a);
-    lda(rd8((uint16_t)(0xAFDD + cpu.y)));
-    WR8(OBJ->vy_lo[slot], cpu.a);
+    uint8_t arg, row;
+
+    load_record(slot, 0xAF78);
+    arg = RD8(OBJ->start_arg[slot]);
+    WR8(OBJ->frame[slot], rd8((uint16_t)(LoadShard07DAFrames + arg)));
+    WR8(OBJ->piece_next[slot], 0x28);
+    row = (uint8_t)(RD8(OBJ->start_arg[slot]) << 2);
+    WR8(OBJ->vx_hi[slot], rd8((uint16_t)(LoadShard07DASpeeds + 1 + row)));
+    WR8(OBJ->vx_lo[slot], rd8((uint16_t)(LoadShard07DASpeeds + row)));
+    WR8(OBJ->vy_hi[slot], rd8((uint16_t)(LoadShard07DASpeeds + 3 + row)));
+    WR8(OBJ->vy_lo[slot], rd8((uint16_t)(LoadShard07DASpeeds + 2 + row)));
 }
 
 void abi_LoadShard07DA(void)
@@ -510,30 +471,35 @@ void abi_LoadShard07DA(void)
  * WHAT IT DOES: Once zField92 is clear, counts the wait out, records the event and goes on, with sound $4E for number 0.
  * HOW: RecordObjectEvent.
  * WAITS: no.
- * Entry: X object. Exit: as the last instruction, call or jump left them.
+ * Entry: X the object, Y as the dispatch left it (the sound's Y unless the event is marked). Exit: X kept; no caller
+ * reads more (it ends an object's handler).
  */
-void CountOutWhenFlagged07DA(uint8_t slot)
+void CountOutWhenFlagged07DA(uint8_t slot, uint8_t entry_y)
 {
-    lda(RD8(ZP->field92));
-    if (NE) {
+    uint8_t stored, event, byte, y;
+
+    if (RD8(ZP->field92) != 0) {
         return;
     }
-    abi_nz(DEC8(OBJ->work_d[slot]));
-    if (NE) {
+    if (DEC8(OBJ->piece_next[slot]) != 0) {
         return;
     }
-    JSR(0xAFB1, k_record_event());
-    abi_nz(INC8(OBJ->state[cpu.x]));
-    lda(RD8(OBJ->start_arg[cpu.x]));
-    if (EQ) {
-        lda(0x4E);
-        JSR(0xAFBE, k_sound());
+    y = entry_y;
+    jsr_push(0xAFB1);
+    if (RecordObjectEvent(slot, &stored, &event, &byte)) {
+        y = byte;
     }
+    jsr_pop();
+    INC8(OBJ->state[slot]);
+    if (RD8(OBJ->start_arg[slot]) != 0) {
+        return;
+    }
+    sound(0x4E, slot, y, 0xAFBE);
 }
 
 void abi_CountOutWhenFlagged07DA(void)
 {
-    CountOutWhenFlagged07DA(cpu.x);
+    CountOutWhenFlagged07DA(cpu.x, cpu.y);
 }
 
 /*
@@ -542,20 +508,11 @@ void abi_CountOutWhenFlagged07DA(void)
  * WHAT IT DOES: Steps the list OBJ_START_ARG picks from the table at $AFEB and falls.
  * HOW: StepObjectFrames, ApplyGravityUnlimited, ApplyVelocity.
  * WAITS: no.
- * Entry: X object. Exit: as the last instruction, call or jump left them.
+ * Entry: X the object. Exit: X kept; no caller reads more (it ends an object's handler).
  */
 void FallWithListByArgument07DA(uint8_t slot)
 {
-    lda(RD8(OBJ->start_arg[slot]));
-    asl_a();
-    tay();
-    lda(rd8((uint16_t)(0xAFEB + cpu.y)));
-    WR8(ZP->temp10, cpu.a);
-    lda(rd8((uint16_t)(0xAFEC + cpu.y)));
-    WR8(ZP->temp11, cpu.a);
-    JSR(0xAFD1, k_step_frames());
-    JSR(0xAFD4, k_gravity_unlimited());
-    k_move();
+    fall_on_list(slot, FallWithListByArgument07DALists, RD8(OBJ->start_arg[slot]), 0xAFD1, 0xAFD4);
 }
 
 void abi_FallWithListByArgument07DA(void)
@@ -570,107 +527,70 @@ void abi_FallWithListByArgument07DA(void)
  * numbered. Then follows the object in the slot below, orbiting it: a hit turns the swing, which eases back.
  * HOW: The angle history at $B1D0, shifted each frame; a 16-bit swing.
  * WAITS: no.
- * Entry: X object. Exit: as the last instruction, call or jump left them.
+ * Entry: X the object. Exit: X kept; no caller reads more (it ends an object's handler).
  */
 void TrailedOrbit07DB(uint8_t slot)
 {
-    lda(RD8(OBJ->state[slot]));
-    if (EQ) {
-        JSR(0xB018, k_load_record());
-        lda(0x40);
-        WR8(OBJ->work_d[cpu.x], cpu.a);
-        cpu.y = 0;
-        do {
-            lda(0x40);
-            wr8((uint16_t)(0xB1D0 + cpu.y), cpu.a);
-            iny();
-            cmp(cpu.y, 0x20);
-        } while (CC);
-        txa();
-        sec();
-        sbc_a(0x07);
-        tay();
-        lda(0x07);
-        WR8(ZP->temp00, cpu.a);
+    uint8_t i, link, side, lo, add;
+    bool carry;
+
+    if (RD8(OBJ->state[slot]) == 0) {
+        load_record(slot, 0xB018);
+        WR8(OBJ->piece_next[slot], 0x40);
+        for (i = 0; i < 0x20; i++) {
+            wr8((uint16_t)(AngleHistory07DA + i), 0x40);
+        }
+        link = (uint8_t)(slot - 0x07);
+        WR8(ZP->temp00, 0x07);
         WR8(ZP->temp01, 0);
         do {
-            JSR(0xB036, k_clear_in_y());
-            lda(0xC8);
-            JSR(0xB03B, k_start_at_place());
-            lda(RD8(ZP->temp01));
-            WR8(OBJ->work_e[cpu.y], cpu.a);
-            iny();
-            abi_nz(INC8(ZP->temp01));
-            abi_nz(DEC8(ZP->temp00));
-        } while (NE);
+            clear_slot(link, 0xB036);
+            start_at_place(0xC8, slot, link, 0xB03B);
+            WR8(OBJ->piece_place[link], RD8(ZP->temp01));
+            link++;
+            INC8(ZP->temp01);
+        } while (DEC8(ZP->temp00) != 0);
         return;
     }
-    txa();
-    tay();
-    dey();
-    JSR(0xB04E, k_copy_place_back());
-    slot = cpu.x;
-    lda(0x08);
-    WR8(OBJ->vy_hi[slot], cpu.a);
-    JSR(0xB056, k_move_y());
+    copy_place_back((uint8_t)(slot - 1), slot, 0xB04E);
+    WR8(OBJ->vy_hi[slot], 0x08);
+    move_y(slot, 0xB056);
     WR8(ZP->temp00, 0);
-    lda(0x08);
-    WR8(ZP->temp01, cpu.a);
-    lda(RD8(OBJ->work_d[cpu.x]));
-    JSR(0xB062, k_velocity_from_angle());
-    JSR(0xB065, k_move());
-    slot = cpu.x;
-    lda(RD8(OBJ->hit_taken[slot]));
-    if (NE) {
-        lda(0x12);
-        JSR(0xB06F, k_sound());
-        lda(0x20);
-        WR8(OBJ->invuln_timer[cpu.x], cpu.a);
-        JSR(0xB077, k_side());
-        slot = cpu.x;
-        and_a(0x01);
-        tay();
-        lda(RD8(OBJ->work_f[slot]));
-        clc();
-        adc_a(rd8((uint16_t)(0xB17E + cpu.y)));
-        WR8(OBJ->work_f[slot], cpu.a);
-        lda(0x0A);
-        WR8(OBJ->work_i[slot], cpu.a);
+    WR8(ZP->temp01, 0x08);
+    velocity_from_angle(RD8(OBJ->piece_next[slot]), slot, 0xB062);
+    move(slot, 0xB065);
+    if (RD8(OBJ->hit_taken[slot]) != 0) {
+        sound(0x12, slot, 0, 0xB06F);                     /* SetVelocityFromAngle leaves Y 0 */
+        WR8(OBJ->invuln_timer[slot], 0x20);
+        side = (uint8_t)(side_of_player(slot, 0xB077) & 0x01);
+        lo = RD8(OBJ->swoop_speed_lo[slot]);
+        WR8(OBJ->swoop_speed_lo[slot], (uint8_t)(lo + rd8((uint16_t)(TrailedOrbit07DAKicks + side))));
+        WR8(OBJ->rain_count[slot], 0x0A);
     }
-    call_routine(0xB08C, 0xB0DB);
-    call_routine(0xB08F, 0xB0ED);
-    call_routine(0xB092, 0xB100);
-    slot = cpu.x;
-    lda(RD8(OBJ->work_f[slot]));
-    WR8(OBJ->work_h[slot], cpu.a);
-    lda(RD8(OBJ->work_e[slot]));
-    clc();
-    adc_a(RD8(OBJ->work_g[slot]));
-    WR8(OBJ->work_e[slot], cpu.a);
-    lda(RD8(OBJ->work_d[slot]));
-    adc_a(RD8(OBJ->work_f[slot]));
-    WR8(OBJ->work_d[slot], cpu.a);
-    call_routine(0xB0AE, 0xB151);
-    slot = cpu.x;
-    lda(RD8(OBJ->work_d[slot]));
-    cmp(cpu.a, 0x40);
-    if (CS) {
-        lda(RD8(OBJ->work_g[slot]));
-        sec();
-        sbc_a(RD8(OBJ->work_i[slot]));
-        WR8(OBJ->work_g[slot], cpu.a);
-        lda(RD8(OBJ->work_f[slot]));
-        sbc_a(0x00);
-        WR8(OBJ->work_f[slot], cpu.a);
+    CALL(0xB08C, ShiftAngleHistory07DB(slot));
+    CALL(0xB08F, DampSwingAtTurn07DB(slot));
+    CALL(0xB092, DampSwingAtBottom07DB(slot));
+    WR8(OBJ->fall_lo[slot], RD8(OBJ->swoop_speed_lo[slot]));
+    lo = RD8(OBJ->piece_place[slot]);
+    add = RD8(OBJ->swoop_speed_hi[slot]);
+    carry = lo + add > 0xFF;
+    WR8(OBJ->piece_place[slot], (uint8_t)(lo + add));
+    lo = RD8(OBJ->piece_next[slot]);
+    WR8(OBJ->piece_next[slot], (uint8_t)(lo + RD8(OBJ->swoop_speed_lo[slot]) + carry));
+    CALL(0xB0AE, ClampSwingAngle07DB(slot));
+    if (RD8(OBJ->piece_next[slot]) >= 0x40) {
+        lo = RD8(OBJ->swoop_speed_hi[slot]);
+        add = RD8(OBJ->rain_count[slot]);
+        carry = lo >= add;
+        WR8(OBJ->swoop_speed_hi[slot], (uint8_t)(lo - add));
+        WR8(OBJ->swoop_speed_lo[slot], (uint8_t)(RD8(OBJ->swoop_speed_lo[slot]) - !carry));
         return;
     }
-    lda(RD8(OBJ->work_g[slot]));
-    clc();
-    adc_a(RD8(OBJ->work_i[slot]));
-    WR8(OBJ->work_g[slot], cpu.a);
-    lda(RD8(OBJ->work_f[slot]));
-    adc_a(0x00);
-    WR8(OBJ->work_f[slot], cpu.a);
+    lo = RD8(OBJ->swoop_speed_hi[slot]);
+    add = RD8(OBJ->rain_count[slot]);
+    carry = lo + add > 0xFF;
+    WR8(OBJ->swoop_speed_hi[slot], (uint8_t)(lo + add));
+    WR8(OBJ->swoop_speed_lo[slot], (uint8_t)(RD8(OBJ->swoop_speed_lo[slot]) + carry));
 }
 
 void abi_TrailedOrbit07DB(void)
@@ -684,18 +604,16 @@ void abi_TrailedOrbit07DB(void)
  * WHAT IT DOES: Shifts the 32-angle history along and puts this object's angle first.
  * HOW: A copy from the end.
  * WAITS: no.
- * Entry: X object. Exit: as the last instruction, call or jump left them.
+ * Entry: X the object. Exit: X kept; TrailedOrbit07DB reads no register after it.
  */
 void ShiftAngleHistory07DB(uint8_t slot)
 {
-    ldy(0x1F);
-    do {
-        lda(rd8((uint16_t)(0xB1CF + cpu.y)));
-        wr8((uint16_t)(0xB1D0 + cpu.y), cpu.a);
-        dey();
-    } while (NE);
-    lda(RD8(OBJ->work_d[slot]));
-    wr8(0xB1D0, cpu.a);
+    uint8_t i;
+
+    for (i = 0x1F; i != 0; i--) {
+        wr8((uint16_t)(AngleHistory07DA + i), rd8((uint16_t)(AngleHistory07DA - 1 + i)));
+    }
+    wr8(AngleHistory07DA, RD8(OBJ->piece_next[slot]));
 }
 
 void abi_ShiftAngleHistory07DB(void)
@@ -709,21 +627,20 @@ void abi_ShiftAngleHistory07DB(void)
  * WHAT IT DOES: When the swing speed changes sign, takes one from the easing, down to 1.
  * HOW: An EOR of the old and new high bytes.
  * WAITS: no.
- * Entry: X object. Exit: as the last instruction, call or jump left them.
+ * Entry: X the object. Exit: X kept; TrailedOrbit07DB reads no register after it.
  */
 void DampSwingAtTurn07DB(uint8_t slot)
 {
-    lda(RD8(OBJ->work_f[slot]));
-    eor_a(RD8(OBJ->work_h[slot]));
-    if (PL) {
+    uint8_t speed;
+
+    speed = RD8(OBJ->swoop_speed_lo[slot]);
+    if (((speed ^ RD8(OBJ->fall_lo[slot])) & 0x80) == 0) {
         return;
     }
-    lda(RD8(OBJ->work_i[slot]));
-    cmp(cpu.a, 0x01);
-    if (EQ) {
+    if (RD8(OBJ->rain_count[slot]) == 0x01) {
         return;
     }
-    abi_nz(DEC8(OBJ->work_i[slot]));
+    DEC8(OBJ->rain_count[slot]);
 }
 
 void abi_DampSwingAtTurn07DB(void)
@@ -737,50 +654,39 @@ void abi_DampSwingAtTurn07DB(void)
  * WHAT IT DOES: Each time the angle passes the bottom ($40), takes a quarter off the swing speed, stopping the easing at zero.
  * HOW: A signed 16-bit divide by four; OBJ_WORK_J the half passed.
  * WAITS: no.
- * Entry: X object. Exit: as the last instruction, call or jump left them.
+ * Entry: X the object. Exit: X kept; TrailedOrbit07DB reads no register after it.
  */
 void DampSwingAtBottom07DB(uint8_t slot)
 {
-    lda(RD8(OBJ->work_j[slot]));
-    if (NE) {
-        lda(RD8(OBJ->work_d[slot]));
-        cmp(cpu.a, 0x40);
-        if (CC) {
+    uint8_t i, lo, cut;
+    bool carry;
+
+    if (RD8(OBJ->work_j[slot]) != 0) {
+        if (RD8(OBJ->piece_next[slot]) < 0x40) {
             return;
         }
-    } else {
-        lda(RD8(OBJ->work_d[slot]));
-        cmp(cpu.a, 0x40);
-        if (CS) {
-            return;
-        }
-    }
-    lda(RD8(OBJ->work_j[slot]));
-    eor_a(0x01);
-    WR8(OBJ->work_j[slot], cpu.a);
-    lda(RD8(OBJ->work_f[slot]));
-    WR8(ZP->temp01, cpu.a);
-    lda(RD8(OBJ->work_g[slot]));
-    WR8(ZP->temp00, cpu.a);
-    for (int i = 0; i < 2; i++) {
-        lda(RD8(ZP->temp01));
-        asl_a();
-        abi_flag(P_C, ROR8(ZP->temp01, CS));
-        abi_flag(P_C, ROR8(ZP->temp00, CS));
-    }
-    lda(RD8(OBJ->work_g[slot]));
-    sec();
-    sbc_a(RD8(ZP->temp00));
-    WR8(OBJ->work_g[slot], cpu.a);
-    lda(RD8(OBJ->work_f[slot]));
-    sbc_a(RD8(ZP->temp01));
-    WR8(OBJ->work_f[slot], cpu.a);
-    lda(RD8(OBJ->work_f[slot]));
-    ora_a(RD8(OBJ->work_g[slot]));
-    if (NE) {
+    } else if (RD8(OBJ->piece_next[slot]) >= 0x40) {
         return;
     }
-    WR8(OBJ->work_i[slot], cpu.a);
+    WR8(OBJ->work_j[slot], (uint8_t)(RD8(OBJ->work_j[slot]) ^ 0x01));
+    WR8(ZP->temp01, RD8(OBJ->swoop_speed_lo[slot]));
+    WR8(ZP->temp00, RD8(OBJ->swoop_speed_hi[slot]));
+    for (i = 0; i < 2; i++) {                             /* the swing word over 4, its sign kept */
+        carry = (RD8(ZP->temp01) & 0x80) != 0;
+        carry = ROR8(ZP->temp01, carry);
+        (void)ROR8(ZP->temp00, carry);
+    }
+    lo = RD8(OBJ->swoop_speed_hi[slot]);
+    cut = RD8(ZP->temp00);
+    carry = lo >= cut;
+    WR8(OBJ->swoop_speed_hi[slot], (uint8_t)(lo - cut));
+    lo = RD8(OBJ->swoop_speed_lo[slot]);
+    WR8(OBJ->swoop_speed_lo[slot], (uint8_t)(lo - RD8(ZP->temp01) - !carry));
+    lo = RD8(OBJ->swoop_speed_lo[slot]);
+    if ((lo | RD8(OBJ->swoop_speed_hi[slot])) != 0) {
+        return;
+    }
+    WR8(OBJ->rain_count[slot], 0);
 }
 
 void abi_DampSwingAtBottom07DB(void)
@@ -794,34 +700,28 @@ void abi_DampSwingAtBottom07DB(void)
  * WHAT IT DOES: Keeps the angle between $C0 and $80 round the top: past $80 it stops there, and below 0 it stops at 0.
  * HOW: Compares; a stop clears the swing speed.
  * WAITS: no.
- * Entry: X object. Exit: as the last instruction, call or jump left them.
+ * Entry: X the object. Exit: X kept; TrailedOrbit07DB reads no register after it.
  */
 void ClampSwingAngle07DB(uint8_t slot)
 {
-    lda(RD8(OBJ->work_d[slot]));
-    cmp(cpu.a, 0xC0);
-    if (CC) {
-        cmp(cpu.a, 0x40);
-        if (CS) {
-            lda(RD8(OBJ->work_d[slot]));
-            cmp(cpu.a, 0x80);
-            if (CC) {
-                return;
-            }
-            lda(0x80);
-            WR8(OBJ->work_d[slot], cpu.a);
-            WR8(OBJ->work_f[slot], 0);
-            WR8(OBJ->work_g[slot], 0);
+    uint8_t angle;
+
+    angle = RD8(OBJ->piece_next[slot]);
+    if (angle < 0xC0 && angle >= 0x40) {
+        if (RD8(OBJ->piece_next[slot]) < 0x80) {
             return;
         }
-    }
-    lda(RD8(OBJ->work_d[slot]));
-    if (PL) {
+        WR8(OBJ->piece_next[slot], 0x80);
+        WR8(OBJ->swoop_speed_lo[slot], 0);
+        WR8(OBJ->swoop_speed_hi[slot], 0);
         return;
     }
-    WR8(OBJ->work_d[slot], 0);
-    WR8(OBJ->work_f[slot], 0);
-    WR8(OBJ->work_g[slot], 0);
+    if ((RD8(OBJ->piece_next[slot]) & 0x80) == 0) {
+        return;
+    }
+    WR8(OBJ->piece_next[slot], 0);
+    WR8(OBJ->swoop_speed_lo[slot], 0);
+    WR8(OBJ->swoop_speed_hi[slot], 0);
 }
 
 void abi_ClampSwingAngle07DB(void)
@@ -836,21 +736,20 @@ void abi_ClampSwingAngle07DB(void)
  * WHAT IT DOES: State 0 loads the record and drops by the link's number; later follows the chain ($B1A0).
  * HOW: ApplyVelocityY.
  * WAITS: no.
- * Entry: X object. Exit: as the last instruction, call or jump left them.
+ * Entry: X the object. Exit: X kept; no caller reads more (it ends an object's handler).
  */
 void LinkLoadThenFollow07DB(uint8_t slot)
 {
-    lda(RD8(OBJ->state[slot]));
-    if (NE) {
-        run_routine(0xB1A0);
+    uint8_t link;
+
+    if (RD8(OBJ->state[slot]) != 0) {
+        LinkFollowChain07DB(slot);
         return;
     }
-    JSR(0xB18C, k_load_record());
-    slot = cpu.x;
-    ldy(RD8(OBJ->work_e[slot]));
-    lda(rd8((uint16_t)(0xB199 + cpu.y)));
-    WR8(OBJ->vy_hi[slot], cpu.a);
-    JSR(0xB198, k_move_y());
+    load_record(slot, 0xB18C);
+    link = RD8(OBJ->piece_place[slot]);
+    WR8(OBJ->vy_hi[slot], rd8((uint16_t)(LinkLoadThenFollow07DADrops + link)));
+    move_y(slot, 0xB198);
 }
 
 void abi_LinkLoadThenFollow07DB(void)
@@ -864,29 +763,23 @@ void abi_LinkLoadThenFollow07DB(void)
  * WHAT IT DOES: Takes the angle from the history by the link's number and places itself at that angle from the link below.
  * HOW: CopyObjectPlaceBack and SetVelocityFromAngle with magnitude $0800.
  * WAITS: no.
- * Entry: X object. Exit: as the last instruction, call or jump left them.
+ * Entry: X the object. Exit: X kept; no caller reads more (it ends an object's handler).
  */
 void LinkFollowChain07DB(uint8_t slot)
 {
-    ldy(RD8(OBJ->work_e[slot]));
-    lda(rd8((uint16_t)(0xB1C8 + cpu.y)));
-    tay();
-    lda(rd8((uint16_t)(0xB1D0 + cpu.y)));
-    WR8(OBJ->work_d[slot], cpu.a);
-    txa();
-    tay();
-    dey();
-    lda(RD8(OBJ->work_e[slot]));
-    if (EQ) {
+    uint8_t link, delay;
+
+    link = RD8(OBJ->piece_place[slot]);
+    delay = rd8((uint16_t)(LinkFollowChain07DADelays + link));
+    WR8(OBJ->piece_next[slot], rd8((uint16_t)(AngleHistory07DA + delay)));
+    if (RD8(OBJ->piece_place[slot]) == 0) {
         return;
     }
-    JSR(0xB1B8, k_copy_place_back());
+    copy_place_back((uint8_t)(slot - 1), slot, 0xB1B8);
     WR8(ZP->temp00, 0);
-    lda(0x08);
-    WR8(ZP->temp01, cpu.a);
-    lda(RD8(OBJ->work_d[cpu.x]));
-    JSR(0xB1C4, k_velocity_from_angle());
-    JSR(0xB1C7, k_move());
+    WR8(ZP->temp01, 0x08);
+    velocity_from_angle(RD8(OBJ->piece_next[slot]), slot, 0xB1C4);
+    move(slot, 0xB1C7);
 }
 
 void abi_LinkFollowChain07DB(void)
@@ -900,11 +793,12 @@ void abi_LinkFollowChain07DB(void)
  * WHAT IT DOES: Goes to the state's handler.
  * HOW: A table of handlers at $B202.
  * WAITS: no.
- * Entry: X object. Exit: as the last instruction, call or jump left them.
+ * Entry: X the object. Exit: as the handler leaves them.
  */
 void ByState07DAB1F0(uint8_t slot)
 {
-    jump_by_state(slot, 0xB202);
+    cpu.x = slot;                                         /* the state's handler takes the object in X */
+    jump_by_state(slot, ByState07DAB1F0States);
 }
 
 void abi_ByState07DAB1F0(void)
@@ -918,25 +812,20 @@ void abi_ByState07DAB1F0(void)
  * WHAT IT DOES: Steps the list at $B234, bobbing on the cosine of a stepping angle at half speed.
  * HOW: ScaleByCosine, ApplyVelocityY.
  * WAITS: no.
- * Entry: X object. Exit: as the last instruction, call or jump left them.
+ * Entry: X the object. Exit: X kept; no caller reads more (it ends an object's handler).
  */
 void BobOnList07DAB234(uint8_t slot)
 {
-    (void)slot;
-    list_to_temp10(0xB234);
-    JSR(0xB215, k_step_frames());
-    lda(0x80);
-    WR8(ZP->temp00, cpu.a);
-    lda(0x00);
-    WR8(ZP->temp01, cpu.a);
-    lda(RD8(OBJ->work_d[cpu.x]));
-    JSR(0xB223, k_cosine());
-    lda(RD8(ZP->plane_rows_left));
-    WR8(OBJ->vy_hi[cpu.x], cpu.a);
-    lda(RD8(ZP->sprite_flip_mask));
-    WR8(OBJ->vy_lo[cpu.x], cpu.a);
-    JSR(0xB230, k_move_y());
-    abi_nz(INC8(OBJ->work_d[cpu.x]));
+    uint8_t y = 0;
+
+    (void)step_list(slot, BobOnList07DAList, &y, 0xB215);
+    WR8(ZP->temp00, 0x80);
+    WR8(ZP->temp01, 0x00);
+    scale_by(ScaleByCosine, RD8(OBJ->piece_next[slot]), 0xB223);
+    WR8(OBJ->vy_hi[slot], RD8(ZP->plane_rows_left));
+    WR8(OBJ->vy_lo[slot], RD8(ZP->sprite_flip_mask));
+    move_y(slot, 0xB230);
+    INC8(OBJ->piece_next[slot]);
 }
 
 void abi_BobOnList07DAB234(void)
@@ -950,26 +839,21 @@ void abi_BobOnList07DAB234(void)
  * WHAT IT DOES: Steps the list at $B234 and sinks at $0140 to Y $BC, then goes on.
  * HOW: ApplyVelocityY.
  * WAITS: no.
- * Entry: X object. Exit: as the last instruction, call or jump left them.
+ * Entry: X the object. Exit: X kept; no caller reads more (it ends an object's handler).
  */
 void SinkToLineBC07DB(uint8_t slot)
 {
-    (void)slot;
-    list_to_temp10(0xB234);
-    JSR(0xB244, k_step_frames());
-    lda(0x01);
-    WR8(OBJ->vy_hi[cpu.x], cpu.a);
-    lda(0x40);
-    WR8(OBJ->vy_lo[cpu.x], cpu.a);
-    JSR(0xB251, k_move_y());
-    lda(RD8(OBJ->y_lo[cpu.x]));
-    cmp(cpu.a, 0xBC);
-    if (CC) {
+    uint8_t y = 0;
+
+    (void)step_list(slot, BobOnList07DAList, &y, 0xB244);
+    WR8(OBJ->vy_hi[slot], 0x01);
+    WR8(OBJ->vy_lo[slot], 0x40);
+    move_y(slot, 0xB251);
+    if (RD8(OBJ->y_lo[slot]) < 0xBC) {
         return;
     }
-    lda(0xBC);
-    WR8(OBJ->y_lo[cpu.x], cpu.a);
-    abi_nz(INC8(OBJ->state[cpu.x]));
+    WR8(OBJ->y_lo[slot], 0xBC);
+    INC8(OBJ->state[slot]);
 }
 
 void abi_SinkToLineBC07DB(void)
@@ -983,11 +867,12 @@ void abi_SinkToLineBC07DB(void)
  * WHAT IT DOES: Goes to the state's handler.
  * HOW: A table of handlers at $B273.
  * WAITS: no.
- * Entry: X object. Exit: as the last instruction, call or jump left them.
+ * Entry: X the object. Exit: as the handler leaves them.
  */
 void ByState07DAB261(uint8_t slot)
 {
-    jump_by_state(slot, 0xB273);
+    cpu.x = slot;                                         /* the state's handler takes the object in X */
+    jump_by_state(slot, ByState07DAB261States);
 }
 
 void abi_ByState07DAB261(void)
@@ -1001,21 +886,18 @@ void abi_ByState07DAB261(void)
  * WHAT IT DOES: Steps the list at $B297; once the player is in substate 1, restarts the animation and goes on.
  * HOW: The player's substate.
  * WAITS: no.
- * Entry: X object. Exit: as the last instruction, call or jump left them.
+ * Entry: X the object. Exit: X kept; no caller reads more (it ends an object's handler).
  */
 void WaitForPlayerState07DB(uint8_t slot)
 {
-    (void)slot;
-    list_to_temp10(0xB297);
-    JSR(0xB286, k_step_frames());
-    lda(RD8(OBJ->substate[0]));
-    cmp(cpu.a, 0x01);
-    if (NE) {
+    uint8_t y = 0;
+
+    (void)step_list(slot, WaitForPlayerState07DAList, &y, 0xB286);
+    if (RD8(OBJ->substate[0]) != 0x01) {
         return;
     }
-    WR8(OBJ->anim_step[cpu.x], 0);
-    WR8(OBJ->anim_timer[cpu.x], 0);
-    abi_nz(INC8(OBJ->state[cpu.x]));
+    restart_animation(slot);
+    INC8(OBJ->state[slot]);
 }
 
 void abi_WaitForPlayerState07DB(void)
@@ -1029,21 +911,19 @@ void abi_WaitForPlayerState07DB(void)
  * WHAT IT DOES: Steps the list at $B2CC; at its end fades the CD out ($0C) and goes on.
  * HOW: cd_fade.
  * WAITS: no.
- * Entry: X object. Exit: as the last instruction, call or jump left them.
+ * Entry: X the object. Exit: X kept; no caller reads more (it ends an object's handler).
  */
 void FadeCdAtListEnd07DB(uint8_t slot)
 {
-    (void)slot;
-    list_to_temp10(0xB2CC);
-    JSR(0xB2AD, k_step_frames());
-    if (NE) {
+    uint8_t y = 0;
+
+    if (step_list(slot, FadeCdAtListEnd07DAList, &y, 0xB2AD) != FRAME_LIST_ENDED) {
         return;
     }
-    phx();
-    lda(0x0C);
-    JSR(0xB2B5, cd_fade_exit_shim(vec_cd_fade(cpu.a)));
-    plx();
-    abi_nz(INC8(OBJ->state[cpu.x]));
+    push8(slot);
+    CALL(0xB2B5, (void)vec_cd_fade(STAGE_FADE));
+    slot = pull8();
+    INC8(OBJ->state[slot]);
 }
 
 void abi_FadeCdAtListEnd07DB(void)
@@ -1057,19 +937,17 @@ void abi_FadeCdAtListEnd07DB(void)
  * WHAT IT DOES: Counts the wait down by two; at zero raises mode event bit 1, sets zFieldA3 to 9 and clears the object.
  * HOW: Stores.
  * WAITS: no.
- * Entry: X object. Exit: as the last instruction, call or jump left them.
+ * Entry: X the object. Exit: X kept; no caller reads more (it ends an object's handler).
  */
 void EndStageAfterCount07DB(uint8_t slot)
 {
-    abi_nz(DEC8(OBJ->work_d[slot]));
-    abi_nz(DEC8(OBJ->work_d[slot]));
-    if (NE) {
+    DEC8(OBJ->piece_next[slot]);
+    if (DEC8(OBJ->piece_next[slot]) != 0) {
         return;
     }
     RMW8(ZP->mode_events, was, (uint8_t)(was | 0x02));
-    lda(0x09);
-    WR8(ZP->fielda3, cpu.a);
-    k_clear();
+    WR8(ZP->fielda3, 0x09);
+    ClearObject(slot);
 }
 
 void abi_EndStageAfterCount07DB(void)
@@ -1083,19 +961,16 @@ void abi_EndStageAfterCount07DB(void)
  * WHAT IT DOES: Expands the stage lists of part 3 and goes back to part 2, then clears the object.
  * HOW: ExpandStageListsE with zField82 set around it.
  * WAITS: no.
- * Entry: X object. Exit: as the last instruction, call or jump left them.
+ * Entry: X the object. Exit: X kept; no caller reads more (it ends an object's handler).
  */
 void ExpandListsForPart3_07DB(uint8_t slot)
 {
-    (void)slot;
-    lda(0x03);
-    WR8(ZP->field82, cpu.a);
-    phx();
-    call_routine(0xB2E3, 0x9277);
-    plx();
-    lda(0x02);
-    WR8(ZP->field82, cpu.a);
-    k_clear();
+    WR8(ZP->field82, 0x03);
+    push8(slot);
+    CALL(0xB2E3, (void)ExpandStageListsE());
+    slot = pull8();
+    WR8(ZP->field82, 0x02);
+    ClearObject(slot);
 }
 
 void abi_ExpandListsForPart3_07DB(void)
@@ -1109,16 +984,18 @@ void abi_ExpandListsForPart3_07DB(void)
  * WHAT IT DOES: Counts OBJ_FALL_LO, bursts when hit and flagged ($B311) and goes to the state's handler.
  * HOW: A table of handlers at $B303.
  * WAITS: no.
- * Entry: X object. Exit: as the last instruction, call or jump left them.
+ * Entry: X the object, Y as the dispatch left it (BurstWhenFlaggedHit's sound takes it). Exit: as the handler leaves
+ * them.
  */
-void CountCheckThenByState07DB(uint8_t slot)
+void CountCheckThenByState07DB(uint8_t slot, uint8_t y)
 {
-    abi_nz(INC8(OBJ->work_h[slot]));
-    call_routine(0xB2F1, 0xB311);
-    jump_by_state(cpu.x, 0xB303);
+    INC8(OBJ->fall_lo[slot]);
+    CALL(0xB2F1, (void)BurstWhenFlaggedHit(slot, y));
+    cpu.x = slot;                                         /* the state's handler takes the object in X */
+    jump_by_state(slot, CountCheckThenByState07DAStates);
 }
 
 void abi_CountCheckThenByState07DB(void)
 {
-    CountCheckThenByState07DB(cpu.x);
+    CountCheckThenByState07DB(cpu.x, cpu.y);
 }

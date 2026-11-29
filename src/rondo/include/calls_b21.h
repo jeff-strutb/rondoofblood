@@ -13,15 +13,15 @@
 #include "calls_b.h"
 #include "calls_b3.h"
 
-void WalkByTable101E(uint8_t slot);
+void WalkByTable101E(uint8_t slot, uint8_t y);
 void abi_WalkByTable101E(void);
-void WalkByTable12DC(uint8_t slot);
+void WalkByTable12DC(uint8_t slot, uint8_t y);
 void abi_WalkByTable12DC(void);
-void WalkByTable12DE(uint8_t slot);
+void WalkByTable12DE(uint8_t slot, uint8_t y);
 void abi_WalkByTable12DE(void);
-void WalkByTable13FB(uint8_t slot);
+void WalkByTable13FB(uint8_t slot, uint8_t y);
 void abi_WalkByTable13FB(void);
-void ThrowByFrame10CB(uint8_t slot);
+void ThrowByFrame10CB(uint8_t slot, uint8_t y);
 void abi_ThrowByFrame10CB(void);
 void StartSixSegments117F(uint8_t slot);
 void abi_StartSixSegments117F(void);
@@ -47,7 +47,7 @@ void LoadShotByArg12DD(uint8_t slot);
 void abi_LoadShotByArg12DD(void);
 void SpawnWhileWaiting161B(uint8_t slot);
 void abi_SpawnWhileWaiting161B(void);
-void ListLunge161D(uint8_t slot);
+void ListLunge161D(uint8_t slot, uint8_t y);
 void abi_ListLunge161D(void);
 void SeedWhileLeader10CB(uint8_t slot);
 void abi_SeedWhileLeader10CB(void);

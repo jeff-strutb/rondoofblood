@@ -554,7 +554,9 @@ void abi_RestThenState4_12DD(void)
  */
 void WalkThenCheckNear12DE(uint8_t slot)
 {
-    sub_(WalkByTable12DE, slot, 0xCBAC);
+    jsr_push(0xCBAC);
+    WalkByTable12DE(slot, cpu.y);
+    jsr_pop();
     lda(RD8(OBJ->facing_left[slot]));
     lda((uint8_t)(cpu.a ^ 0x01));
     WR8(OBJ->work_e[slot], cpu.a);

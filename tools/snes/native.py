@@ -456,11 +456,111 @@ POINTERS = {
     ("DrawBlockRow", 0x04): {5, 6},
     # the sprite table writer's object list ($12), sprite set's frame table ($00) and frame description ($10):
     # read through MPR3-5 as the frame interrupt maps them (base+0, base+$0A, base+7; CENSUS.md, spritedefs.py
-    # reads every stage's frames through those three), never MPR6
-    ("loose_0261_000", 0x12): {1, 2, 3, 4, 5},
-    ("loose_0261_000", 0x00): {1, 2, 3, 4, 5},
-    ("loose_0261_000", 0x10): {1, 2, 3, 4, 5},
+    # reads every stage's frames through those three), never MPR6 nor below $6000. In stage 0: ObjectListTable
+    # ($81B5) holds $81BF-$835F; SpriteSetTable ($81A3) $604E-$AAC4 (set 2 none); every frame pointer of the sets'
+    # tables (bounded as spritedefs.py bounds them) $612E-$9F15, and every (set, frame) objects held in 65 dumps
+    # of the cart's first 3,000 frames points into $6000-$BFFF
+    ("loose_0261_000", 0x12): {3, 4, 5},
+    ("loose_0261_000", 0x00): {3, 4, 5},
+    ("loose_0261_000", 0x10): {3, 4, 5},
 }
+
+
+# ------------------------------------------------------------------------------------------- data bank runs
+
+_LABEL = re.compile(r"^(\w+):$")
+_IDENT = re.compile(r"[A-Za-z_]\w*")
+_DB_FREE_OPS = {"lda", "ldx", "ldy", "sta", "stx", "sty", "stz", "adc", "sbc", "and", "ora", "eor", "cmp", "cpx",
+                "cpy", "bit", "inc", "dec", "asl", "lsr", "rol", "ror", "tsb", "trb"}
+_IMPLIED = {"inx", "iny", "dex", "dey", "tax", "tay", "txa", "tya", "txy", "tyx", "tsx", "txs", "clc", "sec",
+            "cld", "clv", "sei", "cli", "pha", "pla", "phx", "plx", "phy", "ply", "php", "plp", "xba", "nop",
+            "rep", "sep", "tcd", "tdc", "tcs", "tsc"}
+
+
+def referenced_labels(lines):
+    """Every name an emitted line uses as an operand (branch, jump, call, table word, export): the labels that are
+    entered other than by falling into them."""
+    refs = set()
+    for ln in lines:
+        t = ln.split(";", 1)[0].strip()
+        if not t or _LABEL.match(t):
+            continue
+        parts = t.split(None, 1)
+        if len(parts) > 1:
+            refs.update(_IDENT.findall(parts[1]))
+    return refs
+
+
+def _db_free(text, refs):
+    """A line that neither depends on the data bank nor leaves straight-line code: an unreferenced label, an
+    implied or immediate instruction, one through the direct page (z:), a long address (f:), the stack (,s)."""
+    t = text.split(";", 1)[0].strip()
+    if not t:
+        return True
+    m = _LABEL.match(t)
+    if m:
+        return m.group(1) not in refs
+    if "*" in t:
+        return False
+    parts = t.split(None, 1)
+    op = parts[0]
+    if len(parts) == 1 or parts[1] == "a":
+        return op in _IMPLIED or op in ("asl", "lsr", "rol", "ror", "inc", "dec")
+    arg = parts[1]
+    if op in ("rep", "sep"):
+        return True
+    if op not in _DB_FREE_OPS:
+        return False
+    return arg.startswith("#") or arg.startswith("z:") or arg.startswith("f:") or arg.endswith(",s")
+
+
+def _straight(text, refs):
+    """A line between a data bank switch and its return: data bank free, or an instruction reading through the
+    switched bank (absolute, or a pointer), not a jump, call or branch."""
+    if _db_free(text, refs):
+        return True
+    t = text.split(";", 1)[0].strip()
+    if _LABEL.match(t) or "*" in t:
+        return False
+    parts = t.split(None, 1)
+    return len(parts) == 2 and parts[0] in _DB_FREE_OPS and (parts[1].startswith("a:") or parts[1].startswith("("))
+
+
+def db_runs(lines, refs, count):
+    """The data bank kept across straight-line code between two reads through the same ROM bank: with_db's
+    return to bank $40 after the first ("pea $4040, plb, plb") and its switch before the second ("pea $BBBB, plb,
+    plb") dropped when every line between them is data bank free (_db_free). The two dropped PLBs set N and Z only
+    where with_db found those flags not live (a live N/Z has PHP/PLP around them, which is not matched)."""
+    txt = lambda i: lines[i][0].split(";", 1)[0].strip()
+    changed = True
+    while changed:
+        changed = False
+        i = 0
+        while i + 2 < len(lines):
+            if not (txt(i) == "pea $4040" and txt(i + 1) == "plb" and txt(i + 2) == "plb") or txt(i - 1) == "php":
+                i += 1
+                continue
+            p = i - 1                                   # back to the switch into the bank
+            while p >= 2 and _straight(lines[p][0], refs):
+                p -= 1
+            p -= 2
+            if not (p >= 0 and txt(p).startswith("pea $") and txt(p) != "pea $4040" and txt(p + 1) == "plb" and
+                    txt(p + 2) == "plb"):
+                i += 1
+                continue
+            bank = txt(p)
+            j = i + 3                                   # on to the next switch, into the same bank
+            while j < len(lines) and _db_free(lines[j][0], refs) and not txt(j).startswith("pea"):
+                j += 1
+            if j + 3 < len(lines) and txt(j) == bank and txt(j + 1) == "plb" and txt(j + 2) == "plb" and \
+                    txt(j + 3) != "plp":
+                del lines[j:j + 3]
+                del lines[i:i + 3]
+                count["data bank kept between two reads"] += 1
+                changed = True
+                continue
+            i += 1
+    return lines
 
 
 # ------------------------------------------------------------------------------------------- hardware
@@ -683,14 +783,18 @@ class Emitter:
         out = [".p816", ".a8", ".i8", ".smart -", '.include "native.inc"', '.segment "GAME"']
         sizes = collections.Counter()
         self.tables = []
+        made = []
         for name, ks in units.items():
             order = self.layout(name, ks)
-            lines = self.unit(order)
+            made.append((name, self.unit(order)))
+        tail = self.emit_tables() + self.exports()
+        refs = referenced_labels([ln for _, lines in made for ln, _ in lines] + tail)
+        for name, lines in made:
+            lines = db_runs(lines, refs, self.count)
             sizes[name] = sum(s for _, s in lines)
             out.append("; ---- " + name)
             out += [ln for ln, _ in lines]
-        out += self.emit_tables()
-        out += self.exports()
+        out += tail
         stubs = self.stubs()
         homes = ["; homes.inc -- generated by native.py: the ROM homes of the banks the native routines read",
                  "; (Home_<bank>_<window>: the address of the bank's first byte, read through that window)."]
@@ -1121,6 +1225,10 @@ class Emitter:
         sb = self.homes.state_bank(banks, {2: 0x69, 3: mpr[3]})
         if sb is None:
             return self.trap("pointer into MPR3-6 $%02X %s" % (mpr[3], banks), k)
+        if not W & {1, 2}:
+            # the pointer is $6000 or above: always the ROM bank, no test of its top bits
+            self.count["indirect: MPR3 not the kernel's, $6000 on"] += 1
+            return self.with_db(k, sb, insn, name)
         far = [("plp", 1)] + self.with_db(k, sb, insn, name)
         self.count["indirect: MPR3 not the kernel's"] += 1
         fs = sum(sz for _, sz in far)

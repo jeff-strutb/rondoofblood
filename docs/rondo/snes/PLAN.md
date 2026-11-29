@@ -385,8 +385,32 @@ Richter, HUD as the original. The lightning flash (1500) shows the sky white whe
 
 ## 5.1.5 Handover: what is next, in order
 
-1. Frame time under 100% at the busiest part: the sprite natives (EmitCell, SatEntry, the slot routines; DP and
-   I-RAM tables, fewer mode switches) and the translated sprite writer's pointer reads (a data bank switch per byte).
+1. **Done (2026-11-29): frame time under 100%.** Measured (bsnes, no --diag, 3,000 frames from power-on; medians of
+   the last 64 frames): **66% (frame 900), 75% (1500), 76% (2100), 83% (3000)**, was 74/84/93/104; **2,594 SA-1 frames
+   finished of 3,000** (was 2,322; the entry takes ~200). What changed, each from the profile (`ncart.py --prof`,
+   `nprof.py`; ~900 SA-1 cycles an OAM object in the sprite natives, the writer's pointer reads ~45 cycles a byte):
+   - *The slot hit inline* (sprites.s FastSingleA/B, FastQuadA/B): a piece needing one window whose cell (or 32 x 32
+     quad) is in its slot there unchanged is looked up at the window's constant offsets, its slots marked used
+     without SetWin, CellHit, HitUse, UseSlot; anything else goes the old way. SetWin returns at once when the
+     window is set already.
+   - *The free slot searches from keys* (BuildKeys, FreeScan1/2, KeyW at $42:0C00): SlotSingle's search ran SlotFree
+     on all 128 slots for every new cell (~11,000 cycles; ~25,000 for a slot in both windows), so a gallop step's
+     20 new cells took 1-3 frames (the profile: runs of 1,000+ lines in SlotFree). Each window's measures are worked
+     out once a table, at its first search, and a slot's key zeroed when the table uses it; the choice is
+     SlotFree's (an empty slot first, else the free one unused longest, first from the cursor) but for slots unused
+     255+ tables (they tie) and one unused exactly 256 (counted busy). SlotQuad's search is unchanged (QuadFree).
+   - *The writer's pointers* (native.py): POINTERS for the writer's three pointers is {3, 4, 5}, from the data (the
+     object lists $81BF-$835F, the sprite sets $604E-$AAC4, every frame pointer $612E-$9F15, every (set, frame) in
+     65 dumps in $6000-$BFFF), so they read the ROM bank with no test of the pointer's top bits (indirect_low).
+     And `db_runs`: with_db's return to bank $40 after a read and its switch back before the next read through
+     the same bank are dropped when everything between is data bank free (direct page, long, immediate, implied,
+     unreferenced labels; not where PHP/PLP guard live flags): 30 places, five in the writer.
+   Checked: the shown table drawn the PC Engine's way against the PPU's OAM, VRAM and CGRAM (scratch nsat, with the
+   table's own colours) at frames 600-3000: 0 pixels differ; in 20 dumps 97 frames apart 4 differ, all at cells a
+   list had just reloaded (Richter's streamed patterns, the carriage's): CellSrc already the new graphics, the slot
+   not yet re-uploaded for the table on screen, as in the earlier build (1 in 20).
+   Still there: frames of 100-145% where a table takes many new cells (the searches, and now the waits for room in
+   the upload ring: 5,900 lines in 3,000 frames, most in the entry); 578 tables never shown, 34 late (item 2).
 2. Cell supply in a vertical blank: SA-1-built register words, merged transfers for contiguous slots, so a gallop
    step's ~20 cells (and the stage's 15-cell list loads) fit one vertical blank: no table late.
 3. The sound hookup (SOUND.md's SA-1 handover): soundcall.s in its own bank behind JSL (`SNDBANK` in layout.CODE),

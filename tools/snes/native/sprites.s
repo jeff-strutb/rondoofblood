@@ -99,6 +99,15 @@ QHit    = $68                   ; the windows a quad is in already (QuadHit)
 QHitSlot = $6A
 QNew    = $6C                   ; the quad's cells new to their slots (QuadTake)
 CandV   = $6E                   ; how little the candidate slot is to prefer (SlotFree)
+KeyOk   = $70                   ; the windows whose KeyW this table has built (bit 0 A, bit 1 B: BuildKeys)
+KI      = $72                   ; BuildKeys: the SlotUseW byte
+KM      = $74                   ; BuildKeys: its busy bits (16-bit, the high byte 0)
+KSpr    = $76                   ; BuildKeys: SprFrame
+KBest   = $78                   ; FreeScan: the best key so far (8-bit)
+KBestS  = $7A                   ; FreeScan: its slot
+KeyW    = $420C00               ; 2 x 128, by window: each slot's key for the free slot searches (FreeScan): $FF
+                                ; empty, 0 busy (used by this table, the last finished or the one on screen), else
+                                ; the tables since its last use (1-254: the more, the better)
 SPLIT   = 160                   ; window B from this picture row down (scpu.s: the line interrupt switches OBSEL)
 ; diagnosis (nsat.py reads them from a BW-RAM dump): the sprite table's entries as the PC Engine's SAT would hold them
 VSatLog = $420000               ; 64 x 8: this table's entries so far (zp $00-$07 at each NativeSatEntry)
@@ -173,6 +182,9 @@ SatOpen:
     sta z:OamIdx
     sta z:PalOver
     sta z:Ovl
+    dec a
+    sta z:Win                   ; no window set yet (SetWin)
+    stz z:KeyOk                 ; no free slot keys for this table yet
     lda #$00FF
     sta z:FlatSlot
 .ifdef FLATTEST
@@ -613,7 +625,31 @@ EmitCell:
     bne :+
     lda z:OvlSlot               ; a clipped copy's slot
     bra @tile
-:   lda z:SBig
+:   lda z:Need                  ; one window, the cell (or the quad) there unchanged: its slot used again inline
+    cmp #$0003
+    beq @slow
+    lsr a
+    lda z:SBig
+    and #$00FF
+    beq @fs
+    bcc @fqb
+    jsr FastQuadA
+    bcc @tile
+    bra @slow
+@fqb:
+    jsr FastQuadB
+    bcc @tile
+    bra @slow
+@fs:
+    bcc @fsb
+    jsr FastSingleA
+    bcc @tile
+    bra @slow
+@fsb:
+    jsr FastSingleB
+    bcc @tile
+@slow:
+    lda z:SBig
     and #$00FF
     beq @single
     lda z:SCell
@@ -822,6 +858,343 @@ SlotTileTab:                    ; by slot: its first tile, 4 (q AND 3) + 64 (q >
     .word 4 * ((sl >> 2) & 3) + 64 * (sl >> 4) + 2 * (sl & 1) + 32 * ((sl >> 1) & 1)
 .endrepeat
 
+;The common case inline (EmitCell): a piece needing one window whose cell, or 32 x 32 quad, is in its slot there
+; unchanged (CellSlotW's bit 7 clear). Each does what SlotSingle or SlotQuad does then (CellHit, then HitUse or
+; QuadUse: UseSlot on each slot), with the window's tables at constant offsets: C clear and A the slot (a quad's
+; first); C set: not so, SlotSingle or SlotQuad decides. UseSlot's test (the slot used by this table already) is left
+; out: it guards only SlotFrameW's store of the same SprFrame. 16-bit.
+.macro USE_SLOTS w, mask
+    sep #$20
+    .a8
+    lda f:SprFrame
+    sta f:SlotFrameW + 128 * w,x
+    lda #$00
+    sta f:KeyW + 128 * w,x      ; busy for this table's searches
+.if mask = 0
+    lda f:SlotBitT,x
+.endif
+    sta z:MI2
+    rep #$20
+    .a16
+    txa
+    lsr a
+    lsr a
+    lsr a
+    ora z:MBuf32
+    tax
+    sep #$20
+    .a8
+.if mask <> 0
+    lda z:QuadSlot              ; the quad's four bits: $0F or $F0
+    and #$04
+    beq :+
+    lda #$F0
+    bra :++
+:   lda #$0F
+:
+.else
+    lda z:MI2
+.endif
+    ora f:SlotUseW + 16 * w,x
+    sta f:SlotUseW + 16 * w,x
+    rep #$20
+    .a16
+.endmacro
+
+.macro FAST_SINGLE w
+    .local miss
+    .a16
+    .i16
+    lda z:SCell
+    tax
+    lda f:CellSlotW + 512 * w,x
+    and #$00FF
+    cmp #$0080
+    bcs miss                    ; none ($FF), or its graphics changed (bit 7)
+    sta z:SlotTmp
+    asl a
+    tax
+    lda f:SlotCellW + 256 * w,x
+    cmp z:SCell
+    bne miss
+    ldx z:SlotTmp
+    USE_SLOTS w, 0
+    lda z:SlotTmp
+    clc
+    rts
+miss:
+    sec
+    rts
+.endmacro
+
+.macro FAST_QUAD w
+    .local miss, hit
+    .a16
+    .i16
+    lda z:SCell
+    tax
+    lda f:CellSlotW + 512 * w,x ; c's and c+1's slots: s, s + 1 (s a quad's first, bit 7 clear)
+    bit #$0083
+    bne miss
+    sta z:MI2
+    and #$00FF
+    sta z:QuadSlot
+    xba
+    ora z:QuadSlot
+    clc
+    adc #$0100
+    cmp z:MI2
+    bne miss
+    clc
+    adc #$0202                  ; c + 2's and c + 3's: s + 2, s + 3
+    cmp f:CellSlotW + 512 * w + 2,x
+    bne miss
+    lda z:QuadSlot
+    asl a
+    tax
+    lda z:SCell                 ; each slot still its cell's
+    cmp f:SlotCellW + 256 * w,x
+    bne miss
+    inc a
+    cmp f:SlotCellW + 256 * w + 2,x
+    bne miss
+    inc a
+    cmp f:SlotCellW + 256 * w + 4,x
+    bne miss
+    inc a
+    cmp f:SlotCellW + 256 * w + 6,x
+    beq hit
+miss:
+    sec
+    rts
+hit:
+    ldx z:QuadSlot
+    sep #$20
+    .a8
+    lda f:SprFrame
+    sta f:SlotFrameW + 128 * w + 1,x
+    sta f:SlotFrameW + 128 * w + 2,x
+    sta f:SlotFrameW + 128 * w + 3,x
+    lda #$00
+    sta f:KeyW + 128 * w + 1,x
+    sta f:KeyW + 128 * w + 2,x
+    sta f:KeyW + 128 * w + 3,x
+    rep #$20
+    .a16
+    USE_SLOTS w, 1
+    lda z:QuadSlot
+    clc
+    rts
+.endmacro
+
+FastSingleA:
+    FAST_SINGLE 0
+FastSingleB:
+    FAST_SINGLE 1
+FastQuadA:
+    FAST_QUAD 0
+FastQuadB:
+    FAST_QUAD 1
+
+;The free slot searches from keys (KeyW): SlotSingle's search runs SlotFree on each of the 128 slots from the cursor,
+; taking the first empty one, else the first whose last use is longest ago. Those measures change within a table
+; only for the slots the table uses (busy from then on), so each window's are worked out once a table, at its first
+; search (BuildKeys), and a slot's key is zeroed when the table uses it (UseSlot, USE_SLOTS). The choice is
+; SlotFree's but for two cases: a slot unused for 255 or more tables counts as 254 (SlotFree's age is the frame
+; count's difference, 8-bit: such slots tie), and one whose last use was exactly 256 tables ago counts as busy
+; (SlotFree takes its bit). The keys are bytes in bank $42: the data bank is $42 inside these.
+
+; BuildKeys: the window Win's keys, unless built this table. 16-bit, DBR $42.
+.macro BUILD_KEYS w
+    .local outer, inner, notbusy, empty, put, next
+    stz z:KI
+outer:
+    ldx z:KI
+    sep #$20
+    .a8
+    lda a:.loword(SlotUseW) + 16 * w,x
+    ora a:.loword(SlotUseW) + 32 + 16 * w,x
+    ora f:ShownUseW + 16 * w,x
+    sta z:KM
+    stz z:KM + 1
+    rep #$20
+    .a16
+    txa
+    asl a
+    asl a
+    asl a
+    tax                         ; slot 8 i
+    asl a
+    tay                         ; its SlotCellW word
+inner:
+    lsr z:KM                    ; C: busy (its bit in one of the three tables)
+    lda a:.loword(SlotCellW) + 256 * w,y
+    sep #$20
+    .a8
+    bcc notbusy
+    cmp #$FF                    ; empty: $FFFF ($FFFE is a clipped copy's)
+    bne :+
+    xba
+    cmp #$FF
+    beq empty
+:   lda #$00
+    bra put
+notbusy:
+    cmp #$FF
+    bne :+
+    xba
+    cmp #$FF
+    beq empty
+:   lda z:KSpr
+    sec
+    sbc a:.loword(SlotFrameW) + 128 * w,x
+    beq put                     ; used this table (or 256 tables ago): busy
+    cmp #$FF
+    bne put
+    dec a
+    bra put
+empty:
+    lda #$FF
+put:
+    sta a:.loword(KeyW) + 128 * w,x
+    rep #$20
+    .a16
+    inx
+    iny
+    iny
+    txa
+    and #$0007
+    bne inner
+    inc z:KI
+    lda z:KI
+    cmp #$0010
+    bne outer
+.endmacro
+
+BuildKeysA:
+    BUILD_KEYS 0
+    rts
+BuildKeysB:
+    BUILD_KEYS 1
+    rts
+
+; Window w's keys (w 0, 1; 16-bit), built if this table has not. DBR $42. A, X, Y changed.
+Keys:
+    .a16
+    .i16
+    inc a
+    bit z:KeyOk
+    bne @have
+    tsb z:KeyOk
+    pha
+    sep #$20
+    .a8
+    lda f:SprFrame
+    sta z:KSpr
+    rep #$20
+    .a16
+    pla
+    lsr a
+    bcc :+
+    jmp BuildKeysA
+:   jmp BuildKeysB
+@have:
+    rts
+
+; FreeScan1: SlotSingle's one-window search (the window Win) from the keys: C clear, X the slot; C set none free.
+; FreeScan2: its search for a slot free in both (the worse of the two keys). 16-bit.
+.macro FREE_SCAN both, w
+    .local loop, next, keep, done
+    lda f:SlotCursor
+    and #$007F
+    tax
+    ldy #128
+    stz z:KBest
+    sep #$20
+    .a8
+loop:
+.if both
+    lda a:.loword(KeyW),x
+    cmp a:.loword(KeyW) + 128,x
+    bcc keep
+    lda a:.loword(KeyW) + 128,x
+keep:
+.else
+    lda a:.loword(KeyW) + 128 * w,x
+.endif
+    cmp z:KBest
+    bcc next
+    beq next
+    sta z:KBest                 ; the first best from the cursor on
+    stx z:KBestS
+    cmp #$FF
+    beq done                    ; empty: taken at once, as SlotFree's search does
+next:
+    inx
+    cpx #128
+    bne :+
+    ldx #$0000
+:   dey
+    bne loop
+done:
+    rep #$20
+    .a16
+.endmacro
+
+FreeScan1:
+    .a16
+    .i16
+    phb
+    pea $4242
+    plb
+    plb
+    lda z:Win
+    beq :+
+    jmp FS1B
+:   jsr Keys
+    FREE_SCAN 0, 0
+    jmp FS1End
+FS1B:
+    jsr Keys
+    FREE_SCAN 0, 1
+FS1End:
+    plb
+    lda z:KBest
+    and #$00FF
+    beq :+
+    ldx z:KBestS
+    clc
+    rts
+:   sec
+    rts
+
+FreeScan2:
+    .a16
+    .i16
+    phb
+    pea $4242
+    plb
+    plb
+    lda #$0000
+    jsr Keys
+    lda #$0001
+    jsr Keys
+    FREE_SCAN 1, 0
+    plb
+    lda z:KBest
+    and #$00FF
+    beq :+
+    ldx z:KBestS
+    clc
+    rts
+:   sec
+    rts
+
+SlotBitT:                       ; by slot: its bit in its SlotUseW byte
+.repeat 128, sl
+    .byte 1 << (sl & 7)
+.endrepeat
+
 ; ------------------------------------------------------------------------------------------- the two windows
 ;
 ; The objects' tiles come from two windows of VRAM (OBSEL's base switched at a line: scpu.s, the S-CPU's line
@@ -836,9 +1209,13 @@ SlotTileTab:                    ; by slot: its first tile, 4 (q AND 3) + 64 (q >
 SetWin:
     .a16
     .i16
-    phx
     and #$0001
+    cmp z:Win
+    bne :+
+    rts                         ; the window already set (SatOpen sets none: $FFFF)
+:   phx
     sta z:Win
+    cmp #$0000                  ; (the flags were the compare's)
     beq :+
     ldx #$0200
     stx z:WOffC                 ; 512 w
@@ -999,6 +1376,8 @@ UseSlot:
     .a8
     lda f:SprFrame
     sta f:SlotFrameW,x
+    lda #$00
+    sta f:KeyW,x                ; busy for this table's searches (KeyW's window offset is SlotFrameW's)
 @done:
     plx
     ply
@@ -1100,6 +1479,8 @@ SlotSingle:
     lda z:SlotTmp
     rts
 @new1:
+    jsr FreeScan1               ; the same choice from this table's keys (C set: none free; the search below
+    bcc @found1                 ; then waits for the S-CPU, as it would)
     lda #$FFFF                  ; a free slot from the cursor on: the first to prefer, else the first free
     sta z:Cand
     ldy #$0080
@@ -1205,6 +1586,8 @@ SlotSingle:
     lda z:SlotTmp
     rts
 @new2:
+    jsr FreeScan2
+    bcc @found2
     lda #$FFFF                  ; a slot free in both: the first to prefer in both, else the first free in both
     sta z:Cand
     ldy #$0080

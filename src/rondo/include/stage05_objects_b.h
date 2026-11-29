@@ -2,6 +2,7 @@
 #ifndef RONDO_STAGE05_OBJECTS_B_H
 #define RONDO_STAGE05_OBJECTS_B_H
 
+#include <stdbool.h>
 #include <stdint.h>
 
 void ItemMarkThenByState093C(uint8_t slot);
@@ -24,7 +25,7 @@ void ScatterSix093C(uint8_t slot);
 void abi_ScatterSix093C(void);
 void BySubstate093CBF67(uint8_t slot);
 void abi_BySubstate093CBF67(void);
-void SpringAway093C(uint8_t slot);
+void SpringAway093C(uint8_t slot, bool carry);
 void abi_SpringAway093C(void);
 void HalveVelocity093D(uint8_t slot);
 void abi_HalveVelocity093D(void);
@@ -56,7 +57,7 @@ void NextStateOnFrontLanding093D(uint8_t slot);
 void abi_NextStateOnFrontLanding093D(void);
 void WalkNearOrAttack093D(uint8_t slot);
 void abi_WalkNearOrAttack093D(void);
-void MoveTurningAtWalls093D(uint8_t slot);
+bool MoveTurningAtWalls093D(uint8_t slot, uint8_t column);
 void abi_MoveTurningAtWalls093D(void);
 void CheckGroundAhead093D(uint8_t slot);
 void abi_CheckGroundAhead093D(void);
@@ -88,7 +89,7 @@ void ChangeToType9B_093D(uint8_t slot);
 void abi_ChangeToType9B_093D(void);
 void GrabWhenStruckOrIdle093E(uint8_t slot);
 void abi_GrabWhenStruckOrIdle093E(void);
-void FindNearby093E(uint8_t slot);
+bool FindNearby093E(uint8_t slot);
 void abi_FindNearby093E(void);
 void State9WhenHit093E(uint8_t slot);
 void abi_State9WhenHit093E(void);

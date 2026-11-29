@@ -3,7 +3,7 @@
 ; WHAT IT DOES: Goes to the substate's handler.
 ; HOW: A table of handlers at $B4B6.
 ; WAITS: no.
-; Entry: X object. Exit: as the last instruction, call or jump left them.
+; Entry: X the object. Exit: as the handler leaves them.
 BySubstate07DAB4A4Substates = $B4B6 ; a handler per substate
 BySubstate07DAB4A4:
     lda a:OBJ_SUBSTATE,x
@@ -21,7 +21,8 @@ BySubstate07DAB4A4:
 ; halves them ($B553), waits $0C and goes to the next substate.
 ; HOW: PlayerDistanceSum, NegateVelocityX and Y.
 ; WAITS: no.
-; Entry: X object. Exit: as the last instruction, call or jump left them.
+; Entry: X the object, C as the dispatch left it (PlayerDistanceSum's carry in). Exit: X kept; no caller reads more (it
+; ends an object's handler).
 SpringAway07DB:
     lda a:OBJ_FACING_LEFT,x
     sta a:OBJ_WORK_K,x
@@ -44,7 +45,7 @@ SpringAway07DB:
 ; WHAT IT DOES: Halves both speeds, keeping their signs.
 ; HOW: ASL for the sign into carry, then ROR of the high and low bytes.
 ; WAITS: no.
-; Entry: X object. Exit: C the last bit out, N and Z from VY low.
+; Entry: X the object. Exit: X kept; its callers read no register after it.
 HalveVelocity07DB:
     lda a:OBJ_VX_HI,x
     asl a
@@ -63,7 +64,7 @@ HalveVelocity07DB:
 ; OBJ_WORK_J goes to the next substate.
 ; HOW: Calls and 16-bit adds.
 ; WAITS: no.
-; Entry: X object. Exit: as the last instruction, call or jump left them.
+; Entry: X the object. Exit: X kept; no caller reads more (it ends an object's handler).
 ChaseAndRise07DAPulls = $B5F9 ; X acceleration words by side
 ChaseAndRise07DB:
     jsr VecApplyVelocity
@@ -119,7 +120,7 @@ ChaseAndRise07DB_at1:
 ; count halves the speeds, and once they have died away (0 or -1) goes to state 5.
 ; HOW: HalveVelocity07DB.
 ; WAITS: no.
-; Entry: X object. Exit: as the last instruction, call or jump left them.
+; Entry: X the object. Exit: X kept; no caller reads more (it ends an object's handler).
 HoverNearTop07DB:
     ldy #$04
     jsr StepFramesFacingPlayer
@@ -153,7 +154,7 @@ HoverNearTop07DB_at1:
 ; WHAT IT DOES: Counts down to state 4 ($B71B) and goes to the state's handler.
 ; HOW: A table of handlers at $B711.
 ; WAITS: no.
-; Entry: X object. Exit: as the last instruction, call or jump left them.
+; Entry: X the object. Exit: as the handler leaves them.
 CountThenByState07DB6FCStates = $B711 ; a handler per state
 CountThenByState07DB6FC:
     jsr CountdownThenState4
@@ -171,7 +172,7 @@ CountThenByState07DB6FC:
 ; WHAT IT DOES: Enters state 6 if flagged ($B7B1) and goes to the state's handler.
 ; HOW: A table of handlers at $B7A3.
 ; WAITS: no.
-; Entry: X object. Exit: as the last instruction, call or jump left them.
+; Entry: X the object. Exit: as the handler leaves them.
 FlagThenByState07DB78EStates = $B7A3 ; a handler per state
 FlagThenByState07DB78E:
     jsr EnterState6IfFlagged
@@ -189,7 +190,8 @@ FlagThenByState07DB78E:
 ; WHAT IT DOES: Unless the object in slot $54 shows frame 4, goes on when it lands.
 ; HOW: StopOnLanding with height 4.
 ; WAITS: no.
-; Entry: X object. Exit: as the last instruction, call or jump left them.
+; Entry: X the object; Y and C as the dispatch left them (StopOnLanding's column and carry). Exit: X kept; no caller
+; reads more (it ends an object's handler).
 LandUnlessSlot54_07DB:
     lda a:OBJ_FRAME+84
     cmp #$04
@@ -207,7 +209,7 @@ LandUnlessSlot54_07DB_at0:
 ; ($B878).
 ; HOW: DistanceXToPlayer.
 ; WAITS: no.
-; Entry: X object. Exit: as the last instruction, call or jump left them.
+; Entry: X the object. Exit: X kept; no caller reads more (it ends an object's handler).
 WalkNearOrAttack07DB:
     jsr WalkWhileFrameChanges
     lda a:OBJ_FACING_LEFT,x
@@ -225,7 +227,8 @@ WalkNearOrAttack07DB_at0:
 ; WHAT IT DOES: Without solid ground ahead and below, goes to state 5; otherwise counts OBJ_WORK_D down to state 4.
 ; HOW: ProbeTerrain request 9 with SpriteFlipMask 4; the three TileHit answers.
 ; WAITS: no.
-; Entry: X object. Exit: as the last instruction, call or jump left them.
+; Entry: X the object; Y and C as the walk and the distance compare before left them (the probe's column and carry).
+; Exit: X kept; no caller reads more (it ends an object's handler).
 CheckGroundAhead07DB:
     lda #$04
     sta z:SpriteFlipMask
@@ -248,7 +251,7 @@ CheckGroundAhead07DB:
 ; WHAT IT DOES: Walks, keeps the facing reversed in OBJ_PIECE_PLACE and, from $6C away, goes to state 2; then checks the ground.
 ; HOW: DistanceXToPlayer.
 ; WAITS: no.
-; Entry: X object. Exit: as the last instruction, call or jump left them.
+; Entry: X the object. Exit: X kept; no caller reads more (it ends an object's handler).
 WalkFarOrRetreat07DB:
     jsr WalkWhileFrameChanges
     lda a:OBJ_FACING_LEFT,x
@@ -267,7 +270,7 @@ WalkFarOrRetreat07DB_at0:
 ; WHAT IT DOES: Goes to the substate's handler.
 ; HOW: A table of handlers at $B91D.
 ; WAITS: no.
-; Entry: X object. Exit: as the last instruction, call or jump left them.
+; Entry: X the object. Exit: as the handler leaves them.
 BySubstate07DAB90BSubstates = $B91D ; a handler per substate
 BySubstate07DAB90B:
     lda a:OBJ_SUBSTATE,x
@@ -284,7 +287,7 @@ BySubstate07DAB90B:
 ; WHAT IT DOES: Steps the list ($B817); at its end jumps the way OBJ_PIECE_PLACE says, rising at -3.
 ; HOW: A table of speeds by direction.
 ; WAITS: no.
-; Entry: X object. Exit: as the last instruction, call or jump left them.
+; Entry: X the object. Exit: X kept; no caller reads more (it ends an object's handler).
 StartHopAtListEnd07DASpeeds = $B948 ; VX high by direction
 StartHopAtListEnd07DB:
     ldy #$04
@@ -308,7 +311,8 @@ StartHopAtListEnd07DB_at0:
 ; WHAT IT DOES: Goes to the next substate on landing.
 ; HOW: StopOnLanding with height 4.
 ; WAITS: no.
-; Entry: X object. Exit: as the last instruction, call or jump left them.
+; Entry: X the object; Y and C as the dispatch left them (StopOnLanding's column and carry). Exit: X kept; no caller
+; reads more (it ends an object's handler).
 NextSubstateOnLanding07DB:
     lda #$04
     jsr VecStopOnLanding
@@ -322,7 +326,7 @@ NextSubstateOnLanding07DB_at0:
 ; WHAT IT DOES: Steps the list ($B817); at its end goes to state 3.
 ; HOW: StepFramesFacingPlayerAlways with list 6.
 ; WAITS: no.
-; Entry: X object. Exit: as the last instruction, call or jump left them.
+; Entry: X the object. Exit: X kept; no caller reads more (it ends an object's handler).
 State3AtListEnd07DB:
     ldy #$06
     jsr StepFramesFacingPlayerAlways
@@ -342,7 +346,8 @@ State3AtListEnd07DB_at0:
 ; places it at the hand with the speed the frame picks, mirrored by facing, and moves it.
 ; HOW: CopyObjectPlace to the slot below.
 ; WAITS: no.
-; Entry: X object. Exit: as the last instruction, call or jump left them.
+; Entry: X the object. Exit: X as the state's handler left it, or read back from zClimbStepBefore; no caller reads more
+; (it ends an object's handler).
 ThrowFromHandAndMove07DASpeeds = $BFCC ; VX high and VY high by frame from 1
 ThrowFromHandAndMove07DB:
     inc a:OBJ_WORK_G,x
@@ -390,7 +395,7 @@ ThrowFromHandAndMove07DB_at1:
 ; WHAT IT DOES: Faces the player in the states the table at $BAF4 marks.
 ; HOW: SideOfPlayer.
 ; WAITS: no.
-; Entry: X object. Exit: as the last instruction, call or jump left them.
+; Entry: X the object. Exit: X kept; ThrowFromHandAndMove07DB reads no register after it.
 FacePlayerInSomeStates07DAFaced = $BAF4 ; whether each state faces the player
 FacePlayerInSomeStates07DB:
     ldy a:OBJ_STATE,x
@@ -407,7 +412,7 @@ FacePlayerInSomeStates07DB_at0:
 ; WHAT IT DOES: A hit outside state 5 drops the object below and sends this one up and back for $40 frames in state 5.
 ; HOW: ClearObjectInY and stores.
 ; WAITS: no.
-; Entry: X object. Exit: as the last instruction, call or jump left them.
+; Entry: X the object. Exit: X kept; ThrowFromHandAndMove07DB reads no register after it.
 DropThrownAndRecoil07DB:
     lda a:OBJ_STATE,x
     cmp #$05
@@ -440,7 +445,7 @@ DropThrownAndRecoil07DB_at0:
 ; WHAT IT DOES: Half width 8, or $13 at frame $12.
 ; HOW: Stores.
 ; WAITS: no.
-; Entry: X object. Exit: as the last instruction, call or jump left them.
+; Entry: X the object. Exit: X kept; ThrowFromHandAndMove07DB reads no register after it.
 SetHitBoxByFrame12_07DB:
     lda #$08
     sta a:OBJ_HITBOX_HALF_W,x
@@ -457,7 +462,7 @@ SetHitBoxByFrame12_07DB_at0:
 ; WHAT IT DOES: Goes to the state's handler.
 ; HOW: A table of handlers at $BB56.
 ; WAITS: no.
-; Entry: X object. Exit: as the last instruction, call or jump left them.
+; Entry: X the object. Exit: as the handler leaves them.
 ByState07DABB44States = $BB56 ; a handler per state
 ByState07DABB44:
     lda a:OBJ_STATE,x
@@ -475,7 +480,7 @@ ByState07DABB44:
 ; number 2 draws behind (attribute $87).
 ; HOW: ClearObjectInY and StartObjectAtPlace.
 ; WAITS: no.
-; Entry: X object. Exit: as the last instruction, call or jump left them.
+; Entry: X the object. Exit: X kept; no caller reads more (it ends an object's handler).
 LoadThrowerWithObject07DB:
     jsr VecLoadObjectRecord
     jsr VecSideOfPlayer
@@ -502,7 +507,8 @@ LoadThrowerWithObject07DB_at0:
 ; WHAT IT DOES: Goes to the next state on landing, with height 6.
 ; HOW: StopOnLanding.
 ; WAITS: no.
-; Entry: X object. Exit: as the last instruction, call or jump left them.
+; Entry: X the object; Y and C as the dispatch left them (StopOnLanding's column and carry). Exit: X kept; no caller
+; reads more (it ends an object's handler).
 NextStateOnLanding07DC38A:
     lda #$06
     jsr VecStopOnLanding
@@ -516,7 +522,7 @@ NextStateOnLanding07DC38A_at0:
 ; WHAT IT DOES: Walks ($BBB0) the way it faces; unless an attack starts ($BBE5), goes to state 3 within $4E.
 ; HOW: DistanceXToPlayer.
 ; WAITS: no.
-; Entry: X object. Exit: as the last instruction, call or jump left them.
+; Entry: X the object. Exit: X kept; no caller reads more (it ends an object's handler).
 WalkUntilNear07DB:
     jsr StepAndWalk07DB
     lda a:OBJ_FACING_LEFT,x
@@ -536,7 +542,7 @@ WalkUntilNear07DB_at0:
 ; WHAT IT DOES: Steps the list at $BBD8 and walks the way OBJ_WORK_F says, bouncing off walls.
 ; HOW: StepObjectFrames, then BounceOffWallsHigh07DA with SpriteFlipMask 6.
 ; WAITS: no.
-; Entry: X object. Exit: as the last instruction, call or jump left them.
+; Entry: X the object. Exit: X kept; its callers read no register after it.
 StepAndWalk07DASpeeds = $BBD4 ; VX words by direction
 StepAndWalk07DAList = $BBD8 ; a frame list
 StepAndWalk07DB:
@@ -563,7 +569,7 @@ StepAndWalk07DB:
 ; starts state 4 and returns carry set.
 ; HOW: Eight waits per number.
 ; WAITS: no.
-; Entry: X object. Exit: C whether an attack starts.
+; Entry: X the object. Exit: true (C set) when the wait was over and it attacks (state 4); its callers test only C.
 AttackWhenWaitOver07DAWaits = $BC16 ; eight waits per number
 AttackWhenWaitOver07DB:
     lda a:OBJ_WORK_D,x
@@ -597,7 +603,7 @@ AttackWhenWaitOver07DB_at0:
 ; WHAT IT DOES: Walks away from the way it faces; unless an attack starts, goes to state 2 from $64 away.
 ; HOW: DistanceXToPlayer.
 ; WAITS: no.
-; Entry: X object. Exit: as the last instruction, call or jump left them.
+; Entry: X the object. Exit: X kept; no caller reads more (it ends an object's handler).
 WalkAwayUntilFar07DB:
     jsr StepAndWalk07DB
     lda a:OBJ_FACING_LEFT,x
@@ -618,7 +624,7 @@ WalkAwayUntilFar07DB_at0:
 ; WHAT IT DOES: Goes to the substate's handler.
 ; HOW: A table of handlers at $BC5D.
 ; WAITS: no.
-; Entry: X object. Exit: as the last instruction, call or jump left them.
+; Entry: X the object. Exit: as the handler leaves them.
 BySubstate07DABC4BSubstates = $BC5D ; a handler per substate
 BySubstate07DABC4B:
     lda a:OBJ_SUBSTATE,x
@@ -636,7 +642,7 @@ BySubstate07DABC4B:
 ; and count; further, every fourth count goes to substate 3, else state 3.
 ; HOW: DistanceYToPlayer.
 ; WAITS: no.
-; Entry: X object. Exit: as the last instruction, call or jump left them.
+; Entry: X the object. Exit: X kept; no caller reads more (it ends an object's handler).
 ChooseNextMove07DAMoves = $BCA5 ; sixteen substates per number
 ChooseNextMove07DB:
     lda a:OBJ_X_HI,x
@@ -678,7 +684,7 @@ ChooseNextMove07DB_at2:
 ; WHAT IT DOES: Steps the list at $BCF7: at its end starts state 3 ($BCE8); on a new frame throws ($BD04).
 ; HOW: StepObjectFrames.
 ; WAITS: no.
-; Entry: X object. Exit: as the last instruction, call or jump left them.
+; Entry: X the object. Exit: X kept; no caller reads more (it ends an object's handler).
 ThrowAlongList07DB4D5List = $BCF7 ; a frame list
 ThrowAlongList07DB4D5:
     lda #$F7
@@ -697,7 +703,7 @@ ThrowAlongList07DB4D5_at0:
 ; WHAT IT DOES: State 3 from its start.
 ; HOW: Stores.
 ; WAITS: no.
-; Entry: X object. Exit: as the last instruction, call or jump left them.
+; Entry: X the object. Exit: X kept; no caller reads more (it ends an object's handler).
 RestartInState3_07DB:
     stz a:OBJ_ANIM_STEP,x
     stz a:OBJ_ANIM_TIMER,x
@@ -711,7 +717,8 @@ RestartInState3_07DB:
 ; WHAT IT DOES: At animation step 5, sound 6 and a kind $26 object with this facing, its OBJ_PIECE_PLACE the substate less one.
 ; HOW: FindFreeSlotFrom30 and StartObjectAtPlace.
 ; WAITS: no.
-; Entry: X object. Exit: as the last instruction, call or jump left them.
+; Entry: X the object, Y as the frame list's step left it (the sound's Y). Exit: X kept; no caller reads more (it ends
+; an object's handler).
 ThrowAtFrameFive07DB:
     lda a:OBJ_ANIM_STEP,x
     cmp #$05
@@ -735,7 +742,7 @@ ThrowAtFrameFive07DB_at0:
 ; WHAT IT DOES: As ThrowAlongList07DB4D5 with the list at $BD3B.
 ; HOW: StepObjectFrames.
 ; WAITS: no.
-; Entry: X object. Exit: as the last instruction, call or jump left them.
+; Entry: X the object. Exit: X kept; no caller reads more (it ends an object's handler).
 ThrowAlongList07DB528List = $BD3B ; a frame list
 ThrowAlongList07DB528:
     lda #$3B
@@ -754,7 +761,7 @@ ThrowAlongList07DB528_at0:
 ; WHAT IT DOES: As ThrowAlongList07DB4D5 with the list at $BD59.
 ; HOW: StepObjectFrames.
 ; WAITS: no.
-; Entry: X object. Exit: as the last instruction, call or jump left them.
+; Entry: X the object. Exit: X kept; no caller reads more (it ends an object's handler).
 ThrowAlongList07DB546List = $BD59 ; a frame list
 ThrowAlongList07DB546:
     lda #$59
@@ -773,7 +780,7 @@ ThrowAlongList07DB546_at0:
 ; WHAT IT DOES: Steps the list at $BD98 (state 3 at its end), moving the way it faces and, from step 2, bouncing off walls.
 ; HOW: StepObjectFrames, BounceOffWallsHigh07DA with SpriteFlipMask 6.
 ; WAITS: no.
-; Entry: X object. Exit: as the last instruction, call or jump left them.
+; Entry: X the object. Exit: X kept; no caller reads more (it ends an object's handler).
 DashAlongList07DAList = $BD98 ; a frame list
 DashAlongList07DASpeeds = $BDB1 ; VX words by facing
 DashAlongList07DB:
@@ -807,7 +814,7 @@ DashAlongList07DB_at1:
 ; smaller each time, six times.
 ; HOW: StepObjectFrames, StopOnLanding with height 6.
 ; WAITS: no.
-; Entry: X object. Exit: as the last instruction, call or jump left them.
+; Entry: X the object. Exit: X as SparkByCount07DB leaves it; no caller reads more (it ends an object's handler).
 BurningDebris07DABounces = $BDF5 ; VY words by bounce
 BurningDebris07DAList = $BE03 ; a frame list
 BurningDebris07DB:
@@ -847,7 +854,8 @@ BurningDebris07DB_at1:
 ; and moves it once.
 ; HOW: As DripByWaveCounter051B.
 ; WAITS: no.
-; Entry: X object. Exit: as the last instruction, call or jump left them.
+; Entry: X the object. Exit: X the object (read back from zClimbStepBefore after a spark), Y and C as the search, the
+; start or the move left them (BurningDebris07DB's StopOnLanding takes them).
 SparkByCount07DATimes = $BE46 ; eight counts
 SparkByCount07DASpeeds = $BE4E ; VX high and VY high by row
 SparkByCount07DB:

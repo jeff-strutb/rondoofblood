@@ -481,6 +481,19 @@ and it does not fit VRAM. Not built.**
   high nibble, $10 apart, each ANDed with StageClearBitLo/Hi by zTemp0F's low nibble through NVReadWord/NVWriteWord,
   zTemp0F on by $23). Seed 1 again: no trap; 9,692 frames finished (7,280 before, stopped at g 7,276); the ending's
   objects still have no slot or place (slot misses 18,200, unplaced 28,254: the kinds' budget, next).
+  **The vertical blank, step by step** (`tools/snes/port/sprvblank.py` over the `--diag` cart, 869 vertical blanks of
+  3,000 frames, no input; lines of 1,364 master clocks from line 225, each step net of its mark's 0.77 line; median /
+  90th percentile): entry 0.5 / 0.5 (the handler's first instruction); OAM (544 B by DMA, every new table) 3.8 / 3.8;
+  sprite colours 0.1 / 1.9 (256 B when changed); slots 2.0 / 15.1 (a slot's graphics when its frame changes: up to
+  3 KB, 18 lines, for a full-width slot of 3 rows); the hand-over's rest 0.05; background colours 0.1 / 1.9; the map
+  (MoveMap) 4.6 / 4.6 every frame; raster's HDMA tables 1.0; registers 0.2; the ring 2.5 / 15.3; background uploads
+  0.1 / 0.1; left before line 262 7.4 / 20.6 (the ring empty, or stopped at 257). The theoretical vertical blank: 37
+  lines, ~6.3 KB of DMA at 8 master clocks a byte (~170 B a line). Where the time goes at the median: OAM 3.8 + map
+  4.6 + raster and registers 1.2 + entry 0.5 = 10.1 lines fixed a frame; slots and the ring take what changes. What
+  is left to win: the slots' peaks (a slot's whole frame every change, 90th percentile 15 lines: per-cell
+  changes or smaller slots), the map's 4.6 lines every frame, OAM's full 544 B (the high table and the used
+  entries only: up to ~3 lines on a light frame), and the per-load overhead of the ring (~0.55 line a 64-byte load
+  against 0.38 for its bytes).
   **Video**: build/snes/shots/native-4c-50s.mp4 (50.0 s from power-on, 512 x 448, 60.0988 frames a second, sound at
   48 kHz from the core: snesbox `--wav`, `--raw` piped to ffmpeg).
 - **A per-frame band line** (the OBSEL switch chosen each frame from where the objects are): in 799 of the 1,466

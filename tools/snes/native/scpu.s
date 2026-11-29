@@ -246,7 +246,12 @@ Nmi:
     stx $4305
     lda #$01
     sta $420B
-:   jsr MoveMap
+:
+.ifdef DIAG
+    ldy #24
+    jsr VMark                   ; diagnosis: the line here
+.endif
+    jsr MoveMap
 .ifdef DIAG
     ldy #14
     jsr VMark                   ; diagnosis: the line here
@@ -600,6 +605,10 @@ SprVblank:
     sta $4304
     lda #$01
     sta $420B
+.ifdef DIAG
+    ldy #18
+    jsr VMark                   ; diagnosis: the line here
+.endif
     ldx SprHo
     lda f:HandOverS+1,x         ; the colours changed
     beq @cgdone
@@ -624,6 +633,10 @@ SprVblank:
     lda #$01
     sta $420B
 @cgdone:
+.ifdef DIAG
+    ldy #20
+    jsr VMark                   ; diagnosis: the line here
+.endif
     ldx SprHo
     lda f:HandOverS+2,x         ; the lower band's OBSEL
     sta ObselTab+3
@@ -668,6 +681,10 @@ SprVblank:
     bne @slot
     sep #$20
     .a8
+.ifdef DIAG
+    ldy #22
+    jsr VMark                   ; diagnosis: the line here
+.endif
     rts
 
 ; OBSEL's HDMA for the frame shown (channel 7; RasterVblank adds it to HDMAEN)

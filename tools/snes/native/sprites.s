@@ -74,7 +74,6 @@ MBuf    = $32
 TableOn = $34
 MSnes   = $36
 MSh     = $38
-MBuf16  = $3A
 OamHigh = $3C
 PT      = $40
 FlatLine = $42                  ; the first SNES line sprite palette 0 is flat on ($FFFF none: raster.s RasterFlatLine)
@@ -87,6 +86,18 @@ ClipRows = $50                  ; the top rows of the overlay piece above the fl
 ClipFlip = $52                  ; $0F: the object flipped down
 CgVer   = $54                   ; the sprite colours' version: one on whenever a table's differ from the last's
 NoQueue = $56                   ; 1: TakeSlot queues nothing (SlotQuad queues the quad's cells together)
+Win     = $58                   ; the window the slot routines work on (SetWin): 0 A, 1 B
+WOffC   = $5A                   ; 512 Win: CellSlotW's
+WOffS   = $5C                   ; 256 Win: SlotCellW's
+WOffF   = $5E                   ; 128 Win: SlotFrameW's
+WOffU   = $60                   ; 16 Win: SlotUseW's and ShownUseW's
+WVram   = $62                   ; $2000 Win: the window's VRAM
+Need    = $64                   ; the windows a piece needs: 1 A, 2 B, 3 both (PieceNeed)
+MBuf32  = $66                   ; 32 x this table's buffer (its SlotUseW)
+QHit    = $68                   ; the windows a quad is in already (QuadHit)
+QHitSlot = $6A
+QNew    = $6C                   ; the quad's cells new to their slots (QuadTake)
+SPLIT   = 160                   ; window B from this picture row down (scpu.s: the line interrupt switches OBSEL)
 ; diagnosis (nsat.py reads them from a BW-RAM dump): the sprite table's entries as the PC Engine's SAT would hold them
 VSatLog = $420000               ; 64 x 8: this table's entries so far (zp $00-$07 at each NativeSatEntry)
 VSatN   = $420F00               ; 2: entries so far
@@ -175,22 +186,20 @@ SatOpen:
     beq :+
     lda #$0220
 :   sta z:OamW
-    lda z:MBuf                  ; this table's slots used: none yet
-    asl a
-    asl a
-    asl a
-    asl a
-    sta z:MBuf16
+    lda z:MBuf                  ; this table's slots used, in both windows: none yet
+    xba
+    lsr a
+    lsr a
+    lsr a
+    sta z:MBuf32
     tax
     lda #$0000
-    sta f:SlotUse,x
-    sta f:SlotUse+2,x
-    sta f:SlotUse+4,x
-    sta f:SlotUse+6,x
-    sta f:SlotUse+8,x
-    sta f:SlotUse+10,x
-    sta f:SlotUse+12,x
-    sta f:SlotUse+14,x
+    ldy #16
+:   sta f:SlotUseW,x
+    inx
+    inx
+    dey
+    bne :-
     sep #$20
     .a8
     pld
@@ -542,8 +551,9 @@ EmitCell:
 @cross:
     jsr FlatOverlay             ; crossing it: its pieces from the line down, flat, in front of it
 @plain:
-    ; the cell's OAM slot (one 16 x 16 cell, or a 32 x 32 object's four in a quad), its graphics queued for upload
-    ; when the slot is new to it
+    ; the cell's OAM slot (one 16 x 16 cell, or a 32 x 32 object's four in a quad) in the windows its rows need, its
+    ; graphics queued for upload when the slot is new to it
+    jsr PieceNeed
     lda z:Ovl
     cmp #$0002
     bne :+
@@ -747,98 +757,6 @@ SlotTile:
     lda f:SlotTileTab,x
     rts
 
-; X (16-bit): a slot. C clear: free, Z set as well when it is one to prefer (empty, or last used more than three
-; tables ago); C set: busy, because the table being built, the last one finished (which the S-CPU may show next) or
-; the one on screen uses it (SlotUse by buffer, ShownUse). A changed; X kept. 16-bit.
-SlotFree:
-    .a16
-    .i16
-    phx
-    txa
-    asl a
-    tax
-    lda f:SlotCell,x
-    plx
-    cmp #$FFFF
-    beq @prefer
-    txa
-    and #$0007
-    sta z:MI2                   ; its bit
-    txa
-    lsr a
-    lsr a
-    lsr a
-    phx
-    tax                         ; its byte
-    sep #$20
-    .a8
-    lda f:SlotUse,x
-    ora f:SlotUse+16,x
-    ora f:ShownUse,x
-    pha
-    lda z:MI2
-    tax
-    pla
-    and f:Bit8T,x
-    sta z:MI2
-    plx
-    rep #$20
-    .a16
-    lda z:MI2
-    and #$00FF
-    bne @busy
-    sep #$20
-    .a8
-    lda f:SprFrame
-    sec
-    sbc f:SlotFrame,x           ; its age
-    rep #$20
-    .a16
-    and #$00FF
-    cmp #$0004
-    bcs @prefer
-    lda #$0001                  ; free, Z clear
-    clc
-    rts
-@prefer:
-    lda #$0000
-    clc
-    rts
-@busy:
-    sec
-    rts
-
-; X (16-bit): a slot used by this table: SlotFrame, and its bit in this table's SlotUse. 8-bit A; X, Y kept.
-UseSlot:
-    .a8
-    .i16
-    lda f:SprFrame
-    sta f:SlotFrame,x
-    phy
-    phx
-    rep #$20
-    .a16
-    txa
-    and #$0007
-    sta z:MI2
-    txa
-    lsr a
-    lsr a
-    lsr a
-    ora z:MBuf16                ; + 16 x the buffer
-    tay
-    lda z:MI2
-    tax
-    sep #$20
-    .a8
-    lda f:Bit8T,x
-    tyx
-    ora f:SlotUse,x
-    sta f:SlotUse,x
-    plx
-    ply
-    rts
-
 ; diagnosis: the SA-1's waits for the S-CPU in lines, by kind (X 0: a table shown, 2: room in the upload ring), at
 ; VWait. WaitStart: 8-bit A, kept; WaitEnd: 16-bit A, X the kind.
 WaitStart:
@@ -886,6 +804,176 @@ SlotTileTab:                    ; by slot: its first tile, 4 (q AND 3) + 64 (q >
     .word 4 * ((sl >> 2) & 3) + 64 * (sl >> 4) + 2 * (sl & 1) + 32 * ((sl >> 1) & 1)
 .endrepeat
 
+; ------------------------------------------------------------------------------------------- the two windows
+;
+; The objects' tiles come from two windows of VRAM (OBSEL's base switched at a line: scpu.s, the S-CPU's line
+; interrupt): window A at word $4000 for picture rows above SPLIT, window B at $6000 from SPLIT down. Each window
+; has 128 slots; slot s is the same tiles in both. A piece drawn wholly above the line needs its cell in A, one
+; wholly below in B, one on or near the line (rows SPLIT - 2 to SPLIT + 1: a margin for when the PPU fetches the
+; line's tiles) in both, at the same slot. Each window's tables: CellSlotW (the slot each cell has, 512), SlotCellW
+; (the cell each slot holds, 128 x 2), SlotFrameW (each slot's last table, 128), SlotUseW (the slots each buffer's
+; table uses, a bit each) and ShownUseW (the shown table's, the S-CPU's copy).
+
+; A (16-bit): window 0 (A) or 1 (B) for the routines below. A changed. 16-bit.
+SetWin:
+    .a16
+    .i16
+    and #$0001
+    sta z:Win
+    xba
+    asl a
+    sta z:WOffC                 ; 512 w
+    lsr a
+    sta z:WOffS                 ; 256 w
+    lsr a
+    sta z:WOffF                 ; 128 w
+    lsr a
+    lsr a
+    lsr a
+    sta z:WOffU                 ; 16 w
+    xba
+    asl a
+    sta z:WVram                 ; $2000 w (512 x 16 w): the window's VRAM words
+    rts
+
+; The windows the piece at SY (SBig: 32 tall) needs: Need 1 A, 2 B, 3 both. 16-bit.
+PieceNeed:
+    .a16
+    .i16
+    stz z:Need
+    lda z:SY
+    sec
+    sbc #SPLIT + 2
+    bpl :+
+    lda #$0001                  ; a row above SPLIT + 2: A
+    tsb z:Need
+:   lda z:SBig
+    and #$0001
+    beq :+
+    lda #16
+:   clc
+    adc #15
+    adc z:SY                    ; its last row
+    sec
+    sbc #SPLIT - 2
+    bmi :+
+    lda #$0002                  ; a row from SPLIT - 2 down: B
+    tsb z:Need
+:   rts
+
+; X (16-bit): a slot of the window. C clear: free, Z set as well when it is one to prefer (empty, or last used more
+; than three tables ago); C set: busy, because the table being built, the last one finished (which the S-CPU may
+; show next) or the one on screen uses it in this window. A changed; X kept. 16-bit.
+SlotFree:
+    .a16
+    .i16
+    phx
+    txa
+    asl a
+    clc
+    adc z:WOffS
+    tax
+    lda f:SlotCellW,x
+    plx
+    cmp #$FFFF
+    beq @prefer
+    txa
+    and #$0007
+    sta z:MI2                   ; its bit
+    txa
+    lsr a
+    lsr a
+    lsr a
+    clc
+    adc z:WOffU
+    phx
+    tax                         ; its byte
+    sep #$20
+    .a8
+    lda f:SlotUseW,x
+    ora f:SlotUseW+32,x
+    ora f:ShownUseW,x
+    pha
+    lda z:MI2
+    tax
+    pla
+    and f:Bit8T,x
+    sta z:MI2
+    plx
+    rep #$20
+    .a16
+    lda z:MI2
+    and #$00FF
+    bne @busy
+    phx
+    txa
+    clc
+    adc z:WOffF
+    tax
+    sep #$20
+    .a8
+    lda f:SprFrame
+    sec
+    sbc f:SlotFrameW,x          ; its age
+    plx
+    rep #$20
+    .a16
+    and #$00FF
+    cmp #$0004
+    bcs @prefer
+    lda #$0001                  ; free, Z clear
+    clc
+    rts
+@prefer:
+    lda #$0000
+    clc
+    rts
+@busy:
+    sec
+    rts
+
+; X (16-bit): a slot of the window this table uses: SlotFrameW, and its bit in this table's SlotUseW. 8-bit A; X, Y
+; kept.
+UseSlot:
+    .a8
+    .i16
+    phy
+    phx
+    rep #$20
+    .a16
+    txa
+    clc
+    adc z:WOffF
+    tax
+    sep #$20
+    .a8
+    lda f:SprFrame
+    sta f:SlotFrameW,x
+    rep #$20
+    .a16
+    lda 1,s
+    and #$0007
+    sta z:MI2
+    lda 1,s
+    lsr a
+    lsr a
+    lsr a
+    ora z:MBuf32                ; + 32 x the buffer
+    clc
+    adc z:WOffU
+    tay
+    lda z:MI2
+    tax
+    sep #$20
+    .a8
+    lda f:Bit8T,x
+    tyx
+    ora f:SlotUseW,x
+    sta f:SlotUseW,x
+    plx
+    ply
+    rts
+
 ; The SA-1 waits for the S-CPU to show the last table finished, whose slots it then holds as the shown one's. C set:
 ; it is on screen already, so nothing frees more: nothing waited. 16-bit.
 WaitShown:
@@ -914,24 +1002,41 @@ WaitShown:
     sec
     rts
 
-; A (16-bit): a PC Engine cell -> its slot this table. 16-bit.
-SlotSingle:
+; A (16-bit): a cell -> in the window, C clear and A its slot if the slot still holds it (SlotTmp2 bit 7: its
+; graphics changed, to go up again); C set if not. 16-bit.
+CellHit:
     .a16
     .i16
-    sta z:CellTmp
+    clc
+    adc z:WOffC
     tax
-    lda f:CellSlot,x
+    lda f:CellSlotW,x
     and #$00FF
     cmp #$00FF
-    beq @new
-    sta z:SlotTmp2              ; bit 7: the graphics changed
+    beq @no
+    sta z:SlotTmp2
     and #$007F
-    sta z:SlotTmp
+    sta z:MI3
     asl a
+    clc
+    adc z:WOffS
     tax
-    lda f:SlotCell,x
+    lda f:SlotCellW,x
     cmp z:CellTmp
-    bne @new
+    bne @no
+    lda z:MI3
+    clc
+    rts
+@no:
+    sec
+    rts
+
+; Slot SlotTmp of the window holds the cell CellTmp again or now: used by this table, and its graphics up when it is
+; new to the slot or they changed (SlotTmp2 bit 7 from CellHit; X kept). 16-bit.
+HitUse:
+    .a16
+    .i16
+    phx
     lda z:SlotTmp
     tax
     sep #$20
@@ -943,40 +1048,58 @@ SlotSingle:
     bit #$0080
     beq :+
     jsr TakeSlot                ; the same slot, its graphics up again
-:   lda z:SlotTmp
+:   plx
     rts
-@new:
+
+; A (16-bit): a PC Engine cell -> its slot this table, in the windows Need says (both: one slot holding it in each).
+; 16-bit.
+SlotSingle:
+    .a16
+    .i16
+    sta z:CellTmp
+    lda z:Need
+    cmp #$0003
+    beq @both
+    dec a                       ; one window
+    jsr SetWin
+    lda z:CellTmp
+    jsr CellHit
+    bcs @new1
+    sta z:SlotTmp
+    jsr HitUse
+    lda z:SlotTmp
+    rts
+@new1:
     lda #$FFFF                  ; a free slot from the cursor on: the first to prefer, else the first free
     sta z:Cand
     ldy #$0080
     lda f:SlotCursor
     tax
-@look:
+@look1:
     jsr SlotFree
-    bcs @next
-    beq @found
+    bcs @next1
+    beq @found1
     lda z:Cand
-    bpl @next
+    bpl @next1
     txa
     sta z:Cand
-@next:
+@next1:
     inx
     txa
     and #$007F
     tax
     dey
-    bne @look
+    bne @look1
     lda z:Cand
     bmi :+
     tax
-    bra @found
+    bra @found1
 :   jsr WaitShown               ; none free: the next table shown frees the shown one's
     bcs :+
-    lda z:CellTmp
-    bra @new
+    jmp @new1
 :   jsl NativeTrap              ; more cells in one table than the 128 slots
     .word $FFF6
-@found:
+@found1:
     txa
     sta z:SlotTmp
     inc a
@@ -985,115 +1108,188 @@ SlotSingle:
     jsr TakeSlot
     lda z:SlotTmp
     rts
+@both:
+    lda #$0000                  ; in both: already at one slot in each?
+    jsr SetWin
+    lda z:CellTmp
+    jsr CellHit
+    bcs @tryb
+    sta z:MSlot
+    lda #$0001
+    jsr SetWin
+    lda z:CellTmp
+    jsr CellHit
+    bcs :+
+    cmp z:MSlot
+    bne :+
+    sta z:SlotTmp               ; the same slot in both
+    jsr HitUse
+    lda #$0000
+    jsr SetWin
+    lda z:CellTmp
+    jsr CellHit
+    sta z:SlotTmp
+    jsr HitUse
+    lda z:SlotTmp
+    rts
+:   lda z:MSlot                 ; A's slot, if free in B
+    tax
+    jsr SlotFree
+    bcs @tryb
+    txa
+    sta z:SlotTmp
+    jsr TakeSlot                ; B now
+    lda #$0000
+    jsr SetWin
+    lda z:CellTmp
+    jsr CellHit
+    sta z:SlotTmp
+    jsr HitUse
+    lda z:SlotTmp
+    rts
+@tryb:
+    lda #$0001                  ; B's slot, if free in A
+    jsr SetWin
+    lda z:CellTmp
+    jsr CellHit
+    bcs @new2
+    sta z:MSlot
+    lda #$0000
+    jsr SetWin
+    lda z:MSlot
+    tax
+    jsr SlotFree
+    bcs @new2
+    txa
+    sta z:SlotTmp
+    jsr TakeSlot                ; A now
+    lda #$0001
+    jsr SetWin
+    lda z:CellTmp
+    jsr CellHit
+    sta z:SlotTmp
+    jsr HitUse
+    lda z:SlotTmp
+    rts
+@new2:
+    lda #$FFFF                  ; a slot free in both: the first to prefer in both, else the first free in both
+    sta z:Cand
+    ldy #$0080
+    lda f:SlotCursor
+    tax
+@look2:
+    lda #$0000
+    jsr SetWin
+    jsr SlotFree
+    bcs @next2
+    sta z:MI
+    lda #$0001
+    jsr SetWin
+    jsr SlotFree
+    bcs @next2
+    ora z:MI
+    beq @found2
+    lda z:Cand
+    bpl @next2
+    txa
+    sta z:Cand
+@next2:
+    inx
+    txa
+    and #$007F
+    tax
+    dey
+    bne @look2
+    lda z:Cand
+    bmi :+
+    tax
+    bra @found2
+:   jsr WaitShown
+    bcs :+
+    jmp @new2
+:   jsl NativeTrap              ; no slot free in both windows
+    .word $FFF1
+@found2:
+    txa
+    sta z:SlotTmp
+    inc a
+    and #$007F
+    sta f:SlotCursor
+    lda #$0000
+    jsr SetWin
+    jsr TakeSlot
+    lda #$0001
+    jsr SetWin
+    jsr TakeSlot
+    lda z:SlotTmp
+    rts
 
-; A (16-bit): a 32 x 32 sprite's first PC Engine cell (a multiple of four) -> the first slot of its quad, C clear;
-; C set: no quad free and none to wait for. 16-bit.
+; A (16-bit): a 32 x 32 sprite's first PC Engine cell (a multiple of four) -> the first slot of its quad, in the
+; windows Need says, C clear; C set: no quad free and none to wait for. 16-bit.
 SlotQuad:
     .a16
     .i16
     sta z:QuadCell
-    tax
-    lda f:CellSlot,x
-    and #$00FF
-    cmp #$00FF
-    bne :+
-    jmp @new
-:   and #$007F
-    bit #$0003
+    stz z:QHit                  ; the windows where the quad is there already, at QHitSlot
+    lda #$FFFF
+    sta z:QHitSlot
+    lda z:Need
+    and #$0001
     beq :+
-    jmp @new
-:
+    lda #$0000
+    jsr QuadHit
+:   lda z:Need
+    and #$0002
+    beq :+
+    lda #$0001
+    jsr QuadHit
+:   lda z:QHit                  ; there in every window it needs: used again
+    cmp z:Need
+    bne @new
+    lda z:QHitSlot
     sta z:QuadSlot
-    ldy #$0000                  ; the four cells in the quad's four slots, each slot still theirs
-@chk:
-    tya
-    clc
-    adc z:QuadSlot
-    asl a
-    tax
-    tya
-    clc
-    adc z:QuadCell
-    cmp f:SlotCell,x
-    bne @new
-    tax
-    lda f:CellSlot,x
-    and #$007F
-    sta z:SlotTmp
-    tya
-    clc
-    adc z:QuadSlot
-    cmp z:SlotTmp
-    bne @new
-    iny
-    cpy #$0004
-    bne @chk
-    ldy #$0000                  ; all four used this table; those whose graphics changed up again
-@use:
-    tya
-    clc
-    adc z:QuadSlot
-    sta z:SlotTmp
-    tax
-    sep #$20
-    .a8
-    jsr UseSlot
-    rep #$20
-    .a16
-    tya
-    clc
-    adc z:QuadCell
-    sta z:CellTmp
-    tax
-    lda f:CellSlot,x
-    bit #$0080
+    lda z:Need
+    lsr a
+    bcc :+
+    lda #$0000
+    jsr SetWin
+    jsr QuadUse
+:   lda z:Need
+    and #$0002
     beq :+
-    phy
-    jsr TakeSlot
-    ply
-:   iny
-    cpy #$0004
-    bne @use
-    lda z:QuadSlot
+    lda #$0001
+    jsr SetWin
+    jsr QuadUse
+:   lda z:QuadSlot
     clc
     rts
 @new:
-    lda #$FFFF                  ; a quad all of whose slots are free: the first to prefer, else the first free
+    lda #$FFFF                  ; a quad free in every window needed (or holding the quad there already)
     sta z:Cand
     ldy #$0020
     lda f:SlotCursor
     and #$007C
     tax
 @look:
-    phy
-    ldy #$0004
+    stz z:MI                    ; 0: to prefer in all
+    lda z:Need
+    lsr a
+    bcc :+
     lda #$0000
-    sta z:MI                    ; 0: all four to prefer
-@q:
-    jsr SlotFree
-    bcs @busy
+    jsr QuadFree
+    bcs @next
+:   lda z:Need
+    and #$0002
     beq :+
-    sta z:MI
-:   inx
-    dey
-    bne @q
-    dex
-    dex
-    dex
-    dex
-    ply
-    lda z:MI
+    lda #$0001
+    jsr QuadFree
+    bcs @next
+:   lda z:MI
     beq @found
     lda z:Cand
     bpl @next
     txa
     sta z:Cand
-    bra @next
-@busy:
-    txa                         ; back to the quad's first slot
-    and #$007C
-    tax
-    ply
 @next:
     txa
     clc
@@ -1108,8 +1304,7 @@ SlotQuad:
     bra @found
 :   jsr WaitShown
     bcs :+
-    lda z:QuadCell
-    brl @new
+    jmp @new
 :   sec                         ; none: four 16 x 16 objects
     rts
 @found:
@@ -1119,9 +1314,154 @@ SlotQuad:
     adc #$0004
     and #$007F
     sta f:SlotCursor
+    lda z:Need
+    lsr a
+    bcc :+
+    lda #$0000
+    jsr SetWin
+    jsr QuadTake
+:   lda z:Need
+    and #$0002
+    beq :+
+    lda #$0001
+    jsr SetWin
+    jsr QuadTake
+:   lda z:QuadSlot
+    clc
+    rts
+
+; A: a window. The quad QuadCell there at one quad of slots, each slot still its cell's: QHit gets the window's bit and
+; QHitSlot the quad (a quad at another place than the other window's is no hit). 16-bit; X, Y kept.
+QuadHit:
+    .a16
+    .i16
+    phx
+    phy
+    jsr SetWin
+    lda z:QuadCell
+    sta z:CellTmp
+    jsr CellHit
+    bcs @no
+    bit #$0003
+    bne @no
+    sta z:MSlot
+    ldy #$0001
+@chk:
+    tya
+    clc
+    adc z:QuadCell
+    sta z:CellTmp
+    jsr CellHit
+    bcs @no
+    sta z:MI3
+    tya
+    clc
+    adc z:MSlot
+    cmp z:MI3
+    bne @no
+    iny
+    cpy #$0004
+    bne @chk
+    lda z:QHitSlot
+    bmi :+
+    cmp z:MSlot
+    bne @no
+:   lda z:MSlot
+    sta z:QHitSlot
+    lda z:Win
+    inc a
+    tsb z:QHit
+@no:
+    ply
+    plx
+    rts
+
+; The quad QuadSlot holds QuadCell.. in the window: each slot used, the ones whose graphics changed up again. 16-bit.
+QuadUse:
+    .a16
+    .i16
     ldy #$0000
+@use:
+    tya
+    clc
+    adc z:QuadCell
+    sta z:CellTmp
+    jsr CellHit
+    sta z:SlotTmp
+    jsr HitUse
+    iny
+    cpy #$0004
+    bne @use
+    rts
+
+; A: a window; X a quad's first slot. C clear if all four slots are free there (or hold the quad's cells there
+; already), MI non-zero if one is not to prefer; C set: busy. X, Y kept. 16-bit.
+QuadFree:
+    .a16
+    .i16
+    phy
+    jsr SetWin
+    ldy #$0004
+@q:
+    phx                         ; the slot holding the quad's own cell there counts as free
+    txa
+    asl a
+    clc
+    adc z:WOffS
+    tax
+    lda f:SlotCellW,x
+    plx
+    sec
+    sbc z:QuadCell
+    cmp #$0004
+    bcs :+
+    txa                         ; ... at its place in the quad
+    and #$0003
+    clc
+    adc z:QuadCell
+    phx
+    pha
+    txa
+    asl a
+    clc
+    adc z:WOffS
+    tax
+    pla
+    cmp f:SlotCellW,x
+    plx
+    beq @ok
+:   jsr SlotFree
+    bcs @busy
+    beq @ok
+    sta z:MI
+@ok:
+    inx
+    dey
+    bne @q
+    dex
+    dex
+    dex
+    dex
+    ply
+    clc
+    rts
+@busy:
+    txa
+    and #$007C
+    tax
+    ply
+    sec
+    rts
+
+; The quad QuadSlot to QuadCell.. in the window: each slot taken (or kept, already its cell's), the four's graphics
+; up together (QueueQuad) where any is new. 16-bit.
+QuadTake:
+    .a16
+    .i16
     lda #$0001                  ; the four cells' graphics go up together below
     sta z:NoQueue
+    stz z:QNew
+    ldy #$0000
 @take:
     tya
     clc
@@ -1131,17 +1471,34 @@ SlotQuad:
     clc
     adc z:QuadSlot
     sta z:SlotTmp
+    asl a
+    clc
+    adc z:WOffS
+    tax
+    lda f:SlotCellW,x
+    cmp z:CellTmp
+    bne :+
+    lda z:SlotTmp               ; its cell there already: used
+    tax
+    sep #$20
+    .a8
+    jsr UseSlot
+    rep #$20
+    .a16
+    bra @n
+:   inc z:QNew
     phy
     jsr TakeSlot
     ply
+@n:
     iny
     cpy #$0004
     bne @take
     stz z:NoQueue
+    lda z:QNew
+    beq :+
     jsr QueueQuad
-    lda z:QuadSlot
-    clc
-    rts
+:   rts
 
 ; The quad QuadSlot's four cells QuadCell.. new to it: when their graphics are one group of the lists' blob (quad rows:
 ; CellSrc c, c + 64, c + 256, c + 320), four transfers of 128 bytes, one a row of the 32 x 32 object; else each cell
@@ -1205,6 +1562,7 @@ QueueQuad:
     asl a
     clc
     adc #$4000
+    adc z:WVram                 ; window B: $6000
     sta z:MI3                   ; the quad's first VRAM word
     lda #4
     jsr ListRoom
@@ -1300,46 +1658,53 @@ ListRoom:
     plx
     rts
 
-; Slot SlotTmp to cell CellTmp: the slot's last cell loses it, the cell's graphics queued for upload (the S-CPU takes
-; the ring of 128 in order; a full ring is waited on). 16-bit.
+; Slot SlotTmp of the window to cell CellTmp: the cell it held there loses it, the cell's graphics queued for upload
+; into the window (unless NoQueue: QuadTake queues the quad's together). 16-bit; Y kept.
 TakeSlot:
     .a16
     .i16
+    phy
     lda z:SlotTmp
     asl a
+    clc
+    adc z:WOffS
     tax
-    lda f:SlotCell,x
-    cmp #$FFFF
-    beq :+
-    cmp z:CellTmp
-    beq :+                      ; the same cell (its graphics again)
+    lda f:SlotCellW,x
     cmp #$0200
-    bcs :+                      ; a clipped copy (FlatOverlay): no cell's
-    tax                         ; the cell it held, if that cell still says so, has no slot now
-    lda f:CellSlot,x
+    bcs @free                   ; none, or a clipped copy (FlatOverlay): no cell's
+    cmp z:CellTmp
+    beq @free                   ; the same cell (its graphics again)
+    clc                         ; the cell it held, if it still says so, has no slot in the window now
+    adc z:WOffC
+    tax
+    lda f:CellSlotW,x
     and #$007F
     cmp z:SlotTmp
-    bne :+
+    bne @free
     sep #$20
     .a8
     lda #$FF
-    sta f:CellSlot,x
+    sta f:CellSlotW,x
     rep #$20
     .a16
-:   lda z:SlotTmp
+@free:
+    lda z:SlotTmp
     asl a
+    clc
+    adc z:WOffS
     tax
     lda z:CellTmp
-    sta f:SlotCell,x
+    sta f:SlotCellW,x
+    clc
+    adc z:WOffC
     tax
     sep #$20
     .a8
     lda z:SlotTmp
-    sta f:CellSlot,x
-    lda z:SlotTmp
+    sta f:CellSlotW,x
     rep #$20
     .a16
-    and #$00FF
+    lda z:SlotTmp
     tax
     sep #$20
     .a8
@@ -1362,6 +1727,7 @@ TakeSlot:
     lda z:SlotTmp
     jsr QueueCell
 @none:
+    ply
     rts
 
 ; A (16-bit): a slot whose graphics (the SNES's four tiles: the top two at ClipSrc, the bottom two 128 bytes on) go
@@ -1380,6 +1746,7 @@ QueueCell:
     asl a                       ; x 16 words
     clc
     adc #$4000
+    adc z:WVram                 ; window B: $6000
     sta z:MI3                   ; the top two tiles' VRAM word
     lda f:CellUpCount           ; room for two entries: else wait for the S-CPU
     sec
@@ -1721,6 +2088,80 @@ FlatOverlay:
     sta z:SX
     rts
 
+; X (16-bit): a slot. C clear if it is free in every window Need says (SlotFree), Z set as well if to prefer in all;
+; C set: busy in one. X kept. 16-bit.
+SlotFreeNeed:
+    .a16
+    .i16
+    stz z:MI
+    lda z:Need
+    lsr a
+    bcc :+
+    lda #$0000
+    jsr SetWin
+    jsr SlotFree
+    bcs @busy
+    sta z:MI
+:   lda z:Need
+    and #$0002
+    beq :+
+    lda #$0001
+    jsr SetWin
+    jsr SlotFree
+    bcs @busy
+    ora z:MI
+    sta z:MI
+:   lda z:MI
+    clc
+    rts
+@busy:
+    sec
+    rts
+
+; A: a window. Slot SlotTmp there to the clip copy at ClipSrc: the cell it held loses it, the slot is no cell's
+; ($FFFE), used by this table, and the copy queued into the window. 16-bit.
+ClipSlot:
+    .a16
+    .i16
+    jsr SetWin
+    lda z:SlotTmp
+    asl a
+    clc
+    adc z:WOffS
+    tax
+    lda f:SlotCellW,x
+    cmp #$0200
+    bcs :+
+    clc
+    adc z:WOffC
+    tax
+    lda f:CellSlotW,x
+    and #$007F
+    cmp z:SlotTmp
+    bne :+
+    sep #$20
+    .a8
+    lda #$FF
+    sta f:CellSlotW,x
+    rep #$20
+    .a16
+:   lda z:SlotTmp
+    asl a
+    clc
+    adc z:WOffS
+    tax
+    lda #$FFFE                  ; no cell's: a copy
+    sta f:SlotCellW,x
+    lda z:SlotTmp
+    tax
+    sep #$20
+    .a8
+    jsr UseSlot
+    rep #$20
+    .a16
+    lda z:SlotTmp
+    jmp QueueCell
+
 ; A (16-bit): a PC Engine cell -> A a slot holding a copy of its graphics whose top ClipRows rows on the screen are
 ; clear (bottom rows of the cell when ClipFlip), queued for upload; the slot is this table's. 16-bit.
 ClipCell:
@@ -1798,14 +2239,15 @@ ClipCell:
     iny
     bra @row
 @rowsdone:
+    jsr PieceNeed               ; the windows the piece needs
 @again:
-    lda #$FFFF                  ; a free slot: the first to prefer, else the first free
+    lda #$FFFF                  ; a slot free in them: the first to prefer, else the first free
     sta z:Cand
     ldy #$0080
     lda f:SlotCursor
     tax
 @look:
-    jsr SlotFree
+    jsr SlotFreeNeed
     bcs @nx
     beq @found
     lda z:Cand
@@ -1834,41 +2276,21 @@ ClipCell:
     inc a
     and #$007F
     sta f:SlotCursor
-    lda z:SlotTmp               ; the cell it held loses it
-    asl a
-    tax
-    lda f:SlotCell,x
-    cmp #$0200
-    bcs :+
-    tax
-    lda f:CellSlot,x
-    and #$007F
-    cmp z:SlotTmp
-    bne :+
-    sep #$20
-    .a8
-    lda #$FF
-    sta f:CellSlot,x
-    rep #$20
-    .a16
-:   lda z:SlotTmp
-    asl a
-    tax
-    lda #$FFFE                  ; no cell's: a copy
-    sta f:SlotCell,x
-    lda z:SlotTmp
-    tax
-    sep #$20
-    .a8
-    jsr UseSlot
-    rep #$20
-    .a16
     lda z:MSnes                 ; queued from the clip buffer
     sta z:ClipSrc
     lda #^ClipBuf
     sta z:ClipSrc+2
-    lda z:SlotTmp
-    jsr QueueCell
+    lda z:Need
+    lsr a
+    bcc :+
+    lda #$0000
+    jsr ClipSlot
+:   lda z:Need
+    and #$0002
+    beq :+
+    lda #$0001
+    jsr ClipSlot
+:
     lda f:CellUpCount
     pha
     lda z:ClipNext

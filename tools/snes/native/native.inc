@@ -37,7 +37,7 @@ VMapCols    = $02C8             ; 8: one bit per tilemap column changed (BG1's 6
 OamSeq      = $02C0             ; the sprite tables finished (8-bit, counting): table n is in buffer n AND 1 (sprites.s)
 ShownSpr    = $02C1             ; the S-CPU: the SprFrame of the table on screen (sprites.s frees slots older than it)
 OamShownBuf = $02C2             ; the S-CPU: the buffer of the table on screen (0, 1)
-ShownUse    = $02D0             ; 16: the S-CPU: the slots the table on screen uses (a bit each; sprites.s SlotUse)
+ShownUseW   = $02D0             ; 32: the S-CPU: the slots the table on screen uses, window A then B (sprites.s SlotUseW)
 NmiCount    = $02C3             ; 16-bit: the S-CPU's vertical blanks (diagnosis)
 VRaster     = $02B4             ; 0: no raster table this frame (BG1's scroll is VBg1H/VBg1V); else the S-CPU runs
                                 ; RasterTable on an HDMA channel for the frame it shows
@@ -53,17 +53,13 @@ TimeLog     = $400800           ; 64 x 8: per frame: start H, start V, end H, en
 TimeK       = $400A00           ; 64: the vertical blanks each logged frame ran past
 NativeScratch = $400B00         ; 256: native routines' work bytes
 CellSrc     = $401000           ; 512 x 3: each PC Engine sprite cell's graphics as the SNES's (vlists.py), in ROM
-CellSlot    = $401600           ; 512: the OAM cell slot each PC Engine cell has ($FF none; bit 7: its graphics
-                                ; changed, to be uploaded again into the slot; sprites.s)
 ; the sprite cell slots and sprite palettes (sprites.s)
 SprFrame    = $401880           ; the sprite table's frame count (the slots' and palettes' "used this frame")
 SlotPal     = $401890           ; 8: the PC Engine sprite palette each SNES sprite palette holds ($FF none)
 SlotPalFrame = $401898          ; 8: the frame each SNES sprite palette was last used
 PalSlotOf   = $4018A0           ; 16: the SNES sprite palette each PC Engine sprite palette has ($FF none)
 SlotCursor  = $4018B0           ; 2: where the next free slot is looked for
-SlotCell    = $401900           ; 128 x 2: the PC Engine cell each OAM cell slot holds ($FFFF none)
 SprPalShadow = $401A00          ; 16 x 32: the PC Engine's sprite palettes as SNES colours (NativeColour)
-SlotFrame   = $401C00           ; 128: the frame each slot was last used
 CellUpCount = $401C80           ; 2: the cell transfers queued (a count: the list's next entry is it AND 127)
 CellUpDone  = $401C82           ; 2: the cell transfers the S-CPU has made (in each vertical blank, as time allows)
 CellUpList  = $422400           ; 128 x 8: the ready list: source (3), unused, VRAM word (2), bytes (2) (sprites.s)
@@ -73,7 +69,11 @@ SprCg       = $421000           ; 2 x 256: each buffer's table's sprite colours 
 PendMark    = $421400           ; 2 x 2: each buffer's table's cell upload mark (CellUpCount at its end)
 PendSpr     = $421404           ; 2: each buffer's table's SprFrame
 TableCgVer  = $421406           ; 2: each buffer's table's sprite colours' version (the S-CPU moves them when it changes)
-SlotUse     = $421420           ; 2 x 16: the slots each buffer's table uses (a bit each)
+SlotUseW    = $421440           ; 2 x 32, by buffer: the slots its table uses in window A (16), then B (16), a bit each
+CellSlotW   = $420400           ; 2 x 512, by window: the OAM cell slot each PC Engine cell has there ($FF none; bit 7:
+                                ; its graphics changed, to be uploaded again into the slot; sprites.s)
+SlotCellW   = $420800           ; 2 x 128 x 2, by window: the PC Engine cell each slot holds ($FFFF none, $FFFE a copy)
+SlotFrameW  = $420B00           ; 2 x 128, by window: the table each slot was last used by
 TablePalOf  = $421410           ; 2 x 16: each buffer's table's PC Engine -> SNES sprite palette map ($FF none)
 RasterTableBig = $422000        ; 1024: raster.s's (effect 26's table of 112 bands)
 ; ---- BW-RAM bank $41

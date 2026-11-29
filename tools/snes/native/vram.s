@@ -331,9 +331,12 @@ NVWriteWord:
     lda z:NVLo
     sta [NVPtr],y
     ldx z:NVCell
-    lda f:CellSlot,x                    ; its slot, if it has one, to be uploaded again (sprites.s)
+    lda f:CellSlotW,x                   ; its slot in each window, if it has one, to be uploaded again (sprites.s)
     ora #$80
-    sta f:CellSlot,x
+    sta f:CellSlotW,x
+    lda f:CellSlotW+512,x
+    ora #$80
+    sta f:CellSlotW+512,x
     rep #$20
     .a16
 @out:

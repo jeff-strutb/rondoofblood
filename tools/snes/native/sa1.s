@@ -45,17 +45,20 @@ Sa1Reset:
     ldx #.loword(BW40Image)
     ldy #$2000
     mvn #^BW40Image, #$40
-    lda #$FFFF                  ; no PC Engine sprite cell has an OAM slot yet (native.inc CellSlot)
-    ldx #$01FE
-:   sta f:CellSlot,x
+    lda #$FFFF                  ; no PC Engine sprite cell has an OAM slot yet in either window (native.inc
+    ldx #$03FE                  ; CellSlotW)
+:   sta f:CellSlotW,x
     dex
     dex
     bpl :-
-    ldx #$00FE                  ; the cell slots: no cell in any, none used, no upload (sprites.s)
-:   lda #$FFFF
-    sta f:SlotCell,x
-    lda #$0000
-    sta f:SlotFrame,x
+    ldx #$01FE                  ; the cell slots of both windows: no cell in any (sprites.s)
+:   sta f:SlotCellW,x
+    dex
+    dex
+    bpl :-
+    lda #$0000                  ; none used
+    ldx #$00FE
+:   sta f:SlotFrameW,x
     dex
     dex
     bpl :-
@@ -68,8 +71,8 @@ Sa1Reset:
     lda #$0000
     sta f:$421700               ; sprites.s VWait (diagnosis)
     sta f:$421702
-    ldx #$001E                  ; no slot used by either buffer's table (native.inc SlotUse)
-:   sta f:SlotUse,x
+    ldx #$003E                  ; no slot used by either buffer's table (native.inc SlotUseW)
+:   sta f:SlotUseW,x
     dex
     dex
     bpl :-

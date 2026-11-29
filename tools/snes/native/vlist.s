@@ -420,9 +420,12 @@ NativeVlApply:
     iny
     sty z:VY
     lda z:VKind
-    beq @bat
-    cmp #$0001
-    beq @tiles
+    bne :+
+    jmp @bat
+:   cmp #$0001
+    bne :+
+    jmp @tiles
+:
     ; sprite cells: each one's graphics in ROM, its slot to be uploaded again. The lists' cells are in ROM in groups
     ; of four by cell number (vlists.py, quad_rows): cells 0 and 1's top halves (64 bytes each), their bottom halves,
     ; then cells 2 and 3's; VSrc is the first cell's group and CellSrc a cell's top half (its bottom 128 bytes on).
@@ -461,9 +464,12 @@ NativeVlApply:
     lda z:VSrc+2
     sta f:CellSrc+2,x
     tyx
-    lda f:CellSlot,x                    ; its slot, if it has one, to be uploaded again (sprites.s)
+    lda f:CellSlotW,x                   ; its slot in each window, if it has one, to be uploaded again (sprites.s)
     ora #$80
-    sta f:CellSlot,x
+    sta f:CellSlotW,x
+    lda f:CellSlotW+512,x
+    ora #$80
+    sta f:CellSlotW+512,x
 @samesrc:
     rep #$21
     .a16

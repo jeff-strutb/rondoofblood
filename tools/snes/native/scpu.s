@@ -13,6 +13,7 @@
 .import __SCPU_LOAD__, __SCPU_RUN__, __SCPU_SIZE__
 
 IR      = $3000                 ; I-RAM as the S-CPU sees it: IR+TrapCode etc.
+SPLIT   = 160                   ; sprites.s's: window B from this picture row (the V counter's line) down
 
 .segment "SCPUBOOT"
 .a8
@@ -81,7 +82,18 @@ Reset:
 NmiRom:
     jml $C00000 | Nmi           ; the vertical blank's code from ROM at FastROM speed: the SCPU segment lies at ROM
                                 ; $000200 on, the offset of its copy in work RAM, so $C0:xxxx runs the same bytes
+; The line interrupt at SPLIT (sprites.s): the objects' tiles from window B ($6000) for the rows from there down;
+; the vertical blank puts window A ($4000) back.
 IrqRom:
+    php
+    sep #$20
+    pha
+    lda f:$004211               ; TIMEUP: taken
+    lda #$63                    ; OBSEL: 16 x 16 and 32 x 32, names at word $6000
+    sta f:$002101
+    pla
+    plp
+    rti
 CopRom:
     rti
 
@@ -144,8 +156,11 @@ Boot:
     stz $2200                   ; the SA-1 runs
     lda #$01
     sta $420D                   ; MEMSEL: FastROM (the vertical blank's code runs from $C0)
-    lda #$81
-    sta $4200                   ; NMI and the pad's auto-read on
+    lda #SPLIT                  ; the line interrupt at the windows' switch (sprites.s SPLIT)
+    sta $4209
+    stz $420A
+    lda #$A1
+    sta $4200                   ; NMI, the V counter's interrupt and the pad's auto-read on
 Main:
     wai
     bra Main
@@ -166,6 +181,8 @@ Nmi:
     pha                         ; the data bank $00: the PPU's registers and this code's variables (its copy in
     plb                         ; work RAM; the code itself runs in bank $C0)
     lda $4210
+    lda #$62                    ; the objects' window A ($4000) from the top (the line interrupt: B)
+    sta $2101
     rep #$20
     .a16
     inc IR+NmiCount
@@ -725,19 +742,19 @@ OamPart:
     .a16
     lda OamB
     and #$00FF
-    asl a
-    asl a
-    asl a
-    asl a
+    xba
+    lsr a
+    lsr a
+    lsr a                       ; 32 x the buffer
     tax
     ldy #$0000
-:   lda f:SlotUse,x
-    sta IR+ShownUse,y
+:   lda f:SlotUseW,x            ; both windows' slots
+    sta IR+ShownUseW,y
     inx
     inx
     iny
     iny
-    cpy #16
+    cpy #32
     bne :-
     sep #$20
     .a8

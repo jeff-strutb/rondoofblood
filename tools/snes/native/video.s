@@ -199,7 +199,7 @@ NativeColour:
     ora f:NativeScratch+8
     pha
     txa
-    cmp #$0200
+    cmp #$0100                  ; CgBuf's byte offset: sprites from $100
     bcs @spr
     pla
     sta f:CgBuf,x               ; a background colour: palette p AND 7 (stage 0 uses 0-4 and 6: CENSUS.md)

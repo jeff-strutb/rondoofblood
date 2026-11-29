@@ -55,8 +55,8 @@ SlotCursor  = $4018B0           ; 2: where the next free slot is looked for
 SlotCell    = $401900           ; 128 x 2: the PC Engine cell each OAM cell slot holds ($FFFF none)
 SprPalShadow = $401A00          ; 16 x 32: the PC Engine's sprite palettes as SNES colours (NativeColour)
 SlotFrame   = $401C00           ; 128: the frame each slot was last used
-CellUpCount = $401C80           ; 2: cell uploads queued (the S-CPU moves them with the OAM, in the vertical blank)
-CellUpDone  = $401C82           ; 2: those it has moved (it sets both 0 when all are)
+CellUpCount = $401C80           ; 2: the cell uploads' ring of 128: the next entry the SA-1 fills
+CellUpDone  = $401C82           ; 2: the next the S-CPU moves (in each vertical blank, as time allows)
 CellUpList  = $401D00           ; 128 x 4: source (3), slot (1)
 ; ---- BW-RAM bank $41
 MapBuf      = $410000           ; 8 KB: BG1's 64 x 64 tilemap in the SNES's layout (four 32 x 32 screens)

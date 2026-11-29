@@ -541,9 +541,43 @@ class Emitter:
             if hw_insn(name, mode, ops) and k[0] not in self.spliced:
                 hwr.add(self.own[k[0]][0])
         self.hw = hwr | FORCE_NATIVE
+        self.mpr_saves, self.dropped = self.find_mpr_saves()
         self.have, wanted = scan_natives()
         for lab in wanted:
             self.natives_used.setdefault(lab, "a native routine's call")
+
+    def find_mpr_saves(self):
+        """The game's MPR save bytes (the merger's ruling 2: PC Engine hardware state, not game state): RAM bytes a TMA
+        is stored into (TMA, then STA abs) and that nothing reads but an LDA straight into a TAM. A TMA whose bank
+        codemap does not know, stored into one of them, emits nothing, and so does its store: nothing in the game
+        reads the byte, and the TAM that would is no more (a translated copy is chosen at build time)."""
+        g = self.g
+        stored, reads = collections.defaultdict(set), collections.defaultdict(set)
+        for k in g.nodes:
+            n, name, mode, ops, target = g.dec(k[0], k[1])
+            nxt = [s for kind, s in g.succ[k] if kind == "fall" and s[0] != "native"]
+            if name == "tma" and len(nxt) == 1:
+                n2, name2, mode2, ops2, _ = g.dec(nxt[0][0], nxt[0][1])
+                if name2 == "sta" and mode2 == "abs":
+                    stored[ops2[0]].add(nxt[0])
+            if mode in ("abs", "abx", "aby") and name not in ("jmp", "jsr") and name not in STORES:
+                tam_next = False
+                if name == "lda" and mode == "abs" and len(nxt) == 1:
+                    tam_next = g.dec(nxt[0][0], nxt[0][1])[1] == "tam"
+                reads[ops[0]].add(tam_next)
+        saves = {a for a in stored if reads.get(a, set()) <= {True}}
+        dropped = set()
+        for k in g.nodes:
+            n, name, mode, ops, target = g.dec(k[0], k[1])
+            if name != "tma":
+                continue
+            b = k[2][[i for i in range(8) if ops[0] >> i & 1][0]]
+            nxt = [s for kind, s in g.succ[k] if kind == "fall" and s[0] != "native"]
+            if b is None and len(nxt) == 1:
+                n2, name2, mode2, ops2, _ = g.dec(nxt[0][0], nxt[0][1])
+                if name2 == "sta" and mode2 == "abs" and ops2[0] in saves:
+                    dropped |= {k, nxt[0]}
+        return saves, dropped
 
     # ---- names
     def sid(self, k):
@@ -673,7 +707,7 @@ class Emitter:
             f.write(stubs)
         info = {"memory": MEMORY, "nodes": len(g.nodes), "units": len(units), "bytes": sum(sizes.values()),
                 "counts": dict(self.count), "errors": self.errors, "traps": self.traps,
-                "hardware_routines": sorted(self.hw), "natives_used": self.natives_used,
+                "hardware_routines": sorted(self.hw), "mpr_saves": ["%04X" % a for a in sorted(self.mpr_saves)], "natives_used": self.natives_used,
                 "natives_missing": sorted(set(self.natives_used) - self.have),
                 "rom_layout": [{("%d" % w): "%02X" % b for w, b in sorted(sl.items())} for sl in self.homes.slots],
                 "states": {" ".join("MPR%d=%02X" % wb for wb in k): "%02X" % (ROM_LAYOUT_FIRST + v) for k, v in
@@ -899,6 +933,9 @@ class Emitter:
             return [("nop", 1)]
         if name == "tam":
             c["tam: the next translated copy"] += 1
+            return []
+        if k in self.dropped:
+            c["MPR save (ruling 2): nothing"] += 1
             return []
         if name == "tma":
             ws = [i for i in range(8) if ops[0] >> i & 1]

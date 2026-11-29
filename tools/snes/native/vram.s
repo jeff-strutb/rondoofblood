@@ -199,6 +199,29 @@ NVWriteWord:
     jsl NativeTrap
     .word $FFF9
 :   jsr NVCellPlace
+    sep #$20                            ; a word written as it was changes nothing: no upload
+    .a8
+    ldy z:NVOff
+    lda [NVPtr],y
+    cmp z:NVHi
+    bne @change
+    rep #$21
+    .a16
+    tya
+    adc #32
+    tay
+    sep #$20
+    .a8
+    lda [NVPtr],y
+    cmp z:NVLo
+    bne @change
+    rep #$20
+    .a16
+    bra @out
+@change:
+    .a8
+    rep #$20
+    .a16
     jsr NVCellOwn
     sep #$20
     .a8
@@ -517,4 +540,76 @@ Rd06:
     lda (zTemp06),y
     plb
     ora #$00
+    rts
+
+; MaskVramRowsRandom (024F:0B1), called with MPR5-6 $70-$71 (StepStageEndingFade): $40 words from the VRAM address
+; zTemp10-11 into StageMaskBuffer (each word's low byte at the higher place, from the top down), rows of the buffer
+; masked by random bytes (MaskStageRowCopy, MaskStageRow: translated), as many as SpritesLeft says ($10 or more:
+; all cleared), and the words written back. Exit: A the last byte written, X 0, N 0, Z 1, C and V from the last
+; masking, Y 0 or the row count when cleared.
+.import R_MaskStageRowCopy__6A6B7071, R_MaskStageRow__6A6B7071
+.export Native_MaskVramRowsRandom
+.a8
+.i8
+Native_MaskVramRowsRandom:
+    ldx z:zTemp10
+    ldy z:zTemp11
+    jsr Native_SetVramAddresses
+    ldx #$80
+@rd:
+    jsr NVReadWord
+    lda f:NV+NVLo
+    sta a:StageMaskBuffer-1,x
+    lda f:NV+NVHi
+    sta a:StageMaskBuffer-2,x
+    dex
+    dex
+    bne @rd
+    ldy z:SpritesLeft
+    cpy #$10
+    bcc @some
+    ldx #$7F
+@clr:
+    stz a:StageMaskBuffer,x
+    dex
+    bpl @clr
+    jmp @back
+@some:
+    dey
+    beq @last
+    ldx #$00
+@copy:
+    lda z:zRandom2
+    sec
+    ror a
+    ora z:zRandom2
+    sta z:zTemp00
+    jsr R_MaskStageRowCopy__6A6B7071
+    inx
+    inx
+    dey
+    bne @copy
+@last:
+    ldy z:SpritesLeft
+    ldx #$00
+@row:
+    lda z:zRandom2
+    ora z:zRandom3
+    sta z:zTemp00
+    jsr R_MaskStageRow__6A6B7071
+    inx
+    inx
+    dey
+    bne @row
+@back:
+    ldx #$80
+@wr:
+    lda a:StageMaskBuffer-1,x
+    sta f:NV+NVLo
+    lda a:StageMaskBuffer-2,x
+    sta f:NV+NVHi
+    jsr NVWriteWord
+    dex
+    dex
+    bne @wr
     rts

@@ -6,7 +6,7 @@
 ; 16 cell in bits 1-10), $01 the attribute's low byte (palette in bits 0-3, bit 7 in front of the background),
 ; $00 its high byte (bit 0 32 wide, bits 4-5 the height 16/32/64, bit 3 the horizontal flip, bit 7 the vertical).
 ;
-; The SNES's objects are 16 x 16 and 32 x 32 (OBSEL $A2, scpu.s; CENSUS.md: the pair that builds all six PC
+; The SNES's objects are 16 x 16 and 32 x 32 (OBSEL $62, scpu.s; CENSUS.md: the pair that builds all six PC
 ; Engine shapes). A 16-wide sprite is 16 x 16 objects down its height; a 32-wide one 32 x 32 objects (two for 32 x
 ; 64), or two 16 x 16 side by side for 32 x 16. Cell c of the PC Engine's patterns is SNES cell slot c AND 127,
 ; whose tiles sit in groups of eight cells two wide and four tall (so a 32 x 32 sprite's cells c..c+3 and a 16 x
@@ -677,10 +677,12 @@ TakeSlot:
     lda f:CellSrc+2,x
     and #$00FF
     beq @none
-    lda f:CellUpCount
-    cmp #128
-    bcc :+
-    lda f:CellTmp               ; the list is full: the cell keeps the slot, its graphics go up next frame
+    lda f:CellUpCount           ; the ring's next entry (the S-CPU takes them from CellUpDone); full: the cell
+    inc a                       ; keeps the slot, its graphics go up a later frame
+    and #$007F
+    cmp f:CellUpDone
+    bne :+
+    lda f:CellTmp
     tax
     sep #$20
     .a8
@@ -690,7 +692,7 @@ TakeSlot:
     rep #$20
     .a16
     rts
-:
+:   lda f:CellUpCount
     asl a
     asl a
     tay
@@ -709,6 +711,7 @@ TakeSlot:
     sta f:CellUpList+2,x
     lda f:CellUpCount
     inc a
+    and #$007F
     sta f:CellUpCount
 @none:
     rts

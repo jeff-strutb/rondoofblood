@@ -126,7 +126,7 @@ Boot:
     sta $2107
     lda #$01
     sta $210B
-    lda #$A2
+    lda #$62                    ; OBSEL: size 3 (16 x 16 and 32 x 32), names at word $4000
     sta $2101
     stz $212C
     stz $2133
@@ -187,7 +187,6 @@ Nmi:
     stx $4305
     lda #$01
     sta $420B
-    jsr MoveCells
 :   jsr MoveMap
 @regs:
     lda IR+VInidisp
@@ -202,6 +201,7 @@ Nmi:
     sta $210E
     lda IR+VBg1V+1
     sta $210E
+    jsr MoveCells
     jsr MoveUploads
 @pad:
     lda $4212
@@ -312,7 +312,7 @@ MoveCells:
     .a16
     lda f:CellUpDone
     cmp f:CellUpCount
-    bcc :+
+    bne :+
     jmp @done
 :   sep #$20
     .a8
@@ -400,13 +400,11 @@ MoveCells:
     .a16
     lda f:CellUpDone
     inc a
+    and #$007F
     sta f:CellUpDone
     jmp @cell
 @done:
     .a16
-    lda #$0000
-    sta f:CellUpCount
-    sta f:CellUpDone
     sep #$20
     .a8
     rts

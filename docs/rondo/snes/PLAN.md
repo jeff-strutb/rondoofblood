@@ -254,16 +254,44 @@ frames), with the diagnosis in. BG1 shows the prologue's sky and forest (build/s
   agent's too; the sprite palettes are given per frame by sprites.s (`PalSlotOf`: PC Engine sprite palette ->
   SNES palette), which it reads to find where palette 0 is this frame.
 
-## 5.1.3 Handover: what is next, in order
+## 5.1.3 Sprites, the MPR save bytes, the measurement (2026-11-29)
 
-1. Done (commit 2600a891): the sprite cell slots (`CellSlot`/`SlotCell`, 128 slots in 32 quads, given as a frame
-   draws its cells, uploaded with the OAM in the vertical blank) and the sprite palettes given per frame
-   (`PalSlotOf`, from `SprPalShadow`): stage 0 uses all sixteen PC Engine sprite palettes over the stage and at
-   most nine in a frame (census, two frames), so no fixed plan of eight fits; the ninth in a frame shares the
-   eighth. Background palettes stay p AND 7, exact for stage 0 (palettes 0-4 and 6).
-2. Raster effect 12 by HDMA (the raster agent's, 5.1.4); WriteScreenTiming's wide screen.
-3. The natives the stage stops at as they come (stubs.s numbers them; nlook.py names them).
-4. Screenshots beside the original's; the frame time without the diagnosis.
+- **Sprites** (sprites.s): the cell slots and per-frame sprite palettes (commit 2600a891), and since then: OBSEL was
+  $A2 (32 x 32 and 64 x 64 objects), now $62 (16 x 16 and 32 x 32, the pair the design names); NativeColour's
+  sprite colours went to CgBuf directly (the offset compared with $200, not $100), now to `SprPalShadow`; a cell
+  word written in place unchanged no longer re-uploads its cell; the cell uploads are a ring of 128 the S-CPU moves
+  in every vertical blank as time allows (V counter), not only after a finished frame.
+- **MPR save bytes (ruling 2), measured:** native.py finds them (`find_mpr_saves`: bytes a TMA is stored into and that
+  nothing reads but an LDA straight into a TAM): $36C7 and $371F (SaveAndMapStageBanks/RestoreStageBanks). A TMA of
+  a bank codemap does not know, stored into one, emits nothing, nor its store (four instructions; trap 31, met at
+  frame ~1100 with MPR5-6 from the list channels' last list, is gone). game.json `mpr_saves`.
+- **MaskVramRowsRandom** native (vram.s; its row masks MaskStageRowCopy/MaskStageRow stay translated).
+
+**Measured (bsnes; `build/snes/nrun/m.txt`: twelve dumps 250 frames apart from power-on; the SA-1's H/V counters
+from the frame interrupt's start to its end, plus the vertical blanks it ran past):** the stage runs 3,000 frames
+with no stop. Stage frames take a **median of 59-91% of one frame** by part of the prologue (frames 500-3000:
+59.3, 60.0, 80.7, 75.9, 78.8, 89.5, 82.3, 88.1, 89.5, 86.1, 91.1%), **the most 101.8%** (frames 1750 and 2500: a
+frame now and then runs a little past the next vertical blank); the entry's frames ran to 126%. From 500 on the
+SA-1 finishes one frame per frame (2,746 by frame 3,000). The first prototype's imitation took 276-495%. The
+diagnosis in the cart (CHKS, the interrupt ring, the RTI/RTL checks) is under 300 SA-1 cycles a frame of 178,977.
+Where the time goes is not measured yet: the interrupt ring samples one point a frame (the vertical blank).
+
+**Screenshots** (snesbox, 512 x 448: bsnes's doubled output): build/snes/shots/native-s0-0900.png, -1500, -2100,
+-3000 (frames from power-on), beside build/snes/shots/original-pce-stage0.png. BG1 (sky, forest) and the HUD
+(hearts, score, health bar) show as the original; the horses and carriage show in part: some 32 x 32 pieces are
+misplaced or missing (blue squares, the carriage body), cause not established; the ground band is missing (raster
+effect 12: the raster agent's, 5.1.4).
+
+## 5.1.5 Handover: what is next, in order
+
+1. The misplaced and missing sprite pieces: get evidence first (the original's SAT at a frame, pcesnap `vdump`,
+   against the OAM and slots the cart builds for the same frame), then fix. Candidates to check, none established:
+   cells deferred past the vertical blank (the ring), the 128-object cut, the frame description's X (ninth bit).
+2. A profile of the SA-1's frame (a timer interrupt sampling PB:PC), to see what costs the 60-100%.
+3. The natives the stage stops at as they come (stubs.s; nlook.py), ClearStageBitRows with them.
+4. Not yet checked (rulings 2, 4, 5): whether anything reads the BIOS argument bytes LoadSceneScript leaves;
+   whether any code reads a window bank before its scene loads (the boot's and the title's: skipped here); `(zp),y`
+   with zp $FF.
 
 ## 5.2 Saves (Jeff's direction, 2026-11-28; design, not built)
 

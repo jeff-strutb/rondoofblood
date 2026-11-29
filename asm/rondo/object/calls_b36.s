@@ -4,7 +4,7 @@
 ; WHAT IT DOES: Faces the player and takes an X speed that way; then AccelUntilStill088B.
 ; HOW: The calls in turn.
 ; WAITS: no.
-; Entry: X object. Exit: as the last call, compare or load left them.
+; Entry: X object. Exit: no caller reads a register after it.
 AimByPlayerSide088BSpeeds = $B3B5 ; vx by facing
 AimByPlayerSide088B:
     lda a:OBJ_SUBSTATE,x
@@ -27,7 +27,7 @@ AimByPlayerSide088B:
 ; WHAT IT DOES: Frame list 12; except in frame 12, moves along X and changes the speed by facing until it is 0 (state 3), else on to $B141.
 ; HOW: The calls in turn.
 ; WAITS: no.
-; Entry: X object. Exit: as the last call, compare or load left them.
+; Entry: X object. Exit: no caller reads a register after it.
 AccelUntilStill088BAccel = $B3EE ; vx change by facing
 AccelUntilStill088BBeyond = $B141 ; a routine of this overlay
 AccelUntilStill088B:
@@ -62,7 +62,7 @@ AccelUntilStill088B_at0:
 ; WHAT IT DOES: When zField85 is 2: sound $C8 and the state on.
 ; HOW: The calls in turn.
 ; WAITS: no.
-; Entry: X object. Exit: as the last call, compare or load left them.
+; Entry: X object, Y as the dispatch left it (it reaches the calls below). Exit: no caller reads a register after it.
 SoundWhenRouteTwo0EBB:
     lda z:zField85
     cmp #$02
@@ -78,7 +78,7 @@ SoundWhenRouteTwo0EBB:
 ; WHAT IT DOES: A dot up, then the count CountedDrift0EBB ends with (its branch for zField82 3).
 ; HOW: The calls in turn.
 ; WAITS: no.
-; Entry: X object. Exit: as the last call, compare or load left them.
+; Entry: X object. Exit: no caller reads a register after it.
 DriftUpThenCount0EBB:
     dec a:OBJ_Y_LO,x
     bra CountedDrift0EBB+$09
@@ -89,7 +89,7 @@ DriftUpThenCount0EBB:
 ; WHAT IT DOES: A dot down (up when zField82 is 3) for OBJ_WORK_D frames, then the state on and bit 7 of zField8C set.
 ; HOW: The calls in turn.
 ; WAITS: no.
-; Entry: X object. Exit: as the last call, compare or load left them.
+; Entry: X object. Exit: no caller reads a register after it.
 CountedDrift0EBB:
     lda z:zField82
     cmp #$03
@@ -110,7 +110,7 @@ CountedDrift0EBB_at0:
 ; WHAT IT DOES: OBJ_WORK_D 0-3 by the low bits of the distance sum.
 ; HOW: The calls in turn.
 ; WAITS: no.
-; Entry: X object. Exit: as the last call, compare or load left them.
+; Entry: X object, C as the dispatch left it (the distance sum adds it). Exit: no caller reads a register after it.
 ChooseByDistance0EBE:
     jsr VecPlayerDistanceSum
     and #$07
@@ -129,7 +129,7 @@ ChooseByDistance0EBE:
 ; WHAT IT DOES: OBJ_WORK_D 0-3 by the distance sum, and for the other values by whether it faces as the player does.
 ; HOW: The calls in turn.
 ; WAITS: no.
-; Entry: X object. Exit: as the last call, compare or load left them.
+; Entry: X object, C as the dispatch left it (the distance sum adds it). Exit: no caller reads a register after it.
 ChooseByDistanceAndFacing0EBE:
     jsr VecPlayerDistanceSum
     and #$07
@@ -159,7 +159,7 @@ ChooseByDistanceAndFacing0EBE_at0:
 ; WHAT IT DOES: Loads; with an argument thrown by its facing and a random angle by slot $10's, else as LaunchByMotion10CC; then ListThenFall10CC.
 ; HOW: The calls in turn.
 ; WAITS: no.
-; Entry: X object. Exit: as the last call, compare or load left them.
+; Entry: X object. Exit: no caller reads a register after it.
 LaunchByArg10CCSpeeds = $BFC9 ; vx_hi by facing
 LaunchByArg10CC:
     lda a:OBJ_STATE,x
@@ -183,7 +183,7 @@ LaunchByArg10CC:
 ; WHAT IT DOES: A random angle about the one for the sign of slot $10's X speed, and the state on.
 ; HOW: The calls in turn.
 ; WAITS: no.
-; Entry: X object. Exit: as the last call, compare or load left them.
+; Entry: X object. Exit: no caller reads a register after it.
 LaunchByMotion10CCCentres = $BFF0 ; angle centre by the sign
 LaunchByMotion10CC:
     lda a:OBJ_VX_HI+16
@@ -213,7 +213,7 @@ LaunchByMotion10CC:
 ; WHAT IT DOES: Plays the frame list at $C008, cleared at its end; falls and moves.
 ; HOW: The calls in turn.
 ; WAITS: no.
-; Entry: X object. Exit: as the last call, compare or load left them.
+; Entry: X object. Exit: no caller reads a register after it.
 ListThenFall10CC:
     lda #$08
     sta z:zTemp10
@@ -232,7 +232,7 @@ ListThenFall10CC_at0:
 ; WHAT IT DOES: A struck door, when not held and the player is ready: the route in zField8C, the sub-step 3; the argument's high nibble starts a script, else arguments 2-5 fade the CD.
 ; HOW: The calls in turn.
 ; WAITS: no.
-; Entry: X object. Exit: as the last call, compare or load left them.
+; Entry: X object. Exit: no caller reads a register after it.
 StruckDoor12D0:
     lda a:StageDoorHeld
     eor #$01
@@ -293,7 +293,7 @@ StruckDoor12D0_at3:
 ; WHAT IT DOES: Falls until a screen down, then cleared; with OBJ_WORK_E a multiple of 4 it starts kind $9D at its place on the way.
 ; HOW: The calls in turn.
 ; WAITS: no.
-; Entry: X object. Exit: as the last call, compare or load left them.
+; Entry: X object. Exit: no caller reads a register after it.
 FallToFloorOne161B:
     jsr VecApplyGravity
     jsr VecApplyVelocityY
@@ -318,7 +318,7 @@ FallToFloorOne161B_at1:
 ; WHAT IT DOES: Loads, steps out by its facing, takes a first angle and move, then its speed; then ListAndMove161B.
 ; HOW: The calls in turn.
 ; WAITS: no.
-; Entry: X object. Exit: as the last call, compare or load left them.
+; Entry: X object. Exit: no caller reads a register after it.
 ScatterByFacing161BSteps = $B58D ; first vx_hi by facing
 ScatterByFacing161BAngles = $B58F ; first angle by facing
 ScatterByFacing161BHeadings = $B591 ; angle by facing
@@ -352,7 +352,7 @@ ScatterByFacing161B:
 ; WHAT IT DOES: Plays the frame list at $B5A2 and moves.
 ; HOW: The calls in turn.
 ; WAITS: no.
-; Entry: X object. Exit: as the last call, compare or load left them.
+; Entry: X object. Exit: no caller reads a register after it.
 ListAndMove161B:
     lda #$A2
     sta z:zTemp10
@@ -368,7 +368,7 @@ ListAndMove161B:
 ; WHAT IT DOES: Once zField8C is set: zField83 from the start argument, the object's event recorded, and it is cleared.
 ; HOW: The calls in turn.
 ; WAITS: no.
-; Entry: X object. Exit: as the last call, compare or load left them.
+; Entry: X object. Exit: no caller reads a register after it.
 RecordWhenRouted161F:
     lda a:OBJ_STATE,x
     bne RecordWhenRouted161F_at0

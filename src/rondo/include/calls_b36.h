@@ -13,15 +13,15 @@
 #include "calls_b.h"
 #include "calls_b3.h"
 
-void SoundWhenRouteTwo0EBB(uint8_t slot);
+void SoundWhenRouteTwo0EBB(uint8_t slot, uint8_t y);
 void abi_SoundWhenRouteTwo0EBB(void);
 void DriftUpThenCount0EBB(uint8_t slot);
 void abi_DriftUpThenCount0EBB(void);
 void CountedDrift0EBB(uint8_t slot);
 void abi_CountedDrift0EBB(void);
-void ChooseByDistance0EBE(uint8_t slot);
+void ChooseByDistance0EBE(uint8_t slot, bool carry);
 void abi_ChooseByDistance0EBE(void);
-void ChooseByDistanceAndFacing0EBE(uint8_t slot);
+void ChooseByDistanceAndFacing0EBE(uint8_t slot, bool carry);
 void abi_ChooseByDistanceAndFacing0EBE(void);
 void RecordWhenRouted161F(uint8_t slot);
 void abi_RecordWhenRouted161F(void);

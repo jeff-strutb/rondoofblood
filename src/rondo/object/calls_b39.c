@@ -696,7 +696,7 @@ void ListMoveChannel18DC(uint8_t slot)
     move(slot, 0xBEEC);
     list = (uint8_t)(((uint8_t)(RD8(OBJ->frame[slot]) - CHANNEL_FIRST_FRAME) >> 2) + CHANNEL_BASE);
     push8(slot);
-    jsr_push(0xBEFC);
+    jsr_push(0xBEFD);
     (void)StartListChannelKind2(list, CHANNEL);
     jsr_pop();
     (void)pull8();                                           /* X, which nothing reads after */

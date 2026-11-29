@@ -982,23 +982,23 @@ MExit MariaStateJump(uint8_t x, uint8_t y);
 MExit MariaStateFall(uint8_t x, uint8_t y);
 
 /* object/maria_climb.c */
-OffsetRead MariaReadAtOffset(uint8_t offset);
-JumpOrClimb MariaJumpOrClimb(void);
-Regs MariaOrForcedPressB(uint8_t bits);
-Regs MariaNotePressesB(void);
-MExit MariaItemOrAttack(void);
-MExit MariaClimbMove(void);
-MExit MariaClimbPad(void);
-MExit MariaClimbLetGo(void);
-MExit MariaClimbAttack(uint8_t x, uint8_t y);
-MExit MariaClimbLowFrame(uint8_t x, uint8_t y);
-MExit MariaClimbHighFrame(uint8_t x, uint8_t y);
-MExit MariaClimbWait(void);
-MExit MariaClimbAcross(void);
-MExit MariaClimbTurn(void);
-MExit MariaClimbUp(void);
-MExit MariaStateClimbLow(uint8_t x, uint8_t y);
-MExit MariaStateClimbHigh(uint8_t x, uint8_t y);
+uint8_t MariaReadAtOffset(uint8_t offset);
+bool MariaJumpOrClimb(void);
+uint8_t MariaOrForcedPressB(uint8_t bits);
+void MariaNotePressesB(void);
+bool MariaItemOrAttack(void);
+void MariaClimbMove(void);
+void MariaClimbPad(void);
+void MariaClimbLetGo(void);
+void MariaClimbAttack(void);
+void MariaClimbLowFrame(void);
+void MariaClimbHighFrame(void);
+void MariaClimbWait(void);
+void MariaClimbAcross(void);
+void MariaClimbTurn(void);
+void MariaClimbUp(void);
+void MariaStateClimbLow(void);
+void MariaStateClimbHigh(void);
 
 /* object/maria_slide.c */
 Regs MariaSlideEnd(void);

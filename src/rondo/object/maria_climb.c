@@ -39,159 +39,79 @@ enum {
 #define MariaClimbLowSteps_TBL MariaClimbLowSteps
 #define MariaClimbHighSteps_TBL MariaClimbHighSteps
 
-/* ------------------------------------------------------------------------------------------------ the checks */
-
 /*
- * @routine 01E0:2C7 MariaReadAtOffset
- * @run 6D:BAC7
- * WHAT IT DOES: RichterReadAtOffset in Maria's overlay: reads the terrain at a point offset from her own X and Y low
- * bytes by a pair from MariaProbeOffsets.
- * HOW: X low plus the table's byte at Y into zTemp00; Y low plus the next becomes the row, its carry the Y high's; the
- * tail JMP to MariaReadOnScreen.
- * WAITS: no.
- * Entry: Y the table's offset. Exit: as MariaReadOnScreen.
+ * What callers read: after her state frame nothing. Inside, MariaJumpOrClimb and MariaItemOrAttack give the C their
+ * callers branch on, MariaReadAtOffset the answer they test; the rest return nothing.
  */
-OffsetRead MariaReadAtOffset(uint8_t offset)
-{
-    OffsetRead r;
-    uint8_t x_lo = RD8(OBJ->x_lo[OBJECT_PLAYER]);
-    Sum column = add_bytes(x_lo, TBL8(MariaProbeOffsets, offset), false);
-    uint8_t y_lo;
 
-    WR8(ZP->temp00, column.value);
-    y_lo = RD8(OBJ->y_lo[OBJECT_PLAYER]);
-    r.row = add_bytes(y_lo, TBL8(MariaProbeOffsets, offset + 1), false);
-    /* The read may run the stage's own code, entered with this add's A and flags. */
-    abi_ended(ended_of_sum(r.row));
-    r.read = MariaReadOnScreen(r.row.value, r.row.carry);
-    return r;
+/* The JMP (table,X) to a step that is none of the holds': its code, entered as the jump leaves the processor. */
+static void step_elsewhere(uint16_t target, uint8_t step)
+{
+    uint8_t doubled = (uint8_t)(step << 1);
+
+    cpu.a = doubled;
+    cpu.x = doubled;
+    abi_nz(doubled);
+    abi_flag(P_C, (step & 0x80) != 0);
+    run_routine(target);
 }
 
-void abi_MariaReadAtOffset(void)
+/* A hold's step by the word its table gave. */
+static void climb_step(uint16_t target, uint8_t step)
 {
-    offset_read_exit_shim(MariaReadAtOffset(cpu.y));
-}
-
-/*
- * @routine 01E0:37A MariaJumpOrClimb
- * @run 6D:BB7A
- * WHAT IT DOES: RichterJumpOrClimb in Maria's overlay: with the jump pressed, the pad's second forced press is
- * cleared and, with down held, the answer is whether there is a ladder below her (MariaLadderCheck); else the jump.
- * HOW: A BSR to MariaJumpPressed; its CLC and SEC tails; the tail JMP to MariaLadderCheck.
- * WAITS: no.
- * Entry: nothing. Exit: as RichterJumpOrClimb (C the answer).
- */
-JumpOrClimb MariaJumpOrClimb(void)
-{
-    JumpOrClimb result = { 0 };
-
-    jsr_push(0xBB7C);
-    result.pressed = MariaJumpPressed();
-    jsr_pop();
-    if (result.pressed) {
-        WR8(PVARS->forced_press_b, 0);
-        result.held = RD8(ZP->pad_held);
-        result.up_held = (result.held & PAD_DOWN) != 0;
-        if (result.up_held) {
-            result.ladder = MariaLadderCheck();
-        }
+    switch (target) {
+    case CLIMB_STEP_HOLD:
+        MariaClimbLowFrame();
+        break;
+    case CLIMB_STEP_HOLD_BEHIND:
+        MariaClimbHighFrame();
+        break;
+    case CLIMB_STEP_WAIT:
+        MariaClimbWait();
+        break;
+    case CLIMB_STEP_ACROSS:
+        MariaClimbAcross();
+        break;
+    case CLIMB_STEP_TURN:
+        MariaClimbTurn();
+        break;
+    case CLIMB_STEP_UP:
+        MariaClimbUp();
+        break;
+    case CLIMB_STEP_CRASH:
+        MariaCrashFrame();
+        break;
+    default:
+        step_elsewhere(target, step);
+        break;
     }
-    return result;
 }
 
-void abi_MariaJumpOrClimb(void)
-{
-    jump_or_climb_exit_shim(MariaJumpOrClimb());
-}
 
 /*
- * @routine 01E0:424 MariaOrForcedPressB
- * @run 6D:BC24
- * WHAT IT DOES: ORs A into the pad's second forced press.
- * HOW: ORA, STA.
+ * @routine 01DE:51A MariaStateClimbLow
+ * @run 6D:AD1A
+ * WHAT IT DOES: States 5 and 6, the hold on the ledge ahead: the step's handler from MariaClimbLowSteps (hold, wait,
+ * across, turn, up, the item crash).
+ * HOW: MariaStepIndex, then the JMP (table,X).
  * WAITS: no.
- * Entry: A the bits. Exit: A the new forced press, N and Z from it. X, Y, C and V kept.
+ * Entry: nothing. Exit: nothing its caller reads.
  */
-Regs MariaOrForcedPressB(uint8_t bits)
+void MariaStateClimbLow(void)
 {
-    uint8_t value = (uint8_t)(bits | RD8(PVARS->forced_press_b));
+    uint8_t step, doubled, lo;
 
-    WR8(PVARS->forced_press_b, value);
-    return r_lda(regs_kept(), value);
+    JSR_AT(0xAD1D, step = MariaStepIndex());
+    doubled = (uint8_t)(step << 1);
+    lo = TBL8(MariaClimbLowSteps, doubled);
+    climb_step((uint16_t)(lo | (TBL8(MariaClimbLowSteps, doubled + 1) << 8)), step);
 }
 
-void abi_MariaOrForcedPressB(void)
+void abi_MariaStateClimbLow(void)
 {
-    regs_exit(MariaOrForcedPressB(cpu.a));
+    MariaStateClimbLow();
 }
 
-/*
- * @routine 01E0:414 MariaNotePressesB
- * @run 6D:BC14
- * WHAT IT DOES: Keeps this frame's presses of buttons II and I in the pad's second forced press.
- * HOW: Bit 1 of zPadPressed by a BSR to MariaOrForcedPressB, ORed in once more, then bit 0, on into it.
- * WAITS: no.
- * Entry: nothing. Exit: A the forced press, N and Z from it. X, Y, C and V kept.
- */
-Regs MariaNotePressesB(void)
-{
-    Regs r;
-    uint8_t value = (uint8_t)(RD8(ZP->pad_pressed) & PAD_II);
-
-    jsr_push(0xBC1A);
-    r = MariaOrForcedPressB(value);
-    jsr_pop();
-    value = (uint8_t)(r.a | RD8(PVARS->forced_press_b));
-    WR8(PVARS->forced_press_b, value);
-    value = (uint8_t)(RD8(ZP->pad_pressed) & PAD_I);
-    return MariaOrForcedPressB(value);
-}
-
-void abi_MariaNotePressesB(void)
-{
-    regs_exit(MariaNotePressesB());
-}
-
-/*
- * @routine 01E0:42B MariaItemOrAttack
- * @run 6D:BC2B
- * WHAT IT DOES: On a ledge: the attack button (MariaUseItem); if it did nothing, with button II held and up pressed,
- * her item thrown as MariaUseItem throws it with down held.
- * HOW: A BSR to MariaUseItem; BBR1 of zPadHeld, TST of zPadPressed; branches into MariaUseItem's CLC and its throw.
- * WAITS: no.
- * Entry: nothing. Exit: as MariaUseItem; neither, C clear.
- */
-MExit MariaItemOrAttack(void)
-{
-    MExit e = mx_none();
-    TurnWindow use;
-    uint8_t value;
-
-    jsr_push(0xBC2D);
-    use = MariaUseItem();
-    jsr_pop();
-    mx_turn(&e, use);
-    if (use.end.c_set && use.end.c) {
-        return e;
-    }
-    if (RD8(ZP->pad_held) & PAD_II) {
-        value = RD8(ZP->pad_pressed);
-        mx_regs(&e, r_tst(regs_kept(), PAD_UP, value));
-        if (value & PAD_UP) {
-            mx_turn(&e, MariaUseItemFromThrow());
-            return e;
-        }
-    }
-    mx_regs(&e, r_c(regs_kept(), false));
-    return e;
-}
-
-void abi_MariaItemOrAttack(void)
-{
-    mx_exit(MariaItemOrAttack());
-}
-
-/* ------------------------------------------------------------------------------------------------ the hold */
 
 /*
  * @routine 01DE:52C MariaClimbMove
@@ -201,51 +121,35 @@ void abi_MariaItemOrAttack(void)
  * HOW: MariaStopMoving; OBJ_ANIMATION_AT kept in zClimbStepBefore around MariaAnimationRunning; MariaClimbMoveSpeeds by
  * state less 5 doubled.
  * WAITS: no.
- * Entry: nothing. Exit: stopped, as MariaAnimationRunning; the same step, A it, Z and C set; moved, A the Y speed's
- * high byte, N and Z from it, Y the index, C bit 7 of state less 5, V from that subtract.
+ * Entry: nothing. Exit: nothing its callers read (each goes on to MariaNotePressesB, which loads A first).
  */
-MExit MariaClimbMove(void)
+void MariaClimbMove(void)
 {
-    MExit e = mx_none();
     AnimationStep running;
-    uint8_t value, before, index;
-    Sum less;
+    uint8_t value, index;
 
-    jsr_push(0xAD2F);
-    MariaStopMoving();
-    jsr_pop();
+    JSR_AT(0xAD2F, MariaStopMoving());
     value = RD8(OBJ->animation_at[OBJECT_PLAYER]);
     WR8(ZP->climb_step_before, value);
-    jsr_push(0xAD37);
-    running = MariaAnimationRunning();
-    jsr_pop();
-    mx_animation(&e, running);
-    if (mx_zero(mx_one_animation(running))) {
-        return e;
+    JSR_AT(0xAD37, running = MariaAnimationRunning());
+    if (animation_z(running)) {
+        return;
     }
-    value = RD8(OBJ->animation_at[OBJECT_PLAYER]);
-    before = RD8(ZP->climb_step_before);
-    mx_regs(&e, r_cmp(r_lda(regs_kept(), value), value, before));
-    if (value == before) {
-        return e;
+    if (RD8(OBJ->animation_at[OBJECT_PLAYER]) == RD8(ZP->climb_step_before)) {
+        return;
     }
-    value = RD8(OBJ->state[OBJECT_PLAYER]);
-    less = sub_bytes(value, STATE_CLIMB_FIRST, true);
-    index = (uint8_t)(less.value << 1);
-    value = TBL8(MariaClimbMoveSpeeds, index);
-    WR8(OBJ->vx_hi[OBJECT_PLAYER], value);
-    value = TBL8(MariaClimbMoveSpeeds, index + 1);
-    WR8(OBJ->vy_hi[OBJECT_PLAYER], value);
+    index = (uint8_t)((uint8_t)(RD8(OBJ->state[OBJECT_PLAYER]) - STATE_CLIMB_FIRST) << 1);
+    WR8(OBJ->vx_hi[OBJECT_PLAYER], TBL8(MariaClimbMoveSpeeds, index));
+    WR8(OBJ->vy_hi[OBJECT_PLAYER], TBL8(MariaClimbMoveSpeeds, index + 1));
     WR8(OBJ->vx_lo[OBJECT_PLAYER], 0);
     WR8(OBJ->vy_lo[OBJECT_PLAYER], 0);
-    mx_regs(&e, r_v(r_c(r_lda(r_y_only(regs_kept(), index), value), (less.value & 0x80) != 0), less.overflow));
-    return e;
 }
 
 void abi_MariaClimbMove(void)
 {
-    mx_exit(MariaClimbMove());
+    MariaClimbMove();
 }
+
 
 /*
  * @routine 01DE:563 MariaClimbPad
@@ -257,205 +161,63 @@ void abi_MariaClimbMove(void)
  * HOW: zPadHeld's directions compared with the tables by state less 5; INC of zFieldC4; MariaSetAnimation with
  * OBJ_ANIMATION by the tail JMP.
  * WAITS: no.
- * Entry: nothing. Exit: as the last compare or test, the INC, the stores (A the state), or MariaSetAnimation; Y the
- * index, V from its subtract or the forced press's TST.
+ * Entry: nothing. Exit: nothing its callers read (each reaches it by a tail JMP that ends her state's frame).
  */
-MExit MariaClimbPad(void)
+void MariaClimbPad(void)
 {
-    MExit e = mx_none();
-    uint8_t value, index, pad, forced, count;
-    Sum less;
-    bool climb = false, turn = false;
+    uint8_t index = (uint8_t)(RD8(OBJ->state[OBJECT_PLAYER]) - STATE_CLIMB_FIRST);
+    uint8_t pad, value;
+    bool turn = false, on = false;
 
-    value = RD8(OBJ->state[OBJECT_PLAYER]);
-    less = sub_bytes(value, STATE_CLIMB_FIRST, true);
-    index = less.value;
-    mx_regs(&e, r_v(r_c(r_ldy(regs_kept(), index), less.carry), less.overflow));
     pad = (uint8_t)(RD8(ZP->pad_held) & CLIMB_PAD_DIRECTIONS);
-    value = TBL8(MariaClimbPadsA, index);
-    mx_regs(&e, r_cmp(r_lda(regs_kept(), pad), pad, value));
-    climb = pad == value;
-    if (!climb) {
-        value = TBL8(MariaClimbPadsB, index);
-        mx_regs(&e, r_cmp(regs_kept(), pad, value));
-        climb = pad == value;
+    if (pad == TBL8(MariaClimbPadsA, index) || pad == TBL8(MariaClimbPadsB, index)) {
+        on = true;
+    } else if (RD8(PVARS->forced_press_b) == 0 && pad == TBL8(MariaClimbPadsC, index)) {
+        on = true;
     }
-    if (!climb) {
-        forced = RD8(PVARS->forced_press_b);
-        mx_regs(&e, r_tst(regs_kept(), 0xFF, forced));
-        if (forced == 0) {
-            value = TBL8(MariaClimbPadsC, index);
-            mx_regs(&e, r_cmp(regs_kept(), pad, value));
-            climb = pad == value;
+    if (on) {
+        if (RD8(ZP->pad_held) & CLIMB_PAD_BUTTONS) {
+            return;
         }
-    }
-    if (climb) {
-        value = RD8(ZP->pad_held);
-        mx_regs(&e, r_tst(regs_kept(), CLIMB_PAD_BUTTONS, value));
-        if (value & CLIMB_PAD_BUTTONS) {
-            return e;
-        }
-        value = RD8(OBJ->animation[OBJECT_PLAYER]);
-        mx_regs(&e, r_lda(regs_kept(), value));
-        mx_animation(&e, MariaSetAnimation(value));
-        return e;
+        (void)MariaSetAnimation(RD8(OBJ->animation[OBJECT_PLAYER]));
+        return;
     }
     pad = (uint8_t)(RD8(ZP->pad_held) & CLIMB_PAD_DIRECTIONS);
-    value = TBL8(MariaClimbTurnPadsA, index);
-    mx_regs(&e, r_cmp(r_lda(regs_kept(), pad), pad, value));
-    turn = pad == value;
-    if (!turn) {
-        value = TBL8(MariaClimbTurnPadsB, index);
-        mx_regs(&e, r_cmp(regs_kept(), pad, value));
-        turn = pad == value;
+    if (pad == TBL8(MariaClimbTurnPadsA, index) || pad == TBL8(MariaClimbTurnPadsB, index)) {
+        turn = true;
+    } else if (RD8(PVARS->forced_press_b) == 0 && pad == TBL8(MariaClimbTurnPadsC, index)) {
+        turn = true;
     }
     if (!turn) {
-        forced = RD8(PVARS->forced_press_b);
-        mx_regs(&e, r_tst(regs_kept(), 0xFF, forced));
-        if (forced != 0) {
-            return e;
-        }
-        value = TBL8(MariaClimbTurnPadsC, index);
-        mx_regs(&e, r_cmp(regs_kept(), pad, value));
-        if (pad != value) {
-            return e;
-        }
+        return;
     }
-    count = RD8(ZP->fieldc4);
-    mx_regs(&e, r_cmp(r_lda(regs_kept(), count), count, CLIMB_TURN_FRAMES));
-    if (count < CLIMB_TURN_FRAMES) {
-        mx_regs(&e, r_nz(regs_kept(), INC8(ZP->fieldc4)));
-        return e;
+    if (RD8(ZP->fieldc4) < CLIMB_TURN_FRAMES) {
+        INC8(ZP->fieldc4);
+        return;
     }
     WR8(ZP->fieldc4, 0);
-    value = TBL8(MariaClimbTurnAnimations, index);
-    WR8(OBJ->animation[OBJECT_PLAYER], value);
+    WR8(OBJ->animation[OBJECT_PLAYER], TBL8(MariaClimbTurnAnimations, index));
     WR8(OBJ->hurt_timer[OBJECT_PLAYER], HOLD_STOPPED);
-    value = TBL8(MariaClimbTurnFrames, index);
-    WR8(OBJ->frame[OBJECT_PLAYER], value);
-    value = TBL8(MariaClimbTurnFacings, index);
-    WR8(OBJ->facing_left[OBJECT_PLAYER], value);
+    WR8(OBJ->frame[OBJECT_PLAYER], TBL8(MariaClimbTurnFrames, index));
+    WR8(OBJ->facing_left[OBJECT_PLAYER], TBL8(MariaClimbTurnFacings, index));
     value = TBL8(MariaClimbTurnStates, index);
     WR8(OBJ->state[OBJECT_PLAYER], value);
     WR8(OBJ->substate[OBJECT_PLAYER], 0);
     WR8(OBJ->x_frac[OBJECT_PLAYER], 0);
     WR8(OBJ->y_frac[OBJECT_PLAYER], 0);
-    mx_regs(&e, r_lda(regs_kept(), value));
-    return e;
 }
 
 void abi_MariaClimbPad(void)
 {
-    mx_exit(MariaClimbPad());
+    MariaClimbPad();
 }
 
-/*
- * @routine 01DE:79B MariaClimbLetGo
- * @run 6D:AF9B
- * WHAT IT DOES: Lets go of the ledge on the jump: the pad's overrides and second forced press cleared, the turn count
- * cleared; with down held, she drops if there is a ladder below her (and stays with none); else she jumps.
- * HOW: MariaClearPadOverrides; TST of zPadHeld; MariaLadderCheck's carry; the tail JMPs to MariaToFall and MariaJump.
- * WAITS: no.
- * Entry: nothing. Exit: no ladder, as MariaLadderCheck; else as MariaToFall or MariaJump.
- */
-MExit MariaClimbLetGo(void)
+/* $AE16 on, $AF5A on: the hold's checks run once her hit timer has stopped ($FF). */
+static bool hold_stopped(void)
 {
-    MExit e = mx_none();
-    uint8_t held;
-    LadderCheck ladder;
-
-    jsr_push(0xAF9E);
-    MariaClearPadOverrides();
-    jsr_pop();
-    WR8(PVARS->forced_press_b, 0);
-    WR8(ZP->fieldc6, 0);
-    held = RD8(ZP->pad_held);
-    mx_regs(&e, r_tst(regs_kept(), PAD_DOWN, held));
-    if (held & PAD_DOWN) {
-        jsr_push(0xAFAB);
-        ladder = MariaLadderCheck();
-        jsr_pop();
-        mx_ladder(&e, ladder);
-        if (!mx_carry(e)) {
-            return e;
-        }
-        WR8(PVARS->may_leave_top, 0);
-        MariaToFall();
-        return e;
-    }
-    WR8(PVARS->may_leave_top, 0);
-    MariaJump();
-    return e;
+    return RD8(OBJ->hurt_timer[OBJECT_PLAYER]) == HOLD_STOPPED;
 }
 
-void abi_MariaClimbLetGo(void)
-{
-    mx_exit(MariaClimbLetGo());
-}
-
-/*
- * @routine 01DE:666 MariaClimbAttack
- * @run 6D:AE66
- * WHAT IT DOES: Her attack from a ledge: what the attack button said (MariaAttack); if her attack's object started,
- * animation $20 and step 1 in the state she is in.
- * HOW: MariaAttack's Z; the JMP into MariaStandAttack past its state's store.
- * WAITS: no.
- * Entry: X and Y the caller's. Exit: as MariaAttack, or MariaStandAttack.
- */
-MExit MariaClimbAttack(uint8_t x, uint8_t y)
-{
-    MExit e = mx_none();
-    bool zero;
-
-    (void)x;
-    (void)y;
-
-    jsr_push(0xAE69);
-    zero = MariaAttack();
-    jsr_pop();
-    if (!zero) {
-        return e;
-    }
-    mx_regs(&e, r_lda(regs_kept(), ANIMATION_ATTACK));
-    mx_then(&e, stand_attack_animation(ANIMATION_ATTACK));
-    return e;
-}
-
-void abi_MariaClimbAttack(void)
-{
-    mx_exit(MariaClimbAttack(cpu.x, cpu.y));
-}
-
-/* The hold's checks after its move and presses, once her animation has stopped ($AE16 on, $AF5A on). */
-static bool hold_stopped(MExit *e)
-{
-    uint8_t timer = RD8(OBJ->hurt_timer[OBJECT_PLAYER]);
-
-    mx_regs(e, r_cmp(r_lda(regs_kept(), timer), timer, HOLD_STOPPED));
-    return timer == HOLD_STOPPED;
-}
-
-/* The hold's first checks ($AE08 to $AE13, $AF4C to $AF57): the move, the presses, the jump or the ladder. */
-static bool hold_checks(MExit *e, bool behind)
-{
-    JumpOrClimb jump;
-
-    jsr_push(behind ? 0xAF4F : 0xAE0B);
-    mx_then(e, MariaClimbMove());
-    jsr_pop();
-    jsr_push(behind ? 0xAF52 : 0xAE0E);
-    mx_regs(e, MariaNotePressesB());
-    jsr_pop();
-    jsr_push(behind ? 0xAF55 : 0xAE11);
-    jump = MariaJumpOrClimb();
-    jsr_pop();
-    mx_jump_or_climb(e, jump);
-    if (mx_carry(*e)) {
-        mx_then(e, MariaClimbLetGo());
-        return true;
-    }
-    return false;
-}
 
 /*
  * @routine 01DE:608 MariaClimbLowFrame
@@ -467,157 +229,82 @@ static bool hold_checks(MExit *e, bool behind)
  * HOW: MariaClimbMove, MariaNotePressesB, MariaJumpOrClimb and MariaClimbLetGo; MariaReadAtOffset; MariaTryItemCrash,
  * MariaItemOrAttack, MariaClimbPad by their tail JMPs; MariaSetAnimationZero, MariaSpeedWalk.
  * WAITS: no.
- * Entry: X and Y the caller's. Exit: as the routine it ended in; going up, A $15, N and Z from it, with Y and C as
- * MariaSpeedWalk left them.
+ * Entry: nothing. Exit: nothing its caller reads.
  */
-MExit MariaClimbLowFrame(uint8_t x, uint8_t y)
+void MariaClimbLowFrame(void)
 {
-    MExit e = mx_none();
-    uint8_t value, index, look;
+    uint8_t index, answer;
     ItemCrash crash;
-    MExit use;
-    OffsetRead read;
+    bool leave, use;
 
-    if (hold_checks(&e, false)) {
-        return e;
+    JSR_AT(0xAE0B, MariaClimbMove());
+    JSR_AT(0xAE0E, MariaNotePressesB());
+    JSR_AT(0xAE11, leave = MariaJumpOrClimb());
+    if (leave) {
+        MariaClimbLetGo();
+        return;
     }
-    if (!hold_stopped(&e)) {
-        return e;
+    if (!hold_stopped()) {
+        return;
     }
-    value = RD8(OBJ->state[OBJECT_PLAYER]);
-    index = (uint8_t)(value - STATE_CLIMB_FIRST);
+    index = (uint8_t)(RD8(OBJ->state[OBJECT_PLAYER]) - STATE_CLIMB_FIRST);
     WR8(PVARS->pad_overrides[index], 1);
     WR8(OBJ->frame[OBJECT_PLAYER], FRAME_HOLD);
-    value = RD8(OBJ->state[OBJECT_PLAYER]);
-    {
-        Sum less = sub_bytes(value, STATE_CLIMB_FIRST, true);
-
-        index = less.value;
-        look = TBL8(MariaClimbLowLooks, index);
-        mx_regs(&e, r_v(r_c(r_ldy(r_ldx(r_a_only(regs_kept(), index), index), look), less.carry),
-                        less.overflow));
-    }
-    /* The read may hand the tile to the stage's code, entered with X and Y as they stand. */
-    cpu.x = index;
-    cpu.y = look;
-    jsr_push(0xAE3C);
-    read = MariaReadAtOffset(look);
-    jsr_pop();
-    mx_offset_read(&e, read);
-    value = (uint8_t)(mx_a_from(index, look, e) & LEDGE_BIT);
-    mx_regs(&e, r_lda(regs_kept(), value));
-    if (value == 0) {
+    index = (uint8_t)(RD8(OBJ->state[OBJECT_PLAYER]) - STATE_CLIMB_FIRST);
+    JSR_AT(0xAE3C, answer = MariaReadAtOffset(TBL8(MariaClimbLowLooks, index)));
+    if ((answer & LEDGE_BIT) == 0) {
         WR8(OBJ->substate[OBJECT_PLAYER], STEP_UP);
-        jsr_push(0xAE5B);
-        MariaSetAnimationZero();
-        jsr_pop();
-        jsr_push(0xAE5E);
-        MariaSpeedWalk();
-        jsr_pop();
+        JSR_AT(0xAE5B, MariaSetAnimationZero());
+        JSR_AT(0xAE5E, MariaSpeedWalk());
         WR8(OBJ->animation[OBJECT_PLAYER], ANIMATION_HOLD_UP);
-        mx_regs(&e, r_lda(regs_kept(), ANIMATION_HOLD_UP));
-        return e;
+        return;
     }
-    jsr_push(0xAE43);
-    crash = MariaTryItemCrash();
-    jsr_pop();
-    mx_crash(&e, crash);
+    JSR_AT(0xAE43, crash = MariaTryItemCrash());
     if (crash.how == CRASH_STARTED) {
         MariaCrashInAir();
-        return e;
+        return;
     }
-    jsr_push(0xAE4B);
-    use = MariaItemOrAttack();
-    jsr_pop();
-    mx_then(&e, use);
-    if (mx_carry(e)) {
-        mx_then(&e, MariaClimbAttack(mx_x_from(x, y, e), mx_y_from(x, y, e)));
-        return e;
+    JSR_AT(0xAE4B, use = MariaItemOrAttack());
+    if (use) {
+        MariaClimbAttack();
+        return;
     }
-    mx_then(&e, MariaClimbPad());
-    return e;
+    MariaClimbPad();
 }
 
 void abi_MariaClimbLowFrame(void)
 {
-    mx_exit(MariaClimbLowFrame(cpu.x, cpu.y));
+    MariaClimbLowFrame();
 }
+
 
 /*
- * @routine 01DE:74C MariaClimbHighFrame
- * @run 6D:AF4C
- * WHAT IT DOES: Step 0 of the hold on the ledge behind her (states 7 and 8): the move, the presses, letting go on the
- * jump; once her animation has stopped: frame 5, the hold's pad override set; the item crash, the attack; then a look
- * (by state less 7, doubled, plus 4): with bit 2 there, the pad; else she stands.
- * HOW: as MariaClimbLowFrame, with PadOverrides from its third byte and the tail JMPs to MariaClimbPad and MariaStand.
+ * @routine 01DE:666 MariaClimbAttack
+ * @run 6D:AE66
+ * WHAT IT DOES: Her attack from a ledge: what the attack button said (MariaAttack); if her attack's object started,
+ * animation $20 and step 1 in the state she is in.
+ * HOW: MariaAttack's Z; the JMP into MariaStandAttack past its state's store.
  * WAITS: no.
- * Entry: X and Y the caller's. Exit: as the routine it ended in.
+ * Entry: nothing. Exit: nothing its callers read (each reaches it by a tail JMP that ends her state's frame).
  */
-MExit MariaClimbHighFrame(uint8_t x, uint8_t y)
+void MariaClimbAttack(void)
 {
-    MExit e = mx_none();
-    uint8_t value, index, look;
-    ItemCrash crash;
-    MExit use;
-    OffsetRead read;
-    Sum less;
+    bool started;
 
-    if (hold_checks(&e, true)) {
-        return e;
+    JSR_AT(0xAE69, started = MariaAttack());
+    if (!started) {
+        return;
     }
-    if (!hold_stopped(&e)) {
-        return e;
-    }
-    WR8(OBJ->frame[OBJECT_PLAYER], FRAME_HOLD);
-    value = RD8(OBJ->state[OBJECT_PLAYER]);
-    less = sub_bytes(value, STATE_CLIMB_BEHIND, true);
-    index = less.value;
-    WR8(PVARS->pad_overrides[2 + index], 1);
-    mx_regs(&e, r_v(r_c(r_lda(r_ldy(regs_kept(), index), 1), less.carry), less.overflow));
-    jsr_push(0xAF76);
-    crash = MariaTryItemCrash();
-    jsr_pop();
-    mx_crash(&e, crash);
-    if (crash.how == CRASH_STARTED) {
-        MariaCrashInAir();
-        return e;
-    }
-    jsr_push(0xAF7E);
-    use = MariaItemOrAttack();
-    jsr_pop();
-    mx_then(&e, use);
-    if (mx_carry(e)) {
-        mx_then(&e, MariaClimbAttack(mx_x_from(x, y, e), mx_y_from(x, y, e)));
-        return e;
-    }
-    value = RD8(OBJ->state[OBJECT_PLAYER]);
-    less = sub_bytes(value, STATE_CLIMB_BEHIND, true);
-    {
-        Sum looked = add_bytes((uint8_t)(less.value << 1), BEHIND_LOOKS, false);
-
-        look = looked.value;
-        mx_regs(&e, r_v(r_c(r_ldy(r_a_only(regs_kept(), look), look), looked.carry), looked.overflow));
-    }
-    cpu.x = mx_x_from(x, y, e);
-    cpu.y = look;
-    jsr_push(0xAF91);
-    read = MariaReadAtOffset(look);
-    jsr_pop();
-    mx_offset_read(&e, read);
-    value = (uint8_t)(mx_a_from(x, look, e) & LEDGE_BIT);
-    mx_regs(&e, r_lda(regs_kept(), value));
-    if (value != 0) {
-        mx_then(&e, MariaClimbPad());
-        return e;
-    }
-    MariaStand();
-    return e;
+    /* The JMP into MariaStandAttack past its state's store, A $20. */
+    JSR_AT(0xA425, (void)MariaSetAnimation(ANIMATION_ATTACK));
+    WR8(OBJ->substate[OBJECT_PLAYER], 1);
 }
 
-void abi_MariaClimbHighFrame(void)
+void abi_MariaClimbAttack(void)
 {
-    mx_exit(MariaClimbHighFrame(cpu.x, cpu.y));
+    MariaClimbAttack();
 }
+
 
 /*
  * @routine 01DE:671 MariaClimbWait
@@ -625,40 +312,35 @@ void abi_MariaClimbHighFrame(void)
  * WHAT IT DOES: A step of the hold that waits on her animation; when it has stopped, she is back in her ledge's hold.
  * HOW: MariaAnimationWait, which ends the step while the animation runs; the tail JMP to MariaClimbHold.
  * WAITS: no.
- * Entry: nothing. Exit: as MariaAnimationWait, or MariaClimbHold.
+ * Entry: nothing. Exit: nothing its caller reads.
  */
-MExit MariaClimbWait(void)
+void MariaClimbWait(void)
 {
-    MExit e = mx_none();
     AnimationWaitEnd wait;
 
     jsr_push(0xAE74);
     wait = MariaAnimationWait();
-    mx_animation(&e, wait.step);
     if (wait.dropped) {
-        return e;
+        return;                                           /* the wait took this routine's return */
     }
     jsr_pop();
     MariaClimbHold();
-    return e;
 }
 
 void abi_MariaClimbWait(void)
 {
-    mx_exit(MariaClimbWait());
+    MariaClimbWait();
 }
 
-/* The facing for going up from the ledge, no fractions, and the tail JMP to MariaStopX ($AEC2). */
-static void across_face(MExit *e, uint8_t index)
+/* $AEC2 on: her facing by the table's entry, no fraction, no X speed. */
+static void across_face(uint8_t index)
 {
-    uint8_t facing = TBL8(MariaClimbFacings, index);
-
-    WR8(OBJ->facing_left[OBJECT_PLAYER], facing);
+    WR8(OBJ->facing_left[OBJECT_PLAYER], TBL8(MariaClimbFacings, index));
     WR8(OBJ->x_frac[OBJECT_PLAYER], 0);
     WR8(OBJ->y_frac[OBJECT_PLAYER], 0);
-    mx_regs(e, r_lda(r_y_only(regs_kept(), index), facing));
     MariaStopX();
 }
+
 
 /*
  * @routine 01DE:677 MariaClimbAcross
@@ -670,68 +352,53 @@ static void across_face(MExit *e, uint8_t index)
  * HOW: MariaJumpOrClimb and the JMP to MariaJump; DEC or INC of the reach; MariaAnimationTick; MariaClimbFacings by
  * state less 5 or 7; the tail JMP to MariaStopX.
  * WAITS: no.
- * Entry: nothing. Exit: as the routine it ended in.
+ * Entry: nothing. Exit: nothing its caller reads.
  */
-MExit MariaClimbAcross(void)
+void MariaClimbAcross(void)
 {
-    MExit e = mx_none();
-    JumpOrClimb jump;
     uint8_t reach, state;
-    Sum less;
+    bool leave;
 
-    jsr_push(0xAE7A);
-    jump = MariaJumpOrClimb();
-    jsr_pop();
-    mx_jump_or_climb(&e, jump);
-    if (mx_carry(e)) {
+    JSR_AT(0xAE7A, leave = MariaJumpOrClimb());
+    if (leave) {
         MariaJump();
-        return e;
+        return;
     }
     reach = RD8(PVARS->climb_reach);
-    mx_regs(&e, r_lda(regs_kept(), reach));
     if (reach != 0) {
-        bool back = (reach & 0x80) != 0;
-
-        jsr_push(back ? 0xAE9A : 0xAE89);
-        mx_animation(&e, MariaAnimationTick());
-        jsr_pop();
-        WR8(OBJ->vx_lo[OBJECT_PLAYER], 0);
-        WR8(OBJ->vx_hi[OBJECT_PLAYER], back ? 0xFF : 0x01);
-        mx_regs(&e, r_lda(regs_kept(), back ? 0xFF : 0x01));
-        if (back) {
-            mx_regs(&e, r_nz(regs_kept(), INC8(PVARS->climb_reach)));
-        } else {
-            mx_regs(&e, r_nz(regs_kept(), DEC8(PVARS->climb_reach)));
+        if (reach & 0x80) {
+            JSR_AT(0xAE9A, (void)MariaAnimationTick());
+            WR8(OBJ->vx_lo[OBJECT_PLAYER], 0);
+            WR8(OBJ->vx_hi[OBJECT_PLAYER], 0xFF);
+            INC8(PVARS->climb_reach);
+            return;
         }
-        return e;
+        JSR_AT(0xAE89, (void)MariaAnimationTick());
+        WR8(OBJ->vx_lo[OBJECT_PLAYER], 0);
+        WR8(OBJ->vx_hi[OBJECT_PLAYER], 1);
+        DEC8(PVARS->climb_reach);
+        return;
     }
     state = RD8(OBJ->state[OBJECT_PLAYER]);
-    mx_regs(&e, r_cmp(r_lda(regs_kept(), state), state, STATE_CLIMB_BEHIND));
     if (state < STATE_CLIMB_BEHIND) {
         WR8(OBJ->frame[OBJECT_PLAYER], FRAME_ACROSS);
         WR8(OBJ->hurt_timer[OBJECT_PLAYER], ACROSS_TIMER);
         INC8(OBJ->substate[OBJECT_PLAYER]);
-        state = RD8(OBJ->state[OBJECT_PLAYER]);
-        less = sub_bytes(state, STATE_CLIMB_FIRST, true);
-    } else {
-        WR8(OBJ->substate[OBJECT_PLAYER], 0);
-        push8(state);
-        mx_regs(&e, r_lda(regs_kept(), ANIMATION_GOING_UP));
-        jsr_push(0xAEDB);
-        mx_animation(&e, MariaSetAnimation(ANIMATION_GOING_UP));
-        jsr_pop();
-        state = pull8();
-        less = sub_bytes(state, STATE_CLIMB_BEHIND, true);
+        across_face((uint8_t)(RD8(OBJ->state[OBJECT_PLAYER]) - STATE_CLIMB_FIRST));
+        return;
     }
-    mx_regs(&e, r_v(r_c(regs_kept(), less.carry), less.overflow));
-    across_face(&e, less.value);
-    return e;
+    WR8(OBJ->substate[OBJECT_PLAYER], 0);
+    push8(state);
+    JSR_AT(0xAEDB, (void)MariaSetAnimation(ANIMATION_GOING_UP));
+    state = pull8();
+    across_face((uint8_t)(state - STATE_CLIMB_BEHIND));
 }
 
 void abi_MariaClimbAcross(void)
 {
-    mx_exit(MariaClimbAcross());
+    MariaClimbAcross();
 }
+
 
 /*
  * @routine 01DE:6E2 MariaClimbTurn
@@ -741,49 +408,35 @@ void abi_MariaClimbAcross(void)
  * HOW: MariaJumpOrClimb and the JMP to MariaJump; DEC of OBJ_HURT_TIMER; the AND with zPadHeld; MariaSetAnimation or a
  * branch to MariaClimbHold.
  * WAITS: no.
- * Entry: nothing. Exit: as the routine it ended in; turned, as MariaSetAnimation.
+ * Entry: nothing. Exit: nothing its caller reads.
  */
-MExit MariaClimbTurn(void)
+void MariaClimbTurn(void)
 {
-    MExit e = mx_none();
-    JumpOrClimb jump;
-    uint8_t timer, state, pad;
-    Sum less;
+    uint8_t index;
+    bool leave;
 
-    jsr_push(0xAEE5);
-    jump = MariaJumpOrClimb();
-    jsr_pop();
-    mx_jump_or_climb(&e, jump);
-    if (mx_carry(e)) {
+    JSR_AT(0xAEE5, leave = MariaJumpOrClimb());
+    if (leave) {
         MariaJump();
-        return e;
+        return;
     }
-    timer = DEC8(OBJ->hurt_timer[OBJECT_PLAYER]);
-    mx_regs(&e, r_nz(regs_kept(), timer));
-    if (timer != 0) {
-        return e;
+    if (DEC8(OBJ->hurt_timer[OBJECT_PLAYER]) != 0) {
+        return;
     }
-    state = RD8(OBJ->state[OBJECT_PLAYER]);
-    less = sub_bytes(state, STATE_CLIMB_FIRST, true);
-    pad = RD8(ZP->pad_held);
-    pad &= TBL8(MariaClimbTurnPads, less.value);
-    mx_regs(&e, r_v(r_c(r_lda(r_y_only(regs_kept(), less.value), pad), less.carry), less.overflow));
-    if (pad == 0) {
+    index = (uint8_t)(RD8(OBJ->state[OBJECT_PLAYER]) - STATE_CLIMB_FIRST);
+    if ((RD8(ZP->pad_held) & TBL8(MariaClimbTurnPads, index)) == 0) {
         MariaClimbHold();
-        return e;
+        return;
     }
-    mx_regs(&e, r_lda(regs_kept(), ANIMATION_TURNED));
-    jsr_push(0xAF03);
-    mx_animation(&e, MariaSetAnimation(ANIMATION_TURNED));
-    jsr_pop();
+    JSR_AT(0xAF03, (void)MariaSetAnimation(ANIMATION_TURNED));
     WR8(OBJ->substate[OBJECT_PLAYER], 0);
-    return e;
 }
 
 void abi_MariaClimbTurn(void)
 {
-    mx_exit(MariaClimbTurn());
+    MariaClimbTurn();
 }
+
 
 /*
  * @routine 01DE:731 MariaClimbUp
@@ -791,102 +444,24 @@ void abi_MariaClimbTurn(void)
  * WHAT IT DOES: Step 4, going up onto the ledge: when her animation has stopped, she stands.
  * HOW: MariaAnimationRunning's Z; the tail JMP to MariaStand.
  * WAITS: no.
- * Entry: nothing. Exit: as MariaAnimationRunning, or MariaStand.
+ * Entry: nothing. Exit: nothing its caller reads.
  */
-MExit MariaClimbUp(void)
+void MariaClimbUp(void)
 {
-    MExit e = mx_none();
     AnimationStep running;
 
-    jsr_push(0xAF34);
-    running = MariaAnimationRunning();
-    jsr_pop();
-    mx_animation(&e, running);
-    if (!mx_zero(mx_one_animation(running))) {
-        return e;
+    JSR_AT(0xAF34, running = MariaAnimationRunning());
+    if (!animation_z(running)) {
+        return;
     }
     MariaStand();
-    return e;
 }
 
 void abi_MariaClimbUp(void)
 {
-    mx_exit(MariaClimbUp());
+    MariaClimbUp();
 }
 
-/* A hold's step by the word its table gave, as the JMP (table,X) reaches it. */
-static MExit climb_step(uint16_t target, uint8_t x, uint8_t y)
-{
-    MExit none = mx_none();
-
-    switch (target) {
-    case CLIMB_STEP_HOLD:
-        return MariaClimbLowFrame(x, y);
-    case CLIMB_STEP_HOLD_BEHIND:
-        return MariaClimbHighFrame(x, y);
-    case CLIMB_STEP_WAIT:
-        return MariaClimbWait();
-    case CLIMB_STEP_ACROSS:
-        return MariaClimbAcross();
-    case CLIMB_STEP_TURN:
-        return MariaClimbTurn();
-    case CLIMB_STEP_UP:
-        return MariaClimbUp();
-    case CLIMB_STEP_CRASH:
-        MariaCrashFrame();
-        return mx_none();
-    default:
-        none.elsewhere = true;
-        return none;
-    }
-}
-
-/* The state's dispatch: MariaStepIndex, then the JMP (table,X) through the steps' table at `table`. */
-static MExit climb_state(bool behind, uint16_t ret, uint8_t y)
-{
-    MExit e = mx_none();
-    uint8_t step, doubled, lo, hi;
-    uint16_t target;
-    MExit handler;
-
-    jsr_push(ret);
-    step = MariaStepIndex();
-    jsr_pop();
-    doubled = (uint8_t)(step << 1);
-    mx_regs(&e, r_c(r_ldx(r_lda(regs_kept(), doubled), doubled), (step & 0x80) != 0));
-    lo = behind ? TBL8(MariaClimbHighSteps, doubled) : TBL8(MariaClimbLowSteps, doubled);
-    hi = behind ? TBL8(MariaClimbHighSteps, doubled + 1) : TBL8(MariaClimbLowSteps, doubled + 1);
-    target = (uint16_t)(lo | (hi << 8));
-    handler = climb_step(target, doubled, y);
-    if (handler.elsewhere) {
-        mx_exit(e);
-        run_routine(target);
-        e.elsewhere = true;
-        return e;
-    }
-    mx_then(&e, handler);
-    return e;
-}
-
-/*
- * @routine 01DE:51A MariaStateClimbLow
- * @run 6D:AD1A
- * WHAT IT DOES: States 5 and 6, the hold on the ledge ahead: the step's handler from MariaClimbLowSteps (hold, wait,
- * across, turn, up, the item crash).
- * HOW: MariaStepIndex, then the JMP (table,X).
- * WAITS: no.
- * Entry: X and Y the caller's. Exit: as the step's handler, after A and X the step doubled and C its bit 7.
- */
-MExit MariaStateClimbLow(uint8_t x, uint8_t y)
-{
-    (void)x;
-    return climb_state(false, 0xAD1D, y);
-}
-
-void abi_MariaStateClimbLow(void)
-{
-    mx_exit(MariaStateClimbLow(cpu.x, cpu.y));
-}
 
 /*
  * @routine 01DE:73A MariaStateClimbHigh
@@ -895,15 +470,254 @@ void abi_MariaStateClimbLow(void)
  * wait, across, wait, wait, the item crash).
  * HOW: MariaStepIndex, then the JMP (table,X).
  * WAITS: no.
- * Entry: X and Y the caller's. Exit: as the step's handler, after A and X the step doubled and C its bit 7.
+ * Entry: nothing. Exit: nothing its caller reads.
  */
-MExit MariaStateClimbHigh(uint8_t x, uint8_t y)
+void MariaStateClimbHigh(void)
 {
-    (void)x;
-    return climb_state(true, 0xAF3D, y);
+    uint8_t step, doubled, lo;
+
+    JSR_AT(0xAF3D, step = MariaStepIndex());
+    doubled = (uint8_t)(step << 1);
+    lo = TBL8(MariaClimbHighSteps, doubled);
+    climb_step((uint16_t)(lo | (TBL8(MariaClimbHighSteps, doubled + 1) << 8)), step);
 }
 
 void abi_MariaStateClimbHigh(void)
 {
-    mx_exit(MariaStateClimbHigh(cpu.x, cpu.y));
+    MariaStateClimbHigh();
+}
+
+
+/*
+ * @routine 01DE:74C MariaClimbHighFrame
+ * @run 6D:AF4C
+ * WHAT IT DOES: Step 0 of the hold on the ledge behind her (states 7 and 8): the move, the presses, letting go on the
+ * jump; once her animation has stopped: frame 5, the hold's pad override set; the item crash, the attack; then a look
+ * (by state less 7, doubled, plus 4): with bit 2 there, the pad; else she stands.
+ * HOW: as MariaClimbLowFrame, with PadOverrides from its third byte and the tail JMPs to MariaClimbPad and MariaStand.
+ * WAITS: no.
+ * Entry: nothing. Exit: nothing its caller reads.
+ */
+void MariaClimbHighFrame(void)
+{
+    uint8_t index, answer;
+    ItemCrash crash;
+    bool leave, use;
+
+    JSR_AT(0xAF4F, MariaClimbMove());
+    JSR_AT(0xAF52, MariaNotePressesB());
+    JSR_AT(0xAF55, leave = MariaJumpOrClimb());
+    if (leave) {
+        MariaClimbLetGo();
+        return;
+    }
+    if (!hold_stopped()) {
+        return;
+    }
+    WR8(OBJ->frame[OBJECT_PLAYER], FRAME_HOLD);
+    index = (uint8_t)(RD8(OBJ->state[OBJECT_PLAYER]) - STATE_CLIMB_BEHIND);
+    WR8(PVARS->pad_overrides[2 + index], 1);
+    JSR_AT(0xAF76, crash = MariaTryItemCrash());
+    if (crash.how == CRASH_STARTED) {
+        MariaCrashInAir();
+        return;
+    }
+    JSR_AT(0xAF7E, use = MariaItemOrAttack());
+    if (use) {
+        MariaClimbAttack();
+        return;
+    }
+    index = (uint8_t)(((uint8_t)(RD8(OBJ->state[OBJECT_PLAYER]) - STATE_CLIMB_BEHIND) << 1) + BEHIND_LOOKS);
+    JSR_AT(0xAF91, answer = MariaReadAtOffset(index));
+    if (answer & LEDGE_BIT) {
+        MariaClimbPad();
+        return;
+    }
+    MariaStand();
+}
+
+void abi_MariaClimbHighFrame(void)
+{
+    MariaClimbHighFrame();
+}
+
+
+/*
+ * @routine 01DE:79B MariaClimbLetGo
+ * @run 6D:AF9B
+ * WHAT IT DOES: Lets go of the ledge on the jump: the pad's overrides and second forced press cleared, the turn count
+ * cleared; with down held, she drops if there is a ladder below her (and stays with none); else she jumps.
+ * HOW: MariaClearPadOverrides; TST of zPadHeld; MariaLadderCheck's carry; the tail JMPs to MariaToFall and MariaJump.
+ * WAITS: no.
+ * Entry: nothing. Exit: nothing its callers read.
+ */
+void MariaClimbLetGo(void)
+{
+    LadderCheck ladder;
+
+    JSR_AT(0xAF9E, MariaClearPadOverrides());
+    WR8(PVARS->forced_press_b, 0);
+    WR8(ZP->fieldc6, 0);
+    if (RD8(ZP->pad_held) & PAD_DOWN) {
+        JSR_AT(0xAFAB, ladder = MariaLadderCheck());
+        if (!ladder.c) {
+            return;
+        }
+        WR8(PVARS->may_leave_top, 0);
+        MariaToFall();
+        return;
+    }
+    WR8(PVARS->may_leave_top, 0);
+    MariaJump();
+}
+
+void abi_MariaClimbLetGo(void)
+{
+    MariaClimbLetGo();
+}
+
+
+/*
+ * @routine 01E0:2C7 MariaReadAtOffset
+ * @run 6D:BAC7
+ * WHAT IT DOES: RichterReadAtOffset in Maria's overlay: reads the terrain at a point offset from her own X and Y low
+ * bytes by a pair from MariaProbeOffsets.
+ * HOW: X low plus the table's byte at Y into zTemp00; Y low plus the next becomes the row, its carry the Y high's; the
+ * tail JMP to MariaReadOnScreen.
+ * WAITS: no.
+ * Entry: Y the offset into MariaProbeOffsets. Exit: A the answer (the result); its callers test its bit 2 and read
+ * nothing else.
+ */
+uint8_t MariaReadAtOffset(uint8_t offset)
+{
+    uint8_t value;
+    Sum column, row;
+
+    value = RD8(OBJ->x_lo[OBJECT_PLAYER]);
+    column = add_bytes(value, TBL8(MariaProbeOffsets, offset), false);
+    WR8(ZP->temp00, column.value);
+    value = RD8(OBJ->y_lo[OBJECT_PLAYER]);
+    row = add_bytes(value, TBL8(MariaProbeOffsets, offset + 1), false);
+    /* The read may run the stage's own code, entered with this add's A and flags and Y the offset. */
+    cpu.y = offset;
+    abi_ended(ended_of_sum(row));
+    return tile_answer(MariaReadOnScreen(row.value, row.carry));
+}
+
+void abi_MariaReadAtOffset(void)
+{
+    cpu.a = MariaReadAtOffset(cpu.y);
+    abi_nz(cpu.a);
+}
+
+
+/*
+ * @routine 01E0:37A MariaJumpOrClimb
+ * @run 6D:BB7A
+ * WHAT IT DOES: RichterJumpOrClimb in Maria's overlay: with the jump pressed, the pad's second forced press is
+ * cleared and, with down held, the answer is whether there is a ladder below her (MariaLadderCheck); else the jump.
+ * HOW: A BSR to MariaJumpPressed; its CLC and SEC tails; the tail JMP to MariaLadderCheck.
+ * WAITS: no.
+ * Entry: nothing. Exit: C (the result): set when the jump is pressed and down is not held, or down is held and
+ * MariaLadderCheck found a ladder; its callers branch on C and read nothing else.
+ */
+bool MariaJumpOrClimb(void)
+{
+    LadderCheck ladder;
+    bool pressed;
+
+    JSR_AT(0xBB7C, pressed = MariaJumpPressed());
+    if (!pressed) {
+        return false;                                     /* the BCC into MariaJumpPressed's CLC, RTS */
+    }
+    WR8(PVARS->forced_press_b, 0);
+    if (!(RD8(ZP->pad_held) & PAD_DOWN)) {
+        return true;                                      /* into its SEC, RTS */
+    }
+    ladder = MariaLadderCheck();
+    return ladder.c;
+}
+
+void abi_MariaJumpOrClimb(void)
+{
+    abi_flag(P_C, MariaJumpOrClimb());
+}
+
+
+/*
+ * @routine 01E0:414 MariaNotePressesB
+ * @run 6D:BC14
+ * WHAT IT DOES: Keeps this frame's presses of buttons II and I in the pad's second forced press.
+ * HOW: Bit 1 of zPadPressed by a BSR to MariaOrForcedPressB, ORed in once more, then bit 0, on into it.
+ * WAITS: no.
+ * Entry: nothing. Exit: nothing its callers read (each goes on to MariaJumpOrClimb, which reads none of it).
+ */
+void MariaNotePressesB(void)
+{
+    uint8_t value = (uint8_t)(RD8(ZP->pad_pressed) & PAD_II);
+
+    JSR_AT(0xBC1A, value = MariaOrForcedPressB(value));
+    value = (uint8_t)(value | RD8(PVARS->forced_press_b));
+    WR8(PVARS->forced_press_b, value);
+    value = (uint8_t)(RD8(ZP->pad_pressed) & PAD_I);
+    (void)MariaOrForcedPressB(value);
+}
+
+void abi_MariaNotePressesB(void)
+{
+    MariaNotePressesB();
+}
+
+
+/*
+ * @routine 01E0:424 MariaOrForcedPressB
+ * @run 6D:BC24
+ * WHAT IT DOES: ORs A into the pad's second forced press.
+ * HOW: ORA, STA.
+ * WAITS: no.
+ * Entry: A the bits. Exit: A the new PadForcedPressB (the result), which MariaNotePressesB ORs in again.
+ */
+uint8_t MariaOrForcedPressB(uint8_t bits)
+{
+    uint8_t value = (uint8_t)(bits | RD8(PVARS->forced_press_b));
+
+    WR8(PVARS->forced_press_b, value);
+    return value;
+}
+
+void abi_MariaOrForcedPressB(void)
+{
+    cpu.a = MariaOrForcedPressB(cpu.a);
+    abi_nz(cpu.a);
+}
+
+
+/*
+ * @routine 01E0:42B MariaItemOrAttack
+ * @run 6D:BC2B
+ * WHAT IT DOES: On a ledge: the attack button (MariaUseItem); if it did nothing, with button II held and up pressed,
+ * her item thrown as MariaUseItem throws it with down held.
+ * HOW: A BSR to MariaUseItem; BBR1 of zPadHeld, TST of zPadPressed; branches into MariaUseItem's CLC and its throw.
+ * WAITS: no.
+ * Entry: nothing. Exit: C (the result) set when an item was used, from the press or a throw; its callers branch on C
+ * and read nothing else.
+ */
+bool MariaItemOrAttack(void)
+{
+    TurnWindow use;
+
+    JSR_AT(0xBC2D, use = MariaUseItem());
+    if (use.end.c_set && use.end.c) {
+        return true;
+    }
+    if ((RD8(ZP->pad_held) & PAD_II) && (RD8(ZP->pad_pressed) & PAD_UP)) {
+        use = MariaUseItemFromThrow();                    /* the BRA into MariaUseItem at $BC1C */
+        return use.end.c_set && use.end.c;
+    }
+    return false;                                         /* into MariaUseItem's CLC, RTS */
+}
+
+void abi_MariaItemOrAttack(void)
+{
+    abi_flag(P_C, MariaItemOrAttack());
 }

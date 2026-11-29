@@ -4,7 +4,7 @@
 ; across, turn, up, the item crash).
 ; HOW: MariaStepIndex, then the JMP (table,X).
 ; WAITS: no.
-; Entry: X and Y the caller's. Exit: as the step's handler, after A and X the step doubled and C its bit 7.
+; Entry: nothing. Exit: nothing its caller reads.
 MariaStateClimbLow:
     jsr MariaStepIndex
     jmp (MariaClimbLowSteps,x)
@@ -16,8 +16,7 @@ MariaStateClimbLow:
 ; HOW: MariaStopMoving; OBJ_ANIMATION_AT kept in zClimbStepBefore around MariaAnimationRunning; MariaClimbMoveSpeeds by
 ; state less 5 doubled.
 ; WAITS: no.
-; Entry: nothing. Exit: stopped, as MariaAnimationRunning; the same step, A it, Z and C set; moved, A the Y speed's
-; high byte, N and Z from it, Y the index, C bit 7 of state less 5, V from that subtract.
+; Entry: nothing. Exit: nothing its callers read (each goes on to MariaNotePressesB, which loads A first).
 MariaClimbMove:
     jsr MariaStopMoving
     lda a:OBJ_SCROLL_BAND
@@ -50,8 +49,7 @@ MariaClimbMove_to1:
 ; HOW: zPadHeld's directions compared with the tables by state less 5; INC of zFieldC4; MariaSetAnimation with
 ; OBJ_ANIMATION by the tail JMP.
 ; WAITS: no.
-; Entry: nothing. Exit: as the last compare or test, the INC, the stores (A the state), or MariaSetAnimation; Y the
-; index, V from its subtract or the forced press's TST.
+; Entry: nothing. Exit: nothing its callers read (each reaches it by a tail JMP that ends her state's frame).
 MariaClimbPad:
     lda a:OBJ_STATE
     sec
@@ -120,8 +118,7 @@ MariaClimbPad_at4:
 ; HOW: MariaClimbMove, MariaNotePressesB, MariaJumpOrClimb and MariaClimbLetGo; MariaReadAtOffset; MariaTryItemCrash,
 ; MariaItemOrAttack, MariaClimbPad by their tail JMPs; MariaSetAnimationZero, MariaSpeedWalk.
 ; WAITS: no.
-; Entry: X and Y the caller's. Exit: as the routine it ended in; going up, A $15, N and Z from it, with Y and C as
-; MariaSpeedWalk left them.
+; Entry: nothing. Exit: nothing its caller reads.
 MariaClimbLowFrame:
     jsr MariaClimbMove
     jsr MariaNotePressesB
@@ -174,7 +171,7 @@ MariaClimbLowFrame_at2:
 ; animation $20 and step 1 in the state she is in.
 ; HOW: MariaAttack's Z; the JMP into MariaStandAttack past its state's store.
 ; WAITS: no.
-; Entry: X and Y the caller's. Exit: as MariaAttack, or MariaStandAttack.
+; Entry: nothing. Exit: nothing its callers read (each reaches it by a tail JMP that ends her state's frame).
 MariaClimbAttack:
     jsr MariaAttack
     beq MariaClimbAttack_at0
@@ -188,7 +185,7 @@ MariaClimbAttack_at0:
 ; WHAT IT DOES: A step of the hold that waits on her animation; when it has stopped, she is back in her ledge's hold.
 ; HOW: MariaAnimationWait, which ends the step while the animation runs; the tail JMP to MariaClimbHold.
 ; WAITS: no.
-; Entry: nothing. Exit: as MariaAnimationWait, or MariaClimbHold.
+; Entry: nothing. Exit: nothing its caller reads.
 MariaClimbWait:
     jsr MariaAnimationWait
     jmp MariaClimbHold
@@ -202,7 +199,7 @@ MariaClimbWait:
 ; HOW: MariaJumpOrClimb and the JMP to MariaJump; DEC or INC of the reach; MariaAnimationTick; MariaClimbFacings by
 ; state less 5 or 7; the tail JMP to MariaStopX.
 ; WAITS: no.
-; Entry: nothing. Exit: as the routine it ended in.
+; Entry: nothing. Exit: nothing its caller reads.
 MariaClimbAcross:
     jsr MariaJumpOrClimb
     bcc MariaClimbAcross_at0
@@ -263,7 +260,7 @@ MariaClimbAcross_to1:
 ; HOW: MariaJumpOrClimb and the JMP to MariaJump; DEC of OBJ_HURT_TIMER; the AND with zPadHeld; MariaSetAnimation or a
 ; branch to MariaClimbHold.
 ; WAITS: no.
-; Entry: nothing. Exit: as the routine it ended in; turned, as MariaSetAnimation.
+; Entry: nothing. Exit: nothing its caller reads.
 MariaClimbTurn:
     jsr MariaJumpOrClimb
     bcc MariaClimbTurn_at0
@@ -290,7 +287,7 @@ MariaClimbTurn_at1:
 ; WHAT IT DOES: Step 4, going up onto the ledge: when her animation has stopped, she stands.
 ; HOW: MariaAnimationRunning's Z; the tail JMP to MariaStand.
 ; WAITS: no.
-; Entry: nothing. Exit: as MariaAnimationRunning, or MariaStand.
+; Entry: nothing. Exit: nothing its caller reads.
 MariaClimbUp:
     jsr MariaAnimationRunning
     beq MariaClimbUp_at0
@@ -304,7 +301,7 @@ MariaClimbUp_at0:
 ; wait, across, wait, wait, the item crash).
 ; HOW: MariaStepIndex, then the JMP (table,X).
 ; WAITS: no.
-; Entry: X and Y the caller's. Exit: as the step's handler, after A and X the step doubled and C its bit 7.
+; Entry: nothing. Exit: nothing its caller reads.
 MariaStateClimbHigh:
     jsr MariaStepIndex
     jmp (MariaClimbHighSteps,x)
@@ -316,7 +313,7 @@ MariaStateClimbHigh:
 ; (by state less 7, doubled, plus 4): with bit 2 there, the pad; else she stands.
 ; HOW: as MariaClimbLowFrame, with PadOverrides from its third byte and the tail JMPs to MariaClimbPad and MariaStand.
 ; WAITS: no.
-; Entry: X and Y the caller's. Exit: as the routine it ended in.
+; Entry: nothing. Exit: nothing its caller reads.
 MariaClimbHighFrame:
     jsr MariaClimbMove
     jsr MariaNotePressesB
@@ -365,7 +362,7 @@ MariaClimbHighFrame_at3:
 ; cleared; with down held, she drops if there is a ladder below her (and stays with none); else she jumps.
 ; HOW: MariaClearPadOverrides; TST of zPadHeld; MariaLadderCheck's carry; the tail JMPs to MariaToFall and MariaJump.
 ; WAITS: no.
-; Entry: nothing. Exit: no ladder, as MariaLadderCheck; else as MariaToFall or MariaJump.
+; Entry: nothing. Exit: nothing its callers read.
 MariaClimbLetGo:
     jsr MariaClearPadOverrides
     stz a:PadForcedPressB
@@ -389,7 +386,8 @@ MariaClimbLetGo_at0:
 ; HOW: X low plus the table's byte at Y into zTemp00; Y low plus the next becomes the row, its carry the Y high's; the
 ; tail JMP to MariaReadOnScreen.
 ; WAITS: no.
-; Entry: Y the table's offset. Exit: as MariaReadOnScreen.
+; Entry: Y the offset into MariaProbeOffsets. Exit: A the answer (the result); its callers test its bit 2 and read
+; nothing else.
 MariaReadAtOffset:
     lda a:OBJ_X_LO
     clc
@@ -406,7 +404,8 @@ MariaReadAtOffset:
 ; cleared and, with down held, the answer is whether there is a ladder below her (MariaLadderCheck); else the jump.
 ; HOW: A BSR to MariaJumpPressed; its CLC and SEC tails; the tail JMP to MariaLadderCheck.
 ; WAITS: no.
-; Entry: nothing. Exit: as RichterJumpOrClimb (C the answer).
+; Entry: nothing. Exit: C (the result): set when the jump is pressed and down is not held, or down is held and
+; MariaLadderCheck found a ladder; its callers branch on C and read nothing else.
 MariaJumpOrClimb:
     bsr MariaJumpPressed
     bcc MariaJumpPressed+3
@@ -420,7 +419,7 @@ MariaJumpOrClimb:
 ; WHAT IT DOES: Keeps this frame's presses of buttons II and I in the pad's second forced press.
 ; HOW: Bit 1 of zPadPressed by a BSR to MariaOrForcedPressB, ORed in once more, then bit 0, on into it.
 ; WAITS: no.
-; Entry: nothing. Exit: A the forced press, N and Z from it. X, Y, C and V kept.
+; Entry: nothing. Exit: nothing its callers read (each goes on to MariaJumpOrClimb, which reads none of it).
 MariaNotePressesB:
     lda z:zPadPressed
     and #$02
@@ -435,7 +434,7 @@ MariaNotePressesB:
 ; WHAT IT DOES: ORs A into the pad's second forced press.
 ; HOW: ORA, STA.
 ; WAITS: no.
-; Entry: A the bits. Exit: A the new forced press, N and Z from it. X, Y, C and V kept.
+; Entry: A the bits. Exit: A the new PadForcedPressB (the result), which MariaNotePressesB ORs in again.
 MariaOrForcedPressB:
     ora a:PadForcedPressB
     sta a:PadForcedPressB
@@ -447,7 +446,8 @@ MariaOrForcedPressB:
 ; her item thrown as MariaUseItem throws it with down held.
 ; HOW: A BSR to MariaUseItem; BBR1 of zPadHeld, TST of zPadPressed; branches into MariaUseItem's CLC and its throw.
 ; WAITS: no.
-; Entry: nothing. Exit: as MariaUseItem; neither, C clear.
+; Entry: nothing. Exit: C (the result) set when an item was used, from the press or a throw; its callers branch on C
+; and read nothing else.
 MariaItemOrAttack:
     bsr MariaUseItem
     bcc MariaItemOrAttack_to1

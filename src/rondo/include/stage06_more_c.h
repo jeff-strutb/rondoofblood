@@ -42,7 +42,7 @@ void ShowFrameByArg0A9C(uint8_t slot);
 void abi_ShowFrameByArg0A9C(void);
 void SinkPairWhileStoodOn0A9C(void);
 void abi_SinkPairWhileStoodOn0A9C(void);
-void MarkAndSoundAB0A9C(uint8_t slot);
+void MarkAndSoundAB0A9C(uint8_t slot, uint8_t y);
 void abi_MarkAndSoundAB0A9C(void);
 void ShakeThenDropOnPair0A9C(void);
 void abi_ShakeThenDropOnPair0A9C(void);

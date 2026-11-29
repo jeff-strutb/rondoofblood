@@ -65,12 +65,6 @@ static void keep_flags_over_box_shim(uint8_t slot, FrameStep step, uint8_t y)
     cpu.p = pull8();
 }
 
-/* C as SteerAndBob12DC's callers pass it on to the fall: its typed C (calls_b22.c) does not return it. */
-static bool carry_after_bob_shim(void)
-{
-    return (cpu.p & P_C) != 0;
-}
-
 /* The zTemp08 and zTemp09 box and the contact test: true when the player stands on the object. */
 static bool pushing_contact(uint8_t slot, uint16_t ret)
 {
@@ -610,9 +604,8 @@ void BobFallThenState2_12DC(uint8_t slot)
     bool carry, landed;
 
     jsr_push(0xBEE8);
-    y = SteerAndBob12DC(slot);
+    y = SteerAndBob12DC(slot, &carry);
     jsr_pop();
-    carry = carry_after_bob_shim();
     jsr_push(0xBEEB);
     landed = FallToFloorA4_12DC(slot, &y, carry);
     jsr_pop();
@@ -639,9 +632,10 @@ void abi_BobFallThenState2_12DC(void)
 void BobSpawnWhileList12DC(uint8_t slot)
 {
     uint8_t y;
+    bool carry;
 
     jsr_push(0xBDCB);
-    y = SteerAndBob12DC(slot);
+    y = SteerAndBob12DC(slot, &carry);
     jsr_pop();
     jsr_push(0xBDCE);
     SpawnThreeAtStep12DC(slot, y);

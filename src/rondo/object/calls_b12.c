@@ -759,7 +759,7 @@ void abi_LoadByArg12DE(void)
  * WAITS: no.
  * Entry: X object. Exit: as the last call, compare or load left them.
  */
-void WaveAccumulate12DC(uint8_t slot)
+bool WaveAccumulate12DC(uint8_t slot)
 {
     uint8_t value;
     Sum sum;
@@ -779,14 +779,14 @@ void WaveAccumulate12DC(uint8_t slot)
     value = RD8(OBJ->work_g[slot]);
     sum = add_bytes(value, 0x04, false);
     WR8(OBJ->work_g[slot], sum.value);
-    if (!sum.carry) {
-        return;
+    if (sum.carry) {
+        WR8(OBJ->work_e[slot], 0);
+        WR8(OBJ->work_f[slot], 0);
     }
-    WR8(OBJ->work_e[slot], 0);
-    WR8(OBJ->work_f[slot], 0);
+    return sum.carry;
 }
 
 void abi_WaveAccumulate12DC(void)
 {
-    WaveAccumulate12DC(cpu.x);
+    abi_flag(P_C, WaveAccumulate12DC(cpu.x));   /* the angle step's carry, which a following fall takes */
 }

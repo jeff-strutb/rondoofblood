@@ -45,7 +45,7 @@ void ListThenBurstSix161E(uint8_t slot, uint8_t y);
 void abi_ListThenBurstSix161E(void);
 void LoadByArg12DE(uint8_t slot);
 void abi_LoadByArg12DE(void);
-void WaveAccumulate12DC(uint8_t slot);
+bool WaveAccumulate12DC(uint8_t slot);
 void abi_WaveAccumulate12DC(void);
 
 #endif

@@ -36,15 +36,6 @@ static bool walk_turn_shim(uint8_t slot, uint8_t y)
     return (cpu.p & P_C) != 0;
 }
 
-/* SteerAndBob12DC (calls_b22.c, still on the registers): X the object. */
-static void steer_and_bob_shim(uint8_t slot)
-{
-    cpu.x = slot;
-    jsr_push(0xBD6C);
-    abi_SteerAndBob12DC();
-    jsr_pop();
-}
-
 /*
  * @routine 0E0B:42E LungeFromList0E0B
  * @run 70:B42E
@@ -140,12 +131,15 @@ void abi_WalkByStateTurning0E0B(void)
  */
 void SpitWhileList12DC(uint8_t slot)
 {
-    uint8_t y = 0, facing;
+    uint8_t y = 0, facing, facing_y;
+    bool carry;                                  /* the bob's carry is not used here */
     FrameStep step;
 
-    steer_and_bob_shim(slot);
+    jsr_push(0xBD6C);
+    facing_y = SteerAndBob12DC(slot, &carry);
+    jsr_pop();
     jsr_push(0xBD6F);
-    cpu.y = SpawnWhileEarly12DC(slot, cpu.y);
+    cpu.y = SpawnWhileEarly12DC(slot, facing_y);
     jsr_pop();
     step = step_list(slot, SPIT_LIST, &y, 0xBD7A);
     if (step == FRAME_LIST_ENDED) {

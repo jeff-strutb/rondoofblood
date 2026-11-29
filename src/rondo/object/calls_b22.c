@@ -222,20 +222,23 @@ static void resident_y(uint8_t slot, uint8_t y, uint16_t ret, uint16_t run)
  * WAITS: no.
  * Entry: X object. Exit: as the last call, compare or load left them.
  */
-uint8_t SteerAndBob12DC(uint8_t slot)
+uint8_t SteerAndBob12DC(uint8_t slot, bool *carry)
 {
     uint8_t facing, target;
 
     facing = RD8(OBJ->facing_left[slot]);
     target = rd8((uint16_t)(0xBCD9 + facing));
     turn_work_angle(slot, target, 0x08, 0xBCA5);
-    WaveAccumulate12DC(slot);
+    *carry = WaveAccumulate12DC(slot);
     return facing;
 }
 
 void abi_SteerAndBob12DC(void)
 {
-    cpu.y = SteerAndBob12DC(cpu.x);            /* the Y its callers carry on */
+    bool carry;
+
+    cpu.y = SteerAndBob12DC(cpu.x, &carry);     /* the Y and carry its callers carry on */
+    abi_flag(P_C, carry);
 }
 
 /*

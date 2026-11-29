@@ -13,7 +13,7 @@
 #include "calls_b.h"
 #include "calls_b3.h"
 
-uint8_t SteerAndBob12DC(uint8_t slot);
+uint8_t SteerAndBob12DC(uint8_t slot, bool *carry);
 void abi_SteerAndBob12DC(void);
 void SteerAndBob101E(uint8_t slot);
 void abi_SteerAndBob101E(void);

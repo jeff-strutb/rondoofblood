@@ -267,13 +267,13 @@ void abi_RetreatFar101E(void)
 void StalkNear12DC(uint8_t slot)
 {
     uint8_t facing;
-    bool changed;
+    bool changed, carry;
 
     jsr_push(0xBC16);
     WalkByTable12DC(slot, 0);                                    /* Y is only the step's index */
     jsr_pop();
     jsr_push(0xBC19);
-    (void)SteerAndBob12DC(slot);
+    (void)SteerAndBob12DC(slot, &carry);                       /* its carry is not used here */
     jsr_pop();
     facing = RD8(OBJ->facing_left[slot]);
     WR8(OBJ->work_i[slot], facing);
@@ -309,12 +309,13 @@ void abi_StalkNear12DC(void)
 void RetreatFar12DC(uint8_t slot)
 {
     uint8_t facing;
+    bool carry;
 
     jsr_push(0xBCFA);
     WalkByTable12DC(slot, 0);                                /* Y is only the step's index */
     jsr_pop();
     jsr_push(0xBCFD);
-    (void)SteerAndBob12DC(slot);
+    (void)SteerAndBob12DC(slot, &carry);                       /* its carry is not used here */
     jsr_pop();
     facing = RD8(OBJ->facing_left[slot]);
     WR8(OBJ->work_i[slot], (uint8_t)(facing ^ 0x01));

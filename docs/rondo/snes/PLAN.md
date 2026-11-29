@@ -480,6 +480,17 @@ are never called: NativeRasterFrame stands for them):
   palettes on screen (6 in the BAT); within the SNES's limits. The opening after the file menu (13-14 BG palettes) is
   5.3's, not this.
 
+**The 96 trap sites (codemap, measured).** native.py's graph of boot04-06 walked from the title's and the menu's
+entries: the mode handlers ModeBoot (0), ModeAttract (2) and ModeStageLoad (4) (FrameModeDispatch's table cut there:
+the other modes run in other memories), the frame interrupt's calls under the title's banks (the frame overlay's two
+entries, MPR4-6 $6C/$6F/$74; the sprite writer, MPR3-5 $68/$72/$6F; NextRandom), following every successor and call
+codemap found. **50 are on that path:** DispatchSceneObject 1, EffectDispatch00C5 1, MenuStepDispatch 1, ScriptAdvance 1, ScriptPlaceObject 4, ScriptPlaceObjectFrame 3, ScriptPlaceObjectKind2 3, ScriptPlaceObjectState 2, ScriptPlaceObjectTimed 5, ScriptPlaceTitleObjectA 4, ScriptPlaceTitleObjectB 4, ScriptPlayAdpcm 1, ScriptPlayTrack 1, ScriptSound 1, ScriptStartList 1, ScriptStartListAndClear 1, ScriptStartSlotKind1 1, ScriptStartSlotKind2 1, ScriptStartSlotKind3 1, ScriptStep 3, StepObjectFrames 6, VramListFromIndex 4. They are pointers read through windows whose banks codemap does not know
+at the site (the object scripts' interpreter, the title's object placing, VramListFromIndex) and three jumps through
+tables or pointers; each needs its pointer's reach listed (native.py POINTERS, from the scripts' tables) or a native.
+**46 are not reached** on codemap's graph from those entries: CameraModeVertical 2, ContinueFade 16, DrawGlyphText 15, JumpThroughRecord 1, LookUpTerrainBelow 1, LookUpTerrainBelowAlt 1, MoveOnMap 2, MovePlayerYIfMoving 1, PlaceObjectList 5, PlayerAndCameraFrame 1, RunStreamRecord 1. Not a proof beyond codemap's graph: past the
+on-path jumps codemap could not follow (DispatchSceneObject's pointer jump, MenuStepDispatch's table, EffectDispatch00C5)
+the graph has no edges, so those three must be resolved first and the walk run again before the 46 count as proven.
+
 **Files.** New, the title/menu agent's: `tools/snes/native/title.s` (the title's natives), `menu.s` (the file menu's
 text, glyphs and name entry), `menufx.s` (the C5 overlay's palette and list copies, from palette.s's and vlist.s's
 logic). **Shared files that must change** (the stage 0 agent's; to be agreed before building):

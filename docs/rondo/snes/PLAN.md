@@ -232,6 +232,15 @@ composed again each frame: the screen tiles it covers are a median 219 (7,008 by
 bytes) a frame, against ~3,700 bytes a vertical blank. Priorities, overlaps, palettes and the placement rerun (points
 1, 2, 4, 5) were not measured: point 3 already rules out a pixel-exact BG2 within the vertical blank.
 
+**Is the prologue input-free? No** (the question for an exact build-time schedule). Code: RichterFrame (01B9:04B,
+asm/rondo/object/richter_state.s) gives Richter a forced pad while OBJ_WORK_E counts down, then calls RichterReadPad
+and acts on zPadHeld/zPadPressed (RichterStateFrame, 01B9:1BE, reads zPadPressed). Measured: the cart's 3,000 frames
+traced with no input and again with random presses from frame 300 (seed 5): the object tables equal up to game frame
+1,541, then differ in 988 of the 2,522 game frames compared: Richter (slot 0, set 0) in 988, his weapon and
+items (slots $50 and $18, set 8) in 315 and 159, Death (slot $19, set 4) in 152, and objects of sets 1 and 3 in 26-35.
+So from game frame ~1,542 the prologue's object frames are not a function of the game frame alone: an exact schedule
+built from one run does not hold for another; the placement for those objects needs a plan that holds for any input.
+
 **The interface spec for porters (draft).** A hand-ported routine: reads and writes the game's RAM at the
 decompilation's addresses (work RAM $2000-$3FFF as BW-RAM bank $40, zero page in I-RAM with D = 0: the game state
 exact to the C); reads the stage's data from the build's SNES-form tables at 24-bit addresses (rom_alloc symbols: no

@@ -4,7 +4,7 @@
 ; WHAT IT DOES: Homes on the point 24 above slot $10; cleared on reaching it or after OBJ_WORK_E frames.
 ; HOW: The calls in turn.
 ; WAITS: no.
-; Entry: X object. Exit: as the last call, compare or load left them.
+; Entry: X object. Exit: no caller reads a register after it.
 HomeAboveSlot16_0E0C:
     lda #$FA
     sta z:zTemp10
@@ -92,7 +92,7 @@ HomeAboveSlot16_0E0C_at1:
 ; WHAT IT DOES: Loads above the player's place offset by OBJ_WORK_G, with its list and turning rate, then AnimateByWorkF10CD.
 ; HOW: The calls in turn.
 ; WAITS: no.
-; Entry: X object. Exit: as the last call, compare or load left them.
+; Entry: X object. Exit: no caller reads a register after it.
 LoadAboveByWork10CDLists = $C4C5 ; list by choice
 LoadAboveByWork10CDOffsets = $C4D3 ; X offset by choice
 LoadAboveByWork10CDRates = $C4E3 ; angle step word by choice
@@ -131,7 +131,7 @@ LoadAboveByWork10CD:
 ; WHAT IT DOES: Rises with a sideways sway; cleared above the band, off its sides or above the screen.
 ; HOW: The calls in turn.
 ; WAITS: no.
-; Entry: X object. Exit: as the last call, compare or load left them.
+; Entry: X object. Exit: no caller reads a register after it.
 FlutterUpUntilOff10CD:
     lda a:OBJ_Y_HI,x
     bmi FlutterUpUntilOff10CD_at0
@@ -188,7 +188,7 @@ FlutterUpUntilOff10CD_at2:
 ; WHAT IT DOES: Picks a new point at random as its time runs out, then HomeAroundSlot16_13FC.
 ; HOW: The calls in turn.
 ; WAITS: no.
-; Entry: X object. Exit: as the last call, compare or load left them.
+; Entry: X object. Exit: no caller reads a register after it.
 TimeThenOrbit13FC:
     lda a:OBJ_WORK_J,x
     bne TimeThenOrbit13FC_at0
@@ -209,7 +209,7 @@ TimeThenOrbit13FC_at0:
 ; WHAT IT DOES: Flies turning toward a point about slot $10, speeding up to the shared limit on target.
 ; HOW: The calls in turn.
 ; WAITS: no.
-; Entry: X object. Exit: as the last call, compare or load left them.
+; Entry: X object. Exit: no caller reads a register after it.
 HomeAroundSlot16_13FCPoints = $BBBB ; x and y offsets by choice
 HomeAroundSlot16_13FC:
     lda a:OBJ_WORK_F,x
@@ -287,7 +287,7 @@ HomeAroundSlot16_13FC_at0:
 ; WHAT IT DOES: Faces the player; counts OBJ_WORK_K down into HomeOnPoint16CB, and at 0 reloads it and steps the state.
 ; HOW: The calls in turn.
 ; WAITS: no.
-; Entry: X object. Exit: as the last call, compare or load left them.
+; Entry: X object. Exit: no caller reads a register after it.
 TimeThenHome16CB:
     jsr VecSideOfPlayer
     and #$01
@@ -308,7 +308,7 @@ TimeThenHome16CB_at0:
 ; WHAT IT DOES: Flies on its heading turning to one of the points, speeding up on target and slowing off it.
 ; HOW: The calls in turn.
 ; WAITS: no.
-; Entry: X object. Exit: as the last call, compare or load left them.
+; Entry: X object. Exit: no caller reads a register after it.
 HomeOnPoint16CBPoints = $B510 ; x and y words by choice
 HomeOnPoint16CB:
     lda #$30
@@ -393,7 +393,7 @@ HomeOnPoint16CB_at2:
 ; WHAT IT DOES: Cleared without slot $16's kind $23; else placed beside it, then HoldPlayer16CC.
 ; HOW: The calls in turn.
 ; WAITS: no.
-; Entry: X object. Exit: as the last call, compare or load left them.
+; Entry: X object. Exit: no caller reads a register after it.
 FollowSlot16ThenHold16CCSides = $BB69 ; vx_hi by slot
 FollowSlot16ThenHold16CC:
     lda a:OBJ_KIND+22
@@ -424,7 +424,7 @@ FollowSlot16ThenHold16CC_at1:
 ; WHAT IT DOES: A weak hit takes hold of the player; held on screen it draws him to itself and moves him with its speed.
 ; HOW: The calls in turn.
 ; WAITS: no.
-; Entry: X object. Exit: as the last call, compare or load left them.
+; Entry: X object. Exit: no caller reads a register after it.
 HoldPlayer16CCSteps = $BB6B ; step by sign
 HoldPlayer16CC:
     lda z:zGameSubMode

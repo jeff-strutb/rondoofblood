@@ -1,0 +1,48 @@
+; mailbox.inc -- the sound mailbox: how the SA-1's game asks for sound, music and CD audio, and what the
+; S-CPU, which alone reaches the SPC700's ports and the MSU-1, tells it back. docs/rondo/snes/SOUND.md,
+; "The mailbox", is the full description; this file is the interface both sides assemble with.
+;
+; One ring of two-byte requests, in the order the game made them (a sound command, a frame tick and a CD
+; play keep their order). The SA-1 writes an entry at MbHead and then moves MbHead on; the S-CPU reads
+; from MbTail up to MbHead once a frame (SoundService) and moves MbTail on. Each side writes only its own
+; index. Full (MbHead + 1 = MbTail), the SA-1 waits: the S-CPU empties it every frame.
+;
+; Where it lives: SND_MBOX, 64 bytes both processors reach. The default is the last 64 bytes of the
+; SA-1's I-RAM ($00:37C0-$37FF on both buses); the runtime's owner places it (define SND_MBOX before
+; including this file to move it). The test cart, which has no SA-1, puts it in work RAM.
+
+.ifndef SND_MBOX
+SND_MBOX = $0037C0
+.endif
+
+MbHead      = SND_MBOX + $00    ; SA-1 writes: the next entry it fills (0-15)
+MbTail      = SND_MBOX + $01    ; S-CPU writes: the next entry it reads (0-15)
+MbStatus    = SND_MBOX + $02    ; S-CPU writes, each frame: see MBS_ below
+MbVoice     = SND_MBOX + $03    ; S-CPU writes: the last ADPCM voice command the sound driver passed on
+MbDataOwner = SND_MBOX + $04    ; the MSU-1 data port's user (MBD_ below): see SOUND.md, "MSU-1"
+MbCdTrack   = SND_MBOX + $05    ; S-CPU writes: the CD track (game numbering) playing, $FF none
+MbAudioFrames = SND_MBOX + $06  ; S-CPU writes: 16-bit, frames since the MSU-1 track started (for a scene's sync)
+MbRing      = SND_MBOX + $10    ; 16 entries of 2 bytes: kind, value
+MB_ENTRIES  = 16
+
+; Kinds. Each names the original call it stands for.
+MB_SOUND    = $00   ; SoundCommand: value the command (SoundStopAll: $FF, the same stop)
+MB_TICK     = $01   ; SoundFrameTick: value bit 0 the game's zPaused bit 0
+MB_CDONCE   = $02   ; CdPlayOnce: value the game's track (CdTrackTable index)
+MB_CDREPEAT = $03   ; CdPlayRepeat, CdPlayAgain: value the track
+MB_CDSEEK   = $04   ; CdSearchTrack: value the track; the MSU-1 opens it so its play starts at once
+MB_CDFADE   = $05   ; cd_fade: value the fade ($00 off, $08 6.0 s, $0C 2.5 s; bit 1 the voice's, else the CD's)
+MB_CDSTOP   = $06   ; cd_pause: the CD's audio stops
+MB_VOICE    = $10   ; reserved: an ADPCM voice, pending Jeff's ruling (SOUND.md, "Rulings needed")
+MB_STREAM   = $11   ; reserved: AdpcmPlayFromDisc (a cutscene's voice line), value its record
+MB_VOICESTOP = $12  ; reserved: ad_stop
+
+; MbStatus bits
+MBS_MSU     = $01   ; an MSU-1 is there
+MBS_CD      = $02   ; the MSU-1's audio is playing
+MBS_SPC     = $04   ; the sound driver is running
+MBS_FADING  = $08   ; a fade is going
+
+; MbDataOwner
+MBD_NONE    = $00
+MBD_VIDEO   = $01   ; the scene engine streams pictures from the MSU-1 data port

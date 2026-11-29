@@ -1,0 +1,160 @@
+; main.s -- the sound test cart: a plain LoROM cart, no SA-1, that uploads the native SPC700 driver and plays
+; a schedule of the game's sound effects and music through the mailbox, as the SA-1's game would post
+; them, and one CD track on the MSU-1. The schedule is SCHEDULE below; tools/snes/sound/check.py runs the
+; same schedule through the decompilation's own driver (psgref) and compares.
+
+.p816
+.smart
+
+.include "mailbox.inc"
+.import SpcUpload, SoundInit, SoundService
+.import __SPCIMG_LOAD__
+
+.segment "TESTBSS"
+Frame:  .res 2
+Sched:  .res 2
+Nmi:    .res 1
+PushKind: .res 1
+PushValue: .res 1
+
+.segment "CODE"
+.a8
+.i16
+Reset:
+    sei
+    clc
+    xce
+    rep #$38
+    ldx #$1FFF
+    txs
+    lda #$0000
+    tcd
+    sep #$20
+    pha
+    plb
+    lda #$80
+    sta $2100                   ; forced blank: no picture
+    stz $4200
+    ldx #0
+:   stz $0300,x                 ; the mailbox and the test's work RAM
+    inx
+    cpx #$0100
+    bne :-
+    lda #^__SPCIMG_LOAD__
+    ldx #.loword(__SPCIMG_LOAD__)
+    ldy #$8000
+    jsr SpcUpload
+    jsr SoundInit
+    rep #$20
+    stz Frame
+    stz Sched
+    sep #$20
+    lda #$80
+    sta $4200                   ; NMI on
+@frame:
+    stz Nmi
+:   lda Nmi
+    beq :-
+    jsr Post                    ; the frame's requests, then its tick
+    jsr SoundService
+    rep #$20
+    inc Frame
+    sep #$20
+    bra @frame
+
+; Post: the schedule's entries for this frame, then a tick.
+Post:
+    ldx Sched
+@more:
+    rep #$20
+    lda f:SCHEDULE,x
+    cmp Frame
+    sep #$20
+    bne @tick
+    lda f:SCHEDULE+2,x
+    xba
+    lda f:SCHEDULE+3,x
+    jsr Push
+    inx
+    inx
+    inx
+    inx
+    stx Sched
+    bra @more
+@tick:
+    lda #MB_TICK
+    xba
+    lda #0                      ; not paused
+    ; fall into Push
+
+; Push: B the kind, A the value: an entry at MbHead, as the SA-1's side does it.
+Push:
+    sta PushValue
+    xba
+    sta PushKind
+    rep #$20
+    lda MbHead
+    and #$000F
+    asl a
+    tay
+    sep #$20
+    lda PushKind
+    sta MbRing,y
+    lda PushValue
+    sta MbRing+1,y
+    lda MbHead
+    inc a
+    and #MB_ENTRIES - 1
+    sta MbHead
+    rts
+
+NmiHandler:
+    php
+    sep #$20
+    pha
+    lda #1
+    sta f:Nmi
+    lda f:$004210
+    pla
+    plp
+    rti
+
+IrqHandler:
+    rti
+
+SCHEDULE:
+    .word 10
+    .byte MB_CDREPEAT, $07      ; stage 1's track (StageTrack[0] = 7)
+    .word 20
+    .byte MB_SOUND, $01         ; a tone effect
+    .word 120
+    .byte MB_SOUND, $09         ; noise
+    .word 360
+    .byte MB_SOUND, $1D         ; high notes (periods under 28)
+    .word 440
+    .byte MB_SOUND, $3D         ; a paired effect: noise on one, a tone on the other
+    .word 740
+    .byte MB_SOUND, $17
+    .word 860
+    .byte MB_SOUND, $5D         ; PSG music, six channels
+    .word 1220
+    .byte MB_SOUND, $FE         ; the music's fade
+    .word 1400
+    .byte MB_CDFADE, $0C        ; the CD faded, 2.5 s
+    .word $FFFF
+
+.segment "HEADER"
+    .byte "RONDO SOUND TEST     "   ; $FFC0 title
+    .byte $20                       ; LoROM
+    .byte $00                       ; ROM only
+    .byte $07                       ; 128 KB
+    .byte $00, $00, $33, $00
+    .word $FFFF, $0000
+.segment "VECTORS"
+    .word 0, 0, 0, 0, 0, .loword(NmiHandler), 0, .loword(IrqHandler)      ; native: -, -, COP, BRK, ABORT, NMI, -, IRQ
+    .word 0, 0, 0, 0, 0, 0, .loword(Reset), 0                   ; emulation: ..., RESET, IRQ/BRK
+
+.segment "SPCIMG"
+    .incbin "spc.img", 0, $8000
+.segment "SPCIMG2"
+    .incbin "spc.img", $8000

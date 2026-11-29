@@ -117,6 +117,56 @@ classifies it (the memories at each scene load, not only at their end; the chann
   (found by the prototype; the original's RAM in the prologue confirms it). Each stage's phases are taken
   from the original's RAM at the stage (Beetle), as done for stage 0.
 
+## 4a. The native rule: what in the cart breaks it, and the native design (2026-11-29; design, not built)
+
+CLAUDE.md's rule (Jeff: "We are NOT building a static recombination here. We are NOT trying to imitate a PCE. True
+native snes port to true native snes hardware capabilities.") against the cart as it stands at 76225753. Shares are
+of the SA-1's profile samples (`ncart.py --prof`, nprof.py, 55 frames a dump, the idle loop counted): normal play
+(SA-1 frame ~1340), the opening frames (~90), the mask stretch (~1200).
+
+| Part of the cart | What it takes in, and where | Imitation or build-time conversion | Profile share | The native replacement |
+|---|---|---|---|---|
+| The game code | native.py/translate.py: the HuC6280 code translated per bank copy (game.s) | Imitation: static recompilation | all of the game logic | Hand-ported 65816 from the decompilation's asm and C, routine by routine (FEASIBILITY "Game logic") |
+| Sprites | the translated writer (loose_0261_000) builds a PCE SAT entry in zp $00-$07; sprites.s SatEntry, EmitCell, Piece16Tall, the slot cache (CellSlotW, SlotCellW, KeyW, FreeScan, Rehome, Plan*), PalSlot, SatDone turn it into OAM by PCE cell number | Imitation: a PCE SAT converted to OAM each frame, PCE cell numbers mapped to SNES VRAM at run time | 46.4% normal play, 39.7% opening, 23.0% mask stretch | Metasprites (below): the object code writes OAM from the object state; tiles placed at build time |
+| In-place sprite graphics edits | vram.s NVReadWord/NVWriteWord/NVGetN/NVPutN/NVCellPlace/NVCellOwn, CellPool; AndVramData, OrVramData, MaskVramRowsRandom, BlendStageTileRows: PCE VRAM word addresses, PCE planar words, re-uploaded as SNES tiles | Imitation: PCE VRAM addressing and format at run time | 8.1% opening, 44.9% mask stretch | The edits retargeted at build time to the SNES tiles they change (tile, plane, row as SNES addresses); the hand-ported routines change SNES-format tiles in a BW-RAM copy and queue their DMA |
+| Background map | map.s NativeMapWrite (BatWords shadow, MapFold, MapPut into MapBuf/MapCol), NativeBatRead (terrain reads the BAT back), CopyTileBlockToVram, NativeTileWord, NativeMapRebuild; vlist.s BAT ops | Imitation: the PCE BAT shadowed and folded | 1.3% / 0.7% / 0.4% | The stage's blocks converted at build time to SNES tilemap entries in the SNES map's layout; the hand-ported map streaming writes SNES entries; terrain from the game's own block data, not read back from a map |
+| Colours | video.s NativeColour (GRB333 -> BGR555 each write), BgPalShadow, the palette 8-15 mapping; palette.s LoadPackedPalette, EffectColour/EffectFade reading colours back (NativeColourRead) | Imitation: PCE palette writes converted per write | under 0.1% | Palettes converted at build time to BGR555 with their SNES palette numbers; fades and flashes hand-ported to step BGR555 |
+| Raster effects | raster.s: the PCE's per-band scroll writes and RCR steps turned into an HDMA table each frame | Imitation: PCE scroll writes to raster tables | 0.7% / 0.6% / 0.4% | The effects hand-ported to build their HDMA tables (and windows, colour math) from the game's state |
+| Sound driver | spc/driver.asm: the game's PSG driver re-run on the SPC700 over PSG channel parameters (period, control, balance, 5-bit wave) that OutUpdate maps to the S-DSP each tick; PITCHTAB by PSG period; the PSG's LFSR noise as a 16 KB BRR sample | Imitation: a reproduction of the PSG (the rule's own example) | SA-1: 0.1% (the S-CPU and SPC700 carry it) | The music and effects converted at build time from the game's sequences to an SNES driver's own format (notes as S-DSP pitches, envelopes as ADSR/GAIN, the waveforms as BRR instruments, noise by the S-DSP or a designed sample), played by a native driver. **Conflicts with the sound rulings 1-2 and 5 (SOUND.md 8): needs Jeff** |
+| CD audio, voices | snd.s/soundcall.s: mailbox entries named for the PCE calls (cd_play's track + 1, AdpcmLoad's image numbers, BIOS argument semantics); the SoundCommand model returning the original's C and V and A = MPR4 | Partly: the MSU-1 and BRR voices are native, but the calls keep the PCE BIOS's shape and MPR4 | 0.1% | The hand-ported game asks the MSU-1 for its track and the SPC700 for its voice directly; no BIOS-shaped calls, no MPR4 return |
+| Banks and memory | the PCE's logical map in BW-RAM bank $40 ($6A at $4000 ...), ROM_LAYOUT window banks, POINTERS, db_runs, snd_mprs, MPR save bytes | Imitation: MPR-style bank handling | inside the translated code | The cart's own layout: data at SNES addresses by rom_alloc, 24-bit pointers, no windows |
+| The frame | frame.s FrameInterrupt/LateFrame: the VDC's vertical blank interrupt and the frame overlay's entries; sa1.s takes an S-CPU IRQ as the VDC's | Imitation: the PCE frame and vsync model | ~1% | An SNES frame: the S-CPU's NMI starts the SA-1's game frame; double-buffered OAM, CGRAM, tilemap and HDMA handed to the vertical blank |
+| VRAM lists, scenes | vlist.s RunListChannel0251 and NativeVlScene run the game's list kinds; vlists.py converts the lists' graphics at build time | Mixed: the graphics are converted at build time (allowed), the list machinery keeps PCE VRAM addresses | small | The lists become build-time load records (SNES VRAM address, ROM source, length) the hand-ported loader DMAs |
+
+**The sprite design (native).**
+- *Build time:* every stage's sprite sets (SpriteSetTable at $81A3 in the frame overlay, a word a set: the set's frame
+  table; a frame: a count, then 5 bytes a part: SAT word 3's high byte (width, height, flips), Y and X offsets, the
+  pattern's low byte, the pattern's high bits with priority and palette; spritedefs.py reads them all) become SNES
+  metasprites: per frame, its SNES objects (16 x 16 and 32 x 32, a 32 x 64 as two, a 16 x 64 as four), each with its
+  X/Y offset, its SNES tile, its flips and its palette bits; the mirrored form (SpriteMirrorWidth) made at build time.
+  The pattern numbers (PCE VRAM cells) are resolved to SNES tiles by where the build places each cell's graphics: the
+  lists that load sprite graphics (vlists.json; the cellog's load points: the entry, stage frames 11, 912, 1497,
+  4652) give each stage part's cell contents, and the part plan (2b) gives each its SNES tile.
+- *Run time:* the hand-ported object drawing (WriteObjectSprites/EmitObjectSprites' logic) takes each object's set,
+  frame, position, facing and palette byte and copies its metasprite into OAM: X/Y added, flips applied, the
+  palette (the object's palette byte replaces or adds, as EmitObjectSprites does) as the SNES palette the stage
+  part's palette plan gives it. No SAT, no cell lookups, no slot cache.
+- *What cannot be fixed at build time (evidence):* (1) the graphics a stage part needs in interactive play depend on
+  the player (the prologue's run is input-free, later stages are not): the part plan covers the measured runs, and a
+  frame not in them needs its tiles streamed: an SNES-native VRAM tile cache keyed by the build-time tile numbers,
+  filled by DMA from ROM (SNES-format tiles), not by PCE cells; (2) Richter's streamed patterns (cells $182-$187,
+  reloaded every few frames by the list channel: cellog 256-484 frames each in the prologue) are animation frames
+  DMA'd into fixed SNES tiles, the source chosen by the hand-ported routine from build-time SNES-format graphics;
+  (3) the masks and blends (MaskVramRowsRandom with zRandom, BlendStageTileRows by StageBlendStep) are computed at
+  run time, on SNES tiles at build-time addresses; (4) frames with more than eight sprite palettes (two in the
+  prologue's census, none in three cart runs) need the stage part's palette plan, decided at build time.
+- *Expected* (from the profile and an estimate of the native path: ~40 SA-1 cycles an OAM object copied from a
+  metasprite, ~100 an object, a frame's ~60 objects and ~30 objects): the sprite path from 46% of normal play's
+  samples (about 30% of a frame) to about 3% of a frame; the opening frames from 103-112% to about 75-80% (one
+  vertical blank each); the mask stretch's edits from ~45% of its samples to a few percent (whole tiles changed in
+  SNES format, no per-word lookups); SA-1 frames finished of 3,000 from 2,627 to about 2,900 (the boot's ~85 and a few
+  long frames remain).
+
 ## 5. Work order for stage 0 (the next prototype)
 
 1. Rebuild the translator's output without imitation: every window operand and pointer table resolved at

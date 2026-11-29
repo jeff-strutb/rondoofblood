@@ -17,6 +17,8 @@
 .i8
 
 ; A = the byte at (zTemp00),y / (zTemp02),y under the frame overlay's banks (MPR4-6 $6C $6F $74); flags from it.
+.a8
+.i8
 Rd00:
     bit z:zTemp01
     bmi :+
@@ -30,6 +32,8 @@ Rd00:
     plb
     ora #$00
     rts
+.a8
+.i8
 Rd02:
     bit z:zTemp03
     bmi :+
@@ -49,6 +53,8 @@ Rd02:
 ; the list, Y its place. Exit: A the block pointer's low byte, Y 9, N 1, Z 0 (the count's last DEC), C from the
 ; pointer's add; X kept; zTemp02-03 past the last block, zTemp04 shifted out, zTemp05 $FF.
 NVceAddr = NativeScratch+40
+.a8
+.i8
 Native_LoadPackedPalette:
     stx a:.loword(NativeScratch+42)
     jsr Rd00
@@ -109,6 +115,8 @@ Native_LoadPackedPalette:
 
 ; X (16-bit) a colour index: A (16-bit) its PC Engine word, read back from CgBuf (the inverse of NativeColour:
 ; a five-bit v back to three bits is v >> 2). 16-bit A and X; X kept.
+.a8
+.i8
 NativeColourRead:
     .a16
     .i16
@@ -149,6 +157,8 @@ NativeColourRead:
 
 ; EffectColour0251 (0251:4FF): kind 3 of the palette effects: one colour from the list the slot's script names
 ; (the overlay's list table, $9406, or for a negative number the table at $8A0D), then the slot given back.
+.a8
+.i8
 Native_EffectColour0251:
     lda a:ScriptSlotScript,x
     bmi @neg
@@ -200,6 +210,8 @@ Native_EffectColour0251:
 ; each lose a step of red, green and blue (the colours read back, stepped in SavedColoursLo as the original
 ; does, written again); after eight rounds the slot is given back.
 EffectFade0251Lists = $89E5
+.a8
+.i8
 Native_EffectFade0251:
     lda a:ScriptSlotTimer,x
     beq @round

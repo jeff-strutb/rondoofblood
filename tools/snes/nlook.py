@@ -45,7 +45,21 @@ def main():
     print("SA-1 frames finished: %d; interrupts taken: %d; ready %d" % (frames, ir[0x208], ir[0x205]))
     if code:
         labs = labels()
-        if code & 0x8000:
+        if code == 0xFFEB:
+            print("stopped: a native entered with 16-bit registers, called from %s" % near(0xC10000 | ((where + 1) & 0xFFFF), labs))
+        elif code == 0xFFEC:
+            print("stopped: BRK or COP at $%06X (the SA-1 ran into something not code; sa1.s Sa1Brk)" % where)
+        elif code in (0xFFED, 0xFFEE):
+            print("stopped: a frame's return (%s) out of the code (sa1.s, frame.s)" % ("RTL", "RTI")[code - 0xFFED])
+        elif code == 0xFFEF:
+            print("stopped: a frame interrupt's handler returned with the stack moved (sa1.s)")
+        elif 0xFFE0 < code < 0xFFEF:
+            print("stopped: the frame's call %d returned with the stack moved (frame.s, CHKS)" % (code - 0xFFE0))
+        elif code == 0xFFF0:
+            print("stopped: the stack ran down to $0140; the frame interrupt came in at %s ($%06X)" % (
+                near(where, labs), where))
+        elif code & 0x8000 and code < 0xFFF0 and code not in (0xFFF7, 0xFFF8, 0xFFF9, 0xFFFA, 0xFFFB, 0xFFFC,
+                                                                0xFFFD, 0xFFFE, 0xFFFF):
             miss = sorted(set(info["natives_used"]) - set()) if False else None
             missing = info["natives_missing"]
             n = code & 0x7FFF
@@ -55,6 +69,16 @@ def main():
             t = [x for x in info["traps"] if x[0] == code]
             print("stopped: trap %d %s at %s" % (code, t[0][1:] if t else "", near(where - 3, labs)))
     bw = os.path.join(d, name + ".bwram")
+    if os.path.exists(bw) and "--pcs" in sys.argv:
+        b = open(bw, "rb").read()
+        labs = labels()
+        n = ir[0x208]
+        print("where the last interrupts came in (IRQ count before it, PB:PC, data bank, S, nesting):")
+        for i in range(16, 0, -1):
+            k = (n - i) & 0x3F
+            pc, pb, db, sp, lvl = struct.unpack_from("<HBBHB", b, 0xC00 + 8 * k)
+            print("  %3d  %02X:%04X %s  B %02X S %04X level %d" % (
+                (n - i) & 0xFF, pb, pc, near(pb << 16 | pc, labs) if pb == 0xC1 else "", db, sp, lvl))
     if os.path.exists(bw):
         b = open(bw, "rb").read()
         idx, = struct.unpack_from("<H", ir, 0x20A)

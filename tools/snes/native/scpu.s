@@ -8,7 +8,7 @@
 .smart -
 .include "native.inc"
 
-.import Sa1Reset, Sa1Irq, Sa1Nmi
+.import Sa1Reset, Sa1Irq, Sa1Nmi, Sa1Brk
 .import __SCPU_LOAD__, __SCPU_RUN__, __SCPU_SIZE__
 
 IR      = $3000                 ; I-RAM as the S-CPU sees it: IR+TrapCode etc.
@@ -201,6 +201,7 @@ Nmi:
     sta $210E
     lda IR+VBg1V+1
     sta $210E
+    jsr MoveUploads
 @pad:
     lda $4212
     and #$01
@@ -294,6 +295,125 @@ MoveMapBlock:
     .a16
     rts
 
+; The tile uploads the SA-1 queued (native.inc VUpQueue), in their order, 1 KB at a time (about six lines of DMA)
+; while the time allows: in the vertical blank (lines 225-253) with the display on; with it forced blank, until
+; line 200 of the next frame. What is left goes at the next vertical blank.
+MoveUploads:
+    .a8
+    .i16
+@next:
+    lda IR+VUpHead
+    cmp IR+VUpTail
+    bne :+
+    rts
+:   jsr VLine
+    cmp #225
+    bcs @inblank
+    lda IR+VInidisp             ; before line 225: only in forced blank, and before line 200
+    bmi :+
+    rts
+:
+    rep #$20
+    .a16
+    lda VNow
+    cmp #200
+    sep #$20
+    .a8
+    bcc @move
+    rts
+@inblank:
+    lda IR+VInidisp
+    bmi @move
+    rep #$20
+    .a16
+    lda VNow
+    cmp #254
+    sep #$20
+    .a8
+    bcc @move
+    rts
+@move:
+    rep #$20
+    .a16
+    lda IR+VUpHead
+    and #$00FF
+    asl a
+    asl a
+    asl a
+    tax
+    lda IR+VUpQueue+5,x
+    cmp #$0400
+    bcc :+
+    lda #$0400
+:   sta UpChunk
+    sta $4305
+    lda IR+VUpQueue+3,x
+    sta $2116
+    lda IR+VUpQueue,x
+    sta $4302
+    sep #$20
+    .a8
+    lda IR+VUpQueue+2,x
+    sta $4304
+    lda #$80
+    sta $2115
+    lda #$01
+    sta $4300
+    lda #$18
+    sta $4301
+    lda #$01
+    sta $420B
+    rep #$21
+    .a16
+    lda IR+VUpQueue,x           ; the entry moved on by the chunk
+    adc UpChunk
+    sta IR+VUpQueue,x
+    lda UpChunk
+    lsr a
+    clc
+    adc IR+VUpQueue+3,x
+    sta IR+VUpQueue+3,x
+    lda IR+VUpQueue+5,x
+    sec
+    sbc UpChunk
+    sta IR+VUpQueue+5,x
+    sep #$20
+    .a8
+    beq :+
+    jmp @next
+:   lda IR+VUpHead              ; the entry done
+    inc a
+    and #VUpSize-1
+    sta IR+VUpHead
+    jmp @next
+
+; the V counter (A 16-bit on exit is in VNow; A 8-bit its low byte, the flags from comparing nothing)
+VLine:
+    .a8
+    lda $213F                   ; the counters' latch flip-flops reset
+    lda $2137                   ; H and V latched
+    lda $213D
+    sta VNow
+    lda $213D
+    and #$01
+    sta VNow+1
+    rep #$20
+    .a16
+    lda VNow
+    sep #$20
+    .a8
+    xba
+    beq :+                      ; V below 256: the low byte, else 255 (past every line compared)
+    lda #$FF
+    rts
+:   lda VNow
+    rts
+
+UpChunk:
+    .word 0
+VNow:
+    .word 0
+
 Bit16:
     .word $0001, $0002, $0004, $0008, $0010, $0020, $0040, $0080
     .word $0100, $0200, $0400, $0800, $1000, $2000, $4000, $8000
@@ -309,8 +429,8 @@ Zero:
 
 .segment "VECTORS"
     .word 0, 0                  ; $FFE0
-    .word .loword(CopRom)       ; $FFE4 COP
-    .word .loword(CopRom)       ; $FFE6 BRK
+    .word .loword(Sa1Brk)       ; $FFE4 COP (the SA-1's: diagnosis)
+    .word .loword(Sa1Brk)       ; $FFE6 BRK
     .word 0                     ; $FFE8
     .word .loword(NmiRom)       ; $FFEA NMI
     .word 0                     ; $FFEC
@@ -319,4 +439,4 @@ Zero:
     .word .loword(CopRom)       ; $FFF8
     .word 0                     ; $FFFA
     .word .loword(Reset)        ; $FFFC RESET
-    .word .loword(IrqRom)       ; $FFFE
+    .word .loword(Sa1Brk)       ; $FFFE (emulation IRQ and BRK: the S-CPU runs native)

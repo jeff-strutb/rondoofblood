@@ -18,6 +18,8 @@
 ; TST #imm, byte: N and V from the byte, Z from imm AND byte; A, C and the rest as they were. The caller pushed
 ; P and A, then imm, and loaded the byte; this writes N, V and Z into the P it pushed, and the caller pulls
 ; imm, A and P. On entry: A the byte; 1-2,s the return; 3,s imm; 4,s A; 5,s P.
+.a8
+.i8
 NativeTst:
     pha                         ; 1 byte, 2-3 return, 4 imm, 5 A, 6 P
     and 4,s
@@ -45,6 +47,8 @@ BkDst   = $06                   ; 3
 BkLen   = $09                   ; 2
 BkKind  = $0B
 BkI     = $0C                   ; 2
+.a8
+.i8
 NativeBlock:
     php
     rep #$30

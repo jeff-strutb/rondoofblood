@@ -28,8 +28,10 @@ VBg1V       = $0224
 VCgDirty    = $0226             ; CGRAM buffer changed
 VOamDirty   = $0227             ; OAM buffer changed
 VMapDirty   = $0228             ; 8: one bit per 4 tilemap rows (BG1's 64 rows)
-VUpCount    = $0230             ; tile uploads queued
-VUpQueue    = $0232             ; 16 x 6: ROM source (3), VRAM word address (2), length / 32 (1)
+VUpHead     = $0230             ; the tile uploads' ring: the next entry the S-CPU moves (the S-CPU writes it)
+VUpTail     = $0231             ; the next entry the SA-1 fills (the SA-1 writes it); head = tail: empty
+VUpQueue    = $0232             ; 16 x 8: source (3), VRAM word address (2), bytes (2), unused (1)
+VUpSize     = 16
 
 ; ---- BW-RAM bank $40, below work RAM
 CgBuf       = $400000           ; 512: CGRAM as the game's colours make it
@@ -37,6 +39,9 @@ OamBuf      = $400200           ; 544: OAM
 TimeLog     = $400800           ; 64 x 8: per frame: start H, start V, end H, end V
 TimeK       = $400A00           ; 64: the vertical blanks each logged frame ran past
 NativeScratch = $400B00         ; 256: native routines' work bytes
+CellSrc     = $401000           ; 512 x 3: each PC Engine sprite cell's graphics as the SNES's (vlists.py), in ROM
+CellSlot    = $401600           ; 512: the OAM cell slot each PC Engine cell has this frame ($FF none; sprites.s)
 ; ---- BW-RAM bank $41
-MapBuf      = $410000           ; 8 KB: BG1's 64 x 64 tilemap, row-major 64 entries a row (the S-CPU moves it
-                                ; as the SNES's four 32 x 32 screens)
+MapBuf      = $410000           ; 8 KB: BG1's 64 x 64 tilemap in the SNES's layout (four 32 x 32 screens)
+BatWords    = $412000           ; 8 KB: the BAT's entries as the game wrote them, 64 x 64 row-major: the game reads
+                                ; them back (TerrainTileRead: a tile's terrain from its entry), so they are kept

@@ -23,14 +23,58 @@
 .import E_128800_8000__6A6C6F74, E_128803_8003__6A6C6F74, R_NextRandom__6A6Cxxxx
 .import R_SelectVdcControl__6Axxxxxx
 
+.macro CRUMB n
+    php
+    pha
+    lda #n
+    sta f:$400BF0
+    pla
+    plp
+.endmacro
+.macro CHKS n
+    php
+    rep #$20
+    .a16
+    pha
+    tsc
+    clc
+    adc #3
+    cmp f:NativeScratch+$D0
+    beq :+
+    sta f:NativeScratch+$D2
+    jsl NativeTrap
+    .word $FFE0 + n
+:   pla
+    plp
+    .a8
+.endmacro
+
 .segment "GAME"
 .a8
 .i8
 
+.a8
+.i8
 NativeFrame:
     jsr Native_FrameInterrupt
+    CRUMB $32
+    php                         ; the return into Sa1Irq, in bank $00, else stopped (diagnosis)
+    pha
+    lda 5,s
+    beq :+
+    sei
+    lda #$ED
+    sta f:TrapCode
+    lda #$FF
+    sta f:TrapCode+1
+@bad:
+    bra @bad
+:   pla
+    plp
     rtl
 
+.a8
+.i8
 NativeTrapTable:
     jsl NativeTrap
     .word $FFFE
@@ -42,6 +86,8 @@ NativeTrapTable:
 ; ModeEnding does when the opening is over (ModeEnding_at0), inside a frame as the original runs it (zFrameBusy
 ; set: the frame interrupts it waits on take LateFrame), with zStage $40 (stage 0, a new run), Richter, no
 ; character loaded, mode 10, the 64 x 64 map ModeBoot asks of the card.
+.a8
+.i8
 Native_KernelStart:
     ldx #$00
 @zp:
@@ -104,6 +150,8 @@ Native_KernelStart:
 @idle:
     bra @idle                   ; KernelIdle
 
+.a8
+.i8
 NativeOamClear:
     rep #$10
     .i16
@@ -139,6 +187,8 @@ NativeOamClear:
 ; FrameInterrupt (0043:177), entered as the VDC's interrupt at the vertical blank (the SA-1's registers saved by
 ; Sa1Irq). The VDC's status reads as the vertical blank ($20). The MPRs it saves and maps are no more: each call
 ; below goes to the copy for the banks it maps there.
+.a8
+.i8
 Native_FrameInterrupt:
     lda z:zVdcReg
     pha
@@ -150,6 +200,14 @@ Native_FrameInterrupt:
     beq @run
     jmp LateFrame
 @run:
+    php                         ; the stack's depth here, checked after each call into the game (a call that
+    rep #$20                    ; returns with the stack moved stops the SA-1 with its number: diagnosis)
+    .a16
+    tsc
+    inc a
+    sta f:NativeScratch+$D0
+    plp
+    .a8
     inc z:zFrameBusy
     ldy z:zVideoMode
     lda a:VceControlTable,y
@@ -203,15 +261,29 @@ Native_FrameInterrupt:
     ldx #$00
     jsr Native_WriteBandScroll
     ; MPR4 base+4, MPR5 base+7, MPR6 base+$0C: the frame overlay's two entries
+    CRUMB 17
     jsr E_128803_8003__6A6C6F74
+    CHKS 1
+    CRUMB 18
     jsr E_128800_8000__6A6C6F74
+    CHKS 2
+    CRUMB 19
     jsr Native_SoundFrameTick
+    CHKS 3
+    CRUMB 20
     jsr Bios_E063
+    CHKS 4
+    CRUMB 21
     jsr R_NextRandom__6A6Cxxxx
+    CHKS 5
     ; MPR4 base+3: the mode's frame
+    CRUMB 22
     jsr R_FrameModeDispatch__6A6Bxxxx
+    CHKS 6
     ; MPR3 base+0, MPR4 base+$0A, MPR5 base+7: the sprite overlay's entry 0 (WriteObjectSprites), the sprite table
+    CRUMB 23
     jsr E_130800_8000__68726Fxx
+    CHKS 7
     lda #$13
     jsr Native_SelectVdcRegister
     lda #$01                    ; st2 #$10: the VDC's sprite table DMA: the OAM buffer goes up
@@ -222,17 +294,26 @@ Native_FrameInterrupt:
     beq FrameInterruptExit
     ldy #$02
     jsr Native_WriteScreenTiming
+.a8
+.i8
 FrameInterruptExit:
+    CRUMB $30
     pla
     jsr Native_SelectVdcRegister
+    CRUMB $31
     rts
 
+.a8
+.i8
 Native_IgnoredInterrupt:
     rts
 
 ; LateFrame (0043:298): the last frame is still running: the raster line, the display control and the first
 ; band's scroll again, and the sound.
+.a8
+.i8
 LateFrame:
+    CRUMB $40
     lda z:zVdcCrLo
     and #$FB
     sta z:zVdcCrLo
@@ -258,6 +339,8 @@ LateFrame:
 
 ; The VDC's control register's low byte, as the SNES's: bit 7 the background on, bit 6 the sprites on; both
 ; off is the PC Engine's blank screen, the SNES's forced blank. A kept; flags kept.
+.a8
+.i8
 NativeCr:
     php
     pha
@@ -293,12 +376,16 @@ NativeCr:
     rts
 
 ; SelectVdcRegister (0046:366): the register number to zVdcReg. A kept, flags kept.
+.a8
+.i8
 Native_SelectVdcRegister:
     sta z:zVdcReg
     rts
 
 ; ResetDisplayControl (0046:308): CR $C8 (its low four bits written: display off), zero high byte, the scroll
 ; zero, no raster effect, four frames before the display.
+.a8
+.i8
 Native_ResetDisplayControl:
     jsr R_SelectVdcControl__6Axxxxxx
     lda #$C8
@@ -317,6 +404,8 @@ Native_ResetDisplayControl:
     rts
 
 ; ClearVdcControlHigh (0046:36C): CR's high byte zero. Exit A 0.
+.a8
+.i8
 Native_ClearVdcControlHigh:
     lda #$00
     pha
@@ -326,6 +415,8 @@ Native_ClearVdcControlHigh:
 
 ; WaitVblankDisplayOff (0043:3D8): waits for the frame interrupt's vertical blank, then the raster effect off
 ; and the display off.
+.a8
+.i8
 Native_WaitVblankDisplayOff:
     stz z:zVdcStatus
 @wait:
@@ -341,6 +432,8 @@ Native_WaitVblankDisplayOff:
     rts
 
 ; WriteBandScroll (0043:2F9): band X's scroll into BXR and BYR: BG1's scroll. Exit A BYR's high byte.
+.a8
+.i8
 Native_WriteBandScroll:
     lda #$07
     jsr Native_SelectVdcRegister
@@ -359,17 +452,25 @@ Native_WriteBandScroll:
 ; ------------------------------------------------------------------------------------------- the card
 
 ; cd_pause, cd_fade: CD audio is the MSU-1's (not built yet): done at once, A 0.
+.a8
+.i8
 Bios_E018:
+.a8
+.i8
 Bios_E02D:
     lda #$00
     rts
 
 ; ex_scrsiz: the map's size: BG1's is 64 x 64 (scpu.s).
+.a8
+.i8
 Bios_E069:
     rts
 
 ; ex_joysns (0000:E063): the pad. The SNES's buttons as the PC Engine's: B is I, Y is II, SELECT, START is
 ; RUN; the card keeps the pad, the presses new since the last read, and the last.
+.a8
+.i8
 Bios_E063:
     lda f:PadNow+1              ; B Y SELECT START UP DOWN LEFT RIGHT
     sta f:NativeScratch+1

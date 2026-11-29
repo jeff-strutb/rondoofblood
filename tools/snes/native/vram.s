@@ -1,0 +1,519 @@
+; vram.s -- the routines that change VRAM words in place, native: SetVramAddresses, AndVramData, OrVramData and the
+; stage's in-place edits (BlendStageTileRows, ClearStageBitRows, MaskVramRowsRandom). Written from each routine's
+; assembly (map_draw.s, stage_tile_rows.s, stage_clear_bits.s, stage_vram_mask.s): every RAM write in its order,
+; the same exit registers.
+;
+; The original points the VDC's read and write addresses at a word and reads, changes and writes words back, each
+; address moving on a word as its word is read or written. Natively the two places are NVRd and NVWr, and a word
+; is read from and written to what holds it on the SNES's side, by where it lies in stage 0's VRAM (vlists.py,
+; REGIONS):
+;   - the BAT: BatWords (the entries as the game wrote them), written through NativeMapWrite into MapBuf;
+;   - a sprite cell: its graphics in the SNES's format (CellSrc). A cell whose graphics are still in ROM is copied
+;     first into a cell of CellPool (BW-RAM), CellSrc then pointing there; a written cell's OAM slot is given up
+;     (CellSlot $FF), so the sprite writer uploads it again;
+;   - background tiles: no stage 0 routine changes them in place; a word there stops the SA-1 rather than guess.
+; A PC Engine sprite word (cell c, plane k, row r: word 64c + 16k + r) is two bytes of the SNES's cell: its high
+; byte (the left eight pixels) in tile 2 (r >> 3), its low byte in the tile after (32 bytes on), each at (k >> 1) x
+; 16 + 2 (r AND 7) + (k AND 1) (vlists.py, cell_tiles).
+
+.p816
+.smart -
+.include "native.inc"
+.include "ram.inc"
+.include "homes.inc"
+
+.export Native_SetVramAddresses, Native_AndVramData, Native_OrVramData, Native_BlendStageTileRows
+.export NVReadWord, NVWriteWord, NativeWordLo, NativeWordHi, NativeWriteAtLo, NativeWriteAtHi
+.import NativeMapWrite
+
+; I-RAM $0380-$039F (the native direct page $0300, offsets $80 on)
+NVRd    = $80                   ; 16-bit: the word the next read takes
+NVWr    = $82                   ; 16-bit: the word the next write puts
+NVLo    = $84                   ; the word read or to write, low byte
+NVHi    = $85                   ; and high
+NVTmp   = $86                   ; 2
+NVOff   = $88                   ; 2: the high byte's place in the cell
+NVPtr   = $8A                   ; 3: the cell's graphics
+NVCell  = $8E                   ; 2
+NVPool  = $90                   ; 3: a pool cell
+NVI     = $94                   ; 2
+.exportzp NVRd, NVWr, NVLo, NVHi
+NV      = $000300               ; their long addresses: NV+NVRd ...
+CellPool = $414000              ; 64 cells x 128: sprite cells the game changes, in the SNES's format
+PoolOwner = $401800             ; 64 x 2: the cell each pool cell holds ($FFFF none)
+POOL    = 64
+
+.segment "GAME"
+.a8
+.i8
+
+; SetVramAddresses (024F:37D): both places at the word X (low) Y (high), the data port selected. Exit: A 2, N 0,
+; Z 0; X and Y kept.
+.a8
+.i8
+Native_SetVramAddresses:
+    txa
+    sta f:NV+NVRd
+    sta f:NV+NVWr
+    tya
+    sta f:NV+NVRd+1
+    sta f:NV+NVWr+1
+    lda #$02
+    sta z:zVdcReg
+    rts
+
+; AndVramData (024F:392), OrVramData (024F:3A1): the word at the places, low byte with X, high with Y. Exit: A the
+; high byte written, N and Z from it; X and Y kept.
+.a8
+.i8
+Native_AndVramData:
+    jsr NVReadWord
+    txa
+    and f:NV+NVLo
+    sta f:NV+NVLo
+    tya
+    and f:NV+NVHi
+    sta f:NV+NVHi
+    jsr NVWriteWord
+    lda f:NV+NVHi
+    rts
+.a8
+.i8
+Native_OrVramData:
+    jsr NVReadWord
+    txa
+    ora f:NV+NVLo
+    sta f:NV+NVLo
+    tya
+    ora f:NV+NVHi
+    sta f:NV+NVHi
+    jsr NVWriteWord
+    lda f:NV+NVHi
+    rts
+
+; The tile scripts' writes (native.py, SPLICES): A the low byte of the word to write; A its high byte, the word
+; written at the write place and the place moved on; A the write place's low byte; its high byte. A and P kept.
+.a8
+.i8
+NativeWordLo:
+    sta f:NV+NVLo
+    rts
+.a8
+.i8
+NativeWordHi:
+    sta f:NV+NVHi
+    jmp NVWriteWord
+.a8
+.i8
+NativeWriteAtLo:
+    sta f:NV+NVWr
+    rts
+.a8
+.i8
+NativeWriteAtHi:
+    sta f:NV+NVWr+1
+    rts
+
+; ------------------------------------------------------------------------------------------- one word
+
+; The word at NVRd into NVLo-NVHi, NVRd one on. A, X, Y, P, D and the data bank kept.
+.a8
+.i8
+NVReadWord:
+    php
+    rep #$30
+    .a16
+    .i16
+    pha
+    phx
+    phy
+    phd
+    lda #$0300
+    tcd
+    lda z:NVRd
+    inc z:NVRd
+    cmp #$1000
+    bcs @notbat
+    and #$0FFF
+    asl a
+    tax
+    lda f:BatWords,x
+    sta z:NVLo
+    bra @out
+@notbat:
+    cmp #$2000
+    bcs :+
+    jsl NativeTrap                      ; a background tile word changed in place: none in stage 0
+    .word $FFF9
+:   jsr NVCellPlace
+    sep #$20
+    .a8
+    ldy z:NVOff
+    lda [NVPtr],y
+    sta z:NVHi
+    rep #$21
+    .a16
+    tya
+    adc #32
+    tay
+    sep #$20
+    .a8
+    lda [NVPtr],y
+    sta z:NVLo
+    rep #$20
+    .a16
+@out:
+    pld
+    ply
+    plx
+    pla
+    plp
+    rts
+
+; NVLo-NVHi to the word at NVWr, NVWr one on. A, X, Y, P, D and the data bank kept.
+.a8
+.i8
+NVWriteWord:
+    php
+    rep #$30
+    .a16
+    .i16
+    pha
+    phx
+    phy
+    phd
+    lda #$0300
+    tcd
+    lda z:NVWr
+    inc z:NVWr
+    cmp #$1000
+    bcs @notbat
+    and #$0FFF
+    tax
+    lda z:NVLo
+    jsr NativeMapWrite
+    bra @out
+@notbat:
+    cmp #$2000
+    bcs :+
+    jsl NativeTrap
+    .word $FFF9
+:   jsr NVCellPlace
+    jsr NVCellOwn
+    sep #$20
+    .a8
+    ldy z:NVOff
+    lda z:NVHi
+    sta [NVPtr],y
+    rep #$21
+    .a16
+    tya
+    adc #32
+    tay
+    sep #$20
+    .a8
+    lda z:NVLo
+    sta [NVPtr],y
+    ldx z:NVCell
+    lda #$FF
+    sta f:CellSlot,x                    ; its slot to be uploaded again
+    rep #$20
+    .a16
+@out:
+    pld
+    ply
+    plx
+    pla
+    plp
+    rts
+
+; A (16-bit): a sprite word's address. NVCell its cell, NVPtr the cell's graphics, NVOff its high byte's place in
+; them. 16-bit, D $0300.
+.a8
+.i8
+NVCellPlace:
+    .a16
+    .i16
+    sta z:NVI
+    lsr a
+    lsr a
+    lsr a
+    lsr a
+    lsr a
+    lsr a
+    sta z:NVCell
+    asl a
+    adc z:NVCell
+    tax
+    lda f:CellSrc,x
+    sta z:NVPtr
+    lda f:CellSrc+2,x
+    and #$00FF
+    sta z:NVPtr+2
+    bne :+
+    jsl NativeTrap                      ; a cell no list has loaded
+    .word $FFF8
+:   lda z:NVI
+    and #$0007                          ; 2 (r AND 7)
+    asl a
+    sta z:NVTmp
+    lda z:NVI
+    and #$0010                          ; plane bit 0: + 1
+    beq :+
+    lda #$0001
+    tsb z:NVTmp
+:   lda z:NVI
+    and #$0020                          ; plane bit 1: + 16
+    beq :+
+    lda #$0010
+    tsb z:NVTmp
+:   lda z:NVI
+    and #$0008                          ; row 8 on: the bottom tiles, + 64
+    asl a
+    asl a
+    asl a
+    ora z:NVTmp
+    sta z:NVOff
+    rts
+
+; The cell NVCell's graphics in CellPool, copied there from where they are the first time the cell is written
+; after a list loaded it. NVPtr their place on exit. 16-bit, D $0300.
+.a8
+.i8
+NVCellOwn:
+    .a16
+    .i16
+    lda z:NVPtr+2
+    cmp #^CellPool
+    bne :+
+    rts                                 ; in the pool already
+:   ldx #$0000
+@find:
+    ; pool cell X/2 (at CellPool + 64 X): free if no owner, or its owner's graphics are elsewhere now
+    txa
+    asl a
+    asl a
+    asl a
+    asl a
+    asl a
+    asl a
+    clc
+    adc #.loword(CellPool)
+    sta z:NVPool
+    lda f:PoolOwner,x
+    cmp #$FFFF
+    beq @take
+    sta z:NVTmp
+    asl a
+    adc z:NVTmp
+    tay
+    phx
+    tyx
+    lda f:CellSrc+2,x
+    and #$00FF
+    cmp #^CellPool
+    bne @freed
+    lda f:CellSrc,x
+    cmp z:NVPool
+    bne @freed
+    plx
+    inx
+    inx
+    cpx #2 * POOL
+    bne @find
+    jsl NativeTrap                      ; more cells changed in place than the pool holds
+    .word $FFF7
+@freed:
+    plx
+@take:
+    lda z:NVCell
+    sta f:PoolOwner,x
+    lda #^CellPool
+    sta z:NVPool+2
+    ldy #$0000
+@copy:
+    lda [NVPtr],y
+    sta [NVPool],y
+    iny
+    iny
+    cpy #128
+    bne @copy
+    lda z:NVCell                        ; the cell's graphics are the pool cell's now
+    asl a
+    adc z:NVCell
+    tax
+    lda z:NVPool
+    sta z:NVPtr
+    sta f:CellSrc,x
+    sep #$20
+    .a8
+    lda #^CellPool
+    sta z:NVPtr+2
+    sta f:CellSrc+2,x
+    rep #$20
+    .a16
+    rts
+
+; ------------------------------------------------------------------------------------------- the stage's edits
+
+; BlendStageTileRows (024E:584), its callers' banks MPR5-6 $78-$79 (codemap): five colour values from a row of
+; StageTileRows ($C534 + 5 x row, window 6: bank $79, read from its ROM home), or while a blend runs from two rows,
+; into five words at the step's VRAM address (StageTileVramAddress, window 4: bank $6B, in bank $40). Entry: X the
+; step, A the first row, Y the second. Exit: A the last byte written, X the blend step, Y 5, N 0, Z 1, C 1, V from
+; the last add.
+.a8
+.i8
+Native_BlendStageTileRows:
+    stx z:zTemp04
+    sta z:zTemp00
+    asl a
+    asl a
+    adc z:zTemp00
+    adc #$34
+    sta z:zTemp00
+    lda #$00
+    adc #$C5
+    sta z:zTemp01
+    tya
+    sta z:zTemp06
+    asl a
+    asl a
+    adc z:zTemp06
+    adc #$34
+    sta z:zTemp06
+    lda #$00
+    adc #$C5
+    sta z:zTemp07
+    jsr StageTileAt
+    lda z:zTemp04
+    lsr a
+    bcs @odd
+    ldy #$00
+    ldx a:StageBlendStep
+@even:
+    jsr BlendValue
+    stz z:zTemp03
+    asl a
+    rol z:zTemp03
+    asl a
+    rol z:zTemp03
+    sta z:zTemp02
+    jsr NVReadWord
+    lda f:NV+NVLo
+    and #$0F
+    ora z:zTemp02
+    sta f:NV+NVLo
+    lda f:NV+NVHi
+    and #$FC
+    ora z:zTemp03
+    sta f:NV+NVHi
+    jsr NVWriteWord
+    iny
+    cpy #$05
+    bne @even
+    rts
+@odd:
+    ldy #$00
+    ldx a:StageBlendStep
+@odd1:
+    jsr BlendValue
+    asl a
+    asl a
+    sta z:zTemp02
+    jsr NVReadWord
+    lda f:NV+NVHi
+    and #$0F
+    ora z:zTemp02
+    sta f:NV+NVHi
+    jsr NVWriteWord
+    iny
+    cpy #$05
+    bne @odd1
+    inc z:zTemp04
+    jsr StageTileAt
+    ldy #$00
+    ldx a:StageBlendStep
+@odd2:
+    jsr BlendValue
+    stz z:zTemp02
+    asl a
+    rol z:zTemp02
+    asl a
+    rol z:zTemp02
+    jsr NVReadWord
+    lda f:NV+NVLo
+    and #$FC
+    ora z:zTemp02
+    sta f:NV+NVLo
+    jsr NVWriteWord
+    lda f:NV+NVHi
+    iny
+    cpy #$05
+    bne @odd2
+    rts
+
+; SetStageTileVramAddress (024E:687): the step zTemp04 (rounded down to even) picks a word of StageTileVramAddress
+; ($8E96, bank $6B at its logical address in bank $40); both places there. Exit: A 2, N 0, Z 0, X and Y the address.
+.a8
+.i8
+StageTileAt:
+    lda z:zTemp04
+    and #$FE
+    tax
+    lda a:$8E96,x
+    ldy a:$8E97,x
+    tax
+    jmp Native_SetVramAddresses
+
+; The value at place Y of the row (or the blend's two rows): the code each of BlendStageTileRows's loops runs, as
+; it runs it (its flags: N and Z from the byte, C and V from the blend's add). X the blend step.
+.a8
+.i8
+BlendValue:
+    cpx #$05
+    beq @plain
+    lda a:StageBlendOn
+    beq @plain
+    sty z:zTemp05
+    txa
+    clc
+    adc z:zTemp05
+    cmp #$05
+    bcs @first
+    phy
+    tay
+    jsr Rd06
+    ply
+    ora #$00
+    rts
+@first:
+    sbc #$05
+    phy
+    tay
+    jsr Rd00
+    ply
+    ora #$00
+    rts
+@plain:
+.a8
+.i8
+Rd00:
+    phb
+    pea ^Home_79_6 * $101
+    plb
+    plb
+    lda (zTemp00),y
+    plb
+    ora #$00
+    rts
+.a8
+.i8
+Rd06:
+    phb
+    pea ^Home_79_6 * $101
+    plb
+    plb
+    lda (zTemp06),y
+    plb
+    ora #$00
+    rts

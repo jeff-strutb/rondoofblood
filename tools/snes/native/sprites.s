@@ -36,6 +36,8 @@ SFl     = $400B4C               ; the entry's high attribute byte
 
 ; jsr VecSelectVdcControl, st2 #0, jsr VecSelectVramWriteAddress, st1 #0, st2 #$10, jsr VecSelectVramData: the
 ; table opened at its first entry. Exit: A 2 (the data port's number), zVdcReg 2.
+.a8
+.i8
 NativeSatOpen:
     lda #$00
     sta f:OamIdx
@@ -46,6 +48,8 @@ NativeSatOpen:
 
 ; ldy #7, then the eight bytes $2007 down to $2000 to the data port: one entry. Exit: A zp $00, Y $FF, N 1, Z 0;
 ; X kept.
+.a8
+.i8
 NativeSatEntry:
     phx
     rep #$30
@@ -241,6 +245,8 @@ NativeSatEntry:
 
 ; one 16 x 16 piece of a 16-wide sprite, X its offset down (0, 16, 32, 48); cell c + 2 (X / 16), counted from
 ; the bottom when vertically flipped. 16-bit.
+.a8
+.i8
 Piece16Tall:
     .a16
     .i16
@@ -283,6 +289,8 @@ Piece16Tall:
     rts
 
 ; one object: SCell at SX, SY, SBig its size. Off the screen, or past 128 objects, nothing. 16-bit.
+.a8
+.i8
 EmitCell:
     .a16
     .i16
@@ -402,6 +410,8 @@ EmitCell:
 
 ; ldx zMultiplierHi; beq; st1/st2 zero words, four a sprite, X + 1 times: the room left emptied. Exit X $FF,
 ; N 1, Z 0; A kept.
+.a8
+.i8
 NativeSatClear:
     pha
     rep #$30

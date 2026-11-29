@@ -40,7 +40,10 @@ OUT = os.path.join(TOP, "build", "snes", "native")
 MEMORY = "stage00-R"
 # Scene $12's overlay call moves sectors $251-$253 into bank $6C, which codemap's replay of the disc reads does not
 # model; the original's RAM in the prologue (Beetle) has them there (PLAN.md, section 4).
-MOVES = {0x6C: [(0, 0x251, 3)]}
+# The copy is LoadSceneScript's op $81 (TII SceneCopyFrom, SceneCopyTo, $1400: $1400 bytes, MPR5 = base+4): bank $6C's
+# $0000-$13FF; its $1400 on keeps scene $00's sector $1C3, as the original's RAM in the prologue has it (pcesnap's
+# dump d16: every byte of $6C matches with $1400 bytes moved; with three whole sectors, $1400-$17FF did not).
+MOVES = {0x6C: [(0, 0x251 * 2048, 0x1400)]}       # (bank offset, disc offset, bytes)
 WINDOWS = range(1, 7)            # MPR1-6; MPR0 is I/O and MPR7 the card's ROM
 
 
@@ -103,6 +106,25 @@ SAVE_RESTORE_AT = set()
 SAVE_RESTORE_NAME = {}
 
 
+# The scenes stage 0's memory holds, in the order the game loads them: the boot's $04 and $06 (KernelStart), then
+# ModeEnding's stage entry: $05, and StageLoad's $00 (Richter), $10 and $12. codemap's stage00-R memory has the boot's
+# and StageLoad's but not $05, which fills banks base+$10 and base+$11 ($78, $79: BlendStageTileRows's colour rows,
+# read through MPR5-6 = $78-$79); with it, those two banks match the original's RAM in the prologue byte for byte
+# (pcesnap's dump d16, build/snes/census/s0snap), where stage00-R's held 280 and 404 of their 8,192 bytes.
+SCENES = [0x04, 0x06, 0x05, 0x00, 0x10, 0x12]
+
+
+def stage_memory(mems):
+    """Stage 0's memory: SCENES loaded in order over the kernel, then MOVES."""
+    mem = mems.stack(SCENES)
+    for bank, runs in MOVES.items():
+        for off, disc, count in runs:
+            a = mem.b[bank]
+            for i in range(count):
+                a[off + i] = disc + i
+    return mem
+
+
 def build_map():
     disc = codemap.Disc()
     for b in asmbuild.filed_pieces(disc.buf):
@@ -110,12 +132,7 @@ def build_map():
             SAVE_RESTORE_AT.add((b["disc"], b["run"]))
             SAVE_RESTORE_NAME[(b["disc"], b["run"])] = b["name"]
     mems = codemap.Memories(disc)
-    mem = codemap.Mem(dict(mems.all())[MEMORY])
-    for bank, runs in MOVES.items():
-        for off, sector, count in runs:
-            a = mem.b[bank]
-            for i in range(count * 2048):
-                a[off + i] = sector * 2048 + i
+    mem = stage_memory(mems)
     kmpr = mems.kernel_mpr
     m = codemap.scene_map(disc, mem, MEMORY, kmpr, None)
     consts = {a: next(iter(v)) for a, v in m.gstores.items() if len(v) == 1 and None not in v}
@@ -1143,17 +1160,32 @@ def filed_names(*files):
 # disc $130800): opening the sprite table, writing one entry (its eight bytes at zp $00-$07, written high
 # address first), and clearing the room left.
 _SPR = 0x261 * 2048 - 0x8000
+_K = 0x47 * 2048
 SPLICES = [(_SPR + 0x8000, _SPR + 0x800F, 0x800F, "NativeSatOpen"),
            (_SPR + 0x8176, _SPR + 0x8188, 0x8188, "NativeSatEntry"),
-           (_SPR + 0x8052, _SPR + 0x8065, 0x8065, "NativeSatClear")]
+           (_SPR + 0x8052, _SPR + 0x8065, 0x8065, "NativeSatClear"),
+           # TerrainTileRead's copy in stage 0's overlay (024F:67F, run $967F): the BAT entry under a point read
+           # back from VRAM (the read address, then the data port): read from the BAT as the game wrote it (map.s)
+           (0x24F * 2048 + 0x6CB, 0x24F * 2048 + 0x6E7, 0x96E7, "NativeBatRead")] + [
+    # the tile scripts (tile_script.s, the kernel's 0047): what they wrote to the VDC is the word at the write place
+    # (its low byte, then its high byte, which writes it and moves the place on) and the write place itself (its low
+    # byte, then its high); vram.s
+    (_K + o, _K + o + 3, 0x6000 + o + 3, lab) for o, lab in (
+        (0x4CD, "NativeWordLo"), (0x4D5, "NativeWordHi"),          # RunTileScript's op 0, a literal word
+        (0x514, "NativeWordLo"), (0x519, "NativeWordHi"),          # WriteTile
+        (0x523, "NativeWriteAtLo"), (0x52D, "NativeWriteAtHi"),    # SetVramFromScript
+        (0x542, "NativeWriteAtLo"), (0x54A, "NativeWriteAtHi"))]   # NextVramLine
 
 # The banks the native routines read, by the window the original reads them through: their homes go to homes.inc.
-NATIVE_HOMES = [(0x73, 6), (0x74, 6)]       # CopyTileBlockToVram's block graphics: base + $0B (+1), MPR6
+NATIVE_HOMES = [(0x73, 6), (0x74, 6),       # CopyTileBlockToVram's block graphics: base + $0B (+1), MPR6
+                (0x79, 6)]                  # BlendStageTileRows's colour rows (StageTileRows, $C534): MPR6 $79
 # The window states the native routines read pointers under: a ROM bank with those banks at $8000-$DFFF.
 NATIVE_STATES = {"Frame": (0x6C, 0x6F, 0x74)}   # the frame interrupt's overlay entries (base+4, +7, +$0C)
 
+# VramListFromTableC (0251:142) is the frame overlay's VramListFromIndex for lists from $80: native with it (vlist.s),
+# so each list is taken by its number from the build's tables.
 FORCE_NATIVE = filed_names("audio/adpcm.s", "audio/adpcm_read.s", "audio/sound_calls.s", "audio/sound_driver.s",
-                           "system/disc_load.s")
+                           "system/disc_load.s") | {"VramListFromTableC"}
 
 
 def main():

@@ -27,6 +27,8 @@
 
 ; ResetGameState (0046:375): the display off at a vertical blank, colours 0 and $100 black, the level's stream
 ; place and the game's RAM zero, then ClearScreenState.
+.a8
+.i8
 Native_ResetGameState:
     jsr Native_WaitVblankDisplayOff
     rep #$30
@@ -58,6 +60,8 @@ Native_ResetGameState:
 ; ClearScreenState (0046:3A0): the display off at a vertical blank, four frames before it comes back, no raster
 ; effect, timing 0, the scroll and band state zero, CR's high byte zero, and the 64 x 64 BAT filled with tile
 ; $0110, palette 0. Exit: A 2, X 0, Y $FF, N 1, Z 0.
+.a8
+.i8
 Native_ClearScreenState:
     jsr Native_WaitVblankDisplayOff
     lda #$04
@@ -89,6 +93,14 @@ Native_ClearScreenState:
     inx
     cpx #$2000
     bne @fill
+    lda #$0110
+    ldx #$0000
+@bat:
+    sta f:BatWords,x            ; the BAT as the game wrote it (map.s)
+    inx
+    inx
+    cpx #$2000
+    bne @bat
     sep #$30
     .a8
     .i8
@@ -108,6 +120,8 @@ Native_ClearScreenState:
 
 ; A (16-bit): a BAT entry (tile in bits 0-11, palette in 12-15) -> the SNES's BG1 entry (tile 0-9, palette 10-12).
 ; 16-bit A and X; X kept.
+.a8
+.i8
 NativeBatEntry:
     .a16
     .i16
@@ -128,6 +142,8 @@ NativeBatEntry:
 
 ; A (16-bit) a PC Engine colour, X (16-bit) its index (0-$1FF): into CgBuf, CGRAM marked changed. 16-bit A
 ; and X; A and X kept.
+.a8
+.i8
 NativeColour:
     .a16
     .i16
@@ -193,6 +209,8 @@ NativeColour:
     rts
 
 ; a three-bit value v (16-bit A) -> five bits: (v << 2) | (v >> 1)
+.a8
+.i8
 Five:
     .a16
     pha

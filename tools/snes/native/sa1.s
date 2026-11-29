@@ -4,7 +4,7 @@
 .p816
 .smart -
 .include "native.inc"
-.export Sa1Reset, Sa1Irq, Sa1Nmi, NativeTrap, NativeMissing
+.export Sa1Reset, Sa1Irq, Sa1Nmi, NativeTrap, NativeMissing, Sa1Brk
 .import Native_KernelStart, NativeFrame, BW40Image
 
 .segment "SA1CODE"
@@ -44,6 +44,24 @@ Sa1Reset:
     ldx #.loword(BW40Image)
     ldy #$2000
     mvn #^BW40Image, #$40
+    lda #$FFFF                  ; no PC Engine sprite cell has an OAM slot yet (native.inc CellSlot)
+    ldx #$01FE
+:   sta f:CellSlot,x
+    dex
+    dex
+    bpl :-
+    lda #$FFFF
+    ldx #$007E
+:   sta f:$401800,x             ; vram.s PoolOwner: no pool cell taken
+    dex
+    dex
+    bpl :-
+    lda #$0000
+    ldx #$05FE
+:   sta f:CellSrc,x
+    dex
+    dex
+    bpl :-
     sep #$30
     .a8
     .i8
@@ -72,7 +90,35 @@ Sa1Irq:
     phd
     lda #$0000
     tcd
-    sep #$30
+    lda f:IrqCount              ; where each interrupt came in (PB, PC, the data bank and the stack), in a ring
+    and #$003F                  ; of 64 at $40:0C00, by interrupt (diagnosis; nlook.py prints the last ones)
+    asl a
+    asl a
+    asl a
+    tax
+    lda 11,s
+    sta f:$400C00,x
+    lda 13,s
+    sta f:$400C02,x
+    lda 4,s
+    sta f:$400C03,x
+    tsc
+    sta f:$400C04,x
+    lda f:InFrame
+    sta f:$400C06,x
+    tsc                         ; a stack run down to $0140: stopped, with where the interrupt came in
+    cmp #$0140
+    bcs :+
+    lda 11,s
+    sta f:TrapWhere
+    lda 13,s
+    sta f:TrapWhere+2
+    lda #$FFF0
+    sta f:TrapCode
+    sei
+@stop:
+    bra @stop
+:   sep #$30
     .a8
     .i8
     pea $4040
@@ -99,8 +145,36 @@ Sa1Irq:
     lda f:$002305
     sta f:TimeTmp+3
 @nested:
-    jsl NativeFrame
+    rep #$30                    ; the stack's depth kept by nesting level, checked when the frame returns
+    .a16                        ; (diagnosis: a handler that returns with the stack moved stops the SA-1)
+    .i16
+    lda f:InFrame
+    and #$000F
+    asl a
+    tax
+    tsc
+    sta f:$400BE0,x
     sep #$30
+    .a8
+    .i8
+    jsl NativeFrame
+    rep #$30
+    .a16
+    .i16
+    lda f:InFrame
+    and #$000F
+    asl a
+    tax
+    tsc
+    cmp f:$400BE0,x
+    beq :+
+    sta f:NativeScratch+$D2
+    lda #$FFEF
+    sta f:TrapCode
+    sei
+@hang:
+    bra @hang
+:   sep #$30
     .a8
     .i8
     lda f:InFrame
@@ -157,6 +231,8 @@ Sa1Irq:
     lda #$01
     sta f:FrameReady
 @out:
+    lda #$34
+    sta f:$400BF0
     rep #$30
     .a16
     .i16
@@ -165,10 +241,59 @@ Sa1Irq:
     ply
     plx
     pla
+    pha                         ; the frame's return: into the code bank or bank $00, else stopped (diagnosis)
+    php
+    sep #$20
+    .a8
+    lda 7,s
+    cmp #$C1
+    beq :+
+    cmp #$00
+    beq :+
+    sei
+    lda #$EE
+    sta f:TrapCode
+    lda #$FF
+    sta f:TrapCode+1
+    lda 7,s
+    sta f:TrapWhere+2
+    rep #$20
+    .a16
+    lda 5,s
+    sta f:TrapWhere
+    tsc
+    sta f:NativeScratch+$D2
+@bad:
+    bra @bad
+:   plp
+    pla
     rti
 
 Sa1Nmi:
     rti
+
+; BRK or COP on the SA-1 (the vectors at $FFE4-$FFE6 and $FFFE; the S-CPU takes neither): nothing the game's code
+; holds, so the SA-1 ran into something not code. It stops, with where (diagnosis): native mode, PB at 4,s and PC at
+; 2-3,s; emulation, PC at 2-3,s.
+Sa1Brk:
+    sei
+    rep #$30
+    .a16
+    .i16
+    lda 2,s
+    sta f:TrapWhere
+    sep #$20
+    .a8
+    lda 4,s
+    sta f:TrapWhere+2
+    rep #$20
+    .a16
+    tsc
+    sta f:NativeScratch+$D2
+    lda #$FFEC
+    sta f:TrapCode
+@stop:
+    bra @stop
 
 ; jsl NativeTrap, .word n: a site native.py could not resolve was reached. The SA-1 stops, with the number in
 ; TrapCode and where in TrapWhere (snesbox: iram; look.py names it).

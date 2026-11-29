@@ -173,27 +173,72 @@ list channels that run VRAM lists during the stage. The picture is still forced 
 build/snes/shots/native-s0-g.png); no stage frame has run, so **the SA-1's time for a stage frame is not
 measured yet**.
 
-## 5.1.2 Handover (2026-11-28): what is next, in order
+## 5.1.2 Built since the handover: the VRAM lists, the in-place VRAM edits, the stage's memory
 
-1. **VRAM lists at build time.** `VramListRun`/`VramCommands*` (vram_update.s, the C's vram_list and
-   vram_commands) decoded in Python over the disc's bytes: each list a scene's overlay call ($80-$83, the boot
-   overlay's entry 2 through `SceneCallTable`) or a list channel (`RunListChannel0251`, `VramListFromTableC`:
-   lists by number from the overlay's tables, $901F and the list table at $9400) runs. Each list's output as
-   SNES data in ROM: BAT words to tilemap entries, tile words (the 4bpp format is the SNES's) to BG1's or the
-   objects' VRAM, sprite cells converted to the slot layout sprites.s describes. Then RunListChannel0251 native:
-   its channel logic as the original (kinds 1, 3, other), each list a queue of DMAs (native.inc `VUpQueue`, the
-   S-CPU moving them).
-2. The remaining natives on the prologue's path as they stop it (stubs.s numbers them; nlook.py names them):
-   the map's RunTileScript/WriteTile/SetVramAddressXY family into MapBuf (map.s), BlendStageTileRows,
-   ClearStageBitRows, MaskVramRowsRandom, the raster effects (RasterStart's handlers: the prologue's effect 12,
-   by HDMA from the band tables), WriteScreenTiming's wide screen.
-3. Sprites: the cell slots (a table PC Engine cell -> SNES slot in place of AND 127, filled as cells are first
-   used each frame), the prologue's ninth sprite palette and the 16 x 64 trunk's object count (CENSUS.md).
-4. With stage frames running: the SA-1 frame time (nlook.py), and screenshots beside the original's
-   (build/snes/census/s0snap, build/rondo/runs/game1).
+**VRAM lists at build time** (`tools/snes/native/vlists.py`, run by ncart.py; the blob at ROM $100000, SNES $D0
+on; `vlists.inc` names its tables, `build/snes/native/vlists.json` reports every list). Each list is run as
+VramListRun runs it, over the memory as the game has it then: the scene loads' overlay calls (scene $12's call $80:
+lists $72DA and $72E9, over the memory its earlier ops leave) and the frame overlay's channel lists (111 lists below
+$80 from the table at $9802's pointer, 7 from $80 from VramListFromTableC's $901F). Their words go by where they land
+in stage 0's VRAM (`REGIONS`, from what the stage shows: BAT $0000-$0FFF, tiles $1000-$1FFF, sprite cells
+$2000-$7FFF): BAT words through NativeMapWrite, tiles DMA'd by the S-CPU to the same word address (4bpp is the
+SNES's format), sprite cells converted to four SNES tiles each and pointed at by `CellSrc`. **Checked against the
+original:** the decoded tiles ($1100-$1FFF) and cells $2000-$3FFF equal VRAM in pcesnap's snapshots v16/v18 word for
+word; the TC lists 0/1 and T2 list 14 match what those snapshots hold where they land.
 
-Rules kept: the translated logic is never edited by hand; a site native.py cannot resolve stops (game.json
-`traps`) rather than guess; a native routine is written from its routine's assembly and C with every RAM write.
+Each list's own RAM (zp $08-$0A, $11-$13, $16-$17, its exit Y, X and V) is worked out at build time and written by
+the native routine, so the game's RAM stays as the original leaves it (ruling 2: made exact rather than analysed).
+LoadSceneScript's own RAM is made exact too: zTemp00-01 (the scene's record), zTemp02, zTemp08-09 (its end op),
+zProduct1-2 (the last call's list), A the end op with its flags. The BIOS argument bytes it leaves (zBios*, the
+card's cd_read arguments) are not written: whether anything reads them before writing is not yet checked.
+
+Native routines (`vlist.s`): RunListChannel0251 (kinds 1, 2 and 3 as the original, every RAM write; kind 3's
+VRAM-to-VRAM copy stops the SA-1, trap $FFFC: stage 0's $901F table holds VRAM lists, not copy records, so no kind-3
+channel runs in it), VramListFromIndex/VramListFromTableC (now native whole: `FORCE_NATIVE`), the scene lists
+(NativeVlScene). The S-CPU moves the tile uploads from a 16-entry ring in I-RAM (`VUpQueue`), 1 KB at a time while
+the V counter is in the vertical blank (to line 200 of the next frame when forced blank).
+
+**VRAM edited in place** (`vram.s`). The game reads VRAM back in two ways in stage 0: TerrainTileRead reads the
+BAT entry under a point (terrain), and the gauge, the blend of tile colour rows (BlendStageTileRows) and the masks
+AND/OR words in sprite cells. Natively: `BatWords` keeps the BAT as the game wrote it (the game reads it; MapBuf is
+the picture), and TerrainTileRead's read is a splice (`NativeBatRead`), its logic translated. SetVramAddresses,
+AndVramData, OrVramData and BlendStageTileRows are native, with the read and write places NVRd/NVWr; a sprite cell
+written in place is copied first into `CellPool` (64 cells, BW-RAM $41:4000) and its OAM slot given up. The tile
+scripts (RunTileScript, WriteTile, SetVramFromScript, NextVramLine) keep their logic translated with their VDC
+stores spliced (the word at the write place, the write place). ClearStageBitRows and MaskVramRowsRandom are not
+written yet.
+
+**The stage's memory (ruling 4, measured).** codemap's stage00-R memory lacks scene $05, which ModeEnding loads
+before StageLoad; it fills banks $78-$79, which BlendStageTileRows reads (its colour rows at $C534 under MPR6 $79).
+With it (`native.SCENES`, `stage_memory`), every read-only bank $68-$87 equals the original's RAM in the prologue
+(pcesnap dump d16) byte for byte; without it $78/$79 matched 280 and 404 of 8,192 bytes. Scene $12's move into $6C
+is $1400 bytes (the TII's length), not three sectors: with three, $6C:1400-17FF (the effect lists at $9400) were
+wrong and EffectList looped in a frame. **Not yet checked:** whether any code reads a window bank before the scene
+that fills it has loaded (the boot's and title's code run before the stage's scenes; the prototype skips them).
+
+**Zero page wrap (ruling 5).** The translated program has four zero page indexed accesses (`stz zPlayerPush,x` in
+PlayerAndCameraFrame, X 0-6; three `zTemp08,x` in the continue screen's TransposeTile/TransposeTileMirrored/
+StoreTileRows); none can carry past $FF from the code (X counts 0-6 there). Absolute accesses to $2000-$21FF stay
+linear on both machines. **Not yet checked:** `(zp),y` with zp $FF.
+
+**A bug found and fixed:** native routines after a 16-bit routine in the same file were assembled as 16-bit
+(`lda #$0B` as three bytes: CopyTileBlockToVram, EffectColour0251); the S-CPU's BRK vector, an RTI, ran them on
+misaligned. Every global label in tools/snes/native now starts at `.a8 .i8`, and the SA-1's BRK and COP vectors stop
+it (`Sa1Brk`, trap $FFEC). Diagnosis kept in the cart, cheap: the stack depth checked around each frame call
+(`CHKS`, frame.s) and each frame (sa1.s), each interrupt's PB:PC in a ring (`nlook.py DIR NAME --pcs`).
+
+**Measured (bsnes, `build/snes/nrun/go.sh g 300`):** the stage runs: 141 stage frames in 300 (the rest the entry,
+the display forced blank), the SA-1's frame time **median 14.0% of a frame** (min 3.4%, max 96.8%: the entry's
+frames), with the diagnosis in. BG1 shows the prologue's sky and forest (build/snes/shots, below); no sprites yet
+(the cell slots), no ground band (raster effect 12).
+
+## 5.1.3 Handover: what is next, in order
+
+1. The sprite cell slots: `CellSlot`/`CellSrc` in place of AND 127, filled as cells are first used each frame and
+   uploaded with the OAM (sprites.s); the census's per-stage palette plan in place of p AND 7 (ruling 5).
+2. Raster effect 12 by HDMA from the band tables (the prologue's ground band), WriteScreenTiming's wide screen.
+3. The natives the stage stops at as they come (stubs.s numbers them; nlook.py names them).
+4. Screenshots beside the original's; the frame time without the diagnosis.
 
 ## 5.2 Saves (Jeff's direction, 2026-11-28; design, not built)
 

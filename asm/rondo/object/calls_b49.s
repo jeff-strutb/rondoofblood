@@ -4,7 +4,7 @@
 ; WHAT IT DOES: State 2 hopping back to the left.
 ; HOW: The calls in turn.
 ; WAITS: no.
-; Entry: X object. Exit: as the last call, compare or load left them.
+; Entry: X object. Exit: no caller reads a register after it.
 TileReadVector0EBD = $8006 ; the tile read vector
 SectionStepByRoute10BD = $843C ; scroll step and player step by route
 SetUpScroll10BD = $88FB ; the section's scroll set-up
@@ -28,7 +28,7 @@ ChainHop0EBC:
 ; WHAT IT DOES: Loads, plays its list and hangs under the previous slot.
 ; HOW: The calls in turn.
 ; WAITS: no.
-; Entry: X object. Exit: as the last call, compare or load left them.
+; Entry: X object. Exit: no caller reads a register after it.
 LoadHanger0EBD:
     lda a:OBJ_STATE,x
     beq LoadHanger0EBD_at0
@@ -58,7 +58,7 @@ LoadHanger0EBD_at0:
 ; WHAT IT DOES: Placed 16 dots under the previous slot.
 ; HOW: The calls in turn.
 ; WAITS: no.
-; Entry: X object. Exit: as the last call, compare or load left them.
+; Entry: X object. Exit: no caller reads a register after it.
 PlaceUnderPrevious0EBD:
     txa
     tay
@@ -85,7 +85,7 @@ PlaceUnderPrevious0EBD:
 ; WHAT IT DOES: While the previous slot holds an object hangs under it, shedding pieces when struck; else HangerFalls0EBD.
 ; HOW: The calls in turn.
 ; WAITS: no.
-; Entry: X object. Exit: as the last call, compare or load left them.
+; Entry: X object, A the state. Exit: no caller reads a register after it.
 HangerLater0EBDKinds = $C770 ; dropped kind by chance
 HangerLater0EBD:
     dec a
@@ -134,7 +134,7 @@ HangerLater0EBD_at1:
 ; WHAT IT DOES: Falls to the floor under it; there leaves a kind $C7 in slot $48 and rests; off the screen it is cleared.
 ; HOW: The calls in turn.
 ; WAITS: no.
-; Entry: X object. Exit: as the last call, compare or load left them.
+; Entry: X object. Exit: no caller reads a register after it.
 HangerFalls0EBD:
     lda a:OBJ_Y_HI,x
     cmp #$01
@@ -177,7 +177,7 @@ HangerFalls0EBD_at2:
 ; WHAT IT DOES: Paces back and forth (hopping with argument 1); with argument 0 dives at a near player past the level's start.
 ; HOW: The calls in turn.
 ; WAITS: no.
-; Entry: X object. Exit: as the last call, compare or load left them.
+; Entry: X object. Exit: no caller reads a register after it.
 PacingDiver0EBEBoxes = $CB0A ; box offset by frame
 PacingDiver0EBEPaces = $CB32 ; vx_hi by facing
 PacingDiver0EBETurns = $CB34 ; turning vx_hi by facing
@@ -288,7 +288,7 @@ PacingDiver0EBE_at3:
 ; WHAT IT DOES: Stands (cleared when far off screen), then walks until OBJ_WORK_E and turns to the player with the state on.
 ; HOW: The calls in turn.
 ; WAITS: no.
-; Entry: X object. Exit: as the last call, compare or load left them.
+; Entry: X object, Y (it reaches the terrain probe). Exit: no caller reads a register after it.
 AppearThenWalk0EBF:
     lda a:OBJ_SUBSTATE,x
     bne AppearThenWalk0EBF_at0
@@ -339,7 +339,7 @@ AppearThenWalk0EBF_at4:
 ; WHAT IT DOES: Fetches the glyph whose code the pointer in zTemp00 holds from the system card and writes it to VRAM, thinned.
 ; HOW: The calls in turn.
 ; WAITS: no.
-; Entry: X object. Exit: as the last call, compare or load left them.
+; Entry: X object. Exit: X kept; no caller reads more.
 DrawGlyph0ECCCells = $DB53 ; VRAM address by place
 DrawGlyph0ECC:
     cly
@@ -424,7 +424,7 @@ DrawGlyph0ECC_at3:
 ; WHAT IT DOES: Moves to the next section or stage by the route in zField8C, with its sound or cry, and restarts the sub-mode.
 ; HOW: The calls in turn.
 ; WAITS: no.
-; Entry: Exit: as the last call, compare or load left them.
+; Entry: nothing (X reaches the calls). Exit: no caller reads a register after it.
 NextSectionByRoute10BD:
     lda z:zField8C
     dec a
@@ -533,7 +533,7 @@ NextSectionByRoute10BD_at11:
 ; WHAT IT DOES: Flies turning toward a point chosen at random now and then, spawning; a hit of 5 steps the state.
 ; HOW: The calls in turn.
 ; WAITS: no.
-; Entry: X object. Exit: as the last call, compare or load left them.
+; Entry: X object. Exit: no caller reads a register after it.
 HomeOnPointSpawning10CBPoints = $B58B ; x and y words by choice
 HomeOnPointSpawning10CB:
     lda #$80

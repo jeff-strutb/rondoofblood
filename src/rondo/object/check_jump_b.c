@@ -9,25 +9,7 @@
 #include "common_objects.h"
 #include "enemy_objects.h"
 #include "stage_enemies_l7.h"
-#include "richter.h"      /* axis_move_exit_shim */
 #include "check_jump_b.h"
-
-static void lda(uint8_t value) { cpu.a = value; abi_nz(value); }
-static void ldx(uint8_t value) { cpu.x = value; abi_nz(value); }
-static void inx(void) { cpu.x = (uint8_t)(cpu.x + 1); abi_nz(cpu.x); }
-
-static void cmp(uint8_t reg, uint8_t value)
-{
-    abi_flag(P_C, reg >= value);
-    abi_nz((uint8_t)(reg - value));
-}
-
-static void flags_of(Sum sum)
-{
-    lda(sum.value);
-    abi_flag(P_C, sum.carry);
-    abi_flag(P_V, sum.overflow);
-}
 
 /* The check, which is whatever the loaded overlay holds at its address, then the state's (or phase's) handler. */
 static Jump check_then_jump(uint8_t slot, uint16_t check, uint16_t table, bool by_phase, uint16_t ret)
@@ -48,11 +30,8 @@ static Jump check_then_jump(uint8_t slot, uint16_t check, uint16_t table, bool b
  */
 void ToState6WhenHitBit7(uint8_t slot)
 {
-    lda(RD8(OBJ->hit_status[slot]));
-    lda((uint8_t)(cpu.a & 0x80));
-    if (cpu.a != 0) {
-        lda(0x06);
-        WR8(OBJ->state[slot], cpu.a);
+    if ((RD8(OBJ->hit_status[slot]) & 0x80) != 0) {
+        WR8(OBJ->state[slot], 0x06);
     }
 }
 
@@ -72,21 +51,12 @@ void abi_ToState6WhenHitBit7(void)
  */
 void HitBoxByFrame10CC(uint8_t slot)
 {
-    lda(RD8(OBJ->frame[slot]));
-    flags_of(sub_bytes(cpu.a, 0x94, true));
-    abi_flag(P_C, (cpu.a & 0x80) != 0);
-    lda((uint8_t)(cpu.a << 1));
-    abi_flag(P_C, (cpu.a & 0x80) != 0);
-    lda((uint8_t)(cpu.a << 1));
-    cpu.y = cpu.a;
-    lda(rd8((uint16_t)(0xB958 + cpu.y)));
-    WR8(OBJ->hitbox_dx[slot], cpu.a);
-    lda(rd8((uint16_t)(0xB959 + cpu.y)));
-    WR8(OBJ->hitbox_dy[slot], cpu.a);
-    lda(rd8((uint16_t)(0xB95A + cpu.y)));
-    WR8(OBJ->hitbox_half_w[slot], cpu.a);
-    lda(rd8((uint16_t)(0xB95B + cpu.y)));
-    WR8(OBJ->hitbox_half_h[slot], cpu.a);
+    uint8_t at = (uint8_t)((uint8_t)(RD8(OBJ->frame[slot]) - 0x94) << 2);
+
+    WR8(OBJ->hitbox_dx[slot], rd8((uint16_t)(0xB958 + at)));
+    WR8(OBJ->hitbox_dy[slot], rd8((uint16_t)(0xB959 + at)));
+    WR8(OBJ->hitbox_half_w[slot], rd8((uint16_t)(0xB95A + at)));
+    WR8(OBJ->hitbox_half_h[slot], rd8((uint16_t)(0xB95B + at)));
 }
 
 void abi_HitBoxByFrame10CC(void)
@@ -105,28 +75,17 @@ void abi_HitBoxByFrame10CC(void)
  */
 void RiseWhenHitBit7_0EC0(uint8_t slot)
 {
-    lda(RD8(OBJ->hit_status[slot]));
-    lda((uint8_t)(cpu.a & 0x80));
-    if (cpu.a == 0) {
-        return;
-    }
-    lda(RD8(OBJ->state[slot]));
-    cmp(cpu.a, 0x03);
-    if (cpu.a >= 0x03) {
+    if ((RD8(OBJ->hit_status[slot]) & 0x80) == 0 || RD8(OBJ->state[slot]) >= 0x03) {
         return;
     }
     WR8(OBJ->hitbox_on[slot], 0);
     WR8(OBJ->anim_step[slot], 0);
     WR8(OBJ->anim_timer[slot], 0);
-    lda(0x03);
-    WR8(OBJ->sprite_set[slot], cpu.a);
+    WR8(OBJ->sprite_set[slot], 0x03);
     WR8(OBJ->frame[slot], 0);
-    lda(0xFE);
-    WR8(OBJ->vy_hi[slot], cpu.a);
-    lda(0xFE);
-    WR8(OBJ->vy_lo[slot], cpu.a);
-    lda(0x03);
-    WR8(OBJ->state[slot], cpu.a);
+    WR8(OBJ->vy_hi[slot], 0xFE);
+    WR8(OBJ->vy_lo[slot], 0xFE);
+    WR8(OBJ->state[slot], 0x03);
 }
 
 void abi_RiseWhenHitBit7_0EC0(void)
@@ -145,22 +104,12 @@ void abi_RiseWhenHitBit7_0EC0(void)
  */
 void HoldWhenHitBit7_101D(uint8_t slot)
 {
-    lda(RD8(OBJ->hit_status[slot]));
-    lda((uint8_t)(cpu.a & 0x80));
-    if (cpu.a == 0) {
+    if ((RD8(OBJ->hit_status[slot]) & 0x80) == 0 || RD8(OBJ->state[slot]) >= 0x03) {
         return;
     }
-    lda(RD8(OBJ->state[slot]));
-    cmp(cpu.a, 0x03);
-    if (cpu.a >= 0x03) {
-        return;
-    }
-    lda(0x40);
-    WR8(OBJ->work_d[slot], cpu.a);
-    lda(0xAA);
-    WR8(OBJ->frame[slot], cpu.a);
-    lda(0x03);
-    WR8(OBJ->state[slot], cpu.a);
+    WR8(OBJ->work_d[slot], 0x40);
+    WR8(OBJ->frame[slot], 0xAA);
+    WR8(OBJ->state[slot], 0x03);
     WR8(OBJ->hitbox_on[slot], 0);
 }
 
@@ -181,39 +130,25 @@ void abi_HoldWhenHitBit7_101D(void)
  */
 void StartPiecesWhenHit117F(uint8_t slot)
 {
-    lda(RD8(OBJ->hit_status[slot]));
-    lda((uint8_t)(cpu.a & 0x80));
-    if (cpu.a == 0) {
+    uint8_t piece, count;
+
+    if ((RD8(OBJ->hit_status[slot]) & 0x80) == 0 || RD8(OBJ->state[slot]) == 0x04) {
         return;
     }
-    lda(RD8(OBJ->state[slot]));
-    cmp(cpu.a, 0x04);
-    if (cpu.a == 0x04) {
-        return;
+    push8(slot);
+    piece = (uint8_t)(slot + 1);
+    WR8(OBJ->kind[piece], 0x9C);
+    WR8(OBJ->state[piece], 0);
+    piece++;
+    for (count = 0; count < 0x06; count++, piece++) {
+        WR8(OBJ->work_n[piece], rd8((uint16_t)(0xD054 + count)));
+        WR8(OBJ->hitbox_on[piece], 0);
+        WR8(OBJ->pace[piece], (uint8_t)(RD8(OBJ->pace[piece]) & 0x87));
     }
-    push8(cpu.x);
-    inx();
-    lda(0x9C);
-    WR8(OBJ->kind[cpu.x], cpu.a);
-    WR8(OBJ->state[cpu.x], 0);
-    inx();
-    cpu.y = 0;
-    do {
-        lda(rd8((uint16_t)(0xD054 + cpu.y)));
-        WR8(OBJ->work_n[cpu.x], cpu.a);
-        WR8(OBJ->hitbox_on[cpu.x], 0);
-        lda(RD8(OBJ->pace[cpu.x]));
-        lda((uint8_t)(cpu.a & 0x87));
-        WR8(OBJ->pace[cpu.x], cpu.a);
-        inx();
-        cpu.y = (uint8_t)(cpu.y + 1);
-        cmp(cpu.y, 0x06);
-    } while (cpu.y < 0x06);
-    ldx(pull8());
-    WR8(OBJ->hitbox_on[cpu.x], 0);
-    WR8(OBJ->frame[cpu.x], 0);
-    lda(0x04);
-    WR8(OBJ->state[cpu.x], cpu.a);
+    slot = pull8();
+    WR8(OBJ->hitbox_on[slot], 0);
+    WR8(OBJ->frame[slot], 0);
+    WR8(OBJ->state[slot], 0x04);
 }
 
 void abi_StartPiecesWhenHit117F(void)
@@ -232,38 +167,25 @@ void abi_StartPiecesWhenHit117F(void)
  */
 void HoldNearLevelX13FB(uint8_t slot)
 {
-    Sum sum;
+    Sum low, high;
 
-    lda(rd8(ScrollXLo));
-    flags_of(add_bytes(cpu.a, RD8(OBJ->x_lo[slot]), false));
-    WR8(ZP->temp00, cpu.a);
-    lda(rd8(ScrollXHiScreen));
-    sum = add_bytes(cpu.a, RD8(OBJ->x_hi[slot]), (cpu.p & P_C) != 0);
-    flags_of(sum);
-    cmp(cpu.a, 0x03);
-    if (cpu.a != 0x03) {
-        lda(RD8(ZP->temp00));
-        cmp(cpu.a, 0x44);
-        if (cpu.a >= 0x44) {
-            lda(0x80);
-            WR8(OBJ->vx_lo[slot], cpu.a);
-            lda(0xFF);
-            WR8(OBJ->vx_hi[slot], cpu.a);
+    low = add_bytes(rd8(ScrollXLo), RD8(OBJ->x_lo[slot]), false);
+    WR8(ZP->temp00, low.value);
+    high = add_bytes(rd8(ScrollXHiScreen), RD8(OBJ->x_hi[slot]), low.carry);
+    if (high.value != 0x03) {
+        if (RD8(ZP->temp00) >= 0x44) {
+            WR8(OBJ->vx_lo[slot], 0x80);
+            WR8(OBJ->vx_hi[slot], 0xFF);
             jsr_push(0xB7F4);
-            axis_move_exit_shim(ApplyVelocityX(slot));
+            (void)ApplyVelocityX(slot);
             jsr_pop();
         }
-    } else {
-        lda(RD8(ZP->temp00));
-        cmp(cpu.a, 0x3D);
-        if (cpu.a < 0x3D) {
-            lda(0x80);
-            WR8(OBJ->vx_lo[slot], cpu.a);
-            WR8(OBJ->vx_hi[slot], 0);
-            jsr_push(0xB807);
-            axis_move_exit_shim(ApplyVelocityX(slot));
-            jsr_pop();
-        }
+    } else if (RD8(ZP->temp00) < 0x3D) {
+        WR8(OBJ->vx_lo[slot], 0x80);
+        WR8(OBJ->vx_hi[slot], 0);
+        jsr_push(0xB807);
+        (void)ApplyVelocityX(slot);
+        jsr_pop();
     }
     WR8(OBJ->vx_hi[slot], 0);
     WR8(OBJ->vx_lo[slot], 0);
@@ -286,73 +208,47 @@ void abi_HoldNearLevelX13FB(void)
  */
 void PlaceChain16CC(uint8_t slot)
 {
-    uint8_t last;
-    ScaleResult scaled;
-    uint8_t old;
+    uint8_t piece, sign, old;
 
-    push8(cpu.x);
-    ldx(0x15);
-    do {
-        cmp(cpu.x, 0x15);
-        if (cpu.x == 0x15) {
-            cpu.y = 0x16;
-            abi_nz(cpu.y);
+    push8(slot);
+    for (piece = 0x15; piece != 0x10; piece--) {
+        if (piece == 0x15) {
             jsr_push(0xB91E);
-            last = CopyObjectPlaceBack(cpu.y, cpu.x);
-            copy_place_exit_shim(last);
+            (void)CopyObjectPlaceBack(0x16, piece);
             jsr_pop();
-            lda(RD8(OBJ->frame[0x16]));
-            flags_of(sub_bytes(cpu.a, 0x0C, true));
-            cpu.y = cpu.a;
-            lda(rd8((uint16_t)(0xB95B + cpu.y)));
-            WR8(OBJ->vy_hi[cpu.x], cpu.a);
+            WR8(OBJ->vy_hi[piece], rd8((uint16_t)(0xB95B + (uint8_t)(RD8(OBJ->frame[0x16]) - 0x0C))));
         } else {
-            lda(cpu.x);
-            cpu.y = cpu.a;
-            cpu.y = (uint8_t)(cpu.y + 1);
-            abi_nz(cpu.y);
             jsr_push(0xB933);
-            last = CopyObjectPlaceBack(cpu.y, cpu.x);
-            copy_place_exit_shim(last);
+            (void)CopyObjectPlaceBack((uint8_t)(piece + 1), piece);
             jsr_pop();
-            lda(0x08);
-            WR8(OBJ->vy_hi[cpu.x], cpu.a);
+            WR8(OBJ->vy_hi[piece], 0x08);
         }
         jsr_push(0xB93B);
-        axis_move_exit_shim(ApplyVelocityY(cpu.x));
+        (void)ApplyVelocityY(piece);
         jsr_pop();
         WR8(ZP->temp00, 0);
-        lda(0x06);
-        WR8(ZP->temp01, cpu.a);
-        lda(RD8(OBJ->work_d[cpu.x]));
+        WR8(ZP->temp01, 0x06);
         jsr_push(0xB947);
-        scaled = SetVelocityFromAngle(cpu.a, cpu.x);
-        scale_exit_shim(scaled);
+        (void)SetVelocityFromAngle(RD8(OBJ->work_d[piece]), piece);
         jsr_pop();
-        lda(RD8(OBJ->vx_hi[cpu.x]));
-        abi_flag(P_C, (cpu.a & 0x80) != 0);
-        lda((uint8_t)(cpu.a << 1));
-        old = RD8(OBJ->vx_hi[cpu.x]);
-        WR8(OBJ->vx_hi[cpu.x], (uint8_t)((old >> 1) | ((cpu.p & P_C) != 0 ? 0x80 : 0)));
-        abi_flag(P_C, (old & 0x01) != 0);
-        old = RD8(OBJ->vx_lo[cpu.x]);
-        WR8(OBJ->vx_lo[cpu.x], (uint8_t)((old >> 1) | ((cpu.p & P_C) != 0 ? 0x80 : 0)));
-        abi_nz((uint8_t)((old >> 1) | ((cpu.p & P_C) != 0 ? 0x80 : 0)));
-        abi_flag(P_C, (old & 0x01) != 0);
+        /* the X speed halved, its sign kept */
+        sign = (uint8_t)(RD8(OBJ->vx_hi[piece]) & 0x80);
+        old = RD8(OBJ->vx_hi[piece]);
+        WR8(OBJ->vx_hi[piece], (uint8_t)((old >> 1) | sign));
+        sign = (uint8_t)((old & 0x01) << 7);
+        old = RD8(OBJ->vx_lo[piece]);
+        WR8(OBJ->vx_lo[piece], (uint8_t)((old >> 1) | sign));
         jsr_push(0xB954);
-        axis_move_exit_shim(ApplyVelocity(cpu.x));
+        (void)ApplyVelocity(piece);
         jsr_pop();
-        cpu.x = (uint8_t)(cpu.x - 1);
-        abi_nz(cpu.x);
-        cmp(cpu.x, 0x10);
-    } while (cpu.x != 0x10);
-    ldx(pull8());
-    (void)slot;
+    }
+    (void)pull8();
 }
 
 void abi_PlaceChain16CC(void)
 {
     PlaceChain16CC(cpu.x);
+    cpu.y = 0;                          /* as SetVelocityFromAngle leaves it; a caller's next sound keeps Y */
 }
 
 /*

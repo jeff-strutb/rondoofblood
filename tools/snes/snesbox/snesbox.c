@@ -12,6 +12,7 @@
  *   bwram NAME      BW-RAM ($40:0000-$43:FFFF, 256 KB) as DIR/NAME.bwram
  *   video NAME      VRAM (64 KB), OAM (544 B) and CGRAM (512 B) as DIR/NAME.vid
  *   wram NAME       S-CPU work RAM (128 KB) as DIR/NAME.wram
+ *   poke BB:AAAA V [N]  write byte V (hex) at BB:AAAA through the S-CPU bus; with N, before each of N frames run
  * Memory is read through the core's S-CPU bus between frames (I-RAM, BW-RAM: no side effects).
  */
 #include <dlfcn.h>
@@ -132,6 +133,7 @@ static uint16_t buttons(const char *s)
 
 static void (*run_p)(void);
 static uint8_t (*bus_read)(uint32_t);
+static void (*bus_write)(uint32_t, uint8_t);
 static void (*snapshot)(uint8_t *);
 
 static void run(unsigned long n)
@@ -199,6 +201,7 @@ int main(int argc, char **argv)
     ((void (*)(void))sym(lib, "retro_init"))();
     run_p = (void (*)(void))sym(lib, "retro_run");
     bus_read = (uint8_t (*)(uint32_t))sym(lib, "sfxbox_core_bus_read");
+    bus_write = (void (*)(uint32_t, uint8_t))sym(lib, "sfxbox_core_bus_write");
     snapshot = (void (*)(uint8_t *))sym(lib, "sfxbox_core_snapshot");
     FILE *rf = fopen(rom, "rb");
     if (!rf) {
@@ -267,6 +270,20 @@ int main(int argc, char **argv)
             FILE *f = open_out(a1, "wram");
             fwrite(snap, 1, 0x20000, f);
             fclose(f);
+        } else if (!strcmp(cmd, "poke") && c >= 2) {
+            unsigned bank, addr, v, n = 0;
+            if (sscanf(line, "%*s %x:%x %x %u", &bank, &addr, &v, &n) < 3) {
+                fprintf(stderr, "snesbox: bad line: %s", line);
+                return 2;
+            }
+            if (!n) {
+                bus_write(bank << 16 | (addr & 0xFFFF), (uint8_t)v);
+            } else {
+                while (n--) {
+                    bus_write(bank << 16 | (addr & 0xFFFF), (uint8_t)v);
+                    run(1);
+                }
+            }
         } else {
             fprintf(stderr, "snesbox: bad line: %s", line);
             return 2;

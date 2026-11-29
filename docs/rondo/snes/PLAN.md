@@ -383,6 +383,12 @@ and it does not fit VRAM. Not built.**
     at a budget of 4, 7 rows late (the part starts at g 2, 836, 900); plus the loop's entry at g 1,485, where two of
     its three tables (~10 rows) can only be written once part 900's frames stop showing them. ROM estimated ~1.0 MB
     of row graphics (1 KB a write, before folding repeats) and ~0.4 MB of metasprite versions (192 windows + 3).
+    Per cell instead of whole rows (`plan4c/percell.py`: a window's new table gets only the cells not already at
+    their places): cut 128, 4,705 cells in g 0-1,484 (3.2 a frame), a vertical blank median 0, 99th percentile 7,
+    most 7 at a room of 7, **239 cells late** (short windows and the part starts); the loop 0. Against the old cart
+    (644ba83c + 03ae7cb1: under 2 cells a vertical blank on average, at most 7 a table, 5 cell-wait vertical blanks
+    and 7 tables never shown in 3,000 frames): better in the loop, worse before it; the window planner extends each
+    window as far as it can and does not minimise the changes, which is what a better planner would do next.
 - **A per-frame band line** (the OBSEL switch chosen each frame from where the objects are): in 799 of the 1,466
   frames the input-driven objects reach lines the gallop is on, so no line separates them; their slots still need
   the common table.

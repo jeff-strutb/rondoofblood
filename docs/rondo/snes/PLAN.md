@@ -327,13 +327,9 @@ band 8, band 1 or 2 where an effect writes them, SavedColours), and records what
 - `VRaster` bits 0/1/2: which of them the frame has.
 
 The S-CPU (`RasterVblank`, in scpu.s's FrameReady block, after the buffers): latches the finished frame's tables into
-WRAM ($7E:2000 scroll, $7E:2400 TM, $7E:2500-25BF palette) by DMA through $2180 and runs them on HDMA channels **5**
-(BG1HOFS/VOFS, mode 3), **6** (TM, mode 0) and **2, 3, 4** (CGRAM, mode 3 to $2121: the address twice and one colour;
-channel j makes colours 1+j, 4+j, 7+j, 10+j, 13+j flat on five successive lines from the flat line, so all fifteen
-are flat by line + 4; the lines before rewrite a colour with its own value). PC Engine sprite palette 0's SNES
-palette is `PalSlotOf[0]` at the FrameReady (the OAM moved with it); the colours put back are CgBuf's.
-`RasterEveryVblank` (scpu.s, every vertical blank) puts the flat colours back, also when the SA-1's frame was late. An
-effect of 0 at the FrameReady, or VRaster 0, turns the channels off. Channel 0 stays the vertical blank's DMA.
+WRAM ($7E:2000 scroll, $7E:2400 TM) by DMA through $2180 and runs them on HDMA channels **5** (BG1HOFS/VOFS, mode 3)
+and **6** (TM, mode 0). An effect of 0 at the FrameReady, or VRaster 0, turns the channels off. Channel 0 stays the
+vertical blank's DMA. Sprite palette 0's flatten is the sprite writer's (below).
 
 | effect | what changes by line (PC Engine) | SNES | built |
 |---|---|---|---|
@@ -343,21 +339,21 @@ effect of 0 at the FrameReady, or VRaster 0, turns the channels off. Channel 0 s
 | 4 | band 0's X with band 1's Y | ch 5 | yes |
 | 5 | bands 1, 2 (+$1F), 1 (+$3F), 0 (+$BF) at $1F, $3F, $BF | ch 5 | yes |
 | 6, 7 | band 4; five table steps (Effect6Bands/YAdds or Effect7YAdds words/Lines); band 1 at Y $DB / $11B | ch 5 | yes |
-| 8 | band 5 one line further; two table steps; band 0 at $6F; sprites off from $A0; palette 0 flat + sprites every other frame from $A2 | ch 5, 6, 2-4 | yes |
+| 8 | band 5 one line further; two table steps; band 0 at $6F; sprites off from $A0; palette 0 flat + sprites every other frame from $A2 | ch 5, 6; OAM | yes |
 | 9, 10 | band 0; band 1 at $13F / $15F; band 0 at $7F / $9F | ch 5 | yes |
 | 11 | sprites off below the first line | ch 6 | yes |
 | **12** | **stage 0, the prologue: band 2 from line 1, band 3 from 64, band 4 from 80, band 1 from 128, band 5's X at row $B9 from 184** | ch 5 | **yes, run on bsnes** |
 | 13 | band 4 one line further; four table steps (words); band 0 at $CF, sprites off when ScrollXLo+7 is not 0 | ch 5, 6 | yes |
-| 14 | band 4; band 0 at $2F; palette 0 flat from line $D3 | ch 5, 6, 2-4 | yes |
+| 14 | band 4; band 0 at $2F; palette 0 flat from line $D3 | ch 5, 6; OAM | yes |
 | 15 | band 2 to the water line; 20 two-line bands from band 1 plus WaterWave by zFrameTick; band 0 at $1B7 | ch 5 | yes |
 | 16, 17, 30 | a band; table steps; a last band | ch 5 | yes |
 | 18 | a fixed band to band 2's Y; band 1 built from band 0 (RAM: band 1 written); the fixed band | ch 5 | yes |
 | 19, 20 | bands 0/1/2 (19) or 3/0/1/6/4 (20) with sprites off between two moving lines | ch 5, 6 | yes |
 | 21 | bands 2, 1, 3, 0; sprites off in the last when zRasterStage is 3 | ch 5, 6 | yes |
 | 22 | band 2 at $110 to $67, band 0 + $27 | ch 5 | yes |
-| 23, 29 | palette 0 flat from line $C3 / $DA (sprites every other frame) | ch 6, 2-4 | yes |
+| 23, 29 | palette 0 flat from line $C3 / $DA (sprites every other frame) | ch 6; OAM | yes |
 | 24 | band 0; 16 bands from band 1 plus DeepWave by zWaveCounter, two or three lines apart (RAM: band 2's X) | ch 5 | yes |
-| 25 | palette 0 flat from the first line + 2 | ch 6, 2-4 | yes |
+| 25 | palette 0 flat from the first line + 2 | ch 6; OAM | yes |
 | 26, 27 | marked bands (RasterMarks) every 2 / 8 lines, still or DeepWave | ch 5 | yes (26: 112 bands, in RasterTableBig) |
 | 28 | band 3; 11 two-line bands shaken by zRandom3; band 0 at $7F | ch 5 | yes |
 | 31 | sprites off from the first line to line $17; then sprites on and band 1 at Y $17; band 0 at Y $A7 from line $A8 | ch 5, 6 | yes |
@@ -395,8 +391,8 @@ The mixed line L + 1 is not reproduced (it depends on the pixel and the colour n
 colours in one hblank, so the flatten is made in the OAM (sprites.s, the stage 0 agent's): objects of PC Engine palette
 0 wholly at or below the line take a flat copy of the palette (colours 1-15 the SNES's $7C00) in a spare SNES sprite
 palette; an object crossing it gets, just before it in OAM, a copy at the same place with the flat palette and its
-rows above the line transparent, which is in front and covers the original below the line exactly. Until that lands,
-raster.s's CGRAM channels 2-4 (one colour a line) stand in; they go once it does.
+rows above the line transparent, which is in front and covers the original below the line exactly. raster.s's earlier stand-in, CGRAM
+channels 2-4 one colour a line with the colours put back every vertical blank, is gone with it.
 
 **Every stage's effects (checked 2026-11-29).** The census's stages use effects 3 (forest gate), 6 (stone bridge), 12
 (prologue), 14 (piers), 16 (moonlit ruins), 19 and 20 (the opening), 21 (burning town), 23 (cave lake) and 24 (tower

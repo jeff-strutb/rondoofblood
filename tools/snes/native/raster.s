@@ -3,10 +3,11 @@
 ; On the PC Engine the frame interrupt sets the first compare line and each raster interrupt runs one step of the
 ; frame's effect: it writes a band's scroll (BXR, BYR), sometimes the VDC's control (CR) or sprite palette 0's
 ; colours, and the next compare line. Here the SA-1 runs the effect's steps for the whole frame at once
-; (NativeRasterFrame, called by the frame interrupt after band 0 and CR, where the original's raster interrupts
-; follow), makes every RAM write each step makes, and records what each step shows as HDMA tables: BG1's scroll by
-; line (RasterTable), TM by line (RasterTm), and the line sprite palette 0 is flattened from (RasterPal). The S-CPU
-; latches them with the frame's other buffers and runs them on HDMA channels (RasterVblank, RasterEveryVblank).
+; (NativeRasterFrame, called by the frame interrupt after the frame's logic and before the sprite writer: PLAN.md 5.4,
+; the order), makes every RAM write each step makes, and records what each step shows: BG1's scroll by line
+; (RasterTableBig) and TM by line (RasterTm), HDMA tables, and the first line sprite palette 0 is flat on
+; (RasterFlatLine, RasterPal+0), which the sprite writer makes in the OAM. The S-CPU latches the tables with the
+; frame's other buffers and runs them on HDMA channels (RasterVblank).
 ;
 ; What a step shows, and from which line (measured against Beetle PCE, the core's own VDC; PLAN.md 5.4): a step run at
 ; line L (its compare value R, L = R - $40) writes during line L, so its scroll and control take effect from line L + 1,
@@ -20,7 +21,7 @@
 .include "native.inc"
 .include "ram.inc"
 
-.export NativeRasterFrame, RasterVblank, RasterEveryVblank
+.export NativeRasterFrame, RasterVblank
 
 ; ---- the SA-1's work bytes (bank $40, in RasterPal's 128 bytes: +0 the flatten line, the rest the builder's)
 RW      = .loword(RasterPal)
@@ -47,8 +48,6 @@ RCol    = RW + $5C              ; 16
 RT_SIZE = 1024
 RTm     = .loword(RasterTm)     ; 128
 
-COLOUR_FLAT_LO = $00            ; the PC Engine's $007 (blue 7) as the SNES's: blue 31
-COLOUR_FLAT_HI = $7C
 
 .segment "GAME"
 
@@ -1380,8 +1379,8 @@ Flatten:
     sta a:RNext+1
     rts
 
-; The colours put back (restore_saved_colours): the VCE only, at line 225 (no RAM written). On the SNES the
-; S-CPU puts them back in the vertical blank (RasterEveryVblank).
+; The colours put back (restore_saved_colours): the VCE only, at line 225 (no RAM written). On the SNES the flat
+; colours are the sprite writer's, for that frame's OAM only.
 .a8
 .i8
 Restore:
@@ -1390,34 +1389,27 @@ Restore:
 ; ------------------------------------------------------------------------------------------- the S-CPU
 
 ; In the S-CPU's vertical blank, from work RAM. The tables in WRAM bank $7E: the scroll at $2000 (1,024), TM at $2400
-; (128), the three palette channels' at $2500, $2540, $2580. HDMA channels: 5 BG1HOFS/BG1VOFS (mode 3), 6 TM
-; (mode 0), 2-4 CGRAM (mode 3 to $2121: the address twice, a colour), one colour a line each.
+; (128). HDMA channels: 5 BG1HOFS/BG1VOFS (mode 3), 6 TM (mode 0). Sprite palette 0's flatten is the sprite writer's
+; (sprites.s, from RasterFlatLine): HDMA cannot write fifteen colours in one hblank.
 
 .segment "SCPU"
 
 HScroll = $7E2000
 HTm     = $7E2400
-HPal    = $7E2500
 
-; RasterVblank (scpu.s, the FrameReady block, after the buffers moved): the finished frame's tables latched. The last
-; flatten's colours first put back from the shown table's SprCg (what CGRAM holds for it).
-; A 8-bit, X and Y 16-bit, the data bank $00.
+; RasterVblank (scpu.s, the FrameReady block, after the buffers moved): the finished frame's tables latched and their
+; channels started. A 8-bit, X and Y 16-bit, the data bank $00.
 .a8
 .i16
 RasterVblank:
-    lda RLatch
-    and #$04
-    beq :+
-    jsr PalFromSprCg            ; RSlot's colours 1-15 into RSave
-    jsr PalRestore
-:   lda f:$400000+RasterEffectNow
+    lda f:$400000+RasterEffectNow
     bne :+
     jmp @off
 :   lda $3000+VRaster
     bne :+
     jmp @off
-:   sta RNew
-    ldx #.loword(HScroll)       ; the scroll table to WRAM
+:   sta RLatch
+    ldx #.loword(HScroll)       ; the scroll table to WRAM, its length
     stx $2181
     stz $2183
     ldx #$8000                  ; A to B, one register: $2180
@@ -1428,7 +1420,7 @@ RasterVblank:
     sta $4304
     rep #$20
     .a16
-    lda f:RasterPal+2           ; its length (NativeRasterFrame)
+    lda f:RasterPal+2
     and #$07FF
     tax
     sep #$20
@@ -1436,7 +1428,7 @@ RasterVblank:
     stx $4305
     lda #$01
     sta $420B
-    lda RNew
+    lda RLatch
     and #$02
     beq :+
     ldx #.loword(HTm)
@@ -1450,28 +1442,7 @@ RasterVblank:
     stx $4305
     lda #$01
     sta $420B
-:   lda RNew
-    and #$04
-    beq @prog
-    jsr ShownPal0               ; the SNES palette PC Engine sprite palette 0 has in the table on screen
-    cmp #$08
-    bcs @noflat
-    sta RSlot
-    rep #$20
-    .a16
-    lda f:RasterPal             ; the first flat line
-    sta RFirst
-    sep #$20
-    .a8
-    jsr PalFromSprCg
-    jsr BuildPal
-    bra @prog
-@noflat:
-    lda RNew
-    and #$FB
-    sta RNew
-@prog:
-    lda #$03                    ; 5: BG1's scroll
+:   lda #$03                    ; 5: BG1's scroll
     sta $4350
     lda #$0D
     sta $4351
@@ -1486,254 +1457,17 @@ RasterVblank:
     stx $4362
     lda #^HTm
     sta $4364
-    ldx #$2103                  ; 2-4: CGRAM
-    stx $4320
-    stx $4330
-    stx $4340
-    ldx #.loword(HPal)
-    stx $4322
-    ldx #.loword(HPal)+$40
-    stx $4332
-    ldx #.loword(HPal)+$80
-    stx $4342
-    lda #^HPal
-    sta $4324
-    sta $4334
-    sta $4344
-    lda RNew
-    sta RLatch
-    stz RMask
-    lsr a
-    bcc :+
-    lda #$20
-    tsb RMask
-:   lda RLatch
+    lda RLatch
     and #$02
     beq :+
-    lda #$40
-    tsb RMask
-:   lda RLatch
-    and #$04
-    beq :+
-    lda #$1C
-    tsb RMask
-:   lda RMask
-    sta $420C
+    lda #$60
+    bra :++
+:   lda #$20
+:   sta $420C
     rts
 @off:
     stz RLatch
     stz $420C
     rts
 
-; RasterEveryVblank (scpu.s, every vertical blank): a latched flatten's fifteen colours put back before the next
-; picture, also when the SA-1's frame was late (no FrameReady). A 8-bit, X and Y 16-bit.
-.a8
-.i16
-RasterEveryVblank:
-    lda RLatch
-    and #$04
-    beq :+
-    jsr PalFromSprCg
-    jsr PalRestore
-:   rts
-
-; A: the SNES palette of PC Engine sprite palette 0 in the sprite table on screen (TablePalOf of OamShownBuf; $FF
-; none). A 8-bit, X 16-bit.
-.a8
-.i16
-ShownPal0:
-    rep #$20
-    .a16
-    lda $3000+OamShownBuf
-    and #$0001
-    asl a
-    asl a
-    asl a
-    asl a
-    tax
-    sep #$20
-    .a8
-    lda f:TablePalOf,x
-    rts
-
-; RSave: RSlot's colours 1-15 from the sprite colours of the table on screen (SprCg + 256 OamShownBuf: what CGRAM
-; holds for it), 30 bytes.
-.a8
-.i16
-PalFromSprCg:
-    rep #$20
-    .a16
-    lda RSlot
-    and #$0007
-    xba
-    lsr a
-    lsr a
-    lsr a                       ; x 32
-    ora #$0002                  ; colour 1
-    sta RTmpS
-    lda $3000+OamShownBuf
-    and #$0001
-    xba                         ; x 256
-    ora RTmpS
-    tax
-    ldy #$0000
-@c:
-    lda f:SprCg,x
-    sta RSave,y
-    inx
-    inx
-    iny
-    iny
-    cpy #30
-    bne @c
-    sep #$20
-    .a8
-    rts
-
-; CGRAM's RSlot colours 1-15 from RSave.
-.a8
-.i16
-PalRestore:
-    lda RSlot
-    asl a
-    asl a
-    asl a
-    asl a
-    ora #$81                    ; 128 + 16 slot + 1
-    sta $2121
-    ldx #$0000
-@c:
-    lda RSave,x
-    sta $2122
-    inx
-    cpx #30
-    bne @c
-    rts
-
-; The three palette channels' tables: lines 1 to RFirst - 1 rewrite a colour as it is (nothing seen), then from
-; line RFirst one colour a line each: channel j colours 1+j, 4+j, 7+j, 10+j, 13+j made the flat colour.
-.a8
-.i16
-BuildPal:
-    lda RSlot
-    asl a
-    asl a
-    asl a
-    asl a
-    ora #$80
-    sta RBase                   ; CGRAM word address of the slot's colour 0
-    ldx #$0000                  ; the table's byte (WRAM $7E:2500 + $40 j)
-    lda #$00
-    sta RJ
-@chan:
-    rep #$20
-    .a16
-    lda RFirst
-    dec a
-    sta RLeft                   ; lines before the flat ones
-    sep #$20
-    .a8
-@pre:
-    rep #$20
-    .a16
-    lda RLeft
-    beq @flat
-    cmp #128
-    bcc :+
-    lda #127
-:   sta RCnt2
-    lda RLeft
-    sec
-    sbc RCnt2
-    sta RLeft
-    sep #$20
-    .a8
-    lda RCnt2
-    sta f:HPal,x
-    lda RJ                      ; colour 1 + j as it is
-    inc a
-    clc
-    adc RBase
-    sta f:HPal+1,x
-    sta f:HPal+2,x
-    phx
-    lda RJ
-    asl a
-    rep #$20
-    .a16
-    and #$00FF
-    tax
-    lda RSave,x
-    plx
-    sta f:HPal+3,x
-    sep #$20
-    .a8
-    inx
-    inx
-    inx
-    inx
-    inx
-    bra @pre
-@flat:
-    .a16
-    sep #$20
-    .a8
-    lda RJ
-    inc a
-    sta RC                      ; the colour
-@f:
-    lda #$01
-    sta f:HPal,x
-    lda RC
-    clc
-    adc RBase
-    sta f:HPal+1,x
-    sta f:HPal+2,x
-    lda #COLOUR_FLAT_LO
-    sta f:HPal+3,x
-    lda #COLOUR_FLAT_HI
-    sta f:HPal+4,x
-    inx
-    inx
-    inx
-    inx
-    inx
-    lda RC
-    clc
-    adc #$03
-    sta RC
-    cmp #$10
-    bcc @f
-    lda #$00
-    sta f:HPal,x
-    lda RJ
-    inc a
-    sta RJ
-    cmp #$03
-    beq @done
-    rep #$20                    ; the next channel's table
-    .a16
-    lda RJ
-    and #$00FF
-    xba
-    lsr a
-    lsr a                       ; x $40
-    tax
-    sep #$20
-    .a8
-    jmp @chan
-@done:
-    rts
-
-RLatch: .byte 0                 ; VRaster's bits as latched (the tables the HDMA channels run)
-RNew:   .byte 0
-RMask:  .byte 0
-RSlot:  .word 0
-RFirst: .word 0
-RLeft:  .word 0
-RCnt2:  .word 0
-RBase:  .byte 0
-RJ:     .byte 0
-RC:     .byte 0
-RSave:  .res 30
-RTmpS:  .word 0
+RLatch: .byte 0                 ; VRaster's bits as latched

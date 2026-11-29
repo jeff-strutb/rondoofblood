@@ -9,7 +9,7 @@
 .include "native.inc"
 
 .import Sa1Reset, Sa1Irq, Sa1Nmi, Sa1Brk
-.import RasterVblank, RasterEveryVblank   ; raster.s (the raster effects' HDMA)
+.import RasterVblank                      ; raster.s (the raster effects' HDMA)
 .import __SCPU_LOAD__, __SCPU_RUN__, __SCPU_SIZE__
 
 IR      = $3000                 ; I-RAM as the S-CPU sees it: IR+TrapCode etc.
@@ -207,7 +207,6 @@ Nmi:
     ldy #4
     jsr VMark                   ; diagnosis: the line here
 .endif
-    jsr RasterEveryVblank       ; RASTER: a flattened sprite palette put back (raster.s)
     lda IR+VInidisp
     sta $2100
     lda IR+VTm

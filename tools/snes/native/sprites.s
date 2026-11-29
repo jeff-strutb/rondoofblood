@@ -91,7 +91,8 @@ VSatN   = $420F00               ; 2: entries so far
 ClipMark = $421780              ; 16 x 2: the upload count each clip buffer's upload is done at
 ClipBuf = $421800               ; 16 x 128: row-clipped copies of cells for the flat overlay (FlatOverlay)
 CLIPBANK = ClipBuf & $FF0000
-FLAT_COLOUR = $7C00             ; the PC Engine's $007 (blue 7) as the SNES's
+FLAT_COLOUR = $7C00
+CELL_LIST = 128                 ; the ready list's entries (native.inc CellUpList)             ; the PC Engine's $007 (blue 7) as the SNES's
 RasterFlatLineAt = RasterPal    ; raster.s RasterFlatLine (16-bit)
 VSatDone = $423000              ; 4 x $800, by SprFrame AND 3: the whole tables' entries (64 x 8), at + $200 its OAM, at
                                 ; + $700 its entries' count (2) and SprFrame (2)
@@ -1156,10 +1157,36 @@ TakeSlot:
     lda f:CellSrc+2,x
     and #$00FF
     beq @none
-    lda f:CellUpCount           ; the ring full: wait for the S-CPU
+    lda f:CellSrc,x
+    sta z:ClipSrc
+    lda f:CellSrc+2,x
+    sta z:ClipSrc+2
+    lda z:SlotTmp
+    jsr QueueCell
+@none:
+    rts
+
+; A (16-bit): a slot whose graphics (128 bytes, the SNES's four tiles, at ClipSrc) go up: two transfers in the
+; S-CPU's ready list (CellUpList: source 3, unused 1, VRAM word 2, bytes 2), its top two tiles to the slot's first
+; tile and its bottom two sixteen tiles on; the S-CPU only loads them into the DMA registers (scpu.s MoveCells). A
+; full list is waited on. 16-bit.
+QueueCell:
+    .a16
+    .i16
+    asl a
+    tax
+    lda f:SlotTileTab,x
+    asl a
+    asl a
+    asl a
+    asl a                       ; x 16 words
+    clc
+    adc #$4000
+    sta z:MI3                   ; the top two tiles' VRAM word
+    lda f:CellUpCount           ; room for two entries: else wait for the S-CPU
     sec
     sbc f:CellUpDone
-    cmp #$0080
+    cmp #CELL_LIST - 1
     bcc @room
     sep #$20
     .a8
@@ -1169,35 +1196,50 @@ TakeSlot:
 :   lda f:CellUpCount
     sec
     sbc f:CellUpDone
-    cmp #$0080
+    cmp #CELL_LIST - 1
     bcs :-
-    phx
     ldx #$0002
     jsr WaitEnd
-    plx
 @room:
     lda f:CellUpCount
-    and #$007F
+    and #CELL_LIST - 1
     asl a
     asl a
-    tay
-    lda f:CellSrc,x
-    phx
-    tyx
+    asl a
+    tax
+    lda z:ClipSrc
     sta f:CellUpList,x
-    plx
-    lda f:CellSrc+2,x
+    lda z:ClipSrc+2
     and #$00FF
-    sta z:SlotTmp2
-    lda z:SlotTmp
-    xba
-    ora z:SlotTmp2
-    tyx
     sta f:CellUpList+2,x
+    lda z:MI3
+    sta f:CellUpList+4,x
+    lda #64
+    sta f:CellUpList+6,x
     lda f:CellUpCount
     inc a
+    and #CELL_LIST - 1
+    asl a
+    asl a
+    asl a
+    tax
+    lda z:ClipSrc
+    clc
+    adc #64
+    sta f:CellUpList,x
+    lda z:ClipSrc+2
+    and #$00FF
+    sta f:CellUpList+2,x
+    lda z:MI3
+    clc
+    adc #$0100                  ; sixteen tiles on
+    sta f:CellUpList+4,x
+    lda #64
+    sta f:CellUpList+6,x
+    lda f:CellUpCount           ; both entries ready: the count last (the S-CPU reads up to it)
+    inc a
+    inc a
     sta f:CellUpCount
-@none:
     rts
 
 ; A (8-bit): a PC Engine sprite palette (its low four bits) -> the SNES sprite palette it has this table (0-7), SPal
@@ -1610,25 +1652,13 @@ ClipCell:
     jsr UseSlot
     rep #$20
     .a16
-:   lda f:CellUpCount           ; queued (the ring full: wait)
-    sec
-    sbc f:CellUpDone
-    cmp #$0080
-    bcs :-
-    lda f:CellUpCount
-    and #$007F
-    asl a
-    asl a
-    tax
-    lda z:MSnes
-    sta f:CellUpList,x
+    lda z:MSnes                 ; queued from the clip buffer
+    sta z:ClipSrc
+    lda #^ClipBuf
+    sta z:ClipSrc+2
     lda z:SlotTmp
-    xba
-    ora #^ClipBuf
-    sta f:CellUpList+2,x
+    jsr QueueCell
     lda f:CellUpCount
-    inc a
-    sta f:CellUpCount
     pha
     lda z:ClipNext
     asl a

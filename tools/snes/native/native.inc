@@ -64,9 +64,9 @@ SlotCursor  = $4018B0           ; 2: where the next free slot is looked for
 SlotCell    = $401900           ; 128 x 2: the PC Engine cell each OAM cell slot holds ($FFFF none)
 SprPalShadow = $401A00          ; 16 x 32: the PC Engine's sprite palettes as SNES colours (NativeColour)
 SlotFrame   = $401C00           ; 128: the frame each slot was last used
-CellUpCount = $401C80           ; 2: the cell uploads queued (a count: the ring of 128's next entry is it AND 127)
-CellUpDone  = $401C82           ; 2: the cell uploads the S-CPU has moved (in each vertical blank, as time allows)
-CellUpList  = $401D00           ; 128 x 4: source (3), slot (1)
+CellUpCount = $401C80           ; 2: the cell transfers queued (a count: the list's next entry is it AND 127)
+CellUpDone  = $401C82           ; 2: the cell transfers the S-CPU has made (in each vertical blank, as time allows)
+CellUpList  = $422400           ; 128 x 8: the ready list: source (3), unused, VRAM word (2), bytes (2) (sprites.s)
 ; ---- BW-RAM bank $42 (bank $40's buffers for the sprite tables' hand-over, sprites.s and scpu.s)
 OamBuf2     = OamBuf + $220     ; 544: the second OAM buffer (the tables are built in the two by turns)
 SprCg       = $421000           ; 2 x 256: each buffer's table's sprite colours (CGRAM $80-$FF)

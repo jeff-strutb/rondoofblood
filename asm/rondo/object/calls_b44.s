@@ -4,7 +4,7 @@
 ; WHAT IT DOES: Sets $3E0F, stops the fall and the animation, substate on.
 ; HOW: The calls in turn.
 ; WAITS: no.
-; Entry: X object. Exit: as the last call, compare or load left them.
+; Entry: X object. Exit: no caller reads a register after it.
 StopAndFlag05CB:
     lda #$01
     sta a:ScrollXLo+7
@@ -21,7 +21,7 @@ StopAndFlag05CB:
 ; WHAT IT DOES: Sinks, changing attributes and throwing, until Y $B8; then rises slowly with substate on.
 ; HOW: The calls in turn.
 ; WAITS: no.
-; Entry: X object. Exit: as the last call, compare or load left them.
+; Entry: X object. Exit: no caller reads a register after it.
 SinkThrowThenFall05CB:
     jsr SinkToB8_05CB
     jsr AttrByWork05CB
@@ -48,7 +48,7 @@ SinkThrowThenFall05CB_at1:
 ; WHAT IT DOES: At three counts of OBJ_WORK_E, changes the sprite attribute.
 ; HOW: The calls in turn.
 ; WAITS: no.
-; Entry: X object. Exit: as the last call, compare or load left them.
+; Entry: X object. Exit: no caller reads a register after it.
 AttrByWork05CBCounts = $B795 ; counts that change
 AttrByWork05CBAttrs = $B798 ; attribute by count
 AttrByWork05CB:
@@ -72,7 +72,7 @@ AttrByWork05CB_at0:
 ; WHAT IT DOES: Carry set when the object is off the first screen or within 16 dots of its sides.
 ; HOW: The calls in turn.
 ; WAITS: no.
-; Entry: X object. Exit: as the last call, compare or load left them.
+; Entry: X object. Exit: C set when off the sides.
 CarryIfOffSides05CC:
     lda a:OBJ_X_HI,x
     bne CarryIfOffSides05CC_at0
@@ -93,7 +93,7 @@ CarryIfOffSides05CC_at0:
 ; WHAT IT DOES: Hit box off, then FallAndGo072C.
 ; HOW: The calls in turn.
 ; WAITS: no.
-; Entry: X object. Exit: as the last call, compare or load left them.
+; Entry: X object. Exit: no caller reads a register after it.
 HideThenFall072C:
     stz a:OBJ_HITBOX_ON,x
     bra FallAndGo072C
@@ -104,7 +104,7 @@ HideThenFall072C:
 ; WHAT IT DOES: Within 108 dots of the player state 5, else PatrolThenNextState088A.
 ; HOW: The calls in turn.
 ; WAITS: no.
-; Entry: X object. Exit: as the last call, compare or load left them.
+; Entry: X object. Exit: no caller reads a register after it.
 NearElsePatrol088A:
     jsr PushByAnswer088A
     lda a:OBJ_FACING_LEFT,x
@@ -124,7 +124,7 @@ NearElsePatrol088A_at0:
 ; WHAT IT DOES: Off the sides state 9; else after OBJ_WORK_D takes the next time and a state by health and chance.
 ; HOW: The calls in turn.
 ; WAITS: no.
-; Entry: X object. Exit: as the last call, compare or load left them.
+; Entry: X object. Exit: no caller reads a register after it.
 PatrolThenNextState088AStates = $AFDA ; states
 PatrolThenNextState088ATimes = $AFE2 ; time by round
 PatrolThenNextState088AChoices = $AFE6 ; state index by health and chance
@@ -175,7 +175,7 @@ PatrolThenNextState088A_at1:
 ; WHAT IT DOES: From 176 dots of the player state 4, else PatrolThenNextState088A.
 ; HOW: The calls in turn.
 ; WAITS: no.
-; Entry: X object. Exit: as the last call, compare or load left them.
+; Entry: X object. Exit: no caller reads a register after it.
 FarElsePatrol088B:
     jsr PushByAnswer088A
     lda a:OBJ_FACING_LEFT,x
@@ -196,7 +196,7 @@ FarElsePatrol088B_at0:
 ; WHAT IT DOES: Kept on screen; every 16 counts rises across when low, else a state routine by chance.
 ; HOW: The calls in turn.
 ; WAITS: no.
-; Entry: X object. Exit: as the last call, compare or load left them.
+; Entry: X object. Exit: no caller reads a register after it.
 CircleOrChoose088BHandlers = $B203 ; handlers
 CircleOrChoose088BChoices = $B20D ; handler by chance
 CircleOrChoose088B:
@@ -272,7 +272,7 @@ CircleOrChoose088B_at5:
 ; WHAT IT DOES: Starts a rise, then SpeedBySideOfScreen.
 ; HOW: The calls in turn.
 ; WAITS: no.
-; Entry: X object. Exit: as the last call, compare or load left them.
+; Entry: X object, C (it reaches SpeedBySideOfScreen). Exit: no caller reads a register after it.
 RiseAcross088B:
     lda #$F8
     sta a:OBJ_VY_HI,x
@@ -284,7 +284,7 @@ RiseAcross088B:
 ; WHAT IT DOES: Falls on list row 6; on the floor stops with its sounds, state 3.
 ; HOW: The calls in turn.
 ; WAITS: no.
-; Entry: X object. Exit: as the last call, compare or load left them.
+; Entry: X object. Exit: no caller reads a register after it.
 FallWithRow6_088B:
     ldy #$06
     jsr StepListByIndex088A
@@ -314,7 +314,7 @@ FallWithRow6_088B_at0:
 ; WHAT IT DOES: Leaps with a speed from a random row; then LandWithRow4_088B's landing.
 ; HOW: The calls in turn.
 ; WAITS: no.
-; Entry: X object. Exit: as the last call, compare or load left them.
+; Entry: X object, Y (the landing probe column). Exit: no caller reads a register after it.
 LeapThenLand088B:
     lda a:OBJ_SUBSTATE,x
     beq LeapThenLand088B_at0
@@ -335,7 +335,7 @@ LeapThenLand088B_at0:
 ; WHAT IT DOES: On list row 14's end aims above the player and takes off, then FlyRow16_088B.
 ; HOW: The calls in turn.
 ; WAITS: no.
-; Entry: X object. Exit: as the last call, compare or load left them.
+; Entry: X object. Exit: no caller reads a register after it.
 AimAtPlayerAcross088B:
     lda a:OBJ_SUBSTATE,x
     beq AimAtPlayerAcross088B_at0
@@ -389,7 +389,7 @@ AimAtPlayerAcross088B_at1:
 ; WHAT IT DOES: Flies on list row 16 until off the screen.
 ; HOW: The calls in turn.
 ; WAITS: no.
-; Entry: X object. Exit: as the last call, compare or load left them.
+; Entry: X object. Exit: no caller reads a register after it.
 FlyRow16_088B:
     ldy #$10
     jsr StepListByIndex088A
@@ -402,7 +402,7 @@ FlyRow16_088B:
 ; WHAT IT DOES: On landing bursts two rows with sound $30.
 ; HOW: The calls in turn.
 ; WAITS: no.
-; Entry: X object. Exit: as the last call, compare or load left them.
+; Entry: X object, Y (the landing probe column). Exit: no caller reads a register after it.
 LandWithBurst088B:
     lda #$0A
     sta a:OBJ_FRAME,x
@@ -432,7 +432,7 @@ LandWithBurst088B_at0:
 ; WHAT IT DOES: Hops toward the player, then LandWithRow4_088B's landing.
 ; HOW: The calls in turn.
 ; WAITS: no.
-; Entry: X object. Exit: as the last call, compare or load left them.
+; Entry: X object, Y (it reaches the sound and the landing probe). Exit: no caller reads a register after it.
 HopAtPlayer088BSpeeds = $B5B5 ; vx by side
 HopAtPlayer088B:
     lda a:OBJ_SUBSTATE,x
@@ -463,7 +463,7 @@ HopAtPlayer088B_at0:
 ; WHAT IT DOES: Every other count raises dots to row $37, then substate on.
 ; HOW: The calls in turn.
 ; WAITS: no.
-; Entry: X object. Exit: as the last call, compare or load left them.
+; Entry: X object. Exit: no caller reads a register after it.
 DotsUntil37_088B:
     lda a:OBJ_WORK_J,x
     and #$01
@@ -486,7 +486,7 @@ DotsUntil37_088B_at0:
 ; WHAT IT DOES: Every other count raises dots to row $B7, then hands over to a kind $2D in slot $16.
 ; HOW: The calls in turn.
 ; WAITS: no.
-; Entry: X object. Exit: as the last call, compare or load left them.
+; Entry: X object. Exit: no caller reads a register after it.
 DotsUntilB7ThenHand088B:
     lda a:OBJ_WORK_J,x
     and #$01
@@ -511,7 +511,7 @@ DotsUntilB7ThenHand088B_at0:
 ; WHAT IT DOES: Masks eight rows of VRAM tiles below row A with a random mask.
 ; HOW: The calls in turn.
 ; WAITS: no.
-; Entry: Exit: as the last call, compare or load left them.
+; Entry: A the row, X (kept). Exit: X kept; no caller reads more.
 DotsRowByA088CMask = $3B40 ; 8 mask bytes
 DotsRowByA088CColumns = $BD0B ; VRAM tile addresses
 DotsRowByA088C:
@@ -561,7 +561,7 @@ DotsRowByA088C_at1:
 ; WHAT IT DOES: Masks four VRAM tiles of a column from the address table's entry Y; nothing when its high byte is 0.
 ; HOW: The calls in turn.
 ; WAITS: no.
-; Entry: Exit: as the last call, compare or load left them.
+; Entry: X the mask index, Y the column. Exit: Y the column + 1.
 FourMaskedRows088C:
     lda z:zBiosDl
     and #$0F
@@ -594,7 +594,7 @@ FourMaskedRows088C:
 ; WHAT IT DOES: Takes a speed by its slot, hit box off, substate on.
 ; HOW: The calls in turn.
 ; WAITS: no.
-; Entry: X object. Exit: as the last call, compare or load left them.
+; Entry: X object. Exit: no caller reads a register after it.
 ScatterBySlot09ECSpeeds = $B950 ; speed by slot
 ScatterBySlot09EC:
     lda a:OBJ_SUBSTATE,x
@@ -623,7 +623,7 @@ ScatterBySlot09EC:
 ; WHAT IT DOES: Falls; cleared below the screen.
 ; HOW: The calls in turn.
 ; WAITS: no.
-; Entry: X object. Exit: as the last call, compare or load left them.
+; Entry: X object. Exit: no caller reads a register after it.
 FallThenClear09EC_170:
     lda a:OBJ_VY_LO,x
     clc
@@ -645,7 +645,7 @@ FallThenClear09EC_170_at0:
 ; WHAT IT DOES: Plays the list at $BCC3; at its end state 5.
 ; HOW: The calls in turn.
 ; WAITS: no.
-; Entry: X object. Exit: as the last call, compare or load left them.
+; Entry: X object. Exit: no caller reads a register after it.
 ListThenState5_0B4C:
     lda #$04
     sta a:OBJ_WORK_A,x
@@ -669,7 +669,7 @@ ListThenState5_0B4C_at0:
 ; WHAT IT DOES: From a hit of 5: sound $11 and OBJ_INVULN_TIMER 6.
 ; HOW: The calls in turn.
 ; WAITS: no.
-; Entry: X object. Exit: as the last call, compare or load left them.
+; Entry: X object, A a count, Y (it reaches the sound). Exit: no caller reads a register after it.
 SoundAndArmourFrom5_0B4C:
     cmp #$05
     bcc SoundAndArmourFrom5_0B4C_at0
@@ -686,7 +686,7 @@ SoundAndArmourFrom5_0B4C_at0:
 ; WHAT IT DOES: Drips and moves the water while its list plays; at step 4 shoots a kind $25; at the end state 5.
 ; HOW: The calls in turn.
 ; WAITS: no.
-; Entry: X object. Exit: as the last call, compare or load left them.
+; Entry: X object. Exit: no caller reads a register after it.
 DripShootAndWater0E0B:
     jsr DripAtFrame26_0E0B
     jsr WaterLineAtFrame26_0E0B
@@ -722,7 +722,7 @@ DripShootAndWater0E0B_at1:
 ; WHAT IT DOES: At frame $26 moves the water line by OBJ_WORK_F, else clears it.
 ; HOW: The calls in turn.
 ; WAITS: no.
-; Entry: X object. Exit: as the last call, compare or load left them.
+; Entry: X object. Exit: no caller reads a register after it.
 WaterLineAtFrame26_0E0BLines = $B6BD ; water line word by step
 WaterLineAtFrame26_0E0B:
     lda a:OBJ_FRAME,x
@@ -748,7 +748,7 @@ WaterLineAtFrame26_0E0B_at0:
 ; WHAT IT DOES: After OBJ_WORK_D turns the raster effect off, substate on.
 ; HOW: The calls in turn.
 ; WAITS: no.
-; Entry: X object. Exit: as the last call, compare or load left them.
+; Entry: X object. Exit: no caller reads a register after it.
 CountThenRasterOff0E0B:
     dec a:OBJ_WORK_D,x
     bne CountThenRasterOff0E0B_at0

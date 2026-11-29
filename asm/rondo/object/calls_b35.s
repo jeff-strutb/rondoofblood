@@ -168,7 +168,7 @@ SwingingPlatform0EBC_at0:
 ; WHAT IT DOES: On screens 1-3 one kind $2F in slot $13; from 5, a kind $AA when slots $13-$1F are empty.
 ; HOW: The calls in turn.
 ; WAITS: no.
-; Entry: X object. Exit: no caller reads a register after it.
+; Entry: X object, Y. Exit: Y the last slot looked at, else kept (it reaches a debris sound).
 ThrowBarrels0EBC:
     lda a:OBJ_X_LO,x
     bmi ThrowBarrels0EBC_at0

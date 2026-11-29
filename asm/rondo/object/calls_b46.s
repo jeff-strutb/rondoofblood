@@ -4,7 +4,7 @@
 ; WHAT IT DOES: A struck door, when not held and the player is ready: the route in zField8C, sub-step 3.
 ; HOW: The calls in turn.
 ; WAITS: no.
-; Entry: X object. Exit: as the last call, compare or load left them.
+; Entry: X object. Exit: no caller reads a register after it.
 Stage4SetUp0EBB = $9277 ; a routine of the bank mapped there
 PathLoopWordA0EBB = $3DBD ; set after the path's loops
 PathLoopWordB0EBB = $3DBE ; set after the path's loops
@@ -36,7 +36,7 @@ StruckDoor0EBB_at0:
 ; WHAT IT DOES: Once the route is not set: counts, and for a character with bit 2 of ProgressCharacter takes the other route.
 ; HOW: The calls in turn.
 ; WAITS: no.
-; Entry: X object. Exit: as the last call, compare or load left them.
+; Entry: X object. Exit: no caller reads a register after it.
 RouteAfterDoor0EBB:
     lda z:zField8C
     bmi RouteAfterDoor0EBB_at0
@@ -63,7 +63,7 @@ RouteAfterDoor0EBB_at0:
 ; WHAT IT DOES: Runs $9277 as in stage 4's number, loads; without bit 1 of $D5 cleared, else drops with the player facing by bit 0.
 ; HOW: The calls in turn.
 ; WAITS: no.
-; Entry: X object. Exit: as the last call, compare or load left them.
+; Entry: X object. Exit: no caller reads a register after it.
 LoadWithStage4Setup0EBB:
     phx
     lda z:zField82
@@ -94,7 +94,7 @@ LoadWithStage4Setup0EBB_at0:
 ; WHAT IT DOES: While on screen: barrels, the rope list, the push, the ride, the roll, the planks and the slope.
 ; HOW: The calls in turn.
 ; WAITS: no.
-; Entry: X object. Exit: as the last call, compare or load left them.
+; Entry: X object, Y (it reaches the debris sound). Exit: no caller reads a register after it.
 RunBell0EBB:
     lda a:OBJ_Y_HI,x
     beq RunBell0EBB_at0
@@ -124,7 +124,7 @@ RunBell0EBB_at1:
 ; WHAT IT DOES: On the planks: nudges or bounces; falling, lands with debris on the rope's height.
 ; HOW: The calls in turn.
 ; WAITS: no.
-; Entry: X object. Exit: as the last call, compare or load left them.
+; Entry: X object, Y (it reaches the debris sound). Exit: no caller reads a register after it.
 RideBell0EBB:
     lda a:OBJ_SUBSTATE,x
     bne RideBell0EBB_at0
@@ -179,7 +179,7 @@ RideBell0EBB_at3:
 ; WHAT IT DOES: While bit 0 of OBJ_WORK_D, moves the player down with the object.
 ; HOW: The calls in turn.
 ; WAITS: no.
-; Entry: X object. Exit: as the last call, compare or load left them.
+; Entry: X object. Exit: no caller reads a register after it.
 CarryPlayerY0EBB:
     tst #$01,a:OBJ_WORK_D,x
     beq CarryPlayerY0EBB_at0
@@ -199,7 +199,7 @@ CarryPlayerY0EBB_at0:
 ; WHAT IT DOES: Substate 1 with Y speed -3.
 ; HOW: The calls in turn.
 ; WAITS: no.
-; Entry: X object. Exit: as the last call, compare or load left them.
+; Entry: X object. Exit: no caller reads a register after it.
 BounceUp0EBB:
     lda #$01
     sta a:OBJ_SUBSTATE,x
@@ -215,7 +215,7 @@ BounceUp0EBB:
 ; WHAT IT DOES: Clears the player's pushes and moves along X.
 ; HOW: The calls in turn.
 ; WAITS: no.
-; Entry: X object. Exit: as the last call, compare or load left them.
+; Entry: X object. Exit: no caller reads a register after it.
 UnpushThenMoveX0EBB:
     stz z:zPushXLo
     stz z:zPushXHi
@@ -229,7 +229,7 @@ UnpushThenMoveX0EBB:
 ; WHAT IT DOES: Stops the object and the push; bit 4 of zPlayerPush off.
 ; HOW: The calls in turn.
 ; WAITS: no.
-; Entry: X object. Exit: as the last call, compare or load left them.
+; Entry: X object. Exit: no caller reads a register after it.
 StopPush0EBB:
     rmb4 z:zPlayerPush
     stz a:OBJ_VX_LO,x
@@ -244,7 +244,7 @@ StopPush0EBB:
 ; WHAT IT DOES: Rolls on with the player's push; stops at the end.
 ; HOW: The calls in turn.
 ; WAITS: no.
-; Entry: X object. Exit: as the last call, compare or load left them.
+; Entry: X object. Exit: no caller reads a register after it.
 RollTowardEnd0EBB:
     lda a:ScrollXHiScreen
     cmp a:ScrollXMaxHi
@@ -276,7 +276,7 @@ RollTowardEnd0EBB_at0:
 ; WHAT IT DOES: Pushes with the object's speed but never past the level's end.
 ; HOW: The calls in turn.
 ; WAITS: no.
-; Entry: X object. Exit: as the last call, compare or load left them.
+; Entry: X object. Exit: no caller reads a register after it.
 PushBackAtEnd0EBB:
     rmb4 z:zPlayerPush
     bsr PushBySpeed0EBB
@@ -307,7 +307,7 @@ PushBackAtEnd0EBB_at0:
 ; WHAT IT DOES: Carry set where the bell may end, unless it or the object two slots before is busy.
 ; HOW: The calls in turn.
 ; WAITS: no.
-; Entry: X object. Exit: as the last call, compare or load left them.
+; Entry: X object. Exit: C at the end.
 BellEndBelow0EBB:
     lda a:OBJ_SUBSTATE,x
     ora a:OBJ_SUBSTATE-2,x
@@ -320,7 +320,7 @@ BellEndBelow0EBB:
 ; WHAT IT DOES: Carry set when the screen is at the bell's end (scroll under $10, in sub-mode 4 or the player at Y 1), unless it or the object two after is busy.
 ; HOW: The calls in turn.
 ; WAITS: no.
-; Entry: X object. Exit: as the last call, compare or load left them.
+; Entry: X object. Exit: C at the end.
 BellEndAfter0EBB:
     lda a:OBJ_SUBSTATE,x
     ora a:OBJ_SUBSTATE+2,x
@@ -349,7 +349,7 @@ BellEndAfter0EBB_at1:
 ; WHAT IT DOES: Moves the object down the plank's slope with no push.
 ; HOW: The calls in turn.
 ; WAITS: no.
-; Entry: X object. Exit: as the last call, compare or load left them.
+; Entry: X object. Exit: no caller reads a register after it.
 SlopeStep0EBBSlopes = $B61B ; slope word by plank
 SlopeStep0EBB:
     lda a:OBJ_WORK_I,x
@@ -377,7 +377,7 @@ SlopeStep0EBB:
 ; WHAT IT DOES: Pushes the screen down the plank's slope, never past its end; at the last plank the object falls.
 ; HOW: The calls in turn.
 ; WAITS: no.
-; Entry: X object. Exit: as the last call, compare or load left them.
+; Entry: X object. Exit: no caller reads a register after it.
 FollowSlope0EBB:
     tst #$04,z:zPlayerPush
     bne FollowSlope0EBB_at0
@@ -429,7 +429,7 @@ FollowSlope0EBB_at1:
 ; WHAT IT DOES: Steps to the next plank by the object's level place.
 ; HOW: The calls in turn.
 ; WAITS: no.
-; Entry: X object. Exit: as the last call, compare or load left them.
+; Entry: X object. Exit: no caller reads a register after it.
 NextPlankOnScreen0EBB:
     lda a:OBJ_WORK_I,x
     bne NextPlankOnScreen0EBB_at0
@@ -475,7 +475,7 @@ NextPlankOnScreen0EBB_at2:
 ; WHAT IT DOES: Steps to the next plank as the scroll passes the path's places.
 ; HOW: The calls in turn.
 ; WAITS: no.
-; Entry: X object. Exit: as the last call, compare or load left them.
+; Entry: X object. Exit: no caller reads a register after it.
 NextPlankByScroll0EBBPath = $B6CF ; path word by plank
 NextPlankByScroll0EBB:
     jsr BellEndAfter0EBB
@@ -515,7 +515,7 @@ NextPlankByScroll0EBB_at2:
 ; WHAT IT DOES: At screen 13 loops the path back to screen 3, twice; after that sets $3DBD-$3DBE.
 ; HOW: The calls in turn.
 ; WAITS: no.
-; Entry: X object. Exit: as the last call, compare or load left them.
+; Entry: X object. Exit: no caller reads a register after it.
 PathSetUp0EBB:
     lda a:OBJ_WORK_J,x
     cmp #$02
@@ -547,7 +547,7 @@ PathSetUp0EBB_at0:
 ; WHAT IT DOES: zTemp11 $FF.
 ; HOW: The calls in turn.
 ; WAITS: no.
-; Entry: Exit: as the last call, compare or load left them.
+; Entry: nothing. Exit: no caller reads a register after it.
 AboveAll0EBB:
     lda #$FF
     sta z:zTemp11
@@ -559,7 +559,7 @@ AboveAll0EBB:
 ; WHAT IT DOES: The height in zTemp10-zTemp11 of the bell rope under A's place, by slot $11's plank and the level's path.
 ; HOW: The calls in turn.
 ; WAITS: no.
-; Entry: Exit: as the last call, compare or load left them.
+; Entry: A the offset. Exit: no caller reads a register after it.
 PlankHeight0EBBSlopes = $B61C ; slope by step
 PlankHeight0EBBPath = $B6CF ; path word by plank
 PlankHeight0EBB:
@@ -641,7 +641,7 @@ PlankHeight0EBB_at2:
 ; WHAT IT DOES: zTemp11 $FF; unless the step after entry Y is 4, halves the word with a 1 above.
 ; HOW: The calls in turn.
 ; WAITS: no.
-; Entry: Exit: as the last call, compare or load left them.
+; Entry: Y the path index. Exit: Y 2 on.
 HalveAbove0EBB:
     lda #$FF
     sta z:zTemp11
@@ -662,7 +662,7 @@ HalveAbove0EBB_at0:
 ; WHAT IT DOES: A platform drifting right that carries the player; notes in $D5 whether he rides.
 ; HOW: The calls in turn.
 ; WAITS: no.
-; Entry: X object. Exit: as the last call, compare or load left them.
+; Entry: X object, Y (it reaches the resident fall). Exit: no caller reads a register after it.
 RideRaft0EBC:
     jsr CountWord_FG_0EBC
     lda a:OBJ_STATE,x
@@ -706,7 +706,7 @@ RideRaft0EBC_at2:
 ; WHAT IT DOES: Every eighth frame bobs by the next of sixteen steps.
 ; HOW: The calls in turn.
 ; WAITS: no.
-; Entry: X object. Exit: as the last call, compare or load left them.
+; Entry: X object, Y. Exit: Y the step index when it moved, else kept.
 NudgeByWave0EBCBobs = $B94F ; Y step word by count
 NudgeByWave0EBC:
     tst #$07,z:zWaveCounter
@@ -732,7 +732,7 @@ NudgeByWave0EBC_at0:
 ; WHAT IT DOES: A swinging platform that bobs and dips when first stepped on.
 ; HOW: The calls in turn.
 ; WAITS: no.
-; Entry: X object. Exit: as the last call, compare or load left them.
+; Entry: X object, Y (it reaches the contact test). Exit: no caller reads a register after it.
 SwingRaft0EBC:
     jsr CountWord_FG_0EBC
     lda a:OBJ_STATE,x
@@ -784,7 +784,7 @@ SwingRaft0EBC_at3:
 ; WHAT IT DOES: Starts left of the screen with a kind $35 in slot $14, then HangByRope0EBC.
 ; HOW: The calls in turn.
 ; WAITS: no.
-; Entry: X object. Exit: as the last call, compare or load left them.
+; Entry: X object. Exit: Y $11.
 StartBellAbove0EBC:
     jsr VecLoadObjectRecord
     lda #$06
@@ -809,7 +809,7 @@ StartBellAbove0EBC:
 ; WHAT IT DOES: Placed OBJ_WORK_D from slot $11 at the rope's height; short of the end it drops.
 ; HOW: The calls in turn.
 ; WAITS: no.
-; Entry: X object. Exit: as the last call, compare or load left them.
+; Entry: X object. Exit: Y $11.
 HangByRope0EBC:
     lda a:OBJ_WORK_D,x
     jsr PlankHeight0EBB
@@ -864,7 +864,7 @@ HangByRope0EBC_at2:
 ; WHAT IT DOES: Moves OBJ_WORK_D to $C0 a dot every other frame, then the state on.
 ; HOW: The calls in turn.
 ; WAITS: no.
-; Entry: X object. Exit: as the last call, compare or load left them.
+; Entry: X object. Exit: no caller reads a register after it.
 BellRiseTo0EBC:
     lda #$2C
     sta z:zTemp10
@@ -895,7 +895,7 @@ BellRiseTo0EBC_at1:
 ; WHAT IT DOES: Swings as a platform, carrying the player, until slot $11 reaches the last plank.
 ; HOW: The calls in turn.
 ; WAITS: no.
-; Entry: X object. Exit: as the last call, compare or load left them.
+; Entry: X object. Exit: no caller reads a register after it.
 SwingingBell0EBC:
     lda #$2C
     sta z:zTemp10
@@ -950,7 +950,7 @@ SwingingBell0EBC_at1:
 ; WHAT IT DOES: Nudged, or on the planks bounced up and falling back onto its place (on to $B495).
 ; HOW: The calls in turn.
 ; WAITS: no.
-; Entry: X object. Exit: as the last call, compare or load left them.
+; Entry: X object, Y (it reaches the debris sound). Exit: Y the step index when it nudged, else kept.
 DropOrNudge0EBC:
     lda a:OBJ_SUBSTATE,x
     bne DropOrNudge0EBC_at0
@@ -1007,7 +1007,7 @@ DropOrNudge0EBC_at1:
 ; WHAT IT DOES: Moves OBJ_WORK_D up to $FC by 4, carrying the player along.
 ; HOW: The calls in turn.
 ; WAITS: no.
-; Entry: X object. Exit: as the last call, compare or load left them.
+; Entry: X object. Exit: no caller reads a register after it.
 BellDownTo0EBC:
     lda #$2C
     sta z:zTemp10
@@ -1044,7 +1044,7 @@ BellDownTo0EBC_at0:
 ; WHAT IT DOES: Loads, makes the next slot a kind $36, takes its anchor and starts.
 ; HOW: The calls in turn.
 ; WAITS: no.
-; Entry: X object. Exit: as the last call, compare or load left them.
+; Entry: X object. Exit: no caller reads a register after it.
 StartChainAfter0EBC:
     jsr VecLoadObjectRecord
     inx
@@ -1069,7 +1069,7 @@ StartChainAfter0EBC:
 ; WHAT IT DOES: The place from its anchor (OBJ_WORK_D-G) and offsets (OBJ_WORK_I-J, L-M).
 ; HOW: The calls in turn.
 ; WAITS: no.
-; Entry: X object. Exit: as the last call, compare or load left them.
+; Entry: X object, C (added into the first byte). Exit: no caller reads a register after it.
 PlaceByOffsets0EBC:
     lda a:OBJ_WORK_D,x
     adc a:OBJ_WORK_I,x
@@ -1092,7 +1092,7 @@ PlaceByOffsets0EBC:
 ; WHAT IT DOES: Once on screen counts OBJ_WORK_N down, then sets off in state 3.
 ; HOW: The calls in turn.
 ; WAITS: no.
-; Entry: X object. Exit: as the last call, compare or load left them.
+; Entry: X object. Exit: no caller reads a register after it.
 ChainWait0EBC:
     jsr NotePlaceAbovePrevious0EBC
     jsr PlaceByOffsets0EBC
@@ -1125,7 +1125,7 @@ ChainWait0EBC_at0:
 ; WHAT IT DOES: Falls on its offsets; back at its anchor goes to state 1.
 ; HOW: The calls in turn.
 ; WAITS: no.
-; Entry: X object. Exit: as the last call, compare or load left them.
+; Entry: X object. Exit: no caller reads a register after it.
 ChainFall0EBC:
     jsr NotePlaceAbovePrevious0EBC
     lda #$0F
@@ -1170,7 +1170,7 @@ ChainFall0EBC_at2:
 ; WHAT IT DOES: Swings along its X speed until an end (or hops when button 2 is pressed); then state 4.
 ; HOW: The calls in turn.
 ; WAITS: no.
-; Entry: X object. Exit: as the last call, compare or load left them.
+; Entry: X object. Exit: no caller reads a register after it.
 ChainSwing0EBC:
     lda z:zPadPressed
     and #$02
@@ -1209,7 +1209,7 @@ ChainSwing0EBC_at1:
 ; WHAT IT DOES: At the list's end sets off again or hops by the offset's side.
 ; HOW: The calls in turn.
 ; WAITS: no.
-; Entry: X object. Exit: as the last call, compare or load left them.
+; Entry: X object. Exit: no caller reads a register after it.
 ChainEnd0EBC:
     jsr NotePlaceAbovePrevious0EBC
     jsr PlaceByOffsets0EBC

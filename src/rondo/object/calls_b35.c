@@ -197,29 +197,29 @@ void abi_PounceChoice101B(void)
  * WHAT IT DOES: On screens 1-3 one kind $2F in slot $13; from 5, a kind $AA when slots $13-$1F are empty.
  * HOW: The calls in turn.
  * WAITS: no.
- * Entry: X object. Exit: no caller reads a register after it.
+ * Entry: X object, Y. Exit: Y the last slot looked at, else kept (it reaches a debris sound).
  */
-void ThrowBarrels0EBC(uint8_t slot)
+uint8_t ThrowBarrels0EBC(uint8_t slot, uint8_t y)
 {
     uint8_t value, to;
 
     if ((RD8(OBJ->x_lo[slot]) & 0x80) != 0) {
-        return;
+        return y;
     }
     if (RD8(OBJ->x_hi[slot]) != 0) {
-        return;
+        return y;
     }
     value = RD8(OBJ->work_i[slot]);
     if (value == 0x13 || value == 0x12) {
-        return;
+        return y;
     }
     if (rd8(ScrollXHiScreen) < 0x05) {
         value = rd8(ScrollXHiScreen);
         if (value == 0 || value == 0x04) {
-            return;
+            return y;
         }
         throw_into_empty_slot(slot, BARREL_SLOT);            /* falls into it */
-        return;
+        return BARREL_SLOT;
     }
     if (RD8(OBJ->work_j[slot]) >= 0x02) {
         if (rd8(ScrollXHiScreen) == 0x0C) {
@@ -227,14 +227,15 @@ void ThrowBarrels0EBC(uint8_t slot)
             throw_into_empty_slot(slot, BARREL_SECOND_SLOT);
             jsr_pop();
             WR8(OBJ->start_arg[BARREL_SECOND_SLOT], 0x01);
+            y = BARREL_SECOND_SLOT;
         }
     }
     if (RD8(OBJ->work_i[slot]) >= 0x11) {
-        return;
+        return y;
     }
     for (to = BARREL_TOP;; to--) {
         if (RD8(OBJ->kind[to]) != 0) {
-            return;
+            return to;
         }
         if (to == BARREL_SLOT) {
             break;
@@ -246,11 +247,12 @@ void ThrowBarrels0EBC(uint8_t slot)
     clear_slot(to, 0xBB5E);
     start_at_place(BARREL_ROLL_KIND, slot, to, 0xBB63);
     WR8(OBJ->work_d[to], 0x80);
+    return to;
 }
 
 void abi_ThrowBarrels0EBC(void)
 {
-    ThrowBarrels0EBC(cpu.x);
+    (void)ThrowBarrels0EBC(cpu.x, cpu.y);
 }
 
 /*

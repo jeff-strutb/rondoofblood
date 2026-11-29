@@ -15,7 +15,7 @@
 
 void PounceChoice101B(uint8_t slot);
 void abi_PounceChoice101B(void);
-void ThrowBarrels0EBC(uint8_t slot);
+uint8_t ThrowBarrels0EBC(uint8_t slot, uint8_t y);
 void abi_ThrowBarrels0EBC(void);
 void LeapingFish101C(uint8_t slot);
 void abi_LeapingFish101C(void);

@@ -40,7 +40,20 @@ TimeLog     = $400800           ; 64 x 8: per frame: start H, start V, end H, en
 TimeK       = $400A00           ; 64: the vertical blanks each logged frame ran past
 NativeScratch = $400B00         ; 256: native routines' work bytes
 CellSrc     = $401000           ; 512 x 3: each PC Engine sprite cell's graphics as the SNES's (vlists.py), in ROM
-CellSlot    = $401600           ; 512: the OAM cell slot each PC Engine cell has this frame ($FF none; sprites.s)
+CellSlot    = $401600           ; 512: the OAM cell slot each PC Engine cell has ($FF none; bit 7: its graphics
+                                ; changed, to be uploaded again into the slot; sprites.s)
+; the sprite cell slots and sprite palettes (sprites.s)
+SprFrame    = $401880           ; the sprite table's frame count (the slots' and palettes' "used this frame")
+SlotPal     = $401890           ; 8: the PC Engine sprite palette each SNES sprite palette holds ($FF none)
+SlotPalFrame = $401898          ; 8: the frame each SNES sprite palette was last used
+PalSlotOf   = $4018A0           ; 16: the SNES sprite palette each PC Engine sprite palette has ($FF none)
+SlotCursor  = $4018B0           ; 2: where the next free slot is looked for
+SlotCell    = $401900           ; 128 x 2: the PC Engine cell each OAM cell slot holds ($FFFF none)
+SprPalShadow = $401A00          ; 16 x 32: the PC Engine's sprite palettes as SNES colours (NativeColour)
+SlotFrame   = $401C00           ; 128: the frame each slot was last used
+CellUpCount = $401C80           ; 2: cell uploads queued (the S-CPU moves them with the OAM, in the vertical blank)
+CellUpDone  = $401C82           ; 2: those it has moved (it sets both 0 when all are)
+CellUpList  = $401D00           ; 128 x 4: source (3), slot (1)
 ; ---- BW-RAM bank $41
 MapBuf      = $410000           ; 8 KB: BG1's 64 x 64 tilemap in the SNES's layout (four 32 x 32 screens)
 BatWords    = $412000           ; 8 KB: the BAT's entries as the game wrote them, 64 x 64 row-major: the game reads

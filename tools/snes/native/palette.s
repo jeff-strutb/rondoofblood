@@ -122,6 +122,16 @@ NativeColourRead:
     .i16
     phx
     txa
+    and #$0100
+    beq @bg
+    txa                         ; a sprite colour: from the PC Engine palette's shadow (video.s, NativeColour)
+    and #$00FF
+    asl a
+    tax
+    lda f:SprPalShadow,x
+    bra @have
+@bg:
+    txa
     and #$000F
     sta f:NativeScratch+44
     txa
@@ -135,6 +145,7 @@ NativeColourRead:
     asl a
     tax
     lda f:CgBuf,x               ; BGR555
+@have:
     sta f:NativeScratch+46
     and #$001C                  ; red's top three bits -> GRB bits 3-5
     asl a

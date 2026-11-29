@@ -10,7 +10,7 @@
 ;   - the BAT: BatWords (the entries as the game wrote them), written through NativeMapWrite into MapBuf;
 ;   - a sprite cell: its graphics in the SNES's format (CellSrc). A cell whose graphics are still in ROM is copied
 ;     first into a cell of CellPool (BW-RAM), CellSrc then pointing there; a written cell's OAM slot is given up
-;     (CellSlot $FF), so the sprite writer uploads it again;
+;     (CellSlot's bit 7), so the sprite writer uploads it again;
 ;   - background tiles: no stage 0 routine changes them in place; a word there stops the SA-1 rather than guess.
 ; A PC Engine sprite word (cell c, plane k, row r: word 64c + 16k + r) is two bytes of the SNES's cell: its high
 ; byte (the left eight pixels) in tile 2 (r >> 3), its low byte in the tile after (32 bytes on), each at (k >> 1) x
@@ -215,8 +215,9 @@ NVWriteWord:
     lda z:NVLo
     sta [NVPtr],y
     ldx z:NVCell
-    lda #$FF
-    sta f:CellSlot,x                    ; its slot to be uploaded again
+    lda f:CellSlot,x                    ; its slot, if it has one, to be uploaded again (sprites.s)
+    ora #$80
+    sta f:CellSlot,x
     rep #$20
     .a16
 @out:

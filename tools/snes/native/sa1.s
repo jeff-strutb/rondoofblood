@@ -50,6 +50,33 @@ Sa1Reset:
     dex
     dex
     bpl :-
+    ldx #$00FE                  ; the cell slots: no cell in any, none used, no upload (sprites.s)
+:   lda #$FFFF
+    sta f:SlotCell,x
+    lda #$0000
+    sta f:SlotFrame,x
+    dex
+    dex
+    bpl :-
+    lda #$0000
+    sta f:CellUpCount
+    sta f:SprFrame
+    sta f:SlotCursor
+    lda #$FFFF                  ; no PC Engine sprite palette in a SNES one
+    ldx #$000E
+:   sta f:PalSlotOf,x
+    dex
+    dex
+    bpl :-
+    sta f:SlotPal
+    sta f:SlotPal+2
+    sta f:SlotPal+4
+    sta f:SlotPal+6
+    lda #$0000
+    sta f:SlotPalFrame
+    sta f:SlotPalFrame+2
+    sta f:SlotPalFrame+4
+    sta f:SlotPalFrame+6
     lda #$FFFF
     ldx #$007E
 :   sta f:$401800,x             ; vram.s PoolOwner: no pool cell taken

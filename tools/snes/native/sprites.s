@@ -29,6 +29,14 @@ SAttr   = $400B48               ; the OAM attribute byte without the tile's nint
 SBig    = $400B49               ; 1: a 32 x 32 object
 SH      = $400B4A               ; 16-bit: the sprite's height
 SFl     = $400B4C               ; the entry's high attribute byte
+SlotTmp = $400B50               ; 2
+SlotTmp2 = $400B52              ; 2
+CellTmp = $400B54               ; 2
+QuadCell = $400B56              ; 2
+QuadSlot = $400B58              ; 2
+PalQ    = $400B5A               ; 2
+PalP    = $400B5C               ; 2
+PalN    = $400B5E               ; 2
 
 .segment "GAME"
 .a8
@@ -39,6 +47,9 @@ SFl     = $400B4C               ; the entry's high attribute byte
 .a8
 .i8
 NativeSatOpen:
+    lda f:SprFrame              ; a new frame for the cell slots and sprite palettes
+    inc a
+    sta f:SprFrame
     lda #$00
     sta f:OamIdx
     sta f:OamIdx+1
@@ -74,9 +85,10 @@ NativeSatEntry:
     .a8
     lda z:$00
     sta f:SFl
-    ; OAM attribute: V flip bit 7, H flip bit 6, priority 2 (in front of BG1) or 1 (behind), palette AND 7
+    ; OAM attribute: V flip bit 7, H flip bit 6, priority 2 (in front of BG1) or 1 (behind), the SNES sprite
+    ; palette the PC Engine's has this frame
     lda z:$01
-    and #$07
+    jsr PalSlot
     asl a
     sta f:SAttr
     lda z:$01
@@ -324,36 +336,21 @@ EmitCell:
     sta f:OamBuf+1,x
     rep #$20
     .a16
-    ; the slot's tile: s = cell AND 127; column (s AND 1) + 2 (s >> 3 AND 3); row (s >> 1 AND 3) + 4 (s >> 5)
+    ; the cell's OAM slot (one 16 x 16 cell, or a 32 x 32 object's four in a quad), its graphics uploaded with
+    ; the OAM when the slot is new to it
+    phx
+    lda f:SBig
+    and #$00FF
+    beq @single
     lda f:SCell
-    and #$007F
-    sta f:NativeScratch+22
-    and #$0001
-    sta f:NativeScratch+24
-    lda f:NativeScratch+22
-    lsr a
-    lsr a
-    and #$0006
-    ora f:NativeScratch+24      ; column
-    asl a                       ; 2 x column
-    sta f:NativeScratch+24
-    lda f:NativeScratch+22
-    lsr a
-    and #$0003
-    sta f:NativeScratch+26
-    lda f:NativeScratch+22
-    lsr a
-    lsr a
-    lsr a
-    and #$0004
-    ora f:NativeScratch+26      ; row
-    asl a
-    asl a
-    asl a
-    asl a
-    asl a                       ; 32 x row
-    clc
-    adc f:NativeScratch+24
+    jsr SlotQuad
+    bra @tile
+@single:
+    lda f:SCell
+    jsr SlotSingle
+@tile:
+    jsr SlotTile
+    plx
     sep #$20
     .a8
     sta f:OamBuf+2,x
@@ -406,6 +403,421 @@ EmitCell:
     sta f:OamIdx
 @skip:
     plx
+    rts
+
+; ------------------------------------------------------------------------------------------- the cell slots
+;
+; The SNES's objects take their tiles from 512 tiles at VRAM word $4000: 128 slots of a 16 x 16 cell, in 32 quads
+; of four (a 32 x 32 object's). Slot s is quad s >> 2's cell s AND 3: tile 4 (q AND 3) + 64 (q >> 2) + 2 (s AND 1)
+; + 32 (s >> 1 AND 1). A PC Engine cell c (16 x 16, word 64 c) takes a slot the first time a frame draws it and
+; keeps it while it is drawn; a 32 x 32 sprite's cells c..c+3 take a quad. A slot is taken from those no object
+; used this frame; its cell's graphics (CellSrc: vlists.py's conversion, or CellPool) go up with the OAM.
+
+; A (16-bit): a slot -> its first tile. 16-bit.
+SlotTile:
+    .a16
+    .i16
+    sta f:SlotTmp
+    and #$0001
+    asl a
+    sta f:SlotTmp2              ; 2 (s AND 1)
+    lda f:SlotTmp
+    and #$0002
+    asl a
+    asl a
+    asl a
+    asl a
+    ora f:SlotTmp2
+    sta f:SlotTmp2              ; + 32 (s >> 1 AND 1)
+    lda f:SlotTmp
+    and #$000C                  ; 4 (q AND 3)
+    ora f:SlotTmp2
+    sta f:SlotTmp2
+    lda f:SlotTmp
+    and #$0070                  ; 64 (q >> 2) = 4 (s AND $70)
+    asl a
+    asl a
+    ora f:SlotTmp2
+    rts
+
+; A (16-bit): a PC Engine cell -> its slot this frame. 16-bit.
+SlotSingle:
+    .a16
+    .i16
+    sta f:CellTmp
+    tax
+    lda f:CellSlot,x
+    and #$00FF
+    cmp #$00FF
+    beq @new
+    sta f:SlotTmp2              ; bit 7: the graphics changed
+    and #$007F
+    sta f:SlotTmp
+    asl a
+    tax
+    lda f:SlotCell,x
+    cmp f:CellTmp
+    bne @new
+    lda f:SlotTmp
+    tax
+    sep #$20
+    .a8
+    lda f:SprFrame
+    sta f:SlotFrame,x
+    rep #$20
+    .a16
+    lda f:SlotTmp2
+    bit #$0080
+    beq :+
+    jsr TakeSlot                ; the same slot, its graphics up again
+:   lda f:SlotTmp
+    rts
+@new:
+    ldy #$0080                  ; a slot no object used this frame, from the cursor on
+    lda f:SlotCursor
+    tax
+@look:
+    sep #$20
+    .a8
+    lda f:SlotFrame,x
+    cmp f:SprFrame
+    rep #$20
+    .a16
+    bne @found
+    inx
+    txa
+    and #$007F
+    tax
+    dey
+    bne @look
+    jsl NativeTrap              ; more cells in one frame than the 128 slots
+    .word $FFF6
+@found:
+    txa
+    sta f:SlotTmp
+    inc a
+    and #$007F
+    sta f:SlotCursor
+    jsr TakeSlot
+    lda f:SlotTmp
+    rts
+
+; A (16-bit): a 32 x 32 sprite's first PC Engine cell (a multiple of four) -> the first slot of its quad. 16-bit.
+SlotQuad:
+    .a16
+    .i16
+    sta f:QuadCell
+    tax
+    lda f:CellSlot,x
+    and #$00FF
+    cmp #$00FF
+    beq @new
+    and #$007F
+    bit #$0003
+    bne @new
+    sta f:QuadSlot
+    ldy #$0000                  ; the four cells in the quad's four slots, each slot still theirs
+@chk:
+    tya
+    clc
+    adc f:QuadSlot
+    asl a
+    tax
+    tya
+    clc
+    adc f:QuadCell
+    cmp f:SlotCell,x
+    bne @new
+    tax
+    lda f:CellSlot,x
+    and #$007F
+    sta f:SlotTmp
+    tya
+    clc
+    adc f:QuadSlot
+    cmp f:SlotTmp
+    bne @new
+    iny
+    cpy #$0004
+    bne @chk
+    ldy #$0000                  ; all four used this frame; those whose graphics changed up again
+@use:
+    tya
+    clc
+    adc f:QuadSlot
+    sta f:SlotTmp
+    tax
+    sep #$20
+    .a8
+    lda f:SprFrame
+    sta f:SlotFrame,x
+    rep #$20
+    .a16
+    tya
+    clc
+    adc f:QuadCell
+    sta f:CellTmp
+    tax
+    lda f:CellSlot,x
+    bit #$0080
+    beq :+
+    phy
+    jsr TakeSlot
+    ply
+:   iny
+    cpy #$0004
+    bne @use
+    lda f:QuadSlot
+    rts
+@new:
+    ldy #$0020                  ; a quad none of whose slots an object used this frame
+    lda f:SlotCursor
+    and #$007C
+    tax
+@look:
+    sep #$20
+    .a8
+    lda f:SprFrame
+    cmp f:SlotFrame,x
+    beq @busy
+    cmp f:SlotFrame+1,x
+    beq @busy
+    cmp f:SlotFrame+2,x
+    beq @busy
+    cmp f:SlotFrame+3,x
+    bne @found
+@busy:
+    rep #$20
+    .a16
+    txa
+    clc
+    adc #$0004
+    and #$007F
+    tax
+    dey
+    bne @look
+    jsl NativeTrap              ; no quad free this frame
+    .word $FFF5
+@found:
+    rep #$20
+    .a16
+    txa
+    sta f:QuadSlot
+    clc
+    adc #$0004
+    and #$007F
+    sta f:SlotCursor
+    ldy #$0000
+@take:
+    tya
+    clc
+    adc f:QuadCell
+    sta f:CellTmp
+    tya
+    clc
+    adc f:QuadSlot
+    sta f:SlotTmp
+    phy
+    jsr TakeSlot
+    ply
+    iny
+    cpy #$0004
+    bne @take
+    lda f:QuadSlot
+    rts
+
+; Slot SlotTmp to cell CellTmp: the slot's last cell loses it, the cell's graphics queued for upload. 16-bit.
+TakeSlot:
+    .a16
+    .i16
+    lda f:SlotTmp
+    asl a
+    tax
+    lda f:SlotCell,x
+    cmp #$FFFF
+    beq :+
+    cmp f:CellTmp
+    beq :+                      ; the same cell (its graphics again)
+    tax                         ; the cell it held, if that cell still says so, has no slot now
+    lda f:CellSlot,x
+    and #$007F
+    cmp f:SlotTmp
+    bne :+
+    sep #$20
+    .a8
+    lda #$FF
+    sta f:CellSlot,x
+    rep #$20
+    .a16
+:   lda f:SlotTmp
+    asl a
+    tax
+    lda f:CellTmp
+    sta f:SlotCell,x
+    tax
+    sep #$20
+    .a8
+    lda f:SlotTmp
+    sta f:CellSlot,x
+    lda f:SlotTmp
+    rep #$20
+    .a16
+    and #$00FF
+    tax
+    sep #$20
+    .a8
+    lda f:SprFrame
+    sta f:SlotFrame,x
+    rep #$20
+    .a16
+    lda f:CellTmp               ; its graphics, if a list has loaded the cell
+    asl a
+    adc f:CellTmp
+    tax
+    lda f:CellSrc+2,x
+    and #$00FF
+    beq @none
+    lda f:CellUpCount
+    cmp #128
+    bcc :+
+    lda f:CellTmp               ; the list is full: the cell keeps the slot, its graphics go up next frame
+    tax
+    sep #$20
+    .a8
+    lda f:CellSlot,x
+    ora #$80
+    sta f:CellSlot,x
+    rep #$20
+    .a16
+    rts
+:
+    asl a
+    asl a
+    tay
+    lda f:CellSrc,x
+    phx
+    tyx
+    sta f:CellUpList,x
+    plx
+    lda f:CellSrc+2,x
+    and #$00FF
+    sta f:SlotTmp2
+    lda f:SlotTmp
+    xba
+    ora f:SlotTmp2
+    tyx
+    sta f:CellUpList+2,x
+    lda f:CellUpCount
+    inc a
+    sta f:CellUpCount
+@none:
+    rts
+
+; A (8-bit): a PC Engine sprite palette (its low four bits) -> the SNES sprite palette it has this frame (0-7).
+; A new one takes a palette no object used this frame, its sixteen colours copied from SprPalShadow into CgBuf.
+; When all eight are used this frame the ninth shares the eighth (the prologue has nine in two frames: CENSUS.md).
+; 8-bit A, 16-bit X.
+PalSlot:
+    .a8
+    .i16
+    and #$0F
+    sta f:PalQ
+    rep #$20
+    .a16
+    and #$000F
+    tax
+    sep #$20
+    .a8
+    lda f:PalSlotOf,x
+    cmp #$08
+    bcs @new
+    rep #$20
+    .a16
+    and #$0007
+    tax
+    sep #$20
+    .a8
+    lda f:SprFrame
+    sta f:SlotPalFrame,x
+    txa
+    rts
+@new:
+    ldx #$0000
+@look:
+    lda f:SlotPalFrame,x
+    cmp f:SprFrame
+    bne @take
+    inx
+    cpx #$0008
+    bne @look
+    ldx #$0007
+@take:
+    stx a:.loword(PalP)
+    lda f:SlotPal,x             ; the PC Engine palette it held has none now
+    cmp #$FF
+    beq :+
+    rep #$20
+    .a16
+    and #$000F
+    tax
+    sep #$20
+    .a8
+    lda #$FF
+    sta f:PalSlotOf,x
+    ldx a:.loword(PalP)
+:   lda f:PalQ
+    sta f:SlotPal,x
+    lda f:SprFrame
+    sta f:SlotPalFrame,x
+    rep #$20
+    .a16
+    lda f:PalQ
+    and #$000F
+    tax
+    sep #$20
+    .a8
+    lda a:.loword(PalP)
+    sta f:PalSlotOf,x
+    rep #$30                    ; its sixteen colours into the SNES palette
+    .a16
+    lda f:PalQ
+    and #$000F
+    asl a
+    asl a
+    asl a
+    asl a
+    asl a
+    tax
+    lda a:.loword(PalP)
+    and #$0007
+    asl a
+    asl a
+    asl a
+    asl a
+    asl a
+    ora #$0100
+    tay
+    lda #$0010
+    sta f:PalN
+@copy:
+    lda f:SprPalShadow,x
+    phx
+    tyx
+    sta f:CgBuf,x
+    plx
+    inx
+    inx
+    iny
+    iny
+    lda f:PalN
+    dec a
+    sta f:PalN
+    bne @copy
+    sep #$20
+    .a8
+    lda #$01
+    sta f:VCgDirty
+    lda a:.loword(PalP)
     rts
 
 ; ldx zMultiplierHi; beq; st1/st2 zero words, four a sprite, X + 1 times: the room left emptied. Exit X $FF,

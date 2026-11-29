@@ -197,7 +197,49 @@ NativeColour:
     asl a
     asl a
     ora f:NativeScratch+8
+    pha
+    txa
+    cmp #$0200
+    bcs @spr
+    pla
+    sta f:CgBuf,x               ; a background colour: palette p AND 7 (stage 0 uses 0-4 and 6: CENSUS.md)
+    bra @dirty
+@spr:
+    ; a sprite colour: into the PC Engine palette's shadow, and into the SNES palette it has this frame if any
+    ; (sprites.s gives the PC Engine's sixteen sprite palettes the SNES's eight as they are used)
+    lda 3,s                     ; the colour's index, $100-$1FF
+    and #$00FF
+    asl a
+    tax
+    lda 1,s
+    sta f:SprPalShadow,x
+    lda 3,s
+    lsr a
+    lsr a
+    lsr a
+    lsr a
+    and #$000F
+    tax
+    lda f:PalSlotOf,x
+    and #$00FF
+    cmp #$0008
+    bcs :+
+    asl a
+    asl a
+    asl a
+    asl a
+    asl a                       ; 32 x the SNES palette
+    sta f:NativeScratch+10
+    lda 3,s
+    and #$000F
+    asl a
+    ora f:NativeScratch+10
+    ora #$0100
+    tax
+    lda 1,s
     sta f:CgBuf,x
+:   pla
+@dirty:
     sep #$20
     .a8
     lda #$01

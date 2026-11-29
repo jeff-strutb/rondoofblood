@@ -436,7 +436,8 @@ NativeVlApply:
     lda z:VSrc+2
     sta f:CellSrc+2,x
     tyx
-    lda #$FF
+    lda f:CellSlot,x                    ; its slot, if it has one, to be uploaded again (sprites.s)
+    ora #$80
     sta f:CellSlot,x
     rep #$21
     .a16

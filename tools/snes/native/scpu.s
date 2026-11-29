@@ -187,6 +187,7 @@ Nmi:
     stx $4305
     lda #$01
     sta $420B
+    jsr MoveCells
 :   jsr MoveMap
 @regs:
     lda IR+VInidisp
@@ -294,6 +295,130 @@ MoveMapBlock:
     rep #$20
     .a16
     rts
+
+; The sprite cells the SA-1's sprite writer gave new slots this frame (native.inc CellUpList; sprites.s): each one's
+; 128 bytes, the top two tiles to the slot's first tile and the bottom two sixteen tiles on, with the OAM.
+MoveCells:
+    .a8
+    .i16
+    lda #$80
+    sta $2115
+    lda #$01
+    sta $4300
+    lda #$18
+    sta $4301
+@cell:
+    rep #$20
+    .a16
+    lda f:CellUpDone
+    cmp f:CellUpCount
+    bcc :+
+    jmp @done
+:   sep #$20
+    .a8
+    jsr VLine                   ; only in the vertical blank (or forced blank): the rest at the next one
+    cmp #225
+    bcs :+
+    lda IR+VInidisp
+    bmi :+
+    rts
+:   rep #$20
+    .a16
+    lda VNow
+    cmp #254
+    bcc :+
+    lda IR+VInidisp-1
+    bmi :+
+    sep #$20
+    rts
+:   lda f:CellUpDone
+    asl a
+    asl a
+    tax
+    lda f:CellUpList,x          ; the source
+    sta $4302
+    sta CellSrcLo
+    lda f:CellUpList+2,x
+    sta CellBank                ; the bank, and the slot in the high byte
+    xba
+    and #$00FF                  ; the slot's first tile: 4 (q AND 3) + 64 (q >> 2) + 2 (s AND 1) + 32 (s >> 1 AND 1)
+    sta CellT
+    and #$0001
+    asl a
+    sta CellW
+    lda CellT
+    and #$0002
+    asl a
+    asl a
+    asl a
+    asl a
+    ora CellW
+    sta CellW
+    lda CellT
+    and #$000C
+    ora CellW
+    sta CellW
+    lda CellT
+    and #$0070
+    asl a
+    asl a
+    ora CellW
+    asl a
+    asl a
+    asl a
+    asl a                       ; x 16 words
+    clc
+    adc #$4000
+    sta CellW
+    sta $2116
+    lda #64
+    sta $4305
+    sep #$20
+    .a8
+    lda CellBank
+    sta $4304
+    lda #$01
+    sta $420B
+    rep #$21
+    .a16
+    lda CellW
+    adc #$0100                  ; sixteen tiles on
+    sta $2116
+    lda CellSrcLo
+    clc
+    adc #64
+    sta $4302
+    lda #64
+    sta $4305
+    sep #$20
+    .a8
+    lda CellBank
+    sta $4304
+    lda #$01
+    sta $420B
+    rep #$20
+    .a16
+    lda f:CellUpDone
+    inc a
+    sta f:CellUpDone
+    jmp @cell
+@done:
+    .a16
+    lda #$0000
+    sta f:CellUpCount
+    sta f:CellUpDone
+    sep #$20
+    .a8
+    rts
+
+CellSrcLo:
+    .word 0
+CellBank:
+    .word 0
+CellT:
+    .word 0
+CellW:
+    .word 0
 
 ; The tile uploads the SA-1 queued (native.inc VUpQueue), in their order, 1 KB at a time (about six lines of DMA)
 ; while the time allows: in the vertical blank (lines 225-253) with the display on; with it forced blank, until

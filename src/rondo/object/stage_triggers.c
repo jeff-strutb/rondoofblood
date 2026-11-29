@@ -4,6 +4,7 @@
 #include "routines.h"
 #include "ram.h"
 #include "stage_map.h"
+#include "stage_triggers.h"
 
 enum {
     RECORD_SLOT_FIRST = 0x80, HIT_LIMIT = 5, STEP_TO_RUN = 2, NIBBLE = 0x0F, FIVE_BITS = 0x1F, TWO_BITS = 0x03,
@@ -19,20 +20,8 @@ static uint8_t rol_a(uint8_t a, bool *carry)
     return out;
 }
 
-/* How a trigger's frame ended, which decides what its exit shows. */
-typedef enum { TRIGGER_RECORD_LOADED, TRIGGER_NOT_ALLOWED, TRIGGER_NOT_HIT, TRIGGER_HIT_TOO_OFTEN, TRIGGER_STARTED } TriggerHow;
-
-typedef struct {
-    TriggerHow how;
-    uint8_t a;       /* the byte the last load or compare worked on */
-    uint8_t y;       /* Y where the path sets it */
-    bool y_set;
-    bool carry;      /* the carry the first frame's rotates left */
-    bool overflow;   /* the overflow of the first frame's add */
-} TriggerEnd;
-
 /* What each way of ending leaves in A, N, Z, C, V and Y. */
-static void trigger_exit_shim(TriggerEnd end)
+void trigger_exit_shim(TriggerEnd end)
 {
     cpu.a = end.a;
     switch (end.how) {

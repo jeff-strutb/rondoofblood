@@ -3,6 +3,7 @@
 #define RONDO_STAGE05_OBJECTS_E_H
 
 #include <stdint.h>
+#include "stage_triggers.h"
 
 void BySubstate0940D81C(uint8_t slot);
 void abi_BySubstate0940D81C(void);
@@ -22,7 +23,7 @@ void TrailOfDrop0940(uint8_t slot);
 void abi_TrailOfDrop0940(void);
 void ReadyDoorThenExit0940(uint8_t slot);
 void abi_ReadyDoorThenExit0940(void);
-void ReadyDoorThenTrigger0940(uint8_t slot);
+TriggerEnd ReadyDoorThenTrigger0940(uint8_t slot);
 void abi_ReadyDoorThenTrigger0940(void);
 void ByState0940D9AC(uint8_t slot);
 void abi_ByState0940D9AC(void);

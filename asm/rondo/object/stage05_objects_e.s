@@ -221,9 +221,8 @@ ReadyDoorThenExit0940:
 ; WHAT IT DOES: Sets the door ready and runs the stage trigger object ($8AFC).
 ; HOW: A store and a tail jump.
 ; WAITS: no.
-; Entry: X the object. Exit: as StageTriggerObjectB (a tail jump into the stage overlay at $8000, through
-; routine_at: two stage overlays hold that code, and its typed result is private to its file); no caller reads
-; more (it ends an object's handler).
+; Entry: X the object. Exit: as StageTriggerObjectB (a tail jump into the stage overlay at $8000; the result);
+; no caller reads more (it ends an object's handler).
 ReadyDoorThenTrigger0940:
     lda #$01
     sta a:PlayerDoorReady

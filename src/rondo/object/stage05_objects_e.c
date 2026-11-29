@@ -22,7 +22,6 @@ enum {
     FishLeapOut0940Xs = 0xDD42,                 /* eight X */
     FishFlight0940List = 0xDDAD,                /* a frame list */
     FishSink0940List = 0xDDD9,                  /* a frame list */
-    STAGE_TRIGGER_OBJECT_B = 0x8AFC,            /* StageTriggerObjectB in the stage overlay loaded at $8000 */
 };
 
 /* JSR to a routine of this file or a typed callee. */
@@ -284,20 +283,18 @@ void abi_ReadyDoorThenExit0940(void)
  * WHAT IT DOES: Sets the door ready and runs the stage trigger object ($8AFC).
  * HOW: A store and a tail jump.
  * WAITS: no.
- * Entry: X the object. Exit: as StageTriggerObjectB (a tail jump into the stage overlay at $8000, through
- * routine_at: two stage overlays hold that code, and its typed result is private to its file); no caller reads
- * more (it ends an object's handler).
+ * Entry: X the object. Exit: as StageTriggerObjectB (a tail jump into the stage overlay at $8000; the result);
+ * no caller reads more (it ends an object's handler).
  */
-void ReadyDoorThenTrigger0940(uint8_t slot)
+TriggerEnd ReadyDoorThenTrigger0940(uint8_t slot)
 {
     WR8(PVARS->door_ready, 0x01);
-    cpu.x = slot;                                         /* the trigger object takes the object in X */
-    run_routine(STAGE_TRIGGER_OBJECT_B);
+    return StageTriggerObjectB(slot);                     /* a tail jump */
 }
 
 void abi_ReadyDoorThenTrigger0940(void)
 {
-    ReadyDoorThenTrigger0940(cpu.x);
+    trigger_exit_shim(ReadyDoorThenTrigger0940(cpu.x));
 }
 
 /*

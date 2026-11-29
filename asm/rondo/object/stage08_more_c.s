@@ -150,7 +150,7 @@ ActByState0D2D_3CF:
 ; overlay).
 ; HOW: ApplyVelocity, ScaleByCosine of a word from a table by OBJ_START_ARG, a 16-bit add, an add of 2.
 ; WAITS: no.
-; Entry: X the object. Exit: A, X, Y and the flags as its last instruction or call left them.
+; Entry: X the object. Exit: X kept; no caller reads more.
 MoveAndSwingByCosine0D2DSwings = $C4D0 ; the swing's size, a word per OBJ_START_ARG
 MoveAndSwingByCosine0D2D:
     jsr VecApplyVelocity
@@ -206,7 +206,7 @@ ActByState0D2D_4D6:
 ; HOW: Compares of the X bytes and ClearObject; a kind compare, CopyObjectPlaceBack, SetVelocityFromAngle, then the
 ; piece.
 ; WAITS: no.
-; Entry: X the object. Exit: A, X, Y and the flags as its last instruction or call left them.
+; Entry: X the object. Exit: X kept; no caller reads more.
 FollowLinkOrLeaveScreen0D2D:
     lda a:OBJ_WORK_G,x
     bne FollowLinkOrLeaveScreen0D2D_at0
@@ -308,7 +308,7 @@ RunOtherStateTableInBank19_0D5A:
 ; runs the routine for its state (Stage 08's overlay).
 ; HOW: Two compares and two stores, or a jump table by the state.
 ; WAITS: no.
-; Entry: X the object. Exit: A, X, Y and the flags as its last instruction or call left them.
+; Entry: X the object. Exit: X kept; no caller reads more.
 BecomeKind9CLowOrByState0D5BJumps = $B11D ; the routine for each state, a word each
 BecomeKind9CLowOrByState0D5B:
     lda a:OBJ_START_ARG,x
@@ -336,7 +336,7 @@ BecomeKind9CLowOrByState0D5B_at0:
 ; the state on (Stage 08's overlay).
 ; HOW: SideOfPlayer's bit 0 into OBJ_FACING_LEFT, a store, a call, INC.
 ; WAITS: no.
-; Entry: X the object. Exit: A, X, Y and the flags as its last instruction or call left them.
+; Entry: X the object. Exit: X kept; no caller reads more.
 FacePlayerThenActByDistance0D5B:
     jsr VecSideOfPlayer
     and #$01
@@ -352,7 +352,7 @@ FacePlayerThenActByDistance0D5B:
 ; history along by one and puts OBJ_WORK_D plus $70 at its start (Stage 08's overlay).
 ; HOW: Three calls, a copy loop down from $7F, an add and a store.
 ; WAITS: no.
-; Entry: X the object. Exit: A, X, Y and the flags as its last instruction or call left them.
+; Entry: X the object. Exit: X kept; no caller reads more.
 ActAndKeepAngleHistory0D5BHistory = $B3A2 ; the history at $B3A3, newest first: OBJ_WORK_D plus $70 for each frame; read one byte below
 ActAndKeepAngleHistory0D5B:
     jsr State4WhenHit0D5B
@@ -377,7 +377,7 @@ ActAndKeepAngleHistory0D5B_at0:
 ; overlay).
 ; HOW: A compare, a loop of ten stores, a compare of OBJ_HIT_TAKEN and LSR.
 ; WAITS: no.
-; Entry: X the object. Exit: A, X, Y and the flags as its last instruction or call left them.
+; Entry: X the object. Exit: X kept; ActAndKeepAngleHistory0D5B reads only X.
 FlashChainWhileInvuln0D5B:
     lda a:OBJ_STATE,x
     cmp #$01
@@ -410,7 +410,9 @@ FlashChainWhileInvuln0D5B_at0:
 ; WHAT IT DOES: Runs the routine for the object's state (Stage 08's overlay).
 ; HOW: A jump table by the state.
 ; WAITS: no.
-; Entry: X the object. Exit: A, X, Y and the flags as its last instruction or call left them.
+; Entry: X the object. Exit: X kept by each state's routine (StartNineParts0D5B, SwingChainThenPickRandom0D5B,
+; StartKindA4Child0D5B, MoveChainThenBySubstate0D5B, DropChainThenFall0D5B); ActAndKeepAngleHistory0D5B reads only
+; X.
 ActByState0D5B_356Jumps = $B368 ; the routine for each state, a word each
 ActByState0D5B_356:
     lda a:OBJ_STATE,x
@@ -429,7 +431,7 @@ ActByState0D5B_356:
 ; puts a random 0 to 3 in OBJ_WORK_M and clears OBJ_WORK_D, E, K and L (Stage 08's overlay).
 ; HOW: Four calls, two 16-bit adds, NextRandom and stores.
 ; WAITS: no.
-; Entry: X the object. Exit: A, X, Y and the flags as its last instruction or call left them.
+; Entry: X the object. Exit: X kept; no caller reads more.
 SwingChainThenPickRandom0D5B:
     jsr NextStateByPattern0D5B
     jsr MoveChainOfNine0D5B
@@ -465,7 +467,8 @@ SwingChainThenPickRandom0D5B_at0:
 ; WHAT IT DOES: Gives the angle to the player from the slot nine after the object (Stage 08's overlay).
 ; HOW: X plus 9, AngleToPlayer, X back from zRichterObject.
 ; WAITS: no.
-; Entry: X the object. Exit: A the angle; X the object.
+; Entry: X the object. Exit: A the angle; X the object, read back from zClimbStepBefore, which AngleToPlayer (it
+; clobbers zTemp00-03) leaves as stored.
 AngleToPlayerFromNinthSlot0D5B:
     stx z:zClimbStepBefore
     txa
@@ -482,7 +485,7 @@ AngleToPlayerFromNinthSlot0D5B:
 ; (Stage 08's overlay).
 ; HOW: Two calls, then a jump table by the substate.
 ; WAITS: no.
-; Entry: X the object. Exit: A, X, Y and the flags as its last instruction or call left them.
+; Entry: X the object. Exit: X kept; no caller reads more.
 MoveChainThenBySubstate0D5BJumps = $B5B2 ; the routine for each substate, a word each
 MoveChainThenBySubstate0D5B:
     jsr MoveChainOfNine0D5B
@@ -503,7 +506,7 @@ MoveChainThenBySubstate0D5B:
 ; overlay).
 ; HOW: AngleToPlayerFromNinthSlot0D5B, two compares, the piece, stores.
 ; WAITS: no.
-; Entry: X the object. Exit: A, X, Y and the flags as its last instruction or call left them.
+; Entry: X the object. Exit: X kept; no caller reads more.
 AimChainIfPlayerBelow0D5B:
     jsr AngleToPlayerFromNinthSlot0D5B
     cmp #$50
@@ -525,7 +528,7 @@ AimChainIfPlayerBelow0D5B_at0:
 ; WHAT IT DOES: Puts the nine slots after the object in state 2, substate 0 (Stage 08's overlay).
 ; HOW: A loop of two stores.
 ; WAITS: no.
-; Entry: X the object. Exit: A, X, Y and the flags as its last instruction or call left them.
+; Entry: X the object. Exit: X kept; AimChainIfPlayerBelow0D5B reads only X.
 ChainToState2_0D5B:
     txa
     tay
@@ -548,7 +551,7 @@ ChainToState2_0D5B_at0:
 ; the substate steps on (Stage 08's overlay).
 ; HOW: DEC, TurnAngleToward, AND #$FE, a compare, INC.
 ; WAITS: no.
-; Entry: X the object. Exit: A, X, Y and the flags as its last instruction or call left them.
+; Entry: X the object. Exit: X kept; no caller reads more.
 TurnAngleToZeroBy2_0D5B:
     dec a:OBJ_WORK_I,x
     stz z:zTemp02
@@ -571,7 +574,7 @@ TurnAngleToZeroBy2_0D5B_at0:
 ; $C3, sets OBJ_WORK_I $30 and steps the substate on (Stage 08's overlay).
 ; HOW: DEC, a call, SoundCommand, stores, INC.
 ; WAITS: no.
-; Entry: X the object. Exit: A, X, Y and the flags as its last instruction or call left them.
+; Entry: X the object. Exit: X kept; no caller reads more.
 AimChainAfterWait0D5B:
     dec a:OBJ_WORK_I,x
     bne AimChainAfterWait0D5B_at0
@@ -590,7 +593,8 @@ AimChainAfterWait0D5B_at0:
 ; of 8, in OBJ_WORK_H of the object and of the nine slots after it (Stage 08's overlay).
 ; HOW: AngleToPlayerFromNinthSlot0D5B, the clamp piece, AND #$F8, a loop of stores.
 ; WAITS: no.
-; Entry: X the object. Exit: A, X, Y and the flags as its last instruction or call left them.
+; Entry: X the object. Exit: X kept; Y the slot after the ninth part (returned: AimChainAfterWait0D5B hands it to
+; SoundCommand).
 AimChainAtPlayer0D5B:
     jsr AngleToPlayerFromNinthSlot0D5B
     jsr ClampAngle50ToB0_0D5B
@@ -615,7 +619,7 @@ AimChainAtPlayer0D5B_at0:
 ; WHAT IT DOES: Holds the angle in A to $50 to $B0 (Stage 08's overlay).
 ; HOW: Two compares.
 ; WAITS: no.
-; Entry: A the angle. Exit: A the angle held to $50 to $B0.
+; Entry: A the angle. Exit: A the angle held to $50 to $B0 (returned); AimChainAtPlayer0D5B reads only A.
 ClampAngle50ToB0_0D5B:
     cmp #$50
     bcc ClampAngle50ToB0_0D5B_at0
@@ -635,7 +639,7 @@ ClampAngle50ToB0_0D5B_at1:
 ; with OBJ_WORK_E, K and L cleared (Stage 08's overlay).
 ; HOW: TurnAngleToward, a compare, stores.
 ; WAITS: no.
-; Entry: X the object. Exit: A, X, Y and the flags as its last instruction or call left them.
+; Entry: X the object. Exit: X kept; no caller reads more.
 TurnToZeroThenState1_0D5B:
     stz z:zTemp02
     lda #$08
@@ -663,7 +667,7 @@ TurnToZeroThenState1_0D5B_at0:
 ; gravity (Stage 08's overlay).
 ; HOW: The piece and stores; or DEC, ClearObject, a call, ApplyGravityUnlimited and ApplyVelocity.
 ; WAITS: no.
-; Entry: X the object. Exit: A, X, Y and the flags as its last instruction or call left them.
+; Entry: X the object. Exit: X kept; no caller reads more.
 DropChainThenFall0D5B:
     lda a:OBJ_SUBSTATE,x
     bne DropChainThenFall0D5B_at0
@@ -695,7 +699,7 @@ DropChainThenFall0D5B_at1:
 ; in its OBJ_WORK_L (Stage 08's overlay).
 ; HOW: A loop of three stores.
 ; WAITS: no.
-; Entry: X the object. Exit: A, X, Y and the flags as its last instruction or call left them.
+; Entry: X the object. Exit: X kept; DropChainThenFall0D5B reads only X.
 ChainToState3_0D5B:
     txa
     tay
@@ -719,7 +723,7 @@ ChainToState3_0D5B_at0:
 ; WHAT IT DOES: Runs the routine for the object's state (Stage 08's overlay).
 ; HOW: A jump table by the state.
 ; WAITS: no.
-; Entry: X the object. Exit: A, X, Y and the flags as its last instruction or call left them.
+; Entry: X the object. Exit: X kept; no caller reads more.
 ActByState0D5B_715Jumps = $B727 ; the routine for each state, a word each
 ActByState0D5B_715:
     lda a:OBJ_STATE,x
@@ -737,7 +741,7 @@ ActByState0D5B_715:
 ; OBJ_WORK_J and OBJ_WORK_G and puts the object in state 1, substate 0 (Stage 08's overlay).
 ; HOW: TurnAngleToward, DEC, stores.
 ; WAITS: no.
-; Entry: X the object. Exit: A, X, Y and the flags as its last instruction or call left them.
+; Entry: X the object. Exit: X kept; no caller reads more.
 TurnToAimThenState1_0D5B:
     lda a:OBJ_WORK_H,x
     sta z:zTemp02
@@ -762,7 +766,7 @@ TurnToAimThenState1_0D5B_at0:
 ; WHAT IT DOES: Runs the routine for the object's substate (Stage 08's overlay).
 ; HOW: A jump table by the substate.
 ; WAITS: no.
-; Entry: X the object. Exit: A, X, Y and the flags as its last instruction or call left them.
+; Entry: X the object. Exit: X kept; no caller reads more.
 ActBySubstate0D5C_019Jumps = $B82B ; the routine for each substate, a word each
 ActBySubstate0D5C_019:
     lda a:OBJ_SUBSTATE,x
@@ -780,7 +784,8 @@ ActBySubstate0D5C_019:
 ; landing sets OBJ_WORK_M $20 and steps the substate on (Stage 08's overlay).
 ; HOW: A test, ClearObject or StopOnLanding, a store and INC.
 ; WAITS: no.
-; Entry: X the object. Exit: A, X, Y and the flags as its last instruction or call left them.
+; Entry: X the object; Y as the caller left it, StopOnLanding's column; StopOnLanding does not read the C it is
+; given. Exit: X kept; no caller reads more.
 FallToFloorOrClear0D5C:
     lda a:OBJ_Y_HI,x
     beq FallToFloorOrClear0D5C_at0
@@ -800,7 +805,7 @@ FallToFloorOrClear0D5C_at1:
 ; WHAT IT DOES: Starts the object from its record with OBJ_WORK_F 8 and OBJ_WORK_E 9 (Stage 08's overlay).
 ; HOW: LoadObjectRecord and two stores.
 ; WAITS: no.
-; Entry: X the object. Exit: A, X, Y and the flags as its last instruction or call left them.
+; Entry: X the object. Exit: X kept; no caller reads more.
 StartWithCounts8And9_0D5C:
     jsr VecLoadObjectRecord
     lda #$08
@@ -814,7 +819,7 @@ StartWithCounts8And9_0D5C:
 ; WHAT IT DOES: Runs the routine for the object's substate (Stage 08's overlay).
 ; HOW: A jump table by the substate.
 ; WAITS: no.
-; Entry: X the object. Exit: A, X, Y and the flags as its last instruction or call left them.
+; Entry: X the object. Exit: X kept; no caller reads more.
 ActBySubstate0D5C_275Jumps = $BA87 ; the routine for each substate, a word each
 ActBySubstate0D5C_275:
     lda a:OBJ_SUBSTATE,x

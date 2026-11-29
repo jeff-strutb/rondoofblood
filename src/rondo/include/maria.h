@@ -1008,12 +1008,12 @@ void MariaStateClimbLow(void);
 void MariaStateClimbHigh(void);
 
 /* object/maria_slide.c */
-Regs MariaSlideEnd(void);
-Regs MariaToSlideAir(void);
-Regs MariaSlideSlow(void);
-MExit MariaStateSlideHeld(uint8_t x, uint8_t y);
-MExit MariaStateSlide(uint8_t x, uint8_t y);
-MExit MariaStateSlideAir(uint8_t x, uint8_t y);
+void MariaSlideEnd(void);
+void MariaToSlideAir(void);
+void MariaSlideSlow(void);
+void MariaStateSlideHeld(void);
+void MariaStateSlide(void);
+void MariaStateSlideAir(void);
 
 /* object/maria_hurt.c */
 Regs MariaHurtSide(void);

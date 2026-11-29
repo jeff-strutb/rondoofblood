@@ -95,13 +95,16 @@ MExit MariaStateDispatch(uint8_t x, uint8_t y)
         handler = mx_none();
         break;
     case STATE_SLIDE_HELD_AT:
-        handler = MariaStateSlideHeld(doubled, y);
+        MariaStateSlideHeld();
+        handler = mx_none();
         break;
     case STATE_SLIDE_AIR_AT:
-        handler = MariaStateSlideAir(doubled, y);
+        MariaStateSlideAir();
+        handler = mx_none();
         break;
     case STATE_SLIDE_AT:
-        handler = MariaStateSlide(doubled, y);
+        MariaStateSlide();
+        handler = mx_none();
         break;
     case STATE_ITEM4_AT:
         handler = MariaStateItem4(y);

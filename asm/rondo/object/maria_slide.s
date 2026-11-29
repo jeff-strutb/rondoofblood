@@ -10,7 +10,7 @@
 ; MariaSlideCheck and the JMP to MariaSlideStart; MariaAnimationWait, which ends the step while it runs; on into
 ; MariaSlideEnd.
 ; WAITS: no.
-; Entry: X and Y the caller's. Exit: as the routine it ended in.
+; Entry: nothing. Exit: nothing its callers read.
 MariaStateSlideHeld:
     jsr MariaReadColumns
     jsr MariaHasNoFooting
@@ -30,12 +30,12 @@ MariaStateSlideHeld_at0:
     bcc MariaStateSlideHeld_to1
     jmp MariaClimbStart
 MariaStateSlideHeld_to1:
-    lda a:OBJ_SCROLL_BAND
+    lda a:OBJ_ANIMATION_AT
     cmp #$05
     bcc MariaStateSlideHeld_to2
     jsr MariaUpHeld
     bcc MariaSlideEnd
-    lda a:OBJ_SCROLL_BAND
+    lda a:OBJ_ANIMATION_AT
     cmp #$05
     bcc MariaStateSlideHeld_to2
     jsr MariaSlideSlow
@@ -50,7 +50,7 @@ MariaStateSlideHeld_to2:
 ; WHAT IT DOES: Ends her slide in the crouch: no speed, frame $1B, state 2, step 0.
 ; HOW: MariaStopMoving, the stores.
 ; WAITS: no.
-; Entry: nothing. Exit: A 0, Z set, N clear. X, Y, C and V kept.
+; Entry: nothing. Exit: nothing its callers read.
 MariaSlideEnd:
     jsr MariaStopMoving
     lda #$1B
@@ -66,7 +66,7 @@ MariaSlideEnd:
 ; WHAT IT DOES: Her slide goes off the floor: the X speed the way she faces (MariaSlideAirSpeeds), state $0E, step 0.
 ; HOW: The table by the facing doubled; the stores.
 ; WAITS: no.
-; Entry: nothing. Exit: A 0, Z set, N clear; Y the facing doubled; C bit 7 of the facing. X and V kept.
+; Entry: nothing. Exit: nothing its callers read.
 MariaToSlideAir:
     lda a:OBJ_FACING_LEFT
     asl a
@@ -87,8 +87,7 @@ MariaToSlideAir:
 ; when the speed's sign turns over, she stops along X.
 ; HOW: A 16-bit add; the high byte's sign before (in zTemp00) and after; MariaStopX.
 ; WAITS: no.
-; Entry: nothing. Exit: no speed, A 0, Z set; else A the sign bits that changed, N and Z from them, Y the facing
-; doubled, C and V from the add. X kept.
+; Entry: nothing. Exit: nothing its one caller reads (it goes on to MariaSlideCheck).
 MariaSlideSlow:
     lda a:OBJ_VX_HI
     ora a:OBJ_VX_LO
@@ -120,7 +119,7 @@ MariaSlideSlow_to1:
 ; HOW: MariaFeetMarked, MariaStateSlideHeld, PlayerFeetOnMark; MariaReadColumns and MariaHasNoFooting, MariaAnimationTick,
 ; MariaStopX, TST of zPadHeld, MariaCrawlSpeeds; the JMPs to MariaToSlideAir and MariaSlideEnd.
 ; WAITS: no.
-; Entry: X and Y the caller's. Exit: as the routine it ended in, or the last test or store.
+; Entry: nothing. Exit: nothing its caller reads.
 MariaStateSlide:
     lda a:OBJ_SUBSTATE
     bne MariaStateSlide_at0
@@ -182,7 +181,7 @@ MariaStateSlide_at3:
 ; MariaOnMarkedFloor, MariaFeetOnMarkedFloor, MariaCheckBit3Under; the 16-bit add; MariaJumpPressed and the JMP to
 ; MariaSecondJump; the tail JMP to MariaAnimationTick.
 ; WAITS: no.
-; Entry: X and Y the caller's. Exit: as the routine it ended in.
+; Entry: nothing. Exit: nothing its caller reads.
 MariaStateSlideAir:
     jsr MariaReadColumns
     jsr MariaFloorCheck

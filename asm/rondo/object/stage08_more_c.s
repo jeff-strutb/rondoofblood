@@ -836,7 +836,7 @@ ActBySubstate0D5C_275:
 ; WHAT IT DOES: Runs the routine for the object's state (Stage 08's overlay).
 ; HOW: A jump table by the state.
 ; WAITS: no.
-; Entry: X the object. Exit: A, X, Y and the flags as its last instruction or call left them.
+; Entry: X the object. Exit: X kept; no caller reads more.
 ActByState0D5C_3EDJumps = $BBFF ; the routine for each state, a word each
 ActByState0D5C_3ED:
     lda a:OBJ_STATE,x
@@ -853,7 +853,7 @@ ActByState0D5C_3ED:
 ; WHAT IT DOES: Starts the object from its record (Stage 08's overlay).
 ; HOW: LoadObjectRecord.
 ; WAITS: no.
-; Entry: X the object. Exit: A, X, Y and the flags as its last instruction or call left them.
+; Entry: X the object. Exit: X kept; no caller reads more.
 StartFromRecord0D5C:
     jsr VecLoadObjectRecord
     rts
@@ -863,7 +863,7 @@ StartFromRecord0D5C:
 ; WHAT IT DOES: In state 0, starts the object from its record (Stage 08's overlay).
 ; HOW: A test and LoadObjectRecord.
 ; WAITS: no.
-; Entry: X the object. Exit: A, X, Y and the flags as its last instruction or call left them.
+; Entry: X the object. Exit: X kept; no caller reads more.
 StartFromRecordInState0_0D5C:
     lda a:OBJ_STATE,x
     bne StartFromRecordInState0_0D5C_at0
@@ -876,7 +876,7 @@ StartFromRecordInState0_0D5C_at0:
 ; WHAT IT DOES: Runs the routine for the object's state (Stage 08's overlay).
 ; HOW: A jump table by the state.
 ; WAITS: no.
-; Entry: X the object. Exit: A, X, Y and the flags as its last instruction or call left them.
+; Entry: X the object. Exit: X kept; no caller reads more.
 ActByState0D5C_542Jumps = $BD54 ; the routine for each state, a word each
 ActByState0D5C_542:
     lda a:OBJ_STATE,x
@@ -897,7 +897,7 @@ ActByState0D5C_542:
 ; HOW: INC, four calls, compares of the slot below, CopyObjectPlace, a pair read by twice the frame less $1E, a
 ; negate, ApplyVelocity on that slot.
 ; WAITS: no.
-; Entry: X the object. Exit: A, X, Y and the flags as its last instruction or call left them.
+; Entry: X the object. Exit: X kept; no caller reads more.
 ActAndThrowPartBelow0D5DSpeeds = $C8E4 ; X speed high, Y speed high for each frame from $1E
 ActAndThrowPartBelow0D5D:
     inc a:OBJ_WORK_G,x
@@ -947,7 +947,7 @@ ActAndThrowPartBelow0D5D_at0:
 ; $40 (Stage 08's overlay).
 ; HOW: A compare, a test, ClearObjectInY on X less 1, stores.
 ; WAITS: no.
-; Entry: X the object. Exit: A, X, Y and the flags as its last instruction or call left them.
+; Entry: X the object. Exit: X kept; ActAndThrowPartBelow0D5D reads only X.
 StartDeathFall0D5D:
     lda a:OBJ_STATE,x
     cmp #$05
@@ -980,7 +980,9 @@ StartDeathFall0D5D_at0:
 ; WHAT IT DOES: Runs the routine for the object's state (Stage 08's overlay).
 ; HOW: A jump table by the state.
 ; WAITS: no.
-; Entry: X the object. Exit: A, X, Y and the flags as its last instruction or call left them.
+; Entry: X the object. Exit: X kept by each state's routine (StartWithKind38Below0D5D, LandThenNextState0D5D,
+; WalkForwardUntilNear0D5D, WalkBackUntilFar0D5D, ActBySubstate0D5D, BounceAndShootThenClear0D5D);
+; ActAndThrowPartBelow0D5D reads only X.
 ActByState0D5D_45CJumps = $C46E ; the routine for each state, a word each
 ActByState0D5D_45C:
     lda a:OBJ_STATE,x
@@ -997,7 +999,8 @@ ActByState0D5D_45C:
 ; WHAT IT DOES: Falls and lands with probe height 6; on landing steps the state on (Stage 08's overlay).
 ; HOW: StopOnLanding and INC.
 ; WAITS: no.
-; Entry: X the object. Exit: A, X, Y and the flags as its last instruction or call left them.
+; Entry: X the object; Y as the caller left it, StopOnLanding's column; StopOnLanding does not read the C it is
+; given. Exit: X kept; no caller reads more.
 LandThenNextState0D5D:
     lda #$06
     jsr VecStopOnLanding
@@ -1013,7 +1016,7 @@ LandThenNextState0D5D_at0:
 ; overlay).
 ; HOW: A call, a store, a call, DistanceXToPlayer and a compare.
 ; WAITS: no.
-; Entry: X the object. Exit: A, X, Y and the flags as its last instruction or call left them.
+; Entry: X the object. Exit: X kept; no caller reads more.
 WalkForwardUntilNear0D5D:
     jsr WalkBySpeedIndex0D5D
     lda a:OBJ_FACING_LEFT,x
@@ -1035,7 +1038,7 @@ WalkForwardUntilNear0D5D_at0:
 ; (Stage 08's overlay).
 ; HOW: A call, an EOR and a store, a call, DistanceXToPlayer and a compare.
 ; WAITS: no.
-; Entry: X the object. Exit: A, X, Y and the flags as its last instruction or call left them.
+; Entry: X the object. Exit: X kept; no caller reads more.
 WalkBackUntilFar0D5D:
     jsr WalkBySpeedIndex0D5D
     lda a:OBJ_FACING_LEFT,x
@@ -1056,7 +1059,7 @@ WalkBackUntilFar0D5D_at0:
 ; WHAT IT DOES: Runs the routine for the object's substate (Stage 08's overlay).
 ; HOW: A jump table by the substate.
 ; WAITS: no.
-; Entry: X the object. Exit: A, X, Y and the flags as its last instruction or call left them.
+; Entry: X the object. Exit: X kept by each substate's routine; ActAndThrowPartBelow0D5D reads only X.
 ActBySubstate0D5DJumps = $C575 ; the routine for each substate, a word each
 ActBySubstate0D5D:
     lda a:OBJ_SUBSTATE,x
@@ -1074,7 +1077,7 @@ ActBySubstate0D5D:
 ; the frame changes runs ShootKind37AtStep5_0D5D (Stage 08's overlay).
 ; HOW: StepObjectFrames, then a jump or the piece.
 ; WAITS: no.
-; Entry: X the object. Exit: A, X, Y and the flags as its last instruction or call left them.
+; Entry: X the object. Exit: X kept; no caller reads more.
 PlayListC60FAndShoot0D5D:
     lda #$0F
     sta z:zTemp10
@@ -1093,7 +1096,7 @@ PlayListC60FAndShoot0D5D_at0:
 ; in a free slot from $30, with its facing and the substate less 1 in OBJ_WORK_E (Stage 08's overlay).
 ; HOW: A compare, SoundCommand, FindFreeSlotFrom30, StartObjectAtPlace, stores.
 ; WAITS: no.
-; Entry: X the object. Exit: A, X, Y and the flags as its last instruction or call left them.
+; Entry: X the object; Y as the frame step left it, which SoundCommand keeps. Exit: X kept; no caller reads more.
 ShootKind37AtStep5_0D5D:
     lda a:OBJ_ANIM_STEP,x
     cmp #$05
@@ -1118,7 +1121,7 @@ ShootKind37AtStep5_0D5D_at0:
 ; the frame changes runs ShootKind37AtStep5_0D5D (Stage 08's overlay).
 ; HOW: StepObjectFrames, then a jump or the piece.
 ; WAITS: no.
-; Entry: X the object. Exit: A, X, Y and the flags as its last instruction or call left them.
+; Entry: X the object. Exit: X kept; no caller reads more.
 PlayListC653AndShoot0D5D:
     lda #$53
     sta z:zTemp10
@@ -1137,7 +1140,7 @@ PlayListC653AndShoot0D5D_at0:
 ; the frame changes runs ShootKind37AtStep5_0D5D (Stage 08's overlay).
 ; HOW: StepObjectFrames, then a jump or the piece.
 ; WAITS: no.
-; Entry: X the object. Exit: A, X, Y and the flags as its last instruction or call left them.
+; Entry: X the object. Exit: X kept; no caller reads more.
 PlayListC671AndShoot0D5D:
     lda #$71
     sta z:zTemp10
@@ -1157,7 +1160,7 @@ PlayListC671AndShoot0D5D_at0:
 ; table gives by OBJ_WORK_H, which steps on up to 6 (Stage 08's overlay).
 ; HOW: StepObjectFrames, DEC, ClearObject, a call, StopOnLanding, a compare, a word table read, INC.
 ; WAITS: no.
-; Entry: X the object. Exit: A, X, Y and the flags as its last instruction or call left them.
+; Entry: X the object. Exit: X kept; no caller reads more.
 BounceAndShootThenClear0D5DSpeeds = $C70D ; the bounce's Y speed for each OBJ_WORK_H, a word each
 BounceAndShootThenClear0D5D:
     lda #$C7
@@ -1195,7 +1198,7 @@ BounceAndShootThenClear0D5D_at1:
 ; WHAT IT DOES: Runs the routine for the object's state (Stage 08's overlay).
 ; HOW: A jump table by the state.
 ; WAITS: no.
-; Entry: X the object. Exit: A, X, Y and the flags as its last instruction or call left them.
+; Entry: X the object. Exit: X kept; no caller reads more.
 ActByState0D5D_776Jumps = $C788 ; the routine for each state, a word each
 ActByState0D5D_776:
     lda a:OBJ_STATE,x
@@ -1215,7 +1218,7 @@ ActByState0D5D_776:
 ; OBJ_WORK_D set 1 (Stage 08's overlay).
 ; HOW: LoadObjectRecord, a call, word table reads, DistanceXToPlayer and LSRs, NegateVelocityX.
 ; WAITS: no.
-; Entry: X the object. Exit: A, X, Y and the flags as its last instruction or call left them.
+; Entry: X the object. Exit: X kept; no caller reads more.
 StartWithSpeedByWorkE0D5DSpeeds = $C7E1 ; the X speed for each OBJ_WORK_E, a word each
 StartWithSpeedByWorkE0D5DLeapSpeeds = $C7E5 ; the X speed for each 32 pixels of distance to the player, a word each
 StartWithSpeedByWorkE0D5D:

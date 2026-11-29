@@ -2314,8 +2314,7 @@ MoveByDirectionIndex0D5D_at0:
 ; a frame, otherwise it counts OBJ_WORK_F down and steps its state on at zero (Stage 08's overlay).
 ; HOW: StepObjectFrames, ApplyVelocity, a compare, a 16-bit add or DEC.
 ; WAITS: no.
-; Entry: X the object; D as the caller left it. Exit: A, X, Y and the flags as its last instruction or call left
-; them.
+; Entry: X the object; D as the caller left it. Exit: X kept; no caller reads more.
 FlyListOrFall0D5E:
     lda #$C8
     sta z:zTemp11
@@ -2347,8 +2346,7 @@ FlyListOrFall0D5E_at1:
 ; target, when the state steps on; both come from a record by OBJ_WORK_D (Stage 08's overlay).
 ; HOW: StepObjectFrames, ApplyVelocity, a 16-bit add and compare of four-byte records by four times OBJ_WORK_D.
 ; WAITS: no.
-; Entry: X the object; D as the caller left it. Exit: A, X, Y and the flags as its last instruction or call left
-; them.
+; Entry: X the object; D as the caller left it. Exit: X kept; no caller reads more.
 SpeedXToTarget0D5ERecords = $C890 ; the X speed's step, then its target, a word each per record
 SpeedXToTarget0D5E:
     lda #$C8
@@ -2382,7 +2380,7 @@ SpeedXToTarget0D5E_at0:
 ; WHAT IT DOES: Plays the object's frame list and moves it by its speed (Stage 08's overlay).
 ; HOW: StepObjectFrames, then ApplyVelocity.
 ; WAITS: no.
-; Entry: X the object. Exit: A, X, Y and the flags as its last instruction or call left them.
+; Entry: X the object. Exit: X kept; no caller reads more.
 FlyWithList0D5E:
     lda #$C8
     sta z:zTemp11
@@ -2397,7 +2395,7 @@ FlyWithList0D5E:
 ; state (Stage 08's overlay).
 ; HOW: A call, then a jump table by the state.
 ; WAITS: no.
-; Entry: X the object. Exit: A, X, Y and the flags as its last instruction or call left them.
+; Entry: X the object. Exit: X kept; no caller reads more.
 ActByStateUnlessFlagged0D5EJumps = $C941 ; the routine for each state, a word each
 ActByStateUnlessFlagged0D5E:
     jsr EnterState6IfFlaggedB
@@ -2417,7 +2415,7 @@ ActByStateUnlessFlagged0D5E:
 ; steps the substate on (Stage 08's overlay).
 ; HOW: A call, then a word table read by twice OBJ_WORK_E and stores.
 ; WAITS: no.
-; Entry: X the object. Exit: A, X, Y and the flags as its last instruction or call left them.
+; Entry: X the object. Exit: X kept; no caller reads more.
 JumpAfterList0D5ESpeeds = $CB12 ; the X speed for each OBJ_WORK_E, a word each
 JumpAfterList0D5E:
     ldy #$04
@@ -2447,8 +2445,8 @@ JumpAfterList0D5E_at0:
 ; overlay).
 ; HOW: StopOnLanding, then INC on the carry.
 ; WAITS: no.
-; Entry: X the object; Y as the caller set it; C as the caller left it. Exit: A, X, Y and the flags as its last
-; instruction or call left them.
+; Entry: X the object; Y as the caller set it, StopOnLanding's column; StopOnLanding does not read the C it is
+; given. Exit: X kept; no caller reads more.
 LandThenSubstate0D5E:
     lda #$0A
     jsr VecStopOnLanding
@@ -2463,7 +2461,7 @@ LandThenSubstate0D5E_at0:
 ; the animation in state 3, substate 0 (Stage 08's overlay).
 ; HOW: A call, then four stores.
 ; WAITS: no.
-; Entry: X the object. Exit: A, X, Y and the flags as its last instruction or call left them.
+; Entry: X the object. Exit: X kept; no caller reads more.
 ListThenState3_0D5E:
     ldy #$06
     jsr StepFramesFacingPlayerE
@@ -2484,7 +2482,7 @@ ListThenState3_0D5E_at0:
 ; HOW: A loop of FindFreeSlotFrom30 and StartObjectAtPlace with the count in zHitSlot and X in zRichterObject;
 ; eight-byte records by eight times the count; ClearObject.
 ; WAITS: no.
-; Entry: X the object. Exit: A, X, Y and the flags as its last instruction or call left them.
+; Entry: X the object. Exit: X kept; no caller reads more.
 BurstIntoSixKind42_0D5ERecords = $CB82 ; OBJ_WORK_D, OBJ_WORK_E, X speed high, low, Y speed high, low, two unused, per piece
 BurstIntoSixKind42_0D5E:
     cly
@@ -2530,7 +2528,7 @@ BurstIntoSixKind42_0D5E_at0:
 ; HOW: LoadObjectRecord, SideOfPlayer, NegateVelocityX; DEC, a word table read, StepObjectFrames,
 ; ApplyGravityUnlimited, ApplyVelocity.
 ; WAITS: no.
-; Entry: X the object. Exit: A, X, Y and the flags as its last instruction or call left them.
+; Entry: X the object. Exit: X kept; no caller reads more.
 FlyArcThenKind9B0D5ELists = $CC55 ; the frame list's address for each OBJ_WORK_D, a word each
 FlyArcThenKind9B0D5E:
     lda a:OBJ_STATE,x
@@ -2568,8 +2566,8 @@ FlyArcThenKind9B0D5E_at2:
 ; it in state 5, substate 0 with OBJ_WORK_C 0 (Stage 08's overlay).
 ; HOW: Two tests, a compare of the state, SoundIfOnFirstScreen, stores.
 ; WAITS: no.
-; Entry: X the object; Y as the caller set it. Exit: A, X, Y and the flags as its last instruction or call left
-; them.
+; Entry: X the object; Y as the caller set it, which SoundIfOnFirstScreen keeps. Exit: X kept;
+; ActByStateAfterStruckCheck0D5E reads only X.
 State5WhenStruck0D5E:
     lda a:HitAttackFlags
     and #$03
@@ -2600,8 +2598,8 @@ State5WhenStruck0D5E_at1:
 ; overlay).
 ; HOW: StopOnLanding, DistanceXToPlayer and DistanceYToPlayer with compares, SoundIfOnFirstScreen.
 ; WAITS: no.
-; Entry: X the object; Y as the caller set it; C as the caller left it. Exit: A, X, Y and the flags as its last
-; instruction or call left them.
+; Entry: X the object; Y as the caller set it, StopOnLanding's column; StopOnLanding does not read the C it is
+; given. Exit: X kept; no caller reads more.
 WakeWhenPlayerNear0D5E:
     lda #$08
     jsr VecStopOnLanding
@@ -2628,7 +2626,8 @@ WakeWhenPlayerNear0D5E_at0:
 ; HOW: ProbeTerrain request 9, StepObjectFrames, a word table read by four times the argument plus twice
 ; OBJ_WORK_F, BounceAtWalls; or StopOnLanding.
 ; WAITS: no.
-; Entry: X the object; Y the probe's column. Exit: A, X, Y and the flags as its last instruction or call left them.
+; Entry: X the object; Y the probe's column; C as the caller left it, which reaches the probe's lookup. Exit: X
+; kept; its callers read only X.
 WalkOnFloorOrFall0D5ESpeeds = $CDAB ; two X speeds, a word each, for each OBJ_START_ARG
 WalkOnFloorOrFall0D5E:
     lda #$08
@@ -2677,7 +2676,7 @@ WalkOnFloorOrFall0D5E_at0:
 ; substates run ReverseListWhenStruck0D5E (Stage 08's overlay).
 ; HOW: A call, a word table read, StepObjectFrames and tests.
 ; WAITS: no.
-; Entry: X the object. Exit: A, X, Y and the flags as its last instruction or call left them.
+; Entry: X the object. Exit: X kept; no caller reads more.
 ListThenArm0D5ELists = $CE34 ; the frame list's address for each OBJ_START_ARG, a word each
 ListThenArm0D5E:
     jsr SetHitboxFromFrameRowsB
@@ -2707,7 +2706,7 @@ ListThenArm0D5E:
 ; WHAT IT DOES: Returns at once: the end the routines around it share (Stage 08's overlay).
 ; HOW: An RTS.
 ; WAITS: no.
-; Entry: nothing in the registers. Exit: A, X, Y and the flags as its last instruction or call left them.
+; Entry: nothing in the registers. Exit: all kept.
 ReturnOnly0D5E:
     rts
 
@@ -2719,8 +2718,7 @@ ReturnOnly0D5E:
 ; and goes back to substate 0 (Stage 08's overlay).
 ; HOW: A word table read, StepObjectFrames, tests, SoundIfOnFirstScreen, a subtract and stores.
 ; WAITS: no.
-; Entry: X the object; D as the caller left it. Exit: A, X, Y and the flags as its last instruction or call left
-; them.
+; Entry: X the object; D as the caller left it. Exit: X kept; no caller reads more.
 ReverseListWhenStruck0D5ELists = $CE38 ; the frame list's address for each OBJ_START_ARG, a word each
 ReverseListWhenStruck0D5E:
     lda a:OBJ_START_ARG,x
@@ -2762,8 +2760,7 @@ ReverseListWhenStruck0D5E_at0:
 ; HOW: LoadObjectRecord, a clearing loop, a loop of ClearObjectInY and StartObjectAtPlace; NextRandom twice,
 ; SetVelocityFromAngle, ApplyVelocity, then falls into the next routine.
 ; WAITS: no.
-; Entry: X the object; D as the caller left it. Exit: A, X, Y and the flags as its last instruction or call left
-; them.
+; Entry: X the object; D as the caller left it. Exit: X kept; RoamAndKeepSpeedHistory0D5E reads only X.
 StartOrRoamNearPlayer0D5ESpeedXHi = $B2F4 ; a buffer of X speed high bytes
 StartOrRoamNearPlayer0D5ESpeedXLo = $B374 ; a buffer of X speed low bytes
 StartOrRoamNearPlayer0D5ESpeedYHi = $B3F4 ; a buffer of Y speed high bytes
@@ -2862,8 +2859,7 @@ StartOrRoamNearPlayer0D5E_at4:
 ; (Stage 08's overlay).
 ; HOW: Two 16-bit adds into zTemp08-0B, AngleToPoint, TurnAngleToward.
 ; WAITS: no.
-; Entry: X the object; A four times the offset's index. Exit: A, X, Y and the flags as its last instruction or call
-; left them.
+; Entry: X the object; A four times the offset's index. Exit: X kept; no caller reads more.
 TurnTowardPlayerOffset0D5FOffsets = $D063 ; an X offset and a Y offset, a word each, per entry
 TurnTowardPlayerOffset0D5F:
     tay
@@ -2898,8 +2894,7 @@ TurnTowardPlayerOffset0D5F:
 ; OBJ_WORK_D plus $10, turns its hit box off and steps its state on (Stage 08's overlay).
 ; HOW: A kind compare, table reads for the index, four buffer reads, ApplyVelocity.
 ; WAITS: no.
-; Entry: X the object; D as the caller left it. Exit: A, X, Y and the flags as its last instruction or call left
-; them.
+; Entry: X the object; D as the caller left it. Exit: X kept; no caller reads more.
 MoveByOwnerBuffers0D5FSpeedXHi = $B2F4 ; a buffer of X speed high bytes
 MoveByOwnerBuffers0D5FSpeedXLo = $B374 ; a buffer of X speed low bytes
 MoveByOwnerBuffers0D5FSpeedYHi = $B3F4 ; a buffer of Y speed high bytes
@@ -2948,7 +2943,7 @@ MoveByOwnerBuffers0D5F_at0:
 ; (Stage 08's overlay).
 ; HOW: DEC, SoundCommand, two stores.
 ; WAITS: no.
-; Entry: X the object. Exit: A, X, Y and the flags as its last instruction or call left them.
+; Entry: X the object; Y as the caller left it, which SoundCommand keeps. Exit: X kept; no caller reads more.
 CountThenKind9B0D5F:
     dec a:OBJ_WORK_F,x
     bne CountThenKind9B0D5F_at0
@@ -2968,8 +2963,7 @@ CountThenKind9B0D5F_at0:
 ; time by another table (Stage 08's overlay).
 ; HOW: A 16-bit DEC, ORs of two kinds, ClearObjectInY and StartObjectAtPlace, word tables by twice OBJ_START_ARG.
 ; WAITS: no.
-; Entry: X the object; D as the caller left it. Exit: A, X, Y and the flags as its last instruction or call left
-; them.
+; Entry: X the object; D as the caller left it. Exit: X kept; no caller reads more.
 SpawnKind4FOnTimer0D5FWaits = $D172 ; the wait after a start, OBJ_WORK_E then OBJ_WORK_D, per OBJ_START_ARG
 SpawnKind4FOnTimer0D5FRetries = $D176 ; the wait when no group of slots is free, the same layout
 SpawnKind4FOnTimer0D5F:
@@ -3032,7 +3026,7 @@ SpawnKind4FOnTimer0D5F_at2:
 ; overlay).
 ; HOW: A 16-bit add to Y, ApplyVelocityY, ApplyGravity, ProbeTerrain, the same subtract back.
 ; WAITS: no.
-; Entry: X the object; Y the probe's column. Exit: A, X, Y and the flags as its last instruction or call left them.
+; Entry: X the object; Y the probe's column. Exit: X kept; BlockActUnlessSlowed0D5F reads only X.
 FallWithLowerProbe0D5F:
     lda a:OBJ_STATE,x
     beq FallWithLowerProbe0D5F_at0
@@ -3084,7 +3078,7 @@ FallWithLowerProbe0D5F_at0:
 ; OBJ_START_ARG, then zeroes those speeds (Stage 08's overlay).
 ; HOW: A table read, a negated shift, ApplyVelocity, two stores.
 ; WAITS: no.
-; Entry: X the object. Exit: A, X, Y and the flags as its last instruction or call left them.
+; Entry: X the object. Exit: X kept; StartWithKind52Followers0D5F reads only X.
 ShiftOnceByArg0D5FSteps = $D2EE ; the X speed's high byte for OBJ_START_ARG bit 0 clear, then set
 ShiftOnceByArg0D5F:
     lda a:OBJ_START_ARG,x
@@ -3110,7 +3104,7 @@ ShiftOnceByArg0D5F:
 ; WHAT IT DOES: Sets OBJ_WORK_E and OBJ_WORK_D from one of four words chosen at random (Stage 08's overlay).
 ; HOW: NextRandom's low two bits index a word table.
 ; WAITS: no.
-; Entry: X the object. Exit: A, X, Y and the flags as its last instruction or call left them.
+; Entry: X the object. Exit: X kept; its callers read only X.
 RandomWaitDE0D5FWords = $D304 ; four words: OBJ_WORK_E, then OBJ_WORK_D
 RandomWaitDE0D5F:
     jsr VecNextRandom
@@ -3128,7 +3122,7 @@ RandomWaitDE0D5F:
 ; WHAT IT DOES: Sets OBJ_WORK_G and OBJ_WORK_F from one of four words chosen at random (Stage 08's overlay).
 ; HOW: NextRandom's low two bits index a word table.
 ; WAITS: no.
-; Entry: X the object. Exit: A, X, Y and the flags as its last instruction or call left them.
+; Entry: X the object. Exit: X kept; its callers read only X.
 RandomWordFG0D5FWords = $D320 ; four words: OBJ_WORK_G, then OBJ_WORK_F
 RandomWordFG0D5F:
     jsr VecNextRandom
@@ -3147,7 +3141,7 @@ RandomWordFG0D5F:
 ; object in state 1 (Stage 08's overlay).
 ; HOW: A word table read, StepObjectFrames, INC and a store.
 ; WAITS: no.
-; Entry: X the object. Exit: A, X, Y and the flags as its last instruction or call left them.
+; Entry: X the object. Exit: X kept; no caller reads more.
 AlternateListThenState1_0D5FLists = $D3A8 ; the two frame lists' addresses, a word each
 AlternateListThenState1_0D5F:
     lda a:OBJ_WORK_H,x
@@ -3173,8 +3167,7 @@ AlternateListThenState1_0D5F_at0:
 ; by OBJ_WORK_H bit 0, and steps the substate on (Stage 08's overlay).
 ; HOW: An EOR and SideOfPlayer, NextRandom twice and three table reads.
 ; WAITS: no.
-; Entry: X the object; D as the caller left it. Exit: A, X, Y and the flags as its last instruction or call left
-; them.
+; Entry: X the object; D as the caller left it. Exit: X kept; no caller reads more.
 PickMoveWhenFacing0D5FChoices = $D420 ; 16 values of OBJ_WORK_I
 PickMoveWhenFacing0D5FWorkK = $D430 ; four values of OBJ_WORK_K for each OBJ_WORK_I
 PickMoveWhenFacing0D5FWorkJ = $D43C ; OBJ_WORK_J for OBJ_WORK_H bit 0 clear, then set
@@ -3222,7 +3215,7 @@ PickMoveWhenFacing0D5F_at0:
 ; (Stage 08's overlay).
 ; HOW: FindFreeSlotFrom30, a table read, StartObjectAtPlace, stores.
 ; WAITS: no.
-; Entry: X the object. Exit: A, X, Y and the flags as its last instruction or call left them.
+; Entry: X the object. Exit: X kept; no caller reads more.
 StartChildByWorkI0D5FKinds = $D480 ; the kind for each OBJ_WORK_I
 StartChildByWorkI0D5F:
     jsr VecFindFreeSlotFrom30
@@ -3261,8 +3254,7 @@ StartChildByWorkI0D5F_at2:
 ; substate on (Stage 08's overlay).
 ; HOW: A word table read, StepObjectFrames, INC.
 ; WAITS: no.
-; Entry: X the object; D as the caller left it. Exit: A, X, Y and the flags as its last instruction or call left
-; them.
+; Entry: X the object; D as the caller left it. Exit: X kept; no caller reads more.
 PlayChosenList0D5FLists = $D49F ; frame lists' addresses, a word each
 PlayChosenList0D5F:
     lda a:OBJ_WORK_I,x
@@ -3285,7 +3277,7 @@ PlayChosenList0D5F_at0:
 ; WHAT IT DOES: Puts the object in state 1 with frame $8A, or $8D when OBJ_WORK_J is set (Stage 08's overlay).
 ; HOW: Stores and a test.
 ; WAITS: no.
-; Entry: X the object. Exit: A, X, Y and the flags as its last instruction or call left them.
+; Entry: X the object. Exit: X kept; no caller reads more.
 BackToState1Frame0D5F:
     lda #$01
     sta a:OBJ_STATE,x
@@ -3305,7 +3297,7 @@ BackToState1Frame0D5F_at0:
 ; OBJ_WORK_M, and clears the object (Stage 08's overlay).
 ; HOW: A word table read, StepObjectFrames, a loop over the slots with the count in zTemp00, ClearObject.
 ; WAITS: no.
-; Entry: X the object. Exit: A, X, Y and the flags as its last instruction or call left them.
+; Entry: X the object. Exit: X kept; no caller reads more.
 RenumberKind52ThenClear0D5FLists = $D530 ; the two frame lists' addresses, a word each
 RenumberKind52ThenClear0D5F:
     lda a:OBJ_WORK_H,x
@@ -3355,8 +3347,7 @@ RenumberKind52ThenClear0D5F_at0:
 ; HOW: LoadObjectRecord, NegateVelocityX, ApplyVelocityX, a read of four-byte records by eight times OBJ_WORK_D
 ; plus four times the facing, FindFreeSlotFrom50, StartObjectAtPlace.
 ; WAITS: no.
-; Entry: X the object; D as the caller left it. Exit: A, X, Y and the flags as its last instruction or call left
-; them.
+; Entry: X the object; D as the caller left it. Exit: X kept; no caller reads more.
 StartWithKind55AndSpeed0D5FSpeeds = $D5AF ; X speed, then Y speed, a word each, by OBJ_WORK_D and facing
 StartWithKind55AndSpeed0D5F:
     jsr VecLoadObjectRecord
@@ -3401,7 +3392,7 @@ StartWithKind55AndSpeed0D5F_at1:
 ; and steps the state on; then keeps the Y of the slot in OBJ_WORK_F (KeepYOfWorkFSlot0D5F) (Stage 08's overlay).
 ; HOW: DEC, SoundCommand, stores, then the piece.
 ; WAITS: no.
-; Entry: X the object. Exit: A, X, Y and the flags as its last instruction or call left them.
+; Entry: X the object; Y as the caller left it, which SoundCommand keeps. Exit: X kept; no caller reads more.
 CountThenArm0D5F:
     dec a:OBJ_WORK_E,x
     bne CountThenArm0D5F_at0
@@ -3421,7 +3412,7 @@ CountThenArm0D5F_at0:
 ; (Stage 08's overlay).
 ; HOW: A copy of the Y low byte, a compare, ClearObject.
 ; WAITS: no.
-; Entry: X the object. Exit: A, X, Y and the flags as its last instruction or call left them.
+; Entry: X the object. Exit: X kept; no caller reads more.
 KeepYOfWorkFSlot0D5F:
     ldy a:OBJ_WORK_F,x
     lda a:OBJ_Y_LO,y
@@ -3439,8 +3430,7 @@ KeepYOfWorkFSlot0D5F_at0:
 ; $18 of Y speed a frame (Stage 08's overlay).
 ; HOW: A word table read, StepObjectFrames, ApplyVelocity, a 16-bit add.
 ; WAITS: no.
-; Entry: X the object; D as the caller left it. Exit: A, X, Y and the flags as its last instruction or call left
-; them.
+; Entry: X the object; D as the caller left it. Exit: X kept; no caller reads more.
 FlyListByWorkD0D5FLists = $D61C ; the frame list's address for each OBJ_WORK_D, a word each
 FlyListByWorkD0D5F:
     lda a:OBJ_WORK_D,x
@@ -3473,7 +3463,7 @@ FlyListByWorkD0D5F_at0:
 ; HOW: LoadObjectRecord, NegateVelocityX, ApplyVelocityX, FindFreeSlotFrom50, StartObjectAtPlace, a table read by
 ; the facing, ApplyVelocityX.
 ; WAITS: no.
-; Entry: X the object. Exit: A, X, Y and the flags as its last instruction or call left them.
+; Entry: X the object. Exit: X kept; ActThenKeepYOfSlot0D5F reads only X.
 StartWithKind55Step0D5FSteps = $D67D ; the X speed's high byte facing right, then left
 StartWithKind55Step0D5F:
     jsr VecLoadObjectRecord
@@ -3505,7 +3495,7 @@ StartWithKind55Step0D5F_at1:
 ; OBJ_WORK_E down, clearing the object at zero (Stage 08's overlay).
 ; HOW: StepObjectFrames, a call, DEC, ClearObject.
 ; WAITS: no.
-; Entry: X the object. Exit: A, X, Y and the flags as its last instruction or call left them.
+; Entry: X the object. Exit: X kept; ActThenKeepYOfSlot0D5F reads only X.
 AnimateHitBoxForCount0D5F:
     lda #$D6
     sta z:zTemp11
@@ -3526,8 +3516,7 @@ AnimateHitBoxForCount0D5F_at0:
 ; (KeepYOfWorkFSlot0D5F) (Stage 08's overlay).
 ; HOW: LoadObjectRecord, an add; a word table read, StepObjectFrames, DEC, then the piece.
 ; WAITS: no.
-; Entry: X the object; D as the caller left it. Exit: A, X, Y and the flags as its last instruction or call left
-; them.
+; Entry: X the object; D as the caller left it. Exit: X kept; no caller reads more.
 AnimateFollowingYForCount0D5FLists = $D743 ; the frame list's address for each OBJ_WORK_D, a word each
 AnimateFollowingYForCount0D5F:
     lda a:OBJ_STATE,x

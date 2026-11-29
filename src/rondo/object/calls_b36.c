@@ -35,13 +35,6 @@ static void leave_when_off_shim(uint8_t slot, uint8_t a, uint8_t y)
     abi_LeaveWhenOff088B();
 }
 
-static void velocity_from(uint8_t angle, uint8_t slot, uint16_t ret)
-{
-    jsr_push(ret);
-    (void)SetVelocityFromAngle(angle, slot);
-    jsr_pop();
-}
-
 static uint8_t distance_sum(uint8_t slot, bool carry_in, uint16_t ret)
 {
     Sum sum;

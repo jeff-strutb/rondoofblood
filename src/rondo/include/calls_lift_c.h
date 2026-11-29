@@ -183,6 +183,34 @@ static inline void gravity(uint8_t slot, uint16_t ret)
     jsr_pop();
 }
 
+static inline void velocity_from(uint8_t angle, uint8_t slot, uint16_t ret)
+{
+    jsr_push(ret);
+    (void)SetVelocityFromAngle(angle, slot);
+    jsr_pop();
+}
+
+static inline uint8_t angle_to_player(uint8_t slot, uint16_t ret)
+{
+    AngleExit aim;
+
+    jsr_push(ret);
+    aim = AngleToPlayer(slot);
+    jsr_pop();
+    return aim.a;
+}
+
+/* TurnAngleToward with its operands already in zTemp00-02: the angle it leaves in A. */
+static inline uint8_t turn_toward(uint16_t ret)
+{
+    TurnAngleResult turned;
+
+    jsr_push(ret);
+    turned = TurnAngleToward();
+    jsr_pop();
+    return turned.equal ? turned.angle : turned.last.value;
+}
+
 /* An object's velocity from a sine or cosine of the angle, scaled by zTemp00 and zTemp01: both leave Y 0. */
 static inline void scale_by(ScaleResult (*scale)(uint8_t), uint8_t angle, uint16_t ret)
 {

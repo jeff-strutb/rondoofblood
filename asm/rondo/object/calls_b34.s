@@ -3,7 +3,7 @@
 ; WHAT IT DOES: Sweeps across the water by one of four swings, splashing; at each swing's end sound $A3 and the next from the right.
 ; HOW: The calls in turn.
 ; WAITS: no.
-; Entry: X object. Exit: as the last call, compare or load left them.
+; Entry: X object. Exit: no caller reads a register after it.
 CircleOnWater09EBSwings = $B3B4 ; amplitude and rate, four of four bytes
 CircleOnWater09EB:
     lda #$1C
@@ -73,7 +73,7 @@ CircleOnWater09EB_at0:
 ; WHAT IT DOES: Flies until near (or, with a start argument, inside the right edge), then goes on with a timer.
 ; HOW: The calls in turn.
 ; WAITS: no.
-; Entry: X object. Exit: as the last call, compare or load left them.
+; Entry: X object. Exit: no caller reads a register after it.
 FlyThenDive0EBD:
     jsr ArcAndSpin0EBD
     lda a:OBJ_START_ARG,x
@@ -104,7 +104,7 @@ FlyThenDive0EBD_at1:
 ; WHAT IT DOES: Hops, with debris on the row at Y $D0, and goes on to $D78E.
 ; HOW: The calls in turn.
 ; WAITS: no.
-; Entry: X object. Exit: as the last call, compare or load left them.
+; Entry: X object, Y as the dispatch left it (it reaches the calls below). Exit: no caller reads a register after it.
 HopFall0EC0Then = $D78E ; a routine of this overlay
 HopFall0EC0:
     lda a:OBJ_SUBSTATE,x
@@ -131,7 +131,7 @@ HopFall0EC0_at1:
 ; WHAT IT DOES: A platform (carrying unless OBJ_WORK_E counts); any column hit by Richter sends it to state 4.
 ; HOW: The calls in turn.
 ; WAITS: no.
-; Entry: X object. Exit: as the last call, compare or load left them.
+; Entry: X object. Exit: no caller reads a register after it.
 PlatformUnlessCaught0EC0StepDC93 = $DC93 ; a routine of this overlay
 PlatformUnlessCaught0EC0:
     lda #$BC
@@ -161,7 +161,7 @@ PlatformUnlessCaught0EC0_at2:
 ; WHAT IT DOES: Walks (WalkByTable101E), then goes on as StalkNearOrbit101E.
 ; HOW: The calls in turn.
 ; WAITS: no.
-; Entry: X object. Exit: as the last call, compare or load left them.
+; Entry: X object. Exit: no caller reads a register after it.
 StalkNear101E:
     jsr WalkByTable101E
 
@@ -170,7 +170,7 @@ StalkNear101E:
 ; WHAT IT DOES: Keeps the way to go in OBJ_WORK_I (facing the player every fourth count); the player nearer than $50 across: state 3.
 ; HOW: The calls in turn.
 ; WAITS: no.
-; Entry: X object. Exit: as the last call, compare or load left them.
+; Entry: X object. Exit: no caller reads a register after it.
 StalkNearOrbit101E:
     jsr SteerAndBob101E
     lda a:OBJ_FACING_LEFT,x
@@ -197,7 +197,7 @@ StalkNearOrbit101E_at1:
 ; WHAT IT DOES: Keeps the way to go in OBJ_WORK_I (facing the player every fourth count); the player at least $60 across: state 2.
 ; HOW: The calls in turn.
 ; WAITS: no.
-; Entry: X object. Exit: as the last call, compare or load left them.
+; Entry: X object. Exit: no caller reads a register after it.
 RetreatFar101E:
     jsr WalkByTable101E
     jsr SteerAndBob101E
@@ -226,7 +226,7 @@ RetreatFar101E_at1:
 ; WHAT IT DOES: Swoops away from the player at a slowing speed, shedding kind $28; too wounded it stops hitting and the state goes on.
 ; HOW: The calls in turn.
 ; WAITS: no.
-; Entry: X object. Exit: as the last call, compare or load left them.
+; Entry: X object, Y as the dispatch left it (it reaches the calls below). Exit: no caller reads a register after it.
 SwoopOrbWhenWounded10CB:
     lda a:OBJ_SUBSTATE,x
     bne SwoopOrbWhenWounded10CB_at0
@@ -291,7 +291,7 @@ SwoopOrbWhenWounded10CB_at1:
 ; WHAT IT DOES: An arm of slot $10: its place and facing, and the box and damage for its frame.
 ; HOW: The calls in turn.
 ; WAITS: no.
-; Entry: X object. Exit: as the last call, compare or load left them.
+; Entry: X object. Exit: no caller reads a register after it.
 ArmOfSlot10_10CCBoxes = $BF2F ; hit box by the leader's frame
 ArmOfSlot10_10CC:
     lda a:OBJ_STATE,x
@@ -357,7 +357,7 @@ ArmOfSlot10_10CC_at1:
 ; WHAT IT DOES: Weaves for OBJ_WORK_G counts; unless the player is near then, leaps (sound $E3) and goes on.
 ; HOW: The calls in turn.
 ; WAITS: no.
-; Entry: X object. Exit: as the last call, compare or load left them.
+; Entry: X object. Exit: no caller reads a register after it.
 WeaveThenDive117CWaits = $BB73 ; pairs of waits
 WeaveThenDive117C:
     lda #$83
@@ -418,7 +418,7 @@ WeaveThenDive117C_at0:
 ; WHAT IT DOES: At the list's end spits kind $27 and goes to state 4; then $BC50.
 ; HOW: The calls in turn.
 ; WAITS: no.
-; Entry: X object. Exit: as the last call, compare or load left them.
+; Entry: X object, Y as the dispatch left it (it reaches the calls below). Exit: no caller reads a register after it.
 ListSpitState4_117CThen = $BC50 ; a routine of this overlay
 ListSpitState4_117C:
     lda #$3B
@@ -445,7 +445,7 @@ ListSpitState4_117C_at0:
 ; WHAT IT DOES: Nearer than $64 state 5; walks; at a height difference of $40 state 3.
 ; HOW: The calls in turn.
 ; WAITS: no.
-; Entry: X object. Exit: as the last call, compare or load left them.
+; Entry: X object. Exit: no caller reads a register after it.
 GuardThenRush117E:
     jsr VecDistanceXToPlayer
     cmp #$64
@@ -473,7 +473,7 @@ GuardThenRush117E_at1:
 ; WHAT IT DOES: An orbiting piece at its leader's attribute, speeding up and weaving; goes (sound $10) after OBJ_WORK_N.
 ; HOW: The calls in turn.
 ; WAITS: no.
-; Entry: X object. Exit: as the last call, compare or load left them.
+; Entry: X object. Exit: no caller reads a register after it.
 OrbitingSkull117FRates = $D203 ; phase step, four
 OrbitingSkull117F:
     ldy a:OBJ_WORK_L,x
@@ -539,7 +539,7 @@ OrbitingSkull117F_at2:
 ; WHAT IT DOES: A homing bit of slot $10's, turning while slow; becomes kind $9C when its owner is gone or in state 4.
 ; HOW: The calls in turn.
 ; WAITS: no.
-; Entry: X object. Exit: as the last call, compare or load left them.
+; Entry: X object. Exit: no caller reads a register after it.
 HomingBit12DC:
     inc a:OBJ_WORK_E,x
     lda a:OBJ_STATE,x
@@ -605,7 +605,7 @@ HomingBit12DC_at3:
 ; WHAT IT DOES: Keeps the way to go in OBJ_WORK_I (facing the player every fourth count); the player nearer than $50 across: state 3.
 ; HOW: The calls in turn.
 ; WAITS: no.
-; Entry: X object. Exit: as the last call, compare or load left them.
+; Entry: X object. Exit: no caller reads a register after it.
 StalkNear12DC:
     jsr WalkByTable12DC
     jsr SteerAndBob12DC
@@ -633,7 +633,7 @@ StalkNear12DC_at1:
 ; WHAT IT DOES: Keeps the way to go in OBJ_WORK_I (facing the player every fourth count); the player at least $70 across: state 2; from its facing test on it is FaceIfThenAttack12DC's code.
 ; HOW: The calls in turn.
 ; WAITS: no.
-; Entry: X object. Exit: as the last call, compare or load left them.
+; Entry: X object. Exit: no caller reads a register after it.
 RetreatFar12DC:
     jsr WalkByTable12DC
     jsr SteerAndBob12DC
@@ -648,7 +648,7 @@ RetreatFar12DC:
 ; WHAT IT DOES: Turns toward slot $10's angle and flies round; after OBJ_WORK_H counts the state goes back.
 ; HOW: The calls in turn.
 ; WAITS: no.
-; Entry: X object. Exit: as the last call, compare or load left them.
+; Entry: X object. Exit: no caller reads a register after it.
 OrbitTurn12DD:
     jsr FollowSlot16Piece12DD_14D
     lda a:OBJ_WORK_D+$10
@@ -682,7 +682,7 @@ OrbitTurn12DD_at0:
 ; WHAT IT DOES: At the list's end steps out by the facing and flies, hit-tested.
 ; HOW: The calls in turn.
 ; WAITS: no.
-; Entry: X object. Exit: as the last call, compare or load left them.
+; Entry: X object. Exit: no caller reads a register after it.
 LaunchAtListEnd12DDSteps = $C1F5 ; first step
 LaunchAtListEnd12DDSpeeds = $C1F7 ; vx by facing
 LaunchAtListEnd12DD:
@@ -718,7 +718,7 @@ LaunchAtListEnd12DD_at0:
 ; WHAT IT DOES: Walks toward the player until nearer than $30 or OBJ_WORK_G runs out; substate on.
 ; HOW: The calls in turn.
 ; WAITS: no.
-; Entry: X object. Exit: as the last call, compare or load left them.
+; Entry: X object. Exit: no caller reads a register after it.
 ChaseTillNear12DE:
     dec a:OBJ_WORK_G,x
     beq ChaseTillNear12DE_at0
@@ -748,7 +748,7 @@ ChaseTillNear12DE_at1:
 ; WHAT IT DOES: Counts, runs its checks; while kind $BC and not held, starts the list channel for the frame.
 ; HOW: The calls in turn.
 ; WAITS: no.
-; Entry: X object. Exit: as the last call, compare or load left them.
+; Entry: X object. Exit: no caller reads a register after it.
 ChannelByFrameBoss13FB:
     inc a:OBJ_WORK_D,x
     jsr HitToState5_13FB
@@ -777,7 +777,7 @@ ChannelByFrameBoss13FB_at0:
 ; WHAT IT DOES: Starts a kind $42 marker above slot 0 and holds still; substate on.
 ; HOW: The calls in turn.
 ; WAITS: no.
-; Entry: X object. Exit: as the last call, compare or load left them.
+; Entry: X object. Exit: no caller reads a register after it.
 DropMarkerAtPlayer13FC:
     ldy #$13
     jsr VecClearObjectInY
@@ -808,7 +808,7 @@ DropMarkerAtPlayer13FC:
 ; WHAT IT DOES: Homes on the player every other count, speeding to $A0; cleared off the top or bottom.
 ; HOW: The calls in turn.
 ; WAITS: no.
-; Entry: X object. Exit: as the last call, compare or load left them.
+; Entry: X object. Exit: no caller reads a register after it.
 HomingHead161B:
     lda a:OBJ_Y_HI,x
     beq HomingHead161B_at0
@@ -876,7 +876,7 @@ HomingHead161B_at5:
 ; WHAT IT DOES: In the states a table allows, on screen: when $BFDA says so, state 4.
 ; HOW: The calls in turn.
 ; WAITS: no.
-; Entry: X object. Exit: as the last call, compare or load left them.
+; Entry: X object. Exit: no caller reads a register after it.
 HitCheckByState161CAllowed = $BFD2 ; states checked
 HitCheckByState161CStepBFDA = $BFDA ; a routine of this overlay
 HitCheckByState161C:
@@ -905,7 +905,7 @@ HitCheckByState161C_at0:
 ; WHAT IT DOES: Every eighth count runs $CA89; at the end sets the states of the four slots around.
 ; HOW: The calls in turn.
 ; WAITS: no.
-; Entry: X object. Exit: as the last call, compare or load left them.
+; Entry: X object. Exit: no caller reads a register after it.
 CountDownThenSpreadStates161EThen = $CA89 ; a routine of this overlay
 CountDownThenSpreadStates161E:
     dec a:OBJ_WORK_E,x
@@ -934,7 +934,7 @@ CountDownThenSpreadStates161E_at0:
 ; WHAT IT DOES: A moving walkway on a slope: carries the player along and down its height table.
 ; HOW: The calls in turn.
 ; WAITS: no.
-; Entry: X object. Exit: as the last call, compare or load left them.
+; Entry: X object. Exit: no caller reads a register after it.
 ConveyorLift161FPushes = $D0EF ; push X by argument and half
 ConveyorLift161FLists = $D0F7 ; frame lists by argument
 ConveyorLift161FHeights = $D17D ; surface height by distance
@@ -1012,7 +1012,7 @@ ConveyorLift161F_at4:
 ; WHAT IT DOES: Runs the list and its steps; at its end starts a kind $26 object in slot $18.
 ; HOW: The calls in turn.
 ; WAITS: no.
-; Entry: X object. Exit: as the last call, compare or load left them.
+; Entry: X object. Exit: no caller reads a register after it.
 ListSpitThenStart18DB:
     lda #$77
     sta z:zTemp10

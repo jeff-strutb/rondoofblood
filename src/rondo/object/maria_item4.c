@@ -27,305 +27,88 @@ enum {
 #define MariaItem4Steps_TBL MariaItem4Steps
 #define MariaItem4WalkSpeeds_TBL MariaItem4WalkSpeeds
 
-/* ------------------------------------------------------------------------------------------------ its tiles */
-
 /*
- * @routine 01DF:728 MariaCopyVramWord
- * @run 6D:B728
- * WHAT IT DOES: Copies one VRAM word: read from zTemp01:zTemp00, written to zTemp03:zTemp00.
- * HOW: The VDC's read address, then its write address, from the data ports; the data selected; the word read from the
- * data ports and written back to them, low byte first.
- * WAITS: no.
- * Entry: zTemp00 the low byte of both addresses, zTemp01 the read's high byte, zTemp03 the write's. Exit: A the high
- * byte copied, N and Z from it. X, Y, C and V as SelectVramData left them (kept).
+ * What callers read: after her state frame nothing. Inside: MariaItem4CopyTiles and MariaItem4Blocked give the Z
+ * their callers branch on, MariaItem4Cancel the C. The shared probes' exits are read from their shims (SHIM_EXIT).
+ * The PHP and PLP around a nudge push and pull the flags back with nothing reading the byte: not game state.
  */
-Regs MariaCopyVramWord(void)
+
+static void item4_other_side_off(void);
+
+/* The floor check's column and the solid read under it: Z set is solid ground there. */
+static bool solid_under_floor(uint16_t ret_columns, uint16_t ret_floor, uint16_t ret_solid, uint8_t *column)
+{
+    FloorResult floor;
+    ColumnRead solid;
+    Cpu after;
+
+    JSR_AT(ret_columns, (void)MariaReadColumns());
+    JSR_AT(ret_floor, floor = MariaFloorCheck());
+    if (floor.how == FLOOR_NONE) {
+        return false;
+    }
+    *column = floor.column;
+    JSR_AT(ret_solid, solid = MariaSolidUnderColumn(floor.column));
+    SHIM_EXIT(after, column_read_exit_shim(solid));
+    return (after.p & P_Z) != 0;
+}
+
+/* Bits 2 and 5 (a mark) in any of her three columns' answers. */
+static bool columns_marked(void)
 {
     uint8_t value;
 
-    jsr_push(0xB72B);
-    SelectVramReadAddress();
-    jsr_pop();
-    value = RD8(ZP->temp00);
-    WR8(VDC->data_lo, value);
-    value = RD8(ZP->temp01);
-    WR8(VDC->data_hi, value);
-    jsr_push(0xB738);
-    SelectVramWriteAddress();
-    jsr_pop();
-    value = RD8(ZP->temp00);
-    WR8(VDC->data_lo, value);
-    value = RD8(ZP->temp03);
-    WR8(VDC->data_hi, value);
-    jsr_push(0xB745);
-    SelectVramData();
-    jsr_pop();
-    value = RD8(VDC->data_lo);
-    WR8(VDC->data_lo, value);
-    value = RD8(VDC->data_hi);
-    WR8(VDC->data_hi, value);
-    return r_lda(regs_kept(), value);
+    value = RD8(PVARS->column_hit[0]);
+    value |= RD8(PVARS->column_hit[1]);
+    value |= RD8(PVARS->column_hit[2]);
+    return (value & MARK_FLOOR) != 0;
 }
 
-void abi_MariaCopyVramWord(void)
-{
-    regs_exit(MariaCopyVramWord());
-}
 
 /*
- * @routine 01DF:6FA MariaItem4CopyTiles
- * @run 6D:B6FA
- * WHAT IT DOES: Copies four VRAM words of item 4's tiles, $10 apart, from $6Fxx to $6Cxx at the row OBJ_WORK_D gives
- * (from $10 on, $40 more and $10 less), and counts OBJ_WORK_D on; Z set once it reaches $20.
- * HOW: zTemp00, zTemp01 and zTemp03 set up; a BSR to MariaCopyVramWord four times; INC of OBJ_WORK_D, CMP #$20.
+ * @routine 01DF:6AE MariaStateItem4
+ * @run 6D:B6AE
+ * WHAT IT DOES: State $10, item 4: slot 5's hitbox off, then the step's handler from MariaItem4Steps (start, walk,
+ * air).
+ * HOW: STZ, MariaStepIndex, the JMP (table,X).
  * WAITS: no.
- * Entry: nothing. Exit: A OBJ_WORK_D, N, Z and C from comparing it with $20; Y 4. X kept, V from the subtract when it
- * was made, else kept.
+ * Entry: nothing. Exit: nothing its caller reads.
  */
-Regs MariaItem4CopyTiles(void)
+void MariaStateItem4(void)
 {
-    Regs r = regs_kept();
-    uint8_t row = RD8(OBJ->work_d[OBJECT_PLAYER]);
-    uint8_t value;
-    Sum at;
+    uint8_t step, doubled, lo;
+    uint16_t target;
 
-    r = r_cmp(r_lda(r, row), row, TILES_PAGE);
-    if (row >= TILES_PAGE) {
-        Sum less = sub_bytes(row, TILES_PAGE, true);
-
-        row = (uint8_t)(less.value | TILES_HIGH);
-        r = r_v(r_c(r_lda(r, row), less.carry), less.overflow);
+    WR8(OBJ->hitbox_on[SLOT_ITEM], 0);
+    JSR_AT(0xB6B4, step = MariaStepIndex());
+    doubled = (uint8_t)(step << 1);
+    lo = TBL8(MariaItem4Steps, doubled);
+    target = (uint16_t)(lo | (TBL8(MariaItem4Steps, doubled + 1) << 8));
+    switch (target) {
+    case ITEM4_STEP_START:
+        MariaItem4Start();
+        break;
+    case ITEM4_STEP_WALK:
+        MariaItem4Walk();
+        break;
+    case ITEM4_STEP_AIR:
+        MariaItem4Air();
+        break;
+    default:
+        cpu.a = doubled;                                  /* its code, entered as the JMP leaves the processor */
+        cpu.x = doubled;
+        abi_nz(doubled);
+        abi_flag(P_C, (step & 0x80) != 0);
+        run_routine(target);
+        break;
     }
-    WR8(ZP->temp00, row);
-    WR8(ZP->temp01, TILES_FROM_HI);
-    WR8(ZP->temp03, TILES_TO_HI);
-    for (uint8_t word = 0; word < TILES_WORDS; word++) {
-        jsr_push(0xB713);
-        MariaCopyVramWord();
-        jsr_pop();
-        value = RD8(ZP->temp00);
-        at = add_bytes(value, TILES_ROW, false);
-        WR8(ZP->temp00, at.value);
-        r = r_v(regs_kept(), at.overflow);
-    }
-    INC8(OBJ->work_d[OBJECT_PLAYER]);
-    value = RD8(OBJ->work_d[OBJECT_PLAYER]);
-    return r_v(r_cmp(r_lda(r_y_only(regs_kept(), TILES_WORDS), value), value, TILES_DONE), r.v);
 }
 
-void abi_MariaItem4CopyTiles(void)
+void abi_MariaStateItem4(void)
 {
-    regs_exit(MariaItem4CopyTiles());
+    MariaStateItem4();
 }
 
-/* ------------------------------------------------------------------------------------------------ its steps */
-
-/*
- * @routine 01E0:0DA MariaItem4Cancel
- * @run 6D:B8DA
- * WHAT IT DOES: Whether item 4 is called off: button II pressed with up held.
- * HOW: Bit 1 of zPadPressed, bit 4 of zPadHeld.
- * WAITS: no.
- * Entry: nothing. Exit: C the answer; A the last AND, N and Z from it. X, Y and V kept.
- */
-Regs MariaItem4Cancel(void)
-{
-    uint8_t value = (uint8_t)(RD8(ZP->pad_pressed) & PAD_II);
-    Regs r = r_lda(regs_kept(), value);
-
-    if (value == 0) {
-        return r_c(r, false);
-    }
-    value = (uint8_t)(RD8(ZP->pad_held) & PAD_UP);
-    r = r_lda(r, value);
-    return r_c(r, value != 0);
-}
-
-void abi_MariaItem4Cancel(void)
-{
-    regs_exit(MariaItem4Cancel());
-}
-
-/*
- * @routine 01E0:0C6 MariaItem4End
- * @run 6D:B8C6
- * WHAT IT DOES: Ends item 4: slot 5 as kind 9 (MariaClearSlot5AsKind9), the hit timer $30; in the air (step 2) she
- * falls, else she jumps.
- * HOW: A BSR to MariaClearSlot5AsKind9; the JMPs to MariaToFall and MariaJump.
- * WAITS: no.
- * Entry: Y the caller's (the sound is given it). Exit: as MariaToFall or MariaJump.
- */
-MExit MariaItem4End(uint8_t y)
-{
-    MExit e = mx_none();
-    uint8_t step;
-
-    mx_regs(&e, r_x_only(r_a_only(regs_kept(), 0x19), SLOT_ITEM));
-    jsr_push(0xB8C8);
-    MariaClearSlot5AsKind9();
-    jsr_pop();
-    WR8(OBJ->anim_timer[OBJECT_PLAYER], ITEM4_END_TIMER);
-    step = RD8(OBJ->substate[OBJECT_PLAYER]);
-    mx_regs(&e, r_cmp(r_lda(regs_kept(), step), step, STEP_AIR));
-    if (step == STEP_AIR) {
-        MariaToFall();
-        return e;
-    }
-    MariaJump();
-    return e;
-}
-
-void abi_MariaItem4End(void)
-{
-    mx_exit(MariaItem4End(cpu.y));
-}
-
-/*
- * @routine 01DF:75F MariaItem4ToAir
- * @run 6D:B75F
- * WHAT IT DOES: Item 4 in the air: the pad's third and fourth overrides cleared, step 2.
- * HOW: The stores.
- * WAITS: no.
- * Entry: nothing. Exit: A 2, N and Z from it. X, Y, C and V kept.
- */
-Regs MariaItem4ToAir(void)
-{
-    WR8(PVARS->pad_overrides[2], 0);
-    WR8(PVARS->pad_overrides[3], 0);
-    WR8(OBJ->substate[OBJECT_PLAYER], STEP_AIR);
-    return r_lda(regs_kept(), STEP_AIR);
-}
-
-void abi_MariaItem4ToAir(void)
-{
-    regs_exit(MariaItem4ToAir());
-}
-
-/*
- * @routine 01DF:752 MariaItem4Jump
- * @run 6D:B752
- * WHAT IT DOES: Item 4's jump: lifted three rows, Y speed $FE80, then in the air.
- * HOW: MariaLiftThree, the stores, on into MariaItem4ToAir.
- * WAITS: no.
- * Entry: nothing. Exit: as MariaItem4ToAir; C and V as MariaLiftThree left them.
- */
-Regs MariaItem4Jump(void)
-{
-    Regs r = regs_kept();
-
-    jsr_push(0xB755);
-    MariaLiftThree();
-    jsr_pop();
-    WR8(OBJ->vy_lo[OBJECT_PLAYER], ITEM4_VY_LO);
-    WR8(OBJ->vy_hi[OBJECT_PLAYER], ITEM4_VY_HI);
-    return r_then(r, MariaItem4ToAir());
-}
-
-void abi_MariaItem4Jump(void)
-{
-    regs_exit(MariaItem4Jump());
-}
-
-/* LDA OBJ_FACING_LEFT, EOR #1, TAX, STZ PadOverrides+2,X, RTS ($B7FF). */
-static Regs item4_other_side(void)
-{
-    uint8_t other = (uint8_t)(RD8(OBJ->facing_left[OBJECT_PLAYER]) ^ 1);
-
-    WR8(PVARS->pad_overrides[2 + other], 0);
-    return r_ldx(r_a_only(regs_kept(), other), other);
-}
-
-/*
- * @routine 01DF:7FA MariaItem4Still
- * @run 6D:B7FA
- * WHAT IT DOES: Item 4 standing still: frame $42; then the pad override of the side she faces away from cleared.
- * HOW: The store; OBJ_FACING_LEFT XOR 1 indexes PadOverrides' third byte on.
- * WAITS: no.
- * Entry: nothing. Exit: A the other side, X it, N and Z from it. Y, C and V kept.
- */
-Regs MariaItem4Still(void)
-{
-    WR8(OBJ->frame[OBJECT_PLAYER], FRAME_ITEM4_STILL);
-    return item4_other_side();
-}
-
-void abi_MariaItem4Still(void)
-{
-    regs_exit(MariaItem4Still());
-}
-
-
-/*
- * @routine 01E0:00D MariaItem4Blocked
- * @run 6D:B80D
- * WHAT IT DOES: Whether item 4's walk is blocked at the low columns: with a mark under her (bits 2 or 5 of the three
- * columns), any of bits 2 and 5 of MariaLowColumnsBlocked's answer, else its bit 5.
- * HOW: MariaLowColumnsBlocked, the AND; then CPX #2 and CPX #0, whose branches both go to the RTS.
- * WAITS: no.
- * Entry: nothing. Exit: Z clear when blocked, with N, Z and C from the compares of X; A the AND. X, Y and V as
- * MariaLowColumnsBlocked left them.
- */
-MExit MariaItem4Blocked(void)
-{
-    MExit e = mx_none();
-    uint8_t marks = RD8(PVARS->column_hit[0]), answer, x;
-    LowColumns low;
-
-    marks |= RD8(PVARS->column_hit[1]);
-    marks |= RD8(PVARS->column_hit[2]);
-    marks &= MARK_FLOOR;
-    mx_regs(&e, r_lda(regs_kept(), marks));
-    jsr_push(marks != 0 ? 0xB81D : 0xB824);
-    low = MariaLowColumnsBlocked();
-    jsr_pop();
-    mx_low(&e, low);
-    answer = (uint8_t)(mx_a_from(0, 0, e) & (marks != 0 ? MARK_FLOOR : MARK_DOWN_ONLY));
-    mx_regs(&e, r_lda(regs_kept(), answer));
-    if (answer == 0) {
-        return e;
-    }
-    x = mx_x(e);
-    mx_regs(&e, r_cmp(regs_kept(), x, 2));
-    if (x == 2) {
-        return e;
-    }
-    mx_regs(&e, r_cmp(regs_kept(), x, 0));
-    return e;
-}
-
-void abi_MariaItem4Blocked(void)
-{
-    mx_exit(MariaItem4Blocked());
-}
-
-/*
- * @routine 01DF:6EC MariaItem4Landed
- * @run 6D:B6EC
- * WHAT IT DOES: Item 4 on the ground: animation $28, standing still, step 1.
- * HOW: MariaSetAnimation, MariaItem4Still, the store.
- * WAITS: no.
- * Entry: nothing. Exit: A 1, N and Z from it; X the other side; Y and C as MariaSetAnimation left them.
- */
-MExit MariaItem4Landed(void)
-{
-    MExit e = mx_none();
-
-    mx_regs(&e, r_lda(regs_kept(), ANIMATION_ITEM4_LAND));
-    jsr_push(0xB6F1);
-    mx_animation(&e, MariaSetAnimation(ANIMATION_ITEM4_LAND));
-    jsr_pop();
-    jsr_push(0xB6F4);
-    mx_regs(&e, MariaItem4Still());
-    jsr_pop();
-    WR8(OBJ->substate[OBJECT_PLAYER], STEP_WALK);
-    mx_regs(&e, r_lda(regs_kept(), STEP_WALK));
-    return e;
-}
-
-void abi_MariaItem4Landed(void)
-{
-    mx_exit(MariaItem4Landed());
-}
 
 /*
  * @routine 01DF:6BD MariaItem4Start
@@ -337,102 +120,186 @@ void abi_MariaItem4Landed(void)
  * Z; MariaReadColumns, MariaFloorCheck, MariaSolidUnderColumn, the columns' bits 2 and 5; MariaItem4Still and the JMP to
  * MariaItem4ToAir.
  * WAITS: no.
- * Entry: nothing. Exit: as the routine it ended in.
+ * Entry: nothing. Exit: nothing its caller reads.
  */
-MExit MariaItem4Start(void)
+void MariaItem4Start(void)
 {
-    MExit e = mx_none();
     AnimationWaitEnd wait;
-    FloorResult floor;
-    Regs copied;
-    uint8_t marks;
+    uint8_t column;
+    bool done;
 
-    jsr_push(0xB6C0);
-    mx_columns(&e, MariaReadColumns());
-    jsr_pop();
-    jsr_push(0xB6C3);
-    mx_landing(&e, MariaLandOnFloor());
-    jsr_pop();
+    JSR_AT(0xB6C0, (void)MariaReadColumns());
+    JSR_AT(0xB6C3, (void)MariaLandOnFloor());
     jsr_push(0xB6C6);
     wait = MariaAnimationWait();
-    mx_animation(&e, wait.step);
     if (wait.dropped) {
-        return e;
+        return;
     }
     jsr_pop();
-    jsr_push(0xB6C9);
-    copied = MariaItem4CopyTiles();
-    jsr_pop();
-    mx_regs(&e, copied);
-    if (copied.nz != 0) {
-        return e;
+    JSR_AT(0xB6C9, done = MariaItem4CopyTiles());
+    if (!done) {
+        return;
     }
-    jsr_push(0xB6CF);
-    mx_columns(&e, MariaReadColumns());
-    jsr_pop();
-    jsr_push(0xB6D2);
-    floor = MariaFloorCheck();
-    jsr_pop();
-    mx_floor(&e, floor);
-    if (floor.how != FLOOR_NONE) {
-        jsr_push(0xB6D7);
-        mx_solid(&e, MariaSolidUnderColumn(mx_x(e)));
-        jsr_pop();
-        if (mx_zero(e)) {
-            mx_then(&e, MariaItem4Landed());
-            return e;
-        }
+    if (solid_under_floor(0xB6CF, 0xB6D2, 0xB6D7, &column) || columns_marked()) {
+        MariaItem4Landed();
+        return;
     }
-    marks = RD8(PVARS->column_hit[0]);
-    marks |= RD8(PVARS->column_hit[1]);
-    marks |= RD8(PVARS->column_hit[2]);
-    marks &= MARK_FLOOR;
-    mx_regs(&e, r_lda(regs_kept(), marks));
-    if (marks != 0) {
-        mx_then(&e, MariaItem4Landed());
-        return e;
-    }
-    jsr_push(0xB6E9);
-    mx_regs(&e, MariaItem4Still());
-    jsr_pop();
-    mx_regs(&e, MariaItem4ToAir());
-    return e;
+    JSR_AT(0xB6E9, MariaItem4Still());
+    MariaItem4ToAir();
 }
 
 void abi_MariaItem4Start(void)
 {
-    mx_exit(MariaItem4Start());
+    MariaItem4Start();
 }
 
-/* A step of item 4's walk toward a side: her X a pixel that way, the blocked check, and her X put back ($B7BC on). */
-static bool walk_blocked(MExit *e, uint8_t facing, uint16_t ret)
+
+/*
+ * @routine 01DF:6EC MariaItem4Landed
+ * @run 6D:B6EC
+ * WHAT IT DOES: Item 4 on the ground: animation $28, standing still, step 1.
+ * HOW: MariaSetAnimation, MariaItem4Still, the store.
+ * WAITS: no.
+ * Entry: nothing. Exit: nothing its callers read.
+ */
+void MariaItem4Landed(void)
 {
-    uint8_t p, pulled;
-    MExit blocked;
-
-    if (facing == 0) {
-        WR8(OBJ->facing_left[OBJECT_PLAYER], 0);
-        INC8(OBJ->x_lo[OBJECT_PLAYER]);
-    } else {
-        WR8(OBJ->facing_left[OBJECT_PLAYER], 1);
-        mx_regs(e, r_lda(regs_kept(), 1));
-        DEC8(OBJ->x_lo[OBJECT_PLAYER]);
-    }
-    jsr_push(ret);
-    blocked = MariaItem4Blocked();
-    jsr_pop();
-    mx_then(e, blocked);
-    p = mx_status(*e);
-    push8((uint8_t)((p & ~P_T) | P_B));
-    if (facing == 0) {
-        DEC8(OBJ->x_lo[OBJECT_PLAYER]);
-    } else {
-        INC8(OBJ->x_lo[OBJECT_PLAYER]);
-    }
-    pulled = pull8();
-    mx_regs(e, r_plp(regs_kept(), pulled));
-    return (pulled & P_Z) == 0;
+    JSR_AT(0xB6F1, (void)MariaSetAnimation(ANIMATION_ITEM4_LAND));
+    JSR_AT(0xB6F4, MariaItem4Still());
+    WR8(OBJ->substate[OBJECT_PLAYER], STEP_WALK);
 }
+
+void abi_MariaItem4Landed(void)
+{
+    MariaItem4Landed();
+}
+
+
+/*
+ * @routine 01DF:6FA MariaItem4CopyTiles
+ * @run 6D:B6FA
+ * WHAT IT DOES: Copies four VRAM words of item 4's tiles, $10 apart, from $6Fxx to $6Cxx at the row OBJ_WORK_D gives
+ * (from $10 on, $40 more and $10 less), and counts OBJ_WORK_D on; Z set once it reaches $20.
+ * HOW: zTemp00, zTemp01 and zTemp03 set up; a BSR to MariaCopyVramWord four times; INC of OBJ_WORK_D, CMP #$20.
+ * WAITS: no.
+ * Entry: nothing. Exit: Z (true) when OBJ_FLASH_FRAMES has counted to $20; its one caller branches on it.
+ */
+bool MariaItem4CopyTiles(void)
+{
+    uint8_t row = RD8(OBJ->flash_frames[OBJECT_PLAYER]);
+    uint8_t word, value;
+
+    if (row >= TILES_PAGE) {
+        row = (uint8_t)((uint8_t)(row - TILES_PAGE) | TILES_HIGH);
+    }
+    WR8(ZP->temp00, row);
+    WR8(ZP->temp01, TILES_FROM_HI);
+    WR8(ZP->temp03, TILES_TO_HI);
+    for (word = 0; word < TILES_WORDS; word++) {
+        JSR_AT(0xB713, MariaCopyVramWord());
+        value = RD8(ZP->temp00);
+        WR8(ZP->temp00, (uint8_t)(value + TILES_ROW));
+    }
+    INC8(OBJ->flash_frames[OBJECT_PLAYER]);
+    return RD8(OBJ->flash_frames[OBJECT_PLAYER]) == TILES_DONE;
+}
+
+void abi_MariaItem4CopyTiles(void)
+{
+    abi_nz(MariaItem4CopyTiles() ? 0 : 1);
+}
+
+
+/*
+ * @routine 01DF:728 MariaCopyVramWord
+ * @run 6D:B728
+ * WHAT IT DOES: Copies one VRAM word: read from zTemp01:zTemp00, written to zTemp03:zTemp00.
+ * HOW: The VDC's read address, then its write address, from the data ports; the data selected; the word read from the
+ * data ports and written back to them, low byte first.
+ * WAITS: no.
+ * Entry: nothing. Exit: nothing its one caller reads (it loads A next).
+ */
+void MariaCopyVramWord(void)
+{
+    uint8_t value;
+
+    JSR_AT(0xB72B, SelectVramReadAddress());
+    value = RD8(ZP->temp00);
+    WR8(VDC->data_lo, value);
+    value = RD8(ZP->temp01);
+    WR8(VDC->data_hi, value);
+    JSR_AT(0xB738, SelectVramWriteAddress());
+    value = RD8(ZP->temp00);
+    WR8(VDC->data_lo, value);
+    value = RD8(ZP->temp03);
+    WR8(VDC->data_hi, value);
+    JSR_AT(0xB745, SelectVramData());
+    value = RD8(VDC->data_lo);
+    WR8(VDC->data_lo, value);
+    value = RD8(VDC->data_hi);
+    WR8(VDC->data_hi, value);
+}
+
+void abi_MariaCopyVramWord(void)
+{
+    MariaCopyVramWord();
+}
+
+
+/*
+ * @routine 01DF:752 MariaItem4Jump
+ * @run 6D:B752
+ * WHAT IT DOES: Item 4's jump: lifted three rows, Y speed $FE80, then in the air.
+ * HOW: MariaLiftThree, the stores, on into MariaItem4ToAir.
+ * WAITS: no.
+ * Entry: nothing. Exit: nothing its caller reads.
+ */
+void MariaItem4Jump(void)
+{
+    JSR_AT(0xB755, MariaLiftThree());
+    WR8(OBJ->vy_lo[OBJECT_PLAYER], ITEM4_VY_LO);
+    WR8(OBJ->vy_hi[OBJECT_PLAYER], ITEM4_VY_HI);
+    MariaItem4ToAir();                                    /* on into it */
+}
+
+void abi_MariaItem4Jump(void)
+{
+    MariaItem4Jump();
+}
+
+
+/*
+ * @routine 01DF:75F MariaItem4ToAir
+ * @run 6D:B75F
+ * WHAT IT DOES: Item 4 in the air: the pad's third and fourth overrides cleared, step 2.
+ * HOW: The stores.
+ * WAITS: no.
+ * Entry: nothing. Exit: nothing its callers read.
+ */
+void MariaItem4ToAir(void)
+{
+    WR8(PVARS->pad_overrides[2], 0);
+    WR8(PVARS->pad_overrides[3], 0);
+    WR8(OBJ->substate[OBJECT_PLAYER], STEP_AIR);
+}
+
+void abi_MariaItem4ToAir(void)
+{
+    MariaItem4ToAir();
+}
+
+/* $B7E1 on: a step the way she faces, then the other side's pad override off. */
+static void item4_step(void)
+{
+    uint8_t index;
+
+    JSR_AT(0xB7E4, (void)MariaAnimationTick());
+    index = (uint8_t)(RD8(OBJ->facing_left[OBJECT_PLAYER]) << 1);
+    WR8(OBJ->vx_lo[OBJECT_PLAYER], TBL8(MariaItem4WalkSpeeds, index));
+    WR8(OBJ->vx_hi[OBJECT_PLAYER], TBL8(MariaItem4WalkSpeeds, index + 1));
+    item4_other_side_off();
+}
+
 
 /*
  * @routine 01DF:76B MariaItem4Walk
@@ -445,114 +312,133 @@ static bool walk_blocked(MExit *e, uint8_t facing, uint16_t ret)
  * MariaJumpPressed and the JMP to MariaItem4Jump; MariaLandOnFloor; BBR5 and BBR7 of zPadHeld; MariaItem4Blocked under
  * PHP and PLP; MariaAnimationTick, MariaItem4WalkSpeeds.
  * WAITS: no.
- * Entry: Y the caller's. Exit: as the routine it ended in, or the store of the other side's override.
+ * Entry: nothing. Exit: nothing its caller reads.
  */
-MExit MariaItem4Walk(uint8_t y)
+void MariaItem4Walk(void)
 {
-    MExit e = mx_none();
-    Regs cancel;
     FootingCheck footing;
-    uint8_t marks, value, facing, index;
-    bool jump;
+    bool cancel, jump, open;
 
-    jsr_push(0xB76E);
-    MariaStopX();
-    jsr_pop();
-    jsr_push(0xB771);
-    cancel = MariaItem4Cancel();
-    jsr_pop();
-    mx_regs(&e, cancel);
-    if (cancel.c) {
-        mx_then(&e, MariaItem4End(mx_y_from(0, y, e)));
-        return e;
+    JSR_AT(0xB76E, MariaStopX());
+    JSR_AT(0xB771, cancel = MariaItem4Cancel());
+    if (cancel) {
+        MariaItem4End();
+        return;
     }
-    jsr_push(0xB779);
-    mx_columns(&e, MariaReadColumns());
-    jsr_pop();
-    jsr_push(0xB77C);
-    footing = MariaHasNoFooting();
-    jsr_pop();
-    mx_footing(&e, footing);
+    JSR_AT(0xB779, (void)MariaReadColumns());
+    JSR_AT(0xB77C, footing = MariaHasNoFooting());
     if (footing.no_floor) {
-        marks = RD8(PVARS->column_hit[0]);
-        marks |= RD8(PVARS->column_hit[1]);
-        marks |= RD8(PVARS->column_hit[2]);
-        marks &= MARK_FLOOR;
-        mx_regs(&e, r_lda(regs_kept(), marks));
-        if (marks == 0) {
-            INC8(OBJ->y_lo[OBJECT_PLAYER]);
-            jsr_push(0xB791);
-            mx_columns(&e, MariaReadColumns());
-            jsr_pop();
-            jsr_push(0xB794);
-            footing = MariaHasNoFooting();
-            jsr_pop();
-            mx_footing(&e, footing);
-            if (footing.no_floor) {
-                mx_regs(&e, MariaItem4ToAir());
-                return e;
-            }
-        } else {
+        if (columns_marked()) {
             WR8(PVARS->pad_overrides[2], 0);
             WR8(PVARS->pad_overrides[3], 0);
-            value = RD8(OBJ->y_lo[OBJECT_PLAYER]);
-            mx_regs(&e, r_cmp(r_lda(regs_kept(), value), value, ITEM4_LOW_Y));
-            if (value >= ITEM4_LOW_Y) {
+            if (RD8(OBJ->y_lo[OBJECT_PLAYER]) >= ITEM4_LOW_Y) {
                 WR8(PVARS->pad_overrides[2], 1);
                 WR8(PVARS->pad_overrides[3], 1);
-                mx_regs(&e, r_lda(regs_kept(), 1));
+            }
+        } else {
+            INC8(OBJ->y_lo[OBJECT_PLAYER]);
+            JSR_AT(0xB791, (void)MariaReadColumns());
+            JSR_AT(0xB794, footing = MariaHasNoFooting());
+            if (footing.no_floor) {
+                MariaItem4ToAir();
+                return;
             }
         }
     }
-    jsr_push(0xB7B1);
-    jump = MariaJumpPressed();
-    jsr_pop();
-    mx_regs(&e, r_c(regs_kept(), jump));
+    JSR_AT(0xB7B1, jump = MariaJumpPressed());
     if (jump) {
-        mx_regs(&e, MariaItem4Jump());
-        return e;
+        MariaItem4Jump();
+        return;
     }
-    jsr_push(0xB7B9);
-    mx_landing(&e, MariaLandOnFloor());
-    jsr_pop();
+    JSR_AT(0xB7B9, (void)MariaLandOnFloor());
     if (RD8(ZP->pad_held) & PAD_RIGHT) {
-        if (walk_blocked(&e, 0, 0xB7C4)) {
-            jsr_push(0xB7FA);
-            MariaStopX();
-            jsr_pop();
-            mx_regs(&e, MariaItem4Still());
-            return e;
-        }
+        WR8(OBJ->facing_left[OBJECT_PLAYER], 0);
+        INC8(OBJ->x_lo[OBJECT_PLAYER]);
+        JSR_AT(0xB7C4, open = MariaItem4Blocked());
+        push8(0);                                         /* PHP: the flags kept across the nudge back */
+        DEC8(OBJ->x_lo[OBJECT_PLAYER]);
+        (void)pull8();
     } else if (RD8(ZP->pad_held) & PAD_LEFT) {
-        if (walk_blocked(&e, 1, 0xB7DA)) {
-            jsr_push(0xB7FA);
-            MariaStopX();
-            jsr_pop();
-            mx_regs(&e, MariaItem4Still());
-            return e;
-        }
+        WR8(OBJ->facing_left[OBJECT_PLAYER], 1);
+        DEC8(OBJ->x_lo[OBJECT_PLAYER]);
+        JSR_AT(0xB7DA, open = MariaItem4Blocked());
+        push8(0);
+        INC8(OBJ->x_lo[OBJECT_PLAYER]);
+        (void)pull8();
     } else {
-        mx_regs(&e, MariaItem4Still());
-        return e;
+        MariaItem4Still();
+        return;
     }
-    jsr_push(0xB7E4);
-    mx_animation(&e, MariaAnimationTick());
-    jsr_pop();
-    facing = RD8(OBJ->facing_left[OBJECT_PLAYER]);
-    index = (uint8_t)(facing << 1);
-    value = TBL8(MariaItem4WalkSpeeds, index);
-    WR8(OBJ->vx_lo[OBJECT_PLAYER], value);
-    value = TBL8(MariaItem4WalkSpeeds, index + 1);
-    WR8(OBJ->vx_hi[OBJECT_PLAYER], value);
-    mx_regs(&e, r_c(r_y_only(regs_kept(), index), (facing & 0x80) != 0));
-    mx_regs(&e, item4_other_side());
-    return e;
+    if (open) {
+        item4_step();
+        return;
+    }
+    JSR_AT(0xB7FA, MariaStopX());
+    MariaItem4Still();                                    /* on into it */
 }
 
 void abi_MariaItem4Walk(void)
 {
-    mx_exit(MariaItem4Walk(cpu.y));
+    MariaItem4Walk();
 }
+
+/* $B7FF on: the pad override of the side she does not face, off. */
+static void item4_other_side_off(void)
+{
+    uint8_t side = (uint8_t)(RD8(OBJ->facing_left[OBJECT_PLAYER]) ^ 0x01);
+
+    WR8(PVARS->pad_overrides[2 + side], 0);
+}
+
+
+/*
+ * @routine 01DF:7FA MariaItem4Still
+ * @run 6D:B7FA
+ * WHAT IT DOES: Item 4 standing still: frame $42; then the pad override of the side she faces away from cleared.
+ * HOW: The store; OBJ_FACING_LEFT XOR 1 indexes PadOverrides' third byte on.
+ * WAITS: no.
+ * Entry: nothing. Exit: nothing its callers read.
+ */
+void MariaItem4Still(void)
+{
+    WR8(OBJ->frame[OBJECT_PLAYER], FRAME_ITEM4_STILL);
+    item4_other_side_off();
+}
+
+void abi_MariaItem4Still(void)
+{
+    MariaItem4Still();
+}
+
+
+/*
+ * @routine 01E0:00D MariaItem4Blocked
+ * @run 6D:B80D
+ * WHAT IT DOES: Whether item 4's walk is blocked at the low columns: with a mark under her (bits 2 or 5 of the three
+ * columns), any of bits 2 and 5 of MariaLowColumnsBlocked's answer, else its bit 5.
+ * HOW: MariaLowColumnsBlocked, the AND; then CPX #2 and CPX #0, whose branches both go to the RTS.
+ * WAITS: no.
+ * Entry: nothing. Exit: Z (the result): set when the way ahead is open (no blocking bits, or X 2 or 0 from the
+ * column check); its callers branch on it after the nudge back (PHP, PLP).
+ */
+bool MariaItem4Blocked(void)
+{
+    LowColumns low;
+    Cpu after;
+    bool marked = columns_marked();
+    uint8_t answer;
+
+    JSR_AT(marked ? 0xB81D : 0xB824, low = MariaLowColumnsBlocked());
+    SHIM_EXIT(after, maria_low_columns_exit_shim(low));
+    answer = (uint8_t)(after.a & (marked ? MARK_FLOOR : MARK_DOWN_ONLY));
+    return answer == 0 || after.x == 2 || after.x == 0;
+}
+
+void abi_MariaItem4Blocked(void)
+{
+    abi_nz(MariaItem4Blocked() ? 0 : 1);
+}
+
 
 /*
  * @routine 01E0:031 MariaItem4Air
@@ -565,162 +451,112 @@ void abi_MariaItem4Walk(void)
  * RichterColumnHit by X; MariaReplaceSlotsOneTwoKind5, SoundCommand, MariaStopMoving and the JMP to MariaItem4Landed;
  * MariaCheckBit3Under; the 16-bit add.
  * WAITS: no.
- * Entry: Y the caller's. Exit: as the routine it ended in, or the last compare.
+ * Entry: nothing. Exit: nothing its caller reads.
  */
-MExit MariaItem4Air(uint8_t y)
+void MariaItem4Air(void)
 {
-    MExit e = mx_none();
-    Regs cancel;
-    FloorResult floor;
-    uint8_t value, column, sound;
-    bool land = false;
-    Sum lo, hi, row;
+    uint8_t column = 0, value;
+    Sum lo;
+    bool cancel, landed = false;
 
-    jsr_push(0xB834);
-    cancel = MariaItem4Cancel();
-    jsr_pop();
-    mx_regs(&e, cancel);
-    if (cancel.c) {
-        mx_then(&e, MariaItem4End(mx_y_from(0, y, e)));
-        return e;
+    JSR_AT(0xB834, cancel = MariaItem4Cancel());
+    if (cancel) {
+        MariaItem4End();
+        return;
     }
-    value = RD8(OBJ->vy_hi[OBJECT_PLAYER]);
-    mx_regs(&e, r_lda(regs_kept(), value));
-    if (!(value & 0x80)) {
-        jsr_push(0xB841);
-        mx_columns(&e, MariaReadColumns());
-        jsr_pop();
-        jsr_push(0xB844);
-        floor = MariaFloorCheck();
-        jsr_pop();
-        mx_floor(&e, floor);
-        if (floor.how != FLOOR_NONE) {
-            jsr_push(0xB849);
-            mx_solid(&e, MariaSolidUnderColumn(mx_x(e)));
-            jsr_pop();
-            land = mx_zero(e);
-        }
-        if (!land) {
+    if (!(RD8(OBJ->vy_hi[OBJECT_PLAYER]) & 0x80)) {
+        landed = solid_under_floor(0xB841, 0xB844, 0xB849, &column);
+        if (!landed) {
             for (column = 0; column < 3; column++) {
-                value = RD8(PVARS->column_hit[column]);
-                mx_regs(&e, r_tst(r_x_only(regs_kept(), column), MARK_FLOOR, value));
-                if (column != 0) {
-                    mx_regs(&e, r_nz(regs_kept(), column));
-                    mx_regs(&e, r_tst(regs_kept(), MARK_FLOOR, value));
-                }
-                if (value & MARK_FLOOR) {
-                    land = true;
+                if (RD8(PVARS->column_hit[column]) & MARK_FLOOR) {
+                    landed = true;
                     break;
                 }
             }
         }
-        if (land) {
-            column = mx_x(e);
+        if (landed) {
             value = RD8(OBJ->y_lo[OBJECT_PLAYER]);
-            row = sub_bytes(value, RD8(PVARS->column_row[column]), true);
-            WR8(OBJ->y_lo[OBJECT_PLAYER], row.value);
-            mx_regs(&e, r_v(r_c(r_lda(regs_kept(), row.value), row.carry), row.overflow));
-            jsr_push(0xB899);
-            MariaReplaceSlotsOneTwoKind5();
-            jsr_pop();
-            value = RD8(OBJ->vy_hi[OBJECT_PLAYER]);
-            mx_regs(&e, r_cmp(r_lda(regs_kept(), value), value, ITEM4_HARD));
-            sound = value >= ITEM4_HARD ? SOUND_ITEM4_HARD : SOUND_ITEM4_LAND;
-            mx_regs(&e, r_lda(regs_kept(), sound));
-            jsr_push(value >= ITEM4_HARD ? 0xB8A5 : 0xB8AC);
-            mx_sound(&e, sound, SoundCommand(sound, mx_x(e), mx_y_from(0, y, e)));
-            jsr_pop();
-            jsr_push(0xB8AF);
-            MariaStopMoving();
-            jsr_pop();
-            mx_then(&e, MariaItem4Landed());
-            return e;
+            WR8(OBJ->y_lo[OBJECT_PLAYER], (uint8_t)(value - RD8(PVARS->column_row[column])));
+            JSR_AT(0xB899, MariaReplaceSlotsOneTwoKind5());
+            if (RD8(OBJ->vy_hi[OBJECT_PLAYER]) >= ITEM4_HARD) {
+                JSR_AT(0xB8A5, (void)SoundCommand(SOUND_ITEM4_HARD, column, 0));
+            } else {
+                JSR_AT(0xB8AC, (void)SoundCommand(SOUND_ITEM4_LAND, column, 0));
+            }
+            JSR_AT(0xB8AF, MariaStopMoving());
+            MariaItem4Landed();
+            return;
         }
-        jsr_push(0xB863);
-        MariaCheckBit3Under();
-        jsr_pop();
+        JSR_AT(0xB863, MariaCheckBit3Under());
     }
     value = RD8(OBJ->vy_lo[OBJECT_PLAYER]);
     lo = add_bytes(value, ITEM4_GRAVITY, false);
     WR8(OBJ->vy_lo[OBJECT_PLAYER], lo.value);
     value = RD8(OBJ->vy_hi[OBJECT_PLAYER]);
-    hi = add_bytes(value, 0, lo.carry);
-    WR8(OBJ->vy_hi[OBJECT_PLAYER], hi.value);
-    mx_regs(&e, r_v(r_c(r_lda(regs_kept(), hi.value), hi.carry), hi.overflow));
-    if (!(hi.value & 0x80)) {
-        mx_regs(&e, r_cmp(regs_kept(), hi.value, FALL_SPEED_TOP));
-        if (hi.value >= FALL_SPEED_TOP) {
-            WR8(OBJ->vy_lo[OBJECT_PLAYER], 0);
-        }
+    value = add_bytes(value, 0, lo.carry).value;
+    WR8(OBJ->vy_hi[OBJECT_PLAYER], value);
+    if (!(value & 0x80) && value >= FALL_SPEED_TOP) {
+        WR8(OBJ->vy_lo[OBJECT_PLAYER], 0);
     }
     value = RD8(OBJ->vy_hi[OBJECT_PLAYER]);
-    mx_regs(&e, r_lda(regs_kept(), value));
-    if (value & 0x80) {
-        return e;
+    if (!(value & 0x80) && value >= ITEM4_HARD) {
+        WR8(OBJ->hitbox_on[SLOT_ITEM], 1);
     }
-    mx_regs(&e, r_cmp(regs_kept(), value, ITEM4_HARD));
-    if (value < ITEM4_HARD) {
-        return e;
-    }
-    WR8(OBJ->hitbox_on[SLOT_ITEM], 1);
-    mx_regs(&e, r_lda(regs_kept(), 1));
-    return e;
 }
 
 void abi_MariaItem4Air(void)
 {
-    mx_exit(MariaItem4Air(cpu.y));
+    MariaItem4Air();
 }
+
 
 /*
- * @routine 01DF:6AE MariaStateItem4
- * @run 6D:B6AE
- * WHAT IT DOES: State $10, item 4: slot 5's hitbox off, then the step's handler from MariaItem4Steps (start, walk,
- * air).
- * HOW: STZ, MariaStepIndex, the JMP (table,X).
+ * @routine 01E0:0C6 MariaItem4End
+ * @run 6D:B8C6
+ * WHAT IT DOES: Ends item 4: slot 5 as kind 9 (MariaClearSlot5AsKind9), the hit timer $30; in the air (step 2) she
+ * falls, else she jumps.
+ * HOW: A BSR to MariaClearSlot5AsKind9; the JMPs to MariaToFall and MariaJump.
  * WAITS: no.
- * Entry: Y the caller's. Exit: as the step's handler, after A and X the step doubled and C its bit 7.
+ * Entry: nothing. Exit: nothing its callers read.
  */
-MExit MariaStateItem4(uint8_t y)
+void MariaItem4End(void)
 {
-    MExit e = mx_none();
-    uint8_t step, doubled, lo, hi;
-    uint16_t target;
-
-    WR8(OBJ->hitbox_on[SLOT_ITEM], 0);
-    jsr_push(0xB6B4);
-    step = MariaStepIndex();
-    jsr_pop();
-    doubled = (uint8_t)(step << 1);
-    mx_regs(&e, r_c(r_ldx(r_lda(regs_kept(), doubled), doubled), (step & 0x80) != 0));
-    lo = TBL8(MariaItem4Steps, doubled);
-    hi = TBL8(MariaItem4Steps, doubled + 1);
-    target = (uint16_t)(lo | (hi << 8));
-    switch (target) {
-    case ITEM4_STEP_START:
-        mx_then(&e, MariaItem4Start());
-        break;
-    case ITEM4_STEP_WALK:
-        mx_then(&e, MariaItem4Walk(y));
-        break;
-    case ITEM4_STEP_AIR:
-        mx_then(&e, MariaItem4Air(y));
-        break;
-    default:
-        mx_exit(e);
-        run_routine(target);
-        e.elsewhere = true;
-        break;
+    JSR_AT(0xB8C8, MariaClearSlot5AsKind9());
+    WR8(OBJ->anim_timer[OBJECT_PLAYER], ITEM4_END_TIMER);
+    if (RD8(OBJ->substate[OBJECT_PLAYER]) == STEP_FELL) {
+        MariaToFall();
+        return;
     }
-    return e;
+    MariaJump();
 }
 
-void abi_MariaStateItem4(void)
+void abi_MariaItem4End(void)
 {
-    mx_exit(MariaStateItem4(cpu.y));
+    MariaItem4End();
 }
 
-/* ------------------------------------------------------------------------------------------------ the sequence's move */
+
+/*
+ * @routine 01E0:0DA MariaItem4Cancel
+ * @run 6D:B8DA
+ * WHAT IT DOES: Whether item 4 is called off: button II pressed with up held.
+ * HOW: Bit 1 of zPadPressed, bit 4 of zPadHeld.
+ * WAITS: no.
+ * Entry: nothing. Exit: C (the result) set when II is pressed with up held; its callers branch on C.
+ */
+bool MariaItem4Cancel(void)
+{
+    if ((RD8(ZP->pad_pressed) & PAD_II) == 0) {
+        return false;
+    }
+    return (RD8(ZP->pad_held) & PAD_UP) != 0;
+}
+
+void abi_MariaItem4Cancel(void)
+{
+    abi_flag(P_C, MariaItem4Cancel());
+}
+
 
 /*
  * @routine 01E0:0EA MariaStateSequence
@@ -731,65 +567,34 @@ void abi_MariaStateItem4(void)
  * HOW: MariaAnimationTick; MariaReadColumns, MariaFloorCheck, MariaSolidUnderColumn and the JMP to MariaStand, or
  * MariaToFall; MariaReadColumns, MariaHasNoFooting, MariaLandOnFloor.
  * WAITS: no.
- * Entry: nothing. Exit: as the routine it ended in, or the step's INC, or the last check.
+ * Entry: nothing. Exit: nothing its caller reads.
  */
-MExit MariaStateSequence(void)
+void MariaStateSequence(void)
 {
-    MExit e = mx_none();
-    FloorResult floor;
     FootingCheck footing;
-    uint8_t frame, timer;
+    uint8_t column;
 
-    jsr_push(0xB8ED);
-    mx_animation(&e, MariaAnimationTick());
-    jsr_pop();
-    frame = RD8(OBJ->frame[OBJECT_PLAYER]);
-    mx_regs(&e, r_cmp(r_lda(regs_kept(), frame), frame, FRAME_SEQUENCE_END));
-    if (frame == FRAME_SEQUENCE_END) {
-        timer = RD8(OBJ->hurt_timer[OBJECT_PLAYER]);
-        mx_regs(&e, r_cmp(r_lda(regs_kept(), timer), timer, SEQUENCE_LAND_TIMER));
-        if (timer < SEQUENCE_LAND_TIMER) {
-            jsr_push(0xB8FE);
-            mx_columns(&e, MariaReadColumns());
-            jsr_pop();
-            jsr_push(0xB901);
-            floor = MariaFloorCheck();
-            jsr_pop();
-            mx_floor(&e, floor);
-            if (floor.how != FLOOR_NONE) {
-                jsr_push(0xB906);
-                mx_solid(&e, MariaSolidUnderColumn(mx_x(e)));
-                jsr_pop();
-                if (mx_zero(e)) {
-                    WR8(PVARS->attack_kind, 0);
-                    MariaStand();
-                    return e;
-                }
-            }
+    JSR_AT(0xB8ED, (void)MariaAnimationTick());
+    if (RD8(OBJ->frame[OBJECT_PLAYER]) == FRAME_SEQUENCE_END
+        && RD8(OBJ->hurt_timer[OBJECT_PLAYER]) < SEQUENCE_LAND_TIMER) {
+        if (solid_under_floor(0xB8FE, 0xB901, 0xB906, &column)) {
             WR8(PVARS->attack_kind, 0);
-            jsr_push(0xB914);
-            MariaToFall();
-            jsr_pop();
-            mx_regs(&e, r_nz(regs_kept(), INC8(OBJ->substate[OBJECT_PLAYER])));
-            return e;
+            MariaStand();
+            return;
         }
+        WR8(PVARS->attack_kind, 0);
+        JSR_AT(0xB914, MariaToFall());
+        INC8(OBJ->substate[OBJECT_PLAYER]);
+        return;
     }
-    jsr_push(0xB91B);
-    mx_columns(&e, MariaReadColumns());
-    jsr_pop();
-    jsr_push(0xB91E);
-    footing = MariaHasNoFooting();
-    jsr_pop();
-    mx_footing(&e, footing);
+    JSR_AT(0xB91B, (void)MariaReadColumns());
+    JSR_AT(0xB91E, footing = MariaHasNoFooting());
     if (!footing.no_floor) {
-        jsr_push(0xB923);
-        mx_landing(&e, MariaLandOnFloor());
-        jsr_pop();
+        JSR_AT(0xB923, (void)MariaLandOnFloor());
     }
-    return e;
 }
 
 void abi_MariaStateSequence(void)
 {
-    mx_exit(MariaStateSequence());
+    MariaStateSequence();
 }

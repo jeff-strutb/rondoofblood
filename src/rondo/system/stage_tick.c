@@ -12,7 +12,7 @@ enum {
     FLAG_HEALTH_SHOWN = 0x20, FLAG_SOUND_DONE = 0x40, FLAG_TAIL = 0x04, SOUND_HEALTH_UP = 0x0F, SOUND_HEALTH_DOWN = 0x54,
     SEQUENCE_RETURN = 0x8B84, STOCK_RETURN = 0x8B89, ADD_RETURN = 0x8B8C, SCORE_RETURN = 0x8B8F, WAVE_RETURN = 0x8B92,
     BAR_DOWN_RETURN = 0x8BC1, AND_RETURN = 0x8BC8, BAR_UP_RETURN = 0x8BDD, OR_RETURN = 0x8BE4, SOUND_UP_RETURN = 0x8BD7,
-    SOUND_DOWN_RETURN = 0x8BF2, MAP_RETURN = 0x8BF5, BLEND_RETURN_1 = 0x8C07, BLEND_RETURN_2 = 0x8C12, BAR_RETURN = 0x8C6B,
+    SOUND_DOWN_RETURN = 0x8BF2, MAP_RETURN = 0x8BF5, BLEND_RETURN_1 = 0x8C07, BLEND_RETURN_2 = 0x8C12, BAR_RETURN_OFFSET = 0x28, HEALTH_BAR_AT = 0x8C43,
     WAVE_SCRIPTS = 0x8C3B, FRAME_TABLE = 0x8C19, TAIL_RUN = 0x8C74, SCRIPT_SLOT = 1, BAR_FULL = 0x5E, BAR_BASE_HI = 0x65
 };
 
@@ -101,8 +101,9 @@ void abi_StageScriptByWave(void)
     stage_exit_shim(StageScriptByWave());
 }
 
-/* Points the VDC at the health bar's cell: the bar's position from the health shown, in two words. */
-static StageExit set_health_bar_address(SetBarAddress set)
+/* Points the VDC at the health bar's cell: the bar's position from the health shown, in two words. at is the
+ * address the build runs at. */
+StageExit SetHealthBarAddressAt(uint16_t at, SetBarAddress set)
 {
     StageExit end = { 0, 0, 0, false, false, 0, 0 };
     uint8_t shown = RD8(ZP->field99);
@@ -137,7 +138,7 @@ static StageExit set_health_bar_address(SetBarAddress set)
     lo_sum = add_bytes(value, low, false);
     high = RD8(ZP->temp01);
     hi_sum = add_bytes(high, BAR_BASE_HI, lo_sum.carry);
-    jsr_push(BAR_RETURN);
+    jsr_push((uint16_t)(at + BAR_RETURN_OFFSET));
     set(lo_sum.value, hi_sum.value);
     jsr_pop();
     end.a = 2;
@@ -164,7 +165,7 @@ static StageExit set_health_bar_address(SetBarAddress set)
  */
 StageExit SetHealthBarAddress(void)
 {
-    return set_health_bar_address(SetVramAddresses);
+    return SetHealthBarAddressAt(HEALTH_BAR_AT, SetVramAddresses);
 }
 
 void abi_SetHealthBarAddress(void)
@@ -182,7 +183,7 @@ void abi_SetHealthBarAddress(void)
  */
 StageExit SetHealthBarAddressLong(void)
 {
-    return set_health_bar_address(SetVramAddressesLong);
+    return SetHealthBarAddressAt(HEALTH_BAR_AT, SetVramAddressesLong);
 }
 
 void abi_SetHealthBarAddressLong(void)

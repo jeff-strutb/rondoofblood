@@ -365,6 +365,7 @@ typedef struct { uint16_t first_return_1, first_return_2, second_return_1, secon
 StageSpawnEnd SpawnFirstPairBody(SpawnRow spawn, const SpawnPairLayout *layout);
 StageSpawnEnd SpawnSecondPairBody(SpawnRow spawn, const SpawnPairLayout *layout);
 typedef void (*SetBarAddress)(uint8_t lo, uint8_t hi);
+StageExit SetHealthBarAddressAt(uint16_t at, SetBarAddress set);
 /* The routines a build of the frame step calls, each as its JSR or JMP reaches it in that build. */
 typedef struct {
     StageExit (*sequence)(uint8_t x, uint8_t y);

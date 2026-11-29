@@ -157,48 +157,6 @@ static SpawnedObject spawn_row(uint8_t row, const uint16_t tables[5], uint16_t r
     return out;
 }
 
-/* The body of SetHealthBarAddress (stage_tick.c) with a copy's address setter and return address. */
-static StageExit health_bar_address(void (*set)(uint8_t, uint8_t), uint16_t ret)
-{
-    StageExit end = { 0, 0, 0, false, false, 0, 0 };
-    uint8_t value;
-    uint8_t low;
-    uint8_t high;
-    Sum lo_sum;
-    Sum hi_sum;
-
-    value = RD8(ZP->field99);
-    if (value == 0) {
-        return end;
-    }
-    value = (uint8_t)(0x5E - RD8(ZP->field99));
-    push8(value);
-    WR8(ZP->temp00, (uint8_t)(value & 0x0F));
-    value = (uint8_t)(pull8() & 0xF0);
-    WR8(ZP->temp01, 0);
-    for (int bit = 0; bit < 3; bit++) {
-        bool carry = (value & 0x80) != 0;
-
-        value = (uint8_t)(value << 1);
-        ROL8(ZP->temp01, carry);
-    }
-    low = RD8(ZP->temp00);
-    lo_sum = add_bytes(value, low, false);
-    high = RD8(ZP->temp01);
-    hi_sum = add_bytes(high, 0x65, lo_sum.carry);
-    jsr_push(ret);
-    set(lo_sum.value, hi_sum.value);
-    jsr_pop();
-    end.a = 2;
-    end.nz = 2;
-    end.x = lo_sum.value;
-    end.y = hi_sum.value;
-    end.c = hi_sum.carry;
-    end.v = hi_sum.overflow;
-    end.set = EXIT_X | EXIT_Y | EXIT_C | EXIT_V;
-    return end;
-}
-
 /*
  * @routine 026D:0B4 ResetStageVariables026D
  * @run 6B:80B4
@@ -1044,7 +1002,7 @@ void abi_SetStageTileVramAddress026E(void)
  */
 StageExit SetHealthBarAddress026E(void)
 {
-    return health_bar_address(resident_bar_vram_933b, 0x8C21);
+    return SetHealthBarAddressAt(0x8BF9, resident_bar_vram_933b);
 }
 
 void abi_SetHealthBarAddress026E(void)
@@ -1087,7 +1045,7 @@ void abi_SetStageTileVramAddress031E(void)
  */
 StageExit SetHealthBarAddress031E(void)
 {
-    return health_bar_address(resident_bar_vram_961c, 0x8C21);
+    return SetHealthBarAddressAt(0x8BF9, resident_bar_vram_961c);
 }
 
 void abi_SetHealthBarAddress031E(void)

@@ -92,8 +92,48 @@ header (what it does), and called where the translated logic calls the original.
    uploaded; the two sizes for stage 0 chosen from the census.
 4. Measure the SA-1's time per frame (the same H/V-counter log), screens against the original.
 
-None of this is built yet; the numbers in section 1 are the imitation design's, kept as the evidence for
-leaving it.
+### 5.1 Step 1 as built: `tools/snes/native.py`
+
+`python3 tools/snes/native.py [--stats]` writes `build/snes/native/game.s`, `stubs.s` and `game.json`
+(untracked). One memory, stage00-R (the boot's scenes, Richter's, the stage's two, scene $12's move into
+$6C): the boot phase's own code is only VRAM loads for the title, which go native, so there is no second
+phase and no phase switch. Measured on this branch (the tool's output):
+
+- **No MPRs at run time.** codemap follows every path with the banks it has mapped; `native.py` keeps its
+  state per instruction (a node is disc address, run address, MPRs) and translates each instruction once for
+  each set of banks that matters to it: the "live" windows, those it or the code it goes on to reads before
+  they are mapped again (backward data flow over the node graph, calls included). 20,115 instructions become
+  24,007 translated copies (1.19 each). TAM emits nothing (the next copy is the one for the new banks); TMA
+  is the bank number codemap knows, a constant (the game stores it in RAM, so it stays exact).
+- **Two refinements of codemap's state, in native.py, codemap.py unchanged:** a load from a bank the game
+  never writes reads the stage's byte (codemap then knows banks the code takes from its own data:
+  `StageStreamBankOffset`, `SetUpStageObjectsValues`); and the sound driver's three calls, which map its
+  banks and put the caller's back, return the caller's banks (they go native).
+- **Homes.** The game writes only work RAM, the kernel's $6A and $6E (every store the map reaches). BW-RAM
+  bank $40 holds work RAM ($2000), $69, $6A, and $6B/$6D/$6E at $8000/$A000/$C000, their logical addresses;
+  the data bank is $40, so 5,497 absolute operands are unchanged. Zero page and stack are in I-RAM (D = 0,
+  S = $01xx). Every other bank is read only and lives in ROM from $C8 on, at the offset of the window it is
+  read through (14 long operands, 141 with the data bank switched around one instruction).
+- **Pointers.** (dp),Y reads the data bank at the pointer. Where the windows the pointer can reach are bank
+  $40's, nothing changes (77 sites). Otherwise the windows are read from a ROM bank holding this copy's banks
+  at $8000-$DFFF (20 sites), and where a pointer can be work RAM or a window (95 sites) its top bit chooses:
+  below $8000 bank $40, at or above the ROM bank. `POINTERS` in native.py lists what a site's pointer can
+  reach where it was read from the code (the tables it is loaded from, the routine's header).
+- **Jumps.** 42 `JMP (abs,X)` tables are rebuilt in the code bank as translated addresses; 17 `JMP (abs)`
+  through a pointer loaded from a table compare it with that table's words (codemap's list). Calls and
+  jumps into another window go to the copy for the banks mapped there.
+- **Hardware routines go native whole.** 163 routines (every one with an I/O operand, ST0-2, a block move to a
+  port, an RTI, plus the PSG sound driver, ADPCM, CD audio, backup memory and disc loading) are not
+  translated; their callers call `Native_<routine>` (`tools/snes/native/*.s`), and those not written yet are
+  stubs that stop with their number (`game.json`: `natives_missing`).
+- 57,258 bytes of 65816 (one bank, so JSR/RTS keep the original's two-byte frames, which the four routines
+  that pull their caller's return address rely on).
+- **50 sites stop** (`game.json`: `traps`), none yet known to be on the prologue's path: 17 are the end of a
+  pointer jump's compare (no listed value matched), the rest are where codemap does not know a bank
+  (`TerrainLookupB` and `SaveAndMapStageBanks` reached with MPR5-6 unknown; `DrawBlockColumn`/`Row`'s
+  table read past $C000 with MPR6 $6E or unknown; the continue screen's fade) or a jump it did not follow
+  (the calls through the stage overlay's vectors in the sound driver's banks, a codemap state the native
+  sound calls no longer produce but whose copies are still translated).
 
 ## 6. Risks
 

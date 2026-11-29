@@ -1,0 +1,1076 @@
+#!/usr/bin/env python3
+"""native.py -- stage 0's code as native 65816 for the SA-1: every bank, window and pointer resolved at build time.
+
+    python3 tools/snes/native.py [--stats]
+
+Reads codemap.py's map of one memory (stage00-R: the boot's scenes $04 and $06, Richter's $00 and the stage's
+$10 and $12, with scene $12's overlay move of $251-$253 into bank $6C), and writes build/snes/native/game.s
+(ca65, .p816) and build/snes/native/game.json. docs/rondo/snes/PLAN.md has the design; in short:
+
+  - No MPRs at run time. codemap follows every path with the banks it has mapped; an instruction is translated
+    once for every set of banks it is reached under that matters to it (the windows it, or anything it goes on
+    to before they are mapped again, reads: "live" windows). TAM and TMA disappear: a TMA becomes the bank
+    number codemap knows, a TAM only changes which translated copy runs next.
+  - Every physical bank has a home fixed at build time (HOMES): bank $40 of BW-RAM holds work RAM and the
+    kernel at their logical addresses, and the stage's most used window banks at theirs, so most operands need
+    no change; other banks live in BW-RAM $41-$43 at the offset of the window they are read through.
+  - Zero page and stack in the SA-1's I-RAM (D = $0000, S = $01xx); the data bank is $40.
+  - Jumps through tables are rebuilt as tables of translated addresses; a jump through a pointer the code
+    loaded from a table is a compare on the build-time list of that table's words.
+  - Each routine that touches the PC Engine's hardware is not translated: its callers call a native routine
+    of the same name (tools/snes/native/*.s) written from the routine's C.
+"""
+import collections
+import inspect
+import json
+import os
+import re
+import sys
+import textwrap
+import threading
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+TOP = os.path.dirname(os.path.dirname(HERE))
+sys.path.insert(0, HERE)
+sys.path.insert(0, os.path.join(TOP, "tools", "rondo"))
+import codemap  # noqa: E402
+import asmbuild  # noqa: E402
+
+OUT = os.path.join(TOP, "build", "snes", "native")
+MEMORY = "stage00-R"
+# Scene $12's overlay call moves sectors $251-$253 into bank $6C, which codemap's replay of the disc reads does not
+# model; the original's RAM in the prologue (Beetle) has them there (PLAN.md, section 4).
+MOVES = {0x6C: [(0, 0x251, 3)]}
+WINDOWS = range(1, 7)            # MPR1-6; MPR0 is I/O and MPR7 the card's ROM
+
+
+def patch_codemap():
+    """Map.body notes the state it follows each instruction with: self.nst[(disc, run, MPRs)] is the join of
+    every St seen there (codemap keeps paths with different MPRs apart, so the MPRs are exact), and
+    self.rtsd the RTSs that jump to an address the code pushed. codemap.py itself is not changed."""
+    src = textwrap.dedent(inspect.getsource(codemap.Map.body))
+    a1 = "        seen[k] = st\n"
+    a2 = "            if pushed:"
+    assert src.count(a1) == 1 and src.count(a2) == 1, "codemap.Map.body changed: an anchor is gone"
+    src = src.replace(a1, a1 + "        _o = self.nst.get(k)\n        self.nst[k] = st if _o is None else _o.join(st)\n")
+    src = src.replace(a2, "            if pushed:\n                self.rtsd.add((d, pc))", 1)
+    a3 = "            if target >> 13 == pc >> 13:\n                self.go(work, target, s, (d0, pc0), d)"
+    assert src.count(a3) == 1, "codemap.Map.body changed: the tail jump's anchor is gone"
+    src = src.replace(a3, a3.replace("pc >> 13:", "pc >> 13 and (d + target - pc, target) not in SAVE_RESTORE_AT:"))
+    ns = {}
+    codemap.SAVE_RESTORE_AT = SAVE_RESTORE_AT
+    exec(compile(src, codemap.__file__, "exec"), codemap.__dict__, ns)
+    codemap.Map.body = ns["body"]
+    effect = codemap.Map.effect
+
+    def constant_loads(self, name, mode, ops, st):
+        """A load from a bank the game never writes (WRITTEN: the stores the map reaches) reads the byte the
+        memory holds: codemap then knows a bank or index the code takes from the stage's own data."""
+        s = effect(self, name, mode, ops, st)
+        if name in ("lda", "ldx", "ldy") and mode == "abs" and 0x4000 <= ops[0] < 0xE000:
+            b = st.mpr[ops[0] >> 13]
+            if b is not None and b not in WRITTEN and b != codemap.WORK:
+                d, _ = self.place(ops[0], st.mpr)
+                if d is not None:
+                    setattr(s, name[2], self.disc.buf[d])
+        return s
+    codemap.Map.effect = constant_loads
+    call = codemap.Map.call
+
+    def native_call(self, d, pc, st, how):
+        """The sound driver's calls (SAVE_RESTORE) map its banks and put the caller's back; they go native, so
+        codemap does not follow them: they return with the caller's MPRs and may write any RAM."""
+        if (d, pc) in SAVE_RESTORE_AT:
+            key = (d, pc, st.mpr)
+            self.entries.setdefault((d, pc), how)
+            if self.caller is not None:
+                self.graph[self.caller].add(key)
+            self.bodies.setdefault(key, {})
+            self.fns[key] = (st.mpr, codemap.ALL, ())
+            return self.fns[key]
+        return call(self, d, pc, st, how)
+    codemap.Map.call = native_call
+    orig = codemap.Map.__init__
+
+    def init(self, *a, **k):
+        orig(self, *a, **k)
+        self.nst, self.rtsd = {}, set()
+    codemap.Map.__init__ = init
+
+
+SAVE_RESTORE = {"SoundCommand", "SoundStopAll", "SoundFrameTick"}
+SAVE_RESTORE_AT = set()
+SAVE_RESTORE_NAME = {}
+
+
+def build_map():
+    disc = codemap.Disc()
+    for b in asmbuild.filed_pieces(disc.buf):
+        if b["name"] in SAVE_RESTORE:
+            SAVE_RESTORE_AT.add((b["disc"], b["run"]))
+            SAVE_RESTORE_NAME[(b["disc"], b["run"])] = b["name"]
+    mems = codemap.Memories(disc)
+    mem = codemap.Mem(dict(mems.all())[MEMORY])
+    for bank, runs in MOVES.items():
+        for off, sector, count in runs:
+            a = mem.b[bank]
+            for i in range(count * 2048):
+                a[off + i] = sector * 2048 + i
+    kmpr = mems.kernel_mpr
+    m = codemap.scene_map(disc, mem, MEMORY, kmpr, None)
+    consts = {a: next(iter(v)) for a, v in m.gstores.items() if len(v) == 1 and None not in v}
+    m = codemap.scene_map(disc, mem, MEMORY, kmpr, consts, m.table_limits())
+    m.kept()
+    return disc, mems, m
+
+
+def join_mpr(a, b):
+    return tuple(p if p == q else None for p, q in zip(a, b))
+
+
+class Graph:
+    """The translated program's nodes: (disc, run, MPRs) of every instruction in a kept body, with their
+    successors as codemap follows them."""
+
+    def __init__(self, disc, m):
+        self.disc, self.m = disc, m
+        reached = set()
+        for k in m.keep:
+            reached |= set(m.bodies.get(k, ()))
+        self.reached = reached
+        self.nodes = {k: st for k, st in m.nst.items() if (k[0], k[1]) in reached}
+        self.missing = collections.Counter()
+        self.succ = {}
+        self.calls = {}             # node -> [callee entry nodes]
+        for k in self.nodes:
+            self.succ[k], self.calls[k] = self.successors(k)
+
+    def dec(self, d, pc):
+        return self.disc.decode(d, pc)
+
+    def node(self, d, pc, mpr, why):
+        if (d, pc) in SAVE_RESTORE_AT:
+            return ("native", d, pc)
+        k = (d, pc, tuple(mpr))
+        if k not in self.nodes:
+            self.missing[why] += 1
+            return None
+        return k
+
+    def place(self, pc, mpr):
+        return self.m.place(pc & 0xFFFF, mpr)[0]
+
+    def post_mpr(self, k):
+        d, pc, mpr = k
+        n, name, mode, ops, target = self.dec(d, pc)
+        if name != "tam":
+            return mpr
+        a = self.nodes[k].a
+        out = list(mpr)
+        for i in range(8):
+            if ops[0] >> i & 1:
+                out[i] = a if isinstance(a, int) else None
+        return tuple(out)
+
+    def successors(self, k):
+        """([(kind, node)], [callee nodes]); kind: 'fall', 'branch', 'jump', 'cont' (after a call)."""
+        d, pc, mpr = k
+        st = self.nodes[k]
+        n, name, mode, ops, target = self.dec(d, pc)
+        out, calls = [], []
+        after = self.post_mpr(k)
+        pn = (pc + n) & 0xFFFF
+        nd = d + n if pn >> 13 == pc >> 13 else self.place(pn, after)
+
+        def tgt(t, mp):
+            return d + t - pc if t >> 13 == pc >> 13 else self.place(t, mp)
+        falls = name not in ("rts", "rti", "jmp", "bra", "brk")
+        if name == "rts" and (d, pc) in self.m.rtsd:
+            for t, how in self.m.rts_targets(st, pc):
+                td = self.place(t, mpr)
+                if td is not None:
+                    c = self.node(td, t, mpr, "pushed return target")
+                    if c:
+                        calls.append(c)
+            return out, calls
+        if mode in ("rel", "zrel") and name != "bsr":
+            taken = self.m.branch(name, st)
+            if taken is not False:
+                td = tgt(target, mpr)
+                c = self.node(td, target, mpr, "branch target") if td is not None else None
+                if c:
+                    out.append(("branch", c))
+            if taken is True:
+                falls = False
+        if name == "jmp" and mode == "abs" and target < 0xE000:
+            td = tgt(target, mpr)
+            if td is not None:
+                c = self.node(td, target, mpr, "jump target")
+                if c:
+                    out.append(("jump", c))
+        if name in ("jsr", "bsr") and target < 0xE000:
+            td = self.place(target, mpr) if target >> 13 != pc >> 13 else d + target - pc
+            if td is None:
+                self.missing["call target unplaced"] += 1
+                falls = False
+            else:
+                ck = (td, target, mpr)
+                c = self.node(td, target, mpr, "callee")
+                if c:
+                    calls.append(c)
+                if ck in self.m.consumed:
+                    falls = False
+                ex = self.m.fns.get(ck, (None,))[0]
+                after = ex if ex is not None else mpr
+                nd = d + n if pn >> 13 == pc >> 13 else self.place(pn, after)
+        if name == "jmp" and mode in ("ind", "iax"):
+            s = st.copy()
+            for t in self.m.table(ops[0], mode, s, d, pc):
+                td = self.place(t, mpr)
+                if td is not None:
+                    c = self.node(td, t, mpr, "table target")
+                    if c:
+                        calls.append(c)
+        if falls:
+            if nd is None:
+                self.missing["falls into an unplaced window"] += 1
+            else:
+                c = self.node(nd, pn, after, "fall-through" if name not in ("jsr", "bsr") else "after a call")
+                if c:
+                    out.append(("fall" if name not in ("jsr", "bsr") else "cont", c))
+        return out, calls
+
+
+# ------------------------------------------------------------------------------------------- windows
+
+def operand_windows(g, k):
+    """The windows an instruction's data operand reads or writes through, and the windows a pointer it reads
+    through may point into (every window but MPR0 and MPR7, unless the site is in POINTERS)."""
+    d, pc, mpr = k
+    n, name, mode, ops, target = g.dec(d, pc)
+    w = set()
+    if mode in ("abs", "abx", "aby") and name not in ("jmp", "jsr"):
+        w.add(ops[0] >> 13)
+        if mode != "abs":
+            w.add(((ops[0] + 0xFF) & 0xFFFF) >> 13)
+    if mode in ("ind", "iax"):
+        w.add(ops[0] >> 13)
+    if mode in ("izp", "izy", "izx"):
+        w |= set(WINDOWS)
+    if name in ("tst",) and mode in ("tab", "tax"):
+        w.add(ops[1] >> 13)
+    if name in ("tii", "tdd", "tin", "tia", "tai"):
+        w |= {ops[0] >> 13, ops[1] >> 13}
+    if name in ("tma",):
+        w |= {i for i in range(8) if ops[0] >> i & 1}
+    return w & set(WINDOWS)
+
+
+def code_windows(g, k):
+    """The windows a jump, call or fall-through out of the instruction is placed through (its target's bank)."""
+    d, pc, mpr = k
+    n, name, mode, ops, target = g.dec(d, pc)
+    w = set()
+    if target is not None and name in ("jsr", "jmp", "bsr") and mode == "abs" and target < 0xE000 and \
+            target >> 13 != pc >> 13:
+        w.add(target >> 13)
+    if ((pc + n) & 0xFFFF) >> 13 != pc >> 13:
+        w.add(((pc + n) & 0xFFFF) >> 13)
+    return w & set(WINDOWS)
+
+
+def tam_defs(g, k):
+    d, pc, mpr = k
+    n, name, mode, ops, target = g.dec(d, pc)
+    if name != "tam":
+        return set()
+    return {i for i in WINDOWS if ops[0] >> i & 1}
+
+
+def liveness(g):
+    """live[node]: the windows whose bank the node's translation, or the code it goes on to, depends on."""
+    use = {k: operand_windows(g, k) | code_windows(g, k) for k in g.nodes}
+    defs = {k: tam_defs(g, k) for k in g.nodes}
+    preds = collections.defaultdict(set)
+    for k in g.nodes:
+        for _, s in g.succ[k]:
+            preds[s].add(k)
+        for c in g.calls[k]:
+            preds[c].add(k)
+    live = {k: set(use[k]) for k in g.nodes}
+    live = collections.defaultdict(set, live)        # a native routine's marker: no window of the caller
+    work = list(g.nodes)
+    while work:
+        k = work.pop()
+        new = set(use[k])
+        for kind, s in g.succ[k]:
+            new |= live[s] - defs[k]
+        for c in g.calls[k]:
+            new |= live[c]
+        if new != live[k]:
+            live[k] = new
+            work += preds[k]
+    return live
+
+
+def nkey(k):
+    return (k[0], k[1], tuple(-1 if b is None else b for b in k[2]))
+
+
+def proj(k, live):
+    return tuple(k[2][w] if w in live[k] else "*" for w in range(8))
+
+
+# ------------------------------------------------------------------------------------------- stats
+
+def stats(disc, m, g, live):
+    print(f"{MEMORY}: {len(g.reached)} instructions, {len(g.nodes)} nodes (one per instruction and MPRs)")
+    print("  successors codemap did not follow:", dict(g.missing))
+    copies = {}
+    for k in g.nodes:
+        copies.setdefault((k[0], k[1]), set()).add(proj(k, live))
+    tot = sum(len(v) for v in copies.values())
+    print(f"  translated copies after keeping only the live windows: {tot} "
+          f"({tot / len(copies):.2f} per instruction)")
+    print("   copies per instruction:", sorted(collections.Counter(len(v) for v in copies.values()).items()))
+    unk = collections.Counter()
+    for k in g.nodes:
+        p = proj(k, live)
+        for w in operand_windows(g, k) | code_windows(g, k):
+            if p[w] is None:
+                unk[w] += 1
+    print("  nodes that read a window whose bank codemap does not know:", dict(unk))
+    banks = collections.Counter()
+    for k in g.nodes:
+        d, pc, mpr = k
+        n, name, mode, ops, target = g.dec(d, pc)
+        if mode in ("abs", "abx", "aby") and name not in ("jmp", "jsr") and 0x8000 <= ops[0] < 0xE000:
+            banks[(ops[0] >> 13, mpr[ops[0] >> 13])] += 1
+    print("  absolute operands in windows 4-6 by (window, bank):", banks.most_common(30))
+
+
+
+# ------------------------------------------------------------------------------------------- homes
+
+# Bank $40 of BW-RAM: work RAM and the kernel at their logical addresses, and the banks of the stage's most used
+# window state (Richter's code and the stage overlay: MPR4-6 = $6B, $6D, $6E) at theirs. The game writes only
+# work RAM, the kernel's bank $6A and $6E (measured from every store the map reaches: native.py --stores), so
+# every other bank is read only and lives in ROM, as often as the windows it is read through need.
+BW40 = {0xF8: 0x2000, 0x69: 0x4000, 0x6A: 0x6000, 0x6B: 0x8000, 0x6D: 0xA000, 0x6E: 0xC000}
+WRITTEN = {0xF8, 0x6A, 0x6E}
+ROM_LAYOUT_FIRST = 0xC8          # ROM $080000 on: the read-only banks, each at the offset of a window it is read at
+LONG_OPS = {"lda", "sta", "ora", "and", "eor", "adc", "cmp", "sbc"}
+SETS_NZ = {"lda", "ldx", "ldy", "and", "ora", "eor", "adc", "sbc", "cmp", "cpx", "cpy", "inc", "dec", "asl",
+           "lsr", "rol", "ror", "bit"}
+STORES = {"sta", "stx", "sty", "stz"}
+READS_NZ = {"lda", "ldx", "ldy", "and", "ora", "eor", "adc", "sbc", "cmp", "cpx", "cpy", "inc", "dec", "inx",
+            "iny", "dex", "dey", "asl", "lsr", "rol", "ror", "tax", "tay", "txa", "tya", "tsx", "pla", "plx",
+            "ply", "plp", "rti", "tst", "bit", "cla", "clx", "cly"}
+SETS = {"N": READS_NZ - {"trb", "tsb", "cla", "clx", "cly"}, "Z": (READS_NZ | {"trb", "tsb"}) - {"cla", "clx", "cly"},
+        "V": {"adc", "sbc", "clv", "plp", "rti", "tst"},
+        "C": {"adc", "sbc", "cmp", "cpx", "cpy", "asl", "lsr", "rol", "ror", "clc", "sec", "plp", "rti"}}
+READERS = {"N": {"bmi", "bpl", "php"}, "Z": {"beq", "bne", "php"}, "V": {"bvc", "bvs", "php"},
+           "C": {"bcc", "bcs", "adc", "sbc", "rol", "ror", "php"}}
+BRANCH = {"bpl": "bmi", "bmi": "bpl", "bvc": "bvs", "bvs": "bvc", "bcc": "bcs", "bcs": "bcc", "bne": "beq",
+          "beq": "bne"}
+
+
+class Homes:
+    """Where each physical bank lives, by the window it is read through: (SNES bank, 16-bit base)."""
+
+    def __init__(self):
+        self.slots = []              # ROM layout banks: {window: PCE bank}
+        self.at = {}                 # (PCE bank, window) -> index into slots
+        self.states = {}             # (w4, w5, w6) -> index of a ROM bank holding all three at their windows
+
+    def home(self, bank, w):
+        if bank in BW40 and (BW40[bank] == w << 13 or bank in WRITTEN):
+            return 0x40, BW40[bank]
+        k = (bank, w)
+        if k not in self.at:
+            for i, sl in enumerate(self.slots):
+                if w not in sl:
+                    sl[w] = bank
+                    self.at[k] = i
+                    break
+            else:
+                self.slots.append({w: bank})
+                self.at[k] = len(self.slots) - 1
+        return ROM_LAYOUT_FIRST + self.at[k], w << 13
+
+    def state_bank(self, banks):
+        """A ROM bank holding the read-only banks (w4, w5, w6) at $8000, $A000 and $C000 ("*": a window not
+        read), or None if one of them is written (its one home is in bank $40) or not known."""
+        if None in banks or any(b in WRITTEN for b in banks):
+            return None
+        if banks not in self.states:
+            for i, sl in enumerate(self.slots):
+                if all(b == "*" or sl.get(4 + j) in (None, b) for j, b in enumerate(banks)):
+                    break
+            else:
+                self.slots.append({})
+                i = len(self.slots) - 1
+            for j, b in enumerate(banks):
+                if b != "*":
+                    self.slots[i][4 + j] = b
+                    self.at.setdefault((b, 4 + j), i)
+            self.states[banks] = i
+        return ROM_LAYOUT_FIRST + self.states[banks]
+
+
+# What the pointer at an indirect site can point into, by routine and zero page pointer: windows 1-3 (work RAM,
+# the kernel) are "near", 4-6 "far". Read from the routine's assembly and header, and the tables the pointer is
+# loaded from (codemap: the table, the disc's words in it); sites not listed can point anywhere.
+POINTERS = {
+    ("LoadStageEntry", 0x00): {4},          # StageEntryRecords ($9BC2 in stage 0) -> records at $9Bxx
+    ("ExpandStageLists", 0x00): {4},        # StageListRecords ($9B98) -> $9AF7, $9B1E
+    ("ExpandStageLists", 0x02): {3},        # the destination: SaveBuffer, $7D00-$7FFF
+    ("ExpandStageVramRuns", 0x00): {4},     # the table at $9BA0 -> $9BA8...
+    ("TerrainLookupB", 0x0C): {6},          # TerrainProbeTablesB ($C11F) -> $C13B...
+    ("TerrainLookupAltB", 0x0C): {6},
+    ("ScreenMapAt", 0x00): {1},             # $3Dxx: the level map in work RAM
+    ("StageLoad", 0x0A): {3},               # StageScenes / StageScenesSecret, in the kernel's $74xx
+    ("BitmapBitShifted", 0x0C): {5},        # SelectBlockTables: $AAAC + 8 x block
+    ("DrawBlockColumn", 0x04): {5, 6},      # SelectBlockTables: $A9EC + 64 x block (past $C000 from block 88)
+    ("DrawBlockRow", 0x04): {5, 6},
+}
+
+
+# ------------------------------------------------------------------------------------------- hardware
+
+def hw_insn(name, mode, ops):
+    """An instruction that touches the PC Engine's hardware (its I/O page, the VDC's ST0-2, a block move to or
+    from a port, a return from interrupt)."""
+    if name in ("st0", "st1", "st2", "rti"):
+        return True
+    if mode in ("abs", "abx", "aby") and name not in ("jmp", "jsr") and ops[0] < 0x2000:
+        return True
+    if name in ("tii", "tdd", "tin", "tia", "tai") and (ops[0] < 0x2000 or ops[1] < 0x2000):
+        return True
+    if name == "tst" and mode in ("tab", "tax") and ops[1] < 0x2000:
+        return True
+    return False
+
+
+def owners(disc, reached):
+    """{disc offset: (routine name, entry disc offset)} for every reached instruction; reached code no filed
+    routine holds is named by where its contiguous run starts."""
+    out = {}
+    for b in asmbuild.filed_pieces(disc.buf):
+        off = 0
+        for ln in b["text"].split("\n"):
+            if ln.startswith("    "):
+                out[b["disc"] + off] = (b["name"], b["disc"])
+                off += disc.decode(b["disc"] + off, b["run"] + off)[0]
+    runs = sorted(reached)
+    last = None
+    for d, pc in runs:
+        if d in out:
+            last = None
+            continue
+        if last is not None and last[1] == d:
+            out[d] = last[0]
+        else:
+            out[d] = ("loose_%04X_%03X" % (d // 2048, d % 2048), d)
+        last = (out[d], d + disc.decode(d, pc)[0])
+    return out
+
+
+def scan_natives():
+    """Labels the hand-written native routines define (tools/snes/native/*.s)."""
+    have = set()
+    nd = os.path.join(HERE, "native")
+    for f in sorted(os.listdir(nd)) if os.path.isdir(nd) else ():
+        if f.endswith(".s") or f.endswith(".inc"):
+            for ln in open(os.path.join(nd, f)):
+                mm = re.match(r"(Native_\w+|Bios_\w+):", ln)
+                if mm:
+                    have.add(mm.group(1))
+    return have
+
+
+# ------------------------------------------------------------------------------------------- emission
+
+class Emitter:
+    def __init__(self, disc, m, g, live):
+        self.disc, self.m, self.g, self.live = disc, m, g, live
+        self.own = owners(disc, g.reached)
+        self.homes = Homes()
+        self.sids = {}
+        self.count = collections.Counter()
+        self.errors = []
+        self.traps = []              # (id, why, where)
+        self.natives_used = {}       # native label -> why
+        hwr = set()
+        for k in g.nodes:
+            n, name, mode, ops, target = g.dec(k[0], k[1])
+            if hw_insn(name, mode, ops):
+                hwr.add(self.own[k[0]][0])
+        self.hw = hwr | FORCE_NATIVE
+        self.have = scan_natives()
+
+    # ---- names
+    def sid(self, k):
+        p = proj(k, self.live)
+        if p not in self.sids:
+            self.sids[p] = len(self.sids)
+        return self.sids[p]
+
+    def label(self, k):
+        return "N%06X_%04X_%d" % (k[0], k[1], self.sid(k))
+
+    def native_of(self, k):
+        """The native routine a jump or call to node k goes to, if k is in a hardware routine; else None."""
+        if k[0] == "native":
+            lab = "Native_" + SAVE_RESTORE_NAME[(k[1], k[2])]
+            self.natives_used.setdefault(lab, "%04X:%03X run %04X" % (k[1] // 2048, k[1] % 2048, k[2]))
+            return lab
+        name, entry = self.own[k[0]]
+        if name not in self.hw:
+            return None
+        lab = "Native_" + name if k[0] == entry else "Native_%s_%04X" % (name, k[1])
+        self.natives_used.setdefault(lab, "%04X:%03X run %04X" % (k[0] // 2048, k[0] % 2048, k[1]))
+        return lab
+
+    def target(self, k):
+        nat = self.native_of(k)
+        return nat if nat else self.label(k)
+
+    def trap(self, why, k):
+        i = len(self.traps) + 1
+        self.traps.append((i, why, "%04X:%03X %04X %s" % (k[0] // 2048, k[0] % 2048, k[1], self.own[k[0]][0])))
+        self.count["trap: " + why.split(":")[0]] += 1
+        return [("jsl NativeTrap", 4), (".word %d" % i, 2)]
+
+    # ---- flags
+    def flags_live(self, k, flags):
+        """Whether any of flags can be read after node k before every path sets it (calls and returns: yes)."""
+        seen = set()
+        work = [(s, set(flags), 0) for kind, s in self.g.succ[k] if kind != "cont"]
+        n, name, mode, ops, target = self.g.dec(k[0], k[1])
+        if name in ("jsr", "bsr", "rts", "rti") or (name == "jmp" and mode != "abs") or not self.g.succ[k]:
+            return True
+        while work:
+            at, fl, depth = work.pop()
+            if depth > 40 or at[0] == "native":
+                return True
+            if (at, frozenset(fl)) in seen:
+                continue
+            seen.add((at, frozenset(fl)))
+            n, name, mode, ops, target = self.g.dec(at[0], at[1])
+            if any(name in READERS[f] for f in fl):
+                return True
+            if name in ("rts", "rti", "jsr", "bsr", "brk") or (name == "jmp" and mode != "abs"):
+                return True
+            if name[:3] in ("bbr", "bbs") or (name == "jmp" and self.native_of(at)):
+                return True
+            fl2 = {f for f in fl if not (name in SETS[f] and not (name == "bit" and mode == "imm" and f in "NV"))}
+            if not fl2:
+                continue
+            nxt = [s for kind, s in self.g.succ[at] if kind != "cont"]
+            if not nxt:
+                return True
+            for s in nxt:
+                work.append((s, fl2, depth + 1))
+        return False
+
+    # ---- a data bank switch around one instruction
+    def with_db(self, k, sb, insn, name):
+        sw = [("pea $%02X%02X" % (sb, sb), 3), ("plb", 1), ("plb", 1)]
+        back = [("pea $4040", 3), ("plb", 1), ("plb", 1)]
+        nz = self.flags_live(k, "NZ")
+        if name in SETS_NZ and name not in ("bit",):
+            return sw + insn + ([("php", 1)] + back + [("plp", 1)] if nz else back)
+        if nz or name in ("bit", "tsb", "trb"):
+            return [("php", 1)] + sw + [("plp", 1)] + insn + [("php", 1)] + back + [("plp", 1)]
+        return sw + insn + back
+
+    # ---- the program
+    def run(self):
+        g = self.g
+        units = collections.OrderedDict()
+        for k in sorted(g.nodes, key=nkey):
+            name = self.own[k[0]][0]
+            if name in self.hw:
+                continue
+            units.setdefault(name, []).append(k)
+        self.pushed = self.find_pushed_returns()
+        out = [".p816", ".a8", ".i8", ".smart -", '.include "native.inc"', '.segment "GAME"']
+        sizes = collections.Counter()
+        self.tables = []
+        for name, ks in units.items():
+            order = self.layout(name, ks)
+            lines = self.unit(order)
+            sizes[name] = sum(s for _, s in lines)
+            out.append("; ---- " + name)
+            out += [ln for ln, _ in lines]
+        out += self.emit_tables()
+        out += self.exports()
+        stubs = self.stubs()
+        os.makedirs(OUT, exist_ok=True)
+        with open(os.path.join(OUT, "game.s"), "w") as f:
+            f.write("\n".join(out) + "\n")
+        with open(os.path.join(OUT, "stubs.s"), "w") as f:
+            f.write(stubs)
+        info = {"memory": MEMORY, "nodes": len(g.nodes), "units": len(units), "bytes": sum(sizes.values()),
+                "counts": dict(self.count), "errors": self.errors, "traps": self.traps,
+                "hardware_routines": sorted(self.hw), "natives_used": self.natives_used,
+                "natives_missing": sorted(set(self.natives_used) - self.have),
+                "rom_layout": [{("%d" % w): "%02X" % b for w, b in sorted(sl.items())} for sl in self.homes.slots],
+                "states": {" ".join("%02X" % b if isinstance(b, int) else b for b in k): "%02X" % (ROM_LAYOUT_FIRST + v) for k, v in
+                           self.homes.states.items()},
+                "sizes": dict(sizes.most_common())}
+        with open(os.path.join(OUT, "game.json"), "w") as f:
+            json.dump(info, f, indent=1, sort_keys=True)
+        print(f"{MEMORY}: {len(g.nodes)} nodes in {len(units)} units -> {info['bytes']:,} B of 65816; "
+              f"{len(self.hw)} hardware routines go native ({len(info['natives_missing'])} not written yet); "
+              f"{len(self.traps)} traps; {len(self.errors)} errors")
+        for kk, v in sorted(self.count.items(), key=lambda kv: -kv[1]):
+            print(f"  {v:6}  {kk}")
+        return info
+
+    def layout(self, name, ks):
+        """Emission order: chains of fall-throughs from the routine's entries, then the rest."""
+        mine = set(ks)
+        fall = {}
+        for k in ks:
+            for kind, s in self.g.succ[k]:
+                if kind in ("fall", "cont") and s in mine:
+                    fall[k] = s
+        has_pred = set(fall.values())
+        starts = sorted([k for k in ks if k not in has_pred], key=lambda k: (self.sid(k), nkey(k)))
+        order, done = [], set()
+        for st in starts + sorted(ks, key=lambda k: (self.sid(k), nkey(k))):
+            cur = st
+            while cur is not None and cur not in done:
+                order.append(cur)
+                done.add(cur)
+                cur = fall.get(cur)
+        return order
+
+    def unit(self, order):
+        lines = []
+        for i, k in enumerate(order):
+            d, pc, mpr = k
+            n, name, mode, ops, target = self.g.dec(d, pc)
+            lines.append(("%s:" % self.label(k), 0))
+            for text, size in self.insn(k, n, name, mode, ops, target):
+                lines.append(("    " + text, size))
+            nxt = [s for kind, s in self.g.succ[k] if kind in ("fall", "cont")]
+            following = order[i + 1] if i + 1 < len(order) else None
+            if nxt and nxt[0] != following:
+                lines.append(("    jmp %s" % self.target(nxt[0]), 3))
+                self.count["fall-through jump"] += 1
+            elif not nxt and name not in ("rts", "rti", "jmp", "bra", "brk") and not (
+                    name in ("jsr", "bsr") and (d, pc, mpr) and self.consumed_call(k)) and \
+                    not any(kind in ("branch",) for kind, _ in self.g.succ[k] if name == "bra"):
+                if not self.never_falls(k, name, mode):
+                    lines += [("    " + t, s) for t, s in self.trap("falls into code the map does not reach", k)]
+        return self.relax(lines)
+
+    def consumed_call(self, k):
+        d, pc, mpr = k
+        n, name, mode, ops, target = self.g.dec(d, pc)
+        if target is None or target >= 0xE000:
+            return False
+        td = self.g.place(target, mpr) if target >> 13 != pc >> 13 else d + target - pc
+        return (td, target, mpr) in self.m.consumed
+
+    def never_falls(self, k, name, mode):
+        if mode in ("rel", "zrel") and name != "bsr":
+            return self.m.branch(name, self.g.nodes[k]) is True
+        return False
+
+    def relax(self, lines):
+        pos, at = {}, 0
+        for text, size in lines:
+            if text.endswith(":") and not text.startswith(" "):
+                pos[text[:-1]] = at
+            at += size
+        out, at = [], 0
+        for text, size in lines:
+            mm = re.match(r"    @BR (\w+) (\w+)$", text)
+            if mm:
+                op, tl = mm.groups()
+                if tl in pos and -120 < pos[tl] - (at + 2) < 120:
+                    out.append(("    %s %s" % (op, tl), 2))
+                    at += 2
+                    self.count["branch short"] += 1
+                else:
+                    out.append(("    %s *+5" % BRANCH[op], 2))
+                    out.append(("    jmp %s" % tl, 3))
+                    at += 5
+                    self.count["branch over a jump"] += 1
+                continue
+            out.append((text, size))
+            at += size
+        return out
+
+    def find_pushed_returns(self):
+        """LDA #hi, PHA, LDA #lo, PHA: a return address the code pushes for a later RTS (the address less one):
+        the immediates become the translated target's address less one."""
+        out = {}
+        for k in self.g.nodes:
+            seq = [k]
+            for _ in range(3):
+                nx = [s for kind, s in self.g.succ[seq[-1]] if kind == "fall"]
+                if len(nx) != 1:
+                    break
+                seq.append(nx[0])
+            if len(seq) != 4:
+                continue
+            dd = [self.g.dec(x[0], x[1]) for x in seq]
+            if [x[1] for x in dd] != ["lda", "pha", "lda", "pha"] or dd[0][2] != "imm" or dd[2][2] != "imm":
+                continue
+            t = ((dd[0][3][0] << 8) | dd[2][3][0]) + 1
+            d, pc, mpr = k
+            td = d + t - pc if t >> 13 == pc >> 13 else self.g.place(t, mpr)
+            tk = (td, t, mpr)
+            if tk not in self.g.nodes:
+                continue
+            out[seq[0]] = (">", tk)
+            out[seq[2]] = ("<", tk)
+        return out
+
+    def emit_tables(self):
+        out = ["", "; ---- jump tables, rebuilt with the translated addresses"]
+        for lab, entries in self.tables:
+            out.append(lab + ":")
+            for e in entries:
+                out.append("    .addr %s" % e)
+        return out
+
+    def exports(self):
+        """E_<disc>_<run>__<MPR3-6> for every entry codemap followed (a routine's start, under the banks it was
+        entered with): what the native routines call. R_<routine>__<MPR3-6> names the filed ones."""
+        out = ["", "; ---- entries the native routines call: E_<disc>_<run>__<MPR3-MPR6>, R_<routine>__<MPR3-MPR6>"]
+        done = set()
+        for key in sorted(self.m.keep, key=nkey):
+            k = (key[0], key[1], key[2])
+            if k not in self.g.nodes or self.own[k[0]][0] in self.hw:
+                continue
+            st = "".join("%02X" % b if b is not None else "xx" for b in k[2][3:7])
+            lab = self.label(k)
+            for alias in ("E_%06X_%04X__%s" % (k[0], k[1], st),
+                          ("R_%s__%s" % (self.own[k[0]][0], st)) if self.own[k[0]][1] == k[0] else None):
+                if alias and alias not in done:
+                    done.add(alias)
+                    out += ["%s := %s" % (alias, lab), ".export %s" % alias]
+        return out
+
+    def stubs(self):
+        out = ["; stubs.s -- generated by native.py: each native routine the translated code calls that is not",
+               "; written yet stops the SA-1 with its number (game.json, natives_missing).",
+               ".p816", ".a8", ".i8", '.include "native.inc"', '.segment "GAME"']
+        for i, lab in enumerate(sorted(set(self.natives_used) - self.have)):
+            out += ["%s:" % lab, "    jsl NativeMissing", "    .word %d" % i]
+        return "\n".join(out) + "\n"
+
+    # ---- one instruction
+    def insn(self, k, n, name, mode, ops, target):
+        c = self.count
+        d, pc, mpr = k
+        st = self.g.nodes[k]
+        succ = dict((kind, s) for kind, s in self.g.succ[k])
+        if name in BRANCH:
+            c["branch"] += 1
+            s = succ.get("branch")
+            if s is None:
+                if self.m.branch(name, st) is False:
+                    return []
+                return [("%s *+6" % BRANCH[name], 2)] + self.trap("branch to code not followed", k)
+            return self.branch(k, name, s)
+        if name == "bra":
+            s = succ.get("branch")
+            return [("jmp %s" % self.target(s), 3)] if s else self.trap("bra to code not followed", k)
+        if name in ("jsr", "bsr"):
+            if target >= 0xE000:
+                c["System Card call, native"] += 1
+                lab = "Bios_%04X" % target
+                self.natives_used.setdefault(lab, "BIOS")
+                return [("jsr %s" % lab, 3)]
+            cs = self.g.calls[k]
+            if not cs:
+                return self.trap("call to code not followed", k)
+            c["jsr"] += 1
+            return [("jsr %s" % self.target(cs[0]), 3)]
+        if name == "jmp" and mode == "abs":
+            if target >= 0xE000:
+                lab = "Bios_%04X" % target
+                self.natives_used.setdefault(lab, "BIOS")
+                return [("jmp %s" % lab, 3)]
+            s = succ.get("jump")
+            if s is None:
+                return self.trap("jump to code not followed", k)
+            c["jmp"] += 1
+            return [("jmp %s" % self.target(s), 3)]
+        if name == "jmp":
+            return self.jump_indirect(k, mode, ops, st)
+        if name == "rts":
+            if (d, pc) in self.m.rtsd:
+                return self.trap("rts to a pushed address", k)
+            return [("rts", 1)]
+        if name in ("brk", "set", "txs"):
+            return self.trap("instruction with no native form: " + name, k)
+        if name in ("csl", "csh"):
+            c[name + ": nothing"] += 1
+            return []
+        if name == "nop":
+            return [("nop", 1)]
+        if name == "tam":
+            c["tam: the next translated copy"] += 1
+            return []
+        if name == "tma":
+            ws = [i for i in range(8) if ops[0] >> i & 1]
+            b = mpr[ws[0]]
+            if b is None:
+                return self.trap("tma of a window whose bank is not known", k)
+            c["tma: the bank, a constant"] += 1
+            if self.flags_live(k, "NZ"):
+                return [("php", 1), ("lda #$%02X" % b, 2), ("plp", 1)]
+            return [("lda #$%02X" % b, 2)]
+        if name in ("cla", "clx", "cly"):
+            r = name[2]
+            if self.flags_live(k, "NZ"):
+                return [("php", 1), ("ld%s #0" % r, 2), ("plp", 1)]
+            return [("ld%s #0" % r, 2)]
+        if name in ("sax", "say", "sxy"):
+            seq = {"sax": [("pha", 1), ("txa", 1), ("plx", 1)], "say": [("pha", 1), ("tya", 1), ("ply", 1)],
+                   "sxy": [("phx", 1), ("tyx", 1), ("ply", 1)]}[name]
+            if self.flags_live(k, "NZ"):
+                return [("php", 1)] + seq + [("plp", 1)]
+            return seq
+        if name in ("tii", "tdd", "tin", "tia", "tai"):
+            return self.block(k, name, ops)
+        if name == "tst":
+            return self.tst(k, mode, ops)
+        if name[:3] in ("bbr", "bbs"):
+            bit = int(name[3])
+            s = succ.get("branch")
+            jmp = [("jmp %s" % self.target(s), 3)] if s else self.trap("bbr/bbs to code not followed", k)
+            jsz = sum(sz for _, sz in jmp)
+            cond = "beq" if name[:3] == "bbr" else "bne"
+            c["bbr/bbs"] += 1
+            return [("php", 1), ("pha", 1), ("lda z:$%02X" % ops[0], 2), ("and #$%02X" % (1 << bit), 2),
+                    ("%s *+6" % cond, 2), ("pla", 1), ("plp", 1), ("bra *+%d" % (4 + jsz), 2),
+                    ("pla", 1), ("plp", 1)] + jmp
+        if name[:3] in ("rmb", "smb"):
+            bit = int(name[3])
+            op = "trb" if name[:3] == "rmb" else "tsb"
+            c["rmb/smb"] += 1
+            return [("php", 1), ("pha", 1), ("lda #$%02X" % (1 << bit), 2), ("%s z:$%02X" % (op, ops[0]), 2),
+                    ("pla", 1), ("plp", 1)]
+        if mode in ("imp", "acc"):
+            c["plain"] += 1
+            return [(name if mode == "imp" else name + " a", 1)]
+        if mode == "imm":
+            pushed = self.pushed.get(k)
+            if pushed:
+                c["pushed return address: translated"] += 1
+                return [("%s #%s(%s-1)" % (name, pushed[0], self.target(pushed[1])), 2)]
+            c["plain"] += 1
+            return [("%s #$%02X" % (name, ops[0]), 2)]
+        if mode in ("zp", "zpx", "zpy"):
+            c["zero page"] += 1
+            suf = {"zp": "", "zpx": ",x", "zpy": ",y"}[mode]
+            return [("%s z:$%02X%s" % (name, ops[0], suf), 2)]
+        if mode in ("izp", "izy", "izx"):
+            return self.indirect(k, name, mode, ops[0])
+        if mode in ("abs", "abx", "aby"):
+            return self.absolute(k, name, mode, ops[0])
+        return self.trap("mode not handled: %s %s" % (name, mode), k)
+
+    def branch(self, k, op, s):
+        nat = self.native_of(s)
+        if nat is None and self.own[s[0]] == self.own[k[0]]:
+            return [("@BR %s %s" % (op, self.label(s)), 5)]
+        return [("%s *+5" % BRANCH[op], 2), ("jmp %s" % self.target(s), 3)]
+
+    def absolute(self, k, name, mode, addr):
+        c = self.count
+        d, pc, mpr = k
+        suf = {"abs": "", "abx": ",x", "aby": ",y"}[mode]
+        w = addr >> 13
+        if addr < 0x2000 or w == 7:
+            return self.trap("operand in the I/O page or the card in logic code: %04X" % addr, k)
+        if addr < 0x2200:
+            # the zero page and the stack, $2000-$21FF: in I-RAM at $00:0000-$01FF
+            if mode == "abs" or (mode == "abx" and name not in ("stx", "ldx", "cpx", "cpy")):
+                c["absolute: zero page or stack, direct"] += 1
+                return [("%s z:$%02X%s" % (name, addr & 0xFF, suf), 2)] if addr < 0x2100 else \
+                    self.long_or_db(k, name, mode, 0x00, addr & 0x1FF, suf)
+            return self.long_or_db(k, name, mode, 0x00, addr & 0x1FF, suf)
+        b = mpr[w]
+        if b is None:
+            return self.trap("absolute operand in a window whose bank is not known: %04X" % addr, k)
+        sb, base = self.homes.home(b, w)
+        ea = base | (addr & 0x1FFF)
+        if name in STORES or name in ("inc", "dec", "asl", "lsr", "rol", "ror", "tsb", "trb"):
+            if b not in WRITTEN and w > 1:
+                self.errors.append("store into bank $%02X, measured read only, at %s" % (b, self.label(k)))
+        if sb == 0x40:
+            c["absolute: as written" if ea == addr else "absolute: moved within bank $40"] += 1
+            return [("%s a:$%04X%s" % (name, ea, suf), 3)]
+        return self.long_or_db(k, name, mode, sb, ea, suf)
+
+    def long_or_db(self, k, name, mode, sb, ea, suf):
+        if name in LONG_OPS and mode in ("abs", "abx"):
+            self.count["absolute: long"] += 1
+            return [("%s f:$%02X%04X%s" % (name, sb, ea, suf), 4)]
+        self.count["absolute: data bank switched"] += 1
+        return self.with_db(k, sb, [("%s a:$%04X%s" % (name, ea, suf), 3)], name)
+
+    def indirect(self, k, name, mode, zp):
+        """Through a pointer in the zero page. The 65816's (dp),Y reads the data bank at the pointer: bank $40
+        has work RAM and the kernel where the logical map has them, and MPR4-6's banks when they are the
+        ones it holds; otherwise the windows the pointer can point into (POINTERS, else all) are read from a
+        ROM bank holding this copy's banks at their windows. A pointer that can be either is told by its top
+        bit (below $8000: bank $40)."""
+        c = self.count
+        d, pc, mpr = k
+        txt = {"izp": "(z:$%02X)", "izy": "(z:$%02X),y", "izx": "(z:$%02X,x)"}[mode] % zp
+        insn = [("%s %s" % (name, txt), 2)]
+        W = POINTERS.get((self.own[d][0], zp), set(WINDOWS))
+        near = W & {1, 2, 3}
+        if 3 in near and mpr[3] != 0x6A:
+            return self.trap("pointer into MPR3, whose bank is $%s" % ("%02X" % mpr[3] if mpr[3] else "??"), k)
+        far = sorted(W & {4, 5, 6})
+        need = [w for w in far if not (mpr[w] in BW40 and BW40[mpr[w]] == w << 13)]
+        if not need:
+            c["indirect: bank $40 as the logical map"] += 1
+            return insn
+        if name in STORES:
+            return self.trap("store through a pointer into a read-only bank's window", k)
+        banks = tuple(mpr[w] if w in far else "*" for w in (4, 5, 6))
+        sb = self.homes.state_bank(banks)
+        if sb is None:
+            fpath = self.trap("pointer into MPR4-6 %s" % ("/".join("%02X" % b if isinstance(b, int) else str(b)
+                                                                      for b in banks)), k)
+        else:
+            fpath = self.with_db(k, sb, insn, name)
+        if not near:
+            c["indirect: the windows' ROM bank"] += 1
+            return fpath
+        if mode == "izx":
+            return self.trap("(zp,x) that can be near or far", k)
+        fsz = sum(s for _, s in fpath)
+        c["indirect: by the pointer's top bit"] += 1
+        # php: BIT sets N, V and Z; the PLP on each path puts back the flags the instruction comes in with
+        return [("php", 1), ("bit z:$%02X" % ((zp + 1) & 0xFF), 2), ("bmi *+%d" % (2 + 1 + 2 + 2), 2), ("plp", 1)] + \
+            insn + [("bra *+%d" % (2 + 1 + fsz), 2), ("plp", 1)] + fpath
+
+    def jump_indirect(self, k, mode, ops, st):
+        d, pc, mpr = k
+        cs = self.g.calls[k]
+        if mode == "iax":
+            # JMP (abs,X): the table's words as translated addresses, in the code bank, read with the same X
+            words = self.m.words(ops[0], 0, None, mpr)
+            if not words:
+                return self.trap("jump table with no words found", k)
+            ents = []
+            for t in words:
+                td = d + t - pc if t >> 13 == pc >> 13 else self.g.place(t, mpr)
+                tk = (td, t, mpr)
+                ents.append(self.target(tk) if tk in self.g.nodes else "NativeTrapTable")
+            lab = "T_%s" % self.label(k)
+            self.tables.append((lab, ents))
+            self.count["jump table rebuilt"] += 1
+            return [("jmp (%s,x)" % lab, 3)]
+        # JMP (abs): the pointer's possible values are the words of the table it was loaded from (codemap): a
+        # compare on each, high byte then low
+        lo = st.read(ops[0])
+        if not cs:
+            return self.trap("jump through a pointer with no known value", k)
+        out = [("php", 1), ("pha", 1)]
+        if ops[0] < 0x20FF:
+            ld = lambda a: ("lda z:$%02X" % (a & 0xFF), 2)
+        else:
+            ld = lambda a: ("lda a:$%04X" % a, 3)
+        for tk in cs:
+            t = tk[1] if tk[0] != "native" else tk[2]
+            hi, lo = ld((ops[0] + 1) & 0xFFFF), ld(ops[0])
+            # lda hi, cmp, bne next; lda lo, cmp, bne next; pla, plp, jmp
+            size = hi[1] + 2 + 2 + lo[1] + 2 + 2 + 1 + 1 + 3
+            out += [hi, ("cmp #$%02X" % (t >> 8), 2), ("bne *+%d" % (size - hi[1] - 2), 2),
+                    lo, ("cmp #$%02X" % (t & 0xFF), 2), ("bne *+%d" % (size - hi[1] - 4 - lo[1] - 2), 2),
+                    ("pla", 1), ("plp", 1), ("jmp %s" % self.target(tk), 3)]
+        self.count["jump through a pointer: compared"] += 1
+        return out + [("pla", 1), ("plp", 1)] + self.trap("jump through a pointer to a value not listed", k)
+
+    def block(self, k, name, ops):
+        """A block move in game logic: memory to memory, both ends resolved here; the native helper moves
+        the bytes (TAI: the source's two bytes in turn; TIA: the destination's)."""
+        d, pc, mpr = k
+        src, dst, ln = ops
+        ends = []
+        for a in (src, dst):
+            w = a >> 13
+            if a < 0x2200:
+                ends.append((0x00, a & 0x1FF))
+                continue
+            b = mpr[w]
+            if b is None:
+                return self.trap("block move in a window whose bank is not known", k)
+            sb, base = self.homes.home(b, w)
+            ends.append((sb, base | (a & 0x1FFF)))
+        self.count["block move: native helper"] += 1
+        kind = ["tii", "tdd", "tin", "tia", "tai"].index(name)
+        return [("jsr NativeBlock", 3), (".byte %d" % kind, 1),
+                (".faraddr $%02X%04X, $%02X%04X" % (ends[0] + ends[1]), 6), (".word $%04X" % ln, 2)]
+
+    def tst(self, k, mode, ops):
+        """TST #imm, operand: N and V from the byte, Z from imm AND byte; A and C kept. The byte is loaded with
+        the flags and A pushed; NativeTst writes the flags TST gives into the pushed P."""
+        imm, addr = ops[0], ops[1]
+        if mode in ("tzp", "tzx"):
+            ld = [("lda z:$%02X%s" % (addr, ",x" if mode == "tzx" else ""), 2)]
+        else:
+            ld = self.absolute(k, "lda", "abx" if mode == "tax" else "abs", addr)
+        self.count["tst"] += 1
+        return [("php", 1), ("pha", 1), ("lda #$%02X" % imm, 2), ("pha", 1)] + ld + \
+            [("jsr NativeTst", 3), ("pla", 1), ("pla", 1), ("plp", 1)]
+
+
+def filed_names(*files):
+    out = set()
+    for f in files:
+        for ln in open(os.path.join(TOP, "asm", "rondo", f)):
+            if ln.startswith("; @routine "):
+                out.add(ln.split()[3])
+    return out
+
+
+# Families that go native whole, whatever their instructions: the PSG sound driver and its calls (an SPC700 driver
+# replaces them), ADPCM and CD audio (MSU-1), the backup memory (SRAM) and the disc loading (LoadSceneScript and
+# its parts: placing a scene's data is decided at build time).
+FORCE_NATIVE = filed_names("audio/adpcm.s", "audio/adpcm_read.s", "audio/sound_calls.s", "audio/sound_driver.s",
+                           "system/disc_load.s")
+
+
+def main():
+    patch_codemap()
+    disc, mems, m = build_map()
+    g = Graph(disc, m)
+    live = liveness(g)
+    if "--stats" in sys.argv:
+        stats(disc, m, g, live)
+        return 0
+    Emitter(disc, m, g, live).run()
+    return 0
+
+
+if __name__ == "__main__":
+    sys.setrecursionlimit(200000)
+    threading.stack_size(1 << 30)
+    rc = []
+
+    def guarded():
+        try:
+            rc.append(main())
+        except SystemExit as e:
+            print(e)
+            rc.append(1)
+    th = threading.Thread(target=guarded)
+    th.start()
+    th.join()
+    sys.exit(rc[0] if rc else 1)

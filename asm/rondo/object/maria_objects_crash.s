@@ -28,7 +28,7 @@ MariaCrash1Clear:
 ; Entry: zRichterObject the slot. Exit: waiting, A her frame, N, Z and C from comparing it with $52; else as
 ; MariaCrash1Clear or MariaCrash1Enter.
 MariaCrash1Start:
-    ldx z:zClimbStepBefore
+    ldx z:zRichterObject
     lda a:OBJ_STATE
     cmp #$09
     beq MariaCrash1Clear
@@ -112,7 +112,7 @@ MariaCrash1Wait:
 ; Entry: zRichterObject the slot. Exit: met, A 1; released, as MariaObjectFrame24Next; else as
 ; MariaObjectFarOffScreen, or ClearObject.
 MariaCrash1Come:
-    ldx z:zClimbStepBefore
+    ldx z:zRichterObject
     jsr MariaObjectMove
     lda a:OBJ_STATE
     cmp #$09
@@ -151,7 +151,7 @@ MariaCrash1Come_at1:
 ; WAITS: no.
 ; Entry: zRichterObject the slot. Exit: on screen, as MariaObjectFarOffScreen; else as MariaCrash1Enter.
 MariaCrash1Cross:
-    ldx z:zClimbStepBefore
+    ldx z:zRichterObject
     bsr MariaObjectFrameByPlayerFrame
     jsr MariaObjectMove
     bsr MariaObjectFarOffScreen
@@ -180,7 +180,7 @@ MariaCrash1Cross_at0:
 ; WAITS: no.
 ; Entry: zRichterObject the slot. Exit: met, as MariaObjectFrame25; else as MariaCrash1Leave.
 MariaCrash1Go:
-    ldx z:zClimbStepBefore
+    ldx z:zRichterObject
     jsr MariaObjectMove
     bsr MariaObjectFrame25
     lda z:zFieldD2

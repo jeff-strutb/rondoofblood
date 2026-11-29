@@ -57,12 +57,14 @@ static bool off_in_middle(uint8_t slot)
 uint8_t MariaKind2(void)
 {
     uint8_t index;
+    uint8_t lo;
     uint16_t target;
 
     jsr_push(0xC94E);
     index = MariaStateDoubled().first;
     jsr_pop();
-    target = (uint16_t)(TBL8(MariaKind2States, index) | (TBL8(MariaKind2States, index + 1) << 8));
+    lo = TBL8(MariaKind2States, index);
+    target = (uint16_t)(lo | (TBL8(MariaKind2States, index + 1) << 8));
     switch (target) {
     case K2_START:
         return MariaKind2Start();

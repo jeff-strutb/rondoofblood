@@ -3,7 +3,8 @@
 ; WHAT IT DOES: The handler of kind 12, item 4's second object: its state's routine from MariaItem4ExtraStates.
 ; HOW: MariaStateDoubled, then the JMP (table,X).
 ; WAITS: no.
-; Entry: zRichterObject the slot. Exit: the processor as the state's routine left it.
+; Entry: zRichterObject the slot. Exit: X (the result) as the state's routine leaves it, the slot; MariaRunObjects
+; reads nothing else.
 MariaItem4Extra:
     jsr MariaStateDoubled
     jmp (MariaItem4ExtraStates,x)
@@ -15,10 +16,9 @@ MariaItem4Extra:
 ; cleared.
 ; HOW: Her OBJ_STATE, OBJ_Y_HI and OBJ_SUBSTATE; the JMP to MariaObjectFallStart7, or to ClearObject.
 ; WAITS: no.
-; Entry: zRichterObject the slot. Exit: waiting, A her step, N, Z and C from comparing it with 1; else as the routine
-; jumped to.
+; Entry: zRichterObject the slot. Exit: X the slot (the result).
 MariaItem4ExtraStart:
-    ldx z:zClimbStepBefore
+    ldx z:zRichterObject
     lda a:OBJ_STATE
     cmp #$10
     bne MariaItem4ExtraStart_at0
@@ -45,9 +45,9 @@ MariaItem4ExtraStart_clear:
 ; HOW: MariaObjectFromPlayer, MariaObjectAnimationTick, MariaObjectMove, MariaObjectFallCapped, MariaObjectNearPlayer's
 ; carry, a BSR to MariaObjectAbovePlayer, the tail JMP to MariaObjectNextState.
 ; WAITS: no.
-; Entry: zRichterObject the slot. Exit: as the last step or the routine jumped to.
+; Entry: zRichterObject the slot. Exit: X the slot (the result).
 MariaItem4ExtraFollow:
-    ldx z:zClimbStepBefore
+    ldx z:zRichterObject
     jsr MariaObjectFromPlayer
     jsr MariaObjectAnimationTick
     jsr MariaObjectMove
@@ -77,9 +77,9 @@ MariaItem4ExtraFollow_at0:
 ; her at her X less OBJ_HELD_X_OFFSET; when she leaves item 4's state, or is below the screen, it is cleared.
 ; HOW: MariaObjectFromPlayer, MariaObjectAnimationTick, MariaObjectAbovePlayer; the tail JMPs to ClearObject.
 ; WAITS: no.
-; Entry: zRichterObject the slot. Exit: held, A her Y's high byte less one, N and Z from it; else as ClearObject.
+; Entry: zRichterObject the slot. Exit: X the slot (the result).
 MariaItem4ExtraHeld:
-    ldx z:zClimbStepBefore
+    ldx z:zRichterObject
     jsr MariaObjectFromPlayer
     lda a:OBJ_FRAME
     cmp #$42
@@ -109,7 +109,8 @@ MariaItem4ExtraHeld_at2:
 ; MariaSequenceObjectStates (start, rise, turn, fall).
 ; HOW: MariaStateDoubled, then the JMP (table,X).
 ; WAITS: no.
-; Entry: zRichterObject the slot. Exit: the processor as the state's routine left it.
+; Entry: zRichterObject the slot. Exit: X (the result) as the state's routine leaves it, the slot; MariaRunObjects
+; reads nothing else.
 MariaSequenceObject:
     jsr MariaStateDoubled
     jmp (MariaSequenceObjectStates,x)
@@ -121,9 +122,9 @@ MariaSequenceObject:
 ; HOW: MariaObjectFromPlayer, MariaObjectAtPlayerPlace, MariaSetVelocityXFromTable, MariaObjectFacingVelocity,
 ; MariaObjectStartAnimation.
 ; WAITS: no.
-; Entry: zRichterObject the slot. Exit: A $11, N and Z from it; the rest as MariaObjectStartAnimation left it.
+; Entry: zRichterObject the slot. Exit: X the slot (the result).
 MariaSequenceObjectStart:
-    ldx z:zClimbStepBefore
+    ldx z:zRichterObject
     jsr MariaObjectFromPlayer
     jsr MariaObjectAtPlayerPlace
     lda #$03
@@ -155,9 +156,9 @@ MariaSequenceObjectStart:
 ; HOW: Her OBJ_STATE and OBJ_FRAME; MariaObjectMove, MariaObjectStopX, MariaObjectNextState, on into
 ; MariaObjectFrameFromPlayer; the branch to MariaSequenceObjectClear.
 ; WAITS: no.
-; Entry: zRichterObject the slot. Exit: as MariaObjectFrameFromPlayer, or ClearObject.
+; Entry: zRichterObject the slot. Exit: X the slot (the result).
 MariaSequenceObjectRise:
-    ldx z:zClimbStepBefore
+    ldx z:zRichterObject
     lda a:OBJ_STATE
     cmp #$11
     bne MariaSequenceObjectClear
@@ -173,7 +174,7 @@ MariaSequenceObjectRise:
 ; WHAT IT DOES: Clears kind 10's object when she has left the sequence's state.
 ; HOW: The tail JMP to ClearObject through the kernel's vector.
 ; WAITS: no.
-; Entry: X the object. Exit: all registers and flags kept.
+; Entry: X the object. Exit: X kept.
 MariaSequenceObjectClear:
     jmp VecClearObject
 
@@ -185,10 +186,9 @@ MariaSequenceObjectClear:
 ; HOW: MariaObjectMove, a BSR to MariaObjectFrameFromPlayer; the velocity tables, MariaObjectFacingVelocity; the tail
 ; JMP to MariaObjectNextState.
 ; WAITS: no.
-; Entry: zRichterObject the slot. Exit: waiting, A her frame, N, Z and C from comparing it with $46; else as the routine
-; jumped to.
+; Entry: zRichterObject the slot. Exit: X the slot (the result).
 MariaSequenceObjectTurn:
-    ldx z:zClimbStepBefore
+    ldx z:zRichterObject
     lda a:OBJ_STATE
     cmp #$11
     bne MariaSequenceObjectClear
@@ -219,9 +219,9 @@ MariaSequenceObjectTurn_at0:
 ; on; then it is cleared.
 ; HOW: DEC of OBJ_HURT_TIMER; MariaObjectMove, MariaObjectFallCapped, MariaObjectMarkOn; the tail JMP to ClearObject.
 ; WAITS: no.
-; Entry: zRichterObject the slot. Exit: as MariaObjectMarkOn, or ClearObject.
+; Entry: zRichterObject the slot. Exit: X the slot (the result).
 MariaSequenceObjectFall:
-    ldx z:zClimbStepBefore
+    ldx z:zRichterObject
     dec a:OBJ_HURT_TIMER,x
     beq MariaSequenceObjectFall_at0
     jsr MariaObjectMove

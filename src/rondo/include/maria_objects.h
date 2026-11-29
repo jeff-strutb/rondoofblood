@@ -159,6 +159,18 @@ uint8_t MariaObjectKind9(void);
 void MariaObjectClearAfterSpeeds(uint8_t object);
 void MariaObjectFallStart7(uint8_t object);
 
+/* object/maria_objects_kind10.c */
+uint8_t MariaItem4Extra(void);
+uint8_t MariaItem4ExtraStart(void);
+uint8_t MariaItem4ExtraFollow(void);
+uint8_t MariaItem4ExtraHeld(void);
+uint8_t MariaSequenceObject(void);
+uint8_t MariaSequenceObjectStart(void);
+uint8_t MariaSequenceObjectRise(void);
+void MariaSequenceObjectClear(uint8_t slot);
+uint8_t MariaSequenceObjectTurn(void);
+uint8_t MariaSequenceObjectFall(void);
+
 /* object/maria_objects_probe.c: the terrain at a point offset from an object; each answer as A leaves it. */
 uint8_t MariaObjectProbe(uint8_t object);
 uint8_t MariaObjectProbeAt(uint8_t object, uint8_t across, uint8_t down);

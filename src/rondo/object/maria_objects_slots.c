@@ -307,9 +307,11 @@ void abi_MariaRunCompanions(void)
 uint8_t MariaRunCompanionKind(uint8_t slot)
 {
     uint8_t doubled = (uint8_t)(RD8(OBJ->kind[slot]) << 1);
+    uint8_t lo;
     uint16_t target;
 
-    target = (uint16_t)(TBL8(MariaCompanionHandlers, doubled) | (TBL8(MariaCompanionHandlers, doubled + 1) << 8));
+    lo = TBL8(MariaCompanionHandlers, doubled);
+    target = (uint16_t)(lo | (TBL8(MariaCompanionHandlers, doubled + 1) << 8));
     switch (target) {
     case HANDLER_NONE:
         return MariaObjectSlot();

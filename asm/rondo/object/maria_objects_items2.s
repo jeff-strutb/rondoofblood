@@ -18,7 +18,7 @@ MariaItem3:
 ; WAITS: no.
 ; Entry: zRichterObject the slot. Exit: as MariaObjectStartAnimation.
 MariaItem3Start:
-    ldx z:zClimbStepBefore
+    ldx z:zRichterObject
     jsr MariaObjectFromPlayer
     lda #$F0
     sta z:zTemp04
@@ -56,7 +56,7 @@ MariaItem3Start:
 ; WAITS: no.
 ; Entry: zRichterObject the slot. Exit: as MariaObjectVelocityFromWork, or MariaObjectNextState.
 MariaItem3Fly:
-    ldx z:zClimbStepBefore
+    ldx z:zRichterObject
     jsr MariaObjectMove
     jsr MariaObjectAnimationRunning
     bne MariaItem3Fly_at0
@@ -83,7 +83,7 @@ MariaItem3Fly_at0:
 ; WAITS: no.
 ; Entry: zRichterObject the slot. Exit: as the last test, or ClearObject.
 MariaItem3Rush:
-    ldx z:zClimbStepBefore
+    ldx z:zRichterObject
     jsr MariaObjectAnimationTick
     lda a:OBJ_FLY_SPEED_LO,x
     clc
@@ -126,7 +126,7 @@ MariaItem3Rush_at0:
 ; WAITS: no.
 ; Entry: zRichterObject the slot. Exit: the processor as the last step left it.
 MariaItem6:
-    ldx z:zClimbStepBefore
+    ldx z:zRichterObject
     lda a:OBJ_STATE,x
     bne MariaItem6_at0
     jsr MariaObjectFromPlayer
@@ -254,7 +254,7 @@ MariaItem6_at10:
 ; WAITS: no.
 ; Entry: zRichterObject the slot. Exit: as the routine run into or branched to.
 MariaItem6Piece:
-    ldx z:zClimbStepBefore
+    ldx z:zRichterObject
     lda a:OBJ_STATE,x
     bne MariaItem6PieceFly
     txa
@@ -328,7 +328,7 @@ MariaItem6PieceFly_at0:
 ; WAITS: no.
 ; Entry: zRichterObject the slot. Exit: the processor as the last step left it.
 MariaItem8:
-    ldx z:zClimbStepBefore
+    ldx z:zRichterObject
     lda a:OBJ_STATE,x
     bne MariaItem8_at0
     cpx #$05

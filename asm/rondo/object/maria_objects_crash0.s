@@ -30,7 +30,7 @@ MariaCrash0Clear:
 ; Entry: zRichterObject the slot. Exit: waiting, A her frame, N, Z and C from comparing it with $52; else as the
 ; routine jumped to.
 MariaCrash0Start:
-    ldx z:zClimbStepBefore
+    ldx z:zRichterObject
     lda a:OBJ_STATE
     cmp #$09
     beq MariaCrash0Clear
@@ -81,7 +81,7 @@ MariaCrash0Start_at0:
 ; WAITS: no.
 ; Entry: zRichterObject the slot. Exit: as the last test, or the routine jumped to.
 MariaCrash0Rise:
-    ldx z:zClimbStepBefore
+    ldx z:zRichterObject
     jsr MariaObjectApplyVelocity
     lda a:OBJ_STATE
     cmp #$09
@@ -133,7 +133,7 @@ MariaCrash0Rise_at0:
 ; WAITS: no.
 ; Entry: zRichterObject the slot. Exit: as the timer's DEC, or MariaObjectNextState.
 MariaCrash0Hover:
-    ldx z:zClimbStepBefore
+    ldx z:zRichterObject
     jsr MariaObjectApplyVelocity
     lda a:OBJ_Y_HI,x
     cmp #$FF
@@ -162,7 +162,7 @@ MariaCrash0Hover_at1:
 ; WAITS: no.
 ; Entry: zRichterObject the slot. Exit: as MariaCrash0Drop, or MariaObjectNextState.
 MariaCrash0Rain:
-    ldx z:zClimbStepBefore
+    ldx z:zRichterObject
     jsr MariaObjectApplyVelocity
     dec a:OBJ_ANIM_TIMER,x
     beq MariaCrash0Rain_at0
@@ -191,7 +191,7 @@ MariaCrash0Rain_at0:
 ; WAITS: no.
 ; Entry: zRichterObject the slot. Exit: as the compare, or ClearObject.
 MariaCrash0Leave:
-    ldx z:zClimbStepBefore
+    ldx z:zRichterObject
     jsr MariaObjectMove
     lda a:OBJ_Y_HI,x
     cmp #$FF
@@ -285,7 +285,7 @@ MariaCrash0Drop_at2:
 ; Entry: zRichterObject the slot. Exit: A the frame count's low three bits, N and Z from them; at the eighth, as the
 ; INC; or as ClearObject.
 MariaCrash0Piece:
-    ldx z:zClimbStepBefore
+    ldx z:zRichterObject
     lda #$60
     sta a:OBJ_HITBOX_HALF_H,x
     lda #$70

@@ -381,18 +381,6 @@ static inline void p_jump_elsewhere(uint16_t target)
     run_routine(target);
 }
 
-/* object/maria_objects_kind10.c */
-void MariaItem4Extra(void);
-void MariaItem4ExtraStart(void);
-void MariaItem4ExtraFollow(void);
-void MariaItem4ExtraHeld(void);
-void MariaSequenceObject(void);
-void MariaSequenceObjectStart(void);
-void MariaSequenceObjectRise(void);
-void MariaSequenceObjectClear(void);
-void MariaSequenceObjectTurn(void);
-void MariaSequenceObjectFall(void);
-
 /* object/maria_objects_items2.c */
 void MariaItem3(void);
 void MariaItem3Start(void);

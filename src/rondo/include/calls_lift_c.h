@@ -28,6 +28,20 @@ static inline bool contact_shim(uint8_t slot, uint8_t *y, uint16_t ret)
     return (cpu.p & P_C) != 0;
 }
 
+void abi_ProbeTileSideBit1(void);                          /* object/enemies_l8_st25_more.c */
+
+/* ProbeTileSideBit1 (its typed result is private to its file): true at a tile with bit 1. *slot: X, which the tile
+ * read may change. */
+static inline bool side_bit1_shim(uint8_t *slot, uint16_t ret)
+{
+    cpu.x = *slot;
+    jsr_push(ret);
+    abi_ProbeTileSideBit1();
+    jsr_pop();
+    *slot = cpu.x;
+    return (cpu.p & P_C) != 0;
+}
+
 static inline void sound(uint8_t command, uint8_t slot, uint8_t y, uint16_t ret)
 {
     jsr_push(ret);

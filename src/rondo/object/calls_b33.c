@@ -22,20 +22,6 @@ enum {
     CONVEYOR_REACHES = 0xCF6B, CONVEYOR_PUSHES = 0xCF6D, CONVEYOR_HEIGHT = 0x1E
 };
 
-void abi_ProbeTileSideBit1(void);                          /* object/enemies_l8_st25_more.c */
-
-/* ProbeTileSideBit1 (its typed result is private to enemies_l8_st25_more.c): true at a tile with bit 1. *slot: X,
- * which the tile read may change. */
-static bool side_bit1_shim(uint8_t *slot)
-{
-    cpu.x = *slot;
-    jsr_push(0xBE2D);
-    abi_ProbeTileSideBit1();
-    jsr_pop();
-    *slot = cpu.x;
-    return (cpu.p & P_C) != 0;
-}
-
 /* The jump to the overlay's routine at $BD30, entered with A 2 and X the object. */
 static void brake_then_shim(uint8_t slot)
 {
@@ -70,7 +56,7 @@ void BrakeSlide0F6C(uint8_t slot)
     jsr_push(0xBE28);
     list = StepListByNumberTableC585(slot, 0);                 /* Y is not read */
     jsr_pop();
-    if (list.step != FRAME_LIST_ENDED && !side_bit1_shim(&slot)) {
+    if (list.step != FRAME_LIST_ENDED && !side_bit1_shim(&slot, 0xBE2D)) {
         speed = RD8(OBJ->vx_hi[slot]);
         WR8(ZP->temp00, speed);
         index = (uint8_t)(RD8(OBJ->facing_left[slot]) << 1);

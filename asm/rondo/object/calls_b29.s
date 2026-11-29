@@ -3,7 +3,7 @@
 ; WHAT IT DOES: Every fourth count a dissolve step and falling; below the second screen becomes kind $22.
 ; HOW: The calls in turn.
 ; WAITS: no.
-; Entry: X object. Exit: as the last call, compare or load left them.
+; Entry: X object. Exit: no caller reads a register after it.
 DissolveFall072C:
     lda #$D9
     sta z:zTemp10
@@ -27,7 +27,7 @@ DissolveFall072C:
 ; WHAT IT DOES: The entrance: roars (sound $99) after a delay, its list (shorter once seen), then the music and a leap.
 ; HOW: The calls in turn.
 ; WAITS: no.
-; Entry: X object. Exit: as the last call, compare or load left them.
+; Entry: X object, Y as the dispatch left it (it reaches the calls below). Exit: no caller reads a register after it.
 IntroList088A:
     lda z:zWaveCounter
     and #$01
@@ -70,7 +70,7 @@ IntroList088A_at2:
 ; WHAT IT DOES: Fades by OBJ_WORK_H, falls and lands (state on), showing frame $66 falling or the list rising.
 ; HOW: The calls in turn.
 ; WAITS: no.
-; Entry: X object. Exit: as the last call, compare or load left them.
+; Entry: X object, Y as the dispatch left it (it reaches the calls below). Exit: no caller reads a register after it.
 LandAnimateByRise0EBF:
     lda a:OBJ_WORK_H,x
     beq LandAnimateByRise0EBF_at0
@@ -114,7 +114,7 @@ LandAnimateByRise0EBF_at3:
 ; WHAT IT DOES: Runs toward the player; turned away or at an edge, turns or goes to state 5.
 ; HOW: The calls in turn.
 ; WAITS: no.
-; Entry: X object. Exit: as the last call, compare or load left them.
+; Entry: X object. Exit: no caller reads a register after it.
 ChaseOrLeap0F6C:
     jsr StartLeapWhenHurtAnswerYes
     bcc ChaseOrLeap0F6C_at0
@@ -156,7 +156,7 @@ ChaseOrLeap0F6C_at3:
 ; WHAT IT DOES: On screen 4 shuts the way behind (sound $57); $20 counts on, hit-tested and the state on.
 ; HOW: The calls in turn.
 ; WAITS: no.
-; Entry: X object. Exit: as the last call, compare or load left them.
+; Entry: X object, Y as the dispatch left it (it reaches the calls below). Exit: no caller reads a register after it.
 GateOnScreen4_101D:
     lda a:OBJ_SUBSTATE,x
     bne GateOnScreen4_101D_at0
@@ -194,7 +194,7 @@ GateOnScreen4_101D_at0:
 ; WHAT IT DOES: A limb of the kind $34 object before it: its place, facing, hit test and the box for its frame.
 ; HOW: The calls in turn.
 ; WAITS: no.
-; Entry: X object. Exit: as the last call, compare or load left them.
+; Entry: X object. Exit: no caller reads a register after it.
 ArmByLeader1180Boxes = $D8DA ; hit box by the leader's frame
 ArmByLeader1180:
     lda a:OBJ_STATE,x
@@ -239,7 +239,7 @@ ArmByLeader1180_at2:
 ; WHAT IT DOES: Rides the kind $A4 object in slot $10 with the box its start argument picks; gone without it.
 ; HOW: The calls in turn.
 ; WAITS: no.
-; Entry: X object. Exit: as the last call, compare or load left them.
+; Entry: X object. Exit: no caller reads a register after it.
 ShieldOfLeader18DCBoxes = $BAC0 ; hit box by argument, four bytes
 ShieldOfLeader18DC:
     lda a:OBJ_STATE,x

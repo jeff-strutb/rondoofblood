@@ -37,7 +37,7 @@ bool WalkTurnOrStop0E0B(uint8_t slot, uint8_t *y);
 void abi_WalkTurnOrStop0E0B(void);
 void AmbushFromBehind0EBD(uint8_t slot);
 void abi_AmbushFromBehind0EBD(void);
-void LeapUntilLand13FB(uint8_t slot);
+void LeapUntilLand13FB(uint8_t slot, uint8_t y);
 void abi_LeapUntilLand13FB(void);
 void BreakIntoSix161C(uint8_t slot);
 void abi_BreakIntoSix161C(void);

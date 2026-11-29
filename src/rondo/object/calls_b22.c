@@ -194,6 +194,20 @@ static void turn_work_angle(uint8_t slot, uint8_t target, uint8_t step, uint16_t
     WR8(OBJ->work_d[slot], turned.equal ? turned.angle : turned.last.value);
 }
 
+static void step_list_y(uint8_t slot, uint16_t list, bool low_first, uint8_t *y, uint16_t ret)
+{
+    if (low_first) {
+        WR8(ZP->temp10, (uint8_t)list);
+        WR8(ZP->temp11, (uint8_t)(list >> 8));
+    } else {
+        WR8(ZP->temp11, (uint8_t)(list >> 8));
+        WR8(ZP->temp10, (uint8_t)list);
+    }
+    jsr_push(ret);
+    (void)StepObjectFrames(slot, y);
+    jsr_pop();
+}
+
 /*
  * @routine 12DC:491 SteerAndBob12DC
  * @run 70:BC91
@@ -697,14 +711,14 @@ void abi_AmbushFromBehind0EBD(void)
  * WAITS: no.
  * Entry: X object. Exit: as the last call, compare or load left them.
  */
-void LeapUntilLand13FB(uint8_t slot)
+void LeapUntilLand13FB(uint8_t slot, uint8_t y)
 {
     AxisMove moved;
     uint8_t value;
     Sum sum;
 
-    (void)step_list(slot, 0xB63A, true, 0xB5FA);
-    resident(slot, 0xB5FD, 0xB63F);              /* the spawn: it leaves Y */
+    step_list_y(slot, 0xB63A, true, &y, 0xB5FA);
+    resident_y(slot, y, 0xB5FD, 0xB63F);         /* the spawn: it leaves the Y the probe takes */
     jsr_push(0xB600);
     moved = ApplyVelocity(slot);
     jsr_pop();
@@ -734,7 +748,7 @@ void LeapUntilLand13FB(uint8_t slot)
 
 void abi_LeapUntilLand13FB(void)
 {
-    LeapUntilLand13FB(cpu.x);
+    LeapUntilLand13FB(cpu.x, cpu.y);
 }
 
 /*

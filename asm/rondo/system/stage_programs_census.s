@@ -8665,3 +8665,80 @@ StageGateFall0320_at0:
     plx
 StageGateFall0320_at1:
     rts
+
+; @routine 026F:3B6 StageMapDebug026F
+; @run 6B:93B6
+; WHAT IT DOES: The map's debug marks, from the pause screen, as StageMapDebug3CD (03CF:48B). Programs 064F, 122F, 1A2F, 1B8F and 1CEF hold the same bytes.
+; HOW: Three tests of SaveBuffer's pages and calls of FillMarkedTiles026F.
+; WAITS: no.
+; Entry: nothing. Exit: as the last test or call left them.
+; Nothing the game does loads this program (codemap.unloaded_programs), so nothing is known to reach it.
+StageMapDebug026F:
+    lda a:SaveBuffer+1
+    bmi StageMapDebug026F_at0
+    ldy #$10
+    lda #$7D
+    ldx #$10
+    jsr FillMarkedTiles026F
+StageMapDebug026F_at0:
+    lda a:SaveBuffer+2
+    bmi StageMapDebug026F_at1
+    cly
+    lda #$7E
+    ldx #$20
+    jsr FillMarkedTiles026F
+StageMapDebug026F_at1:
+    lda a:SaveBuffer+3
+    bmi StageMapDebug026F_at2
+    cly
+    lda #$7F
+    ldx #$30
+    jsr FillMarkedTiles026F
+StageMapDebug026F_at2:
+    rts
+
+; @routine 026E:664 StagePausedMapKeys026E
+; @run 6B:8E64
+; WHAT IT DOES: The pause screen's debug keys: Select with Run draws the map's debug marks. Programs 064E, 122E, 1A2E, 1B8E and 1CEE hold the same bytes.
+; HOW: Bits 7 and 2 of BiosJoyTrigger together: a jump to StageMapDebug026F; else RTS.
+; WAITS: no.
+; Entry: nothing. Exit, no press: A the two bits, N, Z and C from comparing with $84. Else as StageMapDebug026F.
+; Nothing the game does loads this program (codemap.unloaded_programs), so nothing is known to reach it.
+StagePausedMapKeys026E:
+    lda a:BiosJoyTrigger
+    and #$84
+    cmp #$84
+    bne StagePausedMapKeys026E_at0
+    jmp StageMapDebug026F
+StagePausedMapKeys026E_at0:
+    rts
+
+; @routine 031E:664 StagePausedIdle031E
+; @run 6B:8E64
+; WHAT IT DOES: Nothing: the return the paused step goes to while the pause screen is not up. Programs 043E and 10DE hold the same bytes.
+; HOW: RTS.
+; WAITS: no.
+; Entry, exit: all kept.
+; Nothing the game does loads this program (codemap.unloaded_programs), so nothing is known to reach it.
+StagePausedIdle031E:
+    rts
+
+; @routine 026E:6AC StagePausedStep026E
+; @run 6B:8EAC
+; WHAT IT DOES: The paused game's frame, as StagePausedStep (024E:6EA): until the pause screen is up (zPaused bit 1) StagePausedMapKeys026E, then the sequence. Programs 064E, 122E, 1A2E, 1B8E and 1CEE hold the same bytes.
+; HOW: BBR1 of zPaused to StagePausedMapKeys026E at $8E64; else on into StepStageSequence026E.
+; WAITS: as StepStageSequence026E.
+; Entry: X and Y the caller's. Exit: as StagePausedMapKeys026E or StepStageSequence026E leaves them.
+; Nothing the game does loads this program (codemap.unloaded_programs), so nothing is known to reach it.
+StagePausedStep026E:
+    bbr1 zPaused,StagePausedMapKeys026E
+
+; @routine 031E:6A0 StagePausedStep031E
+; @run 6B:8EA0
+; WHAT IT DOES: The paused game's frame, as StagePausedStep (024E:6EA): until the pause screen is up (zPaused bit 1) StagePausedIdle031E, then the sequence. Programs 043E and 10DE hold the same bytes.
+; HOW: BBR1 of zPaused to StagePausedIdle031E at $8E64; else on into StepStageSequence031E.
+; WAITS: as StepStageSequence031E.
+; Entry: X and Y the caller's. Exit: as StagePausedIdle031E or StepStageSequence031E leaves them.
+; Nothing the game does loads this program (codemap.unloaded_programs), so nothing is known to reach it.
+StagePausedStep031E:
+    bbr1 zPaused,StagePausedIdle031E

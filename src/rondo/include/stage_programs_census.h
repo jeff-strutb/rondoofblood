@@ -620,4 +620,16 @@ void abi_StageGateRise0320(void);
 StageRegs StageGateFall0320(StageRegs r);
 void abi_StageGateFall0320(void);
 
+/* The paused step's builds. */
+StageRegs StageMapDebug026F(StageRegs r);
+void abi_StageMapDebug026F(void);
+StageRegs StagePausedMapKeys026E(StageRegs r);
+void abi_StagePausedMapKeys026E(void);
+StageRegs StagePausedIdle031E(StageRegs r);
+void abi_StagePausedIdle031E(void);
+StageRegs StagePausedStep026E(StageRegs r);
+void abi_StagePausedStep026E(void);
+StageRegs StagePausedStep031E(StageRegs r);
+void abi_StagePausedStep031E(void);
+
 #endif

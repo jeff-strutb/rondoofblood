@@ -5730,3 +5730,141 @@ void abi_StageGateFall0320(void)
 {
     stage_regs_load_shim(StageGateFall0320(regs_entry_shim()));
 }
+
+/*
+ * @routine 026F:3B6 StageMapDebug026F
+ * @run 6B:93B6
+ * WHAT IT DOES: The map's debug marks, from the pause screen, as StageMapDebug3CD (03CF:48B). Programs 064F, 122F, 1A2F, 1B8F and 1CEF hold the same bytes.
+ * HOW: Three tests of SaveBuffer's pages and calls of FillMarkedTiles026F.
+ * WAITS: no.
+ * Entry: nothing. Exit: as the last test or call left them.
+ * Nothing the game does loads this program (codemap.unloaded_programs), so nothing is known to reach it.
+ */
+/* The JSR, returning to ret, to the page's mark: what FillMarkedTiles026F leaves, over the registers. */
+static StageRegs fill_marked_page(StageRegs r, uint16_t ret)
+{
+    TileFillEnd end;
+
+    jsr_push(ret);
+    end = FillMarkedTiles026F(r.a, r.x, r.y);
+    jsr_pop();
+    r.a = end.a;
+    r.y = 0;
+    if (end.filled) {
+        r.x = 0;
+        r.c = false;
+    }
+    r.nz = 0;
+    return r;
+}
+
+StageRegs StageMapDebug026F(StageRegs r)
+{
+    static const struct { uint8_t y, page, high; uint16_t ret; } pages[3] = {
+        { 0x10, 0x7D, 0x10, 0x93C4 }, { 0x00, 0x7E, 0x20, 0x93D1 }, { 0x00, 0x7F, 0x30, 0x93DE }
+    };
+
+    for (int i = 0; i < 3; i++) {
+        r = regs_loaded(r, rd8((uint16_t)(SaveBuffer + 1 + i)));
+        if ((r.a & 0x80) == 0) {
+            r.y = pages[i].y;
+            r.a = pages[i].page;
+            r.x = pages[i].high;
+            r.nz = r.x;
+            r = fill_marked_page(r, pages[i].ret);
+        }
+    }
+    return r;
+}
+
+void abi_StageMapDebug026F(void)
+{
+    stage_regs_load_shim(StageMapDebug026F(regs_entry_shim()));
+}
+
+/*
+ * @routine 026E:664 StagePausedMapKeys026E
+ * @run 6B:8E64
+ * WHAT IT DOES: The pause screen's debug keys: Select with Run draws the map's debug marks. Programs 064E, 122E, 1A2E, 1B8E and 1CEE hold the same bytes.
+ * HOW: Bits 7 and 2 of BiosJoyTrigger together: a jump to StageMapDebug026F; else RTS.
+ * WAITS: no.
+ * Entry: nothing. Exit, no press: A the two bits, N, Z and C from comparing with $84. Else as StageMapDebug026F.
+ * Nothing the game does loads this program (codemap.unloaded_programs), so nothing is known to reach it.
+ */
+StageRegs StagePausedMapKeys026E(StageRegs r)
+{
+    r = regs_loaded(r, (uint8_t)(rd8(BiosJoyTrigger) & 0x84));
+    r = regs_compared(r, r.a, 0x84);
+    if (r.a == 0x84) {
+        return StageMapDebug026F(r);
+    }
+    return r;
+}
+
+void abi_StagePausedMapKeys026E(void)
+{
+    stage_regs_load_shim(StagePausedMapKeys026E(regs_entry_shim()));
+}
+
+/*
+ * @routine 031E:664 StagePausedIdle031E
+ * @run 6B:8E64
+ * WHAT IT DOES: Nothing: the return the paused step goes to while the pause screen is not up. Programs 043E and 10DE hold the same bytes.
+ * HOW: RTS.
+ * WAITS: no.
+ * Entry, exit: all kept.
+ * Nothing the game does loads this program (codemap.unloaded_programs), so nothing is known to reach it.
+ */
+StageRegs StagePausedIdle031E(StageRegs r)
+{
+    return r;
+}
+
+void abi_StagePausedIdle031E(void)
+{
+    stage_regs_load_shim(StagePausedIdle031E(regs_entry_shim()));
+}
+
+/*
+ * @routine 026E:6AC StagePausedStep026E
+ * @run 6B:8EAC
+ * WHAT IT DOES: The paused game's frame, as StagePausedStep (024E:6EA): until the pause screen is up (zPaused bit 1) StagePausedMapKeys026E, then the sequence. Programs 064E, 122E, 1A2E, 1B8E and 1CEE hold the same bytes.
+ * HOW: BBR1 of zPaused to StagePausedMapKeys026E at $8E64; else on into StepStageSequence026E.
+ * WAITS: as StepStageSequence026E.
+ * Entry: X and Y the caller's. Exit: as StagePausedMapKeys026E or StepStageSequence026E leaves them.
+ * Nothing the game does loads this program (codemap.unloaded_programs), so nothing is known to reach it.
+ */
+StageRegs StagePausedStep026E(StageRegs r)
+{
+    if ((RD8(ZP->paused) & 0x02) == 0) {
+        return StagePausedMapKeys026E(r);
+    }
+    return stage_regs_after(StepStageSequence026E(r.x, r.y), r);
+}
+
+void abi_StagePausedStep026E(void)
+{
+    stage_regs_load_shim(StagePausedStep026E(regs_entry_shim()));
+}
+
+/*
+ * @routine 031E:6A0 StagePausedStep031E
+ * @run 6B:8EA0
+ * WHAT IT DOES: The paused game's frame, as StagePausedStep (024E:6EA): until the pause screen is up (zPaused bit 1) StagePausedIdle031E, then the sequence. Programs 043E and 10DE hold the same bytes.
+ * HOW: BBR1 of zPaused to StagePausedIdle031E at $8E64; else on into StepStageSequence031E.
+ * WAITS: as StepStageSequence031E.
+ * Entry: X and Y the caller's. Exit: as StagePausedIdle031E or StepStageSequence031E leaves them.
+ * Nothing the game does loads this program (codemap.unloaded_programs), so nothing is known to reach it.
+ */
+StageRegs StagePausedStep031E(StageRegs r)
+{
+    if ((RD8(ZP->paused) & 0x02) == 0) {
+        return StagePausedIdle031E(r);
+    }
+    return stage_regs_after(StepStageSequence031E(r.x, r.y), r);
+}
+
+void abi_StagePausedStep031E(void)
+{
+    stage_regs_load_shim(StagePausedStep031E(regs_entry_shim()));
+}

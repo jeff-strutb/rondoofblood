@@ -232,11 +232,36 @@ the display forced blank), the SA-1's frame time **median 14.0% of a frame** (mi
 frames), with the diagnosis in. BG1 shows the prologue's sky and forest (build/snes/shots, below); no sprites yet
 (the cell slots), no ground band (raster effect 12).
 
+## 5.1.4 The raster interface (the raster effects are the raster agent's: `tools/snes/native/raster.s`)
+
+- **Where the frame calls it.** `Native_FrameInterrupt` (frame.s), when `RasterEffectNow` is not zero, calls
+  `R_RasterStart__6Axxxxxx` (translated: copies the game's scroll into the frame's bands) and then has the PC
+  Engine's raster interrupt to come. The raster agent adds, right after that call, `jsr NativeRasterFrame`
+  (raster.s, exported; entered and left with 8-bit A, X, Y, D 0, the data bank $40): it runs the effect's steps for
+  the whole frame at once, as the raster interrupts would at their lines, and builds the frame's HDMA table. The
+  RCR write before it (the first raster line) is RAM only: `RasterLine`, `RasterStep` (zero), `zVdcReg`.
+  LateFrame (an overrun frame) does not call it: the last table stands, as the original keeps the bands it had.
+- **Game RAM it reads:** `RasterEffectNow` ($3F31), `RasterLine` ($3F32), `RasterStep` ($3F33), the bands
+  `ScrollBgxLo/Hi` ($3E39/$3E42), `ScrollBgyLo/Hi` ($3E54/$3E5D) (band 8 the working band), the effects' tables in
+  the kernel (bank $69 at its logical $4000 in bank $40: Effect12Bands $4931, Effect12YAdds $4934, Effect12Lines
+  $4935, and the other effects'), `zRasterArg`. **It writes** what the handlers write (`RasterStep`, band 8,
+  `zVdcReg`, `RasterWaterLine` ...), each as the handler does, so the frame ends with the RAM the original's has.
+- **What the S-CPU does with it** (native.inc): `VRaster` (I-RAM $02B4) non-zero means `RasterTable` ($40:1F00,
+  256 bytes, an HDMA table for BG1HOFS/BG1VOFS, mode 3) is the frame's scroll by line; the S-CPU starts it in the
+  vertical blank with the frame's other buffers (FrameReady), else BG1's scroll is `VBg1H`/`VBg1V` as now.
+  `Native_WriteBandScroll` (band 0 at the frame's start) stays frame.s's.
+- Sprite colour changes by line (effects 8, 14, 23, 25, 29: sprite palette 0 flattened below a line) are the raster
+  agent's too; the sprite palettes are given per frame by sprites.s (`PalSlotOf`: PC Engine sprite palette ->
+  SNES palette), which it reads to find where palette 0 is this frame.
+
 ## 5.1.3 Handover: what is next, in order
 
-1. The sprite cell slots: `CellSlot`/`CellSrc` in place of AND 127, filled as cells are first used each frame and
-   uploaded with the OAM (sprites.s); the census's per-stage palette plan in place of p AND 7 (ruling 5).
-2. Raster effect 12 by HDMA from the band tables (the prologue's ground band), WriteScreenTiming's wide screen.
+1. Done (commit 2600a891): the sprite cell slots (`CellSlot`/`SlotCell`, 128 slots in 32 quads, given as a frame
+   draws its cells, uploaded with the OAM in the vertical blank) and the sprite palettes given per frame
+   (`PalSlotOf`, from `SprPalShadow`): stage 0 uses all sixteen PC Engine sprite palettes over the stage and at
+   most nine in a frame (census, two frames), so no fixed plan of eight fits; the ninth in a frame shares the
+   eighth. Background palettes stay p AND 7, exact for stage 0 (palettes 0-4 and 6).
+2. Raster effect 12 by HDMA (the raster agent's, 5.1.4); WriteScreenTiming's wide screen.
 3. The natives the stage stops at as they come (stubs.s numbers them; nlook.py names them).
 4. Screenshots beside the original's; the frame time without the diagnosis.
 

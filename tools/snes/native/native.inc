@@ -32,6 +32,10 @@ VUpHead     = $0230             ; the tile uploads' ring: the next entry the S-C
 VUpTail     = $0231             ; the next entry the SA-1 fills (the SA-1 writes it); head = tail: empty
 VUpQueue    = $0232             ; 16 x 8: source (3), VRAM word address (2), bytes (2), unused (1)
 VUpSize     = 16
+; the raster interface (PLAN.md 5.1.4; raster.s, the raster agent's): the frame's BG1 scroll by line, by HDMA
+VRaster     = $02B4             ; 0: no raster table this frame (BG1's scroll is VBg1H/VBg1V); else the S-CPU runs
+                                ; RasterTable on an HDMA channel for the frame it shows
+RasterTable = $401F00           ; 256: the HDMA table (BW-RAM bank $40), as raster.s builds it
 
 ; ---- BW-RAM bank $40, below work RAM
 CgBuf       = $400000           ; 512: CGRAM as the game's colours make it

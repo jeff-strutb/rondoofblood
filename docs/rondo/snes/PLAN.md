@@ -423,6 +423,61 @@ not raster.s's: the sprite writer's flatten (sprites.s), and the BAT width of a 
 - **The sprite flatten** (effects 8, 14, 23, 25, 29: stages 09, 0A, 0B and others) is the sprite writer's (5.4).
 - **Effects 19 and 20** (the opening): their CR writes after a scroll are taken from L + 1, not measured (5.4).
 
+## 5.5 The title and the file menu (plan, not built)
+
+**What they load (codemap).** The title, its screens and the file menu (select, name entry, the save's read, write and
+format) are disc sectors $C1-$C8 and $D5-$E0, both read by scene **$04** (title_steps.s, title.s, file_menu.s,
+file_select.s, name_entry.s: routines filed at 00C1-00C4 and 00DD-00E0), with the boot's scene $06; their memory is
+codemap's **boot04-06** (the kernel with scenes $04 and $06, before any stage scene). The modes: ModeBoot (0) to the
+title (ModeAttract, 2, TitleSetUp: BackupRead, ex_scrsiz 3, raster effect 1 from line $10), ModeStageLoad (4, the
+menu overlay's frame), then ModeEnding's stage entry (10), the path stage 0 already runs.
+
+**Translated (measured: native.py's own run, MEMORY boot04-06, SCENES 04, 06, into a scratch directory, nothing in
+the tree changed):** 14,271 nodes, 21,547 bytes of 65816 (one bank), 96 trap sites (68 are pointers in the kernel's
+object stepping read under window states the title never makes; which are on the title's path is known only by
+running it). It calls 95 native routines: 27 written already, **42 not written** (and 26 raster handler stubs that
+are never called: NativeRasterFrame stands for them):
+- title: TitleCycle, TitlePaletteRotate, TitleTileRows, MirrorVramBlock, SaveVramToRam, ClearVramRows;
+- file menu and name entry (VRAM text and digits): BlankTextRow, DrawChosenItemDigit, DrawCursorRowDigit,
+  DrawEntryName, DrawGlyphPair, DrawSelectedFileDigit, DrawSlotDetails, DrawSlotMark, DrawSlotName, DrawSlotPercent,
+  DrawSlotRecord, DrawSlotScore, DrawUnknownName, RecolorTextRun, ShowNameCursor, WriteDigitTile,
+  WriteGlyphMapRows, WriteGlyphRows, WriteLetterColumn, MariaLetterReveal;
+- the menu overlay's copies of shared routines: EffectColour/Fade/Flash/Shade/VceSave/VceRestore00C5,
+  RunListChannel00C5, LoadPackedPaletteB, VramListRun, VramCommandsFetch;
+- the continue screen (same memory, not the file menu): ContinueShowMenu, ContinueWaitMaria (two entries);
+- sound: AdpcmLoadFixed, AdpcmPlayFromDisc (the sound agent's family); one loose routine (0065:021).
+
+**Past the SNES's limits.**
+- **The title's BAT is 128 x 32** (TitleSetUp's ex_scrsiz 3: MWR bits 4-6 = 011, syscard video.c; stage 0's 5 is
+  64 x 64), 1,024 pixels wide; the SNES's BG1 is at most 64 tiles (512 pixels) wide. Its raster effect 1 shows band 0
+  at X 0 above line $11 and band 1 at X $300 below (columns 0-31 and 96-127). Natively: the BAT's columns go to the
+  64-wide tilemap modulo 64 when no frame shows a column and the one 64 away at once (true of these two bands); else
+  each band's half of the BAT gets its own tilemap, switched by HDMA on BG1SC ($2107) with the band. To be settled
+  from the title's and the menu's BAT writes before building.
+- Sprites and palettes: CENSUS.md's "menus (new game)" row: 46 sprites, 68 SNES objects, 4 sprite palettes, 5 BG
+  palettes on screen (6 in the BAT); within the SNES's limits. The opening after the file menu (13-14 BG palettes) is
+  5.3's, not this.
+
+**Files.** New, the title/menu agent's: `tools/snes/native/title.s` (the title's natives), `menu.s` (the file menu's
+text, glyphs and name entry), `menufx.s` (the C5 overlay's palette and list copies, from palette.s's and vlist.s's
+logic). **Shared files that must change** (the stage 0 agent's; to be agreed before building):
+1. **native.py:** a second memory, boot04-06, translated into its own code bank, and the switch between the two
+   copies where the game changes memory (LoadSceneScript loading the stage's scenes: the code after it runs in the
+   stage's copy); game.json and stubs per memory; SPLICES for the title memory's own copy of the sprite writer.
+2. **ncart.py:** the second code bank in the ROM layout; vlists.py run over the title's VRAM lists too.
+3. **vlists.py:** the title's and the menu's VRAM lists (scene $04's overlay calls, the C5 channel lists).
+4. **frame.s:** KernelStart's boot route: today it goes straight into ModeEnding's stage entry. A build flag giving
+   the real path (KernelIdle and the mode loop from ModeBoot) and one into the file menu (ModeStageLoad, mode 4, with
+   the title's set-up done), and the frame interrupt's calls to the copy of the memory loaded.
+5. **map.s:** the 128 x 32 BAT (above).
+6. **sprites.s:** none expected beyond the SPLICES addresses, if the title's sprite writer is the same routine.
+
+**The check that saves work.** A snesbox script: boot into the file menu, start a new slot, enter a name, confirm (the
+menu writes the file: FileMenuLeaveStep's BackupWrite), dump BW-RAM; reset; boot again and open the file menu (it
+reads the file: FileMenuReadSave's BackupRead), dump. Pass: $43:F000-$43:F08F equals the first dump's $40:7D00-$7D8F,
+the check word holds the card's rule, and after the reset $40:7D00-$7D8F equals the region. snesbox needs a `reset`
+command (retro_reset; BW-RAM kept as on a cart): the raster agent's, in a commit of its own.
+
 ## 5.2 Saves (Jeff's direction, 2026-11-28; built: `tools/snes/native/save.s`)
 
 **What the game saves.** One backup file in the System Card's backup RAM, $90 bytes, named by the 12 bytes at $6C9A

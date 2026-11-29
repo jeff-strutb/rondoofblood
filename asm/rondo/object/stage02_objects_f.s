@@ -5,7 +5,7 @@
 ; piece number and frame; slot $17 gets $10 health. Later states run $CFE6.
 ; HOW: ClearObject and a copy of the place per slot.
 ; WAITS: no.
-; Entry: X object. Exit: as the last instruction, call or jump left them.
+; Entry: X the object. Exit: X kept; no caller reads more (it ends an object's handler).
 SetUpSegmentChain051BPieces = $CE67 ; piece number by segment
 SetUpSegmentChain051BFrames = $CE6F ; frame by segment
 SetUpSegmentChain051B:
@@ -86,7 +86,8 @@ SetUpSegmentChain051B_at4:
 ; either way. Later states go to $D1BF.
 ; HOW: SetVelocityFromAngle into the next slot, a 16-bit swing.
 ; WAITS: no.
-; Entry: X object. Exit: as the last instruction, call or jump left them.
+; Entry: X the object, A its state (SetUpSegmentChain051B's load of it). Exit: X kept; no caller reads more (it ends an
+; object's handler).
 SegmentChainFollow051B:
     dec a
     beq SegmentChainFollow051B_at0
@@ -187,7 +188,7 @@ SegmentChainFollow051B_at8:
 ; ($D1AA) and list, throwing again ($D158) when the animation timer is 7.
 ; HOW: Branches by substate.
 ; WAITS: no.
-; Entry: X object. Exit: as the last instruction, call or jump left them.
+; Entry: X the object (the chain's last segment). Exit: X kept; SegmentChainFollow051B reads no register after it.
 HeadAttacks051B:
     lda a:OBJ_SUBSTATE,x
     beq HeadAttacks051B_at1
@@ -232,7 +233,7 @@ HeadAttacks051B_at5:
 ; WHAT IT DOES: Steps the list OBJ_FALL_LO picks from the table at $CEBB.
 ; HOW: StepObjectFrames.
 ; WAITS: no.
-; Entry: X object. Exit: as the last instruction, call or jump left them.
+; Entry: X the object. Exit: the step (Z the list ended, C the frame changed); HeadAttacks051B tests only those.
 StepHeadList051BLists = $CEBB ; list addresses
 StepHeadList051B:
     lda a:OBJ_FALL_LO,x
@@ -250,7 +251,7 @@ StepHeadList051B:
 ; WHAT IT DOES: Gives slots $10-$17 a new swing speed: $01C0 for those swinging forward, $FE40 for those swinging back.
 ; HOW: A loop over the eight.
 ; WAITS: no.
-; Entry: X object. Exit: as the last instruction, call or jump left them.
+; Entry: X the object. Exit: X kept (pushed and pulled); HeadAttacks051B reads no register after it.
 SpeedSwings051B:
     phx
     ldx #$10
@@ -279,7 +280,7 @@ SpeedSwings051B_at2:
 ; WHAT IT DOES: Starts a kind $3A object $28 ahead and 6 above, in a free slot from $30 on screen.
 ; HOW: FindFreeSlotFrom30, CopyFacingToY051B, PlaceAheadInY051B.
 ; WAITS: no.
-; Entry: X object. Exit: as the last instruction, call or jump left them.
+; Entry: X the object. Exit: X kept; HeadAttacks051B reads no register after it.
 ThrowFromMouth051B:
     jsr VecFindFreeSlotFrom30
     bcc ThrowFromMouth051B_at0
@@ -308,7 +309,7 @@ ThrowFromMouth051B_at0:
 ; WHAT IT DOES: Takes the first empty slot of $19-$28, clears it and starts a kind $3B object $0C ahead, on screen.
 ; HOW: As ThrowFromMouth051B.
 ; WAITS: no.
-; Entry: X object. Exit: as the last instruction, call or jump left them.
+; Entry: X the object. Exit: X kept; HeadAttacks051B reads no register after it.
 ThrowFromSlotPool051B:
     ldy #$19
 ThrowFromSlotPool051B_at0:
@@ -349,7 +350,7 @@ ThrowFromSlotPool051B_at2:
 ; WHAT IT DOES: The head's hit box: half size $14 by $0C, offset $14, 0.
 ; HOW: Four stores.
 ; WAITS: no.
-; Entry: X object. Exit: as the last instruction, call or jump left them.
+; Entry: X the object. Exit: X kept; HeadAttacks051B reads no register after it.
 SetHeadHitBox051B:
     lda #$14
     sta a:OBJ_HITBOX_HALF_W,x
@@ -366,7 +367,7 @@ SetHeadHitBox051B:
 ; WHAT IT DOES: The head's open-mouth hit box: half size $14 by $14, offset $14, 0.
 ; HOW: Four stores.
 ; WAITS: no.
-; Entry: X object. Exit: as the last instruction, call or jump left them.
+; Entry: X the object. Exit: X kept; HeadAttacks051B reads no register after it.
 SetHeadHitBoxOpen051B:
     lda #$14
     sta a:OBJ_HITBOX_HALF_W,x
@@ -385,7 +386,7 @@ SetHeadHitBoxOpen051B:
 ; segment's debris kind.
 ; HOW: Tables by segment; the place kept on the stack across ClearObject.
 ; WAITS: no.
-; Entry: X object. Exit: as the last instruction, call or jump left them.
+; Entry: X the object. Exit: X kept; no caller reads more (it ends an object's handler).
 SegmentDies051BWaits = $D2A6 ; wait by segment
 SegmentDies051BKinds = $D2AE ; debris kind by segment
 SegmentDies051BSounds = $D2D6 ; sound by segment
@@ -457,7 +458,7 @@ SegmentDies051B_at2:
 ; WHAT IT DOES: Every fourth frame starts a kind $9E piece at one of eight places around it, sound $15; after eight, clears itself.
 ; HOW: A table of offset words indexed by OBJ_WORK_K.
 ; WAITS: no.
-; Entry: X object. Exit: as the last instruction, call or jump left them.
+; Entry: X the object. Exit: X kept; no caller reads more (it ends an object's handler).
 ThrowRemains051BPlaces = $D2B6 ; X word, Y word by piece
 ThrowRemains051B:
     lda a:OBJ_RAIN_COUNT,x
@@ -513,7 +514,7 @@ ThrowRemains051B_at1:
 ; flies falling by 9 and is cleared off the first screen. Later it falls by $18 ($D34E).
 ; HOW: Branches by state.
 ; WAITS: no.
-; Entry: X object. Exit: as the last instruction, call or jump left them.
+; Entry: X the object. Exit: X kept; no caller reads more (it ends an object's handler).
 BouncingShot051B:
     lda a:OBJ_STATE,x
     bne BouncingShot051B_at0
@@ -564,7 +565,7 @@ BouncingShot051B_at1:
 ; WHAT IT DOES: Clears the object once X or Y is off the first screen.
 ; HOW: The high bytes together.
 ; WAITS: no.
-; Entry: X object. Exit: as the last instruction, call or jump left them.
+; Entry: X the object. Exit: X kept; no caller reads more (it ends an object's handler).
 ClearOffFirstScreen051B:
     lda a:OBJ_Y_HI,x
     ora a:OBJ_X_HI,x
@@ -578,7 +579,7 @@ ClearOffFirstScreen051B_at0:
 ; WHAT IT DOES: Moves, falls by $18 and is cleared off the first screen.
 ; HOW: Into ClearOffFirstScreen051B.
 ; WAITS: no.
-; Entry: X object. Exit: as the last instruction, call or jump left them.
+; Entry: X the object. Exit: X kept; no caller reads more (it ends an object's handler).
 FallingShot051B:
     jsr VecApplyVelocityX
     jsr VecApplyVelocityY
@@ -596,7 +597,7 @@ FallingShot051B:
 ; WHAT IT DOES: Carry set when the terrain at the object's place has bit 0 or 1.
 ; HOW: TerrainTileRead at X zTemp00-01, Y zTemp02-03.
 ; WAITS: no.
-; Entry: X object. Exit: as the last instruction, call or jump left them.
+; Entry: X the object. Exit: true (C set) when the terrain at its place has bit 0 or 1; BouncingShot051B tests only C.
 TerrainAtPlace051B:
     lda a:OBJ_X_LO,x
     sta z:zTemp00
@@ -620,7 +621,7 @@ TerrainAtPlace051B_at0:
 ; WHAT IT DOES: A shot at 1 the facing way, drifting up or down by slot and wobbling on a sine; cleared at terrain or off screen.
 ; HOW: Tables by slot's low bits; ScaleBySine of a stepping angle.
 ; WAITS: no.
-; Entry: X object. Exit: as the last instruction, call or jump left them.
+; Entry: X the object. Exit: X kept; no caller reads more (it ends an object's handler).
 WobblingShot051BList = $CE9F ; a frame list
 WobblingShot051BDrift = $D386 ; Y drift words by slot
 WobblingShot051B:

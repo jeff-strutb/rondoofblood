@@ -145,7 +145,7 @@ void SpitWhileList12DC(uint8_t slot)
 
     steer_and_bob_shim(slot);
     jsr_push(0xBD6F);
-    SpawnWhileEarly12DC(slot);
+    cpu.y = SpawnWhileEarly12DC(slot, cpu.y);
     jsr_pop();
     step = step_list(slot, SPIT_LIST, &y, 0xBD7A);
     if (step == FRAME_LIST_ENDED) {

@@ -6,7 +6,7 @@
 ; HOW: OBJ_STATE; MariaObjectSetAnimation, MariaObjectNextState; MariaObjectMove, MariaObjectAnimationRunning's Z,
 ; ClearObject by the tail JMP.
 ; WAITS: no.
-; Entry: zRichterObject the slot. Exit: as the last step made.
+; Entry: zRichterObject the slot. Exit: X the slot (the result); MariaRunObjects reads nothing else.
 MariaKind11:
     ldx z:zRichterObject
     lda a:OBJ_STATE,x
@@ -39,7 +39,7 @@ MariaKind11_at1:
 ; HOW: Her OBJ_STATE and OBJ_FRAME; MariaObjectNextState, MariaObjectFromPlayer, MariaObjectAtPlayer with zTemp04 and
 ; zTemp06; MariaClaimKind3Slot, ClearObject by the tail JMP.
 ; WAITS: no.
-; Entry: zRichterObject the slot. Exit: as the last step made.
+; Entry: zRichterObject the slot. Exit: X the slot (the result); MariaRunObjects reads nothing else.
 MariaKind18:
     ldx z:zRichterObject
     lda a:OBJ_STATE,x
@@ -91,7 +91,8 @@ MariaKind18_at4:
 ; slot 14, end).
 ; HOW: MariaStateDoubled, then the JMP (table,X).
 ; WAITS: no.
-; Entry: zRichterObject the slot. Exit: the processor as the state's routine left it.
+; Entry: zRichterObject the slot. Exit: X (the result) as the state's routine leaves it, the slot; MariaRunObjects
+; reads nothing else.
 MariaKind19:
     jsr MariaStateDoubled
     jmp (MariaKind19States,x)
@@ -103,7 +104,7 @@ MariaKind19:
 ; by slot (MariaKind19Animations).
 ; HOW: The stores; MariaObjectFromPlayer, MariaObjectAtPlayer; the tail JMP to MariaObjectStartAnimation.
 ; WAITS: no.
-; Entry: zRichterObject the slot. Exit: as MariaObjectStartAnimation.
+; Entry: zRichterObject the slot. Exit: X the slot (the result).
 MariaKind19Start:
     ldx z:zRichterObject
     cpx #$05
@@ -145,8 +146,7 @@ MariaKind19Start_at0:
 ; HOW: MariaObjectAnimationTick, MariaObjectAimAtPlace, MariaObjectApplyVelocity; its Y against MariaKind19TargetsY;
 ; SoundCommand, TimeSlowMode, zFadeCount, zFadeActive; MariaObjectStop, the tail JMP to MariaObjectNextState.
 ; WAITS: no.
-; Entry: zRichterObject the slot. Exit: short of its place, A its Y, N, Z and C from the compare; else as
-; MariaObjectNextState.
+; Entry: zRichterObject the slot. Exit: X the slot (the result).
 MariaKind19Aim:
     ldx z:zRichterObject
     jsr MariaObjectAnimationTick
@@ -186,7 +186,7 @@ MariaKind19Aim_at1:
 ; HOW: TST of zWaveCounter, DEC of OBJ_ANIM_TIMER; MariaObjectAnimationTick by the tail JMP; MariaSetVelocityYFromTable,
 ; MariaObjectNextState.
 ; WAITS: no.
-; Entry: zRichterObject the slot. Exit: as MariaObjectAnimationTick or MariaObjectNextState.
+; Entry: zRichterObject the slot. Exit: X the slot (the result).
 MariaKind19Wait:
     ldx z:zRichterObject
     tst #$01,z:zWaveCounter
@@ -211,7 +211,7 @@ MariaKind19Wait_at1:
 ; HOW: MariaObjectApplyVelocity, MariaObjectFallCapped; INC of OBJ_ANIM_TIMER; DECs of OBJ_ANIMATION, the tail JMP to
 ; MariaObjectNextState.
 ; WAITS: no.
-; Entry: zRichterObject the slot. Exit: A the count, N, Z and C from comparing it with $20; or as MariaObjectNextState.
+; Entry: zRichterObject the slot. Exit: X the slot (the result).
 MariaKind19Fall:
     ldx z:zRichterObject
     jsr MariaObjectApplyVelocity
@@ -224,7 +224,7 @@ MariaKind19Fall:
     dec a:OBJ_WORK_A,x
     dec a:OBJ_WORK_A,x
     lda #$02
-    sta a:OBJ_SCROLL_BAND,x
+    sta a:OBJ_ANIMATION_AT,x
     jmp MariaObjectNextState
 MariaKind19Fall_at0:
     rts
@@ -234,8 +234,7 @@ MariaKind19Fall_at0:
 ; WHAT IT DOES: Kind 19's state 4: waits until slot 14 is in state 4 too, then its next state.
 ; HOW: OBJ_STATE of slot 14; the tail JMP to MariaObjectNextState, or MariaKind19Fall's RTS.
 ; WAITS: no.
-; Entry: zRichterObject the slot. Exit: waiting, A slot 14's state, N, Z and C from comparing it with 4; else as
-; MariaObjectNextState.
+; Entry: zRichterObject the slot. Exit: X the slot (the result).
 MariaKind19WaitLast:
     ldx z:zRichterObject
     lda a:OBJ_STATE+14
@@ -249,7 +248,7 @@ MariaKind19WaitLast:
 ; cleared.
 ; HOW: MariaObjectAnimationRunning's Z; the stores; ClearObject by the tail JMP.
 ; WAITS: no.
-; Entry: zRichterObject the slot. Exit: as MariaObjectAnimationRunning, or ClearObject.
+; Entry: zRichterObject the slot. Exit: X the slot (the result).
 MariaKind19End:
     ldx z:zRichterObject
     jsr MariaObjectAnimationRunning
@@ -268,7 +267,8 @@ MariaKind19End_at0:
 ; HOW: The place less its own X and Y into zTemp00-03; AngleFromDelta, TurnAngleToward with step 8, SetVelocityFromAngle
 ; by the tail JMP (the kernel's vectors at $404E, $406C and $4048).
 ; WAITS: no.
-; Entry: X the object. Exit: as SetVelocityFromAngle.
+; Entry: X the object. Exit: X kept; its one caller (MariaKind19Aim) goes on to MariaObjectApplyVelocity, which takes
+; X only.
 MariaObjectAimAtPlace:
     txa
     sec

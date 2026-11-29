@@ -179,6 +179,18 @@ uint8_t MariaKind24(void);
 /* object/maria_objects_items2.c */
 void MariaItem6PieceHitbox(uint8_t slot);
 
+/* object/maria_objects_kind19.c */
+uint8_t MariaKind11(void);
+uint8_t MariaKind18(void);
+uint8_t MariaKind19(void);
+uint8_t MariaKind19Start(void);
+uint8_t MariaKind19Aim(void);
+uint8_t MariaKind19Wait(void);
+uint8_t MariaKind19Fall(void);
+uint8_t MariaKind19WaitLast(void);
+uint8_t MariaKind19End(void);
+void MariaObjectAimAtPlace(uint8_t slot);
+
 /* object/maria_objects_probe.c: the terrain at a point offset from an object; each answer as A leaves it. */
 uint8_t MariaObjectProbe(uint8_t object);
 uint8_t MariaObjectProbeAt(uint8_t object, uint8_t across, uint8_t down);

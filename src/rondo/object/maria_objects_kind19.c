@@ -1,16 +1,16 @@
 /*
- * Maria's objects (her overlay, bank $6E): kind 11 (the pieces kind 15 rains), kind 18, and kind 19, ten objects from
- * slot 5 to 14 that fly each to its own place (MariaKind19TargetsX and Y), wait, fall, and wait on slot 14 before
- * they end; slot 14's arrival slows time and starts a fade.
+ * Maria's objects (her overlay, bank $6E): kinds 11 and 18, which ride with her, and kind 19, the nine objects of
+ * slots 5 to 14 that fly to their places, wait, fall and end (slot 14 slows the time and starts a fade).
  *
- * These routines hold the processor (maria_objects_p.h).
+ * A handler and its state routines read the slot from zRichterObject, as the assembly's LDX does, and return the X
+ * they leave, which is all MariaRunObjects reads.
  */
 #include "machine.h"
 #include "ram.h"
 #include "access.h"
 #include "routines.h"
 #include "maria.h"
-#include "maria_objects_p.h"
+#include "maria_objects.h"
 
 enum {
     OBJECT_PLAYER = 0, STATE_HIT = 9, SLOT_FIRST = 5, SLOT_LAST = 0x0E,
@@ -28,41 +28,8 @@ enum {
 #define MariaKind19TargetsY_TBL MariaKind19TargetsY
 #define MariaKind19Animations_TBL MariaKind19Animations
 #define MariaKind19Waits_TBL MariaKind19Waits
+#define MariaKind19States_TBL MariaKind19States
 
-#define P_PUT(field, value) do { p_lda(value); WR8(field, cpu.a); } while (0)
-
-/* A kernel call through its vector, a JSR returning to `ret` or the tail JMP (ret 0), its exit given to cpu. */
-static void pj_angle_from_delta(uint16_t ret)
-{
-    pj_in(ret);
-    angle_exit_shim(AngleFromDelta());
-    pj_out(ret);
-}
-
-static void pj_turn_angle(uint16_t ret)
-{
-    pj_in(ret);
-    turn_angle_exit_shim(TurnAngleToward());
-    pj_out(ret);
-}
-
-static void pj_velocity_angle(uint16_t ret)
-{
-    pj_in(ret);
-    regs_exit(regs_of_scale(SetVelocityFromAngle(cpu.a, cpu.x)));
-    pj_out(ret);
-}
-
-/* TXA, SEC, SBC #5, TAY: the object's slot less 5 in Y. */
-static void p_slot_index(void)
-{
-    p_lda(cpu.x);
-    abi_flag(P_C, true);
-    p_sbc(SLOT_FIRST);
-    p_ldy(cpu.a);
-}
-
-/* ------------------------------------------------------------------------------------------------ kind 11 */
 
 /*
  * @routine 01E4:1B3 MariaKind11
@@ -73,38 +40,36 @@ static void p_slot_index(void)
  * HOW: OBJ_STATE; MariaObjectSetAnimation, MariaObjectNextState; MariaObjectMove, MariaObjectAnimationRunning's Z,
  * ClearObject by the tail JMP.
  * WAITS: no.
- * Entry: zRichterObject the slot. Exit: as the last step made.
+ * Entry: zRichterObject the slot. Exit: X the slot (the result); MariaRunObjects reads nothing else.
  */
-void MariaKind11(void)
+uint8_t MariaKind11(void)
 {
-    p_ldx_object();
-    p_lda(RD8(OBJ->state[cpu.x]));
-    if (p_z()) {
-        p_lda(K11_HALF);
-        WR8(OBJ->hitbox_half_h[cpu.x], cpu.a);
-        WR8(OBJ->hitbox_half_w[cpu.x], cpu.a);
-        P_PUT(OBJ->hitbox_on[cpu.x], 1);
-        P_PUT(OBJ->work_n[cpu.x], K11_WORK_N);
-        p_lda(K11_ANIMATION);
-        pj_set_animation(0xD9D1);
-        P_PUT(OBJ->sprite_set[cpu.x], K11_SPRITE_SET);
-        pj_next_state(0);
-        return;
+    uint8_t slot = RD8(ZP->richter_object);
+    AnimationStep running;
+
+    if (RD8(OBJ->state[slot]) == 0) {
+        WR8(OBJ->hitbox_half_h[slot], K11_HALF);
+        WR8(OBJ->hitbox_half_w[slot], K11_HALF);
+        WR8(OBJ->hitbox_on[slot], 1);
+        WR8(OBJ->work_n[slot], K11_WORK_N);
+        JSR(0xD9D1, (void)MariaObjectSetAnimation(slot, K11_ANIMATION));
+        WR8(OBJ->sprite_set[slot], K11_SPRITE_SET);
+        (void)MariaObjectNextState(slot);
+        return slot;
     }
-    pj_move(0xD9DC);
-    pj_animation_running(0xD9DF);
-    if (!p_z()) {
-        return;
+    JSR(0xD9DC, (void)MariaObjectMove(slot));
+    JSR(0xD9DF, running = MariaObjectAnimationRunning(slot));
+    if (animation_z(running)) {
+        ClearObject(slot);
     }
-    pj_clear_object(0);
+    return slot;
 }
 
 void abi_MariaKind11(void)
 {
-    MariaKind11();
+    cpu.x = MariaKind11();
 }
 
-/* ------------------------------------------------------------------------------------------------ kind 18 */
 
 /*
  * @routine 01E4:225 MariaKind18
@@ -115,110 +80,95 @@ void abi_MariaKind11(void)
  * HOW: Her OBJ_STATE and OBJ_FRAME; MariaObjectNextState, MariaObjectFromPlayer, MariaObjectAtPlayer with zTemp04 and
  * zTemp06; MariaClaimKind3Slot, ClearObject by the tail JMP.
  * WAITS: no.
- * Entry: zRichterObject the slot. Exit: as the last step made.
+ * Entry: zRichterObject the slot. Exit: X the slot (the result); MariaRunObjects reads nothing else.
  */
-void MariaKind18(void)
+uint8_t MariaKind18(void)
 {
-    p_ldx_object();
-    p_lda(RD8(OBJ->state[cpu.x]));
-    if (p_z()) {
-        p_lda(RD8(OBJ->state[OBJECT_PLAYER]));
-        p_cmp(cpu.a, STATE_HIT);
-        if (p_z()) {
-            pj_clear_object(0);
-            return;
+    uint8_t slot = RD8(ZP->richter_object);
+    uint8_t frame;
+
+    if (RD8(OBJ->state[slot]) == 0) {
+        if (RD8(OBJ->state[OBJECT_PLAYER]) == STATE_HIT) {
+            ClearObject(slot);
+            return slot;
         }
-        p_lda(RD8(OBJ->frame[OBJECT_PLAYER]));
-        p_cmp(cpu.a, K18_FRAME_AT);
-        if (!p_z()) {
-            return;
+        if (RD8(OBJ->frame[OBJECT_PLAYER]) != K18_FRAME_AT) {
+            return slot;
         }
-        pj_next_state(0xDA41);
-        P_PUT(OBJ->sprite_set[cpu.x], 1);
-        P_PUT(OBJ->frame[cpu.x], K18_FRAME);
+        JSR(0xDA41, (void)MariaObjectNextState(slot));
+        WR8(OBJ->sprite_set[slot], 1);
+        WR8(OBJ->frame[slot], K18_FRAME);
     } else {
-        p_lda(RD8(OBJ->frame[OBJECT_PLAYER]));
-        p_cmp(cpu.a, K18_FRAME_AT);
-        if (!p_z()) {
-            p_cmp(cpu.a, K18_HOLD_A);
-            if (!p_z()) {
-                p_cmp(cpu.a, K18_HOLD_B);
+        frame = RD8(OBJ->frame[OBJECT_PLAYER]);
+        if (frame != K18_FRAME_AT) {
+            if (frame == K18_HOLD_A || frame == K18_HOLD_B) {
+                WR8(ZP->temp04, K18_HELD_DX);
+                WR8(ZP->temp06, K18_HELD_DY);
+                JSR(0xDA7A, (void)MariaObjectAtPlayer(slot));
+                (void)MariaObjectFromPlayer(slot);
+                return slot;
             }
-            if (!p_z()) {
-                pj_claim_kind3(0xDA6C);
-                pj_clear_object(0);
-                return;
-            }
-            P_PUT(ZP->temp04, K18_HELD_DX);
-            P_PUT(ZP->temp06, K18_HELD_DY);
-            pj_at_player(0xDA7A);
-            pj_from_player(0);
-            return;
+            JSR(0xDA6C, MariaClaimKind3Slot(slot));
+            ClearObject(slot);
+            return slot;
         }
     }
-    pj_from_player(0xDA4E);
-    P_PUT(ZP->temp04, K18_DX);
-    P_PUT(ZP->temp06, K18_DY);
-    pj_at_player(0xDA59);
+    JSR(0xDA4E, (void)MariaObjectFromPlayer(slot));
+    WR8(ZP->temp04, K18_DX);
+    WR8(ZP->temp06, K18_DY);
+    JSR(0xDA59, (void)MariaObjectAtPlayer(slot));
+    return slot;
 }
 
 void abi_MariaKind18(void)
 {
-    MariaKind18();
+    cpu.x = MariaKind18();
 }
 
-/* ------------------------------------------------------------------------------------------------ kind 19 */
 
 /*
- * @routine 01E4:36F MariaObjectAimAtPlace
- * @run 6E:DB6F
- * WHAT IT DOES: Turns a kind 19 object toward its place (MariaKind19TargetsX and Y by slot less 5) by up to 8 a frame
- * (its angle in OBJ_FLY_ANGLE, kept a multiple of 8), and gives it speed $0100 along it.
- * HOW: The place less its own X and Y into zTemp00-03; AngleFromDelta, TurnAngleToward with step 8, SetVelocityFromAngle
- * by the tail JMP (the kernel's vectors at $404E, $406C and $4048).
+ * @routine 01E4:27D MariaKind19
+ * @run 6E:DA7D
+ * WHAT IT DOES: The handler of kind 19: its state's routine from MariaKind19States (start, aim, wait, fall, wait for
+ * slot 14, end).
+ * HOW: MariaStateDoubled, then the JMP (table,X).
  * WAITS: no.
- * Entry: X the object. Exit: as SetVelocityFromAngle.
+ * Entry: zRichterObject the slot. Exit: X (the result) as the state's routine leaves it, the slot; MariaRunObjects
+ * reads nothing else.
  */
-void MariaObjectAimAtPlace(void)
+uint8_t MariaKind19(void)
 {
-    uint8_t index, angle;
+    uint8_t index, lo;
+    uint16_t target;
 
-    p_slot_index();
-    index = cpu.y;
-    p_lda(TBL8(MariaKind19TargetsX, index));
-    abi_flag(P_C, true);
-    p_sbc(RD8(OBJ->x_lo[cpu.x]));
-    WR8(ZP->temp00, cpu.a);
-    cpu.a = 0;
-    p_sbc(RD8(OBJ->x_hi[cpu.x]));
-    WR8(ZP->temp01, cpu.a);
-    p_lda(TBL8(MariaKind19TargetsY, index));
-    abi_flag(P_C, true);
-    p_sbc(RD8(OBJ->y_lo[cpu.x]));
-    WR8(ZP->temp02, cpu.a);
-    cpu.a = 0;
-    p_sbc(RD8(OBJ->y_hi[cpu.x]));
-    WR8(ZP->temp03, cpu.a);
-    pj_angle_from_delta(0xDB95);
-    WR8(ZP->temp02, cpu.a);
-    P_PUT(ZP->temp00, K19_TURN);
-    p_lda(RD8(OBJ->fly_angle[cpu.x]));
-    WR8(ZP->temp01, cpu.a);
-    pj_turn_angle(0xDBA3);
-    p_lda((uint8_t)(cpu.a & K19_ANGLE_MASK));
-    WR8(OBJ->fly_angle[cpu.x], cpu.a);
-    push8(cpu.a);
-    P_PUT(ZP->temp00, 0);
-    P_PUT(ZP->temp01, K19_SPEED_HI);
-    angle = pull8();
-    p_lda(angle);
-    pj_velocity_angle(0);
+    JSR(0xDA80, index = MariaStateDoubled().first);
+    lo = TBL8(MariaKind19States, index);
+    target = (uint16_t)(lo | (TBL8(MariaKind19States, index + 1) << 8));
+    switch (target) {
+    case K19_START:
+        return MariaKind19Start();
+    case K19_AIM:
+        return MariaKind19Aim();
+    case K19_WAIT:
+        return MariaKind19Wait();
+    case K19_FALL:
+        return MariaKind19Fall();
+    case K19_WAIT_LAST:
+        return MariaKind19WaitLast();
+    case K19_END:
+        return MariaKind19End();
+    default:
+        cpu.x = index;                                   /* a word that is none of these: its code, at the JMP */
+        run_routine(target);
+        return cpu.x;
+    }
 }
 
-void abi_MariaObjectAimAtPlace(void)
+void abi_MariaKind19(void)
 {
-    MariaObjectAimAtPlace();
+    cpu.x = MariaKind19();
 }
+
 
 /*
  * @routine 01E4:28F MariaKind19Start
@@ -228,39 +178,36 @@ void abi_MariaObjectAimAtPlace(void)
  * by slot (MariaKind19Animations).
  * HOW: The stores; MariaObjectFromPlayer, MariaObjectAtPlayer; the tail JMP to MariaObjectStartAnimation.
  * WAITS: no.
- * Entry: zRichterObject the slot. Exit: as MariaObjectStartAnimation.
+ * Entry: zRichterObject the slot. Exit: X the slot (the result).
  */
-void MariaKind19Start(void)
+uint8_t MariaKind19Start(void)
 {
-    p_ldx_object();
-    p_cmp(cpu.x, SLOT_FIRST);
-    if (p_z()) {
-        p_lda(K19_KIND);
-        cpu.y = 0;
-        do {
-            WR8(OBJ->kind[6 + cpu.y], cpu.a);
-            p_ldy((uint8_t)(cpu.y + 1));
-            p_cmp(cpu.y, K19_SLOTS);
-        } while (!p_z());
+    uint8_t slot = RD8(ZP->richter_object);
+    uint8_t i;
+
+    if (slot == SLOT_FIRST) {
+        for (i = 0; i != K19_SLOTS; i++) {
+            WR8(OBJ->kind[SLOT_FIRST + 1 + i], K19_KIND);
+        }
     }
-    P_PUT(OBJ->hitbox_half_h[cpu.x], K19_HALF_H);
-    P_PUT(OBJ->hitbox_half_w[cpu.x], K19_HALF_W);
-    P_PUT(OBJ->hitbox_on[cpu.x], 1);
-    P_PUT(OBJ->work_n[cpu.x], K19_WORK_N);
-    pj_from_player(0xDAB7);
-    P_PUT(ZP->temp04, K19_DX);
-    P_PUT(ZP->temp06, K19_DY);
-    pj_at_player(0xDAC2);
-    p_slot_index();
-    WR8(OBJ->facing_left[cpu.x], 0);
-    p_lda(TBL8(MariaKind19Animations, cpu.y));
-    pj_start_animation(0);
+    WR8(OBJ->hitbox_half_h[slot], K19_HALF_H);
+    WR8(OBJ->hitbox_half_w[slot], K19_HALF_W);
+    WR8(OBJ->hitbox_on[slot], 1);
+    WR8(OBJ->work_n[slot], K19_WORK_N);
+    JSR(0xDAB7, (void)MariaObjectFromPlayer(slot));
+    WR8(ZP->temp04, K19_DX);
+    WR8(ZP->temp06, K19_DY);
+    JSR(0xDAC2, (void)MariaObjectAtPlayer(slot));
+    WR8(OBJ->facing_left[slot], 0);
+    MariaObjectStartAnimation(slot, TBL8(MariaKind19Animations, slot - SLOT_FIRST));
+    return slot;
 }
 
 void abi_MariaKind19Start(void)
 {
-    MariaKind19Start();
+    cpu.x = MariaKind19Start();
 }
+
 
 /*
  * @routine 01E4:2D0 MariaKind19Aim
@@ -270,40 +217,38 @@ void abi_MariaKind19Start(void)
  * HOW: MariaObjectAnimationTick, MariaObjectAimAtPlace, MariaObjectApplyVelocity; its Y against MariaKind19TargetsY;
  * SoundCommand, TimeSlowMode, zFadeCount, zFadeActive; MariaObjectStop, the tail JMP to MariaObjectNextState.
  * WAITS: no.
- * Entry: zRichterObject the slot. Exit: short of its place, A its Y, N, Z and C from the compare; else as
- * MariaObjectNextState.
+ * Entry: zRichterObject the slot. Exit: X the slot (the result).
  */
-void MariaKind19Aim(void)
+uint8_t MariaKind19Aim(void)
 {
-    p_ldx_object();
-    pj_animation_tick(0xDAD5);
-    pj_proc(0xDAD8, MariaObjectAimAtPlace);
-    pj_apply_velocity(0xDADB);
-    p_slot_index();
-    p_lda(RD8(OBJ->y_lo[cpu.x]));
-    p_cmp(cpu.a, TBL8(MariaKind19TargetsY, cpu.y));
-    if (p_c()) {
-        return;
+    uint8_t slot = RD8(ZP->richter_object);
+    uint8_t index;
+
+    JSR(0xDAD5, (void)MariaObjectAnimationTick(slot));
+    JSR(0xDAD8, MariaObjectAimAtPlace(slot));
+    JSR(0xDADB, (void)MariaObjectApplyVelocity(slot));
+    index = (uint8_t)(slot - SLOT_FIRST);
+    if (RD8(OBJ->y_lo[slot]) >= TBL8(MariaKind19TargetsY, index)) {
+        return slot;
     }
-    p_cmp(cpu.x, SLOT_LAST);
-    if (p_z()) {
-        p_lda(K19_SOUND);
-        pj_sound(0xDAF2);
-        p_lda(1);
-        WR8(PVARS->time_slow_mode, cpu.a);
-        WR8(ZP->fade_count, cpu.a);
-        WR8(ZP->fade_active, cpu.a);
+    if (slot == SLOT_LAST) {
+        JSR(0xDAF2, (void)SoundCommand(K19_SOUND, slot, index));   /* Y the slot less 5 */
+        WR8(PVARS->time_slow_mode, 1);
+        WR8(ZP->fade_count, 1);
+        WR8(ZP->fade_active, 1);
     }
-    p_slot_index();
-    P_PUT(OBJ->anim_timer[cpu.x], TBL8(MariaKind19Waits, cpu.y));
-    pj_void_x(0xDB09, MariaObjectStop);
-    pj_next_state(0);
+    index = (uint8_t)(slot - SLOT_FIRST);
+    WR8(OBJ->anim_timer[slot], TBL8(MariaKind19Waits, index));
+    JSR(0xDB09, MariaObjectStop(slot));
+    (void)MariaObjectNextState(slot);
+    return slot;
 }
 
 void abi_MariaKind19Aim(void)
 {
-    MariaKind19Aim();
+    cpu.x = MariaKind19Aim();
 }
+
 
 /*
  * @routine 01E4:30C MariaKind19Wait
@@ -313,30 +258,28 @@ void abi_MariaKind19Aim(void)
  * HOW: TST of zWaveCounter, DEC of OBJ_ANIM_TIMER; MariaObjectAnimationTick by the tail JMP; MariaSetVelocityYFromTable,
  * MariaObjectNextState.
  * WAITS: no.
- * Entry: zRichterObject the slot. Exit: as MariaObjectAnimationTick or MariaObjectNextState.
+ * Entry: zRichterObject the slot. Exit: X the slot (the result).
  */
-void MariaKind19Wait(void)
+uint8_t MariaKind19Wait(void)
 {
-    p_ldx_object();
-    p_tst(0x01, RD8(ZP->wave_counter));
-    if (p_z()) {
-        abi_nz(DEC8(OBJ->anim_timer[cpu.x]));
-        if (p_z()) {
-            p_lda(K19_FALL_ENTRY);
-            pj_velocity_y(0xDB20);
-            P_PUT(OBJ->fall_lo[cpu.x], K19_FALL_LO);
-            P_PUT(OBJ->fall_hi[cpu.x], K19_FALL_HI);
-            pj_next_state(0);
-            return;
-        }
+    uint8_t slot = RD8(ZP->richter_object);
+
+    if ((RD8(ZP->wave_counter) & 0x01) != 0 || DEC8(OBJ->anim_timer[slot]) != 0) {
+        (void)MariaObjectAnimationTick(slot);
+        return slot;
     }
-    pj_animation_tick(0);
+    JSR(0xDB20, (void)MariaSetVelocityYFromTable(slot, K19_FALL_ENTRY));
+    WR8(OBJ->fall_lo[slot], K19_FALL_LO);
+    WR8(OBJ->fall_hi[slot], K19_FALL_HI);
+    (void)MariaObjectNextState(slot);
+    return slot;
 }
 
 void abi_MariaKind19Wait(void)
 {
-    MariaKind19Wait();
+    cpu.x = MariaKind19Wait();
 }
+
 
 /*
  * @routine 01E4:32D MariaKind19Fall
@@ -346,30 +289,31 @@ void abi_MariaKind19Wait(void)
  * HOW: MariaObjectApplyVelocity, MariaObjectFallCapped; INC of OBJ_ANIM_TIMER; DECs of OBJ_ANIMATION, the tail JMP to
  * MariaObjectNextState.
  * WAITS: no.
- * Entry: zRichterObject the slot. Exit: A the count, N, Z and C from comparing it with $20; or as MariaObjectNextState.
+ * Entry: zRichterObject the slot. Exit: X the slot (the result).
  */
-void MariaKind19Fall(void)
+uint8_t MariaKind19Fall(void)
 {
-    p_ldx_object();
-    pj_apply_velocity(0xDB32);
-    pj_fall_capped(0xDB35);
-    abi_nz(INC8(OBJ->anim_timer[cpu.x]));
-    p_lda(RD8(OBJ->anim_timer[cpu.x]));
-    p_cmp(cpu.a, K19_FALL_FRAMES);
-    if (!p_z()) {
-        return;
+    uint8_t slot = RD8(ZP->richter_object);
+
+    JSR(0xDB32, (void)MariaObjectApplyVelocity(slot));
+    JSR(0xDB35, (void)MariaObjectFallCapped(slot));
+    INC8(OBJ->anim_timer[slot]);
+    if (RD8(OBJ->anim_timer[slot]) != K19_FALL_FRAMES) {
+        return slot;
     }
-    abi_nz(DEC8(OBJ->animation[cpu.x]));
-    abi_nz(DEC8(OBJ->animation[cpu.x]));
-    abi_nz(DEC8(OBJ->animation[cpu.x]));
-    P_PUT(OBJ->animation_at[cpu.x], K19_AT_STEP);
-    pj_next_state(0);
+    DEC8(OBJ->work_a[slot]);
+    DEC8(OBJ->work_a[slot]);
+    DEC8(OBJ->work_a[slot]);
+    WR8(OBJ->animation_at[slot], K19_AT_STEP);
+    (void)MariaObjectNextState(slot);
+    return slot;
 }
 
 void abi_MariaKind19Fall(void)
 {
-    MariaKind19Fall();
+    cpu.x = MariaKind19Fall();
 }
+
 
 /*
  * @routine 01E4:351 MariaKind19WaitLast
@@ -377,24 +321,23 @@ void abi_MariaKind19Fall(void)
  * WHAT IT DOES: Kind 19's state 4: waits until slot 14 is in state 4 too, then its next state.
  * HOW: OBJ_STATE of slot 14; the tail JMP to MariaObjectNextState, or MariaKind19Fall's RTS.
  * WAITS: no.
- * Entry: zRichterObject the slot. Exit: waiting, A slot 14's state, N, Z and C from comparing it with 4; else as
- * MariaObjectNextState.
+ * Entry: zRichterObject the slot. Exit: X the slot (the result).
  */
-void MariaKind19WaitLast(void)
+uint8_t MariaKind19WaitLast(void)
 {
-    p_ldx_object();
-    p_lda(RD8(OBJ->state[SLOT_LAST]));
-    p_cmp(cpu.a, K19_LAST_STATE);
-    if (!p_z()) {
-        return;
+    uint8_t slot = RD8(ZP->richter_object);
+
+    if (RD8(OBJ->state[SLOT_LAST]) == K19_LAST_STATE) {
+        (void)MariaObjectNextState(slot);
     }
-    pj_next_state(0);
+    return slot;
 }
 
 void abi_MariaKind19WaitLast(void)
 {
-    MariaKind19WaitLast();
+    cpu.x = MariaKind19WaitLast();
 }
+
 
 /*
  * @routine 01E4:35D MariaKind19End
@@ -403,66 +346,71 @@ void abi_MariaKind19WaitLast(void)
  * cleared.
  * HOW: MariaObjectAnimationRunning's Z; the stores; ClearObject by the tail JMP.
  * WAITS: no.
- * Entry: zRichterObject the slot. Exit: as MariaObjectAnimationRunning, or ClearObject.
+ * Entry: zRichterObject the slot. Exit: X the slot (the result).
  */
-void MariaKind19End(void)
+uint8_t MariaKind19End(void)
 {
-    p_ldx_object();
-    pj_animation_running(0xDB62);
-    if (!p_z()) {
-        return;
+    uint8_t slot = RD8(ZP->richter_object);
+    AnimationStep running;
+
+    JSR(0xDB62, running = MariaObjectAnimationRunning(slot));
+    if (!animation_z(running)) {
+        return slot;
     }
     WR8(PVARS->time_slow_mode, 0);
-    P_PUT(ZP->fade_count, K19_FADE);
-    pj_clear_object(0);
+    WR8(ZP->fade_count, K19_FADE);
+    ClearObject(slot);
+    return slot;
 }
 
 void abi_MariaKind19End(void)
 {
-    MariaKind19End();
+    cpu.x = MariaKind19End();
 }
+
 
 /*
- * @routine 01E4:27D MariaKind19
- * @run 6E:DA7D
- * WHAT IT DOES: The handler of kind 19: its state's routine from MariaKind19States (start, aim, wait, fall, wait for
- * slot 14, end).
- * HOW: MariaStateDoubled, then the JMP (table,X).
+ * @routine 01E4:36F MariaObjectAimAtPlace
+ * @run 6E:DB6F
+ * WHAT IT DOES: Turns a kind 19 object toward its place (MariaKind19TargetsX and Y by slot less 5) by up to 8 a frame
+ * (its angle in OBJ_FLY_ANGLE, kept a multiple of 8), and gives it speed $0100 along it.
+ * HOW: The place less its own X and Y into zTemp00-03; AngleFromDelta, TurnAngleToward with step 8, SetVelocityFromAngle
+ * by the tail JMP (the kernel's vectors at $404E, $406C and $4048).
  * WAITS: no.
- * Entry: zRichterObject the slot. Exit: the processor as the state's routine left it.
+ * Entry: X the object. Exit: X kept; its one caller (MariaKind19Aim) goes on to MariaObjectApplyVelocity, which
+ * takes X only.
  */
-void MariaKind19(void)
+void MariaObjectAimAtPlace(uint8_t slot)
 {
-    uint16_t target;
+    uint8_t index = (uint8_t)(slot - SLOT_FIRST);
+    uint8_t value, angle;
+    Sum s;
+    TurnAngleResult turned;
 
-    pj_state_doubled(0xDA80);
-    target = p_table_word(MariaKind19States);
-    switch (target) {
-    case K19_START:
-        MariaKind19Start();
-        break;
-    case K19_AIM:
-        MariaKind19Aim();
-        break;
-    case K19_WAIT:
-        MariaKind19Wait();
-        break;
-    case K19_FALL:
-        MariaKind19Fall();
-        break;
-    case K19_WAIT_LAST:
-        MariaKind19WaitLast();
-        break;
-    case K19_END:
-        MariaKind19End();
-        break;
-    default:
-        p_jump_elsewhere(target);
-        break;
-    }
+    value = TBL8(MariaKind19TargetsX, index);
+    s = sub_bytes(value, RD8(OBJ->x_lo[slot]), true);
+    WR8(ZP->temp00, s.value);
+    WR8(ZP->temp01, sub_bytes(0, RD8(OBJ->x_hi[slot]), s.carry).value);
+    value = TBL8(MariaKind19TargetsY, index);
+    s = sub_bytes(value, RD8(OBJ->y_lo[slot]), true);
+    WR8(ZP->temp02, s.value);
+    WR8(ZP->temp03, sub_bytes(0, RD8(OBJ->y_hi[slot]), s.carry).value);
+    JSR(0xDB95, angle = AngleFromDelta().a);
+    WR8(ZP->temp02, angle);
+    WR8(ZP->temp00, K19_TURN);
+    value = RD8(OBJ->fly_angle[slot]);
+    WR8(ZP->temp01, value);
+    JSR(0xDBA3, turned = TurnAngleToward());
+    angle = (uint8_t)((turned.equal ? turned.angle : turned.last.value) & K19_ANGLE_MASK);
+    WR8(OBJ->fly_angle[slot], angle);
+    push8(angle);
+    WR8(ZP->temp00, 0);
+    WR8(ZP->temp01, K19_SPEED_HI);
+    angle = pull8();
+    (void)SetVelocityFromAngle(angle, slot);
 }
 
-void abi_MariaKind19(void)
+void abi_MariaObjectAimAtPlace(void)
 {
-    MariaKind19();
+    MariaObjectAimAtPlace(cpu.x);
 }

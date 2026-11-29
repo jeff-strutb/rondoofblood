@@ -4,14 +4,15 @@
  * frame; both start at her frame $51 and are cleared when she is hit. Kind 15 starts in slot 5 with two more of its
  * kind in slots 6 to 8, rides, can be steered up and down by the pad, and rains pieces of kind 11.
  *
- * These routines hold the processor (maria_objects_p.h).
+ * A handler and its state routines read the slot from zRichterObject, as the assembly's LDX does, and return the X
+ * they leave, which is all MariaRunObjects reads. The routines reached by a branch or a JSR take the slot.
  */
 #include "machine.h"
 #include "ram.h"
 #include "access.h"
 #include "routines.h"
 #include "maria.h"
-#include "maria_objects_p.h"
+#include "maria_objects.h"
 
 enum {
     OBJECT_PLAYER = 0, STATE_HIT = 9, START_FRAME = 0x51, SLOT_FIRST = 5,
@@ -36,86 +37,64 @@ enum {
 #define MariaKind15StartSpeedsY_TBL MariaKind15StartSpeedsY
 #define MariaKind15RideSpeedsHi_TBL MariaKind15RideSpeedsHi
 #define MariaKind15RainPlaces_TBL MariaKind15RainPlaces
+#define MariaKind16States_TBL MariaKind16States
+#define MariaKind15States_TBL MariaKind15States
 
-/* LDA #value, STA field, as the handlers set up an object. */
-#define P_PUT(field, value) do { p_lda(value); WR8(field, cpu.a); } while (0)
-
-/* ClearObject through the kernel's vector: a JSR returning to `ret`, or the tail JMP (ret 0). */
-static void pj_clear_in_y(uint16_t ret)
+/* A state table's word, lo then hi. */
+static uint16_t k16_state(uint8_t index)
 {
-    pj_in(ret);
-    ClearObjectInY(cpu.y);
-    pj_out(ret);
+    uint8_t lo = TBL8(MariaKind16States, index);
+
+    return (uint16_t)(lo | (TBL8(MariaKind16States, index + 1) << 8));
 }
 
-/* SetVelocityFromAngle through the kernel's vector at $4048: A the angle, X the object, zTemp00-01 the speed. */
-static void pj_velocity_angle(uint16_t ret)
+static uint16_t k15_state(uint8_t index)
 {
-    pj_in(ret);
-    regs_exit(regs_of_scale(SetVelocityFromAngle(cpu.a, cpu.x)));
-    pj_out(ret);
+    uint8_t lo = TBL8(MariaKind15States, index);
+
+    return (uint16_t)(lo | (TBL8(MariaKind15States, index + 1) << 8));
 }
 
-/* The last two instructions of MariaObjectFromPlayer ($C390): her facing to the object's; a JSR there. */
-static void pj_facing_from_player(uint16_t ret)
-{
-    pj_in(ret);
-    p_lda(RD8(OBJ->facing_left[OBJECT_PLAYER]));
-    WR8(OBJ->facing_left[cpu.x], cpu.a);
-    pj_out(ret);
-}
-
-/* ------------------------------------------------------------------------------------------------ the flying steps */
 
 /*
- * @routine 01E3:6C6 MariaObjectFlyAlong
- * @run 6E:D6C6
- * WHAT IT DOES: Moves an object along its angle at its speed: OBJ_SWOOP_SPEED_LO and _HI to zTemp00-01, OBJ_FLY_ANGLE
- * to SetVelocityFromAngle, then its velocity applied.
- * HOW: The loads and stores; SetVelocityFromAngle through the kernel's vector at $4048; the tail JMP to
- * MariaObjectApplyVelocity.
+ * @routine 01E3:5FD MariaKind16
+ * @run 6E:D5FD
+ * WHAT IT DOES: The handler of kind 16: its state's routine from MariaKind16States (start, fly, wait, drift, circle).
+ * HOW: MariaStateDoubled, then the JMP (table,X).
  * WAITS: no.
- * Entry: X the object. Exit: as MariaObjectApplyVelocity.
+ * Entry: zRichterObject the slot. Exit: X (the result) as the state's routine leaves it, the slot; MariaRunObjects
+ * reads nothing else.
  */
-void MariaObjectFlyAlong(void)
+uint8_t MariaKind16(void)
 {
-    p_lda(RD8(OBJ->swoop_speed_lo[cpu.x]));
-    WR8(ZP->temp00, cpu.a);
-    p_lda(RD8(OBJ->swoop_speed_hi[cpu.x]));
-    WR8(ZP->temp01, cpu.a);
-    p_lda(RD8(OBJ->fly_angle[cpu.x]));
-    pj_velocity_angle(0xD6D6);
-    pj_apply_velocity(0);
+    uint8_t index;
+    uint16_t target;
+
+    JSR(0xD600, index = MariaStateDoubled().first);
+    target = k16_state(index);
+    switch (target) {
+    case K16_START:
+        return MariaKind16Start();
+    case K16_FLY:
+        return MariaKind16Fly();
+    case K16_WAIT:
+        return MariaKind16Wait();
+    case K16_DRIFT:
+        return MariaKind16Drift();
+    case K16_CIRCLE:
+        return MariaKind16Circle();
+    default:
+        cpu.x = index;                                   /* a word that is none of these: its code, at the JMP */
+        run_routine(target);
+        return cpu.x;
+    }
 }
 
-void abi_MariaObjectFlyAlong(void)
+void abi_MariaKind16(void)
 {
-    MariaObjectFlyAlong();
+    cpu.x = MariaKind16();
 }
 
-/*
- * @routine 01E3:6B3 MariaObjectFlyReset
- * @run 6E:D6B3
- * WHAT IT DOES: Stops an object and sets it flying slowly at angle 0 (speed $0040), then its next state.
- * HOW: MariaObjectStop, the stores, the tail JMP to MariaObjectNextState.
- * WAITS: no.
- * Entry: X the object. Exit: as MariaObjectNextState.
- */
-void MariaObjectFlyReset(void)
-{
-    pj_void_x(0xD6B6, MariaObjectStop);
-    P_PUT(OBJ->swoop_speed_lo[cpu.x], RESET_SPEED_LO);
-    P_PUT(OBJ->swoop_speed_hi[cpu.x], 0);
-    WR8(OBJ->fly_angle[cpu.x], 0);
-    pj_next_state(0);
-}
-
-void abi_MariaObjectFlyReset(void)
-{
-    MariaObjectFlyReset();
-}
-
-/* ------------------------------------------------------------------------------------------------ kind 16 */
 
 /*
  * @routine 01E3:60D MariaKind16Clear
@@ -123,17 +102,18 @@ void abi_MariaObjectFlyReset(void)
  * WHAT IT DOES: Clears kind 16's object when she is hit before it starts.
  * HOW: The tail JMP to ClearObject through the kernel's vector.
  * WAITS: no.
- * Entry: X the object. Exit: all registers and flags kept.
+ * Entry: X the object. Exit: X kept.
  */
-void MariaKind16Clear(void)
+void MariaKind16Clear(uint8_t slot)
 {
-    ClearObject(cpu.x);
+    ClearObject(slot);
 }
 
 void abi_MariaKind16Clear(void)
 {
-    MariaKind16Clear();
+    MariaKind16Clear(cpu.x);
 }
+
 
 /*
  * @routine 01E3:610 MariaKind16Start
@@ -143,45 +123,42 @@ void abi_MariaKind16Clear(void)
  * $24, timer $44, and its next state.
  * HOW: Her OBJ_STATE and OBJ_FRAME; the stores, MariaObjectMarkOn; the tail JMP to MariaObjectNextState.
  * WAITS: no.
- * Entry: zRichterObject the slot. Exit: waiting, A her frame, N, Z and C from comparing it with $51; else as the
- * routine jumped to.
+ * Entry: zRichterObject the slot. Exit: X the slot (the result).
  */
-void MariaKind16Start(void)
+uint8_t MariaKind16Start(void)
 {
-    p_ldx_object();
-    p_lda(RD8(OBJ->state[OBJECT_PLAYER]));
-    p_cmp(cpu.a, STATE_HIT);
-    if (p_z()) {
-        MariaKind16Clear();
-        return;
+    uint8_t slot = RD8(ZP->richter_object);
+
+    if (RD8(OBJ->state[OBJECT_PLAYER]) == STATE_HIT) {
+        MariaKind16Clear(slot);
+        return slot;
     }
-    p_lda(RD8(OBJ->frame[OBJECT_PLAYER]));
-    p_cmp(cpu.a, START_FRAME);
-    if (!p_z()) {
-        return;
+    if (RD8(OBJ->frame[OBJECT_PLAYER]) != START_FRAME) {
+        return slot;
     }
-    p_lda(K16_HALF);
-    WR8(OBJ->hitbox_half_h[cpu.x], cpu.a);
-    WR8(OBJ->hitbox_half_w[cpu.x], cpu.a);
-    P_PUT(OBJ->hitbox_on[cpu.x], 1);
-    P_PUT(OBJ->work_n[cpu.x], K16_WORK_N);
-    P_PUT(OBJ->y_lo[cpu.x], K16_Y_LO);
-    P_PUT(OBJ->x_lo[cpu.x], K16_X_LO);
-    P_PUT(OBJ->x_hi[cpu.x], K16_X_HI);
-    P_PUT(OBJ->sprite_set[cpu.x], 1);
-    P_PUT(OBJ->frame[cpu.x], K16_FRAME);
-    pj_mark_on(0xD64E);
-    P_PUT(OBJ->swoop_speed_lo[cpu.x], 0);
-    P_PUT(OBJ->swoop_speed_hi[cpu.x], K16_SPEED_HI);
-    P_PUT(OBJ->fly_angle[cpu.x], K16_ANGLE);
-    P_PUT(OBJ->hurt_timer[cpu.x], K16_TIMER);
-    pj_next_state(0);
+    WR8(OBJ->hitbox_half_h[slot], K16_HALF);
+    WR8(OBJ->hitbox_half_w[slot], K16_HALF);
+    WR8(OBJ->hitbox_on[slot], 1);
+    WR8(OBJ->work_n[slot], K16_WORK_N);
+    WR8(OBJ->y_lo[slot], K16_Y_LO);
+    WR8(OBJ->x_lo[slot], K16_X_LO);
+    WR8(OBJ->x_hi[slot], K16_X_HI);
+    WR8(OBJ->sprite_set[slot], 1);
+    WR8(OBJ->frame[slot], K16_FRAME);
+    JSR(0xD64E, (void)MariaObjectMarkOn(slot));
+    WR8(OBJ->swoop_speed_lo[slot], 0);
+    WR8(OBJ->swoop_speed_hi[slot], K16_SPEED_HI);
+    WR8(OBJ->fly_angle[slot], K16_ANGLE);
+    WR8(OBJ->hurt_timer[slot], K16_TIMER);
+    (void)MariaObjectNextState(slot);
+    return slot;
 }
 
 void abi_MariaKind16Start(void)
 {
-    MariaKind16Start();
+    cpu.x = MariaKind16Start();
 }
+
 
 /*
  * @routine 01E3:666 MariaKind16Fly
@@ -190,27 +167,29 @@ void abi_MariaKind16Start(void)
  * the timer $10, and its next state.
  * HOW: MariaObjectFlyAlong, two DECs of OBJ_FLY_ANGLE, DEC of the timer; MariaObjectStop, MariaObjectNextState.
  * WAITS: no.
- * Entry: zRichterObject the slot. Exit: N and Z from the timer, or as MariaObjectNextState.
+ * Entry: zRichterObject the slot. Exit: X the slot (the result).
  */
-void MariaKind16Fly(void)
+uint8_t MariaKind16Fly(void)
 {
-    p_ldx_object();
-    pj_proc(0xD66B, MariaObjectFlyAlong);
-    abi_nz(DEC8(OBJ->fly_angle[cpu.x]));
-    abi_nz(DEC8(OBJ->fly_angle[cpu.x]));
-    abi_nz(DEC8(OBJ->hurt_timer[cpu.x]));
-    if (!p_z()) {
-        return;
+    uint8_t slot = RD8(ZP->richter_object);
+
+    JSR(0xD66B, MariaObjectFlyAlong(slot));
+    DEC8(OBJ->fly_angle[slot]);
+    DEC8(OBJ->fly_angle[slot]);
+    if (DEC8(OBJ->hurt_timer[slot]) != 0) {
+        return slot;
     }
-    P_PUT(OBJ->hurt_timer[cpu.x], K16_FLY_TIMER);
-    pj_void_x(0xD67E, MariaObjectStop);
-    pj_next_state(0xD681);
+    WR8(OBJ->hurt_timer[slot], K16_FLY_TIMER);
+    JSR(0xD67E, MariaObjectStop(slot));
+    JSR(0xD681, (void)MariaObjectNextState(slot));
+    return slot;
 }
 
 void abi_MariaKind16Fly(void)
 {
-    MariaKind16Fly();
+    cpu.x = MariaKind16Fly();
 }
+
 
 /*
  * @routine 01E3:682 MariaKind16Wait
@@ -220,28 +199,28 @@ void abi_MariaKind16Fly(void)
  * HOW: DEC of the timer; MariaSetVelocityYFromTable, MariaSetVelocityXFromTable, MariaObjectFacingVelocity; the tail
  * JMP to MariaObjectNextState.
  * WAITS: no.
- * Entry: zRichterObject the slot. Exit: N and Z from the timer, or as MariaObjectNextState.
+ * Entry: zRichterObject the slot. Exit: X the slot (the result).
  */
-void MariaKind16Wait(void)
+uint8_t MariaKind16Wait(void)
 {
-    p_ldx_object();
-    abi_nz(DEC8(OBJ->hurt_timer[cpu.x]));
-    if (!p_z()) {
-        return;
+    uint8_t slot = RD8(ZP->richter_object);
+
+    if (DEC8(OBJ->hurt_timer[slot]) != 0) {
+        return slot;
     }
-    p_lda(K16_VY_ENTRY);
-    pj_velocity_y(0xD68E);
-    p_lda(K16_VX_ENTRY);
-    pj_velocity_x(0xD693);
-    pj_facing_velocity(0xD696);
-    P_PUT(OBJ->hurt_timer[cpu.x], K16_WAIT_TIMER);
-    pj_next_state(0);
+    JSR(0xD68E, (void)MariaSetVelocityYFromTable(slot, K16_VY_ENTRY));
+    JSR(0xD693, (void)MariaSetVelocityXFromTable(slot, K16_VX_ENTRY));
+    JSR(0xD696, (void)MariaObjectFacingVelocity(slot));
+    WR8(OBJ->hurt_timer[slot], K16_WAIT_TIMER);
+    (void)MariaObjectNextState(slot);
+    return slot;
 }
 
 void abi_MariaKind16Wait(void)
 {
-    MariaKind16Wait();
+    cpu.x = MariaKind16Wait();
 }
+
 
 /*
  * @routine 01E3:69E MariaKind16Drift
@@ -250,25 +229,79 @@ void abi_MariaKind16Wait(void)
  * timer $D0, and it flies again slowly (MariaObjectFlyReset).
  * HOW: MariaObjectApplyVelocity, DEC of the timer, the stores; on into MariaObjectFlyReset.
  * WAITS: no.
- * Entry: zRichterObject the slot. Exit: N and Z from the timer, or as MariaObjectFlyReset.
+ * Entry: zRichterObject the slot. Exit: X the slot (the result).
  */
-void MariaKind16Drift(void)
+uint8_t MariaKind16Drift(void)
 {
-    p_ldx_object();
-    pj_apply_velocity(0xD6A3);
-    abi_nz(DEC8(OBJ->hurt_timer[cpu.x]));
-    if (!p_z()) {
-        return;
+    uint8_t slot = RD8(ZP->richter_object);
+
+    JSR(0xD6A3, (void)MariaObjectApplyVelocity(slot));
+    if (DEC8(OBJ->hurt_timer[slot]) != 0) {
+        return slot;
     }
-    P_PUT(OBJ->kind[6], K16_NEXT_KIND);
-    P_PUT(OBJ->hurt_timer[cpu.x], K16_DRIFT_TIMER);
-    MariaObjectFlyReset();
+    WR8(OBJ->kind[SLOT_FIRST + 1], K16_NEXT_KIND);
+    WR8(OBJ->hurt_timer[slot], K16_DRIFT_TIMER);
+    MariaObjectFlyReset(slot);                            /* on into it */
+    return slot;
 }
 
 void abi_MariaKind16Drift(void)
 {
-    MariaKind16Drift();
+    cpu.x = MariaKind16Drift();
 }
+
+
+/*
+ * @routine 01E3:6B3 MariaObjectFlyReset
+ * @run 6E:D6B3
+ * WHAT IT DOES: Stops an object and sets it flying slowly at angle 0 (speed $0040), then its next state.
+ * HOW: MariaObjectStop, the stores, the tail JMP to MariaObjectNextState.
+ * WAITS: no.
+ * Entry: X the object. Exit: X kept; its callers read only X after it.
+ */
+void MariaObjectFlyReset(uint8_t slot)
+{
+    JSR(0xD6B6, MariaObjectStop(slot));
+    WR8(OBJ->swoop_speed_lo[slot], RESET_SPEED_LO);
+    WR8(OBJ->swoop_speed_hi[slot], 0);
+    WR8(OBJ->fly_angle[slot], 0);
+    (void)MariaObjectNextState(slot);
+}
+
+void abi_MariaObjectFlyReset(void)
+{
+    MariaObjectFlyReset(cpu.x);
+}
+
+
+/*
+ * @routine 01E3:6C6 MariaObjectFlyAlong
+ * @run 6E:D6C6
+ * WHAT IT DOES: Moves an object along its angle at its speed: OBJ_SWOOP_SPEED_LO and _HI to zTemp00-01, OBJ_FLY_ANGLE
+ * to SetVelocityFromAngle, then its velocity applied.
+ * HOW: The loads and stores; SetVelocityFromAngle through the kernel's vector at $4048; the tail JMP to
+ * MariaObjectApplyVelocity.
+ * WAITS: no.
+ * Entry: X the object. Exit: X kept; its callers read only X after it.
+ */
+void MariaObjectFlyAlong(uint8_t slot)
+{
+    uint8_t value;
+
+    value = RD8(OBJ->swoop_speed_lo[slot]);
+    WR8(ZP->temp00, value);
+    value = RD8(OBJ->swoop_speed_hi[slot]);
+    WR8(ZP->temp01, value);
+    value = RD8(OBJ->fly_angle[slot]);
+    JSR(0xD6D6, (void)SetVelocityFromAngle(value, slot));
+    (void)MariaObjectApplyVelocity(slot);
+}
+
+void abi_MariaObjectFlyAlong(void)
+{
+    MariaObjectFlyAlong(cpu.x);
+}
+
 
 /*
  * @routine 01E3:6D9 MariaKind16Circle
@@ -279,85 +312,37 @@ void abi_MariaKind16Drift(void)
  * HOW: MariaObjectFlyAlong, INCs of OBJ_FLY_ANGLE, DEC of the timer, MariaStartScriptSlot3; ClearObject (the second by
  * the tail JMP) through the kernel's vector.
  * WAITS: no.
- * Entry: zRichterObject the slot. Exit: as the last step made.
+ * Entry: zRichterObject the slot. Exit: X the slot (the result).
  */
-void MariaKind16Circle(void)
+uint8_t MariaKind16Circle(void)
 {
-    p_ldx_object();
-    pj_proc(0xD6DE, MariaObjectFlyAlong);
-    p_lda(RD8(OBJ->hurt_timer[cpu.x]));
-    p_cmp(cpu.a, K16_CIRCLE_AT);
-    if (p_z()) {
-        P_PUT(OBJ->swoop_speed_lo[cpu.x], RESET_SPEED_LO);
-        P_PUT(OBJ->swoop_speed_hi[cpu.x], K16_SPEED_HI);
-        P_PUT(OBJ->fly_angle[cpu.x], K16_CIRCLE_ANGLE);
+    uint8_t slot = RD8(ZP->richter_object);
+
+    JSR(0xD6DE, MariaObjectFlyAlong(slot));
+    if (RD8(OBJ->hurt_timer[slot]) == K16_CIRCLE_AT) {
+        WR8(OBJ->swoop_speed_lo[slot], RESET_SPEED_LO);
+        WR8(OBJ->swoop_speed_hi[slot], K16_SPEED_HI);
+        WR8(OBJ->fly_angle[slot], K16_CIRCLE_ANGLE);
     }
-    abi_nz(INC8(OBJ->fly_angle[cpu.x]));
-    abi_nz(INC8(OBJ->fly_angle[cpu.x]));
-    abi_nz(DEC8(OBJ->hurt_timer[cpu.x]));
-    p_lda((uint8_t)(RD8(OBJ->hurt_timer[cpu.x]) & SCRIPT_EVERY));
-    p_cmp(cpu.a, 1);
-    if (p_z()) {
-        p_lda(K16_SCRIPT);
-        pj_script_slot3(0xD70B);
+    INC8(OBJ->fly_angle[slot]);
+    INC8(OBJ->fly_angle[slot]);
+    DEC8(OBJ->hurt_timer[slot]);
+    if ((RD8(OBJ->hurt_timer[slot]) & SCRIPT_EVERY) == 1) {
+        JSR(0xD70B, MariaStartScriptSlot3(slot, K16_SCRIPT));
     }
-    p_lda(RD8(OBJ->hurt_timer[cpu.x]));
-    if (!p_z()) {
-        return;
+    if (RD8(OBJ->hurt_timer[slot]) != 0) {
+        return slot;
     }
-    p_ldx((uint8_t)(cpu.x + 1));
-    pj_clear_object(0xD717);
-    p_ldx((uint8_t)(cpu.x - 1));
-    pj_clear_object(0);
+    JSR(0xD717, ClearObject((uint8_t)(slot + 1)));
+    ClearObject(slot);
+    return slot;
 }
 
 void abi_MariaKind16Circle(void)
 {
-    MariaKind16Circle();
+    cpu.x = MariaKind16Circle();
 }
 
-/*
- * @routine 01E3:5FD MariaKind16
- * @run 6E:D5FD
- * WHAT IT DOES: The handler of kind 16: its state's routine from MariaKind16States (start, fly, wait, drift, circle).
- * HOW: MariaStateDoubled, then the JMP (table,X).
- * WAITS: no.
- * Entry: zRichterObject the slot. Exit: the processor as the state's routine left it.
- */
-void MariaKind16(void)
-{
-    uint16_t target;
-
-    pj_state_doubled(0xD600);
-    target = p_table_word(MariaKind16States);
-    switch (target) {
-    case K16_START:
-        MariaKind16Start();
-        break;
-    case K16_FLY:
-        MariaKind16Fly();
-        break;
-    case K16_WAIT:
-        MariaKind16Wait();
-        break;
-    case K16_DRIFT:
-        MariaKind16Drift();
-        break;
-    case K16_CIRCLE:
-        MariaKind16Circle();
-        break;
-    default:
-        p_jump_elsewhere(target);
-        break;
-    }
-}
-
-void abi_MariaKind16(void)
-{
-    MariaKind16();
-}
-
-/* ------------------------------------------------------------------------------------------------ kind 22 */
 
 /*
  * @routine 01E3:71B MariaKind22
@@ -369,57 +354,97 @@ void abi_MariaKind16(void)
  * HOW: OBJ_STATE; the stores, MariaObjectMarkOn, the velocity tables, MariaObjectFacingVelocity, MariaObjectNextState;
  * MariaObjectApplyVelocity, the 16-bit add (CLA and ADC for the high byte), SoundCommand.
  * WAITS: no.
- * Entry: zRichterObject the slot. Exit: as the last step made.
+ * Entry: zRichterObject the slot; Y as the run of the objects carries it in. Exit: X the slot (the result);
+ * MariaRunObjects reads nothing else.
  */
-void MariaKind22(void)
+uint8_t MariaKind22(void)
 {
+    uint8_t slot = RD8(ZP->richter_object);
+    uint8_t value;
     Sum s;
 
-    p_ldx_object();
-    p_lda(RD8(OBJ->state[cpu.x]));
-    if (p_z()) {
-        p_ldx_object();
-        p_lda(K22_HALF);
-        WR8(OBJ->hitbox_half_h[cpu.x], cpu.a);
-        WR8(OBJ->hitbox_half_w[cpu.x], cpu.a);
-        P_PUT(OBJ->hitbox_on[cpu.x], 1);
-        P_PUT(OBJ->work_n[cpu.x], K22_WORK_N);
-        P_PUT(OBJ->sprite_set[cpu.x], 1);
-        P_PUT(OBJ->frame[cpu.x], K22_FRAME);
-        pj_mark_on(0xD743);
-        p_lda(K16_VY_ENTRY);
-        pj_velocity_y(0xD748);
-        p_lda(K16_VX_ENTRY);
-        pj_velocity_x(0xD74D);
-        pj_facing_velocity(0xD750);
-        pj_next_state(0);
-        return;
+    if (RD8(OBJ->state[slot]) == 0) {
+        slot = RD8(ZP->richter_object);                   /* the LDX again */
+        WR8(OBJ->hitbox_half_h[slot], K22_HALF);
+        WR8(OBJ->hitbox_half_w[slot], K22_HALF);
+        WR8(OBJ->hitbox_on[slot], 1);
+        WR8(OBJ->work_n[slot], K22_WORK_N);
+        WR8(OBJ->sprite_set[slot], 1);
+        WR8(OBJ->frame[slot], K22_FRAME);
+        JSR(0xD743, (void)MariaObjectMarkOn(slot));
+        JSR(0xD748, (void)MariaSetVelocityYFromTable(slot, K16_VY_ENTRY));
+        JSR(0xD74D, (void)MariaSetVelocityXFromTable(slot, K16_VX_ENTRY));
+        JSR(0xD750, (void)MariaObjectFacingVelocity(slot));
+        (void)MariaObjectNextState(slot);
+        return slot;
     }
-    pj_apply_velocity(0xD756);
-    s = add_bytes(K22_SPEED_ADD, RD8(OBJ->vy_lo[cpu.x]), false);
-    p_sum(s);
-    WR8(OBJ->vy_lo[cpu.x], cpu.a);
-    WR8(OBJ->vx_lo[cpu.x], cpu.a);
-    cpu.a = 0;
-    p_adc(RD8(OBJ->vy_hi[cpu.x]));
-    WR8(OBJ->vy_hi[cpu.x], cpu.a);
-    WR8(OBJ->vx_hi[cpu.x], cpu.a);
-    p_lda(RD8(OBJ->x_hi[cpu.x]));
-    if (p_z()) {
-        return;
+    JSR(0xD756, (void)MariaObjectApplyVelocity(slot));
+    value = RD8(OBJ->vy_lo[slot]);
+    s = add_bytes(K22_SPEED_ADD, value, false);
+    WR8(OBJ->vy_lo[slot], s.value);
+    WR8(OBJ->vx_lo[slot], s.value);
+    value = RD8(OBJ->vy_hi[slot]);
+    value = add_bytes(0, value, s.carry).value;
+    WR8(OBJ->vy_hi[slot], value);
+    WR8(OBJ->vx_hi[slot], value);
+    if (RD8(OBJ->x_hi[slot]) == 0) {
+        return slot;
     }
-    p_lda(K22_SOUND);
-    pj_sound(0xD776);
-    WR8(OBJ->x_hi[cpu.x], 0);
-    WR8(OBJ->y_hi[cpu.x], 0);
+    /* Y here is the handler's entry Y, which nothing on this path writes (the velocity steps keep it). */
+    JSR(0xD776, (void)SoundCommand(K22_SOUND, slot, cpu.y));
+    WR8(OBJ->x_hi[slot], 0);
+    WR8(OBJ->y_hi[slot], 0);
+    return slot;
 }
 
 void abi_MariaKind22(void)
 {
-    MariaKind22();
+    cpu.x = MariaKind22();
 }
 
-/* ------------------------------------------------------------------------------------------------ kind 15 */
+
+/*
+ * @routine 01E3:77D MariaKind15
+ * @run 6E:D77D
+ * WHAT IT DOES: The handler of kind 15: its state's routine from MariaKind15States (start, fly, swoop, ride, spawn,
+ * rain).
+ * HOW: MariaStateDoubled, then the JMP (table,X).
+ * WAITS: no.
+ * Entry: zRichterObject the slot. Exit: X (the result) as the state's routine leaves it, the slot; MariaRunObjects
+ * reads nothing else.
+ */
+uint8_t MariaKind15(void)
+{
+    uint8_t index;
+    uint16_t target;
+
+    JSR(0xD780, index = MariaStateDoubled().first);
+    target = k15_state(index);
+    switch (target) {
+    case K15_START:
+        return MariaKind15Start();
+    case K15_FLY:
+        return MariaKind15Fly();
+    case K15_SWOOP:
+        return MariaKind15Swoop();
+    case K15_RIDE:
+        return MariaKind15Ride();
+    case K15_SPAWN:
+        return MariaKind15Spawn();
+    case K15_RAIN:
+        return MariaKind15Rain();
+    default:
+        cpu.x = index;                                   /* a word that is none of these: its code, at the JMP */
+        run_routine(target);
+        return cpu.x;
+    }
+}
+
+void abi_MariaKind15(void)
+{
+    cpu.x = MariaKind15();
+}
+
 
 /*
  * @routine 01E3:78F MariaKind15Clear
@@ -427,17 +452,18 @@ void abi_MariaKind22(void)
  * WHAT IT DOES: Clears kind 15's object when she is hit before it starts.
  * HOW: The tail JMP to ClearObject through the kernel's vector.
  * WAITS: no.
- * Entry: X the object. Exit: all registers and flags kept.
+ * Entry: X the object. Exit: X kept.
  */
-void MariaKind15Clear(void)
+void MariaKind15Clear(uint8_t slot)
 {
-    ClearObject(cpu.x);
+    ClearObject(slot);
 }
 
 void abi_MariaKind15Clear(void)
 {
-    MariaKind15Clear();
+    MariaKind15Clear(cpu.x);
 }
+
 
 /*
  * @routine 01E3:792 MariaKind15Start
@@ -449,66 +475,58 @@ void abi_MariaKind15Clear(void)
  * HOW: Her OBJ_STATE and OBJ_FRAME; the stores; the tables by slot less 5 doubled; MariaObjectFacingVelocity; the
  * tail JMP to MariaObjectNextState.
  * WAITS: no.
- * Entry: zRichterObject the slot. Exit: waiting, A her frame, N, Z and C from comparing it with $51; else as the
- * routine jumped to.
+ * Entry: zRichterObject the slot. Exit: X the slot (the result).
  */
-void MariaKind15Start(void)
+uint8_t MariaKind15Start(void)
 {
-    uint8_t index;
+    uint8_t slot = RD8(ZP->richter_object);
+    uint8_t index, value;
 
-    p_ldx_object();
-    p_lda(RD8(OBJ->state[OBJECT_PLAYER]));
-    p_cmp(cpu.a, STATE_HIT);
-    if (p_z()) {
-        MariaKind15Clear();
-        return;
+    if (RD8(OBJ->state[OBJECT_PLAYER]) == STATE_HIT) {
+        MariaKind15Clear(slot);
+        return slot;
     }
-    p_lda(RD8(OBJ->frame[OBJECT_PLAYER]));
-    p_cmp(cpu.a, START_FRAME);
-    if (!p_z()) {
-        return;
+    if (RD8(OBJ->frame[OBJECT_PLAYER]) != START_FRAME) {
+        return slot;
     }
-    p_cmp(cpu.x, SLOT_FIRST);
-    if (p_z()) {
-        p_lda(K15_KIND);
-        WR8(OBJ->kind[6], cpu.a);
-        WR8(OBJ->kind[7], cpu.a);
-        WR8(OBJ->kind[8], cpu.a);
+    if (slot == SLOT_FIRST) {
+        WR8(OBJ->kind[SLOT_FIRST + 1], K15_KIND);
+        WR8(OBJ->kind[SLOT_FIRST + 2], K15_KIND);
+        WR8(OBJ->kind[SLOT_FIRST + 3], K15_KIND);
     }
-    pj_facing_from_player(0xD7B5);
-    p_lda(K15_HALF);
-    WR8(OBJ->hitbox_half_h[cpu.x], cpu.a);
-    WR8(OBJ->hitbox_half_w[cpu.x], cpu.a);
-    P_PUT(OBJ->hitbox_on[cpu.x], 1);
-    P_PUT(OBJ->work_n[cpu.x], K15_WORK_N);
-    p_lda(cpu.x);
-    abi_flag(P_C, true);
-    p_sbc(SLOT_FIRST);
-    p_asl();
-    p_ldy(cpu.a);
-    index = cpu.y;
-    P_PUT(OBJ->x_lo[cpu.x], TBL8(MariaKind15StartPlaces, index));
-    P_PUT(OBJ->y_lo[cpu.x], TBL8(MariaKind15StartPlaces, index + 1));
-    p_lda(RD8(OBJ->facing_left[cpu.x]));
-    if (!p_z()) {
-        P_PUT(OBJ->x_lo[cpu.x], TBL8(MariaKind15StartPlacesLeft, index));
-        P_PUT(OBJ->y_lo[cpu.x], TBL8(MariaKind15StartPlacesLeft, index + 1));
+    /* A JSR to MariaObjectFromPlayer's last two instructions ($C390): her facing to the object's. */
+    jsr_push(0xD7B5);
+    value = RD8(OBJ->facing_left[OBJECT_PLAYER]);
+    WR8(OBJ->facing_left[slot], value);
+    jsr_pop();
+    WR8(OBJ->hitbox_half_h[slot], K15_HALF);
+    WR8(OBJ->hitbox_half_w[slot], K15_HALF);
+    WR8(OBJ->hitbox_on[slot], 1);
+    WR8(OBJ->work_n[slot], K15_WORK_N);
+    index = (uint8_t)((slot - SLOT_FIRST) << 1);
+    WR8(OBJ->x_lo[slot], TBL8(MariaKind15StartPlaces, index));
+    WR8(OBJ->y_lo[slot], TBL8(MariaKind15StartPlaces, index + 1));
+    if (RD8(OBJ->facing_left[slot]) != 0) {
+        WR8(OBJ->x_lo[slot], TBL8(MariaKind15StartPlacesLeft, index));
+        WR8(OBJ->y_lo[slot], TBL8(MariaKind15StartPlacesLeft, index + 1));
     }
-    P_PUT(OBJ->vx_lo[cpu.x], TBL8(MariaKind15StartSpeedsX, index));
-    P_PUT(OBJ->vx_hi[cpu.x], TBL8(MariaKind15StartSpeedsX, index + 1));
-    P_PUT(OBJ->vy_lo[cpu.x], TBL8(MariaKind15StartSpeedsY, index));
-    P_PUT(OBJ->vy_hi[cpu.x], TBL8(MariaKind15StartSpeedsY, index + 1));
-    pj_facing_velocity(0xD805);
-    P_PUT(OBJ->sprite_set[cpu.x], 1);
-    P_PUT(OBJ->frame[cpu.x], K15_FRAME);
-    P_PUT(OBJ->hurt_timer[cpu.x], K15_TIMER);
-    pj_next_state(0);
+    WR8(OBJ->vx_lo[slot], TBL8(MariaKind15StartSpeedsX, index));
+    WR8(OBJ->vx_hi[slot], TBL8(MariaKind15StartSpeedsX, index + 1));
+    WR8(OBJ->vy_lo[slot], TBL8(MariaKind15StartSpeedsY, index));
+    WR8(OBJ->vy_hi[slot], TBL8(MariaKind15StartSpeedsY, index + 1));
+    JSR(0xD805, (void)MariaObjectFacingVelocity(slot));
+    WR8(OBJ->sprite_set[slot], 1);
+    WR8(OBJ->frame[slot], K15_FRAME);
+    WR8(OBJ->hurt_timer[slot], K15_TIMER);
+    (void)MariaObjectNextState(slot);
+    return slot;
 }
 
 void abi_MariaKind15Start(void)
 {
-    MariaKind15Start();
+    cpu.x = MariaKind15Start();
 }
+
 
 /*
  * @routine 01E4:017 MariaKind15Fly
@@ -519,41 +537,37 @@ void abi_MariaKind15Start(void)
  * HOW: MariaObjectApplyVelocity, MariaObjectMarkOn, MariaStartScriptSlot3, SoundCommand; DEC of the timer;
  * MariaObjectSetAnimation, MariaObjectFlyReset.
  * WAITS: no.
- * Entry: zRichterObject the slot. Exit: A $18, N and Z from it; the rest as the last call left it.
+ * Entry: zRichterObject the slot. Exit: X the slot (the result).
  */
-void MariaKind15Fly(void)
+uint8_t MariaKind15Fly(void)
 {
-    p_ldx_object();
-    pj_apply_velocity(0xD81C);
-    pj_mark_on(0xD81F);
-    p_lda((uint8_t)(RD8(OBJ->hurt_timer[cpu.x]) & SCRIPT_EVERY));
-    p_cmp(cpu.a, 1);
-    if (p_z()) {
-        p_lda(K15_SCRIPT);
-        pj_script_slot3(0xD82D);
-        p_lda(K15_SOUND);
-        pj_sound(0xD832);
+    uint8_t slot = RD8(ZP->richter_object);
+
+    JSR(0xD81C, (void)MariaObjectApplyVelocity(slot));
+    JSR(0xD81F, (void)MariaObjectMarkOn(slot));
+    if ((RD8(OBJ->hurt_timer[slot]) & SCRIPT_EVERY) == 1) {
+        JSR(0xD82D, MariaStartScriptSlot3(slot, K15_SCRIPT));
+        JSR(0xD832, (void)SoundCommand(K15_SOUND, slot, K15_SCRIPT));   /* Y the script, as the start left it */
     }
-    abi_nz(DEC8(OBJ->hurt_timer[cpu.x]));
-    if (p_z()) {
-        P_PUT(OBJ->anim_timer[cpu.x], K15_ANIM_TIMER);
-        p_lda(K15_ANIMATION);
-        pj_set_animation(0xD841);
-        pj_proc(0xD844, MariaObjectFlyReset);
-        p_cmp(cpu.x, SLOT_FIRST);
-        if (!p_z()) {
-            WR8(OBJ->frame[cpu.x], 0);
-            WR8(OBJ->hitbox_on[cpu.x], 0);
+    if (DEC8(OBJ->hurt_timer[slot]) == 0) {
+        WR8(OBJ->anim_timer[slot], K15_ANIM_TIMER);
+        JSR(0xD841, (void)MariaObjectSetAnimation(slot, K15_ANIMATION));
+        JSR(0xD844, MariaObjectFlyReset(slot));
+        if (slot != SLOT_FIRST) {
+            WR8(OBJ->frame[slot], 0);
+            WR8(OBJ->hitbox_on[slot], 0);
         }
     }
-    P_PUT(OBJ->hitbox_half_h[cpu.x], K15_HALF_H);
-    P_PUT(OBJ->hitbox_half_w[cpu.x], K15_HALF_W);
+    WR8(OBJ->hitbox_half_h[slot], K15_HALF_H);
+    WR8(OBJ->hitbox_half_w[slot], K15_HALF_W);
+    return slot;
 }
 
 void abi_MariaKind15Fly(void)
 {
-    MariaKind15Fly();
+    cpu.x = MariaKind15Fly();
 }
+
 
 /*
  * @routine 01E4:059 MariaKind15Swoop
@@ -564,104 +578,67 @@ void abi_MariaKind15Fly(void)
  * HOW: MariaObjectMarkOff, MariaObjectAnimationTick, MariaObjectFlyAlong, DECs; MariaObjectStop,
  * MariaObjectFacingVelocity, MariaStartScriptSlot3, SoundCommand, the tail JMP to MariaObjectNextState.
  * WAITS: no.
- * Entry: zRichterObject the slot. Exit: N and Z from the animation timer, or as MariaObjectNextState.
+ * Entry: zRichterObject the slot. Exit: X the slot (the result).
  */
-void MariaKind15Swoop(void)
+uint8_t MariaKind15Swoop(void)
 {
-    p_ldx_object();
-    p_cmp(cpu.x, SLOT_FIRST);
-    if (p_z()) {
-        pj_mark_off(0xD862);
-        pj_animation_tick(0xD865);
+    uint8_t slot = RD8(ZP->richter_object);
+
+    if (slot == SLOT_FIRST) {
+        JSR(0xD862, MariaObjectMarkOff(slot));
+        JSR(0xD865, (void)MariaObjectAnimationTick(slot));
     }
-    pj_proc(0xD868, MariaObjectFlyAlong);
-    abi_nz(DEC8(OBJ->fly_angle[cpu.x]));
-    abi_nz(DEC8(OBJ->fly_angle[cpu.x]));
-    abi_nz(DEC8(OBJ->anim_timer[cpu.x]));
-    if (!p_z()) {
-        return;
+    JSR(0xD868, MariaObjectFlyAlong(slot));
+    DEC8(OBJ->fly_angle[slot]);
+    DEC8(OBJ->fly_angle[slot]);
+    if (DEC8(OBJ->anim_timer[slot]) != 0) {
+        return slot;
     }
-    p_lda(cpu.x);
-    abi_flag(P_C, true);
-    p_sbc(SLOT_FIRST);
-    WR8(OBJ->anim_timer[cpu.x], cpu.a);
-    pj_void_x(0xD87E, MariaObjectStop);
-    P_PUT(OBJ->vx_hi[cpu.x], K15_SWOOP_VX_HI);
-    pj_facing_velocity(0xD886);
-    p_lda(K15_SCRIPT);
-    pj_script_slot3(0xD88B);
-    P_PUT(OBJ->frame[cpu.x], K15_SWOOP_FRAME);
-    WR8(OBJ->hit_by_slot[cpu.x], 0);
-    p_lda(K15_SWOOP_SOUND);
-    pj_sound(0xD898);
-    pj_next_state(0);
+    WR8(OBJ->anim_timer[slot], (uint8_t)(slot - SLOT_FIRST));
+    JSR(0xD87E, MariaObjectStop(slot));
+    WR8(OBJ->vx_hi[slot], K15_SWOOP_VX_HI);
+    JSR(0xD886, (void)MariaObjectFacingVelocity(slot));
+    JSR(0xD88B, MariaStartScriptSlot3(slot, K15_SCRIPT));
+    WR8(OBJ->frame[slot], K15_SWOOP_FRAME);
+    WR8(OBJ->hit_by_slot[slot], 0);
+    JSR(0xD898, (void)SoundCommand(K15_SWOOP_SOUND, slot, K15_SCRIPT));   /* Y the script, as the start left it */
+    (void)MariaObjectNextState(slot);
+    return slot;
 }
 
 void abi_MariaKind15Swoop(void)
 {
-    MariaKind15Swoop();
+    cpu.x = MariaKind15Swoop();
 }
 
-/*
- * @routine 01E4:0FB MariaObjectSteerByPad
- * @run 6E:D8FB
- * WHAT IT DOES: With up or down held, the object's Y speed's high byte goes one less (up) or one more (down).
- * HOW: zPadHeld's bits 4 and 6; the ADC.
- * WAITS: no.
- * Entry: X the object. Exit: A the AND or the new high byte, N and Z from it; C and V from the add. X and Y kept.
- */
-void MariaObjectSteerByPad(void)
+/* $D8BB on: a wait in OBJ_ANIM_TIMER, then the ride (MariaKind15Spawn's JMP comes in at $D8C4, ride_on). */
+static void ride_on(uint8_t slot)
 {
-    p_lda((uint8_t)(RD8(ZP->pad_held) & PAD_UP_DOWN));
-    if (p_z()) {
-        return;
-    }
-    p_lda((uint8_t)(cpu.a & PAD_UP));
-    p_lda(p_z() ? 0x01 : 0xFF);
-    abi_flag(P_C, false);
-    p_adc(RD8(OBJ->vy_hi[cpu.x]));
-    WR8(OBJ->vy_hi[cpu.x], cpu.a);
-}
-
-void abi_MariaObjectSteerByPad(void)
-{
-    MariaObjectSteerByPad();
-}
-
-/* Kind 15's ride ($D8C4 on): it moves, speeds up the way it faces, is steered, and leaves by the far side. */
-static void kind15_ride_on(void)
-{
+    uint8_t value, facing;
     Sum s;
 
-    pj_move(0xD8C7);
-    p_ldy(RD8(OBJ->facing_left[cpu.x]));
-    s = add_bytes(K15_RIDE_ADD, RD8(OBJ->vx_lo[cpu.x]), false);
-    p_sum(s);
-    WR8(OBJ->vx_lo[cpu.x], cpu.a);
-    p_lda(TBL8(MariaKind15RideSpeedsHi, cpu.y));
-    p_adc(RD8(OBJ->vx_hi[cpu.x]));
-    WR8(OBJ->vx_hi[cpu.x], cpu.a);
-    pj_proc(0xD8DF, MariaObjectSteerByPad);
-    p_lda(RD8(OBJ->x_hi[cpu.x]));
-    if (p_z()) {
+    JSR(0xD8C7, (void)MariaObjectMove(slot));
+    facing = RD8(OBJ->facing_left[slot]);
+    value = RD8(OBJ->vx_lo[slot]);
+    s = add_bytes(K15_RIDE_ADD, value, false);
+    WR8(OBJ->vx_lo[slot], s.value);
+    value = TBL8(MariaKind15RideSpeedsHi, facing);
+    WR8(OBJ->vx_hi[slot], add_bytes(value, RD8(OBJ->vx_hi[slot]), s.carry).value);
+    JSR(0xD8DF, MariaObjectSteerByPad(slot));
+    if (RD8(OBJ->x_hi[slot]) == 0) {
         return;
     }
-    p_lda(RD8(OBJ->vx_hi[cpu.x]));
-    if (!p_n()) {
-        p_lda(RD8(OBJ->x_lo[cpu.x]));
-        p_cmp(cpu.a, K15_EDGE_RIGHT);
-        if (!p_c()) {
-            return;
+    if (RD8(OBJ->vx_hi[slot]) & 0x80) {
+        if (RD8(OBJ->x_lo[slot]) < K15_EDGE_LEFT) {
+            ClearObject(slot);
         }
-        pj_clear_object(0);
         return;
     }
-    p_lda(RD8(OBJ->x_lo[cpu.x]));
-    p_cmp(cpu.a, K15_EDGE_LEFT);
-    if (!p_c()) {
-        pj_clear_object(0);
+    if (RD8(OBJ->x_lo[slot]) >= K15_EDGE_RIGHT) {
+        ClearObject(slot);
     }
 }
+
 
 /*
  * @routine 01E4:09B MariaKind15Ride
@@ -673,38 +650,61 @@ static void kind15_ride_on(void)
  * HOW: OBJ_HIT_BY_SLOT, that object's OBJ_HITBOX_ON and OBJ_HEALTH; MariaObjectStop, MariaObjectNextState; DEC of the
  * timer; MariaObjectMove, the 16-bit add, MariaObjectSteerByPad, ClearObject by the tail JMP.
  * WAITS: no.
- * Entry: zRichterObject the slot. Exit: as the last step made.
+ * Entry: zRichterObject the slot. Exit: X the slot (the result).
  */
-void MariaKind15Ride(void)
+uint8_t MariaKind15Ride(void)
 {
-    p_ldx_object();
-    p_cmp(cpu.x, SLOT_FIRST);
-    if (p_z()) {
-        p_ldy(RD8(OBJ->hit_by_slot[cpu.x]));
-        p_lda(RD8(OBJ->hitbox_on[cpu.y]));
-        p_cmp(cpu.a, K15_LIVE_HIT);
-        if (p_c()) {
-            p_lda(RD8(OBJ->health[cpu.y]));
-            if (!p_n()) {
-                P_PUT(OBJ->anim_timer[cpu.x], K15_RIDE_WAIT);
-                pj_void_x(0xD8B8, MariaObjectStop);
-                pj_next_state(0);
-                return;
-            }
+    uint8_t slot = RD8(ZP->richter_object);
+    uint8_t hitter;
+
+    if (slot == SLOT_FIRST) {
+        hitter = RD8(OBJ->hit_by_slot[slot]);
+        if (RD8_IDX(COL(OBJ->hitbox_on), hitter) >= K15_LIVE_HIT && !(RD8_IDX(COL(OBJ->health), hitter) & 0x80)) {
+            WR8(OBJ->anim_timer[slot], K15_RIDE_WAIT);
+            JSR(0xD8B8, MariaObjectStop(slot));
+            (void)MariaObjectNextState(slot);
+            return slot;
         }
     }
-    p_lda(RD8(OBJ->anim_timer[cpu.x]));
-    if (!p_z()) {
-        abi_nz(DEC8(OBJ->anim_timer[cpu.x]));
-        return;
+    if (RD8(OBJ->anim_timer[slot]) != 0) {
+        DEC8(OBJ->anim_timer[slot]);
+        return slot;
     }
-    kind15_ride_on();
+    ride_on(slot);
+    return slot;
 }
 
 void abi_MariaKind15Ride(void)
 {
-    MariaKind15Ride();
+    cpu.x = MariaKind15Ride();
 }
+
+
+/*
+ * @routine 01E4:0FB MariaObjectSteerByPad
+ * @run 6E:D8FB
+ * WHAT IT DOES: With up or down held, the object's Y speed's high byte goes one less (up) or one more (down).
+ * HOW: zPadHeld's bits 4 and 6; the ADC.
+ * WAITS: no.
+ * Entry: X the object. Exit: X kept; its one caller reads nothing else.
+ */
+void MariaObjectSteerByPad(uint8_t slot)
+{
+    uint8_t pad = (uint8_t)(RD8(ZP->pad_held) & PAD_UP_DOWN);
+    uint8_t step;
+
+    if (pad == 0) {
+        return;
+    }
+    step = (pad & PAD_UP) != 0 ? 0xFF : 0x01;
+    WR8(OBJ->vy_hi[slot], (uint8_t)(step + RD8(OBJ->vy_hi[slot])));
+}
+
+void abi_MariaObjectSteerByPad(void)
+{
+    MariaObjectSteerByPad(cpu.x);
+}
+
 
 /*
  * @routine 01E4:113 MariaKind15Spawn
@@ -714,32 +714,31 @@ void abi_MariaKind15Ride(void)
  * HOW: DEC of the timer, the JMP into MariaKind15Ride's ride; ClearObjectInY three times through the kernel's vector;
  * MariaObjectMarkOn, MariaObjectStop, the tail JMP to MariaObjectNextState.
  * WAITS: no.
- * Entry: zRichterObject the slot. Exit: as the ride, or MariaObjectNextState.
+ * Entry: zRichterObject the slot. Exit: X the slot (the result).
  */
-void MariaKind15Spawn(void)
+uint8_t MariaKind15Spawn(void)
 {
-    p_ldx_object();
-    abi_nz(DEC8(OBJ->anim_timer[cpu.x]));
-    if (!p_z()) {
-        kind15_ride_on();
-        return;
+    uint8_t slot = RD8(ZP->richter_object);
+
+    if (DEC8(OBJ->anim_timer[slot]) != 0) {
+        ride_on(slot);
+        return slot;
     }
-    p_ldy(K15_RAIN_FIRST);
-    pj_clear_in_y(0xD922);
-    p_ldy((uint8_t)(cpu.y + 1));
-    pj_clear_in_y(0xD926);
-    p_ldy((uint8_t)(cpu.y + 1));
-    pj_clear_in_y(0xD92A);
-    P_PUT(OBJ->anim_timer[cpu.x], K15_RAIN_TIMER);
-    pj_mark_on(0xD932);
-    pj_void_x(0xD935, MariaObjectStop);
-    pj_next_state(0);
+    JSR(0xD922, ClearObjectInY(K15_RAIN_FIRST));
+    JSR(0xD926, ClearObjectInY(K15_RAIN_FIRST + 1));
+    JSR(0xD92A, ClearObjectInY(K15_RAIN_FIRST + 2));
+    WR8(OBJ->anim_timer[slot], K15_RAIN_TIMER);
+    JSR(0xD932, (void)MariaObjectMarkOn(slot));
+    JSR(0xD935, MariaObjectStop(slot));
+    (void)MariaObjectNextState(slot);
+    return slot;
 }
 
 void abi_MariaKind15Spawn(void)
 {
-    MariaKind15Spawn();
+    cpu.x = MariaKind15Spawn();
 }
+
 
 /*
  * @routine 01E4:138 MariaKind15Rain
@@ -750,112 +749,51 @@ void abi_MariaKind15Spawn(void)
  * HOW: MariaObjectMove; OBJ_KIND by Y; ClearObjectInY through the kernel's vector; the 16-bit adds of the place with X
  * on the stack; SoundCommand; DEC of the timer, ClearObject by the tail JMP.
  * WAITS: no.
- * Entry: zRichterObject the slot. Exit: N and Z from the timer, or as ClearObject.
+ * Entry: zRichterObject the slot. Exit: X the slot (the result).
  */
-void MariaKind15Rain(void)
+uint8_t MariaKind15Rain(void)
 {
-    uint8_t place;
+    uint8_t slot = RD8(ZP->richter_object);
+    uint8_t piece, place, value;
+    Sum s;
 
-    p_ldx_object();
-    pj_move(0xD93D);
-    p_lda((uint8_t)(RD8(OBJ->anim_timer[cpu.x]) & K15_RAIN_EVERY));
-    if (p_z()) {
-        p_ldy(K15_RAIN_FIRST);
-        for (;;) {
-            p_lda(RD8(OBJ->kind[cpu.y]));
-            if (p_z()) {
-                pj_clear_in_y(0xD95C);
-                P_PUT(OBJ->kind[cpu.y], K15_PIECE_KIND);
-                push8(cpu.x);
-                p_lda((uint8_t)(RD8(OBJ->rain_count[cpu.x]) & 0x07));
-                p_asl();
-                p_asl();
-                p_ldx(cpu.a);
-                place = cpu.x;
-                P_PUT(OBJ->x_lo[cpu.y], TBL8(MariaKind15RainPlaces, place));
-                P_PUT(OBJ->x_hi[cpu.y], TBL8(MariaKind15RainPlaces, place + 1));
-                P_PUT(OBJ->y_lo[cpu.y], TBL8(MariaKind15RainPlaces, place + 2));
-                P_PUT(OBJ->y_hi[cpu.y], TBL8(MariaKind15RainPlaces, place + 3));
-                p_ldx(pull8());
-                p_lda(RD8(OBJ->x_lo[cpu.x]));
-                abi_flag(P_C, false);
-                p_adc(RD8(OBJ->x_lo[cpu.y]));
-                WR8(OBJ->x_lo[cpu.y], cpu.a);
-                p_lda(RD8(OBJ->x_hi[cpu.x]));
-                p_adc(RD8(OBJ->x_hi[cpu.y]));
-                WR8(OBJ->x_hi[cpu.y], cpu.a);
-                p_lda(RD8(OBJ->y_lo[cpu.x]));
-                abi_flag(P_C, false);
-                p_adc(RD8(OBJ->y_lo[cpu.y]));
-                WR8(OBJ->y_lo[cpu.y], cpu.a);
-                p_lda(RD8(OBJ->y_hi[cpu.x]));
-                p_adc(RD8(OBJ->y_hi[cpu.y]));
-                WR8(OBJ->y_hi[cpu.y], cpu.a);
-                p_lda(K15_RAIN_SOUND);
-                pj_sound(0xD9AE);
-                abi_nz(INC8(OBJ->rain_count[cpu.x]));
-                break;
+    JSR(0xD93D, (void)MariaObjectMove(slot));
+    if ((RD8(OBJ->anim_timer[slot]) & K15_RAIN_EVERY) == 0) {
+        for (piece = K15_RAIN_FIRST; piece != K15_RAIN_END; piece++) {
+            if (RD8(OBJ->kind[piece]) != 0) {
+                continue;
             }
-            p_ldy((uint8_t)(cpu.y + 1));
-            p_cmp(cpu.y, K15_RAIN_END);
-            if (p_z()) {
-                break;
-            }
+            JSR(0xD95C, ClearObjectInY(piece));
+            WR8(OBJ->kind[piece], K15_PIECE_KIND);
+            push8(slot);
+            place = (uint8_t)((RD8(OBJ->rain_count[slot]) & 0x07) << 2);
+            WR8(OBJ->x_lo[piece], TBL8(MariaKind15RainPlaces, place));
+            WR8(OBJ->x_hi[piece], TBL8(MariaKind15RainPlaces, place + 1));
+            WR8(OBJ->y_lo[piece], TBL8(MariaKind15RainPlaces, place + 2));
+            WR8(OBJ->y_hi[piece], TBL8(MariaKind15RainPlaces, place + 3));
+            slot = pull8();
+            value = RD8(OBJ->x_lo[slot]);
+            s = add_bytes(value, RD8(OBJ->x_lo[piece]), false);
+            WR8(OBJ->x_lo[piece], s.value);
+            value = RD8(OBJ->x_hi[slot]);
+            WR8(OBJ->x_hi[piece], add_bytes(value, RD8(OBJ->x_hi[piece]), s.carry).value);
+            value = RD8(OBJ->y_lo[slot]);
+            s = add_bytes(value, RD8(OBJ->y_lo[piece]), false);
+            WR8(OBJ->y_lo[piece], s.value);
+            value = RD8(OBJ->y_hi[slot]);
+            WR8(OBJ->y_hi[piece], add_bytes(value, RD8(OBJ->y_hi[piece]), s.carry).value);
+            JSR(0xD9AE, (void)SoundCommand(K15_RAIN_SOUND, slot, piece));
+            INC8(OBJ->rain_count[slot]);
+            break;
         }
     }
-    abi_nz(DEC8(OBJ->anim_timer[cpu.x]));
-    if (!p_z()) {
-        return;
+    if (DEC8(OBJ->anim_timer[slot]) == 0) {
+        ClearObject(slot);
     }
-    pj_clear_object(0);
+    return slot;
 }
 
 void abi_MariaKind15Rain(void)
 {
-    MariaKind15Rain();
-}
-
-/*
- * @routine 01E3:77D MariaKind15
- * @run 6E:D77D
- * WHAT IT DOES: The handler of kind 15: its state's routine from MariaKind15States (start, fly, swoop, ride, spawn,
- * rain).
- * HOW: MariaStateDoubled, then the JMP (table,X).
- * WAITS: no.
- * Entry: zRichterObject the slot. Exit: the processor as the state's routine left it.
- */
-void MariaKind15(void)
-{
-    uint16_t target;
-
-    pj_state_doubled(0xD780);
-    target = p_table_word(MariaKind15States);
-    switch (target) {
-    case K15_START:
-        MariaKind15Start();
-        break;
-    case K15_FLY:
-        MariaKind15Fly();
-        break;
-    case K15_SWOOP:
-        MariaKind15Swoop();
-        break;
-    case K15_RIDE:
-        MariaKind15Ride();
-        break;
-    case K15_SPAWN:
-        MariaKind15Spawn();
-        break;
-    case K15_RAIN:
-        MariaKind15Rain();
-        break;
-    default:
-        p_jump_elsewhere(target);
-        break;
-    }
-}
-
-void abi_MariaKind15(void)
-{
-    MariaKind15();
+    cpu.x = MariaKind15Rain();
 }

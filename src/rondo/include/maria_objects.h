@@ -191,6 +191,27 @@ uint8_t MariaKind19WaitLast(void);
 uint8_t MariaKind19End(void);
 void MariaObjectAimAtPlace(uint8_t slot);
 
+/* object/maria_objects_kind15.c */
+uint8_t MariaKind16(void);
+void MariaKind16Clear(uint8_t slot);
+uint8_t MariaKind16Start(void);
+uint8_t MariaKind16Fly(void);
+uint8_t MariaKind16Wait(void);
+uint8_t MariaKind16Drift(void);
+void MariaObjectFlyReset(uint8_t slot);
+void MariaObjectFlyAlong(uint8_t slot);
+uint8_t MariaKind16Circle(void);
+uint8_t MariaKind22(void);
+uint8_t MariaKind15(void);
+void MariaKind15Clear(uint8_t slot);
+uint8_t MariaKind15Start(void);
+uint8_t MariaKind15Fly(void);
+uint8_t MariaKind15Swoop(void);
+uint8_t MariaKind15Ride(void);
+void MariaObjectSteerByPad(uint8_t slot);
+uint8_t MariaKind15Spawn(void);
+uint8_t MariaKind15Rain(void);
+
 /* object/maria_objects_probe.c: the terrain at a point offset from an object; each answer as A leaves it. */
 uint8_t MariaObjectProbe(uint8_t object);
 uint8_t MariaObjectProbeAt(uint8_t object, uint8_t across, uint8_t down);

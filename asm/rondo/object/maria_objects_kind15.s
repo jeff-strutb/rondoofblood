@@ -3,7 +3,8 @@
 ; WHAT IT DOES: The handler of kind 16: its state's routine from MariaKind16States (start, fly, wait, drift, circle).
 ; HOW: MariaStateDoubled, then the JMP (table,X).
 ; WAITS: no.
-; Entry: zRichterObject the slot. Exit: the processor as the state's routine left it.
+; Entry: zRichterObject the slot. Exit: X (the result) as the state's routine leaves it, the slot; MariaRunObjects
+; reads nothing else.
 MariaKind16:
     jsr MariaStateDoubled
     jmp (MariaKind16States,x)
@@ -13,7 +14,7 @@ MariaKind16:
 ; WHAT IT DOES: Clears kind 16's object when she is hit before it starts.
 ; HOW: The tail JMP to ClearObject through the kernel's vector.
 ; WAITS: no.
-; Entry: X the object. Exit: all registers and flags kept.
+; Entry: X the object. Exit: X kept.
 MariaKind16Clear:
     jmp VecClearObject
 
@@ -24,8 +25,7 @@ MariaKind16Clear:
 ; $24, timer $44, and its next state.
 ; HOW: Her OBJ_STATE and OBJ_FRAME; the stores, MariaObjectMarkOn; the tail JMP to MariaObjectNextState.
 ; WAITS: no.
-; Entry: zRichterObject the slot. Exit: waiting, A her frame, N, Z and C from comparing it with $51; else as the
-; routine jumped to.
+; Entry: zRichterObject the slot. Exit: X the slot (the result).
 MariaKind16Start:
     ldx z:zRichterObject
     lda a:OBJ_STATE
@@ -70,7 +70,7 @@ MariaKind16Start_at0:
 ; the timer $10, and its next state.
 ; HOW: MariaObjectFlyAlong, two DECs of OBJ_FLY_ANGLE, DEC of the timer; MariaObjectStop, MariaObjectNextState.
 ; WAITS: no.
-; Entry: zRichterObject the slot. Exit: N and Z from the timer, or as MariaObjectNextState.
+; Entry: zRichterObject the slot. Exit: X the slot (the result).
 MariaKind16Fly:
     ldx z:zRichterObject
     jsr MariaObjectFlyAlong
@@ -93,7 +93,7 @@ MariaKind16Fly_done:
 ; HOW: DEC of the timer; MariaSetVelocityYFromTable, MariaSetVelocityXFromTable, MariaObjectFacingVelocity; the tail
 ; JMP to MariaObjectNextState.
 ; WAITS: no.
-; Entry: zRichterObject the slot. Exit: N and Z from the timer, or as MariaObjectNextState.
+; Entry: zRichterObject the slot. Exit: X the slot (the result).
 MariaKind16Wait:
     ldx z:zRichterObject
     dec a:OBJ_HURT_TIMER,x
@@ -113,7 +113,7 @@ MariaKind16Wait:
 ; timer $D0, and it flies again slowly (MariaObjectFlyReset).
 ; HOW: MariaObjectApplyVelocity, DEC of the timer, the stores; on into MariaObjectFlyReset.
 ; WAITS: no.
-; Entry: zRichterObject the slot. Exit: N and Z from the timer, or as MariaObjectFlyReset.
+; Entry: zRichterObject the slot. Exit: X the slot (the result).
 MariaKind16Drift:
     ldx z:zRichterObject
     jsr MariaObjectApplyVelocity
@@ -131,7 +131,7 @@ MariaKind16Drift_at0:
 ; WHAT IT DOES: Stops an object and sets it flying slowly at angle 0 (speed $0040), then its next state.
 ; HOW: MariaObjectStop, the stores, the tail JMP to MariaObjectNextState.
 ; WAITS: no.
-; Entry: X the object. Exit: as MariaObjectNextState.
+; Entry: X the object. Exit: X kept; its callers read only X after it.
 MariaObjectFlyReset:
     jsr MariaObjectStop
     lda #$40
@@ -148,7 +148,7 @@ MariaObjectFlyReset:
 ; HOW: The loads and stores; SetVelocityFromAngle through the kernel's vector at $4048; the tail JMP to
 ; MariaObjectApplyVelocity.
 ; WAITS: no.
-; Entry: X the object. Exit: as MariaObjectApplyVelocity.
+; Entry: X the object. Exit: X kept; its callers read only X after it.
 MariaObjectFlyAlong:
     lda a:OBJ_SWOOP_SPEED_LO,x
     sta z:zTemp00
@@ -166,7 +166,7 @@ MariaObjectFlyAlong:
 ; HOW: MariaObjectFlyAlong, INCs of OBJ_FLY_ANGLE, DEC of the timer, MariaStartScriptSlot3; ClearObject (the second by
 ; the tail JMP) through the kernel's vector.
 ; WAITS: no.
-; Entry: zRichterObject the slot. Exit: as the last step made.
+; Entry: zRichterObject the slot. Exit: X the slot (the result).
 MariaKind16Circle:
     ldx z:zRichterObject
     jsr MariaObjectFlyAlong
@@ -208,7 +208,8 @@ MariaKind16Circle_at2:
 ; HOW: OBJ_STATE; the stores, MariaObjectMarkOn, the velocity tables, MariaObjectFacingVelocity, MariaObjectNextState;
 ; MariaObjectApplyVelocity, the 16-bit add (CLA and ADC for the high byte), SoundCommand.
 ; WAITS: no.
-; Entry: zRichterObject the slot. Exit: as the last step made.
+; Entry: zRichterObject the slot; Y as the run of the objects carries it in. Exit: X the slot (the result);
+; MariaRunObjects reads nothing else.
 MariaKind22:
     ldx z:zRichterObject
     lda a:OBJ_STATE,x
@@ -258,7 +259,8 @@ MariaKind22_at1:
 ; rain).
 ; HOW: MariaStateDoubled, then the JMP (table,X).
 ; WAITS: no.
-; Entry: zRichterObject the slot. Exit: the processor as the state's routine left it.
+; Entry: zRichterObject the slot. Exit: X (the result) as the state's routine leaves it, the slot; MariaRunObjects
+; reads nothing else.
 MariaKind15:
     jsr MariaStateDoubled
     jmp (MariaKind15States,x)
@@ -268,7 +270,7 @@ MariaKind15:
 ; WHAT IT DOES: Clears kind 15's object when she is hit before it starts.
 ; HOW: The tail JMP to ClearObject through the kernel's vector.
 ; WAITS: no.
-; Entry: X the object. Exit: all registers and flags kept.
+; Entry: X the object. Exit: X kept.
 MariaKind15Clear:
     jmp VecClearObject
 
@@ -281,8 +283,7 @@ MariaKind15Clear:
 ; HOW: Her OBJ_STATE and OBJ_FRAME; the stores; the tables by slot less 5 doubled; MariaObjectFacingVelocity; the
 ; tail JMP to MariaObjectNextState.
 ; WAITS: no.
-; Entry: zRichterObject the slot. Exit: waiting, A her frame, N, Z and C from comparing it with $51; else as the
-; routine jumped to.
+; Entry: zRichterObject the slot. Exit: X the slot (the result).
 MariaKind15Start:
     ldx z:zRichterObject
     lda a:OBJ_STATE
@@ -349,7 +350,7 @@ MariaKind15Start_at2:
 ; HOW: MariaObjectApplyVelocity, MariaObjectMarkOn, MariaStartScriptSlot3, SoundCommand; DEC of the timer;
 ; MariaObjectSetAnimation, MariaObjectFlyReset.
 ; WAITS: no.
-; Entry: zRichterObject the slot. Exit: A $18, N and Z from it; the rest as the last call left it.
+; Entry: zRichterObject the slot. Exit: X the slot (the result).
 MariaKind15Fly:
     ldx z:zRichterObject
     jsr MariaObjectApplyVelocity
@@ -389,7 +390,7 @@ MariaKind15Fly_at1:
 ; HOW: MariaObjectMarkOff, MariaObjectAnimationTick, MariaObjectFlyAlong, DECs; MariaObjectStop,
 ; MariaObjectFacingVelocity, MariaStartScriptSlot3, SoundCommand, the tail JMP to MariaObjectNextState.
 ; WAITS: no.
-; Entry: zRichterObject the slot. Exit: N and Z from the animation timer, or as MariaObjectNextState.
+; Entry: zRichterObject the slot. Exit: X the slot (the result).
 MariaKind15Swoop:
     ldx z:zRichterObject
     cpx #$05
@@ -430,7 +431,7 @@ MariaKind15Swoop_at1:
 ; HOW: OBJ_HIT_BY_SLOT, that object's OBJ_HITBOX_ON and OBJ_HEALTH; MariaObjectStop, MariaObjectNextState; DEC of the
 ; timer; MariaObjectMove, the 16-bit add, MariaObjectSteerByPad, ClearObject by the tail JMP.
 ; WAITS: no.
-; Entry: zRichterObject the slot. Exit: as the last step made.
+; Entry: zRichterObject the slot. Exit: X the slot (the result).
 MariaKind15Ride:
     ldx z:zRichterObject
     cpx #$05
@@ -482,7 +483,7 @@ MariaKind15Ride_at2:
 ; WHAT IT DOES: With up or down held, the object's Y speed's high byte goes one less (up) or one more (down).
 ; HOW: zPadHeld's bits 4 and 6; the ADC.
 ; WAITS: no.
-; Entry: X the object. Exit: A the AND or the new high byte, N and Z from it; C and V from the add. X and Y kept.
+; Entry: X the object. Exit: X kept; its one caller reads nothing else.
 MariaObjectSteerByPad:
     lda z:zPadHeld
     and #$50
@@ -507,7 +508,7 @@ MariaObjectSteerByPad_at0:
 ; HOW: DEC of the timer, the JMP into MariaKind15Ride's ride; ClearObjectInY three times through the kernel's vector;
 ; MariaObjectMarkOn, MariaObjectStop, the tail JMP to MariaObjectNextState.
 ; WAITS: no.
-; Entry: zRichterObject the slot. Exit: as the ride, or MariaObjectNextState.
+; Entry: zRichterObject the slot. Exit: X the slot (the result).
 MariaKind15Spawn:
     ldx z:zRichterObject
     dec a:OBJ_ANIM_TIMER,x
@@ -534,7 +535,7 @@ MariaKind15Spawn_at0:
 ; HOW: MariaObjectMove; OBJ_KIND by Y; ClearObjectInY through the kernel's vector; the 16-bit adds of the place with X
 ; on the stack; SoundCommand; DEC of the timer, ClearObject by the tail JMP.
 ; WAITS: no.
-; Entry: zRichterObject the slot. Exit: N and Z from the timer, or as ClearObject.
+; Entry: zRichterObject the slot. Exit: X the slot (the result).
 MariaKind15Rain:
     ldx z:zRichterObject
     jsr MariaObjectMove

@@ -47,6 +47,8 @@ short method; the detail behind each line is in PLAN 4a-4c and HANDOVER-4c.
 
 ## How to work
 
+- Read the decompilation's typed C first (`rondoofblood/src/rondo`): its named calls and fields are the map of what
+  spawns what and which frames a kind sets; grep them to walk the call graph. Use the asm for exact bytes only.
 - Write the expected numbers before each change; measure after; one change at a time.
 - When Jeff has ruled headroom plus a stress test, don't go back to proofs.
 - Work alone in one session (no subagents); compact rather than start a new session.

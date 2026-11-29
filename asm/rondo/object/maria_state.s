@@ -16,8 +16,7 @@ MariaVecFrame:
 ; HOW: OBJ_FRAME kept on the stack across the frame's calls; MariaAnimationHitboxIndex by animation, four bytes of
 ; MariaAnimationHitbox.
 ; WAITS: no.
-; Entry: X and Y the caller's. Exit: A the hitbox's last byte, N and Z from it, X the hitbox's offset, C bit 6 of the
-; index; Y and V as the last call left them.
+; Entry: nothing. Exit: nothing its callers read.
 MariaFrame:
     lda a:OBJ_FLYER_WAIT
     beq MariaFrame_at0
@@ -79,7 +78,7 @@ MariaFrame_at3:
 ; OBJ_ANIMATION and OBJ_STATE; OBJ_HEALTH (the hit's damage) with LSR and ADC; zPlayerHealth's SBC; branches and JMPs to
 ; MariaDyingStep, MariaDie, MariaOutOfHealth, MariaHitTaken, MariaHeldFrame and MariaStateDispatch.
 ; WAITS: no.
-; Entry: X and Y the caller's. Exit: as the routine it ended in.
+; Entry: nothing. Exit: nothing its one caller (MariaFrame) reads: MariaCheckTurnWindow, next, loads A first.
 MariaStateFrame:
     lda a:PlayerDying
     bne MariaDyingStep
@@ -160,7 +159,7 @@ MariaStateFrame_at6:
 ; her hit reaction. Then as MariaHeldFrame.
 ; HOW: PlayerHeld; MariaStartHitScript or MariaHitReact; a branch, or a run on, into MariaHeldFrame.
 ; WAITS: no.
-; Entry: X and Y the caller's. Exit: as MariaHeldFrame.
+; Entry: nothing. Exit: nothing its callers read.
 MariaHitTaken:
     lda #$30
     sta a:OBJ_ANIM_TIMER
@@ -181,7 +180,7 @@ MariaHitTaken_react:
 ; state's handler runs; else the frame ends here. Not held, the state's handler.
 ; HOW: PlayerHeld, OBJ_STATE, PlayerHeldCount, zPadPressed; MariaStartHitScript; on into MariaStateDispatch.
 ; WAITS: no.
-; Entry: X and Y the caller's. Exit: as MariaStateDispatch; held, A the count or the press, N and Z from it.
+; Entry: nothing. Exit: nothing its callers read.
 MariaHeldFrame:
     lda a:PlayerHeld
     beq MariaStateDispatch
@@ -213,7 +212,8 @@ MariaHeldFrame_at2:
 ; and its directions dropped first.
 ; HOW: The pad bytes ANDed with $F0; OBJ_STATE doubled, the JMP (table,X).
 ; WAITS: no.
-; Entry: X and Y the caller's. Exit: as the state's handler, after A and X the state doubled and C its bit 7.
+; Entry: nothing. Exit: nothing its callers read. A word in the table that is none of her states' goes to the routine
+; at it with A and X the state doubled, N and Z from it, C bit 7 of the state.
 MariaStateDispatch:
     lda a:OBJ_Y_HI
     cmp #$FF
@@ -237,7 +237,8 @@ MariaStateDispatch_at0:
 ; the top cleared, her hitbox off, sound $68.
 ; HOW: The stores; the JMP to MariaHitTaken; the tail JMP to SoundCommand.
 ; WAITS: no.
-; Entry: X and Y the caller's. Exit: as MariaHitTaken, or SoundCommand with $68.
+; Entry: nothing. Exit: nothing its caller reads (the SoundCommand it ends in only pushes the X and Y it is given and
+; pulls them back: not game state).
 MariaOutOfHealth:
     stz z:zPlayerHealth
     lda a:PlayerKeepsLastPoint

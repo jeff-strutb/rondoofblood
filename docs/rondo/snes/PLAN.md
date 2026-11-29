@@ -279,9 +279,11 @@ frames), with the diagnosis in. BG1 shows the prologue's sky and forest (build/s
   256 bytes, an HDMA table for BG1HOFS/BG1VOFS, mode 3) is the frame's scroll by line; the S-CPU starts it in the
   vertical blank with the frame's other buffers (FrameReady), else BG1's scroll is `VBg1H`/`VBg1V` as now.
   `Native_WriteBandScroll` (band 0 at the frame's start) stays frame.s's.
-- Sprite colour changes by line (effects 8, 14, 23, 25, 29: sprite palette 0 flattened below a line) are the raster
-  agent's too; the sprite palettes are given per frame by sprites.s (`PalSlotOf`: PC Engine sprite palette ->
-  SNES palette), which it reads to find where palette 0 is this frame.
+- Sprite colour changes by line (effects 8, 14, 23, 25, 29: sprite palette 0 flattened below a line): raster.s gives
+  the line (`RasterFlatLine`, $40:0E80); sprites.s draws the flatten in the OAM (5.1.6). The sprite colours travel with
+  their table (`SprCg`, $42:1000 + 256 x buffer); the table on screen is `OamShownBuf` (I-RAM $02C2), its PC Engine ->
+  SNES palette map `TablePalOf` ($42:1410 + 16 x buffer). Raster's buffers: `RasterTm` $40:0E00, `RasterPal` $40:0E80,
+  `RasterTableBig` $42:2000 (1 KB).
 
 ## 5.1.3 Sprites, the MPR save bytes, the measurement (2026-11-29)
 
@@ -311,16 +313,90 @@ Where the time goes is not measured yet: the interrupt ring samples one point a 
 misplaced or missing (blue squares, the carriage body), cause not established; the ground band is missing (raster
 effect 12: the raster agent's, 5.1.4).
 
+## 5.1.6 Sprites by the merger's rulings, the frame, the vertical blank (2026-11-29, the sprite agent)
+
+**Rulings 1-3 (the merger's).**
+- *VRAM places:* the tile scripts' stores are paired: WriteTile, SetVramFromScript and NextVramLine are native whole,
+  RunTileScript's op 0 one splice; each writes its word once, or sets the write place once (the script read through
+  the caller copy's bank: native.py `SCRIPT_BANK`). Game RAM after 600/1200/1800 frames equals the earlier build's.
+- *The ninth sprite palette:* no sharing. A table with more than eight merges each extra palette into a SNES palette
+  whose colours agree on every colour index both use (the cells' index masks, `CELL_MASKS`, built by ncart.py), the
+  extra palette's colours filling the indices only it uses: every pixel keeps the original's colour; none agreeing
+  stops the SA-1 ($FFF4). The prologue's two 9-palette frames (census, an older run) did not recur in three runs
+  (at most 7), so this path is built but not met in the cart.
+- *Cell uploads:* the OAM waits for its cells. Each sprite table is built in one of two OAM buffers with its own 256
+  sprite colours (`SprCg`, by version `TableCgVer`: moved only when they changed) and handed over at the table's end
+  (`OamSeq`, `PendMark`); the S-CPU moves that OAM and those colours once the uploads up to the mark are done. A slot
+  is reused only when the table being built, the last finished and the shown one do not use it.
+
+**The 32 x 32 pieces (evidence: the cart's own table drawn the PC Engine's way, `nsat.py`, against the PPU's OAM and
+VRAM):** the slot allocator evicted cells used the frame before, so nearly every cell was re-queued each frame and the
+upload ring stayed full: 115 of 128 slots held other graphics. Fixed by the hand-over above and the slot rule.
+
+**Two OBSEL windows (Jeff's ruling: analyse OBSEL bands first).** The original keeps its sprite cells resident (Beetle,
+stage 0 frames 901-1200: sprite VRAM changes in 10 of 299 frames); it draws 168 cells there, more than the SNES's 128.
+OBSEL's name base is switched at line 160 by the S-CPU's V counter interrupt ($4000 above, $6000 below; the vertical
+blank sets $4000 back), each window with its own slot tables (`CellSlotW`, `SlotCellW`, `SlotFrameW`, `SlotUseW`); a
+piece on or near the line (rows 158-161: the PPU fetches a line's sprite tiles during the line before, bsnes
+object.cpp/main.cpp) is in both windows at one slot. A new cell takes an empty slot, else the free one unused longest.
+Free VRAM (stage 0): words $2000-$3FFF and $6000-$7FFF; stages 02 and 0B leave $4000 and $6000 free; the opening (427
+BG tiles) needs its own VRAM plan. **Sprite working sets (Beetle, every frame, satlog):**
+
+| scene | frames | cells | distinct over 2/10/30/120 frames | best 2 windows (cut: A/B) | best 3 windows (cuts: A/B/C) |
+|---|---|---|---|---|---|
+| prologue, stage frames 901-1200 | 300 | 168 | 90/120/162/162 | 160: 101/108 (fits) | 152,168: 88/76/82 |
+| prologue, whole (00) | 4,841 | 316 | 116/155/228/254 | 136: 210/213 (over) | 120,152: 188/164/174 (over) |
+| burning town (02) | 2,967 | 98 | 52/61/72/79 | 120: 68/68 (fits) | - |
+| stone bridge (05) | 2,967 | 160 | 60/75/89/123 | 88: 115/134 (over) | 88,120: 115/126/14 (fits) |
+| pier, second (0B) | 2,967 | 159 | 56/72/87/123 | 104: 135/117 (over) | 72,104: 85/123/117 (fits) |
+
+So a fixed cut per scene fits 02 (two windows) and 05, 0B (three); the whole prologue does not fit even three, but
+its later parts (Death) replace the cells of its first part: the windows need refilling by part of the stage, not
+one resident set (open). A cut chosen per frame is a later option (not built).
+
+**The flatten (raster effects 8, 14, 23, 25, 29):** an object in sprite palette 0 wholly below `RasterFlatLine` uses a
+SNES palette of the flat colours ($7C00) in that table's SprCg; one crossing it gets, before it in OAM, its pieces from
+the line down in that palette, the crossing piece with a row-clipped copy of its cell (`ClipBuf`, 16 buffers).
+Checked with a test build (`ncart.py --flattest 150 --flatpal 15`): pixel for pixel against the PC Engine rule.
+
+**Stage 0's background palettes:** the stage loads all sixteen; 8-10 are zero and wrote over the SNES's 0-2 with "p AND
+7" (the forest and the ground band black). Its BAT uses 0-2 only (census), so 0-7 go to the SNES's 0-7 and all sixteen
+to a shadow (`BgPalShadow`) that the fades read back. Other scenes need their own plan from the census.
+
+**Banks and layout.** The sprite writer is in its own bank (`SPRBANK`, placed by layout.py (the raster agent's allocator), behind
+four JSR->JSL stubs in the code bank. The S-CPU's vertical blank runs from ROM at FastROM speed ($C0:0200, its copy in
+work RAM at the same offset for its variables). The lists' sprite cells are in ROM in quad rows (vlists.py `quad_rows`):
+a 32 x 32 quad goes up in four 128-byte transfers. The SA-1 queues each transfer (source, VRAM word, bytes) in
+`CellUpList`; the S-CPU only loads registers and starts DMA. The map moves changed columns (`MapCol`) when cheaper than
+row groups, and only entries that changed.
+
+**Measured** (bsnes; `ncart.py --prof` + `tools/snes/nprof.py`: the SA-1's timer samples where it is at every line):
+- The S-CPU runs ~35-45 instructions a line; a 1 KB DMA is 8.6 master clocks a byte from ROM or WRAM (no contention
+  measured). A cell costs ~2.3 lines of vertical blank (two transfers' register loads cost as much as their DMA).
+- Frame time (no --diag, 3,000 frames from power-on): medians 74% (frame 900), 84% (1500), 93% (2100), 104% (3000);
+  2,322 SA-1 frames finished of 3,000. The sprite path is the cost: at frame 3,000 the samples put 12.5% in the
+  translated sprite writer and ~25% in the sprite natives (of the busy ~56% over two frames a game frame).
+- Tables: 229 of ~2,320 never shown (a newer one finished while their cells went up), 40 shown a vertical blank late:
+  the gallop steps bring ~20+ new cells against ~7 a vertical blank.
+
+**Screenshots** (build/snes/shots/pair-s0-900, -1500, -2100, -3000.png: native left, PC Engine right at the stage frame
+whose SAT best matches the cart's OAM: 485, 1200, 2165, 2340): sky, forest, ground band, carriage, horses, Death,
+Richter, HUD as the original. The lightning flash (1500) shows the sky white where the original shows light blue.
+
 ## 5.1.5 Handover: what is next, in order
 
-1. The misplaced and missing sprite pieces: get evidence first (the original's SAT at a frame, pcesnap `vdump`,
-   against the OAM and slots the cart builds for the same frame), then fix. Candidates to check, none established:
-   cells deferred past the vertical blank (the ring), the 128-object cut, the frame description's X (ninth bit).
-2. A profile of the SA-1's frame (a timer interrupt sampling PB:PC), to see what costs the 60-100%.
-3. The natives the stage stops at as they come (stubs.s; nlook.py), ClearStageBitRows with them.
-4. Not yet checked (rulings 2, 4, 5): whether anything reads the BIOS argument bytes LoadSceneScript leaves;
-   whether any code reads a window bank before its scene loads (the boot's and the title's: skipped here); `(zp),y`
-   with zp $FF.
+1. Frame time under 100% at the busiest part: the sprite natives (EmitCell, SatEntry, the slot routines; DP and
+   I-RAM tables, fewer mode switches) and the translated sprite writer's pointer reads (a data bank switch per byte).
+2. Cell supply in a vertical blank: SA-1-built register words, merged transfers for contiguous slots, so a gallop
+   step's ~20 cells (and the stage's 15-cell list loads) fit one vertical blank: no table late.
+3. The sound hookup (SOUND.md's SA-1 handover): soundcall.s in its own bank behind JSL (`SNDBANK` in layout.CODE),
+   the SPC image and voices through `rom_alloc.take`, SpcUpload/SoundInit/VoiceInit at boot and SoundService in the
+   S-CPU's main loop, the CD calls posting to the mailbox, A/N/Z after SndCommand as the call site's MPR4 (a per-copy
+   constant from native.py, as `SCRIPT_BANK` does). Not started.
+4. The lightning flash's colour (1500) from the effect lists' writes (the ColourLog --diag shows each write).
+5. Refilling the OBSEL windows by part of the stage (the whole prologue does not fit one resident set).
+6. Not yet checked (rulings 2, 4, 5): whether anything reads the BIOS argument bytes LoadSceneScript leaves; whether
+   any code reads a window bank before its scene loads; `(zp),y` with zp $FF.
 
 ## 5.4 Raster effects (the raster agent's: `tools/snes/native/raster.s`)
 

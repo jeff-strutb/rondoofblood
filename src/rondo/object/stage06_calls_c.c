@@ -129,6 +129,15 @@ static bool walk_to_edge(uint8_t slot, uint16_t speeds, uint16_t move_ret, uint1
     return (RD8(LEVEL->tile_hit[side]) & 0x01) != 0;
 }
 
+/* The C SoundCommand leaves, given the C it was entered with: kept when the command is dropped, the driver's when it
+ * is taken. Its exit shim sets it on the register file, which is where the original passes it on. */
+static bool sound_carry_out(uint8_t command, CommandCall call, bool carry)
+{
+    abi_flag(P_C, carry);
+    sound_command_exit_shim(command, call);
+    return (cpu.p & P_C) != 0;
+}
+
 /* The common routines this overlay calls in the $A000-$AFFF window, run as the copy loaded there. */
 enum {
     STEP_RELEASE_ON_HIT = 0xA329,   /* StepReleaseOnHit: X the object, Y kept unless a callee sets it */
@@ -547,7 +556,7 @@ void abi_BecomeKind2CInY0A9B(void)
  * overlay).
  * HOW: Two compares, SoundCommand, INC.
  * WAITS: no.
- * Entry: X the object; Y as the caller set it. Exit: X kept; no caller reads more.
+ * Entry: X the object; Y as the caller set it, which the sound command keeps. Exit: X kept; no caller reads more.
  */
 void SoundWhenSlot29Low0A9B(uint8_t slot, uint8_t y)
 {
@@ -2900,19 +2909,21 @@ void abi_TimedListFollowParent0A9F(void)
  * in state 2 or more (Stage 06's overlay).
  * HOW: CopyObjectPlace; twice the frame less $9C indexes two-byte records; ApplyVelocity on that slot; stores.
  * WAITS: no.
- * Entry: X the object. Exit: X kept; no caller reads more.
+ * Entry: X the object; C as the caller left it, kept when nothing is carried. Exit: C (the result) the caller's when
+ * nothing is carried, else set when the carried slot's state is 2 or more; CarryChecksThenByState0A9F hands it to
+ * RandomWorkDOnZeroG0A9F. X kept.
  */
 enum {
     CarrySlotInWorkE0A9FOffsets = 0xD2A0,   /* X speed high, Y speed high per frame from $9C */
 };
 
-void CarrySlotInWorkE0A9F(uint8_t slot)
+bool CarrySlotInWorkE0A9F(uint8_t slot, bool carry)
 {
     uint8_t carried, index;
 
     carried = RD8(OBJ->work_e[slot]);
     if (carried == 0) {
-        return;
+        return carry;
     }
     JSR(0xD255, (void)CopyObjectPlace(slot, carried));
     WR8(ZP->richter_object, slot);                        /* X kept across the table reads */
@@ -2930,15 +2941,16 @@ void CarrySlotInWorkE0A9F(uint8_t slot)
     WR8(OBJ->vy_lo[carried], 0);
     WR8(OBJ->hit_taken[carried], 0);
     if (RD8(OBJ->state[carried]) < 0x02) {
-        return;
+        return false;
     }
     WR8(OBJ->hit_taken[carried], 0);
     WR8(OBJ->state[carried], 0x02);
+    return true;
 }
 
 void abi_CarrySlotInWorkE0A9F(void)
 {
-    CarrySlotInWorkE0A9F(cpu.x);
+    abi_flag(P_C, CarrySlotInWorkE0A9F(cpu.x, (cpu.p & P_C) != 0));
 }
 
 /*
@@ -2973,16 +2985,19 @@ void abi_RandomWorkDOnZeroG0A9F(void)
  * 06's overlay).
  * HOW: A table read by zField93, FindFreeSlotFrom30, StartObjectAtPlace, SoundCommand.
  * WAITS: no.
- * Entry: X the object. The kind is pushed across the search and pulled back once a slot is found; with none found the
- * RTS runs with it still pushed, as the original's does. Exit: X kept; no caller reads more.
+ * Entry: X the object; C as the caller left it, kept when the table gives no kind. The kind is pushed across the search
+ * and pulled back once a slot is found; with none found the RTS runs with it still pushed, as the original's does.
+ * Exit: C (the result) as the last call left it: clear with no slot, else as the sound command left it (kept, set, when
+ * it is dropped); LightHitDropThenState4_0A9F hands it to PlayerDistanceSum. X kept.
  */
 enum {
     SpawnDropByField93_0A9FKinds = 0xD328,   /* the kind per value of zField93 */
 };
 
-void SpawnDropByField93_0A9F(uint8_t slot)
+bool SpawnDropByField93_0A9F(uint8_t slot, bool carry)
 {
     uint8_t drop, kind, piece;
+    CommandCall call;
 
     drop = RD8(ZP->field93);
     if (drop == 0) {
@@ -2992,22 +3007,23 @@ void SpawnDropByField93_0A9F(uint8_t slot)
         WR8(ZP->field93, 0);
         kind = rd8((uint16_t)(SpawnDropByField93_0A9FKinds + drop));
         if (kind == 0) {
-            return;
+            return carry;
         }
     }
     push8(kind);                                          /* PHA */
     if (!free_slot_from30(0xD318, &piece)) {
-        return;
+        return false;
     }
     kind = pull8();                                       /* PLA */
     JSR(0xD31E, (void)StartObjectAtPlace(kind, slot, piece));
     WR8(OBJ->work_e[slot], piece);
-    JSR(0xD327, (void)SoundCommand(0xA8, slot, piece));
+    JSR(0xD327, call = SoundCommand(0xA8, slot, piece));
+    return sound_carry_out(0xA8, call, true);             /* C set by the search that found the slot */
 }
 
 void abi_SpawnDropByField93_0A9F(void)
 {
-    SpawnDropByField93_0A9F(cpu.x);
+    abi_flag(P_C, SpawnDropByField93_0A9F(cpu.x, (cpu.p & P_C) != 0));
 }
 
 /*

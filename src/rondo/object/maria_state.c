@@ -76,10 +76,12 @@ MExit MariaStateDispatch(uint8_t x, uint8_t y)
         handler = MariaStateFall(doubled, y);
         break;
     case STATE_CLIMB_LOW_AT:
-        handler = MariaStateClimbLow(doubled, y);
+        MariaStateClimbLow();
+        handler = mx_none();
         break;
     case STATE_CLIMB_HIGH_AT:
-        handler = MariaStateClimbHigh(doubled, y);
+        MariaStateClimbHigh();
+        handler = mx_none();
         break;
     case STATE_HURT_AT:
         handler = MariaStateHurt(doubled, y);

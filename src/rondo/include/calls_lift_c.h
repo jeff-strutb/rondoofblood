@@ -9,6 +9,7 @@
 #include "ram.h"
 #include "access.h"
 #include "routines.h"
+#include "throw_end.h"
 
 enum { CONTACT_WITH_PLAYER = 0xAA35 };        /* ContactWithPlayer's copy loaded with the overlay */
 
@@ -225,6 +226,49 @@ static inline void scale_by(ScaleResult (*scale)(uint8_t), uint8_t angle, uint16
     jsr_push(ret);
     (void)scale(angle);
     jsr_pop();
+}
+
+/* The C a move leaves. */
+static inline bool move_carry_shim(AxisMove moved)
+{
+    axis_move_exit_shim(moved);
+    return (cpu.p & P_C) != 0;
+}
+
+/* The piece thrown on a matched count: a free slot by find, the kind at this place, a sound when ret_sound is given,
+ * the speeds of the entry, and a first move. X indexes the speeds and then the piece, the object's slot kept in
+ * zRichterObject. */
+static inline ThrowEnd throw_piece(uint8_t (*find)(uint8_t *, bool *), uint8_t slot, uint8_t entry, uint8_t kind,
+                                   uint16_t speeds, uint8_t command, uint16_t ret_find, uint16_t ret_start,
+                                   uint16_t ret_sound, uint16_t ret_move)
+{
+    uint8_t to, index, value;
+    AxisMove moved;
+    ThrowEnd end = { 0 };
+
+    wr8(zRichterObject, slot);
+    wr8(zHitSlot, entry);
+    if (!find_slot(find, &to, ret_find)) {
+        end.slot = slot;
+        end.y = to;
+        return end;
+    }
+    start_at_place(kind, slot, to, ret_start);
+    if (ret_sound != 0) {
+        sound(command, slot, to, ret_sound);
+    }
+    index = (uint8_t)(rd8(zHitSlot) << 1);
+    value = table_byte(speeds, index);
+    WR8(OBJ->vx_hi[to], value);
+    value = table_byte((uint16_t)(speeds + 1), index);
+    WR8(OBJ->vy_hi[to], value);
+    jsr_push(ret_move);
+    moved = ApplyVelocity(to);
+    jsr_pop();
+    end.carry = move_carry_shim(moved);
+    end.y = to;
+    end.slot = rd8(zRichterObject);
+    return end;
 }
 
 #endif

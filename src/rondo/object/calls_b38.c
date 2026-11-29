@@ -75,13 +75,6 @@ static void restart_two_shim(uint8_t slot)
     RestartIntoStateTwo101B(slot);                           /* a tail jump */
 }
 
-/* The C a move leaves. */
-static bool move_carry_shim(AxisMove moved)
-{
-    axis_move_exit_shim(moved);
-    return (cpu.p & P_C) != 0;
-}
-
 void throw_exit_shim(ThrowEnd end)
 {
     cpu.x = end.slot;
@@ -96,41 +89,6 @@ static void debris_below_shim(uint8_t slot, uint8_t y)
     jsr_push(0xB3DD);
     DebrisBelow0EBB(slot, y);
     jsr_pop();
-}
-
-/* The piece thrown on a matched count: a free slot, the kind at this place, a sound when ret_sound is given, the
- * speeds of the entry, and a first move. X indexes the speeds and then the piece, the object's slot kept in
- * zRichterObject. */
-static ThrowEnd throw_piece(uint8_t slot, uint8_t entry, uint8_t kind, uint16_t speeds, uint8_t command,
-                            uint16_t ret_find, uint16_t ret_start, uint16_t ret_sound, uint16_t ret_move)
-{
-    uint8_t to, index, value;
-    AxisMove moved;
-    ThrowEnd end = { 0 };
-
-    wr8(zRichterObject, slot);
-    wr8(zHitSlot, entry);
-    if (!find_slot(FindFreeSlotFrom30, &to, ret_find)) {
-        end.slot = slot;
-        end.y = to;
-        return end;
-    }
-    start_at_place(kind, slot, to, ret_start);
-    if (ret_sound != 0) {
-        sound(command, slot, to, ret_sound);
-    }
-    index = (uint8_t)(rd8(zHitSlot) << 1);
-    value = table_byte(speeds, index);
-    WR8(OBJ->vx_hi[to], value);
-    value = table_byte((uint16_t)(speeds + 1), index);
-    WR8(OBJ->vy_hi[to], value);
-    jsr_push(ret_move);
-    moved = ApplyVelocity(to);
-    jsr_pop();
-    end.carry = move_carry_shim(moved);
-    end.y = to;
-    end.slot = rd8(zRichterObject);
-    return end;
 }
 
 /*
@@ -610,7 +568,7 @@ ThrowEnd ThrowOnCounts0B4C(uint8_t slot)
     for (entry = 0; entry < 0x10; entry++) {
         count = RD8(OBJ->work_d[slot]);                                  /* read again each time round */
         if (count == table_byte(THROW_0B4C_COUNTS, entry)) {
-            return throw_piece(slot, entry, 0x9E, THROW_0B4C_SPEEDS, 0x18,
+            return throw_piece(FindFreeSlotFrom30, slot, entry, 0x9E, THROW_0B4C_SPEEDS, 0x18,
                                0xBE9F, 0xBEA6, 0xBEAB, 0xBEBF);
         }
     }
@@ -642,7 +600,7 @@ ThrowEnd ThrowOnCounts117D(uint8_t slot)
     for (entry = 0; entry < 0x08; entry++) {
         count = RD8(OBJ->work_d[slot]);                                  /* read again each time round */
         if (count == table_byte(THROW_117D_COUNTS, entry)) {
-            return throw_piece(slot, entry, 0x9C, THROW_117D_SPEEDS, 0x15,
+            return throw_piece(FindFreeSlotFrom30, slot, entry, 0x9C, THROW_117D_SPEEDS, 0x15,
                                0xC7AF, 0xC7B6, 0xC7BB, 0xC7CF);
         }
     }
@@ -674,7 +632,7 @@ ThrowEnd ThrowOnCounts12DB(uint8_t slot)
     for (entry = 0; entry < 0x08; entry++) {
         count = (uint8_t)(RD8(OBJ->work_f[slot]) & 0x3F);                                  /* read again each time round */
         if (count == table_byte(THROW_12DB_COUNTS, entry)) {
-            return throw_piece(slot, entry, 0x9E, THROW_12DB_SPEEDS, 0,
+            return throw_piece(FindFreeSlotFrom30, slot, entry, 0x9E, THROW_12DB_SPEEDS, 0,
                                0xB7F7, 0xB7FE, 0, 0xB812);
         }
     }

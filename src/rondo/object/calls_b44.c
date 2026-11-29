@@ -136,6 +136,7 @@ static void near_x(uint8_t slot, uint16_t ret)
 #include "calls_b8.h"
 #include "calls_b11.h"
 #include "calls_b39.h"
+#include "calls_b38.h"
 #include "calls_b43.h"
 #include "common_objects.h"
 
@@ -391,7 +392,9 @@ void SinkThrowThenFall05CB(uint8_t slot)
 {
     sub_(SinkToB8_05CB, slot, 0xB759);
     sub_(AttrByWork05CB, slot, 0xB75C);
-    sub_(ThrowOnCounts05CB, slot, 0xB75F);
+    jsr_push(0xB75F);
+    throw_exit_shim(ThrowOnCounts05CB(slot));
+    jsr_pop();
     lda(RD8(OBJ->work_e[slot]));
     if (cpu.a != 0) {
         abi_nz(DEC8(OBJ->work_e[slot]));

@@ -2,6 +2,8 @@
 #ifndef RONDO_CALLS_B38_H
 #define RONDO_CALLS_B38_H
 
+#include "throw_end.h"
+
 #include "machine.h"
 #include "ram.h"
 #include "access.h"
@@ -12,9 +14,6 @@
 #include "richter.h"
 #include "calls_b.h"
 #include "calls_b3.h"
-
-/* What a throw on a count leaves: the object, Y and C. */
-typedef struct { uint8_t slot; uint8_t y; bool carry; } ThrowEnd;
 
 void throw_exit_shim(ThrowEnd end);
 void FallToPushLine0EBB(uint8_t slot, uint8_t y);

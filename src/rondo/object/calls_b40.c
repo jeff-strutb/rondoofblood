@@ -866,7 +866,9 @@ void RideWaterThrowing09EB(uint8_t slot)
     jsr_push(0xB489);
     abi_PickWaterLevel();
     jsr_pop();
-    sub_(ThrowOnCounts09EB, slot, 0xB48C);
+    jsr_push(0xB48C);
+    throw_exit_shim(ThrowOnCounts09EB(slot));
+    jsr_pop();
     cpu.x = slot;
     call_abi_(abi_SpawnEveryFew09EB_3C4, 0xB48F);
     jsr_push(0xB492);

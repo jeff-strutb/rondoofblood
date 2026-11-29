@@ -4,7 +4,7 @@
 ; WHAT IT DOES: When the count's low bits are one of a table's values, throws a kind $9E piece with that entry's speeds, sound $18.
 ; HOW: The calls in turn.
 ; WAITS: no.
-; Entry: X object. Exit: as the last call, compare or load left them.
+; Entry: X object. Exit: X the object; Y and C, which the caller takes on.
 ThrowOnCounts05CBCounts = $B7D7 ; counts that throw
 ThrowOnCounts05CBSpeeds = $B7DF ; vx_hi, vy_hi by entry
 ThrowOnCounts05CB:
@@ -47,7 +47,7 @@ ThrowOnCounts05CB_at2:
 ; WHAT IT DOES: When the count's low bits are one of a table's values, throws a kind $9E piece with that entry's speeds, sound $18.
 ; HOW: The calls in turn.
 ; WAITS: no.
-; Entry: X object. Exit: as the last call, compare or load left them.
+; Entry: X object. Exit: X the object; Y and C, which the caller takes on.
 ThrowOnCounts09EBCounts = $B4E7 ; counts that throw
 ThrowOnCounts09EBSpeeds = $B4EF ; vx_hi, vy_hi by entry
 ThrowOnCounts09EB:
@@ -90,7 +90,7 @@ ThrowOnCounts09EB_at2:
 ; WHAT IT DOES: Loads, takes a first step by slot and then its speed.
 ; HOW: The calls in turn.
 ; WAITS: no.
-; Entry: X object. Exit: as the last call, compare or load left them.
+; Entry: X object. Exit: no caller reads a register after it.
 LoadTwoSpeeds09ECSteps = $BAB5 ; first speed by slot
 LoadTwoSpeeds09ECSpeeds = $BAC5 ; speed by slot
 LoadTwoSpeeds09EC:
@@ -126,7 +126,7 @@ LoadTwoSpeeds09EC:
 ; WHAT IT DOES: Plays the list at $BB0D, falls and is cleared below the screen.
 ; HOW: The calls in turn.
 ; WAITS: no.
-; Entry: X object. Exit: as the last call, compare or load left them.
+; Entry: X object. Exit: no caller reads a register after it.
 ListFallThenClear09EC:
     lda #$BB
     sta z:zTemp11
@@ -153,7 +153,7 @@ ListFallThenClear09EC_at0:
 ; WHAT IT DOES: Loads, steps up and leaps with an X speed by the distance, towards the player.
 ; HOW: The calls in turn.
 ; WAITS: no.
-; Entry: X object. Exit: as the last call, compare or load left them.
+; Entry: X object. Exit: no caller reads a register after it.
 LoadLeapByDistance0EBESpeeds = $CDDF ; vx by distance
 LoadLeapByDistance0EBE:
     lda a:OBJ_STATE,x
@@ -191,7 +191,7 @@ LoadLeapByDistance0EBE_at0:
 ; WHAT IT DOES: Plays the list at $CBD1, falls and moves.
 ; HOW: The calls in turn.
 ; WAITS: no.
-; Entry: X object. Exit: as the last call, compare or load left them.
+; Entry: X object. Exit: no caller reads a register after it.
 ListFall24_0EBE:
     lda #$CB
     sta z:zTemp11
@@ -213,7 +213,7 @@ ListFall24_0EBE:
 ; WHAT IT DOES: Takes a speed by the player's side and a random delay.
 ; HOW: The calls in turn.
 ; WAITS: no.
-; Entry: X object. Exit: as the last call, compare or load left them.
+; Entry: X object. Exit: no caller reads a register after it.
 AimAwayThenDelay0EBFSpeeds = $D422 ; vx by side
 AimAwayThenDelay0EBFDelays = $D426 ; random delay
 AimAwayThenDelay0EBF:
@@ -244,7 +244,7 @@ AimAwayThenDelay0EBF:
 ; WHAT IT DOES: Animates and moves along X until OBJ_WORK_D runs out, then state 5.
 ; HOW: The calls in turn.
 ; WAITS: no.
-; Entry: X object. Exit: as the last call, compare or load left them.
+; Entry: X object. Exit: no caller reads a register after it.
 FlyUntilCount0EBF:
     ldy #$02
     jsr FaceAndAnimate0EBF
@@ -263,7 +263,7 @@ FlyUntilCount0EBF_at0:
 ; WHAT IT DOES: Loads, frame and speed by argument, mirrored by facing.
 ; HOW: The calls in turn.
 ; WAITS: no.
-; Entry: X object. Exit: as the last call, compare or load left them.
+; Entry: X object. Exit: no caller reads a register after it.
 LoadByArgSpeeds101BSpeeds = $B249 ; speed by argument
 LoadByArgSpeeds101B:
     lda a:OBJ_STATE,x
@@ -300,7 +300,7 @@ LoadByArgSpeeds101B_at0:
 ; WHAT IT DOES: Starts the beat's pieces, falls and moves.
 ; HOW: The calls in turn.
 ; WAITS: no.
-; Entry: X object. Exit: as the last call, compare or load left them.
+; Entry: X object. Exit: no caller reads a register after it.
 BeatFallMove101B:
     jsr StartKind9BOnBeat101B
     lda a:OBJ_VY_LO,x
@@ -319,7 +319,7 @@ BeatFallMove101B:
 ; WHAT IT DOES: Loads and takes a speed by facing.
 ; HOW: The calls in turn.
 ; WAITS: no.
-; Entry: X object. Exit: as the last call, compare or load left them.
+; Entry: X object. Exit: no caller reads a register after it.
 LoadAimByFacing10CCSpeeds = $BE55 ; vx by facing
 LoadAimByFacing10CC:
     lda a:OBJ_STATE,x
@@ -344,7 +344,7 @@ LoadAimByFacing10CC:
 ; WHAT IT DOES: Once slot $10's substate is 3 or more: frame $12, falls and moves.
 ; HOW: The calls in turn.
 ; WAITS: no.
-; Entry: X object. Exit: as the last call, compare or load left them.
+; Entry: X object. Exit: no caller reads a register after it.
 FallWhenSlot16Ready10CC:
     lda a:OBJ_SUBSTATE+16
     cmp #$03
@@ -362,7 +362,7 @@ FallWhenSlot16Ready10CC_at0:
 ; WHAT IT DOES: Leaps by the player's side, frame $38, substate on.
 ; HOW: The calls in turn.
 ; WAITS: no.
-; Entry: X object. Exit: as the last call, compare or load left them.
+; Entry: X object, Y as the dispatch left it (it reaches the calls below). Exit: no caller reads a register after it.
 LaunchAtPlayerSide117DSpeeds = $C1CA ; vx by side
 LaunchAtPlayerSide117D:
     lda a:OBJ_SUBSTATE,x
@@ -391,7 +391,7 @@ LaunchAtPlayerSide117D:
 ; WHAT IT DOES: On landing, state 3.
 ; HOW: The calls in turn.
 ; WAITS: no.
-; Entry: X object. Exit: as the last call, compare or load left them.
+; Entry: X object, Y as the dispatch left it (it reaches the calls below). Exit: no caller reads a register after it.
 LandThenState3_117D:
     jsr LandOnRowThenDebris117C
     lda #$0C
@@ -410,7 +410,7 @@ LandThenState3_117D_at0:
 ; WHAT IT DOES: Loads a piece with its frame and a speed from the table.
 ; HOW: The calls in turn.
 ; WAITS: no.
-; Entry: X object. Exit: as the last call, compare or load left them.
+; Entry: X object. Exit: no caller reads a register after it.
 LoadPieceByWork12DBSpeeds = $B0D0 ; speed by entry
 LoadPieceByWork12DB:
     lda a:OBJ_STATE,x
@@ -438,7 +438,7 @@ LoadPieceByWork12DB:
 ; WHAT IT DOES: Cleared once below the screen; else falls without limit and moves.
 ; HOW: The calls in turn.
 ; WAITS: no.
-; Entry: X object. Exit: as the last call, compare or load left them.
+; Entry: X object. Exit: no caller reads a register after it.
 FallUnlimitedThenClear12DB:
     lda a:OBJ_Y_HI,x
     beq FallUnlimitedThenClear12DB_at0
@@ -454,7 +454,7 @@ FallUnlimitedThenClear12DB_at0:
 ; WHAT IT DOES: With OBJ_WORK_F run out: reloads it with 112 and goes to state 4.
 ; HOW: The calls in turn.
 ; WAITS: no.
-; Entry: X object. Exit: as the last call, compare or load left them.
+; Entry: X object. Exit: no caller reads a register after it.
 RestThenState4_12DD:
     lda a:OBJ_WORK_F,x
     bne RestThenState4_12DD_at0
@@ -474,7 +474,7 @@ RestThenState4_12DD_at0:
 ; WHAT IT DOES: Walks; every fourth count faces the player and from 112 dots goes to state 2, else goes on into RestThenState4_12DD.
 ; HOW: The calls in turn.
 ; WAITS: no.
-; Entry: X object. Exit: as the last call, compare or load left them.
+; Entry: X object. Exit: no caller reads a register after it.
 WalkThenCheckNear12DD:
     jsr WalkByStateList12DD
     lda a:OBJ_FACING_LEFT,x
@@ -502,7 +502,7 @@ WalkThenCheckNear12DD_at1:
 ; WHAT IT DOES: With OBJ_WORK_F run out: reloads it with 160 and goes to state 4.
 ; HOW: The calls in turn.
 ; WAITS: no.
-; Entry: X object. Exit: as the last call, compare or load left them.
+; Entry: X object. Exit: no caller reads a register after it.
 RestThenState4_12DE:
     lda a:OBJ_WORK_F,x
     bne RestThenState4_12DE_at0
@@ -522,7 +522,7 @@ RestThenState4_12DE_at0:
 ; WHAT IT DOES: Walks; every fourth count faces the player and from 112 dots goes to state 2, else goes on into RestThenState4_12DE.
 ; HOW: The calls in turn.
 ; WAITS: no.
-; Entry: X object. Exit: as the last call, compare or load left them.
+; Entry: X object. Exit: no caller reads a register after it.
 WalkThenCheckNear12DE:
     jsr WalkByTable12DE
     lda a:OBJ_FACING_LEFT,x
@@ -550,7 +550,7 @@ WalkThenCheckNear12DE_at1:
 ; WHAT IT DOES: Loads, steps by slot $10's facing and aims 20 above the player.
 ; HOW: The calls in turn.
 ; WAITS: no.
-; Entry: X object. Exit: as the last call, compare or load left them.
+; Entry: X object, Y as the dispatch left it (it reaches the calls below). Exit: no caller reads a register after it.
 LoadAimFromAbove12DESteps = $CEEA ; first vx_hi by facing
 LoadAimFromAbove12DE:
     lda a:OBJ_STATE,x
@@ -583,7 +583,7 @@ LoadAimFromAbove12DE:
 ; WHAT IT DOES: Plays the list at $CF0D and moves; from Y $C0 starts the eight and is cleared.
 ; HOW: The calls in turn.
 ; WAITS: no.
-; Entry: X object. Exit: as the last call, compare or load left them.
+; Entry: X object, Y as the dispatch left it (it reaches the calls below). Exit: no caller reads a register after it.
 FallThenBurst12DE:
     lda #$0D
     sta z:zTemp10
@@ -607,7 +607,7 @@ FallThenBurst12DE_at0:
 ; WHAT IT DOES: Loads a piece with its frame and a speed from the table.
 ; HOW: The calls in turn.
 ; WAITS: no.
-; Entry: X object. Exit: as the last call, compare or load left them.
+; Entry: X object. Exit: no caller reads a register after it.
 LoadRandomPiece161BSpeeds = $B773 ; speed by entry
 LoadRandomPiece161B:
     lda a:OBJ_STATE,x
@@ -638,7 +638,7 @@ LoadRandomPiece161B:
 ; WHAT IT DOES: Cleared once below the screen; else falls without limit and moves.
 ; HOW: The calls in turn.
 ; WAITS: no.
-; Entry: X object. Exit: as the last call, compare or load left them.
+; Entry: X object. Exit: no caller reads a register after it.
 FallUnlimitedThenClear161B:
     lda a:OBJ_Y_HI,x
     beq FallUnlimitedThenClear161B_at0
@@ -654,7 +654,7 @@ FallUnlimitedThenClear161B_at0:
 ; WHAT IT DOES: Loads, steps up and leaps with an X speed by the distance, towards the player.
 ; HOW: The calls in turn.
 ; WAITS: no.
-; Entry: X object. Exit: as the last call, compare or load left them.
+; Entry: X object. Exit: no caller reads a register after it.
 LoadLeapByDistance161CSpeeds = $BA54 ; vx by distance
 LoadLeapByDistance161C:
     lda a:OBJ_STATE,x
@@ -692,7 +692,7 @@ LoadLeapByDistance161C_at0:
 ; WHAT IT DOES: Plays the list at $B867, falls and moves.
 ; HOW: The calls in turn.
 ; WAITS: no.
-; Entry: X object. Exit: as the last call, compare or load left them.
+; Entry: X object. Exit: no caller reads a register after it.
 ListFall24_161C:
     lda #$B8
     sta z:zTemp11
@@ -714,7 +714,7 @@ ListFall24_161C:
 ; WHAT IT DOES: Loads, steps up and out by facing, then a random X speed and a hop.
 ; HOW: The calls in turn.
 ; WAITS: no.
-; Entry: X object. Exit: as the last call, compare or load left them.
+; Entry: X object. Exit: no caller reads a register after it.
 LoadHopScatter161CSteps = $BE2C ; first vx_hi by facing
 LoadHopScatter161CSpeeds = $BE2E ; random vx
 LoadHopScatter161C:
@@ -749,7 +749,7 @@ LoadHopScatter161C_at0:
 ; WHAT IT DOES: Plays the list at $BE5D, falls and moves.
 ; HOW: The calls in turn.
 ; WAITS: no.
-; Entry: X object. Exit: as the last call, compare or load left them.
+; Entry: X object. Exit: no caller reads a register after it.
 ListFallMove161C:
     lda #$BE
     sta z:zTemp11
@@ -771,7 +771,7 @@ ListFallMove161C:
 ; WHAT IT DOES: Loads and takes a heading by slot and facing, then HomeUntilCount161D.
 ; HOW: The calls in turn.
 ; WAITS: no.
-; Entry: X object. Exit: as the last call, compare or load left them.
+; Entry: X object. Exit: no caller reads a register after it.
 LoadBySlot161DHeadings = $C4A0 ; heading by slot
 LoadBySlot161DTurns = $C4A3 ; added by facing
 LoadBySlot161D:
@@ -799,7 +799,7 @@ LoadBySlot161D:
 ; WHAT IT DOES: Flies on its heading, speeding up, turning to the player every other frame; becomes kind $9C after OBJ_WORK_G.
 ; HOW: The calls in turn.
 ; WAITS: no.
-; Entry: X object. Exit: as the last call, compare or load left them.
+; Entry: X object. Exit: no caller reads a register after it.
 HomeUntilCount161D:
     dec a:OBJ_WORK_G,x
     beq HomeUntilCount161D_at0
@@ -847,7 +847,7 @@ HomeUntilCount161D_at0:
 ; WHAT IT DOES: Loads with sound $4B and a delay by argument, then HoldThenFlicker18DC.
 ; HOW: The calls in turn.
 ; WAITS: no.
-; Entry: X object. Exit: as the last call, compare or load left them.
+; Entry: X object. Exit: no caller reads a register after it.
 LoadSoundByArg18DCDelays = $BE6C ; delay by argument
 LoadSoundByArg18DC:
     lda a:OBJ_STATE,x
@@ -870,7 +870,7 @@ LoadSoundByArg18DC:
 ; WHAT IT DOES: Waits OBJ_WORK_D, then plays the list at $BE8B and is cleared.
 ; HOW: The calls in turn.
 ; WAITS: no.
-; Entry: X object. Exit: as the last call, compare or load left them.
+; Entry: X object. Exit: no caller reads a register after it.
 HoldThenFlicker18DC:
     lda a:OBJ_WORK_D,x
     beq HoldThenFlicker18DC_at0
@@ -894,7 +894,7 @@ HoldThenFlicker18DC_at1:
 ; WHAT IT DOES: Loads, steps by facing and takes a heading by facing and argument.
 ; HOW: The calls in turn.
 ; WAITS: no.
-; Entry: X object. Exit: as the last call, compare or load left them.
+; Entry: X object. Exit: no caller reads a register after it.
 LoadAngleByArg18DCSteps = $BED4 ; first vx_hi by facing
 LoadAngleByArg18DCHeadings = $BED6 ; heading by facing and argument
 LoadAngleByArg18DC:
@@ -927,7 +927,7 @@ LoadAngleByArg18DC:
 ; WHAT IT DOES: Plays the list at $BEFF, moves and starts list channel 5 by its frame.
 ; HOW: The calls in turn.
 ; WAITS: no.
-; Entry: X object. Exit: as the last call, compare or load left them.
+; Entry: X object. Exit: no caller reads a register after it.
 ListMoveChannel18DC:
     lda #$FF
     sta z:zTemp10
@@ -954,7 +954,7 @@ ListMoveChannel18DC:
 ; WHAT IT DOES: Loads, steps at random, then a random X speed by facing, falling fast.
 ; HOW: The calls in turn.
 ; WAITS: no.
-; Entry: X object. Exit: as the last call, compare or load left them.
+; Entry: X object. Exit: no caller reads a register after it.
 LoadRandomUp18DCSpeeds = $BFD5 ; vx by facing and chance
 LoadRandomUp18DC:
     lda a:OBJ_STATE,x
@@ -993,7 +993,7 @@ LoadRandomUp18DC:
 ; WHAT IT DOES: Plays the list at $C00A and is cleared at its end; moves, losing 1 of the Y speed a frame.
 ; HOW: The calls in turn.
 ; WAITS: no.
-; Entry: X object. Exit: as the last call, compare or load left them.
+; Entry: X object. Exit: no caller reads a register after it.
 ListMoveSlowing18DC:
     lda #$0A
     sta z:zTemp10

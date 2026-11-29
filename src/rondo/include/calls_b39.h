@@ -2,6 +2,8 @@
 #ifndef RONDO_CALLS_B39_H
 #define RONDO_CALLS_B39_H
 
+#include "throw_end.h"
+
 #include "machine.h"
 #include "ram.h"
 #include "access.h"
@@ -53,9 +55,9 @@ void LoadAngleByArg18DC(uint8_t slot);
 void abi_LoadAngleByArg18DC(void);
 void ListMoveChannel18DC(uint8_t slot);
 void abi_ListMoveChannel18DC(void);
-void LoadAimFromAbove12DE(uint8_t slot);
+void LoadAimFromAbove12DE(uint8_t slot, uint8_t y);
 void abi_LoadAimFromAbove12DE(void);
-void FallThenBurst12DE(uint8_t slot);
+void FallThenBurst12DE(uint8_t slot, uint8_t y);
 void abi_FallThenBurst12DE(void);
 void LoadRandomUp18DC(uint8_t slot);
 void abi_LoadRandomUp18DC(void);
@@ -69,9 +71,9 @@ void AimAwayThenDelay0EBF(uint8_t slot);
 void abi_AimAwayThenDelay0EBF(void);
 void FlyUntilCount0EBF(uint8_t slot);
 void abi_FlyUntilCount0EBF(void);
-void LaunchAtPlayerSide117D(uint8_t slot);
+void LaunchAtPlayerSide117D(uint8_t slot, uint8_t y);
 void abi_LaunchAtPlayerSide117D(void);
-void LandThenState3_117D(uint8_t slot);
+void LandThenState3_117D(uint8_t slot, uint8_t y);
 void abi_LandThenState3_117D(void);
 void LoadRandomPiece161B(uint8_t slot);
 void abi_LoadRandomPiece161B(void);
@@ -81,9 +83,9 @@ void LoadPieceByWork12DB(uint8_t slot);
 void abi_LoadPieceByWork12DB(void);
 void FallUnlimitedThenClear12DB(uint8_t slot);
 void abi_FallUnlimitedThenClear12DB(void);
-void ThrowOnCounts05CB(uint8_t slot);
+ThrowEnd ThrowOnCounts05CB(uint8_t slot);
 void abi_ThrowOnCounts05CB(void);
-void ThrowOnCounts09EB(uint8_t slot);
+ThrowEnd ThrowOnCounts09EB(uint8_t slot);
 void abi_ThrowOnCounts09EB(void);
 
 #endif

@@ -13,9 +13,9 @@
 #include "calls_b.h"
 #include "calls_b3.h"
 
-void FallToLineInA0EBA(uint8_t slot);
+void FallToLineInA0EBA(uint8_t slot, uint8_t line);
 void abi_FallToLineInA0EBA(void);
-void ShudderWhenHit16CB(uint8_t slot);
+void ShudderWhenHit16CB(uint8_t slot, uint8_t y);
 void abi_ShudderWhenHit16CB(void);
 void SwayDownThenState0EBF(uint8_t slot);
 void abi_SwayDownThenState0EBF(void);
@@ -27,7 +27,7 @@ void ClearOffScreenElseState0EBC(uint8_t slot);
 void abi_ClearOffScreenElseState0EBC(void);
 void LoadWithEightStreamers12DC(uint8_t slot);
 void abi_LoadWithEightStreamers12DC(void);
-void ListThenWakeWithMusic13FB(uint8_t slot);
+void ListThenWakeWithMusic13FB(uint8_t slot, uint8_t y);
 void abi_ListThenWakeWithMusic13FB(void);
 void DissolveStepWorkO12DC(uint8_t slot);
 void abi_DissolveStepWorkO12DC(void);

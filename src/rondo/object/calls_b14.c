@@ -471,22 +471,23 @@ void abi_LoadByPieceSlot09EC(void)
  * WAITS: no.
  * Entry: X object. Exit: as the last call, compare or load left them.
  */
-void ScriptByFrame0B4C(uint8_t slot)
+bool ScriptByFrame0B4C(uint8_t slot)
 {
     uint8_t index;
 
     index = (uint8_t)(RD8(OBJ->frame[slot]) - 0x48);
     if (index >= 0x03) {
-        return;
+        return true;                             /* C as the compare with 3 leaves it; the script's start keeps it */
     }
     push8(slot);
     script_at(rd8((uint16_t)(0xBF09 + index)), 0x05, 0xBF07);
     (void)pull8();
+    return false;
 }
 
 void abi_ScriptByFrame0B4C(void)
 {
-    ScriptByFrame0B4C(cpu.x);
+    abi_flag(P_C, ScriptByFrame0B4C(cpu.x));
 }
 
 /*

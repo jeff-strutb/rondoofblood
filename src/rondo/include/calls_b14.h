@@ -39,7 +39,7 @@ void LoadByPieceSlot16CC(uint8_t slot);
 void abi_LoadByPieceSlot16CC(void);
 void LoadByPieceSlot09EC(uint8_t slot);
 void abi_LoadByPieceSlot09EC(void);
-void ScriptByFrame0B4C(uint8_t slot);
+bool ScriptByFrame0B4C(uint8_t slot);
 void abi_ScriptByFrame0B4C(void);
 void ListThenStateTwo101B(uint8_t slot);
 void abi_ListThenStateTwo101B(void);

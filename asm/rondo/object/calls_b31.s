@@ -3,7 +3,7 @@
 ; WHAT IT DOES: Runs the platform's steps; unless OBJ_WORK_E counts, then carries the player (PlatformCarry0EC0).
 ; HOW: The calls in turn.
 ; WAITS: no.
-; Entry: X object. Exit: as the last call, compare or load left them.
+; Entry: X object. Exit: no caller reads a register after it.
 StepThenCarry0EC0StepDC93 = $DC93 ; a routine of this overlay
 StepThenCarry0EC0StepDD30 = $DD30 ; a routine of this overlay
 StepThenCarry0EC0:
@@ -21,7 +21,7 @@ StepThenCarry0EC0:
 ; WHAT IT DOES: Turns toward slot $10's angle and flies round it, probing for ground at the bottom (sound $19); until $10 stops, then two states back.
 ; HOW: The calls in turn.
 ; WAITS: no.
-; Entry: X object. Exit: as the last call, compare or load left them.
+; Entry: X object. Exit: no caller reads a register after it.
 OrbitUntilLanding101ETurns = $CD51 ; angle step by the leader's facing
 OrbitUntilLanding101E:
     jsr FollowPreviousWithSlot16_101E
@@ -70,7 +70,7 @@ OrbitUntilLanding101E_at2:
 ; WHAT IT DOES: Starts eight kind $B1 pieces in the eight slots from this one, placed by a table and the scroll, then runs the first.
 ; HOW: The calls in turn.
 ; WAITS: no.
-; Entry: X object. Exit: as the last call, compare or load left them.
+; Entry: X object. Exit: no caller reads a register after it.
 StartSixDrifting1020Places = $D9D2 ; X by piece
 StartSixDrifting1020:
     lda a:OBJ_START_ARG,x
@@ -111,7 +111,7 @@ StartSixDrifting1020_at0:
 ; WHAT IT DOES: Pushes the player up until the scroll reaches the top; then the level turns horizontal with its object stream at $B229.
 ; HOW: The calls in turn.
 ; WAITS: no.
-; Entry: X object. Exit: as the last call, compare or load left them.
+; Entry: X object, Y as the dispatch left it (it reaches the calls below). Exit: no caller reads a register after it.
 OpenVerticalShaft10CD:
     lda a:ScrollYLo
     beq OpenVerticalShaft10CD_at0
@@ -149,7 +149,7 @@ OpenVerticalShaft10CD_at0:
 ; WHAT IT DOES: Stops (gone if far off screen), then after $20 counts faces the player and goes on; then $BC50.
 ; HOW: The calls in turn.
 ; WAITS: no.
-; Entry: X object. Exit: as the last call, compare or load left them.
+; Entry: X object. Exit: no caller reads a register after it.
 StopOffscreenThenTurn117CThen = $BC50 ; a routine of this overlay
 StopOffscreenThenTurn117C:
     lda a:OBJ_SUBSTATE,x
@@ -200,7 +200,7 @@ StopOffscreenThenTurn117C_at4:
 ; WHAT IT DOES: Nearer than $60 (or at the far limit, turned round) walks; unless slot $11 is in state 3, after $40 counts state 4.
 ; HOW: The calls in turn.
 ; WAITS: no.
-; Entry: X object. Exit: as the last call, compare or load left them.
+; Entry: X object. Exit: no caller reads a register after it.
 PaceTowardUnlessLeader13FB:
     lda #$01
     sta a:OBJ_WORK_L,x
@@ -244,7 +244,7 @@ PaceTowardUnlessLeader13FB_at3:
 ; WHAT IT DOES: While the list runs, every fourth count spits a numbered kind $49 object; at its end state 5.
 ; HOW: The calls in turn.
 ; WAITS: no.
-; Entry: X object. Exit: as the last call, compare or load left them.
+; Entry: X object. Exit: no caller reads a register after it.
 SpitNumbered161C:
     lda #$9E
     sta z:zTemp10

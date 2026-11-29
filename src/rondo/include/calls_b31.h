@@ -25,7 +25,7 @@ void StopOffscreenThenTurn117C(uint8_t slot);
 void abi_StopOffscreenThenTurn117C(void);
 void StepThenCarry0EC0(uint8_t slot);
 void abi_StepThenCarry0EC0(void);
-void OpenVerticalShaft10CD(uint8_t slot);
+void OpenVerticalShaft10CD(uint8_t slot, uint8_t y);
 void abi_OpenVerticalShaft10CD(void);
 
 #endif

@@ -60,13 +60,14 @@ EffectStep0441_at2:
 ; with A the word's high byte, Y the index, C bit 7 of the kind less one, X the slot.
 ; WAITS: no.
 ; Entry: A the kind (not zero), X the slot. Exit: as the handler leaves them.
+EffectTypes0441 = $82DB ; 0441's palette effect handlers by kind
 EffectDispatch0441:
     dec a
     asl a
     tay
-    lda a:$82DB,y
+    lda a:EffectTypes0441,y
     sta z:zTemp00
-    lda a:$82DC,y
+    lda a:EffectTypes0441+1,y
     sta z:zTemp01
     jmp (ZeroPage)
 
@@ -88,6 +89,8 @@ EffectDispatch0441:
 ; WAITS: no.
 ; Entry: X the slot. Exit: while waiting, A the timer, N and Z from its new value; when finished, A the rounds named, N,
 ; Z and C from comparing it with the rounds played, Y 1; X kept.
+EffectLists0441 = $8998 ; 0441's lists for a negative list number
+LoadPackedPaletteBAt84BB = $84BB ; LoadPackedPaletteB's bytes (00C5:580) at this address
 EffectList0441:
     lda a:ScriptSlotTimer,x
     beq EffectList0441_at0
@@ -98,17 +101,17 @@ EffectList0441_at0:
     bpl EffectList0441_at1
     asl a
     tay
-    lda a:$8998,y
+    lda a:EffectLists0441,y
     sta z:zTemp00
-    lda a:$8999,y
+    lda a:EffectLists0441+1,y
     sta z:zTemp01
     bra EffectList0441_at2
 EffectList0441_at1:
     asl a
     tay
-    lda a:$9400
+    lda a:OverlayEffectLists
     sta z:zBiosAl
-    lda a:$9401
+    lda a:OverlayEffectLists+1
     sta z:zBiosAh
     lda (zBiosAl),y
     sta z:zTemp00
@@ -129,7 +132,7 @@ EffectList0441_at4:
     lda (zTemp00),y
     cmp #$FF
     beq EffectList0441_at3
-    jsr $84BB
+    jsr LoadPackedPaletteBAt84BB
     inc a:ScriptSlotField18,x
     bra EffectList0441
 EffectList0441_at3:
@@ -185,6 +188,7 @@ ClearEffectSlot0441:
 ; WAITS: no.
 ; Entry: X the slot. Exit: while waiting, A the timer, N and Z from its new value; at a list's end A $FF, Z and C set, X
 ; $20 when a palette was changed (else the slot), Y the list's place, V from the last subtract run (else kept).
+EffectFadeLists0441 = $89BC ; 0441's fade lists for a negative list number
 EffectFade0441:
     lda a:ScriptSlotTimer,x
     beq EffectFade0441_at0
@@ -201,15 +205,15 @@ EffectFade0441_at1:
     asl a
     tay
     bcc EffectFade0441_at2
-    lda a:$89BC,y
+    lda a:EffectFadeLists0441,y
     sta z:zTemp00
-    lda a:$89BD,y
+    lda a:EffectFadeLists0441+1,y
     sta z:zTemp01
     bra EffectFade0441_at3
 EffectFade0441_at2:
-    lda a:$9402
+    lda a:OverlayEffectFadeLists
     sta z:zBiosAl
-    lda a:$9403
+    lda a:OverlayEffectFadeLists+1
     sta z:zBiosAh
     lda (zBiosAl),y
     sta z:zTemp00
@@ -317,9 +321,9 @@ EffectShade0441_at1:
     lda a:ScriptSlotScript,x
     asl a
     tay
-    lda a:$9404
+    lda a:OverlayEffectShadeLists
     sta z:zBiosAl
-    lda a:$9405
+    lda a:OverlayEffectShadeLists+1
     sta z:zBiosAh
     lda (zBiosAl),y
     sta z:zTemp00
@@ -424,10 +428,10 @@ EffectColour0441:
     bmi EffectColour0441_at0
     asl a
     asl a
-    adc a:$9406
+    adc a:OverlayEffectColourLists
     sta z:zTemp00
     cla
-    adc a:$9407
+    adc a:OverlayEffectColourLists+1
     sta z:zTemp01
     bra EffectColour0441_at1
 EffectColour0441_at0:
@@ -473,21 +477,25 @@ EffectColour0441_at1:
 ; Entry: X the slot, Y kept for the block moves. Exit: A $FF at the list's end with Z and C set, X $20 (or the slot when
 ; no palette was written), Y the list's place, V from the table index's add; after the sixteenth round as EffectFlashEnd
 ; with C set.
+SavedBackground0441 = $8698 ; where 0441's flash keeps the background colours
+SavedSprites0441 = $8898 ; where 0441's flash keeps the sprite colours
+FlashColours0441 = $85E7 ; 0441's flash colours
+FlashPalettes0441 = $8667 ; 0441's flash palette addresses
 EffectFlash0441:
     lda #$01
-    sta z:$3C
+    sta z:zFadeActive
     lda a:ScriptSlotField24,x
     bne EffectFlash0441_at5
     lda #$00
     sta a:VCE_ADDR_HI
     lda #$00
     sta a:VCE_ADDR_LO
-    tai VCE_DATA_LO,$8698,$0200
+    tai VCE_DATA_LO,SavedBackground0441,$0200
     lda #$01
     sta a:VCE_ADDR_HI
     lda #$80
     sta a:VCE_ADDR_LO
-    tai VCE_DATA_LO,$8898,$0100
+    tai VCE_DATA_LO,SavedSprites0441,$0100
 EffectFlash0441_at5:
     inc a:ScriptSlotField24,x
     lda a:ScriptSlotField24,x
@@ -507,20 +515,20 @@ EffectFlash0441_at0:
     clc
     adc z:zTemp04
     tay
-    lda a:$85E7,y
+    lda a:FlashColours0441,y
     sta z:zTemp02
-    lda a:$85E8,y
+    lda a:FlashColours0441+1,y
     sta z:zTemp03
     cly
 EffectFlash0441_at2:
-    lda a:$8667,y
+    lda a:FlashPalettes0441,y
     cmp #$FF
     bne EffectFlash0441_at4
     rts
 EffectFlash0441_at4:
     sta z:zTemp08
     iny
-    lda a:$8667,y
+    lda a:FlashPalettes0441,y
     sta z:zTemp09
     iny
     clx
@@ -556,17 +564,17 @@ EffectFlash0441_at1:
 ; WAITS: no.
 ; Entry: X the slot, Y kept. Exit: A $80, N set, Z clear; X, Y, C and V kept.
 EffectFlashEnd0441:
-    stz z:$3C
+    stz z:zFadeActive
     lda #$00
     sta a:VCE_ADDR_HI
     lda #$00
     sta a:VCE_ADDR_LO
-    tia $8698,VCE_DATA_LO,$0200
+    tia SavedBackground0441,VCE_DATA_LO,$0200
     lda #$01
     sta a:VCE_ADDR_HI
     lda #$80
     sta a:VCE_ADDR_LO
-    tia $8898,VCE_DATA_LO,$0100
+    tia SavedSprites0441,VCE_DATA_LO,$0100
     jmp ClearEffectSlot0441
 
 ; @routine 0651:29F EffectStep0651
@@ -631,13 +639,14 @@ EffectStep0651_at2:
 ; with A the word's high byte, Y the index, C bit 7 of the kind less one, X the slot.
 ; WAITS: no.
 ; Entry: A the kind (not zero), X the slot. Exit: as the handler leaves them.
+EffectTypes0651 = $82DB ; 0651's palette effect handlers by kind
 EffectDispatch0651:
     dec a
     asl a
     tay
-    lda a:$82DB,y
+    lda a:EffectTypes0651,y
     sta z:zTemp00
-    lda a:$82DC,y
+    lda a:EffectTypes0651+1,y
     sta z:zTemp01
     jmp (ZeroPage)
 
@@ -659,6 +668,7 @@ EffectDispatch0651:
 ; WAITS: no.
 ; Entry: X the slot. Exit: while waiting, A the timer, N and Z from its new value; when finished, A the rounds named, N,
 ; Z and C from comparing it with the rounds played, Y 1; X kept.
+EffectLists0651 = $8998 ; 0651's lists for a negative list number
 EffectList0651:
     lda a:ScriptSlotTimer,x
     beq EffectList0651_at0
@@ -669,17 +679,17 @@ EffectList0651_at0:
     bpl EffectList0651_at1
     asl a
     tay
-    lda a:$8998,y
+    lda a:EffectLists0651,y
     sta z:zTemp00
-    lda a:$8999,y
+    lda a:EffectLists0651+1,y
     sta z:zTemp01
     bra EffectList0651_at2
 EffectList0651_at1:
     asl a
     tay
-    lda a:$9400
+    lda a:OverlayEffectLists
     sta z:zBiosAl
-    lda a:$9401
+    lda a:OverlayEffectLists+1
     sta z:zBiosAh
     lda (zBiosAl),y
     sta z:zTemp00
@@ -700,7 +710,7 @@ EffectList0651_at4:
     lda (zTemp00),y
     cmp #$FF
     beq EffectList0651_at3
-    jsr $84BB
+    jsr LoadPackedPaletteBAt84BB
     inc a:ScriptSlotField18,x
     bra EffectList0651
 EffectList0651_at3:
@@ -756,6 +766,7 @@ ClearEffectSlot0651:
 ; WAITS: no.
 ; Entry: X the slot. Exit: while waiting, A the timer, N and Z from its new value; at a list's end A $FF, Z and C set, X
 ; $20 when a palette was changed (else the slot), Y the list's place, V from the last subtract run (else kept).
+EffectFadeLists0651 = $89AC ; 0651's fade lists for a negative list number
 EffectFade0651:
     lda a:ScriptSlotTimer,x
     beq EffectFade0651_at0
@@ -772,15 +783,15 @@ EffectFade0651_at1:
     asl a
     tay
     bcc EffectFade0651_at2
-    lda a:$89AC,y
+    lda a:EffectFadeLists0651,y
     sta z:zTemp00
-    lda a:$89AD,y
+    lda a:EffectFadeLists0651+1,y
     sta z:zTemp01
     bra EffectFade0651_at3
 EffectFade0651_at2:
-    lda a:$9402
+    lda a:OverlayEffectFadeLists
     sta z:zBiosAl
-    lda a:$9403
+    lda a:OverlayEffectFadeLists+1
     sta z:zBiosAh
     lda (zBiosAl),y
     sta z:zTemp00
@@ -888,9 +899,9 @@ EffectShade0651_at1:
     lda a:ScriptSlotScript,x
     asl a
     tay
-    lda a:$9404
+    lda a:OverlayEffectShadeLists
     sta z:zBiosAl
-    lda a:$9405
+    lda a:OverlayEffectShadeLists+1
     sta z:zBiosAh
     lda (zBiosAl),y
     sta z:zTemp00
@@ -995,10 +1006,10 @@ EffectColour0651:
     bmi EffectColour0651_at0
     asl a
     asl a
-    adc a:$9406
+    adc a:OverlayEffectColourLists
     sta z:zTemp00
     cla
-    adc a:$9407
+    adc a:OverlayEffectColourLists+1
     sta z:zTemp01
     bra EffectColour0651_at1
 EffectColour0651_at0:
@@ -1044,21 +1055,25 @@ EffectColour0651_at1:
 ; Entry: X the slot, Y kept for the block moves. Exit: A $FF at the list's end with Z and C set, X $20 (or the slot when
 ; no palette was written), Y the list's place, V from the table index's add; after the sixteenth round as EffectFlashEnd
 ; with C set.
+SavedBackground0651 = $8698 ; where 0651's flash keeps the background colours
+SavedSprites0651 = $8898 ; where 0651's flash keeps the sprite colours
+FlashColours0651 = $85E7 ; 0651's flash colours
+FlashPalettes0651 = $8667 ; 0651's flash palette addresses
 EffectFlash0651:
     lda #$01
-    sta z:$3C
+    sta z:zFadeActive
     lda a:ScriptSlotField24,x
     bne EffectFlash0651_at5
     lda #$00
     sta a:VCE_ADDR_HI
     lda #$00
     sta a:VCE_ADDR_LO
-    tai VCE_DATA_LO,$8698,$0200
+    tai VCE_DATA_LO,SavedBackground0651,$0200
     lda #$01
     sta a:VCE_ADDR_HI
     lda #$80
     sta a:VCE_ADDR_LO
-    tai VCE_DATA_LO,$8898,$0100
+    tai VCE_DATA_LO,SavedSprites0651,$0100
 EffectFlash0651_at5:
     inc a:ScriptSlotField24,x
     lda a:ScriptSlotField24,x
@@ -1078,20 +1093,20 @@ EffectFlash0651_at0:
     clc
     adc z:zTemp04
     tay
-    lda a:$85E7,y
+    lda a:FlashColours0651,y
     sta z:zTemp02
-    lda a:$85E8,y
+    lda a:FlashColours0651+1,y
     sta z:zTemp03
     cly
 EffectFlash0651_at2:
-    lda a:$8667,y
+    lda a:FlashPalettes0651,y
     cmp #$FF
     bne EffectFlash0651_at4
     rts
 EffectFlash0651_at4:
     sta z:zTemp08
     iny
-    lda a:$8667,y
+    lda a:FlashPalettes0651,y
     sta z:zTemp09
     iny
     clx
@@ -1127,17 +1142,17 @@ EffectFlash0651_at1:
 ; WAITS: no.
 ; Entry: X the slot, Y kept. Exit: A $80, N set, Z clear; X, Y, C and V kept.
 EffectFlashEnd0651:
-    stz z:$3C
+    stz z:zFadeActive
     lda #$00
     sta a:VCE_ADDR_HI
     lda #$00
     sta a:VCE_ADDR_LO
-    tia $8698,VCE_DATA_LO,$0200
+    tia SavedBackground0651,VCE_DATA_LO,$0200
     lda #$01
     sta a:VCE_ADDR_HI
     lda #$80
     sta a:VCE_ADDR_LO
-    tia $8898,VCE_DATA_LO,$0100
+    tia SavedSprites0651,VCE_DATA_LO,$0100
     jmp ClearEffectSlot0651
 
 ; @routine 1231:29F EffectStep1231
@@ -1202,13 +1217,14 @@ EffectStep1231_at2:
 ; with A the word's high byte, Y the index, C bit 7 of the kind less one, X the slot.
 ; WAITS: no.
 ; Entry: A the kind (not zero), X the slot. Exit: as the handler leaves them.
+EffectTypes1231 = $82DB ; 1231's palette effect handlers by kind
 EffectDispatch1231:
     dec a
     asl a
     tay
-    lda a:$82DB,y
+    lda a:EffectTypes1231,y
     sta z:zTemp00
-    lda a:$82DC,y
+    lda a:EffectTypes1231+1,y
     sta z:zTemp01
     jmp (ZeroPage)
 
@@ -1230,6 +1246,7 @@ EffectDispatch1231:
 ; WAITS: no.
 ; Entry: X the slot. Exit: while waiting, A the timer, N and Z from its new value; when finished, A the rounds named, N,
 ; Z and C from comparing it with the rounds played, Y 1; X kept.
+EffectLists1231 = $8998 ; 1231's lists for a negative list number
 EffectList1231:
     lda a:ScriptSlotTimer,x
     beq EffectList1231_at0
@@ -1240,17 +1257,17 @@ EffectList1231_at0:
     bpl EffectList1231_at1
     asl a
     tay
-    lda a:$8998,y
+    lda a:EffectLists1231,y
     sta z:zTemp00
-    lda a:$8999,y
+    lda a:EffectLists1231+1,y
     sta z:zTemp01
     bra EffectList1231_at2
 EffectList1231_at1:
     asl a
     tay
-    lda a:$9400
+    lda a:OverlayEffectLists
     sta z:zBiosAl
-    lda a:$9401
+    lda a:OverlayEffectLists+1
     sta z:zBiosAh
     lda (zBiosAl),y
     sta z:zTemp00
@@ -1271,7 +1288,7 @@ EffectList1231_at4:
     lda (zTemp00),y
     cmp #$FF
     beq EffectList1231_at3
-    jsr $84BB
+    jsr LoadPackedPaletteBAt84BB
     inc a:ScriptSlotField18,x
     bra EffectList1231
 EffectList1231_at3:
@@ -1327,6 +1344,7 @@ ClearEffectSlot1231:
 ; WAITS: no.
 ; Entry: X the slot. Exit: while waiting, A the timer, N and Z from its new value; at a list's end A $FF, Z and C set, X
 ; $20 when a palette was changed (else the slot), Y the list's place, V from the last subtract run (else kept).
+EffectFadeLists1231 = $89B2 ; 1231's fade lists for a negative list number
 EffectFade1231:
     lda a:ScriptSlotTimer,x
     beq EffectFade1231_at0
@@ -1343,15 +1361,15 @@ EffectFade1231_at1:
     asl a
     tay
     bcc EffectFade1231_at2
-    lda a:$89B2,y
+    lda a:EffectFadeLists1231,y
     sta z:zTemp00
-    lda a:$89B3,y
+    lda a:EffectFadeLists1231+1,y
     sta z:zTemp01
     bra EffectFade1231_at3
 EffectFade1231_at2:
-    lda a:$9402
+    lda a:OverlayEffectFadeLists
     sta z:zBiosAl
-    lda a:$9403
+    lda a:OverlayEffectFadeLists+1
     sta z:zBiosAh
     lda (zBiosAl),y
     sta z:zTemp00
@@ -1459,9 +1477,9 @@ EffectShade1231_at1:
     lda a:ScriptSlotScript,x
     asl a
     tay
-    lda a:$9404
+    lda a:OverlayEffectShadeLists
     sta z:zBiosAl
-    lda a:$9405
+    lda a:OverlayEffectShadeLists+1
     sta z:zBiosAh
     lda (zBiosAl),y
     sta z:zTemp00
@@ -1566,10 +1584,10 @@ EffectColour1231:
     bmi EffectColour1231_at0
     asl a
     asl a
-    adc a:$9406
+    adc a:OverlayEffectColourLists
     sta z:zTemp00
     cla
-    adc a:$9407
+    adc a:OverlayEffectColourLists+1
     sta z:zTemp01
     bra EffectColour1231_at1
 EffectColour1231_at0:
@@ -1615,21 +1633,25 @@ EffectColour1231_at1:
 ; Entry: X the slot, Y kept for the block moves. Exit: A $FF at the list's end with Z and C set, X $20 (or the slot when
 ; no palette was written), Y the list's place, V from the table index's add; after the sixteenth round as EffectFlashEnd
 ; with C set.
+SavedBackground1231 = $8698 ; where 1231's flash keeps the background colours
+SavedSprites1231 = $8898 ; where 1231's flash keeps the sprite colours
+FlashColours1231 = $85E7 ; 1231's flash colours
+FlashPalettes1231 = $8667 ; 1231's flash palette addresses
 EffectFlash1231:
     lda #$01
-    sta z:$3C
+    sta z:zFadeActive
     lda a:ScriptSlotField24,x
     bne EffectFlash1231_at5
     lda #$00
     sta a:VCE_ADDR_HI
     lda #$00
     sta a:VCE_ADDR_LO
-    tai VCE_DATA_LO,$8698,$0200
+    tai VCE_DATA_LO,SavedBackground1231,$0200
     lda #$01
     sta a:VCE_ADDR_HI
     lda #$80
     sta a:VCE_ADDR_LO
-    tai VCE_DATA_LO,$8898,$0100
+    tai VCE_DATA_LO,SavedSprites1231,$0100
 EffectFlash1231_at5:
     inc a:ScriptSlotField24,x
     lda a:ScriptSlotField24,x
@@ -1649,20 +1671,20 @@ EffectFlash1231_at0:
     clc
     adc z:zTemp04
     tay
-    lda a:$85E7,y
+    lda a:FlashColours1231,y
     sta z:zTemp02
-    lda a:$85E8,y
+    lda a:FlashColours1231+1,y
     sta z:zTemp03
     cly
 EffectFlash1231_at2:
-    lda a:$8667,y
+    lda a:FlashPalettes1231,y
     cmp #$FF
     bne EffectFlash1231_at4
     rts
 EffectFlash1231_at4:
     sta z:zTemp08
     iny
-    lda a:$8667,y
+    lda a:FlashPalettes1231,y
     sta z:zTemp09
     iny
     clx
@@ -1698,17 +1720,17 @@ EffectFlash1231_at1:
 ; WAITS: no.
 ; Entry: X the slot, Y kept. Exit: A $80, N set, Z clear; X, Y, C and V kept.
 EffectFlashEnd1231:
-    stz z:$3C
+    stz z:zFadeActive
     lda #$00
     sta a:VCE_ADDR_HI
     lda #$00
     sta a:VCE_ADDR_LO
-    tia $8698,VCE_DATA_LO,$0200
+    tia SavedBackground1231,VCE_DATA_LO,$0200
     lda #$01
     sta a:VCE_ADDR_HI
     lda #$80
     sta a:VCE_ADDR_LO
-    tia $8898,VCE_DATA_LO,$0100
+    tia SavedSprites1231,VCE_DATA_LO,$0100
     jmp ClearEffectSlot1231
 
 ; @routine 1845:2AE EffectStep1845
@@ -1773,13 +1795,14 @@ EffectStep1845_at3:
 ; with A the word's high byte, Y the index, C bit 7 of the kind less one, X the slot.
 ; WAITS: no.
 ; Entry: A the kind (not zero), X the slot. Exit: as the handler leaves them.
+EffectTypes1845 = $82EA ; 1845's palette effect handlers by kind
 EffectDispatch1845:
     dec a
     asl a
     tay
-    lda a:$82EA,y
+    lda a:EffectTypes1845,y
     sta z:zTemp00
-    lda a:$82EB,y
+    lda a:EffectTypes1845+1,y
     sta z:zTemp01
     jmp (ZeroPage)
 
@@ -1801,6 +1824,8 @@ EffectDispatch1845:
 ; WAITS: no.
 ; Entry: X the slot. Exit: while waiting, A the timer, N and Z from its new value; when finished, A the rounds named, N,
 ; Z and C from comparing it with the rounds played, Y 1; X kept.
+EffectLists1845 = $89A7 ; 1845's lists for a negative list number
+LoadPackedPaletteBAt84CA = $84CA ; LoadPackedPaletteB's bytes (00C5:580) at this address
 EffectList1845:
     lda a:ScriptSlotTimer,x
     beq EffectList1845_at0
@@ -1811,17 +1836,17 @@ EffectList1845_at0:
     bpl EffectList1845_at1
     asl a
     tay
-    lda a:$89A7,y
+    lda a:EffectLists1845,y
     sta z:zTemp00
-    lda a:$89A8,y
+    lda a:EffectLists1845+1,y
     sta z:zTemp01
     bra EffectList1845_at2
 EffectList1845_at1:
     asl a
     tay
-    lda a:$9400
+    lda a:OverlayEffectLists
     sta z:zBiosAl
-    lda a:$9401
+    lda a:OverlayEffectLists+1
     sta z:zBiosAh
     lda (zBiosAl),y
     sta z:zTemp00
@@ -1842,7 +1867,7 @@ EffectList1845_at4:
     lda (zTemp00),y
     cmp #$FF
     beq EffectList1845_at3
-    jsr $84CA
+    jsr LoadPackedPaletteBAt84CA
     inc a:ScriptSlotField18,x
     bra EffectList1845
 EffectList1845_at3:
@@ -1898,6 +1923,7 @@ ClearEffectSlot1845:
 ; WAITS: no.
 ; Entry: X the slot. Exit: while waiting, A the timer, N and Z from its new value; at a list's end A $FF, Z and C set, X
 ; $20 when a palette was changed (else the slot), Y the list's place, V from the last subtract run (else kept).
+EffectFadeLists1845 = $9412 ; 1845's fade lists for a negative list number
 EffectFade1845:
     lda a:ScriptSlotTimer,x
     beq EffectFade1845_at0
@@ -1914,15 +1940,15 @@ EffectFade1845_at1:
     asl a
     tay
     bcc EffectFade1845_at2
-    lda a:$9412,y
+    lda a:EffectFadeLists1845,y
     sta z:zTemp00
-    lda a:$9413,y
+    lda a:EffectFadeLists1845+1,y
     sta z:zTemp01
     bra EffectFade1845_at3
 EffectFade1845_at2:
-    lda a:$9402
+    lda a:OverlayEffectFadeLists
     sta z:zBiosAl
-    lda a:$9403
+    lda a:OverlayEffectFadeLists+1
     sta z:zBiosAh
     lda (zBiosAl),y
     sta z:zTemp00
@@ -2030,9 +2056,9 @@ EffectShade1845_at1:
     lda a:ScriptSlotScript,x
     asl a
     tay
-    lda a:$9404
+    lda a:OverlayEffectShadeLists
     sta z:zBiosAl
-    lda a:$9405
+    lda a:OverlayEffectShadeLists+1
     sta z:zBiosAh
     lda (zBiosAl),y
     sta z:zTemp00
@@ -2137,10 +2163,10 @@ EffectColour1845:
     bmi EffectColour1845_at0
     asl a
     asl a
-    adc a:$9406
+    adc a:OverlayEffectColourLists
     sta z:zTemp00
     cla
-    adc a:$9407
+    adc a:OverlayEffectColourLists+1
     sta z:zTemp01
     bra EffectColour1845_at1
 EffectColour1845_at0:
@@ -2186,21 +2212,25 @@ EffectColour1845_at1:
 ; Entry: X the slot, Y kept for the block moves. Exit: A $FF at the list's end with Z and C set, X $20 (or the slot when
 ; no palette was written), Y the list's place, V from the table index's add; after the sixteenth round as EffectFlashEnd
 ; with C set.
+SavedBackground1845 = $86A7 ; where 1845's flash keeps the background colours
+SavedSprites1845 = $88A7 ; where 1845's flash keeps the sprite colours
+FlashColours1845 = $85F6 ; 1845's flash colours
+FlashPalettes1845 = $8676 ; 1845's flash palette addresses
 EffectFlash1845:
     lda #$01
-    sta z:$3C
+    sta z:zFadeActive
     lda a:ScriptSlotField24,x
     bne EffectFlash1845_at0
     lda #$00
     sta a:VCE_ADDR_HI
     lda #$00
     sta a:VCE_ADDR_LO
-    tai VCE_DATA_LO,$86A7,$0200
+    tai VCE_DATA_LO,SavedBackground1845,$0200
     lda #$01
     sta a:VCE_ADDR_HI
     lda #$80
     sta a:VCE_ADDR_LO
-    tai VCE_DATA_LO,$88A7,$0100
+    tai VCE_DATA_LO,SavedSprites1845,$0100
 EffectFlash1845_at0:
     inc a:ScriptSlotField24,x
     lda a:ScriptSlotField24,x
@@ -2220,20 +2250,20 @@ EffectFlash1845_at1:
     clc
     adc z:zTemp04
     tay
-    lda a:$85F6,y
+    lda a:FlashColours1845,y
     sta z:zTemp02
-    lda a:$85F7,y
+    lda a:FlashColours1845+1,y
     sta z:zTemp03
     cly
 EffectFlash1845_at4:
-    lda a:$8676,y
+    lda a:FlashPalettes1845,y
     cmp #$FF
     bne EffectFlash1845_at2
     rts
 EffectFlash1845_at2:
     sta z:zTemp08
     iny
-    lda a:$8676,y
+    lda a:FlashPalettes1845,y
     sta z:zTemp09
     iny
     clx
@@ -2269,17 +2299,17 @@ EffectFlash1845_at3:
 ; WAITS: no.
 ; Entry: X the slot, Y kept. Exit: A $80, N set, Z clear; X, Y, C and V kept.
 EffectFlashEnd1845:
-    stz z:$3C
+    stz z:zFadeActive
     lda #$00
     sta a:VCE_ADDR_HI
     lda #$00
     sta a:VCE_ADDR_LO
-    tia $86A7,VCE_DATA_LO,$0200
+    tia SavedBackground1845,VCE_DATA_LO,$0200
     lda #$01
     sta a:VCE_ADDR_HI
     lda #$80
     sta a:VCE_ADDR_LO
-    tia $88A7,VCE_DATA_LO,$0100
+    tia SavedSprites1845,VCE_DATA_LO,$0100
     jmp ClearEffectSlot1845
 
 ; @routine 1A31:29F EffectStep1A31
@@ -2344,13 +2374,14 @@ EffectStep1A31_at2:
 ; with A the word's high byte, Y the index, C bit 7 of the kind less one, X the slot.
 ; WAITS: no.
 ; Entry: A the kind (not zero), X the slot. Exit: as the handler leaves them.
+EffectTypes1A31 = $82DB ; 1A31's palette effect handlers by kind
 EffectDispatch1A31:
     dec a
     asl a
     tay
-    lda a:$82DB,y
+    lda a:EffectTypes1A31,y
     sta z:zTemp00
-    lda a:$82DC,y
+    lda a:EffectTypes1A31+1,y
     sta z:zTemp01
     jmp (ZeroPage)
 
@@ -2372,6 +2403,7 @@ EffectDispatch1A31:
 ; WAITS: no.
 ; Entry: X the slot. Exit: while waiting, A the timer, N and Z from its new value; when finished, A the rounds named, N,
 ; Z and C from comparing it with the rounds played, Y 1; X kept.
+EffectLists1A31 = $89C3 ; 1A31's lists for a negative list number
 EffectList1A31:
     lda a:ScriptSlotTimer,x
     beq EffectList1A31_at0
@@ -2382,17 +2414,17 @@ EffectList1A31_at0:
     bpl EffectList1A31_at1
     asl a
     tay
-    lda a:$89C3,y
+    lda a:EffectLists1A31,y
     sta z:zTemp00
-    lda a:$89C4,y
+    lda a:EffectLists1A31+1,y
     sta z:zTemp01
     bra EffectList1A31_at2
 EffectList1A31_at1:
     asl a
     tay
-    lda a:$9400
+    lda a:OverlayEffectLists
     sta z:zBiosAl
-    lda a:$9401
+    lda a:OverlayEffectLists+1
     sta z:zBiosAh
     lda (zBiosAl),y
     sta z:zTemp00
@@ -2469,6 +2501,7 @@ ClearEffectSlot1A31:
 ; WAITS: no.
 ; Entry: X the slot. Exit: while waiting, A the timer, N and Z from its new value; at a list's end A $FF, Z and C set, X
 ; $20 when a palette was changed (else the slot), Y the list's place, V from the last subtract run (else kept).
+EffectFadeLists1A31 = $89D9 ; 1A31's fade lists for a negative list number
 EffectFade1A31:
     lda a:ScriptSlotTimer,x
     beq EffectFade1A31_at0
@@ -2485,15 +2518,15 @@ EffectFade1A31_at1:
     asl a
     tay
     bcc EffectFade1A31_at2
-    lda a:$89D9,y
+    lda a:EffectFadeLists1A31,y
     sta z:zTemp00
-    lda a:$89DA,y
+    lda a:EffectFadeLists1A31+1,y
     sta z:zTemp01
     bra EffectFade1A31_at3
 EffectFade1A31_at2:
-    lda a:$9402
+    lda a:OverlayEffectFadeLists
     sta z:zBiosAl
-    lda a:$9403
+    lda a:OverlayEffectFadeLists+1
     sta z:zBiosAh
     lda (zBiosAl),y
     sta z:zTemp00
@@ -2601,9 +2634,9 @@ EffectShade1A31_at1:
     lda a:ScriptSlotScript,x
     asl a
     tay
-    lda a:$9404
+    lda a:OverlayEffectShadeLists
     sta z:zBiosAl
-    lda a:$9405
+    lda a:OverlayEffectShadeLists+1
     sta z:zBiosAh
     lda (zBiosAl),y
     sta z:zTemp00
@@ -2708,10 +2741,10 @@ EffectColour1A31:
     bmi EffectColour1A31_at0
     asl a
     asl a
-    adc a:$9406
+    adc a:OverlayEffectColourLists
     sta z:zTemp00
     cla
-    adc a:$9407
+    adc a:OverlayEffectColourLists+1
     sta z:zTemp01
     bra EffectColour1A31_at1
 EffectColour1A31_at0:
@@ -2753,7 +2786,7 @@ EffectColour1A31_at1:
 ; Entry: X the slot, Y kept for the block move. Exit: as SelectSavedBank.
 EffectVceSave1A31:
     bsr SelectSavedBank1A31
-    tai VCE_DATA_LO,$B000,$0400
+    tai VCE_DATA_LO,VceSaveArea,$0400
     rts
 
 ; @routine 1A31:543 EffectVceRestore1A31
@@ -2772,7 +2805,7 @@ EffectVceSave1A31:
 ; Entry: X the slot, Y kept for the block move. Exit: as SelectSavedBank.
 EffectVceRestore1A31:
     bsr SelectSavedBank1A31
-    tia $B000,VCE_DATA_LO,$0400
+    tia VceSaveArea,VCE_DATA_LO,$0400
     rts
 
 ; @routine 1A31:54D SelectSavedBank1A31
@@ -2821,21 +2854,25 @@ SelectSavedBank1A31_at0:
 ; Entry: X the slot, Y kept for the block moves. Exit: A $FF at the list's end with Z and C set, X $20 (or the slot when
 ; no palette was written), Y the list's place, V from the table index's add; after the sixteenth round as EffectFlashEnd
 ; with C set.
+SavedBackground1A31 = $86C3 ; where 1A31's flash keeps the background colours
+SavedSprites1A31 = $88C3 ; where 1A31's flash keeps the sprite colours
+FlashColours1A31 = $8612 ; 1A31's flash colours
+FlashPalettes1A31 = $8692 ; 1A31's flash palette addresses
 EffectFlash1A31:
     lda #$01
-    sta z:$3C
+    sta z:zFadeActive
     lda a:ScriptSlotField24,x
     bne EffectFlash1A31_at0
     lda #$00
     sta a:VCE_ADDR_HI
     lda #$00
     sta a:VCE_ADDR_LO
-    tai VCE_DATA_LO,$86C3,$0200
+    tai VCE_DATA_LO,SavedBackground1A31,$0200
     lda #$01
     sta a:VCE_ADDR_HI
     lda #$80
     sta a:VCE_ADDR_LO
-    tai VCE_DATA_LO,$88C3,$0100
+    tai VCE_DATA_LO,SavedSprites1A31,$0100
 EffectFlash1A31_at0:
     inc a:ScriptSlotField24,x
     lda a:ScriptSlotField24,x
@@ -2855,20 +2892,20 @@ EffectFlash1A31_at4:
     clc
     adc z:zTemp04
     tay
-    lda a:$8612,y
+    lda a:FlashColours1A31,y
     sta z:zTemp02
-    lda a:$8613,y
+    lda a:FlashColours1A31+1,y
     sta z:zTemp03
     cly
 EffectFlash1A31_at3:
-    lda a:$8692,y
+    lda a:FlashPalettes1A31,y
     cmp #$FF
     bne EffectFlash1A31_at1
     rts
 EffectFlash1A31_at1:
     sta z:zTemp08
     iny
-    lda a:$8692,y
+    lda a:FlashPalettes1A31,y
     sta z:zTemp09
     iny
     clx
@@ -2904,17 +2941,17 @@ EffectFlash1A31_at2:
 ; WAITS: no.
 ; Entry: X the slot, Y kept. Exit: A $80, N set, Z clear; X, Y, C and V kept.
 EffectFlashEnd1A31:
-    stz z:$3C
+    stz z:zFadeActive
     lda #$00
     sta a:VCE_ADDR_HI
     lda #$00
     sta a:VCE_ADDR_LO
-    tia $86C3,VCE_DATA_LO,$0200
+    tia SavedBackground1A31,VCE_DATA_LO,$0200
     lda #$01
     sta a:VCE_ADDR_HI
     lda #$80
     sta a:VCE_ADDR_LO
-    tia $88C3,VCE_DATA_LO,$0100
+    tia SavedSprites1A31,VCE_DATA_LO,$0100
     jmp ClearEffectSlot1A31
 
 ; @routine 1AA0:2AE EffectStep1AA0
@@ -2979,13 +3016,14 @@ EffectStep1AA0_at3:
 ; with A the word's high byte, Y the index, C bit 7 of the kind less one, X the slot.
 ; WAITS: no.
 ; Entry: A the kind (not zero), X the slot. Exit: as the handler leaves them.
+EffectTypes1AA0 = $82EA ; 1AA0's palette effect handlers by kind
 EffectDispatch1AA0:
     dec a
     asl a
     tay
-    lda a:$82EA,y
+    lda a:EffectTypes1AA0,y
     sta z:zTemp00
-    lda a:$82EB,y
+    lda a:EffectTypes1AA0+1,y
     sta z:zTemp01
     jmp (ZeroPage)
 
@@ -3007,6 +3045,7 @@ EffectDispatch1AA0:
 ; WAITS: no.
 ; Entry: X the slot. Exit: while waiting, A the timer, N and Z from its new value; when finished, A the rounds named, N,
 ; Z and C from comparing it with the rounds played, Y 1; X kept.
+EffectLists1AA0 = $89A7 ; 1AA0's lists for a negative list number
 EffectList1AA0:
     lda a:ScriptSlotTimer,x
     beq EffectList1AA0_at0
@@ -3017,17 +3056,17 @@ EffectList1AA0_at0:
     bpl EffectList1AA0_at1
     asl a
     tay
-    lda a:$89A7,y
+    lda a:EffectLists1AA0,y
     sta z:zTemp00
-    lda a:$89A8,y
+    lda a:EffectLists1AA0+1,y
     sta z:zTemp01
     bra EffectList1AA0_at2
 EffectList1AA0_at1:
     asl a
     tay
-    lda a:$9400
+    lda a:OverlayEffectLists
     sta z:zBiosAl
-    lda a:$9401
+    lda a:OverlayEffectLists+1
     sta z:zBiosAh
     lda (zBiosAl),y
     sta z:zTemp00
@@ -3048,7 +3087,7 @@ EffectList1AA0_at4:
     lda (zTemp00),y
     cmp #$FF
     beq EffectList1AA0_at3
-    jsr $84CA
+    jsr LoadPackedPaletteBAt84CA
     inc a:ScriptSlotField18,x
     bra EffectList1AA0
 EffectList1AA0_at3:
@@ -3104,6 +3143,7 @@ ClearEffectSlot1AA0:
 ; WAITS: no.
 ; Entry: X the slot. Exit: while waiting, A the timer, N and Z from its new value; at a list's end A $FF, Z and C set, X
 ; $20 when a palette was changed (else the slot), Y the list's place, V from the last subtract run (else kept).
+EffectFadeLists1AA0 = $940E ; 1AA0's fade lists for a negative list number
 EffectFade1AA0:
     lda a:ScriptSlotTimer,x
     beq EffectFade1AA0_at0
@@ -3120,15 +3160,15 @@ EffectFade1AA0_at1:
     asl a
     tay
     bcc EffectFade1AA0_at2
-    lda a:$940E,y
+    lda a:EffectFadeLists1AA0,y
     sta z:zTemp00
-    lda a:$940F,y
+    lda a:EffectFadeLists1AA0+1,y
     sta z:zTemp01
     bra EffectFade1AA0_at3
 EffectFade1AA0_at2:
-    lda a:$9402
+    lda a:OverlayEffectFadeLists
     sta z:zBiosAl
-    lda a:$9403
+    lda a:OverlayEffectFadeLists+1
     sta z:zBiosAh
     lda (zBiosAl),y
     sta z:zTemp00
@@ -3236,9 +3276,9 @@ EffectShade1AA0_at1:
     lda a:ScriptSlotScript,x
     asl a
     tay
-    lda a:$9404
+    lda a:OverlayEffectShadeLists
     sta z:zBiosAl
-    lda a:$9405
+    lda a:OverlayEffectShadeLists+1
     sta z:zBiosAh
     lda (zBiosAl),y
     sta z:zTemp00
@@ -3343,10 +3383,10 @@ EffectColour1AA0:
     bmi EffectColour1AA0_at0
     asl a
     asl a
-    adc a:$9406
+    adc a:OverlayEffectColourLists
     sta z:zTemp00
     cla
-    adc a:$9407
+    adc a:OverlayEffectColourLists+1
     sta z:zTemp01
     bra EffectColour1AA0_at1
 EffectColour1AA0_at0:
@@ -3392,21 +3432,25 @@ EffectColour1AA0_at1:
 ; Entry: X the slot, Y kept for the block moves. Exit: A $FF at the list's end with Z and C set, X $20 (or the slot when
 ; no palette was written), Y the list's place, V from the table index's add; after the sixteenth round as EffectFlashEnd
 ; with C set.
+SavedBackground1AA0 = $86A7 ; where 1AA0's flash keeps the background colours
+SavedSprites1AA0 = $88A7 ; where 1AA0's flash keeps the sprite colours
+FlashColours1AA0 = $85F6 ; 1AA0's flash colours
+FlashPalettes1AA0 = $8676 ; 1AA0's flash palette addresses
 EffectFlash1AA0:
     lda #$01
-    sta z:$3C
+    sta z:zFadeActive
     lda a:ScriptSlotField24,x
     bne EffectFlash1AA0_at0
     lda #$00
     sta a:VCE_ADDR_HI
     lda #$00
     sta a:VCE_ADDR_LO
-    tai VCE_DATA_LO,$86A7,$0200
+    tai VCE_DATA_LO,SavedBackground1AA0,$0200
     lda #$01
     sta a:VCE_ADDR_HI
     lda #$80
     sta a:VCE_ADDR_LO
-    tai VCE_DATA_LO,$88A7,$0100
+    tai VCE_DATA_LO,SavedSprites1AA0,$0100
 EffectFlash1AA0_at0:
     inc a:ScriptSlotField24,x
     lda a:ScriptSlotField24,x
@@ -3426,20 +3470,20 @@ EffectFlash1AA0_at1:
     clc
     adc z:zTemp04
     tay
-    lda a:$85F6,y
+    lda a:FlashColours1AA0,y
     sta z:zTemp02
-    lda a:$85F7,y
+    lda a:FlashColours1AA0+1,y
     sta z:zTemp03
     cly
 EffectFlash1AA0_at4:
-    lda a:$8676,y
+    lda a:FlashPalettes1AA0,y
     cmp #$FF
     bne EffectFlash1AA0_at2
     rts
 EffectFlash1AA0_at2:
     sta z:zTemp08
     iny
-    lda a:$8676,y
+    lda a:FlashPalettes1AA0,y
     sta z:zTemp09
     iny
     clx
@@ -3475,17 +3519,17 @@ EffectFlash1AA0_at3:
 ; WAITS: no.
 ; Entry: X the slot, Y kept. Exit: A $80, N set, Z clear; X, Y, C and V kept.
 EffectFlashEnd1AA0:
-    stz z:$3C
+    stz z:zFadeActive
     lda #$00
     sta a:VCE_ADDR_HI
     lda #$00
     sta a:VCE_ADDR_LO
-    tia $86A7,VCE_DATA_LO,$0200
+    tia SavedBackground1AA0,VCE_DATA_LO,$0200
     lda #$01
     sta a:VCE_ADDR_HI
     lda #$80
     sta a:VCE_ADDR_LO
-    tia $88A7,VCE_DATA_LO,$0100
+    tia SavedSprites1AA0,VCE_DATA_LO,$0100
     jmp ClearEffectSlot1AA0
 
 ; @routine 1B91:29F EffectStep1B91
@@ -3550,13 +3594,14 @@ EffectStep1B91_at2:
 ; with A the word's high byte, Y the index, C bit 7 of the kind less one, X the slot.
 ; WAITS: no.
 ; Entry: A the kind (not zero), X the slot. Exit: as the handler leaves them.
+EffectTypes1B91 = $82DB ; 1B91's palette effect handlers by kind
 EffectDispatch1B91:
     dec a
     asl a
     tay
-    lda a:$82DB,y
+    lda a:EffectTypes1B91,y
     sta z:zTemp00
-    lda a:$82DC,y
+    lda a:EffectTypes1B91+1,y
     sta z:zTemp01
     jmp (ZeroPage)
 
@@ -3578,6 +3623,7 @@ EffectDispatch1B91:
 ; WAITS: no.
 ; Entry: X the slot. Exit: while waiting, A the timer, N and Z from its new value; when finished, A the rounds named, N,
 ; Z and C from comparing it with the rounds played, Y 1; X kept.
+EffectLists1B91 = $89C3 ; 1B91's lists for a negative list number
 EffectList1B91:
     lda a:ScriptSlotTimer,x
     beq EffectList1B91_at0
@@ -3588,17 +3634,17 @@ EffectList1B91_at0:
     bpl EffectList1B91_at1
     asl a
     tay
-    lda a:$89C3,y
+    lda a:EffectLists1B91,y
     sta z:zTemp00
-    lda a:$89C4,y
+    lda a:EffectLists1B91+1,y
     sta z:zTemp01
     bra EffectList1B91_at2
 EffectList1B91_at1:
     asl a
     tay
-    lda a:$9400
+    lda a:OverlayEffectLists
     sta z:zBiosAl
-    lda a:$9401
+    lda a:OverlayEffectLists+1
     sta z:zBiosAh
     lda (zBiosAl),y
     sta z:zTemp00
@@ -3675,6 +3721,7 @@ ClearEffectSlot1B91:
 ; WAITS: no.
 ; Entry: X the slot. Exit: while waiting, A the timer, N and Z from its new value; at a list's end A $FF, Z and C set, X
 ; $20 when a palette was changed (else the slot), Y the list's place, V from the last subtract run (else kept).
+EffectFadeLists1B91 = $89CF ; 1B91's fade lists for a negative list number
 EffectFade1B91:
     lda a:ScriptSlotTimer,x
     beq EffectFade1B91_at0
@@ -3691,15 +3738,15 @@ EffectFade1B91_at1:
     asl a
     tay
     bcc EffectFade1B91_at2
-    lda a:$89CF,y
+    lda a:EffectFadeLists1B91,y
     sta z:zTemp00
-    lda a:$89D0,y
+    lda a:EffectFadeLists1B91+1,y
     sta z:zTemp01
     bra EffectFade1B91_at3
 EffectFade1B91_at2:
-    lda a:$9402
+    lda a:OverlayEffectFadeLists
     sta z:zBiosAl
-    lda a:$9403
+    lda a:OverlayEffectFadeLists+1
     sta z:zBiosAh
     lda (zBiosAl),y
     sta z:zTemp00
@@ -3807,9 +3854,9 @@ EffectShade1B91_at1:
     lda a:ScriptSlotScript,x
     asl a
     tay
-    lda a:$9404
+    lda a:OverlayEffectShadeLists
     sta z:zBiosAl
-    lda a:$9405
+    lda a:OverlayEffectShadeLists+1
     sta z:zBiosAh
     lda (zBiosAl),y
     sta z:zTemp00
@@ -3914,10 +3961,10 @@ EffectColour1B91:
     bmi EffectColour1B91_at0
     asl a
     asl a
-    adc a:$9406
+    adc a:OverlayEffectColourLists
     sta z:zTemp00
     cla
-    adc a:$9407
+    adc a:OverlayEffectColourLists+1
     sta z:zTemp01
     bra EffectColour1B91_at1
 EffectColour1B91_at0:
@@ -3959,7 +4006,7 @@ EffectColour1B91_at1:
 ; Entry: X the slot, Y kept for the block move. Exit: as SelectSavedBank.
 EffectVceSave1B91:
     bsr SelectSavedBank1B91
-    tai VCE_DATA_LO,$B000,$0400
+    tai VCE_DATA_LO,VceSaveArea,$0400
     rts
 
 ; @routine 1B91:543 EffectVceRestore1B91
@@ -3978,7 +4025,7 @@ EffectVceSave1B91:
 ; Entry: X the slot, Y kept for the block move. Exit: as SelectSavedBank.
 EffectVceRestore1B91:
     bsr SelectSavedBank1B91
-    tia $B000,VCE_DATA_LO,$0400
+    tia VceSaveArea,VCE_DATA_LO,$0400
     rts
 
 ; @routine 1B91:54D SelectSavedBank1B91
@@ -4027,21 +4074,25 @@ SelectSavedBank1B91_at0:
 ; Entry: X the slot, Y kept for the block moves. Exit: A $FF at the list's end with Z and C set, X $20 (or the slot when
 ; no palette was written), Y the list's place, V from the table index's add; after the sixteenth round as EffectFlashEnd
 ; with C set.
+SavedBackground1B91 = $86C3 ; where 1B91's flash keeps the background colours
+SavedSprites1B91 = $88C3 ; where 1B91's flash keeps the sprite colours
+FlashColours1B91 = $8612 ; 1B91's flash colours
+FlashPalettes1B91 = $8692 ; 1B91's flash palette addresses
 EffectFlash1B91:
     lda #$01
-    sta z:$3C
+    sta z:zFadeActive
     lda a:ScriptSlotField24,x
     bne EffectFlash1B91_at0
     lda #$00
     sta a:VCE_ADDR_HI
     lda #$00
     sta a:VCE_ADDR_LO
-    tai VCE_DATA_LO,$86C3,$0200
+    tai VCE_DATA_LO,SavedBackground1B91,$0200
     lda #$01
     sta a:VCE_ADDR_HI
     lda #$80
     sta a:VCE_ADDR_LO
-    tai VCE_DATA_LO,$88C3,$0100
+    tai VCE_DATA_LO,SavedSprites1B91,$0100
 EffectFlash1B91_at0:
     inc a:ScriptSlotField24,x
     lda a:ScriptSlotField24,x
@@ -4061,20 +4112,20 @@ EffectFlash1B91_at4:
     clc
     adc z:zTemp04
     tay
-    lda a:$8612,y
+    lda a:FlashColours1B91,y
     sta z:zTemp02
-    lda a:$8613,y
+    lda a:FlashColours1B91+1,y
     sta z:zTemp03
     cly
 EffectFlash1B91_at3:
-    lda a:$8692,y
+    lda a:FlashPalettes1B91,y
     cmp #$FF
     bne EffectFlash1B91_at1
     rts
 EffectFlash1B91_at1:
     sta z:zTemp08
     iny
-    lda a:$8692,y
+    lda a:FlashPalettes1B91,y
     sta z:zTemp09
     iny
     clx
@@ -4110,17 +4161,17 @@ EffectFlash1B91_at2:
 ; WAITS: no.
 ; Entry: X the slot, Y kept. Exit: A $80, N set, Z clear; X, Y, C and V kept.
 EffectFlashEnd1B91:
-    stz z:$3C
+    stz z:zFadeActive
     lda #$00
     sta a:VCE_ADDR_HI
     lda #$00
     sta a:VCE_ADDR_LO
-    tia $86C3,VCE_DATA_LO,$0200
+    tia SavedBackground1B91,VCE_DATA_LO,$0200
     lda #$01
     sta a:VCE_ADDR_HI
     lda #$80
     sta a:VCE_ADDR_LO
-    tia $88C3,VCE_DATA_LO,$0100
+    tia SavedSprites1B91,VCE_DATA_LO,$0100
     jmp ClearEffectSlot1B91
 
 ; @routine 1C2F:2AE EffectStep1C2F
@@ -4185,13 +4236,14 @@ EffectStep1C2F_at3:
 ; with A the word's high byte, Y the index, C bit 7 of the kind less one, X the slot.
 ; WAITS: no.
 ; Entry: A the kind (not zero), X the slot. Exit: as the handler leaves them.
+EffectTypes1C2F = $82EA ; 1C2F's palette effect handlers by kind
 EffectDispatch1C2F:
     dec a
     asl a
     tay
-    lda a:$82EA,y
+    lda a:EffectTypes1C2F,y
     sta z:zTemp00
-    lda a:$82EB,y
+    lda a:EffectTypes1C2F+1,y
     sta z:zTemp01
     jmp (ZeroPage)
 
@@ -4213,6 +4265,7 @@ EffectDispatch1C2F:
 ; WAITS: no.
 ; Entry: X the slot. Exit: while waiting, A the timer, N and Z from its new value; when finished, A the rounds named, N,
 ; Z and C from comparing it with the rounds played, Y 1; X kept.
+EffectLists1C2F = $89A7 ; 1C2F's lists for a negative list number
 EffectList1C2F:
     lda a:ScriptSlotTimer,x
     beq EffectList1C2F_at0
@@ -4223,17 +4276,17 @@ EffectList1C2F_at0:
     bpl EffectList1C2F_at1
     asl a
     tay
-    lda a:$89A7,y
+    lda a:EffectLists1C2F,y
     sta z:zTemp00
-    lda a:$89A8,y
+    lda a:EffectLists1C2F+1,y
     sta z:zTemp01
     bra EffectList1C2F_at2
 EffectList1C2F_at1:
     asl a
     tay
-    lda a:$9400
+    lda a:OverlayEffectLists
     sta z:zBiosAl
-    lda a:$9401
+    lda a:OverlayEffectLists+1
     sta z:zBiosAh
     lda (zBiosAl),y
     sta z:zTemp00
@@ -4254,7 +4307,7 @@ EffectList1C2F_at4:
     lda (zTemp00),y
     cmp #$FF
     beq EffectList1C2F_at3
-    jsr $84CA
+    jsr LoadPackedPaletteBAt84CA
     inc a:ScriptSlotField18,x
     bra EffectList1C2F
 EffectList1C2F_at3:
@@ -4310,6 +4363,7 @@ ClearEffectSlot1C2F:
 ; WAITS: no.
 ; Entry: X the slot. Exit: while waiting, A the timer, N and Z from its new value; at a list's end A $FF, Z and C set, X
 ; $20 when a palette was changed (else the slot), Y the list's place, V from the last subtract run (else kept).
+EffectFadeLists1C2F = $9410 ; 1C2F's fade lists for a negative list number
 EffectFade1C2F:
     lda a:ScriptSlotTimer,x
     beq EffectFade1C2F_at0
@@ -4326,15 +4380,15 @@ EffectFade1C2F_at1:
     asl a
     tay
     bcc EffectFade1C2F_at2
-    lda a:$9410,y
+    lda a:EffectFadeLists1C2F,y
     sta z:zTemp00
-    lda a:$9411,y
+    lda a:EffectFadeLists1C2F+1,y
     sta z:zTemp01
     bra EffectFade1C2F_at3
 EffectFade1C2F_at2:
-    lda a:$9402
+    lda a:OverlayEffectFadeLists
     sta z:zBiosAl
-    lda a:$9403
+    lda a:OverlayEffectFadeLists+1
     sta z:zBiosAh
     lda (zBiosAl),y
     sta z:zTemp00
@@ -4442,9 +4496,9 @@ EffectShade1C2F_at1:
     lda a:ScriptSlotScript,x
     asl a
     tay
-    lda a:$9404
+    lda a:OverlayEffectShadeLists
     sta z:zBiosAl
-    lda a:$9405
+    lda a:OverlayEffectShadeLists+1
     sta z:zBiosAh
     lda (zBiosAl),y
     sta z:zTemp00
@@ -4549,10 +4603,10 @@ EffectColour1C2F:
     bmi EffectColour1C2F_at0
     asl a
     asl a
-    adc a:$9406
+    adc a:OverlayEffectColourLists
     sta z:zTemp00
     cla
-    adc a:$9407
+    adc a:OverlayEffectColourLists+1
     sta z:zTemp01
     bra EffectColour1C2F_at1
 EffectColour1C2F_at0:
@@ -4598,21 +4652,25 @@ EffectColour1C2F_at1:
 ; Entry: X the slot, Y kept for the block moves. Exit: A $FF at the list's end with Z and C set, X $20 (or the slot when
 ; no palette was written), Y the list's place, V from the table index's add; after the sixteenth round as EffectFlashEnd
 ; with C set.
+SavedBackground1C2F = $86A7 ; where 1C2F's flash keeps the background colours
+SavedSprites1C2F = $88A7 ; where 1C2F's flash keeps the sprite colours
+FlashColours1C2F = $85F6 ; 1C2F's flash colours
+FlashPalettes1C2F = $8676 ; 1C2F's flash palette addresses
 EffectFlash1C2F:
     lda #$01
-    sta z:$3C
+    sta z:zFadeActive
     lda a:ScriptSlotField24,x
     bne EffectFlash1C2F_at0
     lda #$00
     sta a:VCE_ADDR_HI
     lda #$00
     sta a:VCE_ADDR_LO
-    tai VCE_DATA_LO,$86A7,$0200
+    tai VCE_DATA_LO,SavedBackground1C2F,$0200
     lda #$01
     sta a:VCE_ADDR_HI
     lda #$80
     sta a:VCE_ADDR_LO
-    tai VCE_DATA_LO,$88A7,$0100
+    tai VCE_DATA_LO,SavedSprites1C2F,$0100
 EffectFlash1C2F_at0:
     inc a:ScriptSlotField24,x
     lda a:ScriptSlotField24,x
@@ -4632,20 +4690,20 @@ EffectFlash1C2F_at1:
     clc
     adc z:zTemp04
     tay
-    lda a:$85F6,y
+    lda a:FlashColours1C2F,y
     sta z:zTemp02
-    lda a:$85F7,y
+    lda a:FlashColours1C2F+1,y
     sta z:zTemp03
     cly
 EffectFlash1C2F_at4:
-    lda a:$8676,y
+    lda a:FlashPalettes1C2F,y
     cmp #$FF
     bne EffectFlash1C2F_at2
     rts
 EffectFlash1C2F_at2:
     sta z:zTemp08
     iny
-    lda a:$8676,y
+    lda a:FlashPalettes1C2F,y
     sta z:zTemp09
     iny
     clx
@@ -4681,17 +4739,17 @@ EffectFlash1C2F_at3:
 ; WAITS: no.
 ; Entry: X the slot, Y kept. Exit: A $80, N set, Z clear; X, Y, C and V kept.
 EffectFlashEnd1C2F:
-    stz z:$3C
+    stz z:zFadeActive
     lda #$00
     sta a:VCE_ADDR_HI
     lda #$00
     sta a:VCE_ADDR_LO
-    tia $86A7,VCE_DATA_LO,$0200
+    tia SavedBackground1C2F,VCE_DATA_LO,$0200
     lda #$01
     sta a:VCE_ADDR_HI
     lda #$80
     sta a:VCE_ADDR_LO
-    tia $88A7,VCE_DATA_LO,$0100
+    tia SavedSprites1C2F,VCE_DATA_LO,$0100
     jmp ClearEffectSlot1C2F
 
 ; @routine 1CF1:29F EffectStep1CF1
@@ -4756,13 +4814,14 @@ EffectStep1CF1_at2:
 ; with A the word's high byte, Y the index, C bit 7 of the kind less one, X the slot.
 ; WAITS: no.
 ; Entry: A the kind (not zero), X the slot. Exit: as the handler leaves them.
+EffectTypes1CF1 = $82DB ; 1CF1's palette effect handlers by kind
 EffectDispatch1CF1:
     dec a
     asl a
     tay
-    lda a:$82DB,y
+    lda a:EffectTypes1CF1,y
     sta z:zTemp00
-    lda a:$82DC,y
+    lda a:EffectTypes1CF1+1,y
     sta z:zTemp01
     jmp (ZeroPage)
 
@@ -4784,6 +4843,7 @@ EffectDispatch1CF1:
 ; WAITS: no.
 ; Entry: X the slot. Exit: while waiting, A the timer, N and Z from its new value; when finished, A the rounds named, N,
 ; Z and C from comparing it with the rounds played, Y 1; X kept.
+EffectLists1CF1 = $89C3 ; 1CF1's lists for a negative list number
 EffectList1CF1:
     lda a:ScriptSlotTimer,x
     beq EffectList1CF1_at0
@@ -4794,17 +4854,17 @@ EffectList1CF1_at0:
     bpl EffectList1CF1_at1
     asl a
     tay
-    lda a:$89C3,y
+    lda a:EffectLists1CF1,y
     sta z:zTemp00
-    lda a:$89C4,y
+    lda a:EffectLists1CF1+1,y
     sta z:zTemp01
     bra EffectList1CF1_at2
 EffectList1CF1_at1:
     asl a
     tay
-    lda a:$9400
+    lda a:OverlayEffectLists
     sta z:zBiosAl
-    lda a:$9401
+    lda a:OverlayEffectLists+1
     sta z:zBiosAh
     lda (zBiosAl),y
     sta z:zTemp00
@@ -4881,6 +4941,7 @@ ClearEffectSlot1CF1:
 ; WAITS: no.
 ; Entry: X the slot. Exit: while waiting, A the timer, N and Z from its new value; at a list's end A $FF, Z and C set, X
 ; $20 when a palette was changed (else the slot), Y the list's place, V from the last subtract run (else kept).
+EffectFadeLists1CF1 = $89D1 ; 1CF1's fade lists for a negative list number
 EffectFade1CF1:
     lda a:ScriptSlotTimer,x
     beq EffectFade1CF1_at0
@@ -4897,15 +4958,15 @@ EffectFade1CF1_at1:
     asl a
     tay
     bcc EffectFade1CF1_at2
-    lda a:$89D1,y
+    lda a:EffectFadeLists1CF1,y
     sta z:zTemp00
-    lda a:$89D2,y
+    lda a:EffectFadeLists1CF1+1,y
     sta z:zTemp01
     bra EffectFade1CF1_at3
 EffectFade1CF1_at2:
-    lda a:$9402
+    lda a:OverlayEffectFadeLists
     sta z:zBiosAl
-    lda a:$9403
+    lda a:OverlayEffectFadeLists+1
     sta z:zBiosAh
     lda (zBiosAl),y
     sta z:zTemp00
@@ -5013,9 +5074,9 @@ EffectShade1CF1_at1:
     lda a:ScriptSlotScript,x
     asl a
     tay
-    lda a:$9404
+    lda a:OverlayEffectShadeLists
     sta z:zBiosAl
-    lda a:$9405
+    lda a:OverlayEffectShadeLists+1
     sta z:zBiosAh
     lda (zBiosAl),y
     sta z:zTemp00
@@ -5120,10 +5181,10 @@ EffectColour1CF1:
     bmi EffectColour1CF1_at0
     asl a
     asl a
-    adc a:$9406
+    adc a:OverlayEffectColourLists
     sta z:zTemp00
     cla
-    adc a:$9407
+    adc a:OverlayEffectColourLists+1
     sta z:zTemp01
     bra EffectColour1CF1_at1
 EffectColour1CF1_at0:
@@ -5165,7 +5226,7 @@ EffectColour1CF1_at1:
 ; Entry: X the slot, Y kept for the block move. Exit: as SelectSavedBank.
 EffectVceSave1CF1:
     bsr SelectSavedBank1CF1
-    tai VCE_DATA_LO,$B000,$0400
+    tai VCE_DATA_LO,VceSaveArea,$0400
     rts
 
 ; @routine 1CF1:543 EffectVceRestore1CF1
@@ -5184,7 +5245,7 @@ EffectVceSave1CF1:
 ; Entry: X the slot, Y kept for the block move. Exit: as SelectSavedBank.
 EffectVceRestore1CF1:
     bsr SelectSavedBank1CF1
-    tia $B000,VCE_DATA_LO,$0400
+    tia VceSaveArea,VCE_DATA_LO,$0400
     rts
 
 ; @routine 1CF1:54D SelectSavedBank1CF1
@@ -5233,21 +5294,25 @@ SelectSavedBank1CF1_at0:
 ; Entry: X the slot, Y kept for the block moves. Exit: A $FF at the list's end with Z and C set, X $20 (or the slot when
 ; no palette was written), Y the list's place, V from the table index's add; after the sixteenth round as EffectFlashEnd
 ; with C set.
+SavedBackground1CF1 = $86C3 ; where 1CF1's flash keeps the background colours
+SavedSprites1CF1 = $88C3 ; where 1CF1's flash keeps the sprite colours
+FlashColours1CF1 = $8612 ; 1CF1's flash colours
+FlashPalettes1CF1 = $8692 ; 1CF1's flash palette addresses
 EffectFlash1CF1:
     lda #$01
-    sta z:$3C
+    sta z:zFadeActive
     lda a:ScriptSlotField24,x
     bne EffectFlash1CF1_at0
     lda #$00
     sta a:VCE_ADDR_HI
     lda #$00
     sta a:VCE_ADDR_LO
-    tai VCE_DATA_LO,$86C3,$0200
+    tai VCE_DATA_LO,SavedBackground1CF1,$0200
     lda #$01
     sta a:VCE_ADDR_HI
     lda #$80
     sta a:VCE_ADDR_LO
-    tai VCE_DATA_LO,$88C3,$0100
+    tai VCE_DATA_LO,SavedSprites1CF1,$0100
 EffectFlash1CF1_at0:
     inc a:ScriptSlotField24,x
     lda a:ScriptSlotField24,x
@@ -5267,20 +5332,20 @@ EffectFlash1CF1_at4:
     clc
     adc z:zTemp04
     tay
-    lda a:$8612,y
+    lda a:FlashColours1CF1,y
     sta z:zTemp02
-    lda a:$8613,y
+    lda a:FlashColours1CF1+1,y
     sta z:zTemp03
     cly
 EffectFlash1CF1_at3:
-    lda a:$8692,y
+    lda a:FlashPalettes1CF1,y
     cmp #$FF
     bne EffectFlash1CF1_at1
     rts
 EffectFlash1CF1_at1:
     sta z:zTemp08
     iny
-    lda a:$8692,y
+    lda a:FlashPalettes1CF1,y
     sta z:zTemp09
     iny
     clx
@@ -5316,17 +5381,17 @@ EffectFlash1CF1_at2:
 ; WAITS: no.
 ; Entry: X the slot, Y kept. Exit: A $80, N set, Z clear; X, Y, C and V kept.
 EffectFlashEnd1CF1:
-    stz z:$3C
+    stz z:zFadeActive
     lda #$00
     sta a:VCE_ADDR_HI
     lda #$00
     sta a:VCE_ADDR_LO
-    tia $86C3,VCE_DATA_LO,$0200
+    tia SavedBackground1CF1,VCE_DATA_LO,$0200
     lda #$01
     sta a:VCE_ADDR_HI
     lda #$80
     sta a:VCE_ADDR_LO
-    tia $88C3,VCE_DATA_LO,$0100
+    tia SavedSprites1CF1,VCE_DATA_LO,$0100
     jmp ClearEffectSlot1CF1
 
 ; @routine 1DDA:2AE EffectStep1DDA
@@ -5391,13 +5456,14 @@ EffectStep1DDA_at3:
 ; with A the word's high byte, Y the index, C bit 7 of the kind less one, X the slot.
 ; WAITS: no.
 ; Entry: A the kind (not zero), X the slot. Exit: as the handler leaves them.
+EffectTypes1DDA = $82EA ; 1DDA's palette effect handlers by kind
 EffectDispatch1DDA:
     dec a
     asl a
     tay
-    lda a:$82EA,y
+    lda a:EffectTypes1DDA,y
     sta z:zTemp00
-    lda a:$82EB,y
+    lda a:EffectTypes1DDA+1,y
     sta z:zTemp01
     jmp (ZeroPage)
 
@@ -5419,6 +5485,7 @@ EffectDispatch1DDA:
 ; WAITS: no.
 ; Entry: X the slot. Exit: while waiting, A the timer, N and Z from its new value; when finished, A the rounds named, N,
 ; Z and C from comparing it with the rounds played, Y 1; X kept.
+EffectLists1DDA = $89A7 ; 1DDA's lists for a negative list number
 EffectList1DDA:
     lda a:ScriptSlotTimer,x
     beq EffectList1DDA_at0
@@ -5429,17 +5496,17 @@ EffectList1DDA_at0:
     bpl EffectList1DDA_at1
     asl a
     tay
-    lda a:$89A7,y
+    lda a:EffectLists1DDA,y
     sta z:zTemp00
-    lda a:$89A8,y
+    lda a:EffectLists1DDA+1,y
     sta z:zTemp01
     bra EffectList1DDA_at2
 EffectList1DDA_at1:
     asl a
     tay
-    lda a:$9400
+    lda a:OverlayEffectLists
     sta z:zBiosAl
-    lda a:$9401
+    lda a:OverlayEffectLists+1
     sta z:zBiosAh
     lda (zBiosAl),y
     sta z:zTemp00
@@ -5460,7 +5527,7 @@ EffectList1DDA_at4:
     lda (zTemp00),y
     cmp #$FF
     beq EffectList1DDA_at3
-    jsr $84CA
+    jsr LoadPackedPaletteBAt84CA
     inc a:ScriptSlotField18,x
     bra EffectList1DDA
 EffectList1DDA_at3:
@@ -5516,6 +5583,7 @@ ClearEffectSlot1DDA:
 ; WAITS: no.
 ; Entry: X the slot. Exit: while waiting, A the timer, N and Z from its new value; at a list's end A $FF, Z and C set, X
 ; $20 when a palette was changed (else the slot), Y the list's place, V from the last subtract run (else kept).
+EffectFadeLists1DDA = $9416 ; 1DDA's fade lists for a negative list number
 EffectFade1DDA:
     lda a:ScriptSlotTimer,x
     beq EffectFade1DDA_at0
@@ -5532,15 +5600,15 @@ EffectFade1DDA_at1:
     asl a
     tay
     bcc EffectFade1DDA_at2
-    lda a:$9416,y
+    lda a:EffectFadeLists1DDA,y
     sta z:zTemp00
-    lda a:$9417,y
+    lda a:EffectFadeLists1DDA+1,y
     sta z:zTemp01
     bra EffectFade1DDA_at3
 EffectFade1DDA_at2:
-    lda a:$9402
+    lda a:OverlayEffectFadeLists
     sta z:zBiosAl
-    lda a:$9403
+    lda a:OverlayEffectFadeLists+1
     sta z:zBiosAh
     lda (zBiosAl),y
     sta z:zTemp00
@@ -5648,9 +5716,9 @@ EffectShade1DDA_at1:
     lda a:ScriptSlotScript,x
     asl a
     tay
-    lda a:$9404
+    lda a:OverlayEffectShadeLists
     sta z:zBiosAl
-    lda a:$9405
+    lda a:OverlayEffectShadeLists+1
     sta z:zBiosAh
     lda (zBiosAl),y
     sta z:zTemp00
@@ -5755,10 +5823,10 @@ EffectColour1DDA:
     bmi EffectColour1DDA_at0
     asl a
     asl a
-    adc a:$9406
+    adc a:OverlayEffectColourLists
     sta z:zTemp00
     cla
-    adc a:$9407
+    adc a:OverlayEffectColourLists+1
     sta z:zTemp01
     bra EffectColour1DDA_at1
 EffectColour1DDA_at0:
@@ -5804,21 +5872,25 @@ EffectColour1DDA_at1:
 ; Entry: X the slot, Y kept for the block moves. Exit: A $FF at the list's end with Z and C set, X $20 (or the slot when
 ; no palette was written), Y the list's place, V from the table index's add; after the sixteenth round as EffectFlashEnd
 ; with C set.
+SavedBackground1DDA = $86A7 ; where 1DDA's flash keeps the background colours
+SavedSprites1DDA = $88A7 ; where 1DDA's flash keeps the sprite colours
+FlashColours1DDA = $85F6 ; 1DDA's flash colours
+FlashPalettes1DDA = $8676 ; 1DDA's flash palette addresses
 EffectFlash1DDA:
     lda #$01
-    sta z:$3C
+    sta z:zFadeActive
     lda a:ScriptSlotField24,x
     bne EffectFlash1DDA_at0
     lda #$00
     sta a:VCE_ADDR_HI
     lda #$00
     sta a:VCE_ADDR_LO
-    tai VCE_DATA_LO,$86A7,$0200
+    tai VCE_DATA_LO,SavedBackground1DDA,$0200
     lda #$01
     sta a:VCE_ADDR_HI
     lda #$80
     sta a:VCE_ADDR_LO
-    tai VCE_DATA_LO,$88A7,$0100
+    tai VCE_DATA_LO,SavedSprites1DDA,$0100
 EffectFlash1DDA_at0:
     inc a:ScriptSlotField24,x
     lda a:ScriptSlotField24,x
@@ -5838,20 +5910,20 @@ EffectFlash1DDA_at1:
     clc
     adc z:zTemp04
     tay
-    lda a:$85F6,y
+    lda a:FlashColours1DDA,y
     sta z:zTemp02
-    lda a:$85F7,y
+    lda a:FlashColours1DDA+1,y
     sta z:zTemp03
     cly
 EffectFlash1DDA_at4:
-    lda a:$8676,y
+    lda a:FlashPalettes1DDA,y
     cmp #$FF
     bne EffectFlash1DDA_at2
     rts
 EffectFlash1DDA_at2:
     sta z:zTemp08
     iny
-    lda a:$8676,y
+    lda a:FlashPalettes1DDA,y
     sta z:zTemp09
     iny
     clx
@@ -5887,17 +5959,17 @@ EffectFlash1DDA_at3:
 ; WAITS: no.
 ; Entry: X the slot, Y kept. Exit: A $80, N set, Z clear; X, Y, C and V kept.
 EffectFlashEnd1DDA:
-    stz z:$3C
+    stz z:zFadeActive
     lda #$00
     sta a:VCE_ADDR_HI
     lda #$00
     sta a:VCE_ADDR_LO
-    tia $86A7,VCE_DATA_LO,$0200
+    tia SavedBackground1DDA,VCE_DATA_LO,$0200
     lda #$01
     sta a:VCE_ADDR_HI
     lda #$80
     sta a:VCE_ADDR_LO
-    tia $88A7,VCE_DATA_LO,$0100
+    tia SavedSprites1DDA,VCE_DATA_LO,$0100
     jmp ClearEffectSlot1DDA
 
 ; @routine 25F7:29F EffectStep25F7
@@ -5962,13 +6034,14 @@ EffectStep25F7_at2:
 ; with A the word's high byte, Y the index, C bit 7 of the kind less one, X the slot.
 ; WAITS: no.
 ; Entry: A the kind (not zero), X the slot. Exit: as the handler leaves them.
+EffectTypes25F7 = $82DB ; 25F7's palette effect handlers by kind
 EffectDispatch25F7:
     dec a
     asl a
     tay
-    lda a:$82DB,y
+    lda a:EffectTypes25F7,y
     sta z:zTemp00
-    lda a:$82DC,y
+    lda a:EffectTypes25F7+1,y
     sta z:zTemp01
     jmp (ZeroPage)
 
@@ -5990,6 +6063,7 @@ EffectDispatch25F7:
 ; WAITS: no.
 ; Entry: X the slot. Exit: while waiting, A the timer, N and Z from its new value; when finished, A the rounds named, N,
 ; Z and C from comparing it with the rounds played, Y 1; X kept.
+EffectLists25F7 = $89C3 ; 25F7's lists for a negative list number
 EffectList25F7:
     lda a:ScriptSlotTimer,x
     beq EffectList25F7_at0
@@ -6000,17 +6074,17 @@ EffectList25F7_at0:
     bpl EffectList25F7_at1
     asl a
     tay
-    lda a:$89C3,y
+    lda a:EffectLists25F7,y
     sta z:zTemp00
-    lda a:$89C4,y
+    lda a:EffectLists25F7+1,y
     sta z:zTemp01
     bra EffectList25F7_at2
 EffectList25F7_at1:
     asl a
     tay
-    lda a:$9400
+    lda a:OverlayEffectLists
     sta z:zBiosAl
-    lda a:$9401
+    lda a:OverlayEffectLists+1
     sta z:zBiosAh
     lda (zBiosAl),y
     sta z:zTemp00
@@ -6087,6 +6161,7 @@ ClearEffectSlot25F7:
 ; WAITS: no.
 ; Entry: X the slot. Exit: while waiting, A the timer, N and Z from its new value; at a list's end A $FF, Z and C set, X
 ; $20 when a palette was changed (else the slot), Y the list's place, V from the last subtract run (else kept).
+EffectFadeLists25F7 = $9410 ; 25F7's fade lists for a negative list number
 EffectFade25F7:
     lda a:ScriptSlotTimer,x
     beq EffectFade25F7_at0
@@ -6103,15 +6178,15 @@ EffectFade25F7_at1:
     asl a
     tay
     bcc EffectFade25F7_at2
-    lda a:$9410,y
+    lda a:EffectFadeLists25F7,y
     sta z:zTemp00
-    lda a:$9411,y
+    lda a:EffectFadeLists25F7+1,y
     sta z:zTemp01
     bra EffectFade25F7_at3
 EffectFade25F7_at2:
-    lda a:$9402
+    lda a:OverlayEffectFadeLists
     sta z:zBiosAl
-    lda a:$9403
+    lda a:OverlayEffectFadeLists+1
     sta z:zBiosAh
     lda (zBiosAl),y
     sta z:zTemp00
@@ -6219,9 +6294,9 @@ EffectShade25F7_at1:
     lda a:ScriptSlotScript,x
     asl a
     tay
-    lda a:$9404
+    lda a:OverlayEffectShadeLists
     sta z:zBiosAl
-    lda a:$9405
+    lda a:OverlayEffectShadeLists+1
     sta z:zBiosAh
     lda (zBiosAl),y
     sta z:zTemp00
@@ -6326,10 +6401,10 @@ EffectColour25F7:
     bmi EffectColour25F7_at0
     asl a
     asl a
-    adc a:$9406
+    adc a:OverlayEffectColourLists
     sta z:zTemp00
     cla
-    adc a:$9407
+    adc a:OverlayEffectColourLists+1
     sta z:zTemp01
     bra EffectColour25F7_at1
 EffectColour25F7_at0:
@@ -6371,7 +6446,7 @@ EffectColour25F7_at1:
 ; Entry: X the slot, Y kept for the block move. Exit: as SelectSavedBank.
 EffectVceSave25F7:
     bsr SelectSavedBank25F7
-    tai VCE_DATA_LO,$B000,$0400
+    tai VCE_DATA_LO,VceSaveArea,$0400
     rts
 
 ; @routine 25F7:543 EffectVceRestore25F7
@@ -6390,7 +6465,7 @@ EffectVceSave25F7:
 ; Entry: X the slot, Y kept for the block move. Exit: as SelectSavedBank.
 EffectVceRestore25F7:
     bsr SelectSavedBank25F7
-    tia $B000,VCE_DATA_LO,$0400
+    tia VceSaveArea,VCE_DATA_LO,$0400
     rts
 
 ; @routine 25F7:54D SelectSavedBank25F7
@@ -6439,21 +6514,25 @@ SelectSavedBank25F7_at0:
 ; Entry: X the slot, Y kept for the block moves. Exit: A $FF at the list's end with Z and C set, X $20 (or the slot when
 ; no palette was written), Y the list's place, V from the table index's add; after the sixteenth round as EffectFlashEnd
 ; with C set.
+SavedBackground25F7 = $86C3 ; where 25F7's flash keeps the background colours
+SavedSprites25F7 = $88C3 ; where 25F7's flash keeps the sprite colours
+FlashColours25F7 = $8612 ; 25F7's flash colours
+FlashPalettes25F7 = $8692 ; 25F7's flash palette addresses
 EffectFlash25F7:
     lda #$01
-    sta z:$3C
+    sta z:zFadeActive
     lda a:ScriptSlotField24,x
     bne EffectFlash25F7_at0
     lda #$00
     sta a:VCE_ADDR_HI
     lda #$00
     sta a:VCE_ADDR_LO
-    tai VCE_DATA_LO,$86C3,$0200
+    tai VCE_DATA_LO,SavedBackground25F7,$0200
     lda #$01
     sta a:VCE_ADDR_HI
     lda #$80
     sta a:VCE_ADDR_LO
-    tai VCE_DATA_LO,$88C3,$0100
+    tai VCE_DATA_LO,SavedSprites25F7,$0100
 EffectFlash25F7_at0:
     inc a:ScriptSlotField24,x
     lda a:ScriptSlotField24,x
@@ -6473,20 +6552,20 @@ EffectFlash25F7_at4:
     clc
     adc z:zTemp04
     tay
-    lda a:$8612,y
+    lda a:FlashColours25F7,y
     sta z:zTemp02
-    lda a:$8613,y
+    lda a:FlashColours25F7+1,y
     sta z:zTemp03
     cly
 EffectFlash25F7_at3:
-    lda a:$8692,y
+    lda a:FlashPalettes25F7,y
     cmp #$FF
     bne EffectFlash25F7_at1
     rts
 EffectFlash25F7_at1:
     sta z:zTemp08
     iny
-    lda a:$8692,y
+    lda a:FlashPalettes25F7,y
     sta z:zTemp09
     iny
     clx
@@ -6522,17 +6601,17 @@ EffectFlash25F7_at2:
 ; WAITS: no.
 ; Entry: X the slot, Y kept. Exit: A $80, N set, Z clear; X, Y, C and V kept.
 EffectFlashEnd25F7:
-    stz z:$3C
+    stz z:zFadeActive
     lda #$00
     sta a:VCE_ADDR_HI
     lda #$00
     sta a:VCE_ADDR_LO
-    tia $86C3,VCE_DATA_LO,$0200
+    tia SavedBackground25F7,VCE_DATA_LO,$0200
     lda #$01
     sta a:VCE_ADDR_HI
     lda #$80
     sta a:VCE_ADDR_LO
-    tia $88C3,VCE_DATA_LO,$0100
+    tia SavedSprites25F7,VCE_DATA_LO,$0100
     jmp ClearEffectSlot25F7
 
 ; @routine 00C5:000 VecRunListChannels00C5

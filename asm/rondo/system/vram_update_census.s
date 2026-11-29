@@ -18,12 +18,13 @@
 ; liftcmp: 402 of 402 cases match its census draft (census_draft.py; callees as filed wrappers; curated
 ; census_vram_list_0441.txt). The exit shim's last line is not reached there: a case ends in the tail-called
 ; VramListRun, as VramListFromTableC's does.
+ChannelCopyLists0441 = $8E6A ; 0441's second table of VRAM lists, a word per list number
 VramListFromTable0441:
     asl a
     tay
-    lda a:$8E6A,y
+    lda a:ChannelCopyLists0441,y
     sta z:SpriteFlipMask
-    lda a:$8E6B,y
+    lda a:ChannelCopyLists0441+1,y
     sta z:zProduct2
     cly
     bra VramListRun
@@ -48,12 +49,13 @@ VramListFromTable0441:
 ; liftcmp: 402 of 402 cases match its census draft (census_draft.py; callees as filed wrappers; curated
 ; census_vram_list_0651.txt). The exit shim's last line is not reached there: a case ends in the tail-called
 ; VramListRun, as VramListFromTableC's does.
+ChannelCopyLists0651 = $8E65 ; 0651's second table of VRAM lists, a word per list number
 VramListFromTable0651:
     asl a
     tay
-    lda a:$8E65,y
+    lda a:ChannelCopyLists0651,y
     sta z:SpriteFlipMask
-    lda a:$8E66,y
+    lda a:ChannelCopyLists0651+1,y
     sta z:zProduct2
     cly
     bra VramListRun
@@ -78,12 +80,13 @@ VramListFromTable0651:
 ; liftcmp: 402 of 402 cases match its census draft (census_draft.py; callees as filed wrappers; curated
 ; census_vram_list_1231.txt). The exit shim's last line is not reached there: a case ends in the tail-called
 ; VramListRun, as VramListFromTableC's does.
+ChannelCopyLists1231 = $9118 ; 1231's second table of VRAM lists, a word per list number
 VramListFromTable1231:
     asl a
     tay
-    lda a:$9118,y
+    lda a:ChannelCopyLists1231,y
     sta z:SpriteFlipMask
-    lda a:$9119,y
+    lda a:ChannelCopyLists1231+1,y
     sta z:zProduct2
     cly
     bra VramListRun
@@ -108,12 +111,13 @@ VramListFromTable1231:
 ; liftcmp: 402 of 402 cases match its census draft (census_draft.py; callees as filed wrappers; curated
 ; census_vram_list_1A31.txt). The exit shim's last line is not reached there: a case ends in the tail-called
 ; VramListRun, as VramListFromTableC's does.
+ChannelCopyLists1A31 = $8ED2 ; 1A31's second table of VRAM lists, a word per list number
 VramListFromTable1A31:
     asl a
     tay
-    lda a:$8ED2,y
+    lda a:ChannelCopyLists1A31,y
     sta z:SpriteFlipMask
-    lda a:$8ED3,y
+    lda a:ChannelCopyLists1A31+1,y
     sta z:zProduct2
     cly
     bra VramListRun
@@ -138,12 +142,13 @@ VramListFromTable1A31:
 ; liftcmp: 402 of 402 cases match its census draft (census_draft.py; callees as filed wrappers; curated
 ; census_vram_list_1B91.txt). The exit shim's last line is not reached there: a case ends in the tail-called
 ; VramListRun, as VramListFromTableC's does.
+ChannelCopyLists1B91 = $8D82 ; 1B91's second table of VRAM lists, a word per list number
 VramListFromTable1B91:
     asl a
     tay
-    lda a:$8D82,y
+    lda a:ChannelCopyLists1B91,y
     sta z:SpriteFlipMask
-    lda a:$8D83,y
+    lda a:ChannelCopyLists1B91+1,y
     sta z:zProduct2
     cly
     bra VramListRun
@@ -165,12 +170,13 @@ VramListFromTable1B91:
 ; HOW: A doubled indexes the table at $9089, the pointer goes to zp $14, Y 0, and the loop runs on at VramListRun.
 ; WAITS: no.
 ; Entry: A the list number ($80 or more). Exit: as VramListRun.
+ChannelCopyLists1CF1 = $9089 ; 1CF1's second table of VRAM lists, a word per list number
 VramListFromTable1CF1:
     asl a
     tay
-    lda a:$9089,y
+    lda a:ChannelCopyLists1CF1,y
     sta z:SpriteFlipMask
-    lda a:$908A,y
+    lda a:ChannelCopyLists1CF1+1,y
     sta z:zProduct2
     cly
     bra VramListRun
@@ -195,12 +201,13 @@ VramListFromTable1CF1:
 ; liftcmp: 402 of 402 cases match its census draft (census_draft.py; callees as filed wrappers; curated
 ; census_vram_list_25F7.txt). The exit shim's last line is not reached there: a case ends in the tail-called
 ; VramListRun, as VramListFromTableC's does.
+ChannelCopyLists25F7 = $829F ; 25F7's second table of VRAM lists, a word per list number
 VramListFromTable25F7:
     asl a
     tay
-    lda a:$829F,y
+    lda a:ChannelCopyLists25F7,y
     sta z:SpriteFlipMask
-    lda a:$82A0,y
+    lda a:ChannelCopyLists25F7+1,y
     sta z:zProduct2
     cly
     bra VramListRun

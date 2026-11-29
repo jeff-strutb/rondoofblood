@@ -264,7 +264,7 @@ void WalkByTable12DC(uint8_t slot)
     WR8(OBJ->vx_hi[slot], cpu.a);
     lda(rd8((uint16_t)(0xBC84 + cpu.y)));
     WR8(OBJ->vx_lo[slot], cpu.a);
-    MoveBounceOffWall12DC(slot);
+    MoveBounceOffWall12DC(slot, cpu.y);
 }
 
 void abi_WalkByTable12DC(void)

@@ -3,7 +3,7 @@
 ; WHAT IT DOES: Loads the record with attribute $8D.
 ; HOW: LoadObjectRecord.
 ; WAITS: no.
-; Entry: X object. Exit: as the last instruction, call or jump left them.
+; Entry: X the object. Exit: X kept; no caller reads more (it ends an object's handler).
 LoadPaleEnemy093E:
     jsr VecLoadObjectRecord
     lda #$8D
@@ -15,7 +15,7 @@ LoadPaleEnemy093E:
 ; WHAT IT DOES: Argument 0: within $74 of the player, drops the attribute, sets loop flags $60 and a hit box, and goes on.
 ; HOW: DistanceXToPlayer.
 ; WAITS: no.
-; Entry: X object. Exit: as the last instruction, call or jump left them.
+; Entry: X the object. Exit: X kept; no caller reads more (it ends an object's handler).
 WakeWhenNear093E:
     lda a:OBJ_START_ARG,x
     bne WakeWhenNear093E_at0
@@ -37,7 +37,7 @@ WakeWhenNear093E_at0:
 ; WHAT IT DOES: Steps the list at $C92A; at its end keeps $20 in OBJ_WORK_J and goes on.
 ; HOW: StepObjectFrames.
 ; WAITS: no.
-; Entry: X object. Exit: as the last instruction, call or jump left them.
+; Entry: X the object. Exit: X kept; no caller reads more (it ends an object's handler).
 StepThenNext093EList = $C92A ; a frame list
 StepThenNext093E:
     lda #$C9
@@ -57,7 +57,7 @@ StepThenNext093E_at0:
 ; WHAT IT DOES: Restarts the animation and substate. Far from the player, state 6; near, a random state from two tables.
 ; HOW: DistanceXToPlayer, DistanceYToPlayer, NextRandom.
 ; WAITS: no.
-; Entry: X object. Exit: as the last instruction, call or jump left them.
+; Entry: X the object. Exit: X kept; no caller reads more (it ends an object's handler).
 ChooseByDistance093ERows = $C967 ; sixteen rows
 ChooseByDistance093EStates = $C977 ; states by row
 ChooseByDistance093E:
@@ -90,7 +90,7 @@ ChooseByDistance093E_at1:
 ; WHAT IT DOES: Substate 0 takes a random wait and restarts the animation; substate 1 moves ($C998).
 ; HOW: NextRandom and a table.
 ; WAITS: no.
-; Entry: X object. Exit: as the last instruction, call or jump left them.
+; Entry: X the object. Exit: X kept; no caller reads more (it ends an object's handler).
 PickWaitThenMove093EWaits = $C994 ; four waits
 PickWaitThenMove093E:
     lda a:OBJ_SUBSTATE,x
@@ -110,7 +110,8 @@ PickWaitThenMove093E:
 ; WHAT IT DOES: Steps the list at $C9CE, then counts ($C9A3).
 ; HOW: StepObjectFrames.
 ; WAITS: no.
-; Entry: X object. Exit: as the last instruction, call or jump left them.
+; Entry: X the object. Exit: X kept; no caller reads more (it ends an object's handler). It runs on into
+; CountToTurn093E.
 StepWaiting093EList = $C9CE ; a frame list
 StepWaiting093E:
     lda #$C9
@@ -124,7 +125,7 @@ StepWaiting093E:
 ; WHAT IT DOES: Counts OBJ_WORK_K to state 3, else OBJ_WORK_J to state 7 with a new random count.
 ; HOW: Two countdowns.
 ; WAITS: no.
-; Entry: X object. Exit: as the last instruction, call or jump left them.
+; Entry: X the object. Exit: X kept; no caller reads more (it ends an object's handler).
 CountToTurn093ECounts = $C9D5 ; four counts
 CountToTurn093E:
     dec a:OBJ_WORK_K,x
@@ -154,7 +155,7 @@ CountToTurn093E_at1:
 ; WHAT IT DOES: Substate 0 takes the angle to the player plus the row's offset, a wait, a turn of $0200 and counts the row on; substate 1 curves ($CA19).
 ; HOW: AngleToPlayer and tables.
 ; WAITS: no.
-; Entry: X object. Exit: as the last instruction, call or jump left them.
+; Entry: X the object. Exit: X kept; no caller reads more (it ends an object's handler).
 AimNearPlayer093EOffsets = $CA09 ; angle offsets
 AimNearPlayer093EWaits = $CA11 ; waits
 AimNearPlayer093E:
@@ -183,7 +184,8 @@ AimNearPlayer093E:
 ; WHAT IT DOES: Steps the list at $CA53 and moves at the angle, slowing the speed by 8; then counts ($C9A3).
 ; HOW: SetVelocityFromAngle with the speed word.
 ; WAITS: no.
-; Entry: X object. Exit: as the last instruction, call or jump left them.
+; Entry: X the object. Exit: X kept; no caller reads more (it ends an object's handler). It goes on to
+; CountToTurn093E.
 CurveSlowing093EList = $CA53 ; a frame list
 CurveSlowing093E:
     lda #$CA
@@ -217,7 +219,7 @@ CurveSlowing093E_at0:
 ; WHAT IT DOES: Substate 0 stops, then drifts toward the player on each axis $60 or more away, with a wait of $20; substate 1 moves ($CAAB).
 ; HOW: Speed tables by side.
 ; WAITS: no.
-; Entry: X object. Exit: as the last instruction, call or jump left them.
+; Entry: X the object. Exit: X kept; no caller reads more (it ends an object's handler).
 DriftToPlayer093ESpeeds = $CAA7 ; speed words by side
 DriftToPlayer093E:
     lda a:OBJ_SUBSTATE,x
@@ -259,7 +261,7 @@ DriftToPlayer093E_at1:
 ; WHAT IT DOES: Steps the list at $CA53 and moves; the wait over, state 3.
 ; HOW: A countdown.
 ; WAITS: no.
-; Entry: X object. Exit: as the last instruction, call or jump left them.
+; Entry: X the object. Exit: X kept; no caller reads more (it ends an object's handler).
 DriftUntilWait093EList = $CA53 ; a frame list
 DriftUntilWait093E:
     lda #$CA
@@ -280,7 +282,7 @@ DriftUntilWait093E_at0:
 ; WHAT IT DOES: Takes the Y speed for being above or below the player, a wait of $20 and the next substate.
 ; HOW: SideOfPlayer bit 1.
 ; WAITS: no.
-; Entry: X object. Exit: as the last instruction, call or jump left them.
+; Entry: X the object. Exit: X kept; no caller reads more (it ends an object's handler).
 DriftByHeight093ESpeeds = $CAA7 ; speed words by side
 DriftByHeight093E:
     jsr VecSideOfPlayer
@@ -300,7 +302,7 @@ DriftByHeight093E:
 ; WHAT IT DOES: Goes to the substate's handler.
 ; HOW: A table of handlers at $CAF1.
 ; WAITS: no.
-; Entry: X object. Exit: as the last instruction, call or jump left them.
+; Entry: X the object. Exit: as the handler leaves them.
 BySubstate093ECADFHandlers = $CAF1 ; a handler per substate
 BySubstate093ECADF:
     lda a:OBJ_SUBSTATE,x
@@ -317,7 +319,7 @@ BySubstate093ECADF:
 ; WHAT IT DOES: One time in four substate 7; else level with the player substate 1, below it substate 4.
 ; HOW: NextRandom, DistanceYToPlayer, SideOfPlayer.
 ; WAITS: no.
-; Entry: X object. Exit: as the last instruction, call or jump left them.
+; Entry: X the object. Exit: X kept; no caller reads more (it ends an object's handler).
 ChooseAttack093E:
     jsr VecNextRandom
     and #$03
@@ -346,7 +348,7 @@ ChooseAttack093E_at2:
 ; WHAT IT DOES: The X speed for the facing and the next substate.
 ; HOW: A table.
 ; WAITS: no.
-; Entry: X object. Exit: as the last instruction, call or jump left them.
+; Entry: X the object. Exit: X kept; no caller reads more (it ends an object's handler).
 DashByFacing093ESpeeds = $CB51 ; VX words by facing
 DashByFacing093E:
     lda a:OBJ_FACING_LEFT,x
@@ -364,7 +366,7 @@ DashByFacing093E:
 ; WHAT IT DOES: Moves while the list at $CB8C steps; at its end aims at the player at speed $0300, faces them and goes on with a wait of $38.
 ; HOW: AngleToPlayer and SetVelocityFromAngle.
 ; WAITS: no.
-; Entry: X object. Exit: as the last instruction, call or jump left them.
+; Entry: X the object. Exit: X kept; no caller reads more (it ends an object's handler).
 DashThenAim093EList = $CB8C ; a frame list
 DashThenAim093E:
     jsr VecApplyVelocityX
@@ -398,7 +400,7 @@ DashThenAim093E_at0:
 ; WHAT IT DOES: Steps the list at $CBC7 and moves; the wait over, state 4.
 ; HOW: A countdown.
 ; WAITS: no.
-; Entry: X object. Exit: as the last instruction, call or jump left them.
+; Entry: X the object. Exit: X kept; no caller reads more (it ends an object's handler).
 FlyThenState4_093EList = $CBC7 ; a frame list
 FlyThenState4_093E:
     lda #$CB
@@ -422,7 +424,7 @@ FlyThenState4_093E_at0:
 ; WHAT IT DOES: Aims at a point beside the player at speed $0140, with a wait of $30.
 ; HOW: AngleToPlayerOffset.
 ; WAITS: no.
-; Entry: X object. Exit: as the last instruction, call or jump left them.
+; Entry: X the object. Exit: X kept; no caller reads more (it ends an object's handler).
 AimBesidePlayer093EOffsets = $CC02 ; X offset words by facing
 AimBesidePlayer093E:
     lda a:OBJ_FACING_LEFT,x
@@ -453,7 +455,7 @@ AimBesidePlayer093E:
 ; WHAT IT DOES: Steps the list at $CC3D, moving and facing the player. The wait over, state 3 ($CC6B); below the player at $20-$2F down, next substate.
 ; HOW: DistanceYToPlayer.
 ; WAITS: no.
-; Entry: X object. Exit: as the last instruction, call or jump left them.
+; Entry: X the object. Exit: X kept; no caller reads more (it ends an object's handler).
 FlyAtPoint093EList = $CC3D ; a frame list
 FlyAtPoint093E:
     lda #$CC
@@ -485,7 +487,7 @@ FlyAtPoint093E_at0:
 ; WHAT IT DOES: Steps the list at $CC7A; at its end, or with no free slot, state 3 ($CC6B). At frame $6C starts a kind $2F object.
 ; HOW: FindFreeSlotFrom50.
 ; WAITS: no.
-; Entry: X object. Exit: as the last instruction, call or jump left them.
+; Entry: X the object. Exit: X kept; no caller reads more (it ends an object's handler).
 ThrowAtFrame6C_093EList = $CC7A ; a frame list
 ThrowAtFrame6C_093E:
     lda #$CC
@@ -511,7 +513,7 @@ ThrowAtFrame6C_093E:
 ; WHAT IT DOES: State 3 from its start.
 ; HOW: Stores.
 ; WAITS: no.
-; Entry: X object. Exit: as the last instruction, call or jump left them.
+; Entry: X the object. Exit: X kept; no caller reads more (it ends an object's handler).
 RestartState3_093E:
     stz a:OBJ_ANIM_STEP,x
     stz a:OBJ_ANIM_TIMER,x
@@ -526,7 +528,7 @@ RestartState3_093E_at0:
 ; WHAT IT DOES: Aims at the point the facing picks (Y $50) at speed $0140 and goes on.
 ; HOW: AngleToPoint.
 ; WAITS: no.
-; Entry: X object. Exit: as the last instruction, call or jump left them.
+; Entry: X the object. Exit: X kept; no caller reads more (it ends an object's handler).
 AimAtPoint50_093EXs = $CCBD ; X by facing
 AimAtPoint50_093E:
     ldy a:OBJ_FACING_LEFT,x
@@ -552,7 +554,7 @@ AimAtPoint50_093E:
 ; WHAT IT DOES: Moves and steps the list at $CCE4; at its end or within $10 of a screen side, next substate.
 ; HOW: Compares of X low.
 ; WAITS: no.
-; Entry: X object. Exit: as the last instruction, call or jump left them.
+; Entry: X the object. Exit: X kept; no caller reads more (it ends an object's handler).
 FlyUntilEdge093EList = $CCE4 ; a frame list
 FlyUntilEdge093E:
     jsr VecApplyVelocity
@@ -579,7 +581,7 @@ FlyUntilEdge093E_at1:
 ; WHAT IT DOES: Steps the list at $CD25; at frame $6C starts the six flames ($CD44), at its end state 3.
 ; HOW: StepObjectFrames.
 ; WAITS: no.
-; Entry: X object. Exit: as the last instruction, call or jump left them.
+; Entry: X the object. Exit: X kept; no caller reads more (it ends an object's handler).
 SpitAtFrame6C_093EList = $CD25 ; a frame list
 SpitAtFrame6C_093E:
     lda #$CD
@@ -607,7 +609,8 @@ SpitAtFrame6C_093E_at1:
 ; WHAT IT DOES: Sound $25 and up to seven kind $36 flames in free slots, facing this way and numbered.
 ; HOW: FindFreeSlotFrom30 and StartObjectAtPlace.
 ; WAITS: no.
-; Entry: X object. Exit: as the last instruction, call or jump left them.
+; Entry: X the object. Exit: X kept; no caller reads more (it ends an object's handler). Y at SoundCommand is passed
+; as 0: it only pushes and pulls it back, and nothing reads it after (Jeff, 2026-11-28).
 StartSevenFlames093E:
     lda #$25
     jsr VecSoundCommand
@@ -634,7 +637,7 @@ StartSevenFlames093E_at1:
 ; WHAT IT DOES: Goes to the substate's handler.
 ; HOW: A table of handlers at $CD7D.
 ; WAITS: no.
-; Entry: X object. Exit: as the last instruction, call or jump left them.
+; Entry: X the object. Exit: as the handler leaves them.
 BySubstate093ECD6BHandlers = $CD7D ; a handler per substate
 BySubstate093ECD6B:
     lda a:OBJ_SUBSTATE,x
@@ -651,7 +654,7 @@ BySubstate093ECD6B:
 ; WHAT IT DOES: Aims from the holder's hit box (OBJ_WORK_L) at speed $0400, a random half-angle off, with a wait of $14.
 ; HOW: AngleToPoint and SetVelocityFromAngle.
 ; WAITS: no.
-; Entry: X object. Exit: as the last instruction, call or jump left them.
+; Entry: X the object. Exit: X kept; no caller reads more (it ends an object's handler).
 LungeFromHolder093EOffsets = $CDD5 ; two angle offsets
 LungeFromHolder093E:
     ldy a:OBJ_WORK_L,x
@@ -698,7 +701,7 @@ LungeFromHolder093E_at0:
 ; WHAT IT DOES: Steps the list at $CDF3 and moves; the wait over, reloads $14 and goes on.
 ; HOW: A countdown.
 ; WAITS: no.
-; Entry: X object. Exit: as the last instruction, call or jump left them.
+; Entry: X the object. Exit: X kept; no caller reads more (it ends an object's handler).
 LungeAway093EList = $CDF3 ; a frame list
 LungeAway093E:
     lda #$CD
@@ -720,7 +723,7 @@ LungeAway093E_at0:
 ; WHAT IT DOES: The wait over, state 3 from its start.
 ; HOW: A countdown.
 ; WAITS: no.
-; Entry: X object. Exit: as the last instruction, call or jump left them.
+; Entry: X the object. Exit: X kept; no caller reads more (it ends an object's handler).
 CountThenState3_093E:
     dec a:OBJ_WORK_K,x
     bne CountThenState3_093E_at0
@@ -736,7 +739,8 @@ CountThenState3_093E_at0:
 ; WHAT IT DOES: Substate 0: frame $43 and a count of $40. Then falls, cleared at the count's end, sparking at eight counts.
 ; HOW: SparkOfRow093E.
 ; WAITS: no.
-; Entry: X object. Exit: as the last instruction, call or jump left them.
+; Entry: X the object. Exit: X kept; no caller reads more (it ends an object's handler). At a count it goes on to
+; SparkOfRow093E with the row.
 DieWithSparks093ETimes = $CE68 ; eight counts
 DieWithSparks093E:
     lda a:OBJ_SUBSTATE,x
@@ -769,7 +773,8 @@ DieWithSparks093E_at2:
 ; WHAT IT DOES: State 0 loads it with sound $26; later steps the list at $CED6 and takes the hit box the frame names, cleared at the end.
 ; HOW: A box table by frame from $70.
 ; WAITS: no.
-; Entry: X object. Exit: as the last instruction, call or jump left them.
+; Entry: X the object. Exit: X kept; no caller reads more (it ends an object's handler). Y at SoundCommand is passed
+; as 0: it only pushes and pulls it back, and nothing reads it after (Jeff, 2026-11-28).
 FlameBurst093EList = $CED6 ; a frame list
 FlameBurst093EBoxes = $CF81 ; four bytes by frame
 FlameBurst093E:
@@ -814,7 +819,7 @@ FlameBurst093E_at2:
 ; WHAT IT DOES: State 0: loads it, steps once at -$18 upward with the facing's X, then takes an angle from the facing and its number at $0140; later flies ($CF28).
 ; HOW: SetVelocityFromAngle.
 ; WAITS: no.
-; Entry: X object. Exit: as the last instruction, call or jump left them.
+; Entry: X the object. Exit: X kept; no caller reads more (it ends an object's handler).
 LaunchFlame093ESpeeds = $CF1D ; VX high by facing
 LaunchFlame093EAngles = $CF1F ; base angle by facing
 LaunchFlame093ESpread = $CF21 ; angle by number
@@ -845,7 +850,7 @@ LaunchFlame093E:
 ; WHAT IT DOES: Steps the list at $CF41; on the first screen moves, else cleared.
 ; HOW: StepObjectFrames.
 ; WAITS: no.
-; Entry: X object. Exit: as the last instruction, call or jump left them.
+; Entry: X the object. Exit: X kept; no caller reads more (it ends an object's handler).
 FlyFlame093EList = $CF41 ; a frame list
 FlyFlame093E:
     lda #$41
@@ -865,7 +870,8 @@ FlyFlame093E_at0:
 ; WHAT IT DOES: Counts, faces the player in some states, checks for a hit, sets the hit box, goes to the state's handler and drives the body ($D032).
 ; HOW: The calls in turn.
 ; WAITS: no.
-; Entry: X object. Exit: as the last instruction, call or jump left them.
+; Entry: X the object. Exit: X kept; no caller reads more (it ends an object's handler). It goes on to
+; DriveBodyBelow093F.
 HeadChecksThenBody093E:
     inc a:OBJ_RAIN_COUNT,x
     jsr FacePlayerInSomeStates093E
@@ -879,7 +885,7 @@ HeadChecksThenBody093E:
 ; WHAT IT DOES: Goes to the state's handler.
 ; HOW: A table of handlers at $CFBD.
 ; WAITS: no.
-; Entry: X object. Exit: as the last instruction, call or jump left them.
+; Entry: X the object. Exit: as the handler leaves them; HeadChecksThenBody093E reads only X after it.
 ByState093ECFABHandlers = $CFBD ; a handler per state
 ByState093ECFAB:
     lda a:OBJ_STATE,x
@@ -896,7 +902,7 @@ ByState093ECFAB:
 ; WHAT IT DOES: Faces the player in the states the table at $CFDA marks.
 ; HOW: SideOfPlayer.
 ; WAITS: no.
-; Entry: X object. Exit: as the last instruction, call or jump left them.
+; Entry: X the object. Exit: X kept; HeadChecksThenBody093E reads no register after it.
 FacePlayerInSomeStates093EFaced = $CFDA ; whether each state faces the player
 FacePlayerInSomeStates093E:
     ldy a:OBJ_STATE,x
@@ -913,7 +919,7 @@ FacePlayerInSomeStates093E_at0:
 ; WHAT IT DOES: Under state 5, a hit goes to state 5 from its start.
 ; HOW: Two tests.
 ; WAITS: no.
-; Entry: X object. Exit: as the last instruction, call or jump left them.
+; Entry: X the object. Exit: X kept; HeadChecksThenBody093E reads no register after it.
 State5WhenHit093E:
     lda a:OBJ_STATE,x
     cmp #$05
@@ -934,7 +940,7 @@ State5WhenHit093E_at0:
 ; WHAT IT DOES: The hit box the frame names (up to $23), its half width widened by 8.
 ; HOW: A four-byte table.
 ; WAITS: no.
-; Entry: X object. Exit: as the last instruction, call or jump left them.
+; Entry: X the object. Exit: X kept; HeadChecksThenBody093E reads no register after it.
 SetHitBoxByFrame093FBoxes = $D605 ; four bytes by frame from 1
 SetHitBoxByFrame093F:
     lda a:OBJ_FRAME,x
@@ -964,7 +970,7 @@ SetHitBoxByFrame093F_at0:
 ; WHAT IT DOES: With health under $17, once: puts the slot below in its next state and clears its pace bits. Else the slot below takes this place, facing and attribute, thrown at the frame's speed turned by facing, and moves one step.
 ; HOW: CopyObjectPlace and ApplyVelocity.
 ; WAITS: no.
-; Entry: X object. Exit: as the last instruction, call or jump left them.
+; Entry: X the object. Exit: X kept; no caller reads more (it ends an object's handler).
 DriveBodyBelow093FSpeeds = $D56F ; VX high and VY high by frame from 1
 DriveBodyBelow093F:
     lda a:OBJ_WORK_J,x

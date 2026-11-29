@@ -1272,7 +1272,7 @@ uint8_t ListThenScatter0F6B(uint8_t slot)
 
 void abi_ListThenScatter0F6B(void)
 {
-    (void)ListThenScatter0F6B(cpu.x);
+    cpu.y = ListThenScatter0F6B(cpu.x);
 }
 
 /*

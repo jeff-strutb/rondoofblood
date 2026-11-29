@@ -27,6 +27,28 @@ static void load_record(uint8_t slot, uint16_t ret)
     JSR(ret, (void)LoadObjectRecord(slot, &nz, &carry));
 }
 
+/* The frame list's address into zTemp10-11, low byte first, and one step of it. */
+static FrameStep step_list(uint8_t slot, uint16_t list, uint16_t ret, uint8_t *exit_y)
+{
+    FrameStep step;
+    uint8_t y = 0;
+
+    WR8(ZP->temp10, (uint8_t)list);
+    WR8(ZP->temp11, (uint8_t)(list >> 8));
+    JSR(ret, step = StepObjectFrames(slot, &y));
+    if (exit_y != 0) {
+        *exit_y = y;
+    }
+    return step;
+}
+
+/* The object's animation back to its start. */
+static void restart_animation(uint8_t slot)
+{
+    WR8(OBJ->anim_step[slot], 0);
+    WR8(OBJ->anim_timer[slot], 0);
+}
+
 /* The angle TurnAngleToward leaves in A. */
 static uint8_t new_angle(TurnAngleResult turned)
 {
@@ -1164,7 +1186,7 @@ void abi_ActBySubstate0D5C_275(void)
  * WHAT IT DOES: Runs the routine for the object's state (Stage 08's overlay).
  * HOW: A jump table by the state.
  * WAITS: no.
- * Entry: X the object. Exit: A, X, Y and the flags as its last instruction or call left them.
+ * Entry: X the object. Exit: X kept; no caller reads more.
  */
 enum {
     ActByState0D5C_3EDJumps = 0xBBFF,   /* the routine for each state, a word each */
@@ -1172,14 +1194,8 @@ enum {
 
 void ActByState0D5C_3ED(uint8_t slot)
 {
-    op_lda(RD8(OBJ->state[slot]));
-    cpu.a = f_asl(cpu.a);
-    op_tay();
-    op_lda(rd8((uint16_t)(ActByState0D5C_3EDJumps + cpu.y)));
-    WR8(ZP->temp00, cpu.a);
-    op_lda(rd8((uint16_t)(ActByState0D5C_3EDJumps + 1 + cpu.y)));
-    WR8(ZP->temp01, cpu.a);
-    run_routine(RD16_LH2(ZP->temp00, ZP->temp01));
+    cpu.x = slot;                                         /* the state's routine takes the object in X */
+    jump_by_state(slot, ActByState0D5C_3EDJumps);
 }
 
 void abi_ActByState0D5C_3ED(void)
@@ -1193,25 +1209,16 @@ void abi_ActByState0D5C_3ED(void)
  * WHAT IT DOES: Starts the object from its record (Stage 08's overlay).
  * HOW: LoadObjectRecord.
  * WAITS: no.
- * Entry: X the object. Exit: A, X, Y and the flags as its last instruction or call left them.
+ * Entry: X the object. Exit: X kept; no caller reads more.
  */
-void StartFromRecord0D5C(void)
+void StartFromRecord0D5C(uint8_t slot)
 {
-    {
-        uint8_t nz;
-        bool carry;
-        uint8_t last;
-
-        jsr_push(0xBC08);
-        last = LoadObjectRecord(cpu.x, &nz, &carry);
-        load_record_exit_shim(last, nz, carry);
-        jsr_pop();
-    }
+    load_record(slot, 0xBC08);
 }
 
 void abi_StartFromRecord0D5C(void)
 {
-    StartFromRecord0D5C();
+    StartFromRecord0D5C(cpu.x);
 }
 
 /*
@@ -1220,22 +1227,12 @@ void abi_StartFromRecord0D5C(void)
  * WHAT IT DOES: In state 0, starts the object from its record (Stage 08's overlay).
  * HOW: A test and LoadObjectRecord.
  * WAITS: no.
- * Entry: X the object. Exit: A, X, Y and the flags as its last instruction or call left them.
+ * Entry: X the object. Exit: X kept; no caller reads more.
  */
 void StartFromRecordInState0_0D5C(uint8_t slot)
 {
-    op_lda(RD8(OBJ->state[slot]));
-    if (flag_z()) {
-        {
-            uint8_t nz;
-            bool carry;
-            uint8_t last;
-
-            jsr_push(0xBD24);
-            last = LoadObjectRecord(slot, &nz, &carry);
-            load_record_exit_shim(last, nz, carry);
-            jsr_pop();
-        }
+    if (RD8(OBJ->state[slot]) == 0) {
+        load_record(slot, 0xBD24);
     }
 }
 
@@ -1250,7 +1247,7 @@ void abi_StartFromRecordInState0_0D5C(void)
  * WHAT IT DOES: Runs the routine for the object's state (Stage 08's overlay).
  * HOW: A jump table by the state.
  * WAITS: no.
- * Entry: X the object. Exit: A, X, Y and the flags as its last instruction or call left them.
+ * Entry: X the object. Exit: X kept; no caller reads more.
  */
 enum {
     ActByState0D5C_542Jumps = 0xBD54,   /* the routine for each state, a word each */
@@ -1258,14 +1255,8 @@ enum {
 
 void ActByState0D5C_542(uint8_t slot)
 {
-    op_lda(RD8(OBJ->state[slot]));
-    cpu.a = f_asl(cpu.a);
-    op_tay();
-    op_lda(rd8((uint16_t)(ActByState0D5C_542Jumps + cpu.y)));
-    WR8(ZP->temp00, cpu.a);
-    op_lda(rd8((uint16_t)(ActByState0D5C_542Jumps + 1 + cpu.y)));
-    WR8(ZP->temp01, cpu.a);
-    run_routine(RD16_LH2(ZP->temp00, ZP->temp01));
+    cpu.x = slot;                                         /* the state's routine takes the object in X */
+    jump_by_state(slot, ActByState0D5C_542Jumps);
 }
 
 void abi_ActByState0D5C_542(void)
@@ -1283,66 +1274,46 @@ void abi_ActByState0D5C_542(void)
  * HOW: INC, four calls, compares of the slot below, CopyObjectPlace, a pair read by twice the frame less $1E, a
  * negate, ApplyVelocity on that slot.
  * WAITS: no.
- * Entry: X the object. Exit: A, X, Y and the flags as its last instruction or call left them.
+ * Entry: X the object. Exit: X kept; no caller reads more.
  */
 enum {
     ActAndThrowPartBelow0D5DSpeeds = 0xC8E4,   /* X speed high, Y speed high for each frame from $1E */
 };
 
-void ActAndThrowPartBelow0D5D(void)
+void ActAndThrowPartBelow0D5D(uint8_t slot)
 {
-    RMW8(OBJ->work_g[cpu.x], v, f_inc(v));
-    call_routine(0xC3AF, 0xC3FB);
-    jsr_push(0xC3B2);
-    StartDeathFall0D5D(cpu.x);
-    jsr_pop();
-    call_routine(0xC3B5, 0xC44A);
-    jsr_push(0xC3B8);
-    ActByState0D5D_45C(cpu.x);
-    jsr_pop();
-    op_lda(rd8((uint16_t)(COL(OBJ->kind) - 1 + cpu.x)));
-    op_cmp(0x38);
-    if (flag_z()) {
-        op_lda(rd8((uint16_t)(COL(OBJ->state) - 1 + cpu.x)));
-        op_cmp(0x02);
-        if (!flag_c()) {
-            op_txa();
-            op_tay();
-            op_dey();
-            jsr_push(0xC3CC);
-            copy_place_exit_shim(CopyObjectPlace(cpu.x, cpu.y));
-            jsr_pop();
-            WR8(ZP->richter_object, cpu.x);
-            op_lda(RD8(OBJ->frame[cpu.x]));
-            op_sec();
-            op_sbc(0x1E);
-            cpu.a = f_asl(cpu.a);
-            op_tax();
-            op_lda(rd8((uint16_t)(ActAndThrowPartBelow0D5DSpeeds + cpu.x)));
-            WR8(OBJ->vx_hi[cpu.y], cpu.a);
-            op_lda(rd8((uint16_t)(ActAndThrowPartBelow0D5DSpeeds + 1 + cpu.x)));
-            WR8(OBJ->vy_hi[cpu.y], cpu.a);
-            op_ldx(RD8(ZP->richter_object));
-            op_lda(RD8(OBJ->facing_left[cpu.x]));
-            wr8((uint16_t)(COL(OBJ->facing_left) - 1 + cpu.x), cpu.a);
-            if (!flag_z()) {
-                op_lda(RD8(OBJ->vx_hi[cpu.y]));
-                op_eor(0xFF);
-                cpu.a = f_inc(cpu.a);
-                WR8(OBJ->vx_hi[cpu.y], cpu.a);
-            }
-            op_sxy();
-            jsr_push(0xC3F9);
-            axis_move_exit_shim(ApplyVelocity(cpu.x));
-            jsr_pop();
-            op_sxy();
-        }
+    uint8_t part, index, facing, speed;
+
+    INC8(OBJ->work_g[slot]);
+    JSR(0xC3AF, FacePlayerInStates0D5D(slot));
+    JSR(0xC3B2, StartDeathFall0D5D(slot));
+    JSR(0xC3B5, HitBoxWidthByFrame0D5D(slot));
+    JSR(0xC3B8, ActByState0D5D_45C(slot));
+    if (RD8_IDX(COL(OBJ->kind) - 1, slot) != 0x38) {    /* the slot below's kind and state */
+        return;
     }
+    if (RD8_IDX(COL(OBJ->state) - 1, slot) >= 0x02) {
+        return;
+    }
+    part = (uint8_t)(slot - 1);
+    JSR(0xC3CC, (void)CopyObjectPlace(slot, part));
+    WR8(ZP->richter_object, slot);
+    index = (uint8_t)((uint8_t)(RD8(OBJ->frame[slot]) - 0x1E) << 1);   /* in X for the two reads */
+    WR8(OBJ->vx_hi[part], rd8((uint16_t)(ActAndThrowPartBelow0D5DSpeeds + index)));
+    WR8(OBJ->vy_hi[part], rd8((uint16_t)(ActAndThrowPartBelow0D5DSpeeds + 1 + index)));
+    (void)RD8(ZP->richter_object);                        /* LDX: the object back, as stored */
+    facing = RD8(OBJ->facing_left[slot]);
+    WR8_IDX(COL(OBJ->facing_left) - 1, slot, facing);
+    if (facing != 0) {
+        speed = RD8(OBJ->vx_hi[part]);
+        WR8(OBJ->vx_hi[part], (uint8_t)((speed ^ 0xFF) + 1));
+    }
+    JSR(0xC3F9, (void)ApplyVelocity(part));               /* SXY around it */
 }
 
 void abi_ActAndThrowPartBelow0D5D(void)
 {
-    ActAndThrowPartBelow0D5D();
+    ActAndThrowPartBelow0D5D(cpu.x);
 }
 
 /*
@@ -1353,37 +1324,25 @@ void abi_ActAndThrowPartBelow0D5D(void)
  * $40 (Stage 08's overlay).
  * HOW: A compare, a test, ClearObjectInY on X less 1, stores.
  * WAITS: no.
- * Entry: X the object. Exit: A, X, Y and the flags as its last instruction or call left them.
+ * Entry: X the object. Exit: X kept; ActAndThrowPartBelow0D5D reads only X.
  */
 void StartDeathFall0D5D(uint8_t slot)
 {
-    op_lda(RD8(OBJ->state[slot]));
-    op_cmp(0x05);
-    if (!flag_z()) {
-        op_lda(RD8(OBJ->hit_status[slot]));
-        op_and(0x80);
-        if (!flag_z()) {
-            WR8(OBJ->hitbox_on[slot], 0);
-            op_txa();
-            op_tay();
-            op_dey();
-            jsr_push(0xC429);
-            ClearObjectInY(cpu.y);
-            jsr_pop();
-            WR8(OBJ->anim_step[slot], 0);
-            WR8(OBJ->anim_timer[slot], 0);
-            WR8(OBJ->vx_hi[slot], 0);
-            WR8(OBJ->vx_lo[slot], 0);
-            op_lda(0xFE);
-            WR8(OBJ->vy_hi[slot], cpu.a);
-            op_lda(0x40);
-            WR8(OBJ->vy_lo[slot], cpu.a);
-            op_lda(0x40);
-            WR8(OBJ->work_d[slot], cpu.a);
-            op_lda(0x05);
-            WR8(OBJ->state[slot], cpu.a);
-        }
+    if (RD8(OBJ->state[slot]) == 0x05) {
+        return;
     }
+    if ((RD8(OBJ->hit_status[slot]) & 0x80) == 0) {
+        return;
+    }
+    WR8(OBJ->hitbox_on[slot], 0);
+    JSR(0xC429, ClearObjectInY((uint8_t)(slot - 1)));
+    restart_animation(slot);
+    WR8(OBJ->vx_hi[slot], 0);
+    WR8(OBJ->vx_lo[slot], 0);
+    WR8(OBJ->vy_hi[slot], 0xFE);
+    WR8(OBJ->vy_lo[slot], 0x40);
+    WR8(OBJ->work_d[slot], 0x40);
+    WR8(OBJ->state[slot], 0x05);
 }
 
 void abi_StartDeathFall0D5D(void)
@@ -1397,7 +1356,9 @@ void abi_StartDeathFall0D5D(void)
  * WHAT IT DOES: Runs the routine for the object's state (Stage 08's overlay).
  * HOW: A jump table by the state.
  * WAITS: no.
- * Entry: X the object. Exit: A, X, Y and the flags as its last instruction or call left them.
+ * Entry: X the object. Exit: X kept by each state's routine (StartWithKind38Below0D5D, LandThenNextState0D5D,
+ * WalkForwardUntilNear0D5D, WalkBackUntilFar0D5D, ActBySubstate0D5D, BounceAndShootThenClear0D5D);
+ * ActAndThrowPartBelow0D5D reads only X.
  */
 enum {
     ActByState0D5D_45CJumps = 0xC46E,   /* the routine for each state, a word each */
@@ -1405,14 +1366,8 @@ enum {
 
 void ActByState0D5D_45C(uint8_t slot)
 {
-    op_lda(RD8(OBJ->state[slot]));
-    cpu.a = f_asl(cpu.a);
-    op_tay();
-    op_lda(rd8((uint16_t)(ActByState0D5D_45CJumps + cpu.y)));
-    WR8(ZP->temp00, cpu.a);
-    op_lda(rd8((uint16_t)(ActByState0D5D_45CJumps + 1 + cpu.y)));
-    WR8(ZP->temp01, cpu.a);
-    run_routine(RD16_LH2(ZP->temp00, ZP->temp01));
+    cpu.x = slot;                                         /* the state's routine takes X, and Y (LandThenNextState0D5D) */
+    jump_by_state(slot, ActByState0D5D_45CJumps);
 }
 
 void abi_ActByState0D5D_45C(void)
@@ -1426,22 +1381,22 @@ void abi_ActByState0D5D_45C(void)
  * WHAT IT DOES: Falls and lands with probe height 6; on landing steps the state on (Stage 08's overlay).
  * HOW: StopOnLanding and INC.
  * WAITS: no.
- * Entry: X the object. Exit: A, X, Y and the flags as its last instruction or call left them.
+ * Entry: X the object; Y as the caller left it, StopOnLanding's column; StopOnLanding does not read the C it is
+ * given. Exit: X kept; no caller reads more.
  */
-void LandThenNextState0D5D(uint8_t slot)
+void LandThenNextState0D5D(uint8_t slot, uint8_t column)
 {
-    op_lda(0x06);
-    jsr_push(0xC4A7);
-    mover_exit_shim(StopOnLanding(cpu.a, slot, cpu.y, (cpu.p & P_C) != 0), STAGE_C_PROBE_FLOOR);
-    jsr_pop();
-    if (flag_c()) {
-        RMW8(OBJ->state[slot], v, f_inc(v));
+    Mover mover;
+
+    JSR(0xC4A7, mover = StopOnLanding(0x06, slot, column, false));
+    if (mover_landed(mover)) {
+        INC8(OBJ->state[slot]);
     }
 }
 
 void abi_LandThenNextState0D5D(void)
 {
-    LandThenNextState0D5D(cpu.x);
+    LandThenNextState0D5D(cpu.x, cpu.y);
 }
 
 /*
@@ -1452,29 +1407,28 @@ void abi_LandThenNextState0D5D(void)
  * overlay).
  * HOW: A call, a store, a call, DistanceXToPlayer and a compare.
  * WAITS: no.
- * Entry: X the object. Exit: A, X, Y and the flags as its last instruction or call left them.
+ * Entry: X the object. Exit: X kept; no caller reads more.
  */
-void WalkForwardUntilNear0D5D(void)
+void WalkForwardUntilNear0D5D(uint8_t slot)
 {
-    call_routine(0xC4B0, 0xC4C8);
-    op_lda(RD8(OBJ->facing_left[cpu.x]));
-    WR8(OBJ->work_f[cpu.x], cpu.a);
-    call_routine(0xC4B9, 0xC4FD);
-    if (!flag_c()) {
-        jsr_push(0xC4BE);
-        distance_exit_shim(DistanceXToPlayer(cpu.x));
-        jsr_pop();
-        op_cmp(0x4E);
-        if (!flag_c()) {
-            op_lda(0x03);
-            WR8(OBJ->state[cpu.x], cpu.a);
-        }
+    bool waiting;
+    PlayerDistance distance;
+
+    JSR(0xC4B0, WalkBySpeedIndex0D5D(slot));
+    WR8(OBJ->work_f[slot], RD8(OBJ->facing_left[slot]));
+    JSR(0xC4B9, waiting = WaitThenStepPattern0D5D(slot));
+    if (waiting) {
+        return;
+    }
+    JSR(0xC4BE, distance = DistanceXToPlayer(slot));
+    if (distance.distance < 0x4E) {
+        WR8(OBJ->state[slot], 0x03);
     }
 }
 
 void abi_WalkForwardUntilNear0D5D(void)
 {
-    WalkForwardUntilNear0D5D();
+    WalkForwardUntilNear0D5D(cpu.x);
 }
 
 /*
@@ -1485,30 +1439,28 @@ void abi_WalkForwardUntilNear0D5D(void)
  * (Stage 08's overlay).
  * HOW: A call, an EOR and a store, a call, DistanceXToPlayer and a compare.
  * WAITS: no.
- * Entry: X the object. Exit: A, X, Y and the flags as its last instruction or call left them.
+ * Entry: X the object. Exit: X kept; no caller reads more.
  */
-void WalkBackUntilFar0D5D(void)
+void WalkBackUntilFar0D5D(uint8_t slot)
 {
-    call_routine(0xC549, 0xC4C8);
-    op_lda(RD8(OBJ->facing_left[cpu.x]));
-    op_eor(0x01);
-    WR8(OBJ->work_f[cpu.x], cpu.a);
-    call_routine(0xC554, 0xC4FD);
-    if (!flag_c()) {
-        jsr_push(0xC559);
-        distance_exit_shim(DistanceXToPlayer(cpu.x));
-        jsr_pop();
-        op_cmp(0x64);
-        if (flag_c()) {
-            op_lda(0x02);
-            WR8(OBJ->state[cpu.x], cpu.a);
-        }
+    bool waiting;
+    PlayerDistance distance;
+
+    JSR(0xC549, WalkBySpeedIndex0D5D(slot));
+    WR8(OBJ->work_f[slot], (uint8_t)(RD8(OBJ->facing_left[slot]) ^ 0x01));
+    JSR(0xC554, waiting = WaitThenStepPattern0D5D(slot));
+    if (waiting) {
+        return;
+    }
+    JSR(0xC559, distance = DistanceXToPlayer(slot));
+    if (distance.distance >= 0x64) {
+        WR8(OBJ->state[slot], 0x02);
     }
 }
 
 void abi_WalkBackUntilFar0D5D(void)
 {
-    WalkBackUntilFar0D5D();
+    WalkBackUntilFar0D5D(cpu.x);
 }
 
 /*
@@ -1517,7 +1469,7 @@ void abi_WalkBackUntilFar0D5D(void)
  * WHAT IT DOES: Runs the routine for the object's substate (Stage 08's overlay).
  * HOW: A jump table by the substate.
  * WAITS: no.
- * Entry: X the object. Exit: A, X, Y and the flags as its last instruction or call left them.
+ * Entry: X the object. Exit: X kept by each substate's routine; ActAndThrowPartBelow0D5D reads only X.
  */
 enum {
     ActBySubstate0D5DJumps = 0xC575,   /* the routine for each substate, a word each */
@@ -1525,14 +1477,8 @@ enum {
 
 void ActBySubstate0D5D(uint8_t slot)
 {
-    op_lda(RD8(OBJ->substate[slot]));
-    cpu.a = f_asl(cpu.a);
-    op_tay();
-    op_lda(rd8((uint16_t)(ActBySubstate0D5DJumps + cpu.y)));
-    WR8(ZP->temp00, cpu.a);
-    op_lda(rd8((uint16_t)(ActBySubstate0D5DJumps + 1 + cpu.y)));
-    WR8(ZP->temp01, cpu.a);
-    run_routine(RD16_LH2(ZP->temp00, ZP->temp01));
+    cpu.x = slot;                                         /* the substate's routine takes the object in X */
+    jump_by_substate(slot, ActBySubstate0D5DJumps);
 }
 
 void abi_ActBySubstate0D5D(void)
@@ -1547,37 +1493,23 @@ void abi_ActBySubstate0D5D(void)
  * the frame changes runs ShootKind37AtStep5_0D5D (Stage 08's overlay).
  * HOW: StepObjectFrames, then a jump or the piece.
  * WAITS: no.
- * Entry: X the object. Exit: A, X, Y and the flags as its last instruction or call left them.
+ * Entry: X the object. Exit: X kept; no caller reads more.
  */
-void PlayListC60FAndShoot0D5D(void)
+void PlayListC60FAndShoot0D5D(uint8_t slot)
 {
-    op_lda(0x0F);
-    WR8(ZP->temp10, cpu.a);
-    op_lda(0xC6);
-    WR8(ZP->temp11, cpu.a);
-    {
-        uint8_t y;
-        FrameStep step;
+    uint8_t y;
+    FrameStep step = step_list(slot, 0xC60F, 0xC5F8, &y);
 
-        jsr_push(0xC5F8);
-        y = cpu.y;
-        step = StepObjectFrames(cpu.x, &y);
-        step_frames_exit_shim(step, y);
-        jsr_pop();
-    }
-    if (flag_z()) {
-        run_routine(0xC600);
-        return;
-    }
-    if (flag_c()) {
-        ShootKind37AtStep5_0D5D(cpu.x);
-        return;
+    if (step == FRAME_LIST_ENDED) {
+        RestartInState3_0D5D(slot);
+    } else if (step == FRAME_CHANGED) {
+        ShootKind37AtStep5_0D5D(slot, y);
     }
 }
 
 void abi_PlayListC60FAndShoot0D5D(void)
 {
-    PlayListC60FAndShoot0D5D();
+    PlayListC60FAndShoot0D5D(cpu.x);
 }
 
 /*
@@ -1587,49 +1519,29 @@ void abi_PlayListC60FAndShoot0D5D(void)
  * in a free slot from $30, with its facing and the substate less 1 in OBJ_WORK_E (Stage 08's overlay).
  * HOW: A compare, SoundCommand, FindFreeSlotFrom30, StartObjectAtPlace, stores.
  * WAITS: no.
- * Entry: X the object. Exit: A, X, Y and the flags as its last instruction or call left them.
+ * Entry: X the object; Y as the frame step left it, which SoundCommand keeps. Exit: X kept; no caller reads more.
  */
-void ShootKind37AtStep5_0D5D(uint8_t slot)
+void ShootKind37AtStep5_0D5D(uint8_t slot, uint8_t y)
 {
-    op_lda(RD8(OBJ->anim_step[slot]));
-    op_cmp(0x05);
-    if (flag_z()) {
-        op_lda(0x06);
-        {
-            uint8_t command;
+    uint8_t shot, last;
+    bool found;
 
-            jsr_push(0xC628);
-            command = cpu.a;
-            sound_command_exit_shim(command, SoundCommand(command, slot, cpu.y));
-            jsr_pop();
-        }
-        {
-            uint8_t a;
-            bool found;
-            uint8_t found_slot;
-
-            jsr_push(0xC62B);
-            found_slot = FindFreeSlotFrom30(&a, &found);
-            find_slot_exit_shim(found_slot, a, found);
-            jsr_pop();
-        }
-        if (flag_c()) {
-            op_lda(0x37);
-            jsr_push(0xC632);
-            copy_place_exit_shim(StartObjectAtPlace(cpu.a, slot, cpu.y));
-            jsr_pop();
-            op_lda(RD8(OBJ->facing_left[slot]));
-            WR8(OBJ->facing_left[cpu.y], cpu.a);
-            op_lda(RD8(OBJ->substate[slot]));
-            cpu.a = f_dec(cpu.a);
-            WR8(OBJ->work_e[cpu.y], cpu.a);
-        }
+    if (RD8(OBJ->anim_step[slot]) != 0x05) {
+        return;
     }
+    JSR(0xC628, (void)SoundCommand(0x06, slot, y));
+    JSR(0xC62B, shot = FindFreeSlotFrom30(&last, &found));
+    if (!found) {
+        return;
+    }
+    JSR(0xC632, (void)StartObjectAtPlace(0x37, slot, shot));
+    WR8(OBJ->facing_left[shot], RD8(OBJ->facing_left[slot]));
+    WR8(OBJ->work_e[shot], (uint8_t)(RD8(OBJ->substate[slot]) - 1));
 }
 
 void abi_ShootKind37AtStep5_0D5D(void)
 {
-    ShootKind37AtStep5_0D5D(cpu.x);
+    ShootKind37AtStep5_0D5D(cpu.x, cpu.y);
 }
 
 /*
@@ -1639,37 +1551,23 @@ void abi_ShootKind37AtStep5_0D5D(void)
  * the frame changes runs ShootKind37AtStep5_0D5D (Stage 08's overlay).
  * HOW: StepObjectFrames, then a jump or the piece.
  * WAITS: no.
- * Entry: X the object. Exit: A, X, Y and the flags as its last instruction or call left them.
+ * Entry: X the object. Exit: X kept; no caller reads more.
  */
-void PlayListC653AndShoot0D5D(void)
+void PlayListC653AndShoot0D5D(uint8_t slot)
 {
-    op_lda(0x53);
-    WR8(ZP->temp10, cpu.a);
-    op_lda(0xC6);
-    WR8(ZP->temp11, cpu.a);
-    {
-        uint8_t y;
-        FrameStep step;
+    uint8_t y;
+    FrameStep step = step_list(slot, 0xC653, 0xC64B, &y);
 
-        jsr_push(0xC64B);
-        y = cpu.y;
-        step = StepObjectFrames(cpu.x, &y);
-        step_frames_exit_shim(step, y);
-        jsr_pop();
-    }
-    if (flag_z()) {
-        run_routine(0xC600);
-        return;
-    }
-    if (flag_c()) {
-        ShootKind37AtStep5_0D5D(cpu.x);
-        return;
+    if (step == FRAME_LIST_ENDED) {
+        RestartInState3_0D5D(slot);
+    } else if (step == FRAME_CHANGED) {
+        ShootKind37AtStep5_0D5D(slot, y);
     }
 }
 
 void abi_PlayListC653AndShoot0D5D(void)
 {
-    PlayListC653AndShoot0D5D();
+    PlayListC653AndShoot0D5D(cpu.x);
 }
 
 /*
@@ -1679,37 +1577,23 @@ void abi_PlayListC653AndShoot0D5D(void)
  * the frame changes runs ShootKind37AtStep5_0D5D (Stage 08's overlay).
  * HOW: StepObjectFrames, then a jump or the piece.
  * WAITS: no.
- * Entry: X the object. Exit: A, X, Y and the flags as its last instruction or call left them.
+ * Entry: X the object. Exit: X kept; no caller reads more.
  */
-void PlayListC671AndShoot0D5D(void)
+void PlayListC671AndShoot0D5D(uint8_t slot)
 {
-    op_lda(0x71);
-    WR8(ZP->temp10, cpu.a);
-    op_lda(0xC6);
-    WR8(ZP->temp11, cpu.a);
-    {
-        uint8_t y;
-        FrameStep step;
+    uint8_t y;
+    FrameStep step = step_list(slot, 0xC671, 0xC669, &y);
 
-        jsr_push(0xC669);
-        y = cpu.y;
-        step = StepObjectFrames(cpu.x, &y);
-        step_frames_exit_shim(step, y);
-        jsr_pop();
-    }
-    if (flag_z()) {
-        run_routine(0xC600);
-        return;
-    }
-    if (flag_c()) {
-        ShootKind37AtStep5_0D5D(cpu.x);
-        return;
+    if (step == FRAME_LIST_ENDED) {
+        RestartInState3_0D5D(slot);
+    } else if (step == FRAME_CHANGED) {
+        ShootKind37AtStep5_0D5D(slot, y);
     }
 }
 
 void abi_PlayListC671AndShoot0D5D(void)
 {
-    PlayListC671AndShoot0D5D();
+    PlayListC671AndShoot0D5D(cpu.x);
 }
 
 /*
@@ -1720,61 +1604,43 @@ void abi_PlayListC671AndShoot0D5D(void)
  * table gives by OBJ_WORK_H, which steps on up to 6 (Stage 08's overlay).
  * HOW: StepObjectFrames, DEC, ClearObject, a call, StopOnLanding, a compare, a word table read, INC.
  * WAITS: no.
- * Entry: X the object. Exit: A, X, Y and the flags as its last instruction or call left them.
+ * Entry: X the object. Exit: X kept; no caller reads more.
  */
 enum {
     BounceAndShootThenClear0D5DSpeeds = 0xC70D,   /* the bounce's Y speed for each OBJ_WORK_H, a word each */
 };
 
-void BounceAndShootThenClear0D5D(void)
+void BounceAndShootThenClear0D5D(uint8_t slot)
 {
-    op_lda(0xC7);
-    WR8(ZP->temp11, cpu.a);
-    op_lda(0x1B);
-    WR8(ZP->temp10, cpu.a);
-    {
-        uint8_t y;
-        FrameStep step;
+    uint8_t y = 0, column, index;
+    Mover mover;
 
-        jsr_push(0xC6D8);
-        y = cpu.y;
-        step = StepObjectFrames(cpu.x, &y);
-        step_frames_exit_shim(step, y);
-        jsr_pop();
-    }
-    RMW8(OBJ->work_d[cpu.x], v, f_dec(v));
-    if (flag_z()) {
-        ClearObject(cpu.x);
+    WR8(ZP->temp11, 0xC7);
+    WR8(ZP->temp10, 0x1B);
+    JSR(0xC6D8, (void)StepObjectFrames(slot, &y));
+    if (DEC8(OBJ->work_d[slot]) == 0) {
+        ClearObject(slot);
         return;
     }
-    call_routine(0xC6E3, 0xC724);
-    op_lda(0x06);
-    jsr_push(0xC6E8);
-    mover_exit_shim(StopOnLanding(cpu.a, cpu.x, cpu.y, (cpu.p & P_C) != 0), STAGE_C_PROBE_FLOOR);
-    jsr_pop();
-    if (flag_c()) {
-        op_lda(RD8(OBJ->frame[cpu.x]));
-        op_cmp(0x38);
-        if (flag_z()) {
-            op_lda(RD8(OBJ->work_h[cpu.x]));
-            cpu.a = f_asl(cpu.a);
-            op_tay();
-            op_lda(rd8((uint16_t)(BounceAndShootThenClear0D5DSpeeds + 1 + cpu.y)));
-            WR8(OBJ->vy_hi[cpu.x], cpu.a);
-            op_lda(rd8((uint16_t)(BounceAndShootThenClear0D5DSpeeds + cpu.y)));
-            WR8(OBJ->vy_lo[cpu.x], cpu.a);
-            op_lda(RD8(OBJ->work_h[cpu.x]));
-            op_cmp(0x06);
-            if (!flag_z()) {
-                RMW8(OBJ->work_h[cpu.x], v, f_inc(v));
-            }
-        }
+    JSR(0xC6E3, column = ShootKind9COnCount0D5D(slot));
+    JSR(0xC6E8, mover = StopOnLanding(0x06, slot, column, false));   /* StopOnLanding does not read C */
+    if (!mover_landed(mover)) {
+        return;
+    }
+    if (RD8(OBJ->frame[slot]) != 0x38) {
+        return;
+    }
+    index = (uint8_t)(RD8(OBJ->work_h[slot]) << 1);
+    WR8(OBJ->vy_hi[slot], rd8((uint16_t)(BounceAndShootThenClear0D5DSpeeds + 1 + index)));
+    WR8(OBJ->vy_lo[slot], rd8((uint16_t)(BounceAndShootThenClear0D5DSpeeds + index)));
+    if (RD8(OBJ->work_h[slot]) != 0x06) {
+        INC8(OBJ->work_h[slot]);
     }
 }
 
 void abi_BounceAndShootThenClear0D5D(void)
 {
-    BounceAndShootThenClear0D5D();
+    BounceAndShootThenClear0D5D(cpu.x);
 }
 
 /*
@@ -1783,7 +1649,7 @@ void abi_BounceAndShootThenClear0D5D(void)
  * WHAT IT DOES: Runs the routine for the object's state (Stage 08's overlay).
  * HOW: A jump table by the state.
  * WAITS: no.
- * Entry: X the object. Exit: A, X, Y and the flags as its last instruction or call left them.
+ * Entry: X the object. Exit: X kept; no caller reads more.
  */
 enum {
     ActByState0D5D_776Jumps = 0xC788,   /* the routine for each state, a word each */
@@ -1791,14 +1657,8 @@ enum {
 
 void ActByState0D5D_776(uint8_t slot)
 {
-    op_lda(RD8(OBJ->state[slot]));
-    cpu.a = f_asl(cpu.a);
-    op_tay();
-    op_lda(rd8((uint16_t)(ActByState0D5D_776Jumps + cpu.y)));
-    WR8(ZP->temp00, cpu.a);
-    op_lda(rd8((uint16_t)(ActByState0D5D_776Jumps + 1 + cpu.y)));
-    WR8(ZP->temp01, cpu.a);
-    run_routine(RD16_LH2(ZP->temp00, ZP->temp01));
+    cpu.x = slot;                                         /* the state's routine takes the object in X */
+    jump_by_state(slot, ActByState0D5D_776Jumps);
 }
 
 void abi_ActByState0D5D_776(void)
@@ -1815,74 +1675,44 @@ void abi_ActByState0D5D_776(void)
  * OBJ_WORK_D set 1 (Stage 08's overlay).
  * HOW: LoadObjectRecord, a call, word table reads, DistanceXToPlayer and LSRs, NegateVelocityX.
  * WAITS: no.
- * Entry: X the object. Exit: A, X, Y and the flags as its last instruction or call left them.
+ * Entry: X the object. Exit: X kept; no caller reads more.
  */
 enum {
     StartWithSpeedByWorkE0D5DSpeeds = 0xC7E1,   /* the X speed for each OBJ_WORK_E, a word each */
     StartWithSpeedByWorkE0D5DLeapSpeeds = 0xC7E5,   /* the X speed for each 32 pixels of distance to the player, a word each */
 };
 
-void StartWithSpeedByWorkE0D5D(void)
+void StartWithSpeedByWorkE0D5D(uint8_t slot)
 {
-    {
-        uint8_t nz;
-        bool carry;
-        uint8_t last;
+    uint8_t move, index;
+    PlayerDistance distance;
 
-        jsr_push(0xC793);
-        last = LoadObjectRecord(cpu.x, &nz, &carry);
-        load_record_exit_shim(last, nz, carry);
-        jsr_pop();
+    load_record(slot, 0xC793);
+    JSR(0xC796, MoveByDirectionIndex0D5D(slot));
+    WR8(OBJ->work_f[slot], 0x48);
+    move = RD8(OBJ->work_e[slot]);
+    if (move == 0x02) {
+        JSR(0xC7C7, distance = DistanceXToPlayer(slot));
+        index = (uint8_t)((distance.distance >> 5) << 1);
+        WR8(OBJ->vx_hi[slot], rd8((uint16_t)(StartWithSpeedByWorkE0D5DLeapSpeeds + 1 + index)));
+        WR8(OBJ->vx_lo[slot], rd8((uint16_t)(StartWithSpeedByWorkE0D5DLeapSpeeds + index)));
+        WR8(OBJ->vy_hi[slot], 0xFB);
+    } else {
+        index = (uint8_t)(move << 1);
+        WR8(OBJ->vx_hi[slot], rd8((uint16_t)(StartWithSpeedByWorkE0D5DSpeeds + 1 + index)));
+        WR8(OBJ->vx_lo[slot], rd8((uint16_t)(StartWithSpeedByWorkE0D5DSpeeds + index)));
+        WR8(OBJ->vy_hi[slot], 0);
+        WR8(OBJ->vy_lo[slot], 0);
     }
-    call_routine(0xC796, 0xC7F5);
-    op_lda(0x48);
-    WR8(OBJ->work_f[cpu.x], cpu.a);
-    op_lda(RD8(OBJ->work_e[cpu.x]));
-    op_cmp(0x02);
-    if (flag_z()) {
-        goto at_C7C4;
+    if (RD8(OBJ->facing_left[slot]) != 0) {
+        JSR(0xC7BE, (void)NegateVelocityX(slot));
+        WR8(OBJ->work_d[slot], 0x01);
     }
-    cpu.a = f_asl(cpu.a);
-    op_tay();
-    op_lda(rd8((uint16_t)(StartWithSpeedByWorkE0D5DSpeeds + 1 + cpu.y)));
-    WR8(OBJ->vx_hi[cpu.x], cpu.a);
-    op_lda(rd8((uint16_t)(StartWithSpeedByWorkE0D5DSpeeds + cpu.y)));
-    WR8(OBJ->vx_lo[cpu.x], cpu.a);
-    WR8(OBJ->vy_hi[cpu.x], 0);
-    WR8(OBJ->vy_lo[cpu.x], 0);
-at_C7B6:
-    op_lda(RD8(OBJ->facing_left[cpu.x]));
-    if (!flag_z()) {
-        jsr_push(0xC7BE);
-        negate_exit_shim(NegateVelocityX(cpu.x));
-        jsr_pop();
-        op_lda(0x01);
-        WR8(OBJ->work_d[cpu.x], cpu.a);
-    }
-    return;
-at_C7C4:
-    jsr_push(0xC7C7);
-    distance_exit_shim(DistanceXToPlayer(cpu.x));
-    jsr_pop();
-    cpu.a = f_lsr(cpu.a);
-    cpu.a = f_lsr(cpu.a);
-    cpu.a = f_lsr(cpu.a);
-    cpu.a = f_lsr(cpu.a);
-    cpu.a = f_lsr(cpu.a);
-    cpu.a = f_asl(cpu.a);
-    op_tay();
-    op_lda(rd8((uint16_t)(StartWithSpeedByWorkE0D5DLeapSpeeds + 1 + cpu.y)));
-    WR8(OBJ->vx_hi[cpu.x], cpu.a);
-    op_lda(rd8((uint16_t)(StartWithSpeedByWorkE0D5DLeapSpeeds + cpu.y)));
-    WR8(OBJ->vx_lo[cpu.x], cpu.a);
-    op_lda(0xFB);
-    WR8(OBJ->vy_hi[cpu.x], cpu.a);
-    goto at_C7B6;
 }
 
 void abi_StartWithSpeedByWorkE0D5D(void)
 {
-    StartWithSpeedByWorkE0D5D();
+    StartWithSpeedByWorkE0D5D(cpu.x);
 }
 
 /*

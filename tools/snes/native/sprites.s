@@ -102,7 +102,39 @@ VSatDone = $423000              ; 4 x $800, by SprFrame AND 3: the whole tables'
 VTabLog = $421500               ; 64 x 4 by SprFrame AND 63: uploads the table queued (2), NmiCount at its hand-over
 VShownLog = $421600             ; 64 x 2 by SprFrame AND 63: NmiCount when the S-CPU showed it (scpu.s)
 
+; The sprite writer has its own bank ($C3: cart.cfg SPRBANK); the game's code and frame.s call it through these.
 .segment "GAME"
+.a8
+.i8
+NativeSatOpen:
+    jsl SatOpenFar
+    rts
+NativeSatEntry:
+    jsl SatEntryFar
+    rts
+NativeSatClear:
+    jsl SatClearFar
+    rts
+NativeSatDone:
+    jsl SatDoneFar
+    rts
+
+.segment "SPRBANK"
+.a8
+.i8
+SatOpenFar:
+    jsr SatOpen
+    rtl
+SatEntryFar:
+    jsr SatEntry
+    rtl
+SatClearFar:
+    jsr SatClear
+    rtl
+SatDoneFar:
+    jsr SatDone
+    rtl
+
 .a8
 .i8
 
@@ -110,7 +142,7 @@ VShownLog = $421600             ; 64 x 2 by SprFrame AND 63: NmiCount when the S
 ; table opened at its first entry. Exit: A 2 (the data port's number), zVdcReg 2.
 .a8
 .i8
-NativeSatOpen:
+SatOpen:
     phd
     pea SprDP
     pld
@@ -170,7 +202,7 @@ NativeSatOpen:
 ; X kept.
 .a8
 .i8
-NativeSatEntry:
+SatEntry:
     phx
     phd
     pea SprDP
@@ -1494,7 +1526,7 @@ Bit16:
 ; NativeSatDone ends the OAM). Exit X $FF, N 1, Z 0; A kept.
 .a8
 .i8
-NativeSatClear:
+SatClear:
     ldx #$FF
     rts
 
@@ -1858,7 +1890,7 @@ ClipCell:
 ; opened since the last: nothing. 8-bit A, X and Y on entry and exit; registers kept.
 .a8
 .i8
-NativeSatDone:
+SatDone:
     php
     rep #$30
     .a16

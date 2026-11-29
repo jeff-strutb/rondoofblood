@@ -340,15 +340,17 @@ Sa1Irq:
     ply
     plx
     pla
-    pha                         ; the frame's return: into the code bank or bank $00, else stopped (diagnosis)
-    php
+    pha                         ; the frame's return: into the code banks ($C1-$C7) or bank $00, else stopped
+    php                         ; (diagnosis)
     sep #$20
     .a8
     lda 7,s
+    beq @ok
     cmp #$C1
-    beq :+
-    cmp #$00
-    beq :+
+    bcc @notcode
+    cmp #$C8
+    bcc @ok
+@notcode:
     sei
     lda #$EE
     sta f:TrapCode
@@ -364,7 +366,8 @@ Sa1Irq:
     sta f:NativeScratch+$D2
 @bad:
     bra @bad
-:   plp
+@ok:
+    plp
     pla
     rti
 

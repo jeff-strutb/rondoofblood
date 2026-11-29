@@ -4,6 +4,7 @@
 ; MSU-1's data file (VOX_MSU). scpu.s calls SpcUpload, SoundInit and VoiceInit at boot and SoundService once a frame.
 SND_MBOX = $400700
 VOX_MSU = 1
+FAST_LOAD = 1                   ; the driver's image through the SPC700 loader, three bytes a handshake
 .ifdef DIAG
 SND_LOG = 1                     ; diagnosis: the mailbox's entries logged as taken (WRAM $7F2000)
 .endif

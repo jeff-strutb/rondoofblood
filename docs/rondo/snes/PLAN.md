@@ -625,6 +625,12 @@ Richter, HUD as the original. The lightning flash (1500) shows the sky white whe
    in the same ring. Faster: a small loader through the IPL first, then three bytes a handshake (ports 1-3, port 0 a
    counter), the SPC700 storing through a pointer and Y: about 25 us a byte by the two loops' cycles -> ~60 frames;
    with the noise sample made by the SPC700 (25,000 bytes up) ~38 frames.
+   **Built (a), the loader** (`tools/snes/sound/spc/loader.asm`, 158 bytes at $1C00 through the IPL; sound.s
+   SpcUpload with FAST_LOAD, the image read through a long pointer and Y): the SA-1 starts at power-on frame **85**
+   (119): the upload ~80 frames (~32 us a byte; the estimate said ~60: the S-CPU's side of each handshake is the
+   longer). SA-1 frames finished **2,627** of 3,000 (2,591). The sound against the decompilation's driver with the
+   game's own stream: 2,916 ticks, 0 differ; 19,536 S-DSP values, 0 differ. (b) not built (held: the native rule
+   review below).
 3. **Done (2026-11-29): the sound in the native cart.** The SA-1's calls (`native/snd.s`): SoundCommand,
    SoundFrameTick, SoundStopAll, AdpcmLoad, CdSearchTrack, CdPlayOnce/Repeat/Again, cd_pause and cd_fade post to the
    mailbox (BW-RAM $40:0700, the model's state at $40:07C0) through `tools/snes/sound/sa1/soundcall.s`, assembled

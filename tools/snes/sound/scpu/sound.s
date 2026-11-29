@@ -76,6 +76,10 @@ RdAddr:     .res 2
 StBank:     .res 1              ; the stream's place in ROM (VOX_MSU: StAddr, StBank its file offset's bits 0-15,
 StAddr:     .res 2              ; 16-23)
 Paused:     .res 1
+FlCount:    .res 1              ; FAST_LOAD: the handshake count
+FlAddr:     .res 2
+FlTrip:     .res 2
+FlRem:      .res 1
 
 .segment "SOUNDCODE"
 
@@ -98,6 +102,180 @@ NextByte:
     pla
 :   rts
 
+.ifdef FAST_LOAD
+; FAST_LOAD: the IPL brings only the loader (build/snes/sound/loader.bin, spc/loader.asm) to $1C00 and starts it; the
+; image's blocks then go three bytes a handshake (ports 1-3, port 0 a count), the loader storing them, and the end
+; mark's address is where it jumps (the driver's Start). Same entry and exit as the IPL's way below.
+LOADER_AT = $1C00
+FLP = $F0                       ; 3 (direct page): the image's bank, read with Y
+.macro FLB                      ; A: the image's next byte (Y on; past its bank's end, the next bank)
+    lda [FLP],y
+    iny
+    bne :+
+    inc FLP+2
+:
+.endmacro
+SpcUpload:
+    php
+    sep #$20
+    rep #$10
+    sta SrcBank
+    sty SrcStart
+    stz SpcOk
+:   lda APUIO0                  ; the IPL's ready: $AA $BB
+    cmp #$AA
+    bne :-
+:   lda APUIO1
+    cmp #$BB
+    bne :-
+    lda #<LOADER_AT             ; one block: the loader
+    sta APUIO2
+    lda #>LOADER_AT
+    sta APUIO3
+    lda #1
+    sta APUIO1
+    lda #$CC
+    sta APUIO0
+:   cmp APUIO0
+    bne :-
+    phx
+    ldx #$0000
+    stz Index
+@lb:
+    lda f:LoaderBin,x
+    sta APUIO1
+    lda Index
+    sta APUIO0
+:   cmp APUIO0
+    bne :-
+    inc Index
+    inx
+    cpx #LoaderEnd - LoaderBin
+    bne @lb
+    plx
+    lda #<LOADER_AT             ; its start: port 1 0, the address, the count on by two (never 0)
+    sta APUIO2
+    lda #>LOADER_AT
+    sta APUIO3
+    stz APUIO1
+    lda Index
+    inc a
+    bne :+
+    inc a
+:   sta APUIO0
+    sta FlCount
+:   cmp APUIO0
+    bne :-
+:   lda APUIO3                  ; the loader running
+    cmp #$5A
+    bne :-
+    stz FLP                     ; the image read through a long pointer (FLP: its bank's start) and Y (64 KB banks:
+    stz FLP+1                   ; SrcStart 0); the display is off and the NMI not yet on, so the direct page is free
+    lda SrcBank
+    sta FLP+2
+    txy
+@block:
+    FLB                ; the block's address and length
+    sta FlAddr
+    FLB
+    sta FlAddr+1
+    FLB
+    sta Left
+    FLB
+    sta Left+1
+    rep #$20
+    lda Left
+    sep #$20
+    bne :+
+    jmp @run                    ; length 0: the address to start at
+:   lda #1                      ; (1, address)
+    sta APUIO1
+    lda FlAddr
+    sta APUIO2
+    lda FlAddr+1
+    sta APUIO3
+    jsr FlHand
+    rep #$20                    ; the length as triplets and the bytes left over
+    stz FlTrip
+    lda Left
+:   cmp #3
+    bcc :+
+    sbc #3
+    inc FlTrip
+    bra :-
+:   sep #$20
+    sta FlRem
+    lda FlTrip
+    sta APUIO1
+    lda FlTrip+1
+    sta APUIO2
+    lda FlRem
+    sta APUIO3
+    jsr FlHand
+    rep #$20
+    lda FlTrip
+    sep #$20
+    beq @tail
+@trip:
+    FLB
+    sta APUIO1
+    FLB
+    sta APUIO2
+    FLB
+    sta APUIO3
+    jsr FlHand
+    rep #$20
+    dec FlTrip
+    sep #$20                    ; (Z still the count's)
+    bne @trip
+@tail:
+    lda FlRem
+    bne :+
+    jmp @block
+:   FLB
+    sta APUIO1
+    lda FlRem
+    cmp #2
+    bne :+
+    FLB
+    sta APUIO2
+:   jsr FlHand
+    jmp @block
+@run:
+    stz APUIO1                  ; (0, the address): the loader jumps there
+    lda FlAddr
+    sta APUIO2
+    lda FlAddr+1
+    sta APUIO3
+    jsr FlHand
+    ldx #0                      ; the driver's ready mark
+:   lda APUIO3
+    cmp #$A5
+    beq :+
+    dex
+    bne :-
+    bra @done
+:   lda #1
+    sta SpcOk
+    stz SpcCount
+@done:
+    plp
+    rts
+
+; FlHand: ports 1-3 written: the count on, and waited for until the loader echoes it. a8 i16.
+FlHand:
+    lda FlCount
+    inc a
+    sta FlCount
+    sta APUIO0
+:   cmp APUIO0
+    bne :-
+    rts
+
+LoaderBin:
+    .incbin "loader.bin"
+LoaderEnd:
+.else
 SpcUpload:
     php
     sep #$20
@@ -172,6 +350,7 @@ SpcUpload:
 @done:
     plp
     rts
+.endif
 
 ; ------------------------------------------------------------------------------------------- init
 SoundInit:

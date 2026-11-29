@@ -12,6 +12,8 @@ ASAR=${ASAR:-/Users/jeffreywilbur/projects/strutb/stuntracefx/tools/toolchains/a
 mkdir -p "$OUT"
 rm -f "$OUT/driver.bin"
 "$ASAR" --symbols=wla "$HERE/spc/driver.asm" "$OUT/driver.bin"
+rm -f "$OUT/loader.bin"
+"$ASAR" "$HERE/spc/loader.asm" "$OUT/loader.bin"          # the SPC700's loader (sound.s SpcUpload)
 python3 "$HERE/sounddata.py"
 cc -std=c11 -O2 -Wall "$HERE/brrenc.c" -o "$OUT/brrenc"
 python3 "$HERE/voices.py"

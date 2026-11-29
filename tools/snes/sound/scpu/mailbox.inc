@@ -7,12 +7,13 @@
 ; from MbTail up to MbHead once a frame (SoundService) and moves MbTail on. Each side writes only its own
 ; index. Full (MbHead + 1 = MbTail), the SA-1 waits: the S-CPU empties it every frame.
 ;
-; Where it lives: SND_MBOX, 64 bytes both processors reach. The default is the last 64 bytes of the
-; SA-1's I-RAM ($00:37C0-$37FF on both buses); the runtime's owner places it (define SND_MBOX before
-; including this file to move it). The test cart, which has no SA-1, puts it in work RAM.
+; Where it lives: SND_MBOX, 192 bytes both processors reach. The default is $00:3700-$37BF of the SA-1's
+; I-RAM (on both buses), with the SA-1's sound model (sa1/soundcall.s) after it at $37C0; the runtime's
+; owner places them (define SND_MBOX before including this file to move it). The test carts, which have
+; no SA-1, put them in work RAM.
 
 .ifndef SND_MBOX
-SND_MBOX = $0037C0
+SND_MBOX = $003700
 .endif
 
 MbHead      = SND_MBOX + $00    ; SA-1 writes: the next entry it fills (0-15)
@@ -23,8 +24,8 @@ MbDataOwner = SND_MBOX + $04    ; the MSU-1 data port's user (MBD_ below): see S
 MbCdTrack   = SND_MBOX + $05    ; S-CPU writes: the CD track (game numbering) playing, $FF none
 MbAudioFrames = SND_MBOX + $06  ; S-CPU writes: 16-bit, frames since the MSU-1 track started (for a scene's sync)
 MbVoiceMiss = SND_MBOX + $08    ; S-CPU writes: the last voice command it had no clip for
-MbRing      = SND_MBOX + $10    ; 16 entries of 2 bytes: kind, value
-MB_ENTRIES  = 16
+MbRing      = SND_MBOX + $40    ; 64 entries of 2 bytes: kind, value (a frame's burst of commands fits)
+MB_ENTRIES  = 64
 
 ; Kinds. Each names the original call it stands for.
 MB_SOUND    = $00   ; SoundCommand: value the command (SoundStopAll: $FF, the same stop)

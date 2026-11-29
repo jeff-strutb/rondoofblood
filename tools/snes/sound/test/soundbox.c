@@ -12,7 +12,7 @@
  *   dsp.txt     every S-DSP register write: tick, register, value
  *   echo.txt    each item the driver answers: tick, the count it echoes on port 0
  *   msu.txt     each frame: the MSU-1's status byte ($2000), read from the bus (no side effects)
- *   apuram.bin  SPC RAM at the end
+ *   apuram.bin  SPC RAM at the end; wram.bin the S-CPU's work RAM at the end
  * The ROM's .msu and -N.pcm files sit beside it (the core finds them by its name).
  */
 #include <dlfcn.h>
@@ -229,6 +229,12 @@ int main(int argc, char **argv)
     FILE *a = open_out("apuram.bin");
     fwrite(apuram, 1, 0x10000, a);
     fclose(a);
+    uint8_t *wram = memory("wram", &size);
+    if (wram) {
+        a = open_out("wram.bin");
+        fwrite(wram, 1, size, a);
+        fclose(a);
+    }
     printf("soundbox: %lu frames, %lu ticks, %u S-DSP samples, %u mixed samples at %.0f Hz\n",
            frames, ticks, dsp_samples, mix_samples, av.timing.sample_rate);
     return 0;

@@ -26,7 +26,7 @@ import sounddata as sd  # noqa: E402
 import voices           # noqa: E402
 
 B = os.path.join(TOP, "build", "snes", "sound")
-CLIP, CMD, IMAGE, KEYON_TICK = 8, 0x73, 0x0A, 600
+CMD, IMAGE, KEYON_TICK = 0x73, 0x0A, 600
 
 
 def rms(x):
@@ -50,7 +50,10 @@ def main():
     run = sys.argv[1]
     v = open(os.path.join(B, "voices-test.bin"), "rb").read()
     dir_at = int.from_bytes(v[5:8], "little")
-    e = v[dir_at + 11 * CLIP:dir_at + 11 * CLIP + 11]
+    ctx = v[16 + IMAGE]
+    t = 272 + 408 * ctx + 3 * (CMD - 0x62)
+    clip = v[t] | v[t + 1] << 8
+    e = v[dir_at + 11 * clip:dir_at + 11 * clip + 11]
     off = int.from_bytes(e[0:3], "little")
     ln, pitch, _, _ = struct.unpack("<HHHH", e[3:11])
     brr = v[off:off + ln]

@@ -217,7 +217,7 @@ SoundService:
     cmp f:MbHead
     beq @done
     rep #$20
-    and #$000F
+    and #$003F
     asl a
     tax
     sep #$20

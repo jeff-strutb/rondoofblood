@@ -21,12 +21,14 @@ OUT = os.path.join(TOP, "build", "snes", "sound")
 def schedule():
     src = open(os.path.join(HERE, "test", "main.s")).read()
     body = src[src.index("SCHEDULE:"):]
-    items = re.findall(r"\.word (\$?[0-9A-Fa-f]+)\s*\n\s*\.byte (MB_\w+), \$([0-9A-Fa-f]+)", body)
+    items = re.findall(r"\.word (\$?[0-9A-Fa-f]+)\s*\n\s*\.byte (MB_\w+), \$?([0-9A-Fa-f]+)", body)
     out = {}
     for frame, kind, value in items:
         f = int(frame[1:], 16) if frame.startswith("$") else int(frame)
         if kind == "MB_SOUND":
-            out.setdefault(f, []).append(int(value, 16))
+            out.setdefault(f, []).append("cmd %02X" % int(value, 16))
+        elif kind == "MB_TEST_PAUSE":
+            out.setdefault(f, []).append("pause %d" % int(value))
     return out
 
 
@@ -37,15 +39,14 @@ def main():
     sched = schedule()
     script = []
     for f in range(ticks):
-        for c in sched.get(f, []):
-            script.append("cmd %02X" % c)
+        script.extend(sched.get(f, []))
         script.append("run 1")
     path = os.path.join(run, "psgref.txt")
     open(path, "w").write("\n".join(script) + "\n")
     want = subprocess.run([os.path.join(OUT, "psgref"), os.path.join(TOP, "build", "rondo", "disc", "track02.bin"),
                            path], capture_output=True, text=True, check=True).stdout
     open(os.path.join(run, "psgref.out"), "w").write(want)
-    want = want.splitlines()
+    want = [line for line in want.splitlines() if line.startswith("F ")]
     bad = 0
     for k in range(min(ticks, len(got), len(want))):
         if got[k] != want[k]:

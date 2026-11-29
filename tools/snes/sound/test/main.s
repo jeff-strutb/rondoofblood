@@ -10,10 +10,13 @@
 .import SpcUpload, SoundInit, SoundService, VoiceInit
 .import __SPCIMG_LOAD__, __VOICES_LOAD__
 
+MB_TEST_PAUSE = $7F             ; a test-only entry: the pause bit the ticks carry
+
 .segment "TESTBSS"
 Frame:  .res 2
 Sched:  .res 2
 Nmi:    .res 1
+PauseBit: .res 1
 PushKind: .res 1
 PushValue: .res 1
 
@@ -76,9 +79,15 @@ Post:
     sep #$20
     bne @tick
     lda f:SCHEDULE+2,x
-    xba
+    cmp #MB_TEST_PAUSE
+    bne :+
+    lda f:SCHEDULE+3,x          ; the test's pause bit, for the ticks that follow
+    sta PauseBit
+    bra :++
+:   xba
     lda f:SCHEDULE+3,x
     jsr Push
+:
     inx
     inx
     inx
@@ -88,7 +97,7 @@ Post:
 @tick:
     lda #MB_TICK
     xba
-    lda #0                      ; not paused
+    lda PauseBit                ; the game's zPaused bit 0, as the test sets it
     ; fall into Push
 
 ; Push: B the kind, A the value: an entry at MbHead, as the SA-1's side does it.
@@ -98,7 +107,7 @@ Push:
     sta PushKind
     rep #$20
     lda MbHead
-    and #$000F
+    and #$003F
     asl a
     tay
     sep #$20
@@ -143,6 +152,10 @@ SCHEDULE:
     .byte MB_SOUND, $73         ; an in-game voice over the CD track: $73, 5.8 s, streamed on voice 6
     .word 960
     .byte MB_SOUND, $17
+    .word 1000
+    .byte MB_TEST_PAUSE, 1      ; paused in the middle of $17: the PSG silenced, effect $53
+    .word 1030
+    .byte MB_TEST_PAUSE, 0      ; and on again: channels 4 and 5 given back
     .word 1080
     .byte MB_SOUND, $5D         ; PSG music, six channels
     .word 1440

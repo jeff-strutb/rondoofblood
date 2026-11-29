@@ -2131,6 +2131,7 @@ SoundCheckPause:
     bne +
     ret
 +   mov Paused, a
+    cmp a, #0                   ; (a store sets no flags: the test is on the bit itself)
     beq .goon
     call SoundSilenceAll        ; (the S-CPU stops ADPCM on the same bit)
     mov a, #$53

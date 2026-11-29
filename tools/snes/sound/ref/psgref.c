@@ -16,6 +16,11 @@
  * register, bal the balance, freq the 12-bit frequency, noise the noise register, wave the index of the
  * waveform last loaded (from $BD11, 32 bytes each; -1 none, ? not one of them), and "Rn" when the channel's
  * waveform was reset (the DDA bit set then cleared) n times this frame.
+ *
+ * With PSGREF_FLAGS set, after each command a line "X command C V" (the flags SoundCommand returns, as
+ * sound_command_exit_shim gives them) and after each frame "S n on c6 c7 p6 p7 in" (zSoundChannelsOn,
+ * the effect channels' commands and priorities, SoundCommandIn). PSGREF_VOICES names a voices file
+ * (voices.py) and PSGREF_CONTEXT its context: the ADPCM unit then plays a voice for its clip's frames.
  */
 #include <stdio.h>
 #include <stdlib.h>
@@ -79,10 +84,37 @@ uint8_t tma(uint8_t bit) { for (int i = 0; i < 8; i++) if (bit & (1 << i)) retur
 void tam(uint8_t bits, uint8_t bank) { for (int i = 0; i < 8; i++) if (bits & (1 << i)) mpr[i] = bank; }
 void call_return_point(void) {}
 
-/* No ADPCM here: the unit is idle and never plays (voices are not the SPC driver's). */
-AdStat vec_ad_stat(void) { AdStat s; memset(&s, 0, sizeof s); return s; }
-uint8_t vec_ad_stop(void) { return 0; }
-KernelPlay KernelAdpcmPlay(void) { KernelPlay p; memset(&p, 0, sizeof p); return p; }
+/*
+ * The ADPCM unit: idle, or with PSGREF_VOICES, playing a voice for its clip's frames (the play always
+ * starts; the interrupt enables' bit 6 clear, as between transfers: SOUND.md, "C and V").
+ */
+static uint8_t *vox;
+static long vox_size;
+static int vox_ctx = -1;
+static unsigned adpcm_left;
+
+static unsigned clip_frames(uint8_t cmd)
+{
+    if (!vox || vox_ctx < 0 || cmd < 0x62 || cmd > 0xE9)
+        return 0;
+    long e = 272 + vox_ctx * 408 + (cmd - 0x62) * 3;
+    unsigned clip = vox[e] | vox[e + 1] << 8;
+    if (clip == 0xFFFF)
+        return 0;
+    long d = (vox[5] | vox[6] << 8 | vox[7] << 16) + 11L * clip;
+    return vox[d + 9] | vox[d + 10] << 8;
+}
+
+AdStat vec_ad_stat(void) { AdStat s; memset(&s, 0, sizeof s); s.playing = adpcm_left ? 0x08 : 0; return s; }
+uint8_t vec_ad_stop(void) { adpcm_left = 0; return 0; }
+KernelPlay KernelAdpcmPlay(void)
+{
+    KernelPlay p;
+    memset(&p, 0, sizeof p);
+    p.how = KERNEL_PLAY_STARTED;
+    adpcm_left = clip_frames(mem[SoundCommandIn]);
+    return p;
+}
 void ad_stat_exit_shim(AdStat s) { (void)s; }
 void ad_stop_exit_shim(uint8_t c) { (void)c; }
 void kernel_play_exit_shim(KernelPlay p) { (void)p; }
@@ -100,9 +132,16 @@ static void trace(unsigned long frame)
     printf("\n");
 }
 
+static void state(unsigned long frame)
+{
+    printf("S %lu %02X %02X %02X %02X %02X %02X\n", frame, mem[zSoundChannelsOn], mem[SoundChannelCommand + 6],
+           mem[SoundChannelCommand + 7], mem[SoundChannelPriority + 6], mem[SoundChannelPriority + 7], mem[SoundCommandIn]);
+}
+
 int main(int argc, char **argv)
 {
     FILE *f;
+    int flags = getenv("PSGREF_FLAGS") != NULL;
     char line[256];
     unsigned long frame = 0;
 
@@ -117,6 +156,19 @@ int main(int argc, char **argv)
     }
     fclose(f);
     for (int i = 0; i < 6; i++) ch[i].wave = -1;
+    if (getenv("PSGREF_VOICES")) {
+        FILE *v = fopen(getenv("PSGREF_VOICES"), "rb");
+        if (v) {
+            fseek(v, 0, SEEK_END);
+            vox_size = ftell(v);
+            fseek(v, 0, SEEK_SET);
+            vox = malloc((size_t)vox_size);
+            if (fread(vox, 1, (size_t)vox_size, v) != (size_t)vox_size)
+                return 1;
+            fclose(v);
+        }
+        vox_ctx = getenv("PSGREF_CONTEXT") ? atoi(getenv("PSGREF_CONTEXT")) : 0;
+    }
     cpu.s = 0xFF;
     SoundInit(0, 0);
     f = fopen(argv[2], "r");
@@ -131,13 +183,23 @@ int main(int argc, char **argv)
         if (sscanf(line, "%31s %x", word, &v) < 1 || word[0] == '#')
             continue;
         if (!strcmp(word, "cmd")) {
-            SoundCommand((uint8_t)v, 0, 0);
+            CommandCall call;
+
+            cpu.p = 0;
+            call = SoundCommand((uint8_t)v, 0, 0);
+            sound_command_exit_shim((uint8_t)v, call);
+            if (flags)
+                printf("X %02X %d %d\n", v, (cpu.p & P_C) != 0, (cpu.p & P_V) != 0);
         } else if (!strcmp(word, "pause")) {
             mem[zPaused] = (uint8_t)((mem[zPaused] & ~1) | (v & 1));
         } else if (!strcmp(word, "run")) {
             sscanf(line, "%31s %u", word, &v);
             for (unsigned n = 0; n < v; n++) {
                 SoundFrameTick(0, 0);
+                if (adpcm_left)
+                    adpcm_left--;
+                if (flags)
+                    state(frame);
                 trace(frame++);
             }
         }

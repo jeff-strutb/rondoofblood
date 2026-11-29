@@ -62,41 +62,122 @@ VOICE_VOL = 127
 SCALE = 0.42735 * 65536 / 4096 * (128 / 255) / 0.5 * 128 * 128 / (2032 / 2048 * VOICE_VOL * 97)
 
 
+TABLE_WINDOW = 256               # an 8-bit index reaches 256 bytes of a table
+# The tables the game reads a sound from just before it sends it (every SoundCommand call's A traced back
+# along its routine: an immediate, the routine's own entry A, these tables, zFadeSound, or a PLA of the
+# entry's A), and how many entries each has, from the decomp's C and its comments; None: up to the next
+# code byte of the memory (within TABLE_WINDOW).
+SOUND_TABLES = {
+    0xD843: 2,      # RichterKind18Sounds: by bit 7 of the step's sum
+    0xD305: 2,      # MariaCrash1Sounds: $39 right, $38 left
+    0x849E: 2,      # ContinueVoices: by zCharacter
+    0x8268: 2,      # StageSelectVoices: a sound for each character
+    0xB941: 4,      # StartAtCountWithSound0CACSounds: four sounds in turn
+    0xA5B0: 2,      # CollectHearts' sounds (the table at $A5B2 follows)
+    0xA3B6: None,   # MariaCrashSounds: by the crash's kind less $0D
+    0xB7AC: None,   # StrikeSoundsByStep13FBSounds: by OBJ_WORK_I
+    0xD2D6: None,   # SegmentDies051BSounds: by segment
+    0xAF29: None,   # PickNextActionState's records (+1)
+    0xBB12: None,   # StartSoundedPiece's records
+}
+FADE_SOUND = 0x209D             # zFadeSound: StageStartSound stores the sound it sends there
+BOSS_EVENT = 0x12DB * 2048 + 0x08D      # ClearUnlessScriptFive12DB: sets zModeEvents bit 0, the boss
+BOSS_SCENE = 0x5E               # SCENE_BOSS, which ModeStage loads with ADPCM_BOSS
+# The attract and title scene script (attract.c): ScriptSound sends a command's operand. Its scripts, in the
+# menus' code block (sector $C1 at $8000): each command a byte, its length from $87F0, its handler from
+# $8827; $8852 ScriptSound (the operand at +3), $87DD the closing command.
+SCRIPT_SECTOR, SCRIPT_BASE = 0xC1, 0x8000
+SCRIPTS = (0x8F98, 0x9192)      # AttractBegin's, AttractRestart's and the title's restart
+SCRIPT_LENGTHS, SCRIPT_COMMANDS, SCRIPT_SOUND, SCRIPT_END = 0x87F0, 0x8827, 0x8852, 0x87DD
+
+
+def script_sounds(data):
+    rd = lambda a: data[SCRIPT_SECTOR * 2048 + a - SCRIPT_BASE]
+    out = set()
+    for a in SCRIPTS:
+        for _ in range(1000):
+            c = rd(a)
+            handler = rd(SCRIPT_COMMANDS + 2 * c) | rd(SCRIPT_COMMANDS + 2 * c + 1) << 8
+            if handler == SCRIPT_SOUND:
+                out.add(rd(a + 3))
+            if handler == SCRIPT_END or rd(SCRIPT_LENGTHS + c) == 0:
+                break
+            a += rd(SCRIPT_LENGTHS + c)
+    return out
+
+
 def voice_use(refresh):
-    """By memory, the sound commands the code can give: {memory name: [commands]}."""
+    """By memory, the sound commands its code can give: {memory name: [commands]}, and anything not
+    resolved: {memory name: [what]}. A boss memory is the stage's that reaches the boss event with the
+    boss scene loaded over it, as ModeStage loads it."""
     if not refresh and os.path.exists(USE):
-        return json.load(open(USE))
+        u = json.load(open(USE))
+        return u["use"], u["unresolved"]
     sys.path.insert(0, os.path.join(TOP, "tools", "rondo"))
     import codemap as cm
     calls = {}
     orig = cm.Map.call
 
     def call(self, d, pc, st, how):
-        a = st.a if isinstance(st.a, int) else None
+        a = st.a if isinstance(st.a, int) else (st.a if isinstance(st.a, tuple) and st.a[:1] == ("tbl",) else None)
         c = self.caller
-        calls.setdefault(self.name, {}).setdefault(pc, set()).add((a, c[1] if c else None))
+        calls.setdefault(self.name, {}).setdefault(pc, set()).add((a, c[1] if c else None, tuple(st.mpr), how))
         return orig(self, d, pc, st, how)
 
     cm.Map.call = call
     disc = cm.Disc()
-    cm.follow_all(disc, cm.Memories(disc))
-    use = {}
+    mems = cm.Memories(disc)
+    maps = cm.follow_all(disc, mems)
+    scenes = dict(mems.layered)
+    for name in [n for n in maps if n.startswith(("stage", "secret"))]:
+        if BOSS_EVENT in maps[name].starts and name in scenes:
+            key = "boss-" + name
+            mem = mems.stack(scenes[name] + [BOSS_SCENE])
+            m = cm.scene_map(disc, mem, key, mems.kernel_mpr, None)
+            consts = {a: next(iter(v)) for a, v in m.gstores.items() if len(v) == 1 and None not in v}
+            maps[key] = cm.scene_map(disc, mem, key, mems.kernel_mpr, consts, m.table_limits())
+    use, unresolved = {}, {}
     for mem, c in calls.items():
-        vals, todo, done = set(), [SOUND_COMMAND, VEC_SOUND_COMMAND], set()
+        m = maps.get(mem)
+        if m is None:
+            continue
+        code = set()
+        for body in m.bodies.values():
+            for (d, _), n in body.items():
+                code.update(range(d, d + n))
+        vals, todo, done, unk = set(), [SOUND_COMMAND, VEC_SOUND_COMMAND], set(), set()
         while todo:
             pc = todo.pop()
             if pc in done:
                 continue
             done.add(pc)
-            for a, cpc in c.get(pc, ()):
-                if a is not None:
+            for a, cpc, mpr, how in c.get(pc, ()):
+                if isinstance(a, int):
                     vals.add(a)
+                elif isinstance(a, tuple) and a[1] in SOUND_TABLES:
+                    # A from a sound table: its entries, or up to the next code byte
+                    n = SOUND_TABLES[a[1]] or TABLE_WINDOW
+                    for i in range(n):
+                        dd, _ = m.place((a[1] + i) & 0xFFFF, mpr)
+                        if dd is None or dd in code:
+                            break
+                        vals.add(disc.buf[dd])
+                elif isinstance(a, tuple):
+                    pass        # a table read before a call into code that loads its own A
                 elif cpc is not None:
                     todo.append(cpc)
+                elif how in ("kernel vector",):
+                    pass                # a vector entry followed as a root: its callers are followed too
+                else:
+                    unk.add("A unknown entering %04X (%s)" % (pc, how))
+        for v in m.gstores.get(FADE_SOUND, ()):
+            if isinstance(v, int):
+                vals.add(v)     # (an unknown store is StageStartSound's, whose A goes out by its own call)
         use[mem] = sorted(v for v in vals if FIRST <= v <= LAST)
+        unresolved[mem] = sorted(unk)
     os.makedirs(OUT, exist_ok=True)
-    json.dump(use, open(USE, "w"), indent=0)
-    return use
+    json.dump({"use": use, "unresolved": unresolved}, open(USE, "w"), indent=0)
+    return use, unresolved
 
 
 def contexts(use, data):
@@ -116,13 +197,15 @@ def contexts(use, data):
             key = (base + ch, 1 if k >= 0x0C else 0, ch)
             ctx.setdefault(key, set()).update(cmds)
             every[ch].update(cmds)
-    for ch in (0, 1):
-        boss = set(every[ch]) | set(use.get("seq5E-" + "RM"[ch], []))
-        for s in (0, 1):
-            ctx.setdefault((ADPCM_BOSS + ch, s, ch), set()).update(boss)
-    menu = set()
     for mem, cmds in use.items():
-        if mem.startswith(("boot", "seq05")):
+        if mem.startswith("boss-"):
+            parts = mem[5:].split("-")
+            k = int(parts[0][-2:], 16)
+            ch = "RM".index(parts[1])
+            ctx.setdefault((ADPCM_BOSS + ch, 1 if k >= 0x0C else 0, ch), set()).update(cmds)
+    menu = set(v for v in script_sounds(data) if FIRST <= v <= LAST)
+    for mem, cmds in use.items():
+        if not mem.startswith(("stage", "secret", "boss-", "unloaded")):
             menu.update(cmds)
     for ch in (0, 1):
         ctx.setdefault((ADPCM_MENU, 0, ch), set()).update(menu)
@@ -141,7 +224,7 @@ def main():
         sys.exit("voices: %s missing: run tools/rondo/disc.py first" % TRACK02)
     ker = lambda a: data[KERNEL_SECTOR * 2048 + a - KERNEL_BASE]
     drv = lambda a: data[DRIVER_SECTOR * 2048 + a - DRIVER_BASE]
-    use = voice_use(args.refresh)
+    use, unresolved = voice_use(args.refresh)
     ctx = contexts(use, data)
     if args.only:
         want = {tuple(int(x, 16) for x in o.split(":")) for o in args.only}

@@ -89,52 +89,6 @@ static void resident_jump_shim(Sum bank)
     run_routine(0xA000);
 }
 
-/* StartStageLists with a program's own tables, list expansion, script slot 7 and return addresses. */
-static void list_channel_registers_shim(uint8_t a, uint8_t x);
-
-static StageStartEnd start_lists(uint16_t lists_at, uint16_t scripts_at, StageListEnd (*expand)(void))
-{
-    StageStartEnd end;
-    StageListEnd lists;
-    uint8_t section;
-    uint8_t list;
-    uint8_t script;
-    uint8_t x;
-
-    jsr_push(0x886F);
-    ClearListChannels();
-    jsr_pop();
-    x = RD8(ZP->field82);
-    list = rd8((uint16_t)(lists_at + x));
-    jsr_push(0x8877);
-    list_channel_registers_shim(StartListChannel0Kind2(list), 0);
-    jsr_pop();
-    jsr_push(0x887A);
-    lists = expand();
-    lists_exit_shim(lists);
-    jsr_pop();
-    section = RD8(ZP->field82);
-    end.index = add_bytes((uint8_t)(section << 1), RD8(ZP->character), false);
-    script = rd8((uint16_t)(scripts_at + end.index.value));
-    end.script = StartScriptSlotKind1(script, 7);
-    return end;
-}
-
-/* The registers the list channel start leaves, which the list expansion's block move pushes. */
-static void list_channel_registers_shim(uint8_t a, uint8_t x)
-{
-    cpu.a = a;
-    cpu.x = x;
-}
-
-static void start_lists_exit_shim(StageStartEnd end)
-{
-    script_slot_exit_shim(end.script);
-    cpu.x = 7;
-    abi_flag(P_C, end.index.carry);
-    abi_flag(P_V, end.index.overflow);
-}
-
 /* A row of a program's five spawn tables (slot, frame, sprite set, X low, Y low): SpawnStageObject's body. */
 static SpawnedObject spawn_row(uint8_t row, const uint16_t tables[5], uint16_t ret)
 {
@@ -1064,12 +1018,12 @@ void abi_SetHealthBarAddress031E(void)
  */
 StageStartEnd StartStageLists026E(void)
 {
-    return start_lists(0x9C34, 0x9C3C, ExpandStageLists026F);
+    return StartStageListsAt(0x886C, 0x9C34, 0x9C3C, ExpandStageLists026F, 7);
 }
 
 void abi_StartStageLists026E(void)
 {
-    start_lists_exit_shim(StartStageLists026E());
+    StartStageListsExitShim(StartStageLists026E(), 7);
 }
 
 /*
@@ -1083,12 +1037,12 @@ void abi_StartStageLists026E(void)
  */
 StageStartEnd StartStageLists031E(void)
 {
-    return start_lists(0x9DFF, 0x9E07, ExpandStageLists031F);
+    return StartStageListsAt(0x886C, 0x9DFF, 0x9E07, ExpandStageLists031F, 7);
 }
 
 void abi_StartStageLists031E(void)
 {
-    start_lists_exit_shim(StartStageLists031E());
+    StartStageListsExitShim(StartStageLists031E(), 7);
 }
 
 /*
@@ -1102,12 +1056,12 @@ void abi_StartStageLists031E(void)
  */
 StageStartEnd StartStageLists043E(void)
 {
-    return start_lists(0x9EC3, 0x9ECB, ExpandStageLists043F);
+    return StartStageListsAt(0x886C, 0x9EC3, 0x9ECB, ExpandStageLists043F, 7);
 }
 
 void abi_StartStageLists043E(void)
 {
-    start_lists_exit_shim(StartStageLists043E());
+    StartStageListsExitShim(StartStageLists043E(), 7);
 }
 
 /*
@@ -1121,12 +1075,12 @@ void abi_StartStageLists043E(void)
  */
 StageStartEnd StartStageLists064E(void)
 {
-    return start_lists(0x9CE5, 0x9CED, ExpandStageLists064F);
+    return StartStageListsAt(0x886C, 0x9CE5, 0x9CED, ExpandStageLists064F, 7);
 }
 
 void abi_StartStageLists064E(void)
 {
-    start_lists_exit_shim(StartStageLists064E());
+    StartStageListsExitShim(StartStageLists064E(), 7);
 }
 
 /*
@@ -1140,12 +1094,12 @@ void abi_StartStageLists064E(void)
  */
 StageStartEnd StartStageLists10DE(void)
 {
-    return start_lists(0x9EB9, 0x9EC1, ExpandStageLists10DF);
+    return StartStageListsAt(0x886C, 0x9EB9, 0x9EC1, ExpandStageLists10DF, 7);
 }
 
 void abi_StartStageLists10DE(void)
 {
-    start_lists_exit_shim(StartStageLists10DE());
+    StartStageListsExitShim(StartStageLists10DE(), 7);
 }
 
 /*
@@ -1159,12 +1113,12 @@ void abi_StartStageLists10DE(void)
  */
 StageStartEnd StartStageLists122E(void)
 {
-    return start_lists(0x9CBE, 0x9CC1, ExpandStageLists122F);
+    return StartStageListsAt(0x886C, 0x9CBE, 0x9CC1, ExpandStageLists122F, 7);
 }
 
 void abi_StartStageLists122E(void)
 {
-    start_lists_exit_shim(StartStageLists122E());
+    StartStageListsExitShim(StartStageLists122E(), 7);
 }
 
 /*
@@ -1178,12 +1132,12 @@ void abi_StartStageLists122E(void)
  */
 StageStartEnd StartStageLists1A2E(void)
 {
-    return start_lists(0x9CAD, 0x9CB5, ExpandStageLists1A2F);
+    return StartStageListsAt(0x886C, 0x9CAD, 0x9CB5, ExpandStageLists1A2F, 7);
 }
 
 void abi_StartStageLists1A2E(void)
 {
-    start_lists_exit_shim(StartStageLists1A2E());
+    StartStageListsExitShim(StartStageLists1A2E(), 7);
 }
 
 /*
@@ -1197,12 +1151,12 @@ void abi_StartStageLists1A2E(void)
  */
 StageStartEnd StartStageLists1B8E(void)
 {
-    return start_lists(0x9CFD, 0x9D01, ExpandStageLists1B8F);
+    return StartStageListsAt(0x886C, 0x9CFD, 0x9D01, ExpandStageLists1B8F, 7);
 }
 
 void abi_StartStageLists1B8E(void)
 {
-    start_lists_exit_shim(StartStageLists1B8E());
+    StartStageListsExitShim(StartStageLists1B8E(), 7);
 }
 
 /*
@@ -1216,12 +1170,12 @@ void abi_StartStageLists1B8E(void)
  */
 StageStartEnd StartStageLists1CEE(void)
 {
-    return start_lists(0x9C87, 0x9C8D, ExpandStageLists1CEF);
+    return StartStageListsAt(0x886C, 0x9C87, 0x9C8D, ExpandStageLists1CEF, 7);
 }
 
 void abi_StartStageLists1CEE(void)
 {
-    start_lists_exit_shim(StartStageLists1CEE());
+    StartStageListsExitShim(StartStageLists1CEE(), 7);
 }
 
 /*

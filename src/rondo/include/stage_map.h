@@ -153,6 +153,9 @@ StageScrollEnd StageScrollStepW(uint8_t x);
 
 /* system/stage_start.c: the script started and the carry and overflow of the table index add. */
 typedef struct { uint8_t script; Sum index; } StageStartEnd;
+StageStartEnd StartStageListsAt(uint16_t at, uint16_t lists_at, uint16_t scripts_at, StageListEnd (*expand)(void),
+                               uint8_t slot);
+void StartStageListsExitShim(StageStartEnd end, uint8_t slot);
 StageStartEnd StartStageLists(void);
 StageStartEnd StartStageListsB(void);
 StageStartEnd StartStageListsC(void);

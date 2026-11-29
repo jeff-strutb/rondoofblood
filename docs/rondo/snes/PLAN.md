@@ -477,6 +477,10 @@ and it does not fit VRAM. Not built.**
      the headroom-and-stress ruling, a design decision for the slots' count and VRAM.
   3. The pictures that differ in the dumps (st1 d5-d7 after the trap; st2 d4-d6, st3 d6-d7, st4 d7) are those
      objects.
+  **`Native_ClearStageBitRows` written** (vram.s, hand-ported from 024F:2DF: four words from zTemp08-09 + zTemp0F's
+  high nibble, $10 apart, each ANDed with StageClearBitLo/Hi by zTemp0F's low nibble through NVReadWord/NVWriteWord,
+  zTemp0F on by $23). Seed 1 again: no trap; 9,692 frames finished (7,280 before, stopped at g 7,276); the ending's
+  objects still have no slot or place (slot misses 18,200, unplaced 28,254: the kinds' budget, next).
   **Video**: build/snes/shots/native-4c-50s.mp4 (50.0 s from power-on, 512 x 448, 60.0988 frames a second, sound at
   48 kHz from the core: snesbox `--wav`, `--raw` piped to ffmpeg).
 - **A per-frame band line** (the OBSEL switch chosen each frame from where the objects are): in 799 of the 1,466

@@ -22,7 +22,7 @@
 .include "ram.inc"
 .include "homes.inc"
 
-.export Native_SetVramAddresses, Native_AndVramData, Native_OrVramData, Native_BlendStageTileRows
+.export Native_SetVramAddresses, Native_AndVramData, Native_OrVramData, Native_BlendStageTileRows, Native_ClearStageBitRows
 .export NVReadWord, NVWriteWord, NativeTileOpWord, Native_WriteTile, Native_SetVramFromScript, Native_NextVramLine
 .import NativeMapWrite, NativeTileWord
 
@@ -764,6 +764,55 @@ Native_BlendStageTileRows:
     jsr NVPutN
     lda f:NV+NVHi
     cpy #$05
+    rts
+
+; ClearStageBitRows (024F:2DF; its overlay's tables StageClearBitLo $9327 and StageClearBitHi $932F, bank $6B at its
+; logical address in bank $40): four words, from zTemp08-09 + zTemp0F's high nibble, $10 apart, each ANDed with the
+; stage's bit (by zTemp0F's low nibble: its low byte with StageClearBitLo, its high with StageClearBitHi); zTemp0F
+; then moves on by $23. Entry: X kept. Exit: A zTemp0F's new value, N and Z from it, Y the stage index, C and V from
+; that add.
+.a8
+.i8
+Native_ClearStageBitRows:
+    lda z:zTemp0F
+    and #$0F
+    tay
+    lda z:zTemp0F
+    lsr a
+    lsr a
+    lsr a
+    lsr a
+    clc
+    adc z:zTemp08
+    sta z:zTemp0A
+    lda z:zTemp09
+    sta z:zTemp0B
+    lda #$04
+    sta z:zTemp0E
+@row:
+    phx
+    phy
+    ldx z:zTemp0A
+    ldy z:zTemp0B
+    jsr Native_SetVramAddresses
+    ply
+    phy
+    ldx a:StageClearBitLo,y     ; the word ANDed: low byte with X, high with Y
+    lda a:StageClearBitHi,y
+    tay
+    jsr Native_AndVramData
+    ply
+    plx
+    lda z:zTemp0A
+    clc
+    adc #$10
+    sta z:zTemp0A
+    dec z:zTemp0E
+    bne @row
+    lda z:zTemp0F
+    clc
+    adc #$23
+    sta z:zTemp0F
     rts
 
 ; SetStageTileVramAddress (024E:687): the step zTemp04 (rounded down to even) picks a word of StageTileVramAddress

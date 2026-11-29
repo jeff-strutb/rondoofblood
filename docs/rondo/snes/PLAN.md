@@ -135,6 +135,51 @@ phase and no phase switch. Measured on this branch (the tool's output):
   (the calls through the stage overlay's vectors in the sound driver's banks, a codemap state the native
   sound calls no longer produce but whose copies are still translated).
 
+## 5.2 Saves (Jeff's direction, 2026-11-28; design, not built)
+
+The original keeps one backup file in the System Card's backup RAM through the card's `bm_*` calls:
+`BackupRead` (0048:424) reads it to RAM at `SaveBuffer` ($7D00, kernel bank $6A), $90 bytes, under the file
+name at $6C9A; `BackupWrite` (0048:443) deletes the old file and writes $7D00 back when `bm_free` leaves room
+for $92 bytes; `BackupFormat` (0048:47A) formats the backup RAM. The game's own save code works only on the RAM
+copy: `SaveProgress` (0045:3D7) reads the file, copies the character's progress into the slot `zSaveSlot`
+names (`SaveSlotOffsets`, $53D4: where each slot lies in the file; `StagesReached` $3F43 and `StagesVisited`
+$3F4D, stage bits by character, are what it copies) and writes it back; `SaveScore` (0045:3E1) first adds the
+stage's score to the slot's BCD total (`SaveScoreTotal`, $7D1F), stopping at 999999.
+
+Natively: the file is the same $90 bytes, kept in battery-backed BW-RAM at $43:F000-$43:F08F (outside every
+home and buffer native.py and native.inc place), with a two-byte check word after it ($43:F090) standing for
+the card's file header (present and whole). `Native_BackupRead` copies it to $40:7D00 (the game's
+`SaveBuffer`, at its logical address in bank $40) and answers as `bm_read` does (found / not found, from the
+check word); `Native_BackupWrite` copies $40:7D00 back and writes the check word, answering as the original's
+path through `bm_delete`, `bm_free` and `bm_write` does with room always there; `Native_BackupFormat` clears the
+file and its check word. `SaveProgress` and `SaveScore` stay translated logic. Nothing of the card's BRAM
+format (its header, directory or free count) exists at run time. Cart header: map mode $23, cart type **$35**
+(SA-1, RAM, battery) in place of $34, RAM size $08 (256 KB, all of BW-RAM, of which 146 bytes are the save).
+
+## 5.3 Scenes and cutscenes (Jeff's direction, 2026-11-28; design, not built)
+
+The opening, the endings and the in-stage scenes are drawn by the game's scene engine from disc data, with
+ADPCM voices. They are ported as the stages are: the scene engine's code translated by native.py for each
+scene's memory (codemap builds one per load sequence), its pictures through the SNES's own video (tilemaps,
+OAM, CGRAM, HDMA, mode 3 where a scene needs more than eight background palettes: the opening's worst frame
+needs 13, CENSUS.md), large graphics streamed through the **MSU-1 data port** (read by the S-CPU, which alone
+reaches MSU-1: CENSUS.md) instead of placed in ROM, and the voices as MSU-1 audio through the sound agent's
+mailbox.
+
+What loads, from codemap's scene list (95 scenes; `Memories.layers`' sequences; measured with codemap, sizes
+are the sectors each scene's ops read, 2 KB each): the boot's $04 (80 KB) and $06 (192 KB, one overlay call);
+the scene sequences the mode code loads on the boot's: $05 (16 KB), $07-$09 (24 + 192 + 64 KB), $5C/$5D (192 +
+24 KB), $5E (152 KB), $0E/$0F (192 + 32 KB), $0C/$0D (192 + 24 KB), $0A/$0B (192 + 24 KB), $02/$03 (192 + 24
+KB), $58/$59 (192 + 88 KB), $5A/$5B (192 + 88 KB); each of the 96 KB-sector scenes ($02, $06, $08, $0A, $0C,
+$0E, $58, $5A, $5C) makes the overlay call $82, which runs a VRAM list (graphics that native.py's build turns
+into SNES data). The stages' scenes ($10-$57: 8 sectors for a stage's small part, 73-89 for its overlay,
+calls $80/$81) are the stage path's.
+
+Not yet established, and to be read from the scene engine's code before building: which sequence is which
+scene (the opening, each ending, the in-stage scenes), what each draws per frame, and how much of its data the
+scene engine reads while it plays (the bytes per frame the MSU-1 data port must stream), as opposed to what it
+loads before. The numbers above are what is loaded before a scene runs.
+
 ## 6. Risks
 
 1. **Pointer widths** (section 4): rebuilding pointer tables changes data layout; every reader must be

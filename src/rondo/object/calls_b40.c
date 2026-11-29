@@ -112,7 +112,9 @@ static uint8_t random_about(uint8_t mask, uint8_t centre, uint16_t ret)
 static void negate_if_facing_left(uint8_t slot)
 {
     if (RD8(OBJ->facing_left[slot]) != 0) {
-        (void)NegateVelocityX(slot);                         /* a tail jump */
+        jsr_push(0xBEAF);                                    /* a JSR, then the RTS */
+        (void)NegateVelocityX(slot);
+        jsr_pop();
     }
 }
 
@@ -723,7 +725,9 @@ void RideWaterThrowing09EB(uint8_t slot)
     start_at_place(WATER_PIECE_KIND, slot, WATER_PIECE_SLOT, 0xB4A1);
     wr8(LevelYHi, 0);
     wr8(RasterWaterWanted, 0);
-    ClearObject(slot);                                       /* a tail jump */
+    jsr_push(0xB4AA);                                        /* a JSR, then the RTS */
+    ClearObject(slot);
+    jsr_pop();
 }
 
 void abi_RideWaterThrowing09EB(void)

@@ -30,7 +30,7 @@ void HalveWhenHit161D(uint8_t slot);
 void abi_HalveWhenHit161D(void);
 void HitStopAndClearNext161D(uint8_t slot);
 void abi_HitStopAndClearNext161D(void);
-void CountStateWhenHit18DB(uint8_t slot);
+bool CountStateWhenHit18DB(uint8_t slot);
 void abi_CountStateWhenHit18DB(void);
 
 #endif

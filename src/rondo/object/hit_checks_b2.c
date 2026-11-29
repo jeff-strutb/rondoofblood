@@ -10,45 +10,20 @@
 #include "stage_enemies_l8.h"
 #include "hit_checks_b2.h"
 
-static void lda(uint8_t value) { cpu.a = value; abi_nz(value); }
-static void ldy(uint8_t value) { cpu.y = value; abi_nz(value); }
-static void iny(void) { ldy((uint8_t)(cpu.y + 1)); }
-
-static void cmp(uint8_t reg, uint8_t value)
-{
-    abi_flag(P_C, reg >= value);
-    abi_nz((uint8_t)(reg - value));
-}
-
-static void clear_slot_in_y(uint16_t ret)
-{
-    jsr_push(ret);
-    ClearObjectInY(cpu.y);
-    jsr_pop();
-}
-
-/* LDA of OBJ_HIT_STATUS and AND #$80: true when bit 7 is set. */
 static bool hit_bit(uint8_t slot)
 {
-    lda(RD8(OBJ->hit_status[slot]));
-    lda((uint8_t)(cpu.a & 0x80));
-    return cpu.a != 0;
+    return (RD8(OBJ->hit_status[slot]) & 0x80) != 0;
 }
 
-/* LDA of OBJ_STATE and CMP: true when the state is under the limit. */
 static bool state_under(uint8_t slot, uint8_t limit)
 {
-    lda(RD8(OBJ->state[slot]));
-    cmp(cpu.a, limit);
-    return cpu.a < limit;
+    return RD8(OBJ->state[slot]) < limit;
 }
 
 static void sta_state(uint8_t slot, uint8_t value)
 {
-    lda(value);
-    WR8(OBJ->state[slot], cpu.a);
+    WR8(OBJ->state[slot], value);
 }
-
 
 /*
  * @routine 0EBC:5FF ToState6WhenHitOrAway0EBC
@@ -61,19 +36,19 @@ static void sta_state(uint8_t slot, uint8_t value)
  */
 void ToState6WhenHitOrAway0EBC(uint8_t slot)
 {
+    uint8_t high;
+
     if (!hit_bit(slot)) {
-        lda(RD8(OBJ->y_hi[slot]));
-        if (cpu.a == 0) {
+        high = RD8(OBJ->y_hi[slot]);
+        if (high == 0) {
             return;
         }
-        if ((cpu.a & 0x80) == 0) {
-            lda(RD8(OBJ->y_lo[slot]));
-            if ((cpu.a & 0x80) == 0) {
+        if ((high & 0x80) == 0) {
+            if ((RD8(OBJ->y_lo[slot]) & 0x80) == 0) {
                 return;
             }
         } else {
-            lda(RD8(OBJ->y_lo[slot]));
-            if ((cpu.a & 0x80) != 0) {
+            if ((RD8(OBJ->y_lo[slot]) & 0x80) != 0) {
                 return;
             }
         }
@@ -97,27 +72,22 @@ void abi_ToState6WhenHitOrAway0EBC(void)
  */
 void HitBecomesKind38_0EBD(uint8_t slot)
 {
-    uint8_t stored, event, byte;
-    bool marked;
+    uint8_t previous, stored, event, byte;
 
     if (!hit_bit(slot)) {
         return;
     }
-    cpu.x = (uint8_t)(cpu.x - 1);
-    abi_nz(cpu.x);
+    previous = (uint8_t)(slot - 1);
     jsr_push(0xC253);
-    marked = RecordObjectEvent(cpu.x, &stored, &event, &byte);
-    abi_ended(l8_of_event(marked, stored, event, byte));
+    (void)RecordObjectEvent(previous, &stored, &event, &byte);
     jsr_pop();
     jsr_push(0xC256);
-    ClearObject(cpu.x);
+    ClearObject(previous);
     jsr_pop();
-    cpu.x = (uint8_t)(cpu.x + 1);
-    abi_nz(cpu.x);
-    lda(0x38);
-    WR8(OBJ->kind[cpu.x], cpu.a);
-    sta_state(cpu.x, 6);
-    WR8(OBJ->frame[cpu.x], 0);
+    WR8(OBJ->kind[slot], 0x38);
+    sta_state(slot, 6);
+    WR8(OBJ->frame[slot], 0);
+    cpu.x = slot;                               /* the routine there takes the object */
     run_routine(0xC97E);
 }
 
@@ -137,30 +107,24 @@ void abi_HitBecomesKind38_0EBD(void)
  */
 void KeepNearScreen13FC(uint8_t slot)
 {
-    lda(RD8(OBJ->x_hi[slot]));
-    cmp(cpu.a, 0xFE);
-    if (cpu.a == 0xFE) {
-        lda(0xFF);
-        WR8(OBJ->x_hi[slot], cpu.a);
+    uint8_t high;
+
+    high = RD8(OBJ->x_hi[slot]);
+    if (high == 0xFE) {
+        WR8(OBJ->x_hi[slot], 0xFF);
         return;
     }
-    cmp(cpu.a, 0x02);
-    if (cpu.a == 0x02) {
-        lda(0x01);
-        WR8(OBJ->x_hi[slot], cpu.a);
+    if (high == 0x02) {
+        WR8(OBJ->x_hi[slot], 0x01);
         return;
     }
-    lda(RD8(OBJ->y_hi[slot]));
-    cmp(cpu.a, 0xFE);
-    if (cpu.a == 0xFE) {
-        lda(0xFF);
-        WR8(OBJ->y_hi[slot], cpu.a);
+    high = RD8(OBJ->y_hi[slot]);
+    if (high == 0xFE) {
+        WR8(OBJ->y_hi[slot], 0xFF);
         return;
     }
-    cmp(cpu.a, 0x02);
-    if (cpu.a == 0x02) {
-        lda(0x01);
-        WR8(OBJ->y_hi[slot], cpu.a);
+    if (high == 0x02) {
+        WR8(OBJ->y_hi[slot], 0x01);
     }
 }
 
@@ -182,9 +146,7 @@ void ToState4WhenSlot16Marked13FC(uint8_t slot)
     if (!state_under(slot, 4)) {
         return;
     }
-    lda(RD8(OBJ->hit_status[0x10]));
-    lda((uint8_t)(cpu.a & 0x80));
-    if (cpu.a == 0) {
+    if (!hit_bit(0x10)) {
         return;
     }
     sta_state(slot, 4);
@@ -206,24 +168,17 @@ void abi_ToState4WhenSlot16Marked13FC(void)
  */
 void HitBoxByFrameRange13FC(uint8_t slot)
 {
-    lda(RD8(OBJ->frame[slot]));
-    cmp(cpu.a, 0x44);
-    if (cpu.a >= 0x44) {
-        cmp(cpu.a, 0x48);
-        if (cpu.a < 0x48) {
-            lda(0x50);
-            WR8(OBJ->hitbox_dy[slot], cpu.a);
-            lda(0x0C);
-            WR8(OBJ->hitbox_half_w[slot], cpu.a);
-            lda(0x40);
-            WR8(OBJ->hitbox_half_h[slot], cpu.a);
-            return;
-        }
+    uint8_t frame = RD8(OBJ->frame[slot]);
+
+    if (frame >= 0x44 && frame < 0x48) {
+        WR8(OBJ->hitbox_dy[slot], 0x50);
+        WR8(OBJ->hitbox_half_w[slot], 0x0C);
+        WR8(OBJ->hitbox_half_h[slot], 0x40);
+        return;
     }
     WR8(OBJ->hitbox_dy[slot], 0);
-    lda(0x08);
-    WR8(OBJ->hitbox_half_w[slot], cpu.a);
-    WR8(OBJ->hitbox_half_h[slot], cpu.a);
+    WR8(OBJ->hitbox_half_w[slot], 0x08);
+    WR8(OBJ->hitbox_half_h[slot], 0x08);
 }
 
 void abi_HitBoxByFrameRange13FC(void)
@@ -242,29 +197,24 @@ void abi_HitBoxByFrameRange13FC(void)
  */
 void StartByPlayerSide161D(uint8_t slot)
 {
-    lda(RD8(OBJ->start_arg[slot]));
-    if (cpu.a == 0) {
-        lda(RD8(OBJ->x_lo[0]));
-        cmp(cpu.a, 0x80);
-        if (cpu.a < 0x80) {
+    uint8_t state;
+
+    if (RD8(OBJ->start_arg[slot]) == 0) {
+        if (RD8(OBJ->x_lo[0]) < 0x80) {
             return;
         }
     } else {
-        lda(RD8(OBJ->x_lo[0]));
-        cmp(cpu.a, 0x70);
-        if (cpu.a >= 0x70) {
+        if (RD8(OBJ->x_lo[0]) >= 0x70) {
             return;
         }
     }
-    cpu.y = RD8(OBJ->state[slot]);
-    abi_nz(cpu.y);
-    lda(rd8((uint16_t)(0xC058 + cpu.y)));
-    if (cpu.a == 0) {
+    state = RD8(OBJ->state[slot]);
+    if (rd8((uint16_t)(0xC058 + state)) == 0) {
         return;
     }
     WR8(OBJ->anim_step[slot], 0);
     WR8(OBJ->anim_timer[slot], 0);
-    INC8(OBJ->work_m[slot]);
+    (void)INC8(OBJ->work_m[slot]);
     sta_state(slot, 3);
     WR8(OBJ->substate[slot], 0);
 }
@@ -310,23 +260,20 @@ void abi_HitStopToState5_161D(void)
  */
 void FaceThePlayerEvery8_161D(uint8_t slot)
 {
-    lda(RD8(OBJ->work_f[slot]));
-    lda((uint8_t)(cpu.a & 0x07));
-    if (cpu.a != 0) {
+    uint8_t state;
+    SideResult side;
+
+    if ((RD8(OBJ->work_f[slot]) & 0x07) != 0) {
         return;
     }
-    cpu.y = RD8(OBJ->state[slot]);
-    abi_nz(cpu.y);
-    lda(rd8((uint16_t)(0xC5E8 + cpu.y)));
-    if (cpu.a == 0) {
+    state = RD8(OBJ->state[slot]);
+    if (rd8((uint16_t)(0xC5E8 + state)) == 0) {
         return;
     }
     jsr_push(0xC5E0);
-    side_of_player_exit_shim(SideOfPlayer(slot));
+    side = SideOfPlayer(slot);
     jsr_pop();
-    lda((uint8_t)(cpu.a & 0x01));
-    lda((uint8_t)(cpu.a ^ 0x01));
-    WR8(OBJ->facing_left[slot], cpu.a);
+    WR8(OBJ->facing_left[slot], (uint8_t)((side.sides & 0x01) ^ 0x01));
 }
 
 void abi_FaceThePlayerEvery8_161D(void)
@@ -344,19 +291,11 @@ void abi_FaceThePlayerEvery8_161D(void)
  */
 void HalveWhenHit161D(uint8_t slot)
 {
-    lda(RD8(OBJ->state[slot]));
-    cmp(cpu.a, 0x04);
-    if (cpu.a == 0x04) {
+    if (RD8(OBJ->state[slot]) == 0x04) {
         return;
     }
-    lda(RD8(OBJ->hit_taken[slot]));
-    cmp(cpu.a, 0x05);
-    if (cpu.a >= 0x05) {
-        uint8_t old = RD8(OBJ->work_h[slot]);
-
-        WR8(OBJ->work_h[slot], (uint8_t)(old >> 1));
-        abi_flag(P_C, (old & 1) != 0);
-        abi_nz((uint8_t)(old >> 1));
+    if (RD8(OBJ->hit_taken[slot]) >= 0x05) {
+        (void)LSR8(OBJ->work_h[slot]);
     }
 }
 
@@ -379,10 +318,9 @@ void HitStopAndClearNext161D(uint8_t slot)
     if (!hit_bit(slot) || !state_under(slot, 5)) {
         return;
     }
-    lda(cpu.x);
-    ldy(cpu.a);
-    iny();
-    clear_slot_in_y(0xC61E);
+    jsr_push(0xC61E);
+    ClearObjectInY((uint8_t)(slot + 1));
+    jsr_pop();
     WR8(OBJ->hitbox_on[slot], 0);
     WR8(OBJ->anim_step[slot], 0);
     WR8(OBJ->anim_timer[slot], 0);
@@ -403,18 +341,17 @@ void abi_HitStopAndClearNext161D(void)
  * WAITS: no.
  * Entry: X object. Exit: C set when taken; N and Z from the new state, else A 0 and Z; X kept.
  */
-void CountStateWhenHit18DB(uint8_t slot)
+bool CountStateWhenHit18DB(uint8_t slot)
 {
     if (hit_bit(slot)) {
-        abi_nz(INC8(OBJ->state[slot]));
+        (void)INC8(OBJ->state[slot]);
         WR8(OBJ->substate[slot], 0);
-        abi_flag(P_C, true);
-        return;
+        return true;
     }
-    abi_flag(P_C, false);
+    return false;
 }
 
 void abi_CountStateWhenHit18DB(void)
 {
-    CountStateWhenHit18DB(cpu.x);
+    abi_flag(P_C, CountStateWhenHit18DB(cpu.x));    /* its caller branches on C */
 }

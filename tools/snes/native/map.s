@@ -34,17 +34,16 @@ NativeMapWrite:
     .i16
     pha
     phx
-    pha
+    phy                         ; 1,s Y, 3,s X (the BAT address), 5,s A (the entry)
     txa
     and #$0FFF
     asl a
     tax
-    pla
+    lda 5,s
     sta f:BatWords,x            ; the entry as the game wrote it
-    lda 3,s
     jsr NativeBatEntry
     sta f:NativeScratch+14
-    lda 1,s
+    lda 3,s
     jsr MapFold                 ; X the place, Y the second place ($FFFF none)
     phy
     phx
@@ -66,6 +65,7 @@ NativeMapWrite:
     tax
     jsr MapPut
 @one:
+    ply                         ; the second place
     ply
     plx
     pla

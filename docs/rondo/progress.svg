@@ -1,11 +1,11 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="760" height="990" viewBox="0 0 760 990" font-family="-apple-system,Segoe UI,Helvetica,Arial,sans-serif">
 <rect width="760" height="990" fill="#ffffff"/>
-<text x="16" y="28" font-size="17" font-weight="600" fill="#24292f">Rondo of Blood: M1 99.5%  M2 98.2%</text>
+<text x="16" y="28" font-size="17" font-weight="600" fill="#24292f">Rondo of Blood: M1 99.5%  M2 99.5%</text>
 <text x="16" y="48" font-size="12" fill="#57606a">307,678 B of distinct code found so far, every copy counted once. Dark: M2. Light: M1 only. Grey: to do.</text>
 <text x="182" y="82" font-size="12" text-anchor="end" fill="#24292f" font-weight="600">Whole game</text>
 <rect x="190" y="70" width="480" height="16" rx="3" fill="#e6e9ed"/>
 <rect x="190" y="70" width="477.8" height="16" rx="3" fill="#8cb4f5"/>
-<rect x="190" y="70" width="471.4" height="16" rx="3" fill="#1f6feb"/>
+<rect x="190" y="70" width="477.7" height="16" rx="3" fill="#1f6feb"/>
 <text x="678" y="82" font-size="11" fill="#57606a">100% of 300.5 KB</text>
 <text x="182" y="110" font-size="12" text-anchor="end" fill="#24292f">Boot</text>
 <rect x="190" y="98" width="480" height="16" rx="3" fill="#e6e9ed"/>
@@ -40,7 +40,7 @@
 <text x="182" y="242" font-size="12" text-anchor="end" fill="#24292f">Stage 00</text>
 <rect x="190" y="230" width="480" height="16" rx="3" fill="#e6e9ed"/>
 <rect x="190" y="230" width="479.2" height="16" rx="3" fill="#8cb4f5"/>
-<rect x="190" y="230" width="464.5" height="16" rx="3" fill="#1f6feb"/>
+<rect x="190" y="230" width="479.2" height="16" rx="3" fill="#1f6feb"/>
 <text x="678" y="242" font-size="11" fill="#57606a">100% of 15.1 KB</text>
 <text x="182" y="264" font-size="12" text-anchor="end" fill="#24292f">Stage 02</text>
 <rect x="190" y="252" width="480" height="16" rx="3" fill="#e6e9ed"/>
@@ -60,7 +60,7 @@
 <text x="182" y="330" font-size="12" text-anchor="end" fill="#24292f">Stage 06</text>
 <rect x="190" y="318" width="480" height="16" rx="3" fill="#e6e9ed"/>
 <rect x="190" y="318" width="480.0" height="16" rx="3" fill="#8cb4f5"/>
-<rect x="190" y="318" width="468.6" height="16" rx="3" fill="#1f6feb"/>
+<rect x="190" y="318" width="479.3" height="16" rx="3" fill="#1f6feb"/>
 <text x="678" y="330" font-size="11" fill="#57606a">100% of 10.0 KB</text>
 <text x="182" y="352" font-size="12" text-anchor="end" fill="#24292f">Stage 07</text>
 <rect x="190" y="340" width="480" height="16" rx="3" fill="#e6e9ed"/>
@@ -70,7 +70,7 @@
 <text x="182" y="374" font-size="12" text-anchor="end" fill="#24292f">Stage 08</text>
 <rect x="190" y="362" width="480" height="16" rx="3" fill="#e6e9ed"/>
 <rect x="190" y="362" width="480.0" height="16" rx="3" fill="#8cb4f5"/>
-<rect x="190" y="362" width="472.0" height="16" rx="3" fill="#1f6feb"/>
+<rect x="190" y="362" width="480.0" height="16" rx="3" fill="#1f6feb"/>
 <text x="678" y="374" font-size="11" fill="#57606a">100% of 13.3 KB</text>
 <text x="182" y="396" font-size="12" text-anchor="end" fill="#24292f">Stage 09</text>
 <rect x="190" y="384" width="480" height="16" rx="3" fill="#e6e9ed"/>
@@ -85,7 +85,7 @@
 <text x="182" y="440" font-size="12" text-anchor="end" fill="#24292f">Stage 0B</text>
 <rect x="190" y="428" width="480" height="16" rx="3" fill="#e6e9ed"/>
 <rect x="190" y="428" width="480.0" height="16" rx="3" fill="#8cb4f5"/>
-<rect x="190" y="428" width="472.1" height="16" rx="3" fill="#1f6feb"/>
+<rect x="190" y="428" width="480.0" height="16" rx="3" fill="#1f6feb"/>
 <text x="678" y="440" font-size="11" fill="#57606a">100% of 9.5 KB</text>
 <text x="182" y="462" font-size="12" text-anchor="end" fill="#24292f">Stage 0C</text>
 <rect x="190" y="450" width="480" height="16" rx="3" fill="#e6e9ed"/>
@@ -200,6 +200,6 @@
 <text x="182" y="946" font-size="12" text-anchor="end" fill="#24292f">Not loaded</text>
 <rect x="190" y="934" width="480" height="16" rx="3" fill="#e6e9ed"/>
 <rect x="190" y="934" width="480.0" height="16" rx="3" fill="#8cb4f5"/>
-<rect x="190" y="934" width="441.9" height="16" rx="3" fill="#1f6feb"/>
+<rect x="190" y="934" width="480.0" height="16" rx="3" fill="#1f6feb"/>
 <text x="678" y="946" font-size="11" fill="#57606a">100% of 36.1 KB</text>
 </svg>

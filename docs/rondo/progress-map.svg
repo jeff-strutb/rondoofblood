@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="1200" height="812" viewBox="0 0 1200 812" font-family="-apple-system,Segoe UI,Helvetica,Arial,sans-serif">
 <rect width="1200" height="812" fill="#ffffff"/>
-<text x="8" y="22" font-size="16" font-weight="600" fill="#24292f">Rondo of Blood: M1 99.5%  M2 98.2%, every routine, sized by its code bytes</text>
+<text x="8" y="22" font-size="16" font-weight="600" fill="#24292f">Rondo of Blood: M1 99.5%  M2 99.5%, every routine, sized by its code bytes</text>
 <rect x="8" y="32" width="12" height="12" fill="#1f6feb"/>
 <text x="24" y="42" font-size="12" fill="#57606a">M2 (counts in M1 too)</text>
 <rect x="185" y="32" width="12" height="12" fill="#8cb4f5"/>
@@ -37,21 +37,21 @@
 <rect x="73.8" y="119.4" width="22.5" height="22.8" fill="#1f6feb"><title>HitTestObject026F  026F:483 at 9483  191 B  M2  [Not loaded]</title></rect>
 <rect x="96.8" y="119.4" width="22.5" height="22.8" fill="#1f6feb"><title>HitTestObject031F  031F:705 at 9705  191 B  M2  [Not loaded]</title></rect>
 <rect x="119.8" y="119.4" width="21.9" height="22.8" fill="#1f6feb"><title>StageClearedWalkOn026D  026D:4EB at 84EB  186 B  M2  [Not loaded]</title></rect>
-<rect x="142.2" y="119.4" width="21.2" height="22.8" fill="#8cb4f5"><title>EffectShade1845  1845:416 at 8416  180 B  M1  [Not loaded]</title></rect>
-<rect x="163.9" y="119.4" width="21.2" height="22.8" fill="#8cb4f5"><title>EffectShade0441  0441:407 at 8407  180 B  M1  [Not loaded]</title></rect>
+<rect x="142.2" y="119.4" width="21.2" height="22.8" fill="#1f6feb"><title>EffectShade1845  1845:416 at 8416  180 B  M2  [Not loaded]</title></rect>
+<rect x="163.9" y="119.4" width="21.2" height="22.8" fill="#1f6feb"><title>EffectShade0441  0441:407 at 8407  180 B  M2  [Not loaded]</title></rect>
 <rect x="185.5" y="119.4" width="20.9" height="22.8" fill="#1f6feb"><title>StageOpeningStep152D  152E:3D5 at 8BD5  178 B  M2  [Not loaded]</title></rect>
 <rect x="206.9" y="119.4" width="20.2" height="22.8" fill="#1f6feb"><title>StepStageFrame026E  026E:323 at 8B23  172 B  M2  [Not loaded]</title></rect>
 <rect x="227.6" y="119.4" width="20.2" height="22.8" fill="#1f6feb"><title>StepStageFrame031E  031E:323 at 8B23  172 B  M2  [Not loaded]</title></rect>
 <rect x="248.3" y="119.4" width="20.1" height="22.8" fill="#1f6feb"><title>StageLoadScreen152D  152D:685 at 8685  171 B  M2  [Not loaded]</title></rect>
-<rect x="1.5" y="142.7" width="22.0" height="20.6" fill="#8cb4f5"><title>EffectFade1845  1845:36D at 836D  169 B  M1  [Not loaded]</title></rect>
-<rect x="24.0" y="142.7" width="22.0" height="20.6" fill="#8cb4f5"><title>EffectFade1AA0  1AA0:36D at 836D  169 B  M1  [Not loaded]</title></rect>
-<rect x="46.4" y="142.7" width="22.0" height="20.6" fill="#8cb4f5"><title>EffectFade1B91  1B91:362 at 8362  169 B  M1  [Not loaded]</title></rect>
-<rect x="68.9" y="142.7" width="22.0" height="20.6" fill="#8cb4f5"><title>EffectFade1C2F  1C2F:36D at 836D  169 B  M1  [Not loaded]</title></rect>
-<rect x="91.4" y="142.7" width="22.0" height="20.6" fill="#8cb4f5"><title>EffectFade1DDA  1DDA:36D at 836D  169 B  M1  [Not loaded]</title></rect>
-<rect x="113.9" y="142.7" width="22.0" height="20.6" fill="#8cb4f5"><title>EffectFade25F7  25F7:362 at 8362  169 B  M1  [Not loaded]</title></rect>
-<rect x="136.3" y="142.7" width="22.0" height="20.6" fill="#8cb4f5"><title>EffectFade0441  0441:35E at 835E  169 B  M1  [Not loaded]</title></rect>
-<rect x="158.8" y="142.7" width="22.0" height="20.6" fill="#8cb4f5"><title>EffectFade0651  0651:35E at 835E  169 B  M1  [Not loaded]</title></rect>
-<rect x="181.3" y="142.7" width="22.0" height="20.6" fill="#8cb4f5"><title>EffectFade1231  1231:35E at 835E  169 B  M1  [Not loaded]</title></rect>
+<rect x="1.5" y="142.7" width="22.0" height="20.6" fill="#1f6feb"><title>EffectFade1845  1845:36D at 836D  169 B  M2  [Not loaded]</title></rect>
+<rect x="24.0" y="142.7" width="22.0" height="20.6" fill="#1f6feb"><title>EffectFade1AA0  1AA0:36D at 836D  169 B  M2  [Not loaded]</title></rect>
+<rect x="46.4" y="142.7" width="22.0" height="20.6" fill="#1f6feb"><title>EffectFade1B91  1B91:362 at 8362  169 B  M2  [Not loaded]</title></rect>
+<rect x="68.9" y="142.7" width="22.0" height="20.6" fill="#1f6feb"><title>EffectFade1C2F  1C2F:36D at 836D  169 B  M2  [Not loaded]</title></rect>
+<rect x="91.4" y="142.7" width="22.0" height="20.6" fill="#1f6feb"><title>EffectFade1DDA  1DDA:36D at 836D  169 B  M2  [Not loaded]</title></rect>
+<rect x="113.9" y="142.7" width="22.0" height="20.6" fill="#1f6feb"><title>EffectFade25F7  25F7:362 at 8362  169 B  M2  [Not loaded]</title></rect>
+<rect x="136.3" y="142.7" width="22.0" height="20.6" fill="#1f6feb"><title>EffectFade0441  0441:35E at 835E  169 B  M2  [Not loaded]</title></rect>
+<rect x="158.8" y="142.7" width="22.0" height="20.6" fill="#1f6feb"><title>EffectFade0651  0651:35E at 835E  169 B  M2  [Not loaded]</title></rect>
+<rect x="181.3" y="142.7" width="22.0" height="20.6" fill="#1f6feb"><title>EffectFade1231  1231:35E at 835E  169 B  M2  [Not loaded]</title></rect>
 <rect x="203.8" y="142.7" width="21.7" height="20.6" fill="#1f6feb"><title>EffectShade14E1  14E1:3BB at 83BB  167 B  M2  [Not loaded]</title></rect>
 <rect x="226.0" y="142.7" width="21.7" height="20.6" fill="#1f6feb"><title>EffectShade1531  1531:3B0 at 83B0  167 B  M2  [Not loaded]</title></rect>
 <rect x="248.2" y="142.7" width="20.2" height="20.6" fill="#1f6feb"><title>StageHitTestObject3CD  03CF:55F at 955F  156 B  M2  [Not loaded]</title></rect>
@@ -69,9 +69,9 @@
 <rect x="230.0" y="163.9" width="19.1" height="19.7" fill="#1f6feb"><title>TallyReveal3CD  03CF:19D at 919D  141 B  M2  [Not loaded]</title></rect>
 <rect x="249.6" y="163.9" width="18.8" height="19.7" fill="#1f6feb"><title>EffectFlash14E1  14E1:4DC at 84DC  139 B  M2  [Not loaded]</title></rect>
 <rect x="1.5" y="184.1" width="19.3" height="19.2" fill="#1f6feb"><title>EffectFlash1531  1531:4D1 at 84D1  139 B  M2  [Not loaded]</title></rect>
-<rect x="21.3" y="184.1" width="19.3" height="19.2" fill="#8cb4f5"><title>EffectFlash1845  1845:544 at 8544  139 B  M1  [Not loaded]</title></rect>
+<rect x="21.3" y="184.1" width="19.3" height="19.2" fill="#1f6feb"><title>EffectFlash1845  1845:544 at 8544  139 B  M2  [Not loaded]</title></rect>
 <rect x="41.1" y="184.1" width="19.3" height="19.2" fill="#1f6feb"><title>TallyReveal031F  031F:390 at 9390  139 B  M2  [Not loaded]</title></rect>
-<rect x="60.9" y="184.1" width="19.3" height="19.2" fill="#8cb4f5"><title>EffectFlash0441  0441:535 at 8535  139 B  M1  [Not loaded]</title></rect>
+<rect x="60.9" y="184.1" width="19.3" height="19.2" fill="#1f6feb"><title>EffectFlash0441  0441:535 at 8535  139 B  M2  [Not loaded]</title></rect>
 <rect x="80.7" y="184.1" width="19.2" height="19.2" fill="#1f6feb"><title>BlendStageScoreRows026F  026F:16A at 916A  138 B  M2  [Not loaded]</title></rect>
 <rect x="100.3" y="184.1" width="19.2" height="19.2" fill="#1f6feb"><title>BlendStageScoreRows031F  031F:15E at 915E  138 B  M2  [Not loaded]</title></rect>
 <rect x="120.0" y="184.1" width="18.4" height="19.2" fill="#1f6feb"><title>TallyCell152D  152F:22C at 922C  133 B  M2  [Not loaded]</title></rect>
@@ -128,14 +128,14 @@
 <rect x="53.5" y="221.5" width="16.4" height="15.8" fill="#1f6feb"><title>ExpandStageLists122F  122F:235 at 9235  98 B  M2  [Not loaded]</title></rect>
 <rect x="70.4" y="221.5" width="16.0" height="15.8" fill="#1f6feb"><title>EffectList14E1  14E1:2A7 at 82A7  96 B  M2  [Not loaded]</title></rect>
 <rect x="87.0" y="221.5" width="16.0" height="15.8" fill="#1f6feb"><title>EffectList1531  1531:29C at 829C  96 B  M2  [Not loaded]</title></rect>
-<rect x="103.5" y="221.5" width="16.0" height="15.8" fill="#8cb4f5"><title>EffectList1845  1845:2F4 at 82F4  96 B  M1  [Not loaded]</title></rect>
+<rect x="103.5" y="221.5" width="16.0" height="15.8" fill="#1f6feb"><title>EffectList1845  1845:2F4 at 82F4  96 B  M2  [Not loaded]</title></rect>
 <rect x="120.0" y="221.5" width="16.0" height="15.8" fill="#1f6feb"><title>TerrainLookup026F  026F:5CD at 95CD  96 B  M2  [Not loaded]</title></rect>
 <rect x="136.6" y="221.5" width="16.0" height="15.8" fill="#1f6feb"><title>TerrainLookup1A2F  1A2F:5CD at 95CD  96 B  M2  [Not loaded]</title></rect>
 <rect x="153.1" y="221.5" width="16.0" height="15.8" fill="#1f6feb"><title>TerrainLookup1B8F  1B8F:5CD at 95CD  96 B  M2  [Not loaded]</title></rect>
 <rect x="169.7" y="221.5" width="16.0" height="15.8" fill="#1f6feb"><title>TerrainLookup1CEF  1CEF:5CD at 95CD  96 B  M2  [Not loaded]</title></rect>
 <rect x="186.2" y="221.5" width="16.0" height="15.8" fill="#1f6feb"><title>TerrainLookup0320  0320:04F at 984F  96 B  M2  [Not loaded]</title></rect>
 <rect x="202.8" y="221.5" width="16.0" height="15.8" fill="#1f6feb"><title>TerrainLookup0440  0440:04F at 984F  96 B  M2  [Not loaded]</title></rect>
-<rect x="219.3" y="221.5" width="16.0" height="15.8" fill="#8cb4f5"><title>EffectList0441  0441:2E5 at 82E5  96 B  M1  [Not loaded]</title></rect>
+<rect x="219.3" y="221.5" width="16.0" height="15.8" fill="#1f6feb"><title>EffectList0441  0441:2E5 at 82E5  96 B  M2  [Not loaded]</title></rect>
 <rect x="235.8" y="221.5" width="16.0" height="15.8" fill="#1f6feb"><title>TerrainLookup064F  064F:5CD at 95CD  96 B  M2  [Not loaded]</title></rect>
 <rect x="252.4" y="221.5" width="16.0" height="15.8" fill="#1f6feb"><title>TerrainLookup10E0  10E0:04F at 984F  96 B  M2  [Not loaded]</title></rect>
 <rect x="36.6" y="237.8" width="15.5" height="16.4" fill="#1f6feb"><title>TerrainLookup122F  122F:5CD at 95CD  96 B  M2  [Not loaded]</title></rect>
@@ -229,15 +229,15 @@
 <rect x="80.1" y="317.6" width="12.4" height="12.1" fill="#1f6feb"><title>GateWaitPlayer152D  1530:12B at 992B  58 B  M2  [Not loaded]</title></rect>
 <rect x="80.1" y="330.2" width="12.4" height="12.1" fill="#1f6feb"><title>EffectColour1531  1531:497 at 8497  58 B  M2  [Not loaded]</title></rect>
 <rect x="80.1" y="342.8" width="12.4" height="12.1" fill="#1f6feb"><title>EffectColour1551  1551:4A2 at 84A2  58 B  M2  [Not loaded]</title></rect>
-<rect x="80.1" y="355.4" width="12.4" height="12.1" fill="#8cb4f5"><title>EffectColour1845  1845:50A at 850A  58 B  M1  [Not loaded]</title></rect>
+<rect x="80.1" y="355.4" width="12.4" height="12.1" fill="#1f6feb"><title>EffectColour1845  1845:50A at 850A  58 B  M2  [Not loaded]</title></rect>
 <rect x="80.1" y="368.0" width="12.4" height="12.1" fill="#1f6feb"><title>StageWalkOutScroll026D  026D:465 at 8465  58 B  M2  [Not loaded]</title></rect>
-<rect x="80.1" y="380.6" width="12.4" height="12.1" fill="#8cb4f5"><title>EffectColour1B91  1B91:4FF at 84FF  58 B  M1  [Not loaded]</title></rect>
-<rect x="80.1" y="393.2" width="12.4" height="12.1" fill="#8cb4f5"><title>EffectColour25F7  25F7:4FF at 84FF  58 B  M1  [Not loaded]</title></rect>
+<rect x="80.1" y="380.6" width="12.4" height="12.1" fill="#1f6feb"><title>EffectColour1B91  1B91:4FF at 84FF  58 B  M2  [Not loaded]</title></rect>
+<rect x="80.1" y="393.2" width="12.4" height="12.1" fill="#1f6feb"><title>EffectColour25F7  25F7:4FF at 84FF  58 B  M2  [Not loaded]</title></rect>
 <rect x="80.1" y="405.8" width="12.4" height="12.1" fill="#1f6feb"><title>StageSubStepCleared3CD  03CD:283 at 8283  58 B  M2  [Not loaded]</title></rect>
 <rect x="80.1" y="418.3" width="12.4" height="12.1" fill="#1f6feb"><title>StageClearedWalk3CD  03CD:48A at 848A  58 B  M2  [Not loaded]</title></rect>
-<rect x="80.1" y="430.9" width="12.4" height="12.1" fill="#8cb4f5"><title>EffectColour0441  0441:4FB at 84FB  58 B  M1  [Not loaded]</title></rect>
-<rect x="80.1" y="443.5" width="12.4" height="12.1" fill="#8cb4f5"><title>EffectColour0651  0651:4FB at 84FB  58 B  M1  [Not loaded]</title></rect>
-<rect x="93.0" y="279.4" width="12.4" height="12.1" fill="#8cb4f5"><title>EffectColour1231  1231:4FB at 84FB  58 B  M1  [Not loaded]</title></rect>
+<rect x="80.1" y="430.9" width="12.4" height="12.1" fill="#1f6feb"><title>EffectColour0441  0441:4FB at 84FB  58 B  M2  [Not loaded]</title></rect>
+<rect x="80.1" y="443.5" width="12.4" height="12.1" fill="#1f6feb"><title>EffectColour0651  0651:4FB at 84FB  58 B  M2  [Not loaded]</title></rect>
+<rect x="93.0" y="279.4" width="12.4" height="12.1" fill="#1f6feb"><title>EffectColour1231  1231:4FB at 84FB  58 B  M2  [Not loaded]</title></rect>
 <rect x="105.9" y="279.4" width="12.2" height="12.1" fill="#1f6feb"><title>StageStart026D  026D:02D at 802D  57 B  M2  [Not loaded]</title></rect>
 <rect x="118.6" y="279.4" width="12.2" height="12.1" fill="#1f6feb"><title>StageStart1A2D  1A2D:02D at 802D  57 B  M2  [Not loaded]</title></rect>
 <rect x="131.2" y="279.4" width="12.2" height="12.1" fill="#1f6feb"><title>StageStart1B8D  1B8D:02D at 802D  57 B  M2  [Not loaded]</title></rect>
@@ -314,9 +314,9 @@
 <rect x="117.1" y="356.2" width="10.4" height="9.8" fill="#1f6feb"><title>TallyDigits3CD  03CF:175 at 9175  40 B  M2  [Not loaded]</title></rect>
 <rect x="117.1" y="366.5" width="10.4" height="9.6" fill="#1f6feb"><title>EffectFlashEnd14E1  14E1:567 at 8567  39 B  M2  [Not loaded]</title></rect>
 <rect x="117.1" y="376.6" width="10.4" height="9.6" fill="#1f6feb"><title>EffectRestoreColours1531  1531:55C at 855C  39 B  M2  [Not loaded]</title></rect>
-<rect x="117.1" y="386.6" width="10.4" height="9.6" fill="#8cb4f5"><title>EffectFlashEnd1845  1845:5CF at 85CF  39 B  M1  [Not loaded]</title></rect>
-<rect x="117.1" y="396.7" width="10.4" height="9.6" fill="#8cb4f5"><title>EffectFlashEnd1A31  1A31:5EB at 85EB  39 B  M1  [Not loaded]</title></rect>
-<rect x="117.1" y="406.8" width="10.4" height="9.6" fill="#8cb4f5"><title>EffectFlashEnd0441  0441:5C0 at 85C0  39 B  M1  [Not loaded]</title></rect>
+<rect x="117.1" y="386.6" width="10.4" height="9.6" fill="#1f6feb"><title>EffectFlashEnd1845  1845:5CF at 85CF  39 B  M2  [Not loaded]</title></rect>
+<rect x="117.1" y="396.7" width="10.4" height="9.6" fill="#1f6feb"><title>EffectFlashEnd1A31  1A31:5EB at 85EB  39 B  M2  [Not loaded]</title></rect>
+<rect x="117.1" y="406.8" width="10.4" height="9.6" fill="#1f6feb"><title>EffectFlashEnd0441  0441:5C0 at 85C0  39 B  M2  [Not loaded]</title></rect>
 <rect x="117.1" y="416.9" width="10.4" height="9.3" fill="#1f6feb"><title>StageSubStepDeath152D  152D:122 at 8122  38 B  M2  [Not loaded]</title></rect>
 <rect x="117.1" y="426.7" width="10.4" height="9.3" fill="#1f6feb"><title>StageSubModeOpening152D  152D:5C4 at 85C4  38 B  M2  [Not loaded]</title></rect>
 <rect x="117.1" y="436.5" width="10.4" height="9.3" fill="#1f6feb"><title>EffectStep1845  1845:2AE at 82AE  38 B  M2  [Not loaded]</title></rect>
@@ -529,7 +529,7 @@
 <rect x="236.1" y="382.1" width="6.1" height="6.3" fill="#1f6feb"><title>StageHudSound152D  152E:081 at 8881  16 B  M2  [Not loaded]</title></rect>
 <rect x="242.6" y="382.1" width="6.1" height="6.3" fill="#1f6feb"><title>StageSubModeTally152D  152F:0F8 at 90F8  16 B  M2  [Not loaded]</title></rect>
 <rect x="249.2" y="382.1" width="6.1" height="6.3" fill="#1f6feb"><title>EffectDispatch1531  1531:282 at 8282  16 B  M2  [Not loaded]</title></rect>
-<rect x="255.8" y="382.1" width="6.1" height="6.3" fill="#8cb4f5"><title>EffectDispatch1845  1845:2DA at 82DA  16 B  M1  [Not loaded]</title></rect>
+<rect x="255.8" y="382.1" width="6.1" height="6.3" fill="#1f6feb"><title>EffectDispatch1845  1845:2DA at 82DA  16 B  M2  [Not loaded]</title></rect>
 <rect x="262.4" y="382.1" width="6.1" height="6.3" fill="#1f6feb"><title>StepScrollAndRunObjects026E  026E:205 at 8A05  16 B  M2  [Not loaded]</title></rect>
 <rect x="195.0" y="388.9" width="6.1" height="6.3" fill="#1f6feb"><title>StageGateShow026F  0270:1FD at 99FD  16 B  M2  [Not loaded]</title></rect>
 <rect x="195.0" y="395.8" width="6.1" height="6.3" fill="#1f6feb"><title>TallyStockBonus031F  031F:514 at 9514  16 B  M2  [Not loaded]</title></rect>
@@ -537,7 +537,7 @@
 <rect x="195.0" y="409.5" width="6.1" height="6.3" fill="#1f6feb"><title>StageHudStart3CD  03CE:285 at 8A85  16 B  M2  [Not loaded]</title></rect>
 <rect x="195.0" y="416.3" width="6.1" height="6.3" fill="#1f6feb"><title>StageHudSound3CD  03CE:321 at 8B21  16 B  M2  [Not loaded]</title></rect>
 <rect x="195.0" y="423.1" width="6.1" height="6.3" fill="#1f6feb"><title>StageSubModeTally3CD  03CF:0FD at 90FD  16 B  M2  [Not loaded]</title></rect>
-<rect x="195.0" y="430.0" width="6.1" height="6.3" fill="#8cb4f5"><title>EffectDispatch0441  0441:2CB at 82CB  16 B  M1  [Not loaded]</title></rect>
+<rect x="195.0" y="430.0" width="6.1" height="6.3" fill="#1f6feb"><title>EffectDispatch0441  0441:2CB at 82CB  16 B  M2  [Not loaded]</title></rect>
 <rect x="195.0" y="436.8" width="6.1" height="5.9" fill="#1f6feb"><title>StageRouteSetUpB14DD  14DE:05B at 885B  15 B  M2  [Not loaded]</title></rect>
 <rect x="195.0" y="443.3" width="6.1" height="5.9" fill="#1f6feb"><title>AddToListWord14E1  14E1:102 at 8102  15 B  M2  [Not loaded]</title></rect>
 <rect x="195.0" y="449.7" width="6.1" height="5.9" fill="#1f6feb"><title>VramListFromTable14E1  14E1:111 at 8111  15 B  M2  [Not loaded]</title></rect>
@@ -550,20 +550,20 @@
 <rect x="201.5" y="429.2" width="5.8" height="6.2" fill="#1f6feb"><title>VramListFromTable1551  1551:111 at 8111  15 B  M2  [Not loaded]</title></rect>
 <rect x="201.5" y="435.9" width="5.8" height="6.2" fill="#1f6feb"><title>StagePauseCdThenStock026D  026D:7BA at 87BA  15 B  M2  [Not loaded]</title></rect>
 <rect x="201.5" y="442.7" width="5.8" height="6.2" fill="#1f6feb"><title>SetStageTileVramAddress026E  026E:63D at 8E3D  15 B  M2  [Not loaded]</title></rect>
-<rect x="201.5" y="449.4" width="5.8" height="6.2" fill="#8cb4f5"><title>VramListFromTable1A31  1A31:142 at 8142  15 B  M1  [Not loaded]</title></rect>
-<rect x="207.8" y="388.9" width="6.3" height="5.7" fill="#8cb4f5"><title>VramListFromTable1B91  1B91:142 at 8142  15 B  M1  [Not loaded]</title></rect>
+<rect x="201.5" y="449.4" width="5.8" height="6.2" fill="#1f6feb"><title>VramListFromTable1A31  1A31:142 at 8142  15 B  M2  [Not loaded]</title></rect>
+<rect x="207.8" y="388.9" width="6.3" height="5.7" fill="#1f6feb"><title>VramListFromTable1B91  1B91:142 at 8142  15 B  M2  [Not loaded]</title></rect>
 <rect x="214.6" y="388.9" width="6.3" height="5.7" fill="#1f6feb"><title>SetStageTileVramAddress031E  031E:63D at 8E3D  15 B  M2  [Not loaded]</title></rect>
 <rect x="221.4" y="388.9" width="6.3" height="5.7" fill="#1f6feb"><title>StageSubModeTally031F  031F:2F1 at 92F1  15 B  M2  [Not loaded]</title></rect>
-<rect x="228.2" y="388.9" width="6.3" height="5.7" fill="#8cb4f5"><title>VramListFromTable25F7  25F7:142 at 8142  15 B  M1  [Not loaded]</title></rect>
+<rect x="228.2" y="388.9" width="6.3" height="5.7" fill="#1f6feb"><title>VramListFromTable25F7  25F7:142 at 8142  15 B  M2  [Not loaded]</title></rect>
 <rect x="235.0" y="388.9" width="6.3" height="5.7" fill="#1f6feb"><title>StagePauseCdThenStock3CD  03CD:7A8 at 87A8  15 B  M2  [Not loaded]</title></rect>
 <rect x="241.8" y="388.9" width="6.3" height="5.7" fill="#1f6feb"><title>StageRouteSetUpB3CD  03CE:05B at 885B  15 B  M2  [Not loaded]</title></rect>
 <rect x="248.5" y="388.9" width="6.3" height="5.7" fill="#1f6feb"><title>StageBossBar3CD  03CE:36A at 8B6A  15 B  M2  [Not loaded]</title></rect>
 <rect x="255.3" y="388.9" width="6.3" height="5.7" fill="#1f6feb"><title>StageDigitAddress3CD  03CE:4FA at 8CFA  15 B  M2  [Not loaded]</title></rect>
 <rect x="262.1" y="388.9" width="6.3" height="5.7" fill="#1f6feb"><title>TileStepRow3CD  03D0:035 at 9835  15 B  M2  [Not loaded]</title></rect>
 <rect x="207.8" y="395.1" width="6.1" height="5.9" fill="#1f6feb"><title>GateStart3CD  03D0:1CC at 99CC  15 B  M2  [Not loaded]</title></rect>
-<rect x="207.8" y="401.5" width="6.1" height="5.9" fill="#8cb4f5"><title>VramListFromTable0441  0441:142 at 8142  15 B  M1  [Not loaded]</title></rect>
-<rect x="207.8" y="407.8" width="6.1" height="5.9" fill="#8cb4f5"><title>VramListFromTable0651  0651:142 at 8142  15 B  M1  [Not loaded]</title></rect>
-<rect x="207.8" y="414.2" width="6.1" height="5.9" fill="#8cb4f5"><title>VramListFromTable1231  1231:142 at 8142  15 B  M1  [Not loaded]</title></rect>
+<rect x="207.8" y="401.5" width="6.1" height="5.9" fill="#1f6feb"><title>VramListFromTable0441  0441:142 at 8142  15 B  M2  [Not loaded]</title></rect>
+<rect x="207.8" y="407.8" width="6.1" height="5.9" fill="#1f6feb"><title>VramListFromTable0651  0651:142 at 8142  15 B  M2  [Not loaded]</title></rect>
+<rect x="207.8" y="414.2" width="6.1" height="5.9" fill="#1f6feb"><title>VramListFromTable1231  1231:142 at 8142  15 B  M2  [Not loaded]</title></rect>
 <rect x="207.8" y="420.5" width="6.1" height="5.4" fill="#1f6feb"><title>StageRouteSetUpA14DD  14DE:04D at 884D  14 B  M2  [Not loaded]</title></rect>
 <rect x="207.8" y="426.5" width="6.1" height="5.4" fill="#1f6feb"><title>StageRouteSetUpA152D  152D:619 at 8619  14 B  M2  [Not loaded]</title></rect>
 <rect x="207.8" y="432.4" width="6.1" height="5.4" fill="#1f6feb"><title>StageStartMusic026D  026D:066 at 8066  14 B  M2  [Not loaded]</title></rect>
@@ -1159,8 +1159,8 @@
 <rect x="1.5" y="789.4" width="25.8" height="20.6" fill="#1f6feb"><title>FlyInAndAnnounce025B  025B:36F at B36F  210 B  M2  [Stage 00]</title></rect>
 <rect x="27.8" y="658.0" width="21.0" height="24.0" fill="#1f6feb"><title>StageClearedNextRoom  024D:513 at 8513  200 B  M2  [Stage 00]</title></rect>
 <rect x="27.8" y="682.5" width="21.0" height="22.9" fill="#1f6feb"><title>HitTestObject  024F:466 at 9466  191 B  M2  [Stage 00]</title></rect>
-<rect x="27.8" y="705.9" width="21.0" height="21.6" fill="#8cb4f5"><title>(not filed)  0251:40B at 840B  180 B  M1  [Stage 00]</title></rect>
-<rect x="27.8" y="727.9" width="21.0" height="21.3" fill="#8cb4f5"><title>(not filed)  0251:560 at 8560  178 B  M1  [Stage 00]</title></rect>
+<rect x="27.8" y="705.9" width="21.0" height="21.6" fill="#1f6feb"><title>(not filed)  0251:40B at 840B  180 B  M2  [Stage 00]</title></rect>
+<rect x="27.8" y="727.9" width="21.0" height="21.3" fill="#1f6feb"><title>(not filed)  0251:560 at 8560  178 B  M2  [Stage 00]</title></rect>
 <rect x="27.8" y="749.7" width="21.0" height="20.6" fill="#1f6feb"><title>StepStageFrame  024E:36D at 8B6D  172 B  M2  [Stage 00]</title></rect>
 <rect x="27.8" y="770.8" width="21.0" height="20.2" fill="#1f6feb"><title>EffectFade0251  0251:362 at 8362  169 B  M2  [Stage 00]</title></rect>
 <rect x="27.8" y="791.5" width="21.0" height="18.5" fill="#1f6feb"><title>(not filed)  024F:67F at 967F  155 B  M2  [Stage 00]</title></rect>
@@ -1170,7 +1170,7 @@
 <rect x="49.3" y="729.6" width="16.0" height="21.6" fill="#1f6feb"><title>BlendStageScoreRows  024F:1AC at 91AC  138 B  M2  [Stage 00]</title></rect>
 <rect x="49.3" y="751.7" width="16.0" height="21.6" fill="#1f6feb"><title>StepScrollThenMoveOrFadeOut  025A:7DE at AFDE  138 B  M2  [Stage 00]</title></rect>
 <rect x="49.3" y="773.7" width="16.0" height="20.9" fill="#1f6feb"><title>StepStageEnding  024E:7C4 at 8FC4  134 B  M2  [Stage 00]</title></rect>
-<rect x="49.3" y="795.2" width="16.0" height="14.8" fill="#8cb4f5"><title>(not filed)  0251:2E9 at 82E9  96 B  M1  [Stage 00]</title></rect>
+<rect x="49.3" y="795.2" width="16.0" height="14.8" fill="#1f6feb"><title>(not filed)  0251:2E9 at 82E9  96 B  M2  [Stage 00]</title></rect>
 <rect x="65.8" y="658.0" width="12.1" height="4.8" fill="#d0d7de"><title>(not filed)  0251:2E9 at 82E9  25 B  to do  [Stage 00]</title></rect>
 <rect x="65.8" y="663.2" width="12.1" height="24.5" fill="#1f6feb"><title>StepStageSequence  024E:6ED at 8EED  119 B  M2  [Stage 00]</title></rect>
 <rect x="65.8" y="688.2" width="12.1" height="24.5" fill="#1f6feb"><title>DrawBlockRow  0256:0D5 at A8D5  119 B  M2  [Stage 00]</title></rect>
@@ -1484,8 +1484,8 @@
 <rect x="258.2" y="775.7" width="4.8" height="4.4" fill="#1f6feb"><title>(not filed)  0250:1A7 at 99A7  10 B  M2  [Stage 00]</title></rect>
 <rect x="263.6" y="775.7" width="4.8" height="4.4" fill="#1f6feb"><title>(not filed)  0250:1B1 at 99B1  10 B  M2  [Stage 00]</title></rect>
 <rect x="236.8" y="780.7" width="4.6" height="4.6" fill="#1f6feb"><title>StageGateWaitRoom  0250:255 at 9A55  10 B  M2  [Stage 00]</title></rect>
-<rect x="236.8" y="785.8" width="4.6" height="4.6" fill="#8cb4f5"><title>(not filed)  0251:539 at 8539  10 B  M1  [Stage 00]</title></rect>
-<rect x="236.8" y="791.0" width="4.6" height="4.6" fill="#8cb4f5"><title>(not filed)  0251:543 at 8543  10 B  M1  [Stage 00]</title></rect>
+<rect x="236.8" y="785.8" width="4.6" height="4.6" fill="#1f6feb"><title>(not filed)  0251:539 at 8539  10 B  M2  [Stage 00]</title></rect>
+<rect x="236.8" y="791.0" width="4.6" height="4.6" fill="#1f6feb"><title>(not filed)  0251:543 at 8543  10 B  M2  [Stage 00]</title></rect>
 <rect x="236.8" y="796.1" width="4.6" height="4.6" fill="#1f6feb"><title>DrawScriptBThenClear025A  025A:39C at AB9C  10 B  M2  [Stage 00]</title></rect>
 <rect x="236.8" y="801.2" width="4.6" height="4.1" fill="#1f6feb"><title>StageStartMusicBoss  024D:06E at 806E  9 B  M2  [Stage 00]</title></rect>
 <rect x="236.8" y="805.9" width="4.6" height="4.1" fill="#1f6feb"><title>StageStartMusicByStage  024D:079 at 8079  9 B  M2  [Stage 00]</title></rect>
@@ -1551,7 +1551,7 @@
 <rect x="271.9" y="170.5" width="22.8" height="20.6" fill="#1f6feb"><title>RideAboveOwner0D60  0D60:138 at D938  184 B  M2  [Stage 08]</title></rect>
 <rect x="271.9" y="191.6" width="22.8" height="19.4" fill="#1f6feb"><title>StartOrRoamNearPlayer0D5E  0D5E:77E at CF7E  173 B  M2  [Stage 08]</title></rect>
 <rect x="271.9" y="211.4" width="22.8" height="19.0" fill="#1f6feb"><title>SwingAtAngle0D5C  0D5C:6CF at BECF  170 B  M2  [Stage 08]</title></rect>
-<rect x="271.9" y="231.0" width="22.8" height="18.9" fill="#8cb4f5"><title>(not filed)  0D51:362 at 8362  169 B  M1  [Stage 08]</title></rect>
+<rect x="271.9" y="231.0" width="22.8" height="18.9" fill="#1f6feb"><title>(not filed)  0D51:362 at 8362  169 B  M2  [Stage 08]</title></rect>
 <rect x="295.2" y="67.5" width="20.7" height="18.0" fill="#1f6feb"><title>BuildChainOfKindBA0D5C  0D5C:5B3 at BDB3  147 B  M2  [Stage 08]</title></rect>
 <rect x="316.4" y="67.5" width="19.3" height="18.0" fill="#1f6feb"><title>SwitchPressedByStanding0D5D  0D5D:320 at C320  137 B  M2  [Stage 08]</title></rect>
 <rect x="336.2" y="67.5" width="18.4" height="18.0" fill="#1f6feb"><title>SwingAndSpeedUp0D5C  0D5C:433 at BC33  131 B  M2  [Stage 08]</title></rect>
@@ -1616,7 +1616,7 @@
 <rect x="324.2" y="226.3" width="12.6" height="11.5" fill="#1f6feb"><title>SwaySlotArgBySine0D5D  0D5D:02D at C02D  59 B  M2  [Stage 08]</title></rect>
 <rect x="324.2" y="238.3" width="12.6" height="11.5" fill="#1f6feb"><title>StartLobTowardPlayerB  0D5E:3B2 at CBB2  59 B  M2  [Stage 08]</title></rect>
 <rect x="337.3" y="114.8" width="12.0" height="12.1" fill="#1f6feb"><title>DrawBlockListToVram0D6C  0D6C:3C6 at DBC6  59 B  M2  [Stage 08]</title></rect>
-<rect x="349.8" y="114.8" width="11.8" height="12.1" fill="#8cb4f5"><title>(not filed)  0D51:4FF at 84FF  58 B  M1  [Stage 08]</title></rect>
+<rect x="349.8" y="114.8" width="11.8" height="12.1" fill="#1f6feb"><title>(not filed)  0D51:4FF at 84FF  58 B  M2  [Stage 08]</title></rect>
 <rect x="362.2" y="114.8" width="11.8" height="12.1" fill="#1f6feb"><title>MoveChainOfNine0D5B  0D5B:4ED at B4ED  58 B  M2  [Stage 08]</title></rect>
 <rect x="374.5" y="114.8" width="11.8" height="12.1" fill="#1f6feb"><title>ShootKind9COnCount0D5D  0D5D:724 at C724  58 B  M2  [Stage 08]</title></rect>
 <rect x="386.8" y="114.8" width="11.6" height="12.1" fill="#1f6feb"><title>DropItemWhenHitD  0D59:2C5 at A2C5  57 B  M2  [Stage 08]</title></rect>
@@ -3862,7 +3862,7 @@
 <rect x="536.3" y="245.3" width="26.3" height="24.3" fill="#1f6feb"><title>SteerAroundSlotPoint0A9C  0A9C:01E at B81E  250 B  M2  [Stage 06]</title></rect>
 <rect x="563.1" y="245.3" width="23.5" height="24.3" fill="#1f6feb"><title>LoadStageEntryI  0A8E:152 at 8952  224 B  M2  [Stage 06]</title></rect>
 <rect x="587.1" y="245.3" width="18.0" height="24.3" fill="#1f6feb"><title>ShakeThenDropOnPair0A9C  0A9C:475 at BC75  173 B  M2  [Stage 06]</title></rect>
-<rect x="605.6" y="245.3" width="17.6" height="24.3" fill="#8cb4f5"><title>(not filed)  0A91:362 at 8362  169 B  M1  [Stage 06]</title></rect>
+<rect x="605.6" y="245.3" width="17.6" height="24.3" fill="#1f6feb"><title>(not filed)  0A91:362 at 8362  169 B  M2  [Stage 06]</title></rect>
 <rect x="473.5" y="270.1" width="18.5" height="15.7" fill="#1f6feb"><title>TerrainLookupAltE  0A8F:60B at 960B  116 B  M2  [Stage 06]</title></rect>
 <rect x="492.5" y="270.1" width="18.0" height="15.7" fill="#1f6feb"><title>EnterFromScreenEdge0A9D  0A9D:62E at C62E  113 B  M2  [Stage 06]</title></rect>
 <rect x="511.1" y="270.1" width="16.7" height="15.7" fill="#1f6feb"><title>PlaceAndStartSixKind2B0A9A  0A9A:70B at AF0B  105 B  M2  [Stage 06]</title></rect>
@@ -3907,7 +3907,7 @@
 <rect x="572.1" y="300.2" width="12.7" height="11.8" fill="#1f6feb"><title>BounceAtWalls  0A9A:33A at AB3A  61 B  M2  [Stage 06]</title></rect>
 <rect x="585.3" y="300.2" width="12.7" height="11.8" fill="#1f6feb"><title>HopTowardPlayer0AA0  0AA0:142 at D942  61 B  M2  [Stage 06]</title></rect>
 <rect x="598.4" y="300.2" width="12.2" height="11.8" fill="#1f6feb"><title>LeapTowardPlayer0A9E  0A9E:395 at CB95  59 B  M2  [Stage 06]</title></rect>
-<rect x="611.2" y="300.2" width="12.0" height="11.8" fill="#8cb4f5"><title>(not filed)  0A91:4FF at 84FF  58 B  M1  [Stage 06]</title></rect>
+<rect x="611.2" y="300.2" width="12.0" height="11.8" fill="#1f6feb"><title>(not filed)  0A91:4FF at 84FF  58 B  M2  [Stage 06]</title></rect>
 <rect x="502.2" y="312.5" width="11.2" height="12.6" fill="#1f6feb"><title>LastPartBecomeKind2C0A9B  0A9B:2D8 at B2D8  58 B  M2  [Stage 06]</title></rect>
 <rect x="502.2" y="325.6" width="11.2" height="12.4" fill="#1f6feb"><title>DropItemWhenHitH  0A99:2C5 at A2C5  57 B  M2  [Stage 06]</title></rect>
 <rect x="502.2" y="338.5" width="11.2" height="12.4" fill="#1f6feb"><title>FlyThenBecomeKind9B0A9E  0A9E:3FF at CBFF  57 B  M2  [Stage 06]</title></rect>
@@ -4838,7 +4838,7 @@
 <rect x="952.5" y="245.3" width="12.0" height="12.1" fill="#1f6feb"><title>StartRevealObject117A  117A:764 at AF64  61 B  M2  [Stage 0B]</title></rect>
 <rect x="965.0" y="245.3" width="12.0" height="12.1" fill="#1f6feb"><title>ListByWorkIStomp117E  117E:45E at CC5E  61 B  M2  [Stage 0B]</title></rect>
 <rect x="977.5" y="245.3" width="11.8" height="12.1" fill="#1f6feb"><title>FlyTillLevel117C  117C:00E at B80E  60 B  M2  [Stage 0B]</title></rect>
-<rect x="989.8" y="245.3" width="11.6" height="12.1" fill="#8cb4f5"><title>StartAtRandomSpeedAndHeight  1173:299 at 9299  59 B  M1  [Stage 0B]</title></rect>
+<rect x="989.8" y="245.3" width="11.6" height="12.1" fill="#1f6feb"><title>StartAtRandomSpeedAndHeight  1173:299 at 9299  59 B  M2  [Stage 0B]</title></rect>
 <rect x="1001.9" y="245.3" width="11.4" height="12.1" fill="#1f6feb"><title>ThrowOnCounts117D  117D:799 at C799  58 B  M2  [Stage 0B]</title></rect>
 <rect x="888.5" y="257.9" width="11.9" height="11.6" fill="#1f6feb"><title>StartKind9EOnCount117F  117F:6DD at D6DD  58 B  M2  [Stage 0B]</title></rect>
 <rect x="888.5" y="270.0" width="11.9" height="11.4" fill="#1f6feb"><title>DropItemWhenHitE  1179:2C5 at A2C5  57 B  M2  [Stage 0B]</title></rect>
@@ -4867,7 +4867,7 @@
 <rect x="900.8" y="313.1" width="11.0" height="10.3" fill="#1f6feb"><title>RaiseSlot67_117F  117F:72F at D72F  48 B  M2  [Stage 0B]</title></rect>
 <rect x="900.8" y="323.9" width="11.0" height="10.1" fill="#1f6feb"><title>ExpandStageVramRunsS  116E:082 at 8882  47 B  M2  [Stage 0B]</title></rect>
 <rect x="900.8" y="334.5" width="11.0" height="10.1" fill="#1f6feb"><title>BounceTwiceOnLanding117C  117C:548 at BD48  47 B  M2  [Stage 0B]</title></rect>
-<rect x="900.8" y="345.1" width="11.0" height="9.9" fill="#8cb4f5"><title>StartPieceInSlotsFrom28  1173:1D6 at 91D6  46 B  M1  [Stage 0B]</title></rect>
+<rect x="900.8" y="345.1" width="11.0" height="9.9" fill="#1f6feb"><title>StartPieceInSlotsFrom28  1173:1D6 at 91D6  46 B  M2  [Stage 0B]</title></rect>
 <rect x="900.8" y="355.5" width="11.0" height="9.9" fill="#1f6feb"><title>SelectBlockTablesM  1176:00F at A80F  46 B  M2  [Stage 0B]</title></rect>
 <rect x="900.8" y="365.8" width="11.0" height="9.9" fill="#1f6feb"><title>PlaceAtLevelWhenCount117B  117B:14A at B14A  46 B  M2  [Stage 0B]</title></rect>
 <rect x="912.3" y="269.8" width="10.1" height="10.7" fill="#1f6feb"><title>LaunchAtPlayerSide117D  117D:19C at C19C  46 B  M2  [Stage 0B]</title></rect>
@@ -4881,7 +4881,7 @@
 <rect x="994.4" y="269.8" width="9.2" height="10.7" fill="#1f6feb"><title>SpeedXTowardTarget117B  117B:26F at B26F  42 B  M2  [Stage 0B]</title></rect>
 <rect x="1004.1" y="269.8" width="9.2" height="10.7" fill="#1f6feb"><title>AnimateMoveThenSetUpNextStepB  117B:737 at B737  42 B  M2  [Stage 0B]</title></rect>
 <rect x="912.3" y="280.9" width="9.4" height="10.4" fill="#1f6feb"><title>LoadAndStart30_117E  117E:221 at CA21  42 B  M2  [Stage 0B]</title></rect>
-<rect x="912.3" y="291.9" width="9.4" height="10.2" fill="#8cb4f5"><title>SwingOnCosineThenLeapAtPlayer  1173:2E0 at 92E0  41 B  M1  [Stage 0B]</title></rect>
+<rect x="912.3" y="291.9" width="9.4" height="10.2" fill="#1f6feb"><title>SwingOnCosineThenLeapAtPlayer  1173:2E0 at 92E0  41 B  M2  [Stage 0B]</title></rect>
 <rect x="912.3" y="302.5" width="9.4" height="10.2" fill="#1f6feb"><title>TurnAround117B  117B:68D at B68D  41 B  M2  [Stage 0B]</title></rect>
 <rect x="912.3" y="313.2" width="9.4" height="10.2" fill="#1f6feb"><title>ListKeepingPace117E  117E:4D9 at CCD9  41 B  M2  [Stage 0B]</title></rect>
 <rect x="912.3" y="323.9" width="9.4" height="10.2" fill="#1f6feb"><title>HitBoxByFrameRow117F  117F:2D4 at D2D4  41 B  M2  [Stage 0B]</title></rect>
@@ -5011,7 +5011,7 @@
 <rect x="984.6" y="364.5" width="6.8" height="5.6" fill="#1f6feb"><title>FacePlayerInStates117F_296  117F:296 at D296  17 B  M2  [Stage 0B]</title></rect>
 <rect x="984.6" y="370.5" width="6.8" height="5.2" fill="#1f6feb"><title>BecomeType9CWhenAnimationEndsB  117C:0BB at B8BB  16 B  M2  [Stage 0B]</title></rect>
 <rect x="991.9" y="352.4" width="5.4" height="6.1" fill="#1f6feb"><title>VramListFromTableT  1171:142 at 8142  15 B  M2  [Stage 0B]</title></rect>
-<rect x="997.7" y="352.4" width="5.0" height="6.1" fill="#8cb4f5"><title>LoadObjectRecordFromTable  1173:12C at 912C  14 B  M1  [Stage 0B]</title></rect>
+<rect x="997.7" y="352.4" width="5.0" height="6.1" fill="#1f6feb"><title>LoadObjectRecordFromTable  1173:12C at 912C  14 B  M2  [Stage 0B]</title></rect>
 <rect x="1003.2" y="352.4" width="5.0" height="6.1" fill="#1f6feb"><title>ListThenMove117E_10F  117E:10F at C90F  14 B  M2  [Stage 0B]</title></rect>
 <rect x="1008.7" y="352.4" width="4.6" height="6.1" fill="#1f6feb"><title>SoundEveryFourthFrameC  117C:001 at B801  13 B  M2  [Stage 0B]</title></rect>
 <rect x="991.9" y="358.9" width="4.9" height="5.3" fill="#1f6feb"><title>RunThrowerInBank4_117A  117A:40A at AC0A  12 B  M2  [Stage 0B]</title></rect>

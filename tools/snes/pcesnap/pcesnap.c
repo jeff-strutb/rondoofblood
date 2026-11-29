@@ -20,7 +20,13 @@
  *   (the SNES's 34-per-line count: a 16-wide sprite is 2, a 32-wide one 4), the most PC Engine
  *   16-pixel cells on a line (its own limit is 16), background palettes in the BAT cells on the screen at
  *   the frame's last scroll, background palettes anywhere in the BAT, colour-table palettes holding any
- *   non-zero colour (background, sprite), and VDC CR.
+ *   non-zero colour (background, sprite), VDC CR, then: the most SNES objects on one line (sizes 16x16 and
+ *   32x32: a 32x16 sprite is two objects across, every other shape one), the distinct 16x16 pattern cells
+ *   the shown sprites use, the masks of the sprite palettes and of the background palettes (on the screen,
+ *   in the BAT), and four work RAM bytes: zStage ($2081), zStageRequested ($20A1), zGameMode ($2030) and
+ *   zRasterEffect ($2045).
+ *
+ *   cc -O2 -I RONDO/tools/toolchains/src/pce/libretro-common/include -o build/snes/pcesnap tools/snes/pcesnap/pcesnap.c   (RONDO: the rondoofblood checkout)
  */
 #include <dlfcn.h>
 #include <stdarg.h>
@@ -184,6 +190,8 @@ static int census_on;
 static unsigned w16(const uint8_t *p, unsigned i) { return p[2 * i] | p[2 * i + 1] << 8; }
 static unsigned reg(unsigned r) { const uint8_t *p = snap + 65536 * 2 + 512 + 1024 + 4 * r; return p[0] | p[1] << 8; }
 
+static const uint8_t *wram(void) { return core_bank(0xF8); }
+
 static void census(void)
 {
     core_video(snap);
@@ -191,28 +199,46 @@ static void census(void)
     unsigned cr = reg(2), mwr = reg(6), hdr = reg(8), vdr = reg(10), bxr = reg(4), byr = reg(5);
     unsigned sw = ((hdr & 0x7F) + 1) * 8, sh = (vdr & 0x1FF) + 1;
     if (sh > 263) sh = 263;
-    unsigned shown = 0, size[2][4] = { { 0 } }, spal = 0, line[512] = { 0 }, sliv[512] = { 0 }, cell[512] = { 0 };
+    static uint8_t cellseen[1024];
+    memset(cellseen, 0, sizeof cellseen);
+    unsigned shown = 0, size[2][3] = { { 0 } }, spal = 0, cells = 0;
+    unsigned line[512] = { 0 }, sliv[512] = { 0 }, cell[512] = { 0 }, sobj[512] = { 0 };
+    /* the core's own decode (vdc.cpp sprite_height_tab, sprite_height_no_mask): CGY 0 16 lines, 1 32, 2 and 3
+     * 64; the pattern number is word 2 bits 1-10, its low bit dropped for CGX 1, bits 1-2 for 64 lines */
+    static const unsigned htab[4] = { 16, 32, 64, 64 }, hmask[4] = { ~0u, ~2u, ~6u, ~6u };
     for (unsigned i = 0; i < 64; i++) {
         unsigned y = w16(sat, 4 * i) & 0x3FF, x = w16(sat, 4 * i + 1) & 0x3FF, a = w16(sat, 4 * i + 3);
-        unsigned w = a & 0x100 ? 32 : 16, h = 16 << ((a >> 12) & 3);
-        if (((a >> 12) & 3) == 2) h = 64;           /* CGY 2 is 64 lines, as 3 is */
+        unsigned w = a & 0x100 ? 32 : 16, cgy = (a >> 12) & 3, h = htab[cgy];
         int sy = (int)y - 64, sx = (int)x - 32;
         if (sy + (int)h <= 0 || sy >= (int)sh || sx + (int)w <= 0 || sx >= (int)sw)
             continue;
         shown++;
         size[w == 32][h == 16 ? 0 : h == 32 ? 1 : 2]++;
         spal |= 1u << (a & 15);
+        unsigned no = (w16(sat, 4 * i + 2) >> 1) & 0x3FF;
+        if (w == 32) no &= ~1u;
+        no &= hmask[cgy];
+        for (unsigned dy = 0; dy < h / 16; dy++)
+            for (unsigned dx = 0; dx < w / 16; dx++) {
+                unsigned c = (no + dx + 2 * dy) & 0x3FF;
+                if (!cellseen[c]) { cellseen[c] = 1; cells++; }
+            }
+        /* SNES objects on a line with the sizes 16x16 and 32x32: a 32x16 is two 16x16 side by side, the
+         * other shapes one object across (16x32, 16x64 a column of 16x16; 32x64 two 32x32) */
+        unsigned per_line = (w == 32 && h == 16) ? 2 : 1;
         for (int l = sy < 0 ? 0 : sy; l < sy + (int)h && l < (int)sh; l++) {
             line[l]++;
             sliv[l] += w / 8;
             cell[l] += w / 16;
+            sobj[l] += per_line;
         }
     }
-    unsigned ml = 0, ms = 0, mc = 0;
+    unsigned ml = 0, ms = 0, mc = 0, mo = 0;
     for (unsigned l = 0; l < sh; l++) {
         if (line[l] > ml) ml = line[l];
         if (sliv[l] > ms) ms = sliv[l];
         if (cell[l] > mc) mc = cell[l];
+        if (sobj[l] > mo) mo = sobj[l];
     }
     static const unsigned widths[4] = { 32, 64, 128, 128 };
     unsigned bw = widths[(mwr >> 4) & 3], bh = mwr & 0x40 ? 64 : 32;
@@ -220,7 +246,9 @@ static void census(void)
     for (unsigned r = 0; r < bh; r++)
         for (unsigned c = 0; c < bw; c++)
             all |= 1u << (w16(vram, r * bw + c) >> 12);
-    for (unsigned py = 0; py < sh; py += 8)
+    /* every BAT cell under the screen at the frame's last scroll, the fine scroll's extra row and column
+     * included */
+    for (unsigned py = 0; py < sh + 8; py += 8)
         for (unsigned px = 0; px < sw + 8; px += 8) {
             unsigned r = ((byr + py) / 8) % bh, c = ((bxr + px) / 8) % bw;
             vis |= 1u << (w16(vram, r * bw + c) >> 12);
@@ -232,10 +260,12 @@ static void census(void)
                 if (p < 16) bgp |= 1u << p; else spp |= 1u << (p - 16);
                 break;
             }
-    fprintf(census_f, "%lu,%u,%u,%u,%u,%u,%u,%u,%u,%u,%u,%u,%u,%u,%u,%u,%u,%04X\n", frames, shown,
-            size[0][0], size[0][1], size[0][2], size[1][0], size[1][1], size[1][2],
+    const uint8_t *z = wram();
+    fprintf(census_f, "%lu,%u,%u,%u,%u,%u,%u,%u,%u,%u,%u,%u,%u,%u,%u,%u,%u,%04X,%u,%u,%04X,%04X,%04X,%02X,%02X,%02X,%02X\n",
+            frames, shown, size[0][0], size[0][1], size[0][2], size[1][0], size[1][1], size[1][2],
             __builtin_popcount(spal), ml, ms, mc, __builtin_popcount(vis), __builtin_popcount(all),
-            __builtin_popcount(bgp), __builtin_popcount(spp), sw, cr);
+            __builtin_popcount(bgp), __builtin_popcount(spp), sw, cr, mo, cells, spal, vis, all,
+            z ? z[0x81] : 0, z ? z[0xA1] : 0, z ? z[0x30] : 0, z ? z[0x45] : 0);
 }
 
 static void run(unsigned long n)
@@ -464,7 +494,8 @@ int main(int argc, char **argv)
     }
     fprintf(census_f, "frame,sprites,s16x16,s16x32,s16x64,s32x16,s32x32,s32x64,spr_palettes,max_line_sprites,"
                       "max_line_slivers,max_line_cells,bg_palettes_screen,bg_palettes_bat,ct_bg_palettes,"
-                      "ct_spr_palettes,screen_w,cr\n");
+                      "ct_spr_palettes,screen_w,cr,max_line_snes_objects,sprite_cells,spr_pal_mask,bg_pal_mask_screen,"
+                      "bg_pal_mask_bat,stage,stage_requested,game_mode,raster_effect\n");
     int rc = run_script(script);
     fclose(census_f);
     fprintf(stderr, "pcesnap: %lu frames\n", frames);

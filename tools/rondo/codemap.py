@@ -1472,13 +1472,36 @@ def progress(disc, mems, maps, cps):
             stretch[-1][1] = x + 1
         else:
             stretch.append([x, x + 1])
+    # a stretch can copy part of a routine, run across two, or be moved with no JSR and no absolute operand into
+    # itself (needs_origin False): match it piece by piece, from each place to as far as the bytes agree
+    filed_byte = set()
+    anywhere = {}                           # the next 8 bytes -> a filed byte there, at any run address
+    for p in filed_:
+        filed_byte.update(range(p["disc"], p["disc"] + p["end"]))
+        for o in range(p["end"]):
+            anywhere.setdefault(buf[p["disc"] + o:p["disc"] + o + 8], p["disc"] + o)
     for a, b in stretch:
         r = runs_of.get(a)
-        t = None if r is None else at_run.get((r, buf[a:a + 8]))
-        if t is None or t == a or buf[a:b] != buf[t:t + (b - a)]:
+        if r is None:
             continue
-        for j in range(b - a):
-            canon.setdefault(a + j, t + j)
+        x = a
+        while x < b:
+            rr = (r + x - a) & 0xFFFF
+            t, moved = at_run.get((rr, buf[x:x + 8])), False
+            if t is None or t == x:
+                t, moved = anywhere.get(buf[x:x + 8]), True
+            if t is None or t == x or chain(t) == x:
+                x += 1
+                continue
+            n = 0
+            while x + n < b and t + n in filed_byte and buf[x + n] == buf[t + n]:
+                n += 1
+            if moved and (x not in runs_of or needs_origin(disc, x, rr, n)):
+                x += 1
+                continue
+            for j in range(n):
+                canon.setdefault(x + j, t + j)
+            x += max(n, 1)
     for done in (done1, done2):
         for x in [x for x in done if x in canon]:
             done.add(root(x))

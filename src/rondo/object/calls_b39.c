@@ -66,16 +66,18 @@ static void fall_by(uint8_t slot, uint8_t step)
     WR8(OBJ->vy_hi[slot], high.value);
 }
 
-static void negate_if_facing_left(uint8_t slot)
+static void negate_if_facing_left(uint8_t slot, uint16_t ret)
 {
     if (RD8(OBJ->facing_left[slot]) != 0) {
-        (void)NegateVelocityX(slot);                         /* a tail jump */
+        jsr_push(ret);                                       /* a JSR before the RTS */
+        (void)NegateVelocityX(slot);
+        jsr_pop();
     }
 }
 
 /* Leaps up, then at a speed by how far the player is, toward the player. */
 static void leap_by_distance(uint8_t slot, uint16_t speeds, uint8_t rise_hi, uint16_t ret_up, uint16_t ret_distance,
-                             uint16_t ret_side)
+                             uint16_t ret_side, uint16_t ret_negate)
 {
     uint8_t index, value;
 
@@ -89,7 +91,9 @@ static void leap_by_distance(uint8_t slot, uint16_t speeds, uint8_t rise_hi, uin
     WR8(OBJ->vy_hi[slot], rise_hi);
     WR8(OBJ->vy_lo[slot], 0x80);
     if ((side_of_player(slot, ret_side) & 0x01) != 0) {
-        (void)NegateVelocityX(slot);                         /* a tail jump */
+        jsr_push(ret_negate);                                /* a JSR before the RTS */
+        (void)NegateVelocityX(slot);
+        jsr_pop();
     }
 }
 
@@ -534,7 +538,7 @@ void LoadHopScatter161C(uint8_t slot)
     value = table_byte(HOP_SPEEDS, index);
     WR8(OBJ->vx_lo[slot], value);
     WR8(OBJ->vy_hi[slot], 0xFB);
-    negate_if_facing_left(slot);
+    negate_if_facing_left(slot, 0xBE2B);
 }
 
 void abi_LoadHopScatter161C(void)
@@ -577,7 +581,7 @@ void LoadLeapByDistance0EBE(uint8_t slot)
         return;
     }
     load_record(slot, 0xCDAC);
-    leap_by_distance(slot, LEAP_SPEEDS_0EBE, 0xFC, 0xCDB4, 0xCDB7, 0xCDD7);
+    leap_by_distance(slot, LEAP_SPEEDS_0EBE, 0xFC, 0xCDB4, 0xCDB7, 0xCDD7, 0xCDDE);
 }
 
 void abi_LoadLeapByDistance0EBE(void)
@@ -620,7 +624,7 @@ void LoadLeapByDistance161C(uint8_t slot)
         return;
     }
     load_record(slot, 0xBA21);
-    leap_by_distance(slot, LEAP_SPEEDS_161C, 0xFB, 0xBA29, 0xBA2C, 0xBA4C);
+    leap_by_distance(slot, LEAP_SPEEDS_161C, 0xFB, 0xBA29, 0xBA2C, 0xBA4C, 0xBA53);
 }
 
 void abi_LoadLeapByDistance161C(void)
@@ -874,7 +878,7 @@ void LoadByArgSpeeds101B(uint8_t slot)
     arg = RD8(OBJ->start_arg[slot]);
     WR8(OBJ->frame[slot], (uint8_t)(arg + RD8(OBJ->work_e[slot])));
     put_speeds(slot, BEAT_SPEEDS, (uint8_t)(RD8(OBJ->start_arg[slot]) << 2));
-    negate_if_facing_left(slot);
+    negate_if_facing_left(slot, 0xB248);
 }
 
 void abi_LoadByArgSpeeds101B(void)

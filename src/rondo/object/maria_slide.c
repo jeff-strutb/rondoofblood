@@ -137,7 +137,7 @@ MExit MariaStateSlideHeld(uint8_t x, uint8_t y)
     AnimationWaitEnd wait;
     uint8_t step;
     bool up;
-    MExit slide;
+    bool slid;
 
     jsr_push(0xB106);
     mx_columns(&e, MariaReadColumns());
@@ -202,11 +202,10 @@ MExit MariaStateSlideHeld(uint8_t x, uint8_t y)
             mx_regs(&e, MariaSlideSlow());
             jsr_pop();
             jsr_push(0xB148);
-            slide = MariaSlideCheck(mx_x_from(x, y, e), mx_y_from(x, y, e));
+            slid = MariaSlideCheck();
             jsr_pop();
-            mx_then(&e, slide);
-            if (mx_carry(e)) {
-                mx_then(&e, MariaSlideStart(mx_x_from(x, y, e), mx_y_from(x, y, e)));
+            if (slid) {
+                MariaSlideStart();
                 return e;
             }
         }
@@ -386,7 +385,7 @@ MExit MariaStateSlideAir(uint8_t x, uint8_t y)
                         row = sub_bytes(value, RD8(PVARS->column_row[column]), true);
                         WR8(OBJ->y_lo[OBJECT_PLAYER], row.value);
                         mx_regs(&e, r_v(r_c(r_lda(regs_kept(), row.value), row.carry), row.overflow));
-                        mx_then(&e, MariaSlideStart(column, mx_y_from(x, y, e)));
+                        MariaSlideStart();
                         return e;
                     }
                 }
@@ -412,7 +411,7 @@ MExit MariaStateSlideAir(uint8_t x, uint8_t y)
         return e;
     }
     jsr_push(0xB242);
-    mx_then(&e, MariaCheckBit3Under(mx_x_from(x, y, e), mx_y_from(x, y, e)));
+    MariaCheckBit3Under();
     jsr_pop();
     value = RD8(OBJ->vy_lo[OBJECT_PLAYER]);
     lo = add_bytes(value, SLIDE_GRAVITY, false);

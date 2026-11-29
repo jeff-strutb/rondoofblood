@@ -7,7 +7,7 @@
 ; MariaTryItemCrash, MariaUseItem, MariaLedgeCheck, MariaUpHeld, each carry set ending in its JMP; MariaAnimationTick;
 ; BBR5 or BBR7 of zPadHeld by OBJ_FACING_LEFT; the tail JMPs to MariaSpeedWalk and MariaStand.
 ; WAITS: no.
-; Entry: X and Y the caller's. Exit: as the routine it ended in.
+; Entry: nothing. Exit: nothing its caller reads.
 MariaStateWalk:
     jsr MariaReadColumns
     jsr MariaFloorCheck
@@ -54,7 +54,7 @@ MariaStateWalk_at6:
 ; down, standing up).
 ; HOW: MariaStepIndex, then the JMP (table,X).
 ; WAITS: no.
-; Entry: X and Y the caller's. Exit: as the step's handler, after A and X the step doubled and C its bit 7.
+; Entry: nothing. Exit: nothing its caller reads.
 MariaStateCrouch:
     jsr MariaStepIndex
     jmp (MariaCrouchSteps,x)
@@ -64,7 +64,7 @@ MariaStateCrouch:
 ; WHAT IT DOES: Step 2 of the crouch: nothing.
 ; HOW: RTS.
 ; WAITS: no.
-; Entry, exit: nothing; all registers and flags kept.
+; Entry: nothing. Exit: all registers and flags kept.
 MariaCrouchIdle:
     rts
 
@@ -75,7 +75,7 @@ MariaCrouchIdle:
 ; HOW: MariaCrouchChecks, MariaUpOrMarkedAbove's carry, MariaSlideCheck's carry and the JMP to MariaSlideStart; zPadPressed
 ; on into MariaFaceByPad.
 ; WAITS: no.
-; Entry: X and Y the caller's. Exit: as the routine it ended in, or MariaFaceByPad with zPadPressed.
+; Entry: nothing. Exit: nothing its callers read.
 MariaCrouchFrame:
     jsr MariaCrouchChecks
     jsr MariaUpOrMarkedAbove
@@ -91,8 +91,7 @@ MariaCrouchFrame_at0:
 ; WHAT IT DOES: Faces her the way a pad byte holds right or left (bit 5 right, bit 7 left); neither or both, no change.
 ; HOW: AND #$A0 and two compares; STZ then INC of OBJ_FACING_LEFT.
 ; WAITS: no.
-; Entry: A the pad byte. Exit: A its bits 5 and 7; N and Z from the last test of them, or from the facing's INC when
-; left; C from the last compare (kept when neither is held). X, Y and V kept.
+; Entry: A the pad's bits. Exit: nothing its callers read (MariaSlideCheck goes on to MariaJumpPressed).
 MariaFaceByPad:
     and #$A0
     beq MariaFaceByPad_at0
@@ -110,7 +109,7 @@ MariaFaceByPad_at0:
 ; WHAT IT DOES: Starts her standing up from the crouch: animation $0F, step 4.
 ; HOW: MariaSetAnimation, then the store.
 ; WAITS: no.
-; Entry: nothing. Exit: A 4, N and Z from it; Y and C as MariaSetAnimation left them. X and V kept.
+; Entry: nothing. Exit: nothing its caller reads.
 MariaCrouchRise:
     lda #$0F
     jsr MariaSetAnimation
@@ -126,8 +125,8 @@ MariaCrouchRise:
 ; HOW: MariaReadColumns, MariaHasNoFooting, MariaLandOnFloor, MariaTryItemCrash, MariaUseItem; PLA, PLA and the JMP to
 ; MariaToFall, MariaCrashOnGround or MariaCrouchAttack.
 ; WAITS: no.
-; Entry: X and Y the caller's. Exit: nothing fired, as MariaUseItem with C clear. Fired, the caller's return address
-; gone and S two higher; as the routine jumped to, after A the return address's high byte.
+; Entry: nothing. Exit: true when it dropped its caller's return (PLA PLA) and went on to her fall, crash or attack:
+; the caller then ends at once. False: nothing its callers read (each makes its next call).
 MariaCrouchChecks:
     jsr MariaReadColumns
     jsr MariaHasNoFooting
@@ -158,7 +157,7 @@ MariaCrouchChecks_at2:
 ; object, step 1 and animation $21.
 ; HOW: MariaAttack's Z; the tail JMP to MariaSetAnimation.
 ; WAITS: no.
-; Entry: X and Y the caller's. Exit: as MariaAttack when nothing started; else as MariaSetAnimation.
+; Entry: nothing. Exit: nothing its caller reads.
 MariaCrouchAttack:
     jsr MariaAttack
     beq MariaCrouchAttack_at0
@@ -175,8 +174,7 @@ MariaCrouchAttack_at0:
 ; button's outcome cleared and back to step 0.
 ; HOW: MariaAnimationRunning's Z; the JMP to MariaCrouchFrame.
 ; WAITS: no.
-; Entry: X and Y the caller's. Exit: running, as MariaCrouchFrame; else A 0, Z set, the rest as MariaAnimationRunning
-; left it.
+; Entry: nothing. Exit: nothing its caller reads.
 MariaCrouchAttackFrame:
     jsr MariaAnimationRunning
     beq MariaCrouchAttackFrame_at0
@@ -194,7 +192,7 @@ MariaCrouchAttackFrame_at0:
 ; HOW: MariaPadForcesOff, MariaCrouchChecks, MariaSlideCheck and the JMP to MariaSlideStart; MariaAnimationWait, which
 ; ends the step while the animation runs.
 ; WAITS: no.
-; Entry: X and Y the caller's. Exit: as the routine it ended in; at the animation's end, A 0, Z set.
+; Entry: nothing. Exit: nothing its caller reads.
 MariaCrouchStart:
     jsr MariaPadForcesOff
     jsr MariaCrouchChecks
@@ -213,7 +211,7 @@ MariaCrouchStart_at0:
 ; when it has stopped, she stands.
 ; HOW: MariaGroundChecks, MariaAnimationWait, then the tail JMP to MariaStand.
 ; WAITS: no.
-; Entry: X and Y the caller's. Exit: as the routine it ended in, or MariaStand.
+; Entry: nothing. Exit: nothing its caller reads.
 MariaStandUp:
     jsr MariaGroundChecks
     jsr MariaAnimationWait
@@ -226,8 +224,7 @@ MariaStandUp:
 ; HOW: Y 5, then a branch into MariaReplaceSlotsOneTwo past its LDY: OBJ_KIND compared with 1 and 2; a BSR to
 ; MariaClearSlotAsKind for slot 1, a run on into it for slot 2.
 ; WAITS: no.
-; Entry: nothing. Exit: Y 5, X 2; slot 2 kept, A its kind, N, Z and C from comparing it with 1 or 2; else A 5, N and
-; Z from it, C from comparing the kind with 2. V kept.
+; Entry: nothing. Exit: nothing its callers read (each loads A next).
 MariaReplaceSlotsOneTwoKind5:
     ldy #$05
     bra MariaReplaceSlotsOneTwo+2
@@ -237,7 +234,7 @@ MariaReplaceSlotsOneTwoKind5:
 ; WHAT IT DOES: Starts MariaBit3Burst when any of the three columns under her read bit 3.
 ; HOW: RichterColumnHit's first three ORed; a branch into MariaBit3Burst.
 ; WAITS: no.
-; Entry: X and Y the caller's. Exit: none, A 0, Z set; else as MariaBit3Burst.
+; Entry: nothing. Exit: nothing its callers read (each loads A or calls next).
 MariaCheckBit3Under:
     lda a:RichterColumnHit
     ora a:RichterColumnHit+1
@@ -253,8 +250,8 @@ MariaCheckBit3Under:
 ; HOW: SoundCommand; OBJ_KIND less one; ClearObject, MariaStartHitScript; her Y bytes on the stack around the 16-bit add.
 ; The slots are counted down in X, which MariaStartHitScript leaves 7: after a hit the count goes on from slot 6.
 ; WAITS: no.
-; Entry: X and Y the caller's (SoundCommand is given them). Exit: A her Y's low byte, N and Z from it, X 0; Y and C as
-; MariaStart9AObjects left them; V from the add to her Y's high byte.
+; Entry: nothing (SoundCommand and MariaStart9AObjects only push the X and Y they are given and pull them back: not
+; game state). Exit: nothing its callers read (each loads A next, or ends a frame).
 MariaBit3Burst:
     lda #$23
     jsr VecSoundCommand
@@ -293,8 +290,8 @@ MariaBit3Burst_at0:
 ; HOW: zTemp00 the value, zBurstCount the count; FindFreeSlotFrom30, StartObjectAtPlace (both through the kernel's
 ; vectors). Y is kept on the stack.
 ; WAITS: no.
-; Entry: A the value, X the object they start at, Y kept. Exit: Y as given, N and Z from it. Six started, A 5, C set;
-; else A the last type FindFreeSlotFrom30 read, C clear. X and V kept.
+; Entry: A the value for OBJ_WORK_D, X the object they start from (Y is pushed and pulled back: not game state). Exit:
+; nothing its one caller (MariaBit3Burst) reads: it pulls A next.
 MariaStart9AObjects:
     sta z:zTemp00
     phy
@@ -325,8 +322,8 @@ MariaStart9AObjects_at0:
 ; HOW: The facing on the stack; MariaFaceByPad with zPadHeld, MariaJumpPressed, the edge, MariaSlideAhead by the
 ; facing and a BSR to MariaReadAhead.
 ; WAITS: no.
-; Entry: X and Y the caller's. Exit: A the facing she had, N and Z from it; C set to slide; Y as the last call left
-; it (the facing when the read was made after it), V likewise. X kept.
+; Entry: nothing. Exit: C (the result) set when she may slide (her facing set by the pad); clear, her facing put back.
+; Its callers branch on C and read nothing else.
 MariaSlideCheck:
     lda a:OBJ_FACING_LEFT
     pha
@@ -364,8 +361,7 @@ MariaSlideCheck_to1:
 ; WHAT IT DOES: Reads the terrain a given distance across from her and 16 rows below, for bit 1.
 ; HOW: The distance plus her X to zTemp00, her Y plus $10 and its carry, MariaReadBelow; AND #2.
 ; WAITS: no.
-; Entry: A the distance, X and Y the caller's (the read's handler is entered with them). Exit: A bit 1 of the read,
-; N and Z from it; Y, C and V as MariaReadBelow left them. X kept.
+; Entry: A the distance across. Exit: A the read's bit 1 (the result), Z from it; its one caller branches on Z.
 MariaReadAhead:
     clc
     adc a:OBJ_X_LO
@@ -385,7 +381,7 @@ MariaReadAhead:
 ; HOW: MariaReadBelow twice at her X; MariaBit3Burst or MariaReplaceSlotsOneTwo; MariaStopMoving; MariaSlideSpeeds by
 ; the facing doubled; TST of zPadHeld; the tail JMP to MariaSetAnimation.
 ; WAITS: no.
-; Entry: X and Y the caller's. Exit: as MariaSetAnimation, after A the animation, Y the facing doubled, C its bit 7.
+; Entry: nothing. Exit: nothing its callers read (each reaches it by a tail JMP that ends her state's frame).
 MariaSlideStart:
     lda a:OBJ_X_LO
     sta z:zTemp00

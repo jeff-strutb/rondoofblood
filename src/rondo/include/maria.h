@@ -946,24 +946,24 @@ void MariaStateStand(void);
 void MariaClimbStart(uint8_t column);
 
 /* object/maria_ground.c */
-MExit MariaStateWalk(uint8_t x, uint8_t y);
-Regs MariaStart9AObjects(uint8_t value, uint8_t from, uint8_t y);
-MExit MariaBit3Burst(uint8_t x, uint8_t y);
-MExit MariaCheckBit3Under(uint8_t x, uint8_t y);
-Regs MariaReplaceSlotsOneTwoKind5(void);
-MExit MariaReadAhead(uint8_t distance, uint8_t x, uint8_t y);
-MExit MariaSlideCheck(uint8_t x, uint8_t y);
-MExit MariaSlideStart(uint8_t x, uint8_t y);
-Regs MariaFaceByPad(uint8_t pad);
-MExit MariaCrouchRise(void);
-MExit MariaCrouchAttack(uint8_t x, uint8_t y);
-MariaDrop MariaCrouchChecks(uint8_t x, uint8_t y);
-MExit MariaCrouchFrame(uint8_t x, uint8_t y);
+void MariaStateWalk(void);
+void MariaStart9AObjects(uint8_t value, uint8_t from);
+void MariaBit3Burst(void);
+void MariaCheckBit3Under(void);
+void MariaReplaceSlotsOneTwoKind5(void);
+uint8_t MariaReadAhead(uint8_t distance);
+bool MariaSlideCheck(void);
+void MariaSlideStart(void);
+void MariaFaceByPad(uint8_t pad);
+void MariaCrouchRise(void);
+void MariaCrouchAttack(void);
+bool MariaCrouchChecks(void);
+void MariaCrouchFrame(void);
 void MariaCrouchIdle(void);
-MExit MariaCrouchAttackFrame(uint8_t x, uint8_t y);
-MExit MariaCrouchStart(uint8_t x, uint8_t y);
-MExit MariaStandUp(uint8_t x, uint8_t y);
-MExit MariaStateCrouch(uint8_t x, uint8_t y);
+void MariaCrouchAttackFrame(void);
+void MariaCrouchStart(void);
+void MariaStandUp(void);
+void MariaStateCrouch(void);
 
 /* object/maria_jump.c */
 Regs MariaGravityLight(void);

@@ -621,7 +621,7 @@ MExit MariaItem4Air(uint8_t y)
             WR8(OBJ->y_lo[OBJECT_PLAYER], row.value);
             mx_regs(&e, r_v(r_c(r_lda(regs_kept(), row.value), row.carry), row.overflow));
             jsr_push(0xB899);
-            mx_regs(&e, MariaReplaceSlotsOneTwoKind5());
+            MariaReplaceSlotsOneTwoKind5();
             jsr_pop();
             value = RD8(OBJ->vy_hi[OBJECT_PLAYER]);
             mx_regs(&e, r_cmp(r_lda(regs_kept(), value), value, ITEM4_HARD));
@@ -637,7 +637,7 @@ MExit MariaItem4Air(uint8_t y)
             return e;
         }
         jsr_push(0xB863);
-        mx_then(&e, MariaCheckBit3Under(mx_x(e), mx_y_from(0, y, e)));
+        MariaCheckBit3Under();
         jsr_pop();
     }
     value = RD8(OBJ->vy_lo[OBJECT_PLAYER]);

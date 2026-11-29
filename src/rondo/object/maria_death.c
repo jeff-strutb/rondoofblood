@@ -200,7 +200,7 @@ MExit MariaDeathFrame(uint8_t x, uint8_t y)
         mx_regs(&e, r_tst(regs_kept(), TILE_BIT3, value));
         if (value & TILE_BIT3) {
             jsr_push(0xC404);
-            mx_then(&e, MariaBit3Burst(mx_x_from(x, y, e), mx_y_from(x, y, e)));
+            MariaBit3Burst();
             jsr_pop();
         }
     }

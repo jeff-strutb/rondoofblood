@@ -589,7 +589,7 @@ MExit MariaSecondJump(void)
         }
     }
     WR8(OBJ->facing_left[OBJECT_PLAYER], facing);
-    mx_regs(&e, MariaSpeedWalk());
+    MariaSpeedWalk();
     return e;
 }
 
@@ -697,7 +697,7 @@ MExit MariaStateJump(uint8_t x, uint8_t y)
     jsr_pop();
     mx_turn(&e, use);
     if (use.end.c_set && use.end.c) {
-        mx_then(&e, MariaAttack(mx_x_from(x, y, e), mx_y_from(x, y, e)));
+        (void)MariaAttack();
         return e;
     }
     value = RD8(OBJ->substate[OBJECT_PLAYER]);
@@ -808,7 +808,7 @@ MExit MariaStateFall(uint8_t x, uint8_t y)
     jsr_pop();
     mx_turn(&e, use);
     if (use.end.c_set && use.end.c) {
-        mx_then(&e, MariaAttack(mx_x_from(x, y, e), mx_y_from(x, y, e)));
+        (void)MariaAttack();
         return e;
     }
     jsr_push(0xAD10);

@@ -171,7 +171,7 @@ MExit MariaItem4End(uint8_t y)
         MariaToFall();
         return e;
     }
-    mx_then(&e, MariaJump());
+    MariaJump();
     return e;
 }
 
@@ -211,10 +211,10 @@ void abi_MariaItem4ToAir(void)
  */
 Regs MariaItem4Jump(void)
 {
-    Regs r;
+    Regs r = regs_kept();
 
     jsr_push(0xB755);
-    r = MariaLiftThree();
+    MariaLiftThree();
     jsr_pop();
     WR8(OBJ->vy_lo[OBJECT_PLAYER], ITEM4_VY_LO);
     WR8(OBJ->vy_hi[OBJECT_PLAYER], ITEM4_VY_HI);

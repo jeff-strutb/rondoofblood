@@ -125,7 +125,7 @@ MExit MariaStateWalk(uint8_t x, uint8_t y)
     jsr_pop();
     mx_regs(&e, r_c(regs_kept(), jump));
     if (jump) {
-        mx_then(&e, MariaJump());
+        MariaJump();
         return e;
     }
     jsr_push(0xA80C);
@@ -136,7 +136,7 @@ MExit MariaStateWalk(uint8_t x, uint8_t y)
     jsr_pop();
     mx_crash(&e, crash);
     if (crash.how == CRASH_STARTED) {
-        mx_then(&e, MariaCrashOnGround(x_after(x, y, e), y_after(x, y, e)));
+        MariaCrashOnGround();
         return e;
     }
     jsr_push(0xA817);
@@ -144,7 +144,7 @@ MExit MariaStateWalk(uint8_t x, uint8_t y)
     jsr_pop();
     mx_turn(&e, use);
     if (use.end.c_set && use.end.c) {
-        mx_then(&e, MariaAttack(x_after(x, y, e), y_after(x, y, e)));
+        (void)MariaAttack();
         return e;
     }
     jsr_push(0xA81F);
@@ -170,7 +170,7 @@ MExit MariaStateWalk(uint8_t x, uint8_t y)
     mx_regs(&e, r_lda(regs_kept(), facing));
     held = (RD8(ZP->pad_held) & (facing != 0 ? PAD_LEFT : PAD_RIGHT)) != 0;
     if (held) {
-        mx_regs(&e, MariaSpeedWalk());
+        MariaSpeedWalk();
         return e;
     }
     MariaStand();
@@ -664,12 +664,16 @@ void abi_MariaCrouchRise(void)
  */
 MExit MariaCrouchAttack(uint8_t x, uint8_t y)
 {
-    MExit e;
+    MExit e = mx_none();
+    bool zero;
+
+    (void)x;
+    (void)y;
 
     jsr_push(0xA905);
-    e = MariaAttack(x, y);
+    zero = MariaAttack();
     jsr_pop();
-    if (!mx_zero(e)) {
+    if (!zero) {
         return e;
     }
     WR8(OBJ->substate[OBJECT_PLAYER], STEP_ATTACK);
@@ -725,7 +729,7 @@ MariaDrop MariaCrouchChecks(uint8_t x, uint8_t y)
     if (crash.how == CRASH_STARTED) {
         r.dropped = true;
         mx_regs(&r.e, drop_caller());
-        mx_then(&r.e, MariaCrashOnGround(x_after(x, y, r.e), y_after(x, y, r.e)));
+        MariaCrashOnGround();
         return r;
     }
     jsr_push(0xA8F0);

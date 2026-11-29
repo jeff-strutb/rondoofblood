@@ -44,123 +44,94 @@ enum {
 #define MariaClimbFrames_TBL MariaClimbFrames
 #define MariaClimbWork_TBL MariaClimbWork
 
-/* The JMP (table,X) of a dispatch to a word that is none of the dispatcher's own: that routine's C, by its address. */
-static void jump_to_routine(uint16_t target, Regs at_jump)
+/*
+ * What callers read: after her state frame nothing (every caller writes A, X, Y and the flags first). Inside her code
+ * MariaAttack's callers and MariaAttackSlot's branch on its Z, so those two (and the paths MariaAttack goes on into:
+ * MariaSequenceMoveStart, MariaThrowItem) return it as `zero`; the rest return nothing.
+ */
+
+/* A JMP (table,X) to a word that is none of the dispatcher's own: its code, entered with X the doubled index. */
+static void jump_elsewhere(uint16_t target, uint8_t doubled)
 {
-    regs_exit(at_jump);
+    cpu.x = doubled;
+    cpu.a = doubled;
+    abi_nz(doubled);
     run_routine(target);
 }
 
-/* The X and Y a chain leaves from known registers at its start, for a call made after it that is given them. */
-static uint8_t x_after(uint8_t x, uint8_t y, MExit e)
+/* ------------------------------------------------------------------------------------------------ the item crash */
+
+/* $A37B on: the crash's animation, all speed gone, the crash object in slot 5 by the item, its sound, the phase and the
+ * signal cleared, time slowed, the hit timer stopped, the pad's forced presses off. */
+static void crash_start(uint8_t animation)
 {
-    MExit t = mx_none();
+    uint8_t item, kind, index, sound;
 
-    mx_regs(&t, r_y_only(r_x_only(regs_kept(), x), y));
-    mx_then(&t, e);
-    return mx_x(t);
-}
-
-static uint8_t y_after(uint8_t x, uint8_t y, MExit e)
-{
-    MExit t = mx_none();
-
-    mx_regs(&t, r_y_only(r_x_only(regs_kept(), x), y));
-    mx_then(&t, e);
-    return mx_y(t);
-}
-
-/* LDA #0, STA PadForcedPressB, RTS: the end of a claim ($A3FF). */
-static void forced_press_b_off(MExit *e)
-{
-    WR8(PVARS->forced_press_b, 0);
-    mx_regs(e, r_lda(regs_kept(), 0));
-}
-
-/* ------------------------------------------------------------------------------------------------ the attack */
-
-/*
- * @routine 01DD:3EB MariaAttackSlot
- * @run 6D:A3EB
- * WHAT IT DOES: Starts her attack's object: the first of slots 3 and 4 that is empty becomes kind 1, with sound 4, and
- * the pad's second forced press is cleared. With both out, nothing.
- * HOW: OBJ_KIND not zero is out; ClearObject, then SoundCommand.
- * WAITS: no.
- * Entry: Y the caller's (SoundCommand is given it). Exit: both out, A slot 4's kind, N and Z from it, X 4. Started,
- * A 0, Z set, N clear; X, Y, C and V as SoundCommand left them (X the slot when the command was dropped).
- */
-MariaClaim MariaAttackSlot(uint8_t y)
-{
-    MariaClaim claim = { mx_none(), false };
-    uint8_t slot = SLOT_ATTACK;
-    uint8_t kind = RD8(OBJ->kind[SLOT_ATTACK]);
-
-    mx_regs(&claim.e, r_lda(r_ldx(regs_kept(), SLOT_ATTACK), kind));
-    if (kind != 0) {
-        slot = SLOT_ATTACK_2;
-        kind = RD8(OBJ->kind[SLOT_ATTACK_2]);
-        mx_regs(&claim.e, r_lda(r_ldx(regs_kept(), SLOT_ATTACK_2), kind));
-        if (kind != 0) {
-            return claim;
-        }
+    JSR_AT(0xA37E, (void)MariaSetAnimation(animation));
+    JSR_AT(0xA381, MariaStopMoving());
+    JSR_AT(0xA386, ClearObject(SLOT_ITEM));
+    item = RD8(ZP->field93);
+    kind = TBL8(MariaCrashKinds, item);
+    WR8(OBJ->kind[SLOT_ITEM], kind);
+    index = (uint8_t)(kind - CRASH_KIND_BASE);
+    WR8(ZP->crash_kind, index);
+    sound = TBL8(MariaCrashSounds, index);
+    if (sound != 0) {
+        JSR_AT(0xA39C, (void)SoundCommand(sound, index, 0));   /* X the kind; the Y SoundCommand pushes is not game state */
     }
-    claim.claimed = true;
-    jsr_push(0xA3F5);
-    ClearObject(slot);
-    jsr_pop();
-    WR8(OBJ->kind[slot], KIND_ATTACK);
-    jsr_push(0xA3FF);
-    mx_sound(&claim.e, SOUND_ATTACK, SoundCommand(SOUND_ATTACK, slot, y));
-    jsr_pop();
-    forced_press_b_off(&claim.e);
-    return claim;
+    WR8(ZP->crash_phase, 0);
+    WR8(ZP->fieldd2, 0);
+    WR8(PVARS->time_slow_mode, CRASH_TIME_SLOW);
+    WR8(OBJ->anim_timer[OBJECT_PLAYER], TIMER_STOPPED);
+    MariaPadForcesOff();
 }
 
-void abi_MariaAttackSlot(void)
-{
-    mx_exit(MariaAttackSlot(cpu.y).e);
-}
 
 /*
- * @routine 01DD:41B MariaStandAttack
- * @run 6D:A41B
- * WHAT IT DOES: Puts her in the standing attack: state 0, step 1, animation $20.
- * HOW: MariaSetAnimation between the stores.
+ * @routine 01DD:366 MariaCrashInAir
+ * @run 6D:A366
+ * WHAT IT DOES: Starts her item crash in the air: step 5 of the state she is in, animation $2B, then as
+ * MariaCrashOnGround.
+ * HOW: The store, then a branch into MariaCrashOnGround's start.
  * WAITS: no.
- * Entry: nothing. Exit: A 1, N and Z from it; Y and C as MariaSetAnimation left them; X and V kept.
+ * Entry: nothing. Exit: nothing its callers read (each reaches it by a tail JMP that ends her state's frame).
  */
+void MariaCrashInAir(void)
+{
+    WR8(OBJ->substate[OBJECT_PLAYER], STEP_CRASH_AIR);
+    crash_start(ANIMATION_CRASH_AIR);
+}
+
+void abi_MariaCrashInAir(void)
+{
+    MariaCrashInAir();
+}
+
+
 /*
- * MariaStandAttack from its JSR on ($A422): an animation set, step 1. MariaClimbAttack jumps in here with $20, keeping
- * the state it is in.
+ * @routine 01DD:36F MariaCrashOnGround
+ * @run 6D:A36F
+ * WHAT IT DOES: Starts her item crash from the ground: state 0 step 2, animation $2A, then the crash's object, kind,
+ * sound and slowed time.
+ * HOW: The stores, then the crash's start (MariaSetAnimation, MariaStopMoving, ClearObject, SoundCommand when the
+ * crash has a sound, the tail JMP to MariaPadForcesOff).
+ * WAITS: no.
+ * Entry: nothing. Exit: nothing its callers read (each reaches it by a tail JMP that ends her state's frame).
  */
-MExit stand_attack_animation(uint8_t animation_number)
+void MariaCrashOnGround(void)
 {
-    MExit e = mx_none();
-    AnimationStep animation;
-
-    jsr_push(0xA425);
-    animation = MariaSetAnimation(animation_number);
-    jsr_pop();
-    mx_animation(&e, animation);
-    WR8(OBJ->substate[OBJECT_PLAYER], STEP_ATTACK);
-    mx_regs(&e, r_lda(regs_kept(), STEP_ATTACK));
-    return e;
-}
-
-MExit MariaStandAttack(void)
-{
-    MExit e = mx_none();
-
     WR8(OBJ->state[OBJECT_PLAYER], STATE_STAND);
-    mx_regs(&e, r_lda(regs_kept(), ANIMATION_ATTACK));
-    mx_then(&e, stand_attack_animation(ANIMATION_ATTACK));
-    return e;
+    WR8(OBJ->substate[OBJECT_PLAYER], STEP_CRASH);
+    crash_start(ANIMATION_CRASH);
 }
 
-void abi_MariaStandAttack(void)
+void abi_MariaCrashOnGround(void)
 {
-    mx_exit(MariaStandAttack());
+    MariaCrashOnGround();
 }
+
+/* ------------------------------------------------------------------------------------------------ the attack button */
+
 
 /*
  * @routine 01DD:3C0 MariaSequenceMoveStart
@@ -169,38 +140,183 @@ void abi_MariaStandAttack(void)
  * $29, the pad's forced presses off, all speed gone.
  * HOW: SoundCommand, ClearObject, MariaSetAnimation, MariaPadForcesOff, then the tail JMP to MariaStopMoving.
  * WAITS: no.
- * Entry: X and Y the caller's (SoundCommand is given them). Exit: as MariaSetAnimation, after A $29 and X 15.
+ * Entry: nothing (SoundCommand only pushes the X and Y it is given and pulls them back: not game state). Exit: Z
+ * (the result) as MariaSetAnimation left it: MariaPadForcesOff and MariaStopMoving keep the flags, and MariaAttack's
+ * callers branch on it.
  */
-MExit MariaSequenceMoveStart(uint8_t x, uint8_t y)
+bool MariaSequenceMoveStart(void)
 {
-    MExit e = mx_none();
     AnimationStep animation;
 
-    jsr_push(0xA3C5);
-    mx_sound(&e, SOUND_SEQUENCE, SoundCommand(SOUND_SEQUENCE, x, y));
-    jsr_pop();
+    JSR_AT(0xA3C5, (void)SoundCommand(SOUND_SEQUENCE, 0, 0));
     WR8(OBJ->state[OBJECT_PLAYER], STATE_SEQUENCE);
     WR8(OBJ->substate[OBJECT_PLAYER], 0);
-    jsr_push(0xA3D4);
-    ClearObject(SLOT_SEQUENCE);
-    jsr_pop();
+    JSR_AT(0xA3D4, ClearObject(SLOT_SEQUENCE));
     WR8(OBJ->kind[SLOT_SEQUENCE], KIND_SEQUENCE);
-    mx_regs(&e, r_lda(r_ldx(regs_kept(), SLOT_SEQUENCE), ANIMATION_SEQUENCE));
-    jsr_push(0xA3DE);
-    animation = MariaSetAnimation(ANIMATION_SEQUENCE);
-    jsr_pop();
-    mx_animation(&e, animation);
-    jsr_push(0xA3E1);
-    MariaPadForcesOff();
-    jsr_pop();
+    JSR_AT(0xA3DE, animation = MariaSetAnimation(ANIMATION_SEQUENCE));
+    JSR_AT(0xA3E1, MariaPadForcesOff());
     MariaStopMoving();
-    return e;
+    return animation_z(animation);
 }
 
 void abi_MariaSequenceMoveStart(void)
 {
-    mx_exit(MariaSequenceMoveStart(cpu.x, cpu.y));
+    abi_nz(MariaSequenceMoveStart() ? 0 : 1);
 }
+
+/* MariaAttackSlot's body: Z set (true) when her attack's object went into slot 3 or 4, X the slot it looked at last. */
+static bool attack_slot(uint8_t *slot)
+{
+    uint8_t x = SLOT_ATTACK;
+
+    if (RD8(OBJ->kind[x]) != 0) {
+        x++;
+        if (RD8(OBJ->kind[x]) != 0) {
+            *slot = x;
+            return false;                                 /* A the kind, not 0 */
+        }
+    }
+    *slot = x;
+    JSR_AT(0xA3F5, ClearObject(x));
+    WR8(OBJ->kind[x], KIND_ATTACK);
+    JSR_AT(0xA3FF, (void)SoundCommand(SOUND_ATTACK, x, 0));
+    WR8(PVARS->forced_press_b, 0);
+    return true;                                          /* LDA #0 */
+}
+
+
+/*
+ * @routine 01DD:3E4 MariaAttack
+ * @run 6D:A3E4
+ * WHAT IT DOES: Does what the attack button said (PlayerAttackKind): her pad sequence's move ($FF), the item thrown
+ * (1), or her attack's object (0).
+ * HOW: The sign, then zero, of PlayerAttackKind; on into MariaAttackSlot.
+ * WAITS: no.
+ * Entry: nothing. Exit: Z (the result): set when her attack's object started, or as the item's throw or the
+ * sequence's move left it. Its JSR callers (MariaClimbAttack, MariaCrouchAttack, MariaAttackFromUse) branch on it;
+ * the rest reach it by a tail JMP that ends her state's frame.
+ */
+bool MariaAttack(void)
+{
+    uint8_t kind = RD8(PVARS->attack_kind);
+    uint8_t slot;
+
+    if (kind & 0x80) {
+        return MariaSequenceMoveStart();
+    }
+    if (kind != 0) {
+        return MariaThrowItem();
+    }
+    return MariaAttackSlot(&slot);
+}
+
+void abi_MariaAttack(void)
+{
+    abi_nz(MariaAttack() ? 0 : 1);
+}
+
+
+/*
+ * @routine 01DD:3EB MariaAttackSlot
+ * @run 6D:A3EB
+ * WHAT IT DOES: Starts her attack's object: the first of slots 3 and 4 that is empty becomes kind 1, with sound 4, and
+ * the pad's second forced press is cleared. With both out, nothing.
+ * HOW: OBJ_KIND not zero is out; ClearObject, then SoundCommand.
+ * WAITS: no.
+ * Entry: nothing. Exit: Z (the result) set when it started her attack's object, and X the slot (in *slot); its
+ * callers branch on Z, and MariaThrowItem takes X.
+ */
+bool MariaAttackSlot(uint8_t *slot)
+{
+    return attack_slot(slot);
+}
+
+void abi_MariaAttackSlot(void)
+{
+    uint8_t slot;
+
+    abi_nz(MariaAttackSlot(&slot) ? 0 : 1);
+    cpu.x = slot;
+}
+
+
+/*
+ * @routine 01DD:40D MariaAttackFromUse
+ * @run 6D:A40D
+ * WHAT IT DOES: The attack button's press as MariaUseItem left it: her pad sequence's move; the standing attack with
+ * the item thrown; or the attack's object, and if it started, the standing attack.
+ * HOW: PlayerAttackKind read for its sign and again for zero; a BSR to MariaAttack, whose Z says the object started;
+ * on into MariaStandAttack.
+ * WAITS: no.
+ * Entry: nothing. Exit: nothing its caller reads (MariaGroundChecks reaches it by a tail JMP that ends her state's
+ * frame).
+ */
+void MariaAttackFromUse(void)
+{
+    bool zero;
+
+    if (RD8(PVARS->attack_kind) & 0x80) {
+        (void)MariaSequenceMoveStart();
+        return;
+    }
+    if (RD8(PVARS->attack_kind) != 0) {
+        MariaAttackAndThrow();
+        return;
+    }
+    JSR_AT(0xA419, zero = MariaAttack());
+    if (!zero) {
+        return;
+    }
+    MariaStandAttack();                                   /* on into it */
+}
+
+void abi_MariaAttackFromUse(void)
+{
+    MariaAttackFromUse();
+}
+
+
+/*
+ * @routine 01DD:41B MariaStandAttack
+ * @run 6D:A41B
+ * WHAT IT DOES: Puts her in the standing attack: state 0, step 1, animation $20.
+ * HOW: MariaSetAnimation between the stores.
+ * WAITS: no.
+ * Entry: nothing. Exit: nothing its callers read (MariaAttackAndThrow goes on to MariaThrowItem, which loads A
+ * first).
+ */
+void MariaStandAttack(void)
+{
+    WR8(OBJ->state[OBJECT_PLAYER], STATE_STAND);
+    JSR_AT(0xA425, (void)MariaSetAnimation(ANIMATION_ATTACK));
+    WR8(OBJ->substate[OBJECT_PLAYER], STEP_ATTACK);
+}
+
+void abi_MariaStandAttack(void)
+{
+    MariaStandAttack();
+}
+
+
+/*
+ * @routine 01DD:42B MariaAttackAndThrow
+ * @run 6D:A42B
+ * WHAT IT DOES: The standing attack, then the item thrown.
+ * HOW: A BSR to MariaStandAttack, then on into MariaThrowItem.
+ * WAITS: no.
+ * Entry: nothing. Exit: nothing its caller reads (MariaAttackFromUse reaches it by a branch that ends the frame).
+ */
+void MariaAttackAndThrow(void)
+{
+    JSR_AT(0xA42D, MariaStandAttack());
+    (void)MariaThrowItem();
+}
+
+void abi_MariaAttackAndThrow(void)
+{
+    MariaAttackAndThrow();
+}
+
 
 /*
  * @routine 01DD:42D MariaThrowItem
@@ -212,718 +328,64 @@ void abi_MariaSequenceMoveStart(void)
  * of the item's number in slot 5, or 8 when 5 is out, and the pad's second forced press is cleared.
  * HOW: SoundCommand, then by item; MariaAttackSlot, ClearObject, MariaSetAnimation and MariaStopMoving.
  * WAITS: no.
- * Entry: X and Y the caller's (SoundCommand is given them). Exit: item 7, as MariaAttackSlot when it started nothing;
- * with no slot from 5 to 14, A slot 14's kind, X 15, Y as MariaAttackSlot left X, Z and C set; else A and Y that X,
- * N and Z from it, X the slot, C clear past slot 5. Item 4, in a state giving 2: A 2, X the state, Z and C set; else
- * X 5 and A zField94, N and Z from it less $50, C clear, or with $50 hearts A $0C, X 9, C set. Other items: A 0, Z
- * set, X the slot, C item 4 or more, V bit 6 of slot 5's kind, Y as SoundCommand left it.
+ * Entry: nothing (SoundCommand only pushes the X and Y it is given and pulls them back: not game state). Exit: Z
+ * (the result) as its last step left it, which MariaAttack's callers branch on.
  */
-MExit MariaThrowItem(uint8_t x, uint8_t y)
+bool MariaThrowItem(void)
 {
-    MExit e = mx_none();
-    uint8_t item, slot, kind, state, choice, hearts, attack;
-    MariaClaim claim;
-    AnimationStep animation;
+    uint8_t item, slot, attack, choice;
+    bool zero;
 
-    jsr_push(0xA432);
-    mx_sound(&e, SOUND_THROW, SoundCommand(SOUND_THROW, x, y));
-    jsr_pop();
+    JSR_AT(0xA432, (void)SoundCommand(SOUND_THROW, 0, 0));
     item = RD8(ZP->field93);
     if (item == ITEM_SEVEN) {
-        mx_regs(&e, r_cmp(r_lda(regs_kept(), item), item, ITEM_SEVEN));
-        jsr_push(0xA453);
-        claim = MariaAttackSlot(y_after(x, y, e));
-        jsr_pop();
-        mx_then(&e, claim.e);
-        if (!claim.claimed) {
-            return e;
+        JSR_AT(0xA453, zero = MariaAttackSlot(&attack));
+        if (!zero) {
+            return false;
         }
-        attack = x_after(x, y, e);
-        mx_regs(&e, r_ldy(r_lda(regs_kept(), attack), attack));
-        mx_regs(&e, r_ldx(regs_kept(), SLOT_ITEM));
         for (slot = SLOT_ITEM; slot != SLOT_ITEM7_END; slot++) {
-            kind = RD8(OBJ->kind[slot]);
-            mx_regs(&e, r_lda(regs_kept(), kind));
-            if (kind == 0) {
-                jsr_push(0xA468);
-                ClearObject(slot);
-                jsr_pop();
+            if (RD8(OBJ->kind[slot]) == 0) {
+                JSR_AT(0xA468, ClearObject(slot));
                 WR8(OBJ->kind[slot], KIND_ITEM7_PART);
                 WR8(OBJ->work_d[slot], attack);
-                mx_regs(&e, r_lda(r_x_only(regs_kept(), slot), attack));
-                return e;
+                return attack == 0;                       /* TYA: Z from the attack's slot */
             }
-            mx_regs(&e, r_cmp(r_ldx(regs_kept(), (uint8_t)(slot + 1)), (uint8_t)(slot + 1), SLOT_ITEM7_END));
         }
-        return e;
+        return true;                                      /* the CPX #$0F that ends the search */
     }
     if (item == ITEM_FOUR) {
-        mx_regs(&e, r_cmp(r_lda(regs_kept(), item), item, ITEM_FOUR));
-        state = RD8(OBJ->state[OBJECT_PLAYER]);
-        choice = TBL8(MariaItem4ByState, state);
-        mx_regs(&e, r_lda(r_ldx(regs_kept(), state), choice));
-        if (choice == 0) {
-            mx_regs(&e, r_lda(regs_kept(), ANIMATION_ITEM4));
-        } else {
-            mx_regs(&e, r_cmp(regs_kept(), choice, ITEM4_NONE));
-            if (choice == ITEM4_NONE) {
-                return e;
-            }
-            mx_regs(&e, r_lda(regs_kept(), ANIMATION_ITEM4_WALK));
+        choice = TBL8(MariaItem4ByState, RD8(OBJ->state[OBJECT_PLAYER]));
+        if (choice == ITEM4_NONE) {
+            return true;
         }
-        jsr_push(0xA487);
-        animation = MariaSetAnimation(choice == 0 ? ANIMATION_ITEM4 : ANIMATION_ITEM4_WALK);
-        jsr_pop();
-        mx_animation(&e, animation);
+        JSR_AT(0xA487, (void)MariaSetAnimation(choice == 0 ? ANIMATION_ITEM4 : ANIMATION_ITEM4_WALK));
         WR8(OBJ->work_d[OBJECT_PLAYER], 0);
         WR8(OBJ->state[OBJECT_PLAYER], STATE_ITEM4);
         WR8(OBJ->substate[OBJECT_PLAYER], 0);
-        jsr_push(0xA499);
-        ClearObject(SLOT_ITEM);
-        jsr_pop();
+        JSR_AT(0xA499, ClearObject(SLOT_ITEM));
         WR8(OBJ->kind[SLOT_ITEM], KIND_ITEM4);
-        jsr_push(0xA4A1);
-        MariaStopMoving();
-        jsr_pop();
-        hearts = RD8(ZP->field94);
-        mx_regs(&e, r_cmp(r_lda(r_ldx(regs_kept(), SLOT_ITEM), hearts), hearts, ITEM4_HEARTS));
-        if (hearts < ITEM4_HEARTS) {
-            return e;
+        JSR_AT(0xA4A1, MariaStopMoving());
+        if (RD8(ZP->field94) < ITEM4_HEARTS) {
+            return false;                                 /* the CMP's Z: below $50, not equal */
         }
-        jsr_push(0xA4AC);
-        ClearObject(SLOT_ITEM4_EXTRA);
-        jsr_pop();
+        JSR_AT(0xA4AC, ClearObject(SLOT_ITEM4_EXTRA));
         WR8(OBJ->kind[SLOT_ITEM4_EXTRA], KIND_ITEM4_EXTRA);
-        mx_regs(&e, r_lda(r_ldx(regs_kept(), SLOT_ITEM4_EXTRA), KIND_ITEM4_EXTRA));
-        return e;
+        return false;
     }
-    mx_regs(&e, r_cmp(r_lda(regs_kept(), item), item, ITEM_FOUR));
-    kind = RD8(OBJ->kind[SLOT_ITEM]);
-    mx_regs(&e, r_tst(regs_kept(), 0xFF, kind));
-    slot = kind != 0 ? SLOT_ITEM_2 : SLOT_ITEM;
-    mx_regs(&e, r_ldx(regs_kept(), slot));
-    jsr_push(0xA447);
-    ClearObject(slot);
-    jsr_pop();
+    slot = RD8(OBJ->kind[SLOT_ITEM]) != 0 ? SLOT_ITEM_2 : SLOT_ITEM;
+    JSR_AT(0xA447, ClearObject(slot));
     WR8(OBJ->kind[slot], item);
-    forced_press_b_off(&e);
-    return e;
+    WR8(PVARS->forced_press_b, 0);
+    return true;                                          /* LDA #0 */
 }
 
 void abi_MariaThrowItem(void)
 {
-    mx_exit(MariaThrowItem(cpu.x, cpu.y));
+    abi_nz(MariaThrowItem() ? 0 : 1);
 }
 
-/*
- * @routine 01DD:42B MariaAttackAndThrow
- * @run 6D:A42B
- * WHAT IT DOES: The standing attack, then the item thrown.
- * HOW: A BSR to MariaStandAttack, then on into MariaThrowItem.
- * WAITS: no.
- * Entry: X and Y the caller's. Exit: as MariaThrowItem.
- */
-MExit MariaAttackAndThrow(uint8_t x, uint8_t y)
-{
-    MExit e;
+/* ------------------------------------------------------------------------------------------------ the crash's frames */
 
-    jsr_push(0xA42D);
-    e = MariaStandAttack();
-    jsr_pop();
-    mx_then(&e, MariaThrowItem(x_after(x, y, e), y_after(x, y, e)));
-    return e;
-}
-
-void abi_MariaAttackAndThrow(void)
-{
-    mx_exit(MariaAttackAndThrow(cpu.x, cpu.y));
-}
-
-/*
- * @routine 01DD:3E4 MariaAttack
- * @run 6D:A3E4
- * WHAT IT DOES: Does what the attack button said (PlayerAttackKind): her pad sequence's move ($FF), the item thrown
- * (1), or her attack's object (0).
- * HOW: The sign, then zero, of PlayerAttackKind; on into MariaAttackSlot.
- * WAITS: no.
- * Entry: X and Y the caller's. Exit: as MariaSequenceMoveStart, MariaThrowItem or MariaAttackSlot.
- */
-MExit MariaAttack(uint8_t x, uint8_t y)
-{
-    MExit e = mx_none();
-    uint8_t kind = RD8(PVARS->attack_kind);
-
-    mx_regs(&e, r_lda(regs_kept(), kind));
-    if (kind & 0x80) {
-        mx_then(&e, MariaSequenceMoveStart(x, y));
-    } else if (kind != 0) {
-        mx_then(&e, MariaThrowItem(x, y));
-    } else {
-        mx_then(&e, MariaAttackSlot(y).e);
-    }
-    return e;
-}
-
-void abi_MariaAttack(void)
-{
-    mx_exit(MariaAttack(cpu.x, cpu.y));
-}
-
-/*
- * @routine 01DD:40D MariaAttackFromUse
- * @run 6D:A40D
- * WHAT IT DOES: The attack button's press as MariaUseItem left it: her pad sequence's move; the standing attack with
- * the item thrown; or the attack's object, and if it started, the standing attack.
- * HOW: PlayerAttackKind read for its sign and again for zero; a BSR to MariaAttack, whose Z says the object started;
- * on into MariaStandAttack.
- * WAITS: no.
- * Entry: X and Y the caller's. Exit: as MariaSequenceMoveStart, MariaAttackAndThrow, MariaAttack when nothing started,
- * or MariaStandAttack.
- */
-MExit MariaAttackFromUse(uint8_t x, uint8_t y)
-{
-    MExit e = mx_none();
-    MExit attack;
-    uint8_t kind = RD8(PVARS->attack_kind);
-
-    mx_regs(&e, r_lda(regs_kept(), kind));
-    if (kind & 0x80) {
-        mx_then(&e, MariaSequenceMoveStart(x, y));
-        return e;
-    }
-    kind = RD8(PVARS->attack_kind);
-    mx_regs(&e, r_lda(regs_kept(), kind));
-    if (kind != 0) {
-        mx_then(&e, MariaAttackAndThrow(x, y));
-        return e;
-    }
-    jsr_push(0xA419);
-    attack = MariaAttack(x, y);
-    jsr_pop();
-    mx_then(&e, attack);
-    if (!mx_zero(e)) {
-        return e;
-    }
-    mx_then(&e, MariaStandAttack());
-    return e;
-}
-
-void abi_MariaAttackFromUse(void)
-{
-    mx_exit(MariaAttackFromUse(cpu.x, cpu.y));
-}
-
-/* ------------------------------------------------------------------------------------------------ the item crash */
-
-/*
- * The crash's start once the state and step are set ($A37B): the animation, no speed, slot 5 the crash's object by
- * item, zCrashKind its kind less $0D, the crash's sound, zCrashPhase and zFieldD2 cleared, time slowed, her hit timer
- * $FF, and the tail JMP to MariaPadForcesOff.
- */
-static MExit crash_start(uint8_t animation_number, uint8_t x, uint8_t y)
-{
-    MExit e = mx_none();
-    MExit at_sound = mx_none();
-    AnimationStep animation;
-    uint8_t item, kind, sound;
-    Sum index;
-
-    mx_regs(&e, r_lda(regs_kept(), animation_number));
-    jsr_push(0xA37E);
-    animation = MariaSetAnimation(animation_number);
-    jsr_pop();
-    mx_animation(&e, animation);
-    jsr_push(0xA381);
-    MariaStopMoving();
-    jsr_pop();
-    jsr_push(0xA386);
-    ClearObject(SLOT_ITEM);
-    jsr_pop();
-    item = RD8(ZP->field93);
-    kind = TBL8(MariaCrashKinds, item);
-    WR8(OBJ->kind[SLOT_ITEM], kind);
-    index = sub_bytes(kind, CRASH_KIND_BASE, true);
-    WR8(ZP->crash_kind, index.value);
-    sound = TBL8(MariaCrashSounds, index.value);
-    mx_regs(&e, r_v(r_c(r_lda(r_ldx(regs_kept(), index.value), sound), index.carry), index.overflow));
-    if (sound != 0) {
-        at_sound = e;
-        jsr_push(0xA39C);
-        mx_sound(&e, sound, SoundCommand(sound, index.value, y_after(x, y, at_sound)));
-        jsr_pop();
-    }
-    WR8(ZP->crash_phase, 0);
-    WR8(ZP->fieldd2, 0);
-    WR8(PVARS->time_slow_mode, CRASH_TIME_SLOW);
-    WR8(OBJ->anim_timer[OBJECT_PLAYER], TIMER_STOPPED);
-    mx_regs(&e, r_lda(regs_kept(), TIMER_STOPPED));
-    MariaPadForcesOff();
-    return e;
-}
-
-/*
- * @routine 01DD:36F MariaCrashOnGround
- * @run 6D:A36F
- * WHAT IT DOES: Starts her item crash from the ground: state 0 step 2, animation $2A, then the crash's object, kind,
- * sound and slowed time.
- * HOW: The stores, then the crash's start (MariaSetAnimation, MariaStopMoving, ClearObject, SoundCommand when the
- * crash has a sound, the tail JMP to MariaPadForcesOff).
- * WAITS: no.
- * Entry: X and Y the caller's. Exit: A $FF, N and Z from it; X zCrashKind and C and V from its subtract, or X, Y, C
- * and V as SoundCommand left them; Y as MariaSetAnimation left it with no sound.
- */
-MExit MariaCrashOnGround(uint8_t x, uint8_t y)
-{
-    MExit e = mx_none();
-
-    WR8(OBJ->state[OBJECT_PLAYER], STATE_STAND);
-    WR8(OBJ->substate[OBJECT_PLAYER], STEP_CRASH);
-    mx_then(&e, crash_start(ANIMATION_CRASH, x, y));
-    return e;
-}
-
-void abi_MariaCrashOnGround(void)
-{
-    mx_exit(MariaCrashOnGround(cpu.x, cpu.y));
-}
-
-/*
- * @routine 01DD:366 MariaCrashInAir
- * @run 6D:A366
- * WHAT IT DOES: Starts her item crash in the air: step 5 of the state she is in, animation $2B, then as
- * MariaCrashOnGround.
- * HOW: The store, then a branch into MariaCrashOnGround's start.
- * WAITS: no.
- * Entry: X and Y the caller's. Exit: as MariaCrashOnGround.
- */
-MExit MariaCrashInAir(uint8_t x, uint8_t y)
-{
-    WR8(OBJ->substate[OBJECT_PLAYER], STEP_CRASH_AIR);
-    return crash_start(ANIMATION_CRASH_AIR, x, y);
-}
-
-void abi_MariaCrashInAir(void)
-{
-    mx_exit(MariaCrashInAir(cpu.x, cpu.y));
-}
-
-/*
- * @routine 01DD:522 MariaCrashRecover
- * @run 6D:A522
- * WHAT IT DOES: The end of a crash for her: the item's first use to come again, and no hit timer.
- * HOW: PlayerItemFirstUse 1; OBJ_ANIM_TIMER $20, then 0.
- * WAITS: no.
- * Entry: nothing. Exit: A $20, N and Z from it. X, Y, C and V kept.
- */
-Regs MariaCrashRecover(void)
-{
-    WR8(PVARS->item_first_use, 1);
-    WR8(OBJ->anim_timer[OBJECT_PLAYER], RECOVER_TIMER);
-    WR8(OBJ->anim_timer[OBJECT_PLAYER], 0);
-    return r_lda(regs_kept(), RECOVER_TIMER);
-}
-
-void abi_MariaCrashRecover(void)
-{
-    regs_exit(MariaCrashRecover());
-}
-
-/*
- * @routine 01DE:707 MariaClimbHold
- * @run 6D:AF07
- * WHAT IT DOES: Puts her back in her ledge's hold (states 5 to 8): the attack button's outcome cleared, her frame and
- * OBJ_WORK_A by low or high ledge, her animation stopped (OBJ_HURT_TIMER $FF), step 0.
- * HOW: (state - 5) / 2 picks MariaClimbFrames and MariaClimbWork.
- * WAITS: no.
- * Entry: nothing. Exit: A $FF, N and Z from it; Y the ledge's index; C bit 0 of state less 5, V from that subtract.
- * X kept.
- */
-Regs MariaClimbHold(void)
-{
-    uint8_t state, frame, work;
-    Sum less;
-    uint8_t index;
-
-    WR8(PVARS->attack_kind, 0);
-    state = RD8(OBJ->state[OBJECT_PLAYER]);
-    less = sub_bytes(state, STATE_CLIMB_FIRST, true);
-    index = (uint8_t)(less.value >> 1);
-    frame = TBL8(MariaClimbFrames, index);
-    WR8(OBJ->frame[OBJECT_PLAYER], frame);
-    work = TBL8(MariaClimbWork, index);
-    WR8(OBJ->work_a[OBJECT_PLAYER], work);
-    WR8(OBJ->hurt_timer[OBJECT_PLAYER], TIMER_STOPPED);
-    WR8(OBJ->substate[OBJECT_PLAYER], 0);
-    return r_v(r_c(r_lda(r_y_only(regs_kept(), index), TIMER_STOPPED), (less.value & 1) != 0), less.overflow);
-}
-
-void abi_MariaClimbHold(void)
-{
-    regs_exit(MariaClimbHold());
-}
-
-/* The crash's end once its animation has run ($A50F): MariaCrashRecover, then standing, or her ledge's hold. */
-static MExit crash_end(void)
-{
-    MExit e = mx_none();
-    uint8_t state;
-
-    jsr_push(0xA511);
-    mx_regs(&e, MariaCrashRecover());
-    jsr_pop();
-    state = RD8(OBJ->state[OBJECT_PLAYER]);
-    mx_regs(&e, r_lda(regs_kept(), state));
-    if (state == STATE_STAND) {
-        WR8(PVARS->may_leave_top, 0);
-        MariaStand();
-        return e;
-    }
-    WR8(OBJ->substate[OBJECT_PLAYER], 0);
-    mx_regs(&e, MariaClimbHold());
-    return e;
-}
-
-/*
- * @routine 01DD:507 MariaCrashEnd
- * @run 6D:A507
- * WHAT IT DOES: The crash frame of kinds 4 and 5: time back to normal; when her animation has stopped, the crash's end
- * (MariaCrashRecover, then standing in state 0, or her ledge's hold).
- * HOW: MariaAnimationRunning's Z; the tail JMPs to MariaStand and MariaClimbHold.
- * WAITS: no.
- * Entry: nothing. Exit: running, as MariaAnimationRunning; else as MariaStand, or MariaClimbHold.
- */
-MExit MariaCrashEnd(void)
-{
-    MExit e = mx_none();
-    AnimationStep running;
-
-    WR8(PVARS->time_slow_mode, 0);
-    jsr_push(0xA50D);
-    running = MariaAnimationRunning();
-    jsr_pop();
-    mx_animation(&e, running);
-    if (!mx_zero(mx_one_animation(running))) {
-        return e;
-    }
-    mx_then(&e, crash_end());
-    return e;
-}
-
-void abi_MariaCrashEnd(void)
-{
-    mx_exit(MariaCrashEnd());
-}
-
-/* INC zCrashPhase, RTS ($A568). */
-static void crash_next_phase(MExit *e)
-{
-    mx_regs(e, r_nz(regs_kept(), INC8(ZP->crash_phase)));
-}
-
-/*
- * @routine 01DD:530 MariaCrashTurn
- * @run 6D:A530
- * WHAT IT DOES: The crash frame of kind 6: in phase 0 her animation runs until frame $52, then turns to animation $2F
- * and the phase goes on; after that, when the animation has stopped, the crash's end.
- * HOW: MariaAnimationTick and the frame, MariaSetAnimation; MariaAnimationRunning's Z, then MariaCrashEnd's tail.
- * WAITS: no.
- * Entry: nothing. Exit: phase 0, A the frame, N, Z and C from comparing it with $52, or after the turn as
- * MariaSetAnimation with N and Z from the new phase; later, as MariaAnimationRunning, or the crash's end.
- */
-MExit MariaCrashTurn(void)
-{
-    MExit e = mx_none();
-    uint8_t phase = RD8(ZP->crash_phase);
-    uint8_t frame;
-    AnimationStep animation;
-
-    mx_regs(&e, r_lda(regs_kept(), phase));
-    if (phase != 0) {
-        jsr_push(0xA548);
-        animation = MariaAnimationRunning();
-        jsr_pop();
-        mx_animation(&e, animation);
-        if (!mx_zero(mx_one_animation(animation))) {
-            return e;
-        }
-        mx_then(&e, crash_end());
-        return e;
-    }
-    jsr_push(0xA537);
-    mx_animation(&e, MariaAnimationTick());
-    jsr_pop();
-    frame = RD8(OBJ->frame[OBJECT_PLAYER]);
-    mx_regs(&e, r_cmp(r_lda(regs_kept(), frame), frame, CRASH_FRAME_HELD));
-    if (frame != CRASH_FRAME_HELD) {
-        return e;
-    }
-    mx_regs(&e, r_lda(regs_kept(), ANIMATION_CRASH_TURN));
-    jsr_push(0xA543);
-    mx_animation(&e, MariaSetAnimation(ANIMATION_CRASH_TURN));
-    jsr_pop();
-    crash_next_phase(&e);
-    return e;
-}
-
-void abi_MariaCrashTurn(void)
-{
-    mx_exit(MariaCrashTurn());
-}
-
-/*
- * @routine 01DD:559 MariaCrashWait
- * @run 6D:A559
- * WHAT IT DOES: A crash's first phase: her animation runs until frame $52, then script $1B starts and the phase goes
- * on.
- * HOW: MariaAnimationTick and the frame; MariaStartHitScript; INC zCrashPhase.
- * WAITS: no.
- * Entry: nothing. Exit: A the frame, N, Z and C from comparing it with $52; at frame $52, as MariaStartHitScript with
- * $1B, N and Z from the new phase, C set.
- */
-MExit MariaCrashWait(void)
-{
-    MExit e = mx_none();
-    uint8_t frame;
-
-    jsr_push(0xA55C);
-    mx_animation(&e, MariaAnimationTick());
-    jsr_pop();
-    frame = RD8(OBJ->frame[OBJECT_PLAYER]);
-    mx_regs(&e, r_cmp(r_lda(regs_kept(), frame), frame, CRASH_FRAME_HELD));
-    if (frame != CRASH_FRAME_HELD) {
-        return e;
-    }
-    jsr_push(0xA568);
-    MariaStartHitScript(CRASH_SCRIPT);
-    jsr_pop();
-    mx_script(&e, CRASH_SCRIPT);
-    crash_next_phase(&e);
-    return e;
-}
-
-void abi_MariaCrashWait(void)
-{
-    mx_exit(MariaCrashWait());
-}
-
-/*
- * @routine 01DD:56B MariaCrashSignal
- * @run 6D:A56B
- * WHAT IT DOES: A crash's phase that waits on zFieldD2: once set, animation $2C, zFieldD2 2, her animation stopped,
- * time back to normal, she may leave the top of the map with no push, and the phase goes on.
- * HOW: The test, MariaSetAnimation, the stores, INC zCrashPhase.
- * WAITS: no.
- * Entry: nothing. Exit: waiting, A 0, Z set. Else A 1, N and Z from the new phase; Y and C as MariaSetAnimation left
- * them.
- */
-MExit MariaCrashSignal(void)
-{
-    MExit e = mx_none();
-    uint8_t signal = RD8(ZP->fieldd2);
-
-    mx_regs(&e, r_lda(regs_kept(), signal));
-    if (signal == 0) {
-        return e;
-    }
-    mx_regs(&e, r_lda(regs_kept(), ANIMATION_CRASH_RISE));
-    jsr_push(0xA575);
-    mx_animation(&e, MariaSetAnimation(ANIMATION_CRASH_RISE));
-    jsr_pop();
-    WR8(ZP->fieldd2, CRASH_SIGNALLED);
-    WR8(OBJ->anim_timer[OBJECT_PLAYER], TIMER_STOPPED);
-    WR8(PVARS->time_slow_mode, 0);
-    WR8(PVARS->may_leave_top, 1);
-    WR8(ZP->player_push, 0);
-    mx_regs(&e, r_lda(regs_kept(), 1));
-    crash_next_phase(&e);
-    return e;
-}
-
-void abi_MariaCrashSignal(void)
-{
-    mx_exit(MariaCrashSignal());
-}
-
-/*
- * @routine 01DD:58B MariaCrashRise
- * @run 6D:A58B
- * WHAT IT DOES: A crash's last phase: her animation runs and she may leave the top of the map; once zFieldD2 is set,
- * the crash's end for her and a jump, from no higher than row 0.
- * HOW: MariaAnimationTick; MariaCrashRecover; her Y below $10 is set to 0; the tail JMP to MariaJump.
- * WAITS: no.
- * Entry: nothing. Exit: waiting, A 0, Z set, and C and Y as MariaAnimationTick left them. Else as MariaJump.
- */
-MExit MariaCrashRise(void)
-{
-    MExit e = mx_none();
-    uint8_t signal, y;
-    Sum lifted;
-
-    jsr_push(0xA58E);
-    mx_animation(&e, MariaAnimationTick());
-    jsr_pop();
-    WR8(PVARS->may_leave_top, 1);
-    WR8(ZP->player_push, 0);
-    signal = RD8(ZP->fieldd2);
-    mx_regs(&e, r_lda(regs_kept(), signal));
-    if (signal == 0) {
-        return e;
-    }
-    jsr_push(0xA59C);
-    mx_regs(&e, MariaCrashRecover());
-    jsr_pop();
-    WR8(PVARS->may_leave_top, 0);
-    y = RD8(OBJ->y_lo[OBJECT_PLAYER]);
-    lifted = add_bytes(y, CRASH_RISE_ROWS, false);
-    mx_regs(&e, r_v(r_c(r_lda(regs_kept(), lifted.value), lifted.carry), lifted.overflow));
-    if (!lifted.carry) {
-        WR8(OBJ->y_lo[OBJECT_PLAYER], 0);
-    }
-    mx_then(&e, MariaJump());
-    return e;
-}
-
-void abi_MariaCrashRise(void)
-{
-    mx_exit(MariaCrashRise());
-}
-
-/*
- * @routine 01DD:5AD MariaCrashFall
- * @run 6D:A5AD
- * WHAT IT DOES: The crash frame of kinds 2 and 3: phase 0 as MariaCrashWait; after it, when her animation has stopped,
- * time back to normal and the crash's end.
- * HOW: zCrashPhase; the tail JMP to MariaCrashWait; MariaAnimationRunning's Z, then MariaCrashEnd's tail.
- * WAITS: no.
- * Entry: nothing. Exit: as MariaCrashWait, MariaAnimationRunning, or the crash's end.
- */
-MExit MariaCrashFall(void)
-{
-    MExit e = mx_none();
-    uint8_t phase = RD8(ZP->crash_phase);
-    AnimationStep animation;
-
-    mx_regs(&e, r_lda(regs_kept(), phase));
-    if (phase == 0) {
-        mx_then(&e, MariaCrashWait());
-        return e;
-    }
-    jsr_push(0xA5B7);
-    animation = MariaAnimationRunning();
-    jsr_pop();
-    mx_animation(&e, animation);
-    if (!mx_zero(mx_one_animation(animation))) {
-        return e;
-    }
-    WR8(PVARS->time_slow_mode, 0);
-    mx_then(&e, crash_end());
-    return e;
-}
-
-void abi_MariaCrashFall(void)
-{
-    mx_exit(MariaCrashFall());
-}
-
-/*
- * @routine 01DD:5CD MariaCrashLand
- * @run 6D:A5CD
- * WHAT IT DOES: Phase 1 of crash kind 0: MariaCrashSignal, and once that has moved the phase on, animation $2D.
- * HOW: MariaCrashSignal, then zCrashPhase compared with 1; the tail JMP to MariaSetAnimation.
- * WAITS: no.
- * Entry: nothing. Exit: still phase 1, A 1, Z and C set. Else as MariaSetAnimation.
- */
-MExit MariaCrashLand(void)
-{
-    MExit e;
-    uint8_t phase;
-
-    jsr_push(0xA5D0);
-    e = MariaCrashSignal();
-    jsr_pop();
-    phase = RD8(ZP->crash_phase);
-    mx_regs(&e, r_cmp(r_lda(regs_kept(), phase), phase, 1));
-    if (phase == 1) {
-        return e;
-    }
-    mx_regs(&e, r_lda(regs_kept(), ANIMATION_CRASH_LAND));
-    mx_animation(&e, MariaSetAnimation(ANIMATION_CRASH_LAND));
-    return e;
-}
-
-void abi_MariaCrashLand(void)
-{
-    mx_exit(MariaCrashLand());
-}
-
-/* A crash's phase handler by the word its table gave, as the JMP (table,X) reaches it. */
-static MExit crash_phase_handler(uint16_t target, Regs at_jump)
-{
-    MExit e = mx_none();
-
-    switch (target) {
-    case CRASH_PHASE_WAIT:
-        return MariaCrashWait();
-    case CRASH_PHASE_SIGNAL:
-        return MariaCrashSignal();
-    case CRASH_PHASE_RISE:
-        return MariaCrashRise();
-    case CRASH_PHASE_LAND:
-        return MariaCrashLand();
-    default:
-        jump_to_routine(target, at_jump);
-        e.elsewhere = true;
-        return e;
-    }
-}
-
-/*
- * @routine 01DD:54C MariaCrashPhase
- * @run 6D:A54C
- * WHAT IT DOES: The crash frame of kind 1: its phase's handler, from MariaCrashPhases (wait, signal, rise).
- * HOW: zCrashPhase doubled; the JMP (table,X).
- * WAITS: no.
- * Entry: nothing. Exit: as the phase's handler.
- */
-MExit MariaCrashPhase(void)
-{
-    uint8_t phase = RD8(ZP->crash_phase);
-    uint8_t doubled = (uint8_t)(phase << 1);
-    uint8_t lo = TBL8(MariaCrashPhases, doubled);
-    uint8_t hi = TBL8(MariaCrashPhases, doubled + 1);
-
-    return crash_phase_handler((uint16_t)(lo | (hi << 8)),
-                               r_c(r_ldx(r_lda(regs_kept(), doubled), doubled), (phase & 0x80) != 0));
-}
-
-void abi_MariaCrashPhase(void)
-{
-    mx_exit(MariaCrashPhase());
-}
-
-/*
- * @routine 01DD:5C0 MariaCrashPhaseB
- * @run 6D:A5C0
- * WHAT IT DOES: The crash frame of kind 0: its phase's handler, from MariaCrashPhasesB (wait, land, rise).
- * HOW: zCrashPhase doubled; the JMP (table,X).
- * WAITS: no.
- * Entry: nothing. Exit: as the phase's handler.
- */
-MExit MariaCrashPhaseB(void)
-{
-    uint8_t phase = RD8(ZP->crash_phase);
-    uint8_t doubled = (uint8_t)(phase << 1);
-    uint8_t lo = TBL8(MariaCrashPhasesB, doubled);
-    uint8_t hi = TBL8(MariaCrashPhasesB, doubled + 1);
-
-    return crash_phase_handler((uint16_t)(lo | (hi << 8)),
-                               r_c(r_ldx(r_lda(regs_kept(), doubled), doubled), (phase & 0x80) != 0));
-}
-
-void abi_MariaCrashPhaseB(void)
-{
-    mx_exit(MariaCrashPhaseB());
-}
 
 /*
  * @routine 01DD:4E7 MariaCrashFrame
@@ -932,69 +394,361 @@ void abi_MariaCrashPhaseB(void)
  * then the crash's frame handler by its kind (MariaCrashHandlers).
  * HOW: MariaReadColumns, MariaHasNoFooting's carry, MariaLandOnFloor; zCrashKind doubled, the JMP (table,X).
  * WAITS: no.
- * Entry: nothing. Exit: as the kind's handler, after A and X the doubled kind and C its bit 7.
+ * Entry: nothing. Exit: nothing its caller reads (it ends her state's frame).
  */
-MExit MariaCrashFrame(void)
+void MariaCrashFrame(void)
 {
-    MExit e = mx_none();
-    MExit handler = mx_none();
     FootingCheck footing;
-    uint8_t kind, doubled, lo, hi;
+    uint8_t doubled, lo;
     uint16_t target;
-    Regs at_jump;
 
-    jsr_push(0xA4EA);
-    mx_columns(&e, MariaReadColumns());
-    jsr_pop();
-    jsr_push(0xA4ED);
-    footing = MariaHasNoFooting();
-    jsr_pop();
-    mx_footing(&e, footing);
+    JSR_AT(0xA4EA, (void)MariaReadColumns());
+    JSR_AT(0xA4ED, footing = MariaHasNoFooting());
     if (!footing.no_floor) {
-        jsr_push(0xA4F2);
-        mx_landing(&e, MariaLandOnFloor());
-        jsr_pop();
+        JSR_AT(0xA4F2, (void)MariaLandOnFloor());
     }
-    kind = RD8(ZP->crash_kind);
-    doubled = (uint8_t)(kind << 1);
+    doubled = (uint8_t)(RD8(ZP->crash_kind) << 1);
     lo = TBL8(MariaCrashHandlers, doubled);
-    hi = TBL8(MariaCrashHandlers, doubled + 1);
-    target = (uint16_t)(lo | (hi << 8));
-    at_jump = r_c(r_ldx(r_lda(regs_kept(), doubled), doubled), (kind & 0x80) != 0);
-    mx_regs(&e, at_jump);
+    target = (uint16_t)(lo | (TBL8(MariaCrashHandlers, doubled + 1) << 8));
     switch (target) {
     case CRASH_FRAME_B:
-        handler = MariaCrashPhaseB();
+        MariaCrashPhaseB();
         break;
     case CRASH_FRAME_A:
-        handler = MariaCrashPhase();
+        MariaCrashPhase();
         break;
     case CRASH_FRAME_C:
-        handler = MariaCrashFall();
+        MariaCrashFall();
         break;
     case CRASH_FRAME_END:
-        handler = MariaCrashEnd();
+        MariaCrashEnd();
         break;
     case CRASH_FRAME_D:
-        handler = MariaCrashTurn();
+        MariaCrashTurn();
         break;
     default:
-        mx_exit(e);
-        run_routine(target);
-        handler.elsewhere = true;
-        e = handler;
-        return e;
+        jump_elsewhere(target, doubled);
+        break;
     }
-    mx_then(&e, handler);
-    return e;
 }
 
 void abi_MariaCrashFrame(void)
 {
-    mx_exit(MariaCrashFrame());
+    MariaCrashFrame();
 }
 
-/* ------------------------------------------------------------------------------------------------ the jump */
+/* $A50F on: the crash's recovery, then her stand, or her hold on the ledge she was on. */
+static void crash_over(void)
+{
+    JSR_AT(0xA511, MariaCrashRecover());
+    if (RD8(OBJ->state[OBJECT_PLAYER]) == STATE_STAND) {
+        WR8(PVARS->may_leave_top, 0);
+        MariaStand();
+        return;
+    }
+    WR8(OBJ->substate[OBJECT_PLAYER], 0);
+    MariaClimbHold();
+}
+
+
+/*
+ * @routine 01DD:507 MariaCrashEnd
+ * @run 6D:A507
+ * WHAT IT DOES: The crash frame of kinds 4 and 5: time back to normal; when her animation has stopped, the crash's end
+ * (MariaCrashRecover, then standing in state 0, or her ledge's hold).
+ * HOW: MariaAnimationRunning's Z; the tail JMPs to MariaStand and MariaClimbHold.
+ * WAITS: no.
+ * Entry: nothing. Exit: nothing its caller reads.
+ */
+void MariaCrashEnd(void)
+{
+    AnimationStep running;
+
+    WR8(PVARS->time_slow_mode, 0);
+    JSR_AT(0xA50D, running = MariaAnimationRunning());
+    if (!animation_z(running)) {
+        return;
+    }
+    crash_over();
+}
+
+void abi_MariaCrashEnd(void)
+{
+    MariaCrashEnd();
+}
+
+
+/*
+ * @routine 01DD:522 MariaCrashRecover
+ * @run 6D:A522
+ * WHAT IT DOES: The end of a crash for her: the item's first use to come again, and no hit timer.
+ * HOW: PlayerItemFirstUse 1; OBJ_ANIM_TIMER $20, then 0.
+ * WAITS: no.
+ * Entry: nothing. Exit: nothing its callers read (each loads A next).
+ */
+void MariaCrashRecover(void)
+{
+    WR8(PVARS->item_first_use, 1);
+    WR8(OBJ->anim_timer[OBJECT_PLAYER], RECOVER_TIMER);
+    WR8(OBJ->anim_timer[OBJECT_PLAYER], 0);
+}
+
+void abi_MariaCrashRecover(void)
+{
+    MariaCrashRecover();
+}
+
+/* $A568: the crash's next phase. */
+static void crash_next_phase(void)
+{
+    INC8(ZP->crash_phase);
+}
+
+
+/*
+ * @routine 01DD:530 MariaCrashTurn
+ * @run 6D:A530
+ * WHAT IT DOES: The crash frame of kind 6: in phase 0 her animation runs until frame $52, then turns to animation $2F
+ * and the phase goes on; after that, when the animation has stopped, the crash's end.
+ * HOW: MariaAnimationTick and the frame, MariaSetAnimation; MariaAnimationRunning's Z, then MariaCrashEnd's tail.
+ * WAITS: no.
+ * Entry: nothing. Exit: nothing its caller reads.
+ */
+void MariaCrashTurn(void)
+{
+    AnimationStep running;
+
+    if (RD8(ZP->crash_phase) == 0) {
+        JSR_AT(0xA537, (void)MariaAnimationTick());
+        if (RD8(OBJ->frame[OBJECT_PLAYER]) != CRASH_FRAME_HELD) {
+            return;
+        }
+        JSR_AT(0xA543, (void)MariaSetAnimation(ANIMATION_CRASH_TURN));
+        crash_next_phase();
+        return;
+    }
+    JSR_AT(0xA548, running = MariaAnimationRunning());
+    if (!animation_z(running)) {
+        return;
+    }
+    crash_over();
+}
+
+void abi_MariaCrashTurn(void)
+{
+    MariaCrashTurn();
+}
+
+/* The JMP (table,X) of the crash's phases: the word at the doubled phase. */
+static void crash_phase_by(uint16_t target, uint8_t doubled)
+{
+    switch (target) {
+    case CRASH_PHASE_WAIT:
+        MariaCrashWait();
+        break;
+    case CRASH_PHASE_SIGNAL:
+        MariaCrashSignal();
+        break;
+    case CRASH_PHASE_RISE:
+        MariaCrashRise();
+        break;
+    case CRASH_PHASE_LAND:
+        MariaCrashLand();
+        break;
+    default:
+        jump_elsewhere(target, doubled);
+        break;
+    }
+}
+
+
+/*
+ * @routine 01DD:54C MariaCrashPhase
+ * @run 6D:A54C
+ * WHAT IT DOES: The crash frame of kind 1: its phase's handler, from MariaCrashPhases (wait, signal, rise).
+ * HOW: zCrashPhase doubled; the JMP (table,X).
+ * WAITS: no.
+ * Entry: nothing. Exit: nothing its caller reads.
+ */
+void MariaCrashPhase(void)
+{
+    uint8_t doubled = (uint8_t)(RD8(ZP->crash_phase) << 1);
+    uint8_t lo = TBL8(MariaCrashPhases, doubled);
+
+    crash_phase_by((uint16_t)(lo | (TBL8(MariaCrashPhases, doubled + 1) << 8)), doubled);
+}
+
+void abi_MariaCrashPhase(void)
+{
+    MariaCrashPhase();
+}
+
+
+/*
+ * @routine 01DD:559 MariaCrashWait
+ * @run 6D:A559
+ * WHAT IT DOES: A crash's first phase: her animation runs until frame $52, then script $1B starts and the phase goes
+ * on.
+ * HOW: MariaAnimationTick and the frame; MariaStartHitScript; INC zCrashPhase.
+ * WAITS: no.
+ * Entry: nothing. Exit: nothing its callers read.
+ */
+void MariaCrashWait(void)
+{
+    JSR_AT(0xA55C, (void)MariaAnimationTick());
+    if (RD8(OBJ->frame[OBJECT_PLAYER]) != CRASH_FRAME_HELD) {
+        return;
+    }
+    JSR_AT(0xA568, MariaStartHitScript(CRASH_SCRIPT));
+    crash_next_phase();
+}
+
+void abi_MariaCrashWait(void)
+{
+    MariaCrashWait();
+}
+
+
+/*
+ * @routine 01DD:56B MariaCrashSignal
+ * @run 6D:A56B
+ * WHAT IT DOES: A crash's phase that waits on zFieldD2: once set, animation $2C, zFieldD2 2, her animation stopped,
+ * time back to normal, she may leave the top of the map with no push, and the phase goes on.
+ * HOW: The test, MariaSetAnimation, the stores, INC zCrashPhase.
+ * WAITS: no.
+ * Entry: nothing. Exit: nothing its callers read (MariaCrashLand loads A next).
+ */
+void MariaCrashSignal(void)
+{
+    if (RD8(ZP->fieldd2) == 0) {
+        return;
+    }
+    JSR_AT(0xA575, (void)MariaSetAnimation(ANIMATION_CRASH_RISE));
+    WR8(ZP->fieldd2, CRASH_SIGNALLED);
+    WR8(OBJ->anim_timer[OBJECT_PLAYER], TIMER_STOPPED);
+    WR8(PVARS->time_slow_mode, 0);
+    WR8(PVARS->may_leave_top, 1);
+    WR8(ZP->player_push, 0);
+    crash_next_phase();
+}
+
+void abi_MariaCrashSignal(void)
+{
+    MariaCrashSignal();
+}
+
+
+/*
+ * @routine 01DD:58B MariaCrashRise
+ * @run 6D:A58B
+ * WHAT IT DOES: A crash's last phase: her animation runs and she may leave the top of the map; once zFieldD2 is set,
+ * the crash's end for her and a jump, from no higher than row 0.
+ * HOW: MariaAnimationTick; MariaCrashRecover; her Y below $10 is set to 0; the tail JMP to MariaJump.
+ * WAITS: no.
+ * Entry: nothing. Exit: nothing its caller reads.
+ */
+void MariaCrashRise(void)
+{
+    Sum s;
+
+    JSR_AT(0xA58E, (void)MariaAnimationTick());
+    WR8(PVARS->may_leave_top, 1);
+    WR8(ZP->player_push, 0);
+    if (RD8(ZP->fieldd2) == 0) {
+        return;
+    }
+    JSR_AT(0xA59C, MariaCrashRecover());
+    WR8(PVARS->may_leave_top, 0);
+    s = add_bytes(RD8(OBJ->y_lo[OBJECT_PLAYER]), CRASH_RISE_ROWS, false);
+    if (!s.carry) {
+        WR8(OBJ->y_lo[OBJECT_PLAYER], 0);
+    }
+    MariaJump();
+}
+
+void abi_MariaCrashRise(void)
+{
+    MariaCrashRise();
+}
+
+
+/*
+ * @routine 01DD:5AD MariaCrashFall
+ * @run 6D:A5AD
+ * WHAT IT DOES: The crash frame of kinds 2 and 3: phase 0 as MariaCrashWait; after it, when her animation has stopped,
+ * time back to normal and the crash's end.
+ * HOW: zCrashPhase; the tail JMP to MariaCrashWait; MariaAnimationRunning's Z, then MariaCrashEnd's tail.
+ * WAITS: no.
+ * Entry: nothing. Exit: nothing its caller reads.
+ */
+void MariaCrashFall(void)
+{
+    AnimationStep running;
+
+    if (RD8(ZP->crash_phase) == 0) {
+        MariaCrashWait();
+        return;
+    }
+    JSR_AT(0xA5B7, running = MariaAnimationRunning());
+    if (!animation_z(running)) {
+        return;
+    }
+    WR8(PVARS->time_slow_mode, 0);
+    crash_over();
+}
+
+void abi_MariaCrashFall(void)
+{
+    MariaCrashFall();
+}
+
+
+/*
+ * @routine 01DD:5C0 MariaCrashPhaseB
+ * @run 6D:A5C0
+ * WHAT IT DOES: The crash frame of kind 0: its phase's handler, from MariaCrashPhasesB (wait, land, rise).
+ * HOW: zCrashPhase doubled; the JMP (table,X).
+ * WAITS: no.
+ * Entry: nothing. Exit: nothing its caller reads.
+ */
+void MariaCrashPhaseB(void)
+{
+    uint8_t doubled = (uint8_t)(RD8(ZP->crash_phase) << 1);
+    uint8_t lo = TBL8(MariaCrashPhasesB, doubled);
+
+    crash_phase_by((uint16_t)(lo | (TBL8(MariaCrashPhasesB, doubled + 1) << 8)), doubled);
+}
+
+void abi_MariaCrashPhaseB(void)
+{
+    MariaCrashPhaseB();
+}
+
+
+/*
+ * @routine 01DD:5CD MariaCrashLand
+ * @run 6D:A5CD
+ * WHAT IT DOES: Phase 1 of crash kind 0: MariaCrashSignal, and once that has moved the phase on, animation $2D.
+ * HOW: MariaCrashSignal, then zCrashPhase compared with 1; the tail JMP to MariaSetAnimation.
+ * WAITS: no.
+ * Entry: nothing. Exit: nothing its caller reads.
+ */
+void MariaCrashLand(void)
+{
+    JSR_AT(0xA5D0, MariaCrashSignal());
+    if (RD8(ZP->crash_phase) == 1) {
+        return;
+    }
+    (void)MariaSetAnimation(ANIMATION_CRASH_LAND);
+}
+
+void abi_MariaCrashLand(void)
+{
+    MariaCrashLand();
+}
+
+/* ------------------------------------------------------------------------------------------------ walk, jump, hold */
+
 
 /*
  * @routine 01DD:6AD MariaSetAnimationZero
@@ -1002,21 +756,18 @@ void abi_MariaCrashFrame(void)
  * WHAT IT DOES: Sets her animation 0.
  * HOW: The tail JMP to MariaSetAnimation.
  * WAITS: no.
- * Entry: nothing. Exit: as MariaSetAnimation.
+ * Entry: nothing. Exit: nothing its one caller (MariaClimbLowFrame) reads: it goes on to MariaSpeedWalk.
  */
-MExit MariaSetAnimationZero(void)
+void MariaSetAnimationZero(void)
 {
-    MExit e = mx_none();
-
-    mx_regs(&e, r_lda(regs_kept(), 0));
-    mx_animation(&e, MariaSetAnimation(0));
-    return e;
+    (void)MariaSetAnimation(0);
 }
 
 void abi_MariaSetAnimationZero(void)
 {
-    mx_exit(MariaSetAnimationZero());
+    MariaSetAnimationZero();
 }
+
 
 /*
  * @routine 01DD:6B2 MariaSpeedWalk
@@ -1024,90 +775,21 @@ void abi_MariaSetAnimationZero(void)
  * WHAT IT DOES: Gives her the walking speed the way she faces ($0160 right, $FEA0 left).
  * HOW: MariaWalkSpeeds by OBJ_FACING_LEFT doubled.
  * WAITS: no.
- * Entry: nothing. Exit: A the speed's high byte, N and Z from it; Y the facing doubled; C bit 7 of the facing. X and V
- * kept.
+ * Entry: nothing. Exit: nothing its callers read (each loads A next, PLAs, or ends her state's frame).
  */
-Regs MariaSpeedWalk(void)
+void MariaSpeedWalk(void)
 {
-    uint8_t facing = RD8(OBJ->facing_left[OBJECT_PLAYER]);
-    uint8_t index = (uint8_t)(facing << 1);
-    uint8_t lo = TBL8(MariaWalkSpeeds, index);
-    uint8_t hi;
+    uint8_t index = (uint8_t)(RD8(OBJ->facing_left[OBJECT_PLAYER]) << 1);
 
-    WR8(OBJ->vx_lo[OBJECT_PLAYER], lo);
-    hi = TBL8(MariaWalkSpeeds, index + 1);
-    WR8(OBJ->vx_hi[OBJECT_PLAYER], hi);
-    return r_c(r_lda(r_y_only(regs_kept(), index), hi), (facing & 0x80) != 0);
+    WR8(OBJ->vx_lo[OBJECT_PLAYER], TBL8(MariaWalkSpeeds, index));
+    WR8(OBJ->vx_hi[OBJECT_PLAYER], TBL8(MariaWalkSpeeds, index + 1));
 }
 
 void abi_MariaSpeedWalk(void)
 {
-    regs_exit(MariaSpeedWalk());
+    MariaSpeedWalk();
 }
 
-/*
- * @routine 01DD:729 MariaLiftThree
- * @run 6D:A729
- * WHAT IT DOES: Moves her up three rows, no higher than the top of the map (Y $0000).
- * HOW: A 16-bit subtract; a high byte of $FF is put back to zero.
- * WAITS: no.
- * Entry: nothing. Exit: A her Y's high byte, N, Z and C from comparing it with $FF, V from the subtract; at the top A
- * $FF, Z and C set. X and Y kept.
- */
-Regs MariaLiftThree(void)
-{
-    uint8_t value = RD8(OBJ->y_lo[OBJECT_PLAYER]);
-    Sum lo = sub_bytes(value, LIFT_STEP, true);
-    Sum hi;
-
-    WR8(OBJ->y_lo[OBJECT_PLAYER], lo.value);
-    value = RD8(OBJ->y_hi[OBJECT_PLAYER]);
-    hi = sub_bytes(value, 0, lo.carry);
-    WR8(OBJ->y_hi[OBJECT_PLAYER], hi.value);
-    if (hi.value == ABOVE_THE_MAP) {
-        WR8(OBJ->y_lo[OBJECT_PLAYER], 0);
-        WR8(OBJ->y_hi[OBJECT_PLAYER], 0);
-    }
-    return r_v(r_cmp(r_lda(regs_kept(), hi.value), hi.value, ABOVE_THE_MAP), hi.overflow);
-}
-
-void abi_MariaLiftThree(void)
-{
-    regs_exit(MariaLiftThree());
-}
-
-/*
- * @routine 01DD:70A MariaJumpSpeed
- * @run 6D:A70A
- * WHAT IT DOES: Starts her jump's rise: keeps her Y on the map (PlayerJumpStartY), stops her, gives her Y speed $FC80
- * (up), and lifts her three rows.
- * HOW: Her Y plus ScrollYLo, the scroll's screen and the carry; MariaStopMoving; on into MariaLiftThree.
- * WAITS: no.
- * Entry: nothing. Exit: as MariaLiftThree.
- */
-Regs MariaJumpSpeed(void)
-{
-    uint8_t value = RD8(OBJ->y_lo[OBJECT_PLAYER]);
-    uint8_t scroll = RD8(SCROLL->y_lo[0]);
-    Sum lo = add_bytes(value, scroll, false);
-    Sum hi;
-
-    WR8(PVARS2->jump_start_y.lo, lo.value);
-    value = RD8(SCROLLE->y_hi_screen[0]);
-    hi = add_bytes(value, 0, lo.carry);
-    WR8(PVARS2->jump_start_y.hi, hi.value);
-    jsr_push(0xA71F);
-    MariaStopMoving();
-    jsr_pop();
-    WR8(OBJ->vy_lo[OBJECT_PLAYER], JUMP_VY_LO);
-    WR8(OBJ->vy_hi[OBJECT_PLAYER], JUMP_VY_HI);
-    return MariaLiftThree();
-}
-
-void abi_MariaJumpSpeed(void)
-{
-    regs_exit(MariaJumpSpeed());
-}
 
 /*
  * @routine 01DD:6C8 MariaJump
@@ -1118,56 +800,130 @@ void abi_MariaJumpSpeed(void)
  * HOW: A BSR to MariaJumpSpeed; BBS5 and BBS7 of zPadHeld (two reads) give Y 0 or 1 for the facing; MariaSetAnimation,
  * MariaSpeedWalk; her old facing from the stack compared with the new.
  * WAITS: no.
- * Entry: nothing. Exit: straight up or across backward, as MariaSetAnimation with $0A. Across forward, A the facing, Z
- * and C set; Y as MariaSpeedWalk left it.
+ * Entry: nothing. Exit: nothing its callers read (each reaches it by a tail JMP that ends her state's frame).
  */
-MExit MariaJump(void)
+void MariaJump(void)
 {
-    MExit e = mx_none();
-    uint8_t facing = 0;
-    uint8_t old, now;
+    uint8_t facing, before;
 
     WR8(PVARS->may_leave_top, 0);
     WR8(PVARS->forced_press_b, 0);
     WR8(ZP->fieldc6, 0);
     WR8(OBJ->state[OBJECT_PLAYER], STATE_JUMP);
     WR8(OBJ->substate[OBJECT_PLAYER], 0);
-    jsr_push(0xA6DC);
-    mx_regs(&e, MariaJumpSpeed());
-    jsr_pop();
-    mx_regs(&e, r_y_only(regs_kept(), 0));
-    if (!(RD8(ZP->pad_held) & PAD_RIGHT)) {
+    JSR_AT(0xA6DC, MariaJumpSpeed());
+    if (RD8(ZP->pad_held) & PAD_RIGHT) {
+        facing = 0;
+    } else if (RD8(ZP->pad_held) & PAD_LEFT) {
         facing = 1;
-        mx_regs(&e, r_ldy(regs_kept(), 1));
-        if (!(RD8(ZP->pad_held) & PAD_LEFT)) {
-            mx_regs(&e, r_lda(regs_kept(), ANIMATION_JUMP_UP));
-            mx_animation(&e, MariaSetAnimation(ANIMATION_JUMP_UP));
-            return e;
-        }
+    } else {
+        (void)MariaSetAnimation(ANIMATION_JUMP_UP);
+        return;
     }
-    old = RD8(OBJ->facing_left[OBJECT_PLAYER]);
-    push8(old);
+    before = RD8(OBJ->facing_left[OBJECT_PLAYER]);
+    push8(before);
     WR8(OBJ->facing_left[OBJECT_PLAYER], facing);
-    mx_regs(&e, r_lda(regs_kept(), ANIMATION_JUMP_ACROSS));
-    jsr_push(0xA6F5);
-    mx_animation(&e, MariaSetAnimation(ANIMATION_JUMP_ACROSS));
-    jsr_pop();
-    jsr_push(0xA6F8);
-    mx_regs(&e, MariaSpeedWalk());
-    jsr_pop();
-    old = pull8();
-    now = RD8(OBJ->facing_left[OBJECT_PLAYER]);
-    mx_regs(&e, r_cmp(r_lda(regs_kept(), old), old, now));
-    WR8(OBJ->facing_left[OBJECT_PLAYER], old);
-    if (old == now) {
-        return e;
+    JSR_AT(0xA6F5, (void)MariaSetAnimation(ANIMATION_JUMP_ACROSS));
+    JSR_AT(0xA6F8, MariaSpeedWalk());
+    before = pull8();
+    if (before == RD8(OBJ->facing_left[OBJECT_PLAYER])) {
+        WR8(OBJ->facing_left[OBJECT_PLAYER], before);
+        return;
     }
-    mx_regs(&e, r_lda(regs_kept(), ANIMATION_JUMP_UP));
-    mx_animation(&e, MariaSetAnimation(ANIMATION_JUMP_UP));
-    return e;
+    WR8(OBJ->facing_left[OBJECT_PLAYER], before);
+    (void)MariaSetAnimation(ANIMATION_JUMP_UP);
 }
 
 void abi_MariaJump(void)
 {
-    mx_exit(MariaJump());
+    MariaJump();
+}
+
+
+/*
+ * @routine 01DD:70A MariaJumpSpeed
+ * @run 6D:A70A
+ * WHAT IT DOES: Starts her jump's rise: keeps her Y on the map (PlayerJumpStartY), stops her, gives her Y speed $FC80
+ * (up), and lifts her three rows.
+ * HOW: Her Y plus ScrollYLo, the scroll's screen and the carry; MariaStopMoving; on into MariaLiftThree.
+ * WAITS: no.
+ * Entry: nothing. Exit: nothing its one caller (MariaJump) reads: it clears Y and tests the pad next.
+ */
+void MariaJumpSpeed(void)
+{
+    uint8_t value;
+    Sum lo;
+
+    value = RD8(OBJ->y_lo[OBJECT_PLAYER]);
+    lo = add_bytes(value, RD8(SCROLL->y_lo[0]), false);
+    WR8(PVARS2->jump_start_y.lo, lo.value);
+    value = RD8(SCROLLE->y_hi_screen[0]);
+    WR8(PVARS2->jump_start_y.hi, add_bytes(value, 0, lo.carry).value);
+    JSR_AT(0xA71F, MariaStopMoving());
+    WR8(OBJ->vy_lo[OBJECT_PLAYER], JUMP_VY_LO);
+    WR8(OBJ->vy_hi[OBJECT_PLAYER], JUMP_VY_HI);
+    MariaLiftThree();                                     /* on into it */
+}
+
+void abi_MariaJumpSpeed(void)
+{
+    MariaJumpSpeed();
+}
+
+
+/*
+ * @routine 01DD:729 MariaLiftThree
+ * @run 6D:A729
+ * WHAT IT DOES: Moves her up three rows, no higher than the top of the map (Y $0000).
+ * HOW: A 16-bit subtract; a high byte of $FF is put back to zero.
+ * WAITS: no.
+ * Entry: nothing. Exit: nothing its callers read (each loads A next).
+ */
+void MariaLiftThree(void)
+{
+    uint8_t value;
+    Sum lo;
+
+    value = RD8(OBJ->y_lo[OBJECT_PLAYER]);
+    lo = sub_bytes(value, LIFT_STEP, true);
+    WR8(OBJ->y_lo[OBJECT_PLAYER], lo.value);
+    value = RD8(OBJ->y_hi[OBJECT_PLAYER]);
+    value = sub_bytes(value, 0, lo.carry).value;
+    WR8(OBJ->y_hi[OBJECT_PLAYER], value);
+    if (value == ABOVE_THE_MAP) {
+        WR8(OBJ->y_lo[OBJECT_PLAYER], 0);
+        WR8(OBJ->y_hi[OBJECT_PLAYER], 0);
+    }
+}
+
+void abi_MariaLiftThree(void)
+{
+    MariaLiftThree();
+}
+
+
+/*
+ * @routine 01DE:707 MariaClimbHold
+ * @run 6D:AF07
+ * WHAT IT DOES: Puts her back in her ledge's hold (states 5 to 8): the attack button's outcome cleared, her frame and
+ * OBJ_WORK_A by low or high ledge, her animation stopped (OBJ_HURT_TIMER $FF), step 0.
+ * HOW: (state - 5) / 2 picks MariaClimbFrames and MariaClimbWork.
+ * WAITS: no.
+ * Entry: nothing. Exit: nothing its callers read.
+ */
+void MariaClimbHold(void)
+{
+    uint8_t index;
+
+    WR8(PVARS->attack_kind, 0);
+    index = (uint8_t)((uint8_t)(RD8(OBJ->state[OBJECT_PLAYER]) - STATE_CLIMB_FIRST) >> 1);
+    WR8(OBJ->frame[OBJECT_PLAYER], TBL8(MariaClimbFrames, index));
+    WR8(OBJ->work_a[OBJECT_PLAYER], TBL8(MariaClimbWork, index));
+    WR8(OBJ->hurt_timer[OBJECT_PLAYER], TIMER_STOPPED);
+    WR8(OBJ->substate[OBJECT_PLAYER], 0);
+}
+
+void abi_MariaClimbHold(void)
+{
+    MariaClimbHold();
 }

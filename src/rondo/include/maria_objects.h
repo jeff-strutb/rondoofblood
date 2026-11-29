@@ -27,15 +27,6 @@ void MariaKind2Drop(uint8_t slot);
 void MariaKind2Step(uint8_t slot);
 void MariaKind2Special(uint8_t slot);
 
-/* Z as an animation step leaves it: set when the animation stopped or its value is 0. */
-static inline bool animation_z(AnimationStep r)
-{
-    if (r.exact) {
-        return r.nz == 0;
-    }
-    return r.how != FRAME_SHOWN || r.frame == 0;
-}
-
 /* What a terrain read found: the answer in A, and N as the read left it. */
 typedef struct {
     uint8_t answer;

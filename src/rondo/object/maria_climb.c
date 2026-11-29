@@ -384,7 +384,7 @@ MExit MariaClimbLetGo(void)
         return e;
     }
     WR8(PVARS->may_leave_top, 0);
-    mx_then(&e, MariaJump());
+    MariaJump();
     return e;
 }
 
@@ -404,12 +404,16 @@ void abi_MariaClimbLetGo(void)
  */
 MExit MariaClimbAttack(uint8_t x, uint8_t y)
 {
-    MExit e;
+    MExit e = mx_none();
+    bool zero;
+
+    (void)x;
+    (void)y;
 
     jsr_push(0xAE69);
-    e = MariaAttack(x, y);
+    zero = MariaAttack();
     jsr_pop();
-    if (!mx_zero(e)) {
+    if (!zero) {
         return e;
     }
     mx_regs(&e, r_lda(regs_kept(), ANIMATION_ATTACK));
@@ -505,10 +509,10 @@ MExit MariaClimbLowFrame(uint8_t x, uint8_t y)
     if (value == 0) {
         WR8(OBJ->substate[OBJECT_PLAYER], STEP_UP);
         jsr_push(0xAE5B);
-        mx_then(&e, MariaSetAnimationZero());
+        MariaSetAnimationZero();
         jsr_pop();
         jsr_push(0xAE5E);
-        mx_regs(&e, MariaSpeedWalk());
+        MariaSpeedWalk();
         jsr_pop();
         WR8(OBJ->animation[OBJECT_PLAYER], ANIMATION_HOLD_UP);
         mx_regs(&e, r_lda(regs_kept(), ANIMATION_HOLD_UP));
@@ -519,7 +523,7 @@ MExit MariaClimbLowFrame(uint8_t x, uint8_t y)
     jsr_pop();
     mx_crash(&e, crash);
     if (crash.how == CRASH_STARTED) {
-        mx_then(&e, MariaCrashInAir(mx_x_from(x, y, e), mx_y_from(x, y, e)));
+        MariaCrashInAir();
         return e;
     }
     jsr_push(0xAE4B);
@@ -575,7 +579,7 @@ MExit MariaClimbHighFrame(uint8_t x, uint8_t y)
     jsr_pop();
     mx_crash(&e, crash);
     if (crash.how == CRASH_STARTED) {
-        mx_then(&e, MariaCrashInAir(mx_x_from(x, y, e), mx_y_from(x, y, e)));
+        MariaCrashInAir();
         return e;
     }
     jsr_push(0xAF7E);
@@ -635,7 +639,7 @@ MExit MariaClimbWait(void)
         return e;
     }
     jsr_pop();
-    mx_regs(&e, MariaClimbHold());
+    MariaClimbHold();
     return e;
 }
 
@@ -680,7 +684,7 @@ MExit MariaClimbAcross(void)
     jsr_pop();
     mx_jump_or_climb(&e, jump);
     if (mx_carry(e)) {
-        mx_then(&e, MariaJump());
+        MariaJump();
         return e;
     }
     reach = RD8(PVARS->climb_reach);
@@ -751,7 +755,7 @@ MExit MariaClimbTurn(void)
     jsr_pop();
     mx_jump_or_climb(&e, jump);
     if (mx_carry(e)) {
-        mx_then(&e, MariaJump());
+        MariaJump();
         return e;
     }
     timer = DEC8(OBJ->hurt_timer[OBJECT_PLAYER]);
@@ -765,7 +769,7 @@ MExit MariaClimbTurn(void)
     pad &= TBL8(MariaClimbTurnPads, less.value);
     mx_regs(&e, r_v(r_c(r_lda(r_y_only(regs_kept(), less.value), pad), less.carry), less.overflow));
     if (pad == 0) {
-        mx_regs(&e, MariaClimbHold());
+        MariaClimbHold();
         return e;
     }
     mx_regs(&e, r_lda(regs_kept(), ANIMATION_TURNED));
@@ -829,7 +833,8 @@ static MExit climb_step(uint16_t target, uint8_t x, uint8_t y)
     case CLIMB_STEP_UP:
         return MariaClimbUp();
     case CLIMB_STEP_CRASH:
-        return MariaCrashFrame();
+        MariaCrashFrame();
+        return mx_none();
     default:
         none.elsewhere = true;
         return none;

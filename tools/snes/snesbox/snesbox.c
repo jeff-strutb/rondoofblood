@@ -2,7 +2,11 @@
  * snesbox: the prototype cart run headless on the cycle-accurate bsnes core (the Stunt Race FX decomp's
  * patched build: tools/toolchains/bsnes in that repo), with its speed shortcuts off, as sfxbox runs it.
  *
- *   snesbox --core LIB --rom ROM --script FILE --out DIR
+ *   snesbox --core LIB --rom ROM --script FILE --out DIR [--wav FILE] [--raw FILE]
+ *
+ * --wav: the core's sound, 16-bit stereo, as a WAV file at the core's sample rate. --raw: every frame run as 512 x 448
+ * RGB24 (a 256-wide or 224-high picture doubled), for a video encoder (ffmpeg -f rawvideo -pix_fmt rgb24 -s 512x448
+ * -r the core's rate, printed at the end).
  *
  * Script, one command per line ('#' starts a comment):
  *   wait N          run N frames, the pad released
@@ -94,8 +98,46 @@ static void video(const void *data, unsigned w, unsigned h, size_t pitch)
     }
 }
 
-static void audio(int16_t l, int16_t r) { (void)l; (void)r; }
-static size_t audio_batch(const int16_t *d, size_t n) { (void)d; return n; }
+static FILE *wav_f, *raw_f;
+static unsigned long wav_n;
+static void audio(int16_t l, int16_t r)
+{
+    if (wav_f) {
+        int16_t s[2] = { l, r };
+        fwrite(s, 2, 2, wav_f);
+        wav_n++;
+    }
+}
+static size_t audio_batch(const int16_t *d, size_t n)
+{
+    if (wav_f) {
+        fwrite(d, 4, n, wav_f);
+        wav_n += n;
+    }
+    return n;
+}
+static void raw_frame(void)
+{
+    static uint8_t row[512 * 3];
+    for (unsigned y = 0; y < 448; y++) {
+        unsigned sy = fh <= 224 ? y / 2 : y;
+        for (unsigned x = 0; x < 512; x++) {
+            uint32_t p = frame[sy * 512 + (fw <= 256 ? x / 2 : x)];
+            row[3 * x] = p >> 16 & 255;
+            row[3 * x + 1] = p >> 8 & 255;
+            row[3 * x + 2] = p & 255;
+        }
+        fwrite(row, 1, sizeof row, raw_f);
+    }
+}
+static void put32(FILE *f, uint32_t v) { fputc(v & 255, f); fputc(v >> 8 & 255, f); fputc(v >> 16 & 255, f); fputc(v >> 24, f); }
+static void wav_header(FILE *f, unsigned rate, unsigned long n)
+{
+    fseek(f, 0, SEEK_SET);
+    fwrite("RIFF", 1, 4, f); put32(f, 36 + 4 * n); fwrite("WAVEfmt ", 1, 8, f); put32(f, 16);
+    put32(f, 1 | 2u << 16); put32(f, rate); put32(f, rate * 4); put32(f, 4 | 16u << 16);
+    fwrite("data", 1, 4, f); put32(f, 4 * n);
+}
 static void poll(void) {}
 static int16_t input(unsigned port, unsigned device, unsigned index, unsigned id)
 {
@@ -158,6 +200,8 @@ static void run(unsigned long n)
         run_p();
         frames++;
         trace_frame();
+        if (raw_f)
+            raw_frame();
     }
 }
 
@@ -193,12 +237,14 @@ static void *sym(void *lib, const char *n)
 
 int main(int argc, char **argv)
 {
-    const char *core = NULL, *rom = NULL, *script = NULL;
+    const char *core = NULL, *rom = NULL, *script = NULL, *wav = NULL, *raw = NULL;
     for (int i = 1; i + 1 < argc; i += 2) {
         if (!strcmp(argv[i], "--core")) core = argv[i + 1];
         else if (!strcmp(argv[i], "--rom")) rom = argv[i + 1];
         else if (!strcmp(argv[i], "--script")) script = argv[i + 1];
         else if (!strcmp(argv[i], "--out")) outdir = argv[i + 1];
+        else if (!strcmp(argv[i], "--wav")) wav = argv[i + 1];
+        else if (!strcmp(argv[i], "--raw")) raw = argv[i + 1];
     }
     if (!core || !rom || !script || !outdir) {
         fprintf(stderr, "usage: snesbox --core LIB --rom ROM --script FILE --out DIR\n");
@@ -241,6 +287,13 @@ int main(int argc, char **argv)
         return 1;
     }
     ((void (*)(unsigned, unsigned))sym(lib, "retro_set_controller_port_device"))(0, RETRO_DEVICE_JOYPAD);
+    struct retro_system_av_info av;
+    ((void (*)(struct retro_system_av_info *))sym(lib, "retro_get_system_av_info"))(&av);
+    if (wav) {
+        if (!(wav_f = fopen(wav, "wb"))) { perror(wav); return 1; }
+        wav_header(wav_f, (unsigned)(av.timing.sample_rate + 0.5), 0);
+    }
+    if (raw && !(raw_f = fopen(raw, "wb"))) { perror(raw); return 1; }
     FILE *s = fopen(script, "r");
     if (!s) {
         perror(script);
@@ -321,6 +374,12 @@ int main(int argc, char **argv)
     fclose(s);
     if (trace_f)
         fclose(trace_f);
-    printf("snesbox: %lu frames\n", frames);
+    if (wav_f) {
+        wav_header(wav_f, (unsigned)(av.timing.sample_rate + 0.5), wav_n);
+        fclose(wav_f);
+    }
+    if (raw_f)
+        fclose(raw_f);
+    printf("snesbox: %lu frames (%.4f a second, sound %.0f Hz)\n", frames, av.timing.fps, av.timing.sample_rate);
     return 0;
 }

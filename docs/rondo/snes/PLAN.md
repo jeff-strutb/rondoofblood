@@ -457,6 +457,28 @@ and it does not fit VRAM. Not built.**
   fixed places, 8 halves a cell, add 8-10 halves a frame to the schedule's 12-28 there); 12 of 12 sampled pictures
   identical; counters 36 / 18 / 0 / 0 / 14 / 0 / 0 / 0 / 28 / 120 / 8 / 20 / 18; **2,756 SA-1 frames finished**.
   Not met: 0 late before the loop.
+- **The RAM check, the stress test and the video (2026-11-29, at f1b9b191).** RAM (`tools/snes/port/sprram.py`:
+  every frame traced on the cart before 4c and this one, 2,571 game frames compared by g): 229 addresses differ, all
+  accounted for: zTemp00-07 (the SAT entry, not written by design); the stack page (other code, other return
+  addresses); zFrameCount (vertical blanks: timing); zCdPlayMode, zCdTrack (the sound work, after the old cart was
+  built); StageMaskBuffer from g 836 (MaskVramRowsRandom read its $40 words through NVGetN, which the old cart got
+  wrong: the vram.s fix). Tables never shown in 3,000 frames: 12 (old cart 7); SA-1 frames finished 2,756 (old 2,627).
+  **Stress** (`tools/snes/port/sprstress.py`: 4 seeds x 10,000 frames, random buttons held 1-30 frames, START never
+  pressed, dumps every 1,000 frames checked by sprcheck): no objects with no metasprite in any; late halves 132-184 a
+  run (18 at most at once). Failures, three of them:
+  1. **The stage's ending** (seeds 1, 3, 4: Richter alive to g ~7,190): sets 5 and 6 draw objects the measured
+     timeline never had (1,100-1,302 objects on the picture with no place: not drawn), and about 90 frames later
+     the ending's edit stops the SA-1: trap $8001, `Native_ClearStageBitRows` not written (game.json
+     natives_missing[1]; vram.s's family, not the sprite path).
+  2. **Slot objects and frames the slots' proofs did not cover** (all seeds; 129-5,519 slot misses a run, the
+     objects not drawn): set 1 frames 98-105 on objects 1-8 (5,197 frames in seed 2), set 1 frames 2-14 and 30-31 on
+     object 3, set 3 frames 56-98 on objects 32-38 and 80, set 8 frames 24-111 on objects 32-48 and 80 (object 48
+     frame 111: 3,093 frames). SdSlotOf gives slots to the proven objects only; these need slots (and sizes) by
+     the headroom-and-stress ruling, a design decision for the slots' count and VRAM.
+  3. The pictures that differ in the dumps (st1 d5-d7 after the trap; st2 d4-d6, st3 d6-d7, st4 d7) are those
+     objects.
+  **Video**: build/snes/shots/native-4c-50s.mp4 (50.0 s from power-on, 512 x 448, 60.0988 frames a second, sound at
+  48 kHz from the core: snesbox `--wav`, `--raw` piped to ffmpeg).
 - **A per-frame band line** (the OBSEL switch chosen each frame from where the objects are): in 799 of the 1,466
   frames the input-driven objects reach lines the gallop is on, so no line separates them; their slots still need
   the common table.

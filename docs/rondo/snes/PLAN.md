@@ -540,6 +540,36 @@ reads the file: FileMenuReadSave's BackupRead), dump. Pass: $43:F000-$43:F08F eq
 the check word holds the card's rule, and after the reset $40:7D00-$7D8F equals the region. snesbox needs a `reset`
 command (retro_reset; BW-RAM kept as on a cart): the raster agent's, in a commit of its own.
 
+### 5.6 Handover: the raster / saves / title agent's work (2026-11-29, held)
+
+**Done (on snes-port):** raster effects as HDMA (raster.s, 5.4; every effect checked against raster.c by
+tools/snes/rastercheck.py; the steps after the frame's logic; the flatten in the OAM, sprites.s); the BAT's shapes and
+the 128 x 32 fold (map.s MapFold/NativeFoldHV/NativeMapRebuild, frame.s Bios_E069 and WriteBandScroll, 5.5); native
+saves (save.s, header.s type $35, 5.2); NativeTileWord (menu.s, BG tile words through a shadow at $42:6000 and the
+upload ring; vram.s calls it); the ROM allocator (tools/snes/layout.py, ncart.py, cart.cfg generated); snesbox `poke`
+and `reset`; the title memory's plan (5.5) and the scenes' data measurement (3.1).
+
+**Next, in order, when resumed:**
+1. The 2.2 MB "neither" of 3.1. Measured again with every scene-load prefix (206 memories: each layered memory's
+   prefixes, and the stages with ModeEnding's $05): of the 7.34 MB the scenes read, code 1.24 MB, pointer-only 0.56
+   MB, VRAM-list-only 3.5 MB, **neither 2.04 MB** still. Next: the channel tables' real lengths (most of the 9,760
+   failed entries are reads past a table's end) and which data the scenes' own overlay code reads before a later
+   scene replaces it.
+2. Multi-memory (Jeff's ruling, 3.1 and the merger's note): shared code once, a table of routine addresses for window
+   code that differs by memory, each scene's data at its own ROM address reached through the data bank or a long
+   pointer the scene load sets, BW-RAM homes filled by the native LoadSceneScript; stage 0 alone byte-identical.
+3. The title's and menu's natives (5.5's list of 42; menu.s holds the BAT-only ones under TITLE_MEMORY, not yet
+   built: they need the title memory's homes, MW5 = bank $6F's window-5 home, and its R_..._6A6B6Fxx labels), the
+   card's font for DrawGlyphPair (ex_getfnt), the boot route into the file menu (frame.s flag), and the save check
+   (snesbox: save, reset, read back).
+4. The 96 trap sites: 50 on the title/menu path need pointer reaches or natives; then the walk again (5.5).
+5. The title screen's VRAM plan (mode 2: tiles $110-$541, 714 on one frame, past the 1,024-tile window as mapped).
+
+**Files:** raster.s, save.s, menu.s, layout.py, rastercheck.py are this agent's; the shared ones it changed (map.s,
+frame.s, vram.s's one branch, sprites.s's two CELL_MASKS lines, ncart.py, native.py, cart.cfg, header.s, snesbox.c)
+by agreement. Scratch tools (not in the tree): measure.py (3.1's measurement), reach.py (the trap walk), fit/e24/flat
+scripts (the Beetle checks), all under the agent's scratch directory. Branch: snes-port only.
+
 ## 5.2 Saves (Jeff's direction, 2026-11-28; built: `tools/snes/native/save.s`)
 
 **What the game saves.** One backup file in the System Card's backup RAM, $90 bytes, named by the 12 bytes at $6C9A

@@ -22,7 +22,7 @@ void ForgetLostLoad0D52(uint8_t slot);
 void abi_ForgetLostLoad0D52(void);
 void CarrierPutDown0D52(uint8_t slot);
 void abi_CarrierPutDown0D52(void);
-void CarrierFrames0D52(uint8_t slot);
+void CarrierFrames0D52(uint8_t slot, uint8_t which);
 void abi_CarrierFrames0D52(void);
 void SetUpLiftRoom0D52(uint8_t slot);
 void abi_SetUpLiftRoom0D52(void);

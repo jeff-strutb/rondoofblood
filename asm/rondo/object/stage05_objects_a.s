@@ -448,7 +448,7 @@ CrumbleColumnByTile093A:
     jsr VecSelectVramReadAddress
     lda a:CrumbleColumnByTile093APlaces,y
     sta a:VDC_DATA_LO
-    lda a:RichterClimbReachFacings,y
+    lda a:CrumbleColumnByTile093APlaces+1,y
     sta a:VDC_DATA_HI
     jsr VecSelectVramData
     lda a:VDC_DATA_LO

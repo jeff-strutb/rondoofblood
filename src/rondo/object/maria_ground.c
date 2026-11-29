@@ -660,11 +660,13 @@ uint8_t MariaReadAhead(uint8_t distance)
 {
     uint8_t value = RD8(OBJ->x_lo[OBJECT_PLAYER]);
     Sum row;
+    TileRead read;
 
     WR8(ZP->temp00, (uint8_t)(distance + value));
     value = RD8(OBJ->y_lo[OBJECT_PLAYER]);
     row = add_bytes(value, AHEAD_BELOW, false);
-    return (uint8_t)(tile_answer(MariaReadBelow(row.value, row.carry)) & TILE_AHEAD_BLOCKS);
+    JSR_AT(0xB092, read = MariaReadBelow(row.value, row.carry));
+    return (uint8_t)(tile_answer(read) & TILE_AHEAD_BLOCKS);
 }
 
 void abi_MariaReadAhead(void)

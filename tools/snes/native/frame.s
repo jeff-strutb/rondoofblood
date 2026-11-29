@@ -15,7 +15,7 @@
 .export Native_KernelStart, Native_FrameInterrupt, Native_IgnoredInterrupt
 .export Native_SelectVdcRegister, Native_ResetDisplayControl, Native_ClearVdcControlHigh
 .export Native_WaitVblankDisplayOff, Native_WriteBandScroll
-.export Bios_E018, Bios_E02D, Bios_E069
+.export Bios_E069
 
 .import Native_LoadSceneScript, Native_AdpcmLoad, Native_SoundFrameTick, E_130800_8000__68726Fxx
 .import Native_WriteScreenTiming
@@ -114,7 +114,7 @@ Native_KernelStart:
     jsr NativeOamClear          ; ex_satclr
     lda #$00
     sta z:zGameMode
-    ; SoundDrvInit: the sound driver goes native (an SPC700 driver, not built yet): silent
+    jsr NativeSndInit           ; SoundDrvInit: the sound model's state (snd.s; the SPC700 driver is the S-CPU's)
     jsr Native_ResetDisplayControl
     lda #$0D
     jsr Native_SelectVdcRegister
@@ -480,15 +480,7 @@ Native_WriteBandScroll:
 
 ; ------------------------------------------------------------------------------------------- the card
 
-; cd_pause, cd_fade: CD audio is the MSU-1's (not built yet): done at once, A 0.
-.a8
-.i8
-Bios_E018:
-.a8
-.i8
-Bios_E02D:
-    lda #$00
-    rts
+; cd_pause, cd_fade: snd.s (posted to the S-CPU's MSU-1 side).
 
 ; ex_scrsiz (0000:E069, syscard video.c): the BAT's size, MWR bits 4-6: the shape the SNES's map holds the BAT in
 ; (map.s BatShape, MapFold); a new shape places the whole BAT again from what the game wrote. Exit as the card's: A the

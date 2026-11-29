@@ -443,7 +443,12 @@ voice lines and in-game voices (every voice the code can play), the test carts (
 `snes-port`: the driver and test cart, the voice lines, this design, the in-game voices, their design,
 then the C and V model, the complete voices and the pause fix.
 
-Next:
+Hooked into the native cart (2026-11-29; PLAN.md 5.1.5, item 3): `native/snd.s` (the SA-1's calls, the mailbox at
+BW-RAM $40:0700, the model at $40:07C0, zStage in the zero page, A after SoundCommand the call site's MPR4 from
+native.py), `native/sndscpu.s` (this file's S-CPU side with VOX_MSU: the voices' file in the MSU-1's data file, read
+through $2001), the SPC image in ROM. Checked against psgref with the game's own stream over 3,000 frames: 0 differ.
+
+Next (as it was before the hookup):
 - The SA-1 runtime's owner: place `SND_MBOX` (192 bytes) and `SND_MODEL` (64), and say where zStage is
   (`SND_ZSTAGE`); call `SndModelInit` at boot, and make the game's `SoundCommand`, `SoundFrameTick`,
   `SoundStopAll` and `AdpcmLoad` (every call, with the $10 value) the native `SndCommand`, `SndFrameTick`,

@@ -16,7 +16,11 @@ item from tools/snes/layout.py's allocator, in the order asked, each at the next
   VLISTS       the VRAM lists as the SNES's data (native/vlists.py: the lists' tables, their descriptors, the tiles
                and the converted sprite cells; vlists.inc names the tables)
   CELL_MASKS   the sprite cells' colour index masks; the symbol CELL_MASKS
-ncart.py prints where each went.
+  SPC_IMAGE    the SPC700 driver's RAM image (build/snes/sound/spc.img, tools/snes/sound/build.sh): the S-CPU
+               uploads it at boot (sndscpu.s); the symbol SPC_IMAGE
+ncart.py prints where each went. Beside the ROM, the MSU-1's data file (rondo-native.msu): the in-game voices
+(build/snes/sound/voices.bin) from its start, which the S-CPU streams into the SPC700 (sndscpu.s, VOX_MSU). The
+MSU-1's audio tracks (rondo-native-N.pcm) are tools/snes/sound/msu.py's, made from the disc.
 The bytes are those of codemap's stage00-R memory with scene $12's move into $6C (native.py, MOVES).
 """
 import json
@@ -30,6 +34,8 @@ sys.path.insert(0, HERE)
 sys.path.insert(0, os.path.join(TOP, "tools", "rondo"))
 ND = os.path.join(HERE, "native")
 OUT = os.path.join(TOP, "build", "snes", "native")
+SOUND = os.path.join(TOP, "build", "snes", "sound")     # tools/snes/sound/build.sh's output
+SOUND_SRC = os.path.join(HERE, "sound")
 INC = os.path.join(TOP, "asm", "rondo", "include")
 CA65 = os.path.join(TOP, "tools", "toolchains", "cc65", "ca65")
 LD65 = os.path.join(TOP, "tools", "toolchains", "cc65", "ld65")
@@ -115,6 +121,8 @@ def main():
     for at in range(0, len(blob), 64):
         masks += cell_mask(blob[at:at + 64]).to_bytes(2, "little")
     cell_masks = rom_alloc.take("CELL_MASKS", len(masks))
+    spc = open(os.path.join(SOUND, "spc.img"), "rb").read()
+    spc_at = rom_alloc.take("SPC_IMAGE", len(spc))
     cfg = open(os.path.join(ND, "cart.cfg")).read()
     cfg = cfg.replace("@CODE_MEMORY@", "\n".join(
         "    %-8s start = $%02X0000, size = $10000, fill = yes, fillval = $FF, file = %%O;   # ROM $%06X (layout.py)" %
@@ -126,7 +134,9 @@ def main():
         "    CELL_MASKS: type = export, value = $%06X;   # the cells' colour index masks (layout.py)" %
         ((layout.Rom.bank(cell_masks)) << 16),
         "    VLISTS_BANK: type = export, value = $%02X;   # the VRAM lists' blob's first bank (layout.py)" %
-        layout.Rom.bank(vbase)]))
+        layout.Rom.bank(vbase),
+        "    SPC_IMAGE:  type = export, value = $%06X;   # the SPC700's RAM image (layout.py)" %
+        (layout.Rom.bank(spc_at) << 16 | (spc_at & 0xFFFF))]))
     with open(os.path.join(OUT, "cart.cfg"), "w") as f:
         f.write(cfg)
     objs = []
@@ -147,7 +157,9 @@ def main():
         defs += ["-D", "PROFILE"]
     for src in srcs:
         o = os.path.join(OUT, os.path.basename(src)[:-2] + ".o")
-        run([CA65, "-g", "--cpu", "65816", "--auto-import", "-I", ND, "-I", INC, "-I", OUT] + defs +
+        run([CA65, "-g", "--cpu", "65816", "--auto-import", "-I", ND, "-I", INC, "-I", OUT,
+             "-I", os.path.join(SOUND_SRC, "scpu"), "-I", os.path.join(SOUND_SRC, "sa1"), "--bin-include-dir", SOUND] +
+            defs +
             ["-l", o[:-2] + ".lst", "-o", o, src])
         objs.append(o)
     linked = os.path.join(OUT, "linked.bin")
@@ -171,6 +183,7 @@ def main():
             rom[off:off + 0x2000] = bank_bytes(int(b, 16))
     rom[vbase:vbase + len(blob)] = blob
     rom[cell_masks:cell_masks + len(masks)] = masks
+    rom[spc_at:spc_at + len(spc)] = spc
     rom[0x7FDC:0x7FE0] = b"\xFF\xFF\x00\x00"
     s = sum(rom) & 0xFFFF
     rom[0x7FDC:0x7FDE] = (s ^ 0xFFFF).to_bytes(2, "little")
@@ -178,6 +191,8 @@ def main():
     path = os.path.join(OUT, "rondo-native.sfc")
     with open(path, "wb") as f:
         f.write(rom)
+    with open(os.path.join(OUT, "rondo-native.msu"), "wb") as f:     # the MSU-1's data file: the voices from 0
+        f.write(open(os.path.join(SOUND, "voices.bin"), "rb").read())
     print("ncart: the ROM's layout (layout.py):\n" + "\n".join(rom_alloc.report()))
     print(f"ncart: {path}; code bank {sum(1 for x in image[0x10000:0x20000] if x != 0xFF):,} B used of 64 KB "
           f"(approximate: $FF bytes not counted); {len(info['rom_layout'])} ROM layout banks; VRAM lists "

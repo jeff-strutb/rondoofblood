@@ -10,6 +10,9 @@
 
 .import Sa1Reset, Sa1Irq, Sa1Nmi, Sa1Brk
 .import RasterVblank                      ; raster.s (the raster effects' HDMA)
+.import SpcUpload, SoundInit, VoiceInit, SoundService   ; sndscpu.s (the sound: SOUND.md)
+.import SPC_IMAGE                         ; ncart.py (layout.py): the SPC700's RAM image (build/snes/sound/spc.img)
+.import __SOUNDCODE_LOAD__, __SOUNDCODE_RUN__, __SOUNDCODE_SIZE__
 .import __SCPU_LOAD__, __SCPU_RUN__, __SCPU_SIZE__
 
 IR      = $3000                 ; I-RAM as the S-CPU sees it: IR+TrapCode etc.
@@ -41,6 +44,10 @@ Reset:
     ldx #.loword(__SCPU_LOAD__)
     ldy #.loword(__SCPU_RUN__)
     mvn #^__SCPU_LOAD__, #$00
+    lda #__SOUNDCODE_SIZE__-1
+    ldx #.loword(__SOUNDCODE_LOAD__)
+    ldy #.loword(__SOUNDCODE_RUN__)
+    mvn #^__SOUNDCODE_LOAD__, #$00
     sep #$20
     .a8
     phk
@@ -156,6 +163,26 @@ Boot:
     sta f:CellWaitCount
     sep #$20
     .a8
+    ; the sound before the game: the SPC700 driver uploaded through its IPL (about 1.9 s, the display off), the
+    ; mailbox emptied, the MSU-1 looked for, the voices' file at the start of the MSU-1's data file
+    lda #^SPC_IMAGE
+    ldx #.loword(SPC_IMAGE)
+    ldy #$0000
+    jsr SpcUpload
+    jsr SoundInit
+    lda #$00
+    ldx #$0000
+    ldy #$0000
+    jsr VoiceInit
+    stz NmiDone
+.ifdef DIAG
+    rep #$20
+    .a16
+    lda #$0000
+    sta f:$7F2000               ; sndscpu.s's log: empty
+    sep #$20
+    .a8
+.endif
     stz $2200                   ; the SA-1 runs
     lda #$01
     sta $420D                   ; MEMSEL: FastROM (the vertical blank's code runs from $C0)
@@ -166,8 +193,14 @@ Boot:
     sta $4200                   ; NMI, the V counter's interrupt and the pad's auto-read on
     cli                         ; the line interrupt taken (the reset left interrupts masked)
 Main:
-    wai
+    wai                         ; the sound once a frame, after the vertical blank (Nmi sets NmiDone)
+    lda NmiDone
+    beq Main
+    stz NmiDone
+    jsr SoundService
     bra Main
+NmiDone:
+    .byte 0
 
 Nmi:
     rep #$30
@@ -292,7 +325,9 @@ Nmi:
     beq :+
     lda #$80
     sta $2200                   ; the SA-1's frame interrupt
-:   rep #$30
+:   lda #$01
+    sta NmiDone
+    rep #$30
     .a16
     .i16
     pld

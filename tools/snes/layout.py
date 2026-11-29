@@ -19,7 +19,7 @@ FIRST = 0x010000                 # ROM $010000: SNES $C1
 BANK = 0x10000
 
 # the code segments, in bank order (each one 64 KB bank of ld65 output)
-CODE = ["GAME", "SPRBANK"]
+CODE = ["GAME", "SPRBANK", "SNDBANK"]
 
 # the read-only window banks' layout (native.py's Homes): banks reserved for it
 ROM_LAYOUT_BANKS = 8

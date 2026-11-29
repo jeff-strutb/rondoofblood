@@ -11,7 +11,9 @@
 ;   SoundInit     after SpcUpload: the mailbox emptied, the MSU-1 looked for.
 ;   SoundService  once a frame, with the frame's other work: the mailbox drained, the voice fed.
 ;   VoiceInit     A:X the voices' file (build/snes/sound/voices.bin, voices.py) in ROM, Y as for
-;                 SpcUpload. Without it the in-game voices play nothing.
+;                 SpcUpload. Without it the in-game voices play nothing. Assembled with VOX_MSU, the file is
+;                 in the MSU-1's data file instead, A:X its offset there (A bits 16-23), read through the data
+;                 port ($2000-$2003 a seek, $2001 the bytes); Y unused. No MSU-1: no voices.
 ;
 ; All three: DB $00 (the S-CPU's registers and the mailbox in bank $00), any M and X on entry, kept.
 
@@ -71,8 +73,8 @@ VTmp:       .res 3
 VCount:     .res 2
 RdBank:     .res 1              ; NextVox's place in ROM
 RdAddr:     .res 2
-StBank:     .res 1              ; the stream's place in ROM
-StAddr:     .res 2
+StBank:     .res 1              ; the stream's place in ROM (VOX_MSU: StAddr, StBank its file offset's bits 0-15,
+StAddr:     .res 2              ; 16-23)
 Paused:     .res 1
 
 .segment "SOUNDCODE"
@@ -224,6 +226,9 @@ SoundService:
     lda f:MbRing,x              ; kind
     xba
     lda f:MbRing+1,x            ; value
+.ifdef SND_LOG
+    jsr LogEntry                ; diagnosis: every entry, in order (SND_LOG: WRAM $7F2000 on, a word count first)
+.endif
     xba
     cmp #MB_SOUND
     bne :+
@@ -255,6 +260,35 @@ SoundService:
     jsr Status
     plp
     rts
+
+.ifdef SND_LOG
+; LogEntry: A the value, B the kind (a8 i16): appended to the log at $7F:2002 (count at $7F:2000). A, B, X kept.
+LogEntry:
+    phx
+    pha
+    xba
+    pha
+    xba
+    rep #$20
+    lda f:$7F2000
+    cmp #$6FFF
+    bcs :+
+    tax
+    inc a
+    inc a
+    sta f:$7F2000
+    sep #$20
+    lda 1,s
+    sta f:$7F2002,x             ; the kind
+    lda 2,s
+    sta f:$7F2003,x             ; the value
+:   sep #$20
+    pla
+    xba
+    pla
+    plx
+    rts
+.endif
 
 ; Status: MbStatus, and the frames the MSU-1's audio has played.
 Status:
@@ -379,6 +413,34 @@ SpcData:
     stz SpcOk
 :   rts
 
+.ifdef VOX_MSU
+; VoxAt: the MSU-1's data port to VPos, an offset into the voices' file (the file at VoxBank:VoxStart in the MSU-1's
+; data file): seeks, and waits while the port is busy (the data's busy bit, 7). RdAddr, RdBank the place (for Stream).
+MSU_SEEK = $2000
+MSU_DATA = $2001
+VoxAt:
+    rep #$20
+    lda VPos
+    clc
+    adc VoxStart
+    sta RdAddr
+    sta f:MSU_SEEK
+    sep #$20
+    lda VPos+2
+    adc VoxBank
+    sta RdBank
+    sta f:MSU_SEEK+2
+    lda #$00
+    sta f:MSU_SEEK+3            ; the seek starts at this write
+:   lda f:MSU_STATUS
+    bmi :-
+    rts
+
+; NextVox: A the data port's next byte (the port moves on by itself).
+NextVox:
+    lda f:MSU_DATA
+    rts
+.else
 ; VoxAt: VPos, an offset into the voices' file, to its place in ROM (RdBank, RdAddr).
 VoxAt:
     rep #$20
@@ -428,6 +490,8 @@ NextVox:
 :   stx RdAddr
     rts
 
+.endif
+
 ; VoiceInit: A the file's bank, X its address (a bank's start), Y the address banks start at.
 VoiceInit:
     php
@@ -447,6 +511,9 @@ VoiceInit:
     stz VoiceLeft
     sep #$20
     lda #1
+.ifdef VOX_MSU
+    and MsuOk                   ; the data file is the MSU-1's
+.endif
     sta VoxOk
     plp
     rts
@@ -711,10 +778,27 @@ PlayClip:
 ; Stream: VCount the bytes to send at most (16-bit), in threes from the stream's place (StBank,
 ; StAddr) while the clip has any left; its end marked when they run out.
 Stream:
+.ifdef VOX_MSU
+    ldx StAddr                  ; the port to the stream's place (another user of the port may have moved it)
+    stx RdAddr
+    lda StBank
+    sta RdBank
+    rep #$20
+    txa
+    sta f:MSU_SEEK
+    sep #$20
+    lda StBank
+    sta f:MSU_SEEK+2
+    lda #$00
+    sta f:MSU_SEEK+3
+:   lda f:MSU_STATUS
+    bmi :-
+.else
     lda StBank
     sta RdBank
     ldx StAddr
     stx RdAddr
+.endif
 @more:
     rep #$20
     lda VoiceLeft
@@ -744,10 +828,22 @@ Stream:
     xba
     pla
     jsr SpcData
+.ifdef VOX_MSU
+    rep #$20                    ; the place three bytes on
+    lda StAddr
+    clc
+    adc #3
+    sta StAddr
+    sep #$20
+    lda StBank
+    adc #0
+    sta StBank
+.else
     lda RdBank
     sta StBank
     ldx RdAddr
     stx StAddr
+.endif
     bra @more
 @end:
     sep #$20

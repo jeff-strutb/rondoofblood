@@ -430,10 +430,26 @@ Richter, HUD as the original. The lightning flash (1500) shows the sky white whe
      still waiting for its cells: 1,060 by frame 3,000 (347 of them in the entry, to frame 900); tables never shown
      578, shown late 34. Many "never shown" are frames past ~88%: the SA-1's frame starts at the end of the S-CPU's
      vertical blank (line ~255) and a table finished after line 225 misses the next one.
-3. The sound hookup (SOUND.md's SA-1 handover): soundcall.s in its own bank behind JSL (`SNDBANK` in layout.CODE),
-   the SPC image and voices through `rom_alloc.take`, SpcUpload/SoundInit/VoiceInit at boot and SoundService in the
-   S-CPU's main loop, the CD calls posting to the mailbox, A/N/Z after SndCommand as the call site's MPR4 (a per-copy
-   constant from native.py, as `SCRIPT_BANK` does). Not started.
+3. **Done (2026-11-29): the sound in the native cart.** The SA-1's calls (`native/snd.s`): SoundCommand,
+   SoundFrameTick, SoundStopAll, AdpcmLoad, CdSearchTrack, CdPlayOnce/Repeat/Again, cd_pause and cd_fade post to the
+   mailbox (BW-RAM $40:0700, the model's state at $40:07C0) through `tools/snes/sound/sa1/soundcall.s`, assembled
+   into its own bank (`SNDBANK`, layout.CODE) with its tables (`native/sndtab.s`, soundcall.bin); SoundCommand
+   returns the model's C and V and, in A with N and Z, the caller's MPR4: native.py gives each call's copy's MPR4
+   (`snd_mprs`, I-RAM $03A8; 68 call sites through the kernel's vectors, MPR4 made live there; one site where codemap
+   does not know it, StageEnter's SoundStopAll, is followed by an LDA). The MPR save bytes the original writes
+   (SavedMprA-C, read by nothing but the sound calls) are not written (ruling 2). AdpcmLoad keeps zMusicWanted,
+   zTemp00-01 and BiosAdpcmBusy; the card's argument bytes are not written, as LoadSceneScript's are not. The S-CPU
+   (`native/sndscpu.s`: `tools/snes/sound/scpu/sound.s` with VOX_MSU) uploads the SPC700 image (ROM, `SPC_IMAGE`
+   through rom_alloc.take) at boot before the SA-1 starts (the IPL, ~115 frames), and runs SoundService once a frame
+   after the vertical blank; the in-game voices stream from the MSU-1 data file (`rondo-native.msu`, ncart.py: the
+   voices from offset 0) through the data port into the SPC700. The CD tracks are `msu.py --base rondo-native`'s.
+   **Checked** (bsnes, soundbox, 3,000 frames; `--diag` logs the mailbox's entries as the S-CPU takes them): the
+   game's stream (2,880 ticks; stop, voices $72 $72 $72 $77 $74 $62 $62, effects $42 $43 $42 $02 $43 $02; AdpcmLoad
+   $24, $0A; the stage's CD track 7 sought and played repeating) run through psgref (the decomp's own driver): every
+   voice's parameters the same tick for tick (0 of 2,880 differ), and 21,260 S-DSP register values to the output
+   law (0 differ); the MSU-1 plays track 8 ($32) from then on; voice 6 keyed for each voice, the last clip's 468 BRR
+   bytes in the SPC700's ring equal to the file's. Frame time with it (frames from power-on now include the
+   upload): medians 64/72/79/82% at 900/1500/2100/3000, 2,487 SA-1 frames finished.
 4. The lightning flash's colour (1500) from the effect lists' writes (the ColourLog --diag shows each write).
 5. Refilling the OBSEL windows by part of the stage (the whole prologue does not fit one resident set).
 6. Not yet checked (rulings 2, 4, 5): whether anything reads the BIOS argument bytes LoadSceneScript leaves; whether

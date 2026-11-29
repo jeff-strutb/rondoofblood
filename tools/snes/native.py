@@ -314,6 +314,12 @@ def liveness(g):
             preds[s].add(k)
         for c in g.calls[k]:
             preds[c].add(k)
+    own = owners(g.disc, g.reached)
+    for k in g.nodes:                                # the sound calls' MPR4 at the call (SND_MPRS), through a vector
+        for c in g.calls[k]:
+            if c in g.nodes and any(own[s[0]][0] in SND_MPRS for kind, s in g.succ.get(c, []) if kind == "jump"
+                                    and s in g.nodes):
+                use[k] |= {4}
     live = {k: set(use[k]) for k in g.nodes}
     live = collections.defaultdict(set, live)        # a native routine's marker: no window of the caller
     work = list(g.nodes)
@@ -1016,7 +1022,7 @@ class Emitter:
             c["jsr"] += 1
             if self.target(cs[0]) in SCRIPT_BANK:
                 return self.script_bank(k) + [("jsr %s" % self.target(cs[0]), 3)]
-            return [("jsr %s" % self.target(cs[0]), 3)]
+            return self.snd_mprs(k, self.call_goes_to(cs[0])) + [("jsr %s" % self.target(cs[0]), 3)]
         if name == "jmp" and mode == "abs":
             if target >= 0xE000:
                 lab = "Bios_%04X" % target
@@ -1196,6 +1202,34 @@ class Emitter:
         return [("php", 1), ("bit z:$%02X" % ((zp + 1) & 0xFF), 2), ("bmi *+%d" % (2 + 1 + 2 + 2), 2), ("plp", 1)] + \
             insn + [("bra *+%d" % (2 + size(fpath)), 2)] + fpath
 
+    def call_goes_to(self, c):
+        """The routine a call to node c reaches: through a kernel vector (a JMP abs) to where it jumps."""
+        n, name, mode, ops, target = self.g.dec(c[0], c[1])
+        if c[0] != "native" and name == "jmp" and mode == "abs":
+            js = [s for kind, s in self.g.succ.get(c, []) if kind == "jump"]
+            if js:
+                return self.target(js[0])
+        return self.target(c)
+
+    def snd_mprs(self, k, lab):
+        """Before a call to a native sound call (SND_MPRS, through its kernel vector): the copy's MPR4, which the
+        original returns in A, N and Z from it (snd.s SndMpr, I-RAM $03A8), every register and flag kept. The MPR
+        save bytes the original also writes (SavedMprA-C: MPR4-6, read only by the sound calls themselves) are PC
+        Engine hardware state (ruling 2) and are not written. Where codemap does not know MPR4, the call must be
+        followed by an instruction that sets A without reading it (A, N and Z then unread); else a trap."""
+        if lab not in {"Native_" + n for n in SND_MPRS}:
+            return []
+        m4 = k[2][4]
+        if m4 is None:
+            nxt = [s for kind, s in self.g.succ[k] if kind in ("fall", "cont") and s[0] != "native"]
+            nn = self.g.dec(nxt[0][0], nxt[0][1])[1] if nxt else None
+            if nn in ("lda", "pla", "txa", "tya", "cla"):
+                self.count["sound call: MPR4 not known, A not read after"] += 1
+                return []
+            return self.trap("sound call with MPR4 not known, A read after", k)
+        self.count["sound call: MPR4 given"] += 1
+        return [("php", 1), ("pha", 1), ("lda #$%02X" % m4, 2), ("sta f:$0003A8", 4), ("pla", 1), ("plp", 1)]
+
     def script_bank(self, k):
         """The tile script's bank for the native routines that read it (SCRIPT_BANK), from copy k's banks as
         indirect() reads RunTileScript's pointer zTemp02: below $8000 bank $40 (the native routine tells by the
@@ -1342,6 +1376,10 @@ SPLICES = [(_SPR + 0x8000, _SPR + 0x800F, 0x800F, "NativeSatOpen"),
 # the ROM bank its windows are read from at $8000 on (vram.s NVSb), set just before the call, every register and
 # flag kept.
 SCRIPT_BANK = {"NativeTileOpWord", "Native_SetVramFromScript"}
+
+# The sound calls whose exit gives the caller's MPR4 in A: each call to them (through its kernel vector) gives its
+# copy's MPR4 (snd_mprs); the window is live there (liveness).
+SND_MPRS = {"SoundCommand", "SoundStopAll"}
 
 # The banks the native routines read, by the window the original reads them through: their homes go to homes.inc.
 NATIVE_HOMES = [(0x73, 6), (0x74, 6),       # CopyTileBlockToVram's block graphics: base + $0B (+1), MPR6

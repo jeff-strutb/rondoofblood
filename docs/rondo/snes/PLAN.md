@@ -398,6 +398,20 @@ palette; an object crossing it gets, just before it in OAM, a copy at the same p
 rows above the line transparent, which is in front and covers the original below the line exactly. Until that lands,
 raster.s's CGRAM channels 2-4 (one colour a line) stand in; they go once it does.
 
+**Every stage's effects (checked 2026-11-29).** The census's stages use effects 3 (forest gate), 6 (stone bridge), 12
+(prologue), 14 (piers), 16 (moonlit ruins), 19 and 20 (the opening), 21 (burning town), 23 (cave lake) and 24 (tower
+stairs); the area records hold 0-$1D, so any of 1-29 can be met, and 30-31 are in the table. raster.s has all 31, each
+written from its handler in raster.c, and all are covered by the tables above (scroll, TM, the flat line); none needs
+mode 7 or another channel. `tools/snes/rastercheck.py` is a check that raster.s does what raster.c does: a reference
+port of the handlers written from the C, run over the cart's RAM as NativeRasterFrame found it, compared with the cart's
+tables and RAM. It is not a runner gate and does not stand in for deriving each routine from what it does (ruling 1).
+Run on the cart with each effect 1-31 forced in stage 0 (snesbox `poke 00:3045 e`, the first line 0 and $10,
+zRasterStage 3 for effect 21; dumps taken only between the SA-1's frames, InFrame 0): **every effect matches on all 224
+lines (scroll, TM, the flat line) and in the RAM** (RasterStep, bands 0-8, SavedColours), with 1-10 judged dumps each.
+The inputs are stage 0's bands; the effects' own stages' values are not yet reached. What is left for other stages is
+not raster.s's: the sprite writer's flatten (sprites.s), and the BAT width of a stage whose map is not 64 x 64
+(BXR wraps at the BAT's width; the SNES's BG1 is 64 x 64: frame.s/map.s).
+
 **Still not the same as the original:**
 1. Only BG off with sprites on: the PC Engine fills with colour $100 (sprite palette 0's colour 0), the SNES's TM 0
    shows CGRAM 0. No handler turns BG off (they all change bit 6), so only a CR from the game could.

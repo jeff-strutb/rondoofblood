@@ -6,14 +6,15 @@
  * frame. Item 6 walks the terrain, then breaks into six pieces of kind 20 that fly out. Item 8 is eight objects in
  * slots 5 to 12, each circling out along its own angle while it scales its fall by the cosine.
  *
- * These routines hold the processor (maria_objects_p.h).
+ * A handler and its state routines read the slot from zRichterObject, as the assembly's LDX does, and return the X
+ * they leave, which is all MariaRunObjects reads. The routines reached by a branch take the slot.
  */
 #include "machine.h"
 #include "ram.h"
 #include "access.h"
 #include "routines.h"
 #include "maria.h"
-#include "maria_objects_p.h"
+#include "maria_objects.h"
 
 enum {
     OBJECT_PLAYER = 0, SLOT_ITEM = 5, BELOW_SCREEN = 1, ABOVE = 0xFF, ROWS = 8, BIT4 = 0x10,
@@ -42,7 +43,6 @@ enum {
 #define MariaItem8Angles_TBL MariaItem8Angles
 #define MariaItem8Animations_TBL MariaItem8Animations
 
-/* ------------------------------------------------------------------------------------------------ item 3 */
 
 /*
  * @routine 01E2:73B MariaItem3
@@ -51,34 +51,36 @@ enum {
  * rush).
  * HOW: MariaStateDoubled, then the JMP (table,X).
  * WAITS: no.
- * Entry: zRichterObject the slot. Exit: the processor as the state's routine left it.
+ * Entry: zRichterObject the slot. Exit: X (the result) as the state's routine leaves it, the slot; MariaRunObjects
+ * reads nothing else.
  */
-void MariaItem3(void)
+uint8_t MariaItem3(void)
 {
+    uint8_t index, lo;
     uint16_t target;
 
-    pj_state_doubled(0xCF3E);
-    target = p_table_word(MariaItem3States);
+    JSR(0xCF3E, index = MariaStateDoubled().first);
+    lo = TBL8(MariaItem3States, index);
+    target = (uint16_t)(lo | (TBL8(MariaItem3States, index + 1) << 8));
     switch (target) {
     case I3_START:
-        MariaItem3Start();
-        break;
+        return MariaItem3Start();
     case I3_FLY:
-        MariaItem3Fly();
-        break;
+        return MariaItem3Fly();
     case I3_RUSH:
-        MariaItem3Rush();
-        break;
+        return MariaItem3Rush();
     default:
-        p_jump_elsewhere(target);
-        break;
+        cpu.x = index;                                   /* a word that is none of these: its code, at the JMP */
+        run_routine(target);
+        return cpu.x;
     }
 }
 
 void abi_MariaItem3(void)
 {
-    MariaItem3();
+    cpu.x = MariaItem3();
 }
+
 
 /*
  * @routine 01E2:747 MariaItem3Start
@@ -88,44 +90,34 @@ void abi_MariaItem3(void)
  * animation 8 and its next state.
  * HOW: MariaObjectFromPlayer, MariaObjectAtPlayer; the tail JMP to MariaObjectStartAnimation.
  * WAITS: no.
- * Entry: zRichterObject the slot. Exit: as MariaObjectStartAnimation.
+ * Entry: zRichterObject the slot. Exit: X the slot (the result).
  */
-void MariaItem3Start(void)
+uint8_t MariaItem3Start(void)
 {
-    p_ldx_object();
-    pj_from_player(0xCF4C);
-    p_lda(I3_ACROSS);
+    uint8_t slot = RD8(ZP->richter_object);
+
+    JSR(0xCF4C, (void)MariaObjectFromPlayer(slot));
     WR8(ZP->temp04, I3_ACROSS);
-    p_lda(I3_DOWN);
     WR8(ZP->temp06, I3_DOWN);
-    pj_at_player(0xCF57);
-    p_lda(I3_DY);
-    WR8(OBJ->hitbox_dy[cpu.x], I3_DY);
-    p_lda(I3_DX);
-    WR8(OBJ->hitbox_dx[cpu.x], I3_DX);
-    p_lda(I3_HALF_H);
-    WR8(OBJ->hitbox_half_h[cpu.x], I3_HALF_H);
-    p_lda(I3_HALF_W);
-    WR8(OBJ->hitbox_half_w[cpu.x], I3_HALF_W);
-    p_lda(1);
-    WR8(OBJ->hitbox_on[cpu.x], 1);
-    p_lda(I3_WORK_N);
-    WR8(OBJ->work_n[cpu.x], I3_WORK_N);
-    p_ldy(RD8(OBJ->facing_left[cpu.x]));
-    p_lda(TBL8(MariaItem3Angles, cpu.y));
-    WR8(OBJ->fly_angle[cpu.x], cpu.a);
-    p_lda(0);
-    WR8(OBJ->fly_speed_lo[cpu.x], 0);
-    p_lda(I3_SPEED_HI);
-    WR8(OBJ->fly_speed_hi[cpu.x], I3_SPEED_HI);
-    p_lda(I3_ANIMATION);
-    pj_start_animation(0);
+    JSR(0xCF57, (void)MariaObjectAtPlayer(slot));
+    WR8(OBJ->hitbox_dy[slot], I3_DY);
+    WR8(OBJ->hitbox_dx[slot], I3_DX);
+    WR8(OBJ->hitbox_half_h[slot], I3_HALF_H);
+    WR8(OBJ->hitbox_half_w[slot], I3_HALF_W);
+    WR8(OBJ->hitbox_on[slot], 1);
+    WR8(OBJ->work_n[slot], I3_WORK_N);
+    WR8(OBJ->fly_angle[slot], TBL8(MariaItem3Angles, RD8(OBJ->facing_left[slot])));
+    WR8(OBJ->fly_speed_lo[slot], 0);
+    WR8(OBJ->fly_speed_hi[slot], I3_SPEED_HI);
+    MariaObjectStartAnimation(slot, I3_ANIMATION);
+    return slot;
 }
 
 void abi_MariaItem3Start(void)
 {
-    MariaItem3Start();
+    cpu.x = MariaItem3Start();
 }
+
 
 /*
  * @routine 01E2:78F MariaItem3Fly
@@ -135,33 +127,35 @@ void abi_MariaItem3Start(void)
  * OBJ_WORK_N $0D, the next animation and its next state.
  * HOW: MariaObjectMove, MariaObjectAnimationRunning's Z; MariaObjectSetAnimation, the tail JMP to MariaObjectNextState.
  * WAITS: no.
- * Entry: zRichterObject the slot. Exit: as MariaObjectVelocityFromWork, or MariaObjectNextState.
+ * Entry: zRichterObject the slot. Exit: X the slot (the result).
  */
-void MariaItem3Fly(void)
+uint8_t MariaItem3Fly(void)
 {
-    p_ldx_object();
-    pj_move(0xCF94);
-    pj_animation_running(0xCF97);
-    if (!p_z()) {
-        p_ldy(RD8(OBJ->facing_left[cpu.x]));
-        p_lda(RD8(OBJ->fly_angle[cpu.x]));
-        abi_flag(P_C, false);
-        p_adc(TBL8(MariaItem3Turns, cpu.y));
-        WR8(OBJ->fly_angle[cpu.x], cpu.a);
-        pj_velocity_from_work(0);
-        return;
+    uint8_t slot = RD8(ZP->richter_object);
+    uint8_t facing, value;
+    AnimationStep running;
+
+    JSR(0xCF94, (void)MariaObjectMove(slot));
+    JSR(0xCF97, running = MariaObjectAnimationRunning(slot));
+    if (animation_z(running)) {
+        WR8(OBJ->work_n[slot], I3_WORK_N_LATE);
+        value = (uint8_t)(RD8(OBJ->work_a[slot]) + 1);
+        JSR(0xCFA5, (void)MariaObjectSetAnimation(slot, value));
+        (void)MariaObjectNextState(slot);
+        return slot;
     }
-    p_lda(I3_WORK_N_LATE);
-    WR8(OBJ->work_n[cpu.x], I3_WORK_N_LATE);
-    p_lda((uint8_t)(RD8(OBJ->animation[cpu.x]) + 1));
-    pj_set_animation(0xCFA5);
-    pj_next_state(0);
+    facing = RD8(OBJ->facing_left[slot]);
+    value = RD8(OBJ->fly_angle[slot]);
+    WR8(OBJ->fly_angle[slot], (uint8_t)(value + TBL8(MariaItem3Turns, facing)));
+    MariaObjectVelocityFromWork(slot);                    /* on into it */
+    return slot;
 }
 
 void abi_MariaItem3Fly(void)
 {
-    MariaItem3Fly();
+    cpu.x = MariaItem3Fly();
 }
+
 
 /*
  * @routine 01E2:7CA MariaItem3Rush
@@ -172,55 +166,43 @@ void abi_MariaItem3Fly(void)
  * HOW: MariaObjectAnimationTick, the 16-bit add, zWaveCounter, a BSR to MariaObjectVelocityFromWork, MariaObjectMove;
  * the tail JMP to ClearObject.
  * WAITS: no.
- * Entry: zRichterObject the slot. Exit: as the last test, or ClearObject.
+ * Entry: zRichterObject the slot. Exit: X the slot (the result).
  */
-void MariaItem3Rush(void)
+uint8_t MariaItem3Rush(void)
 {
-    uint8_t value;
+    uint8_t slot = RD8(ZP->richter_object);
+    uint8_t facing, value;
+    Sum s;
 
-    p_ldx_object();
-    pj_animation_tick(0xCFCF);
-    p_lda(RD8(OBJ->fly_speed_lo[cpu.x]));
-    abi_flag(P_C, false);
-    p_adc(I3_SPEED_STEP);
-    WR8(OBJ->fly_speed_lo[cpu.x], cpu.a);
-    cpu.a = 0;
-    p_adc(RD8(OBJ->fly_speed_hi[cpu.x]));
-    WR8(OBJ->fly_speed_hi[cpu.x], cpu.a);
-    p_lda((uint8_t)(RD8(ZP->wave_counter) & I3_TURN_FRAMES));
-    if (cpu.a == 0) {
-        p_ldy(RD8(OBJ->facing_left[cpu.x]));
-        p_lda(RD8(OBJ->fly_angle[cpu.x]));
-        abi_flag(P_C, false);
-        p_adc(TBL8(MariaItem3Turns, cpu.y + 2));
-        WR8(OBJ->fly_angle[cpu.x], cpu.a);
+    JSR(0xCFCF, (void)MariaObjectAnimationTick(slot));
+    value = RD8(OBJ->fly_speed_lo[slot]);
+    s = add_bytes(value, I3_SPEED_STEP, false);
+    WR8(OBJ->fly_speed_lo[slot], s.value);
+    value = RD8(OBJ->fly_speed_hi[slot]);
+    WR8(OBJ->fly_speed_hi[slot], add_bytes(0, value, s.carry).value);
+    if ((RD8(ZP->wave_counter) & I3_TURN_FRAMES) == 0) {
+        facing = RD8(OBJ->facing_left[slot]);
+        value = RD8(OBJ->fly_angle[slot]);
+        WR8(OBJ->fly_angle[slot], (uint8_t)(value + TBL8(MariaItem3Turns, facing + 2)));
     }
-    pj_velocity_from_work(0xCFF4);
-    pj_move(0xCFF7);
-    value = RD8(OBJ->x_hi[cpu.x]);
-    p_lda(value);
-    if (value == 0) {
-        return;
+    JSR(0xCFF4, MariaObjectVelocityFromWork(slot));
+    JSR(0xCFF7, (void)MariaObjectMove(slot));
+    if (RD8(OBJ->x_hi[slot]) == 0) {
+        return slot;                                      /* the branch to the RTS at $CFC5 */
     }
-    value = RD8(OBJ->x_lo[cpu.x]);
-    p_lda(value);
-    p_cmp(value, I3_EDGE_LEFT);
-    if (value < I3_EDGE_LEFT) {
-        return;
+    value = RD8(OBJ->x_lo[slot]);
+    if (value < I3_EDGE_LEFT || value >= I3_EDGE_RIGHT) {
+        return slot;
     }
-    p_cmp(value, I3_EDGE_RIGHT);
-    if (value >= I3_EDGE_RIGHT) {
-        return;
-    }
-    ClearObject(cpu.x);
+    ClearObject(slot);
+    return slot;
 }
 
 void abi_MariaItem3Rush(void)
 {
-    MariaItem3Rush();
+    cpu.x = MariaItem3Rush();
 }
 
-/* ------------------------------------------------------------------------------------------------ item 6 */
 
 /*
  * @routine 01E3:00A MariaItem6
@@ -235,148 +217,109 @@ void abi_MariaItem3Rush(void)
  * HOW: DEC of the state in A for each; the calls named; the tail JMPs to MariaObjectNextState, MariaKind2Clear,
  * MariaObjectStartAnimation and ClearObject.
  * WAITS: no.
- * Entry: zRichterObject the slot. Exit: the processor as the last step left it.
+ * Entry: zRichterObject the slot. Exit: X the slot (the result); MariaRunObjects reads nothing else.
  */
-void MariaItem6(void)
+uint8_t MariaItem6(void)
 {
-    uint8_t value, state, row;
+    uint8_t slot = RD8(ZP->richter_object);
+    uint8_t state = RD8(OBJ->state[slot]);
+    uint8_t answer, value, piece, y_hi;
+    AnimationStep running;
 
-    p_ldx_object();
-    state = RD8(OBJ->state[cpu.x]);
-    p_lda(state);
     if (state == 0) {
-        pj_from_player(0xD014);
-        p_lda(2);
+        JSR(0xD014, (void)MariaObjectFromPlayer(slot));
         WR8(ZP->temp04, 2);
-        p_lda(0xFE);
         WR8(ZP->temp06, 0xFE);
-        pj_at_player(0xD01F);
-        p_lda(I6_HALF_H);
-        WR8(OBJ->hitbox_half_h[cpu.x], I6_HALF_H);
-        p_lda(I6_HALF_W);
-        WR8(OBJ->hitbox_half_w[cpu.x], I6_HALF_W);
-        p_lda(1);
-        WR8(OBJ->hitbox_on[cpu.x], 1);
-        p_lda(I6_VX);
-        pj_velocity_x(0xD033);
-        pj_facing_velocity(0xD036);
-        p_lda(I6_VY);
-        pj_velocity_y(0xD03B);
-        p_lda(I6_FALL_LO);
-        WR8(OBJ->fall_lo[cpu.x], I6_FALL_LO);
-        p_lda(0);
-        WR8(OBJ->fall_hi[cpu.x], 0);
-        p_lda(I6_WORK_N);
-        WR8(OBJ->work_n[cpu.x], I6_WORK_N);
-        p_lda(I6_SPRITE_SET);
-        WR8(OBJ->sprite_set[cpu.x], I6_SPRITE_SET);
-        p_lda(I6_FRAME);
-        WR8(OBJ->frame[cpu.x], I6_FRAME);
-        pj_next_state(0);
-        return;
+        JSR(0xD01F, (void)MariaObjectAtPlayer(slot));
+        WR8(OBJ->hitbox_half_h[slot], I6_HALF_H);
+        WR8(OBJ->hitbox_half_w[slot], I6_HALF_W);
+        WR8(OBJ->hitbox_on[slot], 1);
+        JSR(0xD033, (void)MariaSetVelocityXFromTable(slot, I6_VX));
+        JSR(0xD036, (void)MariaObjectFacingVelocity(slot));
+        JSR(0xD03B, (void)MariaSetVelocityYFromTable(slot, I6_VY));
+        WR8(OBJ->fall_lo[slot], I6_FALL_LO);
+        WR8(OBJ->fall_hi[slot], 0);
+        WR8(OBJ->work_n[slot], I6_WORK_N);
+        WR8(OBJ->sprite_set[slot], I6_SPRITE_SET);
+        WR8(OBJ->frame[slot], I6_FRAME);
+        (void)MariaObjectNextState(slot);
+        return slot;
     }
-    p_lda((uint8_t)(cpu.a - 1));
-    if (cpu.a == 0) {
-        pj_move(0xD05D);
-        pj_fall_capped(0xD060);
-        value = RD8(OBJ->y_hi[cpu.x]);
-        p_lda(value);
-        p_cmp(value, BELOW_SCREEN);
-        if (value == BELOW_SCREEN) {
-            MariaKind2Clear(cpu.x);
-            return;
+    if (state == 1) {
+        JSR(0xD05D, (void)MariaObjectMove(slot));
+        JSR(0xD060, (void)MariaObjectFallCapped(slot));
+        y_hi = RD8(OBJ->y_hi[slot]);
+        if (y_hi == BELOW_SCREEN) {
+            MariaKind2Clear(slot);
+            return slot;
         }
-        p_cmp(value, ABOVE);
-        if (value != ABOVE) {
-            value = RD8(OBJ->vy_hi[cpu.x]);
-            p_lda(value);
-            if (!(value & 0x80)) {
-                p_lda(ROWS);
-                pj_probe_below_any(0xD078);
-                if (!p_z()) {
-                    p_lda(0);
-                    pj_probe_below(0xD07F);
-                    if (p_z()) {
-                        p_lda(ROWS);
-                        pj_probe_below_any(0xD096);
-                        push8(cpu.a);
-                        value = RD8(OBJ->y_lo[cpu.x]);
-                        p_lda(value);
-                        abi_flag(P_C, true);
-                        p_sbc(RD8(ZP->temp02));
-                        WR8(OBJ->y_lo[cpu.x], cpu.a);
-                        pj_void_x(0xD0A3, MariaObjectStop);
-                        WR8(OBJ->y_frac[cpu.x], 0);
-                        row = pull8();
-                        p_lda((uint8_t)(row & BIT4));
-                        if (cpu.a != 0) {
-                            p_lda(0x0E);
-                            pj_velocity_y(0xD0B0);
-                        }
-                        p_lda(I6_LAND_ANIMATION);
-                        pj_start_animation(0);
-                        return;
+        if (y_hi != ABOVE && !(RD8(OBJ->vy_hi[slot]) & 0x80)) {
+            JSR(0xD078, answer = MariaObjectProbeBelowAny(slot, ROWS));
+            if (answer != 0) {
+                JSR(0xD07F, answer = MariaObjectProbeBelow(slot, 0));
+                if (answer == 0) {
+                    JSR(0xD096, answer = MariaObjectProbeBelowAny(slot, ROWS));
+                    push8(answer);
+                    value = RD8(OBJ->y_lo[slot]);
+                    WR8(OBJ->y_lo[slot], (uint8_t)(value - RD8(ZP->temp02)));
+                    JSR(0xD0A3, MariaObjectStop(slot));
+                    WR8(OBJ->y_frac[slot], 0);
+                    answer = pull8();
+                    if (answer & BIT4) {
+                        JSR(0xD0B0, (void)MariaSetVelocityYFromTable(slot, 0x0E));
                     }
+                    MariaObjectStartAnimation(slot, I6_LAND_ANIMATION);
+                    return slot;
                 }
             }
         }
-        p_ldy(RD8(OBJ->facing_left[cpu.x]));
-        p_lda(TBL8(MariaKind2WallAhead, cpu.y));
-        cpu.y = 0;
-        pj_probe_at_bit1(0xD08B);
-        if (!p_z()) {
-            pj_void_x(0xD090, MariaObjectStopX);
+        JSR(0xD08B, answer = MariaObjectProbeAtBit1(slot, TBL8(MariaKind2WallAhead, RD8(OBJ->facing_left[slot])), 0));
+        if (answer != 0) {
+            JSR(0xD090, MariaObjectStopX(slot));
         }
-        return;
+        return slot;
     }
-    p_lda((uint8_t)(cpu.a - 1));
-    if (cpu.a == 0) {
-        uint8_t slot;
-
-        pj_move(0xD0BB);
-        pj_animation_running(0xD0BE);
-        if (!p_z()) {
-            return;
+    if (state == 2) {
+        JSR(0xD0BB, (void)MariaObjectMove(slot));
+        JSR(0xD0BE, running = MariaObjectAnimationRunning(slot));
+        if (!animation_z(running)) {
+            return slot;
         }
-        push8(cpu.x);
+        push8(slot);
+        piece = slot;
         do {
-            p_ldx((uint8_t)(cpu.x + 1));
-            slot = cpu.x;
-            pj_clear_object(0xD0C6);
-            p_lda(RD8(OBJ->x_lo[SLOT_ITEM]));
-            WR8(OBJ->x_lo[slot], cpu.a);
-            p_lda(RD8(OBJ->x_hi[SLOT_ITEM]));
-            WR8(OBJ->x_hi[slot], cpu.a);
-            p_lda(RD8(OBJ->y_lo[SLOT_ITEM]));
-            WR8(OBJ->y_lo[slot], cpu.a);
-            p_lda(RD8(OBJ->y_hi[SLOT_ITEM]));
-            WR8(OBJ->y_hi[slot], cpu.a);
-            p_lda(KIND_I6_PIECE);
-            WR8(OBJ->kind[slot], KIND_I6_PIECE);
-            p_lda(RD8(OBJ->sprite_flip[SLOT_ITEM]));
-            WR8(OBJ->sprite_flip[slot], cpu.a);
-            p_cmp(slot, I6_PIECES_END);
-        } while (slot != I6_PIECES_END);
-        p_ldx(pull8());
-        p_lda(I6_BROKEN_FRAME);
-        WR8(OBJ->frame[cpu.x], I6_BROKEN_FRAME);
-        p_lda(I6_TIMER);
-        WR8(OBJ->hurt_timer[cpu.x], I6_TIMER);
-        pj_next_state(0);
-        return;
+            piece++;
+            JSR(0xD0C6, ClearObject(piece));
+            value = RD8(OBJ->x_lo[SLOT_ITEM]);
+            WR8(OBJ->x_lo[piece], value);
+            value = RD8(OBJ->x_hi[SLOT_ITEM]);
+            WR8(OBJ->x_hi[piece], value);
+            value = RD8(OBJ->y_lo[SLOT_ITEM]);
+            WR8(OBJ->y_lo[piece], value);
+            value = RD8(OBJ->y_hi[SLOT_ITEM]);
+            WR8(OBJ->y_hi[piece], value);
+            WR8(OBJ->kind[piece], KIND_I6_PIECE);
+            value = RD8(OBJ->sprite_flip[SLOT_ITEM]);
+            WR8(OBJ->sprite_flip[piece], value);
+        } while (piece != I6_PIECES_END);
+        slot = pull8();
+        WR8(OBJ->frame[slot], I6_BROKEN_FRAME);
+        WR8(OBJ->hurt_timer[slot], I6_TIMER);
+        (void)MariaObjectNextState(slot);
+        return slot;
     }
-    pj_move(0xD0FE);
-    value = DEC8(OBJ->hurt_timer[cpu.x]);
-    abi_nz(value);
-    if (value == 0) {
-        ClearObject(cpu.x);
+    JSR(0xD0FE, (void)MariaObjectMove(slot));
+    if (DEC8(OBJ->hurt_timer[slot]) == 0) {
+        ClearObject(slot);
     }
+    return slot;
 }
 
 void abi_MariaItem6(void)
 {
-    MariaItem6();
+    cpu.x = MariaItem6();
 }
+
 
 /*
  * @routine 01E3:107 MariaItem6Piece
@@ -387,71 +330,34 @@ void abi_MariaItem6(void)
  * HOW: The slot less 6 indexes the tables; MariaSetVelocityXFromTable, MariaObjectFacingVelocity; on into
  * MariaItem6PieceHitbox; the branch to MariaItem6PieceFly.
  * WAITS: no.
- * Entry: zRichterObject the slot. Exit: as the routine run into or branched to.
+ * Entry: zRichterObject the slot. Exit: X the slot (the result); MariaRunObjects reads nothing else.
  */
-void MariaItem6Piece(void)
+uint8_t MariaItem6Piece(void)
 {
-    uint8_t value;
+    uint8_t slot = RD8(ZP->richter_object);
+    uint8_t index;
 
-    p_ldx_object();
-    value = RD8(OBJ->state[cpu.x]);
-    p_lda(value);
-    if (value == 0) {
-        p_lda(cpu.x);
-        abi_flag(P_C, true);
-        p_sbc(P_FIRST_SLOT);
-        p_ldy(cpu.a);
-        p_lda(TBL8(MariaPieceFacings, cpu.y));
-        WR8(OBJ->facing_left[cpu.x], cpu.a);
-        p_lda(P_FALL_LO);
-        WR8(OBJ->fall_lo[cpu.x], P_FALL_LO);
-        p_lda(P_FALL_HI);
-        WR8(OBJ->fall_hi[cpu.x], P_FALL_HI);
-        p_lda(TBL8(MariaPieceVyLo, cpu.y));
-        WR8(OBJ->vy_lo[cpu.x], cpu.a);
-        p_lda(TBL8(MariaPieceVyHi, cpu.y));
-        WR8(OBJ->vy_hi[cpu.x], cpu.a);
-        p_lda(TBL8(MariaPieceVx, cpu.y));
-        pj_velocity_x(0xD135);
-        pj_facing_velocity(0xD138);
-        MariaItem6PieceHitbox(cpu.x);
-        return;
+    if (RD8(OBJ->state[slot]) != 0) {
+        MariaItem6PieceFly(slot);
+        return slot;
     }
-    MariaItem6PieceFly();
+    index = (uint8_t)(slot - P_FIRST_SLOT);
+    WR8(OBJ->facing_left[slot], TBL8(MariaPieceFacings, index));
+    WR8(OBJ->fall_lo[slot], P_FALL_LO);
+    WR8(OBJ->fall_hi[slot], P_FALL_HI);
+    WR8(OBJ->vy_lo[slot], TBL8(MariaPieceVyLo, index));
+    WR8(OBJ->vy_hi[slot], TBL8(MariaPieceVyHi, index));
+    JSR(0xD135, (void)MariaSetVelocityXFromTable(slot, TBL8(MariaPieceVx, index)));
+    JSR(0xD138, (void)MariaObjectFacingVelocity(slot));
+    MariaItem6PieceHitbox(slot);                          /* on into it */
+    return slot;
 }
 
 void abi_MariaItem6Piece(void)
 {
-    MariaItem6Piece();
+    cpu.x = MariaItem6Piece();
 }
 
-/*
- * @routine 01E3:156 MariaItem6PieceFly
- * @run 6E:D156
- * WHAT IT DOES: An item 6 piece after its start: it animates, moves and falls, and is cleared above the screen.
- * HOW: MariaObjectAnimationTick, MariaObjectMove, MariaObjectFallCapped; the tail JMP to ClearObject.
- * WAITS: no.
- * Entry: X the object. Exit: as the compare with $FF, or ClearObject.
- */
-void MariaItem6PieceFly(void)
-{
-    uint8_t value;
-
-    pj_animation_tick(0xD159);
-    pj_move(0xD15C);
-    pj_fall_capped(0xD15F);
-    value = RD8(OBJ->y_hi[cpu.x]);
-    p_lda(value);
-    p_cmp(value, ABOVE);
-    if (value == ABOVE) {
-        ClearObject(cpu.x);
-    }
-}
-
-void abi_MariaItem6PieceFly(void)
-{
-    MariaItem6PieceFly();
-}
 
 /*
  * @routine 01E3:138 MariaItem6PieceHitbox
@@ -460,8 +366,8 @@ void abi_MariaItem6PieceFly(void)
  * next state.
  * HOW: The stores, then the tail JMP to MariaObjectStartAnimation.
  * WAITS: no.
- * Entry: X the object. Exit: X kept; its callers read only X after it (each reaches it by a tail JMP that ends a
- * handler).
+ * Entry: X the object. Exit: X kept; its callers read only X after it (each reaches it by a tail JMP or on into it,
+ * ending a handler).
  */
 void MariaItem6PieceHitbox(uint8_t slot)
 {
@@ -478,7 +384,30 @@ void abi_MariaItem6PieceHitbox(void)
     MariaItem6PieceHitbox(cpu.x);
 }
 
-/* ------------------------------------------------------------------------------------------------ item 8 */
+
+/*
+ * @routine 01E3:156 MariaItem6PieceFly
+ * @run 6E:D156
+ * WHAT IT DOES: An item 6 piece after its start: it animates, moves and falls, and is cleared above the screen.
+ * HOW: MariaObjectAnimationTick, MariaObjectMove, MariaObjectFallCapped; the tail JMP to ClearObject.
+ * WAITS: no.
+ * Entry: X the object. Exit: X kept.
+ */
+void MariaItem6PieceFly(uint8_t slot)
+{
+    JSR(0xD159, (void)MariaObjectAnimationTick(slot));
+    JSR(0xD15C, (void)MariaObjectMove(slot));
+    JSR(0xD15F, (void)MariaObjectFallCapped(slot));
+    if (RD8(OBJ->y_hi[slot]) == ABOVE) {
+        ClearObject(slot);
+    }
+}
+
+void abi_MariaItem6PieceFly(void)
+{
+    MariaItem6PieceFly(cpu.x);
+}
+
 
 /*
  * @routine 01E3:182 MariaItem8
@@ -494,118 +423,77 @@ void abi_MariaItem6PieceHitbox(void)
  * MariaObjectAnimationRunning; the tail JMPs to MariaObjectStartAnimation, MariaObjectAgainstScroll and ClearObject.
  * The add of MariaItem8Adds to $80 at $D1F8 is made and its result left unused, as the assembly does.
  * WAITS: no.
- * Entry: zRichterObject the slot. Exit: the processor as the last step left it.
+ * Entry: zRichterObject the slot. Exit: X the slot (the result); MariaRunObjects reads nothing else.
  */
-void MariaItem8(void)
+uint8_t MariaItem8(void)
 {
-    uint8_t value, struck;
+    uint8_t slot = RD8(ZP->richter_object);
+    uint8_t index, value, hitter, i;
+    AnimationStep running;
 
-    p_ldx_object();
-    value = RD8(OBJ->state[cpu.x]);
-    p_lda(value);
-    if (value == 0) {
-        p_cmp(cpu.x, SLOT_ITEM);
-        if (cpu.x == SLOT_ITEM) {
-            p_lda(KIND_I8);
-            cpu.y = 0;
-            do {
-                WR8(OBJ->kind[SLOT_ITEM + 1 + cpu.y], KIND_I8);
-                p_ldy((uint8_t)(cpu.y + 1));
-                p_cmp(cpu.y, I8_LAST_KIND_SLOT);
-            } while (cpu.y != I8_LAST_KIND_SLOT);
-            p_lda(I8_SOUND);
-            pj_sound(0xD19D);
+    if (RD8(OBJ->state[slot]) == 0) {
+        if (slot == SLOT_ITEM) {
+            for (i = 0; i != I8_LAST_KIND_SLOT; i++) {
+                WR8(OBJ->kind[SLOT_ITEM + 1 + i], KIND_I8);
+            }
+            JSR(0xD19D, (void)SoundCommand(I8_SOUND, slot, I8_LAST_KIND_SLOT));   /* Y 7, as the loop left it */
         }
-        pj_from_player(0xD1A0);
-        p_lda(2);
+        JSR(0xD1A0, (void)MariaObjectFromPlayer(slot));
         WR8(ZP->temp04, 2);
-        p_lda(0xFE);
         WR8(ZP->temp06, 0xFE);
-        pj_at_player(0xD1AB);
-        p_lda(I8_HALF_H);
-        WR8(OBJ->hitbox_half_h[cpu.x], I8_HALF_H);
-        p_lda(I8_HALF_W);
-        WR8(OBJ->hitbox_half_w[cpu.x], I8_HALF_W);
-        p_lda(1);
-        WR8(OBJ->hitbox_on[cpu.x], 1);
-        p_lda(I8_WORK_N);
-        WR8(OBJ->work_n[cpu.x], I8_WORK_N);
-        p_lda(I8_VX);
-        pj_velocity_x(0xD1C4);
-        pj_facing_velocity(0xD1C7);
-        p_lda(cpu.x);
-        abi_flag(P_C, true);
-        p_sbc(SLOT_ITEM);
-        p_ldy(cpu.a);
-        p_lda(TBL8(MariaItem8Angles, cpu.y));
-        WR8(OBJ->fly_angle[cpu.x], cpu.a);
-        p_lda(TBL8(MariaItem8Timers, cpu.y));
-        WR8(OBJ->anim_timer[cpu.x], cpu.a);
-        WR8(OBJ->facing_left[cpu.x], 0);
-        p_lda(TBL8(MariaItem8Animations, cpu.y));
-        pj_start_animation(0);
-        return;
+        JSR(0xD1AB, (void)MariaObjectAtPlayer(slot));
+        WR8(OBJ->hitbox_half_h[slot], I8_HALF_H);
+        WR8(OBJ->hitbox_half_w[slot], I8_HALF_W);
+        WR8(OBJ->hitbox_on[slot], 1);
+        WR8(OBJ->work_n[slot], I8_WORK_N);
+        JSR(0xD1C4, (void)MariaSetVelocityXFromTable(slot, I8_VX));
+        JSR(0xD1C7, (void)MariaObjectFacingVelocity(slot));
+        index = (uint8_t)(slot - SLOT_ITEM);
+        WR8(OBJ->fly_angle[slot], TBL8(MariaItem8Angles, index));
+        WR8(OBJ->anim_timer[slot], TBL8(MariaItem8Timers, index));
+        WR8(OBJ->facing_left[slot], 0);
+        MariaObjectStartAnimation(slot, TBL8(MariaItem8Animations, index));
+        return slot;
     }
-    value = RD8(OBJ->anim_timer[cpu.x]);
-    p_lda(value);
-    if (value != 0) {
-        WR8(OBJ->frame[cpu.x], 0);
-        abi_nz(DEC8(OBJ->anim_timer[cpu.x]));
-        pj_against_scroll(0);
-        return;
+    if (RD8(OBJ->anim_timer[slot]) != 0) {
+        WR8(OBJ->frame[slot], 0);
+        DEC8(OBJ->anim_timer[slot]);
+        (void)MariaObjectAgainstScroll(slot);
+        return slot;
     }
-    p_lda(cpu.x);
-    abi_flag(P_C, true);
-    p_sbc(SLOT_ITEM);
-    p_ldy(cpu.a);
-    p_lda(I8_SPEED);
+    index = (uint8_t)(slot - SLOT_ITEM);
     WR8(ZP->temp00, I8_SPEED);
-    p_lda(I8_SPEED);
-    abi_flag(P_C, false);
-    p_adc(TBL8(MariaItem8Adds, cpu.y));
+    (void)TBL8(MariaItem8Adds, index);                    /* its add's A is overwritten unread */
     WR8(ZP->temp01, 0);
-    p_lda(RD8(OBJ->fly_angle[cpu.x]));
-    jsr_push(0xD206);
-    scale_exit_shim(ScaleByCosine(cpu.a));
-    jsr_pop();
-    p_lda(RD8(OBJ->fly_angle[cpu.x]));
-    abi_flag(P_C, false);
-    p_adc(I8_TURN);
-    WR8(OBJ->fly_angle[cpu.x], cpu.a);
-    p_lda(RD8(ZP->product.mid));
-    WR8(OBJ->vy_lo[cpu.x], cpu.a);
-    p_lda(RD8(ZP->product.hi));
-    WR8(OBJ->vy_hi[cpu.x], cpu.a);
-    pj_move(0xD21C);
-    p_ldy(RD8(OBJ->hit_by_slot[cpu.x]));
-    struck = RD8(OBJ->hitbox_on[cpu.y]);
-    p_lda(struck);
-    p_cmp(struck, HITBOX_STRUCK);
-    if (struck == HITBOX_STRUCK) {
-        value = RD8(OBJ->work_p[cpu.x]);
-        p_lda(value);
-        p_cmp(value, 1);
-        if (value != 1) {
-            p_cmp(value, 2);
-        }
+    value = RD8(OBJ->fly_angle[slot]);
+    JSR(0xD206, (void)ScaleByCosine(value));
+    value = RD8(OBJ->fly_angle[slot]);
+    WR8(OBJ->fly_angle[slot], (uint8_t)(value + I8_TURN));
+    value = RD8(ZP->product.mid);
+    WR8(OBJ->vy_lo[slot], value);
+    value = RD8(ZP->product.hi);
+    WR8(OBJ->vy_hi[slot], value);
+    JSR(0xD21C, (void)MariaObjectMove(slot));
+    hitter = RD8(OBJ->hit_by_slot[slot]);
+    if (RD8_IDX(COL(OBJ->hitbox_on), hitter) == HITBOX_STRUCK) {
+        value = RD8(OBJ->work_p[slot]);
         if (value == 1 || value == 2) {
-            p_lda(1);
-            WR8(OBJ->hurt_timer[cpu.x], 1);
-            WR8(OBJ->work_p[cpu.x], 0);
-            WR8(OBJ->hitbox_on[cpu.x], 0);
-            return;
+            WR8(OBJ->hurt_timer[slot], 1);
+            WR8(OBJ->work_p[slot], 0);
+            WR8(OBJ->hitbox_on[slot], 0);
+            return slot;
         }
     }
-    pj_animation_running(0xD234);
-    if (!p_z()) {
-        return;
+    JSR(0xD234, running = MariaObjectAnimationRunning(slot));
+    if (!animation_z(running)) {
+        return slot;
     }
-    p_lda(1);
     WR8(PVARS->item_first_use, 1);
-    ClearObject(cpu.x);
+    ClearObject(slot);
+    return slot;
 }
 
 void abi_MariaItem8(void)
 {
-    MariaItem8();
+    cpu.x = MariaItem8();
 }

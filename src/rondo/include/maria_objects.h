@@ -177,7 +177,15 @@ uint8_t MariaKind23(void);
 uint8_t MariaKind24(void);
 
 /* object/maria_objects_items2.c */
+uint8_t MariaItem3(void);
+uint8_t MariaItem3Start(void);
+uint8_t MariaItem3Fly(void);
+uint8_t MariaItem3Rush(void);
+uint8_t MariaItem6(void);
+uint8_t MariaItem6Piece(void);
 void MariaItem6PieceHitbox(uint8_t slot);
+void MariaItem6PieceFly(uint8_t slot);
+uint8_t MariaItem8(void);
 
 /* object/maria_objects_kind19.c */
 uint8_t MariaKind11(void);

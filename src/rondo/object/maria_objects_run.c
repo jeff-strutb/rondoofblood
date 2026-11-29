@@ -26,10 +26,6 @@ enum {
 /* The handlers, each in its kind's file. */
 void MariaAttackObject(void);                                        /* object/maria_objects_attack.c */
 void MariaItem5(void);                                               /* object/maria_objects_attack.c */
-void MariaItem3(void);                                               /* object/maria_objects_items2.c */
-void MariaItem6(void);                                               /* object/maria_objects_items2.c */
-void MariaItem8(void);                                               /* object/maria_objects_items2.c */
-void MariaItem6Piece(void);                                          /* object/maria_objects_items2.c */
 
 /*
  * @routine 01E1:731 MariaRunObjectSlot
@@ -65,7 +61,7 @@ void MariaRunObjectSlot(void)
         cpu.x = MariaKind2();
         break;
     case KIND_3:
-        MariaItem3();
+        cpu.x = MariaItem3();
         break;
     case KIND_4:
         cpu.x = MariaItem4Object();
@@ -74,13 +70,13 @@ void MariaRunObjectSlot(void)
         MariaItem5();
         break;
     case KIND_6:
-        MariaItem6();
+        cpu.x = MariaItem6();
         break;
     case KIND_7:
         cpu.x = MariaItem7Part();
         break;
     case KIND_8:
-        MariaItem8();
+        cpu.x = MariaItem8();
         break;
     case KIND_9:
         cpu.x = MariaObjectKind9();
@@ -116,7 +112,7 @@ void MariaRunObjectSlot(void)
         cpu.x = MariaKind19();
         break;
     case KIND_20:
-        MariaItem6Piece();
+        cpu.x = MariaItem6Piece();
         break;
     case KIND_21:
         cpu.x = MariaCrash0Piece();

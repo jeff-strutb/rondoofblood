@@ -4,7 +4,8 @@
 ; rush).
 ; HOW: MariaStateDoubled, then the JMP (table,X).
 ; WAITS: no.
-; Entry: zRichterObject the slot. Exit: the processor as the state's routine left it.
+; Entry: zRichterObject the slot. Exit: X (the result) as the state's routine leaves it, the slot; MariaRunObjects
+; reads nothing else.
 MariaItem3:
     jsr MariaStateDoubled
     jmp (MariaItem3States,x)
@@ -16,7 +17,7 @@ MariaItem3:
 ; animation 8 and its next state.
 ; HOW: MariaObjectFromPlayer, MariaObjectAtPlayer; the tail JMP to MariaObjectStartAnimation.
 ; WAITS: no.
-; Entry: zRichterObject the slot. Exit: as MariaObjectStartAnimation.
+; Entry: zRichterObject the slot. Exit: X the slot (the result).
 MariaItem3Start:
     ldx z:zRichterObject
     jsr MariaObjectFromPlayer
@@ -54,7 +55,7 @@ MariaItem3Start:
 ; OBJ_WORK_N $0D, the next animation and its next state.
 ; HOW: MariaObjectMove, MariaObjectAnimationRunning's Z; MariaObjectSetAnimation, the tail JMP to MariaObjectNextState.
 ; WAITS: no.
-; Entry: zRichterObject the slot. Exit: as MariaObjectVelocityFromWork, or MariaObjectNextState.
+; Entry: zRichterObject the slot. Exit: X the slot (the result).
 MariaItem3Fly:
     ldx z:zRichterObject
     jsr MariaObjectMove
@@ -81,7 +82,7 @@ MariaItem3Fly_at0:
 ; HOW: MariaObjectAnimationTick, the 16-bit add, zWaveCounter, a BSR to MariaObjectVelocityFromWork, MariaObjectMove;
 ; the tail JMP to ClearObject.
 ; WAITS: no.
-; Entry: zRichterObject the slot. Exit: as the last test, or ClearObject.
+; Entry: zRichterObject the slot. Exit: X the slot (the result).
 MariaItem3Rush:
     ldx z:zRichterObject
     jsr MariaObjectAnimationTick
@@ -124,7 +125,7 @@ MariaItem3Rush_at0:
 ; HOW: DEC of the state in A for each; the calls named; the tail JMPs to MariaObjectNextState, MariaKind2Clear,
 ; MariaObjectStartAnimation and ClearObject.
 ; WAITS: no.
-; Entry: zRichterObject the slot. Exit: the processor as the last step left it.
+; Entry: zRichterObject the slot. Exit: X the slot (the result); MariaRunObjects reads nothing else.
 MariaItem6:
     ldx z:zRichterObject
     lda a:OBJ_STATE,x
@@ -252,7 +253,7 @@ MariaItem6_at10:
 ; HOW: The slot less 6 indexes the tables; MariaSetVelocityXFromTable, MariaObjectFacingVelocity; on into
 ; MariaItem6PieceHitbox; the branch to MariaItem6PieceFly.
 ; WAITS: no.
-; Entry: zRichterObject the slot. Exit: as the routine run into or branched to.
+; Entry: zRichterObject the slot. Exit: X the slot (the result); MariaRunObjects reads nothing else.
 MariaItem6Piece:
     ldx z:zRichterObject
     lda a:OBJ_STATE,x
@@ -281,8 +282,8 @@ MariaItem6Piece:
 ; next state.
 ; HOW: The stores, then the tail JMP to MariaObjectStartAnimation.
 ; WAITS: no.
-; Entry: X the object. Exit: X kept; its callers read only X after it (each reaches it by a tail JMP that ends a
-; handler).
+; Entry: X the object. Exit: X kept; its callers read only X after it (each reaches it by a tail JMP or on into it,
+; ending a handler).
 MariaItem6PieceHitbox:
     lda #$04
     sta a:OBJ_HITBOX_HALF_H,x
@@ -302,7 +303,7 @@ MariaItem6PieceHitbox:
 ; WHAT IT DOES: An item 6 piece after its start: it animates, moves and falls, and is cleared above the screen.
 ; HOW: MariaObjectAnimationTick, MariaObjectMove, MariaObjectFallCapped; the tail JMP to ClearObject.
 ; WAITS: no.
-; Entry: X the object. Exit: as the compare with $FF, or ClearObject.
+; Entry: X the object. Exit: X kept.
 MariaItem6PieceFly:
     jsr MariaObjectAnimationTick
     jsr MariaObjectMove
@@ -327,7 +328,7 @@ MariaItem6PieceFly_at0:
 ; MariaObjectAnimationRunning; the tail JMPs to MariaObjectStartAnimation, MariaObjectAgainstScroll and ClearObject.
 ; The add of MariaItem8Adds to $80 at $D1F8 is made and its result left unused, as the assembly does.
 ; WAITS: no.
-; Entry: zRichterObject the slot. Exit: the processor as the last step left it.
+; Entry: zRichterObject the slot. Exit: X the slot (the result); MariaRunObjects reads nothing else.
 MariaItem8:
     ldx z:zRichterObject
     lda a:OBJ_STATE,x
@@ -395,9 +396,9 @@ MariaItem8_at3:
     clc
     adc #$04
     sta a:OBJ_FLY_ANGLE,x
-    lda z:SpriteFlipMask
+    lda z:zProduct1
     sta a:OBJ_VY_LO,x
-    lda z:zPlaneRowsLeft
+    lda z:zProduct2
     sta a:OBJ_VY_HI,x
     jsr MariaObjectMove
     ldy a:OBJ_HIT_BY_SLOT,x

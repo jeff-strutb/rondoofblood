@@ -4,7 +4,9 @@
 ; sets the piece's zField8F bit and becomes the record's kind, at rest.
 ; HOW: As BreakPieceByHits051B with the records at $B3A8.
 ; WAITS: no.
-; Entry: X object. Exit: as the last instruction, call or jump left them.
+; Entry: X the object. Exit: X kept; no caller reads more (HitTilePiece093A runs on into these bytes at the end of an
+; object's handler). Y at SoundCommand and StartDebrisBurst is passed as 0: each only pushes and pulls it back, and
+; nothing reads it before the LDY that follows (Jeff, 2026-11-28).
 BreakPieceByCount093AHits = $B3A7
 BreakPieceByCount093A:
     lda #$19
@@ -46,7 +48,7 @@ BreakPieceByCount093A_at0:
 ; WHAT IT DOES: State 0 loads the record with the frame OBJ_START_ARG, sprite set 6.
 ; HOW: Stores.
 ; WAITS: no.
-; Entry: X object. Exit: as the last instruction, call or jump left them.
+; Entry: X the object. Exit: X kept; LoomingPicture093A reads no register after it.
 PictureByArgument093A:
     lda a:OBJ_STATE,x
     bne PictureByArgument093A_at0
@@ -63,7 +65,7 @@ PictureByArgument093A_at0:
 ; WHAT IT DOES: Starts script $88 in the slot OBJ_START_ARG names, records the event and clears the object.
 ; HOW: StartScriptSlotKind1.
 ; WAITS: no.
-; Entry: X object. Exit: as the last instruction, call or jump left them.
+; Entry: X the object. Exit: X kept; no caller reads more (it ends an object's handler).
 StartScriptAndVanish093A:
     jsr VecLoadObjectRecord
     phx
@@ -80,7 +82,7 @@ StartScriptAndVanish093A:
 ; WHAT IT DOES: State 0 loads the record as sprite set 6 frame $25; then checks the player against a box $14 by $40.
 ; HOW: ContactWithPlayer.
 ; WAITS: no.
-; Entry: X object. Exit: as the last instruction, call or jump left them.
+; Entry: X the object. Exit: as ContactWithPlayer (a tail jump); no caller reads more (it ends an object's handler).
 ContactPicture093A:
     lda a:OBJ_STATE,x
     bne ContactPicture093A_at0
@@ -101,7 +103,8 @@ ContactPicture093A_at0:
 ; WHAT IT DOES: State 0 loads the record and draws it ($AED6); later states at $AEE0.
 ; HOW: A branch by state.
 ; WAITS: no.
-; Entry: X object. Exit: as the last instruction, call or jump left them.
+; Entry: X the object. Exit: X kept; no caller reads more (it ends an object's handler). State 0 runs on into
+; DrawWallWhole093A; other states go to BreakableWallBroken093A with the state.
 BreakableWall093A:
     lda a:OBJ_STATE,x
     bne BreakableWallBroken093A
@@ -112,7 +115,7 @@ BreakableWall093A:
 ; WHAT IT DOES: The whole wall's tile script, $0F.
 ; HOW: Into DrawWallScript093A.
 ; WAITS: no.
-; Entry: X object. Exit: as the last instruction, call or jump left them.
+; Entry: X the object. Exit: X kept; its callers read no register after it. It runs on into DrawWallScript093A.
 DrawWallWhole093A:
     lda #$0F
 
@@ -121,7 +124,7 @@ DrawWallWhole093A:
 ; WHAT IT DOES: Draws the tile script A plus OBJ_START_ARG.
 ; HOW: A tail jump to DrawTileScript.
 ; WAITS: no.
-; Entry: A the script's base, X object. Exit: as DrawTileScript.
+; Entry: A the script's base, X the object. Exit: X kept; its callers read no register after it.
 DrawWallScript093A:
     clc
     adc a:OBJ_START_ARG,x
@@ -134,7 +137,7 @@ DrawWallScript093A:
 ; $20. State 2 counts and draws script $16 plus the argument. Later states fall ($B1E4).
 ; HOW: A read of VRAM at the wall's column.
 ; WAITS: no.
-; Entry: X object. Exit: as the last instruction, call or jump left them.
+; Entry: A the state (not 0), X the object. Exit: X kept; no caller reads more (it ends an object's handler).
 BreakableWallBroken093AFrames = $AF3E ; broken frame by argument
 BreakableWallBroken093A:
     dec a
@@ -188,7 +191,8 @@ BreakableWallBroken093A_at2:
 ; Shift-JIS $8140. Then counts $40 and clears itself.
 ; HOW: Shift-JIS pairs read through zTemp00.
 ; WAITS: no.
-; Entry: X object. Exit: as the last instruction, call or jump left them.
+; Entry: X the object. Exit: X kept; no caller reads more (it ends an object's handler). Y at SoundCommand is passed as
+; 0: it only pushes and pulls it back, and WriteBannerGlyph093A clears Y first (Jeff, 2026-11-28).
 BannerSpelledOut093ATexts = $AFC3 ; text addresses by argument
 BannerSpelledOut093A:
     lda a:OBJ_STATE,x
@@ -260,7 +264,8 @@ BannerSpelledOut093A_at6:
 ; WHAT IT DOES: Clears $1000 VRAM words from $0C00.
 ; HOW: ST1 and ST2 of zero, 16 times 64.
 ; WAITS: no.
-; Entry: X kept. Exit: A as SelectVramData, Y 0.
+; Entry: X the object (pushed and pulled back). Exit: X kept; BannerSpelledOut093A reads no other register after it
+; (the original leaves A as SelectVramData and Y 0).
 ClearBannerArea093A:
     jsr VecSelectVramWriteAddress
     lda #$00
@@ -288,7 +293,8 @@ ClearBannerArea093A_at1:
 ; VRAM place for OBJ_PIECE_NEXT, its shadow plane half a line on.
 ; HOW: ex_getfnt into StageMaskBuffer's page, then the VDC.
 ; WAITS: no.
-; Entry: X object. Exit: as the last instruction, call or jump left them.
+; Entry: X the object, zTemp00-01 the pair. Exit: X kept; BannerSpelledOut093A reads no other register after it. The
+; registers ex_getfnt leaves are not read.
 WriteBannerGlyph093APlaces = $B0AF ; VRAM address by character
 WriteBannerGlyph093A:
     cly
@@ -373,7 +379,8 @@ WriteBannerGlyph093A_at3:
 ; OBJ_START_ARG and sub-step 3.
 ; HOW: As FadeOutWhenDoorHit051B without the fade.
 ; WAITS: no.
-; Entry: X object. Exit: as the last instruction, call or jump left them.
+; Entry: X the object. Exit: X kept; no caller reads more (it ends an object's handler; ReadyDoorThenExit0940 runs
+; on into it).
 ExitWhenDoorHit093A:
     lda a:OBJ_STATE,x
     bne ExitWhenDoorHit093A_at0
@@ -400,7 +407,8 @@ ExitWhenDoorHit093A_at1:
 ; WHAT IT DOES: State 0 loads the record and draws it whole ($B10C); later states at $B119.
 ; HOW: A branch by state.
 ; WAITS: no.
-; Entry: X object. Exit: as the last instruction, call or jump left them.
+; Entry: X the object. Exit: X kept; no caller reads more (it ends an object's handler). State 0 runs on into
+; DrawColumnWhole093A; other states go to CrumbleColumnByTile093A with the state.
 CrumblingColumn093A:
     lda a:OBJ_STATE,x
     bne CrumbleColumnByTile093A
@@ -411,7 +419,7 @@ CrumblingColumn093A:
 ; WHAT IT DOES: Four pieces left: draws tile script 4 plus OBJ_START_ARG.
 ; HOW: A tail jump to DrawTileScript.
 ; WAITS: no.
-; Entry: X object. Exit: as the last instruction, call or jump left them.
+; Entry: X the object. Exit: X kept; no caller reads more (it ends an object's handler).
 DrawColumnWhole093A:
     lda #$04
     sta a:OBJ_PIECE_NEXT,x
@@ -427,7 +435,8 @@ DrawColumnWhole093A:
 ; the stump and clears itself.
 ; HOW: A read of VRAM under the column.
 ; WAITS: no.
-; Entry: X object. Exit: as the last instruction, call or jump left them.
+; Entry: A the state (not 0), X the object. Exit: X kept; no caller reads more (it ends an object's handler). Y at
+; SoundCommand is passed as 0: it only pushes and pulls it back, and nothing reads it after (Jeff, 2026-11-28).
 CrumbleColumnByTile093APlaces = $B19F ; VRAM address by argument
 CrumbleColumnByTile093A:
     dec a
@@ -500,7 +509,7 @@ CrumbleColumnByTile093A_at6:
 ; WHAT IT DOES: State 0 loads the record as sprite set 6, its frame and place offsets and Y speed by argument; later falls.
 ; HOW: Tables by argument.
 ; WAITS: no.
-; Entry: X object. Exit: as the last instruction, call or jump left them.
+; Entry: X the object. Exit: X kept; no caller reads more (it ends an object's handler).
 FallingStone093AXOffsets = $B208 ; X offset by stone
 FallingStone093AYOffsets = $B20E ; Y offset by stone
 FallingStone093ASpeeds = $B214 ; VY low by stone
@@ -539,7 +548,7 @@ FallingStone093A_at1:
 ; WHAT IT DOES: Checks the player (box $0C by $1D), falls a little faster, and is cleared past the first screen.
 ; HOW: ContactWithPlayer, ApplyVelocity.
 ; WAITS: no.
-; Entry: X object. Exit: as the last instruction, call or jump left them.
+; Entry: X the object. Exit: X kept; no caller reads more (it ends an object's handler).
 FallStone093A:
     lda #$0C
     sta z:zTemp08
@@ -564,7 +573,7 @@ FallStone093A_at0:
 ; second plane's scroll ($B24C).
 ; HOW: The scroll of plane 1 doubled, plus 8, as the phase.
 ; WAITS: no.
-; Entry: X object. Exit: as the last instruction, call or jump left them.
+; Entry: X the object. Exit: X kept; no caller reads more (it ends an object's handler).
 WavingBackdrop093A:
     lda a:OBJ_STATE,x
     bne WavingBackdrop093A_at1
@@ -598,7 +607,7 @@ WavingBackdrop093A_at1:
 ; the table of destinations turned by the phase's high bits.
 ; HOW: The VDC's read and write addresses per run.
 ; WAITS: no.
-; Entry: A the phase. Exit: as the last instruction left them.
+; Entry: A the phase. Exit: WavingBackdrop093A reads no register after it.
 CopyWaveColumns093ADestinations = $B2BD ; VRAM address words
 CopyWaveColumns093ASources = $B2D5 ; source list addresses by phase
 CopyWaveColumns093A:
@@ -666,7 +675,7 @@ CopyWaveColumns093A_at2:
 ; WHAT IT DOES: Goes to the state's handler.
 ; HOW: A table of handlers at $B3E9.
 ; WAITS: no.
-; Entry: X object. Exit: as the last instruction, call or jump left them.
+; Entry: X the object. Exit: as the handler leaves them.
 ByState093AB3D7States = $B3E9 ; a handler per state
 ByState093AB3D7:
     lda a:OBJ_STATE,x
@@ -683,7 +692,8 @@ ByState093AB3D7:
 ; WHAT IT DOES: Holds the object it carries ($B423); five hits throw a kind $8B object, record the event, sound $91 and wait $40.
 ; HOW: FindFreeSlotFrom30 and StartObjectAtPlace.
 ; WAITS: no.
-; Entry: X object. Exit: as the last instruction, call or jump left them.
+; Entry: X the object. Exit: X kept; no caller reads more (it ends an object's handler). Y at SoundCommand is passed
+; as 0: it only pushes and pulls it back, and nothing reads it after (Jeff, 2026-11-28).
 ThrowWhenStruck093A:
     jsr CarryChild093A
     lda a:OBJ_START_ARG,x
@@ -714,7 +724,7 @@ ThrowWhenStruck093A_at0:
 ; else lifts it at -$1A00.
 ; HOW: CopyObjectPlace into that slot.
 ; WAITS: no.
-; Entry: X object. Exit: as the last instruction, call or jump left them.
+; Entry: X the object. Exit: X kept; its callers read no other register after it.
 CarryChild093A:
     lda a:OBJ_START_ARG,x
     and #$7F
@@ -743,7 +753,8 @@ CarryChild093A_at1:
 ; WHAT IT DOES: Holds the child, falls, and counts out; at eight counts on the way sparks ($CE43).
 ; HOW: A search of the counts.
 ; WAITS: no.
-; Entry: X object. Exit: as the last instruction, call or jump left them.
+; Entry: X the object. Exit: X kept; no caller reads more (it ends an object's handler). At a count it goes on to
+; SparkOfRow093E with the row.
 FallCarryingThenBurst093ATimes = $B470 ; eight counts
 FallCarryingThenBurst093A:
     jsr CarryChild093A
@@ -771,7 +782,7 @@ FallCarryingThenBurst093A_at2:
 ; player's weight (box $18 by $1D), dipping once as they step on.
 ; HOW: FloatToLine093F, ContactWithPlayer.
 ; WAITS: no.
-; Entry: X object. Exit: as the last instruction, call or jump left them.
+; Entry: X the object. Exit: X kept; no caller reads more (it ends an object's handler).
 PlatformOnWater093A:
     lda a:OBJ_STATE,x
     bne PlatformOnWater093A_at0
@@ -815,7 +826,7 @@ PlatformOnWater093A_at2:
 ; left.
 ; HOW: A call and stores.
 ; WAITS: no.
-; Entry: X object. Exit: as the last instruction, call or jump left them.
+; Entry: X the object. Exit: X kept; no caller reads more (it ends an object's handler).
 LoomingPicture093A:
     jsr PictureByArgument093A
     lda #$87
@@ -838,7 +849,9 @@ LoomingPicture093A_at0:
 ; WHAT IT DOES: Starts a kind $9C spark in a free slot with sound $18 and the row's X speed, and moves it.
 ; HOW: As SparkByCount07DB for row Y.
 ; WAITS: no.
-; Entry: X object, Y the row. Exit: as the last instruction left them.
+; Entry: X the object, Y the row. Exit: X kept (read back from zClimbStepBefore when a spark started); no caller reads
+; more (FallCarryingThenBurst093A and DieWithSparks093E go to it at the end of an object's handler). Y at
+; SoundCommand is passed as 0: it only pushes and pulls it back, and nothing reads it after (Jeff, 2026-11-28).
 SparkOfRow093ESpeeds = $CE70 ; VX high by row
 SparkOfRow093E:
     stx z:zClimbStepBefore
@@ -866,7 +879,7 @@ SparkOfRow093E_at0:
 ; WHAT IT DOES: Moves down the Y speed; at or past the line in A stops there, else eases the speed upward by $40.
 ; HOW: ApplyVelocityY and a compare.
 ; WAITS: no.
-; Entry: A the line, X object. Exit: as the last instruction left them.
+; Entry: A the line, X the object. Exit: X kept; its callers read no other register after it.
 FloatToLine0940:
     sta z:zTemp00
     jsr VecApplyVelocityY

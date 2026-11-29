@@ -159,14 +159,14 @@ void abi_StepList07DDC610(void)
  * WAITS: no.
  * Entry: none. Exit: C the answer, A the difference or ScrollXLo.
  */
-void ScrollShortOfRightEnd07DD(uint8_t slot)
+bool ScrollShortOfRightEnd07DD(uint8_t *last, uint8_t *compared)
 {
-    ScrollShortOfRightEnd051B(slot);
+    return ScrollShortOfRightEnd051B(last, compared);
 }
 
 void abi_ScrollShortOfRightEnd07DD(void)
 {
-    ScrollShortOfRightEnd07DD(cpu.x);
+    abi_ScrollShortOfRightEnd051B();
 }
 
 /*

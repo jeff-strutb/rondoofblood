@@ -2,6 +2,7 @@
 #ifndef RONDO_STAGE04_OBJECTS_E_H
 #define RONDO_STAGE04_OBJECTS_E_H
 
+#include <stdbool.h>
 #include <stdint.h>
 
 void SparkOnFirstScreen07DD(uint8_t slot);
@@ -12,7 +13,7 @@ void StepThenByState07DDC5EB(uint8_t slot);
 void abi_StepThenByState07DDC5EB(void);
 void StepList07DDC610(uint8_t slot);
 void abi_StepList07DDC610(void);
-void ScrollShortOfRightEnd07DD(uint8_t slot);
+bool ScrollShortOfRightEnd07DD(uint8_t *last, uint8_t *compared);
 void abi_ScrollShortOfRightEnd07DD(void);
 void EnterBySideOrFloat07DD(uint8_t slot);
 void abi_EnterBySideOrFloat07DD(void);

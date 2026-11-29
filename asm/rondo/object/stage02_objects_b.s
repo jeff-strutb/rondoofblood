@@ -3,7 +3,8 @@
 ; WHAT IT DOES: Sound $1F when on the first screen, then the next substate.
 ; HOW: SoundIfOnFirstScreen.
 ; WAITS: no.
-; Entry: X object. Exit: as the last instruction, call or jump left them.
+; Entry: X the object, Y as the dispatch left it (it reaches the calls below). Exit: X kept; no caller reads more (it
+; ends an object's handler).
 SoundThenNextSubstate051B:
     lda #$1F
     jsr VecSoundIfOnFirstScreen
@@ -15,7 +16,7 @@ SoundThenNextSubstate051B:
 ; WHAT IT DOES: Steps the list at $BA59; at its end goes to state 1; at step 9 sounds $1A.
 ; HOW: StepObjectFrames and a test of OBJ_ANIM_STEP.
 ; WAITS: no.
-; Entry: X object. Exit: as the last instruction, call or jump left them.
+; Entry: X the object. Exit: X kept; no caller reads more (it ends an object's handler).
 SoundAtStepNine051B:
     lda #$59
     sta z:zTemp10
@@ -42,7 +43,7 @@ SoundAtStepNine051B_at1:
 ; WHAT IT DOES: Goes to the substate's handler.
 ; HOW: A table of handlers at $BA8C.
 ; WAITS: no.
-; Entry: X object. Exit: as the last instruction, call or jump left them.
+; Entry: X the object. Exit: as the handler leaves them.
 BySubstate051BBA7ASubstates = $BA8C ; a handler per substate
 BySubstate051BBA7A:
     lda a:OBJ_SUBSTATE,x
@@ -59,7 +60,7 @@ BySubstate051BBA7A:
 ; WHAT IT DOES: No hit box, the animation from its start, a count of $40, the state of the slot two on counted up, next substate.
 ; HOW: Stores.
 ; WAITS: no.
-; Entry: X object. Exit: as the last instruction, call or jump left them.
+; Entry: X the object. Exit: X kept; no caller reads more (it ends an object's handler).
 StartFortyCountAndCountNext051B:
     stz a:OBJ_HITBOX_ON,x
     stz a:OBJ_ANIM_STEP,x
@@ -76,7 +77,8 @@ StartFortyCountAndCountNext051B:
 ; 2 to its Y speed, moves it again and drops water drops ($BAD1).
 ; HOW: ApplyVelocityY twice around the speed's increase.
 ; WAITS: no.
-; Entry: X object. Exit: as the last instruction, call or jump left them.
+; Entry: X the object. Exit: X as DripByWaveCounter051B leaves it (the object, read back from zClimbStepBefore when a
+; drop started); no caller reads more (it ends an object's handler).
 SinkWhileCounting051B:
     dec a:OBJ_WORK_D,x
     bne SinkWhileCounting051B_at0
@@ -104,7 +106,8 @@ SinkWhileCounting051B_at0:
 ; from $30 with the speeds of that value's row, sound $15 on the first screen, and moves it one step.
 ; HOW: A search of the table; X kept in zClimbStepBefore and the row in zBurstCount.
 ; WAITS: no.
-; Entry: X object. Exit: as the last instruction, call or jump left them.
+; Entry: X the object. Exit: X the object, or, when a drop started, the byte read back from zClimbStepBefore (where it
+; was kept); SinkWhileCounting051B reads it as the object loop's X.
 DripByWaveCounter051BTimes = $BB11 ; eight values of the wave counter
 DripByWaveCounter051BSpeeds = $BB19 ; X high and Y high by row
 DripByWaveCounter051B:
@@ -149,7 +152,7 @@ DripByWaveCounter051B_at3:
 ; WHAT IT DOES: Goes to the state's handler.
 ; HOW: A table of handlers at $BB3B.
 ; WAITS: no.
-; Entry: X object. Exit: as the last instruction, call or jump left them.
+; Entry: X the object. Exit: as the handler leaves them.
 ByState051BBB29States = $BB3B ; a handler per state
 ByState051BBB29:
     lda a:OBJ_STATE,x
@@ -166,7 +169,7 @@ ByState051BBB29:
 ; WHAT IT DOES: Loads the record; a count of $40 and the hit box offset -4, $20.
 ; HOW: LoadObjectRecord and stores.
 ; WAITS: no.
-; Entry: X object. Exit: as the last instruction, call or jump left them.
+; Entry: X the object. Exit: X kept; no caller reads more (it ends an object's handler).
 LoadWithBoxAndCount051BBB41:
     jsr VecLoadObjectRecord
     lda #$40
@@ -182,7 +185,7 @@ LoadWithBoxAndCount051BBB41:
 ; WHAT IT DOES: Takes the place of the object two slots down and steps the list at $BB67.
 ; HOW: CopyObjectPlaceBack and StepObjectFrames.
 ; WAITS: no.
-; Entry: X object. Exit: as the last instruction, call or jump left them.
+; Entry: X the object. Exit: X kept; no caller reads more (it ends an object's handler).
 FollowTwoBelowAndStep051B:
     txa
     tay
@@ -201,7 +204,7 @@ FollowTwoBelowAndStep051B:
 ; WHAT IT DOES: No hit box; moves by $BB91, draws with attribute bit 4 and clears the object when its count runs out.
 ; HOW: A call and a countdown of OBJ_WORK_D.
 ; WAITS: no.
-; Entry: X object. Exit: as the last instruction, call or jump left them.
+; Entry: X the object. Exit: X kept; no caller reads more (it ends an object's handler).
 RiseAndExpire051B:
     stz a:OBJ_HITBOX_ON,x
     jsr WaterLevelByDistance051B
@@ -219,7 +222,7 @@ RiseAndExpire051B_at0:
 ; WHAT IT DOES: Sets the water level from the table at $BBB1, by the player's distance and the count in OBJ_WORK_J.
 ; HOW: A word table indexed by distance / 4 in steps of 16, plus the count's low bits doubled.
 ; WAITS: no.
-; Entry: X object. Exit: as the last instruction, call or jump left them.
+; Entry: X the object. Exit: X kept; RiseAndExpire051B reads no register after it.
 WaterLevelByDistance051BLevels = $BBB1 ; water level words
 WaterLevelByDistance051B:
     lda a:OBJ_WORK_J,x
@@ -244,7 +247,7 @@ WaterLevelByDistance051B:
 ; WHAT IT DOES: Goes to the state's handler.
 ; HOW: A table of handlers at $BC03.
 ; WAITS: no.
-; Entry: X object. Exit: as the last instruction, call or jump left them.
+; Entry: X the object. Exit: as the handler leaves them.
 ByState051BBBF1States = $BC03 ; a handler per state
 ByState051BBBF1:
     lda a:OBJ_STATE,x
@@ -262,7 +265,7 @@ ByState051BBBF1:
 ; $BC2B holds for OBJ_START_ARG, magnitude $0200.
 ; HOW: ApplyVelocity and SetVelocityFromAngle.
 ; WAITS: no.
-; Entry: X object. Exit: as the last instruction, call or jump left them.
+; Entry: X the object. Exit: X kept; no caller reads more (it ends an object's handler).
 LaunchByStartArgAngle051BAngles = $BC2B ; an angle per start argument
 LaunchByStartArgAngle051B:
     jsr VecLoadObjectRecord
@@ -286,7 +289,8 @@ LaunchByStartArgAngle051B:
 ; sprite set 3.
 ; HOW: ProbeTerrain request $2B with SpriteFlipMask 8.
 ; WAITS: no.
-; Entry: X object. Exit: as the last instruction, call or jump left them.
+; Entry: X the object, Y as the dispatch left it (the probe's column when the frame list does not step). Exit: X kept;
+; no caller reads more (it ends an object's handler).
 FlyUntilTerrain051B:
     lda #$6C
     sta z:zTemp10
@@ -320,7 +324,7 @@ FlyUntilTerrain051B_at0:
 ; WHAT IT DOES: Steps the list at $BC86 and clears the object when it ends.
 ; HOW: StepObjectFrames, ClearObject.
 ; WAITS: no.
-; Entry: X object. Exit: as the last instruction, call or jump left them.
+; Entry: X the object. Exit: X kept; no caller reads more (it ends an object's handler).
 StepThenClear051BBC75:
     lda #$86
     sta z:zTemp10
@@ -338,7 +342,7 @@ StepThenClear051BBC75_at0:
 ; OBJ_PIECE_NEXT:PIECE_PLACE down and at zero starts a kind $46 object in a free slot from $30, waiting $C0 again.
 ; HOW: A 16-bit decrement and FindFreeSlotFrom30.
 ; WAITS: no.
-; Entry: X object. Exit: as the last instruction, call or jump left them.
+; Entry: X the object. Exit: X kept; no caller reads more (it ends an object's handler).
 SpawnWhileSlot16Absent051B:
     lda a:OBJ_STATE,x
     bne SpawnWhileSlot16Absent051B_at0
@@ -374,7 +378,7 @@ SpawnWhileSlot16Absent051B_at2:
 ; WHAT IT DOES: Steps the list at $BCFE ($BCF2) and goes to the state's handler.
 ; HOW: A table of handlers at $BCEE.
 ; WAITS: no.
-; Entry: X object. Exit: as the last instruction, call or jump left them.
+; Entry: X the object. Exit: as the handler leaves them.
 StepThenByState051BBCD9States = $BCEE ; a handler per state
 StepThenByState051BBCD9:
     jsr StepListBCFE051B
@@ -392,7 +396,7 @@ StepThenByState051BBCD9:
 ; WHAT IT DOES: Steps the list at $BCFE.
 ; HOW: StepObjectFrames.
 ; WAITS: no.
-; Entry: X object. Exit: as the last instruction, call or jump left them.
+; Entry: X the object. Exit: X kept; StepThenByState051BBCD9 reads no register after it.
 StepListBCFE051B:
     lda #$FE
     sta z:zTemp10
@@ -407,7 +411,8 @@ StepListBCFE051B:
 ; clear otherwise.
 ; HOW: ScrollXMaxHi less ScrollXHiScreen, and ScrollXLo.
 ; WAITS: no.
-; Entry: none. Exit: C the answer, A the difference or ScrollXLo.
+; Entry: nothing. Exit: true (C set) when the camera is two screens or more short of the right end, or one short with
+; its low byte under $E0; *last the A it leaves (the difference or ScrollXLo), N and Z from its compare with *compared.
 ScrollShortOfRightEnd051B:
     lda a:ScrollXMaxHi
     sec
@@ -433,7 +438,7 @@ ScrollShortOfRightEnd051B_at1:
 ; right end or the player facing left. Y is the player's less $10.
 ; HOW: The player's X low and facing; ScrollShortOfRightEnd051B.
 ; WAITS: no.
-; Entry: X object. Exit: as the last instruction, call or jump left them.
+; Entry: X the object. Exit: X kept; no caller reads more (it ends an object's handler).
 EnterFromEdgeBySide051B:
     jsr VecLoadObjectRecord
     lda a:OBJ_X_LO
@@ -481,7 +486,7 @@ EnterFromEdgeBySide051B_at2:
 ; WHAT IT DOES: Y speed from the cosine of OBJ_WORK_D, magnitude 1.0; moves, and advances the angle by 2.
 ; HOW: ScaleByCosine and ApplyVelocity.
 ; WAITS: no.
-; Entry: X object. Exit: as the last instruction, call or jump left them.
+; Entry: X the object. Exit: X kept; no caller reads more (it ends an object's handler).
 BobOnCosine051B:
     lda #$00
     sta z:zTemp00
@@ -505,7 +510,7 @@ BobOnCosine051B:
 ; WHAT IT DOES: Counts OBJ_WORK_D up, checks for a hit ($BDCE) and goes to the state's handler.
 ; HOW: A table of handlers at $BDB6.
 ; WAITS: no.
-; Entry: X object. Exit: as the last instruction, call or jump left them.
+; Entry: X the object. Exit: as the handler leaves them.
 CountHitThenByState051BBD9EStates = $BDB6 ; a handler per state
 CountHitThenByState051BBD9E:
     inc a:OBJ_WORK_D,x
@@ -524,7 +529,7 @@ CountHitThenByState051BBD9E:
 ; WHAT IT DOES: Under state $0B, a hit (OBJ_HIT_STATUS bit 7) goes to state $0B, substate 0.
 ; HOW: Two tests.
 ; WAITS: no.
-; Entry: X object. Exit: as the last instruction, call or jump left them.
+; Entry: X the object. Exit: X kept; CountHitThenByState051BBD9E reads no register after it.
 State11WhenHit051BBDCE:
     lda a:OBJ_STATE,x
     cmp #$0B

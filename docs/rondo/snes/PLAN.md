@@ -222,6 +222,16 @@ a slot. Only the last part fits, with room 24. What would change the numbers (no
 the original's loads (the gallop's cycle resident per part, Death's frames by part), more bands than two (OBSEL's
 name base switched at two lines), or the objects' slots sized and shared by part rather than one slot per object.
 
+**Set 6 on BG2 (Jeff: "Is BG2 visually accurate to the game? If so that's fine"): measured from the trace, not
+pixel-exact, stopped.** Expected before measuring: set 6's objects (the carriage, its wheels, the horses) moving
+mostly together, a few relative layouts. Measured over the 2,591 game frames: 8-21 set 6 objects a frame; their
+layout relative to each other changes in 2,442 of 2,590 frames (2,351 distinct layouts); the relative offsets take
+all 64 (x mod 8, y mod 8) combinations (the most common (0, 7), (0, 0), (0, 4), (6, 0), (2, 0)). A BG layer moves
+as one (one scroll, or one a line by HDMA) on an 8-pixel grid, so set 6 on BG2 pixel-identical needs its tiles
+composed again each frame: the screen tiles it covers are a median 219 (7,008 bytes of 4bpp) and at most 648 (20,736
+bytes) a frame, against ~3,700 bytes a vertical blank. Priorities, overlaps, palettes and the placement rerun (points
+1, 2, 4, 5) were not measured: point 3 already rules out a pixel-exact BG2 within the vertical blank.
+
 **The interface spec for porters (draft).** A hand-ported routine: reads and writes the game's RAM at the
 decompilation's addresses (work RAM $2000-$3FFF as BW-RAM bank $40, zero page in I-RAM with D = 0: the game state
 exact to the C); reads the stage's data from the build's SNES-form tables at 24-bit addresses (rom_alloc symbols: no

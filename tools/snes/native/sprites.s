@@ -98,6 +98,7 @@ MBuf32  = $66                   ; 32 x this table's buffer (its SlotUseW)
 QHit    = $68                   ; the windows a quad is in already (QuadHit)
 QHitSlot = $6A
 QNew    = $6C                   ; the quad's cells new to their slots (QuadTake)
+CandV   = $6E                   ; how little the candidate slot is to prefer (SlotFree)
 SPLIT   = 160                   ; window B from this picture row down (scpu.s: the line interrupt switches OBSEL)
 ; diagnosis (nsat.py reads them from a BW-RAM dump): the sprite table's entries as the PC Engine's SAT would hold them
 VSatLog = $420000               ; 64 x 8: this table's entries so far (zp $00-$07 at each NativeSatEntry)
@@ -187,13 +188,65 @@ SatOpen:
     beq :+
     lda #$0220
 :   sta z:OamW
-    lda z:MBuf                  ; this table's slots used, in both windows: none yet
+    lda z:MBuf                  ; 32 x the buffer
     xba
     lsr a
     lsr a
     lsr a
     sta z:MBuf32
+    ; the slots the table on screen uses (ShownUseW): the S-CPU shows only the last table finished, so the shown
+    ; one is that (the other buffer's, whose SlotUseW stands: none here), or this buffer's last (kept here before
+    ; this table takes its SlotUseW), or one older, kept when its buffer was taken (X 8-bit here)
+    sep #$20
+    .a8
+    lda z:MBuf
+    eor #$01
     tax
+    lda f:ShownSpr
+    cmp f:PendSpr,x
+    bne @notother
+    rep #$20                    ; the other buffer's: protected by its SlotUseW
+    .a16
+    ldx #$00
+    lda #$0000
+@sz:
+    sta f:ShownUseW,x
+    inx
+    inx
+    cpx #32
+    bne @sz
+    bra @shown
+@notother:
+    .a8
+    ldx z:MBuf
+    cmp f:PendSpr,x
+    rep #$20
+    .a16
+    bne @shown                  ; an older one's: kept as it was
+    ldx z:MBuf32                ; this buffer's last: kept
+@sc:
+    lda f:SlotUseW,x
+    pha
+    txa
+    sec
+    sbc z:MBuf32
+    tax
+    pla
+    sta f:ShownUseW,x
+    txa
+    clc
+    adc z:MBuf32
+    tax
+    inx
+    inx
+    txa
+    sec
+    sbc z:MBuf32
+    cmp #32
+    bne @sc
+@shown:
+    ; this table's slots used, in both windows: none yet
+    ldx z:MBuf32
     lda #$0000
     ldy #16
 :   sta f:SlotUseW,x
@@ -832,8 +885,9 @@ PieceNeed:
     tsb z:Need
 :   rts
 
-; X (16-bit): a slot of the window. C clear: free, Z set as well when it is one to prefer (empty, or last used more
-; than three tables ago); C set: busy, because the table being built, the last one finished (which the S-CPU may
+; X (16-bit): a slot of the window. C clear: free, A how little to prefer it (0, Z set: empty; else 256 less the
+; tables since its last use: the slots unused longest are taken first, so cells used now and then stay); C set:
+; busy, because the table being built, the last one finished (which the S-CPU may
 ; show next) or the one on screen uses it in this window. A changed; X kept. 16-bit.
 SlotFree:
     .a16
@@ -890,13 +944,13 @@ SlotFree:
     rep #$20
     .a16
     and #$00FF
-    cmp #$0004
-    bcs @prefer
-    lda #$0001                  ; free, Z clear
+    eor #$FFFF
+    sec
+    adc #$0100                  ; free: 256 - its age (the longer unused, the lower), Z clear
     clc
     rts
 @prefer:
-    lda #$0000
+    lda #$0000                  ; empty: 0, Z set
     clc
     rts
 @busy:
@@ -1051,12 +1105,15 @@ SlotSingle:
     ldy #$0080
     lda f:SlotCursor
     tax
+    lda #$FFFF
+    sta z:CandV
 @look1:
     jsr SlotFree
     bcs @next1
     beq @found1
-    lda z:Cand
-    bpl @next1
+    cmp z:CandV
+    bcs @next1
+    sta z:CandV                 ; the best so far: the lowest
     txa
     sta z:Cand
 @next1:
@@ -1153,20 +1210,15 @@ SlotSingle:
     ldy #$0080
     lda f:SlotCursor
     tax
+    lda #$FFFF
+    sta z:CandV
 @look2:
-    lda #$0000
-    jsr SetWin
-    jsr SlotFree
+    jsr SlotFreeNeedBoth
     bcs @next2
-    sta z:MI
-    lda #$0001
-    jsr SetWin
-    jsr SlotFree
-    bcs @next2
-    ora z:MI
     beq @found2
-    lda z:Cand
-    bpl @next2
+    cmp z:CandV
+    bcs @next2
+    sta z:CandV
     txa
     sta z:Cand
 @next2:
@@ -1246,8 +1298,10 @@ SlotQuad:
     lda f:SlotCursor
     and #$007C
     tax
+    lda #$FFFF
+    sta z:CandV
 @look:
-    stz z:MI                    ; 0: to prefer in all
+    stz z:MI                    ; the quad's worst slot (SlotFree's measure) in the windows needed
     lda z:Need
     lsr a
     bcc :+
@@ -1262,8 +1316,9 @@ SlotQuad:
     bcs @next
 :   lda z:MI
     beq @found
-    lda z:Cand
-    bpl @next
+    cmp z:CandV
+    bcs @next
+    sta z:CandV
     txa
     sta z:Cand
 @next:
@@ -1408,8 +1463,9 @@ QuadFree:
     beq @ok
 :   jsr SlotFree
     bcs @busy
-    beq @ok
-    sta z:MI
+    cmp z:MI
+    bcc @ok
+    sta z:MI                    ; the worst so far
 @ok:
     inx
     dey
@@ -2085,13 +2141,28 @@ SlotFreeNeed:
     jsr SetWin
     jsr SlotFree
     bcs @busy
-    ora z:MI
-    sta z:MI
+    cmp z:MI
+    bcc :+
+    sta z:MI                    ; the worse of the two
 :   lda z:MI
     clc
     rts
 @busy:
     sec
+    rts
+
+; X: a slot. As SlotFreeNeed for both windows. 16-bit.
+SlotFreeNeedBoth:
+    .a16
+    .i16
+    lda z:Need
+    pha
+    lda #$0003
+    sta z:Need
+    jsr SlotFreeNeed
+    pla                         ; (PLA sets N and Z: C and A as SlotFreeNeed left them below)
+    sta z:Need
+    lda z:MI
     rts
 
 ; A: a window. Slot SlotTmp there to the clip copy at ClipSrc: the cell it held loses it, the slot is no cell's
@@ -2222,12 +2293,15 @@ ClipCell:
     ldy #$0080
     lda f:SlotCursor
     tax
+    lda #$FFFF
+    sta z:CandV
 @look:
     jsr SlotFreeNeed
     bcs @nx
     beq @found
-    lda z:Cand
-    bpl @nx
+    cmp z:CandV
+    bcs @nx
+    sta z:CandV
     txa
     sta z:Cand
 @nx:

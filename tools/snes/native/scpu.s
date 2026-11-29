@@ -151,6 +151,8 @@ Boot:
     lda #$0000
     sta f:CellUpCount
     sta f:CellUpDone
+    sta f:SkipCount
+    sta f:LateCount
     sep #$20
     .a8
     stz $2200                   ; the SA-1 runs
@@ -195,6 +197,10 @@ Nmi:
     jsr VMark                   ; (twice: VMark's own cost)
 .endif
     jsr OamPart                 ; a finished sprite table whose cells are up: its OAM and colours first
+.ifdef DIAG
+    ldy #0
+    jsr OamLog
+.endif
 .ifdef DIAG
     ldy #2
     jsr VMark                   ; diagnosis: the line here
@@ -249,6 +255,10 @@ Nmi:
     jsr VMark                   ; diagnosis: the line here
 .endif
     jsr OamPart                 ; or once this vertical blank's cells have gone up
+.ifdef DIAG
+    ldy #1
+    jsr OamLog
+.endif
 .ifdef DIAG
     ldy #10
     jsr VMark                   ; diagnosis: the line here
@@ -552,7 +562,7 @@ MoveCells:
     lda IR+OamSeq
     cmp OamSeqShown
     beq @pair
-    lda #OAM_LINE - 1
+    lda #OAM_LINE - 4           ; a pair takes up to about two lines
     sta CellEnd
 @pair:
 .ifdef DIAG
@@ -647,7 +657,8 @@ CellLog = $7F1000               ; 64 x 2, by vertical blank: the line MoveCells 
 ; PendMark) and while the vertical blank leaves room (or the display is forced blank): its OAM and its 256 sprite
 ; colours (CGRAM $80 on), from its buffer; then it is the one shown (ShownSpr, OamShownBuf). A table superseded
 ; before it went up is never shown; the newer one's mark covers its cells.
-OAM_LINE = 254                  ; the last line to start it on: 800 bytes of DMA, about five lines, done by 261
+OAM_LINE = 256                  ; it starts before this line: 800 bytes of DMA and the setup, under five lines, so done
+                                ; before line 261 ends (the PPU reads OAM again from line 0)
 OamPart:
     .a8
     .i16
@@ -655,6 +666,8 @@ OamPart:
     cmp OamSeqShown
     bne :+
     inc OamWhy
+    lda #1
+    sta OamLast
     rts
 :   sta OamSeqNow
     jsr VLine
@@ -663,6 +676,8 @@ OamPart:
     cmp #225
     bcs :+
     inc OamWhy+1
+    lda #2
+    sta OamLast
     rts
 :   rep #$20
     .a16
@@ -672,6 +687,8 @@ OamPart:
     .a8
     bcc @time
     inc OamWhy+2
+    lda #3
+    sta OamLast
     rts
 @time:
     lda OamSeqNow
@@ -689,6 +706,8 @@ OamPart:
     sep #$20
     .a8
     inc OamWhy+3
+    lda #4
+    sta OamLast
     rts                         ; its cells not all up yet
 :   .a16
     stz $2102
@@ -736,26 +755,23 @@ OamPart:
     lda #$01
     sta $420B
 @cgsame:
+    lda #5
+    sta OamLast
+    lda OamSeqNow               ; diagnosis: tables never shown (a newer one finished first), counted
+    sec
+    sbc OamSeqShown
+    dec a
+    rep #$21
+    .a16
+    and #$00FF
+    adc f:SkipCount
+    sta f:SkipCount
+    sep #$20
+    .a8
     lda OamSeqNow
     sta OamSeqShown
-    rep #$20                    ; the table shown: the slots it uses, its frame and buffer
-    .a16
-    lda OamB
-    and #$00FF
-    xba
-    lsr a
-    lsr a
-    lsr a                       ; 32 x the buffer
-    tax
-    ldy #$0000
-:   lda f:SlotUseW,x            ; both windows' slots
-    sta IR+ShownUseW,y
-    inx
-    inx
-    iny
-    iny
-    cpy #32
-    bne :-
+    rep #$20                    ; the table shown: its frame and buffer (the SA-1 keeps the slots it uses: sprites.s
+    .a16                        ; SatOpen)
     sep #$20
     .a8
     rep #$20
@@ -777,12 +793,26 @@ OamPart:
     tax
     lda IR+NmiCount
     sta f:$421600,x
-    sep #$20
+    txa                         ; diagnosis: tables shown more than one vertical blank after they were handed over
+    asl a                       ; (VTabLog: 4 bytes a table, by SprFrame AND 63)
+    tax
+    lda IR+NmiCount
+    sec
+    sbc f:$421502,x
+    cmp #$0002
+    bcc :+
+    lda f:LateCount
+    inc a
+    sta f:LateCount
+:   sep #$20
     .a8
     rts
 
 OamWhy:
     .byte 0, 0, 0, 0
+OamLast:
+    .byte 0                     ; diagnosis: how OamPart last ended (1 nothing new, 2 not in a blank, 3 late, 4 its cells
+                                ; not up, 5 shown)
 OamSeqNow:
     .byte 0
 OamSeqShown:
@@ -791,6 +821,8 @@ OamB:
     .byte 0
 PpuCgVer:
     .byte $FF                   ; the sprite colours' version CGRAM holds ($FF: none yet)
+SkipCount = $7F1200             ; diagnosis (16-bit): tables never shown
+LateCount = $7F1202             ; diagnosis (16-bit): tables shown a vertical blank or more late
 OamSrc:
     .word .loword(OamBuf), .loword(OamBuf2)
 CgSrc:
@@ -909,6 +941,33 @@ VLine:
     rts
 :   lda VNow
     rts
+
+; Y: 0 or 1: OamPart's ending, OamSeq and OamSeqShown into OamLogs (4 bytes a vertical blank, 64; diagnosis).
+OamLog:
+    .a8
+    .i16
+    rep #$20
+    .a16
+    lda IR+NmiCount
+    and #$003F
+    asl a
+    asl a
+    tax
+    sep #$20
+    .a8
+    cpy #0
+    bne :+
+    lda IR+OamSeq
+    sta f:OamLogs,x
+    lda OamLast
+    sta f:OamLogs+1,x
+    rts
+:   lda OamLast
+    sta f:OamLogs+2,x
+    lda OamSeqShown
+    sta f:OamLogs+3,x
+    rts
+OamLogs = $7F1300
 
 ; Y: a step (0, 2, ...): the V counter into NmiLines, 16 vertical blanks of eight steps (diagnosis: snesbox wram).
 VMark:

@@ -38,6 +38,7 @@
 
 ObjPal  = $421200               ; 128: each OAM object's PC Engine palette
 ObjCell = $421280               ; 128 x 2: each OAM object's first PC Engine cell, bit 15 a 32 x 32 object's
+ObjHi   = $421480               ; 128: each OAM object's high-table bits (bit 0 X's ninth, bit 1 32 x 32)
 SlotMask = $421380              ; 8 x 2: the colour indices each SNES palette's colours serve this table (merge)
 SPRBANK = SprCg & $FF0000
 .import CELL_MASKS, VLISTS_BANK ; ncart.py (layout.py): 2 bytes for each 64 of the VRAM lists' blob; its first bank
@@ -615,49 +616,19 @@ EmitCell:
     lda #$8000
 :   ora z:SCell
     sta f:ObjCell,x
-    ; the high table: two bits for the object, X's ninth bit and the size, at bits 2 (index AND 3)
-    lda z:OamIdx
-    and #$0003
-    sta z:MI3                   ; k: the object's place in its byte
-    asl a
-    asl a
-    sta z:MI2
+    ; the object's two high-table bits, X's ninth and the size (the table's end packs them: SatDone)
+    ldx z:OamIdx
     lda z:SX
-    and #$0100                  ; X's ninth bit
     xba
-    ora z:MI2
+    and #$0001                  ; X's ninth bit
     sta z:MI2
     lda z:SBig
     and #$0001
     asl a                       ; + 2 if 32 x 32
     ora z:MI2
-    tax                         ; 4 k + the bits
     sep #$20
     .a8
-    lda f:HiBits,x              ; the bits in their place
-    sta z:MI2
-    rep #$20
-    .a16
-    lda z:MI3
-    tax
-    sep #$20
-    .a8
-    lda f:HiMask,x              ; the other objects' bits
-    sta z:MI3
-    rep #$20
-    .a16
-    lda z:OamIdx
-    lsr a
-    lsr a
-    clc
-    adc z:OamW
-    tax
-    sep #$20
-    .a8
-    lda f:OamBuf+$200,x
-    and z:MI3
-    ora z:MI2
-    sta f:OamBuf+$200,x
+    sta f:ObjHi,x
     rep #$20
     .a16
     lda z:OamIdx
@@ -2358,6 +2329,59 @@ SatDone:
     inc a
     bra @clr
 @cleared:
+    ; the high table, four objects a byte, from ObjHi; the bytes past the table's objects 0 (they are below the
+    ; picture anyway)
+    lda z:OamIdx
+    tax
+    lda #$0000
+    sta f:ObjHi,x               ; the last byte's objects past the table: 0
+    sta f:ObjHi+2,x
+    lda z:OamW
+    clc
+    adc #.loword(OamBuf) + $200
+    tay                         ; this buffer's high table
+    ldx #$0000
+    sep #$20
+    .a8
+@hi:
+    cpx z:OamIdx
+    bcs @hizero
+    lda f:ObjHi+3,x
+    asl a
+    asl a
+    ora f:ObjHi+2,x
+    asl a
+    asl a
+    ora f:ObjHi+1,x
+    asl a
+    asl a
+    ora f:ObjHi,x
+    phx
+    tyx
+    sta f:OamBuf & $FF0000,x
+    plx
+    iny
+    inx
+    inx
+    inx
+    inx
+    bra @hi
+@hizero:
+    lda #$00
+:   cpx #128
+    bcs :+
+    phx
+    tyx
+    sta f:OamBuf & $FF0000,x
+    plx
+    iny
+    inx
+    inx
+    inx
+    inx
+    bra :-
+:   rep #$20
+    .a16
     ; the table's sprite colours: each SNES palette used this table, the PC Engine one's sixteen from SprPalShadow
     lda z:MBuf
     xba

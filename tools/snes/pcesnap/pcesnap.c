@@ -15,6 +15,9 @@
  *                      the SAT 256 words, the colour table 512 words, the VDC registers)
  *   vdumpif N          while the census is on, OUT/vFRAME.vid for every frame showing N or more sprite palettes
  *   satlog on          while the census is on, each frame's SAT (256 words) appended to OUT/sat.bin
+ *   cellog on          while the census is on, each frame's VRAM changes by 16 x 16 cell (64 words: cell n at
+ *                      word 64 n) appended to OUT/cells.bin: the frame (32 bits), the count (16), the cells (16
+ *                      each); the first frame logged lists every cell (against nothing)
  *
  * A census line, all from the snapshot after the frame:
  *   frame, sprites shown (SAT entries on the screen), sprites by size WxH (16x16 16x32 16x64 32x16 32x32
@@ -189,6 +192,7 @@ static uint8_t snap[SNAP + 4096];
 static FILE *census_f;
 static int census_on;
 static unsigned vdump_if;
+static FILE *cellog_f;  /* cellog on: each census frame's changed VRAM cells to OUT/cells.bin */
 static FILE *satlog_f;  /* satlog on: each census frame's SAT (256 words) to OUT/sat.bin */  /* vdumpif N: a snapshot of every census frame with N or more sprite palettes */
 static FILE *open_out(const char *name, const char *ext);
 
@@ -273,6 +277,22 @@ static void census(void)
             z ? z[0x81] : 0, z ? z[0xA1] : 0, z ? z[0x30] : 0, z ? z[0x45] : 0);
     if (satlog_f)
         fwrite(sat, 1, 512, satlog_f);
+    if (cellog_f) {
+        static uint8_t prev[65536 * 2];
+        static int have;
+        uint16_t list[512];
+        unsigned n = 0;
+        for (unsigned c = 0; c < 512; c++)
+            if (!have || memcmp(prev + 128 * c, vram + 128 * c, 128))
+                list[n++] = (uint16_t)c;
+        memcpy(prev, vram, sizeof prev);
+        have = 1;
+        uint32_t fr = (uint32_t)frames;
+        uint16_t cnt = (uint16_t)n;
+        fwrite(&fr, 4, 1, cellog_f);
+        fwrite(&cnt, 2, 1, cellog_f);
+        fwrite(list, 2, n, cellog_f);
+    }
     if (vdump_if && (unsigned)__builtin_popcount(spal) >= vdump_if) {
         char nm[32];
         snprintf(nm, sizeof nm, "v%lu", frames);
@@ -431,6 +451,9 @@ static int run_script(const char *script)
             FILE *f = open_out(a1, "vid");
             fwrite(snap, 1, len, f);
             fclose(f);
+        } else if (!strcmp(cmd, "cellog") && k == 2) {
+            if (!cellog_f && !strcmp(a1, "on"))
+                cellog_f = open_out("cells", "bin");
         } else if (!strcmp(cmd, "satlog") && k == 2) {
             if (!satlog_f && !strcmp(a1, "on"))
                 satlog_f = open_out("sat", "bin");

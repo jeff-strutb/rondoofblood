@@ -430,6 +430,52 @@ Richter, HUD as the original. The lightning flash (1500) shows the sky white whe
      still waiting for its cells: 1,060 by frame 3,000 (347 of them in the entry, to frame 900); tables never shown
      578, shown late 34. Many "never shown" are frames past ~88%: the SA-1's frame starts at the end of the S-CPU's
      vertical blank (line ~255) and a table finished after line 225 misses the next one.
+2a. **Jeff's ruling (2026-11-29): load in place by stage part** (the cells each part uses placed at build time in
+   the two OBSEL windows, loaded when the original loads its sprite VRAM, the windows refilled at each part
+   boundary; the on-demand path kept for cells the measured runs never used; no one-frame delay). **Analysed, not
+   built: the parts the original's loads make do not fit the windows; a ruling on how to split them is needed.**
+   Measured (Beetle, the whole prologue, 4,841 stage frames, from stage frame 0 = PC Engine frame 12,796:
+   `pcesnap cellog on`, new, logs every frame's changed 16 x 16 VRAM cells beside satlog's SAT;
+   build/snes/census/ws00c):
+   - **Where the original loads sprite VRAM.** Whole loads (8 cells or more in a frame): the stage's entry (frames
+     -124 to -115: cells $080-$1FF, 384 cells), frames 11-13 ($100-$187, 135), 912 ($101-$10F, 15), 1497-1498
+     ($111-$14B, 60), 4652 ($182-$1B5, 11). Besides these, 842 frames change 1-6 cells: Richter's streamed patterns
+     ($182-$187, every few frames), $194-$19E and $1B0-$1BE now and then; these stay the in-place re-upload (a
+     changed cell goes up again into its slot), 1-6 cells (128-768 bytes) a vertical blank.
+   - **The parts those loads make, and what they use** (cells the SAT draws; window A for rows above line 162,
+     B from line 158, as sprites.s PieceNeed):
+
+     | stage frames | cells | window A | window B | in both |
+     |---|---|---|---|---|
+     | 0-10 | 20 | 18 | 3 | 1 |
+     | 11-911 | 210 | **140** | **132** | 62 |
+     | 912-1496 | 252 | **196** | 115 | 59 |
+     | 1497-4651 | 258 | **203** | 111 | 56 |
+     | 4652-4840 | 168 | 113 | 102 | 47 |
+
+     A window holds 128 cells (512 tiles). Three of the five parts need more than 128 in a window. The best fixed cut
+     per part (2 windows): 140/132 (at 160), 152/150 (144), 170/159 (144); with three windows (VRAM $2000-$7FFF is
+     free: 384 cells) and the best two cuts: 131, 134 and 149 at most. **No placement of a part's cells holds the
+     parts from frame 11 to 4651, so load-in-place at the original's load points alone cannot be built.**
+   - **What would hold:** finer parts, refilled between the original's loads. Splitting greedily so each part fits
+     128 + 128 at the split 160 gives 51 parts; at each boundary 5-45 cells are new in A and 0-34 in B (640-5,760
+     bytes, 4-34 lines of DMA at 170 bytes a line; a vertical blank leaves cells 8-24 lines): the large ones need
+     several vertical blanks, so each refill would go up ahead of its boundary into slots the frames before it do
+     not use. The bound on that: with build-time knowledge of every frame's cells (optimal replacement, 128 slots a
+     window), the whole prologue needs 992 cell uploads in A and 142 in B (1,134 x 128 bytes), in 207 and 41 frames,
+     at most 20 in one frame, 83 in A in any 60 frames (1.4 a frame): spread ahead, under 2 cells a vertical blank
+     against the ~10 one can carry. The gallop then uploads nothing at its steps. Keyed by the stage frame from the
+     measured run (the prologue's frames are the same in the cart: game state exact); a frame whose cells differ
+     from the run falls back to the on-demand path.
+   - **To rule on:** (a) parts finer than the original's loads, with uploads scheduled ahead of each part at build
+     time (the numbers above), or (b) another split (three windows by line, or a cut per part), which alone does
+     not fit (149 at best).
+   - **The wheels in pair-s0-3000.png** (the coordinator's question): not wrong cell contents. At the matched frame
+     (PC Engine 15,196) the cart's table draws the wheels with exactly the SAT's entries (cells $0F8/$0FA, the same
+     places and flips); cells $0F8-$0FF in the cart's ROM equal Beetle's VRAM pixel for pixel (0 of 256 differ each);
+     sprite palette 15 equals the colour table's. The wheels change cells every frame (SAT 6641 $0F8/$0FA, 6642
+     $0FC/$0FE, 6643 $0F9/$0FB, 6644 $0FC/$0FE/$0FF): the PC Engine's picture is a different turn of the wheel, a
+     frame apart from the SAT it was matched by.
 3. **Done (2026-11-29): the sound in the native cart.** The SA-1's calls (`native/snd.s`): SoundCommand,
    SoundFrameTick, SoundStopAll, AdpcmLoad, CdSearchTrack, CdPlayOnce/Repeat/Again, cd_pause and cd_fade post to the
    mailbox (BW-RAM $40:0700, the model's state at $40:07C0) through `tools/snes/sound/sa1/soundcall.s`, assembled

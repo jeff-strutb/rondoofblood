@@ -6,6 +6,7 @@
 
 .import HwFar, HwTam, HwTma, HwBlock, HwTst, HwSt0, HwSt1, HwSt2
 .import HwStA, HwStX, HwStY, HwStZ, HwLdA, HwLdX, HwLdY, HwTsb, HwTrb, HwIoRead
+.import HwVdcLoA, HwVdcLoX, HwVdcLoY, HwVdcLoZ, HwVdcHiA, HwVdcHiX, HwVdcHiY, HwVdcHiZ
 .import HwCallInd, HwJmpDyn, HwJmpInd, HwRtsDispatch, HwTrapBranch, HwTrapInsn
 IoTemp = $003030               ; I-RAM: an I/O read for an ALU instruction (HwIoRead)
 .include "bios.inc"

@@ -48,6 +48,9 @@ TqTail  = $40
 SNmis   = $42                   ; 16-bit
 SScSize = $44
 SWide   = $45
+SReq    = $46                   ; frame interrupts requested (DIAG: compared with the SA-1's IrqCount)
+SSampled = $47
+SSampleAt = $48
 
 .segment "SCPUBOOT"
 .a8
@@ -209,6 +212,9 @@ Boot:
     sta $4200
 
 Main:
+.ifdef DIAG
+    jsr Sample
+.endif
     jsr Drain
     jsr ConvertBat
     jsr ConvertPal
@@ -226,6 +232,38 @@ Main:
 @done:
     stz SBusy
     bra Main
+
+.ifdef DIAG
+; DIAG builds: once a frame, at a line that moves from frame to frame, an NMI to the SA-1, whose handler
+; notes where it was (SampPc). Only when the SA-1 has taken every frame interrupt asked of it: a write to
+; $2200 with bit 7 clear would drop one it has not.
+Sample:
+    lda SSampled
+    bne @no
+    lda $213F
+    lda $2137
+    lda $213D
+    xba
+    lda $213D
+    and #$01
+    bne @late
+    xba
+    cmp SSampleAt
+    bcc @no
+@late:
+    lda #1
+    sta SSampled
+    lda IrqCount
+    cmp SReq
+    beq @taken
+    sta SReq                    ; a request the SA-1 has not taken (or two it took as one): no sample now
+    rts
+@taken:
+    lda #$10
+    sta $2200
+@no:
+    rts
+.endif
 
 ; ---------------------------------------------------------------------------------- the event log
 
@@ -864,12 +902,23 @@ Nmi:
     ; the SA-1's frame interrupt: the PC Engine's vertical blank
     lda SaReady
     beq :+
-.ifdef DIAG
-    lda #$90                    ; and an NMI: the SA-1 notes its PC (sa1.s, Sa1Nmi)
-.else
     lda #$80
-.endif
     sta $2200
+.ifdef DIAG
+    inc SReq
+    stz SSampled
+    lda SNmis                   ; this frame's sample line: spread over the frame
+    asl a
+    asl a
+    asl a
+    adc SNmis
+    adc SNmis+1
+    and #$FF
+    cmp #224
+    bcc :+
+    sbc #224
+:   sta SSampleAt
+.endif
 :   rep #$30
     .a16
     pld

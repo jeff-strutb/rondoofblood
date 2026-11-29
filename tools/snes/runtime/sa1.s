@@ -17,7 +17,7 @@
 .export HwStA, HwStX, HwStY, HwStZ, HwLdA, HwLdX, HwLdY, HwTsb, HwTrb, HwIoRead
 .export HwCallInd, HwJmpDyn, HwJmpInd, HwRtsDispatch, HwTrapBranch, HwTrapInsn, Trap
 .export Sa1Reset, Sa1Irq, Sa1Nmi
-.export Lookup, ReadPce, WritePce, PortWrite, PortRead, CopySectors, RingPut, ProtoStart
+.export ProfEnd, Lookup, ReadPce, WritePce, PortWrite, PortRead, CopySectors, RingPut, ProtoStart
 .import HomeBank, HomeHi
 .import ProtoEntry
 
@@ -45,6 +45,16 @@ S_RET = 8
     pea $0000
     plb
     plb
+.ifdef PROF
+    lda a:$2302                 ; latch
+    sta a:ProfH
+    lda a:$2303
+    sta a:ProfH+1
+    lda a:$2304
+    sta a:ProfV
+    lda a:$2305
+    sta a:ProfV+1
+.endif
 .ifdef DIAG
     lda 8,s
     sta a:LastRet
@@ -89,6 +99,9 @@ S_RET = 8
 .endmacro
 
 .macro LEAVE
+.ifdef PROF
+    jsr ProfEnd
+.endif
     ply
     plx
     pla
@@ -172,6 +185,9 @@ Sa1Reset:
     bpl @mpr
     stz a:VdcSel
     stz a:VdcStatus
+    lda #$01
+    sta a:IncWord
+    stz a:IncWord+1
     stz a:InFrame
     rep #$20
     .a16
@@ -336,41 +352,30 @@ CopySectors = CopySectorsToBank
 ; is entered as from an interrupt, under a second interrupt frame whose return lands at Sa1FrameEnd, which
 ; logs the frame's time and returns from the first.
 Sa1Irq:
-.ifdef DIAG
-    rep #$30
-    .a16
-    .i16
-    pha
-    phx
-    lda f:DbgIdx
-    cmp #$0100
-    bcs :+
-    tax
-    lda #$0001
-    sta f:DbgLog,x
-    tsc
-    sta f:DbgLog+2,x
-    txa
-    clc
-    adc #4
-    sta f:DbgIdx
-:   plx
-    pla
-    sep #$30
-    .a8
-    .i8
-.endif
     pha
     lda #$80
     sta f:$00220B               ; CIC: clear the S-CPU's interrupt
     lda f:VdcStatus
     ora #$20
     sta f:VdcStatus
+    lda f:IrqCount
+    inc a
+    sta f:IrqCount              ; vertical blanks seen (a frame that overruns sees the next ones nested)
     lda f:InFrame
     inc a
     sta f:InFrame
     cmp #$01
     bne @nested
+    lda f:IrqCount
+    sta f:IrqAtStart
+.ifdef PROF
+    lda f:ProfAcc
+    sta f:ProfAt
+    lda f:ProfAcc+1
+    sta f:ProfAt+1
+    lda f:ProfAcc+2
+    sta f:ProfAt+2
+.endif
     lda f:$002302               ; latch the H/V counters
     sta f:TimeTmp+2
     lda f:$002303
@@ -387,32 +392,10 @@ Sa1Irq:
     jml [IrqVec]
 
 Sa1FrameEnd:
-.ifdef DIAG
-    php
-    rep #$30
-    .a16
-    .i16
-    pha
-    phx
-    lda f:DbgIdx
-    cmp #$0100
-    bcs :+
-    tax
-    lda #$0002
-    sta f:DbgLog,x
-    tsc
-    sta f:DbgLog+2,x
-    txa
-    clc
-    adc #4
-    sta f:DbgIdx
-:   plx
-    pla
-    plp
-.endif
     php
     pha
     phx
+    phy
     phb
     pea $0000
     plb
@@ -442,6 +425,42 @@ Sa1FrameEnd:
     rep #$20
     .a16
     txa
+    lsr
+    lsr
+    lsr
+    tay
+    sep #$20
+    .a8
+    lda a:IrqCount
+    sec
+    sbc a:IrqAtStart
+    sta a:TimeK,y               ; the vertical blanks the frame ran past
+.ifdef PROF
+    rep #$20
+    .a16
+    tya
+    asl
+    sta a:Tmp2
+    tya
+    clc
+    adc a:Tmp2
+    tay                         ; y * 3
+    sep #$20
+    .a8
+    sec
+    lda a:ProfAcc
+    sbc a:ProfAt
+    sta a:ProfLog,y
+    lda a:ProfAcc+1
+    sbc a:ProfAt+1
+    sta a:ProfLog+1,y
+    lda a:ProfAcc+2
+    sbc a:ProfAt+2
+    sta a:ProfLog+2,y
+.endif
+    rep #$20
+    .a16
+    txa
     clc
     adc #8
     and #$01FF
@@ -452,12 +471,69 @@ Sa1FrameEnd:
     .i8
 @out:
     plb
+    ply
     plx
     pla
     plp
     rti
 
 ; DIAG builds: the S-CPU sends an NMI every frame and this notes where the SA-1 was (a sample of its PC).
+; PROF builds: the master clocks since the helper's start (ProfV/ProfH) added to ProfAcc. 8-bit, D = $3000,
+; DBR = 0; A, X, Y free (the helper's caller's are on the stack).
+ProfEnd:
+.ifdef PROF
+    lda a:$2302                 ; latch: H to Ea, V read below (latched with it)
+    sta a:Ea
+    lda a:$2303
+    sta a:Ea+1
+    rep #$30
+    .a16
+    .i16
+    lda a:$2304
+    sec
+    sbc a:ProfV
+    bpl :+
+    clc
+    adc #262                    ; the counter's frame wrapped
+:   tax                         ; whole lines
+    lda a:Ea
+    and #$07FF
+    asl
+    asl
+    clc
+    adc a:ProfAcc
+    sta a:ProfAcc
+    bcc :+
+    inc a:ProfAcc+2
+:   lda a:ProfH
+    and #$07FF
+    asl
+    asl
+    sta a:Tmp2
+    lda a:ProfAcc
+    sec
+    sbc a:Tmp2
+    sta a:ProfAcc
+    bcs @lines
+    dec a:ProfAcc+2
+@lines:
+    cpx #0
+    beq @done
+    lda a:ProfAcc
+    clc
+    adc #1364
+    sta a:ProfAcc
+    bcc :+
+    inc a:ProfAcc+2
+:   dex
+    bra @lines
+@done:
+    sep #$30
+    .a8
+    .i8
+.endif
+    rts
+
 Sa1Nmi:
     rep #$20                    ; (it can come in a helper's 16-bit stretch: A saved whole)
     .a16
@@ -696,6 +772,9 @@ HwFar:
 @keepi:
     lda #$6B
     sta a:FarStub+5
+.ifdef PROF
+    jsr ProfEnd
+.endif
     ply
     plx
     pla
@@ -1243,6 +1322,145 @@ HwIoRead:
 HwTsb: PORTRMW 1
 HwTrb: PORTRMW 0
 
+; ---------------------------------------------------------------- the VDC's data port, lean
+; The game's stores to the VDC's data port ($0002 low, $0003 high) are most of its port traffic (the stage's
+; tiles and map are streamed through it every frame), so they have helpers of their own: no inline bytes,
+; long addressing instead of a data bank change, and only what they use saved. With VWR selected the low
+; byte is latched and the high byte logs the word at MAWR and moves MAWR on by IncWord (kept from CR); any
+; other register goes the general way (PortWrite). Flags, A, X, Y, D and the data bank as they were.
+.macro VDCLO src
+    php
+    sei
+    pha
+src
+    pha
+    lda f:VdcSel
+    cmp #$02
+    bne :+
+    pla
+    sta f:VdcLatch
+    pla
+    plp
+    rtl
+:   pla
+    jmp VdcGeneralLo
+.endmacro
+.macro VDCHI src
+    php
+    sei
+    pha
+src
+    pha
+    lda f:VdcSel
+    cmp #$02
+    bne :+
+    pla
+    jmp VramWordFast
+:   pla
+    jmp VdcGeneralHi
+.endmacro
+.export HwVdcLoA, HwVdcLoX, HwVdcLoY, HwVdcLoZ, HwVdcHiA, HwVdcHiX, HwVdcHiY, HwVdcHiZ
+HwVdcLoA: VDCLO {}
+HwVdcLoX: VDCLO {txa}
+HwVdcLoY: VDCLO {tya}
+HwVdcLoZ: VDCLO {lda #0}
+HwVdcHiA: VDCHI {}
+HwVdcHiX: VDCHI {txa}
+HwVdcHiY: VDCHI {tya}
+HwVdcHiZ: VDCHI {lda #0}
+
+; entered by JMP with A the value and the stack: the caller's A, P (I set since), the JSL's return. The
+; store goes through PortWrite with everything saved as ENTER saves it.
+VdcGeneralLo:
+    sta f:Tmp2
+    lda #$02
+    bra VdcGeneral
+VdcGeneralHi:
+    sta f:Tmp2
+    lda #$03
+VdcGeneral:
+    sta f:Tmp2+1
+    pla                         ; the caller's A; P stays where ENTER keeps it
+    phb
+    phd
+    pha
+    phx
+    phy
+    pea $3000
+    pld
+    pea $0000
+    plb
+    plb
+    lda a:Tmp2
+    ldx a:Tmp2+1
+    ldy #$00
+    jsr PortWrite
+    ply
+    plx
+    pla
+    pld
+    plb
+    plp
+    rtl
+
+; A = the high byte of a VRAM word (VWR selected): the event to the ring, MAWR moved on. Stack: A, P.
+VramWordFast:
+    phx
+    phb
+    pha
+    pea $0000
+    plb
+    plb
+    rep #$30
+    .a16
+    .i16
+@space:
+    lda a:RingRp
+    sec
+    sbc a:RingWp
+    dec
+    and #RINGSIZE-1
+    cmp #16
+    bcc @space
+    ldx a:RingWp
+    cpx #RINGSIZE-8
+    bcc @put
+    sep #$20
+    .a8
+    lda #$FF
+    sta f:RING,x
+    rep #$20
+    .a16
+    ldx #$0000
+@put:
+    lda a:VdcReg+0
+    sta f:RING+1,x
+    sep #$20
+    .a8
+    lda #$00
+    sta f:RING,x
+    lda a:VdcLatch
+    sta f:RING+3,x
+    pla
+    sta f:RING+4,x
+    rep #$21
+    .a16
+    txa
+    adc #5
+    sta a:RingWp
+    lda a:VdcReg+0
+    clc
+    adc a:IncWord
+    sta a:VdcReg+0
+    sep #$30
+    .a8
+    .i8
+    plb
+    plx
+    pla
+    plp
+    rtl
+
 ; ---------------------------------------------------------------- the VDC, the VCE and the rest
 
 ; PortWrite: A the value, X:Y the port (X low, Y high). D = $3000, DBR = 0.
@@ -1394,8 +1612,17 @@ IncTable:
     .byte 1, 32, 64, 128
 
 ; a register the S-CPU's picture needs (CR, BXR, BYR, MWR, DVSSR): its value to the ring. A = the register.
+; CR also sets IncWord, VWR's increment for the lean data-port helpers.
 RegEvent:
     cmp #$05
+    bne :+
+    pha
+    jsr Increment
+    lda a:Tmp
+    sta a:IncWord
+    stz a:IncWord+1
+    pla
+:   cmp #$05
     beq @send
     cmp #$07
     beq @send

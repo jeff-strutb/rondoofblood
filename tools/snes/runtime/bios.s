@@ -9,7 +9,7 @@
 .i8
 .include "iram.inc"
 
-.import ReadPce, WritePce, Lookup, CopySectors, RingPut, Trap
+.import ProfEnd, ReadPce, WritePce, Lookup, CopySectors, RingPut, Trap
 .export Bios_E009, Bios_E012, Bios_E015, Bios_E018, Bios_E01B, Bios_E02D, Bios_E033, Bios_E03C
 .export Bios_E03F, Bios_E042, Bios_E045, Bios_E048, Bios_E04B, Bios_E04E, Bios_E051, Bios_E054
 .export Bios_E05A, Bios_E05D, Bios_E063, Bios_E069, Bios_E06C, Bios_E06F, Bios_E0A2, Bios_E0BD
@@ -46,6 +46,16 @@ S_P = 7
     pea $0000
     plb
     plb
+.ifdef PROF
+    lda a:$2302                 ; latch
+    sta a:ProfH
+    lda a:$2303
+    sta a:ProfH+1
+    lda a:$2304
+    sta a:ProfV
+    lda a:$2305
+    sta a:ProfV+1
+.endif
 .ifdef DIAG
     lda 8,s
     sta a:LastRet
@@ -90,6 +100,9 @@ S_P = 7
 .endmacro
 
 .macro LEAVE
+.ifdef PROF
+    jsr ProfEnd
+.endif
     ply
     plx
     pla

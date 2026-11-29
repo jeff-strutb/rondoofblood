@@ -594,6 +594,10 @@ class Translator:
                 c["flags kept: " + name] += 1
                 return [("php", 1)] + seq + [("plp", 1)]
             return seq
+        if name in ("st1", "st2"):
+            c[name] += 1
+            return [("php", 1), ("pha", 1), ("lda #$%02X" % ops[0], 2),
+                    ("jsl HwVdc%sA" % ("Lo" if name == "st1" else "Hi"), 4), ("pla", 1), ("plp", 1)]
         if name in ("st0", "st1", "st2"):
             c[name] += 1
             return [("php", 1), ("pha", 1), ("lda #$%02X" % ops[0], 2), ("jsl Hw%s" % name.capitalize(), 4),
@@ -710,6 +714,9 @@ class Translator:
             self.err(d, pc, "indexed I/O %s %s $%04X" % (name, mode, addr))
             return [("jml HwTrapInsn", 4)]
         c["I/O"] += 1
+        if name in ("sta", "stx", "sty", "stz") and addr in (0x0002, 0x0003):
+            c["VDC data port store"] += 1
+            return [("jsl HwVdc%s%s" % ("Lo" if addr == 2 else "Hi", name[2].upper()), 4)]
         if name in ("sta", "stx", "sty", "stz"):
             return [("jsl HwSt%s" % name[2].upper(), 4), (".word $%04X" % addr, 2)]
         if name in ("lda", "ldx", "ldy"):

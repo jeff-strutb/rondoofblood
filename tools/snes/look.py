@@ -41,8 +41,10 @@ def times(ir):
         sv, sh, ev, eh = struct.unpack_from("<4H", ir, 0x100 + 8 * i)
         if sv == sh == ev == eh == 0:
             continue
-        t = ((ev * 1364 + eh * 4) - (sv * 1364 + sh * 4)) % FRAME
-        out.append((i, sv, sh, ev, eh, t))
+        k = ir[0x300 + i]
+        t = ((ev * 1364 + eh * 4) - (sv * 1364 + sh * 4)) % FRAME + FRAME * k
+        prof = ir[0x340 + 3 * i] | ir[0x341 + 3 * i] << 8 | ir[0x342 + 3 * i] << 16
+        out.append((i, sv, sh, ev, eh, t, prof))
     return out
 
 
@@ -63,7 +65,7 @@ def main():
     sp = ir[0xB5] | ir[0xB6] << 8 | ir[0xB7] << 16
     print("SA-1 PC at the last NMI %06X (%s)" % (sp, near(sp, labs)))
     print("irq vec %02X%02X%02X" % (ir[0x6A], ir[0x69], ir[0x68]), near(ir[0x6A] << 16 | ir[0x69] << 8 | ir[0x68], labs))
-    for i, sv, sh, ev, eh, t in times(ir):
+    for i, sv, sh, ev, eh, t, prof in times(ir):
         print(f"  frame log {i:2}: V{sv:3} H{sh:3} -> V{ev:3} H{eh:3}: {t:7} master clocks = {t / 2:9.0f} SA-1 cycles"
               f" = {100 * t / FRAME:6.2f}% of a frame")
 

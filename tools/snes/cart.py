@@ -24,6 +24,7 @@ TRACK = os.path.join(TOP, "build", "rondo", "disc", "track02.bin")
 CA65 = os.path.join(TOP, "tools", "toolchains", "cc65", "ca65")
 LD65 = os.path.join(TOP, "tools", "toolchains", "cc65", "ld65")
 SIZE = 0x400000
+PROF = "--prof" in sys.argv[1:]          # helpers time themselves (iram ProfLog): the share of a frame they take
 DIAG = "--diag" in sys.argv[1:]          # helpers note their caller (iram LastRet); off for timing
 DISC_AT, DISC_SECTORS = 0x100000, 0x400
 
@@ -62,7 +63,7 @@ def main():
     for src in (os.path.join(OUT, "game.s"), os.path.join(OUT, "homes.s")) + tuple(
             os.path.join(RT, n) for n in ("sa1.s", "bios.s", "scpu.s", "header.s")):
         o = os.path.join(OUT, os.path.basename(src)[:-2] + ".o")
-        run([CA65, "-g", "--cpu", "65816", "-I", RT] + (["-D", "DIAG"] if DIAG else []) + [ "-l", o[:-2] + ".lst", "-o", o, src])
+        run([CA65, "-g", "--cpu", "65816", "-I", RT] + (["-D", "DIAG"] if DIAG else []) + (["-D", "PROF"] if PROF else []) + [ "-l", o[:-2] + ".lst", "-o", o, src])
         objs.append(o)
     linked = os.path.join(OUT, "linked.bin")
     run([LD65, "-C", os.path.join(RT, "cart.cfg"), "-m", os.path.join(OUT, "cart.map"), "-Ln",

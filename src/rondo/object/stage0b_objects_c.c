@@ -752,6 +752,7 @@ void PickNextMoveByRandom117C(uint8_t slot)
     WR8(OBJ->work_k[slot], 0);
     WR8(OBJ->state[slot], 0x07);
     WR8(OBJ->substate[slot], 0);
+    (void)SetXSpeedFromFacing(slot);                         /* runs on into $BCED */
 }
 
 void abi_PickNextMoveByRandom117C(void)

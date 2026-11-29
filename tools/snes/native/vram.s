@@ -355,16 +355,37 @@ NVCellPlace:
     .a16
     .i16
     sta z:NVI
+    and #$003F                          ; the word's place in its cell's graphics, by address bits 0-5
+    asl a
+    tax
+    lda f:NVOffTab,x
+    sta z:NVOff
+    lda z:NVI
     lsr a
     lsr a
     lsr a
     lsr a
     lsr a
     lsr a
+    cmp z:NVCell
+    bne @new
+    asl a                               ; the cell of the last call: its graphics, if still where they were
+    adc z:NVCell
+    tax
+    lda f:CellSrc,x
+    cmp z:NVPtr
+    bne @load
+    lda f:CellSrc+2,x
+    and #$00FF
+    cmp z:NVPtr+2
+    bne @load
+    rts
+@new:
     sta z:NVCell
     asl a
     adc z:NVCell
     tax
+@load:
     lda f:CellSrc,x
     sta z:NVPtr
     lda f:CellSrc+2,x
@@ -373,29 +394,14 @@ NVCellPlace:
     bne :+
     jsl NativeTrap                      ; a cell no list has loaded
     .word $FFF8
-:   lda z:NVI
-    and #$0007                          ; 2 (r AND 7)
-    asl a
-    sta z:NVTmp
-    lda z:NVI
-    and #$0010                          ; plane bit 0: + 1
-    beq :+
-    lda #$0001
-    tsb z:NVTmp
-:   lda z:NVI
-    and #$0020                          ; plane bit 1: + 16
-    beq :+
-    lda #$0010
-    tsb z:NVTmp
-:   lda z:NVI
-    and #$0008                          ; row 8 on: the bottom tiles, + 128 (quad rows: vlists.py)
-    asl a
-    asl a
-    asl a
-    asl a
-    ora z:NVTmp
-    sta z:NVOff
-    rts
+:   rts
+
+; by a sprite word's address AND 63: its high byte's place in its cell's graphics (the SNES's form, quad rows:
+; vlists.py): 2 (row AND 7), + 1 for plane bit 0 (address bit 4), + 16 for plane bit 1 (bit 5), + 128 for rows 8-15
+NVOffTab:
+.repeat 64, n
+    .word 2 * (n & 7) + ((n >> 4) & 1) + 16 * ((n >> 5) & 1) + 128 * ((n >> 3) & 1)
+.endrepeat
 
 ; The cell NVCell's graphics in CellPool, copied there from where they are the first time the cell is written
 ; after a list loaded it. NVPtr their place on exit. 16-bit, D $0300.

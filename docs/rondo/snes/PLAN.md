@@ -569,6 +569,18 @@ Richter, HUD as the original. The lightning flash (1500) shows the sky white whe
      the ordinary frame's (idle 42%).
    - **Next (not built):** the in-place edits' place worked out once per run of words in the same cell (the mask
      effect's words come in rows of a cell), which the 1125-1300 stretch needs most; then the entry's ~20%.
+2f. **The in-place edits' cell place once per cell (2026-11-29).** NVCellPlace (vram.s) works out, for every word the
+   game reads or writes in a sprite cell, its cell (address >> 6), the cell's graphics (CellSrc) and the word's two
+   byte places (from address bits 0-5: five tests and shifts), ~110 SA-1 cycles; AndVramData and OrVramData read and
+   write each word, so twice for the same place. **Fix:** the byte place from a 64-entry table by address AND 63, and
+   the cell's graphics kept from the last call when the cell is the same and its CellSrc still says the same place
+   (~65 cycles; ~45 on a repeat). **Expected:** NVCellPlace's share in the profile of power-on frames ~1205-1260
+   from 19.6% to ~11%; the frames there (186-300%) ~8% shorter; SA-1 frames not finished in power-on 1125-1300 from
+   98 to ~90, 3,000 in all from 441 to ~430 (frames finished ~2,567); nothing else changes (0 of 20 dumps differ).
+   **Measured:** NVCellPlace 13.0% of the profile there (power-on 1260); not finished in 1125-1300 **64** (98), in
+   125-450 159 (163), 406 in all (441): **2,594** frames finished; medians 56/76/80/87%; never shown 8, late 0,
+   cell waits 4; 0 of 20 dumps and 0 at 600-3000 differ. Better than expected in frames: the edits' frames were
+   longer than two vertical blanks by little, so a smaller cut brought many back to two.
 3. **Done (2026-11-29): the sound in the native cart.** The SA-1's calls (`native/snd.s`): SoundCommand,
    SoundFrameTick, SoundStopAll, AdpcmLoad, CdSearchTrack, CdPlayOnce/Repeat/Again, cd_pause and cd_fade post to the
    mailbox (BW-RAM $40:0700, the model's state at $40:07C0) through `tools/snes/sound/sa1/soundcall.s`, assembled

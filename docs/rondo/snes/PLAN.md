@@ -542,7 +542,20 @@ and it does not fit VRAM. Not built.**
   same frames (seed 2, g 6,472-6,722), and $29 and $2D share slot $50, so the fight's peak is the $2D half: 143.
   A pool of slots taken at spawn does not lower that peak (the single objects already have slots, the many-copy
   kinds one shared copy each), and it would assign at run time where Jeff's ruling places at build time.
-  Stopped here for Jeff's decision.
+  **The need per line and per frame** (`tools/snes/port/sprlines.py` over stress seed 2 traced with positions:
+  every piece the C draws, its cells on the lines it covers; 9,741 game frames): the most distinct cells any line
+  needs is **21** (g 6,668, line 146; a line can name 128: T2 and its band's second table; the hardware's own
+  limit is 32 objects and 34 slivers a line). By window: Death's arrival g 1,122-1,719 14; to $2A 17; the $29/$2A half
+  15; the $2D half 21; after 12. Per frame in the fight (1,600 frames): the top band at most 67 cells, the lower 75,
+  the whole picture 106; everything that follows input at most **59** in one frame (g 6,676): Death 21, $2D 28,
+  $2F and $30 together 19, $29 9, $28 6, $2A 5 at their own peaks; cells of those new from one frame to the next:
+  0 in 1,329 frames, 1-4 in 249, at most 28 (one frame). The lines each kind covers: $27 0-171, $28 0-155,
+  $29 41-200, $2A 30-170, $2D 1-223, $2E 32-79, $30 45-223 (only $2E stays above the gallop, which is on 128-207).
+  So the hardware is far from its limit: the 143 comes from fixed places, each object's slot sized for its largest
+  frame and each many-copy kind holding all its frames. What the frames actually show fits T2 (59 of 64), but only
+  if the places follow the frames at run time (each frame's cells given places as they appear), which is the
+  run-time tile placement Jeff's ruling excludes. Splitting by band gains little (only $2E is above the gallop).
+  Stopped here for Jeff's decision: fixed places (short 50-69 cells in the fight) or places that follow the frames.
 - **A per-frame band line** (the OBSEL switch chosen each frame from where the objects are): in 799 of the 1,466
   frames the input-driven objects reach lines the gallop is on, so no line separates them; their slots still need
   the common table.

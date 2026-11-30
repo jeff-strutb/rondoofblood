@@ -951,6 +951,33 @@ class Emitter:
             out.append(lab + ":")
             for e in entries:
                 out.append("    .addr %s" % e)
+        out += self.native_tables()
+        return out
+
+    def native_tables(self):
+        """NATIVE_TABLES: for a hand-ported routine that jumps through a table of the game's code addresses, the
+        table's words in order (NW_<name>, the PC Engine addresses the game stores) and each word's translated
+        entry less one (NT_<name>, for a jump by RTS), under the banks the routine runs with; a word codemap
+        never reached goes to NativeTrapTable."""
+        out = ["", "; ---- tables of the game's code addresses for the hand-ported routines (NATIVE_TABLES)"]
+        for name, (routine, addr, count) in sorted(NATIVE_TABLES.items()):
+            mprs = {k[2] for k in self.g.nodes if self.own[k[0]][0] == routine}
+            if len(mprs) != 1:
+                self.errors.append("NATIVE_TABLES %s: %s runs under %d bank states" % (name, routine, len(mprs)))
+                continue
+            mpr = mprs.pop()
+            words, ents = [], []
+            for i in range(count):
+                t = self.m.word((addr + 2 * i) & 0xFFFF, mpr)
+                words.append(t)
+                td = self.g.place(t, mpr) if t is not None else None
+                tk = (td, t, mpr)
+                ents.append(self.target(tk) if td is not None and tk in self.g.nodes else "NativeTrapTable")
+                self.count["native table entry"] += 1
+            out += [".export NW_%s, NT_%s" % (name, name), "NW_%s:" % name]
+            out += ["    .word $%04X" % (w if w is not None else 0) for w in words]
+            out.append("NT_%s:" % name)
+            out += ["    .addr %s-1" % e for e in ents]
         return out
 
     def exports(self):
@@ -1372,6 +1399,14 @@ ANIMATION_WAITERS = {"RichterStandStep1", "RichterCrouchStep1", "RichterCrouchSt
 # by Jeff's ruling the stage's end restarts stage 0 (native/stageend.s).
 STAGE_END = {"ModeStageCleared", "StageClearedNext"}
 
+# Tables of the game's code addresses a hand-ported routine jumps through (Emitter.native_tables): name: (the
+# routine, the table's run address, entries).
+NATIVE_TABLES = {
+    "KindHandlers0259": ("DispatchByKind0259", 0xAB3A, 49),     # stage 0's handlers by kind, kind 1 first ($70)
+}
+# Set B (ANALYSIS-NATIVE.md: objects and enemies), hand-ported (native/objects.s).
+SET_B = {"DispatchByKind0259"}
+
 # The banks the native routines read, by the window the original reads them through: their homes go to homes.inc.
 NATIVE_HOMES = [(0x73, 6), (0x74, 6),       # CopyTileBlockToVram's block graphics: base + $0B (+1), MPR6
                 (0x79, 6)]                  # BlendStageTileRows's colour rows (StageTileRows, $C534): MPR6 $79
@@ -1383,7 +1418,7 @@ NATIVE_STATES = {"Frame": (0x6C, 0x6F, 0x74)}   # the frame interrupt's overlay 
 FORCE_NATIVE = filed_names("audio/adpcm.s", "audio/adpcm_read.s", "audio/sound_calls.s", "audio/sound_driver.s",
                            "system/disc_load.s") | {"VramListFromTableC",
                                                     # the sprite writer, hand-ported whole (objsprites.s, PLAN 4c)
-                                                    "loose_0261_000"} | SOUND_CALLERS | ANIMATION_WAITERS | STAGE_END
+                                                    "loose_0261_000"} | SOUND_CALLERS | ANIMATION_WAITERS | STAGE_END | SET_B
 
 
 def main():

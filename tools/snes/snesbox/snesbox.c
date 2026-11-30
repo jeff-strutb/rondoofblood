@@ -45,7 +45,7 @@ static unsigned pixfmt = RETRO_PIXEL_FORMAT_0RGB1555;
 static uint32_t frame[512 * 512];
 static unsigned fw, fh;
 static uint16_t pad;
-static struct { unsigned long g0, g1; uint16_t b; } padg[32];
+static struct { unsigned long g0, g1; uint16_t b; } padg[4096];
 static unsigned npadg;
 static long gframe = -1;                /* the game frame (padgame), -1 before the stage's mode */
 static unsigned gtick;
@@ -402,7 +402,7 @@ int main(int argc, char **argv)
         } else if (!strcmp(cmd, "padgame")) {
             unsigned long g0, g1;
             char bs[64];
-            if (sscanf(line, "%*s %lu %lu %63s", &g0, &g1, bs) != 3 || npadg >= 32) {
+            if (sscanf(line, "%*s %lu %lu %63s", &g0, &g1, bs) != 3 || npadg >= 4096) {
                 fprintf(stderr, "snesbox: bad line: %s", line);
                 return 2;
             }

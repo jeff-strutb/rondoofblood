@@ -422,11 +422,17 @@ FoldCheck:
 ; ------------------------------------------------------------------------------------------- the frame
 
 ; NativeRasterFrame: the frame's raster effect, all its steps, from the first compare line (RasterLine) as the frame
-; interrupt left it, with RasterStep zero. Entry and exit: A, X, Y 8-bit, D 0, the data bank $40.
+; interrupt left it, from step 0. The original's frame interrupt and LateFrame both zero RasterStep before the raster
+; interrupts run the steps; here the steps all run in this routine, which the frame interrupt calls after the frame's
+; logic, and LateFrame calls too when that logic runs past a vertical blank: that run leaves RasterStep at the last
+; step, so the step count starts at zero here, each time (nothing outside the raster steps reads it). Without this,
+; the stage title's late frames left effect $0C at step 4 for the frame interrupt's own run: one band, band 8's
+; scroll from line 0 (the grass at the top of the screen). Entry and exit: A, X, Y 8-bit, D 0, the data bank $40.
 .a8
 .i8
 NativeRasterFrame:
     php
+    stz a:RasterStep
     rep #$20
     .a16
     stz a:RSDone

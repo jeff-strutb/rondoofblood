@@ -21,8 +21,8 @@ import vbmodel as V
 
 LINE = 1364
 REC = 256 + 2048 + 0x440 + 0x480 + 0x100
-RUN0, HALF = (290 if "--nomerge" in sys.argv else 218), 528                 # a run: its channel pair and its size read from the list (costs.txt: 698 a lone half + 48); a cell's half (64 bytes)
-SETUP = 1020
+RUN0, HALF = (290 if "--nomerge" in sys.argv else 280 if "--two" in sys.argv else 218), 528   # a run: its channel pair, its size from the list (costs.txt: three a start 698 + 48; two a start 808); a half 64 bytes
+SETUP = 1096 if "--two" in sys.argv else 1020
 
 
 def samples(path):

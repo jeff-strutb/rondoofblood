@@ -19,6 +19,10 @@
 ;          band line's HDMA), their modes, targets, banks and sizes' high bytes set once (at boot); each vertical blank
 ;          the latch and budget, the six sources from the list's header, then the starts
 ;   R+$E0  the same with each data channel's size read from the list per start (runs of any length; here all 64)
+;   R+$F0  two halves a start (channels 0-3: 5 and 6 carry the raster's HDMA, 7 the band line's), sizes from the list,
+;          channels 0-1's modes and targets set again each vertical blank (channel 0 is the other DMAs'); 66 halves;
+;          R+$100 on 34
+;   R+$110 the same tightened (the list read with the data bank on it, no index arithmetic); R+$120 on 34
 .p816
 .smart
 
@@ -276,6 +280,48 @@ Fast:
     jsr ChainVb3L
     jsr Latch
     ldx #R+$E4
+    jsr Store
+    ; ---- R+$F0 / R+$100: two a start
+    lda #66
+    sta ListN
+    jsr Chain2Hdr
+    jsr Latch
+    ldx #R+$F0
+    jsr Store
+    jsr ChainVb2
+    jsr Latch
+    ldx #R+$F4
+    jsr Store
+    lda #34
+    sta ListN
+    jsr Chain2Hdr
+    jsr Latch
+    ldx #R+$100
+    jsr Store
+    jsr ChainVb2
+    jsr Latch
+    ldx #R+$104
+    jsr Store
+    ; ---- R+$110 / R+$120: two a start, tightened
+    lda #66
+    sta ListN
+    jsr Chain2Hdr
+    jsr Latch
+    ldx #R+$110
+    jsr Store
+    jsr ChainVb2T
+    jsr Latch
+    ldx #R+$114
+    jsr Store
+    lda #34
+    sta ListN
+    jsr Chain2Hdr
+    jsr Latch
+    ldx #R+$120
+    jsr Store
+    jsr ChainVb2T
+    jsr Latch
+    ldx #R+$124
     jsr Store
     ; ---- the display on (a black screen), NMI on: the vertical blank, then HDMA's toll
     lda #$0F
@@ -879,6 +925,229 @@ ChainVb3L:
     sta $420B
 @outL:
     pld
+    rts
+
+; the list's header for two a start (untimed): +0 starts, +1 the last start's mask, +2 the four sources, +10 the
+; starts' cumulative ends; sizes at $7E:7800 (two words a start)
+Chain2Hdr:
+    .a8
+    lda ListN
+    lsr a
+    bcc :+
+    inc a
+:   sta f:$7E7000
+    lda ListN
+    and #$01
+    beq :+
+    lda #$03
+    bra :++
+:   lda #$0F
+:   sta f:$7E7001
+    rep #$20
+    .a16
+    lda #$5000
+    sta f:$7E7002
+    lda #.loword(DmaSrc)
+    sta f:$7E7004
+    lda #$5000 + 64
+    sta f:$7E7006
+    lda #.loword(DmaSrc) + 2112
+    sta f:$7E7008
+    ldx #$0000
+    lda #0
+:   clc
+    adc #(2 * 600) / 8
+    sta f:$7E700E,x
+    inx
+    inx
+    cpx #80
+    bne :-
+    ldx #$0000
+    lda #0
+:   clc
+    adc #(2 * 600) / 8
+    sta f:$7E7A00,x
+    pha
+    lda #64
+    sta f:$7E7A02,x
+    sta f:$7E7A04,x
+    pla
+    inx
+    inx
+    inx
+    inx
+    inx
+    inx
+    cpx #6 * 40
+    bne :-
+    sep #$20
+    .a8
+    rts
+
+ChainVb2:
+    .a8
+    phd
+    pea $4300
+    pld
+    lda $213F                   ; the latch and the budget
+    lda $2137
+    lda $213D
+    xba
+    lda $213D
+    and #$01
+    xba
+    rep #$30
+    .a16
+    lda #226                    ; (the test's line: room for all 66, so the check runs but never stops it)
+    sec
+    sbc #225
+    asl a
+    tax
+    lda f:Budget,x
+    sta Bud
+    lda #$1601                  ; channel 0 again (the other DMAs use it): mode 1 to $2116; channel 1 the same
+    sta z:$00                   ; to $2118 (set at boot like 2 and 3)
+    lda #$1801
+    sta z:$10
+    sep #$20
+    .a8
+    lda #$7E
+    sta z:$04
+    lda #^DmaSrc
+    sta z:$14
+    stz z:$06
+    stz z:$16
+    rep #$20
+    .a16
+    lda f:$7E7002               ; the four sources
+    sta z:$02
+    lda f:$7E7004
+    sta z:$12
+    lda f:$7E7006
+    sta z:$22
+    lda f:$7E7008
+    sta z:$32
+    sep #$20
+    .a8
+    lda f:$7E7000
+    sta Cnt
+    ldx #$0000
+@b:
+    lda #2
+    sta z:$05
+    sta z:$25
+    rep #$20
+    .a16
+    txa
+    asl a
+    tay                         ; (sizes: two words a start = 2 x the cost index)
+    lda f:$7E7800,x
+    sta z:$15
+    lda f:$7E7802,x
+    sta z:$35
+    lda f:$7E700E,x
+    cmp Bud
+    sep #$20
+    .a8
+    bcs @o2
+    dec Cnt
+    beq @l2
+    lda #$0F
+    sta $420B
+    inx
+    inx
+    bra @b
+@l2:
+    lda f:$7E7001
+    sta $420B
+@o2:
+    pld
+    rts
+
+; two a start, tightened: B on the list's bank (absolute reads), the start's entry 6 bytes (end cost, two sizes)
+; at $7E:7A00 made by Chain2Hdr, X stepping 6
+ChainVb2T:
+    .a8
+    phb
+    lda #$7E
+    pha
+    plb
+    phd
+    pea $4300
+    pld
+    lda $213F
+    lda $2137
+    lda $213D
+    xba
+    lda $213D
+    and #$01
+    xba
+    rep #$30
+    .a16
+    lda #226
+    sec
+    sbc #225
+    asl a
+    tax
+    lda f:Budget,x
+    sta f:Bud
+    lda #$1601
+    sta z:$00
+    lda #$1801
+    sta z:$10
+    lda $7002                   ; the four sources
+    sta z:$02
+    lda $7004
+    sta z:$12
+    lda $7006
+    sta z:$22
+    lda $7008
+    sta z:$32
+    sep #$20
+    .a8
+    lda #$7E
+    sta z:$04
+    lda #^DmaSrc
+    sta z:$14
+    stz z:$06
+    stz z:$16
+    lda $7000
+    sta f:Cnt
+    ldx #$7A00
+@b:
+    lda #2
+    sta z:$05
+    sta z:$25
+    rep #$20
+    .a16
+    lda a:2,x                   ; the two sizes
+    sta z:$15
+    lda a:4,x
+    sta z:$35
+    lda a:0,x                   ; this start's end, cumulative
+    cmp f:Bud
+    sep #$20
+    .a8
+    bcs @o
+    lda f:Cnt
+    dec a
+    sta f:Cnt
+    beq @l
+    lda #$0F
+    sta f:$00420B               ; (long: B is on the list's bank)
+    inx
+    inx
+    inx
+    inx
+    inx
+    inx
+    bra @b
+@l:
+    lda $7001
+    sta f:$00420B               ; (long: B is on the list's bank)
+@o:
+    pld
+    plb
     rts
 
 Mask3:

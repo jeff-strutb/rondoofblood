@@ -548,6 +548,41 @@ sent (3.9). With the 256 bytes sent whenever any colour changes, as now, the sku
 vertical blank, and seed 3's margin falls to 1,674. Sending only the changed palettes belongs to the background
 colours' native port.
 
+### 3.12 The channels the cart can chain: two halves a start
+
+The vertical blank's other DMAs use channel 0. The raster's HDMA uses channels 5 and 6 (raster.s: $4350, $4360) and
+the band line's OBSEL uses channel 7. Three halves a start needs six channels, 0-5, which the cart does not have. The
+cart can chain channels 0-3, **two halves a start**, with channel 0's mode and target set again each vertical blank.
+
+Measured on the test cart (costtest.s R+$F0-$124):
+
+| form | a half | set-up a vertical blank |
+|---|---|---|
+| two a start, sizes from the list | 808 | 1,096 |
+| the same with the list read through the data bank (absolute) | 839 | 1,106 |
+
+The second is slower: its long reads and writes of the counter cost more than they save, so it is not used. With the
+data bank off bank $00 the start must be `sta f:$00420B`; a plain `sta $420B` writes the list's bank instead (found
+by a trace of the test).
+
+The design of 3.10 at two a start (a run 280 + 528 a half):
+
+| run | vertical blanks over | the least margin (clocks) |
+|---|---|---|
+| no input | 0 | 8,984 |
+| seeds 1, 2, 4 | 0 | 3,175, 3,981, 3,175 |
+| seed 3 | 0 | 929 |
+| skull kill | 0 | **364** |
+
+**0 late, but 364 clocks is not margin.** What would give it:
+1. **Load Death's next frame a vertical blank early** (option 2). The kill run's and the seeds' tightest vertical
+   blanks are Death's frame changes.
+2. **Free channels for three a start.** The raster's two HDMA channels and the band line's one leave five; one HDMA
+   channel fewer gives six. That is a change to the raster (its native port).
+3. **Run the sprite lists before the background's vertical-blank work**, the map's moves going after them in what is
+   left. The sprites' room then grows by the background's share in those vertical blanks; the map's moves would need
+   their own budget.
+
 ## 4. Candidate designs, computed against the demand
 
 All keep BG1 in T0 (map) and T1 (tiles): the measured background never needs more, and stage 0's map changes

@@ -70,6 +70,14 @@ def main():
     c66 = m(0xE0) - latch
     print("the same, the data sizes from the list: 66 halves %d clocks: %.0f a run beyond the form above"
           % (c66, (c66 - b66) / 66))
+    d66, d34 = m(0xF0) - latch, m(0x100) - latch
+    per2 = (d66 - d34) / 32
+    print("two a start (channels 0-3), sizes from the list: 66 halves %d clocks, 34 halves %d: %.0f a half, %.0f "
+          "set-up" % (d66, d34, per2, d66 - 66 * per2))
+    e66, e34 = m(0x110) - latch, m(0x120) - latch
+    per2t = (e66 - e34) / 32
+    print("two a start, tightened: 66 halves %d clocks, 34 halves %d: %.0f a half, %.0f set-up" % (
+        e66, e34, per2t, e66 - 66 * per2t))
     v0, h0, v1, h1 = word(0x50), word(0x52), word(0x54), word(0x56)
     print("vertical blank: the NMI handler's first latch at line %d dot %d; the vblank flag clear at line %d dot %d;"
           " %d clocks between (%.1f lines)" % (v0, h0, v1, h1, clocks(v0, h0, v1, h1), clocks(v0, h0, v1, h1) / LINE))

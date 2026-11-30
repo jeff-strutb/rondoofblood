@@ -115,7 +115,7 @@ def pending(ir, bw, vid, rom):
     vram = bytearray(vid[:0x10000])
     rd = lambda a, n: (bw[0x10000 * ((a >> 16) - 0x40) + (a & 0xFFFF):][:n] if 0x40 <= a >> 16 < 0x44 else
                        rom[(((a >> 16) - 0xC0) << 16 | (a & 0xFFFF)):][:n])
-    for hd, tl, ring in ((0x2DC, 0x2DA, 0x23800), (0x2D4, 0x2D2, 0x20400)):   # the dynamic pieces' ring first
+    for hd, tl, ring in ((0x2DC, 0x2DA, 0x25000), (0x2D4, 0x2D2, 0x20400)):   # the dynamic pieces' ring first
         head, tail = ir[hd] | ir[hd + 1] << 8, ir[tl] | ir[tl + 1] << 8
         while head != tail:
             e = bw[ring + 8 * (head & 0xFF):][:8]

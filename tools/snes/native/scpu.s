@@ -319,7 +319,18 @@ Nmi:
 MoveMap:
     .a8
     .i16
-    ldx #$0000                  ; the marks counted: columns x 128 bytes against groups x 512
+    rep #$20                    ; no marks (the map changes in 0.1% of stage 0's frames: ANALYSIS-STAGE0.md): nothing
+    .a16
+    lda IR+VMapCols
+    ora IR+VMapCols+2
+    ora IR+VMapCols+4
+    ora IR+VMapCols+6
+    ora IR+VMapDirty
+    sep #$20
+    .a8
+    bne :+
+    rts
+:   ldx #$0000                  ; the marks counted: columns x 128 bytes against groups x 512
     stx MapCnt
     ldy #$0000
 :   lda IR+VMapCols,y
@@ -568,7 +579,7 @@ RingHeadS = $3000 + $02D4
 CellRingS = $420400
 Ring2TailS = $3000 + $02DA      ; the dynamic pieces' ring (objsprites.s CellRing2): moved first each vertical blank
 Ring2HeadS = $3000 + $02DC
-CellRing2S = $423800
+CellRing2S = $425000
 HandOverS = $421400
 SprCountS = $421480
 
@@ -922,7 +933,7 @@ SprT:   .word 0, 0
 SprV:   .word 0
 SprW:   .word 0
 ObselTab:
-    .byte SPR_CUT, $61, $01, $69, $00
+    .byte SPR_CUT, $61, $01, $62, $00
 
 ; The tile uploads the SA-1 queued (native.inc VUpQueue), in their order, 1 KB at a time (about six lines of DMA)
 ; while the time allows: in the vertical blank (lines 225-253) with the display on; with it forced blank, until

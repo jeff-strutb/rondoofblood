@@ -438,6 +438,7 @@ def account3(objt, path):
     if MOVECUT:                                  # option 1: each table's band line where it uploads least
         per_p = C.per_table_pieces(objt, path)
         account3.cuts = []
+        account3.cutof = {}
     pre_u = C.per_table(objt, path, kinds=PRE_KINDS) if PRELOAD else {}
     ahead_u = C.per_table_ahead(objt, AHEAD, path, WINDOW) if AHEAD else {}
     stage_u = C.per_table_ahead(objt, STAGE, path, WINDOW, kinds_only={0x27}, both=True) if STAGE else {}
@@ -491,6 +492,7 @@ def account3(objt, path):
             best = min(sorted(ok), key=lambda c: (newhalves(c), abs(c - 120)))
             us = C.band_units(ps, best)
             account3.cuts.append(best)
+            account3.cutof[s] = best
         # the preload: Death's units of the next table, placed now (uploaded with this table) and kept for it
         pre = spread.get(s, []) if PRELOAD else []
         if AHEAD:                                # the lookahead: what the listed objects will want, best effort

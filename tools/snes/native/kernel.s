@@ -273,7 +273,7 @@ Native_AddScoreByte:                        ; A to the score in decimal; on into
     php
     lda #$00                    ; CLA, the flags kept (D and C for the add after)
     plp
-    jmp E_022DB2_55B2__6A787979
+    jmp Native_AddScoreWord_55B2
 
 ; ---- stage_mode.s, stage_play.s (024E, 6A6B6D6E / 6A6Bxxxx)
 Native_StageWaitTimerStep:                  ; 024E:023

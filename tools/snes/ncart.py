@@ -110,7 +110,7 @@ def main():
     os.makedirs(OUT, exist_ok=True)
     import layout
     info = json.load(open(os.path.join(OUT, "game.json")))
-    rom_alloc, code, bw40, rom_layout = layout.fixed()
+    rom_alloc, code, bw40, rom_layout, ovl = layout.fixed()
     assert native.ROM_LAYOUT_FIRST == layout.ROM_LAYOUT_FIRST
     assert len(info["rom_layout"]) <= layout.ROM_LAYOUT_BANKS, "more read-only banks than layout.ROM_LAYOUT_BANKS"
     vbase = (rom_alloc.next + layout.BANK - 1) // layout.BANK * layout.BANK
@@ -204,6 +204,10 @@ def main():
         for w, b in sl.items():
             off = rb + int(w) * 0x2000
             rom[off:off + 0x2000] = bank_bytes(int(b, 16))
+    # the overlays' data at fixed SNES places (native addressing: layout.OVL, native.py's ovl.inc and ovl.json)
+    for b in range(layout.OVL_FIRST, layout.OVL_FIRST + layout.OVL_COUNT):
+        at = ovl + (b - layout.OVL_FIRST) * 0x2000
+        rom[at:at + 0x2000] = bank_bytes(b)
     rom[vbase:vbase + len(blob)] = blob
     rom[cell_masks:cell_masks + len(masks)] = masks
     rom[spc_at:spc_at + len(spc)] = spc

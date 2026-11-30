@@ -10,7 +10,8 @@ Code banks come first (ld65 links them as one run of 64 KB areas from $C1, in CO
 
     CODE                 the code segments, each a 64 KB bank, by name (cart.cfg's segment names)
     FIXED_DATA           data whose size is known before native.py runs (its banks are baked into the code):
-                         the BW-RAM image and the read-only window banks' layout (ROM_LAYOUT_BANKS reserved)
+                         the BW-RAM image, the read-only window banks' layout (ROM_LAYOUT_BANKS reserved) and
+                         OVL, the overlays' data at fixed SNES places (native addressing)
     ncart.py asks for the rest (the VRAM lists' blob, the cells' colour masks, ...) as it builds them.
 """
 
@@ -23,6 +24,11 @@ CODE = ["GAME", "SPRBANK", "SNDBANK"]
 
 # the read-only window banks' layout (native.py's Homes): banks reserved for it
 ROM_LAYOUT_BANKS = 8
+
+# the overlays' data at fixed SNES places (native SNES addressing, ANALYSIS-NATIVE.md 2b): the PC Engine's banks
+# $68-$7F whole, 8 KB each in bank order: SNES = OVL + (bank - $68) x $2000 + (address AND $1FFF)
+OVL_FIRST = 0x68
+OVL_COUNT = 24
 
 
 class Rom:
@@ -53,9 +59,16 @@ def fixed():
     code = {name: rom.take(name, BANK) for name in CODE}
     bw40 = rom.take("BW40", BANK)
     rom_layout = rom.take("ROM_LAYOUT", ROM_LAYOUT_BANKS * BANK)
-    return rom, code, bw40, rom_layout
+    ovl = rom.take("OVL", OVL_COUNT * 0x2000)
+    return rom, code, bw40, rom_layout, ovl
 
 
-_rom, _code, _bw40, _layout = fixed()
+_rom, _code, _bw40, _layout, _ovl = fixed()
+OVL = (Rom.bank(_ovl) << 16) | (_ovl & 0xFFFF)  # the SNES address of PC Engine bank OVL_FIRST's first byte
+
+
+def ovl_address(bank, addr):
+    """The SNES address of the PC Engine's (bank, logical address) in OVL."""
+    return OVL + (bank - OVL_FIRST) * 0x2000 + (addr & 0x1FFF)
 ROM_LAYOUT_FIRST = Rom.bank(_layout)        # native.py: the first ROM layout bank
 BW40_IMAGE = ((Rom.bank(_bw40)) << 16) | 0x2000     # bank $40's $2000-$DFFF at boot: at its logical offsets

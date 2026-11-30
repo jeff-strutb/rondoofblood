@@ -25,6 +25,8 @@ RUN0, HALF = (290 if "--nomerge" in sys.argv else 280 if "--two" in sys.argv els
 SETUP = 1096 if "--two" in sys.argv else 1020
 if "--cart" in sys.argv:                 # the cart's measured costs (ANALYSIS-STAGE0.md 3.16): SprShow's own work
     RUN0, SETUP = 470, 4500              # 4,500 a vertical blank and ~850 a start of two runs beyond the DMAs
+if "--tight" in sys.argv:                # the tight form's (3.17): ~231 a start of two runs beyond the DMA, 3,051 a
+    RUN0, SETUP = 200, 3050              # vertical blank
 
 
 def samples(path):
@@ -267,10 +269,12 @@ def check(new, snap):
 
 NOMERGE = "--nomerge" in sys.argv
 AHEAD = sys.argv[sys.argv.index("--ahead") + 1] if "--ahead" in sys.argv else None   # the animation trace
+STAGE = sys.argv[sys.argv.index("--stage") + 1] if "--stage" in sys.argv else None   # Death staged in both bands
 WINDOW = int(sys.argv[sys.argv.index("--window") + 1]) if "--window" in sys.argv else 3
 LAZY = "--lazy" in sys.argv
 MOVECUT = "--movecut" in sys.argv       # option 1: a band line per table
-FREECUT = "--freecut" in sys.argv       # ... anywhere in 40-200 (the gallop's plan not holding it)             # units kept until their places are wanted (not freed at count 0)
+FREECUT = "--freecut" in sys.argv
+PLACE_CAP = int(sys.argv[sys.argv.index("--cap") + 1]) if "--cap" in sys.argv else 64       # ... anywhere in 40-200 (the gallop's plan not holding it)             # units kept until their places are wanted (not freed at count 0)
 PRELOAD = "--preload" in sys.argv       # Death's next frame loaded ahead (option 1)
 PRE_KINDS = {int(k, 16) for k in sys.argv[sys.argv.index("--kinds") + 1].split(",")} if "--kinds" in sys.argv \
     else {0x27}
@@ -436,6 +440,11 @@ def account3(objt, path):
         account3.cuts = []
     pre_u = C.per_table(objt, path, kinds=PRE_KINDS) if PRELOAD else {}
     ahead_u = C.per_table_ahead(objt, AHEAD, path, WINDOW) if AHEAD else {}
+    stage_u = C.per_table_ahead(objt, STAGE, path, WINDOW, kinds_only={0x27}, both=True) if STAGE else {}
+    roomof = {}                                  # each table's vertical blank: its room (for staging in slack)
+    for line_, shown_, forced_, b1_ in vbs:
+        if not forced_:
+            roomof.setdefault(shown_, (262 - line_) * LINE - SETUP)
     # the spread preload: Death's units new at a frame change (in the next table, not the one before) shared over
     # the SPREAD tables before it while his frame holds (each table a share, kept resident until the change)
     spread = collections.defaultdict(list)
@@ -471,7 +480,15 @@ def account3(objt, path):
                     if u not in pool.where:
                         n += (8 if u & 0x8000 else 2) * (2 if u & 0x3000 == 0x3000 else 1)
                 return n
-            best = min(sorted(cands), key=lambda c: (newhalves(c), abs(c - 120)))
+            def places(cut):                     # the places this table's units take in each band
+                t2 = t4 = 0
+                for u in C.band_units(ps, cut):
+                    n_ = 4 if u & 0x8000 else 1
+                    t2 += n_ if u & 0x1000 else 0
+                    t4 += n_ if u & 0x2000 else 0
+                return max(t2, t4)
+            ok = [c for c in cands if places(c) <= PLACE_CAP] or sorted(cands, key=places)[:1]
+            best = min(sorted(ok), key=lambda c: (newhalves(c), abs(c - 120)))
             us = C.band_units(ps, best)
             account3.cuts.append(best)
         # the preload: Death's units of the next table, placed now (uploaded with this table) and kept for it
@@ -487,6 +504,28 @@ def account3(objt, path):
                 pool.drop(u)
         near = None
         fresh = set()
+        if STAGE:                                # staged units (both bands) cover a piece in either band
+            cover = {}
+            for v in pool.where:
+                if v & 0x3000 == 0x3000:
+                    cover[v & 0x81FF] = v
+            us = [cover.get(u & 0x81FF, u) if u not in pool.where else u for u in us]
+            keep = set(us) | set(pre)
+            # this table's own uploads' cost, and the slack its vertical blank leaves for staging Death's next frames
+            own = sum((8 if u & 0x8000 else 2) * (2 if u & 0x3000 == 0x3000 else 1) for u in us if u not in pool.where)
+            slack = roomof.get(s, 0) - (RUN0 + HALF) * own - 2000
+            cand = [u for u in stage_u.get(s, {}) if u not in pool.where and u not in us]
+            take, spend = [], 0
+            for u in cand:
+                c_ = (RUN0 + HALF) * (8 if u & 0x8000 else 2) * 2
+                if spend + c_ > slack:
+                    break
+                take.append(u)
+                spend += c_
+            pre = pre + take
+            keep |= set(take) | {u for u in stage_u.get(s, {}) if u in pool.where}
+            for u in [u for u in pool.where if u not in keep]:
+                pool.drop(u)
         for u in list(us) + pre:
             if u in pool.where:
                 continue

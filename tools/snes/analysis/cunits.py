@@ -184,7 +184,7 @@ def upcoming(kind, state, step, timer, window):
     return out
 
 
-def per_table_ahead(objt, animt, pct, window=3):
+def per_table_ahead(objt, animt, pct, window=3, kinds_only=None, both=False):
     """table -> the units the listed objects will want within window tables (their frames ahead, at their places now)"""
     P, A = open(objt, "rb").read(), open(animt, "rb").read()
     NP, NA = 0x930, 0xF0
@@ -221,6 +221,8 @@ def per_table_ahead(objt, animt, pct, window=3):
             kind = ob[x]
             if kind not in LISTS or not ob[0x318 + x]:
                 continue
+            if kinds_only is not None and kind not in kinds_only:
+                continue
             for ahead, fr in upcoming(kind, ob[0x58 + x], a[x], a[0x58 + x], window):
                 game = bytearray(0xC000)
                 game[0x750:0x750 + 0x8F0] = ob
@@ -228,6 +230,8 @@ def per_table_ahead(objt, animt, pct, window=3):
                 irf = bytearray(0x200)
                 irf[0x32] = t
                 for u in units(bytes(game), bytes(irf), ordered=True, slots={x}):
+                    if both:                     # staged in both bands: whatever band it is drawn in
+                        u = (u & 0x81FF) | 0x3000
                     want.setdefault(u, ahead)
         out[s_] = want
     return out

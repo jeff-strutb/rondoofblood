@@ -714,6 +714,42 @@ start are the difference.
 own costs. The vertical blank's room (about 32 lines after its fixed work) is below the largest tables' 74-88
 halves, and the S-CPU's own work for a table is 6,000 clocks and more.
 
+### 3.17 All levers together, on the cart's measured costs
+
+**1. The tight form, measured on the cart** (snes-4c-alloc). The SA-1 prepares each table's OAM transfer, palette
+DMAs and costs (Prepare); the S-CPU only compares, stores and starts. A cputrace of 900 vertical blanks: the chain's
+loop **~231 clocks a start of two runs beyond the DMA (about 200 a run with the channels' own)**, below the test
+cart's 280. SprShow's fixed work **3,051 clocks a vertical blank** (the latch, the choice, the OAM and palette
+set-ups). No input: every non-lag dump identical, 0 unplaced, 0 not shown, valve 0; frames finished 2,750 (step A
+2,776).
+
+**2. The free band line** (anywhere in 40-200, each table where it uploads least), on these costs (200 a run, 3,050 a
+vertical blank), step A's runs. The skull kills are seeds 1 and 3 by the tracer's watch.
+
+| run | the band places cap | vertical blanks over | least clock margin | places at most T2 / T4 |
+|---|---|---|---|---|
+| no input, seeds 2, 4 | none | 0 | 12,611 | 32 / 5 |
+| seed 1, skull kill 1 | none | 0 | 6,924 | 59 / 21 |
+| seed 3, skull kill 3 | none | 0 | 2,218 | **62** / 25 |
+| seed 1, skull kill 1 | 56 | 1 | -11,400 (86 halves) | 56 / 36 |
+| seed 3, skull kill 3 | 56 | 1 | -5,430 (78 halves) | 56 / 26 |
+| seed 1, skull kill 1 | 52 | 1 | -3,256 (76 halves) | 52 / 28 |
+| seed 3 | 52 | 2 | -5,812 (80 halves) | 52 / 52 |
+| skull kill 3 | 52 | 1 | -1,045 (72 halves) | 52 / 32 |
+
+**The clock margin comes from crowding one band.** The free line puts the skull fight's pieces in T2, where they
+need no second copy. Holding a place margin in T2 sends pieces back across the line, and the doubled copies put the
+fight over again. **With both margins, the shortfall is 1,045-11,400 clocks in 1-2 vertical blanks of the skull
+fights; every other run clears.**
+
+The free line's VRAM cost for the gallop (its line-near cells in both second tables) is not yet computed. It only
+adds to T3 and T5-T7, not to the places above.
+
+**3. Death's next frames staged in both bands** (the frames up to 4 steps ahead from his list, as both-band units,
+only in vertical blanks with 2,000 clocks' slack), as modelled here: worse in every run (2-16 vertical blanks over,
+to -14,834). The staged units hold places and the drawn pieces then miss them, and the model's both-band copies
+double each staged cell. It is not counted as a lever until a correct model shows it helping.
+
 ## 4. Candidate designs, computed against the demand
 
 All keep BG1 in T0 (map) and T1 (tiles): the measured background never needs more, and stage 0's map changes

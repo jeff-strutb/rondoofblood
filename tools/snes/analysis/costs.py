@@ -52,6 +52,9 @@ def main():
                        ("64 x 1 byte, full set-up", full1, 1)):
         per = t / 64
         print("%-36s %6d clocks: %.0f a start, %.0f beyond the bytes' %d" % (name, t, per, per - 8 * n, 8 * n))
+    ring = m(0x70) - latch
+    print("%-36s %6d clocks: %.0f a half (%.2f line), %.0f beyond the bytes' 512" % (
+        "the tightened ring loop, 64 halves", ring, ring / 64, ring / 64 / LINE, ring / 64 - 512))
     v0, h0, v1, h1 = word(0x50), word(0x52), word(0x54), word(0x56)
     print("vertical blank: the NMI handler's first latch at line %d dot %d; the vblank flag clear at line %d dot %d;"
           " %d clocks between (%.1f lines)" % (v0, h0, v1, h1, clocks(v0, h0, v1, h1), clocks(v0, h0, v1, h1) / LINE))

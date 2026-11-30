@@ -8,6 +8,8 @@
 ;   R+$40  the latch's own cost (two latches back to back)
 ;   R+$50  the vertical blank: the NMI handler's first instruction (V, H), the vblank flag clearing (V, H)
 ;   R+$60  the active display's loop count with 0, 1, 2, 4, 8 HDMA channels on (words, from line 0 to vblank)
+;   R+$70  64 halves (64 bytes each) through the tightened ring loop (entries in work RAM, 8 bytes each: source 3,
+;          unused, VRAM word 2, bytes 2; D on $4300; one 16-bit store starting the DMA and rewriting HDMAEN)
 .p816
 .smart
 
@@ -31,6 +33,10 @@ Reset:
     lda #$80
     sta $2100                   ; forced blank
     stz $4200
+    lda #$01
+    sta $420D                   ; FastROM: banks $80-$FF at 6 clocks a byte, as the cart's vertical blank runs
+    jml $800000 | Fast          ; on in bank $80
+Fast:
     stz $420C
     ldx #$0000
 :   stz R,x
@@ -131,6 +137,33 @@ Reset:
     jsr Latch
     ldx #R+$34
     jsr Store
+    ; ---- R+$70: the tightened ring loop, 64 entries (work RAM $7E:4000)
+    rep #$20
+    .a16
+    ldx #$0000
+:   lda #.loword(DmaSrc)
+    sta f:$7E4000,x
+    lda #^DmaSrc
+    sta f:$7E4002,x
+    txa
+    sta f:$7E4004,x             ; the VRAM word: anywhere
+    lda #64
+    sta f:$7E4006,x
+    txa
+    clc
+    adc #8
+    tax
+    cpx #64 * 8
+    bne :-
+    sep #$20
+    .a8
+    jsr Latch
+    ldx #R+$70
+    jsr Store
+    jsr RingLoop
+    jsr Latch
+    ldx #R+$74
+    jsr Store
     ; ---- the display on (a black screen), NMI on: the vertical blank, then HDMA's toll
     lda #$0F
     sta $2100
@@ -169,6 +202,41 @@ Reset:
     sta R+$7E                   ; done
 @end:
     bra @end
+
+; the tightened ring loop (the design scpu.s's SprRing is to use): 64 entries, the count given (no line reads)
+RingLoop:
+    .a8
+    phd
+    pea $4300
+    pld
+    ldx #$1801
+    stx z:$00
+    rep #$20
+    .a16
+    lda #64
+    sta RCount
+    ldx #$0000                  ; the head as a byte offset
+@n:
+    lda f:$7E4000,x
+    sta z:$02                   ; source
+    lda f:$7E4002,x
+    sta z:$04                   ; bank (and $4305, written next)
+    lda f:$7E4006,x
+    sta z:$05                   ; bytes
+    lda f:$7E4004,x
+    sta $2116                   ; VRAM word
+    lda #$0001                  ; $420B 1 (start), $420C 0 (HDMAEN as it is: none here)
+    sta $420B
+    txa
+    clc
+    adc #8
+    tax
+    dec RCount
+    bne @n
+    sep #$20
+    .a8
+    pld
+    rts
 
 ; the loop counted from line 0 until the vertical blank starts ($4212 bit 7)
 CountActive:
@@ -253,6 +321,7 @@ Nmi:
     .a8
     lda $2137                   ; the handler's first moment
     lda Frames
+    cmp #$01                    ; the second vertical blank (the first may come with NMI enabled late)
     bne @n
     lda $213F
     lda $213D
@@ -286,6 +355,7 @@ HdmaEn:
 
 Frames = $0300
 Cnt    = $0302
+RCount = $0304
 
 .segment "HEADER"
     .byte "RONDO COST TEST      "

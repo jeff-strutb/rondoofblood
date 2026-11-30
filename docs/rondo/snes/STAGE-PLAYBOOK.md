@@ -3,6 +3,22 @@
 Read [CLAUDE.md](../../../CLAUDE.md) first: a true native port, nothing imitating the PC Engine. This page is the
 short method; the detail behind each line is in PLAN 4a-4c and HANDOVER-4c.
 
+## Full analysis before any design (Jeff, 2026-11-29: "You should have to guess at NONE of this")
+
+Stage 0's sprites took five layouts because each was proposed before the demand and the capacity were known in
+full. Never again. Before proposing any design for a stage or a subsystem:
+1. **The complete demand, from the decompilation** (C first): every object kind and how it is spawned, every frame
+   its code can set, counts alive at once, lifetimes, the lines it can cover, which kinds can be on screen together.
+   Runs confirm the analysis; they never stand in for it.
+2. **The complete capacity, from the SNES documentation**, written down: 128 OAM entries, 32 sprites and 34 slivers
+   a line, 128 cells a line can name (two 8 KB tables), OBSEL's bases and gaps, VRAM writable only in vblank, DMA
+   bytes a line, HDMA, the SA-1's facilities.
+3. **The costs that matter, measured once on bsnes** with a small test, not estimated: the vblank's usable lines,
+   a DMA start's setup, bytes a line.
+4. **Every candidate design computed against all of the demand** with a tool, worst case included, and the one that
+   fits chosen. Present that one with its numbers; if none fits, say so with the numbers, once.
+5. Then build it, once.
+
 ## The order, per stage
 
 1. **Enumerate from the game's data, not from runs.** The stage's object bank's kind table (stage 0: bank $70, sector

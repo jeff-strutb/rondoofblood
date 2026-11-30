@@ -659,9 +659,9 @@ MoveMapBlock:
 SPR_CUT  = 120                  ; sprgen.py CUT: the lower band's first line
 SPR_RING_END = 250              ; the last line a cell load may start on while background uploads wait (MoveUploads
                                 ; after it, to line 254)
-SPR_RING_LAST = 257             ; with none waiting: the line is looked at every second load (~1 line each), so the
-                                ; last two end by 260, the vertical blank's end 261
-                                ; (measured: the vertical blank's other steps end by line 241 at the median)
+SPR_RING_LAST = 259             ; with none waiting: the line is looked at every second load, so a pair may start
+                                ; until line 259 and ends before line 262 (0), where the PPU begins the frame
+                                ; (ANALYSIS-STAGE0.md 3.1: a load ~0.74 line tightened; checked by the ring's end line)
 SprSeqS  = $3000 + $02D0        ; objsprites.s's I-RAM, as the S-CPU sees it
 SprShownS = $3000 + $02D1
 RingTailS = $3000 + $02D2
@@ -766,8 +766,10 @@ SprHdma:
     stz $4374
     rts
 
-; The ring's cell loads (64 bytes each, channel 0) while the line is before SPR_RING_END (any line in forced blank).
-; With loads left: the vertical blank counted (SprCount+0), the most left kept (SprCount+2).
+; The rings' cell loads (64 bytes each, channel 0), the dynamic pieces' ring first (each entry held until its table
+; is shown), then the build's, while SprLineOk allows (ANALYSIS-STAGE0.md 3.1: the tightened loop: the entry's index
+; kept in X, the size constant, no mode switch but the start's). With loads left: the vertical blank counted
+; (SprCount+0), the most left kept (SprCount+2), the late ones (SprLate).
 SprRing:
     .a8
     .i16
@@ -780,45 +782,52 @@ SprRing:
     stx z:$00
     rep #$20
     .a16
+    lda #64                     ; every entry is a 64-byte half
+    sta z:$05
     stz SprMv
-    ; the dynamic pieces' ring first (due at once; each held until its table is shown), then the build's loads
-@n2:
     lda Ring2HeadS
-    cmp Ring2TailS
-    bne :+
-    jmp @next
-:   jsr SprLineOk               ; C set: the line limit reached
-    bcc :+
-    jmp @over
-:   lda Ring2HeadS
     and #$00FF
     asl a
     asl a
     asl a
     tax
-    lda f:CellRing2S+6,x        ; held: not before its table is on the picture (then on to the build's ring)
-    and #$FF00
-    beq @m2
-    sep #$20
+@n2:
+    lda Ring2HeadS
+    cmp Ring2TailS
+    beq @r1
+    lda SprMv
+    lsr a
+    bcs :+
+    jsr SprLineOk
+    bcc :+
+    jmp @over
+:   sep #$20                    ; held ($80 + its table's sequence): not before that table is on the picture
     .a8
-    lda f:CellRing2S+3,x
+    lda IR+VInidisp             ; forced blank: nothing is shown, every entry may go (the stage's loading)
+    bmi @m2a
+    lda f:CellRing2S+7,x
+    bpl @m2a
     sec
-    sbc SprGS
+    sbc SprShownS
+    and #$7F
+    beq @m2a
+    cmp #$40
+    bcs @m2a                    ; an older table's: due
     rep #$20
     .a16
-    beq @m2
-    bmi @m2
-    jmp @next
+    jmp @r1                     ; its table not shown yet: on to the build's ring
+@m2a:
+    rep #$20
 @m2:
+    .a16
     lda f:CellRing2S,x
-    sta z:$02
+    sta z:$02                   ; source
     lda f:CellRing2S+2,x
-    sta z:$04
-    lda f:CellRing2S+6,x
-    and #$00FF
+    sta z:$04                   ; bank (and $4305, set again below)
+    lda #64
     sta z:$05
     lda f:CellRing2S+4,x
-    sta $2116
+    sta $2116                   ; VRAM word
     sep #$20
     .a8
     lda #$01
@@ -827,29 +836,36 @@ SprRing:
     .a16
     inc Ring2HeadS
     inc SprMv
-    jmp @n2
-@next:
-    lda RingHeadS
-    cmp RingTailS
-    bne :+
-    jmp @empty
-:   jsr SprLineOk
-    bcs @over
+    txa
+    clc
+    adc #8
+    and #$07F8
+    tax
+    bra @n2
+@r1:
     lda RingHeadS
     and #$00FF
     asl a
     asl a
     asl a
     tax
-    lda f:CellRingS,x
-    sta z:$02                   ; source
+@n1:
+    lda RingHeadS
+    cmp RingTailS
+    beq @empty
+    lda SprMv
+    lsr a
+    bcs :+
+    jsr SprLineOk
+    bcs @over
+:   lda f:CellRingS,x
+    sta z:$02
     lda f:CellRingS+2,x
-    sta z:$04                   ; bank (and $4305, set next)
-    lda f:CellRingS+6,x
-    and #$00FF
-    sta z:$05                   ; bytes
+    sta z:$04
+    lda #64
+    sta z:$05
     lda f:CellRingS+4,x
-    sta $2116                   ; VRAM word
+    sta $2116
     sep #$20
     .a8
     lda #$01
@@ -858,7 +874,12 @@ SprRing:
     .a16
     inc RingHeadS
     inc SprMv
-    jmp @next
+    txa
+    clc
+    adc #8
+    and #$07F8
+    tax
+    bra @n1
 @empty:
     pld
     sep #$20
@@ -867,7 +888,7 @@ SprRing:
 @over:
     .a16
     pld
-    lda SprMv                   ; the room: cells moved before the line limit (fewest +20, most +22)
+    lda SprMv                   ; the room: halves moved before the line limit (fewest +20, most +22)
     cmp f:SprCountS+22
     bcc :+
     sta f:SprCountS+22
@@ -897,9 +918,6 @@ SprRing:
 ; A 16-bit (kept 16-bit), X kept.
 SprLineOk:
     .a16
-    lda SprMv
-    lsr a
-    bcs @ok
     sep #$20
     .a8
     lda IR+VInidisp

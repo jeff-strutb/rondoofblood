@@ -43,7 +43,7 @@ DirtyN   = $420E80              ; 2
 HandOver = $421400              ; 2 x 32 by buffer: OAM changed, CG changed, OBSEL lower, g (low byte); 6 x 4 slot wants
 SprCount = $421480              ; the counters (16-bit each): +0 vertical blanks ending with loads due not done,
                                 ; +2 the most cells waiting then, +4 objects with no slot or a frame larger than it,
-                                ; +6 frames with both palettes 3 and 4 (part 4's shared SNES palette), +8 objects past
+                                ; +6 sprite palettes past the 8 a table can give (PalSlot), +8 objects past
                                 ; OAM's 128, +10 objects whose set or frame has no metasprite, +12 loads posted late,
                                 ; +14 objects on the picture whose cell has no place in the state (sets 5, 6),
                                 ; +16 vertical blanks ending with cells due by the table shown not loaded (late), +18
@@ -94,7 +94,8 @@ U        = $4A                  ; 2: a dynamic unit: its cell, + $8000 a 32 x 32
 Kq       = $4C                  ; 2
 Src      = $4E                  ; 4: a cell's graphics (3)
 Wd       = $52                  ; 2
-HoldW    = $54                  ; 2: $0100 while posting a dynamic piece's uploads (the ring entry's hold flag)
+HoldW    = $54                  ; 2: while posting held uploads, ($80 + the table's sequence AND $7F) x $100: the
+                                ; ring entry's last byte; the S-CPU moves it once that table is shown (SprShown)
 Band     = $56                  ; 2: the piece's band as a unit's bits: $1000 top (T2), $2000 lower (T4), $3000 both
 Wd2      = $58                  ; 2
 Ub       = $5A                  ; 2: the band bits of the uploads being posted
@@ -111,6 +112,9 @@ TabGen   = $424A02              ; 1: the tables made (counting)
 DynUsed  = $424A04              ; 2: the places in use (both bands)
 UpList   = $424C00              ; 128 x 4: this table's dynamic uploads (cell + band bits, tile), posted at its end
 UpN      = $424E00              ; 2
+TabPalSlot = $424F00            ; 16: this table's SNES sprite palette for each PC Engine one ($FF none yet)
+TabPalOf = $424F10              ; 8: this table's PC Engine palette in each SNES one ($FF none)
+PrevSlot = $424F18              ; 16: each PC Engine palette's SNES one in the table before (kept when free)
 
 .segment "GAME"
 .a8
@@ -167,6 +171,12 @@ SprInit:
     dex
     dex
     bpl :-
+    ldx #$000F                  ; no palette given before
+    lda #$FFFF
+:   sta f:PrevSlot,x
+    dex
+    dex
+    bpl :-
     ldx #$00FE                  ; every place free but the fixed ones (Richter's, in T2 and T4 alike)
 :   lda #$FFFF
     sta f:PlaceUnit,x
@@ -220,6 +230,11 @@ WriteObjectSpritesFar:
     lda f:TabGen                ; a new table: the dynamic pieces it draws marked with this
     inc a
     sta f:TabGen
+    ldx #$0017                  ; and no SNES sprite palette given yet
+    lda #$FF
+:   sta f:TabPalSlot,x
+    dex
+    bpl :-
     ; the table's buffer, its OAM
     lda f:SprSeq
     inc a
@@ -528,6 +543,34 @@ PostLoadPh:
     lda [LoadPh],y
     and #$00FF
     tax
+; PostCell into the held ring (CellRing2): the fixed places' uploads (SprHomeUpload), held as HoldW says
+PostCell2:
+    .a16
+    lda z:Tmp+2
+    ldy z:Tmp
+    jsr CellRing2Push
+    lda z:Tmp
+    clc
+    adc #$0100
+    tay
+    lda z:Tmp+2
+    clc
+    adc #$0080
+    jsr CellRing2Push
+    rts
+
+; HoldW for uploads belonging to the table being made: SprSeq + 1 (its sequence once handed over), as $80 + its
+; seven low bits in the entry's last byte. 16-bit.
+HoldSeq:
+    .a16
+    lda f:SprSeq
+    inc a
+    and #$007F
+    ora #$0080
+    xba
+    sta z:HoldW
+    rts
+
 ; a cell (Tmp: VRAM word of its top half; Tmp+2, X: its graphics' top half, the bottom half 128 bytes on) into the ring
 PostCell:
     .a16
@@ -575,8 +618,7 @@ CellRingPush:
     .a16
     tya
     sta f:CellRing+4,x
-    lda #64
-    ora z:HoldW                 ; a dynamic piece's: held until its table is on the picture
+    lda #64                     ; the build's loads: never held (their places are not on the picture)
     sta f:CellRing+6,x
     lda f:RingTail
     inc a
@@ -681,6 +723,7 @@ SprHomeUpload:
     tax
     lda z:G                     ; due by the table being made
     sta z:Due
+    jsr HoldSeq                 ; held until that table is on the picture (the game changes the cell for it)
     ldy #$0004
 @h:
     lda f:SdHome,x
@@ -689,7 +732,7 @@ SprHomeUpload:
     phx
     phy
     ldx z:Cnt
-    jsr PostCell
+    jsr PostCell2
     ply
     plx
     inx
@@ -703,6 +746,7 @@ SprHomeUpload:
     sta z:Src+2
     lda 3,s
     jsr DynReup
+    stz z:HoldW
     ply
     plx
     pla
@@ -1064,22 +1108,11 @@ Objects:
     tax
     lda f:Bit16T,x
     tsb z:PalUse
-    lda z:GPart
-    and #$00FF
-    asl a
-    asl a
-    asl a
-    asl a
-    ora z:Tmp+2
-    and #$00FF
-    tax
     sep #$20
     .a8
-    lda f:SdPal,x
-    cmp #$FF
-    bne :+
-    lda #$00
-:   asl a
+    lda z:Tmp+2
+    jsr PalSlot                 ; this table's SNES palette for it (given on its first use in the table)
+    asl a
     sta z:Tmp+2                 ; ppp in bits 1-3
     lda z:Attr
     bmi :+
@@ -1667,8 +1700,7 @@ UpPost:
     .i16
     lda z:G
     sta z:Due
-    lda #$0100
-    sta z:HoldW
+    jsr HoldSeq
     stz z:Kq
 @u:
     lda z:Kq
@@ -1884,6 +1916,64 @@ QuadCand:
 .endrepeat
 .endrepeat
 
+; A (8-bit): a PC Engine sprite palette -> A this table's SNES sprite palette for it: given on its first use in the
+; table (the one it had in the table before when free there, else the first free); more than 8 in a table: counted
+; (SprCount+6) and SNES 0. X kept.
+PalSlot:
+    .a8
+    phx
+    rep #$20
+    .a16
+    and #$000F
+    sta z:Wd2
+    tax
+    sep #$20
+    .a8
+    lda f:TabPalSlot,x
+    cmp #$FF
+    bne @out
+    lda f:PrevSlot,x
+    cmp #$08
+    bcs @find
+    rep #$20
+    .a16
+    and #$00FF
+    tax
+    sep #$20
+    .a8
+    lda f:TabPalOf,x
+    cmp #$FF
+    beq @take
+@find:
+    ldx #$0000
+:   lda f:TabPalOf,x
+    cmp #$FF
+    beq @take
+    inx
+    cpx #$0008
+    bne :-
+    rep #$20
+    .a16
+    lda f:SprCount+6
+    inc a
+    sta f:SprCount+6
+    sep #$20
+    .a8
+    lda #$00
+    bra @out
+@take:
+    lda z:Wd2
+    sta f:TabPalOf,x
+    txa
+    pha
+    ldx z:Wd2
+    sta f:TabPalSlot,x
+    sta f:PrevSlot,x
+    pla
+@out:
+    plx
+    rts
+
 Bit16T:
     .word $0001, $0002, $0004, $0008, $0010, $0020, $0040, $0080
     .word $0100, $0200, $0400, $0800, $1000, $2000, $4000, $8000
@@ -1950,8 +2040,8 @@ Finish:
     jsl SprHomeUpload
     bra @dirty
 @nodirty:
-    ; the sprite colours: SNES palette s from the PC Engine palette the part maps to it (SprPalShadow), into
-    ; SprCg's buffer; part 4's palettes 3 and 4 share SNES 7 (the one drawn; both drawn: counted)
+    ; the sprite colours: each SNES palette this table gave a PC Engine palette (PalSlot) gets its colours
+    ; (SprPalShadow), into SprCg's buffer
     lda z:Buf
     and #$00FF
     xba
@@ -1966,64 +2056,17 @@ Finish:
     sta z:Cnt                   ; changed
     ldx #$0000
 @pal:
-    ; the PC Engine palette whose SdPal entry is this SNES one (X: 0-15 PC Engine)
+    lda f:TabPalOf,x            ; SNES palette X: the PC Engine palette this table gave it
+    cmp #$FF
+    beq @pnext
+    stx z:FIx
     rep #$20
     .a16
-    lda z:GPart
     and #$00FF
-    asl a
-    asl a
-    asl a
-    asl a
-    sta z:Tmp
-    txa
-    ora z:Tmp
-    tax
-    sep #$20
-    .a8
-    lda f:SdPal,x
-    sta z:FIx
-    rep #$20
-    .a16
-    txa
-    and #$000F
     tax
     sep #$20
     .a8
     lda z:FIx
-    cmp #$FF
-    beq @pnext
-    cmp #$07
-    bne @copy
-    ; SNES 7 in part 4: palette 3 or 4, whichever this table draws
-    cpx #$0004
-    bne :+
-    lda z:PalUse
-    and #$10
-    beq @pnext                  ; 4 not drawn: 3 has it
-    lda z:PalUse
-    and #$08
-    beq @copy4
-    rep #$20
-    .a16
-    lda f:SprCount+6
-    inc a
-    sta f:SprCount+6
-    sep #$20
-    .a8
-@copy4:
-    lda #$07
-    bra @copy
-:   cpx #$0003
-    bne @copy7
-    lda z:PalUse
-    and #$10
-    beq @copy7
-    lda z:PalUse
-    and #$08
-    beq @pnext                  ; 4 drawn and 3 not: 4 has it
-@copy7:
-    lda #$07
 @copy:
     ; SNES palette A <- PC Engine palette X: 32 bytes
     phx
@@ -2057,9 +2100,10 @@ Finish:
     sep #$20
     .a8
     plx
+    ldx z:FIx
 @pnext:
     inx
-    cpx #$0010
+    cpx #$0008
     beq :+
     jmp @pal
 :

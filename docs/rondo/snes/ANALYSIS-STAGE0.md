@@ -165,9 +165,10 @@ From the C (no run reached it but for 59 frames):
 
   The $2D half with the overlap: input-driven at most 56 cells a frame (52 above the line, 26 below), 21 a line,
   100 in all; inside the margins of 1.3.
-- **The continue screen**: not reached on the analysis cart. With no input Richter dies (from g ~5,426) and the
-  stage runs on with his pieces shown; in 30,000 frames the game never leaves mode 5 for game over (mode 7). Its
-  demand here is the code's (1.5). A playability finding for the cart, outside this analysis.
+- **The continue screen**: with no input Richter loses his first life at raw frame 6,903 and the game reaches game
+  over (mode 7) at raw 33,021 (the sound session's `tools/snes/play/game_over.txt`), where the continue screen traps on
+  ClearVramRows (not written). The 30,000 frames run earlier stopped just short of it (corrected). Its demand here is
+  the code's (1.5).
 - **The stage-clear sequence**: to be run with the sound session's input (raw frame ~3,889 with the whip, sub-mode 3
   before mode 6); pending its script.
 
@@ -226,6 +227,48 @@ ten mark bytes before returning; that this is all of the 3.8 lines is to be conf
 tables 1.0; registers 0.2; the rest for the ring. The ring moves a 64-byte half in ~0.85 line where the hardware needs
 0.51-0.68: its loop's own instructions (BW-RAM reads, the line check, mode switches) cost about as much as the DMA.
 
+### 3.1 Correction: the vertical blank's room for the ring (2026-11-29, after building B's first part)
+
+The first version of this page put B's room at ~21 cells a vertical blank. Measured on the B cart that was wrong:
+the line-limited vertical blanks moved 18-22 **halves** (9-11 cells). From the evidence:
+- **The usable end.** The vertical blank runs from line 225 (the NMI handler's first instruction at dot 52) to line 0
+  (262), where the PPU begins the next frame (the flag clears at line 0 dot 40; costs.py). A load may start whenever it
+  ends before line 0; the cart instead stops starting them at line 257 (250 while background uploads wait).
+- **The ring's start.** The diagnosis cart (B, 3,000 frames): the ring begins a median 12.3 lines after line 225, 90th
+  percentile 15.9, both including the nine marks before it (0.77 line each, ~6.9 lines): **line ~230.4 median, ~234.0 at
+  the 90th percentile** without them.
+- **The cost of a half (64 bytes).** The cart's ring loop as built: **1.30 lines a half** (median of 1,253 vertical
+  blanks moving 4 or more; 10th-90th percentile 1.18-1.39; the ring's time between its marks over the halves moved),
+  not the ~0.85 the first version assumed. Reconciled with the counter: from line 230.4 to 257, 26.6 lines / 1.30 =
+  20.5 halves, as moved (18-22). The tightened loop (costtest.s RingLoop: the head a byte offset, no line read per load,
+  one 16-bit store starting the DMA and keeping HDMAEN, the entry read with four long loads), at the cart's FastROM
+  speed on bsnes: **1,012 master clocks a half (0.74 line)**; its floor is those four long reads (8 clocks a byte). The
+  0.56 line between the cart's loop and it is the line reads, the mode switches, the hold test and, possibly, the S-CPU
+  waiting on BW-RAM while the SA-1 uses it; the last is measurable only in the cart.
+- **The room, corrected** (to line 262, the last load ending by then, 0.74 line a half): **42 halves at the median
+  start, 37 at the 90th percentile; ~34 with a background upload waiting** (6.3 lines left for its 1 KB; those wait in
+  0.1% of frames). At the cart's present 1.30 line a half and line 257: ~20.
+
+### 3.2 The late halves expected from that room
+
+`latemodel.py` over each frame's posts into the two rings on the B cart (no input 3,000 frames; seeds 1-4, 10,000
+each): each vertical blank moves the room, the dynamic ring first (due in the vertical blank after its table), the
+build's ring counted due at once (a bound: its loads are posted up to 60 frames ahead). Calibrated at the cart's
+present room (20): the model gives 343 dynamic late halves against 444 measured (the room in the cart varies around
+20), so the model reads ~23% low.
+
+| run | room 20 (now) | room 34 | room 37 | room 42 |
+|---|---|---|---|---|
+| no input, 3,000 frames: dynamic / build's (bound) | 343 / 503 | 71 / 86 | 46 / 72 | 19 / 52 |
+| seed 1, 10,000 | 1,763 / 1,260 | 451 / 88 | 326 / 72 | 199 / 52 |
+| seed 2 | 2,277 / 814 | 575 / 86 | 415 / 72 | 249 / 52 |
+| seed 3 | 1,511 / 1,596 | 394 / 96 | 287 / 75 | 172 / 52 |
+| seed 4 | 2,065 / 1,386 | 525 / 88 | 380 / 72 | 233 / 52 |
+
+Expected with the tightened ring to line 262 (37-42 halves): **no input ~20-50 dynamic late halves in 3,000 frames; a
+stress seed ~170-420 in 10,000** (with the model's 23% added: ~25-60 and ~210-510), against 444 and ~1,500-2,300 now.
+These are the numbers the built ring is to be measured against.
+
 ## 4. Candidate designs, computed against the demand
 
 All keep BG1 in T0 (map) and T1 (tiles): the measured background never needs more, and stage 0's map changes
@@ -266,10 +309,8 @@ T5-T7). Its cost: OBSEL's HDMA writes base and gap together at the band line (al
 whose lines cross the band line takes the same index in T2 and T4 and is uploaded twice (counted in the 0.95); a piece
 moving across the line is placed again (counted).
 
-The vertical blank for B (per frame, measured costs): 37 lines; fixed 0.5 entry + 3.8 OAM + 1.0 raster + 0.2
-registers + the map step made to return at once on empty marks (~0.1 instead of 3.8, if the counting is its cost) + colours when they change (0.1,
-1.9 at most) = ~5.7-7.5 lines; left ~29.5 lines (~40,000 clocks): ~21 cells at a full set-up a half (1,864 a cell),
-~28 at the minimal restart. The ring's loop as built (~0.85 line a half, ~2,300 clocks a cell) gives ~17.
+The vertical blank for B: see 3.1 (corrected): the ring from line ~230 to 262 at 0.74 line a half, 37-42 halves (18-21
+cells); ~20 halves with the ring as built.
 
 ### 4.1 The recommended design against the code's worst case
 

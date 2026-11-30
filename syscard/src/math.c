@@ -1,6 +1,7 @@
 /* The BIOS's math entries: bank 0 maps bank 3, where the routines lie, at $C000. */
 #include "card.h"
 #include "card_access.h"
+#include "card_words.h"
 #include "syscard.h"
 
 enum { MATH_BANK = 3, SIN_LIMIT = 0x57, RIGHT_ANGLE = 0x5A };
@@ -222,9 +223,64 @@ void abi_ma_mul8u(void)
 }
 
 /*
- * The rest of bank 3's math. Each routine takes the registers and flags it is entered with and gives the ones it leaves
- * (MathRegs); its operands and results are the BIOS's zero page arguments, _AX to _DX. Decimal mode clear.
+ * The rest of bank 3's math, as typed routines: operands and results are the BIOS's zero page arguments, _AX to _DX, and each
+ * routine gives back what its exit shows. The registers and flags are made from that in each routine's _shim, which the bank 0
+ * entries and the abi_ wrappers go through: every exit is kept, since callers outside this repository can see them through the
+ * card's public entries (Jeff, 2026-11-29). Decimal mode clear.
  */
+
+/* The bytes of a number shifted one bit right or left through the carry, in the order given: one read and one write each. */
+static bool shift_right(const uint16_t *bytes, unsigned count, bool carry)
+{
+    for (unsigned i = 0; i < count; i++) {
+        uint8_t value = rd8(bytes[i]);
+
+        wr8(bytes[i], (uint8_t)((value >> 1) | (carry ? 0x80 : 0)));
+        carry = (value & 0x01) != 0;
+    }
+    return carry;
+}
+
+static bool shift_left(const uint16_t *bytes, unsigned count, bool carry)
+{
+    for (unsigned i = 0; i < count; i++) {
+        uint8_t value = rd8(bytes[i]);
+
+        wr8(bytes[i], (uint8_t)((value << 1) | (carry ? 1 : 0)));
+        carry = (value & 0x80) != 0;
+    }
+    return carry;
+}
+
+/*
+ * Zero less a number of `count` bytes, low byte first, the borrow running through: each byte of `from` is read and the result
+ * stored in `to` (which may be the same bytes). Gives the high byte's subtraction.
+ */
+static Sum negate(const uint16_t *from, const uint16_t *to, unsigned count)
+{
+    Sum s = { 0, true, false };
+
+    for (unsigned i = 0; i < count; i++) {
+        uint8_t value = rd8(from[i]);
+
+        s = sub8(0, value, s.carry);
+        wr8(to[i], s.value);
+    }
+    return s;
+}
+
+/* V as the last instruction that set it left it, if any did. */
+typedef struct {
+    bool set;
+    bool value;
+} Overflow;
+
+static Overflow overflow_of(Sum s)
+{
+    return (Overflow){ true, s.overflow };
+}
+
+/* The flag helpers of the shims. */
 static void put_flag(MathRegs *r, uint8_t flag, bool on)
 {
     r->flags = (uint8_t)(on ? (r->flags | flag) : (r->flags & ~flag));
@@ -236,43 +292,24 @@ static void put_nz(MathRegs *r, uint8_t v)
     put_flag(r, P_Z, v == 0);
 }
 
+static void put_v(MathRegs *r, Overflow v)
+{
+    if (v.set) {
+        put_flag(r, P_V, v.value);
+    }
+}
+
 static bool carry_of(const MathRegs *r)
 {
     return (r->flags & P_C) != 0;
 }
 
-/* ADC or SBC's result into A, with N, Z, C and V from it. */
-static void put_sum(MathRegs *r, Sum s)
-{
-    r->a = s.value;
-    put_nz(r, s.value);
-    put_flag(r, P_C, s.carry);
-    put_flag(r, P_V, s.overflow);
-}
-
-/* ROL, ASL (a carry of false) and ROR on a byte of memory: one read, one write. The bit shifted out. */
-static bool rol_at(uint16_t addr, bool carry)
-{
-    uint8_t value = rd8(addr);
-
-    wr8(addr, (uint8_t)((value << 1) | (carry ? 1 : 0)));
-    return (value & 0x80) != 0;
-}
-
-static bool ror_at(uint16_t addr, bool carry)
-{
-    uint8_t value = rd8(addr);
-
-    wr8(addr, (uint8_t)((value >> 1) | (carry ? 0x80 : 0)));
-    return (value & 0x01) != 0;
-}
-
-/* CLA; SBC from; STA to: one byte of 0 less a number, the borrow in C. The two may be the same byte. */
-static void negate_byte(MathRegs *r, uint16_t from, uint16_t to)
-{
-    put_sum(r, sub8(0, rd8(from), carry_of(r)));
-    wr8(to, r->a);
-}
+/* What mul_s8 made: the multiply of the sizes, the count of negative operands, and the negation if the count is odd. */
+typedef struct {
+    Mul8 sizes;
+    uint8_t negatives;
+    Sum negation;
+} SignedMul8;
 
 /*
  * @card 03:CD10 mul_s8
@@ -282,13 +319,13 @@ static void negate_byte(MathRegs *r, uint16_t from, uint16_t to)
  * Entry: _AL, _BL. Exit: X the high byte of the sizes' product, Y 0. Count even: A the count's half, C from the multiply in its
  * bit 7, C 0. Odd: A the product's high byte, N, Z, C and V from the negation. V else the multiply's adds', or 0.
  */
-MathRegs mul_s8(MathRegs r)
+static SignedMul8 mul_s8(void)
 {
+    const uint16_t product[2] = { ADDR_OF8(CZP->c.lo), ADDR_OF8(CZP->c.hi) };
+    SignedMul8 out = { { 0, false, false, false }, 0, { 0, false, false } };
     uint8_t multiplicand;
     uint8_t multiplier;
     uint8_t negatives = 0;
-    uint8_t kept;
-    Mul8 m;
 
     multiplicand = RD8(CZP->a.lo);
     if ((multiplicand & 0x80) != 0) {
@@ -300,25 +337,43 @@ MathRegs mul_s8(MathRegs r)
         multiplier = (uint8_t)(0 - multiplier);
         negatives++;
     }
-    put_flag(&r, P_V, false);       /* BIT #$80 */
     push8(negatives);
     jsr_push(0xCD2A);
-    m = mul_u8_ax(multiplicand, multiplier);
+    out.sizes = mul_u8_ax(multiplicand, multiplier);
     jsr_pop();
-    r.flags = mul_flags(r.flags, m);
-    r.x = (uint8_t)(m.product >> 8);
+    out.negatives = pull8();
+    if ((out.negatives & 1) != 0) {
+        out.negation = negate(product, product, 2);
+    }
+    return out;
+}
+
+static MathRegs mul_s8_shim(MathRegs r)
+{
+    SignedMul8 m = mul_s8();
+
+    put_flag(&r, P_V, false);       /* BIT #$80, before the multiply */
+    r.flags = mul_flags(r.flags, m.sizes);
+    r.x = (uint8_t)(m.sizes.product >> 8);
     r.y = 0;
-    kept = pull8();
-    r.a = (uint8_t)((kept >> 1) | (m.carry ? 0x80 : 0));
+    r.a = (uint8_t)((m.negatives >> 1) | (m.sizes.carry ? 0x80 : 0));
     put_nz(&r, r.a);
-    put_flag(&r, P_C, (kept & 1) != 0);
-    if ((kept & 1) != 0) {
-        put_flag(&r, P_C, true);
-        negate_byte(&r, ADDR_OF8(CZP->c.lo), ADDR_OF8(CZP->c.lo));
-        negate_byte(&r, ADDR_OF8(CZP->c.hi), ADDR_OF8(CZP->c.hi));
+    put_flag(&r, P_C, (m.negatives & 1) != 0);
+    if ((m.negatives & 1) != 0) {
+        r.a = m.negation.value;
+        put_nz(&r, r.a);
+        put_flag(&r, P_C, m.negation.carry);
+        put_flag(&r, P_V, m.negation.overflow);
     }
     return r;
 }
+
+/* What a word multiply or divide leaves behind its results: the last byte it loaded or summed, V, and C. */
+typedef struct {
+    uint8_t last;
+    Overflow v;
+    bool carry;
+} WordEnd;
 
 /*
  * @card 03:CD92 mul_u16
@@ -328,49 +383,53 @@ MathRegs mul_s8(MathRegs r)
  * Entry: _AX, _BX; C, which the first ROR takes into the copy (it is shifted out again before the end). Exit: X 0, N 0, Z 1,
  * C the bit last shifted out of _CL; A the last sum's byte, or _AH if there was none; V the last add's, or kept; Y kept.
  */
-MathRegs mul_u16(MathRegs r)
+static WordEnd mul_u16(bool carry_in)
 {
-    bool carry;
-    uint8_t value;
+    const uint16_t multiplier[2] = { ADDR_OF8(CZP->pointer.hi), ADDR_OF8(CZP->pointer.lo) };
+    const uint16_t product[4] = { ADDR_OF8(CZP->d.hi), ADDR_OF8(CZP->d.lo), ADDR_OF8(CZP->c.hi), ADDR_OF8(CZP->c.lo) };
+    WordEnd out = { 0, { false, false }, carry_in };
 
     WR8(CZP->c.lo, 0);
     WR8(CZP->c.hi, 0);
     WR8(CZP->d.lo, 0);
     WR8(CZP->d.hi, 0);
-    value = RD8(CZP->a.lo);
-    WR8(CZP->pointer.lo, value);
-    value = RD8(CZP->a.hi);
-    WR8(CZP->pointer.hi, value);
-    r.a = value;
-    carry = carry_of(&r);
-    for (int x = 16; x > 0; x--) {
-        carry = ror_at(ADDR_OF8(CZP->pointer.hi), carry);
-        carry = ror_at(ADDR_OF8(CZP->pointer.lo), carry);
-        if (carry) {
-            uint8_t left;
-            uint8_t right;
-            Sum sum;
+    out.last = (uint8_t)(word_copy(WORD(CZP->pointer), WORD(CZP->a)) >> 8);
+    for (int round = 0; round < 16; round++) {
+        out.carry = shift_right(multiplier, 2, out.carry);
+        if (out.carry) {
+            WordSum sum = word_add(WORD(CZP->d), WORD(CZP->d), WORD(CZP->b));
 
-            left = RD8(CZP->d.lo);
-            right = RD8(CZP->b.lo);
-            sum = add8(left, right, false);
-            WR8(CZP->d.lo, sum.value);
-            left = RD8(CZP->d.hi);
-            right = RD8(CZP->b.hi);
-            put_sum(&r, add8(left, right, sum.carry));
-            WR8(CZP->d.hi, r.a);
-            carry = carry_of(&r);
+            out.last = (uint8_t)(sum.value >> 8);
+            out.v = (Overflow){ true, sum.overflow };
+            out.carry = sum.carry;
         }
-        carry = ror_at(ADDR_OF8(CZP->d.hi), carry);
-        carry = ror_at(ADDR_OF8(CZP->d.lo), carry);
-        carry = ror_at(ADDR_OF8(CZP->c.hi), carry);
-        carry = ror_at(ADDR_OF8(CZP->c.lo), carry);
+        out.carry = shift_right(product, 4, out.carry);
     }
+    return out;
+}
+
+static MathRegs mul_u16_exit(MathRegs r, WordEnd end)
+{
+    r.a = end.last;
     r.x = 0;
+    put_v(&r, end.v);
     put_nz(&r, 0);
-    put_flag(&r, P_C, carry);
+    put_flag(&r, P_C, end.carry);
     return r;
 }
+
+static MathRegs mul_u16_shim(MathRegs r)
+{
+    return mul_u16_exit(r, mul_u16(carry_of(&r)));
+}
+
+/* What mul_s16 made: the count of negative operands, V from negating one, the multiply, and the product's negation. */
+typedef struct {
+    uint8_t negatives;
+    Overflow operand_v;
+    WordEnd sizes;
+    Sum negation;
+} SignedMul16;
 
 /*
  * @card 03:CD57 mul_s16
@@ -380,42 +439,65 @@ MathRegs mul_u16(MathRegs r)
  * Entry: _AX, _BX; C (as mul_u16 takes it when neither is negative). Exit: X 0, Y the count. Count even: A its half with
  * mul_u16's C in bit 7, C 0, N and Z from A. Odd: A the top byte of the product, N, Z, C and V from the negation.
  */
-MathRegs mul_s16(MathRegs r)
+static SignedMul16 mul_s16(bool carry)
 {
+    const uint16_t a[2] = { ADDR_OF8(CZP->a.lo), ADDR_OF8(CZP->a.hi) };
+    const uint16_t b[2] = { ADDR_OF8(CZP->b.lo), ADDR_OF8(CZP->b.hi) };
+    const uint16_t product[4] = { ADDR_OF8(CZP->c.lo), ADDR_OF8(CZP->c.hi), ADDR_OF8(CZP->d.lo), ADDR_OF8(CZP->d.hi) };
+    SignedMul16 out = { 0, { false, false }, { 0, { false, false }, false }, { 0, false, false } };
     uint8_t value;
-    uint8_t negatives;
 
-    r.y = 0;
     value = RD8(CZP->a.hi);
     if ((value & 0x80) != 0) {
-        put_flag(&r, P_C, true);
-        negate_byte(&r, ADDR_OF8(CZP->a.lo), ADDR_OF8(CZP->a.lo));
-        negate_byte(&r, ADDR_OF8(CZP->a.hi), ADDR_OF8(CZP->a.hi));
-        r.y++;
+        Sum s = negate(a, a, 2);
+
+        carry = s.carry;
+        out.operand_v = overflow_of(s);
+        out.negatives++;
     }
     value = RD8(CZP->b.hi);
     if ((value & 0x80) != 0) {
-        put_flag(&r, P_C, true);
-        negate_byte(&r, ADDR_OF8(CZP->b.lo), ADDR_OF8(CZP->b.lo));
-        negate_byte(&r, ADDR_OF8(CZP->b.hi), ADDR_OF8(CZP->b.hi));
-        r.y++;
+        Sum s = negate(b, b, 2);
+
+        carry = s.carry;
+        out.operand_v = overflow_of(s);
+        out.negatives++;
     }
     jsr_push(0xCD78);
-    r = mul_u16(r);
+    out.sizes = mul_u16(carry);
     jsr_pop();
-    negatives = r.y;
-    r.a = (uint8_t)((negatives >> 1) | (carry_of(&r) ? 0x80 : 0));
+    if ((out.negatives & 1) != 0) {
+        out.negation = negate(product, product, 4);
+    }
+    return out;
+}
+
+static MathRegs mul_s16_shim(MathRegs r)
+{
+    SignedMul16 m = mul_s16(carry_of(&r));
+
+    put_v(&r, m.operand_v);
+    r = mul_u16_exit(r, m.sizes);
+    r.y = m.negatives;
+    r.a = (uint8_t)((m.negatives >> 1) | (m.sizes.carry ? 0x80 : 0));
     put_nz(&r, r.a);
-    put_flag(&r, P_C, (negatives & 1) != 0);
-    if ((negatives & 1) != 0) {
-        put_flag(&r, P_C, true);
-        negate_byte(&r, ADDR_OF8(CZP->c.lo), ADDR_OF8(CZP->c.lo));
-        negate_byte(&r, ADDR_OF8(CZP->c.hi), ADDR_OF8(CZP->c.hi));
-        negate_byte(&r, ADDR_OF8(CZP->d.lo), ADDR_OF8(CZP->d.lo));
-        negate_byte(&r, ADDR_OF8(CZP->d.hi), ADDR_OF8(CZP->d.hi));
+    put_flag(&r, P_C, (m.negatives & 1) != 0);
+    if ((m.negatives & 1) != 0) {
+        r.a = m.negation.value;
+        put_nz(&r, r.a);
+        put_flag(&r, P_C, m.negation.carry);
+        put_flag(&r, P_V, m.negation.overflow);
     }
     return r;
 }
+
+/* A byte divide's results, and what its rounds left. */
+typedef struct {
+    uint8_t quotient;
+    uint8_t remainder;
+    Overflow v;
+    bool carry;     /* the last round subtracted */
+} Div8;
 
 /*
  * @card 03:CDC3 div_u8
@@ -425,46 +507,45 @@ MathRegs mul_s16(MathRegs r)
  * Entry: _AL, _BL. Exit: A the quotient, X the remainder, Y 0, N 0, Z 1, C 1 when the last round subtracted; V the last
  * subtraction's, or kept.
  */
-MathRegs div_u8(MathRegs r)
+static Div8 div_u8(void)
 {
-    uint8_t a;
-    uint8_t x = 0;              /* the remainder, and in A's turns the dividend giving way to the quotient */
-    bool carry = false;
+    Div8 out = { 0, 0, { false, false }, false };
 
-    a = RD8(CZP->a.lo);
-    for (int y = 8; y > 0; y--) {
-        bool bit = (a & 0x80) != 0;
-        uint8_t held;
+    out.quotient = RD8(CZP->a.lo);      /* the dividend, giving way to the quotient bit by bit */
+    for (int round = 0; round < 8; round++) {
+        bool top = (out.quotient & 0x80) != 0;
         uint8_t divisor;
 
-        a = (uint8_t)(a << 1);
-        held = a;               /* SAX: A the remainder, X the dividend */
-        a = x;
-        x = held;
-        a = (uint8_t)((a << 1) | (bit ? 1 : 0));
+        out.quotient = (uint8_t)(out.quotient << 1);
+        out.remainder = (uint8_t)((out.remainder << 1) | (top ? 1 : 0));
         divisor = RD8(CZP->b.lo);
-        carry = a >= divisor;
-        if (carry) {
+        out.carry = out.remainder >= divisor;
+        if (out.carry) {
             Sum difference;
 
             divisor = RD8(CZP->b.lo);
-            difference = sub8(a, divisor, true);
-            a = difference.value;
-            carry = difference.carry;
-            put_flag(&r, P_V, difference.overflow);
-            x++;
+            difference = sub8(out.remainder, divisor, true);
+            out.remainder = difference.value;
+            out.carry = difference.carry;
+            out.v = overflow_of(difference);
+            out.quotient++;
         }
-        held = a;               /* SAX back */
-        a = x;
-        x = held;
     }
-    WR8(CZP->c.lo, a);
-    WR8(CZP->d.lo, x);
-    r.a = a;
-    r.x = x;
+    WR8(CZP->c.lo, out.quotient);
+    WR8(CZP->d.lo, out.remainder);
+    return out;
+}
+
+static MathRegs div_u8_shim(MathRegs r)
+{
+    Div8 d = div_u8();
+
+    r.a = d.quotient;
+    r.x = d.remainder;
     r.y = 0;
+    put_v(&r, d.v);
     put_nz(&r, 0);
-    put_flag(&r, P_C, carry);
+    put_flag(&r, P_C, d.carry);
     return r;
 }
 
@@ -477,45 +558,58 @@ MathRegs div_u8(MathRegs r)
  * Entry: _CX the dividend less its top bit, doubled; C that top bit. Exit: X 0, N 0, Z 1, C the bit last shifted out of _CH; A
  * the last byte loaded; V the last subtraction's, or kept; Y kept.
  */
-MathRegs div_u16_core(MathRegs r)
+static WordEnd div_u16_core(bool carry_in)
 {
-    bool carry = carry_of(&r);
+    const uint16_t remainder[2] = { ADDR_OF8(CZP->d.lo), ADDR_OF8(CZP->d.hi) };
+    const uint16_t quotient[2] = { ADDR_OF8(CZP->c.lo), ADDR_OF8(CZP->c.hi) };
+    WordEnd out = { 0, { false, false }, carry_in };
 
     WR8(CZP->d.lo, 0);
     WR8(CZP->d.hi, 0);
-    for (int x = 16; x > 0; x--) {
+    for (int round = 0; round < 16; round++) {
         uint8_t divisor;
 
-        carry = rol_at(ADDR_OF8(CZP->d.lo), carry);
-        (void)rol_at(ADDR_OF8(CZP->d.hi), carry);
-        r.a = RD8(CZP->d.hi);
+        (void)shift_left(remainder, 2, out.carry);
+        out.last = RD8(CZP->d.hi);
         divisor = RD8(CZP->pointer.hi);
-        if (r.a == divisor) {
-            r.a = RD8(CZP->d.lo);
+        if (out.last == divisor) {
+            out.last = RD8(CZP->d.lo);
             divisor = RD8(CZP->pointer.lo);
         }
-        carry = r.a >= divisor;
-        if (carry) {
-            Sum difference;
+        out.carry = out.last >= divisor;
+        if (out.carry) {
+            WordSum difference = word_sub(WORD(CZP->d), WORD(CZP->d), WORD(CZP->pointer));
 
-            r.a = RD8(CZP->d.lo);
-            divisor = RD8(CZP->pointer.lo);
-            difference = sub8(r.a, divisor, true);
-            WR8(CZP->d.lo, difference.value);
-            r.a = RD8(CZP->d.hi);
-            divisor = RD8(CZP->pointer.hi);
-            put_sum(&r, sub8(r.a, divisor, difference.carry));
-            WR8(CZP->d.hi, r.a);
-            carry = carry_of(&r);
+            out.last = (uint8_t)(difference.value >> 8);
+            out.v = (Overflow){ true, difference.overflow };
+            out.carry = difference.carry;
         }
-        carry = rol_at(ADDR_OF8(CZP->c.lo), carry);
-        carry = rol_at(ADDR_OF8(CZP->c.hi), carry);
+        out.carry = shift_left(quotient, 2, out.carry);
     }
+    return out;
+}
+
+/* The exit of a routine that ends as the word divide's rounds do. */
+static MathRegs div_u16_core_exit(MathRegs r, WordEnd end)
+{
+    r.a = end.last;
     r.x = 0;
+    put_v(&r, end.v);
     put_nz(&r, 0);
-    put_flag(&r, P_C, carry);
+    put_flag(&r, P_C, end.carry);
     return r;
 }
+
+static MathRegs div_u16_core_shim(MathRegs r)
+{
+    return div_u16_core_exit(r, div_u16_core(carry_of(&r)));
+}
+
+/* What div_u16 did: nothing but zeroing the quotient for a divisor of 0, else the rounds. */
+typedef struct {
+    bool by_zero;
+    WordEnd rounds;
+} Div16;
 
 /*
  * @card 03:CE2E div_u16
@@ -524,33 +618,56 @@ MathRegs div_u16_core(MathRegs r)
  * WAITS: no.
  * Entry: _AX, _BX. Exit: divisor 0: A 0, N 0, Z 1, the rest kept. Else as div_u16_core.
  */
-MathRegs div_u16(MathRegs r)
+static Div16 div_u16(void)
 {
+    Div16 out = { false, { 0, { false, false }, false } };
     uint8_t value;
-    bool bit;
+    bool top;
 
     value = RD8(CZP->b.lo);
     value = (uint8_t)(value | RD8(CZP->b.hi));
     if (value == 0) {
         WR8(CZP->c.lo, 0);
         WR8(CZP->c.hi, 0);
+        out.by_zero = true;
+        return out;
+    }
+    word_copy(WORD(CZP->pointer), WORD(CZP->b));
+    value = RD8(CZP->a.lo);
+    top = (value & 0x80) != 0;
+    WR8(CZP->c.lo, (uint8_t)(value << 1));
+    value = RD8(CZP->a.hi);
+    WR8(CZP->c.hi, (uint8_t)((value << 1) | (top ? 1 : 0)));
+    out.rounds = div_u16_core((value & 0x80) != 0);     /* it runs on into the core: not a call */
+    return out;
+}
+
+static MathRegs div_u16_shim(MathRegs r)
+{
+    Div16 d = div_u16();
+
+    if (d.by_zero) {
         r.a = 0;
         put_nz(&r, 0);
         return r;
     }
-    value = RD8(CZP->b.lo);
-    WR8(CZP->pointer.lo, value);
-    value = RD8(CZP->b.hi);
-    WR8(CZP->pointer.hi, value);
-    value = RD8(CZP->a.lo);
-    bit = (value & 0x80) != 0;
-    WR8(CZP->c.lo, (uint8_t)(value << 1));
-    value = RD8(CZP->a.hi);
-    r.a = (uint8_t)((value << 1) | (bit ? 1 : 0));
-    WR8(CZP->c.hi, r.a);
-    put_flag(&r, P_C, (value & 0x80) != 0);
-    return div_u16_core(r);     /* it runs on into the core: not a call */
+    return div_u16_core_exit(r, d.rounds);
 }
+
+/* The flag byte with N and Z from a value. */
+static uint8_t flags_with_nz(uint8_t flags, uint8_t value)
+{
+    flags = (uint8_t)(flags & ~(P_N | P_Z));
+    return (uint8_t)(flags | (value & 0x80) | (value == 0 ? P_Z : 0));
+}
+
+/* What div_s16 left: the flags it pulled last, A, and the remainder's negation if it was made. */
+typedef struct {
+    uint8_t pulled;
+    uint8_t a;
+    bool remainder_negated;
+    Sum negation;
+} SignedDiv16;
 
 /*
  * @card 03:CDDB div_s16
@@ -561,56 +678,75 @@ MathRegs div_u16(MathRegs r)
  * Entry: _AX, _BX. Exit: X 0, Y kept; the flags the second pulled (N the dividend's sign, Z its high byte zero, C and V the
  * caller's) unless the remainder was negated, then N, Z, C and V from that; A the last byte the routine loaded.
  */
-MathRegs div_s16(MathRegs r)
+static SignedDiv16 div_s16(uint8_t flags)
 {
+    const uint16_t a[2] = { ADDR_OF8(CZP->a.lo), ADDR_OF8(CZP->a.hi) };
+    const uint16_t b[2] = { ADDR_OF8(CZP->b.lo), ADDR_OF8(CZP->b.hi) };
+    const uint16_t divisor[2] = { ADDR_OF8(CZP->pointer.lo), ADDR_OF8(CZP->pointer.hi) };
+    const uint16_t quotient[2] = { ADDR_OF8(CZP->c.lo), ADDR_OF8(CZP->c.hi) };
+    const uint16_t remainder[2] = { ADDR_OF8(CZP->d.lo), ADDR_OF8(CZP->d.hi) };
+    SignedDiv16 out = { 0, 0, false, { 0, false, false } };
+    uint8_t high;
+    uint8_t signs;
     uint8_t value;
     bool carry;
+    WordEnd end;
 
-    r.a = RD8(CZP->a.hi);
-    put_nz(&r, r.a);
-    push8(php_byte(r.flags));       /* the dividend's sign: the remainder's */
-    WR8(CZP->c.hi, r.a);
+    high = RD8(CZP->a.hi);
+    push8(php_byte(flags_with_nz(flags, high)));        /* the dividend's sign: the remainder's */
+    WR8(CZP->c.hi, high);
     value = RD8(CZP->b.hi);
-    r.a = (uint8_t)(r.a ^ value);
-    put_nz(&r, r.a);
-    push8(php_byte(r.flags));       /* the signs differ: the quotient's */
-    r.a = RD8(CZP->a.lo);
-    WR8(CZP->c.lo, r.a);
-    r.a = RD8(CZP->a.hi);
-    if ((r.a & 0x80) != 0) {
-        put_flag(&r, P_C, true);
-        negate_byte(&r, ADDR_OF8(CZP->a.lo), ADDR_OF8(CZP->c.lo));
-        negate_byte(&r, ADDR_OF8(CZP->a.hi), ADDR_OF8(CZP->c.hi));
+    signs = (uint8_t)(high ^ value);
+    push8(php_byte(flags_with_nz(flags, signs)));       /* the signs differ: the quotient's */
+    value = RD8(CZP->a.lo);
+    WR8(CZP->c.lo, value);
+    value = RD8(CZP->a.hi);
+    if ((value & 0x80) != 0) {
+        (void)negate(a, quotient, 2);
     }
-    r.a = RD8(CZP->b.lo);
-    WR8(CZP->pointer.lo, r.a);
-    r.a = RD8(CZP->b.hi);
-    WR8(CZP->pointer.hi, r.a);
-    if ((r.a & 0x80) != 0) {
-        put_flag(&r, P_C, true);
-        negate_byte(&r, ADDR_OF8(CZP->b.lo), ADDR_OF8(CZP->pointer.lo));
-        negate_byte(&r, ADDR_OF8(CZP->b.hi), ADDR_OF8(CZP->pointer.hi));
+    value = (uint8_t)(word_copy(WORD(CZP->pointer), WORD(CZP->b)) >> 8);
+    if ((value & 0x80) != 0) {
+        (void)negate(b, divisor, 2);
     }
-    carry = rol_at(ADDR_OF8(CZP->c.lo), false);
-    carry = rol_at(ADDR_OF8(CZP->c.hi), carry);
-    put_flag(&r, P_C, carry);
+    carry = shift_left(quotient, 2, false);
     jsr_push(0xCE11);
-    r = div_u16_core(r);
+    end = div_u16_core(carry);
     jsr_pop();
-    r.flags = pull8();
-    if ((r.flags & P_N) != 0) {
-        put_flag(&r, P_C, true);
-        negate_byte(&r, ADDR_OF8(CZP->c.lo), ADDR_OF8(CZP->c.lo));
-        negate_byte(&r, ADDR_OF8(CZP->c.hi), ADDR_OF8(CZP->c.hi));
+    out.a = end.last;
+    out.pulled = pull8();
+    if ((out.pulled & P_N) != 0) {
+        out.a = negate(quotient, quotient, 2).value;
     }
-    r.flags = pull8();
-    if ((r.flags & P_N) != 0) {
-        put_flag(&r, P_C, true);
-        negate_byte(&r, ADDR_OF8(CZP->d.lo), ADDR_OF8(CZP->d.lo));
-        negate_byte(&r, ADDR_OF8(CZP->d.hi), ADDR_OF8(CZP->d.hi));
+    out.pulled = pull8();
+    if ((out.pulled & P_N) != 0) {
+        out.negation = negate(remainder, remainder, 2);
+        out.remainder_negated = true;
+        out.a = out.negation.value;
+    }
+    return out;
+}
+
+static MathRegs div_s16_shim(MathRegs r)
+{
+    SignedDiv16 d = div_s16(r.flags);
+
+    r.a = d.a;
+    r.x = 0;
+    r.flags = d.pulled;
+    if (d.remainder_negated) {
+        put_nz(&r, d.negation.value);
+        put_flag(&r, P_C, d.negation.carry);
+        put_flag(&r, P_V, d.negation.overflow);
     }
     return r;
 }
+
+/* What the square root's rounds left: the last high subtraction's byte and V, and whether the last round subtracted. */
+typedef struct {
+    uint8_t last;
+    bool overflow;
+    bool carry;
+} SqrtEnd;
 
 /*
  * @card 03:CE89 sqrt_byte
@@ -621,51 +757,53 @@ MathRegs div_s16(MathRegs r)
  * Entry: CardPointerLo; the root, trial and remainder so far. Exit: Y 0, N 0, Z 1, C 1 when the last round subtracted; A and V
  * from the last high subtraction; X kept.
  */
-MathRegs sqrt_byte(MathRegs r)
+static SqrtEnd sqrt_byte(void)
 {
-    bool carry = false;
+    const uint16_t trial[2] = { ADDR_OF8(CZP->copy.hi), ADDR_OF8(CZP->file.lo) };
+    const uint16_t working[3] = { ADDR_OF8(CZP->pointer.lo), ADDR_OF8(CZP->pointer.hi), ADDR_OF8(CZP->copy.lo) };
+    const uint16_t root[1] = { ADDR_OF8(CZP->c.lo) };
+    SqrtEnd out = { 0, false, false };
 
-    for (int y = 4; y > 0; y--) {
-        uint8_t left;
-        uint8_t right;
-        Sum difference;
+    for (int round = 0; round < 4; round++) {
+        WordSum trial_difference;
 
-        (void)rol_at(ADDR_OF8(CZP->c.lo), false);
-        carry = rol_at(ADDR_OF8(CZP->copy.hi), false);
-        (void)rol_at(ADDR_OF8(CZP->file.lo), carry);
+        (void)shift_left(root, 1, false);
+        (void)shift_left(trial, 2, false);
         for (int pair = 0; pair < 2; pair++) {
-            carry = rol_at(ADDR_OF8(CZP->pointer.lo), false);
-            carry = rol_at(ADDR_OF8(CZP->pointer.hi), carry);
-            (void)rol_at(ADDR_OF8(CZP->copy.lo), carry);
+            (void)shift_left(working, 3, false);
         }
         INC8(CZP->copy.hi);
-        left = RD8(CZP->pointer.hi);
-        right = RD8(CZP->copy.hi);
-        difference = sub8(left, right, true);
-        left = RD8(CZP->copy.lo);
-        right = RD8(CZP->file.lo);
-        put_sum(&r, sub8(left, right, difference.carry));
-        carry = carry_of(&r);
-        if (!carry) {
+        /* does the trial go into the remainder? */
+        trial_difference = word_sub(NO_WORD, WORD2(CZP->pointer.hi, CZP->copy.lo), WORD2(CZP->copy.hi, CZP->file.lo));
+        out.carry = trial_difference.carry;
+        if (!out.carry) {
             DEC8(CZP->copy.hi);
         } else {
-            left = RD8(CZP->pointer.hi);
-            right = RD8(CZP->copy.hi);
-            difference = sub8(left, right, true);
-            WR8(CZP->pointer.hi, difference.value);
-            left = RD8(CZP->copy.lo);
-            right = RD8(CZP->file.lo);
-            put_sum(&r, sub8(left, right, difference.carry));
-            WR8(CZP->copy.lo, r.a);
-            carry = carry_of(&r);
+            trial_difference = word_sub(WORD2(CZP->pointer.hi, CZP->copy.lo), WORD2(CZP->pointer.hi, CZP->copy.lo),
+                                        WORD2(CZP->copy.hi, CZP->file.lo));
+            out.carry = trial_difference.carry;
             INC8(CZP->copy.hi);
             INC8(CZP->c.lo);
         }
+        out.last = (uint8_t)(trial_difference.value >> 8);
+        out.overflow = trial_difference.overflow;
     }
+    return out;
+}
+
+static MathRegs sqrt_exit(MathRegs r, SqrtEnd end)
+{
+    r.a = end.last;
     r.y = 0;
+    put_flag(&r, P_V, end.overflow);
     put_nz(&r, 0);
-    put_flag(&r, P_C, carry);
+    put_flag(&r, P_C, end.carry);
     return r;
+}
+
+static MathRegs sqrt_byte_shim(MathRegs r)
+{
+    return sqrt_exit(r, sqrt_byte());
 }
 
 /*
@@ -675,7 +813,7 @@ MathRegs sqrt_byte(MathRegs r)
  * WAITS: no.
  * Entry: _AX. Exit: as sqrt_byte.
  */
-MathRegs sqrt_u16(MathRegs r)
+static SqrtEnd sqrt_u16(void)
 {
     uint8_t value;
 
@@ -686,15 +824,24 @@ MathRegs sqrt_u16(MathRegs r)
     WR8(CZP->c.lo, 0);
     value = RD8(CZP->a.hi);
     WR8(CZP->pointer.lo, value);
-    r.a = value;
     jsr_push(0xCE85);
-    r = sqrt_byte(r);
+    (void)sqrt_byte();
     jsr_pop();
     value = RD8(CZP->a.lo);
     WR8(CZP->pointer.lo, value);
-    r.a = value;
-    return sqrt_byte(r);        /* it runs on into sqrt_byte: not a call */
+    return sqrt_byte();         /* it runs on into sqrt_byte: not a call */
 }
+
+static MathRegs sqrt_u16_shim(MathRegs r)
+{
+    return sqrt_exit(r, sqrt_u16());
+}
+
+/* A sine, for an angle the table holds. */
+typedef struct {
+    bool in_range;
+    uint8_t value;
+} Sine;
 
 /*
  * @card 03:CEC8 sin_byte
@@ -704,19 +851,42 @@ MathRegs sqrt_u16(MathRegs r)
  * Entry: A the angle. Exit: below 87: A the sine, X the angle, N and Z from A, C 0. Else A the angle, C 1, N and Z from A less
  * 87. Y, V kept.
  */
-MathRegs sin_byte(MathRegs r)
+static Sine sin_byte(uint8_t angle)
 {
-    put_nz(&r, (uint8_t)(r.a - SIN_LIMIT));
-    put_flag(&r, P_C, r.a >= SIN_LIMIT);
-    if (r.a >= SIN_LIMIT) {
+    Sine out = { angle < SIN_LIMIT, angle };
+
+    if (out.in_range) {
+        out.value = RD8_IDX(COL(CMATHTABLES->sin), angle);
+    }
+    return out;
+}
+
+/* sin_byte's exit for the angle it was given. */
+static MathRegs sine_exit(MathRegs r, uint8_t angle, Sine s)
+{
+    if (!s.in_range) {
+        r.a = angle;
+        put_nz(&r, (uint8_t)(angle - SIN_LIMIT));
+        put_flag(&r, P_C, true);
         return r;
     }
-    r.x = r.a;
-    r.a = RD8_IDX(COL(CMATHTABLES->sin), r.x);
+    r.x = angle;
+    r.a = s.value;
     put_nz(&r, r.a);
     put_flag(&r, P_C, false);
     return r;
 }
+
+static MathRegs sin_byte_shim(MathRegs r)
+{
+    return sine_exit(r, r.a, sin_byte(r.a));
+}
+
+/* A cosine: the angle it asked the sine of, with V from making it, and the sine. */
+typedef struct {
+    Sum angle;
+    Sine sine;
+} Cosine;
 
 /*
  * @card 03:CEC3 cos_byte
@@ -725,11 +895,28 @@ MathRegs sin_byte(MathRegs r)
  * WAITS: no.
  * Entry: A the angle. Exit: as sin_byte for 90 less it; V from that addition.
  */
-MathRegs cos_byte(MathRegs r)
+static Cosine cos_byte(uint8_t angle)
 {
-    put_sum(&r, add8((uint8_t)(r.a ^ 0xFF), RIGHT_ANGLE, true));
-    return sin_byte(r);         /* it runs on into sin_byte: not a call */
+    Cosine out;
+
+    out.angle = add8((uint8_t)(angle ^ 0xFF), RIGHT_ANGLE, true);
+    out.sine = sin_byte(out.angle.value);       /* it runs on into sin_byte: not a call */
+    return out;
 }
+
+static MathRegs cos_byte_shim(MathRegs r)
+{
+    Cosine c = cos_byte(r.a);
+
+    put_flag(&r, P_V, c.angle.overflow);
+    return sine_exit(r, c.angle.value, c.sine);
+}
+
+/* An arctangent, and the bit its rotates of _AX left in C. */
+typedef struct {
+    uint8_t angle;
+    bool carry;
+} Arctangent;
 
 /*
  * @card 03:CED2 atan_byte
@@ -738,16 +925,25 @@ MathRegs cos_byte(MathRegs r)
  * WAITS: no.
  * Entry: X; _AX and C (rotated). Exit: A the angle, N and Z from it; C the bit the last ROR took from _AL; X, Y, V kept.
  */
-MathRegs atan_byte(MathRegs r)
+static Arctangent atan_byte(uint8_t index, bool carry)
 {
-    bool carry;
+    const uint16_t high_then_low[2] = { ADDR_OF8(CZP->a.hi), ADDR_OF8(CZP->a.lo) };
+    const uint16_t low[1] = { ADDR_OF8(CZP->a.lo) };
+    Arctangent out;
 
-    carry = ror_at(ADDR_OF8(CZP->a.hi), carry_of(&r));
-    carry = ror_at(ADDR_OF8(CZP->a.lo), carry);
-    carry = ror_at(ADDR_OF8(CZP->a.lo), carry);
-    r.a = RD8_IDX(COL(CMATHTABLES->atan), r.x);
+    carry = shift_right(high_then_low, 2, carry);
+    out.carry = shift_right(low, 1, carry);
+    out.angle = RD8_IDX(COL(CMATHTABLES->atan), index);
+    return out;
+}
+
+static MathRegs atan_byte_shim(MathRegs r)
+{
+    Arctangent t = atan_byte(r.x, carry_of(&r));
+
+    r.a = t.angle;
     put_nz(&r, r.a);
-    put_flag(&r, P_C, carry);
+    put_flag(&r, P_C, t.carry);
     return r;
 }
 
@@ -771,62 +967,62 @@ static MathRegs math_entry(MathRegs r, uint16_t map_return, uint16_t call_return
 
 void abi_mul_s8(void)
 {
-    math_regs_exit_shim(mul_s8(math_regs_entry()));
+    math_regs_exit_shim(mul_s8_shim(math_regs_entry()));
 }
 
 void abi_mul_u16(void)
 {
-    math_regs_exit_shim(mul_u16(math_regs_entry()));
+    math_regs_exit_shim(mul_u16_shim(math_regs_entry()));
 }
 
 void abi_mul_s16(void)
 {
-    math_regs_exit_shim(mul_s16(math_regs_entry()));
+    math_regs_exit_shim(mul_s16_shim(math_regs_entry()));
 }
 
 void abi_div_u8(void)
 {
-    math_regs_exit_shim(div_u8(math_regs_entry()));
+    math_regs_exit_shim(div_u8_shim(math_regs_entry()));
 }
 
 void abi_div_u16_core(void)
 {
-    math_regs_exit_shim(div_u16_core(math_regs_entry()));
+    math_regs_exit_shim(div_u16_core_shim(math_regs_entry()));
 }
 
 void abi_div_u16(void)
 {
-    math_regs_exit_shim(div_u16(math_regs_entry()));
+    math_regs_exit_shim(div_u16_shim(math_regs_entry()));
 }
 
 void abi_div_s16(void)
 {
-    math_regs_exit_shim(div_s16(math_regs_entry()));
+    math_regs_exit_shim(div_s16_shim(math_regs_entry()));
 }
 
 void abi_sqrt_byte(void)
 {
-    math_regs_exit_shim(sqrt_byte(math_regs_entry()));
+    math_regs_exit_shim(sqrt_byte_shim(math_regs_entry()));
 }
 
 void abi_sqrt_u16(void)
 {
-    math_regs_exit_shim(sqrt_u16(math_regs_entry()));
+    math_regs_exit_shim(sqrt_u16_shim(math_regs_entry()));
 }
 
 void abi_sin_byte(void)
 {
-    math_regs_exit_shim(sin_byte(math_regs_entry()));
+    math_regs_exit_shim(sin_byte_shim(math_regs_entry()));
 }
 
 void abi_cos_byte(void)
 {
-    math_regs_exit_shim(cos_byte(math_regs_entry()));
+    math_regs_exit_shim(cos_byte_shim(math_regs_entry()));
 }
 
 void abi_atan_byte(void)
 {
-    math_regs_exit_shim(atan_byte(math_regs_entry()));
+    math_regs_exit_shim(atan_byte_shim(math_regs_entry()));
 }
 
 /*
@@ -839,7 +1035,7 @@ void abi_atan_byte(void)
  */
 MathRegs ma_mul8s(MathRegs r)
 {
-    return math_entry(r, 0xFDC1, 0xFDC4, mul_s8);
+    return math_entry(r, 0xFDC1, 0xFDC4, mul_s8_shim);
 }
 
 void abi_ma_mul8s(void)
@@ -857,7 +1053,7 @@ void abi_ma_mul8s(void)
  */
 MathRegs ma_mul16s(MathRegs r)
 {
-    return math_entry(r, 0xFDCF, 0xFDD2, mul_s16);
+    return math_entry(r, 0xFDCF, 0xFDD2, mul_s16_shim);
 }
 
 void abi_ma_mul16s(void)
@@ -875,7 +1071,7 @@ void abi_ma_mul16s(void)
  */
 MathRegs ma_mul16u(MathRegs r)
 {
-    return math_entry(r, 0xFDD6, 0xFDD9, mul_u16);
+    return math_entry(r, 0xFDD6, 0xFDD9, mul_u16_shim);
 }
 
 void abi_ma_mul16u(void)
@@ -893,7 +1089,7 @@ void abi_ma_mul16u(void)
  */
 MathRegs ma_div8u(MathRegs r)
 {
-    return math_entry(r, 0xFDDD, 0xFDE0, div_u8);
+    return math_entry(r, 0xFDDD, 0xFDE0, div_u8_shim);
 }
 
 void abi_ma_div8u(void)
@@ -911,7 +1107,7 @@ void abi_ma_div8u(void)
  */
 MathRegs ma_div16s(MathRegs r)
 {
-    return math_entry(r, 0xFDE4, 0xFDE7, div_s16);
+    return math_entry(r, 0xFDE4, 0xFDE7, div_s16_shim);
 }
 
 void abi_ma_div16s(void)
@@ -930,7 +1126,7 @@ void abi_ma_div16s(void)
  */
 MathRegs ma_div16u(MathRegs r)
 {
-    return math_entry(r, 0xFDEB, 0xFDEE, div_u16);
+    return math_entry(r, 0xFDEB, 0xFDEE, div_u16_shim);
 }
 
 void abi_ma_div16u(void)
@@ -948,7 +1144,7 @@ void abi_ma_div16u(void)
  */
 MathRegs ma_sqrt(MathRegs r)
 {
-    return math_entry(r, 0xFDF2, 0xFDF5, sqrt_u16);
+    return math_entry(r, 0xFDF2, 0xFDF5, sqrt_u16_shim);
 }
 
 void abi_ma_sqrt(void)
@@ -966,7 +1162,7 @@ void abi_ma_sqrt(void)
  */
 MathRegs ma_cos(MathRegs r)
 {
-    return math_entry(r, 0xFDF9, 0xFDFC, cos_byte);
+    return math_entry(r, 0xFDF9, 0xFDFC, cos_byte_shim);
 }
 
 void abi_ma_cos(void)
@@ -984,7 +1180,7 @@ void abi_ma_cos(void)
  */
 MathRegs ma_sin(MathRegs r)
 {
-    return math_entry(r, 0xFE00, 0xFE03, sin_byte);
+    return math_entry(r, 0xFE00, 0xFE03, sin_byte_shim);
 }
 
 void abi_ma_sin(void)
@@ -1002,7 +1198,7 @@ void abi_ma_sin(void)
  */
 MathRegs ma_atni(MathRegs r)
 {
-    return math_entry(r, 0xFE07, 0xFE0A, atan_byte);
+    return math_entry(r, 0xFE07, 0xFE0A, atan_byte_shim);
 }
 
 void abi_ma_atni(void)

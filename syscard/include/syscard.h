@@ -204,18 +204,6 @@ typedef struct {
     uint8_t a, x, y, flags;
 } MathRegs;
 
-MathRegs mul_s8(MathRegs r);
-MathRegs mul_u16(MathRegs r);
-MathRegs mul_s16(MathRegs r);
-MathRegs div_u8(MathRegs r);
-MathRegs div_u16_core(MathRegs r);
-MathRegs div_u16(MathRegs r);
-MathRegs div_s16(MathRegs r);
-MathRegs sqrt_byte(MathRegs r);
-MathRegs sqrt_u16(MathRegs r);
-MathRegs sin_byte(MathRegs r);
-MathRegs cos_byte(MathRegs r);
-MathRegs atan_byte(MathRegs r);
 MathRegs ma_mul8s(MathRegs r);
 MathRegs ma_mul16s(MathRegs r);
 MathRegs ma_mul16u(MathRegs r);

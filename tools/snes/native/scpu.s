@@ -324,18 +324,7 @@ Nmi:
     stz IR+FrameReady
     lda IR+VCgDirty
     beq :+
-    stz IR+VCgDirty
-    stz $2121
-    ldx #$2200                  ; the background colours from the SA-1's buffer in BW-RAM (the sprites' go with
-    stx $4300                   ; their table: OamPart)
-    ldx #.loword(CgBuf)
-    stx $4302
-    lda #^CgBuf
-    sta $4304
-    ldx #$0100
-    stx $4305
-    lda #$01
-    sta $420B
+    jsr MoveBgPalettes
 :
 .ifdef DIAG
     ldy #24
@@ -400,6 +389,78 @@ Nmi:
     plx
     pla
     rti
+
+; The background palettes the SA-1 changed (VCgDirty, bit p palette p): each run of consecutive changed palettes one
+; DMA from CgBuf (32 bytes a palette) into CGRAM 16p on (ANALYSIS-STAGE0.md 3.13). A (8-bit) VCgDirty on entry.
+MoveBgPalettes:
+    .a8
+    .i16
+    stz IR+VCgDirty
+    sta SprT                    ; the bits left (palette Y's bit next)
+    ldx #$2200                  ; one register: $2122
+    stx $4300
+    lda #^CgBuf
+    sta $4304
+    ldy #$0000                  ; the palette
+@p:
+    cpy #$0008
+    beq @done
+    lsr SprT
+    bcs @run
+    iny
+    bra @p
+@run:
+    tya                         ; the run's first palette: CGRAM 16p, CgBuf + 32p
+    asl a
+    asl a
+    asl a
+    asl a
+    sta $2121
+    rep #$20
+    .a16
+    tya
+    asl a
+    asl a
+    asl a
+    asl a
+    asl a
+    clc
+    adc #.loword(CgBuf)
+    sta $4302
+    lda #$0020
+    sta SprT+2                  ; its bytes
+    sep #$20
+    .a8
+    iny
+@more:
+    cpy #$0008
+    beq @go
+    lsr SprT
+    bcc @gon                    ; palette Y unchanged: the run ends (its bit taken)
+    rep #$20
+    .a16
+    lda SprT+2
+    clc
+    adc #$0020
+    sta SprT+2
+    sep #$20
+    .a8
+    iny
+    bra @more
+@gon:
+    iny
+@go:
+    rep #$20
+    .a16
+    lda SprT+2
+    sta $4305
+    sep #$20
+    .a8
+    lda #$01
+    sta $420B
+    bra @p
+@done:
+    rts
 
 ; BG1's tilemap: the S-CPU moves the changed part either by groups of four rows (VMapDirty, 16 bits: each group two
 ; 256-byte blocks, its left screen's and its right's, from MapBuf in the SNES's layout; at most six a vertical

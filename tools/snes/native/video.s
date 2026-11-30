@@ -149,8 +149,8 @@ NativeBatEntry:
     ora f:NativeScratch+2
     rts
 
-; A (16-bit) a PC Engine colour, X (16-bit) its index (0-$1FF): into CgBuf, CGRAM marked changed. 16-bit A
-; and X; A and X kept.
+; A (16-bit) a PC Engine colour, X (16-bit) its index (0-$1FF): into CgBuf; a background colour that changes marks
+; its palette's bit in VCgDirty (bit p: CGRAM colours 16p-16p+15). 16-bit A and X; A and X kept.
 .a8
 .i8
 NativeColour:
@@ -241,9 +241,27 @@ NativeColour:
     asl a
     tax
     lda 1,s
+    cmp f:CgBuf,x
+    beq :+                      ; the same colour: its palette not marked
     sta f:CgBuf,x
+    txa                         ; the palette changed: its bit in VCgDirty (ANALYSIS-STAGE0.md 3.13)
+    lsr a
+    lsr a
+    lsr a
+    lsr a
+    lsr a                       ; byte offset / 32: the palette (0-7)
+    tax
+    sep #$20
+    .a8
+    lda f:Bit8T,x
+    ora f:VCgDirty
+    sta f:VCgDirty
+    rep #$20
+    .a16
 :   pla
-    bra @dirty
+    plx
+    pla
+    rts
 @spr:
     ; a sprite colour: into the PC Engine palette's shadow, and into the SNES palette it has this frame if any
     ; (sprites.s gives the PC Engine's sixteen sprite palettes the SNES's eight as they are used)
@@ -277,18 +295,14 @@ NativeColour:
     ora #$0100
     tax
     lda 1,s
-    sta f:CgBuf,x
+    sta f:CgBuf,x               ; (the sprites' colours go with their table, objsprites.s Finish: no BG bit)
 :   pla
-@dirty:
-    sep #$20
-    .a8
-    lda #$01
-    sta f:VCgDirty
-    rep #$20
-    .a16
     plx
     pla
     rts
+
+Bit8T:
+    .byte $01, $02, $04, $08, $10, $20, $40, $80
 
 ; a three-bit value v (16-bit A) -> five bits: (v << 2) | (v >> 1)
 .a8

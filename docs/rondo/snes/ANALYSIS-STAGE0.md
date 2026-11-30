@@ -583,6 +583,23 @@ The design of 3.10 at two a start (a run 280 + 528 a half):
    left. The sprites' room then grows by the background's share in those vertical blanks; the map's moves would need
    their own budget.
 
+### 3.13 The background colours' interface (built)
+
+One owner holds the vertical blank's budget. The background colours reach CGRAM through this interface, and any
+writer of them (today video.s NativeColour; its native port at build time) keeps to it:
+
+| | |
+|---|---|
+| the colours | **CgBuf**, $40:0000-$40:00FF: the eight background palettes as CGRAM words (BGR555), palette p at 32p |
+| the marks | **VCgDirty**, I-RAM $00:3226, one byte: **bit p set = palette p changed** since the last upload |
+| the writer | stores a colour into CgBuf, and sets its palette's bit **only when the word differs** from what is there |
+| the upload | scpu.s MoveBgPalettes, in the NMI of a finished frame (FrameReady): each run of consecutive marked palettes one DMA (CGRAM 16p, CgBuf + 32p, 32 bytes a palette), then VCgDirty 0 |
+
+The sprite colours are not part of it: they go with their table (objsprites.s Finish, HandOver).
+
+Checked: the cart with the interface against the one before it (the same tree, the three files swapped), no input,
+3,000 frames. Background CGRAM, sprite CGRAM, VRAM and OAM are identical at every one of 30 dumps.
+
 ## 4. Candidate designs, computed against the demand
 
 All keep BG1 in T0 (map) and T1 (tiles): the measured background never needs more, and stage 0's map changes

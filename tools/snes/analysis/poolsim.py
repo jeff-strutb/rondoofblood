@@ -266,7 +266,9 @@ def check(new, snap):
 NOMERGE = "--nomerge" in sys.argv
 AHEAD = sys.argv[sys.argv.index("--ahead") + 1] if "--ahead" in sys.argv else None   # the animation trace
 WINDOW = int(sys.argv[sys.argv.index("--window") + 1]) if "--window" in sys.argv else 3
-LAZY = "--lazy" in sys.argv             # units kept until their places are wanted (not freed at count 0)
+LAZY = "--lazy" in sys.argv
+MOVECUT = "--movecut" in sys.argv       # option 1: a band line per table
+FREECUT = "--freecut" in sys.argv       # ... anywhere in 40-200 (the gallop's plan not holding it)             # units kept until their places are wanted (not freed at count 0)
 PRELOAD = "--preload" in sys.argv       # Death's next frame loaded ahead (option 1)
 PRE_KINDS = {int(k, 16) for k in sys.argv[sys.argv.index("--kinds") + 1].split(",")} if "--kinds" in sys.argv \
     else {0x27}
@@ -427,6 +429,9 @@ def account3(objt, path):
     C.DYN = {0, 1, 3, 4, 8}
     new_, other, snap, vbs = tables(path)
     per_u = C.per_table(objt, path)
+    if MOVECUT:                                  # option 1: each table's band line where it uploads least
+        per_p = C.per_table_pieces(objt, path)
+        account3.cuts = []
     pre_u = C.per_table(objt, path, kinds=PRE_KINDS) if PRELOAD else {}
     ahead_u = C.per_table_ahead(objt, AHEAD, path, WINDOW) if AHEAD else {}
     # the spread preload: Death's units new at a frame change (in the next table, not the one before) shared over
@@ -453,6 +458,20 @@ def account3(objt, path):
     peak = [0, 0]
     for s in sorted(per_u):
         us = per_u[s]
+        if MOVECUT and s in per_p:
+            ps = per_p[s]
+            lo, hi = C.cut_range(ps) if not FREECUT else (40, 200)
+            cands = {120} if lo > hi else ({lo, hi, 120} & set(range(lo, hi + 1))) | {
+                c for y, sz, u, st in ps if u is not None for c in (y - 2, y + sz + 2) if lo <= c <= hi}
+            def newhalves(cut):
+                n = 0
+                for u in C.band_units(ps, cut):
+                    if u not in pool.where:
+                        n += (8 if u & 0x8000 else 2) * (2 if u & 0x3000 == 0x3000 else 1)
+                return n
+            best = min(sorted(cands), key=lambda c: (newhalves(c), abs(c - 120)))
+            us = C.band_units(ps, best)
+            account3.cuts.append(best)
         # the preload: Death's units of the next table, placed now (uploaded with this table) and kept for it
         pre = spread.get(s, []) if PRELOAD else []
         if AHEAD:                                # the lookahead: what the listed objects will want, best effort

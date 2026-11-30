@@ -231,3 +231,71 @@ def per_table_ahead(objt, animt, pct, window=3):
                     want.setdefault(u, ahead)
         out[s_] = want
     return out
+
+
+def pieces(game, irf):
+    """the table's drawn pieces in OAM order: (y, size, unit without band, set) for the dynamic ones, (y, size, None,
+    set) for sets 5 and 6 (their band fixed by the build: 120)"""
+    out, n = [], 0
+    for e in W.write(game, irf):
+        if e.get("bad"):
+            continue
+        for y, x, cell, big, hf, vf in W.snes_objs(e):
+            sz = 32 if big else 16
+            if not (y + sz > 0 and y < 224 and x + sz > 0 and x < 256):
+                continue
+            if e["set"] in (5, 6):
+                n += 1
+                out.append((y, sz, None, e["set"]))
+                continue
+            if n >= 128:
+                continue
+            n += 1
+            if e["set"] in DYN:
+                out.append((y, sz, (cell & 0x1FF) | (0x8000 if big else 0), e["set"]))
+    return out
+
+
+def band_units(ps, cut):
+    """the units of the pieces with the band line at cut (2 lines' margin each side), in order"""
+    out = {}
+    for y, sz, u, st in ps:
+        if u is None:
+            continue
+        b = 0x1000 if y + sz <= cut - 2 else 0x2000 if y >= cut + 2 else 0x3000
+        out.setdefault(u | b, None)
+    return list(out)
+
+
+def cut_range(ps):
+    """the lines the band line may take: every set 5 or 6 piece kept in the band the build gave it (line 120)"""
+    lo, hi = 40, 200
+    for y, sz, u, st in ps:
+        if u is not None:
+            continue
+        if y + sz <= 118:                        # the build's top band: above the line
+            lo = max(lo, y + sz + 2)
+        elif y >= 122:                           # its lower band: below
+            hi = min(hi, y - 2)
+    return lo, hi
+
+
+def per_table_pieces(objt, pct):
+    states = []
+    last = None
+    for mode, g, game, irf, ob in D.frames(objt):
+        if mode == 5 and g is not None and g != last:
+            states.append((g, game, irf))
+            last = g
+    gm = gmap(pct)
+    out, k = {}, 0
+    for s_ in sorted(gm):
+        gl = gm[s_]
+        j = k
+        while j < len(states) and states[j][0] & 0xFF != gl:
+            j += 1
+        if j - k > 64 or j >= len(states):
+            continue
+        out[s_] = pieces(states[j][1], states[j][2])
+        k = j
+    return out

@@ -134,6 +134,26 @@ ending, and the continue screen (59 frames only).
   step), the mask stretch at Death's arrival (MaskVramRowsRandom: $40 words a call), Richter's death rows
   (ClearStageBitRows: four words a call, four calls); all into sprite cells, re-uploaded to their places.
 
+### 1.5 The continue screen (game over: mode 7, ModeDead; overlay 004D, `src/rondo/menu/continue_screen.c`)
+
+From the C (no run reached it but for 59 frames):
+- **Objects:** the eight letters of the message (sprite set 5, frames $0D-$14 = 13-20, one 16 x 16 cell each, at X $48
+  on, Y $59; ContinueStartRichter / ContinueStartMaria) and the cursor (slot 8, set 3 frame 4, blinking every fourth
+  frame by script, ContinueCursorBlink): 9 objects, 9 cells. Nothing of the stage is drawn (ContinueClear empties the
+  enemy slots and the raster effect).
+- **Generated letter graphics:** the letters' cells are the PC Engine's VRAM $6E00 on ($40 words a letter: cells
+  $1B8-$1BF; LetterPlace). ContinueBegin clears them (ClearVramRows: 8 rows of $40 zero words, 1 KB). Richter's: each
+  letter waits twice its number in frames, then for 16 steps writes four words a frame (WriteLetterColumn: columns $0F,
+  $1F, $2F, $3F less the step, from its pattern at $B754), a pixel lower each step: at most 8 letters x 4 words a frame.
+  Maria's: each step copies the letter's 128-byte pattern ($BB54) into StageMaskBuffer's two planes, stretches it from
+  the middle (StretchLetterPlanes) and turns it (TurnLetterPlanes: transpose, stretch, transpose back) by eight times
+  its step, and writes the whole cell (MariaLetterReveal): at most 8 cells (1 KB) a frame, and all 8 at once on RUN.
+  Each letter's image is a pure function of (letter, step): no input or random reaches it, only when it is shown.
+- **Background:** the menu by script (ContinueShowMenu: script $0E) and, without a third choice, one line blanked
+  ($20 words of tile $0110 at $0540).
+- **The stage's end:** by Jeff's ruling it restarts stage 0 (the sound session is building it), so the stage's ending
+  hands over to stage 0's own start, not to another stage's demand.
+
 ## 2. Capacity (the SNES and the SA-1)
 
 Sources: Martin Korth, *fullsnes* (problemkaputt.de/fullsnes.htm: "SNES PPU Sprites (OBJs)", "SNES PPU Video Memory
@@ -205,6 +225,23 @@ pieces; the measured demand is 1.3's.
 | **E** Death or $2D drawn on BG2 | | | measured before (PLAN 4c): not pixel-exact (two sprite palettes in a tile) and 44-74 KB of tiles | | rejected |
 | **F** software composition by the SA-1 (a bitmap per object, character conversion DMA) | a bounding box of tiles per object: Death's ~13 x 13 tiles (42 cells) against his 23 | | worse in VRAM and in uploads | whole boxes each frame | no gain here |
 | **G** another size pair (16x32/32x64) | fewer objects for the 16x64 trunk (the 135 OAM entries at g 1-2) | | breaks 16 x 16 pieces | | only as a per-frame switch at the stage's first two frames |
+
+**The continue screen's letters** (1.5): three ways, all within one vertical blank (nothing else is uploaded on that
+screen; 8 cells = 16 halves at 932 clocks = ~15,000 clocks, 11 lines of the 37):
+- **L1, the edits as built for the stage's** (vram.s: each PC Engine word written into the cell's SNES-form copy in
+  BW-RAM, the cell re-uploaded): exact by construction, the hand-ported letter code unchanged; per frame at most 8
+  cells. Maria's stretch and turn run on the SA-1 as the original's (bit transposes of 16 tiles a step).
+- **L2, the images built at build time**: each (letter, step) image computed once from the patterns by the C's own
+  steps (Richter's 8 x 16, Maria's 8 x 32 and the whole letters: ~400 cells, ~50 KB of ROM); the hand-ported code keeps
+  every counter and position and posts the image of the step it reaches, eight side by side in one cell row (one DMA of
+  the top halves and one of the bottom). No SA-1 work for the transforms; StageMaskBuffer, which the original uses as
+  scratch for Maria's, is then not written (to check against the RAM rule: nothing reads it after).
+- **L3, the SA-1's character conversion DMA** (type 1): the letters drawn as a linear bitmap in BW-RAM (a stretch and a
+  turn are then byte moves, not bit transposes) and converted to 4bpp tiles as the S-CPU's DMA reads them. Same VRAM
+  traffic as L1; its timing on bsnes not measured here (a test like costtest.s with the SA-1 would be the next
+  measurement).
+Recommended for the letters: **L2** (exact, no run-time transform, 2 DMAs a frame), L1 as the fallback the cart can
+run today.
 
 B over A1, computed: the input-driven room per band doubles (64 each instead of 62 shared by both), the gallop's loop
 needs no reservation (0 reloads instead of 80-404 a period), and T7 becomes useful (the lower band's base T4 reaches

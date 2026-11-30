@@ -1484,6 +1484,7 @@ NATIVE_TABLES = {      # entries None: as many as codemap read
     "ByState025CECE": ("ScriptByWaveThenByStateBECE", 0xBECE, None),
     "ByState0250BB": ("StageGateByState", 0x99CD, None),
     "ScriptKindSteps": ("RunScriptSlotByKind", 0x82DB, None),        # by kind less one
+    "HitTestObjectHandlers": ("HitTestObject", 0x9525, None),     # by OBJ_WORK_N less one (hit_test.s)
     # Richter's (richter_state.s), jumped through by JMP (NJ_<name>,X)
     "PlayerStartHandlers": ("RichterStart", 0xA116, 4),                 # by zField8A
     "PlayerStateHandlers": ("RichterStateFrame", 0xA27E, 13),           # by OBJ_STATE
@@ -1561,6 +1562,8 @@ SET_B |= set("""
     StepListThenSpawnUntilHurt StepListSlowSideways LoadRecordFlashByNumberThenMoveOrClear LoadRecordRandomLiftThenMoveOrClear StepListMarksThenSound74AtC8 SpinThenCountDownToState
     SpinThenCountDownToPhase80 SpinThenCountPhaseDown SpinThenCountWordDown StageDropFly StageFlyerSlow loose_0259_329
     loose_0259_36D loose_0259_72C""".split())
+# The object loop, the hits, and AdvanceScrollX on native addressing (native/objloop.s).
+SET_B |= {"RunObjects", "ObjectHit", "HitTestObject", "AdvanceScrollX"}
 # Set C (stage frame, camera, scroll, layers), hand-ported (native/stage.s).
 SET_C = {"RunScriptSlotByKind"}
 

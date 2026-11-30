@@ -1,0 +1,465 @@
+#!/usr/bin/env python3
+"""poolsim.py -- the dynamic pool's layout simulated against the cart's own tables (ANALYSIS-STAGE0.md 3.10), from a
+pctrace with the place table (vbmodel.py's samples plus PlaceUnit, $42:4800, 256 bytes): each table's new units (the
+held ring's posts for it, their units read from the place table after them), the units resident after it (the place
+table at a vertical blank whose last finished table it is, less the next table's new units), then a layout run again
+over that sequence: where each new unit goes, the row runs its uploads make (each run one chained channel pair:
+170 + 528 a cell's half), and whether the vertical blank that shows the table has the room (vbmodel's start line, the
+lists' savings, 1,020 of set-up, line 262).
+
+    python3 tools/snes/analysis/poolsim.py TRACE LAYOUT [--check]
+LAYOUT: cart (first fit, Richter at 24-33: --check compares its places with the cart's), runs (quads aligned from the
+top, singles from the bottom, a table's new singles in row runs; Richter's block in rows 6-7).
+"""
+import collections
+import struct
+import sys
+import os
+
+sys.path.insert(0, os.path.dirname(__file__))
+import vbmodel as V
+
+LINE = 1364
+REC = 256 + 2048 + 0x440 + 0x480 + 0x100
+RUN0, HALF = 218, 528                 # a run: its channel pair and its size read from the list (costs.txt: 698 a lone half + 48); a cell's half (64 bytes)
+SETUP = 1020
+
+
+def samples(path):
+    """(line after the lists' savings, I-RAM, held ring, place table) per vertical blank"""
+    d = open(path, "rb").read()
+    lines = [l for l, ir, r2 in V.vblanks(path, True)]
+    i, k = 0, 0
+    while i < len(d):
+        t, kk = struct.unpack_from("<II", d, i)
+        i += 8
+        if kk == 0:
+            i += 258
+            continue
+        ir, r2, pu = d[i:i + 256], d[i + 256:i + 2304], d[i + 2304 + 0x440 + 0x480:i + REC]
+        i += REC
+        yield lines[k], ir, r2, [pu[2 * j] | pu[2 * j + 1] << 8 for j in range(128)]
+        k += 1
+
+
+def cellsrc():
+    bw = open(os.path.join(os.path.dirname(__file__), "../../../build/snes/analysis/kill/k3000.bwram"), "rb").read()
+    cs = bw[0x1000:0x1600]
+    m = {}
+    for c in range(0x200):
+        a = cs[3 * c] | cs[3 * c + 1] << 8 | cs[3 * c + 2] << 16
+        m.setdefault(a, (c, 0))
+        m.setdefault(a + 128, (c, 1))
+    return m
+
+
+def tables(path):
+    """per table (unwrapped, in order): new pool units {unit: places}, other halves (Richter's, edits: (table, place,
+    half)); the place table seen with each table the last finished; per vertical blank (line, shown table unwrapped,
+    forced, build ring halves posted)"""
+    src2 = cellsrc()
+    posts = collections.defaultdict(list)
+    snap = {}
+    vbs = []
+    tail = t1p = None
+    last7 = cur = None
+    seqw = {}
+    for line, ir, r2, pu in samples(path):
+        seq, shown, forced = ir[0xD0], ir[0xD1], ir[0x20] & 0x80
+        t2, t1 = ir[0xDA] | ir[0xDB] << 8, ir[0xD2] | ir[0xD3] << 8
+        if tail is None:
+            tail, t1p, last7, cur = t2, t1, seq, 0
+        if seq != last7:
+            cur += (seq - last7) & 0xFF
+            last7 = seq
+        seqw[seq] = cur
+        while tail != t2:
+            e = r2[8 * (tail & 0xFF):][:8]
+            w = e[4] | e[5] << 8
+            s7 = e[7] & 0x7F if e[7] & 0x80 else None
+            sw = None if s7 is None else cur - ((cur - s7) & 0x7F) + (0 if ((cur - s7) & 0x7F) < 0x40 else 0x80)
+            tile = (w & 0xFFF) >> 4
+            src = e[0] | e[1] << 8 | e[2] << 16
+            tab_, place_ = w >> 12, (tile // 32) * 8 + (tile % 16) // 2
+            cs_ = src2.get(src)
+            if cs_ is None and tab_ in (2, 4):      # a source not in the dump's CellSrc: the place table's unit
+                u_ = pu[place_ + (64 if tab_ == 4 else 0)]
+                if u_ not in (0xFFFF, 0xFFFE):
+                    c_ = u_ & 0x1FF
+                    if u_ & 0x8000:                 # a quad's cell: c + its position in the 2 x 2
+                        c_ += (place_ & 1) + 2 * ((place_ >> 3) & 1)
+                    cs_ = (c_, (tile // 16) & 1)
+            posts[sw].append((tab_, place_, (tile // 16) & 1, cs_))
+            tail = (tail + 1) & 0xFFFF
+        snap.setdefault(cur, pu)
+        vbs.append((line, seqw.get(shown, cur - ((seq - shown) & 0xFF)), forced, (t1 - t1p) & 0xFFFF))
+        t1p = t1
+    new, other = {}, {}
+    nfallback = [0]
+    for sw, es in posts.items():
+        cells = {}
+        oth = []
+        for tab, place, half, cs in es:
+            if tab in (2, 4) and not 24 <= place <= 33 and cs:
+                cells.setdefault((tab, place), cs[0])
+            else:
+                oth.append((tab, place, half))
+        pa = snap.get(sw)
+        u2 = {}
+        rest = {}
+        for (tab, place), c in cells.items():   # the place table's unit there, where its cell is the one uploaded
+            u = pa[place + (64 if tab == 4 else 0)] if pa else 0xFFFF
+            if u not in (0xFFFF, 0xFFFE):
+                base = u & 0x1FF
+                off = ((place & 1) + 2 * ((place >> 3) & 1)) if u & 0x8000 else 0
+                if base + off == c:
+                    u2.setdefault(u, set()).add(place)
+                    continue
+            rest[tab, place] = c
+        seen = set()
+        units = {}
+        for (tab, place), c in sorted(rest.items()):
+            if (tab, place) in seen:
+                continue
+            q = [(tab, place + d) for d in (1, 8, 9)]
+            if place % 2 == 0 and (place // 8) % 2 == 0 and all(rest.get(x) == c + k + 1 for k, x in enumerate(q)):
+                key, ps = c | 0x8000, [place, place + 1, place + 8, place + 9]
+            else:
+                key, ps = c, [place]
+            seen |= {(tab, p_) for p_ in ps}
+            units.setdefault((key, tuple(ps)), set()).add(tab)
+        for (key, ps), tabs in units.items():
+            band = (0x1000 if 2 in tabs else 0) | (0x2000 if 4 in tabs else 0)
+            u2.setdefault(key | band, set()).update(ps)
+        order = {}
+        for k_, (tab, place, half, cs) in enumerate(es):
+            for u, ps in u2.items():
+                if place in ps and u not in order and u & (0x1000 if tab == 2 else 0x2000 if tab == 4 else 0):
+                    order[u] = k_
+        u2 = {u: tuple(sorted(ps)) for u, ps in sorted(u2.items(), key=lambda kv: order.get(kv[0], 1 << 30))}
+        nfallback[0] += len(units)
+        new[sw], other[sw] = u2, oth
+    tables.fallback = nfallback[0]
+    return new, other, snap, vbs
+
+
+QUADS = [(16 * yy + 2 * xx) for yy in range(4) for xx in range(4)]      # QuadCand's order: top-left places
+
+
+class Pool:
+    """the places of T2 (0-63) and T4 (64-127) as a layout fills them"""
+
+    def __init__(self, layout, reserved):
+        self.layout = layout
+        quad = {q + d for q in QUADS for d in (0, 1, 8, 9) if all(q + e not in reserved for e in (0, 1, 8, 9))}
+        # singles: first the places no free quad can use, then from the bottom row up, right to left
+        self.singles = [p for p in range(63, -1, -1) if p not in reserved and p not in quad] + \
+            [p for p in range(63, -1, -1) if p in quad]
+        self.use = [None] * 128
+        for p in reserved:
+            self.use[p] = self.use[p + 64] = "R"
+        self.where = {}
+
+    def free_in(self, u, ps):
+        bands = [b for b, bit in ((0, 0x1000), (64, 0x2000)) if u & bit]
+        return all(self.use[p + b] is None for p in ps for b in bands)
+
+    def take(self, u, ps):
+        for b, bit in ((0, 0x1000), (64, 0x2000)):
+            if u & bit:
+                for p in ps:
+                    self.use[p + b] = u
+        self.where[u] = ps
+
+    def drop(self, u):
+        for p in self.where.pop(u):
+            for b, bit in ((0, 0x1000), (64, 0x2000)):
+                if u & bit and self.use[p + b] == u:
+                    self.use[p + b] = None
+
+    def place(self, u, near=None):
+        if u in self.where:                     # new again: the cart freed it (its free after an unsampled table)
+            self.drop(u)
+        if u & 0x8000:
+            cands = [(q, q + 1, q + 8, q + 9) for q in QUADS]          # top-down (the cart's order too)
+        elif self.layout == "cart":
+            cands = [(p,) for p in range(64)]
+        else:
+            cands = [(p,) for p in self.singles]
+            if near is not None:                                       # a table's new singles in a row run
+                nxt = [(near - 1,), (near + 1,)]
+                cands = [c for c in nxt if 0 <= c[0] < 64 and c[0] // 8 == near // 8] + cands
+        for ps in cands:
+            if self.free_in(u, ps):
+                self.take(u, ps)
+                return ps
+        return None
+
+
+def drawn_by(new, snap, s):
+    """the units drawn by table s (resident after it): the place table seen while s was the last finished, less the
+    next table's new units (allocated before it was seen); a table with no sample: None"""
+    if s in snap:
+        return set(x for x in snap[s] if x not in (0xFFFF, 0xFFFE)) - set(new.get(s + 1, {}))
+    return None                         # no sample: nothing freed after it (frees then wait a table: never fewer)
+
+
+def replay(new, snap, layout, reserved):
+    pool = Pool(layout, reserved)
+    ks = sorted(k for k in new if k is not None)
+    placed, fails, mism, chk = {}, [], 0, 0
+    resident = set()
+    for s in range(ks[0], ks[-1] + 1):
+        near = None
+        for u, ps in new.get(s, {}).items():
+            got = pool.place(u, near if not u & 0x8000 else None)
+            if got is None:
+                fails.append((s, u))
+                continue
+            if not u & 0x8000:
+                near = got[0]
+            placed[s, u] = got
+            if layout == "cart":
+                chk += 1
+                mism += tuple(got) != tuple(ps)
+        after = drawn_by(new, snap, s)
+        if after is not None:
+            for u in [u for u in pool.where if u not in after]:
+                pool.drop(u)
+    return placed, fails, mism, chk
+
+
+def check(new, snap):
+    """the cart's allocator per table from the cart's own occupancy (the place table seen with the table before as the
+    last finished, less this table's units already in it): its new units' places against the cart's"""
+    ks = sorted(k for k in new if k is not None)
+    same = differ = 0
+    first = []
+    for s in ks:
+        if s - 1 not in snap or not new[s]:
+            continue
+        pool = Pool("cart", [])
+        mine = set(new[s])
+        for p, u in enumerate(snap[s - 1]):
+            if u == 0xFFFE:
+                pool.use[p] = "R"
+            elif u != 0xFFFF and u not in mine:
+                pool.use[p] = u
+        for u, ps in new[s].items():
+            got = pool.place(u)
+            if got is not None and tuple(got) == tuple(ps):
+                same += 1
+            else:
+                differ += 1
+                if len(first) < 3:
+                    first.append((s, "%04X" % u, ps, got))
+                if got is None:
+                    continue
+            pool.use_fix = None
+            # keep the cart's place for the rest of the table
+            if got is not None and tuple(got) != tuple(ps):
+                pool.drop(u)
+                pool.take(u, ps)
+    return same, differ, first
+
+
+def runs(places):
+    """the row runs of a band table's new places: each place row's consecutive columns, two runs each (the top
+    halves' and the bottom halves' tile rows), as (cells) per run"""
+    out = []
+    rows = collections.defaultdict(list)
+    for p in places:
+        rows[p // 8].append(p % 8)
+    for cols in rows.values():
+        cols.sort()
+        k = 1
+        for a, b in zip(cols, cols[1:]):
+            if b == a + 1:
+                k += 1
+            else:
+                out += [k, k]
+                k = 1
+        out += [k, k]
+    return out
+
+
+def cost(rs):
+    return sum(RUN0 + HALF * k for k in rs)
+
+
+RICHTER_NEW = {24 + k: 48 + (k % 5) + 8 * (k // 5) for k in range(10)}
+
+
+def account(path, layout):
+    new, other, snap, vbs = tables(path)
+    reserved = list(range(24, 34)) if layout == "cart" else sorted(RICHTER_NEW.values())
+    placed, fails, mism, chk = replay(new, snap, layout, reserved)
+    per = collections.defaultdict(lambda: collections.defaultdict(set))   # table -> band table -> places
+    for (s, u), ps in placed.items():
+        for t, bit in ((2, 0x1000), (4, 0x2000)):
+            if u & bit:
+                per[s][t].update(ps)
+    for s, es in other.items():
+        for tab, place, half in es:
+            if tab in (2, 4) and 24 <= place <= 33 and layout != "cart":
+                place = RICHTER_NEW[place]
+            per[s][tab].add(place)
+    tcost = {s: sum(cost(runs(ps)) for ps in d.values()) for s, d in per.items() if s is not None}
+    thalves = {s: sum(2 * len(ps) for ps in d.values()) for s, d in per.items() if s is not None}
+    late = over = 0
+    worst = []
+    done = -1
+    for line, shown, forced, b1 in vbs:
+        due = [s for s in tcost if done < s <= shown]
+        need = sum(tcost[s] for s in due) + b1 * (RUN0 + HALF)
+        if due:
+            done = max(due)
+        if forced:
+            continue
+        room = (262 - line) * LINE - SETUP
+        if need > room:
+            over += 1
+            h = sum(thalves[s] for s in due) + b1
+            lh = int((need - room) / (RUN0 + HALF)) + 1
+            late += lh
+            worst.append((round(need - room), round(line, 1), h))
+        else:
+            worst.append((round(need - room), round(line, 1), sum(thalves[s] for s in due) + b1))
+    worst.sort(reverse=True)
+    return len(placed), fails, over, late, worst[:4]
+
+
+def account2(objt, path, layout):
+    """the layout run over the tables' units from the game's state (cunits.py: the failed pieces' demand included)"""
+    import cunits as C
+    new_, other, snap, vbs = tables(path)
+    per_u = C.per_table(objt, path)
+    reserved = list(range(24, 34)) if layout == "cart" else sorted(RICHTER_NEW.values())
+    pool = Pool(layout, reserved)
+    fails, per = [], collections.defaultdict(lambda: collections.defaultdict(set))
+    for s in sorted(per_u):
+        us = per_u[s]
+        near = None
+        for u in us:
+            if u in pool.where:
+                continue
+            got = pool.place(u, near if not u & 0x8000 else None)
+            if got is None:
+                fails.append((s, u))
+                continue
+            if not u & 0x8000:
+                near = got[0]
+            for t, bit in ((2, 0x1000), (4, 0x2000)):
+                if u & bit:
+                    per[s][t].update(got)
+        keep = set(us)
+        for u in [u for u in pool.where if u not in keep]:
+            pool.drop(u)
+    for s, es in other.items():
+        for tab, place, half in es:
+            if tab in (2, 4) and 24 <= place <= 33 and layout != "cart":
+                place = RICHTER_NEW[place]
+            per[s][tab].add(place)
+    tcost = {s: sum(cost(runs(ps)) for ps in d.values()) for s, d in per.items() if s is not None}
+    thalves = {s: sum(2 * len(ps) for ps in d.values()) for s, d in per.items() if s is not None}
+    late = over = 0
+    worst = []
+    done = -1
+    for line, shown, forced, b1 in vbs:
+        due = [s for s in tcost if done < s <= shown]
+        need = sum(tcost[s] for s in due) + b1 * (RUN0 + HALF)
+        if due:
+            done = max(due)
+        if forced:
+            continue
+        room = (262 - line) * LINE - SETUP
+        h = sum(thalves[s] for s in due) + b1
+        if need > room:
+            over += 1
+            late += int((need - room) / (RUN0 + HALF)) + 1
+        worst.append((round(need - room), round(line, 1), h))
+    worst.sort(reverse=True)
+    return len(per_u), fails, over, late, worst[:4]
+
+
+def account3(objt, path):
+    """the design: no unit kept for the table before (its places free once the new table is shown, the uploads held
+    until then), Richter's cells dynamic units too (no fixed block), quads aligned from the top, singles from the
+    bottom in row runs; the tables' units from the game's state"""
+    import cunits as C
+    C.DYN = {0, 1, 3, 4, 8}
+    new_, other, snap, vbs = tables(path)
+    per_u = C.per_table(objt, path)
+    pool = Pool("runs", [])
+    fails, per = [], collections.defaultdict(lambda: collections.defaultdict(set))
+    peak = [0, 0]
+    for s in sorted(per_u):
+        us = per_u[s]
+        keep = set(us)
+        for u in [u for u in pool.where if u not in keep]:
+            pool.drop(u)
+        near = None
+        for u in us:
+            if u in pool.where:
+                continue
+            got = pool.place(u, near if not u & 0x8000 else None)
+            if got is None:
+                fails.append((s, u))
+                continue
+            if not u & 0x8000:
+                near = got[0]
+            for t, bit in ((2, 0x1000), (4, 0x2000)):
+                if u & bit:
+                    per[s][t].update(got)
+        peak[0] = max(peak[0], sum(1 for x in pool.use[:64] if x is not None))
+        peak[1] = max(peak[1], sum(1 for x in pool.use[64:] if x is not None))
+    for s, es in other.items():                  # the edits (T3, T5-T7); Richter's homes are gone
+        for tab, place, half in es:
+            if not (tab in (2, 4) and 24 <= place <= 33):
+                per[s][tab].add(place)
+    tcost = {s: sum(cost(runs(ps)) for ps in d.values()) for s, d in per.items() if s is not None}
+    thalves = {s: sum(2 * len(ps) for ps in d.values()) for s, d in per.items() if s is not None}
+    late = over = 0
+    worst = []
+    done = -1
+    for line, shown, forced, b1 in vbs:
+        due = [s for s in tcost if done < s <= shown]
+        need = sum(tcost[s] for s in due) + b1 * (RUN0 + HALF)
+        if due:
+            done = max(due)
+        if forced:
+            continue
+        room = (262 - line) * LINE - SETUP
+        h = sum(thalves[s] for s in due) + b1
+        if need > room:
+            over += 1
+            late += int((need - room) / (RUN0 + HALF)) + 1
+        worst.append((round(need - room), round(line, 1), h))
+    worst.sort(reverse=True)
+    return len(per_u), fails, over, late, worst[:4], peak
+
+
+def main():
+    path, layout = sys.argv[1], sys.argv[2]
+    new, other, snap, vbs = tables(path)
+    if "--check" in sys.argv:
+        same, differ, first = check(new, snap)
+        print("%s: the cart's allocator per table: %d units placed as the cart did, %d not %s" % (path, same, differ,
+                                                                                              first))
+        return
+    if layout == "design":
+        n, fails, over, late, worst, peak = account3(sys.argv[sys.argv.index("--objects") + 1], path)
+        print("%s design: tables %d, no place %d; places in use at most T2 %d, T4 %d (of 64); vertical blanks over %d,"
+              " late halves ~%d; the tightest (clocks over the room, start line, halves): %s" % (
+                  path, n, len(fails), peak[0], peak[1], over, late, worst))
+        return
+    if "--objects" in sys.argv:
+        n, fails, over, late, worst = account2(sys.argv[sys.argv.index("--objects") + 1], path, layout)
+    else:
+        n, fails, over, late, worst = account(path, layout)
+    print("%s %s: tables %d, no place %d; vertical blanks over %d, late halves ~%d; the tightest (clocks over "
+          "the room, start line, halves): %s" % (path, layout, n, len(fails), over, late, worst))
+
+
+if __name__ == "__main__":
+    main()

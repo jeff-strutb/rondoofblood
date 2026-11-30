@@ -467,6 +467,63 @@ against the budget.
 3. **Choose the band line per table** where the fewest pieces straddle it. This removes the 10 doubled cells. It is
    a change to B's fixed band line (Jeff's design).
 
+### 3.10 The allocator, accounted with alignment and row runs (`poolsim.py`, `cunits.py`)
+
+**The tools, each checked against the cart before use:**
+- **The tables as the cart drew them.** `poolsim.py` rebuilds each table's new units from the held ring's uploads
+  (the cell by its source, a 32 x 32 by its aligned 2 x 2, the band by its copies), and its residents from the place
+  table sampled each vertical blank. In all six runs every new unit is found in the place table after its table, and
+  every table's residents are explained by the table before plus its new units.
+- **The allocator.** The cart's first fit, replayed per table from the cart's own occupancy, puts 25,777 of 25,783
+  units where the cart put them. The 6 others are at sample-timing edges.
+- **The demand from the game's state.** `cunits.py` gives each table's units from the C writer: its pieces cut into
+  SNES objects, on the picture, within OAM's 128, sets 1, 3, 4 and 8, keyed and banded as DynPut does. They equal the
+  cart's drawn units in 2,675 of 2,676 tables (no input) and 9,521 of 9,523 (seed 1). The kill run's 36 differences
+  are the units the cart failed to place, so this is the full demand, the cart's failures included.
+- **The run cost**, measured on the test cart: a run of k halves costs 218 + 528k. That is the chained channel pair
+  with its size read from the list: a lone half's 698 plus 48.
+
+**The peak demand per band, in places.** Runs 0-4 are no input and seeds 1-4; run 5 is the skull kill (seed 6 with
+the scripted hit).
+
+| | runs 0-4 | run 5 (skull kill) |
+|---|---|---|
+| the old frame's units kept while the new table allocates (the cart as built) | T2 39-41, T4 26 | **T2 61 (13 quads, 9 singles)**, T4 51 |
+| only this table's units | T2 23, T4 20-23 | T2 51 (11 quads, 7 singles), T4 40 |
+| only this table's units, Richter's cells as units too (no fixed block) | T2 28, T4 26-29 | T2 53, T4 46 |
+
+Keeping the old frame resident needs 61 places in T2 against the 54 left by Richter's block. **No layout fits that**,
+which is the kill fault of 3.8. The old frame need not be kept. A table's uploads are held until that table is
+shown, and they are made in the same vertical blank as its OAM. So a place that only the old frame uses can take the
+new table's cells: the new cell reaches VRAM in the vertical blank the new table first shows, and the old table is
+never shown after it.
+
+**The design accounted:**
+- the old frame's places free for the new table;
+- Richter's cells dynamic units like the rest, uploaded into the bands his pieces are in;
+- quads aligned from the top (QuadCand's order);
+- singles from the bottom, a table's new singles beside each other in a row run;
+- each row run of new places one chained start per tile row;
+- the edits (T3, T5-T7) as the cart posts them.
+
+| run | no place | places at most T2 / T4 (of 64) | vertical blanks over | the tightest: clocks under the room (start line, halves) |
+|---|---|---|---|---|
+| no input | 0 | 24 / 20 | 0 | 10,300 (229.6, 54) |
+| seed 1 | 0 | 28 / 26 | 0 | 4,367 (229.6, 66) |
+| seed 2 | 0 | 28 / 26 | 0 | 5,421 (229.8, 62) |
+| seed 3 | 0 | 28 / 26 | 0 | 2,617 (229.6, 66) |
+| seed 4 | 0 | 28 / 29 | 0 | 4,367 (229.6, 66) |
+| skull kill | 0 | 53 / 46 | 0 | 2,300 (230.0, 64) |
+
+**Predicted: 0 late and 0 unplaced pieces in every run.** The least margin is 2,300 clocks, 1.7 lines or three
+lone halves. The places' least margin is 11 in T2 in the skull kill.
+
+**The code's own bound is not met by any 64 KB layout.** It is 132 input-driven cells in the $2D half (1.3); the
+runs, the scripted kill included, stay within the margins above.
+
+**The cart as built** (first fit, Richter's block at 24-33, the old frame kept) fails 56 pieces in the skull kill on
+the same demand.
+
 ## 4. Candidate designs, computed against the demand
 
 All keep BG1 in T0 (map) and T1 (tiles): the measured background never needs more, and stage 0's map changes

@@ -28,7 +28,7 @@ NOSAVE = "--nosave" in sys.argv
 
 def vblanks(path, lists=False):
     d = open(path, "rb").read()
-    rec = 256 + 2048 + (0x440 + 0x480 if lists else 0)
+    rec = 256 + 2048 + (0x440 + 0x480 + 0x100 if lists else 0)
     i, t0 = 0, None
     cg = bgcg = None
     bgsaved = 0

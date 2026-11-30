@@ -67,6 +67,9 @@ def main():
     per3 = (b66 - b33) / 33
     print("the cart's form, three a start (channels 0-5): 66 halves %d clocks, 33 halves %d: %.0f a half, %.0f set-up"
           % (b66, b33, per3, b66 - 66 * per3))
+    c66 = m(0xE0) - latch
+    print("the same, the data sizes from the list: 66 halves %d clocks: %.0f a run beyond the form above"
+          % (c66, (c66 - b66) / 66))
     v0, h0, v1, h1 = word(0x50), word(0x52), word(0x54), word(0x56)
     print("vertical blank: the NMI handler's first latch at line %d dot %d; the vblank flag clear at line %d dot %d;"
           " %d clocks between (%.1f lines)" % (v0, h0, v1, h1, clocks(v0, h0, v1, h1), clocks(v0, h0, v1, h1) / LINE))

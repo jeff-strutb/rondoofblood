@@ -18,6 +18,7 @@
 ;   R+$C0  the cart's form (ChainVb3) on 66 halves; R+$D0 on 33: three halves a start on channels 0-5 (channel 7 is the
 ;          band line's HDMA), their modes, targets, banks and sizes' high bytes set once (at boot); each vertical blank
 ;          the latch and budget, the six sources from the list's header, then the starts
+;   R+$E0  the same with each data channel's size read from the list per start (runs of any length; here all 64)
 .p816
 .smart
 
@@ -253,6 +254,28 @@ Fast:
     jsr ChainVb3
     jsr Latch
     ldx #R+$D4
+    jsr Store
+    ; ---- R+$E0: sizes from the list
+    rep #$20
+    .a16
+    ldx #$0000
+    lda #64
+:   sta f:$7E7800,x
+    inx
+    inx
+    cpx #$80
+    bne :-
+    sep #$20
+    .a8
+    lda #66
+    sta ListN
+    jsr Chain3Hdr
+    jsr Latch
+    ldx #R+$E0
+    jsr Store
+    jsr ChainVb3L
+    jsr Latch
+    ldx #R+$E4
     jsr Store
     ; ---- the display on (a black screen), NMI on: the vertical blank, then HDMA's toll
     lda #$0F
@@ -784,6 +807,77 @@ ChainVb3:
     lda f:$7E7001
     sta $420B
 @out:
+    pld
+    rts
+
+ChainVb3L:
+    .a8
+    phd
+    pea $4300
+    pld
+    lda $213F                   ; the latch: the line, then its budget from a table (clocks / 8 to line 262)
+    lda $2137
+    lda $213D
+    xba
+    lda $213D
+    and #$01
+    xba
+    rep #$30
+    .a16
+    lda #230                    ; (the test's line in place of the latched one)
+    sec
+    sbc #225
+    asl a
+    tax
+    lda f:Budget,x
+    sta Bud
+    lda f:$7E7002               ; the six sources
+    sta z:$02
+    lda f:$7E7004
+    sta z:$12
+    lda f:$7E7006
+    sta z:$22
+    lda f:$7E7008
+    sta z:$32
+    lda f:$7E700A
+    sta z:$42
+    lda f:$7E700C
+    sta z:$52
+    sep #$20
+    .a8
+    lda f:$7E7000
+    sta Cnt
+    ldx #$0000
+@b:
+    lda #2                      ; the words' sizes
+    sta z:$05
+    sta z:$25
+    sta z:$45
+    rep #$20
+    .a16
+    txy                         ; the data channels' sizes from the list (three words a start)
+    lda f:$7E7800,x
+    sta z:$15
+    lda f:$7E7802,x
+    sta z:$35
+    lda f:$7E7804,x
+    sta z:$55
+    lda f:$7E700E,x             ; this start's end, cumulative
+    cmp Bud
+    sep #$20
+    .a8
+    bcs @outL                    ; past line 262: stop
+    dec Cnt
+    beq @lastL
+    lda #$3F
+    sta $420B
+    inx
+    inx
+    bra @b
+@lastL:
+    lda f:$7E7001
+    sta $420B
+@outL:
     pld
     rts
 

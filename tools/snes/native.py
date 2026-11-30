@@ -962,6 +962,7 @@ class Emitter:
                 out.append("    .addr %s" % e)
         out += self.native_tables()
         out += self.pointer_tables()
+        out += self.terrain_tables()
         return out
 
     def native_tables(self):
@@ -970,8 +971,12 @@ class Emitter:
         entry less one (NT_<name>, for a jump by RTS), under the banks the routine runs with; a word codemap
         never reached goes to NativeTrapTable."""
         out = ["", "; ---- tables of the game's code addresses for the hand-ported routines (NATIVE_TABLES)"]
-        for name, (routine, addr, count) in sorted(NATIVE_TABLES.items()):
+        for name, spec in sorted(NATIVE_TABLES.items()):
+            routine, addr, count = spec[:3]
             mprs = {k[2] for k in self.g.nodes if self.own[k[0]][0] == routine}
+            if len(spec) > 3:
+                # a routine under several bank states whose table every state reads alike: the state named
+                mprs = {m for m in mprs if "".join("%02X" % b if b is not None else "xx" for b in m[3:7]) == spec[3]}
             if len(mprs) != 1:
                 self.errors.append("NATIVE_TABLES %s: %s runs under %d bank states" % (name, routine, len(mprs)))
                 continue
@@ -1032,6 +1037,65 @@ class Emitter:
             out += ["    .word $%04X" % (a & 0xFFFF) for a in snes]
             out.append("NPB_%s:" % name)
             out += ["    .word $%02X" % (a >> 16) for a in snes]
+        return out
+
+    def terrain_tables(self):
+        """The terrain's attributes by SNES tile (step 3): what TerrainTileRead (024F:67F) finds for a map entry, built
+        here from the stage section's record as ExpandStageLists (024F:277, stage_lists.c) builds the buffer at $7D00:
+        the buffer zeroed, the record's first eight bytes (the page by tile bits 8-10), then its runs. A PC Engine tile
+        t's attribute: page = buffer[(t >> 8) AND 7]; bit 7 set, 0; else the byte at ((page + $7D) AND $FF) x 256 +
+        (t AND $FF). The SNES tile s is the PC Engine's background cell s + $100 (video.s NativeBatEntry). Stage 0 has section 0 alone (TerrainTileRead stops
+        on another); its record must name its first destination, write only the buffer, and use pages below 3 (the
+        read's V is then clear on every plain answer)."""
+        out = ["", "; ---- the terrain's attributes by SNES tile, stage 0's section 0 (terrain_tables)"]
+        mprs = {k[2] for k in self.g.nodes if self.own[k[0]][0] == "ExpandStageLists"}
+        if not mprs or any(m[4] != 0x6B for m in mprs):
+            self.errors.append("terrain_tables: ExpandStageLists does not read its records from MPR4 $6B")
+            return out
+        mpr = sorted(mprs, key=str)[0]          # its record table and records are in MPR4 $6B in every state
+
+        def byte(a):
+            d, _ = self.m.place(a & 0xFFFF, mpr)
+            return self.disc.buf[d]
+        rec = byte(0x9B98) | byte(0x9B99) << 8          # section 0's record (ExpandStageLists' table, $9B98)
+        buf = bytearray(0x300)
+        for i in range(8):
+            buf[i] = byte(rec + i)
+        q, step, dest = rec, 8, None
+        while True:
+            q += step
+            kind = byte(q)
+            if kind == 0:
+                dest = byte(q + 1) | byte(q + 2) << 8
+                step = 3
+                continue
+            if kind == 0xFF:
+                break
+            if dest is None:
+                self.errors.append("terrain_tables: section 0's record runs before it names a destination")
+                return out
+            value = byte(q + 1)
+            for i in range(kind):
+                if not 0x7D00 <= dest + i < 0x8000:
+                    self.errors.append("terrain_tables: section 0's record writes $%04X" % (dest + i))
+                    return out
+                buf[dest + i - 0x7D00] = value
+            dest += kind
+            step = 2
+
+        def attribute(t):
+            page = buf[(t >> 8) & 7]
+            if page & 0x80:
+                return 0
+            if page >= 3:
+                self.errors.append("terrain_tables: page %d (the read's V would be set)" % page)
+            ptr = ((page + 0x7D) & 0xFF) * 256 + (t & 0xFF)
+            return buf[ptr - 0x7D00]
+        # the SNES tile s is the PC Engine's background cell s + $100: the BAT names the background's cells, $100-$4FF,
+        # the 1,024 the SNES's BG1 holds (NativeBatEntry); a cell from $500 is a sprite cell, which neither map shows
+        table = [attribute(s + 0x100) for s in range(0x400)]
+        out += [".export NC_TerrainClass0", "NC_TerrainClass0:"]
+        out += ["    .byte " + ", ".join("$%02X" % v for v in table[i:i + 16]) for i in range(0, 0x400, 16)]
         return out
 
     def exports(self):
@@ -1436,9 +1500,7 @@ def filed_names(*files):
 _SPR = 0x261 * 2048 - 0x8000
 _K = 0x47 * 2048
 SPLICES = [
-           # TerrainTileRead's copy in stage 0's overlay (024F:67F, run $967F): the BAT entry under a point read
-           # back from VRAM (the read address, then the data port): read from the BAT as the game wrote it (map.s)
-           (0x24F * 2048 + 0x6CB, 0x24F * 2048 + 0x6E7, 0x96E7, "NativeBatRead"),
+           # (TerrainTileRead, 024F:67F, is native whole: terrain.s reads the SNES's map)
            # RunTileScript's op 0 (tile_script.s, the kernel's 0047:4CB-4DA), a literal tile word: its two script
            # bytes read and written as one word at the write place (vram.s); WriteTile, SetVramFromScript and
            # NextVramLine go native whole (their VDC stores), each writing a word or setting the write place once
@@ -1486,6 +1548,8 @@ NATIVE_TABLES = {      # entries None: as many as codemap read
     "ScriptKindSteps": ("RunScriptSlotByKind", 0x82DB, None),        # by kind less one
     "HitTestObjectHandlers": ("HitTestObject", 0x9525, None),     # by OBJ_WORK_N less one (hit_test.s)
     "RasterStartEntries": ("RasterStart", 0x4404, 32),           # the band copy by raster effect (raster.s)
+    "TileHandlers": ("loose_024F_67F", 0x971A, 28, "6A6B7071"),    # TerrainTileRead's attributes $80-$9B (terrain.s;
+                                                                    # every state reads the table from MPR4 $6B)
     # Richter's (richter_state.s), jumped through by JMP (NJ_<name>,X)
     "PlayerStartHandlers": ("RichterStart", 0xA116, 4),                 # by zField8A
     "PlayerStateHandlers": ("RichterStateFrame", 0xA27E, 13),           # by OBJ_STATE
@@ -1581,6 +1645,7 @@ SET_D = set("""VecKernelStart VecStartScriptSlot0Kind2 VecStartScriptSlot0Kind3 
 # The object loop, the hits, and AdvanceScrollX on native addressing (native/objloop.s).
 SET_B |= {"RunObjects", "ObjectHit", "HitTestObject", "AdvanceScrollX"}
 # Set C (stage frame, camera, scroll, layers), hand-ported (native/stage.s).
+TERRAIN = {"loose_024F_67F", "loose_024F_752", "loose_0250_0FD", "loose_0250_170"}   # TerrainTileRead (terrain.s)
 RASTER = {"RasterStart", "CopyBands7Down", "CopyBands6Down", "CopyBands4Down", "CopyBands3Down", "CopyBandsYFrom3",
           "CopyBandsWaterDown", "CopyBand1", "CopyNoBands"}      # the raster bands' start (native/raster.s, step 2)
 SET_C = {"RunScriptSlotByKind"}
@@ -1597,7 +1662,7 @@ NATIVE_STATES = {"Frame": (0x6C, 0x6F, 0x74)}   # the frame interrupt's overlay 
 FORCE_NATIVE = filed_names("audio/adpcm.s", "audio/adpcm_read.s", "audio/sound_calls.s", "audio/sound_driver.s",
                            "system/disc_load.s") | {"VramListFromTableC",
                                                     # the sprite writer, hand-ported whole (objsprites.s, PLAN 4c)
-                                                    "loose_0261_000"} | SOUND_CALLERS | ANIMATION_WAITERS | STAGE_END | SET_A | SET_B | SET_C | SET_D | RASTER
+                                                    "loose_0261_000"} | SOUND_CALLERS | ANIMATION_WAITERS | STAGE_END | SET_A | SET_B | SET_C | SET_D | RASTER | TERRAIN
 
 
 def main():

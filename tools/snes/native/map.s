@@ -12,7 +12,7 @@
 .include "ram.inc"
 .include "homes.inc"
 
-.export Native_CopyTileBlockToVram, NativeMapWrite, NativeBatRead, BatShape, NativeFoldHV, NativeMapRebuild
+.export Native_CopyTileBlockToVram, NativeMapWrite, BatShape, NativeFoldHV, NativeMapRebuild
 
 BatShape    = $400EFE           ; the BAT's shape, ex_scrsiz's size (MWR bits 4-6), set by Bios_E069 (frame.s)
 .import NativeBatEntry, Native_ClearVdcControlHigh
@@ -396,36 +396,3 @@ Native_CopyTileBlockToVram:
     cmp #$10                    ; A $10, N 0, Z 1, C 1
     rts
 
-; TerrainTileRead's read of the BAT (SPLICES in native.py: 024F:6CB-6E6): the entry at zTemp05 (low) and zTemp07
-; (high) of the VRAM address, from the BAT as the game wrote it. Exit: zTemp08 its low byte, zTemp09 and A its
-; high byte AND 7, zVdcReg 2 (the data port's); X and Y kept.
-.a8
-.i8
-NativeBatRead:
-    phx
-    rep #$30
-    .a16
-    .i16
-    lda z:zTemp05
-    and #$00FF
-    sta f:NativeScratch+18
-    lda z:zTemp07
-    xba
-    and #$0F00
-    ora f:NativeScratch+18
-    asl a
-    tax
-    lda f:BatWords,x
-    sep #$30
-    .a8
-    .i8
-    sta z:zTemp08
-    xba
-    and #$07
-    sta z:zTemp09
-    pha
-    lda #$02
-    sta z:zVdcReg
-    pla
-    plx
-    rts

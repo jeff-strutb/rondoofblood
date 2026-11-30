@@ -34,6 +34,11 @@ OVL_COUNT = 24
 # entries a block) as SNES BG1 entries, converted at build time (ncart.py), in bank order
 MAPDATA_BANKS = (0x73, 0x74)
 MAPDATA_SIZE = 0x2000 * len(MAPDATA_BANKS)
+# the palette effects' single-colour records (EffectColour0251) with their colours as BGR555, built at build time: the
+# stage overlay's ($6C:$9438, its table's pointer at $9406) and the kernel's ($6C:$8A0D), $104 bytes each (a record
+# at offset (script x 4 AND $FF) + the shift's carry: 4 bytes, the colour address then the colour)
+COLOURRECS = ((0x6C, 0x9438), (0x6C, 0x8A0D))
+COLOURRECS_SIZE = 0x104 * len(COLOURRECS)
 
 
 class Rom:
@@ -66,6 +71,7 @@ def fixed():
     rom_layout = rom.take("ROM_LAYOUT", ROM_LAYOUT_BANKS * BANK)
     ovl = rom.take("OVL", OVL_COUNT * 0x2000)
     rom.take("MAPDATA", MAPDATA_SIZE)
+    rom.take("COLOURRECS", COLOURRECS_SIZE)
     return rom, code, bw40, rom_layout, ovl
 
 
@@ -78,5 +84,7 @@ def ovl_address(bank, addr):
     return OVL + (bank - OVL_FIRST) * 0x2000 + (addr & 0x1FFF)
 MAPDATA_ROM = [at for n, at, _ in _rom.items if n == "MAPDATA"][0]
 MAPDATA = (Rom.bank(MAPDATA_ROM) << 16) | (MAPDATA_ROM & 0xFFFF)   # its SNES address
+COLOURRECS_ROM = [at for n, at, _ in _rom.items if n == "COLOURRECS"][0]
+COLOURRECS_SNES = (Rom.bank(COLOURRECS_ROM) << 16) | (COLOURRECS_ROM & 0xFFFF)
 ROM_LAYOUT_FIRST = Rom.bank(_layout)        # native.py: the first ROM layout bank
 BW40_IMAGE = ((Rom.bank(_bw40)) << 16) | 0x2000     # bank $40's $2000-$DFFF at boot: at its logical offsets

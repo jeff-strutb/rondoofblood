@@ -11,6 +11,7 @@
 
 .export Native_LoadPackedPalette, Native_EffectColour0251, Native_EffectFade0251
 .export BgColourPut, BgColourGet
+.import SprColourPut, SprColourGet
 .import NativeColour, E_128B49_8349__6A6C6F74
 
 .segment "GAME"
@@ -274,7 +275,8 @@ Native_EffectFade0251:
     jsr Rd00
     sta z:zTemp09
     iny
-    ; tai VCE_DATA_LO,SavedColoursLo,$20: the sixteen colours from the colour address, read back
+    ; tai VCE_DATA_LO,SavedColoursLo,$20: the sixteen colours from the colour address, read back (BGR555: the game's
+    ; colours in RAM are the SNES's, ANALYSIS-HOTLOOPS.md / the playbook's rulings)
     phy
     rep #$30
     .a16
@@ -283,57 +285,64 @@ Native_EffectFade0251:
     and #$01FF
     tax
     ldy #$0000
-:   jsr NativeColourRead
+:   jsr ColourGet
     sta a:SavedColoursLo,y
     inx
     iny
     iny
     cpy #$0020
     bne :-
-    sep #$30
-    .a8
-    .i8
-    ply
-    ldx #$00
+    ; each colour a level darker on each channel (the original's: a three-bit level less one, not below 0; here the
+    ; five-bit value of the level below, Down5, the cart's level mapping)
+    ldy #$0000
 @colour:
-    lda a:SavedColoursLo,x
-    and #$07
-    beq :+
-    dec a
-:   sta z:zTemp02
-    lda a:SavedColoursLo,x
-    and #$38
-    beq :+
-    sec
-    sbc #$08
-:   ora z:zTemp02
-    sta z:zTemp02
-    lda a:SavedColoursLo,x
-    lsr a:SavedColoursLo+1,x
-    ror a
-    and #$E0
-    beq :+
-    sec
-    sbc #$20
-:   asl a
-    rol a:SavedColoursLo+1,x
-    ora z:zTemp02
-    sta a:SavedColoursLo,x
-    inx
-    inx
-    cpx #$20
+    lda a:SavedColoursLo,y
+    and #$001F
+    tax
+    lda f:Down5,x
+    and #$00FF
+    sta f:NativeScratch+52
+    lda a:SavedColoursLo,y
+    lsr a
+    lsr a
+    lsr a
+    lsr a
+    lsr a
+    and #$001F
+    tax
+    lda f:Down5,x
+    and #$00FF
+    asl a
+    asl a
+    asl a
+    asl a
+    asl a
+    ora f:NativeScratch+52
+    sta f:NativeScratch+52
+    lda a:SavedColoursLo,y
+    xba
+    lsr a
+    lsr a
+    and #$001F
+    tax
+    lda f:Down5,x
+    and #$00FF
+    xba
+    asl a
+    asl a
+    ora f:NativeScratch+52
+    sta a:SavedColoursLo,y
+    iny
+    iny
+    cpy #$0020
     bcc @colour
     ; tia SavedColoursLo,VCE_DATA_LO,$20: written again from the colour address
-    phy
-    rep #$30
-    .a16
-    .i16
     lda z:zTemp08
     and #$01FF
     tax
     ldy #$0000
 :   lda a:SavedColoursLo,y
-    jsr NativeColour
+    jsr ColourPut
     inx
     iny
     iny
@@ -405,3 +414,28 @@ BgColourGet:
 
 PalBit:
     .byte $01, $02, $04, $08, $10, $20, $40, $80
+
+; ColourGet / ColourPut: X (16-bit) a colour index ($00-$FF the background's, $100-$1FF the sprites'), A (16-bit) the
+; colour, BGR555: the background's here, the sprites' through video.s SprColourGet / SprColourPut (the sprite session's).
+.a8
+.i8
+ColourGet:
+    .a16
+    .i16
+    cpx #$0100
+    bcs :+
+    jmp BgColourGet
+:   jmp SprColourGet
+ColourPut:
+    .a16
+    .i16
+    cpx #$0100
+    bcs :+
+    jmp BgColourPut
+:   jmp SprColourPut
+
+; Down5: a five-bit channel's level one lower: the levels are the cart's 3-to-5-bit values (0, 4, 9, 13, 18, 22, 27,
+; 31: v x 4 + v / 2); a value's level is its value / 4.
+Down5:
+    .byte $00, $00, $00, $00, $00, $00, $00, $00, $04, $04, $04, $04, $09, $09, $09, $09
+    .byte $0D, $0D, $0D, $0D, $12, $12, $12, $12, $16, $16, $16, $16, $1B, $1B, $1B, $1B

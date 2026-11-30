@@ -219,6 +219,20 @@ def main():
             e = (((w & 0xFFF) - 0x100) & 0x3FF) | (((w >> 12) & 7) << 10)
             out[j], out[j + 1] = e & 0xFF, e >> 8
         rom[layout.MAPDATA_ROM + i * 0x2000:layout.MAPDATA_ROM + (i + 1) * 0x2000] = out
+    # the palette effects' colour records (layout.COLOURRECS): their colours GRB333 -> BGR555 (the cart's levels: a
+    # three-bit level v is v x 4 + v / 2); the overlay's table must be where its pointer says
+    five = lambda v: (v << 2) | (v >> 1)
+    b6c = bank_bytes(0x6C)
+    if b6c[0x9406 & 0x1FFF] | b6c[0x9407 & 0x1FFF] << 8 != 0x9438:
+        raise SystemExit("ncart: the overlay's colour records are not at $9438")
+    for i, (b, base) in enumerate(layout.COLOURRECS):
+        src = bank_bytes(b)[base & 0x1FFF:(base & 0x1FFF) + 0x104]
+        out = bytearray(src)
+        for o in range(0, 0x104 - 3, 4):
+            w = src[o + 2] | src[o + 3] << 8
+            c = five((w >> 3) & 7) | five((w >> 6) & 7) << 5 | five(w & 7) << 10
+            out[o + 2], out[o + 3] = c & 0xFF, c >> 8
+        rom[layout.COLOURRECS_ROM + i * 0x104:layout.COLOURRECS_ROM + (i + 1) * 0x104] = out
     rom[vbase:vbase + len(blob)] = blob
     rom[cell_masks:cell_masks + len(masks)] = masks
     rom[spc_at:spc_at + len(spc)] = spc

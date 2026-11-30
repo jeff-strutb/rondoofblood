@@ -12,9 +12,10 @@ import subprocess
 import sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-COUNTERS = ["late vblanks (queued)", "most queued", "slot misses", "palettes 3 and 4", "past OAM's 128",
-            "no metasprite", "loads posted late", "unplaced on the picture", "late vblanks (due)", "late halves",
-            "room fewest", "room most", "most late at once"]
+COUNTERS = ["late vblanks (queued)", "most queued", "dynamic pieces with no place", "palettes 3 and 4",
+            "past OAM's 128", "no metasprite", "loads posted late", "unplaced on the picture", "late vblanks (due)",
+            "late halves", "room fewest", "room most", "most late at once", "pool peak (places)",
+            "dynamic cell uploads"]
 
 
 def script(seed, frames, start=2000, every=1000):

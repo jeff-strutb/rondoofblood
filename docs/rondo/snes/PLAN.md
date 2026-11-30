@@ -619,6 +619,28 @@ and it does not fit VRAM. Not built.**
   (it left the picture still starting $30). The rest of the pool during $2D's life at most 45 (g 6,721: Death, $2D,
   $2E, $28). So the code's worst case, both peaks at once, is **93 cells: short by 15 (24 shared places) or 11
   (28)**. Not built; back to Jeff.
+  **Built (the coordinator: the worst case is covered by the headroom-plus-stress-test ruling).** objsprites.s:
+  sets 1, 3, 4, 8 dynamic. Each piece an object draws on the picture (a 16 x 16 cell, or an aligned 2 x 2 for a
+  32 x 32 piece) gets a place the first time it is wanted (DynPlace: T2's 54 places but Richter's, then from the loop
+  the shared places), is kept while a table draws it (a mark per table, TabGen) and freed at the end of the first
+  table that does not (DynFree); its graphics from CellSrc, uploaded at the table's end into a ring of their own
+  (CellRing2) moved first each vertical blank, each entry held until its table is on the picture (so a freed place
+  still on the screen is never written early); a cell the lists or the edits change is uploaded again into its places
+  (DynReup). The slots (SdSlotOf, SdSlot, SdSlotGfx, the S-CPU's slot DMAs) are gone. sprgen: the records of sets 1,
+  3, 4, 8 name cells; SdT2Fixed, SdResG, SdReserve. **The reservation**: with OBSEL's base at T2 the second table can
+  be T3-T6 only, so T7 is not a lower table; the loop on three tables with 24 places reserved reloads 404 cells a
+  period (0 without), which measured in the cart as 2,584 late halves in 3,000 frames; with 8 (row 7 of T3-T6): 80 a
+  period, 466 late halves. Built with 8: the pool 62 places (seed 2's peak 64 would miss 2 for a few frames).
+  **Measured** (3,000 frames, no input): 12 of 12 sampled pictures identical; no piece without a place; the pool's peak
+  39 places; 1,664 cell uploads; late 516 halves (60 vertical blanks), 352 of them the dynamic pieces' (+30), against
+  120 with the slots; 2,742 SA-1 frames finished. **Stress** (4 seeds x 10,000, random input; no seed reached $2D,
+  so the $2F/$30 overlap is not exercised): no trap, no piece without a place, the pool's peak 41 places, every
+  sampled picture identical but seed 1's last four (the ending, below); late 1,500-2,274 halves a run (132-184 with
+  the slots); the ending's sets 5 and 6 objects outside the measured timeline (seeds 1 and 4: 41,465 and 11,348
+  pieces not drawn), and 118 objects with no metasprite in seed 3 (not yet looked at). Why later: a dynamic piece's
+  cell goes up as two 64-byte loads (~1 line each), where a slot's frame went as one 1 KB DMA a row; Death's frame
+  changes bring 6-15 new cells at once. Next: the dynamic pieces' cells placed side by side so each row of them is
+  one DMA (the vertical blank item (c)).
 - **A per-frame band line** (the OBSEL switch chosen each frame from where the objects are): in 799 of the 1,466
   frames the input-driven objects reach lines the gallop is on, so no line separates them; their slots still need
   the common table.

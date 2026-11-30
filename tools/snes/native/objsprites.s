@@ -4,9 +4,11 @@
 ; the 64-sprite budget) are the C's, and the RAM the C leaves (zTemp08-0F, zTemp10-12, $13-$17, $D9, $DA, zVdcReg) is
 ; left the same; zTemp00-07 (the SAT entry the C builds) are not written (ruling: the SAT buffer goes).
 ;
-; Where an object's tiles are: set 0 (Richter) in his fixed cells of T2; sets 1, 3, 4, 8 in the object slot's sprite
-; slot in T2 (SdSlotOf), its frame's graphics DMA'd there by the S-CPU when they change (one DMA a frame for a
-; full-width slot); sets 5 and 6 in T3 (the top band) and T4-T6 (the lower band, the table chosen per game frame),
+; Where an object's tiles are: set 0 (Richter) in his fixed cells of T2; sets 1, 3, 4, 8 (the input-driven objects)
+; dynamic (Jeff's ruling, "share loaded pieces"): each 16 x 16 or 32 x 32 piece a shown object draws given a place
+; in the pool (T2's places but Richter's, then from SdResG the shared places, rows 5-7 of T3-T6) the first time it is
+; wanted and kept while any shown object uses it, its graphics (CellSrc) uploaded through the ring, held until its
+; table is on the picture; sets 5 and 6 in T3 (the top band) and T4-T6 (the lower band, the table chosen per game frame),
 ; their tiles from the game frame's state (SdStateG / SdStatePh) and their cells loaded ahead by the schedule (SdLoads).
 ;
 ; The hand-over (scpu.s SprVblank): the table is built in OAM buffer SprSeq+1 AND 1 with its sprite colours, the
@@ -27,8 +29,12 @@ RingTail = $02D2                ; 16-bit: the ring's next free entry (the SA-1)
 RingHead = $02D4                ; 16-bit: the ring's next entry to move (the S-CPU)
 SprG     = $02D6                ; 16-bit: the game frame of the last table finished
 SprGOn   = $02D8                ; 1: g counts (game mode $05)
+Ring2Tail = $02DA               ; 16-bit: the dynamic pieces' ring's next free entry (the SA-1)
+Ring2Head = $02DC               ; 16-bit: its next entry to move (the S-CPU: before the build's ring)
 ; BW-RAM bank $42
 CellRing = $420400              ; 256 x 8: source (3), due game frame (low byte), VRAM word (2), bytes (2)
+CellRing2 = $423800             ; 256 x 8: the dynamic pieces' uploads, as CellRing; the bytes' high byte 1: held
+                                ; until the table due by is on the picture
 CellDirty = $420C00             ; 512: a cell the game edited this table (vram.s), its places to get it
 DirtyList = $420E00             ; 64 x 2: those cells
 DirtyN   = $420E80              ; 2
@@ -40,7 +46,9 @@ SprCount = $421480              ; the counters (16-bit each): +0 vertical blanks
                                 ; +14 objects on the picture whose cell has no place in the state (sets 5, 6),
                                 ; +16 vertical blanks ending with cells due by the table shown not loaded (late), +18
                                 ; those cells, +20 and +22 the fewest and most cells moved in a vertical blank the line
-                                ; limit ended, +24 the most cells late at once (scpu.s SprRing)
+                                ; limit ended, +24 the most cells late at once (scpu.s SprRing); +4 dynamic pieces with
+                                ; no place in the pool (not drawn), +26 the most pool places in use, +28 the dynamic
+                                ; cells uploaded (counting)
 ; the native direct page ($00:0400)
 DP       = $0400
 Rec      = $00                  ; 3: the frame's record
@@ -79,6 +87,25 @@ HiB      = $40                  ; OamHigh's bits
 GfxP     = $41                  ; 3: the slot set's graphics table
 FIx      = $44                  ; 2
 Due      = $46                  ; 2: the game frame a load posted now is due by (its low byte goes into the ring)
+Tile     = $48                  ; 2: a dynamic piece's tile (9 bits)
+U        = $4A                  ; 2: a dynamic unit: its cell, + $8000 a 32 x 32 piece
+Kq       = $4C                  ; 2
+Src      = $4E                  ; 4: a cell's graphics (3)
+Wd       = $52                  ; 2
+HoldW    = $54                  ; 2: $0100 while posting a dynamic piece's uploads (the ring entry's hold flag)
+; the dynamic pool (BW-RAM bank $42; sprites.s's old ready list's room)
+DynTile  = $422400              ; 512 x 2 by cell: its tile as a 16 x 16 piece ($FFFF none)
+DynQuad  = $422800              ; 512 x 2 by first cell: the tile of the 32 x 32 piece from it ($FFFF none)
+DynGenS  = $422C00              ; 512: the table that last drew the 16 x 16 piece (TabGen)
+DynGenQ  = $422E00              ; 512: the same for the 32 x 32 piece
+PlaceUnit = $423000             ; 88 x 2: each place's unit ($FFFF free, $FFFE fixed): 0-63 T2 (8 y + x), 64 on the
+                                ; shared places (r: column r AND 7, row 7 - r / 8, in T3-T6; SdReserve of them)
+DynList  = $423100              ; 88 x 2: the units placed
+DynN     = $4231B0              ; 2: how many
+TabGen   = $4231B2              ; 1: the tables made (counting)
+DynUsed  = $4231B4              ; 2: the pool's places in use
+UpList   = $423200              ; 128 x 4: this table's dynamic uploads (cell, tile), posted at its end (Finish) so
+UpN      = $423400              ; 2: their held entries do not stop the ring before the table is handed over
 
 .segment "GAME"
 .a8
@@ -99,6 +126,8 @@ SprInit:
     lda #$0000
     sta f:RingTail
     sta f:RingHead
+    sta f:Ring2Tail
+    sta f:Ring2Head
     sta f:SprG
     sep #$20
     .a8
@@ -107,11 +136,50 @@ SprInit:
     sta f:SprGOn
     rep #$20
     .a16
-    ldx #$001E
+    ldx #$003E
 :   sta f:SprCount,x
     dex
     dex
     bpl :-
+    sta f:DynN
+    sta f:DynUsed
+    sta f:UpN
+    sta f:DP+HoldW
+    sep #$20
+    .a8
+    sta f:TabGen
+    rep #$20
+    .a16
+    ldx #$03FE                  ; the dynamic pool empty: no tiles, no uses
+:   lda #$FFFF
+    sta f:DynTile,x
+    sta f:DynQuad,x
+    lda #$0000
+    sta f:DynGenS,x
+    dex
+    dex
+    bpl :-
+    ldx #$00AE                  ; every place free but T2's fixed ones
+:   lda #$FFFF
+    sta f:PlaceUnit,x
+    dex
+    dex
+    bpl :-
+    ldx #$003F
+@fx:
+    lda f:SdT2Fixed,x
+    and #$00FF
+    beq :+
+    phx
+    txa
+    asl a
+    tax
+    lda #$FFFE
+    sta f:PlaceUnit,x
+    plx
+:   dex
+    bpl @fx
+    lda #$0000
     ldx #$003E
 :   sta f:HandOver,x
     dex
@@ -140,6 +208,9 @@ WriteObjectSpritesFar:
     sep #$20
     .a8
     jsr GameFrame
+    lda f:TabGen                ; a new table: the dynamic pieces it draws marked with this
+    inc a
+    sta f:TabGen
     ; the table's buffer, its OAM
     lda f:SprSeq
     inc a
@@ -496,10 +567,51 @@ CellRingPush:
     tya
     sta f:CellRing+4,x
     lda #64
+    ora z:HoldW                 ; a dynamic piece's: held until its table is on the picture
     sta f:CellRing+6,x
     lda f:RingTail
     inc a
     sta f:RingTail
+    plx
+    rts
+
+; CellRingPush for the dynamic pieces' ring (CellRing2): A the source's low 16 bits, X its bank, Y the VRAM word;
+; due Due, held by HoldW. X kept. 16-bit.
+CellRing2Push:
+    .a16
+    .i16
+    phx
+    pha
+:   lda f:Ring2Tail
+    sec
+    sbc f:Ring2Head
+    and #$00FF
+    cmp #$00FF
+    beq :-                      ; full: the S-CPU empties it at its vertical blank
+    lda f:Ring2Tail
+    and #$00FF
+    asl a
+    asl a
+    asl a
+    tax
+    pla
+    sta f:CellRing2,x
+    lda 1,s                     ; the bank
+    sta f:CellRing2+2,x
+    sep #$20
+    .a8
+    lda z:Due
+    sta f:CellRing2+3,x
+    rep #$20
+    .a16
+    tya
+    sta f:CellRing2+4,x
+    lda #64
+    ora z:HoldW
+    sta f:CellRing2+6,x
+    lda f:Ring2Tail
+    inc a
+    sta f:Ring2Tail
     plx
     rts
 
@@ -576,6 +688,12 @@ SprHomeUpload:
     dey
     bne @h
 @hdone:
+    lda 5,s                     ; the cell's graphics into its dynamic places too, if it has any
+    sta z:Src
+    lda 1,s
+    sta z:Src+2
+    lda 3,s
+    jsr DynReup
     ply
     plx
     pla
@@ -699,7 +817,8 @@ Emit:
     beq @tiles
     cmp #$06
     beq @tiles
-    jsr SlotFor                 ; sets 1, 3, 4, 8: the object's slot, its graphics wanted
+    lda #$02                    ; sets 1, 3, 4, 8: dynamic, each piece placed as it is drawn (Objects)
+    sta z:Draw
 @tiles:
     lda z:NParts
     bne :+
@@ -995,6 +1114,8 @@ Objects:
     lda z:NObj
     bne @o
     rts
+@offj:
+    jmp @off                    ; (a branch's reach)
 @o:
     ; screen Y = Y16 - $40 + dy; X = X16 - $20 + dx (16-bit)
     lda [Rec],y
@@ -1038,8 +1159,8 @@ Objects:
     lda z:ObjY
     clc
     adc z:Cnt
-    bmi @off
-    beq @off
+    bmi @offj
+    beq @offj
     lda z:ObjY
     cmp #224
     bpl @off
@@ -1061,6 +1182,8 @@ Objects:
     sta f:SprCount+8
     bra @off
 @put:
+    jsr DynPut                  ; a dynamic piece placed (Base); none: not drawn (counted)
+    bcs @off
     asl a
     asl a
     tax                         ; 4 x OAM index
@@ -1154,112 +1277,594 @@ OamHigh:
     ply
     rts
 
-; ---- the slot of a set 1, 3, 4 or 8 object: its tile base; its frame's graphics wanted (by the part); not drawn
-; (counted) when the object slot has none or the frame has no graphics or more rows than the slot
-SlotFor:
-    .a8
-    ldx z:Obj
-    lda f:SdSlotOf,x
-    cmp #$FF
-    bne :+
-    jmp @none
-:   sta z:SlotI
-    rep #$20
+; A dynamic object's piece (Draw 2) given its place: Base the tile less the cell, so Objects' tile comes out as the
+; place's. C set: no place (counted, not drawn). A (OAM index) and Y kept. 16-bit.
+DynPut:
     .a16
+    pha
+    lda z:Draw
     and #$00FF
-    asl a
-    asl a
-    asl a
-    tax
-    lda f:SdSlot,x              ; base tile
-    sta z:Base
-    lda f:SdSlot+5,x            ; rows (low byte)
-    and #$00FF
-    sta z:Cnt
-    ; the graphics: SdSlotGfx's table for the set (1, 3, 4, 8 -> 0-3), entry (frame x 5 + part) x 4
-    ldx z:Obj
-    lda a:OBJ_SPRITE_SET,x
-    and #$00FF
-    tax
-    lda f:SetSlotIx,x
-    and #$00FF
-    sta z:Tmp
-    asl a
-    adc z:Tmp
-    tax
-    lda f:SdSlotGfx,x
-    sta z:GfxP
-    lda f:SdSlotGfx+1,x
-    sta z:GfxP+1
-    ldx z:Obj
-    lda a:OBJ_FRAME,x
-    and #$00FF
-    sta z:FIx                   ; frame x 5 + part, x 4
-    asl a
-    asl a
-    adc z:FIx
-    sta z:FIx
-    lda z:GPart
-    and #$00FF
-    clc
-    adc z:FIx
-    asl a
-    asl a
-    tay
-    lda [GfxP],y                ; the graphics (3), the rows
-    sta z:CgP
-    iny
-    lda [GfxP],y
-    sta z:CgP+1
-    iny
-    iny
-    lda [GfxP],y
-    and #$00FF
-    beq @none16
-    cmp z:Cnt
-    beq :+
-    bcs @none16
-:   ; the wanted graphics into the hand-over: buffer x 32 + 4 + 4 x slot
-    sta z:Tmp+2
-    lda z:Buf
-    and #$00FF
-    xba
-    lsr a
-    lsr a
-    lsr a                       ; 32 x buffer
-    sta z:Tmp
-    lda z:SlotI
-    and #$00FF
-    asl a
-    asl a
-    clc
-    adc z:Tmp
-    tax
-    lda z:CgP
-    sta f:HandOver+4,x
-    sep #$20
-    .a8
-    lda z:CgP+2
-    sta f:HandOver+6,x
-    lda z:Tmp+2
-    sta f:HandOver+7,x
-    rts
-@none16:
-    sep #$20
-    .a8
-@none:
-    stz z:Draw
-    rep #$20
-    .a16
+    cmp #$0002
+    bne @ok
+    jsr DynPlace
+    bcc :+
     lda f:SprCount+4
     inc a
     sta f:SprCount+4
-    sep #$20
-    .a8
+    pla
+    sec
+    rts
+:   lda [Rec],y
+    and #$01FF
+    sta z:Wd
+    lda z:Tile
+    sec
+    sbc z:Wd
+    and #$01FF
+    sta z:Base
+@ok:
+    pla
+    clc
     rts
 
-SetSlotIx:
-    .byte 0, 0, 0, 1, 2, 0, 0, 0, 3     ; set 1 -> 0, 3 -> 1, 4 -> 2, 8 -> 3
+; ---- dynamic pieces (Jeff's ruling, "share loaded pieces"; PLAN 4c). A piece of a set 1, 3, 4 or 8 object: its cell
+; (and whether it is 32 x 32) from the record at [Rec],Y. Placed already: its tile, marked drawn by this table. Not:
+; a free place (T2's, then from SdResG the shared ones; a 32 x 32 piece an aligned 2 x 2 of them), its graphics
+; (CellSrc) posted into the ring held until this table is on the picture. Exit: C clear, Tile; C set: no place.
+; A and X changed, Y kept. 16-bit A and index.
+DynPlace:
+    .a16
+    .i16
+    phy
+    lda [Rec],y                 ; tile low (the cell's low byte), flags (bit 0 the cell's bit 8, bit 1 32 x 32)
+    sta z:Kq
+    and #$01FF
+    sta z:U
+    asl a
+    tax
+    lda z:Kq
+    and #$0200
+    bne @quad
+    lda f:DynTile,x
+    cmp #$FFFF
+    bne @shave
+    jsr SingleAlloc
+    bcc :+
+    jmp @fail
+:
+    lda z:U                     ; the cell's upload, queued
+    jsr UpHeld
+    lda z:U
+    asl a
+    tax
+    lda z:Tile
+    sta f:DynTile,x
+    bra @smark
+@shave:
+    sta z:Tile
+@smark:
+    ldx z:U
+    sep #$20
+    .a8
+    lda f:TabGen
+    sta f:DynGenS,x
+    rep #$21
+    .a16
+    ply
+    rts
+@quad:
+    lda f:DynQuad,x
+    cmp #$FFFF
+    bne @qhave
+    lda z:U
+    ora #$8000
+    sta z:U
+    jsr QuadAlloc
+    bcc :+
+    jmp @fail
+:
+    lda z:Tile                  ; the four cells: cell + k at the tile + 2 (k AND 1) + 32 (k / 2)
+    pha
+    stz z:Kq
+@qc:
+    lda z:Kq
+    and #$0001
+    asl a
+    sta z:Wd
+    lda z:Kq
+    and #$0002
+    asl a
+    asl a
+    asl a
+    asl a
+    clc
+    adc z:Wd
+    clc
+    adc 1,s
+    sta z:Tile
+    lda z:U
+    and #$01FF
+    clc
+    adc z:Kq
+    jsr UpHeld
+    inc z:Kq
+    lda z:Kq
+    cmp #$0004
+    bne @qc
+    pla
+    sta z:Tile
+    lda z:U
+    and #$01FF
+    sta z:U
+    asl a
+    tax
+    lda z:Tile
+    sta f:DynQuad,x
+    bra @qmark
+@qhave:
+    sta z:Tile
+@qmark:
+    ldx z:U
+    sep #$20
+    .a8
+    lda f:TabGen
+    sta f:DynGenQ,x
+    rep #$21
+    .a16
+    ply
+    rts
+@fail:
+    .a16
+    lda z:U
+    and #$01FF
+    sta z:U
+    ply
+    sec
+    rts
+
+; A: a cell; Src: its graphics (CellSrc: the top half, the bottom half 128 bytes on). 16-bit; X changed.
+SrcOf:
+    .a16
+    sta z:Wd
+    asl a
+    adc z:Wd
+    tax
+    lda f:CellSrc,x
+    sta z:Src
+    lda f:CellSrc+2,x
+    and #$00FF
+    sta z:Src+2
+    rts
+
+; the cell A's upload to the tile Tile queued for this table's end (UpPost); 128 at most a table (more: counted in
+; SprCount+4 and not drawn right until a later table loads it again... not reached: a table's new pieces are fewer)
+UpHeld:
+    .a16
+    pha
+    lda f:UpN
+    cmp #128
+    bcs @full
+    asl a
+    asl a
+    tax
+    pla
+    sta f:UpList,x
+    lda z:Tile
+    sta f:UpList+2,x
+    lda f:UpN
+    inc a
+    sta f:UpN
+    rts
+@full:
+    pla
+    lda f:SprCount+4
+    inc a
+    sta f:SprCount+4
+    rts
+
+; the table's queued dynamic uploads into the ring, held until the table is on the picture (due by it); then none
+UpPost:
+    php
+    rep #$30
+    .a16
+    .i16
+    lda z:G
+    sta z:Due
+    lda #$0100
+    sta z:HoldW
+    stz z:Kq
+@u:
+    lda z:Kq
+    cmp f:UpN
+    bcs @done
+    asl a
+    asl a
+    tax
+    lda f:UpList+2,x
+    sta z:Tile
+    lda f:UpList,x
+    jsr SrcOf
+    jsr UpCell
+    inc z:Kq
+    bra @u
+@done:
+    stz z:HoldW
+    lda #$0000
+    sta f:UpN
+    plp
+    rts
+
+; a free place for the 16 x 16 piece U: T2's first, then (from SdResG) the shared ones. Exit: C clear, Tile, the
+; place given U and counted; C set: none. 16-bit; X changed.
+SingleAlloc:
+    .a16
+    ldx #$0000
+@t2:
+    lda f:PlaceUnit,x
+    cmp #$FFFF
+    beq @got
+    inx
+    inx
+    cpx #128
+    bne @t2
+    lda z:G
+    cmp #SdResG
+    bcc @none
+    lda f:SprGOn
+    and #$00FF
+    beq @none
+@sh:
+    cpx #128 + 2 * SdReserve    ; the shared places the build keeps free (SdReserve: rows 7, 6, ... of T3-T6)
+    bcs @none
+    lda f:PlaceUnit,x
+    cmp #$FFFF
+    beq @got
+    inx
+    inx
+    bra @sh
+@none:
+    sec
+    rts
+@got:
+    lda z:U
+    sta f:PlaceUnit,x
+    jsr Used1
+    txa
+    lsr a
+    jsr PlaceTile
+    sta z:Tile
+    jsr ListAdd
+    clc
+    rts
+
+; a free aligned 2 x 2 of places for the 32 x 32 piece U (QuadCand: T2's sixteen, then from SdResG the shared
+; rows 6-7's four). Exit: C clear, Tile (its top left), the four places given U and counted; C set: none.
+QuadAlloc:
+    .a16
+    ldy #$0000
+@c:
+    cpy #64
+    bne :+
+    lda z:G                     ; past T2's: the shared rows only from SdResG
+    cmp #SdResG
+    bcc @none
+    lda f:SprGOn
+    and #$00FF
+    beq @none
+:   cpy #64 + 4 * (SdReserve / 16 * 4)  ; shared 2 x 2s only where rows 6-7 are both kept free
+    bcs @none
+    jsr QuadFree4
+    bcc @got
+    iny
+    iny
+    iny
+    iny
+    bra @c
+@none:
+    sec
+    rts
+@got:
+    sty z:Wd
+    ldx #$0000
+@own:
+    phx
+    txa
+    clc
+    adc z:Wd
+    tax
+    lda f:QuadCand,x
+    and #$00FF
+    asl a
+    tax
+    lda z:U
+    sta f:PlaceUnit,x
+    jsr Used1
+    plx
+    inx
+    cpx #$0004
+    bne @own
+    ldx z:Wd
+    lda f:QuadCand,x
+    and #$00FF
+    jsr PlaceTile
+    sta z:Tile
+    jsr ListAdd
+    clc
+    rts
+
+; the candidate at QuadCand + Y: C clear when its four places are free. A, X changed; Y kept.
+QuadFree4:
+    .a16
+    phy
+    sty z:Wd
+    ldy #$0004
+@p:
+    ldx z:Wd
+    lda f:QuadCand,x
+    and #$00FF
+    asl a
+    tax
+    lda f:PlaceUnit,x
+    cmp #$FFFF
+    bne @busy
+    inc z:Wd
+    dey
+    bne @p
+    ply
+    clc
+    rts
+@busy:
+    ply
+    sec
+    rts
+
+; a place's use counted, the most kept (SprCount+26)
+Used1:
+    .a16
+    lda f:DynUsed
+    inc a
+    sta f:DynUsed
+    cmp f:SprCount+26
+    bcc :+
+    sta f:SprCount+26
+:   rts
+
+; U into the list of placed units
+ListAdd:
+    .a16
+    phx
+    lda f:DynN
+    asl a
+    tax
+    lda z:U
+    sta f:DynList,x
+    lda f:DynN
+    inc a
+    sta f:DynN
+    plx
+    rts
+
+; A: a place (0-63 T2: column A AND 7, row A / 8; 64-87 shared: r = A - 64, column r AND 7, row 7 - r / 8) -> A its
+; tile (T2's 0-255, the second table's 256-511). Wd changed.
+PlaceTile:
+    .a16
+    cmp #64
+    bcs @sh
+    pha
+    and #$0007
+    asl a
+    sta z:Wd
+    pla
+    and #$0038
+    asl a
+    asl a
+    ora z:Wd
+    rts
+@sh:
+    sec
+    sbc #64
+    pha
+    and #$0007
+    asl a
+    sta z:Wd
+    pla
+    lsr a
+    lsr a
+    lsr a
+    eor #$0007
+    asl a
+    asl a
+    asl a
+    asl a
+    asl a
+    ora z:Wd
+    ora #$0100
+    rts
+
+; the cell graphics Src into the tile Tile: T2's place, or the shared place in each of T3-T6; each two 64-byte
+; halves (the bottom half 16 tiles on), into the ring (due Due, held by HoldW). 16-bit; X, Y changed.
+UpCell:
+    .a16
+    lda z:Tile
+    and #$00FF
+    asl a
+    asl a
+    asl a
+    asl a
+    sta z:Wd
+    lda z:Tile
+    cmp #$0100
+    bcs @sh
+    lda z:Wd
+    clc
+    adc #$2000
+    jmp UpHalves
+@sh:
+    lda z:Wd
+    clc
+    adc #$3000
+    jsr UpHalves
+    lda z:Wd
+    clc
+    adc #$4000
+    jsr UpHalves
+    lda z:Wd
+    clc
+    adc #$5000
+    jsr UpHalves
+    lda z:Wd
+    clc
+    adc #$6000
+UpHalves:
+    .a16
+    pha
+    tay
+    ldx z:Src+2
+    lda z:Src
+    jsr CellRing2Push
+    pla
+    clc
+    adc #$0100
+    tay
+    ldx z:Src+2
+    lda z:Src
+    clc
+    adc #128
+    jsr CellRing2Push
+    lda f:SprCount+28
+    inc a
+    sta f:SprCount+28
+    rts
+
+; A: a cell whose graphics changed (Src: the new ones; the lists' cell ops and the in-place edits, SprHomeUpload):
+; its dynamic places, as a 16 x 16 piece and in the 32 x 32 pieces it is part of, get them now (not held). 16-bit.
+DynReup:
+    .a16
+    sta z:U
+    asl a
+    tax
+    lda f:DynTile,x
+    cmp #$FFFF
+    beq :+
+    sta z:Tile
+    jsr UpCell
+:   stz z:Kq
+@q:
+    lda z:U
+    sec
+    sbc z:Kq
+    bmi @done
+    asl a
+    tax
+    lda f:DynQuad,x
+    cmp #$FFFF
+    beq @n
+    sta z:Tile
+    lda z:Kq
+    and #$0001
+    asl a
+    clc
+    adc z:Tile
+    sta z:Tile
+    lda z:Kq
+    and #$0002
+    asl a
+    asl a
+    asl a
+    asl a
+    clc
+    adc z:Tile
+    sta z:Tile
+    jsr UpCell
+@n:
+    inc z:Kq
+    lda z:Kq
+    cmp #$0004
+    bne @q
+@done:
+    rts
+
+; the table's end: each placed unit this table did not draw loses its places (the table on the picture still drawing
+; it is replaced before any upload into them: those are held until their own table is shown)
+DynFree:
+    php
+    rep #$30
+    .a16
+    .i16
+    stz z:Kq
+@l:
+    lda z:Kq
+    lsr a
+    cmp f:DynN
+    bcc :+
+    plp
+    rts
+:   ldx z:Kq
+    lda f:DynList,x
+    sta z:U
+    and #$01FF
+    tax
+    sep #$20
+    .a8
+    lda z:U+1
+    bmi @gq
+    lda f:DynGenS,x
+    bra :+
+@gq:
+    lda f:DynGenQ,x
+:   cmp f:TabGen
+    rep #$20
+    .a16
+    bne @free
+    inc z:Kq
+    inc z:Kq
+    bra @l
+@free:
+    lda z:U
+    and #$01FF
+    asl a
+    tax
+    lda #$FFFF
+    bit z:U
+    bmi :+
+    sta f:DynTile,x
+    bra @pl
+:   sta f:DynQuad,x
+@pl:
+    ldx #$0000
+@p:
+    lda f:PlaceUnit,x
+    cmp z:U
+    bne :+
+    lda #$FFFF
+    sta f:PlaceUnit,x
+    lda f:DynUsed
+    dec a
+    sta f:DynUsed
+:   inx
+    inx
+    cpx #176
+    bne @p
+    lda f:DynN                  ; the list's last into this entry
+    dec a
+    sta f:DynN
+    asl a
+    tax
+    lda f:DynList,x
+    ldx z:Kq
+    sta f:DynList,x
+    jmp @l
+
+; the 32 x 32 pieces' places: top left, top right, bottom left, bottom right; T2's sixteen, the shared rows 6-7's four
+QuadCand:
+.repeat 4, yy
+.repeat 4, xx
+    .byte 16 * yy + 2 * xx, 16 * yy + 2 * xx + 1, 16 * yy + 2 * xx + 8, 16 * yy + 2 * xx + 9
+.endrepeat
+.endrepeat
+.repeat 4, xx
+    .byte 72 + 2 * xx, 73 + 2 * xx, 64 + 2 * xx, 65 + 2 * xx
+.endrepeat
 
 Bit16T:
     .word $0001, $0002, $0004, $0008, $0010, $0020, $0040, $0080
@@ -1269,6 +1874,8 @@ Bit16T:
 Finish:
     .a8
     .i16
+    jsr DynFree                 ; the dynamic pieces this table does not draw: their places free
+    jsr UpPost                  ; this table's new pieces' uploads into the ring, held until it is shown
 @fill:
     rep #$20
     .a16

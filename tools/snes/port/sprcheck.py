@@ -109,35 +109,20 @@ def pce_sprites(ir, bw, rom):
 
 def pending(ir, bw, vid, rom):
     """The picture the next vertical blank makes: the table finished last (SprSeq), its OAM and sprite colours, VRAM
-    with the ring's loads and the slots' wanted graphics applied (as scpu.s SprVblank and SprRing)."""
+    with the ring's loads applied, the dynamic pieces' among them (as scpu.s SprVblank and SprRing)."""
     seq = ir[0x2D0]
     b = seq & 1
     vram = bytearray(vid[:0x10000])
     rd = lambda a, n: (bw[0x10000 * ((a >> 16) - 0x40) + (a & 0xFFFF):][:n] if 0x40 <= a >> 16 < 0x44 else
                        rom[(((a >> 16) - 0xC0) << 16 | (a & 0xFFFF)):][:n])
-    head, tail = ir[0x2D4] | ir[0x2D5] << 8, ir[0x2D2] | ir[0x2D3] << 8
-    while head != tail:
-        e = bw[0x20400 + 8 * (head & 0xFF):][:8]
-        src = e[0] | e[1] << 8 | e[2] << 16
-        w, n = e[4] | e[5] << 8, e[6] | e[7] << 8
-        vram[2 * w:2 * w + n] = rd(src, n)
-        head = (head + 1) & 0xFFFF
-    sys.path.insert(0, HERE)
-    sym = {l.split()[0]: int(l.split()[2][1:], 16) for l in open(os.path.join(TOP, "build", "snes", "native",
-                                                                              "sprdata.inc")) if "=" in l}
-    slot = sym["SdSlot"]
-    for i in range(6):
-        h = bw[0x21400 + 32 * b + 4 + 4 * i:][:4]
-        src, rows = h[0] | h[1] << 8 | h[2] << 16, h[3]
-        if not src:
-            continue
-        sd = rd(slot + 8 * i, 8)
-        w, width = sd[2] | sd[3] << 8, sd[4]
-        if width == 8:
-            vram[2 * w:2 * w + rows * 1024] = rd(src, rows * 1024)
-        else:
-            for r in range(2 * rows):
-                vram[2 * (w + 256 * r):2 * (w + 256 * r) + width * 64] = rd(src + r * width * 64, width * 64)
+    for hd, tl, ring in ((0x2DC, 0x2DA, 0x23800), (0x2D4, 0x2D2, 0x20400)):   # the dynamic pieces' ring first
+        head, tail = ir[hd] | ir[hd + 1] << 8, ir[tl] | ir[tl + 1] << 8
+        while head != tail:
+            e = bw[ring + 8 * (head & 0xFF):][:8]
+            src = e[0] | e[1] << 8 | e[2] << 16
+            w, n = e[4] | e[5] << 8, e[6]
+            vram[2 * w:2 * w + n] = rd(src, n)
+            head = (head + 1) & 0xFFFF
     oam = bw[0x200 + 0x220 * b:0x200 + 0x220 * b + 0x220]
     cg = bytes(vid[0x10220:0x10320]) + bytes(bw[0x21000 + 256 * b:0x21000 + 256 * b + 256])
     return bytes(vram) + bytes(oam) + cg, bw[0x21400 + 32 * b + 2]

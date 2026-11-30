@@ -12,9 +12,10 @@ What the cart reads (sprdata.inc names each table; 24-bit pointers, little-endia
               bits 4-6 the pattern's: an add carries into bit 7 as on the PC Engine), objects right, objects left,
               then 4 bytes an object: dy, dx (signed, from the part's place), tile (low 8), flags (bit 0 tile bit 8,
               bit 1 32 x 32, bit 2 its cell has no place in the state: not drawn (sets 5, 6), bit 6 flipped across, bit 7 flipped down)
-  SdSlotOf    88: each object slot's sprite slot (0-5) or $FF
-  SdSlot      6 x 8: base tile (2), VRAM word (2), width in cells (1), rows (1), unused (2)
-  SdSlotGfx   per slot set (1, 3, 4, 8: 4 x 3) a table 256 x 5 parts x 4: graphics (3), rows (1); 0: none
+  sets 1, 3, 4, 8 (the input-driven objects: dynamic, Jeff's "share loaded pieces"): their records' objects carry
+              the cell (tile low and flags bit 0: cell bit 8; bit 1 a 32 x 32 piece from it), placed at run time
+  SdT2Fixed   64: T2's places (8 y + x) held by fixed cells (Richter's), 1; the dynamic pool takes the rest
+  SdResG      the game frame from which the shared pool's places (rows 5-7 of T3-T6, RESERVE) are kept free
   SdHome      512 x 8: each cell's fixed places (up to 4 VRAM words; 0 none): Richter's cells in T2, the streamed
               and edited cells and those shared by both bands in T3-T6
   SdParts     5 x 2: the game frames where the cells' graphics change (parts)
@@ -35,6 +36,8 @@ sys.path.insert(0, os.path.join(HERE, "plan4c"))
 import sprlayout as S  # noqa: E402
 
 CUT = 120
+RESERVE = 8                                     # the shared pool: row 7 of T3-T6 from the loop on (PLAN 4c: 24 made the loop reload 404 cells a period)
+RESV = {(x, 7 - y) for y in range(8) for x in range(8) if 8 * y + x < RESERVE}
 TABLES = [0x3000, 0x4000, 0x5000, 0x6000]       # T3 (the top band), T4-T6 (the lower band's three)
 OLD_BLOB = 0xCD0000                             # where the measured cart's VRAM lists blob was (CellSrc's addresses)
 
@@ -68,6 +71,7 @@ def build(blob, blob_base, base):
     import tables as T
     tl = pickle.load(open(os.path.join(S.OUT, "stage00-sprtime.pkl"), "rb"))
     T.tl = tl
+    T.NT, T.RESERVE, T.RES_G = 3, RESERVE, S.parts_of_time(tl)[-1]    # the shared pool's places from the loop on
     seq, loads, pick = T.plan(CUT)
     L = T.LAST
     parts, loop0, nd = L["parts"], L["loop0"], L["nd"]
@@ -156,61 +160,24 @@ def build(blob, blob_base, base):
     rich = lambda cell, big: (2 * S.RICHTER[cell][0] + 32 * S.RICHTER[cell][1]) if cell in S.RICHTER else None
     settab = [0] * 9
     settab[0] = frame_table(0, rich)
-    slot_w = {1: 4, 3: 2, 4: 8, 8: 4}
 
+    # sets 1, 3, 4, 8: dynamic (each piece names its cell; objsprites.s places it while shown)
     for st_ in (1, 3, 4, 8):
         tab = bytearray(256 * 3)
         for fr in sets.get(st_, {}):
-            pk = pack_frame(st_, fr, slot_w[st_])
-            if pk is None:
-                continue
-            pos, rows = pk
-            rec = record(st_, fr, lambda cell, big: 2 * pos[cell][0] + 32 * pos[cell][1] if cell in pos else None)
+            rec = record(st_, fr, lambda cell, big: cell)
             if rec is None:
                 continue
             tab[3 * fr:3 * fr + 3] = p24(out.put(rec, whole=True))
         settab[st_] = out.put(bytes(tab), whole=True)
     out.put(b"".join(p24(a) for a in settab), "SdSets")
-
-    # ---- slots
-    slot_ids = sorted(S.SLOTS)
-    slotof = bytearray([0xFF] * 0x58)
-    slot_tab = bytearray()
-    for i, obj in enumerate(slot_ids):
-        slotof[obj] = i
-        cx, cy, w, rows = S.SLOTS[obj]
-        tile = 2 * cx + 32 * cy
-        slot_tab += struct.pack("<HHBBH", tile, S.T2 + 16 * tile, w, rows, 0)
-    out.put(bytes(slotof), "SdSlotOf")
-    out.put(bytes(slot_tab), "SdSlot")
-    # the frames each slot set may show (the code's: PLAN 4c): their graphics by part, strip order for the slot's width
-    reach = {4: set(range(1, 39)), 8: set(range(1, 18)) | set(range(47, 64)) | set(range(106, 111)) |
-             set(range(18, 24)), 1: set(range(32, 40)) | {125, 126}, 3: set(range(37, 43))}
-    gfx_tabs = bytearray()
-    seen = {}
-    for st_ in (1, 3, 4, 8):
-        tab = bytearray(256 * 5 * 4)
-        for fr in sorted(reach[st_]):
-            pk = pack_frame(st_, fr, slot_w[st_])
-            if pk is None:
-                continue
-            pos, rows = pk
-            W = slot_w[st_]
-            for p in range(len(parts)):
-                img = bytearray(rows * 2 * W * 64)
-                for cell, (x, y) in pos.items():
-                    cb = cell_bytes(cell, p)
-                    for half in (0, 1):
-                        at = ((2 * y + half) * W + x) * 64
-                        img[at:at + 64] = cb[64 * half:64 * half + 64]
-                key = bytes(img)
-                if key not in seen:
-                    seen[key] = out.put(key, whole=True)
-                rep["slot graphics bytes"] += 0
-                tab[(fr * 5 + p) * 4:(fr * 5 + p) * 4 + 4] = p24(seen[key]) + bytes([rows])
-        gfx_tabs += p24(out.put(bytes(tab), whole=True))
-    out.put(bytes(gfx_tabs), "SdSlotGfx")
-    rep["slot graphics bytes"] = sum(len(k) for k in seen)
+    out.sym["SdResG"] = T.RES_G
+    out.sym["SdReserve"] = RESERVE                # the shared places: r 0 .. RESERVE - 1 (rows 7, 6, ... of T3-T6)
+    fixed2 = bytearray(64)                      # T2's places the dynamic pool may not take: Richter's fixed cells
+    for cell, (x, y) in S.RICHTER.items():
+        fixed2[8 * y + x] = 1
+    out.put(bytes(fixed2), "SdT2Fixed")
+    assert not {c for u, p in L["shared_at"].items() for c in S.cover(p, u >= 0x1000)} & RESV
 
     # ---- fixed homes: Richter's (T2), the shared (T3-T6), the top band's streamed and edited (T3)
     home = collections.defaultdict(list)
@@ -231,7 +198,7 @@ def build(blob, blob_base, base):
     fixed3 = sorted({u for us in top_units.values() for u in us if (u & 0xFFF) in L["streamed"]} -
                     set(L["shared_at"]), key=lambda u: -u)
     t3_at = {}
-    free3 = {(x, y) for x in range(8) for y in range(8)} - used3
+    free3 = {(x, y) for x in range(8) for y in range(8)} - used3 - RESV
     for u in fixed3:
         pl = S.positions(free3, u >= 0x1000)[0]
         t3_at[u] = pl

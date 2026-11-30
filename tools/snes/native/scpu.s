@@ -224,7 +224,7 @@ Nmi:
     ldy #16
     jsr VMark                   ; (twice: VMark's own cost)
 .endif
-    jsr SprVblank               ; a finished sprite table: its OAM, colours, OBSEL and slots (objsprites.s's hand-over)
+    jsr SprVblank               ; a finished sprite table: its OAM, colours and OBSEL (objsprites.s's hand-over)
 .ifdef DIAG
     ldy #2
     jsr VMark                   ; diagnosis: the line here
@@ -553,8 +553,8 @@ MoveMapBlock:
 
 ; The sprites' part of the vertical blank (objsprites.s's hand-over). A table finished since the last one shown
 ; (SprSeq): its OAM (544 bytes) and, when they changed, its sprite colours (CGRAM $80 on); OBSEL by HDMA (channel 7:
-; T2 and T3 from the top, the lower band's table from line SPR_CUT); each sprite slot whose wanted graphics differ
-; from what it holds, by DMA (one for a full-width slot, one a tile row for a narrower one).
+; T2 and T3 from the top, the lower band's table from line SPR_CUT). The input-driven objects' pieces come through
+; the ring (SprRing), held until their table is shown.
 SPR_CUT  = 120                  ; sprgen.py CUT: the lower band's first line
 SPR_RING_END = 250              ; the last line a cell load may start on while background uploads wait (MoveUploads
                                 ; after it, to line 254)
@@ -566,6 +566,9 @@ SprShownS = $3000 + $02D1
 RingTailS = $3000 + $02D2
 RingHeadS = $3000 + $02D4
 CellRingS = $420400
+Ring2TailS = $3000 + $02DA      ; the dynamic pieces' ring (objsprites.s CellRing2): moved first each vertical blank
+Ring2HeadS = $3000 + $02DC
+CellRing2S = $423800
 HandOverS = $421400
 SprCountS = $421480
 
@@ -642,43 +645,6 @@ SprVblank:
     sta ObselTab+3
     lda f:HandOverS+3,x         ; the shown table's game frame (low byte)
     sta SprGS
-    ldy #$0000
-@slot:
-    rep #$20
-    .a16
-    tya
-    asl a
-    asl a
-    clc
-    adc SprHo
-    tax
-    lda f:HandOverS+4,x         ; wanted: source, bank, rows
-    sta SprT
-    lda f:HandOverS+6,x
-    sta SprT+2
-    ora SprT
-    beq @snext
-    tya
-    asl a
-    asl a
-    tax
-    lda SprT
-    cmp SlotHas,x
-    bne @load
-    lda SprT+2
-    cmp SlotHas+2,x
-    beq @snext
-@load:
-    lda SprT
-    sta SlotHas,x
-    lda SprT+2
-    sta SlotHas+2,x
-    jsr SlotDma
-@snext:
-    .a16
-    iny
-    cpy #$0006
-    bne @slot
     sep #$20
     .a8
 .ifdef DIAG
@@ -699,81 +665,6 @@ SprHdma:
     stz $4374
     rts
 
-; slot Y's graphics (SprT: source, SprT+2 bank, SprT+3 rows) into its place (SdSlot: VRAM word, width). A 16-bit.
-SlotDma:
-    .a16
-    phy
-    tya
-    asl a
-    asl a
-    asl a
-    tax
-    lda f:SdSlot+2,x            ; VRAM word
-    sta SprV
-    lda f:SdSlot+4,x            ; width
-    and #$00FF
-    sta SprW
-    sep #$20
-    .a8
-    lda #$80
-    sta $2115
-    ldx #$1801
-    stx $4300
-    lda SprT+2
-    sta $4304
-    lda SprT+3
-    sta SprR
-    stz SprR+1
-    rep #$20
-    .a16
-    lda SprT
-    sta $4302
-    lda SprW
-    cmp #$0008
-    bne @narrow
-    lda SprV                    ; full width: rows x 1 KB, one DMA
-    sta $2116
-    lda SprR
-    xba
-    asl a
-    asl a
-    sta $4305
-    sep #$20
-    .a8
-    lda #$01
-    sta $420B
-    rep #$20
-    .a16
-    ply
-    rts
-@narrow:
-    lda SprW                    ; a tile row at a time: width x 64 bytes, VRAM 256 words a row on
-    xba
-    lsr a
-    lsr a
-    sta SprW
-    lda SprR
-    asl a
-    sta SprR
-:   lda SprV
-    sta $2116
-    lda SprW
-    sta $4305
-    sep #$20
-    .a8
-    lda #$01
-    sta $420B
-    rep #$20
-    .a16
-    lda SprV
-    clc
-    adc #$0100
-    sta SprV
-    dec SprR
-    bne :-
-    ply
-    rts
-
 ; The ring's cell loads (64 bytes each, channel 0) while the line is before SPR_RING_END (any line in forced blank).
 ; With loads left: the vertical blank counted (SprCount+0), the most left kept (SprCount+2).
 SprRing:
@@ -789,44 +680,60 @@ SprRing:
     rep #$20
     .a16
     stz SprMv
+    ; the dynamic pieces' ring first (due at once; each held until its table is shown), then the build's loads
+@n2:
+    lda Ring2HeadS
+    cmp Ring2TailS
+    bne :+
+    jmp @next
+:   jsr SprLineOk               ; C set: the line limit reached
+    bcc :+
+    jmp @over
+:   lda Ring2HeadS
+    and #$00FF
+    asl a
+    asl a
+    asl a
+    tax
+    lda f:CellRing2S+6,x        ; held: not before its table is on the picture (then on to the build's ring)
+    and #$FF00
+    beq @m2
+    sep #$20
+    .a8
+    lda f:CellRing2S+3,x
+    sec
+    sbc SprGS
+    rep #$20
+    .a16
+    beq @m2
+    bmi @m2
+    jmp @next
+@m2:
+    lda f:CellRing2S,x
+    sta z:$02
+    lda f:CellRing2S+2,x
+    sta z:$04
+    lda f:CellRing2S+6,x
+    and #$00FF
+    sta z:$05
+    lda f:CellRing2S+4,x
+    sta $2116
+    sep #$20
+    .a8
+    lda #$01
+    sta $420B
+    rep #$20
+    .a16
+    inc Ring2HeadS
+    inc SprMv
+    jmp @n2
 @next:
     lda RingHeadS
     cmp RingTailS
-    beq @empty
-    lda SprMv                   ; the line looked at every second load (one each ~1 line)
-    lsr a
-    bcs @go
-    sep #$20
-    .a8
-    lda IR+VInidisp
-    bmi @go16
-    lda $213F                   ; the counters' latch flip-flops reset
-    lda $2137                   ; H and V latched
-    lda $213D
-    xba
-    lda $213D
-    and #$01
-    xba
-    rep #$20
-    .a16
-    cmp #225
-    bcc @over
-    cmp #SPR_RING_LAST
+    bne :+
+    jmp @empty
+:   jsr SprLineOk
     bcs @over
-    cmp #SPR_RING_END
-    bcc @go
-    sep #$20
-    .a8
-    lda IR+VUpHead              ; past SPR_RING_END only with no background upload waiting
-    cmp IR+VUpTail
-    rep #$20
-    .a16
-    bne @over
-    bra @go
-@go16:
-    rep #$20
-@go:
-    .a16
     lda RingHeadS
     and #$00FF
     asl a
@@ -838,6 +745,7 @@ SprRing:
     lda f:CellRingS+2,x
     sta z:$04                   ; bank (and $4305, set next)
     lda f:CellRingS+6,x
+    and #$00FF
     sta z:$05                   ; bytes
     lda f:CellRingS+4,x
     sta $2116                   ; VRAM word
@@ -849,7 +757,7 @@ SprRing:
     .a16
     inc RingHeadS
     inc SprMv
-    bra @next
+    jmp @next
 @empty:
     pld
     sep #$20
@@ -883,7 +791,52 @@ SprRing:
     .a8
     rts
 
-; The cells left in the ring due by the table shown (their due game frame's low byte at or before SprGS): late.
+; Whether another 64-byte load may start: the line looked at every second load (one each ~1 line): before
+; SPR_RING_END, or before SPR_RING_LAST with no background upload waiting, any line in forced blank. C set: stop.
+; A 16-bit (kept 16-bit), X kept.
+SprLineOk:
+    .a16
+    lda SprMv
+    lsr a
+    bcs @ok
+    sep #$20
+    .a8
+    lda IR+VInidisp
+    bmi @ok8
+    lda $213F                   ; the counters' latch flip-flops reset
+    lda $2137                   ; H and V latched
+    lda $213D
+    xba
+    lda $213D
+    and #$01
+    xba
+    rep #$20
+    .a16
+    cmp #225
+    bcc @stop
+    cmp #SPR_RING_LAST
+    bcs @stop
+    cmp #SPR_RING_END
+    bcc @ok
+    sep #$20
+    .a8
+    lda IR+VUpHead              ; past SPR_RING_END only with no background upload waiting
+    cmp IR+VUpTail
+    rep #$20
+    .a16
+    bne @stop
+@ok:
+    clc
+    rts
+@ok8:
+    rep #$21
+    .a16
+    rts
+@stop:
+    sec
+    rts
+
+; The cells left in the rings due by the table shown (their due game frame's low byte at or before SprGS): late.
 ; Counted: the vertical blank (+16), the cells (+18), the most at once (+24). A 16-bit.
 SprLate:
     .a16
@@ -891,7 +844,7 @@ SprLate:
     lda RingHeadS
 @l:
     cmp RingTailS
-    beq @done
+    beq @l2s
     pha
     and #$00FF
     asl a
@@ -914,6 +867,36 @@ SprLate:
     pla
     inc a
     bra @l
+@l2s:
+    lda Ring2HeadS
+@l2:
+    cmp Ring2TailS
+    beq @done
+    pha
+    and #$00FF
+    asl a
+    asl a
+    asl a
+    tax
+    sep #$20
+    .a8
+    lda f:CellRing2S+3,x
+    sec
+    sbc SprGS
+    beq :+
+    bpl @nl2
+:   rep #$20
+    .a16
+    inc SprT
+    lda f:SprCountS+30          ; the dynamic ring's share (+30)
+    inc a
+    sta f:SprCountS+30
+@nl2:
+    rep #$20
+    .a16
+    pla
+    inc a
+    bra @l2
 @done:
     lda SprT
     beq @out
@@ -938,7 +921,6 @@ SprHo:  .word 0
 SprT:   .word 0, 0
 SprV:   .word 0
 SprW:   .word 0
-SlotHas: .res 24, 0
 ObselTab:
     .byte SPR_CUT, $61, $01, $69, $00
 

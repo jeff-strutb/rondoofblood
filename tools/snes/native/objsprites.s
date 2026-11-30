@@ -148,6 +148,7 @@ RunW     = $429B00              ; 128 x 2: each run's first VRAM word
 RunN     = $429C00              ; 128 x 2: its halves
 RunE     = $429D00              ; 128 x 2: its first in Ord
 Ord      = $429E00              ; 96 x 2: the entries' ring offsets in run order
+LastN    = $429F00              ; 2: the table before's OAM entries used
 RUN0_8   = 35                   ; a run's cost beyond its bytes / 8 (280: costs.txt, two a start)
 HALF_8   = 66                   ; a half's bytes / 8 (528)
 
@@ -190,6 +191,9 @@ SprInit:
     sta f:UpN
     sta f:PendN
     sta f:PatchN
+    lda #128
+    sta f:LastN
+    lda #$0000
     sta f:DP+HoldW
     sep #$20
     .a8
@@ -2363,6 +2367,9 @@ Finish:
     phx
     jsr BuildList               ; this table's held uploads as its list
     plx
+    phx
+    jsr Prepare                 ; the S-CPU's values and costs for showing it
+    plx
     sep #$20
     .a8
     lda f:SprSeq                ; handed over (SprSeq's low bit: this buffer)
@@ -2723,6 +2730,180 @@ BuildList:
 :   lda f:Ring2Tail             ; the ring emptied: its entries are this list's
     sta f:Ring2Head
     plp
+    rts
+
+; ---- the values the S-CPU stores to show this table, and their costs (ANALYSIS-STAGE0.md 3.17): +$10 its OAM's
+; first M entries' source (bank $40) and +$12 their bytes (M the most of its entries and the table before's); +$16
+; the cost / 8 of showing it alone (its list, OAM and the high table, its changed palettes, the S-CPU's own), +$18
+; with every palette it gives and all of OAM (a table skipped before it); +$2A0 its changed palettes' DMAs and +$2C0
+; all its given ones' (a count word, then CGRAM address, source, bytes: 5 bytes each). 16-bit; X (the hand-over)
+; kept.
+SHOW_FIX8 = 200                 ; the S-CPU's own work showing a table / 8 (scpu.s SprShow; measured, 3.17)
+Prepare:
+    .a16
+    php
+    rep #$30
+    .a16
+    .i16
+    phx
+    lda f:HandOver+4,x          ; M
+    cmp f:LastN
+    bcs :+
+    lda f:LastN
+:   sta z:Wd
+    lda f:HandOver+4,x
+    sta f:LastN
+    ldx z:Lb
+    lda z:OamP
+    sta f:LIST0 & $FF0000 + $10,x
+    lda z:Wd
+    asl a
+    asl a
+    sta f:LIST0 & $FF0000 + $12,x
+    clc
+    adc #32
+    jsr Bytes8                  ; the OAM's bytes and the high table's
+    clc
+    adc #88 + SHOW_FIX8         ; two DMA starts, the S-CPU's own
+    adc f:LIST0 & $FF0000 + 4,x ; the list's
+    sta z:Wd2
+    plx
+    phx
+    sep #$20
+    .a8
+    lda f:HandOver+1,x          ; the changed palettes
+    rep #$20
+    .a16
+    ldy #$02A0
+    jsr CgRuns
+    clc
+    adc z:Wd2
+    ldx z:Lb
+    sta f:LIST0 & $FF0000 + $16,x
+    lda #544 + 32                ; skipped before: every OAM byte and every palette given
+    jsr Bytes8
+    clc
+    adc #88 + SHOW_FIX8
+    adc f:LIST0 & $FF0000 + 4,x
+    sta z:Wd2
+    plx
+    phx
+    sep #$20
+    .a8
+    lda f:HandOver+6,x          ; the given palettes
+    rep #$20
+    .a16
+    ldy #$02C0
+    jsr CgRuns
+    clc
+    adc z:Wd2
+    ldx z:Lb
+    sta f:LIST0 & $FF0000 + $18,x
+    plx
+    plp
+    rts
+
+; A: bytes -> A their DMA's clocks / 8 (8.25 a byte: x 33 / 32). 16-bit.
+Bytes8:
+    .a16
+    sta z:Wd3
+    lsr a
+    lsr a
+    lsr a
+    lsr a
+    lsr a
+    clc
+    adc z:Wd3
+    rts
+
+; A (low byte): palettes a bit each -> their DMAs at Lb + Y (a count, then CGRAM address, source, bytes: a run of
+; consecutive palettes each) and A their cost / 8 (33 a palette, 44 a run). 16-bit; X changed.
+CgRuns:
+    .a16
+    and #$00FF
+    sta z:Kq                    ; the bits left
+    tya
+    clc
+    adc z:Lb
+    tax                         ; the count's place
+    phx
+    lda #$0000
+    sta f:LIST0 & $FF0000,x     ; the count (a word), the DMAs after it
+    inx
+    inx
+    stz z:Wd3                   ; the cost
+    ldy #$0000                  ; the palette
+@p:
+    cpy #$0008
+    bcs @done
+    lsr z:Kq
+    bcs @run
+    iny
+    bra @p
+@run:
+    tya                         ; CGRAM $80 + 16 p
+    asl a
+    asl a
+    asl a
+    asl a
+    ora #$0080
+    sep #$20
+    .a8
+    sta f:LIST0 & $FF0000,x
+    rep #$20
+    .a16
+    lda z:Buf                   ; the source: CGB + $100 x buffer + 32 p
+    and #$00FF
+    xba
+    sta z:Wd
+    tya
+    xba
+    lsr a
+    lsr a
+    lsr a
+    clc
+    adc z:Wd
+    adc #.loword(CGB)
+    sta f:LIST0 & $FF0000 + 1,x
+    lda #$0020
+    sta z:Wd
+    iny
+@m:
+    cpy #$0008
+    bcs @end
+    lsr z:Kq
+    bcc @gap
+    lda z:Wd
+    clc
+    adc #$0020
+    sta z:Wd
+    iny
+    bra @m
+@gap:
+    iny
+@end:
+    lda z:Wd
+    sta f:LIST0 & $FF0000 + 3,x
+    jsr Bytes8
+    clc
+    adc #44
+    adc z:Wd3
+    sta z:Wd3
+    txa
+    clc
+    adc #5
+    tax
+    lda 1,s
+    phx
+    tax
+    lda f:LIST0 & $FF0000,x     ; the count + 1
+    inc a
+    sta f:LIST0 & $FF0000,x
+    plx
+    bra @p
+@done:
+    plx
+    lda z:Wd3
     rts
 
 ; a new run (Nr): its first VRAM word the entry at ring offset X's, one half; X kept. 16-bit.

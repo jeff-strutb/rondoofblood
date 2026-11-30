@@ -740,12 +740,11 @@ HandOverS = $421400
 SprCountS = $421480
 
 ; The tables the SA-1 finished (up to three not yet shown; four buffers by sequence AND 3), shown whole or not at
-; all (ANALYSIS-STAGE0.md 3.16): the newest whose list, with the lists of the older ones not shown, its OAM (the
-; entries it and the table shown before use, then the high table) and its changed palettes (all it gives when a table
-; was skipped) end by line 262 (from the latched line and dot; in forced blank always). Not even the oldest: the shown
-; table stays (counted, SprCount+32); the second vertical blank running, the oldest's list is moved as far as the
-; time allows and its rest first in the next (a counted fault, SprCount+38: never a table waiting for ever).
-SHOW_FIX8 = 250                 ; the routine's own clocks / 8 beyond the DMAs (latch, set-ups, the channels)
+; all (ANALYSIS-STAGE0.md 3.16-3.17): the newest whose cost, with the older ones' lists, ends by line 262 (from the
+; latched line and dot; in forced blank always). The SA-1 prepares each table's values and costs (objsprites.s
+; Prepare): here only the comparison, the stores and the starts. Not even the oldest: the shown table stays (counted,
+; SprCount+32); the second vertical blank running, the oldest's list is moved as far as the time allows and its rest
+; first in the next (a counted fault, SprCount+38).
 SprShow:
     .a8
     .i16
@@ -766,17 +765,50 @@ SprShow:
     bne :+
     rts
 :   sta SprK                    ; the tables not shown (1-3)
-    jsr SprBudget               ; SprLeft: clocks / 8 to line 262 ($FFFF forced blank)
-    ; the newest that fits with the older ones' lists
+    jsr SprBudget
 @try:
-    lda SprShownS
+    lda SprShownS               ; the cost: the older tables' lists, the newest's whole
     clc
     adc SprK
-    sta SprTo                   ; the candidate
-    jsr SprCost                 ; SprT: its cost with the older lists
+    sta SprTo
     rep #$20
     .a16
-    lda SprT
+    stz SprT
+    sep #$20
+    .a8
+    lda SprShownS
+@c:
+    inc a
+    cmp SprTo
+    beq @newest
+    pha
+    jsr SprBuf
+    ldx SprLb
+    rep #$20
+    .a16
+    lda f:LIST0S & $FF0000 + 4,x
+    clc
+    adc SprT
+    sta SprT
+    sep #$20
+    .a8
+    pla
+    bra @c
+@newest:
+    jsr SprBuf
+    lda SprK
+    dec a
+    sta SprAll                  ; 0: only the newest (its changed palettes, its M entries); else all
+    stz SprAll+1
+    ldx SprLb
+    rep #$20
+    .a16
+    lda f:LIST0S & $FF0000 + $16,x ; alone
+    ldy SprAll
+    beq :+
+    lda f:LIST0S & $FF0000 + $18,x ; with every palette and all of OAM
+:   clc
+    adc SprT
     cmp SprLeft
     sep #$20
     .a8
@@ -797,6 +829,8 @@ SprShow:
     rts
 :   lda #$01                    ; the second time: the oldest shown, its list moved as far as the time allows
     sta SprK
+    stz SprAll
+    stz SprAll+1
     lda SprShownS
     inc a
     sta SprTo
@@ -811,12 +845,11 @@ SprShow:
     sta SprPart
 @show:
     stz SprSkip
-    ; the lists of the tables from the one after the shown to SprTo, in order
     lda SprShownS
 @lists:
     inc a
     sta SprI
-    jsr SprBuf                  ; X: its hand-over, SprLb its list
+    jsr SprBuf
     ldx SprLb
     rep #$20
     .a16
@@ -829,40 +862,29 @@ SprShow:
     cmp SprTo
     bne @lists
     stz SprPart
-    ; SprTo's OAM, colours, OBSEL, game frame
+    ; SprTo's OAM, palettes, OBSEL, game frame: the prepared values
     lda SprTo
     jsr SprBuf
     stx SprHo
-    rep #$20
-    .a16
-    lda f:HandOverS+4,x
-    cmp SprNPrev
-    bcs :+
-    lda SprNPrev
-:   sta SprM
-    lda SprB
-    and #$0003
-    asl a
-    tax
-    lda f:BufOam,x
-    sta SprT                    ; its OAM
     ldx #$0400                  ; one register: $2104
     stx $4300
-    sep #$20
-    .a8
     lda #^OAMBS
     sta $4304
+    ldx SprLb
     rep #$20
     .a16
-    lda SprM
+    lda f:LIST0S & $FF0000 + $10,x
+    sta SprT                    ; its OAM
+    lda f:LIST0S & $FF0000 + $12,x
+    ldy SprAll
+    beq :+
+    lda #512                    ; a table skipped before it: all of OAM
+:   tay
     beq :+
     stz $2102
     lda SprT
     sta $4302
-    lda SprM
-    asl a
-    asl a
-    sta $4305
+    sty $4305
     sep #$20
     .a8
     lda #$01
@@ -881,32 +903,61 @@ SprShow:
     .a8
     lda #$01
     sta $420B
-    ldx SprHo                   ; its palettes: the changed ones, or all it gives when a table was skipped
-    lda SprK
-    cmp #$01
-    bne :+
-    lda f:HandOverS+1,x
-    bra :++
-:   lda f:HandOverS+6,x
-:   jsr SprPalettes
+    ldx #$2200                  ; the palettes: their prepared DMAs (one register: $2122)
+    stx $4300
+    rep #$20
+    .a16
+    lda SprLb
+    clc
+    adc #$02A0
+    ldy SprAll
+    beq :+
+    adc #$0020                  ; (all given: +$2C0)
+:   tax
+    lda f:LIST0S & $FF0000,x
+    tay                         ; the DMAs
+    beq @cgdone
+@cg:
+    inx
+    inx
+    sep #$20
+    .a8
+    lda f:LIST0S & $FF0000,x
+    sta $2121
+    rep #$20
+    .a16
+    lda f:LIST0S & $FF0000 + 1,x
+    sta $4302
+    lda f:LIST0S & $FF0000 + 3,x
+    sta $4305
+    sep #$20
+    .a8
+    lda #^CGBS
+    sta $4304
+    lda #$01
+    sta $420B
+    rep #$21
+    .a16
+    txa
+    adc #3
+    tax
+    dey
+    bne @cg
+@cgdone:
+    sep #$20
+    .a8
     ldx SprHo
     lda f:HandOverS+2,x         ; the lower band's OBSEL
     sta ObselTab+3
     lda f:HandOverS+3,x         ; its game frame (low byte)
     sta SprGS
-    rep #$20
-    .a16
-    lda f:HandOverS+4,x
-    sta SprNPrev
-    sep #$20
-    .a8
     lda SprTo
     sta SprShownS
     lda IR+VInidisp             ; the proof: with the display on, everything ended by line 262
     bmi @out
     lda SprTailN
     ora SprTailN+1
-    bne @out                    ; (a valve's split: counted above)
+    bne @out
     lda $213F
     lda $2137
     lda $213D
@@ -945,12 +996,10 @@ SprBuf:
     .a8
     rts
 
-BufList:                        ; each buffer's list (LIST0S + $1800 x buffer), hand-over (32 x), OAM ($220 x)
+BufList:                        ; each buffer's list (LIST0S + $1800 x buffer), hand-over (32 x)
     .word .loword(LIST0S), .loword(LIST0S) + $1800, .loword(LIST0S) + $3000, .loword(LIST0S) + $4800
 BufHand:
     .word 0, 32, 64, 96
-BufOam:
-    .word .loword(OAMBS), .loword(OAMBS) + $220, .loword(OAMBS) + $440, .loword(OAMBS) + $660
 
 ; SprLeft: clocks / 8 from now to line 262; $FFFF in forced blank, 0 outside the vertical blank. Any width in; 8-bit A
 ; out.
@@ -1004,158 +1053,10 @@ SprBudget:
     .a8
     rts
 
-; SprT: the cost (clocks / 8) of showing SprTo: the lists of the tables after the shown one to it, its OAM (4 M + 32
-; bytes, two starts), its palettes (33 a palette, 44 a run at most four: all it gives when tables are skipped), the
-; set-ups. 8-bit A.
-SprCost:
-    .a8
-    lda SprShownS
-    rep #$20
-    .a16
-    stz SprT
-    sep #$20
-    .a8
-@l:
-    inc a
-    pha
-    jsr SprBuf
-    ldx SprLb
-    rep #$20
-    .a16
-    lda f:LIST0S & $FF0000 + 4,x
-    clc
-    adc SprT
-    sta SprT
-    sep #$20
-    .a8
-    pla
-    cmp SprTo
-    bne @l
-    jsr SprBuf                  ; SprTo's hand-over
-    rep #$20
-    .a16
-    lda f:HandOverS+4,x
-    cmp SprNPrev
-    bcs :+
-    lda SprNPrev
-:   asl a
-    asl a
-    clc
-    adc #32
-    sta SprT+2
-    lsr a
-    lsr a
-    lsr a
-    lsr a
-    lsr a
-    clc
-    adc SprT+2                  ; bytes x 33 / 32 (8.25 a byte)
-    adc #88 + SHOW_FIX8 + 176
-    adc SprT
-    sta SprT
-    sep #$20
-    .a8
-    lda f:HandOverS+6,x         ; 33 a palette (the given ones: a bound)
-    ldy #$0000
-:   lsr a
-    bcc :+
-    iny
-:   bne :--
-    rep #$20
-    .a16
-    tya
-    asl a
-    asl a
-    asl a
-    asl a
-    asl a
-    clc
-    adc SprT
-    sta SprT
-    sep #$20
-    .a8
-    rts
-
-; A (8-bit): the SNES palettes to send from SprB's buffer, a bit each; a DMA a run of them. 8-bit A.
-SprPalettes:
-    .a8
-    sta SprT
-    beq @done
-    ldx #$2200                  ; one register: $2122
-    stx $4300
-    lda #^CGBS
-    sta $4304
-    ldy #$0000
-@p:
-    cpy #$0008
-    beq @done
-    lsr SprT
-    bcs @run
-    iny
-    bra @p
-@run:
-    tya
-    asl a
-    asl a
-    asl a
-    asl a
-    ora #$80
-    sta $2121                   ; CGRAM $80 + 16 p
-    rep #$20
-    .a16
-    tya
-    asl a
-    asl a
-    asl a
-    asl a
-    asl a
-    sta SprT+2
-    lda SprB
-    and #$00FF
-    xba
-    clc
-    adc SprT+2
-    adc #.loword(CGBS)
-    sta $4302
-    lda #$0020
-    sta SprT+2
-    sep #$20
-    .a8
-    iny
-@m:
-    cpy #$0008
-    beq @go
-    lsr SprT
-    bcc @gn
-    rep #$20
-    .a16
-    lda SprT+2
-    clc
-    adc #$0020
-    sta SprT+2
-    sep #$20
-    .a8
-    iny
-    bra @m
-@gn:
-    iny
-@go:
-    rep #$20
-    .a16
-    lda SprT+2
-    sta $4305
-    sep #$20
-    .a8
-    lda #$01
-    sta $420B
-    bra @p
-@done:
-    rts
-
 ; the list at SprLb (bank $42), A its starts (16-bit): two pairs, channels 0 and 2 the VRAM words ($2116, two
-; registers), 1 and 3 the staged halves ($2118); per start the two runs' sizes. With
-; SprPart (the valve) the starts go only while the list's cumulative cost fits SprLeft, the rest kept for the next
-; vertical blank (ChainResume). 16-bit A on entry; 16-bit on exit.
+; registers), 1 and 3 the staged halves ($2118); per start the two runs' sizes. The plain form with the data bank on
+; the list (the time checked before); with SprPart (the valve) the starts go while the list's cumulative cost fits
+; SprLeft, the rest kept for the next vertical blank (ChainResume). 16-bit A on entry; 16-bit on exit.
 ChainRun:
     .a16
     sta SprTailN                ; the starts left
@@ -1175,7 +1076,7 @@ ChainRun:
     clc
     adc #$0020
     sta SprTailE                ; the first start
-    stz SprTailC                ; the cost of the starts moved
+    stz SprTailC
     stz SprTailP
     lda f:LIST0S & $FF0000 + 2,x
     sta SprTailM                ; the last start's channels
@@ -1217,21 +1118,30 @@ ChainGo:
     lda SprPart
     and #$00FF
     bne @s
-    ldy SprTailN                ; the plain form: every start (the time checked before)
+    ldy SprTailN
+    stz SprTailN
+    phb
+    sep #$20
+    .a8
+    lda #^LIST0S
+    pha
+    plb                         ; the list's bank: absolute reads
+    rep #$20
+    .a16
 @f:
     lda #$0002
     sta z:$05
     sta z:$25
-    lda f:LIST0S & $FF0000 + 2,x
+    lda a:2,x
     sta z:$15
-    lda f:LIST0S & $FF0000 + 4,x
+    lda a:4,x
     sta z:$35
     dey
     beq @flast
     sep #$20
     .a8
     lda #$0F
-    sta $420B
+    sta f:$00420B
     rep #$21
     .a16
     txa
@@ -1239,7 +1149,7 @@ ChainGo:
     tax
     bra @f
 @flast:
-    stz SprTailN
+    plb
     lda SprTailM
     sep #$20
     .a8
@@ -1299,12 +1209,11 @@ ChainGo:
     pld
     rts
 
-; a list's rest (the valve): its starts while the time allows; done, the valve's table is complete. 16-bit A.
+; a list's rest (the valve): its starts while the time allows. 16-bit A.
 ChainResume:
     .a16
     lda #$0001
     sta SprPart
-    lda SprTailE                ; (the cost so far: the start before's cumulative)
     jsr ChainGo
     stz SprPart
     rts
@@ -1686,6 +1595,7 @@ SprM:   .word 0
 SprNPrev: .word 128
 SprSkip: .byte 0
 SprK:   .byte 0
+SprAll: .word 0
 SprTo:  .byte 0
 SprI:   .byte 0
 SprPart: .word 0

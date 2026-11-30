@@ -1,1490 +1,260 @@
-; raster.s -- the raster effects, native (PLAN.md 5.1.4 and 5.4). Written from raster.c / asm/rondo/system/raster.s.
+; raster.s -- the raster bands, native (ANALYSIS-NATIVE.md 3, step 2): the game's raster effect hand-ported to write the
+; SNES's BG1 scroll HDMA table directly, from raster.c / asm/rondo/system/raster.s.
 ;
-; On the PC Engine the frame interrupt sets the first compare line and each raster interrupt runs one step of the
-; frame's effect: it writes a band's scroll (BXR, BYR), sometimes the VDC's control (CR) or sprite palette 0's
-; colours, and the next compare line. Here the SA-1 runs the effect's steps for the whole frame at once
-; (NativeRasterFrame, called by the frame interrupt after the frame's logic and before the sprite writer: PLAN.md 5.4,
-; the order), makes every RAM write each step makes, and records what each step shows: BG1's scroll by line
-; (RasterTableBig) and TM by line (RasterTm), HDMA tables, and the first line sprite palette 0 is flat on
-; (RasterFlatLine, RasterPal+0), which the sprite writer makes in the OAM. The S-CPU latches the tables with the
-; frame's other buffers and runs them on HDMA channels (RasterVblank).
+; On the PC Engine the frame interrupt starts the effect (RasterStart copies the game's scroll into the frame's
+; bands; the first compare line goes in) and each raster interrupt runs one step: a band's scroll (BXR, BYR) and the
+; next compare line. Here the effect's steps run once, after the frame's logic (frame.s): each step's game RAM as the
+; original's leaves it (RasterStep, the working band 8), and each band straight into the HDMA table, one entry a
+; band: its line count, BG1HOFS, BG1VOFS. A band that starts after line L shows, on line n, row BYR + (n - L) at X
+; BXR (measured against Beetle PCE, the core's own VDC); on the SNES line s shows row VOFS + s, so the band is
+; BG1HOFS = BXR, BG1VOFS = BYR - L. The stage's BG1 map is 64 x 64 entries like its BAT, so no fold. The S-CPU
+; copies the table to WRAM in the vertical blank and runs it on HDMA channel 5 (RasterVblank).
 ;
-; What a step shows, and from which line (measured against Beetle PCE, the core's own VDC; PLAN.md 5.4): a step run at
-; line L (its compare value R, L = R - $40) writes during line L, so its scroll and control take effect from line L + 1,
-; and the first line after a BYR write shows row BYR + 1: line n >= L + 1 shows row BYR + (n - L), X BXR. On the SNES,
-; line s shows row VOFS + s, so a band is BG1VOFS = BYR - L. A step's next compare line fires if it is past the
-; current line and no later than line 225 (the compare at 225 comes before the vertical blank's interrupt). The SNES
-; shows the PC Engine's lines 1-224 as its lines 1-224 (BG1VOFS = BYR for band 0, as frame.s already has it).
+; The effects in this cart: 0 (no bands: frame.s's VBg1H/VBg1V) and $0C (stage 0's ground). Another stops (trap
+; $FFD0) until its stage is ported.
 
 .p816
 .smart -
 .include "native.inc"
 .include "ram.inc"
+.include "ovl.inc"
 
 .export NativeRasterFrame, RasterVblank
+.export Native_RasterStart, Native_CopyBands7Down, Native_CopyBands6Down, Native_CopyBands4Down
+.export Native_CopyBands3Down, Native_CopyBandsYFrom3, Native_CopyBandsWaterDown, Native_CopyBand1
+.export Native_CopyNoBands
+.import NJ_RasterStartEntries
 
-; ---- the SA-1's work bytes (bank $40, in RasterPal's 128 bytes: +0 the flatten line, the rest the builder's)
+; ---- the SA-1's work bytes (bank $40, RasterPal's 128 bytes)
 RW      = .loword(RasterPal)
-RFlat   = RW + $00              ; 16: the first SNES line sprite palette 0 is flat on ($FFFF none)
-RLine   = RW + $40              ; 16: the line the step runs at
-RNext   = RW + $42              ; 16: the compare value the step writes ($FFFF: none)
-RCurH   = RW + $44              ; 16: the scroll band being drawn: BG1HOFS
-RCurV   = RW + $46              ; 16: BG1VOFS
-RSDone  = RW + $48              ; 16: SNES lines the scroll table covers so far
-RTo     = RW + $4A              ; 16
-RCnt    = RW + $4C              ; 16
-RNewH   = RW + $4E              ; 16
-RNewV   = RW + $50              ; 16
-RTDone  = RW + $52              ; 16: lines the TM table covers so far
-RLen    = RW + $02              ; 16: the scroll table's bytes, its end included (the S-CPU copies them)
-RSPtr   = RW + $5E              ; 16: the scroll table's next byte
-RTPtr   = RW + $55              ; the TM table's next byte
-RTmCur  = RW + $56              ; TM of the band being drawn
-RTmNew  = RW + $57
-RBits   = RW + $58              ; VRaster's bits
-RIdx    = RW + $59              ; the effect doubled
-RTmp    = RW + $5A              ; 16
-RCol    = RW + $5C              ; 16
-RCurHRaw = RW + $60             ; 16: the band being drawn as the PC Engine has it: BXR
-RCurVRaw = RW + $62             ; 16: and its BYR - L
-RT_SIZE = 1024
-RTm     = .loword(RasterTm)     ; 128
-
+RLen    = RW + $02              ; 16: the table's bytes, its end included (the S-CPU copies them)
+RLineB  = RW + $04              ; the line the step runs at (the band before it ends there)
+RStepI  = RW + $05              ; the step, 1 to 3
+RNextL  = RW + $06              ; the step's next compare line
+RPtr    = RW + $07              ; the table's next byte
 
 .segment "GAME"
+.a8
+.i8
 
-; ------------------------------------------------------------------------------------------- helpers (A8 X8 Y8)
+; ------------------------------------------------------------------------------------------- RasterStart
 
-; The working band's X from band b.
-.macro WXF b
-    lda a:ScrollBgxLo+b
-    sta a:ScrollBgxLo+8
-    lda a:ScrollBgxHi+b
-    sta a:ScrollBgxHi+8
-.endmacro
-; The working band's Y, low then high.
-.macro WYSET lo, hi
-    lda #lo
-    sta a:ScrollBgyLo+8
-    lda #hi
-    sta a:ScrollBgyHi+8
-.endmacro
-; The working band's Y is band b's plus a byte (work_y_from_plus).
-.macro WYPLUS b, add
-    lda a:ScrollBgyLo+b
-    clc
-    adc #add
-    sta a:ScrollBgyLo+8
-    lda #$00
-    adc a:ScrollBgyHi+b
-    sta a:ScrollBgyHi+8
-.endmacro
-; RasterBandThenLine: band b's scroll, the step counted, compare value r (high byte 0).
-.macro BTL b, r
-    ldx #b
-    lda #r
-    jmp BandThenLine
-.endmacro
-; The middle steps of the many-band effects (band_table_step): a band by step, Y plus a byte by step, the next line
-; by step plus $40.
-.macro TSTEP bands, yadds, lines
-    ldy a:RasterStep
-    ldx a:bands,y
-    jsr WorkXFromX
-    lda a:ScrollBgyLo,x
-    clc
-    adc a:yadds,y
-    sta a:ScrollBgyLo+8
-    lda #$00
-    adc a:ScrollBgyHi,x
-    sta a:ScrollBgyHi+8
-    ldx #$08
-    jsr ScrollEv
-    inc a:RasterStep
-    lda a:lines,y
-    jmp NextPlus40
-.endmacro
-; The same with Y plus a word (band_table_step_word): the words by step doubled in a byte, the line by that over two.
-.macro WSTEP bands, yadds, lines
-    ldy a:RasterStep
-    ldx a:bands,y
-    jsr WorkXFromX
-    tya
+; RasterStart (0043:3FC): the frame's bands for its effect, copied from the game's scroll (RasterStartEntries by
+; effect); then the copies, each running on into the next (0043:444-4E0), as the original's.
+Native_RasterStart:
+    lda a:RasterEffectNow
     asl a
-    tay
-    lda a:ScrollBgyLo,x
-    clc
-    adc a:yadds,y
-    sta a:ScrollBgyLo+8
-    lda a:ScrollBgyHi,x
-    adc a:yadds+1,y
-    sta a:ScrollBgyHi+8
-    ldx #$08
-    jsr ScrollEv
-    inc a:RasterStep
-    tya
-    lsr a
-    tay
-    lda a:lines,y
-    jmp NextPlus40
-.endmacro
-
-.a8
-.i8
-WorkXFromX:
-    lda a:ScrollBgxLo,x
-    sta a:ScrollBgxLo+8
-    lda a:ScrollBgxHi,x
-    sta a:ScrollBgxHi+8
+    tax
+    jmp (NJ_RasterStartEntries,x)
+Native_CopyBands7Down:
+    lda a:ScrollXLo+7
+    sta a:ScrollBgxLo+7
+Native_CopyBands6Down:
+    lda a:ScrollXLo+6
+    sta a:ScrollBgxLo+6
+    lda a:ScrollXHi+6
+    sta a:ScrollBgxHi+6
+    lda a:ScrollYLo+6
+    sta a:ScrollBgyLo+6
+    lda a:ScrollYHi+6
+    sta a:ScrollBgyHi+6
+    lda a:ScrollXLo+5
+    sta a:ScrollBgxLo+5
+    lda a:ScrollXHi+5
+    sta a:ScrollBgxHi+5
+    lda a:ScrollYLo+5
+    sta a:ScrollBgyLo+5
+    lda a:ScrollYHi+5
+    sta a:ScrollBgyHi+5
+Native_CopyBands4Down:
+    lda a:ScrollXLo+4
+    sta a:ScrollBgxLo+4
+    lda a:ScrollXHi+4
+    sta a:ScrollBgxHi+4
+    lda a:ScrollYLo+4
+    sta a:ScrollBgyLo+4
+    lda a:ScrollYHi+4
+    sta a:ScrollBgyHi+4
+Native_CopyBands3Down:
+    lda a:ScrollXLo+3
+    sta a:ScrollBgxLo+3
+    lda a:ScrollXHi+3
+    sta a:ScrollBgxHi+3
+Native_CopyBandsYFrom3:
+    lda a:ScrollYLo+3
+    sta a:ScrollBgyLo+3
+    lda a:ScrollYHi+3
+    sta a:ScrollBgyHi+3
+Native_CopyBandsWaterDown:
+    lda a:RasterWaterWanted
+    sta a:RasterWaterLine
+    lda a:ScrollXLo+2
+    sta a:ScrollBgxLo+2
+    lda a:ScrollXHi+2
+    sta a:ScrollBgxHi+2
+    lda a:ScrollYLo+2
+    sta a:ScrollBgyLo+2
+    lda a:ScrollYHi+2
+    sta a:ScrollBgyHi+2
+Native_CopyBand1:
+    lda a:ScrollXLo+1
+    sta a:ScrollBgxLo+1
+    lda a:ScrollXHi+1
+    sta a:ScrollBgxHi+1
+    lda a:ScrollYLo+1
+    sta a:ScrollBgyLo+1
+    lda a:ScrollYHi+1
+    sta a:ScrollBgyHi+1
+Native_CopyNoBands:
     rts
 
-; RasterBandThenLine (0045:0F0): X band, A the compare value.
-.a8
-.i8
-BandThenLine:
-    pha
-    jsr ScrollEv
-    pla
-    inc a:RasterStep
-.a8
-.i8
-NextRaw:                        ; the compare value A, high byte 0 (st2 #0)
-    sta a:RNext
-    stz a:RNext+1
-    rts
-; RasterSetNextLine (0045:0ED): the step counted, compare value A.
-.a8
-.i8
-SetNextLine:
-    inc a:RasterStep
-    bra NextRaw
-; the compare value A + $40, the carry into its high byte (line_word_of)
-.a8
-.i8
-NextPlus40:
-    clc
-    adc #$40
-    sta a:RNext
-    lda #$00
-    adc #$00
-    sta a:RNext+1
-    rts
-; the compare value A + $40 in a byte, high byte 0 (line_byte_tail)
-.a8
-.i8
-NextByteTail:
-    clc
-    adc #$40
-    bra NextRaw
+; ------------------------------------------------------------------------------------------- the frame's bands
 
-; The sprites off (CR bit 6 clear; raster.c's "background off") or on below the line, from zVdcCrLo.
-.a8
-.i8
-CrOff:
-    lda z:zVdcCrLo
-    and #$BF
-    jmp CrEv
-.a8
-.i8
-CrOn:
-    lda z:zVdcCrLo
-    ora #$40
-    jmp CrEv
-
-; ------------------------------------------------------------------------------------------- the tables
-
-; TM for a CR byte A: VTm with BG1 (CR bit 7) and OBJ (bit 6) as CR has them. Into RTmNew. X, Y kept.
-.a8
-.i8
-TmOfCr:
-    pha
-    lda f:VTm
-    and #$EE
-    sta a:RTmNew
-    pla
-    pha
-    bpl :+
-    lda a:RTmNew
-    ora #$01
-    sta a:RTmNew
-:   pla
-    and #$40
-    beq :+
-    lda a:RTmNew
-    ora #$10
-    sta a:RTmNew
-:   rts
-
-; A step's WriteBandScroll of band X: the band's scroll from line RLine + 1. X, Y kept.
-.a8
-.i8
-ScrollEv:
-    phx
-    phy
-    lda a:ScrollBgxLo,x
-    sta a:RNewH
-    lda a:ScrollBgxHi,x
-    sta a:RNewH+1
-    lda a:ScrollBgyLo,x
-    sta a:RNewV
-    lda a:ScrollBgyHi,x
-    sta a:RNewV+1
-    rep #$20
-    .a16
-    lda a:RLine
-    cmp #224
-    bcs @out                    ; from line 225 on: not shown
-    jsr ScrollCloseTo           ; the band before it ends at line RLine
-    lda a:RNewV
-    sec
-    sbc a:RLine
-    sta a:RCurVRaw              ; line n shows row BYR + n - L
-    lda a:RNewH
-    sta a:RCurHRaw
-    jsr FoldCur
-@out:
-    sep #$20
-    .a8
-    ply
-    plx
-    rts
-
-; The band being drawn as the SNES's map holds the BAT (map.s NativeFoldHV): RCurHRaw/RCurVRaw to RCurH/RCurV. A16, I8.
-.a16
-.i8
-FoldCur:
-    rep #$10
-    .i16
-    ldx a:RCurVRaw
-    lda a:RCurHRaw
-    jsr NativeFoldHV
-    sta a:RCurH
-    stx a:RCurV
-    sep #$10
-    .i8
-    rts
-
-; The scroll table's entries for lines RSDone + 1 to A (16-bit) with the band being drawn. A16; Y used.
-.a16
-.i8
-ScrollCloseTo:
-    sta a:RTo
-.ifdef DIAG
-    jsr FoldCheck
-.endif
-@loop:
-    lda a:RTo
-    sec
-    sbc a:RSDone
-    beq @done
-    bcc @done
-    cmp #128
-    bcc :+
-    lda #127
-:   sta a:RCnt
-    clc
-    adc a:RSDone
-    sta a:RSDone
-    sep #$20
-    .a8
-    rep #$10
-    .i16
-    ldx a:RSPtr
-    cpx #RT_SIZE-6
-    bcc :+
-    jsl NativeTrap              ; more bands than the table holds
-    .word $FFD1
-:   lda a:RCnt
-    sta f:RasterTableBig,x
-    inx
-    lda a:RCurH
-    sta f:RasterTableBig,x
-    inx
-    lda a:RCurH+1
-    sta f:RasterTableBig,x
-    inx
-    lda a:RCurV
-    sta f:RasterTableBig,x
-    inx
-    lda a:RCurV+1
-    sta f:RasterTableBig,x
-    inx
-    stx a:RSPtr
-    sep #$10
-    .i8
-    rep #$20
-    .a16
-    bra @loop
-@done:
-    rts
-
-; A step's write of the VDC's control A: TM from line RLine + 1. X, Y kept.
-.a8
-.i8
-CrEv:
-    jsr TmOfCr
-    phy
-    rep #$20
-    .a16
-    lda a:RLine
-    cmp #224
-    bcs @out
-    jsr TmCloseTo
-    sep #$20
-    .a8
-    lda a:RTmNew
-    sta a:RTmCur
-    lda a:RBits
-    ora #$02
-    sta a:RBits
-@out:
-    sep #$20
-    .a8
-    ply
-    rts
-
-.a16
-.i8
-TmCloseTo:
-    sta a:RTo
-@loop:
-    lda a:RTo
-    sec
-    sbc a:RTDone
-    beq @done
-    bcc @done
-    cmp #128
-    bcc :+
-    lda #127
-:   sta a:RCnt
-    clc
-    adc a:RTDone
-    sta a:RTDone
-    sep #$20
-    .a8
-    ldy a:RTPtr
-    lda a:RCnt
-    sta a:RTm,y
-    iny
-    lda a:RTmCur
-    sta a:RTm,y
-    iny
-    sty a:RTPtr
-    rep #$20
-    .a16
-    bra @loop
-@done:
-    rts
-
-; DIAG: the fold's two conditions (PLAN.md 5.5) on the band being drawn over lines RSDone + 1 to RTo, when the BAT is
-; 128 x 32: its view within one half (BXR AND $1FF at most $100), and its rows within one 256 (rows (BYR - L + n) AND
-; $1FF from the first line to the last rising and below $100). Else the SNES's map shows other columns or rows than
-; the PC Engine's: stops, trap $FFD2. A16, I8; A kept.
-.ifdef DIAG
-.a16
-.i8
-FoldCheck:
-    pha
-    lda f:BatShape
-    and #$0006
-    cmp #$0002
-    bne @ok
-    lda a:RTo
-    cmp a:RSDone
-    beq @ok
-    bcc @ok
-    lda a:RCurHRaw
-    and #$01FF
-    cmp #$0101
-    bcs @bad
-    lda a:RSDone
-    inc a
-    clc
-    adc a:RCurVRaw
-    and #$01FF
-    sta a:RCnt                  ; the first line's row
-    lda a:RTo
-    clc
-    adc a:RCurVRaw
-    and #$01FF                  ; the last line's row
-    cmp #$0100
-    bcs @bad
-    cmp a:RCnt
-    bcc @bad
-@ok:
-    pla
-    rts
-@bad:
-    jsl NativeTrap
-    .word $FFD2
-.endif
-
-; ------------------------------------------------------------------------------------------- the frame
-
-; NativeRasterFrame: the frame's raster effect, all its steps, from the first compare line (RasterLine) as the frame
-; interrupt left it, from step 0. The original's frame interrupt and LateFrame both zero RasterStep before the raster
-; interrupts run the steps; here the steps all run in this routine, which the frame interrupt calls after the frame's
-; logic, and LateFrame calls too when that logic runs past a vertical blank: that run leaves RasterStep at the last
-; step, so the step count starts at zero here, each time (nothing outside the raster steps reads it). Without this,
-; the stage title's late frames left effect $0C at step 4 for the frame interrupt's own run: one band, band 8's
-; scroll from line 0 (the grass at the top of the screen). Entry and exit: A, X, Y 8-bit, D 0, the data bank $40.
-.a8
-.i8
+; NativeRasterFrame: the frame's effect, all its steps (frame.s calls it for a non-zero effect, after the frame's
+; logic; LateFrame again when that logic ran past a vertical blank). Entry and exit: A, X, Y 8-bit, D 0, the data
+; bank $40.
 NativeRasterFrame:
     php
-    stz a:RasterStep
-    rep #$20
-    .a16
-    stz a:RSDone
-    stz a:RTDone
-    lda #$FFFF
-    sta a:RFlat
-    sep #$20
-    .a8
-    stz a:RSPtr
-    stz a:RSPtr+1
-    stz a:RTPtr
-    lda #$01
-    sta a:RBits
-    lda a:ScrollBgxLo           ; band 0, as the frame interrupt wrote it (line 0's row BYR)
-    sta a:RCurHRaw
-    lda a:ScrollBgxHi
-    sta a:RCurHRaw+1
-    lda a:ScrollBgyLo
-    sta a:RCurVRaw
-    lda a:ScrollBgyHi
-    sta a:RCurVRaw+1
-    rep #$20
-    .a16
-    jsr FoldCur
-    sep #$20
-    .a8
-    lda a:VdcCrShadow
-    jsr TmOfCr
-    lda a:RTmNew
-    sta a:RTmCur
-    lda a:RasterEffectNow       ; the handler: the effect doubled in a byte ($80-$FF read $00-$7F's)
-    asl a
-    cmp #64
-    bcc :+
-    jsl NativeTrap              ; effects 32-127: the original jumps through the code after its table
+    lda a:RasterEffectNow
+    cmp #$0C
+    beq Effect12
+    jsl NativeTrap              ; an effect not yet ported (its stage's)
     .word $FFD0
-:   sta a:RIdx
-    lda a:RasterLine            ; the first compare: RasterLine + $40, so its line is RasterLine
-    sta a:RLine
-    stz a:RLine+1
-@step:
-    rep #$20
-    .a16
-    lda a:RLine
-    cmp #226
-    bcs @end
-    lda #$FFFF
-    sta a:RNext
-    sep #$20
-    .a8
-    ldx a:RIdx
-    jsr Dispatch
-    rep #$20
-    .a16
-    lda a:RNext
-    cmp #$FFFF
-    beq @end
-    and #$03FF                  ; RCR is ten bits; it matches the line counter at RCR - $40
+
+; Effect $0C (RasterEffect12, 0044:0CE): from the first compare line (RasterLine), band 2 to line 63; three steps
+; from the effect's tables (Effect12Bands, Effect12YAdds, Effect12Lines: the band, its Y added, the next line): bands
+; 3, 4 and 1 to lines 79, 127 and 183; then band 5's X at Y low $B8 to the screen's end (line 224).
+Effect12:
+    ldx #$00
+    stx a:RPtr
+    stz a:RasterStep
+    lda a:RasterLine
+    cmp #63
+    bcc :+
+    jsl NativeTrap              ; a first line at or past step 0's next line: the steps run otherwise
+    .word $FFD4
+:   lda a:RasterLine
+    beq :+
+    ldy #$00                    ; lines 1 to RasterLine: band 0, as the frame interrupt wrote it (from line 0)
+    stz a:RLineB
+    jsr Entry
+:   lda a:RasterLine
+    sta a:RLineB
+    ; step 0 (at RasterLine): band 2; the next line $7F - $40
+    lda #63
     sec
-    sbc #$0040
-    bmi @end
-    cmp a:RLine
-    beq @end
-    bcc @end                    ; at or above the line it was set on: not this frame
-    sta a:RLine
-    bra @step
-@end:
-    .a16
+    sbc a:RLineB
+    ldy #$02
+    jsr Entry
+    inc a:RasterStep
+    lda #63
+    sta a:RLineB
+    ; steps 1-3: the working band 8, band Effect12Bands[step] with Effect12YAdds[step] added to its Y
+    ldy #$01
+@mid:
+    sty a:RStepI
+    tyx
+    lda f:0+PCE($69, $4931),x   ; Effect12Bands
+    tay
+    lda a:ScrollBgxLo,y
+    sta a:ScrollBgxLo+8
+    lda a:ScrollBgxHi,y
+    sta a:ScrollBgxHi+8
+    lda a:ScrollBgyLo,y
+    clc
+    adc f:0+PCE($69, $4934),x   ; Effect12YAdds
+    sta a:ScrollBgyLo+8
+    lda #$00                    ; CLA (C kept for the ADC)
+    adc a:ScrollBgyHi,y
+    sta a:ScrollBgyHi+8
+    lda f:0+PCE($69, $4935),x   ; Effect12Lines: the next compare line, less $40
+    sta a:RNextL
+    sec
+    sbc a:RLineB
+    beq @bad
+    bcc @bad
+    ldy #$08
+    jsr Entry
+    inc a:RasterStep
+    lda a:RNextL
+    sta a:RLineB
+    ldy a:RStepI
+    iny
+    cpy #$04
+    bne @mid
+    ; step 4: band 5's X, Y low $B8 (its high byte the last step's), to the end
+    lda a:ScrollBgxLo+5
+    sta a:ScrollBgxLo+8
+    lda a:ScrollBgxHi+5
+    sta a:ScrollBgxHi+8
+    lda #$B8
+    sta a:ScrollBgyLo+8
     lda #224
-    jsr ScrollCloseTo
-    sep #$20
-    .a8
-    rep #$10
-    .i16
-    ldx a:RSPtr
-    lda #$00
+    sec
+    sbc a:RLineB
+    beq @bad
+    bcc @bad
+    ldy #$08
+    jsr Entry
+    ldx a:RPtr
+    lda #$00                    ; the table's end
     sta f:RasterTableBig,x
     inx
     stx a:RLen
-    sep #$10
-    .i8
-    lda a:RBits
-    and #$02
-    beq :+
-    rep #$20
-    .a16
-    lda #224
-    jsr TmCloseTo
-    sep #$20
-    .a8
-    ldy a:RTPtr
-    lda #$00
-    sta a:RTm,y
-:   lda a:RBits
+    stz a:RLen+1
+    lda #$01
     sta f:VRaster
     plp
     rts
+@bad:
+    jsl NativeTrap              ; a step's line at or before the last: the steps run otherwise
+    .word $FFD4
 
-.a8
-.i8
-Dispatch:
-    jmp (Handlers,x)
-
-Handlers:
-    .addr RasterDone, RasterEndBand1, Effect2, Effect3, Effect4, Effect5, Effect6, Effect7
-    .addr Effect8, Effect9, Effect10, Effect11, Effect12, Effect13, Effect14, Effect15
-    .addr Effect16, Effect17, Effect18, Effect19, Effect20, Effect21, Effect22, Effect23
-    .addr Effect24, Effect25, Effect26, Effect27, Effect28, Effect29, Effect30, Effect31
-
-; ------------------------------------------------------------------------------------------- the effects
-
-.a8
-.i8
-RasterDone:
-    rts
-
-.a8
-.i8
-RasterEndBand1:
-    ldx #$01
-    jmp ScrollEv
-
-.a8
-.i8
-EndWork:                        ; RasterEndWorkBand
-    ldx #$08
-    jmp ScrollEv
-
-; 2: band 1 to line $BF (compare $BF: line $7F), then band 0's X, its Y high, Y low $7F.
-.a8
-.i8
-Effect2:
-    lda a:RasterStep
-    bne :+
-    BTL 1, $BF
-:   WXF 0
-    lda a:ScrollBgyHi
-    sta a:ScrollBgyHi+8
-    lda #$7F
-    sta a:ScrollBgyLo+8
-    jmp EndWork
-
-; 3: the first split from band 3's Y over two.
-.a8
-.i8
-Effect3:
-    lda a:RasterStep
-    bne @s1
-    lda a:ScrollBgyLo+3
-    lsr a
-    sta a:ScrollBgyLo+8
-    lda #$AF
-    sec
-    sbc a:ScrollBgyLo+8
-    ldx #$01
-    jmp BandThenLine
-@s1:
-    cmp #$01
-    bne @s2
-    WXF 2
-    WYPLUS 2, $6F
-    lda #$FF
-    sec
-    sbc a:ScrollBgyLo+3
-    ldx #$08
-    jmp BandThenLine
-@s2:
-    WXF 0
-    lda #$BF
-    sta a:ScrollBgyLo+8
-    jmp EndWork
-
-.a8
-.i8
-Effect4:
-    WXF 0
-    lda a:ScrollBgyLo+1
-    sta a:ScrollBgyLo+8
-    lda a:ScrollBgyHi+1
-    sta a:ScrollBgyHi+8
-    jmp EndWork
-
-.a8
-.i8
-Effect5:
-    lda a:RasterStep
-    bne @s1
-    BTL 1, $5F
-@s1:
-    cmp #$01
-    bne @s2
-    WXF 2
-    WYPLUS 2, $1F
-    BTL 8, $7F
-@s2:
-    cmp #$02
-    bne @s3
-    WXF 1
-    WYPLUS 1, $3F
-    BTL 8, $FF
-@s3:
-    WXF 0
-    WYPLUS 0, $BF
-    jmp EndWork
-
-.a8
-.i8
-Effect6:
-    lda a:RasterStep
-    bne @s1
-    BTL 4, $67
-@s1:
-    cmp #$06
-    bne @mid
-    WXF 1
-    lda #$DB
-    sta a:ScrollBgyLo+8
-    jmp EndWork
-@mid:
-    TSTEP Effect6Bands, Effect6YAdds, Effect6Lines
-
-.a8
-.i8
-Effect7:
-    lda a:RasterStep
-    bne @s1
-    BTL 4, $67
-@s1:
-    cmp #$06
-    bne @mid
-    WXF 1
-    WYSET $1B, $01
-    jmp EndWork
-@mid:
-    WSTEP Effect6Bands, Effect7YAdds, Effect6Lines
-
-; 8: band 5 a line further, two table steps, band 0 at Y $6F, the sprites off, the flatten, the colours back.
-.a8
-.i8
-Effect8:
-    lda a:RasterStep
-    bne @s1
-    inc a:ScrollBgyHi+5         ; RasterEffect8Step0
-    ldx #$05
-    jsr ScrollEv
-    dec a:ScrollBgyHi+5
-    lda #$5F
-    jmp SetNextLine
-@s1:
-    cmp #$03
-    bcs @s3
-    WSTEP Effect8Bands, Effect8YAdds, Effect8Lines
-@s3:
-    bne @s4
-    WXF 0                       ; RasterEffect8Step3
-    WYSET $6F, $00
-    BTL 8, $DF
-@s4:
-    cmp #$04
-    bne @s5
-    jsr CrOff                   ; RasterEffect8Step4
-    lda #$E0
-    jmp SetNextLine
-@s5:
-    cmp #$05
-    bne @s6
-    jmp Flatten
-@s6:
-    jmp Restore
-
-.a8
-.i8
-Effect9:
-    lda a:RasterStep
-    bne @s1
-    BTL 0, $7F
-@s1:
-    cmp #$01
-    bne @s2
-    WXF 1
-    WYSET $3F, $01
-    BTL 8, $BF
-@s2:
-    WXF 0
-    WYSET $7F, $00
-    jmp EndWork
-
-.a8
-.i8
-Effect10:
-    lda a:RasterStep
-    bne @s1
-    BTL 0, $9F
-@s1:
-    cmp #$01
-    bne @s2
-    WXF 1
-    WYSET $5F, $01
-    BTL 8, $DF
-@s2:
-    WXF 0
-    WYSET $9F, $00
-    jmp EndWork
-
-.a8
-.i8
-Effect11:
-    jmp CrOff
-
-; 12 (stage 0, the prologue's ground band): band 2; three steps from the tables; band 5's X at Y $B8.
-.a8
-.i8
-Effect12:
-    lda a:RasterStep
-    bne @s1
-    BTL 2, $7F
-@s1:
-    cmp #$04
-    bne @mid
-    WXF 5
-    lda #$B8
-    sta a:ScrollBgyLo+8
-    jmp EndWork
-@mid:
-    TSTEP Effect12Bands, Effect12YAdds, Effect12Lines
-
-.a8
-.i8
-Effect13:
-    lda a:RasterStep
-    bne @s1
-    inc a:ScrollBgyHi+4
-    ldx #$04
-    jsr ScrollEv
-    dec a:ScrollBgyHi+4
-    lda #$5F
-    jmp SetNextLine
-@s1:
-    cmp #$05
-    bne @mid
-    WXF 0
-    lda #$CF
-    sta a:ScrollBgyLo+8
-    ldx #$08
-    jsr ScrollEv
-    lda a:ScrollXLo+7
-    beq :+
-    jmp CrOff
-:   rts
-@mid:
-    WSTEP Effect13Bands, Effect13YAdds, Effect13Lines
-
-.a8
-.i8
-Effect14:
-    lda a:RasterStep
-    bne @s1
-    BTL 4, $6F
-@s1:
-    cmp #$02
-    bne @s3
-    jmp Flatten
-@s3:
-    cmp #$03
-    bne @other
-    jmp Restore
-@other:
-    WXF 0
-    lda a:ScrollBgyHi
-    sta a:ScrollBgyHi+8
-    lda #$2F
-    sta a:ScrollBgyLo+8
-    ldx #$08
-    jsr ScrollEv
-    inc a:RasterStep
-    lda #$11
-    sta a:RNext
-    lda #$01
-    sta a:RNext+1
-    rts
-
-; 15: the water wave: band 2 to the water line, twenty two-line steps from band 1 plus the wave, then band 0.
-.a8
-.i8
-Effect15:
-    lda a:RasterStep
-    bne @s1
-    lda #$CF
-    sec
-    sbc a:RasterWaterLine
-    ldx #$02
-    jmp BandThenLine
-@s1:
-    cmp #$15
-    bcc @wave
-    WXF 0
-    WYSET $B7, $01
-    jmp EndWork
-@wave:
-    dec a                       ; (step - 1) doubled, plus band 1's Y low, plus $8F; the carry of the last add
-    asl a
-    clc
-    adc a:ScrollBgyLo+1
-    clc
-    adc #$8F
-    sta a:ScrollBgyLo+8
-    lda #$00
-    adc a:ScrollBgyHi+1
-    sta a:ScrollBgyHi+8
-    lda z:zFrameTick
-    jsr WaveIndex3
-    tay
-    lda a:WaterWave,y
-    clc
-    adc a:ScrollBgxLo+1
-    sta a:ScrollBgxLo+8
-    lda a:WaterWave+1,y
-    adc a:ScrollBgxHi+1
-    sta a:ScrollBgxHi+8
-    ldx #$08
-    jsr ScrollEv
-    lda a:RasterStep
-    asl a
-    sta a:ScrollBgyLo+8
-    lda #$CF
-    sec
-    sbc a:RasterWaterLine
-    clc
-    adc a:ScrollBgyLo+8
-    sta a:RNext
-    lda #$00
-    adc #$00
-    sta a:RNext+1
-    inc a:RasterStep
-    rts
-
-; ((A >> 3) + RasterStep) AND 7, doubled (wave_index, shift 3)
-.a8
-.i8
-WaveIndex3:
-    lsr a
-    lsr a
-    lsr a
-    clc
-    adc a:RasterStep
-    and #$07
-    asl a
-    rts
-
-.a8
-.i8
-Effect16:
-    lda a:RasterStep
-    bne @s1
-    BTL 5, $57
-@s1:
-    cmp #$05
-    bne @mid
-    WXF 1
-    lda #$BF
-    sta a:ScrollBgyLo+8
-    jmp EndWork
-@mid:
-    TSTEP Effect16Bands, Effect16YAdds, Effect16Lines
-
-.a8
-.i8
-Effect17:
-    lda a:RasterStep
-    bne @s1
-    BTL 4, $67
-@s1:
-    cmp #$05
-    bne @mid
-    WXF 2
-    lda #$D7
-    sta a:ScrollBgyLo+8
-    jmp EndWork
-@mid:
-    TSTEP Effect17Bands, Effect17YAdds, Effect17Lines
-
-.a8
-.i8
-Effect18Work:
-    lda a:ScrollBgxLo
-    sta a:ScrollBgxLo+8
-    lda #$01
-    sta a:ScrollBgxHi+8
-    lda #$68
-    sta a:ScrollBgyLo+8
-    lda #$01
-    sta a:ScrollBgyHi+8
-    rts
-
-.a8
-.i8
-Effect18:
-    lda a:RasterStep
-    bne @s1
-    jsr Effect18Work
-    ldx #$08
-    jsr ScrollEv
-    inc a:RasterStep
-    lda a:ScrollBgyLo+2
-    jmp NextByteTail
-@s1:
-    cmp #$01
-    bne @s2
-    lda a:ScrollBgxLo
-    sta a:ScrollBgxLo+1
-    lda a:ScrollBgxHi
-    sta a:ScrollBgxHi+1
-    lda a:ScrollBgyLo
-    clc
-    adc a:ScrollBgyLo+2
-    sta a:ScrollBgyLo+1
-    lda #$00
-    adc #$00
-    sta a:ScrollBgyHi+1
-    ldx #$01
-    jsr ScrollEv
-    inc a:RasterStep
-    lda #$E0
-    sec
-    sbc a:ScrollBgyLo+2
-    jmp NextPlus40
-@s2:
-    jsr Effect18Work
-    jmp EndWork
-
-.a8
-.i8
-Effect19:
-    lda a:RasterStep
-    bne @s1
-    ldx #$00
-    jsr ScrollEv
-    jsr CrOff
-    inc a:RasterStep
-    lda a:ScrollBgyLo+5
-    jmp NextByteTail
-@s1:
-    cmp #$01
-    bne @s2
-    ldx #$01
-    jsr ScrollEv
-    jsr CrOn
-    inc a:RasterStep
-    lda a:ScrollBgyLo+6
-    jmp NextPlus40
-@s2:
-    lda a:ScrollBgyHi+6
-    bne :+
-    jsr CrOff
-:   ldx #$02
-    jmp ScrollEv
-
-.a8
-.i8
-Effect20:
-    lda a:RasterStep
-    bne @s1
-    ldx #$03
-    jsr ScrollEv
-    inc a:RasterStep
-    lda a:ScrollBgyLo+5
-    cmp #$60
+; The table's next entry: A the lines, band Y from line RLineB + 1 (BG1HOFS its X, BG1VOFS its Y less RLineB). A count
+; of 128 or more would be HDMA's repeat mode: none here (the lines are at most 63 apart). X, A used.
+Entry:
+    cmp #$80
     bcc :+
-    lda #$5F
-    jmp NextByteTail
-:   inc a:RasterStep
-    jmp NextByteTail
-@s1:
-    cmp #$01
-    bne @s2
-    ldx #$00
-    jsr ScrollEv
-    lda a:ScrollBgyLo+5
-    cmp #$77
-    bcc :+
-    lda #$04
-    sta a:RasterStep
-    lda #$A7
-    jmp NextByteTail
-:   inc a:RasterStep
-    lda a:ScrollBgyLo+5
-    jmp NextByteTail
-@s2:
-    cmp #$02
-    bne @s3
-    ldx #$01
-    jsr ScrollEv
-    jsr CrOff
-    inc a:RasterStep
-    lda a:ScrollBgyLo+6
-    cmp #$BF
-    bne :+
-    rts                         ; no compare written: the last one stands, already passed
-:   cmp #$A7
-    bcc :+
-    inc a:RasterStep
-:   jmp NextByteTail
-@s3:
-    cmp #$03
-    bne @s4
-    ldx #$06
-    jsr ScrollEv
-    jsr CrOn
-    inc a:RasterStep
-    lda a:ScrollBgyLo+6
-    cmp #$A8
-    bcs :+
-    lda #$A7
-:   jmp NextByteTail
-@s4:
-    jsr CrOn
-    ldx #$04
-    jmp ScrollEv
-
-.a8
-.i8
-Effect21:
-    lda a:RasterStep
-    bne @s1
-    BTL 2, $7F
-@s1:
-    cmp #$01
-    bne @s2
-    BTL 1, $87
-@s2:
-    cmp #$02
-    bne @s3
-    BTL 3, $FF
-@s3:
-    cmp #$03
-    bne @s4
-    WXF 0
-    WYSET $BF, $00
-    ldx #$08
-    jsr ScrollEv
-    inc a:RasterStep
-    lda #$07
-    sta a:RNext
-    lda #$01
-    sta a:RNext+1
-    rts
-@s4:
-    lda z:zRasterStage
-    cmp #$03
-    bne :+
-    jsr CrOff
-:   WXF 0
-    WYSET $C7, $00
-    jmp EndWork
-
-.a8
-.i8
-Effect22:
-    lda a:RasterStep
-    bne @s1
-    WYSET $10, $01
-    WXF 2
-    BTL 8, $67
-@s1:
-    WXF 0
-    lda #$27
-    clc
-    adc a:ScrollBgyLo
-    sta a:ScrollBgyLo+8
-    stz a:ScrollBgyHi+8
-    jmp EndWork
-
-; 23 and 29: a first compare, then the flatten, then the colours back.
-.a8
-.i8
-Effect23:
-    lda #$01
-    bra FlattenAfterLine
-.a8
-.i8
-Effect29:
-    lda #$18
-.a8
-.i8
-FlattenAfterLine:
-    pha
-    lda a:RasterStep
-    bne @s1
-    pla
-    inc a:RasterStep
-    sta a:RNext
-    lda #$01
-    sta a:RNext+1
-    rts
-@s1:
-    pla
-    lda a:RasterStep
-    cmp #$01
-    bne :+
-    jmp Flatten
-:   jmp Restore
-
-.a8
-.i8
-Effect25:
-    lda a:RasterStep
-    bne :+
-    jmp Flatten
-:   jmp Restore
-
-; 24: water under a line with the deep wave, sixteen steps; the next compare kept in band 2's X.
-.a8
-.i8
-Effect24:
-    lda a:RasterStep
-    bne @s1
-    lda #$FF
-    sta a:ScrollBgxLo+2
-    stz a:ScrollBgxHi+2
-    BTL 0, $FF
-@s1:
-    cmp #$11
-    bcc @wave
-    jmp RasterEndBand1
-@wave:
-    dec a
-    asl a
-    clc
-    adc a:ScrollBgyLo+1
-    sta a:ScrollBgyLo+8
-    stz a:ScrollBgyHi+8
-    lda z:zWaveCounter
-    jsr WaveIndex3
-    tay
-    lda a:DeepWave,y
-    clc
-    adc a:ScrollBgxLo+1
-    sta a:ScrollBgxLo+8
-    lda a:DeepWave+1,y
-    adc a:ScrollBgxHi+1
-    sta a:ScrollBgxHi+8
-    ldx #$08
-    jsr ScrollEv
-    lda z:zWaveCounter          ; the beat: (((counter >> 3) + step) >> 3) AND 1
-    lsr a
-    lsr a
-    lsr a
-    clc
-    adc a:RasterStep
-    lsr a
-    lsr a
-    lsr a
-    and #$01
-    clc
-    adc #$02
-    clc
-    adc a:ScrollBgxLo+2
-    sta a:ScrollBgxLo+2
-    sta a:RNext
-    lda #$00
-    adc a:ScrollBgxHi+2
-    sta a:ScrollBgxHi+2
-    sta a:RNext+1
-    inc a:RasterStep
-    rts
-
-; 26 and 27: the marked bands (marked_band_step): A the step count's limit, X the shift.
-.a8
-.i8
-Effect26:
-    lda #$71
-    ldx #$01
-    bra MarkedStep
-.a8
-.i8
-Effect27:
-    lda #$1D
-    ldx #$03
-.a8
-.i8
-MarkedStep:
-    sta a:RTmp
-    stx a:RTmp+1
-    lda a:RasterStep
-    bne @s1
-    BTL 0, $41
-@s1:
-    cmp a:RTmp
-    bcc @band
-    jmp RasterEndBand1
-@band:
-    dec a                       ; ((step - 1) << shift) + 1
-    jsr ShiftByRTmp1
-    inc a
-    sta a:ScrollBgyLo+8
-    ldy a:RasterStep
-    lda a:RasterMarks,y
-    bmi @wave
-    stz a:ScrollBgxLo+8
-    stz a:ScrollBgyHi+8
-    lda #$01
-    sta a:ScrollBgxHi+8
-    bra @mark
-@wave:
-    lda #$01
-    sta a:ScrollBgyHi+8
-    lda z:zWaveCounter
-    lsr a
-    lsr a
-    clc
-    adc a:RasterStep
-    and #$07
-    asl a
-    tax
-    lda a:DeepWave,x
-    sta a:ScrollBgxLo+8
-    lda a:DeepWave+1,x
-    sta a:ScrollBgxHi+8
-@mark:
-    lda a:RasterMarks,y
-    and #$7F
-    clc
-    adc a:ScrollBgxLo+8
-    sta a:ScrollBgxLo+8
-    ldx #$08
-    jsr ScrollEv
-    lda a:RasterStep
-    jsr ShiftByRTmp1
-    clc
-    adc #$41
-    sta a:RNext
-    lda #$00
-    adc #$00
-    sta a:RNext+1
-    inc a:RasterStep
-    rts
-
-.a8
-.i8
-ShiftByRTmp1:
-    ldx a:RTmp+1
-:   asl a
-    dex
-    bne :-
-    rts
-
-; 28: two-line bands from line $A7, now and then shaken a pixel or two at random.
-.a8
-.i8
-Effect28:
-    lda a:RasterStep
-    bne @s1
-    BTL 3, $A7
-@s1:
-    cmp #$0C
-    bcc @band
-    WXF 0
-    WYSET $7F, $00
-    jmp EndWork
-@band:
-    asl a
-    clc
-    adc #$67
-    sta a:ScrollBgyLo+8
-    lda a:RasterStep
-    cmp #$01
-    bne :+
-    dec a:ScrollBgyLo+8
-    dec a:ScrollBgyLo+8
-:   stz a:ScrollBgyHi+8
-    WXF 3
-    lda z:zFrameTick
-    lsr a
-    lsr a
-    lsr a
-    clc
-    adc a:RasterStep
-    lsr a
-    and #$0F
-    bne :+
-    lda z:zRandom3
-    and #$01
-    inc a
-    clc
-    adc a:ScrollBgxLo+8
-    sta a:ScrollBgxLo+8
-    lda #$00
-    adc a:ScrollBgxHi+8
-    sta a:ScrollBgxHi+8
-:   ldx #$08
-    jsr ScrollEv
-    lda a:RasterStep
-    asl a
-    clc
-    adc #$A9
-    sta a:RNext
-    lda #$00
-    adc #$00
-    sta a:RNext+1
-    inc a:RasterStep
-    rts
-
-.a8
-.i8
-Effect30:
-    lda a:RasterStep
-    bne @s1
-    BTL 1, $8F
-@s1:
-    cmp #$04
-    bne @mid
-    WXF 0
-    WYSET $AF, $00
-    jmp EndWork
-@mid:
-    TSTEP Effect30Bands, Effect30YAdds, Effect30Lines
-
-.a8
-.i8
-Effect31:
-    lda a:RasterStep
-    bne @s1
-    jsr CrOff
-    inc a:RasterStep
-    lda #$57
-    jmp NextRaw
-@s1:
-    cmp #$02
-    bne @s2
-    WXF 0
-    WYSET $A7, $00
-    jmp EndWork
-@s2:
-    jsr CrOn
-    lda #$17
-    sta a:ScrollBgyLo+1
-    BTL 1, $E7
-
-; ------------------------------------------------------------------------------------------- sprite colours
-
-; The flatten (raster.c flatten_colours): colours $101-$10F (sprite palette 0's 1-15) kept in SavedColours as the
-; VCE reads them back (colour $101 at index 15 down to $10F at index 1; the high byte's top seven bits read 1),
-; all fifteen made $007, the control with the frame's flicker mask, compare $121 (line 225). Measured on Beetle (stage 9,
-; effect 23): the writes land during line L + 1, which shows the low colours flat and the high not yet; line L + 2 is the
-; first wholly flat line and the first with the flicker's control, so both are taken from L + 2.
-.a8
-.i8
-Flatten:
-    ldy #$0F
-    rep #$30
-    .a16
-    .i16
-    ldx #$0002                  ; colour 1's word in sprite palette 0's shadow
-@save:
-    lda f:SprPalShadow,x        ; the SNES colour (BGR555) back to the PC Engine's GRB333
-    sta a:RCol
-    and #$001C
-    asl a
-    sta a:RTmp
-    lda a:RCol
-    xba
-    lsr a
-    lsr a
-    lsr a
-    lsr a
-    and #$0007
-    ora a:RTmp
-    sta a:RTmp
-    lda a:RCol
-    and #$0380
-    lsr a
-    ora a:RTmp
-    sep #$20
-    .a8
-    sta a:SavedColoursLo,y
-    xba
-    and #$01
-    ora #$FE
-    sta a:SavedColoursHi,y
-    rep #$20
-    .a16
+    jsl NativeTrap
+    .word $FFD1
+:   ldx a:RPtr
+    sta f:RasterTableBig,x
     inx
+    lda a:ScrollBgxLo,y
+    sta f:RasterTableBig,x
     inx
-    dey
-    bne @save
-    sep #$30
-    .a8
-    .i8
-    rep #$20
-    .a16
-    lda a:RFlat
-    cmp #$FFFF
-    bne :+
-    lda a:RLine
-    cmp #223
-    bcs :+
-    inc a
-    inc a                       ; the first line wholly flat: L + 2 (measured, PLAN.md 5.4)
-    sta a:RFlat
-    sep #$20
-    .a8
-    lda a:RBits
-    ora #$04
-    sta a:RBits
-:   sep #$20
-    .a8
-    lda z:zFrameCount
-    and #$01
-    tax
-    lda z:zVdcCrLo
-    and a:FlickerMasks,x
-    inc a:RLine                 ; written after the fifteen colours: it shows from L + 2 (measured)
-    jsr CrEv
-    dec a:RLine
-    inc a:RasterStep
-    lda #$21
-    sta a:RNext
-    lda #$01
-    sta a:RNext+1
+    lda a:ScrollBgxHi,y
+    sta f:RasterTableBig,x
+    inx
+    lda a:ScrollBgyLo,y
+    sec
+    sbc a:RLineB
+    sta f:RasterTableBig,x
+    inx
+    lda a:ScrollBgyHi,y
+    sbc #$00
+    sta f:RasterTableBig,x
+    inx
+    stx a:RPtr
     rts
 
-; The colours put back (restore_saved_colours): the VCE only, at line 225 (no RAM written). On the SNES the flat
-; colours are the sprite writer's, for that frame's OAM only.
-.a8
-.i8
-Restore:
-    rts
-
-; ------------------------------------------------------------------------------------------- the S-CPU
-
-; In the S-CPU's vertical blank, from work RAM. The tables in WRAM bank $7E: the scroll at $2000 (1,024), TM at $2400
-; (128). HDMA channels: 5 BG1HOFS/BG1VOFS (mode 3), 6 TM (mode 0). Sprite palette 0's flatten is the sprite writer's
-; (sprites.s, from RasterFlatLine): HDMA cannot write fifteen colours in one hblank.
+; ------------------------------------------------------------------------------------------- the S-CPU's part
 
 .segment "SCPU"
 
 HScroll = $7E2000
-HTm     = $7E2400
 
-; RasterVblank (scpu.s, the FrameReady block, after the buffers moved): the finished frame's tables latched and their
-; channels started. A 8-bit, X and Y 16-bit, the data bank $00.
+; RasterVblank (scpu.s, the FrameReady block, after the buffers moved): the finished frame's table to WRAM and HDMA
+; channel 5 on it (BG1HOFS, BG1VOFS: two registers, each written twice), with channel 7 (OBSEL, scpu.s SprHdma).
+; A 8-bit, X and Y 16-bit, the data bank $00.
 .a8
 .i16
 RasterVblank:
     lda f:$400000+RasterEffectNow
-    bne :+
-    jmp @off
-:   lda $3000+VRaster
-    bne :+
-    jmp @off
-:   sta RLatch
-    ldx #.loword(HScroll)       ; the scroll table to WRAM, its length
+    beq @off
+    lda $3000+VRaster
+    beq @off
+    ldx #.loword(HScroll)       ; the table to WRAM, its length
     stx $2181
     stz $2183
     ldx #$8000                  ; A to B, one register: $2180
@@ -1503,21 +273,7 @@ RasterVblank:
     stx $4305
     lda #$01
     sta $420B
-    lda RLatch
-    and #$02
-    beq :+
-    ldx #.loword(HTm)
-    stx $2181
-    stz $2183
-    ldx #.loword(RasterTm)
-    stx $4302
-    lda #^RasterTm
-    sta $4304
-    ldx #128
-    stx $4305
-    lda #$01
-    sta $420B
-:   lda #$03                    ; 5: BG1's scroll
+    lda #$03                    ; 5: BG1's scroll
     sta $4350
     lda #$0D
     sta $4351
@@ -1525,25 +281,10 @@ RasterVblank:
     stx $4352
     lda #^HScroll
     sta $4354
-    stz $4360                   ; 6: TM
-    lda #$2C
-    sta $4361
-    ldx #.loword(HTm)
-    stx $4362
-    lda #^HTm
-    sta $4364
-    lda RLatch
-    and #$02
-    beq :+
-    lda #$E0                    ; channel 7: OBSEL (scpu.s SprHdma, objsprites.s)
-    bra :++
-:   lda #$A0
-:   sta $420C
-    rts
-@off:
-    stz RLatch
-    lda #$80
+    lda #$A0                    ; channels 5 and 7
     sta $420C
     rts
-
-RLatch: .byte 0                 ; VRaster's bits as latched
+@off:
+    lda #$80                    ; channel 7 alone
+    sta $420C
+    rts

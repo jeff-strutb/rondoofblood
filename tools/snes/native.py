@@ -1485,6 +1485,7 @@ NATIVE_TABLES = {      # entries None: as many as codemap read
     "ByState0250BB": ("StageGateByState", 0x99CD, None),
     "ScriptKindSteps": ("RunScriptSlotByKind", 0x82DB, None),        # by kind less one
     "HitTestObjectHandlers": ("HitTestObject", 0x9525, None),     # by OBJ_WORK_N less one (hit_test.s)
+    "RasterStartEntries": ("RasterStart", 0x4404, 32),           # the band copy by raster effect (raster.s)
     # Richter's (richter_state.s), jumped through by JMP (NJ_<name>,X)
     "PlayerStartHandlers": ("RichterStart", 0xA116, 4),                 # by zField8A
     "PlayerStateHandlers": ("RichterStateFrame", 0xA27E, 13),           # by OBJ_STATE
@@ -1565,6 +1566,8 @@ SET_B |= set("""
 # The object loop, the hits, and AdvanceScrollX on native addressing (native/objloop.s).
 SET_B |= {"RunObjects", "ObjectHit", "HitTestObject", "AdvanceScrollX"}
 # Set C (stage frame, camera, scroll, layers), hand-ported (native/stage.s).
+RASTER = {"RasterStart", "CopyBands7Down", "CopyBands6Down", "CopyBands4Down", "CopyBands3Down", "CopyBandsYFrom3",
+          "CopyBandsWaterDown", "CopyBand1", "CopyNoBands"}      # the raster bands' start (native/raster.s, step 2)
 SET_C = {"RunScriptSlotByKind"}
 
 # The banks the native routines read, by the window the original reads them through: their homes go to homes.inc.
@@ -1578,7 +1581,7 @@ NATIVE_STATES = {"Frame": (0x6C, 0x6F, 0x74)}   # the frame interrupt's overlay 
 FORCE_NATIVE = filed_names("audio/adpcm.s", "audio/adpcm_read.s", "audio/sound_calls.s", "audio/sound_driver.s",
                            "system/disc_load.s") | {"VramListFromTableC",
                                                     # the sprite writer, hand-ported whole (objsprites.s, PLAN 4c)
-                                                    "loose_0261_000"} | SOUND_CALLERS | ANIMATION_WAITERS | STAGE_END | SET_A | SET_B | SET_C
+                                                    "loose_0261_000"} | SOUND_CALLERS | ANIMATION_WAITERS | STAGE_END | SET_A | SET_B | SET_C | RASTER
 
 
 def main():

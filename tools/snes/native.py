@@ -1016,7 +1016,12 @@ class Emitter:
             for off, nm in b["labels"].items():
                 labels[b["disc"] + off] = nm
         targets = {c for k in self.g.nodes for c in self.g.calls[k] if c[0] != "native"} | \
-            {x for k in self.g.nodes for kind, x in self.g.succ[k] if kind == "jump" and x[0] != "native"}
+            {x for k in self.g.nodes for kind, x in self.g.succ[k] if kind == "jump" and x[0] != "native"} | \
+            {x for k in self.g.nodes if k[0] != "native" and self.own[k[0]][0] in self.hw
+             for kind, x in self.g.succ[k] if kind in ("branch", "fall", "cont") and x[0] != "native"
+             and self.own[x[0]][0] not in self.hw}
+        # (the last: where a hand-ported routine's original branches or runs on into a routine still translated,
+        # its native copy goes there by the same E_ name)
         keys = sorted(set(self.m.keep) | targets | {k for k in self.g.nodes if k[0] in labels}, key=nkey)
         for key in keys:
             k = (key[0], key[1], key[2])
@@ -1456,6 +1461,21 @@ NATIVE_TABLES = {      # entries None: as many as codemap read
     "PlayerStandHandlers": ("RichterStateStand", 0xA3DB, 3),            # by OBJ_SUBSTATE
     "HitReactionHandlers": ("RichterToHurtAir", 0xA621, 9),             # by zField93
     "RichterCrouchHandlers": ("RichterStateCrouch", 0xA864, 5),         # by OBJ_SUBSTATE
+    # Richter's objects (richter_objects.s): by state, kind or piece
+    "RichterDeathPieceStates": ("RichterDeathPieceFrame", 0xC13D, 4),
+    "RichterCompanionKinds": ("RichterCompanionByKind", 0xC340, 5),
+    "RichterObjectKinds": ("RichterObjectByKind", 0xC3BE, 23),
+    "RichterKind3States": ("RichterKind3Frame", 0xC653, 5),
+    "RichterKind5States": ("RichterKind5Frame", 0xC85E, 4),
+    "RichterKind6States": ("RichterKind6Frame", 0xC997, 7),
+    "RichterKind4States": ("RichterKind4Frame", 0xCB72, 6),
+    "RichterKind10States": ("RichterKind10Frame", 0xCE19, 2),
+    "RichterKind11States": ("RichterKind11Frame", 0xCF12, 2),
+    "RichterKind12States": ("RichterKind12Frame", 0xD065, 4),
+    "RichterKind13States": ("RichterKind13Frame", 0xD2E4, 4),
+    "RichterKind16States": ("RichterKind16Frame", 0xD5B3, 7),
+    "RichterKind18States": ("RichterKind18Frame", 0xD6F2, 7),
+    "RichterKind19States": ("RichterKind19Frame", 0xD875, 3),
 }
 # Set B (ANALYSIS-NATIVE.md: objects and enemies), hand-ported (native/objects.s).
 SET_B = {"DispatchByKind0259", "ByState025AAEFC", "JumpByStateTable025B545", "JumpByStateTable025C51C",
@@ -1475,7 +1495,28 @@ SET_A = {"ComputeHitboxPositions", "RichterReadColumns", "RichterReadBelow", "Ri
     RichterNudgeBJump RichterToHurtAir RichterReactFillD RichterReactFillB RichterItemCrashFive RichterReactE
     RichterReact11 RichterReact10 RichterReact12 RichterReact13 RichterToAir RichterJumpSpeed RichterLiftThree
     RichterStateWalk RichterStand RichterClimbStart RichterStateCrouch RichterCrouchStep0 RichterCrouchAttack
-    RichterOnMarkedFloor RichterFallGravity RichterMoveStopped RichterClearOthersKeepWhip""".split())
+    RichterOnMarkedFloor RichterFallGravity RichterMoveStopped RichterClearOthersKeepWhip""".split()) | set("""
+    RichterObjectStopX RichterObjectStop RichterObjectStopY RichterObjectAddXLow RichterObjectAddXHigh
+    RichterDeathObjects RichterDeathFrame RichterDeathPointRow RichterDeathPointStep RichterDeathPieceFrame
+    RichterDeathPieceMove RichterDeathPieceFall RichterDeathPieceEnd RichterObjectFall RichterObjectSetFall
+    RichterObjectFallSlow RichterObjectMarkOn RichterCompanionKind3 RichterCompanions RichterCompanionByKind
+    RichterCompanionKind4 RichterObjects RichterObjectByKind RichterObjectMarkOff RichterObjectMarkThenFromPlayer
+    RichterObjectFromPlayer RichterObjectTake2FE8 RichterObjectSlot RichterObjectQuicken RichterWhipStrike
+    RichterWhipSpark RichterKind22Frame RichterKind2Frame RichterObjectStartAnimation RichterObjectNextState
+    RichterKind2Fly RichterObjectFallCapped RichterKind3Frame RichterKind3Start RichterKind3Rise RichterKind3Drop
+    RichterKind3Trail RichterKind5Frame RichterKind5Spread RichterKind5Throw RichterKind5Stuck RichterObjectFall38
+    RichterKind6Frame RichterKind6Circle RichterKind6Count RichterKind6Gather RichterKind7End RichterKind4Frame
+    RichterKind4Start RichterObjectProbeBelow RichterObjectProbe RichterKind4Fall RichterObjectHitAndMove
+    RichterKind4LandMarked RichterKind4Landed RichterKind4Drop RichterKind4Spawn RichterKind10Frame
+    RichterObjectScrollAndMove RichterObjectApplyVelocity RichterObjectAtPlayer RichterObjectAtPlayerPlace
+    RichterObjectToPoint RichterAngleToObject RichterKind11Frame RichterKind11Move RichterKind6CircleStep
+    RichterKind12Frame RichterKind13Frame RichterKind13Start RichterKind13Fly RichterKind13Hold RichterKind13Swing
+    RichterKind15Shot RichterKind16Frame RichterKind16Aim RichterKind16Fly RichterFindTarget RichterKind18Frame
+    RichterKind18Start RichterKind18Pair RichterKind18Hold RichterKind18Mark RichterKind18End RichterKind18Fade
+    RichterKind18Points RichterClaimKind3Slot RichterObjectNegateVelocityY RichterKind19Frame RichterKind19Start
+    RichterKind19AtPlayer RichterKind19Hold RichterKind20Struck RichterKind20Swing RichterObjectSlotLast
+    RichterObjectAnimationWait RichterObjectAnimationRunning RichterObjectAnimationTick RichterObjectHitboxOff
+    RichterObjectHitboxOn""".split())      # richter_objects.s (native/richterobj.s)
 # Set C (stage frame, camera, scroll, layers), hand-ported (native/stage.s).
 SET_C = {"RunScriptSlotByKind"}
 

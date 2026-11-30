@@ -1550,6 +1550,7 @@ NATIVE_TABLES = {      # entries None: as many as codemap read
     "ScriptKindSteps": ("RunScriptSlotByKind", 0x82DB, None),        # by kind less one
     "HitTestObjectHandlers": ("HitTestObject", 0x9525, None),     # by OBJ_WORK_N less one (hit_test.s)
     "RasterStartEntries": ("RasterStart", 0x4404, 32),           # the band copy by raster effect (raster.s)
+    "GameModeHandlers": ("FrameModeDispatch", 0x510E, 11),           # by zGameMode (kernel.s)
     "StageEntranceKinds": ("StageEntranceByKind", 0x8315, None),         # by zField87 (stage.s)
     "StageClearedKinds": ("StageClearedByKind", 0x8409, None),           # by zClearKind
     "StageClearedFinishSteps": ("StageClearedFinishByStep", 0x85E8, None),   # by zField85
@@ -1647,6 +1648,7 @@ SET_B |= set("""LoadRecordOrCapPlayerX StartAtX120OrApplyVelocity SetBossFixedFi
 SET_A |= set("""RichterAirTurnStill RichterAirTurnFacingLeft RichterAirControl RichterOnMarkedUnderFeet RichterStateAir RichterAirStep0 RichterLandOnColumn RichterLand RichterLandHard RichterLandOnMarkedFeet RichterDebrisOnMarkedColumns RichterStateClimbLow RichterClimbStandTimer RichterStateClimbHigh RichterClimbHighStep0""".split())    # richter_fall.s, richter_climb.s (native/richter.s)
 SET_B |= set("""CountDownThenStand RichterStateDoubled RichterFlagsAgainstFour ClearObjectIfOffRange MoveObjectUpBySigned NegateVelocityXIfFacingLeft ClearObjectInYAndCopyPlace EmptyHandler823B""".split())    # player_leaves.s (native/enemies.s)
 SET_D = set("""VecKernelStart VecStartScriptSlot0Kind2 VecStartScriptSlot0Kind3 VecStartScriptSlotKind3 VecAngleToPlayer VecClearObjectExceptPlace VecTurnAngleToward VecClearScriptSlot VecAddScoreByte VecDistanceYToPlayer VecSideOfPlayer VecMoveAndLand VecStopOnLandingFrontColumn VecApplyGravity VecPlayerWallLeft VecPlayerWallRight VecCdPlayRepeat VecCdPlayOnce VecBackupFormat VecAdpcmPlayFromDisc VecStopOnLandingNoMove""".split())    # vectors.s's single-state stubs (native/vecs.s)
+SET_D |= set("""AngleToPlayer TurnAngleToward StartDebrisBurst RichterStartDebrisBurst SpawnRowsWhenScrollAtZero BossFrameRoutines HitStoreHandler HitReportHandler ObjectTouchesPlayerBox HoldByWorkD025B StageHitReportLow StageHitReportHigh StageHitReportTop StartScriptSlot0Kind2 StartScriptSlot0Kind3 StartScriptSlotKind3 StartScriptSlotKind6 FrameModeDispatch AddScoreByte StageWaitTimerStep StagePausedIdle StagePausedStep RunScriptSlotsByPause RunScriptSlotIfUsed RunScriptSlot3Flash RunAllScriptSlots BlendStageRowChanges BlendStageRowPair""".split())    # native/kernel.s
 # The object loop, the hits, and AdvanceScrollX on native addressing (native/objloop.s).
 SET_B |= {"RunObjects", "ObjectHit", "HitTestObject", "AdvanceScrollX"}
 # Set C (stage frame, camera, scroll, layers), hand-ported (native/stage.s).

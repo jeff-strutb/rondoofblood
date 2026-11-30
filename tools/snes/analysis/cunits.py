@@ -22,7 +22,8 @@ import poolsim as P
 DYN = {1, 3, 4, 8}
 
 
-def units(game, irf, ordered=False):
+def units(game, irf, ordered=False, kinds=None):
+    """kinds: a set of object kinds: only their units (the preload's)"""
     out, n = ({} if ordered else set()), 0
     for e in W.write(game, irf):
         if e.get("bad"):
@@ -38,6 +39,8 @@ def units(game, irf, ordered=False):
                 continue
             n += 1
             if e["set"] not in DYN:
+                continue
+            if kinds is not None and game[0x750 + e["slot"]] not in kinds:
                 continue
             band = 0x1000 if y + sz <= 118 else 0x2000 if y >= 122 else 0x3000
             u = (cell & 0x1FF) | (0x8000 if big else 0) | band
@@ -70,8 +73,8 @@ def gmap(pct):
     return m
 
 
-def per_table(objt, pct, off=-127):
-    """table (unwrapped) -> its units in the cart's order, from the game's state"""
+def per_table(objt, pct, off=-127, kinds=None):
+    """table (unwrapped) -> its units in the cart's order, from the game's state (kinds: only those kinds')"""
     states = {}
     for mode, g, game, irf, ob in D.frames(objt):
         if mode == 5 and g is not None:
@@ -81,7 +84,7 @@ def per_table(objt, pct, off=-127):
     for s in sorted(gm):
         cands = [g for g in states if g & 0xFF == gm[s] and abs(g - (s + off)) < 128]
         if cands:
-            out[s] = units(*states[cands[0]], ordered=True)
+            out[s] = units(*states[cands[0]], ordered=True, kinds=kinds)
     return out
 
 

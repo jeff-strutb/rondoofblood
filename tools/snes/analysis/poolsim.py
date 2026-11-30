@@ -264,6 +264,12 @@ def check(new, snap):
 
 
 NOMERGE = "--nomerge" in sys.argv
+PRELOAD = "--preload" in sys.argv       # Death's next frame loaded ahead (option 1)
+PRE_KINDS = {int(k, 16) for k in sys.argv[sys.argv.index("--kinds") + 1].split(",")} if "--kinds" in sys.argv \
+    else {0x27}
+SPREAD = int(sys.argv[sys.argv.index("--spread") + 1]) if "--spread" in sys.argv else 1
+EARLY = 278 if "--early" in sys.argv else 0    # the sprite lists before the background's work: the map moves' clocks
+                                               # (seed 1's 90th percentile with the map clean) taken off the start
 SPLIT = "--split" in sys.argv          # build-time layout: each 16-cell group's top halves, then its bottom halves
 
 
@@ -400,7 +406,7 @@ def account2(objt, path, layout):
             done = max(due)
         if forced:
             continue
-        room = (262 - line) * LINE - SETUP
+        room = (262 - line) * LINE - SETUP + EARLY
         h = sum(thalves[s] for s in due) + b1
         if need > room:
             over += 1
@@ -418,22 +424,43 @@ def account3(objt, path):
     C.DYN = {0, 1, 3, 4, 8}
     new_, other, snap, vbs = tables(path)
     per_u = C.per_table(objt, path)
+    pre_u = C.per_table(objt, path, kinds=PRE_KINDS) if PRELOAD else {}
+    # the spread preload: Death's units new at a frame change (in the next table, not the one before) shared over
+    # the SPREAD tables before it while his frame holds (each table a share, kept resident until the change)
+    spread = collections.defaultdict(list)
+    if PRELOAD:
+        ks = sorted(pre_u)
+        for c in ks:
+            prev = set(pre_u.get(c - 1, ()))
+            newc = [u for u in pre_u[c] if u not in prev]
+            if not newc or not prev:
+                continue
+            hold = [c - k for k in range(1, SPREAD + 1) if set(pre_u.get(c - k, ())) == prev]
+            n = len(hold)
+            for j, u in enumerate(newc):
+                t = hold[j * n // len(newc)] if n else c
+                if t != c:
+                    for t2 in range(t, c):       # placed at t, kept for the tables up to the change
+                        spread[t2].append(u)
     pool = Pool("runs", [])
     fails, per = [], collections.defaultdict(lambda: collections.defaultdict(set))
     cellat = collections.defaultdict(lambda: collections.defaultdict(dict))
     peak = [0, 0]
     for s in sorted(per_u):
         us = per_u[s]
-        keep = set(us)
+        # the preload: Death's units of the next table, placed now (uploaded with this table) and kept for it
+        pre = spread.get(s, []) if PRELOAD else []
+        keep = set(us) | set(pre)
         for u in [u for u in pool.where if u not in keep]:
             pool.drop(u)
         near = None
-        for u in us:
+        for u in list(us) + pre:
             if u in pool.where:
                 continue
             got = pool.place(u, near if not u & 0x8000 else None)
             if got is None:
-                fails.append((s, u))
+                if u in us:
+                    fails.append((s, u))      # a drawn piece with no place (a preload with none just waits)
                 continue
             if not u & 0x8000:
                 near = got[0]
@@ -489,13 +516,14 @@ def account3(objt, path):
             done = max(due)
         if forced:
             continue
-        room = (262 - line) * LINE - SETUP
+        room = (262 - line) * LINE - SETUP + EARLY
         h = sum(thalves[s] for s in due) + b1
         if need > room:
             over += 1
             late += int((need - room) / (RUN0 + HALF)) + 1
-        worst.append((round(need - room), round(line, 1), h))
+        worst.append((round(need - room), round(line, 1), h, tuple(due)))
     worst.sort(reverse=True)
+    account3.tcost = tcost
     return len(per_u), fails, over, late, worst[:4], peak
 
 

@@ -600,6 +600,44 @@ The sprite colours are not part of it: they go with their table (objsprites.s Fi
 Checked: the cart with the interface against the one before it (the same tree, the three files swapped), no input,
 3,000 frames. Background CGRAM, sprite CGRAM, VRAM and OAM are identical at every one of 30 dumps.
 
+### 3.14 Margin: options 1 and 3 accounted (`poolsim.py` --preload, --early)
+
+The tightest vertical blanks (3.12):
+- in seeds 1-4, Death ($27, set 4) changing to frame 21: 17 new units, 66 halves;
+- in the skull kill, Death's frame 13 changing together with four of $30's copies and three of $2F's.
+
+**Option 3**, the sprite lists before the background's work, gains only what the background does in those vertical
+blanks. The map is clean there, and its move costs 238-278 clocks to find nothing (seed 1, 9,900 vertical blanks:
+median 238, 99th percentile 278; over 1,000 in 11).
+
+**Option 1**, preloading the next frame. Loading it all one table early only moves the peak: the table before then
+carries the same 66 halves, and the margins fall (seed 3: 462; the kill: -535). **Spread** over the three tables
+before the change while the frame holds (the frame's timer names the change ahead), each table loading a third, the
+peak halves. A preload is **best effort**: it takes only places left free after the table's own pieces, and else
+waits for the change as today.
+
+Least margin in clocks at two halves a start:
+
+| | no input | seed 1 | seed 2 | seed 3 | seed 4 | skull kill | unplaced |
+|---|---|---|---|---|---|---|---|
+| neither (3.12) | 8,984 | 3,175 | 3,981 | 929 | 3,175 | 364 | 0 |
+| 3 | 9,262 | 3,453 | 4,259 | 1,207 | 3,453 | 642 | 0 |
+| 1, Death, one table early | 3,049 | 474 | 1,795 | 462 | 811 | -535 | 0 |
+| 1 and 3, the same | 3,327 | 752 | 2,073 | 740 | 1,089 | -257 | 0 |
+| 1, Death, spread over 3 | 16,335 | 16,335 | 16,335 | 16,335 | 16,335 | 364 | 0 |
+| 1 and 3, the same | 16,613 | 16,613 | 16,613 | 16,613 | 16,613 | 642 | 0 |
+| **1, Death, $2F and $30, spread over 3, best effort** | **16,335** | **16,335** | **16,335** | **16,335** | **16,335** | **3,196** | **0** |
+| 1, Death, $2D, $2F and $30, the same | 16,335 | 16,335 | 16,335 | 16,335 | 16,335 | 5,739 | 0 |
+
+**Chosen: option 1 for Death, $2F and $30, spread over the three tables before a frame change, best effort.** It is
+the fewest moving parts that clears 2,000 clocks in every run; option 3 is not needed. The places used at most rise
+to T2 56 and T4 52 in the skull kill (preloads only take free ones).
+
+**What the model assumes.** It preloads the frame the object actually shows next. In the cart the next frame comes
+from the object's animation list and timer, which name it exactly unless the game changes the object's state (a hit,
+a new state). Then the preload is wasted, its places are freed as any unit not drawn, and the new frame loads at its
+change as today.
+
 ## 4. Candidate designs, computed against the demand
 
 All keep BG1 in T0 (map) and T1 (tiles): the measured background never needs more, and stage 0's map changes

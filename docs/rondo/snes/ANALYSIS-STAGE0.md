@@ -269,6 +269,54 @@ Expected with the tightened ring to line 262 (37-42 halves): **no input ~20-50 d
 stress seed ~170-420 in 10,000** (with the model's 23% added: ~25-60 and ~210-510), against 444 and ~1,500-2,300 now.
 These are the numbers the built ring is to be measured against.
 
+### 3.3 The ring's load accounted to the master clock (`ringaccount.py`, `build/snes/analysis/snesbox-trace`)
+
+A per-instruction trace of the cart (bsnes's own S-CPU clock and PC at every instruction, through the core's
+instruction hook: snesbox-trace `cputrace`; an instruction's cost is the clock to the next, a DMA's falling on the
+instruction after the STA $420B that starts it), 146 loads in 30 vertical blanks of the built cart (48f21354): **1,575
+master clocks a load (1.154 lines)**, against 1.195 from the diagnosis marks (3.5% apart; the marks' own timing). By kind:
+
+| part of a load | clocks |
+|---|---|
+| the DMA (64 bytes) with its start: 512 for the bytes, 28 the DMA's own begin and channel set-up, the STA $420B and the mode switch around it | 567 |
+| the loop's other instructions: the entry's three long reads (40 each) and their stores (24-30), the size rewritten (42: the DMA counts $4305 down to 0), the head compared with the tail in I-RAM (72), the parity test (64), the head (48) and the counter (56) incremented, the index advanced (72), the per-call set-up spread over its loads (~100) | 818 |
+| the line check, every second load (SprLineOk: four PPU counter reads and the compares) | 189 |
+| of the above, DRAM refresh (40 clocks once a line, falling on whichever instruction is running) and other stalls | 52 |
+
+The test cart's loop (1,012) does none of the per-load head, tail, parity, counter or line work: those ~460 clocks and
+the per-call set-up are the 0.45 line between them, named. **The fully tight form, computed from this account**: the
+number of loads computed once from the line and the time left (one latch, one hardware divide: ~400 clocks a vertical
+blank), the head kept in X and written back once, no per-load compare, counter or line read: a load = the three reads
+and stores (198) + the size (42) + the start with its mode switches (66) + the DMA (540) + the index (72) + the count
+(30) = **~950 clocks**, ~985 with refresh (**0.72 line**); the held ring's hold test adds ~52 (**~1,040** at worst).
+
+### 3.4 The ring's end line, settled (`ringend.py`, 1,500 frames traced from the stage's start)
+
+The diagnosis cart's 99th percentile of 268 mixed two things. Per vertical blank from the trace (the NMI handler's first
+instruction is line 225 dot 52): **with the display on (904 vertical blanks) the ring's last DMA ends at line 260.7 at
+the latest** (99th percentile 257.2): never into the next frame (262). SprRing itself returns as late as 264.8 because,
+on the line-limit path, SprLate then walks the queue (CPU only, no VRAM write). **In forced blank (10 vertical blanks,
+the stage's loading) the ring runs on to line 365**, as the code allows: SprLineOk lets every load start while
+INIDISP's bit 7 is set (nothing is drawn), and the queue then bounds it. The ring starts at line 230.9 (median), 232.7
+(90th percentile) without the diagnosis marks.
+
+### 3.5 The prediction for the tight form
+
+Room: from the ring's start to line 262, at ~1,040 a load after ~400 of set-up: **40 halves at the median start, 38 at
+the 90th percentile**. `latemodel.py` over the current cart's posts (both rings; the fixed places' uploads now held in
+the dynamic ring), calibrated at the present loop's room (24 halves: the model 412 late in the held ring for the no-input
+run, measured 426, 3% apart):
+
+| run | room 24 (now) | room 38 | room 40 |
+|---|---|---|---|
+| no input, 3,000 frames: held ring / build's ring | 412 / 36 | 100 / 4 | 80 / 2 |
+| seed 1, 10,000 | | 353 / 4 | 295 / 2 |
+| seed 2 | | 310 / 4 | 248 / 2 |
+| seed 3 | | 310 / 4 | 260 / 2 |
+| seed 4 | | 319 / 4 | 266 / 2 |
+
+**Expected with the tight form: no input ~80-100 late halves in 3,000 frames; a stress seed ~250-350 in 10,000.**
+
 ## 4. Candidate designs, computed against the demand
 
 All keep BG1 in T0 (map) and T1 (tiles): the measured background never needs more, and stage 0's map changes

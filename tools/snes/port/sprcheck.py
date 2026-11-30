@@ -115,6 +115,20 @@ def pending(ir, bw, vid, rom):
     vram = bytearray(vid[:0x10000])
     rd = lambda a, n: (bw[0x10000 * ((a >> 16) - 0x40) + (a & 0xFFFF):][:n] if 0x40 <= a >> 16 < 0x44 else
                        rom[(((a >> 16) - 0xC0) << 16 | (a & 0xFFFF)):][:n])
+    if seq != ir[0x2D1]:                        # the table not yet shown: its upload list (ANALYSIS-STAGE0.md 3.15)
+        lb = 0x2A000 + 0x1800 * b
+        w = lambda o: bw[lb + o] | bw[lb + o + 1] << 8
+        starts, legacy = w(0), w(6)
+        if not legacy:
+            data = [0x20000 + w(8), 0x20000 + w(10)]
+            for j in range(starts):
+                for pr in (0, 1):
+                    size = w(0x20 + 6 * j + 2 + 2 * pr)
+                    if not size:
+                        continue
+                    word = w(0x1A0 + 0x80 * pr + 2 * j)
+                    vram[2 * word:2 * word + size] = bw[data[pr]:data[pr] + size]
+                    data[pr] += size
     for hd, tl, ring in ((0x2DC, 0x2DA, 0x25000), (0x2D4, 0x2D2, 0x20400)):   # the dynamic pieces' ring first
         head, tail = ir[hd] | ir[hd + 1] << 8, ir[tl] | ir[tl + 1] << 8
         while head != tail:

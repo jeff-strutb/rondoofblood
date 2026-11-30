@@ -102,6 +102,13 @@ Ub       = $5A                  ; 2: the band bits of the uploads being posted
 Wd3      = $5C                  ; 2: UnitIx's
 Near     = $5E                  ; 2: the place the table's last 16 x 16 unit got ($FFFF none yet): a row run
 Pk       = $60                  ; 2: DynAllocPend's and PatchOam's index
+Lb       = $62                  ; 2: the list's offset in bank $42 (LIST0 + $1800 x buffer)
+Nr       = $64                  ; 2: runs
+No       = $66                  ; 2: entries placed in Ord
+Ne       = $68                  ; 2: the table's held entries
+Dst      = $6A                  ; 3: a staged half's place
+Cum      = $6E                  ; 2: the cost so far / 8
+Tot0     = $70                  ; 2: the first pair's halves
 ; the dynamic pool (BW-RAM bank $42). A unit: its cell (bits 0-8), its band (bits 12-13: 1 top, 2 lower, 3 both),
 ; bit 15 a 32 x 32 piece from the cell; its kind v = 3 x (32 x 32) + band - 1 (0-5) picks its row of the tables
 DynTileB = $422400              ; 6 x 512 x 2: by kind and cell, the unit's tile (T2's and T4's tiles are the same
@@ -122,6 +129,24 @@ PendN    = $429480              ; 2
 PEND_MAX = 64
 Patch    = $429500              ; 128 x 4: the OAM entries waiting for their unit's tile: OAM byte offset, unit
 PatchN   = $429700              ; 2
+; the table's upload list (ANALYSIS-STAGE0.md 3.10-3.15): one per buffer at LIST0 + $1800 x buffer: +0 starts,
+; +2 the last start's channels ($03 one run, $0F two), +4 its cost (master clocks / 8, the starts' with the S-CPU's
+; set-up), +6 1: left in the held ring (too many halves: scpu.s SprRing moves them), +8 the first pair's data,
+; +10 the second's (BW-RAM bank $42 offsets); +$20 the starts, 6 bytes each (cumulative cost / 8, the two runs'
+; sizes); +$1A0 the first pair's VRAM words, +$220 the second's; +$300 the staged halves, the first pair's runs then
+; the second's
+LIST0    = $42A000
+LIST_SZ  = $1800
+LIST_MAX = 80                   ; halves a table at most (more: left in the held ring, counted SprCount+36)
+SlotE    = $429800              ; 256 x 2: a T2/T4 half's slot (128 a table: tile row x 8 + place column) -> its entry's
+                                ; ring offset + 1 (0: none)
+RowT     = $429A00              ; 32: the tile rows touched
+RunW     = $429B00              ; 128 x 2: each run's first VRAM word
+RunN     = $429C00              ; 128 x 2: its halves
+RunE     = $429D00              ; 128 x 2: its first in Ord
+Ord      = $429E00              ; 96 x 2: the entries' ring offsets in run order
+RUN0_8   = 35                   ; a run's cost beyond its bytes / 8 (280: costs.txt, two a start)
+HALF_8   = 66                   ; a half's bytes / 8 (528)
 
 .segment "GAME"
 .a8
@@ -235,6 +260,9 @@ WriteObjectSpritesFar:
     tcd
     sep #$20
     .a8
+:   lda f:SprSeq                ; the table before shown first (its OAM, colours and list buffer are this one's but
+    cmp f:SprShown              ; one: two buffers; the S-CPU shows a table at each vertical blank it can)
+    bne :-
     jsr GameFrame
     lda f:TabGen                ; a new table: the dynamic pieces it draws marked with this
     inc a
@@ -2143,6 +2171,17 @@ Finish:
     jsr DynAllocPend            ; then the waiting ones placed (in the old frame's places too)
     jsr PatchOam                ; their OAM entries given the tiles
     jsr UpPost                  ; this table's new pieces' uploads into the ring, held until it is shown
+    rep #$20
+    .a16
+    lda z:Buf
+    and #$00FF
+    xba
+    lsr a
+    lsr a
+    lsr a
+    tax
+    lda z:OamI                  ; the entries this table uses (the S-CPU sends those and the table before's)
+    sta f:HandOver+4,x
 @fill:
     rep #$20
     .a16
@@ -2280,7 +2319,7 @@ Finish:
     .a8
     lda #$01
     sta f:HandOver,x
-    lda z:Cnt
+    jsr CgMask                  ; the SNES palettes differing from the table before's (shown): a bit each
     sta f:HandOver+1,x
     lda z:Lower                 ; the lower band: base T4, second T5-T7
     asl a
@@ -2291,7 +2330,508 @@ Finish:
     sta f:HandOver+2,x
     lda z:G                     ; the table's game frame (low byte: the S-CPU's lateness count)
     sta f:HandOver+3,x
+    phx
+    jsr BuildList               ; this table's held uploads as its list
+    plx
+    sep #$20
+    .a8
     lda f:SprSeq                ; handed over (SprSeq's low bit: this buffer)
     inc a
     sta f:SprSeq
+    rts
+
+; A (8-bit): a bit for each SNES sprite palette whose 32 bytes in this table's SprCg differ from the other buffer's
+; (the table before, on the picture: the wait at the table's start). X kept; Src, Dst changed.
+CgMask:
+    .a8
+    phx
+    rep #$30
+    .a16
+    .i16
+    lda z:Buf
+    and #$00FF
+    xba
+    clc
+    adc #.loword(SprCg)
+    sta z:Src                   ; this buffer's
+    eor #$0100
+    sta z:Dst                   ; the other's
+    sep #$20
+    .a8
+    lda #^SprCg
+    sta z:Src+2
+    sta z:Dst+2
+    stz z:Tmp                   ; the bits
+    lda #$01
+    sta z:Tmp+1                 ; this palette's bit
+    rep #$20
+    .a16
+    ldy #$0000
+@p:
+    ldx #16
+:   lda [Src],y
+    cmp [Dst],y
+    bne @d
+    iny
+    iny
+    dex
+    bne :-
+    bra @n
+@d:
+    sep #$20
+    .a8
+    lda z:Tmp
+    ora z:Tmp+1
+    sta z:Tmp
+    rep #$20
+    .a16
+    tya
+    clc
+    adc #$0020
+    and #$FFE0                  ; the next palette's first word
+    tay
+    bra @m
+@n:
+@m:
+    sep #$20
+    .a8
+    asl z:Tmp+1
+    rep #$20
+    .a16
+    cpy #$0100
+    bcc @p
+    sep #$20
+    .a8
+    lda z:Tmp
+    plx
+    rts
+
+; ---- the table's list (ANALYSIS-STAGE0.md 3.15): its held uploads (the held ring, all this table's) as runs of
+; consecutive halves in T2/T4 (each tile row's), the others one each; the runs given to the two channel pairs in
+; turn; their halves staged by the SA-1's DMA (ROM; BW-RAM sources copied) in each pair's run order; each start's
+; cumulative cost; the ring then emptied. More than LIST_MAX halves: left in the ring (counted).
+BuildList:
+    php
+    rep #$30
+    .a16
+    .i16
+    lda z:Buf
+    and #$00FF
+    beq :+
+    lda #LIST_SZ
+:   clc
+    adc #.loword(LIST0)
+    sta z:Lb
+    tax
+    lda #$0000
+    sta f:LIST0 & $FF0000 + 0,x
+    sta f:LIST0 & $FF0000 + 4,x
+    sta f:LIST0 & $FF0000 + 6,x
+    lda f:Ring2Tail
+    sec
+    sbc f:Ring2Head
+    and #$00FF
+    sta z:Ne
+    bne :+
+    plp
+    rts
+:   cmp #LIST_MAX + 1
+    bcc @fit
+    lda #$0001                  ; too many: left in the ring for SprRing
+    sta f:LIST0 & $FF0000 + 6,x
+    lda f:SprCount+36
+    inc a
+    sta f:SprCount+36
+    plp
+    rts
+@fit:
+    ; the halves into their slots (T2: 0-127, T4: 128-255; a slot's entry kept as its ring offset + 1) or, elsewhere,
+    ; straight into Ord as runs of one
+    stz z:Nr
+    stz z:No
+    stz z:Pk
+@e:
+    lda z:Pk
+    cmp z:Ne
+    bcc :+
+    jmp @scan
+:   clc
+    adc f:Ring2Head
+    and #$00FF
+    asl a
+    asl a
+    asl a
+    tax                         ; the entry's ring offset
+    lda f:CellRing2+4,x         ; its VRAM word
+    sta z:Wd
+    and #$F000
+    cmp #$2000
+    beq @t2
+    cmp #$4000
+    bne @other
+    lda #$0080                  ; T4: slots 128-255
+    bra @slot
+@t2:
+    lda #$0000
+@slot:
+    sta z:Wd2
+    stx z:Wd3                   ; the ring offset
+    lda z:Wd
+    and #$0FFF
+    lsr a
+    lsr a
+    lsr a
+    lsr a
+    lsr a                       ; (word AND $FFF) / 32: tile row x 8 + column
+    ora z:Wd2
+    pha
+    asl a
+    tax
+    lda z:Wd3
+    inc a
+    sta f:SlotE,x               ; the slot's entry
+    pla
+    lsr a
+    lsr a
+    lsr a
+    tax                         ; its tile row (0-31)
+    sep #$20
+    .a8
+    lda #$01
+    sta f:RowT,x
+    rep #$20
+    .a16
+    bra @enext
+@other:
+    jsr RunNew                  ; a run of its own (X: the ring offset)
+    jsr OrdAdd
+@enext:
+    inc z:Pk
+    jmp @e
+@scan:
+    ; the slots' tile rows in order: each row's consecutive halves one run
+    ldx #$0000
+@row:
+    sep #$20
+    .a8
+    lda f:RowT,x
+    beq @rskip
+    lda #$00
+    sta f:RowT,x
+    rep #$20
+    .a16
+    phx
+    txa
+    asl a
+    asl a
+    asl a
+    sta z:Wd3                   ; the row's first slot
+    stz z:Kq                    ; 1: in a run
+    ldy #$0000
+@col:
+    tya
+    clc
+    adc z:Wd3
+    asl a
+    tax
+    lda f:SlotE,x
+    beq @gap
+    pha
+    lda #$0000
+    sta f:SlotE,x
+    pla
+    dec a
+    tax                         ; the entry's ring offset
+    lda z:Kq
+    bne :+
+    jsr RunNew
+    inc z:Kq
+    bra :++
+:   jsr RunMore
+:   jsr OrdAdd
+    bra @cn
+@gap:
+    stz z:Kq
+@cn:
+    iny
+    cpy #$0008
+    bne @col
+    plx
+@rskip:
+    rep #$20
+    .a16
+    inx
+    cpx #$0020
+    bne @row
+    ; the pairs: runs 0, 2, 4 ... the first pair's, 1, 3, 5 ... the second's; the first's halves, the data's places
+    stz z:Tot0
+    ldx #$0000
+@tot:
+    txa
+    cmp z:Nr
+    bcs @totd
+    asl a
+    tay
+    tyx
+    lda f:RunN,x
+    clc
+    adc z:Tot0
+    sta z:Tot0
+    txa
+    lsr a
+    inc a
+    inc a
+    tax
+    bra @tot
+@totd:
+    ldx z:Lb
+    txa
+    clc
+    adc #$0300
+    sta f:LIST0 & $FF0000 + 8,x  ; the first pair's data
+    lda z:Tot0
+    xba
+    lsr a
+    lsr a                       ; x 64
+    clc
+    adc #$0300
+    adc z:Lb
+    sta f:LIST0 & $FF0000 + 10,x ; the second's
+    ; the starts and the VRAM words, then the staging
+    stz z:Cum
+    stz z:Pk                    ; the run
+@run:
+    lda z:Pk
+    cmp z:Nr
+    bcc :+
+    jmp @runs
+:   asl a
+    tax
+    lda f:RunN,x
+    sta z:Cnt
+    lda f:RunW,x
+    pha
+    lda z:Pk
+    lsr a                       ; the start
+    sta z:Wd
+    asl a
+    clc
+    adc z:Wd
+    asl a                       ; 6 x start
+    clc
+    adc z:Lb
+    tax
+    lda z:Pk
+    and #$0001
+    bne @second
+    lda z:Cnt                   ; the first pair's run: its size; the second's 0 until it comes
+    xba
+    lsr a
+    lsr a
+    sta f:LIST0 & $FF0000 + $22,x
+    lda #$0000
+    sta f:LIST0 & $FF0000 + $24,x
+    bra @cost
+@second:
+    lda z:Cnt
+    xba
+    lsr a
+    lsr a
+    sta f:LIST0 & $FF0000 + $24,x
+@cost:
+    lda z:Cnt                   ; 35 + 66 a half (/ 8)
+    asl a
+    sta z:Wd2
+    asl a
+    asl a
+    asl a
+    asl a
+    asl a
+    clc
+    adc z:Wd2                   ; 66 x
+    clc
+    adc #RUN0_8
+    adc z:Cum
+    sta z:Cum
+    sta f:LIST0 & $FF0000 + $20,x
+    lda z:Pk                    ; the VRAM word into its pair's list: the first's at +$1A0, the second's at +$220
+    lsr a
+    asl a
+    clc
+    adc z:Lb
+    tax
+    lda z:Pk
+    and #$0001
+    beq :+
+    txa
+    clc
+    adc #$0080
+    tax
+:   pla
+    sta f:LIST0 & $FF0000 + $1A0,x
+    inc z:Pk
+    jmp @run
+@runs:
+    ldx z:Lb
+    lda z:Nr
+    inc a
+    lsr a
+    sta f:LIST0 & $FF0000 + 0,x  ; starts
+    lda z:Nr
+    and #$0001
+    beq :+
+    lda #$0003
+    bra :++
+:   lda #$000F
+:   sta f:LIST0 & $FF0000 + 2,x
+    lda z:Cum
+    sta f:LIST0 & $FF0000 + 4,x
+    ; the staging: each pair's runs in order, their halves from the entries
+    lda #$0000
+@pair:
+    sta z:Wd3                   ; 0: the first pair, 1: the second
+    ldx z:Lb
+    lda f:LIST0 & $FF0000 + 8,x
+    ldy z:Wd3
+    beq :+
+    lda f:LIST0 & $FF0000 + 10,x
+:   sta z:Dst
+    sep #$20
+    .a8
+    lda #^LIST0
+    sta z:Dst+2
+    rep #$20
+    .a16
+    lda z:Wd3
+    sta z:Pk
+@sr:
+    lda z:Pk
+    cmp z:Nr
+    bcs @pdone
+    asl a
+    tax
+    lda f:RunN,x
+    sta z:Cnt
+    lda f:RunE,x
+    sta z:Kq
+@sh:
+    lda z:Kq
+    asl a
+    tax
+    lda f:Ord,x
+    tax                         ; the entry's ring offset
+    jsr StageHalf
+    lda z:Dst
+    clc
+    adc #64
+    sta z:Dst
+    inc z:Kq
+    dec z:Cnt
+    bne @sh
+    inc z:Pk
+    inc z:Pk
+    bra @sr
+@pdone:
+    lda z:Wd3
+    bne :+
+    lda #$0001
+    bra @pair
+:   lda f:Ring2Tail             ; the ring emptied: its entries are this list's
+    sta f:Ring2Head
+    plp
+    rts
+
+; a new run (Nr): its first VRAM word the entry at ring offset X's, one half; X kept. 16-bit.
+RunNew:
+    .a16
+    phx
+    lda f:CellRing2+4,x
+    pha
+    lda z:Nr
+    asl a
+    tax
+    pla
+    sta f:RunW,x
+    lda #$0001
+    sta f:RunN,x
+    lda z:No
+    sta f:RunE,x
+    inc z:Nr
+    plx
+    rts
+
+; the run being made one half longer. X kept.
+RunMore:
+    .a16
+    phx
+    lda z:Nr
+    dec a
+    asl a
+    tax
+    lda f:RunN,x
+    inc a
+    sta f:RunN,x
+    plx
+    rts
+
+; the entry at ring offset X next in Ord. X kept.
+OrdAdd:
+    .a16
+    phx
+    txa
+    pha
+    lda z:No
+    asl a
+    tax
+    pla
+    sta f:Ord,x
+    inc z:No
+    plx
+    rts
+
+; the 64 bytes of the entry at ring offset X into Dst: from ROM by the SA-1's DMA (ROM -> BW-RAM, starting on the
+; destination's bank byte), from BW-RAM (an edited cell) a word at a time. 16-bit.
+StageHalf:
+    .a16
+    lda f:CellRing2,x
+    sta z:Src
+    lda f:CellRing2+2,x
+    and #$00FF
+    sta z:Src+2
+    cmp #$0040
+    bcc @rom
+    cmp #$0044
+    bcs @rom
+    ldy #62                     ; BW-RAM: copied
+:   lda [Src],y
+    sta [Dst],y
+    dey
+    dey
+    bpl :-
+    rts
+@rom:
+    sep #$20
+    .a8
+    lda #$84                    ; DMA on, ROM to BW-RAM
+    sta f:$002230
+    rep #$20
+    .a16
+    lda z:Src
+    sta f:$002232
+    sep #$20
+    .a8
+    lda z:Src+2
+    sta f:$002234
+    rep #$20
+    .a16
+    lda #64
+    sta f:$002238
+    lda z:Dst
+    sta f:$002235
+    sep #$20
+    .a8
+    lda z:Dst+2
+    sta f:$002237               ; the transfer (the SA-1 waits for it)
+    rep #$20
+    .a16
     rts

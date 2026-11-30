@@ -314,7 +314,7 @@ Nmi:
     ldy #16
     jsr VMark                   ; (twice: VMark's own cost)
 .endif
-    jsr SprVblank               ; a finished sprite table: its OAM, colours and OBSEL (objsprites.s's hand-over)
+    ; (the finished sprite table is shown after the background's work: SprShow)
 .ifdef DIAG
     ldy #2
     jsr VMark                   ; diagnosis: the line here
@@ -357,7 +357,8 @@ Nmi:
     ldy #6
     jsr VMark                   ; diagnosis: the line here
 .endif
-    jsr SprRing                 ; the cells' loads the SA-1 queued, as the vertical blank allows
+    jsr SprShow                 ; the finished sprite table whole: OAM, colours, its upload list, OBSEL (or not yet)
+    jsr SprRing                 ; the build's loads (and a table's left in the held ring), as the time left allows
 .ifdef DIAG
     ldy #10
     jsr VMark                   ; diagnosis: the line here
@@ -730,19 +731,26 @@ RingHeadS = $3000 + $02D4
 CellRingS = $420400
 Ring2TailS = $3000 + $02DA      ; the dynamic pieces' ring (objsprites.s CellRing2): moved first each vertical blank
 Ring2HeadS = $3000 + $02DC
+LIST0S   = $42A000              ; objsprites.s LIST0: the tables' upload lists, LIST_SZ each
+LIST_SZ  = $1800
 CellRing2S = $425000
 HandOverS = $421400
 SprCountS = $421480
 
-SprVblank:
+; The table the SA-1 finished last, shown whole or not at all (ANALYSIS-STAGE0.md 3.15): its OAM (the entries it and
+; the table before use, then the high table), its changed sprite palettes, its upload list (the chained channels 0-3,
+; two runs a start), OBSEL and its game frame; only if all of it ends by line 262 (from the latched line and dot; in
+; forced blank always). Not: the table before stays on the picture with its cells untouched (counted, SprCount+32).
+; A list run past line 262 with the display on is counted (SprCount+34): with the check before, never.
+SHOW_FIX8 = 250                 ; the routine's own clocks / 8 beyond the DMAs (latch, set-ups, the channels)
+SprShow:
     .a8
     .i16
     lda SprSeqS
     cmp SprShownS
     bne :+
     rts
-:   sta SprShownS
-    and #$01
+:   and #$01
     sta SprB
     rep #$20
     .a16
@@ -751,69 +759,363 @@ SprVblank:
     lsr a
     lsr a
     lsr a
-    sta SprHo                   ; 32 x buffer
+    sta SprHo                   ; 32 x buffer: its hand-over
+    lda SprB
+    and #$00FF
+    beq :+
+    lda #LIST_SZ
+:   clc
+    adc #.loword(LIST0S)
+    sta SprLb                   ; its list
+    ldx SprHo                   ; the OAM entries to send: the most of this table's and the one shown before
+    lda f:HandOverS+4,x
+    cmp SprNPrev
+    bcs :+
+    lda SprNPrev
+:   sta SprM
+    ; the cost (master clocks / 8): OAM 4 M + 32 bytes and two starts; the colours' runs; the list; the set-ups
+    asl a
+    asl a
+    clc
+    adc #32
+    sta SprT
+    lsr a
+    lsr a
+    lsr a
+    lsr a
+    lsr a
+    clc
+    adc SprT                    ; bytes x 33 / 32 (8.25 a byte)
+    adc #88 + SHOW_FIX8
+    sta SprT
+    sep #$20
+    .a8
+    lda f:HandOverS+1,x         ; the changed palettes: 33 a palette and 44 a run at most four
+    ldy #$0000
+:   lsr a
+    bcc :+
+    iny
+:   bne :--
+    rep #$20
+    .a16
+    tya
+    asl a
+    asl a
+    asl a
+    asl a
+    asl a
+    clc
+    adc SprT
+    adc #176
+    sta SprT
+    ldx SprLb
+    lda f:LIST0S & $FF0000 + 4,x ; the list's
+    clc
+    adc SprT
+    sta SprT
+    sep #$20
+    .a8
+    lda IR+VInidisp
+    bmi @go                     ; forced blank: no limit
+    lda $213F
+    lda $2137
+    lda $213C                   ; H
+    xba
+    lda $213C
+    and #$01
+    xba
+    rep #$20
+    .a16
+    lsr a
+    sta SprH                    ; H / 2: clocks / 8 into the line
+    sep #$20
+    .a8
+    lda $213D
+    xba
+    lda $213D
+    and #$01
+    xba
+    rep #$20
+    .a16
+    sec
+    sbc #225
+    bcc @skip                   ; not in the vertical blank
+    cmp #37
+    bcs @skip
+    asl a
+    tax
+    lda f:ShowBudget,x
+    sec
+    sbc SprH
+    bcc @skip
+    cmp SprT
+    bcs @go
+@skip:
+    .a16
+    lda f:SprCountS+32          ; not shown this vertical blank: the table before stays, its cells untouched
+    inc a
+    sta f:SprCountS+32
+    sep #$20
+    .a8
+    lda SprSkip
+    bne :+
+    inc SprSkip                 ; the first time: wait for the next vertical blank
+    rts
+:   lda #$80                    ; the second: shown now under forced blank, the picture held off until its list
+    sta $2100                   ; ends (a counted fault, SprCount+38; never a table waiting for ever)
+    sta SprForce
+    rep #$20
+    .a16
+    lda f:SprCountS+38
+    inc a
+    sta f:SprCountS+38
+@go:
+    sep #$20
+    .a8
+    stz SprSkip
+    lda SprSeqS
+    sta SprShownS
+    ; OAM: its first M entries, then the high table
+    rep #$20
+    .a16
     lda SprB
     and #$00FF
     beq :+
     lda #.loword(OamBuf) + $220
     bra :++
 :   lda #.loword(OamBuf)
-:   stz $2102
-    sta $4302
+:   sta SprT
     ldx #$0400                  ; one register: $2104
     stx $4300
-    lda #$0220
-    sta $4305
     sep #$20
     .a8
     lda #^OamBuf
     sta $4304
-    lda #$01
-    sta $420B
-.ifdef DIAG
-    ldy #18
-    jsr VMark                   ; diagnosis: the line here
-.endif
-    ldx SprHo
-    lda f:HandOverS+1,x         ; the colours changed
-    beq @cgdone
-    lda #$80
-    sta $2121
-    ldx #$2200
-    stx $4300
     rep #$20
     .a16
+    lda SprM
+    beq :+
+    stz $2102
+    lda SprT
+    sta $4302
+    lda SprM
+    asl a
+    asl a
+    sta $4305
+    sep #$20
+    .a8
+    lda #$01
+    sta $420B
+    rep #$20
+    .a16
+:   lda #$0100                  ; the high table: OAM bytes 512-543
+    sta $2102
+    lda SprT
+    clc
+    adc #512
+    sta $4302
+    lda #32
+    sta $4305
+    sep #$20
+    .a8
+    lda #$01
+    sta $420B
+    ; the changed palettes, a DMA a run
+    ldx SprHo
+    lda f:HandOverS+1,x
+    beq @cgdone
+    sta SprT
+    ldx #$2200
+    stx $4300
+    lda #^SprCg
+    sta $4304
+    ldy #$0000
+@cp:
+    cpy #$0008
+    beq @cgdone
+    lsr SprT
+    bcs @crun
+    iny
+    bra @cp
+@crun:
+    tya
+    asl a
+    asl a
+    asl a
+    asl a
+    ora #$80
+    sta $2121                   ; CGRAM $80 + 16 p
+    rep #$20
+    .a16
+    tya
+    asl a
+    asl a
+    asl a
+    asl a
+    asl a
+    sta SprT+2
     lda SprB
     and #$00FF
     xba
     clc
+    adc SprT+2
     adc #.loword(SprCg)
     sta $4302
-    lda #$0100
+    lda #$0020
+    sta SprT+2
+    sep #$20
+    .a8
+    iny
+@cm:
+    cpy #$0008
+    beq @cgo
+    lsr SprT
+    bcc @cgn
+    rep #$20
+    .a16
+    lda SprT+2
+    clc
+    adc #$0020
+    sta SprT+2
+    sep #$20
+    .a8
+    iny
+    bra @cm
+@cgn:
+    iny
+@cgo:
+    rep #$20
+    .a16
+    lda SprT+2
     sta $4305
     sep #$20
     .a8
-    lda #^SprCg
-    sta $4304
     lda #$01
     sta $420B
+    bra @cp
 @cgdone:
-.ifdef DIAG
-    ldy #20
-    jsr VMark                   ; diagnosis: the line here
-.endif
     ldx SprHo
     lda f:HandOverS+2,x         ; the lower band's OBSEL
     sta ObselTab+3
     lda f:HandOverS+3,x         ; the shown table's game frame (low byte)
     sta SprGS
+    rep #$20
+    .a16
+    lda f:HandOverS+4,x
+    sta SprNPrev
+    ldx SprLb
+    lda f:LIST0S & $FF0000 + 0,x ; the list: its starts
+    beq @nolist
+    jsr ChainRun
+@nolist:
     sep #$20
     .a8
-.ifdef DIAG
-    ldy #22
-    jsr VMark                   ; diagnosis: the line here
-.endif
+    lda SprForce
+    beq :+
+    stz SprForce
+    lda IR+VInidisp             ; the picture back
+    sta $2100
+    bra @out
+:   lda IR+VInidisp             ; the proof: with the display on, ended by line 262
+    bmi @out
+    lda $213F
+    lda $2137
+    lda $213D
+    xba
+    lda $213D
+    and #$01
+    xba
+    rep #$20
+    .a16
+    cmp #225
+    bcs @in
+    lda f:SprCountS+34
+    inc a
+    sta f:SprCountS+34
+@in:
+    sep #$20
+    .a8
+@out:
     rts
+
+; the list at SprLb (bank $42), A its starts (16-bit): channels 0 and 2 the VRAM words ($2116, two registers), 1 and 3
+; the staged halves ($2118); per start the two runs' sizes from the list. 16-bit A on entry; 8-bit on exit.
+ChainRun:
+    .a16
+    sta SprT                    ; the starts left
+    lda #$0080
+    sep #$20
+    .a8
+    sta $2115                   ; VRAM: a word step after the high byte
+    rep #$20
+    .a16
+    phd
+    pea $4300
+    pld
+    lda #$1601                  ; mode 1, $2116
+    sta z:$00
+    sta z:$20
+    lda #$1801                  ; mode 1, $2118
+    sta z:$10
+    sta z:$30
+    sep #$20
+    .a8
+    lda #^LIST0S
+    sta z:$04
+    sta z:$14
+    sta z:$24
+    sta z:$34
+    rep #$20
+    .a16
+    ldx SprLb
+    txa
+    clc
+    adc #$01A0
+    sta z:$02                   ; the first pair's VRAM words
+    clc
+    adc #$0080
+    sta z:$22                   ; the second's
+    lda f:LIST0S & $FF0000 + 8,x
+    sta z:$12                   ; the first pair's halves
+    lda f:LIST0S & $FF0000 + 10,x
+    sta z:$32                   ; the second's
+    txa
+    clc
+    adc #$0020
+    tax                         ; the first start
+@s:
+    lda #$0002
+    sta z:$05
+    sta z:$25
+    lda f:LIST0S & $FF0000 + 2,x
+    sta z:$15
+    lda f:LIST0S & $FF0000 + 4,x
+    sta z:$35
+    dec SprT
+    beq @last
+    sep #$20
+    .a8
+    lda #$0F
+    sta $420B
+    rep #$21
+    .a16
+    txa
+    adc #6
+    tax
+    bra @s
+@last:
+    ldx SprLb
+    lda f:LIST0S & $FF0000 + 2,x ; the last start's channels
+    sep #$20
+    .a8
+    sta $420B
+    pld
+    rts
+
+ShowBudget:                     ; clocks / 8 from line 225 + v's start to line 262 (v 0-36)
+.repeat 37, v
+    .word ((37 - v) * 1364) / 8
+.endrepeat
 
 ; OBSEL's HDMA for the frame shown (channel 7; RasterVblank adds it to HDMAEN)
 SprHdma:
@@ -1182,6 +1484,11 @@ SprXe:  .word 0
 SprH:   .word 0
 SprR:   .word 0
 SprHo:  .word 0
+SprLb:  .word 0
+SprM:   .word 0
+SprNPrev: .word 128
+SprSkip: .byte 0
+SprForce: .byte 0
 SprT:   .word 0, 0
 SprV:   .word 0
 SprW:   .word 0

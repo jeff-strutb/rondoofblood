@@ -1942,6 +1942,7 @@ CardExit ad_trans(uint8_t a, uint8_t x)
             uint8_t low = RD8(CZP->b.lo);
             uint8_t high = RD8(CZP->b.hi);
 
+            left = with_x(left, low);           /* X, which clear_cd_command pushes */
             jsr_push(0xF3AE);
             ad_set_address(low, high);
             jsr_pop();

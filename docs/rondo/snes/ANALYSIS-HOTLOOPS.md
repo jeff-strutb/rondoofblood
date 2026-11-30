@@ -81,3 +81,65 @@ bar on their own. The bar depends on the sprite writer and the VRAM edits.
 2. Put the layout change to Jeff with the numbers above (about 4 more lines a frame), weighed against touching the
    sprite writer.
 3. The bar itself needs the sprite writer's and the VRAM edits' frames. That is where the 450-line frames are.
+
+## Correction before any field moves (2026-11-30): what the layout change costs and buys
+
+Writing the field map showed two constraints this analysis had not counted. Jeff's approval rested on the numbers
+above, so they are corrected here first.
+
+**1. I-RAM is not in the data bank.** The SA-1 runs the game with the data bank $40 (BW-RAM), and I-RAM is not
+visible in bank $40. An array moved to I-RAM can be reached three ways:
+- *With long addressing* (`lda f:$00xxxx,x`): 5 cycles. That is exactly today's BW-RAM access (4 cycles, plus 1 wait
+  cycle), so nothing is lost and nothing gained. This is how the translated code and most native code would reach it.
+- *From a routine that switches the data bank to $00* for its loop: 4 cycles, the 1-cycle gain. Its BW-RAM fields
+  then need long addressing (one more cycle each), and the switch costs about 10 cycles a call.
+- *Through the direct page:* this clashes with the game's zero page (D = 0 throughout).
+
+So the gain comes only inside native loops that switch the bank, and only for their I-RAM accesses. After the
+hit-test list (0934f1a6), the hot loops make roughly 500-1,000 such accesses a frame: about 1-1.5 lines a frame, not
+the ~4 lines in the table above (rows 1-3).
+
+**2. Words need a doubled index.** The object arrays are indexed by the object number (0-$57) in X. A word array
+(lo and hi interleaved) is indexed by twice that. The 65816 cannot load a word from two separate byte arrays. Every
+routine that touches a position or velocity must therefore be rewritten for the doubled index before the layout can
+switch:
+- 226 of stage 0's routines touch OBJ_X/Y/VX/VY (and the fractions).
+- 122 of those are still translated, and 60 run under several bank states.
+- The native ones are in nine files, objsprites.s among them.
+
+The translation cannot double an index on its own, so the word layout has to wait until those routines are native.
+What it buys is the 16-bit arithmetic in rows 2, 4, 8 and 10: about 1.5 lines a frame.
+
+**Revised:**
+| Change | Gain, lines/frame | Precondition | Routines it touches |
+|---|---|---|---|
+| Ten hot arrays to I-RAM (long addressing elsewhere: neutral; the bank switched in the hot loops) | ~1-1.5 | native.py addresses the moved arrays long; the hot loops switch the data bank | 220 (89 translated: an address change only) |
+| Positions and velocities as words | ~1.5 | every routine touching them native (122 left, 60 under several bank states) | 226 |
+| Scroll layers interleaved (frac, lo, hi per layer) | ~0.75 (row 4) | the same, for the scroll arrays (fewer routines) | ~20 |
+
+Together that is about 3-4 lines a frame, clearing about 3-6 late frames. The layout-free parts are about 7 lines,
+and the hit-test list (4 of them) is built.
+
+**Recommendation:**
+- **Scroll interleave and I-RAM:** possible now. I-RAM is an address change for the translation, plus the bank
+  switch in the native hot loops.
+- **Positions and velocities as words:** do it as the last step of the ports, once the 122 remaining routines are
+  native (they are owed anyway). It then switches in one commit with the sprite writer.
+- **The ask:** Jeff confirms the approval still stands on these numbers before any field moves.
+
+## The field map (proposed; nothing moved)
+| Field(s) | Today (bank $40) | Native |
+|---|---|---|
+| OBJ_X_LO/HI, OBJ_X_FRAC | $2BC8 / $2B70, $2C20: three 88-byte arrays | OBJ_X: 88 words at $2B70 (lo, hi), index 2n; the fraction stays at $2C20 |
+| OBJ_Y_LO/HI, OBJ_Y_FRAC | $2CD0 / $2C78, $2D28 | OBJ_Y: 88 words at $2C78; the fraction stays |
+| OBJ_VX_LO/HI | $2DD8 / $2D80 | OBJ_VX: 88 words at $2D80 |
+| OBJ_VY_LO/HI | $2E88 / $2E30 | OBJ_VY: 88 words at $2E30 |
+| KIND, STATE, LOOP_FLAGS, SCROLL_BAND, HITBOX_ON, HITBOX_HALF_W, HITBOX_HALF_H, HIT_STATUS, HIT_TAKEN, ANIM_TIMER | 88 bytes each in $2000-$3FFF | I-RAM $0460-$07CF, 88 bytes each in that order |
+| ScrollX/YFrac, Lo, Hi (8 layers each) | $3E00-$3E2F, six arrays of 8 | per layer: frac, lo, hi (24 bytes for X, 24 for Y) at $3E00 |
+
+Each word sits where the field's high-byte array was today: the two arrays are adjacent, hi first, so the word array
+fills both. The checks compare game RAM through this map (a position = hi:lo).
+
+**objsprites.s** reads OBJ_X_LO/HI and OBJ_Y_LO/HI (moved to words), plus OBJ_FRAME, OBJ_SPRITE_SET,
+OBJ_SPRITE_ATTR, OBJ_SPRITE_FLIP and OBJ_FACING_LEFT (not moved). None of the ten I-RAM arrays is among them, so its
+switch-over is the positions alone.

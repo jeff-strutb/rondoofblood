@@ -305,8 +305,16 @@ OH_at7:
     sta a:OBJ_HIT_STATUS,x
     rts
 
+; The active player-side boxes (objects.s HitListBuild): their count, the slots in the original's order ($0F down).
+HitN     = .loword(NativeScratch+$A0)
+HitL     = .loword(NativeScratch+$A1)  ; 16
+HitStale = .loword(NativeScratch+$B1)  ; 1: a hit handler has run since the list was made
+HitI     = .loword(NativeScratch+$B2)
+.export HitN, HitL, HitStale
+
 ; HitTestObject (024F:466, hit_test.c): object X's hitbox (placed by its offset, on the first screen) against the
-; first sixteen's (the player's side, slot 0, for an enemy's: bit 7 of OBJ_HITBOX_ON); on an overlap the slot to
+; first sixteen's (the player's side, slot 0, for an enemy's: bit 7 of OBJ_HITBOX_ON), the active ones from the list
+; HitTestAllObjects makes (exactly the slots the original's loop compares, in its order); on an overlap the slot to
 ; OBJ_WORK_O of the other and zHitSlot, then the handler OBJ_WORK_N of the other names (HitTestObjectHandlers, its
 ; address in zTemp00-01 as the original's JMP (zTemp00) reads it; Y zHitSlot).
 Native_HitTestObject:
@@ -351,17 +359,22 @@ HTO_at5:
     lda a:OBJ_Y_HI,x
     adc z:zTemp00
     bne HTO_at1
+    stz a:HitI
     lda a:OBJ_HITBOX_ON,x
-    bpl HTO_at6
-    ldy #$00                    ; CLY (the flags: the LDA next sets them)
-    bra HTO_at7
-HTO_at6:
-    ldy #$0F
-HTO_at7:
-    lda a:OBJ_HITBOX_ON,y
-    beq HTO_at8
-    lda a:HitboxHi,y
-    bne HTO_at8
+    bpl HTO_next
+    ldy a:HitN                  ; an enemy's side tests slot 0 alone: when it is active, the list's last entry
+    beq HTO_at1
+    lda a:HitL-1,y
+    bne HTO_at1
+    dey
+    sty a:HitI
+HTO_next:
+    ldy a:HitI                  ; the next active box of slots $0F down to 0 (HitListBuild: the original's slots
+    cpy a:HitN                  ; with OBJ_HITBOX_ON set and HitboxHi 0, in its order; the others it passes by)
+    bcs HTO_at1
+    inc a:HitI
+    lda a:HitL,y
+    tay
     lda a:OBJ_HITBOX_HALF_W,x
     clc
     adc a:OBJ_HITBOX_HALF_W,y
@@ -389,11 +402,12 @@ HTO_at10:
     cmp a:StreamStepHi
     bcc HTO_at11
 HTO_at8:
-    dey
-    bpl HTO_at7
+    bra HTO_next
 HTO_at1:
     rts
 HTO_at11:
+    lda #$01                    ; a handler runs: the list is made again after it (HitTestAllObjects)
+    sta a:HitStale
     txa
     sta a:OBJ_WORK_O,y
     sty z:zHitSlot

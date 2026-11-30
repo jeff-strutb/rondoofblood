@@ -15,6 +15,7 @@
 .export Native_JumpByStateTable025C51C, Native_SoundWhenHurtThenByStateBADE, Native_JumpByPhaseTable025C40D
 .export Native_JumpByPhaseTable025C068, Native_ScriptByWaveThenByStateBECE, Native_StageGateByState
 .export Native_HitTestAllObjects
+.import HitN, HitL, HitStale, Native_HitTestObject
 
 ; The jump through a table of the game's code addresses (the original's LDA table,Y / STA zTemp00 / LDA table+1,Y /
 ; STA zTemp01 / JMP (zTemp00)), Y the doubled index: zTemp00-01 the word the original stores, the jump an RTS to its
@@ -102,15 +103,26 @@ Native_ScriptByWaveThenByStateBECE:
     jsr R_StartScriptByWaveBit__6A6B7071
     JUMP_BY_FIELD OBJ_STATE, NW_ByState025CECE, NT_ByState025CECE
 
-; HitTestAllObjects (024F:3F8, hit_test.c): one frame of hit testing: the first sixteen hitboxes placed, then each
-; object from $57 down to $10 tested; one whose hit timer runs has its hit taken cleared and the timer counted down.
+; HitTestAllObjects (024F:3F8, hit_test.c): one frame of hit testing: the first sixteen hitboxes placed and the
+; active ones listed (HitListBuild, again after a hit's handler), then each object from $57 down to $10 tested (one
+; with no hitbox only has its hit taken cleared, all HitTestObject does for it); one whose hit timer runs has its
+; hit taken cleared and the timer counted down.
 ; X kept (on the stack); C 0 at the end.
 Native_HitTestAllObjects:
     phx
     jsr Native_ComputeHitboxPositions
+    jsr HitListBuild
     ldx #$57
 @obj:
-    jsr R_HitTestObject__6A6B7071
+    lda a:OBJ_HITBOX_ON,x
+    bne :+
+    stz a:OBJ_HIT_TAKEN,x       ; no hitbox: all HitTestObject does
+    bra @timer
+:   jsr Native_HitTestObject
+    lda a:HitStale
+    beq @timer
+    jsr HitListBuild            ; a hit's handler ran: the boxes again, as the original reads them on
+@timer:
     lda a:OBJ_INVULN_TIMER,x
     beq :+
     stz a:OBJ_HIT_TAKEN,x
@@ -118,5 +130,27 @@ Native_HitTestAllObjects:
 :   dex
     cpx #$10
     bcs @obj
+    plx
+    rts
+
+; HitListBuild: the slots $0F down to 0 whose box HitTestObject compares (OBJ_HITBOX_ON set, HitboxHi 0), in that
+; order, to HitL; their count to HitN; HitStale cleared. X kept.
+HitListBuild:
+    phx
+    ldx #$00
+    ldy #$0F
+@slot:
+    lda a:OBJ_HITBOX_ON,y
+    beq @no
+    lda a:HitboxHi,y
+    bne @no
+    tya
+    sta a:HitL,x
+    inx
+@no:
+    dey
+    bpl @slot
+    stx a:HitN
+    stz a:HitStale
     plx
     rts

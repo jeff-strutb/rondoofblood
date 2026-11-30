@@ -578,6 +578,19 @@ and it does not fit VRAM. Not built.**
     run-time tile cache) reaches the frames' own need, 59 cells at most.
   So as ruled it does not fit T2 in the fight: short by 17 cells (by the cell, ring too slow) to 110 (half-rows).
   Not built; back to Jeff.
+- **Jeff's ruling (2026-11-29): "Load per projectile type".** As relayed: each kind with several live copies has all
+  its frames loaded once, one shared copy, while any of its objects is on the picture, released when none is left;
+  single objects stay dynamic (a whole-frame copy on each change, no lookup); Richter's fixed cells and the
+  carriage/gallop plan unchanged; spare room: T7 as a fourth lower table for the shared places, T3 for objects drawn
+  wholly above the gallop. ($2A starts as seven copies, so it is a type here, by the ruling's words.) **Expected
+  numbers before building** (`tools/snes/port/sprdyn3.py` over stress seed 2, half-row blocks, 8 a vertical blank):
+  the types' copies $30 24 cells (its list's frames 64-75, 79-81, 91-92), $2F 28, $2A 8, death pieces 8, dust 4,
+  debris 4; the peak 19 half-rows, 76 cells (g 6,710: $2D 24, Death 12, $2E 8, $28 4, $30 24, dust 4), 1 table late.
+  By where they go: the single objects in T2 (52 free) peak at 56 (g 6,600, an old and a new frame held across a
+  change); the types' copies in the shared places, about 22 with T7 a fourth lower table and the loop's cells
+  rebalanced (a frame's lower cells at most 42 in one table), peak 28 in seed 2 and up to 56 by the code ($2D
+  starts both $30 and $2F: 24 + 28 + dust 4) in the $2D half; T3 gains little (only $2E stays above line 128).
+  **Short by about 10 cells as seed 2 ran, about 38 by the code.** Not built; back to Jeff.
 - **A per-frame band line** (the OBSEL switch chosen each frame from where the objects are): in 799 of the 1,466
   frames the input-driven objects reach lines the gallop is on, so no line separates them; their slots still need
   the common table.

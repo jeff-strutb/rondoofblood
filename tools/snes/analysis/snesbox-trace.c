@@ -142,8 +142,31 @@ static FILE *ct_f;
 static unsigned long ct_left;
 static int (**ct_hook)(uint32_t);
 static uint32_t (*ct_clock)(void);
+static uint8_t (*bus_read)(uint32_t);
+/* pctrace NAME N PC1 PC2 FROM LEN [FROM LEN]...: over the next N frames, at each execution of PC1 the master clock (a
+   record: clock, 0, then $3206, $3226 and the 256 bytes at $40:0000: the cart's FrameReady, VCgDirty, CgBuf); at each of PC2 the clock, 1, then the bus's bytes FROM..FROM+LEN-1 (four ranges at most) */
+static FILE *pt_f;
+static uint32_t pt_pc[2], pt_at[4], pt_n[4];
 static int ct_exec(uint32_t pc)
 {
+    if (pt_f) {
+        for (int k = 0; k < 2; k++)
+            if (pc == pt_pc[k]) {
+                uint32_t w[2] = { ct_clock(), (uint32_t)k };
+                fwrite(w, 4, 2, pt_f);
+                if (!k) {               /* at PC1: FrameReady and VCgDirty, then the background colours (CgBuf) */
+                    fputc(bus_read(0x003206), pt_f);
+                    fputc(bus_read(0x003226), pt_f);
+                    for (uint32_t i = 0; i < 256; i++)
+                        fputc(bus_read(0x400000 + i), pt_f);
+                }
+                if (k)
+                    for (int r = 0; r < 4; r++)
+                        for (uint32_t i = 0; i < pt_n[r]; i++)
+                            fputc(bus_read(pt_at[r] + i), pt_f);
+            }
+        return 0;
+    }
     uint32_t w[2] = { ct_clock(), pc };
     fwrite(w, 4, 2, ct_f);
     return 0;
@@ -270,6 +293,11 @@ static void run(unsigned long n)
         trace_frame();
         if (raw_f)
             raw_frame();
+        if (pt_f && !--ct_left) {
+            *ct_hook = 0;
+            fclose(pt_f);
+            pt_f = 0;
+        }
         if (ct_f && !--ct_left) {
             *ct_hook = 0;
             fclose(ct_f);
@@ -433,6 +461,22 @@ int main(int argc, char **argv)
             }
             trace_f = open_out(nm, "trc");
             trace_at[0] = a0; trace_n[0] = n0; trace_at[1] = a1_; trace_n[1] = n1;
+        } else if (!strcmp(cmd, "pctrace")) {
+            char nm[128];
+            unsigned long k2 = 0;
+            unsigned p1 = 0, p2 = 0, a0 = 0, n0 = 0, b0 = 0, m0 = 0, c0 = 0, o0 = 0, d0 = 0, q0 = 0;
+            if (sscanf(line, "%*s %127s %lu %x %x %x %x %x %x %x %x %x %x", nm, &k2, &p1, &p2, &a0, &n0, &b0, &m0, &c0,
+                       &o0, &d0, &q0) < 6) {
+                fprintf(stderr, "snesbox: bad line: %s", line);
+                return 2;
+            }
+            ct_hook = (int (**)(uint32_t))sym(lib, "sfxbox_cpu_exec");
+            ct_clock = (uint32_t (*)(void))sym(lib, "sfxbox_core_clock");
+            pt_f = open_out(nm, "pt");
+            pt_pc[0] = p1; pt_pc[1] = p2; pt_at[0] = a0; pt_n[0] = n0; pt_at[1] = b0; pt_n[1] = m0;
+            pt_at[2] = c0; pt_n[2] = o0; pt_at[3] = d0; pt_n[3] = q0;
+            ct_left = k2;
+            *ct_hook = ct_exec;
         } else if (!strcmp(cmd, "cputrace") && c == 3) {
             ct_hook = (int (**)(uint32_t))sym(lib, "sfxbox_cpu_exec");
             ct_clock = (uint32_t (*)(void))sym(lib, "sfxbox_core_clock");

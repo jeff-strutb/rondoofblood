@@ -403,6 +403,70 @@ Jeff's cases:
 - **The kill sequence:** identical except the pieces k3060's fault drops.
 - **Richter drawn twice:** this was the uploads moved before their table (48f21354); heldcheck finds 0 early moves.
 
+### 3.9 The bar of no late upload: the chained form accounted (`vbmodel.py`, `costtest.s` R+$80-$D0)
+
+**The bar (Jeff):** 0 late uploads in every run, and no DMA past line 262 with the display on.
+
+**The model.** `vbmodel.py` runs the rings again on the queue the cart left at each vertical blank. The tracer's
+`pctrace` samples, at SprRing's first instruction, the I-RAM, the held ring and both OAM and colour buffers; at the
+NMI it samples the background colours and their flags. At the built cart's constants it reproduces the cart exactly:
+
+| run | held-ring late, model / cart | vertical blanks out of room, model / cart |
+|---|---|---|
+| no input | 214 / 214 | 20 / 20 |
+| seed 1 | 1,118 / 1,118 | 96 / 96 |
+| seed 2 | 1,046 / 1,046 | 95 / 95 |
+| seed 3 | 1,212 / 1,212 | 107 / 107 |
+| seed 4 | 946 / 946 | 86 / 86 |
+
+**The demand.** With the display on, the most halves due at one vertical blank is 52 with no input and 62-66 on the
+stress seeds; the forced blank's 76 (the stage's load) is free. 66 is Death's frame change ($27, frame 21): 23 new
+cells, 10 of which straddle the band line and so go into both T2 and T4, making 33 cells or 66 halves.
+
+**Measured costs (test cart, bsnes):**
+
+| form | a half | a vertical blank |
+|---|---|---|
+| per-load loop (built, 3.6) | 1,243 held / 1,055 | 2,369 |
+| chained, sources stepping by themselves, four a start (channels 0-7) | 628 | - |
+| chained, each source and bank from a list, four a start | 770 | - |
+| the routine with set-up, budget and end check, four a start | 655 | 4,874 |
+| **the cart's form: three a start on channels 0-5, modes, targets and banks set once at boot; each vertical blank the latch, the budget from a table by line, six sources; an end check each start** | **698** | **1,020** |
+
+Four a start needs channel 7, which carries the band line's HDMA, so the cart's form is three a start. The data
+channels' sources step on by themselves only if each channel's halves are consecutive in memory. So the SA-1 copies
+each table's halves into a staging buffer, channel by channel, and builds the VRAM-word list the same way. A source
+read from a list per half costs 770 or more.
+
+**The work before the ring**, sent as only what changed (accounted in the model per vertical blank):
+- OAM's used entries: the most of this table's and the one before, then the 32-byte high table.
+- The changed sprite colour slots.
+- The changed background palettes.
+
+Together these move the ring's start from 230.9-234.6 to 229.5-232.2.
+
+**Predicted with the cart's form (698 / 1,020) and those lists:**
+- no input: 0 late;
+- seed 1: 12; seed 2: 3; seed 3: 12; seed 4: 12.
+
+**The account does not reach 0.** It falls short only at Death's frame changes: 4 vertical blanks a stress seed need
+62-66 halves against a room of 61, starting at lines 229.6-229.8. Every other vertical blank has room to spare (the
+no-input run at least 13 halves). Under these figures no DMA can pass line 262, since each start's end is checked
+against the budget.
+
+**What closes the last 1-5 halves** (each needs a decision; none is built):
+1. **Place a frame's new cells side by side** (the allocator). Each row run then goes as one start: k cells' top
+   halves in one channel of 64k bytes. Death's 66 halves become ~12 runs: 34,850 clocks of bytes plus ~3,000, against
+   44,200 of room from 229.6. This needs contiguous free places when the frame changes, which the pool does not
+   guarantee while the old frame's cells are still shown. It belongs with 3.8's quad-alignment fix, as one allocator
+   design.
+2. **Load the next frame a vertical blank early.** Death's frame changes come from its animation list, whose timer
+   names the next frame a frame ahead. Its new cells could go into free places then, so the 66 halves are split
+   across two vertical blanks. The picture is unchanged. A state change by a hit can make a preload unused; that
+   wastes places but does no harm.
+3. **Choose the band line per table** where the fewest pieces straddle it. This removes the 10 doubled cells. It is
+   a change to B's fixed band line (Jeff's design).
+
 ## 4. Candidate designs, computed against the demand
 
 All keep BG1 in T0 (map) and T1 (tiles): the measured background never needs more, and stage 0's map changes

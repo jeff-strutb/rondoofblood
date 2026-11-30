@@ -10,6 +10,14 @@
 ;   R+$60  the active display's loop count with 0, 1, 2, 4, 8 HDMA channels on (words, from line 0 to vblank)
 ;   R+$70  64 halves (64 bytes each) through the tightened ring loop (entries in work RAM, 8 bytes each: source 3,
 ;          unused, VRAM word 2, bytes 2; D on $4300; one 16-bit store starting the DMA and rewriting HDMAEN)
+;   R+$80  64 halves chained, four a start (channels 0/2/4/6 the VRAM word to $2116, 1/3/5/7 the 64 bytes to $2118),
+;          the list channel-major so each channel's source steps on by itself: only the sizes written again
+;   R+$90  the same with each half's source and bank written again from a list (sources anywhere)
+;   R+$A0  the cart's chained routine (ChainVb) on a list of 66 halves; R+$B0 on 34: set-up from the latch, the
+;          channels' set-up, a cost check against the line budget each start of four, a partial last start
+;   R+$C0  the cart's form (ChainVb3) on 66 halves; R+$D0 on 33: three halves a start on channels 0-5 (channel 7 is the
+;          band line's HDMA), their modes, targets, banks and sizes' high bytes set once (at boot); each vertical blank
+;          the latch and budget, the six sources from the list's header, then the starts
 .p816
 .smart
 
@@ -164,6 +172,88 @@ Fast:
     jsr Latch
     ldx #R+$74
     jsr Store
+    ; ---- R+$80 / R+$90: the chained forms (ANALYSIS-STAGE0.md 3.9)
+    rep #$20
+    .a16
+    ldx #$0000
+:   txa                         ; the VRAM words, channel-major (channel k's halves k, k+4, ... in a row)
+    sta f:$7E5000,x
+    inx
+    inx
+    cpx #128
+    bne :-
+    ldx #$0000
+:   lda #.loword(DmaSrc)        ; the scattered form's list: source, bank and size (4 bytes a half, 64 halves)
+    sta f:$7E6000,x
+    lda #(64 << 8) | ^DmaSrc
+    sta f:$7E6002,x
+    inx
+    inx
+    inx
+    inx
+    cpx #256
+    bne :-
+    sep #$20
+    .a8
+    jsr ChainSet
+    jsr Latch
+    ldx #R+$80
+    jsr Store
+    jsr ChainRun
+    jsr Latch
+    ldx #R+$84
+    jsr Store
+    jsr ChainSet
+    jsr Latch
+    ldx #R+$90
+    jsr Store
+    jsr ChainList
+    jsr Latch
+    ldx #R+$94
+    jsr Store
+    ; ---- R+$A0 / R+$B0: the cart's chained routine on lists of 66 and 34 halves
+    lda #66
+    sta ListN
+    jsr ChainHdr
+    jsr Latch
+    ldx #R+$A0
+    jsr Store
+    jsr ChainVb
+    jsr Latch
+    ldx #R+$A4
+    jsr Store
+    lda #34
+    sta ListN
+    jsr ChainHdr
+    jsr Latch
+    ldx #R+$B0
+    jsr Store
+    jsr ChainVb
+    jsr Latch
+    ldx #R+$B4
+    jsr Store
+    ; ---- R+$C0 / R+$D0: three halves a start
+    jsr Chain3Boot
+    lda #66
+    sta ListN
+    jsr Chain3Hdr
+    jsr Latch
+    ldx #R+$C0
+    jsr Store
+    jsr ChainVb3
+    jsr Latch
+    ldx #R+$C4
+    jsr Store
+    lda #33
+    sta ListN
+    jsr Chain3Hdr
+    jsr Latch
+    ldx #R+$D0
+    jsr Store
+    jsr ChainVb3
+    jsr Latch
+    ldx #R+$D4
+    jsr Store
     ; ---- the display on (a black screen), NMI on: the vertical blank, then HDMA's toll
     lda #$0F
     sta $2100
@@ -283,6 +373,425 @@ HdmaSetup:
     plx
     rts
 
+; the eight channels for the chained forms: even ones the VRAM word ($2116, mode 1: two registers), odd ones the
+; bytes ($2118, mode 1); channel 2k's source $7E:5000 + 32k (its sixteen words), channel 2k+1's DmaSrc + 1,024k
+ChainSet:
+    .a8
+    phd
+    pea $4300
+    pld
+    ldx #$0000
+@c:
+    lda #$01
+    sta z:$00,x
+    sta z:$10,x
+    lda #$16
+    sta z:$01,x
+    lda #$18
+    sta z:$11,x
+    lda #$7E
+    sta z:$04,x
+    lda #^DmaSrc
+    sta z:$14,x
+    lda #2
+    sta z:$05,x
+    stz z:$06,x
+    lda #64
+    sta z:$15,x
+    stz z:$16,x
+    rep #$20
+    .a16
+    txa
+    lsr a                       ; x / 32 = k; the word list's start + 32k = $5000 + x
+    lsr a
+    lsr a
+    lsr a
+    lsr a
+    pha
+    asl a
+    asl a
+    asl a
+    asl a
+    asl a
+    clc
+    adc #$5000
+    sta z:$02,x
+    pla
+    xba
+    asl a
+    asl a                       ; k x 1,024
+    clc
+    adc #.loword(DmaSrc)
+    sta z:$12,x
+    sep #$20
+    .a8
+    rep #$21
+    .a16
+    txa
+    adc #$20
+    tax
+    sep #$20
+    .a8
+    cpx #$80
+    bne @c
+    pld
+    rts
+
+; 64 halves, four a start: the sizes written again (the sources step on by themselves)
+ChainRun:
+    .a8
+    phd
+    pea $4300
+    pld
+    ldy #16
+@b:
+    lda #$FF
+    sta $420B
+    lda #2
+    sta z:$05
+    sta z:$25
+    sta z:$45
+    sta z:$65
+    lda #64
+    sta z:$15
+    sta z:$35
+    sta z:$55
+    sta z:$75
+    dey
+    bne @b
+    pld
+    rts
+
+; the same, each half's source, bank and size from the list ($7E:6000, 4 bytes a half), the VRAM words as above
+ChainList:
+    .a8
+    phd
+    pea $4300
+    pld
+    ldx #$0000
+    ldy #16
+@b:
+    rep #$20
+    .a16
+    lda f:$7E6000,x
+    sta z:$12
+    lda f:$7E6002,x
+    sta z:$14                   ; bank and size's low byte
+    lda f:$7E6004,x
+    sta z:$32
+    lda f:$7E6006,x
+    sta z:$34
+    lda f:$7E6008,x
+    sta z:$52
+    lda f:$7E600A,x
+    sta z:$54
+    lda f:$7E600C,x
+    sta z:$72
+    lda f:$7E600E,x
+    sta z:$74
+    lda #$0002
+    sta z:$05
+    sta z:$25
+    sta z:$45
+    sta z:$65
+    txa
+    clc
+    adc #16
+    tax
+    sep #$20
+    .a8
+    lda #$FF
+    sta $420B
+    dey
+    bne @b
+    pld
+    rts
+
+; The cart's chained routine (ANALYSIS-STAGE0.md 3.9) on the list at $7E:7000 (as the SA-1 is to build it, here
+; in work RAM): +0 the starts (four halves each), +1 the last start's channel mask, +2 the starts' cumulative cost
+; (master clocks / 8, a word each); the VRAM words channel-major at $7E:5000 (channel k's at +32k); the data
+; channel-major (DmaSrc + 1,024k here). The budget: line 262's distance from the latched line and dot, in clocks / 8,
+; from a table by line (here line 230, dot 0, as the median start).
+ChainHdr:
+    .a8
+    lda ListN                   ; the list's header (made here for the test, untimed)
+    clc
+    adc #3
+    lsr a
+    lsr a
+    sta f:$7E7000               ; starts
+    lda ListN
+    and #$03
+    tax
+    lda f:LastMask,x
+    sta f:$7E7001
+    rep #$20
+    .a16
+    ldx #$0000
+    lda #0
+:   clc
+    adc #(4 * 628) / 8
+    sta f:$7E7002,x
+    inx
+    inx
+    cpx #40
+    bne :-
+    sep #$20
+    .a8
+    rts
+
+ChainVb:
+    .a8
+    phd
+    pea $4300
+    pld
+    jsr Latch                   ; ---- as the cart: the latch and the budget
+    lda $213D
+    xba
+    lda $213D
+    and #$01
+    xba
+    rep #$30
+    .a16
+    lda #230                    ; (the test's line: the latched one is the test's own)
+    sec
+    sbc #225
+    asl a
+    tax
+    lda f:Budget,x              ; clocks / 8 from that line's start to line 262
+    sta Bud
+    sep #$20
+    .a8
+    ldx #$0000                  ; the eight channels: modes, targets, sources, banks, sizes
+@c:
+    lda #$01
+    sta z:$00,x
+    sta z:$10,x
+    lda #$16
+    sta z:$01,x
+    lda #$18
+    sta z:$11,x
+    lda #$7E
+    sta z:$04,x
+    lda #^DmaSrc
+    sta z:$14,x
+    lda #2
+    sta z:$05,x
+    stz z:$06,x
+    lda #64
+    sta z:$15,x
+    stz z:$16,x
+    rep #$21
+    .a16
+    lda f:ChanSrc,x
+    sta z:$02,x
+    lda f:ChanSrc+2,x
+    sta z:$12,x
+    txa
+    adc #$20
+    tax
+    sep #$20
+    .a8
+    cpx #$80
+    bne @c
+    rep #$10
+    .i16
+    ldx #$0000                  ; the start's index (words)
+    lda f:$7E7000
+    sta Cnt
+@b:
+    rep #$20
+    .a16
+    lda f:$7E7002,x             ; this start's end, cumulative
+    cmp Bud
+    sep #$20
+    .a8
+    bcs @out                    ; past line 262: stop (the rest late)
+    dec Cnt
+    beq @last
+    lda #$FF
+    sta $420B
+    lda #2
+    sta z:$05
+    sta z:$25
+    sta z:$45
+    sta z:$65
+    lda #64
+    sta z:$15
+    sta z:$35
+    sta z:$55
+    sta z:$75
+    inx
+    inx
+    bra @b
+@last:
+    lda f:$7E7001
+    sta $420B
+@out:
+    pld
+    rts
+
+LastMask:
+    .byte $FF, $03, $0F, $3F
+ChanSrc:
+.repeat 4, k
+    .word $5000 + 32 * k, .loword(DmaSrc) + 1024 * k
+    .res 28
+.endrepeat
+Budget:
+.repeat 37, v
+    .word ((262 - 225 - v) * 1364) / 8
+.endrepeat
+
+; channels 0-5 once (at boot): even ones the VRAM word ($2116), odd ones the bytes ($2118), both mode 1; banks
+; (the word list's $7E, the data's); the sizes' high bytes 0
+Chain3Boot:
+    .a8
+    ldx #$0000
+@c:
+    lda #$01
+    sta $4300,x
+    sta $4310,x
+    lda #$16
+    sta $4301,x
+    lda #$18
+    sta $4311,x
+    lda #$7E
+    sta $4304,x
+    lda #^DmaSrc
+    sta $4314,x
+    stz $4306,x
+    stz $4316,x
+    rep #$21
+    .a16
+    txa
+    adc #$20
+    tax
+    sep #$20
+    .a8
+    cpx #$60
+    bne @c
+    rts
+
+; the list's header for three a start (untimed: the SA-1's work): +0 starts, +1 the last start's mask, +2 the six
+; sources (word list's per channel pair, data's), +14 the starts' cumulative ends (clocks / 8)
+Chain3Hdr:
+    .a8
+    lda ListN
+    sta $4204
+    stz $4205
+    lda #3
+    sta $4206
+    nop
+    nop
+    nop
+    nop
+    nop
+    nop
+    nop
+    nop
+    lda $4214
+    ldx $4216
+    beq :+
+    inc a
+:   sta f:$7E7000
+    lda f:Mask3,x
+    sta f:$7E7001
+    rep #$20
+    .a16
+    ldx #$0000
+:   lda f:Src3,x
+    sta f:$7E7002,x
+    inx
+    inx
+    cpx #12
+    bne :-
+    ldx #$0000
+    lda #0
+:   clc
+    adc #(3 * 660) / 8
+    sta f:$7E700E,x
+    inx
+    inx
+    cpx #48
+    bne :-
+    sep #$20
+    .a8
+    rts
+
+ChainVb3:
+    .a8
+    phd
+    pea $4300
+    pld
+    lda $213F                   ; the latch: the line, then its budget from a table (clocks / 8 to line 262)
+    lda $2137
+    lda $213D
+    xba
+    lda $213D
+    and #$01
+    xba
+    rep #$30
+    .a16
+    lda #230                    ; (the test's line in place of the latched one)
+    sec
+    sbc #225
+    asl a
+    tax
+    lda f:Budget,x
+    sta Bud
+    lda f:$7E7002               ; the six sources
+    sta z:$02
+    lda f:$7E7004
+    sta z:$12
+    lda f:$7E7006
+    sta z:$22
+    lda f:$7E7008
+    sta z:$32
+    lda f:$7E700A
+    sta z:$42
+    lda f:$7E700C
+    sta z:$52
+    sep #$20
+    .a8
+    lda f:$7E7000
+    sta Cnt
+    ldx #$0000
+@b:
+    lda #2                      ; the sizes
+    sta z:$05
+    sta z:$25
+    sta z:$45
+    lda #64
+    sta z:$15
+    sta z:$35
+    sta z:$55
+    rep #$20
+    .a16
+    lda f:$7E700E,x             ; this start's end, cumulative
+    cmp Bud
+    sep #$20
+    .a8
+    bcs @out                    ; past line 262: stop
+    dec Cnt
+    beq @last
+    lda #$3F
+    sta $420B
+    inx
+    inx
+    bra @b
+@last:
+    lda f:$7E7001
+    sta $420B
+@out:
+    pld
+    rts
+
+Mask3:
+    .byte $3F, $03, $0F
+Src3:
+    .word $5000, .loword(DmaSrc), $5000 + 32, .loword(DmaSrc) + 1408, $5000 + 64, .loword(DmaSrc) + 2816
+
 WaitNmi:
     .a8
     pha
@@ -356,6 +865,8 @@ HdmaEn:
 Frames = $0300
 Cnt    = $0302
 RCount = $0304
+ListN  = $0306
+Bud    = $0308
 
 .segment "HEADER"
     .byte "RONDO COST TEST      "

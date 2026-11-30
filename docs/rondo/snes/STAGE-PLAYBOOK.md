@@ -65,6 +65,10 @@ full. Never again. Before proposing any design for a stage or a subsystem:
   reachable. Places kept free in every band table for a shared pool make a static loop reload: on stage 0, 24 places
   cost 404 cells a 130-frame loop (from 0), 8 places 80. Measure the loop's reload before choosing the reservation.
 - Per-cell dynamic loads cost ~1 line a half against a whole-row DMA's ~0.4; place a frame's new cells side by side.
+- Chained DMA (measured on bsnes, ANALYSIS-STAGE0.md 3.9): each half needs a channel for its VRAM word ($2116,
+  mode 1) and one for its 64 bytes ($2118). Channel 7 carries the band line's HDMA, so at most three halves go per
+  start (channels 0-5), with their modes, targets and banks set once at boot. That costs 698 clocks a half plus
+  1,020 a vertical blank, against 1,243-1,575 a half in a per-load loop. Its floor is the bytes, 8.25 clocks each.
 - Many-copy projectile kinds load all their frames once per kind while any copy is on screen, shared by every copy
   (Jeff, 2026-11-29).
 - Where that still doesn't fit (stage 0's Death fight, worst case), input-driven objects share loaded cells: a count

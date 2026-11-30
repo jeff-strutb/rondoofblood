@@ -55,6 +55,18 @@ def main():
     ring = m(0x70) - latch
     print("%-36s %6d clocks: %.0f a half (%.2f line), %.0f beyond the bytes' 512" % (
         "the tightened ring loop, 64 halves", ring, ring / 64, ring / 64 / LINE, ring / 64 - 512))
+    for a, name in ((0x80, "chained, sizes only"), (0x90, "chained, sources from a list")):
+        t = m(a) - latch
+        print("%-36s %6d clocks: %.0f a half (%.2f line), %.0f beyond the bytes' 512" % (
+            name + ", 64 halves", t, t / 64, t / 64 / LINE, t / 64 - 512))
+    a66, a34 = m(0xA0) - latch, m(0xB0) - latch
+    per = (a66 - a34) / 32
+    print("the cart's chained routine: 66 halves %d clocks, 34 halves %d: %.0f a half, %.0f set-up (the list's "
+          "header made before the timing)" % (a66, a34, per, a66 - 66 * per))
+    b66, b33 = m(0xC0) - latch, m(0xD0) - latch
+    per3 = (b66 - b33) / 33
+    print("the cart's form, three a start (channels 0-5): 66 halves %d clocks, 33 halves %d: %.0f a half, %.0f set-up"
+          % (b66, b33, per3, b66 - 66 * per3))
     v0, h0, v1, h1 = word(0x50), word(0x52), word(0x54), word(0x56)
     print("vertical blank: the NMI handler's first latch at line %d dot %d; the vblank flag clear at line %d dot %d;"
           " %d clocks between (%.1f lines)" % (v0, h0, v1, h1, clocks(v0, h0, v1, h1), clocks(v0, h0, v1, h1) / LINE))

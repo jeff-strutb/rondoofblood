@@ -2,8 +2,10 @@
  * snesbox: the prototype cart run headless on the cycle-accurate bsnes core (the Stunt Race FX decomp's
  * patched build: tools/toolchains/bsnes in that repo), with its speed shortcuts off, as sfxbox runs it.
  *
- *   snesbox --core LIB --rom ROM --script FILE --out DIR [--wav FILE] [--raw FILE]
+ *   snesbox --core LIB --rom ROM --script FILE --out DIR [--wav FILE] [--raw FILE] [--entropy None|Low|High]
  *
+ * --entropy: the core's power-on fill of work RAM and the like (bsnes_entropy); None by default, so runs repeat;
+ * Low or High as a console's RAM comes up (bsnes seeds it afresh each run).
  * --wav: the core's sound, 16-bit stereo, as a WAV file at the core's sample rate. --raw: every frame run as 512 x 448
  * RGB24 (a 256-wide or 224-high picture doubled), for a video encoder (ffmpeg -f rawvideo -pix_fmt rgb24 -s 512x448
  * -r the core's rate, printed at the end).
@@ -35,6 +37,7 @@
 #include "libretro.h"
 
 static const char *outdir;
+static const char *entropy = "None";
 static unsigned pixfmt = RETRO_PIXEL_FORMAT_0RGB1555;
 static uint32_t frame[512 * 512];
 static unsigned fw, fh;
@@ -68,6 +71,10 @@ static bool env(unsigned cmd, void *data)
             { "bsnes_cpu_sa1_overclock", "100" }, { "bsnes_sa1_overclock", "100" }, { "bsnes_entropy", "None" },
             { "bsnes_hotfixes", "OFF" },
         };
+        if (!strcmp(v->key, "bsnes_entropy")) {
+            v->value = entropy;
+            return true;
+        }
         for (unsigned i = 0; i < sizeof fixed / sizeof fixed[0]; i++)
             if (!strcmp(v->key, fixed[i][0])) {
                 v->value = fixed[i][1];
@@ -272,6 +279,7 @@ int main(int argc, char **argv)
         else if (!strcmp(argv[i], "--out")) outdir = argv[i + 1];
         else if (!strcmp(argv[i], "--wav")) wav = argv[i + 1];
         else if (!strcmp(argv[i], "--raw")) raw = argv[i + 1];
+        else if (!strcmp(argv[i], "--entropy")) entropy = argv[i + 1];
     }
     if (!core || !rom || !script || !outdir) {
         fprintf(stderr, "usage: snesbox --core LIB --rom ROM --script FILE --out DIR\n");

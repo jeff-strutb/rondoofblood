@@ -19,6 +19,93 @@
 IR      = $3000                 ; I-RAM as the S-CPU sees it: IR+TrapCode etc.
 SPLIT   = 160                   ; sprites.s's: window B from this picture row (the V counter's line) down
 
+; POWER_ON_INIT (inline in Reset: the work RAM it clears holds the stack, so no call): a console's PPU, CPU I/O and DMA registers, work RAM and BW-RAM come up holding anything (bsnes with
+; entropy: the window registers left BG1 drawn in a strip 36 pixels wide). All of them get a defined value here,
+; before the cart uses any: the PPU's registers $2101-$2133 (the scrolls and mode 7's matrix written twice, the
+; matrix the identity, the windows, colour maths and mosaic off, the fixed colour black), the CPU's $4201-$420D,
+; the eight DMA channels' registers, the 128 KB of work RAM (from a zero byte in ROM, before the code is copied into
+; it) and the 256 KB of BW-RAM (with the S-CPU's writes to it allowed; before the sound's set-up writes the mailbox
+; there and before the SA-1 runs). Boot sets the picture's own registers after. Forced blank and $4200 are the
+; caller's. Entered with A 8-bit, X and Y 16-bit, D 0, the data bank 0; A, X and the flags changed, A 16-bit after.
+.macro POWER_ON_INIT
+.local ppu, twice, cpu, dma, bw
+    .a8
+    .i16
+    ldx #$2101
+ppu:
+    stz $00,x                   ; $2101-$2133 (D is 0, the data bank 0: the registers)
+    inx
+    cpx #$2134
+    bne ppu
+    ldx #$210D
+twice:
+    stz $00,x                   ; BG1-4 HOFS and VOFS ($210D-$2114): the second write of each
+    inx
+    cpx #$2115
+    bne twice
+    lda #$80
+    sta $2115                   ; VMAIN: word steps after the high byte
+    lda #$01
+    stz $211B                   ; M7A = $0100 (written low then high)
+    sta $211B
+    stz $211C                   ; M7B, M7C 0 (their second writes)
+    stz $211D
+    stz $211E                   ; M7D = $0100
+    sta $211E
+    stz $211F                   ; M7X, M7Y 0
+    stz $2120
+    lda #$E0
+    sta $2132                   ; COLDATA: all three components 0
+    lda #$FF
+    sta $4201                   ; WRIO: the I/O port high
+    ldx #$4202
+cpu:
+    stz $00,x                   ; $4202-$420D: no multiply/divide pending, timers 0, no DMA or HDMA, SlowROM
+    inx
+    cpx #$420E
+    bne cpu
+    ldx #$4300
+dma:
+    stz $00,x                   ; $4300-$437F: every channel's registers
+    inx
+    cpx #$4380
+    bne dma
+    stz $2181                   ; work RAM from $7E:0000, 128 KB, by DMA from ZeroRom (fixed source, to $2180)
+    stz $2182
+    stz $2183
+    ldx #$8008
+    stx $4300
+    ldx #.loword(ZeroRom)
+    stx $4302
+    lda #^ZeroRom
+    sta $4304
+    ldx #$0000                  ; 65536 bytes
+    stx $4305
+    lda #$01
+    sta $420B
+    stx $4305                   ; the second 64 KB ($7F), the WRAM address running on
+    sta $420B
+    lda #$80
+    sta $2226                   ; SBWE: the S-CPU writes BW-RAM
+    stz $2224                   ; BMAPS
+    stz $2228                   ; BWPA: none of BW-RAM protected
+    rep #$20
+    .a16
+    lda #$0000
+    tax
+bw:
+    sta f:$400000,x             ; BW-RAM $40-$43:0000-FFFF
+    sta f:$410000,x
+    sta f:$420000,x
+    sta f:$430000,x
+    inx
+    inx
+    bne bw
+    sep #$20
+    .a8
+.endmacro
+
+
 .segment "SCPUBOOT"
 .a8
 .i8
@@ -39,6 +126,7 @@ Reset:
     lda #$80
     sta $2100                   ; forced blank
     stz $4200
+    POWER_ON_INIT               ; every register and RAM the cart uses, defined (a console's come up at random)
     rep #$30
     .a16
     lda #__SCPU_SIZE__-1
@@ -86,6 +174,8 @@ Reset:
     cpx #$0800
     bne @iram
     jml Boot
+
+ZeroRom: .byte 0
 
 NmiRom:
     jml $C00000 | Nmi           ; the vertical blank's code from ROM at FastROM speed: the SCPU segment lies at ROM

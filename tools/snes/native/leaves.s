@@ -19,6 +19,10 @@
 .export Native_AddScoreWord_55B2
 .export Native_AddScoreWord, Native_BitOfIndex, Native_RecordObjectEvent, Native_RecordEvent
 
+.export Native_ClearListChannels, Native_StartListChannelKind1, Native_StartListChannel0Kind2, Native_StartListChannelKind2
+.export Native_StartListChannelKind3, Native_StartScriptSlot0Kind1, Native_StartScriptSlotKind1, Native_SetScriptSlotKindAndScript
+.export Native_StartScriptSlotKind2, Native_StartScriptSlotKind4, Native_StartSoleScriptSlot, Native_StartScriptSlotKind7
+.export Native_ClearScriptSlot, Native_SetVelocityFromAngle, Native_AngleFromDelta
 .segment "GAME"
 .a8
 .i8
@@ -74,7 +78,7 @@ Native_AngleToPoint:                        ; 0045:7CF: the angle from the objec
     lda z:zTemp0B
     sbc a:OBJ_Y_HI,x
     sta z:zTemp03
-    jmp E_02304F_584F__6A6B6D6E ; AngleFromDelta
+    jmp Native_AngleFromDelta
 Native_AngleToPlayerOffset:                 ; 0045:7EF: the angle from the object to the player plus zTemp08-0B
     lda a:OBJ_X_LO
     sec
@@ -104,7 +108,7 @@ Native_AngleToPlayerOffset:                 ; 0045:7EF: the angle from the objec
     lda z:zTemp03
     adc z:zTemp0B
     sta z:zTemp03
-    jmp E_02304F_584F__6A6B6D6E ; AngleFromDelta
+    jmp Native_AngleFromDelta
 Native_NextRandom:                          ; 0046:29A
     lda z:zRandom3
     clc
@@ -399,4 +403,159 @@ Native_RecordEvent:                         ; 0046:323: event A's bit set in Eve
     ora a:EventFlags,y
     sta a:EventFlags,y
 RE_rts:
+    rts
+
+; ---- channels.s (0045:506-56E): the list channels and the script slots
+Native_ClearListChannels:                   ; 0045:506: the list channels' $7F bytes cleared (TAI from KernelZeros)
+    phx
+    ldx #$00
+:   stz a:ListChannelKind,x
+    inx
+    cpx #$7F
+    bne :-
+    plx
+    rts
+Native_StartListChannelKind1:               ; 0045:50F: list A on channel X, kind 1
+    sta a:ListChannelList,x
+    lda #$01
+SLCK1_at0:
+    sta a:ListChannelKind,x
+    stz a:ListChannelPlace,x
+    stz a:ListChannelHold,x
+    rts
+Native_StartListChannel0Kind2:              ; 0045:51E: channel 0; on into StartListChannelKind2
+    ldx #$00                    ; CLX (the store next reads no flags)
+Native_StartListChannelKind2:               ; 0045:51F
+    sta a:ListChannelList,x
+    lda #$02
+    bra SLCK1_at0
+Native_StartListChannelKind3:               ; 0045:526
+    sta a:ListChannelList,x
+    lda #$03
+    bra SLCK1_at0
+Native_StartScriptSlot0Kind1:               ; 0045:52D: slot 0; on into StartScriptSlotKind1
+    ldx #$00                    ; CLX (the TAY next sets the flags)
+Native_StartScriptSlotKind1:                ; 0045:52E: script A on slot X, kind 1; on into SetScriptSlotKindAndScript
+    tay
+    jsr Native_ClearScriptSlot
+    lda #$01
+Native_SetScriptSlotKindAndScript:          ; 0045:533: kind A, script Y
+    sta a:ScriptSlotKind,x
+    tya
+    sta a:ScriptSlotScript,x
+    rts
+Native_StartScriptSlotKind2:                ; 0045:53C
+    tay
+    jsr Native_ClearScriptSlot
+    lda #$02
+    bra Native_SetScriptSlotKindAndScript
+Native_StartScriptSlotKind4:                ; 0045:54B
+    tay
+    jsr Native_ClearScriptSlot
+    lda #$04
+    bra Native_SetScriptSlotKindAndScript
+Native_StartSoleScriptSlot:                 ; 0045:552: slot 3 kind 5 when free (C set), else C clear
+    tay
+    lda a:ScriptSlotKind+3
+    bne :+
+    jsr Native_ClearScriptSlot
+    lda #$05
+    jsr Native_SetScriptSlotKindAndScript
+    sec
+    rts
+:   clc
+    rts
+Native_StartScriptSlotKind7:                ; 0045:568
+    jsr Native_ClearScriptSlot
+    lda #$07
+    bra Native_SetScriptSlotKindAndScript
+Native_ClearScriptSlot:                     ; 0045:56E
+    stz a:ScriptSlotKind,x
+    stz a:ScriptSlotScript,x
+    stz a:ScriptSlotField18,x
+    stz a:ScriptSlotField24,x
+    stz a:ScriptSlotTimer,x
+    stz a:ScriptSlotField3C,x
+    stz a:ScriptSlotField48,x
+    stz a:ScriptSlotField54,x
+    rts
+
+; ---- trig.s: SetVelocityFromAngle (0045:640), AngleFromDelta (0046:04F); AngleOfFirstQuadrant and ScaleBySine's
+; tables are the kernel's ($69, every state alike)
+Native_SetVelocityFromAngle:                ; the speed zTemp00-01 at angle A into the object's velocity
+    pha
+    jsr Native_ScaleByCosine
+    lda z:zProduct2
+    sta a:OBJ_VX_HI,x
+    lda z:zProduct1
+    sta a:OBJ_VX_LO,x
+    pla
+    jsr R_ScaleBySine__6A6B6D6E
+    lda z:zProduct2
+    sta a:OBJ_VY_HI,x
+    lda z:zProduct1
+    sta a:OBJ_VY_LO,x
+    rts
+Native_AngleFromDelta:                      ; the angle of the vector zTemp00-03 (X, Y), by quadrant
+    lda z:zTemp03
+    bmi AFD_at0
+    lda z:zTemp01
+    bmi AFD_at1
+    jmp R_AngleOfFirstQuadrant__6A6B6D6E
+AFD_at1:
+    lda z:zTemp00
+    eor #$FF
+    clc
+    adc #$01
+    sta z:zTemp00
+    lda z:zTemp01
+    eor #$FF
+    adc #$00
+    sta z:zTemp01
+    jsr R_AngleOfFirstQuadrant__6A6B6D6E
+    sec
+    sbc #$80
+    eor #$FF
+    inc a
+    inc a
+    rts
+AFD_at0:
+    lda z:zTemp01
+    bpl AFD_at2
+    lda z:zTemp00
+    eor #$FF
+    clc
+    adc #$01
+    sta z:zTemp00
+    lda z:zTemp01
+    eor #$FF
+    adc #$00
+    sta z:zTemp01
+    lda z:zTemp02
+    eor #$FF
+    clc
+    adc #$01
+    sta z:zTemp02
+    lda z:zTemp03
+    eor #$FF
+    adc #$00
+    sta z:zTemp03
+    jsr R_AngleOfFirstQuadrant__6A6B6D6E
+    clc
+    adc #$80
+    rts
+AFD_at2:
+    lda z:zTemp02
+    eor #$FF
+    clc
+    adc #$01
+    sta z:zTemp02
+    lda z:zTemp03
+    eor #$FF
+    adc #$00
+    sta z:zTemp03
+    jsr R_AngleOfFirstQuadrant__6A6B6D6E
+    eor #$FF
+    inc a
+    inc a
     rts

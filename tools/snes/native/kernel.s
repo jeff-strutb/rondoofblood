@@ -42,7 +42,7 @@ Native_AngleToPlayer:                       ; 0046:02D: zTemp00-03 the player le
     lda a:OBJ_Y_HI
     sbc a:OBJ_Y_HI,x
     sta z:zTemp03
-    jmp E_02304F_584F__6A787979 ; AngleFromDelta
+    jmp Native_AngleFromDelta
 Native_TurnAngleToward:                     ; 0046:2D2: angle zTemp01 a step zTemp00 toward zTemp02, the short way
     lda z:zTemp01
     cmp z:zTemp02
@@ -241,7 +241,7 @@ Native_StartScriptSlot0Kind2:               ; 0045:53B: slot 0; on into StartScr
     php
     ldx #$00                    ; CLX, the flags kept
     plp
-    jmp E_022D3C_553C__6A787979
+    jmp Native_StartScriptSlotKind2
 Native_StartScriptSlot0Kind3:               ; 0045:543: slot 0; on into StartScriptSlotKind3
     ldx #$00                    ; CLX (the TAY next sets the flags)
 Native_StartScriptSlotKind3:                ; 0045:544: script A on slot X, kind 3

@@ -54,6 +54,14 @@ full. Never again. Before proposing any design for a stage or a subsystem:
 - Input-driven objects use dynamic sprites (Jeff, 2026-11-29): on each frame change the frame's graphics are copied
   from ROM into free space in the shared table and OAM points at them; no residency lookup. Budget them by what is
   shown per frame and per line (stage 0's Death fight: 59 cells a frame, 21 a line), not by every frame they own.
+- As built (Jeff's final ruling, "share loaded pieces"): a count per cell of the shown objects using it, missing
+  cells loaded, a cell freed at zero. An upload into a place the screen may still show must wait until its own table
+  is shown (a held ring entry), and those uploads need a ring of their own moved first, or the build's queued loads
+  starve them.
+- With OBSEL's base at T2 the second table can only be T3-T6 (name select 0-3): a fourth lower table at T7 is not
+  reachable. Places kept free in every band table for a shared pool make a static loop reload: on stage 0, 24 places
+  cost 404 cells a 130-frame loop (from 0), 8 places 80. Measure the loop's reload before choosing the reservation.
+- Per-cell dynamic loads cost ~1 line a half against a whole-row DMA's ~0.4; place a frame's new cells side by side.
 - Many-copy projectile kinds load all their frames once per kind while any copy is on screen, shared by every copy
   (Jeff, 2026-11-29).
 - Where that still doesn't fit (stage 0's Death fight, worst case), input-driven objects share loaded cells: a count

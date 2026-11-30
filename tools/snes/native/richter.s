@@ -31,7 +31,12 @@
 .export Native_RichterFallGravity, Native_RichterMoveStopped, Native_RichterClearOthersKeepWhip
 .export Native_RichterCrouchStep0_A8AA, Native_RichterOnMarkedFloor_ABA0, Native_RichterOnMarkedFloor_ABA2
 .import NJ_PlayerStartHandlers, NJ_PlayerStateHandlers, NJ_PlayerStandHandlers
-.import NJ_HitReactionHandlers, NJ_RichterCrouchHandlers
+.import NJ_HitReactionHandlers, NJ_RichterCrouchHandlers, NJ_RichterHurtSteps, NJ_RichterHurtByState
+.export Native_RichterReplaceSlotsOneTwo, Native_RichterClearSlotKindFour, Native_RichterStateHurt, Native_RichterHurtStart, Native_RichterHurtFromStand
+.export Native_RichterHurtKnockUp, Native_RichterHurtDown, Native_RichterHurtFromCrouch, Native_RichterHurtInAir, Native_RichterHurtClimbKindFive
+.export Native_RichterHitSoundAndEffects, Native_RichterHitEffects, Native_RichterHurtKindFour, Native_RichterHurtKnocked, Native_RichterHurtLandSound
+.export Native_RichterHurtLandOnMarked, Native_RichterHurtLandOnMarkedFeet, Native_RichterKnockSpeedXFromHit, Native_RichterHurtSlideStart, Native_RichterHurtSlide
+.export Native_RichterHurtToCrouch, Native_RichterHurtHoldFrame, Native_RichterHurtDownStep
 
 ; TST #imm,op with A kept: Z from imm AND the byte, N and V from the byte, A and C as on entry (the flags computed
 ; into a slot under A, A taken back, then the flags).
@@ -1244,3 +1249,330 @@ RCOKW_at0:
     stz a:PadForcedPress
     stz a:PadForcedPressB
     rts
+
+; ---- richter_hurt.s (01BA:6F3-01BB:5ED; src/rondo/object/richter_hurt.c): the hit reaction, state 9.
+Native_RichterReplaceSlotsOneTwo:           ; 01BA:6F3: slots 1 and 2 kind 4 unless kind 1 or 2 (the last on into
+    ldx #$01                                ; RichterClearSlotKindFour)
+    lda a:OBJ_KIND,x
+    cmp #$01
+    beq RRS12_at0
+    cmp #$02
+    beq RRS12_at0
+    jsr Native_RichterClearSlotKindFour
+RRS12_at0:
+    inx
+    lda a:OBJ_KIND,x
+    cmp #$01
+    beq RCSK4_at0
+    cmp #$02
+    beq RCSK4_at0
+Native_RichterClearSlotKindFour:            ; 01BA:70E
+    jsr R_ClearObject__6A6B6D6E
+    lda #$04
+    sta a:OBJ_KIND,x
+RCSK4_at0:
+    rts
+
+Native_RichterStateHurt:                    ; 01BB:227: the step's handler (RichterHurtSteps)
+    jsr Native_RichterStepIndex
+    jmp (NJ_RichterHurtSteps,x)
+
+; RichterHurtStart (01BB:245): the hit's start: on the floor if there is one, the pad's overrides and holds off, the
+; knock's side, kinds 3 and 4 apart, else stopped and the start by the state he was hit in (RichterHurtByState).
+Native_RichterHurtStart:
+    jsr Native_RichterReadColumns
+    jsr Native_RichterFloorCheck
+    bcs RHS_at0
+    inc a:OBJ_Y_LO
+    jsr Native_RichterReadColumns
+    jsr Native_RichterFloorCheck
+    bcc RHS_at1
+RHS_at0:
+    jsr R_RichterLandOnFloor__6A6B6D6E
+RHS_at1:
+    jsr Native_RichterPadOverridesOff
+    stz a:PlayerAttackKind
+    stz a:PlayerHeld
+    stz a:PlayerHeldCount
+    stz a:PlayerSlowTimerLo
+    stz a:PlayerSlowTimerHi
+    stz a:PlayerJumpKind
+    lda a:OBJ_FACING_LEFT
+    sta a:OBJ_WORK_L
+    lda a:OBJ_HIT_TAKEN
+    and #$07
+    cmp #$06
+    bne RHS_at2
+    lda #$02
+    sta a:OBJ_HIT_TAKEN
+    bra RHS_at3
+RHS_at2:
+    stz a:OBJ_WORK_L
+    ldx a:OBJ_WORK_O
+    lda a:OBJ_X_HI,x
+    beq RHS_at4
+    bpl RHS_at3
+    inc a:OBJ_WORK_L
+    bra RHS_at3
+RHS_at4:
+    lda a:OBJ_X_LO,x
+    cmp a:OBJ_X_LO
+    bcs RHS_at3
+    inc a:OBJ_WORK_L
+RHS_at3:
+    lda a:OBJ_HIT_TAKEN
+    and #$07
+    cmp #$03
+    bne RHS_at5
+    jmp R_RichterHurtKindThree__6A6B6D6E
+RHS_at5:
+    cmp #$04
+    bne RHS_at6
+    jmp Native_RichterHurtKindFour
+RHS_at6:
+    jsr Native_RichterStopMoving
+    lda a:OBJ_WORK_G
+    asl a
+    tax
+    jmp (NJ_RichterHurtByState,x)
+
+Native_RichterHurtFromStand:                ; 01BB:2DB, on into RichterHurtKnockUp
+    lda a:OBJ_WORK_H
+    cmp #$01
+    beq Native_RichterHurtKnockUp
+    lda a:OBJ_HIT_TAKEN
+    and #$03
+    cmp #$01
+    beq Native_RichterHurtDown
+Native_RichterHurtKnockUp:                  ; 01BB:2EB
+    lda #$00
+    sta a:OBJ_VY_LO
+    lda #$FC
+    sta a:OBJ_VY_HI
+    lda #$02
+    sta a:OBJ_SUBSTATE
+    lda #$46
+    sta a:OBJ_FRAME
+    jmp Native_RichterHitSoundAndEffects
+Native_RichterHurtDown:                     ; 01BB:302
+    lda #$06
+    sta a:OBJ_SUBSTATE
+    lda #$1E
+    jsr R_RichterSetAnimation__6A6B6D6E
+    jmp Native_RichterHitSoundAndEffects
+Native_RichterHurtFromCrouch:               ; 01BB:30F
+    lda a:OBJ_WORK_H
+    bne Native_RichterHurtKnockUp
+    lda a:OBJ_HIT_TAKEN
+    and #$03
+    cmp #$01
+    bne RHFC_at0
+    lda #$0B
+    bra RHFC_at1
+RHFC_at0:
+    lda #$01
+RHFC_at1:
+    sta a:OBJ_SUBSTATE
+    lda #$72
+    sta a:OBJ_FRAME
+    lda #$08
+    sta a:OBJ_WORK_I
+    jmp Native_RichterHitSoundAndEffects
+Native_RichterHurtInAir:                    ; 01BB:333
+    jsr Native_RichterHurtKnockUp
+    lda #$00
+    sta a:OBJ_VY_LO
+    lda #$FD
+    sta a:OBJ_VY_HI
+    rts
+Native_RichterHurtClimbKindFive:            ; 01BB:341
+    TSTK $01, a:OBJ_WORK_G
+    bne RHCK5_at0
+    jsr R_RichterNudgeB__6A6B6D6E
+    bra RHCK5_at1
+RHCK5_at0:
+    jsr R_RichterNudgeA__6A6B6D6E
+RHCK5_at1:
+    jsr Native_RichterHurtKnockUp
+    lda #$00
+    sta a:OBJ_VY_LO
+    lda #$FB
+    sta a:OBJ_VY_HI
+    rts
+
+; RichterHitSoundAndEffects (01BB:383): with no effect bit ($60), the hit's sound; on into RichterHitEffects (38E):
+; the first of bits 4, 5, 6 of OBJ_HIT_TAKEN: the companions, being held, the slow time; their hit scripts.
+Native_RichterHitSoundAndEffects:
+    TSTK $60, a:OBJ_HIT_TAKEN
+    bne Native_RichterHitEffects
+    lda #$62
+    jsr R_VecSoundCommand__6A6B6D6E
+Native_RichterHitEffects:
+    TSTK $10, a:OBJ_HIT_TAKEN
+    bne RHE_at0
+    TSTK $20, a:OBJ_HIT_TAKEN
+    bne RHE_at1
+    TSTK $40, a:OBJ_HIT_TAKEN
+    bne RHE_at2
+    stz a:OBJ_HIT_TAKEN
+    rts
+RHE_at0:
+    ldx #$01
+    jsr R_ClearObject__6A6B6D6E
+    inx
+    jsr R_ClearObject__6A6B6D6E
+    lda #$01
+    sta a:OBJ_KIND+1
+    sta a:OBJ_KIND+2
+    lda #$0A
+    sta a:OBJ_ANIM_TIMER+1
+    lda #$0A
+RHE_at3:
+    stz a:OBJ_HIT_TAKEN
+    jmp Native_RichterStartHitScript
+RHE_at1:
+    lda #$12
+    jsr R_VecSoundCommand__6A6B6D6E
+    inc a:PlayerHeld
+    lda #$01
+    bra RHE_at3
+RHE_at2:
+    lda #$24
+    jsr R_VecSoundCommand__6A6B6D6E
+    lda #$FF
+    sta a:PlayerSlowTimerLo
+    lda #$01
+    sta a:PlayerSlowTimerHi
+    lda #$17
+    bra RHE_at3
+
+Native_RichterHurtKindFour:                 ; 01BB:439: thrown up and back, then as RichterHurtKindThree's end
+    ldx a:OBJ_WORK_G
+    lda #$80
+    sta a:OBJ_VY_LO
+    lda #$F9
+    sta a:OBJ_VY_HI
+    jsr Native_RichterLiftThree
+    lda #$80
+    sta a:OBJ_VX_LO
+    lda #$03
+    sta a:OBJ_VX_HI
+    lda #$09
+    jmp E_0DDC15_B415__6A6B6D6E ; RichterHurtKindThree_at2
+
+; RichterHurtKnocked (01BB:4ED): knocked back: falling, the floor or the marked floor under him; on into
+; RichterHurtLandSound (52C).
+Native_RichterHurtKnocked:
+    jsr Native_RichterKnockSpeedXFromHit
+    lda a:OBJ_VY_HI
+    bmi RHK_at0
+    jsr Native_RichterReadColumns
+    jsr Native_RichterFloorCheck
+    bcc RHK_at1
+    jsr Native_RichterSolidUnderColumn
+    bne RHK_at1
+    lda a:PlayerHeld
+    bne RHK_at2
+    lda #$07
+    sta a:OBJ_VY_HI
+    jmp R_RichterLandOnColumn__6A6B6D6E
+RHK_at1:
+    jsr Native_RichterOnMarkedFloor
+    bcc RHK_at3
+    jmp Native_RichterHurtLandOnMarked
+RHK_at3:
+    jsr R_RichterOnMarkedUnderFeet__6A6B6D6E
+    bcc RHK_at4
+    jmp Native_RichterHurtLandOnMarkedFeet
+RHK_at4:
+    jsr R_RichterDebrisOnMarkedColumns__6A6B6D6E
+RHK_at0:
+    jmp Native_RichterFallGravity
+RHK_at2:
+    lda #$02
+    sta a:OBJ_VY_HI
+    jsr R_RichterLandOnColumn__6A6B6D6E
+Native_RichterHurtLandSound:                ; 01BB:52C
+    jsr Native_RichterReplaceSlotsOneTwo
+    lda #$4A
+    jmp R_VecSoundCommand__6A6B6D6E
+Native_RichterHurtLandOnMarked:             ; 01BB:534
+    lda a:PlayerHeld
+    bne RHLMF_at0
+    lda #$07
+    sta a:OBJ_VY_HI
+    jmp R_RichterLandOnMarked__6A6B6D6E
+Native_RichterHurtLandOnMarkedFeet:         ; 01BB:541
+    lda a:PlayerHeld
+    bne RHLMF_at1
+    lda #$07
+    sta a:OBJ_VY_HI
+    jmp R_RichterLandOnMarkedFeet__6A6B6D6E
+RHLMF_at0:                                  ; (held: the landing's sound twice, as the original)
+    lda #$02
+    sta a:OBJ_VY_HI
+    jsr Native_RichterHurtLandSound
+    bra Native_RichterHurtLandSound
+RHLMF_at1:
+    lda #$02
+    sta a:OBJ_VY_HI
+    jsr Native_RichterHurtLandSound
+    bra Native_RichterHurtLandSound
+Native_RichterKnockSpeedXFromHit:           ; 01BB:562, on into RichterKnockSpeedX (565)
+    lda a:OBJ_WORK_L
+    jmp R_RichterKnockSpeedX__6A6B6D6E
+Native_RichterHurtSlideStart:               ; 01BB:574, on into RichterHurtSlide
+    jsr Native_RichterKnockSpeedXFromHit
+Native_RichterHurtSlide:                    ; 01BB:576
+    jsr Native_RichterFloorCheck
+    bcs RHSL_at0
+    inc a:OBJ_Y_LO
+    jsr Native_RichterReadColumns
+    jsr Native_RichterFloorCheck
+    bcs RHSL_at0
+    jmp Native_RichterToFall
+RHSL_at0:
+    jsr R_RichterLandOnFloor__6A6B6D6E
+    dec a:OBJ_WORK_I
+    beq Native_RichterHurtToCrouch
+    rts
+Native_RichterHurtToCrouch:                 ; 01BB:592
+    lda #$0E
+    sta a:OBJ_FRAME
+    lda #$FF
+    sta a:OBJ_HURT_TIMER
+    jsr Native_RichterStopMoving
+    lda #$02
+    sta a:OBJ_STATE
+    lda #$00
+    sta a:OBJ_SUBSTATE
+    rts
+Native_RichterHurtHoldFrame:                ; 01BB:5D7: held: the frame kept while the animation runs, then he stands
+    lda a:OBJ_FRAME
+    pha
+    jsr R_RichterAnimationTick__6A6B6D6E
+    pla
+    sta a:OBJ_FRAME
+    lda a:OBJ_HURT_TIMER
+    cmp #$FF
+    beq RHHF_at0
+    rts
+RHHF_at0:
+    jmp Native_RichterStand
+Native_RichterHurtDownStep:                 ; 01BB:5ED
+    jsr Native_RichterFloorCheck
+    bcs RHDS_at0
+    inc a:OBJ_Y_LO
+    jsr Native_RichterReadColumns
+    jsr Native_RichterFloorCheck
+    bcs RHDS_at0
+    jmp Native_RichterToFall
+RHDS_at0:
+    jsr R_RichterLandOnFloor__6A6B6D6E
+    lda a:PlayerHeld
+    bne Native_RichterHurtHoldFrame
+    jsr R_RichterAnimationRunning__6A6B6D6E
+    beq RHDS_at1
+    rts
+RHDS_at1:
+    jmp Native_RichterStand

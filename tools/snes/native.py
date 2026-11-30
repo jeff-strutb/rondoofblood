@@ -1492,6 +1492,8 @@ NATIVE_TABLES = {      # entries None: as many as codemap read
     "PlayerStandHandlers": ("RichterStateStand", 0xA3DB, 3),            # by OBJ_SUBSTATE
     "HitReactionHandlers": ("RichterToHurtAir", 0xA621, 9),             # by zField93
     "RichterCrouchHandlers": ("RichterStateCrouch", 0xA864, 5),         # by OBJ_SUBSTATE
+    "RichterHurtSteps": ("RichterStateHurt", 0xB22D, 12),             # the hit reaction's steps (richter_hurt.s)
+    "RichterHurtByState": ("RichterHurtStart", 0xB2C1, 13),           # the hit's start by his state
     # Richter's objects (richter_objects.s): by state, kind or piece
     "RichterDeathPieceStates": ("RichterDeathPieceFrame", 0xC13D, 4),
     "RichterCompanionKinds": ("RichterCompanionByKind", 0xC340, 5),
@@ -1563,6 +1565,7 @@ SET_B |= set("""
     StepListThenSpawnUntilHurt StepListSlowSideways LoadRecordFlashByNumberThenMoveOrClear LoadRecordRandomLiftThenMoveOrClear StepListMarksThenSound74AtC8 SpinThenCountDownToState
     SpinThenCountDownToPhase80 SpinThenCountPhaseDown SpinThenCountWordDown StageDropFly StageFlyerSlow loose_0259_329
     loose_0259_36D loose_0259_72C""".split())
+SET_A |= set("""RichterReplaceSlotsOneTwo RichterClearSlotKindFour RichterStateHurt RichterHurtStart RichterHurtFromStand RichterHurtKnockUp RichterHurtDown RichterHurtFromCrouch RichterHurtInAir RichterHurtClimbKindFive RichterHitSoundAndEffects RichterHitEffects RichterHurtKindFour RichterHurtKnocked RichterHurtLandSound RichterHurtLandOnMarked RichterHurtLandOnMarkedFeet RichterKnockSpeedXFromHit RichterHurtSlideStart RichterHurtSlide RichterHurtToCrouch RichterHurtHoldFrame RichterHurtDownStep""".split())    # richter_hurt.s (native/richter.s)
 # The object loop, the hits, and AdvanceScrollX on native addressing (native/objloop.s).
 SET_B |= {"RunObjects", "ObjectHit", "HitTestObject", "AdvanceScrollX"}
 # Set C (stage frame, camera, scroll, layers), hand-ported (native/stage.s).

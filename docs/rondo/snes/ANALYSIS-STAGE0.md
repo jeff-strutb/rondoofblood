@@ -154,6 +154,23 @@ From the C (no run reached it but for 59 frames):
 - **The stage's end:** by Jeff's ruling it restarts stage 0 (the sound session is building it), so the stage's ending
   hands over to stage 0's own start, not to another stage's demand.
 
+### 1.6 The parts no random run reached, run by script
+
+- **$2D hit, $2F and $30 together** (`build/snes/analysis/hit7`): seed 7 (`sprstress.py script 7 12000`) reaches $2D
+  (g 6,126) and its $30 phase (g 6,274) but never hits it; the same input with $2D's hit flag set at raw frame 6,579
+  (g 6,300; `poke 40:31F0 80 2`: OBJ_HIT_STATUS bit 7 of slot $50, which StepListThenSpawnUntilHurt 025C:757 tests to
+  go to state 3) gives $2F from g 6,306 while $30's copies live on to g 6,362. Measured (`demand.py`):
+
+{hit}
+
+  The $2D half with the overlap: input-driven at most 56 cells a frame (52 above the line, 26 below), 21 a line,
+  100 in all; inside the margins of 1.3.
+- **The continue screen**: not reached on the analysis cart. With no input Richter dies (from g ~5,426) and the
+  stage runs on with his pieces shown; in 30,000 frames the game never leaves mode 5 for game over (mode 7). Its
+  demand here is the code's (1.5). A playability finding for the cart, outside this analysis.
+- **The stage-clear sequence**: to be run with the sound session's input (raw frame ~3,889 with the whip, sub-mode 3
+  before mode 6); pending its script.
+
 ## 2. Capacity (the SNES and the SA-1)
 
 Sources: Martin Korth, *fullsnes* (problemkaputt.de/fullsnes.htm: "SNES PPU Sprites (OBJs)", "SNES PPU Video Memory
@@ -254,6 +271,21 @@ registers + the map step made to return at once on empty marks (~0.1 instead of 
 1.9 at most) = ~5.7-7.5 lines; left ~29.5 lines (~40,000 clocks): ~21 cells at a full set-up a half (1,864 a cell),
 ~28 at the minimal restart. The ring's loop as built (~0.85 line a half, ~2,300 clocks a cell) gives ~17.
 
+### 4.1 The recommended design against the code's worst case
+
+The code bounds the kinds and their frames, not where they are: positions follow input and the boss's patterns. The
+$2D half at its tightest code bound (every input-driven kind there at its largest frame at once; $30 and $2F at their
+48 together after the hit, the least the code allows since every live copy is at a different frame of its list):
+Richter 10 (fixed), whip 3, spark 1, dust 3, debris 1, Death 23, scythe 6, $2D 28, $2E 6, $30 + $2F 48 = **129**
+(119 beyond Richter's fixed cells). Split by the band line using where each kind is drawn in the runs ($2E only on lines
+32-79, the dust only on 138-155; measured, not from the code): above the line at most 126 (116 dynamic), below 123
+(113 dynamic). Against B's pools: the top band's T2 54 (with T3's spare 49 from the deterministic sets' 15 a frame in the
+fight: 103) is **short by 13**; the lower band's T4 54 (the gallop's tables keep no common spare) is **short by 59**.
+No layout of 64 KB meets this bound: a band names 128 cells on a line, and the bound per band with the deterministic
+sets' (top 116 + 10 + 15 = 141, lower 113 + 10 + 42 = 165) is over 128 in either band. What bounds a real frame is
+the game's own: the C draws at most 64 PC Engine sprites and the PC Engine shows 16 cells a line; the runs (1.3, 1.6, the $2D hit included) peak at 52 above and 44 below, inside B's 64 and 64.
+A piece with no place is not drawn and counted (the cart's counter +4), so the stress test measures the margin left.
+
 ## 5. Recommendation
 
 **B: two bands, each with its own common table, input-driven pieces dynamic per band, deterministic sets resident.**
@@ -280,11 +312,33 @@ index in both; OBSEL's lower values (base T4); the reservation (back to 0); Rich
 **Also, from the costs:** MoveMap returning at once when its marks are empty (3.7 lines a frame back), OAM sent only
 when the table changed (as now), the ring's loop tightened toward the hardware's 0.51-0.68 line a half.
 
-**Open items, measured or from the code, for the build:**
-- The first two game frames ask 135 OAM entries (the 16 x 64 tree trunk; census): 7 over 128.
-- The original shows 16 cells (32 slivers) a line and drops the rest; the stage asks up to 48 slivers on a line in the
-  $2D half: the port must cull as the PC Engine does to match it (not done now).
-- Not run: the $2F/$30 overlap after $2D is hit (the code's 48 is in the bound), the stage's ending, the continue
-  screen. A scripted run that hits $2D should confirm the $2D half's numbers before the stress test.
-- The code's loose bound (every kind's worst frame at once, in one band) exceeds any 64 KB layout; B's margins are
-  measured, under Jeff's headroom-plus-stress ruling.
+**Open items for the build:** the stage-clear sequence's run (pending its script); the continue screen (the cart
+never reaches game over: a playability finding); the two hardware limits (section 6).
+
+## 6. The two hardware limits the port reproduces exactly (`limits.py`, the six runs and the forced hit)
+
+**OAM: 135 objects in the set-up frames.** In every run game frames 1 and 4 (the frames whose flickering objects all
+show: $2B18 bit 4 draws an object every other frame by its slot's parity) put 49 PC Engine sprites on the picture: the
+HUD (9 SNES objects) and kind $21's nine columns, each three 16 x 64 strips and a 16 x 32 (14 16 x 16 objects a column,
+126). With the 16 x 16 / 32 x 32 pair that is **135 SNES objects, 7 over 128**; the columns are 32 pixels apart, so no
+two strips pair into 32-wide objects. No other frame of the runs is over 128. Native and exact: OBSEL's size pair
+is chosen per frame (the table's OBSEL value, written in the vertical blank) and the frames over 128 use **16 x 32 /
+32 x 32** (size 7): a 16 x 64 strip is two small objects, a 16 x 32 one, a 32 x 32 one large: **68 objects**. It needs
+the strips' cells stacked in VRAM as their sprites stack (each 16 x 32 small object reads a cell and the cell below
+it; kind $21 frame 9 and the HUD are deterministic, placed at build time) and blank tiles under a 16 x 16 or 32 x 16
+piece shown in such a frame (the HUD's two 32 x 16 pieces: two blank cell pairs). The writer counts the frame's
+objects as it goes and sets the pair; the build checks that every frame where that can happen is one it laid out
+(here only g 1 and 4 of the stage's start).
+
+**The PC Engine's line limit: 16 cells a line, in SAT order.** The original shows the first 16 cells (32 slivers) of
+each line in SAT order and drops the rest of that line; the SNES would show up to 32 objects and 34 slivers, so
+without help it shows what the PC Engine dropped, and where the game asks more than 34 slivers (up to 52 measured in
+the $2D half) it drops others. Measured: something dropped in **129 frames of 58,217 (0.22%)**, 1,555 lines; SNES objects
+shown on some of their lines but not all **at most 12 a frame** (404 in all). Native and exact: the SA-1's writer counts
+PC Engine cells per line in SAT order as it writes the table (a 224-entry count, each sprite adding its width in
+cells over its lines; a coarse 16-line pass first, the per-line pass only where a row can reach 16, so the 99.8% of
+frames that drop nothing cost a few hundred cycles), omits the SNES objects wholly on dropped lines, and for an object
+shown on some of its lines gives it a row-clipped copy of its cells (the dropped rows transparent) from the dynamic
+pool, as the flatten's clip copies did before. After it no line holds more than 16 cells: at most 16 SNES objects
+and 32 slivers, inside the SNES's 32 and 34. Its cost in the pool: up to 12 cells (48 if all were 32 x 32) in 0.22% of
+frames.

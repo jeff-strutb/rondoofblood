@@ -638,6 +638,41 @@ from the object's animation list and timer, which name it exactly unless the gam
 a new state). Then the preload is wasted, its places are freed as any unit not drawn, and the new frame loads at its
 change as today.
 
+### 3.15 Correction: 3.14's margins do not hold
+
+**3.14 was wrong.** Its preload knew each object's next frame and its place in the next table exactly. Its runs
+were the older cart's, where no stress seed reached the skull. On the allocator's own cart (step A, ccfc5337 on
+snes-4c-alloc), three seeds reach the skull (1, 3 and 12, by the tracer's watch).
+
+The accounting used here:
+- **Step A's runs** were traced again; the trace reproduces byte for byte.
+- **The demand** is the units each table draws (cunits.py, the tables now matched to the game's states in order
+  across a restart) and the units the cart re-uploads.
+- **The realistic preload** (cunits.py per_table_ahead) reads each listed object's upcoming frames from its list,
+  step and timer. The lists are: Death's by state ($B612, $B6A4, $B6DA, $B79A; state 11 left out, it changes list),
+  $2F's $C076, $30's $C0FC. Checked against the traces, Death's next frame is predicted in all 4,181 of seed 1's
+  changes. The preload takes the units at the object's place in this table.
+
+| form | no input | seeds 1-4 | skull kills (seeds 1, 3) |
+|---|---|---|---|
+| two a start, no preload | margin 4,066 | 1-2 vertical blanks over each, to -11,011 | -4,399, -5,475 |
+| two a start, preload over 3 tables | -7,118 (3 over) | 6-15 over | 16 over each |
+| three a start (an HDMA channel freed) | 5,258 | 1 over each, to -9,323 | -2,711, -4,035 |
+
+**The preload makes it worse:** a place one table ahead misses the band, and the preloads add uploads. **No form
+reaches 0 late on these runs.** The largest vertical blanks hold 74-88 halves (5,600 bytes, about 34 lines of DMA
+alone). The largest on seed 3 is 78 halves, of which:
+- 40 are pieces across the band line, each cell sent to T2 and T4;
+- 16 are Richter's cells, re-uploaded as his frame changes in the same table as Death's.
+
+**Keeping units resident until their places are wanted** (least recently drawn evicted first; not Jeff's "freed at
+count 0") is worse too: the pool fills, row runs break, and every seed goes over (to -7,767).
+
+What remains is a decision on the demand or on the room (reported; not built):
+- a per-table band line where the fewest pieces cross it;
+- a shorter picture, more vertical blank (about 2 halves a line);
+- the atomic show's skip as the fallback: a table shown a vertical blank later, never torn.
+
 ## 4. Candidate designs, computed against the demand
 
 All keep BG1 in T0 (map) and T1 (tiles): the measured background never needs more, and stage 0's map changes

@@ -22,8 +22,8 @@ import poolsim as P
 DYN = {1, 3, 4, 8}
 
 
-def units(game, irf, ordered=False, kinds=None):
-    """kinds: a set of object kinds: only their units (the preload's)"""
+def units(game, irf, ordered=False, kinds=None, slots=None):
+    """kinds: a set of object kinds: only their units (the preload's); slots: only those objects'"""
     out, n = ({} if ordered else set()), 0
     for e in W.write(game, irf):
         if e.get("bad"):
@@ -41,6 +41,8 @@ def units(game, irf, ordered=False, kinds=None):
             if e["set"] not in DYN:
                 continue
             if kinds is not None and game[0x750 + e["slot"]] not in kinds:
+                continue
+            if slots is not None and e["slot"] not in slots:
                 continue
             band = 0x1000 if y + sz <= 118 else 0x2000 if y >= 122 else 0x3000
             u = (cell & 0x1FF) | (0x8000 if big else 0) | band
@@ -139,3 +141,93 @@ def main():
 
 if __name__ == "__main__":
     main()
+
+
+# ---- the preload's lookahead (ANALYSIS-STAGE0.md 3.16): each listed object's upcoming frames from its animation
+# list, its step and its timer ($3408, $3460: a trace NAME 403408 B0 3000 40 of the same run), units at its place now
+LISTS = {0x27: {3: 0xB612, 4: 0xB6A4, 5: 0xB6DA, 6: 0xB6DA, 7: 0xB6DA, 8: 0xB79A, 9: 0xB6DA, 10: 0xB6DA},
+         0x2F: {None: 0xC076}, 0x30: {None: 0xC0FC}}
+_rd = None
+
+
+def list_byte(addr):
+    global _rd
+    if _rd is None:
+        sys.path.insert(0, os.path.join(os.path.dirname(HERE)))
+        sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(HERE)), "rondo"))
+        import codemap
+        import native
+        disc = codemap.Disc()
+        mem = native.stage_memory(codemap.Memories(disc))
+        _rd = lambda a: (lambda d: disc.buf[d] if d >= 0 else 0)(mem.at(0x70 if a < 0xC000 else 0x71, a & 0x1FFF))
+    return _rd(addr)
+
+
+def upcoming(kind, state, step, timer, window):
+    """[(tables ahead, frame)] of the changes within window game frames (one step a game frame)"""
+    lists = LISTS.get(kind)
+    if not lists:
+        return []
+    lst = lists.get(None, lists.get(state))
+    if lst is None:
+        return []
+    out, t, k = [], timer + 1, step
+    while t <= window:
+        h = list_byte(lst + 2 * k)
+        if h == 0:
+            k = 0
+            h = list_byte(lst)
+        f = list_byte(lst + 2 * k + 1)
+        out.append((t, f))
+        t += h
+        k += 1
+    return out
+
+
+def per_table_ahead(objt, animt, pct, window=3):
+    """table -> the units the listed objects will want within window tables (their frames ahead, at their places now)"""
+    P, A = open(objt, "rb").read(), open(animt, "rb").read()
+    NP, NA = 0x930, 0xF0
+    states, last = [], None
+    g = tick = None
+    for f in range(min(len(P) // NP, len(A) // NA)):
+        p, a = P[f * NP:(f + 1) * NP], A[f * NA:(f + 1) * NA]
+        ob, ir = p[:0x8F0], p[0x8F0:]
+        mode, t = ir[0x30], ir[0x32]
+        if mode != 5:
+            g = None
+            tick = t
+            continue
+        g = 0 if g is None else g + ((t - tick) & 0xFF)
+        tick = t
+        if g == last:
+            continue
+        last = g
+        states.append((g, ob, t, a))
+    gm = gmap(pct)
+    out = {}
+    k = 0
+    for s_ in sorted(gm):
+        gl = gm[s_]
+        j = k
+        while j < len(states) and states[j][0] & 0xFF != gl:
+            j += 1
+        if j - k > 64 or j >= len(states):
+            continue
+        k = j
+        g_, ob, t, a = states[j]
+        want = {}
+        for x in range(0x58):
+            kind = ob[x]
+            if kind not in LISTS or not ob[0x318 + x]:
+                continue
+            for ahead, fr in upcoming(kind, ob[0x58 + x], a[x], a[0x58 + x], window):
+                game = bytearray(0xC000)
+                game[0x750:0x750 + 0x8F0] = ob
+                game[0x750 + 0x318 + x] = fr
+                irf = bytearray(0x200)
+                irf[0x32] = t
+                for u in units(bytes(game), bytes(irf), ordered=True, slots={x}):
+                    want.setdefault(u, ahead)
+        out[s_] = want
+    return out

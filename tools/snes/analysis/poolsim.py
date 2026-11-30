@@ -264,6 +264,9 @@ def check(new, snap):
 
 
 NOMERGE = "--nomerge" in sys.argv
+AHEAD = sys.argv[sys.argv.index("--ahead") + 1] if "--ahead" in sys.argv else None   # the animation trace
+WINDOW = int(sys.argv[sys.argv.index("--window") + 1]) if "--window" in sys.argv else 3
+LAZY = "--lazy" in sys.argv             # units kept until their places are wanted (not freed at count 0)
 PRELOAD = "--preload" in sys.argv       # Death's next frame loaded ahead (option 1)
 PRE_KINDS = {int(k, 16) for k in sys.argv[sys.argv.index("--kinds") + 1].split(",")} if "--kinds" in sys.argv \
     else {0x27}
@@ -425,6 +428,7 @@ def account3(objt, path):
     new_, other, snap, vbs = tables(path)
     per_u = C.per_table(objt, path)
     pre_u = C.per_table(objt, path, kinds=PRE_KINDS) if PRELOAD else {}
+    ahead_u = C.per_table_ahead(objt, AHEAD, path, WINDOW) if AHEAD else {}
     # the spread preload: Death's units new at a frame change (in the next table, not the one before) shared over
     # the SPREAD tables before it while his frame holds (each table a share, kept resident until the change)
     spread = collections.defaultdict(list)
@@ -443,6 +447,7 @@ def account3(objt, path):
                     for t2 in range(t, c):       # placed at t, kept for the tables up to the change
                         spread[t2].append(u)
     pool = Pool("runs", [])
+    lastdrawn = {}
     fails, per = [], collections.defaultdict(lambda: collections.defaultdict(set))
     cellat = collections.defaultdict(lambda: collections.defaultdict(dict))
     peak = [0, 0]
@@ -450,9 +455,15 @@ def account3(objt, path):
         us = per_u[s]
         # the preload: Death's units of the next table, placed now (uploaded with this table) and kept for it
         pre = spread.get(s, []) if PRELOAD else []
+        if AHEAD:                                # the lookahead: what the listed objects will want, best effort
+            pre = [u for u in ahead_u.get(s, {}) if u not in us]
         keep = set(us) | set(pre)
-        for u in [u for u in pool.where if u not in keep]:
-            pool.drop(u)
+        if LAZY:                                 # kept until their places are wanted (least recently drawn first)
+            for u in us:
+                lastdrawn[u] = s
+        else:
+            for u in [u for u in pool.where if u not in keep]:
+                pool.drop(u)
         near = None
         fresh = set()
         for u in list(us) + pre:
@@ -460,6 +471,12 @@ def account3(objt, path):
                 continue
             fresh.add(u)
             got = pool.place(u, near if not u & 0x8000 else None)
+            while got is None and LAZY:          # evict the least recently drawn unit this table does not draw
+                old_ = [x for x in pool.where if x not in keep]
+                if not old_:
+                    break
+                pool.drop(min(old_, key=lambda x: lastdrawn.get(x, -1)))
+                got = pool.place(u, near if not u & 0x8000 else None)
             if got is None:
                 if u in us:
                     fails.append((s, u))      # a drawn piece with no place (a preload with none just waits)

@@ -14,7 +14,8 @@ console's settings (3bd15b36: no blur, VRAM blocking on, entropy None).
 | `overhead.py` | of the translated code's samples, the share that is the translation's own expansion (code longer than the original instruction: compare chains for pointer jumps, data-bank switches for overlay tables, NativeTst, flag guards), per set and routine |
 | `hotram.py` | which game RAM the translated code's time touches (BW-RAM work RAM, I-RAM zero page), by region |
 | `frametime.py` | the cart's own frame log (sa1.s TimeLog/TimeK/SaFrames) over a run: frames finished against vertical blanks, frame-time median, 90th percentile, maximum |
-| `speedmodel.py` | the frame times and frames finished to expect after each step, from the two above |
+| `speedmodel.py` | the frame times and frames finished to expect after each step, from the two above (uniform: the whole run's shares) |
+| `frameprof.py` | the profile split into frames (a frame is an unbroken run of busy samples between idle ones), scaled to the normal build's timing; per frame that runs past a vertical blank its time by class, and the frames still over after each step: the path to 0 |
 
 Runs: `tools/snes/play/stage_clear.txt` (the whip through the stage's end and a restart) and no input, 3,000
 frames each, a normal and a profile build, BW-RAM and I-RAM dumped every 50 frames.
@@ -26,7 +27,8 @@ frames each, a normal and a profile build, BW-RAM and I-RAM dumped every 50 fram
 | | share of all samples |
 |---|---|
 | idle (KernelIdle: waiting for the next frame interrupt) | 32.5% (30.3%) |
-| the sprite writer, native (objsprites.s 41.6%, vram.s 3.1%) | 44.7% (46.0%) |
+| the sprite writer, native (objsprites.s) | 41.6% (42.9%) |
+| PC Engine VRAM words edited in place, decoded into SNES cells at run time (vram.s) | 3.1% (3.1%) |
 | translated game code (game.s units and their R_/E_/L_ entries) | 16.6% (17.2%) |
 | raster.s (bands from PC Engine scroll writes) | 2.1% |
 | map.s (BAT shadow, fold, BAT reads) | 1.6% |
@@ -40,8 +42,9 @@ frames (148) ran past a vertical blank; they fall in two groups:
 - **just over** (263-288 lines, about half of them): the stage's start (raw 150-300) and raw 1,850-2,250;
 - **long** (470-556 lines, nearly two frames): 47 of them in the stage title (sub-mode 5, raw 1,000-1,150), where
   the sprite writer is 60% of the busy time (Objects 18%, Emit 8%, OamHigh 7%, Finish 5% of all samples).
-In the 50-frame chunks with the most overruns the busy time is 70% sprite writer and 22% translated code; in the
-chunks with none, 64% and 28%.
+Split frame by frame (frameprof.py), the frames that overrun spend their time on: the sprite writer 53.5%, the VRAM
+edits 19.1%, plain translated code 14.8% and its expansion 4.4%, raster 3.2%, colours 2.0%, the frame interrupt 1.2%,
+the map 1.0% (no input: 52.1%, 20.9%, 14.7%, 4.1%, 3.1%, 2.0%, 1.2%, 1.1%).
 
 **Measured cost of memory to the SA-1** (a scratch build only: 4,096 `lda abs` / `dex` / `bne` at the SA-1's start,
 timed on its own H/V counters): 18.0 master clocks a pass reading I-RAM, 20.0 reading BW-RAM, 20.0 reading ROM. A
@@ -101,44 +104,65 @@ Two shared files need a rule before both start:
 | Layer (file, routines) | What it does today | Share | The native design |
 |---|---|---|---|
 | **BG map shadow and fold** (map.s: NativeMapWrite, MapPut, NativeFoldHV, MapFold, BatShape; video.s NativeTileWord/NativeBatEntry; map.s NativeBatRead for terrain) | the game writes BAT entries (PC Engine VRAM words, 64 x 64 in stages, other shapes folded); each goes to BatWords (8 KB, the game's VRAM as written) and, converted, to MapBuf and MapCol (8 KB each); the game's terrain reads (TerrainTileRead) read BatWords back | 1.6% (NativeBatRead 0.86%, MapPut 0.30%, NativeFoldHV 0.19%, NativeMapWrite 0.15%) | the stage's map converted at build time into SNES tilemap entries and a separate collision table (the attribute byte the terrain code wants, per tile); the map-drawing code hand-ported to emit SNES entries from that data (no BAT, no fold); terrain reads the collision table directly. Demand: the column or row the scroll brings in (64 entries) per band that moves; capacity: the S-CPU moves 4.6 lines of map a vertical blank today (STAGE-PLAYBOOK) |
-| **Colours per write** (video.s NativeColour; palette.s Native_LoadPackedPalette; SprPalShadow, CgBuf) | each VCE write (GRB, 3 bits a component) converted to BGR 5 bits at run time; palettes mapped p AND 7 | 0.5% (NativeColour 0.37%, palette.s 0.15%) | palettes and their fade and flash steps converted at build time to CGRAM words, by the census's per-stage palette assignment (more than 8 on screen: HDMA bands or merging, per the playbook); the game's palette loads post a palette number; demand: stage 0 uses 3 BG and 9 sprite palettes (CENSUS.md); capacity: 8 + 8 |
+| **Colours per write** (video.s NativeColour; palette.s Native_LoadPackedPalette; BgPalShadow, CgBuf; SprPalShadow and objsprites.s PalSlot) | each VCE write (GRB, 3 bits a component) converted to BGR 5 bits at run time, one colour at a time. Background colours into BgPalShadow/CgBuf (stage 0's palettes 0-2). Sprite colours into SprPalShadow, the PC Engine's 16 sprite palettes as SNES words; the sprite writer then gives up to 8 of them SNES palettes per table (PalSlot) and copies their colours into SprCg | 1.5% (NativeColour 0.37%, palette.s 0.15%, PalSlot 1.0%); the first frame after a load: 251 lines of NativeColour, 66 of LoadPackedPalette | palettes and their fade and flash steps converted at build time to CGRAM words, by the census's per-stage palette assignment (more than 8 on screen: HDMA bands or merging, per the playbook); the game's palette loads post a palette number; demand: stage 0 uses 3 BG and 9 sprite palettes (CENSUS.md); capacity: 8 + 8 |
+| **PC Engine VRAM words edited in place** (vram.s: SetVramAddresses, AndVramData, OrVramData, MaskVramRowsRandom, ClearStageBitRows, BlendStageTileRows, NVCellPlace, NVGetN, NVPutN) | the stage's effects read and write PC Engine VRAM words (the VDC's read and write addresses); each word is decoded at run time to the BAT or to two bytes of an SNES sprite cell (a cell copied out of ROM into the pool first, its slot uploaded again) | 3.1% of all samples, **19-21% of the frames that overrun** (Death's arrival mask, MaskVramRowsRandom; Richter's death rows, ClearStageBitRows) | the edits done on SNES-form graphics: the cells the effect touches held in the SNES's format in BW-RAM and edited there by routines written for that format (a row of an SNES cell's planes instead of a PC Engine word), or by the SA-1's character conversion DMA from a linear bitmap (as L3 for the continue screen's letters, ANALYSIS-STAGE0.md 1.5). Build-time images (L2) suit only the deterministic edits: MaskVramRowsRandom masks with the generator's state (zRandom2, zRandom3 ORed in), so its images are not a function of its step. Demand: MaskVramRowsRandom $40 words a call, ClearStageBitRows four words a call, four calls (ANALYSIS-STAGE0.md 1.3); capacity: the vertical blank's cell ring (~170 bytes a line) |
 | **Raster bands from PC Engine scroll writes** (raster.s: NativeRasterFrame, the Effect handlers, ScrollCloseTo, ScrollEv, FoldCur) | the original's raster-interrupt steps rerun per frame to rebuild the scroll writes it would have made at each compare line, then HDMA tables (scroll, TM) from them; LateFrame reruns them inside a late frame (58d4a0c3 fixed its step count) | 2.1% | effect $0C (stage 0's only effect in play) has fixed band lines (63, 16, 48, 56, 41): the HDMA table's line counts fixed at build time, the five scroll values copied from the game's band variables (ScrollBgx/Bgy) each frame: about 25 bytes, no step model; other effects likewise per effect from the decompilation. Capacity: 8 HDMA channels, 3 used (5 scroll, 6 TM, 7 OBSEL) |
 | **The PC Engine memory map in BW-RAM** (native.py Homes: bank $40 laid out at the PC Engine's logical addresses, other window banks in $41-$43 at their window offsets; translated copies per MPR state; POINTERS and db_runs: data-bank switches for overlay tables) | every translated instruction addresses memory as the PC Engine did; a routine is translated once per set of banks it is reached under (22,123 copies of 18,350 instructions, 1.21 each); reads of an overlay's tables switch the data bank (pea/plb) around them | part of the expansion above (23% of the translated samples); the code bank is full (60,132 of 64 KB) | hand-ported routines address their data where the build places it: game state by use (below), overlay tables in ROM read with long addressing or a fixed data bank per routine, no MPR copies. Each ported set frees its copies from the code bank |
 | **The PC Engine frame/vsync model** (frame.s: Native_FrameInterrupt, LateFrame, the KernelIdle loop; sa1.s) | the game's logic runs inside the SA-1's frame interrupt like the PC Engine's vertical-blank interrupt; a frame still running at the next one takes LateFrame (the logic loses that frame; the raster steps rerun); NextRandom and zFrameTick step only in a frame that runs | frame.s 1.0% busy, plus the idle loop | a native main loop: the S-CPU's vertical blank posts a frame; the SA-1 runs the frame's logic, then the raster and sprite builds, and hands the frame over. The game-visible counters keep their exact semantics (zFrameTick, NextRandom once per frame run, zFrameCount per vertical blank: nothing in the game reads the last but raster effect 8), so behaviour is unchanged; LateFrame's video work moves to the S-CPU (it already owns the vertical blank) |
 | **Where game state lives** | zero page in I-RAM; work RAM $2000-$3FFF (object arrays, stage variables) in BW-RAM bank $40 at its PC Engine addresses | 21.3% of the translated instructions' samples touch BW-RAM | measured: a BW-RAM byte costs the SA-1 one cycle more than I-RAM; I-RAM free: 930 bytes ($045E-$07FF) never nonzero in 120 dumps across both runs. The ten hottest object arrays (880 bytes) fit, covering 74% of the translated code's object-array accesses; the sprite writer reads the same arrays (its share is not separated here) |
 
-## 3. What it buys
+## 3. What it buys: the path to 0 late frames
 
-speedmodel.py: each step's removed share of the samples shortens every frame in proportion to the busy time (67.5%;
-no input 69.7%); a frame of t lines takes ceil(t / 262) vertical blanks. The profile is a whole-run average, so this
-is an estimate per step; the measured numbers are the first line.
+Jeff's bar (the playbook): no late frames, 0 game frames over budget. frameprof.py splits the profile into frames
+(scaled to the normal build's timing: its median over the profile build's, 0.863; no input 0.874) and removes each
+step's share from each frame that overruns, at what the native replacement is estimated to still cost (raster 15%,
+the VRAM edits 10%, the rest 0). Two load frames with the display off (the stage's start and the restart: 6,125 and
+2,872 lines, the whole map drawn, the pools reset) are counted apart; whether they count against the bar is Jeff's to
+say (the original's loads take several frames with the display off too).
+
+| After | Game frames over 262 lines (whip) | (no input) |
+|---|---|---|
+| today (the profile's frames, scaled) | 270 | 245 |
+| the translation's expansion gone (porting sets A-D) | 171 | 175 |
+| raster bands from build-time tables | 106 | 107 |
+| BG map in SNES form, terrain from a collision table | 96 | 99 |
+| colours at build time (both sides) | 86 | 90 |
+| NativeTst gone | 86 | 88 |
+| the VRAM edits at build time | 41 | 44 |
+| **the sprite writer, in those frames** | **0** | **0** |
+
+The last step's demand, frame by frame: in the 41 frames left (44 with no input) the sprite writer has to give up a
+median 18 lines (9% of its time in that frame; no input 40, 16%), 90th percentile 129 (44%), the worst 604 (90%).
+The frames with the most left:
+- 604 over: the first frame after a load: NativeColour 251 lines, the sprite pool's re-upload (UnitIx 224, DynReup
+  209), LoadPackedPalette 66: colours at build time take the first and last; the pool's re-upload after a load is the
+  sprite writer's (proposed: done in the load's display-off frames, where it costs no game frame);
+- 168 over: Death's arrival mask (NVCellPlace 180, NVPutN 110, MaskVramRowsRandom 108): the VRAM edits' step taken
+  at a 10% keep; the SNES-form edit's real cost decides whether this frame clears;
+- 129-135 over: the sprite writer's own work (Objects ~90, Emit, OamHigh, Finish, DynFree) at the title and the
+  stage's start.
+
+The uniform model (speedmodel.py: each step's whole-run share off every frame) gives the frames finished:
 
 | After | Removed (cumulative) | Median | 90th | Max | Frames finished of 2,850 |
 |---|---|---|---|---|---|
 | measured today | | 182 | 244 | 556 | 2,640 (92.6%) |
 | set B (objects) | 3.14% | 173 | 232 | 530 | ~2,708 (95.0%) |
-| + set A (Richter) | 3.36% | 172 | 231 | 528 | ~2,711 (95.1%) |
-| + set C (stage frame) | 3.59% | 172 | 231 | 526 | ~2,712 (95.2%) |
-| + set D (modes, kernel) | 3.62% | 172 | 230 | 526 | ~2,712 (95.2%) |
+| + sets A, C, D | 3.62% | 172 | 230 | 526 | ~2,712 (95.2%) |
 | + the ten hottest object arrays in I-RAM | 3.94% | 171 | 229 | 523 | ~2,720 (95.4%) |
-| + raster bands from build-time tables | 5.70% | 166 | 223 | 509 | ~2,733 (95.9%) |
-| + terrain from a build-time collision map | 6.56% | 164 | 220 | 501 | ~2,736 (96.0%) |
-| + colours at build time | 7.08% | 162 | 218 | 497 | ~2,738 (96.1%) |
-| + BG map in SNES form | 7.62% | 161 | 216 | 493 | ~2,743 (96.2%) |
+| + raster, terrain, colours, BG map | 7.62% | 161 | 216 | 493 | ~2,743 (96.2%) |
 
-No input: 94.7% measured, ~96.7% after set B, ~97.4% after everything.
-
-**What this says.** Completing CLAUDE.md's rule for stage 0's code and layers is worth about 7.6% of the SA-1's time
-and takes frames finished from 92.6% to about 96%; set B alone gives most of it, the object dispatch most of that.
-Every frame finishing needs about half the frame time gone (the model: x0.47; 99% at x0.51), which porting cannot
-reach: the rest is the sprite writer (45% of all samples, 60-70% of the busy time in the frames that overrun, and
-the title's 47 two-frame frames). That is the sprite session's area; this analysis gives it the frames to look at
-(the title, raw 1,000-1,150; the stage's start and raw 1,850-2,250).
+**What this says.** Porting the translated code and replacing the PC Engine-shaped layers (the VRAM edits among
+them, the largest single layer in the frames that overrun) takes the late game frames from 270 to 41. The rest is
+the sprite writer's, frame by frame: about 9% of its time in the median late frame, under half in nine of ten, and
+the first frame after a load (the pool's full re-upload), which moves to the load's display-off frames. That gives 0.
 
 ## Not settled here
 
 - The sprite writer's share of BW-RAM accesses (it reads the same object arrays): it would raise the I-RAM gain.
-- The model is uniform; a per-frame profile (samples split by the frame interrupt's entry) would replace it with
-  measured gains on the frames that overrun.
+- frameprof.py's per-frame removal still assumes each class shrinks evenly within a frame; the keep fractions for the
+  raster tables and the VRAM edits (15%, 10%) are estimates until those designs are built and measured.
+- The profile build runs slower than the cart (its line interrupt); its frames are scaled by the measured medians'
+  ratio, so a frame within a few lines of 262 may land either side.
 - The continue screen's video (ANALYSIS-STAGE0.md 1.5) and the unwritten natives no run reaches (raster effects 6-8
   and 11-31, SaveVramToRam, AdpcmLoadFixed, three loose 0251 routines) are outside the 973 and the shares above.

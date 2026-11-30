@@ -32,6 +32,13 @@
 .export Native_RichterCrouchStep0_A8AA, Native_RichterOnMarkedFloor_ABA0, Native_RichterOnMarkedFloor_ABA2
 .import NJ_PlayerStartHandlers, NJ_PlayerStateHandlers, NJ_PlayerStandHandlers
 .import NJ_HitReactionHandlers, NJ_RichterCrouchHandlers, NJ_RichterHurtSteps, NJ_RichterHurtByState
+.export Native_RichterReadUnderFeet, Native_RichterReadAbove, Native_RichterReadOnScreen, Native_RichterReadIfOnPage, Native_RichterUpHeld
+.export Native_RichterJumpOrClimb, Native_RichterJumpPressed, Native_RichterHasNoFooting, Native_RichterLadderCheck, Native_RichterLadderPoint
+.export Native_RichterLedgeCheck, Native_RichterLedgeLow, Native_RichterLedgeHigh, Native_RichterLandOnFloor, Native_RichterColumnsBlocked
+.export Native_RichterFloorOddScreen, Native_RichterLowColumnsBlocked, Native_RichterWallPushed, Native_RichterFloor, Native_RichterReadPad
+.export Native_RichterClearPadOverrides, Native_RichterAnimationWait, Native_RichterAnimationRunning, Native_RichterAnimationTick, Native_RichterFaceByPad
+.export Native_RichterNoteItemPress, Native_RichterLatchButtons, Native_RichterLatchBits, Native_RichterUseItemOrUpPress, Native_RichterUseItem
+.export Native_RichterUseItemSix, Native_RichterUseItemSeven, Native_RichterFindItemOut, Native_RichterUseItemEight
 .export Native_RichterReplaceSlotsOneTwo, Native_RichterClearSlotKindFour, Native_RichterStateHurt, Native_RichterHurtStart, Native_RichterHurtFromStand
 .export Native_RichterHurtKnockUp, Native_RichterHurtDown, Native_RichterHurtFromCrouch, Native_RichterHurtInAir, Native_RichterHurtClimbKindFive
 .export Native_RichterHitSoundAndEffects, Native_RichterHitEffects, Native_RichterHurtKindFour, Native_RichterHurtKnocked, Native_RichterHurtLandSound
@@ -1576,3 +1583,456 @@ RHDS_at0:
     rts
 RHDS_at1:
     jmp Native_RichterStand
+
+; BBS / BBR (the HuC6280's branch on a zero-page bit) with A and every flag kept: the bit tested, A and the flags
+; taken back, then the branch.
+.macro BBSK mask, zp, target
+    .local no
+    php
+    pha
+    lda z:zp
+    and #mask
+    beq no
+    pla
+    plp
+    jmp target
+no:
+    pla
+    plp
+.endmacro
+.macro BBRK mask, zp, target
+    .local no
+    php
+    pha
+    lda z:zp
+    and #mask
+    bne no
+    pla
+    plp
+    jmp target
+no:
+    pla
+    plp
+.endmacro
+
+; ---- player_terrain.s (01BA:248-01BC:3C1; src/rondo/object/player_terrain.c): his terrain reads and ledges.
+Native_RichterReadUnderFeet:                ; 01BA:248: the terrain $1E below him
+    lda a:OBJ_X_LO
+    sta z:zTemp00
+    lda a:OBJ_Y_LO
+    clc
+    adc #$1E
+    jmp Native_RichterReadBelow
+Native_RichterReadAbove:                    ; 01BB:6D2: row A on the screen above (C set: still on the map)
+    sta z:zTemp02
+    lda #$00                    ; CLA (C kept for the ADC)
+    adc #$FF
+    sta z:zTemp03
+    beq :+
+    jmp Native_RichterReadBelow_B6E8
+:   jmp Native_RichterReadBelow_B6E3
+Native_RichterReadOnScreen:                 ; 01BB:6EA: row A on his screen
+    sta z:zTemp02
+    lda #$00                    ; CLA (C kept for the ADC)
+    adc a:OBJ_Y_HI
+    sta z:zTemp03
+    jmp Native_RichterReadBelow_B6E3
+Native_RichterReadIfOnPage:                 ; 01BB:6F4
+    beq :+
+    jmp Native_RichterReadBelow_B6E8
+:   jmp E_126806_8006__6A6B6D6E ; StageVecTerrainTileRead
+Native_RichterUpHeld:                       ; 01BC:068: C up held (bit 6); A and the other flags kept
+    BBSK $40, zPadHeld, RUH_at0
+    clc
+    rts
+RUH_at0:
+    sec
+    rts
+Native_RichterJumpOrClimb:                  ; 01BC:06F: a jump pressed; with up held, the ladder; on into
+    jsr Native_RichterJumpPressed           ; RichterJumpPressed
+    bcc RJP_at0
+    stz a:PadForcedPressB
+    TSTK $40, z:zPadHeld
+    beq RJP_at1
+    jmp Native_RichterLadderCheck
+Native_RichterJumpPressed:                  ; 01BC:07E: C button 1 just pressed (bit 0); A and the other flags kept
+    BBSK $01, zPadPressed, RJP_at1
+RJP_at0:
+    clc
+    rts
+RJP_at1:
+    sec
+    rts
+Native_RichterHasNoFooting:                 ; 01BC:085
+    jsr Native_RichterFloorCheck
+    bcc RHNF_at0
+    jsr Native_RichterSolidUnderColumn
+    beq RHNF_at1
+RHNF_at0:
+    sec
+    rts
+RHNF_at1:
+    clc
+    rts
+
+; RichterLadderCheck (01BC:093): a ladder under him: from $18 below, eight pixels at a time, the first cell without
+; terrain bit 0, then the cell above it with bits 0 and 2 clear.
+Native_RichterLadderCheck:
+    lda a:CameraMode
+    cmp #$01
+    beq RLC_at0
+    lda a:CameraMode
+    cmp #$18
+    beq RLC_at1
+    lda a:OBJ_Y_HI
+    bne RLC_at0
+    lda a:OBJ_Y_LO
+    cmp #$B0
+    bcs RLC_at0
+    lda #$18
+    sta z:zTemp10
+    stz z:zTemp11
+    jsr Native_RichterLadderPoint
+    bne RLC_at0
+    jsr E_126806_8006__6A6B6D6E ; StageVecTerrainTileRead
+    and #$01
+    bne RLC_at0
+    bra RLC_at2
+RLC_at4:
+    jsr Native_RichterLadderPoint
+    bne RLC_at0
+    jsr E_126806_8006__6A6B6D6E
+    and #$01
+    bne RLC_at3
+RLC_at2:
+    lda #$08
+    clc
+    adc z:zTemp10
+    sta z:zTemp10
+    bcs RLC_at0
+    bra RLC_at4
+RLC_at3:
+    lda #$F8
+    clc
+    adc z:zTemp10
+    sta z:zTemp10
+    lda #$FF
+    adc z:zTemp11
+    sta z:zTemp11
+    jsr Native_RichterLadderPoint
+    jsr E_126806_8006__6A6B6D6E
+    and #$05
+    beq RLC_at1
+    bra RLC_at0
+RLC_at1:
+    sec
+    rts
+RLC_at0:
+    clc
+    rts
+Native_RichterLadderPoint:                  ; 01BC:0F2: zTemp00-03 his X and his Y plus zTemp10-11
+    lda a:OBJ_X_LO
+    sta z:zTemp00
+    stz z:zTemp01
+    lda a:OBJ_Y_LO
+    clc
+    adc z:zTemp10
+    sta z:zTemp02
+    lda a:OBJ_Y_HI
+    adc z:zTemp11
+    sta z:zTemp03
+    rts
+
+; RichterLedgeCheck (01BC:241), RichterLedgeLow (250), RichterLedgeHigh (264): a ledge to climb, low then high.
+Native_RichterLedgeCheck:
+    TSTK $01, z:zPlayerPush
+    bne RLGC_at0
+    jsr Native_RichterLedgeLow
+    bcs RLGH_at0
+    jsr Native_RichterLedgeHigh
+    bcs RLGH_at0
+RLGC_at0:
+    clc
+    rts
+Native_RichterLedgeLow:
+    jsr Native_RichterLowColumnsBlocked
+    beq RLGC_at0
+    and #$20
+    beq RLGL_at0
+    cpx #$02
+    bne RLGL_at1
+RLGL_at0:
+    BBRK $10, zPadHeld, RLGC_at0
+RLGL_at1:
+    stz z:zTemp01
+    sec
+    rts
+Native_RichterLedgeHigh:
+    jsr Native_RichterColumnsBlocked
+    beq RLGC_at0
+    and #$20
+    beq RLGH_at1
+    cpx #$02
+    bne RLGH_at2
+RLGH_at1:
+    BBRK $40, zPadHeld, RLGC_at0
+RLGH_at2:
+    lda #$01
+    sta z:zTemp01
+RLGH_at0:
+    sec
+    rts
+Native_RichterLandOnFloor:                  ; 01BC:27A
+    jsr Native_RichterFloorCheck
+    bcc :+
+    jmp Native_RichterLiftByColumn
+:   rts
+Native_RichterColumnsBlocked:               ; 01BC:2AD: the first of the first two columns read with bits $24
+    ldx #$00                    ; CLX (the LDA next sets the flags)
+RCB_at1:
+    lda a:RichterColumnHit,x
+    and #$24
+    beq RCB_at0
+    rts
+RCB_at0:
+    inx
+    cpx #$02
+    bne RCB_at1
+    rts
+Native_RichterFloorOddScreen:               ; 01BC:2BC: on an odd screen, column 0 at depth 0, then RichterFloorCheck's
+    php                                     ; end with the flags as they came
+    ldx #$00                    ; CLX
+    plp
+    stz a:RichterColumnRow,x
+    jmp Native_RichterFloorCheck_BAE1
+Native_RichterLowColumnsBlocked:            ; 01BC:2FF: the two low columns, $12 below him
+    php
+    ldx #$00                    ; CLX
+    plp
+RLCB_at1:
+    jsr R_RichterColumnOffset__6A6B6D6E
+    clc
+    adc a:OBJ_X_LO
+    sta z:zTemp00
+    lda a:OBJ_Y_LO
+    clc
+    adc #$12
+    jsr Native_RichterReadBelow
+    and #$24
+    beq RLCB_at0
+    rts
+RLCB_at0:
+    inx
+    cpx #$02
+    bne RLCB_at1
+    rts
+Native_RichterWallPushed:                   ; 01BC:367
+    lda z:zPlayerPushDepth
+    sta z:zTemp00
+    lda #$02
+    rts
+
+; RichterFloor (01BC:3C1): the floor under him found and stood on (lifted out by the column's depth, not above the
+; map's top); A 1 on a floor, 0 when none or a push carries him.
+Native_RichterFloor:
+    lda a:PlayerMayLeaveTop
+    bne RFL_at0
+    jsr Native_RichterReadColumns
+    jsr Native_RichterFloorCheck
+    bcc RFL_at0
+    jsr R_RichterColumnOffset__6A6B6D6E
+    clc
+    adc a:OBJ_X_LO
+    sta z:zTemp00
+    lda a:OBJ_Y_LO
+    clc
+    adc #$0E
+    jsr Native_RichterReadBelow
+    and #$81
+    beq RFL_at1
+    bmi RFL_at1
+    bra RFL_at0
+RFL_at1:
+    stz z:zTemp10
+    lda a:RichterColumnRow,x
+    bpl RFL_at2
+    dec z:zTemp10
+RFL_at2:
+    lda a:OBJ_Y_LO
+    sec
+    sbc a:RichterColumnRow,x
+    sta a:OBJ_Y_LO
+    lda a:OBJ_Y_HI
+    sbc z:zTemp10
+    sta a:OBJ_Y_HI
+    bmi RFL_at3
+    TST $20, z:zPlayerPush
+    bne RFL_at0
+    lda #$01
+    rts
+RFL_at0:
+    lda #$00
+    rts
+RFL_at3:
+    lda #$02
+    sta a:OBJ_Y_LO
+    stz a:OBJ_Y_HI
+    lda #$01
+    rts
+
+; ---- player_input.s (01BB:611-01BC:1EC; src/rondo/object/player_input.c): the pad, the animation tick, items.
+Native_RichterReadPad:                      ; 01BB:611: held, the four-frame history, pressed (bit 0 only after
+    lda z:zPadHeld                          ; four frames held off)
+    sta z:zPadPrevious
+    lda a:PadHistory+2
+    sta a:PadHistory+3
+    lda a:PadHistory+1
+    sta a:PadHistory+2
+    lda a:PadHistory
+    sta a:PadHistory+1
+    lda a:BiosPadState
+    sta a:PadHistory
+    sta z:zPadHeld
+    eor a:PadHistory+3
+    and a:PadHistory+2
+    and a:PadHistory+1
+    and a:PadHistory
+    and #$01
+    sta z:zTemp00
+    lda z:zPadHeld
+    eor z:zPadPrevious
+    and z:zPadHeld
+    and #$FE
+    ora z:zTemp00
+    sta z:zPadPressed
+    rts
+Native_RichterClearPadOverrides:            ; 01BB:64C
+    stz a:PadOverrides
+    stz a:PadOverrides+1
+    stz a:PadOverrides+2
+    stz a:PadOverrides+3
+    rts
+Native_RichterAnimationWait:                ; 01BB:659: while his animation runs, the caller's caller resumes
+    jsr Native_RichterAnimationRunning
+    beq RAW_at0
+    pla
+    pla
+RAW_at0:
+    rts
+Native_RichterAnimationRunning:             ; 01BB:660
+    jsr Native_RichterAnimationTick
+    lda a:OBJ_HURT_TIMER
+    cmp #$FF
+    rts
+Native_RichterAnimationTick:                ; 01BB:669
+    lda a:OBJ_HURT_TIMER
+    cmp #$FF
+    bne RAT_at0
+    rts
+RAT_at0:
+    dec a:OBJ_HURT_TIMER
+    beq :+
+    jmp E_0DDE93_B693__6A6B6D6E ; RichterSetAnimation_at0
+:   inc a:OBJ_ANIMATION_AT
+    jmp E_0DDE81_B681__6A6B6D6E ; RichterSetAnimation_at1
+Native_RichterFaceByPad:                    ; 01BB:7CA
+    lda z:zPadHeld
+    and #$A0
+    bne RFBP_at0
+    rts
+RFBP_at0:
+    stz a:OBJ_FACING_LEFT
+    and #$20
+    beq RFBP_at1
+    rts
+RFBP_at1:
+    inc a:OBJ_FACING_LEFT
+    rts
+Native_RichterNoteItemPress:                ; 01BB:7DD
+    TSTK $04, z:zPadPressed
+    bne RNIP_at0
+    rts
+RNIP_at0:
+    lda #$04
+    sta a:PadForcedPress
+    rts
+Native_RichterLatchButtons:                 ; 01BC:109, on into RichterLatchBits
+    lda z:zPadPressed
+    and #$02
+    jsr Native_RichterLatchBits
+    lda z:zPadPressed
+    and #$01
+Native_RichterLatchBits:                    ; 01BC:113
+    ora a:PadForcedPressB
+    sta a:PadForcedPressB
+    rts
+Native_RichterUseItemOrUpPress:             ; 01BC:11A, on into RichterUseItem
+    jsr Native_RichterUseItem
+    bcc RUIU_at0
+    rts
+RUIU_at0:
+    BBRK $02, zPadHeld, RUI_at0
+    TSTK $10, z:zPadPressed
+    beq RUI_at0
+    jmp R_RichterUseItemPaid__6A6B6D6E
+Native_RichterUseItem:                      ; 01BC:129, on into RichterUseItemPaid (134)
+    BBSK $02, zPadPressed, RUI_at1
+RUI_at0:
+    clc
+    rts
+RUI_at1:
+    lda z:zPadHeld
+    and #$10
+    bne :+
+    jmp E_0DE13D_B93D__6A6B6D6E ; RichterUseItemPaid_at0
+:   jmp R_RichterUseItemPaid__6A6B6D6E
+Native_RichterUseItemSix:                   ; 01BC:1B1, on into RichterUseItemSeven
+    jsr Native_RichterFindItemOut
+    beq :+
+    jmp E_0DE13D_B93D__6A6B6D6E ; RichterUseItemPaid_at0
+:   lda a:PlayerItemFirstUse
+    beq RUI6_at0
+    lda #$54
+    ldx #$06
+    jsr R_VecStartListChannelKind2__6A6B6D6E
+    lda #$07
+    ldx #$06
+    jsr R_VecStartScriptSlotKind1__6A6B6D6E
+    stz a:PlayerItemFirstUse
+RUI6_at0:
+    jmp E_0DE19D_B99D__6A6B6D6E ; RichterUseThrownItem_at1
+Native_RichterUseItemSeven:                 ; 01BC:1CD, on into RichterFindItemOut
+    lda a:OBJ_KIND+5
+    beq RUI7_out
+    lda a:OBJ_KIND+8
+    beq RUI7_out
+    lda a:OBJ_KIND+11
+    beq RUI7_out
+    jmp E_0DE13D_B93D__6A6B6D6E ; RichterUseItemPaid_at0
+RUI7_out:
+    jmp E_0DE19D_B99D__6A6B6D6E ; RichterUseThrownItem_at1
+Native_RichterFindItemOut:                  ; 01BC:1DF: the first of slots 5 to $0F in use (Y; Z clear), or Y $10
+    ldy #$05
+RFIO_at1:
+    lda a:OBJ_KIND,y
+    bne RFIO_at0
+    iny
+    cpy #$10
+    bne RFIO_at1
+RFIO_at0:
+    rts
+Native_RichterUseItemEight:                 ; 01BC:1EC
+    jsr Native_RichterFindItemOut
+    beq RUI8_at0
+    jmp E_0DE13D_B93D__6A6B6D6E ; RichterUseItemPaid_at0
+RUI8_at0:
+    lda a:PlayerItemFirstUse
+    beq RUI6_at0
+    lda #$53
+    ldx #$06
+    jsr R_VecStartListChannelKind2__6A6B6D6E
+    lda #$15
+    ldx #$06
+    jsr R_VecStartScriptSlotKind1__6A6B6D6E
+    stz a:PlayerItemFirstUse
+    bra RUI6_at0

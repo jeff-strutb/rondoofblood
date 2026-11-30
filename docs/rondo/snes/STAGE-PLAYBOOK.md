@@ -47,6 +47,15 @@ full. Never again. Before proposing any design for a stage or a subsystem:
   address map (ANALYSIS-NATIVE.md 2b).
 - **Loads with the display off do not count** against the late-frame bar.
 - **Controls**: the SNES's own layout, B jumps, Y whips, Start pauses; nothing custom.
+- **Native game-RAM layout** (Jeff, 2026-11-30: "Approve"): object positions and velocities as 16-bit words, the ten
+  hottest object arrays in I-RAM, the scroll layers' fraction/low/high interleaved; game state exact in value, checked
+  through the build's field map as the pointers are (ANALYSIS-HOTLOOPS.md). A field moves only after its new place is
+  written in the field map and the sprite writer's switch-over is agreed.
+- **Colours in game RAM are BGR555** (the SNES form, CLAUDE.md; the coordinating session, 2026-11-30): a fade step
+  gives exactly the colour the original's GRB333 step gives after the cart's 3-to-5-bit level mapping (a move to the
+  next level's value, not a fixed subtract); every fade step's CGRAM checked against the build before.
+- **Registers kept only where the C passes them on** (coordinating session, 2026-11-30): a native routine keeps A,
+  the flags and the registers only where the decompilation's C shows a caller reads them, noted in its header.
 
 ## SNES budget facts (measured on stage 0)
 

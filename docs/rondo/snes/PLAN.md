@@ -605,6 +605,20 @@ and it does not fit VRAM. Not built.**
     frame's 32 x 32 pieces need two half-rows one above the other, and the shared places' copies go to all five
     band tables (T3-T7), five uploads each.
   Not built; back to Jeff.
+- **Jeff's ruling (2026-11-29): "Share loaded pieces".** As relayed: for the input-driven objects a count per cell of
+  the shown objects using it; a frame change reuses the new frame's cells already loaded and loads only the missing
+  ones; a cell freed at count 0; the pool T2 and the shared places; Richter's fixed cells and the carriage/gallop plan
+  unchanged. **Expected numbers** (`tools/snes/port/sprshare.py`, seed 2; a cell a 16 x 16 unit, a 32 x 32 piece an
+  aligned 2 x 2; the pool T2's 54 free first, then the shared places, five uploads each; the ring 18 halves a
+  vertical blank): **peak 64 cells** (g 6,712) of 78 (24 shared places) or 82 (28): fits, 14-18 to spare; most
+  cells loaded in one table 28 (g 6,600); 105 tables of 9,741 with a cell still waiting. **The code's worst case**:
+  $2D starts $30 in state 2 until it is hit (StepListThenSpawnUntilHurt 025C:757), then $2F in state 3 every eighth
+  frame (SpawnType2FAtWaveMarks 025C:7ED, marks 8 apart), so the two kinds overlap only after the hit, $30's copies
+  dying out over 62 frames while $2F's build up: their cells together at most 48 (26 frames after the hit; either
+  facing, the mirrored pieces using the same cells), against 21 and 27 apart. Seed 2's $2D never reached state 3
+  (it left the picture still starting $30). The rest of the pool during $2D's life at most 45 (g 6,721: Death, $2D,
+  $2E, $28). So the code's worst case, both peaks at once, is **93 cells: short by 15 (24 shared places) or 11
+  (28)**. Not built; back to Jeff.
 - **A per-frame band line** (the OBSEL switch chosen each frame from where the objects are): in 799 of the 1,466
   frames the input-driven objects reach lines the gallop is on, so no line separates them; their slots still need
   the common table.

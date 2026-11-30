@@ -15,6 +15,15 @@
 .export Native_VecCdPlayRepeat, Native_VecCdPlayOnce, Native_VecBackupFormat, Native_VecAdpcmPlayFromDisc
 .export Native_VecStopOnLandingNoMove
 
+.export Native_VecResetGameState, Native_VecClearScreenState, Native_VecSoundCommand, Native_VecSoundStopAll
+.export Native_VecClearVdcControlHigh, Native_VecApplyVelocity, Native_VecNextRandom, Native_VecClearObject
+.export Native_VecClearEnemySlots, Native_VecClearObjectInY, Native_VecApplyVelocityX, Native_VecApplyVelocityY
+.export Native_VecScaleByCosine, Native_VecRecordObjectEvent, Native_VecRecordEvent, Native_VecBitOfIndex
+.export Native_VecCdPlayAgain, Native_VecNegateVelocityX, Native_VecNegateVelocityY, Native_VecFadeAndStopSound
+.export Native_VecStopSound, Native_VecAddScoreWord, Native_VecAdpcmLoad, Native_VecAngleToPlayerOffset
+.export Native_VecAngleToPoint, Native_VecStartObjectAtPlace, Native_VecCopyObjectPlace, Native_VecCopyObjectPlaceBack
+.export Native_VecFindFreeSlotFrom30, Native_VecFindFreeSlotFrom20, Native_VecFindFreeSlotFrom50, Native_VecBackupRead
+.export Native_VecBackupWrite
 .segment "GAME"
 .a8
 .i8
@@ -61,3 +70,71 @@ Native_VecAdpcmPlayFromDisc:        ; 0043:0F0
     jmp Native_AdpcmPlayFromDisc
 Native_VecStopOnLandingNoMove:      ; 0043:0F3
     jmp R_StopOnLandingNoMove__6A787979
+
+; The stubs reached under several bank states whose routine is native: one stub for all of them.
+Native_VecResetGameState:           ; 0043:006
+    jmp Native_ResetGameState
+Native_VecClearScreenState:         ; 0043:009
+    jmp Native_ClearScreenState
+Native_VecSoundCommand:             ; 0043:01B
+    jmp Native_SoundCommand
+Native_VecSoundStopAll:             ; 0043:01E
+    jmp Native_SoundStopAll
+Native_VecClearVdcControlHigh:      ; 0043:02D
+    jmp Native_ClearVdcControlHigh
+Native_VecApplyVelocity:            ; 0043:045
+    jmp Native_ApplyVelocity
+Native_VecNextRandom:               ; 0043:051
+    jmp Native_NextRandom
+Native_VecClearObject:              ; 0043:054
+    jmp Native_ClearObject
+Native_VecClearEnemySlots:          ; 0043:057
+    jmp Native_ClearEnemySlots
+Native_VecClearObjectInY:           ; 0043:05D
+    jmp Native_ClearObjectInY
+Native_VecApplyVelocityX:           ; 0043:060
+    jmp Native_ApplyVelocityX
+Native_VecApplyVelocityY:           ; 0043:063
+    jmp Native_ApplyVelocityY
+Native_VecScaleByCosine:            ; 0043:069
+    jmp Native_ScaleByCosine
+Native_VecRecordObjectEvent:        ; 0043:06F
+    jmp Native_RecordObjectEvent
+Native_VecRecordEvent:              ; 0043:072
+    jmp Native_RecordEvent
+Native_VecBitOfIndex:               ; 0043:075
+    jmp Native_BitOfIndex
+Native_VecCdPlayAgain:              ; 0043:07B
+    jmp Native_CdPlayAgain
+Native_VecNegateVelocityX:          ; 0043:07E
+    jmp Native_NegateVelocityX
+Native_VecNegateVelocityY:          ; 0043:081
+    jmp Native_NegateVelocityY
+Native_VecFadeAndStopSound:         ; 0043:084
+    jmp Native_FadeAndStopSound
+Native_VecStopSound:                ; 0043:087
+    jmp Native_StopSound
+Native_VecAddScoreWord:             ; 0043:08D
+    jmp Native_AddScoreWord
+Native_VecAdpcmLoad:                ; 0043:090
+    jmp Native_AdpcmLoad
+Native_VecAngleToPlayerOffset:      ; 0043:099
+    jmp Native_AngleToPlayerOffset
+Native_VecAngleToPoint:             ; 0043:09C
+    jmp Native_AngleToPoint
+Native_VecStartObjectAtPlace:       ; 0043:09F
+    jmp Native_StartObjectAtPlace
+Native_VecCopyObjectPlace:          ; 0043:0A2
+    jmp Native_CopyObjectPlace
+Native_VecCopyObjectPlaceBack:      ; 0043:0A5
+    jmp Native_CopyObjectPlaceBack
+Native_VecFindFreeSlotFrom30:       ; 0043:0C0
+    jmp Native_FindFreeSlotFrom30
+Native_VecFindFreeSlotFrom20:       ; 0043:0C3
+    jmp Native_FindFreeSlotFrom20
+Native_VecFindFreeSlotFrom50:       ; 0043:0C6
+    jmp Native_FindFreeSlotFrom50
+Native_VecBackupRead:               ; 0043:0E7
+    jmp Native_BackupRead
+Native_VecBackupWrite:              ; 0043:0EA
+    jmp Native_BackupWrite

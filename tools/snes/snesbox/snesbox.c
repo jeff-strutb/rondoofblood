@@ -62,14 +62,25 @@ static bool env(unsigned cmd, void *data)
         *(bool *)data = true;
         return true;
     case RETRO_ENVIRONMENT_GET_VARIABLE: {
-        /* sfxbox's answers: no speed shortcuts (scanline PPU, fast DSP, delayed coprocessor sync), no
-           overclock; and no entropy, so work RAM starts the same every run */
+        /* Every option the core declares, answered at the console's own behaviour: no speed shortcuts (scanline
+           PPU, accurate DSP, coprocessors in step), no overclock, no picture processing (blur, NTSC filters,
+           overscan, deinterlace), the hardware's limits kept (VRAM writes outside the vertical blank blocked, the
+           sprite line limit, no fast maths, no HD mode 7 or run-ahead), no hotfixes; the power-on fill as --entropy
+           asks (None by default, so runs repeat). A key not in the table is reported, not left at the core's own
+           default. */
         struct retro_variable *v = data;
         static const char *fixed[][2] = {
             { "bsnes_ppu_fast", "OFF" }, { "bsnes_dsp_fast", "OFF" }, { "bsnes_coprocessor_delayed_sync", "OFF" },
-            { "bsnes_cpu_overclock", "100" }, { "bsnes_cpu_sfx_overclock", "100" },
-            { "bsnes_cpu_sa1_overclock", "100" }, { "bsnes_sa1_overclock", "100" }, { "bsnes_entropy", "None" },
-            { "bsnes_hotfixes", "OFF" },
+            { "bsnes_coprocessor_prefer_hle", "OFF" },
+            { "bsnes_cpu_overclock", "100" }, { "bsnes_cpu_sfx_overclock", "100" }, { "bsnes_sfx_overclock", "100" },
+            { "bsnes_cpu_sa1_overclock", "100" }, { "bsnes_sa1_overclock", "100" },
+            { "bsnes_hotfixes", "OFF" }, { "bsnes_blur_emulation", "OFF" }, { "bsnes_video_filter", "None" },
+            { "bsnes_ppu_no_vram_blocking", "OFF" }, { "bsnes_ppu_no_sprite_limit", "OFF" },
+            { "bsnes_ppu_show_overscan", "OFF" }, { "bsnes_ppu_deinterlace", "OFF" }, { "bsnes_cpu_fastmath", "OFF" },
+            { "bsnes_run_ahead_frames", "OFF" }, { "bsnes_aspect_ratio", "8:7" },
+            { "bsnes_dsp_cubic", "OFF" }, { "bsnes_dsp_echo_shadow", "OFF" },
+            { "bsnes_mode7_scale", "1x" }, { "bsnes_mode7_perspective", "OFF" }, { "bsnes_mode7_supersample", "OFF" },
+            { "bsnes_mode7_mosaic", "OFF" }, { "bsnes_sgb_bios", "SGB1.sfc" },
         };
         if (!strcmp(v->key, "bsnes_entropy")) {
             v->value = entropy;
@@ -80,6 +91,7 @@ static bool env(unsigned cmd, void *data)
                 v->value = fixed[i][1];
                 return true;
             }
+        fprintf(stderr, "snesbox: core option %s not answered (left at the core's default)\n", v->key);
         return false;
     }
     default:

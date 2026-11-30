@@ -524,6 +524,30 @@ runs, the scripted kill included, stay within the margins above.
 **The cart as built** (first fit, Richter's block at 24-33, the old frame kept) fails 56 pieces in the skull kill on
 the same demand.
 
+### 3.11 The forms of the uploads, and what the design needs from outside the sprites
+
+The design of 3.10 with Richter's re-uploads counted. His cells are given new graphics by the game's cell ops in 169
+of seed 1's 9,524 tables; in the design these go to his units' places in their bands. They change no tightest
+vertical blank: those are Death's frame changes.
+
+**How each form fares:**
+- **Each half its own source, no staging** (290 + 528 a half: the source and size from the list): 2-9 vertical blanks
+  over in every run, ~3-56 late halves. Fails.
+- **Build-time half-split ROM layout** (each 16-cell group's top halves, then its bottom halves, so consecutive cells
+  at consecutive places make one source), singles placed in cell order: seeds 1, 3 and 4 have 3 vertical blanks over
+  (~6-7 late), the skull kill 1. Fails.
+- **SA-1-staged halves** (3.10): 0 over in every run, least margin 2,300 clocks. **Chosen.**
+
+**The staging's cost to the SA-1** (bsnes's SA-1 DMA, ROM to BW-RAM: 2 SA-1 cycles a byte, 4 while the S-CPU uses
+BW-RAM): 64 bytes and the DMA's set-up come to about 340 master clocks a half. The worst table's 66 halves are about
+22,000 clocks, 16 lines (6% of a frame), on the frames of Death's frame changes. This goes into the sprite writer's
+speed account (ANALYSIS-NATIVE.md 3), where the bar for game frames is counted.
+
+**The background colours are needed too.** The design's margins count only the changed background palettes being
+sent (3.9). With the 256 bytes sent whenever any colour changes, as now, the skull kill goes 162 clocks over in one
+vertical blank, and seed 3's margin falls to 1,674. Sending only the changed palettes belongs to the background
+colours' native port.
+
 ## 4. Candidate designs, computed against the demand
 
 All keep BG1 in T0 (map) and T1 (tiles): the measured background never needs more, and stage 0's map changes

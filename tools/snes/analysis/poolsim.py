@@ -21,7 +21,7 @@ import vbmodel as V
 
 LINE = 1364
 REC = 256 + 2048 + 0x440 + 0x480 + 0x100
-RUN0, HALF = 218, 528                 # a run: its channel pair and its size read from the list (costs.txt: 698 a lone half + 48); a cell's half (64 bytes)
+RUN0, HALF = (290 if "--nomerge" in sys.argv else 218), 528                 # a run: its channel pair and its size read from the list (costs.txt: 698 a lone half + 48); a cell's half (64 bytes)
 SETUP = 1020
 
 
@@ -187,7 +187,7 @@ class Pool:
         else:
             cands = [(p,) for p in self.singles]
             if near is not None:                                       # a table's new singles in a row run
-                nxt = [(near - 1,), (near + 1,)]
+                nxt = [(near + 1,), (near - 1,)] if SPLIT else [(near - 1,), (near + 1,)]
                 cands = [c for c in nxt if 0 <= c[0] < 64 and c[0] // 8 == near // 8] + cands
         for ps in cands:
             if self.free_in(u, ps):
@@ -263,9 +263,35 @@ def check(new, snap):
     return same, differ, first
 
 
+NOMERGE = "--nomerge" in sys.argv
+SPLIT = "--split" in sys.argv          # build-time layout: each 16-cell group's top halves, then its bottom halves
+
+
+def runs_split(cells):
+    """cells: {place: cell}. A run: consecutive places in a place row holding consecutive cells of one 16-cell group
+    (their halves consecutive in ROM); two runs each (top and bottom tile rows)"""
+    out = []
+    rows = collections.defaultdict(list)
+    for p, c in cells.items():
+        rows[p // 8].append((p % 8, c))
+    for row in rows.values():
+        row.sort()
+        k = 1
+        for (a, ca), (b, cb) in zip(row, row[1:]):
+            if b == a + 1 and cb == ca + 1 and cb >> 4 == ca >> 4:
+                k += 1
+            else:
+                out += [k, k]
+                k = 1
+        out += [k, k]
+    return out
+
+
 def runs(places):
     """the row runs of a band table's new places: each place row's consecutive columns, two runs each (the top
     halves' and the bottom halves' tile rows), as (cells) per run"""
+    if NOMERGE:
+        return [1] * (2 * len(places))
     out = []
     rows = collections.defaultdict(list)
     for p in places:
@@ -287,6 +313,8 @@ def cost(rs):
     return sum(RUN0 + HALF * k for k in rs)
 
 
+RICHTER_AT = {8 * y + x: c for c, (x, y) in {388: (0, 3), 389: (1, 3), 390: (0, 4), 391: (1, 4), 386: (2, 3),
+                                              387: (3, 3), 416: (4, 3), 418: (5, 3), 422: (6, 3), 423: (7, 3)}.items()}
 RICHTER_NEW = {24 + k: 48 + (k % 5) + 8 * (k // 5) for k in range(10)}
 
 
@@ -392,6 +420,7 @@ def account3(objt, path):
     per_u = C.per_table(objt, path)
     pool = Pool("runs", [])
     fails, per = [], collections.defaultdict(lambda: collections.defaultdict(set))
+    cellat = collections.defaultdict(lambda: collections.defaultdict(dict))
     peak = [0, 0]
     for s in sorted(per_u):
         us = per_u[s]
@@ -411,13 +440,44 @@ def account3(objt, path):
             for t, bit in ((2, 0x1000), (4, 0x2000)):
                 if u & bit:
                     per[s][t].update(got)
+                    for k_, p_ in enumerate(got):
+                        cellat[s][t][p_] = (u & 0x1FF) + k_
+        # Richter's cells given new graphics by the game's cell ops this table (the cart's posts into his old homes):
+        # into the places of his units holding them, in those units' bands
+        for tab, place, half in other.get(s, ()):
+            if tab in (2, 4) and 24 <= place <= 33 and half == 0:
+                cell = RICHTER_AT[place]
+                bit = 0x1000 if tab == 2 else 0x2000
+                for u, ps in pool.where.items():
+                    if not u & bit:
+                        continue
+                    b = u & 0x1FF
+                    if u & 0x8000 and b <= cell <= b + 3:
+                        p_ = ps[cell - b]
+                    elif not u & 0x8000 and b == cell:
+                        p_ = ps[0]
+                    else:
+                        continue
+                    per[s][tab].add(p_)
+                    cellat[s][tab][p_] = cell
         peak[0] = max(peak[0], sum(1 for x in pool.use[:64] if x is not None))
         peak[1] = max(peak[1], sum(1 for x in pool.use[64:] if x is not None))
     for s, es in other.items():                  # the edits (T3, T5-T7); Richter's homes are gone
         for tab, place, half in es:
             if not (tab in (2, 4) and 24 <= place <= 33):
                 per[s][tab].add(place)
-    tcost = {s: sum(cost(runs(ps)) for ps in d.values()) for s, d in per.items() if s is not None}
+    if SPLIT:                                    # a dynamic place's cell known; the edits' places each a run
+        tcost = {}
+        for s_, d in per.items():
+            if s_ is None:
+                continue
+            c_ = 0
+            for t, ps in d.items():
+                known = {p_: cellat[s_][t][p_] for p_ in ps if p_ in cellat[s_][t]}
+                c_ += cost(runs_split(known)) + cost([1, 1] * (len(ps) - len(known)))
+            tcost[s_] = c_
+    else:
+        tcost = {s: sum(cost(runs(ps)) for ps in d.values()) for s, d in per.items() if s is not None}
     thalves = {s: sum(2 * len(ps) for ps in d.values()) for s, d in per.items() if s is not None}
     late = over = 0
     worst = []

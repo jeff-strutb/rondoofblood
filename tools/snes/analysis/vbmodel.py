@@ -24,6 +24,7 @@ START = 225 + 52 * 4 / LINE
 
 BYTE, START_DMA = 8.25, 350
 NOSAVE = "--nosave" in sys.argv
+NOBG = "--nobg" in sys.argv            # the background colours sent as today (256 bytes when changed)
 
 
 def vblanks(path, lists=False):
@@ -41,7 +42,7 @@ def vblanks(path, lists=False):
             bgsaved = 0
             if lists:
                 ready, dirty, bg = d[i], d[i + 1], d[i + 2:i + 258]
-                if ready and dirty and not NOSAVE:
+                if ready and dirty and not NOSAVE and not NOBG:
                     if bgcg is not None:
                         ch = [p_ for p_ in range(8) if bg[32 * p_:32 * p_ + 32] != bgcg[32 * p_:32 * p_ + 32]]
                         runs = sum(1 for j, p_ in enumerate(ch) if j == 0 or ch[j - 1] != p_ - 1)

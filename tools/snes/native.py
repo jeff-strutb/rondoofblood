@@ -1582,6 +1582,7 @@ SET_B |= {"RunObjects", "ObjectHit", "HitTestObject", "AdvanceScrollX"}
 RASTER = {"RasterStart", "CopyBands7Down", "CopyBands6Down", "CopyBands4Down", "CopyBands3Down", "CopyBandsYFrom3",
           "CopyBandsWaterDown", "CopyBand1", "CopyNoBands"}      # the raster bands' start (native/raster.s, step 2)
 SET_C = {"RunScriptSlotByKind"}
+SET_C |= set("""StageStartBossMusic StageStartMusicBoss StageStartMusicKeep StageStartMusicByStage StageStartSound StageStartPlain StageStartDone StageSubStepFadeOut StageSubStepFadeOutLate StageFallRight StageFallLeft StagePauseSet""".split())    # stage_flow.s
 
 # The banks the native routines read, by the window the original reads them through: their homes go to homes.inc.
 NATIVE_HOMES = [(0x73, 6), (0x74, 6),       # CopyTileBlockToVram's block graphics: base + $0B (+1), MPR6

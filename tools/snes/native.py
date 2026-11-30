@@ -1567,6 +1567,10 @@ SET_B |= set("""
     loose_0259_36D loose_0259_72C""".split())
 SET_A |= set("""RichterReplaceSlotsOneTwo RichterClearSlotKindFour RichterStateHurt RichterHurtStart RichterHurtFromStand RichterHurtKnockUp RichterHurtDown RichterHurtFromCrouch RichterHurtInAir RichterHurtClimbKindFive RichterHitSoundAndEffects RichterHitEffects RichterHurtKindFour RichterHurtKnocked RichterHurtLandSound RichterHurtLandOnMarked RichterHurtLandOnMarkedFeet RichterKnockSpeedXFromHit RichterHurtSlideStart RichterHurtSlide RichterHurtToCrouch RichterHurtHoldFrame RichterHurtDownStep""".split())    # richter_hurt.s (native/richter.s)
 SET_A |= set("""RichterReadUnderFeet RichterReadAbove RichterReadOnScreen RichterReadIfOnPage RichterUpHeld RichterJumpOrClimb RichterJumpPressed RichterHasNoFooting RichterLadderCheck RichterLadderPoint RichterLedgeCheck RichterLedgeLow RichterLedgeHigh RichterLandOnFloor RichterColumnsBlocked RichterFloorOddScreen RichterLowColumnsBlocked RichterWallPushed RichterFloor RichterReadPad RichterClearPadOverrides RichterAnimationWait RichterAnimationRunning RichterAnimationTick RichterFaceByPad RichterNoteItemPress RichterLatchButtons RichterLatchBits RichterUseItemOrUpPress RichterUseItem RichterUseItemSix RichterUseItemSeven RichterFindItemOut RichterUseItemEight""".split())    # player_terrain.s, player_input.s (native/richter.s)
+SET_B |= {"MoveXUntilPastLeftEdge", "CountDownThenClearAndAdvanceSlot10", "SoundWhenHurtInStatesOneToThree",
+          "LoadRecordAimAtPlayer", "NearObject19", "StartRiseAndSpawnRing", "SpawnRingOfSeven",
+          "FallThenTurnAtTimerEnd", "StartScriptByWaveBit", "LoadRecordWithSound1C",
+          "SpawnType30EveryFourthFrame"}      # enemies_l8_st13.s (native/enemies.s)
 # The object loop, the hits, and AdvanceScrollX on native addressing (native/objloop.s).
 SET_B |= {"RunObjects", "ObjectHit", "HitTestObject", "AdvanceScrollX"}
 # Set C (stage frame, camera, scroll, layers), hand-ported (native/stage.s).

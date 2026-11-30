@@ -673,6 +673,47 @@ What remains is a decision on the demand or on the room (reported; not built):
 - a shorter picture, more vertical blank (about 2 halves a line);
 - the atomic show's skip as the fallback: a table shown a vertical blank later, never torn.
 
+### 3.16 Step B on four buffers, the cart's own costs, and the free band line
+
+**Built on snes-4c-alloc:**
+- four buffers (OAM at $40:E000, colours at $40:E900, hand-overs at $42:1400, lists at $42:A000), by the table's
+  sequence AND 3;
+- the SA-1 waits only with three tables unshown;
+- the newest table that fits is shown, with the older tables' lists run first;
+- the palettes' changed mask is made during the colour copy;
+- the SA-1's frame interrupt is sent before the sprites' vertical-blank work;
+- the valve splits a list across vertical blanks and is counted (+38); forced blank is not used.
+
+No input, 3,000 frames: 0 unplaced, 0 not shown, valve 0. Every non-lag dump is identical.
+
+**Frames finished, no input, frames 150-3,000** (frametime.py):
+
+| build | frames finished | median | 90th percentile | maximum |
+|---|---|---|---|---|
+| step A | 2,776 | 182 | 225 | 523 |
+| step B, two buffers | 2,654 | 183 | 241 | 782 |
+| four buffers, the SA-1's interrupt before the sprites | 2,734 | 187 | 243 | 1,039 |
+
+The profiles of step A and of four buffers differ little in the SA-1's work: BuildList +0.9%, the staging +0.4%; the
+idle time is higher. The frames lost were the SA-1 waiting for its frame interrupt, which came at the end of a
+longer vertical blank. 42 frames are still lost against step A.
+
+**The cart's own cost of showing a table** (cputrace, 900 vertical blanks, after the lean loop): beyond the DMAs,
+**4,499 clocks + 853 a DMA start**. That is about 470 a run, against 280 from the test cart and 1,096 a vertical
+blank assumed in 3.10-3.15. The routine's set-up (the cost walk, the latch, the buffers) and the long reads per
+start are the difference.
+
+**The free band line with these costs** (the line anywhere in 40-200, each table where it uploads least):
+
+| run | over | least margin | places at most T2 / T4 |
+|---|---|---|---|
+| no input, seeds 1, 2, 4, skull kill 1 | 0 | 2,234-6,841 | 59 / 21 |
+| seed 3, skull kill 3 | 2 | -6,792 | 62 / 25 |
+
+**It does not reach 0 late, and its T2 margin is 2 places.** No form accounted here reaches the bar with the cart's
+own costs. The vertical blank's room (about 32 lines after its fixed work) is below the largest tables' 74-88
+halves, and the S-CPU's own work for a table is 6,000 clocks and more.
+
 ## 4. Candidate designs, computed against the demand
 
 All keep BG1 in T0 (map) and T1 (tiles): the measured background never needs more, and stage 0's map changes

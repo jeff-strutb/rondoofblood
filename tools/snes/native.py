@@ -1577,6 +1577,7 @@ SET_B |= {"MoveXUntilPastLeftEdge", "CountDownThenClearAndAdvanceSlot10", "Sound
 SET_B |= set("""LoadRecordOrCapPlayerX StartAtX120OrApplyVelocity SetBossFixedFields StartBossWhenStageC0OrLoad CountdownThenNextState SetTimerThenNextState SpawnPiece21Mask1F SpawnPiece21UnlessMasked CountdownThenSpawnPieces HoldScrollStepThenNextState CountdownThenStartScript80 LoadRecordAtPlayerPlace LoadRecordThenSinkByF3520 DriftRecordThenMoveWithJitter SwingByCosineFromState0B PushPlayerWhenFlagged HitSoundThenSpawnPieces EnterState0BWhenFlagged StartPieceAtTopLeft CountDownThenStartScripts CountDownWithSound77 SpinOnCircle StartChannel81OnceThenStepScrollTable NextStateThenStepScrollTable StageScrollTableVector StageGateWaitRoom StageGateAdvance StageObjectRemove StageObjectBecomeScore StageFlashStart StagePickupPotion StagePickupExtraLife StageFlashEnd StageDropStart StageDropPickup StageObjectRiseToTop""".split())    # enemies_l8_st11, st12, st24, stage_pickups (native/enemies.s)
 SET_A |= set("""RichterAirTurnStill RichterAirTurnFacingLeft RichterAirControl RichterOnMarkedUnderFeet RichterStateAir RichterAirStep0 RichterLandOnColumn RichterLand RichterLandHard RichterLandOnMarkedFeet RichterDebrisOnMarkedColumns RichterStateClimbLow RichterClimbStandTimer RichterStateClimbHigh RichterClimbHighStep0""".split())    # richter_fall.s, richter_climb.s (native/richter.s)
 SET_B |= set("""CountDownThenStand RichterStateDoubled RichterFlagsAgainstFour ClearObjectIfOffRange MoveObjectUpBySigned NegateVelocityXIfFacingLeft ClearObjectInYAndCopyPlace EmptyHandler823B""".split())    # player_leaves.s (native/enemies.s)
+SET_D = set("""VecKernelStart VecStartScriptSlot0Kind2 VecStartScriptSlot0Kind3 VecStartScriptSlotKind3 VecAngleToPlayer VecClearObjectExceptPlace VecTurnAngleToward VecClearScriptSlot VecAddScoreByte VecDistanceYToPlayer VecSideOfPlayer VecMoveAndLand VecStopOnLandingFrontColumn VecApplyGravity VecPlayerWallLeft VecPlayerWallRight VecCdPlayRepeat VecCdPlayOnce VecBackupFormat VecAdpcmPlayFromDisc VecStopOnLandingNoMove""".split())    # vectors.s's single-state stubs (native/vecs.s)
 # The object loop, the hits, and AdvanceScrollX on native addressing (native/objloop.s).
 SET_B |= {"RunObjects", "ObjectHit", "HitTestObject", "AdvanceScrollX"}
 # Set C (stage frame, camera, scroll, layers), hand-ported (native/stage.s).
@@ -1596,7 +1597,7 @@ NATIVE_STATES = {"Frame": (0x6C, 0x6F, 0x74)}   # the frame interrupt's overlay 
 FORCE_NATIVE = filed_names("audio/adpcm.s", "audio/adpcm_read.s", "audio/sound_calls.s", "audio/sound_driver.s",
                            "system/disc_load.s") | {"VramListFromTableC",
                                                     # the sprite writer, hand-ported whole (objsprites.s, PLAN 4c)
-                                                    "loose_0261_000"} | SOUND_CALLERS | ANIMATION_WAITERS | STAGE_END | SET_A | SET_B | SET_C | RASTER
+                                                    "loose_0261_000"} | SOUND_CALLERS | ANIMATION_WAITERS | STAGE_END | SET_A | SET_B | SET_C | SET_D | RASTER
 
 
 def main():

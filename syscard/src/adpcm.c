@@ -1,6 +1,7 @@
 /* The BIOS's ADPCM entries. */
 #include "card.h"
 #include "card_access.h"
+#include "card_exit.h"
 #include "syscard.h"
 
 enum {
@@ -800,7 +801,9 @@ void abi_cplay_advance(void)
  */
 CardExit ad_cplay(uint8_t a, uint8_t x)
 {
-    CardExit r = { 0 };
+    CardExit left;                      /* the exit so far */
+    CardExit step;
+    CardExit playing;
     AdStat stat;
     Sum low;
     Sum middle;
@@ -810,17 +813,14 @@ CardExit ad_cplay(uint8_t a, uint8_t x)
     uint8_t rate;
     uint8_t held;
 
-    r.a = a;
-    r.x = x;
+    (void)a;
+    (void)x;
     jsr_push(0xF622);
     stat = ad_stat();
     jsr_pop();
-    r.x = stat.busy;
-    r.a = stat.playing;
-    r.nz = stat.playing;
-    r.set_x = r.set_a = r.set_nz = true;
+    left = with_x(exit_a(stat.playing), stat.busy);
     if (stat.playing != 0) {
-        return r;
+        return left;
     }
     value = RD8(CZP->a.lo);
     wr8(CardAdpcmSectorsLeft, value);
@@ -840,28 +840,13 @@ CardExit ad_cplay(uint8_t a, uint8_t x)
     base = rd8(CardCdBases);
     high = add8(value, base, middle.carry);
     wr8(CardAdpcmNextSector, high.value);
-    r.a = high.value;
-    r.nz = high.value;
-    r.c = high.carry;
-    r.v = high.overflow;
-    r.set_c = r.set_v = true;
     jsr_push(0xF64F);
     held = ad_reset();
     jsr_pop();
-    r.a = 0x6F;
-    r.n = (held & 0x80) != 0;
-    r.v = (held & 0x40) != 0;
-    r.z = (held & ~0x6F) == 0;
-    r.set_n = r.set_z = true;
-    r.set_nz = false;
+    left = with_v(left, (held & 0x40) != 0);       /* from the reset */
     rate = RD8(CZP->d.hi);
-    r.a = rate;
-    r.nz = (uint8_t)(rate - AD_RATE_LIMIT);
-    r.c = rate >= AD_RATE_LIMIT;
-    r.set_nz = true;
-    r.set_n = r.set_z = false;
     if (rate >= AD_RATE_LIMIT) {
-        return r;
+        return card_exit_over(left, exit_cmp(rate, AD_RATE_LIMIT));
     }
     WR8(CCDU->adpcm_rate, rate);
     WR8(CZP->a.lo, CPLAY_STEP);
@@ -869,17 +854,15 @@ CardExit ad_cplay(uint8_t a, uint8_t x)
     WR8(CZP->b.lo, 0);
     WR8(CZP->b.hi, 0);
     jsr_push(0xF667);
-    r = card_exit_over(r, ad_trans(0, r.x));
+    step = ad_trans(0, stat.busy);
     jsr_pop();
-    r.nz = r.a;
-    r.c = true;
-    r.set_nz = r.set_c = true;
-    if (r.a != 0) {
-        return r;
+    left = card_exit_over(left, step);
+    if (step.a != 0) {
+        return card_exit_over(left, exit_cmp(step.a, 0));
     }
     WR8(CRAM->adpcm_step, CPLAY_STEP);
     jsr_push(0xF672);
-    r = card_exit_over(r, cplay_advance());
+    left = card_exit_over(left, cplay_advance());     /* its C shows at the end */
     jsr_pop();
     WR8(CCDU->data_auto, CPLAY_LENGTH_ALL);
     WR8(CCDU->adpcm_address_hi, CPLAY_LENGTH_ALL);
@@ -888,14 +871,13 @@ CardExit ad_cplay(uint8_t a, uint8_t x)
     jsr_pop();
     WR8(CRAM->adpcm_active, 0);
     held = TSB8(CCDU->irq_control, CPLAY_IRQ_BITS);
-    r.n = (held & 0x80) != 0;
-    r.v = (held & 0x40) != 0;
-    r.z = false;
-    r.set_n = r.set_v = r.set_z = true;
-    r.set_nz = false;
     WR8(CCDU->adpcm_control, AD_CONTROL_PLAY_BITS);
-    r.a = 0;
-    return r;
+    playing = (CardExit){ 0 };          /* A 0 by CLA; N and V from what the port held, Z clear, as the TSB */
+    playing.n = (held & 0x80) != 0;
+    playing.v = (held & 0x40) != 0;
+    playing.z = false;
+    playing.set_a = playing.set_n = playing.set_v = playing.set_z = true;
+    return card_exit_over(left, playing);
 }
 
 void abi_ad_cplay(void)

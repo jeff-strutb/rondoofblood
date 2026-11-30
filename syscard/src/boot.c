@@ -306,12 +306,12 @@ CardExit start_screen(void)
             step = cd_test_unit(r.x);
             jsr_pop();
             r = card_exit_over(r, step);
-            if (!r.c) {
+            if (!step.c) {
                 r.a = 0;
                 r.set_a = true;
                 return r;
             }
-            error = r.a;
+            error = step.a;
             if (error == CD_NO_DISC) {
                 r = card_exit_over(r, print_list(TEXT_SET_DISC, 0xC8FF));
                 jsr_push(0xC902);

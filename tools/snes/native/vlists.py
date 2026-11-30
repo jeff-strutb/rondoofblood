@@ -13,7 +13,7 @@ bytes in banks the game never writes, so its output is fixed when the cart is bu
     table at $901F, read in the stage's memory (native.py, stage_memory).
 
 What a list writes becomes, by where it lands in the PC Engine's VRAM (REGIONS, from what stage 0 shows there):
-BAT words (tilemap entries, converted at run time by NativeMapWrite with the palette plan), background tiles (the
+BAT words (tilemap entries, converted here to SNES BG1 entries and written into BG1's map by map.s MapPut), background tiles (the
 PC Engine's 4bpp tile format is the SNES's: the words as they are, DMA'd to the same word address), and sprite
 cells (16 x 16, four planes of sixteen rows: converted to four SNES 8 x 8 tiles, kept in ROM in quad rows (quad_rows);
 the cell table CellSrc points at each one's top half and the sprite writer's cell allocator uploads them, sprites.s).
@@ -275,6 +275,10 @@ def ops_of(run, blob):
                 cells = [cell_tiles(part[64 * i:64 * i + 64]) for i in range(n // 64)]
                 ops.append((2, a // 64, n // 64, blob.put(quad_rows(a // 64, cells), 128, True)))
             else:
+                if kind == 0:
+                    # a BAT entry (tile in bits 0-11, palette in 12-15) as the SNES's BG1 entry: tile - $100 in
+                    # bits 0-9 (the background's cells $100-$4FF are BG1's 1,024), palette AND 7 in bits 10-12
+                    part = [(((w & 0xFFF) - 0x100) & 0x3FF) | (((w >> 12) & 7) << 10) for w in part]
                 data = b"".join(w.to_bytes(2, "little") for w in part)
                 ops.append((kind, a, n, blob.put(data, 2, True)))
             at += n

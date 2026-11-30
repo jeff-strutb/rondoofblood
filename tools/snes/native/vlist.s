@@ -16,7 +16,7 @@
 .include "vlists.inc"
 
 .export Native_RunListChannel0251, NativeVlApply, NativeVlScene, NativeVUpPush
-.import NativeMapWrite
+.import MapPut, BatShape
 
 FR      = State_Frame * $10000  ; the frame's banks, read as the frame overlay reads them
 
@@ -504,18 +504,23 @@ NativeVlApply:
     jsr NativeVUpPush
     bra @next
 @bat:
-    ldy #$0000
+    lda f:BatShape              ; the stage's BAT is 64 x 64: a BAT place is the SNES map's (MapPut)
+    and #$0007
+    cmp #$0005
+    beq :+
+    jsl NativeTrap
+    .word $FFC2
+:   ldy #$0000
 @word:
-    lda [VSrc],y
-    pha
+    lda [VSrc],y                ; the SNES entry (vlists.py converted it)
+    sta f:NativeScratch+14
     tya
     lsr a
     clc
     adc z:VAddr
     and #$0FFF
     tax
-    pla
-    jsr NativeMapWrite
+    jsr MapPut
     iny
     iny
     dec z:VLen

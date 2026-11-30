@@ -13,7 +13,7 @@
 .include "homes.inc"
 .include "ovl.inc"
 
-.export Native_CopyTileBlockToVram, NativeMapWrite, BatShape, NativeFoldHV, NativeMapRebuild
+.export Native_CopyTileBlockToVram, NativeMapWrite, MapPut, BatShape, NativeFoldHV, NativeMapRebuild
 
 BatShape    = $400EFE           ; the BAT's shape, ex_scrsiz's size (MWR bits 4-6), set by Bios_E069 (frame.s)
 .import NativeBatEntry, Native_ClearVdcControlHigh

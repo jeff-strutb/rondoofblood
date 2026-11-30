@@ -1493,6 +1493,9 @@ NATIVE_TABLES = {      # entries None: as many as codemap read
     "HitReactionHandlers": ("RichterToHurtAir", 0xA621, 9),             # by zField93
     "RichterCrouchHandlers": ("RichterStateCrouch", 0xA864, 5),         # by OBJ_SUBSTATE
     "RichterHurtSteps": ("RichterStateHurt", 0xB22D, 12),             # the hit reaction's steps (richter_hurt.s)
+    "RichterAirSteps": ("RichterStateAir", 0xABC3, 4),                # the air's steps (richter_fall.s)
+    "RichterClimbLowSteps": ("RichterStateClimbLow", 0xAF5A, 6),      # the low climb's steps (richter_climb.s)
+    "RichterClimbHighSteps": ("RichterStateClimbHigh", 0xB1BC, 6),    # the high climb's steps
     "RichterHurtByState": ("RichterHurtStart", 0xB2C1, 13),           # the hit's start by his state
     # Richter's objects (richter_objects.s): by state, kind or piece
     "RichterDeathPieceStates": ("RichterDeathPieceFrame", 0xC13D, 4),
@@ -1572,6 +1575,7 @@ SET_B |= {"MoveXUntilPastLeftEdge", "CountDownThenClearAndAdvanceSlot10", "Sound
           "FallThenTurnAtTimerEnd", "StartScriptByWaveBit", "LoadRecordWithSound1C",
           "SpawnType30EveryFourthFrame"}      # enemies_l8_st13.s (native/enemies.s)
 SET_B |= set("""LoadRecordOrCapPlayerX StartAtX120OrApplyVelocity SetBossFixedFields StartBossWhenStageC0OrLoad CountdownThenNextState SetTimerThenNextState SpawnPiece21Mask1F SpawnPiece21UnlessMasked CountdownThenSpawnPieces HoldScrollStepThenNextState CountdownThenStartScript80 LoadRecordAtPlayerPlace LoadRecordThenSinkByF3520 DriftRecordThenMoveWithJitter SwingByCosineFromState0B PushPlayerWhenFlagged HitSoundThenSpawnPieces EnterState0BWhenFlagged StartPieceAtTopLeft CountDownThenStartScripts CountDownWithSound77 SpinOnCircle StartChannel81OnceThenStepScrollTable NextStateThenStepScrollTable StageScrollTableVector StageGateWaitRoom StageGateAdvance StageObjectRemove StageObjectBecomeScore StageFlashStart StagePickupPotion StagePickupExtraLife StageFlashEnd StageDropStart StageDropPickup StageObjectRiseToTop""".split())    # enemies_l8_st11, st12, st24, stage_pickups (native/enemies.s)
+SET_A |= set("""RichterAirTurnStill RichterAirTurnFacingLeft RichterAirControl RichterOnMarkedUnderFeet RichterStateAir RichterAirStep0 RichterLandOnColumn RichterLand RichterLandHard RichterLandOnMarkedFeet RichterDebrisOnMarkedColumns RichterStateClimbLow RichterClimbStandTimer RichterStateClimbHigh RichterClimbHighStep0""".split())    # richter_fall.s, richter_climb.s (native/richter.s)
 # The object loop, the hits, and AdvanceScrollX on native addressing (native/objloop.s).
 SET_B |= {"RunObjects", "ObjectHit", "HitTestObject", "AdvanceScrollX"}
 # Set C (stage frame, camera, scroll, layers), hand-ported (native/stage.s).

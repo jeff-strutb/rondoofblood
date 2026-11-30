@@ -32,6 +32,10 @@
 .export Native_RichterCrouchStep0_A8AA, Native_RichterOnMarkedFloor_ABA0, Native_RichterOnMarkedFloor_ABA2
 .import NJ_PlayerStartHandlers, NJ_PlayerStateHandlers, NJ_PlayerStandHandlers
 .import NJ_HitReactionHandlers, NJ_RichterCrouchHandlers, NJ_RichterHurtSteps, NJ_RichterHurtByState
+.import NJ_RichterAirSteps, NJ_RichterClimbLowSteps, NJ_RichterClimbHighSteps
+.export Native_RichterAirTurnStill, Native_RichterAirTurnFacingLeft, Native_RichterAirControl, Native_RichterOnMarkedUnderFeet, Native_RichterStateAir
+.export Native_RichterAirStep0, Native_RichterLandOnColumn, Native_RichterLand, Native_RichterLandHard, Native_RichterLandOnMarkedFeet
+.export Native_RichterDebrisOnMarkedColumns, Native_RichterStateClimbLow, Native_RichterClimbStandTimer, Native_RichterStateClimbHigh, Native_RichterClimbHighStep0
 .export Native_RichterReadUnderFeet, Native_RichterReadAbove, Native_RichterReadOnScreen, Native_RichterReadIfOnPage, Native_RichterUpHeld
 .export Native_RichterJumpOrClimb, Native_RichterJumpPressed, Native_RichterHasNoFooting, Native_RichterLadderCheck, Native_RichterLadderPoint
 .export Native_RichterLedgeCheck, Native_RichterLedgeLow, Native_RichterLedgeHigh, Native_RichterLandOnFloor, Native_RichterColumnsBlocked
@@ -2036,3 +2040,309 @@ RUI8_at0:
     jsr R_VecStartScriptSlotKind1__6A6B6D6E
     stz a:PlayerItemFirstUse
     bra RUI6_at0
+
+; ---- richter_fall.s (01BA:308-68B; src/rondo/object/richter_fall.c): in the air, landing.
+Native_RichterAirTurnStill:                 ; 01BA:308: still in the air: a turn with the pad; on into
+    lda a:OBJ_FACING_LEFT                   ; RichterAirTurnSpeed (31F)
+    bne Native_RichterAirTurnFacingLeft
+    TSTK $20, z:zPadHeld
+    beq :+
+    jmp R_RichterAirTurnSpeed__6A6B6D6E
+:   TSTK $80, z:zPadHeld
+    bne RATS_at0
+    rts
+RATS_at0:
+    inc z:zFieldC6
+    lda #$01
+    sta a:OBJ_FACING_LEFT
+    jmp R_RichterAirTurnSpeed__6A6B6D6E
+Native_RichterAirTurnFacingLeft:            ; 01BA:338
+    TSTK $80, z:zPadHeld
+    beq :+
+    jmp R_RichterAirTurnSpeed__6A6B6D6E
+:   TSTK $20, z:zPadHeld
+    bne RATF_at0
+    rts
+RATF_at0:
+    inc z:zFieldC6
+    stz a:OBJ_FACING_LEFT
+    jmp R_RichterAirTurnSpeed__6A6B6D6E
+Native_RichterAirControl:                   ; 01BA:34B: moving: a turn against the way he goes, once
+    lda a:OBJ_VX_HI
+    ora a:OBJ_VX_LO
+    beq Native_RichterAirTurnStill
+    lda a:OBJ_VX_HI
+    bmi RAC_at0
+    lda a:OBJ_FACING_LEFT
+    beq RAC_at1
+    rts
+RAC_at1:
+    TSTK $80, z:zPadHeld
+    bne RAC_at2
+    rts
+RAC_at2:
+    lda #$01
+    sta a:OBJ_FACING_LEFT
+    bra RAC_at3
+RAC_at0:
+    lda a:OBJ_FACING_LEFT
+    bne RAC_at4
+    rts
+RAC_at4:
+    TSTK $20, z:zPadHeld
+    bne RAC_at5
+    rts
+RAC_at5:
+    stz a:OBJ_FACING_LEFT
+RAC_at3:
+    inc z:zFieldC6
+    TSTK $01, z:zPadHeld
+    bne RAC_at6
+    rts
+RAC_at6:
+    jmp R_RichterAirTurnSpeed__6A6B6D6E
+Native_RichterOnMarkedUnderFeet:            ; 01BA:3A4: as RichterOnMarkedFloor, for the cell under his feet
+    lda a:OBJ_Y_LO
+    cmp #$10
+    bcs :+
+    jmp Native_RichterOnMarkedFloor_ABA2
+:   jsr Native_RichterReadUnderFeet
+    and #$24
+    bne :+
+    jmp Native_RichterOnMarkedFloor_ABA2
+:   and #$20
+    bne ROMUF_at0
+    TSTK $10, z:zPadHeld
+    bne ROMUF_at0
+    jmp Native_RichterOnMarkedFloor_ABA2
+ROMUF_at0:
+    jmp Native_RichterOnMarkedFloor_ABA0
+Native_RichterStateAir:                     ; 01BA:3BD: the step's handler (RichterAirSteps)
+    jsr Native_RichterStepIndex
+    jmp (NJ_RichterAirSteps,x)
+
+; RichterAirStep0 (01BA:3E6): in the air: a knock-back from a jump's first steps, the air turn, then down onto a
+; floor, a marked floor or the mark under his feet, or on falling; the item, the attack.
+Native_RichterAirStep0:
+    lda a:PlayerJumpKind
+    bne RAS0_at0
+    lda a:OBJ_VX_HI
+    beq RAS0_at1
+    lsr a
+    ror a
+    eor a:OBJ_FACING_LEFT
+    and #$01
+    beq RAS0_at0
+RAS0_at1:
+    lda a:OBJ_ANIMATION_AT
+    cmp #$02
+    bcs RAS0_at0
+    dec a
+    beq RAS0_at2
+    lda a:OBJ_HURT_TIMER,x
+    cmp #$08
+    bcs RAS0_at0
+RAS0_at2:
+    lda z:zPadPressed
+    and #$01
+    beq RAS0_at0
+    jmp R_RichterKnockBack__6A6B6D6E
+RAS0_at0:
+    lda z:zFieldC6
+    bne RAS0_at3
+    jsr Native_RichterAirControl
+RAS0_at3:
+    lda a:OBJ_VY_HI
+    bmi RAS0_at4
+    jsr Native_RichterReadColumns
+    jsr Native_RichterFloorCheck
+    bcc RAS0_at5
+    jsr Native_RichterSolidUnderColumn
+    bne RAS0_at5
+    jmp Native_RichterLandOnColumn
+RAS0_at5:
+    jsr Native_RichterOnMarkedFloor
+    bcc RAS0_at6
+    jmp R_RichterLandOnMarked__6A6B6D6E
+RAS0_at6:
+    jsr Native_RichterOnMarkedUnderFeet
+    bcc RAS0_at7
+    jmp Native_RichterLandOnMarkedFeet
+RAS0_at7:
+    jsr Native_RichterDebrisOnMarkedColumns
+RAS0_at4:
+    jsr Native_RichterFallGravity
+    jsr Native_RichterAnimationTick
+    jsr Native_RichterNoteItemPress
+    jsr Native_RichterUseItem
+    bcc :+
+    jmp R_RichterAirAttack__6A6B6D6E
+:   rts
+Native_RichterLandOnColumn:                 ; 01BA:451, on into RichterLand (457)
+    jsr Native_RichterLiftByColumn
+    stz a:PlayerWhipStruck
+Native_RichterLand:
+    lda a:OBJ_VY_HI
+    cmp #$07
+    beq Native_RichterLandHard
+    lda a:OBJ_SUBSTATE
+    cmp #$01
+    bne RLD_at0
+    jmp R_RichterLandAttacking__6A6B6D6E
+RLD_at0:
+    lda a:PlayerJumpKind
+    bpl RLD_at1
+    jmp Native_RichterStand
+RLD_at1:
+    bne Native_RichterLandHard
+    jmp Native_RichterStand
+Native_RichterLandHard:                     ; 01BA:485: a hard landing: the crouch's state $0A, or a knock
+    jsr Native_RichterPadOverridesOff
+    jsr Native_RichterReplaceSlotsOneTwo
+    lda a:PlayerAttackKind
+    beq :+
+    jmp R_RichterLandAttacking__6A6B6D6E
+:   lda #$02
+    jsr R_VecSoundCommand__6A6Bxxxx
+    lda a:OBJ_SUBSTATE
+    cmp #$01
+    beq RLH_at0
+RLH_at3:
+    lda #$0A
+    sta a:OBJ_STATE
+    lda #$00
+    sta a:OBJ_SUBSTATE
+    lda #$07
+    jsr R_RichterSetAnimation__6A6B6D6E
+    lda a:PlayerJumpKind
+    stz a:PlayerJumpKind
+    and #$01
+    bne RLH_at1
+    jmp Native_RichterStopMoving
+RLH_at1:
+    TSTK $01, z:zPlayerPush
+    beq RLH_at2
+    jmp Native_RichterStopMoving
+RLH_at2:
+    stz a:OBJ_VY_LO
+    stz a:OBJ_VY_HI
+    lda a:OBJ_FACING_LEFT
+    jmp R_RichterKnockSpeedX__6A6B6D6E
+RLH_at0:
+    lda #$06
+    sta a:OBJ_ANIMATION
+    jsr Native_RichterAnimationRunning
+    beq RLH_at3
+    lda #$02
+    sta a:OBJ_STATE
+    jsr Native_RichterStopMoving
+    lda #$10
+    sta a:OBJ_WORK_E
+    lda #$40
+    sta a:OBJ_WORK_F
+    rts
+Native_RichterLandOnMarkedFeet:             ; 01BA:514: his Y 8 below where the read met the mark, then as
+    lda a:OBJ_Y_LO                          ; RichterLandOnMarked (its _at0, $AD2C)
+    clc
+    adc #$08
+    sec
+    sbc z:zTemp02
+    sta a:OBJ_Y_LO
+    jmp E_0DD52C_AD2C__6A6B6D6E
+Native_RichterDebrisOnMarkedColumns:        ; 01BA:68B: a column read with bit 3: the sound, slot 1's kind-1
+    lda a:RichterColumnHit                  ; companions cleared (hit script 8), debris $10 below him
+    ora a:RichterColumnHit+1
+    ora a:RichterColumnHit+2
+    and #$08
+    bne RDMC_at0
+    rts
+RDMC_at0:
+    lda #$23
+    jsr R_VecSoundCommand__6A6Bxxxx
+    ldx #$02
+RDMC_at2:
+    lda a:OBJ_KIND,x
+    dec a
+    bne RDMC_at1
+    jsr R_ClearObject__6A6B6D6E
+    lda #$08
+    jsr Native_RichterStartHitScript
+RDMC_at1:
+    dex
+    bne RDMC_at2
+    lda a:OBJ_Y_LO
+    pha
+    clc
+    adc #$10
+    sta a:OBJ_Y_LO
+    lda a:OBJ_Y_HI
+    pha
+    adc #$00
+    sta a:OBJ_Y_HI
+    php
+    lda #$00                    ; CLA, the flags kept
+    plp
+    jsr R_RichterStartDebrisBurst__6A6B6D6E
+    pla
+    sta a:OBJ_Y_HI
+    pla
+    sta a:OBJ_Y_LO
+    rts
+
+; ---- richter_climb.s (01BA:754, 01BB:1B3-1C8): the ledge climb's states.
+Native_RichterStateClimbLow:                ; 01BA:754 (RichterClimbLowSteps)
+    jsr Native_RichterStepIndex
+    jmp (NJ_RichterClimbLowSteps,x)
+Native_RichterClimbStandTimer:              ; 01BB:1B3
+    jmp Native_RichterStandStep2Timer
+Native_RichterStateClimbHigh:               ; 01BB:1B6 (RichterClimbHighSteps)
+    jsr Native_RichterStepIndex
+    jmp (NJ_RichterClimbHighSteps,x)
+Native_RichterClimbHighStep0:               ; 01BB:1C8
+    jsr R_RichterClimbStepSpeed__6A6B6D6E
+    jsr Native_RichterLatchButtons
+    jsr Native_RichterJumpOrClimb
+    bcc RCHS_at0
+    jmp R_RichterUpWhipRight__6A6B6D6E
+RCHS_at0:
+    lda a:OBJ_HURT_TIMER
+    cmp #$FF
+    beq RCHS_at1
+    rts
+RCHS_at1:
+    lda #$33
+    sta a:OBJ_FRAME
+    lda a:OBJ_STATE
+    sec
+    sbc #$07
+    tay
+    lda #$01
+    sta a:PadOverrides+2,y
+    jsr R_RichterTryItemCrash__6A6B6D6E
+    bcc RCHS_at2
+    jmp Native_RichterLedgeHurtB
+RCHS_at2:
+    jsr Native_RichterUseItemOrUpPress
+    bcc RCHS_at3
+    jmp R_RichterClimbAttack__6A6B6D6E
+RCHS_at3:
+    lda a:OBJ_STATE
+    sec
+    sbc #$07
+    asl a
+    clc
+    adc #$04
+    tay
+    jsr R_RichterReadAtOffset__6A6B6D6E
+    and #$04
+    beq RCHS_at4
+    jmp R_RichterClimbPad__6A6B6D6E
+RCHS_at4:
+    jsr R_RichterSpeedWalk__6A6B6D6E
+    lda #$04
+    sta a:OBJ_SUBSTATE
+    lda #$05
+    sta a:OBJ_FRAME
+    lda #$02
+    sta a:OBJ_HURT_TIMER
+    rts

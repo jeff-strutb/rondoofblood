@@ -1571,6 +1571,7 @@ SET_B |= {"MoveXUntilPastLeftEdge", "CountDownThenClearAndAdvanceSlot10", "Sound
           "LoadRecordAimAtPlayer", "NearObject19", "StartRiseAndSpawnRing", "SpawnRingOfSeven",
           "FallThenTurnAtTimerEnd", "StartScriptByWaveBit", "LoadRecordWithSound1C",
           "SpawnType30EveryFourthFrame"}      # enemies_l8_st13.s (native/enemies.s)
+SET_B |= set("""LoadRecordOrCapPlayerX StartAtX120OrApplyVelocity SetBossFixedFields StartBossWhenStageC0OrLoad CountdownThenNextState SetTimerThenNextState SpawnPiece21Mask1F SpawnPiece21UnlessMasked CountdownThenSpawnPieces HoldScrollStepThenNextState CountdownThenStartScript80 LoadRecordAtPlayerPlace LoadRecordThenSinkByF3520 DriftRecordThenMoveWithJitter SwingByCosineFromState0B PushPlayerWhenFlagged HitSoundThenSpawnPieces EnterState0BWhenFlagged StartPieceAtTopLeft CountDownThenStartScripts CountDownWithSound77 SpinOnCircle StartChannel81OnceThenStepScrollTable NextStateThenStepScrollTable StageScrollTableVector StageGateWaitRoom StageGateAdvance StageObjectRemove StageObjectBecomeScore StageFlashStart StagePickupPotion StagePickupExtraLife StageFlashEnd StageDropStart StageDropPickup StageObjectRiseToTop""".split())    # enemies_l8_st11, st12, st24, stage_pickups (native/enemies.s)
 # The object loop, the hits, and AdvanceScrollX on native addressing (native/objloop.s).
 SET_B |= {"RunObjects", "ObjectHit", "HitTestObject", "AdvanceScrollX"}
 # Set C (stage frame, camera, scroll, layers), hand-ported (native/stage.s).

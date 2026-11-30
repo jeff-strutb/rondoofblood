@@ -1645,8 +1645,10 @@ Native_RichterReadIfOnPage:                 ; 01BB:6F4
     beq :+
     jmp Native_RichterReadBelow_B6E8
 :   jmp E_126806_8006__6A6B6D6E ; StageVecTerrainTileRead
-Native_RichterUpHeld:                       ; 01BC:068: C up held (bit 6); A and the other flags kept
-    BBSK $40, zPadHeld, RUH_at0
+Native_RichterUpHeld:                       ; 01BC:068: C up held (bit 6); the C's bool: C alone passes on
+    lda z:zPadHeld
+    and #$40
+    bne RUH_at0
     clc
     rts
 RUH_at0:
@@ -1659,8 +1661,10 @@ Native_RichterJumpOrClimb:                  ; 01BC:06F: a jump pressed; with up 
     TSTK $40, z:zPadHeld
     beq RJP_at1
     jmp Native_RichterLadderCheck
-Native_RichterJumpPressed:                  ; 01BC:07E: C button 1 just pressed (bit 0); A and the other flags kept
-    BBSK $01, zPadPressed, RJP_at1
+Native_RichterJumpPressed:                  ; 01BC:07E: C button 1 just pressed (bit 0); the C's bool: C alone
+    lda z:zPadPressed                       ; passes on
+    and #$01
+    bne RJP_at1
 RJP_at0:
     clc
     rts

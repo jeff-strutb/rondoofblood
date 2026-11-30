@@ -32,14 +32,15 @@ method, one rule per finding. New findings go here when they are made.
   takes the Super System Card RAM base bank from $E0DE's A and reads three
   blocks from the load table at $312F (10 sectors from $43, 12 from $4D,
   8 from $59, each to $8000 under its own MPR4-6 banks), then jumps to
-  $4000. Which table record is used depends on $E0BD (not yet
-  identified); the reading assumes offset 0 until the code settles it.
+  $4000. The record is A times 5 by ma_mul8u ($E0BD); the boot clears
+  A (`CLA`) before the call, so it is always record 0, offset 0.
 - The loader's sector numbers count from track 02's first user sector:
   sector $43 opens with `JMP $40F9` and a table of `JMP`s, the resident
   kernel's entry vectors.
-- BIOS names ($E006 cd_base, $E009 cd_read, $E05A ex_getver, $E0DE
-  ex_memopen) are from public System Card notes: hints until the code
-  confirms them.
+- BIOS names ($E006 cd_base, $E009 cd_read, $E05A ex_getver, $E0BD
+  ma_mul8u, $E0DE ex_memopen) are Hudson's from public System Card notes,
+  confirmed by the card's own decompilation (`syscard/`), which files
+  each entry by what its code does.
 - The boot confirmed in RAM: at frame 180 the load table's three blocks
   sit exactly where the hand reading put them (base bank $68 from $E0DE,
   table offset 0 from $E0BD, MPR2 = $69). The four slots read as filler

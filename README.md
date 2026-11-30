@@ -161,7 +161,7 @@ number in this file.
 |---|---|
 | Assembly | 7,553 game routines filed; the whole data track assembles from them, the rest from the disc's own bytes, with 0 differing bytes on both data tracks |
 | C | all 7,553 have C; none calls original game code (calls into the System Card are by design); all of it compiles and links (`ccheck.py`) |
-| System Card | 713 routines with assembly and C across banks 00-04 and 17; the card's image rebuilds with 0 differing bytes |
+| System Card | 713 routines in assembly across banks 00-04 and 17, and 711 in C (the other two are byte copies of bank 04's routines, whose C is bank 04's); the card's image rebuilds with 0 differing bytes |
 | Code map | `tools/rondo/codemap.py` finds the code from the disc alone, including the programs nothing loads and the boot builds at $3000: 308,876 B of distinct code, every copy counted once. Its to-do list (`--todo`): 5,925 routines done (286,715 B), 109 copies of filed routines, 15 places ruled not code or not a routine (`config/rondo/not_code.csv`, each with its reason); no loose code. Six rows still listed as to do (121 B) are byte copies and bytes inside other instructions that the count already excludes |
 | Unreached code | `tools/rondo/sweep.py` listed 529 stretches the map does not reach that look like code; every one was read and filed, or ruled a copy or data |
 | Short of perfect | 31 B in two routines (0A9C:31D, 0BFF:1C3) are M1 only: they store into RAM nothing reads, so those operands stay unnamed until the code proves what that RAM is |

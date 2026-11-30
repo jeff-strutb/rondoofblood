@@ -591,6 +591,20 @@ and it does not fit VRAM. Not built.**
   rebalanced (a frame's lower cells at most 42 in one table), peak 28 in seed 2 and up to 56 by the code ($2D
   starts both $30 and $2F: 24 + 28 + dust 4) in the $2D half; T3 gains little (only $2E stays above line 128).
   **Short by about 10 cells as seed 2 ran, about 38 by the code.** Not built; back to Jeff.
+  **The three layout levers, measured together** (the coordinator's: single objects replace their frame in place,
+  their space following the current frame; the shared places freed by repacking the lower band over four tables;
+  one pool of T2 and the shared places):
+  - Shared places (`plan4c/tables.py` NT, RESERVE, RES_G: places kept free in every table from the loop, g 1,485,
+    T4-T7): the loop still placed (2 units with no place, as now) with 16, 24 or 28 reserved, at 122, 202 and 318
+    cells a loop period (0 now) and 0, 39 and 99 late cells at a room of 14; at 30, 108 units with no place in the
+    loop. A frame's lower cells (34 at most in the loop) bound it.
+  - The pool (`tools/snes/port/sprdyn4.py`): seed 2's peak 19 half-rows, 76 cells (g 6,710: $2D 24, Death 12, $2E 8,
+    $28 4, $30 24, dust 4) against 13 + 4, 6, 7 half-rows: short by 2 with 16 reserved, fits with 24 (no margin)
+    or 28 (one half-row). **The code's worst case** ($2F's copy alive with $30's, as $2D starts both): 26
+    half-rows, 104 cells: **short by 6-7 half-rows, 24-28 cells**, with any of those reservations. Not modelled: a
+    frame's 32 x 32 pieces need two half-rows one above the other, and the shared places' copies go to all five
+    band tables (T3-T7), five uploads each.
+  Not built; back to Jeff.
 - **A per-frame band line** (the OBSEL switch chosen each frame from where the objects are): in 799 of the 1,466
   frames the input-driven objects reach lines the gallop is on, so no line separates them; their slots still need
   the common table.

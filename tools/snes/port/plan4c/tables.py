@@ -11,6 +11,9 @@ ROOM = 7
 LOOP_SRC_END = 5400
 FREE_T = 2                      # a part's first frames' table, filled during the W_FREE frames before it
 W_FREE = 0                      # off: measured, it made the loop load 558 cells a period (PLAN 4c)
+NT = 3                          # the lower band's tables (T4-T6; 4 with T7)
+RESERVE = 0                     # places kept free in every table for the dynamic sprites' shared pool (PLAN 4c)
+RES_G = 0                       # from this game frame on (a part starting there or later)
 W_AHEAD = 30                    # a part's first table kept off the picture this many frames before the part starts
 FIRST_F = 8                     # the part's first frames whose cells pick that table             # the loop's periods taken from before the first run's death sequence (from g ~5,426)
 
@@ -62,14 +65,15 @@ def plan(cut=128, end=None, loops=3):
         L = uses[k]; j = bisect.bisect_right(L, i)
         return L[j] if j < len(L) else 1 << 30
     free0 = {(x, y) for x in range(8) for y in range(8)}
+    resv = {(x, 7 - y) for y in range(8) for x in range(8) if 8 * y + x < RESERVE}  # the pool: the last rows
     shared_at = {}
     for u in sorted(shared, key=lambda u: -u):               # the shared units' fixed places
         q = u >= 0x1000
-        pl = S.positions(free0, q)[0]
+        pl = S.positions(free0 - resv, q)[0]
         shared_at[u] = pl
         free0 -= set(S.cover(pl, q))
-    cells = [dict() for _ in range(3)]                        # table -> cell place -> (unit, last display)
-    where = [dict() for _ in range(3)]                        # table -> unit -> place
+    cells = [dict() for _ in range(NT)]                        # table -> cell place -> (unit, last display)
+    where = [dict() for _ in range(NT)]                        # table -> unit -> place
     loads, pick = [], {}
     import random
     part_first = {}
@@ -81,10 +85,10 @@ def plan(cut=128, end=None, loops=3):
         idx = [i for i in range(len(seq)) if (po(src[seq[i]]) if seq[i] < loop0 else len(parts)) == pp]
         sets = collections.Counter(need[seq[i]] for i in idx)
         order = sorted(sets, key=lambda x: -sets[x])
-        tabs = [set() for _ in range(3)]
+        tabs = [set() for _ in range(NT)]
         for st_ in order:
-            opts = [(sum(size(k[0]) for k in st_ - tabs[t]), t) for t in range(3)
-                    if sum(size(k[0]) for k in tabs[t] | st_) <= cap_cells]
+            opts = [(sum(size(k[0]) for k in st_ - tabs[t]), t) for t in range(NT)
+                    if sum(size(k[0]) for k in tabs[t] | st_) <= cap_cells - (RESERVE if seq[i0] >= RES_G else 0)]
             if opts:
                 tabs[min(opts)[1]] |= st_
         if i0 > 0 and W_FREE:
@@ -105,16 +109,17 @@ def plan(cut=128, end=None, loops=3):
         if i0 == 0:
             continue
         first = set().union(*(need[seq[i]] for i in range(i0, min(len(seq), i0 + FIRST_F))))
-        r = max(range(3), key=lambda t: (sum(size(k[0]) for k in tabs[t] & first), -t))
+        r = max(range(NT), key=lambda t: (sum(size(k[0]) for k in tabs[t] & first), -t))
         for i in range(max(0, i0 - W_AHEAD), i0):
             ahead[i] = r
-    pending = [dict() for _ in range(3)]                     # table -> seeded unit -> its load (due at first use)
+    pending = [dict() for _ in range(NT)]                     # table -> seeded unit -> its load (due at first use)
     for i, g in enumerate(seq):
         if i in seeds:                                  # a part's start: its tables seeded (its own load)
-            for t in range(3):
+            for t in range(NT):
                 lastd = {c: v[1] for c, v in cells[t].items()}
                 cells[t].clear(); where[t].clear(); pending[t].clear()
-                fr = sorted({(x, y) for x in range(8) for y in range(8)} & free0, key=lambda c: (c[1], c[0]))
+                fr = sorted({(x, y) for x in range(8) for y in range(8)} & (free0 - resv if g >= RES_G else free0),
+                            key=lambda c: (c[1], c[0]))
                 for k in sorted(seeds[i][t], key=lambda k: -size(k[0])):
                     q = k[0] >= 0x1000
                     pl = next((pl for pl in S.positions(set(fr), q)), None)
@@ -128,12 +133,12 @@ def plan(cut=128, end=None, loops=3):
         N = need[seq[i]] if False else need[g]
         nxt_seed = min([i0 for i0 in seeds if i0 > i] or [1 << 30])
         avoid = FREE_T if W_FREE and 0 < nxt_seed - i <= W_FREE else ahead.get(i)  # the next part's table kept off
-        t = max([t for t in range(3) if t != avoid], key=lambda t: (sum(size(k[0]) for k in N if k in where[t]), -t))
+        t = max([t for t in range(NT) if t != avoid], key=lambda t: (sum(size(k[0]) for k in N if k in where[t]), -t))
         C, W = cells[t], where[t]
         for k in sorted(N - set(W), key=lambda k: -size(k[0])):
             q = k[0] >= 0x1000
             best = None
-            for pl in S.positions(free0, q):
+            for pl in S.positions(free0 - resv if g >= RES_G else free0, q):
                 cs = S.cover(pl, q)
                 occ = {C[c][0] for c in cs if c in C}
                 if occ & N:

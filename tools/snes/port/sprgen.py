@@ -12,12 +12,12 @@ What the cart reads (sprdata.inc names each table; 24-bit pointers, little-endia
               bits 4-6 the pattern's: an add carries into bit 7 as on the PC Engine), objects right, objects left,
               then 4 bytes an object: dy, dx (signed, from the part's place), tile (low 8), flags (bit 0 tile bit 8,
               bit 1 32 x 32, bit 2 its cell has no place in the state: not drawn (sets 5, 6), bit 6 flipped across, bit 7 flipped down)
-  sets 1, 3, 4, 8 (the input-driven objects: dynamic, Jeff's "share loaded pieces"): their records' objects carry
+  sets 0, 1, 3, 4, 8 (the input-driven objects: dynamic, Jeff's "share loaded pieces"): their records' objects carry
               the cell (tile low and flags bit 0: cell bit 8; bit 1 a 32 x 32 piece from it), placed at run time
-  SdT2Fixed   64: T2's places (8 y + x) held by fixed cells (Richter's), 1; the dynamic pool takes the rest
+  SdT2Fixed   64: T2's places held by fixed cells: none (Richter is dynamic, ANALYSIS-STAGE0.md 3.10)
   Design B (ANALYSIS-STAGE0.md): the top band names T2 (common) and T3, the lower band T4 (common) and T5/T6/T7 (the
   gallop's tables, one a frame); the input-driven pieces are dynamic in each band's common table (objsprites.s)
-  SdHome      512 x 8: each cell's fixed places (up to 4 VRAM words; 0 none): Richter's cells in T2, the streamed
+  SdHome      512 x 8: each cell's fixed places (up to 4 VRAM words; 0 none): the streamed
               and edited cells and those shared by both bands in T3-T6
   SdParts     5 x 2: the game frames where the cells' graphics change (parts)
   SdPal       5 x 16: by part, each PC Engine sprite palette's SNES palette ($FF none)
@@ -158,13 +158,10 @@ def build(blob, blob_base, base):
             tab[3 * fr:3 * fr + 3] = p24(out.put(rec, whole=True))
         return out.put(bytes(tab), whole=True)
 
-    # set 0: Richter's cells in T2; slot sets: tiles from the frame's packing in its slot (added to the slot's base)
-    rich = lambda cell, big: (2 * S.RICHTER[cell][0] + 32 * S.RICHTER[cell][1]) if cell in S.RICHTER else None
+    # sets 0 (Richter: Jeff, "Yes, make him dynamic"), 1, 3, 4, 8: dynamic (each piece names its cell; objsprites.s
+    # places it in the bands it is in while shown, ANALYSIS-STAGE0.md 3.10)
     settab = [0] * 9
-    settab[0] = frame_table(0, rich)
-
-    # sets 1, 3, 4, 8: dynamic (each piece names its cell; objsprites.s places it while shown)
-    for st_ in (1, 3, 4, 8):
+    for st_ in (0, 1, 3, 4, 8):
         tab = bytearray(256 * 3)
         for fr in sets.get(st_, {}):
             rec = record(st_, fr, lambda cell, big: cell)
@@ -173,17 +170,11 @@ def build(blob, blob_base, base):
             tab[3 * fr:3 * fr + 3] = p24(out.put(rec, whole=True))
         settab[st_] = out.put(bytes(tab), whole=True)
     out.put(b"".join(p24(a) for a in settab), "SdSets")
-    fixed2 = bytearray(64)                      # T2's places the dynamic pool may not take: Richter's fixed cells
-    for cell, (x, y) in S.RICHTER.items():
-        fixed2[8 * y + x] = 1
-    out.put(bytes(fixed2), "SdT2Fixed")
+    out.put(bytes(64), "SdT2Fixed")             # no fixed places in T2 or T4: Richter is dynamic
     assert not {c for u, p in L["shared_at"].items() for c in S.cover(p, u >= 0x1000)} & RESV
 
     # ---- fixed homes: Richter's (T2), the shared (T3-T6), the top band's streamed and edited (T3)
     home = collections.defaultdict(list)
-    for cell, (x, y) in S.RICHTER.items():
-        home[cell].append(S.T2 + 16 * (2 * x + 32 * y))     # Richter's cells in both bands' common tables
-        home[cell].append(T4 + 16 * (2 * x + 32 * y))
     for u, (x, y) in L["shared_at"].items():
         for k in range(4 if u >= 0x1000 else 1):
             c = (u & 0xFFF) + (k & 1) + 2 * (k >> 1)

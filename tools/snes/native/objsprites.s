@@ -100,6 +100,8 @@ Band     = $56                  ; 2: the piece's band as a unit's bits: $1000 to
 Wd2      = $58                  ; 2
 Ub       = $5A                  ; 2: the band bits of the uploads being posted
 Wd3      = $5C                  ; 2: UnitIx's
+Near     = $5E                  ; 2: the place the table's last 16 x 16 unit got ($FFFF none yet): a row run
+Pk       = $60                  ; 2: DynAllocPend's and PatchOam's index
 ; the dynamic pool (BW-RAM bank $42). A unit: its cell (bits 0-8), its band (bits 12-13: 1 top, 2 lower, 3 both),
 ; bit 15 a 32 x 32 piece from the cell; its kind v = 3 x (32 x 32) + band - 1 (0-5) picks its row of the tables
 DynTileB = $422400              ; 6 x 512 x 2: by kind and cell, the unit's tile (T2's and T4's tiles are the same
@@ -115,6 +117,11 @@ UpN      = $424E00              ; 2
 TabPalSlot = $424F00            ; 16: this table's SNES sprite palette for each PC Engine one ($FF none yet)
 TabPalOf = $424F10              ; 8: this table's PC Engine palette in each SNES one ($FF none)
 PrevSlot = $424F18              ; 16: each PC Engine palette's SNES one in the table before (kept when free)
+PendU    = $429400              ; 64 x 2: the units waiting for a place this table, in drawing order
+PendN    = $429480              ; 2
+PEND_MAX = 64
+Patch    = $429500              ; 128 x 4: the OAM entries waiting for their unit's tile: OAM byte offset, unit
+PatchN   = $429700              ; 2
 
 .segment "GAME"
 .a8
@@ -153,6 +160,8 @@ SprInit:
     sta f:DynN
     sta f:DynUsed
     sta f:UpN
+    sta f:PendN
+    sta f:PatchN
     sta f:DP+HoldW
     sep #$20
     .a8
@@ -864,13 +873,11 @@ Emit:
     sta z:Draw
     ldx z:Obj
     lda a:OBJ_SPRITE_SET,x
-    cmp #$00
-    beq @tiles
     cmp #$05
     beq @tiles
     cmp #$06
     beq @tiles
-    lda #$02                    ; sets 1, 3, 4, 8: dynamic, each piece placed as it is drawn (Objects)
+    lda #$02                    ; sets 0 (Richter), 1, 3, 4, 8: dynamic, each piece placed as it is drawn (Objects)
     sta z:Draw
 @tiles:
     lda z:NParts
@@ -1360,6 +1367,10 @@ DynPut:
     pla
     sec
     rts
+:   lda z:Tile
+    cmp #$FFFE
+    bne :+
+    jsr PatchAdd                ; its place given at the table's end (DynAllocPend): the entry's tile then
 :   lda [Rec],y
     and #$01FF
     sta z:Wd
@@ -1373,10 +1384,11 @@ DynPut:
     clc
     rts
 
-; ---- dynamic pieces. DynPlace: the unit of the piece at [Rec],Y in the band Band: placed already, its tile, marked
-; drawn by this table; not, a free place in its band's table (both: one index free in both; a 32 x 32 piece an aligned
-; 2 x 2), its cells' uploads queued for the table's end (UpPost: held until the table is shown). Exit: C clear, Tile;
-; C set: no place. A, X changed; Y kept. 16-bit.
+; ---- dynamic pieces. DynPlace: the unit of the piece at [Rec],Y in the band Band: placed already (or waiting for
+; its place this table), its tile ($FFFE: waiting), marked drawn by this table. A unit not placed waits (PendU) for
+; the table's end, where the units this table does not draw have given their places up first (DynFree, then
+; DynAllocPend: the old frame's places free for the new one, ANALYSIS-STAGE0.md 3.10; its uploads held until the
+; table is shown). Exit: C clear, Tile; C set: no room to wait (counted). A, X changed; Y kept. 16-bit.
 DynPlace:
     .a16
     .i16
@@ -1396,12 +1408,103 @@ DynPlace:
     lda f:DynTileB,x
     cmp #$FFFF
     bne @have
-    jsr Alloc
+    lda f:PendN                 ; not placed: it waits
+    cmp #PEND_MAX
     bcc :+
     ply
     sec
     rts
-:   lda z:Tile                  ; its cells: cell + k at the tile + 2 (k AND 1) + 32 (k / 2); one for a 16 x 16
+:   asl a
+    phx
+    tax
+    lda z:U
+    sta f:PendU,x
+    plx
+    lda f:PendN
+    inc a
+    sta f:PendN
+    lda #$FFFE
+    sta f:DynTileB,x
+@have:
+    sta z:Tile
+    txa
+    lsr a
+    tax
+    sep #$20
+    .a8
+    lda f:TabGen
+    sta f:DynGenB,x
+    rep #$21
+    .a16
+    ply
+    rts
+
+; the OAM entry being written (z:OamI) waits for its unit's place (z:U): noted for PatchOam. A changed; X, Y kept.
+PatchAdd:
+    .a16
+    phx
+    lda f:PatchN
+    cmp #128
+    bcs @out
+    asl a
+    asl a
+    tax
+    lda z:OamI
+    asl a
+    asl a
+    sta f:Patch,x
+    lda z:U
+    sta f:Patch+2,x
+    lda f:PatchN
+    inc a
+    sta f:PatchN
+@out:
+    plx
+    rts
+
+; the table's end: the units waiting get their places (Alloc; in drawing order, a table's singles in row runs), their
+; cells' uploads queued (UpHeld); one with no place counted (SprCount+4) and left unplaced ($FFFF). 16-bit.
+DynAllocPend:
+    php
+    rep #$30
+    .a16
+    .i16
+    lda #$FFFF
+    sta z:Near
+    stz z:Pk
+@u:
+    lda z:Pk
+    cmp f:PendN
+    bcs @done
+    asl a
+    tax
+    lda f:PendU,x
+    sta z:U
+    jsr Alloc
+    bcs @none
+    jsr UnitUpload
+    bra @next
+@none:
+    jsr UnitIx
+    lda #$FFFF
+    sta f:DynTileB,x
+    lda f:SprCount+4
+    inc a
+    sta f:SprCount+4
+@next:
+    inc z:Pk
+    bra @u
+@done:
+    lda #$0000
+    sta f:PendN
+    plp
+    rts
+
+; the unit U given the tile Tile: its tile kept (DynTileB), its cells' uploads queued (cell + k at the tile + 2 (k AND
+; 1) + 32 (k / 2); one for a 16 x 16). 16-bit; Tile kept.
+UnitUpload:
+    .a16
+    lda z:Tile
     pha
     stz z:Kq
 @c:
@@ -1437,20 +1540,55 @@ DynPlace:
     jsr UnitIx
     lda z:Tile
     sta f:DynTileB,x
-    bra @mark
-@have:
-    sta z:Tile
-@mark:
-    txa
-    lsr a
+    rts
+
+; the waiting pieces' OAM entries: the tile their unit got; a unit with none: the entry off the picture (Y 224)
+PatchOam:
+    php
+    rep #$30
+    .a16
+    .i16
+    stz z:Pk
+@p:
+    lda z:Pk
+    cmp f:PatchN
+    bcs @done
+    asl a
+    asl a
     tax
+    lda f:Patch+2,x
+    sta z:U
+    lda f:Patch,x
+    sta z:Wd
+    jsr UnitIx
+    lda f:DynTileB,x
+    cmp #$FFFF
     sep #$20
     .a8
-    lda f:TabGen
-    sta f:DynGenB,x
-    rep #$21
+    bne @tile
+    ldy z:Wd
+    iny
+    lda #$E0
+    sta [OamP],y                ; Y: below the picture
+    bra @next
+@tile:
+    ldy z:Wd
+    iny
+    iny
+    sta [OamP],y                ; the tile (0-255 of the band's common table)
+    iny
+    lda [OamP],y
+    and #$FE                    ; the name's bit 8: 0
+    sta [OamP],y
+@next:
+    rep #$20
     .a16
-    ply
+    inc z:Pk
+    bra @p
+@done:
+    lda #$0000
+    sta f:PatchN
+    plp
     rts
 
 ; X: the unit U's word index in DynTileB (kind x $400 + 2 x cell; half of it DynGenB's). 16-bit.
@@ -1481,27 +1619,46 @@ UnitIx:
     rts
 
 ; a free place for the unit U in its band (T2's 0-63, T4's 64-127; both: an index free in both). A 32 x 32 piece an
-; aligned 2 x 2 (QuadCand). Exit: C clear, Tile (the place's top left), the places given U, counted, listed; C set:
+; aligned 2 x 2 (QuadCand, from the top); a 16 x 16 one beside the table's last single (Near) or from the bottom up
+; (ANALYSIS-STAGE0.md 3.10). Exit: C clear, Tile (the place's top left), the places given U, counted, listed; C set:
 ; none. 16-bit; X, Y changed.
 Alloc:
     .a16
-    ldy #$0000
-@c:
     lda z:U
-    bmi :+
-    tya                         ; a 16 x 16 piece: the places 0-63 in turn
-    cmp #64
-    bcs @none
+    bmi @quad
+    lda z:Near                  ; a 16 x 16 piece: beside the table's last one in its place row if free (a row run),
+    bmi @scan                   ; else from the bottom (63) up; Near the place given
+    and #$0007
+    beq :+
+    lda z:Near
+    dec a
     sta z:Wd
     jsr PlFreeBand
-    bcs @n1
+    bcc @single
+:   lda z:Near
+    inc a
+    bit #$0007
+    beq @scan
+    sta z:Wd
+    jsr PlFreeBand
+    bcc @single
+@scan:
+    ldy #63
+:   sty z:Wd
+    jsr PlFreeBand
+    bcc @single
+    dey
+    bpl :-
+    bra @none
+@single:
     jsr Own
     lda z:Wd
+    sta z:Near
     bra @got
-@n1:
-    iny
-    bra @c
-:   cpy #64                     ; a 32 x 32 piece: QuadCand's sixteen in turn
+@quad:
+    ldy #$0000
+@c:
+    cpy #64                     ; a 32 x 32 piece: QuadCand's sixteen in turn, from the top
     bcs @none
     tyx
     lda f:QuadCand,x
@@ -1791,8 +1948,8 @@ DynReup:
     sta z:U
     jsr UnitIx
     lda f:DynTileB,x
-    cmp #$FFFF
-    beq :+
+    cmp #$FFFE
+    bcs :+                      ; none, or waiting for its place
     sta z:Tile
     jsr UpCell
 :   lda z:Ub
@@ -1815,8 +1972,8 @@ DynReup:
     sta z:U
     jsr UnitIx
     lda f:DynTileB,x
-    cmp #$FFFF
-    beq @qn
+    cmp #$FFFE
+    bcs @qn
     sta z:Tile
     lda z:Kq
     and #$0001
@@ -1983,6 +2140,8 @@ Finish:
     .a8
     .i16
     jsr DynFree                 ; the dynamic pieces this table does not draw: their places free
+    jsr DynAllocPend            ; then the waiting ones placed (in the old frame's places too)
+    jsr PatchOam                ; their OAM entries given the tiles
     jsr UpPost                  ; this table's new pieces' uploads into the ring, held until it is shown
 @fill:
     rep #$20

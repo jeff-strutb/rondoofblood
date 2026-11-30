@@ -284,11 +284,70 @@ static void game_frame(void)
     gtick = t;
 }
 
+static FILE *open_out(const char *name, const char *ext);
+static void dump_bus(const char *name, const char *ext, uint32_t from, uint32_t n);
+static void do_shot(const char *name)
+{
+    FILE *f = open_out(name, "ppm");
+    fprintf(f, "P6\n%u %u\n255\n", fw, fh);
+    for (unsigned y = 0; y < fh; y++)
+        for (unsigned x = 0; x < fw; x++) {
+            uint32_t p = frame[y * 512 + x];
+            fputc(p >> 16 & 255, f);
+            fputc(p >> 8 & 255, f);
+            fputc(p & 255, f);
+        }
+    fclose(f);
+}
+static uint8_t *snap;
+static void do_video(const char *name)
+{
+    snapshot(snap);
+    FILE *f = open_out(name, "vid");
+    fwrite(snap + 0x30000, 1, 0x10000 + 544 + 512, f);
+    fclose(f);
+}
+
+/* watch A1 V1 A2 V2 DELAY PADDR PVAL PN DUMPS EVERY NAME: once the bus holds V1 at A1 and V2 at A2 after a frame
+   (the trigger, its frame printed at the end), PVAL is written at PADDR before each of PN frames from DELAY frames on,
+   and DUMPS dumps (iram, bwram, video, shot as NAME<frames from the trigger>) are made every EVERY frames from it:
+   a scripted event at a point of the game's own state, whatever the timing */
+static int w_on, w_hit;
+static uint32_t w_a1, w_v1, w_a2, w_v2, w_delay, w_pa, w_pv, w_pn, w_dumps, w_every;
+static unsigned long w_at, w_frame;
+static char w_name[64];
+static void watch_frame(void)
+{
+    if (!w_on)
+        return;
+    if (!w_hit) {
+        if (bus_read(w_a1) == w_v1 && bus_read(w_a2) == w_v2) {
+            w_hit = 1;
+            w_at = frames;
+        } else
+            return;
+    }
+    unsigned long d = frames - w_at;
+    if (d < (unsigned long)w_dumps * w_every && d % w_every == 0) {
+        char nm[96];
+        snprintf(nm, sizeof nm, "%s%lu", w_name, d);
+        dump_bus(nm, "iram", 0x003000, 0x800);
+        dump_bus(nm, "bwram", 0x400000, 0x40000);
+        do_video(nm);
+        do_shot(nm);
+    }
+    if (d + 1 >= w_delay && d + 1 < (unsigned long)w_delay + w_pn)
+        bus_write(w_pa, (uint8_t)w_pv);         /* before the next frame */
+    if (d >= (unsigned long)w_dumps * w_every && d + 1 >= (unsigned long)w_delay + w_pn)
+        w_on = 0;
+}
+
 static void run(unsigned long n)
 {
     while (n--) {
         run_p();
         frames++;
+        watch_frame();
         game_frame();
         trace_frame();
         if (raw_f)
@@ -403,7 +462,8 @@ int main(int argc, char **argv)
         return 1;
     }
     char line[512];
-    static uint8_t snap[0x20000 + 0x10000 + 0x10000 + 544 + 512 + 0x10000];
+    static uint8_t snapbuf[0x20000 + 0x10000 + 0x10000 + 544 + 512 + 0x10000];
+    snap = snapbuf;
     while (fgets(line, sizeof line, s)) {
         char cmd[32], a1[128];
         unsigned long k = 0;
@@ -420,25 +480,21 @@ int main(int argc, char **argv)
             run(k);
             pad = 0;
         } else if (!strcmp(cmd, "shot") && c == 2) {
-            FILE *f = open_out(a1, "ppm");
-            fprintf(f, "P6\n%u %u\n255\n", fw, fh);
-            for (unsigned y = 0; y < fh; y++)
-                for (unsigned x = 0; x < fw; x++) {
-                    uint32_t p = frame[y * 512 + x];
-                    fputc(p >> 16 & 255, f);
-                    fputc(p >> 8 & 255, f);
-                    fputc(p & 255, f);
-                }
-            fclose(f);
+            do_shot(a1);
+        } else if (!strcmp(cmd, "watch")) {
+            if (sscanf(line, "%*s %x %x %x %x %u %x %x %u %u %u %63s", &w_a1, &w_v1, &w_a2, &w_v2, &w_delay, &w_pa,
+                       &w_pv, &w_pn, &w_dumps, &w_every, w_name) != 11) {
+                fprintf(stderr, "snesbox: bad line: %s", line);
+                return 2;
+            }
+            w_on = 1;
+            w_hit = 0;
         } else if (!strcmp(cmd, "iram") && c == 2) {
             dump_bus(a1, "iram", 0x003000, 0x800);
         } else if (!strcmp(cmd, "bwram") && c == 2) {
             dump_bus(a1, "bwram", 0x400000, 0x40000);
         } else if (!strcmp(cmd, "video") && c == 2) {
-            snapshot(snap);
-            FILE *f = open_out(a1, "vid");
-            fwrite(snap + 0x30000, 1, 0x10000 + 544 + 512, f);
-            fclose(f);
+            do_video(a1);
         } else if (!strcmp(cmd, "wram") && c == 2) {
             snapshot(snap);
             FILE *f = open_out(a1, "wram");
@@ -505,6 +561,8 @@ int main(int argc, char **argv)
         }
     }
     fclose(s);
+    if (w_hit)
+        printf("snesbox: watch triggered after frame %lu\n", w_at);
     if (trace_f)
         fclose(trace_f);
     if (wav_f) {

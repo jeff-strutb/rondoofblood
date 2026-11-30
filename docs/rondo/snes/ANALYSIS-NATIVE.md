@@ -111,6 +111,40 @@ Two shared files need a rule before both start:
 | **The PC Engine frame/vsync model** (frame.s: Native_FrameInterrupt, LateFrame, the KernelIdle loop; sa1.s) | the game's logic runs inside the SA-1's frame interrupt like the PC Engine's vertical-blank interrupt; a frame still running at the next one takes LateFrame (the logic loses that frame; the raster steps rerun); NextRandom and zFrameTick step only in a frame that runs | frame.s 1.0% busy, plus the idle loop | a native main loop: the S-CPU's vertical blank posts a frame; the SA-1 runs the frame's logic, then the raster and sprite builds, and hands the frame over. The game-visible counters keep their exact semantics (zFrameTick, NextRandom once per frame run, zFrameCount per vertical blank: nothing in the game reads the last but raster effect 8), so behaviour is unchanged; LateFrame's video work moves to the S-CPU (it already owns the vertical blank) |
 | **Where game state lives** | zero page in I-RAM; work RAM $2000-$3FFF (object arrays, stage variables) in BW-RAM bank $40 at its PC Engine addresses | 21.3% of the translated instructions' samples touch BW-RAM | measured: a BW-RAM byte costs the SA-1 one cycle more than I-RAM; I-RAM free: 930 bytes ($045E-$07FF) never nonzero in 120 dumps across both runs. The ten hottest object arrays (880 bytes) fit, covering 74% of the translated code's object-array accesses; the sprite writer reads the same arrays (its share is not separated here) |
 
+## 2b. Native SNES addressing (Jeff, 2026-11-29: "Native SNES addressing")
+
+The ruling: the overlays' tables at fixed SNES places, set at build time; pointer fields in game RAM hold SNES
+addresses (widened to 24 bits where needed); a routine translated under several bank states becomes one routine that
+takes the bank from its caller. The check: game RAM equal apart from the pointer fields, which are compared through the
+build-time PC Engine-to-SNES address map.
+
+**The address map.** Every PC Engine bank stage 0 reads data from goes whole into ROM at build time, 8 KB to a bank,
+in bank-number order and eight to an SNES bank, so a run that crosses from one PC Engine bank into the next stays
+contiguous: SNES(bank, addr) = OVL + (bank - first) x $2000 + (addr AND $1FFF), OVL a 64 KB-aligned ROM place from
+layout.py. The build writes the map (each PC Engine bank's SNES bank and offset) next to the cart for the checks. The
+banks are those translated.py lists as data reads (stage 0's translated code: $69-$71, $75, $78, and two reads whose bank codemap does not know, settled when their routines are ported) and pointer targets, with those the native routines already read ($73, $74, $79). Code addresses
+are not data: a table of the game's code addresses becomes a table of native entries (NATIVE_TABLES, as built for the
+dispatchers), and where the game stores such an address in RAM it stores the native entry.
+
+**Which game RAM holds an address** (every indirect read of the 973 translated routines traced to the store that set
+its pointer; ram.inc's fields checked):
+| Field | What | Today | Native |
+|---|---|---|---|
+| LevelStreamLo/Hi ($26D0-$26D1) | the object stream's place (StreamWalkLines, StreamScrollStep, RunStreamRecord, StreamWalkForward/Back) | a PC Engine address in the stage overlay | the SNES offset; its bank the stream's, one SNES bank in stage 0 (checked by the build: if a stream crossed SNES banks the field would widen to three bytes at the free byte after it, $26D2) |
+| zScriptPtr ($7E-$7F) | the scene script, the ending's script, a demo's pad record (StageDemoPadPlay, the scene engine) | a PC Engine address | the SNES offset, its bank by what is read (one per kind, a constant of the reading routine) |
+| zero-page scratch: zTemp00-0D, zMultiplierLo, zBiosAl | pointers set from a table or a constant just before the read (ExpandStageLists, LoadStageEntry, TerrainLookupB, LoadObjectRecord, DrawBlockColumn, ScreenMapAt, ...) | PC Engine addresses | SNES addresses; a read that needs the bank uses the 65816's 24-bit pointer [dp],Y with the bank in the byte after the pointer where that byte is the routine's own scratch, else the data bank set for the read |
+| zTemp00-01 after a dispatch | the handler's address (DispatchByKind0259 and the nine others) | the PC Engine address (kept so far) | the native entry |
+
+**No object array holds an address**: the animation fields are an animation number and a step (OBJ_ANIMATION,
+OBJ_ANIMATION_AT, OBJ_ANIM_STEP), the script slots a script number, step and count, the list channels a list number and
+place. So the object arrays' layout does not change and **nothing objsprites.s reads moves**; the sprite writer's own
+pointers (its object list, frame tables) are its own. The check compares LevelStreamLo/Hi and zScriptPtr through the
+map and leaves the zero-page scratch out, as it does now.
+
+**Routines under several bank states** (352): each becomes one native routine; the bank it read through a window comes
+from the caller (the window's bank is fixed for each caller in stage 0, so the caller passes the SNES bank of what it
+points at, or calls a variant for it), never from MPR state.
+
 ## 3. What it buys: the path to 0 late frames
 
 Jeff's bar (the playbook): no late frames, 0 game frames over budget. frameprof.py splits the profile into frames

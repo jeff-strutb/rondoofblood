@@ -39,6 +39,15 @@ full. Never again. Before proposing any design for a stage or a subsystem:
    boss. Counters: slot misses, late loads, unplaced objects, traps. Every trap there is unported code play reaches.
 7. A 50 s video with sound (`snesbox --wav`).
 
+## Rulings on the game code's port (Jeff, 2026-11-29)
+
+- **Native SNES addressing**: the overlays' tables at fixed SNES places from the build; pointer fields in game RAM
+  hold SNES addresses (24 bits where needed); routines that ran under several PC Engine bank states take the bank from
+  their caller. Checked as game RAM equal apart from the pointer fields, compared through the build's PC Engine-to-SNES
+  address map (ANALYSIS-NATIVE.md 2b).
+- **Loads with the display off do not count** against the late-frame bar.
+- **Controls**: the SNES's own layout, B jumps, Y whips, Start pauses; nothing custom.
+
 ## SNES budget facts (measured on stage 0)
 
 - **The bar (Jeff, 2026-11-29): no late frames.** 0 late uploads and 0 game frames over budget, in every run; no DMA

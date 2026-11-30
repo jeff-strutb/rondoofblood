@@ -3,13 +3,17 @@
  *
  * A routine's registers and flags at its exit are returned as a CardExit (syscard.h): the ones it sets, and the
  * rest left as the caller had them. A routine that pushes a register takes the value the register holds as an
- * argument; where a callee leaves it the exit says so.
+ * argument; where a callee leaves it the exit says so. The bodies decide on what their calls give back (`step`);
+ * `left` only carries the exit: what the callees left, with the routine's own last loads and compares put over it
+ * where they still show when it returns. Every exit is kept, since callers outside this repository can see them
+ * through the card's public entries (Jeff, 2026-11-29).
  *
  * Bytes named by address, not yet by field: the command and result buffers, the saved arguments, the disc's
  * track and length; their array rows are asked of the typed access session.
  */
 #include "card.h"
 #include "card_access.h"
+#include "card_exit.h"
 #include "syscard.h"
 
 enum {
@@ -33,58 +37,12 @@ enum {
 };
 
 
-/* A register set, with N and Z from it, as LDA, LDX and LDY leave it. */
-static void ex_a(CardExit *r, uint8_t v)
+/* The exit so far of a routine that has only its entry X to show: what its callees leave goes over it. */
+static CardExit holding_x(uint8_t x)
 {
-    r->a = v;
-    r->nz = v;
-    r->set_a = r->set_nz = true;
-}
+    CardExit e = { 0 };
 
-static void ex_x(CardExit *r, uint8_t v)
-{
-    r->x = v;
-    r->nz = v;
-    r->set_x = r->set_nz = true;
-}
-
-static void ex_y(CardExit *r, uint8_t v)
-{
-    r->y = v;
-    r->nz = v;
-    r->set_y = r->set_nz = true;
-}
-
-static void ex_c(CardExit *r, bool c)
-{
-    r->c = c;
-    r->set_c = true;
-}
-
-static void ex_v(CardExit *r, bool v)
-{
-    r->v = v;
-    r->set_v = true;
-}
-
-/* A compare with A: N and Z from the difference, C from no borrow. */
-static void compare_a(CardExit *r, uint8_t a, uint8_t operand)
-{
-    r->nz = (uint8_t)(a - operand);
-    r->set_nz = true;
-    ex_c(r, a >= operand);
-}
-
-/* The registers a routine is entered with, for the ones it pushes or reads on. */
-static CardExit entered(uint8_t a, uint8_t x, uint8_t y)
-{
-    CardExit r = { 0 };
-
-    r.a = a;
-    r.x = x;
-    r.y = y;
-    r.set_a = r.set_x = r.set_y = true;
-    return r;
+    return with_x(e, x);
 }
 
 /*
@@ -466,8 +424,7 @@ CardExit cd_finish_command(void)
         jsr_push(0xE9D0);
         e = cd_reset();
         jsr_pop();
-        ex_a(&e, CD_ERROR_TIMED_OUT);
-        return e;
+        return card_exit_over(e, exit_a(CD_ERROR_TIMED_OUT));
     }
     jsr_push(0xE9D6);
     e = cd_read_status();
@@ -578,15 +535,86 @@ CardExit cd_read_data_in(void)
     if (phase == PHASE_STATUS_DONE) {
         return card_exit_over(e, cd_drop_extra_data());
     }
-    e.a = phase;
-    e.set_a = true;
-    compare_a(&e, phase, PHASE_STATUS_DONE);
-    return e;
+    return card_exit_over(e, exit_cmp(phase, PHASE_STATUS_DONE));
 }
 
 void abi_cd_read_data_in(void)
 {
     card_exit_apply(cd_read_data_in());
+}
+
+/* The calls the commands make, each between its frame. */
+static void clear_command(uint8_t x, uint16_t ret)
+{
+    jsr_push(ret);
+    clear_cd_command(x);
+    jsr_pop();
+}
+
+static void restore_args(uint8_t a, uint8_t x, uint16_t ret)
+{
+    jsr_push(ret);
+    restore_card_args(a, x);
+    jsr_pop();
+}
+
+static void copy_args(uint8_t from, uint8_t to, uint16_t ret)
+{
+    jsr_push(ret);
+    (void)copy_args_to_command(from, to);
+    jsr_pop();
+}
+
+static CardExit send_command(uint16_t ret)
+{
+    CardExit e;
+
+    jsr_push(ret);
+    e = cd_send_command();
+    jsr_pop();
+    return e;
+}
+
+static CardExit finish_command(uint16_t ret)
+{
+    CardExit e;
+
+    jsr_push(ret);
+    e = cd_finish_command();
+    jsr_pop();
+    return e;
+}
+
+static CardExit read_data_in(uint16_t ret)
+{
+    CardExit e;
+
+    jsr_push(ret);
+    e = cd_read_data_in();
+    jsr_pop();
+    return e;
+}
+
+static CardExit retry_after_error(uint8_t error, uint8_t x, uint16_t ret)
+{
+    CardExit e;
+
+    jsr_push(ret);
+    e = cd_retry_after_error(error, x);
+    jsr_pop();
+    return e;
+}
+
+/* The exit of a TSB of the port that held `held`, then CLA: A 0, N and V from what it held, Z as given. */
+static CardExit tsb_then_cla(uint8_t held, bool zero)
+{
+    CardExit e = { 0 };
+
+    e.n = (held & 0x80) != 0;
+    e.v = (held & 0x40) != 0;
+    e.z = zero;
+    e.set_a = e.set_n = e.set_v = e.set_z = true;
+    return e;
 }
 
 /* The sense codes cd_retry_after_error tells apart, in the order it compares them: the code, and whether to give up. */
@@ -610,39 +638,29 @@ static const struct {
  */
 CardExit cd_request_sense(uint8_t x)
 {
-    CardExit r = entered(0, x, 0);
+    CardExit left = holding_x(x);
     CardExit step;
     uint8_t status;
     uint8_t value;
 
-    r.set_a = r.set_y = false;
     jsr_push(0xF056);
     clear_cd_result(x);
     jsr_pop();
-    jsr_push(0xF059);
-    clear_cd_command(x);
-    jsr_pop();
+    clear_command(x, 0xF059);
     WR8_IDX(COL(CRAM->cd_command), 0, COMMAND_REQUEST_SENSE);
     WR8_IDX(COL(CRAM->cd_command), 4, SENSE_BYTES);
-    jsr_push(0xF066);
-    step = cd_send_command();
-    jsr_pop();
-    r = card_exit_over(r, step);
-    if (r.a == PHASE_DATA_IN) {
+    step = send_command(0xF066);
+    left = card_exit_over(left, step);
+    if (step.a == PHASE_DATA_IN) {
         WR8(CZP->b.lo, 0x56);
         WR8(CZP->b.hi, 0x22);
         WR8(CZP->a.lo, SENSE_BYTES);
         WR8(CZP->a.hi, 0);
-        jsr_push(0xF07B);
-        step = cd_read_data_in();
-        jsr_pop();
-        r = card_exit_over(r, step);
+        left = card_exit_over(left, read_data_in(0xF07B));
     }
-    jsr_push(0xF07E);
-    step = cd_finish_command();
-    jsr_pop();
-    r = card_exit_over(r, step);
-    status = r.a;
+    step = finish_command(0xF07E);
+    left = card_exit_over(left, step);
+    status = step.a;
     push8(status);
     if (status == 0) {
         value = RD8_IDX(COL(CRAM->cd_result), 2);
@@ -650,11 +668,8 @@ CardExit cd_request_sense(uint8_t x)
         value = RD8_IDX(COL(CRAM->cd_result), 9);
         WR8(CRAM->cd_sense, value);
     }
-    r.a = pull8();
-    r.nz = r.a;
-    r.c = true;
-    r.set_a = r.set_nz = r.set_c = true;
-    return r;
+    status = pull8();
+    return card_exit_over(left, with_c(exit_a(status), true));
 }
 
 void abi_cd_request_sense(void)
@@ -673,54 +688,48 @@ void abi_cd_request_sense(void)
  */
 CardExit cd_retry_after_error(uint8_t error, uint8_t x)
 {
-    CardExit r = entered(error, x, 0);
-    CardExit step;
-    uint8_t sense;
-    int y;
+    CardExit left = { 0 };              /* X, Y and V, if the sense was asked */
+    uint8_t shown = error;              /* A, */
+    uint8_t compared = CD_ERROR_TIMED_OUT;  /* and what the last compare had it against: 0 for a load */
     bool give_up = false;
 
-    r.set_x = r.set_y = false;
-    compare_a(&r, error, CD_ERROR_TIMED_OUT);
     if (error != CD_ERROR_TIMED_OUT) {
-        compare_a(&r, error, CD_ERROR_ASK_SENSE);
+        compared = CD_ERROR_ASK_SENSE;
         if (error == CD_ERROR_ASK_SENSE) {
-            uint8_t byte;
+            uint8_t sense;
+            int i = SENSE_BYTES - 1;
 
-            y = SENSE_BYTES - 1;
             do {
-                byte = RD8_IDX(COL(CRAM->cd_command), (unsigned)y);
-                WR8_IDX(COL(CRAM->cd_failed_command), (unsigned)y, byte);
-                y--;
-            } while (y >= 0);
-            r.y = 0xFF;
-            r.set_y = true;
+                uint8_t byte = RD8_IDX(COL(CRAM->cd_command), (unsigned)i);
+
+                WR8_IDX(COL(CRAM->cd_failed_command), (unsigned)i, byte);
+                i--;
+            } while (i >= 0);
+            left = with_y(left, 0xFF);
             jsr_push(0xE221);
-            step = cd_request_sense(x);
+            left = card_exit_over(left, cd_request_sense(x));
             jsr_pop();
-            r = card_exit_over(r, step);
             sense = RD8(CRAM->cd_sense);
-            ex_a(&r, sense);
+            shown = sense;
+            compared = 0;
             if (sense != 0) {
-                compare_a(&r, sense, SENSE_NOT_READY);
+                compared = SENSE_NOT_READY;
                 if (sense == SENSE_NOT_READY) {
                     WR8(CRAM->cd_not_ready, sense);
                 } else {
-                    bool decided = false;
-
-                    for (unsigned i = 0; i < sizeof SENSE_ANSWERS / sizeof SENSE_ANSWERS[0] && !decided; i++) {
-                        compare_a(&r, sense, SENSE_ANSWERS[i].code);
-                        if (sense == SENSE_ANSWERS[i].code) {
-                            give_up = SENSE_ANSWERS[i].give_up;
-                            decided = true;
+                    for (unsigned k = 0; k < sizeof SENSE_ANSWERS / sizeof SENSE_ANSWERS[0]; k++) {
+                        compared = SENSE_ANSWERS[k].code;
+                        if (sense == compared) {
+                            give_up = SENSE_ANSWERS[k].give_up;
+                            break;
                         }
                     }
                 }
             }
         }
     }
-    r.c = give_up;
-    r.set_c = true;
-    return r;
+    /* CLC or SEC over the last compare's, or load's, N and Z */
+    return card_exit_over(left, with_c(exit_cmp(shown, compared), give_up));
 }
 
 void abi_cd_retry_after_error(void)
@@ -738,33 +747,19 @@ void abi_cd_retry_after_error(void)
  */
 CardExit cd_test_unit(uint8_t x)
 {
-    CardExit r = entered(0, x, 0);
+    CardExit left = holding_x(x);
     CardExit step;
 
-    r.set_a = r.set_y = false;
-    jsr_push(0xF093);
-    clear_cd_command(x);
-    jsr_pop();
+    clear_command(x, 0xF093);
     WR8_IDX(COL(CRAM->cd_command), 0, COMMAND_TEST_UNIT);
-    jsr_push(0xF09B);
-    step = cd_send_command();
-    jsr_pop();
-    r = card_exit_over(r, step);
-    jsr_push(0xF09E);
-    step = cd_finish_command();
-    jsr_pop();
-    r = card_exit_over(r, step);
-    compare_a(&r, r.a, 0);
-    if (r.a == 0) {
-        r.c = false;
-        return r;
+    left = card_exit_over(left, send_command(0xF09B));
+    step = finish_command(0xF09E);
+    left = card_exit_over(left, step);
+    if (step.a == 0) {
+        return card_exit_over(left, with_c(exit_a(0), false));
     }
-    jsr_push(0xF0A5);
-    step = cd_retry_after_error(r.a, r.x);
-    jsr_pop();
-    r = card_exit_over(r, step);
-    r.c = true;
-    return r;
+    left = card_exit_over(left, retry_after_error(step.a, left.x, 0xF0A5));
+    return card_exit_over(left, with_c((CardExit){ 0 }, true));
 }
 
 void abi_cd_test_unit(void)
@@ -810,49 +805,34 @@ void abi_cd_stat(void)
  */
 CardExit cd_subq(uint8_t a, uint8_t x)
 {
-    CardExit r = entered(a, x, 0);
+    CardExit left = holding_x(x);
     CardExit step;
 
-    r.set_y = false;
     jsr_push(0xEFC2);
     save_card_args(a, x);
     jsr_pop();
     for (;;) {
-        jsr_push(0xEFC5);
-        clear_cd_command(r.x);
-        jsr_pop();
+        clear_command(left.x, 0xEFC5);
         WR8_IDX(COL(CRAM->cd_command), 0, COMMAND_SUBQ);
         WR8_IDX(COL(CRAM->cd_command), 1, SENSE_BYTES);
-        jsr_push(0xEFD2);
-        step = cd_send_command();
-        jsr_pop();
-        r = card_exit_over(r, step);
-        if (r.a == PHASE_DATA_IN) {
+        step = send_command(0xEFD2);
+        left = card_exit_over(left, step);
+        if (step.a == PHASE_DATA_IN) {
             WR8(CZP->a.lo, SENSE_BYTES);
             WR8(CZP->a.hi, 0);
-            jsr_push(0xEFDF);
-            step = cd_read_data_in();
-            jsr_pop();
-            r = card_exit_over(r, step);
+            left = card_exit_over(left, read_data_in(0xEFDF));
         }
-        jsr_push(0xEFE2);
-        step = cd_finish_command();
-        jsr_pop();
-        r = card_exit_over(r, step);
-        compare_a(&r, r.a, 0);
-        if (r.a == 0) {
-            return r;
+        step = finish_command(0xEFE2);
+        left = card_exit_over(left, step);
+        if (step.a == 0) {
+            return card_exit_over(left, exit_cmp(0, 0));
         }
-        jsr_push(0xEFE9);
-        step = cd_retry_after_error(r.a, r.x);
-        jsr_pop();
-        r = card_exit_over(r, step);
-        if (r.c) {
-            return r;
+        step = retry_after_error(step.a, left.x, 0xEFE9);
+        left = card_exit_over(left, step);
+        if (step.c) {
+            return left;
         }
-        jsr_push(0xEFEE);
-        restore_card_args(r.a, r.x);
-        jsr_pop();
+        restore_args(left.a, left.x, 0xEFEE);
     }
 }
 
@@ -871,60 +851,43 @@ void abi_cd_subq(void)
  */
 CardExit cd_dinfo(uint8_t a, uint8_t x)
 {
-    CardExit r = entered(a, x, 0);
+    CardExit left = holding_x(x);
     CardExit step;
     uint8_t value;
     uint8_t status;
 
-    r.set_y = false;
     jsr_push(0xEFF4);
     save_card_args(a, x);
     jsr_pop();
     for (;;) {
-        jsr_push(0xEFF7);
-        clear_cd_command(r.x);
-        jsr_pop();
+        clear_command(left.x, 0xEFF7);
         WR8_IDX(COL(CRAM->cd_command), 0, COMMAND_DINFO);
         value = RD8(CZP->a.lo);
         WR8_IDX(COL(CRAM->cd_command), 1, value);
         value = RD8(CZP->a.hi);
         WR8_IDX(COL(CRAM->cd_command), 2, value);
-        jsr_push(0xF009);
-        step = cd_send_command();
-        jsr_pop();
-        r = card_exit_over(r, step);
-        if (r.a == PHASE_DATA_IN) {
+        step = send_command(0xF009);
+        left = card_exit_over(left, step);
+        if (step.a == PHASE_DATA_IN) {
             WR8(CZP->a.lo, DINFO_BYTES);
             WR8(CZP->a.hi, 0);
-            jsr_push(0xF016);
-            step = cd_read_data_in();
-            jsr_pop();
-            r = card_exit_over(r, step);
+            left = card_exit_over(left, read_data_in(0xF016));
         }
-        jsr_push(0xF019);
-        step = cd_finish_command();
-        jsr_pop();
-        r = card_exit_over(r, step);
-        status = r.a;
+        step = finish_command(0xF019);
+        left = card_exit_over(left, step);
+        status = step.a;
         push8(status);
-        jsr_push(0xF01D);
-        restore_card_args(r.a, r.x);
-        jsr_pop();
-        r.a = pull8();
-        compare_a(&r, r.a, 0);
-        if (r.a == 0) {
-            return r;
+        restore_args(left.a, left.x, 0xF01D);
+        status = pull8();
+        if (status == 0) {
+            return card_exit_over(left, exit_cmp(0, 0));
         }
-        jsr_push(0xF025);
-        step = cd_retry_after_error(r.a, r.x);
-        jsr_pop();
-        r = card_exit_over(r, step);
-        if (r.c) {
-            return r;
+        step = retry_after_error(status, left.x, 0xF025);
+        left = card_exit_over(left, step);
+        if (step.c) {
+            return left;
         }
-        jsr_push(0xF02A);
-        restore_card_args(r.a, r.x);
-        jsr_pop();
+        restore_args(left.a, left.x, 0xF02A);
     }
 }
 
@@ -944,47 +907,35 @@ void abi_cd_dinfo(void)
  */
 CardExit cd_pause(uint8_t x)
 {
-    CardExit r = entered(0, x, 0);
+    CardExit left = holding_x(x);
     CardExit step;
     uint8_t first;
 
-    r.set_a = r.set_y = false;
     for (;;) {
         WR8(CZP->b.lo, 0x56);
         WR8(CZP->b.hi, 0x22);
         jsr_push(0xEF9E);
-        step = cd_subq(0x22, r.x);
+        left = card_exit_over(left, cd_subq(0x22, left.x));
         jsr_pop();
-        r = card_exit_over(r, step);
         first = RD8_IDX(COL(CRAM->cd_result), 0);
-        compare_a(&r, first, 0);
         if (first != 0) {
-            r.a = 0;
-            r.set_a = true;
-            return r;
+            CardExit compare = exit_cmp(first, 0);
+
+            compare.a = 0;          /* CLA leaves the compare's flags */
+            return card_exit_over(left, compare);
         }
-        jsr_push(0xEFAA);
-        clear_cd_command(r.x);
-        jsr_pop();
+        clear_command(left.x, 0xEFAA);
         WR8_IDX(COL(CRAM->cd_command), 0, COMMAND_PAUSE);
-        jsr_push(0xEFB2);
-        step = cd_send_command();
-        jsr_pop();
-        r = card_exit_over(r, step);
-        jsr_push(0xEFB5);
-        step = cd_finish_command();
-        jsr_pop();
-        r = card_exit_over(r, step);
-        compare_a(&r, r.a, 0);
-        if (r.a == 0) {
-            return r;
+        left = card_exit_over(left, send_command(0xEFB2));
+        step = finish_command(0xEFB5);
+        left = card_exit_over(left, step);
+        if (step.a == 0) {
+            return card_exit_over(left, exit_cmp(0, 0));
         }
-        jsr_push(0xEFBC);
-        step = cd_retry_after_error(r.a, r.x);
-        jsr_pop();
-        r = card_exit_over(r, step);
-        if (r.c) {
-            return r;
+        step = retry_after_error(step.a, left.x, 0xEFBC);
+        left = card_exit_over(left, step);
+        if (step.c) {
+            return left;
         }
     }
 }
@@ -1006,94 +957,53 @@ void abi_cd_pause(void)
  */
 CardExit cd_search(uint8_t a, uint8_t x)
 {
-    CardExit r = entered(a, x, 0);
+    CardExit left = holding_x(x);
     CardExit step;
     uint8_t mode;
     uint8_t kind;
     uint8_t held;
 
-    r.set_y = false;
     jsr_push(0xEF37);
     save_card_args(a, x);
     jsr_pop();
     for (;;) {
-        jsr_push(0xEF3A);
-        clear_cd_command(r.x);
-        jsr_pop();
+        clear_command(left.x, 0xEF3A);
         WR8_IDX(COL(CRAM->cd_command), 0, COMMAND_SEARCH);
         mode = RD8(CZP->b.hi);
         kind = (uint8_t)(mode & SEARCH_KIND_BITS);
         WR8_IDX(COL(CRAM->cd_command), 9, kind);
-        r.a = kind;
-        r.nz = kind;
-        r.set_a = r.set_nz = true;
         if (kind == 0) {
-            r.x = 0;
-            r.y = 3;
-            r.set_x = r.set_y = true;
-            jsr_push(0xEF4E);
-            step = (CardExit){ 0 };
-            step.a = copy_args_to_command(0, 3);
-            jsr_pop();
-            step.nz = step.a;
-            step.set_a = step.set_nz = true;
-            r = card_exit_over(r, step);
+            copy_args(0, 3, 0xEF4E);
+            left = with_y(left, 3);
         } else {
             if (kind == SEARCH_KIND_TRACK) {
                 WR8(CZP->a.hi, 0);
                 WR8(CZP->b.lo, 0);
             }
-            r.x = 0;
-            r.y = 2;
-            r.set_x = r.set_y = true;
-            jsr_push(0xEF5E);
-            step = (CardExit){ 0 };
-            step.a = copy_args_to_command(0, 2);
-            jsr_pop();
-            step.nz = step.a;
-            step.set_a = step.set_nz = true;
-            r = card_exit_over(r, step);
+            copy_args(0, 2, 0xEF5E);
+            left = with_y(left, 2);
         }
         mode = RD8(CZP->b.hi);
-        r.x = mode;
-        r.set_x = true;
         WR8(CRAM->cd_no_wait, (uint8_t)(mode & 1));
         WR8_IDX(COL(CRAM->cd_command), 1, (uint8_t)((mode & SEARCH_SIDE_BITS) >> 1));
-        jsr_push(0xEF70);
-        step = cd_send_command();
-        jsr_pop();
-        r = card_exit_over(r, step);
+        left = card_exit_over(left, send_command(0xEF70));
         if (RD8(CRAM->cd_no_wait) != 0) {
             WR8(CRAM->cd_busy, 0);
             held = TSB8(CCDU->irq_control, SEARCH_DONE_IRQ);
             WR8(CRAM->cd_no_wait, 0);
-            r.a = 0;
-            r.set_a = true;
-            r.n = (held & 0x80) != 0;
-            r.v = (held & 0x40) != 0;
-            r.z = false;
-            r.set_n = r.set_v = r.set_z = true;
-            r.set_nz = false;
-            return r;
+            return card_exit_over(left, tsb_then_cla(held, false));
         }
-        jsr_push(0xEF85);
-        step = cd_finish_command();
-        jsr_pop();
-        r = card_exit_over(r, step);
-        compare_a(&r, r.a, 0);
-        if (r.a == 0) {
-            return r;
+        step = finish_command(0xEF85);
+        left = card_exit_over(left, step);
+        if (step.a == 0) {
+            return card_exit_over(left, exit_cmp(0, 0));
         }
-        jsr_push(0xEF8C);
-        step = cd_retry_after_error(r.a, r.x);
-        jsr_pop();
-        r = card_exit_over(r, step);
-        if (r.c) {
-            return r;
+        step = retry_after_error(step.a, left.x, 0xEF8C);
+        left = card_exit_over(left, step);
+        if (step.c) {
+            return left;
         }
-        jsr_push(0xEF91);
-        restore_card_args(r.a, r.x);
-        jsr_pop();
+        restore_args(left.a, left.x, 0xEF91);
     }
 }
 
@@ -1172,26 +1082,6 @@ void abi_disc_end_minus_one_frame(void)
 }
 
 /* The exit of a TSB or TRB by itself: N and V from the byte it held, Z from the byte it left. */
-static void ex_held(CardExit *r, uint8_t held, uint8_t left)
-{
-    r->n = (held & 0x80) != 0;
-    r->v = (held & 0x40) != 0;
-    r->z = left == 0;
-    r->set_n = r->set_v = r->set_z = true;
-    r->set_nz = false;
-}
-
-/* A three-byte argument copied to the command, as the BIOS calls it: X offset, Y command offset; gives A. */
-static void copy_args(CardExit *r, uint8_t x, uint8_t y, uint16_t ret)
-{
-    r->x = x;
-    r->y = y;
-    r->set_x = r->set_y = true;
-    jsr_push(ret);
-    ex_a(r, copy_args_to_command(x, y));
-    jsr_pop();
-}
-
 /*
  * @card 00:EE10 cd_play
  * WHAT IT DOES: Plays CD audio: seeks to the start unless told not to, then starts the play;
@@ -1204,29 +1094,22 @@ static void copy_args(CardExit *r, uint8_t x, uint8_t y, uint16_t ret)
  */
 CardExit cd_play(uint8_t a, uint8_t x)
 {
-    CardExit r = entered(a, x, 0);
+    CardExit left = holding_x(x);
     CardExit step;
     uint8_t mode;
     uint8_t kind;
     uint8_t value;
     bool again;
 
-    r.set_y = false;
     jsr_push(0xEE13);
     save_card_args(a, x);
     jsr_pop();
-    do {
+    do {                                /* the search for the start, unless the play is to the disc's end */
         again = false;
-        jsr_push(0xEE16);
-        clear_cd_command(r.x);
-        jsr_pop();
+        clear_command(left.x, 0xEE16);
         mode = RD8(CZP->b.hi);
         kind = (uint8_t)(mode & SEARCH_KIND_BITS);
-        compare_a(&r, kind, PLAY_KIND_DISC_END);
         if (kind != PLAY_KIND_DISC_END) {
-            r.a = kind;
-            r.set_a = true;
-            compare_a(&r, kind, SEARCH_KIND_TRACK);
             if (kind == SEARCH_KIND_TRACK) {
                 WR8(CZP->a.hi, 0);
                 WR8(CZP->b.lo, 0);
@@ -1235,183 +1118,112 @@ CardExit cd_play(uint8_t a, uint8_t x)
             WR8_IDX(COL(CRAM->cd_command), 0, COMMAND_SEARCH);
             mode = RD8(CZP->b.hi);
             if (mode == 0) {
-                copy_args(&r, 0, 3, 0xEE38);
+                copy_args(0, 3, 0xEE38);
+                left = with_y(left, 3);
             } else {
-                copy_args(&r, 0, 2, 0xEE40);
+                copy_args(0, 2, 0xEE40);
+                left = with_y(left, 2);
             }
-            jsr_push(0xEE43);
-            step = cd_send_command();
-            jsr_pop();
-            r = card_exit_over(r, step);
-            jsr_push(0xEE46);
-            step = cd_finish_command();
-            jsr_pop();
-            r = card_exit_over(r, step);
-            compare_a(&r, r.a, 0);
-            if (r.a != 0) {
-                jsr_push(0xEE4D);
-                step = cd_retry_after_error(r.a, r.x);
-                jsr_pop();
-                r = card_exit_over(r, step);
-                if (r.c) {
-                    return r;
+            left = card_exit_over(left, send_command(0xEE43));
+            step = finish_command(0xEE46);
+            left = card_exit_over(left, step);
+            if (step.a != 0) {
+                step = retry_after_error(step.a, left.x, 0xEE4D);
+                left = card_exit_over(left, step);
+                if (step.c) {
+                    return left;
                 }
-                jsr_push(0xEE53);
-                restore_card_args(r.a, r.x);
-                jsr_pop();
+                restore_args(left.a, left.x, 0xEE53);
                 again = true;
             }
         }
     } while (again);
+    left = card_exit_over(left, with_c((CardExit){ 0 }, true));     /* both ways here end in an equal compare */
     for (;;) {
         mode = RD8(CZP->b.hi);
         value = (uint8_t)(mode & 1);
-        r.a = value;
-        r.nz = value;
-        r.set_a = r.set_nz = true;
         if (value != 0) {
-            r.a = 0;
-            return r;
+            CardExit load = exit_a(value);
+
+            load.a = 0;             /* CLA leaves the AND's N and Z */
+            return card_exit_over(left, load);
         }
-        jsr_push(0xEE60);
-        clear_cd_command(r.x);
-        jsr_pop();
+        clear_command(left.x, 0xEE60);
         WR8_IDX(COL(CRAM->cd_command), 0, COMMAND_PLAY);
         value = RD8(CZP->d.hi);
         WR8_IDX(COL(CRAM->cd_command), 1, (uint8_t)(value & PLAY_MODE_BITS));
         value = RD8(CZP->d.hi);
         kind = (uint8_t)(value & SEARCH_KIND_BITS);
         WR8_IDX(COL(CRAM->cd_command), 9, kind);
-        ex_a(&r, kind);
         if (kind == 0) {
-            copy_args(&r, 4, 3, 0xEE7C);
-        } else {
-            if (kind == PLAY_KIND_DISC_END) {
-                CardExit end;
-                uint8_t byte;
+            copy_args(4, 3, 0xEE7C);
+            left = with_y(left, 3);
+        } else if (kind == PLAY_KIND_DISC_END) {
+            uint8_t byte;
 
-                compare_a(&r, kind, PLAY_KIND_DISC_END);
-                for (unsigned i = 0; i < 3; i++) {
-                    byte = RD8_IDX(COL(CRAM->disc_length), i);
-                    WR8_IDX(COL(CRAM->disc_end), i, byte);
-                }
-                jsr_push(0xEEA7);
-                end = disc_end_minus_one_frame(byte);
-                jsr_pop();
-                r = card_exit_over(r, end);
-                for (unsigned i = 0; i < 3; i++) {
-                    byte = RD8_IDX(COL(CRAM->disc_end), i);
-                    WR8_IDX(COL(CRAM->cd_command), 2 + i, byte);
-                }
-                ex_a(&r, PLAY_KIND_TIME);
-                WR8_IDX(COL(CRAM->cd_command), 9, PLAY_KIND_TIME);
-            } else {
-                compare_a(&r, kind, PLAY_KIND_DISC_END);
-                compare_a(&r, kind, SEARCH_KIND_TRACK);
-                if (kind == SEARCH_KIND_TRACK) {
-                    WR8(CZP->c.hi, 0);
-                    WR8(CZP->d.lo, 0);
-                }
-                copy_args(&r, 4, 2, 0xEE91);
+            for (unsigned i = 0; i < 3; i++) {
+                byte = RD8_IDX(COL(CRAM->disc_length), i);
+                WR8_IDX(COL(CRAM->disc_end), i, byte);
             }
+            jsr_push(0xEEA7);
+            (void)disc_end_minus_one_frame(byte);
+            jsr_pop();
+            for (unsigned i = 0; i < 3; i++) {
+                byte = RD8_IDX(COL(CRAM->disc_end), i);
+                WR8_IDX(COL(CRAM->cd_command), 2 + i, byte);
+            }
+            WR8_IDX(COL(CRAM->cd_command), 9, PLAY_KIND_TIME);
+        } else {
+            if (kind == SEARCH_KIND_TRACK) {
+                WR8(CZP->c.hi, 0);
+                WR8(CZP->d.lo, 0);
+            }
+            copy_args(4, 2, 0xEE91);
+            left = with_y(left, 2);
         }
-        jsr_push(0xEEC1);
-        step = cd_send_command();
-        jsr_pop();
-        r = card_exit_over(r, step);
-        compare_a(&r, r.a, PHASE_STATUS);
-        if (r.a != PHASE_STATUS) {
+        step = send_command(0xEEC1);
+        left = card_exit_over(left, step);
+        if (step.a != PHASE_STATUS) {
             value = RD8_IDX(COL(CRAM->cd_command), 1);
-            ex_a(&r, value);
-            compare_a(&r, value, PLAY_MODE_KEEP_LAST);
             if (value == PLAY_MODE_KEEP_LAST) {
                 value = RD8(CRAM->cd_play_mode);
-                ex_a(&r, value);
             }
             WR8(CRAM->cd_play_mode, value);
-            compare_a(&r, value, PLAY_MODE_DONE);
             if (value == PLAY_MODE_DONE) {
-                r.a = 0;
-                return r;
+                CardExit compare = exit_cmp(value, PLAY_MODE_DONE);
+
+                compare.a = 0;
+                return card_exit_over(left, compare);
             }
-            compare_a(&r, value, PLAY_MODE_ON_INTERRUPT);
             if (value == PLAY_MODE_ON_INTERRUPT) {
                 uint8_t held;
 
                 WR8(CRAM->cd_busy, 0);
                 held = TSB8(CCDU->irq_control, SEARCH_DONE_IRQ);
-                ex_a(&r, SEARCH_DONE_IRQ);
-                ex_held(&r, held, (uint8_t)(held | SEARCH_DONE_IRQ));
-                r.a = 0;
-                return r;
+                return card_exit_over(left, with_c(tsb_then_cla(held, (uint8_t)(held | SEARCH_DONE_IRQ) == 0), true));
             }
         }
         value = RD8_IDX(COL(CRAM->cd_command), 1);
-        ex_a(&r, value);
-        compare_a(&r, value, PLAY_MODE_KEEP_LAST);
         if (value == PLAY_MODE_KEEP_LAST) {
             WR8(CRAM->cd_play_mode, value);
         }
-        jsr_push(0xEEF2);
-        step = cd_finish_command();
-        jsr_pop();
-        r = card_exit_over(r, step);
-        compare_a(&r, r.a, 0);
-        if (r.a == 0) {
-            return r;
+        step = finish_command(0xEEF2);
+        left = card_exit_over(left, step);
+        if (step.a == 0) {
+            return card_exit_over(left, exit_cmp(0, 0));
         }
-        jsr_push(0xEEF9);
-        step = cd_retry_after_error(r.a, r.x);
-        jsr_pop();
-        r = card_exit_over(r, step);
-        if (r.c) {
-            return r;
+        step = retry_after_error(step.a, left.x, 0xEEF9);
+        left = card_exit_over(left, step);
+        if (step.c) {
+            return left;
         }
-        jsr_push(0xEEFE);
-        restore_card_args(r.a, r.x);
-        jsr_pop();
+        restore_args(left.a, left.x, 0xEEFE);
     }
 }
 
 void abi_cd_play(void)
 {
     card_exit_apply(cd_play(cpu.a, cpu.x));
-}
-
-/* The calls every command makes, each between its frame, merging the registers it leaves. */
-static void do_send(CardExit *r, uint16_t ret)
-{
-    jsr_push(ret);
-    *r = card_exit_over(*r, cd_send_command());
-    jsr_pop();
-}
-
-static void do_finish(CardExit *r, uint16_t ret)
-{
-    jsr_push(ret);
-    *r = card_exit_over(*r, cd_finish_command());
-    jsr_pop();
-}
-
-static void do_retry(CardExit *r, uint16_t ret)
-{
-    jsr_push(ret);
-    *r = card_exit_over(*r, cd_retry_after_error(r->a, r->x));
-    jsr_pop();
-}
-
-static void do_restore(CardExit *r, uint16_t ret)
-{
-    jsr_push(ret);
-    restore_card_args(r->a, r->x);
-    jsr_pop();
-}
-
-static void do_clear(CardExit *r, uint16_t ret)
-{
-    jsr_push(ret);
-    clear_cd_command(r->x);
-    jsr_pop();
 }
 
 /*
@@ -1509,10 +1321,7 @@ static CardExit vram_read_end(CardExit e)
     if (phase == PHASE_STATUS_DONE) {
         return card_exit_over(e, cd_drop_extra_data());
     }
-    e.a = phase;
-    e.set_a = true;
-    compare_a(&e, phase, PHASE_STATUS_DONE);
-    return e;
+    return card_exit_over(e, exit_cmp(phase, PHASE_STATUS_DONE));
 }
 
 /*
@@ -1699,16 +1508,14 @@ void abi_cd_bytes_to_sectors(void)
     card_exit_apply(cd_bytes_to_sectors());
 }
 
-/* The choice of the other base once the drive has said a sense code of $10 or more. */
-static void choose_other_base(CardExit *r)
+/* The choice of the other base once the drive has said a sense code of $10 or more. No exit shows it: the next try's
+ * calls set all it leaves. */
+static void choose_other_base(void)
 {
     uint8_t sense = RD8(CRAM->cd_sense);
 
-    ex_a(r, sense);
-    compare_a(r, sense, SENSE_TRY_OTHER_BASE);
     if (sense >= SENSE_TRY_OTHER_BASE) {
         WR8(CRAM->cd_base_index, 1);
-        ex_a(r, 1);
     }
 }
 
@@ -1744,38 +1551,32 @@ static void stub_tam(uint8_t mask, uint8_t bank, uint16_t ret)
  */
 CardExit cd_read(uint8_t a, uint8_t x)
 {
-    CardExit r = entered(a, x, 0);
+    CardExit left = holding_x(x);
     CardExit step;
     uint8_t mode;
     uint8_t value;
     uint8_t sectors;
 
-    r.set_y = false;
     WR8(CRAM->cd_base_index, 0);
     jsr_push(0xEC0B);
     save_card_args(a, x);
     jsr_pop();
     for (;;) {
-        bool retry = false;
-
-        do_clear(&r, 0xEC0E);
+        clear_command(left.x, 0xEC0E);
         WR8_IDX(COL(CRAM->cd_command), 0, COMMAND_READ);
         jsr_push(0xEC16);
-        step = add_cd_base();
+        left = card_exit_over(left, add_cd_base());        /* its V shows if the request is refused */
         jsr_pop();
-        r = card_exit_over(r, step);
-        copy_args(&r, 4, 1, 0xEC1D);
+        copy_args(4, 1, 0xEC1D);
+        left = with_y(with_x(left, 4), 1);
         mode = RD8(CZP->d.hi);
-        ex_a(&r, mode);
-        compare_a(&r, mode, 2);
+        left = card_exit_over(left, with_c((CardExit){ 0 }, mode >= 2));
         if (mode < 2) {
             mode = RD8(CZP->d.hi);
-            ex_a(&r, mode);
             if (mode == 0) {
                 jsr_push(0xEC46);
-                step = cd_bytes_to_sectors();
+                left = card_exit_over(left, cd_bytes_to_sectors());
                 jsr_pop();
-                r = card_exit_over(r, step);
             } else {
                 value = RD8(CZP->a.lo);
                 WR8(CRAM->cd_sectors, value);
@@ -1783,104 +1584,93 @@ CardExit cd_read(uint8_t a, uint8_t x)
                 WR8(CZP->a.lo, 0);
             }
             sectors = RD8(CRAM->cd_sectors);
-            ex_a(&r, sectors);
             if (sectors == 0) {
-                ex_a(&r, READ_BAD_REQUEST);
-                return r;
+                return card_exit_over(left, exit_a(READ_BAD_REQUEST));
             }
             WR8_IDX(COL(CRAM->cd_command), 4, sectors);
-            do_send(&r, 0xEC51);
-            compare_a(&r, r.a, PHASE_DATA_IN);
-            if (r.a == PHASE_DATA_IN) {
+            step = send_command(0xEC51);
+            left = card_exit_over(left, step);
+            if (step.a == PHASE_DATA_IN) {
                 jsr_push(0xEC58);
                 step = cd_read_to_memory();
                 jsr_pop();
-                r = card_exit_over(r, step);
-                compare_a(&r, r.a, PHASE_DATA_IN);
-                if (r.a == PHASE_DATA_IN) {
+                left = card_exit_over(left, step);
+                if (step.a == PHASE_DATA_IN) {
                     jsr_push(0xEC5F);
-                    step = cd_drop_extra_data();
+                    left = card_exit_over(left, cd_drop_extra_data());
                     jsr_pop();
-                    r = card_exit_over(r, step);
                 }
             }
-            do_finish(&r, 0xEC62);
-            compare_a(&r, r.a, 0);
-            if (r.a == 0) {
+            step = finish_command(0xEC62);
+            left = card_exit_over(left, step);
+            if (step.a == 0) {
                 uint8_t low = RD8(CZP->a.lo);
                 uint8_t high = RD8(CZP->a.hi);
 
-                ex_a(&r, (uint8_t)(low | high));
                 if ((uint8_t)(low | high) == 0) {
-                    return r;
+                    return card_exit_over(left, with_c(exit_a(0), true));
                 }
+                left = card_exit_over(left, exit_a((uint8_t)(low | high)));    /* restore_card_args pushes it */
             } else {
-                do_retry(&r, 0xEC69);
-                if (r.c) {
-                    return r;
+                step = retry_after_error(step.a, left.x, 0xEC69);
+                left = card_exit_over(left, step);
+                if (step.c) {
+                    return left;
                 }
             }
-            retry = true;
         } else if (mode == READ_TO_VRAM_FAST) {
             value = RD8(CZP->a.lo);
-            ex_a(&r, value);
             if (value == 0) {
-                ex_a(&r, READ_BAD_REQUEST);
-                return r;
+                return card_exit_over(left, exit_a(READ_BAD_REQUEST));
             }
             WR8_IDX(COL(CRAM->cd_command), 4, value);
-            do_send(&r, 0xEC83);
-            compare_a(&r, r.a, PHASE_DATA_IN);
-            if (r.a == PHASE_DATA_IN) {
+            step = send_command(0xEC83);
+            left = card_exit_over(left, step);
+            if (step.a == PHASE_DATA_IN) {
                 value = RD8(CZP->a.lo);
                 WR8(CZP->a.hi, (uint8_t)(value << 3));
                 WR8(CZP->a.lo, 0);
                 WR8(CZP->vdc_reg, 0);
                 WR8(CVDC->addr, 0);
                 jsr_push(0xEC9A);
-                step = (CardExit){ 0 };
-                step.a = write_vram_word_pending();
+                (void)write_vram_word_pending();
                 jsr_pop();
                 WR8(CZP->vdc_reg, 2);
                 WR8(CVDC->addr, 2);
                 jsr_push(0xECA4);
-                step = cd_read_to_vram_fast();
+                left = card_exit_over(left, cd_read_to_vram_fast());
                 jsr_pop();
-                r = card_exit_over(r, step);
                 WR8(CRAM->vram_pending, 0);
             }
-            do_finish(&r, 0xECAA);
-            compare_a(&r, r.a, 0);
-            if (r.a == 0) {
+            step = finish_command(0xECAA);
+            left = card_exit_over(left, step);
+            if (step.a == 0) {
                 uint8_t low = RD8(CZP->a.lo);
                 uint8_t high = RD8(CZP->a.hi);
 
-                ex_a(&r, (uint8_t)(low | high));
                 if ((uint8_t)(low | high) == 0) {
-                    return r;
+                    return card_exit_over(left, with_c(exit_a(0), true));
                 }
+                left = card_exit_over(left, exit_a((uint8_t)(low | high)));    /* restore_card_args pushes it */
             } else {
-                do_retry(&r, 0xECB1);
-                if (r.c) {
-                    return r;
+                step = retry_after_error(step.a, left.x, 0xECB1);
+                left = card_exit_over(left, step);
+                if (step.c) {
+                    return left;
                 }
             }
-            retry = true;
         } else if (mode == READ_TO_VRAM_SLOW) {
             jsr_push(0xECBE);
-            step = cd_bytes_to_sectors();
+            left = card_exit_over(left, cd_bytes_to_sectors());
             jsr_pop();
-            r = card_exit_over(r, step);
             sectors = RD8(CRAM->cd_sectors);
-            ex_a(&r, sectors);
             if (sectors == 0) {
-                ex_a(&r, READ_BAD_REQUEST);
-                return r;
+                return card_exit_over(left, exit_a(READ_BAD_REQUEST));
             }
             WR8_IDX(COL(CRAM->cd_command), 4, sectors);
-            do_send(&r, 0xECC9);
-            compare_a(&r, r.a, PHASE_DATA_IN);
-            if (r.a == PHASE_DATA_IN) {
+            step = send_command(0xECC9);
+            left = card_exit_over(left, step);
+            if (step.a == PHASE_DATA_IN) {
                 WR8(CZP->vdc_reg, 0);
                 WR8(CVDC->addr, 0);
                 jsr_push(0xECD7);
@@ -1889,75 +1679,67 @@ CardExit cd_read(uint8_t a, uint8_t x)
                 WR8(CZP->vdc_reg, 2);
                 WR8(CVDC->addr, 2);
                 jsr_push(0xECE1);
-                step = cd_read_to_vram_slow();
+                left = card_exit_over(left, cd_read_to_vram_slow());
                 jsr_pop();
-                r = card_exit_over(r, step);
                 WR8(CRAM->vram_pending, 0);
             }
-            do_finish(&r, 0xECE7);
-            compare_a(&r, r.a, 0);
-            if (r.a == 0) {
+            step = finish_command(0xECE7);
+            left = card_exit_over(left, step);
+            if (step.a == 0) {
                 uint8_t low = RD8(CZP->a.lo);
                 uint8_t high = RD8(CZP->a.hi);
 
-                ex_a(&r, (uint8_t)(low | high));
                 if ((uint8_t)(low | high) == 0) {
-                    return r;
+                    return card_exit_over(left, with_c(exit_a(0), true));
                 }
+                left = card_exit_over(left, exit_a((uint8_t)(low | high)));    /* restore_card_args pushes it */
             } else {
-                do_retry(&r, 0xECEE);
-                if (r.c) {
-                    return r;
+                step = retry_after_error(step.a, left.x, 0xECEE);
+                left = card_exit_over(left, step);
+                if (step.c) {
+                    return left;
                 }
             }
-            retry = true;
-        } else {
+        } else {                        /* through the MPR _DH names */
             uint8_t mask = 1;
             uint8_t count;
-            uint8_t sector_low;
+            uint8_t answer;
+            uint8_t status;
+            bool retry = false;
 
-            compare_a(&r, mode, READ_TO_VRAM_FAST);
-            compare_a(&r, mode, READ_TO_VRAM_SLOW);
+            left = card_exit_over(left, with_c((CardExit){ 0 }, false));    /* below $FE */
             value = RD8(CZP->a.lo);
-            r.x = value;
-            r.nz = value;
-            r.set_x = r.set_nz = true;
+            left = with_x(left, value);
             if (value != 0) {
-                compare_a(&r, mode, MPR_LIMIT);
+                left = card_exit_over(left, with_c((CardExit){ 0 }, mode >= MPR_LIMIT));
             }
             if (value == 0 || !((uint8_t)(mode - MPR_LIMIT) & 0x80)) {
-                ex_a(&r, READ_BAD_REQUEST);
-                return r;
+                return card_exit_over(left, exit_a(READ_BAD_REQUEST));
             }
             for (count = mode; count != 0; count--) {
                 mask = (uint8_t)(mask << 1);
             }
-            r.x = 0;
             WR8(CRAM->mpr_stub_mask, mask);
             WR8(CRAM->mpr_stub, MPR_STUB_TMA);
             WR8(CRAM->mpr_stub_return, MPR_STUB_RTS);
-            ex_a(&r, stub_tma(mask, 0xED25));
-            WR8(CRAM->saved_mpr_bank, r.a);
+            value = stub_tma(mask, 0xED25);
+            WR8(CRAM->saved_mpr_bank, value);
             value = RD8(CZP->b.lo);
             WR8(CZP->d.lo, value);
             value = RD8(CZP->a.lo);
             WR8_IDX(COL(CRAM->cd_command), 4, value);
-            sectors = (uint8_t)(value >> 2);
-            WR8(CRAM->cd_sectors, sectors);
+            WR8(CRAM->cd_sectors, (uint8_t)(value >> 2));
             value = RD8(CZP->a.lo);
             WR8(CRAM->cd_whole, (uint8_t)(value & 3));
-            do_send(&r, 0xED40);
-            r.a = (uint8_t)(r.a | 0x40);
-            compare_a(&r, r.a, PHASE_DATA_IN);
-            sector_low = r.a;
-            while (sector_low == PHASE_DATA_IN) {
+            step = send_command(0xED40);
+            left = card_exit_over(left, step);
+            answer = (uint8_t)(step.a | 0x40);
+            while (answer == PHASE_DATA_IN) {
                 sectors = RD8(CRAM->cd_sectors);
                 if (sectors != 0) {
-                    ex_a(&r, 0x20);
                     WR8(CZP->a.hi, 0x20);
                 } else {
                     value = RD8(CRAM->cd_whole);
-                    ex_a(&r, value);
                     if (value == 0) {
                         break;
                     }
@@ -1969,15 +1751,13 @@ CardExit cd_read(uint8_t a, uint8_t x)
                 WR8(CZP->b.lo, 0);
                 WR8(CRAM->mpr_stub, MPR_STUB_TAM);
                 value = RD8(CZP->d.lo);
-                ex_a(&r, value);
                 stub_tam(mask, value, 0xED72);
                 jsr_push(0xED75);
                 step = cd_read_to_memory();
                 jsr_pop();
-                r = card_exit_over(r, step);
-                r.a = (uint8_t)(r.a | 0x40);
-                compare_a(&r, r.a, PHASE_DATA_IN);
-                if (r.a != PHASE_DATA_IN) {
+                left = card_exit_over(left, step);
+                answer = (uint8_t)(step.a | 0x40);
+                if (answer != PHASE_DATA_IN) {
                     break;
                 }
                 (void)INC8(CZP->d.lo);
@@ -1985,31 +1765,29 @@ CardExit cd_read(uint8_t a, uint8_t x)
                 if (sectors & 0x80) {
                     break;
                 }
-                sector_low = r.a;
             }
-            do_finish(&r, 0xED85);
-            compare_a(&r, r.a, 0);
-            if (r.a != 0) {
-                do_retry(&r, 0xED8C);
-                if (!r.c) {
-                    retry = true;
-                }
+            step = finish_command(0xED85);
+            left = card_exit_over(left, step);
+            status = step.a;
+            if (status == 0) {
+                left = card_exit_over(left, exit_cmp(0, 0));
+            } else {
+                step = retry_after_error(status, left.x, 0xED8C);
+                left = card_exit_over(left, step);
+                retry = !step.c;
+                status = step.a;
             }
             if (!retry) {
-                value = r.a;
-                push8(value);
+                push8(status);
                 WR8(CRAM->mpr_stub, MPR_STUB_TAM);
-                ex_a(&r, RD8(CRAM->saved_mpr_bank));
-                stub_tam(mask, r.a, 0xED9D);
-                r.a = pull8();
-                r.nz = r.a;
-                return r;
+                value = RD8(CRAM->saved_mpr_bank);
+                stub_tam(mask, value, 0xED9D);
+                status = pull8();
+                return card_exit_over(left, exit_a(status));
             }
         }
-        if (retry) {
-            do_restore(&r, 0xECF4);
-            choose_other_base(&r);
-        }
+        restore_args(left.a, left.x, 0xECF4);
+        choose_other_base();
     }
 }
 
@@ -2033,43 +1811,41 @@ void abi_cd_read(void)
  */
 CardExit cd_seek(uint8_t a, uint8_t x)
 {
-    CardExit r = entered(a, x, 0);
+    CardExit left = holding_x(x);
     CardExit step;
 
-    r.set_y = false;
     WR8(CRAM->cd_base_index, 0);
     jsr_push(0xEDD1);
     save_card_args(a, x);
     jsr_pop();
     for (;;) {
-        do_clear(&r, 0xEDD4);
+        clear_command(left.x, 0xEDD4);
         WR8_IDX(COL(CRAM->cd_command), 0, COMMAND_READ);
         jsr_push(0xEDDC);
-        step = add_cd_base();
+        (void)add_cd_base();
         jsr_pop();
-        r = card_exit_over(r, step);
-        copy_args(&r, 4, 1, 0xEDE3);
+        copy_args(4, 1, 0xEDE3);
+        left = with_y(left, 1);
         WR8_IDX(COL(CRAM->cd_command), 4, 1);
-        ex_a(&r, 1);
-        do_send(&r, 0xEDEB);
-        compare_a(&r, r.a, PHASE_DATA_IN);
-        if (r.a == PHASE_DATA_IN) {
+        step = send_command(0xEDEB);
+        left = card_exit_over(left, step);
+        if (step.a == PHASE_DATA_IN) {
             jsr_push(0xEDF2);
-            step = cd_drop_extra_data();
+            left = card_exit_over(left, cd_drop_extra_data());
             jsr_pop();
-            r = card_exit_over(r, step);
         }
-        do_finish(&r, 0xEDF5);
-        compare_a(&r, r.a, 0);
-        if (r.a == 0) {
-            return r;
+        step = finish_command(0xEDF5);
+        left = card_exit_over(left, step);
+        if (step.a == 0) {
+            return card_exit_over(left, exit_cmp(0, 0));
         }
-        do_retry(&r, 0xEDFC);
-        if (r.c) {
-            return r;
+        step = retry_after_error(step.a, left.x, 0xEDFC);
+        left = card_exit_over(left, step);
+        if (step.c) {
+            return left;
         }
-        do_restore(&r, 0xEE02);
-        choose_other_base(&r);
+        restore_args(left.a, left.x, 0xEE02);
+        choose_other_base();
     }
 }
 
@@ -2090,19 +1866,21 @@ void abi_cd_seek(void)
  */
 CardExit cd_contnts(uint8_t a, uint8_t x)
 {
-    CardExit r = entered(a, x, 0);
+    CardExit left = holding_x(x);
+    CardExit step;
     uint8_t value;
+    uint8_t status;
 
-    r.set_a = r.set_y = false;
+    (void)a;
     WR8(CZP->a.lo, 0);
     WR8(CZP->b.lo, 0x56);
     WR8(CZP->b.hi, 0x22);
     jsr_push(0xF0B6);
-    r = card_exit_over(r, cd_dinfo(0x22, r.x));
+    step = cd_dinfo(0x22, left.x);
     jsr_pop();
-    compare_a(&r, r.a, 0);
-    if (r.a != 0) {
-        return r;
+    left = card_exit_over(left, step);
+    if (step.a != 0) {
+        return card_exit_over(left, exit_cmp(step.a, 0));
     }
     value = RD8_IDX(COL(CRAM->cd_result), 0);
     WR8_IDX(COL(CRAM->disc_first_track), 0, value);
@@ -2112,19 +1890,19 @@ CardExit cd_contnts(uint8_t a, uint8_t x)
     WR8(CZP->b.lo, 0x56);
     WR8(CZP->b.hi, 0x22);
     jsr_push(0xF0D5);
-    r = card_exit_over(r, cd_dinfo(0x22, r.x));
+    step = cd_dinfo(0x22, left.x);
     jsr_pop();
-    compare_a(&r, r.a, 0);
-    if (r.a != 0) {
-        return r;
+    left = card_exit_over(left, step);
+    if (step.a != 0) {
+        return card_exit_over(left, exit_cmp(step.a, 0));
     }
-    push8(r.a);
+    push8(step.a);
     for (unsigned i = 0; i < 3; i++) {
         value = RD8_IDX(COL(CRAM->cd_result), i);
         WR8_IDX(COL(CRAM->disc_length), i, value);
     }
-    r.a = pull8();
-    return r;
+    status = pull8();
+    return card_exit_over(left, with_c(exit_a(status), true));
 }
 
 void abi_cd_contnts(void)
@@ -2144,18 +1922,15 @@ void abi_cd_contnts(void)
  */
 CardExit ad_trans(uint8_t a, uint8_t x)
 {
-    CardExit r = entered(a, x, 0);
+    CardExit left = holding_x(x);
     CardExit step;
     uint8_t status;
     uint8_t value;
     uint8_t held;
 
-    r.set_y = false;
     held = RD8(CCDU->adpcm_dma);
     if (held & AD_DMA_RUNNING) {
-        ex_a(&r, AD_ERROR_BUSY);
-        ex_v(&r, (held & 0x40) != 0);
-        return r;
+        return card_exit_over(left, with_v(exit_a(AD_ERROR_BUSY), (held & 0x40) != 0));
     }
     WR8(CRAM->cd_base_index, 0);
     jsr_push(0xF3A3);
@@ -2163,34 +1938,27 @@ CardExit ad_trans(uint8_t a, uint8_t x)
     jsr_pop();
     for (;;) {
         value = RD8(CZP->d.hi);
-        ex_a(&r, value);
         if (value == 0) {
             uint8_t low = RD8(CZP->b.lo);
             uint8_t high = RD8(CZP->b.hi);
 
-            r.x = low;
-            r.y = high;
-            r.set_x = r.set_y = true;
             jsr_push(0xF3AE);
             ad_set_address(low, high);
             jsr_pop();
             jsr_push(0xF3B1);
-            held = ad_latch_write_address();
+            (void)ad_latch_write_address();
             jsr_pop();
-            r.a = BUS_ACK;
-            r.set_a = true;
-            (void)held;
         }
-        do_clear(&r, 0xF3B4);
+        clear_command(left.x, 0xF3B4);
         WR8_IDX(COL(CRAM->cd_command), 0, COMMAND_READ);
         jsr_push(0xF3BC);
-        step = add_cd_base();
+        (void)add_cd_base();
         jsr_pop();
-        r = card_exit_over(r, step);
-        copy_args(&r, 4, 1, 0xF3C3);
+        copy_args(4, 1, 0xF3C3);
+        left = with_y(left, 1);
         value = RD8(CZP->a.lo);
         WR8_IDX(COL(CRAM->cd_command), 4, value);
-        do_send(&r, 0xF3CB);
+        left = card_exit_over(left, send_command(0xF3CB));
         WR8(CCDU->adpcm_dma, AD_DMA_FROM_CD);
         for (;;) {
             status = RD8(CCDU->adpcm_status);
@@ -2203,17 +1971,18 @@ CardExit ad_trans(uint8_t a, uint8_t x)
             }
         }
         WR8(CCDU->adpcm_dma, 0);
-        do_finish(&r, 0xF3E3);
-        compare_a(&r, r.a, 0);
-        if (r.a == 0) {
-            return r;
+        step = finish_command(0xF3E3);
+        left = card_exit_over(left, step);
+        if (step.a == 0) {
+            return card_exit_over(left, exit_cmp(0, 0));
         }
-        do_retry(&r, 0xF3EA);
-        if (r.c) {
-            return r;
+        step = retry_after_error(step.a, left.x, 0xF3EA);
+        left = card_exit_over(left, step);
+        if (step.c) {
+            return left;
         }
-        do_restore(&r, 0xF3EF);
-        choose_other_base(&r);
+        restore_args(left.a, left.x, 0xF3EF);
+        choose_other_base();
     }
 }
 
@@ -2238,15 +2007,17 @@ void abi_ad_trans(void)
  */
 CardExit cd_base(uint8_t a, uint8_t x)
 {
-    CardExit r = entered(a, x, 0);
+    CardExit left = holding_x(x);
     uint8_t mode;
     uint8_t value;
     uint8_t held;
-    uint8_t flags;
+    uint8_t keep;
+    uint8_t shown;                      /* the last byte loaded: A at the end */
 
-    r.set_a = r.set_x = r.set_y = false;
+    (void)a;
+    left.set_x = false;
     mode = RD8(CZP->b.hi);
-    ex_a(&r, mode);
+    shown = mode;
     if (mode != 0) {
         mode = RD8(CZP->b.hi);
         if (mode & 0x40) {
@@ -2263,40 +2034,40 @@ CardExit cd_base(uint8_t a, uint8_t x)
             WR8(CZP->b.lo, (uint8_t)ADDR_OF(CRAM->cd_result[0]));
             WR8(CZP->b.hi, (uint8_t)(ADDR_OF(CRAM->cd_result[0]) >> 8));
             jsr_push(0xEBA9);
-            r = card_exit_over(r, cd_dinfo((uint8_t)(ADDR_OF(CRAM->cd_result[0]) >> 8), r.x));
+            left = card_exit_over(left, cd_dinfo((uint8_t)(ADDR_OF(CRAM->cd_result[0]) >> 8), left.x));
             jsr_pop();
         }
         held = tma(MPR6);
         push8(held);
         tam(MPR6, 1);
         jsr_push(0xEBC4);
-        r = card_exit_over(r, msf_to_lba(r.x));
+        left = card_exit_over(left, msf_to_lba(left.x));
         jsr_pop();
         held = pull8();
         tam(MPR6, held);
-        ex_a(&r, held);
+        shown = held;
     }
-    flags = RD8(CZP->c.lo);
-    if (!(flags & 0x02)) {
+    keep = RD8(CZP->c.lo);
+    if (!(keep & 0x02)) {
         value = RD8(CZP->a.lo);
         WR8_IDX(COL(CRAM->cd_bases), 0, value);
         value = RD8(CZP->a.hi);
         WR8_IDX(COL(CRAM->cd_bases), 1, value);
         value = RD8(CZP->b.lo);
         WR8_IDX(COL(CRAM->cd_bases), 2, value);
-        ex_a(&r, value);
+        shown = value;
     }
-    flags = RD8(CZP->c.lo);
-    if (!(flags & 0x01)) {
+    keep = RD8(CZP->c.lo);
+    if (!(keep & 0x01)) {
         value = RD8(CZP->a.lo);
         WR8_IDX(COL(CRAM->cd_bases), 3, value);
         value = RD8(CZP->a.hi);
         WR8_IDX(COL(CRAM->cd_bases), 4, value);
         value = RD8(CZP->b.lo);
         WR8_IDX(COL(CRAM->cd_bases), 5, value);
-        ex_a(&r, value);
+        shown = value;
     }
-    return r;
+    return card_exit_over(left, exit_a(shown));
 }
 
 void abi_cd_base(void)

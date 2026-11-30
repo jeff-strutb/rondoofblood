@@ -11,7 +11,36 @@
 .include "native.inc"
 .include "ram.inc"
 
-.export Native_DispatchByKind0259
+.export Native_DispatchByKind0259, Native_ByState025AAEFC, Native_JumpByStateTable025B545
+.export Native_JumpByStateTable025C51C, Native_SoundWhenHurtThenByStateBADE, Native_JumpByPhaseTable025C40D
+.export Native_JumpByPhaseTable025C068, Native_ScriptByWaveThenByStateBECE, Native_StageGateByState
+
+; The jump through a table of the game's code addresses (the original's LDA table,Y / STA zTemp00 / LDA table+1,Y /
+; STA zTemp01 / JMP (zTemp00)), Y the doubled index: zTemp00-01 the word the original stores, the jump an RTS to its
+; translated entry. Exit at the jump: A the word's high byte, N and Z from it, Y and C as on entry, X kept, V kept.
+.macro JUMP_BY_Y words, ents
+    phx
+    tyx
+    rep #$20
+    .a16
+    lda f:words,x
+    sta z:zTemp00
+    lda f:ents,x
+    plx
+    pha
+    sep #$20
+    .a8
+    lda z:zTemp01
+    rts
+.endmacro
+
+; The state's handler: OBJ_STATE (or another field) doubled; C its bit 7.
+.macro JUMP_BY_FIELD field, words, ents
+    lda a:field,x
+    asl a
+    tay
+    JUMP_BY_Y words, ents
+.endmacro
 
 .segment "GAME"
 .a8
@@ -43,3 +72,31 @@ Native_DispatchByKind0259:
     rts
 @none:
     rts
+
+; ByState025AAEFC (025A:6FC), JumpByStateTable025B545 (025B:545), JumpByStateTable025C51C (025C:51C),
+; StageGateByState (0250:1BB): the object's state's handler (stage00_objects_a.c, enemies_l6_tables.c). X the object.
+Native_ByState025AAEFC:
+    JUMP_BY_FIELD OBJ_STATE, NW_ByState025AAEFC, NT_ByState025AAEFC
+Native_JumpByStateTable025B545:
+    JUMP_BY_FIELD OBJ_STATE, NW_ByState025B545, NT_ByState025B545
+Native_JumpByStateTable025C51C:
+    JUMP_BY_FIELD OBJ_STATE, NW_ByState025C51C, NT_ByState025C51C
+Native_StageGateByState:
+    JUMP_BY_FIELD OBJ_STATE, NW_ByState0250BB, NT_ByState0250BB
+
+; JumpByPhaseTable025C40D (025C:40D: the table at AnimationLists+4), JumpByPhaseTable025C068 (025C:068): the
+; object's step's handler (OBJ_SUBSTATE).
+Native_JumpByPhaseTable025C40D:
+    JUMP_BY_FIELD OBJ_SUBSTATE, NW_ByPhase025C40D, NT_ByPhase025C40D
+Native_JumpByPhaseTable025C068:
+    JUMP_BY_FIELD OBJ_SUBSTATE, NW_ByPhase025C068, NT_ByPhase025C068
+
+; SoundWhenHurtThenByStateBADE (025C:2C9): SoundWhenHurtInStatesOneToThree, then the state's handler.
+Native_SoundWhenHurtThenByStateBADE:
+    jsr R_SoundWhenHurtInStatesOneToThree__6A6B7071
+    JUMP_BY_FIELD OBJ_STATE, NW_ByState025CADE, NT_ByState025CADE
+
+; ScriptByWaveThenByStateBECE (025C:6B9): StartScriptByWaveBit, then the state's handler.
+Native_ScriptByWaveThenByStateBECE:
+    jsr R_StartScriptByWaveBit__6A6B7071
+    JUMP_BY_FIELD OBJ_STATE, NW_ByState025CECE, NT_ByState025CECE

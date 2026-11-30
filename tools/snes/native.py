@@ -966,6 +966,18 @@ class Emitter:
                 self.errors.append("NATIVE_TABLES %s: %s runs under %d bank states" % (name, routine, len(mprs)))
                 continue
             mpr = mprs.pop()
+            if count is None:
+                # as many entries as codemap read: up to the last word that is one of the table's code addresses
+                # (empty slots, $0000 and $FFFF, within it kept in place)
+                reached = set(self.m.words(addr, 0, None, mpr))
+                count, i = 0, 0
+                while i < 256:
+                    w = self.m.word((addr + 2 * i) & 0xFFFF, mpr)
+                    if w in reached:
+                        count = i + 1
+                    elif w not in (0x0000, 0xFFFF):
+                        break
+                    i += 1
             words, ents = [], []
             for i in range(count):
                 t = self.m.word((addr + 2 * i) & 0xFFFF, mpr)
@@ -1401,11 +1413,24 @@ STAGE_END = {"ModeStageCleared", "StageClearedNext"}
 
 # Tables of the game's code addresses a hand-ported routine jumps through (Emitter.native_tables): name: (the
 # routine, the table's run address, entries).
-NATIVE_TABLES = {
+NATIVE_TABLES = {      # entries None: as many as codemap read
     "KindHandlers0259": ("DispatchByKind0259", 0xAB3A, 49),     # stage 0's handlers by kind, kind 1 first ($70)
+    "ByState025AAEFC": ("ByState025AAEFC", 0xAF0E, None),
+    "ByState025B545": ("JumpByStateTable025B545", 0xB557, None),
+    "ByState025C51C": ("JumpByStateTable025C51C", 0xBD2E, None),
+    "ByState025CADE": ("SoundWhenHurtThenByStateBADE", 0xBADE, None),
+    "ByPhase025C40D": ("JumpByPhaseTable025C40D", 0xBC1F, None),     # AnimationLists+4
+    "ByPhase025C068": ("JumpByPhaseTable025C068", 0xB87A, None),
+    "ByState025CECE": ("ScriptByWaveThenByStateBECE", 0xBECE, None),
+    "ByState0250BB": ("StageGateByState", 0x99CD, None),
+    "ScriptKindSteps": ("RunScriptSlotByKind", 0x82DB, None),        # by kind less one
 }
 # Set B (ANALYSIS-NATIVE.md: objects and enemies), hand-ported (native/objects.s).
-SET_B = {"DispatchByKind0259"}
+SET_B = {"DispatchByKind0259", "ByState025AAEFC", "JumpByStateTable025B545", "JumpByStateTable025C51C",
+         "SoundWhenHurtThenByStateBADE", "JumpByPhaseTable025C40D", "JumpByPhaseTable025C068",
+         "ScriptByWaveThenByStateBECE", "StageGateByState"}
+# Set C (stage frame, camera, scroll, layers), hand-ported (native/stage.s).
+SET_C = {"RunScriptSlotByKind"}
 
 # The banks the native routines read, by the window the original reads them through: their homes go to homes.inc.
 NATIVE_HOMES = [(0x73, 6), (0x74, 6),       # CopyTileBlockToVram's block graphics: base + $0B (+1), MPR6
@@ -1418,7 +1443,7 @@ NATIVE_STATES = {"Frame": (0x6C, 0x6F, 0x74)}   # the frame interrupt's overlay 
 FORCE_NATIVE = filed_names("audio/adpcm.s", "audio/adpcm_read.s", "audio/sound_calls.s", "audio/sound_driver.s",
                            "system/disc_load.s") | {"VramListFromTableC",
                                                     # the sprite writer, hand-ported whole (objsprites.s, PLAN 4c)
-                                                    "loose_0261_000"} | SOUND_CALLERS | ANIMATION_WAITERS | STAGE_END | SET_B
+                                                    "loose_0261_000"} | SOUND_CALLERS | ANIMATION_WAITERS | STAGE_END | SET_B | SET_C
 
 
 def main():

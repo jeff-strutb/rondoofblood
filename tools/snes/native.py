@@ -1550,6 +1550,9 @@ NATIVE_TABLES = {      # entries None: as many as codemap read
     "ScriptKindSteps": ("RunScriptSlotByKind", 0x82DB, None),        # by kind less one
     "HitTestObjectHandlers": ("HitTestObject", 0x9525, None),     # by OBJ_WORK_N less one (hit_test.s)
     "RasterStartEntries": ("RasterStart", 0x4404, 32),           # the band copy by raster effect (raster.s)
+    "StageEntranceKinds": ("StageEntranceByKind", 0x8315, None),         # by zField87 (stage.s)
+    "StageClearedKinds": ("StageClearedByKind", 0x8409, None),           # by zClearKind
+    "StageClearedFinishSteps": ("StageClearedFinishByStep", 0x85E8, None),   # by zField85
     "TileHandlers": ("loose_024F_67F", 0x971A, 28, "6A6B7071"),    # TerrainTileRead's attributes $80-$9B (terrain.s;
                                                                     # every state reads the table from MPR4 $6B)
     # Richter's (richter_state.s), jumped through by JMP (NJ_<name>,X)
@@ -1651,6 +1654,9 @@ TERRAIN = {"loose_024F_67F", "loose_024F_752", "loose_0250_0FD", "loose_0250_170
 RASTER = {"RasterStart", "CopyBands7Down", "CopyBands6Down", "CopyBands4Down", "CopyBands3Down", "CopyBandsYFrom3",
           "CopyBandsWaterDown", "CopyBand1", "CopyNoBands"}      # the raster bands' start (native/raster.s, step 2)
 SET_C = {"RunScriptSlotByKind"}
+SET_C |= {"ScrollYHeldByX", "ScrollYAtTop", "ScrollYSlideDown", "ScrollYAtBottom", "ScrollYSlideBy84",
+          "ScrollYSlideBy4"}      # stage_camera.s
+SET_C |= set("""StageEntranceByKind StageClearedByKind StageClearedFinishByStep StageDeathLeapStart StageNextDeathStep StageDeathFall StageShowAndStep StageLeaveByRoute StageStockCheck StageStockTake StageStockWait StageWaitThenStepTwo""".split())    # stage_flow_c.s, stage_steps.s
 SET_C |= set("""StageStartBossMusic StageStartMusicBoss StageStartMusicKeep StageStartMusicByStage StageStartSound StageStartPlain StageStartDone StageSubStepFadeOut StageSubStepFadeOutLate StageFallRight StageFallLeft StagePauseSet""".split())    # stage_flow.s
 
 # The banks the native routines read, by the window the original reads them through: their homes go to homes.inc.

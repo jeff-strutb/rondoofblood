@@ -15,6 +15,11 @@
 .export Native_StageStartBossMusic, Native_StageStartMusicBoss, Native_StageStartMusicKeep, Native_StageStartMusicByStage
 .export Native_StageStartSound, Native_StageStartPlain, Native_StageStartDone, Native_StageSubStepFadeOut
 .export Native_StageSubStepFadeOutLate, Native_StageFallRight, Native_StageFallLeft, Native_StagePauseSet
+.export Native_ScrollYHeldByX, Native_ScrollYAtTop, Native_ScrollYSlideDown, Native_ScrollYAtBottom, Native_ScrollYSlideBy84, Native_ScrollYSlideBy4
+.export Native_StageEntranceByKind, Native_StageClearedByKind, Native_StageClearedFinishByStep, Native_StageDeathLeapStart
+.export Native_StageNextDeathStep, Native_StageDeathFall, Native_StageShowAndStep, Native_StageLeaveByRoute
+.export Native_StageStockCheck, Native_StageStockTake, Native_StageStockWait, Native_StageWaitThenStepTwo
+.import NJ_StageEntranceKinds, NJ_StageClearedKinds, NJ_StageClearedFinishSteps
 .segment "GAME"
 .a8
 .i8
@@ -144,4 +149,129 @@ SPS_at0:
     ora #$03
 SPS_at1:
     sta z:zPaused
+    rts
+
+; ---- stage_camera.s (0255:4C9-515): the vertical scroll's fixed places by the horizontal scroll.
+Native_ScrollYHeldByX:                      ; 0255:4C9: from X $F8 on, slid down; else on into ScrollYAtTop
+    lda a:ScrollXLo
+    cmp #$F8
+    bcs Native_ScrollYSlideDown
+Native_ScrollYAtTop:                        ; 0255:4D0
+    stz a:ScrollYLo
+    stz a:ScrollYOffset
+    stz a:ScrollYHi
+    stz a:ScrollYHiScreen
+    rts
+Native_ScrollYSlideDown:                    ; 0255:4DD: A the X scroll: Y (A - $F8) / 2
+    sec
+    sbc #$F8
+    lsr a
+    sta a:ScrollYLo
+    sta a:ScrollYOffset
+    stz a:ScrollYHi
+    stz a:ScrollYHiScreen
+    rts
+Native_ScrollYAtBottom:                     ; 0255:4EE: Y $100
+    lda #$01
+    sta a:ScrollYHi
+    sta a:ScrollYHiScreen
+    stz a:ScrollYLo
+    stz a:ScrollYOffset
+    rts
+Native_ScrollYSlideBy84:                    ; 0255:4FD: Y X / 2 + $84, or the bottom from X $F8
+    lda a:ScrollXLo
+    cmp #$F8
+    bcs Native_ScrollYAtBottom
+    lsr a
+    clc
+    adc #$84
+    sta a:ScrollYLo
+    sta a:ScrollYOffset
+    stz a:ScrollYHi
+    stz a:ScrollYHiScreen
+    rts
+Native_ScrollYSlideBy4:                     ; 0255:515: Y X / 2 + 4
+    lda a:ScrollXLo
+    lsr a
+    clc
+    adc #$04
+    sta a:ScrollYLo
+    sta a:ScrollYOffset
+    stz a:ScrollYHi
+    stz a:ScrollYHiScreen
+    rts
+
+; ---- stage_flow_c.s (024D): the entrance, the way out, the death's steps.
+Native_StageEntranceByKind:                 ; 024D:30E: the entrance zField87 names (StageEntranceKinds)
+    lda z:zField87
+    asl a
+    tax
+    jmp (NJ_StageEntranceKinds,x)
+Native_StageClearedByKind:                  ; 024D:400: the way out zClearKind names (StageClearedKinds)
+    inc z:zWaveCounter
+    lda z:zClearKind
+    asl a
+    tax
+    jmp (NJ_StageClearedKinds,x)
+Native_StageClearedFinishByStep:            ; 024D:5DB: the stage's frame, the fade, then the step (StageClearedFinishSteps)
+    jsr R_StepStageFrame__6A6Bxxxx
+    jsr Native_StageFadeTimer
+    lda z:zField85
+    asl a
+    tax
+    jmp (NJ_StageClearedFinishSteps,x)
+Native_StageDeathLeapStart:                 ; 024D:7D5: the player program's leap and its sound, then the next step
+    jsr Native_RichterVecC023
+    jsr Native_RichterVecAnimationSound
+Native_StageNextDeathStep:                  ; 024D:7DB
+    inc z:zField80
+    rts
+Native_StageDeathFall:                      ; 024D:7DE: the death's objects, the sound when the frame changes; the
+    lda a:OBJ_FRAME                         ; next step once zField89 is set
+    pha
+    jsr Native_RichterVecC076
+    pla
+    cmp a:OBJ_FRAME
+    beq :+
+    jsr Native_RichterVecAnimationSound
+:   lda z:zField89
+    bne Native_StageNextDeathStep
+    rts
+
+; ---- stage_steps.s (024D-024E)
+Native_StageShowAndStep:                    ; 024D:50A
+    jsr Native_RichterVecStart
+    jsr R_StageShowStartFrame__6A6B6D6E
+    inc z:zField85
+    rts
+Native_StageLeaveByRoute:                   ; 024D:720: A the route
+    sta z:zField8C
+    inc z:zModeDone
+    lda #$02
+    sta z:zDisplayDelay
+    stz a:OBJ_FRAME
+    rts
+Native_StageStockCheck:                     ; 024E:002: a life left: step 2; none: the wait
+    lda z:zStock
+    beq Native_StageStockWait
+    lda #$02
+    sta z:zField80
+    rts
+Native_StageStockTake:                      ; 024E:00B: A the stock, one less in decimal; on into StageStockWait
+    sed
+    sec
+    sbc #$01
+    cld
+    sta z:zStock
+Native_StageStockWait:                      ; 024E:012
+    lda #$60
+    sta z:zWaitTimer3
+    inc z:zField80
+    rts
+Native_StageWaitThenStepTwo:                ; 024E:019
+    dec z:zWaitTimer3
+    beq :+
+    rts
+:   lda #$02
+    sta z:zField80
     rts

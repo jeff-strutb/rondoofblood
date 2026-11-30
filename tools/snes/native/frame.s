@@ -465,9 +465,14 @@ Native_WriteBandScroll:
     .i16
     lda f:NativeScratch+20
     tax
+    lda f:BatShape              ; the stage's 64 x 64 BAT is BG1's map as it is: BXR and BYR are its scroll
+    and #$0007
+    cmp #$0005
     lda f:NativeScratch+22
-    jsr NativeFoldHV
-    sta f:VBg1H
+    bcc :+                      ; (another shape, the front end's: placed as map.s holds it)
+    beq :++
+:   jsr NativeFoldHV
+:   sta f:VBg1H
     txa
     sta f:VBg1V
     sep #$30

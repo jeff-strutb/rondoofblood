@@ -15,9 +15,16 @@ START = 225 + 52 * 4 / LINE
 def main():
     lbl = {l.split()[2]: int(l.split()[1], 16) for l in open(sys.argv[2] if len(sys.argv) > 2 else
                                                               "build/snes/native/cart.lbl") if len(l.split()) == 3}
-    nmi, ring, lineok, late = lbl[".Nmi"], lbl[".SprRing"], lbl[".SprLineOk"], lbl[".SprLate"]
+    nmi, ring, late = lbl[".Nmi"], lbl[".SprRing"], lbl[".SprLate"]
     rom = open("build/snes/native/rondo-native.sfc", "rb").read()
-    starts = {lo for lo in range(ring, lineok) if rom[lo] == 0x8D and rom[lo + 1] == 0x0B and rom[lo + 2] == 0x42}
+    lineok = lbl.get(".SprLineOk", late)
+    # the INIDISP test: SprLineOk's LDA $3220 / BMI, or in the tight form SprRing's first LDA $3220 / BPL (taken: on)
+    if ".SprLineOk" in lbl:
+        test, forced_if = lineok + 5, lambda nxt, lo: nxt != lo + 2
+    else:
+        test = next(lo + 3 for lo in range(ring, late) if rom[lo:lo + 4] == bytes([0xAD, 0x20, 0x32, 0x10]))
+        forced_if = lambda nxt, lo: nxt == lo + 2
+    starts = {lo for lo in range(ring, late) if rom[lo] == 0x8D and rom[lo + 1] == 0x0B and rom[lo + 2] == 0x42}
     d = open(sys.argv[1], "rb").read()
     ins = [struct.unpack_from("<II", d, i) for i in range(0, len(d), 8)]
     vb = []
@@ -34,8 +41,8 @@ def main():
             cur["end"] = nxt[0]
             if i >= 1 and (ins[i - 1][1] & 0xFFFF) in starts:   # the instruction after a STA $420B: its DMA ends here
                 cur["dma"] = nxt[0]
-            if lo == lineok + 5:                  # its BMI on INIDISP (lda $3220 then bmi)
-                cur["forced"] = (nxt[1] & 0xFFFF) != lo + 2
+            if lo == test:                        # the branch on INIDISP's bit 7
+                cur["forced"] = forced_if(nxt[1] & 0xFFFF, lo)
     on = [v for v in vb if v["end"] and v["forced"] is False]
     off = [v for v in vb if v["end"] and v["forced"]]
     line = lambda v, k: START + (v[k] - v["t0"]) / LINE

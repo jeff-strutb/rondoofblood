@@ -317,6 +317,92 @@ run, measured 426, 3% apart):
 
 **Expected with the tight form: no input ~80-100 late halves in 3,000 frames; a stress seed ~250-350 in 10,000.**
 
+### 3.6 The tight form built and measured: 3.3's account corrected
+
+Built as 3.3 describes. The first build missed 3.5: **492 late halves** with no input. There were two causes, both
+found in a per-instruction trace (1,461 vertical blanks, 5,754 loads):
+- **A defect.** The end-line choice loaded 262 before branching, and the load cleared Z, so the ring stopped at line
+  250 in every vertical blank (2,853 of 2,853). Fixed: branch first, then load.
+- **3.3's per-call and per-load costs were short.** Measured, display on, in master clocks:
+
+| part | measured mean | measured most | 3.3 |
+|---|---|---|---|
+| latch to the first load's start (latch, H and V reads, multiply, divide, the rings' set-up) | 2,369 | 2,772 | ~400 |
+| one load's start to the next, the held ring (its exit test, the hold test, the head compare) | 1,243 | 1,276 | ~1,040 |
+| the same, the build's ring (the two exit tests 3.3 left out) | 1,055 | 1,136 | ~985 |
+| the switch from the held ring to the build's, beyond a load | 311 | 378 | 0 |
+| the DMA of one load | 571 | 652 | 540 |
+
+The constants are now set from the most measured, so that no load can end past line 262:
+- RING_COST = 1,280, a load's start to the next at most; it also covers the DMA (652).
+- RING_SETUP = 3,200, the latch to the first start (2,772) plus the switch (378).
+
+The room from the median start (230.9) is (31.1 lines x 1,364 - 3,200) / 1,280 = **30 halves**; from the 90th
+percentile (232.7) it is 28. latemodel.py at rooms 28-30 predicted, before the build, 218-260 late in the held ring for
+no input.
+
+**Measured on the build** (cputrace of every run; posts traced on the same runs for the model):
+
+| run | the last DMA ends by (line) | room fewest / most | late halves | the model at room 30 / 28 / 26 |
+|---|---|---|---|---|
+| no input, 3,000 | 260.1 | 26 / 30 | 222 | 217 / 257 / - |
+| seed 1, 10,000 | 260.1 | 26 / 30 | 1,126 | 799 / 974 / 1,228 |
+| seed 2 | 260.1 | 26 / 30 | 1,054 | 736 / 926 / 1,181 |
+| seed 3 | 260.1 | 26 / 30 | 1,220 | 844 / 1,032 / 1,296 |
+| seed 4 | 260.1 | 26 / 30 | 954 | 736 / 900 / 1,128 |
+
+**No DMA crosses line 262 with the display on, in any run (0 of 42,265 vertical blanks).** SprRing returns as late as
+line 275 because SprLate's queue walk (CPU only, no VRAM write) follows the last load. The no-input count is inside
+its prediction. The stress seeds fall between the model's rooms 26 and 28: under random input the ring starts later
+(the room's fewest is 26), and the model's single room is the bound.
+
+### 3.7 Option (b): the cheaper set-up, accounted (not built)
+
+The set-up's 2,369 clocks are 1.7 lines of the vertical blank's 31. Most of them are:
+- the H counter's two reads and the dots arithmetic (~500);
+- the multiply and divide with their waits and stores (~450);
+- the two rings' 16-bit head and tail loads, shifts and stores (~600 a ring set, twice).
+
+The cheaper form:
+1. Read V only (one latch, two reads), and take the loads allowed from a 37-entry table indexed by the line (built at
+   build time from the same constants), with no multiply or divide.
+2. Keep the hold test only while ring 2's head entry is held: stop at the first held entry, so a vertical blank pays
+   at most one failed test.
+3. Run one loop over a merged index: ring 2's entries, then ring 1's, with the head compares done once.
+
+Accounted from this trace's instruction costs:
+- set-up ~900 clocks (the latch 140, V 210, the table 60, the rings' heads and tails once 450);
+- a load ~1,100 in either ring (the exit test 70 and the head compare dropped from the held ring's loop);
+- the switch ~150.
+
+The room from the median start is then (42,420 - 1,050) / 1,100 = **37 halves**, and 35 at the 90th percentile.
+latemodel on the same posts predicts 110 late halves for no input (room 37) and 421-490 for a stress seed at room 35. Build it only
+after the rest of B and the full test set, and only if the late counts still show on the picture.
+
+### 3.8 Jeff's play cases, checked on the B build (`build/snes/analysis/kill`)
+
+Seed 7 no longer reaches $2D on this cart: random input diverges as the timing changes, and only $29 cycles through
+9,000 frames. Seeds 5-13 were traced for slot $50's kind and state. Seed 6 reaches $2D at frame 2,895 and its $30
+phase (state 2) from 3,043. The scripted kill is `sprstress.py script 6` with `poke 40:31F0 80 2` (OBJ_HIT_STATUS bit
+7 of slot $50) at frame 3,100: state 3 from 3,100 to 3,277, then $2D ends.
+
+Dumps every 20 frames from 2,900, and every 4 from 3,100 to 3,596, 135 in all. sprcheck finds 133 identical.
+- **k3272: a lag vertical blank.** The SA-1 is still mid-frame, so its table equals the one shown (seq = shown), and
+  sprcheck's model (the table finished last) does not hold. Every such dump in both kill runs differs, and every other
+  dump is identical. The game state at 6,636, 6,640 and 6,644 matches the table shown one frame later (0 differ),
+  which shows sprcheck's timing is the cause, not the picture.
+- **k3060: a real fault.** 410 pixels of slots 33-34 ($30's copies, 32 x 32 pieces) are not drawn. The no-place
+  counter rises from 7 at 3,040 to 66 by 3,196. T2 has 12 free places at k3060, but no free aligned 2 x 2. Richter's 10
+  fixed places (24-33) take row 3 and two of row 4, which breaks four of the sixteen quads' row pairs, and the 16 x 16
+  pieces hold places 2-3. 1.3's room counts cells and does not model the quads' alignment; this is its omission.
+
+Jeff's cases:
+- **The skull's colours:** fixed. $2D and $2F use PC Engine palettes 7 and 8 (greens 00F800-004800) and $30 uses 6
+  and 8. Before B these fell back to SNES palette 0, which gave the tan aura. They now get SNES slots per table, and
+  every skull frame is identical to the C's drawing.
+- **The kill sequence:** identical except the pieces k3060's fault drops.
+- **Richter drawn twice:** this was the uploads moved before their table (48f21354); heldcheck finds 0 early moves.
+
 ## 4. Candidate designs, computed against the demand
 
 All keep BG1 in T0 (map) and T1 (tiles): the measured background never needs more, and stage 0's map changes

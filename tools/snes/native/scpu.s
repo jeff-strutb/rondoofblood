@@ -767,9 +767,15 @@ SprHdma:
     rts
 
 ; The rings' cell loads (64 bytes each, channel 0), the dynamic pieces' ring first (each entry held until its table
-; is shown), then the build's, while SprLineOk allows (ANALYSIS-STAGE0.md 3.1: the tightened loop: the entry's index
-; kept in X, the size constant, no mode switch but the start's). With loads left: the vertical blank counted
-; (SprCount+0), the most left kept (SprCount+2), the late ones (SprLate).
+; is shown), then the build's (ANALYSIS-STAGE0.md 3.3-3.5: the tight form). The loads this vertical blank allows are
+; worked out once: in forced blank any; else those that end by line 262 (250 while a background upload waits) at
+; RING_COST clocks each after RING_SETUP, from the line and dot latched once (the multiplier, then the divider). The
+; entries' index is kept in X, the heads written back once. With loads left: the vertical blank counted (SprCount+0),
+; the most left kept (+2), the room (+20/+22), the late ones (SprLate).
+RING_COST  = 1280               ; master clocks from one load's start to the next at most (the held ring's: 1,276
+                                ; measured, ANALYSIS-STAGE0.md 3.6; covers the last load's DMA, 652 at most)
+RING_SETUP = 3200               ; from the latch to the first load's start at most (2,772) + the switch from the held
+                                ; ring to the build's beyond a load (378)
 SprRing:
     .a8
     .i16
@@ -780,50 +786,135 @@ SprRing:
     pld
     ldx #$1801                  ; A to B, two registers: $2118/9
     stx z:$00
+    ldy #$FFFF                  ; forced blank: no limit
+    lda IR+VInidisp
+    bpl :+
+    jmp @have
+:   lda $213F                   ; the counters' latch flip-flops reset
+    lda $2137                   ; H and V latched
+    lda $213C
+    xba
+    lda $213C
+    and #$01
+    xba
     rep #$20
     .a16
-    lda #64                     ; every entry is a 64-byte half
-    sta z:$05
-    stz SprMv
+    sta SprH                    ; H (dots)
+    sep #$20
+    .a8
+    lda $213D
+    xba
+    lda $213D
+    and #$01
+    xba
+    rep #$20
+    .a16
+    cmp #225
+    bcc @none                   ; not in the vertical blank
+    sta SprV
+    sep #$20
+    .a8
+    lda IR+VUpHead              ; the end: line 262, or 250 while a background upload waits
+    cmp IR+VUpTail
+    rep #$20
+    .a16
+    beq :+
+    lda #250
+    bra :++
+:   lda #262
+:   sec
+    sbc SprV                    ; lines left
+    bcc @none
+    beq @none
+    sta SprT
+    sep #$20
+    .a8
+    sta $4202                   ; lines x 85 (x 341 = x 256 + x 85: a line is 341 dots, 1,364 clocks)
+    lda #85
+    sta $4203
+    nop
+    nop
+    nop
+    nop
+    rep #$20
+    .a16
+    lda SprT
+    xba
+    clc
+    adc $4216
+    sec
+    sbc SprH                    ; dots left
+    bcc @none
+    lsr a                       ; clocks / 8
+    sec
+    sbc #RING_SETUP / 8
+    bcc @none
+    sta $4204
+    sep #$20
+    .a8
+    lda #RING_COST / 8
+    sta $4206
+    nop
+    nop
+    nop
+    nop
+    nop
+    nop
+    nop
+    nop
+    rep #$20
+    .a16
+    lda $4214                   ; loads allowed
+    tay
+    bra @have
+@none:
+    .a16
+    ldy #$0000
+@have:
+    rep #$20
+    .a16
+    sty SprN0
+    ; the dynamic pieces' ring: X from its head to its tail (as offsets), Y the loads left
+    lda Ring2TailS
+    and #$00FF
+    asl a
+    asl a
+    asl a
+    sta SprXe
     lda Ring2HeadS
     and #$00FF
     asl a
     asl a
     asl a
     tax
+    stx SprX0
 @n2:
-    lda Ring2HeadS
-    cmp Ring2TailS
-    beq @r1
-    lda SprMv
-    lsr a
-    bcs :+
-    jsr SprLineOk
-    bcc :+
-    jmp @over
-:   sep #$20                    ; held ($80 + its table's sequence): not before that table is on the picture
+    cpx SprXe
+    beq @w2
+    cpy #$0000
+    beq @w2
+    sep #$20
     .a8
-    lda IR+VInidisp             ; forced blank: nothing is shown, every entry may go (the stage's loading)
-    bmi @m2a
+    lda IR+VInidisp             ; held ($80 + its table's sequence): not before that table is on the picture
+    bmi @g2
     lda f:CellRing2S+7,x
-    bpl @m2a
+    bpl @g2
     sec
     sbc SprShownS
     and #$7F
-    beq @m2a
+    beq @g2
     cmp #$40
-    bcs @m2a                    ; an older table's: due
+    bcs @g2
     rep #$20
     .a16
-    jmp @r1                     ; its table not shown yet: on to the build's ring
-@m2a:
+    bra @w2                     ; its table not shown yet: on to the build's ring
+@g2:
     rep #$20
-@m2:
     .a16
     lda f:CellRing2S,x
     sta z:$02                   ; source
     lda f:CellRing2S+2,x
-    sta z:$04                   ; bank (and $4305, set again below)
+    sta z:$04                   ; bank (and $4305, set next)
     lda #64
     sta z:$05
     lda f:CellRing2S+4,x
@@ -834,31 +925,44 @@ SprRing:
     sta $420B
     rep #$20
     .a16
-    inc Ring2HeadS
-    inc SprMv
     txa
     clc
     adc #8
     and #$07F8
     tax
+    dey
     bra @n2
-@r1:
+@w2:
+    txa                         ; the head moved on by the loads made
+    sec
+    sbc SprX0
+    and #$07F8
+    lsr a
+    lsr a
+    lsr a
+    clc
+    adc Ring2HeadS
+    sta Ring2HeadS
+    ; the build's ring
+    lda RingTailS
+    and #$00FF
+    asl a
+    asl a
+    asl a
+    sta SprXe
     lda RingHeadS
     and #$00FF
     asl a
     asl a
     asl a
     tax
+    stx SprX0
 @n1:
-    lda RingHeadS
-    cmp RingTailS
-    beq @empty
-    lda SprMv
-    lsr a
-    bcs :+
-    jsr SprLineOk
-    bcs @over
-:   lda f:CellRingS,x
+    cpx SprXe
+    beq @w1
+    cpy #$0000
+    beq @w1
+    lda f:CellRingS,x
     sta z:$02
     lda f:CellRingS+2,x
     sta z:$04
@@ -872,23 +976,40 @@ SprRing:
     sta $420B
     rep #$20
     .a16
-    inc RingHeadS
-    inc SprMv
     txa
     clc
     adc #8
     and #$07F8
     tax
+    dey
     bra @n1
-@empty:
+@w1:
+    txa
+    sec
+    sbc SprX0
+    and #$07F8
+    lsr a
+    lsr a
+    lsr a
+    clc
+    adc RingHeadS
+    sta RingHeadS
     pld
-    sep #$20
-    .a8
-    rts
+    tya                         ; the loads made: the room's counters when the time ran out
+    eor #$FFFF
+    sec
+    adc SprN0
+    sta SprMv
+    cpy #$0000
+    bne @done                   ; time left: every entry that could go went
+    lda RingHeadS
+    cmp RingTailS
+    bne @over
+    lda Ring2HeadS
+    cmp Ring2TailS
+    beq @done
 @over:
-    .a16
-    pld
-    lda SprMv                   ; the room: halves moved before the line limit (fewest +20, most +22)
+    lda SprMv                   ; the room: halves moved when the time ran out (fewest +20, most +22)
     cmp f:SprCountS+22
     bcc :+
     sta f:SprCountS+22
@@ -909,50 +1030,9 @@ SprRing:
 :   lda f:SprCountS
     inc a
     sta f:SprCountS
+@done:
     sep #$20
     .a8
-    rts
-
-; Whether another 64-byte load may start: the line looked at every second load (one each ~1 line): before
-; SPR_RING_END, or before SPR_RING_LAST with no background upload waiting, any line in forced blank. C set: stop.
-; A 16-bit (kept 16-bit), X kept.
-SprLineOk:
-    .a16
-    sep #$20
-    .a8
-    lda IR+VInidisp
-    bmi @ok8
-    lda $213F                   ; the counters' latch flip-flops reset
-    lda $2137                   ; H and V latched
-    lda $213D
-    xba
-    lda $213D
-    and #$01
-    xba
-    rep #$20
-    .a16
-    cmp #225
-    bcc @stop
-    cmp #SPR_RING_LAST
-    bcs @stop
-    cmp #SPR_RING_END
-    bcc @ok
-    sep #$20
-    .a8
-    lda IR+VUpHead              ; past SPR_RING_END only with no background upload waiting
-    cmp IR+VUpTail
-    rep #$20
-    .a16
-    bne @stop
-@ok:
-    clc
-    rts
-@ok8:
-    rep #$21
-    .a16
-    rts
-@stop:
-    sec
     rts
 
 ; The cells left in the rings due by the table shown (their due game frame's low byte at or before SprGS): late.
@@ -1035,6 +1115,10 @@ SprLate:
 SprB:   .byte 0
 SprGS:  .byte 0
 SprMv:  .word 0
+SprN0:  .word 0
+SprX0:  .word 0
+SprXe:  .word 0
+SprH:   .word 0
 SprR:   .word 0
 SprHo:  .word 0
 SprT:   .word 0, 0

@@ -41,6 +41,9 @@ full. Never again. Before proposing any design for a stage or a subsystem:
 
 ## SNES budget facts (measured on stage 0)
 
+- **The bar (Jeff, 2026-11-29): no late frames.** 0 late uploads and 0 game frames over budget, in every run; no DMA
+  past line 262 with the display on. "The SNES is more than capable especially with the SA-1." Design to it: the
+  SA-1 prepares the vblank's DMA list, the S-CPU runs chained channels with no per-load arithmetic.
 - Sprites on one line see 16 KB: 128 cells of 16x16. The PC Engine's game expects far more; OBSEL name select by
   band is how the SNES reaches the rest of VRAM.
 - VRAM is written only between frames: ~37 lines. Fixed costs were ~10 lines (OAM 3.8, map 4.6, raster 1.2, entry

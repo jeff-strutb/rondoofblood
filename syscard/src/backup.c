@@ -5,6 +5,7 @@
  */
 #include "card.h"
 #include "card_access.h"
+#include "card_words.h"
 #include "syscard.h"
 
 enum {
@@ -14,7 +15,8 @@ enum {
     BM_NOT_FORMATTED = 0xFF, BM_BAD_PASSWORD = 1, WINDOW_MPR_LOW = 0x20, WINDOW_MPR_HIGH = 0x40,
     WINDOW_OFFSET_BITS = 0x1F, WINDOW_BASE_HI = 0xA0, FILE_SUM_AT = 2, FILE_NAME_AT = 4, FILE_NAME_BYTES = 12,
     FILE_HEADER_BYTES = 0x10, BM_DONE = 0, BM_NO_FILE = 1, BM_BAD_SUM = 2,
-    VDC_REG_CR = 5, VDC_CR_VBLANK_IRQ = 0x08, VDC_STATUS_VBLANK = 0x20, SUM_START = 4
+    VDC_REG_CR = 5, VDC_CR_VBLANK_IRQ = 0x08, VDC_STATUS_VBLANK = 0x20, SUM_START = 4,
+    MOVE_BACKWARD = 0, MOVE_FORWARD = 2     /* bm_move_direction's answer, in X */
 };
 
 /* What a later step leaves over what an earlier one left: the registers and flags it sets win. */
@@ -263,6 +265,30 @@ void abi_bm_count_down(void)
 }
 
 /*
+ * CardFileLo-Hi moved on by the length of the file it is at: the length's high byte read and kept on the stack, then its
+ * low byte added, then the high byte pulled and added.
+ */
+static WordSum bm_next_file(void)
+{
+    uint8_t length_high = RD8_PTR_Y(CZP->file.lo, 1);
+    uint8_t length_low;
+    uint8_t value;
+    Sum low;
+    Sum high;
+
+    push8(length_high);
+    length_low = RD8_PTR(CZP->file.lo);
+    value = RD8(CZP->file.lo);
+    low = add8(length_low, value, false);
+    WR8(CZP->file.lo, low.value);
+    length_high = pull8();
+    value = RD8(CZP->file.hi);
+    high = add8(length_high, value, low.carry);
+    WR8(CZP->file.hi, high.value);
+    return (WordSum){ (uint16_t)(low.value | (high.value << 8)), high.carry, high.overflow };
+}
+
+/*
  * @card 00:FB96 bm_find_file
  * WHAT IT DOES: Looks through the backup memory's files for the name at _AX.
  * HOW: Each file starts with its length; a length of zero ends the list. The name is compared
@@ -277,12 +303,8 @@ CardExit bm_find_file(void)
 {
     CardExit e = { 0 };
     BackupWindow w;
-    uint8_t value;
 
-    value = RD8(CZP->a.lo);
-    WR8(CZP->copy.lo, value);
-    value = RD8(CZP->a.hi);
-    WR8(CZP->copy.hi, value);
+    word_copy(WORD(CZP->copy), WORD(CZP->a));
     jsr_push(0xFBA1);
     w = bm_map_name_window();
     jsr_pop();
@@ -293,8 +315,7 @@ CardExit bm_find_file(void)
     for (;;) {
         uint8_t length_low = RD8_PTR(CZP->file.lo);
         uint8_t length_high = RD8_PTR_Y(CZP->file.lo, 1);
-        Sum low;
-        Sum high;
+        WordSum name;
         uint8_t y = 0;
         bool same = true;
 
@@ -306,12 +327,7 @@ CardExit bm_find_file(void)
             e.set_a = e.set_nz = e.set_y = e.set_c = true;
             return e;
         }
-        value = RD8(CZP->file.lo);
-        low = add8(value, FILE_NAME_AT, false);
-        WR8(CZP->file.lo, low.value);
-        value = RD8(CZP->file.hi);
-        high = add8(value, 0, low.carry);
-        WR8(CZP->file.hi, high.value);
+        (void)word_add(WORD(CZP->file), WORD(CZP->file), word_of(FILE_NAME_AT));
         do {
             uint8_t wanted = RD8_PTR_Y(CZP->copy.lo, y);
             uint8_t found = RD8_PTR_Y(CZP->file.lo, y);
@@ -322,31 +338,16 @@ CardExit bm_find_file(void)
             }
             y++;
         } while (y < FILE_NAME_BYTES);
-        value = RD8(CZP->file.lo);
-        low = sub8(value, FILE_NAME_AT, true);
-        WR8(CZP->file.lo, low.value);
-        value = RD8(CZP->file.hi);
-        high = sub8(value, 0, low.carry);
-        WR8(CZP->file.hi, high.value);
+        name = word_sub(WORD(CZP->file), WORD(CZP->file), word_of(FILE_NAME_AT));
         if (same) {
-            e.a = e.nz = high.value;
+            e.a = e.nz = (uint8_t)(name.value >> 8);
             e.y = y;
             e.c = false;
-            e.v = high.overflow;
+            e.v = name.overflow;
             e.set_a = e.set_nz = e.set_y = e.set_c = e.set_v = true;
             return e;
         }
-        length_high = RD8_PTR_Y(CZP->file.lo, 1);
-        push8(length_high);
-        length_low = RD8_PTR(CZP->file.lo);
-        value = RD8(CZP->file.lo);
-        low = add8(length_low, value, false);
-        WR8(CZP->file.lo, low.value);
-        length_high = pull8();
-        value = RD8(CZP->file.hi);
-        high = add8(length_high, value, low.carry);
-        WR8(CZP->file.hi, high.value);
-        e.v = high.overflow;
+        e.v = bm_next_file().overflow;
         e.set_v = true;
     }
 }
@@ -454,10 +455,7 @@ BackupAccess bm_free(uint8_t a)
 {
     BackupAccess free_space = { BM_ENDED_DONE, 0, { 0 } };
     BackupCheck check;
-    Sum low;
-    Sum high;
-    uint8_t value;
-    uint8_t other;
+    WordSum room;
 
     jsr_push(0xF8BB);
     check = bm_open_formatted(a);
@@ -468,28 +466,16 @@ BackupAccess bm_free(uint8_t a)
         return free_space;
     }
     jsr_pop();
-    value = RD8(CBM->end.lo);
-    other = RD8(CBM->next_free.lo);
-    low = sub8(value, other, true);
-    WR8(CZP->c.lo, low.value);
-    value = RD8(CBM->end.hi);
-    other = RD8(CBM->next_free.hi);
-    high = sub8(value, other, low.carry);
-    WR8(CZP->c.hi, high.value);
-    value = RD8(CZP->c.lo);
-    low = sub8(value, BACKUP_HEADER_BYTES, true);
-    WR8(CZP->c.lo, low.value);
-    value = RD8(CZP->c.hi);
-    high = sub8(value, 0, low.carry);
-    WR8(CZP->c.hi, high.value);
-    if (high.value & 0x80) {
+    (void)word_sub(WORD(CZP->c), WORD(CBM->end), WORD(CBM->next_free));
+    room = word_sub(WORD(CZP->c), WORD(CZP->c), word_of(BACKUP_HEADER_BYTES));
+    if (room.value & 0x8000) {
         WR8(CZP->c.lo, 0);
         WR8(CZP->c.hi, 0);
     }
     (void)bm_close(BM_DONE);
     free_space.exit = check.exit;
-    free_space.exit.c = high.carry;
-    free_space.exit.v = high.overflow;
+    free_space.exit.c = room.carry;
+    free_space.exit.v = room.overflow;
     free_space.exit.set_v = true;
     return free_space;
 }
@@ -509,34 +495,19 @@ BackupAccess bm_free(uint8_t a)
 CardExit bm_sum_file(void)
 {
     CardExit e = { 0 };
-    Sum low;
-    Sum high;
-    uint8_t value;
+    WordSum sum;
     uint8_t y;
     uint8_t left;
 
-    value = RD8(CZP->file.lo);
-    WR8(CZP->pointer.lo, value);
-    value = RD8(CZP->file.hi);
-    WR8(CZP->pointer.hi, value);
-    value = RD8_PTR(CZP->pointer.lo);
-    low = sub8(value, SUM_START, true);
-    WR8(CRAM->byte_count.lo, low.value);
-    value = RD8_PTR_Y(CZP->pointer.lo, 1);
-    high = sub8(value, 0, low.carry);
-    WR8(CRAM->byte_count.hi, high.value);
+    word_copy(WORD(CZP->pointer), WORD(CZP->file));
+    (void)word_sub(WORD(CRAM->byte_count), POINTED(CZP->pointer.lo), word_of(SUM_START));
     WR8(CZP->copy.lo, 0);
     WR8(CZP->copy.hi, 0);
     y = SUM_START;
     do {
         uint8_t byte = RD8_PTR_Y(CZP->pointer.lo, y);
 
-        value = RD8(CZP->copy.lo);
-        low = add8(byte, value, false);
-        WR8(CZP->copy.lo, low.value);
-        value = RD8(CZP->copy.hi);
-        high = add8(0, value, low.carry);
-        WR8(CZP->copy.hi, high.value);
+        sum = word_add(WORD(CZP->copy), word_of(byte), WORD(CZP->copy));
         y++;
         if (y == 0) {
             (void)INC8(CZP->pointer.hi);
@@ -548,8 +519,8 @@ CardExit bm_sum_file(void)
     e.a = 0;
     e.nz = 0;
     e.y = y;
-    e.c = high.carry;
-    e.v = high.overflow;
+    e.c = sum.carry;
+    e.v = sum.overflow;
     e.set_a = e.set_nz = e.set_y = e.set_c = e.set_v = true;
     return e;
 }
@@ -571,56 +542,20 @@ void abi_bm_sum_file(void)
 CardExit bm_place_span(void)
 {
     CardExit e = { 0 };
-    Sum low;
-    Sum high;
+    WordSum start;
     uint8_t value;
-    uint8_t other;
 
-    value = RD8(CZP->d.lo);
-    other = RD8(CZP->c.lo);
-    low = add8(value, other, false);
-    WR8(CZP->copy.lo, low.value);
-    value = RD8(CZP->d.hi);
-    other = RD8(CZP->c.hi);
-    high = add8(value, other, low.carry);
-    WR8(CZP->copy.hi, high.value);
-    value = RD8(CZP->copy.lo);
-    low = add8(value, FILE_HEADER_BYTES, false);
-    WR8(CZP->copy.lo, low.value);
-    value = RD8(CZP->copy.hi);
-    high = add8(value, 0, low.carry);
-    WR8(CZP->copy.hi, high.value);
-    value = RD8(CZP->copy.lo);
-    other = RD8_PTR(CZP->file.lo);
-    low = sub8(value, other, true);
-    WR8(CZP->copy.lo, low.value);
-    value = RD8(CZP->copy.hi);
-    other = RD8_PTR_Y(CZP->file.lo, 1);
-    high = sub8(value, other, low.carry);
-    WR8(CZP->copy.hi, high.value);
-    value = RD8(CZP->file.lo);
-    low = add8(value, FILE_HEADER_BYTES, false);
-    WR8(CZP->pointer.lo, low.value);
-    value = RD8(CZP->file.hi);
-    high = add8(value, 0, low.carry);
-    WR8(CZP->pointer.hi, high.value);
-    value = RD8(CZP->d.lo);
-    other = RD8(CZP->pointer.lo);
-    low = add8(value, other, false);
-    WR8(CZP->pointer.lo, low.value);
-    value = RD8(CZP->d.hi);
-    other = RD8(CZP->pointer.hi);
-    high = add8(value, other, low.carry);
-    WR8(CZP->pointer.hi, high.value);
-    value = RD8(CZP->c.lo);
-    WR8(CRAM->byte_count.lo, value);
-    value = RD8(CZP->c.hi);
-    WR8(CRAM->byte_count.hi, value);
+    (void)word_add(WORD(CZP->copy), WORD(CZP->d), WORD(CZP->c));
+    (void)word_add(WORD(CZP->copy), WORD(CZP->copy), word_of(FILE_HEADER_BYTES));
+    (void)word_sub(WORD(CZP->copy), WORD(CZP->copy), POINTED(CZP->file.lo));
+    (void)word_add(WORD(CZP->pointer), WORD(CZP->file), word_of(FILE_HEADER_BYTES));
+    start = word_add(WORD(CZP->pointer), WORD(CZP->d), WORD(CZP->pointer));
+    word_copy(WORD(CRAM->byte_count), WORD(CZP->c));
     value = RD8(CZP->copy.hi);
     e.a = e.nz = value;
     e.y = 1;
-    e.c = high.carry;
-    e.v = high.overflow;
+    e.c = start.carry;
+    e.v = start.overflow;
     e.set_a = e.set_nz = e.set_y = e.set_c = e.set_v = true;
     return e;
 }
@@ -646,53 +581,32 @@ void abi_bm_place_span(void)
 CardExit bm_move_direction(void)
 {
     CardExit e = { 0 };
-    Sum low;
-    Sum high;
-    uint8_t value;
-    uint8_t other;
+    WordSum apart;
+    WordSum last;
 
-    value = RD8(CZP->pointer.lo);
-    other = RD8(CZP->copy.lo);
-    low = sub8(value, other, true);
-    value = RD8(CZP->pointer.hi);
-    other = RD8(CZP->copy.hi);
-    high = sub8(value, other, low.carry);
-    if (high.carry) {
-        e.a = high.value;
-        e.x = 2;
-        e.nz = 2;
+    apart = word_sub(NO_WORD, WORD(CZP->pointer), WORD(CZP->copy));
+    if (apart.carry) {
+        e.a = (uint8_t)(apart.value >> 8);
+        e.x = MOVE_FORWARD;
+        e.nz = MOVE_FORWARD;
         e.c = true;
-        e.v = high.overflow;
+        e.v = apart.overflow;
         e.set_a = e.set_x = e.set_nz = e.set_c = e.set_v = true;
         return e;
     }
     jsr_push(0xFD4F);
     (void)bm_count_down();
     jsr_pop();
-    value = RD8(CZP->pointer.lo);
-    other = RD8(CRAM->byte_count.lo);
-    low = add8(value, other, false);
-    WR8(CZP->pointer.lo, low.value);
-    value = RD8(CZP->pointer.hi);
-    other = RD8(CRAM->byte_count.hi);
-    high = add8(value, other, low.carry);
-    WR8(CZP->pointer.hi, high.value);
-    value = RD8(CZP->copy.lo);
-    other = RD8(CRAM->byte_count.lo);
-    low = add8(value, other, false);
-    WR8(CZP->copy.lo, low.value);
-    value = RD8(CZP->copy.hi);
-    other = RD8(CRAM->byte_count.hi);
-    high = add8(value, other, low.carry);
-    WR8(CZP->copy.hi, high.value);
+    (void)word_add(WORD(CZP->pointer), WORD(CZP->pointer), WORD(CRAM->byte_count));
+    last = word_add(WORD(CZP->copy), WORD(CZP->copy), WORD(CRAM->byte_count));
     if (INC8(CRAM->byte_count.lo) == 0) {
         (void)INC8(CRAM->byte_count.hi);
     }
-    e.a = high.value;
-    e.x = 0;
-    e.nz = 0;
-    e.c = high.carry;
-    e.v = high.overflow;
+    e.a = (uint8_t)(last.value >> 8);
+    e.x = MOVE_BACKWARD;
+    e.nz = MOVE_BACKWARD;
+    e.c = last.carry;
+    e.v = last.overflow;
     e.set_a = e.set_x = e.set_nz = e.set_c = e.set_v = true;
     return e;
 }
@@ -733,7 +647,7 @@ CardExit bm_move(void)
         e.c = way.c;
         e.v = way.v;
         e.set_x = e.set_c = e.set_v = true;
-        if (way.x == 0) {
+        if (way.x == MOVE_BACKWARD) {
             do {
                 value = RD8_PTR_Y(CZP->pointer.lo, y);
                 WR8_PTR_Y(CZP->copy.lo, y, value);
@@ -761,10 +675,7 @@ CardExit bm_move(void)
             } while (left != 0);
         }
     }
-    value = RD8(CBM->next_free.lo);
-    WR8(CZP->pointer.lo, value);
-    value = RD8(CBM->next_free.hi);
-    WR8(CZP->pointer.hi, value);
+    word_copy(WORD(CZP->pointer), WORD(CBM->next_free));
     WR8_PTR(CZP->pointer.lo, 0);
     WR8_PTR_Y(CZP->pointer.lo, 1, 0);
     e.a = 0;
@@ -884,46 +795,24 @@ void abi_bm_copy_in(void)
 CardExit bm_new_file(void)
 {
     CardExit e = { 0 };
-    Sum low;
-    Sum high;
+    WordSum test;
+    WordSum moved;
     BackupWindow w;
     uint8_t value;
-    uint8_t other;
     uint8_t y = 0;
 
-    value = RD8(CBM->next_free.lo);
-    WR8(CZP->file.lo, value);
-    value = RD8(CBM->next_free.hi);
-    WR8(CZP->file.hi, value);
-    value = RD8(CBM->end.lo);
-    other = RD8(CZP->file.lo);
-    low = sub8(value, other, true);
-    WR8(CZP->pointer.lo, low.value);
-    value = RD8(CBM->end.hi);
-    other = RD8(CZP->file.hi);
-    high = sub8(value, other, low.carry);
-    WR8(CZP->pointer.hi, high.value);
-    value = RD8(CZP->copy.lo);
-    low = sub8(value, FILE_HEADER_BYTES, true);
-    value = RD8(CZP->copy.hi);
-    high = sub8(value, 0, low.carry);
-    if (!high.carry) {
-        e.a = e.nz = high.value;
+    word_copy(WORD(CZP->file), WORD(CBM->next_free));
+    (void)word_sub(WORD(CZP->pointer), WORD(CBM->end), WORD(CZP->file));
+    test = word_sub(NO_WORD, WORD(CZP->copy), word_of(FILE_HEADER_BYTES));
+    if (!test.carry) {
+        e.a = e.nz = (uint8_t)(test.value >> 8);
         e.c = true;
-        e.v = high.overflow;
+        e.v = test.overflow;
         e.set_a = e.set_nz = e.set_c = e.set_v = true;
         return e;
     }
-    value = RD8(CZP->file.lo);
-    low = add8(value, FILE_NAME_AT, false);
-    WR8(CZP->pointer.lo, low.value);
-    value = RD8(CZP->file.hi);
-    high = add8(value, 0, low.carry);
-    WR8(CZP->pointer.hi, high.value);
-    value = RD8(CZP->a.lo);
-    WR8(CZP->copy.lo, value);
-    value = RD8(CZP->a.hi);
-    WR8(CZP->copy.hi, value);
+    (void)word_add(WORD(CZP->pointer), WORD(CZP->file), word_of(FILE_NAME_AT));
+    word_copy(WORD(CZP->copy), WORD(CZP->a));
     jsr_push(0xFB1D);
     w = bm_map_name_window();
     jsr_pop();
@@ -932,12 +821,7 @@ CardExit bm_new_file(void)
         WR8_PTR_Y(CZP->pointer.lo, y, value);
         y++;
     } while (y != FILE_NAME_BYTES);
-    value = RD8(CBM->next_free.lo);
-    low = add8(value, FILE_HEADER_BYTES, false);
-    WR8(CBM->next_free.lo, low.value);
-    value = RD8(CBM->next_free.hi);
-    high = add8(value, 0, low.carry);
-    WR8(CBM->next_free.hi, high.value);
+    moved = word_add(WORD(CBM->next_free), WORD(CBM->next_free), word_of(FILE_HEADER_BYTES));
     WR8_PTR(CZP->file.lo, FILE_HEADER_BYTES);
     WR8_PTR_Y(CZP->file.lo, 1, 0);
     e.a = 0;
@@ -945,7 +829,7 @@ CardExit bm_new_file(void)
     e.x = w.window;
     e.y = 1;
     e.c = false;
-    e.v = high.overflow;
+    e.v = moved.overflow;
     e.set_a = e.set_nz = e.set_x = e.set_y = e.set_c = e.set_v = true;
     return e;
 }
@@ -987,8 +871,8 @@ BackupAccess bm_read(uint8_t a)
     CardExit copied;
     Sum low;
     Sum high;
-    Sum cut_low;
-    Sum cut_high = { 0, false, false };
+    WordSum cut_count = { 0, false, false };
+    uint16_t given_back;
     bool cut = false;
     bool past_end;
     uint8_t value;
@@ -1052,31 +936,18 @@ BackupAccess bm_read(uint8_t a)
     span = bm_place_span();
     jsr_pop();
     if (!(span.nz & 0x80)) {
-        value = RD8(CRAM->byte_count.lo);
-        other = RD8(CZP->copy.lo);
-        cut_low = sub8(value, other, true);
-        WR8(CRAM->byte_count.lo, cut_low.value);
-        value = RD8(CRAM->byte_count.hi);
-        other = RD8(CZP->copy.hi);
-        cut_high = sub8(value, other, cut_low.carry);
-        WR8(CRAM->byte_count.hi, cut_high.value);
+        cut_count = word_sub(WORD(CRAM->byte_count), WORD(CRAM->byte_count), WORD(CZP->copy));
         cut = true;
     }
-    value = RD8(CRAM->byte_count.lo);
-    WR8(CZP->c.lo, value);
-    value = RD8(CRAM->byte_count.hi);
-    WR8(CZP->c.hi, value);
+    given_back = word_copy(WORD(CZP->c), WORD(CRAM->byte_count));
     other = RD8(CRAM->byte_count.lo);
-    folded = (uint8_t)(value | other);
+    folded = (uint8_t)((given_back >> 8) | other);
     read.exit = find;
-    read.exit.c = cut ? cut_high.carry : span.c;
-    read.exit.v = cut ? cut_high.overflow : span.v;
+    read.exit.c = cut ? cut_count.carry : span.c;
+    read.exit.v = cut ? cut_count.overflow : span.v;
     read.exit.set_c = read.exit.set_v = true;
     if (folded != 0) {
-        value = RD8(CZP->b.lo);
-        WR8(CZP->copy.lo, value);
-        value = RD8(CZP->b.hi);
-        WR8(CZP->copy.hi, value);
+        word_copy(WORD(CZP->copy), WORD(CZP->b));
         jsr_push(0xF93D);
         copied = bm_copy_out();
         jsr_pop();
@@ -1139,10 +1010,10 @@ BackupAccess bm_write(uint8_t a)
     CardExit span;
     CardExit made;
     CardExit copied;
+    WordSum room;
     Sum low;
     Sum high;
     uint8_t value;
-    uint8_t other;
     uint8_t window;
 
     jsr_push(0xF958);
@@ -1178,79 +1049,27 @@ BackupAccess bm_write(uint8_t a)
     span = bm_place_span();
     jsr_pop();
     if (!(span.nz & 0x80)) {
-        value = RD8(CZP->copy.lo);
-        WR8(CRAM->byte_count.lo, value);
-        value = RD8(CZP->copy.hi);
-        WR8(CRAM->byte_count.hi, value);
-        value = RD8(CBM->next_free.lo);
-        other = RD8(CRAM->byte_count.lo);
-        low = add8(value, other, false);
-        WR8(CZP->copy.lo, low.value);
-        value = RD8(CBM->next_free.hi);
-        other = RD8(CRAM->byte_count.hi);
-        high = add8(value, other, low.carry);
-        WR8(CZP->copy.hi, high.value);
-        value = RD8(CZP->copy.lo);
-        low = add8(value, 2, false);
-        WR8(CZP->pointer.lo, low.value);
-        value = RD8(CZP->copy.hi);
-        high = add8(value, 0, low.carry);
-        WR8(CZP->pointer.hi, high.value);
-        value = RD8(CBM->end.lo);
-        other = RD8(CZP->pointer.lo);
-        low = sub8(value, other, true);
-        value = RD8(CBM->end.hi);
-        other = RD8(CZP->pointer.hi);
-        high = sub8(value, other, low.carry);
-        if (!high.carry) {
+        word_copy(WORD(CRAM->byte_count), WORD(CZP->copy));
+        (void)word_add(WORD(CZP->copy), WORD(CBM->next_free), WORD(CRAM->byte_count));
+        (void)word_add(WORD(CZP->pointer), WORD(CZP->copy), word_of(2));      /* the file's end, and a zero length */
+        room = word_sub(NO_WORD, WORD(CBM->end), WORD(CZP->pointer));
+        if (!room.carry) {
             write.exit = span;
             write.exit.x = window;
             write.exit.c = false;
-            write.exit.v = high.overflow;
+            write.exit.v = room.overflow;
             write.exit.set_x = write.exit.set_c = write.exit.set_v = true;
             write.ending = BM_ENDED_NO_ROOM;
             write.result = BM_NO_FILE;
             (void)bm_close(BM_NO_FILE);
             return write;
         }
-        value = RD8(CZP->copy.lo);
-        WR8(CBM->next_free.lo, value);
-        value = RD8(CZP->copy.hi);
-        WR8(CBM->next_free.hi, value);
-        value = RD8_PTR(CZP->file.lo);
-        other = RD8(CZP->file.lo);
-        low = add8(value, other, false);
-        WR8(CZP->copy.lo, low.value);
-        WR8(CZP->pointer.lo, low.value);
-        value = RD8_PTR_Y(CZP->file.lo, 1);
-        other = RD8(CZP->file.hi);
-        high = add8(value, other, low.carry);
-        WR8(CZP->copy.hi, high.value);
-        WR8(CZP->pointer.hi, high.value);
-        value = RD8(CRAM->byte_count.lo);
-        other = RD8_PTR(CZP->file.lo);
-        low = add8(value, other, false);
-        WR8_PTR(CZP->file.lo, low.value);
-        value = RD8(CRAM->byte_count.hi);
-        other = RD8_PTR_Y(CZP->file.lo, 1);
-        high = add8(value, other, low.carry);
-        WR8_PTR_Y(CZP->file.lo, 1, high.value);
-        value = RD8(CRAM->byte_count.lo);
-        other = RD8(CZP->copy.lo);
-        low = add8(value, other, false);
-        WR8(CZP->copy.lo, low.value);
-        value = RD8(CRAM->byte_count.hi);
-        other = RD8(CZP->copy.hi);
-        high = add8(value, other, low.carry);
-        WR8(CZP->copy.hi, high.value);
-        value = RD8(CBM->next_free.lo);
-        other = RD8(CZP->pointer.lo);
-        low = sub8(value, other, true);
-        WR8(CRAM->byte_count.lo, low.value);
-        value = RD8(CBM->next_free.hi);
-        other = RD8(CZP->pointer.hi);
-        high = sub8(value, other, low.carry);
-        WR8(CRAM->byte_count.hi, high.value);
+        word_copy(WORD(CBM->next_free), WORD(CZP->copy));
+        /* the file's old end, to copy and pointer both */
+        (void)word_math(WORD(CZP->copy), WORD(CZP->pointer), POINTED(CZP->file.lo), WORD(CZP->file), false);
+        (void)word_add(POINTED(CZP->file.lo), WORD(CRAM->byte_count), POINTED(CZP->file.lo));  /* its new length */
+        (void)word_add(WORD(CZP->copy), WORD(CRAM->byte_count), WORD(CZP->copy));
+        (void)word_sub(WORD(CRAM->byte_count), WORD(CBM->next_free), WORD(CZP->pointer));
         jsr_push(0xF9F2);
         (void)bm_move();
         jsr_pop();
@@ -1258,10 +1077,7 @@ BackupAccess bm_write(uint8_t a)
         (void)bm_place_span();
         jsr_pop();
     }
-    value = RD8(CZP->b.lo);
-    WR8(CZP->copy.lo, value);
-    value = RD8(CZP->b.hi);
-    WR8(CZP->copy.hi, value);
+    word_copy(WORD(CZP->copy), WORD(CZP->b));
     jsr_push(0xFA00);
     copied = bm_copy_in();
     jsr_pop();
@@ -1312,10 +1128,7 @@ BackupAccess bm_delete(uint8_t a)
     BackupCheck check;
     CardExit find;
     CardExit moved;
-    Sum low;
-    Sum high;
-    uint8_t value;
-    uint8_t other;
+    WordSum freed;
 
     jsr_push(0xFA1D);
     check = bm_open_formatted(a);
@@ -1336,41 +1149,14 @@ BackupAccess bm_delete(uint8_t a)
         removal.exit = find;
         return removal;
     }
-    value = RD8(CZP->file.lo);
-    WR8(CZP->copy.lo, value);
-    value = RD8(CZP->file.hi);
-    WR8(CZP->copy.hi, value);
-    value = RD8_PTR(CZP->file.lo);
-    WR8(CRAM->byte_count.lo, value);
-    value = RD8_PTR_Y(CZP->file.lo, 1);
-    WR8(CRAM->byte_count.hi, value);
-    value = RD8(CZP->file.lo);
-    other = RD8(CRAM->byte_count.lo);
-    low = add8(value, other, false);
-    WR8(CZP->pointer.lo, low.value);
-    value = RD8(CZP->file.hi);
-    other = RD8(CRAM->byte_count.hi);
-    high = add8(value, other, low.carry);
-    WR8(CZP->pointer.hi, high.value);
-    value = RD8(CBM->next_free.lo);
-    other = RD8(CZP->pointer.lo);
-    low = sub8(value, other, true);
-    WR8(CRAM->byte_count.lo, low.value);
-    value = RD8(CBM->next_free.hi);
-    other = RD8(CZP->pointer.hi);
-    high = sub8(value, other, low.carry);
-    WR8(CRAM->byte_count.hi, high.value);
-    value = RD8(CBM->next_free.lo);
-    other = RD8_PTR(CZP->file.lo);
-    low = sub8(value, other, true);
-    WR8(CBM->next_free.lo, low.value);
-    value = RD8(CBM->next_free.hi);
-    other = RD8_PTR_Y(CZP->file.lo, 1);
-    high = sub8(value, other, low.carry);
-    WR8(CBM->next_free.hi, high.value);
+    word_copy(WORD(CZP->copy), WORD(CZP->file));
+    word_copy(WORD(CRAM->byte_count), POINTED(CZP->file.lo));
+    (void)word_add(WORD(CZP->pointer), WORD(CZP->file), WORD(CRAM->byte_count));       /* the next file */
+    (void)word_sub(WORD(CRAM->byte_count), WORD(CBM->next_free), WORD(CZP->pointer));  /* the bytes after this one */
+    freed = word_sub(WORD(CBM->next_free), WORD(CBM->next_free), POINTED(CZP->file.lo));
     removal.exit = find;
-    removal.exit.c = high.carry;
-    removal.exit.v = high.overflow;
+    removal.exit.c = freed.carry;
+    removal.exit.v = freed.overflow;
     removal.exit.set_c = removal.exit.set_v = true;
     jsr_push(0xFA6A);
     moved = bm_move();
@@ -1417,11 +1203,11 @@ BackupAccess bm_files(uint8_t a)
     BackupAccess files = { BM_ENDED_DONE, 0, { 0 } };
     BackupCheck check;
     BackupWindow w;
-    Sum low;
-    Sum high;
+    WordSum step;
+    WordSum size;
+    WordSum name;
     uint8_t value;
     uint8_t y;
-    uint8_t name_high;
 
     jsr_push(0xFA75);
     check = bm_open_formatted(a);
@@ -1454,36 +1240,16 @@ BackupAccess bm_files(uint8_t a)
         if (DEC8(CRAM->byte_count.lo) == 0) {
             break;
         }
-        length_high = RD8_PTR_Y(CZP->file.lo, 1);
-        push8(length_high);
-        length_low = RD8_PTR(CZP->file.lo);
-        value = RD8(CZP->file.lo);
-        low = add8(length_low, value, false);
-        WR8(CZP->file.lo, low.value);
-        length_high = pull8();
-        value = RD8(CZP->file.hi);
-        high = add8(length_high, value, low.carry);
-        WR8(CZP->file.hi, high.value);
-        files.exit.c = high.carry;
-        files.exit.v = high.overflow;
+        step = bm_next_file();
+        files.exit.c = step.carry;
+        files.exit.v = step.overflow;
         files.exit.set_c = files.exit.set_v = true;
     }
-    value = RD8_PTR(CZP->file.lo);
-    low = sub8(value, FILE_HEADER_BYTES, true);
-    name_high = RD8_PTR_Y(CZP->file.lo, 1);
-    high = sub8(name_high, 0, low.carry);
-    push8(high.value);
-    push8(low.value);
-    value = RD8(CZP->file.lo);
-    low = add8(value, FILE_NAME_AT, false);
-    WR8(CZP->file.lo, low.value);
-    value = RD8(CZP->file.hi);
-    high = add8(value, 0, low.carry);
-    WR8(CZP->file.hi, high.value);
-    value = RD8(CZP->b.lo);
-    WR8(CZP->copy.lo, value);
-    value = RD8(CZP->b.hi);
-    WR8(CZP->copy.hi, value);
+    size = word_sub(NO_WORD, POINTED(CZP->file.lo), word_of(FILE_HEADER_BYTES));
+    push8((uint8_t)(size.value >> 8));
+    push8((uint8_t)size.value);
+    name = word_add(WORD(CZP->file), WORD(CZP->file), word_of(FILE_NAME_AT));
+    word_copy(WORD(CZP->copy), WORD(CZP->b));
     jsr_push(0xFAC8);
     w = bm_map_name_window();
     jsr_pop();
@@ -1502,7 +1268,7 @@ BackupAccess bm_files(uint8_t a)
     files.exit.x = w.window;
     files.exit.y = y;
     files.exit.c = true;
-    files.exit.v = high.overflow;
+    files.exit.v = name.overflow;
     files.exit.set_x = files.exit.set_y = files.exit.set_c = files.exit.set_v = true;
     files.result = BM_DONE;
     return files;

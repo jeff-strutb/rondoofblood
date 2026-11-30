@@ -80,8 +80,9 @@ static uint16_t read_next_address(uint8_t set)
 
 /* ---------------------------------------------------------------- the note: $CE7D and $CF0E (sub), $C46E and $C4FF (main) */
 
-/* $CF5A: the note's state, and the track's place kept for the channel's next read. A the state; X and C as they came. */
-static CardExit note_state_body(Reader *r, uint8_t state, uint8_t x, bool c)
+/* $CF5A: the note's state, and the track's place kept for the channel's next read. It leaves X and C alone: the exit it
+ * gives has A (the place's high byte), Y and V, and each caller puts its own X and C over it. */
+static CardExit note_state_body(Reader *r, uint8_t state)
 {
     uint8_t y = r->y;
     uint8_t value;
@@ -91,11 +92,11 @@ static CardExit note_state_body(Reader *r, uint8_t state, uint8_t x, bool c)
     WR8_IDX(COLUMN(r->set, track_lo), y, value);
     value = RD8(CZP->psg_ptr.hi);
     WR8_IDX(COLUMN(r->set, track_hi), y, value);
-    return with_reader_v(with_c(with_y(with_x(exit_a(value), x), y), c), r);
+    return with_reader_v(with_y(exit_a(value), y), r);
 }
 
 /* $CF2E: a tied note (state 3) is held (state 1); any other starts over: its effects' places and delays reset, state 2. */
-static CardExit note_start_body(Reader *r, uint8_t x)
+static CardExit note_start_body(Reader *r)
 {
     uint8_t set = r->set;
     uint8_t y = r->y;
@@ -103,7 +104,7 @@ static CardExit note_start_body(Reader *r, uint8_t x)
     bool c = value >= NOTE_STATE_TIED;
 
     if (value == NOTE_STATE_TIED) {
-        return note_state_body(r, NOTE_STATE_HELD, x, c);
+        return with_c(note_state_body(r, NOTE_STATE_HELD), c);
     }
     WR8_IDX(COLUMN(set, fm_at), y, 0);
     WR8_IDX(COLUMN(set, pe_at), y, 0);
@@ -115,7 +116,7 @@ static CardExit note_start_body(Reader *r, uint8_t x)
     WR8_IDX(COLUMN(set, pe_count), y, value);
     value = RD8_IDX(COLUMN(set, sweep_time), y);
     WR8_IDX(COLUMN(set, sweep_count), y, value);
-    return note_state_body(r, NOTE_STATE_NEW, x, c);
+    return with_c(note_state_body(r, NOTE_STATE_NEW), c);
 }
 
 /* $CF0E: a tone's frequency, from its octave, the note and the transpose; channels 4 and 5 set to tones. A the note doubled less 2. */
@@ -141,7 +142,7 @@ static CardExit note_tone_body(Reader *r, uint8_t note)
     if (y >= NOISE_CHANNEL) {
         WR8_IDX(NOISE_COL(set), y, NOISE_OFF);
     }
-    return note_start_body(r, x);
+    return with_x(note_start_body(r), x);       /* X the table offset of the note */
 }
 
 /*
@@ -211,7 +212,7 @@ static CardExit note_body(Reader *r, uint8_t note)
     WR8_IDX(COLUMN(set, gate_left), y, amount);
     amount = (uint8_t)(pull8() & NOTE_BITS);
     if (amount == 0) {
-        return note_state_body(r, 0, kept, c);
+        return with_c(with_x(note_state_body(r, 0), kept), c);
     }
     sum = sub8(amount, NOTE_FIRST, true);
     reader_v(r, sum.overflow);
@@ -237,7 +238,7 @@ static CardExit note_body(Reader *r, uint8_t note)
         step_pair(ADDR_OF8(CZP->psg_work.lo));
         value = RD8_PTR(CZP->psg_work.lo);
         WR8_IDX(COLUMN(set, drum_hi), y, value);
-        return note_start_body(r, kept);
+        return with_x(note_start_body(r), kept);
     }
     if (y < NOISE_CHANNEL) {
         return note_tone_body(r, amount);
@@ -246,7 +247,7 @@ static CardExit note_body(Reader *r, uint8_t note)
     sum = add8(amount, value, false);
     reader_v(r, sum.overflow);
     WR8_IDX(NOISE_COL(set), y, (uint8_t)(sum.value >> 1));
-    return note_start_body(r, kept);
+    return with_x(note_start_body(r), kept);
 }
 
 /* ------------------------------------------------------------------------------------------------- the commands' bodies */

@@ -83,6 +83,14 @@ flags a caller can see gives them back as a value: a `CardExit`, or in bank 3's 
 the routine's exit reaches one of the jump table's public entries, the C still gives it: callers outside this
 repository can see it.
 
+The bar is the game's own C (`src/rondo`), and the card's C is judged against how it writes the same shapes. As there:
+two-byte and longer sums may chain a `Sum`'s carry byte by byte where the card reads and stores byte by byte; an exit
+record may be filled where a value is made, when which instruction last set it depends on the path (the PSG reader's V,
+the graphics routines' flags), as the game's `HandlerExit` and sound driver do; and helpers may take that record to add
+to it. Two places keep registers in a body for their own reason: the vertical blank interrupt (`card_irq1`) carries A,
+X and Y, which its block moves push and which it hands to the program's handlers; and the random number generator
+(`ex_rnd`) steps its carry, which one round passes to the next through a pushed flag byte.
+
 ## Status, 2026-11-29
 
 - Every routine the card's code map finds is filed: 713 in assembly across banks 00, 01, 02, 03, 04 and 17, and

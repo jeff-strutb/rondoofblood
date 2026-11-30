@@ -26,6 +26,8 @@
 .export Native_StageFlashEnd, Native_StageDropStart, Native_StageDropPickup, Native_StageObjectRiseToTop
 
 .export Native_StagePickupExtraLife_A6EC
+.export Native_CountDownThenStand, Native_RichterStateDoubled, Native_RichterFlagsAgainstFour, Native_ClearObjectIfOffRange
+.export Native_MoveObjectUpBySigned, Native_NegateVelocityXIfFacingLeft, Native_ClearObjectInYAndCopyPlace, Native_EmptyHandler823B
 .segment "GAME"
 .a8
 .i8
@@ -747,4 +749,74 @@ Native_StageObjectRiseToTop:                ; 025C:126
     bcc SORT_at0
     dec a:OBJ_Y_LO,x
 SORT_at0:
+    rts
+
+; ---- player_leaves.s (01BB-01C0, 024D): object helpers.
+Native_CountDownThenStand:                  ; 01BB:1AA
+    dec a:OBJ_HURT_TIMER
+    beq :+
+    rts
+:   jmp Native_RichterStand
+Native_RichterStateDoubled:                 ; 01BC:7B4: the Richter object's state doubled, in A and X
+    ldx z:zRichterObject
+    lda a:OBJ_STATE,x
+    asl a
+    tax
+    rts
+Native_RichterFlagsAgainstFour:             ; 01BD:01B: Z/C his animation's step against 4; X the object
+    ldx z:zRichterObject
+    lda a:OBJ_ANIMATION_AT
+    cmp #$04
+    rts
+Native_ClearObjectIfOffRange:               ; 01BE:174: cleared when off the screen's band
+    lda a:OBJ_Y_HI,x
+    bne COOR_at0
+    lda a:OBJ_X_HI,x
+    beq COOR_at1
+    lda a:OBJ_X_LO,x
+    cmp #$40
+    bcc COOR_at1
+    cmp #$C0
+    bcc COOR_at0
+COOR_at1:
+    rts
+COOR_at0:
+    jmp R_VecClearObject__6A6B6D6E
+Native_MoveObjectUpBySigned:                ; 01BE:567: Y less zTemp02 (signed)
+    lda z:zTemp02
+    bmi MOUS_at0
+    lda a:OBJ_Y_LO,x
+    sec
+    sbc z:zTemp02
+    sta a:OBJ_Y_LO,x
+    lda a:OBJ_Y_HI,x
+    sbc #$00
+    sta a:OBJ_Y_HI,x
+    rts
+MOUS_at0:
+    lda a:OBJ_Y_LO,x
+    sec
+    sbc z:zTemp02
+    sta a:OBJ_Y_LO,x
+    lda a:OBJ_Y_HI,x
+    sbc #$FF
+    sta a:OBJ_Y_HI,x
+    rts
+Native_NegateVelocityXIfFacingLeft:         ; 01C0:063
+    lda a:OBJ_FACING_LEFT,x
+    bne :+
+    rts
+:   jmp R_VecNegateVelocityX__6A6B6D6E
+Native_ClearObjectInYAndCopyPlace:          ; 01C0:129: object Y cleared and put at object X's place
+    jsr R_VecClearObjectInY__6A6B6D6E
+    lda a:OBJ_X_LO,x
+    sta a:OBJ_X_LO,y
+    lda a:OBJ_X_HI,x
+    sta a:OBJ_X_HI,y
+    lda a:OBJ_Y_LO,x
+    sta a:OBJ_Y_LO,y
+    lda a:OBJ_Y_HI,x
+    sta a:OBJ_Y_HI,y
+    rts
+Native_EmptyHandler823B:                    ; 024D:23B
     rts

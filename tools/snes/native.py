@@ -961,6 +961,7 @@ class Emitter:
             for e in entries:
                 out.append("    .addr %s" % e)
         out += self.native_tables()
+        out += self.pointer_tables()
         return out
 
     def native_tables(self):
@@ -1003,6 +1004,34 @@ class Emitter:
             # as the original's JMP (table,X) does
             out.append("NJ_%s:" % name)
             out += ["    .addr %s" % e for e in ents]
+        return out
+
+    def pointer_tables(self):
+        """POINTER_TABLES: for a hand-ported routine that reads a list's address from a table of the game's data
+        addresses, the same table with each address at its SNES place (native addressing, ANALYSIS-NATIVE.md 2b):
+        NP_<name> the address's low 16 bits, NPB_<name> its SNES bank (a word each, so the original's doubled index
+        reads both). Each word's PC Engine bank is the bank its window holds under the banks the routine runs with."""
+        out = ["", "; ---- tables of the game's data addresses at their SNES places (POINTER_TABLES)"]
+        for name, (routine, addr, count) in sorted(POINTER_TABLES.items()):
+            mprs = {k[2] for k in self.g.nodes if self.own[k[0]][0] == routine}
+            if len(mprs) != 1:
+                self.errors.append("POINTER_TABLES %s: %s runs under %d bank states" % (name, routine, len(mprs)))
+                continue
+            mpr = mprs.pop()
+            snes = []
+            for i in range(count):
+                w = self.m.word((addr + 2 * i) & 0xFFFF, mpr)
+                bank = mpr[w >> 13] if w is not None else None
+                if bank is None or not layout.OVL_FIRST <= bank < layout.OVL_FIRST + layout.OVL_COUNT:
+                    self.errors.append("POINTER_TABLES %s: entry %d ($%s) is in no overlay bank" % (
+                        name, i, "%04X" % w if w is not None else "?"))
+                    snes.append(0)
+                    continue
+                snes.append(layout.ovl_address(bank, w))
+            out += [".export NP_%s, NPB_%s" % (name, name), "NP_%s:" % name]
+            out += ["    .word $%04X" % (a & 0xFFFF) for a in snes]
+            out.append("NPB_%s:" % name)
+            out += ["    .word $%02X" % (a >> 16) for a in snes]
         return out
 
     def exports(self):
@@ -1477,6 +1506,12 @@ NATIVE_TABLES = {      # entries None: as many as codemap read
     "RichterKind18States": ("RichterKind18Frame", 0xD6F2, 7),
     "RichterKind19States": ("RichterKind19Frame", 0xD875, 3),
 }
+POINTER_TABLES = {     # tables of list addresses read by hand-ported routines: (routine, PC Engine address, entries)
+    "ListsB1F5": ("LoadRecordThenStepListByKind", 0xB1F5, 4),          # by OBJ_START_ARG, the second two from $04
+    "ListsB250": ("LoadRecordSinkThenStepListByKind", 0xB250, 2),      # by OBJ_START_ARG
+    "ListsBE3C": ("FollowObject19ThenStepListByMode", 0xBE3C, 5),      # by the mode's frame byte's low bits
+    "ListsA3B9": ("loose_0259_36D", 0xA3B9, 4),                       # by OBJ_KIND less $9B
+}
 # Set B (ANALYSIS-NATIVE.md: objects and enemies), hand-ported (native/objects.s).
 SET_B = {"DispatchByKind0259", "ByState025AAEFC", "JumpByStateTable025B545", "JumpByStateTable025C51C",
          "SoundWhenHurtThenByStateBADE", "JumpByPhaseTable025C40D", "JumpByPhaseTable025C068",
@@ -1517,6 +1552,15 @@ SET_A = {"ComputeHitboxPositions", "RichterReadColumns", "RichterReadBelow", "Ri
     RichterKind19AtPlayer RichterKind19Hold RichterKind20Struck RichterKind20Swing RichterObjectSlotLast
     RichterObjectAnimationWait RichterObjectAnimationRunning RichterObjectAnimationTick RichterObjectHitboxOff
     RichterObjectHitboxOn""".split())      # richter_objects.s (native/richterobj.s)
+# The objects' frame lists on native addressing: StepObjectFrames and its stage-0 callers (native/objlists.s).
+SET_B |= set("""
+    VecStepObjectFrames StepObjectFrames LoadRecordThenStepListByKind LoadRecordSinkThenStepListByKind StateMachineWithSoundAndList SpinOutThenLeave
+    StepListThenBurstAtFrame18 HomeOnPointThenRingAndSound StepListThenStartChannel85 StepListThenStopAnimation StepListB995ThenWait StepListThenStartType2D
+    StepListThenClearAnimation StepListThenStartType2E StepListThenSoundAndStartChannel86 SpiralOutWhileStepping StepListThenCountdownNextState StepListThenSound43AtZero
+    SeekObject19ThenHitAndClear FallAlongListUntilGround StepListCCThenMoveOrClear StepListCBThenMoveOrClear FollowObject19ThenStepListByMode FollowObject19ThenLaunch
+    StepListThenSpawnUntilHurt StepListSlowSideways LoadRecordFlashByNumberThenMoveOrClear LoadRecordRandomLiftThenMoveOrClear StepListMarksThenSound74AtC8 SpinThenCountDownToState
+    SpinThenCountDownToPhase80 SpinThenCountPhaseDown SpinThenCountWordDown StageDropFly StageFlyerSlow loose_0259_329
+    loose_0259_36D loose_0259_72C""".split())
 # Set C (stage frame, camera, scroll, layers), hand-ported (native/stage.s).
 SET_C = {"RunScriptSlotByKind"}
 

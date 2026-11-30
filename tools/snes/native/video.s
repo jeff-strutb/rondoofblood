@@ -17,6 +17,7 @@
 .include "native.inc"
 .include "ram.inc"
 
+.export SprColourPut, SprColourGet
 .export Native_ResetGameState, Native_ClearScreenState, NativeColour, NativeBatEntry
 .import BgColourPut
 .import Native_WaitVblankDisplayOff, Native_ClearVdcControlHigh
@@ -237,8 +238,27 @@ NativeColour:
     pla
     rts
 @spr:
-    ; a sprite colour: into the PC Engine palette's shadow, and into the SNES palette it has this frame if any
-    ; (sprites.s gives the PC Engine's sixteen sprite palettes the SNES's eight as they are used)
+    lda 3,s                     ; a sprite colour: SprColourPut, BGR555
+    tax
+    lda 1,s
+    jsr SprColourPut
+    pla
+    plx
+    pla
+    rts
+
+; SprColourPut: X (16-bit) a sprite colour index $100-$1FF (the game's sixteen sprite palettes), A (16-bit) the colour
+; as BGR555: into the palettes' shadow (SprPalShadow, BGR555; each table's colours come from it, objsprites.s
+; Finish), and, if the table being made gives that palette an SNES palette (PalSlotOf), into that SNES colour of
+; CgBuf (the sprites' colours go with their table: no VCgDirty bit). 16-bit A and X; A and X kept.
+.a8
+.i8
+SprColourPut:
+    .a16
+    .i16
+    pha
+    phx
+    pha
     lda 3,s                     ; the colour's index, $100-$1FF
     and #$00FF
     asl a
@@ -269,10 +289,26 @@ NativeColour:
     ora #$0100
     tax
     lda 1,s
-    sta f:CgBuf,x               ; (the sprites' colours go with their table, objsprites.s Finish: no BG bit)
+    sta f:CgBuf,x
 :   pla
     plx
     pla
+    rts
+
+; SprColourGet: X (16-bit) a sprite colour index $100-$1FF: A (16-bit) its colour as BGR555 (SprPalShadow). 16-bit A
+; and X; X kept.
+.a8
+.i8
+SprColourGet:
+    .a16
+    .i16
+    phx
+    txa
+    and #$00FF
+    asl a
+    tax
+    lda f:SprPalShadow,x
+    plx
     rts
 
 Bit8T:

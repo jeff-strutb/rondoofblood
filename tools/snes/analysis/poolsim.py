@@ -274,6 +274,10 @@ WINDOW = int(sys.argv[sys.argv.index("--window") + 1]) if "--window" in sys.argv
 LAZY = "--lazy" in sys.argv
 MOVECUT = "--movecut" in sys.argv       # option 1: a band line per table
 FREECUT = "--freecut" in sys.argv
+R1COST = int(sys.argv[sys.argv.index("--r1cost") + 1]) if "--r1cost" in sys.argv else 1058
+EDF = "--edf" in sys.argv
+DEBUG1 = "--dbg1" in sys.argv
+GALLOP = int(sys.argv[sys.argv.index("--gallop") + 1]) if "--gallop" in sys.argv else 0
 PLACE_CAP = int(sys.argv[sys.argv.index("--cap") + 1]) if "--cap" in sys.argv else 64       # ... anywhere in 40-200 (the gallop's plan not holding it)             # units kept until their places are wanted (not freed at count 0)
 PRELOAD = "--preload" in sys.argv       # Death's next frame loaded ahead (option 1)
 PRE_KINDS = {int(k, 16) for k in sys.argv[sys.argv.index("--kinds") + 1].split(",")} if "--kinds" in sys.argv \
@@ -428,6 +432,7 @@ def account2(objt, path, layout):
 
 
 def account3(objt, path):
+    account3.dbg = []
     """the design: no unit kept for the table before (its places free once the new table is shown, the uploads held
     until then), Richter's cells dynamic units too (no fixed block), quads aligned from the top, singles from the
     bottom in row runs; the tables' units from the game's state"""
@@ -600,12 +605,32 @@ def account3(objt, path):
     late = over = 0
     worst = []
     done = -1
+    r1late = 0
+    if GALLOP:                                   # the gallop's loads on GALLOP lower tables (gallop2.py)
+        import gallop2
+        sched = gallop2.schedule(GALLOP)
+        gof = C.per_table.gof
+        q1 = []                                  # [halves left, due game frame]
+        lastg = None
     for line, shown, forced, b1 in vbs:
         due = [s for s in tcost if done < s <= shown]
+        if GALLOP:
+            for s_ in due:
+                g_ = gof.get(s_)
+                if g_ is None:
+                    continue
+                gs = range(lastg + 1, g_ + 1) if lastg is not None and 0 <= g_ - lastg < 64 else [g_]
+                for gg in gs:
+                    for sz, ahead in gallop2.at(sched, gg):
+                        q1.append([2 * sz, gg + ahead])
+                lastg = g_
+            b1 = 0
         need = sum(tcost[s] for s in due) + b1 * (RUN0 + HALF)
         if due:
             done = max(due)
         if forced:
+            if GALLOP:
+                q1 = []
             continue
         room = (262 - line) * LINE - SETUP + EARLY
         h = sum(thalves[s] for s in due) + b1
@@ -613,7 +638,24 @@ def account3(objt, path):
             over += 1
             late += int((need - room) / (RUN0 + HALF)) + 1
         worst.append((round(need - room), round(line, 1), h, tuple(due)))
+        if GALLOP:                               # the build's ring with the time the list leaves
+            left = max(0, room - need)
+            if EDF:
+                q1.sort(key=lambda x: x[1])
+            while q1 and left >= R1COST:
+                n_ = min(q1[0][0], left // R1COST)
+                q1[0][0] -= n_
+                left -= R1COST * n_
+                if q1[0][0] == 0:
+                    q1.pop(0)
+            gnow = gof.get(done)
+            if gnow is not None:
+                lh = sum(h_ for h_, d_ in q1 if d_ <= gnow)
+                r1late += lh
+                if lh and DEBUG1 and len(account3.dbg) < 4:
+                    account3.dbg.append((round(line, 1), round(room - need), round(left), lh, gnow, [tuple(x) for x in q1[:6]]))
     worst.sort(reverse=True)
+    account3.r1late = r1late
     account3.tcost = tcost
     return len(per_u), fails, over, late, worst[:4], peak
 
@@ -629,8 +671,8 @@ def main():
     if layout == "design":
         n, fails, over, late, worst, peak = account3(sys.argv[sys.argv.index("--objects") + 1], path)
         print("%s design: tables %d, no place %d; places in use at most T2 %d, T4 %d (of 64); vertical blanks over %d,"
-              " late halves ~%d; the tightest (clocks over the room, start line, halves): %s" % (
-                  path, n, len(fails), peak[0], peak[1], over, late, worst))
+              " late halves ~%d; the tightest (clocks over the room, start line, halves): %s; the build's ring's late "
+              "halves %s" % (path, n, len(fails), peak[0], peak[1], over, late, worst, account3.r1late))
         return
     if "--objects" in sys.argv:
         n, fails, over, late, worst = account2(sys.argv[sys.argv.index("--objects") + 1], path, layout)

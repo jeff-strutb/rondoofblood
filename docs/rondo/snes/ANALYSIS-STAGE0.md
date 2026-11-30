@@ -750,6 +750,43 @@ only in vertical blanks with 2,000 clocks' slack), as modelled here: worse in ev
 to -14,834). The staged units hold places and the drawn pieces then miss them, and the model's both-band copies
 double each staged cell. It is not counted as a lever until a correct model shows it helping.
 
+### 3.18 The free band line with the gallop on two tables: the gallop's loads do not fit
+
+The free line asks for two OBSEL switches a frame (120 for the gallop's second table, the dynamic line for the base).
+OBSEL's base is an even table and its second table 1-4 above it, so with bases T2 and T4 only T5 and T6 are
+reachable from both, and the gallop's lower band runs on two tables (Jeff: "Allow it").
+
+**The two tables' plan** (gallop2.py: tables.plan with NT 2, posted as sprgen.py posts it):
+- **187 cells a 130-frame loop period** (0 with three).
+- Bursts of **up to 33 cells due at one game frame**.
+- 3,030 of its 4,853 cells posted **0-1 frames before their due frame**: a place can take its next cell only after
+  its last display, and with two tables the places turn over fast.
+
+**In the vertical-blank model** (poolsim.py --gallop 2): the build's ring moves the loads with the time each vertical
+blank's list leaves. Late halves of the build's ring, summed over the vertical blanks (as the cart's counter):
+
+| | no input | seeds 1-4 | skull kills 1, 3 |
+|---|---|---|---|
+| three tables, the plain ring (1,058 a half) | 109 | 109-159 | 159, 154 |
+| two tables, the plain ring | 1,037 | 1,731-2,347 | 2,910, 2,638 |
+| two tables, chained (728 a half), earliest due first | 543 | 879-1,092 | 1,432, 1,267 |
+
+The three-table row is the model's bound; the cart counted 13-22 with no input, so the model over-counts. The
+two-table rows are ten times it. Their late halves come from bursts of 50 and more halves due at once, which no
+vertical blank moves beside its list. **The free line is not buildable:** with three gallop tables OBSEL cannot
+express it, and with two the gallop's own loads go late.
+
+**What is left: the band line within the gallop's range** (3.15), on the tight form's costs:
+
+| run | vertical blanks over | least margin | places at most T2 / T4 |
+|---|---|---|---|
+| no input | 0 | 1,552 | 24 / 25 |
+| seed 1, skull kill 1 | 2, 4 | -1,800 | 56 / 41 |
+| seed 2 | 2 | -2,664 | 28 / 29 |
+| seed 3 | 1 | -10,885 (88 halves) | 57 / 47 |
+| seed 4 | 3 | -1,695 | 28 / 26 |
+| skull kill 3 | 1 | -2,887 | 57 / 44 |
+
 ## 4. Candidate designs, computed against the demand
 
 All keep BG1 in T0 (map) and T1 (tiles): the measured background never needs more, and stage 0's map changes

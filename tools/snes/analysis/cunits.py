@@ -96,8 +96,12 @@ def per_table(objt, pct, off=None, kinds=None):
         if j - k > 64 or j >= len(states):      # not within reach: the table's state not in the trace
             continue
         out[s] = units(states[j][1], states[j][2], ordered=True, kinds=kinds)
+        per_table.gof[s] = states[j][0]
         k = j
     return out
+
+
+per_table.gof = {}
 
 
 def main():

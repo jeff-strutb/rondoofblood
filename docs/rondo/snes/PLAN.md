@@ -641,6 +641,10 @@ and it does not fit VRAM. Not built.**
   cell goes up as two 64-byte loads (~1 line each), where a slot's frame went as one 1 KB DMA a row; Death's frame
   changes bring 6-15 new cells at once. Next: the dynamic pieces' cells placed side by side so each row of them is
   one DMA (the vertical blank item (c)).
+- **Correction (2026-11-29, ANALYSIS-STAGE0.md):** what the stress runs reached at g ~7,190 and called "the stage's
+  ending" above is **Richter's death**: his death pieces (set 1 98-108) stay while the gallop runs on, and his death's
+  rows call ClearStageBitRows (trap $8001). The stage's own ending ($31) was reached by no run.
+- **The full analysis** (demand, capacity, measured costs, candidates, recommendation): `ANALYSIS-STAGE0.md`.
 - **A per-frame band line** (the OBSEL switch chosen each frame from where the objects are): in 799 of the 1,466
   frames the input-driven objects reach lines the gallop is on, so no line separates them; their slots still need
   the common table.

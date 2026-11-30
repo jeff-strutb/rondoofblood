@@ -1,0 +1,253 @@
+# Stage 0 on the SNES: the full analysis (demand, capacity, costs, candidates)
+
+Jeff, 2026-11-29: "Take a step back and do that PROPER full analysis first to see exactly where we are standing and
+if there's a superior way." This page follows the playbook's first section: the complete demand from the
+decompilation (C first, runs only confirming), the complete capacity from the hardware's documentation, the costs
+measured once on bsnes, every candidate design computed against all of it, and one recommendation. No cart changes
+were made for it. The tools that compute every number are in `tools/snes/analysis/` (each has its command in its
+header); their outputs are in `build/snes/analysis/`.
+
+**Headline.** The SNES has the room for stage 0 in the right layout. The measured need on any line is 21 distinct
+cells of the 128 a line can name, 21 objects of 32, and the original shows at most 32 slivers of the 34. A whole
+frame needs at most 105 cells (67 above the band line, 75 below), of which the objects that follow input are at most
+63 (52 above, 44 below). The design built so far puts every input-driven object in one 64-cell table every band
+shares, which is the constraint that made five layouts fail. **Recommended: two bands with a common table each**
+(OBSEL's base switched with its name select at the band line: T2 + T3 above, T4 + T5/T6/T7 below), the input-driven
+pieces placed dynamically in each band's own common table (T2 for the top band, T4 for the lower; a piece across the
+line at one index in both), the deterministic sets as built (T3 above, T5-T7 below, the gallop's loop static again: no
+reload). Measured margins: top 52 of 64, lower 44 of 64; the gallop's loop 0 loads a period; uploads 0.95 cells a
+frame on average, over 21 (about one vertical blank's room) in 0.24% of frames. The code's loosest bound (every kind's
+worst frame at once, all in one band) is 132 input-driven cells in the $2D half, which no layout of 64 KB meets; the
+runs, including the $2D phase, stay within the margins above.
+
+## 1. Demand
+
+### 1.1 The object kinds, from the decompilation
+
+Stage 0's objects come from no spawn table (its StageSpawn A and B tables are empty): the object bank $70 (sector
+0259; RunObjects from slot $10; DispatchByKind's table at $AB3A, kinds $01-$30) runs the level stream's set-up
+records and what they spawn; Richter's slots 0-15 are the player code's. The kinds, their sprite sets, the frames their
+code can set, how many at once and for how long, and each one's largest frame (`kinds.py`, from the stage's sprite
+data, both facings):
+
+| kind | slot(s) | set | frames | at once | life | phases | largest frame: cells / SNES objects / height | most on a line: objects / slivers | all its frames: cells | source |
+|---|---|---|---|---|---|---|---|---|---|---|
+| HUD lamp, hearts, score | 0 ($54-$57) | 5 | 5 | 4 | - | SDE | 12 / 10 / 96 | 10 / 20 | 36 | stage set-up records; set 5 frames |
+| HUD frame piece | 0 ($56) | 3 | (frame 0: not drawn) | 1 | | SDE | | | | set 3 frame 0: not drawn |
+| Richter | slot 0 | 0 | 121 | 1 | - | SDEC | 8 / 6 / 64 | 4 / 8 | 10 | richter_state.c: set 0, frame by state |
+| whip | 1 (slot 3) | 1 | 30 | 1 | - | SDE | 3 / 4 / 32 | 4 / 8 | 13 | richter_*: whip animations by state; 142-145 charged |
+| whip spark | $16 (slot 4) | 1 | 2 | 1 | 4 | SDE | 1 / 1 / 16 | 1 / 2 | 2 | set 1 125-126 |
+| landing dust | 4 (slots 1-2) | 3 | 6 | 2 | 12 | SDE | 1 / 1 / 16 | 1 / 2 | 3 | animation $1B |
+| Richter's death pieces | 1 (slots 1-15) | 1 | 11 | 15 | - | SDEC | 1 / 1 / 16 | 1 / 2 | 6 | his death: set 1 98-108 |
+| debris | $9A (slots $30-$3F) | 3 | 1 | 6 | - | SDE | 1 / 1 / 16 | 1 / 2 | 1 | richter_fall.c/debris_burst.c: marked floor only |
+| carriage pieces | $21 (x10, more from $20) | 6 | 2 | 18 | - | S | 13 / 16 / 256 | 2 / 8 | 21 | LoadRecordPlaceByKind st12.c:183 |
+| horses | $22 ($51-$52) | 6 | 10 | 2 | - | SDE | 22 / 19 / 64 | 7 / 16 | 115 | LoadRecordThenStepListByKind |
+| wheels | $23 ($4B-$4E) | 6 | 8 | 4 | - | SDE | 2 / 2 / 16 | 2 / 4 | 8 | LoadRecordSinkThenStepListByKind |
+| carriage rail | $24 ($3B) | 6 | 1 | 1 | - | SDE | 2 / 2 / 16 | 2 / 4 | 2 | LoadRecordThenSinkByF3520 |
+| driver | $25 ($53) | 6 | 7 | 1 | - | SD | 8 / 5 / 48 | 4 / 12 | 42 | StateMachineWithSoundAndList |
+| rain/streaks | $26 ($4F) | 6 | 1 | 1 | - | SDE | 1 / 16 / 264 | 3 / 6 | 1 | DriftRecordThenMoveWithJitter |
+| Death | $27 ($19) | 4 | 38 | 1 | - | D | 23 / 17 / 100 | 8 / 18 | 153 | BossFrameRoutines st27.c |
+| scythe | $28 ($18) | 8 | 39 | 1 | - | D | 6 / 10 / 101 | 8 / 16 | 52 | FollowObject19ThenStepListByMode st13.c |
+| $29 (Death's first form) | $29 ($50) | 8 | 22 | 1 | - | D | 3 / 3 / 32 | 3 / 6 | 25 | SoundWhenHurtThenByStateBADE; then set 3 |
+| $29 set 3 | $29 ($50) | 3 | 24 | 1 | - | D | 12 / 8 / 60 | 5 / 12 | 27 | its second state's set |
+| $2A ring of seven (set 8) | $2A ($20-$26) | 8 | 7 | 7 | - | D | 1 / 1 / 16 | 1 / 2 | 4 | SpawnRingOfSeven; st13.c 025C:461 |
+| $2A (set 3) | $2A ($20-$26) | 3 | 22 | 7 | - | D | 4 / 4 / 48 | 4 / 8 | 4 | FallAlongListUntilGround/FallThenTurnAtTimerEnd |
+| $2D | $2D ($50) | 8 | 40 | 1 | - | D | 28 / 7 / 96 | 3 / 12 | 57 | ScriptByWaveThenByStateBECE, states 0-3 |
+| $2E | $2E ($30) | 8 | 1 | 1 | - | D | 6 / 5 / 48 | 4 / 8 | 6 | StartAtX120OrApplyVelocity st11.c |
+| $2F | $2F ($20-$3F) | 3 | 24 | 8 | 49 | D | 12 / 8 / 60 | 5 / 12 | 27 | SpawnType2FAtWaveMarks 025C:7ED; list $C076 |
+| $30 | $30 ($20-$3F) | 8 | 17 | 16 | 62 | D | 5 / 4 / 32 | 2 / 6 | 21 | SpawnType30EveryFourthFrame 025C:797; list $C0FC |
+| ending's Richter copy | $53 then $31 | 0 | 121 | 1 | - | E | 8 / 6 / 64 | 4 / 8 | 10 | the controller copies Richter's set 0 frame |
+| continue screen | slots 0-7 | 5 | 8 | 8 | - | C | 1 / 1 / 16 | 1 / 2 | 8 | after a game over |
+| continue screen | slot 8 | 3 | 1 | 1 | - | C | 1 / 1 / 16 | 1 / 2 | 1 |  |
+
+From the code: no drops or pickups in stage 0 (every record's death number and drop are 0), so no item in hand, no
+sub-weapon and no item crash (hearts stay $10, the crash costs $21; every stress run ends with item 0). $2D starts $30
+every fourth frame until it is hit (SpawnType30EveryFourthFrame 025C:797, state 2), then $2F at eight marks a 64-frame
+wave (SpawnType2FAtWaveMarks 025C:7ED, state 3): the two overlap only across the hit, $30's copies dying out over 62
+frames while $2F's build up (together at most 48 cells, 26 frames after the hit; `tools/snes/port/sprshare.py`). The
+"ending" the stress runs reached earlier is Richter's death, not the stage's end: his death pieces (set 1 98-108)
+stay while the gallop runs on, and his death's rows call ClearStageBitRows (the trap $8001). The stage's own ending
+($31, the controller copying Richter's set-0 frame into slot $53) was reached by no run; its demand here is the code's.
+
+Deterministic (a pure function of the game frame; the code reads no pad, player state or random for them): the HUD
+(set 5) and the carriage and gallop (set 6: kinds $21-$26), the same in every measured run by game frame (PLAN 4c;
+the measured timeline `stage00-sprtime.pkl`). Input-driven: Richter (set 0) and everything in sets 1, 3, 4, 8.
+
+### 1.2 The code's bound per phase
+
+Every kind that can be on the picture in the phase at its worst at once (`bounds.py`; cells: the smaller of all its
+frames' cells and copies x its largest frame; $30 and $2F together their 48 across the hit). Positions are not bounded
+by the code (they follow input and the boss's patterns), so these are loose upper bounds, mostly far above anything
+the game shows (the C's own budget is 64 PC Engine sprites a frame, and the PC Engine shows 16 cells a line):
+
+| phase | input-driven cells | all cells | SNES objects | slivers on a line (asked) |
+|---|---|---|---|---|
+| S (before Death) | 21 | 141 | 431 | 358 |
+| D1 (Death's fight, $29/$2A half) | 73 | 172 | 216 | 336 |
+| D2 (Death's fight, $2D half) | 132 | 231 | 310 | 460 |
+| R (Richter's death) | 155 | 275 | 644 | 692 |
+| E (the ending) | 29 | 120 | 144 | 210 |
+| C (the continue screen) | 15 | 23 | 30 | 56 |
+
+### 1.3 Measured per phase (six runs, ~58,000 game frames)
+
+`demand.py` over traces of the object table (no input 10,000 frames; random seeds 1-4, 10,000 frames each; the earlier
+cart's seed 2, which reached $2D), every piece the C's writer draws (the 64-sprite budget, the list order) cut into
+SNES objects; the worst per phase, with its run and game frame. Phases from the objects drawn: S before Death, D1 his
+fight's $29/$2A half, D2 the $2D half, R Richter's death, C outside the stage's mode (only frames the writer model could
+read):
+
+| measure | S (6727 frames) | D1 (40090 frames) | D2 (3269 frames) | R (8072 frames) | C (59 frames) |
+|---|---|---|---|---|---|
+| cells a line | 14 (pos0 g 681) | 17 (pos0 g 2214) | 21 (sp2 g 6668) | 14 (pos0 g 5817) | 0 |
+| SNES objects a line | 15 (pos0 g 791) | 18 (pos1 g 2361) | 21 (sp2 g 6692) | 15 (pos0 g 6400) | 0 |
+| slivers a line | 30 (pos0 g 1) | 36 (pos1 g 2361) | 48 (sp2 g 6659) | 30 (pos0 g 6400) | 0 |
+| cells a frame, top band | 31 (pos0 g 748) | 47 (pos3 g 5646) | 67 (sp2 g 6631) | 43 (pos0 g 5666) | 0 |
+| cells a frame, lower band | 42 (pos0 g 701) | 58 (pos2 g 6683) | 75 (sp2 g 6669) | 46 (pos1 g 6620) | 0 |
+| cells a frame | 70 (pos0 g 753) | 78 (pos3 g 5646) | 105 (sp2 g 6667) | 74 (pos1 g 6412) | 0 |
+| input-driven cells a frame | 0 | 32 (pos3 g 5646) | 63 (sp2 g 6676) | 28 (pos0 g 5666) | 0 |
+| OAM entries | 135 (pos0 g 1) | 81 (sp2 g 5827) | 85 (sp2 g 6667) | 77 (pos1 g 6421) | 0 |
+| cells new from the frame before | 38 (pos0 g 478) | 54 (pos2 g 9151) | 32 (sp2 g 6786) | 45 (pos0 g 7196) | 0 |
+| input-driven cells new | 0 | 23 (pos0 g 2111) | 28 (sp2 g 6600) | 23 (pos0 g 7196) | 0 |
+| input-driven cells, top band | 0 | 32 (pos3 g 5646) | 52 (sp2 g 6631) | 28 (pos0 g 5666) | 0 |
+| input-driven cells, lower band | 0 | 26 (pos3 g 2553) | 44 (sp2 g 6680) | 12 (pos0 g 5849) | 0 |
+| input-driven new, both bands' copies | 0 | 32 (pos3 g 3726) | 28 (sp2 g 6600) | 27 (pos0 g 7196) | 0 |
+| deterministic cells, top band | 31 (pos0 g 748) | 15 (pos0 g 1121) | 15 (sp2 g 6472) | 15 (pos0 g 5622) | 0 |
+| deterministic cells, lower band | 42 (pos0 g 701) | 42 (pos0 g 1121) | 34 (sp2 g 6474) | 34 (pos0 g 5696) | 0 |
+
+The input-driven cells new each game frame, both bands' copies (`newcells.py`): mean 0.95; 0 in 71% of frames; over 8
+in 1.1%, over 16 in 0.57%, over 21 in 0.24%, over 28 in 0.04% (most 32).
+
+Not confirmed by a run: the $2F/$30 overlap after $2D is hit (no run hit $2D; the code's 48 is used), the stage's
+ending, and the continue screen (59 frames only).
+
+### 1.4 The background (`bgdemand.py`, 10,000 frames, no input)
+
+- BG1: one 64 x 64 map (8 KB, T0) and the PC Engine's tiles $100-$1FF as the SNES's (8 KB, T1); the map names 210
+  distinct tiles in palettes 0-2. The map changed in 14 frames (0.1%, at most 321 entries, the stage's set-up); the BG
+  tiles never changed after the stage loaded.
+- Colours: BG colours changed in 3.6% of frames (the fades and flashes, at most 127 colours); the sprite colours go
+  with each sprite table (SprCg).
+- Raster: effect 12 (the ground band's scroll by line) in every frame: one HDMA table of BG1 scroll (256 bytes), plus
+  OBSEL's HDMA at the band line.
+- In-place graphics edits (vram.s): the hearts' blend (five words, when the hearts change), the health bar (a word a
+  step), the mask stretch at Death's arrival (MaskVramRowsRandom: $40 words a call), Richter's death rows
+  (ClearStageBitRows: four words a call, four calls); all into sprite cells, re-uploaded to their places.
+
+## 2. Capacity (the SNES and the SA-1)
+
+Sources: Martin Korth, *fullsnes* (problemkaputt.de/fullsnes.htm: "SNES PPU Sprites (OBJs)", "SNES PPU Video Memory
+(VRAM)", "SNES DMA and HDMA", "SNES Timings", "SNES Cart SA-1"); the SNESdev wiki (snes.nesdev.org: "PPU registers",
+"OAM", "DMA registers"); and the bsnes source on this machine (`stuntracefx/tools/toolchains/src/bsnes/bsnes/sfc`:
+`ppu/object.cpp`, `ppu/io.cpp`, `cpu/dma.cpp`), which the cart is run on.
+
+- **OAM**: 128 objects, 544 bytes (512 + a 32-byte high table: X bit 8 and the size bit). Per line the PPU takes the
+  first 32 objects in range and their first 34 8 x 8 slivers; more sets the range-over / time-over flags and drops the
+  rest (bsnes `object.cpp`: itemCount > 32, tileCount > 34).
+- **Sizes**: OBSEL bits 5-7 pick one pair for the whole frame: 8/16, 8/32, 8/64, 16/32, 16/64, 32/64, 16x32/32x64,
+  16x32/32x32. The PC Engine's six shapes (16 or 32 wide, 16, 32 or 64 tall) are built exactly from 16 x 16 and
+  32 x 32 (16x32 and 32x64 as two, 16x64 as four).
+- **Object tiles**: OBSEL bits 0-2 the name base (word $0000, $2000, $4000, $6000: T0, T2, T4, T6), bits 3-4 the gap:
+  the second 256 tiles at base + (1 + N) x $1000 words, N 0-3, wrapping in VRAM (bsnes `object.cpp`: tiledataAddress +=
+  1 + nameselect << 12). So a line names 512 tiles: 128 16 x 16 cells in two 8 KB tables; with base T2 the second is
+  T3-T6, with base T4 it is T5-T7 or T0, with base T6 T7 or T0-T2. OBSEL can be written by HDMA at any line, base and
+  gap together; the PPU fetches a line's object tiles on the line before (bsnes `object.cpp`), so a piece within a line
+  of the switch is read with either value.
+- **VRAM**: 64 KB (eight 8 KB tables T0-T7) shared by the backgrounds and the objects; written only in the vertical
+  blank or forced blank, by DMA or the CPU through $2116-$2119.
+- **CGRAM**: 256 colours (512 bytes); the objects use 128-255 (eight palettes of 15 colours and transparent).
+- **BG modes**: mode 1 (BG1 and BG2 16 colours, BG3 4) as the stage uses; mode 3 (BG1 256 colours) for scenes
+  needing more BG palettes. Colour math ($2130-$2132) and windows ($2123-$212F) add, subtract, clip; not needed by
+  stage 0's measured effects.
+- **DMA**: eight channels, 8 master clocks a byte from the A bus (2.68 MB/s), a start's overhead in the hardware
+  (bsnes `cpu/dma.cpp`: 8 clocks to begin, 8 a channel) plus the CPU's register writes. **HDMA**: per line, each active
+  channel transfers its unit (1-4 bytes) in the horizontal blank, its overhead per line and channel taken from the CPU.
+- **Vertical blank**: lines 225-261 on NTSC (37 lines of 1,364 master clocks), auto-joypad reading in its first
+  lines.
+- **SA-1**: a 10.74 MHz 65C816; I-RAM 2 KB at the SA-1's full speed and the S-CPU's 3.58 MHz; BW-RAM up to 256 KB at
+  half the SA-1's speed (5.37 MHz) and the S-CPU's 2.68 MHz; SA-1 DMA between ROM, BW-RAM and I-RAM; **character
+  conversion DMA**: type 1 turns a bitmap in BW-RAM into SNES tiles while the S-CPU's DMA reads it (2, 4 or 8 bpp),
+  type 2 converts through registers; the arithmetic unit (multiply, divide, sum); the bit-stream reader; H/V timers.
+
+## 3. Costs measured on bsnes (`costs.py`, test cart `costtest.s`)
+
+Master clocks (a scanline is 1,364):
+
+| cost | measured |
+|---|---|
+| a large DMA (8 KB ROM -> VRAM) | 8.25 clocks a byte: **165 bytes a line** |
+| a DMA start, full set-up (mode, source, bank, size, VRAM address, start) | **420** beyond its bytes |
+| a DMA start, only the size and the start written again | **189** beyond its bytes |
+| a 64-byte half cell, full set-up / minimal | 932 / 701 clocks (0.68 / 0.51 line) |
+| the vertical blank, from the NMI handler's first instruction (line 225 dot 54) to the flag clearing (line 0) | **50,404** (37.0 lines) |
+| HDMA, per line, while the display is on | 1 channel 35, 2 channels 49, 4 channels 86, 8 channels 150 |
+
+The cart's own vertical blank (`tools/snes/port/sprvblank.py`, the `--diag` cart, net of its marks): entry 0.5 lines;
+OAM (544 bytes) 3.8; sprite colours 0.1 (1.9 when changed); BG colours 0.1 (1.9 when changed); the map step 3.8
+**every frame although the map changes in 0.1% of frames** (with its marks empty MoveMap still counts the bits of its
+ten mark bytes before returning; that this is all of the 3.8 lines is to be confirmed when it is changed); raster's
+tables 1.0; registers 0.2; the rest for the ring. The ring moves a 64-byte half in ~0.85 line where the hardware needs
+0.51-0.68: its loop's own instructions (BW-RAM reads, the line check, mode switches) cost about as much as the DMA.
+
+## 4. Candidate designs, computed against the demand
+
+All keep BG1 in T0 (map) and T1 (tiles): the measured background never needs more, and stage 0's map changes
+almost never. Mode 1, the 16 x 16 / 32 x 32 pair. "Room" is cells a band can name and hold for the input-driven
+pieces; the measured demand is 1.3's.
+
+| design | input-driven room | deterministic | measured fit | uploads | verdict |
+|---|---|---|---|---|---|
+| **A0** fixed slots in T2 (the first build) | slots sized to each kind's largest frame: 143 needed in the $2D half | T3-T6 resident | short 50-69 cells (PLAN 4c) | slot DMAs | fails |
+| **A1** dynamic pool in T2 + shared places, one base (built, 4c150387) | T2's 54 + 8 shared = 62, for both bands | T3 + T4-T6 rotating; 8 places reserved make the loop reload 80 cells a period (24: 404) | 63 needed: short by 1 at the worst frame | per cell through the ring; late 516 halves in 3,000 frames no input, 1,500-2,274 a 10,000-frame stress run | marginal, and the common table is the bottleneck |
+| **B** two bands, a common table each (base switched at the band line) | top band T2: 54 (+ Richter's 10); lower band T4: 54 (+ Richter's 10); a piece across the line at one index in both | T3 above; T5-T7 rotating below (three tables, no reservation: the loop static, 0 loads a period, as measured before any reservation) | top 52 of 64 (margin 12), lower 44 of 64 (margin 20), Richter included | 0.95 cells a frame mean; over 21 in 0.24% of frames | **fits, with margins** |
+| **C** fully dynamic, everything per band (no residency) | 128 a band: 67 above, 75 below needed | none | fits (top 61 spare, lower 53) | every new cell, the gallop's too: up to 54 a frame (45 in Richter's death), against ~21-28 a vertical blank | fits in space, not in uploads |
+| **D** more bands on one base T2 | still one 64-cell common table | | as A1 | | no gain |
+| **E** Death or $2D drawn on BG2 | | | measured before (PLAN 4c): not pixel-exact (two sprite palettes in a tile) and 44-74 KB of tiles | | rejected |
+| **F** software composition by the SA-1 (a bitmap per object, character conversion DMA) | a bounding box of tiles per object: Death's ~13 x 13 tiles (42 cells) against his 23 | | worse in VRAM and in uploads | whole boxes each frame | no gain here |
+| **G** another size pair (16x32/32x64) | fewer objects for the 16x64 trunk (the 135 OAM entries at g 1-2) | | breaks 16 x 16 pieces | | only as a per-frame switch at the stage's first two frames |
+
+B over A1, computed: the input-driven room per band doubles (64 each instead of 62 shared by both), the gallop's loop
+needs no reservation (0 reloads instead of 80-404 a period), and T7 becomes useful (the lower band's base T4 reaches
+T5-T7). Its cost: OBSEL's HDMA writes base and gap together at the band line (already one HDMA write a frame); a piece
+whose lines cross the band line takes the same index in T2 and T4 and is uploaded twice (counted in the 0.95); a piece
+moving across the line is placed again (counted).
+
+The vertical blank for B (per frame, measured costs): 37 lines; fixed 0.5 entry + 3.8 OAM + 1.0 raster + 0.2
+registers + the map step made to return at once on empty marks (~0.1 instead of 3.8, if the counting is its cost) + colours when they change (0.1,
+1.9 at most) = ~5.7-7.5 lines; left ~29.5 lines (~40,000 clocks): ~21 cells at a full set-up a half (1,864 a cell),
+~28 at the minimal restart. The ring's loop as built (~0.85 line a half, ~2,300 clocks a cell) gives ~17.
+
+## 5. Recommendation
+
+**B: two bands, each with its own common table, input-driven pieces dynamic per band, deterministic sets resident.**
+
+| table | use |
+|---|---|
+| T0, T1 | BG1's map and tiles (unchanged) |
+| T2 | the top band's common table: Richter's fixed cells (10) and the top band's dynamic pieces (54 places) |
+| T3 | the top band's second table: the HUD, the streamed and edited cells, sets 5/6 above the line by part (as built) |
+| T4 | the lower band's common table: Richter's fixed cells (10) again and the lower band's dynamic pieces (54) |
+| T5, T6, T7 | the lower band's second table, chosen per frame: the gallop's three tables (the planner with three tables, no reservation) |
+
+OBSEL by HDMA: $61 (base T2, second T3) from the top; at the band line $62/$6A/$72 (base T4, second T5/T6/T7) as the
+frame's table. Margins (measured): top 12 cells, lower 20; uploads 0.95 cells a frame, ~21 a vertical blank available;
+0.24% of frames over (one frame late for the new pieces of a large frame change, mostly Death's).
+
+**Kept from the current implementation:** the hand-ported writer (objsprites.s), the build's records naming cells for
+sets 1, 3, 4, 8 (sprgen.py), the per-piece dynamic placement with its per-table marks (DynPlace, DynFree), the uploads
+held until their table is shown and moved through their own ring first (CellRing2), the re-upload of a cell the lists
+or the edits change (DynReup), the gallop's planner (`plan4c/tables.py`) with three tables and RESERVE 0, the
+counters, `sprcheck.py`, `sprstress.py`.
+**Replaced:** the single pool across all bands (T2 + shared places) by two pools (T2, T4) with straddling pieces at one
+index in both; OBSEL's lower values (base T4); the reservation (back to 0); Richter's fixed cells duplicated in T4.
+**Also, from the costs:** MoveMap returning at once when its marks are empty (3.7 lines a frame back), OAM sent only
+when the table changed (as now), the ring's loop tightened toward the hardware's 0.51-0.68 line a half.
+
+**Open items, measured or from the code, for the build:**
+- The first two game frames ask 135 OAM entries (the 16 x 64 tree trunk; census): 7 over 128.
+- The original shows 16 cells (32 slivers) a line and drops the rest; the stage asks up to 48 slivers on a line in the
+  $2D half: the port must cull as the PC Engine does to match it (not done now).
+- Not run: the $2F/$30 overlap after $2D is hit (the code's 48 is in the bound), the stage's ending, the continue
+  screen. A scripted run that hits $2D should confirm the $2D half's numbers before the stress test.
+- The code's loose bound (every kind's worst frame at once, in one band) exceeds any 64 KB layout; B's margins are
+  measured, under Jeff's headroom-plus-stress ruling.

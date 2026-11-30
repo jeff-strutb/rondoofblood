@@ -18,6 +18,7 @@
 .include "ram.inc"
 
 .export Native_ResetGameState, Native_ClearScreenState, NativeColour, NativeBatEntry
+.import BgColourPut
 .import Native_WaitVblankDisplayOff, Native_ClearVdcControlHigh
 .import R_SelectVramWriteAddress__6Axxxxxx, R_SelectVramData__6Axxxxxx
 
@@ -227,37 +228,11 @@ NativeColour:
     txa
     cmp #$0100                  ; CgBuf's byte offset: sprites from $100
     bcs @spr
-    lda 3,s                     ; a background colour: into the shadow of all sixteen PC Engine palettes (as the
-    asl a                       ; SNES's colours; NativeColourRead reads them back), and palettes 0-7 into the SNES's
-    tax                         ; 0-7. The palette plan for stage 0: its BAT uses palettes 0-2 only (the census, every
-    lda 1,s                     ; frame of the prologue), and the stage loads all sixteen (8-10 as zeros), so 8-15
-    sta f:BgPalShadow,x         ; are not shown (with "AND 7" they wrote over 0-7: the ground band went black)
-    lda 3,s
-    and #$0080
-    bne :+
-    lda 3,s
-    and #$007F
-    asl a
+    lda 3,s                     ; a background colour: palette.s BgColourPut, BGR555 (step 4)
     tax
     lda 1,s
-    cmp f:CgBuf,x
-    beq :+                      ; the same colour: its palette not marked
-    sta f:CgBuf,x
-    txa                         ; the palette changed: its bit in VCgDirty (ANALYSIS-STAGE0.md 3.13)
-    lsr a
-    lsr a
-    lsr a
-    lsr a
-    lsr a                       ; byte offset / 32: the palette (0-7)
-    tax
-    sep #$20
-    .a8
-    lda f:Bit8T,x
-    ora f:VCgDirty
-    sta f:VCgDirty
-    rep #$20
-    .a16
-:   pla
+    jsr BgColourPut
+    pla
     plx
     pla
     rts

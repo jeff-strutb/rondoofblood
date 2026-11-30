@@ -10,6 +10,7 @@
 .include "homes.inc"
 
 .export Native_LoadPackedPalette, Native_EffectColour0251, Native_EffectFade0251
+.export BgColourPut, BgColourGet
 .import NativeColour, E_128B49_8349__6A6C6F74
 
 .segment "GAME"
@@ -343,3 +344,64 @@ Native_EffectFade0251:
     .i8
     ply
     jmp @next
+
+; ---- the background's colours, BGR555 (step 4: colours in game RAM and CGRAM in the SNES's form)
+BgPalShadow = $429000           ; 16 x 32: the game's sixteen background palettes, BGR555
+
+; BgColourPut: X (16-bit) a background colour index ($00-$FF: palette x 16 + colour), A (16-bit) the colour, BGR555:
+; into the shadow of all sixteen palettes, and palettes 0-7 into CgBuf, the palette's VCgDirty bit set only when the
+; colour changes (ANALYSIS-STAGE0.md 3.13). Stage 0's BAT uses palettes 0-2 and the stage loads all sixteen (8-10 as
+; zeros): 8-15 are not shown. 16-bit A and X; A and X kept.
+.a8
+.i8
+BgColourPut:
+    .a16
+    .i16
+    pha
+    phx
+    txa
+    asl a
+    tax
+    lda 3,s
+    sta f:BgPalShadow,x
+    cpx #$0100                  ; palettes 8-15: the shadow alone
+    bcs @out
+    cmp f:CgBuf,x
+    beq @out                    ; the same colour: its palette not marked
+    sta f:CgBuf,x
+    txa
+    lsr a
+    lsr a
+    lsr a
+    lsr a
+    lsr a                       ; the palette (0-7)
+    tax
+    sep #$20
+    .a8
+    lda f:PalBit,x
+    ora f:VCgDirty
+    sta f:VCgDirty
+    rep #$20
+    .a16
+@out:
+    plx
+    pla
+    rts
+
+; BgColourGet: X (16-bit) a background colour index: A (16-bit) the colour, BGR555. X kept.
+.a8
+.i8
+BgColourGet:
+    .a16
+    .i16
+    phx
+    txa
+    and #$00FF
+    asl a
+    tax
+    lda f:BgPalShadow,x
+    plx
+    rts
+
+PalBit:
+    .byte $01, $02, $04, $08, $10, $20, $40, $80

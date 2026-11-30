@@ -556,6 +556,28 @@ and it does not fit VRAM. Not built.**
   if the places follow the frames at run time (each frame's cells given places as they appear), which is the
   run-time tile placement Jeff's ruling excludes. Splitting by band gains little (only $2E is above the gallop).
   Stopped here for Jeff's decision: fixed places (short 50-69 cells in the fight) or places that follow the frames.
+- **Jeff's ruling (2026-11-29, typed to the coordinating session): "Dynamic sprites".** As relayed: when an
+  input-driven object's frame changes, its frame's graphics copied from ROM into free space in T2 (plus the shared
+  band places and T7 where its lines allow) and its OAM written with those tiles; no lookup of what is already
+  resident, every change a copy (copies of $2F/$30 changing to one frame in the same vertical blank may share the
+  upload); space released when no shown object uses it; Richter's set 0 and what fits the fixed slots stay fixed,
+  the carriage and gallop keep the build-time plan. **Expected numbers before building** (stress seed 2's trace
+  with positions, 9,741 game frames; Richter's 10 cells fixed, 54 of T2's 64 free):
+  - Copies needed (whole frames on each change, one table a game frame): 6.1 cells a game frame over the run, 11.3 in
+    the fight (90th percentile 17, at most 40); Death 51,109 of the run's ~59,000 cells.
+  - By the cell through the ring (`sprdyn.py`, each cell two 64-byte loads, ~1 line each): the ring is full nearly
+    every vertical blank at 9 cells (6,520 of 9,918) and falls behind (6,499 tables with an object on its old frame);
+    with unlimited room the space alone peaks at **71 cells** (g 6,711) of 54.
+  - In half-row blocks (`sprdyn2.py`: a frame packed 4 wide, a half-row two 256-byte DMAs; 13 half-rows free): the
+    bandwidth holds (at 8 half-rows a vertical blank 62 tables late, at 6: 171), but the space peaks at **41
+    half-rows, 164 cells** (g 6,721): $30 25 of them (16 live copies, each on its own frame and its own copy), Death 6,
+    $2D 6. With a frame already up used again (a lookup by set and frame, which the ruling excludes): 29 half-rows,
+    116 cells, 5 tables late.
+  - Keeping $30 as one fixed shared copy (21 cells) and the rest dynamic: 85 cells (73 with the lookup).
+  - Only sharing by the cell (each cell given a place once while any shown object uses it, a lookup by cell: the
+    run-time tile cache) reaches the frames' own need, 59 cells at most.
+  So as ruled it does not fit T2 in the fight: short by 17 cells (by the cell, ring too slow) to 110 (half-rows).
+  Not built; back to Jeff.
 - **A per-frame band line** (the OBSEL switch chosen each frame from where the objects are): in 799 of the 1,466
   frames the input-driven objects reach lines the gallop is on, so no line separates them; their slots still need
   the common table.

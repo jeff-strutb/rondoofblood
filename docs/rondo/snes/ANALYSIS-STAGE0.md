@@ -787,6 +787,46 @@ express it, and with two the gallop's own loads go late.
 | seed 4 | 3 | -1,695 | 28 / 26 |
 | skull kill 3 | 1 | -2,887 | 57 / 44 |
 
+### 3.19 Blank-tile skipping (Jeff: "Analyse blank-tile skipping")
+
+**1. The blank tiles** (blank.py: each cell's four 8 x 8 tiles from its graphics in ROM through CellSrc, a tile blank
+when its 32 bytes are 0). Of the 512 cells, 114 have a blank tile, 176 tiles of 2,048 (8.6%), with the skull fight's
+graphics (a dump from it); 133-137 cells and 208-222 tiles at other points of the no-input run. **In the vertical
+blanks that go over, the tables' drawn tiles are 6-10% blank**: 13 of 128 on seed 3's (88 halves), 7-9 of 112-124
+on seed 1's. A blank 64-byte half (both tiles) is rarer still.
+
+**2(a). Skip a tile when the cell's and the place's current tile are both blank** (the 16 x 16 / 32 x 32 pair
+kept). Runs at tile granularity, 264 clocks a tile, each split adding a run (poolsim.py --blank; the band line
+within the gallop's range, the tight form's costs):
+
+| run | without | with the skip | tiles skipped |
+|---|---|---|---|
+| no input | 0 over, 1,552 | 0 over, 1,552 | |
+| seed 1, skull kill 1 | 2 / 4 over, -1,800 | 2 / 4 over, -1,800 | 2,023 (kill 1) |
+| seed 2 | 2 over, -2,664 | 2 over, -2,664 | |
+| seed 3 | 1 over, -10,885 | 1 over, -9,037 | 1,904 |
+| seed 4 | 3 over, -1,695 | 2 over, -1,695 | |
+| skull kill 3 | 1 over, -2,887 | 1 over, -2,823 | |
+
+Even skipping every blank tile in the worst vertical blanks would save at most 13 tiles (about 3,400 clocks), against
+shortfalls to 10,885.
+
+**2(b). Smaller objects for partly blank pieces.** 8 x 8 needs the 8/16 or 8/32 size pair. The C writer's pieces over
+step A's runs:
+
+| | OAM entries at most (of 128) | objects on a line at most (of 32) |
+|---|---|---|
+| now (16 / 32) | 135 | 21 |
+| 8 / 16 (each 32 x 32 as four 16 x 16) | 138 | 26 |
+| 8 / 32 (each 16 x 16 as its non-blank 8 x 8s) | 537 | 38 |
+
+**Neither works.** The 8/16 pair loses the 32 x 32 pieces and exceeds OAM at the 135-object frames, and it skips no
+bytes unless partly blank cells are cut into 8 x 8s, which only raises both counts. The 8/32 pair exceeds both
+OAM's 128 and the line's 32.
+
+**3. Blank-tile skipping does not reach 0 late.** The shortfall stands as in 3.18: 1-4 vertical blanks over per
+stress run, -1,695 to -9,037 clocks.
+
 ## 4. Candidate designs, computed against the demand
 
 All keep BG1 in T0 (map) and T1 (tiles): the measured background never needs more, and stage 0's map changes

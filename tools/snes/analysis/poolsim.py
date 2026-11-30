@@ -276,6 +276,8 @@ MOVECUT = "--movecut" in sys.argv       # option 1: a band line per table
 FREECUT = "--freecut" in sys.argv
 R1COST = int(sys.argv[sys.argv.index("--r1cost") + 1]) if "--r1cost" in sys.argv else 1058
 EDF = "--edf" in sys.argv
+BLANK = (sys.argv[sys.argv.index("--blank") + 1], sys.argv[sys.argv.index("--blank") + 2]) if "--blank" in sys.argv \
+    else None                           # (BW-RAM dump, ROM): skip a tile blank in the cell and in its place
 DEBUG1 = "--dbg1" in sys.argv
 GALLOP = int(sys.argv[sys.argv.index("--gallop") + 1]) if "--gallop" in sys.argv else 0
 PLACE_CAP = int(sys.argv[sys.argv.index("--cap") + 1]) if "--cap" in sys.argv else 64       # ... anywhere in 40-200 (the gallop's plan not holding it)             # units kept until their places are wanted (not freed at count 0)
@@ -472,6 +474,11 @@ def account3(objt, path):
     lastdrawn = {}
     fails, per = [], collections.defaultdict(lambda: collections.defaultdict(set))
     cellat = collections.defaultdict(lambda: collections.defaultdict(dict))
+    tsl = collections.defaultdict(lambda: collections.defaultdict(set))
+    content, blank_saved = {}, [0]
+    if BLANK:
+        import blank as B
+        B.load(BLANK[1], BLANK[0])
     peak = [0, 0]
     for s in sorted(per_u):
         us = per_u[s]
@@ -555,6 +562,16 @@ def account3(objt, path):
                     per[s][t].update(got)
                     for k_, p_ in enumerate(got):
                         cellat[s][t][p_] = (u & 0x1FF) + k_
+                        if BLANK:                # the tiles this cell needs sent: not both blank (it and the place's)
+                            c_ = (u & 0x1FF) + k_
+                            nb = B.tiles(c_)
+                            ob = B.tiles(content[t, p_]) if (t, p_) in content else (False,) * 4
+                            for ti in range(4):
+                                if not (nb[ti] and ob[ti]):
+                                    tsl[s][t].add((2 * (p_ // 8) + ti // 2, 2 * (p_ % 8) + ti % 2))
+                                else:
+                                    blank_saved[0] += 1
+                            content[t, p_] = c_
         # units the cart re-uploaded this table (posted but resident: Richter's and edited cells given new graphics,
         # DynReup), into their places here (a cart with Richter dynamic posts them as pool uploads)
         for u in new_.get(s, {}):
@@ -562,6 +579,10 @@ def account3(objt, path):
                 for t, bit in ((2, 0x1000), (4, 0x2000)):
                     if u & bit:
                         per[s][t].update(pool.where[u])
+                        if BLANK:
+                            for p_ in pool.where[u]:
+                                for ti in range(4):
+                                    tsl[s][t].add((2 * (p_ // 8) + ti // 2, 2 * (p_ % 8) + ti % 2))
                         for k_, p_ in enumerate(pool.where[u]):
                             cellat[s][t][p_] = (u & 0x1FF) + k_
         # Richter's cells given new graphics by the game's cell ops this table (the cart's posts into his old homes):
@@ -588,6 +609,25 @@ def account3(objt, path):
         for tab, place, half in es:
             if not (tab in (2, 4) and 24 <= place <= 33):
                 per[s][tab].add(place)
+    if BLANK:                                    # tile runs: each tile row's consecutive tiles to send one run
+        tcost_b = {}
+        for s_, d in tsl.items():
+            c_ = 0
+            for t, sl in d.items():
+                rows = collections.defaultdict(list)
+                for r_, col in sl:
+                    rows[r_].append(col)
+                for cols in rows.values():
+                    cols.sort()
+                    k = 1
+                    for a_, b_ in zip(cols, cols[1:]):
+                        if b_ == a_ + 1:
+                            k += 1
+                        else:
+                            c_ += RUN0 + 264 * k
+                            k = 1
+                    c_ += RUN0 + 264 * k
+            tcost_b[s_] = c_
     if SPLIT:                                    # a dynamic place's cell known; the edits' places each a run
         tcost = {}
         for s_, d in per.items():
@@ -600,8 +640,13 @@ def account3(objt, path):
             tcost[s_] = c_
     else:
         tcost = {s: sum(cost(runs(ps)) for ps in d.values()) for s, d in per.items() if s is not None}
+    if BLANK:                                    # the dynamic places' cost from their tiles; the edits as before
+        for s_ in tcost:
+            ed = sum(cost(runs(ps)) for t, ps in per[s_].items() if t not in (2, 4))
+            tcost[s_] = tcost_b.get(s_, 0) + ed
     thalves = {s: sum(2 * len(ps) for ps in d.values()) for s, d in per.items() if s is not None}
     account3.thalves = thalves
+    account3.blank_saved = blank_saved[0]
     late = over = 0
     worst = []
     done = -1

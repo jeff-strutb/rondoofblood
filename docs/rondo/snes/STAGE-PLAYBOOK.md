@@ -35,6 +35,9 @@ short method; the detail behind each line is in PLAN 4a-4c and HANDOVER-4c.
 - A BG layer suits one rigid object whose parts sit on the 8-pixel grid and use one palette per tile (Death and the
   carriage both failed this).
 - The S-CPU must never block on the SPC700: queue and check back next frame.
+- Input-driven objects use dynamic sprites (Jeff, 2026-11-29): on each frame change the frame's graphics are copied
+  from ROM into free space in the shared table and OAM points at them; no residency lookup. Budget them by what is
+  shown per frame and per line (stage 0's Death fight: 59 cells a frame, 21 a line), not by every frame they own.
 
 ## Bugs that cost the most time (check for them first)
 

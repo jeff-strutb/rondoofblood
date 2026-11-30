@@ -15,6 +15,42 @@
 .export Native_ComputeHitboxPositions, Native_RichterReadColumns, Native_RichterReadBelow
 .export Native_RichterFloorCheck, Native_RichterLiftByColumn, Native_RichterSolidUnderColumn
 .export Native_RichterReadBelow_B6E3, Native_RichterReadBelow_B6E8, Native_RichterFloorCheck_BAE1
+.export Native_RichterVecFrame, Native_RichterVecStart, Native_RichterVecApplyMove, Native_RichterVecC3A7, Native_RichterVecC023
+.export Native_RichterVecC076, Native_RichterVecAnimationSound, Native_RichterVecCE1D, Native_RichterVecSetAnimation, Native_RichterVecAnimationTick
+.export Native_RichterVecApplyVelocity, Native_RichterVecWall, Native_RichterVecFloor, Native_RichterApplyMoveAndPushGoTo, Native_RichterApplyMoveAndPush
+.export Native_RichterHitWhilePushed, Native_RichterStart, Native_RichterClearWork, Native_RichterClearKeepPlace, Native_RichterStartNew
+.export Native_RichterStartHealth, Native_RichterStartClear, Native_RichterStartStand, Native_RichterDyingStep, Native_RichterDie
+.export Native_RichterDeathSound, Native_RichterStateFrame, Native_RichterOutOfHealth, Native_RichterStartHitScript, Native_RichterTurnOnPress
+.export Native_RichterClearWhip, Native_RichterStandStep2, Native_RichterStandStep2Timer, Native_RichterStepIndex, Native_RichterStateStand
+.export Native_RichterStandStep0, Native_RichterStartWalk, Native_RichterCrouch, Native_RichterStopMoving, Native_RichterStopX
+.export Native_RichterAttackWithAnimation, Native_RichterToFall, Native_RichterPadOverridesOff, Native_RichterLedgeHurtA, Native_RichterLedgeHurtB
+.export Native_RichterNudgeBJump, Native_RichterToHurtAir, Native_RichterReactFillD, Native_RichterReactFillB, Native_RichterItemCrashFive
+.export Native_RichterReactE, Native_RichterReact11, Native_RichterReact10, Native_RichterReact12, Native_RichterReact13
+.export Native_RichterToAir, Native_RichterJumpSpeed, Native_RichterLiftThree, Native_RichterStateWalk, Native_RichterStand
+.export Native_RichterClimbStart, Native_RichterStateCrouch, Native_RichterCrouchStep0, Native_RichterCrouchAttack, Native_RichterOnMarkedFloor
+.export Native_RichterFallGravity, Native_RichterMoveStopped, Native_RichterClearOthersKeepWhip
+.export Native_RichterCrouchStep0_A8AA, Native_RichterOnMarkedFloor_ABA0, Native_RichterOnMarkedFloor_ABA2
+.import NJ_PlayerStartHandlers, NJ_PlayerStateHandlers, NJ_PlayerStandHandlers
+.import NJ_HitReactionHandlers, NJ_RichterCrouchHandlers
+
+; TST #imm,op with A kept: Z from imm AND the byte, N and V from the byte, A and C as on entry (the flags computed
+; into a slot under A, A taken back, then the flags).
+.macro TSTK imm, op
+    php                         ; the slot
+    pha
+    lda #imm
+    bit op
+    php
+    pla
+    sta 2,s
+    pla
+    plp
+.endmacro
+; TST #imm,op where A is loaded again before it is read.
+.macro TST imm, op
+    lda #imm
+    bit op
+.endmacro
 
 .segment "GAME"
 .a8
@@ -200,3 +236,1011 @@ Native_RichterSolidUnderColumn:
     bpl :+
     lda #$00
 :   rts
+
+; ---- richter_state.s (01B9-01BE; src/rondo/object/richter_state.c): Richter's start, states and transitions.
+; Calls to routines not yet ported go by their R_ names (bank state 6A6B6D6E, the player's). The jumps through the
+; game's tables (JMP (table,X)) go through NJ_<table>, the same entries in this bank, A and the flags as they were.
+
+; The vector stubs (01B9:000-027): each goes on to its routine.
+Native_RichterVecFrame:
+    jmp R_RichterFrame__6A6B6D6E
+Native_RichterVecStart:
+    jmp Native_RichterStart
+Native_RichterVecApplyMove:
+    jmp Native_RichterReadColumns
+Native_RichterVecC3A7:
+    jmp R_RichterObjects__6A6B6D6E
+Native_RichterVecC023:
+    jmp R_RichterLeapClearingOthers__6A6B6D6E
+Native_RichterVecC076:
+    jmp R_RichterDeathObjects__6A6B6D6E
+Native_RichterVecAnimationSound:
+    jmp R_RichterAnimationSound__6A6B6D6E
+Native_RichterVecCE1D:
+    jmp Native_RichterClearOthersKeepWhip
+Native_RichterVecSetAnimation:
+    jmp R_RichterSetAnimation__6A6B6D6E
+Native_RichterVecAnimationTick:
+    jmp R_RichterAnimationTick__6A6B6D6E
+Native_RichterVecApplyVelocity:
+    jmp R_RichterObjectApplyVelocity__6A6B6D6E
+Native_RichterVecWall:
+    jmp R_RichterWall__6A6B6D6E
+Native_RichterVecFloor:
+    jmp R_RichterFloor__6A6B6D6E
+Native_RichterApplyMoveAndPushGoTo:
+    jmp Native_RichterApplyMoveAndPush
+
+; RichterApplyMoveAndPush (01B9:02A): the columns read after his move; with none of the first three hit ($81) and a
+; push carrying him (zPlayerPush bit 0), lifted by its depth zFieldCA (then cleared).
+Native_RichterApplyMoveAndPush:
+    jsr Native_RichterReadColumns
+    ldx #$00                    ; CLX
+RAMP_col:
+    lda a:RichterColumnHit,x
+    and #$81
+    bne RAMP_done
+    inx
+    cpx #$03
+    bne RAMP_col
+    TSTK $01, z:zPlayerPush
+    beq RAMP_done
+    lda z:zFieldCA
+    sta a:RichterColumnRow
+    ldx #$00                    ; CLX
+    jsr Native_RichterLiftByColumn
+    stz z:zFieldCA
+RAMP_done:
+    rts
+
+; RichterHitWhilePushed (01B9:0AE): pushed into spikes outside camera mode $18, with no hit timer: hit $06 for $10.
+Native_RichterHitWhilePushed:
+    lda a:CameraMode
+    cmp #$18
+    beq RHWP_done
+    TSTK $01, z:zPlayerPush
+    beq RHWP_done
+    lda a:OBJ_ANIM_TIMER
+    ora a:PlayerMayLeaveTop
+    bne RHWP_done
+    jsr R_RichterSpikeBelow__6A6B6D6E
+    beq RHWP_done
+    lda #$06
+    sta a:OBJ_HIT_TAKEN
+    lda #$10
+    sta a:OBJ_HEALTH
+    stz a:OBJ_STATE
+RHWP_done:
+    rts
+
+; RichterStart (01B9:10F): the start zField8A names (PlayerStartHandlers).
+Native_RichterStart:
+    lda z:zField8A
+    asl a
+    tax
+    jmp (NJ_PlayerStartHandlers,x)
+
+; RichterClearWork (01B9:11E): the player's globals PlayerVarsBlock ($40 bytes) and the zero page from zPadHeld ($19)
+; cleared (the original's TAI from KernelZeros). All registers and flags kept.
+Native_RichterClearWork:
+    php
+    pha
+    phx
+    ldx #$00
+:   stz a:PlayerVarsBlock,x
+    inx
+    cpx #$40
+    bne :-
+    ldx #$00
+:   stz z:zPadHeld,x
+    inx
+    cpx #$19
+    bne :-
+    plx
+    pla
+    plp
+    rts
+
+; RichterClearKeepPlace (01B9:12D): object 0 cleared, its X, Y and facing kept.
+Native_RichterClearKeepPlace:
+    lda a:OBJ_X_LO
+    pha
+    lda a:OBJ_Y_LO
+    pha
+    lda a:OBJ_FACING_LEFT
+    pha
+    ldx #$00                    ; CLX
+    jsr R_ClearObject__6A6B6D6E
+    pla
+    sta a:OBJ_FACING_LEFT
+    pla
+    sta a:OBJ_Y_LO
+    pla
+    sta a:OBJ_X_LO
+    rts
+
+; RichterStartNew, RichterStartHealth, RichterStartClear, RichterStartStand (01B9:14A-167): each runs on into the
+; next, the last into RichterAnimationSound.
+Native_RichterStartNew:
+    stz z:zField93
+    lda #$10
+    sta z:zField94
+Native_RichterStartHealth:
+    lda #$5C
+    sta z:zPlayerHealth
+Native_RichterStartClear:
+    jsr Native_RichterClearWork
+    jsr Native_RichterClearKeepPlace
+    lda #$01
+    sta a:OBJ_HITBOX_ON
+    sta a:OBJ_WORK_N
+    lda #$01
+    sta a:OBJ_ANIM_TIMER
+Native_RichterStartStand:
+    lda #$01
+    sta a:PlayerItemFirstUse
+    jsr Native_RichterStand
+    jmp R_RichterAnimationSound__6A6B6D6E
+
+; RichterDyingStep (01B9:17A): the death's wait; at its end, with slots 1 on empty up to the first in use cleared,
+; step 5 and the hit script 9.
+Native_RichterDyingStep:
+    jsr Native_RichterStopX
+    stz a:OBJ_FRAME
+    dec a:PlayerDyingTimer
+    bne RDS_done
+    ldx #$01
+RDS_obj:
+    lda a:OBJ_KIND,x
+    bne RDS_done
+    jsr R_ClearObject__6A6B6D6E
+    inx
+    cpx #$10
+    bne RDS_obj
+    lda #$05
+    sta z:zSubStep
+    stz a:PlayerDoorReady
+    stz a:PlayerDying
+    lda #$09
+    jsr Native_RichterStartHitScript
+RDS_done:
+    rts
+
+; RichterDie (01B9:1A4), on into RichterDeathSound (01B9:1B6).
+Native_RichterDie:
+    stz z:zPlayerHealth
+    inc a:PlayerDying
+    lda #$60
+    sta a:PlayerDyingTimer
+    jsr Native_RichterStopX
+    lda #$09
+    sta a:OBJ_STATE
+Native_RichterDeathSound:
+    jsr R_FadeAndStopSound__6A6B6D6E
+    lda #$60
+    jmp R_VecSoundCommand__6A6B6D6E
+
+; RichterStateFrame (01B9:1BE): the death, the fall off the map, the hit timer, a hit taken, being held, then the
+; state's handler (PlayerStateHandlers).
+Native_RichterStateFrame:
+    lda a:PlayerDying
+    bne Native_RichterDyingStep
+    lda a:OBJ_Y_HI
+    bmi RSF_at0
+    dec a
+    beq Native_RichterDie
+    lda a:OBJ_Y_LO
+    cmp #$FF
+    bcs Native_RichterDie
+RSF_at0:
+    jsr R_RichterInvincibleTick__6A6B6D6E
+    lda a:OBJ_ANIM_TIMER
+    beq RSF_at1
+    stz a:OBJ_HIT_TAKEN
+    dec a:OBJ_ANIM_TIMER
+    bne RSF_at2
+    lda a:PlayerHeld
+    ora a:PlayerSlowTimerLo
+    ora a:PlayerSlowTimerHi
+    bne RSF_at1
+    lda #$09
+    jsr Native_RichterStartHitScript
+RSF_at1:
+    lda a:OBJ_HIT_TAKEN
+    beq RSF_at2
+    lda a:OBJ_HIT_TAKEN
+    and #$07
+    cmp #$05
+    bne RSF_at3
+    lda a:PlayerMayLeaveTop
+    bne RSF_at3
+    stz a:OBJ_HIT_TAKEN
+    jmp RSF_at2
+RSF_at3:
+    lda z:zPlayerHealth
+    sec
+    sbc a:OBJ_HEALTH
+    sta z:zPlayerHealth
+    bcs RSF_at4
+    jmp Native_RichterOutOfHealth
+RSF_at4:
+    bne RSF_at5
+    jmp Native_RichterOutOfHealth
+RSF_at5:
+    lda #$30
+    sta a:OBJ_ANIM_TIMER
+    lda a:PlayerHeld
+    beq RSF_at6
+    lda #$01
+    jsr Native_RichterStartHitScript
+    stz a:OBJ_HIT_TAKEN
+    bra RSF_at2
+RSF_at6:
+    jsr R_RichterHitReact__6A6B6D6E
+RSF_at2:
+    lda a:PlayerHeld
+    beq RSF_at7
+    lda a:OBJ_STATE
+    cmp #$09
+    beq RSF_at7
+    lda a:PlayerHeldCount
+    bne RSF_at8
+    lda #$00                    ; CLA (the flags: RichterStartHitScript's LDX sets them)
+    jsr Native_RichterStartHitScript
+    inc a:PlayerHeldCount
+RSF_at8:
+    lda z:zPadPressed
+    beq RSF_at9
+    inc a:PlayerHeldCount
+    lda a:PlayerHeldCount
+    cmp #$08
+    beq RSF_at10
+RSF_at9:
+    rts
+RSF_at10:
+    stz a:PlayerHeld
+    lda #$09
+    jsr Native_RichterStartHitScript
+RSF_at7:
+    lda a:OBJ_Y_HI
+    cmp #$FF
+    bne RSF_at11
+    lda z:zPadHeld
+    and #$F0
+    sta z:zPadHeld
+    lda z:zPadPressed
+    and #$F0
+    sta z:zPadPressed
+RSF_at11:
+    lda a:OBJ_STATE
+    asl a
+    tax
+    jmp (NJ_PlayerStateHandlers,x)
+
+; RichterOutOfHealth (01B9:298): with PlayerKeepsLastPoint 1, one point kept and the hit goes on; else step 4 and
+; the sound $64.
+Native_RichterOutOfHealth:
+    stz z:zPlayerHealth
+    lda a:PlayerKeepsLastPoint
+    cmp #$01
+    bne ROOH_at0
+    inc z:zPlayerHealth
+    jmp RSF_at5
+ROOH_at0:
+    lda #$04
+    sta z:zSubStep
+    stz a:PlayerDoorReady
+    lda #$64
+    jmp R_VecSoundCommand__6A6B6D6E
+
+; RichterStartHitScript (01B9:2D7): script A on slot 7.
+Native_RichterStartHitScript:
+    ldx #$07
+    jmp R_StartScriptSlotKind1__6A6B6D6E
+
+; RichterTurnOnPress (01B9:2E4): faces the way just pressed.
+Native_RichterTurnOnPress:
+    lda a:OBJ_FACING_LEFT
+    bne RTOP_at0
+    TSTK $80, z:zPadPressed
+    beq RTOP_at1
+    lda #$01
+    sta a:OBJ_FACING_LEFT
+    rts
+RTOP_at0:
+    TSTK $20, z:zPadPressed
+    beq RTOP_at1
+    stz a:OBJ_FACING_LEFT
+RTOP_at1:
+    rts
+
+; RichterClearWhip (01B9:34C): object 3 cleared.
+Native_RichterClearWhip:
+    ldx #$03
+    jmp R_ClearObject__6A6B6D6E
+
+; RichterStandStep2 (01B9:358): turns with the pad, then on into RichterStandStep2Timer (01B9:371).
+Native_RichterStandStep2:
+    lda a:OBJ_FACING_LEFT
+    bne RSS2_at0
+    TST $80, z:zPadHeld
+    beq Native_RichterStandStep2Timer
+    lda #$01
+    sta a:OBJ_FACING_LEFT
+    bra Native_RichterStandStep2Timer
+RSS2_at0:
+    TST $20, z:zPadHeld
+    beq Native_RichterStandStep2Timer
+    stz a:OBJ_FACING_LEFT
+Native_RichterStandStep2Timer:
+    lda a:OBJ_LOOP_FLAGS
+    beq RSST_at0
+    dec a:OBJ_LOOP_FLAGS
+    lda a:OBJ_STATE
+    cmp #$00
+    bne RSST_at1
+    jsr Native_RichterReadColumns
+    jsr R_RichterHasNoFooting__6A6B6D6E
+    bcs RSST_at2
+RSST_at1:
+    jsr R_RichterJumpPressed__6A6B6D6E
+    bcs RSST_at3
+    jsr R_RichterAnimationTick__6A6B6D6E
+    ldy #$05
+RSST_at5:
+    lda a:OBJ_KIND,y
+    beq RSST_at4
+    iny
+    cpy #$10
+    bne RSST_at5
+    rts
+RSST_at4:
+    lda #$0C
+    sta a:OBJ_KIND,y
+    rts
+RSST_at0:
+    inc a:PlayerItemFirstUse
+    lda a:OBJ_STATE
+    cmp #$00
+    bne RSST_at6
+    jmp Native_RichterStand
+RSST_at6:
+    jmp R_RichterEndItemCrash__6A6B6D6E
+RSST_at2:
+    inc a:PlayerItemFirstUse
+    jmp Native_RichterToFall
+RSST_at3:
+    inc a:PlayerItemFirstUse
+    lda a:OBJ_STATE
+    cmp #$00
+    bne RSST_at7
+    jmp Native_RichterToAir
+RSST_at7:
+    cmp #$07
+    bcs RSST_at8
+    jmp R_RichterUpWhipLeft__6A6B6D6E
+RSST_at8:
+    jmp R_RichterUpWhipRight__6A6B6D6E
+
+; RichterStepIndex (01B9:3D0): the state's step doubled, in A and X.
+Native_RichterStepIndex:
+    lda a:OBJ_SUBSTATE
+    asl a
+    tax
+    rts
+
+; RichterStateStand (01B9:3D6): the step's handler (PlayerStandHandlers).
+Native_RichterStateStand:
+    jsr Native_RichterStepIndex
+    jmp (NJ_PlayerStandHandlers,x)
+
+; RichterStandStep0 (01B9:3E1): standing: the first transition that applies, else the pose, and a walk with the pad.
+Native_RichterStandStep0:
+    jsr Native_RichterReadColumns
+    jsr R_RichterHasNoFooting__6A6B6D6E
+    bcc RSS0_at0
+    jmp Native_RichterToFall
+RSS0_at0:
+    jsr R_RichterJumpPressed__6A6B6D6E
+    bcc RSS0_at1
+    jmp Native_RichterToAir
+RSS0_at1:
+    jsr R_RichterLandOnFloor__6A6B6D6E
+    jsr R_RichterTryItemCrash__6A6B6D6E
+    bcc RSS0_at2
+    jmp Native_RichterToHurtAir
+RSS0_at2:
+    jsr R_RichterUseItem__6A6B6D6E
+    bcc RSS0_at3
+    jmp R_RichterAttack__6A6B6D6E
+RSS0_at3:
+    jsr R_RichterLedgeCheck__6A6B6D6E
+    bcc RSS0_at4
+    jmp Native_RichterClimbStart
+RSS0_at4:
+    jsr R_RichterUpHeld__6A6B6D6E
+    bcc RSS0_at5
+    jmp Native_RichterCrouch
+RSS0_at5:
+    TST $10, z:zPadHeld
+    beq RSS0_at6
+    lda #$47
+    sta a:OBJ_FRAME
+    bra RSS0_at7
+RSS0_at6:
+    lda a:PlayerStartPose
+    beq RSS0_at8
+    lda #$47
+    sta a:OBJ_FRAME
+    bra RSS0_at7
+RSS0_at8:
+    jsr R_RichterAnimationTick__6A6B6D6E
+RSS0_at7:
+    ldy #$00                    ; CLY (the flags: the TST next sets them)
+    TSTK $20, z:zPadHeld
+    bne RSS0_at9
+    iny
+    TSTK $80, z:zPadHeld
+    bne RSS0_at9
+    rts
+RSS0_at9:
+    jmp Native_RichterStartWalk
+
+; RichterStartWalk (01B9:442): Y the facing; walks the way the pad says unless button 1 is held; button 2, backstep.
+Native_RichterStartWalk:
+    jsr Native_RichterPadOverridesOff
+    TSTK $02, z:zPadHeld
+    bne RSW_at0
+    sty a:OBJ_FACING_LEFT
+RSW_at0:
+    TSTK $01, z:zPadHeld
+    beq RSW_at1
+    rts
+RSW_at1:
+    lda #$01
+    sta a:OBJ_STATE
+    lda #$00
+    sta a:OBJ_SUBSTATE
+    TST $02, z:zPadHeld
+    bne RSW_at2
+    lda #$00
+    jmp R_RichterSetAnimation__6A6B6D6E
+RSW_at2:
+    lda #$32
+    jmp R_RichterSetAnimation__6A6B6D6E
+
+; RichterCrouch (01B9:4AE), on into RichterStopMoving (4C0) and RichterStopX (4C6).
+Native_RichterCrouch:
+    jsr Native_RichterPadOverridesOff
+    lda #$02
+    sta a:OBJ_STATE
+    lda #$03
+    sta a:OBJ_SUBSTATE
+    lda #$0C
+    jsr R_RichterSetAnimation__6A6B6D6E
+Native_RichterStopMoving:
+    stz a:OBJ_VY_LO
+    stz a:OBJ_VY_HI
+Native_RichterStopX:
+    stz a:OBJ_VX_LO
+    stz a:OBJ_VX_HI
+    rts
+
+; RichterAttackWithAnimation (01B9:4E4): A the animation; step 1; the whip (slot 3, sound 3), or the item zField93 in
+; the first free of slots 5, 8, $0B.
+Native_RichterAttackWithAnimation:
+    jsr R_RichterSetAnimation__6A6B6D6E
+    lda #$01
+    sta a:OBJ_SUBSTATE
+    lda a:PlayerAttackKind
+    bne RAWA_at0
+    jsr Native_RichterClearWhip
+    lda #$01
+    sta a:OBJ_KIND+3
+    lda #$03
+    jmp R_VecSoundCommand__6A6B6D6E
+RAWA_at0:
+    lda z:zField93
+    TSTK $FF, a:OBJ_KIND+5
+    bne RAWA_at1
+    ldx #$05
+RAWA_at3:
+    jsr R_ClearObject__6A6B6D6E
+    sta a:OBJ_KIND,x
+    rts
+RAWA_at1:
+    TSTK $FF, a:OBJ_KIND+8
+    bne RAWA_at2
+    ldx #$08
+    bra RAWA_at3
+RAWA_at2:
+    ldx #$0B
+    bra RAWA_at3
+
+; RichterToFall (01B9:521), on into RichterPadOverridesOff (542).
+Native_RichterToFall:
+    lda #$04
+    sta a:OBJ_STATE
+    lda #$00
+    sta a:OBJ_SUBSTATE
+    lda #$10
+    jsr R_RichterSetAnimation__6A6B6D6E
+    lda #$00
+    sta a:OBJ_VY_LO
+    lda #$03
+    sta a:OBJ_VY_HI
+    lda #$04
+    sta a:OBJ_WORK_D
+    jsr Native_RichterStopX
+Native_RichterPadOverridesOff:
+    stz a:PadForcedPress
+    stz a:PadForcedPressB
+    stz z:zFieldD3
+    rts
+
+; RichterLedgeHurtA (01B9:54B), RichterLedgeHurtB (01B9:55A): a hurt jump off a ledge, or item 5's crash.
+Native_RichterLedgeHurtA:
+    jsr Native_RichterPadOverridesOff
+    lda z:zField93
+    cmp #$05
+    beq RLHB_at0
+    jsr R_RichterNudgeA__6A6B6D6E
+    jmp Native_RichterToHurtAir
+Native_RichterLedgeHurtB:
+    jsr Native_RichterPadOverridesOff
+    lda z:zField93
+    cmp #$05
+    beq RLHB_at1
+    jsr R_RichterNudgeB__6A6B6D6E
+    jmp Native_RichterToHurtAir
+RLHB_at0:
+    lda #$2B
+RLHB_at2:
+    jsr R_RichterSetAnimation__6A6B6D6E
+    jsr Native_RichterStopMoving
+    lda #$05
+    sta a:OBJ_SUBSTATE
+    lda #$60
+    sta a:OBJ_LOOP_FLAGS
+    rts
+RLHB_at1:
+    lda #$2C
+    bra RLHB_at2
+
+; RichterNudgeBJump (01B9:5C4): the second nudge, then RichterUpWhipLeft's jump (its _at2: to the air, Y speed
+; $FAC0).
+Native_RichterNudgeBJump:
+    jsr R_RichterNudgeB__6A6B6D6E
+    jsr Native_RichterToAir
+    lda #$C0
+    sta a:OBJ_VY_LO
+    lda #$FA
+    sta a:OBJ_VY_HI
+    rts
+
+; RichterToHurtAir (01B9:5F2): the hurt jump, then the reaction zField93 names (HitReactionHandlers); item 5,
+; RichterItemCrashFive.
+Native_RichterToHurtAir:
+    jsr Native_RichterPadOverridesOff
+    lda z:zField93
+    cmp #$05
+    beq Native_RichterItemCrashFive
+    lda #$03
+    sta a:OBJ_STATE
+    lda #$02
+    sta a:OBJ_SUBSTATE
+    jsr Native_RichterJumpSpeed
+    lda #$FF
+    sta a:OBJ_ANIM_TIMER
+    stz a:OBJ_HITBOX_ON
+    lda #$23
+    jsr R_RichterSetAnimation__6A6B6D6E
+    lda #$65
+    jsr R_VecSoundCommand__6A6B6D6E
+    lda z:zField93
+    asl a
+    tax
+    jmp (NJ_HitReactionHandlers,x)
+
+; RichterReactFillD (01B9:633), RichterReactFillB (640): slots 5 to $0F given object $0D or $0B.
+Native_RichterReactFillD:
+    lda #$0D
+RRFD_at1:
+    ldy #$05
+RRFD_at0:
+    sta a:OBJ_KIND,y
+    iny
+    cpy #$10
+    bne RRFD_at0
+    rts
+Native_RichterReactFillB:
+    lda #$0B
+    bra RRFD_at1
+
+; RichterItemCrashFive (01B9:644).
+Native_RichterItemCrashFive:
+    jsr Native_RichterStopMoving
+    lda #$2A
+    jsr R_RichterSetAnimation__6A6B6D6E
+    lda #$65
+    jsr R_VecSoundCommand__6A6B6D6E
+    lda #$00
+    sta a:OBJ_STATE
+    lda #$02
+    sta a:OBJ_SUBSTATE
+    lda #$60
+    sta a:OBJ_LOOP_FLAGS
+    rts
+
+; RichterReactE, 11, 10, 12, 13 (01B9:661-67F): the reaction's object in slot 5.
+Native_RichterReactE:
+    lda #$0E
+RRE_at0:
+    sta a:OBJ_KIND+5
+    rts
+Native_RichterReact11:
+    lda #$11
+    sta a:OBJ_KIND+5
+    lda #$01
+    sta a:OBJ_HITBOX_ON
+    lda #$60
+    sta a:OBJ_ANIM_TIMER
+    rts
+Native_RichterReact10:
+    lda #$10
+    bra RRE_at0
+Native_RichterReact12:
+    lda #$12
+    bra RRE_at0
+Native_RichterReact13:
+    lda #$13
+    bra RRE_at0
+
+; RichterToAir (01B9:6C5): state 3, the jump's speed; with right or left held, a jump that way (or a turn's).
+Native_RichterToAir:
+    stz a:PlayerMayLeaveTop
+    stz a:PadForcedPressB
+    stz z:zFieldC6
+    lda #$03
+    sta a:OBJ_STATE
+    lda #$00
+    sta a:OBJ_SUBSTATE
+    jsr Native_RichterJumpSpeed
+    ldy #$00                    ; CLY
+    lda z:zPadHeld              ; BBS5 (A and N, Z loaded again on every path before they are read)
+    and #$20
+    bne RTA_at0
+    iny
+    lda z:zPadHeld              ; BBS7
+    and #$80
+    bne RTA_at0
+    lda #$0A
+    jmp R_RichterSetAnimation__6A6B6D6E
+RTA_at0:
+    lda a:OBJ_FACING_LEFT
+    pha
+    sty a:OBJ_FACING_LEFT
+    lda #$02
+    jsr R_RichterSetAnimation__6A6B6D6E
+    jsr R_RichterSpeedJump__6A6B6D6E
+    pla
+    cmp a:OBJ_FACING_LEFT
+    bne RTA_at1
+    sta a:OBJ_FACING_LEFT
+    lda #$80
+    sta a:PlayerJumpKind
+    rts
+RTA_at1:
+    sta a:OBJ_FACING_LEFT
+    lda #$0A
+    jmp R_RichterSetAnimation__6A6B6D6E
+
+; RichterJumpSpeed (01B9:70C), on into RichterLiftThree (71C).
+Native_RichterJumpSpeed:
+    stz a:PlayerJumpKind
+    jsr Native_RichterStopMoving
+    lda #$50
+    sta a:OBJ_VY_LO
+    lda #$FB
+    sta a:OBJ_VY_HI
+Native_RichterLiftThree:
+    lda a:OBJ_Y_LO
+    sec
+    sbc #$03
+    sta a:OBJ_Y_LO
+    lda a:OBJ_Y_HI
+    sbc #$00
+    sta a:OBJ_Y_HI
+    cmp #$FF
+    beq RLT_at0
+    rts
+RLT_at0:
+    stz a:OBJ_Y_LO
+    stz a:OBJ_Y_HI
+    rts
+
+; RichterStateWalk (01B9:739): walking: a floor under him or a pixel lower, else a fall; then the first transition
+; that applies; then on with the pad, back with button 2, or he stands.
+Native_RichterStateWalk:
+    jsr Native_RichterReadColumns
+    jsr Native_RichterFloorCheck
+    bcs RSW2_at0
+    inc a:OBJ_Y_LO
+    jsr Native_RichterReadColumns
+    jsr Native_RichterFloorCheck
+    bcs RSW2_at0
+    jmp Native_RichterToFall
+RSW2_at0:
+    jsr R_RichterJumpPressed__6A6B6D6E
+    bcc RSW2_at1
+    jmp Native_RichterToAir
+RSW2_at1:
+    jsr R_RichterLandOnFloor__6A6B6D6E
+    jsr R_RichterTryItemCrash__6A6B6D6E
+    bcc RSW2_at2
+    jmp Native_RichterToHurtAir
+RSW2_at2:
+    jsr R_RichterUseItem__6A6B6D6E
+    bcc RSW2_at3
+    jmp R_RichterAttack__6A6B6D6E
+RSW2_at3:
+    jsr R_RichterLedgeCheck__6A6B6D6E
+    bcc RSW2_at4
+    jmp Native_RichterClimbStart
+RSW2_at4:
+    jsr R_RichterUpHeld__6A6B6D6E
+    bcc RSW2_at5
+    jmp Native_RichterCrouch
+RSW2_at5:
+    jsr R_RichterAnimationTick__6A6B6D6E
+    lda a:OBJ_FACING_LEFT
+    bne RSW2_at6
+    lda z:zPadHeld              ; BBR5 (A, N and Z loaded again on every path before they are read; C, V kept)
+    and #$20
+    beq RSW2_at7
+    bra RSW2_at8
+RSW2_at6:
+    lda z:zPadHeld              ; BBR7
+    and #$80
+    beq RSW2_at7
+RSW2_at8:
+    lda #$00
+    sta a:OBJ_ANIMATION
+    jmp R_RichterSpeedWalk__6A6B6D6E
+RSW2_at7:
+    TST $02, z:zPadHeld
+    beq Native_RichterStand
+    lda a:OBJ_FACING_LEFT
+    beq RSW2_at9
+    lda z:zPadHeld              ; BBR5
+    and #$20
+    beq Native_RichterStand
+    bra RSW2_at10
+RSW2_at9:
+    lda z:zPadHeld              ; BBR7
+    and #$80
+    beq Native_RichterStand
+RSW2_at10:
+    lda #$32
+    sta a:OBJ_ANIMATION
+    jmp R_RichterSpeedBackstep__6A6B6D6E
+
+; RichterStand (01B9:7AC): state 0, step 0, animation 1, no speed.
+Native_RichterStand:
+    stz a:PlayerMayLeaveTop
+    stz a:PlayerAttackKind
+    lda #$00
+    sta a:OBJ_STATE
+    lda #$00
+    sta a:OBJ_SUBSTATE
+    lda #$01
+    jsr R_RichterSetAnimation__6A6B6D6E
+    jmp Native_RichterStopMoving
+
+; RichterClimbStart (01B9:7C4): takes hold of the ledge RichterLedgeCheck found (X the column, zTemp00 the low
+; ledge's X, zTemp01 low or high): state 5 to 8 by the ledge and the terrain, the reach to PlayerClimbReach.
+Native_RichterClimbStart:
+    jsr Native_RichterPadOverridesOff
+    stz z:zFieldC4
+    lda #$01
+    sta a:PlayerMayLeaveTop
+    lda z:zTemp01
+    bne RCS_at0
+    lda z:zTemp00
+    pha
+    jsr R_RichterColumnOffset__6A6B6D6E
+    clc
+    adc a:OBJ_X_LO
+    clc
+    adc #$08
+    sta z:zTemp00
+    lda a:OBJ_Y_LO
+    clc
+    adc #$0A
+    jsr Native_RichterReadBelow
+    and #$04
+    beq RCS_at1
+    pla
+    sta z:zTemp00
+    jsr R_RichterColumnOffset__6A6B6D6E
+    sec
+    sbc z:zTemp00
+    sec
+    sbc #$08
+    ldx #$05
+RCS_at3:
+    sta a:PlayerClimbReach
+    lda a:OBJ_STATE
+    cmp #$01
+    beq RCS_at2
+    lda #$00
+    jsr R_RichterSetAnimation__6A6B6D6E
+RCS_at2:
+    lda #$02
+    sta a:OBJ_SUBSTATE
+    stx a:OBJ_STATE
+    jmp Native_RichterStopMoving
+RCS_at1:
+    pla
+    sta z:zTemp00
+    jsr R_RichterColumnOffset__6A6B6D6E
+    sec
+    sbc z:zTemp00
+    clc
+    adc #$07
+    clc
+    adc #$08
+    ldx #$06
+    bra RCS_at3
+RCS_at0:
+    jsr R_RichterColumnOffset__6A6B6D6E
+    clc
+    adc a:OBJ_X_LO
+    clc
+    adc #$08
+    sta z:zTemp00
+    lda a:OBJ_Y_LO
+    clc
+    adc #$1E
+    jsr Native_RichterReadBelow
+    and #$04
+    beq RCS_at4
+    jsr R_RichterColumnOffset__6A6B6D6E
+    sec
+    sbc a:RichterColumnX,x
+    sec
+    sbc #$01
+    ldx #$07
+    bra RCS_at3
+RCS_at4:
+    jsr R_RichterColumnOffset__6A6B6D6E
+    sec
+    sbc a:RichterColumnX,x
+    clc
+    adc #$08
+    ldx #$08
+    bra RCS_at3
+
+; RichterStateCrouch (01B9:85E): the step's handler (RichterCrouchHandlers).
+Native_RichterStateCrouch:
+    jsr Native_RichterStepIndex
+    jmp (NJ_RichterCrouchHandlers,x)
+
+; RichterCrouchStep0 (01B9:86E): crouched: a fall, a jump, the item crash, an attack, turning with the pad; rising
+; when down is let go.
+Native_RichterCrouchStep0:
+    jsr Native_RichterReadColumns
+    jsr R_RichterHasNoFooting__6A6B6D6E
+    bcc RCS0_at0
+    jmp Native_RichterToFall
+RCS0_at0:
+    jsr R_RichterLandOnFloor__6A6B6D6E
+    jsr R_RichterJumpPressed__6A6B6D6E
+    bcc RCS0_at1
+    jmp Native_RichterToAir
+RCS0_at1:
+    jsr R_RichterTryItemCrash__6A6B6D6E
+    bcc RCS0_at2
+    jmp Native_RichterToHurtAir
+RCS0_at2:
+    jsr R_RichterUseItem__6A6B6D6E
+    bcs Native_RichterCrouchAttack
+    jsr R_RichterUpHeld__6A6B6D6E
+    bcc RCS0_at3
+    lda z:zPadPressed
+    and #$A0
+    beq RCS0_at4
+    cmp #$A0
+    beq RCS0_at4
+    stz a:OBJ_FACING_LEFT
+    cmp #$20
+    beq RCS0_at4
+    inc a:OBJ_FACING_LEFT
+RCS0_at4:
+Native_RichterCrouchStep0_A8AA:         ; (the RTS: RichterCrouchHandlers' step 2)
+    rts
+RCS0_at3:
+    lda #$0D
+    jsr R_RichterSetAnimation__6A6B6D6E
+    lda #$04
+    sta a:OBJ_SUBSTATE
+    rts
+
+; RichterCrouchAttack (01B9:8B6).
+Native_RichterCrouchAttack:
+    jsr Native_RichterPadOverridesOff
+    stz a:PlayerWhipStruck
+    jsr R_RichterFaceByPad__6A6B6D6E
+    jsr Native_RichterStopMoving
+    lda #$06
+    jmp Native_RichterAttackWithAnimation
+
+; RichterOnMarkedFloor (01BA:389): C set when, $10 or more down, the columns read marked ($24), bit 5, or bit 2
+; with down held.
+Native_RichterOnMarkedFloor:
+    lda a:OBJ_Y_LO
+    cmp #$10
+    bcc ROMF_at0
+    lda a:RichterColumnHit
+    and #$24
+    beq ROMF_at0
+    and #$20
+    bne ROMF_at1
+    TSTK $10, z:zPadHeld
+    beq ROMF_at0
+ROMF_at1:
+Native_RichterOnMarkedFloor_ABA0:       ; (its exits, joined from other routines)
+    sec
+    rts
+ROMF_at0:
+Native_RichterOnMarkedFloor_ABA2:
+    clc
+    rts
+
+; RichterFallGravity (01BA:3CB): $38 more Y speed, falling held at $0700.
+Native_RichterFallGravity:
+    lda a:OBJ_VY_LO
+    clc
+    adc #$38
+    sta a:OBJ_VY_LO
+    lda a:OBJ_VY_HI
+    adc #$00
+    sta a:OBJ_VY_HI
+    bmi RFG_at0
+    cmp #$07
+    bcc RFG_at0
+    stz a:OBJ_VY_LO
+RFG_at0:
+    rts
+
+; RichterMoveStopped (01BA:62F): A added to his X, the animation stopped, step 0; X the facing.
+Native_RichterMoveStopped:
+    clc
+    adc a:OBJ_X_LO
+    sta a:OBJ_X_LO
+    lda #$FF
+    sta a:OBJ_HURT_TIMER
+    stz a:OBJ_SUBSTATE
+    ldx a:OBJ_FACING_LEFT
+    rts
+
+; RichterClearOthersKeepWhip (01BE:61D): objects 1 to $0F cleared but the whip when its kind is 1; the slow time and
+; the pad's overrides off.
+Native_RichterClearOthersKeepWhip:
+    ldx #$01
+RCOKW_at1:
+    cpx #$03
+    bne RCOKW_at0
+    lda a:OBJ_KIND,x
+    cmp #$01
+    bne RCOKW_at0
+    inx
+RCOKW_at0:
+    jsr R_ClearObject__6A6B6D6E
+    inx
+    cpx #$10
+    bne RCOKW_at1
+    stz a:TimeSlowMode
+    stz a:PadForcedPress
+    stz a:PadForcedPressB
+    rts

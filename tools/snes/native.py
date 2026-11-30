@@ -995,10 +995,14 @@ class Emitter:
                 tk = (td, t, mpr)
                 ents.append(self.target(tk) if td is not None and tk in self.g.nodes else "NativeTrapTable")
                 self.count["native table entry"] += 1
-            out += [".export NW_%s, NT_%s" % (name, name), "NW_%s:" % name]
+            out += [".export NW_%s, NT_%s, NJ_%s" % (name, name, name), "NW_%s:" % name]
             out += ["    .word $%04X" % (w if w is not None else 0) for w in words]
             out.append("NT_%s:" % name)
             out += ["    .addr %s-1" % e for e in ents]
+            # NJ_: the entries themselves, in this bank (GAME), for a JMP (NJ_<name>,X) that keeps A and the flags
+            # as the original's JMP (table,X) does
+            out.append("NJ_%s:" % name)
+            out += ["    .addr %s" % e for e in ents]
         return out
 
     def exports(self):
@@ -1446,6 +1450,12 @@ NATIVE_TABLES = {      # entries None: as many as codemap read
     "ByState025CECE": ("ScriptByWaveThenByStateBECE", 0xBECE, None),
     "ByState0250BB": ("StageGateByState", 0x99CD, None),
     "ScriptKindSteps": ("RunScriptSlotByKind", 0x82DB, None),        # by kind less one
+    # Richter's (richter_state.s), jumped through by JMP (NJ_<name>,X)
+    "PlayerStartHandlers": ("RichterStart", 0xA116, 4),                 # by zField8A
+    "PlayerStateHandlers": ("RichterStateFrame", 0xA27E, 13),           # by OBJ_STATE
+    "PlayerStandHandlers": ("RichterStateStand", 0xA3DB, 3),            # by OBJ_SUBSTATE
+    "HitReactionHandlers": ("RichterToHurtAir", 0xA621, 9),             # by zField93
+    "RichterCrouchHandlers": ("RichterStateCrouch", 0xA864, 5),         # by OBJ_SUBSTATE
 }
 # Set B (ANALYSIS-NATIVE.md: objects and enemies), hand-ported (native/objects.s).
 SET_B = {"DispatchByKind0259", "ByState025AAEFC", "JumpByStateTable025B545", "JumpByStateTable025C51C",
@@ -1453,7 +1463,19 @@ SET_B = {"DispatchByKind0259", "ByState025AAEFC", "JumpByStateTable025B545", "Ju
          "ScriptByWaveThenByStateBECE", "StageGateByState", "HitTestAllObjects"}
 # Set A (Richter: states, terrain, his objects, input; the hitboxes), hand-ported (native/richter.s).
 SET_A = {"ComputeHitboxPositions", "RichterReadColumns", "RichterReadBelow", "RichterFloorCheck",
-         "RichterLiftByColumn", "RichterSolidUnderColumn"}
+         "RichterLiftByColumn", "RichterSolidUnderColumn"} | set("""
+    RichterVecFrame RichterVecStart RichterVecApplyMove RichterVecC3A7 RichterVecC023 RichterVecC076
+    RichterVecAnimationSound RichterVecCE1D RichterVecSetAnimation RichterVecAnimationTick RichterVecApplyVelocity
+    RichterVecWall RichterVecFloor RichterApplyMoveAndPushGoTo RichterApplyMoveAndPush RichterHitWhilePushed
+    RichterStart RichterClearWork RichterClearKeepPlace RichterStartNew RichterStartHealth RichterStartClear
+    RichterStartStand RichterDyingStep RichterDie RichterDeathSound RichterStateFrame RichterOutOfHealth
+    RichterStartHitScript RichterTurnOnPress RichterClearWhip RichterStandStep2 RichterStandStep2Timer
+    RichterStepIndex RichterStateStand RichterStandStep0 RichterStartWalk RichterCrouch RichterStopMoving RichterStopX
+    RichterAttackWithAnimation RichterToFall RichterPadOverridesOff RichterLedgeHurtA RichterLedgeHurtB
+    RichterNudgeBJump RichterToHurtAir RichterReactFillD RichterReactFillB RichterItemCrashFive RichterReactE
+    RichterReact11 RichterReact10 RichterReact12 RichterReact13 RichterToAir RichterJumpSpeed RichterLiftThree
+    RichterStateWalk RichterStand RichterClimbStart RichterStateCrouch RichterCrouchStep0 RichterCrouchAttack
+    RichterOnMarkedFloor RichterFallGravity RichterMoveStopped RichterClearOthersKeepWhip""".split())
 # Set C (stage frame, camera, scroll, layers), hand-ported (native/stage.s).
 SET_C = {"RunScriptSlotByKind"}
 

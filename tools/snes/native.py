@@ -1658,6 +1658,7 @@ TERRAIN = {"loose_024F_67F", "loose_024F_752", "loose_0250_0FD", "loose_0250_170
 RASTER = {"RasterStart", "CopyBands7Down", "CopyBands6Down", "CopyBands4Down", "CopyBands3Down", "CopyBandsYFrom3",
           "CopyBandsWaterDown", "CopyBand1", "CopyNoBands"}      # the raster bands' start (native/raster.s, step 2)
 SET_C = {"RunScriptSlotByKind"}
+SET_C |= set("""PlayerDistanceSum SoundIfOnFirstScreen StopPlayerX MovePlayerY PlayerNextX CheckPlayerAtLevelEnd PlayerXFromNext MovePlayerRight PlayerAtRightEdge NextPastMiddle PlayerXPastMiddle NextPastMiddleAmount CompareScrollWithRightLimit PlayerXFromNextAlt MovePlayerLeft PlayerAtLeftEdge PlayerStopAtRightEdge PlayerStopAtLeftEdge PlayerYFromNextWord MovePlayerDown PlayerYPastMiddle CompareScrollWithBottomLimit PlayerAtTop PlayerYFromNext MovePlayerUp""".split())    # camera.s (native/camera.s), one routine for every state
 SET_C |= {"ScrollYHeldByX", "ScrollYAtTop", "ScrollYSlideDown", "ScrollYAtBottom", "ScrollYSlideBy84",
           "ScrollYSlideBy4"}      # stage_camera.s
 SET_C |= set("""StageEntranceByKind StageClearedByKind StageClearedFinishByStep StageDeathLeapStart StageNextDeathStep StageDeathFall StageShowAndStep StageLeaveByRoute StageStockCheck StageStockTake StageStockWait StageWaitThenStepTwo""".split())    # stage_flow_c.s, stage_steps.s

@@ -88,8 +88,7 @@ Native_ClearScreenState:
     rep #$30
     .a16
     .i16
-    lda #$0110
-    jsr NativeBatEntry          ; A: the SNES entry for the PC Engine's (the same in every place)
+    lda #$0010                  ; the BAT's clear entry $0110 as the SNES's: tile $110 - $100, palette 0
     ldx #$0000
 @fill:
     sta f:MapBuf,x
@@ -101,7 +100,7 @@ Native_ClearScreenState:
     lda #$0110
     ldx #$0000
 @bat:
-    sta f:BatWords,x            ; the BAT as the game wrote it (map.s)
+    sta f:BatWords,x            ; the front end's BAT reads' copy (menu.s, map.s NativeMapRebuild), until it is ported
     inx
     inx
     cpx #$2000

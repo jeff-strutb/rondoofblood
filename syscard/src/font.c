@@ -60,66 +60,66 @@ FontIndex sjis_to_font_index(void)
     Sum row_sum;
     Sum low;
     Sum high;
-    uint8_t a = lead.value;
+    uint8_t code = lead.value;
     uint8_t row;
     uint8_t value;
     uint8_t y;
 
-    if (a >= LEAD_LIMIT)
-        return font_refusal(a, (uint8_t)(a - LEAD_LIMIT), lead.overflow);
-    if (a >= LEAD_GAP_START) {
-        if (a < LEAD_GAP_END)
-            return font_refusal(a, (uint8_t)(a - LEAD_GAP_END), lead.overflow);
-        a = (uint8_t)(a - LEAD_GAP_SIZE);
+    if (code >= LEAD_LIMIT)
+        return font_refusal(code, (uint8_t)(code - LEAD_LIMIT), lead.overflow);
+    if (code >= LEAD_GAP_START) {
+        if (code < LEAD_GAP_END)
+            return font_refusal(code, (uint8_t)(code - LEAD_GAP_END), lead.overflow);
+        code = (uint8_t)(code - LEAD_GAP_SIZE);
     }
-    row = (uint8_t)((a << 1) + JIS_FIRST);
+    row = (uint8_t)((code << 1) + JIS_FIRST);
     WR8(CZP->a.hi, row);
     trail = sub8(RD8(CZP->a.lo), TRAIL_BASE, true);
-    a = trail.value;
-    if (a >= TRAIL_LIMIT)
-        return font_refusal(a, (uint8_t)(a - TRAIL_LIMIT), trail.overflow);
-    if (a == TRAIL_HOLE)
-        return font_refusal(a, 0, trail.overflow);
-    if (a < TRAIL_HOLE)
-        a++;
-    if (a >= TRAIL_SECOND_ROW) {
+    code = trail.value;
+    if (code >= TRAIL_LIMIT)
+        return font_refusal(code, (uint8_t)(code - TRAIL_LIMIT), trail.overflow);
+    if (code == TRAIL_HOLE)
+        return font_refusal(code, 0, trail.overflow);
+    if (code < TRAIL_HOLE)
+        code++;
+    if (code >= TRAIL_SECOND_ROW) {
         row = INC8(CZP->a.hi);
-        column = sub8(a, TRAIL_SECOND_STEP, true);
+        column = sub8(code, TRAIL_SECOND_STEP, true);
     } else {
-        column = add8(a, TRAIL_FIRST_STEP, false);
+        column = add8(code, TRAIL_FIRST_STEP, false);
     }
-    a = column.value;
-    WR8(CZP->a.lo, a);
-    a = RD8(CZP->a.hi);
-    if (a == ROW_ALPHANUMERIC) {
-        a = RD8(CZP->a.lo);
-        if (a >= ALPHA_FIRST_CUT)
-            a = (uint8_t)(a - ALPHA_FIRST_STEP);
-        if (a >= ALPHA_SECOND_CUT)
-            a = (uint8_t)(a - ALPHA_SECOND_STEP);
-        a = (uint8_t)(a - ALPHA_STEP);
-        WR8(CZP->a.lo, a);
-        a = RD8(CZP->a.hi);
-    } else if (a == ROW_GREEK) {
-        a = RD8(CZP->a.lo);
-        if (a >= GREEK_CUT)
-            a = (uint8_t)(a - GREEK_STEP);
-        WR8(CZP->a.lo, a);
-        a = RD8(CZP->a.hi);
-    } else if (a == ROW_CYRILLIC) {
-        a = RD8(CZP->a.lo);
-        if (a >= CYRILLIC_CUT)
-            a = (uint8_t)(a - CYRILLIC_STEP);
-        WR8(CZP->a.lo, a);
-        a = RD8(CZP->a.hi);
-    } else if (a >= ROW_FIRST_UNUSED) {
-        if (a < ROW_KANJI)
-            return font_refusal(a, (uint8_t)(a - ROW_KANJI), column.overflow);
-        if (a >= ROW_LIMIT)
-            return font_refusal(a, (uint8_t)(a - ROW_LIMIT), column.overflow);
-        a = (uint8_t)(a - ROW_UNUSED_COUNT);
+    code = column.value;
+    WR8(CZP->a.lo, code);
+    code = RD8(CZP->a.hi);
+    if (code == ROW_ALPHANUMERIC) {
+        code = RD8(CZP->a.lo);
+        if (code >= ALPHA_FIRST_CUT)
+            code = (uint8_t)(code - ALPHA_FIRST_STEP);
+        if (code >= ALPHA_SECOND_CUT)
+            code = (uint8_t)(code - ALPHA_SECOND_STEP);
+        code = (uint8_t)(code - ALPHA_STEP);
+        WR8(CZP->a.lo, code);
+        code = RD8(CZP->a.hi);
+    } else if (code == ROW_GREEK) {
+        code = RD8(CZP->a.lo);
+        if (code >= GREEK_CUT)
+            code = (uint8_t)(code - GREEK_STEP);
+        WR8(CZP->a.lo, code);
+        code = RD8(CZP->a.hi);
+    } else if (code == ROW_CYRILLIC) {
+        code = RD8(CZP->a.lo);
+        if (code >= CYRILLIC_CUT)
+            code = (uint8_t)(code - CYRILLIC_STEP);
+        WR8(CZP->a.lo, code);
+        code = RD8(CZP->a.hi);
+    } else if (code >= ROW_FIRST_UNUSED) {
+        if (code < ROW_KANJI)
+            return font_refusal(code, (uint8_t)(code - ROW_KANJI), column.overflow);
+        if (code >= ROW_LIMIT)
+            return font_refusal(code, (uint8_t)(code - ROW_LIMIT), column.overflow);
+        code = (uint8_t)(code - ROW_UNUSED_COUNT);
     }
-    y = (uint8_t)((uint8_t)(a - JIS_FIRST) << 1);
+    y = (uint8_t)((uint8_t)(code - JIS_FIRST) << 1);
     value = RD8(CZP->a.lo);
     row_sum = sub8(value, JIS_FIRST, true);
     low = add8(row_sum.value, rd8((uint16_t)(FontRowStarts + y)), false);
@@ -183,7 +183,7 @@ CardExit expand_12dot_glyph(void)
         uint8_t first = RD8_PTR_Y(CZP->pointer.lo, y++);
         uint8_t middle;
         uint8_t last;
-        uint8_t a;
+        uint8_t nibbles;
 
         jsr_push(0xF2D2);
         (void)put_font_byte(first);
@@ -195,19 +195,19 @@ CardExit expand_12dot_glyph(void)
         jsr_pop();
         last = RD8_PTR_Y(CZP->pointer.lo, y++);
         WR8(CRAM->font_shift, last);
-        a = pull8();
+        nibbles = pull8();
         for (unsigned round = 0; round < NIBBLE_SHIFT_ROUNDS; round++) {
             uint8_t shift = RD8(CRAM->font_shift);
 
             WR8(CRAM->font_shift, (uint8_t)(shift << 1));
-            a = (uint8_t)((a << 1) | (shift >> 7));
+            nibbles = (uint8_t)((nibbles << 1) | (shift >> 7));
         }
         jsr_push(0xF2EC);
-        (void)put_font_byte(a);
+        (void)put_font_byte(nibbles);
         jsr_pop();
-        a = (uint8_t)(RD8(CRAM->font_shift) & 0xF0);
+        nibbles = (uint8_t)(RD8(CRAM->font_shift) & 0xF0);
         jsr_push(0xF2F3);
-        (void)put_font_byte(a);
+        (void)put_font_byte(nibbles);
         jsr_pop();
     } while (y < GLYPH_ROW_BYTES_12);
     for (int i = GLYPH_CLEAR_12 - 1; i >= 0; i--)
@@ -259,7 +259,7 @@ CardExit ex_getfnt(void)
     FontIndex index;
     Sum adjust;
     Sum sum;
-    uint8_t a;
+    uint8_t moved;
     uint8_t carry;
     uint8_t size;
     bool twelve_dot;
@@ -287,10 +287,10 @@ CardExit ex_getfnt(void)
         WR8(CRAM->saved_mprs[SAVED_MPR3], tma(MPR3));
         WR8(CRAM->saved_mprs[SAVED_MPR3 + 1], tma(MPR4));
     }
-    a = RD8(CZP->a.lo);
-    WR8(CZP->pointer.lo, a);
-    a = RD8(CZP->a.hi);
-    WR8(CZP->pointer.hi, a);
+    moved = RD8(CZP->a.lo);
+    WR8(CZP->pointer.lo, moved);
+    moved = RD8(CZP->a.hi);
+    WR8(CZP->pointer.hi, moved);
     WR8(CZP->copy.lo, 0);
     size = RD8(CZP->d.hi);
     twelve_dot = (size & TWELVE_DOT) != 0;
@@ -317,24 +317,24 @@ CardExit ex_getfnt(void)
     carry = (uint8_t)(size >> 7);
     sum = add8((uint8_t)(((uint8_t)(size << 1)) + 1), RD8(CZP->copy.lo), carry != 0);
     WR8(CZP->copy.lo, sum.value);
-    a = RD8(CZP->pointer.hi);
+    moved = RD8(CZP->pointer.hi);
     for (round = 0; round < BANK_SHIFT_ROUNDS; round++) {
         uint8_t shifted = RD8(CZP->copy.lo);
 
         WR8(CZP->copy.lo, (uint8_t)(shifted >> 1));
-        a = (uint8_t)((a >> 1) | (uint8_t)(shifted << 7));
+        moved = (uint8_t)((moved >> 1) | (uint8_t)(shifted << 7));
     }
-    WR8(CZP->copy.lo, a);
-    a = (uint8_t)(RD8(CZP->pointer.hi) & WINDOW_OFFSET_BITS);
-    sum = add8(a, RD8(CZP->c.lo), false);
+    WR8(CZP->copy.lo, moved);
+    moved = (uint8_t)(RD8(CZP->pointer.hi) & WINDOW_OFFSET_BITS);
+    sum = add8(moved, RD8(CZP->c.lo), false);
     WR8(CZP->pointer.hi, sum.value);
-    a = RD8(CZP->copy.lo);
+    moved = RD8(CZP->copy.lo);
     if ((RD8(CZP->c.lo) & 0x80) != 0) {
-        tam(MPR5, a);
-        tam(MPR6_BIT, (uint8_t)(a + 1));
+        tam(MPR5, moved);
+        tam(MPR6_BIT, (uint8_t)(moved + 1));
     } else {
-        tam(MPR3, a);
-        tam(MPR4, (uint8_t)(a + 1));
+        tam(MPR3, moved);
+        tam(MPR4, (uint8_t)(moved + 1));
     }
     if (RD8(CZP->d.hi) & TWELVE_DOT) {
         jsr_push(0xF1C8);
@@ -349,17 +349,17 @@ CardExit ex_getfnt(void)
     }
     if ((RD8(CZP->c.lo) & 0x80) != 0) {
         tam(MPR5, RD8(CRAM->saved_mprs[SAVED_MPR5]));
-        a = RD8(CRAM->saved_mprs[SAVED_MPR5 + 1]);
-        tam(MPR6_BIT, a);
+        moved = RD8(CRAM->saved_mprs[SAVED_MPR5 + 1]);
+        tam(MPR6_BIT, moved);
     } else {
         tam(MPR3, RD8(CRAM->saved_mprs[SAVED_MPR3]));
-        a = RD8(CRAM->saved_mprs[SAVED_MPR3 + 1]);
-        tam(MPR4, a);
+        moved = RD8(CRAM->saved_mprs[SAVED_MPR3 + 1]);
+        tam(MPR4, moved);
     }
     e.a = 0;
     e.x = 0;
     e.y = twelve_dot ? 0xFF : GLYPH_BYTES_16;
-    e.nz = a;
+    e.nz = moved;
     e.c = true;
     e.v = false;
     e.set_a = e.set_x = e.set_y = e.set_nz = e.set_c = e.set_v = true;

@@ -236,43 +236,43 @@ enum { RND_FEEDBACK_BIT = 6 };
 RandomByte ex_rnd(uint8_t flags)
 {
     RandomByte random;
-    uint8_t a = rd8((uint16_t)(CardRndSeed + 1));
+    uint8_t mix = rd8((uint16_t)(CardRndSeed + 1));
     uint8_t carry = (uint8_t)(flags & P_C);
-    uint8_t value;
-    uint8_t low;
+    uint8_t was;
+    uint8_t low_byte;
     uint8_t pushed;
 
     for (unsigned i = 0; i < 3; i++) {
-        uint8_t next = (uint8_t)((a << 1) | carry);
+        uint8_t next = (uint8_t)((mix << 1) | carry);
 
-        carry = (uint8_t)(a >> 7);
-        a = next;
+        carry = (uint8_t)(mix >> 7);
+        mix = next;
     }
-    low = rd8(CardRndSeed);
-    a = (uint8_t)(a ^ low);
-    value = (uint8_t)(a & 1);
-    a = (uint8_t)((carry << 7) | (a >> 1));
-    carry = value;
-    pushed = (uint8_t)((flags & ~(P_N | P_Z | P_C)) | (a & P_N) | (a == 0 ? P_Z : 0) | carry);
+    low_byte = rd8(CardRndSeed);
+    mix = (uint8_t)(mix ^ low_byte);
+    was = (uint8_t)(mix & 1);
+    mix = (uint8_t)((carry << 7) | (mix >> 1));
+    carry = was;
+    pushed = (uint8_t)((flags & ~(P_N | P_Z | P_C)) | (mix & P_N) | (mix == 0 ? P_Z : 0) | carry);
     push8(php_byte(pushed));
-    a = rd8((uint16_t)(CardRndSeed + 1));
-    low = rd8(CardRndSeed);
-    a = (uint8_t)(a ^ low);
-    wr8((uint16_t)(CardRndSeed + 1), a);
-    a = rd8((uint16_t)(CardRndSeed + 2));
-    low = rd8(CardRndSeed);
-    a = (uint8_t)(a ^ low);
-    wr8(CardRndSeed, a);
+    mix = rd8((uint16_t)(CardRndSeed + 1));
+    low_byte = rd8(CardRndSeed);
+    mix = (uint8_t)(mix ^ low_byte);
+    wr8((uint16_t)(CardRndSeed + 1), mix);
+    mix = rd8((uint16_t)(CardRndSeed + 2));
+    low_byte = rd8(CardRndSeed);
+    mix = (uint8_t)(mix ^ low_byte);
+    wr8(CardRndSeed, mix);
     carry = (uint8_t)(pull8() & P_C);
-    value = rd8(CardRndSeed);
-    wr8(CardRndSeed, (uint8_t)((value << 1) | carry));
-    carry = (uint8_t)(value >> 7);
-    value = rd8((uint16_t)(CardRndSeed + 1));
-    wr8((uint16_t)(CardRndSeed + 1), (uint8_t)((value << 1) | carry));
-    carry = (uint8_t)(value >> 7);
-    a = rd8((uint16_t)(CardRndSeed + 1));
-    low = rd8(CardRndSeed);
-    random.value = (uint8_t)(a ^ low);
+    was = rd8(CardRndSeed);
+    wr8(CardRndSeed, (uint8_t)((was << 1) | carry));
+    carry = (uint8_t)(was >> 7);
+    was = rd8((uint16_t)(CardRndSeed + 1));
+    wr8((uint16_t)(CardRndSeed + 1), (uint8_t)((was << 1) | carry));
+    carry = (uint8_t)(was >> 7);
+    mix = rd8((uint16_t)(CardRndSeed + 1));
+    low_byte = rd8(CardRndSeed);
+    random.value = (uint8_t)(mix ^ low_byte);
     random.carry = carry != 0;
     return random;
 }

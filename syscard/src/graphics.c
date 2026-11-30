@@ -921,8 +921,8 @@ CardExit grp_paint_border(void)
     do {
         uint8_t left;
         uint8_t right;
-        uint8_t a;
-        uint8_t y;
+        uint8_t to_first;
+        uint8_t to_last;
 
         pop_seed();
         for (;;) {
@@ -963,12 +963,12 @@ CardExit grp_paint_border(void)
             value = RD8(CGRP->seed_row);
             if (value != 0) {
                 WR8(CZP->a.lo, (uint8_t)(value - 1));
-                y = pull8();
-                a = pull8();
-                push8(a);
-                push8(y);
+                to_last = pull8();
+                to_first = pull8();
+                push8(to_first);
+                push8(to_last);
                 jsr_push(0xC4C1);
-                e = card_exit_over(e, grp_paint_border_scan(a, y));
+                e = card_exit_over(e, grp_paint_border_scan(to_first, to_last));
                 jsr_pop();
             }
             value = RD8(CGRP->seed_row);
@@ -977,19 +977,19 @@ CardExit grp_paint_border(void)
                 CardExit scan;
 
                 WR8(CZP->a.lo, (uint8_t)(value + 1));
-                y = pull8();
-                a = pull8();
+                to_last = pull8();
+                to_first = pull8();
                 jsr_push(0xC4D0);
-                scan = grp_paint_border_scan(a, y);
+                scan = grp_paint_border_scan(to_first, to_last);
                 jsr_pop();
                 e = card_exit_over(e, scan);
                 push8(scan.a);
                 push8(scan.y);
             }
         }
-        y = pull8();
+        to_last = pull8();
         (void)pull8();
-        e = with_y(e, y);
+        e = with_y(e, to_last);
     } while (RD8(CGRP->stack_top) != 0);
     return e;
 }
@@ -1010,24 +1010,24 @@ CardExit grp_paint_border_scan(uint8_t from, uint8_t last)
 {
     CardExit e = { 0 };
     uint8_t value;
-    uint8_t a;
+    uint8_t mark;
 
     WR8(CZP->a.hi, from);
     value = RD8(CZP->pointer.hi);
     WR8(CZP->pointer.hi, (uint8_t)(value | SEED_FLAG));
     for (;;) {
-        a = border_at(0xC4E1, &e);
-        if (a != 0) {
+        mark = border_at(0xC4E1, &e);
+        if (mark != 0) {
             value = RD8(CZP->pointer.hi);
             WR8(CZP->pointer.hi, (uint8_t)(value | SEED_FLAG));
         } else if (RD8(CZP->pointer.hi) & SEED_FLAG) {
             uint8_t top = RD8(CGRP->stack_top);
 
-            a = RD8(CZP->a.hi);
-            WR8_PTR_Y(CZP->grp_stack.lo, top, a);
+            mark = RD8(CZP->a.hi);
+            WR8_PTR_Y(CZP->grp_stack.lo, top, mark);
             top++;
-            a = RD8(CZP->a.lo);
-            WR8_PTR_Y(CZP->grp_stack.lo, top, a);
+            mark = RD8(CZP->a.lo);
+            WR8_PTR_Y(CZP->grp_stack.lo, top, mark);
             top++;
             WR8(CGRP->stack_top, top);
             e = with_x(e, top);
@@ -1040,7 +1040,7 @@ CardExit grp_paint_border_scan(uint8_t from, uint8_t last)
         }
         (void)INC8(CZP->a.hi);
     }
-    e.a = a;
+    e.a = mark;
     e.set_a = true;
     return with_c(with_y(e, last), true);
 }
@@ -1461,22 +1461,22 @@ CardExit grp_char(void)
         WR8(CZP->grp_planes[0], 0);
         WR8(CZP->grp_planes[3], 0);
         for (shift = RD8(CGRP->bit); shift != 0; shift--) {
-            uint8_t a;
-            uint8_t b;
-            uint8_t c;
+            uint8_t left;
+            uint8_t middle;
+            uint8_t right;
 
-            a = RD8(CZP->grp_dot_column);
-            WR8(CZP->grp_dot_column, (uint8_t)(a >> 1));
-            b = RD8(CZP->grp_dot_row);
-            WR8(CZP->grp_dot_row, (uint8_t)((b >> 1) | (uint8_t)(a << 7)));
-            c = RD8(CZP->grp_planes[0]);
-            WR8(CZP->grp_planes[0], (uint8_t)((c >> 1) | (uint8_t)(b << 7)));
-            a = RD8(CZP->grp_planes[1]);
-            WR8(CZP->grp_planes[1], (uint8_t)(a >> 1));
-            b = RD8(CZP->grp_planes[2]);
-            WR8(CZP->grp_planes[2], (uint8_t)((b >> 1) | (uint8_t)(a << 7)));
-            c = RD8(CZP->grp_planes[3]);
-            WR8(CZP->grp_planes[3], (uint8_t)((c >> 1) | (uint8_t)(b << 7)));
+            left = RD8(CZP->grp_dot_column);
+            WR8(CZP->grp_dot_column, (uint8_t)(left >> 1));
+            middle = RD8(CZP->grp_dot_row);
+            WR8(CZP->grp_dot_row, (uint8_t)((middle >> 1) | (uint8_t)(left << 7)));
+            right = RD8(CZP->grp_planes[0]);
+            WR8(CZP->grp_planes[0], (uint8_t)((right >> 1) | (uint8_t)(middle << 7)));
+            left = RD8(CZP->grp_planes[1]);
+            WR8(CZP->grp_planes[1], (uint8_t)(left >> 1));
+            middle = RD8(CZP->grp_planes[2]);
+            WR8(CZP->grp_planes[2], (uint8_t)((middle >> 1) | (uint8_t)(left << 7)));
+            right = RD8(CZP->grp_planes[3]);
+            WR8(CZP->grp_planes[3], (uint8_t)((right >> 1) | (uint8_t)(middle << 7)));
         }
         push8(x);
         at_low = RD8(CZP->file.lo);

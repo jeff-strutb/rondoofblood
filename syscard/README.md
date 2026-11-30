@@ -75,8 +75,13 @@ for the map, `--check` for the filed routines against it, `--progress` for the p
 
 `include/card.h`: `rd8` and `wr8` on logical addresses, `tma` and `tam`, `cli`, and `csl` and
 `csh` for the CPU's clock, which the backup memory's routines change and leave changed for their
-caller. Registers and flags appear only in `abi_` wrappers and `_shim` functions, and in bank 3's math, which passes
-them as MathRegs.
+caller. The registers are touched only by `abi_` wrappers and `_shim` functions. A routine whose exit registers and
+flags a caller can see gives them back as a value: a `CardExit`, or in bank 3's math a typed result that the routine's
+`_shim` turns into `MathRegs`. `include/card_words.h` holds the two-byte sums and copies, in the card's access order.
+
+**Exits are kept (Jeff, 2026-11-29).** Where no call site in the card or the game reads an exit register or flag, but
+the routine's exit reaches one of the jump table's public entries, the C still gives it: callers outside this
+repository can see it.
 
 ## Status, 2026-11-29
 
@@ -90,8 +95,8 @@ them as MathRegs.
   `psg_bios.c`), the two tracks' steps (psg_sub_step $CD12, psg_main_step $C2EF), readers, notes and command handlers
   (`psg_track.c`), and the channel routines (`psg_driver.c`). The two tracks keep the same code twice; their C is one body
   for both. $C02A-$C042 is Hudson's text, not code.
-- Bank 03: the math ($CD10-$CEDC) and the ten math entries over it (`math.c`): each routine takes and gives the
-  registers and flags as MathRegs. Decimal mode is taken as clear.
+- Bank 03: the math ($CD10-$CEDC) and the ten math entries over it (`math.c`): typed routines, each with a `_shim`
+  that makes the exit registers and flags. Decimal mode is taken as clear.
 - Bank 04: the CD player (`player_*.c`, `include/player.h`), from its start at $4000 through every command of
   its main loop.
 - Bank 17: the CD+G player (banks 17-1B at $4000, reached from the CD player's command 8 through $E133;

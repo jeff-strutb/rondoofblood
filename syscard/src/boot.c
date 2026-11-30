@@ -252,7 +252,7 @@ CardExit start_screen(void)
     MemOpen open;
     uint8_t value;
     uint8_t pressed;
-    uint8_t x;
+    uint8_t frames_left;
 
     for (;;) {
         r = card_exit_over(r, print_list(TEXT_TITLE, 0xC86B));
@@ -300,7 +300,6 @@ CardExit start_screen(void)
         r = card_exit_over(r, print_list(TEXT_JUST_A_MOMENT, 0xC8E6));
         for (;;) {
             uint8_t error;
-            bool again = false;
 
             jsr_push(0xC8E9);
             step = cd_test_unit(r.x);
@@ -323,18 +322,17 @@ CardExit start_screen(void)
                 r = card_exit_over(r, print_list(TEXT_CLOSE_COVER, 0xC913));
                 break;
             }
-            x = DRIVE_WAIT_FRAMES;
+            frames_left = DRIVE_WAIT_FRAMES;
             do {
-                push8(x);
+                push8(frames_left);
                 jsr_push(0xC91C);
                 (void)ex_vsync();
                 jsr_pop();
-                x = pull8();
-                x--;
-            } while (x != 0);
+                frames_left = pull8();
+                frames_left--;
+            } while (frames_left != 0);
             r.x = 0;
             r.set_x = true;
-            (void)again;
         }
     }
 }

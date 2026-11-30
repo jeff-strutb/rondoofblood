@@ -31,8 +31,8 @@ CORE = os.path.join(os.path.dirname(TOP), "stuntracefx", "tools", "toolchains", 
 R = 0x2100
 LINES = 262
 LOAD = 1000
-IGNORE = set(range(0x00, 0x20)) | {0x47, 0x4F} | {x - 0x2000 + 0x100 for x in (0x3F33, 0x3E41, 0x3E4A, 0x3E5C,
-                                                                            0x3E65)}
+# indexes into a snapshot: work RAM $2000-$3FFF at $2000 + i, the zero page in its first $100 (i = the address)
+IGNORE = set(range(0x00, 0x20)) | {0x47, 0x4F} | {x - 0x2000 for x in (0x3F33, 0x3E41, 0x3E4A, 0x3E5C, 0x3E65)}
 
 
 def sh(cmd, **kw):
@@ -203,7 +203,7 @@ def main():
                         diff.setdefault(i, g)
         first = sorted(diff.items(), key=lambda kv: kv[1])[:8]
         print("%s: %d game frames compared; bytes differing: %d %s" % (
-            n, len(gs), len(diff), ", ".join("$%04X@g%d" % (0x2000 + i - 0x100 if i >= 0x100 else i, g)
+            n, len(gs), len(diff), ", ".join("$%04X@g%d" % (0x2000 + i if i >= 0x100 else i, g)
                                              for i, g in first)))
         for c in ("base", "step"):
             L = late(os.path.join(work, "%s_%s" % (c, n)))

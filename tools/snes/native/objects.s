@@ -14,6 +14,7 @@
 .export Native_DispatchByKind0259, Native_ByState025AAEFC, Native_JumpByStateTable025B545
 .export Native_JumpByStateTable025C51C, Native_SoundWhenHurtThenByStateBADE, Native_JumpByPhaseTable025C40D
 .export Native_JumpByPhaseTable025C068, Native_ScriptByWaveThenByStateBECE, Native_StageGateByState
+.export Native_HitTestAllObjects
 
 ; The jump through a table of the game's code addresses (the original's LDA table,Y / STA zTemp00 / LDA table+1,Y /
 ; STA zTemp01 / JMP (zTemp00)), Y the doubled index: zTemp00-01 the word the original stores, the jump an RTS to its
@@ -100,3 +101,22 @@ Native_SoundWhenHurtThenByStateBADE:
 Native_ScriptByWaveThenByStateBECE:
     jsr R_StartScriptByWaveBit__6A6B7071
     JUMP_BY_FIELD OBJ_STATE, NW_ByState025CECE, NT_ByState025CECE
+
+; HitTestAllObjects (024F:3F8, hit_test.c): one frame of hit testing: the first sixteen hitboxes placed, then each
+; object from $57 down to $10 tested; one whose hit timer runs has its hit taken cleared and the timer counted down.
+; X kept (on the stack); C 0 at the end.
+Native_HitTestAllObjects:
+    phx
+    jsr Native_ComputeHitboxPositions
+    ldx #$57
+@obj:
+    jsr R_HitTestObject__6A6B7071
+    lda a:OBJ_INVULN_TIMER,x
+    beq :+
+    stz a:OBJ_HIT_TAKEN,x
+    dec a:OBJ_INVULN_TIMER,x
+:   dex
+    cpx #$10
+    bcs @obj
+    plx
+    rts

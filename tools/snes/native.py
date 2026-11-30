@@ -994,7 +994,8 @@ class Emitter:
 
     def exports(self):
         """E_<disc>_<run>__<MPR3-6> for every entry codemap followed (a routine's start, under the banks it was
-        entered with): what the native routines call. R_<routine>__<MPR3-6> names the filed ones."""
+        entered with): what the native routines call. R_<routine>__<MPR3-6> names the filed ones; for a routine that
+        has gone native (FORCE_NATIVE, written) it names the native routine."""
         out = ["", "; ---- entries the native routines call: E_<disc>_<run>__<MPR3-MPR6>, R_<routine>__<MPR3-MPR6>"]
         done = set()
         labels = {}
@@ -1006,9 +1007,21 @@ class Emitter:
         keys = sorted(set(self.m.keep) | targets | {k for k in self.g.nodes if k[0] in labels}, key=nkey)
         for key in keys:
             k = (key[0], key[1], key[2])
-            if k not in self.g.nodes or self.own[k[0]][0] in self.hw:
+            if k not in self.g.nodes:
                 continue
             st = "".join("%02X" % b if b is not None else "xx" for b in k[2][3:7])
+            name, entry = self.own[k[0]]
+            if name in self.hw:
+                # a routine gone native: its entry's R_ (and L_) names go to the native routine, so the native
+                # routines that called its translated copy need no change when it is ported
+                nat = "Native_" + name
+                if entry == k[0] and name in FORCE_NATIVE and nat in self.have:
+                    for alias in ("R_%s__%s" % (name, st), ("L_%s__%s" % (labels[k[0]], st)) if k[0] in labels
+                                  else None):
+                        if alias and alias not in done:
+                            done.add(alias)
+                            out += ["%s := %s" % (alias, nat), ".export %s" % alias]
+                continue
             lab = self.label(k)
             for alias in ("E_%06X_%04X__%s" % (k[0], k[1], st),
                           ("R_%s__%s" % (self.own[k[0]][0], st)) if self.own[k[0]][1] == k[0] else None,
@@ -1428,7 +1441,10 @@ NATIVE_TABLES = {      # entries None: as many as codemap read
 # Set B (ANALYSIS-NATIVE.md: objects and enemies), hand-ported (native/objects.s).
 SET_B = {"DispatchByKind0259", "ByState025AAEFC", "JumpByStateTable025B545", "JumpByStateTable025C51C",
          "SoundWhenHurtThenByStateBADE", "JumpByPhaseTable025C40D", "JumpByPhaseTable025C068",
-         "ScriptByWaveThenByStateBECE", "StageGateByState"}
+         "ScriptByWaveThenByStateBECE", "StageGateByState", "HitTestAllObjects"}
+# Set A (Richter: states, terrain, his objects, input; the hitboxes), hand-ported (native/richter.s).
+SET_A = {"ComputeHitboxPositions", "RichterReadColumns", "RichterReadBelow", "RichterFloorCheck",
+         "RichterLiftByColumn", "RichterSolidUnderColumn"}
 # Set C (stage frame, camera, scroll, layers), hand-ported (native/stage.s).
 SET_C = {"RunScriptSlotByKind"}
 
@@ -1443,7 +1459,7 @@ NATIVE_STATES = {"Frame": (0x6C, 0x6F, 0x74)}   # the frame interrupt's overlay 
 FORCE_NATIVE = filed_names("audio/adpcm.s", "audio/adpcm_read.s", "audio/sound_calls.s", "audio/sound_driver.s",
                            "system/disc_load.s") | {"VramListFromTableC",
                                                     # the sprite writer, hand-ported whole (objsprites.s, PLAN 4c)
-                                                    "loose_0261_000"} | SOUND_CALLERS | ANIMATION_WAITERS | STAGE_END | SET_B | SET_C
+                                                    "loose_0261_000"} | SOUND_CALLERS | ANIMATION_WAITERS | STAGE_END | SET_A | SET_B | SET_C
 
 
 def main():

@@ -1368,6 +1368,10 @@ ANIMATION_WAITERS = {"RichterStandStep1", "RichterCrouchStep1", "RichterCrouchSt
                      "RichterKind9Frame", "RichterKind6Hold", "RichterKind6Wait", "RichterKind6Fade",
                      "RichterKind4Splash", "RichterKind18Fly"}
 
+# Mode 6 (ModeStageCleared, which runs on into StageClearedNext) enters the next stage; this cart holds stage 0 only:
+# by Jeff's ruling the stage's end restarts stage 0 (native/stageend.s).
+STAGE_END = {"ModeStageCleared", "StageClearedNext"}
+
 # The banks the native routines read, by the window the original reads them through: their homes go to homes.inc.
 NATIVE_HOMES = [(0x73, 6), (0x74, 6),       # CopyTileBlockToVram's block graphics: base + $0B (+1), MPR6
                 (0x79, 6)]                  # BlendStageTileRows's colour rows (StageTileRows, $C534): MPR6 $79
@@ -1379,7 +1383,7 @@ NATIVE_STATES = {"Frame": (0x6C, 0x6F, 0x74)}   # the frame interrupt's overlay 
 FORCE_NATIVE = filed_names("audio/adpcm.s", "audio/adpcm_read.s", "audio/sound_calls.s", "audio/sound_driver.s",
                            "system/disc_load.s") | {"VramListFromTableC",
                                                     # the sprite writer, hand-ported whole (objsprites.s, PLAN 4c)
-                                                    "loose_0261_000"} | SOUND_CALLERS | ANIMATION_WAITERS
+                                                    "loose_0261_000"} | SOUND_CALLERS | ANIMATION_WAITERS | STAGE_END
 
 
 def main():

@@ -73,18 +73,28 @@ def gmap(pct):
     return m
 
 
-def per_table(objt, pct, off=-127, kinds=None):
-    """table (unwrapped) -> its units in the cart's order, from the game's state (kinds: only those kinds')"""
-    states = {}
+def per_table(objt, pct, off=None, kinds=None):
+    """table (unwrapped) -> its units in the cart's order, from the game's state: the tables in order matched to the
+    object trace's game frames in order (the next one whose low byte is the table's), so a restart's new count of
+    game frames is followed (kinds: only those kinds')"""
+    states = []
+    last = None
     for mode, g, game, irf, ob in D.frames(objt):
-        if mode == 5 and g is not None:
-            states.setdefault(g, (game, irf))
+        if mode == 5 and g is not None and g != last:
+            states.append((g, game, irf))
+            last = g
     gm = gmap(pct)
     out = {}
+    k = 0
     for s in sorted(gm):
-        cands = [g for g in states if g & 0xFF == gm[s] and abs(g - (s + off)) < 128]
-        if cands:
-            out[s] = units(*states[cands[0]], ordered=True, kinds=kinds)
+        gl = gm[s]
+        j = k
+        while j < len(states) and states[j][0] & 0xFF != gl:
+            j += 1
+        if j - k > 64 or j >= len(states):      # not within reach: the table's state not in the trace
+            continue
+        out[s] = units(states[j][1], states[j][2], ordered=True, kinds=kinds)
+        k = j
     return out
 
 

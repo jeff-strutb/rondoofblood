@@ -454,9 +454,11 @@ def account3(objt, path):
         for u in [u for u in pool.where if u not in keep]:
             pool.drop(u)
         near = None
+        fresh = set()
         for u in list(us) + pre:
             if u in pool.where:
                 continue
+            fresh.add(u)
             got = pool.place(u, near if not u & 0x8000 else None)
             if got is None:
                 if u in us:
@@ -469,6 +471,15 @@ def account3(objt, path):
                     per[s][t].update(got)
                     for k_, p_ in enumerate(got):
                         cellat[s][t][p_] = (u & 0x1FF) + k_
+        # units the cart re-uploaded this table (posted but resident: Richter's and edited cells given new graphics,
+        # DynReup), into their places here (a cart with Richter dynamic posts them as pool uploads)
+        for u in new_.get(s, {}):
+            if u in pool.where and u not in fresh:
+                for t, bit in ((2, 0x1000), (4, 0x2000)):
+                    if u & bit:
+                        per[s][t].update(pool.where[u])
+                        for k_, p_ in enumerate(pool.where[u]):
+                            cellat[s][t][p_] = (u & 0x1FF) + k_
         # Richter's cells given new graphics by the game's cell ops this table (the cart's posts into his old homes):
         # into the places of his units holding them, in those units' bands
         for tab, place, half in other.get(s, ()):
@@ -506,6 +517,7 @@ def account3(objt, path):
     else:
         tcost = {s: sum(cost(runs(ps)) for ps in d.values()) for s, d in per.items() if s is not None}
     thalves = {s: sum(2 * len(ps) for ps in d.values()) for s, d in per.items() if s is not None}
+    account3.thalves = thalves
     late = over = 0
     worst = []
     done = -1

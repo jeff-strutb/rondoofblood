@@ -40,7 +40,10 @@ CellRing2 = $425000             ; 256 x 8: the dynamic pieces' uploads, as CellR
 CellDirty = $420C00             ; 512: a cell the game edited this table (vram.s), its places to get it
 DirtyList = $420E00             ; 64 x 2: those cells
 DirtyN   = $420E80              ; 2
-HandOver = $421400              ; 2 x 32 by buffer: OAM changed, CG changed, OBSEL lower, g (low byte); 6 x 4 slot wants
+HandOver = $421400              ; 4 x 32 by buffer: OAM changed, the palettes changed (a bit each), OBSEL lower, g (low
+                                ; byte), the OAM entries used (+4, 2 bytes), the palettes given (+6, a bit each)
+OAMB     = $40E000              ; 4 x $220 by buffer: OAM (ANALYSIS-STAGE0.md 3.16)
+CGB      = $40E900              ; 4 x $100 by buffer: the sprite colours (CGRAM $80-$FF)
 SprCount = $421480              ; the counters (16-bit each): +0 vertical blanks ending with loads due not done,
                                 ; +2 the most cells waiting then, +4 objects with no slot or a frame larger than it,
                                 ; +6 sprite palettes past the 8 a table can give (PalSlot), +8 objects past
@@ -135,7 +138,7 @@ PatchN   = $429700              ; 2
 ; +10 the second's (BW-RAM bank $42 offsets); +$20 the starts, 6 bytes each (cumulative cost / 8, the two runs'
 ; sizes); +$1A0 the first pair's VRAM words, +$220 the second's; +$300 the staged halves, the first pair's runs then
 ; the second's
-LIST0    = $42A000
+LIST0    = $42A000              ; 4 x LIST_SZ by buffer
 LIST_SZ  = $1800
 LIST_MAX = 80                   ; halves a table at most (more: left in the held ring, counted SprCount+36)
 SlotE    = $429800              ; 256 x 2: a T2/T4 half's slot (128 a table: tile row x 8 + place column) -> its entry's
@@ -260,9 +263,11 @@ WriteObjectSpritesFar:
     tcd
     sep #$20
     .a8
-:   lda f:SprSeq                ; the table before shown first (its OAM, colours and list buffer are this one's but
-    cmp f:SprShown              ; one: two buffers; the S-CPU shows a table at each vertical blank it can)
-    bne :-
+:   lda f:SprSeq                ; at most three tables not yet shown (four buffers: this one's is the oldest's)
+    sec
+    sbc f:SprShown
+    cmp #$03
+    bcs :-
     jsr GameFrame
     lda f:TabGen                ; a new table: the dynamic pieces it draws marked with this
     inc a
@@ -275,19 +280,29 @@ WriteObjectSpritesFar:
     ; the table's buffer, its OAM
     lda f:SprSeq
     inc a
-    and #$01
-    sta z:Buf
+    and #$03
+    sta z:Buf                   ; four buffers (OAM, colours, hand-over, list) by the table's sequence AND 3
     rep #$20
     .a16
     and #$00FF
-    beq :+
-    lda #.loword(OamBuf2)
-    bra :++
-:   lda #.loword(OamBuf)
-:   sta z:OamP
+    sta z:Tmp
+    xba
+    lsr a                       ; $80 x buffer
+    sta z:Tmp+2
+    lsr a
+    lsr a
+    lsr a
+    lsr a                       ; 8 x buffer
+    clc
+    adc z:Tmp+2
+    asl a
+    asl a                       ; $220 x buffer = 4 x ($80 + 8) x buffer
+    clc
+    adc #.loword(OAMB)
+    sta z:OamP
     sep #$20
     .a8
-    lda #^OamBuf
+    lda #^OAMB
     sta z:OamP+2
     rep #$20
     .a16
@@ -2175,10 +2190,11 @@ Finish:
     .a16
     lda z:Buf
     and #$00FF
-    xba
-    lsr a
-    lsr a
-    lsr a
+    asl a
+    asl a
+    asl a
+    asl a
+    asl a
     tax
     lda z:OamI                  ; the entries this table uses (the S-CPU sends those and the table before's)
     sta f:HandOver+4,x
@@ -2244,51 +2260,62 @@ Finish:
     and #$00FF
     xba
     clc
-    adc #.loword(SprCg)
-    sta z:CgP
+    adc #.loword(CGB)
+    sta z:CgP                   ; this table's colours
+    lda z:Buf
+    dec a
+    and #$0003
+    xba
+    clc
+    adc #.loword(CGB)
+    sta z:Dst                   ; the table before's (on the picture when this one is shown next)
     sep #$20
     .a8
-    lda #^SprCg
+    lda #^CGB
     sta z:CgP+2
-    lda #$00
-    sta z:Cnt                   ; changed
+    sta z:Dst+2
+    stz z:Cnt                   ; the palettes changed from the table before's, a bit each
+    stz z:Cnt+1                 ; the palettes given, a bit each
+    lda #$01
+    sta z:Wd                    ; this palette's bit
     ldx #$0000
 @pal:
     lda f:TabPalOf,x            ; SNES palette X: the PC Engine palette this table gave it
     cmp #$FF
     beq @pnext
     stx z:FIx
+    pha
+    lda z:Cnt+1
+    ora z:Wd
+    sta z:Cnt+1
+    pla
     rep #$20
     .a16
     and #$00FF
-    tax
-    sep #$20
-    .a8
-    lda z:FIx
-@copy:
-    ; SNES palette A <- PC Engine palette X: 32 bytes
-    phx
-    rep #$20
-    .a16
-    and #$0007
-    xba
-    lsr a
-    lsr a
-    lsr a                       ; 32 x SNES
-    tay
-    txa
     xba
     lsr a
     lsr a
     lsr a
     tax                         ; 32 x PC Engine
+    lda z:FIx
+    xba
+    lsr a
+    lsr a
+    lsr a
+    tay                         ; 32 x SNES
     lda #$0010
     sta z:Tmp
 :   lda f:SprPalShadow,x
-    cmp [CgP],y
-    beq :+
     sta [CgP],y
-    inc z:Cnt
+    cmp [Dst],y
+    beq :+
+    sep #$20
+    .a8
+    lda z:Cnt
+    ora z:Wd
+    sta z:Cnt
+    rep #$20
+    .a16
 :   inx
     inx
     iny
@@ -2297,9 +2324,9 @@ Finish:
     bne :--
     sep #$20
     .a8
-    plx
     ldx z:FIx
 @pnext:
+    asl z:Wd
     inx
     cpx #$0008
     beq :+
@@ -2310,17 +2337,20 @@ Finish:
     .a16
     lda z:Buf
     and #$00FF
-    xba
-    lsr a
-    lsr a
-    lsr a
+    asl a
+    asl a
+    asl a
+    asl a
+    asl a
     tax
     sep #$20
     .a8
     lda #$01
     sta f:HandOver,x
-    jsr CgMask                  ; the SNES palettes differing from the table before's (shown): a bit each
+    lda z:Cnt                   ; the palettes changed from the table before's (made with the copy)
     sta f:HandOver+1,x
+    lda z:Cnt+1                 ; the palettes given (all sent when tables were skipped)
+    sta f:HandOver+6,x
     lda z:Lower                 ; the lower band: base T4, second T5-T7
     asl a
     asl a
@@ -2340,72 +2370,6 @@ Finish:
     sta f:SprSeq
     rts
 
-; A (8-bit): a bit for each SNES sprite palette whose 32 bytes in this table's SprCg differ from the other buffer's
-; (the table before, on the picture: the wait at the table's start). X kept; Src, Dst changed.
-CgMask:
-    .a8
-    phx
-    rep #$30
-    .a16
-    .i16
-    lda z:Buf
-    and #$00FF
-    xba
-    clc
-    adc #.loword(SprCg)
-    sta z:Src                   ; this buffer's
-    eor #$0100
-    sta z:Dst                   ; the other's
-    sep #$20
-    .a8
-    lda #^SprCg
-    sta z:Src+2
-    sta z:Dst+2
-    stz z:Tmp                   ; the bits
-    lda #$01
-    sta z:Tmp+1                 ; this palette's bit
-    rep #$20
-    .a16
-    ldy #$0000
-@p:
-    ldx #16
-:   lda [Src],y
-    cmp [Dst],y
-    bne @d
-    iny
-    iny
-    dex
-    bne :-
-    bra @n
-@d:
-    sep #$20
-    .a8
-    lda z:Tmp
-    ora z:Tmp+1
-    sta z:Tmp
-    rep #$20
-    .a16
-    tya
-    clc
-    adc #$0020
-    and #$FFE0                  ; the next palette's first word
-    tay
-    bra @m
-@n:
-@m:
-    sep #$20
-    .a8
-    asl z:Tmp+1
-    rep #$20
-    .a16
-    cpy #$0100
-    bcc @p
-    sep #$20
-    .a8
-    lda z:Tmp
-    plx
-    rts
-
 ; ---- the table's list (ANALYSIS-STAGE0.md 3.15): its held uploads (the held ring, all this table's) as runs of
 ; consecutive halves in T2/T4 (each tile row's), the others one each; the runs given to the two channel pairs in
 ; turn; their halves staged by the SA-1's DMA (ROM; BW-RAM sources copied) in each pair's run order; each start's
@@ -2417,9 +2381,29 @@ BuildList:
     .i16
     lda z:Buf
     and #$00FF
-    beq :+
-    lda #LIST_SZ
-:   clc
+    xba
+    sta z:Wd
+    lsr a                       ; $80 x buffer
+    lsr a
+    lsr a
+    lsr a
+    lsr a                       ; 8 x
+    sta z:Wd2
+    lda z:Wd
+    asl a
+    asl a
+    asl a
+    asl a                       ; $1000 x
+    clc
+    adc z:Wd
+    adc z:Wd
+    adc z:Wd
+    adc z:Wd
+    adc z:Wd
+    adc z:Wd
+    adc z:Wd
+    adc z:Wd                    ; $1800 x buffer
+    clc
     adc #.loword(LIST0)
     sta z:Lb
     tax

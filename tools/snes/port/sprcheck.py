@@ -108,37 +108,43 @@ def pce_sprites(ir, bw, rom):
 
 
 def pending(ir, bw, vid, rom):
-    """The picture the next vertical blank makes: the table finished last (SprSeq), its OAM and sprite colours, VRAM
-    with the ring's loads applied, the dynamic pieces' among them (as scpu.s SprVblank and SprRing)."""
-    seq = ir[0x2D0]
-    b = seq & 1
+    """The picture the next vertical blank makes (ANALYSIS-STAGE0.md 3.16): the table finished last (SprSeq), the
+    lists of every table not yet shown applied in order, its OAM and sprite colours (four buffers by sequence AND 3),
+    the build's ring's loads; as scpu.s SprShow and SprRing."""
+    seq, shown = ir[0x2D0], ir[0x2D1]
+    b = seq & 3
     vram = bytearray(vid[:0x10000])
     rd = lambda a, n: (bw[0x10000 * ((a >> 16) - 0x40) + (a & 0xFFFF):][:n] if 0x40 <= a >> 16 < 0x44 else
                        rom[(((a >> 16) - 0xC0) << 16 | (a & 0xFFFF)):][:n])
-    if seq != ir[0x2D1]:                        # the table not yet shown: its upload list (ANALYSIS-STAGE0.md 3.15)
-        lb = 0x2A000 + 0x1800 * b
+    t = shown
+    while t != seq:
+        t = (t + 1) & 0xFF
+        lb = 0x2A000 + 0x1800 * (t & 3)
         w = lambda o: bw[lb + o] | bw[lb + o + 1] << 8
-        starts, legacy = w(0), w(6)
-        if not legacy:
-            data = [0x20000 + w(8), 0x20000 + w(10)]
-            for j in range(starts):
-                for pr in (0, 1):
-                    size = w(0x20 + 6 * j + 2 + 2 * pr)
-                    if not size:
-                        continue
-                    word = w(0x1A0 + 0x80 * pr + 2 * j)
-                    vram[2 * word:2 * word + size] = bw[data[pr]:data[pr] + size]
-                    data[pr] += size
-    for hd, tl, ring in ((0x2DC, 0x2DA, 0x25000), (0x2D4, 0x2D2, 0x20400)):   # the dynamic pieces' ring first
+        if w(6):
+            continue
+        data = [0x20000 + w(8), 0x20000 + w(10)]
+        for j in range(w(0)):
+            for pr in (0, 1):
+                size = w(0x20 + 6 * j + 2 + 2 * pr)
+                if not size:
+                    continue
+                word = w(0x1A0 + 0x80 * pr + 2 * j)
+                vram[2 * word:2 * word + size] = bw[data[pr]:data[pr] + size]
+                data[pr] += size
+    for hd, tl, ring in ((0x2DC, 0x2DA, 0x25000), (0x2D4, 0x2D2, 0x20400)):
         head, tail = ir[hd] | ir[hd + 1] << 8, ir[tl] | ir[tl + 1] << 8
         while head != tail:
             e = bw[ring + 8 * (head & 0xFF):][:8]
+            if ring == 0x25000 and e[7] & 0x80 and ((e[7] & 0x7F) - seq) & 0x7F not in (0,) and \
+                    0 < ((e[7] & 0x7F) - seq) & 0x7F < 0x40:
+                break                       # held for a table not finished
             src = e[0] | e[1] << 8 | e[2] << 16
-            w, n = e[4] | e[5] << 8, e[6]
-            vram[2 * w:2 * w + n] = rd(src, n)
+            w2, n = e[4] | e[5] << 8, e[6]
+            vram[2 * w2:2 * w2 + n] = rd(src, n)
             head = (head + 1) & 0xFFFF
-    oam = bw[0x200 + 0x220 * b:0x200 + 0x220 * b + 0x220]
-    cg = bytes(vid[0x10220:0x10320]) + bytes(bw[0x21000 + 256 * b:0x21000 + 256 * b + 256])
+    oam = bw[0xE000 + 0x220 * b:0xE000 + 0x220 * b + 0x220]
+    cg = bytes(vid[0x10220:0x10320]) + bytes(bw[0xE900 + 0x100 * b:0xE900 + 0x100 * b + 0x100])
     return bytes(vram) + bytes(oam) + cg, bw[0x21400 + 32 * b + 2]
 
 

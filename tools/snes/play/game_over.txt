@@ -1,0 +1,5 @@
+# game_over.txt -- snesbox script: from power-on, no input for 33,200 frames.
+# Richter loses his lives to the stage's enemies; the last death reaches game over (mode 7, ModeDead) at raw frame
+# 33,021 on the cart at b52a6a59, where the continue screen's first routine (ClearVramRows) is not written yet (trap $8001).
+# The first life is lost at raw 6,903 and the stage restarts with the stock taken.
+wait 33200

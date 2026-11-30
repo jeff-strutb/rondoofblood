@@ -1,0 +1,1804 @@
+# stage_clear.txt -- snesbox script: from power-on, Y (the whip) pressed 4 frames every 20 from frame 1800.
+# Stage 0 ends (sub-mode 3, then mode 6) at raw frame 3,889 on the cart at b52a6a59, then restarts (stageend.s).
+# Add a trace line at the top to record RAM, e.g. "trace ram 3000 300 402000 2000".
+wait 1800
+press Y 4
+wait 16
+press Y 4
+wait 16
+press Y 4
+wait 16
+press Y 4
+wait 16
+press Y 4
+wait 16
+press Y 4
+wait 16
+press Y 4
+wait 16
+press Y 4
+wait 16
+press Y 4
+wait 16
+press Y 4
+wait 16
+press Y 4
+wait 16
+press Y 4
+wait 16
+press Y 4
+wait 16
+press Y 4
+wait 16
+press Y 4
+wait 16
+press Y 4
+wait 16
+press Y 4
+wait 16
+press Y 4
+wait 16
+press Y 4
+wait 16
+press Y 4
+wait 16
+press Y 4
+wait 16
+press Y 4
+wait 16
+press Y 4
+wait 16
+press Y 4
+wait 16
+press Y 4
+wait 16
+press Y 4
+wait 16
+press Y 4
+wait 16
+press Y 4
+wait 16
+press Y 4
+wait 16
+press Y 4
+wait 16
+press Y 4
+wait 16
+press Y 4
+wait 16
+press Y 4
+wait 16
+press Y 4
+wait 16
+press Y 4
+wait 16
+press Y 4
+wait 16
+press Y 4
+wait 16
+press Y 4
+wait 16
+press Y 4
+wait 16
+press Y 4
+wait 16
+press Y 4
+wait 16
+press Y 4
+wait 16
+press Y 4
+wait 16
+press Y 4
+wait 16
+press Y 4
+wait 16
+press Y 4
+wait 16
+press Y 4
+wait 16
+press Y 4
+wait 16
+press Y 4
+wait 16
+press Y 4
+wait 16
+press Y 4
+wait 16
+press Y 4
+wait 16
+press Y 4
+wait 16
+press Y 4
+wait 16
+press Y 4
+wait 16
+press Y 4
+wait 16
+press Y 4
+wait 16
+press Y 4
+wait 16
+press Y 4
+wait 16
+press Y 4
+wait 16
+press Y 4
+wait 16
+press Y 4
+wait 16
+press Y 4
+wait 16
+press Y 4
+wait 16
+press Y 4
+wait 16
+press Y 4
+wait 16
+press Y 4
+wait 16
+press Y 4
+wait 16
+press Y 4
+wait 16
+press Y 4
+wait 16
+press Y 4
+wait 16
+press Y 4
+wait 16
+press Y 4
+wait 16
+press Y 4
+wait 16
+press Y 4
+wait 16
+press Y 4
+wait 16
+press Y 4
+wait 16
+press Y 4
+wait 16
+press Y 4
+wait 16
+press Y 4
+wait 16
+press Y 4
+wait 16
+press Y 4
+wait 16
+press Y 4
+wait 16
+press Y 4
+wait 16
+press Y 4
+wait 16
+press Y 4
+wait 16
+press Y 4
+wait 16
+press Y 4
+wait 16
+press Y 4
+wait 16
+press Y 4
+wait 16
+press Y 4
+wait 16
+press Y 4
+wait 16
+press Y 4
+wait 16
+press Y 4
+wait 16
+press Y 4
+wait 16
+press Y 4
+wait 16
+press Y 4
+wait 16
+press Y 4
+wait 16
+press Y 4
+wait 16
+press Y 4
+wait 16
+press Y 4
+wait 16
+press Y 4
+wait 16
+press Y 4
+wait 16
+press Y 4
+wait 16
+press Y 4
+wait 16
+press Y 4
+wait 16
+press Y 4
+wait 16
+press Y 4
+wait 16
+press Y 4
+wait 16
+press Y 4
+wait 16
+press Y 4
+wait 16
+press Y 4
+wait 16
+press Y 4
+wait 16
+press Y 4
+wait 16
+press Y 4
+wait 16
+press Y 4
+wait 16
+press Y 4
+wait 16
+press Y 4
+wait 16
+press Y 4
+wait 16
+press Y 4
+wait 16
+press Y 4
+wait 16
+press Y 4
+wait 16
+press Y 4
+wait 16
+press Y 4
+wait 16
+press Y 4
+wait 16
+press Y 4
+wait 16
+press Y 4
+wait 16
+press Y 4
+wait 16
+press Y 4
+wait 16
+press Y 4
+wait 16
+press Y 4
+wait 16
+press Y 4
+wait 16
+press Y 4
+wait 16
+press Y 4
+wait 16
+press Y 4
+wait 16
+press Y 4
+wait 16
+press Y 4
+wait 16
+press Y 4
+wait 16
+press Y 4
+wait 16
+press Y 4
+wait 16
+press Y 4
+wait 16
+press Y 4
+wait 16
+press Y 4
+wait 16
+press Y 4
+wait 16
+press Y 4
+wait 16
+press Y 4
+wait 16
+press Y 4
+wait 16
+press Y 4
+wait 16
+press Y 4
+wait 16
+press Y 4
+wait 16
+press Y 4
+wait 16
+press Y 4
+wait 16
+press Y 4
+wait 16
+press Y 4
+wait 16
+press Y 4
+wait 16
+press Y 4
+wait 16
+press Y 4
+wait 16
+press Y 4
+wait 16
+press Y 4
+wait 16
+press Y 4
+wait 16
+press Y 4
+wait 16
+press Y 4
+wait 16
+press Y 4
+wait 16
+press Y 4
+wait 16
+press Y 4
+wait 16
+press Y 4
+wait 16
+press Y 4
+wait 16
+press Y 4
+wait 16
+press Y 4
+wait 16
+press Y 4
+wait 16
+press Y 4
+wait 16
+press Y 4
+wait 16
+press Y 4
+wait 16
+press Y 4
+wait 16
+press Y 4
+wait 16
+press Y 4
+wait 16
+press Y 4
+wait 16
+press Y 4
+wait 16
+press Y 4
+wait 16
+press Y 4
+wait 16
+press Y 4
+wait 16
+press Y 4
+wait 16
+press Y 4
+wait 16
+press Y 4
+wait 16
+press Y 4
+wait 16
+press Y 4
+wait 16
+press Y 4
+wait 16
+press Y 4
+wait 16
+press Y 4
+wait 16
+press Y 4
+wait 16
+press Y 4
+wait 16
+press Y 4
+wait 16
+press Y 4
+wait 16
+press Y 4
+wait 16
+press Y 4
+wait 16
+press Y 4
+wait 16
+press Y 4
+wait 16
+press Y 4
+wait 16
+press Y 4
+wait 16
+press Y 4
+wait 16
+press Y 4
+wait 16
+press Y 4
+wait 16
+press Y 4
+wait 16
+press Y 4
+wait 16
+press Y 4
+wait 16
+press Y 4
+wait 16
+press Y 4
+wait 16
+press Y 4
+wait 16
+press Y 4
+wait 16
+press Y 4
+wait 16
+press Y 4
+wait 16
+press Y 4
+wait 16
+press Y 4
+wait 16
+press Y 4
+wait 16
+press Y 4
+wait 16
+press Y 4
+wait 16
+press Y 4
+wait 16
+press Y 4
+wait 16
+press Y 4
+wait 16
+press Y 4
+wait 16
+press Y 4
+wait 16
+press Y 4
+wait 16
+press Y 4
+wait 16
+press Y 4
+wait 16
+press Y 4
+wait 16
+press Y 4
+wait 16
+press Y 4
+wait 16
+press Y 4
+wait 16
+press Y 4
+wait 16
+press Y 4
+wait 16
+press Y 4
+wait 16
+press Y 4
+wait 16
+press Y 4
+wait 16
+press Y 4
+wait 16
+press Y 4
+wait 16
+press Y 4
+wait 16
+press Y 4
+wait 16
+press Y 4
+wait 16
+press Y 4
+wait 16
+press Y 4
+wait 16
+press Y 4
+wait 16
+press Y 4
+wait 16
+press Y 4
+wait 16
+press Y 4
+wait 16
+press Y 4
+wait 16
+press Y 4
+wait 16
+press Y 4
+wait 16
+press Y 4
+wait 16
+press Y 4
+wait 16
+press Y 4
+wait 16
+press Y 4
+wait 16
+press Y 4
+wait 16
+press Y 4
+wait 16
+press Y 4
+wait 16
+press Y 4
+wait 16
+press Y 4
+wait 16
+press Y 4
+wait 16
+press Y 4
+wait 16
+press Y 4
+wait 16
+press Y 4
+wait 16
+press Y 4
+wait 16
+press Y 4
+wait 16
+press Y 4
+wait 16
+press Y 4
+wait 16
+press Y 4
+wait 16
+press Y 4
+wait 16
+press Y 4
+wait 16
+press Y 4
+wait 16
+press Y 4
+wait 16
+press Y 4
+wait 16
+press Y 4
+wait 16
+press Y 4
+wait 16
+press Y 4
+wait 16
+press Y 4
+wait 16
+press Y 4
+wait 16
+press Y 4
+wait 16
+press Y 4
+wait 16
+press Y 4
+wait 16
+press Y 4
+wait 16
+press Y 4
+wait 16
+press Y 4
+wait 16
+press Y 4
+wait 16
+press Y 4
+wait 16
+press Y 4
+wait 16
+press Y 4
+wait 16
+press Y 4
+wait 16
+press Y 4
+wait 16
+press Y 4
+wait 16
+press Y 4
+wait 16
+press Y 4
+wait 16
+press Y 4
+wait 16
+press Y 4
+wait 16
+press Y 4
+wait 16
+press Y 4
+wait 16
+press Y 4
+wait 16
+press Y 4
+wait 16
+press Y 4
+wait 16
+press Y 4
+wait 16
+press Y 4
+wait 16
+press Y 4
+wait 16
+press Y 4
+wait 16
+press Y 4
+wait 16
+press Y 4
+wait 16
+press Y 4
+wait 16
+press Y 4
+wait 16
+press Y 4
+wait 16
+press Y 4
+wait 16
+press Y 4
+wait 16
+press Y 4
+wait 16
+press Y 4
+wait 16
+press Y 4
+wait 16
+press Y 4
+wait 16
+press Y 4
+wait 16
+press Y 4
+wait 16
+press Y 4
+wait 16
+press Y 4
+wait 16
+press Y 4
+wait 16
+press Y 4
+wait 16
+press Y 4
+wait 16
+press Y 4
+wait 16
+press Y 4
+wait 16
+press Y 4
+wait 16
+press Y 4
+wait 16
+press Y 4
+wait 16
+press Y 4
+wait 16
+press Y 4
+wait 16
+press Y 4
+wait 16
+press Y 4
+wait 16
+press Y 4
+wait 16
+press Y 4
+wait 16
+press Y 4
+wait 16
+press Y 4
+wait 16
+press Y 4
+wait 16
+press Y 4
+wait 16
+press Y 4
+wait 16
+press Y 4
+wait 16
+press Y 4
+wait 16
+press Y 4
+wait 16
+press Y 4
+wait 16
+press Y 4
+wait 16
+press Y 4
+wait 16
+press Y 4
+wait 16
+press Y 4
+wait 16
+press Y 4
+wait 16
+press Y 4
+wait 16
+press Y 4
+wait 16
+press Y 4
+wait 16
+press Y 4
+wait 16
+press Y 4
+wait 16
+press Y 4
+wait 16
+press Y 4
+wait 16
+press Y 4
+wait 16
+press Y 4
+wait 16
+press Y 4
+wait 16
+press Y 4
+wait 16
+press Y 4
+wait 16
+press Y 4
+wait 16
+press Y 4
+wait 16
+press Y 4
+wait 16
+press Y 4
+wait 16
+press Y 4
+wait 16
+press Y 4
+wait 16
+press Y 4
+wait 16
+press Y 4
+wait 16
+press Y 4
+wait 16
+press Y 4
+wait 16
+press Y 4
+wait 16
+press Y 4
+wait 16
+press Y 4
+wait 16
+press Y 4
+wait 16
+press Y 4
+wait 16
+press Y 4
+wait 16
+press Y 4
+wait 16
+press Y 4
+wait 16
+press Y 4
+wait 16
+press Y 4
+wait 16
+press Y 4
+wait 16
+press Y 4
+wait 16
+press Y 4
+wait 16
+press Y 4
+wait 16
+press Y 4
+wait 16
+press Y 4
+wait 16
+press Y 4
+wait 16
+press Y 4
+wait 16
+press Y 4
+wait 16
+press Y 4
+wait 16
+press Y 4
+wait 16
+press Y 4
+wait 16
+press Y 4
+wait 16
+press Y 4
+wait 16
+press Y 4
+wait 16
+press Y 4
+wait 16
+press Y 4
+wait 16
+press Y 4
+wait 16
+press Y 4
+wait 16
+press Y 4
+wait 16
+press Y 4
+wait 16
+press Y 4
+wait 16
+press Y 4
+wait 16
+press Y 4
+wait 16
+press Y 4
+wait 16
+press Y 4
+wait 16
+press Y 4
+wait 16
+press Y 4
+wait 16
+press Y 4
+wait 16
+press Y 4
+wait 16
+press Y 4
+wait 16
+press Y 4
+wait 16
+press Y 4
+wait 16
+press Y 4
+wait 16
+press Y 4
+wait 16
+press Y 4
+wait 16
+press Y 4
+wait 16
+press Y 4
+wait 16
+press Y 4
+wait 16
+press Y 4
+wait 16
+press Y 4
+wait 16
+press Y 4
+wait 16
+press Y 4
+wait 16
+press Y 4
+wait 16
+press Y 4
+wait 16
+press Y 4
+wait 16
+press Y 4
+wait 16
+press Y 4
+wait 16
+press Y 4
+wait 16
+press Y 4
+wait 16
+press Y 4
+wait 16
+press Y 4
+wait 16
+press Y 4
+wait 16
+press Y 4
+wait 16
+press Y 4
+wait 16
+press Y 4
+wait 16
+press Y 4
+wait 16
+press Y 4
+wait 16
+press Y 4
+wait 16
+press Y 4
+wait 16
+press Y 4
+wait 16
+press Y 4
+wait 16
+press Y 4
+wait 16
+press Y 4
+wait 16
+press Y 4
+wait 16
+press Y 4
+wait 16
+press Y 4
+wait 16
+press Y 4
+wait 16
+press Y 4
+wait 16
+press Y 4
+wait 16
+press Y 4
+wait 16
+press Y 4
+wait 16
+press Y 4
+wait 16
+press Y 4
+wait 16
+press Y 4
+wait 16
+press Y 4
+wait 16
+press Y 4
+wait 16
+press Y 4
+wait 16
+press Y 4
+wait 16
+press Y 4
+wait 16
+press Y 4
+wait 16
+press Y 4
+wait 16
+press Y 4
+wait 16
+press Y 4
+wait 16
+press Y 4
+wait 16
+press Y 4
+wait 16
+press Y 4
+wait 16
+press Y 4
+wait 16
+press Y 4
+wait 16
+press Y 4
+wait 16
+press Y 4
+wait 16
+press Y 4
+wait 16
+press Y 4
+wait 16
+press Y 4
+wait 16
+press Y 4
+wait 16
+press Y 4
+wait 16
+press Y 4
+wait 16
+press Y 4
+wait 16
+press Y 4
+wait 16
+press Y 4
+wait 16
+press Y 4
+wait 16
+press Y 4
+wait 16
+press Y 4
+wait 16
+press Y 4
+wait 16
+press Y 4
+wait 16
+press Y 4
+wait 16
+press Y 4
+wait 16
+press Y 4
+wait 16
+press Y 4
+wait 16
+press Y 4
+wait 16
+press Y 4
+wait 16
+press Y 4
+wait 16
+press Y 4
+wait 16
+press Y 4
+wait 16
+press Y 4
+wait 16
+press Y 4
+wait 16
+press Y 4
+wait 16
+press Y 4
+wait 16
+press Y 4
+wait 16
+press Y 4
+wait 16
+press Y 4
+wait 16
+press Y 4
+wait 16
+press Y 4
+wait 16
+press Y 4
+wait 16
+press Y 4
+wait 16
+press Y 4
+wait 16
+press Y 4
+wait 16
+press Y 4
+wait 16
+press Y 4
+wait 16
+press Y 4
+wait 16
+press Y 4
+wait 16
+press Y 4
+wait 16
+press Y 4
+wait 16
+press Y 4
+wait 16
+press Y 4
+wait 16
+press Y 4
+wait 16
+press Y 4
+wait 16
+press Y 4
+wait 16
+press Y 4
+wait 16
+press Y 4
+wait 16
+press Y 4
+wait 16
+press Y 4
+wait 16
+press Y 4
+wait 16
+press Y 4
+wait 16
+press Y 4
+wait 16
+press Y 4
+wait 16
+press Y 4
+wait 16
+press Y 4
+wait 16
+press Y 4
+wait 16
+press Y 4
+wait 16
+press Y 4
+wait 16
+press Y 4
+wait 16
+press Y 4
+wait 16
+press Y 4
+wait 16
+press Y 4
+wait 16
+press Y 4
+wait 16
+press Y 4
+wait 16
+press Y 4
+wait 16
+press Y 4
+wait 16
+press Y 4
+wait 16
+press Y 4
+wait 16
+press Y 4
+wait 16
+press Y 4
+wait 16
+press Y 4
+wait 16
+press Y 4
+wait 16
+press Y 4
+wait 16
+press Y 4
+wait 16
+press Y 4
+wait 16
+press Y 4
+wait 16
+press Y 4
+wait 16
+press Y 4
+wait 16
+press Y 4
+wait 16
+press Y 4
+wait 16
+press Y 4
+wait 16
+press Y 4
+wait 16
+press Y 4
+wait 16
+press Y 4
+wait 16
+press Y 4
+wait 16
+press Y 4
+wait 16
+press Y 4
+wait 16
+press Y 4
+wait 16
+press Y 4
+wait 16
+press Y 4
+wait 16
+press Y 4
+wait 16
+press Y 4
+wait 16
+press Y 4
+wait 16
+press Y 4
+wait 16
+press Y 4
+wait 16
+press Y 4
+wait 16
+press Y 4
+wait 16
+press Y 4
+wait 16
+press Y 4
+wait 16
+press Y 4
+wait 16
+press Y 4
+wait 16
+press Y 4
+wait 16
+press Y 4
+wait 16
+press Y 4
+wait 16
+press Y 4
+wait 16
+press Y 4
+wait 16
+press Y 4
+wait 16
+press Y 4
+wait 16
+press Y 4
+wait 16
+press Y 4
+wait 16
+press Y 4
+wait 16
+press Y 4
+wait 16
+press Y 4
+wait 16
+press Y 4
+wait 16
+press Y 4
+wait 16
+press Y 4
+wait 16
+press Y 4
+wait 16
+press Y 4
+wait 16
+press Y 4
+wait 16
+press Y 4
+wait 16
+press Y 4
+wait 16
+press Y 4
+wait 16
+press Y 4
+wait 16
+press Y 4
+wait 16
+press Y 4
+wait 16
+press Y 4
+wait 16
+press Y 4
+wait 16
+press Y 4
+wait 16
+press Y 4
+wait 16
+press Y 4
+wait 16
+press Y 4
+wait 16
+press Y 4
+wait 16
+press Y 4
+wait 16
+press Y 4
+wait 16
+press Y 4
+wait 16
+press Y 4
+wait 16
+press Y 4
+wait 16
+press Y 4
+wait 16
+press Y 4
+wait 16
+press Y 4
+wait 16
+press Y 4
+wait 16
+press Y 4
+wait 16
+press Y 4
+wait 16
+press Y 4
+wait 16
+press Y 4
+wait 16
+press Y 4
+wait 16
+press Y 4
+wait 16
+press Y 4
+wait 16
+press Y 4
+wait 16
+press Y 4
+wait 16
+press Y 4
+wait 16
+press Y 4
+wait 16
+press Y 4
+wait 16
+press Y 4
+wait 16
+press Y 4
+wait 16
+press Y 4
+wait 16
+press Y 4
+wait 16
+press Y 4
+wait 16
+press Y 4
+wait 16
+press Y 4
+wait 16
+press Y 4
+wait 16
+press Y 4
+wait 16
+press Y 4
+wait 16
+press Y 4
+wait 16
+press Y 4
+wait 16
+press Y 4
+wait 16
+press Y 4
+wait 16
+press Y 4
+wait 16
+press Y 4
+wait 16
+press Y 4
+wait 16
+press Y 4
+wait 16
+press Y 4
+wait 16
+press Y 4
+wait 16
+press Y 4
+wait 16
+press Y 4
+wait 16
+press Y 4
+wait 16
+press Y 4
+wait 16
+press Y 4
+wait 16
+press Y 4
+wait 16
+press Y 4
+wait 16
+press Y 4
+wait 16
+press Y 4
+wait 16
+press Y 4
+wait 16
+press Y 4
+wait 16
+press Y 4
+wait 16
+press Y 4
+wait 16
+press Y 4
+wait 16
+press Y 4
+wait 16
+press Y 4
+wait 16
+press Y 4
+wait 16
+press Y 4
+wait 16
+press Y 4
+wait 16
+press Y 4
+wait 16
+press Y 4
+wait 16
+press Y 4
+wait 16
+press Y 4
+wait 16
+press Y 4
+wait 16
+press Y 4
+wait 16
+press Y 4
+wait 16
+press Y 4
+wait 16
+press Y 4
+wait 16
+press Y 4
+wait 16
+press Y 4
+wait 16
+press Y 4
+wait 16
+press Y 4
+wait 16
+press Y 4
+wait 16
+press Y 4
+wait 16
+press Y 4
+wait 16
+press Y 4
+wait 16
+press Y 4
+wait 16
+press Y 4
+wait 16
+press Y 4
+wait 16
+press Y 4
+wait 16
+press Y 4
+wait 16
+press Y 4
+wait 16
+press Y 4
+wait 16
+press Y 4
+wait 16
+press Y 4
+wait 16
+press Y 4
+wait 16
+press Y 4
+wait 16
+press Y 4
+wait 16
+press Y 4
+wait 16
+press Y 4
+wait 16
+press Y 4
+wait 16
+press Y 4
+wait 16
+press Y 4
+wait 16
+press Y 4
+wait 16
+press Y 4
+wait 16
+press Y 4
+wait 16
+press Y 4
+wait 16
+press Y 4
+wait 16
+press Y 4
+wait 16
+press Y 4
+wait 16
+press Y 4
+wait 16
+press Y 4
+wait 16
+press Y 4
+wait 16
+press Y 4
+wait 16
+press Y 4
+wait 16
+press Y 4
+wait 16
+press Y 4
+wait 16
+press Y 4
+wait 16
+press Y 4
+wait 16
+press Y 4
+wait 16
+press Y 4
+wait 16
+press Y 4
+wait 16
+press Y 4
+wait 16
+press Y 4
+wait 16
+press Y 4
+wait 16
+press Y 4
+wait 16
+press Y 4
+wait 16
+press Y 4
+wait 16
+press Y 4
+wait 16
+press Y 4
+wait 16
+press Y 4
+wait 16
+press Y 4
+wait 16
+press Y 4
+wait 16
+press Y 4
+wait 16
+press Y 4
+wait 16
+press Y 4
+wait 16
+press Y 4
+wait 16
+press Y 4
+wait 16
+press Y 4
+wait 16
+press Y 4
+wait 16
+press Y 4
+wait 16
+press Y 4
+wait 16
+press Y 4
+wait 16
+press Y 4
+wait 16
+press Y 4
+wait 16
+press Y 4
+wait 16
+press Y 4
+wait 16
+press Y 4
+wait 16
+press Y 4
+wait 16
+press Y 4
+wait 16
+press Y 4
+wait 16
+press Y 4
+wait 16
+press Y 4
+wait 16
+press Y 4
+wait 16
+press Y 4
+wait 16
+press Y 4
+wait 16
+press Y 4
+wait 16
+press Y 4
+wait 16
+press Y 4
+wait 16
+press Y 4
+wait 16
+press Y 4
+wait 16
+press Y 4
+wait 16
+press Y 4
+wait 16
+press Y 4
+wait 16
+press Y 4
+wait 16
+press Y 4
+wait 16
+press Y 4
+wait 16
+press Y 4
+wait 16
+press Y 4
+wait 16
+press Y 4
+wait 16
+press Y 4
+wait 16
+press Y 4
+wait 16
+press Y 4
+wait 16
+press Y 4
+wait 16
+press Y 4
+wait 16
+press Y 4
+wait 16
+press Y 4
+wait 16
+press Y 4
+wait 16
+press Y 4
+wait 16
+press Y 4
+wait 16
+press Y 4
+wait 16
+press Y 4
+wait 16
+press Y 4
+wait 16
+press Y 4
+wait 16
+press Y 4
+wait 16
+press Y 4
+wait 16
+press Y 4
+wait 16
+press Y 4
+wait 16
+press Y 4
+wait 16
+press Y 4
+wait 16
+press Y 4
+wait 16
+press Y 4
+wait 16
+press Y 4
+wait 16
+press Y 4
+wait 16
+press Y 4
+wait 16
+press Y 4
+wait 16
+press Y 4
+wait 16
+press Y 4
+wait 16
+press Y 4
+wait 16
+press Y 4
+wait 16
+press Y 4
+wait 16
+press Y 4
+wait 16
+press Y 4
+wait 16
+press Y 4
+wait 16
+press Y 4
+wait 16
+press Y 4
+wait 16
+press Y 4
+wait 16
+press Y 4
+wait 16
+press Y 4
+wait 16
+press Y 4
+wait 16
+press Y 4
+wait 16
+press Y 4
+wait 16
+press Y 4
+wait 16
+press Y 4
+wait 16
+press Y 4
+wait 16
+press Y 4
+wait 16
+press Y 4
+wait 16
+press Y 4
+wait 16
+press Y 4
+wait 16
+press Y 4
+wait 16
+press Y 4
+wait 16
+press Y 4
+wait 16
+press Y 4
+wait 16
+press Y 4
+wait 16
+press Y 4
+wait 16
+press Y 4
+wait 16
+press Y 4
+wait 16
+press Y 4
+wait 16
+press Y 4
+wait 16
+press Y 4
+wait 16
+press Y 4
+wait 16
+press Y 4
+wait 16
+press Y 4
+wait 16
+press Y 4
+wait 16
+press Y 4
+wait 16
+press Y 4
+wait 16
+press Y 4
+wait 16
+press Y 4
+wait 16
+press Y 4
+wait 16
+press Y 4
+wait 16
+press Y 4
+wait 16
+press Y 4
+wait 16
+press Y 4
+wait 16
+press Y 4
+wait 16
+press Y 4
+wait 16
+press Y 4
+wait 16
+press Y 4
+wait 16
+press Y 4
+wait 16
+press Y 4
+wait 16
+press Y 4
+wait 16
+press Y 4
+wait 16
+press Y 4
+wait 16
+press Y 4
+wait 16
+press Y 4
+wait 16
+press Y 4
+wait 16
+press Y 4
+wait 16
+press Y 4
+wait 16
+press Y 4
+wait 16
+press Y 4
+wait 16
+press Y 4
+wait 16
+press Y 4
+wait 16
+press Y 4
+wait 16
+press Y 4
+wait 16
+press Y 4
+wait 16
+press Y 4
+wait 16
+press Y 4
+wait 16
+press Y 4
+wait 16
+press Y 4
+wait 16
+press Y 4
+wait 16
+press Y 4
+wait 16
+press Y 4
+wait 16
+press Y 4
+wait 16
+press Y 4
+wait 16
+press Y 4
+wait 16
+press Y 4
+wait 16
+press Y 4
+wait 16
+press Y 4
+wait 16
+press Y 4
+wait 16
+press Y 4
+wait 16
+press Y 4
+wait 16
+press Y 4
+wait 16
+press Y 4
+wait 16
+press Y 4
+wait 16
+press Y 4
+wait 16
+press Y 4
+wait 16
+press Y 4
+wait 16
+press Y 4
+wait 16
+press Y 4
+wait 16
+press Y 4
+wait 16
+press Y 4
+wait 16
+press Y 4
+wait 16
+press Y 4
+wait 16
+press Y 4
+wait 16
+press Y 4
+wait 16
+press Y 4
+wait 16
+press Y 4
+wait 16
+press Y 4
+wait 16
+press Y 4
+wait 16
+press Y 4
+wait 16
+press Y 4
+wait 16
+press Y 4
+wait 16
+press Y 4
+wait 16
+press Y 4
+wait 16
+press Y 4
+wait 16
+press Y 4
+wait 16
+press Y 4
+wait 16
+press Y 4
+wait 16
+press Y 4
+wait 16

@@ -11,6 +11,7 @@
 .include "native.inc"
 .include "ram.inc"
 .include "homes.inc"
+.include "ovl.inc"
 
 .export Native_CopyTileBlockToVram, NativeMapWrite, BatShape, NativeFoldHV, NativeMapRebuild
 
@@ -287,9 +288,9 @@ MapPut:
 Bit8:
     .byte $01, $02, $04, $08, $10, $20, $40, $80, $01, $02, $04, $08, $10, $20, $40, $80
 
-; CopyTileBlockToVram (0255:000): one 4 x 4 block of BAT entries from the block graphics (bank base + $0B, plus
-; the carry, through MPR6: 32 bytes a block from $C000) to the BAT at zTemp10-11, four to a row, a row down
-; (64 words) after each four. Entry: A the block, C the carry into the bank, zTemp10-11 the BAT address. Exit:
+; CopyTileBlockToVram (0255:000): one 4 x 4 block of the stage's background (bank base + $0B, plus the carry,
+; through MPR6: 32 bytes a block from $C000) to BG1's map at zTemp10-11, four to a row, a row down (64 words) after
+; each four. The block's entries are SNES ones, converted at build time (MAPDATA); straight into the SNES's map. Entry: A the block, C the carry into the bank, zTemp10-11 the BAT address. Exit:
 ; A $10, N 0, Z 1, C 1, Y $20; X kept; zTemp10-11 four rows on, zTemp12/zProduct0 the block's pointer,
 ; zMultiplierHi $10.
 CB_Src = $00                    ; 3: the block's bytes in their home (the native direct page, I-RAM $0300)
@@ -349,18 +350,31 @@ Native_CopyTileBlockToVram:
     .i16
     lda #$0300
     tcd
-    lda f:zTemp12               ; the pointer, $C000 + 32 x block: its offset in the bank's home
+    lda f:BatShape              ; the stage's BAT is 64 x 64: a BAT place is the SNES map's (MapPut)
+    and #$0007
+    cmp #$0005
+    beq :+
+    jsl NativeTrap
+    .word $FFC1
+:   lda f:zTemp12               ; the pointer, $C000 + 32 x block: the block's SNES entries in MAPDATA
     and #$1FFF
     clc
-    adc #.loword(Home_73_6)
+    adc #.loword(MAPDATA)
     sta z:CB_Src
     sep #$20
     .a8
     lda f:NativeScratch+12
     cmp #$74
-    lda #^Home_73_6
+    lda #^MAPDATA
     bcc :+
-    lda #^Home_74_6
+    rep #$21
+    .a16
+    lda z:CB_Src
+    adc #$2000                  ; bank $74's, after $73's
+    sta z:CB_Src
+    sep #$20
+    .a8
+    lda #^(MAPDATA + $2000)
 :   sta z:CB_Src+2
     rep #$20
     .a16
@@ -370,8 +384,9 @@ Native_CopyTileBlockToVram:
     and #$0FFF
     tax
 @word:
-    lda [CB_Src],y
-    jsr NativeMapWrite
+    lda [CB_Src],y              ; the SNES entry, converted at build time (ncart.py)
+    sta f:NativeScratch+14
+    jsr MapPut
     inx
     iny
     iny

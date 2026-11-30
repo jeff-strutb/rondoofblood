@@ -208,6 +208,17 @@ def main():
     for b in range(layout.OVL_FIRST, layout.OVL_FIRST + layout.OVL_COUNT):
         at = ovl + (b - layout.OVL_FIRST) * 0x2000
         rom[at:at + 0x2000] = bank_bytes(b)
+    # the stage's blocks as SNES BG1 entries (step 3: layout.MAPDATA): each PC Engine BAT entry (tile in bits 0-11,
+    # palette in 12-15) as the SNES's (tile - $100 in bits 0-9: the background's cells $100-$4FF are BG1's 1,024;
+    # palette AND 7 in bits 10-12)
+    for i, b in enumerate(layout.MAPDATA_BANKS):
+        src = bank_bytes(b)
+        out = bytearray(0x2000)
+        for j in range(0, 0x2000, 2):
+            w = src[j] | src[j + 1] << 8
+            e = (((w & 0xFFF) - 0x100) & 0x3FF) | (((w >> 12) & 7) << 10)
+            out[j], out[j + 1] = e & 0xFF, e >> 8
+        rom[layout.MAPDATA_ROM + i * 0x2000:layout.MAPDATA_ROM + (i + 1) * 0x2000] = out
     rom[vbase:vbase + len(blob)] = blob
     rom[cell_masks:cell_masks + len(masks)] = masks
     rom[spc_at:spc_at + len(spc)] = spc

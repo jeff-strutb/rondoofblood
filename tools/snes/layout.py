@@ -30,6 +30,11 @@ ROM_LAYOUT_BANKS = 8
 OVL_FIRST = 0x68
 OVL_COUNT = 24
 
+# the background map's data in SNES form (step 3): the stage's block graphics (PC Engine banks $73 and $74, 4 x 4 BAT
+# entries a block) as SNES BG1 entries, converted at build time (ncart.py), in bank order
+MAPDATA_BANKS = (0x73, 0x74)
+MAPDATA_SIZE = 0x2000 * len(MAPDATA_BANKS)
+
 
 class Rom:
     def __init__(self):
@@ -60,6 +65,7 @@ def fixed():
     bw40 = rom.take("BW40", BANK)
     rom_layout = rom.take("ROM_LAYOUT", ROM_LAYOUT_BANKS * BANK)
     ovl = rom.take("OVL", OVL_COUNT * 0x2000)
+    rom.take("MAPDATA", MAPDATA_SIZE)
     return rom, code, bw40, rom_layout, ovl
 
 
@@ -70,5 +76,7 @@ OVL = (Rom.bank(_ovl) << 16) | (_ovl & 0xFFFF)  # the SNES address of PC Engine 
 def ovl_address(bank, addr):
     """The SNES address of the PC Engine's (bank, logical address) in OVL."""
     return OVL + (bank - OVL_FIRST) * 0x2000 + (addr & 0x1FFF)
+MAPDATA_ROM = [at for n, at, _ in _rom.items if n == "MAPDATA"][0]
+MAPDATA = (Rom.bank(MAPDATA_ROM) << 16) | (MAPDATA_ROM & 0xFFFF)   # its SNES address
 ROM_LAYOUT_FIRST = Rom.bank(_layout)        # native.py: the first ROM layout bank
 BW40_IMAGE = ((Rom.bank(_bw40)) << 16) | 0x2000     # bank $40's $2000-$DFFF at boot: at its logical offsets

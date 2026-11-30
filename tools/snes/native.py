@@ -1358,6 +1358,16 @@ SOUND_CALLERS = {"RichterInvincibleTick", "EnterStageState", "StagePauseCdThenSt
                  "FlyInAndAnnounce025B", "ModeAttractPlay", "StageFadeTimer", "StageDoorTouched",
                  "StepScrollThenMoveOrFadeOut"}
 
+# The routines that wait on an animation's end (RichterAnimationWait, 01BB:659, and RichterObjectAnimationWait,
+# 01C0:240, return past their caller while it runs): hand-ported (native/playerwait.s), so the work after the wait
+# runs. codemap counts a routine that pulls its caller's return address as one that never returns, so the code after
+# those calls was not translated (the crouch never ended: Richter stayed in state 2, step 3).
+ANIMATION_WAITERS = {"RichterStandStep1", "RichterCrouchStep1", "RichterCrouchStep3", "RichterCrouchStep4",
+                     "RichterStateFall", "RichterAirStep1", "RichterAirStep2", "RichterStateLandCrouch",
+                     "RichterClimbStep1", "RichterHurtThrownLanded", "RichterDeathPieceFly", "RichterCompanionKind1",
+                     "RichterKind9Frame", "RichterKind6Hold", "RichterKind6Wait", "RichterKind6Fade",
+                     "RichterKind4Splash", "RichterKind18Fly"}
+
 # The banks the native routines read, by the window the original reads them through: their homes go to homes.inc.
 NATIVE_HOMES = [(0x73, 6), (0x74, 6),       # CopyTileBlockToVram's block graphics: base + $0B (+1), MPR6
                 (0x79, 6)]                  # BlendStageTileRows's colour rows (StageTileRows, $C534): MPR6 $79
@@ -1369,7 +1379,7 @@ NATIVE_STATES = {"Frame": (0x6C, 0x6F, 0x74)}   # the frame interrupt's overlay 
 FORCE_NATIVE = filed_names("audio/adpcm.s", "audio/adpcm_read.s", "audio/sound_calls.s", "audio/sound_driver.s",
                            "system/disc_load.s") | {"VramListFromTableC",
                                                     # the sprite writer, hand-ported whole (objsprites.s, PLAN 4c)
-                                                    "loose_0261_000"} | SOUND_CALLERS
+                                                    "loose_0261_000"} | SOUND_CALLERS | ANIMATION_WAITERS
 
 
 def main():

@@ -154,79 +154,79 @@ static CardExit note_body(Reader *r, uint8_t note)
 {
     uint8_t set = r->set;
     uint8_t y = r->y;
-    uint8_t x;
-    uint8_t a;
+    uint8_t kept;       /* the second number of the step at hand (a count, the next byte, the kind): X at an exit */
+    uint8_t amount;     /* the number being worked out: a length, the gate, then the note */
     uint8_t value;
     uint8_t length;
     bool c = false;
     Sum sum;
 
-    x = RD8_IDX(COLUMN(set, length_unit), y);
-    if (x != 0) {
-        a = (uint8_t)((note & LENGTH_BITS) + 1);
+    kept = RD8_IDX(COLUMN(set, length_unit), y);
+    if (kept != 0) {
+        amount = (uint8_t)((note & LENGTH_BITS) + 1);
         value = RD8_IDX(COLUMN(set, length_unit), y);
-        c = a >= value;
+        c = amount >= value;
         if (!c) {
-            uint8_t swap = a;
+            uint8_t swap = amount;     /* the larger of the two is added up, the smaller counts */
 
-            a = x;
-            x = swap;
+            amount = kept;
+            kept = swap;
         }
-        WR8(CZP->psg_work.lo, a);
+        WR8(CZP->psg_work.lo, amount);
         c = false;
         for (;;) {
-            x--;
-            if (x == 0) {
+            kept--;
+            if (kept == 0) {
                 break;
             }
             value = RD8(CZP->psg_work.lo);
-            sum = add8(a, value, c);
-            a = sum.value;
+            sum = add8(amount, value, c);
+            amount = sum.value;
             c = sum.carry;
             reader_v(r, sum.overflow);
         }
     } else {
-        a = operand();
+        amount = operand();
         step_pair(ADDR_OF8(CZP->psg_ptr.lo));
     }
-    WR8_IDX(COLUMN(set, length_left), y, a);
-    length = a;
-    x = operand();
-    a = length;
-    c = x >= COMMAND_TIE;
-    if (x != COMMAND_TIE) {
-        WR8(CZP->psg_work.lo, (uint8_t)(a >> 3));
+    WR8_IDX(COLUMN(set, length_left), y, amount);
+    length = amount;
+    kept = operand();
+    amount = length;
+    c = kept >= COMMAND_TIE;
+    if (kept != COMMAND_TIE) {
+        WR8(CZP->psg_work.lo, (uint8_t)(amount >> 3));
         c = true;
-        a = RD8_IDX(COLUMN(set, length_left), y);
-        x = RD8_IDX(COLUMN(set, quantize), y);
-        while (x != 0) {
+        amount = RD8_IDX(COLUMN(set, length_left), y);
+        kept = RD8_IDX(COLUMN(set, quantize), y);
+        while (kept != 0) {
             value = RD8(CZP->psg_work.lo);
-            sum = sub8(a, value, c);
-            a = sum.value;
+            sum = sub8(amount, value, c);
+            amount = sum.value;
             c = sum.carry;
             reader_v(r, sum.overflow);
-            x--;
+            kept--;
         }
     }
-    WR8_IDX(COLUMN(set, gate_left), y, a);
-    a = (uint8_t)(pull8() & NOTE_BITS);
-    if (a == 0) {
-        return note_state_body(r, 0, x, c);
+    WR8_IDX(COLUMN(set, gate_left), y, amount);
+    amount = (uint8_t)(pull8() & NOTE_BITS);
+    if (amount == 0) {
+        return note_state_body(r, 0, kept, c);
     }
-    sum = sub8(a, NOTE_FIRST, true);
+    sum = sub8(amount, NOTE_FIRST, true);
     reader_v(r, sum.overflow);
-    a = (uint8_t)(sum.value >> 3);
+    amount = (uint8_t)(sum.value >> 3);
     c = (sum.value & 0x04) != 0;
     value = (uint8_t)(RD8_IDX(COLUMN(set, kind), y) & KIND_BITS);
-    x = value;
+    kept = value;
     if (value == 0) {
-        return note_tone_body(r, a);
+        return note_tone_body(r, amount);
     }
-    if (x == KIND_PERCUSSION) {
+    if (kept == KIND_PERCUSSION) {
         Sum high;
 
         value = RD8(CRAM->psg_pc_table.lo);
-        sum = add8(a, value, false);
+        sum = add8(amount, value, false);
         WR8(CZP->psg_work.lo, sum.value);
         value = RD8(CRAM->psg_pc_table.hi);
         high = add8(0, value, sum.carry);
@@ -237,16 +237,16 @@ static CardExit note_body(Reader *r, uint8_t note)
         step_pair(ADDR_OF8(CZP->psg_work.lo));
         value = RD8_PTR(CZP->psg_work.lo);
         WR8_IDX(COLUMN(set, drum_hi), y, value);
-        return note_start_body(r, x);
+        return note_start_body(r, kept);
     }
     if (y < NOISE_CHANNEL) {
-        return note_tone_body(r, a);
+        return note_tone_body(r, amount);
     }
     value = RD8_IDX(COLUMN(set, transpose), y);
-    sum = add8(a, value, false);
+    sum = add8(amount, value, false);
     reader_v(r, sum.overflow);
     WR8_IDX(NOISE_COL(set), y, (uint8_t)(sum.value >> 1));
-    return note_start_body(r, x);
+    return note_start_body(r, kept);
 }
 
 /* ------------------------------------------------------------------------------------------------- the commands' bodies */

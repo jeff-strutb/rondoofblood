@@ -122,22 +122,22 @@ void abi_psg_main_fade_tick(void)
 static CardExit wave_offset_body(uint8_t number)
 {
     CardExit e = { 0 };
-    uint8_t a = number;
+    uint8_t high = number;
     uint8_t low = 0;
     uint8_t carry;
     uint8_t value;
 
     WR8(CZP->psg_ptr.lo, 0);
     for (int i = 0; i < 3; i++) {
-        carry = (uint8_t)(a & 1);
-        a = (uint8_t)(a >> 1);
+        carry = (uint8_t)(high & 1);
+        high = (uint8_t)(high >> 1);
         value = RD8(CZP->psg_ptr.lo);
         low = (uint8_t)((carry << 7) | (value >> 1));
         WR8(CZP->psg_ptr.lo, low);
         e.c = (value & 1) != 0;
     }
-    WR8(CZP->psg_ptr.hi, a);
-    e.a = a;
+    WR8(CZP->psg_ptr.hi, high);
+    e.a = high;
     e.n = (low & 0x80) != 0;
     e.z = low == 0;
     e.set_a = e.set_n = e.set_z = e.set_c = true;
@@ -205,7 +205,7 @@ static CardExit write_channel(uint8_t set, uint8_t channel)
     CardExit e = { 0 };
     uint8_t value;
     uint8_t state;
-    uint8_t a;
+    uint8_t shown;
     bool noise = false;
     Sum sum;
 
@@ -239,14 +239,14 @@ static CardExit write_channel(uint8_t set, uint8_t channel)
             return e;
     }
     value = RD8_IDX(COLUMN(set, wave), channel);
-    a = value;
+    shown = value;
     if ((value & 0x80) == 0) {
         uint8_t number;
         CardExit step;
 
-        a = (uint8_t)(value | 0x80);
-        WR8_IDX(COLUMN(set, wave), channel, a);
-        number = (uint8_t)(a & 0x7F);
+        shown = (uint8_t)(value | 0x80);
+        WR8_IDX(COLUMN(set, wave), channel, shown);
+        number = (uint8_t)(shown & 0x7F);
         if (number < WAVE_BUILT_IN_COUNT) {
             jsr_push(set ? 0xCC8C : 0xD68E);
             step = set ? psg_main_wave_offset(number) : psg_sub_wave_offset(number);
@@ -264,41 +264,41 @@ static CardExit write_channel(uint8_t set, uint8_t channel)
         WR8(CPSGP->control, 0x40);
         WR8(CPSGP->control, 0);
         for (uint8_t y = 0; y < WAVE_BYTES; y++) {
-            a = RD8_PTR_Y(CZP->psg_ptr.lo, y);
-            WR8(CPSGP->wave, a);
+            shown = RD8_PTR_Y(CZP->psg_ptr.lo, y);
+            WR8(CPSGP->wave, shown);
         }
         e = with_y(with_c(e, true), WAVE_BYTES);
-        e.a = a;
+        e.a = shown;
     }
     if (channel >= 4) {
         value = RD8_IDX(NOISE_COL(set), channel);
-        a = value;
+        shown = value;
         if ((value & 0x80) == 0) {
-            a = (uint8_t)(value | 0x80);
-            WR8(CPSGP->noise, a);
+            shown = (uint8_t)(value | 0x80);
+            WR8(CPSGP->noise, shown);
             noise = true;
         }
     }
     if (!noise) {
         WR8(CPSGP->noise, 0);
-        a = RD8_IDX(COLUMN(set, freq_lo), channel);
-        WR8(CPSGP->freq_lo, a);
-        a = RD8_IDX(COLUMN(set, freq_hi), channel);
-        WR8(CPSGP->freq_hi, a);
+        shown = RD8_IDX(COLUMN(set, freq_lo), channel);
+        WR8(CPSGP->freq_lo, shown);
+        shown = RD8_IDX(COLUMN(set, freq_hi), channel);
+        WR8(CPSGP->freq_hi, shown);
     }
-    a = RD8_IDX(COLUMN(set, balance), channel);
-    WR8(CPSGP->balance, a);
+    shown = RD8_IDX(COLUMN(set, balance), channel);
+    WR8(CPSGP->balance, shown);
     value = RD8_IDX(COLUMN(set, volume_out), channel);
-    a = rd8(FIELD(set, fade_ticks));
-    sum = sub8(value, a, true);
+    shown = rd8(FIELD(set, fade_ticks));
+    sum = sub8(value, shown, true);
     if (sum.value == 0 || (sum.value & 0x80) != 0) {
         WR8(CPSGP->control, 0);
-        a = sum.value;
+        shown = sum.value;
     } else {
-        a = (uint8_t)(sum.value | 0x80);
-        WR8(CPSGP->control, a);
+        shown = (uint8_t)(sum.value | 0x80);
+        WR8(CPSGP->control, shown);
     }
-    e.a = a;
+    e.a = shown;
     e.set_a = true;
     return with_v(with_c(e, sum.carry), sum.overflow);
 }

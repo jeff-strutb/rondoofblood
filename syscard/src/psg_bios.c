@@ -382,16 +382,16 @@ void abi_psg_play(void)
 /* The mask of a track's playing channels, channel 5 first into bit 5: what psg_mstat and psg_sstat leave once they count. */
 static CardExit channel_mask(uint16_t state)
 {
-    uint8_t a = 0;
-    uint8_t y = 0;
-    bool carry = false;
+    uint8_t playing = 0;
+    uint8_t state_byte = 0;
+    bool out = false;
 
     for (int x = CHANNELS - 1; x >= 0; x--) {
-        y = RD8_IDX(state, x);
-        carry = (a & 0x80) != 0;
-        a = (uint8_t)((a << 1) | (y != 0 ? 1 : 0));
+        state_byte = RD8_IDX(state, x);
+        out = (playing & 0x80) != 0;
+        playing = (uint8_t)((playing << 1) | (state_byte != 0 ? 1 : 0));
     }
-    return with_c(with_y(with_x(exit_a(a), 0xFF), y), carry);
+    return with_c(with_y(with_x(exit_a(playing), 0xFF), state_byte), out);
 }
 
 /*
@@ -455,14 +455,14 @@ void abi_psg_sstat(void)
 }
 
 /* The stop mask moved on a channel: shifted right, bit 7 (stop all) kept by setting it again from bit 6. BIT #$40 leaves V 1. */
-static uint8_t next_mask(uint8_t y)
+static uint8_t next_mask(uint8_t mask)
 {
-    uint8_t a = (uint8_t)(y >> 1);
+    uint8_t next = (uint8_t)(mask >> 1);
 
-    if ((a & 0x40) != 0) {
-        a = (uint8_t)(a | STOP_ALL);
+    if ((next & 0x40) != 0) {
+        next = (uint8_t)(next | STOP_ALL);
     }
-    return a;
+    return next;
 }
 
 /* What the stop loops leave: A and Y the last mask, X 6, N 0, Z and C 1 from CPX #6, V 1 from the BIT. */
@@ -491,7 +491,7 @@ static CardExit stop_exit(uint8_t y)
 CardExit psg_mstop(uint8_t mask)
 {
     uint8_t mode = RD8(CRAM->psg_mode);
-    uint8_t y = mask;
+    uint8_t rest = mask;
     uint8_t value;
 
     if (mode == MODE_SUB_ONLY) {
@@ -501,7 +501,7 @@ CardExit psg_mstop(uint8_t mask)
         e.set_a = true;
         return e;
     }
-    if ((y & STOP_ALL) != 0) {
+    if ((rest & STOP_ALL) != 0) {
         value = RD8(CRAM->psg_status);
         WR8(CRAM->psg_status, (uint8_t)(value | STATUS_MAIN_IDLE));
     }
@@ -510,8 +510,8 @@ CardExit psg_mstop(uint8_t mask)
         if (value != 0) {
             bool stop = true;
 
-            if ((y & STOP_ALL) == 0) {
-                stop = (y & 1) != 0;
+            if ((rest & STOP_ALL) == 0) {
+                stop = (rest & 1) != 0;
                 if (stop) {
                     WR8_IDX(COL(CPSGMAIN->state), x, 0);
                 }
@@ -527,9 +527,9 @@ CardExit psg_mstop(uint8_t mask)
                 }
             }
         }
-        y = next_mask(y);
+        rest = next_mask(rest);
     }
-    return stop_exit(y);
+    return stop_exit(rest);
 }
 
 void abi_psg_mstop(void)
@@ -553,7 +553,7 @@ void abi_psg_mstop(void)
 CardExit psg_sstop(uint8_t mask)
 {
     uint8_t mode = RD8(CRAM->psg_mode);
-    uint8_t y = mask;
+    uint8_t rest = mask;
     uint8_t value;
 
     if (mode == 0) {
@@ -563,7 +563,7 @@ CardExit psg_sstop(uint8_t mask)
         e.set_a = true;
         return e;
     }
-    if ((y & STOP_ALL) != 0) {
+    if ((rest & STOP_ALL) != 0) {
         value = RD8(CRAM->psg_status);
         WR8(CRAM->psg_status, (uint8_t)(value | STATUS_SUB_IDLE));
     }
@@ -572,10 +572,10 @@ CardExit psg_sstop(uint8_t mask)
         if (value != 0) {
             bool stop = true;
 
-            if ((y & STOP_ALL) != 0) {
+            if ((rest & STOP_ALL) != 0) {
                 WR8_IDX(COL(CPSGSUB->state), x, CHANNEL_PAUSED);
             } else {
-                stop = (y & 1) != 0;
+                stop = (rest & 1) != 0;
                 if (stop) {
                     WR8_IDX(COL(CPSGSUB->state), x, 0);
                 }
@@ -596,9 +596,9 @@ CardExit psg_sstop(uint8_t mask)
                 }
             }
         }
-        y = next_mask(y);
+        rest = next_mask(rest);
     }
-    return stop_exit(y);
+    return stop_exit(rest);
 }
 
 void abi_psg_sstop(void)
@@ -659,9 +659,9 @@ CardExit psg_mvoff(uint8_t mask)
 {
     CardExit e;
     uint8_t mode = RD8(CRAM->psg_mode);
-    uint8_t a = mask;
-    uint8_t y = 0;
-    bool y_set = false;
+    uint8_t rest = mask;
+    uint8_t last = 0;
+    bool saw = false;
 
     if (mode == MODE_SUB_ONLY) {
         e = with_x(exit_cmp_index(mode, MODE_SUB_ONLY), mode);
@@ -670,34 +670,34 @@ CardExit psg_mvoff(uint8_t mask)
         return e;
     }
     for (uint8_t x = 0; x < CHANNELS; x++) {
-        bool carry = (a & 1) != 0;
+        bool carry = (rest & 1) != 0;
 
-        a = (uint8_t)(a >> 1);
+        rest = (uint8_t)(rest >> 1);
         if (!carry) {
             continue;
         }
-        y = RD8_IDX(COL(CPSGMAIN->state), x);
-        y_set = true;
-        if (y == 0) {
+        last = RD8_IDX(COL(CPSGMAIN->state), x);
+        saw = true;
+        if (last == 0) {
             continue;
         }
-        y = CHANNEL_PAUSED;
+        last = CHANNEL_PAUSED;
         WR8_IDX(COL(CPSGMAIN->state), x, CHANNEL_PAUSED);
-        y = RD8(CRAM->psg_mode);
-        if (y != 0) {
-            y = RD8_IDX(COL(CPSGSUB->state), x);
-            if (y == CHANNEL_PLAYING) {
+        last = RD8(CRAM->psg_mode);
+        if (last != 0) {
+            last = RD8_IDX(COL(CPSGSUB->state), x);
+            if (last == CHANNEL_PLAYING) {
                 continue;
             }
         }
         key_off(x);
     }
     e = with_c(exit_cmp_index(CHANNELS, CHANNELS), true);
-    e.a = a;
+    e.a = rest;
     e.x = CHANNELS;
     e.set_a = e.set_x = true;
-    if (y_set) {
-        e = with_y(e, y);
+    if (saw) {
+        e = with_y(e, last);
     }
     return e;
 }

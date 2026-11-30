@@ -18,6 +18,10 @@
  *   wram NAME       S-CPU work RAM (128 KB) as DIR/NAME.wram
  *   poke BB:AAAA V [N]  write byte V (hex) at BB:AAAA through the S-CPU bus; with N, before each of N frames run
  *   reset           the console's reset (retro_reset): the cart's RAM and BW-RAM kept, as on the cart
+ *   padgame G0 G1 B[+B]  from then on, the buttons held (with any the other commands hold) while the game frame is
+ *                   in G0..G1-1: the game frame counted as sprram.py counts it, from the stage's mode (zGameMode 5,
+ *                   I-RAM $3030) by zFrameTick ($3032) steps, read through the bus after every frame; so an input
+ *                   is the same by game frame however the cart's frames fall against the console's
  *   trace NAME A N [A2 N2]  from then on, after every frame, the bus's bytes A..A+N-1 (and A2..) appended to
  *                   DIR/NAME.trc (hex addresses and lengths)
  * Memory is read through the core's S-CPU bus between frames (I-RAM, BW-RAM: no side effects).
@@ -35,6 +39,10 @@ static unsigned pixfmt = RETRO_PIXEL_FORMAT_0RGB1555;
 static uint32_t frame[512 * 512];
 static unsigned fw, fh;
 static uint16_t pad;
+static struct { unsigned long g0, g1; uint16_t b; } padg[32];
+static unsigned npadg;
+static long gframe = -1;                /* the game frame (padgame), -1 before the stage's mode */
+static unsigned gtick;
 static unsigned long frames;
 
 static bool env(unsigned cmd, void *data)
@@ -144,9 +152,13 @@ static int16_t input(unsigned port, unsigned device, unsigned index, unsigned id
     (void)index;
     if (port || device != RETRO_DEVICE_JOYPAD)
         return 0;
+    uint16_t p = pad;
+    for (unsigned i = 0; i < npadg; i++)
+        if (gframe >= 0 && (unsigned long)gframe >= padg[i].g0 && (unsigned long)gframe < padg[i].g1)
+            p |= padg[i].b;
     if (id == RETRO_DEVICE_ID_JOYPAD_MASK)
-        return (int16_t)pad;
-    return (pad >> id) & 1;
+        return (int16_t)p;
+    return (p >> id) & 1;
 }
 
 static uint16_t buttons(const char *s)
@@ -194,11 +206,26 @@ static void trace_frame(void)
         for (uint32_t i = 0; i < trace_n[r]; i++)
             fputc(bus_read(trace_at[r] + i), trace_f);
 }
+static void game_frame(void)
+{
+    uint8_t mode = bus_read(0x003030), t = bus_read(0x003032);
+    if (mode != 0x05) {
+        gframe = -1;
+        return;
+    }
+    if (gframe < 0)
+        gframe = 0;
+    else
+        gframe += (uint8_t)(t - gtick);
+    gtick = t;
+}
+
 static void run(unsigned long n)
 {
     while (n--) {
         run_p();
         frames++;
+        game_frame();
         trace_frame();
         if (raw_f)
             raw_frame();
@@ -341,6 +368,14 @@ int main(int argc, char **argv)
             FILE *f = open_out(a1, "wram");
             fwrite(snap, 1, 0x20000, f);
             fclose(f);
+        } else if (!strcmp(cmd, "padgame")) {
+            unsigned long g0, g1;
+            char bs[64];
+            if (sscanf(line, "%*s %lu %lu %63s", &g0, &g1, bs) != 3 || npadg >= 32) {
+                fprintf(stderr, "snesbox: bad line: %s", line);
+                return 2;
+            }
+            padg[npadg].g0 = g0; padg[npadg].g1 = g1; padg[npadg].b = buttons(bs); npadg++;
         } else if (!strcmp(cmd, "trace")) {
             char nm[128];
             unsigned a0 = 0, n0 = 0, a1_ = 0, n1 = 0;

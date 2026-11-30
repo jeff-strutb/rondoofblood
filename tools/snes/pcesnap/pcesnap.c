@@ -10,6 +10,10 @@
  * for): wait N, press B+B N, hold B+B, run N, random SEED N H, poke PHYS B [B...], pokes PHYS B N,
  * shot NAME, dump NAME, plus:
  *
+ *   padgame G0 G1 B[+B]  the buttons held (with any the other commands hold) while the game frame is in G0..G1-1:
+ *                      the game frame counted from the stage's mode (zGameMode $2030 = 5) by zFrameTick ($2032)
+ *                      steps, after every frame (as snesbox and tools/snes/port/sprram.py count it on the cart)
+ *   ramlog on          after every frame, work RAM $2000-$3FFF (8 KB) appended to OUT/ram.bin
  *   census on|off      write a line to OUT/census.csv for every frame run while on
  *   vdump NAME         OUT/NAME.vid: the core's video snapshot (rondo_video_snapshot: VRAM 64K words,
  *                      the SAT 256 words, the colour table 512 words, the VDC registers)
@@ -119,6 +123,11 @@ static uint32_t frame_px[1024 * 512];
 static unsigned frame_w, frame_h;
 static unsigned long frames;
 static unsigned pad;
+static struct { unsigned long g0, g1; unsigned b; } padg[32];
+static unsigned npadg;
+static long gframe = -1;
+static unsigned gtick;
+static FILE *ramlog_f;
 
 static void video(const void *data, unsigned w, unsigned h, size_t pitch)
 {
@@ -151,9 +160,13 @@ static int16_t input_state(unsigned port, unsigned device, unsigned index, unsig
     (void)index;
     if (port != 0 || device != RETRO_DEVICE_JOYPAD)
         return 0;
+    unsigned p = pad;
+    for (unsigned i = 0; i < npadg; i++)
+        if (gframe >= 0 && (unsigned long)gframe >= padg[i].g0 && (unsigned long)gframe < padg[i].g1)
+            p |= padg[i].b;
     if (id == RETRO_DEVICE_ID_JOYPAD_MASK)
-        return (int16_t)pad;
-    return (pad >> id) & 1;
+        return (int16_t)p;
+    return (p >> id) & 1;
 }
 
 static unsigned buttons(const char *s)
@@ -302,11 +315,28 @@ static void census(void)
     }
 }
 
+static void game_frame(void)
+{
+    const uint8_t *w = core_bank(0xF8);
+    if (!w || w[0x30] != 0x05) {
+        gframe = -1;
+        return;
+    }
+    if (gframe < 0)
+        gframe = 0;
+    else
+        gframe += (uint8_t)(w[0x32] - gtick);
+    gtick = w[0x32];
+}
+
 static void run(unsigned long n)
 {
     while (n--) {
         core_run();
         frames++;
+        game_frame();
+        if (ramlog_f)
+            fwrite(core_bank(0xF8), 1, 8192, ramlog_f);
         if (census_on)
             census();
     }
@@ -459,6 +489,18 @@ static int run_script(const char *script)
                 satlog_f = open_out("sat", "bin");
         } else if (!strcmp(cmd, "vdumpif") && k == 2) {
             vdump_if = (unsigned)strtoul(a1, NULL, 10);
+        } else if (!strcmp(cmd, "padgame")) {
+            unsigned long g0, g1;
+            char bs[64];
+            if (sscanf(line, "%*s %lu %lu %63s", &g0, &g1, bs) != 3 || npadg >= 32) {
+                fprintf(stderr, "pcesnap: %s:%d: padgame G0 G1 BUTTONS\n", script, ln);
+                fclose(s);
+                return 2;
+            }
+            padg[npadg].g0 = g0; padg[npadg].g1 = g1; padg[npadg].b = buttons(bs); npadg++;
+        } else if (!strcmp(cmd, "ramlog") && k == 2) {
+            if (!ramlog_f && !strcmp(a1, "on"))
+                ramlog_f = open_out("ram", "bin");
         } else if (!strcmp(cmd, "census") && k == 2) {
             census_on = !strcmp(a1, "on");
         } else {

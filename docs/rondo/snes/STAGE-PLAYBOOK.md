@@ -38,6 +38,8 @@ short method; the detail behind each line is in PLAN 4a-4c and HANDOVER-4c.
 - Input-driven objects use dynamic sprites (Jeff, 2026-11-29): on each frame change the frame's graphics are copied
   from ROM into free space in the shared table and OAM points at them; no residency lookup. Budget them by what is
   shown per frame and per line (stage 0's Death fight: 59 cells a frame, 21 a line), not by every frame they own.
+- Many-copy projectile kinds load all their frames once per kind while any copy is on screen, shared by every copy
+  (Jeff, 2026-11-29); never a copy per object, and no run-time lookup of what is resident.
 
 ## Bugs that cost the most time (check for them first)
 

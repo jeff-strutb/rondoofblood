@@ -4,7 +4,7 @@
  * The original wrote its video controller and colour encoder through ports; the game now keeps what those held as its own
  * state and sends it to the engine once a picture, in video_draw():
  *   video memory   an array of 32,768 words in the original's layout (the background map from word 0, the tiles from
- *                  word $1000, the sprite cells above), written and read by word address; what changed goes to
+ *                  the tiles after the map, the sprite cells above), written and read by word address; what changed goes to
  *                  npce_tiles_write and npce_map_write_pce
  *   the palette    512 colours, 9 bits each, npce_palette_write
  *   the sprites    the list of at most 64 the original's table held, npce_sprites_set

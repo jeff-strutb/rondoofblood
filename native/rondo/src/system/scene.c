@@ -11,7 +11,7 @@
 
 #define STEPS_MAX 64
 #define TILE_COPY_BYTES 0x1400u
-#define TILE_COPY_FROM 0x4000u          /* the image offsets of SceneCopyFrom ($C000) and SceneCopyTo ($A000), less $8000 */
+#define TILE_COPY_FROM 0x4000u          /* the image offsets of SceneCopyFrom and SceneCopyTo, less the image's first address */
 #define TILE_COPY_TO 0x2000u
 /* The pointer offsets the original gave SceneCallOverlay (disc_load.c:21), and the scene numbers whose op $82 picks
    another (scene_call_offset, disc_load.c:925). */

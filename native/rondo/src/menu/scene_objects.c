@@ -548,11 +548,11 @@ static void fling(unsigned object, bool left)
 static void kind_15(unsigned object) { fling(object, false); }
 static void kind_16(unsigned object) { fling(object, true); }
 
-/* Kind 1: the glyph objects (glyph_objects.c). Kind 20 names an address inside another routine's code: nothing
-   places it, and it is not converted. */
+/* Kinds 1 and 20: the glyph objects (glyph_reveal.c), not converted yet. */
 static void kind_1(unsigned object)
 {
-    glyph_object_step(object);
+    (void)object;
+    menu_unconverted("GlyphObjectByState (scene object kind 1)");
 }
 
 static void kind_20(unsigned object)

@@ -66,11 +66,7 @@ void player_read_pad(void);
 void player_clear_pad_overrides(void);
 
 /* ---- the animation (player_input.c) ---- */
-/* @routine 01BB:669 RichterAnimationTick: counts the frame on show down; at zero the next step of the list. False when the
-   animation is stopped ($FF). */
-bool player_animation_tick(void);
-/* @routine 01BB:67B RichterSetAnimation: starts an animation from its first step. */
-void player_animation_set(uint8_t animation);
+/* player_animation_tick and player_animation_set are in player.h (the stage's flow calls them). */
 /* @routine 01BB:660 RichterAnimationRunning: steps the animation; true when it has ended. */
 bool player_animation_ended_after_tick(void);
 /* @routine 01BB:659 RichterAnimationWait: steps the animation. True when it has ended; false while it runs, and then the

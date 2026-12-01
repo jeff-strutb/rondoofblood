@@ -23,7 +23,8 @@ this file hold the full lists:
    them. Section 1 maps every load to its table and routine, and `native/rondo/tools/assets.csv` makes the extractor read the
    tables from the disc at its first run (`native/rondo/tools/extract_assets.py`). The sector numbers come out in
    `assets/manifest.csv` then, not here. The disc is not on this machine (PLAN section 1.7).
-2. **The glyph codes (decision 5) are disc bytes too** (section 6). `native/rondo/tools/strings.csv` names the 11 tables of strings the game draws; the extractor reads them from the disc and packages those glyphs.
+2. **The glyph codes (decision 5) are in the same state:** the game's strings are disc bytes (section 6). The extractor reads
+   `native/rondo/tools/glyphs.csv`, which is empty until the strings are scanned from the disc.
 3. **The proof for decision 7 is the record's own wording**, not a byte comparison made here (section 3).
 4. **No icon exists** in the repository or on this machine; `native/rondo/icon/` is empty and the build leaves the icon out.
 5. **Depth of waits** is stated only where a header names the routine it waits through; 277 of 354 do not (section 4).
@@ -42,12 +43,12 @@ is disc sector 0x43 + (address - 0x4000) / 0x800 (`docs/rondo/HANDBOOK.md:58-60`
 | 1 | Boot loader's three blocks | `LoadBootBlocks` `src/rondo/system/boot_program.c:237`; table at $312F of sector 2 (`:241`) | record 0: 10 sectors from $43, 12 from $4D, 8 from $59, each to $8000 (`docs/rondo/HANDBOOK.md:25-34`) | 3 reads, 30 sectors |
 | 2 | Old-card program | `BootStart` `boot_program.c:141`; `boot_program_02b1.c:30`; `old_card.c:211` | 20 sectors from $23 (and 8 from $03 in the 02B1 build) | dropped: the native game is always the 3.0 path (PLAN section 3) |
 | 3 | The card's own reads | `HANDBOOK.md:79` | sectors 0 and 1 (warning text, boot block) | the card's, not the game's |
-| 4 | Scene scripts | `LoadSceneScript` `disc_load.c:1064`; `SceneReadSectors` `:1035`; op loop `scene_ops` `:982`, `scene_read` `:943` | `SceneRecords` $74D1 (sector 0x49, offset 0x4D1), 95 records of 5 bytes: a 24-bit disc address and a list pointer (`ram.h:819`; `vram_update_census.c:52` for the 95); destinations `SceneReadDestinations` $70F8 (`ram.h:384`), indexed by op, used for ops 1 to 3 ($8000, $9000, $9400) by all 95 scenes (first extractor run's manifest, 756, 4 and 4 reads); `StageTrack` begins at $7115 | per scene: its op list. Op 0 maps 3 banks (4 bytes); 1 to $7F read `count` sectors from the record's address + offset to the op's destination (3 bytes); $80, $81, $82, $83 call the scene overlay or copy $1400 bytes of tiles (1 byte); $C0 jumps; any other op ends (`disc_load.c:982-1032`) |
+| 4 | Scene scripts | `LoadSceneScript` `disc_load.c:1064`; `SceneReadSectors` `:1035`; op loop `scene_ops` `:982`, `scene_read` `:943` | `SceneRecords` $74D1 (sector 0x49, offset 0x4D1), 95 records of 5 bytes: a 24-bit disc address and a list pointer (`ram.h:819`; `vram_update_census.c:52` for the 95); destinations `SceneReadDestinations` $70F8 (`ram.h:384`) | per scene: its op list. Op 0 maps 3 banks (4 bytes); 1 to $7F read `count` sectors from the record's address + offset to the op's destination (3 bytes); $80, $81, $82, $83 call the scene overlay or copy $1400 bytes of tiles (1 byte); $C0 jumps; any other op ends (`disc_load.c:982-1032`) |
 | 5 | Stage scenes | `StageLoad` `src/rondo/system/stage_load.c:176` | `StageScenes` $74B1 (17 bytes), `StageScenesSecret` $74C2 (15); the first scene is the byte + the character, the second the byte + 2 (`stage_load.c:204-238`; `ram.h:820-821`) | 17 stages and 15 secret stages |
 | 6 | Character scene | `stage_load.c:225` | `zCharacter` is the scene number | 1 per character |
 | 7 | ADPCM loaded into the unit | `AdpcmLoad` `disc_load.c:370`; sound by `StageAdpcm` $7230 (17) and `StageAdpcmSecret` $7241 (15) + the character (`stage_load.c:251-255`) | `AdpcmRecords` $7135, 4 bytes each: a 24-bit address, a sector count (`ram.h:817`); at most 54 (to the next table at $720D) | extractor reads and skips records that name no sector on track 02, and says how many |
 | 8 | ADPCM, fixed | `AdpcmLoadFixed` `disc_load.c:442`; caller `src/rondo/system/game_mode.c:212` | constant: address 0x10AB + 0x20 sectors, 0x20 sectors (`disc_load.c:23-24`), i.e. track 02 sectors 0x199 to 0x1B8 | 1 |
-| 9 | ADPCM played from the disc | `AdpcmPlayFromDisc` `disc_load.c:492`; callers `menu/scene_engine.c:344`, `menu/scene_engine_b.c:381`, `menu/attract.c:527`, `system/vectors.c:1046` | `AdpcmStreamRecords` $720D, 5 bytes: a 24-bit address, then `_AL`, `_AH` (a count, low first, by the card's `ad_cplay`, `cards/super-3.0-j/src/adpcm.c:790`); 7 records: the table ends where `StageAdpcm` begins at $7230 (`config/rondo/symbols.csv`), 35 bytes. An earlier version of this file bounded it at $7250 (13 records), so six of the 13 were `StageAdpcm` and `StageAdpcmSecret`; the disc bytes show the seven (`dd` of $720D, 65 bytes: seven addresses on track 02, then stage tables) | rate in `_DH` = 0x0E (`disc_load.c:25`) |
+| 9 | ADPCM played from the disc | `AdpcmPlayFromDisc` `disc_load.c:492`; callers `menu/scene_engine.c:344`, `menu/scene_engine_b.c:381`, `menu/attract.c:527`, `system/vectors.c:1046` | `AdpcmStreamRecords` $720D, 5 bytes: a 24-bit address, then `_AL`, `_AH` (a count, low first, by the card's `ad_cplay`, `cards/super-3.0-j/src/adpcm.c:790`); at most 13 (to $7250) | rate in `_DH` = 0x0E (`disc_load.c:25`) |
 | 10 | CD audio | `CdPlayOnce` `disc_load.c:714` (mode $42), `CdPlayRepeat` `:753` ($41), `CdPlayAgain` `:733`, `CdSearchTrack` `:771`; `play_track` `:646` | `CdTrackTable` $7250, 6 bytes: start and end as minutes, seconds, frames (BCD, the card's `cd_address.c`), 20 entries (to $72C8, `ram.h:770,385`) | 20 = the 20 CD-DA tracks of the disc (tracks 01, 03 to 21, `docs/rondo/HANDBOOK.md:8-9`) |
 | 11 | Stage CD track | `stage_load.c:260-262` | `StageTrack` $7115 (17), `StageTrackSecret` $7126 (15) | |
 | 12 | Backup memory | `BackupRead` `disc_load.c:32`, `BackupWrite` `:71`, `BackupFormat` `:131`, `BackupFailed` `:163`; 16 `bm_*` mentions | file name at $6C9A, 0x90 bytes at $7D00 | one file |
@@ -60,7 +61,7 @@ $23), `LoadSceneScript` for each A, `SceneReadSectors` entered only from the op 
 
 ### 1.2 What `assets.csv` holds
 
-`native/rondo/tools/assets.csv` has 10 rows (the adpcm_stream row now 7 records, the scene destinations 4): the three boot blocks (`sectors`), the fixed ADPCM (`sectors`), the scene
+`native/rondo/tools/assets.csv` has 10 rows: the three boot blocks (`sectors`), the fixed ADPCM (`sectors`), the scene
 destinations (`reads`), scenes, ADPCM, stream, CD tracks, and the stage tables. The extractor gives each read a file named
 by its sector and count (`data/sNNNNN_CC.bin`), ADPCM sounds by number, CD tracks by track, and writes them in
 `manifest.csv` with the scene and op each came from. The names of the pieces by their use (a scene's overlay, a stage's
@@ -68,9 +69,9 @@ tiles) come from `stages.csv` and the manifest; a game's `data/` module looks th
 
 ### 1.3 Open about the loads
 
-- The ADPCM table's 54 and the stream table's 7 are the room the tables have before the next symbol
-  (`config/rondo/symbols.csv:826-828`), not counts the record states. All 54 and all 7 name sectors on track 02 (the first
-  extractor run). The extractor now refuses a record that names none, so no record is skipped.
+- The ADPCM and stream tables' real record counts: 54 and 13 are the room the tables have before the next symbol
+  (`config/rondo/symbols.csv:826-828`), not counts the record states. The extractor skips records that name no sector on
+  track 02.
 - Whether the tables are static (`CdTrackTable` and the rest are read from the resident kernel's disc bytes, as the record
   reads them; nothing in the record writes them). Not checked here: a write to $72xx would show in a search for the address.
 - The mode of `ad_cplay`'s count: the card's header says "_AL, _AH, _BL sectors (low first)" and the loader sets `_BL` 0.
@@ -222,29 +223,12 @@ drops it (PLAN section 3).
 | `object/stage05_objects_a.c:384` (`WriteBannerGlyph093A`) | 12 dots (`_DH` 1, `:380`) | the pair at `zTemp00-01`, the stage banner |
 | `object/calls_b49.c:52` (`get_font_shim`) | not set there (`_DH` is the caller's) | called from a stage's overlay |
 
-The strings are in overlays read from the disc. `native/rondo/tools/strings.csv` (11 rows) names each table by the tag and
-`@run` address of a routine of its overlay, so a RAM address in it is sector x 0x800 + offset + address - run on track 02 (the
-rule `overlay_vectors.c:1-6` and the tags give; each table's first pointer was checked by reading the disc: the table ends where
-the first string begins):
-
-| Table | Pointers | Format | Dots |
-|---|---:|---|---|
-| `GLYPH_STRINGS` $A230, sector 0xDD | 29 | place byte, code pairs, zero (`menu/glyph_reveal.c:20`) | 12 |
-| `STAGE_SELECT_TEXTS` $82D5, sector 0xC1 | 23 | `DrawGlyphText`: 4 header bytes, code pairs, zero (`menu/glyph_text.c:262-290`) | 12 |
-| `MARK_TEXTS` $AA7B, sector 0xDE | 29 (the table is 0x3B bytes: 29 words and a byte) | as above | 12 |
-| `MENU_MESSAGES` $BD6D, sector 0xE0 | 4 | as above | 12 |
-| `MAP_NAMES` $B23A, `MAP_TEXTS_A` $B365, `MAP_TEXTS_B` $B4F8, sector 0xDF | 13 each | as above | 12 |
-| Scene $58 lines $89E2, sector 0x267B; scene $5A lines $88F4, sector 0x2703 | 80 each | place, attribute (bit 7: drawn from patterns, not the font), code pairs, zero; high byte $E0 is blank | 16 |
-| Banners $AFC3 (sector 0x93A) and $DA19 (sector 0xECC) | 2 and 4 | code pairs, zero (`object/stage05_objects_a.c:269-325`, `object/stage_loose_s_c.c:1019-1110`) | 12 |
-
-`DrawGlyphPair` takes a pair's first glyph from its own tables when the high byte is $9C, and the second for $9CC9, $9C72 and
-$E081 (`menu/glyph_text.c:193-221`), so those are not font codes. The extractor turns the codes into the packaged fonts by
-the card's own rules (`nativepce/cards/super-3.0-j/src/font.c`, `sjis_to_font_index` and `ex_getfnt`): glyph index from the
-Shift-JIS code and `FontRowStarts` ($F27E, card image offset 0x127E), 16-dot glyph at 0x10000 + 32 x index (bank 8), 12-dot at
-0x30000 + 18 x index (bank 24, expanded to 32 bytes), and writes `font/codes.csv` with where each code is first seen.
-**Not covered:** text drawn by code the record does not file, or strings reached by a table this inventory did not find. The
-`ex_getfnt` callers above are the five the record has (`grep ex_getfnt`); a glyph the game draws that is in none of these tables
-would show as a missing glyph in the stage-5 comparison, and goes into `tools/glyphs.csv` (`code,size`) then.
+The strings are in overlays read from the disc, so the list of codes cannot be made from the repository; the extractor
+(`native/rondo/tools/extract_assets.py`) turns a list in `native/rondo/tools/glyphs.csv` (`code,size`) into the packaged
+fonts by the card's own rules (`nativepce/cards/super-3.0-j/src/font.c`, `sjis_to_font_index` and `ex_getfnt`): glyph
+index from the Shift-JIS code and `FontRowStarts` ($F27E, card image offset 0x127E), 16-dot glyph at 0x10000 + 32 x index
+(bank 8), 12-dot at 0x30000 + 18 x index (bank 24, expanded to 32 bytes). The list is to be filled by scanning the string
+tables above out of the disc, which is an open item, not done.
 
 ## 7. What the plan said and what was found
 

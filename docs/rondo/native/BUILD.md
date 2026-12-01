@@ -409,3 +409,13 @@ kernel's code is out again until its fix lands.
 `video.c:180`, `:211`, `:225`, `:304`, `video.h:81`); `data_check.py`: `50 files in native/rondo/src, 2 found`: `src/video/video.h:21:
 a disc table's address 0x8000u: #define VRAM_WORDS 0x8000u` and `src/system/scene.c:13: ... #define WINDOW_BASE 0x8000u`, `FAIL (2)`.
 Reverted (tree equal to `d87e0a9e`); the harness groups not rerun.
+
+### Stage 5 core, third piece (`19bc6a89`, split-plan renames), 2026-11-30
+
+`n-kernel`'s branch merged (`src` equal to it): headless and Linux builds exit 0, 0 warnings; `npce-find-hardware native/rondo/src`:
+`0 nothing found` (the renames cleared it); headless 300 updates on the Linux build: exit 0, the two stand-in lines once each, 300
+pictures 0 non-black. Still failing: (1) `data_check.py` `FAIL (1)`: `src/system/scene.c:13: a disc table's address 0x8000u: #define
+WINDOW_BASE 0x8000u` (`VRAM_WORDS` is fixed; `PLANT=1` `FAIL (3)`); (2) the harness build: `build.py` exit 1,
+`native/checks/unit/cases/video/unit_video.c:42:21: error: use of undeclared identifier 'stage_raster_start'` (`0, { 0 }, 1, 0,
+stage_raster_start, abi_RasterStart, 0, native_bands_copy_start`); the case files were therefore not run for this piece (a
+stale `unit_check` binary ran 137,411 pass and is not counted). Reverted (tree equal to `d87e0a9e`); sent to `n-kernel`.

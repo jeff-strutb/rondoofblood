@@ -384,6 +384,21 @@ data go in the MSU-1's data file. Capacity is not a risk either way.
   names (the first attempt) put 2,000 to 3,000 words in both in every
   stage: most slots are unused and name tiles anywhere.
 
+- **Each section's level map** (`tools/snes/assets/sections.py`). A stage has
+  1 to 6 maps, each a list of runs expanded into the 16 by 16 screens.
+  Proof: in all 33 stage dumps and the 24 attract-demo dumps taken inside a
+  stage (the second-route stages $82 to $8E), the map made from the disc is
+  the original's byte for byte, except one dump of stage $84 where 4 bytes
+  differ; the game changing its map as play goes would do that, and it is
+  not yet shown. Every dump is of a stage's first map. The others are
+  checked only by agreement: in 11 of 13 stages the screens the maps name
+  are the screens the block tables hold, to within the few the tables hold
+  and no map names.
+- **The same proofs on the second-route stages.** On those 24 attract-demo
+  dumps the replayed memory differs from the emulator's only in buffers the
+  game writes, and the sprite table made from the disc is the original's in
+  every one.
+
 ### 9.2a Found, not yet built
 
 - **The same video memory is background in one section and sprites in
@@ -392,6 +407,11 @@ data go in the MSU-1's data file. Capacity is not a risk either way.
   used. Which it is needs the sections: which lists, screens and frames
   each one uses. The stage's own data and code say so, and they are not
   read yet.
+- **A stage's memory is not one image.** Stage 0's second and third maps
+  name screens 9 to 18 and stage $0C's name screen 6, past the block tables
+  loaded with the stage: those sections bring their own (the game does load
+  scenes in the middle of a stage). Which scene each section loads is in
+  the stage's code and is not read yet.
 - **Palettes** are stored packed (a VCE address, then blocks of eight
   colours with their ninth bits in a leading byte) and loaded by timed
   lists that the stage's code starts.

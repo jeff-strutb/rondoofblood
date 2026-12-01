@@ -6,7 +6,8 @@ cell's when a sprite frame does; its address alone does not say. For each stage,
 disc:
 
   background tiles   the tiles of the blocks of the stage's screens (maps.py, blocks.py):
-                     every screen in the stage's tables, whichever sections use it
+                     every screen any of the stage's level maps names (sections.py) that
+                     the block tables loaded with the stage hold; a map's 0 is an empty place
   sprite cells       the cells of every part of every frame of the stage's sprite sets
                      (sprites.py), for the character given
 
@@ -24,6 +25,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import blocks  # noqa: E402
 import disc  # noqa: E402
 import maps  # noqa: E402
+import sections  # noqa: E402
 import sprites  # noqa: E402
 import video  # noqa: E402
 
@@ -31,17 +33,21 @@ STAGES = (0x00, 0x02, 0x04, 0x05, 0x06, 0x07, 0x08, 0x09, 0x0A, 0x0B, 0x0C, 0x0E
 
 
 def background_words(memory):
-    """The VRAM words of every tile the stage's screens use, and the blocks they use."""
+    """The VRAM words of every tile the stage's screens use, and the blocks they use. The screens
+    are the ones the stage's level maps name (sections.py)."""
     mp = maps.Maps(memory)
     known = blocks.blocks(memory)
     used, words = set(), set()
-    for s in range((mp.first - mp.second) // 64):
+    named = sorted(set(b for one in sections.Sections(memory).maps().values() for b in one) - {0})
+    inside = (mp.first - mp.second) // 64
+    screens = [s for s in named if s < inside]      # 0 is a map's empty place
+    for s in screens:
         for row in mp.screen(s):
             used.update(row)
     for key in used:
         for w in known[key]:
             words.update(range((w & 0xFFF) * 16, (w & 0xFFF) * 16 + 16))
-    return {a for a in words if a < 0x8000}, used, (mp.first - mp.second) // 64
+    return {a for a in words if a < 0x8000}, used, len(screens), [s for s in named if s >= inside]
 
 
 def sprite_words(memory):
@@ -67,7 +73,7 @@ def main():
         v = video.Video(m, 0)
         m.start()
         m.stage(stage, character)
-        bg, used, screens = background_words(m)
+        bg, used, screens, outside = background_words(m)
         sp, cells = sprite_words(m)
         kinds = collections.Counter()
         for one in [v] + list(video.tables(m, 0).values()):
@@ -79,7 +85,8 @@ def main():
         total.update(kinds)
         print(f"stage {stage:02X}: {screens} screens use {len(used)} of 512 blocks and {len(bg) // 16} tiles; "
               f"{cells} sprite cells; {len(bg & sp)} words named as both; list entries: "
-              + ", ".join(f"{k} {c}" for k, c in sorted(kinds.items())))
+              + ", ".join(f"{k} {c}" for k, c in sorted(kinds.items()))
+              + (f"; screens the maps name past the loaded tables: {outside}" if outside else ""))
     print("all stages: " + ", ".join(f"{k} {c}" for k, c in sorted(total.items())))
 
 

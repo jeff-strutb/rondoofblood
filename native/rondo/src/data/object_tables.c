@@ -72,10 +72,16 @@ typedef struct HitPlaces {
     uint16_t hurt;                      /* and the hurt frames */
     uint16_t sound;                     /* the sound command by the death-sound bits */
     uint16_t score;                     /* ScoreForKind's table: two bytes by kind less $20 */
+    uint16_t hit_sound;                 /* PlayHitSound's table of sound commands by its bits less one */
+    uint16_t drop_limits;               /* DropItemWhenHit's random limits by the drop bits less one */
+    uint16_t drop_items;                /* and its items, 16 for each of those bits, by the player-distance nibble */
+    uint16_t cue_scripts;               /* RunObjects' table of scripts started every fourth wave tick */
+    uint16_t pace_slow_1;               /* RunObjects' skip table for the time-slowing mode 1 (16 bytes) */
+    uint16_t pace_slow_2;               /* and for mode 2 */
 } HitPlaces;
 
 static const HitPlaces hit_places[OBJECT_OVERLAYS] = {
-    [OVERLAY_SECTOR_0259] = { 0xABA6u, 0xA26Du, 0xA27Du, 0xA269u, 0xABF5u },
+    [OVERLAY_SECTOR_0259] = { 0xABA6u, 0xA26Du, 0xA27Du, 0xA269u, 0xABF5u, 0xABEEu, 0xABC6u, 0xABCEu, 0xA13Cu, 0xA146u, 0xA166u },
 };
 
 uint8_t hit_damage(ObjectOverlay overlay, uint8_t row, uint8_t hit)
@@ -104,4 +110,31 @@ uint16_t kind_score(ObjectOverlay overlay, uint8_t kind)
     uint16_t at = (uint16_t)(hit_places[overlay].score + index);
 
     return (uint16_t)(bank_byte(BANK_STAGE_OBJECTS, at) | bank_byte(BANK_STAGE_OBJECTS, (uint16_t)(at + 1u)) << 8);
+}
+
+uint8_t hit_play_sound_command(ObjectOverlay overlay, uint8_t index)
+{
+    return bank_byte(BANK_STAGE_OBJECTS, (uint16_t)(hit_places[overlay].hit_sound + index));
+}
+
+uint8_t drop_chance_limit(ObjectOverlay overlay, uint8_t index)
+{
+    return bank_byte(BANK_STAGE_OBJECTS, (uint16_t)(hit_places[overlay].drop_limits + index));
+}
+
+uint8_t drop_item_kind(ObjectOverlay overlay, uint8_t index)
+{
+    return bank_byte(BANK_STAGE_OBJECTS, (uint16_t)(hit_places[overlay].drop_items + index));
+}
+
+uint8_t loop_cue_script(ObjectOverlay overlay, uint8_t index)
+{
+    return bank_byte(BANK_STAGE_OBJECTS, (uint16_t)(hit_places[overlay].cue_scripts + index));
+}
+
+uint8_t loop_slow_skip(ObjectOverlay overlay, unsigned mode, uint8_t index)
+{
+    uint16_t table = mode == 2 ? hit_places[overlay].pace_slow_2 : hit_places[overlay].pace_slow_1;
+
+    return bank_byte(BANK_STAGE_OBJECTS, (uint16_t)(table + index));
 }

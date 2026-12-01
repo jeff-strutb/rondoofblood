@@ -12,6 +12,7 @@
 #include <stdbool.h>
 #include <stdint.h>
 
+#include "data/object_tables.h"
 #include "system/state.h"
 
 #define OBJECT_FIRST_ENEMY 0x10u        /* the first slot the loop runs and the first ClearEnemySlots empties */
@@ -54,5 +55,53 @@ int object_find_free(unsigned first, unsigned end);
 /* @routine 0047:0E6 LoadObjectRecord: starts the object of the kind already in the slot from the stage overlay's
    record for that kind, and moves it on one state. Returns the record's flag (bit 3 of its fourth byte). */
 bool object_load_record(unsigned slot);
+
+/* ---- sensing the player (sense.c) ---- */
+#define OBJECT_FAR_AWAY 0xFFu           /* the distance when either object is outside the first 256 pixels */
+typedef struct ObjectDistance {
+    uint8_t distance;                   /* |object - player| in pixels, or OBJECT_FAR_AWAY */
+    bool far;                           /* either lies outside the first 256 pixels */
+    bool further;                       /* the object's low position is not under the player's (valid when not far) */
+} ObjectDistance;
+/* @routine 0047:2CB DistanceXToPlayer, 0047:2E3 DistanceYToPlayer */
+ObjectDistance object_distance_x(unsigned slot);
+ObjectDistance object_distance_y(unsigned slot);
+/* @routine 0047:2FB SideOfPlayer: bit 0 set when the object is left of the player, bit 1 when above. */
+uint8_t object_side_of_player(unsigned slot);
+/* @routine 0047:557 PlayerDistanceSum: the drop's roll (see sense.c). */
+uint8_t object_player_distance_sum(unsigned slot, bool carry_in);
+
+/* ---- hitboxes and hits (hit.c) ---- */
+/* Where the hit object's hitbox centre lies (low bytes), as the hit test works it out for the handlers. */
+typedef struct HitSpot {
+    uint8_t x_low, y_low;
+} HitSpot;
+/* A hit handler: `object` was hit by the slot `hit` (of the other side). The handlers the stages' tables name by the
+   hit's kind (the hitting slot's work_n, from 1). */
+typedef void (*HitHandler)(unsigned object, unsigned hit, const HitSpot *spot);
+/* @routine 024F:543 HitStoreHandler, 024F:568 HitReportHandler: the two handlers every stage's table has. */
+void hit_store_handler(unsigned object, unsigned hit, const HitSpot *spot);
+void hit_report_handler(unsigned object, unsigned hit, const HitSpot *spot);
+/* @routine 024F:413 ComputeHitboxPositions */
+void hitboxes_compute(void);
+/* @routine 024F:466 HitTestObject: `handler_of` gives the stage's handler for a hit kind (NULL: none). */
+void hit_test_object(unsigned slot, HitHandler (*handler_of)(uint8_t kind));
+/* @routine 024F:3F8 HitTestAllObjects */
+void hit_test_all(HitHandler (*handler_of)(uint8_t kind));
+/* @routine 0047:589 SoundIfOnFirstScreen */
+void object_sound_if_on_first_screen(uint8_t command, unsigned slot);
+/* @routine 0259:186 ObjectHit: the handler every enemy's state runs, with the object overlay's tables. */
+void object_hit(unsigned slot, ObjectOverlay overlay);
+
+/* ---- wanted: owned by system/ (n-kernel's progress and stock files); a stand-in in object/wanted.c names itself once
+   on stderr until the owner implements it there and deletes the stand-in ---- */
+/* @routine 0045:5A4 AddScoreWord: adds BCD points (up to 9999) to the score; true when the score crossed the mark that
+   gives an extra life. */
+bool score_add_word(uint16_t points);
+/* @routine 0519:6EC GiveExtraLife: sound $52 and one more in the stock (decimal, at most 99), shown. */
+void give_extra_life(void);
+/* @routine 0046:319 RecordObjectEvent: when the object is one the save remembers (scroll_band bit 7), marks its event;
+   true when it did. */
+bool record_object_event(unsigned slot);
 
 #endif

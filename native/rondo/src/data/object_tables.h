@@ -50,4 +50,17 @@ uint8_t hit_sound_command(ObjectOverlay overlay, uint8_t bits);
 /* ScoreForKind: the score, two bytes of BCD (low first), for an object of `kind` (from $20). */
 uint16_t kind_score(ObjectOverlay overlay, uint8_t kind);
 
+/* PlayHitSound's command by the object's hit-sound bits less one (hit_reaction bits 5 to 7). */
+uint8_t hit_play_sound_command(ObjectOverlay overlay, uint8_t index);
+/* DropItemWhenHit (0259:2C5): the random limit for the drop bits less one, and the item for the index
+   (player-distance nibble plus 16 times those bits less one). */
+uint8_t drop_chance_limit(ObjectOverlay overlay, uint8_t index);
+uint8_t drop_item_kind(ObjectOverlay overlay, uint8_t index);
+
+/* ---- the object loop (RunObjects, src/rondo/object/object_loop.c) ---- */
+/* The script the loop starts every fourth wave tick, by the cue index (0 to 9). */
+uint8_t loop_cue_script(ObjectOverlay overlay, uint8_t index);
+/* The skip table of the time-slowing mode `mode` (1 or 2): non-zero skips the object this frame. */
+uint8_t loop_slow_skip(ObjectOverlay overlay, unsigned mode, uint8_t index);
+
 #endif

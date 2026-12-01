@@ -80,10 +80,7 @@ unsigned kernel_bytes(uint16_t address, uint8_t *out, unsigned max)
     return n;
 }
 
-#include "system/scene.h"
-
-/* The first stage's spawn tables, five parallel tables of eight rows in its overlay (bank 3 above the RAM base, run at $8000). */
-#define STAGE_BANK 3
+/* The first stage's spawn tables, five parallel tables of eight rows in its overlay (the bank the caller passes: the stage overlay, run at $8000). */
 #define OVERLAY_FIRST 0x8000u
 #define SPAWN_SLOTS 0x93D0u
 #define SPAWN_FRAMES 0x93D8u
@@ -92,10 +89,8 @@ unsigned kernel_bytes(uint16_t address, uint8_t *out, unsigned max)
 #define SPAWN_Y_LO 0x93F0u
 #define SPAWN_ROWS 8u
 
-bool stage_spawn_row_values(unsigned row, uint8_t *slot, uint8_t *frame, uint8_t *sprite_set, uint8_t *x_lo, uint8_t *y_lo)
+bool stage_spawn_row_values(const uint8_t *bank, unsigned row, uint8_t *slot, uint8_t *frame, uint8_t *sprite_set, uint8_t *x_lo, uint8_t *y_lo)
 {
-    const uint8_t *bank = data_bank(STAGE_BANK);
-
     if (row >= SPAWN_ROWS)
         return false;
     *slot = bank[SPAWN_SLOTS - OVERLAY_FIRST + row];

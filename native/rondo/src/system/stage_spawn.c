@@ -20,7 +20,9 @@ void object_spawn_stage_row(unsigned row)
     uint8_t slot, frame, sprite_set, x_lo, y_lo;
     unsigned s;
 
-    if (!stage_spawn_row_values(row, &slot, &frame, &sprite_set, &x_lo, &y_lo))
+    const uint8_t *overlay = stage_at(32u * 1024u);
+
+    if (!overlay || !stage_spawn_row_values(overlay, row, &slot, &frame, &sprite_set, &x_lo, &y_lo))
         return;
     s = slot % OBJECT_SLOTS;
     object_clear(s);

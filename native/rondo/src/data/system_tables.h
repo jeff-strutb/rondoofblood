@@ -22,7 +22,7 @@ uint8_t attract_stage(unsigned step);
 
 /* A row of the first stage's spawn tables (its overlay, SpawnStageObject): the object slot to fill, its frame, its sprite set and its X and Y
    low bytes; false when the row is past the eight or the overlay is not loaded. */
-bool stage_spawn_row_values(unsigned row, uint8_t *slot, uint8_t *frame, uint8_t *sprite_set, uint8_t *x_lo, uint8_t *y_lo);
+bool stage_spawn_row_values(const uint8_t *bank, unsigned row, uint8_t *slot, uint8_t *frame, uint8_t *sprite_set, uint8_t *x_lo, uint8_t *y_lo);
 
 /* The three banks the scene op list maps at step `index` (the bank numbers of its three windows, counted from the first
    bank of the game's RAM); false when that step is not that op. */

@@ -601,3 +601,9 @@ sound 1494/1494, system+video 137411 pass; the menu group as before (`ClearObjec
 ### Stage 6: stage start (`8f3e0fc6`, `5b484bbc`), 2026-11-30
 
 `n-kernel`'s branch (it carried `native`'s revert and restored its files in `5b484bbc`) merged onto the tip; conflicts in `system/standins.c` and `system/stage.h` taken from the branch (`native/rondo/src/system`, `video` and `data` then equal the branch). Headless and Linux builds: exit 0, 0 warnings. `npce-find-hardware` `0 nothing found`; `data_check.py` PASS (357 rows, 71 files, 0 found). Harness: proof 6, math 128214, sound 1494/1494, the totals `212372 cases in 30 units: 208490 pass, 3882 differ` (system+video pass; the menu group's `ClearObject` and `StepObjectFrames` as before). Run with Run at 7000 (8000 updates): exit 0, stderr only the raster-effect-18 line, mode 4 waiting (no stage-start stand-in lines: the stage start is not reached without `n-front`'s overlay entry 4).
+
+### Stage 6: the object core (`n-object`, branch tip `493d1998`), 2026-11-30
+
+Plain merge (`4c663cb8`), then reverted. Headless and Linux builds exit 0 with **1 warning**: `src/object/hit.c:11:9: warning: 'HITBOX_SLOTS' redefined` (`#define HITBOX_SLOTS 16u` against `src/system/state.h:36:9`, `#define HITBOX_SLOTS 16`). `npce-find-hardware` `0 nothing found`; `data_check.py` PASS (79 files, 0 found).
+The harness build **fails** with the merge: `build.py` exit 1, `gen_traps: UNDEFINED object_apply_velocity: no prototype in the record's headers; the machine's interface lacks it`, the same for `object_clear` and `object_step_frames`
+(the menu group's native adapters call the object helpers that moved from `menu/object.c` to `object/object.c`; `build.py`'s menu group does not link `object/object.c`). Proof, math, sound and system+video unchanged on the stale `unit_check` binary (not counted). Reverted (tree equal to `8f6e229d`); sent to `n-object` (warning) and `n-harness` (wiring).

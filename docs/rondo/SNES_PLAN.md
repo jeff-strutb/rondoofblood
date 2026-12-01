@@ -1,7 +1,9 @@
 # Rondo of Blood on the SNES: assessment and plan
 
-Written 2026-12-01. Nothing here comes from the earlier SNES attempts (branches
-`snes-port`, `snes-4c-alloc`, `snes-sprcolour`); they were not read.
+Written 2026-12-01. Sections 1 to 10 take nothing from the earlier SNES attempt
+(branch `snes-port`; `snes-4c-alloc` and `snes-sprcolour` are parts of its
+history), which was not read while they were written. Section 11 is the
+analysis of that branch the maintainer then asked for.
 
 ## 1. Direction (the maintainer's, typed in chat)
 
@@ -486,6 +488,26 @@ data go in the MSU-1's data file. Capacity is not a risk either way.
   disc-only picture's differences fall from 1,172 and 1,183 pixels to 513
   and 513, all of them the HUD's.
 
+- **The HUD's own drawing** (`tools/snes/assets/hud.py`). Modelled from the
+  game's C routine by routine, every table and constant read from the loaded
+  overlay: the frame (the lists the HUD's sequence starts each cycle), the
+  score or the stock and the score to add (the same places, switched by the
+  sequence), the hearts, the health bar, and the colour the wave's script
+  sets. A digit is five row bytes packed into one plane of five words, read
+  back, masked and written. The model is of a settled HUD and stops when
+  the sequence or a blend is running. Proof: the disc-only still frames of
+  stages $0C and $06 are now the original's in all 57,344 pixels (they were
+  513 off), and those of $07 and $08 differ only in the player's pixels
+  (675 and 620; his list was waiting in those dumps). Over all 33 stage
+  dumps, taken before and after random play: in the 29 the model applies
+  to, no word of the HUD's cells differs; one colour (sprite palette 2,
+  index 7) differs in 3 of them; the other 4 it declines, the sequence
+  running or not yet run.
+- **A disc-only still frame with nothing left over.** Background, sprites,
+  player and HUD from the disc and the game's state: 0 of 57,344 pixels
+  differ from the original on the two test frames whose dumps name the
+  player's cells.
+
 ### 9.2a Found, not yet built
 
 - **The same video memory is background in one section and sprites in
@@ -501,14 +523,15 @@ data go in the MSU-1's data file. Capacity is not a risk either way.
   Which scene each loads is in the stage's code and is not read yet. Stage
   $0C's screen 6 looked the same by the tables' addresses and is not: its
   maps and tilemaps prove out as loaded.
-- **The HUD's digits and gauges are drawn by the game into its own cells,**
-  after what the lists load: the 513 pixels the disc-only still frames
-  still differ in. The routines that do it are not read yet; they are where
-  the HUD's contents come from on the SNES.
-- **`video.tables()` fails on the second-route stages:** a list in the
-  overlay's own table names a bank outside RAM and the error is not the
-  kind the walk stops at. `player.py` walks the shared table itself; the
-  fault in `video.py` is to be fixed with the next change to it.
+- **What the HUD model takes as given:** that a whole cycle of the HUD's
+  sequence has run since the stage started, and that the sequence's and the
+  wave's colour scripts ran after the section's palette list. RAM settles
+  neither. The one colour that differs in 3 dumps (palette 2, index 7) is
+  the wave's; when it is set and when the section's list puts it back is
+  not worked out.
+- **The HUD's score, stock and score-to-add share their places,** and only
+  the nibbles of the score that change are drawn: the native HUD on BG2
+  has to keep both behaviours to look the same while numbers roll.
 - **What sets the player's and the HUD's palettes** after a section's list
   has run, and what the other script kinds do (fades, flashes, single
   colours, saves): read in the survey, not yet modelled.
@@ -619,3 +642,128 @@ re-indexing is kept for the background and the HUD,** and used on sprites
 only where a scene is shown to need it. This narrows the ruling of section
 8.1, which stands for the background and the HUD. Points 1 to 3 above are
 what the port is built to.
+
+## 11. The earlier attempt (`snes-port`): what it holds and what to take (2026-12-01)
+
+Read on the maintainer's instruction to source what meets this plan's
+standard and nothing for the sake of it. From its documents, its history
+(304 commits, 2026-11-28 to 11-30, and uncommitted work of 12-01 in its
+worktree) and its code (about 73,000 lines under `tools/snes/` there). Its
+own results are quoted as its records give them; none was re-run here.
+
+### 11.1 What it did
+
+- **Stage 0's game logic, hand-ported:** about 1,130 routines in some 50
+  files of 65816 for the SA-1 (17,000 lines), each "the original's step for
+  step: the same game RAM written in the same order, the same exit
+  registers", on native addressing and the game-RAM layout the maintainer
+  approved (16-bit positions, nine object arrays in internal RAM, 24-bit
+  pointers). Its check loads the original's RAM into the cart at a mode's
+  first frame and compares game RAM by game frame through a field map:
+  25,296 game frames identical, stage 0 from its first frame to game over
+  with no input; the continue screen 1,351 and 851 frames. With input the
+  check is of each build against the one before, back to a translated
+  cart.
+- **Sound:** the game's driver hand-ported to the SPC700 (2,400 lines),
+  checked tick by tick against the decompilation's driver compiled on the
+  host (0 of 2,880 ticks, 0 of 21,260 S-DSP values differ); the S-CPU and
+  SA-1 sides; CD audio and cutscene speech to MSU-1 tracks; voices to BRR,
+  streamed. It needs asar, which the Stunt Race FX project pins.
+- **Measured costs on bsnes,** with a test cartridge and a tracing harness:
+  the vertical blank is 50,404 clocks (37.0 lines) from the NMI's first
+  instruction; DMA is 8.25 clocks a byte (165 bytes a line) and 189 to 420
+  a start; a 16 x 16 OBJ cell is two 64-byte runs 256 words apart; chained
+  DMA costs 698 clocks a half and 1,020 a vertical blank; HDMA costs 35 to
+  150 clocks a line for 1 to 8 channels; the SA-1 runs a loop pass in 18.0
+  clocks from internal RAM against 20.0 from BW-RAM or ROM.
+- **Stage 0's demands, worked out:** the carriage's horses ("the gallop")
+  are the same by game frame in every run until the first death and loop
+  every 130 game frames; the Death fight shows up to 59 cells a frame that
+  depend on input, 105 in all, and one change of Death's frame brings 23
+  new cells at once.
+
+### 11.2 Where it stopped
+
+It never met the bar of no late frames: 71 to 104 late of about 2,850 at
+its last commit, a median frame of 192 lines of 262, the sprite writer 41.6%
+of the SA-1's time. The Death fight's largest sprite tables need 74 to 88
+half-cells in one vertical blank against room for about 60, 44 at worst,
+and about ten sprite layouts were tried against that; the last, uncommitted,
+puts the horses on a background layer that had been measured not to be
+pixel-exact. The generator of game code from the C was stopped by the
+maintainer at 18% of routines. Only stage 0 ran; raster effects but one,
+the title, the menus and every other stage were not ported.
+
+### 11.3 What it corrects in this plan
+
+- **Section 10's "uploads fit the vertical blank in all but 10 frames" is
+  wrong as a design basis.** It counted bytes. By the measured costs a cell
+  is two DMA starts, about one line chained and two unchained: room for
+  some 22 to 30 cells a vertical blank, not 43. This plan's own measure has
+  stage 0 needing 28 new cells at the 99th percentile and 104 at most.
+- **Section 2.1's SA-1 figure prices the original's instructions,** and is
+  no measure of a sprite writer. The earlier cart's writer, with its
+  placement and sharing, cost more than all the game logic.
+
+### 11.4 The maintainer's rulings it records, against this plan
+
+Recorded there with dates (2026-11-28 to 11-30); quoted in full in the
+survey kept with this analysis. Those that bear on this plan:
+
+| ruling there | this plan |
+|---|---|
+| nothing imitates the PC Engine; no instruction-by-instruction translation; no run-time layer that converts PC Engine-shaped output | the same (section 1) |
+| game code hand-ported from the decompilation's assembly and C; generation from the C tried and stopped | the same in effect (section 1: converted routine by routine) |
+| game RAM native: 16-bit positions, hot arrays in internal RAM, 24-bit pointers; checked through a field map | not yet designed here (step 6); theirs is approved and built |
+| the bar: no late frames with the display on; loads with the display off exempt | **section 10 lets an upload wait a frame in rare frames: against the bar** (a rare delay in the Death fight was later accepted there as a known issue, to be revisited) |
+| the slot table: the game's pattern number to its SNES graphics address | the same idea as section 10's directory |
+| sprites that depend on input loaded as their frames change; pieces shared, a count kept for each cell | close to section 10's cache; theirs frees a cell at count zero, section 10's keeps the least recently used |
+| sound: the game's driver hand-ported; noise from a recorded sample | not yet designed here (step 5) |
+| controls: B jumps, Y whips, Start pauses | not yet stated here |
+| everything the original does is ported | the same |
+| the horses of stage 0 on BG2 (uncommitted, 12-01) | **section 8.1 puts the HUD on BG2: the two would share the layer in stage 0** |
+
+### 11.5 Proved, not believed (the maintainer, 2026-12-01)
+
+"Those sessions failed to deliver a final full speed working game. So don't
+just believe its claims. You have to prove them. And do not get stuck
+chasing rabbit holes or patching. A given piece of work either works to our
+standard or it doesn't. There is no maybe on this."
+
+Sections 11.1 and 11.2 above are that branch's own account and establish
+nothing. What follows was run here, once, on an untouched copy of its last
+commit (c3007969), with no line of it changed.
+
+| piece | proof | verdict |
+|---|---|---|
+| stage 0's hand-ported game logic | its cartridge builds from the tip | **fails:** the build stops for want of a measured sprite timeline made from traces of an earlier cart; neither the traces nor the commands that made them are in the tree |
+| | its own check against the original, no input | **cannot be run:** no cartridge; and the run of the original it needs is described only in prose |
+| | the same check with input | **cannot be run:** no cartridge; and its one input script is rejected by its own harness for the original |
+| the sound driver | it builds from the tip | passes |
+| | its own check | passes on its test cartridge: 2,048 ticks, 1,443,840 values of driver state and 57,066 S-DSP values, none differing (its documents claim other counts; its second run, on the game cartridge, cannot be made) |
+| | what that check compares | the SPC700 driver's state against the decompilation's C driver compiled on the host and fed the same test schedule; the S-DSP values against the port's own conversion of that driver's state. The original game is not run in an emulator anywhere in it, and no sound is compared |
+
+So:
+
+- **Stage 0's hand-ported logic is out.** It cannot be built as it stands,
+  so nothing it claims can be shown. Steps 6 and 7 are done here.
+- **The sound driver is in.** It does what it claims, shown here: it follows
+  the decompilation's driver tick for tick on a test schedule. The
+  decompilation is verified to be the original's source (the maintainer,
+  2026-12-01), so agreement with its C is agreement with the original. It
+  comes into this tree at step 5 with its check and the tools the check
+  needs. Still to be shown there, as new work and not as part of taking it:
+  the driver fed by the running game, and the sound it makes beside the
+  original's.
+- **The measured costs, the state-check method and stage 0's demands** are
+  not work to take: this plan measures and builds its own, using that
+  branch's figures only as things to test.
+- **Everything else** of that branch is left, as listed below.
+
+Left without a proof being attempted, for the reasons its own records give:
+the first prototype and its translator (an imitation of the PC Engine,
+retired there); the generator of code from the C (stopped by the
+maintainer); the sprite writer, its vertical-blank machinery and every
+sprite planner (never met the bar; its last form uncommitted); the raster
+code (one effect of 31), the menu (not built), the stage-end stand-in; its
+graphics converters (this plan's are proved against the emulator).

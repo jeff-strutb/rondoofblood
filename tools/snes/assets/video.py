@@ -62,6 +62,8 @@ class Video:
         bank = self.mpr.get(logical >> 13)
         if bank is None:
             raise ValueError(f"a VRAM list reads ${logical:04X}, where nothing is mapped")
+        if bank not in self.m.bank:
+            raise ValueError(f"a VRAM list reads ${logical:04X} in bank ${bank:02X}, outside the RAM the replay holds")
         return self.m.bank[bank][logical & 0x1FFF], self.m.origin[bank][logical & 0x1FFF]
 
     def byte(self, logical):

@@ -16,7 +16,9 @@ The disc-only conversion also draws the player's cells, which the game changes f
 If the channel is idle, the frame's list is what VRAM holds, and it is run into the model
 before converting. If a list is still waiting there, VRAM holds an earlier frame's list that
 the dump does not name: no player list is run, and still.json says the player's cells could
-not be told from this dump.
+not be told from this dump. Then the HUD's cells and colours are drawn from the game's state
+in the same RAM (hud.py); when the HUD is not settled there, nothing of it is drawn and
+still.json says why.
 
 The original's sprites (the sprite table, 64 entries of y, x, pattern, attribute):
 
@@ -63,6 +65,7 @@ import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import background  # noqa: E402
+import hud  # noqa: E402
 import player  # noqa: E402
 import video as vram_lists  # noqa: E402
 
@@ -84,7 +87,7 @@ def cell_pixels(words):
 
 def convert(stage, step, dumpbase, character=0, from_dump=False):
     m, s, vram, colours = background.section_view(stage, step, character)
-    player_cells = None
+    player_cells = hud_drawn = None
     if from_dump:
         vram, colours = background.from_dump(dumpbase)
     else:
@@ -99,6 +102,10 @@ def convert(stage, step, dumpbase, character=0, from_dump=False):
         else:
             player_cells = (f"not told: list {ram[player.CHANNEL_LIST]:02X} is waiting on channel 7, "
                             "so VRAM holds an earlier frame's list")
+        try:
+            hud_drawn = hud.Hud(m).apply(vram, colours, ram)
+        except ValueError as e:
+            hud_drawn = f"not drawn: {e}"
     video = open(dumpbase + ".video", "rb").read()
     table = [struct.unpack_from("<4H", video, SPRITES_AT + 8 * i) for i in range(64)]
 
@@ -202,6 +209,7 @@ def convert(stage, step, dumpbase, character=0, from_dump=False):
         "palettes": len(held), "palette_members": members,
         "unset_pattern_words": len(unset_words), "unset_colours": len(unset_colours),
         "player_cells": player_cells,
+        "hud": hud_drawn,
     }
     return bytes(obj), bytes(oam), cgram, meta
 

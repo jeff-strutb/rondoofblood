@@ -145,7 +145,7 @@ void give_extra_life(void);
 /* @routine 0046:319 RecordObjectEvent: when the object is one the save remembers (scroll_band bit 7), marks its event;
    true when it did. */
 bool record_object_event(unsigned slot);
-/* @routine 0046:2F1 RecordEvent: marks the event in the saved event flags. */
+/* @routine 0046:323 RecordEvent: marks the event in the saved event flags. */
 void record_event(uint8_t event);
 
 #endif

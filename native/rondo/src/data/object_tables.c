@@ -1,0 +1,140 @@
+/*
+ * object_tables.c: the object overlays' tables. A table's place is its bank (counted from the game's first RAM bank, as
+ * the scene scripts count them) and the address the original's code reads it at, in that bank's window.
+ */
+#include <stdio.h>
+#include <stdlib.h>
+
+#include "data/object_tables.h"
+
+#define BANK_STAGE_OVERLAY 3u           /* the stage overlay's bank (hex 6B), mapped at $8000 */
+#define BANK_STAGE_OBJECTS 8u           /* the objects' overlay bank (hex 70), mapped at $A000 */
+#define OBJECT_RECORDS_POINTER 0x8012u  /* OverlayObjectRecords: the stage overlay's pointer to its records */
+#define BANKS 0x80u                     /* the game's RAM banks (system/scene.h DATA_BANKS) */
+#define BANK_WINDOW_BYTES 0x2000u       /* each bank is 8 KB, mapped at a window whose address the table's address carries */
+
+/* Where the banks are: bound once by the object system from the scene loader's banks, so data/ does not depend on it. */
+static const uint8_t *(*bank_image)(uint8_t bank);
+
+void object_tables_bind(const uint8_t *(*bank_of)(uint8_t bank))
+{
+    bank_image = bank_of;
+}
+
+static uint8_t bank_byte(unsigned bank, uint16_t address)
+{
+    if (bank >= BANKS || !bank_image) {
+        fprintf(stderr, "data: bank %u is outside the game's RAM or not bound\n", bank);
+        exit(1);
+    }
+    return bank_image((uint8_t)bank)[address & (BANK_WINDOW_BYTES - 1u)];
+}
+
+static uint16_t bank_word(unsigned bank, uint16_t address)
+{
+    return (uint16_t)(bank_byte(bank, address) | bank_byte(bank, (uint16_t)(address + 1u)) << 8);
+}
+
+/*
+ * LoadObjectRecord (0047:0E6): the overlay's pointer at OBJECT_RECORDS_POINTER gives a table of words by kind less one;
+ * each word points to the kind's twelve bytes. All of it lies in the stage overlay's bank.
+ */
+ObjectRecord object_record(unsigned kind)
+{
+    ObjectRecord r;
+    uint16_t table = bank_word(BANK_STAGE_OVERLAY, OBJECT_RECORDS_POINTER);
+    uint16_t at = bank_word(BANK_STAGE_OVERLAY, (uint16_t)(table + 2u * (kind - 1u)));
+    uint8_t packed;
+
+    r.work_c = bank_byte(BANK_STAGE_OVERLAY, at);
+    r.work_b = bank_byte(BANK_STAGE_OVERLAY, (uint16_t)(at + 1u));
+    r.health = bank_byte(BANK_STAGE_OVERLAY, (uint16_t)(at + 2u));
+    packed = bank_byte(BANK_STAGE_OVERLAY, (uint16_t)(at + 3u));
+    r.hitbox_on = packed & 0x0Fu;
+    r.work_a = packed >> 4;
+    r.flag = (packed & 0x08u) != 0;
+    r.hitbox_half_w = bank_byte(BANK_STAGE_OVERLAY, (uint16_t)(at + 4u));
+    r.hitbox_half_h = bank_byte(BANK_STAGE_OVERLAY, (uint16_t)(at + 5u));
+    r.sprite_set = bank_byte(BANK_STAGE_OVERLAY, (uint16_t)(at + 6u));
+    r.frame = bank_byte(BANK_STAGE_OVERLAY, (uint16_t)(at + 7u));
+    r.loop_flags = bank_byte(BANK_STAGE_OVERLAY, (uint16_t)(at + 8u));
+    r.pace = bank_byte(BANK_STAGE_OVERLAY, (uint16_t)(at + 9u));
+    r.hit_status = bank_byte(BANK_STAGE_OVERLAY, (uint16_t)(at + 10u));
+    r.hit_reaction = bank_byte(BANK_STAGE_OVERLAY, (uint16_t)(at + 11u));
+    return r;
+}
+
+/* The places of the tables in each copy of the object overlay: the address each routine of the copy reads. Sector 0259's
+   copy is the one in the record's hit_handling.c; the others are added when their stages convert. */
+typedef struct HitPlaces {
+    uint16_t damage;                    /* HitDamage's table, indexed by work_a * 16 + hit (hit_damage_at) */
+    uint16_t invulnerable;              /* ObjectHit's byte by hit (hit_taken): the invulnerable frames */
+    uint16_t hurt;                      /* and the hurt frames */
+    uint16_t sound;                     /* the sound command by the death-sound bits */
+    uint16_t score;                     /* ScoreForKind's table: two bytes by kind less $20 */
+    uint16_t hit_sound;                 /* PlayHitSound's table of sound commands by its bits less one */
+    uint16_t drop_limits;               /* DropItemWhenHit's random limits by the drop bits less one */
+    uint16_t drop_items;                /* and its items, 16 for each of those bits, by the player-distance nibble */
+    uint16_t cue_scripts;               /* RunObjects' table of scripts started every fourth wave tick */
+    uint16_t pace_slow_1;               /* RunObjects' skip table for the time-slowing mode 1 (16 bytes) */
+    uint16_t pace_slow_2;               /* and for mode 2 */
+} HitPlaces;
+
+static const HitPlaces hit_places[OBJECT_OVERLAYS] = {
+    [OVERLAY_SECTOR_0259] = { 0xABA6u, 0xA26Du, 0xA27Du, 0xA269u, 0xABF5u, 0xABEEu, 0xABC6u, 0xABCEu, 0xA13Cu, 0xA146u, 0xA166u },
+};
+
+uint8_t hit_damage(ObjectOverlay overlay, uint8_t row, uint8_t hit)
+{
+    return bank_byte(BANK_STAGE_OBJECTS, (uint16_t)(hit_places[overlay].damage + (uint8_t)((uint8_t)(row << 4) + hit)));
+}
+
+uint8_t hit_invulnerable_frames(ObjectOverlay overlay, uint8_t hit)
+{
+    return bank_byte(BANK_STAGE_OBJECTS, (uint16_t)(hit_places[overlay].invulnerable + hit));
+}
+
+uint8_t hit_hurt_frames(ObjectOverlay overlay, uint8_t hit)
+{
+    return bank_byte(BANK_STAGE_OBJECTS, (uint16_t)(hit_places[overlay].hurt + hit));
+}
+
+uint8_t hit_sound_command(ObjectOverlay overlay, uint8_t bits)
+{
+    return bank_byte(BANK_STAGE_OBJECTS, (uint16_t)(hit_places[overlay].sound + bits));
+}
+
+uint16_t kind_score(ObjectOverlay overlay, uint8_t kind)
+{
+    uint8_t index = (uint8_t)((uint8_t)(kind - 0x20u) << 1);
+    uint16_t at = (uint16_t)(hit_places[overlay].score + index);
+
+    return (uint16_t)(bank_byte(BANK_STAGE_OBJECTS, at) | bank_byte(BANK_STAGE_OBJECTS, (uint16_t)(at + 1u)) << 8);
+}
+
+uint8_t hit_play_sound_command(ObjectOverlay overlay, uint8_t index)
+{
+    return bank_byte(BANK_STAGE_OBJECTS, (uint16_t)(hit_places[overlay].hit_sound + index));
+}
+
+uint8_t drop_chance_limit(ObjectOverlay overlay, uint8_t index)
+{
+    return bank_byte(BANK_STAGE_OBJECTS, (uint16_t)(hit_places[overlay].drop_limits + index));
+}
+
+uint8_t drop_item_kind(ObjectOverlay overlay, uint8_t index)
+{
+    return bank_byte(BANK_STAGE_OBJECTS, (uint16_t)(hit_places[overlay].drop_items + index));
+}
+
+uint8_t loop_cue_script(ObjectOverlay overlay, uint8_t index)
+{
+    return bank_byte(BANK_STAGE_OBJECTS, (uint16_t)(hit_places[overlay].cue_scripts + index));
+}
+
+uint8_t loop_slow_skip(ObjectOverlay overlay, unsigned mode, uint8_t index)
+{
+    uint16_t table = mode == 2 ? hit_places[overlay].pace_slow_2 : hit_places[overlay].pace_slow_1;
+
+    return bank_byte(BANK_STAGE_OBJECTS, (uint16_t)(table + index));
+}

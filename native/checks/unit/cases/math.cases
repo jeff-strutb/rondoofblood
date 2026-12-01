@@ -1,0 +1,66 @@
+# Stage 3's math (native/rondo/src/math) against src/rondo/math/trig.c, routine by routine.
+# Expected: 128214 cases in 11 units, all pass, 0 differ, 0 reach outside, 0 unexpected, exit 0.
+#   edges    every combination of each input's edge values (0, 1, the byte and word boundaries, the range's ends and
+#            middle) while that is 20,000 or fewer, else every pair of inputs at its edges with the rest zero
+#   curated  one named state
+#   seed     N cases of values drawn from each input's whole range (xorshift from the seed, so the same every run)
+# Every unit runs with the resident kernel (sectors 43 to 4A, banks 69 and 6A), where the sine and arctangent tables are.
+
+unit MultiplyBySineWord
+edges
+curated value=FFFF word=01FF
+curated value=0001 word=0100
+curated value=8000 word=0001
+seed 1 10000
+
+unit ScaleBySine
+edges
+seed 2 10000
+
+unit ScaleByCosine
+edges
+seed 3 10000
+
+unit SetVelocityFromAngle
+edges
+seed 4 10000
+
+unit AngleOfFirstQuadrant
+edges
+seed 5 10000
+
+unit AngleFromDelta
+edges
+curated across=0001 up=0001
+curated across=FFFF up=0001
+curated across=0001 up=FFFF
+curated across=FFFF up=FFFF
+seed 6 10000
+
+unit AngleToPlayer
+edges
+seed 7 10000
+
+unit AngleToPoint
+edges
+seed 8 10000
+
+unit AngleToPlayerOffset
+edges
+seed 9 10000
+
+unit TurnAngleToward
+edges
+curated now=80 target=00 step=FF
+curated now=7F target=FF step=01
+seed 10 10000
+
+# NextRandom is compared through g and state_fields.csv: the record's four bytes at $2020, mapped into g.random, stepped
+# by next_random, mapped back, and every field of the map compared. The curated states are the carries into the upper
+# bytes that the record's own header says no script ever ran.
+unit NextRandom
+edges
+curated r0=FF r1=FF r2=FF r3=FF
+curated r0=FF r1=FF r2=FF r3=00
+curated r0=FF r1=FF r2=00 r3=12
+seed 11 10000

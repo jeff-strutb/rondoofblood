@@ -80,34 +80,6 @@ const uint8_t *kind22_list(unsigned entry);
 const uint8_t *kind23_list(unsigned start_arg);
 const uint8_t *kind25_list(bool slow);
 
-/* ---- the stage overlay's spawn rows (SpawnStageObject, 024F:3B0) ---- */
-typedef struct StageSpawnRow {
-    uint8_t slot;                       /* the object slot to empty and fill */
-    uint8_t frame;
-    uint8_t sprite_set;
-    uint8_t x_low;
-    uint8_t y_low;
-} StageSpawnRow;
-/* Row `row` (0 to 7) of the stage overlay's five spawn tables. */
-StageSpawnRow stage_spawn_row(unsigned row);
-
-/* ---- the object stream ---- */
-/* The stage overlay's record for a stage section (SetUpObjectsBody): where its stream starts in the stream banks, the axis the
-   level runs along (1 vertical, 2 horizontal with a fixed height) and whether the events' flags are cleared. */
-typedef struct StreamSection {
-    uint16_t pointer;
-    uint8_t axis;
-    bool clear_event_flags;
-} StreamSection;
-StreamSection stream_section(unsigned section);
-/* One 10-byte stream record at the stream pointer `at`: its position along the level, the handler (0 to 6) and its two
-   arguments, the slot ($10 added), the kind, the start argument, the flags and the event it belongs to. */
-typedef struct StreamRecord {
-    uint16_t position;
-    uint8_t handler, arg_a, arg_b, slot, kind, start_arg, flags, event;
-} StreamRecord;
-StreamRecord stream_record(uint16_t at);
-
 /* ---- the object loop (RunObjects, src/rondo/object/object_loop.c) ---- */
 /* The script the loop starts every fourth wave tick, by the cue index (0 to 9). */
 uint8_t loop_cue_script(ObjectOverlay overlay, uint8_t index);

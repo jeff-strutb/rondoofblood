@@ -41,12 +41,3 @@ WEAK bool record_object_event(unsigned slot)
     (void)slot;
     return false;
 }
-
-WEAK void record_event(uint8_t event)
-{
-    static unsigned seen;
-
-    if (!seen++)
-        said("record_event", "system/progress, n-kernel");
-    (void)event;
-}

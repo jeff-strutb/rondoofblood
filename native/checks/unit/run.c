@@ -287,6 +287,16 @@ static const Unit *find_unit(const char *name)
     for (unsigned i = 0; i < math_unit_count; i++)
         if (strcmp(math_units[i]->name, name) == 0)
             return math_units[i];
+#ifdef HAVE_SYSTEM
+    for (unsigned i = 0; i < system_unit_count; i++)
+        if (strcmp(system_units[i]->name, name) == 0)
+            return system_units[i];
+#endif
+#ifdef HAVE_VIDEO
+    for (unsigned i = 0; i < video_unit_count; i++)
+        if (strcmp(video_units[i]->name, name) == 0)
+            return video_units[i];
+#endif
     for (unsigned i = 0; i < proof_unit_count; i++)
         if (strcmp(proof_units[i]->name, name) == 0)
             return proof_units[i];
@@ -452,6 +462,14 @@ int main(int argc, char **argv)
         } else if (strcmp(argv[i], "--list") == 0) {
             for (unsigned u = 0; u < math_unit_count; u++)
                 printf("%s\n", math_units[u]->name);
+#ifdef HAVE_SYSTEM
+            for (unsigned u = 0; u < system_unit_count; u++)
+                printf("%s\n", system_units[u]->name);
+#endif
+#ifdef HAVE_VIDEO
+            for (unsigned u = 0; u < video_unit_count; u++)
+                printf("%s\n", video_units[u]->name);
+#endif
             for (unsigned u = 0; u < proof_unit_count; u++)
                 printf("%s\n", proof_units[u]->name);
             return 0;

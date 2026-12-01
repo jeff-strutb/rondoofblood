@@ -121,6 +121,12 @@ typedef struct Unit {
 /* Each unit file lists its units; run.c finds them by these names. */
 extern const Unit *const math_units[];
 extern const unsigned math_unit_count;
+/* Stage 5 groups (cases/system/unit_system.c, cases/video/unit_video.c): present when build.py finds them (HAVE_SYSTEM,
+   HAVE_VIDEO). */
+extern const Unit *const system_units[];
+extern const unsigned system_unit_count;
+extern const Unit *const video_units[];
+extern const unsigned video_unit_count;
 extern const Unit *const proof_units[];
 extern const unsigned proof_unit_count;
 

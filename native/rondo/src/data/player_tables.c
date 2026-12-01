@@ -105,3 +105,10 @@ const uint8_t *player_animation_list(unsigned animation)
     at(list);
     return &overlay[list - BASE];
 }
+
+const uint8_t *player_overlay_image(unsigned *base)
+{
+    load();
+    *base = BASE;
+    return overlay;
+}

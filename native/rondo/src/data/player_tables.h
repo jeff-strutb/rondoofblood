@@ -109,4 +109,8 @@ uint16_t player_table16(PlayerTable table, unsigned index);
    $FE starts it over. Valid until the next call. */
 const uint8_t *player_animation_list(unsigned animation);
 
+/* For the readers of other data/ files only (never game code): the player overlay's 16 KB as the original ran it, and the
+   address it ran its first byte at. A table of the overlay not named above lies at its run address less `*base`. */
+const uint8_t *player_overlay_image(unsigned *base);
+
 #endif

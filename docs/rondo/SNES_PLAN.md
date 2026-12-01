@@ -113,7 +113,8 @@ sprite art re-indexed at build time so palettes share colours, all but 134 of
 | sprites | frames converted at build time to OBJ lists; a native builder fills OAM; cells streamed into the 16 KB OBJ area |
 | palettes | built at build time for 8 background and 8 sprite palettes; a RAM copy carries fades and flashes; sent in vblank |
 | raster effects | HDMA tables built each frame (scroll bands, layer switches, colour changes) |
-| HUD, large bosses, cutscene art | background layers where that frees sprites and sprite palettes (decided per case from measurement, section 5) |
+| HUD | the second 16-colour background layer (BG2), in front of the sprites (ruled, section 8.1) |
+| large bosses, cutscene art | background layers where that frees sprites and sprite palettes (decided per case from measurement, section 5) |
 | music, cutscene speech | MSU-1 tracks |
 | PSG effects and jingles | a native SPC700 driver playing the same sequences |
 | in-game voices | BRR on the SPC700, streamed or held per section (section 5) |
@@ -241,3 +242,84 @@ harness); the table of names to addresses on the SNES side follows from the
 memory layout, which is designed with the kernel (step 6). The **sound
 comparison** has its oracle (the original's command and PSG logs) and gets
 its SNES side with the driver (step 5).
+
+## 8. Step 2: the open items, as measured
+
+`python3 tools/snes/measure/owners.py` gives every number in 8.1, from the
+runs of `tools/snes/measure/run.py` (16,163 frames examined: every frame over
+8 sprite palettes, every frame with more than 6 background palettes, and
+every 30th frame).
+
+### 8.1 Item 1: sprite palettes over 8 (measured and ruled)
+
+- **Every sprite comes from one of 88 object slots,** drawn by one routine.
+  The harness records which object drew which sprites at the moment the game
+  finishes its sprite table. (Sampling at the emulator's frame end mixes two
+  of the game's passes in heavy frames; the first run of this measurement did,
+  and its numbers were discarded.)
+- **The HUD is sprites:** slots 87 (score, hearts, life gauge), 86 (item box)
+  and 85 (boss gauge), 4 to 8 sprites in all, at fixed places, drawn first
+  (in front). It holds up to 3 palettes of about 12 colours each, 10 to 27
+  colours in a frame, and up to 11 colours in one 8 x 8 tile.
+- **With the HUD among the sprites, 121 frames cannot fit 8 palettes** even by
+  an exact search over every packing (120 in attract demo 83, 1 in stage $0B).
+- **Without the HUD, the sprites fit 8 palettes in every frame** once their
+  art is re-indexed at build time (the most needed is 8, once). Rearranging
+  palettes without touching pixels is not enough: 12 frames stay over.
+- **The HUD cannot go on the 4-colour layer** (BG3): its tiles have up to 11
+  colours.
+- **The background with the HUD on a 16-colour layer fits 8 palettes in every
+  frame** when both are packed by each tile's own colours (the most needed is
+  8, in 417 frames). Packed palette by palette instead, 217 frames of attract
+  demo 84 do not fit.
+
+Ruled (the maintainer, 2026-12-01): **the HUD is drawn on the second 16-colour
+background layer (BG2), in front of the sprites; sprite art and background
+tiles are re-indexed at build time, tile by tile.** Layer order in Mode 1 gives it: HUD tiles at
+high priority on BG2, front sprites at OBJ priority 2, the playfield at low
+priority on BG1, sprites behind the playfield at OBJ priority 1.
+
+What this leaves for step 3 to prove: these are packings frame by frame. The
+build-time check must show one assignment for each stage section that holds
+for every frame of it, and that no palette write in the section (fades,
+flashes, cycling) changes one of two colours that were merged.
+
+### 8.2 Item 6: the 225th line (measured and ruled)
+
+The last picture line (row 227 of the PC Engine core's frame) is not one flat
+colour in 20% to 40% of the frames of the attract runs measured, so it does
+carry picture. The SNES's choices: 224 lines, losing that line; or the
+239-line mode, keeping it and cutting vblank from 37 lines to 22, which takes
+about 40% of the time for uploads (5.5 KB a frame to about 3.3 KB) against a
+measured 99th percentile of 2 to 4 KB.
+
+Ruled (the maintainer, 2026-12-01): **224 lines.** The port shows the
+original's first 224 picture lines; its 225th is not shown.
+
+### 8.3 Item 4: ROM size (measured)
+
+`python3 tools/snes/census.py` walks the game's own load tables on the disc
+(95 scenes, 54 voice banks, 7 speech streams; the streams' 1,474 sectors
+agree with the count made from the code).
+
+| what the tables load | distinct, not blank |
+|---|---|
+| program and data (code is 309 KB of it) | 5.16 MB |
+| voice banks (ADPCM; about 2.1 MB as BRR) | 1.90 MB |
+| speech streams (become MSU-1 tracks) | 3.02 MB |
+| named by no table and not a copy of a named sector | 1.20 MB |
+
+Of the disc's 20.8 MB, 2,073 sectors are copies and 599 are blank. The 1.2 MB
+no table names is read some other way or not at all; it is not yet
+attributed. Program and data with all of it is 6.4 MB, inside the SA-1's
+8 MB; with the voice banks it is 8.5 MB, so the voice banks or part of the
+data go in the MSU-1's data file. Capacity is not a risk either way.
+
+### 8.4 Not yet measured, and where each now belongs
+
+- **Item 2 (the build-time limit check) and item 5 (the converter's own OBJ
+  split)** need the parsers of the game's frame tables, palettes and stage
+  data, which are the first parts of the asset build. They are measured as
+  step 3 begins, before any converted asset is used.
+- **Item 3 (voices by section)** is measured before step 5.
+- **The 1.2 MB no load table names** is attributed in step 3.

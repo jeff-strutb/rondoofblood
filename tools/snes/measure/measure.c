@@ -29,6 +29,7 @@
  *   s_sa1             the same, without the System Card, at the SA-1's bus timings
  * OUT/over.bin: for each frame with more than 8 sprite palettes, their used-index masks and colours.
  * OUT/top.csv: master cycles by physical address from --from on. OUT/marks.csv: frame of each shot.
+ * OUT/owners.jsonl: which object drew which sprites with which palettes (see picture()).
  * OUT/psg.bin: every write to the PSG's ports: frame (4 bytes, low first), port $080x's x, value.
  * OUT/sound.csv: every call of SoundCommand: frame, the command in A; a second row with taken 1
  * when the driver was free and took it.
@@ -149,6 +150,7 @@ static size_t (*core_serialize_size)(void);
 static bool (*core_serialize)(void *, size_t);
 static bool (*core_unserialize)(const void *, size_t);
 
+static unsigned vdc_sel, vdc_mawr, vdc_cr, vdc_mwr, vdc_lo;
 /* ---- CPU time ---- */
 #define PHYS (1u << 21)
 static uint64_t *cyc;                     /* per physical address, from --from on */
@@ -204,6 +206,12 @@ static void price(unsigned pc, uint32_t phys)
 struct rondo_regs { uint8_t a, x, y, s, p, speed; uint16_t pc; uint8_t mpr[8]; };
 static void (*core_get_regs)(struct rondo_regs *);
 static FILE *fpsg, *fsound;
+/* Which object each sprite comes from: EmitObjectSprites (72:8066) is entered once an object,
+ * with the object in X and the VDC's write address at its first sprite's place in the table. */
+#define EMIT_OBJECT 0xE4066u
+static struct { uint8_t slot; uint16_t at; } emit[128];
+static unsigned nemit;
+static FILE *fowners;
 #define SOUND_COMMAND 0xD2393u          /* SoundCommand, 69:4393: the command is in A */
 #define SOUND_TAKEN   0xD2397u          /* its first instruction past the busy test */
 
@@ -220,6 +228,14 @@ static int exec_hook(void)
     last_clock = now;
     last_phys = ((core_mpr(pc >> 13) & 0xFF) << 13) | (pc & 0x1FFF);
     price(pc, last_phys);
+    if (last_phys == 0xE4000u) nemit = 0;                 /* WriteObjectSprites, 72:8000: a new table */
+    if (last_phys == EMIT_OBJECT && nemit < 128) {
+        struct rondo_regs r;
+        core_get_regs(&r);
+        emit[nemit].slot = r.x;
+        emit[nemit].at = (uint16_t)((vdc_mawr - 0x1000) / 4);
+        nemit++;
+    }
     if ((last_phys == SOUND_COMMAND || last_phys == SOUND_TAKEN) && fsound) {
         struct rondo_regs r;
         core_get_regs(&r);
@@ -228,8 +244,8 @@ static int exec_hook(void)
     return 0;
 }
 
+static void owners_make(void);
 /* ---- VDC and VCE writes ---- */
-static unsigned vdc_sel, vdc_mawr, vdc_cr, vdc_mwr, vdc_lo;
 static unsigned long f_bat, f_pat, f_vce, f_satb;
 static void wr_hook(uint32_t phys, uint8_t v)
 {
@@ -248,7 +264,7 @@ static void wr_hook(uint32_t phys, uint8_t v)
         case 3:
             if (vdc_sel == 0) vdc_mawr = (vdc_mawr & 0xFF) | (v << 8);
             else if (vdc_sel == 5) vdc_cr = (vdc_cr & 0xFF) | (v << 8);
-            else if (vdc_sel == 0x13) f_satb++;
+            else if (vdc_sel == 0x13) { f_satb++; owners_make(); }
             else if (vdc_sel == 2) {
                 static const unsigned inc[4] = { 1, 32, 64, 128 };
                 unsigned bw = 32u << ((vdc_mwr >> 4) & 3), bh = (vdc_mwr & 0x40) ? 64 : 32;
@@ -267,6 +283,76 @@ static void wr_hook(uint32_t phys, uint8_t v)
 
 /* ---- the picture ---- */
 #define SNAP (131072 + 512 + 1024 + 19 * 4)
+
+/* Which object drew which sprites with which palettes, taken at the moment the game has finished its
+ * sprite table and asks the VDC to copy it (the SATB write that follows WriteObjectSprites): the table
+ * at VRAM $1000, the patterns and the palette are then one frame's. For each object that drew: its
+ * slot, kind, sprite set, frame and attribute byte, its count of sprites with a visible pixel, their
+ * box on the screen, and for each palette those pixels use, the colour indices used. */
+static char owners_line[65536];
+static unsigned owners_len, owners_n, last_dw = 256, last_dh = 225;
+static void owners_make(void)
+{
+    static uint8_t sn[SNAP + 64];
+    static uint16_t v[32768];
+    unsigned pl[256], all[16] = { 0 }, n = 0, dw = last_dw, dh = last_dh;
+    const uint8_t *ram = core_bank(0xF8);
+    char *o = owners_line, *end = owners_line + sizeof owners_line - 4096;
+    static char hudt[16384];             /* the HUD's 8x8 tiles: each one's set of colours */
+    char *ht = hudt;
+    hudt[0] = 0;
+
+    if (!nemit || core_snapshot(sn) < SNAP) { nemit = 0; return; }
+    for (unsigned i = 0; i < 32768; i++) v[i] = sn[2 * i] | sn[2 * i + 1] << 8;
+    for (unsigned i = 0; i < 256; i++) pl[i] = (sn[131584 + 2 * (256 + i)] | sn[131584 + 2 * (256 + i) + 1] << 8) & 0x1FF;
+    o += sprintf(o, "\"objs\":[");
+    for (unsigned e = 0; e < nemit && o < end; e++) {
+        unsigned lo = emit[e].at, hi = e + 1 < nemit ? emit[e + 1].at : 64, slot = emit[e].slot;
+        unsigned um[16] = { 0 }, ns = 0, x0 = 9999, y0 = 9999, x1 = 0, y1 = 0;
+        if (hi > 64) hi = 64;
+        for (unsigned i = lo; i < hi; i++) {
+            const uint16_t *t = v + 0x1000 + 4 * i;
+            unsigned y = t[0] & 0x3FF, x = t[1] & 0x3FF, p = (t[2] >> 1) & 0x3FF, at = t[3];
+            unsigned w = (at & 0x100) ? 32 : 16, cgy = (at >> 12) & 3, h = cgy == 0 ? 16 : cgy == 1 ? 32 : 64, any = 0;
+            if (w == 32) p &= ~1u;
+            if (h == 32) p &= ~2u; else if (h == 64) p &= ~6u;
+            if (x + w <= 32 || x >= 32 + dw || y + h <= 64 || y >= 64 + dh) continue;
+            for (unsigned cy = 0; cy < h / 16; cy++)
+                for (unsigned cx = 0; cx < w / 16; cx++) {
+                    unsigned cell = (p + cx + cy * 2) & 0x3FF;
+                    if (cell * 64 >= 0x8000) continue;
+                    const uint16_t *c = v + cell * 64;
+                    unsigned quad[4] = { 0 };       /* colour indices in each 8x8 quarter of the cell */
+                    for (unsigned r = 0; r < 16; r++) { uint16_t a = c[r], b2 = c[16 + r], c2 = c[32 + r], d2 = c[48 + r];
+                        for (unsigned xx = 0; xx < 16; xx++) { unsigned ix = ((a >> xx) & 1) | ((b2 >> xx) & 1) << 1 | ((c2 >> xx) & 1) << 2 | ((d2 >> xx) & 1) << 3; if (ix) { um[at & 15] |= 1u << ix; any = 1; quad[(r >> 3) * 2 + (xx >> 3)] |= 1u << ix; } } }
+                    if (slot >= 85 && slot <= 87 && ram[0x750 + slot] == 0)
+                        for (unsigned k = 0; k < 4; k++) if (quad[k] && ht < hudt + sizeof hudt - 128) {
+                            ht += sprintf(ht, "%s[", ht == hudt ? "" : ",");
+                            for (unsigned ix = 1, first = 1; ix < 16; ix++) if (quad[k] >> ix & 1) { ht += sprintf(ht, "%s%u", first ? "" : ",", pl[(at & 15) * 16 + ix]); first = 0; }
+                            ht += sprintf(ht, "]");
+                        }
+                }
+            if (!any) continue;
+            ns++;
+            if (x < x0) x0 = x;
+            if (y < y0) y0 = y;
+            if (x + w > x1) x1 = x + w;
+            if (y + h > y1) y1 = y + h;
+        }
+        if (!ns) continue;
+        o += sprintf(o, "[%u,%u,%u,%u,%u,%u,%d,%d,%d,%d,[", slot, ram[0x750 + slot], ram[0xA10 + slot], ram[0xA68 + slot], ram[0xB18 + slot], ns,
+                     (int)x0 - 32, (int)y0 - 64, (int)x1 - 32, (int)y1 - 64);
+        for (unsigned q = 0, first = 1; q < 16; q++) if (um[q]) { o += sprintf(o, "%s[%u,%u]", first ? "" : ",", q, um[q]); first = 0; all[q] |= um[q]; }
+        o += sprintf(o, "]],");
+    }
+    o += sprintf(o, "null],\"pal\":[");
+    for (unsigned i = 0; i < 256; i++) o += sprintf(o, "%s%u", i ? "," : "", pl[i]);
+    o += sprintf(o, "],\"hudtiles\":[%s]", hudt);
+    for (unsigned q = 0; q < 16; q++) n += all[q] != 0;
+    owners_n = n;
+    owners_len = (unsigned)(o - owners_line);
+    nemit = 0;
+}
 static uint8_t snap[SNAP + 64];
 static uint16_t vram[65536], sat[256], pal[512];
 static uint32_t reg[19];
@@ -324,6 +410,7 @@ static void picture(void)
     unsigned cr = reg[2], mwr = reg[6], hdr = reg[8], vdw = reg[10];
     unsigned dw = ((hdr & 0x7F) + 1) * 8, dh = (vdw & 0x1FF) + 1;
     if (dh > 242) dh = 242;
+    last_dw = dw; last_dh = dh;
 
     /* sprites */
     static unsigned line_px[1024], line_obj[1024];
@@ -385,6 +472,10 @@ static void picture(void)
     if (bw > 128) bw = 128;
     unsigned bxr = reg[4] & 0x3FF, byr = reg[5] & 0x1FF;
     unsigned allpal = 0, vispal = 0, tmax = 0, alltiles, vistiles, viscont;
+    unsigned bgused[16] = { 0 }, bgdist = 0;   /* per background palette: the colour indices its visible pixels use */
+    static uint16_t bgsets[1024][16];       /* the distinct colour sets of the visible tiles: count, then colours */
+    static uint64_t bgseth[1024];
+    unsigned nbgsets = 0;
     set_clear(&bgt);
     for (unsigned i = 0; i < bw * bh; i++) { set_add(&bgt, 0x10000 | (vram[i] & 0xFFF)); allpal |= 1u << (vram[i] >> 12); }
     alltiles = bgt.n;
@@ -396,13 +487,43 @@ static void picture(void)
             set_add(&bgt, 0x10000 | t);
             if (t > tmax) tmax = t;
             if (t * 16 < 0x8000) set_add(&bgc, hash_words(vram + t * 16, 16, &blank));
+            if (t * 16 < 0x8000) {
+                const uint16_t *c = vram + t * 16;
+                unsigned tm = 0;
+                for (unsigned r = 0; r < 8; r++) { unsigned lo = c[r], hi = c[8 + r];
+                    for (unsigned xx = 0; xx < 8; xx++) tm |= 1u << (((lo >> xx) & 1) | ((lo >> (8 + xx)) & 1) << 1 | ((hi >> xx) & 1) << 2 | ((hi >> (8 + xx)) & 1) << 3); }
+                bgused[e >> 12] |= tm;
+                if (tm & 0xFFFE) {
+                    uint16_t cs[16]; unsigned nc = 0; uint64_t hh = 1469598103934665603ull;
+                    for (unsigned ix = 1; ix < 16; ix++) if (tm >> ix & 1) { unsigned col = pal[(e >> 12) * 16 + ix], k; for (k = 0; k < nc && cs[k] != col; k++) ; if (k == nc) cs[nc++] = (uint16_t)col; }
+                    for (unsigned i2 = 1; i2 < nc; i2++) { uint16_t t2 = cs[i2]; unsigned j2 = i2; while (j2 && cs[j2 - 1] > t2) { cs[j2] = cs[j2 - 1]; j2--; } cs[j2] = t2; }
+                    for (unsigned k = 0; k < nc; k++) hh = (hh ^ cs[k]) * 1099511628211ull;
+                    unsigned k;
+                    for (k = 0; k < nbgsets && bgseth[k] != hh; k++) ;
+                    if (k == nbgsets && nbgsets < 1024) { bgseth[nbgsets] = hh; bgsets[nbgsets][0] = (uint16_t)nc; memcpy(bgsets[nbgsets] + 1, cs, nc * 2); nbgsets++; }
+                }
+            }
             vispal |= 1u << (e >> 12);
         }
     vistiles = bgt.n; viscont = bgc.n;
+    for (unsigned q = 0; q < 16; q++) if (bgused[q] & 0xFFFE) bgdist++;
     set_add(&bcols, 0x1000 | pal[0]); set_add(&cols, 0x1000 | pal[0]);
     for (unsigned q = 0; q < 16; q++) if (vispal >> q & 1)
         for (unsigned c = 1; c < 16; c++) { set_add(&bcols, 0x1000 | pal[q * 16 + c]); set_add(&cols, 0x1000 | pal[q * 16 + c]); }
 
+    /* owners.jsonl: the record made when the game finished its sprite table (owners_make), kept for
+     * frames over the SNES's 8 sprite palettes, frames with more than 6 background palettes, and every
+     * 30th frame; with it the background's palettes and the colour indices their visible pixels use. */
+    if (fowners && owners_len && (owners_n > 8 || bgdist > 6 || frames % 30 == 0)) {
+        fprintf(fowners, "{\"f\":%lu,\"n\":%u,%s,\"bg\":[", frames, owners_n, owners_line);
+        for (unsigned q = 0, first = 1; q < 16; q++) if (bgused[q] & 0xFFFE) { fprintf(fowners, "%s[%u,%u]", first ? "" : ",", q, bgused[q] & 0xFFFE); first = 0; }
+        fprintf(fowners, "],\"bgtiles\":[");
+        for (unsigned k = 0; k < nbgsets; k++) { fprintf(fowners, "%s[", k ? "," : ""); for (unsigned c2 = 0; c2 < bgsets[k][0]; c2++) fprintf(fowners, "%s%u", c2 ? "," : "", bgsets[k][1 + c2]); fprintf(fowners, "]"); }
+        fprintf(fowners, "],\"bgpal\":[");
+        for (unsigned i = 0; i < 256; i++) fprintf(fowners, "%s%u", i ? "," : "", pal[i]);
+        fprintf(fowners, "]}\n");
+    }
+    owners_len = 0;
     fprintf(fcsv, "%lu,%llu,%llu,%lu,%lu,%lu,%lu,%u,%u,%02X,%04X,%u,%u,%u,%u,%u,%u,%u,%u,%04X,%u,%u,%u,%u,%04X,%04X,%u,%u,%u,%u,%u,%u,%u,%llu,%llu,%llu,%.0f,%.0f,%.0f,%.0f,%.0f,%.0f,%u,%u,%.0f\n",
             frames, (unsigned long long)f_busy, (unsigned long long)f_total, f_bat, f_pat, f_vce, f_satb,
             dw, dh, mwr & 0xFF, cr & 0xFFFF, frame_w, frame_h,
@@ -584,6 +705,8 @@ int main(int argc, char **argv)
     { char p2[4096]; snprintf(p2, sizeof p2, "%s/over.bin", out_dir); fover = fopen(p2, "wb"); }
     snprintf(path, sizeof path, "%s/marks.csv", out_dir);
     fmarks = fopen(path, "w");
+    snprintf(path, sizeof path, "%s/owners.jsonl", out_dir);
+    fowners = fopen(path, "w");
     snprintf(path, sizeof path, "%s/psg.bin", out_dir);
     fpsg = fopen(path, "wb");
     snprintf(path, sizeof path, "%s/sound.csv", out_dir);
@@ -594,7 +717,7 @@ int main(int argc, char **argv)
                   "bgvis_tiles,bgvis_content,bgall_tiles,bgvis_pal,bgall_pal,bcols,cols,miss128,miss96,tmax,big,pad,c_spr,c_card,c_snd,s_all,s_spr,s_card,s_snd,s_blk,s_vio,sdist,sbins,s_sa1\n");
     last_clock = core_clock();
     int rc = run_script(script, 0);
-    fclose(fcsv); fclose(fmarks); if (fover) fclose(fover); if (fpsg) fclose(fpsg); if (fsound) fclose(fsound);
+    fclose(fcsv); fclose(fmarks); if (fover) fclose(fover); if (fpsg) fclose(fpsg); if (fsound) fclose(fsound); if (fowners) fclose(fowners);
 
     snprintf(path, sizeof path, "%s/rows.csv", out_dir);
     {   FILE *fr = fopen(path, "w");

@@ -685,3 +685,7 @@ Merged (the HUD revert reverted first, then the branch; `hud/` and `data/hud_tab
 
 Merged (`e1ab7586`; `hud/`, `data/hud_tables.*`, `system/pad.*` and `cases/hud` taken from the branch). Headless and Linux builds: exit 0, 0 warnings. `npce-find-hardware` `0 nothing found`; `data_check.py` PASS (`0 found`). Harness (`build.py` exit 0, 24 native files): proof 6, math 128214, sound 1494/1494, system+video+menu `212372 pass`
 (the `cases/hud` unit is not wired yet). Headless run with Run at 7000 (7600 updates): exit 0, 16 `not converted` stand-in lines, none naming the HUD (`stage_tick`, `stage_gauge_frame` and `pad_override` are real now).
+
+### Stage 6: kernel `04c36906` and object stream `601d9b9b` accepted, 2026-11-30
+
+Both merged (`2f259477` with `system/` except `pad.*`, `video/` and the kernel's data tables from the branch; `8cfb170f` with `object/` and `object_tables` from the branch). Headless and Linux builds: exit 0, 0 warnings. `npce-find-hardware` `0 nothing found`; `data_check.py` PASS (`0 found`). Harness (`build.py` exit 0, 24 native files): proof 6, math 128214, sound 1494/1494, system+video+menu `212372 pass`.

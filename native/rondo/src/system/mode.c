@@ -24,12 +24,47 @@
 #define BOOT_SUB_MODE 3
 #define CHARACTER_NONE 0xFF
 #define GAME_OVER_WAIT 0x40
+#define STOCK_AT_START 3
 #define CD_FADE_OUT 0x0C
 #define STAGES_ATTRACT 5
 #define DONE_NEGATIVE 0x80
 
 /* wanted from stage 6 (system/stage_load.c StageEnter, :75): a stand-in in system/standins.c prints its name once. */
 WaitRun stage_enter(void);
+
+void mode_set(uint8_t mode)
+{
+    g.game_mode = mode;
+    g.mode_done = 0;
+    g.game_sub_mode = 0;
+    g.sub_step = 0;
+}
+
+uint8_t mode_next(void)
+{
+    uint8_t mode = (uint8_t)(g.game_mode + 1);
+
+    mode_set(mode);
+    return mode;
+}
+
+uint8_t sub_mode_next(void)
+{
+    g.game_sub_mode++;
+    g.sub_step = 0;
+    return g.game_sub_mode;
+}
+
+void score_reset(void)
+{
+    g.score_add[0] = 0;
+    g.score_add[1] = 0;
+    g.score[0] = 0;
+    g.score[1] = 0;
+    g.score[2] = 0;
+    g.stock = STOCK_AT_START;
+    g.stage_field_93 = 0;
+}
 
 /*
  * @routine 0045:124 ModeBoot

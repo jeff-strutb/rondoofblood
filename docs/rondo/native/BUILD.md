@@ -223,3 +223,13 @@ extractor (`cpu-run -j 4 -m 2G`, audio included): exit 0, 834 manifest rows. `fo
 status `refused`). `adpcm: all 54 records name sectors on track 02`; `adpcm_stream: all 7 records name sectors on track
 02`, 0 skipped (the six earlier skips were the stage tables' ADPCM bytes read as stream records, per `n-setup`, no longer
 read as such; the extractor now exits 1 on a record naming no sector).
+
+## Stage 2: unit harness (2026-11-30)
+
+`n-harness`'s `39553789` (branch `claude/n-harness-d58148`, a fast-forward of `native`) taken, then reverted on its first
+build. `python3 -I tools/rondo/disc.py` (`cpu-run -j 1 -m 1G`): exit 0, `build/rondo/disc/track02.bin` 20,785,152 B.
+`NPCE_ROOT=... cpu-run -j 8 -m 4G -- python3 native/checks/unit/build.py`: exit 1 before any compile:
+`build: gen_residency failed: ... native/checks/unit/gen_residency.py", line 24, in main: banks = [int(b, 16) for b in
+r["run_banks"].split("|")]  KeyError: 'run_banks'`. The cause, from the files: `docs/rondo/native/overlay_sectors.csv`
+(`62205a15`) has no header row (its first line is `0000,1,F8,2B26,2B26,system/ipl.c`), so `csv.DictReader` takes that line as
+the header. Runs 2 and 3 not reached. Reverted; sent to `n-harness`.

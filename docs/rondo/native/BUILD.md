@@ -491,3 +491,13 @@ black from 506 to 1330, drawn again from 1331 (420 non-black pixels). The pictur
 and a set of orange/yellow/red slanted bars (the title logo's letters in pieces, none whole); at 1200 it is black. Sound as before (first
 sample at 2.77 s, 1.69M non-zero samples). Files in the notes folder: `stage5-inspect-af6815a1.txt`, `stage5-trace-af6815a1.txt`,
 `stage5-shots/{10,300,600}.png`.
+
+### Stage 5: op $82 in the scene loader (`483ed497`), 2026-11-30
+
+`n-kernel`'s `483ed497` (scene.c: for a scene the call table has no case for, op $82 runs the VRAM list at the table's pointer) merged
+(`edd7f293`), and `n-front` removed its duplicate of the same call (their revert of `af6815a1`, merge `605e5762`). Builds 0 warnings both;
+`npce-find-hardware` 0; `data_check.py` PASS (64 files); harness unchanged (proof 6, math 128214, sound 1494/1494, system+video 137411). Headless
+run, 1500 updates, `RONDO_DEV_TRACE=1`: 12+ `vram list entry` lines now (banks 10, 12, 14, 16: to 0000, 1100, 4F80, 5000, 6000, 7000, 2000, 3000, 1A60,
+4000, 4B00, ...); tiles non-zero 1,747 of 2,048 at updates 300 and 350, 1,693 at 600, 1,687 at 1200; sprite lists empty. Pictures
+(Linux, 1500): drawn 3-505, black 506-1330, drawn from 1331: the same as with `af6815a1` alone (the title's logo in pieces at update 300, `stage5-shots`
+in the notes folder); sound the same (first sample 2.77 s). So the title's tiles are copied, the title is not yet assembled on the screen.

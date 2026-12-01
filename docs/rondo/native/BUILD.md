@@ -333,3 +333,12 @@ here (5 audio files): the sound check is built`; 300 record files unedited, 10 n
 | Sound, `unit_check --sound --max-reports 40` | exit 1, `sound_check: 495 cases: 0 identical, 0 differ, 495 reach outside` (expected 495 identical): every scenario reaches outside at tick 1: `SoundDriverTick (0053:521) reaches outside: ad_stat_exit_shim (declared in syscard.h): a call into the System Card or hardware routine the harness does not run` (the trap list holds `ad_stat_exit_shim`); sent to `n-harness` |
 
 Kept: proof and math match their expected numbers; the sound check is the harness's to fix (it did not hold the others).
+
+### Sound check after the card exit shims (`65a30cb5`), 2026-11-30
+
+Merged (`native/checks/unit` equals `65a30cb5`), `build.py` exit 0, proof (`6 cases in 3 units: 2 pass, 2 differ, 2 reach outside; 0 unexpected`)
+and math (`128214 cases in 11 units: 128214 pass, 0 differ`) unchanged. `unit_check --sound --max-reports 400` now runs the
+scenarios: `sound_check: 495 cases: 142 identical, 353 differ, 0 reach outside`. Differences by kind (all reports,
+`build/unit-sound-all.log`): 211 `voice N wave step N: record 31, native 15 (and later ticks)` (the first listed are
+`[4 effect 01]` tick 78, `[4 effect 02]` tick 10, `[4 effect 03]` tick 27, all voice 5 wave step 0) and 142 `ADPCM events:
+record N, native N` (114 at one tick, 28 with later ticks). Findings for `n-sound` (record against native), not worked around.

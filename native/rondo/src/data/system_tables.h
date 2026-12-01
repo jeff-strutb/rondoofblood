@@ -5,7 +5,6 @@
 #ifndef RONDO_SYSTEM_TABLES_H
 #define RONDO_SYSTEM_TABLES_H
 
-#include <stdbool.h>
 #include <stdint.h>
 
 #define SCENE_IMAGE_BYTES 0x6000u       /* the three 8 KB banks the scenes' reads fill, from the first one's start */
@@ -18,10 +17,5 @@ uint32_t scene_read_offset(unsigned op);
 uint16_t scene_call_pointer(unsigned offset);
 /* The stage the demo plays at step `step` (< ATTRACT_STAGES) (AttractStages, game_mode.c:446). */
 uint8_t attract_stage(unsigned step);
-
-
-/* The three banks the scene op list maps at step `index` (the bank numbers of its three windows, counted from the first
-   bank of the game's RAM); false when that step is not that op. */
-bool scene_step_banks(unsigned scene, unsigned index, uint8_t banks[3]);
 
 #endif

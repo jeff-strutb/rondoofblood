@@ -35,19 +35,9 @@ void vram_write(uint16_t address, const uint16_t *words, uint32_t count);   /* M
 void vram_fill(uint16_t address, uint16_t word, uint32_t count);            /* the same word written count times */
 uint16_t vram_read(uint16_t address);                                       /* MARR and a read of VRR: the game's own copy */
 
-/* ---- the VRAM lists of the scene overlays (vram_list.c) ---- */
-/*  00C5:169 VramListRun: runs the list of entries at `list` (bytes in the scene's windows) until its end. */
-void vram_list_run(const uint8_t *list);
-/*  00C5:151 VramListFromIndex: runs list `number` of `table` (a table of words, each the address of a list in the
-   scene's windows). */
-void vram_list_from_table(const uint8_t *table, uint8_t number);
-
 /* ---- the palette ---- */
 void palette_write(uint16_t first, uint16_t count, const uint16_t *grb9);   /* the colour encoder's address and data */
 uint16_t palette_read(uint16_t entry);
-/*  0251:4BF LoadPackedPalette: colours from `first` on from packed blocks: a count byte (the blocks less one), then
-   for each block a byte of ninth bits (the top bit the first colour's) and eight colours' low bytes. */
-void palette_load_packed(uint16_t first, const uint8_t *blocks);
 
 /* ---- the sprite list ---- */
 typedef struct SpriteWords {            /* one entry of the original's table, as its four words */

@@ -362,6 +362,27 @@ data go in the MSU-1's data file. Capacity is not a risk either way.
   Its position and the survey's note of letters drawn near $6E00 suggest the
   HUD's digits and gauges; that is not yet shown.
 
+- **The background's tile blocks** (`tools/snes/assets/blocks.py`). A block
+  is 4 by 4 tiles, 512 blocks a stage. Proof: of the 8,448 block places of
+  the tilemap in the 33 dumps, 8,442 hold exactly one of the stage's blocks
+  as read from the disc. The other 6 (one place in stage $06's three dumps,
+  three in one dump of stage $0C) are not yet explained; the game does
+  rewrite single tilemap words for terrain, which would do it.
+
+### 9.2a Found, not yet built
+
+- **A pattern word's kind cannot be told from its address.** Marking as
+  background every tile any of a stage's 512 blocks names, and as sprite
+  every cell any frame names, puts 2,000 to 3,000 words in both: most block
+  slots are not used by the stage's maps and name tiles anywhere. Nothing the
+  emulator drew fell outside either class (the test's only use). The kind
+  has to come from the blocks the level maps really use: the map of screens
+  (16 by 16, expanded into RAM at $3D00 when a section starts) and the
+  stage's two block tables (8 by 8 blocks a screen).
+- **Palettes** are stored packed (a VCE address, then blocks of eight
+  colours with their ninth bits in a leading byte) and loaded by timed
+  lists that the stage's code starts.
+
 ### 9.2 What the proofs found about the harness
 
 - **A dump at the emulator's frame end is part way into the game's next
@@ -378,10 +399,11 @@ data go in the MSU-1's data file. Capacity is not a risk either way.
 
 ### 9.3 Next in step 3
 
-1. The rest of what reaches video memory: which pattern words are sprite
-   cells and which are background tiles (from what refers to them), the
-   tilemap's blocks, the palettes, and the writer of the last 1 to 2% of
-   pattern words; each proved against the emulator as the lists were.
-2. With pixels: the converter's OBJ split on every frame (item 5), the
+1. The level maps: the screens of each section and the blocks they use,
+   proved against the emulator's tilemap; from them, which lists are
+   background tiles and which are sprite cells.
+2. The palettes each section loads, proved against the emulator's palette;
+   and the writer of the last 1 to 2% of pattern words.
+3. With pixels: the converter's OBJ split on every frame (item 5), the
    re-indexing, and the limit check for every stage section (item 2).
-3. The 1.2 MB no load table names, attributed.
+4. The 1.2 MB no load table names, attributed.

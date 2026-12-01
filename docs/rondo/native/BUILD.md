@@ -419,3 +419,16 @@ WINDOW_BASE 0x8000u` (`VRAM_WORDS` is fixed; `PLANT=1` `FAIL (3)`); (2) the harn
 `native/checks/unit/cases/video/unit_video.c:42:21: error: use of undeclared identifier 'stage_raster_start'` (`0, { 0 }, 1, 0,
 stage_raster_start, abi_RasterStart, 0, native_bands_copy_start`); the case files were therefore not run for this piece (a
 stale `unit_check` binary ran 137,411 pass and is not counted). Reverted (tree equal to `d87e0a9e`); sent to `n-kernel`.
+
+### Stage 5 core accepted (`5ff20b97`), 2026-11-30
+
+`n-kernel`'s branch tip (size expressions for the 0x8000-like defines, `split_plan_*`/`bands_copy_start`, `Overlay.per_frame`,
+`palette_read`, `screen_size_set`, `vram_list_run_with`) merged: `native/rondo/src` and `native/checks/unit/cases` equal the branch
+(the earlier reverts of this code made a plain merge unusable, so the two directories were taken from the branch in the merge
+commit). Headless and Linux builds: exit 0, 0 warnings. `npce-find-hardware native/rondo/src`: `0 nothing found`.
+`data_check.py`: `50 files in native/rondo/src, 0 found`, `data check: PASS` (ranges 443, readers, state 356 rows as before);
+`PLANT=1` `FAIL (2)`. Harness (`RECORD_CC=clang`, `build.py` exit 0, 300 record files unedited, 45 traps; `cpu-run`): proof 6 cases
+(2 pass, 2 differ, 2 reach outside, 0 unexpected); math 128214 pass; sound `1494 cases: 1494 identical`; `system.cases` and
+`video.cases`: exit 0, `137411 cases in 23 units: 137411 pass, 0 differ, 0 reach outside; 0 unexpected`. Linux headless 300
+updates: exit 0, stderr the two `scene_overlay_*` stand-in lines once each (`n-front`'s), 300 pictures all black (the 4-update
+display delay and no scene code yet).

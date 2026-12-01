@@ -12,6 +12,7 @@
 #define UNIT_SOUND_H
 
 #include <stdint.h>
+#include <stdio.h>
 
 #define SOUND_VOICES 6
 #define SOUND_EVENTS_MAX 16
@@ -47,7 +48,10 @@ typedef struct STick {
 /* The ADPCM unit as the case says it is: both sides' card calls and voice reads answer from this one flag, so that
    neither side's own play decides what the other sees. Set by a play, cleared by a stop and by the case's end. */
 extern int sound_ad_playing;
-extern int sound_active;                /* the record's ADPCM card calls answer only while this is set */
+extern int sound_active;
+extern unsigned sound_tick;             /* the tick being run, stamped on the recordings */
+extern FILE *sound_rec_log;             /* the record's PSG writes as npce-check `writes` reads them, or NULL */
+extern FILE *sound_nat_log;             /* the native driver's calls as npce-check `compare` reads them, or NULL */                /* the record's ADPCM card calls answer only while this is set */
 
 /* record side (sound_record.c): the record's driver, SoundInit and its entry points, on the machine */
 int rec_sound_begin(uint8_t stage, uint8_t character);          /* 0, or -1 with rec_sound_error() */

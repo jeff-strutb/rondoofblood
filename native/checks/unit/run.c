@@ -21,7 +21,7 @@
 void data_load(void);
 void npce_shim_disc(const char *disc_dir);
 #ifdef HAVE_SOUND
-int sound_check_main(unsigned max_reports, const char *only);
+int sound_check_main(unsigned max_reports, const char *only, const char *dir);
 #endif
 
 typedef enum { R_PASS, R_DIFFER, R_REACH } Result;
@@ -477,7 +477,7 @@ int main(int argc, char **argv)
     data_load();
     if (sound) {
 #ifdef HAVE_SOUND
-        return sound_check_main(max_reports, only);
+        return sound_check_main(max_reports, only, psg_dir);
 #else
         (void)only;
         fprintf(stderr, "unit_check: built without the sound check (native/rondo/src/audio was not in the tree)\n");

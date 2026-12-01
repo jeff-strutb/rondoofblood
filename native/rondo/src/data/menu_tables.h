@@ -66,4 +66,11 @@ const uint8_t *menu_effect_blocks(unsigned pointer);
 uint16_t menu_effect_flash_colour(unsigned index);
 const uint8_t *menu_effect_flash_palettes(void);
 
+/* ---- the list channels' tables (RunListChannel, src/rondo/system/list_channels.c, the 00C5 version) ---- */
+/* The list of VRAM lists a kind 1 channel plays: pairs of (frames to hold, VRAM list number), ended by $FF; $FE
+   starts the channel over. */
+const uint8_t *menu_channel_list(uint8_t list);
+/* The address (in the overlay as it ran) of the list of copies a kind 3 channel steps, by the channel's list number. */
+unsigned menu_copy_list_address(uint8_t list);
+
 #endif

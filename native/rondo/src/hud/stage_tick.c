@@ -134,7 +134,7 @@ WaitRun stage_tick(void)
         return WAIT_DONE;
     if ((g.paused & PAUSED_SEQUENCE) || (STOCK_TIMER != 0 && --STOCK_TIMER == 0)) {
         g.paused |= PAUSED_SEQUENCE;
-        stage_sequence_step();
+        (void)stage_sequence_step();
     } else {
         stock_blend();
         score_add_blend();

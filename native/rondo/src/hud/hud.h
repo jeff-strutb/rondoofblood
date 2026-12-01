@@ -44,7 +44,7 @@ void stage_score_state_clear(void);
  * @routine 024E:6ED StepStageSequence
  * Steps the stage's opening sequence one count.
  */
-void stage_sequence_step(void);
+WaitRun stage_sequence_step(void);
 
 /* ---- the demo's pad (demo.c) ---- */
 

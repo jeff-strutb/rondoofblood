@@ -26,7 +26,7 @@
  * HOW: The count is SEQUENCE_COUNT. The tables of scripts, frames and lists are by half the count (hud_tables.h). An odd
  * count other than $11 does nothing.
  */
-void stage_sequence_step(void)
+WaitRun stage_sequence_step(void)
 {
     unsigned count = SEQUENCE_COUNT;
 
@@ -36,12 +36,12 @@ void stage_sequence_step(void)
         SEQUENCE_FLAG ^= 1;
         if (SEQUENCE_FLAG != 0)
             g.paused &= (uint8_t)~PAUSED_GAME_BIT;
-        return;
+        return WAIT_DONE;
     }
     SEQUENCE_COUNT++;
     if (count & 1) {
         if (count != SEQUENCE_ENDING)
-            return;
+            return WAIT_DONE;
         if (SEQUENCE_FLAG == 0) {
             SCORE_BLEND_ON = 1;
             stage_score_state_clear();
@@ -51,7 +51,7 @@ void stage_sequence_step(void)
             stock_blend();
             score_add_blend();
         }
-        return;
+        return WAIT_DONE;
     }
     {
         unsigned step = count >> 1;
@@ -62,9 +62,10 @@ void stage_sequence_step(void)
         g.objects[FRAME_OBJECT_NEXT].frame = hud_sequence_frame(step);
         list = hud_sequence_list(step);
         if (list == 0)
-            return;
+            return WAIT_DONE;
         if (list & LIST_ADDS_FLAG)
             list = (uint8_t)(LIST_BASE + SEQUENCE_FLAG);
         list_channel_start(LIST_CHANNEL, LIST_KIND, list);
     }
+    return WAIT_DONE;
 }

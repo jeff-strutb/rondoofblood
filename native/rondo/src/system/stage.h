@@ -80,7 +80,7 @@ void player_death_objects(void);                /* $A00F */
 void player_animation_sound(void);              /* $A012 */
 void player_clear_others_keep_whip(void);       /* $A015: the object slots emptied but the player's */
 void player_animation_set(uint8_t animation);   /* $A018 */
-void player_animation_tick(void);               /* $A01B */
-void player_object_apply_velocity(unsigned slot);   /* $A01E */
+bool player_animation_tick(void);                /* $A01B: false when the animation has stopped */
+void player_object_apply_velocity(void);        /* $A01E: slot 0, Y then X */
 
 #endif

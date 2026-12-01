@@ -81,5 +81,5 @@ WEAK void player_death_objects(void) { static unsigned once; if (!once++) pendin
 WEAK void player_animation_sound(void) { static unsigned once; if (!once++) pending("player_animation_sound", "the player, n-front"); }
 WEAK void player_clear_others_keep_whip(void) { static unsigned once; if (!once++) pending("player_clear_others_keep_whip", "the player, n-front"); }
 WEAK void player_animation_set(uint8_t animation) { static unsigned once; (void)animation; if (!once++) pending("player_animation_set", "the player, n-front"); }
-WEAK void player_animation_tick(void) { static unsigned once; if (!once++) pending("player_animation_tick", "the player, n-front"); }
-WEAK void player_object_apply_velocity(unsigned slot) { static unsigned once; (void)slot; if (!once++) pending("player_object_apply_velocity", "the player, n-front"); }
+WEAK bool player_animation_tick(void) { static unsigned once; if (!once++) pending("player_animation_tick", "the player, n-front"); return true; }
+WEAK void player_object_apply_velocity(void) { static unsigned once; if (!once++) pending("player_object_apply_velocity", "the player, n-front"); }

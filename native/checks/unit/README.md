@@ -14,7 +14,7 @@ build may fail on something this session could not see; a compile error there is
 | The record | every `.c` under `src/rondo/<area>/` (300), **unedited** | host `cc`, `-std=gnu11 -O1`, `-w` (ccheck owns the warnings) |
 | The machine | `machine.c` + `routines.gen.c`, `residency.gen.c`, `fieldmap.gen.c` + `traps.gen.c` | below |
 | The native game | `native/rondo/src/data/*.c`, `math/math.c`, `system/state.c` (never `main.c`) | `npce_shim.c` answers the three `npce_asset_*` calls from the disc |
-| The harness | `unit_math.c`, `unit_proof.c`, `run.c` | |
+| The harness | `unit_math.c` (record side), `unit_math_native.c` (native side: the two state headers cannot share a file), `unit_proof.c`, `run.c` | |
 
 The record is linked against the machine's interface exactly as `tools/rondo/ccheck.py` leaves it undefined: `machine.h`
 (`cpu`, `rd8`, `wr8`, `st0`-`st2`, `tma`, `tam`, `tai`, `cli`, `csl`, `csh`, `code8`, `enters`, `wait_interrupt`,
@@ -120,7 +120,7 @@ case file or the setup.
 
 1. **Build.** `gen_routines: N tags, M in the table, ...` (N about 7,553 or more, the record's tag count, with merged copies
    counted each); `gen_residency: 410 sectors, <k> with no base` (the 8 above plus the work-RAM sectors);
-   `gen_fieldmap: 356 fields`; `build: compiling 300 record files, 4 native files, 8 harness files`;
+   `gen_fieldmap: 356 fields`; `build: compiling 300 record files, 4 native files, 9 harness files`;
    `gen_traps: <n> traps written` (the System Card entries the record calls; the list is printed with the link line and
    written to `build/rondo/unit/undefined.txt`); then the link line. If `gen_traps` prints `UNDEFINED name`, the machine's
    interface lacks something that is not a function with a prototype: report it, do not stub it. **If the record cannot

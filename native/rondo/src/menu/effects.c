@@ -155,7 +155,7 @@ static void effect_fade(ScriptSlot *s)
         unsigned first = (list[at] | list[at + 1] << 8) & (COLOURS - 1);
         uint16_t colours[PALETTE_SIZE];
 
-        palette_read(first, PALETTE_SIZE, colours);
+        read_palette(first, PALETTE_SIZE, colours);
         for (i = 0; i < PALETTE_SIZE; i++)
             colours[i] = colour_of(down(blue(colours[i]), 1), down(red(colours[i]), 1), down(green(colours[i]), 1));
         palette_write(first, PALETTE_SIZE, colours);
@@ -237,8 +237,8 @@ static void effect_flash(ScriptSlot *s)
 
     g.fade_active = 1;
     if (ROUNDS(s) == 0) {
-        palette_read(0, BACKGROUND_COLOURS, saved_background);
-        palette_read(SPRITE_FIRST, SPRITE_COLOURS, saved_sprites);
+        read_palette(0, BACKGROUND_COLOURS, saved_background);
+        read_palette(SPRITE_FIRST, SPRITE_COLOURS, saved_sprites);
     }
     round = ++ROUNDS(s);
     if (round >= FLASH_ROUNDS) {
@@ -268,7 +268,7 @@ static void effect_flash(ScriptSlot *s)
 static void effect_save(ScriptSlot *s)
 {
     (void)s;
-    palette_read(0, COLOURS, saved_all);
+    read_palette(0, COLOURS, saved_all);
 }
 
 /*
@@ -307,7 +307,7 @@ static void effect_dispatch(unsigned slot)
  * run; otherwise, if slot 3 holds kind 5 only that runs; else every slot from $0B down to 0 that has a kind is run.
  * WAITS: no.
  */
-WaitRun effects_frame(void)
+void effects_frame(void)
 {
     int slot;
 
@@ -316,14 +316,13 @@ WaitRun effects_frame(void)
             effect_dispatch(PAUSED_SLOT_A);
         if (g.script_slots[PAUSED_SLOT_B].kind != 0)
             effect_dispatch(PAUSED_SLOT_B);
-        return WAIT_DONE;
+        return;
     }
     if (g.script_slots[FLASH_SLOT].kind == 5) {
         effect_flash(&g.script_slots[FLASH_SLOT]);
-        return WAIT_DONE;
+        return;
     }
     for (slot = TOP_SLOT; slot >= 0; slot--)
         if (g.script_slots[slot].kind != 0)
             effect_dispatch((unsigned)slot);
-    return WAIT_DONE;
 }

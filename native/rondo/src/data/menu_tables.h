@@ -68,10 +68,6 @@ const uint8_t *menu_effect_blocks(unsigned pointer);
 uint16_t menu_effect_flash_colour(unsigned index);
 const uint8_t *menu_effect_flash_palettes(void);
 
-/* The video-memory list a number names (VramListFromIndex, VramListFromTableA): a number below $80 by the table the
-   overlay's pointer names, else by the overlay's second table. The bytes of the list are for vram_list_run. */
-const uint8_t *menu_vram_list(uint8_t number);
-
 /* ---- the list channels' tables (RunListChannel, src/rondo/system/list_channels.c, the 00C5 version) ---- */
 /* The list of VRAM lists a kind 1 channel plays: pairs of (frames to hold, VRAM list number), ended by $FF; $FE
    starts the channel over. */

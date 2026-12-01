@@ -37,8 +37,6 @@ enum {
     EFFECT_FLASH_COLOURS = 0x86D3,
     EFFECT_FLASH_PALETTES = 0x8753,
     CHANNEL_LISTS_POINTER = 0x9800,     /* a word that names the table of the lists a kind 1 channel plays */
-    VRAM_LIST_POINTER = 0x9802,         /* the word that names the table of video-memory lists (numbers below $80) */
-    VRAM_LIST_SECOND = 0x8360,          /* the table for numbers from $80 */
     COPY_LISTS = 0x829F             /* the table of the lists a kind 3 channel steps */
 };
 
@@ -345,13 +343,4 @@ static const npce_font *load_font(unsigned slot, unsigned dots, const char *path
 const npce_font *menu_font(unsigned dots)
 {
     return dots == 12 ? load_font(0, 12, "font/12.bin") : load_font(1, 16, "font/16.bin");
-}
-
-const uint8_t *menu_vram_list(uint8_t number)
-{
-    unsigned index = (uint8_t)(number << 1);
-
-    if (number & 0x80)
-        return effect_at(effect16(VRAM_LIST_SECOND + index));
-    return effect_at(effect16(effect16(VRAM_LIST_POINTER) + index));
 }

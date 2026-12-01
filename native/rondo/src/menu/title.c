@@ -59,7 +59,7 @@ static void title_palette_rotate(unsigned palette, unsigned from)
     uint16_t first;
     unsigned at;
 
-    palette_read(palette * PALETTE_SIZE, PALETTE_SIZE, colours);
+    read_palette(palette * PALETTE_SIZE, PALETTE_SIZE, colours);
     first = colours[from];
     for (at = from; at + 1 < PALETTE_SIZE; at++)
         colours[at] = colours[at + 1];
@@ -99,7 +99,7 @@ static void title_set_up(void)
     sound_stop_all();
     if (save_read())
         g.title_save_read = 1;
-    screen_size_set(SCREEN_SIZE_TITLE);
+    screen_mode_set(SCREEN_SIZE_TITLE);
     list_channel_start(0, 2, 0);
     script_slot_start(0, 1, 0);
     g.raster_effect = 1;
@@ -260,7 +260,7 @@ static void title_cycle(void)
     WAIT_HOLD++;
     if ((WAIT_HOLD & 0x03) != 0)
         return;
-    palette_read(0, 1, &colour);
+    read_palette(0, 1, &colour);
     low = (uint8_t)(colour + CYCLE_ADD);
     high = (uint8_t)((colour >> 8) + ((colour & 0xFF) + CYCLE_ADD > 0xFF ? 1 : 0));
     moved = (uint16_t)(((high & 1) << 8) | low);

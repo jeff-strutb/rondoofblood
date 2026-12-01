@@ -155,13 +155,13 @@ static void run_lists(ListChannel *c)
     if (hold == LIST_RESTART) {
         c->hold = 0;
         c->place = 0;
-        vram_list_run(menu_vram_list(c->list));
+        vram_list_run(c->list);
         free_channel(c);
         return;
     }
     c->hold = hold;
     c->place++;
-    vram_list_run(menu_vram_list(list[2u * (c->place - 1u) + 1]));
+    vram_list_run(list[2u * (c->place - 1u) + 1]);
 }
 
 /*
@@ -177,7 +177,7 @@ static void run_channel(ListChannel *c)
     } else if (c->kind == KIND_COPIES) {
         run_copies(c);
     } else {
-        vram_list_run(menu_vram_list(c->list));
+        vram_list_run(c->list);
         free_channel(c);
     }
 }
@@ -188,12 +188,11 @@ static void run_channel(ListChannel *c)
  * WHAT IT DOES: Runs every list channel that has a kind, from channel 7 down to 0.
  * WAITS: no.
  */
-WaitRun list_channels_frame(void)
+void list_channels_frame(void)
 {
     int slot;
 
     for (slot = CHANNELS - 1; slot >= 0; slot--)
         if (g.list_channels[slot].kind != 0)
             run_channel(&g.list_channels[slot]);
-    return WAIT_DONE;
 }

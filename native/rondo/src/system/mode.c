@@ -13,7 +13,6 @@
 #include "system/pad.h"
 #include "system/reset.h"
 #include "system/scene.h"
-#include "system/stage.h"
 #include "system/state.h"
 #include "video/video.h"
 
@@ -29,6 +28,9 @@
 #define CD_FADE_OUT 0x0C
 #define STAGES_ATTRACT 5
 #define DONE_NEGATIVE 0x80
+
+/* wanted from stage 6 (system/stage_load.c StageEnter, :75): a stand-in in system/standins.c prints its name once. */
+WaitRun stage_enter(void);
 
 /*
  * @routine 0045:124 ModeBoot
@@ -83,7 +85,7 @@ static WaitRun mode_logo(void)
 }
 
 /* The title's three scenes and the fixed ADPCM, as two paths load them (load_screens, game_mode.c:196). */
-WaitRun screens_load(void)
+static WaitRun load_screens(void)
 {
     static uint8_t at;
     static const uint8_t scenes[] = { SCENE_SCREENS_A, SCENE_SCREENS_B, SCENE_SCREENS_C };
@@ -152,7 +154,7 @@ static WaitRun mode_attract(void)
         return WAIT_DONE;
     }
     if (path == 2) {
-        run = screens_load();
+        run = load_screens();
         if (run == WAIT_ON)
             return run;
         (void)mode_next();
@@ -228,6 +230,9 @@ static WaitRun mode_play(const char *name)
     return WAIT_DONE;
 }
 
+static WaitRun mode_stage_load(void) { return mode_play("ModeStageLoad"); }
+static WaitRun mode_stage(void) { return mode_play("ModeStage"); }
+static WaitRun mode_stage_cleared(void) { return mode_play("ModeStageCleared"); }
 static WaitRun mode_dead(void) { return mode_play("ModeDead"); }
 static WaitRun mode_game_over_wait(void) { return mode_play("ModeGameOverWait"); }
 static WaitRun mode_screen(void) { return mode_play("ModeScreen"); }

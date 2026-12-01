@@ -12,6 +12,7 @@ Written:
   data/*.bin            the sector ranges tools/assets.csv names, and every read of every scene's op list
   adpcm/*.adpcm         ADPCM sounds, raw (two 4-bit codes a byte, the high four first), by sound number
   cdda/trackNN.flac     the 20 CD audio tracks (01 and 03 to 21), each from its INDEX 01 to its end
+  stages.csv            the stages' scenes, ADPCM and CD tracks (StageLoad's tables)
   cdda/tracks.csv       the game's CD track table: entry, start and end, the file, and the start as a frame of it
   font/16.bin, 12.bin   the glyphs of tools/glyphs.csv from the card's font, in npce/font.h's form (system-card.md 4.8)
   manifest.csv          what each file is and where it came from
@@ -270,6 +271,17 @@ def do_cdda(d, out, row):
     out.put("cdda/tracks.csv", ("\n".join(lines) + "\n").encode(), "the game's CD track table", row["source"])
 
 
+def do_stages(d, out, row):
+    """Which scenes, ADPCM sound and CD track each stage loads (StageLoad, src/rondo/system/stage_load.c): the first
+    scene is the table's byte plus the character's number, the second the table's byte plus 2."""
+    lines = ["stage,secret,scene_first_base,scene_second,adpcm_base,cd_track"]
+    for secret, (sc, ad, tr, n) in ((0, (0x74B1, 0x7230, 0x7115, 17)), (1, (0x74C2, 0x7241, 0x7126, 15))):
+        sb, ab, tb = d.kernel(sc, n), d.kernel(ad, n), d.kernel(tr, n)
+        for i in range(n):
+            lines.append(f"{i},{secret},{sb[i]},{(sb[i] + 2) & 0xFF},{ab[i]},{tb[i]}")
+    out.put("stages.csv", ("\n".join(lines) + "\n").encode(), "the stages' scenes, ADPCM and CD tracks", row["source"])
+
+
 def do_flac(d, out_root, no_audio):
     audio = [t for t in d.tracks if t["mode"] != "MODE1/2352"]
     if no_audio:
@@ -411,7 +423,7 @@ def main():
             dests = {i: t[2 * i] | t[2 * i + 1] << 8 for i in range(parse_int(r["b"]))}
     kinds = {"sectors": lambda r: do_sectors(d, out, r), "scenes": lambda r: do_scenes(d, out, r, dests),
              "adpcm": lambda r: do_adpcm(d, out, r), "stream": lambda r: do_stream(d, out, r),
-             "cdda": lambda r: do_cdda(d, out, r), "reads": lambda r: None}
+             "cdda": lambda r: do_cdda(d, out, r), "stages": lambda r: do_stages(d, out, r), "reads": lambda r: None}
     for r in rows:
         if r["kind"] not in kinds:
             fail(f"assets.csv: unknown kind {r['kind']}")

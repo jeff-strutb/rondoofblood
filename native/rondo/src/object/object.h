@@ -29,7 +29,7 @@ void object_clear(unsigned slot);
    frame and position stay; the rest, the facing and the attribute included, is zero). */
 void object_clear_except_place(unsigned slot);
 /* @routine 0046:28D ClearEnemySlots: empties the slots OBJECT_FIRST_ENEMY to OBJECT_END_ENEMY less one. */
-void object_clear_enemies(void);
+void objects_clear_enemies(void);
 
 /* @routine 0045:61B ApplyVelocityX, 0045:5F6 ApplyVelocityY, 0045:5D2 ApplyVelocity: the 16.8 position moved by the
    8.8 velocity (sign extended). */
@@ -58,7 +58,6 @@ int object_find_free(unsigned first, unsigned end);
 bool object_load_record(unsigned slot);
 /* The start of most kinds: loads the record when the object has no state yet; true when it did (the object is new). */
 bool object_load_if_new(unsigned slot);
-
 
 /* ---- sensing the player (sense.c) ---- */
 #define OBJECT_FAR_AWAY 0xFFu           /* the distance when either object is outside the first 256 pixels */
@@ -90,8 +89,6 @@ void hit_report_handler(unsigned object, unsigned hit, const HitSpot *spot);
 void hitboxes_compute(void);
 /* The handlers of the stage overlay's table (stage_hits.c), for hit_test_all and hit_test_object. */
 HitHandler stage_hit_handler(uint8_t kind);
-/* What the stage's play step calls: HitTestAllObjects with the stage overlay's handler table. Never waits. */
-WaitRun objects_hit_tests(void);
 /* @routine 024F:466 HitTestObject: `handler_of` gives the stage's handler for a hit kind (NULL: none). */
 void hit_test_object(unsigned slot, HitHandler (*handler_of)(uint8_t kind));
 /* @routine 024F:3F8 HitTestAllObjects */
@@ -113,8 +110,6 @@ typedef struct ObjectStage {
 void objects_run_with(const ObjectStage *stage);
 /* What the stage frame calls: the loop with the stage chosen by objects_stage_set (the stage's overlay and its kinds). */
 void objects_stage_set(const ObjectStage *stage);
-/* What the stage load calls once its scenes are in: picks the stage's objects (stage 1 only so far). */
-void objects_stage_bind(unsigned stage, bool secret);
 WaitRun objects_run(void);   /* @routine 0259:000 RunObjects: never waits (WAIT_DONE) */
 
 /* ---- stage 1 (stage1.c, stage1_kinds.c) ---- */
@@ -127,14 +122,6 @@ void object_kind_23(unsigned slot);   /* @routine 025B:229 LoadRecordSinkThenSte
 void object_kind_24(unsigned slot);   /* @routine 025B:1A1 LoadRecordThenSinkByF3520 */
 void object_kind_25(unsigned slot);   /* @routine 025B:266 StateMachineWithSoundAndList */
 void object_kind_26(unsigned slot);   /* @routine 025B:308 DriftRecordThenMoveWithJitter */
-/* ---- the object stream (stream.c) ---- */
-/* @routine 024E:25F SetUpStageObjects (its record part): the section's stream position, axis and event flags. */
-void object_stream_section(unsigned section);
-/* @routine 0046:53E StreamFullWalk: walks the stream across the screen and back, with the full-walk flag up. */
-void object_stream_full_walk(void);
-/* @routine 0046:62E StreamScrollStep: each frame, walks the stream at the screen edge the scroll moved toward. */
-void object_stream_scroll_step(void);
-
 /* ---- wanted: owned by system/ (n-kernel's progress and stock files); a stand-in in object/wanted.c names itself once
    on stderr until the owner implements it there and deletes the stand-in ---- */
 /* @routine 0045:5A4 AddScoreWord: adds BCD points (up to 9999) to the score; true when the score crossed the mark that
@@ -145,7 +132,5 @@ void give_extra_life(void);
 /* @routine 0046:319 RecordObjectEvent: when the object is one the save remembers (scroll_band bit 7), marks its event;
    true when it did. */
 bool record_object_event(unsigned slot);
-/* @routine 0046:323 RecordEvent: marks the event in the saved event flags. */
-void record_event(uint8_t event);
 
 #endif

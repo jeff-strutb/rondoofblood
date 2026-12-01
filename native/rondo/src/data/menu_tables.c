@@ -33,9 +33,7 @@ enum {
     EFFECT_FADE_NEGATIVE = 0x9444,
     EFFECT_COLOUR_NEGATIVE = 0x8A84,
     EFFECT_FLASH_COLOURS = 0x86D3,
-    EFFECT_FLASH_PALETTES = 0x8753,
-    CHANNEL_LISTS_POINTER = 0x9800,     /* a word that names the table of the lists a kind 1 channel plays */
-    COPY_LISTS = 0x829F             /* the table of the lists a kind 3 channel steps */
+    EFFECT_FLASH_PALETTES = 0x8753
 };
 
 static uint8_t overlay[OVERLAY_BYTES];
@@ -193,16 +191,4 @@ uint16_t menu_effect_flash_colour(unsigned index)
 const uint8_t *menu_effect_flash_palettes(void)
 {
     return effect_at(EFFECT_FLASH_PALETTES);
-}
-
-/* ---- the list channels' tables ---- */
-
-const uint8_t *menu_channel_list(uint8_t list)
-{
-    return effect_at(effect16(effect16(CHANNEL_LISTS_POINTER) + (uint8_t)(list << 1)));
-}
-
-unsigned menu_copy_list_address(uint8_t list)
-{
-    return effect16(COPY_LISTS + (uint8_t)(list << 1));
 }

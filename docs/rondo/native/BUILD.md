@@ -293,3 +293,19 @@ problems; `places and names: 19 files in native/rondo/src, 0 found`; `data check
 `npce-find-hardware native/rondo/src`: `0 nothing found`. Linux headless 120 updates: exit 0, 120 pictures (main.c does not
 yet start the sound, per the hand-over). The stage 4 voice-event check (recorded driver commands against voice events)
 is not run: there is no recording (emulator dropped).
+
+## Stage 2 unit harness with clang (2026-11-30)
+
+clang 21.1.8 installed. `n-harness`'s branch (`32320273`) merged as `12eeeedf` (the earlier reverts left its base commits
+as ancestors, so `native/checks/unit` was taken from the branch whole in the merge commit; it equals the branch).
+`RECORD_CC=clang NPCE_ROOT=... cpu-run -j 8 -m 4G -- python3 native/checks/unit/build.py`: gen_traps wrote 52 traps; all
+300 record files, 5 native files and 9 harness files compiled (0 `UNDEFINED`); **the link failed**: `multiple definition of
+'push_hit_exit_shim'` (`src/rondo/object/richter_state.c:847` `void push_hit_exit_shim(PushHit hit)` and
+`src/rondo/object/calls_b37.c:46` `void push_hit_exit_shim(bool pushed)`, both external, different signatures); it is the only
+global defined twice among the 300 record objects (`nm -g`). The proof and math runs were not reached. Reverted
+(`native/` back to the tree of `9d5f1841`); sent to `n-harness`.
+
+`CC=clang cpu-run -j 4 -m 2G -- python3 -I tools/rondo/ccheck.py`: exit 0, `ccheck: 341 files, 0 failed; 116 other warnings:
+-Wmissing-field-initializers 82, -Wunused-function 11, -Wmissing-braces 10, -Wunused-variable 6, -Wunused-parameter 3,
+-Wunused-but-set-variable 2, -Wswitch 1, -Wunused-but-set-parameter 1`; `ccheck link: 0 used and never defined`. (Its link
+check lists undefined symbols only; it does not see the duplicate.)

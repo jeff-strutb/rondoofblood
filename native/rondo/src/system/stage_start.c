@@ -291,9 +291,9 @@ static WaitRun init_stage(void)
 }
 
 /* wanted from n-object (the object system): the pieces of the stage's object set-up and first spawns. */
-void object_clear_enemies(void);                       /* @routine 0046:28D ClearEnemySlots */
-void object_spawn_stage_row(unsigned row);             /* the stage overlay's SpawnStageObject */
-void object_stream_full_walk(void);                    /* @routine 0046:53E StreamFullWalk */
+void objects_clear_enemies(void);                       /* @routine 0046:28D ClearEnemySlots */
+void objects_spawn_stage_row(unsigned row);             /* the stage overlay's SpawnStageObject */
+void objects_stream_walk_full(void);                    /* @routine 0046:53E StreamFullWalk */
 /* wanted from n-front (the player): @routine 024D:0CB PlayerStageStart. */
 void player_stage_start(void);
 
@@ -320,15 +320,15 @@ static void set_up_stage_objects(void)
 {
     const uint8_t *r = stage_at((uint16_t)(OBJECT_RECORDS + (g.stage_field_83 << STAGE_RECORD_SHIFT)));
 
-    object_spawn_stage_row(0);
-    object_spawn_stage_row(1);
+    objects_spawn_stage_row(0);
+    objects_spawn_stage_row(1);
     g.objects[86].work_g = 0;                       /* the two stage bytes the first pair sets: 0 and $C0 */
     g.objects[87].work_g = FLAG_MARK;
     g.stage_flags_8e &= (uint8_t)~FIELD8E_PAIR;
     list_channel_start(PAIR_LIST_CHANNEL, LIST_CHANNEL_KIND, LIST_FOR_PAIR);
     if (!(g.stage_flags_8e & FIELD8E_SKIP_SECOND_PAIR)) {
-        object_spawn_stage_row(3);
-        object_spawn_stage_row(4);
+        objects_spawn_stage_row(3);
+        objects_spawn_stage_row(4);
         g.objects[ANCHOR_X].x_hi--;
         g.objects[ANCHOR_Y].y_hi--;
         g.objects[ANCHOR_X].vx_hi = 4;
@@ -337,14 +337,14 @@ static void set_up_stage_objects(void)
         g.objects[ANCHOR_Y].work_e = 0x20;
         g.time_slow_mode = 2;
     }
-    object_clear_enemies();
+    objects_clear_enemies();
     if (r) {
         g.level_stream = (uint16_t)(r[0] | r[1] << 8);
         g.level_axis = r[2];
         if (r[3] != 0)
             memset(g.event_flags, 0, EVENT_FLAG_BYTES);
     }
-    object_stream_full_walk();
+    objects_stream_walk_full();
 }
 
 /* The stage start's sounds and its end (src/rondo/system/stage_flow.c StageStartSound, StageStartMusic*, StageStartDone). */

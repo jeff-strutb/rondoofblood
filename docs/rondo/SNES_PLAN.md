@@ -424,6 +424,20 @@ data go in the MSU-1's data file. Capacity is not a risk either way.
   else sets after the list. Five starts differ in background palettes 4 or
   5, and two starts in a few others; none of that is looked at yet.
 
+- **Background or sprite, section by section** (`kinds.py sections`). A word
+  the section's own map names is background there, whatever else names it:
+  the map does draw it, so a frame that also names it belongs to an object
+  the section does not have. Of what a section's loads and start list leave
+  in pattern memory, the map claims 500 to 10,500 words, frames name about
+  18,000 to 24,500 of the rest, and nothing names 400 to 8,800. Words named
+  both ways are none in 28 of the 45 sections and up to 3,088 in the others.
+  Proof of the rule: in the 95 dumps, of 2,730 sprite cells the game drew,
+  2,720 are outside the section's background words, and of 14,904 tilemap
+  tiles 14,894 are inside. The 10 cells are in three sections entered by
+  force (stage $04's fourth map, stage $0C's second and third), where the
+  objects of the first entry meet another map's graphics; whether the real
+  entries do the same is not shown.
+
 ### 9.2a Found, not yet built
 
 - **The same video memory is background in one section and sprites in
@@ -442,9 +456,14 @@ data go in the MSU-1's data file. Capacity is not a risk either way.
 - **What sets the player's and the HUD's palettes** after a section's list
   has run, and what the other script kinds do (fades, flashes, single
   colours, saves): read in the survey, not yet modelled.
-- **A section's objects.** Its start also builds the section's lists into
-  the buffer at $7D00 and spawns its objects; that says which sprite frames
-  and which further graphics a section can show, and is not read yet.
+- **A section's objects** come from a stream the camera walks (its place
+  by the entry record), and each kind's own code picks its frames and the
+  lists it loads. Reading that is reading every object kind's code. The
+  classification above does not need it; the limit check does, to know
+  which frames and which further graphics can be on screen together.
+- **No marker in the lists** tells sprite data from background data: not
+  the flags byte, the bank, nor the address (the lists at $6000 up are
+  sprites and those at $1000 are background, but $2000 to $5FFF are both).
 
 ### 9.2 What the proofs found about the harness
 

@@ -16,6 +16,10 @@ tables of its overlay) is then sprite data, background data, both or neither, by
 the words it writes past the tilemap and the sprite table ($1100 up).
 
     python3 tools/snes/assets/kinds.py [CHARACTER]
+    python3 tools/snes/assets/kinds.py sections [CHARACTER]
+
+The second form goes section by section, where the question has an answer: a word the
+section's own map names is background there, whatever else names it.
 """
 import collections
 import os
@@ -68,7 +72,56 @@ def sprite_words(memory):
     return {c * 64 + i for c in cells for i in range(64) if c * 64 + i < 0x8000}, len(cells)
 
 
+def section_background(memory, step):
+    """The VRAM words of every tile the screens of one level map use."""
+    mp = maps.Maps(memory)
+    known = blocks.blocks(memory)
+    words = set()
+    for screen in set(sections.Sections(memory).map(step)) - {0}:
+        for row in mp.screen(screen):
+            for key in row:
+                for w in known[key]:
+                    words.update(range((w & 0xFFF) * 16, (w & 0xFFF) * 16 + 16))
+    return {a for a in words if a < 0x8000}
+
+
+def by_section(character):
+    """For each section: of the pattern words its loads and its start list leave in VRAM, how many
+    are background by its own map, how many of the rest a sprite frame names, and how many nothing
+    names. A word both name is background: the map does draw it, and the frame belongs to an
+    object the section does not have."""
+    total = collections.Counter()
+    for stage in STAGES:
+        m = disc.Memory()
+        v = video.Video(m, 0)
+        m.start()
+        m.stage(stage, character)
+        sp, _ = sprite_words(m)
+        s = sections.Sections(m)
+        line = []
+        for step in s.maps():
+            if (stage, step) in OWN_LOAD:
+                continue
+            bg = section_background(m, step)
+            one = video.Video(m, 0)
+            m.on_call = None
+            one.vram = list(v.vram)
+            video.run_numbered(one, m, s.start_list(step))
+            words = [a for a in range(0x1100, 0x8000) if one.vram[a] is not None]
+            b = sum(1 for a in words if a in bg)
+            both = sum(1 for a in words if a in bg and a in sp)
+            sprite = sum(1 for a in words if a not in bg and a in sp)
+            total.update(background=b, sprite=sprite, neither=len(words) - b - sprite, both=both)
+            line.append(f"{step}: {b}/{sprite}/{len(words) - b - sprite} ({both})")
+        print(f"stage {stage:02X}: " + "; ".join(line))
+    print("each section: background / sprite / neither words (of the background, also named by a frame)")
+    print("all sections: " + ", ".join(f"{k} {c}" for k, c in sorted(total.items())))
+
+
 def main():
+    if len(sys.argv) > 1 and sys.argv[1] == "sections":
+        by_section(int(sys.argv[2]) if len(sys.argv) > 2 else 0)
+        return
     character = int(sys.argv[1]) if len(sys.argv) > 1 else 0
     total = collections.Counter()
     for stage in STAGES:

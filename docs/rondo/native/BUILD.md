@@ -160,3 +160,12 @@ passes (`182 glyph codes, 48 distinct (12 dots)`) and so do the other nine table
 `extract_assets: 12-dot glyph 0909 (first seen banner_093a[1]): the card's font has no such code`. ADPCM lines as
 expected (54 and 7, all on track 02). `native` was returned to the tree of `4cc46587` by two reverts.
 (correction: the first of the two reverts left the earlier refused `dff23f80` tree; a third revert of `6a35c940` returned the extractor and `native/` to the tree of `4cc46587`, confirmed by an empty diff of `native/`.)
+
+### Extractor third attempt (`d1bd1a33` and its inventory line), accepted (2026-11-30)
+
+To take the fix the two earlier reverts were themselves reverted and the branch merged (tree identical to
+`claude/n-setup-1d1642`). Extractor `--no-audio`: exit 0, 834 manifest rows. ADPCM: all 54 and all 7 stream records on
+track 02. Strings: the eleven tables as before (`banner_093a` 28/18, `banner_0ecc` 64/21). Refused by the card's font:
+12 dots 0909 and 0920 (first seen `banner_093a[1]`), 16 dots none. `font/16.bin`: 109 glyphs, 0 refused;
+`font/12.bin`: 270 glyphs, 2 refused. (The writer expected four refused, 0909, 0920, 131F and 77BE; the run refused only
+the first two, so 131F and 77BE were found in the card's font.)

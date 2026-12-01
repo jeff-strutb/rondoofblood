@@ -231,7 +231,7 @@ the first string begins):
 |---|---:|---|---|
 | `GLYPH_STRINGS` $A230, sector 0xDD | 29 | place byte, code pairs, zero (`menu/glyph_reveal.c:20`) | 12 |
 | `STAGE_SELECT_TEXTS` $82D5, sector 0xC1 | 23 | `DrawGlyphText`: 4 header bytes, code pairs, zero (`menu/glyph_text.c:262-290`) | 12 |
-| `MARK_TEXTS` $AA7B, sector 0xDE | 29 (the table is 0x3B bytes: 29 words and a byte) | as above | 12 |
+| `MARK_TEXTS` $AA7B, sector 0xDE | 13 (a string at $AA95 follows the table and no pointer names it; the first pointer is $AAB6) | as above | 12 |
 | `MENU_MESSAGES` $BD6D, sector 0xE0 | 4 | as above | 12 |
 | `MAP_NAMES` $B23A, `MAP_TEXTS_A` $B365, `MAP_TEXTS_B` $B4F8, sector 0xDF | 13 each | as above | 12 |
 | Scene $58 lines $89E2, sector 0x267B; scene $5A lines $88F4, sector 0x2703 | 80 each | place, attribute (bit 7: drawn from patterns, not the font), code pairs, zero; high byte $E0 is blank | 16 |

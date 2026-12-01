@@ -365,3 +365,11 @@ The four: `[8 voice 62 then 65 after it ended [tracked]]`, `[8 voice 62 then 6A 
 `[8 voice 70 then 65 after it ended [tracked]]`, `[8 voice 70 then 6A after it ended [tracked]]`, each at tick 30:
 `ADPCM events: record 2, native 0` (only the `[tracked]` answer; a first ADPCM voice, then another once the first has ended).
 For `n-sound`.
+
+### Sound check passes (`2ae3a297`), 2026-11-30
+
+`n-harness`'s `2ae3a297` (each side its own tracked ADPCM playing flag; the four remaining differences were the shared flag
+showing the native driver the record's play, as `n-sound` read it from the code) merged with `native/checks/unit` equal to the branch tip.
+`build.py` exit 0; proof 6 cases (2 pass, 2 differ, 2 reach outside, 0 unexpected); math 128214 (all pass);
+`unit_check --sound --max-reports 40`: exit 0, `sound_check: 1494 cases: 1494 identical, 0 differ, 0 reach outside`.
+Stage 4's check (the record's driver against the native music code, per tick) is met.

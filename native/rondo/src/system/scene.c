@@ -10,9 +10,10 @@
 #include "system/scene.h"
 
 #define STEPS_MAX 64
+#define WINDOW_BASE 0x8000u             /* the first window's address, which the original's pointers into the scene hold */
 #define TILE_COPY_BYTES 0x1400u
-#define TILE_COPY_FROM 0x4000u          /* the image offsets of SceneCopyFrom and SceneCopyTo, less the image's first address */
-#define TILE_COPY_TO 0x2000u
+#define SCENE_OVERLAY_BANK 4            /* the bank the tile copy goes to (SceneCopyTo's window is mapped to it) */
+#define TILE_COPY_WINDOW 2              /* and comes from the third window (SceneCopyFrom) */
 /* The pointer offsets the original gave SceneCallOverlay (disc_load.c:21), and the scene numbers whose op $82 picks
    another (scene_call_offset, disc_load.c:925). */
 #define CALL_FIRST 0
@@ -20,7 +21,8 @@
 #define CALL_SECOND 4
 #define CALL_OTHER 0x10
 
-static uint8_t image[SCENE_IMAGE_BYTES];
+static uint8_t bank_ram[DATA_BANKS][BANK_BYTES];   /* the game's RAM banks the scenes read into, by bank number */
+static uint8_t window_bank[SCENE_WINDOWS];      /* the banks the last mapping step put at the three windows */
 static uint8_t number;
 static SceneStep steps[STEPS_MAX];
 static unsigned step_count;
@@ -28,9 +30,14 @@ static unsigned step_at;                /* the step the load has reached (a wait
 static uint8_t part;                   /* which of op $80's two calls a wait is in */
 static uint8_t loading;                 /* 1 while a load runs, so a waiting call resumes rather than begins again */
 
-const uint8_t *scene_image(void)
+const uint8_t *scene_window(unsigned index)
 {
-    return image;
+    return bank_ram[window_bank[index % SCENE_WINDOWS] % DATA_BANKS];
+}
+
+const uint8_t *data_bank(uint8_t bank)
+{
+    return bank_ram[bank % DATA_BANKS];
 }
 
 uint8_t scene_number(void)
@@ -53,16 +60,21 @@ static unsigned call_offset_by_scene(uint8_t scene)
 
 static void read_step(const SceneStep *step)
 {
+    static uint8_t bytes[SCENE_IMAGE_BYTES];
     uint32_t at = scene_read_offset(step->destination);
     uint32_t got;
 
     if (at == UINT32_MAX) {
-        fprintf(stderr, "rondo: scene %u reads to a place outside the scene image (op %u)\n", (unsigned)number,
+        fprintf(stderr, "rondo: scene %u reads to a place outside its windows (op %u)\n", (unsigned)number,
                 (unsigned)step->destination);
         return;
     }
-    got = scene_read(step, image + at, SCENE_IMAGE_BYTES - at);
-    (void)got;
+    got = scene_read(step, bytes, SCENE_IMAGE_BYTES - at);
+    for (uint32_t i = 0; i < got; i++) {          /* the windows follow one another: 8 KB each, by the bank each maps */
+        uint32_t place = at + i;
+
+        bank_ram[window_bank[place / BANK_BYTES] % DATA_BANKS][place % BANK_BYTES] = bytes[i];
+    }
 }
 
 /*
@@ -94,12 +106,13 @@ WaitRun scene_load(uint8_t scene)
 
         switch (step->kind) {
         case SCENE_STEP_MAP_BANKS:
+            (void)scene_step_banks(number, step_at, window_bank);
             break;
         case SCENE_STEP_READ:
             read_step(step);
             break;
         case SCENE_STEP_COPY_TILES:
-            memmove(image + TILE_COPY_TO, image + TILE_COPY_FROM, TILE_COPY_BYTES);
+            memcpy(bank_ram[SCENE_OVERLAY_BANK], bank_ram[window_bank[TILE_COPY_WINDOW] % DATA_BANKS], TILE_COPY_BYTES);
             break;
         case SCENE_STEP_CALL_TWO:               /* op $80: the first call, then the second */
             if (part == 0) {
@@ -128,4 +141,14 @@ WaitRun scene_load(uint8_t scene)
     }
     loading = 0;
     return WAIT_DONE;
+}
+
+const uint8_t *scene_at(uint16_t address)
+{
+    unsigned place;
+
+    if (address < WINDOW_BASE || address - WINDOW_BASE >= SCENE_WINDOWS * BANK_BYTES)
+        return 0;
+    place = address - WINDOW_BASE;
+    return bank_ram[window_bank[place / BANK_BYTES] % DATA_BANKS] + place % BANK_BYTES;
 }

@@ -37,24 +37,24 @@ bool player_flags_against_four(void);
 
 /* The object helpers that Richter's overlay holds, used by his objects (slots 1 to 15). */
 /* @routine 01BC:7BC SetVelocityYFromTable: the object's Y speed from entry `entry` of the object speeds table. */
-void set_velocity_y_from_table(unsigned slot, unsigned entry);
+void player_set_velocity_y_from_table(unsigned slot, unsigned entry);
 /* @routine 01BC:7DD SetVelocityXFromTable: its X speed from entry `entry` of the table. */
-void set_velocity_x_from_table(unsigned slot, unsigned entry);
+void player_set_velocity_x_from_table(unsigned slot, unsigned entry);
 /* @routine 01C0:063 NegateVelocityXIfFacingLeft: turns its X speed round when it faces left. */
-void negate_velocity_x_if_facing_left(unsigned slot);
+void player_negate_velocity_x_if_facing_left(unsigned slot);
 /* @routine 01BE:174 ClearObjectIfOffRange: empties the object when it is off the map above or below, or far to the side
    of the first screen. */
-void clear_object_if_off_range(unsigned slot);
+void player_clear_object_if_off_range(unsigned slot);
 /* @routine 01C0:129 ClearObjectInYAndCopyPlace: empties `target`, then gives it the place of `source` (whole pixels). */
-void clear_object_in_y_and_copy_place(unsigned source, unsigned target);
+void player_clear_object_in_y_and_copy_place(unsigned source, unsigned target);
 /* @routine 01BE:567 MoveObjectUpBySigned: moves the object up by the signed amount `up` (negative moves it down). */
-void move_object_up_by_signed(unsigned slot, int8_t up);
+void player_move_object_up_by_signed(unsigned slot, int8_t up);
 /* @routine 01BD:7C9 ObjectTouchesPlayerBox: true when the object lies within the box around him: 8 pixels either side of
    his X, and $14 either side of the point his Y plus his hitbox's Y offset gives; first screen only. */
-bool object_touches_player_box(unsigned slot);
+bool player_object_touches_player_box(unsigned slot);
 /* @routine 01BE:4E6 NudgeAngleByVelocityAndScroll: moves the object's angle by its X speed's sign and by the scroll
    speed. The angle is the object's work_g (high byte) and work_f (low byte); work_h is its fraction. */
-void nudge_angle_by_velocity_and_scroll(unsigned slot);
+void player_nudge_angle_by_velocity_and_scroll(unsigned slot);
 
 /* ---- player_stage_start.c ---- */
 

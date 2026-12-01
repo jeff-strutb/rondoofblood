@@ -104,7 +104,7 @@ bool player_flags_against_four(void)
  * WHAT IT DOES: Gives the object a vertical velocity from the table of words of the object speeds, entry `entry`.
  * WAITS: no.
  */
-void set_velocity_y_from_table(unsigned slot, unsigned entry)
+void player_set_velocity_y_from_table(unsigned slot, unsigned entry)
 {
     uint16_t speed = player_table16(PT_OBJECT_SPEEDS_Y, entry);
 
@@ -117,7 +117,7 @@ void set_velocity_y_from_table(unsigned slot, unsigned entry)
  * WHAT IT DOES: Gives the object a horizontal velocity from the table of words of the object speeds, entry `entry`.
  * WAITS: no.
  */
-void set_velocity_x_from_table(unsigned slot, unsigned entry)
+void player_set_velocity_x_from_table(unsigned slot, unsigned entry)
 {
     uint16_t speed = player_table16(PT_OBJECT_SPEEDS_X, entry);
 
@@ -130,7 +130,7 @@ void set_velocity_x_from_table(unsigned slot, unsigned entry)
  * WHAT IT DOES: Turns the object's horizontal velocity round when its facing byte is set (it faces left).
  * WAITS: no.
  */
-void negate_velocity_x_if_facing_left(unsigned slot)
+void player_negate_velocity_x_if_facing_left(unsigned slot)
 {
     if (g.objects[slot].facing_left != 0)
         object_negate_velocity_x(slot);
@@ -142,7 +142,7 @@ void negate_velocity_x_if_facing_left(unsigned slot)
  * side with its X low from $40 up to $BF (the first screen, and the strips of the next at each side, keep it).
  * WAITS: no.
  */
-void clear_object_if_off_range(unsigned slot)
+void player_clear_object_if_off_range(unsigned slot)
 {
     const Object *o = &g.objects[slot];
 
@@ -161,7 +161,7 @@ void clear_object_if_off_range(unsigned slot)
  * fractions stay cleared).
  * WAITS: no.
  */
-void clear_object_in_y_and_copy_place(unsigned source, unsigned target)
+void player_clear_object_in_y_and_copy_place(unsigned source, unsigned target)
 {
     object_clear(target);
     g.objects[target].x_lo = g.objects[source].x_lo;
@@ -177,7 +177,7 @@ void clear_object_in_y_and_copy_place(unsigned source, unsigned target)
  * written from the disc's bytes.)
  * WAITS: no.
  */
-void move_object_up_by_signed(unsigned slot, int8_t up)
+void player_move_object_up_by_signed(unsigned slot, int8_t up)
 {
     Object *o = &g.objects[slot];
     uint16_t y = (uint16_t)(o->y_hi << 8 | o->y_lo);
@@ -194,7 +194,7 @@ void move_object_up_by_signed(unsigned slot, int8_t up)
  * object zero). The original answered 0 for in and 1 for out; this is true for in.
  * WAITS: no.
  */
-bool object_touches_player_box(unsigned slot)
+bool player_object_touches_player_box(unsigned slot)
 {
     const Object *o = &g.objects[slot];
     const Object *him = richter();
@@ -218,7 +218,7 @@ bool object_touches_player_box(unsigned slot)
  * the sign extension of the step.
  * WAITS: no.
  */
-void nudge_angle_by_velocity_and_scroll(unsigned slot)
+void player_nudge_angle_by_velocity_and_scroll(unsigned slot)
 {
     Object *o = &g.objects[slot];
     uint8_t scroll_negated;

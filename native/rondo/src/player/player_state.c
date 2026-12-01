@@ -127,7 +127,7 @@ static void hit_while_pushed(void)
  * WHAT IT DOES: Fades the music out and plays the death's sound.
  * WAITS: no.
  */
-static void death_sound(void)
+void player_death_sound(void)
 {
     fade_and_stop_sound();
     sound_play(SOUND_DEATH);
@@ -146,7 +146,7 @@ static void die(void)
     g.dying_timer = DEATH_TIMER;
     player_stop_x();
     richter()->state = STATE_HURT;
-    death_sound();
+    player_death_sound();
 }
 
 /*

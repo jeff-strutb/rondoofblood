@@ -85,8 +85,6 @@ void hit_store_handler(unsigned object, unsigned hit, const HitSpot *spot);
 void hit_report_handler(unsigned object, unsigned hit, const HitSpot *spot);
 /* @routine 024F:413 ComputeHitboxPositions */
 void hitboxes_compute(void);
-/* The handlers of the stage overlay's table (stage_hits.c), for hit_test_all and hit_test_object. */
-HitHandler stage_hit_handler(uint8_t kind);
 /* @routine 024F:466 HitTestObject: `handler_of` gives the stage's handler for a hit kind (NULL: none). */
 void hit_test_object(unsigned slot, HitHandler (*handler_of)(uint8_t kind));
 /* @routine 024F:3F8 HitTestAllObjects */

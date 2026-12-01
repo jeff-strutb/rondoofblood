@@ -57,19 +57,6 @@ uint8_t hit_play_sound_command(ObjectOverlay overlay, uint8_t index);
 uint8_t drop_chance_limit(ObjectOverlay overlay, uint8_t index);
 uint8_t drop_item_kind(ObjectOverlay overlay, uint8_t index);
 
-/* ---- the stage overlay's hit handlers (HitTestObject) ---- */
-typedef enum HitHandlerKind {
-    HIT_HANDLER_NONE = 0,
-    HIT_HANDLER_STORE,              /* 024F:543 HitStoreHandler */
-    HIT_HANDLER_REPORT,             /* 024F:568 HitReportHandler */
-    HIT_HANDLER_REPORT_LOW,         /* 024F:55B StageHitReportLow */
-    HIT_HANDLER_TAKE,               /* $9580: the hit slot's power becomes the object's hit */
-    HIT_HANDLER_REPORT_HIGH,        /* 024F:587 StageHitReportHigh */
-    HIT_HANDLER_REPORT_TOP          /* 024F:593 StageHitReportTop */
-} HitHandlerKind;
-/* The handler the stage overlay's table names for hit kind `hit_kind` (from 1; the table has 15). */
-HitHandlerKind hit_handler_kind(uint8_t hit_kind);
-
 /* ---- the object loop (RunObjects, src/rondo/object/object_loop.c) ---- */
 /* The script the loop starts every fourth wave tick, by the cue index (0 to 9). */
 uint8_t loop_cue_script(ObjectOverlay overlay, uint8_t index);

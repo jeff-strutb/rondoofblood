@@ -1,5 +1,5 @@
 /*
- * overlay.h: the code the original mapped at $8000 for the scene or the stage now running, as the game sees it: four
+ * overlay.h: the code the original mapped for the scene or the stage now running, as the game sees it: four
  * entries, called by the kernel's frame (interrupt.c:148) and by the mode handlers (game_mode.c). Natively an overlay is a
  * set of functions (PLAN section 3: "a bank switch is a pointer"), set when a scene or a stage is loaded.
  */
@@ -10,7 +10,7 @@
 
 #include "system/wait.h"
 
-#define OVERLAY_ENTRIES 4               /* OverlayEntry0 ($8000), 1 ($8003), 2 ($8006), 3 ($8009) */
+#define OVERLAY_ENTRIES 4               /* OverlayEntry0 */
 
 typedef WaitRun (*OverlayEntry)(void);
 typedef struct Overlay {

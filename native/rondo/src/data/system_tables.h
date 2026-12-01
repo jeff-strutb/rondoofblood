@@ -24,4 +24,7 @@ uint8_t attract_stage(unsigned step);
    bank of the game's RAM); false when that step is not that op. */
 bool scene_step_banks(unsigned scene, unsigned index, uint8_t banks[3]);
 
+/* Up to `max` bytes of the resident kernel from the address a pointer of the kernel's own tables holds. */
+unsigned kernel_bytes(uint16_t address, uint8_t *out, unsigned max);
+
 #endif

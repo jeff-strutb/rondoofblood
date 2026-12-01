@@ -66,3 +66,16 @@ bool scene_step_banks(unsigned scene, unsigned index, uint8_t banks[3])
     }
     return false;
 }
+
+/* A run of the resident kernel's bytes from the address the original's pointer holds (a VRAM list the scene loader runs
+   lies there); returns how many bytes were copied (up to `max`, and to the kernel's end). */
+unsigned kernel_bytes(uint16_t address, uint8_t *out, unsigned max)
+{
+    unsigned n = 0;
+
+    while (n < max && address + n < KERNEL_END) {
+        out[n] = kernel8(address + n);
+        n++;
+    }
+    return n;
+}

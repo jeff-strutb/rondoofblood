@@ -81,15 +81,20 @@ static void run_commands(const uint8_t *p, uint8_t flags)
 /* The source address of an entry in the banks its bank byte names, or NULL where it lies outside them. */
 static VramResolve resolver;
 
-static const uint8_t *source_of(uint8_t bank, uint16_t address)
+/* The default: the source in the game's banks, `bank` (already lowered as the list loop does) and the next, the address in the
+   two windows above the scene's first. A scene's own resolver calls this for what is not in its image. */
+const uint8_t *vram_source_in_banks(uint8_t bank, uint16_t address)
 {
     uint8_t first = bank;
 
-    if (resolver)
-        return resolver(bank, address);
     if (address < SOURCE_FIRST || address >= SOURCE_LIMIT)
         return 0;
     return data_bank(first) + (address - SOURCE_FIRST);
+}
+
+static const uint8_t *source_of(uint8_t bank, uint16_t address)
+{
+    return resolver ? resolver(bank, address) : vram_source_in_banks(bank, address);
 }
 
 /*

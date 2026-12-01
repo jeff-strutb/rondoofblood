@@ -44,6 +44,8 @@ void vram_list_run(const uint8_t *list);
    source address) where they are not in the game's banks: the scene code that holds its own tables passes its own. */
 typedef const uint8_t *(*VramResolve)(uint8_t bank, uint16_t address);
 void vram_list_run_with(const uint8_t *list, VramResolve resolve);
+/* The default resolver, for a scene's own to fall back on. */
+const uint8_t *vram_source_in_banks(uint8_t bank, uint16_t address);
 void vram_list_from_table(const uint8_t *table, uint8_t number);
 
 /* ---- the palette ---- */

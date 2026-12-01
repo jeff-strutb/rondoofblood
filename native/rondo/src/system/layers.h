@@ -26,6 +26,15 @@ void scroll_y_advance(unsigned entry);
  */
 void draw_block_column(unsigned entry, unsigned index);
 
+/*
+ * @routine 0256:0D5 DrawBlockRow
+ * Draws a row of the layer's tile blocks for scroll entry `entry`, across the map from the place the scroll has reached (its scroll Y
+ * plus the overlay's offset of word `index`).
+ */
+void draw_block_row(unsigned entry, unsigned index);
+/* @routine 0256:0B4 RowDueUp, 0256:0C7 RowDueAt: draws the row the entry has crossed, if it has (`index` 0 moving up, 1 moving down). */
+void row_due(unsigned entry, unsigned index);
+
 /* @routine 0256:14C StageSetUpScroll: the section's first set-up: the first layer drawn in columns across the screen. */
 void stage_setup_scroll_first(void);
 

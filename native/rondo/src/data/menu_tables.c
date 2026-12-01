@@ -25,6 +25,8 @@ enum {
     SLIDE_SPEEDS_AT = 0x89E8,           /* the X speeds' high bytes, then the Y speeds' */
     STAGE_VOICES_AT = 0x8268,
     STAGE_STAGES_AT = 0x82BE,
+    START_STAGES_AT = 0x9574,
+    START_STAGES_HELD_AT = 0x9581,
     EFFECT_BASE = 0x2000,               /* the effect code and tables are the overlay's second half: bank 6C, whose
                                            addresses run from $8000 */
     EFFECT_LIST_POINTER = 0x9400,       /* words in the overlay that name the tables of lists */
@@ -354,4 +356,9 @@ const uint8_t *menu_vram_list(uint8_t number)
     if (number & 0x80)
         return effect_at(effect16(VRAM_LIST_SECOND + index));
     return effect_at(effect16(effect16(VRAM_LIST_POINTER) + index));
+}
+
+uint8_t menu_start_stage(unsigned progress, bool held_code)
+{
+    return at((held_code ? START_STAGES_HELD_AT : START_STAGES_AT) + progress);
 }

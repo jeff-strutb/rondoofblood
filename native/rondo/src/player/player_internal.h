@@ -1,0 +1,92 @@
+/*
+ * player_internal.h: what the files of player/ share with each other and with nobody else.
+ *
+ * Richter is object 0 of g.objects. The record names columns of the object table by several uses; here they have the names
+ * of the use, as macros of a pointer to the object (richter()).
+ */
+#ifndef RONDO_PLAYER_INTERNAL_H
+#define RONDO_PLAYER_INTERNAL_H
+
+#include <stdbool.h>
+#include <stdint.h>
+
+#include "data/player_tables.h"
+#include "player/player.h"
+#include "system/state.h"
+
+/* ---- the object's columns by their use on slot 0 (docs: richter-survey.md section 0) ---- */
+#define ANIMATION(o) ((o)->work_a)              /* OBJ_ANIMATION: the animation in play */
+#define ANIMATION_AT(o) ((o)->scroll_band)      /* OBJ_ANIMATION_AT: the step in the animation's list */
+#define ANIMATION_TIMER(o) ((o)->hurt_timer)    /* OBJ_HURT_TIMER: frames left on the step; $FF stopped */
+#define SUBSTATE(o) ((o)->substate)             /* the step of the state */
+#define HIT_TIMER(o) ((o)->anim_timer)          /* OBJ_ANIM_TIMER: the hit's invulnerability frames ($80 held off by a potion) */
+#define HIT_DAMAGE(o) ((o)->health)             /* OBJ_HEALTH: the damage of the hit being taken (his health is g.player_health) */
+#define CRASH_TIMER(o) ((o)->loop_flags)        /* OBJ_LOOP_FLAGS: the item crash's timer */
+#define FALL_DRIFT_DELAY(o) ((o)->work_d)       /* frames until a fall's small drift in X */
+#define PAD_FORCE_FRAMES(o) ((o)->work_e)       /* frames the forced pad lasts */
+#define PAD_FORCED(o) ((o)->work_f)             /* the forced pad */
+#define STATE_BEFORE_HIT(o) ((o)->work_g)
+#define STEP_BEFORE_HIT(o) ((o)->work_h)
+#define HIT_FRAMES(o) ((o)->work_i)
+#define KNOCK_RIGHT(o) ((o)->work_l)
+#define HIT_BY_SLOT(o) ((o)->work_o)
+
+/* The record's zero-page bytes of the player's own state that state.h names by address: the item in hand and the hearts. */
+#define ITEM_IN_HAND g.stage_field_93           /* zField93 ($2093): 0 and 1 the whip, 2 to 5 thrown, 6 to 8 special */
+#define HEARTS g.hearts                         /* zField94 ($2094): BCD */
+#define ITEMS 9
+
+typedef enum PlayerState {
+    STATE_STAND = 0, STATE_WALK = 1, STATE_CROUCH = 2, STATE_AIR = 3, STATE_FALL = 4, STATE_CLIMB_LOW_EDGE = 5,
+    STATE_CLIMB_LOW_OPEN = 6, STATE_CLIMB_HIGH_EDGE = 7, STATE_CLIMB_HIGH_OPEN = 8,
+    STATE_HURT = 9,                     /* the record calls it STATE_DYING; it is the hurt state, also used while dying */
+    STATE_LAND_CROUCH = 10, STATE_AIR_B = 11, STATE_AIR_C = 12, STATES = 13
+} PlayerState;
+
+/* The pad's bits as Richter's code uses them (richter-survey.md: the record's labels look swapped against the hardware's
+   up and down, but this is how the code reads them): */
+#define PAD_JUMP_BIT 0x01                       /* button I, in pad_pressed */
+#define PAD_ATTACK_BIT 0x02                     /* button II */
+#define PAD_SELECT_PLAYER 0x04                  /* the item crash button */
+#define PAD_UP_HELD 0x40                        /* RichterUpHeld: crouch (the record's name) */
+#define PAD_DOWN_HELD 0x10                      /* the direction held for an item's use */
+#define PAD_RIGHT_BIT 0x20
+#define PAD_LEFT_BIT 0x80
+#define PAD_HORIZONTAL 0xA0
+
+static inline Object *richter(void)
+{
+    return &g.objects[PLAYER_SLOT];
+}
+
+/* ---- the pad (player_input.c) ---- */
+/* @routine 01BB:611 RichterReadPad: what is held, and what is newly pressed (bit 0 only when held three frames after up). */
+void player_read_pad(void);
+/* @routine 01BB:64C RichterClearPadOverrides: the four bytes that force the pad cleared. */
+void player_clear_pad_overrides(void);
+
+/* ---- the animation (player_input.c) ---- */
+/* @routine 01BB:669 RichterAnimationTick: counts the frame on show down; at zero the next step of the list. False when the
+   animation is stopped ($FF). */
+bool player_animation_tick(void);
+/* @routine 01BB:67B RichterSetAnimation: starts an animation from its first step. */
+void player_animation_set(uint8_t animation);
+/* @routine 01BB:660 RichterAnimationRunning: steps the animation; true when it has ended. */
+bool player_animation_ended_after_tick(void);
+/* @routine 01BB:659 RichterAnimationWait: steps the animation. True when it has ended; false while it runs, and then the
+   routine that called it returns at once (the original dropped its caller's return address). */
+bool player_animation_wait(void);
+
+/* @routine 01BB:7CA RichterFaceByPad: faces him the way the pad holds, left or right; with neither, as he is. */
+void player_face_by_pad(void);
+/* @routine 01BB:704 RichterCheckTurnWindow: g.door_ready for the state in play (first step only, facing away from the middle). */
+void player_check_turn_window(void);
+/* @routine 01BB:7E9 RichterCheckItemHearts: g.item_ready is $0F when he has the hearts the item in hand costs. */
+void player_check_item_hearts(void);
+/* @routine 01BB:7DD RichterNoteItemPress: notes that the item button was pressed. */
+void player_note_item_press(void);
+
+/* Hearts less a cost, in BCD (the processor's decimal subtract). */
+uint8_t player_bcd_subtract(uint8_t hearts, uint8_t cost);
+
+#endif

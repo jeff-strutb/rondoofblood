@@ -19,7 +19,7 @@ Settled by Jeff, 2026-11-30 ("All as recommended"):
 |---|---|---|
 | 1 | Where the conversion lives | Branch `native` of rondoofblood; the game in `native/rondo/`, its checks in `native/checks/` |
 | 2 | Is the enhanced game the native game? | Yes, as SRFX and Aladdin: no original mode, and no option, flag or check-only path that runs the game the original's way. The game's own logic is still the game's: a wrong value, a misplaced object or a missing sound is a bug. Which enhanced features it gets is designed and shown to Jeff before it is built (stage 8) |
-| 3 | What the conversion is checked against | A recorder for the CD game: Beetle PCE through libretro, outside the engine and the game (`native/checks/`), recording from input-only plays of the original the work RAM per frame, the video state and the PSG writes, for a field-by-field comparison as Aladdin's. Recordings find bugs; they are never a target |
+| 3 | What the conversion is checked against | **Revised by Jeff, 2026-11-30 ("Yes, drop it"): no emulator.** The certified C of `src/rondo` is the reference, run routine by routine in a harness (`native/checks/unit/`): the same state given to the record's routine and to its native form, the results compared field by field through `state_fields.csv` (section 6). What the harness cannot run (hardware touches, waits, card calls, drive time: the parts the native game changes by design) is checked by reading against the record and by playing the native game. Comparisons find bugs; they are never a target. (First settled the same day as a Beetle PCE recorder; that work, on branch `claude/brave-elgamal-79788e`, was never merged) |
 | 4 | Waits, and cleaning | Each wait is an explicit state (Aladdin decision 1). Each area is converted and cleaned in one pass: no register-style C ever runs in the native game, and no stage's done allows it (Aladdin decision 2) |
 | 5 | The System Card's font (`ex_getfnt`) | The asset extractor reads the user's own System Card 3.0 (J) image once and packages only the glyphs the game's text uses, for `npce_font`. Nothing ships; the engine never reads a card |
 | 6 | Saves | Native named saves through `npce_save_*`, holding what the original's backup memory files held. No compatibility with the 2 KB backup memory format (NativePCE decision C) |
@@ -62,13 +62,14 @@ Aladdin's rules, for this tree, and the standing orders of 2026-11-26:
    How much merging copies removes (decision 7) is counted in stage 1, not before.
 4. **Frames will not line up with the original.** It spends frames on drive time (reads, seeks, CD audio cues) and on
    waits for the ADPCM unit; the native game spends none (NativePCE decision B: no drive model), so it reaches screens
-   sooner. Recordings are compared by state at matching events, not frame numbers alone.
-5. **Sound is compared by voice events** (NativePCE decision G), never sample for sample.
-6. **The recorder is new.** NativePCE's oracle (`tests/oracle/oracle.c`) runs HuCards only. Whether Beetle PCE through
-   libretro runs this disc with the user's card and gives the work RAM each frame is stage 2's first fact.
-7. **Not on this machine (2026-11-30):** the disc (`tools/rondo/disc.py` expects the Redump set under `references/`, checked
-   by SHA-1), a System Card 3.0 (J) image, and a Beetle PCE core. Stage 0's extractor and stage 2's recorder cannot run
-   until Jeff supplies them; their code can be written first.
+   sooner. Nothing compares the two by frame: the harness compares routine by routine.
+5. **Sound is compared by voice events** (NativePCE decision G), never sample for sample: the record's driver run in the
+   harness from the same commands as the native music code.
+6. **The harness is new, and checks routines, not plays** (decision 3). The record's C has only ever been compiled, never
+   linked or run (`tools/rondo/ccheck.py`: the machine's interface is left undefined). A fault that shows only over a whole
+   play (an order of events, a timing between objects) is found by playing the native game, not by the harness.
+7. **Inputs (2026-11-30):** the disc's Redump set and the System Card 3.0 (J) image are in `references/` (gitignored),
+   checked by `docs/rondo/native/BUILD.md`.
 8. **Linux first.** This machine draws through Mesa's Dozen (Vulkan over Direct3D 12), which NativePCE has run on (its
    README); a wrong picture here may be the driver's.
 
@@ -101,7 +102,7 @@ native/rondo/
   src/<area>/               by the record's areas: system, data, audio, object, menu, math
   tools/extract_assets.py   disc + card image -> assets/, each input checked by SHA-1
   tools/assets.csv          every load: name, disc sector, count, what reads it
-native/checks/              the recorder, the state comparison, the voice comparison: outside the game
+native/checks/              the unit harness, state_fields.csv, the voice comparison: outside the game
 docs/rondo/native/          this plan, BUILD.md, DEPARTURES.md, FINAL.md as they come
 ```
 
@@ -143,12 +144,12 @@ reports nothing, and a search finds none of section 8's list.
 |---|---|---|---|
 | 0 | **Set up**: `native/rondo` with `CMakeLists.txt`, the icon, an empty game; `extract_assets.py` and its first `assets.csv` | builds for Linux (Vulkan) and headless; a blank screen; the extractor refuses inputs whose SHA-1 is not the Redump set's and the card's | headless 120 updates, every pixel black; the window opens and is closed by `timeout`; the extractor run once the disc is here |
 | 1 | **Inventory** | written, with each entry's source: every disc load to a named asset (`assets.csv`); the overlays, which stage maps which, and the copies with the merge list (decision 7); the 354 waiting routines and how deep; each `@unreachable` and its proof; which modules the game needs; the glyphs the text uses | the master reads it against the record |
-| 2 | **Recorder** (decision 3), in `native/checks/` | the original boots from the user's disc and card to its title by input alone, recording per frame the work RAM, the video state and the PSG writes | a planted change shown to make the comparison differ |
+| 2 | **Unit harness** (decision 3), in `native/checks/unit/` | `src/rondo`, unedited, linked against a machine of plain memory (every bank the routines reach, the overlays resident as the inventory says, from the disc's bytes), with every hardware, card and original-code reach trapped and reported; native routines linked from `native/rondo/src`; a case gives both the same state and compares the results through `state_fields.csv`; PSG writes logged as voice events | the harness's own planted-fault check: a deliberately wrong native routine is caught, and a trapped reach is reported, not passed; then stage 3's `math` compared in full |
 | 3 | **Data and state**: `src/data`, `state.h`, `math` | every table the game reads is read through `data/`; `state.h` holds the shared fields with their addresses in comments; `native/checks/state_fields.csv` maps fields to addresses for the comparison | every extracted range against the disc's bytes; no disc place in game code outside `data/`; the clean check |
-| 4 | **Sound**: the driver as music code, CD audio, ADPCM | the driver runs on the audio thread from messages; tracks and voices play through the engine; `audio/` clean | the recorded driver commands give the recorded voice events (`tools/npce-check`); the clean check |
-| 5 | **Boot to title** (the first end to end): kernel, interrupts, video, the loads, the opening scene, the title | the game runs from power-on through the opening (or Run) to the title with its music | headless runs with shots and sound beside the recording; the clean check |
-| 6 | **Stage 1 playable**: Richter, the object system and stage 1's kinds, the HUD, stage 1's overlay | stage 1 played by keys from start through its boss to the next stage | the state against the recording each frame, each masked field with its reason; no stand-in message |
-| 7 | **The rest**: every stage and boss, Maria, the menus, file select, name entry and saves, continue, scenes, the ending | every live routine converted or listed dead with its proof; every file clean | a new input-only recording per stage; the state comparison; the clean check on each area as it lands |
+| 4 | **Sound**: the driver as music code, CD audio, ADPCM | the driver runs on the audio thread from messages; tracks and voices play through the engine; `audio/` clean | the record's driver and the native music code, given the same commands in the harness, give the same voice events (`tools/npce-check`); the clean check |
+| 5 | **Boot to title** (the first end to end): kernel, interrupts, video, the loads, the opening scene, the title | the game runs from power-on through the opening (or Run) to the title with its music | the stage's routines in the harness; headless runs with shots and sound, looked at; the clean check |
+| 6 | **Stage 1 playable**: Richter, the object system and stage 1's kinds, the HUD, stage 1's overlay | stage 1 played by keys from start through its boss to the next stage | every converted routine of the stage in the harness, each masked field with its reason; the play by keys; no stand-in message |
+| 7 | **The rest**: every stage and boss, Maria, the menus, file select, name entry and saves, continue, scenes, the ending | every live routine converted or listed dead with its proof; every file clean | each converted routine in the harness as it lands; each stage played by keys; the clean check on each area as it lands |
 | 8 | **The enhanced game** (decision 2) | each feature Jeff approves, designed and shown before it is built | Jeff's look in a window; the stage 7 comparisons still passing |
 | 9 | **Packaging and the whole game** | `tools/npce-build linux native/rondo` gives the program and its package; section 8 over the whole tree | launched from the package, windowed and full screen |
 
@@ -162,18 +163,23 @@ days after its plan, with its proof partial (its FINAL.md); Rondo is 3.7 times i
 
 - **Stages 0 and 1:** one writer (`n-setup`) and one verifier (`n-verify`). The writer writes the tree, the extractor and
   the inventory; the verifier builds, runs, and lands onto `native`.
-- **Stages 2 to 4:** a writer each for the recorder, data and state, and sound, the same verifier.
+- **Stages 2 to 4:** a writer each for the harness, data and state, and sound, the same verifier.
 - **After stage 6 plays:** writers by unit of behaviour (object kinds by list, stages, menus and scenes), about three at a
   time, which is what the five-hour limit carries.
 - **Engine gaps** go to a session in the nativepce repository and are fixed there for every game, under its
   `docs/contract.md`; the conversion waits on that piece meanwhile. NativePCE is never changed for one game.
 
-## 6. Recording and comparing
+## 6. Comparing against the record
 
-Built in stage 2: from input-only plays of the original, per frame, the work RAM, the video controller's registers and
-the colours, the sprite table, video memory changes and the picture; every PSG write with its time; every card call with
-its arguments. The comparison takes `g`'s fields through `state_fields.csv`, so addresses live only there. A difference is
-settled from evidence, as the conversion's or the engine's. Only verifiers run recordings.
+Built in stage 2 (decision 3, revised): the record's C is the reference, run one routine at a time. A case is a state: the
+memory the routine reads, staged by the case and never by playing (cases are curated edges and seeded values within each
+field's range, as the decomp's coverage was). The harness runs the record's routine on its plain memory and the native
+routine on `g`, mapped from the same memory through `state_fields.csv`, and compares every field either writes. A routine
+that waits is compared from each wait to the next. A merged native function (decision 7) is compared against each original
+it stands for, with that original's table or offset. A reach into hardware, the card or original code is trapped and
+reported with the routine's name: that part is checked by reading against the record. Addresses live only in
+`state_fields.csv`. A difference is settled from evidence, as the conversion's or the record's harness. Only verifiers run
+the harness.
 
 ## 7. Runs
 
@@ -189,7 +195,8 @@ All of these, for `native/rondo`:
 3. Every function has real parameters and returns and structured control flow; every wait is a state.
 4. No platform code; it builds through `npce_game()` and `tools/npce-build`.
 5. Every live routine of the record has a converted form, merged by proof or its own, or is listed dead with its proof.
-6. Each stage's check has passed, and the final report lists the bugs the recordings found and how each was settled.
+6. Each stage's check has passed; every live routine the harness can run has passed it, and every one it cannot is listed
+   with what reaches outside it; the final report lists the bugs the comparisons and plays found and how each was settled.
 
 ## 9. What gets deleted
 
@@ -199,10 +206,11 @@ loader, the card's interface. Kept: `src/rondo`, `asm/rondo`, `config/rondo`, `t
 
 ## 10. What is not known
 
-- Whether the Beetle PCE core runs this disc with the card through libretro, headless, and gives the work RAM and the CD
-  unit's RAM per frame (stage 2).
+- How many live routines the harness can run whole, and how many reach hardware, the card or original code (stage 2's
+  first count).
 - How much the overlays repeat, and so how much merging removes (stage 1).
 - Whether the game used the card's PSG player or drawing routines, and so needs `npce_songs` or `npce_canvas` (stage 1).
-- Where frames are dropped by the original (slowdown): the native game will not drop them. Recordings show it.
+- Where the original dropped frames (slowdown): the native game will not drop them, and with no emulator nothing measures
+  where the original did.
 - Which of NativePCE's OPEN or UNSOURCED hardware rules (`nativepce/docs/open.md`) the game depends on.
 - Whether the API covers the game: the first real game on it (NativePCE `readiness.md`).

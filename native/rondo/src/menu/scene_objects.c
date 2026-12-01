@@ -1,0 +1,597 @@
+/*
+ * scene_objects.c: the scene objects of the title, the attract scene and the opening: every object slot with a kind is
+ * stepped once a frame by the handler its kind names (the table of 20 kinds at the front end's overlay), as entry 3
+ * of the overlay did. A handler keeps its place in the object's own state and runs one step of it a frame.
+ *
+ * Kinds 1 and 20 are the glyph objects of glyph_reveal.c.
+ */
+#include <stdint.h>
+
+#include "data/menu_tables.h"
+#include "math/math.h"
+#include "menu/menu.h"
+#include "menu/menu_internal.h"
+#include "system/scene.h"
+#include "system/state.h"
+#include "video/video.h"
+
+enum {
+    KINDS = 20,
+    KIND_DEBRIS = 8,
+    KIND_DRIFT = 0x0B,
+    SCENE_SPRITES = 3,                  /* the sprite set the scene's pictures use */
+    DEBRIS_FIRST = 0x1E,                /* the debris fills the objects from here down to 4 */
+    MIRROR_FROM = 0x1170,               /* the block of video memory a mirror turns round, and where it goes */
+    MIRROR_TO = 0x2CE0,
+    MIRROR_WORDS = 0x70 + 27 * 256,
+    SCROLL_LAYER = 0
+};
+
+/* The scroll bytes of the scene's layer 0, as the handlers move them. */
+#define SCROLL_X_LO g.scroll_x_lo[SCROLL_LAYER]
+#define SCROLL_X_HI g.scroll_x_hi[SCROLL_LAYER]
+#define SCROLL_Y_LO g.scroll_y_lo[SCROLL_LAYER]
+#define SCROLL_Y_HI g.scroll_y_hi[SCROLL_LAYER]
+
+/* The byte an object keeps its frame count in (the record names it the life timer). */
+#define TIMER(o) ((o)->work_d)
+
+/*
+ * @routine 00C2:1B0 PlayFrameListOnce
+ * WHAT IT DOES: Kind 2: until it has a state, plays the animation list its start argument names; when the list ends
+ * it moves on to its next state.
+ */
+static void play_frame_list_once(unsigned object)
+{
+    Object *o = &g.objects[object];
+
+    if (o->state != 0)
+        return;
+    if (object_frame_list(object, o->start_arg) == FRAME_LIST_ENDED)
+        o->state++;
+}
+
+/*
+ * @routine 00C2:1C1 SlideForCount
+ * WHAT IT DOES: Kind 3: on its first frame the object is given a speed of one dot a frame, up for a start argument of
+ * 0 and left for 1; then it moves for as many frames as its count holds, and goes to its next state.
+ */
+static void slide_for_count(unsigned object)
+{
+    Object *o = &g.objects[object];
+
+    if (o->state == 0) {
+        o->vx_hi = menu_slide_speed(0, o->start_arg);
+        o->vy_hi = menu_slide_speed(1, o->start_arg);
+        o->state++;
+    } else if (o->state == 1) {
+        object_apply_velocity(object);
+        if (--TIMER(o) == 0)
+            o->state++;
+    }
+}
+
+/* The cue the Animate handlers end in: a script slot 1 start when the frame changes to a nonzero frame. */
+static void cue_when_changed(unsigned object, FrameStep step, uint8_t script, bool slot_zero_must_be_free)
+{
+    Object *o = &g.objects[object];
+
+    if (step != FRAME_CHANGED || o->frame == 0)
+        return;
+    if (slot_zero_must_be_free && g.script_slots[0].kind != 0)
+        return;
+    StartScriptSlotKind1(script, 1);
+}
+
+/*
+ * @routine 00C2:1EC AnimateAndCueSeven
+ * @routine 00C2:20E AnimateList1AndCueSeven
+ * WHAT IT DOES: Kinds 17 and 18: on its first frame gives the object sprite set 3 and state 1; then steps frame list 0
+ * (kind 18: list 1), and when the frame changes to a nonzero one starts script 7 on script slot 1.
+ */
+static void animate_and_cue_seven(unsigned object, unsigned list)
+{
+    Object *o = &g.objects[object];
+
+    if (o->state == 0) {
+        o->sprite_set = SCENE_SPRITES;
+        o->state++;
+    }
+    cue_when_changed(object, object_frame_list(object, list), 7, false);
+}
+
+static void kind_17(unsigned object) { animate_and_cue_seven(object, 0); }
+static void kind_18(unsigned object) { animate_and_cue_seven(object, 1); }
+
+/*
+ * @routine 00C2:21F AnimateAndCueNine
+ * @routine 00C2:252 AnimateList9AndCueNine
+ * WHAT IT DOES: Kinds 13 and 14: on its first frame gives the object sprite set 3 and state 1; then, while the scroll
+ * is still (the layer's X high, Y high and Y low bytes all zero), steps frame list 8 (kind 14: list 9) and, when the
+ * frame changes to a nonzero one and script slot 0 is idle, starts script 9 on script slot 1.
+ */
+static void animate_and_cue_nine(unsigned object, unsigned list)
+{
+    Object *o = &g.objects[object];
+
+    if (o->state == 0) {
+        o->sprite_set = SCENE_SPRITES;
+        o->state++;
+    }
+    if ((SCROLL_X_HI | SCROLL_Y_HI | SCROLL_Y_LO) != 0)
+        return;
+    cue_when_changed(object, object_frame_list(object, list), 9, true);
+}
+
+static void kind_13(unsigned object) { animate_and_cue_nine(object, 8); }
+static void kind_14(unsigned object) { animate_and_cue_nine(object, 9); }
+
+/*
+ * @routine 00C2:26E BlinkScrollFlag
+ * WHAT IT DOES: Kind 19: counts frames in its count and sets the scroll's X high byte to 1 once the count's low seven
+ * bits reach $78, else to 0.
+ */
+static void kind_19(unsigned object)
+{
+    Object *o = &g.objects[object];
+
+    if (o->state == 0)
+        o->state++;
+    TIMER(o)++;
+    SCROLL_X_HI = (TIMER(o) & 0x7F) >= 0x78 ? 1 : 0;
+}
+
+/*
+ * @routine 00C2:286 MirrorVramBlock
+ * WHAT IT DOES: Kind 4: on its second frame mirrors a block of video memory left to right: each word of 7,024 words
+ * from word $1170 has the bits of its low byte reversed and is written to $2CE0 on; then the object is cleared.
+ */
+static void kind_4(unsigned object)
+{
+    static uint16_t mirrored[MIRROR_WORDS];
+    Object *o = &g.objects[object];
+    unsigned i, bit;
+
+    if (o->state == 0) {
+        o->state++;
+        return;
+    }
+    for (i = 0; i < MIRROR_WORDS; i++) {
+        uint16_t word = vram_read(MIRROR_FROM + i);
+        uint8_t reversed = 0;
+
+        for (bit = 0; bit < 8; bit++)
+            reversed |= (uint8_t)(((word >> bit) & 1) << (7 - bit));
+        mirrored[i] = (uint16_t)((word & 0xFF00) | reversed);
+    }
+    vram_write(MIRROR_TO, mirrored, MIRROR_WORDS);
+    object_clear(object);
+}
+
+/*
+ * @routine 00C2:2F0 NudgeScrollIn
+ * WHAT IT DOES: Kind 5, three states: the first frame only advances; state 1 adds one to the scroll's X low byte and,
+ * when it wraps, one to the Y high byte and goes on; state 2 adds one a frame until it reaches $80 and goes on.
+ */
+static void kind_5(unsigned object)
+{
+    Object *o = &g.objects[object];
+
+    if (o->state == 0) {
+        o->state++;
+    } else if (o->state == 1) {
+        if (++SCROLL_X_LO != 0)
+            return;
+        SCROLL_Y_HI++;
+        o->state++;
+    } else if (o->state == 2) {
+        if (++SCROLL_X_LO == 0x80)
+            o->state++;
+    }
+}
+
+/*
+ * @routine 00C2:319 DropAndShakeScreen
+ * WHAT IT DOES: Kind 6, three states: the first frame gives the object a downward speed and the scroll's Y low byte
+ * $FF; state 1 speeds the object up and moves it and the scroll down until the scroll runs out, then cues script 10
+ * on script slot 1 and waits $10 frames; state 2 shakes the scroll sideways by a random amount each frame until the
+ * wait ends, then stops.
+ */
+static void kind_6(unsigned object)
+{
+    Object *o = &g.objects[object];
+
+    if (o->state == 0) {
+        o->state++;
+        o->vy_hi = 2;
+        SCROLL_Y_LO = 0xFF;
+    } else if (o->state == 1) {
+        unsigned speed = (unsigned)(o->vy_hi << 8 | o->vy_lo) + 0x40;
+        unsigned borrow, take;
+
+        o->vy_lo = (uint8_t)speed;
+        o->vy_hi = (uint8_t)(speed >> 8);
+        borrow = o->y_frac < o->vy_lo;
+        o->y_frac = (uint8_t)(o->y_frac - o->vy_lo);
+        take = (unsigned)o->vy_hi + borrow;
+        if (SCROLL_Y_LO >= take) {
+            SCROLL_Y_LO = (uint8_t)(SCROLL_Y_LO - take);
+            return;
+        }
+        SCROLL_Y_LO = 0;
+        StartScriptSlotKind1(0x0A, 1);
+        TIMER(o) = 0x10;
+        o->state++;
+    } else if (o->state == 2) {
+        SCROLL_X_LO = (uint8_t)((next_random(g.random) & 0x07) << 1);
+        SCROLL_X_HI = 0;
+        if (--TIMER(o) != 0)
+            return;
+        SCROLL_X_LO = 0;
+        SCROLL_X_HI = 0;
+        o->state++;
+    }
+}
+
+/*
+ * @routine 00C2:3B3 ScatterDebris
+ * WHAT IT DOES: Fills the objects from $1E down to 4 with pieces flying out, each from a table of four bytes: its X
+ * place (and, less $80 and doubled, its X speed), its Y place, the high byte of its Y speed and its frame; the low
+ * byte of the Y speed is random. Each is kind 8 with sprite set 3.
+ */
+static void scatter_debris(void)
+{
+    unsigned piece;
+
+    for (piece = 0; piece < DEBRIS_PIECES; piece++) {
+        unsigned object = DEBRIS_FIRST - piece;
+        Object *o;
+        DebrisPiece p = menu_debris(piece);
+        int speed = 2 * (int8_t)(uint8_t)(p.x - 0x80);
+
+        object_clear(object);
+        o = &g.objects[object];
+        o->x_lo = p.x;
+        o->vx_lo = (uint8_t)speed;
+        o->vx_hi = (uint8_t)(speed >> 8);
+        o->y_lo = p.y;
+        o->vy_hi = p.y_speed_hi;
+        o->vy_lo = next_random(g.random);
+        o->frame = p.frame;
+        o->sprite_set = SCENE_SPRITES;
+        o->kind = KIND_DEBRIS;
+    }
+}
+
+/*
+ * @routine 00C2:385 BreakApartOnFrame
+ * WHAT IT DOES: Kind 7: on its first frame sets sprite set 3; then steps frame list 2, and when the frame reaches $0D
+ * starts script 8 on script slot 1 and scatters the debris; when the list ends it goes on.
+ */
+static void kind_7(unsigned object)
+{
+    Object *o = &g.objects[object];
+    FrameStep step;
+
+    if (o->state == 0) {
+        o->sprite_set = SCENE_SPRITES;
+        o->state++;
+    } else if (o->state == 1) {
+        step = object_frame_list(object, 2);
+        if (step == FRAME_LIST_ENDED) {
+            o->state++;
+        } else if (step == FRAME_CHANGED && o->frame == 0x0D) {
+            StartScriptSlotKind1(8, 1);
+            scatter_debris();
+        }
+    }
+}
+
+/*
+ * @routine 00C2:46A FallAndClear
+ * WHAT IT DOES: Kind 8: after its first frame the object moves by its speed, its Y speed grows by $20 a frame, and
+ * once it is below the screen's middle (Y high above 0 and Y low from $80) it is cleared.
+ */
+static void kind_8(unsigned object)
+{
+    Object *o = &g.objects[object];
+    unsigned speed;
+
+    if (o->state == 0) {
+        o->state++;
+        return;
+    }
+    object_apply_velocity(object);
+    speed = (unsigned)(o->vy_hi << 8 | o->vy_lo) + 0x20;
+    o->vy_lo = (uint8_t)speed;
+    o->vy_hi = (uint8_t)(speed >> 8);
+    if ((o->y_hi & 0x80) || o->y_hi == 0)
+        return;
+    if (o->y_lo >= 0x80)
+        object_clear(object);
+}
+
+/* The scroll's Y low byte down by two, its high byte cleared; true when it reaches 0. */
+static bool scroll_down_two(void)
+{
+    SCROLL_Y_HI = 0;
+    SCROLL_Y_LO = (uint8_t)(SCROLL_Y_LO - 2);
+    return SCROLL_Y_LO == 0;
+}
+
+/*
+ * @routine 00C2:495 IntroSceneObject
+ * WHAT IT DOES: Kind 9, five states: starts script 11 on script slot 2 and script 6 on script slot 1 and swaps two
+ * script slots' scripts, then rises, steps frame list 3, and eases the scroll in two stages by two a frame.
+ */
+static void kind_9(unsigned object)
+{
+    Object *o = &g.objects[object];
+
+    switch (o->state) {
+    case 0: {
+        uint8_t first;
+
+        o->state++;
+        o->vy_hi = 0xFF;
+        o->frame = 0x2F;
+        o->sprite_set = SCENE_SPRITES;
+        SCROLL_X_HI++;
+        SCROLL_Y_HI++;
+        StartScriptSlotKind1(0x0B, 2);
+        StartScriptSlotKind4(6, 1);
+        first = g.script_slots[2].script;
+        g.script_slots[2].script = g.script_slots[0].script;
+        g.script_slots[0].script = first;
+        break;
+    }
+    case 1:
+        object_apply_velocity(object);
+        if (!(o->y_lo & 0x80))
+            o->state++;
+        break;
+    case 2:
+        if (object_frame_list(object, 3) == FRAME_LIST_ENDED)
+            o->state++;
+        break;
+    case 3:
+        object_apply_velocity(object);
+        if (scroll_down_two()) {
+            SCROLL_X_HI--;
+            SCROLL_Y_HI++;
+            o->state++;
+        }
+        break;
+    case 4:
+        object_apply_velocity(object);
+        if (scroll_down_two())
+            o->state++;
+        break;
+    default:
+        break;
+    }
+}
+
+/*
+ * @routine 00C2:51C RiseAndFallObject
+ * WHAT IT DOES: Kind 10, five stages: shows sprite set 3 and moves the scroll in, waits $10 frames, steps frame list
+ * 4 and then 5 (setting a cue: object $1E becomes kind $0B), and from then on steps list 6 and moves the object until
+ * it is above the screen, when it is cleared.
+ */
+static void kind_10(unsigned object)
+{
+    Object *o = &g.objects[object];
+
+    switch (o->state) {
+    case 0:
+        o->sprite_set = SCENE_SPRITES;
+        SCROLL_X_HI++;
+        o->vy_hi = 0xFF;
+        TIMER(o) = 0x10;
+        o->state++;
+        break;
+    case 1:
+        if (--TIMER(o) != 0)
+            return;
+        TIMER(o) = 4;
+        SCROLL_X_HI = 0;
+        o->state++;
+        break;
+    case 2:
+        if (object_frame_list(object, 4) == FRAME_LIST_ENDED)
+            o->state++;
+        break;
+    case 3:
+        if (object_frame_list(object, 5) != FRAME_LIST_ENDED)
+            return;
+        if (--TIMER(o) != 0)
+            return;
+        g.objects[0x1E].kind = KIND_DRIFT;
+        o->state++;
+        break;
+    default:
+        object_frame_list(object, 6);
+        object_apply_velocity(object);
+        if (o->y_hi & 0x80)
+            object_clear(object);
+        break;
+    }
+}
+
+/*
+ * @routine 00C2:581 DriftAndClearObject
+ * WHAT IT DOES: Kind 11: on its first frame it sets a slow rightward speed; after that it steps frame list 6 (7 once
+ * it is past $50 down), moves, slows its upward speed by 4 a frame, and clears itself once above the screen.
+ */
+static void kind_11(unsigned object)
+{
+    Object *o = &g.objects[object];
+
+    if (o->state == 0) {
+        o->vx_hi++;
+        o->vx_lo = 0x40;
+        o->state++;
+        return;
+    }
+    object_frame_list(object, o->y_lo >= 0x50 ? 7 : 6);
+    object_apply_velocity(object);
+    if (o->vy_lo < 4)
+        o->vy_hi--;
+    o->vy_lo = (uint8_t)(o->vy_lo - 4);
+    if (o->y_hi & 0x80)
+        object_clear(object);
+}
+
+/*
+ * @routine 00C2:5BB SplitScreenObject
+ * WHAT IT DOES: Kind 12, four states: starts a raster effect and the two halves of the scene (objects $10 and $11)
+ * drifting apart, waits for them, then moves both, counts the effect and the scroll down, clears both and moves the
+ * scroll, and last counts the scroll out.
+ */
+static void kind_12(unsigned object)
+{
+    Object *o = &g.objects[object];
+
+    switch (o->state) {
+    case 0:
+        o->state++;
+        g.objects[0x10].vx_hi--;
+        g.objects[0x11].vx_hi++;
+        TIMER(o) = 0x40;
+        g.raster_effect = 0x12;
+        g.raster_arg = 0;
+        g.scroll_y_lo[2] = 0x38;
+        SCROLL_X_HI++;
+        SCROLL_Y_LO = 0x68;
+        break;
+    case 1:
+        if (--TIMER(o) == 0)
+            o->state++;
+        break;
+    case 2:
+        object_apply_velocity(0x10);
+        object_apply_velocity(0x11);
+        if (g.raster_effect != 0 && --g.scroll_y_lo[2] == 0)
+            g.raster_effect = 0;
+        if (--SCROLL_Y_LO != 0)
+            return;
+        object_clear(0x10);
+        object_clear(0x11);
+        SCROLL_X_HI = 0;
+        SCROLL_Y_HI++;
+        o->state++;
+        break;
+    case 3:
+        SCROLL_Y_HI = 0;
+        if (--SCROLL_Y_LO == 0)
+            o->state++;
+        break;
+    default:
+        break;
+    }
+}
+
+/* The end the flings' states share: eight frames of waiting, then the next state. */
+static void wait_eight_then_advance(Object *o)
+{
+    TIMER(o) = 8;
+    o->state++;
+}
+
+/*
+ * @routine 00C2:634 FlingObjectRight
+ * @routine 00C2:686 FlingObjectLeft
+ * WHAT IT DOES: Kinds 15 and 16: the object shows sprite set 3 with a sideways speed (right: $70; left: $FF90), then
+ * moves while stepping frame list $0A and then $0B (left: $0C) in turn, flicks its speed to a hard upward one, and
+ * ends on list $0D. Each list's end counts the wait down to 0 before the next.
+ */
+static void fling(unsigned object, bool left)
+{
+    Object *o = &g.objects[object];
+
+    switch (o->state) {
+    case 0:
+        o->sprite_set = SCENE_SPRITES;
+        if (left) {
+            o->vx_lo = 0x90;
+            o->vx_hi--;
+        } else {
+            o->vx_lo = 0x70;
+        }
+        wait_eight_then_advance(o);
+        break;
+    case 1:
+        object_apply_velocity(object);
+        if (object_frame_list(object, 0x0A) != FRAME_LIST_ENDED || --TIMER(o) != 0)
+            return;
+        o->vy_lo = 0xB0;
+        o->vy_hi--;
+        wait_eight_then_advance(o);
+        break;
+    case 2:
+        object_apply_velocity(object);
+        if (object_frame_list(object, left ? 0x0C : 0x0B) != FRAME_LIST_ENDED || --TIMER(o) != 0)
+            return;
+        o->vx_lo = left ? 0xFF : 1;
+        o->vy_lo = 0xFF;
+        o->vy_hi = 0xFF;
+        wait_eight_then_advance(o);
+        break;
+    default:
+        object_frame_list(object, 0x0D);
+        break;
+    }
+}
+
+static void kind_15(unsigned object) { fling(object, false); }
+static void kind_16(unsigned object) { fling(object, true); }
+
+/* Kinds 1 and 20: the glyph objects (glyph_reveal.c), not converted yet. */
+static void kind_1(unsigned object)
+{
+    (void)object;
+    menu_unconverted("GlyphObjectByState (scene object kind 1)");
+}
+
+static void kind_20(unsigned object)
+{
+    (void)object;
+    menu_unconverted("the glyph object of scene object kind 20");
+}
+
+/*
+ * @routine 00C2:17A DispatchSceneObject
+ * @routine 00C2:16B StepSceneObjects
+ * WHAT IT DOES: Runs every scene object that has a kind: a loop over the 88 slots, each with a kind sent to the
+ * handler its kind names (kind 1 first).
+ */
+void scene_objects_step(void)
+{
+    static void (*const handlers[KINDS])(unsigned) = {
+        kind_1, play_frame_list_once, slide_for_count, kind_4, kind_5, kind_6, kind_7, kind_8, kind_9, kind_10,
+        kind_11, kind_12, kind_13, kind_14, kind_15, kind_16, kind_17, kind_18, kind_19, kind_20
+    };
+    unsigned slot;
+
+    for (slot = 0; slot < OBJECT_SLOTS; slot++) {
+        unsigned kind = g.objects[slot].kind;
+
+        if (kind == 0)
+            continue;
+        if (kind <= KINDS)
+            handlers[kind - 1](slot);
+        else
+            menu_unconverted("a scene object kind past the table");
+    }
+}
+
+/*
+ * @routine 00C1:009 SceneObjectsEntry
+ * WHAT IT DOES: Entry 3: one frame of the scene's objects.
+ * WAITS: no.
+ */
+WaitRun scene_objects_frame(void)
+{
+    scene_objects_step();
+    return WAIT_DONE;
+}

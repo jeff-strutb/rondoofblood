@@ -47,7 +47,8 @@ void player_clear_others_keep_whip(void);
 void player_animation_set(uint8_t animation);
 /* @routine RichterAnimationTick ($A01B): counts the frame on show down, moving on to the next step. False when stopped. */
 bool player_animation_tick(void);
-/* @routine RichterObjectApplyVelocity ($A01E): moves object `slot` by its velocity, Y then X. */
-void player_object_apply_velocity(unsigned slot);
+/* @routine RichterObjectApplyVelocity ($A01E): moves Richter (slot 0, as the stage's flow calls it) by his velocity, Y then X.
+   His own objects move through player_objects.c's version that takes a slot. */
+void player_object_apply_velocity(void);
 
 #endif

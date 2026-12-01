@@ -323,3 +323,48 @@ data go in the MSU-1's data file. Capacity is not a risk either way.
   step 3 begins, before any converted asset is used.
 - **Item 3 (voices by section)** is measured before step 5.
 - **The 1.2 MB no load table names** is attributed in step 3.
+
+## 9. Step 3: the asset build, as it stands
+
+### 9.1 Built and proved
+
+- **The game's memory from the disc alone** (`tools/snes/assets/disc.py`).
+  The boot's and every scene's load lists are replayed into the 256 KB of
+  banked RAM. Proof: at the entry of each of the 11 stages measured, the
+  replay is the emulator's RAM byte for byte, except the two buffers the
+  game writes itself (the save and work buffer at $7D00-$7FFF of bank $6A
+  in every stage; the VRAM copy at $9C00-$9FFF of bank $68 in stages $0C
+  and $10).
+- **The sprite frames from the game's own tables**
+  (`tools/snes/assets/sprites.py`). The module reads the sprite sets and
+  frames and writes the sprite table as the game's two routines do. Proof:
+  in all 33 dumps of the 11 stages (691 sprites), the table made from the
+  disc's tables and the dump's objects is the original's, word for word.
+- **The survey** (`sprites.py survey`): 9 sprite sets; set 0 is the player
+  (121 frames for Richter, 88 for Maria), 1 the player's own objects, 3 and
+  5 are shared by every stage, 4, 6, 7 and 8 belong to the stage. About
+  4,060 frames in all. All six sprite sizes are used. Before any blank part
+  is dropped, the largest single frame needs 42 OBJ.
+
+### 9.2 What the proofs found about the harness
+
+- **A dump at the emulator's frame end is part way into the game's next
+  frame.** The core's frame ends some 15 lines after the vblank interrupt
+  that starts the game's work, so memory read there has begun to change
+  (one dump of 33 had objects already moved). `dump` and the owners record
+  now take the machine at the game's own frame end: the write that asks the
+  VDC to copy the sprite table, the last thing its interrupt does. The
+  state comparison (step 6) samples the original there.
+- **Scene 5 is loaded before every stage** (the mode's own load, not
+  StageLoad's); without it two banks of the replay differ.
+- **Frame 0 of a sprite set is "no frame"** and its pointer is not a
+  pointer.
+
+### 9.3 Next in step 3
+
+1. What reaches VRAM and the palette: the VRAM list and palette loaders,
+   read from the game's data as these two modules read memory and frames,
+   and proved against the emulator's VRAM and palette.
+2. With pixels: the converter's OBJ split on every frame (item 5), the
+   re-indexing, and the limit check for every stage section (item 2).
+3. The 1.2 MB no load table names, attributed.

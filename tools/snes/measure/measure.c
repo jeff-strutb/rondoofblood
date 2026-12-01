@@ -29,6 +29,10 @@
  *   s_sa1             the same, without the System Card, at the SA-1's bus timings
  * OUT/over.bin: for each frame with more than 8 sprite palettes, their used-index masks and colours.
  * OUT/top.csv: master cycles by physical address from --from on. OUT/marks.csv: frame of each shot.
+ * `dump NAME` writes the machine as the game left it at the end of its last finished frame (see
+ * frame_end_capture): OUT/NAME.ram (banks $68-$87 and $F8, 8 KB each, then MPR0-7), OUT/NAME.video (the
+ * core's video snapshot: VRAM 65,536 words, the sprite table 256 words, the palette 512 words, the VDC's
+ * registers) and OUT/NAME.frame (the frame of the dump and the frame captured, 8 bytes each).
  * OUT/owners.jsonl: which object drew which sprites with which palettes (see picture()).
  * OUT/psg.bin: every write to the PSG's ports: frame (4 bytes, low first), port $080x's x, value.
  * OUT/sound.csv: every call of SoundCommand: frame, the command in A; a second row with taken 1
@@ -245,6 +249,7 @@ static int exec_hook(void)
 }
 
 static void owners_make(void);
+static void frame_end_capture(void);
 /* ---- VDC and VCE writes ---- */
 static unsigned long f_bat, f_pat, f_vce, f_satb;
 static void wr_hook(uint32_t phys, uint8_t v)
@@ -264,7 +269,7 @@ static void wr_hook(uint32_t phys, uint8_t v)
         case 3:
             if (vdc_sel == 0) vdc_mawr = (vdc_mawr & 0xFF) | (v << 8);
             else if (vdc_sel == 5) vdc_cr = (vdc_cr & 0xFF) | (v << 8);
-            else if (vdc_sel == 0x13) { f_satb++; owners_make(); }
+            else if (vdc_sel == 0x13) { f_satb++; frame_end_capture(); owners_make(); }
             else if (vdc_sel == 2) {
                 static const unsigned inc[4] = { 1, 32, 64, 128 };
                 unsigned bw = 32u << ((vdc_mwr >> 4) & 3), bh = (vdc_mwr & 0x40) ? 64 : 32;
@@ -289,20 +294,36 @@ static void wr_hook(uint32_t phys, uint8_t v)
  * at VRAM $1000, the patterns and the palette are then one frame's. For each object that drew: its
  * slot, kind, sprite set, frame and attribute byte, its count of sprites with a visible pixel, their
  * box on the screen, and for each palette those pixels use, the colour indices used. */
+/* The machine as the game left it at the end of its last finished frame: the moment it asks the VDC to
+ * copy the sprite table, the last thing its frame interrupt does. The core's own frame ends some 15
+ * lines after the next interrupt has begun, so memory read there is part way into the next frame's
+ * work (zFrameBusy is set); `dump` and the owners record use this instead. */
+static uint8_t end_ram[33 * 8192 + 8], end_video[SNAP + 64];
+static unsigned end_video_len;
+static unsigned long end_frame;
+static void frame_end_capture(void)
+{
+    static const uint8_t zero[8192];
+    for (unsigned b = 0x68; b <= 0x88; b++) { const uint8_t *q = core_bank(b == 0x88 ? 0xF8 : b); memcpy(end_ram + (b - 0x68) * 8192, q ? q : zero, 8192); }
+    for (int i = 0; i < 8; i++) end_ram[33 * 8192 + i] = (uint8_t)core_mpr(i);
+    end_video_len = core_snapshot(end_video);
+    end_frame = frames;
+}
+
 static char owners_line[65536];
 static unsigned owners_len, owners_n, last_dw = 256, last_dh = 225;
 static void owners_make(void)
 {
-    static uint8_t sn[SNAP + 64];
+    const uint8_t *sn = end_video;
     static uint16_t v[32768];
     unsigned pl[256], all[16] = { 0 }, n = 0, dw = last_dw, dh = last_dh;
-    const uint8_t *ram = core_bank(0xF8);
+    const uint8_t *ram = end_ram + 32 * 8192;
     char *o = owners_line, *end = owners_line + sizeof owners_line - 4096;
     static char hudt[16384];             /* the HUD's 8x8 tiles: each one's set of colours */
     char *ht = hudt;
     hudt[0] = 0;
 
-    if (!nemit || core_snapshot(sn) < SNAP) { nemit = 0; return; }
+    if (!nemit || end_video_len < SNAP) { nemit = 0; return; }
     for (unsigned i = 0; i < 32768; i++) v[i] = sn[2 * i] | sn[2 * i + 1] << 8;
     for (unsigned i = 0; i < 256; i++) pl[i] = (sn[131584 + 2 * (256 + i)] | sn[131584 + 2 * (256 + i) + 1] << 8) & 0x1FF;
     o += sprintf(o, "\"objs\":[");
@@ -495,11 +516,11 @@ static void picture(void)
                 bgused[e >> 12] |= tm;
                 if (tm & 0xFFFE) {
                     uint16_t cs[16]; unsigned nc = 0; uint64_t hh = 1469598103934665603ull;
-                    for (unsigned ix = 1; ix < 16; ix++) if (tm >> ix & 1) { unsigned col = pal[(e >> 12) * 16 + ix], k; for (k = 0; k < nc && cs[k] != col; k++) ; if (k == nc) cs[nc++] = (uint16_t)col; }
+                    for (unsigned ix = 1; ix < 16; ix++) if (tm >> ix & 1) { unsigned col = pal[(e >> 12) * 16 + ix], k = 0; while (k < nc && cs[k] != col) k++; if (k == nc) cs[nc++] = (uint16_t)col; }
                     for (unsigned i2 = 1; i2 < nc; i2++) { uint16_t t2 = cs[i2]; unsigned j2 = i2; while (j2 && cs[j2 - 1] > t2) { cs[j2] = cs[j2 - 1]; j2--; } cs[j2] = t2; }
                     for (unsigned k = 0; k < nc; k++) hh = (hh ^ cs[k]) * 1099511628211ull;
-                    unsigned k;
-                    for (k = 0; k < nbgsets && bgseth[k] != hh; k++) ;
+                    unsigned k = 0;
+                    while (k < nbgsets && bgseth[k] != hh) k++;
                     if (k == nbgsets && nbgsets < 1024) { bgseth[nbgsets] = hh; bgsets[nbgsets][0] = (uint16_t)nc; memcpy(bgsets[nbgsets] + 1, cs, nc * 2); nbgsets++; }
                 }
             }
@@ -614,10 +635,15 @@ static int run_script(const char *script, int depth)
         }
         else if (!strcmp(cmd, "shot") && k == 2) shot(a1);
         else if (!strcmp(cmd, "dump") && k == 2) {
-            char path[4096]; snprintf(path, sizeof path, "%s/%s.ram", out_dir, a1);
-            FILE *f = fopen(path, "wb"); static const uint8_t zero[8192];
-            for (unsigned b = 0x68; b <= 0x88 && f; b++) { const uint8_t *q = core_bank(b == 0x88 ? 0xF8 : b); fwrite(q ? q : zero, 1, 8192, f); }
-            if (f) { uint8_t m[8]; for (int i = 0; i < 8; i++) m[i] = (uint8_t)core_mpr(i); fwrite(m, 1, 8, f); fclose(f); }
+            char path[4096];
+            FILE *f;
+            if (!end_video_len) { fprintf(stderr, "measure: %s:%d: dump: the game has not finished a frame yet\n", script, ln); return 2; }
+            snprintf(path, sizeof path, "%s/%s.ram", out_dir, a1);
+            if ((f = fopen(path, "wb"))) { fwrite(end_ram, 1, sizeof end_ram, f); fclose(f); }
+            snprintf(path, sizeof path, "%s/%s.video", out_dir, a1);
+            if ((f = fopen(path, "wb"))) { fwrite(end_video, 1, end_video_len, f); fclose(f); }
+            snprintf(path, sizeof path, "%s/%s.frame", out_dir, a1);
+            if ((f = fopen(path, "wb"))) { uint64_t fr[2] = { frames, end_frame }; fwrite(fr, 8, 2, f); fclose(f); }
         }
         else if (!strcmp(cmd, "save") && k == 2) {
             size_t sz = core_serialize_size(); void *b = malloc(sz); FILE *f = fopen(a1, "wb");

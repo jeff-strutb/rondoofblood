@@ -88,8 +88,42 @@ static WaitRun run_stage_frame(void)
     return WAIT_DONE;
 }
 
+/*
+ * The stage overlay's entry 0: the stage's frame, by the sub-mode (the overlay's own jump table at its start, by g.game_sub_mode:
+ * 0 the stage start, 1 the play step, 2 the death step, 3 the forced-walk start, 4 the fade, 5 the stage's frame, 6 the
+ * tally). Each is a routine that can wait; the sub-modes not converted yet print once and do nothing.
+ */
+WaitRun stage_sub_start(void);          /* @routine 024D:02D StageStart */
+WaitRun stage_sub_play(void);           /* @routine 024D:1BA StageSubStepPlay */
+WaitRun stage_sub_death(void);          /* 024D / stage_flow_c.c: the death step */
+WaitRun stage_sub_forced_walk(void);
+WaitRun stage_sub_fade(void);
+WaitRun stage_sub_tally(void);
+
+static WaitRun stage_dispatch(void)
+{
+    switch (g.game_sub_mode) {
+    case 0:
+        return stage_sub_start();
+    case 1:
+        return stage_sub_play();
+    case 2:
+        return stage_sub_death();
+    case 3:
+        return stage_sub_forced_walk();
+    case 4:
+        return stage_sub_fade();
+    case 5:
+        return run_stage_frame();
+    case 6:
+        return stage_sub_tally();
+    default:
+        return WAIT_DONE;
+    }
+}
+
 static const Overlay overlay = {
-    { run_stage_frame, 0, 0, 0, 0 },
+    { stage_dispatch, 0, 0, 0, 0 },
     { effects_frame, list_channels_frame, 0 }
 };
 

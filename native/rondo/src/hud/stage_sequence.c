@@ -30,6 +30,8 @@ WaitRun stage_sequence_step(void)
 {
     unsigned count = SEQUENCE_COUNT;
 
+    hud_bind();
+
     if (count == SEQUENCE_LAST) {
         g.paused &= (uint8_t)~PAUSED_SEQUENCE;
         SEQUENCE_COUNT = 0;

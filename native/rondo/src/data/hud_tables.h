@@ -14,6 +14,11 @@
 
 #include <stdint.h>
 
+/* Where the tables are: the stage's overlay bytes from the first address of the window the original mapped it at (an
+   8 KB bank), and the stage's second bank (the original's second of the two banks MapStageBanks maps). The game gives
+   both before it reads a table; nothing here knows how it holds them. */
+void hud_tables_bind(const uint8_t *overlay_window, const uint8_t *second_stage_bank);
+
 #define WAVE_SCRIPTS 8                  /* the scripts the wave counter picks from, by its low three bits */
 #define SEQUENCE_STEPS 13               /* the opening sequence's even counts, 0 to $18 */
 #define TILE_ROW_ENTRIES 5              /* a row of tile values is five bytes */

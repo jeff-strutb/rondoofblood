@@ -132,7 +132,6 @@ WaitRun stage_load(void)
         adpcm_load((uint8_t)(stage_adpcm_base(index, secret) + g.character));
         music_track_select(stage_cd_track(index, secret));
         overlay_set(stage_overlay());               /* from here the frame is the stage's */
-        objects_stage_bind(index, secret);              /* the object core binds its tables to the stage's banks */
         at = 0;
     }
     return WAIT_DONE;

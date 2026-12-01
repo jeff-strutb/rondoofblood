@@ -110,18 +110,3 @@ stage 2's and later's and are listed, not converted yet.
 3. Camera, scroll, layers and the tile block drawing, so the map scrolls.
 4. HUD, the stock, the gauge; raster effects the stage uses.
 5. The clear and the exit to stage 2.
-
-## 7. Owners as the master settled them (2026-11-30), replacing sections 1 to 4 where they differ
-
-| Unit | Owner |
-|---|---|
-| Stage load and entry, the modes, the stage overlay's sub-modes (start, play, death, fall, forced walk, fade, tally, clear), the pause screen (`stage_sequence.c`), `SpawnStageObject` and the stage's spawn rows (`stage_setup.c`), the layers: blocks, columns, rows, scroll steps (`layers.c`), raster effects, the integration | **core** |
-| The camera and the player's movement: `object/camera.c` (`PlayerAndCameraFrame`, `CameraMode*`, `MovePlayer*`, `PlayerWall*`, `StageCameraStep`, `StagePlayerToCentre`), with Richter | **n-front** |
-| The stage tick `StepStageFrame` (`stage_tick.c`), the HUD (`SetHealthBarAddress`, the stock and score blends, `stock_display.c`, `stage_gauge.c`, `stage_boss_flash.c`) and its `map_draw.c` helpers (`AndVramData`, `OrVramData`, `SetVramAddresses`...), the demo pad (`StageDemoPad*`) | **n-sound** |
-| The object system and stage 1's kinds, the boss, the items; `StepStageEnding` (`stage_ending.c`) goes to core with the stage frame | **n-object** (the object core) |
-
-Names between them (all `WaitRun f(void)` unless said): n-front defines `player_frame`, `player_objects`, `player_move`,
-`player_camera_frame`, `stage_camera_step`, `stage_player_to_centre`, `void player_stage_start(void)`; n-sound defines
-`stage_tick`, `void stage_demo_pad_step(void)`; n-object defines `objects_run`, `objects_hit_tests`, `object_clear_enemies`,
-`object_stream_full_walk`, `object_stream_scroll_step`, `objects_stage_bind`; core defines the layers (`system/layers.h`),
-`stage_at`, the sub-steps, `object_spawn_stage_row` and `stage_ending_step`, which the object core calls or is called by.

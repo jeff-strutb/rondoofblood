@@ -4,7 +4,6 @@
 #ifndef RONDO_STAGE_H
 #define RONDO_STAGE_H
 
-#include <stdbool.h>
 #include <stdint.h>
 
 #include "system/wait.h"
@@ -28,9 +27,6 @@ WaitRun stage_enter(void);
  * video memory. WAIT_ON until done.
  */
 WaitRun stage_load(void);
-/* wanted from n-object (the object core): binds its table readers to the banks the stage's scenes filled; called once the load is done. */
-void objects_stage_bind(unsigned stage, bool secret);
-
 /* The stage overlay's own bytes (its tables and records), which the stage scene's reads put in the bank the original's frame
    maps as bank 3 above the RAM base: `address` is the original's address in it ( to $9FFF), where its code read them.
    NULL outside that. */

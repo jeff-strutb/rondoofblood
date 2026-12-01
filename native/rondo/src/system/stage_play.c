@@ -34,38 +34,22 @@
 #define SLOW_TIMER_SLOT 7
 
 /* wanted: the camera and scroll pieces (core, not converted yet), the object system's hit tests and the player's move. */
-void stage_demo_pad_step(void);                 /* @routine 024D:0E8 StageDemoPadStep (n-sound) */
 WaitRun stage_camera_step(void);                /* @routine 024D:0BF StageCameraStep */
 WaitRun stage_player_to_centre(void);           /* @routine 024D:72C StagePlayerToCentre */
+WaitRun stage_paused_step(void);                /* @routine 024E:6EA StagePausedStep */
+WaitRun stage_scroll_step(void);
 WaitRun stage_tick(void);
 WaitRun objects_hit_tests(void);                /* the object system's hit tests (0x24F: hit_test.c) */
 WaitRun player_move(void);                      /* the player's move (n-front) */
 WaitRun player_camera_frame(void);              /* @routine 0047:608 PlayerAndCameraFrame */
 
-/* wanted: StepStageSequence (n-sound, with the stage tick) and the stream's scroll step (n-object). */
-WaitRun stage_sequence_step(void);
-void object_stream_scroll_step(void);
-
-/*
- * @routine 024E:6EA StagePausedStep
- * WHAT IT DOES: The paused game's frame: nothing until the pause screen is up (g.paused bit 1), then its sequence.
- */
-WaitRun stage_paused_step(void)
+/* The demo's pad record played back (StageDemoPadStep): the attract's demo stages come with the demo (not converted). */
+static void stage_demo_pad_step(void)
 {
-    if (!(g.paused & PAUSED_MENU))
-        return WAIT_DONE;
-    return stage_sequence_step();
-}
+    static unsigned said;
 
-/*
- * @routine 024E:236 StageScrollStep
- * WHAT IT DOES: Steps the object stream with the scroll: the stream's banks mapped (the object core reads them through the
- * stage's banks) and its scroll step run.
- */
-WaitRun stage_scroll_step(void)
-{
-    object_stream_scroll_step();
-    return WAIT_DONE;
+    if (!said++)
+        fprintf(stderr, "rondo: the demo's pad record (StageDemoPadStep) is not converted yet\n");
 }
 
 /* @routine 0255:067 ClearScrollSpeeds: every layer's scroll stopped. */

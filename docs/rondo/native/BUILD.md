@@ -169,3 +169,20 @@ track 02. Strings: the eleven tables as before (`banner_093a` 28/18, `banner_0ec
 12 dots 0909 and 0920 (first seen `banner_093a[1]`), 16 dots none. `font/16.bin`: 109 glyphs, 0 refused;
 `font/12.bin`: 270 glyphs, 2 refused. (The writer expected four refused, 0909, 0920, 131F and 77BE; the run refused only
 the first two, so 131F and 77BE were found in the card's font.)
+
+## Stage 2: the recorder (2026-11-30)
+
+`n-recorder`'s branch `claude/brave-elgamal-79788e` (head `2ef72da9`, on `native`) merged as `8fa0ce40`. Commands are
+those of `native/checks/recorder/README.md`; all through `cpu-run`; `references/beetle-pce` untouched (`git status` clean).
+
+| Run | Result |
+|---|---|
+| 0 Build | `patch` applied to `pce.cpp` and `huc6280.cpp`, no reject; the patched core built into `build/beetle-pce-hook/src/` (`-j 8 -m 4G`, exit 0), `nm -D` lists `retro_recorder_enable`, `_drain`, `_dropped`. The recorder compiled (exit 0) with three `-Wformat-truncation` warnings in `recorder.c` (lines 265, 679, 686: `snprintf` of entry names into 96-byte fields) |
+| 1 `--frames 1 --list` | exit 0; the disc and card load; the listing has `HuC/CDRAM 65536`, `HuC/SysCardRAM 196608`, `VDC/VRAM 65536`, `VDC/SAT 512`, `VCE/color_table 1024`, `APCM/ADPCM.RAM 65536`, and last `WRAM 8192` |
+| 2 idle, 600 frames, twice | both exit 0, 1.35 s and 1.38 s wall; `frames.csv` 601 lines, `meta.txt` `hook=yes`, `records_lost=0`, 14 regions, 189 scalars, picture 280x243, 10 shots; `rec_diff` `the same: 600 frames, 197 scalars, 14 regions`, exit 0; the two digests equal (`6dc1a4c0...`). `deltas.bin` 75,470 B; `psg.csv` 3 lines (2 writes); `calls.csv` 1 line (header only, no card entry in 600 frames); `video_writes.csv` 3,456,430 lines (107 MB) |
+| 3 boot probe, 4,000 frames | exit 0 in 8.67 s, `records_lost=0`; run twice: `the same: 4000 frames`. **The title is not reached.** Every picture (`--shots every:60`) is the System Card's own screen, which shows "PUSH RUN BUTTON!" from about frame 1,800 and is still there at 3,960. `psg.csv` 3 lines, `calls.csv` header only; `video_writes.csv` 23,041,486 lines (752 MB), `deltas.bin` 377,521 B. The probe's Run presses were received (`pad1` is 8 at frames 1201-1204, 1321-1324, and so on) but changed nothing: a 4,000-frame recording with no input at all (`inputs/idle.in`) compared with `--ignore-pad` against the probe's is `the same: 4000 frames, 197 scalars, 14 regions`. So Run never reaches the game in the recorder: the recorder's pad path is the first suspect, not the probe's timing. `inputs/boot_to_title.in` therefore not written |
+| 4 planted difference | `--plant 300:WRAM:16:0xFF`: `first region difference: frame 300, WRAM, offset 0x10: 0x00 against 0xff`, exit 1; `--plant 1:WRAM:0:1`: frame 1, offset 0x0, exit 1. Run pressed at frame 300 (`299 00`, `1 08`, `100000 00`): `first scalar difference: frame 300, pad1: 0 against 8`, exit 1; with `--ignore-pad` `the same: 600 frames`, exit 0 (no state difference, as the above) |
+| 5 patch changes no emulation | the unpatched core (`build/beetle-pce/src/`, `--no-hook`) against the patched one on `boot_probe.in`, 4,000 frames: `the same: 4000 frames, 197 scalars, 14 regions`, exit 0 (0 differing frames) |
+
+Finish line for stage 2 (a recording from power-on to the title from an input file alone) **not met**: the pad does not
+reach the game.

@@ -3,6 +3,8 @@
  * of it, one in each stage overlay, with the same bytes; they are this one function, given the overlay's tables and the
  * overlay's dispatch by kind (INVENTORY.md section 3, merges.csv).
  */
+#include <stdio.h>
+
 #include "data/object_tables.h"
 #include "object/object.h"
 #include "system/channels.h"
@@ -131,4 +133,18 @@ WaitRun objects_run(void)
     if (current_stage)
         objects_run_with(current_stage);
     return WAIT_DONE;
+}
+
+/*
+ * The stage's objects, chosen when its scenes are loaded (the stage start calls this once): stage 1 (index 0, not secret) has
+ * its overlay converted; other stages have none yet, and say so once.
+ */
+void objects_stage_bind(unsigned stage, bool secret)
+{
+    if (stage == 0 && !secret) {
+        objects_stage_set(&stage1_objects);
+        return;
+    }
+    objects_stage_set(0);
+    fprintf(stderr, "rondo: the objects of stage %u%s are not converted yet\n", stage, secret ? " (secret)" : "");
 }

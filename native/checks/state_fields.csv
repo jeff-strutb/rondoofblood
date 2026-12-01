@@ -174,7 +174,6 @@ pad_history,3BF8,1,F8,4,1,-
 progress_character,3F40,1,F8,1,0,-
 continues,3F41,2,F8,1,0,le
 stages_reached,3F43,1,F8,10,1,-
-stages_visited,3F4D,1,F8,10,1,-
 continue_choice,3F24,1,F8,1,0,-
 objects[].kind,2750,1,F8,88,1,-
 objects[].state,27A8,1,F8,88,1,-

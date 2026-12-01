@@ -441,7 +441,6 @@ typedef struct State {
     uint8_t progress_character;         /* $3F40 saved to the slot's first byte */
     uint16_t continues;                 /* $3F41 (2) continues used, BCD, low byte first */
     uint8_t stages_reached[SAVE_STAGE_BYTES]; /* $3F43 (10) stage bits by character */
-    uint8_t stages_visited[SAVE_STAGE_BYTES]; /* $3F4D (10) the stages visited, bits by character */
     uint8_t continue_choice;            /* $3F24 what the continue screen chose */
 
     /* -- objects (object/) -- */

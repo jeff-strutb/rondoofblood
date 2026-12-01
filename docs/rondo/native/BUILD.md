@@ -692,3 +692,7 @@ Both merged (`2f259477` with `system/` except `pad.*`, `video/` and the kernel's
 
 Headless run with Run at 7000 (7600 updates, `RONDO_DEV_TRACE=1`): exit 0; 70 `vram list entry` lines now (the stage load's lists run); stderr: the file menu stand-in line, `rondo: object kind $20`, `$27` and `$2C` `is not converted yet (stage 1's dispatch): a stand-in does nothing` (the stream is walked: stage 1's other kinds `$21` to `$26` are real), and 9 further stand-ins
 (`player_camera_frame`, `player_frame`, `player_move`, `player_objects`, `player_stage_start`, `player_start`, `stage_camera_step`, `stage_setup_scroll_second`). **The picture at update 7699 is stage 1:** the HUD (`CREDIT`, `REST`, a gauge down the left) over a night sky with a storm's trees and grass along the ground, a dark foreground structure at the lower left (notes folder `stage6-shots-b/{7300,7500,7699}.png`).
+
+### The HUD unit group wiring (`n-harness`, `18454452`), 2026-11-30
+
+Merged and reverted. `build.py` exit 1 with the group: `gen_traps: UNDEFINED data_bank: no prototype in the record's headers; the machine's interface lacks it` (`hud/demo.c`, the one native HUD file the group links, reaches `data_bank` through `data/hud_tables`'s or its own call; 25 native files). The run of `hud.cases` not reached.

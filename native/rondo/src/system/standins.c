@@ -54,10 +54,6 @@ WEAK WaitRun stage_ending_step(void) { static unsigned once; if (!once++) pendin
 WEAK WaitRun stage_tick(void) { static unsigned once; if (!once++) pending("stage_tick", "core (stage_tick.c)"); return WAIT_DONE; }
 WEAK WaitRun player_camera_frame(void) { static unsigned once; if (!once++) pending("player_camera_frame", "core (camera)"); return WAIT_DONE; }
 
-WEAK WaitRun stage_sub_death(void) { static unsigned once; if (!once++) pending("stage_sub_death", "core (stage_flow_c.c)"); return WAIT_DONE; }
-WEAK WaitRun stage_sub_forced_walk(void) { static unsigned once; if (!once++) pending("stage_sub_forced_walk", "core (stage_flow_c.c)"); return WAIT_DONE; }
-WEAK WaitRun stage_sub_fade(void) { static unsigned once; if (!once++) pending("stage_sub_fade", "core (stage_flow_c.c)"); return WAIT_DONE; }
-WEAK WaitRun stage_sub_tally(void) { static unsigned once; if (!once++) pending("stage_sub_tally", "core (stage_setup.c)"); return WAIT_DONE; }
 
 WEAK void stage_setup_scroll_second(void) { static unsigned once; if (!once++) pending("stage_setup_scroll_second", "core (camera set-up)"); }
 WEAK void object_clear_enemies(void) { static unsigned once; if (!once++) pending("object_clear_enemies", "the object system, n-object"); }

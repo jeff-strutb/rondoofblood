@@ -55,4 +55,24 @@ WaitRun player_objects(void);
 WaitRun objects_run(void);
 WaitRun stage_ending_step(void);
 
+
+/* ---- the stage start's pieces (stage_start.c), which the stage flow runs again ---- */
+void stage_lists_start(void);                   /* @routine 024E:0B1 StartStageLists */
+void stage_vram_runs_expand(void);              /* @routine 024E:082 ExpandStageVramRuns */
+WaitRun stage_init(void);                       /* @routine 024E:0EC InitStage */
+void stage_spawn_rows01(void);                  /* @routine 024E:353 */
+void stage_spawn_rows34(void);                  /* @routine 024E:798 */
+void stage_objects_set_up(void);                /* @routine 024E:25F SetUpStageObjects */
+
+/* ---- wanted from n-front: the player program's vectors the stage flow calls (the player's own names) ---- */
+void player_start(void);                        /* $A003 */
+void player_stage_start(void);                  /* @routine 024D:0CB */
+void player_leap_clearing_others(void);         /* $A00C: the death's leap */
+void player_death_objects(void);                /* $A00F */
+void player_animation_sound(void);              /* $A012 */
+void player_clear_others_keep_whip(void);       /* $A015: the object slots emptied but the player's */
+void player_animation_set(uint8_t animation);   /* $A018 */
+void player_animation_tick(void);               /* $A01B */
+void player_object_apply_velocity(unsigned slot);   /* $A01E */
+
 #endif

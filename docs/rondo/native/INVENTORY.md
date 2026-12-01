@@ -242,8 +242,8 @@ $E081 (`menu/glyph_text.c:193-221`), so those are not font codes. The extractor 
 the card's own rules (`nativepce/cards/super-3.0-j/src/font.c`, `sjis_to_font_index` and `ex_getfnt`): glyph index from the
 Shift-JIS code and `FontRowStarts` ($F27E, card image offset 0x127E), 16-dot glyph at 0x10000 + 32 x index (bank 8), 12-dot at
 0x30000 + 18 x index (bank 24, expanded to 32 bytes), and writes `font/codes.csv` with where each code is first seen.
-**Codes the card refuses.** `banner_093a` string 1 (at $AFE8, ends at its zero at $B004, in the overlay of sector 0x93A, the table's second pointer) holds, after
-its text and a blank $8140, the pairs $0909, $0920, $8140, $8140, $131F and $77BE; `BannerSpelledOut093A` (`object/stage05_objects_a.c:301-325`)
+**Codes the card refuses.** `banner_093a` string 1 (at $AFE8, ends at its zero, 12 pairs on, in the overlay of sector 0x93A, the table's second pointer) holds, after
+its text and a blank $8140, the pairs $0909, $0920, $8140 and $8140 (an earlier version of this paragraph named $131F and $77BE too: they were raw bytes of the next sector read across the 2,352-byte frame, not user data); `BannerSpelledOut093A` (`object/stage05_objects_a.c:301-325`)
 stops only at a zero first byte, so it asks `ex_getfnt` for them, and the card's rules refuse them (`sjis_to_font_index`, first byte
 less $81 not below $6F: `cards/super-3.0-j/src/font.c`). The extractor lists such codes in `font/codes.csv` with status `refused`
 and gives them no glyph; `npce_font_glyph` then answers 0 as `ex_getfnt` answered A 1. What the original drew for them (the

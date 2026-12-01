@@ -37,10 +37,9 @@ void native_apply_velocity(const uint32_t *in, uint32_t *out)
 /* in: the slot, the step, the timer, the two halves of the list */
 void native_step_frames(const uint32_t *in, uint32_t *out)
 {
-    /* the record's list is in RAM, zero past the six staged bytes (a step of 4 reads byte 8): the same here */
-    uint8_t list[16] = {
+    uint8_t list[7] = {
         (uint8_t)(in[3] >> 16), (uint8_t)(in[3] >> 8), (uint8_t)in[3],
-        (uint8_t)(in[4] >> 16), (uint8_t)(in[4] >> 8), (uint8_t)in[4]
+        (uint8_t)(in[4] >> 16), (uint8_t)(in[4] >> 8), (uint8_t)in[4], 0
     };
 
     g.objects[in[0]].frame = 0xEE;

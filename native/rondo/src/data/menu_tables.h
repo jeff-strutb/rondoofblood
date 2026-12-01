@@ -72,12 +72,6 @@ const uint8_t *menu_effect_flash_palettes(void);
    overlay's pointer names, else by the overlay's second table. The bytes of the list are for vram_list_run. */
 const uint8_t *menu_vram_list(uint8_t number);
 
-/* ---- the file menu's start stages (FileMenuCharacterPage, src/rondo/menu/file_menu.c:1388) ---- */
-#define START_STAGE_ENTRIES 13
-/* The stage a game starts at for a slot's progress (0 to 12): the table at $9574, or, when pads 1 and 3 hold nothing but
-   button I and pad 2 holds $8E, the table at $9581. */
-uint8_t menu_start_stage(unsigned progress, bool held_code);
-
 /* ---- the list channels' tables (RunListChannel, src/rondo/system/list_channels.c, the 00C5 version) ---- */
 /* The list of VRAM lists a kind 1 channel plays: pairs of (frames to hold, VRAM list number), ended by $FF; $FE
    starts the channel over. */

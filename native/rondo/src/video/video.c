@@ -284,7 +284,7 @@ static npce_sprite sprite_of(const SpriteWords *w)
     s.width = wide_bit ? 32 : 16;
     s.height = (uint16_t)(height_code == 0 ? 16 : height_code == 1 ? 32 : 64);
     s.tiles = cells16;
-    s.cell = (uint16_t)(w->pattern & 0x3FFu);
+    s.cell = (uint16_t)((w->pattern >> 1) & 0x1FFu);   /* the pattern field counts 32-word halves: bit 0 is not part of the cell */
     s.palette = (uint8_t)(w->attributes & 0x0Fu);
     s.in_front = (w->attributes >> 7) & 1u;
     s.hflip = (w->attributes >> 11) & 1u;

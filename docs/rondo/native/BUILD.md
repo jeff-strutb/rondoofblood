@@ -432,3 +432,13 @@ commit). Headless and Linux builds: exit 0, 0 warnings. `npce-find-hardware nati
 `video.cases`: exit 0, `137411 cases in 23 units: 137411 pass, 0 differ, 0 reach outside; 0 unexpected`. Linux headless 300
 updates: exit 0, stderr the two `scene_overlay_*` stand-in lines once each (`n-front`'s), 300 pictures all black (the 4-update
 display delay and no scene code yet).
+
+## Stage 5: front end, first piece (2026-11-30)
+
+`n-front`'s `8544f130` (`claude/vigorous-franklin-ce1ada`, 8 commits, descends from `native`, a fast-forward) taken, then reverted
+(`f9f1df22..8544f130`, tree equal to `f9f1df22`). Headless and Linux builds (`cpu-run -j 4 -m 2G`): exit 1, 4 compile errors in the menu code
+(nothing else fails): `src/system/pad.h:13:15: error: expected identifier before numeric constant` (`#define PAD_I 0x01`,
+hit through `src/menu/title_screen.c:21:5` `PAD_I = 0x01,`: the title's own enum redefines `PAD_I`, a macro of `system/pad.h`);
+`src/menu/title_screen.c:55:30: error: 'BEGIN_LIST' undeclared`; `:56:29: error: 'BEGIN_SCRIPT' undeclared`; `:72:16: error:
+'SOUND_FADE_ALL' undeclared`. Before the failure: `npce-find-hardware native/rondo/src`: `0 nothing found`; `data_check.py`: `64
+files in native/rondo/src, 0 found`, `data check: PASS`. Harness and headless run not reached.

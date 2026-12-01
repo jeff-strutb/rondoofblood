@@ -2,7 +2,7 @@
 """costs.py -- what the S-CPU's frame housekeeping costs, measured on bsnes.
 
 Builds nothing: run `python3 tools/snes/build.py --costs` first. Runs build/snes/costs.sfc
-(snes/test/costs.s) on snesbox for 90 frames, takes its marks (snesbox's `marks` command:
+(snes/test/costs.s) on snesbox for 170 frames, takes its marks (snesbox's `marks` command:
 "clock value V H" a line, from the core's patch 0002) and prints, for each measurement, its
 clocks on every frame it ran, and lines at 1,364 clocks a line.
 
@@ -20,6 +20,14 @@ Its files go to build/snes/runs/costs/. What each number is:
   - HDMA: the busy loop's clocks with n channels less its clocks with none (both less refresh),
     divided by the HDMA transfers inside the loop (one a visible line, at H = 1104,
     timing.cpp), is the cost per visible line.
+  - the vertical blank's budget: the fixed part ($50), the cell loader's set-up ($51) and the
+    loader on each list of runs ($60-$68), each less one mark and with refresh, as a vertical
+    blank's clocks include it. The loader's cost is fitted over the nine lists as
+    cost = constant + byte x bytes + R x runs (R: a run's cost, the DMA's own start included).
+    Each list is then given as fixed part + set-up + list, the highest over its frames, against
+    the vertical blank (the NMI's mark to line 0, the lowest), and the largest number of cells
+    laid in rows (two runs a row of 8, a part row counting as a row) that leaves 1,000 clocks of
+    it, from the fit.
 
 Prints each measurement's lowest and highest over its frames, so a measurement that varies
 shows it. Exit 1 if snesbox fails or a measurement is missing.
@@ -37,6 +45,19 @@ REFRESH = 40
 HDMA_AT = 1104                  # the visible line's HDMA trigger (timing.cpp, CPU::scanline)
 SIZES = (64, 128, 512, 2048, 4096)
 CHANNELS = (0, 1, 2, 4, 8)
+SPARE = 1000                    # the vertical blank's clocks left over, for the largest row load
+# The cell loader's lists (costs.s, Lists): mark, shape, cells, runs, bytes.
+LISTS = (
+    (0x60, "fragmented", 8, 16, 1024),
+    (0x61, "fragmented", 16, 32, 2048),
+    (0x62, "fragmented", 24, 48, 3072),
+    (0x63, "rows", 8, 2, 1024),
+    (0x64, "rows", 16, 4, 2048),
+    (0x65, "rows", 24, 6, 3072),
+    (0x66, "rows", 32, 8, 4096),
+    (0x67, "worst frame", 30, 10, 3840),
+    (0x68, "worst frame", 27, 10, 3456),
+)
 
 # The earlier, unverified figures this measurement tests (docs/rondo/SNES_PLAN.md section 11.1).
 PREDICTED = {
@@ -46,13 +67,21 @@ PREDICTED = {
     "start, size and start only": "about 190",
     1: "35", 2: "49", 4: "86", 8: "150",
 }
+# The vertical blank's budget as computed before it was run (docs/rondo/SNES_PLAN.md 12.1).
+PREDICTED_BUDGET = {
+    "fixed": "about 9,750 (9,300 to 10,200)",
+    "byte": "8.24",
+    "run": "about 500 (300 to 600)",
+    "worst 30": "about 46,400, 92%",
+    "rows": "32",
+}
 
 
 def run():
     os.makedirs(OUT, exist_ok=True)
     script = os.path.join(OUT, "costs.txt")
     with open(script, "w") as f:
-        f.write("wait 90\nmarks costs\n")
+        f.write("wait 170\nmarks costs\n")
     r = subprocess.run([os.path.join(TOP, "build", "snes", "tools", "snesbox"),
                         "--core", os.path.join(TOP, "tools", "toolchains", "bsnes", "bsnes_libretro.dylib"),
                         "--rom", os.path.join(TOP, "build", "snes", "costs.sfc"),
@@ -138,9 +167,28 @@ def fit(points):
     return (sy - b * sx) / n, b
 
 
+def fit2(points):
+    """Least squares: cost = a + b * x + c * y, over (x, y, cost)."""
+    rows = [(1.0, x, y) for x, y, _ in points]
+    m = [[sum(r[i] * r[j] for r in rows) for j in range(3)] for i in range(3)]
+    v = [sum(r[i] * p[2] for r, p in zip(rows, points)) for i in range(3)]
+    for i in range(3):                      # Gaussian elimination, pivoting on the largest
+        k = max(range(i, 3), key=lambda r: abs(m[r][i]))
+        m[i], m[k], v[i], v[k] = m[k], m[i], v[k], v[i]
+        for r in range(i + 1, 3):
+            f = m[r][i] / m[i][i]
+            m[r] = [a - f * b for a, b in zip(m[r], m[i])]
+            v[r] -= f * v[i]
+    out = [0.0] * 3
+    for i in (2, 1, 0):
+        out[i] = (v[i] - sum(m[i][j] * out[j] for j in range(i + 1, 3))) / m[i][i]
+    return out
+
+
 def main():
     got = pairs(run())
     need = [1, 2] + [b + i for b in (0x10, 0x18, 0x20, 0x28) for i in range(5)] + [0x30, 0x31] + [0x40 + i for i in range(5)]
+    need += [0x50, 0x51] + [m for m, *_ in LISTS]
     missing = [f"{x:02X}" for x in need if x not in got]
     if missing:
         sys.exit("costs: no samples for marks " + ", ".join(missing))
@@ -210,6 +258,42 @@ def main():
         print(f"    {n} channel{'s' if n != 1 else ' '}: {span(per, '{:.2f}')} clocks a line over {span(runs)} lines;"
               f" 225 lines: {225 * sum(per) / len(per):,.0f} clocks ({225 * sum(per) / len(per) / LINE:.2f} lines)."
               f" Predicted {PREDICTED[n]}.")
+    print()
+
+    print("The vertical blank's budget (clocks with refresh, less one mark):")
+    fixed, _ = row("fixed part: OAM, CGRAM 256, 2 strips, 12 regs", got[0x50])
+    setup, _ = row("cell loader's set-up", got[0x51])
+    lists = {}
+    for m, shape, cells, runs, size in LISTS:
+        lists[m] = row(f"cell loader, {shape}: {cells} cells, {runs} runs", got[m])
+    pts_raw = [(size, runs, x) for m, _, _, runs, size in LISTS for x in lists[m][0]]
+    pts_less = [(size, runs, x) for m, _, _, runs, size in LISTS for x in lists[m][1]]
+    c1, b1, r1 = fit2(pts_raw)
+    c2, b2, r2 = fit2(pts_less)
+    worst_fit = max(abs(x - (c1 + b1 * size + r1 * runs)) for size, runs, x in pts_raw)
+    print()
+    vb = min(to_line0)
+    fx, su = max(fixed), max(setup)
+    print(f"fixed part: {span(fixed)} clocks. Predicted {PREDICTED_BUDGET['fixed']}.")
+    print(f"loader set-up: {span(setup)} clocks, once a frame before the first run.")
+    print("cell loader fitted over the nine lists (cost = constant + byte x bytes + R x runs):")
+    print(f"    with refresh: constant {c1:6.1f}, byte {b1:.4f}, R {r1:6.1f}; farthest sample from the fit {worst_fit:.1f}")
+    print(f"    less refresh: constant {c2:6.1f}, byte {b2:.4f}, R {r2:6.1f}")
+    print(f"    predicted: byte {PREDICTED_BUDGET['byte']}, R {PREDICTED_BUDGET['run']}")
+    print(f"against the vertical blank, {vb:,} clocks (fixed part, set-up and list each at its highest):")
+    print(f"    {'list':36} {'list':>7} {'fixed + list':>13} {'%':>6} {'+ set-up':>9} {'%':>6}")
+    for m, shape, cells, runs, size in LISTS:
+        lst = max(lists[m][0])
+        print(f"    {shape + f': {cells} cells, {runs} runs, {size:,} bytes':36} {lst:>7,} {fx + lst:>13,}"
+              f" {100 * (fx + lst) / vb:>5.1f}% {fx + su + lst:>9,} {100 * (fx + su + lst) / vb:>5.1f}%")
+    print(f"    predicted for 30 cells in 10 runs: fixed + list {PREDICTED_BUDGET['worst 30']}")
+    best = {0: 0, su: 0}
+    for extra in best:
+        for n in range(1, 65):
+            if fx + extra + c1 + b1 * 128 * n + r1 * 2 * ((n + 7) // 8) <= vb - SPARE:
+                best[extra] = n
+    print(f"largest cells in rows with the total at most {vb:,} - {SPARE:,} (from the fit; measured to 32):"
+          f" {best[0]} for fixed part + list, {best[su]} with the set-up too. Predicted {PREDICTED_BUDGET['rows']}.")
     return 0
 
 

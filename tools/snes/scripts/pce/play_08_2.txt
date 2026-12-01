@@ -1,0 +1,16 @@
+# Stage $08 entered with the level map forced to 2, then seeded random play: zField82 poked while the stage loads
+# (StageEnter clears it before the load; the stage's start reads it after).
+include _continue_to.txt
+poke 2081 08
+press I 6
+wait 40
+poke 2082 02
+wait 860
+shot entered
+dump entered
+random 2035 3000 8
+shot r1
+dump r1
+random 2036 3000 8
+shot r2
+dump r2

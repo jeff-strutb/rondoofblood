@@ -792,10 +792,22 @@ Stage 0 measurement's identity, all holding):
 - the sprite layer's graphics address (OBSEL) changed on line L: no effect
   on L, mixed on L+1, wholly new on L+2 (bsnes; hardware not verified).
 
-After the sprite table, scroll and map strips are paid for, about 38,000
-clocks are left: 26 cells (16x16, 128 bytes) a frame if every cell is two
-separate 64-byte transfers, up to 36 if a frame's new cells are laid in one
-run. This is computed from the measured costs; no loader has yet been run.
+The whole vertical-blank routine, as the port will run it, measured on the
+same cart:
+
+- the fixed part (sprite table, 256 bytes of sprite colour, two 64-byte
+  map strips, 12 register writes): 9,904 to 9,912 clocks;
+- the loader's set-up, once a frame: 292;
+- the table-driven loader (`LoadCells` in `snes/test/costs.s`), fitted over
+  nine lists: 235 + 8.2458 a byte + 469 a run. A run is one DMA; the 469 is
+  mostly the loop's own work, not the DMA's start.
+
+So what fits depends on how the new cells lie. Each cell as two separate
+64-byte runs: about 20 cells (24 overruns, 115% of the blank). New cells
+laid in consecutive slots, two runs a row of 8: 32 cells (94.6%). An
+earlier figure here of 26 fragmented cells was computed with the bare DMA
+start and was wrong. The design therefore allocates the streamed table as
+a ring, so a frame's new cells are consecutive.
 
 ### 12.2 What a frame asks for, measured
 
@@ -857,7 +869,6 @@ shows.
 
 - The recorded runs are not every frame the game can make. The bound for
   each scene comes from its objects' own frame tables at build time.
-- The budget of 12.1 is computed, not run.
 - Which objects of each scene are resident, and their layouts, are worked
   out only for Stage 0's horses.
 
@@ -886,3 +897,28 @@ kinds of stretch:
 So a scene's build-time layout sorts each object into one of four: a rigid
 picture on a background layer; a fixed set kept resident in sprite tables;
 a set loaded when its object is created; or streamed.
+
+### 12.7 Every recorded frame priced (ring allocation, measured costs)
+
+New cells take the next slots of the streamed table in order (128 slots;
+64 in Stage 0, its horses resident), skipping a slot whose cell is on
+screen; the frame's cost is 12.1's fixed part, set-up and loader for its
+bytes and runs. Over stage play, the demos' play and 6,000 frames of
+seeded random play in every section (`play_SS_M` scripts; Stage 0's
+sections 1 and 2 excepted, which build no map without their own load):
+304,951 frames, none over the vertical blank.
+
+| frame | new cells | runs | of the blank |
+|---|---|---|---|
+| a demo (attract_82, 20950) | 30 | 10 | 93% (measured as a list on the cart) |
+| Stage 0's large enemy (stage_00, 14518) | 27 | 10 | 87% (measured) |
+| worst in section play (play_00_3) | 20 | 8 | about 70% |
+
+The demo frame's 30 cells are one object whose graphics the original
+itself replaces in that frame (its cells $140-$15F); the other heavy demo
+frames are a stage enemy's fixed set appearing at once (15 to 24 cells).
+The most cells shown in any of these frames is 104, under the 128 of two
+tables.
+
+Still not covered: the random play does not reach every boss; which object
+the 30-cell one is; scene $0C's frame of 57 new cells.

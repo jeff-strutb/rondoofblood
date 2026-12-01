@@ -29,7 +29,7 @@ void object_clear(unsigned slot);
    frame and position stay; the rest, the facing and the attribute included, is zero). */
 void object_clear_except_place(unsigned slot);
 /* @routine 0046:28D ClearEnemySlots: empties the slots OBJECT_FIRST_ENEMY to OBJECT_END_ENEMY less one. */
-void object_clear_enemies(void);
+void objects_clear_enemies(void);
 
 /* @routine 0045:61B ApplyVelocityX, 0045:5F6 ApplyVelocityY, 0045:5D2 ApplyVelocity: the 16.8 position moved by the
    8.8 velocity (sign extended). */

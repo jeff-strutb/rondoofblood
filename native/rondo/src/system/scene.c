@@ -91,6 +91,8 @@ static void read_step(const SceneStep *step)
 WaitRun scene_load(uint8_t scene)
 {
     if (!loading) {
+        const Overlay *entries;
+
         number = scene;
         step_count = scene < SCENES ? scene_steps(scene, steps, STEPS_MAX) : 0;
         if (step_count > STEPS_MAX)
@@ -98,7 +100,9 @@ WaitRun scene_load(uint8_t scene)
         step_at = 0;
         part = 0;
         loading = 1;
-        overlay_set(scene_overlay_entries(scene));
+        entries = scene_overlay_entries(scene);
+        if (entries)
+            overlay_set(entries);               /* a scene whose code is not the frame's (the original mapped fixed banks for the frame) keeps the overlay set */
     }
     while (step_at < step_count) {
         const SceneStep *step = &steps[step_at];

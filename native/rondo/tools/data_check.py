@@ -541,7 +541,7 @@ def check_places():
                 if "data_internal.h" in line:
                     found.append(f"{p}:{no}: data_internal.h included outside data/")
                 for rx, what in place_rx:
-                    if rx.search(line):
+                    if rx.search(line) and not line.lstrip().startswith("#include"):   # "data/data.h" is a header, not an asset
                         found.append(f"{p}:{no}: {what}: {line.strip()[:90]}")
                 for m in re.finditer(r"\b0[xX]([0-9A-Fa-f]+)[uU]?\b", line):
                     if int(m.group(1), 16) in places:

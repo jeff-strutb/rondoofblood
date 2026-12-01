@@ -67,3 +67,4 @@ bool pad_soft_reset(void)
 {
     return pressed[0] == PAD_SELECT && now[0] == (PAD_SELECT | PAD_RUN);
 }
+

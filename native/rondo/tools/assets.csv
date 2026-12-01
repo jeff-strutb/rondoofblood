@@ -1,0 +1,26 @@
+# What the original loaded from its disc, as the record reads it (docs/rondo/native/INVENTORY.md section 1 gives each
+# row's source and the proof). tools/extract_assets.py reads this file; a row names a place on the disc or a table the
+# original's loader read, never a sector number in the game's C.
+#
+# Sector numbers count from track 02's first user sector (docs/rondo/HANDBOOK.md, Code). A RAM address in a table row
+# is an address of the kernel's resident bytes: its disc place is sector 0x43 + (address - 0x4000) / 0x800
+# (HANDBOOK.md, Code). Disc addresses inside the tables are absolute, less 0x000F32 for track 02's start
+# (src/rondo/system/disc_load.c, TRACK_START).
+#
+# kind      a                    b                      c            what
+# sectors   first sector         count                  -            a constant read, written to assets/data/<name>.bin
+# scenes    table address        records                record bytes scene records at SceneRecords and every read of each op list
+# adpcm     table address        records                record bytes ADPCM sounds loaded by AdpcmLoad, assets/adpcm/<name>.nn.adpcm
+# stream    table address        records                record bytes ADPCM sounds played from the disc (AdpcmPlayFromDisc)
+# cdda      table address        records                record bytes the CD tracks, by CdTrackTable entry
+# reads     table address        entries                entry bytes  SceneReadDestinations (only read, for the scenes' destinations)
+name,kind,a,b,c,reader,source
+boot_resident_a,sectors,0x43,10,-,LoadBootBlocks record 0,"docs/rondo/HANDBOOK.md Code; src/rondo/system/boot_program.c:241"
+boot_resident_b,sectors,0x4D,12,-,LoadBootBlocks record 0,"docs/rondo/HANDBOOK.md Code; src/rondo/system/boot_program.c:241"
+boot_resident_c,sectors,0x59,8,-,LoadBootBlocks record 0,"docs/rondo/HANDBOOK.md Code; src/rondo/system/boot_program.c:241"
+adpcm_fixed,sectors,0x199,0x20,-,AdpcmLoadFixed,"src/rondo/system/disc_load.c:442 (0x10AB less 0xF32, plus 0x20 sectors)"
+scene_destinations,reads,0x70F8,30,2,SceneReadSectors,"src/rondo/system/disc_load.c:1035; SceneReadDestinations 0x70F8 to AdpcmRecords 0x7135"
+scenes,scenes,0x74D1,95,5,LoadSceneScript,"src/rondo/system/disc_load.c:1064; 95 scene records at 0x74D1 (src/rondo/system/vram_update_census.c:52)"
+adpcm,adpcm,0x7135,54,4,AdpcmLoad,"src/rondo/system/disc_load.c:370; AdpcmRecords 0x7135 to AdpcmStreamRecords 0x720D, a bound not a count"
+adpcm_stream,stream,0x720D,13,5,AdpcmPlayFromDisc,"src/rondo/system/disc_load.c:492; AdpcmStreamRecords 0x720D to CdTrackTable 0x7250, a bound not a count"
+cdda,cdda,0x7250,20,6,CdSearchTrack and play_track,"src/rondo/system/disc_load.c:771; CdTrackTable 0x7250 to SceneCallTable 0x72C8 is 20 entries"

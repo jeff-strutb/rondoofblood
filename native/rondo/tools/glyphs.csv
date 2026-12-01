@@ -1,0 +1,2 @@
+# Shift-JIS codes (hex) the game's text passes to ex_getfnt, and the size (16 or 12 dots). Open: to be filled from the text on the disc (docs/rondo/native/INVENTORY.md section 6).
+code,size,source

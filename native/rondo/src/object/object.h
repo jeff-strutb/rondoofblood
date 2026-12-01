@@ -127,6 +127,14 @@ void object_kind_23(unsigned slot);   /* @routine 025B:229 LoadRecordSinkThenSte
 void object_kind_24(unsigned slot);   /* @routine 025B:1A1 LoadRecordThenSinkByF3520 */
 void object_kind_25(unsigned slot);   /* @routine 025B:266 StateMachineWithSoundAndList */
 void object_kind_26(unsigned slot);   /* @routine 025B:308 DriftRecordThenMoveWithJitter */
+/* ---- the object stream (stream.c) ---- */
+/* @routine 024E:25F SetUpStageObjects (its record part): the section's stream position, axis and event flags. */
+void object_stream_section(unsigned section);
+/* @routine 0046:53E StreamFullWalk: walks the stream across the screen and back, with the full-walk flag up. */
+void object_stream_full_walk(void);
+/* @routine 0046:62E StreamScrollStep: each frame, walks the stream at the screen edge the scroll moved toward. */
+void object_stream_scroll_step(void);
+
 /* ---- wanted: owned by system/ (n-kernel's progress and stock files); a stand-in in object/wanted.c names itself once
    on stderr until the owner implements it there and deletes the stand-in ---- */
 /* @routine 0045:5A4 AddScoreWord: adds BCD points (up to 9999) to the score; true when the score crossed the mark that
@@ -137,5 +145,7 @@ void give_extra_life(void);
 /* @routine 0046:319 RecordObjectEvent: when the object is one the save remembers (scroll_band bit 7), marks its event;
    true when it did. */
 bool record_object_event(unsigned slot);
+/* @routine 0046:2F1 RecordEvent: marks the event in the saved event flags. */
+void record_event(uint8_t event);
 
 #endif

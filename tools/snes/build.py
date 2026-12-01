@@ -21,6 +21,8 @@ The second builds the background test cartridge instead, build/snes/bgshow.sfc: 
 header.s, sa1.s and ports.s with snes/test/bgshow.s, linked by snes/test/bgshow.cfg, with
 DIR's tiles.bin, map.bin and palette.bin (written by tools/snes/assets/background.py) and a
 show.inc made from DIR's meta.json and the files' sizes; padded and checksummed the same way.
+When DIR also has obj.bin, oam.bin and objpal.bin (tools/snes/assets/still.py), the cartridge
+shows those sprites over the background.
 """
 import glob
 import json
@@ -75,10 +77,18 @@ def show(data):
     sizes = {name: os.path.getsize(os.path.join(data, name + ".bin")) for name in ("tiles", "map", "palette")}
     if not 32 <= sizes["tiles"] <= 0x8000 or sizes["map"] != 8192 or sizes["palette"] != 256:
         sys.exit(f"build: {data} has files of the wrong size: {sizes}")
+    sprites = {name: os.path.join(data, name + ".bin") for name in ("obj", "oam", "objpal")}
+    if all(os.path.exists(p) for p in sprites.values()):
+        sizes.update({name: os.path.getsize(p) for name, p in sprites.items()})
+        if (sizes["obj"], sizes["oam"], sizes["objpal"]) != (16384, 544, 256):
+            sys.exit(f"build: {data} has sprite files of the wrong size: {sizes}")
+    elif any(os.path.exists(p) for p in sprites.values()):
+        sys.exit(f"build: {data} has some of obj.bin, oam.bin and objpal.bin but not all")
     with open(os.path.join(work, "show.inc"), "w") as f:
         f.write(f"; Made by tools/snes/build.py --show from {os.path.relpath(data, TOP)}.\n"
                 f"SHOW_HOFS = ${meta['hofs']:04X}\nSHOW_VOFS = ${meta['vofs']:04X}\n"
-                + "".join(f"SHOW_{n.upper()}_SIZE = ${v:04X}\n" for n, v in sizes.items()))
+                + "".join(f"SHOW_{n.upper()}_SIZE = ${v:04X}\n" for n, v in sizes.items())
+                + ("SHOW_OBJ = 1\n" if "obj" in sizes else ""))
     objs = []
     for s in ("boot/header.s", "boot/sa1.s", "boot/ports.s", "test/bgshow.s"):
         o = os.path.join(work, s.replace("/", "_")[:-2] + ".o")

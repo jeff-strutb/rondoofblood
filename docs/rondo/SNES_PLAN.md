@@ -453,6 +453,26 @@ data go in the MSU-1's data file. Capacity is not a risk either way.
   1 to 4 palettes. Not covered: sections with a raster effect (most), a
   camera that has moved, and the HUD.
 
+- **A whole still frame on the SNES: background and sprites**
+  (`tools/snes/assets/still.py`, `tools/snes/stillcheck.py`, the test
+  cartridge extended). Each sprite of the table on screen is cut into
+  16 x 16 OBJ, its pixels unchanged, with the palettes in use shared among
+  the SNES's 8 by section 10's rule. Proof, on the same four section
+  starts: with the emulator's patterns and colours the SNES picture is the
+  original's in all 57,344 pixels, HUD and all (14 to 18 sprites, 20 to 31
+  OBJ, 18 to 30 cells, 3 to 5 palettes); another stage's screenshot differs
+  in 36,993. From the disc alone 965 to 1,183 pixels differ, every one the
+  HUD's or the player's and none the background's or an enemy's: the HUD
+  shows the frame it is loaded with before the game draws the score and
+  gauges into it, and the player shows a placeholder until the game writes
+  his animation's cells.
+- **How the original puts sprites on the screen,** found by rendering each
+  of the four frames from its dump under every alternative: a sprite row's
+  top bit is its leftmost pixel; the lower table entry is in front; that is
+  settled between sprites before the winner's own bit decides against the
+  background; attribute bit 7 set is in front of the background. With these
+  the render is the emulator's screenshot in all 57,344 pixels of each.
+
 ### 9.2a Found, not yet built
 
 - **The same video memory is background in one section and sprites in
@@ -468,6 +488,11 @@ data go in the MSU-1's data file. Capacity is not a risk either way.
   Which scene each loads is in the stage's code and is not read yet. Stage
   $0C's screen 6 looked the same by the tables' addresses and is not: its
   maps and tilemaps prove out as loaded.
+- **The player's graphics are written as he animates,** and the HUD's
+  digits and gauges are drawn by the game into its own cells: both are
+  missing from what the lists load, as the disc-only still frames show.
+  The routines that do it are not read yet; they are where the player's
+  cells and the HUD's contents come from on the SNES.
 - **What sets the player's and the HUD's palettes** after a section's list
   has run, and what the other script kinds do (fades, flashes, single
   colours, saves): read in the survey, not yet modelled.
@@ -481,6 +506,11 @@ data go in the MSU-1's data file. Capacity is not a risk either way.
   sprites and those at $1000 are background, but $2000 to $5FFF are both).
 
 ### 9.2 What the proofs found about the harness
+
+- **The picture shows the sprite table the VDC holds,** one copy older
+  than the one the game has just written to VRAM. A still frame is proved
+  against the VDC's table; the table made from the frame tables
+  (`sprites.py`) is the next frame's, and is proved against VRAM.
 
 - **bsnes hands its frame out with red in the high bits,** the reverse of
   the CGRAM word: its light table swaps the two ends. `snesbox` read it as
@@ -510,3 +540,66 @@ data go in the MSU-1's data file. Capacity is not a risk either way.
 3. With pixels: the converter's OBJ split on every frame (item 5), the
    re-indexing, and the limit check for every stage section (item 2).
 4. The 1.2 MB no load table names, attributed.
+
+## 10. Sprites on the SNES: measured and ruled (2026-12-01)
+
+Measured on the 132,503 gameplay frames of the stage and stage-demo runs
+(cutscenes apart), and on the 16,163 frames examined for palettes:
+
+| | measured | SNES |
+|---|---|---|
+| OBJ in a frame, every sprite cut into 16 x 16 | over 128 in 1 frame | 128 |
+| OBJ in a frame, 16 x 16 and 32 x 32 mixed | over 128 in 1 frame | 128 |
+| distinct sprite cells in a frame | median 30, 99th percentile 67, most 104 | 128 cells of OBJ memory |
+| sprite cells a section keeps loaded | about 290 to 380 | 128 |
+| bytes to upload in a frame (new cells for a 128-cell cache, and every other VRAM write) | median 90, 99th percentile 2,830, most 13,312; over 5,500 in 10 frames | about 5,500 a vblank |
+| sprite palettes without the HUD, one SNES palette each | over 8 in 167 frames (3 scenes) | 8 |
+| ... sharing palettes that agree at every index both use | over 8 in 12 frames (one scene of stage $0B) | 8 |
+| ... re-indexed at build time | over 8 in 0 frames | 8 |
+
+Cutscenes and the opening are another matter (more than 128 cells in 1,771
+of their 25,793 frames): their pictures go on background layers, in step 9.
+
+What follows from the numbers, proposed:
+
+1. **Every sprite is drawn as 16 x 16 OBJ.** Mixing in 32 x 32 saves nothing
+   that matters (one frame over 128 either way, before the HUD's 4 to 8
+   sprites leave for BG2) and would make the graphics memory hold aligned
+   blocks of four.
+2. **OBJ memory is a cache of 128 cells,** filled from ROM by DMA in vblank
+   as sprites need them, the least recently used cell given up first. A
+   section keeps two to three times more loaded in the original than the
+   SNES holds, so a fixed sheet per section cannot be; but no gameplay frame
+   needs more than 104 at once, and the uploads fit the vblank in all but 10
+   frames, which wait a frame.
+3. **A sprite finds its graphics through a directory of the game's own
+   pattern numbers.** The game's frames name pattern numbers, and its lists
+   change what a number holds as play goes. The port keeps, for each number,
+   which converted cell is there now (set from a table when a list runs);
+   no pixel is held, only the name. The other way, binding every frame to
+   its cells at build time, needs every list every object can run to be
+   known per section.
+
+The open question is colour, and it touches a ruling already made (section
+8.1: sprite art re-indexed at build time):
+
+- **Re-indexing sprite art** fits every measured frame in 8 palettes. But a
+  sprite's palette is chosen as the game runs (an object's own palette byte,
+  a hit's flash), so each cell needs a converted copy for every palette it
+  can be drawn with, and the build has to know those pairs and prove one
+  assignment per section: that is the reading of every object kind's code
+  again.
+- **Keeping sprite pixels as they are,** and giving the 8 SNES sprite
+  palettes each frame to the palettes in use (sharing those that agree),
+  needs no knowledge of which sprite uses which palette, and follows fades
+  and flashes with no special case. It fails in 12 measured frames, all in
+  one scene of stage $0B, where 9 are needed; that scene's graphics would
+  be re-indexed by hand once it is identified. Without the sharing rule it
+  fails in 167 frames of 3 scenes.
+
+Ruled (the maintainer, 2026-12-01): **sprite pixels are kept as they are and
+the 8 SNES sprite palettes are assigned at run time to the palettes in use;
+re-indexing is kept for the background and the HUD,** and used on sprites
+only where a scene is shown to need it. This narrows the ruling of section
+8.1, which stands for the background and the HUD. Points 1 to 3 above are
+what the port is built to.

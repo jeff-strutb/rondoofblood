@@ -2,7 +2,9 @@
 
 ; S-PPU
 INIDISP     = $2100     ; bit 7 blanks the screen, bits 0-3 are the brightness
-OBSEL       = $2101
+OBSEL       = $2101     ; OBJ: bits 0-2 tile base / $2000 words, 3-4 the second table's gap, 5-7 sizes
+OAMADD      = $2102     ; the OAM address (word)
+OAMDATA     = $2104
 BGMODE      = $2105     ; bits 0-2 the mode, bits 4-7 16 x 16 tiles on layers 1-4
 BG1SC       = $2107     ; layer 1's tilemap: bits 2-7 its word address / $400, bits 0-1 its size
 BG12NBA     = $210B     ; layers 1 and 2's tiles: bits 0-3 layer 1's word address / $1000

@@ -37,7 +37,7 @@ void object_clear_except_place(unsigned slot)
  * WHAT IT DOES: Empties every object slot from $10 to $53; the player's and what travels with it stay.
  * WAITS: no.
  */
-void objects_clear_enemies(void)
+void object_clear_enemies(void)
 {
     for (unsigned slot = OBJECT_FIRST_ENEMY; slot < OBJECT_END_ENEMY; slot++)
         object_clear(slot);
@@ -241,3 +241,4 @@ bool object_load_if_new(unsigned slot)
     object_load_record(slot);
     return true;
 }
+

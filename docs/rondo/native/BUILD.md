@@ -233,3 +233,14 @@ build. `python3 -I tools/rondo/disc.py` (`cpu-run -j 1 -m 1G`): exit 0, `build/r
 r["run_banks"].split("|")]  KeyError: 'run_banks'`. The cause, from the files: `docs/rondo/native/overlay_sectors.csv`
 (`62205a15`) has no header row (its first line is `0000,1,F8,2B26,2B26,system/ipl.c`), so `csv.DictReader` takes that line as
 the header. Runs 2 and 3 not reached. Reverted; sent to `n-harness`.
+
+### Unit harness second build (2026-11-30): gen_residency fixed, compile fails, reverted
+
+The fix (`gen_residency` by column) merged as `8bf38774`; `build.py` (`cpu-run -j 8 -m 4G`, `cc` is gcc 15.2.0, no clang on this
+machine) now passes gen_residency and starts `compiling 300 record files, 4 native files, 8 harness files`, then fails 4
+compiles, 0 `UNDEFINED` lines: (1) three record files, `src/rondo/object/stage0c_objects_c.c`,
+`src/rondo/system/stage_c_census.c`, `src/rondo/system/stage_programs_census.c`: `src/rondo/include/access.h:33:25: error:
+initializer element is not constant` (`ADDR_OF8`, a comma expression, used in a static initializer, e.g.
+`stage0c_objects_c.c:44:49`); (2) `native/checks/unit/unit_math.c`: `native/rondo/src/system/state.h:232:3: error:
+conflicting types for 'SoundState'; have 'struct SoundState'` against `src/rondo/include/ramtypes.h:735:3` (and a second
+conflict, `HitboxPos`, `ramtypes.h:990`). Reverted both merges; sent to `n-harness`.

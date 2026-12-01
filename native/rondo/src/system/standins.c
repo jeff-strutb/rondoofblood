@@ -53,7 +53,6 @@ WEAK WaitRun objects_run(void) { static unsigned once; if (!once++) pending("obj
 WEAK WaitRun stage_ending_step(void) { static unsigned once; if (!once++) pending("stage_ending_step", "the object system, n-data"); return WAIT_DONE; }
 WEAK WaitRun stage_tick(void) { static unsigned once; if (!once++) pending("stage_tick", "core (stage_tick.c)"); return WAIT_DONE; }
 WEAK WaitRun player_camera_frame(void) { static unsigned once; if (!once++) pending("player_camera_frame", "core (camera)"); return WAIT_DONE; }
-WEAK WaitRun stage_scroll_step(void) { static unsigned once; if (!once++) pending("stage_scroll_step", "core (stage scroll)"); return WAIT_DONE; }
 
 WEAK WaitRun stage_sub_death(void) { static unsigned once; if (!once++) pending("stage_sub_death", "core (stage_flow_c.c)"); return WAIT_DONE; }
 WEAK WaitRun stage_sub_forced_walk(void) { static unsigned once; if (!once++) pending("stage_sub_forced_walk", "core (stage_flow_c.c)"); return WAIT_DONE; }
@@ -67,7 +66,6 @@ WEAK void player_stage_start(void) { static unsigned once; if (!once++) pending(
 
 WEAK WaitRun stage_camera_step(void) { static unsigned once; if (!once++) pending("stage_camera_step", "core (camera)"); return WAIT_DONE; }
 WEAK WaitRun stage_player_to_centre(void) { static unsigned once; if (!once++) pending("stage_player_to_centre", "core (camera)"); return WAIT_DONE; }
-WEAK WaitRun stage_paused_step(void) { static unsigned once; if (!once++) pending("stage_paused_step", "core (pause screen)"); return WAIT_DONE; }
 WEAK WaitRun objects_hit_tests(void) { static unsigned once; if (!once++) pending("objects_hit_tests", "the object system, n-object"); return WAIT_DONE; }
 WEAK WaitRun player_move(void) { static unsigned once; if (!once++) pending("player_move", "the player, n-front"); return WAIT_DONE; }
 
@@ -76,3 +74,6 @@ WEAK void stage_demo_pad_step(void) { static unsigned once; if (!once++) pending
 WEAK void objects_stage_bind(unsigned stage, bool secret) { static unsigned once; (void)stage; (void)secret; if (!once++) pending("objects_stage_bind", "the object core, n-object"); }
 
 WEAK void object_clear(unsigned slot) { static unsigned once; (void)slot; if (!once++) pending("object_clear", "the object core, n-object"); }
+
+WEAK WaitRun stage_sequence_step(void) { static unsigned once; if (!once++) pending("stage_sequence_step", "the stage tick, n-sound"); return WAIT_DONE; }
+WEAK void object_stream_scroll_step(void) { static unsigned once; if (!once++) pending("object_stream_scroll_step", "the object core, n-object"); }

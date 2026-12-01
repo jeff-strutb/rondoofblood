@@ -62,7 +62,6 @@ WEAK WaitRun stage_sub_tally(void) { static unsigned once; if (!once++) pending(
 
 WEAK void stage_setup_scroll_second(void) { static unsigned once; if (!once++) pending("stage_setup_scroll_second", "core (camera set-up)"); }
 WEAK void object_clear_enemies(void) { static unsigned once; if (!once++) pending("object_clear_enemies", "the object system, n-object"); }
-WEAK void object_spawn_stage_row(unsigned row) { static unsigned once; (void)row; if (!once++) pending("object_spawn_stage_row", "the object system, n-object"); }
 WEAK void object_stream_full_walk(void) { static unsigned once; if (!once++) pending("object_stream_full_walk", "the object system, n-object"); }
 WEAK void player_stage_start(void) { static unsigned once; if (!once++) pending("player_stage_start", "the player, n-front"); }
 
@@ -75,3 +74,5 @@ WEAK WaitRun player_move(void) { static unsigned once; if (!once++) pending("pla
 WEAK void stage_demo_pad_step(void) { static unsigned once; if (!once++) pending("stage_demo_pad_step", "the demo pad, n-sound"); }
 
 WEAK void objects_stage_bind(unsigned stage, bool secret) { static unsigned once; (void)stage; (void)secret; if (!once++) pending("objects_stage_bind", "the object core, n-object"); }
+
+WEAK void object_clear(unsigned slot) { static unsigned once; (void)slot; if (!once++) pending("object_clear", "the object core, n-object"); }

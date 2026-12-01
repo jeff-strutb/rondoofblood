@@ -1,0 +1,167 @@
+# The unit harness (conversion stage 2)
+
+`docs/rondo/native/PLAN.md` decision 3 and section 6: the certified C of `src/rondo` is the reference, run one routine at
+a time. The same staged state is given to the record's routine and to its native form, and the results are compared.
+Nothing is played. Only verifier sessions build and run it.
+
+**Written, not built or run.** Every number below is worked out from the code and the case files, not observed. The first
+build may fail on something this session could not see; a compile error there is the writer's to fix, not a result.
+
+## What is linked
+
+| Side | Files | How |
+|---|---|---|
+| The record | every `.c` under `src/rondo/<area>/` (300), **unedited** | host `cc`, `-std=gnu11 -O1`, `-w` (ccheck owns the warnings) |
+| The machine | `machine.c` + `routines.gen.c`, `residency.gen.c`, `fieldmap.gen.c` + `traps.gen.c` | below |
+| The native game | `native/rondo/src/data/*.c`, `math/math.c`, `system/state.c` (never `main.c`) | `npce_shim.c` answers the three `npce_asset_*` calls from the disc |
+| The harness | `unit_math.c`, `unit_proof.c`, `run.c` | |
+
+The record is linked against the machine's interface exactly as `tools/rondo/ccheck.py` leaves it undefined: `machine.h`
+(`cpu`, `rd8`, `wr8`, `st0`-`st2`, `tma`, `tam`, `tai`, `cli`, `csl`, `csh`, `code8`, `enters`, `wait_interrupt`,
+`call_return_point`, `call_original`, `call_orig`, `call_orig_framed`, `resident_at`, `routine_at`) and the System Card
+calls the headers declare (`vec_*` and the rest of `syscard.h`). `machine.c` includes the record's own `machine.h`, so a
+signature that did not match would not compile. The card's own `call_original_at` is defined too.
+
+### The machine (`machine.c`)
+
+- **Memory** is plain, by bank: work RAM (F8 to FB, one 8 KB array), the Super System Card RAM (68 to 7F), the CD unit's
+  RAM (80 to 87), the I/O page (FF). `rd8`/`wr8` go through the eight mapper registers (`tam`/`tma`). Default mapping:
+  FF, F8, 69, 6A, 6B, 6C, 6D, 00; a case may change it (`map`). Any other bank (the card's ROM, a HuCard) is not held: a
+  read or write there is a reach.
+- **Registers**: `cpu` (A, X, Y, S, P) zero at the start of a case, S at $FF. `cli` clears I; `csl`/`csh` do nothing (the
+  clock speed is not readable); no interrupt is ever delivered (`call_return_point` does nothing).
+- **Reaches (trapped, never answered).** Each ends the case with `<routine> reaches outside: <the reach>`:
+  every I/O page port but the PSG's ten registers (VDC, colour encoder, PSG past `$0809`, timer, pads, interrupt control,
+  CD unit: "hardware port FF:180C read (the CD unit)"); `st0`/`st1`/`st2`; `call_original`, `call_orig`,
+  `call_orig_framed`, `call_original_at`; every System Card entry (`vec_*`, `ex_*` and the rest: `traps.gen.c`, one
+  function for each the linked record calls and the machine does not define, written from the prototype in the record's
+  headers by `gen_traps.py`: no hand stub, and a symbol with no prototype fails the build); `wait_interrupt`;
+  `enters`; `routine_at` where no routine with C is resident; a bank not held. `CALL(` is a macro some record files define
+  for themselves (`jsr_push`, a C call, `jsr_pop`); where it calls original code it does so through `call_orig` and
+  friends, which trap, and where it calls C it is a C call.
+- **PSG** writes (`$0800` to `$0809`) are plain memory and logged `(tick, register, value)`; `machine_tick` stamps them.
+  `--psg-dir DIR` writes each case's log, if it has one, as `DIR/<unit>-<case>.psg`, the form `nativepce/tools/npce-check
+  writes` reads (`music 60`, then `TICK REG VALUE` lines). No unit drives the sound driver yet (stage 4 does).
+- **Overlays resident from the disc's bytes.** `resident kernel` loads track 02's sectors 43 to 4A at $4000 to $7FFF
+  (banks 69, 6A; INVENTORY.md 1.1). `resident 0043-004A,0100` loads sectors from `overlay_sectors.csv` (generated into
+  `residency.gen.c`): each into its run bank at the 2 KB page its routines' run addresses lie in (the loader puts whole
+  sectors at 2 KB boundaries; the rule reproduces the kernel's seven). A sector whose routines cross a page (8 of 410:
+  01B9, 01BB, 01BD, 01BF, 01E1, 024E, 093F, 0F6C) or that is boot code in work RAM is **refused** with a message, so a
+  case that needs one must say where, in a way this table does not yet allow (not done). `resident_at` and `routine_at`
+  answer from `routines.gen.c`, every `@routine` tag that has a `@run` and an `abi_` wrapper: the routine whose bank is
+  mapped at that address and whose sector is resident.
+- **A case starts clean**: work RAM and the I/O page zero, the loaded banks as their sectors left them, the mapping default.
+
+## The native side and the field map
+
+`gen_fieldmap.py` writes `fieldmap.gen.c` from `native/checks/state_fields.csv` (never by hand): for each of the 343 + 13
+rows a function giving the element's place in `g`, its width, and its bank, address, size, count, stride and byte order
+in the original. A width in `g` below the CSV's size, or above four bytes, is a compile error. A unit that sets
+`compare_state` runs as: stage the record's memory; `g` zeroed and filled from that memory through the map; the record
+runs; the native routine runs on `g`; `g` is mapped back; **the whole map is compared byte for byte, record against
+native**, and every byte that differs is reported with its field (`random[2] (byte 0 of 1): staged 02, record 05,
+native 06`). That is "every field either side writes": a field neither writes is equal because both started equal. Addresses
+appear only in the CSV (and the record's own side, in the record's own names).
+
+Units whose native routine is a pure function (the math) give it the same values as arguments instead and compare what
+the routine is for (its product, velocity or angle, by name); `NextRandom` is the one math routine that uses `g`.
+
+## A unit and its cases
+
+A **unit** (`harness.h`, `Unit`) pairs one routine of the record with its native form: the inputs (named, each with its
+range 0 to max), the results compared (named), and four functions: stage the record's side (by the record's own names,
+`WR8(ZP->temp00, ...)`, `cpu.a`), run the record's routine (`abi_Name`: the routine as the assembly meets it), read its
+results, run the native routine. A merged native function is a unit for each original it stands for: `AngleToPlayer` and
+`AngleToPoint` both stand for `angle_between`, `AngleToPlayerOffset` for `angle_between_offset`. The unit's header
+comment says what is not compared and why (registers other than the result, scratch bytes that are no field of `g`).
+
+A **case file** (`cases/*.cases`, `#` comments):
+
+```
+unit NAME                         begin a unit: resets residency (kernel) and the mapping
+resident SPEC                     kernel (default) | none | sector list "0043-004A,0100"
+map MPR BANK [MPR BANK ...]       MPR in decimal 0-7, BANK in hex
+curated name=HEX ... [expect=pass|differ|reach]     one named state; inputs not named are 0
+edges                             every combination of each input's edge values, or if over 20,000, every pair of inputs
+                                  at their edges with the rest 0
+seed N COUNT                      COUNT cases of values drawn over each input's whole range (xorshift from N)
+```
+
+Edge values for an input of range 0 to max: 0, 1, 2, 3, `$7F`, `$80`, `$81`, `$FE`, `$FF`, `$100`, `$101`, `$7FFF`,
+`$8000`, `$8001`, `$FFFE`, `$FFFF` (those within the range), max, max-1, max/2, max/2+1: 9 values for a byte, 16 for a
+word. Every case is a staged state, never a play. `expect=` is for the proof; every other case must pass. A difference
+is settled from evidence (the record is the reference, but a wrong record is a finding too); the case files are never
+edited to make a run pass.
+
+## Build and run (verifier)
+
+```bash
+cd <repository root>
+python3 tools/rondo/disc.py                       # once: build/rondo/disc/track02.bin from references/
+```
+
+```bash
+NPCE_ROOT=/home/strutb/projects/strutb/nativepce ~/.claude/bin/cpu-run -j 8 -m 4G -- python3 native/checks/unit/build.py
+```
+
+```bash
+~/.claude/bin/cpu-run -j 1 -m 1G -- build/rondo/unit/unit_check native/checks/unit/cases/proof.cases
+```
+
+```bash
+~/.claude/bin/cpu-run -j 1 -m 1G -- build/rondo/unit/unit_check native/checks/unit/cases/math.cases
+```
+
+`build.py` takes `--reuse` to skip record objects newer than their source. `unit_check [--disc DIR] [--psg-dir DIR]
+[--max-reports N] [-v] [--list] CASES...`; exit 0 only if every case gave what it should, 1 if not, 2 for a fault in a
+case file or the setup.
+
+## The verifier's first runs, and what each must give
+
+1. **Build.** `gen_routines: N tags, M in the table, ...` (N about 7,553 or more, the record's tag count, with merged copies
+   counted each); `gen_residency: 410 sectors, <k> with no base` (the 8 above plus the work-RAM sectors);
+   `gen_fieldmap: 356 fields`; `build: compiling 300 record files, 4 native files, 8 harness files`;
+   `gen_traps: <n> traps written` (the System Card entries the record calls; the list is printed with the link line and
+   written to `build/rondo/unit/undefined.txt`); then the link line. If `gen_traps` prints `UNDEFINED name`, the machine's
+   interface lacks something that is not a function with a prototype: report it, do not stub it. **If the record cannot
+   be linked without editing it, stop and say why to the master session.**
+2. **Proof**, the harness's own planted-fault check:
+   - `unit ProofMultiplyWrongNative: 4 cases, 2 pass, 2 differ, 0 reach outside, 0 unexpected`, with
+     `as expected: differ [value=1234 word=100]: product: record 123400, native 0` and
+     `as expected: differ [value=FFFF word=1FF]: product: record FEFE01, native FEFF01`
+   - `unit ProofReachSystemCard: 1 cases, 0 pass, 0 differ, 1 reach outside, 0 unexpected`, with
+     `as expected: reach []: CardIsVersionOne (0046:4C6) reaches outside: vec_ex_getver (declared in syscard.h): ...`
+   - `unit ProofReachPort: 1 cases, 0 pass, 0 differ, 1 reach outside, 0 unexpected`, with
+     `... KernelAdpcmStat (0046:511) reaches outside: hardware port FF:180C read (the CD unit)`
+   - `unit_check: 6 cases in 3 units: 2 pass, 2 differ, 2 reach outside; 0 unexpected`, exit 0.
+
+   This is the proof that a wrong native routine is caught and a trapped reach is reported, not passed.
+3. **Math**, stage 3's `math` compared in full: `unit_check: 128214 cases in 11 units: 128214 pass, 0 differ, 0 reach
+   outside; 0 unexpected`, exit 0. Per unit (cases = edges + curated + 10,000 seeded):
+
+   | Unit | Cases | | Unit | Cases |
+   |---|---:|---|---|---:|
+   | MultiplyBySineWord | 10259 | | AngleToPlayer | 12048 |
+   | ScaleBySine | 10144 | | AngleToPoint | 12048 |
+   | ScaleByCosine | 10144 | | AngleToPlayerOffset | 14608 |
+   | SetVelocityFromAngle | 11152 | | TurnAngleToward | 10731 |
+   | AngleOfFirstQuadrant | 10256 | | NextRandom | 16564 |
+   | AngleFromDelta | 10260 | | **11 units** | **128214** |
+
+   Ten native routines, eleven units (`angle_between` stands for two originals). A `differ` line names the unit, the
+   inputs and each result or field: that is a finding to settle from the record's bytes, and it is reported with the
+   numbers, never passed by changing a case.
+
+## Not done
+
+- **A waiting routine from wait to wait** is not built: `wait_interrupt` ends the case as a reach. The way to do it is to run
+  the record's routine on its own stack (`ucontext`), switch out at `wait_interrupt` and back in when the case lets
+  the interrupt "arrive", comparing at each wait; the native side has no wait states to compare against until a converter
+  writes them (stage 5), so it waits for one.
+- **Sectors whose run range crosses a page** cannot be made resident by the table (8 of 410, listed above).
+- **Only the math has units.** Every converted routine gets its unit, with its adapter, as it lands; the adapters are
+  small (the math's are 15 to 25 lines each) and are the converter's to write beside the routine.
+- **Voice events**: logged and writable, not yet compared (stage 4: the record's driver and the native music code
+  given the same commands).
+- **Nothing has been built or run**: the compile of 300 record files against this machine, the trap list, and every
+  count above are the verifier's first proof.

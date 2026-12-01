@@ -23,3 +23,8 @@ uint16_t screen_hdr(unsigned mode)
 {
     return kernel16(VDC_HDR_TABLE + 2u * (mode % SCREEN_MODES));
 }
+
+uint8_t raster_table(unsigned address)
+{
+    return kernel8(address);
+}

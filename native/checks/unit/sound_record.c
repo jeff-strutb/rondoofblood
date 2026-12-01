@@ -10,7 +10,7 @@
  * Its PSG register writes are read from the machine's log every tick and kept as the chip's registers; the effective
  * voice state (sound.h) is made from them. Its three ADPCM card calls (ad_stat, ad_stop, ad_play) and the version check
  * before the play (ex_getver, answered 3.00: the retail game's card) are answered here, from the one flag both sides
- * share (sound_ad_playing), and logged as ADPCM events. They answer only while the check is active: any other run of the
+ * keep each its own (sound_ad_playing, sound_ad_playing_nat), and logged as ADPCM events. They answer only while the check is active: any other run of the
  * harness still reaches outside on them.
  */
 #include <string.h>
@@ -30,9 +30,11 @@ int sound_ad_playing;
 int sound_active;
 int sound_ad_force;
 
-int sound_ad_answer(void)
+int sound_ad_playing_nat;
+
+int sound_ad_answer(int native)
 {
-    return sound_ad_force == 1 ? 0 : sound_ad_force == 2 ? 1 : sound_ad_playing != 0;
+    return sound_ad_force == 1 ? 0 : sound_ad_force == 2 ? 1 : (native ? sound_ad_playing_nat : sound_ad_playing) != 0;
 }
 unsigned sound_tick;
 FILE *sound_rec_log;
@@ -154,7 +156,7 @@ AdStat vec_ad_stat(void)
 
     if (!sound_active)
         NOT_ACTIVE("vec_ad_stat");
-    s.playing = (uint8_t)sound_ad_answer();
+    s.playing = (uint8_t)sound_ad_answer(0);
     return s;
 }
 
@@ -254,6 +256,7 @@ int rec_sound_begin(uint8_t stage, uint8_t character)
     psg_reset();
     event_count = 0;
     sound_ad_playing = 0;
+    sound_ad_playing_nat = 0;
     sound_active = 1;
     harness_routine = "SoundInit (0053:233)";
     if (guarded_begin() != 0)

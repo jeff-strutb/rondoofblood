@@ -347,10 +347,10 @@ def sjis_index(code, row_starts):
         if row < 0x30 or row >= 0x50:
             return None
         row -= 8
-    y = (row - 0x21) & 0xFF
-    if y // 2 >= len(row_starts):
+    y = (row - 0x21) & 0xFF            # the card's y is this doubled, a byte offset into FontRowStarts' words: one word a row
+    if y >= len(row_starts):
         return None
-    return ((col - 0x21) & 0xFF) + row_starts[y // 2]
+    return ((col - 0x21) & 0xFF) + row_starts[y]
 
 
 def glyph16(card, idx):

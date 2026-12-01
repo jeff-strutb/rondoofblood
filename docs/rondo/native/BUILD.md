@@ -45,12 +45,19 @@ first build runs, and corrected here.)
 | `dxc` | missing; only a Direct3D 12 build needs it (Windows), not Linux or headless |
 | Python for `tools/npce-icons` (the icon, `ICON icon/icon.png`) | present (`python3`); whether it needs Pillow is confirmed at the first build |
 
+## Disc and card (2026-11-30)
+
+`python3 -I tools/rondo/disc.py --check` (through `cpu-run -j 1 -m 1G`), set at `references/Akumajou Dracula X - Chi no Rondo (Japan)/`:
+22 tracks, 221,262 sectors, 0 problems; both System Card images match their pinned SHA-1s. The J card (the target),
+`[BIOS] Super CD-ROM System (Japan) (En) (v3.0).pce`: SHA-1 `79f5ff55dd10187c7fd7b8daab0b3ffbd1f56a2c`. `references/` is
+gitignored.
+
 ## Not on this machine (2026-11-30)
 
 Blocked until Jeff supplies them; any run that needs one is recorded here as blocked and reported:
 
-- the disc's Redump set under `references/` (`tools/rondo/disc.py`): the asset extractor and the recorder;
-- a System Card 3.0 (J) image: the extractor's font glyphs (decision 5) and the recorder;
+(The disc set and the J card arrived and check clean, above.)
+
 - a Beetle PCE libretro core: the recorder.
 
 ## Builds and runs

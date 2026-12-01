@@ -543,3 +543,11 @@ sound 1494/1494, system+video 137411). Headless/Linux 1500 updates: sprite list 
 Shots 600 and 800 now show a single line of Japanese glyph sprites near the bottom of a black screen: at 600 `暗↓剃↓改球`-like glyphs (six, two of them arrows), at 800 twelve glyphs (`翰々W庫ドP洪実Vmう n6jx騎2`: kanji mixed with Latin letters and a kana), none
 reading as the story text: the glyph sprites are drawn with the wrong glyphs. Pictures: drawn 3-505, black 506-572, then draw/black alternation (draw 573-693, 712-931, 1015-1101, 1112-1197, 1216-1323, 1331-). Notes folder:
 `stage5-shots-d9c5c4a4/{10,100,300,600,800,1000,1400}.png`, `stage5-inspect-d9c5c4a4.txt`.
+
+### Font row index fix (`ab3ac3aa`), 2026-11-30
+
+`n-setup`'s `ab3ac3aa` (`sjis_index` takes `row_starts[y]`, one word per JIS row, not `y // 2`) merged (`d2df4de8`; the branch did not descend from `native`,
+so a plain merge: `extract_assets.py` only). Extractor `--no-audio` (`cpu-run -j 2 -m 2G`): exit 0, 834 manifest rows, `font/16.bin` 109 glyphs, `font/12.bin` 270 glyphs, refused 0909 and 0920 as before; the glyph bytes of both
+fonts changed (`cmp`: first difference at byte 769 of `12.bin`, 352 of `16.bin`), the sizes (9,182 and 3,708 B) and the code lists did not. Check: `sjis_index(0x82AB)` (hiragana き), run with the
+card's `FontRowStarts` words: **182** (not 106). After a relink (the assets copy), the Linux build's shots at 600, 700 and 800: 600 `古き良き時代` and 800 `人々は繁栄と平和のみをむさぼり続け` (white on black near the bottom), the story text read correctly. Notes
+folder: `stage5-shots-font-fix/{600,700,800}.png`.

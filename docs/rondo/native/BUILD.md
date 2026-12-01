@@ -670,3 +670,8 @@ Both merged (`02238870`, `ce836ec7`; the owned directories taken from the branch
 ### Stage 6: the HUD (`n-sound`, `37f0f8c6` .. `d4e44e99`), 2026-11-30
 
 Merged (`0bded775`; branch with `native` merged in) and reverted (tree equal to `ce748549`). Headless and Linux builds: exit 0, 0 warnings. `npce-find-hardware` over `hud/` and `data/hud_tables.*`: `0 nothing found`; the section 8 grep over the same files: nothing. **`data_check.py` crashes** in its reader build (the standalone compile of `data/*.c` and `math/` fails): `src/data/hud_tables.c:9` includes `system/scene.h` and `:76` calls `data_bank(STAGE_SECOND_BANK)`, the same cause as the kernel's spawn tables (`data/` must build without `system/`). The harness wiring for `cases/hud` is `n-harness`'s (not done here).
+
+### Stage 6: the HUD with its tables bound (`n-sound`, `hud_tables_bind`), 2026-11-30
+
+Merged (the HUD revert reverted first, then the branch; `hud/` and `data/hud_tables.c` equal the branch) and reverted again (tree equal to `0cde52f8`). Headless and Linux builds: exit 0, 0 warnings. `npce-find-hardware` `0 nothing found`. `data_check.py` now runs (the standalone data build links) and ends **FAIL (1)**: `src/hud/stage_tick.c:13: a disc table's address 0x8000u: #define OVERLAY_WINDOW 0x8000u`
+(`96 files`; state `357 rows`, 0 problems). Harness not run.

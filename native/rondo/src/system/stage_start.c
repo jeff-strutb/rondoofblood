@@ -294,13 +294,11 @@ WaitRun stage_init(void)
 void object_clear_enemies(void);                       /* @routine 0046:28D ClearEnemySlots */
 void object_spawn_stage_row(unsigned row);             /* the stage overlay's SpawnStageObject */
 void object_stream_full_walk(void);                    /* @routine 0046:53E StreamFullWalk */
+void object_stream_section(unsigned section);          /* the object core: the section's stream record */
 /* wanted from n-front (the player): @routine 024D:0CB PlayerStageStart. */
 void player_start(void);                            /* @routine 01B9:... RichterStart (the player program's start vector) */
 void player_stage_start(void);
 
-#define STAGE_RECORD_SHIFT 2            /* the object records are four bytes a section */
-#define OBJECT_RECORDS 0x9BD2u
-#define EVENT_FLAG_BYTES 32
 #define ANCHOR_X 0x54
 #define ANCHOR_Y 0x55
 #define FIELD8E_SKIP_SECOND_PAIR 0x01
@@ -351,15 +349,8 @@ void stage_spawn_rows34(void)
  */
 void stage_objects_set_up(void)
 {
-    const uint8_t *r = stage_at((uint16_t)(OBJECT_RECORDS + (g.stage_field_83 << STAGE_RECORD_SHIFT)));
-
     object_clear_enemies();
-    if (r) {
-        g.level_stream = (uint16_t)(r[0] | r[1] << 8);
-        g.level_axis = r[2];
-        if (r[3] != 0)
-            memset(g.event_flags, 0, EVENT_FLAG_BYTES);
-    }
+    object_stream_section(g.stage_field_83);       /* the section's stream pointer, axis and event flags (the object core reads the stage's records) */
     object_stream_full_walk();
 }
 

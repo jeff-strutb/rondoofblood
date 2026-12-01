@@ -119,9 +119,9 @@ static void effect_12(uint32_t first)
     band_from(first, 2);
     line = line_of_compare(0x7F);
     for (unsigned step = 1; step <= 3; step++) {
-        work_from(raster_table(EFFECT12_BANDS + step), raster_table(EFFECT12_Y_ADDS + step));
+        work_from(band_effect_byte(EFFECT12_BANDS + step), band_effect_byte(EFFECT12_Y_ADDS + step));
         band_from(line, WORK_BAND);
-        line = raster_table(EFFECT12_LINES + step);
+        line = band_effect_byte(EFFECT12_LINES + step);
     }
     g.band_bgx_lo[WORK_BAND] = g.band_bgx_lo[5];
     g.band_bgx_hi[WORK_BAND] = g.band_bgx_hi[5];

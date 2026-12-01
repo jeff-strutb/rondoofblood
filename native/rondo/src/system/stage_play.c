@@ -300,8 +300,11 @@ WaitRun stage_sub_play(void)
             run = player_frame();
             if (run == WAIT_ON)
                 return run;
-            if (g.sub_step != 0)
-                goto handler;
+            if (g.sub_step != 0) {                          /* a sub-step was asked for: it runs at once */
+                run_asked_step();
+                at = 0;
+                return WAIT_DONE;
+            }
         }
         at = 2;
         /* fall through */
@@ -355,7 +358,6 @@ WaitRun stage_sub_play(void)
             return run;
         break;
     }
-handler:
     run_asked_step();
     at = 0;
     return WAIT_DONE;

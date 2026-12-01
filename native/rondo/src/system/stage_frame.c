@@ -2,7 +2,6 @@
  * stage_frame.c: the frame of a stage (src/rondo/system/stage_main.c RunStageFrame, stage_frame.c StepScrollAndRunObjects):
  * the tick, the player and the camera, the objects, the ending effect.
  */
-#include "menu/menu.h"
 #include "system/overlay.h"
 #include "system/stage.h"
 #include "system/state.h"
@@ -123,7 +122,7 @@ static WaitRun stage_dispatch(void)
 
 static const Overlay overlay = {
     { stage_dispatch, 0, 0, 0, 0 },
-    { effects_frame, list_channels_frame, 0 }
+    { 0, 0, 0 }                         /* the stage's own effect step and list channel runner (stage_script_slots.c, list_channels_stages.c) are not converted yet: the title's read other tables */
 };
 
 const Overlay *stage_overlay(void)

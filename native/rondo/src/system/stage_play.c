@@ -34,7 +34,7 @@
 #define SLOW_TIMER_SLOT 7
 
 /* wanted: the camera and scroll pieces (core, not converted yet), the object system's hit tests and the player's move. */
-void demo_pad_step(void);                 /* @routine 024D:0E8 StageDemoPadStep (n-sound) */
+void stage_demo_pad_step(void);                 /* @routine 024D:0E8 StageDemoPadStep (n-sound) */
 WaitRun stage_camera_step(void);                /* @routine 024D:0BF StageCameraStep */
 WaitRun stage_player_to_centre(void);           /* @routine 024D:72C StagePlayerToCentre */
 WaitRun stage_tick(void);
@@ -277,7 +277,7 @@ WaitRun stage_sub_play(void)
     switch (at) {
     case 0:
         if (g.game_running)
-            demo_pad_step();
+            stage_demo_pad_step();
         fade_timer();
         pause_toggle();
         if (g.paused & PAUSED_ON)

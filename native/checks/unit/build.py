@@ -161,9 +161,13 @@ def main():
                 # and moved to object/object.c with the object core: link whichever file holds them, and the object
                 # core's weak stand-ins (object/wanted.c) when it is there.
                 old = os.path.join(native_src, "menu", "object.c")
-                if not os.path.exists(old) or "void object_clear(" not in open(old, encoding="utf-8").read():
+                core = os.path.join(native_src, "object", "object.c")
+                if not os.path.exists(old):
                     files.remove("menu/object.c")
-                if not os.path.exists(old) or "menu/object.c" not in files:
+                # menu/object.c stays whenever it exists (it holds object_frame_list); the object core is added when it is
+                # there and menu/object.c no longer defines the helpers too (else the two would collide)
+                if os.path.exists(core) and not (os.path.exists(old) and
+                                                 "void object_clear(" in open(old, encoding="utf-8").read()):
                     files.append("object/object.c")
                     if os.path.exists(os.path.join(native_src, "object", "wanted.c")):
                         files.append("object/wanted.c")

@@ -36,6 +36,14 @@ NATIVE_INC = ["-I", os.path.join(TOP, "native", "rondo", "src")]
 # clang), and the build refuses gcc. The record is never edited and access.h never shadowed.
 RECORD_CC = os.environ.get("RECORD_CC", "clang")
 RECORD_BASE = ["-std=c11", "-O2", "-w"]
+# Two external functions of the same name in the record, with different signatures (richter_state.c:847
+# push_hit_exit_shim(PushHit) and calls_b37.c:46 push_hit_exit_shim(bool)): they are different routines (the original keeps
+# them in different overlays) that one link cannot hold. The record is not edited: calls_b37.c is compiled with its own
+# renamed, so its two callers (calls_b37.c:681, :711) reach push_hit_exit_shim_calls_b37, and richter_state.c's callers
+# keep push_hit_exit_shim. build.py refuses any other duplicated global, so no further collision is hidden.
+RECORD_RENAMES = {
+    os.path.join("src", "rondo", "object", "calls_b37.c"): ["-Dpush_hit_exit_shim=push_hit_exit_shim_calls_b37"],
+}
 BASE = ["-std=gnu11", "-O1", "-g", "-fno-strict-aliasing", "-w"]
 
 
@@ -138,7 +146,7 @@ def main():
 
     def flags(src):
         if src in record:
-            return RECORD_BASE + RECORD_INC
+            return RECORD_BASE + RECORD_INC + RECORD_RENAMES.get(os.path.relpath(src, TOP), [])
         if src in native:
             return BASE + NATIVE_INC + npce_inc
         if src.endswith("unit_math_native.c") or src.endswith("fieldmap.gen.c") or src.endswith("sound_native.c"):
@@ -161,6 +169,16 @@ def main():
     compile_all(jobs, flags, reuse, cc_for)
     objs = [o for _, o in jobs]
 
+    owners = {}
+    for o in [o for _, o in jobs if os.sep + "rec" + os.sep in o]:
+        for ln in run(["nm", "-g", "--defined-only", o], "nm").splitlines():
+            f = ln.split()
+            if len(f) == 3 and f[1] in "TDBRCSG":
+                owners.setdefault(f[2], []).append(os.path.basename(o))
+    dup = {k: v for k, v in owners.items() if len(v) > 1}
+    if dup:
+        sys.exit("build: global defined in two record files (the record is not edited; add a rename to RECORD_RENAMES, "
+                 "saying which a case reaches): " + "; ".join(f"{k} in {', '.join(v)}" for k, v in sorted(dup.items())))
     undefined, defined = symbols(objs)
     rest = sorted(undefined - defined - libc_names())
     listing = os.path.join(OUT, "undefined.txt")

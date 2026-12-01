@@ -196,6 +196,14 @@ Built only when `native/rondo/src/audio` is in the tree (n-sound's branch, commi
   harness could not run, with the reach. **Not run, and the record-side residency, the register decode, and the shared
   ADPCM flag are untested: expect the first run to need fixes here.**
 
+## One duplicated name in the record
+
+`push_hit_exit_shim` is an external function in two record files with different signatures
+(`object/richter_state.c:847`, `PushHit`; `object/calls_b37.c:46`, `bool`): different routines of different overlays that
+one link cannot hold. `build.py` compiles `calls_b37.c` with `-Dpush_hit_exit_shim=push_hit_exit_shim_calls_b37`, so
+`calls_b37.c`'s two callers (lines 681 and 711) reach its own, and `richter_state.c`'s keep the name. A case that runs a
+routine of either file reaches that file's own shim. Any other duplicated global stops the build, naming it.
+
 ## Not done
 
 - **A waiting routine from wait to wait** is not built: `wait_interrupt` ends the case as a reach. The way to do it is to run

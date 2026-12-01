@@ -1,0 +1,35 @@
+# The front end's object routines (native/rondo/src/menu/object.c and scene_objects.c) against the record's ClearObject,
+# ApplyVelocity, StepObjectFrames and the scene object kinds that touch plain memory only (attract.c). Every case must
+# pass: the state of every field of g either side writes is equal, and the results named by each unit.
+# A unit stages a value in every column of the object table, so a routine that leaves or clears too much is caught.
+# Nothing needs a resident overlay: these routines read no table of the overlay (the frame lists are staged in RAM).
+# Not compared: registers other than the result, the zero-page scratch (zTemp10/11), none of which is a field of g.
+# The scene objects that read the overlay's tables or reach the video are in cases/menu/NOT_RUN.md.
+
+unit ClearObject
+edges
+seed 21 3000
+
+unit ApplyVelocity
+edges
+seed 22 20000
+
+unit StepObjectFrames
+edges
+seed 23 20000
+
+unit NudgeScrollIn
+edges
+seed 24 5000
+
+unit BlinkScrollFlag
+edges
+seed 25 5000
+
+unit FallAndClear
+edges
+seed 26 5000
+
+unit DropAndShakeScreen
+edges
+seed 27 5000

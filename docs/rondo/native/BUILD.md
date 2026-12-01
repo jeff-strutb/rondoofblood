@@ -255,3 +255,8 @@ the compiler, not the flags: `tools/rondo/ccheck.py` on this machine fails on 34
 no option -Wsometimes-uninitialized` (a clang option), so the record is certified with clang, whose constant folding
 accepts `ADDR_OF8`'s `sizeof` comma expression in a static initializer; gcc rejects it. No clang is installed here
 (`command -v clang`: none). Reverted. Needs: clang (or a gcc that accepts it) on this machine, which needs Jeff (sudo).
+
+### Recorder removed from `native` (2026-11-30)
+
+`native/checks/recorder/` (in `native` since merge `8fa0ce40`) removed with `git rm -r` in one commit, citing Jeff's
+ruling of 2026-11-30 that the emulator is dropped. It stays in history and on `claude/brave-elgamal-79788e`; the core builds are unused (above).

@@ -10,6 +10,8 @@
  * in during a frame and held a frame off while a command went in. Here a command is a message taken whole between
  * frames, so none is dropped and no frame is held off.
  */
+#include <string.h>
+
 #include "audio/driver.h"
 
 #define MUSIC_FIRST 0x55
@@ -345,6 +347,13 @@ void music_tick(void)
 
     while (npce_music_receive(&m, sizeof m) != 0) {
         switch (m.kind) {
+        case MSG_RESET: {
+            npce_sample memory = d->adpcm_memory;
+
+            memset(d, 0, sizeof *d);
+            d->adpcm_memory = memory;
+            break;
+        }
         case MSG_INIT:
             init(d);
             break;

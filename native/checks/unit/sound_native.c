@@ -134,14 +134,14 @@ void npce_voice_play(uint32_t v, const npce_voice *voice)
 {
     (void)v;
     log_event(AD_EVENT_PLAY, voice->start, voice->length, voice->adpcm_rate);
-    sound_ad_playing = 1;
+    sound_ad_playing_nat = 1;
 }
 
 void npce_voice_stop(uint32_t v)
 {
     (void)v;
     log_event(AD_EVENT_STOP, 0, 0, 0);
-    sound_ad_playing = 0;
+    sound_ad_playing_nat = 0;
 }
 
 npce_voice_state npce_voice_read(uint32_t v)
@@ -150,7 +150,7 @@ npce_voice_state npce_voice_read(uint32_t v)
 
     (void)v;
     memset(&s, 0, sizeof s);
-    s.playing = (uint8_t)sound_ad_answer();
+    s.playing = (uint8_t)sound_ad_answer(1);
     return s;
 }
 

@@ -271,6 +271,7 @@ static Outcome run_scenario(const Scenario *s, int force, char *detail, size_t m
                 sound_ad_force = a->arg;
             } else {
                 sound_ad_playing = 0;
+                sound_ad_playing_nat = 0;
             }
         }
         sound_tick = t;

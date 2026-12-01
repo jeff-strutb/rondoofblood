@@ -7,12 +7,21 @@
 #include <stdint.h>
 
 #include "system/wait.h"
-#include "object/object.h"
 #include "video/video.h"
 
 
 /* ---- the scene objects (scene_objects.c, object.c) ---- */
 
+/* What stepping an object's animation list did (StepObjectFrames). */
+typedef enum FrameStep { FRAME_HELD, FRAME_CHANGED, FRAME_LIST_ENDED } FrameStep;
+
+/* @routine 0046:1ED ClearObject: empties an object slot altogether (all but its saved attribute byte). */
+void object_clear(unsigned object);
+/* @routine 0045:5D2 ApplyVelocity: moves an object by its velocity on both axes (16.8 position, 8.8 velocity). */
+void object_apply_velocity(unsigned object);
+/* @routine 0047:18A StepObjectFrames: steps the object's animation along `list`, pairs of (frames to hold, frame)
+   ended by a hold of 0; an ended list starts over from nothing. */
+FrameStep object_step_frames(unsigned object, const uint8_t *list);
 /* @routine 00C2:6DE ObjectFrameList: StepObjectFrames along the scene's list number `list`. */
 FrameStep object_frame_list(unsigned object, unsigned list);
 

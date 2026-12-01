@@ -52,13 +52,21 @@ first build runs, and corrected here.)
 `[BIOS] Super CD-ROM System (Japan) (En) (v3.0).pce`: SHA-1 `79f5ff55dd10187c7fd7b8daab0b3ffbd1f56a2c`. `references/` is
 gitignored.
 
+## Beetle PCE core (2026-11-30, Jeff approved the download)
+
+Cloned `https://github.com/libretro/beetle-pce-libretro.git` into `references/beetle-pce` (gitignored), checked out
+`974fe085a9842be2069afc95beaf469a90e9ae44`, `rsync -a --delete --exclude .git` into `build/beetle-pce/src/`, then
+`~/.claude/bin/cpu-run -j 8 -m 4G -- sh -c 'make -C build/beetle-pce/src -j"$CPU_RUN_JOBS" platform=unix NEED_BPP=32'`
+(CHD support kept, `HAVE_CHD` on: it built clean with zlib 1.2.11 on Linux). Exit 0, output
+`build/beetle-pce/src/mednafen_pce_libretro.so`, 5,636,600 B, SHA-256
+`3053e525b9518f2b0213fb4ebc4d7b9a17a94e8c2226379bd02fb6165d3df759`. Not yet run on the disc.
+
 ## Not on this machine (2026-11-30)
 
 Blocked until Jeff supplies them; any run that needs one is recorded here as blocked and reported:
 
 (The disc set and the J card arrived and check clean, above.)
 
-- a Beetle PCE libretro core: the recorder.
 
 ## Builds and runs
 

@@ -501,3 +501,16 @@ run, 1500 updates, `RONDO_DEV_TRACE=1`: 12+ `vram list entry` lines now (banks 1
 4000, 4B00, ...); tiles non-zero 1,747 of 2,048 at updates 300 and 350, 1,693 at 600, 1,687 at 1200; sprite lists empty. Pictures
 (Linux, 1500): drawn 3-505, black 506-1330, drawn from 1331: the same as with `af6815a1` alone (the title's logo in pieces at update 300, `stage5-shots`
 in the notes folder); sound the same (first sample 2.77 s). So the title's tiles are copied, the title is not yet assembled on the screen.
+
+### Stage 5: per-update state of the title run (2026-11-30)
+
+For `n-front`: a `-g` copy of the headless build (`build/rondo/native/headless-g`, `CMAKE_C_FLAGS=-g`, same sources, nothing edited) run under
+`gdb` (breakpoint on `update`, a script printing `g` fields and returning; `cpu-run -j 2 -m 2G`), 1341 updates, in the notes folder as
+`stage5-trace-per-update-0-1340.txt` (one line per update: mode, sub-mode, `mode_done`, `wait_timer[0..3]`, `raster_effect`/`raster_arg`,
+`scroll_x/y` of entry 1, the non-idle list channels `kind/list@place`). (mode, sub-mode) by update: 0/0 at 0, 0/1 at 1, 0/2 at 33, 0/3 at 44,
+0/4 at 164, 0/5 at 165 (music), 0/6 at 166, 0/7 at 203, 0/8 at 204, 0/9 at 232, 0/10 at 487, 0/11 at 488, 0/12 at 520, mode 2 sub 0 at 522, 2/1 at
+525 (stays to 1340). `raster_effect` is 1 from update 1 to 163 (`raster_arg` 16, then 18, 20, ... 254 in steps of 2 each update from 45 to 163), then
+0 from 164 on. Scroll entry 1: x hi:lo 3:0 at 1, 2:248 at 2, falling to 2:0, 34 distinct values over the run, y always 0; 0:0 in mode 2. List channels: one
+start (kind 2, list 0) at update 1, none after. Palette (inspection): entry 0x00/0x10/0x20 `000` at updates 100 and 200, `1ff` at 300; entry
+0x32 `002` at 100, 200 and 300. Shots (Linux build): `stage5-shots/{40,80,120,160,200,520}.png` (and 10, 300, 600): at 40 and 160 the
+logo's big letters as dark blue slanted outlines on black, below a blue/white band at the top; 300 orange/yellow/red; 520 black.

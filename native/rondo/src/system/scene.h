@@ -2,9 +2,9 @@
  * scene.h: loading a scene (src/rondo/system/disc_load.c LoadSceneScript, SceneReadSectors, SceneCallOverlay).
  *
  * A scene is a list of steps (data/data.h): reads of the disc into the scene's image, the copy of its tiles, and calls
- * of the scene's overlay. The image is what the original's three banks held once the reads had run:
+ * of the scene's overlay. The image is what the original's three banks at $8000 to $DFFF held once the reads had run:
  * the scene's code (which is C here and is not read) and the tables and graphics its code reads in place. The scene's
- * own code (menu/) reads its tables from the image by the offsets its original read them at (the original's address less the image's first).
+ * own code (menu/) reads its tables from the image by the offsets its original read them at (an address less $8000).
  */
 #ifndef RONDO_SCENE_H
 #define RONDO_SCENE_H

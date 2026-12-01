@@ -551,3 +551,11 @@ so a plain merge: `extract_assets.py` only). Extractor `--no-audio` (`cpu-run -j
 fonts changed (`cmp`: first difference at byte 769 of `12.bin`, 352 of `16.bin`), the sizes (9,182 and 3,708 B) and the code lists did not. Check: `sjis_index(0x82AB)` (hiragana き), run with the
 card's `FontRowStarts` words: **182** (not 106). After a relink (the assets copy), the Linux build's shots at 600, 700 and 800: 600 `古き良き時代` and 800 `人々は繁栄と平和のみをむさぼり続け` (white on black near the bottom), the story text read correctly. Notes
 folder: `stage5-shots-font-fix/{600,700,800}.png`.
+
+### Stage 5: the opening to update 6000 (2026-11-30)
+
+Linux build (`cpu-run -j 2 -m 1G`, `--headless --updates 6000 --shots DIR --sound FILE`, 51 s wall) and the `-g` headless build under `gdb` (breakpoints on `update`, `music_track`, `npce_track_play`; 6,001 updates). Both exit 0.
+stderr, once: `rondo: raster effect 18 (RasterEffect) is not converted: no split`; no `menu:` or `scene` lines. (mode/sub-mode) by update: 0/0 at 0, 0/1 at 1, 0/2 at 33, 0/3 at 44, 0/4 at 164, 0/5 at 165, 0/6 at 166, 0/7 at 203, 0/8 at 204, 0/9 at 232, 0/10 at
+487, 0/11 at 488, 0/12 at 520, 2/0 at 522, 2/1 at 525; it stays in mode 2 sub-mode 1 (`mode_done` 0) to update 6000: the title screen (logo, "push run") does not appear in 6000 updates. `music_track(9)` is called at
+update 559 (script time 32) and `npce_track_play` at 559; the sound capture (100 s): first sample at 2.77 s (the PSG music, update 166), silent seconds 5 to 8 (updates 300-539), sound in every second from 9 on (the CD track from 559, 9.3 s). Pictures: 6,000, 32 draw/black runs, the last
+black 5814-5821 then drawn; the opening's story is drawn: update 1550 the church at night (full-screen picture), 3550 two armoured soldiers with the line `いずれも笑みを浮かべて`, 5800 black with `永久の生命を保っている者`, 5999 the castle silhouette with `悪魔城の城主`. Notes folder: `stage5-modes-0-6000.txt`, `stage5-shots-6000/{1300,1550,...,5800,5999}.png` (every 250 from 1300).

@@ -283,3 +283,13 @@ bit tests of a 16-bit sign: `audio/channel.c:278` (`glide_step & 0x8000`), `:305
 files). Reverted; sent to `n-data` (the check) and `n-sound`.
 
 (Correction: the revert above left the first attempt's merge in place; a further revert, `a59229e9`, returned `native/`, `tools/` and `src/` to the tree of `4971ccd6`, confirmed by an empty diff.)
+
+### Stage 3 check fix `2e992fc4` and stage 4 sound accepted (2026-11-30)
+
+`2e992fc4` (`data_check.py` ignores a hex literal used as a bit mask) merged (`647e456d`), then the sound branch
+(`native/rondo/src/audio`, `src/data/audio_tables.*` equal to `claude/n-sound-589514`). Headless and Linux builds: 0 warnings.
+`data_check.py`: `ranges: 443 files ... 0 differing, 0 missing`; readers 14 + 10, 0 differing lines; state 356 rows, 0
+problems; `places and names: 19 files in native/rondo/src, 0 found`; `data check: PASS`; `PLANT=1` `FAIL (2)`.
+`npce-find-hardware native/rondo/src`: `0 nothing found`. Linux headless 120 updates: exit 0, 120 pictures (main.c does not
+yet start the sound, per the hand-over). The stage 4 voice-event check (recorded driver commands against voice events)
+is not run: there is no recording (emulator dropped).

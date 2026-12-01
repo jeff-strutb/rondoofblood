@@ -591,3 +591,9 @@ unexpected), math 128214 pass, sound 1494/1494. `system.cases video.cases menu.c
 Plain merge (the branch is on `native` `2685431b`, behind the tip; merge `8635a9f9`), then reverted (tree equal to `76bf0f5c`). Headless and Linux builds exit 1: `src/system/stage_modes.c:143:35: error: implicit declaration of function 'save_slot_offset' [-Wimplicit-function-declaration]`
 (`if (g.save_file.bytes[save_slot_offset(g.save_slot % SAVE_SLOTS) + SAVE_BONUS_SEEN] != 0)` in `stage_done`; `save_slot_offset` is declared in `data/data.h:96`, which the file does not include). Before it: `npce-find-hardware` `0 nothing found`;
 `data_check.py` PASS (`state: 357 rows, 352 named fields and 7 records`, `70 files, 0 found`). Harness and the Run run not reached. Sent to `n-kernel`.
+
+### Stage 6 first piece, second take (`n-kernel`, `stage_modes.c` include and stage overlay dispatch `faecccec`), 2026-11-30
+
+The revert was reverted and the branch merged (`e915ba90`). Headless and Linux builds: exit 0, 0 warnings. `npce-find-hardware` `0 nothing found`; `data_check.py` PASS (`357 rows, 352 named fields`, `70 files, 0 found`). Harness (`build.py` exit 0, 19 native files): proof 6 (2 pass, 2 differ, 2 reach, 0 unexpected), math 128214,
+sound 1494/1494, system+video 137411 pass; the menu group as before (`ClearObject` 3064 and `StepObjectFrames` 818 differ, awaiting `n-front`/`n-object`; the totals `212372 cases in 30 units: 208490 pass, 3882 differ`). Run with Run pressed at 7000 (`7000 key=0D`, `7002`; headless, 8000 updates, exit 0; the `-g` build under `gdb` for the modes): 2/2 at 6841, 2/5 at 7001, mode 1/0 at 7257, 1/1 at 7259, **4/0 at 7260 and it stays there to update 8000**
+(`mode_done` 0); stderr only `rondo: raster effect 18 (RasterEffect) is not converted: no split` (the `ModeStageLoad` stand-in line is gone). Mode 4 waits for the front end's overlay entry 4, as expected.

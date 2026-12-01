@@ -140,3 +140,13 @@ with `flac 1.5.0` (`/usr/bin/flac`): exit 0, 833 manifest rows, fonts still empt
 | `track20.flac` | 21,023,033 | 10,649,856 | 241.5 |
 | `track21.flac` | 21,702,588 | 11,186,700 | 253.7 |
 | total | 260,459,369 | 117,901,644 | 2673.5 |
+
+### Extractor fixes `dff23f80`: refused, merge reverted (2026-11-30)
+
+Merged as `5ae82b15`, extractor run with `--no-audio` (scratchpad `--out`): exit 1 after the ADPCM lines, which were as
+expected (`adpcm: all 54 records name sectors on track 02`, `adpcm_stream: all 7 records name sectors on track 02`).
+Then `strings glyph_reveal: 302 glyph codes, 123 distinct (12 dots)` and `strings stage_select: 138 glyph codes, 14
+distinct (12 dots)`, and the refusal `extract_assets: strings mark_texts: pointer 13 is 0x287, outside the overlay's
+sector` (`native/rondo/tools/extract_assets.py:394`). The merge was reverted as `56eef024`, leaving `native` at the last
+good tree (to take the fix again, revert that revert or merge a new commit that descends from `dff23f80`). Sent to
+`n-setup` with the evidence.

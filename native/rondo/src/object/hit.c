@@ -8,7 +8,6 @@
 #include "math/math.h"
 #include "object/object.h"
 
-#define HITBOX_SLOTS 16u
 #define HIT_TEST_LAST_SLOT 0x57u        /* the objects the hit test runs on, from here down to OBJECT_FIRST_ENEMY */
 #define HITBOX_FIRST_SIDE_BIT 0x80u     /* hitbox_on bit 7: tests the first other-side slot only, else the last */
 #define OTHER_SIDE_LAST_SLOT 0x0Fu

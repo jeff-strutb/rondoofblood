@@ -214,3 +214,12 @@ build's 120 headless updates: exit 0, 120 pictures, 0 non-black (the game's main
 ## Emulator dropped (2026-11-30)
 
 The Beetle PCE core builds in `build/beetle-pce` and `build/beetle-pce-hook`, and the recorder in `build/rondo/recorder`, are no longer used, by Jeff's ruling; nothing from `claude/brave-elgamal-79788e` is merged, built or run from here on (the files stay in place, gitignored). Stage 2's first runs above are kept as the record of what was done. Stage 2 becomes a routine-by-routine comparison against the decompiled C. Note: `native` already holds the recorder's first head (merge `8fa0ce40`, `native/checks/recorder/`), merged before the ruling; removing it is for the master to say.
+
+### Font and ADPCM, after `25821332` (2026-11-30)
+
+`25821332` (inventory: the refused codes) merged as `2289008c`; `d1bd1a33` and `b5afe40a` were already on `native`. Full
+extractor (`cpu-run -j 4 -m 2G`, audio included): exit 0, 834 manifest rows. `font/16.bin`: 109 glyphs, 0 codes refused;
+`font/12.bin`: 270 glyphs; refused (12 dots): `0909` and `0920` only, both first seen in `banner_093a[1]` (`font/codes.csv`,
+status `refused`). `adpcm: all 54 records name sectors on track 02`; `adpcm_stream: all 7 records name sectors on track
+02`, 0 skipped (the six earlier skips were the stage tables' ADPCM bytes read as stream records, per `n-setup`, no longer
+read as such; the extractor now exits 1 on a record naming no sector).

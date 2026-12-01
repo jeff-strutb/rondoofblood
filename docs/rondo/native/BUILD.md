@@ -159,3 +159,4 @@ passes (`182 glyph codes, 48 distinct (12 dots)`) and so do the other nine table
 `scene58_lines` and `scene5a_lines` 189/109 at 16 dots, `banner_093a` 28/18, `banner_0ecc` 64/21). The refusal:
 `extract_assets: 12-dot glyph 0909 (first seen banner_093a[1]): the card's font has no such code`. ADPCM lines as
 expected (54 and 7, all on track 02). `native` was returned to the tree of `4cc46587` by two reverts.
+(correction: the first of the two reverts left the earlier refused `dff23f80` tree; a third revert of `6a35c940` returned the extractor and `native/` to the tree of `4cc46587`, confirmed by an empty diff of `native/`.)

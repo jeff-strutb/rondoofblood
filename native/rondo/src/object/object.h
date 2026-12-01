@@ -93,6 +93,17 @@ void object_sound_if_on_first_screen(uint8_t command, unsigned slot);
 /* @routine 0259:186 ObjectHit: the handler every enemy's state runs, with the object overlay's tables. */
 void object_hit(unsigned slot, ObjectOverlay overlay);
 
+/* ---- the loop (loop.c) ---- */
+/* What differs between the original's copies of RunObjects: the overlay's tables and its dispatch by kind. `dispatch`
+   runs one slot's code (the stage's kinds); it is called for slots whose kind is 0 after the hit handler cleared them,
+   as the original's was, and must do nothing for them. */
+typedef struct ObjectStage {
+    ObjectOverlay overlay;
+    void (*dispatch)(unsigned slot);
+} ObjectStage;
+/* @routine 0259:000 RunObjects (and its sixteen copies): runs every slot from OBJECT_FIRST_ENEMY once. */
+void objects_run(const ObjectStage *stage);
+
 /* ---- wanted: owned by system/ (n-kernel's progress and stock files); a stand-in in object/wanted.c names itself once
    on stderr until the owner implements it there and deletes the stand-in ---- */
 /* @routine 0045:5A4 AddScoreWord: adds BCD points (up to 9999) to the score; true when the score crossed the mark that

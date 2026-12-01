@@ -67,7 +67,7 @@ void channel_silence(Driver *d, unsigned channel)
     c->env_level = LEVEL_SILENT;
     c->env_phase = 0;
     if (!effect_holds(d, channel))
-        voice_silence(channel_voice(channel));
+        psg_off(channel_voice(channel));
 }
 
 /*

@@ -164,7 +164,7 @@ typedef struct Driver {
    were, so a write of one leaves the other) */
 void psg_set_level(unsigned voice, uint8_t level);          /* level 0 turns the voice off */
 void psg_set_balance(unsigned voice, uint8_t balance);      /* left in the high four bits, right in the low four */
-void voice_silence(unsigned voice);                               /* off, and its balance cleared */
+void psg_off(unsigned voice);                               /* off, and its balance cleared */
 void psg_set_period(unsigned voice, uint16_t period);
 void psg_noise(unsigned voice, bool on, uint8_t rate);
 void psg_load_wave(unsigned voice, uint8_t wave);           /* the voice off and silent, its waveform given */

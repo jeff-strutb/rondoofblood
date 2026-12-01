@@ -48,7 +48,7 @@ void psg_set_balance(unsigned voice, uint8_t balance)
  * WHAT IT DOES: Turns a PSG voice off and clears its balance (the voice half of SoundSilenceChannel; the channel's
  * envelope is channel.c's).
  */
-void voice_silence(unsigned voice)
+void psg_off(unsigned voice)
 {
     voices[voice].level = 0;
     voices[voice].balance = 0;

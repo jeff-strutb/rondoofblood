@@ -42,7 +42,7 @@ static void scene_load_at_start(uint8_t scene)
  */
 void game_start(void)
 {
-    /* the original zeroed its RAM below the backup file and the menu only: the backup file and the menu's fields above it stay */
+    /* the original zeroed its RAM up to $3FFF only: the backup file and the menu's fields above it stay */
     SaveFile kept_file = g.save_file;
     uint8_t kept_menu[sizeof g - offsetof(State, menu_music_playing)];
 

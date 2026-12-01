@@ -17,7 +17,7 @@ static uint8_t reset_at;
  * WHAT IT DOES: Blanks the screen for a new scene: display off, no raster effect, the scroll and band tables zero, and
  * the whole background map filled with the blank tile.
  * HOW: Display off at the next blank (the one wait); then the delay, the effect and the screen mode cleared, the
- * original's block of the scroll, the bands and the limits zeroed, and the map's 4,096 words written.
+ * original's $3E00 to $3EED block (the scroll, the bands, the limits) zeroed, and the map's 4,096 words written.
  */
 WaitRun screen_clear(void)
 {
@@ -86,7 +86,7 @@ void game_ram_clear(void)
     g.hit_store_gate_b = 0;
     memset(g.stage_hit_report, 0, sizeof g.stage_hit_report);
     memset(g.stage_mask_buffer, 0, sizeof g.stage_mask_buffer);
-    memset(g.stage_vram_buffer, 0, 64);                  /* the original's block ended inside the buffer: its first 64 bytes */
+    memset(g.stage_vram_buffer, 0, 64);                 /* the block ends at $3D3F: the buffer's first 64 bytes */
     memset(g.column_hit, 0, sizeof g.column_hit);
     memset(g.column_row, 0, sizeof g.column_row);
     memset(g.column_x, 0, sizeof g.column_x);
@@ -129,7 +129,7 @@ void game_ram_clear(void)
  * @routine 0046:375 ResetGameState
  * WHAT IT DOES: Starts over from nothing: display off, the colours' first entries black, the level pointer and all game
  * RAM zero, then a blank screen.
- * HOW: The first wait is the blank with the display off; then colours 0 and 256 black and the game's RAM cleared
+ * HOW: The first wait is the blank with the display off; then colours 0 and $100 black and the game's RAM cleared
  * (game_ram_clear); then screen_clear, which waits once more.
  */
 WaitRun game_reset(void)

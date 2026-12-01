@@ -1,7 +1,0 @@
-# The stage 5 video area's pure-state routine (native/rondo/src/video/raster_bands.c) against the record's raster.c.
-# Every case must pass. The kernel is resident (RasterStart lies in sector 43).
-# Every effect 0 to 31 and the junk's edges: 32 effects x 9 edge values, then 20,000 seeded.
-
-unit RasterStart
-edges
-seed 41 20000

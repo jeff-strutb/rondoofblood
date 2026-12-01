@@ -14,6 +14,7 @@
 #include "system/start.h"
 #include "system/state.h"
 #include "system/wait.h"
+#include "video/object_sprites.h"
 #include "video/video.h"
 
 static unsigned wait_left;              /* the updates the running wait still has to go (0: none running) */
@@ -84,9 +85,7 @@ static WaitRun frame_logic(void)
         logic_at = 3;
         /* fall through */
     default:
-        run = overlay_per_frame(2);
-        if (run == WAIT_ON)
-            return run;
+        object_sprites_write();         /* the frame's last call: the sprite writer's bank is mapped for it, in every scene and stage */
         break;
     }
     logic_at = 0;

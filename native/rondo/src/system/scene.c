@@ -10,7 +10,7 @@
 #include "system/scene.h"
 
 #define STEPS_MAX 64
-#define WINDOW_BASE 0x8000u             /* the first window's address, which the original's pointers into the scene hold */
+#define WINDOW_BASE (32u * 1024u)             /* the first window's address, which the original's pointers into the scene hold */
 #define TILE_COPY_BYTES 0x1400u
 #define SCENE_OVERLAY_BANK 4            /* the bank the tile copy goes to (SceneCopyTo's window is mapped to it) */
 #define TILE_COPY_WINDOW 2              /* and comes from the third window (SceneCopyFrom) */

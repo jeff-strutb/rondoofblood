@@ -28,8 +28,8 @@
 #define BANK_SHIFT_LIMIT 0x30
 #define BANK_SHIFT 0x18
 #define BANK_REPLACEMENT 0x31           /* bank 0, when the idle flag's bit 0 is set */
-#define SOURCE_FIRST 0xA000u            /* the source address lies in the two windows above the scene's first */
-#define SOURCE_LIMIT 0xE000u
+#define SOURCE_FIRST (40u * 1024u)            /* the source address lies in the two windows above the scene's first */
+#define SOURCE_LIMIT (56u * 1024u)
 #define BLOCK_WORDS 16u
 
 static uint16_t write_at;               /* the video memory's write address now */

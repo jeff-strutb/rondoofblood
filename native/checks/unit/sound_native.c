@@ -187,6 +187,9 @@ void nat_sound_begin(uint8_t stage, uint8_t character)
     stage_now = stage;
     character_now = character;
     memset(&m, 0, sizeof m);
+    m.kind = MSG_RESET;                         /* the whole driver cleared, as machine_reset clears the record's RAM */
+    send(m);
+    memset(&m, 0, sizeof m);
     m.kind = MSG_INIT;
     send(m);
     memset(&m, 0, sizeof m);

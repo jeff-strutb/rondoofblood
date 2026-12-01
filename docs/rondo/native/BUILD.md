@@ -244,3 +244,14 @@ initializer element is not constant` (`ADDR_OF8`, a comma expression, used in a 
 `stage0c_objects_c.c:44:49`); (2) `native/checks/unit/unit_math.c`: `native/rondo/src/system/state.h:232:3: error:
 conflicting types for 'SoundState'; have 'struct SoundState'` against `src/rondo/include/ramtypes.h:735:3` (and a second
 conflict, `HitboxPos`, `ramtypes.h:990`). Reverted both merges; sent to `n-harness`.
+
+### Unit harness third build (2026-11-30): the record does not compile on gcc, reverted
+
+`n-harness`'s fix (record compiled with `-std=c11 -O2 -w`, native adapters in `unit_math_native.c`; merge `26a88c49`):
+`build.py` (`cpu-run -j 8 -m 4G`) starts `compiling 300 record files, 4 native files, 9 harness files` and fails the same three
+record files (`stage0c_objects_c.c`, `stage_c_census.c`, `stage_programs_census.c`) with `access.h:33:25: error: initializer
+element is not constant`, with those flags and also with `-Wall -Wextra`, run by hand on `cc` (gcc 15.2.0). The cause is
+the compiler, not the flags: `tools/rondo/ccheck.py` on this machine fails on 341 files with `-Werror=sometimes-uninitialized:
+no option -Wsometimes-uninitialized` (a clang option), so the record is certified with clang, whose constant folding
+accepts `ADDR_OF8`'s `sizeof` comma expression in a static initializer; gcc rejects it. No clang is installed here
+(`command -v clang`: none). Reverted. Needs: clang (or a gcc that accepts it) on this machine, which needs Jeff (sudo).

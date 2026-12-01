@@ -1,0 +1,733 @@
+/*
+ * player_air.c: Richter in the air: the jump, the knock-back, the fall, and the landings that end them (states 3, 11 and 12
+ * the air, 4 the fall, 10 the landing crouch).
+ *
+ * The air's steps (state 3): 0 a plain jump or knock-back, 1 an attack in the air, 2 the fall after an item crash's hurt
+ * jump, 3 the flicker that ends it. The fall (state 4) has step 0, plain, and step 1, attacking. A landing is by the column
+ * of the floor read under him (player_land_on_column), or by a marked floor or marked ground under his feet, which puts him on
+ * the climb beside it.
+ */
+#include <stdbool.h>
+#include <stdint.h>
+
+#include "audio/audio.h"
+#include "player/player_air.h"
+#include "player/player_internal.h"
+
+enum {
+    FRAME_AIR_ATTACK_END = 0x12,        /* the frame he shows when an attack in the air ends */
+    DEBRIS_BIT = 0x08,                  /* a column read under him is marked for debris */
+    SOUND_DEBRIS = 0x23,
+    SCRIPT_DEBRIS = 0x08,
+    KIND_CLEARED_BY_DEBRIS = 1,         /* the kind the debris clears from slots 1 and 2 */
+    DEBRIS_BELOW = 0x10,                /* the burst is made this far below him */
+    SCRIPT_AFTER_DEBRIS_SLOT = 7,       /* where the loop's count stands after the script's start */
+    MARK_FROM_ROW = 0x10,               /* ground under the feet counts once he is this far down the screen */
+    MARK_BITS = 0x24,
+    MARK_ALWAYS = 0x20,
+    MARKED_LIFT = 0x08,
+    STEP_PLAIN = 0, STEP_ATTACK = 1, STEP_HURT_FALL = 2, STEP_HURT_END = 3,
+    FALL_ATTACK_VY_HI = 0x03, FALL_ATTACK_DRIFT = 4, FALL_NO_DRIFT = 0xFF,
+    FALL_PULL_LO = 0x48,                /* the fall's own pull a frame, low byte (the jump's is player_fall_gravity's) */
+    FALL_TOP_SPEED = 7,                 /* Y speed high byte at which the fall stops speeding up, and a landing is hard */
+    TURN_UNTIL_BAND = 3,                /* the pad's turn in the air works while the animation is before this step */
+    KNOCK_BAND = 2, KNOCK_TIMER_LIMIT = 8,
+    SCRIPT_HURT_FALL_END = 0x0C, HURT_FALL_TIMER = 0x40,
+    SCRIPT_FLICKER_END = 0x09, FLICKER_END_HIT_TIMER = 0x28, FLICKER_SHORT_HIT_TIMER = 1,
+    KIND_SHORT = 0x11, KIND_NEXT_STEP = 0x0D, SLOT_FIVE = 5,
+    SOUND_LAND = 0x02,
+    ANIMATION_LAND_CROUCH = 0x07, ANIMATION_CROUCH_ATTACK_LAND = 0x06,
+    LAND_FORCE_FRAMES = 0x10, LAND_FORCE_PAD = 0x40, MARK_FORCE_FRAMES = 0x06,
+    PUSH_ON_FLOOR = 0x01,
+    JUMP_KNOCKED = 0x01, JUMP_WAY_FACED = 0x80,
+    FIRST_CLIMB_STATE = 5,
+    PROBE_RIGHT = 0x08, PROBE_LEFT = 0xF8, PROBE_NEAR = 0x0E, PROBE_DEEP = 0x1E, CLIMB_MARK = 0x04
+};
+
+/*
+ * @routine 01BA:68B RichterDebrisOnMarkedColumns
+ * WHAT IT DOES: When a column read under him is marked for debris (bit 3 of the first three): sound $23; each of slots 2 and
+ * 1 holding kind 1 is emptied, with script 8; a burst of debris 16 pixels below him.
+ * The scan of slots does not stop at slot 1: after the first it emptied the original's count stood at 7, so it went on down
+ * from 6 (slots 6 to 1), clearing any kind 1 it met, the whip's slot 3 among them.
+ * WAITS: no.
+ */
+void player_debris_on_marked_columns(void)
+{
+    Object *o = richter();
+    uint8_t slot, y_lo, y_hi;
+    unsigned moved;
+
+    if (!((g.column_hit[0] | g.column_hit[1] | g.column_hit[2]) & DEBRIS_BIT))
+        return;
+    sound_play(SOUND_DEBRIS);
+    for (slot = 2; slot != 0; slot--) {
+        if (g.objects[slot].kind != KIND_CLEARED_BY_DEBRIS)
+            continue;
+        object_clear(slot);
+        player_start_hit_script(SCRIPT_DEBRIS);
+        slot = SCRIPT_AFTER_DEBRIS_SLOT;
+    }
+    y_lo = o->y_lo;
+    y_hi = o->y_hi;
+    moved = (unsigned)y_lo + DEBRIS_BELOW;
+    o->y_lo = (uint8_t)moved;
+    o->y_hi = (uint8_t)(y_hi + (moved >> 8));
+    start_debris_burst(PLAYER_SLOT, 0);
+    o->y_hi = y_hi;
+    o->y_lo = y_lo;
+}
+
+/*
+ * @routine 01BA:3A4 RichterOnMarkedUnderFeet
+ * WHAT IT DOES: Whether the ground under his feet is marked, once he is $10 down the screen: a read under his soles with
+ * bit 5 set, or with bit 2 set while the direction held for an item's use (down) is held. *row is the row, in its tile, where
+ * the read met it.
+ * WAITS: no.
+ */
+bool player_on_marked_under_feet(uint8_t *row)
+{
+    uint8_t answer;
+
+    if (richter()->y_lo < MARK_FROM_ROW)
+        return false;
+    answer = (uint8_t)(player_read_under_feet(row) & MARK_BITS);
+    if (answer == 0)
+        return false;
+    if (answer & MARK_ALWAYS)
+        return true;
+    return (g.pad_held & PAD_DOWN_HELD) != 0;
+}
+
+/*
+ * @routine 01BA:31F RichterAirTurnSpeed
+ * WHAT IT DOES: After a turn in the air, unless attacking (step 1): the turn's X speed by facing.
+ * WAITS: no.
+ */
+static void air_turn_speed(void)
+{
+    Object *o = richter();
+    uint16_t speed;
+
+    if (SUBSTATE(o) == STEP_ATTACK)
+        return;
+    speed = player_table16(PT_AIR_TURN_SPEEDS, o->facing_left);
+    o->vx_lo = (uint8_t)speed;
+    o->vx_hi = (uint8_t)(speed >> 8);
+}
+
+/* A turn in the air counted, and he faces the way given. */
+static void air_turn_to(uint8_t facing_left)
+{
+    g.player_field_c6++;
+    richter()->facing_left = facing_left;
+}
+
+/*
+ * @routine 01BA:338 RichterAirTurnFacingLeft
+ * WHAT IT DOES: Still in the air facing left: left held gives the turn's speed; right held turns him right, counts the turn
+ * (g.player_field_c6) and gives it.
+ * WAITS: no.
+ */
+static void air_turn_facing_left(void)
+{
+    if (g.pad_held & PAD_LEFT_BIT) {
+        air_turn_speed();
+    } else if (g.pad_held & PAD_RIGHT_BIT) {
+        air_turn_to(0);
+        air_turn_speed();
+    }
+}
+
+/*
+ * @routine 01BA:308 RichterAirTurnStill
+ * WHAT IT DOES: In the air with no X speed: as RichterAirTurnFacingLeft when he faces left; facing right, right held gives
+ * the turn's speed, left held turns him left, counts it and gives it.
+ * WAITS: no.
+ */
+static void air_turn_still(void)
+{
+    if (richter()->facing_left != 0) {
+        air_turn_facing_left();
+    } else if (g.pad_held & PAD_RIGHT_BIT) {
+        air_turn_speed();
+    } else if (g.pad_held & PAD_LEFT_BIT) {
+        air_turn_to(1);
+        air_turn_speed();
+    }
+}
+
+/*
+ * @routine 01BA:34B RichterAirControl
+ * WHAT IT DOES: The pad's turn in the air: with no X speed, as RichterAirTurnStill; moving one way while facing the other,
+ * the pad held the way he moves turns him to face it, counts the turn (g.player_field_c6), and with the jump button held
+ * gives the turn's speed.
+ * WAITS: no.
+ */
+void player_air_control(void)
+{
+    Object *o = richter();
+
+    if ((o->vx_hi | o->vx_lo) == 0) {
+        air_turn_still();
+        return;
+    }
+    if (!(o->vx_hi & 0x80)) {
+        if (o->facing_left != 0 || !(g.pad_held & PAD_LEFT_BIT))
+            return;
+        o->facing_left = 1;
+    } else {
+        if (o->facing_left == 0 || !(g.pad_held & PAD_RIGHT_BIT))
+            return;
+        o->facing_left = 0;
+    }
+    g.player_field_c6++;
+    if (g.pad_held & PAD_JUMP_BIT)
+        air_turn_speed();
+}
+
+/*
+ * @routine 01BA:475 RichterAirAttack
+ * WHAT IT DOES: Starts an attack in the air: its animation by the attack's kind, then as RichterAttackWithAnimation.
+ * WAITS: no.
+ */
+void player_air_attack(void)
+{
+    player_pad_overrides_off();
+    player_attack_with_animation(player_table8(PT_AIR_ATTACK_ANIMATIONS, g.attack_kind));
+}
+
+/*
+ * @routine 01BA:1DD RichterFallAttacking
+ * WHAT IT DOES: The floor goes from under an attack: the attack's animation in the air, then, while that runs, a fall at step
+ * 1 with Y speed $0300 and the drift after 4 frames; once it has ended, an ordinary fall.
+ * WAITS: no.
+ */
+void player_fall_attacking(void)
+{
+    Object *o = richter();
+
+    player_pad_overrides_off();
+    ANIMATION(o) = player_table8(PT_AIR_ATTACK_ANIMATIONS, g.attack_kind);
+    if (player_animation_ended_after_tick()) {
+        player_to_fall();
+        return;
+    }
+    o->state = STATE_FALL;
+    SUBSTATE(o) = STEP_ATTACK;
+    o->vy_lo = 0;
+    o->vy_hi = FALL_ATTACK_VY_HI;
+    FALL_DRIFT_DELAY(o) = FALL_ATTACK_DRIFT;
+    player_stop_x();
+}
+
+/*
+ * @routine 01BA:211 RichterDownOnFirstColumnFloor
+ * WHAT IT DOES: Says whether, with down held and not rising, the columns read have a floor at the first column that answers 0.
+ * Nothing in the record is known to reach it.
+ * WAITS: no.
+ */
+bool player_down_on_first_column_floor(void)
+{
+    uint8_t column;
+
+    if (!(g.pad_held & PAD_DOWN_HELD) || (richter()->vy_hi & 0x80))
+        return false;
+    player_read_columns();
+    if (!player_floor_check(&column))
+        return false;
+    if (player_solid_under_column(column) != 0)
+        return false;
+    return column == 0;
+}
+
+/*
+ * The landing check the states in the air make: the columns are read, and a floor whose column answers 0 (solid to stand on)
+ * is landed on, at that column.
+ */
+static bool air_landing(uint8_t *column)
+{
+    player_read_columns();
+    if (!player_floor_check(column))
+        return false;
+    return player_solid_under_column(*column) == 0;
+}
+
+/* A mark (bit 2) read below him at his X plus dx, the row his Y plus dy. A row off the screen reads as nothing. */
+static bool mark_beside(uint8_t dx, uint8_t dy)
+{
+    Object *o = richter();
+    unsigned row = (unsigned)o->y_lo + dy;
+
+    if (row > 0xFF)
+        return false;
+    return (player_read_below((uint8_t)(o->x_lo + dx), (uint8_t)row) & CLIMB_MARK) != 0;
+}
+
+/* The state, frame and animation a landing on a marked floor takes, by the index (facing, or facing plus 2 for the other side). */
+static void climb_land_set(uint8_t at)
+{
+    Object *o = richter();
+
+    o->frame = player_table8(PT_CLIMB_LAND_FRAMES, at);
+    o->state = player_table8(PT_CLIMB_LAND_STATES, at);
+    ANIMATION(o) = player_table8(PT_CLIMB_LAND_ANIMATIONS, at);
+}
+
+/* The same landing while attacking: the state, and the attack's animation for that climb, which is stepped. */
+static void climb_land_attacking(uint8_t at)
+{
+    Object *o = richter();
+    uint8_t pair;
+
+    o->state = player_table8(PT_CLIMB_LAND_STATES, at);
+    pair = (uint8_t)((o->state - FIRST_CLIMB_STATE) >> 1);
+    ANIMATION(o) = player_table8(PT_CLIMB_LAND_ATTACK_ANIMATIONS, (uint8_t)((g.attack_kind << 1) + pair));
+    player_animation_tick();
+}
+
+/* Into the climb on the right side (entered also for a climb the other probe found): an ordinary landing unless
+   g.climb_land_facing is 0; at step 1 (an attack) he is moved and the attack goes on. */
+static void climb_land_right(void)
+{
+    Object *o = richter();
+    uint8_t move;
+
+    if (g.climb_land_facing != 0) {
+        player_land();
+        return;
+    }
+    move = player_table8(PT_CLIMB_LAND_STEPS_RIGHT, g.column_x[0]);
+    if (SUBSTATE(o) == STEP_ATTACK) {
+        o->x_lo = (uint8_t)(o->x_lo + move);
+        climb_land_attacking(o->facing_left);
+        return;
+    }
+    player_move_stopped(move);
+    climb_land_set(o->facing_left);
+}
+
+/* Into the climb on the left side. */
+static void climb_land_left(void)
+{
+    Object *o = richter();
+    uint8_t move = player_table8(PT_CLIMB_LAND_STEPS_LEFT, g.column_x[0]);
+
+    if (SUBSTATE(o) == STEP_ATTACK) {
+        o->x_lo = (uint8_t)(o->x_lo + move);
+        climb_land_attacking((uint8_t)(o->facing_left + 2));
+        return;
+    }
+    player_move_stopped(move);
+    climb_land_set((uint8_t)(o->facing_left + 2));
+}
+
+/* What both landings on a mark do once his Y is set: the landing's sound when knocked back or falling at full speed (and the
+   pad forced for 6 frames), he may go above the map, he is stopped; then a mark below him a step to either side puts him on
+   the climb that way; otherwise an ordinary landing. */
+static void land_on_mark(void)
+{
+    Object *o = richter();
+
+    if ((g.jump_kind & JUMP_KNOCKED) || o->vy_hi == FALL_TOP_SPEED) {
+        player_replace_slots_one_two();
+        sound_play(SOUND_LAND);
+        PAD_FORCE_FRAMES(o) = MARK_FORCE_FRAMES;
+        PAD_FORCED(o) = 0;
+    }
+    g.jump_kind = 0;
+    g.may_leave_top = 1;
+    g.climb_land_facing = 0;
+    player_stop_moving();
+    o->x_frac = 0;
+    o->y_frac = 0;
+    if (mark_beside(PROBE_RIGHT, PROBE_NEAR)) {
+        climb_land_right();
+        return;
+    }
+    if (mark_beside(PROBE_LEFT, PROBE_NEAR)) {
+        climb_land_left();
+        return;
+    }
+    g.climb_land_facing = o->facing_left;
+    /* The record reads this third probe on the left side, deeper down, and goes into the climb on the right side with it
+       (an ordinary landing if he faces left, since the facing is kept in g.climb_land_facing). */
+    if (mark_beside(PROBE_LEFT, PROBE_DEEP)) {
+        climb_land_right();
+        return;
+    }
+    if (o->facing_left == 1)
+        climb_land_left();
+    else
+        player_land();
+}
+
+/*
+ * @routine 01BA:522 RichterLandOnMarked
+ * WHAT IT DOES: Lands on a marked floor: stands on it (the first column's row), sounds the landing when knocked back or at
+ * full fall speed (and forces the pad for 6 frames), lets him go above the map, stops him; then a mark below him a step to
+ * either side puts him on the climb that way, at its tile's edge, going on with the attack if he was attacking; otherwise an
+ * ordinary landing.
+ * WAITS: no.
+ */
+void player_land_on_marked(void)
+{
+    Object *o = richter();
+
+    o->y_lo = (uint8_t)(o->y_lo - g.column_row[0]);
+    land_on_mark();
+}
+
+/*
+ * @routine 01BA:514 RichterLandOnMarkedFeet
+ * WHAT IT DOES: Lands on the mark under his feet: his Y set 8 below where the read met it (`row`, the read's row in its
+ * tile), then as RichterLandOnMarked from its sound on.
+ * WAITS: no.
+ */
+void player_land_on_marked_feet(uint8_t row)
+{
+    Object *o = richter();
+
+    o->y_lo = (uint8_t)(o->y_lo + MARKED_LIFT - row);
+    land_on_mark();
+}
+
+/*
+ * @routine 01BA:4E9 RichterLandAttacking
+ * WHAT IT DOES: Lands while attacking: state 0, the attack going on in the standing attack's animation for its kind; stands
+ * when it has ended, else stops.
+ * WAITS: no.
+ */
+void player_land_attacking(void)
+{
+    Object *o = richter();
+
+    player_pad_overrides_off();
+    g.jump_kind = 0;
+    o->state = STATE_STAND;
+    ANIMATION(o) = player_table8(PT_LAND_ATTACK_ANIMATIONS, g.attack_kind);
+    if (player_animation_ended_after_tick())
+        player_stand();
+    else
+        player_stop_moving();
+}
+
+/*
+ * @routine 01BA:485 RichterLandHard
+ * WHAT IT DOES: A hard landing, at full fall speed or out of a knock-back: slots 1 and 2 to kind 4; an attack lands as
+ * RichterLandAttacking; else sound 2 and the landing crouch (state 10, animation 7), a knock-back sliding on backward unless
+ * pushed; at step 1 (an attack's step), the crouch's animation while it runs, then a plain crouch (state 2) with down forced
+ * for 16 frames.
+ * WAITS: no.
+ */
+void player_land_hard(void)
+{
+    Object *o = richter();
+    uint8_t jump_kind;
+
+    player_pad_overrides_off();
+    player_replace_slots_one_two();
+    if (g.attack_kind != 0) {
+        player_land_attacking();
+        return;
+    }
+    sound_play(SOUND_LAND);
+    if (SUBSTATE(o) == STEP_ATTACK) {
+        ANIMATION(o) = ANIMATION_CROUCH_ATTACK_LAND;
+        if (!player_animation_ended_after_tick()) {
+            o->state = STATE_CROUCH;
+            player_stop_moving();
+            PAD_FORCE_FRAMES(o) = LAND_FORCE_FRAMES;
+            PAD_FORCED(o) = LAND_FORCE_PAD;
+            return;
+        }
+    }
+    o->state = STATE_LAND_CROUCH;
+    SUBSTATE(o) = 0;
+    player_animation_set(ANIMATION_LAND_CROUCH);
+    jump_kind = g.jump_kind;
+    g.jump_kind = 0;
+    if (!(jump_kind & JUMP_KNOCKED) || (g.player_push & PUSH_ON_FLOOR)) {
+        player_stop_moving();
+        return;
+    }
+    o->vy_lo = 0;
+    o->vy_hi = 0;
+    player_knock_speed_x(o->facing_left);
+}
+
+/*
+ * @routine 01BA:457 RichterLand
+ * WHAT IT DOES: Lands: hard at full fall speed; attacking, as RichterLandAttacking; out of a jump the way he faced, or any
+ * plain jump, he stands; out of a knock-back, hard.
+ * WAITS: no.
+ */
+void player_land(void)
+{
+    Object *o = richter();
+
+    if (o->vy_hi == FALL_TOP_SPEED) {
+        player_land_hard();
+        return;
+    }
+    if (SUBSTATE(o) == STEP_ATTACK) {
+        player_land_attacking();
+        return;
+    }
+    if (!(g.jump_kind & JUMP_WAY_FACED) && g.jump_kind != 0) {
+        player_land_hard();
+        return;
+    }
+    player_stand();
+}
+
+/*
+ * @routine 01BA:451 RichterLandOnColumn
+ * WHAT IT DOES: Lands on the floor at a column: lifted out of it, g.whip_struck cleared, then as RichterLand.
+ * WAITS: no.
+ */
+void player_land_on_column(uint8_t column)
+{
+    player_lift_by_column(column);
+    g.whip_struck = 0;
+    player_land();
+}
+
+/* The marked floor, or marked ground under his feet, that lands him on the climb beside it. True when he landed. */
+static bool air_marked_landing(void)
+{
+    uint8_t row = 0;
+
+    if (player_on_marked_floor()) {
+        player_land_on_marked();
+        return true;
+    }
+    if (player_on_marked_under_feet(&row)) {
+        player_land_on_marked_feet(row);
+        return true;
+    }
+    return false;
+}
+
+/* What the air's steps 0 and 1 do about the floor while he is not rising: the landings, and the debris. True when he landed. */
+static bool air_floor(void)
+{
+    uint8_t column;
+
+    if (richter()->vy_hi & 0x80)
+        return false;
+    if (air_landing(&column)) {
+        player_land_on_column(column);
+        return true;
+    }
+    if (air_marked_landing())
+        return true;
+    player_debris_on_marked_columns();
+    return false;
+}
+
+/*
+ * @routine 01BA:163 RichterStateFall
+ * WHAT IT DOES: State 4, falling: lands on a floor whose column answers 0; once OBJ_FALL_DRIFT_DELAY runs out drifts by
+ * facing; debris on marked columns; lands on a marked floor or marked ground; gravity at $48 a frame to $0700; at step 0 the
+ * item may be used (an attack in the air), at step 1 (attacking) the attack runs to its end, frame $12, step 0.
+ * WAITS: no.
+ */
+void player_state_fall(void)
+{
+    Object *o = richter();
+    uint8_t column;
+    uint16_t speed;
+    unsigned pull;
+
+    if (air_landing(&column)) {
+        player_land_on_column(column);
+        return;
+    }
+    if (FALL_DRIFT_DELAY(o) != 0 && --FALL_DRIFT_DELAY(o) == 0) {
+        speed = player_table16(PT_FALL_DRIFT_SPEEDS, o->facing_left);
+        o->vx_lo = (uint8_t)speed;
+        o->vx_hi = (uint8_t)(speed >> 8);
+    }
+    player_debris_on_marked_columns();
+    if (air_marked_landing())
+        return;
+    pull = (unsigned)o->vy_lo + FALL_PULL_LO;
+    o->vy_lo = (uint8_t)pull;
+    o->vy_hi = (uint8_t)(o->vy_hi + (pull >> 8));
+    if (!(o->vy_hi & 0x80) && o->vy_hi >= FALL_TOP_SPEED)
+        o->vy_lo = 0;
+    if (SUBSTATE(o) == STEP_PLAIN) {
+        player_note_item_press();
+        if (player_use_item())
+            player_air_attack();
+        return;
+    }
+    if (!player_animation_wait())
+        return;
+    o->frame = FRAME_AIR_ATTACK_END;
+    SUBSTATE(o) = STEP_PLAIN;
+    g.attack_kind = 0;
+}
+
+/*
+ * @routine 01BA:256 RichterAirStep1
+ * WHAT IT DOES: The air's step 1, an attack in the air: the pad's turn if he has not turned and his animation is before step
+ * 3; while falling, the landings and the debris; gravity; when the attack's animation ends, frame $12, step 0, no attack.
+ * WAITS: no.
+ */
+static void air_step1(void)
+{
+    Object *o = richter();
+
+    if (g.player_field_c6 == 0 && ANIMATION_AT(o) < TURN_UNTIL_BAND)
+        player_air_control();
+    if (air_floor())
+        return;
+    player_fall_gravity();
+    if (!player_animation_wait())
+        return;
+    g.attack_kind = 0;
+    o->frame = FRAME_AIR_ATTACK_END;
+    SUBSTATE(o) = STEP_PLAIN;
+}
+
+/* Whether a new press of the jump button is a knock-back now: in a plain jump (jump kind 0) not carrying him the way he faces,
+   while the animation is at its step 0 with the frame's timer below 8, or at its step 1. */
+static bool knock_back_pressed(void)
+{
+    Object *o = richter();
+    bool backward = true;
+
+    if (g.jump_kind != 0)
+        return false;
+    if (o->vx_hi != 0) {
+        /* Bit 2 of the high byte stands for the way he moves (a left speed has all its high bits set); against the facing
+           it is backward. */
+        backward = (((o->vx_hi >> 2) ^ o->facing_left) & 1) != 0;
+    }
+    if (!backward || ANIMATION_AT(o) >= KNOCK_BAND)
+        return false;
+    if (ANIMATION_AT(o) != 1 && ANIMATION_TIMER(o) >= KNOCK_TIMER_LIMIT)
+        return false;
+    return (g.pad_pressed & PAD_JUMP_BIT) != 0;
+}
+
+/*
+ * @routine 01BA:3E6 RichterAirStep0
+ * WHAT IT DOES: The air's step 0: in a plain jump not carrying him the way he faces, within the first moments of the
+ * animation, a new press of the jump button is a knock-back (RichterKnockBack); otherwise the pad's turn if he has not turned,
+ * the landings and the debris while falling as RichterAirStep1, gravity, the animation, and the item's use (an attack in the
+ * air).
+ * WAITS: no.
+ */
+static void air_step0(void)
+{
+    if (knock_back_pressed()) {
+        player_knock_back();
+        return;
+    }
+    if (g.player_field_c6 == 0)
+        player_air_control();
+    if (air_floor())
+        return;
+    player_fall_gravity();
+    player_animation_tick();
+    player_note_item_press();
+    if (player_use_item())
+        player_air_attack();
+}
+
+/*
+ * @routine 01BA:29E RichterAirStep2
+ * WHAT IT DOES: The air's step 2: falls with gravity until the animation ends; then script $0C, the animation timer $40, no
+ * speed, and step 3.
+ * WAITS: no.
+ */
+static void air_step2(void)
+{
+    Object *o = richter();
+
+    player_fall_gravity();
+    if (!player_animation_wait())
+        return;
+    player_start_hit_script(SCRIPT_HURT_FALL_END);
+    ANIMATION_TIMER(o) = HURT_FALL_TIMER;
+    player_stop_moving();
+    SUBSTATE(o)++;
+}
+
+/*
+ * @routine 01BA:2B5 RichterAirStep3
+ * WHAT IT DOES: The air's step 3: shows one of two frames by bit 1 of the timer (OBJ_HURT_TIMER, here counting down from $40)
+ * and counts it down; at its end script 9, the hit timer 1 ($28 unless slot 5 holds kind $11), the item's first use set, the
+ * item's animation, step 0 (1 when slot 5 holds kind $0D), and the hitbox on.
+ * WAITS: no.
+ */
+static void air_step3(void)
+{
+    Object *o = richter();
+
+    o->frame = player_table8(PT_AIR_STEP3_FRAMES, (ANIMATION_TIMER(o) >> 1) & 1);
+    if (--ANIMATION_TIMER(o) != 0)
+        return;
+    player_start_hit_script(SCRIPT_FLICKER_END);
+    HIT_TIMER(o) = FLICKER_SHORT_HIT_TIMER;
+    if (g.objects[SLOT_FIVE].kind != KIND_SHORT)
+        HIT_TIMER(o) = FLICKER_END_HIT_TIMER;
+    g.item_first_use = 1;
+    player_animation_set(player_table8(PT_AIR_STEP3_ANIMATIONS, ITEM_IN_HAND));
+    SUBSTATE(o) = 0;
+    o->hitbox_on = 1;
+    if (g.objects[SLOT_FIVE].kind == KIND_NEXT_STEP)
+        SUBSTATE(o)++;
+}
+
+/*
+ * @routine 01BA:3BD RichterStateAir
+ * WHAT IT DOES: States 3, 11 and 12, in the air: runs the step's handler (the four words of the original's table by step).
+ * WAITS: no.
+ */
+void player_state_air(void)
+{
+    switch (SUBSTATE(richter())) {
+    case STEP_PLAIN:
+        air_step0();
+        break;
+    case STEP_ATTACK:
+        air_step1();
+        break;
+    case STEP_HURT_FALL:
+        air_step2();
+        break;
+    default:
+        air_step3();
+        break;
+    }
+}
+
+/*
+ * @routine 01BA:65E RichterStateLandCrouch
+ * WHAT IT DOES: State 10, the crouch a hard landing ends in: falls if the footing goes; else stands on the floor (stopped at a
+ * ledge) and, when the animation ends, crouches (state 2, step 0).
+ * WAITS: no.
+ */
+void player_state_land_crouch(void)
+{
+    Object *o = richter();
+
+    player_read_columns();
+    if (player_has_no_footing()) {
+        player_to_fall();
+        FALL_DRIFT_DELAY(o) = FALL_NO_DRIFT;
+        return;
+    }
+    player_land_on_floor();
+    if (player_ledge_check())
+        player_stop_x();
+    if (!player_animation_wait())
+        return;
+    player_stop_x();
+    o->state = STATE_CROUCH;
+    SUBSTATE(o) = 0;
+}

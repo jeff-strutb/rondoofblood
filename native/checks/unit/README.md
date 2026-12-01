@@ -209,7 +209,7 @@ Built only when `native/rondo/src/audio` is in the tree (n-sound's branch, commi
 
 ## The stage 5 unit groups
 
-`cases/system/`, `cases/video/` and `cases/menu/` (the front end's object routines: `menu/object.c`, `scene_objects.c`, and `menu_unconverted.c`, whose stand-ins for `vram_*` and `glyph_object_step` mean the menu group is never linked with the real video area: only `video/raster_bands.c` is) hold a record-side file (`unit_system.c`, `unit_video.c`), a native-side file
+`cases/system/`, `cases/video/`, `cases/hud/` (`StageDemoPadStep`, against `hud/demo.c` only; the unit defines `pad_override`) and `cases/menu/` (the front end's object routines: `menu/object.c`, `scene_objects.c`, and `menu_unconverted.c`, whose stand-ins for `vram_*` and `glyph_object_step` mean the menu group is never linked with the real video area: only `video/raster_bands.c` is) hold a record-side file (`unit_system.c`, `unit_video.c`), a native-side file
 (`unit_*_native.c`, native headers only), and a case file each, written by the stage 5 session. `build.py` builds a group
 when both its files are in the tree and adds the native sources it tests (`system/mode_state.c`, `system/channels.c`;
 `video/raster_bands.c`), defining `HAVE_SYSTEM` or `HAVE_VIDEO` for `run.c`, which then finds the units by name and lists

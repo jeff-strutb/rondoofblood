@@ -77,3 +77,5 @@ WEAK void object_clear(unsigned slot) { static unsigned once; (void)slot; if (!o
 
 WEAK WaitRun stage_sequence_step(void) { static unsigned once; if (!once++) pending("stage_sequence_step", "the stage tick, n-sound"); return WAIT_DONE; }
 WEAK void object_stream_scroll_step(void) { static unsigned once; if (!once++) pending("object_stream_scroll_step", "the object core, n-object"); }
+
+WEAK void player_start(void) { static unsigned once; if (!once++) pending("player_start", "the player, n-front"); }

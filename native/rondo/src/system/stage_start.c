@@ -295,6 +295,7 @@ void object_clear_enemies(void);                       /* @routine 0046:28D Clea
 void object_spawn_stage_row(unsigned row);             /* the stage overlay's SpawnStageObject */
 void object_stream_full_walk(void);                    /* @routine 0046:53E StreamFullWalk */
 /* wanted from n-front (the player): @routine 024D:0CB PlayerStageStart. */
+void player_start(void);                            /* @routine 01B9:... RichterStart (the player program's start vector) */
 void player_stage_start(void);
 
 #define STAGE_RECORD_SHIFT 2            /* the object records are four bytes a section */
@@ -409,9 +410,7 @@ WaitRun stage_sub_start(void)
         at = 2;
     }
     if (at == 2) {
-        run = player_objects();                    /* the player program's objects, $A003 */
-        if (run == WAIT_ON)
-            return run;
+        player_start();                             /* the player program's start (RichterStart), the vector at its third entry */
         set_up_stage_objects();
         g.paused = 0;
         g.fade_active = 0;

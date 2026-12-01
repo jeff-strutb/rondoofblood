@@ -82,3 +82,23 @@ Blocked until Jeff supplies them; any run that needs one is recorded here as blo
 
 Not run: the extractor (needs `flac`, which is not on this machine, per `n-setup`). The `flac` encoder is a new blocker for
 the extractor's CD audio. The run printed no `updates N pictures N` line.
+
+### Extractor, `--no-audio` (2026-11-30, `bd3ba6d7`)
+
+`~/.claude/bin/cpu-run -j 2 -m 2G -- python3 -I native/rondo/tools/extract_assets.py "references/Akumajou Dracula X - Chi no Rondo (Japan)" "references/[BIOS] Super CD-ROM System (Japan) (En) (v3.0).pce" --no-audio`
+Exit 0; every input passed its SHA-1 check and track 02's first sector check (0xF32) did not refuse. Written to
+`native/rondo/assets` (ignored by `native/rondo/.gitignore`; `git status` clean):
+
+| Output | Count | Bytes |
+|---|---:|---:|
+| `data/*.bin` | 382 files | 7,677,952 |
+| `adpcm/*.adpcm` | 61 files | 6,557,696 |
+| `cdda/tracks.csv` | 1 (no FLAC: `--no-audio`) | 717 |
+| `font/16.bin`, `font/12.bin` | 2 files, empty | 4 |
+| `manifest.csv` | 832 rows | |
+
+Said by the extractor, not refused: `adpcm: 54 of 54 records name sectors on track 02 (0 skipped)`; `adpcm_stream: 7 of 13
+records name sectors on track 02 (6 skipped)`; both fonts empty because `tools/glyphs.csv` is empty (`n-setup`'s open
+item, INVENTORY.md section 6). The manifest's 832 rows are 446 file rows (382 + 61 + 1 + 2) and 386 further rows whose
+first column reads `scene 0xNN read N` (op-list reads, 2 to 12 bytes each, with no file of their own); that column
+mixes the two kinds, which is for `n-setup` to tidy. The audio half (20 FLAC tracks) waits for `flac`.

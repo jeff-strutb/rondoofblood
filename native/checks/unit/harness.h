@@ -127,6 +127,8 @@ extern const Unit *const system_units[];
 extern const unsigned system_unit_count;
 extern const Unit *const video_units[];
 extern const unsigned video_unit_count;
+extern const Unit *const menu_units[];       /* cases/menu/unit_menu.c (HAVE_MENU) */
+extern const unsigned menu_unit_count;
 extern const Unit *const proof_units[];
 extern const unsigned proof_unit_count;
 

@@ -147,7 +147,11 @@ def main():
     groups = []
     here_cases = os.path.join(HERE, "cases")
     native_src = os.path.join(TOP, "native", "rondo", "src")
-    for name, files in (("system", ["system/mode_state.c", "system/channels.c"]), ("video", ["video/raster_bands.c"])):
+    for name, files in (("system", ["system/mode_state.c", "system/channels.c"]), ("video", ["video/raster_bands.c"]),
+                        # menu: menu_unconverted.c stands in for vram_read/vram_write/vram_fill/glyph_object_step, so
+                        # it must never be linked with the video/ area or glyph_objects.c: only raster_bands.c is
+                        ("menu", ["menu/object.c", "menu/scene_objects.c", "menu/menu_unconverted.c",
+                                  "system/channels.c"])):
         rec_c = os.path.join(here_cases, name, f"unit_{name}.c")
         nat_c = os.path.join(here_cases, name, f"unit_{name}_native.c")
         if os.path.exists(rec_c) and os.path.exists(nat_c):
@@ -156,7 +160,7 @@ def main():
             if missing:
                 sys.exit(f"build: the {name} units are here but {', '.join(missing)} is not")
             harness += [rec_c, nat_c]
-            native += srcs
+            native += [s for s in srcs if s not in native]
             groups.append(name)
             record_side_extra.append(rec_c)
     jobs = [(s, obj("rec", s)) for s in record] + [(s, obj("nat", s)) for s in native] + \

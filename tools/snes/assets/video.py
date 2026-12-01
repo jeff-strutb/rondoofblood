@@ -27,8 +27,11 @@ $31 when zIdleFlag ($202F) bit 0 is set, and banks $28-$2F drop by $18 when it i
 compares the model after the stage's loads with DUMP.video of tools/snes/measure.
 
     python3 tools/snes/assets/video.py explain DUMP STAGE [CHARACTER]
+    python3 tools/snes/assets/video.py section DUMP STAGE [CHARACTER]
 
-says how much of the dump's pattern memory some list accounts for: the load lists, and every
+runs the loads and then the one list the section's start runs, and compares.
+
+`explain` says how much of the dump's pattern memory some list accounts for: the load lists, and every
 list in the two tables of the overlay at $8000 (the shared one $9802 points at, numbers below
 $80; the stage's own, $80 and up).
 """
@@ -229,10 +232,42 @@ def explain(base, stage, character):
           f"the rest by $xx00: " + " ".join(f"{k:02X}:{c}" for k, c in sorted(blocks.items())))
 
 
+def run_numbered(v, memory, number):
+    """Run the list of that number: below $80 from the table $9802 points at, else the overlay's own."""
+    table = memory.bank[0x6C][0x1802] | memory.bank[0x6C][0x1803] << 8 if number < 0x80 else second_table(memory)
+    n = number & 0x7F
+    v.run_list(v.byte(table + 2 * n) | v.byte(table + 2 * n + 1) << 8)
+
+
+def section(base, stage, character):
+    """The stage's loads and then the list its section's start runs (sections.py), against the
+    pattern words ($1100 up) of a dump taken soon after the section starts."""
+    import sections
+    dump = open(base + ".ram", "rb").read()
+    video = open(base + ".video", "rb").read()
+    ram = dump[32 * 8192:33 * 8192]
+    m = disc.Memory()
+    v = Video(m, ram[0x2F])
+    m.start()
+    m.stage(stage, character)
+    got = [video[2 * i] | video[2 * i + 1] << 8 for i in range(0x8000)]
+    words = [i for i in range(0x1100, 0x8000) if v.vram[i] is not None]
+    before = sum(1 for i in words if v.vram[i] == got[i])
+    step = ram[0x82]
+    number = sections.Sections(m).start_list(step)
+    m.on_call = None
+    run_numbered(v, m, number)
+    words2 = [i for i in range(0x1100, 0x8000) if v.vram[i] is not None]
+    after = sum(1 for i in words2 if v.vram[i] == got[i])
+    print(f"{os.path.basename(os.path.dirname(base))} step {step}: start list {number:02X}; pattern words the same as the dump: "
+          f"{before} of {len(words)} after the loads, {after} of {len(words2)} with the start list")
+    return before, len(words), after, len(words2)
+
+
 def main():
-    if len(sys.argv) < 4 or sys.argv[1] not in ("check", "explain"):
+    if len(sys.argv) < 4 or sys.argv[1] not in ("check", "explain", "section"):
         sys.exit(__doc__)
-    {"check": check, "explain": explain}[sys.argv[1]](sys.argv[2], int(sys.argv[3], 16), int(sys.argv[4]) if len(sys.argv) > 4 else 0)
+    {"check": check, "explain": explain, "section": section}[sys.argv[1]](sys.argv[2], int(sys.argv[3], 16), int(sys.argv[4]) if len(sys.argv) > 4 else 0)
 
 
 if __name__ == "__main__":

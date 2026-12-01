@@ -9,8 +9,11 @@ as 16 rows of 16 screens (ExpandStageVramRuns, stage_vram_runs.c):
                         bit 7 marks a run's last byte; an $FF where a byte is expected ends
 
 The second picks the entry record (LoadStageEntry, stage_entry.s): where the scroll and the
-player start, the camera's mode and limits, the raster effect. Both tables' addresses are the
-operands of the routines that read them, so they are found in each stage's own overlay.
+player start, the camera's mode and limits, the raster effect.
+
+A section's start (StartStageLists, stage_start.s) also runs one VRAM list, by the first
+number, and starts one script, by the first number and the character. Every table's address
+is an operand of the routine that reads it, so each is found in the stage's own overlay.
 
     python3 tools/snes/assets/sections.py check DUMP STAGE [CHARACTER]
 
@@ -31,6 +34,8 @@ import disc  # noqa: E402
 BANK = 0x6B
 MAP_TABLE = re.compile(rb"\xa5\x82\x0a\xa8\xb9(..)\x85\x00\xb9..\x85\x01", re.S)
 ENTRY_TABLE = re.compile(rb"\x64\x9e\xa5\x83\x0a\xa8\xb9(..)\x85\x00\xb9..\x85\x01", re.S)
+# StartStageLists: ldx zField82 / lda LIST,x / jsr / jsr / lda zField82 / asl / clc / adc zCharacter / tax / lda SCRIPT,x
+START_LISTS = re.compile(rb"\xa6\x82\xbd(..)\x20..\x20..\xa5\x82\x0a\x18\x65\x9f\xaa\xbd(..)\xa2\x06", re.S)
 
 
 class Sections:
@@ -42,6 +47,11 @@ class Sections:
             raise ValueError("the stage overlay in bank $6B has no ExpandStageVramRuns or LoadStageEntry")
         self.maps_at = a.group(1)[0] | a.group(1)[1] << 8
         self.entries_at = b.group(1)[0] | b.group(1)[1] << 8
+        c = START_LISTS.search(code)
+        if not c:
+            raise ValueError("the stage overlay in bank $6B has no StartStageLists")
+        self.lists_at = c.group(1)[0] | c.group(1)[1] << 8
+        self.scripts_at = c.group(2)[0] | c.group(2)[1] << 8
 
     def byte(self, addr):
         if addr >> 13 != 4:
@@ -64,6 +74,14 @@ class Sections:
                 x += 1
                 if v & 0x80:
                     break
+
+    def start_list(self, step):
+        """The VRAM list a section's start runs (StartStageLists: list channel 0, once)."""
+        return self.byte(self.lists_at + step)
+
+    def start_script(self, step, character):
+        """The script a section's start puts in script slot 6."""
+        return self.byte(self.scripts_at + 2 * step + character)
 
     def maps(self):
         """Every map of the stage, {number: map}. The lists follow their table of pointers at once,

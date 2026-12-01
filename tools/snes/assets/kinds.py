@@ -6,8 +6,8 @@ cell's when a sprite frame does; its address alone does not say. For each stage,
 disc:
 
   background tiles   the tiles of the blocks of the stage's screens (maps.py, blocks.py):
-                     every screen any of the stage's level maps names (sections.py) that
-                     the block tables loaded with the stage hold; a map's 0 is an empty place
+                     every screen the stage's level maps name (sections.py); a map's 0
+                     is an empty place
   sprite cells       the cells of every part of every frame of the stage's sprite sets
                      (sprites.py), for the character given
 
@@ -30,24 +30,27 @@ import sprites  # noqa: E402
 import video  # noqa: E402
 
 STAGES = (0x00, 0x02, 0x04, 0x05, 0x06, 0x07, 0x08, 0x09, 0x0A, 0x0B, 0x0C, 0x0E, 0x10)
+# Maps whose sections bring their own block tables, loaded in the middle of the stage: forced in
+# the emulator without that load, the game builds no map for them (stage 0's second and third).
+OWN_LOAD = {(0x00, 1), (0x00, 2)}
 
 
-def background_words(memory):
+def background_words(memory, stage):
     """The VRAM words of every tile the stage's screens use, and the blocks they use. The screens
     are the ones the stage's level maps name (sections.py)."""
     mp = maps.Maps(memory)
     known = blocks.blocks(memory)
     used, words = set(), set()
-    named = sorted(set(b for one in sections.Sections(memory).maps().values() for b in one) - {0})
-    inside = (mp.first - mp.second) // 64
-    screens = [s for s in named if s < inside]      # 0 is a map's empty place
+    all_maps = sections.Sections(memory).maps()
+    held = {n: one for n, one in all_maps.items() if (stage, n) not in OWN_LOAD}
+    screens = sorted(set(b for one in held.values() for b in one) - {0})        # 0 is a map's empty place
     for s in screens:
         for row in mp.screen(s):
             used.update(row)
     for key in used:
         for w in known[key]:
             words.update(range((w & 0xFFF) * 16, (w & 0xFFF) * 16 + 16))
-    return {a for a in words if a < 0x8000}, used, len(screens), [s for s in named if s >= inside]
+    return {a for a in words if a < 0x8000}, used, len(screens), sorted(set(all_maps) - set(held))
 
 
 def sprite_words(memory):
@@ -73,7 +76,7 @@ def main():
         v = video.Video(m, 0)
         m.start()
         m.stage(stage, character)
-        bg, used, screens, outside = background_words(m)
+        bg, used, screens, outside = background_words(m, stage)
         sp, cells = sprite_words(m)
         kinds = collections.Counter()
         for one in [v] + list(video.tables(m, 0).values()):
@@ -86,7 +89,7 @@ def main():
         print(f"stage {stage:02X}: {screens} screens use {len(used)} of 512 blocks and {len(bg) // 16} tiles; "
               f"{cells} sprite cells; {len(bg & sp)} words named as both; list entries: "
               + ", ".join(f"{k} {c}" for k, c in sorted(kinds.items()))
-              + (f"; screens the maps name past the loaded tables: {outside}" if outside else ""))
+              + (f"; maps left out, whose sections load their own tables: {outside}" if outside else ""))
     print("all stages: " + ", ".join(f"{k} {c}" for k, c in sorted(total.items())))
 
 

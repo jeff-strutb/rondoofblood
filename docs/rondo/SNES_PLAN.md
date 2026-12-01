@@ -399,6 +399,21 @@ data go in the MSU-1's data file. Capacity is not a risk either way.
   game writes, and the sprite table made from the disc is the original's in
   every one.
 
+- **Every later map, in the emulator.** `tools/snes/scripts/pce/section_SS_M`
+  enters stage SS with its level map forced to M (zField82 poked while the
+  stage loads). Of the 34 later maps of the 13 stages, 32 are the original's
+  byte for byte, and their tilemaps hold the blocks the maps' screens have
+  (250 to 256 of 256 places). The two that are not are stage 0's second and
+  third: forced without their own load, the game builds no map at all.
+- **What a section's start draws** (`sections.py`, `video.py section`). The
+  start runs one VRAM list, from a table in the stage's overlay by the same
+  number as the map. Proof, over 42 section starts of 12 stages: the loads
+  alone give 67.3% of the pattern words the emulator holds soon after the
+  start; the loads and that one list give 95.0%. The rest is what happens
+  after the start: the HUD's own drawing, animation, and what objects load.
+  Three starts stand out lower (one each in stages $08, $0A and $0E) and
+  are not yet looked at.
+
 ### 9.2a Found, not yet built
 
 - **The same video memory is background in one section and sprites in
@@ -407,11 +422,16 @@ data go in the MSU-1's data file. Capacity is not a risk either way.
   used. Which it is needs the sections: which lists, screens and frames
   each one uses. The stage's own data and code say so, and they are not
   read yet.
-- **A stage's memory is not one image.** Stage 0's second and third maps
-  name screens 9 to 18 and stage $0C's name screen 6, past the block tables
-  loaded with the stage: those sections bring their own (the game does load
-  scenes in the middle of a stage). Which scene each section loads is in
-  the stage's code and is not read yet.
+- **Stage 0's memory is not one image.** Its second and third maps name
+  screens 9 to 18, past the block tables loaded with the stage, and the
+  game builds no map for them when they are forced: those sections bring
+  their own data (the game does load scenes in the middle of a stage).
+  Which scene each loads is in the stage's code and is not read yet. Stage
+  $0C's screen 6 looked the same by the tables' addresses and is not: its
+  maps and tilemaps prove out as loaded.
+- **A section also starts a script** (in script slot 6, by the map number
+  and the character). What scripts do, the palettes among it, is not read
+  yet.
 - **Palettes** are stored packed (a VCE address, then blocks of eight
   colours with their ninth bits in a leading byte) and loaded by timed
   lists that the stage's code starts.

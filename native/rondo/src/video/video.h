@@ -40,6 +40,10 @@ uint16_t vram_read(uint16_t address);                                       /* M
 void vram_list_run(const uint8_t *list);
 /*  00C5:151 VramListFromIndex: runs list `number` of `table` (a table of words, each the address of a list in the
    scene's windows). */
+/* As vram_list_run, with the entries' source addresses resolved by `resolve` (the entry's bank byte as the list gives it, its
+   source address) where they are not in the game's banks: the scene code that holds its own tables passes its own. */
+typedef const uint8_t *(*VramResolve)(uint8_t bank, uint16_t address);
+void vram_list_run_with(const uint8_t *list, VramResolve resolve);
 void vram_list_from_table(const uint8_t *table, uint8_t number);
 
 /* ---- the palette ---- */

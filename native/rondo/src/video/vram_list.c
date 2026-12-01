@@ -79,10 +79,14 @@ static void run_commands(const uint8_t *p, uint8_t flags)
 }
 
 /* The source address of an entry in the banks its bank byte names, or NULL where it lies outside them. */
+static VramResolve resolver;
+
 static const uint8_t *source_of(uint8_t bank, uint16_t address)
 {
     uint8_t first = bank;
 
+    if (resolver)
+        return resolver(bank, address);
     if (address < SOURCE_FIRST || address >= SOURCE_LIMIT)
         return 0;
     return data_bank(first) + (address - SOURCE_FIRST);
@@ -140,6 +144,13 @@ void vram_list_run(const uint8_t *list)
  * WHAT IT DOES: Runs the VRAM list whose number is `number`: the overlay's table of lists (words, each an address in the
  * scene's windows) gives its pointer.
  */
+void vram_list_run_with(const uint8_t *list, VramResolve resolve)
+{
+    resolver = resolve;
+    vram_list_run(list);
+    resolver = 0;
+}
+
 void vram_list_from_table(const uint8_t *table, uint8_t number)
 {
     const uint8_t *list = scene_at((uint16_t)(table[2 * number] | table[2 * number + 1] << 8));

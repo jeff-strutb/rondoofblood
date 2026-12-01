@@ -31,15 +31,6 @@ void glyph_object_step(unsigned object);
 /* One frame of every scene object that has a kind (StepSceneObjects, @routine 00C2:16B). */
 void scene_objects_step(void);
 
-/* `count` colours of the palette from colour `first`. */
-static inline void read_palette(unsigned first, unsigned count, uint16_t *out)
-{
-    unsigned i;
-
-    for (i = 0; i < count; i++)
-        out[i] = palette_read((uint16_t)(first + i));
-}
-
 /* A routine of the front end that is not converted yet: names itself once on stderr and does nothing. */
 void menu_unconverted(const char *what);
 

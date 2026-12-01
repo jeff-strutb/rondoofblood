@@ -17,12 +17,14 @@ enum { SCENE_MENU_A = 4 };              /* the scene whose first read is the tit
  * @routine 00C1:009 SceneObjectsEntry
  * WHAT IT DOES: The title overlay's four entries: the title's frame, the screen set-up's, the attract scene's and the
  * scene objects'.
- * NOTE: the kernel's frame also calls two entries of the scene's *other* half (the palette effects and the list
- * channels, effects_frame and list_channels_frame in menu.h): in the original those are the code of the overlay's
- * second bank, entered at the same addresses. They are not entries of this table.
+ * @routine 00C5:003 VecEffectStep00C5
+ * @routine 00C5:000 VecRunListChannels00C5
+ * NOTE: the calls the kernel's frame makes each update before the mode are the code of the overlay's second bank
+ * (the palette effects, then the list channels); the stage's object run after the mode is stage 6's, none here.
  */
 static const Overlay title_overlay = {
-    { title_frame, title_screen_frame, attract_frame, scene_objects_frame }
+    { title_frame, title_screen_frame, attract_frame, scene_objects_frame },
+    { effects_frame, list_channels_frame, 0 }
 };
 
 const Overlay *scene_overlay_entries(uint8_t scene)

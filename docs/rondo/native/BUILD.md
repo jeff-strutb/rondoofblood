@@ -607,3 +607,8 @@ sound 1494/1494, system+video 137411 pass; the menu group as before (`ClearObjec
 Plain merge (`4c663cb8`), then reverted. Headless and Linux builds exit 0 with **1 warning**: `src/object/hit.c:11:9: warning: 'HITBOX_SLOTS' redefined` (`#define HITBOX_SLOTS 16u` against `src/system/state.h:36:9`, `#define HITBOX_SLOTS 16`). `npce-find-hardware` `0 nothing found`; `data_check.py` PASS (79 files, 0 found).
 The harness build **fails** with the merge: `build.py` exit 1, `gen_traps: UNDEFINED object_apply_velocity: no prototype in the record's headers; the machine's interface lacks it`, the same for `object_clear` and `object_step_frames`
 (the menu group's native adapters call the object helpers that moved from `menu/object.c` to `object/object.c`; `build.py`'s menu group does not link `object/object.c`). Proof, math, sound and system+video unchanged on the stale `unit_check` binary (not counted). Reverted (tree equal to `8f6e229d`); sent to `n-object` (warning) and `n-harness` (wiring).
+
+### Object core with the menu group fix (2026-11-30)
+
+`n-harness`'s menu-group fix (`build.py` links `object/object.c` and `object/wanted.c` when the object core is in) merged and kept; `n-object`'s tip `65031156` merged on top, then reverted again. Builds exit 0 with the same 1 warning (`src/object/hit.c:11:9: warning: 'HITBOX_SLOTS' redefined`). Harness build exit 1:
+`gen_traps: UNDEFINED object_frame_list: no prototype in the record's headers; the machine's interface lacks it` (`object_frame_list` is declared in `src/menu/menu_internal.h:26`; no linked native source defines it once `menu/object.c` is dropped); the three earlier `UNDEFINED` lines are gone.

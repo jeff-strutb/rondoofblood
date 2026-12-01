@@ -11,6 +11,8 @@
 #include <stdbool.h>
 #include <stdint.h>
 
+#include "npce/font.h"
+
 /* Reads the overlay's bytes through data/ once (at the first use of any reader below); ends the run with a message
    when they are missing. */
 void menu_tables_load(void);
@@ -72,5 +74,22 @@ const uint8_t *menu_effect_flash_palettes(void);
 const uint8_t *menu_channel_list(uint8_t list);
 /* The address (in the overlay as it ran) of the list of copies a kind 3 channel steps, by the channel's list number. */
 unsigned menu_copy_list_address(uint8_t list);
+
+/* ---- the glyph objects' tables (the scene's third read, its last bank: GlyphRevealNext and its neighbours,
+   src/rondo/menu/glyph_reveal.c, file_select.c) ---- */
+/* The string a glyph object draws, by its string number: the place byte, then Shift-JIS codes as pairs of bytes (the
+   first byte high), ended by a pair whose first byte is 0. */
+const uint8_t *menu_glyph_string(uint8_t index);
+/* The video address a glyph object's block of tiles starts at, by its start argument. */
+uint16_t menu_glyph_place(unsigned argument);
+/* The tile a glyph's step draws into, by the glyph's count (the table of glyph numbers). */
+uint8_t menu_glyph_number(unsigned step);
+/* The frame and the sprite set a glyph object takes when its text is done, by its start argument. */
+uint8_t menu_glyph_frame(unsigned argument);
+uint8_t menu_glyph_sprite_set(unsigned argument);
+
+/* ---- the font (decision 5): the glyphs of the game's text, as npce_font; `dots` 12 or 16. The run ends with a
+   message at the first use when the package has no font. The glyphs the card refused are not in it. ---- */
+const npce_font *menu_font(unsigned dots);
 
 #endif

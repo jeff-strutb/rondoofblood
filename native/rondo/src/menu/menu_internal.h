@@ -25,6 +25,9 @@ FrameStep object_step_frames(unsigned object, const uint8_t *list);
 /* @routine 00C2:6DE ObjectFrameList: StepObjectFrames along the scene's list number `list`. */
 FrameStep object_frame_list(unsigned object, unsigned list);
 
+/* @routine 00DD:000 GlyphObjectByState: one step of a glyph object (glyph_objects.c). */
+void glyph_object_step(unsigned object);
+
 /* One frame of every scene object that has a kind (StepSceneObjects, @routine 00C2:16B). */
 void scene_objects_step(void);
 

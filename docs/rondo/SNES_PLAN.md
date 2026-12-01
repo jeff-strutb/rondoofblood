@@ -169,6 +169,11 @@ decompilation; bsnes runs the port.
 8. **Survey facts.** The idle loop, the sprite builder and the tile copy
    loop were checked directly; the other survey findings are cited to file
    and line and are re-read when their part is designed.
+9. **The sound processor's assembler.** The pinned ca65 assembles the 65816
+   but not the SPC700. One is chosen and pinned before step 5.
+10. **The S-CPU's ROM speed.** The header says slow ROM (map mode $23), as
+    the SA-1's own games do. Whether the S-CPU's housekeeping needs fast
+    ROM is measured in step 4.
 
 ## 6. Order of work
 
@@ -176,7 +181,8 @@ Each step is done when its proof in section 4 passes.
 
 1. **Tools.** The measuring harness kept in `tools/`; a bsnes harness with
    the same script format; the state, picture and sound comparisons; an
-   empty SA-1 and MSU-1 cartridge that boots on bsnes.
+   empty SA-1 and MSU-1 cartridge that boots on bsnes. Built, except the
+   state comparison (section 7).
 2. **Open items 1 to 6** measured and ruled on.
 3. **Asset build.** From the disc: tiles, maps and collision; sprite frames
    to OBJ lists; palettes; the limit check. Proved by rendering each stage's
@@ -191,3 +197,47 @@ Each step is done when its proof in section 4 passes.
    and proved in lockstep from the first frame to the stage's end.
 8. **The other stages,** one at a time, in the same way.
 9. **Menus, the title, cutscenes, the ending.**
+
+## 7. Step 1 as built
+
+    ./setup.sh snes                     both cores (pinned, patched only to be inspected) and the tools
+    python3 tools/snes/build.py         build/snes/rondo.sfc, rondo.msu, rondo-1.pcm
+    python3 tools/snes/bootcheck.py     the cartridge boots: 19 checks, exit 1 if any fails
+    python3 tools/snes/measure/run.py   the original measured (every script, or the ones named)
+    python3 tools/snes/measure/reduce.py    section 2's tables from those runs
+    python3 tools/snes/piccmp.py PCE.ppm SNES.ppm   the two pictures, pixel by pixel
+
+| | |
+|---|---|
+| `snes/` | the port's source: `boot/` (header, the S-CPU's start, the SA-1's start), `include/` |
+| `tools/snes/measure/` | the harness that measured section 2, on the PC Engine core; it also logs every sound command and every PSG write |
+| `tools/snes/snesbox/` | the port run headless on bsnes, with the same script format; dumps work RAM, BW-RAM, internal RAM, VRAM, OAM, CGRAM and the PPU's own frame |
+| `tools/snes/scripts/pce/`, `snes/` | input scripts for each side |
+| `tools/toolchains/patches/` | the cores' inspection patches (PC Engine: the four the measuring core was built from; bsnes: memory and frame exports) |
+
+What step 1 proved or found:
+
+- **The cartridge.** bsnes takes it as an SA-1 board with 256 KB of BW-RAM;
+  the SA-1 runs and both processors count the same frames; the MSU-1 answers,
+  its data file reads back and its track plays. Without the MSU-1's files the
+  MSU-1 checks fail, as they should.
+- **The measurement repeats.** The harness in the repository, on a core
+  rebuilt by `setup.sh`, gives a Stage 0 `frames.csv` byte for byte the
+  assessment's.
+- **Where a frame ends on bsnes.** At the first clock of the vblank line,
+  before that vblank's NMI is taken (`sfc/cpu/timing.cpp`). After N frames
+  a dump shows the work of N - 1 NMIs.
+- **The picture's rows.** The game's 225 lines are rows 3 to 227 of the PC
+  Engine core's 243-row frame (measured over four runs).
+- **Colours need no table.** The PC Engine core draws level L of a 3-bit
+  channel as the 5-bit values 0, 4, 9, 13, 18, 22, 27, 31; the port's rule
+  `L << 2 | L >> 1` gives the same eight. `piccmp.py` compares in levels.
+- **The MSU-1 is silent until the sound processor runs.** bsnes mutes it
+  while the DSP's mute flag is set, which nothing clears before step 5.
+- **bsnes's libretro core exports no memory,** hence its patch.
+
+Not built: the **state comparison**. Both sides' dumps exist (`dump` in each
+harness); the table of names to addresses on the SNES side follows from the
+memory layout, which is designed with the kernel (step 6). The **sound
+comparison** has its oracle (the original's command and PSG logs) and gets
+its SNES side with the driver (step 5).

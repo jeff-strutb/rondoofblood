@@ -1,0 +1,7 @@
+include _newgame.txt
+wait 1500
+shot start
+random 101 3000 8
+shot r1
+random 102 3000 8
+shot r2

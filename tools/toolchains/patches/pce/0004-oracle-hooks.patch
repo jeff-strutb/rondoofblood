@@ -1,0 +1,287 @@
+diff --git a/mednafen/pce/huc.cpp b/mednafen/pce/huc.cpp
+index de2c4c9..82a1031 100644
+--- a/mednafen/pce/huc.cpp
++++ b/mednafen/pce/huc.cpp
+@@ -581,3 +581,78 @@ extern "C" __attribute__((visibility("default"))) void rondo_set_hooks(rondo_rd_
+ 	rondo_wr_hook = wr;
+ 	rondo_irq_hook = irq;
+ }
++
++// The oracles' exports (patch 0004): no effect on emulation unless used.
++// A clock of master cycles that never goes back: the frame loop rebases
++// the CPU's timestamp at each run's end (pce.cpp adds what it removes).
++uint64 rondo_ts_base = 0;
++
++extern "C" __attribute__((visibility("default"))) uint64 rondo_clock(void)
++{
++	return rondo_ts_base + HuCPU.RondoTimestamp();
++}
++
++// The clock as the access the hooks are reporting began.
++extern "C" __attribute__((visibility("default"))) uint64 rondo_access_clock(void)
++{
++	return rondo_ts_base + rondo_access_ts;
++}
++
++extern "C" __attribute__((visibility("default"))) void rondo_get_regs(struct rondo_regs *r)
++{
++	HuCPU.RondoGetRegs(r);
++}
++
++extern "C" __attribute__((visibility("default"))) void rondo_set_regs(const struct rondo_regs *r)
++{
++	HuCPU.RondoSetRegs(r);
++}
++
++// Run `master` cycles of time.
++extern "C" __attribute__((visibility("default"))) int32 rondo_advance(int32 master)
++{
++	return HuCPU.RondoAdvance(master);
++}
++
++extern "C" __attribute__((visibility("default"))) int rondo_running(void)
++{
++	return HuCPU.RondoRunning();
++}
++
++// A data access made for real, at the logical address under the current
++// MPRs (or, for ST0-ST2, the physical one), as an instruction makes it.
++extern "C" __attribute__((visibility("default"))) uint8 rondo_read(unsigned address)
++{
++	return HuCPU.RondoRead(address);
++}
++
++extern "C" __attribute__((visibility("default"))) void rondo_write(unsigned address, uint8 v)
++{
++	HuCPU.RondoWrite(address, v);
++}
++
++extern "C" __attribute__((visibility("default"))) void rondo_write_phys(uint32 address, uint8 v)
++{
++	HuCPU.RondoWritePhys(address, v);
++}
++
++extern "C" __attribute__((visibility("default"))) void rondo_sample_irq(void)
++{
++	HuCPU.RondoSampleIRQ();
++}
++
++extern "C" __attribute__((visibility("default"))) unsigned rondo_in_block_move(void)
++{
++	return HuCPU.RondoInBlockMove();
++}
++
++extern "C" __attribute__((visibility("default"))) void rondo_clear_irq_sample(void)
++{
++	HuCPU.RondoClearIRQSample();
++}
++
++extern "C" __attribute__((visibility("default"))) void rondo_set_exec_hook(int (*hook)(void), void (*exit_hook)(void))
++{
++	rondo_exec_hook = hook;
++	rondo_exit_hook = exit_hook;
++}
+diff --git a/mednafen/pce/huc6280.cpp b/mednafen/pce/huc6280.cpp
+index b6ddb2b..02bb042 100644
+--- a/mednafen/pce/huc6280.cpp
++++ b/mednafen/pce/huc6280.cpp
+@@ -387,7 +387,7 @@ TPREFIX; {					\
+ 
+ 
+ #define BMT_PREFIX(pork) in_block_move = IBM_##pork;
+-#define BMT_LOOPCHECK(pork) if(!runrunrun) { TimerSync(); return; } continue_the_##pork:
++#define BMT_LOOPCHECK(pork) if(!runrunrun) { TimerSync(); if(MDFN_UNLIKELY(rondo_exit_hook != NULL)) rondo_exit_hook(); return; } continue_the_##pork:
+ 
+ #define BMT_TDD BMT_PREFIX(TDD); do { ADDCYC(6); WrMem(bmt_dest, RdMem(bmt_src)); bmt_src--; bmt_dest--; BMT_LOOPCHECK(TDD); bmt_length--; } while(bmt_length);
+ #define BMT_TAI BMT_PREFIX(TAI); {bmt_alternate = 0; do { ADDCYC(6); WrMem(bmt_dest, RdMem(bmt_src + bmt_alternate)); bmt_dest++; bmt_alternate ^= 1; BMT_LOOPCHECK(TAI); bmt_length--; } while(bmt_length); }
+@@ -545,6 +545,9 @@ rondo_rd_t rondo_rd_hook = NULL;
+ rondo_wr_t rondo_wr_hook = NULL;
+ void (*rondo_irq_hook)(void) = NULL;
+ int rondo_kind = 0;
++int (*rondo_exec_hook)(void) = NULL;
++void (*rondo_exit_hook)(void) = NULL;
++uint32 rondo_access_ts = 0;
+ }
+ 
+ NO_INLINE void HuC6280::RunSub(void)
+@@ -566,6 +569,9 @@ NO_INLINE void HuC6280::RunSub(void)
+ 
+ 	do
+ 	{
++		if(MDFN_UNLIKELY(rondo_exec_hook != NULL) && rondo_exec_hook())
++			continue;
++
+ 		if(IRQSample | IRQlow)
+ 		{
+ 			if(MDFN_UNLIKELY(IRQSample & IQRESET))
+@@ -647,6 +653,8 @@ NO_INLINE void HuC6280::RunSub(void)
+ 		P &= ~T_FLAG;
+ 		skip_T_flag_clear:;	// goto'd by the SET code
+ 	} while(MDFN_LIKELY(runrunrun > 0));
++	if(MDFN_UNLIKELY(rondo_exit_hook != NULL))
++		rondo_exit_hook();
+ }
+ 
+ void HuC6280::Run(const bool StepMode)
+diff --git a/mednafen/pce/huc6280.h b/mednafen/pce/huc6280.h
+index 47ba58c..8b8d76f 100644
+--- a/mednafen/pce/huc6280.h
++++ b/mednafen/pce/huc6280.h
+@@ -11,8 +11,23 @@ extern rondo_rd_t rondo_rd_hook;
+ extern rondo_wr_t rondo_wr_hook;
+ extern void (*rondo_irq_hook)(void);
+ extern int rondo_kind;
++// The oracles' exec hook (patch 0004): called at the top of each step of
++// the CPU loop, before the interrupt check and the opcode fetch; a nonzero
++// return means the harness ran this step itself (C in place of the
++// routine, or registers set for an interrupt), so the loop goes round
++// again. The exit hook is called each time the CPU's run ends (the frame
++// loop calls it twice a frame).
++extern int (*rondo_exec_hook)(void);
++extern void (*rondo_exit_hook)(void);
++// The CPU's timestamp as each access began, while an access hook is set:
++// an access can take cycles of its own, so the hooks, which run after it,
++// read when it started from here.
++extern uint32 rondo_access_ts;
+ }
+ 
++// The CPU state the oracles read and set.
++struct rondo_regs { uint8 a, x, y, s, p, speed; uint16 pc; uint8 mpr[8]; };
++
+ class MDFN_ALIGN(128) HuC6280
+ {
+ public:
+@@ -164,6 +179,48 @@ public:
+ 	uint8 INLINE PeekMPR(unsigned int i) { return(MPR[i & 7]); }
+ 	uint16 INLINE PeekPC(void) { return(PC); }
+ 
++	// The oracles' access to the CPU (patch 0004). Advance runs time as
++	// the CPU's own cycles do, stepping to each event when it falls due,
++	// so a replay sees the machine's events at the times the original
++	// did. As an instruction in progress does, it runs on past an event
++	// that ends the run: the run ends when the loop next checks.
++	void INLINE RondoGetRegs(struct rondo_regs *r)
++	{
++		r->a = A; r->x = X; r->y = Y; r->s = S; r->p = P; r->pc = (uint16)PC;
++		r->speed = speed;
++		for(int i = 0; i < 8; i++) r->mpr[i] = MPR[i];
++	}
++	void INLINE RondoSetRegs(const struct rondo_regs *r)
++	{
++		A = r->a; X = r->x; Y = r->y; S = r->s; P = r->p; PC = r->pc;
++		REDOPIMCACHE();
++		for(int i = 0; i < 8; i++) if(MPR[i] != r->mpr[i]) SetMPR(i, r->mpr[i]);
++	}
++	uint32 INLINE RondoTimestamp(void) { return timestamp; }
++	int32 INLINE RondoAdvance(int32 master)
++	{
++		while(master > 0)
++		{
++			int32 step = master;
++			if(next_event > 0 && step > next_event) step = next_event;
++			ADDCYC_MASTER(step);
++			master -= step;
++		}
++		return master;
++	}
++	int INLINE RondoRunning(void) { return runrunrun > 0; }
++	uint8 INLINE RondoRead(unsigned int address) { return RdMem(address & 0xFFFF); }
++	void INLINE RondoWrite(unsigned int address, uint8 v) { WrMem(address & 0xFFFF, v); }
++	void INLINE RondoWritePhys(uint32 address, uint8 v) { WrMemPhysical(0x80000000 | address, v); }
++	// As the last cycle of an instruction samples the interrupt lines.
++	void INLINE RondoSampleIRQ(void)
++	{
++		IRQSample = (IRQlow & IRQMask) & PIMaskCache;
++		IFlagSample = P & I_FLAG;
++	}
++	uint32 INLINE RondoInBlockMove(void) { return in_block_move; }
++	void INLINE RondoClearIRQSample(void) { IRQSample = 0; }
++
+ private:
+ 	void FlushMPRCache(void);
+ 
+@@ -180,6 +237,8 @@ private:
+ 		uint8 v;
+ 		uint8 wmpr = MPR[address >> 13];
+ 
++		if(MDFN_UNLIKELY(rondo_rd_hook != NULL))
++			rondo_access_ts = timestamp;
+ 		if(FastPageR[address >> 13])
+ 			v = *(uint8*)(FastPageR[address >> 13] + address);
+ 		else
+@@ -217,6 +276,8 @@ private:
+ 
+ 		LastLogicalWriteAddr = address;
+ 
++		if(MDFN_UNLIKELY(rondo_wr_hook != NULL))
++			rondo_access_ts = timestamp;
+ 		WriteMap[wmpr]((wmpr << 13) | (address & 0x1FFF), V);
+ 		if(MDFN_UNLIKELY(rondo_wr_hook != NULL))
+ 			rondo_wr_hook((wmpr << 13) | (address & 0x1FFF), V);
+@@ -226,6 +287,8 @@ private:
+ 	// Must not modify address(upper bit is abused for ST0/ST1/ST2 handling).
+ 	void INLINE WrMemPhysical(uint32 address, uint8 data)
+ 	{
++		if(MDFN_UNLIKELY(rondo_wr_hook != NULL))
++			rondo_access_ts = timestamp;
+ 		WriteMap[(address >> 13) & 0xFF](address, data);
+ 		if(MDFN_UNLIKELY(rondo_wr_hook != NULL))
+ 			rondo_wr_hook(address & 0x1FFFFF, data);
+diff --git a/mednafen/pce/pce.cpp b/mednafen/pce/pce.cpp
+index 54a9224..2427d58 100644
+--- a/mednafen/pce/pce.cpp
++++ b/mednafen/pce/pce.cpp
+@@ -570,6 +570,10 @@ void Emulate(EmulateSpecStruct *espec)
+ 
+ 		HuC_Update(end_timestamp);
+ 		HuC_ResetTS(end_timestamp_mod12);
++		{
++			extern uint64 rondo_ts_base;
++			rondo_ts_base += end_timestamp - end_timestamp_mod12;
++		}
+ 
+ 		const unsigned rsc = min_T<unsigned>(65536, end_timestamp_div12);
+ 		int32 new_sc;
+diff --git a/mednafen/pce/vce.cpp b/mednafen/pce/vce.cpp
+index 01bebda..de6b2ce 100644
+--- a/mednafen/pce/vce.cpp
++++ b/mednafen/pce/vce.cpp
+@@ -1209,3 +1209,24 @@ void VCE::EndFrame(MDFN_Rect *DisplayRect)
+ 	DisplayRect->y = 14 + scanline_start;
+ 	DisplayRect->h = scanline_end - scanline_start + 1;
+ }
++
++// The oracles' frame snapshot (patch 0004): VRAM (64K words), the SAT
++// (256 words), the colour table (512 words), then each VDC register as
++// GetRegister reports it (32-bit, __GSREG_COUNT of them). No effect on
++// emulation.
++unsigned VCE::RondoSnapshot(uint8 *out)
++{
++	uint8 *o = out;
++	for(unsigned i = 0; i < 65536; i++) { uint16 w = vdc[0].PeekVRAM(i); *o++ = w; *o++ = w >> 8; }
++	for(unsigned i = 0; i < 256; i++) { uint16 w = vdc[0].PeekSAT(i); *o++ = w; *o++ = w >> 8; }
++	for(unsigned i = 0; i < 0x200; i++) { uint16 w = color_table[i]; *o++ = w; *o++ = w >> 8; }
++	for(unsigned i = 0; i < VDC::__GSREG_COUNT; i++) { uint32 w = vdc[0].GetRegister(i); for(int k = 0; k < 4; k++) *o++ = w >> (8 * k); }
++	return (unsigned)(o - out);
++}
++
++extern VCE *vce;
++
++extern "C" __attribute__((visibility("default"))) unsigned rondo_video_snapshot(uint8 *out)
++{
++	return vce ? vce->RondoSnapshot(out) : 0;
++}
+diff --git a/mednafen/pce/vce.h b/mednafen/pce/vce.h
+index 1634f5c..6917bd0 100644
+--- a/mednafen/pce/vce.h
++++ b/mednafen/pce/vce.h
+@@ -42,6 +42,9 @@ extern vce_resolution_t vce_resolution;
+ class VCE
+ {
+ public:
++	// The oracles' frame snapshot (patch 0004).
++	unsigned RondoSnapshot(uint8 *out);
++
+ 
+ 	VCE(const bool want_sgfx, const uint32 vram_size = 32768) MDFN_COLD;
+ 	~VCE() MDFN_COLD;

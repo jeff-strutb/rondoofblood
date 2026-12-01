@@ -1,0 +1,6 @@
+# The empty cartridge: two dumps 60 frames apart, and the picture at the first.
+wait 60
+dump a
+shot a
+wait 60
+dump b

@@ -1,0 +1,91 @@
+diff --git a/bsnes/sfc/coprocessor/sa1/sa1.cpp b/bsnes/sfc/coprocessor/sa1/sa1.cpp
+index de9593e..844e0b3 100644
+--- a/bsnes/sfc/coprocessor/sa1/sa1.cpp
++++ b/bsnes/sfc/coprocessor/sa1/sa1.cpp
+@@ -312,3 +312,14 @@ auto SA1::power() -> void {
+ }
+ 
+ }
++
++//inspection for the port's harness: no effect on emulation.
++//the memory itself, and its size: 0 work RAM, 1 the SA-1's BW-RAM, 2 the SA-1's internal RAM.
++extern "C" __attribute__((visibility("default"))) uint8_t* rondo_snes_memory(unsigned which, unsigned* size) {
++  using namespace SuperFamicom;
++  if(which == 0) { *size = sizeof(cpu.wram); return cpu.wram; }
++  if(which == 1) { *size = sa1.bwram.size(); return sa1.bwram.data(); }
++  if(which == 2) { *size = sa1.iram.size(); return sa1.iram.data(); }
++  *size = 0;
++  return nullptr;
++}
+diff --git a/bsnes/sfc/ppu/ppu.cpp b/bsnes/sfc/ppu/ppu.cpp
+index dc8d135..270f04c 100644
+--- a/bsnes/sfc/ppu/ppu.cpp
++++ b/bsnes/sfc/ppu/ppu.cpp
+@@ -211,4 +211,18 @@ auto PPU::refresh() -> void {
+   platform->videoFrame(output, pitch * sizeof(uint16), width, height, /* scale = */ 1);
+ }
+ 
++//inspection for the port's harness: no effect on emulation.
++//VRAM (32,768 words, low byte first), OAM (544 bytes as $2138 reads them), CGRAM (256 words).
++auto PPU::rondoVideo(uint8* out) -> uint {
++  uint8* o = out;
++  for(uint n : range(32768)) { uint16 w = vram.data[n]; *o++ = w; *o++ = w >> 8; }
++  for(uint n : range(544)) *o++ = obj.oam.read(n);
++  for(uint n : range(256)) { uint16 w = screen.cgram[n]; *o++ = w; *o++ = w >> 8; }
++  return o - out;
++}
++
++}
++
++extern "C" __attribute__((visibility("default"))) unsigned rondo_snes_video(uint8_t* out) {
++  return SuperFamicom::ppu.rondoVideo(out);
+ }
+diff --git a/bsnes/sfc/ppu/ppu.hpp b/bsnes/sfc/ppu/ppu.hpp
+index 353acf2..ffff57c 100644
+--- a/bsnes/sfc/ppu/ppu.hpp
++++ b/bsnes/sfc/ppu/ppu.hpp
+@@ -29,6 +29,9 @@ struct PPU : Thread, PPUcounter {
+   //serialization.cpp
+   auto serialize(serializer&) -> void;
+ 
++  //inspection for the port's harness: no effect on emulation
++  auto rondoVideo(uint8* out) -> uint;
++
+ private:
+   //ppu.cpp
+   alwaysinline auto step() -> void;
+diff --git a/bsnes/target-libretro/program.cpp b/bsnes/target-libretro/program.cpp
+index 9a5b12b..5876a13 100644
+--- a/bsnes/target-libretro/program.cpp
++++ b/bsnes/target-libretro/program.cpp
+@@ -299,6 +299,19 @@ auto Program::load(uint id, string name, string type, vector<string> options) ->
+ 	return { id, options(0) };
+ }
+ 
++// Inspection for the port's harness: no effect on emulation.
++// The last frame as the PPU made it, 15-bit colours (blue in the high bits), before the
++// host's palette and filter: pitch in bytes.
++static const uint16_t* rondo_frame_data;
++static unsigned rondo_frame_pitch, rondo_frame_width, rondo_frame_height;
++
++extern "C" __attribute__((visibility("default"))) const uint16_t* rondo_snes_frame(unsigned* pitch, unsigned* width, unsigned* height) {
++	*pitch = rondo_frame_pitch;
++	*width = rondo_frame_width;
++	*height = rondo_frame_height;
++	return rondo_frame_data;
++}
++
+ auto Program::videoFrame(const uint16* data, uint pitch, uint width, uint height, uint scale) -> void {
+ 	if (!overscan)
+ 	{
+@@ -306,6 +319,10 @@ auto Program::videoFrame(const uint16* data, uint pitch, uint width, uint height
+ 		data += 8 * (pitch >> 1) * multiplier;
+ 		height -= 16 * multiplier;
+ 	}
++	rondo_frame_data = (const uint16_t*)data;
++	rondo_frame_pitch = pitch;
++	rondo_frame_width = width;
++	rondo_frame_height = height;
+ 
+ 	uint filterWidth = width, filterHeight = height;
+ 

@@ -16,14 +16,3 @@ WEAK WaitRun stage_gauge_frame(void)
         fprintf(stderr, "rondo: stage_gauge_frame is not converted yet (core, the gauge): a stand-in answers\n");
     return WAIT_DONE;
 }
-
-WEAK void pad_override(unsigned pad, uint8_t held, uint8_t pressed)
-{
-    static unsigned seen;
-
-    (void)pad;
-    (void)held;
-    (void)pressed;
-    if (!seen++)
-        fprintf(stderr, "rondo: pad_override is not converted yet (core, pad.c): a stand-in answers\n");
-}

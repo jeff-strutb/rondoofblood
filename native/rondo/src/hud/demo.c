@@ -10,6 +10,7 @@
  * it goes past it.
  */
 #include "hud/hud.h"
+#include "system/pad.h"
 #include "system/scene.h"
 #include "system/state.h"
 
@@ -70,7 +71,7 @@ static void demo_pad_play(void)
  * @routine 024D:0E8 StageDemoPadStep
  * WHAT IT DOES: While a demo runs (g.game_running not zero), plays its frame's pad back from its record.
  */
-void demo_pad_step(void)
+void stage_demo_pad_step(void)
 {
     if (g.game_running != 0)
         demo_pad_play();

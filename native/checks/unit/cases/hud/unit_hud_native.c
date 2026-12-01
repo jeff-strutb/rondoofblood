@@ -2,7 +2,7 @@
  * unit_hud_native.c: the native side of unit_hud.c's unit. Only the native headers are included here.
  *
  * The native demo reads its record from the game's banks (data_bank, which the scenes' reads fill) and hands the pad to
- * pad_override, which this file defines (the stand-in in hud/hud_wanted.c is weak) so that what it is given can be
+ * pad_override, which this file defines (system/pad.c is not linked into the unit) so that what it is given can be
  * compared. A case clears the demo's two banks and writes the unit's pairs where the stage's start put the pointer.
  */
 #include <stdint.h>
@@ -38,7 +38,7 @@ void native_demo_pad_step(const uint32_t *in, uint32_t *out)
     record[DEMO_RECORD - DEMO_WINDOW + 3] = (uint8_t)in[7];
     given_now = given_trigger = 0;
     demo_pad_start(DEMO_RECORD);
-    demo_pad_step();
+    stage_demo_pad_step();
     out[0] = given_now;
     out[1] = given_trigger;
 }

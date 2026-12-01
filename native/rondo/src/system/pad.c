@@ -63,6 +63,13 @@ uint8_t pad_pressed(unsigned pad)
     return pressed[pad % PADS];
 }
 
+/* A demo's record gives the pad for this frame in place of what the player's buttons read. */
+void pad_override(unsigned pad, uint8_t held, uint8_t newly)
+{
+    now[pad % PADS] = held;
+    pressed[pad % PADS] = newly;
+}
+
 bool pad_soft_reset(void)
 {
     return pressed[0] == PAD_SELECT && now[0] == (PAD_SELECT | PAD_RUN);

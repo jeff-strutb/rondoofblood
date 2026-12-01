@@ -57,14 +57,11 @@ void demo_pad_start(uint16_t address);
  * While a demo runs, the pad the record gives for this frame becomes the pad the game reads. The record's end counts
  * g.mode_done on.
  */
-void demo_pad_step(void);
+void stage_demo_pad_step(void);
 
 /* ---- wanted, from the areas that own them (hud/hud_wanted.c has a stand-in that prints its name once) ---- */
 /* wanted from core: @routine 024E:474 RunStageGaugeFromFrameB: the stage's gauge frame, which StepStageFrame goes on to
    when g.stage_flags_8e bit 2 is set. */
 WaitRun stage_gauge_frame(void);
-/* wanted from core (system/pad.c): the first pad's buttons held and newly pressed as the demo's record gives them,
-   replacing what ex_joysns read this frame (BiosPadState and BiosJoyTrigger). */
-void pad_override(unsigned pad, uint8_t held, uint8_t pressed);
 
 #endif

@@ -46,7 +46,7 @@ static void read_demo(uint32_t *out)
 }
 
 static const Unit demo_unit = {
-    "StageDemoPadStep", "StageDemoPadStep (024D:0E8)", "demo_pad_step", 8,
+    "StageDemoPadStep", "StageDemoPadStep (024D:0E8)", "stage_demo_pad_step", 8,
     { { "running", 0xFF }, { "frames", 0xFF }, { "last", 0xFF }, { "done", 0xFF },
       { "count0", 0xFF }, { "pad0", 0xFF }, { "count1", 0xFF }, { "pad1", 0xFF } },
     2, { "pad_now", "pad_trigger" }, 1, 0, stage_demo, abi_StageDemoPadStep, read_demo, native_demo_pad_step

@@ -612,3 +612,8 @@ The harness build **fails** with the merge: `build.py` exit 1, `gen_traps: UNDEF
 
 `n-harness`'s menu-group fix (`build.py` links `object/object.c` and `object/wanted.c` when the object core is in) merged and kept; `n-object`'s tip `65031156` merged on top, then reverted again. Builds exit 0 with the same 1 warning (`src/object/hit.c:11:9: warning: 'HITBOX_SLOTS' redefined`). Harness build exit 1:
 `gen_traps: UNDEFINED object_frame_list: no prototype in the record's headers; the machine's interface lacks it` (`object_frame_list` is declared in `src/menu/menu_internal.h:26`; no linked native source defines it once `menu/object.c` is dropped); the three earlier `UNDEFINED` lines are gone.
+
+### Stage 6: file menu stand-in (`n-front`) and layers/stage play (`n-kernel`), 2026-11-30
+
+`n-front`'s branch (file menu stand-in `3dd93e92`, scene 4's entry 4 `ceb7403b`, Richter tables `f230238a`, `c4525391`) merged (`2a6b9714`), and `n-kernel`'s (layers, stage play) on top (`4c4d128a`); both reverted (tree equal to `6cf9c51a`). Headless build exit 1, the only error:
+`src/menu/overlay.c:27:76: error: 'stage_load_frame' undeclared here (not in a function)` (`{ title_frame, title_screen_frame, attract_frame, scene_objects_frame, stage_load_frame }`; `stage_load_frame` is defined in `menu/file_menu_standin.c:93` and declared in no header `overlay.c` includes: `menu/menu.h`, `menu/menu_internal.h`, `system/overlay.h`). `npce-find-hardware` `0 nothing found`; `data_check.py` PASS (77 files, 0 found) for the `n-front` merge alone. Harness and the Run run not reached. Sent to `n-front`.

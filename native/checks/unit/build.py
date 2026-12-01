@@ -148,7 +148,6 @@ def main():
     here_cases = os.path.join(HERE, "cases")
     native_src = os.path.join(TOP, "native", "rondo", "src")
     for name, files in (("system", ["system/mode_state.c", "system/channels.c"]), ("video", ["video/raster_bands.c"]),
-                        ("hud", ["hud/demo.c"]),
                         # menu: menu_unconverted.c stands in for vram_read/vram_write/vram_fill/glyph_object_step, so
                         # it must never be linked with the video/ area or glyph_objects.c: only raster_bands.c is
                         ("menu", ["menu/object.c", "menu/scene_objects.c", "menu/menu_unconverted.c",

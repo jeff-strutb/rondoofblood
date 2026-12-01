@@ -16,6 +16,7 @@ snes/test/ holds test cartridges and is not part of the cartridge.
 
     python3 tools/snes/build.py
     python3 tools/snes/build.py --show DIR
+    python3 tools/snes/build.py --costs
 
 The second builds the background test cartridge instead, build/snes/bgshow.sfc: snes/boot's
 header.s, sa1.s and ports.s with snes/test/bgshow.s, linked by snes/test/bgshow.cfg, with
@@ -23,6 +24,10 @@ DIR's tiles.bin, map.bin and palette.bin (written by tools/snes/assets/backgroun
 show.inc made from DIR's meta.json and the files' sizes; padded and checksummed the same way.
 When DIR also has obj.bin, oam.bin and objpal.bin (tools/snes/assets/still.py), the cartridge
 shows those sprites over the background.
+
+The third builds the costs test cartridge, build/snes/costs.sfc: snes/boot's header.s, sa1.s
+and ports.s with snes/test/costs.s, linked by snes/test/costs.cfg, padded and checksummed the
+same way. tools/snes/costs.py runs it.
 """
 import glob
 import json
@@ -101,9 +106,26 @@ def show(data):
     print(f"build: bgshow.sfc {len(rom)} bytes, checksum {c:04X}, from {os.path.relpath(data, TOP)}")
 
 
+def costs():
+    """The costs test cartridge (snes/test/costs.s)."""
+    work = os.path.join(OUT, "costs")
+    os.makedirs(work, exist_ok=True)
+    objs = []
+    for s in ("boot/header.s", "boot/sa1.s", "boot/ports.s", "test/costs.s"):
+        o = os.path.join(work, s.replace("/", "_")[:-2] + ".o")
+        run([CA65, "--cpu", "65816", "-I", os.path.join(SRC, "include"), "-o", o, os.path.join(SRC, s)])
+        objs.append(o)
+    image = os.path.join(work, "costs.bin")
+    run([LD65, "-C", os.path.join(SRC, "test", "costs.cfg"), "-m", os.path.join(work, "costs.map"), "-o", image] + objs)
+    rom, c = finish(image, os.path.join(OUT, "costs.sfc"))
+    print(f"build: costs.sfc {len(rom)} bytes, checksum {c:04X}")
+
+
 def main():
     if len(sys.argv) == 3 and sys.argv[1] == "--show":
         return show(sys.argv[2])
+    if len(sys.argv) == 2 and sys.argv[1] == "--costs":
+        return costs()
     if len(sys.argv) != 1:
         sys.exit(__doc__)
     os.makedirs(os.path.join(OUT, "obj"), exist_ok=True)

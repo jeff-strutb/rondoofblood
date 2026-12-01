@@ -26,6 +26,15 @@
  *                       OUT/NAME.iram   the SA-1's internal RAM, 2 KB
  *                       OUT/NAME.video  VRAM (32,768 words), OAM (544 bytes), CGRAM (256 words)
  *                       OUT/NAME.frame  the frame number, 8 bytes
+ *   marks NAME          OUT/NAME.marks: every mark the cartridge has made so far, one a line,
+ *                       "clock value V H": the S-CPU's master clock at the mark (64-bit,
+ *                       counted from power on, monotonic), the byte written, and the S-CPU's
+ *                       vertical and horizontal counters there (H in master clocks, 0-1363)
+ *
+ * A mark is a write by the S-CPU to $21FF, a port nothing answers on this system (the
+ * expansion port's, with no device): the core's patch 0002 records it without changing what
+ * the write does. The clock is the core's count of the S-CPU's master clocks, read after
+ * every frame so that its 32-bit counter's wraps are all seen (tools/toolchains/patches/bsnes).
  *
  * A frame ends where bsnes ends it: at the first clock of the vblank line, before that
  * vblank's NMI is taken (sfc/cpu/timing.cpp). So after N frames a dump shows the work of
@@ -192,11 +201,15 @@ static void (*core_run)(void);
 static uint8_t *(*core_memory)(unsigned, unsigned *);
 static unsigned (*core_video)(uint8_t *);
 static const uint16_t *(*core_frame)(unsigned *, unsigned *, unsigned *);
+static uint64_t (*core_clock)(void);
+static unsigned (*core_marks)(unsigned *);
+static void (*core_mark)(unsigned, uint64_t *, unsigned *, unsigned *, unsigned *);
 
 static void run(unsigned long n)
 {
     while (n--) {
         core_run();
+        core_clock();               /* keeps the core's widened clock in step with its 32-bit count */
         frames++;
     }
 }
@@ -267,6 +280,23 @@ static void dump(const char *name)
     fclose(f);
 }
 
+static void marks(const char *name)
+{
+    unsigned dropped = 0, n = core_marks(&dropped);
+    FILE *f = open_out(name, "marks");
+    for (unsigned i = 0; i < n; i++) {
+        uint64_t clock;
+        unsigned value, v, h;
+        core_mark(i, &clock, &value, &v, &h);
+        fprintf(f, "%llu %u %u %u\n", (unsigned long long)clock, value, v, h);
+    }
+    fclose(f);
+    if (dropped) {
+        fprintf(stderr, "snesbox: marks %s: the core's buffer filled; %u marks were not kept\n", name, dropped);
+        exit(1);
+    }
+}
+
 static int run_script(const char *script, int depth)
 {
     FILE *s = fopen(script, "r");
@@ -311,6 +341,8 @@ static int run_script(const char *script, int depth)
             shot(a1);
         } else if (!strcmp(cmd, "dump") && k == 2) {
             dump(a1);
+        } else if (!strcmp(cmd, "marks") && k == 2) {
+            marks(a1);
         } else {
             fprintf(stderr, "snesbox: %s:%d: unknown command %s\n", script, ln, cmd);
             fclose(s);
@@ -372,6 +404,9 @@ int main(int argc, char **argv)
     core_memory = (uint8_t *(*)(unsigned, unsigned *))sym(lib, "rondo_snes_memory");
     core_video = (unsigned (*)(uint8_t *))sym(lib, "rondo_snes_video");
     core_frame = (const uint16_t *(*)(unsigned *, unsigned *, unsigned *))sym(lib, "rondo_snes_frame");
+    core_clock = (uint64_t (*)(void))sym(lib, "rondo_snes_clock");
+    core_marks = (unsigned (*)(unsigned *))sym(lib, "rondo_snes_marks");
+    core_mark = (void (*)(unsigned, uint64_t *, unsigned *, unsigned *, unsigned *))sym(lib, "rondo_snes_mark");
     ((void (*)(void))sym(lib, "retro_init"))();
 
     struct retro_game_info game = { rom, NULL, 0, NULL };

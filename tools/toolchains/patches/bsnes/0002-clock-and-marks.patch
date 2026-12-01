@@ -1,0 +1,88 @@
+diff --git a/bsnes/sfc/cpu/cpu.cpp b/bsnes/sfc/cpu/cpu.cpp
+index b6fec16..4d84710 100644
+--- a/bsnes/sfc/cpu/cpu.cpp
++++ b/bsnes/sfc/cpu/cpu.cpp
+@@ -120,4 +120,56 @@ auto CPU::power(bool reset) -> void {
+   status.interruptPending = 1;
+ }
+ 
++//inspection for the port's harness: no effect on emulation.
++//
++//the master clock: counter.cpu counts every master clock the S-CPU steps (two at a time, DMA,
++//HDMA and DRAM refresh included), in 32 bits; it is widened here to 64 by counting its wraps,
++//so it stays monotonic as long as it is read at least once every 2^32 clocks (about 200
++//seconds), which the harness does after every frame. A reset or power-on sets counter.cpu back
++//to zero; that reads as one wrap, so the widened clock still only goes forward.
++static uint32 rondoClockLast;
++static uint64 rondoClockHigh;
++
++auto CPU::rondoClock() -> uint64 {
++  uint32 now = counter.cpu;
++  if(now < rondoClockLast) rondoClockHigh += 1ull << 32;
++  rondoClockLast = now;
++  return rondoClockHigh | now;
++}
++
++//a mark: the S-CPU wrote `value` to $21FF (banks $00-$3F and $80-$BF). Nothing answers there
++//on this system: $2184-$21FF is the expansion port's, and with no expansion device (the
++//default) the bus leaves it unmapped, so the write does nothing but take its 6 clocks, as it
++//would without this hook. Recorded at the write, after the access's clocks have been stepped:
++//the clock, the value, and the S-CPU's own vertical and horizontal counters (H in master clocks).
++struct RondoMark { uint64 clock; uint16 vcounter, hcounter; uint8 value; };
++static const uint rondoMarkMax = 1 << 20;
++static RondoMark* rondoMarks;
++static uint rondoMarkCount, rondoMarkDropped;
++
++auto CPU::rondoMark(uint8 value) -> void {
++  if(!rondoMarks) rondoMarks = new RondoMark[rondoMarkMax];
++  if(rondoMarkCount == rondoMarkMax) { rondoMarkDropped++; return; }
++  rondoMarks[rondoMarkCount++] = {rondoClock(), (uint16)vcounter(), (uint16)hcounter(), value};
++}
++
++}
++
++extern "C" __attribute__((visibility("default"))) uint64_t rondo_snes_clock() {
++  return SuperFamicom::cpu.rondoClock();
++}
++
++//the number of marks recorded so far (at most 2^20; *dropped counts those past that).
++extern "C" __attribute__((visibility("default"))) unsigned rondo_snes_marks(unsigned* dropped) {
++  *dropped = SuperFamicom::rondoMarkDropped;
++  return SuperFamicom::rondoMarkCount;
++}
++
++//mark i: its clock, value, vertical and horizontal counters.
++extern "C" __attribute__((visibility("default"))) void rondo_snes_mark(unsigned i, uint64_t* clock, unsigned* value, unsigned* vcounter, unsigned* hcounter) {
++  auto& m = SuperFamicom::rondoMarks[i];
++  *clock = m.clock;
++  *value = m.value;
++  *vcounter = m.vcounter;
++  *hcounter = m.hcounter;
+ }
+diff --git a/bsnes/sfc/cpu/cpu.hpp b/bsnes/sfc/cpu/cpu.hpp
+index 2d79adb..82fde8d 100644
+--- a/bsnes/sfc/cpu/cpu.hpp
++++ b/bsnes/sfc/cpu/cpu.hpp
+@@ -68,6 +68,10 @@ struct CPU : Processor::WDC65816, Thread, PPUcounter {
+   //serialization.cpp
+   auto serialize(serializer&) -> void;
+ 
++  //inspection for the port's harness: no effect on emulation
++  auto rondoClock() -> uint64;
++  auto rondoMark(uint8 value) -> void;
++
+   uint8 wram[128 * 1024];
+   vector<Thread*> coprocessors;
+ 
+diff --git a/bsnes/sfc/cpu/memory.cpp b/bsnes/sfc/cpu/memory.cpp
+index c63de17..04dff05 100644
+--- a/bsnes/sfc/cpu/memory.cpp
++++ b/bsnes/sfc/cpu/memory.cpp
+@@ -78,6 +78,7 @@ auto CPU::write(uint address, uint8 data) -> void {
+   }
+ 
+   status.irqLock = 0;
++  if((address & 0x40ffff) == 0x21ff) rondoMark(data);  //inspection: $21FF marks a moment
+   bus.write(address, r.mdr = data);
+ }
+ 

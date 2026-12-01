@@ -40,6 +40,30 @@
  * when the driver was free and took it.
  * OUT/rows.csv: for each row of the core's frame, the frames in which it was not one flat colour
  * (which rows of the core's frame are the game's picture).
+ * OUT/demand.bin: what the game asks of the picture, one record a game frame, made at its frame end
+ * (frame_end_capture), read by tools/snes/measure/demand.py. All little-endian. A header:
+ *   "RONDODMD" (8 bytes), version u16 (1), the fixed part's size u16 (91), the layout's length u16,
+ *   the layout as text (the same as below, in short).
+ * Then each record, a fixed part:
+ *   0  frame u32       the core's frames run so far (as `dump`'s frame captured)
+ *   4  tick u8         zFrameTick ($2032); 5 mode u8: zGameMode ($2030)
+ *   6  cr u16          the VDC's control register; 8 dw u16, 10 dh u16: the picture's width and
+ *                      height, derived as picture() does, from the registers at that moment
+ *   12 bat_w u32       VRAM words written through the VDC's port since the previous record, into the
+ *                      BAT, 16 pat_w u32 elsewhere (split as frames.csv's bat_w and pat_w)
+ *   20 vdma_w u32      VRAM words the VDC's own VRAM-to-VRAM DMA was started to copy since the
+ *                      previous record (not in bat_w or pat_w; its destination's cells are in written)
+ *   24 written u8[64]  the 512 cells (64-word blocks of VRAM, cell = word address / 64, bit c & 7 of
+ *                      byte c / 8) written at least once since the previous record, by the port or
+ *                      by that DMA
+ *   88 nsat u8         the sprite table entries that follow: the 64 at VRAM $1000 the game has just
+ *                      written, up to the last that is not all zero; those past it are all zero
+ *   89 nhash u16       the hashes that follow
+ * and then nsat entries of four u16 (y, x, pattern, attribute, as the VDC reads them), and nhash u64:
+ * for each entry, in table order, whose box meets the picture (the test picture() makes), for each
+ * of its 16x16 cells in the order picture() takes them (rows of the box, then columns; cell =
+ * pattern / 2 with the size's low bits cleared, + column + 2 x row, modulo 1,024), the 64-bit FNV-1a
+ * hash of the cell's 64 words (hash_words), 0 for a cell past VRAM's 32,768 words.
  */
 #include <dlfcn.h>
 #include <stdarg.h>
@@ -156,6 +180,7 @@ static bool (*core_serialize)(void *, size_t);
 static bool (*core_unserialize)(const void *, size_t);
 
 static unsigned vdc_sel, vdc_mawr, vdc_cr, vdc_mwr, vdc_lo;
+static unsigned vdc_r[32];                /* every VDC register's last value, for demand.bin's DMA */
 /* ---- CPU time ---- */
 #define PHYS (1u << 21)
 static uint64_t *cyc;                     /* per physical address, from --from on */
@@ -251,6 +276,19 @@ static int exec_hook(void)
 
 static void owners_make(void);
 static void frame_end_capture(void);
+static void demand_record(void);
+/* ---- demand.bin: what was written since the previous record ---- */
+static uint8_t dem_written[64];
+static unsigned long dem_bat, dem_pat, dem_vdma;
+static void dem_vram_dma(void)              /* the VDC's VRAM-to-VRAM DMA, started by LENR's high byte */
+{
+    unsigned dst = vdc_r[0x11], len = (vdc_r[0x12] & 0xFFFF) + 1, down = vdc_r[0x0F] & 8;
+    for (unsigned i = 0; i < len; i++) {
+        unsigned d = (down ? dst - i : dst + i) & 0xFFFF;
+        if (d < 0x8000) dem_written[d >> 9] |= 1u << ((d >> 6) & 7);
+    }
+    dem_vdma += len;
+}
 /* ---- VDC and VCE writes ---- */
 static unsigned long f_bat, f_pat, f_vce, f_satb;
 /* The last four writes of each VRAM word: the frame and the value (`dump` writes them as NAME.vhist). */
@@ -264,20 +302,25 @@ static void wr_hook(uint32_t phys, uint8_t v)
         switch (a & 3) {
         case 0: vdc_sel = v & 31; break;
         case 2:
+            vdc_r[vdc_sel] = (vdc_r[vdc_sel] & 0xFF00) | v;
             vdc_lo = v;
             if (vdc_sel == 0) vdc_mawr = (vdc_mawr & 0xFF00) | v;
             else if (vdc_sel == 5) vdc_cr = (vdc_cr & 0xFF00) | v;
             else if (vdc_sel == 9) vdc_mwr = v;
             break;
         case 3:
+            vdc_r[vdc_sel] = (vdc_r[vdc_sel] & 0xFF) | (unsigned)v << 8;
             if (vdc_sel == 0) vdc_mawr = (vdc_mawr & 0xFF) | (v << 8);
             else if (vdc_sel == 5) vdc_cr = (vdc_cr & 0xFF) | (v << 8);
-            else if (vdc_sel == 0x13) { f_satb++; frame_end_capture(); owners_make(); }
+            else if (vdc_sel == 0x13) { f_satb++; frame_end_capture(); demand_record(); owners_make(); }
+            else if (vdc_sel == 0x12) dem_vram_dma();
             else if (vdc_sel == 2) {
                 static const unsigned inc[4] = { 1, 32, 64, 128 };
                 unsigned bw = 32u << ((vdc_mwr >> 4) & 3), bh = (vdc_mwr & 0x40) ? 64 : 32;
                 if (bw > 128) bw = 128;
                 if (vdc_mawr < bw * bh) f_bat++; else f_pat++;
+                if (vdc_mawr < bw * bh) dem_bat++; else dem_pat++;
+                if (vdc_mawr < 0x8000) dem_written[vdc_mawr >> 9] |= 1u << ((vdc_mawr >> 6) & 7);
                 if (vdc_mawr < 0x8000) { memmove(vhist[vdc_mawr], vhist[vdc_mawr] + 1, 3 * sizeof vhist[0][0]); vhist[vdc_mawr][3].frame = (uint32_t)frames; vhist[vdc_mawr][3].value = vdc_lo | (uint32_t)v << 8 | 0x10000; }
                 vdc_mawr = (vdc_mawr + inc[(vdc_cr >> 11) & 3]) & 0xFFFF;
             }
@@ -422,6 +465,59 @@ static unsigned lru_touch(Lru *c, uint64_t key, unsigned long now)
 static Lru lru128 = { .cap = 128 }, lru96 = { .cap = 96 };
 static Set cells, bgt, bgc, cols, scols, bcols;
 static FILE *fcsv, *fover;
+
+/* One demand.bin record (see the head of this file), from the capture frame_end_capture has just
+ * made; then the counts of what was written start again. */
+static FILE *fdemand;
+static void demand_record(void)
+{
+    const uint8_t *sn = end_video;
+    uint32_t reg2[19];
+    uint8_t rec[91];
+    static uint16_t satw[256], cellw[64];
+    static uint64_t hashes[512];
+    unsigned nsat = 0, nh = 0;
+
+    if (!fdemand || end_video_len < SNAP) return;
+    for (unsigned i = 0; i < 19; i++) memcpy(&reg2[i], sn + 132608 + 4 * i, 4);
+    unsigned cr = reg2[2], hdr = reg2[8], vdw = reg2[10];
+    unsigned dw = ((hdr & 0x7F) + 1) * 8, dh = (vdw & 0x1FF) + 1;
+    if (dh > 242) dh = 242;
+    for (unsigned i = 0; i < 256; i++) satw[i] = sn[2 * (0x1000 + i)] | sn[2 * (0x1000 + i) + 1] << 8;
+    for (unsigned i = 0; i < 64; i++)
+        if (satw[4 * i] | satw[4 * i + 1] | satw[4 * i + 2] | satw[4 * i + 3]) nsat = i + 1;
+    for (unsigned i = 0; i < 64; i++) {
+        unsigned y = satw[4 * i] & 0x3FF, x = satw[4 * i + 1] & 0x3FF, p = (satw[4 * i + 2] >> 1) & 0x3FF, at = satw[4 * i + 3];
+        unsigned w = (at & 0x100) ? 32 : 16, cgy = (at >> 12) & 3, h = cgy == 0 ? 16 : cgy == 1 ? 32 : 64;
+        if (w == 32) p &= ~1u;
+        if (h == 32) p &= ~2u; else if (h == 64) p &= ~6u;
+        if (x + w <= 32 || x >= 32 + dw || y + h <= 64 || y >= 64 + dh) continue;
+        for (unsigned cy = 0; cy < h / 16; cy++)
+            for (unsigned cx = 0; cx < w / 16; cx++) {
+                unsigned cell = (p + cx + cy * 2) & 0x3FF;
+                int blank;
+                if (cell * 64 >= 0x8000) { hashes[nh++] = 0; continue; }
+                for (unsigned k = 0; k < 64; k++) cellw[k] = sn[2 * (cell * 64 + k)] | sn[2 * (cell * 64 + k) + 1] << 8;
+                hashes[nh++] = hash_words(cellw, 64, &blank);
+            }
+    }
+    uint32_t fr = (uint32_t)end_frame, bat = (uint32_t)dem_bat, pat = (uint32_t)dem_pat, vdma = (uint32_t)dem_vdma;
+    const uint8_t *zp = end_ram + 32 * 8192;
+    memcpy(rec + 0, &fr, 4);
+    rec[4] = zp[0x32]; rec[5] = zp[0x30];
+    rec[6] = (uint8_t)cr; rec[7] = (uint8_t)(cr >> 8);
+    rec[8] = (uint8_t)dw; rec[9] = (uint8_t)(dw >> 8);
+    rec[10] = (uint8_t)dh; rec[11] = (uint8_t)(dh >> 8);
+    memcpy(rec + 12, &bat, 4); memcpy(rec + 16, &pat, 4); memcpy(rec + 20, &vdma, 4);
+    memcpy(rec + 24, dem_written, 64);
+    rec[88] = (uint8_t)nsat;
+    rec[89] = (uint8_t)nh; rec[90] = (uint8_t)(nh >> 8);
+    fwrite(rec, 1, sizeof rec, fdemand);
+    fwrite(satw, 2, 4 * nsat, fdemand);
+    fwrite(hashes, 8, nh, fdemand);
+    memset(dem_written, 0, sizeof dem_written);
+    dem_bat = dem_pat = dem_vdma = 0;
+}
 
 static void picture(void)
 {
@@ -743,13 +839,22 @@ int main(int argc, char **argv)
     fpsg = fopen(path, "wb");
     snprintf(path, sizeof path, "%s/sound.csv", out_dir);
     fsound = fopen(path, "w");
+    snprintf(path, sizeof path, "%s/demand.bin", out_dir);
+    if ((fdemand = fopen(path, "wb"))) {
+        static const char layout[] = "frame u32, tick u8, mode u8, cr u16, dw u16, dh u16, bat_w u32, pat_w u32, vdma_w u32, "
+                                     "written u8[64], nsat u8, nhash u16; sat u16[4 * nsat]; hash u64[nhash]";
+        uint16_t hv[3] = { 1, 91, (uint16_t)(sizeof layout - 1) };
+        fwrite("RONDODMD", 1, 8, fdemand);
+        fwrite(hv, 2, 3, fdemand);
+        fwrite(layout, 1, sizeof layout - 1, fdemand);
+    }
     if (fsound) fprintf(fsound, "frame,command,taken\n");
     if (!fcsv || !fmarks) { fprintf(stderr, "measure: cannot write to %s\n", out_dir); return 1; }
     fprintf(fcsv, "frame,busy,total,bat_w,pat_w,vce_w,satb,dw,dh,mwr,cr,emu_w,emu_h,nvis,cells,obj16,objmix,maxpx,maxobj,spal,scols,"
                   "bgvis_tiles,bgvis_content,bgall_tiles,bgvis_pal,bgall_pal,bcols,cols,miss128,miss96,tmax,big,pad,c_spr,c_card,c_snd,s_all,s_spr,s_card,s_snd,s_blk,s_vio,sdist,sbins,s_sa1\n");
     last_clock = core_clock();
     int rc = run_script(script, 0);
-    fclose(fcsv); fclose(fmarks); if (fover) fclose(fover); if (fpsg) fclose(fpsg); if (fsound) fclose(fsound); if (fowners) fclose(fowners);
+    fclose(fcsv); fclose(fmarks); if (fover) fclose(fover); if (fpsg) fclose(fpsg); if (fsound) fclose(fsound); if (fowners) fclose(fowners); if (fdemand) fclose(fdemand);
 
     snprintf(path, sizeof path, "%s/rows.csv", out_dir);
     {   FILE *fr = fopen(path, "w");

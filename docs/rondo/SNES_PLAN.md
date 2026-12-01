@@ -767,3 +767,122 @@ maintainer); the sprite writer, its vertical-blank machinery and every
 sprite planner (never met the bar; its last form uncommitted); the raster
 code (one effect of 31), the menu (not built), the stage-end stand-in; its
 graphics converters (this plan's are proved against the emulator).
+
+## 12. Sprite graphics for no late frames (2026-12-01)
+
+The bar, as the maintainer set it: no late frames, none. Section 10's
+design (one 128-cell cache, loaded on first display) does not meet it and
+is superseded here where the two differ. The design below starts from what
+the SNES can do, not from how the original loads.
+
+### 12.1 What the SNES costs, measured
+
+Measured on this plan's own cost cart in bsnes (`python3
+tools/snes/build.py --costs`, then `python3 tools/snes/costs.py`; re-run
+by the main session, with the boot check, four still-frame checks and the
+Stage 0 measurement's identity, all holding):
+
+- vertical blank at 224 lines: 50,350 to 50,456 clocks;
+- a DMA: 8 clocks a byte, plus the 40-clock refresh each line (8.24 a byte
+  over a long transfer), plus 156 to 398 clocks to set it up;
+- the sprite table (544 bytes): about 4,888 clocks; 512 bytes of colour:
+  about 4,602;
+- HDMA: 32.5, 51.1, 82.0 and 146.8 clocks a visible line for 1, 2, 4 and 8
+  channels;
+- the sprite layer's graphics address (OBSEL) changed on line L: no effect
+  on L, mixed on L+1, wholly new on L+2 (bsnes; hardware not verified).
+
+After the sprite table, scroll and map strips are paid for, about 38,000
+clocks are left: 26 cells (16x16, 128 bytes) a frame if every cell is two
+separate 64-byte transfers, up to 36 if a frame's new cells are laid in one
+run. This is computed from the measured costs; no loader has yet been run.
+
+### 12.2 What a frame asks for, measured
+
+From the demand logs (`tools/snes/measure/demand.py`), stage play only
+(mode 5, after each run's "entered" mark; 76,778 frames, every stage),
+counting graphics by content and keeping the most recently shown:
+
+| kept loaded | worst new in a frame | frames over 26 |
+|---|---|---|
+| 128 cells | 43 | 84 |
+| 192 | 30 | 12 |
+| 256 | 25 | 0 |
+| 384 | 19 | 0 |
+
+Every frame over 14 is in Stage 0. In the other stages (73,110 frames) 128
+cells kept never needs more than 14 new in a frame.
+
+A whole stage's sprite graphics do not fit video memory at once: 561 to 847
+distinct cells a stage (70 to 106 KB), 57 to 92 KB as 8x8 tiles with flips
+folded, against 64 KB less a background of 6.4 to 20.5 KB.
+
+### 12.3 Stage 0: the horses
+
+Stage 0's reloads are one object. The horses are 127 fixed cells (the
+original's patterns $080-$0FF, each with one content throughout), shown
+about 27 at a time and animated by number alone; with 128 cells kept they
+cause about 12,000 of the 15,500 reloads. Over the recorded frames (3,481
+of Stage 0 play) they show 142 different sets, 15 of them maximal, the
+largest 35 cells, and those pack into three 64-cell tables with every
+frame's set inside one table (a few cells stored twice). Everything else in
+a frame is at most 44 cells.
+
+So on the SNES the horses are loaded once with the screen off into three
+8 KB tables and animated by choosing the frame's table (OBSEL's name
+select, set in vertical blank): no loading at all. One further 64-cell
+table holds the rest. Four tables are 32 KB; Stage 0's background is
+6.6 KB.
+
+With the horses resident and 64 cells kept for the rest, the worst frame is
+27 new cells, once (frame 14518 of the stage_00 run); the next is 22. That
+frame is 19 cells of one large enemy appearing at once, whose graphics the
+original also holds fixed, and 6 of the player. Such an object's graphics
+are loaded when it is created, before it is on screen, not when it first
+shows.
+
+### 12.4 The design
+
+- Per scene, a layout made at build time: tables of 64 cells; one frame
+  draws from two of them, chosen in vertical blank.
+- Objects that animate by number over a fixed set (the horses; large
+  enemies and bosses) are resident: loaded with the screen off, or when the
+  object is created, and never reloaded.
+- One table is streamed: the player (about 5 cells a change) and whatever
+  is not resident, loaded in vertical blank within the budget of 12.1.
+- No mid-frame change of the sprite graphics address is needed by anything
+  measured so far, so the two-line delay of 12.1 is not relied on.
+
+### 12.5 Not yet proved
+
+- The recorded runs are not every frame the game can make. The bound for
+  each scene comes from its objects' own frame tables at build time.
+- The budget of 12.1 is computed, not run.
+- Which objects of each scene are resident, and their layouts, are worked
+  out only for Stage 0's horses.
+
+### 12.6 Outside stage play
+
+The same count (128 cells kept, frames needing over 14 new) over the title
+screens, the opening film, the demos and three story scenes finds four
+kinds of stretch:
+
+- **A whole picture appearing in one frame** (title screens and the
+  opening film: 57, 70, 76 and 104 cells at once, then still). The set is
+  fixed and under 128 cells: it is loaded before it is shown, and costs
+  nothing when it appears.
+- **Stage 0** again, wherever a run plays through it (12.3).
+- **Demo play** (mode 3): isolated frames of 15 to 30 new cells, the same
+  kind as 12.3's large enemy; each needs its object found and made
+  resident or loaded at creation. Not yet worked through.
+- **A story scene built of sprites** (scene $58): 156 to 163 cells in one
+  frame, more than two tables hold, for about 1,770 frames. It is a still
+  picture of 32x64 pieces on a fixed grid, moved up and down as one, with a
+  few small animated parts. On the SNES that is a background layer (BG2 is
+  free in story scenes) moved by its scroll, the small parts staying
+  sprites. Scene $0C has one frame of 57 new cells with 91 shown, not yet
+  looked at.
+
+So a scene's build-time layout sorts each object into one of four: a rigid
+picture on a background layer; a fixed set kept resident in sprite tables;
+a set loaded when its object is created; or streamed.

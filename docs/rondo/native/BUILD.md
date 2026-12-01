@@ -645,3 +645,8 @@ Merged (`982a49ce`). Headless and Linux builds exit 0, 0 warnings; `npce-find-ha
 
 Merged (`ede34335`) then reverted. Headless and Linux builds exit 0, 0 warnings; `npce-find-hardware` `0 nothing found`; harness unchanged (proof 6, math 128214, sound 1494/1494, system+video+menu 212372 pass). **`data_check.py` FAIL (1)**: `src/system/stage_start.c:301: a disc table's address 0x9BD2u: #define OBJECT_RECORDS 0x9BD2u` (`89 files, 1 found`):
 the new `object_tables.c` defines the same address (`0x9BD2`, the object record table), so the check's address set now includes it and flags `n-kernel`'s own define in `stage_start.c`.
+
+### Stage 6: stage flow and layers (`n-kernel`, `a5d20111`), 2026-11-30
+
+Merged with `native/rondo/src/system`, `video` and the kernel's data tables taken from the branch (conflicts in `stage_start.c` and `standins.c`), then reverted (tree equal to `519e2f36`). Headless and Linux builds **fail**: `src/system/stage_start.c:411:13: error: implicit declaration of function 'music_boss'`, `:413:13 'music_keep'`, `:415:9 'start_done'`, `:419:9 'music_by_stage'`; and the warning `src/system/stage_flow.c:79:20: warning: variable 'at' set but not used`.
+`npce-find-hardware`: `4 raster` (`raster_table`: `raster.c:122`, `:124`, `video_tables.c:27`, `.h:22`); `data_check.py` FAIL (1): `src/system/stage_play.c:304: goto: goto handler;` (`95 files`). Harness not run.

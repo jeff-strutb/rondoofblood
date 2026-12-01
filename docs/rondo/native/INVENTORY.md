@@ -51,7 +51,7 @@ is disc sector 0x43 + (address - 0x4000) / 0x800 (`docs/rondo/HANDBOOK.md:58-60`
 | 10 | CD audio | `CdPlayOnce` `disc_load.c:714` (mode $42), `CdPlayRepeat` `:753` ($41), `CdPlayAgain` `:733`, `CdSearchTrack` `:771`; `play_track` `:646` | `CdTrackTable` $7250, 6 bytes: start and end as minutes, seconds, frames (BCD, the card's `cd_address.c`), 20 entries (to $72C8, `ram.h:770,385`) | 20 = the 20 CD-DA tracks of the disc (tracks 01, 03 to 21, `docs/rondo/HANDBOOK.md:8-9`) |
 | 11 | Stage CD track | `stage_load.c:260-262` | `StageTrack` $7115 (17), `StageTrackSecret` $7126 (15) | |
 | 12 | Backup memory | `BackupRead` `disc_load.c:32`, `BackupWrite` `:71`, `BackupFormat` `:131`, `BackupFailed` `:163`; 16 `bm_*` mentions | file name at $6C9A, 0x90 bytes at $7D00 | one file |
-| 13 | IPL (information block) | `IplStart` `src/rondo/system/ipl.c:~230`: three graphics reads, ADPCM, the program | the disc's sector 0 information block at $3000, read by the card | the card's loader for the 3.0 path's first reads; the C is the original's, not a game load |
+| 13 | IPL (information block) | `IplStart` `src/rondo/system/ipl.c:124-212,270-290`: the three graphics reads run only with bit 0 of the flags, the ADPCM with bit 1 | the information block is user sector 1 (at $3000): its flags byte (offset 0x0D) is $00 on this disc, which `IplStart` makes $60 (`ipl.c:270-271`), and its data sector, count and address (0x0E-0x13) are zero | **none: no graphics, no ADPCM and no `ex_bgon` are loaded by the IPL on this disc** (section 8). The game's own loader reads only the program (sector 2) |
 
 Counts the record gives of the reads the game can make: 95 scene records and their op lists, the boot's three reads, the
 card's reads of sectors 0 to 2, the old-card program's 20 sectors from $23, five reads from constants (sectors 0 to 3 and
@@ -262,3 +262,42 @@ No conflict with a decision or the architecture was found. Three things the plan
    first test of it.
 2. `CMakeLists.txt` leaves out the icon while `icon/icon.png` is absent (no suitable source exists; no art was made).
 3. Decision 7's merge proof (section 3) is as good as the record's wording until a comparison of the assembly bodies is run.
+
+## 8. Where the title's tile graphics come from (checked on the disc, 2026-11-30)
+
+The title's map uses tiles $110 to $199 (137 distinct, of 4,096 entries: 3,793 are the filler $110; the `n-verify` inspection at update 300, `stage5-inspect-300-350-480.txt`), that is video memory words $1100 to $19AF. Where those words come from, in the order asked:
+
+**1. The IPL and the card: nothing.** With flags $00 the IPL uses $60 (`src/rondo/system/ipl.c:270-271`). Bit 0 clear: no graphics reads (`ipl_load_data`, `:124`, is called only `if (RD8(ZP->temp00) & 0x01)`, `:275`), so no read to $3800, no `ex_colorcmd` arguments at $221F to $2225, no reads to video memory (the block's data sector, count and address are zero on the disc: user sector 1 begins `00 00 02 01 00 30 00 30 | 00 01 02 03 04 | 00 | 00 00 00 | 00 | 00 00`). Bit 1 clear: no ADPCM (`ipl_load_adpcm`, `:180`, is called under bit 1; bit 6 only skips the ADPCM play inside it, `:203`). Bit 5 set: the IPL does not call `ex_bgon` (`:283-284`). The card's own start screen (`nativepce/cards/super-3.0-j/src/boot.c:42` `boot_display` clears VRAM and draws text) is wiped by the boot program, which writes zeros to VRAM $1100-$110F and fills the map from 0 with 4,096 words of $0110 (`src/rondo/system/boot_program.c:138-139`). That fill is the $110 filler of the title's map, and tile $110's blank pattern.
+
+**2. The kernel's first video memory writes: no graphics.** `KernelStart` (`src/rondo/system/interrupt.c:363-440`) calls `ex_scrmod`, `ex_dotmod`, `ex_satclr` (the sprite table), sets VDC register $0D, and loads scene 4, scene 6 and the menu ADPCM. It writes no tiles itself.
+
+**3. The scene loads do it, by scene 6's op $82.** `LoadSceneScript` (`disc_load.c:1064`) runs a scene's op list (`scene_ops`, `:982`). Scene 6's list (record 6 at $74EF, its op list at $7713; read from the disc) is:
+
+| Op | What | Where |
+|---|---|---|
+| banks 16,17,18; read 12 sectors from $A1 | MPR4-6 = relative banks 16, 17, 18 | banks 16 = $A1-$A4, 17 = $A5-$A8, 18 = $A9-$AC |
+| banks 19,20,21; read 12 from $AD | | 19 = $AD-$B0, 20 = $B1-$B4, 21 = $B5-$B8 |
+| banks 22,23,23; read 8 from $B9 | | 22 = $B9-$BC, 23 = $BD-$C0 |
+| **op $82** | `SceneCallOverlay` (`disc_load.c:850`) with offset $10 (`scene_call_offset`, `:925`: scene 6 is none of $02, $58, $5A, $5C, $0E, $0C, $0A, $08) | maps relative bank 4 at $8000 (sectors $C5 to $C8, whose entry $8006 is `4C 69 81`: `VecVramListRun`, `system/vram_vectors.c:6`) and runs the **VRAM list at `SceneCallTable[$10]` = $7331** (a word at $72D8 in the kernel: `SceneCallTable` $72C8 + $10, `src/rondo/include/ram.h:385`) |
+| then banks 16-31 are read again from $61 to $A0 | overwrites the banks the list read from | |
+
+The list at $7331 is in the kernel's resident bytes (user byte `0x43*0x800 + 0x7331 - 0x4000` = sector $49 offset $331, inside `boot_resident_a`), so the extractor already packages it. Its ten entries (`bank, flags $80, VRAM word address, source, blocks of 16 words`; entry format at `src/rondo/system/vram_update.c:725-800`, copy at `layers.c:451`), decoded from the disc at the moment of the call (the banks as the three reads left them):
+
+| Entry | Bank (relative) | Source | VRAM words | Sectors read from |
+|---:|---|---|---|---|
+| 1 | 16 | $A000 | 128 at $4F80-$4FFF | $A1, first 256 bytes |
+| 2 | 16 | $A100 | 4,096 at $5000-$5FFF | $A1 offset $100 on |
+| 3 | 16 | $C100 | **2,400 at $1100-$1A5F** | $A5 offset $100 on (4,800 bytes) |
+| 4 | 18 | $A000 | 4,096 at $6000-$6FFF | $A9-$AC |
+| 5 | 18 | $C000 | 4,096 at $7000-$7FFF | $AD-$B0 |
+| 6 | 20 | $A000 | 4,096 at $2000-$2FFF | $B1-$B4 |
+| 7 | 20 | $C000 | 4,096 at $3000-$3FFF | $B5-$B8 |
+| 8 | 22 | $A000 | 2,704 at $4000-$4A8F | $B9-$BC |
+| 9 | 22 | $B520 | 1,440 at $1A60-$1FFF | $BB offset $520 on |
+| 10 | 22 | $C060 | 1,152 at $4B00-$4F7F | $BD offset $60 on |
+
+Total 28,304 words. **Tiles $110 to $199 are all covered (138 of 138)**, by entry 3, and the rest of the picture's tiles ($1A6 and up, sprites) by the others. The map itself (the 4,096 words at 0) is `TitleSetUp`'s list 0 (`menu/title_steps.c:107-130`; list 0 at $9843 of the list overlay: bank 18, source $A000, 256 blocks, sectors $69-$6C after the second reads), run by the title; no other sub-mode of `TitleStep` (table at $802E on the disc: `$8048 $8084 $809E $80AF $8182 $80C6 $80DB $8182 $8111 $8182 $8170 $8182 $817A`) starts a list. Script slots 0 and 1 of the title are palette scripts, not tile loads (`menu/list_channels_census.c:2-6`, `effect_slots_census.c:2-4`).
+
+**What is missing in the native game, and whose.** The data is all already packaged: scene 6's reads 0 to 2 (`s000A1_0C.bin`, `s000AD_0C.bin`, `s000B9_08.bin`) and the kernel's bytes (`boot_resident_*`). The missing piece is code: `scene_overlay_call` (`native/rondo/src/menu/overlay.c:41-46`, **n-front**) prints "a scene overlay call (SceneCallOverlay) of a scene past the title's is not converted yet" for scene 6 and does nothing. It has to run the VRAM list at `scene_call_pointer(offset)` (`data/system_tables.c:19`) through the list runner (`native/rondo/src/video/vram_list.c`, **n-kernel**), **at the op's place in the list** (after reads 0 to 2 and before the second set of reads overwrites the banks), with the banks as they stand then, and write the result into the tile set and map the layer draws. The list's entries also write VRAM words that the sprite and later screens use ($2000-$7FFF); the list runner must apply all ten, not only entry 3.
+
+**Not settled here:** the op $82 calls of the other scenes ($02, $58, $5A, $5C use offset $0C; $0E offset $06; $0C offset $0A; $0A offset $08; $08 offset $0E, `disc_load.c:925`), whose lists were not decoded.

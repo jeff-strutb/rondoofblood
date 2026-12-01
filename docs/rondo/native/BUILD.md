@@ -466,3 +466,13 @@ scene overlay call (SceneCallOverlay) of a scene past the title's is not convert
 1500: 8 distinct pictures, each a single flat colour; no title picture. `--sound` (headless, 1500 updates): first non-zero sample at
 2.77 s (about update 166), 1,688,113 non-zero samples, peak 13115. So the music and the palette effects now run, and nothing but
 the flat fade is drawn (no tiles or sprites yet); the title sub-modes are not reached in 1500 updates.
+
+### Stage 5: dev trace (`98a99721`) and an inspection, 2026-11-30
+
+`98a99721` (`RONDO_DEV_TRACE`, `scene.c` and `vram_list.c`) merged (`c1d70782`); builds 0 warnings, finder 0, `data_check` PASS. The inspection at
+updates 300, 350 and 480 (`--inspect FILE --inspect-at 300,350,480`, headless): layer 0 enabled (tile set 1, map 1, scroll 0 0),
+layer 1 off, screen 256x225; map 1 (64x64) holds 199 distinct words (3793 of 4096 are `110.0`); **all 2048 tiles of set 1 are zero**;
+both sprite lists empty; palette entries 0-63 hold colours, 64 up zero. The trace (400 updates): 13 scene reads, all with non-zero
+data (scene 4: 4 reads of 16-24 KB, 13,815-20,960 non-zero; scene 6: 9 reads, 9,363-23,184 non-zero) and exactly one VRAM list entry:
+`vram list entry bank 12 flags 80 to 0000 from A000: resolved, 32 of the first 32 bytes non-zero`. Files:
+`stage5-inspect-300-350-480.txt`, `stage5-trace-400.txt` in the notes folder.

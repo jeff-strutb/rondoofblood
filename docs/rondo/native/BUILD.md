@@ -675,3 +675,8 @@ Merged (`0bded775`; branch with `native` merged in) and reverted (tree equal to 
 
 Merged (the HUD revert reverted first, then the branch; `hud/` and `data/hud_tables.c` equal the branch) and reverted again (tree equal to `0cde52f8`). Headless and Linux builds: exit 0, 0 warnings. `npce-find-hardware` `0 nothing found`. `data_check.py` now runs (the standalone data build links) and ends **FAIL (1)**: `src/hud/stage_tick.c:13: a disc table's address 0x8000u: #define OVERLAY_WINDOW 0x8000u`
 (`96 files`; state `357 rows`, 0 problems). Harness not run.
+
+### Stage 6: stage load trace (2026-11-30)
+
+`RONDO_DEV_TRACE=1`, headless, Run at 7000, 7600 updates, native at `0cde52f8` (kernel `5c4d8aed`): 92 trace lines (`stage6-trace-run7000.txt` in the notes folder). After the file menu stand-in line: `scene 0` reads (op 1: 16384 B, 15587 non-zero, banks 5 6 6; op 2: 4096 B, banks 10 10 10, at 4096; op 3: 4096 B, banks 4 18 18, at 5120; op 1: 24576 B, banks 26 27 28; op 1: 24576 B, banks 29 30 31), `scene 16` (op 1: 16384 B, 7508 non-zero, banks 18 19 19), `scene 18`
+(op 1: 24576 B, 12999 non-zero, banks 20 21 22; op 1: 24576 B, 24576 non-zero, banks 23 24 25; then after the `SceneCallOverlay` stand-in line: 24576 B banks 18 19 20; 24576 B banks 21 22 23; 16384 B banks 24 25 25; 22528 B banks 0 3 7; 24576 B banks 7 8 9; 4096 B banks 10 10 10; 16384 B banks 11 12 12). **No `vram list entry` line is printed after the file menu stand-in line**: all 28 vram list entries are from the power-on (the opening), none for scenes 16 or 18.

@@ -102,3 +102,11 @@ records name sectors on track 02 (6 skipped)`; both fonts empty because `tools/g
 item, INVENTORY.md section 6). The manifest's 832 rows are 446 file rows (382 + 61 + 1 + 2) and 386 further rows whose
 first column reads `scene 0xNN read N` (op-list reads, 2 to 12 bytes each, with no file of their own); that column
 mixes the two kinds, which is for `n-setup` to tidy. The audio half (20 FLAC tracks) waits for `flac`.
+
+### Stage 1 merge and extractor rerun (2026-11-30)
+
+`62205a15` (inventory, 6 CSVs, the extractor's `stages` kind) merged onto `native` as `9f44ad84`; it changes no game C, so
+the stage 0 builds stand. The extractor rerun with `--no-audio` (same command, `--out` in the scratchpad, removed
+after): exit 0, no refusal; same per-kind file counts (382 data, 61 adpcm, 1 cdda table, 2 empty fonts) and 833 manifest
+rows (one more than before, the `stages` row). The 0xF32 check and the kernel-table rule passed on the disc. Audio still
+waits for `flac`.

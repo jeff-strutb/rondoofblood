@@ -514,3 +514,13 @@ For `n-front`: a `-g` copy of the headless build (`build/rondo/native/headless-g
 start (kind 2, list 0) at update 1, none after. Palette (inspection): entry 0x00/0x10/0x20 `000` at updates 100 and 200, `1ff` at 300; entry
 0x32 `002` at 100, 200 and 300. Shots (Linux build): `stage5-shots/{40,80,120,160,200,520}.png` (and 10, 300, 600): at 40 and 160 the
 logo's big letters as dark blue slanted outlines on black, below a blue/white band at the top; 300 orange/yellow/red; 520 black.
+
+### Stage 5: object sprites (`105499ab`), 2026-11-30
+
+`n-kernel`'s `105499ab` (`WriteObjectSprites`, `EmitObjectSprites`, `object_sprites.c`) merged (`7c869d87`). Builds 0 warnings both; `npce-find-hardware` 0; `data_check.py`
+PASS (66 files); harness unchanged (proof 6, math 128214, sound 1494/1494, system+video 137411). Headless 1500 updates (`RONDO_DEV_TRACE=1`, inspections at
+300/350/600): 12 `vram list` trace lines (as before), tiles non-zero 1,747/1,747/1,693 of 2,048; sprite lists: 0 and 0 at updates 300 and 350 (title), 11 in list 0 at
+600. Pictures (Linux, 1500): drawn from 3 to 505, black 506-572, then a drawn/black alternation: draw 573-693, 712-931, 1015-1101, 1112-1197, 1216-1323, 1331-1500
+(black 506-572, 694-711, 932-1014, 1102-1111, 1198-1215, 1324-1330). Shots 600 and 800: a row of small white fragments along the bottom of an otherwise black screen (the
+sprite row; no recognisable shapes). Sound unchanged (first sample 2.77 s). Notes folder: `stage5-shots-105499ab/{100,200,300,350,600,800,1400}.png`,
+`stage5-inspect-105499ab.txt`.

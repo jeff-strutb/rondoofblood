@@ -1,0 +1,193 @@
+# Rondo of Blood on the SNES: assessment and plan
+
+Written 2026-12-01. Nothing here comes from the earlier SNES attempts (branches
+`snes-port`, `snes-4c-alloc`, `snes-sprcolour`); they were not read.
+
+## 1. Direction (the maintainer's, typed in chat)
+
+- A **true native port**, not the PC Engine's code run on an SNES. The two
+  machines handle palettes, sprites and drawing differently, so each of those
+  is done the SNES's way.
+- **Any SNES hardware or special chip is available.** This plan uses the SA-1
+  and MSU-1.
+- **Logic is converted, not transliterated and not rewritten** (decided
+  2026-12-01):
+  1. Pure logic (enemy behaviour, physics, hit tests, state machines) is
+     converted routine by routine into native 65816 on a native memory
+     layout, keeping its behaviour, and checked frame by frame against the
+     original.
+  2. Everything that touches video, sound, loading or data formats is written
+     fresh for the SNES.
+  3. Routines that mix the two are split: the decisions are kept, the
+     hardware half is replaced.
+- Nothing PC Engine-shaped is left in the result: no bank switching, no
+  one-byte columns for multi-byte values, no model of the PC Engine's video
+  chip.
+- No trial and error. Each step states its expected result before it is
+  built, and is judged against the original.
+
+## 2. What was measured
+
+About 158,000 gameplay frames of the original on the pinned PC Engine core:
+Stage 0, eleven stages by seeded random play, ten attract demos (which show
+boss fights) and three cutscenes. Per frame: CPU time by routine, VRAM and
+palette traffic, and the sprites, tiles and colours of the picture. Four
+read-only surveys of the assembly and C on main (video, sound, memory and
+loading, CPU features). SA-1 bus timing, SA-1 with MSU-1, and MSU-1
+pause, resume and loop were read from the bsnes source.
+
+### 2.1 CPU
+
+All of the game's work runs inside the vblank interrupt; the main program is
+a jump to itself (`KernelIdle`, bank $69 offset $0174).
+
+| | PC Engine | stock SNES CPU | SA-1 |
+|---|---|---|---|
+| typical stage frame | 33-45% busy | 58-79% | 19-26% |
+| heaviest scenes (wyvern, bridge) | 66% median, 97-99% peak | 112-116% median, 160-171% peak | 37-38% median, 58% max |
+
+The SNES columns are the same instruction stream priced at 65816 timings (a
+cost model, not a run). The stock CPU is about 1.7 times slower than the
+HuC6280 on this code. Logic alone, with the sprite builder, sound driver,
+BIOS and video copying taken out, is 30% of a stock frame at the median, 77%
+at the 99th percentile and 80-100% in the heaviest scenes. On the SA-1 no
+measured frame passes 58%, and the 252 frames where the PC Engine itself
+overran price at 63% or less. **The SA-1 runs the game; the stock CPU does
+the frame's video and sound housekeeping.**
+
+Of the PC Engine's busy time, about 36% in Stage 0 is the sprite table
+builder and up to 27% in heavy scenes is a CPU loop copying tiles to VRAM.
+Both are replaced (native OAM building, DMA).
+
+### 2.2 Picture: demand against the SNES's limits
+
+| demand (maximum over all frames) | measured | SNES | result |
+|---|---|---|---|
+| resolution | 256 x 225 | 256 x 224 | one line lost, or the 239-line mode |
+| tilemap | 64 x 64 in play; title 128 x 32 | 64 x 64 | fits in play; the title streams columns |
+| background tiles on screen / in the map | 772 / 880 | 1,024 a layer | fits |
+| background palettes on screen | 8 | 8 | fits, no margin |
+| sprite pixels on a line | the PC Engine shows 256 | 272 | SNES is ahead |
+| OBJ count, 16 and 32 sizes mixed | 135 (99th percentile 107) | 128 | one frame over with a naive split |
+| distinct 16 x 16 sprite cells in a frame | 104 in play; 156 in a cutscene | 128 | play fits; cutscene art goes on a background layer |
+| new sprite cells in a frame | 99th percentile 29 or fewer (3.7 KB) | about 5.5 KB a vblank | fits |
+| tile and map upload in a frame | 99th percentile about 1,000 words, max 2,105 | the same budget | fits; the worst frames are scheduled |
+| colours on screen | 123 | 256 | fits |
+| **sprite palettes at once** | **12 in use, 11 after free merging** | **8** | **over** |
+
+Sprite palettes are the one limit the hardware does not simply cover: 1.6% of
+all frames need more than 8, up to 40% of the frames of one scene. With the
+sprite art re-indexed at build time so palettes share colours, all but 134 of
+158,000 frames fit in 8.
+
+### 2.3 What the original does that the SNES does differently
+
+- **Video access.** The game writes VRAM at any time and reads it back at 134
+  sites, terrain collision among them. The SNES allows neither outside
+  blanking.
+- **Raster effects.** 31 handlers, the densest splitting every 2 lines; some
+  switch sprites off mid-frame or change sprite colours.
+- **Graphics data.** Background tiles are byte for byte the SNES's 4bpp
+  format. Sprite patterns, tile numbers and the VRAM layout are not.
+- **Music and speech.** 20 whole CD tracks with repeat, once, fade and pause;
+  the game never reads the play position. Cutscene speech is 7 streams (about
+  3 MB) that never overlap the music.
+- **PSG.** The game's own driver, ticked once a frame: 6 channels, noise, 90
+  waveforms, no sampled playback, no LFO.
+- **Voices.** Each stage keeps a full 64 KB ADPCM bank resident: about 72 KB
+  as BRR, which does not fit the SPC700's 64 KB.
+- **Memory.** True mutable state is about 10 KB; the rest of the 256 KB holds
+  disc data. The save file is 144 bytes.
+- **Code.** 7,553 routines, 147,573 instructions. 415 routines (5.5%) touch
+  hardware, 243 of them the video chip. 2.7% of instructions have no 65816
+  form (bit tests and sets, register clears and swaps, mapper writes, block
+  moves, the VDC stores).
+
+## 3. Architecture
+
+| part | on the SNES |
+|---|---|
+| game logic | converted 65816 on the SA-1; state in the SA-1's RAM, laid out natively |
+| frame housekeeping | the stock CPU in NMI: OAM, VRAM and palette DMA, HDMA tables, pads, sound and MSU-1 commands |
+| background | the tilemap and the collision map kept in RAM; changes queued and sent by DMA in vblank |
+| sprites | frames converted at build time to OBJ lists; a native builder fills OAM; cells streamed into the 16 KB OBJ area |
+| palettes | built at build time for 8 background and 8 sprite palettes; a RAM copy carries fades and flashes; sent in vblank |
+| raster effects | HDMA tables built each frame (scroll bands, layer switches, colour changes) |
+| HUD, large bosses, cutscene art | background layers where that frees sprites and sprite palettes (decided per case from measurement, section 5) |
+| music, cutscene speech | MSU-1 tracks |
+| PSG effects and jingles | a native SPC700 driver playing the same sequences |
+| in-game voices | BRR on the SPC700, streamed or held per section (section 5) |
+| disc data | converted at build time into cartridge ROM; MSU-1 data for anything past 8 MB |
+| saves | the SA-1's battery RAM |
+
+Every build starts from the user's own disc, as the decompilation does; no
+game data is added to the repository.
+
+## 4. How each step is proved
+
+The original on the pinned PC Engine core is the oracle, as it was for the
+decompilation; bsnes runs the port.
+
+- **State.** Each named piece of game state (object fields, player, camera,
+  random numbers, stage progress) is compared frame by frame between the
+  port and the original through a table of name to address on each side.
+- **Picture.** The port's frame and the original's are compared pixel by
+  pixel, colours mapped 9-bit to 15-bit exactly. A difference is a defect
+  unless it is one this plan names (the 225th line; a scene ruled on in
+  section 5).
+- **Sound.** The sequence of notes, volumes and waveforms the driver plays
+  is compared event by event; the audio itself is compared by ear and by
+  spectrum, since the two sound chips cannot match sample for sample.
+- **Limits.** A build-time check proves, for every stage section, that its
+  sprite palettes, background palettes, tiles and sprite cells fit the SNES,
+  from the game's own placement data, not from sampled play.
+- **Speed.** The port's frame time on bsnes is measured against section 2.1's
+  prices; no frame may overrun that the original did not.
+
+## 5. Open items, settled by measurement before the part they affect is built
+
+1. **Sprite palettes over 8.** Find which sprites hold which palettes in the
+   134 frames that do not fit after re-indexing, and whether the HUD is
+   sprites (one screenshot suggests so; not confirmed). Then choose per
+   scene: HUD on a background layer, a boss on a background layer, or
+   re-indexing alone.
+2. **Coverage.** Random play and the attract demos do not reach every room
+   and boss, and background palettes sit exactly at 8. Replace sampling with
+   the build-time limit check of section 4, driven from each section's
+   object lists and palette loads.
+3. **Voices.** Which clips each section can play, from the driver's tables
+   and the stage data; then streaming to the SPC700 or a per-section set.
+4. **ROM size.** A census of distinct graphics, map and sound data on the
+   disc (code is 309 KB distinct).
+5. **OBJ count.** The one frame over 128 came from a fixed-grid split; the
+   build-time converter's own split is measured on every frame of every
+   object.
+6. **The 225th line.** 224 lines, or the 239-line mode at the cost of
+   vblank time.
+7. **The cost model.** Section 2.1 is priced, not run. The first converted
+   routines are timed on bsnes to confirm it.
+8. **Survey facts.** The idle loop, the sprite builder and the tile copy
+   loop were checked directly; the other survey findings are cited to file
+   and line and are re-read when their part is designed.
+
+## 6. Order of work
+
+Each step is done when its proof in section 4 passes.
+
+1. **Tools.** The measuring harness kept in `tools/`; a bsnes harness with
+   the same script format; the state, picture and sound comparisons; an
+   empty SA-1 and MSU-1 cartridge that boots on bsnes.
+2. **Open items 1 to 6** measured and ruled on.
+3. **Asset build.** From the disc: tiles, maps and collision; sprite frames
+   to OBJ lists; palettes; the limit check. Proved by rendering each stage's
+   screens and each object's frames against the original with no game code.
+4. **Native video.** Tilemap and collision in RAM, the DMA queue, the OAM
+   builder, palette copy with fades and flashes, HDMA raster effects.
+   Proved on scripted scenes against the original's picture.
+5. **Native sound.** MSU-1 music and speech, the SPC700 driver, voices.
+6. **Kernel and frame loop.** The frame's order of work, input, random
+   numbers, mode dispatch, loading from ROM, saves.
+7. **Stage 0.** The player, the common objects and Stage 0's own, converted
+   and proved in lockstep from the first frame to the stage's end.
+8. **The other stages,** one at a time, in the same way.
+9. **Menus, the title, cutscenes, the ending.**

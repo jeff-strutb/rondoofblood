@@ -1,0 +1,148 @@
+--- a/mednafen/pce/pce.cpp
++++ b/mednafen/pce/pce.cpp
+@@ -58,6 +58,101 @@
+ 
+ HuC6280::readfunc NonCheatPCERead[0x100];
+ 
++// ---- recorder hook (native/checks/recorder/core-hook.patch) ----------------------------------------------------
++// Logs the PSG's writes, the video controller's and colour encoder's writes, and the System Card's entries
++// ($E000 to $E0F0 in the bank at MPR7 = 0), each with the time. It only reads: nothing here changes the emulation.
++// Off until retro_recorder_enable() turns kinds on. A record is 40 bytes, little-endian:
++//   0 u64 time (PCE_TimestampBase + the CPU's timestamp: the core's master clock, 21,477,272.7 Hz, from power-on)
++//   8 u8 kind: 1 PSG write, 2 card entry, 3 video controller write, 4 colour encoder write
++//   9 u8 reg: PSG register 0-15; VDC port 0, 2 or 3 (address bits 0-1); VCE port 0-7
++//  10 u8 value: the byte written (kinds 1, 3, 4)
++//  11 u8 0
++//  12 u16 kinds 1, 3, 4: the address in the I/O page (low 13 bits); kind 2: the entry's address
++//  14 u8 A, 15 u8 X, 16 u8 Y, 17 u8 P, 18 u8 S (kind 2; 0 otherwise)
++//  19 u8[8] MPR0-MPR7 (kind 2)
++//  27 u8[8] the card's argument bytes _AL to _DH: RAM bank $F8 at $F8 to $FF (kind 2; valid with MPR1 = $F8)
++//  35 u8[2] the two bytes above S on the stack (a JSR's return address minus 1, low then high) (kind 2)
++//  37 u8[3] 0
++#define REC_MAX 262144
++#define REC_SIZE 40
++uint32 rec_enabled = 0;
++static uint8 rec_buf[(size_t)REC_MAX * REC_SIZE];
++static uint32 rec_count = 0, rec_dropped = 0;
++
++static uint8 *rec_new(uint8 kind)
++{
++	uint8 *r;
++	uint64 t = PCE_TimestampBase + HuCPU.Timestamp();
++	if(rec_count >= REC_MAX)
++	{
++		rec_dropped++;
++		return NULL;
++	}
++	r = &rec_buf[(size_t)rec_count++ * REC_SIZE];
++	memset(r, 0, REC_SIZE);
++	for(int i = 0; i < 8; i++)
++		r[i] = (uint8)(t >> (8 * i));
++	r[8] = kind;
++	return r;
++}
++
++static void rec_io(uint8 kind, uint8 reg, uint8 val, uint32 addr)
++{
++	uint8 *r = rec_new(kind);
++	if(!r)
++		return;
++	r[9] = reg;
++	r[10] = val;
++	r[12] = (uint8)addr;
++	r[13] = (uint8)(addr >> 8);
++}
++
++void rec_card_entry(uint32 pc, uint8 a, uint8 x, uint8 y, uint8 p, uint8 s, const uint8 *mpr, uint32 ts)
++{
++	uint8 *r;
++	(void)ts;
++	if(mpr[7] != 0 || ((pc - 0xE000) % 3) != 0)
++		return;
++	if(!(r = rec_new(2)))
++		return;
++	r[12] = (uint8)pc;
++	r[13] = (uint8)(pc >> 8);
++	r[14] = a; r[15] = x; r[16] = y; r[17] = p; r[18] = s;
++	memcpy(&r[19], mpr, 8);
++	memcpy(&r[27], &BaseRAM[0xF8], 8);
++	r[35] = BaseRAM[0x100 + ((s + 1) & 0xFF)];
++	r[36] = BaseRAM[0x100 + ((s + 2) & 0xFF)];
++}
++
++extern "C" {
++// mask: bit 0 PSG writes, bit 1 card entries, bit 2 video controller and colour encoder writes. 0 turns it off.
++void retro_recorder_enable(unsigned mask)
++{
++	rec_enabled = mask;
++}
++
++// Copies up to max whole records out and removes them; returns the bytes copied (a multiple of 40).
++size_t retro_recorder_drain(uint8_t *out, size_t max)
++{
++	size_t n = max / REC_SIZE;
++	if(n > rec_count)
++		n = rec_count;
++	memcpy(out, rec_buf, n * REC_SIZE);
++	memmove(rec_buf, rec_buf + n * REC_SIZE, (rec_count - n) * REC_SIZE);
++	rec_count -= (uint32)n;
++	return n * REC_SIZE;
++}
++
++// Records lost because the log was full since the last call (then zeroed).
++unsigned retro_recorder_dropped(void)
++{
++	unsigned d = rec_dropped;
++	rec_dropped = 0;
++	return d;
++}
++}
++// ---- end of recorder hook --------------------------------------------------------------------------------------
++
+ static DECLFR(PCEBusRead)
+ {
+ 	return(0xFF);
+@@ -170,17 +265,20 @@
+ 	switch(A & 0x1c00)
+ 	{
+ 		case 0x0000:
++			if(MDFN_UNLIKELY(rec_enabled & 4)) rec_io(3, A & 3, V, A & 0x1FFF);
+ 			HuCPU.StealCycle();
+ 			vce->WriteVDC(A & 0x80001FFF, V);
+ 			break;
+ 
+ 		case 0x0400:
++			if(MDFN_UNLIKELY(rec_enabled & 4)) rec_io(4, A & 7, V, A & 0x1FFF);
+ 			HuCPU.StealCycle(); 
+ 			vce->Write(A & 0x1FFF, V);
+ 			break;
+ 
+ 		case 0x0800:
+ 			HuCPU.SetIODataBuffer(V); 
++			if(MDFN_UNLIKELY(rec_enabled & 1)) rec_io(1, A & 0xF, V, A & 0x1FFF);
+ 			psg->Write(HuCPU.Timestamp() / 3, A & 0x1FFF, V);
+ 			break;
+ 
+--- a/mednafen/pce/huc6280.cpp
++++ b/mednafen/pce/huc6280.cpp
+@@ -33,6 +33,10 @@
+ 
+ #include <string.h>
+ 
++// recorder hook (native/checks/recorder/core-hook.patch): logs only, never changes the emulation
++extern uint32 rec_enabled;
++extern void rec_card_entry(uint32 pc, uint8 a, uint8 x, uint8 y, uint8 p, uint8 s, const uint8 *mpr, uint32 ts);
++
+ void INLINE HuC6280::LastCycle(void)
+ {
+ 	/*assert(((P & I_FLAG) ? 0 : (uint32)~0) == PIMaskCache);*/
+@@ -624,6 +628,9 @@
+ 		}
+ 		PC &= 0xFFFF;     // Our cpu core can only handle PC going about 8192 bytes over, so make sure it never gets that far...
+ 
++		if(MDFN_UNLIKELY(rec_enabled & 2) && (uint32)(PC - 0xE000) <= 0xF0)
++			rec_card_entry(PC, A, X, Y, P, S, MPR, timestamp);
++
+ 		lastop = RdOp(PC);
+ 
+ 		PC++;

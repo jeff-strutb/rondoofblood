@@ -6,6 +6,7 @@
 #include "data/object_tables.h"
 #include "object/object.h"
 #include "system/channels.h"
+#include "system/scene.h"
 
 #define PACE_RUNS_WHEN_HURT 0x04u       /* pace bit 2: the object runs on the frames its hurt timer counts down */
 #define FLAG_STAYS_PUT 0x01u            /* loop_flags bit 0: no scroll */
@@ -120,6 +121,7 @@ static const ObjectStage *current_stage;
 
 void objects_stage_set(const ObjectStage *stage)
 {
+    object_tables_bind(data_bank);       /* the tables are read from the banks the stage's scenes loaded */
     current_stage = stage;
 }
 

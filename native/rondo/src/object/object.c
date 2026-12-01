@@ -227,3 +227,17 @@ bool object_load_record(unsigned slot)
     o->state++;
     return r.flag;
 }
+
+/*
+ * @routine 025B:148 (and every object of the overlays that begins "In state 0 loads the record")
+ * WHAT IT DOES: When the object has no state yet, loads its record (object_load_record, which moves it to state 1) and
+ * says so: true when it did.
+ * WAITS: no.
+ */
+bool object_load_if_new(unsigned slot)
+{
+    if (g.objects[slot].state != 0)
+        return false;
+    object_load_record(slot);
+    return true;
+}

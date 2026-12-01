@@ -162,3 +162,52 @@ HitHandlerKind hit_handler_kind(uint8_t hit_kind)
             return hit_handlers[i].kind;
     return HIT_HANDLER_NONE;
 }
+
+/* ---- stage 1's object kinds of the overlay at sector 025B (src/rondo/object/enemies_l8_st12.c) ---- */
+/* The object overlay's addresses $A000 to $BFFF are bank 8 (hex 70) and $C000 to $DFFF bank 9 (hex 71): the pair the stage
+   maps at $A000, which the stream's banks (from the overlay's byte at $AC95) also follow. */
+static const uint8_t *object_bytes(uint16_t address)
+{
+    unsigned bank = BANK_STAGE_OBJECTS + (unsigned)((address - 0xA000u) >> 13);
+
+    if (bank >= BANKS || !bank_image) {
+        fprintf(stderr, "data: object overlay address outside its two banks or not bound\n");
+        exit(1);
+    }
+    return bank_image((uint8_t)bank) + (address & (BANK_WINDOW_BYTES - 1u));
+}
+
+#define KIND21_FRAMES 0xB17Eu           /* LoadRecordPlaceByKind: the frame by start_arg */
+#define KIND21_Y 0xB180u                /* and the Y low byte */
+#define KIND22_LISTS 0xB1F5u            /* LoadRecordThenStepListByKind: a word per entry (two per start_arg, then two more) */
+#define KIND23_LISTS 0xB250u            /* LoadRecordSinkThenStepListByKind: a word per start_arg */
+#define KIND25_LIST_FAST 0xB2FAu        /* StateMachineWithSoundAndList: the two lists */
+#define KIND25_LIST_SLOW 0xB2FFu
+
+void kind21_place(uint8_t start_arg, uint8_t *frame, uint8_t *y_low)
+{
+    *frame = object_bytes(KIND21_FRAMES)[start_arg];
+    *y_low = object_bytes(KIND21_Y)[start_arg];
+}
+
+static const uint8_t *list_by_word(uint16_t table, unsigned entry)
+{
+    const uint8_t *at = object_bytes((uint16_t)(table + 2u * entry));
+
+    return object_bytes((uint16_t)(at[0] | at[1] << 8));
+}
+
+const uint8_t *kind22_list(unsigned entry)
+{
+    return list_by_word(KIND22_LISTS, entry);
+}
+
+const uint8_t *kind23_list(unsigned start_arg)
+{
+    return list_by_word(KIND23_LISTS, start_arg);
+}
+
+const uint8_t *kind25_list(bool slow)
+{
+    return object_bytes(slow ? KIND25_LIST_SLOW : KIND25_LIST_FAST);
+}

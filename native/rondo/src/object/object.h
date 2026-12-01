@@ -14,6 +14,7 @@
 
 #include "data/object_tables.h"
 #include "system/state.h"
+#include "system/wait.h"
 
 #define OBJECT_FIRST_ENEMY 0x10u        /* the first slot the loop runs and the first ClearEnemySlots empties */
 #define OBJECT_END_ENEMY 0x54u          /* one past the last slot ClearEnemySlots empties */
@@ -102,7 +103,10 @@ typedef struct ObjectStage {
     void (*dispatch)(unsigned slot);
 } ObjectStage;
 /* @routine 0259:000 RunObjects (and its sixteen copies): runs every slot from OBJECT_FIRST_ENEMY once. */
-void objects_run(const ObjectStage *stage);
+void objects_run_with(const ObjectStage *stage);
+/* What the stage frame calls: the loop with the stage chosen by objects_stage_set (the stage's overlay and its kinds). */
+void objects_stage_set(const ObjectStage *stage);
+WaitRun objects_run(void);   /* @routine 0259:000 RunObjects: never waits (WAIT_DONE) */
 
 /* ---- wanted: owned by system/ (n-kernel's progress and stock files); a stand-in in object/wanted.c names itself once
    on stderr until the owner implements it there and deletes the stand-in ---- */

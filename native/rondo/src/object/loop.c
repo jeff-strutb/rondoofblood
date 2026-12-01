@@ -75,7 +75,7 @@ static bool slowed_this_frame(const Object *o, ObjectOverlay overlay)
  * state dispatches at once. At the end, every fourth wave tick it starts the next script of the overlay's cue table.
  * WAITS: no.
  */
-void objects_run(const ObjectStage *stage)
+void objects_run_with(const ObjectStage *stage)
 {
     for (unsigned slot = OBJECT_FIRST_ENEMY; slot < OBJECT_END; slot++) {
         Object *o = &g.objects[slot];
@@ -114,4 +114,19 @@ void objects_run(const ObjectStage *stage)
         if (g.object_cue_index >= CUE_COUNT)
             g.object_cue_index = 0;
     }
+}
+
+static const ObjectStage *current_stage;
+
+void objects_stage_set(const ObjectStage *stage)
+{
+    current_stage = stage;
+}
+
+/* @routine 0259:000 RunObjects: one frame of the objects of the stage chosen by objects_stage_set. */
+WaitRun objects_run(void)
+{
+    if (current_stage)
+        objects_run_with(current_stage);
+    return WAIT_DONE;
 }

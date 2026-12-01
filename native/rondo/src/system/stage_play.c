@@ -34,6 +34,7 @@
 #define SLOW_TIMER_SLOT 7
 
 /* wanted: the camera and scroll pieces (core, not converted yet), the object system's hit tests and the player's move. */
+void stage_demo_pad_step(void);                 /* @routine 024D:0E8 StageDemoPadStep (n-sound) */
 WaitRun stage_camera_step(void);                /* @routine 024D:0BF StageCameraStep */
 WaitRun stage_player_to_centre(void);           /* @routine 024D:72C StagePlayerToCentre */
 WaitRun stage_paused_step(void);                /* @routine 024E:6EA StagePausedStep */
@@ -42,15 +43,6 @@ WaitRun stage_tick(void);
 WaitRun objects_hit_tests(void);                /* the object system's hit tests (0x24F: hit_test.c) */
 WaitRun player_move(void);                      /* the player's move (n-front) */
 WaitRun player_camera_frame(void);              /* @routine 0047:608 PlayerAndCameraFrame */
-
-/* The demo's pad record played back (StageDemoPadStep): the attract's demo stages come with the demo (not converted). */
-static void stage_demo_pad_step(void)
-{
-    static unsigned said;
-
-    if (!said++)
-        fprintf(stderr, "rondo: the demo's pad record (StageDemoPadStep) is not converted yet\n");
-}
 
 /* @routine 0255:067 ClearScrollSpeeds: every layer's scroll stopped. */
 static void scroll_speeds_off(void)

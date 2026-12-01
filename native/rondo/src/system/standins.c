@@ -5,6 +5,7 @@
  */
 #include <stdio.h>
 
+#include <stdbool.h>
 #include "system/overlay.h"
 #include "system/wait.h"
 
@@ -70,3 +71,7 @@ WEAK WaitRun stage_player_to_centre(void) { static unsigned once; if (!once++) p
 WEAK WaitRun stage_paused_step(void) { static unsigned once; if (!once++) pending("stage_paused_step", "core (pause screen)"); return WAIT_DONE; }
 WEAK WaitRun objects_hit_tests(void) { static unsigned once; if (!once++) pending("objects_hit_tests", "the object system, n-object"); return WAIT_DONE; }
 WEAK WaitRun player_move(void) { static unsigned once; if (!once++) pending("player_move", "the player, n-front"); return WAIT_DONE; }
+
+WEAK void stage_demo_pad_step(void) { static unsigned once; if (!once++) pending("stage_demo_pad_step", "the demo pad, n-sound"); }
+
+WEAK void objects_stage_bind(unsigned stage, bool secret) { static unsigned once; (void)stage; (void)secret; if (!once++) pending("objects_stage_bind", "the object core, n-object"); }

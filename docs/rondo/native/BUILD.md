@@ -351,3 +351,17 @@ identical, 653 differ, 0 reach outside` (498 scenarios x 3 ADPCM answers). No re
 (first: `[4 effect 01 [tracked]]` tick 78, voice 5 wave step 0: record 31, native 15; the same under `[idle]` and `[busy]`) and 20 are `ADPCM events: record N, native 0`, all in the voice-65-class
 scenarios (e.g. `[8 voice 65 while the unit says busy until 30 [tracked]]` tick 2: record 1, native 0, and `[8 voice 62 then 65 after it ended [tracked]]`: record 2, native 0).
 For `n-sound`. (Corrected: the first note of this entry said all were wave step.)
+
+### Sound check with the native driver reset (`36bc6c23` + n-sound `f2a05ef6`), 2026-11-30
+
+Merged both (`native/rondo/src/audio` equals the sound tip, `native/checks/unit` the harness tip; merges `a40f4c59` and the
+harness merge). `build.py` exit 0 (45 traps), headless build 0 warnings, `npce-find-hardware native/rondo/src`: `0
+nothing found`, `data_check.py`: PASS (19 files, 0 found). Proof 6 cases (2 pass, 2 differ, 2 reach, 0 unexpected) and
+math 128214 (all pass) unchanged. `unit_check --sound --max-reports 40`: `sound_check: 1494 cases: 1490 identical, 4
+differ, 0 reach outside`: the wave step differences (633) and 16 of the ADPCM ones are gone (state carried between
+cases, as `n-sound` read it). The four left are listed below.
+
+The four: `[8 voice 62 then 65 after it ended [tracked]]`, `[8 voice 62 then 6A after it ended [tracked]]`,
+`[8 voice 70 then 65 after it ended [tracked]]`, `[8 voice 70 then 6A after it ended [tracked]]`, each at tick 30:
+`ADPCM events: record 2, native 0` (only the `[tracked]` answer; a first ADPCM voice, then another once the first has ended).
+For `n-sound`.

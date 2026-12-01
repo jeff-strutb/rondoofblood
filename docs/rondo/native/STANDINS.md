@@ -13,7 +13,7 @@ once on stderr when it runs (PLAN, "Cross-area calls"). It is not a departure (D
   2. the character page's start item, page 7 item `$13` (`file_menu.c:1457-1507`): `g.character` from the slot's character
      (`g.menu_slot_character[0]`), `g.stage` from the start-stage table for the slot's progress (`g.menu_slot_progress[0]`;
      table `$9574`, or `$9581` when pads 1 and 3 hold nothing but button I and pad 2 holds `$8E`), the slot's byte `$24`
-     set to 1 and bit 3 of `g.mode_events` set (the intro scenes) when it was 0;
+     set to 1 when it was 0 and, in the record, bit 3 of `g.mode_events` set (the intro scenes: mode 4 then loads the screens' scenes and goes to mode 10, the cutscene overlay). **The stand-in does not set the bit** (`ASK_FOR_INTRO` is 0): the intro scenes are stage 7's, and with the bit the game would stop in mode 10 (found by n-verify's run: mode 10 after `g.mode_done`); so it plays as a slot whose intro has been seen. Stage 7 sets `ASK_FOR_INTRO` to 1 or deletes the file;
   3. the leave page, `FileMenuLeaveStep` (`file_menu.c:4636-4757`): the CD fade `$0C` (step 0), the screen's first row of tiles
      at video word `$1100` blanked, the game state wiped (`game_reset`, two waits), the slot copied to its work area
      (`SlotToWorkArea`, `file_select.c:902`: the character, continues, stages reached and visited), the save written when a

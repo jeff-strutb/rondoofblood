@@ -8,6 +8,7 @@
 #ifndef RONDO_PLAYER_H
 #define RONDO_PLAYER_H
 
+#include <stdbool.h>
 #include <stdint.h>
 
 #include "system/wait.h"
@@ -22,5 +23,28 @@
 WaitRun player_frame(void);
 /* @routine 01BF:3A7 RichterObjects ($A009, StagePlayerObjects 024D:0B1): one frame of the objects he owns, slots 1 to 15. */
 WaitRun player_objects(void);
+
+/* ---- what the stage's flow calls (the table of jumps at the overlay's start: docs/rondo/native/STAGE1.md) ---- */
+/* @routine 01BB:08C RichterApplyMoveAndPush ($A027, 6B:$80A0 the play step's last call): re-reads his columns and lets a push on
+   the floor lift him. */
+WaitRun player_move(void);
+/* @routine 024D:0CB PlayerStageStart (RichterStart at $A003): starts him for the stage by g.stage_start (0 restart, 1 next stage,
+   3 from a main stage): item, hearts, health, work bytes, stand. */
+void player_stage_start(void);
+/* @routine RichterLeapClearingOthers ($A00C): the death leap: slots 1 to 15 cleared, the sound and scripts started, the leap's
+   speed by his facing, the leap animation. */
+void player_leap_clearing_others(void);
+/* @routine RichterDeathObjects ($A00F): one frame of his death objects (the pieces). */
+void player_death_objects(void);
+/* @routine RichterAnimationSound ($A012): starts the sound list of the animation's frame when the frame changed. */
+void player_animation_sound(void);
+/* @routine RichterClearOthersKeepWhip ($A015): slots 1 to 15 cleared but the whip. */
+void player_clear_others_keep_whip(void);
+/* @routine RichterSetAnimation ($A018): starts an animation from its first step. */
+void player_animation_set(uint8_t animation);
+/* @routine RichterAnimationTick ($A01B): counts the frame on show down, moving on to the next step. False when stopped. */
+bool player_animation_tick(void);
+/* @routine RichterObjectApplyVelocity ($A01E): moves slot 0 by its velocity, Y then X. */
+void player_object_apply_velocity(void);
 
 #endif

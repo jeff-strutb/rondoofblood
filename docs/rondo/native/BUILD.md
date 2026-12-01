@@ -455,3 +455,14 @@ title's is not converted yet`; the Linux build's 1500 pictures: **0 non-black, 1
 headless build: 1500 updates = 4,800,000 B of **all-zero** samples (no music). So the front end compiles and passes the static
 checks, but in 1500 updates nothing is drawn and nothing is played, against the writer's expectation (title sub-modes 0-12 stepping,
 music $55, palette blinks). Finding for `n-front` and `n-kernel` (which one is not known from the evidence).
+
+### Stage 5: overlay kept when a scene has none (`79f67ae8`), 2026-11-30
+
+`n-kernel`'s `79f67ae8` merged (`503f9bbb`; `scene.c` only), on top of the front end already on `native`. Headless and Linux builds
+exit 0, 0 warnings; `npce-find-hardware` `0 nothing found`; `data_check.py` PASS. Headless 1500 updates (exit 0; stderr once: `menu: a
+scene overlay call (SceneCallOverlay) of a scene past the title's is not converted yet`). Linux shots, 1500 pictures: black to update
+206; a fade up in 4-update steps from update 207 (`242424`, `494949`, `6d6d6d`, `929292`, `b6b6b6`, `dbdbdb`) to plain white
+(`ffffff`) at 231, white held to about 487, then a fade back to black from 488 (`dbdbdb`, `b6b6b6`, ... `000000` at 506), black to
+1500: 8 distinct pictures, each a single flat colour; no title picture. `--sound` (headless, 1500 updates): first non-zero sample at
+2.77 s (about update 166), 1,688,113 non-zero samples, peak 13115. So the music and the palette effects now run, and nothing but
+the flat fade is drawn (no tiles or sprites yet); the title sub-modes are not reached in 1500 updates.

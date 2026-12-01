@@ -354,6 +354,41 @@ void stage_objects_set_up(void)
     object_stream_full_walk();
 }
 
+/* The stage start's sounds and its end (src/rondo/system/stage_flow.c StageStartSound, StageStartMusic*, StageStartDone). */
+static void start_sound(uint8_t command)
+{
+    g.fade_sound = command;                         /* kept, and sent */
+    sound_play(command);
+}
+
+static void music_by_stage(void)                    /* a stage of $80 or more: $80 itself nothing, else the music stopped and $5A */
+{
+    if (g.stage == 0x80)
+        return;
+    sound_stop_all();
+    start_sound(0x5A);
+}
+
+static void music_keep(void)                        /* the same, the fade's end sending the sound (bit 3) */
+{
+    g.stage_flags_8e |= 0x08;
+    music_by_stage();
+}
+
+static void music_boss(void)                        /* the music stopped and $5B kept and sent, with bit 3 */
+{
+    g.stage_flags_8e |= 0x08;
+    sound_stop_all();
+    start_sound(0x5B);
+}
+
+static void start_done(void)                        /* sub-mode 5, the forced pad's frames counted down, the start pose set */
+{
+    g.game_sub_mode = 5;
+    g.objects[0].work_e--;
+    g.start_pose = 1;
+}
+
 /*
  * @routine 024D:02D StageStart
  * WHAT IT DOES: A stage's start: the game state wiped, its lists, VRAM runs, set-up, objects and player, then the music by

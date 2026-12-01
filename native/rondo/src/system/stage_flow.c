@@ -76,14 +76,12 @@ static void section_next(void)
  */
 static WaitRun forced_walk(void)
 {
-    static uint8_t at;
     WaitRun run = stage_init();
     const uint8_t *pads;
     unsigned side;
 
     if (run == WAIT_ON)
         return run;
-    at = 0;
     g.game_sub_mode = 1;
     if (g.stage_field_8c != 0) {
         g.stage_field_8c = 0;

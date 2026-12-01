@@ -49,6 +49,8 @@ void sound_fade_music(void);
 void sound_balance(bool second_table);
 /* @routine 0053:233 SoundInit: starts the driver. */
 void sound_init(void);
+/* The driver as at power-on: all its state cleared, as the original's RAM was when the game started. */
+void sound_reset(void);
 
 /* ---- CD audio: the disc's 20 tracks, by the entry of the track table ---- */
 

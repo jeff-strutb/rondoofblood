@@ -121,6 +121,7 @@ uint32_t adpcm_rate_mhz(uint8_t rate);
 
 /* What the game sends the driver (audio.c sends, driver.c takes), one way and in order. */
 typedef enum MessageKind {
+    MSG_RESET,                          /* the driver as at power-on: all of its state cleared (what the original's RAM was at start) */
     MSG_INIT,                           /* SoundInit */
     MSG_COMMAND,                        /* a command of the driver (SoundCommand): `command`, with the stage and character */
     MSG_PAUSE,                          /* the game's pause went on or off: `on` */

@@ -63,6 +63,16 @@ void sound_init(void)
     send_kind(MSG_INIT);
 }
 
+/* The driver as at power-on, its state all cleared (the original's RAM was at start); what was loaded into ADPCM memory
+   stays. SoundInit does not do this: it clears the channels only, as the original's did. */
+void sound_reset(void)
+{
+    send_kind(MSG_RESET);
+    memset(&unit_mirror, 0, sizeof unit_mirror);
+    unit_ends = 0;
+    pause_sent = false;
+}
+
 void audio_init(void)
 {
     audio_tables_load();

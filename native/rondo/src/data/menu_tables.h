@@ -49,21 +49,4 @@ uint8_t menu_slide_speed(unsigned axis, unsigned argument);
 uint8_t menu_stage_select_stage(unsigned entry);       /* the stage of an entry (the table at $82BE) */
 uint8_t menu_stage_select_voice(unsigned character);   /* the sound a character's pick plays (the table at $8268) */
 
-/* ---- the palette effects' lists (the overlay's second half, sectors $C5 to $C8: EffectStep and its kinds,
-   src/rondo/menu/effect_slots_census.c, the 00C5 layout) ---- */
-/* The list of a kind 1 effect (lists of packed palettes), of a kind 2 (palettes to fade) and of a kind 3 (palettes to
-   darken), by the effect's list number: a number with its top bit set picks from the overlay's table of negative
-   numbers (kinds 1 and 2), else from the table the overlay's pointer names. */
-const uint8_t *menu_effect_list(uint8_t list);
-const uint8_t *menu_effect_fade_list(uint8_t list);
-const uint8_t *menu_effect_shade_list(uint8_t list);
-/* The four bytes a kind 4 effect writes (a colour address, then the colour's two bytes). */
-const uint8_t *menu_effect_colour(uint8_t list);
-/* The blocks of a packed palette, from the pointer a list holds (an address of the overlay as it ran). */
-const uint8_t *menu_effect_blocks(unsigned pointer);
-/* Kind 5's colours: the colour word at byte `index` of the table, and the list of palettes it fills (colour address
-   words, ended by a first byte of $FF). */
-uint16_t menu_effect_flash_colour(unsigned index);
-const uint8_t *menu_effect_flash_palettes(void);
-
 #endif

@@ -38,18 +38,22 @@ static unsigned rows = DEFAULT_ROWS;    /* the display's lines (VDW + 1) */
 static npce_tiles tiles8;
 static npce_tiles cells16;
 static npce_map map;
+static unsigned map_columns;            /* the background map's size now (ex_scrsiz): 32 x 32 until the game sets another */
+static unsigned map_rows;
+static uint8_t map_remake;              /* the size changed: the engine's map is made again at the next picture */
 
 void video_init(void)
 {
     tiles8 = npce_tiles_create(8, TILES, 1);
     cells16 = npce_tiles_create(16, CELLS, 1);
-    map = npce_map_create(MAP_COLUMNS, MAP_ROWS);
     video_reset();
 }
 
 /* The state as the original's RAM and video memory were at power-on: all zero. */
 void video_reset(void)
 {
+    map_columns = 0;
+    map_rows = 0;
     memset(vram, 0, sizeof vram);
     memset(palette, 0, sizeof palette);
     memset(tile_dirty, 1, sizeof tile_dirty);
@@ -60,6 +64,7 @@ void video_reset(void)
     control_shown = 0;
     mode = 0;
     rows = DEFAULT_ROWS;
+    screen_size_set(0);                      /* the card's start-up sets the 32 x 32 map (ex_scrsiz 0) */
 }
 
 /* ---- video memory ---- */
@@ -124,9 +129,21 @@ void palette_read(uint16_t first, uint16_t count, uint16_t *out)
         out[i] = palette[(first + i) % PALETTE_COLOURS];
 }
 
+/*
+ * ex_scrsiz: the size code the memory width register took: 0 32 x 32, 1 64 x 32, 2 and 3 128 x 32, 4 32 x 64, 5 64 x 64,
+ * 6 and 7 128 x 64. The map words are read at that width, so a map written for one size shows cut up at another.
+ */
 void screen_size_set(uint8_t code)
 {
-    (void)code;
+    static const uint8_t columns[8] = { 32, 64, 128, 128, 32, 64, 128, 128 };
+    static const uint8_t lines[8] = { 32, 32, 32, 32, 64, 64, 64, 64 };
+
+    if (columns[code & 7u] != map_columns || lines[code & 7u] != map_rows) {
+        map_columns = columns[code & 7u];
+        map_rows = lines[code & 7u];
+        map_remake = 1;
+        map_dirty = 1;
+    }
 }
 
 /* ---- the sprite list ---- */
@@ -295,8 +312,12 @@ void video_draw(void)
         palette_dirty = 0;
     }
     send_tiles();
+    if (map_remake) {
+        map = npce_map_create(map_columns, map_rows);
+        map_remake = 0;
+    }
     if (map_dirty) {
-        npce_map_write_pce(map, 0, 0, MAP_COLUMNS, MAP_ROWS, vram);
+        npce_map_write_pce(map, 0, 0, map_columns, map_rows, vram);
         map_dirty = 0;
     }
 

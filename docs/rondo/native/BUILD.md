@@ -202,3 +202,11 @@ reach the game.
 
 The clean-check failure is the one line above (math/ including data/'s header, which the check's "asset path" rule
 refuses). The merge was reverted (`git revert -m 1`), `native/rondo/src` back to the earlier tree; sent to `n-data`.
+
+### Stage 3 fix `01744c79` accepted (2026-11-30)
+
+The revert was reverted and the branch merged (tree of `native/rondo` equals the branch's). Headless and Linux builds:
+exit 0, 0 warnings. `data_check.py` (same command): exit 0; ranges 443 files, 14,235,648 B, 0 differing, 0 missing;
+readers 14 data + 10 maths, all matching, 0 differing lines; state 356 rows, 351 named fields and 7 records, 0 problems;
+`places and names: 9 files in native/rondo/src, 0 found`; `data check: PASS`. `PLANT=1`: exit 1, `FAIL (2)`. The Linux
+build's 120 headless updates: exit 0, 120 pictures, 0 non-black (the game's main still sets a blank screen).

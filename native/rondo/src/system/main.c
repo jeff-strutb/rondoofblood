@@ -1,33 +1,44 @@
 /*
- * main.c: Rondo of Blood on NativePCE. Stage 0: an empty game. update runs 60 times a second (a video frame of the
- * original); draw sets a blank picture at the console's size (256 x 240, the pixel the console's lowest clock gives,
- * api.md 3.1). The game's own work comes in with the stages after this one.
+ * main.c: Rondo of Blood on NativePCE. update runs 60 times a second, each one a video frame of the original
+ * (docs/rondo/native/FRAME.md); draw sends the picture the frame left (video/video.c). The game's own work is in the
+ * areas under src/.
  */
+#include "audio/audio.h"
+#include "data/data.h"
 #include "npce/npce.h"
+#include "system/frame.h"
+#include "system/start.h"
+#include "video/video.h"
+
+static void init(void)
+{
+    data_load();
+    video_init();
+    audio_init();
+    game_start();
+}
 
 static void update(const npce_input *input)
 {
-    (void)input;
+    frame_update(input);
 }
 
 static void draw(float between)
 {
-    npce_screen s = {0};
     (void)between;
-    s.width = 256;
-    s.height = 240;
-    s.pixel_width = NPCE_PIXEL_256;
-    s.blank = 1;
-    npce_screen_set(&s);
+    video_draw();
 }
 
 int main(int argc, char **argv)
 {
     static npce_game game;
+
     game.title = "Rondo of Blood";
     game.id = "rondo";
     game.update_hz = 60;
+    game.init = init;
     game.update = update;
     game.draw = draw;
+    game.music = audio_music();
     return npce_run(&game, argc, argv);
 }

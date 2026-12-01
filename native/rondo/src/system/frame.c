@@ -1,0 +1,118 @@
+/*
+ * frame.c: the frame (src/rondo/system/interrupt.c FrameInterrupt, full_frame and LateFrame) and the waits (FRAME.md).
+ * The vertical blank's game work runs at the start of update; the logic after it; a wait saves its count and the
+ * update it runs out in goes on with the logic chain from where it stopped.
+ */
+#include <stdint.h>
+
+#include "audio/audio.h"
+#include "math/math.h"
+#include "system/overlay.h"
+#include "system/frame.h"
+#include "system/mode.h"
+#include "system/pad.h"
+#include "system/start.h"
+#include "system/state.h"
+#include "system/wait.h"
+#include "video/video.h"
+
+static unsigned wait_left;              /* the updates the running wait still has to go (0: none running) */
+static uint8_t logic_at;                /* where the logic chain stopped (0 on a fresh frame) */
+static bool random_done;                /* this frame's random step has run */
+
+WaitRun wait_frames(unsigned frames)
+{
+    wait_left = frames ? frames : 1;
+    return WAIT_ON;
+}
+
+bool frame_waiting(void)
+{
+    return wait_left != 0;
+}
+
+/*
+ * @routine 0043:177 FrameInterrupt
+ * WHAT IT DOES: A vertical blank. The count of blanks goes up and, with the pad read, the video is kept up: the
+ * screen's timing, the frame's raster effect, the display delay, the first band's scroll.
+ * HOW: g.frame_count counts the blank as zFrameCount did; the pad is read from the game's input (system/pad.c) where
+ * ex_joysns read it; the video half is video_frame_start. The sound tick is the audio thread's (audio.h).
+ */
+void frame_start(const npce_input *input)
+{
+    g.frame_count++;
+    pad_read(input);
+    video_frame_start();
+}
+
+/*
+ * @routine 0043:177 FrameInterrupt
+ * WHAT IT DOES: The frame's logic, in the original's order: the overlay's entries 1 and 0, the random numbers, the game
+ * mode's handler (FrameModeDispatch), and the overlay's entry 0 again. Each step is a place the chain can wait in.
+ */
+/* The random numbers' step, which the original made once a frame between the pad and the mode's handler. */
+static void random_step(void)
+{
+    (void)next_random(g.random);
+}
+
+static WaitRun frame_logic(void)
+{
+    WaitRun run;
+
+    switch (logic_at) {
+    case 0:
+        run = overlay_frame(1);
+        if (run == WAIT_ON)
+            return run;
+        logic_at = 1;
+        /* fall through */
+    case 1:
+        run = overlay_frame(0);
+        if (run == WAIT_ON)
+            return run;
+        logic_at = 2;
+        /* fall through */
+    case 2:
+        if (!random_done) {
+            random_step();              /* once a frame, between the overlay's entries and the mode's handler */
+            random_done = true;
+        }
+        run = mode_run();
+        if (run == WAIT_ON)
+            return run;
+        logic_at = 3;
+        /* fall through */
+    default:
+        run = overlay_frame(0);
+        if (run == WAIT_ON)
+            return run;
+        break;
+    }
+    logic_at = 0;
+    random_done = false;
+    return WAIT_DONE;
+}
+
+void frame_update(const npce_input *input)
+{
+    frame_start(input);
+    if (pad_soft_reset()) {
+        game_start();                   /* select newly pressed with run held: the card's soft reset, a game action */
+        return;
+    }
+    if (wait_left != 0 && --wait_left != 0) {
+        audio_update();
+        return;                         /* a wait goes on: this frame's logic is lost, as LateFrame's was */
+    }
+    (void)frame_logic();
+    audio_update();
+}
+
+/* Power-on and the soft reset: no wait is running and the logic starts a frame afresh. */
+void frame_reset(void)
+{
+    wait_left = 0;
+    logic_at = 0;
+    random_done = false;
+}

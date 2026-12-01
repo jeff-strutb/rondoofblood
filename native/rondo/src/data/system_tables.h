@@ -1,0 +1,21 @@
+/*
+ * system_tables.h: the resident kernel's tables the kernel code reads (the scene loader, the demo's stages), written
+ * from the routines that read them (docs/rondo/native/BOOT.md section 4).
+ */
+#ifndef RONDO_SYSTEM_TABLES_H
+#define RONDO_SYSTEM_TABLES_H
+
+#include <stdint.h>
+
+#define SCENE_IMAGE_BYTES 0x6000u       /* the three 8 KB banks the scenes' reads fill, from the first one's start */
+#define ATTRACT_STAGES 5
+
+/* Where the scene read of op `op` (1 to 7) starts in the scene image, from the table the loader indexed by the op
+   (SceneReadDestinations, disc_load.c:955); UINT32_MAX when the table puts it outside the image. */
+uint32_t scene_read_offset(unsigned op);
+/* The pointer the scene overlay's call is given for the table offset `offset` (SceneCallTable, disc_load.c:864). */
+uint16_t scene_call_pointer(unsigned offset);
+/* The stage the demo plays at step `step` (< ATTRACT_STAGES) (AttractStages, game_mode.c:446). */
+uint8_t attract_stage(unsigned step);
+
+#endif

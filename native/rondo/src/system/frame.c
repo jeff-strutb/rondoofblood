@@ -62,13 +62,13 @@ static WaitRun frame_logic(void)
 
     switch (logic_at) {
     case 0:
-        run = overlay_per_frame(0);
+        run = overlay_frame(1);
         if (run == WAIT_ON)
             return run;
         logic_at = 1;
         /* fall through */
     case 1:
-        run = overlay_per_frame(1);
+        run = overlay_frame(0);
         if (run == WAIT_ON)
             return run;
         logic_at = 2;
@@ -84,7 +84,7 @@ static WaitRun frame_logic(void)
         logic_at = 3;
         /* fall through */
     default:
-        run = overlay_per_frame(2);
+        run = overlay_frame(0);
         if (run == WAIT_ON)
             return run;
         break;

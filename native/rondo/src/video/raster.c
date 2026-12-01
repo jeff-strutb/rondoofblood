@@ -90,7 +90,7 @@ static void effect_2(uint32_t first)
     band_from(line_of_compare(0xBF), WORK_BAND);
 }
 
-void split_plan_begin(uint8_t effect, uint8_t first_line)
+void raster_plan_begin(uint8_t effect, uint8_t first_line)
 {
     plan_count = 0;
     switch (effect) {
@@ -108,7 +108,7 @@ void split_plan_begin(uint8_t effect, uint8_t first_line)
     }
 }
 
-void split_plan_send(void)
+void raster_plan_send(void)
 {
     for (unsigned i = 0; i < plan_count; i++) {
         npce_line(plan[i].line, NPCE_LINE_SCROLL_X, plan[i].x);

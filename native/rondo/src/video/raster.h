@@ -10,8 +10,8 @@
 
 /* Works out the frame's bands for `effect` (0: none) whose first interrupt is at picture line `first_line`
    (the original's RasterLine: the compare is the line plus 64). */
-void split_plan_begin(uint8_t effect, uint8_t first_line);
+void raster_plan_begin(uint8_t effect, uint8_t first_line);
 /* Sends the bands: from each band's line on, its scroll (api.md 3.6). */
-void split_plan_send(void);
+void raster_plan_send(void);
 
 #endif

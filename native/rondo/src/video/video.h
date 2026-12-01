@@ -18,7 +18,7 @@
 #include <stdbool.h>
 #include <stdint.h>
 
-#define VRAM_WORDS (32u * 1024u)
+#define VRAM_WORDS 0x8000u
 #define MAP_COLUMNS 64u                 /* the background map, 64 x 64 words from word 0 (ClearScreenState fills it) */
 #define MAP_ROWS 64u
 #define MAP_WORDS (MAP_COLUMNS * MAP_ROWS)
@@ -44,9 +44,7 @@ void vram_list_from_table(const uint8_t *table, uint8_t number);
 
 /* ---- the palette ---- */
 void palette_write(uint16_t first, uint16_t count, const uint16_t *grb9);   /* the colour encoder's address and data */
-void palette_read(uint16_t first, uint16_t count, uint16_t *out);       /* the shadow's colours */
-/* ex_scrsiz: the map's size code; the map is always 64 x 64 words, which is the only size the game sets (5). */
-void screen_size_set(uint8_t code);
+uint16_t palette_read(uint16_t entry);
 /*  0251:4BF LoadPackedPalette: colours from `first` on from packed blocks: a count byte (the blocks less one), then
    for each block a byte of ninth bits (the top bit the first colour's) and eight colours' low bytes. */
 void palette_load_packed(uint16_t first, const uint8_t *blocks);
@@ -80,6 +78,6 @@ void video_frame_start(void);
 /* ---- raster splits (raster.c) ---- */
 /* @routine 0043:3FC RasterStart: the bands this frame's effect uses are copied from the game's scroll. Called by
    video_frame_start. */
-void bands_copy_start(uint8_t effect);
+void raster_start(uint8_t effect);
 
 #endif

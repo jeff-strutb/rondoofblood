@@ -10,21 +10,17 @@
 
 #include "system/wait.h"
 
-#define OVERLAY_ENTRIES 4               /* the entries the mode handlers call (the scene's title and attract frames) */
-#define OVERLAY_PER_FRAME 3             /* the calls the kernel's frame makes each update, in order: the effects' step, the list channels' run (the scene's second half), then the stage's object run after the mode */
+#define OVERLAY_ENTRIES 4               /* OverlayEntry0 */
 
 typedef WaitRun (*OverlayEntry)(void);
 typedef struct Overlay {
-    OverlayEntry entry[OVERLAY_ENTRIES];        /* NULL: the entry is a bare return */
-    OverlayEntry per_frame[OVERLAY_PER_FRAME];  /* NULL: nothing is called */
+    OverlayEntry entry[OVERLAY_ENTRIES];    /* NULL: the entry is a bare return */
 } Overlay;
 
 /* The overlay now mapped (the scene loader sets it when a scene's reads have run; stage 6's loader sets a stage's). */
 void overlay_set(const Overlay *overlay);
-/* Runs entry `entry` (a mode handler's call) of the overlay now mapped: WAIT_ON while it waits; none set returns WAIT_DONE. */
-WaitRun overlay_entry(unsigned entry);
-/* Runs the frame's call number `call` (0 to 2) of the overlay now mapped. */
-WaitRun overlay_per_frame(unsigned call);
+/* Runs entry `entry` of the overlay now mapped: WAIT_ON while it waits; a missing overlay or entry returns WAIT_DONE. */
+WaitRun overlay_frame(unsigned entry);
 
 /* ---- wanted, from the area that owns each (a stand-in in system/standins.c prints its name once) ---- */
 /* wanted from menu/ (n-front): the overlay of scene `scene`'s code, NULL where the scene's code is not converted yet. */

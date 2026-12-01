@@ -18,7 +18,7 @@
 
 void nat_sound_load(void);
 
-enum { A_COMMAND, A_PAUSE, A_AD_END };
+enum { A_COMMAND, A_PAUSE, A_AD_END, A_AD_STATUS };
 
 typedef struct Action {
     unsigned tick;
@@ -159,6 +159,12 @@ static void build(void)
                 act(s, 40, A_AD_END, 0);
             }
         }
+    for (unsigned i = 0; i < 3; i++) {                  /* a voice asked while the unit says busy, then idle */
+        s = scenario(80, 0x00, 0, "8 voice %02X while the unit says busy until 30", voice_pair[i]);
+        act(s, 1, A_AD_STATUS, 2);
+        CMD(s, 2, voice_pair[i]);
+        act(s, 30, A_AD_STATUS, 1);
+    }
     for (unsigned i = 0; i < sizeof voice_pair; i++)
         for (unsigned j = 0; j < sizeof voice_pair; j++)
             for (unsigned ended = 0; ended < 2; ended++) {
@@ -234,7 +240,7 @@ static int differ(const STick *r, const STick *n, char *out, size_t max)
 
 typedef enum { S_SAME, S_DIFFER, S_REACH } Outcome;
 
-static Outcome run_scenario(const Scenario *s, char *detail, size_t max, unsigned *bad_ticks)
+static Outcome run_scenario(const Scenario *s, int force, char *detail, size_t max, unsigned *bad_ticks)
 {
     unsigned next = 0;
     int paused = 0;
@@ -243,6 +249,7 @@ static Outcome run_scenario(const Scenario *s, char *detail, size_t max, unsigne
     *bad_ticks = 0;
     detail[0] = '\0';
     sound_tick = 0;
+    sound_ad_force = force;
     if (rec_sound_begin(s->stage, s->character) != 0) {
         say(detail, max, "the record's driver reaches outside at init: %s", rec_sound_error());
         return S_REACH;
@@ -260,6 +267,8 @@ static Outcome run_scenario(const Scenario *s, char *detail, size_t max, unsigne
                 nat_sound_command(a->arg);
             } else if (a->kind == A_PAUSE) {
                 paused = a->arg;
+            } else if (a->kind == A_AD_STATUS) {
+                sound_ad_force = a->arg;
             } else {
                 sound_ad_playing = 0;
             }
@@ -288,11 +297,15 @@ int sound_check_main(unsigned max_reports, const char *only, const char *dir)
 
     nat_sound_load();
     build();
-    for (unsigned i = 0; i < count; i++) {
+    for (unsigned i = 0; i < count * 3; i++) {
+        static const char *const answer_name[] = { "tracked", "idle", "busy" };
+        const unsigned force = i % 3, k = i / 3;          /* each scenario with the unit's status as the plays leave it, idle, busy */
         unsigned bad;
         Outcome o;
+        char title[96];
 
-        if (only && !strstr(list[i].name, only))
+        snprintf(title, sizeof title, "%s [%s]", list[k].name, answer_name[force]);
+        if (only && !strstr(title, only))
             continue;
         run++;
         if (dir) {                              /* the two recordings, for tools/npce-check (writes, then compare) */
@@ -303,11 +316,11 @@ int sound_check_main(unsigned max_reports, const char *only, const char *dir)
             snprintf(path, sizeof path, "%s/%03u-native.txt", dir, i);
             sound_nat_log = fopen(path, "w");
             if (sound_rec_log)
-                fprintf(sound_rec_log, "# %s\nmusic 60\n", list[i].name);
+                fprintf(sound_rec_log, "# %s\nmusic 60\n", title);
             if (sound_nat_log)
-                fprintf(sound_nat_log, "# %s\nmusic 60\n", list[i].name);
+                fprintf(sound_nat_log, "# %s\nmusic 60\n", title);
         }
-        o = run_scenario(&list[i], detail, sizeof detail, &bad);
+        o = run_scenario(&list[k], (int)force, detail, sizeof detail, &bad);
         if (sound_rec_log)
             fclose(sound_rec_log);
         if (sound_nat_log)
@@ -322,7 +335,7 @@ int sound_check_main(unsigned max_reports, const char *only, const char *dir)
         else
             reaches++;
         if (shown++ < max_reports)
-            printf("  %s [%s]: %s%s\n", o == S_DIFFER ? "DIFFER" : "REACH", list[i].name, detail,
+            printf("  %s [%s]: %s%s\n", o == S_DIFFER ? "DIFFER" : "REACH", title, detail,
                    o == S_DIFFER ? (bad > 1 ? " (and later ticks)" : "") : "");
     }
     sound_active = 0;

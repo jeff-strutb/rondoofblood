@@ -10,7 +10,7 @@
 
 #include "system/wait.h"
 
-#define OVERLAY_ENTRIES 4               /* the entries the mode handlers call (the scene's title and attract frames) */
+#define OVERLAY_ENTRIES 5               /* the entries the mode handlers call: the scene's title, attract and stage-load frames (entry 4: the stage-load mode) */
 #define OVERLAY_PER_FRAME 3             /* the calls the frame makes of the scene or stage: the effects' step, the list channels' run; the third is reserved (the frame's last call is the sprite writer's, which is the kernel's: video/object_sprites.c) */
 
 typedef WaitRun (*OverlayEntry)(void);

@@ -1,0 +1,54 @@
+/*
+ * stage.h: entering and running a stage (src/rondo/system/stage_load.c, stage_*.c, game_mode.c's stage modes).
+ */
+#ifndef RONDO_STAGE_H
+#define RONDO_STAGE_H
+
+#include <stdint.h>
+
+#include "system/wait.h"
+
+#define STAGE_RESTART_BIT 0x40          /* g.stage_requested: a restart of the stage (no change of stage) */
+#define STAGE_SECRET_BIT 0x80           /* g.stage: the secret version of the stage */
+#define STAGE_ROUTE_BIT 0x01            /* g.stage (secret): the second route */
+#define STAGE_INDEX_MASK 0x7F
+
+/*
+ * @routine 0048:4A6 StageEnter
+ * Starts the stage asked for in g.stage: the stage's counters cleared, the game reset (two waits), the sound stopped, the
+ * request turned into the stage to run (a restart, a main stage's secret stage, a secret's next stage, or one of the
+ * stages that end somewhere else), then its load. Stage 2 goes back to the title's load. WAIT_ON until done.
+ */
+WaitRun stage_enter(void);
+/*
+ * @routine 0048:57C StageLoad
+ * Loads the stage in g.stage: the character's scene if another is loaded, the stage's two scenes, its ADPCM, and its CD
+ * track chosen so the stage starts with its music at once. Secret stages and stages $10 and $0C first keep a part of
+ * video memory. WAIT_ON until done.
+ */
+WaitRun stage_load(void);
+/* The stage overlay's own bytes (its tables and records), which the stage scene's reads put in the bank the original's frame
+   maps as bank 3 above the RAM base: `address` is the original's address in it ( to $9FFF), where its code read them.
+   NULL outside that. */
+const uint8_t *stage_at(uint16_t address);
+/* The stage's list buffer (the original kept it in the backup file's RAM): the stage's lists are expanded into it. */
+#define STAGE_BUFFER_BYTES 0x300
+uint8_t *stage_buffer(void);
+
+/* @routine 0048:60A SaveVramToRam: 512 words of video memory kept; the words the stage kept (what its code later reads back). */
+const uint16_t *stage_kept_vram(void);
+
+/* The stage's overlay: the functions the frame and the modes call while a stage runs (entry 0 is the stage's frame). */
+struct Overlay;
+const struct Overlay *stage_overlay(void);
+
+/* ---- wanted, from the areas that own them (a stand-in in system/standins.c prints its name once) ---- */
+/* wanted from n-front (the player): @routine 024D:0AB StagePlayerFrame and 024D:0B1 StagePlayerObjects: the player's frame
+   and the player's objects, once a frame each. */
+WaitRun player_frame(void);
+WaitRun player_objects(void);
+/* wanted from n-data (the object system): @routine 0259:000 RunObjects: the frame's objects; @routine 024E:... StepStageEnding. */
+WaitRun objects_run(void);
+WaitRun stage_ending_step(void);
+
+#endif

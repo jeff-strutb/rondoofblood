@@ -36,11 +36,33 @@ WEAK WaitRun scene_overlay_call(uint8_t scene, unsigned offset)
     return WAIT_DONE;
 }
 
-WEAK WaitRun stage_enter(void)
-{
-    static unsigned seen;
+#include "system/stage.h"
 
-    if (!seen++)
-        said("StageEnter", "system/stage_load.c, stage 6");
-    return WAIT_DONE;
+static void pending(const char *name, const char *owner)
+{
+    static unsigned total;
+
+    if (total++ < 16)
+        said(name, owner);
 }
+
+WEAK WaitRun player_frame(void) { static unsigned once; if (!once++) pending("player_frame", "the player, n-front"); return WAIT_DONE; }
+WEAK WaitRun player_objects(void) { static unsigned once; if (!once++) pending("player_objects", "the player, n-front"); return WAIT_DONE; }
+WEAK WaitRun objects_run(void) { static unsigned once; if (!once++) pending("objects_run", "the object system, n-data"); return WAIT_DONE; }
+WEAK WaitRun stage_ending_step(void) { static unsigned once; if (!once++) pending("stage_ending_step", "the object system, n-data"); return WAIT_DONE; }
+WEAK WaitRun stage_tick(void) { static unsigned once; if (!once++) pending("stage_tick", "core (stage_tick.c)"); return WAIT_DONE; }
+WEAK WaitRun player_camera_frame(void) { static unsigned once; if (!once++) pending("player_camera_frame", "core (camera)"); return WAIT_DONE; }
+WEAK WaitRun stage_scroll_step(void) { static unsigned once; if (!once++) pending("stage_scroll_step", "core (stage scroll)"); return WAIT_DONE; }
+
+WEAK WaitRun stage_sub_play(void) { static unsigned once; if (!once++) pending("stage_sub_play", "core (stage_play.c StageSubStepPlay)"); return WAIT_DONE; }
+WEAK WaitRun stage_sub_death(void) { static unsigned once; if (!once++) pending("stage_sub_death", "core (stage_flow_c.c)"); return WAIT_DONE; }
+WEAK WaitRun stage_sub_forced_walk(void) { static unsigned once; if (!once++) pending("stage_sub_forced_walk", "core (stage_flow_c.c)"); return WAIT_DONE; }
+WEAK WaitRun stage_sub_fade(void) { static unsigned once; if (!once++) pending("stage_sub_fade", "core (stage_flow_c.c)"); return WAIT_DONE; }
+WEAK WaitRun stage_sub_tally(void) { static unsigned once; if (!once++) pending("stage_sub_tally", "core (stage_setup.c)"); return WAIT_DONE; }
+
+WEAK void stage_setup_scroll_first(void) { static unsigned once; if (!once++) pending("stage_setup_scroll_first", "core (camera set-up)"); }
+WEAK void stage_setup_scroll_second(void) { static unsigned once; if (!once++) pending("stage_setup_scroll_second", "core (camera set-up)"); }
+WEAK void objects_clear_enemies(void) { static unsigned once; if (!once++) pending("objects_clear_enemies", "the object system, n-object"); }
+WEAK void objects_spawn_stage_row(unsigned row) { static unsigned once; (void)row; if (!once++) pending("objects_spawn_stage_row", "the object system, n-object"); }
+WEAK void objects_stream_walk_full(void) { static unsigned once; if (!once++) pending("objects_stream_walk_full", "the object system, n-object"); }
+WEAK void player_stage_start(void) { static unsigned once; if (!once++) pending("player_stage_start", "the player, n-front"); }

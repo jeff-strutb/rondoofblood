@@ -629,3 +629,9 @@ Merged (`fa1df33e`; the earlier revert reverted first; also carries the Richter 
 `n-harness`'s tip (the menu group keeps `menu/object.c` and adds `object/object.c`) merged (`4b59e80b`-line, kept), the earlier object-core reverts reverted, and `n-object`'s tip merged (`d142cff4`): `object/{object,sense,hit,loop,stage_hits,stage1,stage1_kinds,wanted}.c`, `data/object_tables.{c,h}`.
 Headless and Linux builds: exit 0, **0 warnings** (the `HITBOX_SLOTS` warning is fixed). `npce-find-hardware` `0 nothing found`; `data_check.py` PASS (88 files, 0 found). Harness (`build.py` exit 0, 23 native files, 45 traps): proof 6 (2 pass, 2 differ, 2 reach, 0 unexpected), math 128214, sound 1494/1494,
 `system.cases video.cases menu.cases`: **`212372 cases in 30 units: 212372 pass, 0 differ, 0 reach outside; 0 unexpected`** (`ClearObject` now passes: the helper zeroes `saved_attr`); `cases/object` is written but not wired. Linux headless 7050 updates: exit 0, stderr only the raster-18 line; the Konami logo at update 300 and the title (`PUSH RUN BUTTON!`) at 7000 as before.
+
+### Stage 6: layers, stage play, raster effects 12 and 18 (`n-kernel`, `9ec6c817`), 2026-11-30
+
+Merged (`3b584c33`, after reverting my earlier revert of the layers merge), then reverted (tree equal to `81b96dd0`). Headless and Linux builds exit 0, 0 warnings. **`npce-find-hardware`: `4 raster`**: `data/video_tables.c:27` and `video_tables.h:22` (`uint8_t raster_table(unsigned address)`),
+`video/raster.c:122` (`work_from(raster_table(EFFECT12_BANDS + step), raster_table(EFFECT12_Y_ADDS + step))`) and `:124` (`line = raster_table(EFFECT12_LINES + step)`): the function name `raster_table` matches the finder's raster entry. **`data_check.py` FAIL (1)**: `src/system/stage_play.c:304: goto: goto handler;`
+(`94 files in native/rondo/src, 1 found`). The harness and the title run were not reached. Sent to `n-kernel`.

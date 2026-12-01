@@ -31,6 +31,7 @@
 
 enum {
     SLOT = 0,                           /* the slot the stand-in picks */
+    ASK_FOR_INTRO = 0,                  /* 1 once stage 7 converts the intro scenes (mode 10) */
     CD_FADE = 0x0C,                     /* the leave page's CD fade (file_menu.c:4664) */
     FIRST_ROW_TILES = 0x1100,           /* the screen's first row of tiles, blanked (file_menu.c:4726) */
     FIRST_ROW_WORDS = 0x10,
@@ -82,7 +83,11 @@ static void start_game(void)
         g.stage = menu_start_stage(progress, true);
     if (slot[SLOT_INTRO_SEEN] == 0) {
         slot[SLOT_INTRO_SEEN]++;
-        g.mode_events |= EVENT_INTRO;
+        /* The record asks for the intro scenes on a slot's first game (g.mode_events bit 3: mode 4 then loads the screens'
+           scenes and goes to mode 10, the cutscene overlay, stage 7's). That overlay is not converted, so until stage 7 the
+           stand-in plays the game as a slot whose intro has been seen: the byte is set and the bit is not. */
+        if (ASK_FOR_INTRO)
+            g.mode_events |= EVENT_INTRO;
     }
 }
 

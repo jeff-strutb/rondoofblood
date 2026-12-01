@@ -150,3 +150,12 @@ distinct (12 dots)`, and the refusal `extract_assets: strings mark_texts: pointe
 sector` (`native/rondo/tools/extract_assets.py:394`). The merge was reverted as `56eef024`, leaving `native` at the last
 good tree (to take the fix again, revert that revert or merge a new commit that descends from `dff23f80`). Sent to
 `n-setup` with the evidence.
+
+### Extractor, second attempt (`bde25138`): refused, reverted (2026-11-30)
+
+The earlier revert was reverted and `n-setup`'s branch merged (`9621d28f`). Extractor `--no-audio`: exit 1. `mark_texts` now
+passes (`182 glyph codes, 48 distinct (12 dots)`) and so do the other nine tables read (`glyph_reveal` 302/123,
+`stage_select` 138/14, `menu_messages` 59/43, `map_names` 104/16, `map_texts_a` 154/63, `map_texts_b` 154/66,
+`scene58_lines` and `scene5a_lines` 189/109 at 16 dots, `banner_093a` 28/18, `banner_0ecc` 64/21). The refusal:
+`extract_assets: 12-dot glyph 0909 (first seen banner_093a[1]): the card's font has no such code`. ADPCM lines as
+expected (54 and 7, all on track 02). `native` was returned to the tree of `4cc46587` by two reverts.

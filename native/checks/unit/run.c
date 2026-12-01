@@ -297,6 +297,11 @@ static const Unit *find_unit(const char *name)
         if (strcmp(menu_units[i]->name, name) == 0)
             return menu_units[i];
 #endif
+#ifdef HAVE_HUD
+    for (unsigned i = 0; i < hud_unit_count; i++)
+        if (strcmp(hud_units[i]->name, name) == 0)
+            return hud_units[i];
+#endif
 #ifdef HAVE_VIDEO
     for (unsigned i = 0; i < video_unit_count; i++)
         if (strcmp(video_units[i]->name, name) == 0)
@@ -474,6 +479,10 @@ int main(int argc, char **argv)
 #ifdef HAVE_MENU
             for (unsigned u = 0; u < menu_unit_count; u++)
                 printf("%s\n", menu_units[u]->name);
+#endif
+#ifdef HAVE_HUD
+            for (unsigned u = 0; u < hud_unit_count; u++)
+                printf("%s\n", hud_units[u]->name);
 #endif
 #ifdef HAVE_VIDEO
             for (unsigned u = 0; u < video_unit_count; u++)

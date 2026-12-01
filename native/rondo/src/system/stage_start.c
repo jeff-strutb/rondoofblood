@@ -105,7 +105,7 @@ static void expand_stage_lists(void)
  * HOW: A run starts with the buffer index it fills from; its bytes follow, each stored with bit 7 dropped, and bit 7 set on
  * the run's last byte. An $FF where a byte is expected ends the list.
  */
-void stage_vram_runs_expand(void)
+static void expand_vram_runs(void)
 {
     const uint8_t *p = record(VRAM_RUN_LISTS, g.stage_field_82);
     unsigned y = 0;
@@ -134,7 +134,7 @@ void stage_vram_runs_expand(void)
  * WHAT IT DOES: Starts the stage's lists: the list channel for the section, the section's stage lists built into the list
  * buffer, and the section's script in script slot 6.
  */
-void stage_lists_start(void)
+static void start_stage_lists(void)
 {
     const uint8_t *lists = stage_at(LISTS_BY_SECTION);
     const uint8_t *scripts = stage_at(SCRIPTS_BY_SECTION);
@@ -257,7 +257,7 @@ void stage_setup_scroll_second(void);
  * scroll state once more and loads the entry.
  * WAITS: the screen clear's blank.
  */
-WaitRun stage_init(void)
+static WaitRun init_stage(void)
 {
     static uint8_t at;
     static uint8_t screen, x;
@@ -291,14 +291,15 @@ WaitRun stage_init(void)
 }
 
 /* wanted from n-object (the object system): the pieces of the stage's object set-up and first spawns. */
-void object_clear_enemies(void);                       /* @routine 0046:28D ClearEnemySlots */
-void object_spawn_stage_row(unsigned row);             /* the stage overlay's SpawnStageObject */
-void object_stream_full_walk(void);                    /* @routine 0046:53E StreamFullWalk */
-void object_stream_section(unsigned section);          /* the object core: the section's stream record */
+void objects_clear_enemies(void);                       /* @routine 0046:28D ClearEnemySlots */
+void objects_spawn_stage_row(unsigned row);             /* the stage overlay's SpawnStageObject */
+void objects_stream_walk_full(void);                    /* @routine 0046:53E StreamFullWalk */
 /* wanted from n-front (the player): @routine 024D:0CB PlayerStageStart. */
-void player_start(void);                            /* @routine 01B9:... RichterStart (the player program's start vector) */
 void player_stage_start(void);
 
+#define STAGE_RECORD_SHIFT 2            /* the object records are four bytes a section */
+#define OBJECT_RECORDS 0x9BD2u
+#define EVENT_FLAG_BYTES 32
 #define ANCHOR_X 0x54
 #define ANCHOR_Y 0x55
 #define FIELD8E_SKIP_SECOND_PAIR 0x01
@@ -308,50 +309,77 @@ void player_stage_start(void);
 #define FLAG_MARK 0xC0
 
 /*
+ * @routine 024E:25F SetUpStageObjects
  * @routine 024E:353 SpawnStageObjectsRows01
- * WHAT IT DOES: Puts the stage's first two spawn rows in their slots, sets the two stage bytes (0 and $C0), clears bit 5 of
- * g.stage_flags_8e and starts list channel 2 with list $65.
+ * @routine 024E:798 SpawnStageObjectsRows34
+ * WHAT IT DOES: Sets a stage's objects up: clears the enemy slots, places the object stream and the axis from the section's
+ * record, clears the event flags when the record says to, walks the whole stream once; spawns the stage's first two rows
+ * (and its list channel) and, unless g.stage_flags_8e's bit 0 is set, rows 3 and 4 with the anchors' speeds.
  */
-void stage_spawn_rows01(void)
+static void set_up_stage_objects(void)
 {
-    object_spawn_stage_row(0);
-    object_spawn_stage_row(1);
+    const uint8_t *r = stage_at((uint16_t)(OBJECT_RECORDS + (g.stage_field_83 << STAGE_RECORD_SHIFT)));
+
+    objects_spawn_stage_row(0);
+    objects_spawn_stage_row(1);
     g.objects[86].work_g = 0;                       /* the two stage bytes the first pair sets: 0 and $C0 */
     g.objects[87].work_g = FLAG_MARK;
     g.stage_flags_8e &= (uint8_t)~FIELD8E_PAIR;
     list_channel_start(PAIR_LIST_CHANNEL, LIST_CHANNEL_KIND, LIST_FOR_PAIR);
+    if (!(g.stage_flags_8e & FIELD8E_SKIP_SECOND_PAIR)) {
+        objects_spawn_stage_row(3);
+        objects_spawn_stage_row(4);
+        g.objects[ANCHOR_X].x_hi--;
+        g.objects[ANCHOR_Y].y_hi--;
+        g.objects[ANCHOR_X].vx_hi = 4;
+        g.objects[ANCHOR_Y].vy_hi = 4;
+        g.objects[ANCHOR_X].work_e = 0x20;
+        g.objects[ANCHOR_Y].work_e = 0x20;
+        g.time_slow_mode = 2;
+    }
+    objects_clear_enemies();
+    if (r) {
+        g.level_stream = (uint16_t)(r[0] | r[1] << 8);
+        g.level_axis = r[2];
+        if (r[3] != 0)
+            memset(g.event_flags, 0, EVENT_FLAG_BYTES);
+    }
+    objects_stream_walk_full();
 }
 
-/*
- * @routine 024E:798 SpawnStageObjectsRows34
- * WHAT IT DOES: Unless g.stage_flags_8e's bit 0 is set, spawns rows 3 and 4, backs the two anchor objects' high position bytes
- * off by one, gives them speed 4 and a hold of $20, and sets the time-slowing mode to 2.
- */
-void stage_spawn_rows34(void)
+/* The stage start's sounds and its end (src/rondo/system/stage_flow.c StageStartSound, StageStartMusic*, StageStartDone). */
+static void start_sound(uint8_t command)
 {
-    if (g.stage_flags_8e & FIELD8E_SKIP_SECOND_PAIR)
+    g.fade_sound = command;                         /* kept, and sent */
+    sound_play(command);
+}
+
+static void music_by_stage(void)                    /* a stage of $80 or more: $80 itself nothing, else the music stopped and $5A */
+{
+    if (g.stage == 0x80)
         return;
-    object_spawn_stage_row(3);
-    object_spawn_stage_row(4);
-    g.objects[ANCHOR_X].x_hi--;
-    g.objects[ANCHOR_Y].y_hi--;
-    g.objects[ANCHOR_X].vx_hi = 4;
-    g.objects[ANCHOR_Y].vy_hi = 4;
-    g.objects[ANCHOR_X].work_e = 0x20;
-    g.objects[ANCHOR_Y].work_e = 0x20;
-    g.time_slow_mode = 2;
+    sound_stop_all();
+    start_sound(0x5A);
 }
 
-/*
- * @routine 024E:25F SetUpStageObjects
- * WHAT IT DOES: Sets a stage's objects up: clears the enemy slots, places the object stream and the axis from the section's
- * record, clears the event flags when the record says to, walks the whole stream once.
- */
-void stage_objects_set_up(void)
+static void music_keep(void)                        /* the same, the fade's end sending the sound (bit 3) */
 {
-    object_clear_enemies();
-    object_stream_section(g.stage_field_83);       /* the section's stream pointer, axis and event flags (the object core reads the stage's records) */
-    object_stream_full_walk();
+    g.stage_flags_8e |= 0x08;
+    music_by_stage();
+}
+
+static void music_boss(void)                        /* the music stopped and $5B kept and sent, with bit 3 */
+{
+    g.stage_flags_8e |= 0x08;
+    sound_stop_all();
+    start_sound(0x5B);
+}
+
+static void start_done(void)                        /* sub-mode 5, the forced pad's frames counted down, the start pose set */
+{
+    g.game_sub_mode = 5;
+    g.objects[0].work_e--;
+    g.start_pose = 1;
 }
 
 /*
@@ -370,21 +398,21 @@ WaitRun stage_sub_start(void)
         run = game_reset();
         if (run == WAIT_ON)
             return run;
-        stage_lists_start();
-        stage_vram_runs_expand();
+        start_stage_lists();
+        expand_vram_runs();
         at = 1;
     }
     if (at == 1) {
-        run = stage_init();
+        run = init_stage();
         if (run == WAIT_ON)
             return run;
         at = 2;
     }
     if (at == 2) {
-        player_start();                             /* the player program's start (RichterStart), the vector at its third entry */
-        stage_spawn_rows01();
-        stage_spawn_rows34();
-        stage_objects_set_up();
+        run = player_objects();                    /* the player program's objects, $A003 */
+        if (run == WAIT_ON)
+            return run;
+        set_up_stage_objects();
         g.paused = 0;
         g.fade_active = 0;
         g.game_sub_mode++;

@@ -67,3 +67,13 @@ bool pad_soft_reset(void)
 {
     return pressed[0] == PAD_SELECT && now[0] == (PAD_SELECT | PAD_RUN);
 }
+
+/*
+ * WHAT IT DOES: Replaces what ex_joysns read this frame for pad `pad`: the buttons held and the buttons newly pressed (a demo's
+ * record plays the pad back this way). The next frame's read starts from what was set here.
+ */
+void pad_override(unsigned pad, uint8_t held, uint8_t newly)
+{
+    now[pad % PADS] = held;
+    pressed[pad % PADS] = newly;
+}

@@ -26,5 +26,7 @@ uint8_t pad_held(unsigned pad);         /* the buttons down now (the card's Bios
 uint8_t pad_pressed(unsigned pad);      /* the buttons newly down since the last frame (BiosJoyTrigger for the first pad) */
 /* The card's soft reset: select newly pressed while run is held, on the first pad. */
 bool pad_soft_reset(void);
+/* Replaces the pad's read of this frame (held and newly pressed): the demo's record plays the pad back through it. */
+void pad_override(unsigned pad, uint8_t held, uint8_t pressed);
 
 #endif

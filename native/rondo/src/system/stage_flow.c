@@ -126,7 +126,7 @@ static void fall_land(bool right, uint8_t limit)
         g.fall_step++;
         return;
     }
-    player_object_apply_velocity(0);
+    player_object_apply_velocity();
 }
 
 /*

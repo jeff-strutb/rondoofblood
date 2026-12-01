@@ -186,3 +186,19 @@ those of `native/checks/recorder/README.md`; all through `cpu-run`; `references/
 
 Finish line for stage 2 (a recording from power-on to the title from an input file alone) **not met**: the pad does not
 reach the game.
+
+## Stage 3: data, math, state (2026-11-30)
+
+`n-data`'s `5e33fef5` (branch `claude/laughing-raman-3b963c`) merged as `65046a4d`, then reverted (below).
+
+- Headless build (`cpu-run -j 4 -m 2G`): exit 0, 0 warnings, `src/data`, `src/math`, `src/system/state.c` picked up by the glob.
+- Full extractor rerun with the current extractor (`cpu-run -j 4 -m 2G`): exit 0, 834 manifest rows, fonts 109 and 270 glyphs, 2 refused.
+- `NPCE_ROOT=... cpu-run -j 2 -m 1G -- python3 -I native/rondo/tools/data_check.py DISC_DIR native/rondo/assets`: exit 1.
+  `ranges: 443 files, 14235648 B; differing from the disc: 0; missing: 0`; `readers: 14 data readers and 10 maths
+  routines` (stage 32/32, scene 95/95, adpcm 54/54, stream 13/13, and one each for the rest), 0 differing lines;
+  `state: 356 rows, 351 named fields and 7 records in state.h; problems: 0`; **`places and names: 9 files in
+  native/rondo/src, 1 found`**: `native/rondo/src/math/math.c:5: asset path: #include "data/data.h"`. `data check: FAIL (1)`.
+- `PLANT=1`: exit 1, `differs (stage): stage 0 0 239 10 7 | want stage 0 0 16 10 7`, `data check: FAIL (3)`.
+
+The clean-check failure is the one line above (math/ including data/'s header, which the check's "asset path" rule
+refuses). The merge was reverted (`git revert -m 1`), `native/rondo/src` back to the earlier tree; sent to `n-data`.

@@ -16,19 +16,8 @@
 
 #include "access.h"
 #include "harness.h"
-
-/* the native routines' adapters: unit_math_native.c (the record's and the native game's state headers cannot be
-   included together: both define SoundState and HitboxPos) */
-void native_multiply(const uint32_t *in, uint32_t *out);
-void native_sine(const uint32_t *in, uint32_t *out);
-void native_cosine(const uint32_t *in, uint32_t *out);
-void native_velocity(const uint32_t *in, uint32_t *out);
-void native_first_quadrant(const uint32_t *in, uint32_t *out);
-void native_from_delta(const uint32_t *in, uint32_t *out);
-void native_between(const uint32_t *in, uint32_t *out);
-void native_between_offset(const uint32_t *in, uint32_t *out);
-void native_turn(const uint32_t *in, uint32_t *out);
-void native_random(const uint32_t *in, uint32_t *out);
+#include "math/math.h"
+#include "system/state.h"
 
 void abi_MultiplyBySineWord(void);
 void abi_ScaleBySine(void);
@@ -71,6 +60,11 @@ static void read_product(uint32_t *out)
     out[0] = product();
 }
 
+static void native_multiply(const uint32_t *in, uint32_t *out)
+{
+    out[0] = multiply_by_sine_word((uint16_t)in[0], (uint16_t)in[1]);
+}
+
 static const Unit multiply_unit = {
     "MultiplyBySineWord", "MultiplyBySineWord (0045:69A)", "multiply_by_sine_word", 2,
     { { "value", 0xFFFF }, { "word", 0xFFFF } }, 1, { "product" }, 0, 0,
@@ -84,6 +78,16 @@ static void stage_scale(const uint32_t *in)
     cpu.a = (uint8_t)in[0];
     WR8(ZP->temp00, LOW8(in[1]));
     WR8(ZP->temp01, HIGH8(in[1]));
+}
+
+static void native_sine(const uint32_t *in, uint32_t *out)
+{
+    out[0] = scale_by_sine((uint8_t)in[0], (uint16_t)in[1]);
+}
+
+static void native_cosine(const uint32_t *in, uint32_t *out)
+{
+    out[0] = scale_by_cosine((uint8_t)in[0], (uint16_t)in[1]);
 }
 
 static const Unit sine_unit = {
@@ -119,6 +123,14 @@ static void read_velocity(uint32_t *out)
     out[1] = (uint32_t)RD8(OBJ->vy_lo[slot]) | ((uint32_t)RD8(OBJ->vy_hi[slot]) << 8);
 }
 
+static void native_velocity(const uint32_t *in, uint32_t *out)
+{
+    AngleVelocity v = velocity_from_angle((uint8_t)in[0], (uint16_t)in[1]);
+
+    out[0] = v.x;
+    out[1] = v.y;
+}
+
 static const Unit velocity_unit = {
     "SetVelocityFromAngle", "SetVelocityFromAngle (0045:640)", "velocity_from_angle", 3,
     { { "angle", 0xFF }, { "speed", 0xFFFF }, { "slot", 86 } }, 2, { "vx", "vy" }, 0, 0,
@@ -139,6 +151,16 @@ static void stage_axes(const uint32_t *in)
     WR8(ZP->temp01, HIGH8(in[0]));
     WR8(ZP->temp02, LOW8(in[1]));
     WR8(ZP->temp03, HIGH8(in[1]));
+}
+
+static void native_first_quadrant(const uint32_t *in, uint32_t *out)
+{
+    out[0] = angle_of_first_quadrant((uint16_t)in[0], (uint16_t)in[1]);
+}
+
+static void native_from_delta(const uint32_t *in, uint32_t *out)
+{
+    out[0] = angle_from_delta((int16_t)(uint16_t)in[0], (int16_t)(uint16_t)in[1]);
 }
 
 static const Unit first_quadrant_unit = {
@@ -194,6 +216,17 @@ static void stage_to_player_offset(const uint32_t *in)
     WR8(ZP->temp0_b, HIGH8(in[6]));
 }
 
+static void native_between(const uint32_t *in, uint32_t *out)
+{
+    out[0] = angle_between((uint16_t)in[0], (uint16_t)in[1], (uint16_t)in[2], (uint16_t)in[3]);
+}
+
+static void native_between_offset(const uint32_t *in, uint32_t *out)
+{
+    out[0] = angle_between_offset((uint16_t)in[0], (uint16_t)in[1], (uint16_t)in[2], (uint16_t)in[3], (uint16_t)in[5],
+                                  (uint16_t)in[6]);
+}
+
 static const Unit to_player_unit = {
     "AngleToPlayer", "AngleToPlayer (0046:02D)", "angle_between", 5,
     { { "x", 0xFFFF }, { "y", 0xFFFF }, { "player_x", 0xFFFF }, { "player_y", 0xFFFF }, { "slot", 86 } }, 1, { "angle" },
@@ -222,6 +255,11 @@ static void stage_turn(const uint32_t *in)
     WR8(ZP->temp00, (uint8_t)in[2]);
 }
 
+static void native_turn(const uint32_t *in, uint32_t *out)
+{
+    out[0] = turn_angle_toward((uint8_t)in[0], (uint8_t)in[1], (uint8_t)in[2]);
+}
+
 static const Unit turn_unit = {
     "TurnAngleToward", "TurnAngleToward (0046:2D2)", "turn_angle_toward", 3,
     { { "now", 0xFF }, { "target", 0xFF }, { "step", 0xFF } }, 1, { "angle" }, 0, 0,
@@ -238,6 +276,12 @@ static void stage_random(const uint32_t *in)
     WR8(ZP->random1, (uint8_t)in[1]);
     WR8(ZP->random2, (uint8_t)in[2]);
     WR8(ZP->random3, (uint8_t)in[3]);
+}
+
+static void native_random(const uint32_t *in, uint32_t *out)
+{
+    (void)in;
+    out[0] = next_random(g.random);
 }
 
 static const Unit random_unit = {

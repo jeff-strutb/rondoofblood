@@ -31,9 +31,6 @@ JOBS = int(os.environ.get("CPU_RUN_JOBS", "1"))
 
 RECORD_INC = ["-I", os.path.join(TOP, "src", "rondo", "include"), "-I", os.path.join(TOP, "syscard", "include")]
 NATIVE_INC = ["-I", os.path.join(TOP, "native", "rondo", "src")]
-# The record is compiled as tools/rondo/ccheck.py compiles it (-std=c11 -O2): its ADDR_OF8 in a static initializer is a
-# constant only there, and gnu11 -O1 rejects it.
-RECORD_BASE = ["-std=c11", "-O2", "-w"]
 BASE = ["-std=gnu11", "-O1", "-g", "-fno-strict-aliasing", "-w"]
 
 
@@ -105,7 +102,7 @@ def main():
     native = sorted(glob.glob(os.path.join(TOP, "native", "rondo", "src", "data", "*.c")) +
                     glob.glob(os.path.join(TOP, "native", "rondo", "src", "math", "*.c")) +
                     [os.path.join(TOP, "native", "rondo", "src", "system", "state.c")])
-    harness = [os.path.join(HERE, f) for f in ("machine.c", "npce_shim.c", "unit_math.c", "unit_math_native.c", "unit_proof.c", "run.c")]
+    harness = [os.path.join(HERE, f) for f in ("machine.c", "npce_shim.c", "unit_math.c", "unit_proof.c", "run.c")]
     harness += [os.path.join(OUT, f) for f in ("routines.gen.c", "residency.gen.c", "fieldmap.gen.c")]
 
     def obj(kind, src):
@@ -117,14 +114,10 @@ def main():
 
     def flags(src):
         if src in record:
-            return RECORD_BASE + RECORD_INC
+            return BASE + RECORD_INC
         if src in native:
             return BASE + NATIVE_INC + npce_inc
-        if src.endswith("unit_math_native.c") or src.endswith("fieldmap.gen.c"):
-            return BASE + ["-I", HERE] + NATIVE_INC + npce_inc       # the native headers only
-        if src.endswith("npce_shim.c"):
-            return BASE + ["-I", HERE] + npce_inc
-        return BASE + ["-I", HERE] + RECORD_INC
+        return BASE + ["-I", HERE] + NATIVE_INC + RECORD_INC + npce_inc
 
     print(f"build: compiling {len(record)} record files, {len(native)} native files, {len(harness)} harness files, "
           f"{JOBS} at a time")

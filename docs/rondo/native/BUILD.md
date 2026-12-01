@@ -389,3 +389,14 @@ once each, as expected; the Linux build's 300 pictures: 0 non-black (blank, as e
   `src/video/video.h:21: a disc table's address 0x8000u: #define VRAM_WORDS 0x8000u` (`data check: FAIL (1)`).
 - The harness (`cases/system`, `cases/video`) is not wired (n-harness's), so not run.
 Reverted; sent to `n-kernel`.
+
+### Stage 5 unit groups run (2026-11-30)
+
+`n-harness`'s wiring commit (`e5be1e53`: the `system` and `video` groups, `native/checks/unit` equal to the branch) merged; the
+kernel's `4b1e3adb` was brought back (its revert reverted) only to run the groups, then reverted again, because
+its two check failures above stand. `build.py` (`RECORD_CC=clang`, `cpu-run -j 8 -m 4G`): exit 0, 300 record files, 15 native, 16
+harness, 45 traps. Runs (all `cpu-run`): proof 6 cases (2 pass, 2 differ, 2 reach outside, 0 unexpected); math 128214 (all pass);
+`unit_check --sound --max-reports 40`: `1494 cases: 1494 identical`; `unit_check cases/system/system.cases cases/video/video.cases`
+(13.1 s): exit 0, `unit_check: 137411 cases in 23 units: 137411 pass, 0 differ, 0 reach outside; 0 unexpected` (the system
+units, e.g. `StartSoleScriptSlot` 6,298 cases, and `RasterStart` 20,072, all pass). Harness wiring stays on `native`; the
+kernel's code is out again until its fix lands.

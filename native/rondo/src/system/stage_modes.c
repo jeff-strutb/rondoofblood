@@ -4,6 +4,7 @@
  * stage 7's (mode.c's stand-ins).
  */
 #include "audio/audio.h"
+#include "data/data.h"
 #include "data/system_tables.h"
 #include "system/mode.h"
 #include "system/overlay.h"

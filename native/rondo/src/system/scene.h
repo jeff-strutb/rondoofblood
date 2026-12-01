@@ -10,7 +10,7 @@
 #define RONDO_SCENE_H
 
 #define DATA_BANKS 0x80u
-#define BANK_BYTES 0x2000u
+#define BANK_BYTES (8u * 1024u)
 #define SCENE_WINDOWS 3u
 
 #include <stdint.h>

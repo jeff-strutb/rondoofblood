@@ -11,7 +11,7 @@
 
 #define STEPS_MAX 64
 #define WINDOW_BASE (32u * 1024u)             /* the first window's address, which the original's pointers into the scene hold */
-#define TILE_COPY_BYTES 0x1400u
+#define TILE_COPY_BYTES (5u * 1024u)
 #define SCENE_OVERLAY_BANK 4            /* the bank the tile copy goes to (SceneCopyTo's window is mapped to it) */
 #define TILE_COPY_WINDOW 2              /* and comes from the third window (SceneCopyFrom) */
 /* The pointer offsets the original gave SceneCallOverlay (disc_load.c:21), and the scene numbers whose op $82 picks

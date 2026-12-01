@@ -177,6 +177,29 @@ AdPlay vec_ad_play(void)
     return p;
 }
 
+/* The card's exits for those calls: the registers and flags they leave, as syscard/src/adpcm.c writes them (the record's
+   wrappers call them). ad_play's exit sets only what its CardExit says; the one this answers is empty, so it leaves
+   the registers alone: the driver's PSG writes and ADPCM events do not depend on them. */
+void ad_stat_exit_shim(AdStat stat)
+{
+    cpu.x = stat.busy;
+    cpu.a = stat.playing;
+    abi_nz(stat.playing);
+}
+
+void ad_stop_exit_shim(uint8_t control)
+{
+    cpu.a = 0x60;
+    abi_flag(P_N, (control & 0x80) != 0);
+    abi_flag(P_V, (control & 0x40) != 0);
+    abi_flag(P_Z, (control & ~0x60) == 0);
+}
+
+void ad_play_exit_shim(AdPlay play)
+{
+    (void)play;
+}
+
 /* ---- the entry points ---- */
 
 int rec_sound_failed(void)

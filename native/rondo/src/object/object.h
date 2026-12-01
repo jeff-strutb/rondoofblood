@@ -56,6 +56,8 @@ int object_find_free(unsigned first, unsigned end);
 /* @routine 0047:0E6 LoadObjectRecord: starts the object of the kind already in the slot from the stage overlay's
    record for that kind, and moves it on one state. Returns the record's flag (bit 3 of its fourth byte). */
 bool object_load_record(unsigned slot);
+/* The start of most kinds: loads the record when the object has no state yet; true when it did (the object is new). */
+bool object_load_if_new(unsigned slot);
 
 /* ---- sensing the player (sense.c) ---- */
 #define OBJECT_FAR_AWAY 0xFFu           /* the distance when either object is outside the first 256 pixels */
@@ -110,6 +112,16 @@ void objects_run_with(const ObjectStage *stage);
 void objects_stage_set(const ObjectStage *stage);
 WaitRun objects_run(void);   /* @routine 0259:000 RunObjects: never waits (WAIT_DONE) */
 
+/* ---- stage 1 (stage1.c, stage1_kinds.c) ---- */
+/* The stage 1 overlay's objects: its tables and its dispatch by kind. Give it to objects_stage_set. Kinds not converted yet
+   print their number once on stderr and do nothing. */
+extern const ObjectStage stage1_objects;
+void object_kind_21(unsigned slot);   /* @routine 025B:148 LoadRecordPlaceByKind */
+void object_kind_22(unsigned slot);   /* @routine 025B:1BC LoadRecordThenStepListByKind */
+void object_kind_23(unsigned slot);   /* @routine 025B:229 LoadRecordSinkThenStepListByKind */
+void object_kind_24(unsigned slot);   /* @routine 025B:1A1 LoadRecordThenSinkByF3520 */
+void object_kind_25(unsigned slot);   /* @routine 025B:266 StateMachineWithSoundAndList */
+void object_kind_26(unsigned slot);   /* @routine 025B:308 DriftRecordThenMoveWithJitter */
 /* ---- wanted: owned by system/ (n-kernel's progress and stock files); a stand-in in object/wanted.c names itself once
    on stderr until the owner implements it there and deletes the stand-in ---- */
 /* @routine 0045:5A4 AddScoreWord: adds BCD points (up to 9999) to the score; true when the score crossed the mark that

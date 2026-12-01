@@ -70,6 +70,16 @@ typedef enum HitHandlerKind {
 /* The handler the stage overlay's table names for hit kind `hit_kind` (from 1; the table has 15). */
 HitHandlerKind hit_handler_kind(uint8_t hit_kind);
 
+/* ---- stage 1's kinds of the overlay at sector 025B ---- */
+/* LoadRecordPlaceByKind (025B:148): the frame and the Y low byte for a start argument (0 or 1). */
+void kind21_place(uint8_t start_arg, uint8_t *frame, uint8_t *y_low);
+/* The animation lists the kinds step (the pairs of frames to hold and a frame, ended by a hold of 0; they lie in the overlay):
+   LoadRecordThenStepListByKind's by entry (two per start argument, the argument's pair, then the pair four on), LoadRecordSink
+   ThenStepListByKind's by start argument, and StateMachineWithSoundAndList's two. */
+const uint8_t *kind22_list(unsigned entry);
+const uint8_t *kind23_list(unsigned start_arg);
+const uint8_t *kind25_list(bool slow);
+
 /* ---- the object loop (RunObjects, src/rondo/object/object_loop.c) ---- */
 /* The script the loop starts every fourth wave tick, by the cue index (0 to 9). */
 uint8_t loop_cue_script(ObjectOverlay overlay, uint8_t index);

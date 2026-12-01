@@ -110,3 +110,33 @@ the stage 0 builds stand. The extractor rerun with `--no-audio` (same command, `
 after): exit 0, no refusal; same per-kind file counts (382 data, 61 adpcm, 1 cdda table, 2 empty fonts) and 833 manifest
 rows (one more than before, the `stages` row). The 0xF32 check and the kernel-table rule passed on the disc. Audio still
 waits for `flac`.
+
+### Full extractor run, audio included (2026-11-30, `9f44ad84`)
+
+`~/.claude/bin/cpu-run -j 4 -m 2G -- python3 -I native/rondo/tools/extract_assets.py "references/Akumajou Dracula X - Chi no Rondo (Japan)" "references/[BIOS] Super CD-ROM System (Japan) (En) (v3.0).pce"`
+with `flac 1.5.0` (`/usr/bin/flac`): exit 0, 833 manifest rows, fonts still empty (glyph list open). All 20 files pass
+`flac -t`. Samples are per channel (stereo, 44,100 Hz), read with `metaflac --show-total-samples`:
+
+| File | Bytes | Samples | Seconds |
+|---|---:|---:|---:|
+| `track01.flac` | 3,499,651 | 2,155,020 | 48.9 |
+| `track03.flac` | 7,153,594 | 4,694,592 | 106.5 |
+| `track04.flac` | 7,142,482 | 2,789,472 | 63.3 |
+| `track05.flac` | 7,047,509 | 4,243,596 | 96.2 |
+| `track06.flac` | 9,560,108 | 3,690,876 | 83.7 |
+| `track07.flac` | 6,403,990 | 2,851,212 | 64.7 |
+| `track08.flac` | 18,411,650 | 7,864,500 | 178.3 |
+| `track09.flac` | 10,910,106 | 4,567,584 | 103.6 |
+| `track10.flac` | 16,019,663 | 7,086,576 | 160.7 |
+| `track11.flac` | 11,563,146 | 4,485,264 | 101.7 |
+| `track12.flac` | 14,287,027 | 6,635,580 | 150.5 |
+| `track13.flac` | 16,968,335 | 6,512,688 | 147.7 |
+| `track14.flac` | 24,264,882 | 9,691,416 | 219.8 |
+| `track15.flac` | 15,965,798 | 6,414,492 | 145.5 |
+| `track16.flac` | 21,789,418 | 8,626,548 | 195.6 |
+| `track17.flac` | 7,966,519 | 3,953,124 | 89.6 |
+| `track18.flac` | 9,812,242 | 4,509,960 | 102.3 |
+| `track19.flac` | 8,967,628 | 5,292,588 | 120.0 |
+| `track20.flac` | 21,023,033 | 10,649,856 | 241.5 |
+| `track21.flac` | 21,702,588 | 11,186,700 | 253.7 |
+| total | 260,459,369 | 117,901,644 | 2673.5 |

@@ -271,3 +271,13 @@ over `native/rondo/src/audio` and `src/data/audio_tables.{c,h}`: 3 hits, all `ca
 (`docs/system-card.md:233`), so the driver's own function of that name matches. PLAN section 8 requires 0, so the merge was reverted
 and the line sent to `n-sound`. The grep of section 8's list over the same files found no `cpu.`, `abi_`, `rd8`/`wr8`,
 `jsr_push`, `CALL(`, `call_orig` or `goto`; its only 4-digit hex hits are 16-bit field masks (`0xFF00`, `0x8000`, `0x0FFF`).
+
+### Stage 4 sound, second attempt (`psg_off` renamed `voice_silence`), 2026-11-30
+
+Merged (`9ec5973f`; the earlier revert reverted first). Headless build `cpu-run -j 4 -m 2G`: exit 0, 0 warnings.
+`npce-find-hardware` over `audio/` and `data/audio_tables.*`: `0 nothing found`; the section 8 grep: nothing. But
+`data_check.py` (same command as stage 3, 443 ranges and the readers and state rows still matching) ends `places and
+names: 19 files in native/rondo/src, 6 found` and `data check: FAIL (6)`: its rule `a disc table's address 0x8000` flags
+bit tests of a 16-bit sign: `audio/channel.c:278` (`glide_step & 0x8000`), `:305` (`dividend & 0x8000`), `:339`
+(`distance & 0x8000`), and `math/math.c:101`, `:102`, `:107` (`y & 0x8000u`, `x & 0x8000u`, which passed at stage 3 with 9
+files). Reverted; sent to `n-data` (the check) and `n-sound`.

@@ -118,9 +118,15 @@ void palette_write(uint16_t first, uint16_t count, const uint16_t *grb9)
     palette_dirty = 1;
 }
 
-uint16_t palette_read(uint16_t entry)
+void palette_read(uint16_t first, uint16_t count, uint16_t *out)
 {
-    return palette[entry % PALETTE_COLOURS];
+    for (uint16_t i = 0; i < count; i++)
+        out[i] = palette[(first + i) % PALETTE_COLOURS];
+}
+
+void screen_size_set(uint8_t code)
+{
+    (void)code;
 }
 
 /* ---- the sprite list ---- */
@@ -177,7 +183,7 @@ void display_off(void)
 {
     g.raster_effect_now = 0;
     control_shown &= 0x3F;
-    raster_plan_begin(0, 0);
+    split_plan_begin(0, 0);
 }
 
 void screen_mode_set(uint8_t m)
@@ -208,7 +214,7 @@ void video_frame_start(void)
     g.raster_effect_now = g.raster_effect;
     if (g.raster_effect_now != 0) {
         g.raster_line = g.raster_arg;
-        raster_start(g.raster_effect_now);
+        bands_copy_start(g.raster_effect_now);
     }
     if (g.display_delay != 0) {
         g.display_delay--;
@@ -222,7 +228,7 @@ void video_frame_start(void)
     g.band_fourth[0] = g.scroll_y_frac[0];
     g.band_bgy_lo[0] = g.scroll_y_lo[0];
     g.band_bgy_hi[0] = g.scroll_y_hi[0];
-    raster_plan_begin(g.raster_effect_now, g.raster_line);
+    split_plan_begin(g.raster_effect_now, g.raster_line);
 }
 
 /* ---- the picture ---- */
@@ -301,10 +307,31 @@ void video_draw(void)
     layer.scroll_x = (int32_t)((g.band_bgx_lo[0] | (g.band_bgx_hi[0] << 8)) & 0x3FF);
     layer.scroll_y = (int32_t)((g.band_bgy_lo[0] | (g.band_bgy_hi[0] << 8)) & 0x1FF);
     npce_layer_set(0, &layer);
-    raster_plan_send();
+    split_plan_send();
 
     for (unsigned i = 0; i < sprite_count; i++)
         list[i] = sprite_of(&sprite_list[i]);
     npce_sprites_set(0, list, sprite_count);
     npce_sprites_show(0, (control_shown & CONTROL_SPRITES) != 0);
+}
+
+/*
+ * @routine 0251:4BF LoadPackedPalette
+ * @routine 00C5:580 LoadPackedPaletteB
+ * @routine 0111:4CE LoadPackedPaletteC
+ * WHAT IT DOES: Loads a packed palette: colours from `first` on, eight a block, each a low byte and one ninth bit taken
+ * from the block's first byte, top bit first; the blocks are the count byte's value plus one.
+ */
+void palette_load_packed(uint16_t first, const uint8_t *blocks)
+{
+    unsigned count = (unsigned)blocks[0] + 1u;
+    const uint8_t *block = blocks + 1;
+
+    for (unsigned b = 0; b < count; b++, block += 9)
+        for (unsigned i = 0; i < 8; i++) {
+            uint16_t colour = (uint16_t)(block[1 + i] | ((block[0] >> (7 - i)) & 1u) << 8);
+            uint16_t at = (uint16_t)((first + b * 8 + i) % PALETTE_COLOURS);
+
+            palette_write(at, 1, &colour);
+        }
 }

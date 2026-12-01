@@ -59,8 +59,6 @@ bool object_load_record(unsigned slot);
 /* The start of most kinds: loads the record when the object has no state yet; true when it did (the object is new). */
 bool object_load_if_new(unsigned slot);
 
-/* @routine 024F:3B0 SpawnStageObject: row 0 to 7 of the stage overlay's spawn tables put in its slot; */
-void object_spawn_stage_row(unsigned row);
 
 /* ---- sensing the player (sense.c) ---- */
 #define OBJECT_FAR_AWAY 0xFFu           /* the distance when either object is outside the first 256 pixels */
@@ -115,6 +113,8 @@ typedef struct ObjectStage {
 void objects_run_with(const ObjectStage *stage);
 /* What the stage frame calls: the loop with the stage chosen by objects_stage_set (the stage's overlay and its kinds). */
 void objects_stage_set(const ObjectStage *stage);
+/* What the stage load calls once its scenes are in: picks the stage's objects (stage 1 only so far). */
+void objects_stage_bind(unsigned stage, bool secret);
 WaitRun objects_run(void);   /* @routine 0259:000 RunObjects: never waits (WAIT_DONE) */
 
 /* ---- stage 1 (stage1.c, stage1_kinds.c) ---- */

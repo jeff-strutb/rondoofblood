@@ -242,23 +242,3 @@ bool object_load_if_new(unsigned slot)
     return true;
 }
 
-/*
- * @routine 024F:3B0 SpawnStageObject
- * @routine 05BF:6C2 SpawnStageObjectLong (the other stage group's copy, with its own tables)
- * WHAT IT DOES: Puts a new object in the slot a row of the stage's spawn tables names: the slot is emptied, then given
- * the row's frame, sprite set (the table the record calls the kind) and X and Y low bytes. It has no kind yet: the
- * stage's own code sets it.
- * WAITS: no.
- */
-void object_spawn_stage_row(unsigned row)
-{
-    StageSpawnRow r = stage_spawn_row(row);
-    Object *o;
-
-    object_clear(r.slot);
-    o = &g.objects[r.slot];
-    o->frame = r.frame;
-    o->sprite_set = r.sprite_set;
-    o->x_lo = r.x_low;
-    o->y_lo = r.y_low;
-}

@@ -155,6 +155,18 @@ def main():
         rec_c = os.path.join(here_cases, name, f"unit_{name}.c")
         nat_c = os.path.join(here_cases, name, f"unit_{name}_native.c")
         if os.path.exists(rec_c) and os.path.exists(nat_c):
+            files = list(files)
+            if name == "menu":
+                # The object helpers (object_clear, object_apply_velocity, object_step_frames) lived in menu/object.c
+                # and moved to object/object.c with the object core: link whichever file holds them, and the object
+                # core's weak stand-ins (object/wanted.c) when it is there.
+                old = os.path.join(native_src, "menu", "object.c")
+                if os.path.exists(old) and "void object_clear(" not in open(old, encoding="utf-8").read():
+                    files.remove("menu/object.c")
+                if not os.path.exists(old) or "menu/object.c" not in files:
+                    files.append("object/object.c")
+                    if os.path.exists(os.path.join(native_src, "object", "wanted.c")):
+                        files.append("object/wanted.c")
             srcs = [os.path.join(native_src, f) for f in files]
             missing = [s for s in srcs if not os.path.exists(s)]
             if missing:

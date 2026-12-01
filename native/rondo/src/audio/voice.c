@@ -1,0 +1,86 @@
+/*
+ * voice.c: the driver's ADPCM voices, what a voice command asks for (both threads).
+ *
+ * A command from $62 up is a voice: speech or a cry of a character, a few hundred bytes to a few thousand of the sound
+ * the stage's ADPCM holds. The driver chooses by priority whether to play it, and where in ADPCM memory it lies. The
+ * audio thread plays what this says (driver.c); the game thread asks the same of its own copy of the unit and counts
+ * the play's length in updates, which is what a wait on the unit's end becomes (audio.c; conversion guide, section 6).
+ */
+#include "audio/driver.h"
+
+#define VOICE_FIRST 0x62                /* the first set's first command */
+#define VOICE_SECOND_FIRST 0x72         /* the second set's first command */
+#define VOICE_SECOND_STAGES 0x0C        /* the second set is for stages from this one up */
+#define VOICE_BACK 0x3FF6u              /* the second character's voices start this far on in a 16-bit address (ten back) */
+#define VOICE_MOVED_ABOVE 0x0E          /* of the first set, the voices above this one are the second character's too */
+#define CODES_PER_BYTE 2
+
+uint32_t adpcm_rate_mhz(uint8_t rate)
+{
+    return NPCE_ADPCM_BASE_MHZ / (16u - (rate & 15u));
+}
+
+uint32_t play_updates(uint32_t codes, uint32_t rate_mhz, uint32_t update_hz)
+{
+    return (uint32_t)(((uint64_t)codes * 1000u * update_hz + rate_mhz - 1) / rate_mhz);
+}
+
+static VoicePlay voice_play_of(const VoiceUnit *unit)
+{
+    bool second = (unit->flags & VOICE_SECOND_SET) != 0;
+    VoiceEntry e = voice_entry(second, unit->index);
+    uint16_t start = e.start;
+    VoicePlay play;
+
+    if ((unit->character & 1) && (second || unit->index > VOICE_MOVED_ABOVE))
+        start = (uint16_t)(start + VOICE_BACK);
+    play.start = (uint32_t)start * CODES_PER_BYTE;
+    play.length = (uint32_t)e.length * CODES_PER_BYTE;
+    play.rate = e.rate;
+    return play;
+}
+
+/*
+ * @routine 0053:3F0 SoundStartVoice
+ * @routine 0053:4B5 SoundVoiceAddressBack
+ * WHAT IT DOES: Starts an ADPCM voice, commands $62 up: the second set from $72 on stages $0C up, else the first. One
+ * of lower priority than the voice playing is dropped unless one is waiting or it is of the second set; otherwise the
+ * playing voice is stopped and this one played. The second character's voices start ten bytes back.
+ * HOW: The unit's state: its priority, its flags (bit 7 the second set, bit 0 one waiting to play) and the voice's
+ * index; the table's entry six bytes a voice. The caller stops the unit and plays what comes back.
+ */
+VoiceVerdict voice_request(VoiceUnit *unit, bool playing, uint8_t command, uint8_t stage, uint8_t character,
+                           VoicePlay *play)
+{
+    bool second = command >= VOICE_SECOND_FIRST && (stage & 0x7F) >= VOICE_SECOND_STAGES;
+    uint8_t priority;
+
+    if (!playing && !(unit->flags & VOICE_WAITING))
+        unit->priority = 0;
+    if (second) {
+        unit->flags |= VOICE_SECOND_SET;
+        unit->index = (uint8_t)(command - VOICE_SECOND_FIRST);
+    } else {
+        unit->flags = (uint8_t)(unit->flags & ~VOICE_SECOND_SET);
+        unit->index = (uint8_t)(command - VOICE_FIRST);
+    }
+    unit->character = character;
+    priority = voice_entry(second, unit->index).priority;
+    if (priority < unit->priority) {
+        if (unit->flags == 0)
+            return VOICE_DROPPED;
+        priority = unit->priority;
+    }
+    unit->priority = priority;
+    *play = voice_play_of(unit);
+    return VOICE_PLAY;
+}
+
+/*
+ * @routine 0053:521 SoundDriverTick
+ * WHAT IT DOES: The voice waiting to play (one the unit was still busy for), asked again once the unit is free.
+ */
+VoicePlay voice_retry(const VoiceUnit *unit)
+{
+    return voice_play_of(unit);
+}

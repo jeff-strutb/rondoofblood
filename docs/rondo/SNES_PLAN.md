@@ -960,3 +960,82 @@ pack into three two-table sets chosen per frame, as Stage 0's horses are;
 whether six tables fit beside that scene's background is not yet checked.
 The two of scene $58 over 128 are 12.6's still picture, for a background
 layer.
+
+## 13. Raster effects: the census (2026-12-01)
+
+Read from the disassembly (`asm/rondo/system/raster.s`, `interrupt.s`,
+`video.s`) and the table bytes on the disc; a reading, cross-checked only
+against which effect the recorded sections' memory dumps hold (18 of the
+effects appear there, each in the stage the reading names). Not yet proved
+line by line against the emulator's picture.
+
+The table has 32 entries. The effect and its first line are latched at
+vertical blank; each raster interrupt does one step. Every effect is made
+of three things only:
+
+- **A scroll pair** (horizontal and vertical together) written at a line.
+  Fixed lines in most effects (1 to 7 a frame, parallax bands); lines the
+  game moves in $03, $12, $13, $14; strips in the water and wave effects:
+  $0F 20 strips of 2 lines with a moving top edge, $18 16 strips of 2 to 3
+  lines, $1C 11 strips, $1B 28 strips of 8 lines, $1A 112 strips of 2
+  lines (the whole screen, from a table in RAM).
+- **The sprite layer switched off or on at a line**: $0B, $13, $14, $1F,
+  and parts of $08, $0D, $15.
+- **Sprite palette 0's 15 colours set to one colour at a line and put back
+  at line 225**, with the sprites off on alternate frames below it: $17,
+  $19, $1D, and parts of $08, $0E.
+
+The heaviest frame is $1A: 114 interrupts. Every effect but the five strip
+effects makes 7 or fewer. Effect $00 is none, and many sections ask for
+none: section 9.1's "sections with a raster effect (most)" overstated it.
+
+On the SNES each is a table the SA-1 builds each frame and HDMA plays: the
+scroll pair is one channel (both of background 1's scroll registers in one
+transfer), the sprite layer one more (the main-screen register), at 32.5
+to 51 clocks a line (12.1) whatever the effect's density. The colour
+change is the one not settled: HDMA writes one colour a channel a line, so
+15 colours at one line take several channels over two or three lines, and
+the original's own interrupt takes time to write them too; what it shows
+on those lines has to be measured in the emulator before the SNES form is
+chosen.
+
+Left open by the reading: who asks for effect $04; the first line of $13,
+$14, $1A, $1B, $1E, $1F where the request does not set it; on which line a
+write shows.
+
+## 14. Stage 0 is one section; where a stage loads in mid-play (2026-12-01)
+
+Section 9.2a said Stage 0's second and third maps bring their own data by
+a load in the middle of the stage. That was wrong. Read from the code and
+checked against the disc's bytes:
+
+- Stage 0's section order is `00 01 02 00`, but its entry table holds one
+  record and its object records for maps 1 and 2 are all $FF (bank $6B at
+  $9B90, $9BC2, $9BD2 after the stage's load; read here). Nothing on the
+  disc stands behind maps 1 and 2.
+- Only the kernel loads scenes, and the one routine that moves a stage to
+  its next section is reached in Stage 0 only by a gate object the stage
+  does not have. Stage 0 ends from its controller object (kind $20, ten
+  states), which sets the stage's exit; the next load is stage 2's, with
+  the display off. (A reading of the code, not run.)
+
+So the asset build treats Stage 0 as one section: map 0, entry 0, one
+object stream. `kinds.OWN_LOAD`'s two entries are dead data, not sections
+awaiting a load, and the two play recordings of them recorded nothing for
+that reason.
+
+Loads outside stage entry, from the same reading:
+
+- **Stage $0C loads scene $5E in mid-play** (an object sets the event; the
+  mode loads ADPCM and the scene and stays in play). Whether the screen is
+  on while it does is not settled. The replay is the stage's load followed
+  by scene $5E.
+- **Story screens** leave play with the display off and come back through
+  the stage's whole load (stages 4, 7, 9, $0E), keeping the section.
+- Stage $10's clear and the bonus stage's end load their own scenes.
+
+Stage 0's own ways, for the build and the logic: its controller writes one
+background band's scroll itself (the carriage), scripts the player's pose
+and position, holds back two spawn rows until its fourth state, and its
+objects load graphics during play (lists $81, $83-$86). Its raster effect
+is $0C, five bands.

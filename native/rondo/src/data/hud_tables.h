@@ -35,4 +35,10 @@ uint16_t hud_tile_step_address(unsigned step);
 /* Entry `entry` (< TILE_ROW_ENTRIES) of the stage's tile-value row `row` (a nibble: a digit). */
 uint8_t hud_tile_row_value(unsigned row, unsigned entry);
 
+/* The boss gauge's flash: the map word of cell `index` (< BOSS_FLASH_CELLS), and the mask pattern for the flash's step
+   (its low three bits). */
+#define BOSS_FLASH_CELLS 8
+uint16_t hud_boss_flash_cell(unsigned index);
+uint8_t hud_boss_flash_mask(unsigned step);
+
 #endif

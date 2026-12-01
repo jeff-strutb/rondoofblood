@@ -17,6 +17,9 @@
 #define SEQUENCE_FRAMES 0x8F7Eu
 #define SEQUENCE_LISTS 0x8F8Bu
 
+#define BOSS_FLASH_CELL_TABLE 0x8D0Du   /* BossFlashAddresses: a word each */
+#define BOSS_FLASH_MASK_TABLE 0x8D1Du   /* BossFlashMasks: by the flash's step */
+
 #define STAGE_SECOND_BANK 0x11u         /* the second of the stage's two banks above the RAM base (MapStageBanks) */
 #define STAGE_SECOND_WINDOW 0xC000u     /* where it was mapped */
 #define TILE_ROWS 0xC534u               /* StageTileRows: rows of five bytes in that bank */
@@ -71,4 +74,16 @@ uint8_t hud_tile_row_value(unsigned row, unsigned entry)
     unsigned at = TILE_ROWS - STAGE_SECOND_WINDOW + row * TILE_ROW_ENTRIES + entry;
 
     return at < BANK_BYTES ? data_bank(STAGE_SECOND_BANK)[at] : 0;
+}
+
+uint16_t hud_boss_flash_cell(unsigned index)
+{
+    unsigned at = BOSS_FLASH_CELL_TABLE + 2 * index;
+
+    return (uint16_t)(overlay_byte((uint16_t)at) | overlay_byte((uint16_t)(at + 1)) << 8);
+}
+
+uint8_t hud_boss_flash_mask(unsigned step)
+{
+    return overlay_byte((uint16_t)(BOSS_FLASH_MASK_TABLE + (step & 7)));
 }

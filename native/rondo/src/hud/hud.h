@@ -46,6 +46,24 @@ void stage_score_state_clear(void);
  */
 WaitRun stage_sequence_step(void);
 
+/*
+ * @routine 024E:46C RunStageGaugeB
+ * @routine 024E:474 RunStageGaugeFromFrameB
+ * @routine 05BE:46C RunStageGauge
+ * @routine 05BE:474 RunStageGaugeFromFrame
+ * @routine 024E:4C4 SetGaugeAddressB
+ * @routine 05BE:4C4 SetGaugeAddress
+ * @routine 024E:4B7 GaugeStepUpB
+ * @routine 05BE:4B7 GaugeStepUp
+ * @routine 024E:48B GaugeStepB
+ * @routine 05BE:48B GaugeStep
+ * @routine 024E:483 GaugeTimerCheckB
+ * The boss gauge's frame, which the stage tick goes on to when g.stage_flags_8e bit 2 is set: while the gauge's object
+ * has no frame its row is spawned again; then the object's X one down, and the gauge one step towards its target or, once
+ * the boss is done, the flash. The record's two overlay groups' copies are one function.
+ */
+WaitRun stage_gauge_frame(void);
+
 /* ---- the demo's pad (demo.c) ---- */
 
 /* The demo's record starts at `address`, as the stage's start set the original's script pointer ($C20D in the first
@@ -59,9 +77,10 @@ void demo_pad_start(uint16_t address);
  */
 void stage_demo_pad_step(void);
 
-/* ---- wanted, from the areas that own them (hud/hud_wanted.c has a stand-in that prints its name once) ---- */
-/* wanted from core: @routine 024E:474 RunStageGaugeFromFrameB: the stage's gauge frame, which StepStageFrame goes on to
-   when g.stage_flags_8e bit 2 is set. */
-WaitRun stage_gauge_frame(void);
+/* ---- wanted, from the areas that own them ---- */
+/* wanted from the object system (n-data): @routine 024F:... SpawnStageObject: row `row` of the stage's object stream spawned. */
+void objects_spawn_stage_row(unsigned row);
+/* @routine 0045:5D2 ApplyVelocity (menu/object.c): moves an object by its velocity on both axes. */
+void object_apply_velocity(unsigned object);
 
 #endif

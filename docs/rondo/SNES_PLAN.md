@@ -922,3 +922,41 @@ tables.
 
 Still not covered: the random play does not reach every boss; which object
 the 30-cell one is; scene $0C's frame of 57 new cells.
+
+### 12.8 The 93% frame, and the original's own slow frames
+
+The 30-cell demo frame (attract_82, 20950) is in the demo of stage $02,
+where a creature is drawn from cells $140-$15F that the original reloads
+whole, 34 to 41 cells a game frame. Over the demos that area shows 126 to
+190 different contents in a few thousand frames, in poses of 3 to 16 cells
+mostly and 30 at most: it is streamed, not a fixed set, and stays streamed
+here. The area is 32 cells, so with the player's 6 a frame could in
+principle ask for 38, over the 32 that fit; the recordings' worst is 30.
+
+At that point the original itself is slow: its game frames there take two
+video frames each. Counted over demo, stage and section play (game frames
+with the display on, modes 3 and 5): 86 such frames in attract_82, 236 in
+attract_8A, 83 and 80 in play_0B_2 and play_0B_4, 27 in attract_83, and one
+to six in most other runs; 15 of 57 runs have none.
+
+So "late" needs the original as its measure: a port frame is late if it
+takes more video frames than the original took for the same game frame.
+The maintainer ruled (2026-12-01) that the port does not reproduce the
+original's slow frames: it runs at full speed wherever it can.
+
+Stage and section starts (the 960 frames before each run's "entered" mark,
+left out of 12.7) have no frame with 10 or more new cells.
+
+### 12.9 Story scenes
+
+In the three recorded story scenes (mode 9) the original loads nothing
+while the picture is on: each stretch between two screen-off gaps shows a
+fixed set of sprite graphics, loaded in the gap before it, and the heavy
+frames of 12.6 are one large sprite picture changing to another. Of 20
+stretches, 17 use at most 128 different cells, so the whole set sits in
+two tables and nothing is loaded while it shows. One (scene $0C, frames
+32540-33335) uses 189, at most 95 in a frame, in five maximal sets that
+pack into three two-table sets chosen per frame, as Stage 0's horses are;
+whether six tables fit beside that scene's background is not yet checked.
+The two of scene $58 over 128 are 12.6's still picture, for a background
+layer.

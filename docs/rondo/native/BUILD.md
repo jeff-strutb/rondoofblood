@@ -309,3 +309,11 @@ global defined twice among the 300 record objects (`nm -g`). The proof and math 
 -Wmissing-field-initializers 82, -Wunused-function 11, -Wmissing-braces 10, -Wunused-variable 6, -Wunused-parameter 3,
 -Wunused-but-set-variable 2, -Wswitch 1, -Wunused-but-set-parameter 1`; `ccheck link: 0 used and never defined`. (Its link
 check lists undefined symbols only; it does not see the duplicate.)
+
+### Unit harness with the stage 4 voice-event check (`9fa450ba`), 2026-11-30
+
+Merged (the unit directory taken from the branch, as before; sound already on `native`) and built
+(`RECORD_CC=clang`, `cpu-run -j 8 -m 4G`): `the native driver is here (5 audio files): the sound check is built`,
+`compiling 300 record files, 10 native files, 12 harness files`, then the same link failure as the commit before:
+`multiple definition of 'push_hit_exit_shim'` (`richter_state.c:847` and `calls_b37.c:46`). The commit does not touch it.
+`unit_check`, `--sound` and the proof and math runs were not reached. Reverted; sent to `n-harness`.

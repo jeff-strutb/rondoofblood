@@ -28,4 +28,12 @@ uint8_t sub_mode_next(void);
 /* @routine 0045:4C9 ResetScoreCounters: the score zero and the stock three. */
 void score_reset(void);
 
+/* The modes of play (stage_modes.c): mode 4, 5 and 6, and the way back to the title. */
+WaitRun mode_stage_load(void);
+WaitRun mode_stage(void);
+WaitRun mode_stage_cleared(void);
+WaitRun mode_back_to_title(void);
+/* The title's three screens and the fixed ADPCM (mode.c). */
+WaitRun screens_load(void);
+
 #endif

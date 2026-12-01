@@ -640,3 +640,8 @@ Merged (`3b584c33`, after reverting my earlier revert of the layers merge), then
 
 Merged (`982a49ce`). Headless and Linux builds exit 0, 0 warnings; `npce-find-hardware` `0 nothing found`; `data_check.py` PASS (88 files); harness unchanged (proof 6, math 128214, sound 1494/1494, system+video+menu `212372 cases in 30 units: 212372 pass`). Run at 7000 (`-g` build under `gdb`, 8600 updates): 2/2 at 6841, 2/5 at 7001, 1/0 at 7257, 1/1 at 7259, 4/0 at 7260, `mode_done`=1 at 7263, **mode 5 sub 0 at 7265 and 5/1 at 7269, where it stays**. stderr (once each):
 `menu: a read outside the effect overlay`, `menu: a scene overlay call (SceneCallOverlay) of a scene past the title's is not converted yet`, `menu: the file menu (FileMenuFrame): a stand-in starts a new game with Richter on slot 0 is not converted yet`, `rondo: objects_spawn_stage_row`, `objects_stream_walk_full` (n-object), `player_objects`, `player_stage_start` (n-front), `stage_setup_scroll_first`, `stage_setup_scroll_second` (core) `is not converted yet ... a stand-in answers`, and `raster effect 12` and `raster effect 18 (RasterEffect) is not converted: no split`.
+
+### Stage 6: object stream and stage bind (`n-object`, `601d9b9b`), 2026-11-30
+
+Merged (`ede34335`) then reverted. Headless and Linux builds exit 0, 0 warnings; `npce-find-hardware` `0 nothing found`; harness unchanged (proof 6, math 128214, sound 1494/1494, system+video+menu 212372 pass). **`data_check.py` FAIL (1)**: `src/system/stage_start.c:301: a disc table's address 0x9BD2u: #define OBJECT_RECORDS 0x9BD2u` (`89 files, 1 found`):
+the new `object_tables.c` defines the same address (`0x9BD2`, the object record table), so the check's address set now includes it and flags `n-kernel`'s own define in `stage_start.c`.

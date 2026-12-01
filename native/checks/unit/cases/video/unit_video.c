@@ -39,7 +39,7 @@ static void stage_bands_copy_start(const uint32_t *in)
 
 static const Unit raster_start_unit = {
     "RasterStart", "RasterStart (0043:3FC)", "bands_copy_start", 2, { { "effect", 31 }, { "junk", 0xFF } },
-    0, { 0 }, 1, 0, stage_raster_start, abi_RasterStart, 0, native_bands_copy_start
+    0, { 0 }, 1, 0, stage_bands_copy_start, abi_RasterStart, 0, native_bands_copy_start
 };
 
 const Unit *const video_units[] = { &raster_start_unit };

@@ -13,14 +13,12 @@
 #include "menu/menu_internal.h"
 #include "system/state.h"
 #include "system/wait.h"
-#include "system/channels.h"
-#include "system/pad.h"
-#include "system/reset.h"
+#include "system/scene.h"
 #include "video/video.h"
 
 enum {
     TITLE_LAYER = 1,                    /* the layer the title scrolls */
-    PALETTE_SIZE = 16,
+    PALETTE_COLOURS = 16,
     TILE_HIGH = 0x31,                   /* the high byte of the cycling tiles' map words: palette 3, tile $1xx */
     TILE_FIRST = 0x96,
     TILE_ROW_A = 0x0060,                /* the two rows of the cycling tiles, in video memory */
@@ -54,16 +52,16 @@ enum {
  */
 static void title_palette_rotate(unsigned palette, unsigned from)
 {
-    uint16_t colours[PALETTE_SIZE];
+    uint16_t colours[PALETTE_COLOURS];
     uint16_t first;
     unsigned at;
 
-    read_palette(palette * PALETTE_SIZE, PALETTE_SIZE, colours);
+    palette_read(palette * PALETTE_COLOURS, PALETTE_COLOURS, colours);
     first = colours[from];
-    for (at = from; at + 1 < PALETTE_SIZE; at++)
+    for (at = from; at + 1 < PALETTE_COLOURS; at++)
         colours[at] = colours[at + 1];
-    colours[PALETTE_SIZE - 1] = first;
-    palette_write(palette * PALETTE_SIZE, PALETTE_SIZE, colours);
+    colours[PALETTE_COLOURS - 1] = first;
+    palette_write(palette * PALETTE_COLOURS, PALETTE_COLOURS, colours);
 }
 
 /*
@@ -98,9 +96,9 @@ static void title_set_up(void)
     sound_stop_all();
     if (save_read())
         g.title_save_read = 1;
-    screen_mode_set(SCREEN_SIZE_TITLE);
-    list_channel_start(0, 2, 0);
-    script_slot_start(0, 1, 0);
+    screen_size_set(SCREEN_SIZE_TITLE);
+    StartListChannel0Kind2(0);
+    StartScriptSlot0Kind1(0);
     g.raster_effect = 1;
     g.scroll_x_lo[TITLE_LAYER] = 0;
     g.scroll_x_hi[TITLE_LAYER] = 3;
@@ -141,7 +139,7 @@ static void title_last_script(void)
 {
     WAIT_HOLD = END_WAIT;
     g.game_sub_mode++;
-    script_slot_start(0, 2, 0);
+    StartScriptSlot0Kind2(0);
 }
 
 /*
@@ -203,7 +201,7 @@ static void title_logo_start(void)
     WAIT_LOGO = LOGO_WAITS;
     WAIT_BLINK = LOGO_WAITS;
     WAIT_FADE = LOGO_WAITS;
-    script_slot_start(0, 1, 1);
+    StartScriptSlot0Kind1(1);
     sound_play(LOGO_SOUND);
     g.game_sub_mode++;
 }
@@ -230,7 +228,7 @@ static void title_logo_fade(void)
     }
     if (WAIT_HOLD != 0) {
         if (--WAIT_HOLD == 0)
-            script_slot_start(0, 1, 2);
+            StartScriptSlot0Kind1(2);
         return;
     }
     if (WAIT_FADE & 0x80) {
@@ -259,12 +257,12 @@ static void title_cycle(void)
     WAIT_HOLD++;
     if ((WAIT_HOLD & 0x03) != 0)
         return;
-    read_palette(0, 1, &colour);
+    palette_read(0, 1, &colour);
     low = (uint8_t)(colour + CYCLE_ADD);
     high = (uint8_t)((colour >> 8) + ((colour & 0xFF) + CYCLE_ADD > 0xFF ? 1 : 0));
     moved = (uint16_t)(((high & 1) << 8) | low);
     for (palette = 0; palette < 3; palette++)
-        palette_write(palette * PALETTE_SIZE, 1, &moved);
+        palette_write(palette * PALETTE_COLOURS, 1, &moved);
     if ((low & 0x07) == CYCLE_END) {
         WAIT_HOLD = 0xFF;
         g.game_sub_mode++;
@@ -287,7 +285,7 @@ WaitRun title_frame(void)
         title_wait, title_cycle, title_wait, title_last_script, title_wait, title_end
     };
 
-    if (g.game_sub_mode != 0 && g.title_save_read != 0 && g.title_seen != 0 && (pad_pressed(0) & PAD_RUN) != 0) {
+    if (g.game_sub_mode != 0 && g.title_save_read != 0 && g.title_seen != 0 && (g.pad_pressed & PAD_RUN) != 0) {
         g.mode_done--;
         return WAIT_DONE;
     }

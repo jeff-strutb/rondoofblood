@@ -9,9 +9,7 @@
 #include "data/menu_tables.h"
 #include "menu/menu.h"
 #include "menu/menu_internal.h"
-#include "system/channels.h"
-#include "system/pad.h"
-#include "system/reset.h"
+#include "system/scene.h"
 #include "system/state.h"
 #include "system/wait.h"
 #include "video/video.h"
@@ -52,8 +50,8 @@ static WaitRun title_screen_begin(void)
     begin_at = 0;
     for (i = 0; i < sizeof CLEARED_FRAMES; i++)
         g.objects[CLEARED_FRAMES[i]].frame = 0;
-    list_channel_start(0, 2, BEGIN_LIST);
-    script_slot_start(0, 1, BEGIN_SCRIPT);
+    StartListChannel0Kind2(BEGIN_LIST);
+    StartScriptSlot0Kind1(BEGIN_SCRIPT);
     g.wait_timer[3] = 0;
     g.game_sub_mode++;
     return WAIT_DONE;
@@ -96,7 +94,7 @@ static void stage_select_draw(void)
  */
 static void stage_select_move(void)
 {
-    uint8_t pad = pad_pressed(0) & (PAD_UP | PAD_DOWN);
+    uint8_t pad = g.pad_pressed & (PAD_UP | PAD_DOWN);
 
     if (pad == 0)
         return;
@@ -120,7 +118,7 @@ static void stage_select_move(void)
  */
 static void stage_select_step(void)
 {
-    if ((pad_pressed(0) & (PAD_I | PAD_RUN)) == 0 || ((select_character ^ 1) | select_entry) == 0) {
+    if ((g.pad_pressed & (PAD_I | PAD_RUN)) == 0 || ((select_character ^ 1) | select_entry) == 0) {
         stage_select_move();
         return;
     }

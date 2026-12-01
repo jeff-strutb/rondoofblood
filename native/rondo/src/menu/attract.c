@@ -10,9 +10,7 @@
 #include "data/menu_tables.h"
 #include "menu/menu.h"
 #include "menu/menu_internal.h"
-#include "system/channels.h"
-#include "system/pad.h"
-#include "system/reset.h"
+#include "system/scene.h"
 #include "system/state.h"
 #include "system/wait.h"
 #include "video/video.h"
@@ -147,7 +145,7 @@ static WaitRun script_command(uint8_t command, bool *advance)
     switch (command) {
     case 0:
         if (command_at == 0) {
-            list_channel_start(0, 2, script(OPERAND));
+            StartListChannel0Kind2(script(OPERAND));
             command_at = 1;
         }
         if (screen_clear() == WAIT_ON)
@@ -156,14 +154,14 @@ static WaitRun script_command(uint8_t command, bool *advance)
         clear_all_objects();
         break;
     case 1:
-        script_slot_start(0, 1, script(OPERAND));
+        StartScriptSlot0Kind1(script(OPERAND));
         break;
     case 2:
         g.game_sub_mode = SUB_END_COUNT;
         g.wait_timer[COUNTER_LOW] = BLINK_HOLD;
         g.objects[8].kind = 0;
         g.objects[9].kind = 0;
-        script_slot_start(0, 2, END_HOLD_SCRIPT);
+        StartScriptSlot0Kind2(END_HOLD_SCRIPT);
         *advance = false;
         break;
     case 3:
@@ -179,10 +177,10 @@ static WaitRun script_command(uint8_t command, bool *advance)
         voice_play(script(OPERAND));
         break;
     case 6:
-        script_slot_start(0, 2, script(OPERAND));
+        StartScriptSlot0Kind2(script(OPERAND));
         break;
     case 7:
-        script_slot_start(0, 3, script(OPERAND));
+        StartScriptSlot0Kind3(script(OPERAND));
         break;
     case 8:
         music_track(script(OPERAND), false);
@@ -198,7 +196,7 @@ static WaitRun script_command(uint8_t command, bool *advance)
         g.game_sub_mode = SUB_START;
         break;
     case 12:
-        list_channel_start(0, 2, script(OPERAND));
+        StartListChannel0Kind2(script(OPERAND));
         break;
     case 13:
         o = place_object(script(OPERAND));
@@ -297,7 +295,7 @@ static WaitRun attract_wait_start(void)
 {
     if (script_frame() == WAIT_ON)
         return WAIT_ON;
-    if (g.title_save_read == 0 || (pad_pressed(0) & PAD_RUN) == 0)
+    if (g.title_save_read == 0 || (g.pad_pressed & PAD_RUN) == 0)
         return WAIT_DONE;
     script_at = menu_script_start(SCRIPT_RESTART);
     g.wait_timer[COUNTER_LOW] = 0xFF;
@@ -318,7 +316,7 @@ static WaitRun attract_start_check(void)
 {
     if (script_frame() == WAIT_ON)
         return WAIT_ON;
-    if ((pad_pressed(0) & PAD_RUN) == 0)
+    if ((g.pad_pressed & PAD_RUN) == 0)
         return WAIT_DONE;
     sound_play(SOUND_ATTRACT_END);
     g.wait_timer[COUNTER_LOW] = ATTRACT_HOLD;
@@ -382,11 +380,11 @@ static void attract_blink(void)
     case 1:
         g.wait_timer[COUNTER_LOW] = BLINK_HOLD;
         g.objects[BLINK_OBJECT].frame = 0;
-        script_slot_start(0, 2, SCRIPT_BLINK_OFF);
+        StartScriptSlot0Kind2(SCRIPT_BLINK_OFF);
         break;
     case 2:
         g.wait_timer[COUNTER_LOW] = BLINK_HOLD;
-        script_slot_start(0, 2, SCRIPT_BLINK_ON);
+        StartScriptSlot0Kind2(SCRIPT_BLINK_ON);
         break;
     default:
         g.mode_done++;

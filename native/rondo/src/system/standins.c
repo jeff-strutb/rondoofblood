@@ -55,7 +55,6 @@ WEAK WaitRun stage_tick(void) { static unsigned once; if (!once++) pending("stag
 WEAK WaitRun player_camera_frame(void) { static unsigned once; if (!once++) pending("player_camera_frame", "core (camera)"); return WAIT_DONE; }
 
 
-WEAK void stage_setup_scroll_second(void) { static unsigned once; if (!once++) pending("stage_setup_scroll_second", "core (camera set-up)"); }
 WEAK void object_clear_enemies(void) { static unsigned once; if (!once++) pending("object_clear_enemies", "the object system, n-object"); }
 WEAK void object_stream_full_walk(void) { static unsigned once; if (!once++) pending("object_stream_full_walk", "the object system, n-object"); }
 WEAK void player_stage_start(void) { static unsigned once; if (!once++) pending("player_stage_start", "the player, n-front"); }

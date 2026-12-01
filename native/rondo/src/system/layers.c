@@ -31,6 +31,9 @@
 #define WIDE_SHIFT 0x80
 #define FIRST_COLUMN_BLOCKS 0x90
 #define COLUMN_STEP 0x20
+#define SECOND_SHIFT 0xC0
+#define COLUMNS_SECOND 0x0F
+#define EFFECT_COLUMN_BLOCKS 0xA994u    /* the second set-up's column blocks by raster effect */
 
 static const uint8_t *camera_at(unsigned address)
 {
@@ -170,6 +173,17 @@ void draw_block_column(unsigned entry, unsigned index)
     }
 }
 
+/* The set-ups' shared end: entry 0's X step, then `columns` columns drawn, the scroll moved on by the step after each, and one more. */
+static void draw_columns_from_entry(unsigned columns)
+{
+    g.step_x_hi[0] = COLUMN_STEP;
+    do {
+        draw_block_column(0, 0);
+        scroll_x_advance(0);
+    } while (--columns != 0);
+    draw_block_column(0, 0);
+}
+
 /*
  * @routine 0256:14C StageSetUpScroll
  * WHAT IT DOES: The section's first set-up: layer entry 0 drawn in columns of $10 blocks with the offset, five columns for the
@@ -187,12 +201,27 @@ void stage_setup_scroll_first(void)
         columns = COLUMNS_WIDE;
         scroll_x_add_wrap(WIDE_SHIFT, 0);
     }
-    g.step_x_hi[0] = COLUMN_STEP;
-    do {
-        draw_block_column(0, 0);
-        scroll_x_advance(0);
-    } while (--columns != 0);
-    draw_block_column(0, 0);
+    draw_columns_from_entry(columns);
+}
+
+/*
+ * @routine 0256:1B1 StageSetUpScrollByEffect
+ * WHAT IT DOES: The section's second set-up, when its raster effect has one: layer entry 0's column blocks from the camera overlay's
+ * table by the effect, the scroll moved back $C0, its screen Y counted on but for effects 6, 7, $0C, $10 and $18, and fifteen
+ * columns drawn.
+ * HOW: As the first set-up's end (draw_columns_from_entry); the column count of 16 the original stored first for effects $0C,
+ * $0F and $18 was overwritten by 15 before any column was drawn.
+ */
+void stage_setup_scroll_second(void)
+{
+    const uint8_t *blocks = camera_at(EFFECT_COLUMN_BLOCKS);
+    unsigned effect = g.raster_effect;
+
+    g.column_blocks[0] = blocks[effect];
+    scroll_x_add_wrap(SECOND_SHIFT, 0);
+    if (effect != 0x18 && effect != 0x0C && effect != 0x06 && effect != 0x07 && effect != 0x10)
+        g.y_hi_screen[0]++;
+    draw_columns_from_entry(COLUMNS_SECOND);
 }
 
 /*

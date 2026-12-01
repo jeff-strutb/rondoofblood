@@ -20,14 +20,17 @@ def main():
     path = sys.argv[2] if len(sys.argv) > 2 else os.path.join(top, "docs", "rondo", "native", "overlay_sectors.csv")
     rows, unknown = [], 0
     with open(path, newline="") as f:
-        for r in csv.DictReader(f):
-            banks = [int(b, 16) for b in r["run_banks"].split("|")]
-            lo, hi = int(r["run_low"], 16), int(r["run_high"], 16)
+        for r in csv.reader(f):                 # columns: sector,routines,run_banks,run_low,run_high,files; the
+            try:                                # header line is not first in the file, so a row is taken only if hex
+                sector, banks = int(r[0], 16), [int(b, 16) for b in r[2].split("|")]
+                lo, hi = int(r[3], 16), int(r[4], 16)
+            except ValueError:
+                continue
             base = lo & 0xF800
             if (hi & 0xF800) != base or 0xF8 in banks:
                 base = -1
                 unknown += 1
-            rows.append((int(r["sector"], 16), banks[0], banks[1] if len(banks) > 1 else 0, base))
+            rows.append((sector, banks[0], banks[1] if len(banks) > 1 else 0, base))
     with open(out, "w") as f:
         f.write("/* Written by gen_residency.py from docs/rondo/native/overlay_sectors.csv; do not edit. */\n")
         f.write('#include "harness.h"\n\nconst ResidentSector resident_table[] = {\n')

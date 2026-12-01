@@ -49,6 +49,8 @@ class Video:
         self.vram = [None] * 0x8000         # words, None where nothing has been written
         self.source = [None] * 0x8000       # per word: (disc offset of its low byte, of its high byte), None for made values
         self.lists = []                     # (scene, list address) in the order run
+        self.entries = []                   # per list entry run: (list address, entry number, the addresses it wrote)
+        self.wrote = None
         self.mpr = {2: 0x69, 3: 0x6A, 4: 0x6C}
         self.addr = 0
         memory.on_call = self.call
@@ -66,6 +68,8 @@ class Video:
         a = self.addr & 0xFFFF
         if a < 0x8000:
             self.vram[a] = low | high << 8
+            if self.wrote is not None:
+                self.wrote.append(a)
             self.source[a] = (low_from, high_from)
         self.addr = (a + 1) & 0xFFFF
 
@@ -77,10 +81,14 @@ class Video:
 
     def run_list(self, lst, scene=None):
         self.lists.append((scene, lst))
-        for _ in range(256):
+        first = lst
+        for number in range(256):
             bank = self.byte(lst)
             if bank == 0xFF:
+                self.wrote = None
                 return
+            self.wrote = []
+            self.entries.append((first, number, self.wrote))
             if bank == 0 and self.idle & 1:
                 bank = 0x31
             if 0x28 <= bank < 0x30 and not self.idle & 1:

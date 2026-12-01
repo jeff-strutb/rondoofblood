@@ -369,16 +369,29 @@ data go in the MSU-1's data file. Capacity is not a risk either way.
   three in one dump of stage $0C) are not yet explained; the game does
   rewrite single tilemap words for terrain, which would do it.
 
+- **The level maps** (`tools/snes/assets/maps.py`). A section is 16 by 16
+  screens; a screen's byte picks 8 by 8 blocks from two tables of the
+  stage's overlay, whose addresses are read from the routine that uses
+  them. A stage has 3 to 51 screens. Proof: of the 8,448 block places in
+  the 33 dumps, 8,439 hold the block that one of the section's screens has
+  at that place (the others are the places the block test also left).
+- **Which graphics are background and which are sprites**
+  (`tools/snes/assets/kinds.py`). With the tiles taken from the blocks the
+  stage's screens really use, the 3,341 list entries of the 13 stages are:
+  3,150 sprite data, 118 background data, 21 tilemap or sprite table, 51
+  both, 1 neither. Six stages have no pattern word named as both; the
+  others have 272 to 3,088. Marking every tile any of the 512 block slots
+  names (the first attempt) put 2,000 to 3,000 words in both in every
+  stage: most slots are unused and name tiles anywhere.
+
 ### 9.2a Found, not yet built
 
-- **A pattern word's kind cannot be told from its address.** Marking as
-  background every tile any of a stage's 512 blocks names, and as sprite
-  every cell any frame names, puts 2,000 to 3,000 words in both: most block
-  slots are not used by the stage's maps and name tiles anywhere. Nothing the
-  emulator drew fell outside either class (the test's only use). The kind
-  has to come from the blocks the level maps really use: the map of screens
-  (16 by 16, expanded into RAM at $3D00 when a section starts) and the
-  stage's two block tables (8 by 8 blocks a screen).
+- **The same video memory is background in one section and sprites in
+  another** in seven stages: that is what the 51 entries and the words
+  named as both show, unless some screens or frames in the tables are never
+  used. Which it is needs the sections: which lists, screens and frames
+  each one uses. The stage's own data and code say so, and they are not
+  read yet.
 - **Palettes** are stored packed (a VCE address, then blocks of eight
   colours with their ninth bits in a leading byte) and loaded by timed
   lists that the stage's code starts.
@@ -399,11 +412,10 @@ data go in the MSU-1's data file. Capacity is not a risk either way.
 
 ### 9.3 Next in step 3
 
-1. The level maps: the screens of each section and the blocks they use,
-   proved against the emulator's tilemap; from them, which lists are
-   background tiles and which are sprite cells.
-2. The palettes each section loads, proved against the emulator's palette;
-   and the writer of the last 1 to 2% of pattern words.
+1. The sections of each stage: the map, the lists, the frames and the
+   palettes each one uses, from the stage's own data; proved against the
+   emulator's map, palette and video memory.
+2. The writer of the last 1 to 2% of pattern words.
 3. With pixels: the converter's OBJ split on every frame (item 5), the
    re-indexing, and the limit check for every stage section (item 2).
 4. The 1.2 MB no load table names, attributed.

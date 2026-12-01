@@ -650,3 +650,8 @@ the new `object_tables.c` defines the same address (`0x9BD2`, the object record 
 
 Merged with `native/rondo/src/system`, `video` and the kernel's data tables taken from the branch (conflicts in `stage_start.c` and `standins.c`), then reverted (tree equal to `519e2f36`). Headless and Linux builds **fail**: `src/system/stage_start.c:411:13: error: implicit declaration of function 'music_boss'`, `:413:13 'music_keep'`, `:415:9 'start_done'`, `:419:9 'music_by_stage'`; and the warning `src/system/stage_flow.c:79:20: warning: variable 'at' set but not used`.
 `npce-find-hardware`: `4 raster` (`raster_table`: `raster.c:122`, `:124`, `video_tables.c:27`, `.h:22`); `data_check.py` FAIL (1): `src/system/stage_play.c:304: goto: goto handler;` (`95 files`). Harness not run.
+
+### Stage 6: `n-kernel` `10ab2d09` with `n-object` `601d9b9b`, 2026-11-30
+
+Both merged (`system/`, `video/` and the kernel's data tables from the kernel's branch, no conflicts left) and reverted (tree equal to `c3bee076`). Headless and Linux builds **fail**: `src/system/stage_start.c:402:13: error: implicit declaration of function 'music_boss'`, `:404:13 'music_keep'`, `:406:9 'start_done'`, `:410:9 'music_by_stage'`; warning `src/system/stage_flow.c:79:20: 'at' set but not used`.
+`npce-find-hardware`: `0 nothing found` (the renames cleared it). `data_check.py` FAIL (5), `96 files`: `src/system/stage_spawn.c:9` `#define SPAWN_SLOTS 0x93D0u`, `:10` `SPAWN_FRAMES 0x93D8u`, `:11` `SPAWN_KINDS 0x93E0u`, `:12` `SPAWN_X_LO 0x93E8u`, `:13` `SPAWN_Y_LO 0x93F0u` (disc table addresses in `system/`). Harness not run.

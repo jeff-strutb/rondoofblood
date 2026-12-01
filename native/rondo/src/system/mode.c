@@ -22,6 +22,7 @@
 #define SCENE_SCREENS_C 9
 #define BOOT_DISPLAY_DELAY 4
 #define BOOT_SUB_MODE 3
+#define BOOT_MAP_SIZE 5
 #define CHARACTER_NONE 0xFF
 #define GAME_OVER_WAIT 0x40
 #define CD_FADE_OUT 0x0C
@@ -55,7 +56,8 @@ static WaitRun mode_boot(void)
         return wait_frames(1);
     }
     at = 0;
-    g.display_delay = BOOT_DISPLAY_DELAY;           /* and ex_scrsiz(5): the 64 x 64 map, which video.h's map is */
+    g.display_delay = BOOT_DISPLAY_DELAY;
+    screen_size_set(BOOT_MAP_SIZE);                 /* ex_scrsiz(5): the 64 x 64 map */
     g.stage = 0;
     g.character_loaded = CHARACTER_NONE;
     g.character = 0;

@@ -51,7 +51,7 @@ void vram_list_from_table(const uint8_t *table, uint8_t number);
 /* ---- the palette ---- */
 void palette_write(uint16_t first, uint16_t count, const uint16_t *grb9);   /* the colour encoder's address and data */
 void palette_read(uint16_t first, uint16_t count, uint16_t *out);       /* the shadow's colours */
-/* ex_scrsiz: the map's size code; the map is always 64 x 64 words, which is the only size the game sets (5). */
+/* ex_scrsiz: the map's size code (0 32 x 32, 1 64 x 32, 4 32 x 64, 5 64 x 64...): the map words are read at that width. */
 void screen_size_set(uint8_t code);
 /*  0251:4BF LoadPackedPalette: colours from `first` on from packed blocks: a count byte (the blocks less one), then
    for each block a byte of ninth bits (the top bit the first colour's) and eight colours' low bytes. */

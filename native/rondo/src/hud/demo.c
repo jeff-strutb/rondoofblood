@@ -15,7 +15,7 @@
 #include "system/state.h"
 
 #define DEMO_BANK 8                     /* the demo's record lies in this bank above the RAM base and the next */
-#define DEMO_WINDOW 0xA000u             /* where the two were mapped */
+#define DEMO_WINDOW (40u * 1024u)           /* where the two were mapped */
 #define DEMO_BYTES (2u * BANK_BYTES)
 #define PAIR_BYTES 2
 

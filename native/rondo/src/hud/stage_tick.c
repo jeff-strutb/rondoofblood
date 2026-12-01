@@ -10,7 +10,7 @@
 #include "system/stage.h"
 #include "video/video.h"
 
-#define OVERLAY_WINDOW 0x8000u          /* the stage overlay's window (stage_at) */
+#define OVERLAY_WINDOW (32u * 1024u)    /* the stage overlay's window (stage_at) */
 #define STAGE_SECOND_BANK 0x11          /* the second of the stage's two banks above the RAM base (MapStageBanks) */
 #define WAVE_MASK 0x07
 #define SCRIPT_SLOT 1

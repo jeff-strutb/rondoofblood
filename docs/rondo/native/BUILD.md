@@ -260,3 +260,14 @@ accepts `ADDR_OF8`'s `sizeof` comma expression in a static initializer; gcc reje
 
 `native/checks/recorder/` (in `native` since merge `8fa0ce40`) removed with `git rm -r` in one commit, citing Jeff's
 ruling of 2026-11-30 that the emulator is dropped. It stays in history and on `claude/brave-elgamal-79788e`; the core builds are unused (above).
+
+## Stage 4: sound (2026-11-30)
+
+`n-sound`'s `c4ba25e8` (`claude/n-sound-589514`, not on `native`, so a plain merge, `cad840bc`) then reverted. Headless build
+(`cpu-run -j 4 -m 2G`): exit 0, 0 warnings, the 8 audio files and `audio_tables.c` compiled. `nativepce/tools/npce-find-hardware`
+over `native/rondo/src/audio` and `src/data/audio_tables.{c,h}`: 3 hits, all `card call`, for the name `psg_off`:
+`native/rondo/src/audio/driver.h:167` (`void psg_off(unsigned voice);`, with a comment `card psg 1 psg_off:`) and
+`native/rondo/src/audio/psg.c:51` (`void psg_off(unsigned voice)`); the finder's table names `psg_off` as a card entry
+(`docs/system-card.md:233`), so the driver's own function of that name matches. PLAN section 8 requires 0, so the merge was reverted
+and the line sent to `n-sound`. The grep of section 8's list over the same files found no `cpu.`, `abi_`, `rd8`/`wr8`,
+`jsr_push`, `CALL(`, `call_orig` or `goto`; its only 4-digit hex hits are 16-bit field masks (`0xFF00`, `0x8000`, `0x0FFF`).

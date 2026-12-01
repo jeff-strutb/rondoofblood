@@ -207,6 +207,16 @@ Built only when `native/rondo/src/audio` is in the tree (n-sound's branch, commi
   harness could not run, with the reach. **Not run, and the record-side residency, the register decode, and the shared
   ADPCM flag are untested: expect the first run to need fixes here.**
 
+## The stage 5 unit groups
+
+`cases/system/` and `cases/video/` hold a record-side file (`unit_system.c`, `unit_video.c`), a native-side file
+(`unit_*_native.c`, native headers only), and a case file each, written by the stage 5 session. `build.py` builds a group
+when both its files are in the tree and adds the native sources it tests (`system/mode_state.c`, `system/channels.c`;
+`video/raster_bands.c`), defining `HAVE_SYSTEM` or `HAVE_VIDEO` for `run.c`, which then finds the units by name and lists
+them with `--list`. Run `unit_check native/checks/unit/cases/system/system.cases native/checks/unit/cases/video/video.cases`;
+every case must pass (what each compares is in the unit file's header; the routines the harness cannot run are in
+`cases/system/NOT_RUN.md`). The counts are the first run's to report.
+
 ## One duplicated name in the record
 
 `push_hit_exit_shim` is an external function in two record files with different signatures

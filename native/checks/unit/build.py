@@ -138,9 +138,27 @@ def main():
     audio = sorted(glob.glob(os.path.join(TOP, "native", "rondo", "src", "audio", "*.c")))
     audio = [s for s in audio if os.path.basename(s) != "audio.c"]       # audio.c is the game thread's: not linked here
     sound = bool(audio)
+    record_side_extra = []
     if sound:
         harness += [os.path.join(HERE, f) for f in ("sound_check.c", "sound_record.c", "sound_native.c")]
         native += audio
+    # Stage 5 unit groups, built when their files are in the tree (each group: record-side file, native-side file, the
+    # native sources it tests).
+    groups = []
+    here_cases = os.path.join(HERE, "cases")
+    native_src = os.path.join(TOP, "native", "rondo", "src")
+    for name, files in (("system", ["system/mode_state.c", "system/channels.c"]), ("video", ["video/raster_bands.c"])):
+        rec_c = os.path.join(here_cases, name, f"unit_{name}.c")
+        nat_c = os.path.join(here_cases, name, f"unit_{name}_native.c")
+        if os.path.exists(rec_c) and os.path.exists(nat_c):
+            srcs = [os.path.join(native_src, f) for f in files]
+            missing = [s for s in srcs if not os.path.exists(s)]
+            if missing:
+                sys.exit(f"build: the {name} units are here but {', '.join(missing)} is not")
+            harness += [rec_c, nat_c]
+            native += srcs
+            groups.append(name)
+            record_side_extra.append(rec_c)
     jobs = [(s, obj("rec", s)) for s in record] + [(s, obj("nat", s)) for s in native] + \
            [(s, obj("har", s)) for s in harness]
 
@@ -149,15 +167,16 @@ def main():
             return RECORD_BASE + RECORD_INC + RECORD_RENAMES.get(os.path.relpath(src, TOP), [])
         if src in native:
             return BASE + NATIVE_INC + npce_inc
-        if src.endswith("unit_math_native.c") or src.endswith("fieldmap.gen.c") or src.endswith("sound_native.c"):
+        if src.endswith("_native.c") or src.endswith("fieldmap.gen.c"):
             return BASE + ["-I", HERE] + NATIVE_INC + npce_inc       # the native headers only
         if src.endswith("npce_shim.c"):
             return BASE + ["-I", HERE] + npce_inc
-        if src.endswith("run.c") and sound:
-            return BASE + ["-DHAVE_SOUND", "-I", HERE]
+        if src.endswith("run.c"):
+            defs = (["-DHAVE_SOUND"] if sound else []) + [f"-DHAVE_{g.upper()}" for g in groups]
+            return BASE + defs + ["-I", HERE]
         return BASE + ["-I", HERE] + RECORD_INC
 
-    record_side = [os.path.join(HERE, f) for f in ("machine.c", "unit_math.c", "unit_proof.c", "sound_record.c")]
+    record_side = [os.path.join(HERE, f) for f in ("machine.c", "unit_math.c", "unit_proof.c", "sound_record.c")] + record_side_extra
 
     def cc_for(src):
         return RECORD_CC if src in record or src in record_side or src.endswith("traps.gen.c") else CC

@@ -400,3 +400,12 @@ harness, 45 traps. Runs (all `cpu-run`): proof 6 cases (2 pass, 2 differ, 2 reac
 (13.1 s): exit 0, `unit_check: 137411 cases in 23 units: 137411 pass, 0 differ, 0 reach outside; 0 unexpected` (the system
 units, e.g. `StartSoleScriptSlot` 6,298 cases, and `RasterStart` 20,072, all pass). Harness wiring stays on `native`; the
 kernel's code is out again until its fix lands.
+
+### Stage 5 core, second piece (`51417f35`), 2026-11-30
+
+`n-kernel`'s branch (carrying `4b1e3adb`, whose revert on `native` was reverted first, then `cfbc681d` and `51417f35` merged,
+`src` equal to the branch): headless and Linux builds exit 0, 0 warnings. Checks unchanged from `4b1e3adb`:
+`npce-find-hardware`: `10 raster` (the `raster_start`, `raster_plan_begin`, `raster_plan_send` names, e.g.
+`video.c:180`, `:211`, `:225`, `:304`, `video.h:81`); `data_check.py`: `50 files in native/rondo/src, 2 found`: `src/video/video.h:21:
+a disc table's address 0x8000u: #define VRAM_WORDS 0x8000u` and `src/system/scene.c:13: ... #define WINDOW_BASE 0x8000u`, `FAIL (2)`.
+Reverted (tree equal to `d87e0a9e`); the harness groups not rerun.

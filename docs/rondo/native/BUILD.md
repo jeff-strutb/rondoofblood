@@ -70,4 +70,15 @@ Blocked until Jeff supplies them; any run that needs one is recorded here as blo
 
 ## Builds and runs
 
-None yet. Waiting for `n-setup`'s stage 0 commit (branch `claude/n-setup-1d1642`).
+### Stage 0: `bd3ba6d7` (merged as `eef573fe`), engine `bac5b66`, 2026-11-30
+
+| What | Command | Result |
+|---|---|---|
+| Headless build | the headless configure line above, `cpu-run -j 4 -m 2G` | exit 0, 26 steps, 0 warnings |
+| Linux (Vulkan) build | the Linux configure line above, `cpu-run -j 4 -m 2G` | exit 0, 28 steps, 0 warnings |
+| Headless run | `cd build/rondo/native/headless && cpu-run -j 2 -m 1G -- timeout 120 ./rondo --headless --updates 120 --shots ../shots-headless` | exit 0; the null renderer writes no pictures (0 files), as in Aladdin's record |
+| Pixel check (Linux build, headless) | same with `linux`, `--shots ../shots-linux` | exit 0 on Vulkan through Mesa dzn; 120 pictures, each 256 x 240, every pixel byte 0 (120 of 120 black) |
+| Window | `cd build/rondo/native/linux && cpu-run -j 2 -m 1G -- timeout 8 ./rondo` | opened, ended by `timeout` (exit 124); no process left |
+
+Not run: the extractor (needs `flac`, which is not on this machine, per `n-setup`). The `flac` encoder is a new blocker for
+the extractor's CD audio. The run printed no `updates N pictures N` line.

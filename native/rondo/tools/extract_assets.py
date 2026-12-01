@@ -381,18 +381,16 @@ def read_text_codes(d, row):
         return d.read(base + addr, n)
 
     first = struct.unpack("<H", at(table, 2))[0]
-    if row["entries"] != "-":
-        n = parse_int(row["entries"])       # the code gives the count: the pointers need not end where the first string begins
-        first = table + 2 * n
-    else:
-        span = first - table
-        if span <= 0 or span > 0x200 or span % 2 > 0:
-            fail(f"strings {row['name']}: the table at {table:#x} does not end where the first string, {first:#x}, begins")
-        n = span // 2
+    span = first - table
+    if span <= 0 or span > 0x200 or span % 2 > 1:
+        fail(f"strings {row['name']}: the table at {table:#x} does not end where the first string, {first:#x}, begins")
+    n = span // 2
+    if row["entries"] != "-" and parse_int(row["entries"]) != n:
+        fail(f"strings {row['name']}: {n} pointers, assets say {row['entries']}")
     ptrs = [struct.unpack("<H", at(table + 2 * i, 2))[0] for i in range(n)]
     out = []
     for i, p in enumerate(ptrs):
-        if not first <= p < table + 0x800:   # a pointer to a string past the table, in the overlay's sector
+        if not first <= p < table + 0x800:
             fail(f"strings {row['name']}: pointer {i} is {p:#x}, outside the overlay's sector")
         b = at(p, 192)
         where = f"{row['name']}[{i}]"

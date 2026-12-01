@@ -8,7 +8,7 @@
 name,sector,offset,run,table,entries,format,size,source
 glyph_reveal,0xDD,0x049,0xA049,0xA230,-,reveal,12,"src/rondo/menu/glyph_reveal.c:20,63-90"
 stage_select,0xC1,0x240,0x8240,0x82D5,23,text,12,"src/rondo/menu/title_steps.c:246-247,344-356"
-mark_texts,0xDE,0x11D,0xA91D,0xAA7B,13,text,12,"src/rondo/menu/file_menu.c:2069,2155-2200 (13 pointers; a string at 0xAA95 follows the table and no pointer names it)"
+mark_texts,0xDE,0x11D,0xA91D,0xAA7B,-,text,12,"src/rondo/menu/file_menu.c:2069,2155-2200"
 menu_messages,0xE0,0x553,0xBD53,0xBD6D,4,text,12,"src/rondo/menu/file_menu.c:4140,4395-4403,4410"
 map_names,0xDF,0x1F9,0xB1F9,0xB23A,-,text,12,"src/rondo/menu/file_menu.c:5406,5425-5456"
 map_texts_a,0xDF,0x1F9,0xB1F9,0xB365,-,text,12,"src/rondo/menu/file_menu.c:5407,5456"

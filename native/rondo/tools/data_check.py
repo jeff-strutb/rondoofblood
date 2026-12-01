@@ -544,6 +544,9 @@ def check_places():
                     if rx.search(line) and not line.lstrip().startswith("#include"):   # "data/data.h" is a header, not an asset
                         found.append(f"{p}:{no}: {what}: {line.strip()[:90]}")
                 for m in re.finditer(r"\b0[xX]([0-9A-Fa-f]+)[uU]?\b", line):
+                    before, after = line[:m.start()], line[m.end():]
+                    if re.search(r"[&|^~]\s*$", before) or re.match(r"\s*[&|^]", after):
+                        continue                    # a bit mask (a sign test, a flag), not a place
                     if int(m.group(1), 16) in places:
                         found.append(f"{p}:{no}: a disc table's address {m.group(0)}: {line.strip()[:90]}")
             for rx, what in FORBIDDEN:

@@ -18,9 +18,6 @@
 
 enum {
     STAGE_SELECT_SOUND = 0x01,          /* the sound a move of the choice makes */
-    PAD_I = 0x01,
-    PAD_UP = 0x10,
-    PAD_DOWN = 0x40,
     SOUND_FADE_ALL = 0xFD,              /* the driver's command for the second balance table */
     BEGIN_LIST = 1,
     BEGIN_SCRIPT = 3

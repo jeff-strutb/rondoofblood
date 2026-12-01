@@ -442,3 +442,16 @@ hit through `src/menu/title_screen.c:21:5` `PAD_I = 0x01,`: the title's own enum
 `src/menu/title_screen.c:55:30: error: 'BEGIN_LIST' undeclared`; `:56:29: error: 'BEGIN_SCRIPT' undeclared`; `:72:16: error:
 'SOUND_FADE_ALL' undeclared`. Before the failure: `npce-find-hardware native/rondo/src`: `0 nothing found`; `data_check.py`: `64
 files in native/rondo/src, 0 found`, `data check: PASS`. Harness and headless run not reached.
+
+### Stage 5 front end re-taken (`da4cc08e`), 2026-11-30
+
+`n-front`'s fix (the stage select uses the pad's own button names) merged (`native/rondo/src` equal to the branch; its 8 earlier
+commits had been reverted, so the directories were taken from the branch in the merge commit). Headless and Linux builds: exit 0,
+0 warnings. `npce-find-hardware`: `0 nothing found`; `data_check.py`: `64 files in native/rondo/src, 0 found`, PASS. Harness
+(`build.py` exit 0): proof 6 cases (2 pass, 2 differ, 2 reach outside, 0 unexpected), math 128214 pass, sound 1494/1494
+identical, `system.cases` + `video.cases` 137411 pass in 23 units (the front end has no case files yet). Headless runs, 1500 updates
+(`cpu-run -j 2 -m 1G`): both builds exit 0; stderr once: `menu: a scene overlay call (SceneCallOverlay) of a scene past the
+title's is not converted yet`; the Linux build's 1500 pictures: **0 non-black, 1 distinct picture** (all black); `--sound` on the
+headless build: 1500 updates = 4,800,000 B of **all-zero** samples (no music). So the front end compiles and passes the static
+checks, but in 1500 updates nothing is drawn and nothing is played, against the writer's expectation (title sub-modes 0-12 stepping,
+music $55, palette blinks). Finding for `n-front` and `n-kernel` (which one is not known from the evidence).

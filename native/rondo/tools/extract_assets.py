@@ -448,10 +448,18 @@ def do_font(card, out, path, d, strings_path):
             found.setdefault((int(r["size"]), int(r["code"], 16)), "glyphs.csv")
     else:
         fail(f"{path} is missing")
-    out.put("font/codes.csv", ("size,code,first_seen\n" + "".join(f"{sz},{c:04X},{found[(sz, c)]}\n" for sz, c in sorted(found))).encode(),
-            "the codes of the packaged fonts", "tools/strings.csv")
+    # A code the card's own rules refuse (sjis_to_font_index, ex_getfnt answering A 1) is a code the original asked for and
+    # got no glyph for: the game's data holds it (banner_093a[1] has $0909, $0920, $131F and $77BE). It is listed with
+    # status refused and given no glyph, so npce_font_glyph answers 0 as ex_getfnt answered 1.
+    refused = {sz: {c for c in want[sz] if found[(sz, c)] != "glyphs.csv" and sjis_index(c, row_starts) is None} for sz in want}
+    for sz in (16, 12):
+        for c in sorted(refused[sz]):
+            print(f"refused by the card's font ({sz} dots): {c:04X}, first seen {found[(sz, c)]}")
+    out.put("font/codes.csv", ("size,code,first_seen,status\n" + "".join(
+        f"{sz},{c:04X},{found[(sz, c)]},{'refused' if c in refused[sz] else 'packaged'}\n" for sz, c in sorted(found))).encode(),
+            "the codes of the fonts, and which the card refuses", "tools/strings.csv")
     for size, make in ((16, glyph16), (12, glyph12)):
-        codes = sorted(want[size])
+        codes = sorted(want[size] - refused[size])
         body = b""
         for c in codes:
             idx = sjis_index(c, row_starts)
@@ -459,9 +467,8 @@ def do_font(card, out, path, d, strings_path):
                 fail(f"{size}-dot glyph {c:04X} (first seen {found.get((size, c))}): the card's font has no such code")
             body += make(card, idx)
         out.put(f"font/{size}.bin", struct.pack("<H", len(codes)) + b"".join(struct.pack("<H", c) for c in codes) + body,
-                f"{len(codes)} glyphs of {size} dots", "decision 5; tools/glyphs.csv")
-        if not codes:
-            print(f"font/{size}.bin: no glyphs: tools/glyphs.csv is empty (open item, INVENTORY.md section 6)")
+                f"{len(codes)} glyphs of {size} dots", "decision 5; tools/strings.csv, tools/glyphs.csv")
+        print(f"font/{size}.bin: {len(codes)} glyphs, {len(refused[size])} codes refused")
 
 
 def main():

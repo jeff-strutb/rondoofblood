@@ -9,8 +9,10 @@
 #include "data/data.h"
 #include "system/overlay.h"
 #include "system/scene.h"
+#include "video/video.h"
 
 #define STEPS_MAX 64
+#define LIST_BYTES_MAX 160              /* room for the call table's list: ten entries of seven bytes and its end */
 #define WINDOW_BASE (32u * 1024u)             /* the first window's address, which the original's pointers into the scene hold */
 #define TILE_COPY_BYTES (5u * 1024u)
 #define SCENE_OVERLAY_BANK 4            /* the bank the tile copy goes to (SceneCopyTo's window is mapped to it) */
@@ -44,6 +46,22 @@ const uint8_t *data_bank(uint8_t bank)
 uint8_t scene_number(void)
 {
     return number;
+}
+
+/*
+ *  0049:100 SceneCallOverlay
+ * WHAT IT DOES: The loader's call for the scenes the table has no entry for: the overlay mapped by the scene's bank 4 (the
+ * VRAM list runner's) runs the VRAM list whose pointer the call table gives, which lies in the kernel's own bytes: ten
+ * copies that put the title's tiles and the other graphics every scene shares into video memory. Run here, at the op's
+ * place in the scene's list (after its first reads, before its later ones), with the banks as they stand then.
+ */
+static void run_kernel_list(uint16_t pointer)
+{
+    static uint8_t list[LIST_BYTES_MAX];
+
+    if (kernel_bytes(pointer, list, sizeof list) == 0)
+        return;
+    vram_list_run(list);
 }
 
 static unsigned call_offset_by_scene(uint8_t scene)
@@ -117,6 +135,7 @@ WaitRun scene_load(uint8_t scene)
     while (step_at < step_count) {
         const SceneStep *step = &steps[step_at];
         WaitRun run;
+        unsigned offset;
 
         switch (step->kind) {
         case SCENE_STEP_MAP_BANKS:
@@ -141,7 +160,12 @@ WaitRun scene_load(uint8_t scene)
             part = 0;
             break;
         case SCENE_STEP_CALL_BY_SCENE:          /* op $82 */
-            run = scene_overlay_call(number, call_offset_by_scene(number));
+            offset = call_offset_by_scene(number);
+            if (offset == CALL_OTHER) {
+                run_kernel_list(scene_call_pointer(offset));
+                break;
+            }
+            run = scene_overlay_call(number, offset);
             if (run == WAIT_ON)
                 return WAIT_ON;
             break;

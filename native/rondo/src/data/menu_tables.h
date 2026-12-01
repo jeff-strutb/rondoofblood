@@ -72,10 +72,6 @@ const uint8_t *menu_effect_flash_palettes(void);
    overlay's pointer names, else by the overlay's second table. The bytes of the list are for vram_list_run. */
 const uint8_t *menu_vram_list(uint8_t number);
 
-/* A video-memory list that lies in the resident kernel (the scene overlay call's pointer, scene_call_pointer): its bytes,
-   from `address` to the end of the kernel's data or 512 bytes. */
-const uint8_t *menu_kernel_list(uint16_t address);
-
 /* ---- the list channels' tables (RunListChannel, src/rondo/system/list_channels.c, the 00C5 version) ---- */
 /* The list of VRAM lists a kind 1 channel plays: pairs of (frames to hold, VRAM list number), ended by $FF; $FE
    starts the channel over. */

@@ -175,11 +175,22 @@ Built only when `native/rondo/src/audio` is in the tree (n-sound's branch, commi
 - **Compared** after every tick (`sound.h`): per voice sounding (on and level above 0), level, balance, period, noise
   on and rate, the 32 wave steps; the chip's main balance; whether the modulation is on; and the tick's ADPCM events in order.
   The order of independent register writes inside a tick is not compared (the note's difference d).
-- **Scenarios** (495), the note's eight groups: init idle (1); each music `$55` to `$61` alone, with `$FE` at tick 300, with
+- **Card entries answered, and what each is.** A status entry is an input the case declares, not something emulated: the
+  **ADPCM status, `ad_stat`** (`vec_ad_stat`; its card routine's header, `syscard/src/adpcm.c:67`, `@card 00:F6DB ad_stat`:
+  "Exit: X busy, A playing, N and Z from A. Y, C, V kept", exit shim `ad_stat_exit_shim`). The case declares `playing` per
+  tick (`sound_ad_force`: 0 as the plays and stops leave it, 1 idle, 2 playing; the scenario may change it at a tick);
+  the record gets it as `AdStat.playing` and the registers the exit shim sets, the native side as `npce_voice_read(0).playing`.
+  `busy` is always 0 (the native engine has no such query; the record's use of it is its SoundMultiply argument).
+  `cd_stat` is not on the driver's path (the driver never asks the drive) and stays trapped. Two more entries are answered
+  because they are what the check compares, not status: `ad_stop` and `ad_play` (`@card 00:F6C1`, `00:F5C6`) are logged as
+  ADPCM events (the native side's `npce_voice_stop` and `npce_voice_play`), and `ex_getver` (`@card 00:F02D`) says 3.00,
+  the retail game's card. The exit shims of those three set only registers and flags. Every other card entry stays trapped.
+- **Scenarios** (498, each run three ways: the status as the plays leave it, always idle, always playing: 1,494 cases,
+  347,160 ticks), the note's eight groups: init idle (1); each music `$55` to `$61` alone, with `$FE` at tick 300, with
   `$FF` at 300, with `$FD` at 100 and `$FC` at 200 (52); `$60` holding an effect and a music, then `$FF` (1); each effect
   `$01` to `$54` for 400 ticks (84); music `$55` with effect `$01` and with pair effect `$3D` at tick 50 (2); effects in a row:
   `01 02 01 02`, every ordered pair of ten effects, every triple of `01 02 3D` (128); pause with music, with an effect, with
-  both (3); voices `$62` to `$71` on stages 00 and 0B, `$62` to `$81` on 0C and 10, both characters, the unit ending at tick
+  both (3); three voices asked while the unit says busy, then idle (3); voices `$62` to `$71` on stages 00 and 0B, `$62` to `$81` on 0C and 10, both characters, the unit ending at tick
   40 (192), and four voices as every ordered pair, the second while the first plays and after it ended (32). The number
   of valid voice commands past `$71` is not stated in the note: if the record's table is shorter, the extra commands read
   past it on both sides and any difference there is the table's end, not the driver.
@@ -191,7 +202,7 @@ Built only when `native/rondo/src/audio` is in the tree (n-sound's branch, commi
 ~/.claude/bin/cpu-run -j 1 -m 1G -- build/rondo/unit/unit_check --sound --max-reports 40
 ```
 
-  Expected last line `sound_check: 495 cases: 495 identical, 0 differ, 0 reach outside`. A `DIFFER [scenario]: tick T: voice V
+  Expected last line `sound_check: 1494 cases: 1494 identical, 0 differ, 0 reach outside`. (Voice commands asked while the unit says playing wait for it and are retried each tick, on both sides: the three extra scenarios flip the answer at tick 30.) A `DIFFER [scenario]: tick T: voice V
   field: record X, native Y` line is a finding for n-sound with the scenario and tick; a `REACH` line is a record routine the
   harness could not run, with the reach. **Not run, and the record-side residency, the register decode, and the shared
   ADPCM flag are untested: expect the first run to need fixes here.**

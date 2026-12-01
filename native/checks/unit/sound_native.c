@@ -150,7 +150,7 @@ npce_voice_state npce_voice_read(uint32_t v)
 
     (void)v;
     memset(&s, 0, sizeof s);
-    s.playing = sound_ad_playing ? 1 : 0;
+    s.playing = (uint8_t)sound_ad_answer();
     return s;
 }
 

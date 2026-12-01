@@ -28,6 +28,12 @@ void abi_SoundDriverTick(void);
 
 int sound_ad_playing;
 int sound_active;
+int sound_ad_force;
+
+int sound_ad_answer(void)
+{
+    return sound_ad_force == 1 ? 0 : sound_ad_force == 2 ? 1 : sound_ad_playing != 0;
+}
 unsigned sound_tick;
 FILE *sound_rec_log;
 
@@ -148,7 +154,7 @@ AdStat vec_ad_stat(void)
 
     if (!sound_active)
         NOT_ACTIVE("vec_ad_stat");
-    s.playing = sound_ad_playing ? 1 : 0;
+    s.playing = (uint8_t)sound_ad_answer();
     return s;
 }
 

@@ -48,6 +48,9 @@ typedef struct STick {
 /* The ADPCM unit as the case says it is: both sides' card calls and voice reads answer from this one flag, so that
    neither side's own play decides what the other sees. Set by a play, cleared by a stop and by the case's end. */
 extern int sound_ad_playing;
+extern int sound_ad_force;              /* the case's declared answer to the ADPCM status: 0 as the plays and stops leave it,
+                                           1 idle (not playing), 2 playing; changed per tick by the scenario */
+int sound_ad_answer(void);              /* what both sides' status query returns: the declared answer, else the flag */
 extern int sound_active;
 extern unsigned sound_tick;             /* the tick being run, stamped on the recordings */
 extern FILE *sound_rec_log;             /* the record's PSG writes as npce-check `writes` reads them, or NULL */

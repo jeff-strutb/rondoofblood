@@ -438,6 +438,21 @@ data go in the MSU-1's data file. Capacity is not a risk either way.
   objects of the first entry meet another map's graphics; whether the real
   entries do the same is not shown.
 
+- **The first conversion: a section's background on the SNES**
+  (`tools/snes/assets/background.py`, `pack.py`; the test cartridge
+  `snes/test/bgshow.s`; `tools/snes/bgcheck.py`). From the disc alone the
+  converter makes SNES tiles (re-indexed tile by tile into at most 8
+  palettes of 15), a 64 by 64 tilemap, the palette and the scroll; the test
+  cartridge shows them on background 1. Proof, on the four section starts
+  the dumps have with one scroll and no raster effect (stages $06, $07,
+  $08 and $0C, first section): the scroll is the original's, and the SNES
+  picture differs from the original's screenshot in 0 of the 48,728 to
+  50,672 pixels outside the sprites' boxes, both converted from the disc
+  alone and with the patterns and colours taken from the emulator. A
+  picture of another stage differs in 38,879. They use 58 to 196 tiles and
+  1 to 4 palettes. Not covered: sections with a raster effect (most), a
+  camera that has moved, and the HUD.
+
 ### 9.2a Found, not yet built
 
 - **The same video memory is background in one section and sprites in
@@ -466,6 +481,13 @@ data go in the MSU-1's data file. Capacity is not a risk either way.
   sprites and those at $1000 are background, but $2000 to $5FFF are both).
 
 ### 9.2 What the proofs found about the harness
+
+- **bsnes hands its frame out with red in the high bits,** the reverse of
+  the CGRAM word: its light table swaps the two ends. `snesbox` read it as
+  CGRAM order until the first real picture showed red and blue exchanged;
+  the boot check's colour was pure green and could not tell. The boot
+  colour now has three different channels, and section 7's note on this
+  is corrected here.
 
 - **A dump at the emulator's frame end is part way into the game's next
   frame.** The core's frame ends some 15 lines after the vblank interrupt

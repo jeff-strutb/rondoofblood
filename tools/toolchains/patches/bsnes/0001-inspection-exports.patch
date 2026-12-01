@@ -63,8 +63,8 @@ index 9a5b12b..5876a13 100644
  }
  
 +// Inspection for the port's harness: no effect on emulation.
-+// The last frame as the PPU made it, 15-bit colours (blue in the high bits), before the
-+// host's palette and filter: pitch in bytes.
++// The last frame as the PPU made it, before the host's palette and filter: pitch in bytes; 15-bit
++// words, red in bits 10-14, green 5-9, blue 0-4 (bsnes's light table swaps the CGRAM order).
 +static const uint16_t* rondo_frame_data;
 +static unsigned rondo_frame_pitch, rondo_frame_width, rondo_frame_height;
 +

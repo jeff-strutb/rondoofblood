@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """piccmp.py -- compare a picture of the original with the port's, pixel by pixel.
 
-    python3 tools/snes/piccmp.py PCE.ppm SNES.ppm [--pce-top 3] [--snes-top 0] [--rows 224]
+    python3 tools/snes/piccmp.py PCE.ppm SNES.ppm [--pce-top 3] [--snes-top 0] [--rows 224] [--ignore X0,Y0,X1,Y1]...
     python3 tools/snes/piccmp.py --self-test PCE.ppm
 
 PCE.ppm is a `shot` of tools/snes/measure (the PC Engine core's frame, 256 x 243); SNES.ppm is
@@ -17,7 +17,9 @@ a `shot` of snesbox (256 x 224). Both are read back to what the machines hold:
 The game's 225 picture lines are rows 3 to 227 of the core's frame (measured: rows.csv of
 tools/snes/measure). The SNES shows 224 lines, so by default the first 224 are compared
 (--pce-top, --snes-top and --rows move the window; the 225th line is docs/rondo/SNES_PLAN.md
-open item 6).
+open item 6). Each --ignore leaves out the pixels X0 <= x < X1, Y0 <= y < Y1, in the compared
+window's own rows (row 0 is its first): parts of the picture a comparison is not about, such
+as sprites when only the background is compared.
 
 Exit 0 when every compared pixel is the same colour, 1 when any differs, 2 on bad input.
 """
@@ -60,7 +62,13 @@ def snes_levels(path):
     return w, h, rows
 
 
-def compare(pce, snes, pce_top, snes_top, nrows):
+def ignored(ignore, x, y):
+    return any(x0 <= x < x1 and y0 <= y < y1 for x0, y0, x1, y1 in ignore)
+
+
+def compare(pce, snes, pce_top, snes_top, nrows, ignore=()):
+    """The differing pixels, (x, y, original's levels, port's levels), leaving out every pixel
+    inside one of the rectangles `ignore` (x0, y0, x1, y1: x0 <= x < x1, y0 <= y < y1)."""
     pw, ph, p = pce
     sw, sh, s = snes
     if pw != sw:
@@ -71,6 +79,8 @@ def compare(pce, snes, pce_top, snes_top, nrows):
     for y in range(nrows):
         a, b = p[pce_top + y], s[snes_top + y]
         for x in range(pw):
+            if ignore and ignored(ignore, x, y):
+                continue
             if None in a[x]:
                 sys.exit(f"piccmp: the original's pixel ({x}, {pce_top + y}) is not a PC Engine colour")
             if a[x] != b[x]:
@@ -130,12 +140,19 @@ def main():
     ap.add_argument("--pce-top", type=int, default=3)
     ap.add_argument("--snes-top", type=int, default=0)
     ap.add_argument("--rows", type=int, default=224)
+    ap.add_argument("--ignore", action="append", default=[])
     a = ap.parse_args()
+    try:
+        ignore = [tuple(int(v) for v in r.split(",")) for r in a.ignore]
+    except ValueError:
+        ignore = [()]
+    if any(len(r) != 4 for r in ignore):
+        sys.exit("piccmp: --ignore takes X0,Y0,X1,Y1")
     if a.self_test:
         return self_test(a.self_test, a.pce_top, a.rows)
     if len(a.files) != 2:
         sys.exit(__doc__)
-    bad = compare(pce_levels(a.files[0]), snes_levels(a.files[1]), a.pce_top, a.snes_top, a.rows)
+    bad = compare(pce_levels(a.files[0]), snes_levels(a.files[1]), a.pce_top, a.snes_top, a.rows, ignore)
     return report(bad, a.rows, 256)
 
 

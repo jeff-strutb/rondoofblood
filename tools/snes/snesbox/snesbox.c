@@ -17,7 +17,9 @@
  *   run N               run N frames, the pad as it is
  *   include FILE        run another script here (relative to this one)
  *   shot NAME           the last frame as OUT/NAME.ppm, from the PPU's own 15-bit colours
- *                       (each 5-bit channel v becomes v << 3 | v >> 2); the core's frame is
+ *                       (the core's words have red in bits 10-14, green 5-9, blue 0-4, as
+ *                       bsnes's light table swaps the CGRAM order, sfc/ppu/ppu.cpp; each
+ *                       5-bit channel v becomes v << 3 | v >> 2); the core's frame is
  *                       doubled each way, and is written undoubled when that loses nothing
  *   dump NAME           OUT/NAME.wram   the console's work RAM, 128 KB
  *                       OUT/NAME.bwram  the SA-1's BW-RAM
@@ -235,7 +237,7 @@ static void shot(const char *name)
     fprintf(f, "P6\n%u %u\n255\n", w / step, h / step);
     for (unsigned y = 0; y < h; y += step)
         for (unsigned x = 0; x < w; x += step) {
-            unsigned c = PX(x, y), r = c & 31, g = (c >> 5) & 31, b = (c >> 10) & 31;
+            unsigned c = PX(x, y), r = (c >> 10) & 31, g = (c >> 5) & 31, b = c & 31;
             uint8_t rgb[3] = { (uint8_t)(r << 3 | r >> 2), (uint8_t)(g << 3 | g >> 2), (uint8_t)(b << 3 | b >> 2) };
             fwrite(rgb, 1, 3, f);
         }

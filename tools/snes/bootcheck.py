@@ -10,7 +10,9 @@ snes/boot/ is written to leave behind:
   - both processors count every frame, and the same frames: 59 at the first dump (60
     frames in) and 119 at the second, since a frame ends just before its vblank's NMI
     is taken (see snesbox.c);
-  - the picture is 256 x 224 of the backdrop colour the S-CPU set, and CGRAM holds it;
+  - the picture is 256 x 224 of the backdrop colour the S-CPU set, and CGRAM holds it; the
+    colour (red 31, green 18, blue 4) has three different channels, so a picture with any two
+    of them exchanged fails;
   - the sound output is silence (nothing has started the sound processor, whose mute
     flag also silences the MSU-1).
 
@@ -25,7 +27,7 @@ import sys
 
 TOP = os.path.normpath(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", ".."))
 OUT = os.path.join(TOP, "build", "snes", "runs", "boot")
-BACKDROP = 0x03E0
+BACKDROP = 0x125F               # snes/boot/reset.s: red in bits 0-4, green 5-9, blue 10-14
 
 
 def main():
@@ -74,8 +76,7 @@ def main():
     ppm = read("a.ppm")
     head, rest = ppm.split(b"\n255\n", 1)
     check("the picture is 256 x 224", head, b"P6\n256 224")
-    g = (BACKDROP >> 5) & 31
-    want = bytes([0, g << 3 | g >> 2, 0])
+    want = bytes(v << 3 | v >> 2 for v in (BACKDROP & 31, (BACKDROP >> 5) & 31, (BACKDROP >> 10) & 31))
     check("every pixel is the backdrop colour", set(rest[i:i + 3] for i in range(0, len(rest), 3)), {want})
 
     audio = read("audio.raw")

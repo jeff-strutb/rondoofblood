@@ -3,8 +3,14 @@
 ; S-PPU
 INIDISP     = $2100     ; bit 7 blanks the screen, bits 0-3 are the brightness
 OBSEL       = $2101
-BGMODE      = $2105
+BGMODE      = $2105     ; bits 0-2 the mode, bits 4-7 16 x 16 tiles on layers 1-4
+BG1SC       = $2107     ; layer 1's tilemap: bits 2-7 its word address / $400, bits 0-1 its size
+BG12NBA     = $210B     ; layers 1 and 2's tiles: bits 0-3 layer 1's word address / $1000
+BG1HOFS     = $210D     ; layer 1's scroll, written twice: low byte, then high
+BG1VOFS     = $210E
 VMAIN       = $2115
+VMADD       = $2116     ; the VRAM word address (word)
+VMDATA      = $2118     ; the word written there ($2118 low, $2119 high)
 CGADD       = $2121
 CGDATA      = $2122
 TM          = $212C     ; layers on the main screen
@@ -13,8 +19,16 @@ SETINI      = $2133
 ; S-CPU
 NMITIMEN    = $4200     ; bit 7 the vblank NMI, bit 0 the automatic pad read
 WRIO        = $4201
+MDMAEN      = $420B     ; a bit for each DMA channel to run now
 MEMSEL      = $420D
 RDNMI       = $4210     ; read to acknowledge the NMI
+
+; DMA channel 0 (channel n is $10 * n further on)
+DMAP0       = $4300     ; the transfer's pattern: bits 0-2 the ports and order written
+BBAD0       = $4301     ; the port, as $21xx
+A1T0        = $4302     ; the source address (word)
+A1B0        = $4304     ; the source bank
+DAS0        = $4305     ; the byte count (word; 0 is 65536)
 
 ; MSU-1 (S-CPU side only)
 MSU_STATUS  = $2000     ; read: bit 7 data busy, 6 audio busy, 5 repeating, 4 playing, 3 track error

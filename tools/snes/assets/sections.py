@@ -9,7 +9,8 @@ as 16 rows of 16 screens (ExpandStageVramRuns, stage_vram_runs.c):
                         bit 7 marks a run's last byte; an $FF where a byte is expected ends
 
 The second picks the entry record (LoadStageEntry, stage_entry.s): where the scroll and the
-player start, the camera's mode and limits, the raster effect.
+player start, the camera's mode and limits, the raster effect. `entry(n)` gives the first four
+bytes of record n: the scroll's X and Y screens, then its X and Y within them.
 
 A section's start (StartStageLists, stage_start.s) also runs one VRAM list, by the first
 number, and starts one script, by the first number and the character. Every table's address
@@ -74,6 +75,12 @@ class Sections:
                 x += 1
                 if v & 0x80:
                     break
+
+    def entry(self, n):
+        """Entry record n's first four bytes (LoadStageEntry): the scroll's X and Y screens and
+        its X and Y within them. The camera is X = x_screen * 256 + x_lo, Y = y_screen * 256 + y_lo."""
+        at = self.byte(self.entries_at + 2 * n) | self.byte(self.entries_at + 2 * n + 1) << 8
+        return dict(zip(("x_screen", "y_screen", "x_lo", "y_lo"), (self.byte(at + i) for i in range(4))))
 
     def start_list(self, step):
         """The VRAM list a section's start runs (StartStageLists: list channel 0, once)."""

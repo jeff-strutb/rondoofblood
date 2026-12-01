@@ -6,9 +6,12 @@
 
 #include "menu/menu.h"
 #include "menu/menu_internal.h"
+#include "data/menu_tables.h"
+#include "data/system_tables.h"
 #include "system/overlay.h"
+#include "video/video.h"
 
-enum { SCENE_MENU_A = 4 };              /* the scene whose first read is the title and attract overlay */
+enum { SCENE_MENU_A = 4, SCENE_MENU_B = 6, CALL_GRAPHICS = 0x10 };              /* the scene whose first read is the title and attract overlay */
 
 /*
  * @routine 00C1:000 TitleEntry
@@ -35,12 +38,16 @@ const Overlay *scene_overlay_entries(uint8_t scene)
 /*
  * @routine 0049:100 SceneCallOverlay
  * WHAT IT DOES: The loader's call of the scene overlay's entry 2 with a pointer from the scene call table. The title
- * scene's list of steps makes no such call.
+ * overlay's second bank has at that entry a jump to the video-memory list runner: the call runs the list the pointer
+ * names, which for the menu's second scene (offset $10, after its first three reads) copies the title's graphics to
+ * video memory. Other scenes' calls are not converted.
+ * WAITS: no.
  */
 WaitRun scene_overlay_call(uint8_t scene, unsigned offset)
 {
-    (void)offset;
-    if (scene != SCENE_MENU_A)
-        menu_unconverted("a scene overlay call (SceneCallOverlay) of a scene past the title's");
+    if (scene == SCENE_MENU_B && offset == CALL_GRAPHICS)
+        vram_list_run(menu_kernel_list(scene_call_pointer(offset)));
+    else
+        menu_unconverted("a scene overlay call (SceneCallOverlay) of a scene past the menu's");
     return WAIT_DONE;
 }

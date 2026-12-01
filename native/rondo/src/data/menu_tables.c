@@ -355,3 +355,13 @@ const uint8_t *menu_vram_list(uint8_t number)
         return effect_at(effect16(VRAM_LIST_SECOND + index));
     return effect_at(effect16(effect16(VRAM_LIST_POINTER) + index));
 }
+
+const uint8_t *menu_kernel_list(uint16_t address)
+{
+    static uint8_t bytes[512];
+    unsigned i;
+
+    for (i = 0; i < sizeof bytes && address + i < KERNEL_END; i++)
+        bytes[i] = kernel8(address + i);
+    return bytes;
+}

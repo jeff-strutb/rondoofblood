@@ -373,3 +373,19 @@ showing the native driver the record's play, as `n-sound` read it from the code)
 `build.py` exit 0; proof 6 cases (2 pass, 2 differ, 2 reach outside, 0 unexpected); math 128214 (all pass);
 `unit_check --sound --max-reports 40`: exit 0, `sound_check: 1494 cases: 1494 identical, 0 differ, 0 reach outside`.
 Stage 4's check (the record's driver against the native music code, per tick) is met.
+
+## Stage 5: kernel, loop and video, first piece (2026-11-30)
+
+`n-kernel`'s `4b1e3adb` (`claude/fervent-golick-acf71f`, descends from `native`, a fast-forward) taken, then reverted.
+Headless and Linux builds (`cpu-run -j 4 -m 2G`): exit 0, 0 warnings, 0 errors. Headless run, 300 updates (both builds): exit 0; stderr
+`rondo: scene_overlay_entries is not converted yet (menu/, n-front): a stand-in answers` and the same for `scene_overlay_call`,
+once each, as expected; the Linux build's 300 pictures: 0 non-black (blank, as expected for 4+ updates). Checks:
+- `npce-find-hardware native/rondo/src`: **`10 raster`** hits (PLAN section 8 requires 0): `src/video/raster.c:111`
+  `void raster_plan_send(void)`, `raster.h:13` `raster_plan_begin(...)`, `raster.h:15` `raster_plan_send`, `raster_bands.c:47`
+  `void raster_start(uint8_t effect)`, `video.h:71` `raster_start`, `video.c:180` `raster_plan_begin(0, 0)`, `video.c:211`
+  `raster_start(g.raster_effect_now)`, `video.c:225` `raster_plan_begin(...)`, `video.c:304` `raster_plan_send()` (the finder's
+  message: use `npce_line`, `npce_lines`, `npce_line_from`), the functions' names matching its raster entry.
+- `data_check.py`: ranges, readers and state match as before; `places and names: 49 files in native/rondo/src, 1 found`:
+  `src/video/video.h:21: a disc table's address 0x8000u: #define VRAM_WORDS 0x8000u` (`data check: FAIL (1)`).
+- The harness (`cases/system`, `cases/video`) is not wired (n-harness's), so not run.
+Reverted; sent to `n-kernel`.

@@ -524,3 +524,14 @@ PASS (66 files); harness unchanged (proof 6, math 128214, sound 1494/1494, syste
 (black 506-572, 694-711, 932-1014, 1102-1111, 1198-1215, 1324-1330). Shots 600 and 800: a row of small white fragments along the bottom of an otherwise black screen (the
 sprite row; no recognisable shapes). Sound unchanged (first sample 2.77 s). Notes folder: `stage5-shots-105499ab/{100,200,300,350,600,800,1400}.png`,
 `stage5-inspect-105499ab.txt`.
+
+### Stage 5: map size follows `ex_scrsiz` (`9828d79b`), 2026-11-30
+
+`n-kernel`'s `9828d79b` merged (`402fc6d7`): builds 0 warnings both; `npce-find-hardware` 0; `data_check.py` PASS (66 files); harness unchanged (proof 6, math
+128214, sound 1494/1494, system+video 137411). Headless/Linux 1500 updates: the picture at update 100 is the logo's two big shapes as blue outlines (a fade-in, one blue band
+below them), and at update 300 **the Konami logo, whole: the two orange/red/yellow shapes and the word KONAMI in grey-blue** on white (the opening's first screen). Drawn from update 3
+(125 non-black pixels), black 506-572, then the draw/black alternation as before from 573 (`n-kernel`'s `105499ab` sprites: list 0 holds 11 sprites at update 600; none at 5, 300, 350).
+Inspection (`map.1`): `width 128 height 32` at updates 5-350, absent at 600. Palette 0-63 at update 5: `00-0F 000 000 003 004 005 007 000...`, `10-1F` and `20-2F` the same,
+`30-3F 000 000 000 000 000 002 003 085 086 0c6 167 1af 1ff 010 010 010`; at 300 and 350: `00-0F 1ff 000 1b6 16d 0db 092 1b7 16e 125 0dc 093 092 002 002 002 002`, `10-1F 1ff 000 178 138
+0f0 0a8 1fb 1f8 1b8 178 138 0f8 0b8 0b8 038 038`, `20-2F 1ff 000 138 0b0 0a8 028 0b8 0b8 038 030 028 020 018 010 010 0f8`, `30-3F 000 000 002 003 085 086 0c6 167 1af 1ff 010 010 010 000 000 000`.
+Notes folder: `stage5-shots-9828d79b/{10,100,300,600,800,1400}.png`, `stage5-inspect-9828d79b.txt`.

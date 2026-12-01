@@ -168,7 +168,7 @@ static void gauge_timer_check(void)
  */
 static void gauge_object_spawn(void)
 {
-    objects_spawn_stage_row(ROW);
+    object_spawn_stage_row(ROW);
     g.field_2742 = 0;
 }
 

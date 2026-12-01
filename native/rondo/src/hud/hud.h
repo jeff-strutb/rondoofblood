@@ -79,7 +79,7 @@ void stage_demo_pad_step(void);
 
 /* ---- wanted, from the areas that own them ---- */
 /* wanted from the object system (n-data): @routine 024F:... SpawnStageObject: row `row` of the stage's object stream spawned. */
-void objects_spawn_stage_row(unsigned row);
+void object_spawn_stage_row(unsigned row);
 /* @routine 0045:5D2 ApplyVelocity (menu/object.c): moves an object by its velocity on both axes. */
 void object_apply_velocity(unsigned object);
 

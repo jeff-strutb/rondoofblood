@@ -138,3 +138,27 @@ uint8_t loop_slow_skip(ObjectOverlay overlay, unsigned mode, uint8_t index)
 
     return bank_byte(BANK_STAGE_OBJECTS, (uint16_t)(table + index));
 }
+
+/* ---- the stage overlay's hit handlers (HitTestObject, src/rondo/object/hit_test.c) ---- */
+#define HIT_HANDLER_TABLE 0x9525u       /* the stage overlay's table: a word per hit kind from 1, 15 of them (024F:525) */
+#define HIT_HANDLER_KINDS 15u
+
+/* What the original's handler addresses are: the routines of 024F:543 to 024F:5A9 (hit_test.c, stage_attack.c, and the
+   bytes at $9580, which the record has no routine for: LDA work_n,Y; STA hit_taken,X; RTS, read from the disc). */
+static const struct { uint16_t address; HitHandlerKind kind; } hit_handlers[] = {
+    { 0x9543u, HIT_HANDLER_STORE }, { 0x9568u, HIT_HANDLER_REPORT }, { 0x955Bu, HIT_HANDLER_REPORT_LOW },
+    { 0x9580u, HIT_HANDLER_TAKE }, { 0x9587u, HIT_HANDLER_REPORT_HIGH }, { 0x9593u, HIT_HANDLER_REPORT_TOP },
+};
+
+HitHandlerKind hit_handler_kind(uint8_t hit_kind)
+{
+    uint16_t address;
+
+    if (hit_kind == 0 || hit_kind > HIT_HANDLER_KINDS)
+        return HIT_HANDLER_NONE;
+    address = bank_word(BANK_STAGE_OVERLAY, (uint16_t)(HIT_HANDLER_TABLE + 2u * (hit_kind - 1u)));
+    for (unsigned i = 0; i < sizeof hit_handlers / sizeof hit_handlers[0]; i++)
+        if (hit_handlers[i].address == address)
+            return hit_handlers[i].kind;
+    return HIT_HANDLER_NONE;
+}

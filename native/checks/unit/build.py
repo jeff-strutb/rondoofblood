@@ -177,6 +177,9 @@ def main():
             if missing:
                 sys.exit(f"build: the {name} units are here but {', '.join(missing)} is not")
             harness += [rec_c, nat_c]
+            stubs = os.path.join(here_cases, name, f"{name}_stubs.c")      # what the group's native files ask of an
+            if os.path.exists(stubs):                                      # area it does not link (native side)
+                harness.append(stubs)
             native += [s for s in srcs if s not in native]
             groups.append(name)
             record_side_extra.append(rec_c)
@@ -188,7 +191,7 @@ def main():
             return RECORD_BASE + RECORD_INC + RECORD_RENAMES.get(os.path.relpath(src, TOP), [])
         if src in native:
             return BASE + NATIVE_INC + npce_inc
-        if src.endswith("_native.c") or src.endswith("fieldmap.gen.c"):
+        if src.endswith("_native.c") or src.endswith("_stubs.c") or src.endswith("fieldmap.gen.c"):
             return BASE + ["-I", HERE] + NATIVE_INC + npce_inc       # the native headers only
         if src.endswith("npce_shim.c"):
             return BASE + ["-I", HERE] + npce_inc

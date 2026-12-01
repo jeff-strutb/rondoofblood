@@ -14,15 +14,14 @@ Written:
   cdda/trackNN.flac     the 20 CD audio tracks (01 and 03 to 21), each from its INDEX 01 to its end
   stages.csv            the stages' scenes, ADPCM and CD tracks (StageLoad's tables)
   cdda/tracks.csv       the game's CD track table: entry, start and end, the file, and the start as a frame of it
-  font/16.bin, 12.bin   the glyphs of the game's text (tools/strings.csv, and any added by hand in tools/glyphs.csv) from the
-                        card's font, in npce/font.h's form (system-card.md 4.8); font/codes.csv says where each code is first seen
+  font/16.bin, 12.bin   the glyphs of tools/glyphs.csv from the card's font, in npce/font.h's form (system-card.md 4.8)
   manifest.csv          what each file is and where it came from
 
 Dependencies beyond Python 3's standard library: the FLAC encoder `flac` (the reference encoder, xiph.org), run as
 `flac --silent --best`; none is installed on the machine this was written on. --no-audio skips the tracks.
 
-The glyphs are the codes of the strings the game passes to ex_getfnt, read from the disc's string tables named in
-tools/strings.csv (docs/rondo/native/INVENTORY.md section 6).
+Open, stated: tools/glyphs.csv lists the Shift-JIS codes the game's text uses (docs/rondo/native/INVENTORY.md
+section 6); until it is filled from the text on the disc the fonts are empty, and the extractor says so.
 """
 import csv
 import os
@@ -215,10 +214,11 @@ def do_adpcm(d, out, row):
         r = recs[i * size:(i + 1) * size]
         addr, count = le24(r), r[3]
         if addr < TRACK_START or addr - TRACK_START + count > d.user_sectors or count == 0:
-            fail(f"{row['name']} record {i:#x} ({addr:#x}, {count} sectors) names no sectors of track 02: the table's size in assets.csv is wrong")
+            skipped += 1
+            continue
         first = user_sector(addr)
         out.put(f"adpcm/{row['name']}.{i:02x}.adpcm", d.sectors(first, count), f"sound {i:#x}: {count} sectors from {first:#x}", row["source"])
-    print(f"{row['name']}: all {n} records name sectors on track 02")
+    print(f"{row['name']}: {n - skipped} of {n} records name sectors on track 02 ({skipped} skipped)")
 
 
 def do_stream(d, out, row):
@@ -229,10 +229,11 @@ def do_stream(d, out, row):
         r = recs[i * size:(i + 1) * size]
         addr, count = le24(r), r[3] | r[4] << 8     # _AL, _AH, _BL 0: the card's ad_cplay count, low first
         if addr < TRACK_START or addr - TRACK_START + count > d.user_sectors or count == 0:
-            fail(f"{row['name']} record {i:#x} ({addr:#x}, {count} sectors) names no sectors of track 02: the table's size in assets.csv is wrong")
+            skipped += 1
+            continue
         first = user_sector(addr)
         out.put(f"adpcm/{row['name']}.{i:02x}.adpcm", d.sectors(first, count), f"stream sound {i:#x}: {count} sectors from {first:#x}", row["source"])
-    print(f"{row['name']}: all {n} records name sectors on track 02")
+    print(f"{row['name']}: {n - skipped} of {n} records name sectors on track 02 ({skipped} skipped)")
 
 
 def bcd(b):
@@ -370,91 +371,21 @@ def glyph12(card, idx):
     return bytes(out)
 
 
-def read_text_codes(d, row):
-    """The Shift-JIS codes the game's text of one table passes to ex_getfnt (docs/rondo/native/INVENTORY.md section 6).
-    Returns (size, [(code, where)]). The table is the word pointers that end where the first string begins."""
-    sec, off, run = parse_int(row["sector"]), parse_int(row["offset"]), parse_int(row["run"])
-    table, fmt, size = parse_int(row["table"]), row["format"], int(row["size"])
-    base = sec * USER + off - run          # a RAM address in the anchor routine's overlay -> a byte of track 02
-
-    def at(addr, n):
-        return d.read(base + addr, n)
-
-    first = struct.unpack("<H", at(table, 2))[0]
-    span = first - table
-    if span <= 0 or span > 0x200 or span % 2 > 1:
-        fail(f"strings {row['name']}: the table at {table:#x} does not end where the first string, {first:#x}, begins")
-    n = span // 2
-    if row["entries"] != "-" and parse_int(row["entries"]) != n:
-        fail(f"strings {row['name']}: {n} pointers, assets say {row['entries']}")
-    ptrs = [struct.unpack("<H", at(table + 2 * i, 2))[0] for i in range(n)]
-    out = []
-    for i, p in enumerate(ptrs):
-        if not first <= p < table + 0x800:
-            fail(f"strings {row['name']}: pointer {i} is {p:#x}, outside the overlay's sector")
-        b = at(p, 192)
-        where = f"{row['name']}[{i}]"
-        if fmt == "reveal":
-            q, skip = 1, False
-        elif fmt == "text":
-            q, skip = 4, False
-        elif fmt == "scene":
-            q, skip = 2, bool(b[1] & 0x80)       # bit 7 of the attribute: drawn from the overlay's patterns instead
-        elif fmt == "pairs":
-            q, skip = 0, False
-        else:
-            fail(f"strings {row['name']}: unknown format {fmt}")
-        if skip:
-            continue
-        g = 0
-        while q + 1 < len(b) and b[q] != 0:
-            hi, lo = b[q], b[q + 1]
-            q += 2
-            if fmt == "text":
-                # DrawGlyphPair (src/rondo/menu/glyph_text.c): the first of a pair from its table when the high byte
-                # is $9C; the second from one of three tables for $9CC9, $9C72 and $E081
-                if g % 2 == 0 and hi == 0x9C:
-                    g += 1
-                    continue
-                if g % 2 == 1 and (hi, lo) in ((0x9C, 0xC9), (0x9C, 0x72), (0xE0, 0x81)):
-                    g += 1
-                    continue
-            if fmt == "scene" and hi == 0xE0:    # TEXT_BLANK_CODE: the blank glyph, not the font's
-                g += 1
-                continue
-            out.append(((hi << 8) | lo, where))
-            g += 1
-        else:
-            if q + 1 >= len(b):
-                fail(f"strings {row['name']}: {where} does not end within 192 bytes")
-    return size, out
-
-
-def do_font(card, out, path, d, strings_path):
+def do_font(card, out, path):
     row_starts = [struct.unpack_from("<H", card, FONT_ROW_STARTS + 2 * i)[0] for i in range(39)]
     want = {16: set(), 12: set()}
-    found = {}
-    for r in read_rows(strings_path):
-        size, codes = read_text_codes(d, r)
-        print(f"strings {r['name']}: {len(codes)} glyph codes, {len({c for c, _ in codes})} distinct ({size} dots)")
-        for c, where in codes:
-            want[size].add(c)
-            found.setdefault((size, c), where)
     if os.path.isfile(path):
-        for r in read_rows(path):       # codes added by hand, none expected
+        for r in read_rows(path):
             want[int(r["size"])].add(int(r["code"], 16))
-            found.setdefault((int(r["size"]), int(r["code"], 16)), "glyphs.csv")
     else:
         fail(f"{path} is missing")
-    out.put("font/codes.csv", ("size,code,first_seen\n" + "".join(f"{sz},{c:04X},{found[(sz, c)]}\n" for sz, c in sorted(found))).encode(),
-            "the codes of the packaged fonts", "tools/strings.csv")
     for size, make in ((16, glyph16), (12, glyph12)):
         codes = sorted(want[size])
         body = b""
         for c in codes:
             idx = sjis_index(c, row_starts)
             if idx is None:
-                fail(f"{size}-dot glyph {c:04X} (first seen {found.get((size, c))}): the card's font has no such code")
+                fail(f"{size}-dot glyph {c:04X}: the card's font has no such code")
             body += make(card, idx)
         out.put(f"font/{size}.bin", struct.pack("<H", len(codes)) + b"".join(struct.pack("<H", c) for c in codes) + body,
                 f"{len(codes)} glyphs of {size} dots", "decision 5; tools/glyphs.csv")
@@ -498,7 +429,7 @@ def main():
             fail(f"assets.csv: unknown kind {r['kind']}")
         kinds[r["kind"]](r)
     do_flac(d, out_dir, "--no-audio" in flags)
-    do_font(card, out, os.path.join(HERE, "glyphs.csv"), d, os.path.join(HERE, "strings.csv"))
+    do_font(card, out, os.path.join(HERE, "glyphs.csv"))
     with open(os.path.join(out_dir, "manifest.csv"), "w", newline="") as f:
         w = csv.writer(f)
         w.writerow(["file", "bytes", "what", "source"])

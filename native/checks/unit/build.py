@@ -125,6 +125,14 @@ def main():
         return os.path.join(OUT, kind, os.path.relpath(src, TOP if src.startswith(TOP + os.sep) else OUT)
                             .replace(os.sep, "_") + ".o")
 
+    # The stage 4 voice-event check is built when the native driver is in the tree (native/rondo/src/audio, from
+    # n-sound's branch): it needs music_tick and the driver's tables.
+    audio = sorted(glob.glob(os.path.join(TOP, "native", "rondo", "src", "audio", "*.c")))
+    audio = [s for s in audio if os.path.basename(s) != "audio.c"]       # audio.c is the game thread's: not linked here
+    sound = bool(audio)
+    if sound:
+        harness += [os.path.join(HERE, f) for f in ("sound_check.c", "sound_record.c", "sound_native.c")]
+        native += audio
     jobs = [(s, obj("rec", s)) for s in record] + [(s, obj("nat", s)) for s in native] + \
            [(s, obj("har", s)) for s in harness]
 
@@ -133,17 +141,21 @@ def main():
             return RECORD_BASE + RECORD_INC
         if src in native:
             return BASE + NATIVE_INC + npce_inc
-        if src.endswith("unit_math_native.c") or src.endswith("fieldmap.gen.c"):
+        if src.endswith("unit_math_native.c") or src.endswith("fieldmap.gen.c") or src.endswith("sound_native.c"):
             return BASE + ["-I", HERE] + NATIVE_INC + npce_inc       # the native headers only
         if src.endswith("npce_shim.c"):
             return BASE + ["-I", HERE] + npce_inc
+        if src.endswith("run.c") and sound:
+            return BASE + ["-DHAVE_SOUND", "-I", HERE]
         return BASE + ["-I", HERE] + RECORD_INC
 
-    record_side = [os.path.join(HERE, f) for f in ("machine.c", "unit_math.c", "unit_proof.c")]
+    record_side = [os.path.join(HERE, f) for f in ("machine.c", "unit_math.c", "unit_proof.c", "sound_record.c")]
 
     def cc_for(src):
         return RECORD_CC if src in record or src in record_side or src.endswith("traps.gen.c") else CC
 
+    if sound:
+        print(f"build: the native driver is here ({len(audio)} audio files): the sound check is built (unit_check --sound)")
     print(f"build: compiling {len(record)} record files, {len(native)} native files, {len(harness)} harness files, "
           f"{JOBS} at a time")
     compile_all(jobs, flags, reuse, cc_for)

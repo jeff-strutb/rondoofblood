@@ -401,7 +401,19 @@ int machine_resident(const char *spec)
     error_text[0] = '\0';
     snprintf(buf, sizeof buf, "%s", spec);
     for (tok = strtok_r(buf, ",", &save); tok; tok = strtok_r(NULL, ",", &save)) {
-        if (strcmp(tok, "kernel") == 0) {
+        if (strchr(tok, '@')) {
+            /* "4D+12@75:8000": 12 sectors from 4D laid end to end from $8000 in bank 75, on into the next banks */
+            unsigned first, count, bank, addr;
+
+            if (sscanf(tok, "%x+%u@%x:%x", &first, &count, &bank, &addr) != 4 || first + count > SECTORS_MAX)
+                return fail("bad block \"%s\" (first+count@bank:address)", tok);
+            for (unsigned i = 0; i < count; i++) {
+                unsigned at = (addr & 0x1FFFu) + i * SECTOR_BYTES;
+
+                if (place(first + i, (uint8_t)(bank + at / BANK_BYTES), at % BANK_BYTES) != 0)
+                    return -1;
+            }
+        } else if (strcmp(tok, "kernel") == 0) {
             /* the resident kernel: sectors 43 to 4A to $4000 to $7FFF, banks 69 and 6A (INVENTORY.md 1.1) */
             for (unsigned i = 0; i < 8; i++)
                 if (place(0x43 + i, (uint8_t)(i < 4 ? 0x69 : 0x6A), (i & 3u) * SECTOR_BYTES) != 0)
@@ -440,6 +452,11 @@ void machine_reset(void)
     cpu.s = 0xFF;
     psg_count = 0;
     machine_tick = 0;
+}
+
+void machine_psg_clear(void)
+{
+    psg_count = 0;
 }
 
 unsigned machine_psg_count(void)

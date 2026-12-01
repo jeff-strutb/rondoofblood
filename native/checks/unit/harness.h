@@ -37,6 +37,7 @@ typedef struct PsgWrite {
 } PsgWrite;
 extern uint32_t machine_tick;                   /* stamped on each PSG write; a case that wants time advances it */
 unsigned machine_psg_count(void);
+void machine_psg_clear(void);                  /* forget the log so far (the sound check decodes it every tick) */
 const PsgWrite *machine_psg_log(void);
 /* The log in the form nativepce/tools/npce-check reads: `music HZ`, then a line a write, `TICK REG VALUE`. */
 void machine_psg_write_file(FILE *out, unsigned hz);

@@ -20,6 +20,9 @@
 
 void data_load(void);
 void npce_shim_disc(const char *disc_dir);
+#ifdef HAVE_SOUND
+int sound_check_main(unsigned max_reports, const char *only);
+#endif
 
 typedef enum { R_PASS, R_DIFFER, R_REACH } Result;
 static const char *const result_name[] = { "pass", "differ", "reach" };
@@ -428,6 +431,8 @@ int main(int argc, char **argv)
     const char *files[64];
     unsigned nfiles = 0, units = 0;
     Counts total = { 0 };
+    bool sound = false;
+    const char *only = NULL;
     char probe[512];
     FILE *f;
 
@@ -438,6 +443,10 @@ int main(int argc, char **argv)
             psg_dir = argv[++i];
         } else if (strcmp(argv[i], "--max-reports") == 0 && i + 1 < argc) {
             max_reports = (unsigned)strtoul(argv[++i], NULL, 10);
+        } else if (strcmp(argv[i], "--sound") == 0) {
+            sound = true;
+        } else if (strcmp(argv[i], "--only") == 0 && i + 1 < argc) {
+            only = argv[++i];
         } else if (strcmp(argv[i], "-v") == 0) {
             verbose = true;
         } else if (strcmp(argv[i], "--list") == 0) {
@@ -453,7 +462,7 @@ int main(int argc, char **argv)
             return 2;
         }
     }
-    if (nfiles == 0) {
+    if (nfiles == 0 && !sound) {
         fprintf(stderr, "usage: unit_check [--disc DIR] [--psg-dir DIR] [--max-reports N] [-v] [--list] CASES...\n");
         return 2;
     }
@@ -466,6 +475,15 @@ int main(int argc, char **argv)
     machine_init(disc);
     npce_shim_disc(disc);
     data_load();
+    if (sound) {
+#ifdef HAVE_SOUND
+        return sound_check_main(max_reports, only);
+#else
+        (void)only;
+        fprintf(stderr, "unit_check: built without the sound check (native/rondo/src/audio was not in the tree)\n");
+        return 2;
+#endif
+    }
     img_bytes = fields_image_bytes();
     img_before = malloc(img_bytes);
     img_record = malloc(img_bytes);

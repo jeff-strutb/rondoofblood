@@ -154,6 +154,48 @@ case file or the setup.
    inputs and each result or field: that is a finding to settle from the record's bytes, and it is reported with the
    numbers, never passed by changing a case.
 
+## The stage 4 voice-event check (`unit_check --sound`)
+
+Built only when `native/rondo/src/audio` is in the tree (n-sound's branch, commit c4ba25e8, merged); `build.py` then prints
+"the sound check is built" and links `audio/*.c` (not `audio.c`, the game thread's) and `data/audio_tables.c`. Without it
+`unit_check --sound` says it was built without. `--only TEXT` runs the scenarios whose name contains TEXT.
+
+- **Record side** (`sound_record.c`): `SoundInit`, `SoundDriverCommand` (it routes `$FF`, `$FE`, `$FD`, `$FC` itself) and
+  `SoundDriverTick`, through their `abi_` wrappers, with MPR4 to MPR6 = 75, 76, 77 holding sectors 4D to 58 (residency
+  `kernel,4D+12@75:8000`), `zStage`, `zCharacter`, `zPaused` set from the scenario. Its PSG writes are read from the machine's
+  log each tick and kept as the chip's registers (select, main balance, period lo/hi, control, balance, wave data with the
+  pointer reset by control `$40`, noise on voices 4 and 5, LFO). Its three ADPCM card calls and the version check are
+  answered here, from one flag both sides share: `ex_getver` is 3.00, `ad_stat` says playing while a play stands, `ad_stop`
+  and `ad_play` are logged (`ad_play`: BX and AX in bytes, DH the rate; compared as codes, two a byte). They answer only
+  while the sound check is active; in any other run they reach outside as before.
+- **Native side** (`sound_native.c`): `music_tick`, with a stub of the engine that logs the driver's `npce_psg_*` and
+  `npce_voice_*` calls as the same effective state, serves its messages (`MSG_INIT`, `MSG_ADPCM_MEMORY`, `MSG_COMMAND` with
+  stage and character, `MSG_PAUSE` on a change) and answers `npce_voice_read` from the shared flag. A call it does not stub is
+  an undefined symbol at the link.
+- **Compared** after every tick (`sound.h`): per voice sounding (on and level above 0), level, balance, period, noise
+  on and rate, the 32 wave steps; the chip's main balance; whether the modulation is on; and the tick's ADPCM events in order.
+  The order of independent register writes inside a tick is not compared (the note's difference d).
+- **Scenarios** (495), the note's eight groups: init idle (1); each music `$55` to `$61` alone, with `$FE` at tick 300, with
+  `$FF` at 300, with `$FD` at 100 and `$FC` at 200 (52); `$60` holding an effect and a music, then `$FF` (1); each effect
+  `$01` to `$54` for 400 ticks (84); music `$55` with effect `$01` and with pair effect `$3D` at tick 50 (2); effects in a row:
+  `01 02 01 02`, every ordered pair of ten effects, every triple of `01 02 3D` (128); pause with music, with an effect, with
+  both (3); voices `$62` to `$71` on stages 00 and 0B, `$62` to `$81` on 0C and 10, both characters, the unit ending at tick
+  40 (192), and four voices as every ordered pair, the second while the first plays and after it ended (32). The number
+  of valid voice commands past `$71` is not stated in the note: if the record's table is shorter, the extra commands read
+  past it on both sides and any difference there is the table's end, not the driver.
+- **Expected** (the note): every scenario identical, with the four known differences reported if seen: (a) the stop's noise
+  write with voice 0 selected (the chip ignores it, so it is absent here by construction: no difference should show), (b) not
+  reached (no overlapping commands), (c) not reached, (d) not compared. Run:
+
+```bash
+~/.claude/bin/cpu-run -j 1 -m 1G -- build/rondo/unit/unit_check --sound --max-reports 40
+```
+
+  Expected last line `sound_check: 495 cases: 495 identical, 0 differ, 0 reach outside`. A `DIFFER [scenario]: tick T: voice V
+  field: record X, native Y` line is a finding for n-sound with the scenario and tick; a `REACH` line is a record routine the
+  harness could not run, with the reach. **Not run, and the record-side residency, the register decode, and the shared
+  ADPCM flag are untested: expect the first run to need fixes here.**
+
 ## Not done
 
 - **A waiting routine from wait to wait** is not built: `wait_interrupt` ends the case as a reach. The way to do it is to run

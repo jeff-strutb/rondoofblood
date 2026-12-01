@@ -11,7 +11,9 @@
 #include "math/math.h"
 #include "menu/menu.h"
 #include "menu/menu_internal.h"
-#include "system/scene.h"
+#include "system/channels.h"
+#include "system/pad.h"
+#include "system/reset.h"
 #include "system/state.h"
 #include "video/video.h"
 
@@ -80,7 +82,7 @@ static void cue_when_changed(unsigned object, FrameStep step, uint8_t script, bo
         return;
     if (slot_zero_must_be_free && g.script_slots[0].kind != 0)
         return;
-    StartScriptSlotKind1(script, 1);
+    script_slot_start(1, 1, script);
 }
 
 /*
@@ -219,7 +221,7 @@ static void kind_6(unsigned object)
             return;
         }
         SCROLL_Y_LO = 0;
-        StartScriptSlotKind1(0x0A, 1);
+        script_slot_start(1, 1, 0x0A);
         TIMER(o) = 0x10;
         o->state++;
     } else if (o->state == 2) {
@@ -281,7 +283,7 @@ static void kind_7(unsigned object)
         if (step == FRAME_LIST_ENDED) {
             o->state++;
         } else if (step == FRAME_CHANGED && o->frame == 0x0D) {
-            StartScriptSlotKind1(8, 1);
+            script_slot_start(1, 1, 8);
             scatter_debris();
         }
     }
@@ -338,8 +340,8 @@ static void kind_9(unsigned object)
         o->sprite_set = SCENE_SPRITES;
         SCROLL_X_HI++;
         SCROLL_Y_HI++;
-        StartScriptSlotKind1(0x0B, 2);
-        StartScriptSlotKind4(6, 1);
+        script_slot_start(2, 1, 0x0B);
+        script_slot_start(1, 4, 6);
         first = g.script_slots[2].script;
         g.script_slots[2].script = g.script_slots[0].script;
         g.script_slots[0].script = first;

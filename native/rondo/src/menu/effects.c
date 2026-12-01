@@ -31,7 +31,7 @@ enum {
     FADE_ROUNDS = 8,
     SHADE_ROUNDS = 8,
     FLASH_ROUNDS = 16,
-    PALETTE_COLOURS = 16,
+    PALETTE_SIZE = 16,
     COLOURS = 512,
     BACKGROUND_COLOURS = 256,           /* a flash keeps the background palettes... */
     SPRITE_FIRST = 0x180,               /* ...and the last eight sprite palettes */
@@ -153,12 +153,12 @@ static void effect_fade(ScriptSlot *s)
     s->timer = list[0];
     for (at = 1; list[at] != LIST_END; at += 2) {
         unsigned first = (list[at] | list[at + 1] << 8) & (COLOURS - 1);
-        uint16_t colours[PALETTE_COLOURS];
+        uint16_t colours[PALETTE_SIZE];
 
-        palette_read(first, PALETTE_COLOURS, colours);
-        for (i = 0; i < PALETTE_COLOURS; i++)
+        read_palette(first, PALETTE_SIZE, colours);
+        for (i = 0; i < PALETTE_SIZE; i++)
             colours[i] = colour_of(down(blue(colours[i]), 1), down(red(colours[i]), 1), down(green(colours[i]), 1));
-        palette_write(first, PALETTE_COLOURS, colours);
+        palette_write(first, PALETTE_SIZE, colours);
     }
 }
 
@@ -232,13 +232,13 @@ static void effect_colour(ScriptSlot *s)
 static void effect_flash(ScriptSlot *s)
 {
     unsigned round, at, i;
-    uint16_t fill[PALETTE_COLOURS];
+    uint16_t fill[PALETTE_SIZE];
     const uint8_t *palettes;
 
     g.fade_active = 1;
     if (ROUNDS(s) == 0) {
-        palette_read(0, BACKGROUND_COLOURS, saved_background);
-        palette_read(SPRITE_FIRST, SPRITE_COLOURS, saved_sprites);
+        read_palette(0, BACKGROUND_COLOURS, saved_background);
+        read_palette(SPRITE_FIRST, SPRITE_COLOURS, saved_sprites);
     }
     round = ++ROUNDS(s);
     if (round >= FLASH_ROUNDS) {
@@ -252,12 +252,12 @@ static void effect_flash(ScriptSlot *s)
         unsigned index = (uint8_t)((uint8_t)(s->script << 5) + 2 * round);
         uint16_t colour = menu_effect_flash_colour(index);
 
-        for (i = 0; i < PALETTE_COLOURS; i++)
+        for (i = 0; i < PALETTE_SIZE; i++)
             fill[i] = colour;
     }
     palettes = menu_effect_flash_palettes();
     for (at = 0; palettes[at] != LIST_END; at += 2)
-        palette_write((palettes[at] | palettes[at + 1] << 8) & (COLOURS - 1), PALETTE_COLOURS, fill);
+        palette_write((palettes[at] | palettes[at + 1] << 8) & (COLOURS - 1), PALETTE_SIZE, fill);
 }
 
 /*
@@ -268,7 +268,7 @@ static void effect_flash(ScriptSlot *s)
 static void effect_save(ScriptSlot *s)
 {
     (void)s;
-    palette_read(0, COLOURS, saved_all);
+    read_palette(0, COLOURS, saved_all);
 }
 
 /*

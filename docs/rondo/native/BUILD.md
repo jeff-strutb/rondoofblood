@@ -347,7 +347,7 @@ record N, native N` (114 at one tick, 28 with later ticks). Findings for `n-soun
 
 Merged (`native/checks/unit` equals `833180a3`), build exit 0, proof (6 cases, 2 pass, 2 differ, 2 reach outside, 0
 unexpected) and math (128214 pass) unchanged. `unit_check --sound --max-reports 2000`: `sound_check: 1494 cases: 841
-identical, 653 differ, 0 reach outside` (498 scenarios x 3 ADPCM answers). No ADPCM-event difference and no reach remain; every
-difference (653 lines, `build/unit-sound-all.log`) is `voice N wave step N: record N, native N (and later ticks)`
-(first: `[4 effect 01 [tracked]]` tick 78, voice 5 wave step 0: record 31, native 15; the same under `[idle]` and `[busy]`).
-For `n-sound`.
+identical, 653 differ, 0 reach outside` (498 scenarios x 3 ADPCM answers). No reach remains. The differences (653 lines in `build/unit-sound-all.log`): 633 are `voice N wave step N: record N, native N (and later ticks)` (369 on voice 4, 264 on voice 5, always step 0, record 31, native 15)
+(first: `[4 effect 01 [tracked]]` tick 78, voice 5 wave step 0: record 31, native 15; the same under `[idle]` and `[busy]`) and 20 are `ADPCM events: record N, native 0`, all in the voice-65-class
+scenarios (e.g. `[8 voice 65 while the unit says busy until 30 [tracked]]` tick 2: record 1, native 0, and `[8 voice 62 then 65 after it ended [tracked]]`: record 2, native 0).
+For `n-sound`. (Corrected: the first note of this entry said all were wave step.)

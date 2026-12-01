@@ -4,6 +4,8 @@
 a time. The same staged state is given to the record's routine and to its native form, and the results are compared.
 Nothing is played. Only verifier sessions build and run it.
 
+**Needs clang** (`RECORD_CC`, default `clang`): `build.py` refuses anything else. No translation unit includes both the record's headers and `native/rondo/src`'s; the two sides meet only through plain C functions over value arrays (`unit_math.c` and `unit_math_native.c`).
+
 **Written, not built or run.** Every number below is worked out from the code and the case files, not observed. The first
 build may fail on something this session could not see; a compile error there is the writer's to fix, not a result.
 
@@ -11,7 +13,7 @@ build may fail on something this session could not see; a compile error there is
 
 | Side | Files | How |
 |---|---|---|
-| The record | every `.c` under `src/rondo/<area>/` (300), **unedited** | host `cc`, `-std=gnu11 -O1`, `-w` (ccheck owns the warnings) |
+| The record | every `.c` under `src/rondo/<area>/` (300), **unedited** | **clang** (`RECORD_CC`, default `clang`; the build refuses gcc), `-std=c11 -O2 -w` as `ccheck.py` runs it; gcc rejects `access.h:33`. `machine.c`, `unit_math.c`, `unit_proof.c` and `traps.gen.c`, which include the record's headers, use it too |
 | The machine | `machine.c` + `routines.gen.c`, `residency.gen.c`, `fieldmap.gen.c` + `traps.gen.c` | below |
 | The native game | `native/rondo/src/data/*.c`, `math/math.c`, `system/state.c` (never `main.c`) | `npce_shim.c` answers the three `npce_asset_*` calls from the disc |
 | The harness | `unit_math.c` (record side), `unit_math_native.c` (native side: the two state headers cannot share a file), `unit_proof.c`, `run.c` | |

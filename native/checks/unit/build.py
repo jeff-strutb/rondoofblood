@@ -31,10 +31,22 @@ JOBS = int(os.environ.get("CPU_RUN_JOBS", "1"))
 
 RECORD_INC = ["-I", os.path.join(TOP, "src", "rondo", "include"), "-I", os.path.join(TOP, "syscard", "include")]
 NATIVE_INC = ["-I", os.path.join(TOP, "native", "rondo", "src")]
-# The record is compiled as tools/rondo/ccheck.py compiles it (-std=c11 -O2): its ADDR_OF8 in a static initializer is a
-# constant only there, and gnu11 -O1 rejects it.
+# The record is certified with tools/rondo/ccheck.py, which runs `cc` (clang, on the Mac it was written on): gcc rejects
+# access.h's ADDR_OF8 in a static initializer (access.h:33). So the record's side is built with clang, RECORD_CC (default
+# clang), and the build refuses gcc. The record is never edited and access.h never shadowed.
+RECORD_CC = os.environ.get("RECORD_CC", "clang")
 RECORD_BASE = ["-std=c11", "-O2", "-w"]
 BASE = ["-std=gnu11", "-O1", "-g", "-fno-strict-aliasing", "-w"]
+
+
+def require_clang():
+    try:
+        v = subprocess.run([RECORD_CC, "--version"], capture_output=True, text=True).stdout
+    except OSError:
+        sys.exit(f"build: RECORD_CC={RECORD_CC} is not installed; the record is built with clang (see build.py)")
+    if "clang" not in v.lower():
+        sys.exit(f"build: RECORD_CC={RECORD_CC} is not clang ({v.splitlines()[0] if v else 'no version'}); gcc rejects "
+                 f"access.h:33 and the record is not edited")
 
 
 def run(cmd, what):
@@ -45,13 +57,13 @@ def run(cmd, what):
     return r.stdout
 
 
-def compile_all(jobs, flags_for, reuse):
+def compile_all(jobs, flags_for, reuse, cc_for=lambda src: CC):
     """jobs: [(source, object)]. All compiled in parallel; the first failure ends the build."""
     def one(job):
         src, obj = job
         if reuse and os.path.exists(obj) and os.path.getmtime(obj) >= os.path.getmtime(src):
             return None
-        r = subprocess.run([CC] + flags_for(src) + ["-c", src, "-o", obj], capture_output=True, text=True, timeout=1800)
+        r = subprocess.run([cc_for(src)] + flags_for(src) + ["-c", src, "-o", obj], capture_output=True, text=True, timeout=1800)
         return (src, r.stderr) if r.returncode else None
 
     with ThreadPoolExecutor(max_workers=max(1, JOBS)) as pool:
@@ -92,6 +104,7 @@ def main():
     npce = os.environ.get("NPCE_ROOT")
     if not npce or not os.path.isdir(os.path.join(npce, "include", "npce")):
         sys.exit("build: give NPCE_ROOT, the nativepce checkout (its include/npce/npce.h is read for the asset calls)")
+    require_clang()
     npce_inc = ["-I", os.path.join(npce, "include")]
     for d in ("rec", "nat", "har"):
         os.makedirs(os.path.join(OUT, d), exist_ok=True)
@@ -126,9 +139,14 @@ def main():
             return BASE + ["-I", HERE] + npce_inc
         return BASE + ["-I", HERE] + RECORD_INC
 
+    record_side = [os.path.join(HERE, f) for f in ("machine.c", "unit_math.c", "unit_proof.c")]
+
+    def cc_for(src):
+        return RECORD_CC if src in record or src in record_side or src.endswith("traps.gen.c") else CC
+
     print(f"build: compiling {len(record)} record files, {len(native)} native files, {len(harness)} harness files, "
           f"{JOBS} at a time")
-    compile_all(jobs, flags, reuse)
+    compile_all(jobs, flags, reuse, cc_for)
     objs = [o for _, o in jobs]
 
     undefined, defined = symbols(objs)
@@ -141,7 +159,7 @@ def main():
     if rc:
         sys.exit("build: the machine's interface is incomplete (above); read each symbol, do not stub it")
     traps_o = obj("har", traps_c)
-    compile_all([(traps_c, traps_o)], lambda s: BASE + ["-I", HERE] + RECORD_INC, False)
+    compile_all([(traps_c, traps_o)], lambda s: BASE + ["-I", HERE] + RECORD_INC, False, cc_for)
     objs.append(traps_o)
 
     exe = os.path.join(OUT, "unit_check")

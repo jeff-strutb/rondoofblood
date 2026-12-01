@@ -414,6 +414,16 @@ data go in the MSU-1's data file. Capacity is not a risk either way.
   Three starts stand out lower (one each in stages $08, $0A and $0E) and
   are not yet looked at.
 
+- **The palettes a section's start loads** (`tools/snes/assets/palettes.py`).
+  The script a section starts is a list of palette loads, 3 to 5 of them,
+  which between them set most or all of the 512 colours at once (timer 0,
+  played once). Proof, over the same 42 section starts: 17,941 of the 18,192
+  colours the lists set (98.6%) are the emulator's. The differences are
+  nearly all in sprite palettes 0, 2 and 3, in about 30 of the 42 starts:
+  the player's palette and the two the HUD most often holds, which something
+  else sets after the list. Five starts differ in background palettes 4 or
+  5, and two starts in a few others; none of that is looked at yet.
+
 ### 9.2a Found, not yet built
 
 - **The same video memory is background in one section and sprites in
@@ -429,12 +439,12 @@ data go in the MSU-1's data file. Capacity is not a risk either way.
   Which scene each loads is in the stage's code and is not read yet. Stage
   $0C's screen 6 looked the same by the tables' addresses and is not: its
   maps and tilemaps prove out as loaded.
-- **A section also starts a script** (in script slot 6, by the map number
-  and the character). What scripts do, the palettes among it, is not read
-  yet.
-- **Palettes** are stored packed (a VCE address, then blocks of eight
-  colours with their ninth bits in a leading byte) and loaded by timed
-  lists that the stage's code starts.
+- **What sets the player's and the HUD's palettes** after a section's list
+  has run, and what the other script kinds do (fades, flashes, single
+  colours, saves): read in the survey, not yet modelled.
+- **A section's objects.** Its start also builds the section's lists into
+  the buffer at $7D00 and spawns its objects; that says which sprite frames
+  and which further graphics a section can show, and is not read yet.
 
 ### 9.2 What the proofs found about the harness
 

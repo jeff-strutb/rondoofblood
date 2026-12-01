@@ -29,7 +29,7 @@ void object_clear(unsigned slot);
    frame and position stay; the rest, the facing and the attribute included, is zero). */
 void object_clear_except_place(unsigned slot);
 /* @routine 0046:28D ClearEnemySlots: empties the slots OBJECT_FIRST_ENEMY to OBJECT_END_ENEMY less one. */
-void objects_clear_enemies(void);
+void object_clear_enemies(void);
 
 /* @routine 0045:61B ApplyVelocityX, 0045:5F6 ApplyVelocityY, 0045:5D2 ApplyVelocity: the 16.8 position moved by the
    8.8 velocity (sign extended). */
@@ -58,6 +58,9 @@ int object_find_free(unsigned first, unsigned end);
 bool object_load_record(unsigned slot);
 /* The start of most kinds: loads the record when the object has no state yet; true when it did (the object is new). */
 bool object_load_if_new(unsigned slot);
+
+/* @routine 024F:3B0 SpawnStageObject: row 0 to 7 of the stage overlay's spawn tables put in its slot; */
+void object_spawn_stage_row(unsigned row);
 
 /* ---- sensing the player (sense.c) ---- */
 #define OBJECT_FAR_AWAY 0xFFu           /* the distance when either object is outside the first 256 pixels */
@@ -89,6 +92,8 @@ void hit_report_handler(unsigned object, unsigned hit, const HitSpot *spot);
 void hitboxes_compute(void);
 /* The handlers of the stage overlay's table (stage_hits.c), for hit_test_all and hit_test_object. */
 HitHandler stage_hit_handler(uint8_t kind);
+/* What the stage's play step calls: HitTestAllObjects with the stage overlay's handler table. Never waits. */
+WaitRun objects_hit_tests(void);
 /* @routine 024F:466 HitTestObject: `handler_of` gives the stage's handler for a hit kind (NULL: none). */
 void hit_test_object(unsigned slot, HitHandler (*handler_of)(uint8_t kind));
 /* @routine 024F:3F8 HitTestAllObjects */

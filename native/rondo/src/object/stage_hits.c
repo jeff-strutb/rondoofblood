@@ -79,3 +79,15 @@ HitHandler stage_hit_handler(uint8_t kind)
     }
     return 0;
 }
+
+/*
+ * @routine 024F:3F8 HitTestAllObjects
+ * WHAT IT DOES: One frame of hit testing for the stage the stage overlay is: places the hitboxes and tests the objects, with
+ * the overlay's table of hit handlers (stage_hit_handler).
+ * WAITS: no.
+ */
+WaitRun objects_hit_tests(void)
+{
+    hit_test_all(stage_hit_handler);
+    return WAIT_DONE;
+}

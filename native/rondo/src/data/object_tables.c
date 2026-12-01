@@ -211,3 +211,24 @@ const uint8_t *kind25_list(bool slow)
 {
     return object_bytes(slow ? KIND25_LIST_SLOW : KIND25_LIST_FAST);
 }
+
+/* ---- the stage overlay's spawn rows (SpawnStageObject, src/rondo/system/stage_setup.c, 024F:3B0) ---- */
+#define SPAWN_ROWS 8u                   /* each of the five tables has eight rows, one after the other */
+#define SPAWN_SLOTS 0x93D0u
+#define SPAWN_FRAMES 0x93D8u
+#define SPAWN_SPRITE_SETS 0x93E0u       /* the record's "kind" table: it is stored to the object's sprite set field */
+#define SPAWN_X_LOW 0x93E8u
+#define SPAWN_Y_LOW 0x93F0u
+
+StageSpawnRow stage_spawn_row(unsigned row)
+{
+    StageSpawnRow r;
+
+    row %= SPAWN_ROWS;
+    r.slot = bank_byte(BANK_STAGE_OVERLAY, (uint16_t)(SPAWN_SLOTS + row));
+    r.frame = bank_byte(BANK_STAGE_OVERLAY, (uint16_t)(SPAWN_FRAMES + row));
+    r.sprite_set = bank_byte(BANK_STAGE_OVERLAY, (uint16_t)(SPAWN_SPRITE_SETS + row));
+    r.x_low = bank_byte(BANK_STAGE_OVERLAY, (uint16_t)(SPAWN_X_LOW + row));
+    r.y_low = bank_byte(BANK_STAGE_OVERLAY, (uint16_t)(SPAWN_Y_LOW + row));
+    return r;
+}

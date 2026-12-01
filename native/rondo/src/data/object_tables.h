@@ -80,6 +80,17 @@ const uint8_t *kind22_list(unsigned entry);
 const uint8_t *kind23_list(unsigned start_arg);
 const uint8_t *kind25_list(bool slow);
 
+/* ---- the stage overlay's spawn rows (SpawnStageObject, 024F:3B0) ---- */
+typedef struct StageSpawnRow {
+    uint8_t slot;                       /* the object slot to empty and fill */
+    uint8_t frame;
+    uint8_t sprite_set;
+    uint8_t x_low;
+    uint8_t y_low;
+} StageSpawnRow;
+/* Row `row` (0 to 7) of the stage overlay's five spawn tables. */
+StageSpawnRow stage_spawn_row(unsigned row);
+
 /* ---- the object loop (RunObjects, src/rondo/object/object_loop.c) ---- */
 /* The script the loop starts every fourth wave tick, by the cue index (0 to 9). */
 uint8_t loop_cue_script(ObjectOverlay overlay, uint8_t index);

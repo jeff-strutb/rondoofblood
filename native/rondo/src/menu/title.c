@@ -16,6 +16,7 @@
 #include "system/channels.h"
 #include "system/pad.h"
 #include "system/reset.h"
+#include "system/save.h"
 #include "video/video.h"
 
 enum {

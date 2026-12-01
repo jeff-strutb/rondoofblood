@@ -11,6 +11,13 @@ model and the colours from the palette model, as background.py builds them from 
 stage's loads as CHARACTER, the section's start list and script); with --from-dump both come
 from DUMPBASE.video instead.
 
+The disc-only conversion also draws the player's cells, which the game changes frame by frame
+(player.py): it reads DUMPBASE.ram for the player's frame (object slot 0) and list channel 7.
+If the channel is idle, the frame's list is what VRAM holds, and it is run into the model
+before converting. If a list is still waiting there, VRAM holds an earlier frame's list that
+the dump does not name: no player list is run, and still.json says the player's cells could
+not be told from this dump.
+
 The original's sprites (the sprite table, 64 entries of y, x, pattern, attribute):
 
   - x and y are 10 bits; an entry with both 0 is unused; the sprite's top-left picture pixel
@@ -56,6 +63,8 @@ import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import background  # noqa: E402
+import player  # noqa: E402
+import video as vram_lists  # noqa: E402
 
 HEIGHT = (16, 32, 64, 64)
 MAX_SLOTS = 128
@@ -75,8 +84,21 @@ def cell_pixels(words):
 
 def convert(stage, step, dumpbase, character=0, from_dump=False):
     m, s, vram, colours = background.section_view(stage, step, character)
+    player_cells = None
     if from_dump:
         vram, colours = background.from_dump(dumpbase)
+    else:
+        ram = open(dumpbase + ".ram", "rb").read()[32 * 8192:33 * 8192]
+        if ram[player.CHANNEL_KIND] == 0:
+            number = player.Player(m).list_for(ram[player.OBJ_FRAME])
+            v = vram_lists.Video(m, 0)
+            m.on_call = None
+            v.vram = vram               # the model background.py built, drawn into
+            vram_lists.run_numbered(v, m, number)
+            player_cells = f"list {number:02X} for frame {ram[player.OBJ_FRAME]:02X}"
+        else:
+            player_cells = (f"not told: list {ram[player.CHANNEL_LIST]:02X} is waiting on channel 7, "
+                            "so VRAM holds an earlier frame's list")
     video = open(dumpbase + ".video", "rb").read()
     table = [struct.unpack_from("<4H", video, SPRITES_AT + 8 * i) for i in range(64)]
 
@@ -179,6 +201,7 @@ def convert(stage, step, dumpbase, character=0, from_dump=False):
         "sprites": count, "obj": len(objs), "cells_outside_picture": outside, "slots": len(slots),
         "palettes": len(held), "palette_members": members,
         "unset_pattern_words": len(unset_words), "unset_colours": len(unset_colours),
+        "player_cells": player_cells,
     }
     return bytes(obj), bytes(oam), cgram, meta
 
@@ -202,7 +225,8 @@ def main():
         f.write("\n")
     print(f"still: stage {meta['stage']:02X} step {meta['step']}{' (from the dump)' if a.from_dump else ''}: "
           f"{meta['sprites']} sprites, {meta['obj']} OBJ, {meta['slots']} cells, {meta['palettes']} palettes "
-          f"{meta['palette_members']}; unset: {meta['unset_pattern_words']} pattern words, {meta['unset_colours']} colours")
+          f"{meta['palette_members']}; unset: {meta['unset_pattern_words']} pattern words, {meta['unset_colours']} colours"
+          + (f"; the player's cells: {meta['player_cells']}" if meta["player_cells"] else ""))
 
 
 if __name__ == "__main__":

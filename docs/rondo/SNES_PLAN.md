@@ -473,6 +473,19 @@ data go in the MSU-1's data file. Capacity is not a risk either way.
   background; attribute bit 7 set is in front of the background. With these
   the render is the emulator's screenshot in all 57,344 pixels of each.
 
+- **The player's graphics** (`tools/snes/assets/player.py`). The player's
+  frame picks one VRAM list from a table in his own program (found from the
+  routine that reads it: $BE8E for Richter, $C1A8 for Maria), started on
+  list channel 7 and run at the start of the next frame; every such list
+  writes the same cells, VRAM $6080 to $61FF. Richter has 94 of them, Maria
+  66 to 69. Proof, over 53 dumps: in 40 the frame's list is what VRAM
+  holds; in 12 that list is waiting on the channel and VRAM holds another
+  of the player's lists; one (stage $07's second dump, frame $52, channel
+  idle) holds none of them and is not explained. In the still frames, with
+  the player's list run when the channel is idle (stages $0C and $06), the
+  disc-only picture's differences fall from 1,172 and 1,183 pixels to 513
+  and 513, all of them the HUD's.
+
 ### 9.2a Found, not yet built
 
 - **The same video memory is background in one section and sprites in
@@ -488,11 +501,14 @@ data go in the MSU-1's data file. Capacity is not a risk either way.
   Which scene each loads is in the stage's code and is not read yet. Stage
   $0C's screen 6 looked the same by the tables' addresses and is not: its
   maps and tilemaps prove out as loaded.
-- **The player's graphics are written as he animates,** and the HUD's
-  digits and gauges are drawn by the game into its own cells: both are
-  missing from what the lists load, as the disc-only still frames show.
-  The routines that do it are not read yet; they are where the player's
-  cells and the HUD's contents come from on the SNES.
+- **The HUD's digits and gauges are drawn by the game into its own cells,**
+  after what the lists load: the 513 pixels the disc-only still frames
+  still differ in. The routines that do it are not read yet; they are where
+  the HUD's contents come from on the SNES.
+- **`video.tables()` fails on the second-route stages:** a list in the
+  overlay's own table names a bank outside RAM and the error is not the
+  kind the walk stops at. `player.py` walks the shared table itself; the
+  fault in `video.py` is to be fixed with the next change to it.
 - **What sets the player's and the HUD's palettes** after a section's list
   has run, and what the other script kinds do (fades, flashes, single
   colours, saves): read in the survey, not yet modelled.

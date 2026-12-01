@@ -242,6 +242,7 @@ static Outcome run_scenario(const Scenario *s, char *detail, size_t max, unsigne
 
     *bad_ticks = 0;
     detail[0] = '\0';
+    sound_tick = 0;
     if (rec_sound_begin(s->stage, s->character) != 0) {
         say(detail, max, "the record's driver reaches outside at init: %s", rec_sound_error());
         return S_REACH;
@@ -263,6 +264,7 @@ static Outcome run_scenario(const Scenario *s, char *detail, size_t max, unsigne
                 sound_ad_playing = 0;
             }
         }
+        sound_tick = t;
         rec_sound_tick(paused, &r);
         nat_sound_tick(paused, &n);
         if (rec_sound_failed()) {
@@ -279,7 +281,7 @@ static Outcome run_scenario(const Scenario *s, char *detail, size_t max, unsigne
     return result;
 }
 
-int sound_check_main(unsigned max_reports, const char *only)
+int sound_check_main(unsigned max_reports, const char *only, const char *dir)
 {
     unsigned same = 0, differs = 0, reaches = 0, shown = 0, run = 0;
     char detail[400];
@@ -293,7 +295,24 @@ int sound_check_main(unsigned max_reports, const char *only)
         if (only && !strstr(list[i].name, only))
             continue;
         run++;
+        if (dir) {                              /* the two recordings, for tools/npce-check (writes, then compare) */
+            char path[512];
+
+            snprintf(path, sizeof path, "%s/%03u-record.txt", dir, i);
+            sound_rec_log = fopen(path, "w");
+            snprintf(path, sizeof path, "%s/%03u-native.txt", dir, i);
+            sound_nat_log = fopen(path, "w");
+            if (sound_rec_log)
+                fprintf(sound_rec_log, "# %s\nmusic 60\n", list[i].name);
+            if (sound_nat_log)
+                fprintf(sound_nat_log, "# %s\nmusic 60\n", list[i].name);
+        }
         o = run_scenario(&list[i], detail, sizeof detail, &bad);
+        if (sound_rec_log)
+            fclose(sound_rec_log);
+        if (sound_nat_log)
+            fclose(sound_nat_log);
+        sound_rec_log = sound_nat_log = NULL;
         if (o == S_SAME) {
             same++;
             continue;

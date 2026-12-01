@@ -28,6 +28,8 @@ void abi_SoundDriverTick(void);
 
 int sound_ad_playing;
 int sound_active;
+unsigned sound_tick;
+FILE *sound_rec_log;
 
 static jmp_buf jump;
 static char error_text[300];
@@ -107,8 +109,11 @@ static void decode_new_writes(void)
 {
     const PsgWrite *log = machine_psg_log();
 
-    for (unsigned i = 0; i < machine_psg_count(); i++)
+    for (unsigned i = 0; i < machine_psg_count(); i++) {
+        if (sound_rec_log)
+            fprintf(sound_rec_log, "%u %u 0x%02X\n", sound_tick, log[i].reg, log[i].value);
         psg_write(log[i].reg, log[i].value);
+    }
     machine_psg_clear();
 }
 

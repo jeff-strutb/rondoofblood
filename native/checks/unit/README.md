@@ -158,7 +158,7 @@ case file or the setup.
 
 Built only when `native/rondo/src/audio` is in the tree (n-sound's branch, commit c4ba25e8, merged); `build.py` then prints
 "the sound check is built" and links `audio/*.c` (not `audio.c`, the game thread's) and `data/audio_tables.c`. Without it
-`unit_check --sound` says it was built without. `--only TEXT` runs the scenarios whose name contains TEXT.
+`unit_check --sound` says it was built without. `--only TEXT` runs the scenarios whose name contains TEXT. `--psg-dir DIR` also writes each scenario's two recordings as `DIR/NNN-record.txt` (the record's PSG writes, `TICK REG VALUE`: `npce-check writes` turns them into voice events) and `DIR/NNN-native.txt` (the native driver's calls, `@TICK psg_...`), the form `npce-check compare` reads; the check's own pass is the end-of-tick state, which does not depend on the order of independent writes.
 
 - **Record side** (`sound_record.c`): `SoundInit`, `SoundDriverCommand` (it routes `$FF`, `$FE`, `$FD`, `$FC` itself) and
   `SoundDriverTick`, through their `abi_` wrappers, with MPR4 to MPR6 = 75, 76, 77 holding sectors 4D to 58 (residency

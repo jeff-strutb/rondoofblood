@@ -19,6 +19,7 @@
 
 #define QUEUE 64
 
+FILE *sound_nat_log;
 static AudioMessage queue[QUEUE];
 static unsigned head, tail;
 static SState state;
@@ -63,6 +64,8 @@ static void refresh(uint32_t v)
 
 void npce_psg_mode(uint32_t v, npce_psg_kind kind)
 {
+    if (sound_nat_log)
+        fprintf(sound_nat_log, "@%u psg_mode %u %u\n", sound_tick, (unsigned)v, (unsigned)kind);
     if (v < SOUND_VOICES) {
         mode[v] = (uint8_t)kind;
         refresh(v);
@@ -71,6 +74,8 @@ void npce_psg_mode(uint32_t v, npce_psg_kind kind)
 
 void npce_psg_volume(uint32_t v, uint8_t level, uint8_t left, uint8_t right)
 {
+    if (sound_nat_log)
+        fprintf(sound_nat_log, "@%u psg_volume %u %u %u %u\n", sound_tick, (unsigned)v, level, left, right);
     if (v < SOUND_VOICES) {
         state.v[v].level = level;
         state.v[v].left = left;
@@ -81,12 +86,20 @@ void npce_psg_volume(uint32_t v, uint8_t level, uint8_t left, uint8_t right)
 
 void npce_psg_period(uint32_t v, uint16_t period)
 {
+    if (sound_nat_log)
+        fprintf(sound_nat_log, "@%u psg_period %u %u\n", sound_tick, (unsigned)v, period);
     if (v < SOUND_VOICES)
         state.v[v].period = period;
 }
 
 void npce_psg_wave(uint32_t v, const uint8_t steps[32])
 {
+    if (sound_nat_log) {
+        fprintf(sound_nat_log, "@%u psg_wave %u ", sound_tick, (unsigned)v);
+        for (unsigned i = 0; i < 32; i++)
+            fprintf(sound_nat_log, "%02x", steps[i]);
+        fprintf(sound_nat_log, "\n");
+    }
     if (v < SOUND_VOICES)
         for (unsigned i = 0; i < 32; i++)
             state.v[v].wave[i] = steps[i] & 31;
@@ -94,6 +107,8 @@ void npce_psg_wave(uint32_t v, const uint8_t steps[32])
 
 void npce_psg_noise(uint32_t v, uint8_t on, uint8_t rate)
 {
+    if (sound_nat_log)
+        fprintf(sound_nat_log, "@%u psg_noise %u %u %u\n", sound_tick, (unsigned)v, on, rate);
     if (v < SOUND_VOICES) {
         state.v[v].noise_on = on != 0;
         state.v[v].noise_rate = rate & 0x1F;
@@ -102,13 +117,15 @@ void npce_psg_noise(uint32_t v, uint8_t on, uint8_t rate)
 
 void npce_psg_lfo(uint8_t depth, uint8_t rate, uint8_t hold)
 {
-    (void)rate;
-    (void)hold;
+    if (sound_nat_log)
+        fprintf(sound_nat_log, "@%u psg_lfo %u %u %u\n", sound_tick, depth, rate, hold);
     state.lfo_on = depth != 0;
 }
 
 void npce_psg_balance(uint8_t left, uint8_t right)
 {
+    if (sound_nat_log)
+        fprintf(sound_nat_log, "@%u psg_balance %u %u\n", sound_tick, left, right);
     state.main_left = left;
     state.main_right = right;
 }

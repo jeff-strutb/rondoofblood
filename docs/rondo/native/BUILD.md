@@ -696,3 +696,8 @@ Headless run with Run at 7000 (7600 updates, `RONDO_DEV_TRACE=1`): exit 0; 70 `v
 ### The HUD unit group wiring (`n-harness`, `18454452`), 2026-11-30
 
 Merged and reverted. `build.py` exit 1 with the group: `gen_traps: UNDEFINED data_bank: no prototype in the record's headers; the machine's interface lacks it` (`hud/demo.c`, the one native HUD file the group links, reaches `data_bank` through `data/hud_tables`'s or its own call; 25 native files). The run of `hud.cases` not reached.
+
+### Stage 6: `stage_setup_scroll_second` (`n-kernel`, `722fd587`) and the HUD unit group (`n-harness`), 2026-12-01
+
+`n-kernel`'s `722fd587` merged (`bec76051`): builds 0 warnings both, `npce-find-hardware` `0 nothing found`, `data_check.py` PASS, harness unchanged; Run at 7000 (7700 updates): the `stage_setup_scroll_second` stand-in line is gone (remaining: object kinds `$20`, `$27`, `$2C`; `player_camera_frame`, `player_frame`, `player_move`, `player_objects`, `player_stage_start`, `player_start`, `stage_camera_step`).
+`n-harness`'s HUD group (its revert reverted, then the branch: the harness answers `data_bank` itself in `cases/hud/hud_stubs.c`): `build.py` exit 0 (25 native files, 21 harness files). `unit_check` over `system.cases video.cases menu.cases hud.cases`, with proof 6, math 128214 and sound 1494/1494 unchanged: **`234644 cases in 31 units: 234644 pass, 0 differ, 0 reach outside; 0 unexpected`**; `unit StageDemoPadStep: 22272 cases, 22272 pass`.

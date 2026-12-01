@@ -56,6 +56,14 @@ WaitRun objects_run(void);
 WaitRun stage_ending_step(void);
 
 
+/* The stage frame's pieces, from core (stage_play.c, stage_frame.c), n-sound (the tick), n-object (hit tests) and n-front (the player). */
+WaitRun stage_tick(void);                       /* @routine 024E:36D StepStageFrame */
+WaitRun stage_scroll_step(void);                /* @routine 024E:236 StageScrollStep */
+WaitRun stage_camera_step(void);                /* @routine 024D:0BF StageCameraStep */
+WaitRun player_move(void);                      /* the player's move and push */
+WaitRun player_camera_frame(void);              /* @routine 0047:608 PlayerAndCameraFrame */
+WaitRun objects_hit_tests(void);                /* the object system's hit tests */
+
 /* ---- the stage start's pieces (stage_start.c), which the stage flow runs again ---- */
 void stage_lists_start(void);                   /* @routine 024E:0B1 StartStageLists */
 void stage_vram_runs_expand(void);              /* @routine 024E:082 ExpandStageVramRuns */

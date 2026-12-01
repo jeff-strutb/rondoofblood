@@ -17,7 +17,6 @@
 #include <stdint.h>
 
 #include "harness.h"
-#include "math/math.h"
 
 void abi_MultiplyBySineWord(void);
 void abi_CardIsVersionOne(void);

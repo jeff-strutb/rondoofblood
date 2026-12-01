@@ -13,6 +13,7 @@
  * $80 of words (low, high each), inline.
  */
 #include <stdio.h>
+#include <stdlib.h>
 
 #include "system/scene.h"
 #include "system/state.h"
@@ -126,6 +127,15 @@ void vram_list_run(const uint8_t *list)
             bank = (uint8_t)(bank - BANK_SHIFT);
         kept_at = write_at = (uint16_t)(p[2] | p[3] << 8);
         source = source_of(bank, (uint16_t)(p[4] | p[5] << 8));
+        if (getenv("RONDO_DEV_TRACE")) {         /* a development aid: each entry, and whether its source holds anything */
+            unsigned set = 0;
+
+            for (unsigned i = 0; source && i < 32; i++)
+                set += source[i] != 0;
+            fprintf(stderr, "trace: vram list entry bank %02X flags %02X to %04X from %02X%02X: %s, %u of the first 32 bytes non-zero\n",
+                    (unsigned)bank, (unsigned)flags, (unsigned)write_at, (unsigned)p[5], (unsigned)p[4],
+                    source ? "resolved" : "NOT resolved", set);
+        }
         if (!source) {
             fprintf(stderr, "rondo: a VRAM list's source (%02X%02X) lies outside its banks\n", p[5], p[4]);
             p += (flags & FLAG_WORDS) ? 7 : 6;

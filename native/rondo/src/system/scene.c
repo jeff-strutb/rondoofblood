@@ -3,6 +3,7 @@
  * places the reads land from data/system_tables.h.
  */
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 
 #include "data/data.h"
@@ -70,6 +71,15 @@ static void read_step(const SceneStep *step)
         return;
     }
     got = scene_read(step, bytes, SCENE_IMAGE_BYTES - at);
+    if (getenv("RONDO_DEV_TRACE")) {          /* a development aid: what each read put where */
+        unsigned set = 0;
+
+        for (uint32_t i = 0; i < got; i++)
+            set += bytes[i] != 0;
+        fprintf(stderr, "trace: scene %u read op %u: %u bytes, %u non-zero, windows (banks) %u %u %u, at %u\n", (unsigned)number,
+                (unsigned)step->destination, (unsigned)got, set, (unsigned)window_bank[0], (unsigned)window_bank[1],
+                (unsigned)window_bank[2], (unsigned)at);
+    }
     for (uint32_t i = 0; i < got; i++) {          /* the windows follow one another: 8 KB each, by the bank each maps */
         uint32_t place = at + i;
 

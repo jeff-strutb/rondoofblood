@@ -476,3 +476,18 @@ both sprite lists empty; palette entries 0-63 hold colours, 64 up zero. The trac
 data (scene 4: 4 reads of 16-24 KB, 13,815-20,960 non-zero; scene 6: 9 reads, 9,363-23,184 non-zero) and exactly one VRAM list entry:
 `vram list entry bank 12 flags 80 to 0000 from A000: resolved, 32 of the first 32 bytes non-zero`. Files:
 `stage5-inspect-300-350-480.txt`, `stage5-trace-400.txt` in the notes folder.
+
+### Stage 5: the title's graphics (`af6815a1`), 2026-11-30
+
+`n-front`'s `af6815a1` (the menu scene's overlay call runs the video list at `$7331`, which copies the title's graphics; a
+fast-forward, descends from `native`) kept. Headless and Linux builds exit 0, 0 warnings; `npce-find-hardware` `0 nothing found`;
+`data_check.py` PASS (64 files); harness unchanged (proof 6, math 128214, sound 1494/1494, system+video 137411). Headless run,
+1500 updates with `RONDO_DEV_TRACE=1`, `--sound`, `--inspect-at 300,600,1200`: exit 0; the `SceneCallOverlay` line is gone; vram lists
+traced now: bank 12 `to 0000 from A000` (32/32 non-zero), `to 6000` (31/32), `to 7000 from C000` (14/32), bank 14 `to 2000 from A000`
+(8/32), bank 10 `to 0000 from C858` (27/32), `to 1100 from C100` (0/32), `to 4F80 from A000` (0/32), `to 5000 from A100` (6/32). Inspection: tiles
+non-zero 1,747 of 2,048 at update 300, 1,693 at 600, 1,687 at 1200; sprite lists still empty. Pictures (Linux shots, 1500):
+drawn from update 3 to 505 (637 non-black pixels at the first drawn frame; 172 distinct pictures; 25 colours by the end),
+black from 506 to 1330, drawn again from 1331 (420 non-black pixels). The picture at update 300 is a blue/white band across the top
+and a set of orange/yellow/red slanted bars (the title logo's letters in pieces, none whole); at 1200 it is black. Sound as before (first
+sample at 2.77 s, 1.69M non-zero samples). Files in the notes folder: `stage5-inspect-af6815a1.txt`, `stage5-trace-af6815a1.txt`,
+`stage5-shots/{10,300,600}.png`.

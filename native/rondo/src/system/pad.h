@@ -24,8 +24,6 @@
 void pad_read(const npce_input *input);
 uint8_t pad_held(unsigned pad);         /* the buttons down now (the card's BiosJoy bytes) */
 uint8_t pad_pressed(unsigned pad);      /* the buttons newly down since the last frame (BiosJoyTrigger for the first pad) */
-/* A demo's record's pad for this frame, in place of what ex_joysns read (BiosPadState and BiosJoyTrigger). */
-void pad_override(unsigned pad, uint8_t held, uint8_t pressed);
 /* The card's soft reset: select newly pressed while run is held, on the first pad. */
 bool pad_soft_reset(void);
 

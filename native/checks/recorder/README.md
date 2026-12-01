@@ -85,6 +85,26 @@ The recorder stops on: a core without the hook (no `--no-hook`), no work RAM or 
 a savestate it cannot parse, a layout that changes between frames, one frame not giving one picture, and any record the
 hook lost.
 
+## The patch's conditions (master, 2026-11-30)
+
+1. **Pristine references.** `references/beetle-pce` is never changed: the patch is applied to the rsync'd copy
+   `build/beetle-pce-hook/src/` only. The unpatched core stays in `build/beetle-pce/src/`, because run 5 needs both.
+2. **The patch changes no emulation**: run 5 below proves it, same input on the unpatched and the patched core.
+3. **A lost record refuses the run.** The log holds 262,144 records of 40 bytes and is emptied after every frame
+   (`recorder.c`, the drain loop; the log: `pce.cpp` `rec_new`). A frame that fills it makes `retro_recorder_dropped()`
+   non-zero and the recorder stops with "a record was lost; the recording is not complete" (exit 1); nothing is written
+   as complete (`meta.txt` is written only at the end).
+4. **What a card entry record is.** The hook runs where the CPU is about to fetch an opcode: `huc6280.cpp`, in `RunSub`
+   just before `lastop = RdOp(PC)` (line 627 in the pristine file, 631-633 in the patched one). It logs when the PC is
+   `$E000`-`$E0F0` in steps of 3 and MPR7 is 0 (`pce.cpp`, `rec_card_entry`): the card's 81-entry jump table in bank 0
+   (nativepce `system-card.md` section 3), every entry a 3-byte `JMP` stub that never falls through to the next. So
+   the record means "execution began at this stub", whatever got there. **The hook does not tell a `JSR` from a `JMP`**
+   (both only set the PC). It records the two stack bytes above S as `ret`; they are a return address only for a `JSR`.
+   A call from the card's own code is told by `ret`: a `ret` of `$E000` or above (the card's bank 0 at MPR7 = 0) was
+   called from the card; a `ret` below it from the game, or from a code the game loaded. A `JMP` into a stub shows a stale
+   `ret` and is told from a `JSR` only by the code at the previous record or the caller's address, which is not recorded. Whether any
+   caller `JMP`s into the table is not known; the first runs' `calls.csv` shows `ret` values and is what decides it.
+
 ## First runs for n-verify
 
 What each should give, said before it is run. Where this says "not known" it is, and is what the run is for.
@@ -135,6 +155,14 @@ WRAM, regions, PSG file and calls, run twice the same.
 
 When stage 3's comparison exists the same plan applies to it: a change planted in a native-side value (a field's
 address, one value in a copy of the recording) must be reported at its frame and field, and an unplanted pair must not.
+
+**5. The patch changes nothing.** The same input on the unpatched core and the patched one with the log on, same frame
+count, 4,000 frames of `inputs/boot_probe.in` (and once 600 of `idle.in`). Unpatched: `--core build/beetle-pce/src/mednafen_pce_libretro.so --no-hook`
+to `build/rondo/rec/probe-plain`; patched: as run 3 to `build/rondo/rec/probe-hook`. Expected: both exit 0, and
+`python3 -I native/checks/recorder/rec_diff.py probe-plain probe-hook` prints `the same: 4000 frames ...` and exits 0, which
+is **0 differing frames** in every scalar (CPU, VDC, VCE, PSG, the timestamp base), every region (work RAM, CD RAM,
+card RAM, VRAM, sprite table, colours, ADPCM RAM) and every picture hash (`pic_fnv64`); `rec_read.py ... digest` equals
+for the two. Any difference stops the patch's use and goes to the master with the first frame and field.
 
 ## Not done
 

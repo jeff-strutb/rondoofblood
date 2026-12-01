@@ -10,6 +10,7 @@
 #include "audio/audio.h"
 #include "data/hud_tables.h"
 #include "hud/hud.h"
+#include "hud/hud_internal.h"
 #include "math/math.h"
 #include "system/state.h"
 #include "video/video.h"
@@ -182,6 +183,7 @@ WaitRun stage_gauge_frame(void)
 {
     Object *gauge = &g.objects[GAUGE_OBJECT];
 
+    hud_bind();
     if (gauge->frame == 0) {
         gauge_object_spawn();
         if (gauge->frame == 0)

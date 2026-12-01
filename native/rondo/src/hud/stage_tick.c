@@ -6,12 +6,8 @@
 #include "hud/hud.h"
 #include "hud/hud_internal.h"
 #include "system/channels.h"
-#include "system/scene.h"
-#include "system/stage.h"
 #include "video/video.h"
 
-#define OVERLAY_WINDOW 0x8000u          /* the stage overlay's window (stage_at) */
-#define STAGE_SECOND_BANK 0x11          /* the second of the stage's two banks above the RAM base (MapStageBanks) */
 #define WAVE_MASK 0x07
 #define SCRIPT_SLOT 1
 #define SCRIPT_KIND 4
@@ -34,11 +30,6 @@
 #define HEARTS_HIGH_STEP 9
 #define OTHER_ROW 5
 
-void hud_bind(void)
-{
-    hud_tables_bind(stage_at(OVERLAY_WINDOW), data_bank(STAGE_SECOND_BANK));
-}
-
 /*
  * @routine 024E:422 StageScriptByWave
  * WHAT IT DOES: Starts the stage's script in slot 1 that the wave counter names, when it is not the one already shown.
@@ -47,10 +38,7 @@ void hud_bind(void)
  */
 void stage_script_by_wave(void)
 {
-    uint8_t script;
-
-    hud_bind();
-    script = hud_wave_script(g.wave_counter & WAVE_MASK & g.item_ready);
+    uint8_t script = hud_wave_script(g.wave_counter & WAVE_MASK & g.item_ready);
 
     if (script == SCRIPT_SHOWN)
         return;
@@ -142,7 +130,6 @@ static void frame_object_set(void)
  */
 WaitRun stage_tick(void)
 {
-    hud_bind();
     if (g.objects[FRAME_OBJECT_NEXT].frame == 0)
         return WAIT_DONE;
     if ((g.paused & PAUSED_SEQUENCE) || (STOCK_TIMER != 0 && --STOCK_TIMER == 0)) {

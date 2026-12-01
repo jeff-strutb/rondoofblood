@@ -37,9 +37,6 @@
 #define PAUSED_SEQUENCE 0x02                        /* g.paused bit 1: the opening sequence or a blend is running */
 #define PAUSED_GAME 0x01
 
-/* stage_tick.c: gives data/hud_tables the stage's overlay and second bank (each of the HUD's entry points does it first). */
-void hud_bind(void);
-
 /* number_blend.c */
 /*
  * @routine 024E:584 BlendStageTileRows

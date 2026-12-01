@@ -317,3 +317,19 @@ Merged (the unit directory taken from the branch, as before; sound already on `n
 `compiling 300 record files, 10 native files, 12 harness files`, then the same link failure as the commit before:
 `multiple definition of 'push_hit_exit_shim'` (`richter_state.c:847` and `calls_b37.c:46`). The commit does not touch it.
 `unit_check`, `--sound` and the proof and math runs were not reached. Reverted; sent to `n-harness`.
+
+### Unit harness accepted for proof and math; sound check does not pass (2026-11-30)
+
+`n-harness` `5e5dac5c` (the `push_hit_exit_shim` link fix: `calls_b37.c` compiled with
+`-Dpush_hit_exit_shim=push_hit_exit_shim_calls_b37`, record untouched; a duplicate-globals check before the link) and then
+`7a38b38f` (the tip, the sound check also writing `npce-check`'s forms) merged (`native/checks/unit` equals `7a38b38f`).
+`RECORD_CC=clang NPCE_ROOT=... cpu-run -j 8 -m 4G -- python3 native/checks/unit/build.py`: exit 0; `the native driver is
+here (5 audio files): the sound check is built`; 300 record files unedited, 10 native, 12 harness, 48 traps; linked.
+
+| Run | Result |
+|---|---|
+| Proof, `cases/proof.cases` | exit 0, `unit_check: 6 cases in 3 units: 2 pass, 2 differ, 2 reach outside; 0 unexpected`; the wrong native multiply caught (`product: record 123400, native 0`; `record FEFE01, native FEFF01`); `CardIsVersionOne ... reaches outside: vec_ex_getver`; `KernelAdpcmStat ... hardware port FF:180C read (the CD unit)` |
+| Math, `cases/math.cases` | exit 0, `unit_check: 128214 cases in 11 units: 128214 pass, 0 differ, 0 reach outside; 0 unexpected`, 1.94 s |
+| Sound, `unit_check --sound --max-reports 40` | exit 1, `sound_check: 495 cases: 0 identical, 0 differ, 495 reach outside` (expected 495 identical): every scenario reaches outside at tick 1: `SoundDriverTick (0053:521) reaches outside: ad_stat_exit_shim (declared in syscard.h): a call into the System Card or hardware routine the harness does not run` (the trap list holds `ad_stat_exit_shim`); sent to `n-harness` |
+
+Kept: proof and math match their expected numbers; the sound check is the harness's to fix (it did not hold the others).

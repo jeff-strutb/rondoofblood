@@ -32,7 +32,8 @@
  * `dump NAME` writes the machine as the game left it at the end of its last finished frame (see
  * frame_end_capture): OUT/NAME.ram (banks $68-$87 and $F8, 8 KB each, then MPR0-7), OUT/NAME.video (the
  * core's video snapshot: VRAM 65,536 words, the sprite table 256 words, the palette 512 words, the VDC's
- * registers) and OUT/NAME.frame (the frame of the dump and the frame captured, 8 bytes each).
+ * registers), OUT/NAME.vhist (each VRAM word's last four writes: frame and value, 4 bytes each, the value
+ * with bit 16 set when the entry is used) and OUT/NAME.frame (the frame of the dump and the frame captured, 8 bytes each).
  * OUT/owners.jsonl: which object drew which sprites with which palettes (see picture()).
  * OUT/psg.bin: every write to the PSG's ports: frame (4 bytes, low first), port $080x's x, value.
  * OUT/sound.csv: every call of SoundCommand: frame, the command in A; a second row with taken 1
@@ -252,6 +253,8 @@ static void owners_make(void);
 static void frame_end_capture(void);
 /* ---- VDC and VCE writes ---- */
 static unsigned long f_bat, f_pat, f_vce, f_satb;
+/* The last four writes of each VRAM word: the frame and the value (`dump` writes them as NAME.vhist). */
+static struct { uint32_t frame; uint32_t value; } vhist[0x8000][4];
 static void wr_hook(uint32_t phys, uint8_t v)
 {
     if ((phys >> 13) != 0xFF) return;
@@ -275,6 +278,7 @@ static void wr_hook(uint32_t phys, uint8_t v)
                 unsigned bw = 32u << ((vdc_mwr >> 4) & 3), bh = (vdc_mwr & 0x40) ? 64 : 32;
                 if (bw > 128) bw = 128;
                 if (vdc_mawr < bw * bh) f_bat++; else f_pat++;
+                if (vdc_mawr < 0x8000) { memmove(vhist[vdc_mawr], vhist[vdc_mawr] + 1, 3 * sizeof vhist[0][0]); vhist[vdc_mawr][3].frame = (uint32_t)frames; vhist[vdc_mawr][3].value = vdc_lo | (uint32_t)v << 8 | 0x10000; }
                 vdc_mawr = (vdc_mawr + inc[(vdc_cr >> 11) & 3]) & 0xFFFF;
             }
             break;
@@ -642,6 +646,8 @@ static int run_script(const char *script, int depth)
             if ((f = fopen(path, "wb"))) { fwrite(end_ram, 1, sizeof end_ram, f); fclose(f); }
             snprintf(path, sizeof path, "%s/%s.video", out_dir, a1);
             if ((f = fopen(path, "wb"))) { fwrite(end_video, 1, end_video_len, f); fclose(f); }
+            snprintf(path, sizeof path, "%s/%s.vhist", out_dir, a1);
+            if ((f = fopen(path, "wb"))) { fwrite(vhist, 1, sizeof vhist, f); fclose(f); }
             snprintf(path, sizeof path, "%s/%s.frame", out_dir, a1);
             if ((f = fopen(path, "wb"))) { uint64_t fr[2] = { frames, end_frame }; fwrite(fr, 8, 2, f); fclose(f); }
         }

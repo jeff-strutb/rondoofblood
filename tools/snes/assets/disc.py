@@ -15,8 +15,8 @@ An op list (LoadSceneScript, disc_load.s) is: 0 b4 b5 b6 maps banks base+b4.. at
 $A000 and $C000; 1-$7F off count reads `count` sectors from the scene's address + off to
 SceneReadDestinations[op] ($8000, $9000, $9400 for ops 1 to 3), through that mapping;
 $C0 lo hi goes on at another list; $81 copies $1400 bytes from $C000 to $A000 of bank
-base+4; $80, $82 and $83 run the scene's overlay (which draws; its effect on RAM is not
-replayed); anything else ends the list.
+base+4; $80, $82 and $83 run the scene's overlay, which draws (video.py replays that
+through `on_call`); anything else ends the list.
 
     python3 tools/snes/assets/disc.py DUMP STAGE [CHARACTER]
 
@@ -39,8 +39,9 @@ class Memory:
         self.bank = {b: bytearray(8192) for b in range(0x68, 0x88)}
         self.origin = {b: [None] * 8192 for b in range(0x68, 0x88)}     # the disc offset each byte came from
         self.mpr = [None, None, None]                                    # banks at $8000, $A000, $C000
-        self.overlay_calls = []
-        self.run(2 * SECTOR + 0x134, 0x43 + 0 - 0, boot=True)
+        self.on_call = None             # called with (op, scene) when a list runs the scene's overlay
+        self.scene_now = None
+        self.run(2 * SECTOR + 0x134, 0x43, boot=True)
 
     def kernel(self, addr, n):
         return self.disc[KERNEL + addr:KERNEL + addr + n]
@@ -76,7 +77,8 @@ class Memory:
                 self.origin[BASE + 4][:0x1400] = org
                 at += 1
             elif op[0] in (0x80, 0x82, 0x83) and not boot:
-                self.overlay_calls.append(op[0])
+                if self.on_call:
+                    self.on_call(op[0], self.scene_now)
                 at += 1
             else:
                 return
@@ -84,6 +86,7 @@ class Memory:
     def scene(self, n):
         rec = self.kernel(0x74D1 + 5 * n, 5)
         base = (rec[0] | rec[1] << 8 | rec[2] << 16) - TRACK
+        self.scene_now = n
         self.run(KERNEL + (rec[3] | rec[4] << 8), base)
 
     def start(self):

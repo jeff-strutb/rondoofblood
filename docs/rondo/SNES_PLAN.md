@@ -346,6 +346,22 @@ data go in the MSU-1's data file. Capacity is not a risk either way.
   4,060 frames in all. All six sprite sizes are used. Before any blank part
   is dropped, the largest single frame needs 42 OBJ.
 
+- **What the loads put in video memory** (`tools/snes/assets/video.py`).
+  The module runs the game's VRAM lists and command streams as its
+  interpreter does, into a model of VRAM that keeps each word's place on the
+  disc. Proof, in two parts. At Stage 5's entry the three lists the load
+  runs write 28,416 words; 20,171 are still there, and each of the other
+  8,245 has the model's value in the emulator's own record of that word's
+  writes (written, then written over by the stage) or has been written too
+  often since to tell; none was never written. And with every list of the
+  overlay's two tables decoded (111 shared by all stages, 5 to 42 the
+  stage's own), 98.3% to 98.9% of the non-zero pattern words in the
+  emulator's VRAM at the entry of each of the 11 stages are what some list
+  writes at that address. What is left is in two places in every stage
+  ($6500-$67FF and $6C00-$6DFF): pattern memory the game draws into itself.
+  Its position and the survey's note of letters drawn near $6E00 suggest the
+  HUD's digits and gauges; that is not yet shown.
+
 ### 9.2 What the proofs found about the harness
 
 - **A dump at the emulator's frame end is part way into the game's next
@@ -362,9 +378,10 @@ data go in the MSU-1's data file. Capacity is not a risk either way.
 
 ### 9.3 Next in step 3
 
-1. What reaches VRAM and the palette: the VRAM list and palette loaders,
-   read from the game's data as these two modules read memory and frames,
-   and proved against the emulator's VRAM and palette.
+1. The rest of what reaches video memory: which pattern words are sprite
+   cells and which are background tiles (from what refers to them), the
+   tilemap's blocks, the palettes, and the writer of the last 1 to 2% of
+   pattern words; each proved against the emulator as the lists were.
 2. With pixels: the converter's OBJ split on every frame (item 5), the
    re-indexing, and the limit check for every stage section (item 2).
 3. The 1.2 MB no load table names, attributed.

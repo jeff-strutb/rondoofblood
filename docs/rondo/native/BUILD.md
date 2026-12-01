@@ -535,3 +535,11 @@ Inspection (`map.1`): `width 128 height 32` at updates 5-350, absent at 600. Pal
 `30-3F 000 000 000 000 000 002 003 085 086 0c6 167 1af 1ff 010 010 010`; at 300 and 350: `00-0F 1ff 000 1b6 16d 0db 092 1b7 16e 125 0dc 093 092 002 002 002 002`, `10-1F 1ff 000 178 138
 0f0 0a8 1fb 1f8 1b8 178 138 0f8 0b8 0b8 038 038`, `20-2F 1ff 000 138 0b0 0a8 028 0b8 0b8 038 030 028 020 018 010 010 0f8`, `30-3F 000 000 002 003 085 086 0c6 167 1af 1ff 010 010 010 000 000 000`.
 Notes folder: `stage5-shots-9828d79b/{10,100,300,600,800,1400}.png`, `stage5-inspect-9828d79b.txt`.
+
+### Stage 5: sprite cell (`d9c5c4a4`), 2026-11-30
+
+`n-kernel`'s `d9c5c4a4` (a sprite's cell is bits 1 to 9 of its pattern field) merged (`7e82ac4b`): builds 0 warnings both; finder 0; `data_check.py` PASS; harness unchanged (proof 6, math 128214,
+sound 1494/1494, system+video 137411). Headless/Linux 1500 updates: sprite list 0 holds 0 at updates 5 and 300, 11 at 600, 15 at 800 (list 1 empty); `map.1` `width 128 height 32` at 5 and 300. The Konami logo at 300 as before.
+Shots 600 and 800 now show a single line of Japanese glyph sprites near the bottom of a black screen: at 600 `暗↓剃↓改球`-like glyphs (six, two of them arrows), at 800 twelve glyphs (`翰々W庫ドP洪実Vmう n6jx騎2`: kanji mixed with Latin letters and a kana), none
+reading as the story text: the glyph sprites are drawn with the wrong glyphs. Pictures: drawn 3-505, black 506-572, then draw/black alternation (draw 573-693, 712-931, 1015-1101, 1112-1197, 1216-1323, 1331-). Notes folder:
+`stage5-shots-d9c5c4a4/{10,100,300,600,800,1000,1400}.png`, `stage5-inspect-d9c5c4a4.txt`.

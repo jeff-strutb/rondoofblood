@@ -90,14 +90,15 @@ static WaitRun run_stage_frame(void)
 
 /*
  * The stage overlay's entry 0: the stage's frame, by the sub-mode (the overlay's own jump table at its start, by g.game_sub_mode:
- * 0 the stage start, 1 the play step, 2 the entrance, 3 the cleared stage, 4 the death, 5 the stage's frame, 6 a
+ * 0 the stage start, 1 the play step, 2 the death step, 3 the forced-walk start, 4 the fade, 5 the stage's frame, 6 the
  * tally). Each is a routine that can wait; the sub-modes not converted yet print once and do nothing.
  */
 WaitRun stage_sub_start(void);          /* @routine 024D:02D StageStart */
 WaitRun stage_sub_play(void);           /* @routine 024D:1BA StageSubStepPlay */
-WaitRun stage_sub_entrance(void);       /* @routine 024D:2E5 StageEntranceStep */
-WaitRun stage_sub_cleared(void);        /* @routine 024D:400 StageClearedByKind */
-WaitRun stage_sub_death(void);          /* @routine 024D:7A1 StageDeathByStep */
+WaitRun stage_sub_death(void);          /* 024D / stage_flow_c.c: the death step */
+WaitRun stage_sub_forced_walk(void);
+WaitRun stage_sub_fade(void);
+WaitRun stage_sub_tally(void);
 
 static WaitRun stage_dispatch(void)
 {
@@ -107,15 +108,15 @@ static WaitRun stage_dispatch(void)
     case 1:
         return stage_sub_play();
     case 2:
-        return stage_sub_entrance();
-    case 3:
-        return stage_sub_cleared();
-    case 4:
         return stage_sub_death();
+    case 3:
+        return stage_sub_forced_walk();
+    case 4:
+        return stage_sub_fade();
     case 5:
         return run_stage_frame();
     case 6:
-        return WAIT_DONE;                   /* the table's seventh word is a return in this overlay */
+        return stage_sub_tally();
     default:
         return WAIT_DONE;
     }

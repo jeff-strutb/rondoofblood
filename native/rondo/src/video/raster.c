@@ -11,7 +11,6 @@
 #include <stdio.h>
 
 #include "npce/npce.h"
-#include "data/video_tables.h"
 #include "system/state.h"
 #include "video/raster.h"
 #include "video/video.h"
@@ -91,69 +90,6 @@ static void effect_2(uint32_t first)
     band_from(line_of_compare(0xBF), WORK_BAND);
 }
 
-/* The effects' tables are in the resident kernel (data/video_tables.h). */
-#define EFFECT12_BANDS 0x4931u
-#define EFFECT12_Y_ADDS 0x4934u
-#define EFFECT12_LINES 0x4935u
-
-/* The working band takes band `band`'s X, and its Y with `add` added to the low byte, the carry into the high. */
-static void work_from(unsigned band, uint8_t add)
-{
-    unsigned low = g.band_bgy_lo[band] + add;
-
-    g.band_bgx_lo[WORK_BAND] = g.band_bgx_lo[band];
-    g.band_bgx_hi[WORK_BAND] = g.band_bgx_hi[band];
-    g.band_bgy_lo[WORK_BAND] = (uint8_t)low;
-    g.band_bgy_hi[WORK_BAND] = (uint8_t)(g.band_bgy_hi[band] + (low > 0xFF));
-}
-
-/*
- * @routine 0044:0CE RasterEffect12
- * WHAT IT DOES: Raster effect 12: five bands from tables. Band 2 from the first line, three steps from the tables (the working
- * band built from a band by step and its Y moved on, the next line by step), then band 5 at Y $B8.
- */
-static void effect_12(uint32_t first)
-{
-    uint32_t line;
-
-    band_from(first, 2);
-    line = line_of_compare(0x7F);
-    for (unsigned step = 1; step <= 3; step++) {
-        work_from(raster_table(EFFECT12_BANDS + step), raster_table(EFFECT12_Y_ADDS + step));
-        band_from(line, WORK_BAND);
-        line = raster_table(EFFECT12_LINES + step);
-    }
-    g.band_bgx_lo[WORK_BAND] = g.band_bgx_lo[5];
-    g.band_bgx_hi[WORK_BAND] = g.band_bgx_hi[5];
-    g.band_bgy_lo[WORK_BAND] = 0xB8;                    /* its Y high stays as the last step left it */
-    band_from(line, WORK_BAND);
-}
-
-/*
- * @routine 0044:38F RasterEffect18
- * WHAT IT DOES: Raster effect 18: a band whose height the game sets (band 2's Y low), then the rest of the screen following it.
- * HOW: The fixed band (band 0's X low, X high 1, Y $168) to the line in band 2's Y, then band 1 built from band 0 moved down by
- * that height, then the fixed band again at line $E0 less that height.
- */
-static void effect_18(uint32_t first)
-{
-    unsigned height = g.band_bgy_lo[2];
-    unsigned low;
-
-    g.band_bgx_lo[WORK_BAND] = g.band_bgx_lo[0];
-    g.band_bgx_hi[WORK_BAND] = 0x01;
-    g.band_bgy_lo[WORK_BAND] = 0x68;
-    g.band_bgy_hi[WORK_BAND] = 0x01;
-    band_from(first, WORK_BAND);
-    low = g.band_bgy_lo[0] + height;
-    g.band_bgx_lo[1] = g.band_bgx_lo[0];
-    g.band_bgx_hi[1] = g.band_bgx_hi[0];
-    g.band_bgy_lo[1] = (uint8_t)low;
-    g.band_bgy_hi[1] = (uint8_t)(low > 0xFF);
-    band_from(height, 1);
-    band_from((0xE0u - height) & 0xFFu, WORK_BAND);
-}
-
 void split_plan_begin(uint8_t effect, uint8_t first_line)
 {
     plan_count = 0;
@@ -165,12 +101,6 @@ void split_plan_begin(uint8_t effect, uint8_t first_line)
         break;
     case 2:
         effect_2(first_line);
-        break;
-    case 12:
-        effect_12(first_line);
-        break;
-    case 18:
-        effect_18(first_line);
         break;
     default:
         unconverted("RasterEffect", effect);

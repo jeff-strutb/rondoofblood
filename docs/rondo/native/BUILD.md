@@ -281,3 +281,5 @@ names: 19 files in native/rondo/src, 6 found` and `data check: FAIL (6)`: its ru
 bit tests of a 16-bit sign: `audio/channel.c:278` (`glide_step & 0x8000`), `:305` (`dividend & 0x8000`), `:339`
 (`distance & 0x8000`), and `math/math.c:101`, `:102`, `:107` (`y & 0x8000u`, `x & 0x8000u`, which passed at stage 3 with 9
 files). Reverted; sent to `n-data` (the check) and `n-sound`.
+
+(Correction: the revert above left the first attempt's merge in place; a further revert, `a59229e9`, returned `native/`, `tools/` and `src/` to the tree of `4971ccd6`, confirmed by an empty diff.)

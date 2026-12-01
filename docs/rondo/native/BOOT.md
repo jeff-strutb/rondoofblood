@@ -146,18 +146,3 @@ scene loader call. Names to be agreed in the message that goes with this list.
 Core: 7 kernel routines + 23 mode and dispatch routines (12 of them stage 6's) + 13 video routines + 11 VRAM list and
 palette + 2 sprite + 32 raster + 14 load routines + 18 channel starts + 20 tile script: **about 140 routines, of
 which about 60 are on the way to the title**. Front: about 190 routines in the files above (about 60 on the way).
-
-## 8. Status of core's pieces (written, nothing built or run; branch `claude/fervent-golick-acf71f`)
-
-| Piece | State |
-|---|---|
-| Frame, waits, pad, soft reset (`system/frame.c`, `wait.h`, `pad.c`) | written |
-| `KernelStart` (`system/start.c`), `ResetGameState`, `ClearScreenState` (`system/reset.c`) | written |
-| Mode dispatch, `ModeBoot`, `ModeLogo`, `ModeAttract`, `ModeAttractPlay`, the mode and score setters (`system/mode.c`, `mode_state.c`) | written; the demo path calls stage 6's `StageEnter` (stand-in) |
-| Modes 4 to 10 (stage load, stage, cleared, dead, game over, screen, ending) | stand-ins, print once (stages 6, 7) |
-| `LoadSceneScript` and its steps, scene banks and windows (`system/scene.c`) | written; the overlay calls are front's (`scene_overlay_call`, stand-in) |
-| Channel starts (`system/channels.c`), saves (`system/save.c`) | written |
-| Video: memory, palette, sprite list, screen, draw (`video/video.c`), VRAM lists (`vram_list.c`), packed palette | written |
-| Raster: band copies (`raster_bands.c`), effects 0 to 2 (`raster.c`) | written; effects 3 to 31 are stand-ins that print once |
-| Not started | `WriteObjectSprites`/`EmitObjectSprites` (its caller is the stage overlay's entry 0: stage 6), tile script (`tile_script.c`), the block and scroll drawing (`layers.c`, `layer_columns.c`, `map_draw.c`: stage 6), `StageEnter`/`StageLoad` (stage 6), the 30 raster effects |
-| Open (needs the disc's bytes, cannot be settled by reading) | the scene bank numbers the VRAM lists name against the banks the scripts' reads fill (`vram_list.c`, `scene.c`): if they differ the graphics read empty; op $81's destination bank (`scene.c`); the display height: `KernelStart` writes $E0 to the display height register after `ex_scrmod`'s 240, the native screen takes the register's value plus one (225 lines) |

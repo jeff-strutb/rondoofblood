@@ -308,24 +308,3 @@ void video_draw(void)
     npce_sprites_set(0, list, sprite_count);
     npce_sprites_show(0, (control_shown & CONTROL_SPRITES) != 0);
 }
-
-/*
- * @routine 0251:4BF LoadPackedPalette
- * @routine 00C5:580 LoadPackedPaletteB
- * @routine 0111:4CE LoadPackedPaletteC
- * WHAT IT DOES: Loads a packed palette: colours from `first` on, eight a block, each a low byte and one ninth bit taken
- * from the block's first byte, top bit first; the blocks are the count byte's value plus one.
- */
-void palette_load_packed(uint16_t first, const uint8_t *blocks)
-{
-    unsigned count = (unsigned)blocks[0] + 1u;
-    const uint8_t *block = blocks + 1;
-
-    for (unsigned b = 0; b < count; b++, block += 9)
-        for (unsigned i = 0; i < 8; i++) {
-            uint16_t colour = (uint16_t)(block[1 + i] | ((block[0] >> (7 - i)) & 1u) << 8);
-            uint16_t at = (uint16_t)((first + b * 8 + i) % PALETTE_COLOURS);
-
-            palette_write(at, 1, &colour);
-        }
-}

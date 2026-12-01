@@ -1,4 +1,3 @@
-#include <stdbool.h>
 #include "data/data_internal.h"
 #include "data/system_tables.h"
 
@@ -24,45 +23,4 @@ uint16_t scene_call_pointer(unsigned offset)
 uint8_t attract_stage(unsigned step)
 {
     return kernel8(ATTRACT_STAGE_TABLE + (step % ATTRACT_STAGES));
-}
-
-/* ---- the banks a scene's script maps (the op that maps three banks, disc_load.c:996) ---- */
-#define SCENE_RECORDS 0x74D1u
-#define SCENE_RECORD_BYTES 5u
-#define SCENE_WALK_MAX 256u
-enum { OP_BANKS = 0, OP_GOTO = 0xC0, OP_CALL_TWO = 0x80, OP_COPY_TILES = 0x81, OP_CALL_BY_SCENE = 0x82, OP_CALL_ONE = 0x83 };
-
-/* Walks the scene's op list as data/ does (data.h scene_steps: a jump op follows and is not a step, an op the loader
-   does not know ends the list) to step number `index`. */
-bool scene_step_banks(unsigned scene, unsigned index, uint8_t banks[3])
-{
-    uint32_t list = kernel16(SCENE_RECORDS + scene * SCENE_RECORD_BYTES + 3);
-    unsigned step = 0;
-
-    for (unsigned visited = 0; visited < SCENE_WALK_MAX; visited++) {
-        uint8_t op = kernel8(list);
-
-        if (op == OP_GOTO) {
-            list = kernel16(list + 1);
-            continue;
-        }
-        if (op == OP_BANKS) {
-            if (step == index) {
-                banks[0] = kernel8(list + 1);
-                banks[1] = kernel8(list + 2);
-                banks[2] = kernel8(list + 3);
-                return true;
-            }
-            list += 4;
-        } else if (op < 0x80) {
-            list += 3;
-        } else if (op == OP_CALL_TWO || op == OP_COPY_TILES || op == OP_CALL_BY_SCENE || op == OP_CALL_ONE) {
-            list += 1;
-        } else {
-            return false;
-        }
-        if (step++ == index)
-            return false;
-    }
-    return false;
 }

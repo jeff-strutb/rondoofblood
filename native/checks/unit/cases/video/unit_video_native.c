@@ -5,8 +5,8 @@
 
 #include "video/video.h"
 
-void native_raster_start(const uint32_t *in, uint32_t *out)
+void native_bands_copy_start(const uint32_t *in, uint32_t *out)
 {
     (void)out;
-    raster_start((uint8_t)in[0]);
+    bands_copy_start((uint8_t)in[0]);
 }

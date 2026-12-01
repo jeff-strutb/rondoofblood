@@ -118,9 +118,15 @@ void palette_write(uint16_t first, uint16_t count, const uint16_t *grb9)
     palette_dirty = 1;
 }
 
-uint16_t palette_read(uint16_t entry)
+void palette_read(uint16_t first, uint16_t count, uint16_t *out)
 {
-    return palette[entry % PALETTE_COLOURS];
+    for (uint16_t i = 0; i < count; i++)
+        out[i] = palette[(first + i) % PALETTE_COLOURS];
+}
+
+void screen_size_set(uint8_t code)
+{
+    (void)code;
 }
 
 /* ---- the sprite list ---- */
@@ -177,7 +183,7 @@ void display_off(void)
 {
     g.raster_effect_now = 0;
     control_shown &= 0x3F;
-    raster_plan_begin(0, 0);
+    split_plan_begin(0, 0);
 }
 
 void screen_mode_set(uint8_t m)
@@ -208,7 +214,7 @@ void video_frame_start(void)
     g.raster_effect_now = g.raster_effect;
     if (g.raster_effect_now != 0) {
         g.raster_line = g.raster_arg;
-        raster_start(g.raster_effect_now);
+        bands_copy_start(g.raster_effect_now);
     }
     if (g.display_delay != 0) {
         g.display_delay--;
@@ -222,7 +228,7 @@ void video_frame_start(void)
     g.band_fourth[0] = g.scroll_y_frac[0];
     g.band_bgy_lo[0] = g.scroll_y_lo[0];
     g.band_bgy_hi[0] = g.scroll_y_hi[0];
-    raster_plan_begin(g.raster_effect_now, g.raster_line);
+    split_plan_begin(g.raster_effect_now, g.raster_line);
 }
 
 /* ---- the picture ---- */
@@ -301,7 +307,7 @@ void video_draw(void)
     layer.scroll_x = (int32_t)((g.band_bgx_lo[0] | (g.band_bgx_hi[0] << 8)) & 0x3FF);
     layer.scroll_y = (int32_t)((g.band_bgy_lo[0] | (g.band_bgy_hi[0] << 8)) & 0x1FF);
     npce_layer_set(0, &layer);
-    raster_plan_send();
+    split_plan_send();
 
     for (unsigned i = 0; i < sprite_count; i++)
         list[i] = sprite_of(&sprite_list[i]);

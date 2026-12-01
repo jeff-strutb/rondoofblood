@@ -44,7 +44,7 @@ static const Copy copies[] = {
  * WHAT IT DOES: At the frame's start, copies the game's scroll to the bands this frame's effect uses: each effect
  * starts at a row of the list (the seven routines are the starts) and copies down to band 1.
  */
-void raster_start(uint8_t effect)
+void bands_copy_start(uint8_t effect)
 {
     static const uint8_t first_row[32] = {
         COPY_ROWS, 22, 22, 15, 22, 13, 1, 1, 1, 22, 22, COPY_ROWS, 1, 0, 9, 17, 1, 1, 17, 1, 1, 9, 17, COPY_ROWS, 17,

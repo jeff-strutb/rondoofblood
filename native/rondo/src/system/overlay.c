@@ -7,9 +7,16 @@ void overlay_set(const Overlay *overlay)
     current = overlay;
 }
 
-WaitRun overlay_frame(unsigned entry)
+WaitRun overlay_entry(unsigned entry)
 {
     if (!current || entry >= OVERLAY_ENTRIES || !current->entry[entry])
         return WAIT_DONE;
     return current->entry[entry]();
+}
+
+WaitRun overlay_per_frame(unsigned call)
+{
+    if (!current || call >= OVERLAY_PER_FRAME || !current->per_frame[call])
+        return WAIT_DONE;
+    return current->per_frame[call]();
 }

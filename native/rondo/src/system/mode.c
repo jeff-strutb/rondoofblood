@@ -43,7 +43,7 @@ static WaitRun mode_boot(void)
     static uint8_t answer;
 
     if (at == 0) {
-        WaitRun run = overlay_frame(0);
+        WaitRun run = overlay_entry(0);
 
         if (run == WAIT_ON)
             return run;
@@ -71,7 +71,7 @@ static WaitRun mode_boot(void)
  */
 static WaitRun mode_logo(void)
 {
-    WaitRun run = overlay_frame(1);
+    WaitRun run = overlay_entry(1);
 
     if (run == WAIT_ON)
         return run;
@@ -125,7 +125,7 @@ static WaitRun mode_attract(void)
 
     switch (at) {
     case 0:
-        run = overlay_frame(2);
+        run = overlay_entry(2);
         if (run == WAIT_ON)
             return run;
         if (!(g.mode_done & DONE_NEGATIVE)) {
@@ -145,7 +145,7 @@ static WaitRun mode_attract(void)
         break;
     }
     if (at == 1) {                      /* the tail jump to the overlay's entry 3 */
-        run = overlay_frame(3);
+        run = overlay_entry(3);
         if (run == WAIT_ON)
             return run;
         at = 0;
@@ -195,7 +195,7 @@ static WaitRun mode_attract_play(void)
 
     if (at == 0) {
         if ((pad_pressed(0) & PAD_RUN) == 0) {
-            run = overlay_frame(0);
+            run = overlay_entry(0);
             if (run == WAIT_ON)
                 return run;
             if (g.mode_done == 0)

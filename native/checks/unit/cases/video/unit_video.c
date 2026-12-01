@@ -13,10 +13,10 @@
 #include "access.h"
 #include "harness.h"
 
-void native_raster_start(const uint32_t *in, uint32_t *out);
+void native_bands_copy_start(const uint32_t *in, uint32_t *out);
 void abi_RasterStart(void);
 
-static void stage_raster_start(const uint32_t *in)
+static void stage_bands_copy_start(const uint32_t *in)
 {
     uint8_t junk = (uint8_t)in[1];
 
@@ -38,8 +38,8 @@ static void stage_raster_start(const uint32_t *in)
 }
 
 static const Unit raster_start_unit = {
-    "RasterStart", "RasterStart (0043:3FC)", "raster_start", 2, { { "effect", 31 }, { "junk", 0xFF } },
-    0, { 0 }, 1, 0, stage_raster_start, abi_RasterStart, 0, native_raster_start
+    "RasterStart", "RasterStart (0043:3FC)", "bands_copy_start", 2, { { "effect", 31 }, { "junk", 0xFF } },
+    0, { 0 }, 1, 0, stage_raster_start, abi_RasterStart, 0, native_bands_copy_start
 };
 
 const Unit *const video_units[] = { &raster_start_unit };

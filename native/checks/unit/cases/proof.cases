@@ -1,0 +1,17 @@
+# The harness's own proof (PLAN stage 2). Expected: 6 cases in 3 units, 2 pass, 2 differ, 2 reach outside, 0 unexpected,
+# exit 0. See unit_proof.c for what each unit plants.
+
+# A native routine that takes 8 bits of the word where the original takes 9: caught when bit 8 matters, and not otherwise.
+unit ProofMultiplyWrongNative
+curated value=1234 word=00FF expect=pass
+curated value=1234 word=0100 expect=differ
+curated value=FFFF word=01FF expect=differ
+curated value=0000 word=01FF expect=pass
+
+# A record routine that calls a System Card entry: reported "reaches outside" (vec_ex_getver), neither passed nor differing.
+unit ProofReachSystemCard
+curated expect=reach
+
+# A record routine that reads the CD unit's ports: the same (FF:180C).
+unit ProofReachPort
+curated expect=reach

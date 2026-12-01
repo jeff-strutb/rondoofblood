@@ -194,3 +194,67 @@ void stage_setup_scroll_first(void)
     } while (--columns != 0);
     draw_block_column(0, 0);
 }
+
+/*
+ * @routine 0256:0D5 DrawBlockRow
+ * WHAT IT DOES: Draws a row of the layer's tile blocks for scroll entry `entry`: as many blocks as entry 0's column blocks' low
+ * seven bits, from the place the entry has reached (its scroll Y plus the overlay's offset of word `index`, and its scroll X,
+ * plus the second offset when that byte's bit 7 is set), across the map and on into the next screen.
+ */
+void draw_block_row(unsigned entry, unsigned index)
+{
+    const uint8_t *offset = camera_at(OFFSET_TABLE);
+    unsigned count = g.column_blocks[0] & COLUMN_COUNT_MASK;
+    unsigned sum = g.scroll_y_lo[entry] + offset[index];
+    unsigned y_low = sum & 0xFF;
+    unsigned y_row = (g.y_hi_screen[entry] + offset[2 + index] + (sum > 0xFF)) & SCREEN_MASK;
+    unsigned x_low = g.scroll_x_lo[entry];
+    unsigned x_screen = g.x_hi_screen[entry];
+    unsigned block_row, block_column, block_index, bit;
+    BlockSet set;
+
+    if (g.column_blocks[0] & COLUMN_SECOND_OFFSET) {
+        sum = x_low + offset[1];
+        x_screen = (x_screen + offset[3] + (sum > 0xFF)) & SCREEN_MASK;
+        x_low = sum & 0xFF;
+    }
+    block_column = ((x_screen & 1u) << 3) | (x_low >> 5);
+    block_row = ((y_row & 1u) << 3) | (y_low >> 5);
+    block_index = (((y_low >> 5) & 7u) << 3) | (x_low >> 5);
+    set = block_set(screen_map(y_row, x_screen));
+    bit = bank_bit(&set, block_index);
+    for (;;) {
+        copy_block(set.numbers[block_index], bit, (block_row << 8) | ((block_column & 0x0F) << 2));
+        block_column = (block_column + 1u) & 0x0F;              /* a block along the row, within the 64 words */
+        if (--count == 0)
+            return;
+        block_index++;
+        if ((block_index & 7u) != 0) {
+            bit = bank_bit(&set, block_index);
+            continue;
+        }
+        x_screen = (x_screen + 1u) & SCREEN_MASK;               /* on into the next screen */
+        set = block_set(screen_map(y_row, x_screen));
+        block_index = ((y_low >> 2) & 0x38u);
+        bit = bank_bit(&set, block_index);
+    }
+}
+
+/*
+ * @routine 0256:0B4 RowDueUp
+ * @routine 0256:0C7 RowDueAt
+ * WHAT IT DOES: Draws the row an entry has crossed, if it has: moving up (`index` 0): when one less than its scroll Y and one less
+ * than its band's have bit 5 different; else (moving down) when its scroll Y and its band's differ in bit 5.
+ */
+void row_due(unsigned entry, unsigned index)
+{
+    unsigned wanted = g.scroll_y_lo[entry];
+    unsigned band = g.band_bgy_lo[entry];
+
+    if (index == 0) {
+        wanted = (wanted - 1u) & 0xFF;
+        band = (band - 1u) & 0xFF;
+    }
+    if ((wanted ^ band) & 0x20u)
+        draw_block_row(entry, index);
+}

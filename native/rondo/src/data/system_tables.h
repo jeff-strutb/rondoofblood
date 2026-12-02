@@ -47,6 +47,8 @@ uint8_t stage_flash_byte(const uint8_t *overlay, unsigned table, unsigned index)
 /* The stage's palette effects' tables (sector 0251's effect code in bank 4 : `bank`): the list a number names for kinds 1, 2 and 3, the
    entry of kind 4's colour table, the blocks of packed colours a pointer names, and kind 5's colours and palettes. Reads outside the
    bank give zeros. */
+/* The stage whose effect and list channel code is in bank 4: stage 1's (sector 0251) or stage 2's (0511), which differ in four table addresses. */
+void stage_effect_select(uint8_t stage);
 const uint8_t *stage_effect_list(const uint8_t *bank, uint8_t list);
 const uint8_t *stage_effect_fade_list(const uint8_t *bank, uint8_t list);
 const uint8_t *stage_effect_shade_list(const uint8_t *bank, uint8_t list);
@@ -61,5 +63,13 @@ const uint8_t *stage_effect_flash_palettes(const uint8_t *bank);
 const uint8_t *stage_channel_list(const uint8_t *bank, uint8_t list);
 const uint8_t *stage_vram_list(const uint8_t *bank, uint8_t number);
 unsigned stage_copy_list_address(const uint8_t *bank, uint8_t list);
+
+/* Where a stage's overlay keeps the section tables the stage start reads (addresses in the overlay, run at $8000): the list channel's list by
+   section, the section scripts (two a section), the section order, the records of the stage lists, the VRAM runs' lists, and the entry
+   records. */
+typedef struct StageTables {
+    uint16_t lists, scripts, order, records, vram_runs, entries;
+} StageTables;
+StageTables stage_tables(uint8_t stage);
 
 #endif

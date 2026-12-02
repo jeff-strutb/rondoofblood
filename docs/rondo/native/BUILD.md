@@ -872,3 +872,55 @@ Merged and reverted. Four builds: warnings `object/stage2_a.c:27 'load_record_on
 ### Stage 2 slice C (`n-stage2c`, branch tip `373bc1ef`), 2026-12-02
 
 Merged. Headless and Linux builds 0 warnings, links; finder 0; `data_check.py` PASS; Run at 7000 to 7600: exit 0, no new stderr (the kinds are not dispatched yet).
+
+### The development start (`n-kernel`, `9b929780`), 2026-12-02
+
+Merged (with `6435166c`, the Maria wiring). Four builds 0 warnings; finder 0; `data_check.py` PASS. `RONDO_START_STAGE=0`, 300 updates: stage 1's first screen. `RONDO_START_STAGE=2`: hangs in `stage_setup_scroll_second` (`g.raster_effect` $82, `g.column_blocks[0]` 0, `layers.c` column count wraps); sent to n-kernel.
+
+### Stage 2 skeleton, slices A and B, triggers (`n-object`, `397a8aea`), 2026-12-02
+
+Merged (after reverting my two reverts of the earlier tips). Four builds 0 warnings and link; finder 0; `data_check.py` PASS; Run at 7000 to 9000: exit 0, stderr only the file-menu stand-in line. Stage 2 itself is not reachable (see the development start).
+
+### Tile script, gate, stage 2 tile piece (`n-setup`, `c403d594`), 2026-12-02
+
+Merged and reverted. Four builds 0 warnings; finder 0; `data_check.py` FAIL (1): `system/tile_script.c:12: a disc table's address 0xA000u: #define OBJECT_ADDRESS_FIRST 0xA000u` (a disc address outside `data/`).
+
+### Stage 2 slice C wired (`n-stage2c`, `6bf55861`), 2026-12-02
+
+Merged. Four builds 0 warnings and link; finder 0; `data_check.py` PASS. Not on screen: stage 2 does not load yet (the development start hangs in the scroll set-up).
+
+### Maria and the camera routing (`n-front`, `626825c4`), 2026-12-02
+
+Merged and reverted. Headless build: 1 error, 0 warnings: `player/maria_death.c:81:27: 'NULL' undeclared` (the other files compile; the link was not reached). Log `maria-build-errors.txt` (notes).
+
+### The file menu (`n-sound`, `2b99b2a7`), 2026-12-02
+
+Merged and reverted. Headless build (`-k 0`): every file compiles, 0 warnings; link fails: `file_notice.c: undefined reference to 'effect_saved_colours'` (it is on `n-front`'s branch, which does not compile yet: `maria_death.c:81 NULL`). Waits for that landing.
+
+### Stage tables by stage, byte block counter, raster effect 21 (`n-kernel`, `f3912f0d`), 2026-12-02
+
+Merged. Four builds 0 warnings; finder 0; `data_check.py` PASS. `RONDO_START_STAGE=2`, no input, headless: exits 1 before update 300 (stderr: `data: object overlay address outside its two banks or not bound`; 85 x `a VRAM list's source (0000) lies outside its banks`, also `9B86`, `9C1A`, `FF9B`); no shot.
+
+### Maria and the camera routing (`n-front`, `343774ba`), 2026-12-02
+
+Merged (after reverting my revert). Four builds 0 warnings and link; finder 0; `data_check.py` PASS. Draws nothing until `g.character` is 1, so no shot.
+
+### The file menu (`n-sound`, `2b99b2a7`), 2026-12-02
+
+Landed (my revert of its merge reverted; the branch tip was already in). Four builds 0 warnings and link (`effect_saved_colours` now from `n-front`'s tip); finder 0; `data_check.py` PASS. The menu shows only after Run on the title, so no input-free shot.
+
+### Slice B (his), gate, tile piece, tile script (`n-setup`, `7d1f6a54`), 2026-12-02
+
+Merged and reverted. Four builds 0 warnings and link; finder 0; `data_check.py` FAIL: its own compile of `data/*.c` fails to link: `data/stage2_b_tables.c: undefined reference to 'data_bank'` (`data_bank` is `system/scene.c`'s; the data readers must not call it).
+
+### Per-stage list channels and palette effects (`n-kernel`, `73234a24`), 2026-12-02
+
+Merged. Four builds 0 warnings; finder 0; `data_check.py` PASS. `RONDO_START_STAGE=0`, no input, u300: stage 1's first screen (`shots/stage1-u300-73234a24.png`). Also on native: `74e65e6b` (`effect_saved_colours`), via `n-front`'s merge.
+
+### Stage 4 skeleton (`n-object`, `a9057336`), 2026-12-02
+
+Merged. Four builds 0 warnings; finder 0; `data_check.py` PASS. Draws nothing, no shot.
+
+### Stage 4 slice 3 (`n-setup`, `93dd9f3f`), 2026-12-02
+
+Merged. Four builds 0 warnings; finder 0; `data_check.py` PASS. Stage 4 does not start yet from the development start, so no shot. `n-stage2-bt` `7d1f6a54` stays out: `data/stage2_b_tables.c:52` still calls `data_bank`, which `data_check`'s standalone link of `data/*.c` cannot resolve.

@@ -14,4 +14,12 @@ void split_plan_begin(uint8_t effect, uint8_t first_line);
 /* Sends the bands: from each band's line on, its scroll (api.md 3.6). */
 void split_plan_send(void);
 
+/* For the raster effects of the later stages (each in its owner's file, called from split_plan_begin): band `band` of the game's scroll holds
+   from picture line `line` on; the picture line of a compare value (compare less 64); the working band (band 8) takes band `x_from_band`'s X
+   and the given Y (low, high); and the background switched off from `line` (on the last band written there, or a new entry carrying its scroll). */
+void split_band_from(uint32_t line, unsigned band);
+uint32_t split_line_of_compare(unsigned compare);
+void split_work_band(unsigned x_from_band, uint8_t y_lo, uint8_t y_hi);
+void split_layer_off_from(uint32_t line);
+
 #endif

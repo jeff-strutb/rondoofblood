@@ -254,7 +254,7 @@ uint16_t player_next_x(void)
    answered "not zero" in both). */
 static bool wall_stops_him(uint8_t side)
 {
-    PlayerWallProbe probe = player_wall(side);
+    PlayerWallProbe probe = camera_wall(side);
 
     return probe.wall || probe.barred;
 }
@@ -269,7 +269,7 @@ static bool wall_stops_him(uint8_t side)
 bool player_wall_right(void)
 {
     Object *o = richter();
-    PlayerWallProbe wall = player_wall(0);
+    PlayerWallProbe wall = camera_wall(0);
     uint8_t moved, kept;
 
     if (!wall.wall)
@@ -304,7 +304,7 @@ bool player_wall_right(void)
 bool player_wall_left(void)
 {
     Object *o = richter();
-    PlayerWallProbe wall = player_wall(1);
+    PlayerWallProbe wall = camera_wall(1);
     uint8_t moved, kept;
 
     if (!wall.wall)
@@ -472,7 +472,7 @@ void player_move_y_if_moving(void)
     player_move_y();
     if (o->vy_hi & 0x80)
         return;
-    player_floor();
+    camera_floor();
 }
 
 /*

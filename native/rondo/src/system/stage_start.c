@@ -10,6 +10,7 @@
 
 #include "audio/audio.h"
 #include "data/data.h"
+#include "data/system_tables.h"
 #include "system/channels.h"
 #include "system/reset.h"
 #include "system/scene.h"
@@ -18,12 +19,6 @@
 #include "video/video.h"
 
 /* The first stage's layout: the addresses of the tables in its overlay. */
-#define LISTS_BY_SECTION 0x9B86u        /* the list channel's list, a byte a section */
-#define SCRIPTS_BY_SECTION 0x9B8Eu      /* the section's script, two a section (a character each) */
-#define SECTION_ORDER 0x9B90u           /* the section record by the step through the stage */
-#define LIST_RECORDS 0x9B98u            /* the stage lists' records, a word a section */
-#define VRAM_RUN_LISTS 0x9BA0u          /* the VRAM runs' lists, a word a section */
-#define ENTRY_RECORDS 0x9BC2u           /* the section entry records, a word a section */
 #define EFFECT_SECOND_SETUP 0x88CEu     /* a byte by raster effect: non-zero, the effect has a second set-up */
 #define CHARACTER_OFFSETS 0x8A32u       /* the second character's start moved by the first object's kind */
 
@@ -73,7 +68,7 @@ static const uint8_t *record(uint16_t table, unsigned index)
  */
 static void expand_stage_lists(void)
 {
-    const uint8_t *p = record(LIST_RECORDS, g.stage_field_82);
+    const uint8_t *p = record(stage_tables(g.stage).records, g.stage_field_82);
     unsigned destination = 0;
     unsigned step = HEADER_BYTES;
 
@@ -107,7 +102,7 @@ static void expand_stage_lists(void)
  */
 void stage_vram_runs_expand(void)
 {
-    const uint8_t *p = record(VRAM_RUN_LISTS, g.stage_field_82);
+    const uint8_t *p = record(stage_tables(g.stage).vram_runs, g.stage_field_82);
     unsigned y = 0;
 
     memset(g.stage_vram_buffer, 0, sizeof g.stage_vram_buffer);
@@ -136,8 +131,8 @@ void stage_vram_runs_expand(void)
  */
 void stage_lists_start(void)
 {
-    const uint8_t *lists = stage_at(LISTS_BY_SECTION);
-    const uint8_t *scripts = stage_at(SCRIPTS_BY_SECTION);
+    const uint8_t *lists = stage_at(stage_tables(g.stage).lists);
+    const uint8_t *scripts = stage_at(stage_tables(g.stage).scripts);
 
     list_channels_clear();
     if (lists)
@@ -188,7 +183,7 @@ static void clear_scroll_state(void)
  */
 static void load_stage_entry(uint8_t saved_screen, uint8_t saved_x)
 {
-    const uint8_t *p = record(ENTRY_RECORDS, g.stage_field_83);
+    const uint8_t *p = record(stage_tables(g.stage).entries, g.stage_field_83);
     unsigned y = 0;
     uint8_t a;
 
@@ -452,7 +447,7 @@ WaitRun stage_sub_start(void)
         g.fade_active = 0;
         g.game_sub_mode++;
         {
-            const uint8_t *order = stage_at(SECTION_ORDER);
+            const uint8_t *order = stage_at(stage_tables(g.stage).order);
 
             if (order)
                 g.stage_field_86 = order[g.stage_field_82];

@@ -8,6 +8,7 @@
 #include "object/object.h"
 #include "object/stage2.h"
 #include "object/stage2_a.h"
+#include "object/stage2_b.h"
 #include "object/stage2_c.h"
 
 #define KINDS 256u
@@ -62,7 +63,23 @@ static void dispatch(unsigned slot)
     case 0x46: stage2_kind_46(slot); break;
     case 0x48: stage2_kind_48(slot); break;
     case 0x4E: stage2_kind_4e(slot); break;
-    /* slice C: the kinds of the objects' overlay at 051E to 0520 */
+    /* slice B: the kinds of the objects' overlay at 051D to 051E (C000 to C829) */
+    case 0x20: stage2_kind_20(slot); break;
+    case 0x29: stage2_kind_29(slot); break;
+    case 0x2A: stage2_kind_2a(slot); break;
+    case 0x2B: stage2_kind_2b(slot); break;
+    case 0x34: stage2_kind_34(slot); break;
+    case 0x3E: stage2_kind_3e(slot); break;
+    case 0x3F: stage2_kind_3f(slot); break;
+    case 0x40: stage2_kind_40(slot); break;
+    case 0x41: stage2_kind_41(slot); break;
+    case 0x44: stage2_kind_44(slot); break;
+    case 0x4C: stage2_kind_4c(slot); break;
+    case 0x4F: stage2_kind_4f(slot); break;
+    case 0x50: stage2_kind_50(slot); break;
+    case 0x27: stage2_kind_27(slot); break;
+    case 0x28: stage2_kind_28(slot); break;
+    /* slice C: the pieces, bubbles, segmented creature, its shots and the flying head (stage2_c*.c) */
     case 0x2C: stage2_kind_2c(slot); break;
     case 0x2D: stage2_kind_2d(slot); break;
     case 0x2E: stage2_kind_2e(slot); break;
@@ -76,8 +93,6 @@ static void dispatch(unsigned slot)
     case 0x4A: stage2_kind_4a(slot); break;
     case 0x4B: stage2_kind_4b(slot); break;
     case 0x4D: stage2_kind_4d(slot); break;
-    case 0x27: stage2_kind_27(slot); break;
-    case 0x28: stage2_kind_28(slot); break;
     /* the overlay's empty handler (the table names $ABDA) */
     case 0x14: case 0x15: case 0x16: case 0x18: case 0x23: case 0x26:
     case 0x36: case 0x37: case 0x38: case 0x39: case 0x47:

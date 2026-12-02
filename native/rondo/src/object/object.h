@@ -133,6 +133,8 @@ ObjectDistance object_distance_x(unsigned slot);
 ObjectDistance object_distance_y(unsigned slot);
 /* @routine 0047:2FB SideOfPlayer: bit 0 set when the object is left of the player, bit 1 when above. */
 uint8_t object_side_of_player(unsigned slot);
+/* @routine 072A:235 ContactWithPlayer (contact.c): the object as a block he stands on or is pushed by; true when he stands on its top. */
+bool object_contact_with_player(unsigned slot, uint8_t width, uint8_t height);
 /* @routine 0047:557 PlayerDistanceSum: the drop's roll (see sense.c). */
 uint8_t object_player_distance_sum(unsigned slot, bool carry_in);
 
@@ -184,6 +186,7 @@ WaitRun objects_run(void);   /* @routine 0259:000 RunObjects: never waits (WAIT_
 extern const ObjectStage stage1_objects;
 extern const ObjectStage stage2_objects;
 extern const ObjectStage stage4_objects;
+extern const ObjectStage stage5_objects;   /* zStage 5: object/stage5.c */
 void object_kind_20(unsigned slot);   /* @routine 025A:6FC ByState025AAEFC (the stage's sequence object) */
 void object_kind_21(unsigned slot);   /* @routine 025B:148 LoadRecordPlaceByKind */
 void object_kind_22(unsigned slot);   /* @routine 025B:1BC LoadRecordThenStepListByKind */

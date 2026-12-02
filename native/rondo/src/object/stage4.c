@@ -10,6 +10,7 @@
 #include "object/stage2.h"
 #include "object/stage4.h"
 #include "object/stage4_a.h"
+#include "object/stage4_s3.h"
 
 #define KINDS 256u
 
@@ -65,6 +66,13 @@ static void dispatch(unsigned slot)
     /* the stage objects that wait for a hit (stage 2's code: the same bytes) */
     case 0x36: stage2_kind_27(slot); break;
     case 0x43: case 0x4C: stage2_kind_28(slot); break;
+    /* slice 3: the kinds of the objects' overlay at 07DE, $C829 to $D01C (the ghost and ghoul, the bat, the bone, the chain) */
+    case 0x2D: stage4_kind_2d(slot); break;
+    case 0x2E: stage4_kind_2e(slot); break;
+    case 0x2F: stage4_kind_2f(slot); break;
+    case 0x34: stage4_kind_34(slot); break;
+    case 0x35: stage4_kind_35(slot); break;
+    case 0x37: stage4_kind_37(slot); break;
     /* the overlay's empty handler (the table names $AB0C) */
     case 0x14: case 0x15: case 0x16: case 0x18: case 0x41:
         break;

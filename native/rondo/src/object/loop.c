@@ -6,7 +6,6 @@
 #include <stdio.h>
 
 #include "data/object_tables.h"
-#include "data/stage2_c_tables.h"
 #include "object/object.h"
 #include "system/channels.h"
 #include "system/scene.h"
@@ -152,9 +151,12 @@ void objects_stage_bind(unsigned stage, bool secret)
         objects_stage_set(&stage4_objects);
         return;
     }
+    if (stage == 5 && !secret) {
+        objects_stage_set(&stage5_objects);
+        return;
+    }
     if (stage == 2 && !secret) {
         objects_stage_set(&stage2_objects);
-        stage2_c_tables_bind(data_bank(8), data_bank(9));
         return;
     }
     objects_stage_set(0);

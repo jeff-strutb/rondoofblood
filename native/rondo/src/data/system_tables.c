@@ -143,8 +143,18 @@ uint8_t stage_flash_byte(const uint8_t *overlay, unsigned table, unsigned index)
 #define EFFECT_SHADE_POINTER 0x9404u
 #define EFFECT_COLOUR_POINTER 0x9406u
 #define EFFECT_LIST_NEGATIVE 0x89C3u    /* the tables a list number with its top bit set picks from */
-#define EFFECT_FADE_NEGATIVE 0x89E5u
-#define EFFECT_COLOUR_NEGATIVE 0x8A0Du
+/* the tables that differ by stage (stage_effect_select): */
+typedef struct EffectLayout {
+    unsigned fade_negative, colour_negative, vram_second, copy_lists;
+} EffectLayout;
+static const EffectLayout effect_first = { 0x89E5u, 0x8A0Du, 0x901Fu, 0x901Fu };    /* stage 1: sector 0251 */
+static const EffectLayout effect_second = { 0x89DBu, 0x89DDu, 0x9349u, 0x9349u };   /* stage 2: sector 0511 */
+static const EffectLayout *effect_layout = &effect_first;
+
+void stage_effect_select(uint8_t stage)
+{
+    effect_layout = (stage & 0xBFu) == 2 ? &effect_second : &effect_first;   /* the other stages: the first's, until their copies are read */
+}
 #define EFFECT_FLASH_COLOURS 0x8612u
 #define EFFECT_FLASH_PALETTES 0x8692u
 
@@ -178,7 +188,7 @@ const uint8_t *stage_effect_list(const uint8_t *bank, uint8_t list)
 
 const uint8_t *stage_effect_fade_list(const uint8_t *bank, uint8_t list)
 {
-    return effect_pointed(bank, list, EFFECT_FADE_POINTER, EFFECT_FADE_NEGATIVE);
+    return effect_pointed(bank, list, EFFECT_FADE_POINTER, effect_layout->fade_negative);
 }
 
 const uint8_t *stage_effect_shade_list(const uint8_t *bank, uint8_t list)
@@ -190,7 +200,7 @@ const uint8_t *stage_effect_colour(const uint8_t *bank, uint8_t list)
 {
     unsigned carry = (list & 0x40) != 0;
     unsigned step = (uint8_t)(list << 2);
-    unsigned table = (list & 0x80) == 0 ? effect_word(bank, EFFECT_COLOUR_POINTER) : EFFECT_COLOUR_NEGATIVE;
+    unsigned table = (list & 0x80) == 0 ? effect_word(bank, EFFECT_COLOUR_POINTER) : effect_layout->colour_negative;
 
     return effect_place(bank, table + step + carry);
 }
@@ -213,8 +223,6 @@ const uint8_t *stage_effect_flash_palettes(const uint8_t *bank)
 /* ---- the stage's list channels (system/stage_channels.c): sector 0251's tables in bank 4 (`bank`) ---- */
 #define CHANNEL_LISTS_POINTER 0x9800u   /* a word naming the table of the lists a kind 1 channel plays */
 #define VRAM_LIST_POINTER 0x9802u       /* the word naming the table of video-memory lists (numbers below $80) */
-#define VRAM_LIST_SECOND 0x901Fu        /* the overlay's own table for the numbers from $80 */
-#define COPY_LISTS 0x901Fu              /* and the table of the lists a kind 3 channel steps */
 
 const uint8_t *stage_channel_list(const uint8_t *bank, uint8_t list)
 {
@@ -226,11 +234,27 @@ const uint8_t *stage_vram_list(const uint8_t *bank, uint8_t number)
     unsigned index = (uint8_t)(number << 1);
 
     if (number & 0x80)
-        return effect_place(bank, effect_word(bank, VRAM_LIST_SECOND + index));
+        return effect_place(bank, effect_word(bank, effect_layout->vram_second + index));
     return effect_place(bank, effect_word(bank, effect_word(bank, VRAM_LIST_POINTER) + index));
 }
 
 unsigned stage_copy_list_address(const uint8_t *bank, uint8_t list)
 {
-    return effect_word(bank, COPY_LISTS + (uint8_t)(list << 1));
+    return effect_word(bank, effect_layout->copy_lists + (uint8_t)(list << 1));
+}
+
+/* ---- the per-stage tables of the stage start (stage_start.c): where each stage's overlay keeps its section tables. The code is the same
+   in every stage overlay (src/rondo/system/stage_start.c, stage_lists.c, stage_entry.c, stage_vram_runs.c, stage_start_stages.c); the tables
+   follow it at the addresses each overlay's copy names. ---- */
+StageTables stage_tables(uint8_t stage)
+{
+    static const StageTables first = { 0x9B86u, 0x9B8Eu, 0x9B90u, 0x9B98u, 0x9BA0u, 0x9BC2u };    /* stage 1 (024E, 024F) */
+    static const StageTables second = { 0x9C12u, 0x9C1Au, 0x9C20u, 0x9C28u, 0x9C30u, 0x9C71u };   /* stage 2 (050D, 050E, 050F) */
+
+    switch (stage & 0xBFu) {                    /* the second route's bit does not change the overlay */
+    case 2:
+        return second;
+    default:
+        return first;                           /* the other stages' tables are not read yet: the first's, as the stage 1 flow had them */
+    }
 }

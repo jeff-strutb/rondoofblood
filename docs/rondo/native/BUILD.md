@@ -818,3 +818,7 @@ Merged (`object/`, `object_tables` and `cases/object` taken from the branch) and
 ### Per-bank residency and one `data_bank` (`n-harness`, `94983017`), 2026-12-02
 
 Merged. `build.py` exit 0 (29 native files, 26 harness files). `proof.cases`: `unit ProofTwoOverlaysResident: 4 cases, 4 pass, 0 differ, 0 reach outside, 0 unexpected`, `unit_check: 14 cases in 5 units: 10 pass, 2 differ, 2 reach outside; 0 unexpected`, exit 0; math 128214; sound 1494/1494; `StageDemoPadStep` 22272/22272; system+video+menu+hud+player+object `367206 cases in 47 units: all pass`.
+
+### Scroll routines in `scroll_speeds.c` with their cases (`n-kernel`, `da0ee267`), 2026-12-02
+
+Merged and reverted. Headless and Linux builds exit 0, 0 warnings; finder 0; `data_check.py` PASS. The harness build fails: `gen_traps: UNDEFINED scroll_speeds_clear`, `UNDEFINED scroll_speeds_from_bands`, `UNDEFINED scroll_y_from_level_word` (the new system units' native adapters call them and `build.py`'s native source list does not include `system/scroll_speeds.c`).

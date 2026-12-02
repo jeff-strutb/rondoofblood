@@ -55,6 +55,7 @@ WaitRun player_objects(void);
 WaitRun objects_run(void);
 WaitRun stage_ending_step(void);
 WaitRun stage_effects_frame(void);             /* @routine 0251:29F RunScriptSlotsByPause: the stage overlay's palette effects, per frame */
+WaitRun stage_channels_frame(void);            /* @routine 0251:009 RunListChannels0251: the stage overlay's list channels, per frame */
 /* The screen-flash object's four state steps (system/stage_flash.c; the object's kind code calls the one its state table names). */
 void flash_wait_field85_two(unsigned slot);              /* @routine 0720:567 */
 void flash_step_timer(unsigned slot);                    /* @routine 0720:571 */

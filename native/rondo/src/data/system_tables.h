@@ -56,4 +56,10 @@ uint16_t stage_effect_flash_colour(const uint8_t *bank, unsigned index);
 const uint8_t *stage_effect_flash_palettes(const uint8_t *bank);
 
 
+/* The stage's list channels' tables (bank 4 : `bank`): the table of lists a kind 1 channel plays, the video-memory list a number names, and the
+   address of the list of copies a kind 3 channel steps. */
+const uint8_t *stage_channel_list(const uint8_t *bank, uint8_t list);
+const uint8_t *stage_vram_list(const uint8_t *bank, uint8_t number);
+unsigned stage_copy_list_address(const uint8_t *bank, uint8_t list);
+
 #endif

@@ -209,3 +209,28 @@ const uint8_t *stage_effect_flash_palettes(const uint8_t *bank)
 {
     return effect_place(bank, EFFECT_FLASH_PALETTES);
 }
+
+/* ---- the stage's list channels (system/stage_channels.c): sector 0251's tables in bank 4 (`bank`) ---- */
+#define CHANNEL_LISTS_POINTER 0x9800u   /* a word naming the table of the lists a kind 1 channel plays */
+#define VRAM_LIST_POINTER 0x9802u       /* the word naming the table of video-memory lists (numbers below $80) */
+#define VRAM_LIST_SECOND 0x901Fu        /* the overlay's own table for the numbers from $80 */
+#define COPY_LISTS 0x901Fu              /* and the table of the lists a kind 3 channel steps */
+
+const uint8_t *stage_channel_list(const uint8_t *bank, uint8_t list)
+{
+    return effect_place(bank, effect_word(bank, effect_word(bank, CHANNEL_LISTS_POINTER) + (uint8_t)(list << 1)));
+}
+
+const uint8_t *stage_vram_list(const uint8_t *bank, uint8_t number)
+{
+    unsigned index = (uint8_t)(number << 1);
+
+    if (number & 0x80)
+        return effect_place(bank, effect_word(bank, VRAM_LIST_SECOND + index));
+    return effect_place(bank, effect_word(bank, effect_word(bank, VRAM_LIST_POINTER) + index));
+}
+
+unsigned stage_copy_list_address(const uint8_t *bank, uint8_t list)
+{
+    return effect_word(bank, COPY_LISTS + (uint8_t)(list << 1));
+}

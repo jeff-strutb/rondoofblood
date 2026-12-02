@@ -295,3 +295,38 @@ uint8_t sequence_scroll_step_high(unsigned index)
 {
     return object_bytes(SEQUENCE_SCROLL_HIGH)[index];
 }
+
+/* ---- stage 1's boss (kind $27: src/rondo/object/enemies_l8_st12.c, enemies_l8_st24.c, enemies_l8_st27.c) ---- */
+#define BOSS_RANDOM_SCRIPTS 0xB4E9u     /* StartRandomScriptWhenFlagged: four scripts */
+#define BOSS_MARKS 0xB642u              /* StartScriptAtTimerMarks: eight timer values */
+#define BOSS_MARK_SCRIPTS 0xB64Au       /* and the script of each */
+#define BOSS_LIST_MARKS 0xB612u         /* the animation lists the states step */
+#define BOSS_LIST_SPIN_OUT 0xB6A4u
+#define BOSS_LIST_SPIN 0xB6DAu
+#define BOSS_LIST_BURST 0xB79Au
+
+uint8_t boss_random_script(unsigned pick)
+{
+    return object_bytes(BOSS_RANDOM_SCRIPTS)[pick];
+}
+
+uint8_t boss_mark(unsigned index)
+{
+    return object_bytes(BOSS_MARKS)[index];
+}
+
+uint8_t boss_mark_script(unsigned index)
+{
+    return object_bytes(BOSS_MARK_SCRIPTS)[index];
+}
+
+const uint8_t *boss_list(BossList which)
+{
+    switch (which) {
+    case BOSS_LIST_MARKS_STEP: return object_bytes(BOSS_LIST_MARKS);
+    case BOSS_LIST_SPIN_OUT_STEP: return object_bytes(BOSS_LIST_SPIN_OUT);
+    case BOSS_LIST_SPIN_STEP: return object_bytes(BOSS_LIST_SPIN);
+    case BOSS_LIST_BURST_STEP: return object_bytes(BOSS_LIST_BURST);
+    }
+    return object_bytes(BOSS_LIST_SPIN);
+}

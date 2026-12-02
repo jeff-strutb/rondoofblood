@@ -18,17 +18,6 @@
 #define SLOT_END_RELEASE 0x54u
 #define HIT_BREAK 5u                    /* a hit of this much or more breaks the object */
 
-/*
- * @routine 051B:23D LoadRecordA04
- * @routine 051B:76A LoadRecordB04
- * WHAT IT DOES: Loads the object's record.
- * WAITS: no.
- */
-static void load_record_only(unsigned slot)
-{
-    object_load_record(slot);
-}
-
 /* The two objects that break into a piece share the end: the event recorded, the next kind the start argument names, a timer
    of $10, state 0, and the piece the kind says started in a free slot from $50 to $53 at the place. Returns that slot, or -1. */
 static int break_into_piece(unsigned slot, uint8_t piece_kind)

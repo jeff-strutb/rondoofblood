@@ -44,7 +44,6 @@ static void swing_and_drift(Object *o)
     unsigned high = (unsigned)o->work_e + 1u + (low > 0xFFu ? 1u : 0u);
     unsigned sum;
     uint8_t back, difference;
-    unsigned carry;
 
     o->vx_hi = (uint8_t)(product >> 16);
     o->vx_lo = (uint8_t)(product >> 8);
@@ -57,7 +56,6 @@ static void swing_and_drift(Object *o)
     o->x_frac = 0;
     sum = (unsigned)(uint8_t)(g.scroll_x_lo[0] + o->x_lo);
     back = o->work_g;
-    carry = sum >= back ? 1u : 0u;
     difference = (uint8_t)(sum - back);
     o->vx_hi = (uint8_t)(0u - difference);
     o->vx_lo = 0;

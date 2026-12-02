@@ -269,6 +269,24 @@ void stage2_kind_2a(unsigned slot)
 }
 
 /*
+ * @routine 051E:009 FallAndClearBelow051B (this slice's copy: the record's routine is the same code; slice C holds its own)
+ * WHAT IT DOES: Falls by $28 a frame (the Y speed adds $28) and moves on both axes; clears the object when it reaches Y screen 1.
+ * WAITS: no.
+ */
+static void fall_and_clear_below(unsigned slot)
+{
+    Object *o = &g.objects[slot];
+    unsigned sum = (unsigned)o->vy_lo + 0x28u;
+
+    o->vy_lo = (uint8_t)sum;
+    o->vy_hi = (uint8_t)(o->vy_hi + (sum > 0xFFu ? 1u : 0u));
+    object_apply_velocity_y(slot);
+    object_apply_velocity_x(slot);
+    if (o->y_hi == 0x01)
+        object_clear(slot);
+}
+
+/*
  * @routine 051D:7F6 DebrisFall051B
  * WHAT IT DOES: In state 0 loads the record as sprite set 6, frame $37; else falls (FallAndClearBelow).
  * WAITS: no.
@@ -278,7 +296,7 @@ void stage2_kind_4c(unsigned slot)
     Object *o = &g.objects[slot];
 
     if (o->state != 0) {
-        stage2_fall_and_clear_below(slot);
+        fall_and_clear_below(slot);
         return;
     }
     object_load_record(slot);

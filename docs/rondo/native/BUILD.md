@@ -880,3 +880,7 @@ Merged (with `6435166c`, the Maria wiring). Four builds 0 warnings; finder 0; `d
 ### Stage 2 skeleton, slices A and B, triggers (`n-object`, `397a8aea`), 2026-12-02
 
 Merged (after reverting my two reverts of the earlier tips). Four builds 0 warnings and link; finder 0; `data_check.py` PASS; Run at 7000 to 9000: exit 0, stderr only the file-menu stand-in line. Stage 2 itself is not reachable (see the development start).
+
+### Tile script, gate, stage 2 tile piece (`n-setup`, `c403d594`), 2026-12-02
+
+Merged and reverted. Four builds 0 warnings; finder 0; `data_check.py` FAIL (1): `system/tile_script.c:12: a disc table's address 0xA000u: #define OBJECT_ADDRESS_FIRST 0xA000u` (a disc address outside `data/`).

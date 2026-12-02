@@ -731,3 +731,7 @@ Merged (`c501971d`). Builds 0 warnings both, finder 0, `data_check.py` PASS, har
 ### Object kinds `$2E`, `$31`, `$2A` and gravity (`n-object`, `fb4d23c4`), 2026-12-02
 
 Merged (`object/` and `object_tables` equal the branch). Builds 0 warnings both, finder 0, `data_check.py` PASS, harness green (proof 6, math 128214, sound 1494/1494, system+video+menu+hud 234644 pass).
+
+### The player unit group (`n-front` cases `04434fcb`, `n-harness` wiring), 2026-12-02
+
+Both merged (`7f4e8f48`). `build.py` exit 0 (29 native files, 23 harness files). `unit_check` over system, video, menu, hud and player cases, with proof 6, math 128214 and sound 1494/1494 unchanged: **`273332 cases in 35 units: 273332 pass, 0 differ, 0 reach outside; 0 unexpected`**; `RichterReadPad` 34,580, `RichterClearPadOverrides` 1,009, `RichterFaceByPad` 1,018, `RichterNoteItemPress` 2,081 cases, all pass.

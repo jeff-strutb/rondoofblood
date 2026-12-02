@@ -241,7 +241,8 @@ def main():
         if len(srcs) < 2:
             continue
         stubs = [s for s in srcs if s.endswith("_stubs.c")]
-        keep = [s for s in srcs if s not in stubs] or stubs[:1]
+        keep = [s for s in srcs if s not in stubs] or \
+               [s for s in stubs if os.path.basename(s).startswith("services_")] or stubs[:1]
         for s in stubs:
             if s not in keep:
                 renames.setdefault(s, []).append(sym)
@@ -273,7 +274,7 @@ def main():
     objs.append(traps_o)
 
     exe = os.path.join(OUT, "unit_check")
-    run([CC, "-o", exe] + objs, "link")
+    run([CC, "-o", exe] + objs + wrap_flags, "link")
     print(f"build: {os.path.relpath(exe, TOP)} linked: {len(record)} record files unedited, {len(rest)} traps "
           f"({', '.join(rest[:12])}{' ...' if len(rest) > 12 else ''})")
 

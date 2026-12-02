@@ -150,7 +150,8 @@ case file or the setup.
    - `unit ProofTwoOverlaysResident: 4 cases, 4 pass, 0 differ, 0 reach outside, 0 unexpected`: the player overlay
      (`01B9-01C0@6D+6E`) and stage 04's (`stage:04@70+71`) resident together; with banks 6D and 6E mapped two player
      routines read the disc's bytes, and with 70 and 71 mapped two stage routines do (neither overwrote the other)
-   - `unit_check: 14 cases in 5 units: 10 pass, 2 differ, 2 reach outside; 0 unexpected`, exit 0.
+   - `unit ProofServiceSound: 3 cases, 2 pass, 1 differ, 0 reach outside, 0 unexpected` (logged services, below)
+   - `unit_check: 17 cases in 6 units: 12 pass, 3 differ, 2 reach outside; 0 unexpected`, exit 0.
 
    This is the proof that a wrong native routine is caught and a trapped reach is reported, not passed.
 3. **Math**, stage 3's `math` compared in full: `unit_check: 128214 cases in 11 units: 128214 pass, 0 differ, 0 reach
@@ -257,6 +258,38 @@ A routine reaches a routine of its own overlay through `routine_at`/`resident_at
 resident; a routine of another stage's overlay is not there, so a call to it ends the case as "reaches outside". The
 stage overlay's own bank (`$6B` at $8000) is made resident by the same `stage:NN` where the csv files code there; map it
 with `map 4 6B`.
+
+## Logged services
+
+A routine of the game sometimes calls a service of the game's own that the harness cannot run and that is neither
+hardware nor the card: a sound request (`SoundCommand` drives the sound driver, in banks and ports no case holds). The case
+would end "reaches outside". Such a call is **logged instead, on both sides, and the two logs are compared in order**
+beside the fields (a difference is `service call N: record sound(22, ...), native sound(23)` or "record made N calls,
+native M"). The record's function is wrapped at link time (`-Wl,--wrap=SYMBOL`: its callers in other files reach a
+wrapper that logs the arguments and returns zero of its result type, and runs nothing: what a caller reads of the result,
+such as a struct's flags, is not modelled); the native function is answered by a stub that logs, unless a real native
+source defines it, in which case that runs. A group's own no-op stub of the same function is set aside in favour of
+the logging one (the build says so). A call made from the same file that defines the function is not wrapped, so a
+case that reaches it that way still ends "reaches outside", named. Hardware, the card and original code stay trapped.
+
+`services.csv` lists them (`id,record_symbol,record_log,native_symbol,native_log,what`; the log is up to four C
+expressions over the parameters `p0`, `p1`... of the wrapper or the stub, separated by `;`). To add one, add a row (the
+record's prototype is found in its headers, the native's in `native/rondo/src`'s, integer and bool parameters only) and
+tell the verifier. Logged now:
+
+| Service | Record routine | Native counterpart | What is logged |
+|---|---|---|---|
+| sound | `SoundCommand` (0043:393) | `sound_play(command)` | the command |
+| sound | `SoundStopAll` (0043:33F) | `sound_stop_all()` | $FF |
+| sound | (the record asks it as `SoundCommand($FE)`) | `sound_fade_music()` | $FE |
+| sound | (the record asks them as `SoundCommand($FD / $FC)`) | `sound_balance(second_table)` | $FD or $FC |
+
+Not logged yet (add a row when a kind's case needs one): the CD audio calls (`CdPlayOnce`, `CdPlayRepeat`... against
+`music_track`...), the ADPCM calls, script starts and list-channel starts (these are state routines the system group
+runs on both sides and compares by field, not by log, unless a case's side cannot run one).
+
+Proof: `ProofServiceSound` in `cases/proof.cases`: the record's `SoundCommand` against the native `sound_play`, three cases
+(two the same, one with a different command that must differ).
 
 ## The player units and the stage map
 

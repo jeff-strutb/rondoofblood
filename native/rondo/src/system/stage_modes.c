@@ -6,6 +6,7 @@
 #include "audio/audio.h"
 #include "data/data.h"
 #include "data/system_tables.h"
+#include "system/dev_start.h"
 #include "system/mode.h"
 #include "system/overlay.h"
 #include "system/reset.h"
@@ -72,6 +73,16 @@ WaitRun mode_stage_load(void)
     static uint8_t at;
     WaitRun run;
 
+    if (at == 0 && dev_start_take()) {
+        dev_start_apply();                          /* what the file menu's leave step would have left, for RONDO_START_STAGE */
+        at = 6;
+    }
+    if (at == 6) {
+        run = game_reset();                         /* the stand-in file menu's own blank */
+        if (run == WAIT_ON)
+            return run;
+        at = 4;
+    }
     if (at == 0) {
         run = overlay_entry(OVERLAY_STAGE_LOAD);
         if (run == WAIT_ON)

@@ -19,7 +19,4 @@ void stage2_kind_4c(unsigned slot);     /* @routine 051D:7F6 DebrisFall */
 void stage2_kind_4f(unsigned slot);     /* @routine 051D:302 FallingRubble */
 void stage2_kind_50(unsigned slot);     /* @routine 051D:3C2 RisingPuff */
 
-/* Slice C's (stage2_c.c): the record's FallAndClearBelow (051E:009), which $4C's debris uses. */
-void stage2_fall_and_clear_below(unsigned slot);
-
 #endif

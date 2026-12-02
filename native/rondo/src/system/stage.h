@@ -69,7 +69,7 @@ void stage_lists_start(void);                   /* @routine 024E:0B1 StartStageL
 void stage_vram_runs_expand(void);              /* @routine 024E:082 ExpandStageVramRuns */
 WaitRun stage_init(void);                       /* @routine 024E:0EC InitStage */
 void stage_spawn_rows01(void);                  /* @routine 024E:353 */
-void stage_spawn_rows34(void);                  /* @routine 024E:798 */
+void stage_spawn_rows_34(void);                  /* @routine 024E:798 */
 void stage_objects_set_up(void);                /* @routine 024E:25F SetUpStageObjects */
 
 /* ---- wanted from n-front: the player program's vectors the stage flow calls (the player's own names) ---- */

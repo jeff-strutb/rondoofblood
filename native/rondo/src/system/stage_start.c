@@ -327,7 +327,7 @@ void stage_spawn_rows01(void)
  * WHAT IT DOES: Unless g.stage_flags_8e's bit 0 is set, spawns rows 3 and 4, backs the two anchor objects' high position bytes
  * off by one, gives them speed 4 and a hold of $20, and sets the time-slowing mode to 2.
  */
-void stage_spawn_rows34(void)
+void stage_spawn_rows_34(void)
 {
     if (g.stage_flags_8e & FIELD8E_SKIP_SECOND_PAIR)
         return;
@@ -418,7 +418,7 @@ WaitRun stage_sub_start(void)
     if (at == 2) {
         player_start();                             /* the player program's start (RichterStart), the vector at its third entry */
         stage_spawn_rows01();
-        stage_spawn_rows34();
+        stage_spawn_rows_34();
         stage_objects_set_up();
         g.paused = 0;
         g.fade_active = 0;

@@ -31,4 +31,12 @@ bool scene_step_banks(unsigned scene, unsigned index, uint8_t banks[3]);
 /* Up to `max` bytes of the resident kernel from the address a pointer of the kernel's own tables holds. */
 unsigned kernel_bytes(uint16_t address, uint8_t *out, unsigned max);
 
+
+/* The stage ending's tables in the first stage's overlay (`overlay` its bank at the overlay's first address): the byte `index` of the
+   table of speeds, of timers, or of the fade rows (4 bytes a row: VRAM address, columns, step), and the offset `index` (0 to 7) of
+   the mask buffer's cells one masking step touches. 0 past the bank. */
+enum { ENDING_SPEEDS, ENDING_TIMERS, ENDING_FADE };
+uint8_t stage_ending_byte(const uint8_t *overlay, unsigned table, unsigned index);
+uint8_t stage_mask_offset(const uint8_t *overlay, unsigned index);
+
 #endif

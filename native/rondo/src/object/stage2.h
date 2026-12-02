@@ -7,4 +7,8 @@
 
 #include "object/object.h"
 
+/* wanted: the tile script a stage runs to redraw part of the map (src/rondo/system/tile_script.c DrawTileScript); weak stand-in in
+   object/wanted.c until its owner converts it. */
+void draw_tile_script(uint8_t item, uint8_t group);
+
 #endif

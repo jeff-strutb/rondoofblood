@@ -22,6 +22,10 @@ void object_tables_bind(const uint8_t *(*bank_of)(uint8_t bank));
 /* Chooses the copy of the overlay whose stream places the readers use (stage_section, the stream's banks). */
 void object_tables_overlay(ObjectOverlay overlay);
 
+/* The bytes of the objects' overlay from `address` ($A000 to $DFFF: banks 8 and 9) for the stage tables' readers in data/ (the
+   stage 2 kinds' tables); a place never leaves data/. */
+const uint8_t *overlay_bytes(uint16_t address);
+
 /* ---- the object records (LoadObjectRecord, src/rondo/object/spawn.c:0047:0E6) ---- */
 /* The twelve bytes the stage overlay holds for an object of `kind` (from 1), as the loader unpacked them. */
 typedef struct ObjectRecord {

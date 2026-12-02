@@ -193,6 +193,11 @@ static const uint8_t *object_bytes(uint16_t address)
     return bank_image((uint8_t)bank) + (address & (BANK_WINDOW_BYTES - 1u));
 }
 
+const uint8_t *overlay_bytes(uint16_t address)
+{
+    return object_bytes(address);
+}
+
 #define KIND21_FRAMES 0xB17Eu           /* LoadRecordPlaceByKind: the frame by start_arg */
 #define KIND21_Y 0xB180u                /* and the Y low byte */
 #define KIND22_LISTS 0xB1F5u            /* LoadRecordThenStepListByKind: a word per entry (two per start_arg, then two more) */

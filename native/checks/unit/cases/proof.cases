@@ -1,4 +1,4 @@
-# The harness's own proof (PLAN stage 2). Expected: 10 cases in 4 units, 6 pass, 2 differ, 2 reach outside, 0 unexpected,
+# The harness's own proof (PLAN stage 2). Expected: 14 cases in 5 units, 10 pass, 2 differ, 2 reach outside, 0 unexpected,
 # exit 0. See unit_proof.c for what each unit plants.
 
 # A native routine that takes 8 bits of the word where the original takes 9: caught when bit 8 matters, and not otherwise.
@@ -26,3 +26,15 @@ curated routine=0
 curated routine=1
 curated routine=2
 curated routine=3
+
+# Two overlays resident together, each in its own banks: the player overlay (sectors 01B9 to 01C0: four sectors in bank 6D
+# at $A000 and four in bank 6E at $C000) and stage 04's (banks 70 and 71), the spec naming the banks each is limited to.
+# Which is read depends on the mapping the case sets; the player's routines first, then the stage's with the mapping changed.
+unit ProofTwoOverlaysResident
+resident kernel,01B9-01C0@6D+6E,stage:04@70+71
+map 5 6D 6 6E
+curated routine=4
+curated routine=5
+map 5 70 6 71
+curated routine=0
+curated routine=2

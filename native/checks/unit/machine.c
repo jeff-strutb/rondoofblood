@@ -159,6 +159,11 @@ void wr8(uint16_t addr, uint8_t value)
     p[addr & 0x1FFFu] = value;
 }
 
+uint8_t *machine_bank_memory(uint8_t bank)
+{
+    return bank_ptr(bank);
+}
+
 uint8_t machine_peek(uint8_t bank, uint16_t addr)
 {
     uint8_t *p = bank_ptr(bank);
@@ -379,6 +384,19 @@ static int place(unsigned sector, uint8_t bank, unsigned offset)
     return 0;
 }
 
+static unsigned filter_bank[8];                 /* the banks a spec token is limited to (NAME@6D+6E), none: all */
+static unsigned filter_count;
+
+static int bank_allowed(unsigned bank)
+{
+    if (filter_count == 0)
+        return 1;
+    for (unsigned i = 0; i < filter_count; i++)
+        if (filter_bank[i] == bank)
+            return 1;
+    return 0;
+}
+
 /* Every row of the table for a sector goes into its bank at its base (a sector that runs in two banks is placed in both). */
 static int load_table_sector(unsigned sector)
 {
@@ -387,13 +405,13 @@ static int load_table_sector(unsigned sector)
     for (unsigned i = 0; i < resident_count; i++) {
         const ResidentSector *r = &resident_table[i];
 
-        if (r->sector != sector)
+        if (r->sector != sector || !bank_allowed(r->bank))
             continue;
         if (place(sector, r->bank, (unsigned)r->base & 0x1FFFu) != 0)
             return -1;
         found = 1;
     }
-    return found ? 0 : fail("sector %04X: no filed code there (not in overlay_sectors.csv)", sector);
+    return found ? 0 : fail("sector %04X: no filed code there in the banks asked (overlay_sectors.csv and the tags)", sector);
 }
 
 /* Every sector with a file whose name has `text` (stage:NN is "stageNN_"). */
@@ -404,7 +422,7 @@ static int load_by_file(const char *text)
     for (unsigned i = 0; i < resident_count; i++) {
         const ResidentSector *r = &resident_table[i];
 
-        if (!strstr(r->files, text))
+        if (!strstr(r->files, text) || !bank_allowed(r->bank))
             continue;
         if (place(r->sector, r->bank, (unsigned)r->base & 0x1FFFu) != 0)
             return -1;
@@ -421,6 +439,17 @@ int machine_resident(const char *spec)
     error_text[0] = '\0';
     snprintf(buf, sizeof buf, "%s", spec);
     for (tok = strtok_r(buf, ",", &save); tok; tok = strtok_r(NULL, ",", &save)) {
+        char *at = strchr(tok, '@');
+
+        filter_count = 0;
+        if (at && !strchr(at, ':')) {           /* SECTORS@6D+6E: only the rows of those banks */
+            *at = '\0';
+            for (char *b = at + 1; *b && filter_count < 8;) {
+                filter_bank[filter_count++] = (unsigned)strtoul(b, &b, 16);
+                if (*b == '+')
+                    b++;
+            }
+        }
         if (strchr(tok, '@')) {
             /* "4D+12@75:8000": 12 sectors from 4D laid end to end from $8000 in bank 75, on into the next banks */
             unsigned first, count, bank, addr;

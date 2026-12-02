@@ -179,6 +179,10 @@ def main():
                     files.append("object/object.c")
                     if os.path.exists(os.path.join(native_src, "object", "wanted.c")):
                         files.append("object/wanted.c")
+            extra = os.path.join(here_cases, name, "sources.txt")       # the group's writer adds sources here
+            if os.path.exists(extra):
+                files += [ln.strip() for ln in open(extra, encoding="utf-8")
+                          if ln.strip() and not ln.lstrip().startswith("#") and ln.strip() not in files]
             srcs = [os.path.join(native_src, f) for f in files]
             missing = [s for s in srcs if not os.path.exists(s)]
             if missing:
@@ -190,6 +194,8 @@ def main():
             native += [s for s in srcs if s not in native]
             groups.append(name)
             record_side_extra.append(rec_c)
+    if "hud" in groups or "player" in groups:      # data_bank over the machine's own banks (scene.c is not linked)
+        harness.append(os.path.join(HERE, "native_data_bank.c"))
     jobs = [(s, obj("rec", s)) for s in record] + [(s, obj("nat", s)) for s in native] + \
            [(s, obj("har", s)) for s in harness]
 
@@ -198,7 +204,7 @@ def main():
             return RECORD_BASE + RECORD_INC + RECORD_RENAMES.get(os.path.relpath(src, TOP), [])
         if src in native:
             return BASE + NATIVE_INC + npce_inc
-        if src.endswith("_native.c") or src.endswith("_stubs.c") or src.endswith("fieldmap.gen.c"):
+        if src.endswith("_native.c") or src.endswith("_stubs.c") or src.endswith("native_data_bank.c") or src.endswith("fieldmap.gen.c"):
             return BASE + ["-I", HERE] + NATIVE_INC + npce_inc       # the native headers only
         if src.endswith("npce_shim.c"):
             return BASE + ["-I", HERE] + npce_inc

@@ -5,7 +5,6 @@
 #include <stdio.h>
 #include <stdlib.h>
 
-#include "data/data_internal.h"
 #include "data/object_tables.h"
 
 #define BANK_STAGE_OVERLAY 3u           /* the stage overlay's bank (hex 6B), mapped at $8000 */
@@ -485,27 +484,4 @@ const uint8_t *fireball_list(FireballList which)
 uint8_t fireball_hit_value(unsigned pick)
 {
     return object_bytes(FIREBALL_HIT_VALUES)[pick];
-}
-
-/* ---- the objects' terrain lookups (TerrainLookupB, 024F:5AB, and the probes of src/rondo/object/sensing.c) ---- */
-#define OBJECT_PROBES 0xC11Fu           /* this overlay's table: a word per probe, each pointing to four columns of four bytes */
-#define PROBE_COLUMN_BYTES 4u
-#define PROBE_ABSENT 0x80u              /* a column whose X offset high byte is this reads as nothing */
-#define WALL_PUSH_TABLE 0x62C3u         /* the resident kernel's: pixels out of a wall by depth */
-
-ProbeColumn object_probe_column(unsigned probe, unsigned column)
-{
-    const uint8_t *entry = object_bytes((uint16_t)(OBJECT_PROBES + 2u * (uint8_t)probe));
-    const uint8_t *c = object_bytes((uint16_t)(entry[0] | entry[1] << 8)) + column * PROBE_COLUMN_BYTES;
-    ProbeColumn p;
-
-    p.present = c[1] != PROBE_ABSENT;
-    p.dx = (uint16_t)(c[0] | c[1] << 8);
-    p.dy = (uint16_t)(c[2] | c[3] << 8);
-    return p;
-}
-
-uint8_t wall_push_pixels(uint8_t depth)
-{
-    return kernel8(WALL_PUSH_TABLE + depth);
 }

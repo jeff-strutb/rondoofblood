@@ -18,6 +18,13 @@
 #define BOSS_FLASH_CELL_TABLE 0x8D0Du   /* BossFlashAddresses: a word each */
 #define BOSS_FLASH_MASK_TABLE 0x8D1Du   /* BossFlashMasks: by the flash's step */
 
+#define WALK_SCROLL_STEPS 0x843Cu       /* WalkScrollStepByRoute */
+#define WALK_PLAYER_STEPS 0x843Eu       /* WalkPlayerStepByRoute */
+#define WALK_STOP_X 0x8440u             /* WalkStopXByRoute */
+
+#define START_FRAMES 0x8456u            /* the player's frame at a start, by character */
+#define SECTION_ORDER 0x9B90u           /* the section record by the step through the stage */
+
 #define STAGE_SECOND_WINDOW 0xC000u     /* where it was mapped */
 #define TILE_ROWS 0xC534u               /* StageTileRows: rows of five bytes in that bank */
 #define STEP_PAIR_MASK 0xFEu            /* the step's address is by the step rounded down to even */
@@ -94,4 +101,29 @@ uint16_t hud_boss_flash_cell(unsigned index)
 uint8_t hud_boss_flash_mask(unsigned step)
 {
     return overlay_byte((uint16_t)(BOSS_FLASH_MASK_TABLE + (step & 7)));
+}
+
+uint8_t hud_walk_scroll_step(unsigned route)
+{
+    return overlay_byte((uint16_t)(WALK_SCROLL_STEPS + route));
+}
+
+uint8_t hud_walk_player_step(unsigned route)
+{
+    return overlay_byte((uint16_t)(WALK_PLAYER_STEPS + route));
+}
+
+uint8_t hud_walk_stop_x(unsigned index)
+{
+    return overlay_byte((uint16_t)(WALK_STOP_X + index));
+}
+
+uint8_t hud_start_frame(unsigned character)
+{
+    return overlay_byte((uint16_t)(START_FRAMES + (character & 1)));
+}
+
+uint8_t hud_section_order(unsigned step)
+{
+    return overlay_byte((uint16_t)(SECTION_ORDER + step));
 }

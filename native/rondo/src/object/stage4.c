@@ -49,6 +49,9 @@ static void dispatch(unsigned slot)
     case 0x1B: case 0x1C: case 0x1D: case 0x1E: object_kind_debris(slot); break;
     case 0x1F: item_score_marker(slot); break;
     /* slice 1: the objects' overlay at 07DA to 07DB */
+    case 0x20: stage4_kind_20(slot); break;
+    case 0x21: stage4_kind_21(slot); break;
+    case 0x22: stage4_kind_22(slot); break;
     case 0x3E: stage4_kind_3e(slot); break;
     case 0x3F: stage4_kind_3f(slot); break;
     case 0x42: stage4_kind_42(slot); break;

@@ -10,6 +10,8 @@
 #include "object/object.h"
 #include "object/stage2.h"
 #include "object/stage5.h"
+#include "object/stage5_b1.h"
+#include "object/stage5_b2.h"
 
 #define KINDS 256u
 
@@ -51,6 +53,13 @@ static void dispatch(unsigned slot)
     /* the stage overlay's two trigger objects: the same bytes as stage 2's (sectors 092E and 050E) */
     case 0x23: stage2_kind_27(slot); break;
     case 0x25: stage2_kind_28(slot); break;
+    /* stage05_objects_b: kinds $26 to $2E */
+    case 0x26: stage5_kind_26(slot); break;
+    case 0x28: stage5_kind_28(slot); break;
+    case 0x2A: stage5_kind_2a(slot); break;
+    case 0x2B: stage5_kind_2b(slot); break;
+    case 0x2C: stage5_kind_2c(slot); break;
+    case 0x2E: stage5_kind_2e(slot); break;
     /* stage05_objects_e: the lift platform, drops, doors and fish */
     case 0x30: stage5_kind_30(slot); break;
     case 0x3D: stage5_kind_3d(slot); break;

@@ -924,3 +924,7 @@ Merged. Four builds 0 warnings; finder 0; `data_check.py` PASS. Draws nothing, n
 ### Stage 4 slice 3 (`n-setup`, `93dd9f3f`), 2026-12-02
 
 Merged. Four builds 0 warnings; finder 0; `data_check.py` PASS. Stage 4 does not start yet from the development start, so no shot. `n-stage2-bt` `7d1f6a54` stays out: `data/stage2_b_tables.c:52` still calls `data_bank`, which `data_check`'s standalone link of `data/*.c` cannot resolve.
+
+### Stage 5 objects start (`n-stage2c`, `ec95fc42`), 2026-12-02
+
+Merged. Four builds 0 warnings; finder 0; `data_check.py` PASS.

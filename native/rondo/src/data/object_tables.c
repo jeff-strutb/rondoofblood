@@ -198,6 +198,11 @@ const uint8_t *overlay_bytes(uint16_t address)
     return object_bytes(address);
 }
 
+uint8_t stage_overlay_byte(uint16_t address)
+{
+    return bank_byte(BANK_STAGE_OVERLAY, address);
+}
+
 #define KIND21_FRAMES 0xB17Eu           /* LoadRecordPlaceByKind: the frame by start_arg */
 #define KIND21_Y 0xB180u                /* and the Y low byte */
 #define KIND22_LISTS 0xB1F5u            /* LoadRecordThenStepListByKind: a word per entry (two per start_arg, then two more) */

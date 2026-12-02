@@ -82,6 +82,20 @@ void player_check_item_hearts(void);
 /* @routine 01BB:7DD RichterNoteItemPress: notes that the item button was pressed. */
 void player_note_item_press(void);
 
+/* ---- wanted from n-object (object/object.h, not in this tree yet): declared here once, for every file of player/ ---- */
+/* ClearObject: the slot emptied. */
+void object_clear(unsigned slot);
+/* @routine ObjectApplyVelocityX / Y: the object moved by its X (Y) speed. */
+void object_apply_velocity_x(unsigned slot);
+void object_apply_velocity_y(unsigned slot);
+/* The object's X (Y) speed negated. */
+void object_negate_velocity_x(unsigned slot);
+void object_negate_velocity_y(unsigned slot);
+/* The first empty slot from `first` up to (not including) `end`: its number, or -1 when none is free. */
+int object_find_free(unsigned first, unsigned end);
+/* StartDebrisBurst (and Richter's copy RichterStartDebrisBurst): the burst of debris at the object in `slot`. */
+void start_debris_burst(unsigned slot, unsigned timer);
+
 /* Hearts less a cost, in BCD (the processor's decimal subtract). */
 uint8_t player_bcd_subtract(uint8_t hearts, uint8_t cost);
 

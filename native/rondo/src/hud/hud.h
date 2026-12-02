@@ -64,6 +64,9 @@ WaitRun stage_sequence_step(void);
  */
 WaitRun stage_gauge_frame(void);
 
+/* Gives data/hud_tables the stage's overlay and second bank; every entry point that reads a table does it first. */
+void hud_bind(void);
+
 /* ---- the demo's pad (demo.c) ---- */
 
 /* The demo's record starts at `address`, as the stage's start set the original's script pointer ($C20D in the first

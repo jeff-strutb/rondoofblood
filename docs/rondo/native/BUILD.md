@@ -814,3 +814,7 @@ Merged (`system/stage_ending.c`, `stage_spawn_rows_34`). Builds 0 warnings both,
 ### `n-object` `1612aa37` (terrain probes with the 24-unit object group), 2026-12-02
 
 Merged (`object/`, `object_tables` and `cases/object` taken from the branch) and reverted. Headless and Linux builds: exit 0, 0 warnings (the `ObjectProbeColumn` rename cleared the clash); `npce-find-hardware` `0 nothing found`; `data_check.py` PASS. The harness build fails with the new group: `gen_traps: UNDEFINED _GLOBAL_OFFSET_TABLE_: no prototype in the record's headers; the machine's interface lacks it` (the only object that names it: `build/rondo/unit/har/native_checks_unit_cases_object_unit_object_native.c.o`), and, with `n-data`'s `unit_object*.c` put back around `n-object`'s extra files, `link failed: multiple definition of data_bank` (`cases/object/object_stubs.c:18` against the HUD group's stub) and of `list_channel_start`. Reverted (the previous `cases/object`, 12 units, 93874 cases, builds and passes).
+
+### Per-bank residency and one `data_bank` (`n-harness`, `94983017`), 2026-12-02
+
+Merged. `build.py` exit 0 (29 native files, 26 harness files). `proof.cases`: `unit ProofTwoOverlaysResident: 4 cases, 4 pass, 0 differ, 0 reach outside, 0 unexpected`, `unit_check: 14 cases in 5 units: 10 pass, 2 differ, 2 reach outside; 0 unexpected`, exit 0; math 128214; sound 1494/1494; `StageDemoPadStep` 22272/22272; system+video+menu+hud+player+object `367206 cases in 47 units: all pass`.

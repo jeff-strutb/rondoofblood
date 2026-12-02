@@ -896,3 +896,7 @@ Merged and reverted. Headless build: 1 error, 0 warnings: `player/maria_death.c:
 ### The file menu (`n-sound`, `2b99b2a7`), 2026-12-02
 
 Merged and reverted. Headless build (`-k 0`): every file compiles, 0 warnings; link fails: `file_notice.c: undefined reference to 'effect_saved_colours'` (it is on `n-front`'s branch, which does not compile yet: `maria_death.c:81 NULL`). Waits for that landing.
+
+### Stage tables by stage, byte block counter, raster effect 21 (`n-kernel`, `f3912f0d`), 2026-12-02
+
+Merged. Four builds 0 warnings; finder 0; `data_check.py` PASS. `RONDO_START_STAGE=2`, no input, headless: exits 1 before update 300 (stderr: `data: object overlay address outside its two banks or not bound`; 85 x `a VRAM list's source (0000) lies outside its banks`, also `9B86`, `9C1A`, `FF9B`); no shot.

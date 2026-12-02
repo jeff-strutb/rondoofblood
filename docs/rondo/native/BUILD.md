@@ -884,3 +884,7 @@ Merged (after reverting my two reverts of the earlier tips). Four builds 0 warni
 ### Tile script, gate, stage 2 tile piece (`n-setup`, `c403d594`), 2026-12-02
 
 Merged and reverted. Four builds 0 warnings; finder 0; `data_check.py` FAIL (1): `system/tile_script.c:12: a disc table's address 0xA000u: #define OBJECT_ADDRESS_FIRST 0xA000u` (a disc address outside `data/`).
+
+### Stage 2 slice C wired (`n-stage2c`, `6bf55861`), 2026-12-02
+
+Merged. Four builds 0 warnings and link; finder 0; `data_check.py` PASS. Not on screen: stage 2 does not load yet (the development start hangs in the scroll set-up).

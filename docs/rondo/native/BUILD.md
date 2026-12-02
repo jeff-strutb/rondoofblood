@@ -1000,3 +1000,7 @@ Merged. Four builds 0 warnings; finder 0; `data_check.py` PASS.
 ### Stage 6, 7 and 8 skeletons (`n-object`, `4dac5e4b`), 2026-12-02
 
 Merged. Four builds 0 warnings; finder 0; `data_check.py` PASS.
+
+### Section tables for every stage (`n-kernel`, `76ff38b0`), 2026-12-02
+
+Merged (that commit alone, not the branch tip). Four builds 0 warnings; finder 0; `data_check.py` PASS.

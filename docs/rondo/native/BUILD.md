@@ -952,3 +952,7 @@ Merged. Four builds 0 warnings; finder 0; `data_check.py` PASS.
 ### Stage 5 piece B (`n-front`, `8f1beafc`), 2026-12-02
 
 Merged. Four builds 0 warnings; finder 0; `data_check.py` PASS.
+
+### Stage 4 slice 2, parts 2-5 (`n-stage2c`, `368f581a`), 2026-12-02
+
+Merged. Four builds 0 warnings; finder 0; `data_check.py` PASS (`stage4_bounce_off_walls_high` is slice 1's routine; no duplicate symbol).

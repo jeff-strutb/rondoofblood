@@ -131,6 +131,8 @@ extern const Unit *const menu_units[];       /* cases/menu/unit_menu.c (HAVE_MEN
 extern const unsigned menu_unit_count;
 extern const Unit *const hud_units[];        /* cases/hud/unit_hud.c (HAVE_HUD) */
 extern const unsigned hud_unit_count;
+extern const Unit *const player_units[];     /* cases/player/unit_player.c (HAVE_PLAYER) */
+extern const unsigned player_unit_count;
 extern const Unit *const proof_units[];
 extern const unsigned proof_unit_count;
 

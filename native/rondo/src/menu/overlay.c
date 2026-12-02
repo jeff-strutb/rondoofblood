@@ -5,11 +5,12 @@
 #include <stdint.h>
 
 #include "menu/cutscene.h"
+#include "menu/ending.h"
 #include "menu/menu.h"
 #include "menu/menu_internal.h"
 #include "system/overlay.h"
 
-enum { SCENE_MENU_A = 4 };              /* the scene whose first read is the title and attract overlay */
+enum { SCENE_MENU_A = 4, SCENE_ENDING = 7 };              /* the scene whose first read is the title and attract overlay */
 
 /*
  * @routine 00C1:000 TitleEntry
@@ -31,7 +32,11 @@ static const Overlay title_overlay = {
 
 const Overlay *scene_overlay_entries(uint8_t scene)
 {
-    return scene == SCENE_MENU_A ? &title_overlay : cutscene_overlay(scene);
+    if (scene == SCENE_MENU_A)
+        return &title_overlay;
+    if (scene == SCENE_ENDING)
+        return ending_overlay(scene);
+    return cutscene_overlay(scene);
 }
 
 /*

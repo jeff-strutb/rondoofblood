@@ -719,3 +719,7 @@ Merged (`a93f2977`; `object/` and `object_tables` equal the branch). Headless an
 
 Merged (`72f17550`, 41 files: the Richter first drop re-applied and `player/wanted_standins.c`). Headless and Linux builds: compile and **link**, exit 0, 0 warnings. `npce-find-hardware` `0 nothing found`; `data_check.py` PASS (`0 found`). Harness (`build.py` exit 0, 28 native files): proof 6, math 128214, sound 1494/1494, system+video+menu+hud `234644 pass`.
 Run with Run at 7000 (7700 updates, Linux build): exit 0; stderr (once each): the file menu stand-in, `fade_and_stop_sound`, `player_move`, `scroll_speeds_clear`, `scroll_speeds_from_bands`, `scroll_y_from_level_word`, `stage_clear_bit_rows`, `stage_tile_read` (not converted yet), `object kind $28`, `the boss's state $0B`. The stage at 7450 (notes folder `stage6-shots-c/`): the HUD, sky, trees and grass as before; no Richter visible (his probes find no floor: `stage_tile_read` answers 0).
+
+### Stage 6: boss death and kind `$28`, then kinds `$2F` and `$30` (`n-object`, tip `4ab929a4`), 2026-12-02
+
+Merged (the object core's later steps `75555e8e`, `f2790a29` up to the tip; `object/` and `object_tables` equal the branch). Headless and Linux builds: exit 0, 0 warnings. `npce-find-hardware` `0 nothing found`; `data_check.py` PASS (`0 found`). Harness (`build.py` exit 0): proof 6, math 128214, sound 1494/1494, system+video+menu+hud `234644 pass`.

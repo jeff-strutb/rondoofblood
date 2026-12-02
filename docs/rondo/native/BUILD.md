@@ -723,3 +723,7 @@ Run with Run at 7000 (7700 updates, Linux build): exit 0; stderr (once each): th
 ### Stage 6: boss death and kind `$28`, then kinds `$2F` and `$30` (`n-object`, tip `4ab929a4`), 2026-12-02
 
 Merged (the object core's later steps `75555e8e`, `f2790a29` up to the tip; `object/` and `object_tables` equal the branch). Headless and Linux builds: exit 0, 0 warnings. `npce-find-hardware` `0 nothing found`; `data_check.py` PASS (`0 found`). Harness (`build.py` exit 0): proof 6, math 128214, sound 1494/1494, system+video+menu+hud `234644 pass`.
+
+### Richter: `player_move` (`n-front`, `dea748ab`), 2026-12-02
+
+Merged (`c501971d`). Builds 0 warnings both, finder 0, `data_check.py` PASS, harness green (proof 6, math 128214, sound 1494/1494, system+video+menu+hud 234644 pass).

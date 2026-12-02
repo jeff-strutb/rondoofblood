@@ -54,4 +54,10 @@ const uint8_t *stage2_flier_list(unsigned which);       /* $D4C4, $D4C9, $D4D0: 
 const uint8_t *stage2_bubble_picture_list(void);        /* $D4DB (StepBubbleList051B) */
 uint8_t stage2_drip_offset(uint8_t row, unsigned k);    /* $D72C: X offset words (DripFromBody051B): two bytes a row, k 0 or 1 */
 
+/* ---- the bubble emitter's points (kind $2E, SpawnPointFromTables) and two more kinds ---- */
+uint8_t stage2_spawn_row(uint8_t start_arg);            /* $C97A: the row's first entry by the emitter's start argument */
+uint8_t stage2_spawn_place(uint8_t index, unsigned k);  /* $CA99: four bytes a point: X low, X high, Y low, Y high (k 0 to 3) */
+const uint8_t *stage2_sink_list(void);                  /* $C8D0 (kind $2D, LoadThenSinkAlongList) */
+const uint8_t *stage2_wait_list(void);                  /* $D443 (kind $3C, WaitForPressThenAnimate) */
+
 #endif

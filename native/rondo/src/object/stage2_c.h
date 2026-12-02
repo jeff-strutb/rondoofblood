@@ -15,11 +15,13 @@
 
 /* ---- the kinds, by the stage 2 dispatch's kind number ---- */
 void stage2_kind_2c(unsigned slot);     /* @routine 051E:07C LoadPictureFrame0C_051B */
+void stage2_kind_2d(unsigned slot);     /* @routine 051E:090 LoadThenSinkAlongList */
 void stage2_kind_2e(unsigned slot);     /* @routine 051E:101 EmitBubbles051B */
 void stage2_kind_2f(unsigned slot);     /* @routine 051E:17E BubbleRiseAndSway051B */
 void stage2_kind_35(unsigned slot);     /* @routine 051E:754 SetUpSegmentChain051B (slots $10 to $17, one chain) */
 void stage2_kind_3a(unsigned slot);     /* @routine 051F:2DE BouncingShot051B */
 void stage2_kind_3b(unsigned slot);     /* @routine 051F:38E WobblingShot051B */
+void stage2_kind_3c(unsigned slot);     /* @routine 051F:454 WaitForPressThenAnimate */
 void stage2_kind_42(unsigned slot);     /* @routine 051E:30C PieceObjectInit051B */
 void stage2_kind_49(unsigned slot);     /* @routine 051F:4EA ChainHeadByState051B (the flying head, with the body in the next slot) */
 void stage2_kind_4a(unsigned slot);     /* @routine 0520:01B ClearWhenSlotBelowGone051B */
@@ -41,15 +43,17 @@ void stage2_start_eight_state2_when_hit(unsigned slot);
 /* @routine 051F:342 ClearOffFirstScreen051B */
 void stage2_clear_off_first_screen(unsigned slot);
 
-/* ---- wanted: owned by others, declared once for the files of the slice ---- */
-/* wanted (stage 2 slice B, the record's stage02_objects_d.c): the piece that falls and is cleared below. */
-void stage2_fall_and_clear_below(unsigned slot);        /* @routine 051E:009 FallAndClearBelow051B */
-/* wanted (stage 2 slice B, the record's enemies_l6_stage04.c, the overlay's copy at 051E): a random wait of 1 to 16. */
-void stage2_random_timer10(unsigned slot);              /* @routine 051E:109 RandomTimer10 */
-/* wanted (stage 2 slice B, the same file): an object starts on a point from the stage's tables. */
-void stage2_spawn_point_from_tables(unsigned slot);     /* @routine 051E:115 SpawnPointFromTables */
-/* wanted (video, the tile script drawer): the tile script `script` of group `group` drawn. */
-void draw_tile_script(uint8_t script, uint8_t group);   /* @routine DrawTileScript */
+/* @routine 051E:009 FallAndClearBelow051B: falls by $28 a frame and clears the object on Y screen 1. */
+void stage2_fall_and_clear_below(unsigned slot);
+/* @routine 051E:109 RandomTimer10: the object's timer (work_d) a random 16 to 31. */
+void stage2_random_timer10(unsigned slot);
+/* @routine 051E:115 SpawnPointFromTables: counts the timer down and at zero starts a kind $AF object at one of the emitter's points. */
+void stage2_spawn_point_from_tables(unsigned slot);
+
+/* ---- wanted: owned by others, declared once for the files of the slice (weak stand-ins in stage2_c_wanted.c) ---- */
+/* wanted (video, the tile script drawer; stage 2 slice A uses the same name and prototype): the tile script `item` drawn,
+   `flag` as the original's Y. @routine DrawTileScript */
+void draw_tile_script(uint8_t item, uint8_t flag);
 /* wanted (n-object, object/debris_burst): the burst of debris at the object in `slot` (the record's StartDebrisBurst,
    025A:10B); the player's copy has the same declaration. */
 void start_debris_burst(unsigned slot, unsigned timer);

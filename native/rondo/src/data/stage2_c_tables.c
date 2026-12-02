@@ -64,6 +64,10 @@ static uint16_t word_at(uint16_t address)
 #define FLIER_LISTS_THIRD 0xD4D0u
 #define BUBBLE_PICTURE_LIST 0xD4DBu
 #define DRIP_OFFSETS 0xD72Cu
+#define SPAWN_ROWS 0xC97Au
+#define SPAWN_PLACES 0xCA99u
+#define SINK_LIST 0xC8D0u
+#define WAIT_LIST 0xD443u
 
 uint8_t stage2_piece_record_byte(int offset, uint8_t place)
 {
@@ -168,4 +172,24 @@ const uint8_t *stage2_bubble_picture_list(void)
 uint8_t stage2_drip_offset(uint8_t row, unsigned k)
 {
     return byte_at((uint16_t)(DRIP_OFFSETS + row + k));
+}
+
+uint8_t stage2_spawn_row(uint8_t start_arg)
+{
+    return byte_at((uint16_t)(SPAWN_ROWS + start_arg));
+}
+
+uint8_t stage2_spawn_place(uint8_t index, unsigned k)
+{
+    return byte_at((uint16_t)(SPAWN_PLACES + index + k));
+}
+
+const uint8_t *stage2_sink_list(void)
+{
+    return at(SINK_LIST);
+}
+
+const uint8_t *stage2_wait_list(void)
+{
+    return at(WAIT_LIST);
 }

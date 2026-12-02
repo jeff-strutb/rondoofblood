@@ -900,3 +900,7 @@ Merged and reverted. Headless build (`-k 0`): every file compiles, 0 warnings; l
 ### Stage tables by stage, byte block counter, raster effect 21 (`n-kernel`, `f3912f0d`), 2026-12-02
 
 Merged. Four builds 0 warnings; finder 0; `data_check.py` PASS. `RONDO_START_STAGE=2`, no input, headless: exits 1 before update 300 (stderr: `data: object overlay address outside its two banks or not bound`; 85 x `a VRAM list's source (0000) lies outside its banks`, also `9B86`, `9C1A`, `FF9B`); no shot.
+
+### Maria and the camera routing (`n-front`, `343774ba`), 2026-12-02
+
+Merged (after reverting my revert). Four builds 0 warnings and link; finder 0; `data_check.py` PASS. Draws nothing until `g.character` is 1, so no shot.

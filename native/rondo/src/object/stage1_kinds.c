@@ -387,3 +387,33 @@ void object_kind_2a(unsigned slot)
         break;
     }
 }
+
+/*
+ * @routine 0519:36D StepFallingItem
+ * WHAT IT DOES: A small thing that falls and then goes away (what an enemy turns into when it dies: kinds $9B on). In state 0 it
+ * loads its record, resets its animation and takes its Y speed from the overlay's table by its kind less $9B. Each frame after, it
+ * moves down by its Y speed, clears its flash flag and steps the animation list the overlay's second table names for the kind;
+ * when the list ends the object is emptied.
+ * WAITS: no.
+ */
+void object_kind_debris(unsigned slot)
+{
+    Object *o = &g.objects[slot];
+    uint8_t index = (uint8_t)((uint8_t)(o->kind - 0x9B) << 1);
+
+    if (o->state == 0) {
+        uint16_t speed;
+
+        object_load_record(slot);
+        o->anim_step = 0;
+        o->anim_timer = 0;
+        speed = debris_speed(index);
+        o->vy_lo = (uint8_t)speed;
+        o->vy_hi = (uint8_t)(speed >> 8);
+        return;
+    }
+    object_apply_velocity_y(slot);
+    o->sprite_attr = 0;
+    if (object_step_frames(slot, debris_list(index)) == FRAME_LIST_ENDED)
+        object_clear(slot);
+}

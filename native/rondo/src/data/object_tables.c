@@ -434,3 +434,19 @@ uint8_t tile_table_byte(TileTable table, uint8_t index)
 {
     return bank_byte(BANK_STAGE_OVERLAY, (uint16_t)(tile_tables[table] + index));
 }
+
+/* ---- the objects the death of an enemy leaves (kinds $9B to $9E: StepFallingItem, 0519:36D) ---- */
+#define DEBRIS_SPEEDS 0xA3B1u           /* the Y speed, low then high byte, by the kind less $9B */
+#define DEBRIS_LISTS 0xA3B9u            /* a word by the kind less $9B: its animation list */
+
+uint16_t debris_speed(uint8_t index)
+{
+    const uint8_t *at = object_bytes((uint16_t)(DEBRIS_SPEEDS + index));
+
+    return (uint16_t)(at[0] | at[1] << 8);
+}
+
+const uint8_t *debris_list(uint8_t index)
+{
+    return list_by_word(DEBRIS_LISTS, index >> 1);
+}

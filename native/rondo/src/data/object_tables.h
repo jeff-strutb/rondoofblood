@@ -139,6 +139,10 @@ typedef enum TileTable {
 /* A byte of one of the handlers' tables, by its index from the table's start (an index past its end reads the next table, as the original does). */
 uint8_t tile_table_byte(TileTable table, uint8_t index);
 
+/* ---- the death debris, kinds $9B to $9E (0519:36D StepFallingItem): the Y speed and animation list by the index (kind less $9B, doubled) ---- */
+uint16_t debris_speed(uint8_t index);
+const uint8_t *debris_list(uint8_t index);
+
 /* ---- the object stream ---- */
 /* The stage overlay's record for a stage section (SetUpObjectsBody): where its stream starts in the stream banks, the axis the
    level runs along (1 vertical, 2 horizontal with a fixed height) and whether the events' flags are cleared. */

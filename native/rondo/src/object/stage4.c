@@ -9,6 +9,7 @@
 #include "object/object.h"
 #include "object/stage2.h"
 #include "object/stage4.h"
+#include "object/stage4_s2.h"
 #include "object/stage4_s3.h"
 #include "object/stage4_a.h"
 
@@ -66,6 +67,9 @@ static void dispatch(unsigned slot)
     /* the stage objects that wait for a hit (stage 2's code: the same bytes) */
     case 0x36: stage2_kind_27(slot); break;
     case 0x43: case 0x4C: stage2_kind_28(slot); break;
+    /* slice 2: the kinds of the objects' overlay at 07DC and 07DD ($B9xx to $C7xx) */
+    case 0x23: stage4_kind_23(slot); break;
+    case 0x24: stage4_kind_24(slot); break;
     /* slice 3: the kinds of the objects' overlay at 07DE, $C829 to $D01C (the ghost and ghoul, the bat, the bone, the chain) */
     case 0x2D: stage4_kind_2d(slot); break;
     case 0x2E: stage4_kind_2e(slot); break;

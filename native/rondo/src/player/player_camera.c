@@ -98,7 +98,7 @@ static void camera_mode_left_wall(void)
         player_move_right_or_wall();
         return;
     }
-    wall = player_wall(1);
+    wall = camera_wall(1);
     if (!wall.wall) {
         next = player_next_x();
         if ((next >> 8) <= PLAYER_MIN_X) {
@@ -167,11 +167,11 @@ static void camera_mode_vertical(void)
         player_move_up();
         return;
     }
-    if (player_floor())
+    if (camera_floor())
         return;
     player_move_down();
     g.player_push = 0;
-    player_floor();
+    camera_floor();
 }
 
 /*
@@ -245,7 +245,7 @@ WaitRun player_camera_frame(void)
     o->vx_hi = vx_hi;
     o->vy_lo = vy_lo;
     o->vy_hi = vy_hi;
-    player_read_columns();
+    camera_read_columns();
     g.player_push = 0;
     g.player_field_ca = 0;
     g.player_push_depth = 0;

@@ -138,7 +138,7 @@ static void copy_block(uint8_t block, unsigned bit, unsigned at)
 void draw_block_column(unsigned entry, unsigned index)
 {
     const uint8_t *offset = camera_at(OFFSET_TABLE);
-    unsigned count = g.column_blocks[entry] & COLUMN_COUNT_MASK;
+    uint8_t count = (uint8_t)(g.column_blocks[entry] & COLUMN_COUNT_MASK);   /* a byte as the original's counter: a count of 0 runs 256 blocks, never forever */
     unsigned sum = g.scroll_x_lo[entry] + offset[index];
     unsigned x_low = sum & 0xFF;
     unsigned x_screen = (g.x_hi_screen[entry] + offset[2 + index] + (sum > 0xFF)) & SCREEN_MASK;
@@ -235,7 +235,7 @@ void stage_setup_scroll_second(void)
 void draw_block_row(unsigned entry, unsigned index)
 {
     const uint8_t *offset = camera_at(OFFSET_TABLE);
-    unsigned count = g.column_blocks[0] & COLUMN_COUNT_MASK;
+    uint8_t count = (uint8_t)(g.column_blocks[0] & COLUMN_COUNT_MASK);   /* a byte as the original's counter: a count of 0 runs 256 blocks, never forever */
     unsigned sum = g.scroll_y_lo[entry] + offset[index];
     unsigned y_low = sum & 0xFF;
     unsigned y_row = (g.y_hi_screen[entry] + offset[2 + index] + (sum > 0xFF)) & SCREEN_MASK;

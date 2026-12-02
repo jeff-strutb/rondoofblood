@@ -5,7 +5,7 @@
  * or none. A handler writes only the bands (the game's scroll copied at the frame's start), so the steps can all be
  * run when the frame starts.
  *
- * Converted: effects 0, 1 and 2. The others print their number once (stand-in, FRAME.md) until each is converted, in
+ * Converted: effects 0, 1, 2, 12, 18 and 21. The others print their number once (stand-in, FRAME.md) until each is converted, in
  * the order the stages use them (BOOT.md section 3).
  */
 #include <stdio.h>
@@ -23,6 +23,7 @@
 typedef struct Band {
     uint32_t line;                      /* the picture's line from which the scroll holds */
     int32_t x, y;
+    uint8_t layer_off;                  /* the background switched off from this line (the effect's handler cleared its enable) */
 } Band;
 
 static Band plan[PLAN_MAX];
@@ -46,6 +47,7 @@ static void band_from(uint32_t line, unsigned band)
         plan[plan_count].line = line;
         plan[plan_count].x = band_x(band);
         plan[plan_count].y = band_y(band);
+        plan[plan_count].layer_off = 0;
         plan_count++;
     }
 }
@@ -154,6 +156,27 @@ static void effect_18(uint32_t first)
     band_from((0xE0u - height) & 0xFFu, WORK_BAND);
 }
 
+/*
+ * @routine 0044:532 RasterEffect21
+ * WHAT IT DOES: Raster effect 21: five bands split at compare $7F, $87, $FF and a late one ($0107): band 2 from the first line, band 1,
+ * band 3, then band 0 with Y $BF and again with Y $C7, the background off from the last when the stage value is 3.
+ */
+static void effect_21(uint32_t first)
+{
+    band_from(first, 2);
+    band_from(line_of_compare(0x7F), 1);
+    band_from(line_of_compare(0x87), 3);
+    g.band_bgx_lo[WORK_BAND] = g.band_bgx_lo[0];
+    g.band_bgx_hi[WORK_BAND] = g.band_bgx_hi[0];
+    g.band_bgy_lo[WORK_BAND] = 0xBF;
+    g.band_bgy_hi[WORK_BAND] = 0;
+    band_from(line_of_compare(0xFF), WORK_BAND);
+    g.band_bgy_lo[WORK_BAND] = 0xC7;                    /* the same X from band 0, the last band's Y */
+    band_from(0x107u - COMPARE_BASE, WORK_BAND);
+    if (g.raster_stage == 3)
+        plan[plan_count - 1].layer_off = 1;
+}
+
 void split_plan_begin(uint8_t effect, uint8_t first_line)
 {
     plan_count = 0;
@@ -172,6 +195,9 @@ void split_plan_begin(uint8_t effect, uint8_t first_line)
     case 18:
         effect_18(first_line);
         break;
+    case 21:
+        effect_21(first_line);
+        break;
     default:
         unconverted("RasterEffect", effect);
         break;
@@ -183,5 +209,43 @@ void split_plan_send(void)
     for (unsigned i = 0; i < plan_count; i++) {
         npce_line(plan[i].line, NPCE_LINE_SCROLL_X, plan[i].x);
         npce_line(plan[i].line, NPCE_LINE_SCROLL_Y, plan[i].y);
+        if (plan[i].layer_off)
+            npce_line(plan[i].line, NPCE_LINE_LAYER_ON, 0);
+    }
+}
+
+/* ---- what a stage's own raster effect needs to write its plan (the effects of the stages past the first are in system/ files of
+   their owners; each calls these) ---- */
+
+void split_band_from(uint32_t line, unsigned band)
+{
+    band_from(line, band % SCROLL_BANDS);
+}
+
+uint32_t split_line_of_compare(unsigned compare)
+{
+    return line_of_compare(compare);
+}
+
+void split_work_band(unsigned x_from_band, uint8_t y_lo, uint8_t y_hi)
+{
+    x_from_band %= SCROLL_BANDS;
+    g.band_bgx_lo[WORK_BAND] = g.band_bgx_lo[x_from_band];
+    g.band_bgx_hi[WORK_BAND] = g.band_bgx_hi[x_from_band];
+    g.band_bgy_lo[WORK_BAND] = y_lo;
+    g.band_bgy_hi[WORK_BAND] = y_hi;
+}
+
+void split_layer_off_from(uint32_t line)
+{
+    if (plan_count == 0)
+        return;
+    if (plan[plan_count - 1].line == line) {
+        plan[plan_count - 1].layer_off = 1;
+    } else if (plan_count < PLAN_MAX) {
+        plan[plan_count] = plan[plan_count - 1];
+        plan[plan_count].line = line;
+        plan[plan_count].layer_off = 1;
+        plan_count++;
     }
 }

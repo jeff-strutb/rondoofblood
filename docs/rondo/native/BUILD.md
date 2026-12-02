@@ -888,3 +888,7 @@ Merged and reverted. Four builds 0 warnings; finder 0; `data_check.py` FAIL (1):
 ### Stage 2 slice C wired (`n-stage2c`, `6bf55861`), 2026-12-02
 
 Merged. Four builds 0 warnings and link; finder 0; `data_check.py` PASS. Not on screen: stage 2 does not load yet (the development start hangs in the scroll set-up).
+
+### Maria and the camera routing (`n-front`, `626825c4`), 2026-12-02
+
+Merged and reverted. Headless build: 1 error, 0 warnings: `player/maria_death.c:81:27: 'NULL' undeclared` (the other files compile; the link was not reached). Log `maria-build-errors.txt` (notes).

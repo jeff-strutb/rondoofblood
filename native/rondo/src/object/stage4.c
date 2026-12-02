@@ -10,6 +10,7 @@
 #include "object/stage2.h"
 #include "object/stage4.h"
 #include "object/stage4_s3.h"
+#include "object/stage4_a.h"
 
 #define KINDS 256u
 
@@ -48,6 +49,20 @@ static void dispatch(unsigned slot)
     case 0x1A: item_start_thrown(slot); break;
     case 0x1B: case 0x1C: case 0x1D: case 0x1E: object_kind_debris(slot); break;
     case 0x1F: item_score_marker(slot); break;
+    /* slice 1: the objects' overlay at 07DA to 07DB */
+    case 0x20: stage4_kind_20(slot); break;
+    case 0x21: stage4_kind_21(slot); break;
+    case 0x22: stage4_kind_22(slot); break;
+    case 0x3E: stage4_kind_3e(slot); break;
+    case 0x3F: stage4_kind_3f(slot); break;
+    case 0x42: stage4_kind_42(slot); break;
+    case 0x44: stage4_kind_44(slot); break;
+    case 0x45: stage4_kind_45(slot); break;
+    case 0x47: stage4_kind_47(slot); break;
+    case 0x48: stage4_kind_48(slot); break;
+    case 0x49: stage4_kind_49(slot); break;
+    case 0x4A: stage4_kind_4a(slot); break;
+    case 0x4D: stage4_kind_4d(slot); break;
     /* the stage objects that wait for a hit (stage 2's code: the same bytes) */
     case 0x36: stage2_kind_27(slot); break;
     case 0x43: case 0x4C: stage2_kind_28(slot); break;

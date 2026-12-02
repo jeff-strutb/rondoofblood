@@ -22,11 +22,23 @@ void object_tables_bind(const uint8_t *(*bank_of)(uint8_t bank))
     bank_image = bank_of;
 }
 
+/* A table read the object system cannot answer (a place outside the banks, or no stage bound yet): said once on stderr and read
+   as zeros, as the stand-ins of the rest of the game do. */
+static uint8_t zeros[BANK_WINDOW_BYTES];
+
+static void unreadable(const char *what, unsigned where)
+{
+    static unsigned seen;
+
+    if (!seen++)
+        fprintf(stderr, "rondo: the object tables cannot read %s %04X (outside the banks or not bound): zeros stand in\n", what, where);
+}
+
 static uint8_t bank_byte(unsigned bank, uint16_t address)
 {
     if (bank >= BANKS || !bank_image) {
-        fprintf(stderr, "data: bank %u is outside the game's RAM or not bound\n", bank);
-        exit(1);
+        unreadable("bank", bank);
+        return 0;
     }
     return bank_image((uint8_t)bank)[address & (BANK_WINDOW_BYTES - 1u)];
 }
@@ -99,6 +111,7 @@ static const HitPlaces hit_places[OBJECT_OVERLAYS] = {
     [OVERLAY_SECTOR_0259] = { 0xABA6u, 0xA26Du, 0xA27Du, 0xA269u, 0xABF5u, 0xABEEu, 0xABC6u, 0xABCEu, 0xA13Cu, 0xA146u, 0xA166u },
     [OVERLAY_SECTOR_0519] = { 0xABDBu, 0xA26Du, 0xA27Du, 0xA269u, 0xAC2Au, 0xAC23u, 0xABFBu, 0xAC03u, 0xA13Cu, 0xA146u, 0xA166u },
     [OVERLAY_SECTOR_07D9] = { 0xAB0Du, 0xA26Du, 0xA27Du, 0xA269u, 0xAB7Cu, 0xAB75u, 0xAB3Du, 0xAB45u, 0xA13Cu, 0xA146u, 0xA166u },
+    [OVERLAY_SECTOR_0939] = { 0xABCDu, 0xA26Du, 0xA27Du, 0xA269u, 0xAC3Cu, 0xAC35u, 0xABFDu, 0xAC05u, 0xA13Cu, 0xA146u, 0xA166u },
 };
 
 uint8_t hit_damage(ObjectOverlay overlay, uint8_t row, uint8_t hit)
@@ -188,8 +201,8 @@ static const uint8_t *object_bytes(uint16_t address)
     unsigned bank = BANK_STAGE_OBJECTS + (unsigned)((address - 0xA000u) >> 13);
 
     if (bank >= BANKS || !bank_image) {
-        fprintf(stderr, "data: object overlay address outside its two banks or not bound\n");
-        exit(1);
+        unreadable("address", address);
+        return zeros;
     }
     return bank_image((uint8_t)bank) + (address & (BANK_WINDOW_BYTES - 1u));
 }
@@ -268,6 +281,7 @@ static const struct { uint16_t bank_byte, sections; } stream_places[OBJECT_OVERL
     [OVERLAY_SECTOR_0259] = { 0xAC95u, 0x9BD2u },
     [OVERLAY_SECTOR_0519] = { 0xACCAu, 0x9D01u },
     [OVERLAY_SECTOR_07D9] = { 0xABDCu, 0x9E19u },
+    [OVERLAY_SECTOR_0939] = { 0xAC8Eu, 0x9E00u },
 };
 #define STREAM_RECORD_BYTES 10u
 
@@ -284,8 +298,8 @@ static uint8_t stream_byte(uint16_t address)
     unsigned bank = first + (unsigned)((address - 0xA000u) >> 13);
 
     if (address < 0xA000u || bank >= BANKS || !bank_image) {
-        fprintf(stderr, "data: the object stream's address %04X is outside its banks or not bound\n", address);
-        exit(1);
+        unreadable("the stream's address", address);
+        return 0xFF;
     }
     return bank_image((uint8_t)bank)[address & (BANK_WINDOW_BYTES - 1u)];
 }

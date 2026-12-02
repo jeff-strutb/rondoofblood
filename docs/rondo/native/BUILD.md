@@ -928,3 +928,7 @@ Merged. Four builds 0 warnings; finder 0; `data_check.py` PASS. Stage 4 does not
 ### Stage 5 objects start (`n-stage2c`, `ec95fc42`), 2026-12-02
 
 Merged. Four builds 0 warnings; finder 0; `data_check.py` PASS.
+
+### Stage 4 slice 1 and the bank-read fix (`n-object`, `49e00afa`), 2026-12-02
+
+Merged; one conflict in `object/stage4.c` (the two includes, `stage4_s3.h` and `stage4_a.h`), both kept as `n-object` said. Four builds 0 warnings; finder 0; `data_check.py` PASS.

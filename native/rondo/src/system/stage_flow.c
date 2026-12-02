@@ -359,7 +359,8 @@ static WaitRun cleared_leave(void)
         return run;
     player_clear_others_keep_whip();
     if (g.stage_field_8c & 0x7F) {
-        g.mode_done++;                               /* StageLeaveByRoute */
+        g.stage_field_8c &= 0x7F;                    /* StageLeaveByRoute keeps the route (A, its low bits) in the byte */
+        g.mode_done++;
         g.display_delay = 2;
         g.objects[0].frame = 0;
         return WAIT_DONE;

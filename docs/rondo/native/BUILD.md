@@ -968,3 +968,7 @@ Merged and reverted. (1) All four builds: `menu/cutscene.c` fails to compile: `s
 ### Stage 5 pieces C and D (`n-front`, `bac781d1`), 2026-12-02
 
 Merged. Four builds 0 warnings; finder 0; `data_check.py` PASS.
+
+### Stage 4 slice 4 (`n-stage2c`, `971d464d`), 2026-12-02
+
+Merged. Four builds 0 warnings; finder 0; `data_check.py` PASS.

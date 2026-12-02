@@ -97,6 +97,7 @@ typedef struct HitPlaces {
 
 static const HitPlaces hit_places[OBJECT_OVERLAYS] = {
     [OVERLAY_SECTOR_0259] = { 0xABA6u, 0xA26Du, 0xA27Du, 0xA269u, 0xABF5u, 0xABEEu, 0xABC6u, 0xABCEu, 0xA13Cu, 0xA146u, 0xA166u },
+    [OVERLAY_SECTOR_0519] = { 0xABDBu, 0xA26Du, 0xA27Du, 0xA269u, 0xAC2Au, 0xAC23u, 0xABFBu, 0xAC03u, 0xA13Cu, 0xA146u, 0xA166u },
 };
 
 uint8_t hit_damage(ObjectOverlay overlay, uint8_t row, uint8_t hit)
@@ -251,13 +252,23 @@ StageSpawnRow stage_spawn_row(unsigned row)
 /* ---- the object stream (src/rondo/object/stream.c, system/stage_objects.c SetUpObjectsBody) ---- */
 /* The stream lies in the pair of banks the stage maps at $A000 while the stream is walked: the first is named by a byte of
    the object overlay ($AC95, read under the object overlay's own mapping) and the second follows it. */
-#define STREAM_BANK_BYTE 0xAC95u
-#define STREAM_SECTIONS 0x9BD2u         /* the stage overlay's record per section: pointer (word), axis, clear-the-flags byte */
+/* Each copy of the overlay has its own byte and its own record per section (pointer (word), axis, clear-the-flags byte). */
+static const struct { uint16_t bank_byte, sections; } stream_places[OBJECT_OVERLAYS] = {
+    [OVERLAY_SECTOR_0259] = { 0xAC95u, 0x9BD2u },
+    [OVERLAY_SECTOR_0519] = { 0xACCAu, 0x9D01u },
+};
 #define STREAM_RECORD_BYTES 10u
+
+static ObjectOverlay selected_overlay;
+
+void object_tables_overlay(ObjectOverlay overlay)
+{
+    selected_overlay = overlay;
+}
 
 static uint8_t stream_byte(uint16_t address)
 {
-    unsigned first = bank_byte(BANK_STAGE_OBJECTS, STREAM_BANK_BYTE);
+    unsigned first = bank_byte(BANK_STAGE_OBJECTS, stream_places[selected_overlay].bank_byte);
     unsigned bank = first + (unsigned)((address - 0xA000u) >> 13);
 
     if (address < 0xA000u || bank >= BANKS || !bank_image) {
@@ -269,7 +280,7 @@ static uint8_t stream_byte(uint16_t address)
 
 StreamSection stream_section(unsigned section)
 {
-    uint16_t at = (uint16_t)(STREAM_SECTIONS + 4u * section);
+    uint16_t at = (uint16_t)(stream_places[selected_overlay].sections + 4u * section);
     StreamSection s;
 
     s.pointer = bank_word(BANK_STAGE_OVERLAY, at);

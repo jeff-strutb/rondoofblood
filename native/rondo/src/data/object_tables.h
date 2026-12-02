@@ -13,11 +13,14 @@
 /* The copies of the object overlay (the original had one per group of stages, its sector number in the record). */
 typedef enum ObjectOverlay {
     OVERLAY_SECTOR_0259 = 0,        /* stage 1's */
+    OVERLAY_SECTOR_0519,            /* stage 2's */
     OBJECT_OVERLAYS
 } ObjectOverlay;
 
 /* Binds the readers to the banks of the stage the scene loader loaded (system/scene.h data_bank), once at start. */
 void object_tables_bind(const uint8_t *(*bank_of)(uint8_t bank));
+/* Chooses the copy of the overlay whose stream places the readers use (stage_section, the stream's banks). */
+void object_tables_overlay(ObjectOverlay overlay);
 
 /* ---- the object records (LoadObjectRecord, src/rondo/object/spawn.c:0047:0E6) ---- */
 /* The twelve bytes the stage overlay holds for an object of `kind` (from 1), as the loader unpacked them. */

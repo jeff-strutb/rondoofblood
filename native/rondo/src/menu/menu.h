@@ -26,8 +26,8 @@ WaitRun attract_frame(void);
 /* @routine 00C1:009 SceneObjectsEntry (entry 3, $8009): one frame of the scene's objects. */
 WaitRun scene_objects_frame(void);
 
-/* @routine 00C1:00C StageLoadVec800C_00C1 (entry 4, $800C -> $91E2 FileMenuFrame): the file menu's frame (mode 4). A STAND-IN
-   (file_menu_standin.c) until stage 7: it starts a new game with Richter on slot 0. WAIT_ON while its reset waits. */
+/* @routine 00C1:00C StageLoadVec800C_00C1 (entry 4, $800C -> $91E2 FileMenuFrame): the file menu's frame (mode 4): file_menu.c and
+   its pages (file_pages.c, name_entry.c, file_map.c, file_shop.c, file_notice.c). WAIT_ON while a reset waits. */
 WaitRun stage_load_frame(void);
 
 /*

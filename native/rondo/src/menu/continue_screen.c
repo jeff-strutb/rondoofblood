@@ -20,11 +20,15 @@
 #include "audio/audio.h"
 #include "data/continue_tables.h"
 #include "menu/continue_screen.h"
+#include "menu/menu_internal.h"
 #include "object/object.h"
 #include "system/channels.h"
 #include "system/pad.h"
 #include "system/state.h"
 #include "video/video.h"
+
+/* The palette effects' kept 512 colours (menu/effects.c). */
+uint16_t *effect_saved_colours(void);
 
 enum {
     LAST_LETTER = 7,
@@ -66,6 +70,9 @@ enum {
 
     /* the fade */
     FADE_STEPS = 9,
+    SCRIPT_KIND_KEEP = 6,               /* the palette effects that keep the 512 colours and put them back */
+    SCRIPT_KIND_RESTORE = 7,
+    FADE_RESTORE_SCRIPT = 0x20,
     FADE_WAIT = 4,                      /* frames between the steps */
     COLOURS = 512,
     PALETTE_SIZE = 16,
@@ -86,12 +93,6 @@ enum {
     PAD_CHOOSE = PAD_I | PAD_RUN,
     PAD_MOVES = PAD_UP | PAD_DOWN | PAD_SELECT
 };
-
-/* The fade's own copy of the 512 colours: the palette as it was when the fade began, dimmed a step at a time, and written
-   back each frame once the first step has been taken. */
-static uint16_t kept[COLOURS];
-static bool kept_taken;                 /* the colours are in `kept` */
-static bool restoring;                  /* `kept` is written to the palette each frame */
 
 static Object *screen_object(void)
 {
@@ -116,8 +117,6 @@ static void begin(void)
     sound_play(CONTINUE_MUSIC);
     g.raster_stage = 0;
     vram_fill(letter_address(0), 0, MESSAGE_WORDS);
-    kept_taken = false;
-    restoring = false;
 }
 
 /* The screen's timer: one round of `frames` frames, in object 0's counters. */
@@ -480,11 +479,9 @@ static uint16_t dimmed(uint16_t colour)
  * WHAT IT DOES: Fades the screen out. Its first frame clears the list channels and the script slots; the frame after it keeps
  * the palette's colours; then every fourth frame, nine times, every colour but the sixteen from $150 loses one step of each
  * component and is shown from the next frame on; the ninth goes on to the next sub-mode.
- * HOW (the departure from the record, named in the report): the original had its palette-effect scripts do the keeping (script
- * slot 0 as kind 6, in the first frame) and the showing (kind 7, script $20, from each step on) through a copy of the 512
- * colours in the stage's or the menu's effect bank. Here the screen keeps its own copy (`kept`, taken from the palette as the
- * kind 6 effect would have taken it, in the first step's frame) and writes it each frame from the frame after the first step
- * until the menu's script takes the slot (continue_screen_frame), which is when the kind 7 effect ended.
+ * HOW: as the record: the first frame starts script slot 0 as kind 6, which keeps the 512 colours (the palette effects' saved
+ * copy); each step dims that copy (effect_saved_colours) and starts slot 0 as kind 7, which puts the copy back, from the next
+ * frame, until the menu's script takes the slot.
  */
 static void fade(void)
 {
@@ -494,6 +491,7 @@ static void fade(void)
         list_channels_clear();                      /* the record clears 127 of the table's 128 bytes */
         for (unsigned slot = 0; slot < SCRIPT_SLOTS; slot++)
             script_slot_clear((uint8_t)slot);
+        script_slot_start(0, SCRIPT_KIND_KEEP, 0);
         screen->work_d = FADE_STEPS;
         screen->work_e = 1;
         g.stage_field_80++;
@@ -501,14 +499,14 @@ static void fade(void)
     }
     if (--screen->work_e != 0)
         return;
-    if (!kept_taken) {
-        palette_read(0, COLOURS, kept);
-        kept_taken = true;
+    {
+        uint16_t *kept = effect_saved_colours();
+
+        for (unsigned colour = 0; colour < COLOURS; colour++)
+            if (colour < KEPT_FIRST || colour >= KEPT_FIRST + PALETTE_SIZE)
+                kept[colour] = dimmed(kept[colour]);
     }
-    for (unsigned colour = 0; colour < COLOURS; colour++)
-        if (colour < KEPT_FIRST || colour >= KEPT_FIRST + PALETTE_SIZE)
-            kept[colour] = dimmed(kept[colour]);
-    restoring = true;
+    script_slot_start(0, SCRIPT_KIND_RESTORE, FADE_RESTORE_SCRIPT);
     screen->work_e = FADE_WAIT;
     if (--screen->work_d != 0)
         return;
@@ -563,7 +561,6 @@ static bool third_choice(void)
 static void show_menu(void)
 {
     script_slot_start(0, SCRIPT_KIND_PALETTE_LIST, MENU_SCRIPT);
-    restoring = false;
     if (!third_choice())
         vram_fill(THIRD_CHOICE_LINE, BLANK_TILE, THIRD_CHOICE_WORDS);
     g.game_sub_mode++;
@@ -623,8 +620,6 @@ static void menu(void)
  */
 WaitRun continue_screen_frame(void)
 {
-    if (restoring)
-        palette_write(0, COLOURS, kept);
     switch (continue_step(g.character != 0, g.game_sub_mode)) {
     case CONTINUE_STEP_START_RICHTER:
         start_richter();

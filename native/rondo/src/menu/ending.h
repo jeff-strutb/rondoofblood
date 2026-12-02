@@ -25,10 +25,6 @@ const Overlay *ending_overlay(uint8_t scene);
 /* @routine 010D:000 EndingStep (entry 0): one call of the ending's mode. */
 WaitRun ending_step(void);
 
-/* The two calls the frame makes before the mode (system/overlay.h per_frame): the palette effects' step (@routine 0111:003
-   EndingEffectEntry, ending_effects.c) and the list channels' run. */
-WaitRun ending_effects_frame(void);
-WaitRun ending_list_channels_frame(void);
 
 /* ---- the objects ---- */
 /* @routine 010D:1E9 EndingDispatchKind: one object's step for its kind (kinds 2 to $20; kind 1 has no code). */

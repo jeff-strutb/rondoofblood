@@ -37,6 +37,21 @@
 #define CHAIN_POWERS 0xC740u
 #define RIDER_PLACES 0xC7A9u
 #define BOUNCE_SPEEDS 0xC7E3u
+#define THROWER_FACES 0xBAF4u
+#define THROWER_WALK_SPEEDS 0xBBD4u
+#define THROWER_WALK_LIST 0xBBD8u
+#define THROWER_WAITS 0xBC16u
+#define THROWER_MOVES 0xBCA5u
+#define THROWER_LIST_A 0xBCF7u
+#define THROWER_LIST_B 0xBD3Bu
+#define THROWER_LIST_C 0xBD59u
+#define THROWER_DASH_LIST 0xBD98u
+#define THROWER_DASH_SPEEDS 0xBDB1u
+#define THROWER_BOUNCES 0xBDF5u
+#define THROWER_BURNING_LIST 0xBE03u
+#define THROWER_SPARK_TIMES 0xBE46u
+#define THROWER_SPARK_SPEEDS 0xBE4Eu
+#define THROWER_THROWS 0xBFCCu
 #define RAISE_LIST 0xC8BCu
 #define HOMING_LIST 0xC922u
 
@@ -218,4 +233,71 @@ const uint8_t *stage4_raise_list(void)
 const uint8_t *stage4_homing_list(void)
 {
     return overlay_bytes(HOMING_LIST);
+}
+
+uint8_t stage4_thrower_faces(uint8_t state)
+{
+    return byte_at(THROWER_FACES + state);
+}
+
+uint16_t stage4_thrower_walk_speed(uint8_t row)
+{
+    return word_at(THROWER_WALK_SPEEDS + row);
+}
+
+const uint8_t *stage4_thrower_walk_list(void)
+{
+    return overlay_bytes(THROWER_WALK_LIST);
+}
+
+uint8_t stage4_thrower_wait(uint8_t row)
+{
+    return byte_at(THROWER_WAITS + row);
+}
+
+uint8_t stage4_thrower_move(uint8_t row)
+{
+    return byte_at(THROWER_MOVES + row);
+}
+
+const uint8_t *stage4_thrower_list(unsigned which)
+{
+    static const unsigned lists[3] = { THROWER_LIST_A, THROWER_LIST_B, THROWER_LIST_C };
+
+    return overlay_bytes((uint16_t)lists[which]);
+}
+
+const uint8_t *stage4_thrower_dash_list(void)
+{
+    return overlay_bytes(THROWER_DASH_LIST);
+}
+
+uint16_t stage4_thrower_dash_speed(uint8_t row)
+{
+    return word_at(THROWER_DASH_SPEEDS + row);
+}
+
+uint16_t stage4_thrower_bounce(uint8_t row)
+{
+    return word_at(THROWER_BOUNCES + row);
+}
+
+const uint8_t *stage4_thrower_burning_list(void)
+{
+    return overlay_bytes(THROWER_BURNING_LIST);
+}
+
+uint8_t stage4_thrower_spark_time(uint8_t index)
+{
+    return byte_at(THROWER_SPARK_TIMES + index);
+}
+
+uint8_t stage4_thrower_spark_speed(uint8_t row, unsigned k)
+{
+    return byte_at(THROWER_SPARK_SPEEDS + row + k);
+}
+
+uint8_t stage4_thrower_throw_speed(uint8_t row, unsigned k)
+{
+    return byte_at(THROWER_THROWS + row + k);
 }

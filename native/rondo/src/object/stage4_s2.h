@@ -11,6 +11,7 @@
 void stage4_kind_23(unsigned slot);     /* @routine 07DC:1E6 StartLobTowardPlayer */
 void stage4_kind_24(unsigned slot);     /* @routine 07DC:250 FallAnimatedThenBecomeKind9B */
 
+void stage4_kind_25(unsigned slot);     /* @routine 07DC:291 ThrowFromHandAndMove07DB */
 void stage4_kind_26(unsigned slot);     /* @routine 07DC:65E ByState07DABE5E */
 void stage4_kind_27(unsigned slot);     /* @routine 07DC:78E ByState07DABF8E */
 void stage4_kind_2a(unsigned slot);     /* @routine 07DD:014 HitsThenByState07DC014 */
@@ -24,5 +25,9 @@ void stage4_kind_31(unsigned slot);     /* @routine 07DD:5EB StepThenByState07DD
 void stage4_kind_33(unsigned slot);     /* @routine 07DD:6E1 HitThenByState07DDC6E1 */     /* @routine 07DD:2AB CountHitsThenByState07DD */
 /* @routine 07DD:25F SwingAroundNextAndSound07DD: state 2 of kind $2B. */
 void stage4_swing_around_next_and_sound(unsigned slot);
+
+/* @routine 07DA:235 BounceOffWallsHigh07DA (stage 4 slice 1's): moves sideways and turns back at a wall; true when it turned. `flip_mask` is the
+   sprite flip mask the caller leaves for it (6). */
+bool stage4_bounce_off_walls_high(unsigned slot, uint8_t flip_mask);
 
 #endif

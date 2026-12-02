@@ -50,4 +50,19 @@ uint16_t stage4_bounce_speed(uint8_t row);              /* $C7E3 (BounceToRest07
 const uint8_t *stage4_raise_list(void);                 /* $C8BC (RaiseSixSegments07DE) */
 const uint8_t *stage4_homing_list(void);                /* $C922 (HomingOnPlayer07DE) */
 
+/* ---- the thrower (kind $25; the record's stage04_objects_b.c) ---- */
+uint8_t stage4_thrower_faces(uint8_t state);            /* $BAF4 (FacePlayerInSomeStates07DB): whether the state faces the player */
+uint16_t stage4_thrower_walk_speed(uint8_t row);        /* $BBD4 (StepAndWalk07DB): the X speed word by direction, row doubled */
+const uint8_t *stage4_thrower_walk_list(void);          /* $BBD8 */
+uint8_t stage4_thrower_wait(uint8_t row);               /* $BC16 (AttackWhenWaitOver07DB): eight waits by number */
+uint8_t stage4_thrower_move(uint8_t row);               /* $BCA5 (ChooseNextMove07DB): sixteen substates by number */
+const uint8_t *stage4_thrower_list(unsigned which);     /* $BCF7, $BD3B, $BD59 (the three throws, ThrowAlongList07DB) */
+const uint8_t *stage4_thrower_dash_list(void);          /* $BD98 (DashAlongList07DB) */
+uint16_t stage4_thrower_dash_speed(uint8_t row);        /* $BDB1: the X speed word by facing, row doubled */
+uint16_t stage4_thrower_bounce(uint8_t row);            /* $BDF5 (BurningDebris07DB): the Y speed word by bounce, row doubled */
+const uint8_t *stage4_thrower_burning_list(void);       /* $BE03 */
+uint8_t stage4_thrower_spark_time(uint8_t index);       /* $BE46 (SparkByCount07DB): eight counts */
+uint8_t stage4_thrower_spark_speed(uint8_t row, unsigned k);   /* $BE4E: X speed high (k 0) and Y speed high (k 1), row doubled */
+uint8_t stage4_thrower_throw_speed(uint8_t row, unsigned k);   /* $BFCC (ThrowFromHandAndMove07DB): X speed high (k 0) and Y speed high (k 1) by frame from 1, row doubled */
+
 #endif

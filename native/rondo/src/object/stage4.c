@@ -55,6 +55,7 @@ static void dispatch(unsigned slot)
     /* slice 2: the kinds of the objects' overlay at 07DC and 07DD ($B9xx to $C7xx) */
     case 0x23: stage4_kind_23(slot); break;
     case 0x24: stage4_kind_24(slot); break;
+    case 0x25: stage4_kind_25(slot); break;
     case 0x26: stage4_kind_26(slot); break;
     case 0x27: stage4_kind_27(slot); break;
     case 0x28: stage4_kind_28(slot); break;

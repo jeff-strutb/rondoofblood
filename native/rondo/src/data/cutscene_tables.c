@@ -22,9 +22,6 @@ enum {
 /* Where one overlay's tables lie, in its run addresses. */
 typedef struct Layout {
     uint8_t scene;
-    uint8_t load_scene;                 /* the scene whose read holds the overlay: the second of the pair */
-    uint8_t read;                       /* which of that scene's reads */
-    uint16_t offset;                    /* where in the read the overlay's first byte is */
     uint16_t lengths;                   /* the commands' lengths: $8030 plus the overlay's shift */
     uint16_t script;                    /* the script (NONE: the table of scripts by character is at `scripts`) */
     uint16_t scripts;                   /* a word for each character: the script's address */
@@ -33,11 +30,11 @@ typedef struct Layout {
 } Layout;
 
 static const Layout LAYOUTS[] = {
-    { CUTSCENE_5C, 0x5D, 0, 0, 0x8030, 0x838D, NONE, 0x82FC, { 0x82D9, 0x82DE, 0x82E3, 0x82E8 } },
-    { CUTSCENE_0C, 0x0D, 0, 0, 0x8046, NONE, 0x8031, 0x82F8, { 0x82D5, 0x82DA, 0x82DF, 0x82E4 } },
-    { CUTSCENE_0A, 0x0B, 0, 0, 0x8042, NONE, 0x802D, 0x840F, { 0x83EC, 0x83F1, 0x83F6, 0x83FB } },
-    { CUTSCENE_0E, 0x0F, 0, 0, 0x8042, NONE, 0x802D, 0x845D, { 0x843A, 0x843F, 0x8444, 0x8449 } },
-    { CUTSCENE_02, 0x03, 0, 0, 0x8038, 0x8383, NONE, 0x8347, { 0x8324, 0x8329, 0x832E, 0x8333 } }
+    { CUTSCENE_5C, 0x8030, 0x838D, NONE, 0x82FC, { 0x82D9, 0x82DE, 0x82E3, 0x82E8 } },
+    { CUTSCENE_0C, 0x8046, NONE, 0x8031, 0x82F8, { 0x82D5, 0x82DA, 0x82DF, 0x82E4 } },
+    { CUTSCENE_0A, 0x8042, NONE, 0x802D, 0x840F, { 0x83EC, 0x83F1, 0x83F6, 0x83FB } },
+    { CUTSCENE_0E, 0x8042, NONE, 0x802D, 0x845D, { 0x843A, 0x843F, 0x8444, 0x8449 } },
+    { CUTSCENE_02, 0x8038, 0x8383, NONE, 0x8347, { 0x8324, 0x8329, 0x832E, 0x8333 } }
 };
 
 static struct {
@@ -55,30 +52,27 @@ static const Layout *layout_of(unsigned scene)
     exit(1);
 }
 
-/* The overlay's bytes, read at the first use: the read of the pair's second scene that holds it, from its offset. */
+/* The overlay's bytes, read at the first use. */
 static const uint8_t *overlay_of(unsigned scene)
 {
-    const Layout *l = layout_of(scene);
     SceneStep steps[32];
-    unsigned count, reads = 0;
+    unsigned count;
 
     for (unsigned i = 0; i < kept_count; i++)
         if (kept[i].scene == scene)
-            return kept[i].bytes + l->offset;
+            return kept[i].bytes;
     if (kept_count == SCENES_KEPT) {
         fprintf(stderr, "cutscene: too many overlays\n");
         exit(1);
     }
-    count = scene_steps(l->load_scene, steps, sizeof steps / sizeof steps[0]);
+    count = scene_steps(scene, steps, sizeof steps / sizeof steps[0]);
     for (unsigned i = 0; i < count && i < sizeof steps / sizeof steps[0]; i++) {
         if (steps[i].kind != SCENE_STEP_READ)
-            continue;
-        if (reads++ != l->read)
             continue;
         if (scene_read(&steps[i], kept[kept_count].bytes, OVERLAY_BYTES) == 0)
             break;
         kept[kept_count].scene = (uint8_t)scene;
-        return kept[kept_count++].bytes + l->offset;
+        return kept[kept_count++].bytes;
     }
     fprintf(stderr, "cutscene: the overlay of scene %02X is not in the assets: run tools/extract_assets.py again\n", scene);
     exit(1);

@@ -758,3 +758,7 @@ For `n-kernel`: `-g` headless build and an `-O0 -g` build (`build/rondo/native/h
 ### Death debris and dispatch byte wrap (`n-object`, `2c45932f`), 2026-12-02
 
 Merged (`object/` and `object_tables` equal the branch). Builds 0 warnings both, `npce-find-hardware` `0 nothing found`, `data_check.py` PASS, harness green (proof 6, math 128214, sound 1494/1494, system+video+menu+hud+player `273332 pass`).
+
+### Richter: `player_stage_start` finds its stage program (`n-front`, `150dccc8`), 2026-12-02
+
+Merged (`55d43234`). Builds 0 warnings both, finder 0, `data_check.py` PASS, harness green (proof 6, math 128214, sound 1494/1494, system+video+menu+hud+player `273332 pass`).

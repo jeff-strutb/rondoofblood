@@ -646,7 +646,7 @@ static void effect_31(uint32_t first)
     write_band(loc(0xE7), WORK);
 }
 
-bool raster_more(uint8_t effect, uint32_t first)
+bool plan_more_effects(uint8_t effect, uint32_t first)
 {
     switch (effect) {
     case 3: effect_3(first); break;

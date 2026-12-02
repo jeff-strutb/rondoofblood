@@ -124,21 +124,6 @@ typedef struct Kind2aThrow {
 Kind2aThrow kind2a_throw(uint8_t number);
 const uint8_t *kind2a_list(void);
 
-/* ---- the stage's tile read: the slope handlers of the attributes $80 to $9B and their tables (024F:67F, 050F:752 on) ---- */
-typedef enum TileHandler {
-    TILE_NO_HANDLER = 0, TILE_STEP_C, TILE_ROW_A, TILE_ROW_B, TILE_HALF_STEP_A, TILE_HALF_STEP_B, TILE_NUDGE, TILE_STEP_D,
-    TILE_ROW_C, TILE_ROW_D, TILE_STEP_TWICE, TILE_ROW_OFFSET, TILE_STEP_OFFSET, TILE_ROW_E,
-    TILE_LIFT_7, TILE_LIFT_6, TILE_LIFT_5, TILE_LIFT_4, TILE_LIFT_3, TILE_LIFT_2, TILE_LIFT_1
-} TileHandler;
-/* The handler the overlay's table names for an attribute from $80 to $9B. */
-TileHandler tile_handler(uint8_t attribute);
-typedef enum TileTable {
-    TILE_TABLE_HALF_STEPS_A, TILE_TABLE_HALF_STEPS_B, TILE_TABLE_STEPS_C, TILE_TABLE_ROWS_A, TILE_TABLE_ROWS_B,
-    TILE_TABLE_STEPS_D, TILE_TABLE_ROWS_C, TILE_TABLE_ROWS_D, TILE_TABLE_ROWS_E, TILE_TABLE_OFFSETS
-} TileTable;
-/* A byte of one of the handlers' tables, by its index from the table's start (an index past its end reads the next table, as the original does). */
-uint8_t tile_table_byte(TileTable table, uint8_t index);
-
 /* ---- the object stream ---- */
 /* The stage overlay's record for a stage section (SetUpObjectsBody): where its stream starts in the stream banks, the axis the
    level runs along (1 vertical, 2 horizontal with a fixed height) and whether the events' flags are cleared. */

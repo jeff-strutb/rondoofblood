@@ -7,8 +7,23 @@
 #include "object/object.h"
 #include "system/state.h"
 
-/* object_stubs.c: the stage's banks, from the machine's memory (the record's side of the same case) */
-const uint8_t *data_bank(uint8_t bank);
+uint8_t machine_peek(uint8_t bank, uint16_t addr);      /* the harness's machine: harness.h */
+
+/* The stage's banks as the record's side of the same case holds them (the machine's memory), 8 KB a bank, by the number the scene
+   scripts use (the game's RAM banks counted from hex 68). */
+#define FIRST_RAM_BANK 0x68u
+#define BANK_BYTES 0x2000u
+#define BANKS_HELD 0x20u
+
+static const uint8_t *machine_bank(uint8_t bank)
+{
+    static uint8_t image[BANKS_HELD][BANK_BYTES];
+    uint8_t *p = image[bank % BANKS_HELD];
+
+    for (unsigned i = 0; i < BANK_BYTES; i++)
+        p[i] = machine_peek((uint8_t)(FIRST_RAM_BANK + bank), (uint16_t)i);
+    return p;
+}
 
 void native_object_clear(const uint32_t *in, uint32_t *out) { (void)out; object_clear(in[0]); }
 void native_object_clear_except_place(const uint32_t *in, uint32_t *out) { (void)out; object_clear_except_place(in[0]); }
@@ -45,7 +60,7 @@ void native_object_find_free_50(const uint32_t *in, uint32_t *out) { (void)in; f
     void name(const uint32_t *in, uint32_t *out) \
     { \
         (void)out; \
-        object_tables_bind(data_bank); \
+        object_tables_bind(machine_bank); \
         fn(KIND_SLOT(in[0])); \
     }
 

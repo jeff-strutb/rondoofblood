@@ -430,17 +430,15 @@ static void hurt_land_sound(void)
 /*
  * @routine 01DF:5F7 MariaHurtHeldLanding
  * @routine 01DF:601 MariaHurtHeldLandingFeet
- * WHAT IT DOES: The held landing on a marked floor (and on marked ground under her feet). Where Richter's matching routine
- * plays the landing's sound, hers calls its own address: a JSR to itself that never returns, so the original's game stops
- * here for good. Written as the record has it: the store of the Y speed's high byte (2), then the freeze. The native form,
- * which ends the frame after the store, is to leave out the loop (proposed, not applied: docs/rondo/native/DEPARTURES.md).
- * WAITS: never ends, as in the original.
+ * WHAT IT DOES: The held landing on a marked floor (and on marked ground under her feet): her Y speed's high byte 2. Where
+ * Richter's matching routine plays the landing's sound, hers called its own address (a JSR to itself that never returned,
+ * src/rondo/object/maria_hurt.c:835-851): the original froze here for good. A bug, not reproduced: the store, then the frame
+ * ends (docs/rondo/native/DEPARTURES.md, entry 1).
+ * WAITS: no.
  */
 static void hurt_held_landing(void)
 {
     richter()->vy_hi = HELD_FALL_HI;
-    for (;;) {
-    }
 }
 
 /*

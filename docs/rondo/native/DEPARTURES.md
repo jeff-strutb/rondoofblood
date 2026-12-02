@@ -38,3 +38,14 @@ Jeff, 2026-12-02: "Don't reproduce bugs."
   load then resets the offset and the box, so the byte never shows.
 - Native: frame 0 clears the box and the offset like the frames from 7 up (`stage5_set_hitbox_dx_from_frame`, object/stage5_shared.c).
 - Status: applied.
+
+## Stage 5, a group leader with no followers started 256 objects (applied)
+
+- Routine: StartGroupThenThrow 093C:12E (src/rondo/object/enemies_stage05_temp.c, the routine's tag), run by the group leader (kind
+  $26) when it starts.
+- Record: the leader's start argument says how many followers to start. The record counts the followers down and only then tests
+  for the end, so a count of zero wraps round and starts 256 objects, far past the object slots and over whatever lies beyond
+  them. Whether any group in the stage's data has a count of zero could not be settled without the stage's data files; a group of
+  zero would corrupt memory in the original.
+- Native: a count of zero starts no follower (`stage5_start_group_then_throw`, object/stage5_shared.c).
+- Status: applied.

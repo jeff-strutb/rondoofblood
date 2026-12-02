@@ -28,8 +28,13 @@ static void unconverted(unsigned slot)
  */
 static void dispatch(unsigned slot)
 {
-    switch (g.objects[slot].kind) {
+    /* the table is indexed by the kind less one, doubled in a byte: a kind from $81 on goes round to the table's start again */
+    unsigned kind = g.objects[slot].kind;
+    unsigned entry = kind == 0 ? 0 : ((kind - 1u) & 0x7Fu) + 1u;
+
+    switch (entry) {
     case 0: break;
+    case 0x1B: case 0x1C: case 0x1D: case 0x1E: object_kind_debris(slot); break;
     case 0x20: object_kind_20(slot); break;
     case 0x21: object_kind_21(slot); break;
     case 0x22: object_kind_22(slot); break;

@@ -54,3 +54,81 @@ seed 31 5000
 unit FindFreeSlotFrom50
 edges
 seed 32 5000
+
+# ---- stage 1's kinds (object/stage1_kinds.c) against the record's overlay: the stage's sectors resident (the stage overlay's
+# 024D to 0250 at $8000 in bank 6B, the objects' 0259 to 025D at $A000 in banks 70 and 71), the kernel for the loads, the random
+# numbers and the velocity maths. The kinds that call the sound driver, the script slots or the list channels (the boss, the
+# sequence object, kind $25, the fireball, the debris) are not here: the record reaches outside there, which is a reach, not a
+# result; they are checked by the state comparison against a recording. The staged slot is $30 plus the first input.
+
+unit Kind21
+resident kernel,024D-0250,0259-025D
+map 4 6B 5 70 6 71
+edges
+seed 41 3000
+
+unit Kind22
+resident kernel,024D-0250,0259-025D
+map 4 6B 5 70 6 71
+edges
+seed 42 3000
+
+unit Kind23
+resident kernel,024D-0250,0259-025D
+map 4 6B 5 70 6 71
+edges
+seed 43 3000
+
+unit Kind24
+resident kernel,024D-0250,0259-025D
+map 4 6B 5 70 6 71
+edges
+seed 44 3000
+
+unit Kind26
+resident kernel,024D-0250,0259-025D
+map 4 6B 5 70 6 71
+edges
+seed 46 3000
+
+unit Kind28
+resident kernel,024D-0250,0259-025D
+map 4 6B 5 70 6 71
+edges
+seed 48 3000
+
+unit Kind2A
+resident kernel,024D-0250,0259-025D
+map 4 6B 5 70 6 71
+edges
+seed 74 3000
+
+unit Kind2C
+resident kernel,024D-0250,0259-025D
+map 4 6B 5 70 6 71
+edges
+seed 76 3000
+
+unit Kind2E
+resident kernel,024D-0250,0259-025D
+map 4 6B 5 70 6 71
+edges
+seed 78 3000
+
+unit Kind2F
+resident kernel,024D-0250,0259-025D
+map 4 6B 5 70 6 71
+edges
+seed 79 3000
+
+unit Kind30
+resident kernel,024D-0250,0259-025D
+map 4 6B 5 70 6 71
+edges
+seed 80 3000
+
+unit Kind31
+resident kernel,024D-0250,0259-025D
+map 4 6B 5 70 6 71
+edges
+seed 81 3000

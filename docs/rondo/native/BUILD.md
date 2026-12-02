@@ -972,3 +972,7 @@ Merged. Four builds 0 warnings; finder 0; `data_check.py` PASS.
 ### Stage 4 slice 4 (`n-stage2c`, `971d464d`), 2026-12-02
 
 Merged. Four builds 0 warnings; finder 0; `data_check.py` PASS.
+
+### Scenes 58-5B, mode screens, continue screen (`n-sound`, `99d3d099`), 2026-12-02
+
+Merged and reverted. The `PAD_RUN` clash is fixed. Remaining: (1) link, all four builds: `undefined reference to 'ending_object_step'` and `'ending_effects_frame'` (`menu/ending.c`). (2) Finder 1 hit: `menu/ending.h:43: raster: void ending_raster_bands(...)`. (3) `data_check.py`: `data/scene_after_tables.c: undefined reference to 'data_bank'` (twice).

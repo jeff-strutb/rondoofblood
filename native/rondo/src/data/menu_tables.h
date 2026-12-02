@@ -49,6 +49,9 @@ uint8_t menu_slide_speed(unsigned axis, unsigned argument);
 /* ---- the stage select (StageSelectStep, src/rondo/menu/title_steps.c) ---- */
 #define STAGE_SELECT_ENTRIES 23
 uint8_t menu_stage_select_stage(unsigned entry);       /* the stage of an entry (the table at $82BE) */
+/* The stage select's string for an entry (its map place and tile place, then glyph codes until a zero byte): the text
+   menu_draw_glyph_text draws. */
+const uint8_t *menu_stage_select_string(unsigned entry);
 uint8_t menu_stage_select_voice(unsigned character);   /* the sound a character's pick plays (the table at $8268) */
 
 /* ---- the palette effects' lists (the overlay's second half, sectors $C5 to $C8: EffectStep and its kinds,

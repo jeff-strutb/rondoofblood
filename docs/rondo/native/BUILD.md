@@ -623,3 +623,81 @@ The harness build **fails** with the merge: `build.py` exit 1, `gen_traps: UNDEF
 Merged (`fa1df33e`; the earlier revert reverted first; also carries the Richter foundation files, not linked into anything). Headless and Linux builds exit 0, 0 warnings. `npce-find-hardware` `0 nothing found`; `data_check.py` PASS (77 files, 0 found). Harness (`build.py` exit 0, 20 native files): proof 6, math 128214, sound 1494/1494; `system.cases video.cases menu.cases`:
 `212372 cases in 30 units: 209308 pass, 3064 differ`: `StepObjectFrames` now passes (the 818 were the adapter's list array); `ClearObject` still `3072 cases, 8 pass, 3064 differ` (the saved_attr copy; awaits `n-object`'s core). Run with Run at 7000 (8000 updates, the `-g` build under `gdb`): 2/2 at 6841, 2/5 at 7001, 1/0 at 7257, 1/1 at 7259, **4/0 at 7260, `mode_done`=1 at 7263, mode 10 sub 0 at 7265 and it stays to 8000**. stderr:
 `menu: a scene overlay call (SceneCallOverlay) of a scene past the title's is not converted yet`, `menu: the file menu (FileMenuFrame): a stand-in starts a new game with Richter on slot 0 is not converted yet`, `rondo: ModeEnding is not converted yet (stage 6 or 7): the mode does nothing`, `rondo: raster effect 18 (RasterEffect) is not converted: no split`. (Mode 10 is the ending mode, not the stage load screens `n-front` expected.)
+
+### Stage 6: the object core (`n-object`, `5694c866`), 2026-11-30
+
+`n-harness`'s tip (the menu group keeps `menu/object.c` and adds `object/object.c`) merged (`4b59e80b`-line, kept), the earlier object-core reverts reverted, and `n-object`'s tip merged (`d142cff4`): `object/{object,sense,hit,loop,stage_hits,stage1,stage1_kinds,wanted}.c`, `data/object_tables.{c,h}`.
+Headless and Linux builds: exit 0, **0 warnings** (the `HITBOX_SLOTS` warning is fixed). `npce-find-hardware` `0 nothing found`; `data_check.py` PASS (88 files, 0 found). Harness (`build.py` exit 0, 23 native files, 45 traps): proof 6 (2 pass, 2 differ, 2 reach, 0 unexpected), math 128214, sound 1494/1494,
+`system.cases video.cases menu.cases`: **`212372 cases in 30 units: 212372 pass, 0 differ, 0 reach outside; 0 unexpected`** (`ClearObject` now passes: the helper zeroes `saved_attr`); `cases/object` is written but not wired. Linux headless 7050 updates: exit 0, stderr only the raster-18 line; the Konami logo at update 300 and the title (`PUSH RUN BUTTON!`) at 7000 as before.
+
+### Stage 6: layers, stage play, raster effects 12 and 18 (`n-kernel`, `9ec6c817`), 2026-11-30
+
+Merged (`3b584c33`, after reverting my earlier revert of the layers merge), then reverted (tree equal to `81b96dd0`). Headless and Linux builds exit 0, 0 warnings. **`npce-find-hardware`: `4 raster`**: `data/video_tables.c:27` and `video_tables.h:22` (`uint8_t raster_table(unsigned address)`),
+`video/raster.c:122` (`work_from(raster_table(EFFECT12_BANDS + step), raster_table(EFFECT12_Y_ADDS + step))`) and `:124` (`line = raster_table(EFFECT12_LINES + step)`): the function name `raster_table` matches the finder's raster entry. **`data_check.py` FAIL (1)**: `src/system/stage_play.c:304: goto: goto handler;`
+(`94 files in native/rondo/src, 1 found`). The harness and the title run were not reached. Sent to `n-kernel`.
+
+### Stage 6: the file menu stand-in plays a slot whose intro has been seen (`n-front`, `0fef2969`), 2026-11-30
+
+Merged (`982a49ce`). Headless and Linux builds exit 0, 0 warnings; `npce-find-hardware` `0 nothing found`; `data_check.py` PASS (88 files); harness unchanged (proof 6, math 128214, sound 1494/1494, system+video+menu `212372 cases in 30 units: 212372 pass`). Run at 7000 (`-g` build under `gdb`, 8600 updates): 2/2 at 6841, 2/5 at 7001, 1/0 at 7257, 1/1 at 7259, 4/0 at 7260, `mode_done`=1 at 7263, **mode 5 sub 0 at 7265 and 5/1 at 7269, where it stays**. stderr (once each):
+`menu: a read outside the effect overlay`, `menu: a scene overlay call (SceneCallOverlay) of a scene past the title's is not converted yet`, `menu: the file menu (FileMenuFrame): a stand-in starts a new game with Richter on slot 0 is not converted yet`, `rondo: objects_spawn_stage_row`, `objects_stream_walk_full` (n-object), `player_objects`, `player_stage_start` (n-front), `stage_setup_scroll_first`, `stage_setup_scroll_second` (core) `is not converted yet ... a stand-in answers`, and `raster effect 12` and `raster effect 18 (RasterEffect) is not converted: no split`.
+
+### Stage 6: object stream and stage bind (`n-object`, `601d9b9b`), 2026-11-30
+
+Merged (`ede34335`) then reverted. Headless and Linux builds exit 0, 0 warnings; `npce-find-hardware` `0 nothing found`; harness unchanged (proof 6, math 128214, sound 1494/1494, system+video+menu 212372 pass). **`data_check.py` FAIL (1)**: `src/system/stage_start.c:301: a disc table's address 0x9BD2u: #define OBJECT_RECORDS 0x9BD2u` (`89 files, 1 found`):
+the new `object_tables.c` defines the same address (`0x9BD2`, the object record table), so the check's address set now includes it and flags `n-kernel`'s own define in `stage_start.c`.
+
+### Stage 6: stage flow and layers (`n-kernel`, `a5d20111`), 2026-11-30
+
+Merged with `native/rondo/src/system`, `video` and the kernel's data tables taken from the branch (conflicts in `stage_start.c` and `standins.c`), then reverted (tree equal to `519e2f36`). Headless and Linux builds **fail**: `src/system/stage_start.c:411:13: error: implicit declaration of function 'music_boss'`, `:413:13 'music_keep'`, `:415:9 'start_done'`, `:419:9 'music_by_stage'`; and the warning `src/system/stage_flow.c:79:20: warning: variable 'at' set but not used`.
+`npce-find-hardware`: `4 raster` (`raster_table`: `raster.c:122`, `:124`, `video_tables.c:27`, `.h:22`); `data_check.py` FAIL (1): `src/system/stage_play.c:304: goto: goto handler;` (`95 files`). Harness not run.
+
+### Stage 6: `n-kernel` `10ab2d09` with `n-object` `601d9b9b`, 2026-11-30
+
+Both merged (`system/`, `video/` and the kernel's data tables from the kernel's branch, no conflicts left) and reverted (tree equal to `c3bee076`). Headless and Linux builds **fail**: `src/system/stage_start.c:402:13: error: implicit declaration of function 'music_boss'`, `:404:13 'music_keep'`, `:406:9 'start_done'`, `:410:9 'music_by_stage'`; warning `src/system/stage_flow.c:79:20: 'at' set but not used`.
+`npce-find-hardware`: `0 nothing found` (the renames cleared it). `data_check.py` FAIL (5), `96 files`: `src/system/stage_spawn.c:9` `#define SPAWN_SLOTS 0x93D0u`, `:10` `SPAWN_FRAMES 0x93D8u`, `:11` `SPAWN_KINDS 0x93E0u`, `:12` `SPAWN_X_LO 0x93E8u`, `:13` `SPAWN_Y_LO 0x93F0u` (disc table addresses in `system/`). Harness not run.
+
+### Stage 6: kernel fixes accepted (`5c4d8aed`), 2026-11-30
+
+`n-kernel`'s branch (`system/`, `video/` and the kernel's data tables taken from it, merge `3c1b4d75`; without `n-object`'s `601d9b9b`, whose names it reaches through weak stand-ins). Headless and Linux builds: exit 0, 0 warnings. `npce-find-hardware` `0 nothing found`; `data_check.py` PASS (`0 found`). Harness: proof 6, math 128214, sound 1494/1494, system+video+menu `212372 cases in 30 units: 212372 pass`.
+Run with Run at 7000 (8600 updates, `gdb`): 2/5 at 7001, 1/0 at 7257, 1/1 at 7259, 4/0 at 7260, `mode_done`=1 at 7263, **5/0 at 7265, 5/1 at 7269, stays to 8600**. stderr: `SceneCallOverlay` and the file menu stand-in lines (`n-front`), and 15 `is not converted yet ... a stand-in answers` lines: `object_clear_enemies`, `objects_hit_tests`, `objects_stage_bind`, `object_stream_full_walk`, `object_stream_scroll_step`, `object_stream_section`
+(`n-object`); `player_camera_frame`, `stage_camera_step`, `stage_setup_scroll_second`, `stage_tick` (core); `player_frame`, `player_move`, `player_objects`, `player_stage_start`, `player_start` (`n-front`). The raster 12/18 lines are gone. Shot at update 7400 (notes folder `stage6-shots/`, also 7000/7100/7260/7300/7599): a garbled screen of tile fragments (rows of the character set `GHLMGHLM...` and digits over purple/blue noise, a small yellow-blue block) where the stage's map and HUD are not yet right.
+
+### Stage 6: `n-kernel` `dcb01290` (spawn tables in `data/`) with `n-object` `601d9b9b`, 2026-11-30
+
+Both merged (`02238870`, `ce836ec7`; the owned directories taken from the branches) and reverted (tree equal to `7f1d937b`). Headless and Linux builds: exit 0, 0 warnings. `npce-find-hardware` `0 nothing found`. **`data_check.py` crashes** in its reader build (`check_readers`, `cc -std=gnu11 -Wall -Wextra -Werror ... src/math/math.c ...` returned non-zero): `data/system_tables.c` now includes `system/scene.h`
+(line 83) and calls `data_bank(STAGE_BANK)` (line 97), which the check's standalone build of `data/*.c` and `math/` does not link. **The harness build fails**: `gen_traps: UNDEFINED data_bank: no prototype in the record's headers; the machine's interface lacks it` (same cause: `data/*.c` is linked without `system/scene.c`). The data directory must build standalone (`object_tables.c` is bank-bound at run time through a bind call, with no `scene.h`).
+
+### Stage 6: the HUD (`n-sound`, `37f0f8c6` .. `d4e44e99`), 2026-11-30
+
+Merged (`0bded775`; branch with `native` merged in) and reverted (tree equal to `ce748549`). Headless and Linux builds: exit 0, 0 warnings. `npce-find-hardware` over `hud/` and `data/hud_tables.*`: `0 nothing found`; the section 8 grep over the same files: nothing. **`data_check.py` crashes** in its reader build (the standalone compile of `data/*.c` and `math/` fails): `src/data/hud_tables.c:9` includes `system/scene.h` and `:76` calls `data_bank(STAGE_SECOND_BANK)`, the same cause as the kernel's spawn tables (`data/` must build without `system/`). The harness wiring for `cases/hud` is `n-harness`'s (not done here).
+
+### Stage 6: the HUD with its tables bound (`n-sound`, `hud_tables_bind`), 2026-11-30
+
+Merged (the HUD revert reverted first, then the branch; `hud/` and `data/hud_tables.c` equal the branch) and reverted again (tree equal to `0cde52f8`). Headless and Linux builds: exit 0, 0 warnings. `npce-find-hardware` `0 nothing found`. `data_check.py` now runs (the standalone data build links) and ends **FAIL (1)**: `src/hud/stage_tick.c:13: a disc table's address 0x8000u: #define OVERLAY_WINDOW 0x8000u`
+(`96 files`; state `357 rows`, 0 problems). Harness not run.
+
+### Stage 6: stage load trace (2026-11-30)
+
+`RONDO_DEV_TRACE=1`, headless, Run at 7000, 7600 updates, native at `0cde52f8` (kernel `5c4d8aed`): 92 trace lines (`stage6-trace-run7000.txt` in the notes folder). After the file menu stand-in line: `scene 0` reads (op 1: 16384 B, 15587 non-zero, banks 5 6 6; op 2: 4096 B, banks 10 10 10, at 4096; op 3: 4096 B, banks 4 18 18, at 5120; op 1: 24576 B, banks 26 27 28; op 1: 24576 B, banks 29 30 31), `scene 16` (op 1: 16384 B, 7508 non-zero, banks 18 19 19), `scene 18`
+(op 1: 24576 B, 12999 non-zero, banks 20 21 22; op 1: 24576 B, 24576 non-zero, banks 23 24 25; then after the `SceneCallOverlay` stand-in line: 24576 B banks 18 19 20; 24576 B banks 21 22 23; 16384 B banks 24 25 25; 22528 B banks 0 3 7; 24576 B banks 7 8 9; 4096 B banks 10 10 10; 16384 B banks 11 12 12). **No `vram list entry` line is printed after the file menu stand-in line**: all 28 vram list entries are from the power-on (the opening), none for scenes 16 or 18.
+
+### Stage 6: the HUD accepted (`n-sound`, `OVERLAY_WINDOW` and `DEMO_WINDOW` as size expressions), 2026-11-30
+
+Merged (`e1ab7586`; `hud/`, `data/hud_tables.*`, `system/pad.*` and `cases/hud` taken from the branch). Headless and Linux builds: exit 0, 0 warnings. `npce-find-hardware` `0 nothing found`; `data_check.py` PASS (`0 found`). Harness (`build.py` exit 0, 24 native files): proof 6, math 128214, sound 1494/1494, system+video+menu `212372 pass`
+(the `cases/hud` unit is not wired yet). Headless run with Run at 7000 (7600 updates): exit 0, 16 `not converted` stand-in lines, none naming the HUD (`stage_tick`, `stage_gauge_frame` and `pad_override` are real now).
+
+### Stage 6: kernel `04c36906` and object stream `601d9b9b` accepted, 2026-11-30
+
+Both merged (`2f259477` with `system/` except `pad.*`, `video/` and the kernel's data tables from the branch; `8cfb170f` with `object/` and `object_tables` from the branch). Headless and Linux builds: exit 0, 0 warnings. `npce-find-hardware` `0 nothing found`; `data_check.py` PASS (`0 found`). Harness (`build.py` exit 0, 24 native files): proof 6, math 128214, sound 1494/1494, system+video+menu `212372 pass`.
+
+Headless run with Run at 7000 (7600 updates, `RONDO_DEV_TRACE=1`): exit 0; 70 `vram list entry` lines now (the stage load's lists run); stderr: the file menu stand-in line, `rondo: object kind $20`, `$27` and `$2C` `is not converted yet (stage 1's dispatch): a stand-in does nothing` (the stream is walked: stage 1's other kinds `$21` to `$26` are real), and 9 further stand-ins
+(`player_camera_frame`, `player_frame`, `player_move`, `player_objects`, `player_stage_start`, `player_start`, `stage_camera_step`, `stage_setup_scroll_second`). **The picture at update 7699 is stage 1:** the HUD (`CREDIT`, `REST`, a gauge down the left) over a night sky with a storm's trees and grass along the ground, a dark foreground structure at the lower left (notes folder `stage6-shots-b/{7300,7500,7699}.png`).
+
+### The HUD unit group wiring (`n-harness`, `18454452`), 2026-11-30
+
+Merged and reverted. `build.py` exit 1 with the group: `gen_traps: UNDEFINED data_bank: no prototype in the record's headers; the machine's interface lacks it` (`hud/demo.c`, the one native HUD file the group links, reaches `data_bank` through `data/hud_tables`'s or its own call; 25 native files). The run of `hud.cases` not reached.
+
+### Stage 6: `stage_setup_scroll_second` (`n-kernel`, `722fd587`) and the HUD unit group (`n-harness`), 2026-12-01
+
+`n-kernel`'s `722fd587` merged (`bec76051`): builds 0 warnings both, `npce-find-hardware` `0 nothing found`, `data_check.py` PASS, harness unchanged; Run at 7000 (7700 updates): the `stage_setup_scroll_second` stand-in line is gone (remaining: object kinds `$20`, `$27`, `$2C`; `player_camera_frame`, `player_frame`, `player_move`, `player_objects`, `player_stage_start`, `player_start`, `stage_camera_step`).
+`n-harness`'s HUD group (its revert reverted, then the branch: the harness answers `data_bank` itself in `cases/hud/hud_stubs.c`): `build.py` exit 0 (25 native files, 21 harness files). `unit_check` over `system.cases video.cases menu.cases hud.cases`, with proof 6, math 128214 and sound 1494/1494 unchanged: **`234644 cases in 31 units: 234644 pass, 0 differ, 0 reach outside; 0 unexpected`**; `unit StageDemoPadStep: 22272 cases, 22272 pass`.

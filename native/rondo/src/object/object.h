@@ -1,0 +1,156 @@
+/*
+ * object.h: the object system's core, shared by every area that has objects (the stages' enemies, bosses and items,
+ * Richter and Maria, the scenes' objects). An object is a slot of g.objects[] (state.h `Object`); a slot is an
+ * `unsigned` index. The slots below OBJECT_FIRST_ENEMY belong to the player and what travels with it.
+ * Written from src/rondo/object (lifecycle.c, motion.c, spawn.c).
+ *
+ * Routines of other areas this core calls, or that call it, are listed under "wanted" in their owner's header.
+ */
+#ifndef RONDO_OBJECT_H
+#define RONDO_OBJECT_H
+
+#include <stdbool.h>
+#include <stdint.h>
+
+#include "data/object_tables.h"
+#include "system/state.h"
+#include "system/wait.h"
+
+#define OBJECT_FIRST_ENEMY 0x10u        /* the first slot the loop runs and the first ClearEnemySlots empties */
+#define OBJECT_END_ENEMY 0x54u          /* one past the last slot ClearEnemySlots empties */
+#define OBJECT_END 0x58u                /* one past the last slot the loop runs (OBJECT_SLOTS) */
+
+/* What stepping an object's animation list did (StepObjectFrames). */
+typedef enum FrameStep { FRAME_HELD, FRAME_CHANGED, FRAME_LIST_ENDED } FrameStep;
+
+/* @routine 0046:1ED ClearObject, 0046:1E7 ClearObjectInY: empties a slot altogether, every field. */
+void object_clear(unsigned slot);
+/* @routine 0046:20B ClearObjectExceptPlace: empties a slot but leaves where it is (its identity, state, sprite set,
+   frame and position stay; the rest, the facing and the attribute included, is zero). */
+void object_clear_except_place(unsigned slot);
+/* @routine 0046:28D ClearEnemySlots: empties the slots OBJECT_FIRST_ENEMY to OBJECT_END_ENEMY less one. */
+void object_clear_enemies(void);
+
+/* @routine 0045:61B ApplyVelocityX, 0045:5F6 ApplyVelocityY, 0045:5D2 ApplyVelocity: the 16.8 position moved by the
+   8.8 velocity (sign extended). */
+void object_apply_velocity_x(unsigned slot);
+void object_apply_velocity_y(unsigned slot);
+void object_apply_velocity(unsigned slot);
+/* @routine 0046:32D NegateVelocityX, 0046:343 NegateVelocityY: the velocity word replaced by its negative. */
+void object_negate_velocity_x(unsigned slot);
+void object_negate_velocity_y(unsigned slot);
+
+/* @routine 0047:15F CopyObjectPlace, 0047:184 CopyObjectPlaceBack: the six position bytes of `from` into `to`. */
+void object_copy_place(unsigned from, unsigned to);
+/* @routine 0047:15C StartObjectAtPlace: a new object of `kind` in `to`, where `from` is. */
+void object_start_at_place(uint8_t kind, unsigned from, unsigned to);
+
+/* @routine 0047:18A StepObjectFrames: steps the object's animation along `list`, pairs of (frames to hold, frame)
+   ended by a hold of 0; an ended list starts over from nothing. */
+FrameStep object_step_frames(unsigned slot, const uint8_t *list);
+
+/* @routine 0047:3C8 FindFreeSlotFrom30, 0047:3DB FindFreeSlotFrom20, 0047:3DF FindFreeSlotFrom50: the first slot in
+   [first, end) with no kind, emptied; -1 when there is none. The original's three ranges: 0x30-0x3F, 0x20-0x3F, 0x50-0x53. */
+int object_find_free(unsigned first, unsigned end);
+
+/* @routine 0047:0E6 LoadObjectRecord: starts the object of the kind already in the slot from the stage overlay's
+   record for that kind, and moves it on one state. Returns the record's flag (bit 3 of its fourth byte). */
+bool object_load_record(unsigned slot);
+/* The start of most kinds: loads the record when the object has no state yet; true when it did (the object is new). */
+bool object_load_if_new(unsigned slot);
+
+
+/* ---- sensing the player (sense.c) ---- */
+#define OBJECT_FAR_AWAY 0xFFu           /* the distance when either object is outside the first 256 pixels */
+typedef struct ObjectDistance {
+    uint8_t distance;                   /* |object - player| in pixels, or OBJECT_FAR_AWAY */
+    bool far;                           /* either lies outside the first 256 pixels */
+    bool further;                       /* the object's low position is not under the player's (valid when not far) */
+} ObjectDistance;
+/* @routine 0047:2CB DistanceXToPlayer, 0047:2E3 DistanceYToPlayer */
+ObjectDistance object_distance_x(unsigned slot);
+ObjectDistance object_distance_y(unsigned slot);
+/* @routine 0047:2FB SideOfPlayer: bit 0 set when the object is left of the player, bit 1 when above. */
+uint8_t object_side_of_player(unsigned slot);
+/* @routine 0047:557 PlayerDistanceSum: the drop's roll (see sense.c). */
+uint8_t object_player_distance_sum(unsigned slot, bool carry_in);
+
+/* ---- hitboxes and hits (hit.c) ---- */
+/* Where the hit object's hitbox centre lies (low bytes), as the hit test works it out for the handlers. */
+typedef struct HitSpot {
+    uint8_t x_low, y_low;
+} HitSpot;
+/* A hit handler: `object` was hit by the slot `hit` (of the other side). The handlers the stages' tables name by the
+   hit's kind (the hitting slot's work_n, from 1). */
+typedef void (*HitHandler)(unsigned object, unsigned hit, const HitSpot *spot);
+/* @routine 024F:543 HitStoreHandler, 024F:568 HitReportHandler: the two handlers every stage's table has. */
+void hit_store_handler(unsigned object, unsigned hit, const HitSpot *spot);
+void hit_report_handler(unsigned object, unsigned hit, const HitSpot *spot);
+/* @routine 024F:413 ComputeHitboxPositions */
+void hitboxes_compute(void);
+/* The handlers of the stage overlay's table (stage_hits.c), for hit_test_all and hit_test_object. */
+HitHandler stage_hit_handler(uint8_t kind);
+/* What the stage's play step calls: HitTestAllObjects with the stage overlay's handler table. Never waits. */
+WaitRun objects_hit_tests(void);
+/* @routine 024F:466 HitTestObject: `handler_of` gives the stage's handler for a hit kind (NULL: none). */
+void hit_test_object(unsigned slot, HitHandler (*handler_of)(uint8_t kind));
+/* @routine 024F:3F8 HitTestAllObjects */
+void hit_test_all(HitHandler (*handler_of)(uint8_t kind));
+/* @routine 0047:589 SoundIfOnFirstScreen */
+void object_sound_if_on_first_screen(uint8_t command, unsigned slot);
+/* @routine 0259:186 ObjectHit: the handler every enemy's state runs, with the object overlay's tables. */
+void object_hit(unsigned slot, ObjectOverlay overlay);
+
+/* ---- the loop (loop.c) ---- */
+/* What differs between the original's copies of RunObjects: the overlay's tables and its dispatch by kind. `dispatch`
+   runs one slot's code (the stage's kinds); it is called for slots whose kind is 0 after the hit handler cleared them,
+   as the original's was, and must do nothing for them. */
+typedef struct ObjectStage {
+    ObjectOverlay overlay;
+    void (*dispatch)(unsigned slot);
+} ObjectStage;
+/* @routine 0259:000 RunObjects (and its sixteen copies): runs every slot from OBJECT_FIRST_ENEMY once. */
+void objects_run_with(const ObjectStage *stage);
+/* What the stage frame calls: the loop with the stage chosen by objects_stage_set (the stage's overlay and its kinds). */
+void objects_stage_set(const ObjectStage *stage);
+/* What the stage load calls once its scenes are in: picks the stage's objects (stage 1 only so far). */
+void objects_stage_bind(unsigned stage, bool secret);
+WaitRun objects_run(void);   /* @routine 0259:000 RunObjects: never waits (WAIT_DONE) */
+
+/* ---- stage 1 (stage1.c, stage1_kinds.c) ---- */
+/* The stage 1 overlay's objects: its tables and its dispatch by kind. Give it to objects_stage_set. Kinds not converted yet
+   print their number once on stderr and do nothing. */
+extern const ObjectStage stage1_objects;
+void object_kind_20(unsigned slot);   /* @routine 025A:6FC ByState025AAEFC (the stage's sequence object) */
+void object_kind_21(unsigned slot);   /* @routine 025B:148 LoadRecordPlaceByKind */
+void object_kind_22(unsigned slot);   /* @routine 025B:1BC LoadRecordThenStepListByKind */
+void object_kind_23(unsigned slot);   /* @routine 025B:229 LoadRecordSinkThenStepListByKind */
+void object_kind_24(unsigned slot);   /* @routine 025B:1A1 LoadRecordThenSinkByF3520 */
+void object_kind_25(unsigned slot);   /* @routine 025B:266 StateMachineWithSoundAndList */
+void object_kind_26(unsigned slot);   /* @routine 025B:308 DriftRecordThenMoveWithJitter */
+void object_kind_2c(unsigned slot);   /* @routine 025A:6BA LoadRecordOrCapPlayerX */
+/* ---- the object stream (stream.c) ---- */
+/* @routine 024E:25F SetUpStageObjects (its record part): the section's stream position, axis and event flags. */
+void object_stream_section(unsigned section);
+/* @routine 0046:53E StreamFullWalk: walks the stream across the screen and back, with the full-walk flag up. */
+void object_stream_full_walk(void);
+/* @routine 0046:62E StreamScrollStep: each frame, walks the stream at the screen edge the scroll moved toward. */
+void object_stream_scroll_step(void);
+
+/* ---- wanted: owned by system/ (n-kernel's progress and stock files); a stand-in in object/wanted.c names itself once
+   on stderr until the owner implements it there and deletes the stand-in ---- */
+/* @routine 0045:5A4 AddScoreWord: adds BCD points (up to 9999) to the score; true when the score crossed the mark that
+   gives an extra life. */
+bool score_add_word(uint16_t points);
+/* @routine 0519:6EC GiveExtraLife: sound $52 and one more in the stock (decimal, at most 99), shown. */
+void give_extra_life(void);
+/* @routine 0046:319 RecordObjectEvent: when the object is one the save remembers (scroll_band bit 7), marks its event;
+   true when it did. */
+bool record_object_event(unsigned slot);
+/* @routine 0046:323 RecordEvent: marks the event in the saved event flags. */
+void record_event(uint8_t event);
+/* @routine 024E:798 SpawnStageObjectsRows34: the stage start's second pair of rows (3 and 4) put in their slots, the two anchor
+   objects set to move; the core owns it. */
+void stage_spawn_rows_34(void);
+
+#endif

@@ -79,3 +79,24 @@ unsigned kernel_bytes(uint16_t address, uint8_t *out, unsigned max)
     }
     return n;
 }
+
+/* The first stage's spawn tables, five parallel tables of eight rows in its overlay (the bank the caller passes: the stage overlay, run at $8000). */
+#define OVERLAY_FIRST 0x8000u
+#define SPAWN_SLOTS 0x93D0u
+#define SPAWN_FRAMES 0x93D8u
+#define SPAWN_SPRITE_SETS 0x93E0u
+#define SPAWN_X_LO 0x93E8u
+#define SPAWN_Y_LO 0x93F0u
+#define SPAWN_ROWS 8u
+
+bool stage_spawn_row_values(const uint8_t *bank, unsigned row, uint8_t *slot, uint8_t *frame, uint8_t *sprite_set, uint8_t *x_lo, uint8_t *y_lo)
+{
+    if (row >= SPAWN_ROWS)
+        return false;
+    *slot = bank[SPAWN_SLOTS - OVERLAY_FIRST + row];
+    *frame = bank[SPAWN_FRAMES - OVERLAY_FIRST + row];
+    *sprite_set = bank[SPAWN_SPRITE_SETS - OVERLAY_FIRST + row];
+    *x_lo = bank[SPAWN_X_LO - OVERLAY_FIRST + row];
+    *y_lo = bank[SPAWN_Y_LO - OVERLAY_FIRST + row];
+    return true;
+}

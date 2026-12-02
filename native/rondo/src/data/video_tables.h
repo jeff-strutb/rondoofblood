@@ -18,4 +18,7 @@ uint8_t screen_encoder_control(unsigned mode);
 uint16_t screen_hsr(unsigned mode);
 uint16_t screen_hdr(unsigned mode);
 
+/* A byte of the resident kernel the raster effects read their tables from, by the address the original's code read it at. */
+uint8_t band_effect_byte(unsigned address);
+
 #endif

@@ -1,0 +1,121 @@
+/*
+ * object_tables.h: the stage overlays' tables the object system reads (src/rondo/object), written from the routines
+ * that read them. They lie in the banks the stage's scenes loaded (system/scene.h data_bank), so a reader answers for
+ * the stage whose scenes were loaded last. Each reader says which copy of the original's overlay it is the table of:
+ * `overlay` is an OVERLAY_* below; only the copies a converted stage uses have a table.
+ */
+#ifndef RONDO_OBJECT_TABLES_H
+#define RONDO_OBJECT_TABLES_H
+
+#include <stdbool.h>
+#include <stdint.h>
+
+/* The copies of the object overlay (the original had one per group of stages, its sector number in the record). */
+typedef enum ObjectOverlay {
+    OVERLAY_SECTOR_0259 = 0,        /* stage 1's */
+    OBJECT_OVERLAYS
+} ObjectOverlay;
+
+/* Binds the readers to the banks of the stage the scene loader loaded (system/scene.h data_bank), once at start. */
+void object_tables_bind(const uint8_t *(*bank_of)(uint8_t bank));
+
+/* ---- the object records (LoadObjectRecord, src/rondo/object/spawn.c:0047:0E6) ---- */
+/* The twelve bytes the stage overlay holds for an object of `kind` (from 1), as the loader unpacked them. */
+typedef struct ObjectRecord {
+    uint8_t work_c;                 /* byte 0 */
+    uint8_t work_b;                 /* byte 1 */
+    uint8_t health;                 /* byte 2 */
+    uint8_t hitbox_on;              /* byte 3, low nibble */
+    uint8_t work_a;                 /* byte 3, high nibble */
+    bool flag;                      /* byte 3, bit 3: the loader leaves it in the carry for its caller */
+    uint8_t hitbox_half_w;          /* byte 4 */
+    uint8_t hitbox_half_h;          /* byte 5 */
+    uint8_t sprite_set;             /* byte 6 */
+    uint8_t frame;                  /* byte 7 */
+    uint8_t loop_flags;             /* byte 8 */
+    uint8_t pace;                   /* byte 9 */
+    uint8_t hit_status;             /* byte 10 */
+    uint8_t hit_reaction;           /* byte 11 */
+} ObjectRecord;
+ObjectRecord object_record(unsigned kind);
+
+/* ---- what a hit does (HitDamage, ObjectHit, ScoreForKind: src/rondo/object/hit_handling.c) ---- */
+/* HitDamage: the damage the hit `hit` (the object's hit_taken) does to an object whose work_a is `row`. */
+uint8_t hit_damage(ObjectOverlay overlay, uint8_t row, uint8_t hit);
+/* ObjectHit's tables by the hit (hit_taken): the frames the object cannot be hit again, and its hurt frames. */
+uint8_t hit_invulnerable_frames(ObjectOverlay overlay, uint8_t hit);
+uint8_t hit_hurt_frames(ObjectOverlay overlay, uint8_t hit);
+/* ObjectHit's sound command by the death-sound bits (hit_status bits 3 and 4). */
+uint8_t hit_sound_command(ObjectOverlay overlay, uint8_t bits);
+/* ScoreForKind: the score, two bytes of BCD (low first), for an object of `kind` (from $20). */
+uint16_t kind_score(ObjectOverlay overlay, uint8_t kind);
+
+/* PlayHitSound's command by the object's hit-sound bits less one (hit_reaction bits 5 to 7). */
+uint8_t hit_play_sound_command(ObjectOverlay overlay, uint8_t index);
+/* DropItemWhenHit (0259:2C5): the random limit for the drop bits less one, and the item for the index
+   (player-distance nibble plus 16 times those bits less one). */
+uint8_t drop_chance_limit(ObjectOverlay overlay, uint8_t index);
+uint8_t drop_item_kind(ObjectOverlay overlay, uint8_t index);
+
+/* ---- the stage overlay's hit handlers (HitTestObject) ---- */
+typedef enum HitHandlerKind {
+    HIT_HANDLER_NONE = 0,
+    HIT_HANDLER_STORE,              /* 024F:543 HitStoreHandler */
+    HIT_HANDLER_REPORT,             /* 024F:568 HitReportHandler */
+    HIT_HANDLER_REPORT_LOW,         /* 024F:55B StageHitReportLow */
+    HIT_HANDLER_TAKE,               /* $9580: the hit slot's power becomes the object's hit */
+    HIT_HANDLER_REPORT_HIGH,        /* 024F:587 StageHitReportHigh */
+    HIT_HANDLER_REPORT_TOP          /* 024F:593 StageHitReportTop */
+} HitHandlerKind;
+/* The handler the stage overlay's table names for hit kind `hit_kind` (from 1; the table has 15). */
+HitHandlerKind hit_handler_kind(uint8_t hit_kind);
+
+/* ---- stage 1's kinds of the overlay at sector 025B ---- */
+/* LoadRecordPlaceByKind (025B:148): the frame and the Y low byte for a start argument (0 or 1). */
+void kind21_place(uint8_t start_arg, uint8_t *frame, uint8_t *y_low);
+/* The animation lists the kinds step (the pairs of frames to hold and a frame, ended by a hold of 0; they lie in the overlay):
+   LoadRecordThenStepListByKind's by entry (two per start argument, the argument's pair, then the pair four on), LoadRecordSink
+   ThenStepListByKind's by start argument, and StateMachineWithSoundAndList's two. */
+const uint8_t *kind22_list(unsigned entry);
+const uint8_t *kind23_list(unsigned start_arg);
+const uint8_t *kind25_list(bool slow);
+
+/* ---- the stage overlay's spawn rows (SpawnStageObject, 024F:3B0) ---- */
+typedef struct StageSpawnRow {
+    uint8_t slot;                       /* the object slot to empty and fill */
+    uint8_t frame;
+    uint8_t sprite_set;
+    uint8_t x_low;
+    uint8_t y_low;
+} StageSpawnRow;
+/* Row `row` (0 to 7) of the stage overlay's five spawn tables. */
+StageSpawnRow stage_spawn_row(unsigned row);
+
+/* ---- stage 1's sequence object (kind $20): StepVerticalScrollTable's steps by index 1 to 9 (025B:0F0) ---- */
+uint8_t sequence_scroll_step_low(unsigned index);
+uint8_t sequence_scroll_step_high(unsigned index);
+
+/* ---- the object stream ---- */
+/* The stage overlay's record for a stage section (SetUpObjectsBody): where its stream starts in the stream banks, the axis the
+   level runs along (1 vertical, 2 horizontal with a fixed height) and whether the events' flags are cleared. */
+typedef struct StreamSection {
+    uint16_t pointer;
+    uint8_t axis;
+    bool clear_event_flags;
+} StreamSection;
+StreamSection stream_section(unsigned section);
+/* One 10-byte stream record at the stream pointer `at`: its position along the level, the handler (0 to 6) and its two
+   arguments, the slot ($10 added), the kind, the start argument, the flags and the event it belongs to. */
+typedef struct StreamRecord {
+    uint16_t position;
+    uint8_t handler, arg_a, arg_b, slot, kind, start_arg, flags, event;
+} StreamRecord;
+StreamRecord stream_record(uint16_t at);
+
+/* ---- the object loop (RunObjects, src/rondo/object/object_loop.c) ---- */
+/* The script the loop starts every fourth wave tick, by the cue index (0 to 9). */
+uint8_t loop_cue_script(ObjectOverlay overlay, uint8_t index);
+/* The skip table of the time-slowing mode `mode` (1 or 2): non-zero skips the object this frame. */
+uint8_t loop_slow_skip(ObjectOverlay overlay, unsigned mode, uint8_t index);
+
+#endif

@@ -30,7 +30,6 @@ static uint8_t number;
 static SceneStep steps[STEPS_MAX];
 static unsigned step_count;
 static unsigned step_at;                /* the step the load has reached (a wait inside a call keeps it) */
-static uint8_t part;                   /* which of op $80's two calls a wait is in */
 static uint8_t loading;                 /* 1 while a load runs, so a waiting call resumes rather than begins again */
 
 const uint8_t *scene_window(unsigned index)
@@ -126,7 +125,6 @@ WaitRun scene_load(uint8_t scene)
         if (step_count > STEPS_MAX)
             step_count = STEPS_MAX;
         step_at = 0;
-        part = 0;
         loading = 1;
         entries = scene_overlay_entries(scene);
         if (entries)
@@ -148,16 +146,8 @@ WaitRun scene_load(uint8_t scene)
             memcpy(bank_ram[SCENE_OVERLAY_BANK], bank_ram[window_bank[TILE_COPY_WINDOW] % DATA_BANKS], TILE_COPY_BYTES);
             break;
         case SCENE_STEP_CALL_TWO:               /* op $80: the first call, then the second */
-            if (part == 0) {
-                run = scene_overlay_call(number, CALL_FIRST);
-                if (run == WAIT_ON)
-                    return WAIT_ON;
-                part = 1;
-            }
-            run = scene_overlay_call(number, CALL_SECOND);
-            if (run == WAIT_ON)
-                return WAIT_ON;
-            part = 0;
+            run_kernel_list(scene_call_pointer(CALL_FIRST));        /* both lists lie in the kernel: SceneCallOverlay runs the VRAM list runner with them */
+            run_kernel_list(scene_call_pointer(CALL_SECOND));
             break;
         case SCENE_STEP_CALL_BY_SCENE:          /* op $82 */
             offset = call_offset_by_scene(number);

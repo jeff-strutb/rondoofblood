@@ -148,6 +148,7 @@ def main():
     here_cases = os.path.join(HERE, "cases")
     native_src = os.path.join(TOP, "native", "rondo", "src")
     for name, files in (("system", ["system/mode_state.c", "system/channels.c"]), ("video", ["video/raster_bands.c"]),
+                        ("hud", ["hud/demo.c"]),
                         # menu: menu_unconverted.c stands in for vram_read/vram_write/vram_fill/glyph_object_step, so
                         # it must never be linked with the video/ area or glyph_objects.c: only raster_bands.c is
                         ("menu", ["menu/object.c", "menu/scene_objects.c", "menu/menu_unconverted.c",
@@ -161,9 +162,13 @@ def main():
                 # and moved to object/object.c with the object core: link whichever file holds them, and the object
                 # core's weak stand-ins (object/wanted.c) when it is there.
                 old = os.path.join(native_src, "menu", "object.c")
-                if not os.path.exists(old) or "void object_clear(" not in open(old, encoding="utf-8").read():
+                core = os.path.join(native_src, "object", "object.c")
+                if not os.path.exists(old):
                     files.remove("menu/object.c")
-                if not os.path.exists(old) or "menu/object.c" not in files:
+                # menu/object.c stays whenever it exists (it holds object_frame_list); the object core is added when it is
+                # there and menu/object.c no longer defines the helpers too (else the two would collide)
+                if os.path.exists(core) and not (os.path.exists(old) and
+                                                 "void object_clear(" in open(old, encoding="utf-8").read()):
                     files.append("object/object.c")
                     if os.path.exists(os.path.join(native_src, "object", "wanted.c")):
                         files.append("object/wanted.c")
@@ -172,6 +177,9 @@ def main():
             if missing:
                 sys.exit(f"build: the {name} units are here but {', '.join(missing)} is not")
             harness += [rec_c, nat_c]
+            stubs = os.path.join(here_cases, name, f"{name}_stubs.c")      # what the group's native files ask of an
+            if os.path.exists(stubs):                                      # area it does not link (native side)
+                harness.append(stubs)
             native += [s for s in srcs if s not in native]
             groups.append(name)
             record_side_extra.append(rec_c)
@@ -183,7 +191,7 @@ def main():
             return RECORD_BASE + RECORD_INC + RECORD_RENAMES.get(os.path.relpath(src, TOP), [])
         if src in native:
             return BASE + NATIVE_INC + npce_inc
-        if src.endswith("_native.c") or src.endswith("fieldmap.gen.c"):
+        if src.endswith("_native.c") or src.endswith("_stubs.c") or src.endswith("fieldmap.gen.c"):
             return BASE + ["-I", HERE] + NATIVE_INC + npce_inc       # the native headers only
         if src.endswith("npce_shim.c"):
             return BASE + ["-I", HERE] + npce_inc

@@ -4,6 +4,7 @@
 #ifndef RONDO_STAGE_H
 #define RONDO_STAGE_H
 
+#include <stdbool.h>
 #include <stdint.h>
 
 #include "system/wait.h"
@@ -27,6 +28,9 @@ WaitRun stage_enter(void);
  * video memory. WAIT_ON until done.
  */
 WaitRun stage_load(void);
+/* wanted from n-object (the object core): binds its table readers to the banks the stage's scenes filled; called once the load is done. */
+void objects_stage_bind(unsigned stage, bool secret);
+
 /* The stage overlay's own bytes (its tables and records), which the stage scene's reads put in the bank the original's frame
    maps as bank 3 above the RAM base: `address` is the original's address in it ( to $9FFF), where its code read them.
    NULL outside that. */
@@ -50,5 +54,33 @@ WaitRun player_objects(void);
 /* wanted from n-data (the object system): @routine 0259:000 RunObjects: the frame's objects; @routine 024E:... StepStageEnding. */
 WaitRun objects_run(void);
 WaitRun stage_ending_step(void);
+
+
+/* The stage frame's pieces, from core (stage_play.c, stage_frame.c), n-sound (the tick), n-object (hit tests) and n-front (the player). */
+WaitRun stage_tick(void);                       /* @routine 024E:36D StepStageFrame */
+WaitRun stage_scroll_step(void);                /* @routine 024E:236 StageScrollStep */
+WaitRun stage_camera_step(void);                /* @routine 024D:0BF StageCameraStep */
+WaitRun player_move(void);                      /* the player's move and push */
+WaitRun player_camera_frame(void);              /* @routine 0047:608 PlayerAndCameraFrame */
+WaitRun objects_hit_tests(void);                /* the object system's hit tests */
+
+/* ---- the stage start's pieces (stage_start.c), which the stage flow runs again ---- */
+void stage_lists_start(void);                   /* @routine 024E:0B1 StartStageLists */
+void stage_vram_runs_expand(void);              /* @routine 024E:082 ExpandStageVramRuns */
+WaitRun stage_init(void);                       /* @routine 024E:0EC InitStage */
+void stage_spawn_rows01(void);                  /* @routine 024E:353 */
+void stage_spawn_rows34(void);                  /* @routine 024E:798 */
+void stage_objects_set_up(void);                /* @routine 024E:25F SetUpStageObjects */
+
+/* ---- wanted from n-front: the player program's vectors the stage flow calls (the player's own names) ---- */
+void player_start(void);                        /* $A003 */
+void player_stage_start(void);                  /* @routine 024D:0CB */
+void player_leap_clearing_others(void);         /* $A00C: the death's leap */
+void player_death_objects(void);                /* $A00F */
+void player_animation_sound(void);              /* $A012 */
+void player_clear_others_keep_whip(void);       /* $A015: the object slots emptied but the player's */
+void player_animation_set(uint8_t animation);   /* $A018 */
+bool player_animation_tick(void);                /* $A01B: false when the animation has stopped */
+void player_object_apply_velocity(void);        /* $A01E: the object: Y then X */
 
 #endif

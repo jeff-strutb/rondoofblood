@@ -1,0 +1,17 @@
+# The demo's pad (native/rondo/src/hud/demo.c) against the record's StageDemoPadStep (src/rondo/system/stage_play.c).
+# Expected: every case passes: the pad given and its new presses equal, and every field of g either side writes equal
+# (the frames left, the pad kept, the demo's end counted in mode_done).
+#   edges    every pair of the eight inputs at their edge values, the rest zero (9^8 is over 20,000)
+#   seed     values drawn over each input's whole range
+# Not compared: the registers, the zero-page scratch, the script pointer (the native demo keeps a place in its record
+# instead). No sector is resident: the routines are C, and the record's pairs are staged in the bank the pointer reads.
+# A case is a staged state, never a play.
+
+unit StageDemoPadStep
+resident none
+edges
+curated running=1 frames=0 last=0 done=0 count0=3 pad0=14 count1=2 pad1=20
+curated running=1 frames=1 last=0F done=0 count0=3 pad0=14 count1=2 pad1=20
+curated running=1 frames=0 last=14 done=0 count0=0 pad0=14 count1=2 pad1=20
+curated running=0 frames=0 last=0 done=5 count0=3 pad0=14 count1=2 pad1=20
+seed 1 20000

@@ -1069,3 +1069,60 @@ disc read of some 70 sectors; loaded into tables not then shown and
 switched in, nothing shows part-loaded. That the original's picture
 stands for longer than 10 frames is from the read's size, not measured: no
 recording reaches the event.
+
+## 16. Sprites on one line: the original overflows its own limit (2026-12-01)
+
+Section 2.2 put the SNES ahead here (272 sprite pixels a line against the
+PC Engine's 256) and left it. Counted over 295,457 frames of stage, demo
+and section play, from the sprite tables the game wrote:
+
+- In 3,995 frames (1.4%) some line has more than the PC Engine's 16
+  columns of 16 pixels, up to 32 columns; 37,993 lines in all. On those
+  lines the original itself drops sprites: the ones latest in its table,
+  which are the rearmost.
+- Counting only cells that are not blank and are on screen, 2,291 frames
+  have a line with more than the 17 cells (34 tiles) the SNES draws.
+
+The two machines drop opposite ends. The PC Engine keeps the first 16
+columns in table order, the front ones. The SNES, past 34 tiles, loses the
+sprites lowest in its table, which are in front. Left to the hardware the
+port would lose the player first. So the port's sprite builder must count
+cells per line and leave out the rearmost itself; it can only leave out a
+whole cell, not a cell on some of its lines.
+
+The maintainer ruled (2026-12-01): the port shows everything the SNES can
+draw, 17 cells a line, and its sprite builder leaves out the rearmost past
+that. Whether the game anywhere relies on overflow to hide a sprite is not
+checked.
+
+## 17. Whole sections' backgrounds against the limits (2026-12-01)
+
+Section 9.1's converter takes the view a section starts with. Counted
+here over every screen of each section's level map, from the disc:
+
+- **Tiles.** At most 655 distinct in a section (stage $10), 584 next: one
+  24 KB tile area holds any section.
+- **Palettes.** Sections use up to 15 of the original's 16 background
+  palettes over their whole length (stages $02, $06, $0A, $0C, $0E), though
+  no recorded frame shows more than 8. Packed tile by tile by colour (as
+  9.1 does), most sections need 1 to 7 SNES palettes, but five need more
+  than the 7 left beside the HUD: stage $02 section 1 (11), stage $06
+  sections 0, 1 and 2 (12, 11, 8), stage $0A section 1 (11). Stage $0C's
+  sections 1 and 2 failed in this count (an index past a table; cause not
+  looked for). Counts for a section whose start script does not set every
+  colour the model needs are too low (unset colours read as one), so the
+  low figures of some later sections are not to be relied on.
+
+So one palette set a section does not hold for those five. Their palettes
+are assigned by region of the section instead, changed as the camera
+moves, which the map words written at the scroll's edge can carry; which
+screens the camera can show together is not yet read. Packing by colour
+value also breaks where a script changes one palette entry later (two
+entries that agreed no longer do): the packing has to be by palette entry
+wherever a section's scripts change colours.
+
+The video memory map this gives, in words, for a stage section: background
+1's tiles $0000-$2FFF (768 tiles), its 64 by 64 map $3000-$3FFF, the HUD's
+tiles $4000-$4FFF and map $5000-$53FF, two sprite tables $6000-$7FFF.
+Stage 0 (210 tiles): tiles $0000-$0FFF, map $1000-$1FFF, HUD $2000-$33FF,
+four sprite tables $4000-$7FFF (12.3).

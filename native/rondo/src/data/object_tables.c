@@ -395,3 +395,42 @@ const uint8_t *kind2a_list(void)
 {
     return object_bytes(KIND2A_LIST);
 }
+
+/* ---- the stage's tile read (TerrainTileRead, src/rondo/object/terrain.c, 024F:67F and its slope handlers) ---- */
+#define TILE_HANDLER_TABLE 0x971Au      /* a word a tile attribute from $80 to $9B: the slope handler's code */
+#define TILE_FIRST_HANDLED 0x80u
+#define TILE_HANDLED_KINDS 0x1Cu        /* $80 to $9B */
+
+static const struct { uint16_t address; TileHandler handler; } tile_handlers[] = {
+    { 0x9752u, TILE_STEP_C }, { 0x975Fu, TILE_ROW_A }, { 0x9770u, TILE_ROW_B }, { 0x9781u, TILE_HALF_STEP_A },
+    { 0x9795u, TILE_HALF_STEP_B }, { 0x97A9u, TILE_NUDGE }, { 0x97AEu, TILE_STEP_D }, { 0x97BBu, TILE_ROW_C },
+    { 0x97CCu, TILE_ROW_D }, { 0x98FDu, TILE_STEP_TWICE }, { 0x9906u, TILE_ROW_OFFSET }, { 0x9914u, TILE_STEP_OFFSET },
+    { 0x991Fu, TILE_ROW_E }, { 0x9970u, TILE_NUDGE }, { 0x9975u, TILE_LIFT_7 }, { 0x997Fu, TILE_LIFT_6 },
+    { 0x9989u, TILE_LIFT_5 }, { 0x9993u, TILE_LIFT_4 }, { 0x999Du, TILE_LIFT_3 }, { 0x99A7u, TILE_LIFT_2 },
+    { 0x99B1u, TILE_LIFT_1 },
+};
+
+TileHandler tile_handler(uint8_t attribute)
+{
+    uint16_t address;
+
+    if (attribute < TILE_FIRST_HANDLED || attribute - TILE_FIRST_HANDLED >= (int)TILE_HANDLED_KINDS)
+        return TILE_NO_HANDLER;
+    address = bank_word(BANK_STAGE_OVERLAY, (uint16_t)(TILE_HANDLER_TABLE + 2u * (attribute - TILE_FIRST_HANDLED)));
+    for (unsigned i = 0; i < sizeof tile_handlers / sizeof tile_handlers[0]; i++)
+        if (tile_handlers[i].address == address)
+            return tile_handlers[i].handler;
+    return TILE_NO_HANDLER;
+}
+
+static const uint16_t tile_tables[] = {
+    [TILE_TABLE_HALF_STEPS_A] = 0x97DDu, [TILE_TABLE_HALF_STEPS_B] = 0x97E5u, [TILE_TABLE_STEPS_C] = 0x97EDu,
+    [TILE_TABLE_ROWS_A] = 0x97F5u, [TILE_TABLE_ROWS_B] = 0x9835u, [TILE_TABLE_STEPS_D] = 0x9875u,
+    [TILE_TABLE_ROWS_C] = 0x987Du, [TILE_TABLE_ROWS_D] = 0x98BDu, [TILE_TABLE_ROWS_E] = 0x9930u,
+    [TILE_TABLE_OFFSETS] = 0x9968u,
+};
+
+uint8_t tile_table_byte(TileTable table, uint8_t index)
+{
+    return bank_byte(BANK_STAGE_OVERLAY, (uint16_t)(tile_tables[table] + index));
+}

@@ -10,6 +10,7 @@
 
 #include "data/cutscene_tables.h"
 #include "data/data.h"
+#include "data/scene_after_tables.h"
 
 enum {
     OVERLAY_BYTES = 12 * 2048,
@@ -96,6 +97,8 @@ static unsigned word_at(unsigned scene, unsigned address)
 
 unsigned cutscene_command_length(unsigned scene, unsigned command)
 {
+    if (scene == AFTER_58 || scene == AFTER_5A)
+        return scene_after_command_length(scene, command);
     return byte_at(scene, layout_of(scene)->lengths + command);
 }
 

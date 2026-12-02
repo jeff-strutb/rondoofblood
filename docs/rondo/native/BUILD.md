@@ -740,3 +740,8 @@ Both merged (`7f4e8f48`). `build.py` exit 0 (29 native files, 23 harness files).
 
 Merged and reverted (tree equal to `bc3fc05a`). Headless and Linux builds fail: `src/menu/title.c:27:5: error: redeclaration of enumerator 'TILE_ROW_A'` and `:28:5 'TILE_ROW_B'` (`menu/title.c` has `TILE_ROW_A = 0x0060`, the cycling tile rows' video address; `data/object_tables.h:129` now declares the enumerators `TILE_ROW_A`, `TILE_ROW_B` through `object/object.h`, which `menu/menu_internal.h:10` includes).
 `npce-find-hardware` `0 nothing found`; `data_check.py` PASS (`0 found`); harness unchanged (proof 6, math 128214, sound 1494/1494, system+video+menu+hud+player 273332 pass).
+
+### Stage tile read landed (`n-object`, `d21ee3f3`; `n-front` title constants), 2026-12-02
+
+Merged (`9f33d0d3`, then `ea6d27dd`; enumerators now `TILE_HANDLER_*` and the title's `TITLE_TILE_ROW_A/B`). Headless and Linux builds: exit 0, 0 warnings. `npce-find-hardware` `0 nothing found`; `data_check.py` PASS; harness (`build.py` exit 0): proof 6, math 128214, sound 1494/1494, system+video+menu+hud+player `273332 pass`.
+Dump with Run at 7000 (`-g` build under `gdb`, `stage6-stagebuffer-slots.txt` in the notes folder), at updates 7300 to 7700: `stage_buffer()` first 8 bytes `FF 00 FF FF FF FF FF FF` (block 1 uses page 0, the others none); the first 16 bytes of page 0 `FF 00 FF FF FF FF FF FF 00 00 00 00 00 00 00 00`, of pages 1 and 2 all `00` (unchanged at every sample). Object slot 0 (positions in 8-bit high/low): x `0054`, y `0066`, vy `FF1C` at 7300; x `004B`, y `0059`, vy `FF94` at 7320; x `0036`, y `0060`, vy `00BA` at 7400; **x `002F`, y `006F`, vy `0120` from 7450 to 7700, unchanged** (not landing on a floor: stuck at one place with a constant fall speed); slots 1 and 2 all zero.

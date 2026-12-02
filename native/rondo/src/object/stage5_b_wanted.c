@@ -16,15 +16,6 @@ static void said(const char *name)
     fprintf(stderr, "rondo: %s is not converted yet (stage 5's piece B calls it): a stand-in answers\n", name);
 }
 
-WEAK void stage5_aim_near_player(unsigned slot)
-{
-    static unsigned seen;
-
-    if (!seen++)
-        said("stage5_aim_near_player");
-    (void)slot;
-}
-
 WEAK void stage5_animate_hitbox_then_expire(unsigned slot)
 {
     static unsigned seen;
@@ -88,15 +79,6 @@ WEAK void stage5_burst_into_eight_pieces(unsigned slot)
     (void)slot;
 }
 
-WEAK void stage5_choose_by_distance(unsigned slot)
-{
-    static unsigned seen;
-
-    if (!seen++)
-        said("stage5_choose_by_distance");
-    (void)slot;
-}
-
 WEAK void stage5_choose_next_move_when_facing_away(unsigned slot)
 {
     static unsigned seen;
@@ -139,24 +121,6 @@ WEAK void stage5_countdown_stop_then_state3(unsigned slot)
 
     if (!seen++)
         said("stage5_countdown_stop_then_state3");
-    (void)slot;
-}
-
-WEAK void stage5_die_with_sparks(unsigned slot)
-{
-    static unsigned seen;
-
-    if (!seen++)
-        said("stage5_die_with_sparks");
-    (void)slot;
-}
-
-WEAK void stage5_drift_to_player(unsigned slot)
-{
-    static unsigned seen;
-
-    if (!seen++)
-        said("stage5_drift_to_player");
     (void)slot;
 }
 
@@ -214,15 +178,6 @@ WEAK void stage5_leap_away_from_player_table(unsigned slot)
     (void)slot;
 }
 
-WEAK void stage5_load_pale_enemy(unsigned slot)
-{
-    static unsigned seen;
-
-    if (!seen++)
-        said("stage5_load_pale_enemy");
-    (void)slot;
-}
-
 WEAK void stage5_next_phase_at_random(unsigned slot)
 {
     static unsigned seen;
@@ -256,15 +211,6 @@ WEAK void stage5_pick_state_by_player_distance_b(unsigned slot)
 
     if (!seen++)
         said("stage5_pick_state_by_player_distance_b");
-    (void)slot;
-}
-
-WEAK void stage5_pick_wait_then_move(unsigned slot)
-{
-    static unsigned seen;
-
-    if (!seen++)
-        said("stage5_pick_wait_then_move");
     (void)slot;
 }
 
@@ -340,24 +286,6 @@ WEAK void stage5_start_sideways_and_spawn_29b(unsigned slot)
     (void)slot;
 }
 
-WEAK void stage5_state7_by_substate(unsigned slot)
-{
-    static unsigned seen;
-
-    if (!seen++)
-        said("stage5_state7_by_substate");
-    (void)slot;
-}
-
-WEAK void stage5_state8_by_substate(unsigned slot)
-{
-    static unsigned seen;
-
-    if (!seen++)
-        said("stage5_state8_by_substate");
-    (void)slot;
-}
-
 WEAK FrameStep stage5_step_frames_facing_player(unsigned slot, unsigned entry)
 {
     static unsigned seen;
@@ -367,15 +295,6 @@ WEAK FrameStep stage5_step_frames_facing_player(unsigned slot, unsigned entry)
     (void)slot;
     (void)entry;
     return 0;
-}
-
-WEAK void stage5_step_then_next(unsigned slot)
-{
-    static unsigned seen;
-
-    if (!seen++)
-        said("stage5_step_then_next");
-    (void)slot;
 }
 
 WEAK bool stage5_touches_player_mark(unsigned slot)
@@ -403,15 +322,6 @@ WEAK void stage5_wait_then_state_2b(unsigned slot)
 
     if (!seen++)
         said("stage5_wait_then_state_2b");
-    (void)slot;
-}
-
-WEAK void stage5_wake_when_near(unsigned slot)
-{
-    static unsigned seen;
-
-    if (!seen++)
-        said("stage5_wake_when_near");
     (void)slot;
 }
 

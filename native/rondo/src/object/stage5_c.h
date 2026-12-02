@@ -9,19 +9,13 @@
 #define RONDO_OBJECT_STAGE5_C_H
 
 #include "object/object.h"
+#include "object/stage5_d.h"
 
 void stage5_kind_2f(unsigned slot);     /* @routine 093E:690 FlameBurst093E */
 void stage5_kind_36(unsigned slot);     /* @routine 093E:6ED LaunchFlame093E (states 0 and on: 093E:728 FlyFlame093E) */
 void stage5_kind_38(unsigned slot);     /* @routine 093E:799 HeadChecksThenBody093E */
 
-/* ---- wanted: the head's handlers of states 0 to 5 (stage05_objects_d.c, which no worker has converted); the same names as
-   the record's, snake_case, one function for each ---- */
-void stage5_set_up_riders_around(unsigned slot);        /* @routine 093F:083 SetUpRidersAround093F (state 0) */
-void stage5_next_on_first_screen(unsigned slot);        /* @routine 093F:0AA NextOnFirstScreen093F (state 1) */
-void stage5_walk_left_until_limit(unsigned slot);       /* @routine 093F:0B3 WalkLeftUntilMap720_093F (state 2) */
-void stage5_walk_right_until_limit(unsigned slot);      /* @routine 093F:156 WalkRightUntilMap8A0_093F (state 3) */
-void stage5_head_by_substate_attacks(unsigned slot);    /* @routine 093F:184 BySubstate093FD184 (state 4) */
-void stage5_head_by_substate_dies(unsigned slot);       /* @routine 093F:344 BySubstate093FD344 (state 5) */
+/* ---- wanted ---- */
 /* @routine 093E:643 SparkOfRow093E (stage05_objects_a.c): sound and a kind $9C spark with the X speed of the row (0 to 7). */
 void stage5_spark_of_row(unsigned slot, unsigned row);
 

@@ -12,6 +12,8 @@
 #include "object/stage5.h"
 #include "object/stage5_b1.h"
 #include "object/stage5_b2.h"
+#include "object/stage5_c.h"
+#include "object/stage5_d.h"
 
 #define KINDS 256u
 
@@ -60,6 +62,14 @@ static void dispatch(unsigned slot)
     case 0x2B: stage5_kind_2b(slot); break;
     case 0x2C: stage5_kind_2c(slot); break;
     case 0x2E: stage5_kind_2e(slot); break;
+    /* stage05_objects_c: kinds $2F $36 $38; stage05_objects_d: kinds $39 $3B $3C $41 */
+    case 0x2F: stage5_kind_2f(slot); break;
+    case 0x36: stage5_kind_36(slot); break;
+    case 0x38: stage5_kind_38(slot); break;
+    case 0x39: stage5_kind_39(slot); break;
+    case 0x3B: stage5_kind_3b(slot); break;
+    case 0x3C: stage5_kind_3c(slot); break;
+    case 0x41: stage5_kind_41(slot); break;
     /* stage05_objects_e: the lift platform, drops, doors and fish */
     case 0x30: stage5_kind_30(slot); break;
     case 0x3D: stage5_kind_3d(slot); break;

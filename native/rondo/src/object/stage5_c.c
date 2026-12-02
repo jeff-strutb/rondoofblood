@@ -822,10 +822,10 @@ static void head_by_state(unsigned slot)
     switch (g.objects[slot].state) {
     case 0: stage5_set_up_riders_around(slot); break;
     case 1: stage5_next_on_first_screen(slot); break;
-    case 2: stage5_walk_left_until_limit(slot); break;
-    case 3: stage5_walk_right_until_limit(slot); break;
-    case 4: stage5_head_by_substate_attacks(slot); break;
-    case 5: stage5_head_by_substate_dies(slot); break;
+    case 2: stage5_walk_left_until_map_x(slot); break;
+    case 3: stage5_walk_right_until_map_x(slot); break;
+    case 4: stage5_by_substate_attack(slot); break;
+    case 5: stage5_by_substate_rain(slot); break;
     default: break;
     }
 }

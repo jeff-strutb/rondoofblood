@@ -129,12 +129,12 @@ void slot_to_work_area(void)
 
 /*
  * @routine 00C3:37F FileMenuEraseWait
- * WHAT IT DOES (the erase): the slot's character and mark go to zero and its $30 bytes of the file are cleared.
+ * WHAT IT DOES (the erase): the slot's progress and character go to zero and its $30 bytes of the file are cleared.
  */
 void slot_erase(unsigned slot)
 {
+    g.menu_slot_progress[slot % MENU_SLOTS] = 0;
     g.menu_slot_character[slot % MENU_SLOTS] = 0;
-    g.menu_slot_music[slot % MENU_SLOTS] = 0;
     memset(slot_bytes(slot), 0, SLOT_BYTES);
 }
 
@@ -149,4 +149,14 @@ void slot_copy(unsigned from, unsigned to)
     g.menu_slot_progress[to % MENU_SLOTS] = g.menu_slot_progress[from % MENU_SLOTS];
     g.menu_slot_character[to % MENU_SLOTS] = g.menu_slot_character[from % MENU_SLOTS];
     g.menu_slot_music[to % MENU_SLOTS] = g.menu_slot_music[from % MENU_SLOTS];
+}
+
+/*
+ * @routine 00DE:7B1 SlotClearedFlags
+ * WHAT IT DOES: Whether item `item` (< CLEARED_ITEMS) of the flags the last slot_last_cleared found is set (the record's bytes
+ * at $3D00).
+ */
+bool menu_slot_cleared(unsigned item)
+{
+    return item < DISPLAYED_ITEMS && cleared[item] != 0;
 }

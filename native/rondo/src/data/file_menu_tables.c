@@ -11,6 +11,8 @@
 #include "data/data.h"
 #include "data/file_menu_tables.h"
 
+#define NAME_CHARACTERS 8
+
 enum {
     OVERLAY_SCENE = 4,
     FIRST_READ = 0,                     /* the reads of the scene by their order */
@@ -32,7 +34,48 @@ enum {
     FACE_TILES_AT = 0xA9BE,
     OBJECT_LISTS_AT = 0xA55A,
     CLEARED_OFFSETS_AT = 0xAFD6,
-    CLEARED_MASKS_AT = 0xAFE3
+    CLEARED_MASKS_AT = 0xAFE3,
+    GLYPH_FIRST_AT = 0x8620,            /* the glyphs the menu's text takes from the overlay, not the font (32 bytes each) */
+    GLYPH_C9_AT = 0x8600,
+    GLYPH_72_AT = 0x8640,
+    GLYPH_E081_AT = 0x85E0,
+    MARK_TEXTS_AT = 0xAA7B,
+    RECORD_SCORES_AT = 0xAD01,
+    ENTRY_OFFSETS_AT = 0xB90A,
+    ENTRY_MASKS_AT = 0xB917,
+    BOUGHT_MASKS_AT = 0xB993,
+    ENTRY_PLACES_AT = 0xBA2F,
+    ENTRY_NAMES_AT = 0xBA4B,
+    UNKNOWN_NAME_AT = 0xBA67,
+    LIST_BY_ITEM_AT = 0x9964,
+    KIND_BY_ITEM_AT = 0x9A30,
+    PICTURE_BY_CHARACTER_AT = 0x9A38,
+    CURSOR_BY_ITEM_AT = 0x9AFF,
+    NAME_GRID_AT = 0x9645,
+    NAME_COLUMN_PLACES_AT = 0x9696,
+    NAME_ROW_PLACES_AT = 0x969E,
+    NAME_CHEAT_AT = 0x97EF,
+    DEFAULT_NAMES_AT = 0x980D,
+    MUSIC_TRACKS_AT = 0xB705,
+    MENU_MESSAGES_AT = 0xBD6D,
+    PORTRAIT_X_AT = 0xB049,
+    MARK_X_AT = 0xB066,
+    SHOP_STAGES_AT = 0xB881,
+    MAP_NEIGHBOURS_AT = 0xAF49,
+    MAP_X_AT = 0xAFF0,
+    MAP_Y_AT = 0xAFFE,
+    MAP_PATH_X_AT = 0xB0FC,
+    MAP_PATH_Y_AT = 0xB109,
+    MAP_PATHS_AT = 0xB0EF,
+    MAP_LINKS_AT = 0xB13B,
+    MAP_CURSOR_LIST_AT = 0xB177,
+    MAP_BLINK_FRAMES_AT = 0xB1A8,
+    MAP_PATH_LISTS_AT = 0xB1CA,
+    MAP_NAMES_AT = 0xB23A,
+    MAP_TEXTS_A_AT = 0xB365,
+    MAP_TEXTS_B_AT = 0xB4F8,
+    PORTRAIT_LISTS_AT = 0xBC90,
+    FLASH_LISTS_AT = 0xBC98
 };
 
 static uint8_t first[FIRST_BYTES];
@@ -74,6 +117,15 @@ static uint8_t at(unsigned address)
         return third[SECOND_WINDOW_FROM + (address - SECOND_WINDOW)];
     fprintf(stderr, "menu: a read outside the file menu's overlay\n");
     exit(1);
+}
+
+/* Where an address of the overlay lies in the bytes read, for the lists the menu steps along. */
+static const uint8_t *pointer_to(unsigned address)
+{
+    (void)at(address);
+    if (address >= FIRST_BASE && address - FIRST_BASE < FIRST_BYTES)
+        return first + (address - FIRST_BASE);
+    return third + SECOND_WINDOW_FROM + (address - SECOND_WINDOW);
 }
 
 static unsigned word_at(unsigned address)
@@ -144,4 +196,198 @@ const uint8_t *file_menu_object_list(unsigned list)
 
     at(address);
     return address >= SECOND_WINDOW ? &third[SECOND_WINDOW_FROM + (address - SECOND_WINDOW)] : &first[address - FIRST_BASE];
+}
+
+const uint8_t *file_menu_portrait_list(unsigned index)
+{
+    return pointer_to(word_at(PORTRAIT_LISTS_AT + 2 * (index & 0x7F)));
+}
+
+const uint8_t *file_menu_flash_list(unsigned index)
+{
+    return pointer_to(word_at(FLASH_LISTS_AT + 2 * (index & 1)));
+}
+
+const uint8_t *file_menu_glyph_table(FileMenuGlyph which)
+{
+    switch (which) {
+    case GLYPH_FIRST:
+        return pointer_to(GLYPH_FIRST_AT);
+    case GLYPH_C9:
+        return pointer_to(GLYPH_C9_AT);
+    case GLYPH_72:
+        return pointer_to(GLYPH_72_AT);
+    default:
+        return pointer_to(GLYPH_E081_AT);
+    }
+}
+
+const uint8_t *file_menu_mark_text(unsigned mark)
+{
+    return pointer_to(word_at(MARK_TEXTS_AT + 2 * mark));
+}
+
+uint16_t file_menu_record_score(unsigned entry)
+{
+    return (uint16_t)word_at(RECORD_SCORES_AT + 2 * entry);
+}
+
+uint8_t file_menu_entry_offset(unsigned entry)
+{
+    return at(ENTRY_OFFSETS_AT + entry);
+}
+
+uint8_t file_menu_entry_mask(unsigned entry)
+{
+    return at(ENTRY_MASKS_AT + entry);
+}
+
+uint8_t file_menu_bought_mask(unsigned entry)
+{
+    return at(BOUGHT_MASKS_AT + entry);
+}
+
+uint16_t file_menu_entry_place(unsigned entry)
+{
+    return (uint16_t)word_at(ENTRY_PLACES_AT + 2 * entry);
+}
+
+const uint8_t *file_menu_entry_name(unsigned entry)
+{
+    return pointer_to(word_at(ENTRY_NAMES_AT + 2 * entry));
+}
+
+const uint8_t *file_menu_unknown_name(void)
+{
+    return pointer_to(word_at(UNKNOWN_NAME_AT));
+}
+
+uint8_t file_menu_list_by_item(unsigned item)
+{
+    return at(LIST_BY_ITEM_AT + item);
+}
+
+uint8_t file_menu_kind_by_item(unsigned item)
+{
+    return at(KIND_BY_ITEM_AT + item);
+}
+
+uint8_t file_menu_picture_by_character(unsigned character)
+{
+    return at(PICTURE_BY_CHARACTER_AT + character);
+}
+
+uint8_t file_menu_cursor_by_item(unsigned item)
+{
+    return at(CURSOR_BY_ITEM_AT + item);
+}
+
+uint8_t file_menu_name_grid(unsigned index)
+{
+    return at(NAME_GRID_AT + index);
+}
+
+uint8_t file_menu_name_column_place(unsigned column)
+{
+    return at(NAME_COLUMN_PLACES_AT + column);
+}
+
+uint8_t file_menu_name_row_place(unsigned row)
+{
+    return at(NAME_ROW_PLACES_AT + row);
+}
+
+uint8_t file_menu_name_cheat(unsigned index)
+{
+    return at(NAME_CHEAT_AT + index);
+}
+
+uint8_t file_menu_default_name(unsigned slot, unsigned index)
+{
+    return at(DEFAULT_NAMES_AT + slot * NAME_CHARACTERS + index);
+}
+
+uint8_t file_menu_music_track(unsigned choice)
+{
+    return at(MUSIC_TRACKS_AT + choice);
+}
+
+const uint8_t *file_menu_message(unsigned index)
+{
+    return pointer_to(word_at(MENU_MESSAGES_AT + 2 * index));
+}
+
+uint8_t file_menu_portrait_x(unsigned index)
+{
+    return at(PORTRAIT_X_AT + index);
+}
+
+uint8_t file_menu_mark_x(unsigned index)
+{
+    return at(MARK_X_AT + index);
+}
+
+uint8_t file_menu_shop_stage(unsigned entry)
+{
+    return at(SHOP_STAGES_AT + entry);
+}
+
+uint8_t file_menu_map_neighbour(unsigned direction, unsigned position)
+{
+    return at(word_at(MAP_NEIGHBOURS_AT + 2 * direction) + position);
+}
+
+uint8_t file_menu_map_x(unsigned position)
+{
+    return at(MAP_X_AT + position);
+}
+
+uint8_t file_menu_map_y(unsigned position)
+{
+    return at(MAP_Y_AT + position);
+}
+
+uint8_t file_menu_map_path(unsigned position)
+{
+    return at(MAP_PATHS_AT + position);
+}
+
+uint8_t file_menu_map_path_x(unsigned position)
+{
+    return at(MAP_PATH_X_AT + position);
+}
+
+uint8_t file_menu_map_path_y(unsigned position)
+{
+    return at(MAP_PATH_Y_AT + position);
+}
+
+uint8_t file_menu_map_link(unsigned position)
+{
+    return at(MAP_LINKS_AT + position);
+}
+
+const uint8_t *file_menu_map_cursor_list(void)
+{
+    return pointer_to(MAP_CURSOR_LIST_AT);
+}
+
+uint8_t file_menu_map_blink_frame(unsigned mark)
+{
+    return at(MAP_BLINK_FRAMES_AT + mark);
+}
+
+const uint8_t *file_menu_map_path_list(unsigned path)
+{
+    return pointer_to(word_at(MAP_PATH_LISTS_AT + 2 * path));
+}
+
+const uint8_t *file_menu_map_name(unsigned position)
+{
+    return pointer_to(word_at(MAP_NAMES_AT + 2 * position));
+}
+
+const uint8_t *file_menu_map_text(unsigned character, unsigned position)
+{
+    return pointer_to(word_at((character != 0 ? MAP_TEXTS_B_AT : MAP_TEXTS_A_AT) + 2 * position));
 }

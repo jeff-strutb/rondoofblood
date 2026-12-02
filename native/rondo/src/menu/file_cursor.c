@@ -149,7 +149,7 @@ void menu_object_frame_from_tick(unsigned object)
  * @routine 00C4:5D4 HalveObjectVelocity
  * WHAT IT DOES: Halves an object's speed along both axes, keeping the sign.
  */
-static void halve_velocity(unsigned object)
+void menu_halve_velocity(unsigned object)
 {
     Object *o = &g.objects[object];
     int16_t x = (int16_t)(o->vx_hi << 8 | o->vx_lo);
@@ -181,7 +181,7 @@ static void move_toward(unsigned object, uint8_t aim_x, uint8_t aim_y)
 
     speed_toward(aim_x, o->x_lo, &o->vx_hi, &o->vx_lo);
     speed_toward(aim_y, o->y_lo, &o->vy_hi, &o->vy_lo);
-    halve_velocity(object);
+    menu_halve_velocity(object);
     object_apply_velocity(object);
 }
 

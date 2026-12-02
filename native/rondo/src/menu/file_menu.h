@@ -23,7 +23,7 @@
 #define SLOT_GROUP_VISITED_B 0x10
 #define SLOT_GROUP_BYTES 5
 #define SLOT_CONTINUES_BYTE 0x1D        /* the continues used, two bytes, low first */
-#define SLOT_NAME_AT 0x26               /* where the slot's name lies in it (set where name entry is converted) */
+#define SLOT_NAME_AT 0x15               /* where the slot's name lies in it (eight tile numbers) */
 
 /* ---- events: the 32 bytes of flags that say which items of a page can be picked (file_slots.c) ---- */
 /*
@@ -77,6 +77,8 @@ void menu_cursor_glide_name(void);
 void menu_cursor_jitter(void);
 /* @routine 00C4:473 CursorMoveByPad: the cursor moved up or down by the pad's new presses within menu `menu`'s items. */
 void menu_cursor_move_by_pad(unsigned menu);
+/* @routine 00C4:5D4 HalveObjectVelocity: an object's speed along both axes halved, keeping the sign. */
+void menu_halve_velocity(unsigned object);
 /* @routine 00C4:5E9 ObjectFrameFromTick: the picture frame (1 to 8) the frame counter says. */
 void menu_object_frame_from_tick(unsigned object);
 /* @routine 00C4:3F6 ShiftObjectsByScrollChange: objects 16 to 63 moved sideways by what the menu's scroll has moved. */
@@ -108,5 +110,116 @@ void menu_recolor_text_row(unsigned row, unsigned palette_index);
 unsigned menu_write_hex_byte(unsigned address, uint8_t byte);
 /* @routine 00DD:50A PlaceObjectList: the scene objects of object list `list` put on the screen. */
 void menu_place_object_list(unsigned list);
+
+/* ---- the glyph text (file_text.c) ---- */
+/* @routine 00C1:4AC DrawGlyphText: the string drawn: its map place and tile place (two bytes each, low first), then pairs of
+   glyph codes until a zero byte. */
+void menu_draw_glyph_text(const uint8_t *string);
+
+/* ---- the pages (file_menu.c has the frame, pages 0 to 7; the others have the rest) ---- */
+#include "system/wait.h"
+
+/* The last page the menu goes to, and the page numbers the pages name each other by. */
+#define PAGE_READ_SAVE 0
+#define PAGE_OPEN 1
+#define PAGE_SLIDE 2
+#define PAGE_PICK_EMPTY 3
+#define PAGE_PICK_USED 4
+#define PAGE_ERASE 5
+#define PAGE_COPY 6
+#define PAGE_CHARACTER 7
+#define PAGE_BACK_TO_START 8
+#define PAGE_LIST 9
+#define PAGE_BACK 10
+#define PAGE_NAME 11
+#define PAGE_MAP 12
+#define PAGE_NOTICE 13
+#define PAGE_MUSIC 14
+#define PAGE_SHOP 15
+#define PAGE_LEAVE 16
+
+/* @routine 00C4:605 SetMenuPage: the menu on page `page`, at its first step. */
+void menu_set_page(uint8_t page);
+/* @routine 00C4:60D SetMenuStep, 00C4:60A MenuStepAdvance */
+void menu_set_step(uint8_t step);
+void menu_step_advance(void);
+/* @routine 00C4:602 MenuPageAdvance: the next page, at its first step. */
+void menu_page_advance(void);
+/* @routine 00C3:322 MenuBackToPageEight, 00C3:31B MenuBackOnButtonII (true when it went back). */
+void menu_back_to_page_eight(void);
+bool menu_back_on_button_ii(void);
+/* The first pad's buttons newly down this frame (the card's BiosJoyTrigger). */
+uint8_t menu_trigger(void);
+/* @routine 00E0:40A AnimateCharacterChoice: the two character objects for a frame. */
+void menu_animate_character_choice(void);
+/* @routine 00DD:6D0 DrawSlotMenu: the slot list and its commands drawn, events and colours set. */
+void menu_draw_slot_menu(void);
+/* The record list's pieces the shop shares (file_pages.c). */
+/* @routine 00E0:0EB SlotEntryTest, 00DE:463 SlotScoreReaches: whether the selected slot has reached entry `entry` of the record
+   list, and whether its score total reaches the entry's price; and whether it has bought it. */
+bool menu_slot_entry_reached(unsigned entry);
+bool menu_slot_score_reaches(unsigned entry);
+bool menu_slot_entry_bought(unsigned entry);
+/* @routine 00DE:48D DrawSlotRecord: the price line for the entry the cursor object `object` is on. */
+void menu_draw_slot_record(unsigned object);
+/* @routine 00E0:1E2 DrawUnknownName, 00E0:202 DrawEntryName: the entry's name (or the string of one not reached) at its place,
+   each tile with `attribute` as its high byte. */
+void menu_draw_entry_name(unsigned entry, unsigned attribute);
+void menu_draw_unknown_name(unsigned entry, unsigned attribute);
+/* @routine 00DE:11D DrawSlotMark: the selected slot's mark number and its string. */
+void menu_draw_slot_mark(void);
+/* @routine 00DD:76D DrawUsedSlotRows: the three slots' rows of the slot list, coloured by whether each has data. */
+void menu_draw_used_slot_rows(void);
+/* @routine 00DD:7A0 DrawSlotRows: the copy page's three rows; `swap` 1 gives the colours the other way. */
+void menu_draw_slot_rows(unsigned swap);
+
+#define ASK_FOR_INTRO 0                 /* 1 once stage 7 converts the intro scenes (mode 10): docs/rondo/native/STANDINS.md */
+
+/* The cursor value's slot items: item values 9 to 11 are the slots 1 to 3 on the pick pages. */
+#define ITEM_FIRST_SLOT 8
+
+/* The steps of each page, in the order of the page's table (file_pages.c, name_entry.c, file_map.c, file_shop.c,
+   file_notice.c): each runs one frame of its step. */
+WaitRun file_list_start(void);          /* @routine 00C4:065 FileMenuListStart */
+WaitRun file_list_draw(void);           /* @routine 00C4:08A FileMenuListDraw */
+WaitRun file_list_leave(void);          /* @routine 00C4:0F8 FileMenuListLeave */
+WaitRun file_slide_start(void);         /* @routine 00C4:13D FileMenuSlideStart */
+WaitRun file_slide_draw(void);          /* @routine 00C4:16C FileMenuSlideDraw */
+WaitRun file_slide_left(void);          /* @routine 00C4:23A FileMenuSlideLeft */
+WaitRun file_slide_end(void);           /* @routine 00C4:29E FileMenuSlideEnd */
+WaitRun file_back_start(void);          /* @routine 00C4:312 FileMenuBackStart */
+WaitRun file_slide_back_start(void);    /* @routine 00C4:348 FileMenuSlideBackStart */
+WaitRun file_slide_back(void);          /* @routine 00C4:367 FileMenuSlideBack */
+WaitRun file_slide_prepare(void);       /* @routine 00C4:342 FileMenuSlidePrepare */
+WaitRun file_back_to_start(void);       /* @routine 00C4:3E3 FileMenuBackToStart */
+WaitRun name_entry_start(void);         /* @routine 00C3:599 NameEntryStart */
+WaitRun name_entry_type(void);          /* @routine 00C3:6A3 NameEntryType */
+WaitRun name_entry_end(void);           /* @routine 00C3:74E NameEntryEnd */
+WaitRun file_map_start(void);           /* @routine 00DE:5AE FileMenuMapStart */
+WaitRun file_map_draw(void);            /* @routine 00DE:5DB FileMenuMapDraw */
+WaitRun file_map_step(void);            /* @routine 00DE:5E1 FileMenuMapStep */
+WaitRun file_map_leave_start(void);     /* @routine 00DE:613 FileMenuMapLeaveStart */
+WaitRun file_map_leave_objects(void);   /* @routine 00DE:62B FileMenuMapLeaveObjects */
+WaitRun file_map_leave_list(void);      /* @routine 00DE:64C FileMenuMapLeaveList */
+WaitRun file_map_leave_draw(void);      /* @routine 00DE:663 FileMenuMapLeaveDraw */
+WaitRun file_notice_start(void);        /* @routine 00E0:51F FileMenuNoticeStart */
+WaitRun file_notice_draw(void);         /* @routine 00E0:535 FileMenuNoticeDraw */
+WaitRun file_notice_wait(void);         /* @routine 00E0:540 FileMenuNoticeWait */
+WaitRun file_music_select(void);        /* @routine 00DF:68B MusicSelectStep */
+WaitRun file_shop_start(void);          /* @routine 00DF:71B FileMenuShopStart */
+WaitRun file_shop_step(void);           /* @routine 00DF:76F FileMenuShopStep */
+WaitRun file_leave_step(void);          /* @routine 00E0:31D FileMenuLeaveStep */
+
+/* The kept 512 colours of palette effect kind 6, which the way out fades (menu/effects.c: n-front's). */
+uint16_t *effect_saved_colours(void);
+
+/* @routine 00DE:7B1 SlotClearedFlags: whether the flag of item `item` the last slot_last_cleared found is set. */
+bool menu_slot_cleared(unsigned item);
+/* @routine 00DF:04B PlaceMenuMarks, 00DF:027 PlaceMenuPortraits, 00DF:17C AnimateMenuMarks (file_notice.c) */
+void menu_place_marks(void);
+void menu_place_portraits(void);
+void menu_animate_marks(void);
+/* The slot panel's character picture and the marks of what the slot has (file_pages.c). */
+void menu_slot_pictures(unsigned slot);
 
 #endif

@@ -735,3 +735,8 @@ Merged (`object/` and `object_tables` equal the branch). Builds 0 warnings both,
 ### The player unit group (`n-front` cases `04434fcb`, `n-harness` wiring), 2026-12-02
 
 Both merged (`7f4e8f48`). `build.py` exit 0 (29 native files, 23 harness files). `unit_check` over system, video, menu, hud and player cases, with proof 6, math 128214 and sound 1494/1494 unchanged: **`273332 cases in 35 units: 273332 pass, 0 differ, 0 reach outside; 0 unexpected`**; `RichterReadPad` 34,580, `RichterClearPadOverrides` 1,009, `RichterFaceByPad` 1,018, `RichterNoteItemPress` 2,081 cases, all pass.
+
+### Stage tile read (`n-object`, `8450cb26`), 2026-12-02
+
+Merged and reverted (tree equal to `bc3fc05a`). Headless and Linux builds fail: `src/menu/title.c:27:5: error: redeclaration of enumerator 'TILE_ROW_A'` and `:28:5 'TILE_ROW_B'` (`menu/title.c` has `TILE_ROW_A = 0x0060`, the cycling tile rows' video address; `data/object_tables.h:129` now declares the enumerators `TILE_ROW_A`, `TILE_ROW_B` through `object/object.h`, which `menu/menu_internal.h:10` includes).
+`npce-find-hardware` `0 nothing found`; `data_check.py` PASS (`0 found`); harness unchanged (proof 6, math 128214, sound 1494/1494, system+video+menu+hud+player 273332 pass).

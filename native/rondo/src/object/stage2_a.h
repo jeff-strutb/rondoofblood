@@ -15,9 +15,6 @@ void stage2_kind_43(unsigned slot);     /* @routine 051C:3F1 */
 void stage2_kind_45(unsigned slot);     /* @routine 051C:495 */
 void stage2_kind_46(unsigned slot);     /* @routine 051C:4D9 */
 void stage2_kind_48(unsigned slot);     /* @routine 051B:225 */
-void stage2_kind_4e(unsigned slot);     /* @routine 051C:59E the big walker */
-/* @routine 051B:6ED StartFourPiecesWithCount: four kind $33 objects at the place, numbered 0 to 3 (the walker and the big walker break into them) */
-void stage2_start_four_pieces(unsigned slot);
 void stage2_kind_33(unsigned slot);     /* @routine 051B:0FE */
 void stage2_kind_3d(unsigned slot);     /* @routine 051B:195 */
 

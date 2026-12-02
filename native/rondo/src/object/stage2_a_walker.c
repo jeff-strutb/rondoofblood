@@ -179,7 +179,7 @@ static void turn_then_state_2(unsigned slot, Object *o)
 }
 
 /* @routine 051B:6ED StartFourPiecesWithCount: starts up to four kind $33 objects at its place, each in a free slot from $30, numbered 0 to 3 in work_d. */
-void stage2_start_four_pieces(unsigned slot)
+static void start_four_pieces(unsigned slot)
 {
     for (unsigned count = 0; count < 4; count++) {
         int found = object_find_free(SLOT_FIRST_FREE, SLOT_END_FREE);
@@ -216,7 +216,7 @@ static void state_4(unsigned slot, Object *o)
             break;
         draw_tile_script((uint8_t)(((o->start_arg & 0x70u) >> 4) + 1u), 0);
         object_clear(slot + 1u);
-        stage2_start_four_pieces(slot);
+        start_four_pieces(slot);
         record_object_event(slot);
         sound_play(0x81);
         o->hitbox_on = 2;

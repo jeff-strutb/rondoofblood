@@ -39,18 +39,6 @@ static const uint16_t places[S2A_TABLE_COUNT] = {
     [S2A_LIST_FLY] = 0xBC6Cu,
     [S2A_LIST_CLEAR] = 0xBC86u,
     [S2A_LIST_STEP_46] = 0xBCFEu,
-    [S2A_BURST] = 0xBE2Au,
-    [S2A_SLOW_STEPS] = 0xBF03u,
-    [S2A_PLAYER_SIDE_SPEEDS] = 0xC0BDu,
-    [S2A_LEAP_SPEEDS] = 0xC14Cu,
-    [S2A_BOX_DX] = 0xC1A1u,
-    [S2A_BOX_DY] = 0xC1A7u,
-    [S2A_BOX_HALF_W] = 0xC1ADu,
-    [S2A_BOX_HALF_H] = 0xC1B3u,
-    [S2A_BOX_WORK_C] = 0xC1B9u,
-    [S2A_BOX_WORK_B] = 0xC1BFu,
-    [S2A_BOX_ROWS] = 0xC1C5u,
-    [S2A_NUMBER_LISTS] = 0xC213u,
 };
 
 const uint8_t *stage2_a_bytes(Stage2ATable table)

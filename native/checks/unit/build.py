@@ -164,6 +164,9 @@ def main():
         nat_c = os.path.join(here_cases, name, f"unit_{name}_native.c")
         if os.path.exists(rec_c) and os.path.exists(nat_c):
             files = list(files)
+            if name == "system":                  # scroll_speeds.c arrived with n-kernel's scroll units: add it when there
+                if os.path.exists(os.path.join(native_src, "system", "scroll_speeds.c")):
+                    files.append("system/scroll_speeds.c")
             if name == "menu":
                 # The object helpers (object_clear, object_apply_velocity, object_step_frames) lived in menu/object.c
                 # and moved to object/object.c with the object core: link whichever file holds them, and the object

@@ -444,7 +444,7 @@ WaitRun stage_sub_start(void)
         at = 2;
     }
     if (at == 2) {
-        player_start();                             /* the player program's start (RichterStart), the vector at its third entry */
+        stage_player_start_character();                             /* the player program's start (RichterStart), the vector at its third entry */
         stage_spawn_rows01();
         stage_spawn_rows_34();
         stage_objects_set_up();

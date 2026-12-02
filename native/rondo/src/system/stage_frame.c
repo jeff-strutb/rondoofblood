@@ -38,7 +38,7 @@ static WaitRun run_stage_frame(void)
         at = 1;
         /* fall through */
     case 1:
-        run = player_frame();
+        run = stage_player_frame();
         if (run == WAIT_ON)
             return run;
         at = 2;
@@ -50,7 +50,7 @@ static WaitRun run_stage_frame(void)
         at = 3;
         /* fall through */
     case 3:
-        run = player_objects();
+        run = stage_player_objects();
         if (run == WAIT_ON)
             return run;
         at = 4;

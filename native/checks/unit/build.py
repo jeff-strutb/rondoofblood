@@ -225,6 +225,30 @@ def main():
     compile_all(jobs, flags, reuse, cc_for)
     objs = [o for _, o in jobs]
 
+    # A group's stub file may define what another group's stubs, or the harness's native_data_bank.c, also define
+    # (data_bank, sound_play...). A stub's duplicate is set aside, compiled with the name changed, and said so here;
+    # a duplicate between real native sources is not touched and fails the link.
+    stub_owners = {}
+    for src, o in jobs:
+        if os.sep + "rec" + os.sep in o:
+            continue
+        for ln in run(["nm", "-g", "--defined-only", o], "nm").splitlines():
+            f = ln.split()
+            if len(f) == 3 and f[1] in "TDBRCSG":
+                stub_owners.setdefault(f[2], []).append(src)
+    renames = {}
+    for sym, srcs in sorted(stub_owners.items()):
+        if len(srcs) < 2:
+            continue
+        stubs = [s for s in srcs if s.endswith("_stubs.c")]
+        keep = [s for s in srcs if s not in stubs] or stubs[:1]
+        for s in stubs:
+            if s not in keep:
+                renames.setdefault(s, []).append(sym)
+                print(f"build: {sym} in {os.path.relpath(s, TOP)} set aside: {os.path.relpath(keep[0], TOP)} defines it")
+    if renames:
+        again = [(s, o) for s, o in jobs if s in renames]
+        compile_all(again, lambda s: flags(s) + [f"-D{y}={y}__set_aside" for y in renames[s]], False, cc_for)
     owners = {}
     for o in [o for _, o in jobs if os.sep + "rec" + os.sep in o]:
         for ln in run(["nm", "-g", "--defined-only", o], "nm").splitlines():
@@ -236,7 +260,7 @@ def main():
         sys.exit("build: global defined in two record files (the record is not edited; add a rename to RECORD_RENAMES, "
                  "saying which a case reaches): " + "; ".join(f"{k} in {', '.join(v)}" for k, v in sorted(dup.items())))
     undefined, defined = symbols(objs)
-    rest = sorted(undefined - defined - libc_names())
+    rest = sorted(undefined - defined - libc_names() - {"_GLOBAL_OFFSET_TABLE_"})
     listing = os.path.join(OUT, "undefined.txt")
     with open(listing, "w") as f:
         f.write("\n".join(rest) + ("\n" if rest else ""))

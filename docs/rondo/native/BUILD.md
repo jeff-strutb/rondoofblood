@@ -876,3 +876,7 @@ Merged. Headless and Linux builds 0 warnings, links; finder 0; `data_check.py` P
 ### The development start (`n-kernel`, `9b929780`), 2026-12-02
 
 Merged (with `6435166c`, the Maria wiring). Four builds 0 warnings; finder 0; `data_check.py` PASS. `RONDO_START_STAGE=0`, 300 updates: stage 1's first screen. `RONDO_START_STAGE=2`: hangs in `stage_setup_scroll_second` (`g.raster_effect` $82, `g.column_blocks[0]` 0, `layers.c` column count wraps); sent to n-kernel.
+
+### Stage 2 skeleton, slices A and B, triggers (`n-object`, `397a8aea`), 2026-12-02
+
+Merged (after reverting my two reverts of the earlier tips). Four builds 0 warnings and link; finder 0; `data_check.py` PASS; Run at 7000 to 9000: exit 0, stderr only the file-menu stand-in line. Stage 2 itself is not reachable (see the development start).

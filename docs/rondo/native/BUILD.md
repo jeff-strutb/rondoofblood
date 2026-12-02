@@ -701,3 +701,7 @@ Merged and reverted. `build.py` exit 1 with the group: `gen_traps: UNDEFINED dat
 
 `n-kernel`'s `722fd587` merged (`bec76051`): builds 0 warnings both, `npce-find-hardware` `0 nothing found`, `data_check.py` PASS, harness unchanged; Run at 7000 (7700 updates): the `stage_setup_scroll_second` stand-in line is gone (remaining: object kinds `$20`, `$27`, `$2C`; `player_camera_frame`, `player_frame`, `player_move`, `player_objects`, `player_stage_start`, `player_start`, `stage_camera_step`).
 `n-harness`'s HUD group (its revert reverted, then the branch: the harness answers `data_bank` itself in `cases/hud/hud_stubs.c`): `build.py` exit 0 (25 native files, 21 harness files). `unit_check` over `system.cases video.cases menu.cases hud.cases`, with proof 6, math 128214 and sound 1494/1494 unchanged: **`234644 cases in 31 units: 234644 pass, 0 differ, 0 reach outside; 0 unexpected`**; `unit StageDemoPadStep: 22272 cases, 22272 pass`.
+
+### Stage 6: kinds `$2C` and `$20` (`n-object`, `e80e7641`), 2026-12-02
+
+Merged (`f4f9d761`; `object/` and `object_tables` equal the branch). Headless and Linux builds: exit 0, 0 warnings. `npce-find-hardware` `0 nothing found`; `data_check.py` PASS (`0 found`). Harness (`build.py` exit 0, 25 native files): proof 6, math 128214, sound 1494/1494, system+video+menu+hud `234644 cases in 31 units: 234644 pass`. Run with Run at 7000 (7700 updates): exit 0; stand-in lines after the merge: see the list sent to `n-object`.

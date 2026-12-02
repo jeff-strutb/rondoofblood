@@ -8,8 +8,6 @@
  */
 #include <stdint.h>
 
-#include <stdio.h>
-
 #include "data/player_hurt_tables.h"
 #include "hud/hud.h"
 #include "player/player.h"
@@ -62,20 +60,14 @@ void player_stage_start_reset(unsigned program)
 
 /*
  * @routine 024D:0CB PlayerStageStart
- * WHAT IT DOES: The stage's own start of the player's variables, as the stage flow calls it: the reset of the stage program the
- * stage in play has. Only the first stage's program is known here (the table of the 23 programs is in the order of the record's
- * tags, and which stage uses which is not read yet): any other stage says so once and takes the first.
+ * WHAT IT DOES: The stage's own start of the player's variables, as the stage flow calls it: the reset of the stage program the stage
+ * in play has (the overlay the stage's second scene read). A stage with no program of its own (a screens' scene) does nothing.
  * WAITS: no.
  */
 void player_stage_start(void)
 {
-    static int said;
-    unsigned stage = g.stage & 0x7F;
+    int program = player_stage_program(g.stage & 0x3F, (g.stage & 0x80) != 0);
 
-    if (!said && (stage != 0 || (g.stage & 0x80))) {
-        said = 1;
-        fprintf(stderr, "player: the stage start's demo record for stage %u (secret %d) is not known: the first stage's is used\n",
-                stage, (g.stage & 0x80) != 0);
-    }
-    player_stage_start_reset(0);
+    if (program >= 0)
+        player_stage_start_reset((unsigned)program);
 }

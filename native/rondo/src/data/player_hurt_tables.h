@@ -6,6 +6,7 @@
 #ifndef RONDO_PLAYER_HURT_TABLES_H
 #define RONDO_PLAYER_HURT_TABLES_H
 
+#include <stdbool.h>
 #include <stdint.h>
 
 /* The way a hit reacts, chosen by the state he was hit in (RichterHurtByState, thirteen words). */
@@ -35,5 +36,7 @@ HurtStepKind player_hurt_step_kind(unsigned step);
    points the demo reader at (the pointer ResetStageVariables* leaves), in the order of the routines' tags. */
 #define PLAYER_STAGE_PROGRAMS 23
 uint16_t player_stage_demo_record(unsigned program);
+/* The stage program a stage (0 to 16, or a secret stage 0 to 14) runs, or -1 when the stage has none. */
+int player_stage_program(unsigned stage, bool secret);
 
 #endif

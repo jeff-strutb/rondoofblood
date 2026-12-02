@@ -754,3 +754,7 @@ For `n-object`, from the `-g` headless build under `gdb`, Run at 7000, updates 7
 
 For `n-kernel`: `-g` headless build and an `-O0 -g` build (`build/rondo/native/headless-O0`, same sources) under `gdb`, Run at 7000, native tip. The trace file is `stage6-core-gdb-trace.txt` in the notes folder. `stage_vram_runs_expand` at update 7268 (`stage_vram_buffer` first 8 bytes `01 02 00 00 00 00 00 00`, 2 of 256 non-zero); `stage_init` first returns `WAIT_ON` at 7268, `WAIT_DONE` at 7269; `stage_setup_scroll_first` and `_second` once each at 7269;
 `copy_block` 336 times (all at 7269, 232 distinct destinations over the map's 16 four-row bands; block 0 141 times (`1110` words), blocks 17 to 20 and others for the rest; bit 0 throughout); `camera_mode` 15, `column_blocks[0]` `$90`, `x_hi_screen[0]` `$0E`, `scroll_x_lo[0]` `$80`; `vram[0x385]`/`[0x386]` = `01C5`/`01C6` right after `stage_init` returns and at update 7300; two `copy_block` calls write the block that holds map word `0x385` (block 19, bit 0, at 772); no `vram_write` below `$1000` after `stage_init` returned.
+
+### Death debris and dispatch byte wrap (`n-object`, `2c45932f`), 2026-12-02
+
+Merged (`object/` and `object_tables` equal the branch). Builds 0 warnings both, `npce-find-hardware` `0 nothing found`, `data_check.py` PASS, harness green (proof 6, math 128214, sound 1494/1494, system+video+menu+hud+player `273332 pass`).

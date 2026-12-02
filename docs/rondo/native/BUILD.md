@@ -798,3 +798,7 @@ Merged (`object/` and `object_tables` equal the branch). Builds 0 warnings both,
 ### Scroll speeds and the level word (`n-kernel`, `51675e76`), 2026-12-02
 
 Merged (`9dce2a9e`). Builds 0 warnings both, finder 0, `data_check.py` PASS, harness green (proof 6, math 128214, sound 1494/1494, system+video+menu+hud+player `273332 pass`). Run at 7000 (7700 updates): the `scroll_speeds_clear`, `scroll_speeds_from_bands` and `scroll_y_from_level_word` stand-in lines are gone.
+
+### Terrain lookups and probes (`n-object`, `5063f217`), 2026-12-02
+
+Merged and reverted. Headless and Linux builds fail: `src/object/probe.c:54:27: error: invalid initializer`, `:83:15: error: incompatible types when assigning to type 'ProbeColumn' from type 'ProbeColumn'`, and `src/player/player_terrain.h:127:16: error: redefinition of 'struct ProbeColumn'`, `:131:3: error: conflicting types for 'ProbeColumn'` (`n-object`'s `object/probe.c` and `n-front`'s `player/player_terrain.h` both define `ProbeColumn`). Finder 0, `data_check.py` PASS, harness unchanged (proof 6, math 128214, sound 1494/1494, system+video+menu+hud+player 273332 pass).

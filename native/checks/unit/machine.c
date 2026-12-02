@@ -313,6 +313,11 @@ void (*routine_at(uint16_t run_address))(void)
 
 /* ---------------------------------------------------------------- residency, from the disc's own bytes */
 
+const char *machine_disc_dir(void)
+{
+    return disc_dir_path;
+}
+
 const char *machine_error(void)
 {
     return error_text;
@@ -374,23 +379,38 @@ static int place(unsigned sector, uint8_t bank, unsigned offset)
     return 0;
 }
 
+/* Every row of the table for a sector goes into its bank at its base (a sector that runs in two banks is placed in both). */
 static int load_table_sector(unsigned sector)
 {
+    int found = 0;
+
     for (unsigned i = 0; i < resident_count; i++) {
         const ResidentSector *r = &resident_table[i];
 
         if (r->sector != sector)
             continue;
-        if (r->base < 0)
-            return fail("sector %04X: overlay_sectors.csv does not say where it starts (its run range crosses a "
-                        "2 KB page); the case must say", sector);
-        if (place(sector, r->bank_a, (unsigned)r->base & 0x1FFFu) != 0)
+        if (place(sector, r->bank, (unsigned)r->base & 0x1FFFu) != 0)
             return -1;
-        if (r->bank_b && place(sector, r->bank_b, (unsigned)r->base & 0x1FFFu) != 0)
-            return -1;
-        return 0;
+        found = 1;
     }
-    return fail("sector %04X: no filed code there (not in overlay_sectors.csv)", sector);
+    return found ? 0 : fail("sector %04X: no filed code there (not in overlay_sectors.csv)", sector);
+}
+
+/* Every sector with a file whose name has `text` (stage:NN is "stageNN_"). */
+static int load_by_file(const char *text)
+{
+    int found = 0;
+
+    for (unsigned i = 0; i < resident_count; i++) {
+        const ResidentSector *r = &resident_table[i];
+
+        if (!strstr(r->files, text))
+            continue;
+        if (place(r->sector, r->bank, (unsigned)r->base & 0x1FFFu) != 0)
+            return -1;
+        found = 1;
+    }
+    return found ? 0 : fail("no filed sector has a file with \"%s\" in its name", text);
 }
 
 int machine_resident(const char *spec)
@@ -413,6 +433,18 @@ int machine_resident(const char *spec)
                 if (place(first + i, (uint8_t)(bank + at / BANK_BYTES), at % BANK_BYTES) != 0)
                     return -1;
             }
+        } else if (strncmp(tok, "stage:", 6) == 0 || strncmp(tok, "file:", 5) == 0) {
+            char name[64];
+
+            if (tok[0] == 's') {
+                unsigned stage = (unsigned)strtoul(tok + 6, NULL, 16);
+
+                snprintf(name, sizeof name, "stage%02x_", stage);
+            } else {
+                snprintf(name, sizeof name, "%s", tok + 5);
+            }
+            if (load_by_file(name) != 0)
+                return -1;
         } else if (strcmp(tok, "kernel") == 0) {
             /* the resident kernel: sectors 43 to 4A to $4000 to $7FFF, banks 69 and 6A (INVENTORY.md 1.1) */
             for (unsigned i = 0; i < 8; i++)

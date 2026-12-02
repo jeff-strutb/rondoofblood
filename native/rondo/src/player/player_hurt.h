@@ -64,30 +64,8 @@ void player_nudge_angle_by_velocity_and_scroll(unsigned slot);
    record of stage program `program` (0 to PLAYER_STAGE_PROGRAMS - 1, in the order of the tags above). */
 void player_stage_start_reset(unsigned program);
 
-/* ---- wanted: the owners' names, as the record has them in snake_case ---- */
-/* wanted (state): */
-void player_stop_moving(void);                  /* @routine 01B9:4C0 RichterStopMoving */
-void player_pad_overrides_off(void);            /* @routine 01B9:542 RichterPadOverridesOff */
-void player_lift_three(void);                   /* @routine 01B9:71C RichterLiftThree */
-void player_nudge_a(void);                      /* @routine 01B9:5AB RichterNudgeA */
-void player_nudge_b(void);                      /* @routine 01B9:5BC RichterNudgeB */
-void player_end_item_crash(void);               /* @routine 01BB:180 RichterEndItemCrash */
-void player_fall_gravity(void);                 /* @routine 01BA:3CB RichterFallGravity */
-void player_stand(void);                        /* @routine 01B9:7AC RichterStand */
-void player_to_fall(void);                      /* @routine 01B9:521 RichterToFall */
-void player_start_hit_script(uint8_t script);   /* @routine 01B9:2D7 RichterStartHitScript: script `script` in slot 7 */
-bool player_on_marked_floor(void);              /* @routine 01BA:389 RichterOnMarkedFloor: true when the floor is marked */
-/* wanted (air): */
-bool player_on_marked_under_feet(void);         /* @routine 01BA:3A4 RichterOnMarkedUnderFeet */
-void player_land_on_column(unsigned column);    /* @routine 01BA:451 RichterLandOnColumn */
-void player_land_on_marked(void);               /* @routine 01BA:522 RichterLandOnMarked */
-void player_land_on_marked_feet(void);          /* @routine 01BA:514 RichterLandOnMarkedFeet */
-void player_debris_on_marked_columns(void);     /* @routine 01BA:68B RichterDebrisOnMarkedColumns */
-/* wanted (terrain): */
-void player_read_columns(void);                 /* @routine 01BC:323 RichterReadColumns */
-int player_floor_check(void);                   /* @routine 01BC:2C2 RichterFloorCheck: the column with a floor under it (0 when a push already carries him), or -1 */
-uint8_t player_solid_under_column(unsigned column); /* @routine 01BA:22F RichterSolidUnderColumn: 1 solid, 0 not (bit 7 counts as 0) */
-void player_land_on_floor(void);                /* @routine 01BC:27A RichterLandOnFloor: lifts him out of a floor under him */
-uint8_t player_read_on_screen(uint8_t x, uint8_t row, bool carry); /* @routine 01BB:6EA RichterReadOnScreen: the tile's answer */
+/* What these files call of the other areas is declared in their owners' headers: player_state.h (state: stand, to_fall, speeds,
+   stops), player_air.h (the landings), player_terrain.h (the reads and the floor) and player_internal.h (the object system's
+   routines, wanted). */
 
 #endif

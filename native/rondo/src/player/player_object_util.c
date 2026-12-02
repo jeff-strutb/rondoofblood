@@ -10,7 +10,6 @@
 
 #include "audio/audio.h"
 #include "math/math.h"
-#include "object/object.h"
 #include "player/player_objects_internal.h"
 
 enum {
@@ -322,13 +321,23 @@ void player_object_hitbox_on(unsigned slot)
 
 /*
  * @routine 01BE:673 RichterObjectApplyVelocity
- * WHAT IT DOES: Moves an object by its speed, Y then X.
+ * WHAT IT DOES: Moves the object in `slot` by its speed, Y then X.
  * WAITS: no.
  */
-void player_object_apply_velocity(unsigned slot)
+void player_object_move_by_velocity(unsigned slot)
 {
     object_apply_velocity_y(slot);
     object_apply_velocity_x(slot);
+}
+
+/*
+ * @routine 01BE:673 RichterObjectApplyVelocity (the overlay's $A01E, as the stage's flow calls it)
+ * WHAT IT DOES: Moves Richter himself (slot 0) by his speed, Y then X.
+ * WAITS: no.
+ */
+void player_object_apply_velocity(void)
+{
+    player_object_move_by_velocity(PLAYER_SLOT);
 }
 
 /*
@@ -346,7 +355,7 @@ void player_object_scroll_and_move(unsigned slot)
         player_object_add_x(slot, (uint16_t)(int16_t)(int8_t)step_x);
         player_object_set_y(slot, (uint16_t)(player_object_y(slot) + (uint16_t)(int16_t)(int8_t)step_y));
     }
-    player_object_apply_velocity(slot);
+    player_object_move_by_velocity(slot);
 }
 
 /*
@@ -360,12 +369,15 @@ uint8_t player_object_probe(unsigned slot, uint16_t across, uint16_t down, uint8
 {
     Object *o = &g.objects[slot];
     unsigned low = (unsigned)o->y_lo + (down & 0xFF);
+    TerrainPoint point;
 
     *depth = (uint8_t)low;
     if (low > 0xFF)
         return 0;
-    return stage_tile_read((uint16_t)(player_object_x(slot) + across),
-                           (uint16_t)((uint8_t)(o->y_hi + (down >> 8)) << 8 | (uint8_t)low), depth);
+    point = stage_tile_read((uint16_t)(player_object_x(slot) + across),
+                            (uint16_t)((uint8_t)(o->y_hi + (down >> 8)) << 8 | (uint8_t)low));
+    *depth = point.down;
+    return point.answer;
 }
 
 /*

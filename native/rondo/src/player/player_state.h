@@ -12,6 +12,9 @@
 #include <stdbool.h>
 #include <stdint.h>
 
+#include "player/player_air.h"
+#include "player/player_hurt.h"
+#include "player/player_terrain.h"
 #include "system/state.h"
 
 /* The state and the step to go with it (the record's pair of stores to the object's state and substate). */
@@ -79,8 +82,7 @@ void player_attack_with_animation(uint8_t animation);
 /* @routine 01B9:8B6 RichterCrouchAttack: an attack from the crouch (animation 6, state kept). */
 void player_crouch_attack(void);
 /* @routine 01B9:7C4 RichterClimbStart: takes hold of the ledge the ledge check found (states 5 to 8, step 2). */
-struct PlayerLedge;
-void player_climb_start(const struct PlayerLedge *ledge);
+void player_climb_start(const Ledge *ledge);
 /* @routine 01BB:180 RichterEndItemCrash: ends an item crash on the climb: the last frame held, the animation stopped, step 0. */
 void player_end_item_crash(void);
 /* @routine 01BA:73A RichterCrashFrame: the frame an item crash shows, by the pair of crash states and the attack's kind. */
@@ -89,6 +91,8 @@ uint8_t player_crash_frame(void);
 uint8_t player_move_stopped(uint8_t move);
 /* @routine 01B9:2E4 RichterTurnOnPress: turns him to the way just pressed; true when he turned. */
 bool player_turn_on_press(void);
+/* @routine 01B9:1B6 RichterDeathSound: fades the music out and plays the death's sound. */
+void player_death_sound(void);
 /* @routine 01B9:34C RichterClearWhip: empties object 3, the whip. */
 void player_clear_whip(void);
 /* @routine 01B9:371 RichterStandStep2Timer: the item crash's timer step (the climb's crash steps go to it too). */
@@ -99,9 +103,9 @@ void player_stand_step2_timer(void);
 void player_speed_walk(void);
 void player_speed_jump(void);
 void player_speed_backstep(void);
-/* @routine 01B9:4C0 RichterStopMoving: no speed along Y and X. @routine 01B9:4C6 RichterStopX: no speed along X. */
+/* @routine 01B9:4C0 RichterStopMoving: no speed along Y and X. (RichterStopX, no speed along X, is player_stop_x of the camera:
+   player_camera.h.) */
 void player_stop_moving(void);
-void player_stop_x(void);
 /* @routine 01B9:70C RichterJumpSpeed: a jump's Y speed, stopped along X, lifted off the floor. */
 void player_jump_speed(void);
 /* @routine 01B9:71C RichterLiftThree: lifts him three pixels, stopping at the top of the map. */
@@ -117,52 +121,8 @@ void player_pad_overrides_off(void);
 /* @routine 01B9:2D7 RichterStartHitScript: starts a script in the player's slot. */
 void player_start_hit_script(uint8_t script);
 
-/* ---- states of other areas, which the frame's dispatch calls (the record's names in snake_case) ---- */
-/* wanted: player_air.h */
-void player_state_air(void);            /* RichterStateAir: states 3, 11, 12 */
-void player_state_fall(void);           /* RichterStateFall: state 4 */
-void player_state_land_crouch(void);    /* RichterStateLandCrouch: state 10 */
-/* wanted: player_climb (air area) */
-void player_state_climb_low(void);      /* RichterStateClimbLow: states 5, 6 */
-void player_state_climb_high(void);     /* RichterStateClimbHigh: states 7, 8 */
-/* wanted: player_hurt.h */
-void player_state_hurt(void);           /* RichterStateHurt: state 9 */
-/* wanted: player_air.h: the fall of an attack whose floor goes (RichterFallAttacking) */
-void player_fall_attacking(void);
-
-/* ---- items (air area, player_items.c) ---- */
-/* wanted: player_air.h */
-bool player_try_item_crash(void);       /* RichterTryItemCrash: true when the item crash started (hearts paid, sound and script) */
-bool player_use_item(void);             /* RichterUseItem: true when an attack is to start (the use press); g.attack_kind says with what */
-
-/* ---- terrain (terrain area, player_terrain.h) ---- */
-/* wanted: player_terrain.h */
-typedef struct PlayerLedge {
-    bool high;                          /* the high ledge (the record's zTemp01 = 1), else the low one (0) */
-    uint8_t column;                     /* the column that found it (RichterLedgeCheck's X) */
-    uint8_t x;                          /* low ledge only: the pixel across its tile the blocked column's read left in zTemp00 */
-} PlayerLedge;
-void player_read_columns(void);         /* RichterReadColumns */
-bool player_has_no_footing(void);       /* RichterHasNoFooting: true when nothing is under him to stand on */
-bool player_floor_check(void);          /* RichterFloorCheck: true when a floor is found (the record's C set) */
-void player_land_on_floor(void);        /* RichterLandOnFloor: lifts him onto the floor he has sunk into */
-bool player_jump_pressed(void);         /* RichterJumpPressed */
-bool player_up_held(void);              /* RichterUpHeld (the crouch's direction) */
-bool player_ledge_check(PlayerLedge *ledge);    /* RichterLedgeCheck: true at a ledge to act on, filled in */
-bool player_ladder_check(void);         /* RichterLadderCheck: true when a ladder is found */
-uint8_t player_column_offset(unsigned column);  /* RichterColumnOffset: how far across a probe's column lies, by his facing */
-/* RichterReadBelow(row, carry): the terrain attribute at (x, row) on the first screen down; `past` (the row's add carried)
-   reads nothing, 0. */
-uint8_t player_read_below(uint8_t x, uint8_t row, bool past);
-/* RichterReadAbove(row, on_the_map): as above for a row that may lie above the map: `on_the_map` false (the add did not carry)
-   reads nothing, 0. */
-uint8_t player_read_above(uint8_t x, uint8_t row, bool on_the_map);
-void player_lift_by_column(uint8_t column);     /* RichterLiftByColumn */
-
-/* ---- others ---- */
-/* wanted: object/object.h */
-void object_clear(unsigned slot);       /* ClearObject */
-/* wanted: system (FadeAndStopSound 0045:587): the music fades out unless the stage's track goes on, and the sound stops. */
+/* ---- wanted from the system (core) ---- */
+/* wanted (core, system): FadeAndStopSound 0045:587: the music fades out unless the stage's track goes on, and the sound stops. */
 void fade_and_stop_sound(void);
 
 #endif

@@ -8,7 +8,6 @@
  * landing and the end.
  */
 #include "audio/audio.h"
-#include "object/object.h"
 #include "player/player_objects_internal.h"
 
 enum {

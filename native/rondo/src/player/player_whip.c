@@ -5,7 +5,6 @@
  * The whip is made while he attacks: it takes his place and facing, shows the animation his state gives it, and is emptied when
  * the animation ends or his attack does. Held down long enough it charges and flashes.
  */
-#include "object/object.h"
 #include "player/player_objects_internal.h"
 
 enum {

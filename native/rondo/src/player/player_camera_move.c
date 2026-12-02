@@ -181,7 +181,7 @@ static Moved move_backward(const Axis *a, uint16_t next)
 /* ---- the player's own stops ---- */
 
 /*
- * @routine 0047:598 StopPlayerX
+ * @routine 0047:598 StopPlayerX, 01B9:4C6 RichterStopX (the same routine)
  * WHAT IT DOES: Stops the player moving along X.
  * WAITS: no.
  */
@@ -250,6 +250,15 @@ uint16_t player_next_x(void)
 
 /* ---- walls ---- */
 
+/* The terrain's second question about a wall on `side`: a wall, or the section barring him from leaving the top (the original
+   answered "not zero" in both). */
+static bool wall_stops_him(uint8_t side)
+{
+    PlayerWallProbe probe = player_wall(side);
+
+    return probe.wall || probe.barred;
+}
+
 /*
  * @routine 0047:7BB PlayerWallRight
  * WHAT IT DOES: Asks the terrain about a wall to the right, and pushes the player back out of one: left by how deep it
@@ -280,7 +289,7 @@ bool player_wall_right(void)
     o->x_frac = 0;
     player_stop_x();
     g.player_push = 0;
-    if (player_wall(1).answer)
+    if (wall_stops_him(1))
         o->x_lo = kept;                         /* there is a wall there too: he stays where he was */
     return true;
 }
@@ -315,7 +324,7 @@ bool player_wall_left(void)
     o->x_frac = 0;
     player_stop_x();
     g.player_push = 0;
-    if (player_wall(0).answer)
+    if (wall_stops_him(0))
         o->x_lo = kept;
     return true;
 }

@@ -9,7 +9,9 @@
 
 #include "audio/audio.h"
 #include "player/player_internal.h"
+#include "player/player_camera.h"
 #include "player/player_state.h"
+#include "player/player_terrain.h"
 
 enum {
     FACING_RIGHT = 0,
@@ -59,19 +61,6 @@ enum {
 };
 
 /* ---- stops, speeds, the pad's overrides ---- */
-
-/*
- * @routine 01B9:4C6 RichterStopX
- * WHAT IT DOES: Stops him along X.
- * WAITS: no.
- */
-void player_stop_x(void)
-{
-    Object *o = richter();
-
-    o->vx_lo = 0;
-    o->vx_hi = 0;
-}
 
 /*
  * @routine 01B9:4C0 RichterStopMoving
@@ -579,22 +568,20 @@ void player_ledge_hurt_b(void)
  * animation unless he was walking, stops, and the state's step is 2.
  * WAITS: no.
  */
-void player_climb_start(const PlayerLedge *ledge)
+void player_climb_start(const Ledge *ledge)
 {
     Object *o = richter();
     uint8_t offset = player_column_offset(ledge->column);
     uint8_t ahead = (uint8_t)(offset + o->x_lo + CLIMB_PAST_EDGE);
     uint8_t across, reach, state;
-    unsigned row;
     bool past;
 
     player_pad_overrides_off();
     g.player_field_c4 = 0;
     g.may_leave_top = 1;
-    if (!ledge->high) {
-        row = (unsigned)o->y_lo + CLIMB_LOW_BELOW;
-        past = (player_read_below(ahead, (uint8_t)row, row > 0xFF) & CLIMB_EDGE_BIT) != 0;
-        across = (uint8_t)(offset - ledge->x);
+    if (ledge->kind == LEDGE_LOW) {
+        past = (player_read_below(ahead, CLIMB_LOW_BELOW).answer & CLIMB_EDGE_BIT) != 0;
+        across = (uint8_t)(offset - ledge->edge_x);
         if (past) {
             reach = (uint8_t)(across - CLIMB_PAST_EDGE);
             state = STATE_CLIMB_LOW_EDGE;
@@ -603,8 +590,7 @@ void player_climb_start(const PlayerLedge *ledge)
             state = STATE_CLIMB_LOW_OPEN;
         }
     } else {
-        row = (unsigned)o->y_lo + CLIMB_HIGH_BELOW;
-        past = (player_read_below(ahead, (uint8_t)row, row > 0xFF) & CLIMB_EDGE_BIT) != 0;
+        past = (player_read_below(ahead, CLIMB_HIGH_BELOW).answer & CLIMB_EDGE_BIT) != 0;
         across = (uint8_t)(offset - g.column_x[ledge->column]);
         if (past) {
             reach = (uint8_t)(across - 1);

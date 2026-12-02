@@ -9,11 +9,13 @@
  * The pad bits are named as player_internal.h names them: PAD_ATTACK_BIT is button II (the record's PAD_JUMP, 2), PAD_JUMP_BIT
  * button I (the record's PAD_ATTACK, 1), PAD_UP_HELD (bit 6) the crouch direction, PAD_DOWN_HELD (bit 4) the look direction.
  */
+#include <stddef.h>
 #include <stdint.h>
 
 #include "audio/audio.h"
 #include "player/player_internal.h"
 #include "player/player_state.h"
+#include "player/player_terrain.h"
 
 enum {
     FACING_RIGHT = 0,
@@ -165,7 +167,7 @@ void player_start_walk(uint8_t facing)
 static void stand_step_still(void)
 {
     Object *o = richter();
-    PlayerLedge ledge;
+    Ledge ledge;
 
     player_read_columns();
     if (player_has_no_footing()) {
@@ -185,7 +187,8 @@ static void stand_step_still(void)
         player_attack();
         return;
     }
-    if (player_ledge_check(&ledge)) {
+    ledge = player_ledge_check();
+    if (ledge.kind != LEDGE_NONE) {
         player_climb_start(&ledge);
         return;
     }
@@ -339,14 +342,14 @@ void player_state_stand(void)
 void player_state_walk(void)
 {
     Object *o = richter();
-    PlayerLedge ledge;
+    Ledge ledge;
     uint8_t held;
 
     player_read_columns();
-    if (!player_floor_check()) {
+    if (!player_floor_check(NULL)) {
         o->y_lo++;
         player_read_columns();
-        if (!player_floor_check()) {
+        if (!player_floor_check(NULL)) {
             player_to_fall();
             return;
         }
@@ -364,7 +367,8 @@ void player_state_walk(void)
         player_attack();
         return;
     }
-    if (player_ledge_check(&ledge)) {
+    ledge = player_ledge_check();
+    if (ledge.kind != LEDGE_NONE) {
         player_climb_start(&ledge);
         return;
     }

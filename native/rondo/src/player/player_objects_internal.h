@@ -13,6 +13,7 @@
 #include "data/player_object_tables.h"
 #include "player/player_internal.h"
 #include "player/player_objects.h"
+#include "player/player_state.h"
 #include "system/state.h"
 
 /* ---- the object's columns by their use on Richter's objects ---- */
@@ -111,7 +112,7 @@ void player_object_hitbox_by_frame(unsigned slot);
 /* @routine 01C0:51F RichterObjectHitboxOn: marks the object as having a hitbox and gives it its frame's. */
 void player_object_hitbox_on(unsigned slot);
 /* @routine 01BE:673 RichterObjectApplyVelocity: moves the object by its speed, Y then X. */
-void player_object_apply_velocity(unsigned slot);
+void player_object_move_by_velocity(unsigned slot);
 /* @routine 01BE:63D RichterObjectScrollAndMove: moves the object against the scroll (unless the camera holds still), then by
    its speed. */
 void player_object_scroll_and_move(unsigned slot);

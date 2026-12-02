@@ -11,7 +11,9 @@
 #include <stdint.h>
 
 #include "player/player_air.h"
+#include "player/player_camera.h"
 #include "player/player_internal.h"
+#include "player/player_state.h"
 
 enum {
     FIRST_CLIMB_STATE = 5, FIRST_HIGH_CLIMB_STATE = 7,

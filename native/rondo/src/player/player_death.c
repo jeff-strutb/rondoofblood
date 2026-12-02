@@ -7,7 +7,6 @@
  * work_k is the progress the stage's rows keep. Each piece has states 0 (waits its turn, then flies up from him), 1 (flies
  * until its animation ends), 2 (falls) and 3 (the last piece ends it).
  */
-#include "object/object.h"
 #include "player/player_objects_internal.h"
 
 enum {
@@ -213,9 +212,9 @@ static void piece_frame(unsigned slot)
  * @routine 01BD:076 RichterDeathObjects
  * WHAT IT DOES: The frame of his death's objects: his own object, the scroll's steps stopped, then each of slots 1 to 15 as a
  * piece.
- * WAITS: no.
+ * WAITS: no (the original always ended its frame; the stage's flow calls this as a plain void).
  */
-WaitRun player_death_objects(void)
+void player_death_objects(void)
 {
     unsigned slot;
 
@@ -226,5 +225,4 @@ WaitRun player_death_objects(void)
     g.step_y_hi[0] = 0;
     for (slot = FIRST_OWN_SLOT; slot != END_OWN_SLOT; slot++)
         piece_frame(slot);
-    return WAIT_DONE;
 }

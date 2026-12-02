@@ -8,7 +8,6 @@
  */
 #include "audio/audio.h"
 #include "math/math.h"
-#include "object/object.h"
 #include "player/player_objects_internal.h"
 #include "system/channels.h"
 
@@ -85,7 +84,7 @@ static void kind6_circle_step(unsigned slot)
 
     if (o->anim_timer == KIND6_SPIN_END)
         return;
-    player_object_apply_velocity(slot);
+    player_object_move_by_velocity(slot);
     o->work_d = (uint8_t)(o->work_d + CIRCLE_ANGLE_STEP);
     v = velocity_from_angle(o->work_d, (uint16_t)(o->work_g << 8 | o->work_f));
     player_object_set_vx(slot, v.x);
@@ -366,7 +365,7 @@ static void kind16_fly(unsigned slot)
         object_negate_velocity_y(slot);
     }
     o->anim_timer--;
-    player_object_apply_velocity(slot);
+    player_object_move_by_velocity(slot);
 }
 
 /*
@@ -941,7 +940,7 @@ static void kind18_fly(unsigned slot)
     Object *o = &g.objects[slot];
     Object *next = &g.objects[slot + 1];
 
-    player_object_apply_velocity(slot);
+    player_object_move_by_velocity(slot);
     if (o->x_lo >= 0x7C && o->x_lo < 0x84 && o->y_lo >= 0x48 && o->y_lo < 0x58)
         player_object_stop(slot);
     if (!player_object_animation_wait(slot))
@@ -992,7 +991,7 @@ static void kind18_rise(unsigned slot)
         kind18_end(slot);
         return;
     }
-    player_object_apply_velocity(slot);
+    player_object_move_by_velocity(slot);
     kind18_pair(slot);
     if (o->anim_timer >= KIND18_FALL_AT)
         player_object_set_vy(slot, (uint16_t)((o->vy_hi << 8 | o->vy_lo) + KIND18_FALL_BY));

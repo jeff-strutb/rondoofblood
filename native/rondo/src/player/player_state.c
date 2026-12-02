@@ -10,7 +10,9 @@
 
 #include "audio/audio.h"
 #include "player/player_internal.h"
+#include "player/player_camera.h"
 #include "player/player_state.h"
+#include "player/player_terrain.h"
 #include "system/channels.h"
 
 enum {
@@ -87,13 +89,13 @@ static bool spike_below(void)
 
     for (column = 0; column < SPIKE_COLUMNS; column++) {
         uint8_t across = player_column_offset(column);
-        unsigned row;
+        TerrainPoint point;
 
         /* One pixel in toward him, whichever side the column lies. */
         if (across != 0)
             across = (across & 0x80) ? (uint8_t)(across + 1) : (uint8_t)(across - 1);
-        row = (unsigned)o->y_lo + player_table8(PT_FOOT_Y_BY_STATE, o->state);
-        if (player_read_above((uint8_t)(across + o->x_lo), (uint8_t)row, row > 0xFF) & TILE_SPIKE)
+        point = player_read_above((uint8_t)(across + o->x_lo), player_table8(PT_FOOT_Y_BY_STATE, o->state));
+        if (point.answer & TILE_SPIKE)
             return true;
     }
     return false;

@@ -9,6 +9,8 @@
 #include <stdbool.h>
 #include <stdint.h>
 
+#include "player/player_objects.h"
+#include "player/player_terrain.h"
 #include "system/wait.h"
 
 /* ---- exported ---- */
@@ -30,47 +32,30 @@ WaitRun stage_player_to_centre(void);
    @routine 0047:598 StopPlayerX: his X speed zero. */
 void player_stop_x(void);
 
-/* ---- wanted from others ---- */
+/* ---- from the other areas of player/ ---- */
 
-/* From the terrain area (player_wall, RichterWall 01BC:36E): asks whether he runs into a wall on one side; `side` is 0
-   for the right, 1 for the left. The original answered in two ways, and the camera tests both:
-     wall    a wall is there (the original's Z flag, which the callers branch on right after the call);
-     answer  the value it returned in A is not zero. That is true at a wall, and also when the section bars the player from
-             leaving the top (g.may_leave_top is 1): then `wall` is false and `answer` true. PlayerWallRight and
-             PlayerWallLeft test only `answer`, on their second question.
-     depth   how deep the wall goes; read only when `wall` (the original's zTemp00). */
-typedef struct PlayerWallProbe {
-    bool wall;
-    bool answer;
-    uint8_t depth;
-} PlayerWallProbe;
-/* wanted */ PlayerWallProbe player_wall(unsigned side);
+/* The terrain area's (player_terrain.h): player_wall(side) (RichterWall: `.wall` is the camera's first test, and `.wall ||
+   .barred` the test after it pushed him back from a wall, the original's "A is not 0"), player_floor() (RichterFloor) and
+   player_read_columns() (RichterReadColumns). The objects area's (player_objects.h): player_objects(), Richter's own objects
+   (slots 1 to 15), which the walk to the middle runs while it holds him. */
 
-/* From the terrain area (player_floor, RichterFloor): asks about the floor under him, and puts him on it if he has
-   reached it. True when the original returned a value not zero: he landed, or is off the top of the map. The camera tests it
-   only in the vertical mode (a floor found there stops the move down). */
-/* wanted */ bool player_floor(void);
+/* ---- wanted from core ---- */
 
-/* From the terrain area (player_read_columns, RichterReadColumns): reads the five columns under him where he
-   now is. Nothing is tested afterwards. */
-/* wanted */ void player_read_columns(void);
-
-/* From the objects area (player_objects, RichterObjects, the vector at the start of his overlay): runs Richter's own objects, slots 1 to 15, for the
-   frame. The walk to the middle runs them while it holds him. */
-/* wanted */ void player_objects(void);
-
-/* From core's layers (system/layers.h): the stage camera's calls on the scroll. scroll_x_advance(entry) exists there.
+/* From core's layers (system/layers.h): the stage camera's calls on the scroll. */
+/* wanted (core): scroll_x_advance(entry) (the layers' file has it; it is not in this tree yet). */
+void scroll_x_advance(unsigned entry);
+/* wanted (core):
    @routine 0255:067 ClearScrollSpeeds: the eight X speeds and the eight Y speeds, g.speed_x and g.speed_y, to zero. */
-/* wanted */ void scroll_speeds_clear(void);
-/* @routine 0255:073 ScrollSpeedsFromBands: each entry's speed this frame (g.speed_x, g.speed_y) is its scroll (g.scroll_x_lo,
+void scroll_speeds_clear(void);
+/* wanted (core): @routine 0255:073 ScrollSpeedsFromBands: each entry's speed this frame (g.speed_x, g.speed_y) is its scroll (g.scroll_x_lo,
    g.scroll_y_lo) less its band's (g.band_bgx_lo, g.band_bgy_lo), as bytes, all eight entries. */
-/* wanted */ void scroll_speeds_from_bands(void);
-/* @routine 0255:122 ScrollYFromLevelWord: entry 0's scroll Y (g.scroll_y_lo[0], g.scroll_y_hi[0]) takes the level's Y word
+void scroll_speeds_from_bands(void);
+/* wanted (core): @routine 0255:122 ScrollYFromLevelWord: entry 0's scroll Y (g.scroll_y_lo[0], g.scroll_y_hi[0]) takes the level's Y word
    (g.level_y_word, low byte first). */
-/* wanted */ void scroll_y_from_level_word(void);
+void scroll_y_from_level_word(void);
 
-/* From the stage camera area (nobody has it): the stage overlay's camera modes other than the three converted in
+/* wanted (core, the stage camera area; nobody has it yet): the stage overlay's camera modes other than the three converted in
    player_stage_camera.c ($0D, $0F, $11), by mode number, as StageCameraModeDispatch ran them. */
-/* wanted */ void stage_camera_mode_other(unsigned mode);
+void stage_camera_mode_other(unsigned mode);
 
 #endif

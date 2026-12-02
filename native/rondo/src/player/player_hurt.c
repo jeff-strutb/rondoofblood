@@ -12,13 +12,14 @@
  * the plain sound commands.
  */
 #include <stdbool.h>
+#include <stddef.h>
 #include <stdint.h>
 
 #include "audio/audio.h"
 #include "data/player_hurt_tables.h"
-#include "object/object.h"
 #include "player/player_hurt.h"
 #include "player/player_internal.h"
+#include "player/player_state.h"
 
 enum {
     /* the objects Richter's overlay keeps beside him, slots 1 and 2 */
@@ -376,11 +377,11 @@ static bool floor_under_or_below(bool read_first)
 
     if (read_first)
         player_read_columns();
-    if (player_floor_check() >= 0)
+    if (player_floor_check(NULL))
         return true;
     o->y_lo++;
     player_read_columns();
-    return player_floor_check() >= 0;
+    return player_floor_check(NULL);
 }
 
 /*
@@ -458,13 +459,12 @@ static void hurt_thrown(void)
 {
     Object *o = richter();
     bool landed = false;
-    int column = -1;
+    uint8_t column = 0;
 
     player_read_columns();
     if (o->y_hi == 0 && !(o->vy_hi & 0x80)) {
-        column = player_floor_check();
-        if (column >= 0)
-            landed = player_solid_under_column((unsigned)column) == 0;
+        if (player_floor_check(&column))
+            landed = !player_solid_under_column(column);
         if (!landed)
             player_debris_on_marked_columns();
     }
@@ -603,7 +603,7 @@ static void hurt_land_on_marked(void)
  * (twice); else full fall speed and the ordinary landing on marked ground under the feet.
  * WAITS: no.
  */
-static void hurt_land_on_marked_feet(void)
+static void hurt_land_on_marked_feet(uint8_t row)
 {
     Object *o = richter();
 
@@ -614,7 +614,7 @@ static void hurt_land_on_marked_feet(void)
         return;
     }
     o->vy_hi = HURT_FALL_HI;
-    player_land_on_marked_feet();
+    player_land_on_marked_feet(row);
 }
 
 /*
@@ -630,18 +630,17 @@ static void hurt_knocked(void)
 
     knock_speed_x_from_hit();
     if (!(o->vy_hi & 0x80)) {
-        int column;
+        uint8_t column, feet_row;
 
         player_read_columns();
-        column = player_floor_check();
-        if (column >= 0 && player_solid_under_column((unsigned)column) == 0) {
+        if (player_floor_check(&column) && !player_solid_under_column(column)) {
             if (g.held == 0) {
                 o->vy_hi = HURT_FALL_HI;
-                player_land_on_column((unsigned)column);
+                player_land_on_column(column);
                 return;
             }
             o->vy_hi = HELD_FALL_HI;
-            player_land_on_column((unsigned)column);
+            player_land_on_column(column);
             hurt_land_sound();
             return;
         }
@@ -649,8 +648,8 @@ static void hurt_knocked(void)
             hurt_land_on_marked();
             return;
         }
-        if (player_on_marked_under_feet()) {
-            hurt_land_on_marked_feet();
+        if (player_on_marked_under_feet(&feet_row)) {
+            hurt_land_on_marked_feet(feet_row);
             return;
         }
         player_debris_on_marked_columns();

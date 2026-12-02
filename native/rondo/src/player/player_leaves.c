@@ -9,9 +9,10 @@
 #include <stdbool.h>
 #include <stdint.h>
 
-#include "object/object.h"
 #include "player/player_hurt.h"
 #include "player/player_internal.h"
+#include "player/player_state.h"
+#include "player/player_terrain.h"
 
 enum {
     FACING_LEFT = 1,
@@ -40,9 +41,8 @@ uint8_t player_read_at_offset(unsigned offset)
 {
     Object *o = richter();
     uint8_t x = (uint8_t)(o->x_lo + player_table8(PT_PROBE_OFFSETS, offset));
-    unsigned row = (unsigned)o->y_lo + player_table8(PT_PROBE_OFFSETS, offset + 1);
 
-    return player_read_on_screen(x, (uint8_t)row, row > 0xFF);
+    return player_read_on_screen(x, player_table8(PT_PROBE_OFFSETS, offset + 1)).answer;
 }
 
 /*

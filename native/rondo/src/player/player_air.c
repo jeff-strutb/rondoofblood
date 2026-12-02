@@ -12,7 +12,9 @@
 
 #include "audio/audio.h"
 #include "player/player_air.h"
+#include "player/player_camera.h"
 #include "player/player_internal.h"
+#include "player/player_state.h"
 
 enum {
     FRAME_AIR_ATTACK_END = 0x12,        /* the frame he shows when an attack in the air ends */
@@ -87,11 +89,14 @@ void player_debris_on_marked_columns(void)
  */
 bool player_on_marked_under_feet(uint8_t *row)
 {
+    TerrainPoint under;
     uint8_t answer;
 
     if (richter()->y_lo < MARK_FROM_ROW)
         return false;
-    answer = (uint8_t)(player_read_under_feet(row) & MARK_BITS);
+    under = player_read_under_feet();
+    *row = under.down;
+    answer = (uint8_t)(under.answer & MARK_BITS);
     if (answer == 0)
         return false;
     if (answer & MARK_ALWAYS)
@@ -236,13 +241,13 @@ bool player_down_on_first_column_floor(void)
     player_read_columns();
     if (!player_floor_check(&column))
         return false;
-    if (player_solid_under_column(column) != 0)
+    if (player_solid_under_column(column))
         return false;
     return column == 0;
 }
 
 /*
- * The landing check the states in the air make: the columns are read, and a floor whose column answers 0 (solid to stand on)
+ * The landing check the states in the air make: the columns are read, and a floor whose column is not solid $0E below him
  * is landed on, at that column.
  */
 static bool air_landing(uint8_t *column)
@@ -250,18 +255,13 @@ static bool air_landing(uint8_t *column)
     player_read_columns();
     if (!player_floor_check(column))
         return false;
-    return player_solid_under_column(*column) == 0;
+    return !player_solid_under_column(*column);
 }
 
 /* A mark (bit 2) read below him at his X plus dx, the row his Y plus dy. A row off the screen reads as nothing. */
 static bool mark_beside(uint8_t dx, uint8_t dy)
 {
-    Object *o = richter();
-    unsigned row = (unsigned)o->y_lo + dy;
-
-    if (row > 0xFF)
-        return false;
-    return (player_read_below((uint8_t)(o->x_lo + dx), (uint8_t)row) & CLIMB_MARK) != 0;
+    return (player_read_below((uint8_t)(richter()->x_lo + dx), dy).answer & CLIMB_MARK) != 0;
 }
 
 /* The state, frame and animation a landing on a marked floor takes, by the index (facing, or facing plus 2 for the other side). */
@@ -723,7 +723,7 @@ void player_state_land_crouch(void)
         return;
     }
     player_land_on_floor();
-    if (player_ledge_check())
+    if (player_ledge_check().kind != LEDGE_NONE)
         player_stop_x();
     if (!player_animation_wait())
         return;

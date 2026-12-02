@@ -8,7 +8,6 @@
  * 4 the flask, 5 and $0C the axe's arcs, 6 and $10 the crashes of the stopwatch kind, 7 held items, 8 the chain, 9 a trail of
  * kind 3, $0A a flame, $0B and $0D to $14 the other crashes, $16 the whip's spark.
  */
-#include "object/object.h"
 #include "player/player_objects_internal.h"
 
 enum {
@@ -40,7 +39,6 @@ static void companion_kind1(unsigned slot)
     Object *him = richter();
     uint8_t index;
     unsigned sum, below;
-    uint8_t depth;
 
     if (o->state != 0) {
         if (o->anim_timer != 0 && --o->anim_timer == 0) {
@@ -76,7 +74,7 @@ static void companion_kind1(unsigned slot)
     below = (unsigned)him->y_lo + COMPANION_PLACE_DROP;
     if (below > 0xFF)
         return;
-    if ((stage_tile_read(him->x_lo, (uint16_t)below, &depth) & COMPANION_MARK_BIT) != 0)
+    if ((stage_tile_read(him->x_lo, (uint16_t)below).answer & COMPANION_MARK_BIT) != 0)
         o->anim_timer = COMPANION_HOLD_FRAMES;
 }
 

@@ -21,7 +21,7 @@ void player_fall_attacking(void);
 void player_air_attack(void);
 /* @routine 01BA:34B RichterAirControl: the pad's turn in the air. */
 void player_air_control(void);
-/* @routine 01BA:451 RichterLandOnColumn: lands on the floor at a column. */
+/* @routine 01BA:451 RichterLandOnColumn: lands on the floor at a column (the column player_floor_check found). */
 void player_land_on_column(uint8_t column);
 /* @routine 01BA:457 RichterLand: lands, the way the fall, the attack and the jump decide. */
 void player_land(void);
@@ -65,48 +65,8 @@ void player_latch_bits(uint8_t buttons);
 /* @routine 01BB:909 RichterLatchButtons: keeps the jump and attack presses until a state acts on them. */
 void player_latch_buttons(void);
 
-/* ---- wanted: owned by other areas (state, hurt, terrain, object); named as the record names them ---- */
-/* state (player_state.h) */
-void player_stop_moving(void);                  /* RichterStopMoving */
-void player_stop_x(void);                       /* RichterStopX */
-void player_pad_overrides_off(void);            /* RichterPadOverridesOff */
-void player_fall_gravity(void);                 /* RichterFallGravity: +$38 to the Y speed, held at $0700 */
-void player_to_fall(void);                      /* RichterToFall */
-void player_to_air(void);                       /* RichterToAir */
-void player_stand(void);                        /* RichterStand */
-void player_knock_back(void);                   /* RichterKnockBack */
-void player_attack_with_animation(uint8_t animation); /* RichterAttackWithAnimation: step 1, whip or item object */
-void player_move_stopped(uint8_t move);         /* RichterMoveStopped: x_lo += move; animation stopped; step 0 */
-void player_end_item_crash(void);               /* RichterEndItemCrash */
-uint8_t player_crash_frame(void);               /* RichterCrashFrame: the animation an item crash shows */
-void player_stand_step2_timer(void);            /* RichterStandStep2Timer */
-void player_ledge_hurt_a(void);                 /* RichterLedgeHurtA */
-void player_ledge_hurt_b(void);                 /* RichterLedgeHurtB */
-void player_up_whip_left(void);                 /* RichterUpWhipLeft */
-void player_up_whip_right(void);                /* RichterUpWhipRight */
-void player_speed_walk(void);                   /* RichterSpeedWalk */
-void player_start_hit_script(uint8_t script);   /* RichterStartHitScript */
-/* hurt (player_hurt.h, player_leaves.c) */
-void player_replace_slots_one_two(void);        /* RichterReplaceSlotsOneTwo */
-void player_knock_speed_x(uint8_t side);        /* RichterKnockSpeedX: one pixel a frame, left for 0, right for 1 */
-void player_turn_on_pad(void);                  /* RichterTurnOnPad */
-void player_count_down_then_stand(void);        /* CountDownThenStand */
-uint8_t player_read_at_offset(uint8_t offset);  /* RichterReadAtOffset: the terrain answer at the probe offset */
-/* terrain (player_terrain.h) */
-void player_read_columns(void);                 /* RichterReadColumns */
-bool player_floor_check(uint8_t *column);       /* RichterFloorCheck: false for no floor, else the column */
-uint8_t player_solid_under_column(uint8_t column); /* RichterSolidUnderColumn: the answer (0 = solid to stand on) */
-bool player_on_marked_floor(void);              /* RichterOnMarkedFloor */
-uint8_t player_read_under_feet(uint8_t *row);   /* RichterReadUnderFeet: the answer ($1E below him; 0 off the map); *row the read's row in its tile */
-uint8_t player_read_below(uint8_t x, uint8_t row); /* RichterReadBelow: the answer at (x, row) on the first screen down */
-void player_lift_by_column(uint8_t column);     /* RichterLiftByColumn */
-void player_land_on_floor(void);                /* RichterLandOnFloor */
-bool player_ledge_check(void);                  /* RichterLedgeCheck: true at a ledge */
-bool player_has_no_footing(void);               /* RichterHasNoFooting */
-bool player_jump_pressed(void);                 /* RichterJumpPressed */
-bool player_jump_or_climb(void);                /* RichterJumpOrClimb: jump pressed and he may act on it */
-/* object (object/object.h) */
-void object_clear(uint8_t slot);                /* ClearObject */
-void start_debris_burst(uint8_t slot, uint8_t timer); /* StartDebrisBurst (and Richter's copy RichterStartDebrisBurst) */
+/* The routines of other areas that these files call are declared in their owners' headers: player_state.h (state: stops, speeds,
+   changes of state; also the stage's entry points), player_hurt.h (hurt and the helpers), player_terrain.h (terrain),
+   player_camera.h (player_stop_x) and player_internal.h (the object system's routines, wanted). */
 
 #endif

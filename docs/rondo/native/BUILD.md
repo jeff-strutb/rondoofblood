@@ -992,3 +992,7 @@ Merged. Four builds 0 warnings; finder 0; `data_check.py` PASS.
 ### Overlay tables, shared effects and list channels (`n-sound`, `72f1153b`), 2026-12-02
 
 Merged. Four builds 0 warnings; finder 0; `data_check.py` PASS.
+
+### Stage 5 spark (`n-front`, `44d2a8ab`), 2026-12-02
+
+Merged. Four builds 0 warnings; finder 0; `data_check.py` PASS.

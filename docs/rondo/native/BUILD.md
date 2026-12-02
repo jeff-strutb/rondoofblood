@@ -976,3 +976,7 @@ Merged. Four builds 0 warnings; finder 0; `data_check.py` PASS.
 ### Scenes 58-5B, mode screens, continue screen (`n-sound`, `cf6211b4`), 2026-12-02
 
 Merged without `menu/ending.{c,h}` and `data/ending_tables.{c,h}` (the ending helper's unfinished files that tripped the finder, `ending.h:43`, and the link, `ending_object_step` / `ending_effects_frame`; nothing referenced them), as `n-sound` allowed. Four builds 0 warnings; finder 0; `data_check.py` PASS (`data_bank` bound at the scene's begin). The ending files return when the helper's tip is clean.
+
+### The ending (`n-sound`, `5edd48d8`), 2026-12-02
+
+Merged (the ending files I had left out taken from the branch). Four builds 0 warnings and link; finder 0; `data_check.py` PASS.

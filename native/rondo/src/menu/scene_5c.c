@@ -107,7 +107,7 @@ static const CutsceneKind KINDS[] = {
     0, 0, play_list_once, slide_for_count, drift_five_objects, scroll_up_and_clear, show_first_object
 };
 
-static const CutsceneScene SCENE = { CUTSCENE_5C, KINDS, sizeof KINDS / sizeof KINDS[0], begin };
+static const CutsceneScene SCENE = { CUTSCENE_5C, KINDS, sizeof KINDS / sizeof KINDS[0], begin, false, 0 };
 
 /*
  * @routine 25D3:000 Scene5CStep

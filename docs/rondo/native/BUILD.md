@@ -1004,3 +1004,7 @@ Merged. Four builds 0 warnings; finder 0; `data_check.py` PASS.
 ### Section tables for every stage (`n-kernel`, `76ff38b0`), 2026-12-02
 
 Merged (that commit alone, not the branch tip). Four builds 0 warnings; finder 0; `data_check.py` PASS.
+
+### The remaining raster effects (`n-kernel`, `5ce40571`), 2026-12-02
+
+Merged and reverted. Four builds 0 warnings; `data_check.py` PASS; finder 3 hits, all the identifier `raster_more`: `video/raster.c:213`, `video/raster_more.c:649`, `video/raster_more.h:11` (`raster_more(...)`: the finder wants `npce_line`, `npce_lines`, `npce_line_from`).

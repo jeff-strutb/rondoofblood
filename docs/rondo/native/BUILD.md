@@ -988,3 +988,15 @@ Merged. Four builds 0 warnings; finder 0; `data_check.py` PASS.
 ### Stage 5 piece B's last routines (`n-front`, `22f63631`), 2026-12-02
 
 Merged. Four builds 0 warnings; finder 0; `data_check.py` PASS.
+
+### Overlay tables, shared effects and list channels (`n-sound`, `72f1153b`), 2026-12-02
+
+Merged. Four builds 0 warnings; finder 0; `data_check.py` PASS.
+
+### Stage 5 spark (`n-front`, `44d2a8ab`), 2026-12-02
+
+Merged. Four builds 0 warnings; finder 0; `data_check.py` PASS.
+
+### Stage 6, 7 and 8 skeletons (`n-object`, `4dac5e4b`), 2026-12-02
+
+Merged. Four builds 0 warnings; finder 0; `data_check.py` PASS.

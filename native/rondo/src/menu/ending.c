@@ -15,6 +15,7 @@
 #include "audio/audio.h"
 #include "data/ending_tables.h"
 #include "menu/ending.h"
+#include "menu/overlay_tables.h"
 #include "menu/menu_internal.h"
 #include "system/channels.h"
 #include "system/reset.h"
@@ -163,13 +164,15 @@ static void place_title_object(unsigned object, uint8_t y)
  *   9, 10  the two title objects; 11 puts the mode in sub-mode 2 (no code there); 12 starts list channel 0 alone
  *   13 places an object that plays a list: the list (its start argument) and the sprite set, kind 2
  *   14 places an object that flies off: frame, sprite set, speed number and count, kind 3
- *   15 reads the ADPCM memory into four RAM banks
+ *   15 (REMOVED) read the ADPCM memory into the four pairs of RAM banks from bank base+$10 (EndingCommandLoadBanks 010D:1A5)
  * Returns WAIT_ON while the command waits (the blanking of the screen), and false in `advance` for the end command.
  * WAITS: yes, in command 0 (the screen's blanking waits a frame).
  * The blanking is the game's (screen_clear); the original's block move that zeroes the scroll block after the objects are
  * emptied is the same block the blanking has just zeroed, and nothing between wrote it, so it is not done twice.
- * The ADPCM banks are not converted: the native game has no ADPCM memory (its sounds are played from their files) and the
- * record does not show what reads the RAM banks afterwards.
+ * Command 15 is removed. The record's evidence: the ending's code maps no bank and reads nothing from $A000 up except in this
+ * command (ending.c has no other tam and no read from that range); the banks it fills (the game's RAM banks from base+$10, the
+ * stage's common block) are loaded again by the scene load that ModeEnding makes next (SCENE_COMMON), before anything reads
+ * them; and the native game has no ADPCM memory to copy (its sounds are played from their files).
  */
 static WaitRun run_command(unsigned command, bool *advance)
 {
@@ -241,8 +244,7 @@ static WaitRun run_command(unsigned command, bool *advance)
         g.game_sub_mode = 2;
         break;
     case COMMAND_LOAD_BANKS:
-        menu_unconverted("the ending script's load of the ADPCM memory into RAM banks (command 15)");
-        break;
+        break;                          /* removed: see the comment above */
     default:
         menu_unconverted("a command of the ending's script past the sixteen its table has");
         *advance = false;
@@ -327,15 +329,41 @@ WaitRun ending_step(void)
     }
 }
 
+/* The tables the palette effects and the list channels read in the ending's bank: kinds 1 and 2 of the effects and the lists
+   of video-memory lists, which the ending's scripts use; the others it does not start. */
+static const OverlayTables ending_tables = {
+    ending_effect_list, ending_effect_fade_list, 0, 0, ending_effect_blocks, 0, 0, ending_channel_list, 0, ending_vram_list
+};
+
 /*
- * @routine 0111:018 RunListChannel0111 (and the list channels' run of this bank)
- * WHAT IT DOES: The list channels' run of the ending's bank. Not converted: the front end's list channels (list_channels.c)
- * read the lists of the title's overlay, and the ending's bank has its own (see the report: a table set is what they need).
+ * @routine 0111:003 EndingEffectEntry (the palette effects' step of the ending's bank)
+ * WHAT IT DOES: The palette effects' step with the ending's tables (the code is the title's, effects.c).
  */
-WaitRun ending_list_channels_frame(void)
+static WaitRun ending_effects_frame(void)
 {
-    menu_unconverted("the ending's list channels (they need the lists of the ending's own bank)");
-    return WAIT_DONE;
+    return effects_run(&ending_tables);
+}
+
+/*
+ * @routine 0111:018 RunListChannel0111
+ * @routine 0111:000 VecRunListChannels0111
+ * @routine 0111:009 RunListChannels0111
+ * @routine 0111:133 AddToListWord0111
+ * @routine 0111:151 VramListFromIndex0111
+ * @routine 0111:169 VramListRun0111
+ * @routine 0111:1CD VramCommandsFetch0111
+ * @routine 0111:201 VramCommandsNext0111
+ * @routine 0111:20E VramCommandsRepeat0111
+ * @routine 0111:22B VramCommandsPairs0111
+ * @routine 0111:247 VramCommandsAddressAdd0111
+ * @routine 0111:266 VramCommandsAddress0111
+ * @routine 0111:27F CopyWordsToVdc0111
+ * WHAT IT DOES: The list channels' run with the ending's tables: the bank's code is a copy of the title's (00C5), so it is
+ * list_channels.c with another set of tables, not a second copy.
+ */
+static WaitRun ending_list_channels_frame(void)
+{
+    return list_channels_run(&ending_tables);
 }
 
 static const Overlay ending = {

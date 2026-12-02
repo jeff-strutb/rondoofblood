@@ -14,6 +14,7 @@
 #include "data/menu_tables.h"
 #include "menu/menu.h"
 #include "menu/menu_internal.h"
+#include "menu/overlay_tables.h"
 #include "system/state.h"
 #include "video/video.h"
 
@@ -30,6 +31,9 @@ enum {
     COPY_PLAIN_BYTES = 6,
     HOLD_BYTES = 2
 };
+
+/* The set of tables the channels being run read: the title's, or the overlay's whose channels they are. */
+static const OverlayTables *tables = &title_overlay_tables;
 
 /* The channel given back: its four bytes cleared. */
 static void free_channel(ListChannel *c)
@@ -56,13 +60,20 @@ static void add_to_list_word(ListChannel *c, unsigned amount)
 /* The channel's word as the bytes of the list it points into. */
 static const uint8_t *word_bytes(const ListChannel *c)
 {
-    return menu_effect_blocks((unsigned)c->word_hi << 8 | c->word_lo);
+    return tables->effect_blocks((unsigned)c->word_hi << 8 | c->word_lo);
 }
 
 /* The channel's word, taken from the table of lists of copies by the channel's list number. */
 static void load_copy_list(ListChannel *c)
 {
-    unsigned address = menu_copy_list_address(c->list);
+    unsigned address;
+
+    if (tables->copy_list_address == 0) {
+        menu_unconverted("a list of copies of an overlay whose tables have none");
+        free_channel(c);
+        return;
+    }
+    address = tables->copy_list_address(c->list);
 
     c->word_lo = (uint8_t)address;
     c->word_hi = (uint8_t)(address >> 8);
@@ -146,7 +157,7 @@ static void run_lists(ListChannel *c)
         c->hold--;
         return;
     }
-    list = menu_channel_list(c->list);
+    list = tables->channel_list(c->list);
     hold = list[2u * c->place];
     if (hold == LIST_END) {
         free_channel(c);
@@ -155,13 +166,13 @@ static void run_lists(ListChannel *c)
     if (hold == LIST_RESTART) {
         c->hold = 0;
         c->place = 0;
-        vram_list_run(menu_vram_list(c->list));
+        vram_list_run(tables->vram_list(c->list));
         free_channel(c);
         return;
     }
     c->hold = hold;
     c->place++;
-    vram_list_run(menu_vram_list(list[2u * (c->place - 1u) + 1]));
+    vram_list_run(tables->vram_list(list[2u * (c->place - 1u) + 1]));
 }
 
 /*
@@ -177,7 +188,7 @@ static void run_channel(ListChannel *c)
     } else if (c->kind == KIND_COPIES) {
         run_copies(c);
     } else {
-        vram_list_run(menu_vram_list(c->list));
+        vram_list_run(tables->vram_list(c->list));
         free_channel(c);
     }
 }
@@ -188,12 +199,19 @@ static void run_channel(ListChannel *c)
  * WHAT IT DOES: Runs every list channel that has a kind, from channel 7 down to 0.
  * WAITS: no.
  */
-WaitRun list_channels_frame(void)
+WaitRun list_channels_run(const OverlayTables *set)
 {
     int slot;
 
+    tables = set;
     for (slot = CHANNELS - 1; slot >= 0; slot--)
         if (g.list_channels[slot].kind != 0)
             run_channel(&g.list_channels[slot]);
+    tables = &title_overlay_tables;
     return WAIT_DONE;
+}
+
+WaitRun list_channels_frame(void)
+{
+    return list_channels_run(&title_overlay_tables);
 }

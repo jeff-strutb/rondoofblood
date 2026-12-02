@@ -33,7 +33,10 @@ enum {
     EFFECT_LIST_POINTER = 0x9400,       /* words in the second bank that name the tables of lists */
     EFFECT_FADE_POINTER = 0x9402,
     EFFECT_LIST_NEGATIVE = 0x89D2,      /* the tables a list number with its top bit set picks from */
-    EFFECT_FADE_NEGATIVE = 0x9442
+    EFFECT_FADE_NEGATIVE = 0x9442,
+    CHANNEL_LISTS_POINTER = 0x9800,     /* a word that names the table of the lists a kind 1 channel plays */
+    VRAM_LIST_POINTER = 0x9802,         /* the word that names the table of video-memory lists (numbers below $80) */
+    VRAM_LIST_SECOND = 0x8360           /* the table for numbers from $80 */
 };
 
 static uint8_t overlay[OVERLAY_BYTES];
@@ -190,4 +193,18 @@ const uint8_t *ending_effect_fade_list(uint8_t list)
 const uint8_t *ending_effect_blocks(unsigned pointer)
 {
     return effect_at(pointer);
+}
+
+const uint8_t *ending_channel_list(uint8_t list)
+{
+    return effect_at(effect16(effect16(CHANNEL_LISTS_POINTER) + (uint8_t)(list << 1)));
+}
+
+const uint8_t *ending_vram_list(uint8_t number)
+{
+    unsigned index = (uint8_t)(number << 1);
+
+    if (number & 0x80)
+        return effect_at(effect16(VRAM_LIST_SECOND + index));
+    return effect_at(effect16(effect16(VRAM_LIST_POINTER) + index));
 }

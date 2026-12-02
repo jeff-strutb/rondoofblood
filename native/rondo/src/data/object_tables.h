@@ -203,4 +203,10 @@ uint8_t loop_cue_script(ObjectOverlay overlay, uint8_t index);
 /* The skip table of the time-slowing mode `mode` (1 or 2): non-zero skips the object this frame. */
 uint8_t loop_slow_skip(ObjectOverlay overlay, unsigned mode, uint8_t index);
 
+/* The bytes of the objects' overlay from `address` ($A000 to $DFFF: banks 8 and 9) for the stage tables' readers in data/ (stage 2's
+   kinds' tables); a place never leaves data/. */
+const uint8_t *overlay_bytes(uint16_t address);
+/* A byte of the stage overlay ($8000 to $9FFF, bank 3) for the same readers. */
+uint8_t stage_overlay_byte(uint16_t address);
+
 #endif

@@ -5,6 +5,7 @@
  */
 #include <stdio.h>
 
+#include "object/gate.h"
 #include "object/object.h"
 
 #define KINDS 256u
@@ -42,6 +43,7 @@ static void dispatch(unsigned slot)
         item_run_state(slot, stage1_item_effect, stage1_item_flash_end);
         break;
     case 0x14: case 0x15: case 0x16: case 0x18: break;   /* the overlay's empty handler (the table names $ABA5) */
+    case 0x19: object_kind_19(slot); break;
     case 0x1A: item_start_thrown(slot); break;
     case 0x1F: item_score_marker(slot); break;
     case 0x1B: case 0x1C: case 0x1D: case 0x1E: object_kind_debris(slot); break;

@@ -6,7 +6,9 @@
 #include <stdio.h>
 
 #include "object/object.h"
+#include "object/gate.h"
 #include "object/stage2.h"
+#include "object/stage2_b.h"
 #include "object/stage2_a.h"
 #include "object/stage2_c.h"
 
@@ -78,6 +80,23 @@ static void dispatch(unsigned slot)
     case 0x4D: stage2_kind_4d(slot); break;
     case 0x27: stage2_kind_27(slot); break;
     case 0x28: stage2_kind_28(slot); break;
+    /* slice B: the kinds of the objects' overlay at 051D to 051E (the rafts, the water, the door, the rubble and the puff) */
+    case 0x20: stage2_kind_20(slot); break;
+    case 0x29: stage2_kind_29(slot); break;
+    case 0x2A: stage2_kind_2a(slot); break;
+    case 0x2B: stage2_kind_2b(slot); break;
+    case 0x34: stage2_kind_34(slot); break;
+    case 0x3E: stage2_kind_3e(slot); break;
+    case 0x3F: stage2_kind_3f(slot); break;
+    case 0x40: stage2_kind_40(slot); break;
+    case 0x41: stage2_kind_41(slot); break;
+    case 0x44: stage2_kind_44(slot); break;
+    case 0x4C: stage2_kind_4c(slot); break;
+    case 0x4F: stage2_kind_4f(slot); break;
+    case 0x50: stage2_kind_50(slot); break;
+    /* the tile piece and the gate */
+    case 0x17: stage2_kind_17(slot); break;
+    case 0x19: object_kind_19(slot); break;
     /* the overlay's empty handler (the table names $ABDA) */
     case 0x14: case 0x15: case 0x16: case 0x18: case 0x23: case 0x26:
     case 0x36: case 0x37: case 0x38: case 0x39: case 0x47:

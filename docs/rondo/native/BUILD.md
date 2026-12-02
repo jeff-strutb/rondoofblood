@@ -1028,3 +1028,5 @@ Merged. Four builds 0 warnings; finder 0; `data_check.py` PASS.
 ### Camera modes and per-stage camera tables (`n-kernel`, `d03915c0` + `6f3e6770`), 2026-12-02
 
 Merged. Four builds 0 warnings; finder 0; `data_check.py` PASS.
+
+`d03915c0` (`system/stage_camera_modes.c`) was not under `6f3e6770` and was merged separately afterwards: four builds 0 warnings; finder 0; `data_check.py` PASS.

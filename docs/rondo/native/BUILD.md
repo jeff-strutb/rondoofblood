@@ -852,3 +852,7 @@ Merged (`e6a1cf26`; `object/` and `object_tables` from the branch, the branch's 
 ### Stage substeps, second try (`n-sound`, `d3eb342d`), 2026-12-02
 
 Merged (after reverting my revert of `91eabce9`). Headless and Linux builds 0 warnings; finder 0; `data_check.py` PASS (the duplicate readers are gone). Run at 7000 to 7600: exit 0, no new stderr.
+
+### The death step as the record's (`n-kernel`, `3a208761`), 2026-12-02
+
+Merged. Three builds 0 warnings; finder 0; `data_check.py` PASS. Death run (Right held from 8800, no whip, debug build): health 0 at u10343; pieces live ($0F slots) at u10500; `stage_field_89`=1 at u10574, stock 3→2 at u10575, `stage_field_80` 1→2→3→4 (u10671), then stays 4 to u12400, `game_mode` 05 throughout: the stage does not restart. Trace `death-after-fix-10300-12400.txt` (notes).

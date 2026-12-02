@@ -2,14 +2,10 @@
  * tile_script.c: the tile scripts (the record's src/rondo/system/tile_script.c, 0047:405 to 0047:550). A script is read from the
  * overlay's bytes, wherever its pointers lead: the stage overlay's bank ($8000 to $9FFF) or the objects' banks ($A000 up).
  */
-#include "data/object_tables.h"
-#include "system/scene.h"
+#include "data/tile_script_tables.h"
 #include "system/tile_script.h"
 #include "video/video.h"
 
-#define STAGE_OVERLAY_BANK 3u           /* the stage overlay's bank, counted from the first RAM bank, mapped at $8000 */
-#define OVERLAY_TILE_SCRIPTS 0x8014u    /* the stage overlay's pointer to its tile scripts */
-#define OBJECT_ADDRESS_FIRST 0xA000u    /* from here an address is in the objects' two banks */
 #define LINE_WORDS 0x40u                /* the map is 64 tiles across */
 
 enum {
@@ -26,21 +22,14 @@ typedef struct Script {
     uint16_t line;                      /* the first word of the line being drawn */
 } Script;
 
-static uint8_t overlay_byte(uint16_t address)
-{
-    if (address >= OBJECT_ADDRESS_FIRST)
-        return overlay_bytes(address)[0];
-    return data_bank(STAGE_OVERLAY_BANK)[address & 0x1FFFu];
-}
-
 static uint16_t overlay_word(uint16_t address)
 {
-    return (uint16_t)(overlay_byte(address) | overlay_byte((uint16_t)(address + 1u)) << 8);
+    return (uint16_t)(tile_script_byte(address) | tile_script_byte((uint16_t)(address + 1u)) << 8);
 }
 
 static uint8_t next_byte(Script *s)
 {
-    return overlay_byte(s->at++);
+    return tile_script_byte(s->at++);
 }
 
 /* @routine 0047:513 WriteTile: one tile, with the attribute, written and the place moved on. */
@@ -140,7 +129,7 @@ static void run_script(Script *s)
 void draw_tile_script(uint8_t item, uint8_t group)
 {
     Script s = { 0, 0, 0 };
-    uint16_t groups = overlay_word(OVERLAY_TILE_SCRIPTS);
+    uint16_t groups = tile_script_groups();
     uint16_t scripts = overlay_word((uint16_t)(groups + (uint8_t)(group << 1)));
 
     s.at = overlay_word((uint16_t)(scripts + (uint8_t)(item << 1)));

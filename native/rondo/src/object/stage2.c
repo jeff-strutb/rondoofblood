@@ -8,8 +8,8 @@
 #include "object/object.h"
 #include "object/gate.h"
 #include "object/stage2.h"
-#include "object/stage2_b.h"
 #include "object/stage2_a.h"
+#include "object/stage2_b.h"
 #include "object/stage2_c.h"
 
 #define KINDS 256u
@@ -64,23 +64,7 @@ static void dispatch(unsigned slot)
     case 0x46: stage2_kind_46(slot); break;
     case 0x48: stage2_kind_48(slot); break;
     case 0x4E: stage2_kind_4e(slot); break;
-    /* slice C: the kinds of the objects' overlay at 051E to 0520 */
-    case 0x2C: stage2_kind_2c(slot); break;
-    case 0x2D: stage2_kind_2d(slot); break;
-    case 0x2E: stage2_kind_2e(slot); break;
-    case 0x2F: stage2_kind_2f(slot); break;
-    case 0x35: stage2_kind_35(slot); break;
-    case 0x3A: stage2_kind_3a(slot); break;
-    case 0x3B: stage2_kind_3b(slot); break;
-    case 0x3C: stage2_kind_3c(slot); break;
-    case 0x42: stage2_kind_42(slot); break;
-    case 0x49: stage2_kind_49(slot); break;
-    case 0x4A: stage2_kind_4a(slot); break;
-    case 0x4B: stage2_kind_4b(slot); break;
-    case 0x4D: stage2_kind_4d(slot); break;
-    case 0x27: stage2_kind_27(slot); break;
-    case 0x28: stage2_kind_28(slot); break;
-    /* slice B: the kinds of the objects' overlay at 051D to 051E (the rafts, the water, the door, the rubble and the puff) */
+    /* slice B: the kinds of the objects' overlay at 051D to 051E (C000 to C829) */
     case 0x20: stage2_kind_20(slot); break;
     case 0x29: stage2_kind_29(slot); break;
     case 0x2A: stage2_kind_2a(slot); break;
@@ -94,6 +78,22 @@ static void dispatch(unsigned slot)
     case 0x4C: stage2_kind_4c(slot); break;
     case 0x4F: stage2_kind_4f(slot); break;
     case 0x50: stage2_kind_50(slot); break;
+    case 0x27: stage2_kind_27(slot); break;
+    case 0x28: stage2_kind_28(slot); break;
+    /* slice C: the pieces, bubbles, segmented creature, its shots and the flying head (stage2_c*.c) */
+    case 0x2C: stage2_kind_2c(slot); break;
+    case 0x2D: stage2_kind_2d(slot); break;
+    case 0x2E: stage2_kind_2e(slot); break;
+    case 0x2F: stage2_kind_2f(slot); break;
+    case 0x35: stage2_kind_35(slot); break;
+    case 0x3A: stage2_kind_3a(slot); break;
+    case 0x3B: stage2_kind_3b(slot); break;
+    case 0x3C: stage2_kind_3c(slot); break;
+    case 0x42: stage2_kind_42(slot); break;
+    case 0x49: stage2_kind_49(slot); break;
+    case 0x4A: stage2_kind_4a(slot); break;
+    case 0x4B: stage2_kind_4b(slot); break;
+    case 0x4D: stage2_kind_4d(slot); break;
     /* the tile piece and the gate */
     case 0x17: stage2_kind_17(slot); break;
     case 0x19: object_kind_19(slot); break;

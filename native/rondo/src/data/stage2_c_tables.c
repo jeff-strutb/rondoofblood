@@ -2,33 +2,13 @@
  * stage2_c_tables.c: the tables of stage 2's objects of slice C (stage2_c_tables.h), at the addresses the original's code
  * read them at, in the two banks of the stage's object overlay.
  */
-#include <stdio.h>
-#include <stdlib.h>
-
+#include "data/object_tables.h"
 #include "data/stage2_c_tables.h"
 
-#define WINDOW_FIRST 0xA000u            /* the overlay's first bank is mapped here, the second 8 KB on */
-#define WINDOW_SECOND 0xC000u
-#define WINDOW_END 0xE000u
-#define BANK_BYTES 0x2000u
-
-static const uint8_t *bank_first;
-static const uint8_t *bank_second;
-
-void stage2_c_tables_bind(const uint8_t *first, const uint8_t *second)
-{
-    bank_first = first;
-    bank_second = second;
-}
-
-/* The overlay's byte at a run address from $A000 to $DFFF. */
+/* The overlay's byte at a run address from $A000 to $DFFF: the banks the stage's scenes loaded (object_tables.c). */
 static const uint8_t *at(uint16_t address)
 {
-    if (!bank_first || !bank_second || address < WINDOW_FIRST || address >= WINDOW_END) {
-        fprintf(stderr, "data: stage 2's overlay is not bound or %04X lies outside it\n", address);
-        exit(1);
-    }
-    return address < WINDOW_SECOND ? bank_first + (address - WINDOW_FIRST) : bank_second + (address - WINDOW_SECOND);
+    return overlay_bytes(address);
 }
 
 static uint8_t byte_at(uint16_t address)

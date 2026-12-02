@@ -872,3 +872,19 @@ Merged and reverted. Four builds: warnings `object/stage2_a.c:27 'load_record_on
 ### Stage 2 slice C (`n-stage2c`, branch tip `373bc1ef`), 2026-12-02
 
 Merged. Headless and Linux builds 0 warnings, links; finder 0; `data_check.py` PASS; Run at 7000 to 7600: exit 0, no new stderr (the kinds are not dispatched yet).
+
+### The development start (`n-kernel`, `9b929780`), 2026-12-02
+
+Merged (with `6435166c`, the Maria wiring). Four builds 0 warnings; finder 0; `data_check.py` PASS. `RONDO_START_STAGE=0`, 300 updates: stage 1's first screen. `RONDO_START_STAGE=2`: hangs in `stage_setup_scroll_second` (`g.raster_effect` $82, `g.column_blocks[0]` 0, `layers.c` column count wraps); sent to n-kernel.
+
+### Stage 2 skeleton, slices A and B, triggers (`n-object`, `397a8aea`), 2026-12-02
+
+Merged (after reverting my two reverts of the earlier tips). Four builds 0 warnings and link; finder 0; `data_check.py` PASS; Run at 7000 to 9000: exit 0, stderr only the file-menu stand-in line. Stage 2 itself is not reachable (see the development start).
+
+### Tile script, gate, stage 2 tile piece (`n-setup`, `c403d594`), 2026-12-02
+
+Merged and reverted. Four builds 0 warnings; finder 0; `data_check.py` FAIL (1): `system/tile_script.c:12: a disc table's address 0xA000u: #define OBJECT_ADDRESS_FIRST 0xA000u` (a disc address outside `data/`).
+
+### Stage 2 slice C wired (`n-stage2c`, `6bf55861`), 2026-12-02
+
+Merged. Four builds 0 warnings and link; finder 0; `data_check.py` PASS. Not on screen: stage 2 does not load yet (the development start hangs in the scroll set-up).

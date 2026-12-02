@@ -814,3 +814,16 @@ Merged (`system/stage_ending.c`, `stage_spawn_rows_34`). Builds 0 warnings both,
 ### `n-object` `1612aa37` (terrain probes with the 24-unit object group), 2026-12-02
 
 Merged (`object/`, `object_tables` and `cases/object` taken from the branch) and reverted. Headless and Linux builds: exit 0, 0 warnings (the `ObjectProbeColumn` rename cleared the clash); `npce-find-hardware` `0 nothing found`; `data_check.py` PASS. The harness build fails with the new group: `gen_traps: UNDEFINED _GLOBAL_OFFSET_TABLE_: no prototype in the record's headers; the machine's interface lacks it` (the only object that names it: `build/rondo/unit/har/native_checks_unit_cases_object_unit_object_native.c.o`), and, with `n-data`'s `unit_object*.c` put back around `n-object`'s extra files, `link failed: multiple definition of data_bank` (`cases/object/object_stubs.c:18` against the HUD group's stub) and of `list_channel_start`. Reverted (the previous `cases/object`, 12 units, 93874 cases, builds and passes).
+
+### Per-bank residency and one `data_bank` (`n-harness`, `94983017`), 2026-12-02
+
+Merged. `build.py` exit 0 (29 native files, 26 harness files). `proof.cases`: `unit ProofTwoOverlaysResident: 4 cases, 4 pass, 0 differ, 0 reach outside, 0 unexpected`, `unit_check: 14 cases in 5 units: 10 pass, 2 differ, 2 reach outside; 0 unexpected`, exit 0; math 128214; sound 1494/1494; `StageDemoPadStep` 22272/22272; system+video+menu+hud+player+object `367206 cases in 47 units: all pass`.
+
+### Scroll routines in `scroll_speeds.c` with their cases (`n-kernel`, `da0ee267`), 2026-12-02
+
+Merged and reverted. Headless and Linux builds exit 0, 0 warnings; finder 0; `data_check.py` PASS. The harness build fails: `gen_traps: UNDEFINED scroll_speeds_clear`, `UNDEFINED scroll_speeds_from_bands`, `UNDEFINED scroll_y_from_level_word` (the new system units' native adapters call them and `build.py`'s native source list does not include `system/scroll_speeds.c`).
+
+### Play runs, first moves (2026-12-02)
+
+`-O0 -g` build under `gdb`, Run at 7000, keys from 8800 (Right `$27`, Left `$25`, Down `$28`, X `$58` = pad bit 0 / button I, Z `$5A` = pad bit 1 / button II), slot 0 sampled every 10 updates (every update for jump and whip); files in the notes folder `stage6-play/` (`right.txt`, `left.txt`, `crouch.txt`, `jump_fine.txt`, `whip_fine.txt`) with shots (`right-*.png`, `left-*.png`, `whip-*.png`). Richter is held (frame `$47`) until about update 8811; presses before that have no effect.
+Right (8800-9100): x `$43` to `$BF` at `vx $0140`, walk frames `$04`-`$0B`, floor at y `$8A` then `$92` (state 4 fall at x `$7B`); hurt (state 9, frame `$46`, health `$5C` to `$50` to `$44`) at updates 9000 and 9160. Left (8800-9000): `vx $FEC0`, state 1, facing left, but x stays `$43` for 200 updates (walk frames cycle, no movement); he reaches x `$10` only when knocked back by a hurt at 9040. Crouch (Down): state 2, frame `$0E`, held while the key is down. Pad bit 0 (X): jump (state 3, frame `$10`-`$14`, vy `FB50` up, apex y `$52`, lands y `$82` after 46 updates). Pad bit 1 (Z): state 0 sub-state 1, frames `$25`-`$2B` (22 updates, the whip animation). The figure drawn at his position is a green round shape.

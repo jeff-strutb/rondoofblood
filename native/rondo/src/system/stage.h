@@ -54,6 +54,7 @@ WaitRun player_objects(void);
 /* wanted from n-data (the object system): @routine 0259:000 RunObjects: the frame's objects; @routine 024E:... StepStageEnding. */
 WaitRun objects_run(void);
 WaitRun stage_ending_step(void);
+WaitRun stage_effects_frame(void);             /* @routine 0251:29F RunScriptSlotsByPause: the stage overlay's palette effects, per frame */
 
 
 /* The stage frame's pieces, from core (stage_play.c, stage_frame.c), n-sound (the tick), n-object (hit tests) and n-front (the player). */

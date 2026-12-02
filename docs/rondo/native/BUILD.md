@@ -794,3 +794,23 @@ Object array at update 7270: slot 0 (Richter) kind `00` x `0060` y `008A`; slot 
 ### `object_record` by address (`n-object`, `cba1329f`), 2026-12-02
 
 Merged (`object/` and `object_tables` equal the branch). Builds 0 warnings both, finder 0, `data_check.py` PASS, harness green (proof 6, math 128214, sound 1494/1494, system+video+menu+hud+player `273332 pass`). Run at 7000 (`-O0 -g` build under `gdb`): `hit_store_handler` is no longer called at updates 7270 and 7271 (no hit on Richter); `player_health` stays `$5C` and `game_mode` 5, `game_sub_mode` 1 to update 7950; slot 0: kind `00`, state `02`, x `0060`, y `008A`, vy 0, scroll 0, constant from update 7272 (he stands where he was placed); at 7271 his box: `hitbox_on` 01, `half_w` `06`, `half_h` `12`, `dx` `03`, `dy` `00`, `hitbox_pos` x_lo `63` y_lo `8A`. Stand-ins left: `scroll_speeds_clear`, `scroll_speeds_from_bands`, `scroll_y_from_level_word`; the menu's file menu line. The picture at update 7699 (notes folder `stage6-shots-d/`): HUD, sky, trees, grass, a thin blue line at the left; no Richter sprite visible.
+
+### Scroll speeds and the level word (`n-kernel`, `51675e76`), 2026-12-02
+
+Merged (`9dce2a9e`). Builds 0 warnings both, finder 0, `data_check.py` PASS, harness green (proof 6, math 128214, sound 1494/1494, system+video+menu+hud+player `273332 pass`). Run at 7000 (7700 updates): the `scroll_speeds_clear`, `scroll_speeds_from_bands` and `scroll_y_from_level_word` stand-in lines are gone.
+
+### Terrain lookups and probes (`n-object`, `5063f217`), 2026-12-02
+
+Merged and reverted. Headless and Linux builds fail: `src/object/probe.c:54:27: error: invalid initializer`, `:83:15: error: incompatible types when assigning to type 'ProbeColumn' from type 'ProbeColumn'`, and `src/player/player_terrain.h:127:16: error: redefinition of 'struct ProbeColumn'`, `:131:3: error: conflicting types for 'ProbeColumn'` (`n-object`'s `object/probe.c` and `n-front`'s `player/player_terrain.h` both define `ProbeColumn`). Finder 0, `data_check.py` PASS, harness unchanged (proof 6, math 128214, sound 1494/1494, system+video+menu+hud+player 273332 pass).
+
+### Residency from the record's tags, the object group (`n-harness`, `e0d75435`), 2026-12-02
+
+Merged. `build.py` exit 0 (29 native files, 26 harness files). `proof.cases`: `unit ProofStageResident: 4 cases, 4 pass, 0 differ, 0 reach outside, 0 unexpected`, `unit_check: 10 cases in 4 units: 6 pass, 2 differ, 2 reach outside; 0 unexpected`, exit 0; math 128214; sound 1494/1494; system+video+menu+hud+player `273332 pass`; `cases/object/object.cases` (the `n-data` group wired): `93874 cases in 12 units: 93874 pass, 0 differ, 0 reach outside` (ClearObjectExceptPlace 5072, ApplyVelocityX/Y 11647 each, ApplyVelocity 12512, NegateVelocityX/Y 6170 each, CopyObjectPlace and StartObjectAtPlace 10184 each, FindFreeSlotFrom30/20/50 5072 each).
+
+### Stage ending step and the second spawn pair (`n-kernel`, `c8096f67`), 2026-12-02
+
+Merged (`system/stage_ending.c`, `stage_spawn_rows_34`). Builds 0 warnings both, finder 0, `data_check.py` PASS, harness (`build.py` exit 0, 29 native files): proof 10 cases (6 pass, 2 differ, 2 reach outside, 0 unexpected), math 128214, sound 1494/1494, system+video+menu+hud+player+object `367206 cases in 47 units: all pass`.
+
+### `n-object` `1612aa37` (terrain probes with the 24-unit object group), 2026-12-02
+
+Merged (`object/`, `object_tables` and `cases/object` taken from the branch) and reverted. Headless and Linux builds: exit 0, 0 warnings (the `ObjectProbeColumn` rename cleared the clash); `npce-find-hardware` `0 nothing found`; `data_check.py` PASS. The harness build fails with the new group: `gen_traps: UNDEFINED _GLOBAL_OFFSET_TABLE_: no prototype in the record's headers; the machine's interface lacks it` (the only object that names it: `build/rondo/unit/har/native_checks_unit_cases_object_unit_object_native.c.o`), and, with `n-data`'s `unit_object*.c` put back around `n-object`'s extra files, `link failed: multiple definition of data_bank` (`cases/object/object_stubs.c:18` against the HUD group's stub) and of `list_channel_start`. Reverted (the previous `cases/object`, 12 units, 93874 cases, builds and passes).

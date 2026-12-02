@@ -15,11 +15,14 @@
 
 void machine_init(const char *disc_dir);        /* the directory tools/rondo/disc.py wrote (track02.bin) */
 /* Makes the sectors a case names resident, from the disc's own bytes: "kernel" (sectors 0043 to 004A at $4000, banks 69
-   and 6A), or a list "0043-004A,0100" of sectors the generated residency table knows (residency.gen.c). 0 on success,
+   and 6A), or a list "0043-004A,0100" of sectors the generated residency table knows (residency.gen.c), `stage:NN` (every sector filed
+   under a file whose name has "stageNN_", NN in hex: the stage's object overlay) or `file:TEXT` (every sector filed under
+   a file whose name has TEXT), or a block "4D+12@75:8000". 0 on success,
    -1 with machine_error() set. Cumulative until machine_clear_resident(). */
 int machine_resident(const char *spec);
 void machine_clear_resident(void);
 const char *machine_error(void);
+const char *machine_disc_dir(void);             /* where track02.bin is */
 /* Back to the start of a case: work RAM and the I/O page zero, the resident banks as their sectors were loaded, the
    mapping at its default, the registers zero with S at $FF, the PSG log empty. */
 void machine_reset(void);
@@ -27,6 +30,7 @@ void machine_map(unsigned mpr, uint8_t bank);   /* MPR `mpr` (0 to 7) to `bank` 
 int machine_sector_resident(unsigned sector);
 /* A byte of RAM by bank and logical address, for staging and for the field map: no port, no log, no reach. A bank the
    machine holds only (F8 to FB, 68 to 87). */
+uint8_t *machine_bank_memory(uint8_t bank);     /* the live 8 KB of a bank the machine holds, or NULL */
 uint8_t machine_peek(uint8_t bank, uint16_t addr);
 void machine_poke(uint8_t bank, uint16_t addr, uint8_t value);
 
@@ -62,10 +66,11 @@ typedef struct RoutineEntry {                   /* routines.gen.c: every @routin
 extern const RoutineEntry routine_table[];
 extern const unsigned routine_count;
 
-typedef struct ResidentSector {                 /* residency.gen.c: from docs/rondo/native/overlay_sectors.csv */
+typedef struct ResidentSector {                 /* residency.gen.c: from the @routine/@run tags and overlay_sectors.csv */
     uint16_t sector;
-    uint8_t bank_a, bank_b;                     /* bank_b 0: one bank */
-    int32_t base;                               /* the sector's first run address, -1 when the table cannot say */
+    uint8_t bank;
+    uint16_t base;                              /* the run address of the sector's first byte in that bank */
+    const char *files;                          /* the record files filed in the sector (";" between), for stage:NN and file: */
 } ResidentSector;
 extern const ResidentSector resident_table[];
 extern const unsigned resident_count;
@@ -133,6 +138,8 @@ extern const Unit *const hud_units[];        /* cases/hud/unit_hud.c (HAVE_HUD) 
 extern const unsigned hud_unit_count;
 extern const Unit *const player_units[];     /* cases/player/unit_player.c (HAVE_PLAYER) */
 extern const unsigned player_unit_count;
+extern const Unit *const object_units[];     /* cases/object/unit_object.c (HAVE_OBJECT) */
+extern const unsigned object_unit_count;
 extern const Unit *const proof_units[];
 extern const unsigned proof_unit_count;
 

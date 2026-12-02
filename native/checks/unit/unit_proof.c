@@ -65,5 +65,54 @@ static const Unit port_unit = {
     { { 0, 0 } }, 0, { 0 }, 0, 0, 0, abi_KernelAdpcmStat, 0, 0
 };
 
-const Unit *const proof_units[] = { &wrong_unit, &card_unit, &port_unit };
+/* ---- ProofStageResident: a stage's object overlay is resident from the disc's own bytes ----
+   The record side makes `stage:04` resident (cases/proof.cases maps banks 70 and 71 at $A000 and $C000) and reads four
+   bytes at the run address of a routine of the record's stage04_objects_a.c or _d.c; the native side reads the same four
+   bytes from the disc, at the sector and offset the routine's @routine tag gives. The two must be equal. The table is
+   the same in unit_proof_native.c (sector, offset), by index:
+     0 BounceOffWallsHigh07DA   07DA:235  70:AA35
+     1 ByState07DAABDD          07DA:3DD  70:ABDD
+     2 SwingAroundNextAndSound07DD 07DD:25F 71:C25F
+     3 CountHitsThenByState07DD 07DD:2AB  71:C2AB
+     4 RichterVecFrame          01B9:000  6D:A000   (the player overlay's first bank)
+     5 RichterObjectMarkOn      01BD:238  6E:C238   (its second) */
+static const uint16_t probe_run[] = { 0xAA35, 0xABDD, 0xC25F, 0xC2AB, 0xA000, 0xC238 };
+static unsigned probe_index;
+static uint32_t probe_bytes;
+
+static void stage_probe(const uint32_t *in)
+{
+    probe_index = (unsigned)in[0];
+}
+
+static void run_probe(void)
+{
+    uint16_t at = probe_run[probe_index];
+
+    probe_bytes = 0;
+    for (unsigned i = 0; i < 4; i++)
+        probe_bytes |= (uint32_t)rd8((uint16_t)(at + i)) << (8 * i);
+}
+
+static void read_probe(uint32_t *out)
+{
+    out[0] = probe_bytes;
+}
+
+void native_probe_bytes(const uint32_t *in, uint32_t *out);
+
+static const Unit probe_unit = {
+    "ProofStageResident", "stage 04's object overlay, resident (stage:04)", "the same bytes read from the disc", 1,
+    { { "routine", 3 } }, 1, { "first four bytes" }, 0, 0,
+    stage_probe, run_probe, read_probe, native_probe_bytes
+};
+
+static const Unit two_unit = {
+    "ProofTwoOverlaysResident", "the player overlay (banks 6D and 6E) and stage 04's (70 and 71), resident together",
+    "the same bytes read from the disc", 1,
+    { { "routine", 5 } }, 1, { "first four bytes" }, 0, 0,
+    stage_probe, run_probe, read_probe, native_probe_bytes
+};
+
+const Unit *const proof_units[] = { &wrong_unit, &card_unit, &port_unit, &probe_unit, &two_unit };
 const unsigned proof_unit_count = sizeof proof_units / sizeof proof_units[0];

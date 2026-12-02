@@ -126,7 +126,7 @@ def main():
     native = sorted(glob.glob(os.path.join(TOP, "native", "rondo", "src", "data", "*.c")) +
                     glob.glob(os.path.join(TOP, "native", "rondo", "src", "math", "*.c")) +
                     [os.path.join(TOP, "native", "rondo", "src", "system", "state.c")])
-    harness = [os.path.join(HERE, f) for f in ("machine.c", "npce_shim.c", "unit_math.c", "unit_math_native.c", "unit_proof.c", "run.c")]
+    harness = [os.path.join(HERE, f) for f in ("machine.c", "npce_shim.c", "unit_math.c", "unit_math_native.c", "unit_proof.c", "unit_proof_native.c", "run.c")]
     harness += [os.path.join(OUT, f) for f in ("routines.gen.c", "residency.gen.c", "fieldmap.gen.c")]
 
     def obj(kind, src):
@@ -147,8 +147,14 @@ def main():
     groups = []
     here_cases = os.path.join(HERE, "cases")
     native_src = os.path.join(TOP, "native", "rondo", "src")
+    manifest = os.path.join(here_cases, "object", "sources.txt")
+    object_sources = []
+    if os.path.exists(manifest):                   # the object group's native sources, named by its writer, one a line
+        object_sources = [ln.strip() for ln in open(manifest, encoding="utf-8")
+                          if ln.strip() and not ln.lstrip().startswith("#")]
     for name, files in (("system", ["system/mode_state.c", "system/channels.c"]), ("video", ["video/raster_bands.c"]),
                         ("hud", ["hud/demo.c"]),
+                        ("object", object_sources),
                         ("player", ["player/player_input.c"]),   # the adapter defines pad_held/pad_pressed: no system/pad.c
                         # menu: menu_unconverted.c stands in for vram_read/vram_write/vram_fill/glyph_object_step, so
                         # it must never be linked with the video/ area or glyph_objects.c: only raster_bands.c is
@@ -173,6 +179,10 @@ def main():
                     files.append("object/object.c")
                     if os.path.exists(os.path.join(native_src, "object", "wanted.c")):
                         files.append("object/wanted.c")
+            extra = os.path.join(here_cases, name, "sources.txt")       # the group's writer adds sources here
+            if os.path.exists(extra):
+                files += [ln.strip() for ln in open(extra, encoding="utf-8")
+                          if ln.strip() and not ln.lstrip().startswith("#") and ln.strip() not in files]
             srcs = [os.path.join(native_src, f) for f in files]
             missing = [s for s in srcs if not os.path.exists(s)]
             if missing:
@@ -184,6 +194,8 @@ def main():
             native += [s for s in srcs if s not in native]
             groups.append(name)
             record_side_extra.append(rec_c)
+    if "hud" in groups or "player" in groups:      # data_bank over the machine's own banks (scene.c is not linked)
+        harness.append(os.path.join(HERE, "native_data_bank.c"))
     jobs = [(s, obj("rec", s)) for s in record] + [(s, obj("nat", s)) for s in native] + \
            [(s, obj("har", s)) for s in harness]
 
@@ -192,7 +204,7 @@ def main():
             return RECORD_BASE + RECORD_INC + RECORD_RENAMES.get(os.path.relpath(src, TOP), [])
         if src in native:
             return BASE + NATIVE_INC + npce_inc
-        if src.endswith("_native.c") or src.endswith("_stubs.c") or src.endswith("fieldmap.gen.c"):
+        if src.endswith("_native.c") or src.endswith("_stubs.c") or src.endswith("native_data_bank.c") or src.endswith("fieldmap.gen.c"):
             return BASE + ["-I", HERE] + NATIVE_INC + npce_inc       # the native headers only
         if src.endswith("npce_shim.c"):
             return BASE + ["-I", HERE] + npce_inc

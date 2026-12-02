@@ -133,6 +133,8 @@ void boss_substate(unsigned slot);    /* @routine 025C:068 JumpByPhaseTable025C0
 void object_kind_28(unsigned slot);   /* @routine 025C:5F8 FollowObject19ThenStepListByMode */
 void object_kind_2f(unsigned slot);   /* @routine 025D:040 LoadRecordFlashByNumberThenMoveOrClear */
 void object_kind_30(unsigned slot);   /* @routine 025D:0C0 LoadRecordRandomLiftThenMoveOrClear */
+void object_kind_2e(unsigned slot);   /* @routine 025A:6CF StartAtX120OrApplyVelocity */
+void object_kind_31(unsigned slot);   /* @routine 025B:182 LoadRecordAtPlayerPlace */
 void object_kind_2c(unsigned slot);   /* @routine 025A:6BA LoadRecordOrCapPlayerX */
 /* ---- the object stream (stream.c) ---- */
 /* @routine 024E:25F SetUpStageObjects (its record part): the section's stream position, axis and event flags. */

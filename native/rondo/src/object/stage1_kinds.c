@@ -292,3 +292,43 @@ void object_kind_30(unsigned slot)
     }
     object_apply_velocity(slot);
 }
+
+/*
+ * @routine 025A:6CF StartAtX120OrApplyVelocity
+ * WHAT IT DOES: In state 0 loads the object's record and sets its frame $6F, X position $0120, Y position $0038 and X speed -$0020
+ * (high byte $FF, low byte $E0); later it moves by its speed.
+ * WAITS: no.
+ */
+void object_kind_2e(unsigned slot)
+{
+    Object *o = &g.objects[slot];
+
+    if (o->state != 0) {
+        object_apply_velocity(slot);
+        return;
+    }
+    object_load_record(slot);
+    o->frame = 0x6F;
+    o->x_hi = 0x01;
+    o->x_lo = 0x20;
+    o->y_hi = 0;
+    o->y_lo = 0x38;
+    o->vx_hi = 0xFF;
+    o->vx_lo = 0xE0;
+}
+
+/*
+ * @routine 025B:182 LoadRecordAtPlayerPlace
+ * WHAT IT DOES: In state 0 loads the record and takes slot 0's X and Y low bytes; its scroll-band byte takes the low nibble 1.
+ * WAITS: no.
+ */
+void object_kind_31(unsigned slot)
+{
+    Object *o = &g.objects[slot];
+
+    if (!object_load_if_new(slot))
+        return;
+    o->x_lo = g.objects[0].x_lo;
+    o->y_lo = g.objects[0].y_lo;
+    o->scroll_band = (uint8_t)((o->scroll_band & 0xF0) | 0x01);
+}

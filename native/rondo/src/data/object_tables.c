@@ -304,6 +304,10 @@ uint8_t sequence_scroll_step_high(unsigned index)
 #define BOSS_LIST_SPIN_OUT 0xB6A4u
 #define BOSS_LIST_SPIN 0xB6DAu
 #define BOSS_LIST_BURST 0xB79Au
+#define BOSS_LIST_DROP 0xB921u          /* the death sequence's lists (025C) */
+#define BOSS_LIST_WAIT 0xB995u
+#define BOSS_LIST_TYPE_2E 0xBA0Eu
+#define BOSS_LIST_SPIRAL 0xBA9Au
 
 uint8_t boss_random_script(unsigned pick)
 {
@@ -327,6 +331,44 @@ const uint8_t *boss_list(BossList which)
     case BOSS_LIST_SPIN_OUT_STEP: return object_bytes(BOSS_LIST_SPIN_OUT);
     case BOSS_LIST_SPIN_STEP: return object_bytes(BOSS_LIST_SPIN);
     case BOSS_LIST_BURST_STEP: return object_bytes(BOSS_LIST_BURST);
+    case BOSS_LIST_DROP_STEP: return object_bytes(BOSS_LIST_DROP);
+    case BOSS_LIST_WAIT_STEP: return object_bytes(BOSS_LIST_WAIT);
+    case BOSS_LIST_TYPE_2E_STEP: return object_bytes(BOSS_LIST_TYPE_2E);
+    case BOSS_LIST_SPIRAL_STEP: return object_bytes(BOSS_LIST_SPIRAL);
     }
     return object_bytes(BOSS_LIST_SPIN);
+}
+
+/* ---- kind $28, the boss's follower (025C:5F8 FollowObject19ThenStepListByMode) ---- */
+#define KIND28_ENTRIES 0xBE33u          /* by the followed object's work_i: a frame, or bit 7 set and a list number in the low nibble */
+#define KIND28_LISTS 0xBE3Cu            /* words: the animation lists, by list number */
+
+uint8_t kind28_entry(uint8_t mode)
+{
+    return object_bytes(KIND28_ENTRIES)[mode];
+}
+
+const uint8_t *kind28_list(unsigned list)
+{
+    return list_by_word(KIND28_LISTS, list);
+}
+
+/* ---- kinds $2F and $30 (the overlay at sector 025D: src/rondo/object/enemies_l8_st14.c) ---- */
+#define KIND2F_ATTRS 0xC061u            /* the flash attribute byte by work_d */
+#define KIND2F_LIST 0xC076u
+#define KIND30_LIST 0xC0FCu
+
+uint8_t kind2f_attribute(uint8_t number)
+{
+    return object_bytes(KIND2F_ATTRS)[number];
+}
+
+const uint8_t *kind2f_list(void)
+{
+    return object_bytes(KIND2F_LIST);
+}
+
+const uint8_t *kind30_list(void)
+{
+    return object_bytes(KIND30_LIST);
 }

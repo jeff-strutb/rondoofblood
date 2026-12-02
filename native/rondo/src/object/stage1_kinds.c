@@ -204,3 +204,91 @@ void object_kind_2c(unsigned slot)
     if (g.objects[0].x_lo >= 0xC0)
         g.objects[0].x_lo = 0xBF;
 }
+
+/*
+ * @routine 025C:5F8 FollowObject19ThenStepListByMode
+ * WHAT IT DOES: In state 0 loads the record. Later it takes the place of slot $19 (the boss), restarts its animation when slot $19's
+ * work_i (its mode) changed, and shows a frame by that mode: from the overlay's table when the entry is below $80, otherwise by
+ * stepping the list the entry names (its low nibble).
+ * WAITS: no.
+ */
+void object_kind_28(unsigned slot)
+{
+    Object *o = &g.objects[slot];
+    uint8_t mode, entry;
+
+    if (o->state == 0) {
+        object_load_record(slot);
+        return;
+    }
+    object_copy_place(0x19, slot);
+    mode = g.objects[0x19].work_i;
+    if (mode != o->work_d) {
+        o->anim_step = 0;
+        o->anim_timer = 0;
+    }
+    o->work_d = mode;
+    entry = kind28_entry(mode);
+    if ((entry & 0x80) == 0) {
+        o->frame = entry;
+        return;
+    }
+    (void)object_step_frames(slot, kind28_list(entry & 0x0F));
+}
+
+/*
+ * @routine 025D:040 LoadRecordFlashByNumberThenMoveOrClear
+ * WHAT IT DOES: In state 0 loads the record, gives it the speed X -$0400 and Y -$0180 and the flash attribute from the overlay's
+ * table by work_d. Later it steps its animation list and moves, or is emptied when the list ends.
+ * WAITS: no.
+ */
+void object_kind_2f(unsigned slot)
+{
+    Object *o = &g.objects[slot];
+
+    if (o->state == 0) {
+        object_load_record(slot);
+        o->vy_hi = 0xFE;
+        o->vy_lo = 0x80;
+        o->vx_hi = 0xFC;
+        o->sprite_attr = kind2f_attribute(o->work_d);
+        return;
+    }
+    if (object_step_frames(slot, kind2f_list()) == FRAME_LIST_ENDED) {
+        object_clear(slot);
+        return;
+    }
+    object_apply_velocity(slot);
+}
+
+/*
+ * @routine 025D:0C0 LoadRecordRandomLiftThenMoveOrClear
+ * WHAT IT DOES: In state 0 loads the record, gives it a random Y speed high byte from -$10 to $0F and the X speed high byte $18,
+ * moves it once and then sets its speed from the angle $68 at radius $0100. Later it steps its animation list and moves, or is
+ * emptied when the list ends.
+ * WAITS: no.
+ */
+void object_kind_30(unsigned slot)
+{
+    Object *o = &g.objects[slot];
+
+    if (o->state == 0) {
+        AngleVelocity v;
+
+        object_load_record(slot);
+        o->vy_hi = (uint8_t)((next_random(g.random) & 0x1F) - 0x10);
+        o->vx_hi = 0x18;
+        object_apply_velocity(slot);
+        v = velocity_from_angle(0x68, 0x0100);
+        o->vx_hi = (uint8_t)(v.x >> 8);
+        o->vx_lo = (uint8_t)v.x;
+        o->vy_hi = (uint8_t)(v.y >> 8);
+        o->vy_lo = (uint8_t)v.y;
+        return;
+    }
+    if (object_step_frames(slot, kind30_list()) == FRAME_LIST_ENDED) {
+        object_clear(slot);
+        return;
+    }
+    object_apply_velocity(slot);
+}

@@ -96,13 +96,25 @@ uint8_t sequence_scroll_step_low(unsigned index);
 uint8_t sequence_scroll_step_high(unsigned index);
 
 /* ---- stage 1's boss (kind $27) ---- */
-typedef enum BossList { BOSS_LIST_MARKS_STEP, BOSS_LIST_SPIN_OUT_STEP, BOSS_LIST_SPIN_STEP, BOSS_LIST_BURST_STEP } BossList;
+typedef enum BossList {
+    BOSS_LIST_MARKS_STEP, BOSS_LIST_SPIN_OUT_STEP, BOSS_LIST_SPIN_STEP, BOSS_LIST_BURST_STEP,
+    BOSS_LIST_DROP_STEP, BOSS_LIST_WAIT_STEP, BOSS_LIST_TYPE_2E_STEP, BOSS_LIST_SPIRAL_STEP
+} BossList;
 /* The animation list a boss state steps (pairs of frames to hold and a frame, ended by a hold of 0). */
 const uint8_t *boss_list(BossList which);
 /* StartRandomScriptWhenFlagged's script for a pick (0 to 3); StartScriptAtTimerMarks's eight timer marks and their scripts. */
 uint8_t boss_random_script(unsigned pick);
 uint8_t boss_mark(unsigned index);
 uint8_t boss_mark_script(unsigned index);
+
+/* ---- kind $28 (025C:5F8): the entry by the followed object's mode (a frame, or bit 7 and a list number) and the list ---- */
+uint8_t kind28_entry(uint8_t mode);
+const uint8_t *kind28_list(unsigned list);
+
+/* ---- kinds $2F and $30 (025D:040, 025D:0C0) ---- */
+uint8_t kind2f_attribute(uint8_t number);
+const uint8_t *kind2f_list(void);
+const uint8_t *kind30_list(void);
 
 /* ---- the object stream ---- */
 /* The stage overlay's record for a stage section (SetUpObjectsBody): where its stream starts in the stream banks, the axis the

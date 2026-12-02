@@ -964,3 +964,7 @@ Merged and reverted. All four builds fail to compile `menu/cutscene.c`: `system/
 ### Scenes 58-5B, mode screens, continue screen (`n-sound`, `24fb8f51`), 2026-12-02
 
 Merged and reverted. (1) All four builds: `menu/cutscene.c` fails to compile: `system/pad.h:16:17: expected identifier before numeric constant` (enumerator `PAD_RUN = 0x08` at `cutscene.c:25` against pad.h's `#define PAD_RUN`), then 42 follow-on errors. (2) Finder: 1 hit, `menu/ending.h:43: raster: void ending_raster_bands(...)` (the engine's `npce_line`, `npce_lines`, `npce_line_from` instead). (3) `data_check.py`: its standalone link fails: `data/scene_after_tables.c: undefined reference to 'data_bank'` (twice).
+
+### Stage 5 pieces C and D (`n-front`, `bac781d1`), 2026-12-02
+
+Merged. Four builds 0 warnings; finder 0; `data_check.py` PASS.

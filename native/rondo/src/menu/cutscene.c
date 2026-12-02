@@ -104,7 +104,10 @@ void cutscene_jump(const uint8_t *to)
     script = to;
 }
 
-/* One frame counted on the scene's 16-bit counter (the bytes of EndingFrameTick). */
+/*
+ * @routine 25D3:029 Scene5CFrameTick
+ * WHAT IT DOES: One frame counted on the scene's 16-bit counter (the bytes of EndingFrameTick).
+ */
 static void frame_tick(void)
 {
     if (++g.wait_timer[TIMER_LOW] == 0)
@@ -113,6 +116,10 @@ static void frame_tick(void)
 
 /*
  * @routine 25D3:14C Scene5CClearObjects
+ * @routine 1E61:15E Scene0EClearObjects
+ * @routine 20BC:162 Scene0CClearObjects
+ * @routine 224B:154 Scene02ClearObjects
+ * @routine 267B:18E Scene58ClearObjects
  * WHAT IT DOES: Empties every object.
  */
 static void clear_objects(void)
@@ -123,6 +130,10 @@ static void clear_objects(void)
 
 /*
  * @routine 25D3:156 Scene5CPlaceObject
+ * @routine 1E61:168 Scene0EPlaceObject
+ * @routine 20BC:16C Scene0CPlaceObject
+ * @routine 224B:15E Scene02PlaceObject
+ * @routine 267B:198 Scene58PlaceObject
  * WHAT IT DOES: Empties the object the command names and gives it the place the command holds.
  * Returns the object.
  */
@@ -152,6 +163,8 @@ static void place_title_object(unsigned object, uint8_t y)
 
 /*
  * @routine 25D3:0A5 Scene5CCommandStartListAndClear and the others
+ * @routine 25D3:0B9 Scene5CCommandStartList (and the copies: 1E61:0CB Scene0ECommandStartList, 20BC:0CF Scene0CCommandStartList,
+ *   224B:0C1 Scene02CommandStartList)
  * WHAT IT DOES: Runs the command the script is at. Returns WAIT_ON while the command waits (the clear of the screen), and
  * false in `advance` for the end command, which does not step the script past itself.
  */

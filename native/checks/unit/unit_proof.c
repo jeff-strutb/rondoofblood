@@ -23,6 +23,7 @@ void abi_CardIsVersionOne(void);
 void abi_KernelAdpcmStat(void);
 
 #include "access.h"
+#include "routines.h"
 
 /* the planted fault: eight bits of the word, not nine */
 static uint32_t wrong_multiply(uint16_t value, uint16_t word)
@@ -114,5 +115,30 @@ static const Unit two_unit = {
     stage_probe, run_probe, read_probe, native_probe_bytes
 };
 
-const Unit *const proof_units[] = { &wrong_unit, &card_unit, &port_unit, &probe_unit, &two_unit };
+/* ---- ProofServiceSound: a logged service (services.csv, README "Logged services") ----
+   The record's routine here is SoundCommand called from this file: its caller is wrapped at link time, so it logs
+   `sound(command, ...)` and runs nothing (the real one would drive the sound driver in banks no case holds). The native
+   side calls sound_play with the command plus `delta`: the harness's stub logs `sound(command)`. The case compares the
+   two logs: delta 0 is the same, delta 1 is a different command and must differ. */
+static uint8_t service_command;
+
+static void stage_service(const uint32_t *in)
+{
+    service_command = (uint8_t)in[0];
+}
+
+static void run_service(void)
+{
+    (void)SoundCommand(service_command, 0, 0);
+}
+
+void native_service_sound(const uint32_t *in, uint32_t *out);
+
+static const Unit service_unit = {
+    "ProofServiceSound", "SoundCommand (0043:393)", "sound_play", 2,
+    { { "command", 0xFF }, { "delta", 1 } }, 0, { 0 }, 0, 0,
+    stage_service, run_service, 0, native_service_sound
+};
+
+const Unit *const proof_units[] = { &wrong_unit, &card_unit, &port_unit, &probe_unit, &two_unit, &service_unit };
 const unsigned proof_unit_count = sizeof proof_units / sizeof proof_units[0];

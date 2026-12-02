@@ -127,6 +127,15 @@ uint8_t stage_mask_offset(const uint8_t *overlay, unsigned index)
     return overlay_byte(overlay, MASK_OFFSETS_AT + index);
 }
 
+/* ---- the stage's screen-flash object (the four step routines of system/stage_flash.c): two tables of two bytes in the overlay ---- */
+#define FLASH_FRAMES_AT 0x9CFDu         /* the first frame of the flash by its kind's bit 0 */
+#define FLASH_LISTS_AT 0x9CFFu          /* the list a frame adds to its number, by the same bit */
+
+uint8_t stage_flash_byte(const uint8_t *overlay, unsigned table, unsigned index)
+{
+    return overlay_byte(overlay, (table == FLASH_LISTS ? FLASH_LISTS_AT : FLASH_FRAMES_AT) + (index & 1u));
+}
+
 /* ---- the stage's palette effects (system/stage_effects.c): the tables of sector 0251's effect code, which the loader's tile copy puts in
    the first 5 KB of bank 4 and whose pointer words ($9400 on) lie past it, in the front end's overlay left there. `bank` is bank 4. ---- */
 #define EFFECT_LIST_POINTER 0x9400u
@@ -199,11 +208,4 @@ uint16_t stage_effect_flash_colour(const uint8_t *bank, unsigned index)
 const uint8_t *stage_effect_flash_palettes(const uint8_t *bank)
 {
     return effect_place(bank, EFFECT_FLASH_PALETTES);
-/* ---- the stage's screen-flash object (the four step routines of system/stage_flash.c): two tables of two bytes in the overlay ---- */
-#define FLASH_FRAMES_AT 0x9CFDu         /* the first frame of the flash by its kind's bit 0 */
-#define FLASH_LISTS_AT 0x9CFFu          /* the list a frame adds to its number, by the same bit */
-
-uint8_t stage_flash_byte(const uint8_t *overlay, unsigned table, unsigned index)
-{
-    return overlay_byte(overlay, (table == FLASH_LISTS ? FLASH_LISTS_AT : FLASH_FRAMES_AT) + (index & 1u));
 }

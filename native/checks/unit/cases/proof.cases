@@ -1,4 +1,4 @@
-# The harness's own proof (PLAN stage 2). Expected: 14 cases in 5 units, 10 pass, 2 differ, 2 reach outside, 0 unexpected,
+# The harness's own proof (PLAN stage 2). Expected: 17 cases in 6 units, 12 pass, 3 differ, 2 reach outside, 0 unexpected,
 # exit 0. See unit_proof.c for what each unit plants.
 
 # A native routine that takes 8 bits of the word where the original takes 9: caught when bit 8 matters, and not otherwise.
@@ -38,3 +38,11 @@ curated routine=5
 map 5 70 6 71
 curated routine=0
 curated routine=2
+
+# A logged service: the record's SoundCommand (wrapped at link time: it logs and runs nothing) against the native sound_play
+# (the harness's logging stub). The same command is the same log; a different command differs. See services.csv.
+unit ProofServiceSound
+resident none
+curated command=22 delta=0
+curated command=FF delta=0
+curated command=22 delta=1 expect=differ

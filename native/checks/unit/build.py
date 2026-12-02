@@ -164,6 +164,9 @@ def main():
         nat_c = os.path.join(here_cases, name, f"unit_{name}_native.c")
         if os.path.exists(rec_c) and os.path.exists(nat_c):
             files = list(files)
+            if name == "system":                  # scroll_speeds.c arrived with n-kernel's scroll units: add it when there
+                if os.path.exists(os.path.join(native_src, "system", "scroll_speeds.c")):
+                    files.append("system/scroll_speeds.c")
             if name == "menu":
                 # The object helpers (object_clear, object_apply_velocity, object_step_frames) lived in menu/object.c
                 # and moved to object/object.c with the object core: link whichever file holds them, and the object
@@ -223,8 +226,59 @@ def main():
     print(f"build: compiling {len(record)} record files, {len(native)} native files, {len(harness)} harness files, "
           f"{JOBS} at a time")
     compile_all(jobs, flags, reuse, cc_for)
+
+    # The logged services (services.csv): wrappers for the record's functions, stubs for the native counterparts that no
+    # real native source defines. Written after the first compile, because which native symbols a real source defines is
+    # read from its objects; a group's own no-op stub of the same function is set aside in favour of the logging one.
+    real_defined = set()
+    for src, o in jobs:
+        if os.sep + "rec" + os.sep in o or src.endswith("_stubs.c"):
+            continue
+        for ln in run(["nm", "-g", "--defined-only", o], "nm").splitlines():
+            f = ln.split()
+            if len(f) == 3:
+                real_defined.add(f[2])
+    defined_file = os.path.join(OUT, "nonstub_defined.txt")
+    with open(defined_file, "w") as f:
+        f.write("\n".join(sorted(real_defined)) + "\n")
+    print(run([sys.executable, os.path.join(HERE, "gen_services.py"), OUT, os.path.join(HERE, "services.csv"),
+               defined_file], "gen_services").strip())
+    svc_rec = os.path.join(OUT, "services_record.gen.c")
+    svc_stub = os.path.join(OUT, "services_stubs.c")
+    svc_tab = os.path.join(OUT, "services_table.gen.c")
+    svc_log = os.path.join(HERE, "services.c")
+    record_side.append(svc_rec)
+    more = [(s, obj("har", s)) for s in (svc_rec, svc_stub, svc_tab, svc_log)]
+    compile_all(more, flags, False, cc_for)
+    jobs += more
+    wrap_flags = [f"-Wl,--wrap={s}" for s in open(os.path.join(OUT, "services_wrap.txt")).read().split()]
     objs = [o for _, o in jobs]
 
+    # A group's stub file may define what another group's stubs, or the harness's native_data_bank.c, also define
+    # (data_bank, sound_play...). A stub's duplicate is set aside, compiled with the name changed, and said so here;
+    # a duplicate between real native sources is not touched and fails the link.
+    stub_owners = {}
+    for src, o in jobs:
+        if os.sep + "rec" + os.sep in o:
+            continue
+        for ln in run(["nm", "-g", "--defined-only", o], "nm").splitlines():
+            f = ln.split()
+            if len(f) == 3 and f[1] in "TDBRCSG":
+                stub_owners.setdefault(f[2], []).append(src)
+    renames = {}
+    for sym, srcs in sorted(stub_owners.items()):
+        if len(srcs) < 2:
+            continue
+        stubs = [s for s in srcs if s.endswith("_stubs.c")]
+        keep = [s for s in srcs if s not in stubs] or \
+               [s for s in stubs if os.path.basename(s).startswith("services_")] or stubs[:1]
+        for s in stubs:
+            if s not in keep:
+                renames.setdefault(s, []).append(sym)
+                print(f"build: {sym} in {os.path.relpath(s, TOP)} set aside: {os.path.relpath(keep[0], TOP)} defines it")
+    if renames:
+        again = [(s, o) for s, o in jobs if s in renames]
+        compile_all(again, lambda s: flags(s) + [f"-D{y}={y}__set_aside" for y in renames[s]], False, cc_for)
     owners = {}
     for o in [o for _, o in jobs if os.sep + "rec" + os.sep in o]:
         for ln in run(["nm", "-g", "--defined-only", o], "nm").splitlines():
@@ -236,7 +290,7 @@ def main():
         sys.exit("build: global defined in two record files (the record is not edited; add a rename to RECORD_RENAMES, "
                  "saying which a case reaches): " + "; ".join(f"{k} in {', '.join(v)}" for k, v in sorted(dup.items())))
     undefined, defined = symbols(objs)
-    rest = sorted(undefined - defined - libc_names())
+    rest = sorted(undefined - defined - libc_names() - {"_GLOBAL_OFFSET_TABLE_"})
     listing = os.path.join(OUT, "undefined.txt")
     with open(listing, "w") as f:
         f.write("\n".join(rest) + ("\n" if rest else ""))
@@ -249,7 +303,7 @@ def main():
     objs.append(traps_o)
 
     exe = os.path.join(OUT, "unit_check")
-    run([CC, "-o", exe] + objs, "link")
+    run([CC, "-o", exe] + objs + wrap_flags, "link")
     print(f"build: {os.path.relpath(exe, TOP)} linked: {len(record)} record files unedited, {len(rest)} traps "
           f"({', '.join(rest[:12])}{' ...' if len(rest) > 12 else ''})")
 

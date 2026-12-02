@@ -912,3 +912,7 @@ Landed (my revert of its merge reverted; the branch tip was already in). Four bu
 ### Slice B (his), gate, tile piece, tile script (`n-setup`, `7d1f6a54`), 2026-12-02
 
 Merged and reverted. Four builds 0 warnings and link; finder 0; `data_check.py` FAIL: its own compile of `data/*.c` fails to link: `data/stage2_b_tables.c: undefined reference to 'data_bank'` (`data_bank` is `system/scene.c`'s; the data readers must not call it).
+
+### Per-stage list channels and palette effects (`n-kernel`, `73234a24`), 2026-12-02
+
+Merged. Four builds 0 warnings; finder 0; `data_check.py` PASS. `RONDO_START_STAGE=0`, no input, u300: stage 1's first screen (`shots/stage1-u300-73234a24.png`). Also on native: `74e65e6b` (`effect_saved_colours`), via `n-front`'s merge.

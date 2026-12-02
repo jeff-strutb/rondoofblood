@@ -15,16 +15,6 @@ static void said(const char *name, const char *owner)
     fprintf(stderr, "rondo: %s is not converted yet (%s): a stand-in answers\n", name, owner);
 }
 
-WEAK void draw_tile_script(uint8_t script, uint8_t group)
-{
-    static unsigned seen;
-
-    if (!seen++)
-        said("draw_tile_script", "video, the tile script drawer");
-    (void)script;
-    (void)group;
-}
-
 WEAK void start_debris_burst(unsigned slot, unsigned timer)
 {
     static unsigned seen;

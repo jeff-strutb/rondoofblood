@@ -212,6 +212,15 @@ const uint8_t *overlay_bytes(uint16_t address)
     return object_bytes(address);
 }
 
+const uint8_t *object_bank_window(uint8_t bank)
+{
+    if (bank >= BANKS || !bank_image) {
+        fprintf(stderr, "data: bank %u is outside the game's RAM or not bound\n", bank);
+        exit(1);
+    }
+    return bank_image(bank);
+}
+
 uint8_t stage_overlay_byte(uint16_t address)
 {
     return bank_byte(BANK_STAGE_OVERLAY, address);

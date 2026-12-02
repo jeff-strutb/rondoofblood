@@ -8,6 +8,7 @@
 #include "object/object.h"
 #include "object/stage2.h"
 #include "object/stage2_a.h"
+#include "object/stage2_c.h"
 
 #define KINDS 256u
 
@@ -61,6 +62,20 @@ static void dispatch(unsigned slot)
     case 0x46: stage2_kind_46(slot); break;
     case 0x48: stage2_kind_48(slot); break;
     case 0x4E: stage2_kind_4e(slot); break;
+    /* slice C: the kinds of the objects' overlay at 051E to 0520 */
+    case 0x2C: stage2_kind_2c(slot); break;
+    case 0x2D: stage2_kind_2d(slot); break;
+    case 0x2E: stage2_kind_2e(slot); break;
+    case 0x2F: stage2_kind_2f(slot); break;
+    case 0x35: stage2_kind_35(slot); break;
+    case 0x3A: stage2_kind_3a(slot); break;
+    case 0x3B: stage2_kind_3b(slot); break;
+    case 0x3C: stage2_kind_3c(slot); break;
+    case 0x42: stage2_kind_42(slot); break;
+    case 0x49: stage2_kind_49(slot); break;
+    case 0x4A: stage2_kind_4a(slot); break;
+    case 0x4B: stage2_kind_4b(slot); break;
+    case 0x4D: stage2_kind_4d(slot); break;
     case 0x27: stage2_kind_27(slot); break;
     case 0x28: stage2_kind_28(slot); break;
     /* the overlay's empty handler (the table names $ABDA) */

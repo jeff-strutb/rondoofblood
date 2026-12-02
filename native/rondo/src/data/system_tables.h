@@ -31,4 +31,35 @@ bool scene_step_banks(unsigned scene, unsigned index, uint8_t banks[3]);
 /* Up to `max` bytes of the resident kernel from the address a pointer of the kernel's own tables holds. */
 unsigned kernel_bytes(uint16_t address, uint8_t *out, unsigned max);
 
+
+/* The stage ending's tables in the first stage's overlay (`overlay` its bank at the overlay's first address): the byte `index` of the
+   table of speeds, of timers, or of the fade rows (4 bytes a row: VRAM address, columns, step), and the offset `index` (0 to 7) of
+   the mask buffer's cells one masking step touches. 0 past the bank. */
+enum { ENDING_SPEEDS, ENDING_TIMERS, ENDING_FADE };
+uint8_t stage_ending_byte(const uint8_t *overlay, unsigned table, unsigned index);
+uint8_t stage_mask_offset(const uint8_t *overlay, unsigned index);
+
+/* The stage's screen-flash object: byte `index` (0 or 1) of the table of first frames or of lists, by the flash's kind's bit 0. */
+enum { FLASH_FRAMES, FLASH_LISTS };
+uint8_t stage_flash_byte(const uint8_t *overlay, unsigned table, unsigned index);
+
+
+/* The stage's palette effects' tables (sector 0251's effect code in bank 4 : `bank`): the list a number names for kinds 1, 2 and 3, the
+   entry of kind 4's colour table, the blocks of packed colours a pointer names, and kind 5's colours and palettes. Reads outside the
+   bank give zeros. */
+const uint8_t *stage_effect_list(const uint8_t *bank, uint8_t list);
+const uint8_t *stage_effect_fade_list(const uint8_t *bank, uint8_t list);
+const uint8_t *stage_effect_shade_list(const uint8_t *bank, uint8_t list);
+const uint8_t *stage_effect_colour(const uint8_t *bank, uint8_t list);
+const uint8_t *stage_effect_blocks(const uint8_t *bank, unsigned pointer);
+uint16_t stage_effect_flash_colour(const uint8_t *bank, unsigned index);
+const uint8_t *stage_effect_flash_palettes(const uint8_t *bank);
+
+
+/* The stage's list channels' tables (bank 4 : `bank`): the table of lists a kind 1 channel plays, the video-memory list a number names, and the
+   address of the list of copies a kind 3 channel steps. */
+const uint8_t *stage_channel_list(const uint8_t *bank, uint8_t list);
+const uint8_t *stage_vram_list(const uint8_t *bank, uint8_t number);
+unsigned stage_copy_list_address(const uint8_t *bank, uint8_t list);
+
 #endif

@@ -24,8 +24,8 @@ enum {
     PALETTE_SIZE = 16,
     TILE_HIGH = 0x31,                   /* the high byte of the cycling tiles' map words: palette 3, tile $1xx */
     TILE_FIRST = 0x96,
-    TILE_ROW_A = 0x0060,                /* the two rows of the cycling tiles, in video memory */
-    TILE_ROW_B = 0x00E0,
+    TITLE_TILE_ROW_A = 0x0060,                /* the two rows of the cycling tiles, in video memory */
+    TITLE_TILE_ROW_B = 0x00E0,
     BLINK_COUNT = 3,
     BLINK_PALETTE = 3,                  /* palette 3 from colour 2 */
     BLINK_FROM = 2,
@@ -83,8 +83,8 @@ static void title_tile_rows(void)
     row_a[1] = (uint16_t)(TILE_HIGH << 8 | (uint8_t)(tile + 1));
     row_b[0] = (uint16_t)(TILE_HIGH << 8 | (uint8_t)(tile + 2));
     row_b[1] = (uint16_t)(TILE_HIGH << 8 | (uint8_t)(tile + 3));
-    vram_write(TILE_ROW_A, row_a, 2);
-    vram_write(TILE_ROW_B, row_b, 2);
+    vram_write(TITLE_TILE_ROW_A, row_a, 2);
+    vram_write(TITLE_TILE_ROW_B, row_b, 2);
 }
 
 /*

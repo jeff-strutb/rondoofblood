@@ -146,3 +146,15 @@ scene loader call. Names to be agreed in the message that goes with this list.
 Core: 7 kernel routines + 23 mode and dispatch routines (12 of them stage 6's) + 13 video routines + 11 VRAM list and
 palette + 2 sprite + 32 raster + 14 load routines + 18 channel starts + 20 tile script: **about 140 routines, of
 which about 60 are on the way to the title**. Front: about 190 routines in the files above (about 60 on the way).
+
+## 9. Development start (off unless set)
+
+`RONDO_START_STAGE=n` (beside `RONDO_DEV_TRACE`) starts the game in stage n and skips the opening, the title and the file menu; `RONDO_START_CHARACTER=0|1`
+picks Richter (default) or Maria. `n` is the game's own stage number (zStage: 0 the first stage, 2 the second, as StageEnter counts them: a main
+stage's secret version is `$80` plus it). Code: `system/dev_start.{c,h}`; the hooks are the end of `game_start` (`system/start.c`: straight to mode 4 with the boot
+mode's screen size) and the top of `mode_stage_load` (`system/stage_modes.c`: once, `dev_start_take`).
+
+What it sets is what the record's file menu leaves for the stage load (`FileMenuLeaveStep` 00E0:31D and the character page's start item, which the native stand-in
+`menu/file_menu_standin.c start_game` copies): `g.character`; `g.stage` = `$40` or'd with n (bit 6: the request of a new game, which StageEnter turns into a restart with
+`g.stage_start` 0: new-run items and full health, as the file menu's first game); no save slot (`g.save_slot` = `$80`, nothing is written); no mode events. Then the game does what
+`StageEnterNext` (0045:1F0) does: the common scene, `stage_enter`, the score reset, the next mode. The stage load happens once; a later stage load (after the stage or a death) is the game's own.

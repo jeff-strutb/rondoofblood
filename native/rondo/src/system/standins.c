@@ -50,7 +50,6 @@ static void pending(const char *name, const char *owner)
 WEAK WaitRun player_frame(void) { static unsigned once; if (!once++) pending("player_frame", "the player, n-front"); return WAIT_DONE; }
 WEAK WaitRun player_objects(void) { static unsigned once; if (!once++) pending("player_objects", "the player, n-front"); return WAIT_DONE; }
 WEAK WaitRun objects_run(void) { static unsigned once; if (!once++) pending("objects_run", "the object system, n-data"); return WAIT_DONE; }
-WEAK WaitRun stage_ending_step(void) { static unsigned once; if (!once++) pending("stage_ending_step", "the object system, n-data"); return WAIT_DONE; }
 WEAK WaitRun stage_tick(void) { static unsigned once; if (!once++) pending("stage_tick", "core (stage_tick.c)"); return WAIT_DONE; }
 WEAK WaitRun player_camera_frame(void) { static unsigned once; if (!once++) pending("player_camera_frame", "core (camera)"); return WAIT_DONE; }
 
@@ -84,3 +83,19 @@ WEAK bool player_animation_tick(void) { static unsigned once; if (!once++) pendi
 WEAK void player_object_apply_velocity(void) { static unsigned once; if (!once++) pending("player_object_apply_velocity", "the player, n-front"); }
 
 WEAK void object_stream_section(unsigned section) { static unsigned once; (void)section; if (!once++) pending("object_stream_section", "the object core, n-object"); }
+
+WEAK WaitRun stage_cleared_walk(void) { static unsigned once; if (!once++) pending("stage_cleared_walk", "n-sound, system/stage_substeps.c"); return WAIT_DONE; }
+WEAK WaitRun stage_cleared_door(void) { static unsigned once; if (!once++) pending("stage_cleared_door", "n-sound, system/stage_substeps.c"); return WAIT_DONE; }
+
+/* Maria's entries (player/maria.h, n-front's claude/vigorous-franklin-ce1ada) until her code is merged. */
+WEAK WaitRun maria_frame(void) { static unsigned once; if (!once++) pending("maria_frame", "Maria, n-front"); return WAIT_DONE; }
+WEAK WaitRun maria_run_objects(void) { static unsigned once; if (!once++) pending("maria_run_objects", "Maria, n-front"); return WAIT_DONE; }
+WEAK WaitRun maria_apply_move_and_push(void) { static unsigned once; if (!once++) pending("maria_apply_move_and_push", "Maria, n-front"); return WAIT_DONE; }
+WEAK void maria_start(void) { static unsigned once; if (!once++) pending("maria_start", "Maria, n-front"); }
+WEAK void maria_death_leap(void) { static unsigned once; if (!once++) pending("maria_death_leap", "Maria, n-front"); }
+WEAK void maria_death_objects(void) { static unsigned once; if (!once++) pending("maria_death_objects", "Maria, n-front"); }
+WEAK void maria_animation_sound(void) { static unsigned once; if (!once++) pending("maria_animation_sound", "Maria, n-front"); }
+WEAK void maria_clear_objects_but(void) { static unsigned once; if (!once++) pending("maria_clear_objects_but", "Maria, n-front"); }
+WEAK void maria_set_animation(uint8_t animation) { static unsigned once; (void)animation; if (!once++) pending("maria_set_animation", "Maria, n-front"); }
+WEAK bool maria_animation_tick(void) { static unsigned once; if (!once++) pending("maria_animation_tick", "Maria, n-front"); return true; }
+WEAK void maria_object_apply_velocity(void) { static unsigned once; if (!once++) pending("maria_object_apply_velocity", "Maria, n-front"); }

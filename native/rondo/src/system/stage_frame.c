@@ -38,7 +38,7 @@ static WaitRun run_stage_frame(void)
         at = 1;
         /* fall through */
     case 1:
-        run = player_frame();
+        run = stage_player_frame();
         if (run == WAIT_ON)
             return run;
         at = 2;
@@ -50,7 +50,7 @@ static WaitRun run_stage_frame(void)
         at = 3;
         /* fall through */
     case 3:
-        run = player_objects();
+        run = stage_player_objects();
         if (run == WAIT_ON)
             return run;
         at = 4;
@@ -122,7 +122,7 @@ static WaitRun stage_dispatch(void)
 
 static const Overlay overlay = {
     { stage_dispatch, 0, 0, 0, 0 },
-    { 0, 0, 0 }                         /* the stage's own effect step and list channel runner (stage_script_slots.c, list_channels_stages.c) are not converted yet: the title's read other tables */
+    { stage_effects_frame, stage_channels_frame, 0 }
 };
 
 const Overlay *stage_overlay(void)

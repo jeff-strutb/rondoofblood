@@ -114,6 +114,7 @@ static Result run_case(const Ctx *c, const uint32_t *in, char *detail, size_t dm
 
     detail[0] = '\0';
     machine_reset();
+    service_reset();
     for (unsigned i = 0; i < 8; i++)
         if (c->map[i] >= 0)
             machine_map(i, (uint8_t)c->map[i]);
@@ -144,6 +145,14 @@ static Result run_case(const Ctx *c, const uint32_t *in, char *detail, size_t dm
     u->run_native(in, nout);
     if (u->compare_state)
         fields_g_to_mem(img_native);
+    {
+        char text[300];
+
+        if (service_differ(text, sizeof text)) {      /* the services each side called, in order */
+            differ = true;
+            put(detail, dmax, &at, "%s; ", text);
+        }
+    }
     for (int i = 0; i < u->nout; i++)
         if (rout[i] != nout[i]) {
             differ = true;
@@ -301,6 +310,16 @@ static const Unit *find_unit(const char *name)
     for (unsigned i = 0; i < hud_unit_count; i++)
         if (strcmp(hud_units[i]->name, name) == 0)
             return hud_units[i];
+#endif
+#ifdef HAVE_PLAYER
+    for (unsigned i = 0; i < player_unit_count; i++)
+        if (strcmp(player_units[i]->name, name) == 0)
+            return player_units[i];
+#endif
+#ifdef HAVE_OBJECT
+    for (unsigned i = 0; i < object_unit_count; i++)
+        if (strcmp(object_units[i]->name, name) == 0)
+            return object_units[i];
 #endif
 #ifdef HAVE_VIDEO
     for (unsigned i = 0; i < video_unit_count; i++)
@@ -483,6 +502,14 @@ int main(int argc, char **argv)
 #ifdef HAVE_HUD
             for (unsigned u = 0; u < hud_unit_count; u++)
                 printf("%s\n", hud_units[u]->name);
+#endif
+#ifdef HAVE_PLAYER
+            for (unsigned u = 0; u < player_unit_count; u++)
+                printf("%s\n", player_units[u]->name);
+#endif
+#ifdef HAVE_OBJECT
+            for (unsigned u = 0; u < object_unit_count; u++)
+                printf("%s\n", object_units[u]->name);
 #endif
 #ifdef HAVE_VIDEO
             for (unsigned u = 0; u < video_unit_count; u++)

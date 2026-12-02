@@ -1,0 +1,20 @@
+# Richter's pad routines (native/rondo/src/player/player_input.c) against the record's player_input.c: RichterReadPad,
+# RichterClearPadOverrides, RichterFaceByPad, RichterNoteItemPress. Every case must pass: the state of every field of g either side
+# writes is equal. A case is a staged state, never a play. Nothing needs a resident overlay.
+# Not compared: registers other than the result, the zero-page scratch (zTemp00), none of which is a field of g.
+
+unit RichterReadPad
+edges
+seed 31 20000
+
+unit RichterClearPadOverrides
+edges
+seed 32 1000
+
+unit RichterFaceByPad
+edges
+seed 33 1000
+
+unit RichterNoteItemPress
+edges
+seed 34 2000

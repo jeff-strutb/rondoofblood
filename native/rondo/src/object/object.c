@@ -2,7 +2,6 @@
  * object.c: emptying slots, moving objects, copying places, finding free slots and starting an object from its record.
  */
 #include "data/object_tables.h"
-#include "math/math.h"
 #include "object/object.h"
 
 /*
@@ -320,19 +319,4 @@ void object_apply_gravity(unsigned slot)
     if ((high & 0x80) == 0 && high >= 7)
         return;
     object_apply_gravity_unlimited(slot);
-}
-
-/*
- * @routine 0045:640 SetVelocityFromAngle (math/math.h velocity_from_angle)
- * WHAT IT DOES: Sets the object's velocity along an angle at a speed (8.8).
- * WAITS: no.
- */
-void object_set_velocity_from_angle(Object *o, uint8_t angle, uint16_t speed)
-{
-    AngleVelocity v = velocity_from_angle(angle, speed);
-
-    o->vx_hi = (uint8_t)(v.x >> 8);
-    o->vx_lo = (uint8_t)v.x;
-    o->vy_hi = (uint8_t)(v.y >> 8);
-    o->vy_lo = (uint8_t)v.y;
 }

@@ -1,6 +1,8 @@
 /*
  * layers.c: scroll steps and the drawing of the level's blocks into the background map (layers.h).
  */
+#include <string.h>
+
 #include "data/data.h"
 #include "system/layers.h"
 #include "system/scene.h"
@@ -287,3 +289,4 @@ void row_due(unsigned entry, unsigned index)
     if ((wanted ^ band) & 0x20u)
         draw_block_row(entry, index);
 }
+

@@ -100,3 +100,137 @@ bool stage_spawn_row_values(const uint8_t *bank, unsigned row, uint8_t *slot, ui
     *y_lo = bank[SPAWN_Y_LO - OVERLAY_FIRST + row];
     return true;
 }
+
+/* ---- the stage ending (StepStageEnding, 024E:7C4): its tables in the first stage's overlay (run at $8000) ---- */
+#define ENDING_SPEEDS_AT 0x9049u
+#define ENDING_TIMERS_AT 0x904Fu
+#define ENDING_FADE_AT 0x9056u
+#define MASK_OFFSETS_AT 0x9149u         /* StageMaskOffsets: 00 01 20 21 40 41 60 61 */
+#define OVERLAY_BANK_BYTES (8u * 1024u)
+
+static uint8_t overlay_byte(const uint8_t *overlay, unsigned address)
+{
+    unsigned at = address - OVERLAY_FIRST;
+
+    return at < OVERLAY_BANK_BYTES ? overlay[at] : 0;
+}
+
+uint8_t stage_ending_byte(const uint8_t *overlay, unsigned table, unsigned index)
+{
+    static const unsigned first[] = { ENDING_SPEEDS_AT, ENDING_TIMERS_AT, ENDING_FADE_AT };
+
+    return table <= ENDING_FADE ? overlay_byte(overlay, first[table] + index) : 0;
+}
+
+uint8_t stage_mask_offset(const uint8_t *overlay, unsigned index)
+{
+    return overlay_byte(overlay, MASK_OFFSETS_AT + index);
+}
+
+/* ---- the stage's screen-flash object (the four step routines of system/stage_flash.c): two tables of two bytes in the overlay ---- */
+#define FLASH_FRAMES_AT 0x9CFDu         /* the first frame of the flash by its kind's bit 0 */
+#define FLASH_LISTS_AT 0x9CFFu          /* the list a frame adds to its number, by the same bit */
+
+uint8_t stage_flash_byte(const uint8_t *overlay, unsigned table, unsigned index)
+{
+    return overlay_byte(overlay, (table == FLASH_LISTS ? FLASH_LISTS_AT : FLASH_FRAMES_AT) + (index & 1u));
+}
+
+/* ---- the stage's palette effects (system/stage_effects.c): the tables of sector 0251's effect code, which the loader's tile copy puts in
+   the first 5 KB of bank 4 and whose pointer words ($9400 on) lie past it, in the front end's overlay left there. `bank` is bank 4. ---- */
+#define EFFECT_LIST_POINTER 0x9400u
+#define EFFECT_FADE_POINTER 0x9402u
+#define EFFECT_SHADE_POINTER 0x9404u
+#define EFFECT_COLOUR_POINTER 0x9406u
+#define EFFECT_LIST_NEGATIVE 0x89C3u    /* the tables a list number with its top bit set picks from */
+#define EFFECT_FADE_NEGATIVE 0x89E5u
+#define EFFECT_COLOUR_NEGATIVE 0x8A0Du
+#define EFFECT_FLASH_COLOURS 0x8612u
+#define EFFECT_FLASH_PALETTES 0x8692u
+
+static const uint8_t effect_zeros[512];
+
+static const uint8_t *effect_place(const uint8_t *bank, unsigned address)
+{
+    return address >= OVERLAY_FIRST && address - OVERLAY_FIRST < OVERLAY_BANK_BYTES ? bank + (address - OVERLAY_FIRST) : effect_zeros;
+}
+
+static unsigned effect_word(const uint8_t *bank, unsigned address)
+{
+    const uint8_t *w = effect_place(bank, address);
+
+    return (unsigned)(w[0] | w[1] << 8);
+}
+
+static const uint8_t *effect_pointed(const uint8_t *bank, uint8_t list, unsigned pointer, unsigned negative)
+{
+    unsigned index = (uint8_t)(list << 1);
+
+    if (negative != 0 && (list & 0x80) != 0)
+        return effect_place(bank, effect_word(bank, negative + index));
+    return effect_place(bank, effect_word(bank, effect_word(bank, pointer) + index));
+}
+
+const uint8_t *stage_effect_list(const uint8_t *bank, uint8_t list)
+{
+    return effect_pointed(bank, list, EFFECT_LIST_POINTER, EFFECT_LIST_NEGATIVE);
+}
+
+const uint8_t *stage_effect_fade_list(const uint8_t *bank, uint8_t list)
+{
+    return effect_pointed(bank, list, EFFECT_FADE_POINTER, EFFECT_FADE_NEGATIVE);
+}
+
+const uint8_t *stage_effect_shade_list(const uint8_t *bank, uint8_t list)
+{
+    return effect_pointed(bank, list, EFFECT_SHADE_POINTER, 0);
+}
+
+const uint8_t *stage_effect_colour(const uint8_t *bank, uint8_t list)
+{
+    unsigned carry = (list & 0x40) != 0;
+    unsigned step = (uint8_t)(list << 2);
+    unsigned table = (list & 0x80) == 0 ? effect_word(bank, EFFECT_COLOUR_POINTER) : EFFECT_COLOUR_NEGATIVE;
+
+    return effect_place(bank, table + step + carry);
+}
+
+const uint8_t *stage_effect_blocks(const uint8_t *bank, unsigned pointer)
+{
+    return effect_place(bank, pointer);
+}
+
+uint16_t stage_effect_flash_colour(const uint8_t *bank, unsigned index)
+{
+    return (uint16_t)effect_word(bank, EFFECT_FLASH_COLOURS + index);
+}
+
+const uint8_t *stage_effect_flash_palettes(const uint8_t *bank)
+{
+    return effect_place(bank, EFFECT_FLASH_PALETTES);
+}
+
+/* ---- the stage's list channels (system/stage_channels.c): sector 0251's tables in bank 4 (`bank`) ---- */
+#define CHANNEL_LISTS_POINTER 0x9800u   /* a word naming the table of the lists a kind 1 channel plays */
+#define VRAM_LIST_POINTER 0x9802u       /* the word naming the table of video-memory lists (numbers below $80) */
+#define VRAM_LIST_SECOND 0x901Fu        /* the overlay's own table for the numbers from $80 */
+#define COPY_LISTS 0x901Fu              /* and the table of the lists a kind 3 channel steps */
+
+const uint8_t *stage_channel_list(const uint8_t *bank, uint8_t list)
+{
+    return effect_place(bank, effect_word(bank, effect_word(bank, CHANNEL_LISTS_POINTER) + (uint8_t)(list << 1)));
+}
+
+const uint8_t *stage_vram_list(const uint8_t *bank, uint8_t number)
+{
+    unsigned index = (uint8_t)(number << 1);
+
+    if (number & 0x80)
+        return effect_place(bank, effect_word(bank, VRAM_LIST_SECOND + index));
+    return effect_place(bank, effect_word(bank, effect_word(bank, VRAM_LIST_POINTER) + index));
+}
+
+unsigned stage_copy_list_address(const uint8_t *bank, uint8_t list)
+{
+    return effect_word(bank, COPY_LISTS + (uint8_t)(list << 1));
+}

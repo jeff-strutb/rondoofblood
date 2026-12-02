@@ -1,4 +1,4 @@
-# The harness's own proof (PLAN stage 2). Expected: 6 cases in 3 units, 2 pass, 2 differ, 2 reach outside, 0 unexpected,
+# The harness's own proof (PLAN stage 2). Expected: 17 cases in 6 units, 12 pass, 3 differ, 2 reach outside, 0 unexpected,
 # exit 0. See unit_proof.c for what each unit plants.
 
 # A native routine that takes 8 bits of the word where the original takes 9: caught when bit 8 matters, and not otherwise.
@@ -15,3 +15,34 @@ curated expect=reach
 # A record routine that reads the CD unit's ports: the same (FF:180C).
 unit ProofReachPort
 curated expect=reach
+
+# A stage's object overlay is resident from the disc's own bytes: `stage:04` makes every sector filed under a
+# stage04_ file resident, each at the run address its routines' tags give; the record reads four bytes of four of its
+# routines and the native side reads the same four from the disc.
+unit ProofStageResident
+resident stage:04
+map 5 70 6 71
+curated routine=0
+curated routine=1
+curated routine=2
+curated routine=3
+
+# Two overlays resident together, each in its own banks: the player overlay (sectors 01B9 to 01C0: four sectors in bank 6D
+# at $A000 and four in bank 6E at $C000) and stage 04's (banks 70 and 71), the spec naming the banks each is limited to.
+# Which is read depends on the mapping the case sets; the player's routines first, then the stage's with the mapping changed.
+unit ProofTwoOverlaysResident
+resident kernel,01B9-01C0@6D+6E,stage:04@70+71
+map 5 6D 6 6E
+curated routine=4
+curated routine=5
+map 5 70 6 71
+curated routine=0
+curated routine=2
+
+# A logged service: the record's SoundCommand (wrapped at link time: it logs and runs nothing) against the native sound_play
+# (the harness's logging stub). The same command is the same log; a different command differs. See services.csv.
+unit ProofServiceSound
+resident none
+curated command=22 delta=0
+curated command=FF delta=0
+curated command=22 delta=1 expect=differ

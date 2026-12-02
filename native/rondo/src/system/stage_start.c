@@ -327,7 +327,7 @@ void stage_spawn_rows01(void)
  * WHAT IT DOES: Unless g.stage_flags_8e's bit 0 is set, spawns rows 3 and 4, backs the two anchor objects' high position bytes
  * off by one, gives them speed 4 and a hold of $20, and sets the time-slowing mode to 2.
  */
-void stage_spawn_rows34(void)
+void stage_spawn_rows_34(void)
 {
     if (g.stage_flags_8e & FIELD8E_SKIP_SECOND_PAIR)
         return;
@@ -390,6 +390,34 @@ static void start_done(void)                        /* sub-mode 5, the forced pa
 }
 
 /*
+ * The middle of @routine 024D:513 StageClearedNextRoom (not a routine of its own in the record).
+ * WHAT IT DOES: The next room's set-up: the scroll state cleared, the section's entry loaded (the skip bit of g.stage_flags_8e kept
+ * through it), then the camera's set-ups: the second one again for the raster effects $0E and $0F, else the first for the narrow
+ * camera modes $0D and $11 (with the entry loaded again); bit 1 of g.stage_flags_8e is cleared at the end.
+ */
+void stage_entry_reload(void)
+{
+    uint8_t screen = g.x_hi_screen[0];
+    uint8_t x = g.scroll_x_lo[0];
+    uint8_t flags = g.stage_flags_8e;
+
+    clear_scroll_state();
+    load_stage_entry(screen, x);
+    g.stage_flags_8e = flags;
+    if (g.raster_effect == 0x0E || g.raster_effect == 0x0F) {
+        clear_scroll_state();
+        load_stage_entry(screen, x);
+        stage_setup_scroll_second();
+        clear_scroll_state();
+        load_stage_entry(screen, x);
+    } else if (g.camera_mode == 0x0D || g.camera_mode == 0x11) {
+        stage_setup_scroll_first();
+        load_stage_entry(screen, x);
+    }
+    g.stage_flags_8e &= (uint8_t)~SKIP_BIT;
+}
+
+/*
  * @routine 024D:02D StageStart
  * WHAT IT DOES: A stage's start: the game state wiped, its lists, VRAM runs, set-up, objects and player, then the music by
  * stage: with g.stage_flags_8e's bit 0 clear StageStartPlain; else the secret stages the by-stage music, stage $0C the same
@@ -416,9 +444,9 @@ WaitRun stage_sub_start(void)
         at = 2;
     }
     if (at == 2) {
-        player_start();                             /* the player program's start (RichterStart), the vector at its third entry */
+        stage_player_start_character();                             /* the player program's start (RichterStart), the vector at its third entry */
         stage_spawn_rows01();
-        stage_spawn_rows34();
+        stage_spawn_rows_34();
         stage_objects_set_up();
         g.paused = 0;
         g.fade_active = 0;

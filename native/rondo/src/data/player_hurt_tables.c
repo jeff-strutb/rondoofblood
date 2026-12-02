@@ -85,3 +85,16 @@ uint16_t player_stage_demo_record(unsigned program)
     }
     return demo_record[program];
 }
+
+/* Which stage program (the index into the 23 ResetStageVariables copies above) a stage runs: the program whose overlay sector lies
+   in the sectors the stage's second scene reads (stages.csv and the scene's reads in the package's manifest). -1: the stage has no
+   program (stages 1, 3, 13 and 15 and the secret stages 1, 11, 12 and 13 are scenes of the screens, not stages). */
+int player_stage_program(unsigned stage, bool secret)
+{
+    static const signed char main_stage[17] = { 0, -1, 1, -1, 4, 6, 8, 10, 12, 14, 16, 18, 19, -1, 20, -1, 22 };
+    static const signed char secret_stage[15] = { 0, -1, 2, 3, 5, 7, 9, 11, 13, 15, 17, -1, -1, -1, 21 };
+
+    if (secret)
+        return stage < 15 ? secret_stage[stage] : -1;
+    return stage < 17 ? main_stage[stage] : -1;
+}

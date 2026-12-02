@@ -727,3 +727,148 @@ Merged (the object core's later steps `75555e8e`, `f2790a29` up to the tip; `obj
 ### Richter: `player_move` (`n-front`, `dea748ab`), 2026-12-02
 
 Merged (`c501971d`). Builds 0 warnings both, finder 0, `data_check.py` PASS, harness green (proof 6, math 128214, sound 1494/1494, system+video+menu+hud 234644 pass).
+
+### Object kinds `$2E`, `$31`, `$2A` and gravity (`n-object`, `fb4d23c4`), 2026-12-02
+
+Merged (`object/` and `object_tables` equal the branch). Builds 0 warnings both, finder 0, `data_check.py` PASS, harness green (proof 6, math 128214, sound 1494/1494, system+video+menu+hud 234644 pass).
+
+### The player unit group (`n-front` cases `04434fcb`, `n-harness` wiring), 2026-12-02
+
+Both merged (`7f4e8f48`). `build.py` exit 0 (29 native files, 23 harness files). `unit_check` over system, video, menu, hud and player cases, with proof 6, math 128214 and sound 1494/1494 unchanged: **`273332 cases in 35 units: 273332 pass, 0 differ, 0 reach outside; 0 unexpected`**; `RichterReadPad` 34,580, `RichterClearPadOverrides` 1,009, `RichterFaceByPad` 1,018, `RichterNoteItemPress` 2,081 cases, all pass.
+
+### Stage tile read (`n-object`, `8450cb26`), 2026-12-02
+
+Merged and reverted (tree equal to `bc3fc05a`). Headless and Linux builds fail: `src/menu/title.c:27:5: error: redeclaration of enumerator 'TILE_ROW_A'` and `:28:5 'TILE_ROW_B'` (`menu/title.c` has `TILE_ROW_A = 0x0060`, the cycling tile rows' video address; `data/object_tables.h:129` now declares the enumerators `TILE_ROW_A`, `TILE_ROW_B` through `object/object.h`, which `menu/menu_internal.h:10` includes).
+`npce-find-hardware` `0 nothing found`; `data_check.py` PASS (`0 found`); harness unchanged (proof 6, math 128214, sound 1494/1494, system+video+menu+hud+player 273332 pass).
+
+### Stage tile read landed (`n-object`, `d21ee3f3`; `n-front` title constants), 2026-12-02
+
+Merged (`9f33d0d3`, then `ea6d27dd`; enumerators now `TILE_HANDLER_*` and the title's `TITLE_TILE_ROW_A/B`). Headless and Linux builds: exit 0, 0 warnings. `npce-find-hardware` `0 nothing found`; `data_check.py` PASS; harness (`build.py` exit 0): proof 6, math 128214, sound 1494/1494, system+video+menu+hud+player `273332 pass`.
+Dump with Run at 7000 (`-g` build under `gdb`, `stage6-stagebuffer-slots.txt` in the notes folder), at updates 7300 to 7700: `stage_buffer()` first 8 bytes `FF 00 FF FF FF FF FF FF` (block 1 uses page 0, the others none); the first 16 bytes of page 0 `FF 00 FF FF FF FF FF FF 00 00 00 00 00 00 00 00`, of pages 1 and 2 all `00` (unchanged at every sample). Object slot 0 (positions in 8-bit high/low): x `0054`, y `0066`, vy `FF1C` at 7300; x `004B`, y `0059`, vy `FF94` at 7320; x `0036`, y `0060`, vy `00BA` at 7400; **x `002F`, y `006F`, vy `0120` from 7450 to 7700, unchanged** (not landing on a floor: stuck at one place with a constant fall speed); slots 1 and 2 all zero.
+
+### Stage 1 floor dump (2026-12-02)
+
+For `n-object`, from the `-g` headless build under `gdb`, Run at 7000, updates 7300 and 7600 (identical; `stage6-stagebuffer-full.txt` in the notes folder): `stage_buffer()` has 42 non-zero bytes, all `03`, in page 0 only (indices `$13`-`$17`, `$48`-`$4D`, `$58`-`$5F`, `$98`-`$9B`, `$A0`-`$A3`, `$A8`-`$AE`), pages 1 and 2 zero; `g.scroll_*[0]` all 0; the 8x8 map entries around (x `0x2F`, y `0x77`) all have block number 1 (page 0) and low bytes `$84`-`$D7` and `$10`-`$2F`, whose attributes read 0; `stage_tile_read(0x2F, 0x77)` = answer `00`, across 7, down 7; `g.stage_field_82` = 0 and the list record resolves (`$9AF7`, `FF 00 FF FF FF FF FF FF 00 13 7D 05 03 00 48 7D ...`): the expansion ran.
+
+### Stage 1 map draw trace (2026-12-02)
+
+For `n-kernel`: `-g` headless build and an `-O0 -g` build (`build/rondo/native/headless-O0`, same sources) under `gdb`, Run at 7000, native tip. The trace file is `stage6-core-gdb-trace.txt` in the notes folder. `stage_vram_runs_expand` at update 7268 (`stage_vram_buffer` first 8 bytes `01 02 00 00 00 00 00 00`, 2 of 256 non-zero); `stage_init` first returns `WAIT_ON` at 7268, `WAIT_DONE` at 7269; `stage_setup_scroll_first` and `_second` once each at 7269;
+`copy_block` 336 times (all at 7269, 232 distinct destinations over the map's 16 four-row bands; block 0 141 times (`1110` words), blocks 17 to 20 and others for the rest; bit 0 throughout); `camera_mode` 15, `column_blocks[0]` `$90`, `x_hi_screen[0]` `$0E`, `scroll_x_lo[0]` `$80`; `vram[0x385]`/`[0x386]` = `01C5`/`01C6` right after `stage_init` returns and at update 7300; two `copy_block` calls write the block that holds map word `0x385` (block 19, bit 0, at 772); no `vram_write` below `$1000` after `stage_init` returned.
+
+### Death debris and dispatch byte wrap (`n-object`, `2c45932f`), 2026-12-02
+
+Merged (`object/` and `object_tables` equal the branch). Builds 0 warnings both, `npce-find-hardware` `0 nothing found`, `data_check.py` PASS, harness green (proof 6, math 128214, sound 1494/1494, system+video+menu+hud+player `273332 pass`).
+
+### Richter: `player_stage_start` finds its stage program (`n-front`, `150dccc8`), 2026-12-02
+
+Merged (`55d43234`). Builds 0 warnings both, finder 0, `data_check.py` PASS, harness green (proof 6, math 128214, sound 1494/1494, system+video+menu+hud+player `273332 pass`).
+
+### The boss's fireball (`n-object`, `150d345a`), 2026-12-02
+
+Merged (`object/` and `object_tables` equal the branch). Builds 0 warnings both, finder 0, `data_check.py` PASS, harness green (proof 6, math 128214, sound 1494/1494, system+video+menu+hud+player `273332 pass`).
+
+### Stage 1 floor probes (2026-12-02)
+
+For `n-kernel`: `-g` build, Run at 7000, updates 7269, 7300, 7600 (`stage6-floor-dump-7269-7600.txt` in the notes folder). `scroll_x/y` hi/lo[0] and `x_hi_screen[0]`, `y_hi_screen[0]` all 0 at the three updates. `objects[0]`: all zero at 7269; `kind=01 state=00 substate=02 x=0054 y=0066 vy=FF1C` at 7300; `kind=00 state=01 substate=02 x=002F y=006F vy=0120` at 7600 (an empty slot: the earlier 'frozen' values are leftovers). `stage_tile_read` rows with a non-zero answer (x `$30`, `$60`, `$90`, y `$70`-`$F8` step 8): y `$98`, `$A0`, `$A8`, `$C8`; x `$30`: map words `114D`, `115D` (y `$98`, `$A0`) and `21A2` (y `$C8`) answer `03`; x `$60`: `119B`, `11AB` (y `$A0`, `$A8`) and `21A0` (y `$C8`) answer `03`; x `$90`: `1116` (y `$A8`) and `21A2` (y `$C8`) answer `03`; rows above (`$70`-`$90`) answer 0 at all three.
+
+### Slot 0 watch (2026-12-02)
+
+For `n-kernel`: hardware watchpoints on `g.objects[0].x_lo` and `.y_lo` from update 7268 (`-g` build, Run at 7000; `stage6-slot0-watch.txt` in the notes folder). First writes: `x_lo` = `$60` and `y_lo` = `$8A` at update 7269 from `load_stage_entry` (`stage_start.c:228`, `:231`, called from `stage_init`); `y_lo` = 0 at 7269 from `object_clear` (`object/object.c:16`) called by `clear_keep_place` (`player_start.c:110`, in `player_start`, called from `stage_sub_start`, `stage_start.c:419`); `y_lo` = `$8A` again at 7269 (`player_start.c:113`); then from update 7271 `y_lo` falls by 2 to 4 a frame from `player_move_y` (`player_camera_move.c:454`, via `camera_mode_follow`, `player_camera.c:139`, `player_camera_frame`, `stage_sub_play`, `stage_play.c:313`): `$86` (7271), `$84` (7274), `$83`, `$81`, `$80`, ... `$66` (7300), and `x_lo` falls `$5F`, `$5E`, ... `$54`.
+Per update: slot 0 at 7270 and 7271: kind 0, state 0, x `00:60`, y `00:8A`, vy 0; at 7272: state `09`, sub 2, y `$86`, vy `FC00`; from 7274: kind 01, state 00, sub 2, vy `FE80` growing by 6 a frame (`FE86`, `FE8C`, ... `FF1C` at 7300); `game_mode` 5, `game_sub_mode` 1 (7270 to 7272) then 4 (from 7273), `game_running` 0.
+`PLAYER_SLOT` is 0 (`player/player.h:16`), `richter()` is `&g.objects[PLAYER_SLOT]`.
+
+### Richter's health trace (2026-12-02)
+
+For `n-kernel` and `n-front`: `-g` build, Run at 7000 (`stage6-health-trace.txt` in the notes folder). `stage_sub_start` entry (update 7266): `stage` `00`, `stage_requested` `40`, `stage_start` `00`, `player_health` `00`, `game_running` 0. `player_health` `$5C` at 7270 and 7271 (set by `player_start`, `player_start.c:140`, at 7269), `$18` at 7272, `0` at 7273 (first update of `game_sub_mode` 4). A hardware watchpoint on `g.player_health` from 7265: write 1 `$5C` at 7269 (`player_start`); write 2 `$18` at 7271 and write 3 `$8B` at 7272, both in `state_frame` at `player/player_state.c:386` (`player_frame`, `player_state.c:421`, `stage_sub_play`, `stage_play.c:300`); write 4 `0` at 7272 in `out_of_health` (`player_state.c:334`, called from `state_frame`, `:387`).
+
+### What hits Richter at the stage start (2026-12-02)
+
+`-g` build, Run at 7000, hardware watchpoints on `g.objects[0].hit_taken` and `.health` from update 7268 (`stage6-hit-watch.txt`, `stage6-slots-7270.txt` in the notes folder). `HIT_DAMAGE(o)` is `(o)->health` (`player_internal.h:23`). Writes: `hit_taken` = `$48` and `health` = `$44` (68) at update 7270 and `hit_taken` = `$4A` and `health` = `$8D` (141) at 7271, all in `hit_store_handler` (`object/hit.c:68`, `:70`) called from `hit_test_object` (`hit.c:152`) with slot 79 (7270) and slot 80 (7271), from `hit_test_all` (`hit.c:169`), `objects_hit_tests` (`object/stage_hits.c:91`); between them `hit_taken` = 0 at 7271 from `hit_effects` (`player/player_hurt.c:163`).
+Object array at update 7270: slot 0 (Richter) kind `00` x `0060` y `008A`; slot 79 kind `26` x `0000` y `0060`; slot 80 kind `00` (empty at 7270); others: slot 16 kind `20`, slot 25 kind `27` (the boss), slots 46-55 kind `21` (ten, y `$70`, x `$00` to `$120`), 58 kind `2C`, 59 kind `24`, 75-78 kind `23` (y `$B8`), 81-82 kind `22` (x `$B8`, y `$90`), 83 kind `25` (x `$68`, y `$8D`).
+
+### hit_store_handler arguments (2026-12-02)
+
+`-O0 -g` build (`build/rondo/native/headless-O0`), breakpoint on `hit_store_handler(object, hit, spot)`, updates 7268 to 7275 (`stage6-hit-store-args.txt` in the notes folder). Calls with `hit` = 0 (Richter): update 7270: `object` 79 (kind `$26`, state 1, x `0000`, y `0060`, `work_b` `$44`, `work_c` `$48`) and `object` 51 (kind `$21`, x `0060`, y `0070`, `work_b` `$30`, `work_c` `$3E`); update 7271: `object` 80 (kind `$29`, x `001C`, y `0030`, `work_b` `$8D`, `work_c` `$4A`), then 79, then 51; the same three (80, 79, 51) at 7273, 7274, 7275. Richter (slot 0) at x `0060`, y `$8A` (7270), `$86` (7271 to 7274), `$84` (7275).
+`hit_store_handler` copies `work_c` and `work_b` of `object` into slot 0's `hit_taken` and `health` when slot 0's `hit_taken` is 0, hence `$48`/`$44` (slot 79) at 7270 and `$4A`/`$8D` (slot 80) at 7271.
+
+### `object_record` by address (`n-object`, `cba1329f`), 2026-12-02
+
+Merged (`object/` and `object_tables` equal the branch). Builds 0 warnings both, finder 0, `data_check.py` PASS, harness green (proof 6, math 128214, sound 1494/1494, system+video+menu+hud+player `273332 pass`). Run at 7000 (`-O0 -g` build under `gdb`): `hit_store_handler` is no longer called at updates 7270 and 7271 (no hit on Richter); `player_health` stays `$5C` and `game_mode` 5, `game_sub_mode` 1 to update 7950; slot 0: kind `00`, state `02`, x `0060`, y `008A`, vy 0, scroll 0, constant from update 7272 (he stands where he was placed); at 7271 his box: `hitbox_on` 01, `half_w` `06`, `half_h` `12`, `dx` `03`, `dy` `00`, `hitbox_pos` x_lo `63` y_lo `8A`. Stand-ins left: `scroll_speeds_clear`, `scroll_speeds_from_bands`, `scroll_y_from_level_word`; the menu's file menu line. The picture at update 7699 (notes folder `stage6-shots-d/`): HUD, sky, trees, grass, a thin blue line at the left; no Richter sprite visible.
+
+### Scroll speeds and the level word (`n-kernel`, `51675e76`), 2026-12-02
+
+Merged (`9dce2a9e`). Builds 0 warnings both, finder 0, `data_check.py` PASS, harness green (proof 6, math 128214, sound 1494/1494, system+video+menu+hud+player `273332 pass`). Run at 7000 (7700 updates): the `scroll_speeds_clear`, `scroll_speeds_from_bands` and `scroll_y_from_level_word` stand-in lines are gone.
+
+### Terrain lookups and probes (`n-object`, `5063f217`), 2026-12-02
+
+Merged and reverted. Headless and Linux builds fail: `src/object/probe.c:54:27: error: invalid initializer`, `:83:15: error: incompatible types when assigning to type 'ProbeColumn' from type 'ProbeColumn'`, and `src/player/player_terrain.h:127:16: error: redefinition of 'struct ProbeColumn'`, `:131:3: error: conflicting types for 'ProbeColumn'` (`n-object`'s `object/probe.c` and `n-front`'s `player/player_terrain.h` both define `ProbeColumn`). Finder 0, `data_check.py` PASS, harness unchanged (proof 6, math 128214, sound 1494/1494, system+video+menu+hud+player 273332 pass).
+
+### Residency from the record's tags, the object group (`n-harness`, `e0d75435`), 2026-12-02
+
+Merged. `build.py` exit 0 (29 native files, 26 harness files). `proof.cases`: `unit ProofStageResident: 4 cases, 4 pass, 0 differ, 0 reach outside, 0 unexpected`, `unit_check: 10 cases in 4 units: 6 pass, 2 differ, 2 reach outside; 0 unexpected`, exit 0; math 128214; sound 1494/1494; system+video+menu+hud+player `273332 pass`; `cases/object/object.cases` (the `n-data` group wired): `93874 cases in 12 units: 93874 pass, 0 differ, 0 reach outside` (ClearObjectExceptPlace 5072, ApplyVelocityX/Y 11647 each, ApplyVelocity 12512, NegateVelocityX/Y 6170 each, CopyObjectPlace and StartObjectAtPlace 10184 each, FindFreeSlotFrom30/20/50 5072 each).
+
+### Stage ending step and the second spawn pair (`n-kernel`, `c8096f67`), 2026-12-02
+
+Merged (`system/stage_ending.c`, `stage_spawn_rows_34`). Builds 0 warnings both, finder 0, `data_check.py` PASS, harness (`build.py` exit 0, 29 native files): proof 10 cases (6 pass, 2 differ, 2 reach outside, 0 unexpected), math 128214, sound 1494/1494, system+video+menu+hud+player+object `367206 cases in 47 units: all pass`.
+
+### `n-object` `1612aa37` (terrain probes with the 24-unit object group), 2026-12-02
+
+Merged (`object/`, `object_tables` and `cases/object` taken from the branch) and reverted. Headless and Linux builds: exit 0, 0 warnings (the `ObjectProbeColumn` rename cleared the clash); `npce-find-hardware` `0 nothing found`; `data_check.py` PASS. The harness build fails with the new group: `gen_traps: UNDEFINED _GLOBAL_OFFSET_TABLE_: no prototype in the record's headers; the machine's interface lacks it` (the only object that names it: `build/rondo/unit/har/native_checks_unit_cases_object_unit_object_native.c.o`), and, with `n-data`'s `unit_object*.c` put back around `n-object`'s extra files, `link failed: multiple definition of data_bank` (`cases/object/object_stubs.c:18` against the HUD group's stub) and of `list_channel_start`. Reverted (the previous `cases/object`, 12 units, 93874 cases, builds and passes).
+
+### Per-bank residency and one `data_bank` (`n-harness`, `94983017`), 2026-12-02
+
+Merged. `build.py` exit 0 (29 native files, 26 harness files). `proof.cases`: `unit ProofTwoOverlaysResident: 4 cases, 4 pass, 0 differ, 0 reach outside, 0 unexpected`, `unit_check: 14 cases in 5 units: 10 pass, 2 differ, 2 reach outside; 0 unexpected`, exit 0; math 128214; sound 1494/1494; `StageDemoPadStep` 22272/22272; system+video+menu+hud+player+object `367206 cases in 47 units: all pass`.
+
+### Scroll routines in `scroll_speeds.c` with their cases (`n-kernel`, `da0ee267`), 2026-12-02
+
+Merged and reverted. Headless and Linux builds exit 0, 0 warnings; finder 0; `data_check.py` PASS. The harness build fails: `gen_traps: UNDEFINED scroll_speeds_clear`, `UNDEFINED scroll_speeds_from_bands`, `UNDEFINED scroll_y_from_level_word` (the new system units' native adapters call them and `build.py`'s native source list does not include `system/scroll_speeds.c`).
+
+### Play runs, first moves (2026-12-02)
+
+`-O0 -g` build under `gdb`, Run at 7000, keys from 8800 (Right `$27`, Left `$25`, Down `$28`, X `$58` = pad bit 0 / button I, Z `$5A` = pad bit 1 / button II), slot 0 sampled every 10 updates (every update for jump and whip); files in the notes folder `stage6-play/` (`right.txt`, `left.txt`, `crouch.txt`, `jump_fine.txt`, `whip_fine.txt`) with shots (`right-*.png`, `left-*.png`, `whip-*.png`). Richter is held (frame `$47`) until about update 8811; presses before that have no effect.
+Right (8800-9100): x `$43` to `$BF` at `vx $0140`, walk frames `$04`-`$0B`, floor at y `$8A` then `$92` (state 4 fall at x `$7B`); hurt (state 9, frame `$46`, health `$5C` to `$50` to `$44`) at updates 9000 and 9160. Left (8800-9000): `vx $FEC0`, state 1, facing left, but x stays `$43` for 200 updates (walk frames cycle, no movement); he reaches x `$10` only when knocked back by a hurt at 9040. Crouch (Down): state 2, frame `$0E`, held while the key is down. Pad bit 0 (X): jump (state 3, frame `$10`-`$14`, vy `FB50` up, apex y `$52`, lands y `$82` after 46 updates). Pad bit 1 (Z): state 0 sub-state 1, frames `$25`-`$2B` (22 updates, the whip animation). The figure drawn at his position is a green round shape.
+
+### Logged services (`n-harness`, `a749cd11`) and the scroll units (`n-kernel`, `da0ee267`), 2026-12-02
+
+`n-harness`'s tip (logged services, music requests as services, `system/scroll_speeds.c` in the system group) and `n-kernel`'s `da0ee267` content (`scroll_speeds.c`, the flash object, the three scroll units) are on `native`. Builds 0 warnings both, finder 0, `data_check.py` PASS. `build.py` exit 0 (30 native files, 26 harness files; `gen_services: 8 record wrappers, 9 native stubs, 6 services`). `proof.cases`: `ProofServiceSound: 3 cases, 2 pass, 1 differ`, `unit_check: 17 cases in 6 units: 12 pass, 3 differ, 2 reach outside; 0 unexpected`; math 128214; sound 1494/1494; the groups all pass.
+`n-kernel`'s newest branch tip (`4f32c63d`, the palette effects) was taken and reverted: that branch contains `native`'s earlier revert of its own merge, so it dropped `system/scroll_speeds.c` and `system/stage_flash.c`, and with only those two files still present in `native` the build failed (`stage_flash.c:32:23: error: implicit declaration of function 'stage_flash_byte'`, `FLASH_FRAMES`, `FLASH_LISTS` undeclared) and so it must restore them on its branch.
+
+### Stage palette effects and list channels (`n-kernel`, `c9d112e9`), 2026-12-02
+
+Merged (`stage_effects.c`, `stage_channels.c`). Headless and Linux builds 0 warnings; finder 0; `data_check.py` PASS. Linux run to update 7400 (Run at 7000): exit 0; sky pixels `000024` (blue; before: black). Shot `stage1-palette-7399.ppm` in the notes folder.
+
+### Walk/door arms (`n-kernel`, `406ad69e`), 2026-12-02
+
+Merged. Three builds 0 warnings; finder 0; `data_check.py` PASS. Palette at update 7399: entries 0..15 `000 000 001 002 003 004 005 006 007 000 001 001 001 040 080 082` (as expected); 256..271 and 368..383 in `stage1-palette-7399.txt`; shot `stage1-8700.ppm` (notes folder).
+
+### Stage substeps (`n-sound`, `91eabce9`), 2026-12-02
+
+Merged and reverted. Builds 0 warnings both; finder 0. `data_check.py`: FAIL (3): `system/stage_flow.c:17` (`SECTION_ORDER 0x9B90u`), `:38` (`START_FRAMES 0x8456u`), `system/stage_start.c:23` (`SECTION_ORDER 0x9B90u`) are disc table addresses outside `data/`; the new readers in `data/hud_tables.c:25-26` now own them (the same two tables).
+
+### Hurt hand-over and the item family (`n-object`, `73aad7c2`), 2026-12-02
+
+Merged (`e6a1cf26`; `object/` and `object_tables` from the branch, the branch's deletion of `cases/object` taken). Headless and Linux builds 0 warnings; finder 0; `data_check.py` PASS. Linux run to 9320 (Run at 7000, Right held from 8800, whip every 40): exit 0, no new stderr; Richter drawn in colour, whipping, at 9300 (`stage6-items/`). No candle or enemy reached yet, so no drop was seen.
+
+### Stage substeps, second try (`n-sound`, `d3eb342d`), 2026-12-02
+
+Merged (after reverting my revert of `91eabce9`). Headless and Linux builds 0 warnings; finder 0; `data_check.py` PASS (the duplicate readers are gone). Run at 7000 to 7600: exit 0, no new stderr.
+
+### The death step as the record's (`n-kernel`, `3a208761`), 2026-12-02
+
+Merged. Three builds 0 warnings; finder 0; `data_check.py` PASS. Death run (Right held from 8800, no whip, debug build): health 0 at u10343; pieces live ($0F slots) at u10500; `stage_field_89`=1 at u10574, stock 3→2 at u10575, `stage_field_80` 1→2→3→4 (u10671), then stays 4 to u12400, `game_mode` 05 throughout: the stage does not restart. Trace `death-after-fix-10300-12400.txt` (notes).
+
+### The route byte (`n-kernel`, `b7a874e2`), 2026-12-02
+
+Merged. Four builds 0 warnings; finder 0; `data_check.py` PASS. Boss run (Right and whip, to u9700): the boss (slot 25, kind $27) keeps health 3 and `hitbox_on` 2, states 7-9, at x $BA-$F4; the player's health $5C→$44. The boss was not killed, so the stage's exit (sub-mode 3, clear kind 4) was not reached. `boss-9000-9700.txt` (notes).
+
+### Stage 2 skeleton and slice A (`n-object`, `3b421b98`), 2026-12-02
+
+Merged and reverted. Builds (all four): 1 warning, `object/stage2_a.c:27:13: 'load_record_only' defined but not used [-Wunused-function]`. Finder 0; `data_check.py` PASS.
+
+### Stage 2 slices A and B and triggers (`n-object`, `04f8f6a1`), 2026-12-02
+
+Merged and reverted. Four builds: warnings `object/stage2_a.c:27 'load_record_only' defined but not used`, `object/stage2_b_raft.c:47 variable 'carry' set but not used`; link fails: `undefined reference to 'stage2_fall_and_clear_below'` (called at `stage2_b.c:281`; defined only on `claude/n-stage2c` and `n-stage2-b`). Finder 0; `data_check.py` PASS.
+
+### Stage 2 slice C (`n-stage2c`, branch tip `373bc1ef`), 2026-12-02
+
+Merged. Headless and Linux builds 0 warnings, links; finder 0; `data_check.py` PASS; Run at 7000 to 7600: exit 0, no new stderr (the kinds are not dispatched yet).

@@ -45,13 +45,22 @@ signature that did not match would not compile. The card's own `call_original_at
   `--psg-dir DIR` writes each case's log, if it has one, as `DIR/<unit>-<case>.psg`, the form `nativepce/tools/npce-check
   writes` reads (`music 60`, then `TICK REG VALUE` lines). No unit drives the sound driver yet (stage 4 does).
 - **Overlays resident from the disc's bytes.** `resident kernel` loads track 02's sectors 43 to 4A at $4000 to $7FFF
-  (banks 69, 6A; INVENTORY.md 1.1). `resident 0043-004A,0100` loads sectors from `overlay_sectors.csv` (generated into
-  `residency.gen.c`): each into its run bank at the 2 KB page its routines' run addresses lie in (the loader puts whole
-  sectors at 2 KB boundaries; the rule reproduces the kernel's seven). A sector whose routines cross a page (8 of 410:
-  01B9, 01BB, 01BD, 01BF, 01E1, 024E, 093F, 0F6C) or that is boot code in work RAM is **refused** with a message, so a
-  case that needs one must say where, in a way this table does not yet allow (not done). `resident_at` and `routine_at`
-  answer from `routines.gen.c`, every `@routine` tag that has a `@run` and an `abi_` wrapper: the routine whose bank is
-  mapped at that address and whose sector is resident.
+  (banks 69, 6A; INVENTORY.md 1.1). `resident stage:NN` (NN in hex: `stage:04`) makes resident every sector that
+  `docs/rondo/native/overlay_sectors.csv` files under a file whose name has `stageNN_` (the stage's object kinds, its
+  calls and its enemies: `stage04_objects_a.c`, `enemies_stage04_temp.c`...), and `file:TEXT` those filed under a file
+  with TEXT in its name (`file:richter`). `resident 0043-004A,0100` loads named sectors, and `resident 4D+12@75:8000` a
+  block laid end to end from an address (the sound driver's: sectors 4D to 58 in banks 75 to 77). Specs are joined by
+  commas: `resident kernel,stage:04`. **A token may be limited to banks**: `01B9-01C0@6D+6E`, `stage:04@70+71`, `file:richter@6D`
+  place only the rows of those banks (a sector the tags give two banks goes into one only), so several overlays that
+  share a sector's copies in other banks can be resident together without one overwriting another: the player overlay
+  (sectors 01B9 to 01C0, banks 6D and 6E) and a stage's (70 and 71) are `resident kernel,01B9-01C0@6D+6E,stage:04@70+71`. **Where a sector runs** is read from the record's own tags, exactly:
+  `@routine SSSS:OOO` with `@run BB:AAAA` puts the sector's first byte at AAAA less OOO in bank BB
+  (`gen_residency.py` writes one row for each sector, bank and base into `residency.gen.c`; a sector that runs in two
+  banks is placed in both; a sector whose tags disagree about a base is named in the table's comment). The banks are
+  not mapped by the loader here: a case says which are at which address (`map 5 70 6 71`: banks 70 and 71 at $A000 and
+  $C000, where the stage objects run). `resident_at` and `routine_at` answer from `routines.gen.c`: every `@routine`
+  tag that has a `@run` and an `abi_` wrapper, the routine whose bank is mapped at that address and whose sector is
+  resident. A sector with no tags, or boot code in work RAM, cannot be made resident (refused with a message).
 - **A case starts clean**: work RAM and the I/O page zero, the loaded banks as their sectors left them, the mapping default.
 
 ## The native side and the field map
@@ -127,7 +136,7 @@ case file or the setup.
    written to `build/rondo/unit/undefined.txt`); then the link line. If `gen_traps` prints `UNDEFINED name`, the machine's
    interface lacks something that is not a function with a prototype: report it, do not stub it. **If the record cannot
    be linked without editing it, stop and say why to the master session.**
-2. **Proof**, the harness's own planted-fault check:
+2. **Proof**, the harness's own planted-fault check (and stage residency):
    - `unit ProofMultiplyWrongNative: 4 cases, 2 pass, 2 differ, 0 reach outside, 0 unexpected`, with
      `as expected: differ [value=1234 word=100]: product: record 123400, native 0` and
      `as expected: differ [value=FFFF word=1FF]: product: record FEFE01, native FEFF01`
@@ -135,7 +144,14 @@ case file or the setup.
      `as expected: reach []: CardIsVersionOne (0046:4C6) reaches outside: vec_ex_getver (declared in syscard.h): ...`
    - `unit ProofReachPort: 1 cases, 0 pass, 0 differ, 1 reach outside, 0 unexpected`, with
      `... KernelAdpcmStat (0046:511) reaches outside: hardware port FF:180C read (the CD unit)`
-   - `unit_check: 6 cases in 3 units: 2 pass, 2 differ, 2 reach outside; 0 unexpected`, exit 0.
+   - `unit ProofStageResident: 4 cases, 4 pass, 0 differ, 0 reach outside, 0 unexpected`: with `resident stage:04` and
+     banks 70 and 71 mapped, four routines of `stage04_objects_a.c` and `_d.c` read the same four bytes from their run
+     addresses as the disc has at the sector and offset their tags give
+   - `unit ProofTwoOverlaysResident: 4 cases, 4 pass, 0 differ, 0 reach outside, 0 unexpected`: the player overlay
+     (`01B9-01C0@6D+6E`) and stage 04's (`stage:04@70+71`) resident together; with banks 6D and 6E mapped two player
+     routines read the disc's bytes, and with 70 and 71 mapped two stage routines do (neither overwrote the other)
+   - `unit ProofServiceSound: 3 cases, 2 pass, 1 differ, 0 reach outside, 0 unexpected` (logged services, below)
+   - `unit_check: 17 cases in 6 units: 12 pass, 3 differ, 2 reach outside; 0 unexpected`, exit 0.
 
    This is the proof that a wrong native routine is caught and a trapped reach is reported, not passed.
 3. **Math**, stage 3's `math` compared in full: `unit_check: 128214 cases in 11 units: 128214 pass, 0 differ, 0 reach
@@ -209,13 +225,92 @@ Built only when `native/rondo/src/audio` is in the tree (n-sound's branch, commi
 
 ## The stage 5 unit groups
 
-`cases/system/`, `cases/video/`, `cases/hud/` (`StageDemoPadStep`, against `hud/demo.c` only; the unit defines `pad_override`) and `cases/menu/` (the front end's object routines: `menu/object.c`, `scene_objects.c`, and `menu_unconverted.c`, whose stand-ins for `vram_*` and `glyph_object_step` mean the menu group is never linked with the real video area: only `video/raster_bands.c` is) hold a record-side file (`unit_system.c`, `unit_video.c`), a native-side file
+`cases/system/`, `cases/video/`, `cases/player/` (Richter's pad routines against `player/player_input.c`; the adapter defines `pad_held` and `pad_pressed`, so `system/pad.c` is never linked), `cases/hud/` (`StageDemoPadStep`, against `hud/demo.c` only; the unit defines `pad_override`) and `cases/menu/` (the front end's object routines: `menu/object.c`, `scene_objects.c`, and `menu_unconverted.c`, whose stand-ins for `vram_*` and `glyph_object_step` mean the menu group is never linked with the real video area: only `video/raster_bands.c` is) hold a record-side file (`unit_system.c`, `unit_video.c`), a native-side file
 (`unit_*_native.c`, native headers only), and a case file each, written by the stage 5 session. `build.py` builds a group
 when both its files are in the tree and adds the native sources it tests (`system/mode_state.c`, `system/channels.c`;
 `video/raster_bands.c`), defining `HAVE_SYSTEM` or `HAVE_VIDEO` for `run.c`, which then finds the units by name and lists
 them with `--list`. Run `unit_check native/checks/unit/cases/system/system.cases native/checks/unit/cases/video/video.cases`;
 every case must pass (what each compares is in the unit file's header; the routines the harness cannot run are in
 `cases/system/NOT_RUN.md`). The counts are the first run's to report.
+
+## The object units (`cases/object/`)
+
+For the object kinds of a stage (PLAN stage 6: every converted routine of the stage in the harness). The group is wired
+when `cases/object/unit_object.c` (record side, defines `object_units` and `object_unit_count`) and
+`cases/object/unit_object_native.c` (native headers only) are in the tree. **The group's native sources are listed in
+`cases/object/sources.txt`**, one path under `native/rondo/src` a line (`#` comments), so the writer adds a file to the
+group without editing `build.py`; a `cases/object/object_stubs.c` (native side) answers what those sources ask of an
+area the group does not link. The units follow the system and HUD groups': a unit stages the record's memory by the
+record's names, runs the record's `abi_Name`, reads its results; the native side runs on `g`; `compare_state` compares
+every field of the map.
+
+**A case names its stage** with the `resident` line before its cases, and says where the banks are:
+
+```
+unit KindBounceOffWalls
+resident kernel,stage:04          # the kernel, and every sector the csv files under a stage04_ file
+map 5 70 6 71                     # banks 70 and 71 at $A000 and $C000, where the stage objects run
+edges
+seed 7 5000
+```
+
+A routine reaches a routine of its own overlay through `routine_at`/`resident_at`, which answer from the sectors made
+resident; a routine of another stage's overlay is not there, so a call to it ends the case as "reaches outside". The
+stage overlay's own bank (`$6B` at $8000) is made resident by the same `stage:NN` where the csv files code there; map it
+with `map 4 6B`.
+
+## Logged services
+
+A routine of the game sometimes calls a service of the game's own that the harness cannot run and that is neither
+hardware nor the card: a sound request (`SoundCommand` drives the sound driver, in banks and ports no case holds). The case
+would end "reaches outside". Such a call is **logged instead, on both sides, and the two logs are compared in order**
+beside the fields (a difference is `service call N: record sound(22, ...), native sound(23)` or "record made N calls,
+native M"). The record's function is wrapped at link time (`-Wl,--wrap=SYMBOL`: its callers in other files reach a
+wrapper that logs the arguments and returns zero of its result type, and runs nothing: what a caller reads of the result,
+such as a struct's flags, is not modelled); the native function is answered by a stub that logs, unless a real native
+source defines it, in which case that runs. A group's own no-op stub of the same function is set aside in favour of
+the logging one (the build says so). A call made from the same file that defines the function is not wrapped, so a
+case that reaches it that way still ends "reaches outside", named. Hardware, the card and original code stay trapped.
+
+`services.csv` lists them (`id,record_symbol,record_log,native_symbol,native_log,what`; the log is up to four C
+expressions over the parameters `p0`, `p1`... of the wrapper or the stub, separated by `;`). To add one, add a row (the
+record's prototype is found in its headers, the native's in `native/rondo/src`'s, integer and bool parameters only) and
+tell the verifier. Logged now:
+
+| Service | Record routine | Native counterpart | What is logged |
+|---|---|---|---|
+| sound | `SoundCommand` (0043:393) | `sound_play(command)` | the command |
+| sound | `SoundStopAll` (0043:33F) | `sound_stop_all()` | $FF |
+| sound | (the record asks it as `SoundCommand($FE)`) | `sound_fade_music()` | $FE |
+| sound | (the record asks them as `SoundCommand($FD / $FC)`) | `sound_balance(second_table)` | $FD or $FC |
+
+| music_track | `CdPlayOnce` (0048:743) / `CdPlayRepeat` (0048:74D) | `music_track(entry, repeat)` | the entry and 0 or 1 |
+| music_track_again | `CdPlayAgain` (0048:74B) | `music_track_again()` | |
+| music_select | `CdSearchTrack` (0048:79E) | `music_track_select(entry)` | the entry |
+| music_pause | `vec_cd_pause` (the card's cd_pause, asked as a music request) | `music_pause()` | |
+| music_fade | `vec_cd_fade` (the card's cd_fade, asked as a music request) | `music_fade(kind)` | the kind |
+
+The two `vec_cd_*` rows are card entries logged because the game's music requests are the thing the native side
+replaces them with; every other card entry stays trapped.
+
+**Not logged, on purpose: script starts and list-channel starts** (`StartListChannelKind1/2/3`,
+`StartListChannel0Kind1/2`, `StartScriptSlot*`: the record's routines write the game's own memory and never reach
+outside). Their native forms (`list_channel_start(channel, kind, list)`, `script_slot_start(slot, kind, script)`) are
+real in `native/rondo/src/system/channels.c`: link that file into the group (`cases/<group>/sources.txt`: `system/channels.c`)
+and a case compares what they write, field by field, which is stronger than a log; a group's own no-op stub of them is set
+aside by the build. Not logged yet: the ADPCM calls (`AdpcmLoad`, `AdpcmPlayFromDisc`...).
+
+Proof: `ProofServiceSound` in `cases/proof.cases`: the record's `SoundCommand` against the native `sound_play`, three cases
+(two the same, one with a different command that must differ).
+
+## The player units and the stage map
+
+`cases/player/` units (Richter's routines: `player/*.c`) run with the player overlay resident, as above. The native
+routines that read the stage's map (`stage_tile_read`, in the object area) read it through `data_bank(b)`, which the
+harness answers over the machine's own memory (`native_data_bank.c`: native bank b is the machine's bank $68 + b, live), so
+the map a case staged for the record, in the bank the stage's map lies in, is the map the native routine reads, copied
+nowhere. `cases/player/sources.txt` (like `cases/object/sources.txt`) lists the native sources the group needs beyond
+`player/player_input.c`, one path under `native/rondo/src` a line.
 
 ## One duplicated name in the record
 
@@ -231,7 +326,9 @@ routine of either file reaches that file's own shim. Any other duplicated global
   the record's routine on its own stack (`ucontext`), switch out at `wait_interrupt` and back in when the case lets
   the interrupt "arrive", comparing at each wait; the native side has no wait states to compare against until a converter
   writes them (stage 5), so it waits for one.
-- **Sectors whose run range crosses a page** cannot be made resident by the table (8 of 410, listed above).
+- **Which sectors a stage's overlay holds** is taken from the files the csv files them under (`stage:NN`): data sectors
+  that carry no filed routine (a stage's tables) are not in the csv and are not made resident by it; a case that needs one
+  names it by sector (`resident stage:04,07E0`).
 - **Only the math has units.** Every converted routine gets its unit, with its adapter, as it lands; the adapters are
   small (the math's are 15 to 25 lines each) and are the converter's to write beside the routine.
 - **Voice events**: logged and writable, not yet compared (stage 4: the record's driver and the native music code

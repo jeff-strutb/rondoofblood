@@ -39,16 +39,8 @@
 #define WALK_ON_X 0xF0
 #define SOUND_LEAVE 0x8C
 
-static void not_converted(const char *name)
-{
-    static unsigned said;
-
-    if (said++ < 8)
-        fprintf(stderr, "rondo: %s (the stage flow) is not converted yet\n", name);
-}
-
 /* @routine 0255:067 ClearScrollSpeeds: every layer's scroll stopped. */
-static void scroll_speeds_off(void)
+void stage_scroll_speeds_off(void)
 {
     for (unsigned i = 0; i < SCROLL_ENTRIES; i++) {
         g.speed_x[i] = 0;
@@ -57,7 +49,7 @@ static void scroll_speeds_off(void)
 }
 
 /* @routine 024D:66A StageSectionNext: the stage on to its next section: g.stage_field_82 counted on and g.stage_field_83 from the order. */
-static void section_next(void)
+void stage_section_next(void)
 {
     const uint8_t *order = stage_at(SECTION_ORDER);
 
@@ -111,8 +103,8 @@ static WaitRun fall_done(uint8_t pad)
 /* @routine 024D:373 StageFallPose: the player's animation 0 and its sound, the fall's step counted on. */
 static void fall_pose(void)
 {
-    player_animation_set(0);
-    player_animation_sound();
+    stage_player_animation_set(0);
+    stage_player_animation_sound();
     g.fall_step++;
 }
 
@@ -120,13 +112,13 @@ static void fall_pose(void)
    step counts on; else his landing. */
 static void fall_land(bool right, uint8_t limit)
 {
-    player_animation_tick();
-    player_animation_sound();
+    stage_player_animation_tick();
+    stage_player_animation_sound();
     if (g.objects[0].x_hi != 0 && (right ? g.objects[0].x_lo >= limit : g.objects[0].x_lo < limit)) {
         g.fall_step++;
         return;
     }
-    player_object_apply_velocity();
+    stage_player_apply_velocity();
 }
 
 /*
@@ -196,10 +188,10 @@ WaitRun stage_sub_entrance(void)
     at = 0;
     if (g.game_sub_mode != 1)
         return WAIT_DONE;
-    run = player_move();
+    run = stage_player_move();
     if (run == WAIT_ON)
         return run;
-    player_clear_others_keep_whip();
+    stage_player_clear_others();
     stage_objects_set_up();
     return WAIT_DONE;
 }
@@ -230,7 +222,7 @@ static WaitRun restart_in_place(void)
             return run;
         stage_spawn_rows01();
         g.stage_start = 2;
-        player_start();
+        stage_player_start_character();
         stage_objects_set_up();
         g.fade_active = 0;
         g.paused = 0;
@@ -242,13 +234,13 @@ static WaitRun restart_in_place(void)
 }
 
 /* @routine 024D:448 StageShowStartFrame: the player's frame by character (the overlay's table), then his animation's sound. */
-static void show_start_frame(void)
+void stage_show_start_frame(void)
 {
     const uint8_t *frames = stage_at(START_FRAMES);
 
     if (frames)
         g.objects[0].frame = frames[g.character & 1];
-    player_animation_sound();
+    stage_player_animation_sound();
 }
 
 /* The announcer's object, the camera and the scroll with the objects, as the cleared stage's steps run them. */
@@ -281,12 +273,13 @@ static WaitRun cleared_finish(void)
         run = stage_tick();
         if (run == WAIT_ON)
             return run;
+        stage_fade_timer();                         /* StageClearedFinishByStep: the tick, then the fade timer ($8178) */
         at = 1;
     }
     switch (g.stage_field_85) {
     case 0:
-        show_start_frame();
-        run = player_objects();
+        stage_show_start_frame();
+        run = stage_player_objects();
         if (run == WAIT_ON)
             return run;
         g.step_x_hi[0] = 1;
@@ -298,7 +291,7 @@ static WaitRun cleared_finish(void)
         if (run == WAIT_ON)
             return run;
         if (g.scroll_x_hi[0] == SCROLL_END_SCREEN) {
-            scroll_speeds_off();
+            stage_scroll_speeds_off();
             g.step_x_hi[0] = 0;
             g.step_x_lo[2] = 0;
             sound_play(SOUND_LEAVE);
@@ -306,7 +299,7 @@ static WaitRun cleared_finish(void)
         }
         break;
     case 1:
-        run = player_objects();
+        run = stage_player_objects();
         if (run == WAIT_ON)
             return run;
         run = scroll_and_objects();
@@ -319,10 +312,13 @@ static WaitRun cleared_finish(void)
         break;
     case 2:
         g.objects[0].work_e = 0xB8;
-        run = player_frame();
+        run = stage_player_frame();
         if (run == WAIT_ON)
             return run;
-        run = player_objects();
+        run = player_camera_frame();                /* JSR VecPlayerAndCameraFrame (024D:640 to 649) */
+        if (run == WAIT_ON)
+            return run;
+        run = stage_player_objects();
         if (run == WAIT_ON)
             return run;
         run = stage_camera_step();
@@ -336,7 +332,7 @@ static WaitRun cleared_finish(void)
             g.objects[0].work_e = 0;
             g.hit_attack_flags = 0;
             g.objects[0].work_f = 0;
-            section_next();
+            stage_section_next();
             g.clear_kind = 0;                        /* and the stage restarted in place */
             g.objects[0].frame = 0;
         }
@@ -358,12 +354,13 @@ static WaitRun cleared_leave(void)
     WaitRun run;
 
     sound_stop_all();
-    run = player_move();
+    run = stage_player_move();
     if (run == WAIT_ON)
         return run;
-    player_clear_others_keep_whip();
+    stage_player_clear_others();
     if (g.stage_field_8c & 0x7F) {
-        g.mode_done++;                               /* StageLeaveByRoute */
+        g.stage_field_8c &= 0x7F;                    /* StageLeaveByRoute keeps the route (A, its low bits) in the byte */
+        g.mode_done++;
         g.display_delay = 2;
         g.objects[0].frame = 0;
         return WAIT_DONE;
@@ -373,7 +370,7 @@ static WaitRun cleared_leave(void)
     g.objects[0].work_e = 0;
     g.hit_attack_flags = 0;
     g.objects[0].work_f = 0;
-    section_next();
+    stage_section_next();
     g.clear_kind = 0;
     g.objects[0].frame = 0;
     return WAIT_DONE;
@@ -386,6 +383,7 @@ static WaitRun cleared_leave(void)
  */
 WaitRun stage_sub_cleared(void)
 {
+    g.wave_counter++;                           /* the frame counted before the way out (INC zWaveCounter, 024D:400) */
     switch (g.clear_kind) {
     case CLEAR_RESTART:
         return restart_in_place();
@@ -394,11 +392,9 @@ WaitRun stage_sub_cleared(void)
     case CLEAR_LEAVE:
         return cleared_leave();
     case CLEAR_WALK:
-        not_converted("StageClearedWalkByStep");
-        return WAIT_DONE;
+        return stage_cleared_walk();
     default:
-        not_converted("StageClearedDoorByStep");
-        return WAIT_DONE;
+        return stage_cleared_door();
     }
 }
 
@@ -418,7 +414,7 @@ static void stock_wait(void)
  * to be ready first). Then, with the game running, the mode is counted done; otherwise the raster effect is cleared, the display
  * delay set to 2 and the sub-mode cleared (the stage starts again).
  */
-static void enter_stage_state(void)
+void stage_state_enter(void)
 {
     g.stage_field_83 = g.stage_field_86;
     g.stage_start = 0;
@@ -444,10 +440,15 @@ static void enter_stage_state(void)
 WaitRun stage_sub_death(void)
 {
     static uint8_t at;
+    static uint8_t counted;
     WaitRun run;
 
     switch (at) {
     case 0:
+        if (!counted) {
+            g.wave_counter++;                       /* the frame counted first (INC zWaveCounter, 024D:7A1) */
+            counted = 1;
+        }
         run = stage_tick();
         if (run == WAIT_ON)
             return run;
@@ -456,13 +457,13 @@ WaitRun stage_sub_death(void)
     case 1:
         if (g.stage_field_80 != 3) {
             g.time_slow_mode = 3;
-            run = player_objects();
+            run = stage_camera_step();              /* $80BF; the player's objects are not run here: they would empty the death's pieces */
             if (run == WAIT_ON)
                 return run;
-            run = objects_run();
+            run = scroll_and_objects();             /* $8A4F StepScrollAndRunObjects */
             if (run == WAIT_ON)
                 return run;
-            run = objects_hit_tests();
+            run = objects_hit_tests();              /* $93F8 */
             if (run == WAIT_ON)
                 return run;
             g.time_slow_mode = 0;
@@ -470,24 +471,25 @@ WaitRun stage_sub_death(void)
         at = 2;
         /* fall through */
     default:
-        run = player_move();
+        run = stage_player_move();
         if (run == WAIT_ON)
             return run;
         break;
     }
     at = 0;
+    counted = 0;
     switch (g.stage_field_80) {
     case 0:
-        player_leap_clearing_others();
-        player_animation_sound();
+        stage_player_death_leap();
+        stage_player_animation_sound();
         g.stage_field_80++;
         break;
     case 1: {
         uint8_t frame = g.objects[0].frame;
 
-        player_death_objects();
+        stage_player_death_objects();
         if (frame != g.objects[0].frame)
-            player_animation_sound();
+            stage_player_animation_sound();
         if (g.stage_field_89)
             g.stage_field_80++;
         break;
@@ -515,7 +517,7 @@ WaitRun stage_sub_death(void)
             g.stage_field_80++;
         break;
     case 4:
-        enter_stage_state();
+        stage_state_enter();
         break;
     case 5:
         if (g.stock == 0)

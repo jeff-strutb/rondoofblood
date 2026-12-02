@@ -7,6 +7,7 @@
 #include <string.h>
 
 #include "audio/audio.h"
+#include "system/dev_start.h"
 #include "system/frame.h"
 #include "system/mode.h"
 #include "system/scene.h"
@@ -64,4 +65,10 @@ void game_start(void)
     adpcm_load(ADPCM_MENU);
     g.music_wanted = MUSIC_NONE;
     g.idle_flag = 0;
+    if (dev_start_enabled()) {                      /* RONDO_START_STAGE: past the opening, the title and the file menu, straight to the stage load */
+        screen_size_set(5);                          /* as the boot mode leaves it: the 64 x 64 map */
+        g.character_loaded = 0xFF;
+        g.display_delay = 4;
+        mode_set(MODE_STAGE_LOAD);
+    }
 }

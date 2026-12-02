@@ -806,3 +806,7 @@ Merged and reverted. Headless and Linux builds fail: `src/object/probe.c:54:27: 
 ### Residency from the record's tags, the object group (`n-harness`, `e0d75435`), 2026-12-02
 
 Merged. `build.py` exit 0 (29 native files, 26 harness files). `proof.cases`: `unit ProofStageResident: 4 cases, 4 pass, 0 differ, 0 reach outside, 0 unexpected`, `unit_check: 10 cases in 4 units: 6 pass, 2 differ, 2 reach outside; 0 unexpected`, exit 0; math 128214; sound 1494/1494; system+video+menu+hud+player `273332 pass`; `cases/object/object.cases` (the `n-data` group wired): `93874 cases in 12 units: 93874 pass, 0 differ, 0 reach outside` (ClearObjectExceptPlace 5072, ApplyVelocityX/Y 11647 each, ApplyVelocity 12512, NegateVelocityX/Y 6170 each, CopyObjectPlace and StartObjectAtPlace 10184 each, FindFreeSlotFrom30/20/50 5072 each).
+
+### Stage ending step and the second spawn pair (`n-kernel`, `c8096f67`), 2026-12-02
+
+Merged (`system/stage_ending.c`, `stage_spawn_rows_34`). Builds 0 warnings both, finder 0, `data_check.py` PASS, harness (`build.py` exit 0, 29 native files): proof 10 cases (6 pass, 2 differ, 2 reach outside, 0 unexpected), math 128214, sound 1494/1494, system+video+menu+hud+player+object `367206 cases in 47 units: all pass`.

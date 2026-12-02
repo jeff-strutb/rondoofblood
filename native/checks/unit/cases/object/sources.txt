@@ -2,3 +2,4 @@
 # by build.py already; object_stubs.c answers the rest.
 object/object.c
 object/stage1_kinds.c
+system/channels.c

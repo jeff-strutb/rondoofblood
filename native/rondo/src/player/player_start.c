@@ -218,3 +218,14 @@ void player_apply_move_and_push(void)
     player_lift_by_column(0);
     g.player_field_ca = 0;
 }
+
+/*
+ * @routine 01B9:027 RichterApplyMoveAndPushGoTo ($A027, the play step's last call)
+ * WHAT IT DOES: The stage flow's entry for the move after the frame: player_apply_move_and_push.
+ * WAITS: no.
+ */
+WaitRun player_move(void)
+{
+    player_apply_move_and_push();
+    return WAIT_DONE;
+}

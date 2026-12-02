@@ -55,6 +55,10 @@ static void dispatch(unsigned slot)
     /* slice 2: the kinds of the objects' overlay at 07DC and 07DD ($B9xx to $C7xx) */
     case 0x23: stage4_kind_23(slot); break;
     case 0x24: stage4_kind_24(slot); break;
+    case 0x26: stage4_kind_26(slot); break;
+    case 0x27: stage4_kind_27(slot); break;
+    case 0x2A: stage4_kind_2a(slot); break;
+    case 0x2B: stage4_kind_2b(slot); break;
     /* slice 3: the kinds of the objects' overlay at 07DE, $C829 to $D01C (the ghost and ghoul, the bat, the bone, the chain) */
     case 0x2D: stage4_kind_2d(slot); break;
     case 0x2E: stage4_kind_2e(slot); break;

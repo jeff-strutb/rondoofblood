@@ -1039,3 +1039,33 @@ background band's scroll itself (the carriage), scripts the player's pose
 and position, holds back two spawn rows until its fourth state, and its
 objects load graphics during play (lists $81, $83-$86). Its raster effect
 is $0C, five bands.
+
+## 15. Two open items of 13 and 14, settled as far as reading goes (2026-12-01)
+
+**The colour change (effects $08, $0E, $17, $19, $1D).** The step
+(`raster.s`, RasterEffect8's second part) first reads sprite palette 0's
+15 colours, 26 CPU cycles each (390), then writes $0007 to all 15, 16
+cycles each (240), then writes the control register. A PC Engine line is
+455 CPU cycles: the 15 colours change one after another across about half
+a scanline, most of a line after the interrupt, so the original's change
+is torn within a line and no per-line mechanism reproduces it pixel for
+pixel. The SNES cannot write colours safely while a line is drawn (the PPU
+holds the colour address), so the port changes them in horizontal blank by
+HDMA: one channel sets the colour address, each further channel writes one
+colour, 7 colours a line with all eight channels and 5 beside a scroll and
+a sprite-layer channel: the 15 over three blanks. Which SNES sprite
+palette is written is the one the run-time assignment gave the original's
+palette 0. The lines the three blanks sit on are chosen when the picture
+is proved in step 4, against the emulator's rows; the screenshots held
+here have no sprite of palette 0 across the line to measure from.
+
+**Stage $0C's load in mid-play (scene $5E).** Neither the mode's code
+(`game_mode.s`, ModeStage) nor the scene loader turns the display off; the
+loader waits on the drive with the picture standing. Replayed from the
+disc, the scene runs 5 lists and writes 20,224 words of video memory: 316
+cells, all in the sprite area. At section 12's 32 cells a vertical blank
+that is 10 frames on the SNES with the screen on, against the original's
+disc read of some 70 sectors; loaded into tables not then shown and
+switched in, nothing shows part-loaded. That the original's picture
+stands for longer than 10 frames is from the read's size, not measured: no
+recording reaches the event.

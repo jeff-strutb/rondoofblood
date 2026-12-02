@@ -16,10 +16,15 @@ void split_plan_send(void);
 
 /* For the raster effects of the later stages (each in its owner's file, called from split_plan_begin): band `band` of the game's scroll holds
    from picture line `line` on; the picture line of a compare value (compare less 64); the working band (band 8) takes band `x_from_band`'s X
-   and the given Y (low, high); and the background switched off from `line` (on the last band written there, or a new entry carrying its scroll). */
+   and the given Y (low, high); and the background layer switched off from `line`. */
 void split_band_from(uint32_t line, unsigned band);
 uint32_t split_line_of_compare(unsigned compare);
 void split_work_band(unsigned x_from_band, uint8_t y_lo, uint8_t y_hi);
 void split_layer_off_from(uint32_t line);
+/* The sprites off or on from `line` (the VDC control's bit 6, which the handlers cleared and set), a palette entry changed (field
+   NPCE_LINE_PALETTE + entry), or any other change by line: api.md 3.6. */
+void split_sprites_off_from(uint32_t line);
+void split_sprites_on_from(uint32_t line);
+void split_line_event(uint32_t line, int field, int32_t value);
 
 #endif

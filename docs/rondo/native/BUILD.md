@@ -956,3 +956,7 @@ Merged. Four builds 0 warnings; finder 0; `data_check.py` PASS.
 ### Stage 4 slice 2, parts 2-5 (`n-stage2c`, `368f581a`), 2026-12-02
 
 Merged. Four builds 0 warnings; finder 0; `data_check.py` PASS (`stage4_bounce_off_walls_high` is slice 1's routine; no duplicate symbol).
+
+### Mode screens and the continue screen (`n-sound`, `a6d11830`), 2026-12-02
+
+Merged and reverted. All four builds fail to compile `menu/cutscene.c`: `system/pad.h:16:17: error: expected identifier before numeric constant` (pad.h's macro `PAD_I` is also an enumerator name in `cutscene.c`'s enum), then 42 follow-on errors in `cutscene.c` (`TIMER_LOW`, `COUNTER_START`, `TIMER_HIGH`, `SCENE_OBJECTS`, `OPERAND`, `PLACE_X_LO`, ... undeclared).

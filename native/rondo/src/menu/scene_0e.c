@@ -223,7 +223,7 @@ static const CutsceneKind KINDS[] = {
     0, 0, play_list_once, slide_for_count, bands_b, bands_a, steps_b, rise_scroll, steps_a
 };
 
-static const CutsceneScene SCENE = { CUTSCENE_0E, KINDS, sizeof KINDS / sizeof KINDS[0], begin, false, 0 };
+static const CutsceneScene SCENE = { CUTSCENE_0E, KINDS, sizeof KINDS / sizeof KINDS[0], begin };
 
 /*
  * @routine 1E61:000 Scene0EStep

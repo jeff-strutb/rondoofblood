@@ -9,7 +9,6 @@
 #include "audio/audio.h"
 #include "data/system_tables.h"
 #include "system/mode.h"
-#include "system/mode_screens.h"
 #include "system/overlay.h"
 #include "system/pad.h"
 #include "system/reset.h"
@@ -216,6 +215,23 @@ static WaitRun mode_attract_play(void)
     return WAIT_DONE;
 }
 
+/* A mode of play or after: not converted yet (stages 6 and 7). */
+static WaitRun mode_play(const char *name)
+{
+    static uint32_t seen;
+    unsigned mode = g.game_mode % 32;
+
+    if (!(seen >> mode & 1u)) {
+        seen |= 1u << mode;
+        fprintf(stderr, "rondo: %s is not converted yet (stage 6 or 7): the mode does nothing\n", name);
+    }
+    return WAIT_DONE;
+}
+
+static WaitRun mode_dead(void) { return mode_play("ModeDead"); }
+static WaitRun mode_game_over_wait(void) { return mode_play("ModeGameOverWait"); }
+static WaitRun mode_screen(void) { return mode_play("ModeScreen"); }
+static WaitRun mode_ending(void) { return mode_play("ModeEnding"); }
 
 /*
  * @routine 0045:105 FrameModeDispatch

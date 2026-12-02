@@ -15,7 +15,8 @@ enum {
     OVERLAY_BYTES = 12 * 2048,
     BASE = 0x8000,
     SCENES_KEPT = 8,
-    NONE = 0
+    NONE = 0,
+    DRIFTERS_5C = 0x8284            /* scene $5C's five objects that drift left (their slots, a byte each) */
 };
 
 /* Where one overlay's tables lie, in its run addresses. */
@@ -110,4 +111,9 @@ const uint8_t *cutscene_frame_list(unsigned scene, unsigned list)
 uint8_t cutscene_slide_speed(unsigned scene, unsigned part, unsigned argument)
 {
     return byte_at(scene, layout_of(scene)->speeds[part & 3] + argument);
+}
+
+uint8_t cutscene_5c_drifter(unsigned index)
+{
+    return byte_at(CUTSCENE_5C, DRIFTERS_5C + index);
 }

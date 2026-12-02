@@ -32,4 +32,7 @@ const uint8_t *cutscene_frame_list(unsigned scene, unsigned list);
    3 Y high). */
 uint8_t cutscene_slide_speed(unsigned scene, unsigned part, unsigned argument);
 
+/* Scene $5C's drifting objects: the slot of drifter `index` (0 to 4). */
+uint8_t cutscene_5c_drifter(unsigned index);
+
 #endif

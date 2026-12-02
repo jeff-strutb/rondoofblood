@@ -42,6 +42,9 @@ void cutscene_slide_for_count(unsigned scene, unsigned object);
 const Overlay *cutscene_overlay(uint8_t scene);
 
 /* Each overlay's one call of the scene (its entry 0). */
+WaitRun scene_0a_step(void);
 WaitRun scene_0c_step(void);
+WaitRun scene_0e_step(void);
+WaitRun scene_5c_step(void);
 
 #endif

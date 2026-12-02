@@ -14,31 +14,20 @@
 #include "data/video_tables.h"
 #include "system/state.h"
 #include "video/raster.h"
-#include "video/raster_more.h"
 #include "video/video.h"
 
 #define WORK_BAND 8                     /* band 8 of the tables: where most effects build their next scroll */
 #define COMPARE_BASE 64                 /* the compare is the picture's line plus this (api.md 3.6) */
-#define PLAN_MAX 160                    /* the most bands an effect writes (effect 26's $70 steps are the most) */
-#define EVENT_MAX 48                    /* the most other changes by line an effect makes (the sprite palette's 15 colours twice) */
+#define PLAN_MAX 16                     /* the most bands an effect writes (effect 8's steps are the most) */
 
 typedef struct Band {
     uint32_t line;                      /* the picture's line from which the scroll holds */
     int32_t x, y;
+    uint8_t layer_off;                  /* the background switched off from this line (the effect's handler cleared its enable) */
 } Band;
 
 static Band plan[PLAN_MAX];
 static unsigned plan_count;
-
-/* The other changes an effect's handler made by line: the sprites or the layer off and on, palette entries. */
-typedef struct Event {
-    uint32_t line;
-    int field;
-    int32_t value;
-} Event;
-
-static Event events[EVENT_MAX];
-static unsigned event_count;
 
 /* A band of the tables: its scroll as the controller's registers hold it (BXR 10 bits, BYR 9 bits). */
 static int32_t band_x(unsigned band)
@@ -58,6 +47,7 @@ static void band_from(uint32_t line, unsigned band)
         plan[plan_count].line = line;
         plan[plan_count].x = band_x(band);
         plan[plan_count].y = band_y(band);
+        plan[plan_count].layer_off = 0;
         plan_count++;
     }
 }
@@ -184,13 +174,12 @@ static void effect_21(uint32_t first)
     g.band_bgy_lo[WORK_BAND] = 0xC7;                    /* the same X from band 0, the last band's Y */
     band_from(0x107u - COMPARE_BASE, WORK_BAND);
     if (g.raster_stage == 3)
-        split_sprites_off_from(0x107u - COMPARE_BASE);       /* the handler cleared the VDC's sprite enable (bit 6 of its control) */
+        plan[plan_count - 1].layer_off = 1;
 }
 
 void split_plan_begin(uint8_t effect, uint8_t first_line)
 {
     plan_count = 0;
-    event_count = 0;
     switch (effect) {
     case 0:
         break;
@@ -210,8 +199,7 @@ void split_plan_begin(uint8_t effect, uint8_t first_line)
         effect_21(first_line);
         break;
     default:
-        if (!raster_more(effect, first_line))
-            unconverted("RasterEffect", effect);
+        unconverted("RasterEffect", effect);
         break;
     }
 }
@@ -221,9 +209,9 @@ void split_plan_send(void)
     for (unsigned i = 0; i < plan_count; i++) {
         npce_line(plan[i].line, NPCE_LINE_SCROLL_X, plan[i].x);
         npce_line(plan[i].line, NPCE_LINE_SCROLL_Y, plan[i].y);
+        if (plan[i].layer_off)
+            npce_line(plan[i].line, NPCE_LINE_LAYER_ON, 0);
     }
-    for (unsigned i = 0; i < event_count; i++)
-        npce_line(events[i].line, (npce_line_field)events[i].field, events[i].value);
 }
 
 /* ---- what a stage's own raster effect needs to write its plan (the effects of the stages past the first are in system/ files of
@@ -248,29 +236,16 @@ void split_work_band(unsigned x_from_band, uint8_t y_lo, uint8_t y_hi)
     g.band_bgy_hi[WORK_BAND] = y_hi;
 }
 
-void split_line_event(uint32_t line, int field, int32_t value)
-{
-    if (event_count < EVENT_MAX) {
-        events[event_count].line = line;
-        events[event_count].field = field;
-        events[event_count].value = value;
-        event_count++;
-    }
-}
-
-/* The sprites off from `line` on: the handlers' "background off" cleared bit 6 of the VDC's control, which is the sprite enable (bit 7 is the
-   background's; the record's raster.c names it the background's). */
-void split_sprites_off_from(uint32_t line)
-{
-    split_line_event(line, NPCE_LINE_SPRITES_ON, 0);
-}
-
-void split_sprites_on_from(uint32_t line)
-{
-    split_line_event(line, NPCE_LINE_SPRITES_ON, 1);
-}
-
 void split_layer_off_from(uint32_t line)
 {
-    split_line_event(line, NPCE_LINE_LAYER_ON, 0);
+    if (plan_count == 0)
+        return;
+    if (plan[plan_count - 1].line == line) {
+        plan[plan_count - 1].layer_off = 1;
+    } else if (plan_count < PLAN_MAX) {
+        plan[plan_count] = plan[plan_count - 1];
+        plan[plan_count].line = line;
+        plan[plan_count].layer_off = 1;
+        plan_count++;
+    }
 }

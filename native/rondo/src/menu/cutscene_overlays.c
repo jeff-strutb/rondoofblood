@@ -5,6 +5,8 @@
 #include "menu/cutscene.h"
 #include "menu/menu.h"
 
+#define CUTSCENE_02 0x02
+#define CUTSCENE_03 0x03
 #define CUTSCENE_0A 0x0A
 #define CUTSCENE_0B 0x0B
 #define CUTSCENE_0C 0x0C
@@ -13,6 +15,11 @@
 #define CUTSCENE_0E 0x0E
 #define CUTSCENE_0F 0x0F
 #define CUTSCENE_0D 0x0D
+
+static const Overlay overlay_02 = {
+    { scene_02_step, 0, 0, 0, 0 },
+    { effects_frame, list_channels_frame, 0 }
+};
 
 static const Overlay overlay_0a = {
     { scene_0a_step, 0, 0, 0, 0 },
@@ -37,6 +44,9 @@ static const Overlay overlay_0c = {
 const Overlay *cutscene_overlay(uint8_t scene)
 {
     switch (scene) {
+    case CUTSCENE_02:
+    case CUTSCENE_03:
+        return &overlay_02;
     case CUTSCENE_0A:
     case CUTSCENE_0B:
         return &overlay_0a;

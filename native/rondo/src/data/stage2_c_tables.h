@@ -2,8 +2,8 @@
  * stage2_c_tables.h: the tables of stage 2's objects of slice C (the record's src/rondo/object/stage02_objects_e.c, _f.c
  * and _g.c, runs $C82A to $D845), read from the stage's object overlay as its scenes loaded it.
  *
- * The overlay's object code and tables run at $A000 to $DFFF: two banks, the first (game bank 8) at $A000 and the second
- * (game bank 9) at $C000. Every table below lies where the original's code read it, at the address it read it at; a
+ * The overlay's object code and tables run at $A000 to $DFFF, in the banks the stage's scenes loaded (object_tables.h
+ * overlay_bytes reads them). Every table below lies where the original's code read it, at the address it read it at; a
  * reader says which routine reads it. A frame list is given as a pointer (the pairs of a hold in frames and a frame,
  * ended by a hold of 0) for object_step_frames.
  */
@@ -12,9 +12,6 @@
 
 #include <stdbool.h>
 #include <stdint.h>
-
-/* Binds the readers to the two banks of the object overlay: `first` is the bank mapped at $A000, `second` at $C000. */
-void stage2_c_tables_bind(const uint8_t *first, const uint8_t *second);
 
 /* ---- the broken pieces (kind $42, PieceObjectInit051B and BreakPieceByHits051B) ---- */
 /* The bytes of a piece record (PieceRecords051A, $B07F: sixteen bytes by the piece's place): `offset` is -1 for the hits it

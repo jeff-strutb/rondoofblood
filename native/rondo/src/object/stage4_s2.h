@@ -18,7 +18,10 @@ void stage4_kind_2b(unsigned slot);     /* @routine 07DD:186 CheckHeadThenByStat
 
 void stage4_kind_28(unsigned slot);     /* @routine 07DD:40D SpawnWhenSlotsFree07DD */
 void stage4_kind_29(unsigned slot);     /* @routine 07DD:45D ByState07DAC45D */
-void stage4_kind_2c(unsigned slot);     /* @routine 07DD:2AB CountHitsThenByState07DD */
+void stage4_kind_2c(unsigned slot);
+void stage4_kind_30(unsigned slot);     /* @routine 07DD:586 EmitAfterWait07DD */
+void stage4_kind_31(unsigned slot);     /* @routine 07DD:5EB StepThenByState07DDC5EB */
+void stage4_kind_33(unsigned slot);     /* @routine 07DD:6E1 HitThenByState07DDC6E1 */     /* @routine 07DD:2AB CountHitsThenByState07DD */
 /* @routine 07DD:25F SwingAroundNextAndSound07DD: state 2 of kind $2B. */
 void stage4_swing_around_next_and_sound(unsigned slot);
 

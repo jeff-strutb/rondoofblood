@@ -32,6 +32,13 @@
 #define WALK_SPEEDS 0xC4EAu
 #define WALK_LISTS 0xC544u
 #define SPARK_LIST 0xC573u
+#define EMIT_WAITS 0xC5E7u
+#define STEP_LIST 0xC610u
+#define CHAIN_POWERS 0xC740u
+#define RIDER_PLACES 0xC7A9u
+#define BOUNCE_SPEEDS 0xC7E3u
+#define RAISE_LIST 0xC8BCu
+#define HOMING_LIST 0xC922u
 
 static uint8_t byte_at(unsigned address)
 {
@@ -176,4 +183,39 @@ const uint8_t *stage4_walk_list(uint8_t row)
 const uint8_t *stage4_spark_list(void)
 {
     return overlay_bytes(SPARK_LIST);
+}
+
+uint8_t stage4_emit_wait(uint8_t row, unsigned k)
+{
+    return byte_at(EMIT_WAITS + row + k);
+}
+
+const uint8_t *stage4_step_list(void)
+{
+    return overlay_bytes(STEP_LIST);
+}
+
+uint8_t stage4_chain_power(uint8_t link)
+{
+    return byte_at(CHAIN_POWERS + link);
+}
+
+uint8_t stage4_rider_place(uint8_t argument)
+{
+    return byte_at(RIDER_PLACES + argument);
+}
+
+uint16_t stage4_bounce_speed(uint8_t row)
+{
+    return word_at(BOUNCE_SPEEDS + row);
+}
+
+const uint8_t *stage4_raise_list(void)
+{
+    return overlay_bytes(RAISE_LIST);
+}
+
+const uint8_t *stage4_homing_list(void)
+{
+    return overlay_bytes(HOMING_LIST);
 }

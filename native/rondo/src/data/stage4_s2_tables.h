@@ -41,4 +41,13 @@ uint16_t stage4_walk_speed(uint8_t row);                /* $C4EA (WalkOnLanding0
 const uint8_t *stage4_walk_list(uint8_t row);           /* the list the word at $C544 + row names (WalkUntilNearSlot4D07DD), row = argument doubled */
 const uint8_t *stage4_spark_list(void);                 /* $C573 (SparkOnFirstScreen07DD) */
 
+/* ---- the emitter, the entering part, the chain and the rider (kinds $30, $31, $33; stage04_objects_e.c and _f.c) ---- */
+uint8_t stage4_emit_wait(uint8_t row, unsigned k);      /* $C5E7 (EmitAfterWait07DD): a word by number (k 0 low, 1 high), row doubled */
+const uint8_t *stage4_step_list(void);                  /* $C610 (StepList07DDC610) */
+uint8_t stage4_chain_power(uint8_t link);               /* $C740 (BreakChainOnHit07DD): the attack power by link */
+uint8_t stage4_rider_place(uint8_t argument);           /* $C7A9 (StopAtPlaceOfRider07DD): the X to stop at, by argument */
+uint16_t stage4_bounce_speed(uint8_t row);              /* $C7E3 (BounceToRest07DD): the Y speed word by bounce, row doubled */
+const uint8_t *stage4_raise_list(void);                 /* $C8BC (RaiseSixSegments07DE) */
+const uint8_t *stage4_homing_list(void);                /* $C922 (HomingOnPlayer07DE) */
+
 #endif

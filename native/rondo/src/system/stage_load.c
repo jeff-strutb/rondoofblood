@@ -8,6 +8,7 @@
 #include "data/data.h"
 #include "system/overlay.h"
 #include "system/reset.h"
+#include "system/layers.h"
 #include "system/scene.h"
 #include "system/stage.h"
 #include "system/state.h"
@@ -133,6 +134,7 @@ WaitRun stage_load(void)
         music_track_select(stage_cd_track(index, secret));
         overlay_set(stage_overlay());               /* from here the frame is the stage's */
         objects_stage_bind(index, secret);              /* the object core binds its tables to the stage's banks */
+        layers_select(g.stage);                         /* the camera's tables are those of this stage's overlay */
         stage_effect_select(g.stage);                   /* and the effect and list channel steps read this stage's copy of their code */
         at = 0;
     }

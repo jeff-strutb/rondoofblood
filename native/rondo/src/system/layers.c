@@ -3,6 +3,7 @@
  */
 #include <string.h>
 
+#include "data/camera_tables.h"
 #include "data/data.h"
 #include "system/layers.h"
 #include "system/scene.h"
@@ -12,9 +13,6 @@
 /* The first stage's camera overlay (bank 7 above the RAM base, run at $A000): its tables, by the addresses its code read them at. */
 #define CAMERA_BANK 7
 #define CAMERA_BASE (40u * 1024u)
-#define OFFSET_TABLE 0xA780u            /* the scroll X plus an offset: low bytes of two words, then their high bytes */
-#define BLOCK_BITMAPS 0xAAACu           /* a screen map byte picks 8 bytes here: the bank bit of each of the screen's 64 blocks */
-#define BLOCK_NUMBERS 0xA9ECu           /* and 64 bytes here: the screen's block numbers */
 #define BLOCK_BANK 0x0B                 /* the first of the two banks of block graphics, above the RAM base */
 #define BLOCK_BYTES 32u                 /* a block's 16 words */
 #define BLOCK_ROWS 4u
@@ -35,11 +33,28 @@
 #define COLUMN_STEP 0x20
 #define SECOND_SHIFT 0xC0
 #define COLUMNS_SECOND 0x0F
-#define EFFECT_COLUMN_BLOCKS 0xA994u    /* the second set-up's column blocks by raster effect */
 
 static const uint8_t *camera_at(unsigned address)
 {
     return data_bank(CAMERA_BANK) + (address - CAMERA_BASE);
+}
+
+/* The camera overlay's tables of the stage in play (data/camera_tables.h): found when the stage is loaded, or at the first drawing. */
+static CameraTables tables;
+static int tables_found;
+
+void layers_select(uint8_t stage)
+{
+    (void)stage;                                /* the places come from the overlay the stage's scene read, whatever the stage */
+    tables = camera_tables_find(data_bank(CAMERA_BANK));
+    tables_found = 1;
+}
+
+static const CameraTables *cam(void)
+{
+    if (!tables_found)
+        layers_select(0);
+    return &tables;
 }
 
 /*
@@ -103,8 +118,8 @@ static BlockSet block_set(uint8_t map)
 {
     BlockSet set;
 
-    set.bank_bits = camera_at((BLOCK_BITMAPS + 8u * map) & 0xFFFFu);
-    set.numbers = camera_at((BLOCK_NUMBERS + 64u * map) & 0xFFFFu);
+    set.bank_bits = camera_at((cam()->bitmaps + 8u * map) & 0xFFFFu);
+    set.numbers = camera_at((cam()->numbers + 64u * map) & 0xFFFFu);
     return set;
 }
 
@@ -137,7 +152,7 @@ static void copy_block(uint8_t block, unsigned bit, unsigned at)
 
 void draw_block_column(unsigned entry, unsigned index)
 {
-    const uint8_t *offset = camera_at(OFFSET_TABLE);
+    const uint8_t *offset = camera_at(cam()->offset_table);
     uint8_t count = (uint8_t)(g.column_blocks[entry] & COLUMN_COUNT_MASK);   /* a byte as the original's counter: a count of 0 runs 256 blocks, never forever */
     unsigned sum = g.scroll_x_lo[entry] + offset[index];
     unsigned x_low = sum & 0xFF;
@@ -216,7 +231,7 @@ void stage_setup_scroll_first(void)
  */
 void stage_setup_scroll_second(void)
 {
-    const uint8_t *blocks = camera_at(EFFECT_COLUMN_BLOCKS);
+    const uint8_t *blocks = camera_at(cam()->effect_blocks);
     unsigned effect = g.raster_effect;
 
     g.column_blocks[0] = blocks[effect];
@@ -234,7 +249,7 @@ void stage_setup_scroll_second(void)
  */
 void draw_block_row(unsigned entry, unsigned index)
 {
-    const uint8_t *offset = camera_at(OFFSET_TABLE);
+    const uint8_t *offset = camera_at(cam()->offset_table);
     uint8_t count = (uint8_t)(g.column_blocks[0] & COLUMN_COUNT_MASK);   /* a byte as the original's counter: a count of 0 runs 256 blocks, never forever */
     unsigned sum = g.scroll_y_lo[entry] + offset[index];
     unsigned y_low = sum & 0xFF;

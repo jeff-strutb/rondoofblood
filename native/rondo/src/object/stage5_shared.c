@@ -57,12 +57,6 @@ enum {
     LIST_FACING_SET_UP = 2              /* the set-up's */
 };
 
-/* The sixteen bit value a pair of bytes makes. */
-static unsigned word_of(uint8_t high, uint8_t low)
-{
-    return (unsigned)high << 8 | low;
-}
-
 static void restart_animation(Object *o)
 {
     o->anim_step = 0;

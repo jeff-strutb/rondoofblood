@@ -242,3 +242,33 @@ bool object_load_if_new(unsigned slot)
     return true;
 }
 
+
+/*
+ * @routine 0047:3F6 ApplyGravityUnlimited
+ * WHAT IT DOES: Adds $38/256 pixel a frame to an object's Y speed, whatever it is (the 8.8 add carries into the high byte).
+ * WAITS: no.
+ */
+void object_apply_gravity_unlimited(unsigned slot)
+{
+    Object *o = &g.objects[slot];
+    unsigned sum = (unsigned)o->vy_lo + 0x38u;
+
+    o->vy_lo = (uint8_t)sum;
+    if (sum > 0xFFu)
+        o->vy_hi++;
+}
+
+/*
+ * @routine 0047:3ED ApplyGravity
+ * WHAT IT DOES: Pulls an object down: adds $38/256 pixel a frame to its Y speed, until the speed reaches 7 pixels a frame (rising
+ * speeds always gain; falling speeds of 7 or more do not).
+ * WAITS: no.
+ */
+void object_apply_gravity(unsigned slot)
+{
+    uint8_t high = g.objects[slot].vy_hi;
+
+    if ((high & 0x80) == 0 && high >= 7)
+        return;
+    object_apply_gravity_unlimited(slot);
+}

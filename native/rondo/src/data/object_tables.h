@@ -116,6 +116,14 @@ uint8_t kind2f_attribute(uint8_t number);
 const uint8_t *kind2f_list(void);
 const uint8_t *kind30_list(void);
 
+/* ---- kind $2A, the thrown piece (025C:534) ---- */
+typedef struct Kind2aThrow {
+    uint8_t vx_lo, vx_hi, vy_lo, vy_hi;   /* its speed by the number (work_d) */
+    uint8_t timer;                        /* and the frames before it turns */
+} Kind2aThrow;
+Kind2aThrow kind2a_throw(uint8_t number);
+const uint8_t *kind2a_list(void);
+
 /* ---- the object stream ---- */
 /* The stage overlay's record for a stage section (SetUpObjectsBody): where its stream starts in the stream banks, the axis the
    level runs along (1 vertical, 2 horizontal with a fixed height) and whether the events' flags are cleared. */

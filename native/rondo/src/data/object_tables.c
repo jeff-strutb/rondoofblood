@@ -372,3 +372,26 @@ const uint8_t *kind30_list(void)
 {
     return object_bytes(KIND30_LIST);
 }
+
+/* ---- kind $2A (025C:534, 025C:58E, 025C:5B8: src/rondo/object/enemies_l8_st13.c): the thrown piece ---- */
+#define KIND2A_SPEEDS 0xBD66u           /* four bytes by work_d: X speed low and high, Y speed low and high */
+#define KIND2A_TIMERS 0xBD86u           /* the timer by work_d */
+#define KIND2A_LIST 0xBDCBu
+
+Kind2aThrow kind2a_throw(uint8_t number)
+{
+    const uint8_t *row = object_bytes(KIND2A_SPEEDS) + 4u * number;
+    Kind2aThrow t;
+
+    t.vx_lo = row[0];
+    t.vx_hi = row[1];
+    t.vy_lo = row[2];
+    t.vy_hi = row[3];
+    t.timer = object_bytes(KIND2A_TIMERS)[number];
+    return t;
+}
+
+const uint8_t *kind2a_list(void)
+{
+    return object_bytes(KIND2A_LIST);
+}

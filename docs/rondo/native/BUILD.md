@@ -864,3 +864,7 @@ Merged. Four builds 0 warnings; finder 0; `data_check.py` PASS. Boss run (Right 
 ### Stage 2 skeleton and slice A (`n-object`, `3b421b98`), 2026-12-02
 
 Merged and reverted. Builds (all four): 1 warning, `object/stage2_a.c:27:13: 'load_record_only' defined but not used [-Wunused-function]`. Finder 0; `data_check.py` PASS.
+
+### Stage 2 slices A and B and triggers (`n-object`, `04f8f6a1`), 2026-12-02
+
+Merged and reverted. Four builds: warnings `object/stage2_a.c:27 'load_record_only' defined but not used`, `object/stage2_b_raft.c:47 variable 'carry' set but not used`; link fails: `undefined reference to 'stage2_fall_and_clear_below'` (called at `stage2_b.c:281`; defined only on `claude/n-stage2c` and `n-stage2-b`). Finder 0; `data_check.py` PASS.

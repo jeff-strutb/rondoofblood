@@ -20,6 +20,18 @@
 #define SPARK_SPEEDS 0xC176u
 #define WATER_LIST 0xC21Au
 #define WATER_LEVELS 0xC21Fu
+#define TAIL_BOBS 0xC360u
+#define TAIL_SPEEDS 0xC362u
+#define TAIL_LIST 0xC366u
+#define BURNING_LIST 0xC3B4u
+#define BURNING_LEVELS 0xC3C1u
+#define BURNING_TIMES 0xC3F5u
+#define EMBER_SPEEDS 0xC3FDu
+#define SPAWN_WAITS 0xC445u
+#define ENTER_PLACES 0xC4C6u
+#define WALK_SPEEDS 0xC4EAu
+#define WALK_LISTS 0xC544u
+#define SPARK_LIST 0xC573u
 
 static uint8_t byte_at(unsigned address)
 {
@@ -104,4 +116,64 @@ const uint8_t *stage4_water_list(void)
 uint16_t stage4_water_level(uint8_t row)
 {
     return word_at(WATER_LEVELS + row);
+}
+
+uint8_t stage4_tail_bob(uint8_t phase)
+{
+    return byte_at(TAIL_BOBS + phase);
+}
+
+uint16_t stage4_tail_speed(uint8_t row)
+{
+    return word_at(TAIL_SPEEDS + row);
+}
+
+const uint8_t *stage4_tail_list(void)
+{
+    return overlay_bytes(TAIL_LIST);
+}
+
+const uint8_t *stage4_burning_list(void)
+{
+    return overlay_bytes(BURNING_LIST);
+}
+
+uint16_t stage4_burning_level(uint8_t row)
+{
+    return word_at(BURNING_LEVELS + row);
+}
+
+uint8_t stage4_burning_time(uint8_t index)
+{
+    return byte_at(BURNING_TIMES + index);
+}
+
+uint8_t stage4_ember_speed(uint8_t row, unsigned k)
+{
+    return byte_at(EMBER_SPEEDS + row + k);
+}
+
+uint8_t stage4_spawn_wait(uint8_t row)
+{
+    return byte_at(SPAWN_WAITS + row);
+}
+
+uint16_t stage4_enter_place(uint8_t row)
+{
+    return word_at(ENTER_PLACES + row);
+}
+
+uint16_t stage4_walk_speed(uint8_t row)
+{
+    return word_at(WALK_SPEEDS + row);
+}
+
+const uint8_t *stage4_walk_list(uint8_t row)
+{
+    return overlay_bytes(word_at(WALK_LISTS + row));
+}
+
+const uint8_t *stage4_spark_list(void)
+{
+    return overlay_bytes(SPARK_LIST);
 }

@@ -27,4 +27,18 @@ uint8_t stage4_spark_speed(uint8_t index);              /* $C176: X speed high b
 const uint8_t *stage4_water_list(void);                 /* $C21A (FlickerWaterThenNext07DD) */
 uint16_t stage4_water_level(uint8_t row);               /* $C21F: the water level word by row */
 
+/* ---- the boss's tail, the burning water and the walkers (kinds $28, $29, $2C; the record's stage04_objects_d.c) ---- */
+uint8_t stage4_tail_bob(uint8_t phase);                 /* $C360 (TailByBodyState07DD): the Y step by phase */
+uint16_t stage4_tail_speed(uint8_t row);                /* $C362: the X speed word by screen side, row doubled */
+const uint8_t *stage4_tail_list(void);                  /* $C366 */
+const uint8_t *stage4_burning_list(void);               /* $C3B4 (BurningWaterAtCounts07DD) */
+uint16_t stage4_burning_level(uint8_t row);             /* $C3C1: the water level word by row */
+uint8_t stage4_burning_time(uint8_t index);             /* $C3F5: eight counts */
+uint8_t stage4_ember_speed(uint8_t row, unsigned k);    /* $C3FD (ThrowEmberOfRow07DD): X speed high (k 0) and Y speed high (k 1), row doubled */
+uint8_t stage4_spawn_wait(uint8_t row);                 /* $C445 (SpawnWhenSlotsFree07DD): four waits by argument */
+uint16_t stage4_enter_place(uint8_t row);               /* $C4C6 (EnterFromRandomSide07DD): the X word by number and facing */
+uint16_t stage4_walk_speed(uint8_t row);                /* $C4EA (WalkOnLanding07DD): the X speed word by facing, row doubled */
+const uint8_t *stage4_walk_list(uint8_t row);           /* the list the word at $C544 + row names (WalkUntilNearSlot4D07DD), row = argument doubled */
+const uint8_t *stage4_spark_list(void);                 /* $C573 (SparkOnFirstScreen07DD) */
+
 #endif

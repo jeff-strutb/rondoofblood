@@ -1012,3 +1012,7 @@ Merged and reverted. Four builds 0 warnings; `data_check.py` PASS; finder 3 hits
 ### Stage 5 piece A (`n-stage2c`, `903dc30a`), 2026-12-02
 
 Merged and reverted. Link fails on all four builds: `multiple definition of 'stage5_spark_of_row'` (`object/stage5_spark.c:25`, `n-front`'s `44d2a8ab`, already on native, against `object/stage5_a.c:667`). 0 warnings; finder 0; `data_check.py` PASS. (`971d464d` / `claude/n-stage4s4` was landed earlier, `6c9da990`.)
+
+### The remaining raster effects (`n-kernel`, `5ce40571` + `6c2ea5bc`), 2026-12-02
+
+Merged (the rename `raster_more` to `plan_more_effects` clears the finder). Four builds 0 warnings; finder 0; `data_check.py` PASS.

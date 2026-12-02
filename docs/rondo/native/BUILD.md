@@ -904,3 +904,7 @@ Merged. Four builds 0 warnings; finder 0; `data_check.py` PASS. `RONDO_START_STA
 ### Maria and the camera routing (`n-front`, `343774ba`), 2026-12-02
 
 Merged (after reverting my revert). Four builds 0 warnings and link; finder 0; `data_check.py` PASS. Draws nothing until `g.character` is 1, so no shot.
+
+### The file menu (`n-sound`, `2b99b2a7`), 2026-12-02
+
+Landed (my revert of its merge reverted; the branch tip was already in). Four builds 0 warnings and link (`effect_saved_colours` now from `n-front`'s tip); finder 0; `data_check.py` PASS. The menu shows only after Run on the title, so no input-free shot.

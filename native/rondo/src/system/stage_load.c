@@ -133,6 +133,7 @@ WaitRun stage_load(void)
         music_track_select(stage_cd_track(index, secret));
         overlay_set(stage_overlay());               /* from here the frame is the stage's */
         objects_stage_bind(index, secret);              /* the object core binds its tables to the stage's banks */
+        stage_effect_select(g.stage);                   /* and the effect and list channel steps read this stage's copy of their code */
         at = 0;
     }
     return WAIT_DONE;

@@ -1,4 +1,0 @@
-# The object group's native sources, under native/rondo/src (one a line). The data readers, the maths and the state are linked
-# by build.py already; object_stubs.c answers the rest.
-object/object.c
-object/stage1_kinds.c

@@ -284,9 +284,21 @@ tell the verifier. Logged now:
 | sound | (the record asks it as `SoundCommand($FE)`) | `sound_fade_music()` | $FE |
 | sound | (the record asks them as `SoundCommand($FD / $FC)`) | `sound_balance(second_table)` | $FD or $FC |
 
-Not logged yet (add a row when a kind's case needs one): the CD audio calls (`CdPlayOnce`, `CdPlayRepeat`... against
-`music_track`...), the ADPCM calls, script starts and list-channel starts (these are state routines the system group
-runs on both sides and compares by field, not by log, unless a case's side cannot run one).
+| music_track | `CdPlayOnce` (0048:743) / `CdPlayRepeat` (0048:74D) | `music_track(entry, repeat)` | the entry and 0 or 1 |
+| music_track_again | `CdPlayAgain` (0048:74B) | `music_track_again()` | |
+| music_select | `CdSearchTrack` (0048:79E) | `music_track_select(entry)` | the entry |
+| music_pause | `vec_cd_pause` (the card's cd_pause, asked as a music request) | `music_pause()` | |
+| music_fade | `vec_cd_fade` (the card's cd_fade, asked as a music request) | `music_fade(kind)` | the kind |
+
+The two `vec_cd_*` rows are card entries logged because the game's music requests are the thing the native side
+replaces them with; every other card entry stays trapped.
+
+**Not logged, on purpose: script starts and list-channel starts** (`StartListChannelKind1/2/3`,
+`StartListChannel0Kind1/2`, `StartScriptSlot*`: the record's routines write the game's own memory and never reach
+outside). Their native forms (`list_channel_start(channel, kind, list)`, `script_slot_start(slot, kind, script)`) are
+real in `native/rondo/src/system/channels.c`: link that file into the group (`cases/<group>/sources.txt`: `system/channels.c`)
+and a case compares what they write, field by field, which is stronger than a log; a group's own no-op stub of them is set
+aside by the build. Not logged yet: the ADPCM calls (`AdpcmLoad`, `AdpcmPlayFromDisc`...).
 
 Proof: `ProofServiceSound` in `cases/proof.cases`: the record's `SoundCommand` against the native `sound_play`, three cases
 (two the same, one with a different command that must differ).

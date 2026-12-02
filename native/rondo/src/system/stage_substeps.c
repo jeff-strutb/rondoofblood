@@ -7,14 +7,12 @@
  * stopped in `at`, as FRAME.md says.
  */
 #include <stdbool.h>
-#include <stdio.h>
 
 #include "audio/audio.h"
 #include "data/hud_tables.h"
 #include "hud/hud.h"
 #include "system/channels.h"
 #include "system/stage.h"
-#include "system/stage_substeps.h"
 #include "system/state.h"
 
 #define KIND_SLOTS_FIRST 1              /* the objects the walk waits to be gone: slots $50 down to 1 */
@@ -58,52 +56,9 @@
         }                                                      \
     } while (0)
 
-/* ---- weak copies of what stage_flow.c holds as static (hud/ asks it to export them) ---- */
-
-#define WEAK __attribute__((weak))
-
-WEAK void stage_scroll_speeds_off(void)
-{
-    for (unsigned i = 0; i < SCROLL_ENTRIES; i++) {
-        g.speed_x[i] = 0;
-        g.speed_y[i] = 0;
-    }
-}
-
-WEAK void stage_show_start_frame(void)
-{
-    g.objects[0].frame = hud_start_frame(g.character);
-    player_animation_sound();
-}
-
-WEAK void stage_section_next(void)
-{
-    g.stage_field_82++;
-    g.stage_field_83 = hud_section_order(g.stage_field_82);
-}
-
-WEAK void stage_state_enter(void)
-{
-    static unsigned said;
-
-    if (!said++)
-        fprintf(stderr, "rondo: stage_state_enter is not exported yet (core, stage_flow.c): a stand-in answers\n");
-}
-
-WEAK void stage_entry_reload(void)
-{
-    static unsigned said;
-
-    if (!said++)
-        fprintf(stderr, "rondo: stage_entry_reload is not converted yet (core, stage_start.c): a stand-in answers\n");
-}
-
 /* ---- the pieces both ways share ---- */
 
-/*
- * @routine 024D:0C5 StageScrollSpeedsOff
- * (see stage_scroll_speeds_off) and @routine 024E:24F StepScrollAndRunObjects: the scroll step, then the objects' frame.
- */
+/* @routine 024E:24F StepScrollAndRunObjects: the scroll step, then the objects' frame. */
 static WaitRun scroll_and_objects(uint8_t *at_scroll, uint8_t first)
 {
     uint8_t at = *at_scroll;

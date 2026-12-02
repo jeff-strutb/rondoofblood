@@ -54,6 +54,8 @@ WaitRun player_objects(void);
 /* wanted from n-data (the object system): @routine 0259:000 RunObjects: the frame's objects; @routine 024E:... StepStageEnding. */
 WaitRun objects_run(void);
 WaitRun stage_ending_step(void);
+WaitRun stage_cleared_walk(void);               /* @routine 024D:458 StageClearedWalkByStep (clear kind 1; n-sound, system/stage_substeps.c) */
+WaitRun stage_cleared_door(void);               /* @routine 024D:675 StageClearedDoorByStep (clear kind 3; n-sound) */
 WaitRun stage_effects_frame(void);             /* @routine 0251:29F RunScriptSlotsByPause: the stage overlay's palette effects, per frame */
 WaitRun stage_channels_frame(void);            /* @routine 0251:009 RunListChannels0251: the stage overlay's list channels, per frame */
 /* The screen-flash object's four state steps (system/stage_flash.c; the object's kind code calls the one its state table names). */

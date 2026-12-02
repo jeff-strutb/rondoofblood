@@ -83,3 +83,6 @@ WEAK bool player_animation_tick(void) { static unsigned once; if (!once++) pendi
 WEAK void player_object_apply_velocity(void) { static unsigned once; if (!once++) pending("player_object_apply_velocity", "the player, n-front"); }
 
 WEAK void object_stream_section(unsigned section) { static unsigned once; (void)section; if (!once++) pending("object_stream_section", "the object core, n-object"); }
+
+WEAK WaitRun stage_cleared_walk(void) { static unsigned once; if (!once++) pending("stage_cleared_walk", "n-sound, system/stage_substeps.c"); return WAIT_DONE; }
+WEAK WaitRun stage_cleared_door(void) { static unsigned once; if (!once++) pending("stage_cleared_door", "n-sound, system/stage_substeps.c"); return WAIT_DONE; }

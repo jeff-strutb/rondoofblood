@@ -39,14 +39,6 @@
 #define WALK_ON_X 0xF0
 #define SOUND_LEAVE 0x8C
 
-static void not_converted(const char *name)
-{
-    static unsigned said;
-
-    if (said++ < 8)
-        fprintf(stderr, "rondo: %s (the stage flow) is not converted yet\n", name);
-}
-
 /* @routine 0255:067 ClearScrollSpeeds: every layer's scroll stopped. */
 static void scroll_speeds_off(void)
 {
@@ -394,11 +386,9 @@ WaitRun stage_sub_cleared(void)
     case CLEAR_LEAVE:
         return cleared_leave();
     case CLEAR_WALK:
-        not_converted("StageClearedWalkByStep");
-        return WAIT_DONE;
+        return stage_cleared_walk();
     default:
-        not_converted("StageClearedDoorByStep");
-        return WAIT_DONE;
+        return stage_cleared_door();
     }
 }
 

@@ -916,3 +916,7 @@ Merged and reverted. Four builds 0 warnings and link; finder 0; `data_check.py` 
 ### Per-stage list channels and palette effects (`n-kernel`, `73234a24`), 2026-12-02
 
 Merged. Four builds 0 warnings; finder 0; `data_check.py` PASS. `RONDO_START_STAGE=0`, no input, u300: stage 1's first screen (`shots/stage1-u300-73234a24.png`). Also on native: `74e65e6b` (`effect_saved_colours`), via `n-front`'s merge.
+
+### Stage 4 skeleton (`n-object`, `a9057336`), 2026-12-02
+
+Merged. Four builds 0 warnings; finder 0; `data_check.py` PASS. Draws nothing, no shot.

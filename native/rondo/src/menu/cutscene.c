@@ -13,6 +13,7 @@
 #include "menu/cutscene.h"
 #include "menu/menu_internal.h"
 #include "system/channels.h"
+#include "system/pad.h"
 #include "system/reset.h"
 #include "system/state.h"
 #include "video/video.h"
@@ -20,6 +21,7 @@
 enum {
     SUB_MODE_BEGIN = 0,
     SUB_MODE_FRAME = 1,
+    SUB_MODE_WAIT_FOR_RUN = 2,
     SCENE_OBJECTS = 0x58,
     COMMAND_START_LIST_AND_CLEAR = 0,
     COMMAND_START_SCRIPT_1 = 1,
@@ -75,6 +77,11 @@ WaitRun cutscene_step(const CutsceneScene *scene)
         return scene->begin();
     case SUB_MODE_FRAME:
         return frame(scene);
+    case SUB_MODE_WAIT_FOR_RUN:
+        /* @routine 267B:032 Scene58WaitForRun: after the script ends, the mode is done when RUN is newly pressed. */
+        if (scene->wait_for_run && (pad_pressed(0) & PAD_RUN) != 0)
+            g.mode_done++;
+        return WAIT_DONE;
     default:
         return WAIT_DONE;
     }
@@ -90,6 +97,11 @@ void cutscene_start(const uint8_t *start)
     g.wait_timer[TIMER_LOW] = COUNTER_START;
     g.wait_timer[TIMER_HIGH] = COUNTER_START;
     g.game_sub_mode++;
+}
+
+void cutscene_jump(const uint8_t *to)
+{
+    script = to;
 }
 
 /* One frame counted on the scene's 16-bit counter (the bytes of EndingFrameTick). */
@@ -143,11 +155,13 @@ static void place_title_object(unsigned object, uint8_t y)
  * WHAT IT DOES: Runs the command the script is at. Returns WAIT_ON while the command waits (the clear of the screen), and
  * false in `advance` for the end command, which does not step the script past itself.
  */
-static WaitRun run_command(unsigned command, bool *advance)
+static WaitRun run_command(const CutsceneScene *s, unsigned command, bool *advance)
 {
     unsigned object;
 
     *advance = true;
+    if (s->command != 0 && s->command(command, script))
+        return WAIT_DONE;
     switch (command) {
     case COMMAND_START_LIST_AND_CLEAR:
         if (!clearing) {
@@ -169,7 +183,10 @@ static WaitRun run_command(unsigned command, bool *advance)
         script_slot_start(0, SCRIPT_KIND_3, script[OPERAND]);
         break;
     case COMMAND_END:
-        g.mode_done--;
+        if (s->wait_for_run)
+            g.game_sub_mode = SUB_MODE_WAIT_FOR_RUN;
+        else
+            g.mode_done--;
         *advance = false;
         break;
     case COMMAND_PLACE_KIND:
@@ -240,11 +257,12 @@ static WaitRun script_step(const CutsceneScene *s)
 
         if (script[1] != g.wait_timer[TIMER_LOW] || script[2] != g.wait_timer[TIMER_HIGH])
             return WAIT_DONE;
-        if (run_command(command, &advance) == WAIT_ON)
+        if (run_command(s, command, &advance) == WAIT_ON)
             return WAIT_ON;
         if (!advance)
             return WAIT_DONE;
-        script += cutscene_command_length(s->scene, command);
+        /* The length is that of the command the script is at now: a branch has moved it. */
+        script += cutscene_command_length(s->scene, script[0]);
     }
 }
 

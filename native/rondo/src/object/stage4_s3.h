@@ -19,8 +19,7 @@ void stage4_kind_37(unsigned slot);     /* @routine 07DE:267 EmitFourThenWait07D
 /* @routine 07DE:70E SinkPaleAndClear07DE: palette $8B, moves down and clears the object when its list ends (kind $2D state 9 and kind $2E state 3). */
 void stage4_sink_pale_and_clear(unsigned slot);
 
-/* ---- wanted: owned by slice 4 of stage 4 (the record's src/rondo/object/stage04_objects_h.c); a stand-in in
-   stage4_s3_wanted.c names itself once on stderr until the owner implements it there and deletes the stand-in ---- */
+/* ---- slice 4 of stage 4 (stage4_s4.c: the record's src/rondo/object/stage04_objects_h.c) ---- */
 /* @routine 07DF:029 BatSwoop07DF: state 1 of kind $2E. */
 void stage4_bat_swoop(unsigned slot);
 /* @routine 07DF:0B8 FallBurstAtLine07DF: state 2 of kind $2E. */

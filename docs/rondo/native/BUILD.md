@@ -952,3 +952,27 @@ Merged. Four builds 0 warnings; finder 0; `data_check.py` PASS.
 ### Stage 5 piece B (`n-front`, `8f1beafc`), 2026-12-02
 
 Merged. Four builds 0 warnings; finder 0; `data_check.py` PASS.
+
+### Stage 4 slice 2, parts 2-5 (`n-stage2c`, `368f581a`), 2026-12-02
+
+Merged. Four builds 0 warnings; finder 0; `data_check.py` PASS (`stage4_bounce_off_walls_high` is slice 1's routine; no duplicate symbol).
+
+### Mode screens and the continue screen (`n-sound`, `a6d11830`), 2026-12-02
+
+Merged and reverted. All four builds fail to compile `menu/cutscene.c`: `system/pad.h:16:17: error: expected identifier before numeric constant` (pad.h's macro `PAD_I` is also an enumerator name in `cutscene.c`'s enum), then 42 follow-on errors in `cutscene.c` (`TIMER_LOW`, `COUNTER_START`, `TIMER_HIGH`, `SCENE_OBJECTS`, `OPERAND`, `PLACE_X_LO`, ... undeclared).
+
+### Scenes 58-5B, mode screens, continue screen (`n-sound`, `24fb8f51`), 2026-12-02
+
+Merged and reverted. (1) All four builds: `menu/cutscene.c` fails to compile: `system/pad.h:16:17: expected identifier before numeric constant` (enumerator `PAD_RUN = 0x08` at `cutscene.c:25` against pad.h's `#define PAD_RUN`), then 42 follow-on errors. (2) Finder: 1 hit, `menu/ending.h:43: raster: void ending_raster_bands(...)` (the engine's `npce_line`, `npce_lines`, `npce_line_from` instead). (3) `data_check.py`: its standalone link fails: `data/scene_after_tables.c: undefined reference to 'data_bank'` (twice).
+
+### Stage 5 pieces C and D (`n-front`, `bac781d1`), 2026-12-02
+
+Merged. Four builds 0 warnings; finder 0; `data_check.py` PASS.
+
+### Stage 4 slice 4 (`n-stage2c`, `971d464d`), 2026-12-02
+
+Merged. Four builds 0 warnings; finder 0; `data_check.py` PASS.
+
+### Scenes 58-5B, mode screens, continue screen (`n-sound`, `cf6211b4`), 2026-12-02
+
+Merged without `menu/ending.{c,h}` and `data/ending_tables.{c,h}` (the ending helper's unfinished files that tripped the finder, `ending.h:43`, and the link, `ending_object_step` / `ending_effects_frame`; nothing referenced them), as `n-sound` allowed. Four builds 0 warnings; finder 0; `data_check.py` PASS (`data_bank` bound at the scene's begin). The ending files return when the helper's tip is clean.

@@ -1008,3 +1008,7 @@ Merged (that commit alone, not the branch tip). Four builds 0 warnings; finder 0
 ### The remaining raster effects (`n-kernel`, `5ce40571`), 2026-12-02
 
 Merged and reverted. Four builds 0 warnings; `data_check.py` PASS; finder 3 hits, all the identifier `raster_more`: `video/raster.c:213`, `video/raster_more.c:649`, `video/raster_more.h:11` (`raster_more(...)`: the finder wants `npce_line`, `npce_lines`, `npce_line_from`).
+
+### Stage 5 piece A (`n-stage2c`, `903dc30a`), 2026-12-02
+
+Merged and reverted. Link fails on all four builds: `multiple definition of 'stage5_spark_of_row'` (`object/stage5_spark.c:25`, `n-front`'s `44d2a8ab`, already on native, against `object/stage5_a.c:667`). 0 warnings; finder 0; `data_check.py` PASS. (`971d464d` / `claude/n-stage4s4` was landed earlier, `6c9da990`.)

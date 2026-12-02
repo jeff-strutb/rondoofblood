@@ -762,3 +762,7 @@ Merged (`object/` and `object_tables` equal the branch). Builds 0 warnings both,
 ### Richter: `player_stage_start` finds its stage program (`n-front`, `150dccc8`), 2026-12-02
 
 Merged (`55d43234`). Builds 0 warnings both, finder 0, `data_check.py` PASS, harness green (proof 6, math 128214, sound 1494/1494, system+video+menu+hud+player `273332 pass`).
+
+### The boss's fireball (`n-object`, `150d345a`), 2026-12-02
+
+Merged (`object/` and `object_tables` equal the branch). Builds 0 warnings both, finder 0, `data_check.py` PASS, harness green (proof 6, math 128214, sound 1494/1494, system+video+menu+hud+player `273332 pass`).

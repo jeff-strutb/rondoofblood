@@ -1,0 +1,179 @@
+# The game's state on the SNES: where each piece of the original's base RAM ($2000-$3FFF) lives in the
+# SA-1's memory. The one table the converted routines are written to and the proofs check through:
+# tools/snes/logic/statemap.py makes build/snes/logic/gen/state.inc from it for the assembler (every name
+# below as an address, and the original's other names for the same bytes as aliases), and
+# tools/snes/logic/prove.py lays each recorded case into this layout and reads the result back through it.
+#
+#   NAME  ADDRESS  KIND  ORIGINAL
+#
+#   byte          one byte: ORIGINAL's
+#   byte[N]       N bytes: ADDRESS + k holds ORIGINAL + k
+#   word[N]       N 16-bit words, low byte first: ADDRESS + 2k holds LO + k and ADDRESS + 2k + 1 holds HI + k,
+#                 where ORIGINAL is "LO HI": a quantity the original splits into a low-byte and a high-byte
+#                 array for its 8-bit CPU, one word on the SNES
+#
+# ORIGINAL is a name of asm/rondo/include/ram.inc, NAME+n, or $hex (a base RAM address).
+#
+# Where the memory is (bank $00, as the SA-1 sees it with the data bank $00; snes/include/memory.inc):
+#   $3000-$30FF   internal RAM: the direct page. The original's zero page, byte for byte at the same
+#                 offsets, so its direct-page addressing stays direct-page addressing (D = $3000).
+#   $3100-$36FF   internal RAM: the object arrays the most code reads (the SA-1's fastest memory). Which
+#                 arrays are here is a first choice, not yet measured on the port; it changes speed only.
+#   $3700-$37FF   internal RAM: the SA-1's stack. Not state.
+#   $6000-$60FF   BW-RAM block 0's first page: the boot record and the proof driver's mailbox. Not state.
+#   $6100-$7FFF   BW-RAM block 0 (the window at $6000-$7FFF, BMAP 0): the rest.
+# The original's stack page ($2100-$21FF) is not state: no routine reads what another left below the stack.
+
+# Bytes of the original that are not state on the SNES ("NAME - none ORIGINAL"): mirrors of the PC Engine's own
+# hardware. A pending hardware routine's writes to them are not replayed, and nothing compares them.
+zVdcReg             -       none        zVdcReg
+# The sound driver's own bytes: every base RAM byte its command entry (VecSoundCommand) wrote during Stage 0's
+# play, read from the trace (tools/snes/logic/cases.py). The port's sound is written fresh for the SNES.
+SoundDriver         -       none        $2034 $2051 $2055 $2056 $2057 $205C $205D $20F8 $20F9 $20FA $20FB $20FE $20FF
+SoundDriver         -       none        $229D $229E $229F $22A0 $22A5 $22A6 $22A7 $22A8 $22A9 $22AA $22D0 $22E0 $22F7
+SoundDriver         -       none        $22FF $2307 $231F $2327 $232F $2337 $233F $2347 $234F $2357 $235F $2367 $236F
+SoundDriver         -       none        $2377 $237F $2387 $23D7 $23DF $23E7 $23EF $23FF $2407 $2417 $241F $242F $2437
+SoundDriver         -       none        $247F $24B7 $24C7 $24DF $24E7 $24FF $2507 $2527 $253F $2547 $254F $2557 $255F
+SoundDriver         -       none        $2577 $257F $2587 $258F $2597 $259F $25AF $25B7 $25BF $25C7 $25CF $25D7 $25DF
+SoundDriver         -       none        $25E7 $25F7 $25F8 $25F9 $25FC $3F0C $3F0D $3F0E
+
+# Pointers: a word whose value is an address of the original's memory is compared, at entry and at exit,
+# through the table's address translation when it is one of the addresses the table holds
+# (build/snes/logic/gen/pointers.json): "NAME - pointer LABEL". Any other value is compared as it is.
+zTemp00             -       pointer     RichterAnimationData
+zTemp00             -       pointer     RichterObjectAnimationData
+
+# ---- direct page: the original's zero page names used so far ----
+zTemp00             $3000   byte        zTemp00
+zTemp01             $3001   byte        zTemp01
+zTemp02             $3002   byte        zTemp02
+zTemp03             $3003   byte        zTemp03
+zTemp04             $3004   byte        zTemp04
+zTemp05             $3005   byte        zTemp05
+zTemp06             $3006   byte        zTemp06
+zTemp07             $3007   byte        zTemp07
+zTemp08             $3008   byte        zTemp08
+zTemp09             $3009   byte        zTemp09
+zTemp0A             $300A   byte        zTemp0A
+zTemp0B             $300B   byte        zTemp0B
+zTemp0C             $300C   byte        zTemp0C
+zTemp0D             $300D   byte        zTemp0D
+zTemp0E             $300E   byte        zTemp0E
+zTemp0F             $300F   byte        zTemp0F
+zTemp10             $3010   byte        zTemp10
+zTemp11             $3011   byte        zTemp11
+zTemp12             $3012   byte        zTemp12
+zField93            $3093   byte        zField93
+zField94            $3094   byte        zField94
+zPadHeld            $30C0   byte        zPadHeld
+zPadPressed         $30C1   byte        zPadPressed
+zPadPrevious        $30C2   byte        zPadPrevious
+zPlayerPush         $30C9   byte        zPlayerPush
+zFieldCA            $30CA   byte        zFieldCA
+zPlayerPushDepth    $30CB   byte        zPlayerPushDepth
+zPushYHi            $30CF   byte        zPushYHi
+zFieldC6            $30C6   byte        zFieldC6
+zFieldD3            $30D3   byte        zFieldD3
+zRichterObject      $30D9   byte        zRichterObject
+zPlayerHealth       $3098   byte        zPlayerHealth
+zWaveCounter        $308B   byte        zWaveCounter
+
+# ---- the object table: 88 slots; every array of $2750-$3B47 ----
+OBJ_KIND            $3100   byte[88]    OBJ_KIND
+OBJ_STATE           $3158   byte[88]    OBJ_STATE
+OBJ_SUBSTATE        $31B0   byte[88]    OBJ_SUBSTATE
+OBJ_X               $3208   word[88]    OBJ_X_LO OBJ_X_HI
+OBJ_Y               $32B8   word[88]    OBJ_Y_LO OBJ_Y_HI
+OBJ_X_FRAC          $3368   byte[88]    OBJ_X_FRAC
+OBJ_Y_FRAC          $33C0   byte[88]    OBJ_Y_FRAC
+OBJ_VX              $3418   word[88]    OBJ_VX_LO OBJ_VX_HI
+OBJ_VY              $34C8   word[88]    OBJ_VY_LO OBJ_VY_HI
+OBJ_FRAME           $3578   byte[88]    OBJ_FRAME
+OBJ_FACING_LEFT     $35D0   byte[88]    OBJ_FACING_LEFT
+OBJ_SPRITE_SET      $3628   byte[88]    OBJ_SPRITE_SET
+OBJ_SPRITE_ATTR     $3680   byte[88]    OBJ_SPRITE_ATTR
+OBJ_ARRAY_2858      $6100   byte[88]    $2858
+OBJ_ARRAY_28B0      $6158   byte[88]    $28B0
+OBJ_ARRAY_2908      $61B0   byte[88]    $2908
+OBJ_ARRAY_2960      $6208   byte[88]    $2960
+OBJ_ARRAY_29B8      $6260   byte[88]    $29B8
+OBJ_WORK_A          $62B8   byte[88]    OBJ_WORK_A
+OBJ_SCROLL_BAND     $6310   byte[88]    OBJ_SCROLL_BAND
+OBJ_HURT_TIMER      $6368   byte[88]    OBJ_HURT_TIMER
+OBJ_SPRITE_FLIP     $63C0   byte[88]    OBJ_SPRITE_FLIP
+OBJ_START_ARG       $6418   byte[88]    OBJ_START_ARG
+OBJ_EVENT_ID        $6470   byte[88]    OBJ_EVENT_ID
+OBJ_LOOP_FLAGS      $64C8   byte[88]    OBJ_LOOP_FLAGS
+OBJ_PACE            $6520   byte[88]    OBJ_PACE
+OBJ_HIT_STATUS      $6578   byte[88]    OBJ_HIT_STATUS
+OBJ_HIT_REACTION    $65D0   byte[88]    OBJ_HIT_REACTION
+OBJ_HITBOX_ON       $6628   byte[88]    OBJ_HITBOX_ON
+OBJ_HEALTH          $6680   byte[88]    OBJ_HEALTH
+OBJ_WORK_B          $66D8   byte[88]    OBJ_WORK_B
+OBJ_WORK_C          $6730   byte[88]    OBJ_WORK_C
+OBJ_HIT_TAKEN       $6788   byte[88]    OBJ_HIT_TAKEN
+OBJ_ANIM_STEP       $67E0   byte[88]    OBJ_ANIM_STEP
+OBJ_ANIM_TIMER      $6838   byte[88]    OBJ_ANIM_TIMER
+OBJ_WORK_D          $6890   byte[88]    OBJ_WORK_D
+OBJ_WORK_E          $68E8   byte[88]    OBJ_WORK_E
+OBJ_WORK_F          $6940   byte[88]    OBJ_WORK_F
+OBJ_WORK_G          $6998   byte[88]    OBJ_WORK_G
+OBJ_WORK_H          $69F0   byte[88]    OBJ_WORK_H
+OBJ_WORK_I          $6A48   byte[88]    OBJ_WORK_I
+OBJ_WORK_J          $6AA0   byte[88]    OBJ_WORK_J
+OBJ_WORK_K          $6AF8   byte[88]    OBJ_WORK_K
+OBJ_WORK_L          $6B50   byte[88]    OBJ_WORK_L
+OBJ_WORK_M          $6BA8   byte[88]    OBJ_WORK_M
+OBJ_WORK_N          $6C00   byte[88]    OBJ_WORK_N
+OBJ_WORK_O          $6C58   byte[88]    OBJ_WORK_O
+OBJ_WORK_P          $6CB0   byte[88]    OBJ_WORK_P
+OBJ_HITBOX_DX       $6D08   byte[88]    OBJ_HITBOX_DX
+OBJ_HITBOX_HALF_W   $6D60   byte[88]    OBJ_HITBOX_HALF_W
+OBJ_HITBOX_DY       $6DB8   byte[88]    OBJ_HITBOX_DY
+OBJ_HITBOX_HALF_H   $6E10   byte[88]    OBJ_HITBOX_HALF_H
+OBJ_INVULN_TIMER    $6E68   byte[88]    OBJ_INVULN_TIMER
+OBJ_SAVED_ATTR      $6EC0   byte[88]    OBJ_SAVED_ATTR
+
+# ---- the list channels (8) and the script slots (12): the effects systems, not converted yet; their bytes
+# placed so that a pending call's writes are replayed and compared ----
+ListChannelKind     $6F80   byte[8]     ListChannelKind
+ListChannelList     $6F88   byte[8]     ListChannelList
+ListChannelPlace    $6F90   byte[8]     ListChannelPlace
+ListChannelHold     $6F98   byte[8]     ListChannelHold
+ListWord            $6FA0   word[8]     ListWordLo ListWordHi
+ScriptSlotKind      $6FB0   byte[12]    ScriptSlotKind
+ScriptSlotScript    $6FBC   byte[12]    ScriptSlotScript
+ScriptSlotField18   $6FC8   byte[12]    ScriptSlotField18
+ScriptSlotField24   $6FD4   byte[12]    ScriptSlotField24
+ScriptSlotTimer     $6FE0   byte[12]    ScriptSlotTimer
+ScriptSlotField3C   $6FEC   byte[12]    ScriptSlotField3C
+ScriptSlotField48   $6FF8   byte[12]    ScriptSlotField48
+ScriptSlotField54   $7004   byte[12]    ScriptSlotField54
+
+# ---- the pad and the player's own bytes ($6F18 up) ----
+PadFromCpu          $6F18   byte        BiosPadState
+PadHistory          $6F19   byte[4]     PadHistory
+PadOverrides        $6F1D   byte[4]     PadOverrides
+PadForcedPress      $6F21   byte        PadForcedPress
+PadForcedPressB     $6F22   byte        PadForcedPressB
+PlayerAttackKind    $6F23   byte        PlayerAttackKind
+PlayerItemFirstUse  $6F24   byte        PlayerItemFirstUse
+PlayerDoorReady     $6F25   byte        PlayerDoorReady
+RichterItemReady    $6F26   byte        RichterItemReady
+RichterColumnHit    $6F27   byte[5]     RichterColumnHit
+RichterColumnRow    $6F2C   byte[5]     RichterColumnRow
+RichterColumnX      $6F31   byte[5]     RichterColumnX
+PlayerMayLeaveTop   $6F36   byte        PlayerMayLeaveTop
+PlayerDying         $6F37   byte        PlayerDying
+PlayerHeld          $6F38   byte        PlayerHeld
+PlayerHeldCount     $6F39   byte[5]     PlayerHeldCount
+PlayerInvincibleTimer $6F3E byte        PlayerInvincibleTimer
+PlayerJumpKind      $6F3F   byte        PlayerJumpKind
+PlayerSlowTimer     $6F40   word        PlayerSlowTimerLo PlayerSlowTimerHi
+PlayerStartPose     $6F42   byte        PlayerStartPose
+PlayerWhipStruck    $6F43   byte        PlayerWhipStruck
+StageHitReport      $6F44   byte[4]     StageHitReport
+TimeSlowMode        $6F48   byte        TimeSlowMode
+CameraMode          $6F49   byte        CameraMode
+ScrollSpeedX        $6F4A   byte[8]     ScrollSpeedX
+ScrollSpeedY        $6F52   byte[8]     ScrollSpeedY

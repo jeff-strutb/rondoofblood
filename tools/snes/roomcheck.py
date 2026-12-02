@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """roomcheck.py -- prove a room's converted background on bsnes against the original's picture.
 
-    python3 tools/snes/roomcheck.py STAGE STEP ENTRY DUMPBASE [--out DIR]
+    python3 tools/snes/roomcheck.py STAGE STEP ENTRY DUMPBASE [--out DIR] [--pack mixed]
 
 STAGE and ENTRY are hex; DUMPBASE is a `dump` and `shot` of tools/snes/measure taken in that room
 (DUMPBASE.video, DUMPBASE.ram, DUMPBASE.ppm). The room is converted twice by
@@ -40,6 +40,11 @@ Prints, for each conversion, the cells laid, the pixels compared and those that 
 columns and rows they lie in. Writes DIR/result.json (both conversions' counts). Exit 1 when the
 from-dump conversion differs anywhere, could not be shown, or had no pixel left to compare (the
 whole view outside the rectangle or under sprites), 2 when the dump is refused, 0 otherwise. Its files go to DIR, by default build/snes/roomcheck/STAGE_STEP_ENTRY/.
+
+With --pack mixed, room.py is run with --pack mixed (its palettes packed by entry only for the
+entries writers.py finds written in play, by colour for the rest) and DIR defaults to
+build/snes/roomcheck/STAGE_STEP_ENTRY_mixed/; result.json then also holds "pack": "mixed".
+Without it nothing changes.
 """
 import argparse
 import fcntl
@@ -137,10 +142,10 @@ def show(data, show_dir, tilemap, cgram, x, y):
     return os.path.join(show_dir, "show.ppm")
 
 
-def one(stage, step, entry, base, out, dump, video, x, y):
+def one(stage, step, entry, base, out, dump, video, x, y, packing="entry"):
     data = os.path.join(out, "dump" if dump else "disc")
     cmd = [os.path.join(TOP, "tools", "snes", "assets", "room.py"), f"{stage:02X}", str(step), f"{entry:02X}",
-           "--out", data]
+           "--out", data] + (["--pack", packing] if packing != "entry" else [])
     sys.stdout.write(bgcheck.run(cmd + (["--from-dump", base] if dump else [])))
     meta = json.load(open(os.path.join(data, "meta.json")))
     tilemap, cgram, laid, outside, used = lay(data, x, y)
@@ -169,9 +174,11 @@ def main():
     ap.add_argument("entry")
     ap.add_argument("base")
     ap.add_argument("--out")
+    ap.add_argument("--pack", choices=("entry", "mixed"), default="entry")
     a = ap.parse_args()
     stage, step, entry, base = int(a.stage, 16), a.step, int(a.entry, 16), a.base
-    out = a.out or os.path.join(TOP, "build", "snes", "roomcheck", f"{stage:02X}_{step}_{entry:02X}")
+    out = a.out or os.path.join(TOP, "build", "snes", "roomcheck", f"{stage:02X}_{step}_{entry:02X}"
+                                + ("_mixed" if a.pack == "mixed" else ""))
     os.makedirs(out, exist_ok=True)
     video, cr, bxr, byr, effect, x, y = view(base)
     name = f"roomcheck {stage:02X} step {step} entry {entry:02X}"
@@ -183,9 +190,11 @@ def main():
         return 2
     print(f"{name}: BXR {bxr}, BYR {byr}; the view at level ({x}, {y})")
     results = {"stage": stage, "step": step, "entry": entry, "dumpbase": base, "x": x, "y": y}
+    if a.pack != "entry":
+        results["pack"] = a.pack
     failed = False
     for dump in (False, True):
-        r = one(stage, step, entry, base, out, dump, video, x, y)
+        r = one(stage, step, entry, base, out, dump, video, x, y, a.pack)
         what = "from the dump" if dump else "from the disc"
         results["dump" if dump else "disc"] = r
         cells = ", ".join(f"({c}, {w}) screen {n}" for c, w, n in r["laid"])

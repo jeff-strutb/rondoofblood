@@ -1,0 +1,17 @@
+# Stage 0 filmed: one whole pass of the stage's play, a record of every core frame (measure's `film`,
+# OUT/film.bin and OUT/film.pic), read by tools/snes/assets/film.py and tools/snes/assets/objplan.py.
+# The stage is entered as bands_00.txt enters it: the new game, then seeded random play with seed 3100,
+# here its first 2,600 frames (the same pad as bands_00's first 2,600 of 3,000: one call's frames do
+# not depend on its length), which end at core frame 12,786, before the stage's play starts (core
+# frame 12,812 in bands_00). The film starts there, so that it holds the play's first frame with the
+# display on, and runs 4,600 frames of random play with seed 3401: with this pad the play's last frame
+# is core frame 17,310 and the game mode turns to 6 (the stage cleared) at 17,311 (measured with the
+# same script and no film), so the film holds the whole pass and some frames of the tally after it.
+# The band log is made for the filmed frames as `bands on` makes it, into each record (OUT/bands.csv
+# is not written).
+include _newgame.txt
+wait 1500
+random 3100 2600 8
+film on
+random 3401 4600 8
+film off

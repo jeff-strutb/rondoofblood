@@ -1,0 +1,17 @@
+# The scroll and the camera's state that object/camera.s (snes/game/camera.s) reads and writes. Each scroll
+# quantity is an array of 8 (by layer); the low and high bytes the original keeps in two arrays are one word.
+ScrollXFrac         $7010   byte[8]     ScrollXFrac
+ScrollX             $7018   word[8]     ScrollXLo ScrollXHi
+ScrollYFrac         $7028   byte[8]     ScrollYFrac
+ScrollY             $7030   word[8]     ScrollYLo ScrollYHi
+ScrollStepY         $7040   word[8]     ScrollStepYLo ScrollStepYHi
+ScrollStepX         $7050   word[8]     ScrollStepXLo ScrollStepXHi
+ScrollYHiScreen     $7060   byte[8]     ScrollYHiScreen
+ScrollXHiScreen     $7068   byte[8]     ScrollXHiScreen
+# the limits: each a high byte followed by its low byte in the original, kept so
+ScrollXMinHi        $7070   byte[2]     ScrollXMinHi
+ScrollXMaxHi        $7072   byte[2]     ScrollXMaxHi
+PlayerAnchorObject  $7074   byte        PlayerAnchorObject
+zPushXLo            $30CC   byte        zPushXLo
+zPushXHi            $30CD   byte        zPushXHi
+zPushYLo            $30CE   byte        zPushYLo

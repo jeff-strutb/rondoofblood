@@ -26,10 +26,28 @@
  *                       OUT/NAME.iram   the SA-1's internal RAM, 2 KB
  *                       OUT/NAME.video  VRAM (32,768 words), OAM (544 bytes), CGRAM (256 words)
  *                       OUT/NAME.frame  the frame number, 8 bytes
+ *   film NAME N         run N frames; after each, its picture appended to OUT/NAME.film (256 x 224
+ *                       pixels of 3 bytes, red, green, blue, made as `shot` makes them; a frame that
+ *                       is not a doubled 256 x 224 one stops the run) and the core's master clock
+ *                       then (8 bytes) appended to OUT/NAME.clocks
+ *   state NAME N        as film, and after each frame the SA-1's internal RAM (2 KB) and BW-RAM's first
+ *                       8 KB (what the SA-1 sees at $6000-$7FFF with BMAP 0) appended to OUT/NAME.state
+ *   tape FILE           from here on, each frame run takes the next line of FILE as the pad (buttons joined
+ *                       by +, or - for none; relative to this script), until the tape's lines run out
  *   marks NAME          OUT/NAME.marks: every mark the cartridge has made so far, one a line,
  *                       "clock value V H": the S-CPU's master clock at the mark (64-bit,
  *                       counted from power on, monotonic), the byte written, and the S-CPU's
  *                       vertical and horizontal counters there (H in master clocks, 0-1363)
+ *
+ *   exchange IN OUT N   for each record of IN, in turn: write its blocks into the cartridge's memory,
+ *                       run frames until its flag byte reads 0 (at most N frames; more stops the run),
+ *                       then append to OUT the frames it took (u32) and the bytes of its read-backs.
+ *                       IN is "RONDOXCH", then records: u16 n and n blocks (u8 memory: 0 work RAM, 1
+ *                       BW-RAM, 2 internal RAM; u32 offset; u16 length; the bytes); u8 the flag's memory,
+ *                       u32 its offset; u8 n and n read-backs (u8 memory, u32 offset, u16 length). The
+ *                       writes are made between frames, where nothing the console runs is part way
+ *                       through an access; the cartridge clears the flag when it has done the record's
+ *                       work (tools/snes/logic/prove.py and snes/test/proof.s).
  *
  * A mark is a write by the S-CPU to $21FF, a port nothing answers on this system (the
  * expansion port's, with no device): the core's patch 0002 records it without changing what
@@ -205,9 +223,14 @@ static uint64_t (*core_clock)(void);
 static unsigned (*core_marks)(unsigned *);
 static void (*core_mark)(unsigned, uint64_t *, unsigned *, unsigned *, unsigned *);
 
+static unsigned *tape;              /* `tape FILE`: a pad a frame, taken by each frame run while it lasts */
+static unsigned long tape_n, tape_at;
+
 static void run(unsigned long n)
 {
     while (n--) {
+        if (tape_at < tape_n)
+            pad = tape[tape_at++];
         core_run();
         core_clock();               /* keeps the core's widened clock in step with its 32-bit count */
         frames++;
@@ -258,6 +281,55 @@ static void shot(const char *name)
     fclose(f);
 }
 
+/* `film NAME N`: N frames, each frame's picture and the clock at its end; `state NAME N` besides appends,
+ * after each frame, the SA-1's internal RAM (2 KB) and BW-RAM's first 8 KB to OUT/NAME.state. */
+static void film(const char *name, unsigned long n, int state)
+{
+    FILE *f = open_out(name, "film"), *fc = open_out(name, "clocks"), *fs = state ? open_out(name, "state") : NULL;
+    static uint8_t row[256 * 3];
+    while (n--) {
+        unsigned pitch, w, h;
+        run(1);
+        uint64_t clock = core_clock();
+        const uint16_t *px = core_frame(&pitch, &w, &h);
+        if (!px || w != 512 || h != 448) {
+            fprintf(stderr, "snesbox: film %s: frame %lu is %u x %u, not a doubled 256 x 224\n", name, frames, px ? w : 0, px ? h : 0);
+            exit(2);
+        }
+        for (unsigned y = 0; y < 448; y += 2) {
+            const uint16_t *r0 = (const uint16_t *)((const uint8_t *)px + (size_t)y * pitch);
+            const uint16_t *r1 = (const uint16_t *)((const uint8_t *)px + (size_t)(y + 1) * pitch);
+            for (unsigned x = 0; x < 512; x += 2) {
+                unsigned c = r0[x];
+                if (r0[x + 1] != c || r1[x] != c || r1[x + 1] != c) {
+                    fprintf(stderr, "snesbox: film %s: frame %lu is not doubled at (%u, %u)\n", name, frames, x / 2, y / 2);
+                    exit(2);
+                }
+                unsigned r = (c >> 10) & 31, g = (c >> 5) & 31, b = c & 31;
+                row[3 * (x / 2)] = (uint8_t)(r << 3 | r >> 2);
+                row[3 * (x / 2) + 1] = (uint8_t)(g << 3 | g >> 2);
+                row[3 * (x / 2) + 2] = (uint8_t)(b << 3 | b >> 2);
+            }
+            fwrite(row, 1, sizeof row, f);
+        }
+        fwrite(&clock, 8, 1, fc);
+        if (fs) {
+            unsigned isize = 0, bsize = 0;
+            uint8_t *iram = core_memory(2, &isize), *bw = core_memory(1, &bsize);
+            if (!iram || isize < 2048 || !bw || bsize < 8192) {
+                fprintf(stderr, "snesbox: state %s: the cartridge has no internal RAM or BW-RAM\n", name);
+                exit(2);
+            }
+            fwrite(iram, 1, 2048, fs);
+            fwrite(bw, 1, 8192, fs);
+        }
+    }
+    fclose(f);
+    fclose(fc);
+    if (fs)
+        fclose(fs);
+}
+
 static void dump(const char *name)
 {
     static const char *ext[3] = { "wram", "bwram", "iram" };
@@ -295,6 +367,57 @@ static void marks(const char *name)
         fprintf(stderr, "snesbox: marks %s: the core's buffer filled; %u marks were not kept\n", name, dropped);
         exit(1);
     }
+}
+
+/* `exchange IN OUT N`: see the head of this file. */
+static uint8_t *exchange_mem(unsigned which, uint32_t off, uint32_t len)
+{
+    unsigned size = 0;
+    uint8_t *p = which <= 2 ? core_memory(which, &size) : NULL;
+    if (!p || off + len > size) {
+        fprintf(stderr, "snesbox: exchange: memory %u has no bytes %u-%u\n", which, off, off + len);
+        exit(2);
+    }
+    return p + off;
+}
+static void exchange(const char *in, const char *out, unsigned long limit)
+{
+    FILE *fi = fopen(in, "rb"), *fo = fopen(out, "wb");
+    char magic[8];
+    static uint8_t buf[1 << 20];
+    if (!fi || !fo || fread(magic, 1, 8, fi) != 8 || memcmp(magic, "RONDOXCH", 8)) {
+        fprintf(stderr, "snesbox: exchange: cannot use %s or %s\n", in, out);
+        exit(2);
+    }
+    uint16_t nb;
+    while (fread(&nb, 2, 1, fi) == 1) {
+        for (unsigned i = 0; i < nb; i++) {
+            uint8_t which; uint32_t off; uint16_t len;
+            if (fread(&which, 1, 1, fi) != 1 || fread(&off, 4, 1, fi) != 1 || fread(&len, 2, 1, fi) != 1
+                || fread(buf, 1, len, fi) != len) { fprintf(stderr, "snesbox: exchange: %s is short\n", in); exit(2); }
+            memcpy(exchange_mem(which, off, len), buf, len);
+        }
+        uint8_t fm, nr; uint32_t fo_off;
+        if (fread(&fm, 1, 1, fi) != 1 || fread(&fo_off, 4, 1, fi) != 1 || fread(&nr, 1, 1, fi) != 1) {
+            fprintf(stderr, "snesbox: exchange: %s is short\n", in); exit(2);
+        }
+        uint32_t took = 0;
+        while (*exchange_mem(fm, fo_off, 1)) {
+            if (took == limit) { fprintf(stderr, "snesbox: exchange: a record took more than %lu frames\n", limit); exit(2); }
+            run(1);
+            took++;
+        }
+        fwrite(&took, 4, 1, fo);
+        for (unsigned i = 0; i < nr; i++) {
+            uint8_t which; uint32_t off; uint16_t len;
+            if (fread(&which, 1, 1, fi) != 1 || fread(&off, 4, 1, fi) != 1 || fread(&len, 2, 1, fi) != 1) {
+                fprintf(stderr, "snesbox: exchange: %s is short\n", in); exit(2);
+            }
+            fwrite(exchange_mem(which, off, len), 1, len, fo);
+        }
+    }
+    fclose(fi);
+    fclose(fo);
 }
 
 static int run_script(const char *script, int depth)
@@ -341,8 +464,49 @@ static int run_script(const char *script, int depth)
             shot(a1);
         } else if (!strcmp(cmd, "dump") && k == 2) {
             dump(a1);
+        } else if (!strcmp(cmd, "film") && k == 3) {
+            film(a1, n, 0);
+        } else if (!strcmp(cmd, "state") && k == 3) {
+            film(a1, n, 1);
         } else if (!strcmp(cmd, "marks") && k == 2) {
             marks(a1);
+        } else if (!strcmp(cmd, "tape") && k == 2) {
+            char path[4096], tl[512];
+            const char *slash = strrchr(script, '/');
+            if (a1[0] == '/' || !slash)
+                snprintf(path, sizeof path, "%s", a1);
+            else
+                snprintf(path, sizeof path, "%.*s/%s", (int)(slash - script), script, a1);
+            FILE *t = fopen(path, "r");
+            if (!t) {
+                fprintf(stderr, "snesbox: %s:%d: cannot open the tape %s\n", script, ln, path);
+                fclose(s);
+                return 2;
+            }
+            free(tape);
+            tape = NULL;
+            tape_n = tape_at = 0;
+            unsigned long cap = 0;
+            while (fgets(tl, sizeof tl, t)) {
+                char b[128];
+                if (sscanf(tl, "%127s", b) != 1)
+                    continue;
+                if (tape_n == cap) {
+                    cap = cap ? 2 * cap : 1024;
+                    tape = realloc(tape, cap * sizeof *tape);
+                }
+                tape[tape_n++] = strcmp(b, "-") ? buttons(b) : 0;
+            }
+            fclose(t);
+        } else if (!strcmp(cmd, "exchange") && k >= 2) {
+            char a2[4096];
+            unsigned long lim;
+            if (sscanf(line, "%*s %*s %4095s %lu", a2, &lim) != 2) {
+                fprintf(stderr, "snesbox: %s:%d: exchange IN OUT N\n", script, ln);
+                fclose(s);
+                return 2;
+            }
+            exchange(a1, a2, lim);
         } else {
             fprintf(stderr, "snesbox: %s:%d: unknown command %s\n", script, ln, cmd);
             fclose(s);

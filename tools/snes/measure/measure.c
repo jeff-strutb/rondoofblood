@@ -69,6 +69,95 @@
  * of its 16x16 cells in the order picture() takes them (rows of the box, then columns; cell =
  * pattern / 2 with the size's low bits cleared, + column + 2 x row, modulo 1,024), the 64-bit FNV-1a
  * hash of the cell's 64 words (hash_words), 0 for a cell past VRAM's 32,768 words.
+ *
+ * After the script command `film on` (until `film off`), OUT/film.bin gets one record a core frame,
+ * and OUT/film.pic that frame's picture; tools/snes/assets/film.py reads them. A core frame holds one
+ * whole display of the game's picture (its scanlines 17 to 241; it starts at scanline 254 of the one
+ * before), so the record is everything that display is drawn from. All little-endian. film.bin's
+ * header: "RONDOFLM" (8 bytes), version u16 (1). film.pic's: "RONDOPIC" (8 bytes), then each
+ * record's picture, w x h pixels of 3 bytes (red, green, blue) as `shot` writes them.
+ * Each record:
+ *   frame u32          `frames` after the core frame ran (the picture is `shot`'s after it)
+ *   clock0, clock1 u64 the core's master clock as the core frame began and as it ended
+ *   w, h u16           the picture's size in film.pic
+ *   sat u16[256]       the VDC's own sprite table as the core frame began: the one its display draws
+ *                      (the VDC copies the game's table to it as a display ends, scanline 242, before
+ *                      the core frame starts; vdc.cpp 556-578)
+ *   pal u16[512]       the colours as the core frame began
+ *   regs u32[19]       the VDC registers of the core's video snapshot as the core frame began
+ *   ncells u16         then ncells times: cell u16 and its 64 words: every 64-word cell of the
+ *                      65,536-word video memory that differs from the previous record's (all of them
+ *                      in a film's first record), as the core frame began
+ *   nwrites u32        then nwrites times (9 bytes): kind u8, address u16, value u16, clock u32 (master
+ *                      clocks after clock0): every write in the core frame of a VRAM word through the
+ *                      VDC's port (kind 0; the address is the word written, the value the word: the low
+ *                      byte last written to VWR itself, and the high byte; the VDC commits the word a
+ *                      little after the port write, so one written in a core frame's last clocks may be
+ *                      in the next record's memory and not this one's), of a
+ *                      colour's low (1) or high (2) byte through the VCE's port (the address is the
+ *                      colour's, the value the byte), a start of the VDC's VRAM-to-VRAM DMA (3; the
+ *                      address its destination, the value its length less one), and of the SATB
+ *                      register's high byte (4; the game's ask for its table to be copied: the address
+ *                      is the table's, the value 0)
+ *   nbands u16         then nbands times eleven i32: the band log's records made in the core frame
+ *                      (as OUT/bands.csv: run, scanline, hblank, hcount, vphase, rcrcount, hphase,
+ *                      hphasecount, reg, byte, value), and a u64 master clock after clock0 for each
+ *   nends u8           then nends times: the game's frame ends in the core frame (frame_end_capture):
+ *                      end_frame u32; base RAM ($2000-$3FFF, bank $F8) u8[8192]; the table the game
+ *                      has just written, VRAM $1000-$10FF, u16[256]; nemit u8 and nemit times slot u8,
+ *                      at u16: each object EmitObjectSprites drew, with the table entry its first
+ *                      sprite went to
+ * The band log's records are made whether or not `bands on` is given; without `film on` nothing of
+ * this is done and every other output is as it was.
+ *
+ * The routine trace, the oracle of the port's per-routine proofs (tools/snes/logic/):
+ *   trace list FILE       the routines to trace, one a line: BB:AAAA NAME, the bank the routine runs from
+ *                         and its logical entry address (a routine is entered when the CPU is about to run
+ *                         logical address AAAA with bank BB mapped there); writes go to OUT/trace/
+ *   trace window F U      trace while core frames F + 1 to U run (`frames` from F to U - 1)
+ *   trace cases N         keep at most N cases a routine (256 unless given)
+ *   trace writes F U      besides, every write to base RAM while core frames F + 1 to U run, with the instruction
+ *                         that made it and the calls it was made inside, to OUT/trace/writes.bin (see wl_step)
+ *   trace all BB:AAAA     besides, every call of that listed routine to OUT/trace/all.bin: "RONDOALL", then each
+ *                         call with no interrupt in it: u32 frame, the registers at entry and exit (a x y s p, u16
+ *                         pc), u16 n and n (u32 phys, u8 value) every data read in order, u16 n and n (u32 phys,
+ *                         u8 value) every write in order (callees included)
+ * Without `trace list` nothing of this is done and every other output is as it was; with it, the core's
+ * read and interrupt hooks are set as well (they change nothing the core does).
+ * A call: from the instruction at the entry to the RTS that ends it. Calls nest by the stack pointer: a
+ * traced call, and every JSR or BSR made while one runs, is a frame with the stack pointer its callee starts
+ * at; an RTS made at a stack pointer at or above a frame's ends it and every frame it covers (so two pulls
+ * and an RTS end the caller too), and a stack pointer more than two above a frame ends it as "abnormal".
+ * A frame in which an interrupt was taken is counted and dropped (its RAM is the handler's too). Entering a
+ * traced routine again at the same stack pointer while it runs (a loop to its own entry) is not a new call.
+ * Of the calls that end, a routine keeps (up to N in all) the first three of each path (the sorted set of
+ * physical instruction addresses run inside the call, its callees included); each call whose outcome (its
+ * path, its exit registers, and every base RAM byte outside the stack page it changed with the value) was not
+ * seen before, the first 128 of them and every 16th after; and the 4th, 8th, 16th ... call of a path, up to 8
+ * a path. OUT/trace/:
+ *   cases.bin     "RONDOTRC", u16 1, then each kept case: u16 routine (the list's line, from 0), u32 frame
+ *                 (`frames` at entry), u32 call number, u32 path (the routine's, in paths.bin), u8 flags
+ *                 (bit 0 abnormal); entry registers a x y s p and u16 pc, u8 mpr[8]; exit registers a x y s p
+ *                 and u16 pc (the instruction after the RTS); base RAM ($2000-$3FFF, bank $F8) at entry,
+ *                 u8[8192]; u16 n and n (u16 offset, u8 value): its bytes that differ at exit; u8 rd[1024]
+ *                 and wr[1024]: bitmaps of the base RAM bytes the call read and wrote (data accesses only,
+ *                 callees included); u16 n and n (u32 phys, u16 logical, u8 value, u8 changed): every other
+ *                 byte the call read, the first value and whether a later read differed; u16 n and n (u32
+ *                 phys, u8 value): every write outside base RAM, in order; u16 n and n subcalls, each a JSR
+ *                 or BSR made inside the call at any depth, in the order they returned: u16 target, u32
+ *                 target phys, the registers at the call and at its return (a x y s p, u16 pc: 7 bytes each),
+ *                 u32 the order it was made in, u16 its depth (1: made by the routine's own code; n: inside
+ *                 n - 1 JSRs and JMPs), u8 kind (0 a JSR or BSR; 1 a JMP abs, which ends with the RTS of the code that
+ *                 made it: its frame has the jumper's stack pointer), u32 n and n (u32 phys, u8 value): every
+ *                 write made until it returned
+ *   paths.bin     "RONDOPTH", u16 1, u32 routines; each: u16 routine, u32 paths; each: u64 hash, u32 calls,
+ *                 u32 kept, u32 first frame, u32 n, n u32 physical addresses
+ *   summary.csv   each routine's calls, interrupted, abnormal, kept, paths, new paths not kept (the cap),
+ *                 distinct outcomes
+ *   exec.bin      "RONDOEXE", then for every physical address an instruction began at in the window: u32
+ *                 address, u32 count, u8 the logical pages it ran at (bit n: $2000 * n)
+ *   banks_start.bin, banks_end.bin   banks $68-$87 and $F8 (8 KB each) and the MPRs as the window opened
+ *                 and closed (which overlay the window ran)
  */
 #include <dlfcn.h>
 #include <stdarg.h>
@@ -250,6 +339,448 @@ static FILE *fowners;
 #define SOUND_COMMAND 0xD2393u          /* SoundCommand, 69:4393: the command is in A */
 #define SOUND_TAKEN   0xD2397u          /* its first instruction past the busy test */
 
+/* ---- the routine trace (`trace ...`; see the head of this file) ---- */
+static void *sym(void *lib, const char *name);
+#define TR_ROUTINES 8192
+#define TR_STACK 96
+#define TR_XREADS 512
+typedef struct { uint8_t a, x, y, s, p; uint16_t pc; } TrRegs;
+typedef struct { uint64_t hash; uint32_t count, kept, first_frame, naddr; uint32_t *addr; } TrPath;
+typedef struct {
+    uint32_t phys; uint16_t logical; char name[64];
+    unsigned long calls, interrupted, abnormal, kept, unkept_new, outcomes;
+    TrPath *path; uint32_t npath, cappath;
+    uint64_t *sig; uint32_t nsig, capsig;   /* the outcomes seen: an open-addressed set of hashes */
+} TrRoutine;
+typedef struct { uint32_t phys; uint8_t v; } TrWrite;
+typedef struct {
+    uint16_t target; uint32_t tphys; TrRegs in, out; uint32_t nw, capw; TrWrite *w; uint32_t seq; uint16_t depth; uint8_t kind;
+} TrSub;
+typedef struct {
+    int traced;                         /* 1: a traced routine's call; 0: a JSR or BSR inside one, or a JMP */
+    int tail;                           /* a JMP: the stack pointer is the jumper's, and it ends with it */
+    int routine;                        /* traced: its routine */
+    uint32_t seq;                       /* a JSR: the order it was made in */
+    uint8_t s;                          /* the stack pointer at the callee's first instruction */
+    int interrupted, abnormal;
+    TrRegs in; uint8_t mpr[8];
+    uint32_t frame;
+    uint8_t *ram, *rd, *wr;             /* traced: base RAM at entry, and the bytes of it read and written */
+    uint32_t *set; uint32_t nset, capset;   /* traced: the instruction addresses executed */
+    uint32_t *hash; uint32_t caphash;
+    struct { uint32_t phys; uint16_t logical; uint8_t v, changed; } *xr; uint32_t nxr;
+    TrWrite *xw; uint32_t nxw, capxw;
+    TrSub *sub; uint32_t nsub, capsub;
+    uint32_t nw, capw; TrWrite *w;      /* a JSR inside a traced frame: every write made until it returns */
+    TrWrite *ar; uint32_t nar, capar;   /* `trace all`'s routine: every data read, in order */
+    TrWrite *aw; uint32_t naw, capaw;   /* and every write, in order */
+} TrFrame;
+static int tr_on;                       /* a routine list was given */
+static int tr_all = -1;                 /* `trace all`: the routine every call of which is written out */
+static FILE *tr_all_f;
+static unsigned long tr_all_n, tr_all_int;
+static unsigned long tr_from = 1, tr_until = 0;     /* the window, in `frames` (core frames finished) */
+static int tr_started, tr_ended;
+static TrRoutine *tr_rt; static unsigned tr_nrt;
+static uint16_t *tr_entry;              /* per physical address: routine index + 1 */
+static uint32_t *tr_exec; static uint8_t *tr_page;  /* per physical address: instructions begun in the window,
+                                                       and the logical pages it ran at (bit n: $n000 / 2) */
+static TrFrame tr_stack[TR_STACK]; static int tr_n;
+static uint8_t tr_prev_op; static uint8_t tr_prev_s; static int tr_prev_valid;
+static uint32_t tr_seq;                 /* JSRs made inside traced frames, for their order */
+static unsigned tr_cap = 256;           /* cases kept a routine */
+static FILE *tr_cases;
+static char tr_dir[4096];
+
+static TrRegs tr_regs(const struct rondo_regs *r) { TrRegs t = { r->a, r->x, r->y, r->s, r->p, r->pc }; return t; }
+static void tr_put(FILE *f, const void *p, size_t n) { fwrite(p, 1, n, f); }
+static void tr_put_regs(FILE *f, const TrRegs *r) { uint8_t b[7] = { r->a, r->x, r->y, r->s, r->p, (uint8_t)r->pc, (uint8_t)(r->pc >> 8) }; tr_put(f, b, 7); }
+static void tr_banks(const char *name)
+{
+    char path[4096];
+    static const uint8_t zero[8192];
+    snprintf(path, sizeof path, "%s/%s", tr_dir, name);
+    FILE *f = fopen(path, "wb");
+    if (!f) { fprintf(stderr, "measure: trace: cannot write %s\n", path); exit(1); }
+    for (unsigned b = 0x68; b <= 0x88; b++) { const uint8_t *q = core_bank(b == 0x88 ? 0xF8 : b); fwrite(q ? q : zero, 1, 8192, f); }
+    for (int i = 0; i < 8; i++) { uint8_t m = (uint8_t)core_mpr(i); fwrite(&m, 1, 1, f); }
+    fclose(f);
+}
+static void *tr_grow(void *p, uint32_t *cap, uint32_t need, size_t each)
+{
+    if (need <= *cap) return p;
+    uint32_t c = *cap ? *cap * 2 : 64;
+    while (c < need) c *= 2;
+    p = realloc(p, (size_t)c * each);
+    if (!p) { fprintf(stderr, "measure: trace: out of memory\n"); exit(1); }
+    *cap = c;
+    return p;
+}
+static int tr_cmp32(const void *a, const void *b) { uint32_t x = *(const uint32_t *)a, y = *(const uint32_t *)b; return x < y ? -1 : x > y; }
+/* A traced frame's set of instruction addresses: an open-addressed table of phys + 1 (hash, capacity a power of
+ * two, at most half full), and the list of them in the order first run (set, nset). */
+static void tr_set_add(TrFrame *f, uint32_t phys)
+{
+    uint32_t key = phys + 1, m = f->caphash - 1, i = (key * 2654435761u) & m;
+    while (f->hash[i]) { if (f->hash[i] == key) return; i = (i + 1) & m; }
+    f->hash[i] = key;
+    f->set = tr_grow(f->set, &f->capset, f->nset + 1, 4); f->set[f->nset++] = phys;
+    if (2 * f->nset > f->caphash) {
+        uint32_t c = f->caphash * 2;
+        free(f->hash); f->hash = calloc(c, 4); f->caphash = c;
+        for (uint32_t k = 0; k < f->nset; k++) {
+            uint32_t kk = f->set[k] + 1, j = (kk * 2654435761u) & (c - 1);
+            while (f->hash[j]) j = (j + 1) & (c - 1);
+            f->hash[j] = kk;
+        }
+    }
+}
+static void tr_push(int traced, int routine, uint8_t s, const struct rondo_regs *r)
+{
+    if (tr_n == TR_STACK) { fprintf(stderr, "measure: trace: calls nested deeper than %d\n", TR_STACK); exit(1); }
+    TrFrame *f = &tr_stack[tr_n];
+    f->traced = traced; f->routine = routine; f->s = s; f->interrupted = 0; f->abnormal = 0;
+    f->in = tr_regs(r); memcpy(f->mpr, r->mpr, 8); f->frame = (uint32_t)frames;
+    for (uint32_t k = 0; k < f->nsub; k++) { free(f->sub[k].w); f->sub[k].w = NULL; }
+    f->nset = 0; f->nxr = 0; f->nxw = 0; f->nsub = 0; f->nw = 0; f->seq = tr_seq++; f->tail = 0; f->nar = 0; f->naw = 0;
+    if (traced) {
+        if (!f->ram) { f->ram = malloc(8192); f->rd = malloc(1024); f->wr = malloc(1024); f->xr = malloc(sizeof *f->xr * TR_XREADS); }
+        memcpy(f->ram, core_bank(0xF8), 8192);
+        if (f->caphash != 256) { free(f->hash); f->hash = calloc(256, 4); f->caphash = 256; } else memset(f->hash, 0, 256 * 4);
+        memset(f->rd, 0, 1024); memset(f->wr, 0, 1024);
+    }
+    tr_n++;
+}
+/* Whether a routine has seen this outcome before (adds it if not). */
+static int tr_sig_new(TrRoutine *rt, uint64_t h)
+{
+    if (!h) h = 1;
+    if (2 * (rt->nsig + 1) > rt->capsig) {
+        uint32_t c = rt->capsig ? rt->capsig * 2 : 256;
+        uint64_t *n = calloc(c, 8);
+        for (uint32_t i = 0; i < rt->capsig; i++) if (rt->sig[i]) { uint32_t j = (uint32_t)(rt->sig[i] * 0x9E3779B97F4A7C15ull >> 32) & (c - 1); while (n[j]) j = (j + 1) & (c - 1); n[j] = rt->sig[i]; }
+        free(rt->sig); rt->sig = n; rt->capsig = c;
+    }
+    uint32_t j = (uint32_t)(h * 0x9E3779B97F4A7C15ull >> 32) & (rt->capsig - 1);
+    while (rt->sig[j]) { if (rt->sig[j] == h) return 0; j = (j + 1) & (rt->capsig - 1); }
+    rt->sig[j] = h; rt->nsig++;
+    return 1;
+}
+/* A traced frame ends: counted, and kept as a case when it is new enough, up to tr_cap a routine: the first
+ * three calls of each path; then each call with an outcome not seen before (its path, the registers it exits
+ * with, and every base RAM byte outside the stack page it changed, with the new value): the first 128 such,
+ * then every 16th; then the 4th, 8th, 16th ... call of a path, up to 8 cases a path. */
+static void tr_finish_traced(TrFrame *f, const struct rondo_regs *r)
+{
+    TrRoutine *rt = &tr_rt[f->routine];
+    rt->calls++;
+    if (f->routine == tr_all) {
+        if (f->interrupted) tr_all_int++;
+        else {
+            TrRegs out = tr_regs(r);
+            uint16_t nr = (uint16_t)f->nar, nw = (uint16_t)f->naw;
+            tr_put(tr_all_f, &f->frame, 4); tr_put_regs(tr_all_f, &f->in); tr_put_regs(tr_all_f, &out);
+            tr_put(tr_all_f, &nr, 2);
+            for (uint32_t i = 0; i < f->nar; i++) { tr_put(tr_all_f, &f->ar[i].phys, 4); tr_put(tr_all_f, &f->ar[i].v, 1); }
+            tr_put(tr_all_f, &nw, 2);
+            for (uint32_t i = 0; i < f->naw; i++) { tr_put(tr_all_f, &f->aw[i].phys, 4); tr_put(tr_all_f, &f->aw[i].v, 1); }
+            tr_all_n++;
+        }
+    }
+    if (f->interrupted) { rt->interrupted++; return; }
+    if (f->abnormal) rt->abnormal++;
+    qsort(f->set, f->nset, 4, tr_cmp32);
+    uint64_t h = 1469598103934665603ull;
+    for (uint32_t i = 0; i < f->nset; i++) h = (h ^ f->set[i]) * 1099511628211ull;
+    uint32_t p;
+    for (p = 0; p < rt->npath && rt->path[p].hash != h; p++) {}
+    if (p == rt->npath) {
+        rt->path = tr_grow(rt->path, &rt->cappath, rt->npath + 1, sizeof *rt->path);
+        TrPath *np = &rt->path[rt->npath++];
+        np->hash = h; np->count = 0; np->kept = 0; np->first_frame = f->frame; np->naddr = f->nset;
+        np->addr = malloc((size_t)(f->nset ? f->nset : 1) * 4); memcpy(np->addr, f->set, (size_t)f->nset * 4);
+    }
+    TrPath *pa = &rt->path[p];
+    uint32_t n = ++pa->count;
+    uint64_t sg = h ^ 0x5bd1e995ull;
+    { const uint8_t *now = core_bank(0xF8);
+      TrRegs o = tr_regs(r);
+      sg = (sg ^ o.a) * 1099511628211ull; sg = (sg ^ o.x) * 1099511628211ull; sg = (sg ^ o.y) * 1099511628211ull;
+      sg = (sg ^ (o.p & 0xCB)) * 1099511628211ull;
+      for (unsigned i = 0; i < 8192; i++)
+          if (now[i] != f->ram[i] && (i < 0x100 || i >= 0x200)) { sg = (sg ^ i) * 1099511628211ull; sg = (sg ^ now[i]) * 1099511628211ull; } }
+    int fresh = tr_sig_new(rt, sg);
+    if (fresh) rt->outcomes++;
+    int want = n <= 3 || (fresh && (rt->outcomes <= 128 || rt->outcomes % 16 == 0)) || (!(n & (n - 1)) && pa->kept < 8);
+    if (!want) return;
+    if (rt->kept >= tr_cap) { if (!pa->kept) rt->unkept_new++; return; }
+    pa->kept++; rt->kept++;
+    TrRegs out = tr_regs(r);
+    uint16_t ri = (uint16_t)f->routine; uint32_t occ = (uint32_t)rt->calls; uint8_t flags = (uint8_t)(f->abnormal ? 1 : 0);
+    tr_put(tr_cases, &ri, 2); tr_put(tr_cases, &f->frame, 4); tr_put(tr_cases, &occ, 4); tr_put(tr_cases, &p, 4); tr_put(tr_cases, &flags, 1);
+    tr_put_regs(tr_cases, &f->in); tr_put(tr_cases, f->mpr, 8);
+    tr_put_regs(tr_cases, &out);
+    tr_put(tr_cases, f->ram, 8192);
+    { const uint8_t *now = core_bank(0xF8); uint16_t nd = 0;
+      for (unsigned i = 0; i < 8192; i++) nd += now[i] != f->ram[i];
+      tr_put(tr_cases, &nd, 2);
+      for (unsigned i = 0; i < 8192; i++) if (now[i] != f->ram[i]) { uint16_t o = (uint16_t)i; tr_put(tr_cases, &o, 2); tr_put(tr_cases, &now[i], 1); } }
+    tr_put(tr_cases, f->rd, 1024); tr_put(tr_cases, f->wr, 1024);
+    { uint16_t n2 = (uint16_t)f->nxr; tr_put(tr_cases, &n2, 2);
+      for (uint32_t i = 0; i < f->nxr; i++) { tr_put(tr_cases, &f->xr[i].phys, 4); tr_put(tr_cases, &f->xr[i].logical, 2); tr_put(tr_cases, &f->xr[i].v, 1); tr_put(tr_cases, &f->xr[i].changed, 1); } }
+    { uint16_t n2 = (uint16_t)f->nxw; tr_put(tr_cases, &n2, 2);
+      for (uint32_t i = 0; i < f->nxw; i++) { tr_put(tr_cases, &f->xw[i].phys, 4); tr_put(tr_cases, &f->xw[i].v, 1); } }
+    { uint16_t n2 = (uint16_t)f->nsub; tr_put(tr_cases, &n2, 2);
+      for (uint32_t i = 0; i < f->nsub; i++) {
+          TrSub *s = &f->sub[i];
+          tr_put(tr_cases, &s->target, 2); tr_put(tr_cases, &s->tphys, 4); tr_put_regs(tr_cases, &s->in); tr_put_regs(tr_cases, &s->out);
+          tr_put(tr_cases, &s->seq, 4); tr_put(tr_cases, &s->depth, 2); tr_put(tr_cases, &s->kind, 1);
+          tr_put(tr_cases, &s->nw, 4);
+          for (uint32_t k = 0; k < s->nw; k++) { tr_put(tr_cases, &s->w[k].phys, 4); tr_put(tr_cases, &s->w[k].v, 1); }
+      } }
+}
+static void tr_pop(const struct rondo_regs *r)
+{
+    TrFrame *f = &tr_stack[--tr_n];
+    if (f->traced) { tr_finish_traced(f, r); return; }
+    /* A JSR returned: a subcall of every traced frame under it, at the depth of the JSRs between. */
+    uint16_t depth = 1;
+    for (int i = tr_n - 1; i >= 0; i--) {
+        TrFrame *t = &tr_stack[i];
+        if (!t->traced) { depth++; continue; }
+        if (t->interrupted) continue;
+        t->sub = tr_grow(t->sub, &t->capsub, t->nsub + 1, sizeof *t->sub);
+        TrSub *s = &t->sub[t->nsub++];
+        memset(s, 0, sizeof *s);
+        s->target = (uint16_t)(f->in.pc); s->in = f->in; s->out = tr_regs(r); s->seq = f->seq; s->depth = depth;
+        s->kind = (uint8_t)f->tail;
+        s->tphys = (uint32_t)f->mpr[f->in.pc >> 13] << 13 | (f->in.pc & 0x1FFF);
+        s->w = malloc((size_t)(f->nw ? f->nw : 1) * sizeof *s->w); s->capw = f->nw;
+        memcpy(s->w, f->w, (size_t)f->nw * sizeof *s->w); s->nw = f->nw;
+    }
+}
+static void tr_close_window(void)
+{
+    struct rondo_regs r;
+    core_get_regs(&r);
+    while (tr_n) { tr_stack[tr_n - 1].interrupted = 1; tr_pop(&r); }
+    tr_banks("banks_end.bin");
+    tr_ended = 1;
+}
+/* At each instruction, before it runs: the calls that ended, a traced routine entered, the path, a JSR or BSR. */
+static void tr_exec_step(unsigned pc, uint32_t phys)
+{
+    if (frames < tr_from) return;
+    if (frames >= tr_until) { if (tr_started && !tr_ended) tr_close_window(); return; }
+    if (!tr_started) { tr_started = 1; tr_banks("banks_start.bin"); }
+    tr_exec[phys]++;
+    tr_page[phys] |= (uint8_t)(1u << (pc >> 13));
+    if (!tr_n && !tr_entry[phys]) { tr_prev_valid = 0; return; }
+    struct rondo_regs r;
+    core_get_regs(&r);
+    /* An RTS just made at a stack pointer at or above a frame's own ends that frame and every one under it it
+     * covers (two pulls and an RTS end the caller too); a stack pointer two or more above a frame's otherwise. */
+    if (tr_prev_valid && tr_prev_op == 0x60)
+        while (tr_n && tr_prev_s >= tr_stack[tr_n - 1].s) tr_pop(&r);
+    while (tr_n && (int)r.s > (int)tr_stack[tr_n - 1].s + 2) { tr_stack[tr_n - 1].abnormal = 1; tr_pop(&r); }
+    unsigned e = tr_entry[phys];
+    if (e && tr_rt[e - 1].logical == pc) {
+        TrFrame *top = tr_n ? &tr_stack[tr_n - 1] : NULL;
+        if (!(top && top->traced && top->routine == (int)e - 1 && top->s == r.s)) {
+            tr_push(1, (int)e - 1, r.s, &r);
+        }
+    }
+    for (int i = 0; i < tr_n; i++) {
+        TrFrame *f = &tr_stack[i];
+        if (f->traced) tr_set_add(f, phys);
+    }
+    unsigned op = code_byte(pc);
+    if (tr_n && (op == 0x20 || op == 0x44)) {
+        tr_push(0, -1, (uint8_t)(r.s - 2), &r);
+        TrFrame *g = &tr_stack[tr_n - 1];
+        g->in.pc = op == 0x20 ? (uint16_t)(code_byte(pc + 1) | code_byte(pc + 2) << 8)
+                              : (uint16_t)(pc + 2 + (int8_t)code_byte(pc + 1));
+    } else if (tr_n && op == 0x4C && !(tr_stack[tr_n - 1].tail && tr_stack[tr_n - 1].s == r.s)) {
+        /* JMP abs: a frame at the jumper's stack pointer, ended by its RTS; a JMP made inside such a frame at
+         * the same stack pointer is part of it (a jump inside the routine jumped to, or a loop) */
+        tr_push(0, -1, r.s, &r);
+        TrFrame *g = &tr_stack[tr_n - 1];
+        g->tail = 1;
+        g->in.pc = (uint16_t)(code_byte(pc + 1) | code_byte(pc + 2) << 8);
+    }
+    tr_prev_op = (uint8_t)op; tr_prev_s = r.s; tr_prev_valid = tr_n > 0;
+}
+static void tr_read(uint32_t phys, uint8_t v, int kind)
+{
+    if (kind || !tr_n) return;
+    for (int i = 0; i < tr_n; i++)
+        if (tr_stack[i].traced && tr_stack[i].routine == tr_all) {
+            TrFrame *f = &tr_stack[i];
+            f->ar = tr_grow(f->ar, &f->capar, f->nar + 1, sizeof *f->ar); f->ar[f->nar].phys = phys; f->ar[f->nar].v = v; f->nar++;
+        }
+    for (int i = 0; i < tr_n; i++) {
+        TrFrame *f = &tr_stack[i];
+        if (!f->traced) continue;
+        if ((phys >> 13) == 0xF8) { f->rd[(phys & 0x1FFF) >> 3] |= (uint8_t)(1u << (phys & 7)); continue; }
+        uint32_t k;
+        for (k = 0; k < f->nxr && f->xr[k].phys != phys; k++) {}
+        if (k < f->nxr) { if (f->xr[k].v != v) f->xr[k].changed = 1; continue; }
+        if (f->nxr == TR_XREADS) { f->abnormal = 1; continue; }
+        unsigned lg = 0xFFFF;
+        for (unsigned pg = 0; pg < 8; pg++) if ((core_mpr(pg) & 0xFF) == (phys >> 13)) { lg = pg << 13 | (phys & 0x1FFF); break; }
+        f->xr[f->nxr].phys = phys; f->xr[f->nxr].logical = (uint16_t)lg; f->xr[f->nxr].v = v; f->xr[f->nxr].changed = 0; f->nxr++;
+    }
+}
+static void tr_write(uint32_t phys, uint8_t v)
+{
+    for (int i = 0; i < tr_n; i++) {
+        TrFrame *f = &tr_stack[i];
+        if (f->traced) {
+            if (f->routine == tr_all) { f->aw = tr_grow(f->aw, &f->capaw, f->naw + 1, sizeof *f->aw); f->aw[f->naw].phys = phys; f->aw[f->naw].v = v; f->naw++; }
+            if ((phys >> 13) == 0xF8) f->wr[(phys & 0x1FFF) >> 3] |= (uint8_t)(1u << (phys & 7));
+            else { f->xw = tr_grow(f->xw, &f->capxw, f->nxw + 1, sizeof *f->xw); f->xw[f->nxw].phys = phys; f->xw[f->nxw].v = v; f->nxw++; }
+        } else {
+            f->w = tr_grow(f->w, &f->capw, f->nw + 1, sizeof *f->w); f->w[f->nw].phys = phys; f->w[f->nw].v = v; f->nw++;
+        }
+    }
+}
+static int wl_irq_seen;
+static void tr_irq(void)
+{
+    for (int i = 0; i < tr_n; i++) tr_stack[i].interrupted = 1;
+    wl_irq_seen = 1;
+}
+/* ---- `trace writes F U`: every write to base RAM while core frames F + 1 to U run, with its writer ----
+ * OUT/trace/writes.bin: "RONDOWRT", u16 1, then records, each starting with a kind byte:
+ *   0 a write: u32 frame (`frames` then: the write is in core frame frame + 1), u16 offset into base RAM
+ *     ($2000-$3FFF less $2000), u8 value, u32 the physical address of the instruction that made it and u16 its
+ *     logical address, u8 n and n times (u32, u16) the calls it was made inside, outermost first: the physical
+ *     and logical address each JSR or BSR went to, and $FFFFFFFF and $FFFF for an interrupt taken
+ *   1 a game frame's end (the SATB ask, as frame_end_capture): u32 frame
+ * The calls are kept by the stack pointer, as the routine trace keeps its frames: a JSR or BSR is an entry
+ * at the stack pointer its callee starts at, an interrupt one at the handler's; at each instruction every
+ * entry the stack pointer has risen above is ended (an RTS, two pulls and an RTS, an RTI). Nothing of this
+ * changes what the core does. */
+#define WL_STACK 64
+static unsigned long wl_from = 1, wl_until = 0;
+static FILE *wl_f;
+static struct { uint8_t s; uint32_t phys; uint16_t logical; } wl_stack[WL_STACK];
+static uint16_t wl_pc;
+static int wl_n;
+static int wl_in(void) { return wl_f && frames >= wl_from && frames < wl_until; }
+static void wl_step(unsigned pc)
+{
+    if (!wl_in()) { wl_n = 0; wl_irq_seen = 0; return; }
+    struct rondo_regs r;
+    core_get_regs(&r);
+    wl_pc = (uint16_t)pc;
+    while (wl_n && r.s > wl_stack[wl_n - 1].s) wl_n--;
+    if (wl_irq_seen) {
+        wl_irq_seen = 0;
+        if (wl_n < WL_STACK) { wl_stack[wl_n].s = r.s; wl_stack[wl_n].phys = 0xFFFFFFFFu; wl_stack[wl_n].logical = 0xFFFF; wl_n++; }
+    }
+    unsigned op = code_byte(pc);
+    if (op == 0x20 || op == 0x44) {
+        unsigned t = op == 0x20 ? (code_byte(pc + 1) | code_byte(pc + 2) << 8) : (pc + 2 + (int8_t)code_byte(pc + 1)) & 0xFFFF;
+        if (wl_n < WL_STACK) {
+            wl_stack[wl_n].s = (uint8_t)(r.s - 2);
+            wl_stack[wl_n].phys = ((core_mpr(t >> 13) & 0xFF) << 13) | (t & 0x1FFF);
+            wl_stack[wl_n].logical = (uint16_t)t;
+            wl_n++;
+        }
+    }
+}
+static void wl_write(uint32_t phys, uint8_t v)
+{
+    if (!wl_in() || (phys >> 13) != 0xF8) return;
+    uint8_t kind = 0, n = (uint8_t)wl_n; uint32_t fr = (uint32_t)frames; uint16_t off = (uint16_t)(phys & 0x1FFF);
+    fwrite(&kind, 1, 1, wl_f); fwrite(&fr, 4, 1, wl_f); fwrite(&off, 2, 1, wl_f); fwrite(&v, 1, 1, wl_f);
+    fwrite(&last_phys, 4, 1, wl_f); fwrite(&wl_pc, 2, 1, wl_f); fwrite(&n, 1, 1, wl_f);
+    for (int i = 0; i < wl_n; i++) { fwrite(&wl_stack[i].phys, 4, 1, wl_f); fwrite(&wl_stack[i].logical, 2, 1, wl_f); }
+}
+static void wl_frame_end(void)
+{
+    if (!wl_in()) return;
+    uint8_t kind = 1; uint32_t fr = (uint32_t)frames;
+    fwrite(&kind, 1, 1, wl_f); fwrite(&fr, 4, 1, wl_f);
+}
+static void tr_rd_hook(uint32_t phys, uint8_t v, int kind) { tr_read(phys, v, kind); }
+static void wr_hook(uint32_t phys, uint8_t v);
+static void tr_wr_hook(uint32_t phys, uint8_t v) { if (tr_n) tr_write(phys, v); wl_write(phys, v); wr_hook(phys, v); }
+static void *tr_lib;
+static int tr_load(const char *list)
+{
+    FILE *f = fopen(list, "r");
+    char line[256];
+    if (!f) { fprintf(stderr, "measure: trace: cannot open %s\n", list); return 2; }
+    tr_rt = calloc(TR_ROUTINES, sizeof *tr_rt);
+    tr_entry = calloc(PHYS, 2); tr_exec = calloc(PHYS, 4); tr_page = calloc(PHYS, 1);
+    while (fgets(line, sizeof line, f)) {
+        unsigned bank, addr; char name[64] = "";
+        char *h = strchr(line, '#');
+        if (h) *h = 0;
+        if (sscanf(line, "%x:%x %63s", &bank, &addr, name) < 2) continue;
+        uint32_t phys = (bank & 0xFF) << 13 | (addr & 0x1FFF);
+        if (tr_nrt == TR_ROUTINES || addr > 0xFFFF) { fprintf(stderr, "measure: trace: bad entry %s", line); fclose(f); return 2; }
+        if (tr_entry[phys]) { fprintf(stderr, "measure: trace: %02X:%04X listed twice\n", bank, addr); fclose(f); return 2; }
+        tr_rt[tr_nrt].phys = phys; tr_rt[tr_nrt].logical = (uint16_t)addr;
+        snprintf(tr_rt[tr_nrt].name, sizeof tr_rt[tr_nrt].name, "%s", name);
+        tr_entry[phys] = (uint16_t)(++tr_nrt);
+    }
+    fclose(f);
+    snprintf(tr_dir, sizeof tr_dir, "%s/trace", out_dir);
+    { char cmd[4200]; snprintf(cmd, sizeof cmd, "mkdir -p '%s'", tr_dir); if (system(cmd)) return 2; }
+    char path[4200];
+    snprintf(path, sizeof path, "%s/cases.bin", tr_dir);
+    if (!(tr_cases = fopen(path, "wb"))) { fprintf(stderr, "measure: trace: cannot write %s\n", path); return 2; }
+    { uint16_t ver = 1; fwrite("RONDOTRC", 1, 8, tr_cases); fwrite(&ver, 2, 1, tr_cases); }
+    ((void (*)(void *, void *, void *))sym(tr_lib, "rondo_set_hooks"))((void *)tr_rd_hook, (void *)tr_wr_hook, (void *)tr_irq);
+    tr_on = 1;
+    return 0;
+}
+static void tr_finish(void)
+{
+    char path[4200];
+    if (!tr_on) return;
+    if (tr_started && !tr_ended) tr_close_window();
+    fclose(tr_cases);
+    if (wl_f) fclose(wl_f);
+    if (tr_all_f) { fclose(tr_all_f); fprintf(stderr, "measure: trace all: %lu calls written, %lu interrupted\n", tr_all_n, tr_all_int); }
+    snprintf(path, sizeof path, "%s/paths.bin", tr_dir);
+    FILE *f = fopen(path, "wb");
+    if (f) {
+        uint16_t ver = 1; uint32_t n = tr_nrt;
+        fwrite("RONDOPTH", 1, 8, f); fwrite(&ver, 2, 1, f); fwrite(&n, 4, 1, f);
+        for (unsigned i = 0; i < tr_nrt; i++) {
+            TrRoutine *rt = &tr_rt[i];
+            uint16_t ri = (uint16_t)i;
+            fwrite(&ri, 2, 1, f); fwrite(&rt->npath, 4, 1, f);
+            for (uint32_t p = 0; p < rt->npath; p++) {
+                TrPath *pa = &rt->path[p];
+                fwrite(&pa->hash, 8, 1, f); fwrite(&pa->count, 4, 1, f); fwrite(&pa->kept, 4, 1, f); fwrite(&pa->first_frame, 4, 1, f);
+                fwrite(&pa->naddr, 4, 1, f); fwrite(pa->addr, 4, pa->naddr, f);
+            }
+        }
+        fclose(f);
+    }
+    snprintf(path, sizeof path, "%s/summary.csv", tr_dir);
+    if ((f = fopen(path, "w"))) {
+        fprintf(f, "index,entry,name,calls,interrupted,abnormal,kept,paths,new_paths_not_kept,outcomes\n");
+        for (unsigned i = 0; i < tr_nrt; i++) {
+            TrRoutine *rt = &tr_rt[i];
+            fprintf(f, "%u,%02X:%04X,%s,%lu,%lu,%lu,%lu,%u,%lu,%lu\n", i, rt->phys >> 13, rt->logical, rt->name, rt->calls, rt->interrupted,
+                    rt->abnormal, rt->kept, rt->npath, rt->unkept_new, rt->outcomes);
+        }
+        fclose(f);
+    }
+    snprintf(path, sizeof path, "%s/exec.bin", tr_dir);
+    if ((f = fopen(path, "wb"))) {
+        fwrite("RONDOEXE", 1, 8, f);
+        for (uint32_t a = 0; a < PHYS; a++) if (tr_exec[a]) { fwrite(&a, 4, 1, f); fwrite(&tr_exec[a], 4, 1, f); fwrite(&tr_page[a], 1, 1, f); }
+        fclose(f);
+    }
+}
+
 static int exec_hook(void)
 {
     uint64_t now = core_clock();
@@ -263,6 +794,7 @@ static int exec_hook(void)
     last_clock = now;
     last_phys = ((core_mpr(pc >> 13) & 0xFF) << 13) | (pc & 0x1FFF);
     price(pc, last_phys);
+    if (tr_on) { wl_step(pc); tr_exec_step(pc, last_phys); }
     if (last_phys == 0xE4000u) nemit = 0;                 /* WriteObjectSprites, 72:8000: a new table */
     if (last_phys == EMIT_OBJECT && nemit < 128) {
         struct rondo_regs r;
@@ -312,6 +844,13 @@ static void dem_vram_dma(void)              /* the VDC's VRAM-to-VRAM DMA, start
  *               VDC clocks left in it
  *   reg, byte, value   the register (6, 7, 8 or 19), 0 for the low byte and 1 for the high, the byte */
 static int bands_on;
+static int film_on, film_active;                    /* `film on`; a core frame is being filmed */
+static unsigned film_vce_addr;                      /* the VCE's colour address, as the game sets it and its writes step it */
+static unsigned film_vwr_lo;                        /* the low byte last written to VWR (register 2): the VDC keeps it apart
+                                                       from the other registers' (vdc_lo is any register's, which a raster
+                                                       interrupt between a word's two bytes changes) */
+struct band_rec;
+static void film_band(const struct band_rec *r);
 static FILE *fbands;                                /* OUT/bands.csv: every record while the log is on */
 static uint8_t *ser_buf;
 static size_t ser_size;
@@ -373,6 +912,7 @@ static void band_note(unsigned reg, unsigned byte, unsigned value)
     r.hphase = (int)state_field("VDC", "HPhase");
     r.hphasecount = (int)state_field("VDC", "HPhaseCounter");
     r.reg = reg; r.byte = byte; r.value = value;
+    if (film_active) film_band(&r);
     band_ring[band_n++ % BAND_RING] = r;
     for (unsigned i = 0; i < band_nout; i++) band_write_rec(band_out[i].f, &r);
     if (fbands) band_write_rec(fbands, &r);
@@ -400,6 +940,9 @@ static void band_close(int all)
         else i++;
 }
 
+static void film_write(unsigned kind, unsigned address, unsigned value);
+static void film_frame_end(void);
+
 /* ---- VDC and VCE writes ---- */
 static unsigned long f_bat, f_pat, f_vce, f_satb;
 /* The last four writes of each VRAM word: the frame and the value (`dump` writes them as NAME.vhist). */
@@ -415,18 +958,19 @@ static void wr_hook(uint32_t phys, uint8_t v)
         case 2:
             vdc_r[vdc_sel] = (vdc_r[vdc_sel] & 0xFF00) | v;
             vdc_lo = v;
-            if (bands_on && vdc_sel >= 6 && vdc_sel <= 8) band_note(vdc_sel, 0, v);
+            if (vdc_sel == 2) film_vwr_lo = v;
+            if ((bands_on || film_active) && vdc_sel >= 6 && vdc_sel <= 8) band_note(vdc_sel, 0, v);
             if (vdc_sel == 0) vdc_mawr = (vdc_mawr & 0xFF00) | v;
             else if (vdc_sel == 5) vdc_cr = (vdc_cr & 0xFF00) | v;
             else if (vdc_sel == 9) vdc_mwr = v;
             break;
         case 3:
             vdc_r[vdc_sel] = (vdc_r[vdc_sel] & 0xFF) | (unsigned)v << 8;
-            if (bands_on && ((vdc_sel >= 6 && vdc_sel <= 8) || vdc_sel == 0x13)) band_note(vdc_sel, 1, v);
+            if ((bands_on || film_active) && ((vdc_sel >= 6 && vdc_sel <= 8) || vdc_sel == 0x13)) band_note(vdc_sel, 1, v);
             if (vdc_sel == 0) vdc_mawr = (vdc_mawr & 0xFF) | (v << 8);
             else if (vdc_sel == 5) vdc_cr = (vdc_cr & 0xFF) | (v << 8);
-            else if (vdc_sel == 0x13) { f_satb++; frame_end_capture(); demand_record(); owners_make(); }
-            else if (vdc_sel == 0x12) dem_vram_dma();
+            else if (vdc_sel == 0x13) { if (film_active) film_write(4, vdc_r[0x13], 0); f_satb++; wl_frame_end(); frame_end_capture(); if (film_active) film_frame_end(); demand_record(); owners_make(); }
+            else if (vdc_sel == 0x12) { if (film_active) film_write(3, vdc_r[0x11], vdc_r[0x12]); dem_vram_dma(); }
             else if (vdc_sel == 2) {
                 static const unsigned inc[4] = { 1, 32, 64, 128 };
                 unsigned bw = 32u << ((vdc_mwr >> 4) & 3), bh = (vdc_mwr & 0x40) ? 64 : 32;
@@ -434,6 +978,7 @@ static void wr_hook(uint32_t phys, uint8_t v)
                 if (vdc_mawr < bw * bh) f_bat++; else f_pat++;
                 if (vdc_mawr < bw * bh) dem_bat++; else dem_pat++;
                 if (vdc_mawr < 0x8000) dem_written[vdc_mawr >> 9] |= 1u << ((vdc_mawr >> 6) & 7);
+                if (film_active) film_write(0, vdc_mawr, film_vwr_lo | (unsigned)v << 8);
                 if (vdc_mawr < 0x8000) { memmove(vhist[vdc_mawr], vhist[vdc_mawr] + 1, 3 * sizeof vhist[0][0]); vhist[vdc_mawr][3].frame = (uint32_t)frames; vhist[vdc_mawr][3].value = vdc_lo | (uint32_t)v << 8 | 0x10000; }
                 vdc_mawr = (vdc_mawr + inc[(vdc_cr >> 11) & 3]) & 0xFFFF;
             }
@@ -441,6 +986,12 @@ static void wr_hook(uint32_t phys, uint8_t v)
         }
     } else if (a < 0x800) {
         if ((a & 7) == 5) f_vce++;
+        switch (a & 7) {        /* the colour address is followed whether or not a film is made */
+        case 2: film_vce_addr = (film_vce_addr & 0x100) | v; break;
+        case 3: film_vce_addr = (film_vce_addr & 0xFF) | (v & 1) << 8; break;
+        case 4: if (film_active) film_write(1, film_vce_addr, v); break;
+        case 5: if (film_active) film_write(2, film_vce_addr, v); film_vce_addr = (film_vce_addr + 1) & 0x1FF; break;
+        }
     } else if (a < 0xC00) {
         if (fpsg && (a & 15) < 10) { uint8_t rec[6] = { (uint8_t)frames, (uint8_t)(frames >> 8), (uint8_t)(frames >> 16), (uint8_t)(frames >> 24), (uint8_t)(a & 15), v }; fwrite(rec, 1, 6, fpsg); }
     }
@@ -534,6 +1085,101 @@ static void owners_make(void)
     owners_len = (unsigned)(o - owners_line);
     nemit = 0;
 }
+/* ---- the film (`film on`; see the head of this file) ---- */
+#define FILM_SNAP (131072 + 512 + 1024 + 19 * 4)
+static FILE *ffilm, *ffilm_pic;
+static uint8_t film_snap[FILM_SNAP + 64];
+static uint16_t film_prev[65536];
+static int film_have_prev;
+static uint64_t film_clock0;
+static uint8_t *film_w;                     /* the core frame's writes, 9 bytes each */
+static size_t film_nw, film_capw;
+static uint8_t *film_b;                     /* the core frame's band records, 44 + 8 bytes each */
+static size_t film_nb, film_capb;
+#define FILM_ENDS 8
+static struct { uint32_t frame; uint8_t zp[8192]; uint16_t table[256]; uint8_t nemit; uint8_t slot[128]; uint16_t at[128]; } film_end_rec[FILM_ENDS];
+static unsigned film_nends;
+static void *film_grow(uint8_t **buf, size_t *cap, size_t need)
+{
+    if (need > *cap) {
+        size_t c = *cap ? *cap * 2 : 65536;
+        while (c < need) c *= 2;
+        uint8_t *p = realloc(*buf, c);
+        if (!p) { fprintf(stderr, "measure: film: out of memory\n"); exit(1); }
+        *buf = p; *cap = c;
+    }
+    return *buf;
+}
+static void film_write(unsigned kind, unsigned address, unsigned value)
+{
+    uint32_t dc = (uint32_t)(core_clock() - film_clock0);
+    uint8_t *p = (uint8_t *)film_grow(&film_w, &film_capw, (film_nw + 1) * 9) + film_nw * 9;
+    p[0] = (uint8_t)kind; p[1] = (uint8_t)address; p[2] = (uint8_t)(address >> 8);
+    p[3] = (uint8_t)value; p[4] = (uint8_t)(value >> 8);
+    memcpy(p + 5, &dc, 4);
+    film_nw++;
+}
+static void film_band(const struct band_rec *r)
+{
+    int32_t v[11] = { (int32_t)r->run, r->scanline, r->hblank, r->hcount, r->vphase, r->rcrcount, r->hphase, r->hphasecount,
+                      (int32_t)r->reg, (int32_t)r->byte, (int32_t)r->value };
+    uint64_t dc = core_clock() - film_clock0;
+    uint8_t *p = (uint8_t *)film_grow(&film_b, &film_capb, (film_nb + 1) * 52) + film_nb * 52;
+    memcpy(p, v, 44); memcpy(p + 44, &dc, 8);
+    film_nb++;
+}
+/* At the game's frame end, after frame_end_capture: what the record keeps of it. */
+static void film_frame_end(void)
+{
+    if (film_nends == FILM_ENDS) { fprintf(stderr, "measure: film: more than %d frame ends in a core frame\n", FILM_ENDS); exit(1); }
+    film_end_rec[film_nends].frame = (uint32_t)end_frame;
+    memcpy(film_end_rec[film_nends].zp, end_ram + 32 * 8192, 8192);
+    for (unsigned i = 0; i < 256; i++) film_end_rec[film_nends].table[i] = end_video[2 * (0x1000 + i)] | end_video[2 * (0x1000 + i) + 1] << 8;
+    film_end_rec[film_nends].nemit = (uint8_t)nemit;
+    for (unsigned i = 0; i < nemit; i++) { film_end_rec[film_nends].slot[i] = emit[i].slot; film_end_rec[film_nends].at[i] = emit[i].at; }
+    film_nends++;
+}
+static void film_begin(void)
+{
+    if (core_snapshot(film_snap) < FILM_SNAP) { fprintf(stderr, "measure: film: the core's video snapshot is short\n"); exit(1); }
+    film_clock0 = core_clock();
+    film_nw = film_nb = 0; film_nends = 0;
+    film_active = 1;
+}
+static void film_finish(void)
+{
+    uint64_t clock1 = core_clock();
+    uint32_t fr = (uint32_t)frames, nw = (uint32_t)film_nw;
+    uint16_t wh[2] = { (uint16_t)frame_w, (uint16_t)frame_h }, ncells = 0, nb = (uint16_t)film_nb;
+    static uint16_t v[65536];
+    static uint8_t changed[1024];
+    film_active = 0;
+    if (film_nb > 65535) { fprintf(stderr, "measure: film: too many band records in a core frame\n"); exit(1); }
+    for (unsigned i = 0; i < 65536; i++) v[i] = film_snap[2 * i] | film_snap[2 * i + 1] << 8;
+    for (unsigned c = 0; c < 1024; c++) {
+        changed[c] = !film_have_prev || memcmp(v + 64 * c, film_prev + 64 * c, 128) != 0;
+        ncells += changed[c];
+    }
+    fwrite(&fr, 4, 1, ffilm); fwrite(&film_clock0, 8, 1, ffilm); fwrite(&clock1, 8, 1, ffilm); fwrite(wh, 2, 2, ffilm);
+    fwrite(film_snap + 131072, 1, 512 + 1024 + 19 * 4, ffilm);     /* the sprite table, the colours, the registers */
+    fwrite(&ncells, 2, 1, ffilm);
+    for (uint16_t c = 0; c < 1024; c++) if (changed[c]) { fwrite(&c, 2, 1, ffilm); fwrite(v + 64 * c, 2, 64, ffilm); }
+    fwrite(&nw, 4, 1, ffilm); fwrite(film_w, 9, film_nw, ffilm);
+    fwrite(&nb, 2, 1, ffilm); fwrite(film_b, 52, film_nb, ffilm);
+    { uint8_t n = (uint8_t)film_nends; fwrite(&n, 1, 1, ffilm); }
+    for (unsigned e = 0; e < film_nends; e++) {
+        fwrite(&film_end_rec[e].frame, 4, 1, ffilm); fwrite(film_end_rec[e].zp, 1, 8192, ffilm); fwrite(film_end_rec[e].table, 2, 256, ffilm);
+        fwrite(&film_end_rec[e].nemit, 1, 1, ffilm);
+        for (unsigned i = 0; i < film_end_rec[e].nemit; i++) { fwrite(&film_end_rec[e].slot[i], 1, 1, ffilm); fwrite(&film_end_rec[e].at[i], 2, 1, ffilm); }
+    }
+    memcpy(film_prev, v, sizeof film_prev);
+    film_have_prev = 1;
+    for (unsigned i = 0; i < frame_w * frame_h; i++) {
+        uint8_t rgb[3] = { frame_px[i] >> 16, frame_px[i] >> 8, frame_px[i] };
+        fwrite(rgb, 1, 3, ffilm_pic);
+    }
+}
+
 static uint8_t snap[SNAP + 64];
 static uint16_t vram[65536], sat[256], pal[512];
 static uint32_t reg[19];
@@ -777,7 +1423,7 @@ static void rows(void)
 }
 static void run(unsigned long n)
 {
-    while (n--) { core_run(); frames++; picture(); rows(); if (band_nout) band_close(0); }
+    while (n--) { if (film_on) film_begin(); core_run(); frames++; if (film_active) film_finish(); picture(); rows(); if (band_nout) band_close(0); }
 }
 static void random_play(uint32_t seed, unsigned long n, unsigned long hold)
 {
@@ -880,6 +1526,43 @@ static int run_script(const char *script, int depth)
                     fprintf(fbands, "run,scanline,hblank,hcount,vphase,rcrcount,hphase,hphasecount,reg,byte,value\n");
             }
         }
+        else if (!strcmp(cmd, "trace") && k >= 2) {
+            char a2[4096] = "", a3[64] = "";
+            int m = sscanf(line, "%*s %*s %4095s %63s", a2, a3);
+            if (!strcmp(a1, "list") && m >= 1) { if (tr_on || tr_load(a2)) { fprintf(stderr, "measure: %s:%d: trace list\n", script, ln); return 2; } }
+            else if (!strcmp(a1, "window") && m == 2) { tr_from = strtoul(a2, NULL, 10); tr_until = strtoul(a3, NULL, 10); }
+            else if (!strcmp(a1, "cases") && m >= 1) tr_cap = (unsigned)strtoul(a2, NULL, 10);
+            else if (!strcmp(a1, "writes") && m == 2 && tr_on && !wl_f) {
+                char path[4400]; uint16_t ver = 1;
+                wl_from = strtoul(a2, NULL, 10); wl_until = strtoul(a3, NULL, 10);
+                snprintf(path, sizeof path, "%s/writes.bin", tr_dir);
+                if (!(wl_f = fopen(path, "wb"))) return 2;
+                fwrite("RONDOWRT", 1, 8, wl_f); fwrite(&ver, 2, 1, wl_f);
+            }
+            else if (!strcmp(a1, "all") && m >= 1 && tr_on) {
+                unsigned bank, addr; char path[4400];
+                if (sscanf(a2, "%x:%x", &bank, &addr) != 2 || !tr_entry[(bank & 0xFF) << 13 | (addr & 0x1FFF)]) {
+                    fprintf(stderr, "measure: %s:%d: trace all: %s is not in the list\n", script, ln, a2); return 2; }
+                tr_all = tr_entry[(bank & 0xFF) << 13 | (addr & 0x1FFF)] - 1;
+                snprintf(path, sizeof path, "%s/all.bin", tr_dir);
+                if (!(tr_all_f = fopen(path, "wb"))) return 2;
+                fwrite("RONDOALL", 1, 8, tr_all_f);
+            }
+            else { fprintf(stderr, "measure: %s:%d: trace list FILE | window FROM UNTIL | cases N\n", script, ln); return 2; }
+        }
+        else if (!strcmp(cmd, "film") && k == 2) {
+            film_on = !strcmp(a1, "on");
+            if (film_on && !ffilm) {
+                char path[4096];
+                snprintf(path, sizeof path, "%s/film.bin", out_dir);
+                ffilm = fopen(path, "wb");
+                snprintf(path, sizeof path, "%s/film.pic", out_dir);
+                ffilm_pic = fopen(path, "wb");
+                if (!ffilm || !ffilm_pic) { fprintf(stderr, "measure: cannot write the film to %s\n", out_dir); return 2; }
+                { uint16_t ver = 1; fwrite("RONDOFLM", 1, 8, ffilm); fwrite(&ver, 2, 1, ffilm); }
+                fwrite("RONDOPIC", 1, 8, ffilm_pic);
+            }
+        }
         else if (!strcmp(cmd, "poke") && k >= 2) {
             char a2[32]; const char *colon = strchr(a1, ':'); unsigned v, bank, off;
             if (sscanf(line, "%*s %*s %31s", a2) != 1) { fprintf(stderr, "measure: %s:%d: poke\n", script, ln); return 2; }
@@ -976,9 +1659,13 @@ int main(int argc, char **argv)
     fprintf(fcsv, "frame,busy,total,bat_w,pat_w,vce_w,satb,dw,dh,mwr,cr,emu_w,emu_h,nvis,cells,obj16,objmix,maxpx,maxobj,spal,scols,"
                   "bgvis_tiles,bgvis_content,bgall_tiles,bgvis_pal,bgall_pal,bcols,cols,miss128,miss96,tmax,big,pad,c_spr,c_card,c_snd,s_all,s_spr,s_card,s_snd,s_blk,s_vio,sdist,sbins,s_sa1\n");
     last_clock = core_clock();
+    tr_lib = lib;
     int rc = run_script(script, 0);
+    tr_finish();
     band_close(1);
     if (fbands) fclose(fbands);
+    if (ffilm) fclose(ffilm);
+    if (ffilm_pic) fclose(ffilm_pic);
     fclose(fcsv); fclose(fmarks); if (fover) fclose(fover); if (fpsg) fclose(fpsg); if (fsound) fclose(fsound); if (fowners) fclose(fowners); if (fdemand) fclose(fdemand);
 
     snprintf(path, sizeof path, "%s/rows.csv", out_dir);

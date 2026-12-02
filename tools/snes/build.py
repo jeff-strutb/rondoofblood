@@ -12,11 +12,15 @@ flash cartridges look for them:
 
 Until the port has data of its own, the data file is the four bytes "RNDO" and track 1 is
 one second of a 440 Hz tone that loops: enough for the boot check to prove both paths.
-snes/test/ holds test cartridges and is not part of the cartridge.
+snes/test/ holds test cartridges and snes/game/ the converted game logic, which no cartridge but a test
+cartridge links yet; neither is part of this cartridge.
 
     python3 tools/snes/build.py
     python3 tools/snes/build.py --show DIR
     python3 tools/snes/build.py --costs
+    python3 tools/snes/build.py --film DIR
+    python3 tools/snes/build.py --proof
+    python3 tools/snes/build.py --playshow DIR
 
 The second builds the background test cartridge instead, build/snes/bgshow.sfc: snes/boot's
 header.s, sa1.s and ports.s with snes/test/bgshow.s, linked by snes/test/bgshow.cfg, with
@@ -29,6 +33,23 @@ HDMA table for BG1HOFS and BG1VOFS, the cartridge plays it every frame (SHOW_HDM
 The third builds the costs test cartridge, build/snes/costs.sfc: snes/boot's header.s, sa1.s
 and ports.s with snes/test/costs.s, linked by snes/test/costs.cfg, padded and checksummed the
 same way. tools/snes/costs.py runs it.
+
+The fourth builds the film test cartridge, build/snes/filmshow.sfc: snes/boot's header.s, sa1.s and
+ports.s with snes/test/filmshow.s, linked by snes/test/filmshow.cfg, with DIR's film.inc and
+film.bin (written by tools/snes/assets/filmdata.py). The header's ROM size byte is set to $0C
+(4 MB) in the linked image, the only header byte changed; then padded and checksummed the same way.
+
+The fifth builds the proof test cartridge, build/snes/proof.sfc: snes/boot's header.s and ports.s with
+snes/test/proof.s and every snes/game/*.s, linked by snes/test/proof.cfg, with build/snes/logic/gen/ on the
+include path (state.inc, the game's tables and proof_routines.inc, written by tools/snes/logic/); padded and
+checksummed the same way, and every label (ca65's -g) written to build/snes/proof/proof.labels (ld65's -Ln).
+tools/snes/logic/prove.py builds and runs it.
+
+The sixth builds the play test cartridge, build/snes/playshow.sfc: snes/boot's header.s and ports.s with
+snes/test/playshow.s and every snes/game/*.s, linked by snes/test/playshow.cfg, with build/snes/logic/gen/ and DIR
+on the include path (DIR's play.inc, tables.inc and play.bin, written by tools/snes/assets/playdata.py); padded
+to the header's 1 MB and checksummed the same way, every label written to build/snes/playshow/obj/playshow.labels.
+tools/snes/playcheck.py builds and runs it.
 """
 import glob
 import json
@@ -127,7 +148,86 @@ def costs():
     print(f"build: costs.sfc {len(rom)} bytes, checksum {c:04X}")
 
 
+def film(data):
+    """The film test cartridge (snes/test/filmshow.s), with the film's data in `data`."""
+    data = os.path.abspath(data)
+    work = os.path.join(OUT, "film")
+    os.makedirs(work, exist_ok=True)
+    objs = []
+    for s in ("boot/header.s", "boot/sa1.s", "boot/ports.s", "test/filmshow.s"):
+        o = os.path.join(work, s.replace("/", "_")[:-2] + ".o")
+        run([CA65, "--cpu", "65816", "-I", os.path.join(SRC, "include"), "-I", data,
+             "--bin-include-dir", data, "-o", o, os.path.join(SRC, s)])
+        objs.append(o)
+    image = os.path.join(work, "filmshow.bin")
+    run([LD65, "-C", os.path.join(SRC, "test", "filmshow.cfg"), "-m", os.path.join(work, "filmshow.map"), "-o", image] + objs)
+    rom = bytearray(open(image, "rb").read())
+    rom[HEADER + 0x17] = 0x0C               # ROM size: 4 MB
+    open(image, "wb").write(rom)
+    rom, c = finish(image, os.path.join(OUT, "filmshow.sfc"))
+    print(f"build: filmshow.sfc {len(rom)} bytes, checksum {c:04X}, from {os.path.relpath(data, TOP)}")
+
+
+def proof():
+    """The proof test cartridge (snes/test/proof.s with snes/game/*.s)."""
+    sys.path.insert(0, os.path.join(TOP, "tools", "snes", "logic"))
+    import statemap                     # the map and the pending list, fragments included; a duplicate fails here
+    try:
+        statemap.main()
+    except ValueError as e:
+        sys.exit(f"build: {e}")
+    work = os.path.join(OUT, "proof")
+    gen = os.path.join(OUT, "logic", "gen")
+    os.makedirs(work, exist_ok=True)
+    objs = []
+    srcs = ["boot/header.s", "boot/ports.s", "test/proof.s"] + sorted(
+        os.path.relpath(p, SRC) for p in glob.glob(os.path.join(SRC, "game", "*.s")))
+    for s in srcs:
+        o = os.path.join(work, s.replace("/", "_")[:-2] + ".o")
+        run([CA65, "--cpu", "65816", "-g", "-I", os.path.join(SRC, "include"), "-I", os.path.join(SRC, "game"), "-I", gen,
+             "-o", o, os.path.join(SRC, s)])
+        objs.append(o)
+    image = os.path.join(work, "proof.bin")
+    run([LD65, "-C", os.path.join(SRC, "test", "proof.cfg"), "-m", os.path.join(work, "proof.map"),
+         "-Ln", os.path.join(work, "proof.labels"), "-o", image] + objs)
+    rom, c = finish(image, os.path.join(OUT, "proof.sfc"))
+    print(f"build: proof.sfc {len(rom)} bytes, checksum {c:04X}")
+
+
+def playshow(data):
+    """The play test cartridge (snes/test/playshow.s with snes/game/*.s), with its data in `data`."""
+    data = os.path.abspath(data)
+    sys.path.insert(0, os.path.join(TOP, "tools", "snes", "logic"))
+    import statemap                     # the map and the pending list, fragments included; a duplicate fails here
+    try:
+        statemap.main()
+    except ValueError as e:
+        sys.exit(f"build: {e}")
+    work = os.path.join(OUT, "playshow", "obj")
+    gen = os.path.join(OUT, "logic", "gen")
+    os.makedirs(work, exist_ok=True)
+    objs = []
+    srcs = ["boot/header.s", "boot/ports.s", "test/playshow.s"] + sorted(
+        os.path.relpath(p, SRC) for p in glob.glob(os.path.join(SRC, "game", "*.s")))
+    for s in srcs:
+        o = os.path.join(work, s.replace("/", "_")[:-2] + ".o")
+        run([CA65, "--cpu", "65816", "-g", "-I", os.path.join(SRC, "include"), "-I", os.path.join(SRC, "game"), "-I", gen,
+             "-I", data, "--bin-include-dir", data, "-o", o, os.path.join(SRC, s)])
+        objs.append(o)
+    image = os.path.join(work, "playshow.bin")
+    run([LD65, "-C", os.path.join(SRC, "test", "playshow.cfg"), "-m", os.path.join(work, "playshow.map"),
+         "-Ln", os.path.join(work, "playshow.labels"), "-o", image] + objs)
+    rom, c = finish(image, os.path.join(OUT, "playshow.sfc"))
+    print(f"build: playshow.sfc {len(rom)} bytes, checksum {c:04X}, from {os.path.relpath(data, TOP)}")
+
+
 def main():
+    if len(sys.argv) == 3 and sys.argv[1] == "--playshow":
+        return playshow(sys.argv[2])
+    if len(sys.argv) == 2 and sys.argv[1] == "--proof":
+        return proof()
+    if len(sys.argv) == 3 and sys.argv[1] == "--film":
+        return film(sys.argv[2])
     if len(sys.argv) == 3 and sys.argv[1] == "--show":
         return show(sys.argv[2])
     if len(sys.argv) == 2 and sys.argv[1] == "--costs":
@@ -137,7 +237,7 @@ def main():
     os.makedirs(os.path.join(OUT, "obj"), exist_ok=True)
     objs = []
     for s in sorted(glob.glob(os.path.join(SRC, "**", "*.s"), recursive=True)):
-        if os.path.relpath(s, SRC).split(os.sep)[0] == "test":
+        if os.path.relpath(s, SRC).split(os.sep)[0] in ("test", "game"):
             continue
         o = os.path.join(OUT, "obj", os.path.relpath(s, SRC).replace(os.sep, "_")[:-2] + ".o")
         run([CA65, "--cpu", "65816", "-I", os.path.join(SRC, "include"), "-o", o, s])

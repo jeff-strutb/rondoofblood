@@ -40,6 +40,18 @@ The conversion:
 For comparison only, the same tiles' colour sets (the colours of their entries, as background.py
 packs) are packed the same way and that count is written as "palettes_by_colour".
 
+With --pack mixed, only the entries something can write while the stage is played (writers.py,
+by stage and character) are packed by entry; every other entry is packed by its colour, so that
+two such entries of one colour take one SNES position. A tile's set is then those entries and
+those colours; a palette holds the entries kept apart in ascending (palette, index) order after
+the colours in ascending order. "palettes" is the mixed count; meta.json adds "pack": "mixed",
+"palettes_by_entry", "changing" (the stage's entries kept apart), "changing_used" (those the
+room's tiles use), "kept_unset_colour" (entries the tiles use whose colour the model does not
+set: they have no colour to merge on and are kept apart too), "merged_by_colour" (the room's
+other entries), "writers" (each writer of
+background colour found, where, and its entries), and "snes_to_pce" gives at each position the
+list of PC Engine entries it holds. Without --pack (or with --pack entry) nothing changes.
+
 Writes into DIR:
 
   tiles.bin     32 bytes a tile from tile 0 (blank)
@@ -75,6 +87,7 @@ import background  # noqa: E402
 import blocks  # noqa: E402
 import maps  # noqa: E402
 import pack  # noqa: E402
+import writers  # noqa: E402
 
 FIELDS = ("x_screen", "y_screen", "x_lo", "y_lo", "camera_mode", "column_blocks",
           "x_min", "x_max", "y_min", "y_max", "player_0", "player_1", "raster_effect", "facing")
@@ -103,9 +116,11 @@ def fewest(sets):
             limit += 1
 
 
-def convert(stage, step, entry, character=0, dump=None, extra=None):
+def convert(stage, step, entry, character=0, dump=None, extra=None, packing="entry", keep=None):
     """The room's conversion; with `extra` (PC Engine tilemap words), those words are decoded and
-    packed with the room's own and meta["extra_words"] gives each one's SNES word."""
+    packed with the room's own and meta["extra_words"] gives each one's SNES word. With packing
+    "mixed", the entries in `keep` (a set of (palette, index); by default writers.py's for the
+    stage and character) are packed by entry and the rest by colour."""
     m, s, vram, colours = background.section_view(stage, step, character)
     if dump:
         vram, colours = background.from_dump(dump)
@@ -161,13 +176,31 @@ def convert(stage, step, entry, character=0, dump=None, extra=None):
     nine = {(p, i): colour(p * 16 + i) for p, i in used}
     backdrop = colour(0)
 
-    bins = [sorted(b) for b in fewest([need for _, need in decoded.values()])]
+    writers_found = None
+    if packing == "mixed":
+        if keep is None:
+            writers_found, keep = writers.writers(stage, character)
+        keep = set(keep)
+        # An entry whose colour the model does not set (taken as 0 above) has no colour to be
+        # merged on: it is kept apart as well.
+        unknown = {e for e in used if colours[e[0] * 16 + e[1]] is None}
+
+        def token(e):
+            return ("e",) + e if e in keep or e in unknown else ("c", nine[e])
+    elif packing == "entry":
+        def token(e):
+            return e
+    else:
+        raise ValueError(f"packing {packing!r}")
+
+    bins = [sorted(b) for b in fewest([{token(e) for e in need} for _, need in decoded.values()])]
     by_colour = len(fewest([{nine[e] for e in need} for _, need in decoded.values()]))
     tiles = {bytes(32): 0}
     snes_word = {}
     for word, (rows, need) in decoded.items():
-        k = next((k for k, b in enumerate(bins) if need <= set(b)), 0)
-        place = {e: bins[k].index(e) + 1 for e in need} if need else {}
+        need_tokens = {token(e) for e in need}
+        k = next((k for k, b in enumerate(bins) if need_tokens <= set(b)), 0)
+        place = {e: bins[k].index(token(e)) + 1 for e in need} if need else {}
         t = background.snes_tile([[place.get((word >> 12, i), 0) if i else 0 for i in row] for row in rows])
         if t not in tiles:
             tiles[t] = len(tiles)
@@ -179,7 +212,19 @@ def convert(stage, step, entry, character=0, dump=None, extra=None):
     cgram[0] = background.snes_colour(backdrop)
     snes_to_pce = []
     pce_to_snes = {}
-    for k, b in enumerate(bins):
+    if packing == "mixed":
+        held = {}
+        for e in used:
+            held.setdefault(token(e), []).append(e)
+        for k, b in enumerate(bins):
+            positions = [None] * 16
+            for j, t in enumerate(b, 1):
+                cgram[k * 16 + j] = background.snes_colour(t[1] if t[0] == "c" else nine[t[1:]])
+                positions[j] = [list(e) for e in held[t]]
+                for e in held[t]:
+                    pce_to_snes.setdefault(f"{e[0]},{e[1]}", []).append([k, j])
+            snes_to_pce.append(positions)
+    for k, b in enumerate(bins if packing == "entry" else ()):
         positions = [None] * 16
         for j, e in enumerate(b, 1):
             cgram[k * 16 + j] = background.snes_colour(nine[e])
@@ -200,6 +245,17 @@ def convert(stage, step, entry, character=0, dump=None, extra=None):
         "unset_pattern_words": len(unset_words), "unset_colours": len(unset_colours),
         "past_video_memory": len(past),
     }
+    if packing == "mixed":
+        changing = sorted(e for e in used if e in keep)
+        meta.update({
+            "pack": "mixed", "palettes_by_entry": len(fewest([need for _, need in decoded.values()])),
+            "changing": [list(e) for e in sorted(keep)], "changing_used": [list(e) for e in changing],
+            "kept_unset_colour": [list(e) for e in sorted(unknown - keep)],
+            "merged_by_colour": len(used) - len(changing) - len(unknown - keep),
+        })
+        if writers_found is not None:
+            meta["writers"] = [{"where": w, "kind": kind, "script": n, "entries": [list(e) for e in bg], "note": note}
+                               for w, kind, n, bg, note in writers_found if bg]
     if extra is not None:
         meta["extra_words"] = {f"{w:04X}": snes_word[w] for w in sorted(set(extra))}
     return b"".join(sorted(tiles, key=tiles.get)), screens, cgram, meta
@@ -230,13 +286,15 @@ def main():
     ap.add_argument("--from-dump")
     ap.add_argument("--out", required=True)
     ap.add_argument("--bat", action="store_true")
+    ap.add_argument("--pack", choices=("entry", "mixed"), default="entry")
     a = ap.parse_args()
     bat = None
     if a.bat:
         if not a.from_dump:
             ap.error("--bat needs --from-dump")
         bat = dump_bat(a.from_dump)
-    tiles, screens, cgram, meta = convert(int(a.stage, 16), a.step, int(a.entry, 16), a.character, a.from_dump, bat)
+    tiles, screens, cgram, meta = convert(int(a.stage, 16), a.step, int(a.entry, 16), a.character, a.from_dump, bat,
+                                          packing=a.pack)
     os.makedirs(a.out, exist_ok=True)
     open(os.path.join(a.out, "tiles.bin"), "wb").write(tiles)
     open(os.path.join(a.out, "screens.bin"), "wb").write(b"".join(w.to_bytes(2, "little") for s in screens for w in s))
@@ -252,8 +310,12 @@ def main():
           f"{' (from the dump)' if a.from_dump else ''}: camera mode ${meta['camera_mode']:02X}"
           f"{' (beyond the record)' if meta['beyond_record'] else ''}, raster effect {meta['raster_effect']}, "
           f"columns {r['x_min']}-{r['x_max']}, rows {r['y_min']}-{r['y_max']}: {len(screens)} screens, "
-          f"{meta['pairs']} tilemap words, {meta['tiles']} tiles, {meta['palettes']} palettes by entry "
-          f"({meta['palettes_by_colour']} by colour){' -- OVER 7' if meta['palettes'] > 7 else ''}; "
+          f"{meta['pairs']} tilemap words, {meta['tiles']} tiles, "
+          + (f"{meta['palettes']} palettes by entry " if a.pack == "entry" else
+             f"{meta['palettes']} palettes mixed ({len(meta['changing_used'])} entries written in play and "
+             f"{len(meta['kept_unset_colour'])} of unset colour kept apart, "
+             f"{meta['merged_by_colour']} merged by colour; {meta['palettes_by_entry']} by entry) ")
+          + f"({meta['palettes_by_colour']} by colour){' -- OVER 7' if meta['palettes'] > 7 else ''}; "
           f"unset: {meta['unset_pattern_words']} pattern words, {meta['unset_colours']} colours; "
           f"{meta['past_video_memory']} words past video memory")
 

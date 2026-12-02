@@ -1,0 +1,8 @@
+# Stage 0's play, traced: film_00's pad (tools/snes/scripts/pce/film_00.txt) with the trace window over the
+# frames film_00 films. tools/snes/logic/trace.py writes LIST's place in.
+include ../scripts/pce/_newgame.txt
+wait 1500
+random 3100 2600 8
+trace list LIST
+trace window 12812 17312
+random 3401 4600 8

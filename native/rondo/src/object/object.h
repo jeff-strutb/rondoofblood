@@ -127,6 +127,7 @@ void object_kind_23(unsigned slot);   /* @routine 025B:229 LoadRecordSinkThenSte
 void object_kind_24(unsigned slot);   /* @routine 025B:1A1 LoadRecordThenSinkByF3520 */
 void object_kind_25(unsigned slot);   /* @routine 025B:266 StateMachineWithSoundAndList */
 void object_kind_26(unsigned slot);   /* @routine 025B:308 DriftRecordThenMoveWithJitter */
+void object_kind_2c(unsigned slot);   /* @routine 025A:6BA LoadRecordOrCapPlayerX */
 /* ---- the object stream (stream.c) ---- */
 /* @routine 024E:25F SetUpStageObjects (its record part): the section's stream position, axis and event flags. */
 void object_stream_section(unsigned section);

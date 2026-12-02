@@ -122,7 +122,7 @@ static WaitRun stage_dispatch(void)
 
 static const Overlay overlay = {
     { stage_dispatch, 0, 0, 0, 0 },
-    { stage_effects_frame, 0, 0 }      /* the palette effects; the stage's list channel runner (list_channels_stages.c) is not converted yet */
+    { 0, 0, 0 }                         /* the stage's own effect step and list channel runner (stage_script_slots.c, list_channels_stages.c) are not converted yet: the title's read other tables */
 };
 
 const Overlay *stage_overlay(void)

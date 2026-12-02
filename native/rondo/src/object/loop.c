@@ -125,6 +125,8 @@ static const ObjectStage *current_stage;
 void objects_stage_set(const ObjectStage *stage)
 {
     object_tables_bind(data_bank);       /* the tables are read from the banks the stage's scenes loaded */
+    if (stage)
+        object_tables_overlay(stage->overlay);
     current_stage = stage;
 }
 
@@ -144,6 +146,11 @@ void objects_stage_bind(unsigned stage, bool secret)
 {
     if (stage == 0 && !secret) {
         objects_stage_set(&stage1_objects);
+        return;
+    }
+    if (stage == 2 && !secret) {
+        objects_stage_set(&stage2_objects);
+        stage2_c_tables_bind(data_bank(8), data_bank(9));
         return;
     }
     objects_stage_set(0);

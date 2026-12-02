@@ -1,25 +1,22 @@
 /*
- * stage2_b.h: stage 2's objects of the overlay at sector $519, slice B: the kinds whose code the record keeps in
- * src/rondo/object/stage02_objects_d.c (and the last routines of _c.c), the rafts, the water, the door and the pieces.
- * Each is the handler the stage's dispatch table (the overlay's table at $AB3A) names for its kind; the dispatch is in stage2.c.
+ * stage2_b.h: stage 2's kinds of the second slice (stage2_b.c, stage2_b_water.c, stage2_b_raft.c): the objects' overlay at $C300 to $C829
+ * and the helpers other slices call (the record's stage02_objects_d.c, enemies_l6_stage04.c, enemies_l6_misc.c).
  */
-#ifndef RONDO_STAGE2_B_H
-#define RONDO_STAGE2_B_H
+#ifndef RONDO_OBJECT_STAGE2_B_H
+#define RONDO_OBJECT_STAGE2_B_H
 
-#include "object/object.h"
-
-void stage2_kind_20(unsigned slot);     /* @routine 051D:40D LoadPictureByStartArg051B */
-void stage2_kind_29(unsigned slot);     /* @routine 051D:5C8 LoadAndRecordFlipped051B */
-void stage2_kind_2a(unsigned slot);     /* @routine 051D:624 StartScriptWhenOtherAdvances051B */
-void stage2_kind_2b(unsigned slot);     /* @routine 051D:66E RaftOnWater051B */
-void stage2_kind_34(unsigned slot);     /* @routine 051D:4C6 FlickerColoursThenDrawWater051B */
-void stage2_kind_3e(unsigned slot);     /* @routine 051D:5D3 CloseScrollOnce051B */
-void stage2_kind_3f(unsigned slot);     /* @routine 051D:484 StepListByStartArg051B */
-void stage2_kind_40(unsigned slot);     /* @routine 051D:44D EndAfterScripts051B */
-void stage2_kind_41(unsigned slot);     /* @routine 051D:600 MarkOtherWhenFlag051B */
-void stage2_kind_44(unsigned slot);     /* @routine 051D:421 FadeOutWhenDoorHit051B */
-void stage2_kind_4c(unsigned slot);     /* @routine 051D:7F6 DebrisFall051B */
-void stage2_kind_4f(unsigned slot);     /* @routine 051D:302 FallingRubble051B */
-void stage2_kind_50(unsigned slot);     /* @routine 051D:3C2 RisingPuff051B */
+void stage2_kind_20(unsigned slot);     /* @routine 051D:40D LoadPictureByStartArg */
+void stage2_kind_29(unsigned slot);     /* @routine 051D:5C8 LoadAndRecordFlipped */
+void stage2_kind_2a(unsigned slot);     /* @routine 051D:624 StartScriptWhenOtherAdvances */
+void stage2_kind_2b(unsigned slot);     /* @routine 051D:66E RaftOnWater */
+void stage2_kind_34(unsigned slot);     /* @routine 051D:4C6 FlickerColoursThenDrawWater */
+void stage2_kind_3e(unsigned slot);     /* @routine 051D:5D3 CloseScrollOnce */
+void stage2_kind_3f(unsigned slot);     /* @routine 051D:484 StepListByStartArg */
+void stage2_kind_40(unsigned slot);     /* @routine 051D:44D EndAfterScripts */
+void stage2_kind_41(unsigned slot);     /* @routine 051D:600 MarkOtherWhenFlag */
+void stage2_kind_44(unsigned slot);     /* @routine 051D:421 FadeOutWhenDoorHit */
+void stage2_kind_4c(unsigned slot);     /* @routine 051D:7F6 DebrisFall */
+void stage2_kind_4f(unsigned slot);     /* @routine 051D:302 FallingRubble */
+void stage2_kind_50(unsigned slot);     /* @routine 051D:3C2 RisingPuff */
 
 #endif

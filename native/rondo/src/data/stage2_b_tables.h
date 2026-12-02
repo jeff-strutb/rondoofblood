@@ -1,28 +1,27 @@
 /*
- * stage2_b_tables.h: the tables of stage 2's object overlay (the sector at $519, banks 8 and 9) that the kinds in
- * object/stage2_b*.c read, from the routines in src/rondo/object/stage02_objects_d.c. They lie in the banks the stage's scenes
- * loaded, so a reader answers for the stage whose scenes were loaded last (data/object_tables.h).
+ * stage2_b_tables.h: the tables of stage 2's kinds of the second slice (the record's stage02_objects_c.c to _d.c, 051D:302 to 051E:009:
+ * the objects' overlay at $C300 to $C829, and the stage overlay's table of the scripts a part starts). A place never leaves this area.
  */
-#ifndef RONDO_STAGE2_B_TABLES_H
-#define RONDO_STAGE2_B_TABLES_H
+#ifndef RONDO_DATA_STAGE2_B_TABLES_H
+#define RONDO_DATA_STAGE2_B_TABLES_H
 
 #include <stdint.h>
 
-/* FallingRubble (051D:302): the animation list for a start argument (the table at $C38C, a word each, by the argument doubled). */
-const uint8_t *rubble_list(uint8_t start_arg);
-/* RisingPuff (051D:3C2): its animation list ($C3F4). */
-const uint8_t *puff_list(void);
-/* StepListByStartArg (051D:484): the list the table at $C4A1 names for the start argument (the argument is the byte offset). */
-const uint8_t *picture_list(uint8_t start_arg);
-/* FlickerColoursThenDrawWater (051D:4C6): the script number for a row 0 to 15 ($C4B6). */
-uint8_t flicker_script(unsigned row);
-/* StartScriptWhenOtherAdvances (051D:624): the script by (twice the stage part plus 1) plus the character (the stage overlay's table at $9C1A). */
-uint8_t door_script(uint8_t row);
-/* DrawWaterTiles (051D:4F5): sixteen bytes of the water's tiles at `address` ($8000 to $9FFF) of the bank $14 above the first RAM bank. */
-const uint8_t *water_tiles(uint16_t address);
-/* RaftOnWater (051D:66E): the raft's animation list ($C64B). */
-const uint8_t *raft_list(void);
-/* SinkAndThrowOnTouch (051D:781): the raft's Y low byte for a step 1 to 15 of its bob ($C7E6). */
-uint8_t raft_bob_y(uint8_t step);
+typedef enum Stage2BTable {
+    S2B_RUBBLE_LISTS,           /* the lists kind $4F steps, a word by its start argument */
+    S2B_LIST_PUFF,              /* kind $50's list */
+    S2B_LISTS_BY_ARG,           /* the lists kind $3F steps, a word by its start argument */
+    S2B_WATER_SCRIPTS,          /* kind $34's sixteen script numbers */
+    S2B_LIST_RAFT,              /* the raft's list */
+    S2B_RAFT_BOB,               /* its Y by bob step */
+    S2B_TABLE_COUNT
+} Stage2BTable;
+
+const uint8_t *stage2_b_bytes(Stage2BTable table);
+const uint8_t *stage2_b_list_by_word(Stage2BTable table, unsigned index);
+
+/* The script kind $2A starts, from the stage overlay's table: a script for each part of the stage and character (`row` is twice the
+   part plus the character, the part counted from 1). */
+uint8_t stage2_part_script(unsigned row);
 
 #endif

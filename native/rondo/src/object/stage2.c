@@ -6,7 +6,6 @@
 #include <stdio.h>
 
 #include "object/object.h"
-#include "object/gate.h"
 #include "object/stage2.h"
 #include "object/stage2_a.h"
 #include "object/stage2_b.h"
@@ -94,9 +93,6 @@ static void dispatch(unsigned slot)
     case 0x4A: stage2_kind_4a(slot); break;
     case 0x4B: stage2_kind_4b(slot); break;
     case 0x4D: stage2_kind_4d(slot); break;
-    /* the tile piece and the gate */
-    case 0x17: stage2_kind_17(slot); break;
-    case 0x19: object_kind_19(slot); break;
     /* the overlay's empty handler (the table names $ABDA) */
     case 0x14: case 0x15: case 0x16: case 0x18: case 0x23: case 0x26:
     case 0x36: case 0x37: case 0x38: case 0x39: case 0x47:

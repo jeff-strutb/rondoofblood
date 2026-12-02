@@ -311,6 +311,21 @@ uint8_t loaded_frame_by_kind(unsigned bit)
     return overlay_byte((uint16_t)(FRAME_BY_KIND_TABLE + (bit & 1u)));
 }
 
+/* ---- the common items (0519:58D, 0519:5B4, 0519:5EF, 0519:764, 051A:12E, 051A:1A8, 0519:329, 0519:72C) ---- */
+uint8_t item_table_byte(ItemTable table, unsigned index)
+{
+    static const uint16_t base[] = {
+        0xA5B0u, 0xA5B2u, 0xA5EBu, 0xA650u, 0xA668u, 0xA671u, 0xA79Eu, 0xA97Eu, 0xA95Eu, 0xA9DCu, 0xA9E1u,
+    };
+
+    return object_bytes((uint16_t)(base[table] + index))[0];
+}
+
+const uint8_t *item_list(ItemList which)
+{
+    return object_bytes(which == ITEM_LIST_RELEASE ? 0xA365u : 0xA745u);
+}
+
 /* ---- stage 1's sequence object (kind $20: src/rondo/object/enemies_l8_st11.c, enemies_l8_st24.c, enemies_l8_st27.c) ---- */
 #define SEQUENCE_SCROLL_LOW 0xB129u     /* StepVerticalScrollTable's steps: the low byte by index (1 to 9) */
 #define SEQUENCE_SCROLL_HIGH 0xB133u    /* and the high byte */

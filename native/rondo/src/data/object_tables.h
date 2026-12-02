@@ -128,6 +128,24 @@ typedef struct Kind2aThrow {
 Kind2aThrow kind2a_throw(uint8_t number);
 const uint8_t *kind2a_list(void);
 
+/* ---- the common items (the objects' overlay at $A000 holds them in every stage: 0519, 051A) ---- */
+typedef enum ItemTable {
+    ITEM_HEART_SOUND,           /* the sound a heart item plays, by its kind less $83 */
+    ITEM_HEART_ADD,             /* the hearts it gives (BCD), by the same */
+    ITEM_SCORE_ADD,             /* the points a score item adds (BCD, low byte), by its kind less $85 */
+    ITEM_CHANGE_FIELD,          /* the byte a kind change keeps, by the kind less $80 */
+    ITEM_CHANGE_KIND,           /* the kind it becomes, by that byte (0: none, the object goes) */
+    ITEM_CHANGE_THROW,          /* the sideways speed (low, high) of a changed object, by the player's facing doubled */
+    ITEM_FRAME_BY_CHARACTER,    /* the frame a started item keeps in work_e: a pair by the kind less $84, one by character */
+    ITEM_THROWN_FRAME,          /* the frame of a thrown item, by its timer */
+    ITEM_THROWN_SPEED,          /* its four byte rows: X speed low, high, Y speed low, high, by work_e */
+    ITEM_PICKUP_FRAME,          /* a score pickup's frame by its timer */
+    ITEM_PICKUP_SCORE           /* and the BCD points it adds: a word by the timer */
+} ItemTable;
+uint8_t item_table_byte(ItemTable table, unsigned index);
+typedef enum ItemList { ITEM_LIST_RELEASE, ITEM_LIST_KIND88 } ItemList;
+const uint8_t *item_list(ItemList which);
+
 /* ---- the stage's tile read: the slope handlers of the attributes $80 to $9B and their tables (024F:67F, 050F:752 on) ---- */
 typedef enum TileHandler {
     TILE_HANDLER_NO_HANDLER = 0, TILE_HANDLER_STEP_C, TILE_HANDLER_ROW_A, TILE_HANDLER_ROW_B, TILE_HANDLER_HALF_STEP_A, TILE_HANDLER_HALF_STEP_B, TILE_HANDLER_NUDGE, TILE_HANDLER_STEP_D,

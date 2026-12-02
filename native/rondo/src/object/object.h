@@ -67,6 +67,41 @@ void object_handler_nothing(void);
 void stage_step_counters(void);
 
 
+/* ---- the common items (items.c): the objects of the objects' overlay every stage carries ---- */
+typedef void (*ItemHandler)(unsigned slot);
+void item_enter_hurt_state_on_hit(unsigned slot);       /* @routine 0519:46A */
+void item_set_blink_flash(unsigned slot);               /* @routine 0519:74E */
+void item_animate_kind_88(unsigned slot);               /* @routine 0519:72C */
+bool item_init_from_record(unsigned slot);              /* @routine 0519:482 */
+void item_fall_and_bounce(unsigned slot);               /* @routine 0519:4BD */
+void item_fall_until_floor(unsigned slot);              /* @routine 0519:519 */
+void item_fall_then_wait(unsigned slot);                /* @routine 0519:508 */
+void item_fall_then_clear(unsigned slot);               /* @routine 0519:53A */
+void item_clear_on_landing(unsigned slot);              /* @routine 0519:49E */
+void item_settle_on_landing(unsigned slot);             /* @routine 0519:7BE */
+void item_land_then_wait(unsigned slot);                /* @routine 0519:7CE */
+void item_land_then_clear(unsigned slot);               /* @routine 0519:7E6 */
+void item_start_kind_from_character(unsigned slot);     /* @routine 0519:764 */
+void item_change_kind_from_table(unsigned slot);        /* @routine 0519:5EF */
+void item_collect_hearts(unsigned slot);                /* @routine 0519:58D */
+void item_collect_score(unsigned slot);                 /* @routine 0519:5B4 */
+void item_start_score_pickup(unsigned slot);            /* @routine 051A:1A8 */
+void item_drop_off_screen(unsigned slot);               /* @routine 051A:180 */
+void item_start_thrown(unsigned slot);                  /* @routine 051A:12E */
+void item_fall_then_state(unsigned slot);               /* @routine 051A:1EB */
+void item_clear_when_count_ends(unsigned slot);         /* @routine 051A:1FC */
+void item_step_release_on_hit(unsigned slot);           /* @routine 0519:329 */
+/* @routine 0519:703 RunObjectState: the common frame; `effect` is the stage's handler of state 5 (the item taken), `last` its
+   handler of state 6. */
+void item_run_state(unsigned slot, ItemHandler effect, ItemHandler last);
+/* @routine 0519:449 HurtCheckThenJumpByState: the common states of a thing an enemy drops; `effect` is state 5's. */
+void item_hurt_check_then_jump_by_state(unsigned slot, ItemHandler effect);
+/* @routine 051A:190 JumpByStateTable051A190: the score marker (kind $9F): its start, its fall and its end. */
+void item_score_marker(unsigned slot);
+/* Stage 1's effects of an item taken, by the kind less $83 (the table at $A56B), and its handler of the state past it. */
+void stage1_item_effect(unsigned slot);
+void stage1_item_flash_end(unsigned slot);
+
 /* ---- the ground (probe.c): what an object touches, and the movers built on it ---- */
 #define PROBE_FLOOR 0x01u               /* the request bits and the answer's: floor, wall */
 #define PROBE_WALL 0x02u

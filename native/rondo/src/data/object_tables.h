@@ -111,6 +111,11 @@ uint8_t boss_mark_script(unsigned index);
 uint8_t kind28_entry(uint8_t mode);
 const uint8_t *kind28_list(unsigned list);
 
+/* ---- kinds $2F and $30 (025D:040, 025D:0C0) ---- */
+uint8_t kind2f_attribute(uint8_t number);
+const uint8_t *kind2f_list(void);
+const uint8_t *kind30_list(void);
+
 /* ---- the object stream ---- */
 /* The stage overlay's record for a stage section (SetUpObjectsBody): where its stream starts in the stream banks, the axis the
    level runs along (1 vertical, 2 horizontal with a fixed height) and whether the events' flags are cleared. */

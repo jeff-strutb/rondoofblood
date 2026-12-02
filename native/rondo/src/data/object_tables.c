@@ -352,3 +352,23 @@ const uint8_t *kind28_list(unsigned list)
 {
     return list_by_word(KIND28_LISTS, list);
 }
+
+/* ---- kinds $2F and $30 (the overlay at sector 025D: src/rondo/object/enemies_l8_st14.c) ---- */
+#define KIND2F_ATTRS 0xC061u            /* the flash attribute byte by work_d */
+#define KIND2F_LIST 0xC076u
+#define KIND30_LIST 0xC0FCu
+
+uint8_t kind2f_attribute(uint8_t number)
+{
+    return object_bytes(KIND2F_ATTRS)[number];
+}
+
+const uint8_t *kind2f_list(void)
+{
+    return object_bytes(KIND2F_LIST);
+}
+
+const uint8_t *kind30_list(void)
+{
+    return object_bytes(KIND30_LIST);
+}

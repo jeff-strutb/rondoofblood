@@ -304,6 +304,10 @@ uint8_t sequence_scroll_step_high(unsigned index)
 #define BOSS_LIST_SPIN_OUT 0xB6A4u
 #define BOSS_LIST_SPIN 0xB6DAu
 #define BOSS_LIST_BURST 0xB79Au
+#define BOSS_LIST_DROP 0xB921u          /* the death sequence's lists (025C) */
+#define BOSS_LIST_WAIT 0xB995u
+#define BOSS_LIST_TYPE_2E 0xBA0Eu
+#define BOSS_LIST_SPIRAL 0xBA9Au
 
 uint8_t boss_random_script(unsigned pick)
 {
@@ -327,6 +331,10 @@ const uint8_t *boss_list(BossList which)
     case BOSS_LIST_SPIN_OUT_STEP: return object_bytes(BOSS_LIST_SPIN_OUT);
     case BOSS_LIST_SPIN_STEP: return object_bytes(BOSS_LIST_SPIN);
     case BOSS_LIST_BURST_STEP: return object_bytes(BOSS_LIST_BURST);
+    case BOSS_LIST_DROP_STEP: return object_bytes(BOSS_LIST_DROP);
+    case BOSS_LIST_WAIT_STEP: return object_bytes(BOSS_LIST_WAIT);
+    case BOSS_LIST_TYPE_2E_STEP: return object_bytes(BOSS_LIST_TYPE_2E);
+    case BOSS_LIST_SPIRAL_STEP: return object_bytes(BOSS_LIST_SPIRAL);
     }
     return object_bytes(BOSS_LIST_SPIN);
 }

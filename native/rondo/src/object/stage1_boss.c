@@ -413,20 +413,6 @@ static void state_10(unsigned slot)
     o->substate = 2;
 }
 
-/*
- * @routine 025C:068 JumpByPhaseTable025C068
- * WHAT IT DOES: The boss's last state goes to the code a table of the overlay names for the object's sub-state. Not converted:
- * the sub-state handlers are not read yet.
- * WAITS: no.
- */
-static void state_11(unsigned slot)
-{
-    static unsigned seen;
-
-    (void)slot;
-    if (!seen++)
-        fprintf(stderr, "rondo: the boss's state $0B (sub-state table of 025C:068) is not converted yet\n");
-}
 
 /*
  * @routine 025B:471 BossFrameRoutines
@@ -439,7 +425,7 @@ static void state_11(unsigned slot)
 void object_kind_27(unsigned slot)
 {
     static void (*const states[12])(unsigned) = {
-        state_0, state_1, state_2, state_3, state_4, state_5, state_6, state_7, state_8, state_9, state_10, state_11
+        state_0, state_1, state_2, state_3, state_4, state_5, state_6, state_7, state_8, state_9, state_10, boss_substate
     };
     Object *o = &g.objects[slot];
 

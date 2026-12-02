@@ -96,7 +96,10 @@ uint8_t sequence_scroll_step_low(unsigned index);
 uint8_t sequence_scroll_step_high(unsigned index);
 
 /* ---- stage 1's boss (kind $27) ---- */
-typedef enum BossList { BOSS_LIST_MARKS_STEP, BOSS_LIST_SPIN_OUT_STEP, BOSS_LIST_SPIN_STEP, BOSS_LIST_BURST_STEP } BossList;
+typedef enum BossList {
+    BOSS_LIST_MARKS_STEP, BOSS_LIST_SPIN_OUT_STEP, BOSS_LIST_SPIN_STEP, BOSS_LIST_BURST_STEP,
+    BOSS_LIST_DROP_STEP, BOSS_LIST_WAIT_STEP, BOSS_LIST_TYPE_2E_STEP, BOSS_LIST_SPIRAL_STEP
+} BossList;
 /* The animation list a boss state steps (pairs of frames to hold and a frame, ended by a hold of 0). */
 const uint8_t *boss_list(BossList which);
 /* StartRandomScriptWhenFlagged's script for a pick (0 to 3); StartScriptAtTimerMarks's eight timer marks and their scripts. */

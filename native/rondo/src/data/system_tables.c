@@ -100,3 +100,29 @@ bool stage_spawn_row_values(const uint8_t *bank, unsigned row, uint8_t *slot, ui
     *y_lo = bank[SPAWN_Y_LO - OVERLAY_FIRST + row];
     return true;
 }
+
+/* ---- the stage ending (StepStageEnding, 024E:7C4): its tables in the first stage's overlay (run at $8000) ---- */
+#define ENDING_SPEEDS_AT 0x9049u
+#define ENDING_TIMERS_AT 0x904Fu
+#define ENDING_FADE_AT 0x9056u
+#define MASK_OFFSETS_AT 0x9149u         /* StageMaskOffsets: 00 01 20 21 40 41 60 61 */
+#define OVERLAY_BANK_BYTES (8u * 1024u)
+
+static uint8_t overlay_byte(const uint8_t *overlay, unsigned address)
+{
+    unsigned at = address - OVERLAY_FIRST;
+
+    return at < OVERLAY_BANK_BYTES ? overlay[at] : 0;
+}
+
+uint8_t stage_ending_byte(const uint8_t *overlay, unsigned table, unsigned index)
+{
+    static const unsigned first[] = { ENDING_SPEEDS_AT, ENDING_TIMERS_AT, ENDING_FADE_AT };
+
+    return table <= ENDING_FADE ? overlay_byte(overlay, first[table] + index) : 0;
+}
+
+uint8_t stage_mask_offset(const uint8_t *overlay, unsigned index)
+{
+    return overlay_byte(overlay, MASK_OFFSETS_AT + index);
+}

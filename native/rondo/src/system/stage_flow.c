@@ -39,16 +39,8 @@
 #define WALK_ON_X 0xF0
 #define SOUND_LEAVE 0x8C
 
-static void not_converted(const char *name)
-{
-    static unsigned said;
-
-    if (said++ < 8)
-        fprintf(stderr, "rondo: %s (the stage flow) is not converted yet\n", name);
-}
-
 /* @routine 0255:067 ClearScrollSpeeds: every layer's scroll stopped. */
-static void scroll_speeds_off(void)
+void stage_scroll_speeds_off(void)
 {
     for (unsigned i = 0; i < SCROLL_ENTRIES; i++) {
         g.speed_x[i] = 0;
@@ -57,7 +49,7 @@ static void scroll_speeds_off(void)
 }
 
 /* @routine 024D:66A StageSectionNext: the stage on to its next section: g.stage_field_82 counted on and g.stage_field_83 from the order. */
-static void section_next(void)
+void stage_section_next(void)
 {
     const uint8_t *order = stage_at(SECTION_ORDER);
 
@@ -242,7 +234,7 @@ static WaitRun restart_in_place(void)
 }
 
 /* @routine 024D:448 StageShowStartFrame: the player's frame by character (the overlay's table), then his animation's sound. */
-static void show_start_frame(void)
+void stage_show_start_frame(void)
 {
     const uint8_t *frames = stage_at(START_FRAMES);
 
@@ -285,7 +277,7 @@ static WaitRun cleared_finish(void)
     }
     switch (g.stage_field_85) {
     case 0:
-        show_start_frame();
+        stage_show_start_frame();
         run = player_objects();
         if (run == WAIT_ON)
             return run;
@@ -298,7 +290,7 @@ static WaitRun cleared_finish(void)
         if (run == WAIT_ON)
             return run;
         if (g.scroll_x_hi[0] == SCROLL_END_SCREEN) {
-            scroll_speeds_off();
+            stage_scroll_speeds_off();
             g.step_x_hi[0] = 0;
             g.step_x_lo[2] = 0;
             sound_play(SOUND_LEAVE);
@@ -336,7 +328,7 @@ static WaitRun cleared_finish(void)
             g.objects[0].work_e = 0;
             g.hit_attack_flags = 0;
             g.objects[0].work_f = 0;
-            section_next();
+            stage_section_next();
             g.clear_kind = 0;                        /* and the stage restarted in place */
             g.objects[0].frame = 0;
         }
@@ -373,7 +365,7 @@ static WaitRun cleared_leave(void)
     g.objects[0].work_e = 0;
     g.hit_attack_flags = 0;
     g.objects[0].work_f = 0;
-    section_next();
+    stage_section_next();
     g.clear_kind = 0;
     g.objects[0].frame = 0;
     return WAIT_DONE;
@@ -386,6 +378,7 @@ static WaitRun cleared_leave(void)
  */
 WaitRun stage_sub_cleared(void)
 {
+    g.wave_counter++;                           /* the frame counted before the way out (INC zWaveCounter, 024D:400) */
     switch (g.clear_kind) {
     case CLEAR_RESTART:
         return restart_in_place();
@@ -394,11 +387,9 @@ WaitRun stage_sub_cleared(void)
     case CLEAR_LEAVE:
         return cleared_leave();
     case CLEAR_WALK:
-        not_converted("StageClearedWalkByStep");
-        return WAIT_DONE;
+        return stage_cleared_walk();
     default:
-        not_converted("StageClearedDoorByStep");
-        return WAIT_DONE;
+        return stage_cleared_door();
     }
 }
 
@@ -418,7 +409,7 @@ static void stock_wait(void)
  * to be ready first). Then, with the game running, the mode is counted done; otherwise the raster effect is cleared, the display
  * delay set to 2 and the sub-mode cleared (the stage starts again).
  */
-static void enter_stage_state(void)
+void stage_state_enter(void)
 {
     g.stage_field_83 = g.stage_field_86;
     g.stage_start = 0;
@@ -515,7 +506,7 @@ WaitRun stage_sub_death(void)
             g.stage_field_80++;
         break;
     case 4:
-        enter_stage_state();
+        stage_state_enter();
         break;
     case 5:
         if (g.stock == 0)

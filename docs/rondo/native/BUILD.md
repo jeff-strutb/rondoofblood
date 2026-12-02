@@ -832,3 +832,7 @@ Right (8800-9100): x `$43` to `$BF` at `vx $0140`, walk frames `$04`-`$0B`, floo
 
 `n-harness`'s tip (logged services, music requests as services, `system/scroll_speeds.c` in the system group) and `n-kernel`'s `da0ee267` content (`scroll_speeds.c`, the flash object, the three scroll units) are on `native`. Builds 0 warnings both, finder 0, `data_check.py` PASS. `build.py` exit 0 (30 native files, 26 harness files; `gen_services: 8 record wrappers, 9 native stubs, 6 services`). `proof.cases`: `ProofServiceSound: 3 cases, 2 pass, 1 differ`, `unit_check: 17 cases in 6 units: 12 pass, 3 differ, 2 reach outside; 0 unexpected`; math 128214; sound 1494/1494; the groups all pass.
 `n-kernel`'s newest branch tip (`4f32c63d`, the palette effects) was taken and reverted: that branch contains `native`'s earlier revert of its own merge, so it dropped `system/scroll_speeds.c` and `system/stage_flash.c`, and with only those two files still present in `native` the build failed (`stage_flash.c:32:23: error: implicit declaration of function 'stage_flash_byte'`, `FLASH_FRAMES`, `FLASH_LISTS` undeclared) and so it must restore them on its branch.
+
+### Stage palette effects and list channels (`n-kernel`, `c9d112e9`), 2026-12-02
+
+Merged (`stage_effects.c`, `stage_channels.c`). Headless and Linux builds 0 warnings; finder 0; `data_check.py` PASS. Linux run to update 7400 (Run at 7000): exit 0; sky pixels `000024` (blue; before: black). Shot `stage1-palette-7399.ppm` in the notes folder.

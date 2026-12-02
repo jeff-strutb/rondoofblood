@@ -932,3 +932,7 @@ Merged. Four builds 0 warnings; finder 0; `data_check.py` PASS.
 ### Stage 4 slice 1 and the bank-read fix (`n-object`, `49e00afa`), 2026-12-02
 
 Merged; one conflict in `object/stage4.c` (the two includes, `stage4_s3.h` and `stage4_a.h`), both kept as `n-object` said. Four builds 0 warnings; finder 0; `data_check.py` PASS.
+
+### Stage select text (`n-front`, `ebf8990b`), 2026-12-02
+
+Merged. Four builds 0 warnings; finder 0; `data_check.py` PASS.

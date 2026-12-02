@@ -50,3 +50,11 @@ WEAK void record_event(uint8_t event)
         said("record_event", "system/progress, n-kernel");
     (void)event;
 }
+
+WEAK void stage_spawn_rows_34(void)
+{
+    static unsigned seen;
+
+    if (!seen++)
+        said("stage_spawn_rows_34", "system/stage, n-kernel");
+}

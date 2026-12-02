@@ -30,6 +30,7 @@ static void dispatch(unsigned slot)
 {
     switch (g.objects[slot].kind) {
     case 0: break;
+    case 0x20: object_kind_20(slot); break;
     case 0x21: object_kind_21(slot); break;
     case 0x22: object_kind_22(slot); break;
     case 0x23: object_kind_23(slot); break;

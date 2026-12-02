@@ -91,6 +91,10 @@ typedef struct StageSpawnRow {
 /* Row `row` (0 to 7) of the stage overlay's five spawn tables. */
 StageSpawnRow stage_spawn_row(unsigned row);
 
+/* ---- stage 1's sequence object (kind $20): StepVerticalScrollTable's steps by index 1 to 9 (025B:0F0) ---- */
+uint8_t sequence_scroll_step_low(unsigned index);
+uint8_t sequence_scroll_step_high(unsigned index);
+
 /* ---- the object stream ---- */
 /* The stage overlay's record for a stage section (SetUpObjectsBody): where its stream starts in the stream banks, the axis the
    level runs along (1 vertical, 2 horizontal with a fixed height) and whether the events' flags are cleared. */

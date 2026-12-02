@@ -10,6 +10,7 @@
 #include "object/object.h"
 #include "object/stage2.h"
 #include "object/stage5.h"
+#include "object/stage5_a.h"
 #include "object/stage5_b1.h"
 #include "object/stage5_b2.h"
 #include "object/stage5_c.h"
@@ -56,6 +57,25 @@ static void dispatch(unsigned slot)
     case 0x23: stage2_kind_27(slot); break;
     case 0x25: stage2_kind_28(slot); break;
     /* stage05_objects_b: kinds $26 to $2E */
+    /* piece A: the tile piece, the pictures, walls, columns, stones, banner, backdrop, platform and exit */
+    case 0x17: stage5_kind_17(slot); break;
+    case 0x20: stage5_kind_20(slot); break;
+    case 0x21: stage5_kind_21(slot); break;
+    case 0x22: stage5_kind_22(slot); break;
+    case 0x24: stage5_kind_24(slot); break;
+    case 0x29: stage5_kind_29(slot); break;
+    case 0x31: stage5_kind_31(slot); break;
+    case 0x32: stage5_kind_32(slot); break;
+    case 0x33: stage5_kind_33(slot); break;
+    case 0x34: stage5_kind_34(slot); break;
+    case 0x35: stage5_kind_35(slot); break;
+    case 0x37: stage5_kind_37(slot); break;
+    case 0x3A: stage5_kind_3a(slot); break;
+    case 0x40: stage5_kind_40(slot); break;
+    case 0x42: stage5_kind_42(slot); break;
+    case 0x43: stage5_kind_43(slot); break;
+    case 0x44: stage5_kind_44(slot); break;
+    case 0x47: stage5_kind_47(slot); break;
     case 0x26: stage5_kind_26(slot); break;
     case 0x28: stage5_kind_28(slot); break;
     case 0x2A: stage5_kind_2a(slot); break;

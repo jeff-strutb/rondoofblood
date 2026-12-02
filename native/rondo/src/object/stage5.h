@@ -22,10 +22,9 @@ void stage5_by_substate_summon(unsigned slot);
 /* @routine 0940:29A FloatToLine0940: moves down the Y speed; at or past `line` stops there, else eases it upward. */
 void stage5_float_to_line(uint8_t line, unsigned slot);
 
-/* ---- wanted: owned by the stage's other files (weak stand-ins in object/stage5_wanted.c until they land) ---- */
-/* @routine 093A:ExitWhenDoorHit093A (stage05_objects_a.c): the exit door: hit, it takes the player out. */
+/* @routine 093B:0CF ExitWhenDoorHit093A (stage5_a.c): the exit door: state 0 loads, then a hit takes the player out. */
 void stage5_exit_when_door_hit(unsigned slot);
-/* wanted (n-object, object/debris_burst): the burst of debris at the object in `slot` (StartDebrisBurst, 025A:10B). */
+/* @routine 025A:10B StartDebrisBurst (n-object, object/debris_burst): the burst of debris at the object in `slot`. */
 void start_debris_burst(unsigned slot, unsigned timer);
 
 #endif

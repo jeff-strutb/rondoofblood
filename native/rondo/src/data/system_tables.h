@@ -39,6 +39,16 @@ enum { ENDING_SPEEDS, ENDING_TIMERS, ENDING_FADE };
 uint8_t stage_ending_byte(const uint8_t *overlay, unsigned table, unsigned index);
 uint8_t stage_mask_offset(const uint8_t *overlay, unsigned index);
 
+/* The stage's palette effects' tables (sector 0251's effect code in bank 4 : `bank`): the list a number names for kinds 1, 2 and 3, the
+   entry of kind 4's colour table, the blocks of packed colours a pointer names, and kind 5's colours and palettes. Reads outside the
+   bank give zeros. */
+const uint8_t *stage_effect_list(const uint8_t *bank, uint8_t list);
+const uint8_t *stage_effect_fade_list(const uint8_t *bank, uint8_t list);
+const uint8_t *stage_effect_shade_list(const uint8_t *bank, uint8_t list);
+const uint8_t *stage_effect_colour(const uint8_t *bank, uint8_t list);
+const uint8_t *stage_effect_blocks(const uint8_t *bank, unsigned pointer);
+uint16_t stage_effect_flash_colour(const uint8_t *bank, unsigned index);
+const uint8_t *stage_effect_flash_palettes(const uint8_t *bank);
 /* The stage's screen-flash object: byte `index` (0 or 1) of the table of first frames or of lists, by the flash's kind's bit 0. */
 enum { FLASH_FRAMES, FLASH_LISTS };
 uint8_t stage_flash_byte(const uint8_t *overlay, unsigned table, unsigned index);

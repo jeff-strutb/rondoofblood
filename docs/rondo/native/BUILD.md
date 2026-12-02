@@ -766,3 +766,7 @@ Merged (`55d43234`). Builds 0 warnings both, finder 0, `data_check.py` PASS, har
 ### The boss's fireball (`n-object`, `150d345a`), 2026-12-02
 
 Merged (`object/` and `object_tables` equal the branch). Builds 0 warnings both, finder 0, `data_check.py` PASS, harness green (proof 6, math 128214, sound 1494/1494, system+video+menu+hud+player `273332 pass`).
+
+### Stage 1 floor probes (2026-12-02)
+
+For `n-kernel`: `-g` build, Run at 7000, updates 7269, 7300, 7600 (`stage6-floor-dump-7269-7600.txt` in the notes folder). `scroll_x/y` hi/lo[0] and `x_hi_screen[0]`, `y_hi_screen[0]` all 0 at the three updates. `objects[0]`: all zero at 7269; `kind=01 state=00 substate=02 x=0054 y=0066 vy=FF1C` at 7300; `kind=00 state=01 substate=02 x=002F y=006F vy=0120` at 7600 (an empty slot: the earlier 'frozen' values are leftovers). `stage_tile_read` rows with a non-zero answer (x `$30`, `$60`, `$90`, y `$70`-`$F8` step 8): y `$98`, `$A0`, `$A8`, `$C8`; x `$30`: map words `114D`, `115D` (y `$98`, `$A0`) and `21A2` (y `$C8`) answer `03`; x `$60`: `119B`, `11AB` (y `$A0`, `$A8`) and `21A0` (y `$C8`) answer `03`; x `$90`: `1116` (y `$A8`) and `21A2` (y `$C8`) answer `03`; rows above (`$70`-`$90`) answer 0 at all three.

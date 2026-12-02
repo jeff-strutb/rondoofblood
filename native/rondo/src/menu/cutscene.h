@@ -6,6 +6,7 @@
 #ifndef RONDO_CUTSCENE_H
 #define RONDO_CUTSCENE_H
 
+#include <stdbool.h>
 #include <stdint.h>
 
 #include "system/overlay.h"
@@ -19,6 +20,9 @@ typedef struct CutsceneScene {
     const CutsceneKind *kinds;          /* the handler of each kind, by kind number; 0: none */
     unsigned kind_count;
     WaitRun (*begin)(void);             /* sub-mode 0: the scene's start */
+    bool wait_for_run;                  /* the scenes after a stage: the end command waits for RUN (sub-mode 2) */
+    /* A command past the shared seventeen (a scene's own): runs it and returns whether it did. */
+    bool (*command)(unsigned command, const uint8_t *script);
 } CutsceneScene;
 
 /*
@@ -26,6 +30,9 @@ typedef struct CutsceneScene {
  * One call of the scene by the overlay's entry 0: the handler of the sub-mode (0 begins, 1 runs a frame).
  */
 WaitRun cutscene_step(const CutsceneScene *scene);
+
+/* A command that moves the script (a branch): the script goes on from `to`. */
+void cutscene_jump(const uint8_t *to);
 
 /* A begin's end: the script that the scene runs, the frame counter at $FFFF, and on to the next sub-mode. */
 void cutscene_start(const uint8_t *script);

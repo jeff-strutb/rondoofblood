@@ -1126,3 +1126,70 @@ The video memory map this gives, in words, for a stage section: background
 tiles $4000-$4FFF and map $5000-$53FF, two sprite tables $6000-$7FFF.
 Stage 0 (210 tiles): tiles $0000-$0FFF, map $1000-$1FFF, HUD $2000-$33FF,
 four sprite tables $4000-$7FFF (12.3).
+
+## 18. Rooms: what the camera can show (2026-12-01)
+
+A reading of the camera code and the disc's entry records (`stage_entry.s`,
+`object/camera.s`, `stage_camera.s`, `stage_triggers.s`, `stage_flow_c.s`),
+checked here only where said.
+
+- **The unit is the room, not the section.** A section step (zField82)
+  picks the level map; an entry record (zField83, 14 bytes) is a room: the
+  camera's start, its mode, and its limits in whole screens (X min and max,
+  Y min and max). A step has several rooms. The level map bounds nothing:
+  it only says which screen's blocks to draw at a place, and 0 is a blank
+  screen.
+- **Changes of room.** A door stores the new entry and reloads the room
+  with the display off (a count of 4 frames in the code, not measured). A
+  gate scrolls one screen past the limit with the display on and then
+  moves to the next step or the next entry. Walk-outs and story screens go
+  through the display off.
+- **Dead data.** Stage $0C's steps 1 and 2 are never reached and its
+  screen 6 is in no map ever expanded: section 17's failure there was that
+  screen (its words name tiles past video memory; forced in the emulator
+  that half of the picture is black, seen here). With stage 0's steps 1 and
+  2 (section 14) and the fourth map of stages $00, $02 and $0C, which
+  repeats the first.
+- **The five sections of section 17, by room.** Packed with the section's
+  starting colours, every room needs 2 to 7 palettes but two: stage $06
+  section 1 is one scroll of twelve screens with no display-off (8 over
+  the whole of it, 5 to 6 over any four screens in order), and stage $06
+  section 0's second room (screens 6 to $0B, with a band of 13 and 14)
+  counts 12, 8 to 10 over any two neighbouring screens. That room is
+  entered by a door and no recording is in it, so its colours here are the
+  section's start's and may not be its own: not settled.
+
+Not settled by the reading: which map cells each camera mode's bands show;
+entries no door or gate names (restart points, story returns); limit
+changes made by bosses. Room-by-room recordings are being made to measure
+these instead of reading further.
+
+### 18.1 The rooms recorded
+
+107 recordings, one a room (`room_SS_M_EE` scripts): the stage entered at
+its step as before, then the game's own door change made by poke (the
+entry in zField83, entrance kind 0, sub-step 2: what `StageTriggerObject`
+writes), a dump once the room is up, and 3,000 frames of seeded random
+play. In 100 the dump shows the stage, step and entry asked for. Six
+entries are rooms the player falls straight out of through a trigger into
+another entry (05/1/03, 05/2/05, 06/0/01, 07/1/05, 0E/2/0E, 10/0/01), and
+in one (08/3/0B) the step changes from 3 to 2 a few frames in, by code not
+identified. Stage 0 is not among them (one room, recorded already).
+
+Over these recordings:
+
+- **Sprite loads** (12.7's pricing): 317,571 more frames, none over the
+  vertical blank; the worst is 91% (28 new cells, a room of stage $04), and
+  the most cells shown in a frame is 97. With 12.7 that is 622,522 frames.
+- **Background palettes.** The original has up to 13 of its 16 background
+  palettes in view at once (stage $02; 9 is common there and in stages
+  $0C and $0E): section 8.1's "never more than 8 in view" came from runs
+  without stage $02's play and does not hold. Packed tile by tile, the
+  tilemap in view at each of the 293 room dumps needs at most 6 SNES
+  palettes (0 to 4 in 281 of them). That is the view by the main scroll
+  alone, at the dumps only, not every frame, and without the bands a
+  raster effect shows.
+- Stage $06 section 0's second room (06/0/01) is one the player falls out
+  of: the recording spends a few frames there (9 of the original's
+  palettes in view) and its dump is in the next room. Its packed count is
+  still not measured.

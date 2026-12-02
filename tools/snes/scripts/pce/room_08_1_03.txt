@@ -1,0 +1,24 @@
+# Stage $08, level map 1, entry $03: entered as play_08_1.txt enters it, then the change a door makes
+# (StageTriggerObject): zField83 ($2083) the entry, zField87 ($2087) 0 (the entrance StageForcedWalk),
+# zField8C ($208C) 0 (no forced walk), zSubStep ($2038) 2. The next play frame takes sub-step 2
+# (sub-mode 2); the one after runs InitStage (display off, the entry record, the set-up); the display
+# comes back three frames after the set-up (zDisplayDelay 4): 40 frames covers those and the
+# longest display-off of a room load seen in the play_ runs (21 frames). Then seeded random play.
+include _continue_to.txt
+poke 2081 08
+press I 6
+wait 40
+poke 2082 01
+wait 860
+shot entered
+dump entered
+poke 2083 03
+poke 2087 00
+poke 208C 00
+poke 2038 02
+wait 40
+shot room
+dump room
+random 3053 3000 8
+shot r1
+dump r1

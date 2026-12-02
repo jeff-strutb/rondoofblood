@@ -1,0 +1,11 @@
+# Stage $0B, level map 0, entry $00: the entry the step starts in (as stage_0B.txt enters it), so no door
+# change; then seeded random play.
+include _continue_to.txt
+poke 2081 0B
+press I 6
+wait 900
+shot entered
+dump entered
+random 3082 3000 8
+shot r1
+dump r1

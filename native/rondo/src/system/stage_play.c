@@ -83,7 +83,7 @@ static void scroll_speeds_off(void)
  * unless g.stage_flags_8e's bits 3 or 4 are set, the CD fades out; when it reaches zero on the second the mark is cleared and,
  * unless bit 4 is set, the sound g.fade_sound goes out (bit 3 set) or the CD fade is cancelled.
  */
-static void fade_timer(void)
+void stage_fade_timer(void)
 {
     if (g.fade_count == 0)
         return;
@@ -111,7 +111,7 @@ static void restart_fade_if_slowed(void)
         return;
     g.time_slow_mode = 0;
     g.fade_count = FADE_RESTART;
-    fade_timer();
+    stage_fade_timer();
 }
 
 /* The sub-steps' start: the sub-mode and the step set, the scroll stopped. */
@@ -278,7 +278,7 @@ WaitRun stage_sub_play(void)
     case 0:
         if (g.game_running)
             stage_demo_pad_step();
-        fade_timer();
+        stage_fade_timer();
         pause_toggle();
         if (g.paused & PAUSED_ON)
             return stage_paused_step();

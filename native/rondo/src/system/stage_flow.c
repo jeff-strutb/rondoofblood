@@ -273,6 +273,7 @@ static WaitRun cleared_finish(void)
         run = stage_tick();
         if (run == WAIT_ON)
             return run;
+        stage_fade_timer();                         /* StageClearedFinishByStep: the tick, then the fade timer ($8178) */
         at = 1;
     }
     switch (g.stage_field_85) {
@@ -312,6 +313,9 @@ static WaitRun cleared_finish(void)
     case 2:
         g.objects[0].work_e = 0xB8;
         run = player_frame();
+        if (run == WAIT_ON)
+            return run;
+        run = player_camera_frame();                /* JSR VecPlayerAndCameraFrame (024D:640 to 649) */
         if (run == WAIT_ON)
             return run;
         run = player_objects();
@@ -435,10 +439,15 @@ void stage_state_enter(void)
 WaitRun stage_sub_death(void)
 {
     static uint8_t at;
+    static uint8_t counted;
     WaitRun run;
 
     switch (at) {
     case 0:
+        if (!counted) {
+            g.wave_counter++;                       /* the frame counted first (INC zWaveCounter, 024D:7A1) */
+            counted = 1;
+        }
         run = stage_tick();
         if (run == WAIT_ON)
             return run;
@@ -447,13 +456,13 @@ WaitRun stage_sub_death(void)
     case 1:
         if (g.stage_field_80 != 3) {
             g.time_slow_mode = 3;
-            run = player_objects();
+            run = stage_camera_step();              /* $80BF; the player's objects are not run here: they would empty the death's pieces */
             if (run == WAIT_ON)
                 return run;
-            run = objects_run();
+            run = scroll_and_objects();             /* $8A4F StepScrollAndRunObjects */
             if (run == WAIT_ON)
                 return run;
-            run = objects_hit_tests();
+            run = objects_hit_tests();              /* $93F8 */
             if (run == WAIT_ON)
                 return run;
             g.time_slow_mode = 0;
@@ -467,6 +476,7 @@ WaitRun stage_sub_death(void)
         break;
     }
     at = 0;
+    counted = 0;
     switch (g.stage_field_80) {
     case 0:
         player_leap_clearing_others();

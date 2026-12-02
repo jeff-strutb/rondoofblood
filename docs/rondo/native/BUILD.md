@@ -944,3 +944,7 @@ Both merged (`59ec918f`: one conflict, the same two includes in `stage4.c` in th
 ### Cutscene engine and overlays (`n-sound`, `c211546c`), 2026-12-02
 
 Merged. Four builds 0 warnings; finder 0; `data_check.py` PASS.
+
+### Stage 4 slice 2, part 1 (`n-stage2c`, `bb68f279`), 2026-12-02
+
+Merged. Four builds 0 warnings; finder 0; `data_check.py` PASS.

@@ -984,3 +984,7 @@ Merged (the ending files I had left out taken from the branch). Four builds 0 wa
 ### Stage 5 shared routines (`n-front`, `79001335`), 2026-12-02
 
 Merged. Four builds 0 warnings; finder 0; `data_check.py` PASS.
+
+### Stage 5 piece B's last routines (`n-front`, `22f63631`), 2026-12-02
+
+Merged. Four builds 0 warnings; finder 0; `data_check.py` PASS.

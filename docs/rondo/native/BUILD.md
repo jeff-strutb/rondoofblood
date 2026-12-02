@@ -872,3 +872,7 @@ Merged and reverted. Four builds: warnings `object/stage2_a.c:27 'load_record_on
 ### Stage 2 slice C (`n-stage2c`, branch tip `373bc1ef`), 2026-12-02
 
 Merged. Headless and Linux builds 0 warnings, links; finder 0; `data_check.py` PASS; Run at 7000 to 7600: exit 0, no new stderr (the kinds are not dispatched yet).
+
+### The development start (`n-kernel`, `9b929780`), 2026-12-02
+
+Merged (with `6435166c`, the Maria wiring). Four builds 0 warnings; finder 0; `data_check.py` PASS. `RONDO_START_STAGE=0`, 300 updates: stage 1's first screen. `RONDO_START_STAGE=2`: hangs in `stage_setup_scroll_second` (`g.raster_effect` $82, `g.column_blocks[0]` 0, `layers.c` column count wraps); sent to n-kernel.

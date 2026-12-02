@@ -15,6 +15,7 @@
 #include "menu/scene_after.h"
 #include "object/object.h"
 #include "system/reset.h"
+#include "system/scene.h"
 #include "system/state.h"
 
 enum {
@@ -43,6 +44,7 @@ static WaitRun begin(void)
 {
     if (game_reset() == WAIT_ON)
         return WAIT_ON;
+    scene_after_bind(data_bank(AFTER_PATTERN_BANK));
     cutscene_start(scene_after_script(AFTER_5A));
     return WAIT_DONE;
 }

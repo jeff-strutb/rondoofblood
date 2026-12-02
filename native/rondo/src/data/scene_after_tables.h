@@ -68,4 +68,9 @@ uint16_t scene_after_pattern_destination(void);
 /* The pattern of the text object's code `code` (below $80): AFTER_PATTERN_BYTES bytes, or 0 where the code names none. */
 const uint8_t *scene_after_text_pattern(unsigned code);
 
+/* The game's bank mapped at $A000 in these scenes (bank number AFTER_PATTERN_BANK of system/scene.h data_bank), bound once at
+   the scene's begin: the patterns the text and LoadPatterns copy lie in it. */
+#define AFTER_PATTERN_BANK 0x0A
+void scene_after_bind(const uint8_t *bank);
+
 #endif

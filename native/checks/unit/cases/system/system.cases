@@ -94,3 +94,17 @@ edges
 curated script=12 slot=3 junk=0 busy=0
 curated script=12 slot=3 junk=0 busy=1
 seed 32 5000
+
+unit ClearScrollSpeeds
+edges
+seed 33 3000
+
+unit ScrollSpeedsFromBands
+edges
+curated seed=0 step=1
+curated seed=255 step=255
+seed 34 5000
+
+unit ScrollYFromLevelWord
+edges
+seed 35 3000

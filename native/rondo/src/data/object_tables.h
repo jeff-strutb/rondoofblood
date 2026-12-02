@@ -28,6 +28,9 @@ void object_tables_overlay(ObjectOverlay overlay);
 const uint8_t *overlay_bytes(uint16_t address);
 /* A byte of the stage overlay ($8000 to $9FFF, bank 3) for the same readers. */
 uint8_t stage_overlay_byte(uint16_t address);
+/* The 8 KB of a game bank (counted from the first RAM bank, as the scene scripts count them), for a table the original read through a
+   window it mapped itself (stage 2's water tiles). */
+const uint8_t *object_bank_window(uint8_t bank);
 
 /* ---- the object records (LoadObjectRecord, src/rondo/object/spawn.c:0047:0E6) ---- */
 /* The twelve bytes the stage overlay holds for an object of `kind` (from 1), as the loader unpacked them. */

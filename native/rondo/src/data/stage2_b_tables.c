@@ -4,7 +4,6 @@
  */
 #include "data/object_tables.h"
 #include "data/stage2_b_tables.h"
-#include "system/scene.h"
 
 #define RUBBLE_LISTS 0xC38Cu            /* FallingRubble: list addresses by start argument */
 #define PUFF_LIST 0xC3F4u               /* RisingPuff */
@@ -49,7 +48,7 @@ uint8_t door_script(uint8_t row)
 
 const uint8_t *water_tiles(uint16_t address)
 {
-    return data_bank(WATER_BANK) + (address & 0x1FFFu);
+    return object_bank_window(WATER_BANK) + (address & 0x1FFFu);
 }
 
 const uint8_t *raft_list(void)

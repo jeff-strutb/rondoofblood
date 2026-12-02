@@ -2,11 +2,14 @@
  * tile_script.c: the tile scripts (the record's src/rondo/system/tile_script.c, 0047:405 to 0047:550). A script is read from the
  * overlay's bytes, wherever its pointers lead: the stage overlay's bank ($8000 to $9FFF) or the objects' banks ($A000 up).
  */
+#include <stdio.h>
+
 #include "data/tile_script_tables.h"
 #include "system/tile_script.h"
 #include "video/video.h"
 
 #define LINE_WORDS 0x40u                /* the map is 64 tiles across */
+#define MAX_OPS 4096u                   /* no script of the game has more ops than this: a script that has is not one (a bad pointer) */
 
 enum {
     OP_LITERAL_WORD = 0x00, OP_REPEATED = 0x20, OP_ASCENDING = 0x40, OP_ALTERNATE_UP = 0x60, OP_ALTERNATE_DOWN = 0x80,
@@ -72,7 +75,11 @@ static unsigned run_count(unsigned bits)
  */
 static void run_script(Script *s)
 {
-    for (;;) {
+    for (unsigned ops = 0;; ops++) {
+        if (ops >= MAX_OPS) {
+            fprintf(stderr, "rondo: a tile script ran %u ops without ending (at its byte %u): stopped\n", ops, (unsigned)s->at);
+            return;
+        }
         uint8_t op = next_byte(s);
         unsigned count;
         uint8_t tile;

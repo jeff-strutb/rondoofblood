@@ -114,6 +114,7 @@ static Result run_case(const Ctx *c, const uint32_t *in, char *detail, size_t dm
 
     detail[0] = '\0';
     machine_reset();
+    service_reset();
     for (unsigned i = 0; i < 8; i++)
         if (c->map[i] >= 0)
             machine_map(i, (uint8_t)c->map[i]);
@@ -144,6 +145,14 @@ static Result run_case(const Ctx *c, const uint32_t *in, char *detail, size_t dm
     u->run_native(in, nout);
     if (u->compare_state)
         fields_g_to_mem(img_native);
+    {
+        char text[300];
+
+        if (service_differ(text, sizeof text)) {      /* the services each side called, in order */
+            differ = true;
+            put(detail, dmax, &at, "%s; ", text);
+        }
+    }
     for (int i = 0; i < u->nout; i++)
         if (rout[i] != nout[i]) {
             differ = true;

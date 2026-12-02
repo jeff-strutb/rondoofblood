@@ -8,6 +8,7 @@
 #define UNIT_HARNESS_H
 
 #include <setjmp.h>
+#include <stddef.h>
 #include <stdint.h>
 #include <stdio.h>
 
@@ -53,6 +54,23 @@ void harness_reach(const char *fmt, ...) __attribute__((noreturn, format(printf,
 extern jmp_buf *harness_jump;                   /* where a reach lands; NULL outside a case (it then aborts) */
 extern char harness_reach_text[256];            /* the reach that ended the case */
 extern const char *harness_routine;             /* the record's routine the case runs, named in every report */
+
+/* ---------------------------------------------------------------- logged services (services.c, services.csv) */
+
+#define SERVICE_ARGS 4
+typedef struct ServiceCall {
+    uint16_t id;                                /* index into service_names */
+    uint32_t arg[SERVICE_ARGS];
+} ServiceCall;
+extern const char *const service_names[];       /* services_table.gen.c */
+extern const unsigned service_name_count;
+void service_reset(void);                       /* both logs empty, at the start of a case */
+void service_record(unsigned id, uint32_t a, uint32_t b, uint32_t c, uint32_t d);   /* the record's routine called it */
+void service_native(unsigned id, uint32_t a, uint32_t b, uint32_t c, uint32_t d);   /* the native routine called it */
+unsigned service_count(int native);
+const ServiceCall *service_get(int native, unsigned i);
+const char *service_name(unsigned id);
+int service_differ(char *out, size_t max);     /* 0 same, else the first difference in words */
 
 /* ---------------------------------------------------------------- the generated tables */
 

@@ -1,0 +1,11 @@
+id,record_symbol,record_log,native_symbol,native_log,what
+sound,SoundCommand,p0,sound_play,p0,"a sound request: the command ($01-$54 an effect, $55-$61 music, $62 up a voice, $FF stop, $FE fade, $FD and $FC the balance table)"
+sound,SoundStopAll,0xFF,sound_stop_all,0xFF,"stop every sound (the driver's command $FF)"
+sound,,,sound_fade_music,0xFE,"fade the music out (the driver's command $FE; the record asks it as SoundCommand($FE))"
+sound,,,sound_balance,p0 ? 0xFD : 0xFC,"choose the balance table (the driver's commands $FD and $FC; the record asks them as SoundCommand)"
+music_track,CdPlayOnce,p0;0,music_track,p0;p1,"play CD audio track entry p0 once (CdPlayOnce, mode $42) / the native music_track(entry, repeat)"
+music_track,CdPlayRepeat,p0;1,,,"play CD audio track entry p0 repeating (CdPlayRepeat, mode $41)"
+music_track_again,CdPlayAgain,,music_track_again,,"play the last track asked for again, repeating (CdPlayAgain)"
+music_select,CdSearchTrack,p0,music_track_select,p0,"make track entry p0 the one CdPlayAgain plays (CdSearchTrack)"
+music_pause,vec_cd_pause,,music_pause,,"the drive's pause (the card's cd_pause entry, asked as a music request)"
+music_fade,vec_cd_fade,p0,music_fade,p0,"the fader (the card's cd_fade entry, asked as a music request): the kind in A"

@@ -28,3 +28,12 @@ void native_probe_bytes(const uint32_t *in, uint32_t *out)
     }
     out[0] = (uint32_t)b[0] | ((uint32_t)b[1] << 8) | ((uint32_t)b[2] << 16) | ((uint32_t)b[3] << 24);
 }
+
+/* ProofServiceSound's native side: the game's own sound request, whose stub the harness logs (services_stubs.c). */
+void sound_play(uint8_t command);
+
+void native_service_sound(const uint32_t *in, uint32_t *out)
+{
+    (void)out;
+    sound_play((uint8_t)(in[0] + in[1]));
+}

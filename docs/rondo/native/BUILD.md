@@ -794,3 +794,7 @@ Object array at update 7270: slot 0 (Richter) kind `00` x `0060` y `008A`; slot 
 ### `object_record` by address (`n-object`, `cba1329f`), 2026-12-02
 
 Merged (`object/` and `object_tables` equal the branch). Builds 0 warnings both, finder 0, `data_check.py` PASS, harness green (proof 6, math 128214, sound 1494/1494, system+video+menu+hud+player `273332 pass`). Run at 7000 (`-O0 -g` build under `gdb`): `hit_store_handler` is no longer called at updates 7270 and 7271 (no hit on Richter); `player_health` stays `$5C` and `game_mode` 5, `game_sub_mode` 1 to update 7950; slot 0: kind `00`, state `02`, x `0060`, y `008A`, vy 0, scroll 0, constant from update 7272 (he stands where he was placed); at 7271 his box: `hitbox_on` 01, `half_w` `06`, `half_h` `12`, `dx` `03`, `dy` `00`, `hitbox_pos` x_lo `63` y_lo `8A`. Stand-ins left: `scroll_speeds_clear`, `scroll_speeds_from_bands`, `scroll_y_from_level_word`; the menu's file menu line. The picture at update 7699 (notes folder `stage6-shots-d/`): HUD, sky, trees, grass, a thin blue line at the left; no Richter sprite visible.
+
+### Scroll speeds and the level word (`n-kernel`, `51675e76`), 2026-12-02
+
+Merged (`9dce2a9e`). Builds 0 warnings both, finder 0, `data_check.py` PASS, harness green (proof 6, math 128214, sound 1494/1494, system+video+menu+hud+player `273332 pass`). Run at 7000 (7700 updates): the `scroll_speeds_clear`, `scroll_speeds_from_bands` and `scroll_y_from_level_word` stand-in lines are gone.

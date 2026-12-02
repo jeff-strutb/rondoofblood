@@ -63,6 +63,22 @@ bool object_load_record(unsigned slot);
 bool object_load_if_new(unsigned slot);
 
 
+/* ---- the ground (probe.c): what an object touches, and the movers built on it ---- */
+#define PROBE_FLOOR 0x01u               /* the request bits and the answer's: floor, wall */
+#define PROBE_WALL 0x02u
+#define PROBE_FLOOR_PUSH 0x08u          /* request: lift the object out of the floor */
+#define PROBE_SPIKES 0x10u              /* answer: deadly ground, which threw the object */
+#define PROBE_WALL_PUSH 0x20u           /* request: push the object out of the wall */
+typedef enum ProbeLook { PROBE_LOOK_PLAIN, PROBE_LOOK_ALT, PROBE_LOOK_FRONT_COLUMN } ProbeLook;
+/* @routine 024F:5AB TerrainLookupB, 024F:60B TerrainLookupAltB: fills g.tile_hit, tile_depth_x and tile_depth_y from probe `probe`. */
+void object_terrain_lookup(unsigned probe, unsigned slot, bool alt);
+/* @routine 0047:1BC ProbeTerrain, 0047:282 ProbeTerrainAlt, 0047:295 ProbeTerrainFrontColumn: the answer's bits; `height` picks the probe. */
+uint8_t object_probe_terrain(uint8_t request, unsigned slot, uint8_t height, ProbeLook look);
+/* @routine 0047:32D MoveAndLand: bit 0 landed, bit 1 against a wall. */
+unsigned object_move_and_land(unsigned slot, uint8_t height);
+/* @routine 0047:367 StopOnLanding, 0047:375 StopOnLandingNoMove (move false), 0047:3AB StopOnLandingFrontColumn: bit 0 landed, bit 1 walled. */
+unsigned object_stop_on_landing(unsigned slot, uint8_t height, bool move, bool front_column_only);
+
 /* ---- sensing the player (sense.c) ---- */
 #define OBJECT_FAR_AWAY 0xFFu           /* the distance when either object is outside the first 256 pixels */
 typedef struct ObjectDistance {

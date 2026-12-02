@@ -1,4 +1,5 @@
 #include <stdbool.h>
+#include <string.h>
 #include "data/data_internal.h"
 #include "data/system_tables.h"
 
@@ -147,22 +148,62 @@ uint8_t stage_flash_byte(const uint8_t *overlay, unsigned table, unsigned index)
 typedef struct EffectLayout {
     unsigned fade_negative, colour_negative, vram_second, copy_lists;
 } EffectLayout;
-static const EffectLayout effect_first = { 0x89E5u, 0x8A0Du, 0x901Fu, 0x901Fu };    /* stage 1: sector 0251 */
-static const EffectLayout effect_second = { 0x89DBu, 0x89DDu, 0x9349u, 0x9349u };   /* stage 2: sector 0511 */
-static const EffectLayout *effect_layout = &effect_first;
+/* by stage index: fade negative, colour negative, VRAM list second table, copy lists. From the record's copies of the effect and list channel
+   code in each stage's sector 4 on from the overlay's start (RunListChannelBody, VramListFromTable, EffectFade/EffectColour WithTable). A zero is
+   a table the record has no copy of: it reads zeros (no effect), and the kind 1 negative table ($89C3) is taken as stage 1's in every stage. */
+static const EffectLayout effect_normal[17] = {
+    [0] = { 0x89E5u, 0x8A0Du, 0x901Fu, 0x901Fu },       /* 0251 */
+    [2] = { 0x89DBu, 0x89DDu, 0x9349u, 0x9349u },       /* 0511 */
+    [4] = { 0x89E3u, 0x89E3u, 0x9236u, 0x91F2u },       /* 07D1 */
+    [5] = { 0x89D7u, 0x89D7u, 0x8E90u, 0x8DECu },       /* 0931 */
+    [6] = { 0, 0, 0x8E5Du, 0x8E25u },                   /* 0A91 */
+    [7] = { 0x89C7u, 0x89C7u, 0x8CA7u, 0x8CA7u },       /* 0BF1 */
+    [8] = { 0, 0, 0x8D9Cu, 0x8D0Cu },                   /* 0D51 */
+    [9] = { 0x89DFu, 0x89DFu, 0x8FBBu, 0x8FBBu },       /* 0EB1 */
+    [10] = { 0, 0, 0x8F58u, 0x8F58u },                  /* 1011 */
+    [11] = { 0, 0, 0x9089u, 0x9049u },                  /* 1171 */
+    [12] = { 0x8A0Bu, 0x8A0Bu, 0, 0x8F7Bu },            /* 12D1 */
+    [14] = { 0x89E1u, 0x89E1u, 0x917Eu, 0x8F06u },      /* 1611 */
+    [16] = { 0, 0, 0x92F6u, 0x92F6u }                   /* 18D1 */
+};
+static const EffectLayout effect_secret[15] = {
+    [0] = { 0x89E5u, 0x8A0Du, 0x901Fu, 0x901Fu },       /* 0251 again */
+    [2] = { 0, 0x89E5u, 0x8E4Bu, 0x8E4Bu },             /* 05C1 */
+    [3] = { 0x89E7u, 0x89E7u, 0x8E95u, 0x8E95u },       /* 0721 */
+    [4] = { 0x89E9u, 0x89E9u, 0x901Eu, 0x901Eu },       /* 0881 */
+    [5] = { 0, 0, 0x9020u, 0x8FEAu },                   /* 09E1 */
+    [6] = { 0x8A01u, 0x8A01u, 0x8DE0u, 0x8DD8u },       /* 0B41 */
+    [7] = { 0, 0, 0, 0 },                               /* 0CA1: none in the record */
+    [8] = { 0, 0, 0x8D36u, 0x8D2Eu },                   /* 0E01 */
+    [9] = { 0, 0, 0x8D2Eu, 0x8D2Eu },                   /* 0F61 */
+    [10] = { 0x8A25u, 0x8A25u, 0x8E56u, 0x8E56u },      /* 10C1 */
+    [14] = { 0x89F3u, 0x89F3u, 0x8FEBu, 0x8FEBu }       /* 16C1 */
+};
+static const EffectLayout *effect_layout = &effect_normal[0];
 
 void stage_effect_select(uint8_t stage)
 {
-    effect_layout = (stage & 0xBFu) == 2 ? &effect_second : &effect_first;   /* the other stages: the first's, until their copies are read */
+    unsigned index = stage & 0x3Fu;
+
+    if (stage & 0x80u)
+        effect_layout = index < 15 ? &effect_secret[index] : &effect_normal[0];
+    else
+        effect_layout = index < 17 ? &effect_normal[index] : &effect_normal[0];
 }
 #define EFFECT_FLASH_COLOURS 0x8612u
 #define EFFECT_FLASH_PALETTES 0x8692u
 
-static const uint8_t effect_zeros[512];
+/* What a table the record has no copy of reads: list ends ($FF) all through, so a list read from it ends at once (the lists end on $FF, and
+   a hold of $FF is the longest wait, not a loop). */
+static uint8_t effect_ends[512];
 
 static const uint8_t *effect_place(const uint8_t *bank, unsigned address)
 {
-    return address >= OVERLAY_FIRST && address - OVERLAY_FIRST < OVERLAY_BANK_BYTES ? bank + (address - OVERLAY_FIRST) : effect_zeros;
+    if (address >= OVERLAY_FIRST && address - OVERLAY_FIRST < OVERLAY_BANK_BYTES)
+        return bank + (address - OVERLAY_FIRST);
+    if (effect_ends[0] == 0)
+        memset(effect_ends, 0xFF, sizeof effect_ends);
+    return effect_ends;
 }
 
 static unsigned effect_word(const uint8_t *bank, unsigned address)
@@ -248,13 +289,40 @@ unsigned stage_copy_list_address(const uint8_t *bank, uint8_t list)
    follow it at the addresses each overlay's copy names. ---- */
 StageTables stage_tables(uint8_t stage)
 {
-    static const StageTables first = { 0x9B86u, 0x9B8Eu, 0x9B90u, 0x9B98u, 0x9BA0u, 0x9BC2u };    /* stage 1 (024E, 024F) */
-    static const StageTables second = { 0x9C12u, 0x9C1Au, 0x9C20u, 0x9C28u, 0x9C30u, 0x9C71u };   /* stage 2 (050D, 050E, 050F) */
+    /* by stage index (zStage less its secret and route bits): lists, scripts, order, records, VRAM runs, entries; the overlay's copy in
+       parentheses. A zero is a table the record has no copy of (stage start code of the overlay is not in the record's list). */
+    static const StageTables normal[17] = {
+        [0] = { 0x9B86u, 0x9B8Eu, 0x9B90u, 0x9B98u, 0x9BA0u, 0x9BC2u },     /* 024D */
+        [2] = { 0x9C12u, 0x9C1Au, 0x9C20u, 0x9C28u, 0x9C30u, 0x9C71u },     /* 050D */
+        [4] = { 0x9CC6u, 0x9CCAu, 0x9CD6u, 0x9CDAu, 0x9CE2u, 0x9D29u },     /* 07CD */
+        [5] = { 0x9CC3u, 0x9CCBu, 0x9CD1u, 0x9CD9u, 0x9CDFu, 0x9D6Cu },     /* 092D */
+        [6] = { 0x9C9Cu, 0x9CA4u, 0x9CACu, 0x9CB0u, 0x9CB8u, 0x9D50u },     /* 0A8D */
+        [7] = { 0x9CBBu, 0x9CBEu, 0x9CC4u, 0x9CC7u, 0x9CCDu, 0x9D05u },     /* 0BED */
+        [8] = { 0x9CDBu, 0x9CDFu, 0x9CE7u, 0x9CEBu, 0x9CF3u, 0x9D41u },     /* 0D4D */
+        [9] = { 0x9DEAu, 0x9DEEu, 0x9DF6u, 0x9DFAu, 0x9E04u, 0x9E76u },     /* 0EAD */
+        [10] = { 0x9C6Cu, 0x9C6Fu, 0x9C75u, 0x9C78u, 0x9C7Eu, 0x9CBAu },    /* 100D */
+        [11] = { 0x9C65u, 0x9C6Bu, 0x9C77u, 0x9C7Du, 0x9C89u, 0x9CD4u },    /* 116D */
+        [12] = { 0x9F27u, 0x9F2Fu, 0x9F35u, 0x9F3Du, 0x9F45u, 0x9F5Eu },    /* 12CD */
+        [14] = { 0x9C9Cu, 0x9C9Fu, 0x9CA5u, 0x9CA8u, 0x9CAEu, 0x9CE6u },    /* 160D */
+        [16] = { 0x9EA0u, 0x9EA1u, 0x9EA3u, 0x9EA4u, 0x9EA6u, 0x9EC1u }     /* 18CD */
+    };
+    static const StageTables secret[15] = {
+        [0] = { 0x9B86u, 0x9B8Eu, 0x9B90u, 0x9B98u, 0x9BA0u, 0x9BC2u },     /* the first stage's overlay again */
+        [2] = { 0x9E6Du, 0x9E75u, 0x9E77u, 0x9E7Fu, 0x9E87u, 0x9EADu },     /* 05BD */
+        [3] = { 0x9F31u, 0x9F39u, 0x9F3Bu, 0x9F43u, 0x9F4Bu, 0x9F70u },     /* 071D */
+        [4] = { 0x9E61u, 0x9E62u, 0x9E64u, 0x9E65u, 0x9E67u, 0x9E70u },     /* 087D */
+        [5] = { 0x9EA8u, 0x9EA9u, 0x9EABu, 0x9EACu, 0x9EAEu, 0x9EB6u },     /* 09DD */
+        [6] = { 0x9E73u, 0x9E74u, 0x9E76u, 0x9E77u, 0x9E79u, 0x9E81u },     /* 0B3D */
+        [7] = { 0x9E76u, 0x9E77u, 0x9E79u, 0x9E7Au, 0x9E7Cu, 0x9E84u },     /* 0C9D */
+        [8] = { 0x9EA4u, 0x9EA5u, 0x9EA7u, 0x9EA8u, 0x9EAAu, 0x9EB3u },     /* 0DFD */
+        [9] = { 0x9F19u, 0x9F1Au, 0x9F1Cu, 0x9F1Du, 0x9F1Fu, 0x9F27u },     /* 0F5D */
+        [10] = { 0x9F03u, 0x9F04u, 0x9F06u, 0x9F07u, 0x9F09u, 0x9F1Au },    /* 10BD */
+        [14] = { 0x9F3Fu, 0x9F40u, 0x9F42u, 0, 0, 0x9F4Du }                 /* 16BD: no copy of its lists' records or VRAM runs in the record */
+    };
+    unsigned index = stage & 0x3Fu;                                         /* the second route's bit does not change the overlay */
+    const StageTables *table = (stage & 0x80u) ? (index < 15 ? &secret[index] : 0) : (index < 17 ? &normal[index] : 0);
 
-    switch (stage & 0xBFu) {                    /* the second route's bit does not change the overlay */
-    case 2:
-        return second;
-    default:
-        return first;                           /* the other stages' tables are not read yet: the first's, as the stage 1 flow had them */
-    }
+    if (!table || table->lists == 0)
+        return normal[0];                       /* a stage the record gives no overlay for: the first's, as the stage 1 flow had them */
+    return *table;
 }

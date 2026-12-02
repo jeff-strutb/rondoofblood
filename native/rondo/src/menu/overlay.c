@@ -4,6 +4,7 @@
  */
 #include <stdint.h>
 
+#include "menu/cutscene.h"
 #include "menu/menu.h"
 #include "menu/menu_internal.h"
 #include "system/overlay.h"
@@ -30,7 +31,7 @@ static const Overlay title_overlay = {
 
 const Overlay *scene_overlay_entries(uint8_t scene)
 {
-    return scene == SCENE_MENU_A ? &title_overlay : 0;
+    return scene == SCENE_MENU_A ? &title_overlay : cutscene_overlay(scene);
 }
 
 /*

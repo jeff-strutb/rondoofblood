@@ -848,3 +848,7 @@ Merged and reverted. Builds 0 warnings both; finder 0. `data_check.py`: FAIL (3)
 ### Hurt hand-over and the item family (`n-object`, `73aad7c2`), 2026-12-02
 
 Merged (`e6a1cf26`; `object/` and `object_tables` from the branch, the branch's deletion of `cases/object` taken). Headless and Linux builds 0 warnings; finder 0; `data_check.py` PASS. Linux run to 9320 (Run at 7000, Right held from 8800, whip every 40): exit 0, no new stderr; Richter drawn in colour, whipping, at 9300 (`stage6-items/`). No candle or enemy reached yet, so no drop was seen.
+
+### Stage substeps, second try (`n-sound`, `d3eb342d`), 2026-12-02
+
+Merged (after reverting my revert of `91eabce9`). Headless and Linux builds 0 warnings; finder 0; `data_check.py` PASS (the duplicate readers are gone). Run at 7000 to 7600: exit 0, no new stderr.

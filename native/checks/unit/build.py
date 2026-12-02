@@ -223,6 +223,32 @@ def main():
     print(f"build: compiling {len(record)} record files, {len(native)} native files, {len(harness)} harness files, "
           f"{JOBS} at a time")
     compile_all(jobs, flags, reuse, cc_for)
+
+    # The logged services (services.csv): wrappers for the record's functions, stubs for the native counterparts that no
+    # real native source defines. Written after the first compile, because which native symbols a real source defines is
+    # read from its objects; a group's own no-op stub of the same function is set aside in favour of the logging one.
+    real_defined = set()
+    for src, o in jobs:
+        if os.sep + "rec" + os.sep in o or src.endswith("_stubs.c"):
+            continue
+        for ln in run(["nm", "-g", "--defined-only", o], "nm").splitlines():
+            f = ln.split()
+            if len(f) == 3:
+                real_defined.add(f[2])
+    defined_file = os.path.join(OUT, "nonstub_defined.txt")
+    with open(defined_file, "w") as f:
+        f.write("\n".join(sorted(real_defined)) + "\n")
+    print(run([sys.executable, os.path.join(HERE, "gen_services.py"), OUT, os.path.join(HERE, "services.csv"),
+               defined_file], "gen_services").strip())
+    svc_rec = os.path.join(OUT, "services_record.gen.c")
+    svc_stub = os.path.join(OUT, "services_stubs.c")
+    svc_tab = os.path.join(OUT, "services_table.gen.c")
+    svc_log = os.path.join(HERE, "services.c")
+    record_side.append(svc_rec)
+    more = [(s, obj("har", s)) for s in (svc_rec, svc_stub, svc_tab, svc_log)]
+    compile_all(more, flags, False, cc_for)
+    jobs += more
+    wrap_flags = [f"-Wl,--wrap={s}" for s in open(os.path.join(OUT, "services_wrap.txt")).read().split()]
     objs = [o for _, o in jobs]
 
     # A group's stub file may define what another group's stubs, or the harness's native_data_bank.c, also define

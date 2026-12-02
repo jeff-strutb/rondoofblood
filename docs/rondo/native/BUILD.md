@@ -868,3 +868,7 @@ Merged and reverted. Builds (all four): 1 warning, `object/stage2_a.c:27:13: 'lo
 ### Stage 2 slices A and B and triggers (`n-object`, `04f8f6a1`), 2026-12-02
 
 Merged and reverted. Four builds: warnings `object/stage2_a.c:27 'load_record_only' defined but not used`, `object/stage2_b_raft.c:47 variable 'carry' set but not used`; link fails: `undefined reference to 'stage2_fall_and_clear_below'` (called at `stage2_b.c:281`; defined only on `claude/n-stage2c` and `n-stage2-b`). Finder 0; `data_check.py` PASS.
+
+### Stage 2 slice C (`n-stage2c`, branch tip `373bc1ef`), 2026-12-02
+
+Merged. Headless and Linux builds 0 warnings, links; finder 0; `data_check.py` PASS; Run at 7000 to 7600: exit 0, no new stderr (the kinds are not dispatched yet).

@@ -38,5 +38,8 @@ void row_due(unsigned entry, unsigned index);
 /* @routine 0256:14C StageSetUpScroll: the section's first set-up: the first layer drawn in columns across the screen. */
 void stage_setup_scroll_first(void);
 void stage_setup_scroll_second(void);
+void scroll_speeds_clear(void);
+void scroll_speeds_from_bands(void);
+void scroll_y_from_level_word(void);
 
 #endif

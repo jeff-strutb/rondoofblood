@@ -14,17 +14,6 @@
 #define STATE_ENTERED_WHEN_HIT 0x0Bu    /* the state the object goes to when it is flagged hit */
 #define WATCHED_SLOT 0x10u              /* the stage's sequence object (kind $20) */
 
-/* SetVelocityFromAngle: the object's velocity along an angle at a speed (8.8). */
-static void set_velocity_from_angle(Object *o, uint8_t angle, uint16_t speed)
-{
-    AngleVelocity v = velocity_from_angle(angle, speed);
-
-    o->vx_hi = (uint8_t)(v.x >> 8);
-    o->vx_lo = (uint8_t)v.x;
-    o->vy_hi = (uint8_t)(v.y >> 8);
-    o->vy_lo = (uint8_t)v.y;
-}
-
 /*
  * @routine 025B:487 SwingByCosineFromState0B
  * WHAT IT DOES: From state $0B on, sets the Y speed from the cosine of work_h scaled by $0040, moves the object in Y and turns
@@ -124,7 +113,7 @@ static void spin_on_circle(unsigned slot)
 {
     Object *o = &g.objects[slot];
 
-    set_velocity_from_angle(o, o->work_g, 0x0180);
+    object_set_velocity_from_angle(o, o->work_g, 0x0180);
     object_apply_velocity(slot);
     o->work_g = (uint8_t)(o->work_g + 2);
     if (o->work_g == 0) {
@@ -250,7 +239,7 @@ static void state_4(unsigned slot)
 {
     Object *o = &g.objects[slot];
 
-    set_velocity_from_angle(o, o->work_g, 0x0200);
+    object_set_velocity_from_angle(o, o->work_g, 0x0200);
     object_apply_velocity(slot);
     o->work_g = (uint8_t)(o->work_g + 4);
     if (object_step_frames(slot, boss_list(BOSS_LIST_SPIN_OUT_STEP)) != FRAME_LIST_ENDED)
@@ -397,7 +386,7 @@ static void state_10(unsigned slot)
 
     (void)object_step_frames(slot, boss_list(BOSS_LIST_SPIN_STEP));
     angle = angle_between((uint16_t)(o->x_hi << 8 | o->x_lo), (uint16_t)(o->y_hi << 8 | o->y_lo), 0x00E0, 0x0030);
-    set_velocity_from_angle(o, angle, 0x0100);
+    object_set_velocity_from_angle(o, angle, 0x0100);
     object_apply_velocity(slot);
     if ((o->x_hi | o->y_hi) != 0)
         return;

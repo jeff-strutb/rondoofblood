@@ -39,8 +39,4 @@ enum { ENDING_SPEEDS, ENDING_TIMERS, ENDING_FADE };
 uint8_t stage_ending_byte(const uint8_t *overlay, unsigned table, unsigned index);
 uint8_t stage_mask_offset(const uint8_t *overlay, unsigned index);
 
-/* The stage's screen-flash object: byte `index` (0 or 1) of the table of first frames or of lists, by the flash's kind's bit 0. */
-enum { FLASH_FRAMES, FLASH_LISTS };
-uint8_t stage_flash_byte(const uint8_t *overlay, unsigned table, unsigned index);
-
 #endif

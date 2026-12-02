@@ -36,9 +36,6 @@ void native_script0_kind2(const uint32_t *in, uint32_t *out);
 void native_script0_kind3(const uint32_t *in, uint32_t *out);
 void native_script_set(const uint32_t *in, uint32_t *out);
 void native_script_sole(const uint32_t *in, uint32_t *out);
-void native_scroll_speeds_clear(const uint32_t *in, uint32_t *out);
-void native_scroll_speeds_from_bands(const uint32_t *in, uint32_t *out);
-void native_scroll_y_from_level_word(const uint32_t *in, uint32_t *out);
 
 void abi_SetGameMode(void);
 void abi_NextGameMode(void);
@@ -62,9 +59,6 @@ void abi_StartScriptSlot0Kind2(void);
 void abi_StartScriptSlot0Kind3(void);
 void abi_SetScriptSlotKindAndScript(void);
 void abi_StartSoleScriptSlot(void);
-void abi_ClearScrollSpeeds(void);
-void abi_ScrollSpeedsFromBands(void);
-void abi_ScrollYFromLevelWord(void);
 
 #define LIST_SLOTS 8
 #define SCRIPT_SLOT_COUNT 12
@@ -272,69 +266,10 @@ static const Unit sole_unit = {
     1, { "started" }, 1, 0, stage_sole, abi_StartSoleScriptSlot, read_started, native_script_sole
 };
 
-/* ---- the layers' scroll speeds (the stage camera's calls on the scroll, src/rondo/system/layers.c) ---- */
-
-#define SCROLL_ENTRY_COUNT 8
-enum { ScrollYWantedLo = 0x3EB8, ScrollYWantedHi = 0x3EB9 };       /* the level's Y word, as the record's layers.c names it */
-
-/* ClearScrollSpeeds: in the junk every speed holds before */
-static void stage_speeds_clear(const uint32_t *in)
-{
-    uint8_t junk = (uint8_t)in[0];
-
-    for (unsigned e = 0; e < SCROLL_ENTRY_COUNT; e++) {
-        WR8(SCROLLE->speed_x[e], (uint8_t)(junk + e + 1));
-        WR8(SCROLLE->speed_y[e], (uint8_t)(junk + e + 9));
-    }
-}
-
-static const Unit speeds_clear_unit = {
-    "ClearScrollSpeeds", "ClearScrollSpeeds (0255:067)", "scroll_speeds_clear", 1, { { "junk", 0xFF } },
-    0, { 0 }, 1, 0, stage_speeds_clear, abi_ClearScrollSpeeds, 0, native_scroll_speeds_clear
-};
-
-/* ScrollSpeedsFromBands: in the seed the scroll, band and old speeds are made from */
-static void stage_speeds_from_bands(const uint32_t *in)
-{
-    uint8_t seed = (uint8_t)in[0];
-    uint8_t step = (uint8_t)in[1] | 1u;
-
-    for (unsigned e = 0; e < SCROLL_ENTRY_COUNT; e++) {
-        WR8(SCROLL->x_lo[e], (uint8_t)(seed + e * step));
-        WR8(BANDS->bgx_lo[e], (uint8_t)(seed * 3u + e * 5u));
-        WR8(SCROLL->y_lo[e], (uint8_t)(seed + 0x40 + e * step));
-        WR8(BANDS->bgy_lo[e], (uint8_t)(seed * 7u + e * 11u));
-        WR8(SCROLLE->speed_x[e], (uint8_t)(seed + 0x77 + e));
-        WR8(SCROLLE->speed_y[e], (uint8_t)(seed + 0x99 + e));
-    }
-}
-
-static const Unit speeds_from_bands_unit = {
-    "ScrollSpeedsFromBands", "ScrollSpeedsFromBands (0255:073)", "scroll_speeds_from_bands", 2,
-    { { "seed", 0xFF }, { "step", 0xFF } }, 0, { 0 }, 1, 0, stage_speeds_from_bands, abi_ScrollSpeedsFromBands, 0,
-    native_scroll_speeds_from_bands
-};
-
-/* ScrollYFromLevelWord: in the level's Y word (low, high) and the junk entry 0's scroll Y holds before */
-static void stage_y_from_level_word(const uint32_t *in)
-{
-    wr8(ScrollYWantedLo, (uint8_t)in[0]);
-    wr8(ScrollYWantedHi, (uint8_t)in[1]);
-    WR8(SCROLL->y_lo[0], (uint8_t)in[2]);
-    WR8(SCROLL->y_hi[0], (uint8_t)(in[2] + 1));
-}
-
-static const Unit y_from_level_word_unit = {
-    "ScrollYFromLevelWord", "ScrollYFromLevelWord (0255:122)", "scroll_y_from_level_word", 3,
-    { { "low", 0xFF }, { "high", 0xFF }, { "junk", 0xFF } }, 0, { 0 }, 1, 0, stage_y_from_level_word,
-    abi_ScrollYFromLevelWord, 0, native_scroll_y_from_level_word
-};
-
 const Unit *const system_units[] = {
     &set_mode_unit, &next_mode_unit, &next_sub_unit, &score_unit, &clear_list_unit, &list_kind1_unit, &list_kind2_unit,
     &list_kind3_unit, &list0_kind1_unit, &list0_kind2_unit, &clear_slot_unit, &slot_kind1_unit, &slot_kind2_unit,
     &slot_kind3_unit, &slot_kind4_unit, &slot_kind6_unit, &slot_kind7_unit, &slot0_kind1_unit, &slot0_kind2_unit,
-    &slot0_kind3_unit, &slot_set_unit, &sole_unit, &speeds_clear_unit, &speeds_from_bands_unit,
-    &y_from_level_word_unit
+    &slot0_kind3_unit, &slot_set_unit, &sole_unit
 };
 const unsigned system_unit_count = sizeof system_units / sizeof system_units[0];

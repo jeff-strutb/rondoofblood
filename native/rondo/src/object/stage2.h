@@ -11,4 +11,8 @@
    object/wanted.c until its owner converts it. */
 void draw_tile_script(uint8_t item, uint8_t group);
 
+/* stage2_triggers.c: the stage objects that wait for a hit. */
+void stage2_kind_27(unsigned slot);     /* @routine 050E:2A4 StageTriggerObject */
+void stage2_kind_28(unsigned slot);     /* @routine 092E:2FC StageTriggerObjectB */
+
 #endif

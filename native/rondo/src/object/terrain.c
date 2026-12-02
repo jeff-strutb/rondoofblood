@@ -39,7 +39,13 @@ uint8_t stage_tile_attribute(uint8_t page, uint8_t index)
     return stage_buffer()[page * PAGE_BYTES + index];
 }
 
-/* What a slope handler does to the row (0 to 7) of the point in the tile, by the tile's attribute and the point's column. */
+/*
+ * @routine 10C0:482 TileNudgeAt9C82 (TILE_HANDLER_NUDGE)
+ * @routine 10C0:487 TileLift7At9C87 to 10C0:4C3 TileLift1At9CC3 (TILE_HANDLER_LIFT_7 to _1: the row that many higher)
+ * @routine 10C0:293 TileHalfStepAAt9A93, 10C0:2A7 TileHalfStepBAt9AA7 (the half steps: a pair of bytes by tile, one per half)
+ * WHAT IT DOES: What a slope handler does to the row (0 to 7) of the point in the tile, by the tile's attribute and the point's column.
+ * WAITS: no.
+ */
 static uint8_t slope_row(uint8_t attribute, uint8_t column, uint8_t row)
 {
     TileHandler handler = tile_handler(attribute);

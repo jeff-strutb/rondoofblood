@@ -19,6 +19,7 @@ static void report_side(unsigned object, unsigned hit, uint8_t side, const HitSp
 
 /*
  * @routine 024F:55B StageHitReportLow
+ * @routine 0720:076 ReportHitUnlessTwo (and 0720:099 HitKindFromBit1's tail: the side stored, 2 reports nothing)
  * WHAT IT DOES: Records an attack's hit: the side from the object's pace bit 0, plus one, into the attack's side byte; unless it
  * is 2, the hit is reported (the stage hit report kept and the attack's power taken as the object's hit).
  * WAITS: no.
@@ -30,6 +31,7 @@ static void hit_report_low(unsigned object, unsigned hit, const HitSpot *spot)
 
 /*
  * @routine 024F:587 StageHitReportHigh
+ * @routine 0720:099 HitKindFromBit1
  * WHAT IT DOES: As StageHitReportLow with the side from the object's pace bit 1.
  * WAITS: no.
  */
@@ -40,6 +42,7 @@ static void hit_report_high(unsigned object, unsigned hit, const HitSpot *spot)
 
 /*
  * @routine 024F:593 StageHitReportTop
+ * @routine 05C0:0A5 HitKindFromBit7
  * WHAT IT DOES: As StageHitReportLow with the side from the object's pace bit 7; side 2 gives the attack power 5, and the
  * hit is reported all the same.
  * WAITS: no.
@@ -55,6 +58,7 @@ static void hit_report_top(unsigned object, unsigned hit, const HitSpot *spot)
 }
 
 /*
+ * @routine 0E00:092 StoreHitFromTable
  * @routine 024F:580 (no routine in the record: the bytes at $9580, the tail of HitReportHandler)
  * WHAT IT DOES: The hit slot's power becomes the object's hit.
  * WAITS: no.

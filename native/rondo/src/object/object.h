@@ -61,6 +61,10 @@ int object_find_free(unsigned first, unsigned end);
 bool object_load_record(unsigned slot);
 /* The start of most kinds: loads the record when the object has no state yet; true when it did (the object is new). */
 bool object_load_if_new(unsigned slot);
+bool object_load_then_record_event(unsigned slot);
+bool object_load_then_frame_by_kind(unsigned slot);
+void object_handler_nothing(void);
+void stage_step_counters(void);
 
 
 /* ---- the ground (probe.c): what an object touches, and the movers built on it ---- */

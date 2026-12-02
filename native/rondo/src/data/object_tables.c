@@ -297,6 +297,20 @@ StreamRecord stream_record(uint16_t at)
     return r;
 }
 
+/* ---- the stage overlays' small tables read by the hand-over's routines (LoadRecordThenFrameByKind, StepStageTable9C20) ---- */
+#define STAGE_STEP_TABLE 0x9C20u
+#define FRAME_BY_KIND_TABLE 0x9CFDu
+
+uint8_t stage_step_table_byte(uint8_t index)
+{
+    return overlay_byte((uint16_t)(STAGE_STEP_TABLE + index));
+}
+
+uint8_t loaded_frame_by_kind(unsigned bit)
+{
+    return overlay_byte((uint16_t)(FRAME_BY_KIND_TABLE + (bit & 1u)));
+}
+
 /* ---- stage 1's sequence object (kind $20: src/rondo/object/enemies_l8_st11.c, enemies_l8_st24.c, enemies_l8_st27.c) ---- */
 #define SEQUENCE_SCROLL_LOW 0xB129u     /* StepVerticalScrollTable's steps: the low byte by index (1 to 9) */
 #define SEQUENCE_SCROLL_HIGH 0xB133u    /* and the high byte */

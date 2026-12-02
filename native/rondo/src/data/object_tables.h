@@ -95,6 +95,10 @@ StageSpawnRow stage_spawn_row(unsigned row);
 uint8_t sequence_scroll_step_low(unsigned index);
 uint8_t sequence_scroll_step_high(unsigned index);
 
+/* ---- the stage overlays' small tables the hand-over's routines read (050D, 0720) ---- */
+uint8_t stage_step_table_byte(uint8_t index);   /* the table the stage's two counters step through */
+uint8_t loaded_frame_by_kind(unsigned bit);     /* the frame an object takes by bit 0 of its start argument */
+
 /* ---- stage 1's boss (kind $27) ---- */
 typedef enum BossList {
     BOSS_LIST_MARKS_STEP, BOSS_LIST_SPIN_OUT_STEP, BOSS_LIST_SPIN_STEP, BOSS_LIST_BURST_STEP,

@@ -15,7 +15,7 @@ enum { SCENE_MENU_A = 4 };              /* the scene whose first read is the tit
  * @routine 00C1:003 TitleScreenEntry
  * @routine 00C1:006 AttractEntry
  * @routine 00C1:009 SceneObjectsEntry
- * @routine 00C1:00C StageLoadVec800C_00C1 (file_menu.c)
+ * @routine 00C1:00C StageLoadVec800C_00C1 (a stand-in: file_menu_standin.c)
  * WHAT IT DOES: The title overlay's four entries: the title's frame, the screen set-up's, the attract scene's and the
  * scene objects'.
  * @routine 00C5:003 VecEffectStep00C5

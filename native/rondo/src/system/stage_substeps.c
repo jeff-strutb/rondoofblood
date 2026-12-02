@@ -99,7 +99,7 @@ static WaitRun wait_empty(uint8_t *at_step)
     if (at <= 2) {
         stage_show_start_frame();
     }
-    PIECE(3, stage_player_objects());
+    PIECE(3, player_objects());
     PIECE(4, stage_camera_step());
     *at_step = at;
     if (scroll_and_objects(at_step, 5) == WAIT_ON)
@@ -173,7 +173,7 @@ static WaitRun walk_to_stop(uint8_t *at_step)
     at = *at_step;
     g.objects[0].work_e = WALK_MARK;
     g.objects[0].work_f = hud_walk_stop_x(4 + route());
-    PIECE(5, stage_player_frame());
+    PIECE(5, player_frame());
     *at_step = at;
     r = route();
     g.objects[0].x_lo = (uint8_t)(g.objects[0].x_lo - hud_walk_player_step(r));
@@ -183,7 +183,7 @@ static WaitRun walk_to_stop(uint8_t *at_step)
     g.objects[0].work_e = 0;
     g.objects[0].work_f = 0;
     g.stage_start = 2;
-    stage_player_start_character();
+    player_start();
     stage_show_start_frame();
     g.stage_field_85++;
     return WAIT_DONE;
@@ -305,7 +305,7 @@ static WaitRun door_walk_out(uint8_t *at_step)
     at = *at_step;
     g.objects[0].work_f = hud_walk_stop_x(4 + route());
     g.objects[0].work_e = g.objects[0].work_f;
-    PIECE(5, stage_player_frame());
+    PIECE(5, player_frame());
     *at_step = at;
     r = route();
     g.objects[0].x_lo = (uint8_t)(g.objects[0].x_lo + hud_walk_scroll_step(r));

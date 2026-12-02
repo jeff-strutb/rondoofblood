@@ -56,6 +56,12 @@ WaitRun objects_run(void);
 WaitRun stage_ending_step(void);
 WaitRun stage_cleared_walk(void);               /* @routine 024D:458 StageClearedWalkByStep (clear kind 1; n-sound, system/stage_substeps.c) */
 WaitRun stage_cleared_door(void);               /* @routine 024D:675 StageClearedDoorByStep (clear kind 3; n-sound) */
+/* The stage flow's pieces the cleared stage's walk and door (n-sound, system/stage_substeps.c) use: */
+void stage_scroll_speeds_off(void);             /* @routine 0255:067 ClearScrollSpeeds: every layer's scroll stopped */
+void stage_show_start_frame(void);              /* @routine 024D:448 StageShowStartFrame: the player's frame at a start */
+void stage_section_next(void);                  /* @routine 024D:66A StageSectionNext */
+void stage_state_enter(void);                   /* @routine 024E:02B EnterStageState (the death's step 4) */
+void stage_entry_reload(void);                  /* the next room's set-up: scroll state cleared, entry loaded, the camera's set-ups */
 WaitRun stage_effects_frame(void);             /* @routine 0251:29F RunScriptSlotsByPause: the stage overlay's palette effects, per frame */
 WaitRun stage_channels_frame(void);            /* @routine 0251:009 RunListChannels0251: the stage overlay's list channels, per frame */
 /* The screen-flash object's four state steps (system/stage_flash.c; the object's kind code calls the one its state table names). */

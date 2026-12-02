@@ -53,9 +53,4 @@ uint8_t hud_walk_scroll_step(unsigned route);
 uint8_t hud_walk_player_step(unsigned route);
 uint8_t hud_walk_stop_x(unsigned index);
 
-/* The player's frame at a start by character (`character` 0 or 1), and the stage's section record by the step through the
-   stage (`step`; zField82 indexes it). */
-uint8_t hud_start_frame(unsigned character);
-uint8_t hud_section_order(unsigned step);
-
 #endif

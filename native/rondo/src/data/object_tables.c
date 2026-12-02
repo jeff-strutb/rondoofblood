@@ -39,28 +39,42 @@ static uint16_t bank_word(unsigned bank, uint16_t address)
  * LoadObjectRecord (0047:0E6): the overlay's pointer at OBJECT_RECORDS_POINTER gives a table of words by kind less one;
  * each word points to the kind's twelve bytes. All of it lies in the stage overlay's bank.
  */
+/* A byte of the object overlay's address space: $8000 to $9FFF is the stage overlay's bank, $A000 and on the objects' two banks (the
+   original reads both through the same mapping, so a pointer may name either). */
+static const uint8_t *object_bytes(uint16_t address);
+
+static uint8_t overlay_byte(uint16_t address)
+{
+    return address >= 0xA000u ? object_bytes(address)[0] : bank_byte(BANK_STAGE_OVERLAY, address);
+}
+
+static uint16_t overlay_word(uint16_t address)
+{
+    return (uint16_t)(overlay_byte(address) | overlay_byte((uint16_t)(address + 1u)) << 8);
+}
+
 ObjectRecord object_record(unsigned kind)
 {
     ObjectRecord r;
-    uint16_t table = bank_word(BANK_STAGE_OVERLAY, OBJECT_RECORDS_POINTER);
-    uint16_t at = bank_word(BANK_STAGE_OVERLAY, (uint16_t)(table + 2u * (kind - 1u)));
+    uint16_t table = overlay_word(OBJECT_RECORDS_POINTER);
+    uint16_t at = overlay_word((uint16_t)(table + (uint8_t)(2u * (kind - 1u))));
     uint8_t packed;
 
-    r.work_c = bank_byte(BANK_STAGE_OVERLAY, at);
-    r.work_b = bank_byte(BANK_STAGE_OVERLAY, (uint16_t)(at + 1u));
-    r.health = bank_byte(BANK_STAGE_OVERLAY, (uint16_t)(at + 2u));
-    packed = bank_byte(BANK_STAGE_OVERLAY, (uint16_t)(at + 3u));
+    r.work_c = overlay_byte(at);
+    r.work_b = overlay_byte((uint16_t)(at + 1u));
+    r.health = overlay_byte((uint16_t)(at + 2u));
+    packed = overlay_byte((uint16_t)(at + 3u));
     r.hitbox_on = packed & 0x0Fu;
     r.work_a = packed >> 4;
     r.flag = (packed & 0x08u) != 0;
-    r.hitbox_half_w = bank_byte(BANK_STAGE_OVERLAY, (uint16_t)(at + 4u));
-    r.hitbox_half_h = bank_byte(BANK_STAGE_OVERLAY, (uint16_t)(at + 5u));
-    r.sprite_set = bank_byte(BANK_STAGE_OVERLAY, (uint16_t)(at + 6u));
-    r.frame = bank_byte(BANK_STAGE_OVERLAY, (uint16_t)(at + 7u));
-    r.loop_flags = bank_byte(BANK_STAGE_OVERLAY, (uint16_t)(at + 8u));
-    r.pace = bank_byte(BANK_STAGE_OVERLAY, (uint16_t)(at + 9u));
-    r.hit_status = bank_byte(BANK_STAGE_OVERLAY, (uint16_t)(at + 10u));
-    r.hit_reaction = bank_byte(BANK_STAGE_OVERLAY, (uint16_t)(at + 11u));
+    r.hitbox_half_w = overlay_byte((uint16_t)(at + 4u));
+    r.hitbox_half_h = overlay_byte((uint16_t)(at + 5u));
+    r.sprite_set = overlay_byte((uint16_t)(at + 6u));
+    r.frame = overlay_byte((uint16_t)(at + 7u));
+    r.loop_flags = overlay_byte((uint16_t)(at + 8u));
+    r.pace = overlay_byte((uint16_t)(at + 9u));
+    r.hit_status = overlay_byte((uint16_t)(at + 10u));
+    r.hit_reaction = overlay_byte((uint16_t)(at + 11u));
     return r;
 }
 

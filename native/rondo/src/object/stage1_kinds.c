@@ -188,3 +188,19 @@ void object_kind_26(unsigned slot)
     o->y_hi--;
     o->y_lo = (uint8_t)(o->y_lo - (next_random(g.random) & 0x0F));
 }
+
+/*
+ * @routine 025A:6BA LoadRecordOrCapPlayerX
+ * WHAT IT DOES: In state 0 loads the object's record; later it keeps the player's X low byte below $C0 (the player's slot 0
+ * is set back to $BF when it reaches $C0).
+ * WAITS: no.
+ */
+void object_kind_2c(unsigned slot)
+{
+    if (g.objects[slot].state == 0) {
+        object_load_record(slot);
+        return;
+    }
+    if (g.objects[0].x_lo >= 0xC0)
+        g.objects[0].x_lo = 0xBF;
+}

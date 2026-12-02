@@ -281,3 +281,17 @@ StreamRecord stream_record(uint16_t at)
     r.event = b[9];
     return r;
 }
+
+/* ---- stage 1's sequence object (kind $20: src/rondo/object/enemies_l8_st11.c, enemies_l8_st24.c, enemies_l8_st27.c) ---- */
+#define SEQUENCE_SCROLL_LOW 0xB129u     /* StepVerticalScrollTable's steps: the low byte by index (1 to 9) */
+#define SEQUENCE_SCROLL_HIGH 0xB133u    /* and the high byte */
+
+uint8_t sequence_scroll_step_low(unsigned index)
+{
+    return object_bytes(SEQUENCE_SCROLL_LOW)[index];
+}
+
+uint8_t sequence_scroll_step_high(unsigned index)
+{
+    return object_bytes(SEQUENCE_SCROLL_HIGH)[index];
+}

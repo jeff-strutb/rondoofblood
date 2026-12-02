@@ -1,0 +1,354 @@
+/*
+ * stage1_sequence.c: kind $20 of stage 1's overlay: the object that runs the stage's opening, the scroll that follows it and the
+ * boss's arrival (the record's ByState025AAEFC and its ten state handlers, in src/rondo/object/enemies_l8_st11.c, enemies_l8_st24.c
+ * and enemies_l8_st27.c). Its state picks the handler (table $AF0E, read from the disc: ten entries). It is the object in slot
+ * $10 the stage's other objects watch. The scroll bytes it moves are the second entry of the scroll's columns.
+ */
+#include "audio/audio.h"
+#include "data/object_tables.h"
+#include "math/math.h"
+#include "object/object.h"
+#include "system/channels.h"
+
+#define SCROLL_B 1u                     /* the second scroll entry (the record's ScrollXLo+1 and the like) */
+#define SCROLL_TIMER 5u                 /* the sixth: the byte the piece spawns are masked by */
+#define SUB_MODE_BOSS_WAIT 5u
+#define STAGE_REQUESTED_BOSS 0xC0u      /* zStageRequested: the stage asked for as the boss's stage */
+
+/*
+ * @routine 025A:722 SetBossFixedFields
+ * WHAT IT DOES: Sets the fixed fields of slot 0: work_e $10, frame 0 and work_f $40.
+ * WAITS: no.
+ */
+static void set_boss_fixed_fields(void)
+{
+    g.objects[0].work_e = 0x10;
+    g.objects[0].frame = 0;
+    g.objects[0].work_f = 0x40;
+}
+
+/*
+ * @routine 025A:77F SetTimerThenNextState
+ * WHAT IT DOES: Sets the object's work_d and goes to the next state.
+ * WAITS: no.
+ */
+static void set_timer_then_next_state(Object *o, uint8_t timer)
+{
+    o->work_d = timer;
+    o->state++;
+}
+
+/* A free slot from $30 to $3F, or the end of the range ($40) when there is none: the original starts the object there all the same. */
+static unsigned free_slot_30(void)
+{
+    int slot = object_find_free(0x30, 0x40);
+
+    return slot < 0 ? 0x40u : (unsigned)slot;
+}
+
+/*
+ * @routine 025A:788 SpawnPiece21UnlessMasked
+ * @routine 025A:786 SpawnPiece21Mask1F
+ * WHAT IT DOES: When the mask and the scroll byte ScrollXLo+5 have no bit in common, starts an object of kind $21 in a free
+ * slot of $30 to $3F at the object's place.
+ * WAITS: no.
+ */
+static void spawn_piece_21(unsigned slot, uint8_t mask)
+{
+    if ((mask & g.scroll_x_lo[SCROLL_TIMER]) != 0)
+        return;
+    object_start_at_place(0x21, slot, free_slot_30());
+}
+
+/*
+ * @routine 025B:0F0 StepVerticalScrollTable
+ * WHAT IT DOES: While the object's work_f is not 0, steps through the overlay's table: work_e takes the entry and the second
+ * scroll's Y falls by the entry's word; work_f counts up and wraps to 0 at 9. When it is 0 and the scroll byte ScrollXLo+5 is 0,
+ * a random number with its top bit set starts the table (work_f 1).
+ * WAITS: no.
+ */
+static void step_vertical_scroll_table(Object *o)
+{
+    unsigned index = o->work_f;
+
+    if (index == 0) {
+        if (g.scroll_x_lo[SCROLL_TIMER] != 0)
+            return;
+        if ((next_random(g.random) & 0x80) != 0)
+            o->work_f++;
+        return;
+    }
+    {
+        uint8_t low = sequence_scroll_step_low(index);
+        uint8_t high = sequence_scroll_step_high(index);
+        unsigned borrow = g.scroll_y_lo[SCROLL_B] < low ? 1u : 0u;
+
+        o->work_e = low;
+        g.scroll_y_lo[SCROLL_B] = (uint8_t)(g.scroll_y_lo[SCROLL_B] - low);
+        g.scroll_y_hi[SCROLL_B] = (uint8_t)(g.scroll_y_hi[SCROLL_B] - high - borrow);
+    }
+    o->work_f++;
+    if (index == 9)
+        o->work_f = 0;
+}
+
+/*
+ * @routine 025A:730 StartBossWhenStageC0OrLoad
+ * WHAT IT DOES: Sets the fixed fields. When the requested stage is $C0 it starts list $84 on channel 0 and script $8E in slot 5,
+ * empties the enemy slots, clears the frames of slots $56 and $57, starts five objects of kind $2B (start_arg the number)
+ * from the slots 0 to 4 into free slots of $30 to $3F, advances the second scroll's X high byte and plays the track again.
+ * Otherwise it loads the object's record, sets work_d $80 and advances that byte.
+ * WAITS: no.
+ */
+static void state_0(unsigned slot)
+{
+    Object *o = &g.objects[slot];
+
+    set_boss_fixed_fields();
+    if (g.stage_requested != STAGE_REQUESTED_BOSS) {
+        object_load_record(slot);
+        o->work_d = 0x80;
+        g.scroll_x_hi[SCROLL_B]++;
+        return;
+    }
+    list_channel_start(0, 2, 0x84);
+    script_slot_start(5, 1, 0x8E);
+    object_clear_enemies();
+    g.objects[0x56].frame = 0;
+    g.objects[0x57].frame = 0;
+    for (unsigned n = 0; n != 5; n++) {
+        unsigned found = free_slot_30();
+
+        object_start_at_place(0x2B, n, found);
+        g.objects[found].start_arg = (uint8_t)n;
+    }
+    g.scroll_x_hi[SCROLL_B]++;
+    music_track_again();
+}
+
+/*
+ * @routine 025A:776 CountdownThenNextState
+ * WHAT IT DOES: Sets the fixed fields; counts work_d down; at zero clears it and goes to the next state; before that it may
+ * spawn a piece (mask $1F).
+ * WAITS: no.
+ */
+static void state_1(unsigned slot)
+{
+    Object *o = &g.objects[slot];
+
+    set_boss_fixed_fields();
+    o->work_d--;
+    if (o->work_d != 0)
+        spawn_piece_21(slot, 0x1F);
+    else
+        set_timer_then_next_state(o, 0);
+}
+
+/*
+ * @routine 025A:795 CountdownThenSpawnPieces
+ * WHAT IT DOES: Sets the fixed fields and counts work_d down; at zero sets it to $40 and goes to the next state; before that it
+ * may spawn a piece (mask $7F) and, when the timer byte masked by $7F is $40 and a random number's low two bits are 0, a second
+ * one with start_arg 1.
+ * WAITS: no.
+ */
+static void state_2(unsigned slot)
+{
+    Object *o = &g.objects[slot];
+
+    set_boss_fixed_fields();
+    o->work_d--;
+    if (o->work_d == 0) {
+        set_timer_then_next_state(o, 0x40);
+        return;
+    }
+    spawn_piece_21(slot, 0x7F);
+    if ((g.scroll_x_lo[SCROLL_TIMER] & 0x7F) != 0x40)
+        return;
+    if ((next_random(g.random) & 0x03) != 0)
+        return;
+    {
+        unsigned found = free_slot_30();
+
+        object_start_at_place(0x21, slot, found);
+        g.objects[found].start_arg = 1;
+    }
+}
+
+/*
+ * @routine 025A:7C1 HoldScrollStepThenNextState
+ * WHAT IT DOES: Sets the fixed fields, steps the scroll table, clears the second scroll's X step high byte, and when the scroll's
+ * high byte is $FF and its low byte $80 sets the timer to $80 and goes to the next state; otherwise lowers the step by 2.
+ * WAITS: no.
+ */
+static void state_3(unsigned slot)
+{
+    Object *o = &g.objects[slot];
+
+    set_boss_fixed_fields();
+    step_vertical_scroll_table(o);
+    g.step_x_hi[SCROLL_B] = 0;
+    if (g.scroll_x_hi[SCROLL_B] == 0xFF && g.scroll_x_lo[SCROLL_B] == 0x80) {
+        set_timer_then_next_state(o, 0x80);
+        return;
+    }
+    g.step_x_hi[SCROLL_B] = (uint8_t)(g.step_x_hi[SCROLL_B] - 2);
+}
+
+/*
+ * @routine 025B:09F SpawnRowsWhenScrollAtZero
+ * WHAT IT DOES: Sets the fixed fields and steps the scroll table; when the second scroll's X high and low bytes are both 0 it
+ * sets the game's sub-mode 5, counts slot 0's work_e down, sets the player's start-pose byte to 1, clears bit 0 of the stage's
+ * flags, spawns the stage's rows 3 and 4 (the stage start's pair, which runs because that bit was just cleared, and leaves 2
+ * for the timer) and goes on to the next state; otherwise it sets the X step high byte to 1.
+ * WAITS: no.
+ */
+static void state_4(unsigned slot)
+{
+    Object *o = &g.objects[slot];
+
+    set_boss_fixed_fields();
+    step_vertical_scroll_table(o);
+    g.step_x_hi[SCROLL_B] = 0;
+    if ((g.scroll_x_hi[SCROLL_B] | g.scroll_x_lo[SCROLL_B]) != 0) {
+        g.step_x_hi[SCROLL_B]++;
+        return;
+    }
+    g.game_sub_mode = SUB_MODE_BOSS_WAIT;
+    g.objects[0].work_e--;
+    g.start_pose = 1;
+    g.stage_flags_8e &= 0xFE;
+    stage_spawn_rows_34();
+    set_timer_then_next_state(o, 2);
+}
+
+/*
+ * @routine 025B:0CA StartChannel81OnceThenStepScrollTable
+ * WHAT IT DOES: When work_i is 0 and the game's sub-mode is not 5 sets it 1 and starts list $81 on channel 5; then runs
+ * SetBossFixedFields and the scroll table.
+ * WAITS: no.
+ */
+static void state_5(unsigned slot)
+{
+    Object *o = &g.objects[slot];
+
+    if (o->work_i == 0 && g.game_sub_mode != SUB_MODE_BOSS_WAIT) {
+        o->work_i++;
+        list_channel_start(5, 2, 0x81);
+    }
+    set_boss_fixed_fields();
+    step_vertical_scroll_table(o);
+}
+
+/*
+ * @routine 025B:0E7 NextStateThenStepScrollTable
+ * WHAT IT DOES: Goes to the next state and runs the scroll table.
+ * WAITS: no.
+ */
+static void state_6(unsigned slot)
+{
+    g.objects[slot].state++;
+    step_vertical_scroll_table(&g.objects[slot]);
+}
+
+/*
+ * @routine 025B:0ED StageScrollTableVector
+ * WHAT IT DOES: Goes to the scroll table.
+ * WAITS: no.
+ */
+static void state_7(unsigned slot)
+{
+    step_vertical_scroll_table(&g.objects[slot]);
+}
+
+/*
+ * @routine 025A:7DE StepScrollThenMoveOrFadeOut
+ * WHAT IT DOES: Runs the scroll table. When slot 0's state, its sub-state and its Y speed high byte are all 0 and the player's
+ * first column attribute is not 0 it acts by work_i: at 0 it speeds up the object start_arg names by $0010, sets the second
+ * scroll's X step high byte to the negative of that object's X speed high byte, sets slot 0's work_e $10, work_f 0 and the
+ * start-pose byte 2, hands slot 0's sprite set, frame and facing to that object and clears slot 0's frame; when the second
+ * scroll's X high byte is $FE it then sets the timer $40 and goes to the next state. At 1 it clears work_i, empties the object
+ * start_arg names, makes it kind $31, sets slot 0's work_e $10, work_f 0 and start pose 2 and fades the CD with type $0C.
+ * WAITS: no.
+ */
+static void state_8(unsigned slot)
+{
+    Object *o = &g.objects[slot];
+    Object *player = &g.objects[0];
+
+    step_vertical_scroll_table(o);
+    if ((player->state | player->substate) != 0 || player->vy_hi != 0 || g.column_hit[0] == 0)
+        return;
+    if (o->work_i == 0) {
+        Object *target = &g.objects[o->start_arg];
+        uint16_t speed = (uint16_t)((target->vx_hi << 8 | target->vx_lo) + 0x0010u);
+
+        target->vx_lo = (uint8_t)speed;
+        target->vx_hi = (uint8_t)(speed >> 8);
+        g.step_x_hi[SCROLL_B] = (uint8_t)(0u - target->vx_hi);
+        player->work_e = 0x10;
+        g.start_pose = 2;
+        player->work_f = 0;
+        target->sprite_set = player->sprite_set;
+        target->frame = player->frame;
+        target->facing_left = player->facing_left;
+        player->frame = 0;
+        if ((uint8_t)(g.scroll_x_hi[SCROLL_B] + 2) == 0)
+            set_timer_then_next_state(o, 0x40);
+        return;
+    }
+    o->work_i = 0;
+    {
+        unsigned target = o->start_arg;
+
+        object_clear(target);
+        g.objects[target].kind = 0x31;
+    }
+    player->work_e = 0x10;
+    g.start_pose = 2;
+    player->work_f = 0;
+    music_fade(0x0C);
+}
+
+/*
+ * @routine 025B:068 CountdownThenStartScript80
+ * WHAT IT DOES: Sets fixed fields (slot 0's work_e $10, the start-pose byte 2, slot 0's work_f and frame 0, the second scroll's
+ * X low byte 0 and high byte 1); counts work_d down; at $3F starts script $80 as kind 2 in slot 5; at 0 sets the sub-step 3
+ * and the stage's route byte $83.
+ * WAITS: no.
+ */
+static void state_9(unsigned slot)
+{
+    Object *o = &g.objects[slot];
+
+    g.objects[0].work_e = 0x10;
+    g.start_pose = 2;
+    g.objects[0].work_f = 0;
+    g.objects[0].frame = 0;
+    g.scroll_x_lo[SCROLL_B] = 0;
+    g.scroll_x_hi[SCROLL_B] = 1;
+    o->work_d--;
+    if (o->work_d == 0) {
+        g.sub_step = 0x03;
+        g.stage_field_8c = 0x83;
+        return;
+    }
+    if (o->work_d == 0x3F)
+        script_slot_start(5, 2, 0x80);
+}
+
+/*
+ * @routine 025A:6FC ByState025AAEFC
+ * WHAT IT DOES: Goes to the state's handler (the overlay's table of ten); a state past them would run bytes that are code, and
+ * does nothing here.
+ * WAITS: no.
+ */
+void object_kind_20(unsigned slot)
+{
+    static void (*const handlers[10])(unsigned) = {
+        state_0, state_1, state_2, state_3, state_4, state_5, state_6, state_7, state_8, state_9
+    };
+    unsigned state = g.objects[slot].state;
+
+    if (state < 10)
+        handlers[state](slot);
+}

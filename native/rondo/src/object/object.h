@@ -121,12 +121,14 @@ WaitRun objects_run(void);   /* @routine 0259:000 RunObjects: never waits (WAIT_
 /* The stage 1 overlay's objects: its tables and its dispatch by kind. Give it to objects_stage_set. Kinds not converted yet
    print their number once on stderr and do nothing. */
 extern const ObjectStage stage1_objects;
+void object_kind_20(unsigned slot);   /* @routine 025A:6FC ByState025AAEFC (the stage's sequence object) */
 void object_kind_21(unsigned slot);   /* @routine 025B:148 LoadRecordPlaceByKind */
 void object_kind_22(unsigned slot);   /* @routine 025B:1BC LoadRecordThenStepListByKind */
 void object_kind_23(unsigned slot);   /* @routine 025B:229 LoadRecordSinkThenStepListByKind */
 void object_kind_24(unsigned slot);   /* @routine 025B:1A1 LoadRecordThenSinkByF3520 */
 void object_kind_25(unsigned slot);   /* @routine 025B:266 StateMachineWithSoundAndList */
 void object_kind_26(unsigned slot);   /* @routine 025B:308 DriftRecordThenMoveWithJitter */
+void object_kind_2c(unsigned slot);   /* @routine 025A:6BA LoadRecordOrCapPlayerX */
 /* ---- the object stream (stream.c) ---- */
 /* @routine 024E:25F SetUpStageObjects (its record part): the section's stream position, axis and event flags. */
 void object_stream_section(unsigned section);
@@ -147,5 +149,8 @@ void give_extra_life(void);
 bool record_object_event(unsigned slot);
 /* @routine 0046:323 RecordEvent: marks the event in the saved event flags. */
 void record_event(uint8_t event);
+/* @routine 024E:798 SpawnStageObjectsRows34: the stage start's second pair of rows (3 and 4) put in their slots, the two anchor
+   objects set to move; the core owns it. */
+void stage_spawn_rows_34(void);
 
 #endif

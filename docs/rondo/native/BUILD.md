@@ -1024,3 +1024,7 @@ Both merged together (piece A re-applied after my revert, then `1561d2a1` remove
 ### Secret-route object infrastructure (`n-setup`, `4bc62b66`), 2026-12-02
 
 Merged. Four builds 0 warnings; finder 0; `data_check.py` PASS.
+
+### Camera modes and per-stage camera tables (`n-kernel`, `d03915c0` + `6f3e6770`), 2026-12-02
+
+Merged. Four builds 0 warnings; finder 0; `data_check.py` PASS.

@@ -980,3 +980,7 @@ Merged without `menu/ending.{c,h}` and `data/ending_tables.{c,h}` (the ending he
 ### The ending (`n-sound`, `5edd48d8`), 2026-12-02
 
 Merged (the ending files I had left out taken from the branch). Four builds 0 warnings and link; finder 0; `data_check.py` PASS.
+
+### Stage 5 shared routines (`n-front`, `79001335`), 2026-12-02
+
+Merged. Four builds 0 warnings; finder 0; `data_check.py` PASS.

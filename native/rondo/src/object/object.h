@@ -187,6 +187,17 @@ extern const ObjectStage stage1_objects;
 extern const ObjectStage stage2_objects;
 extern const ObjectStage stage4_objects;
 extern const ObjectStage stage5_objects;   /* zStage 5: object/stage5.c */
+extern const ObjectStage stage2s_objects;  /* zStage 2's secret route: object/stage2s.c */
+extern const ObjectStage stage3s_objects;  /* zStage 3's secret route: object/stage3s.c */
+extern const ObjectStage stage4s_objects;  /* zStage 4's secret route: object/stage4s.c */
+extern const ObjectStage stage5s_objects;  /* zStage 5's secret route: object/stage5s.c */
+extern const ObjectStage stage6s_objects;  /* zStage 6's secret route: object/stage6s.c */
+extern const ObjectStage stage7s_objects;  /* zStage 7's secret route: object/stage7s.c */
+extern const ObjectStage stage8s_objects;  /* zStage 8's secret route: object/stage8s.c */
+extern const ObjectStage stage9s_objects;  /* zStage 9's secret route: object/stage9s.c */
+extern const ObjectStage stage10s_objects;  /* zStage 10's secret route: object/stage10s.c */
+extern const ObjectStage stage12s_objects;  /* zStage 12's secret route: object/stage12s.c */
+extern const ObjectStage stage14s_objects;  /* zStage 14's secret route: object/stage14s.c */
 void object_kind_20(unsigned slot);   /* @routine 025A:6FC ByState025AAEFC (the stage's sequence object) */
 void object_kind_21(unsigned slot);   /* @routine 025B:148 LoadRecordPlaceByKind */
 void object_kind_22(unsigned slot);   /* @routine 025B:1BC LoadRecordThenStepListByKind */

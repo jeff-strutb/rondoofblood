@@ -16,6 +16,17 @@ typedef enum ObjectOverlay {
     OVERLAY_SECTOR_0519,            /* stage 2's */
     OVERLAY_SECTOR_07D9,            /* stage 4's */
     OVERLAY_SECTOR_0939,            /* zStage 5's */
+    OVERLAY_SECTOR_05C9,     /* zStage 2 secret's */
+    OVERLAY_SECTOR_0729,     /* zStage 3 secret's */
+    OVERLAY_SECTOR_0889,     /* zStage 4 secret's */
+    OVERLAY_SECTOR_09E9,     /* zStage 5 secret's */
+    OVERLAY_SECTOR_0B49,     /* zStage 6 secret's */
+    OVERLAY_SECTOR_0CA9,     /* zStage 7 secret's */
+    OVERLAY_SECTOR_0E09,     /* zStage 8 secret's */
+    OVERLAY_SECTOR_0F69,     /* zStage 9 secret's */
+    OVERLAY_SECTOR_10C9,     /* zStage 10 secret's */
+    OVERLAY_SECTOR_13F9,     /* zStage 12 secret's */
+    OVERLAY_SECTOR_16C9,     /* zStage 14 secret's */
     OBJECT_OVERLAYS
 } ObjectOverlay;
 
@@ -27,6 +38,12 @@ void object_tables_overlay(ObjectOverlay overlay);
 /* The bytes of the objects' overlay from `address` ($A000 to $DFFF: banks 8 and 9) for the stage tables' readers in data/ (the
    stage 2 kinds' tables); a place never leaves data/. */
 const uint8_t *overlay_bytes(uint16_t address);
+/* The tile pieces' two tables of the selected copy of the overlay (stage 2's kind $17 breaks a tile in the wall): the records'
+   place and the entries' place, each a place in the overlay for overlay_bytes; 0 when the copy has none. */
+/* The gate's table of first frames by side in the stage overlay (the lists follow it two bytes on). */
+uint16_t gate_tables_place(void);
+uint16_t tile_piece_records_place(void);
+uint16_t tile_piece_entries_place(void);
 /* A byte of the stage overlay ($8000 to $9FFF, bank 3) for the same readers. */
 uint8_t stage_overlay_byte(uint16_t address);
 /* The 8 KB of a game bank (counted from the first RAM bank, as the scene scripts count them), for a table the original read through a

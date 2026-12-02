@@ -21,6 +21,16 @@ enum {
     SECOND_WINDOW = 0xA000,             /* where it mapped the third read's last 8 KB */
     SECOND_WINDOW_FROM = 8 * 2048,      /* and where they begin in that read */
     SECOND_WINDOW_BYTES = 4 * 2048,
+    CURSOR_PLACES_AT = 0xAD1F,
+    CURSOR_FRAMES_AT = 0x9D55,
+    CURSOR_FIRST_ITEMS_AT = 0x9CBE,
+    CURSOR_LAST_ITEMS_AT = 0x9CC4,
+    TEXT_ROW_ADDRESSES_AT = 0xA894,
+    TEXT_COLOUR_ADDRESSES_AT = 0xA901,
+    PERCENT_ADDRESSES_AT = 0xA845,
+    TEXT_PALETTES_AT = 0xA91B,
+    FACE_TILES_AT = 0xA9BE,
+    OBJECT_LISTS_AT = 0xA55A,
     CLEARED_OFFSETS_AT = 0xAFD6,
     CLEARED_MASKS_AT = 0xAFE3
 };
@@ -66,6 +76,11 @@ static uint8_t at(unsigned address)
     exit(1);
 }
 
+static unsigned word_at(unsigned address)
+{
+    return at(address) | at(address + 1) << 8;
+}
+
 uint8_t file_menu_cleared_offset(unsigned item)
 {
     return at(CLEARED_OFFSETS_AT + item);
@@ -74,4 +89,59 @@ uint8_t file_menu_cleared_offset(unsigned item)
 uint8_t file_menu_cleared_mask(unsigned item)
 {
     return at(CLEARED_MASKS_AT + item);
+}
+
+uint8_t file_menu_cursor_place(unsigned value, unsigned cursor, unsigned axis)
+{
+    unsigned index = (uint8_t)((uint8_t)((value << 1) | (cursor & 1)) << 1);
+
+    return at(CURSOR_PLACES_AT + index + (axis & 1));
+}
+
+uint8_t file_menu_cursor_frame(unsigned index)
+{
+    return at(CURSOR_FRAMES_AT + index);
+}
+
+uint8_t file_menu_cursor_first_item(unsigned menu)
+{
+    return at(CURSOR_FIRST_ITEMS_AT + menu);
+}
+
+uint8_t file_menu_cursor_last_item(unsigned menu)
+{
+    return at(CURSOR_LAST_ITEMS_AT + menu);
+}
+
+uint16_t file_menu_text_row_address(unsigned row)
+{
+    return (uint16_t)word_at(TEXT_ROW_ADDRESSES_AT + 2 * row);
+}
+
+uint16_t file_menu_text_colour_address(unsigned row)
+{
+    return (uint16_t)word_at(TEXT_COLOUR_ADDRESSES_AT + 2 * row);
+}
+
+uint16_t file_menu_percent_address(unsigned row)
+{
+    return (uint16_t)word_at(PERCENT_ADDRESSES_AT + 2 * row);
+}
+
+uint8_t file_menu_text_palette(unsigned index)
+{
+    return at(TEXT_PALETTES_AT + index);
+}
+
+uint8_t file_menu_face_tile(unsigned face, unsigned half)
+{
+    return at(FACE_TILES_AT + 2 * face + half);
+}
+
+const uint8_t *file_menu_object_list(unsigned list)
+{
+    unsigned address = word_at(OBJECT_LISTS_AT + 2 * list);
+
+    at(address);
+    return address >= SECOND_WINDOW ? &third[SECOND_WINDOW_FROM + (address - SECOND_WINDOW)] : &first[address - FIRST_BASE];
 }

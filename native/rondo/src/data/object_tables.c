@@ -450,3 +450,24 @@ const uint8_t *debris_list(uint8_t index)
 {
     return list_by_word(DEBRIS_LISTS, index >> 1);
 }
+
+/* ---- kind $29, the boss's fireball (025C:2C9 and its states: src/rondo/object/enemies_l8_st13.c, stage_pickups.c) ---- */
+#define FIREBALL_LIST_FLY 0xBB69u       /* the list its flying states step */
+#define FIREBALL_LIST_FALL 0xBC98u
+#define FIREBALL_LIST_END 0xBCCCu
+#define FIREBALL_HIT_VALUES 0xBBE5u     /* four values, picked at random: what its hit sets in the boss */
+
+const uint8_t *fireball_list(FireballList which)
+{
+    switch (which) {
+    case FIREBALL_LIST_FLY_STEP: return object_bytes(FIREBALL_LIST_FLY);
+    case FIREBALL_LIST_FALL_STEP: return object_bytes(FIREBALL_LIST_FALL);
+    case FIREBALL_LIST_END_STEP: return object_bytes(FIREBALL_LIST_END);
+    }
+    return object_bytes(FIREBALL_LIST_FLY);
+}
+
+uint8_t fireball_hit_value(unsigned pick)
+{
+    return object_bytes(FIREBALL_HIT_VALUES)[pick];
+}

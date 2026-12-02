@@ -138,6 +138,7 @@ void object_kind_2f(unsigned slot);   /* @routine 025D:040 LoadRecordFlashByNumb
 void object_kind_30(unsigned slot);   /* @routine 025D:0C0 LoadRecordRandomLiftThenMoveOrClear */
 void object_kind_2e(unsigned slot);   /* @routine 025A:6CF StartAtX120OrApplyVelocity */
 void object_kind_31(unsigned slot);   /* @routine 025B:182 LoadRecordAtPlayerPlace */
+void object_kind_29(unsigned slot);   /* @routine 025C:2C9 SoundWhenHurtThenByStateBADE (the boss's fireball) */
 void object_kind_2a(unsigned slot);   /* @routine 025C:534 LoadRecordThrowByNumber (and states 1 and 2) */
 void object_kind_debris(unsigned slot);   /* @routine 0519:36D StepFallingItem (kinds $9B on: what an enemy turns into) */
 void object_kind_2c(unsigned slot);   /* @routine 025A:6BA LoadRecordOrCapPlayerX */

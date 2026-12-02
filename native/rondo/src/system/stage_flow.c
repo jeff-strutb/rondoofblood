@@ -103,8 +103,8 @@ static WaitRun fall_done(uint8_t pad)
 /* @routine 024D:373 StageFallPose: the player's animation 0 and its sound, the fall's step counted on. */
 static void fall_pose(void)
 {
-    player_animation_set(0);
-    player_animation_sound();
+    stage_player_animation_set(0);
+    stage_player_animation_sound();
     g.fall_step++;
 }
 
@@ -112,13 +112,13 @@ static void fall_pose(void)
    step counts on; else his landing. */
 static void fall_land(bool right, uint8_t limit)
 {
-    player_animation_tick();
-    player_animation_sound();
+    stage_player_animation_tick();
+    stage_player_animation_sound();
     if (g.objects[0].x_hi != 0 && (right ? g.objects[0].x_lo >= limit : g.objects[0].x_lo < limit)) {
         g.fall_step++;
         return;
     }
-    player_object_apply_velocity();
+    stage_player_apply_velocity();
 }
 
 /*
@@ -188,10 +188,10 @@ WaitRun stage_sub_entrance(void)
     at = 0;
     if (g.game_sub_mode != 1)
         return WAIT_DONE;
-    run = player_move();
+    run = stage_player_move();
     if (run == WAIT_ON)
         return run;
-    player_clear_others_keep_whip();
+    stage_player_clear_others();
     stage_objects_set_up();
     return WAIT_DONE;
 }
@@ -222,7 +222,7 @@ static WaitRun restart_in_place(void)
             return run;
         stage_spawn_rows01();
         g.stage_start = 2;
-        player_start();
+        stage_player_start_character();
         stage_objects_set_up();
         g.fade_active = 0;
         g.paused = 0;
@@ -240,7 +240,7 @@ void stage_show_start_frame(void)
 
     if (frames)
         g.objects[0].frame = frames[g.character & 1];
-    player_animation_sound();
+    stage_player_animation_sound();
 }
 
 /* The announcer's object, the camera and the scroll with the objects, as the cleared stage's steps run them. */
@@ -279,7 +279,7 @@ static WaitRun cleared_finish(void)
     switch (g.stage_field_85) {
     case 0:
         stage_show_start_frame();
-        run = player_objects();
+        run = stage_player_objects();
         if (run == WAIT_ON)
             return run;
         g.step_x_hi[0] = 1;
@@ -299,7 +299,7 @@ static WaitRun cleared_finish(void)
         }
         break;
     case 1:
-        run = player_objects();
+        run = stage_player_objects();
         if (run == WAIT_ON)
             return run;
         run = scroll_and_objects();
@@ -312,13 +312,13 @@ static WaitRun cleared_finish(void)
         break;
     case 2:
         g.objects[0].work_e = 0xB8;
-        run = player_frame();
+        run = stage_player_frame();
         if (run == WAIT_ON)
             return run;
         run = player_camera_frame();                /* JSR VecPlayerAndCameraFrame (024D:640 to 649) */
         if (run == WAIT_ON)
             return run;
-        run = player_objects();
+        run = stage_player_objects();
         if (run == WAIT_ON)
             return run;
         run = stage_camera_step();
@@ -354,10 +354,10 @@ static WaitRun cleared_leave(void)
     WaitRun run;
 
     sound_stop_all();
-    run = player_move();
+    run = stage_player_move();
     if (run == WAIT_ON)
         return run;
-    player_clear_others_keep_whip();
+    stage_player_clear_others();
     if (g.stage_field_8c & 0x7F) {
         g.stage_field_8c &= 0x7F;                    /* StageLeaveByRoute keeps the route (A, its low bits) in the byte */
         g.mode_done++;
@@ -471,7 +471,7 @@ WaitRun stage_sub_death(void)
         at = 2;
         /* fall through */
     default:
-        run = player_move();
+        run = stage_player_move();
         if (run == WAIT_ON)
             return run;
         break;
@@ -480,16 +480,16 @@ WaitRun stage_sub_death(void)
     counted = 0;
     switch (g.stage_field_80) {
     case 0:
-        player_leap_clearing_others();
-        player_animation_sound();
+        stage_player_death_leap();
+        stage_player_animation_sound();
         g.stage_field_80++;
         break;
     case 1: {
         uint8_t frame = g.objects[0].frame;
 
-        player_death_objects();
+        stage_player_death_objects();
         if (frame != g.objects[0].frame)
-            player_animation_sound();
+            stage_player_animation_sound();
         if (g.stage_field_89)
             g.stage_field_80++;
         break;

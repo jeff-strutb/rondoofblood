@@ -297,7 +297,7 @@ WaitRun stage_sub_play(void)
         /* fall through */
     case 1:
         if (player_runs) {
-            run = player_frame();
+            run = stage_player_frame();
             if (run == WAIT_ON)
                 return run;
             if (g.sub_step != 0) {                          /* a sub-step was asked for: it runs at once */
@@ -322,7 +322,7 @@ WaitRun stage_sub_play(void)
         } else {
             run = stage_camera_step();
             if (run == WAIT_DONE && (g.slow_timer_lo & 1) == 0)
-                run = player_objects();
+                run = stage_player_objects();
         }
         if (run == WAIT_ON)
             return run;
@@ -353,7 +353,7 @@ WaitRun stage_sub_play(void)
         at = 8;
         /* fall through */
     default:
-        run = player_move();
+        run = stage_player_move();
         if (run == WAIT_ON)
             return run;
         break;

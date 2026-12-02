@@ -185,6 +185,7 @@ WaitRun objects_run(void);   /* @routine 0259:000 RunObjects: never waits (WAIT_
    print their number once on stderr and do nothing. */
 extern const ObjectStage stage1_objects;
 extern const ObjectStage stage2_objects;
+extern const ObjectStage stage4_objects;
 void object_kind_20(unsigned slot);   /* @routine 025A:6FC ByState025AAEFC (the stage's sequence object) */
 void object_kind_21(unsigned slot);   /* @routine 025B:148 LoadRecordPlaceByKind */
 void object_kind_22(unsigned slot);   /* @routine 025B:1BC LoadRecordThenStepListByKind */

@@ -844,3 +844,7 @@ Merged. Three builds 0 warnings; finder 0; `data_check.py` PASS. Palette at upda
 ### Stage substeps (`n-sound`, `91eabce9`), 2026-12-02
 
 Merged and reverted. Builds 0 warnings both; finder 0. `data_check.py`: FAIL (3): `system/stage_flow.c:17` (`SECTION_ORDER 0x9B90u`), `:38` (`START_FRAMES 0x8456u`), `system/stage_start.c:23` (`SECTION_ORDER 0x9B90u`) are disc table addresses outside `data/`; the new readers in `data/hud_tables.c:25-26` now own them (the same two tables).
+
+### Hurt hand-over and the item family (`n-object`, `73aad7c2`), 2026-12-02
+
+Merged (`e6a1cf26`; `object/` and `object_tables` from the branch, the branch's deletion of `cases/object` taken). Headless and Linux builds 0 warnings; finder 0; `data_check.py` PASS. Linux run to 9320 (Run at 7000, Right held from 8800, whip every 40): exit 0, no new stderr; Richter drawn in colour, whipping, at 9300 (`stage6-items/`). No candle or enemy reached yet, so no drop was seen.

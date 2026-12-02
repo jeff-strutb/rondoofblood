@@ -47,6 +47,8 @@ uint8_t stage_flash_byte(const uint8_t *overlay, unsigned table, unsigned index)
 /* The stage's palette effects' tables (sector 0251's effect code in bank 4 : `bank`): the list a number names for kinds 1, 2 and 3, the
    entry of kind 4's colour table, the blocks of packed colours a pointer names, and kind 5's colours and palettes. Reads outside the
    bank give zeros. */
+/* The stage whose effect and list channel code is in bank 4: stage 1's (sector 0251) or stage 2's (0511), which differ in four table addresses. */
+void stage_effect_select(uint8_t stage);
 const uint8_t *stage_effect_list(const uint8_t *bank, uint8_t list);
 const uint8_t *stage_effect_fade_list(const uint8_t *bank, uint8_t list);
 const uint8_t *stage_effect_shade_list(const uint8_t *bank, uint8_t list);

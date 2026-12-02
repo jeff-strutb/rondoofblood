@@ -242,6 +242,54 @@ bool object_load_if_new(unsigned slot)
     return true;
 }
 
+/*
+ * @routine 09EB:559 LoadRecordThenRecordEvent
+ * WHAT IT DOES: Loads the object's record (object_load_record), then marks its event when it is one the save remembers
+ * (record_object_event). Returns the record's flag.
+ * WAITS: no.
+ */
+bool object_load_then_record_event(unsigned slot)
+{
+    bool flag = object_load_record(slot);
+
+    record_object_event(slot);
+    return flag;
+}
+
+/*
+ * @routine 0720:4ED LoadRecordThenFrameByKind
+ * WHAT IT DOES: Loads the object's record, then gives it frame 0 or 1 of a two byte table by bit 0 of its start argument.
+ * WAITS: no.
+ */
+bool object_load_then_frame_by_kind(unsigned slot)
+{
+    bool flag = object_load_record(slot);
+
+    g.objects[slot].frame = loaded_frame_by_kind(g.objects[slot].start_arg & 1u);
+    return flag;
+}
+
+/*
+ * @routine 024D:23B EmptyHandler823B
+ * @routine 0720:4FC EmptyHandler9CFC
+ * WHAT IT DOES: Nothing: the handler an overlay's table names where an object has nothing to do.
+ * WAITS: no.
+ */
+void object_handler_nothing(void)
+{
+}
+
+/*
+ * @routine 050D:66A StepStageTable9C20
+ * WHAT IT DOES: Steps the stage's first counter (g.stage_field_82) and gives its second (g.stage_field_83) the byte of the
+ * stage's table the first now indexes.
+ * WAITS: no.
+ */
+void stage_step_counters(void)
+{
+    g.stage_field_82++;
+    g.stage_field_83 = stage_step_table_byte(g.stage_field_82);
+}
 
 /*
  * @routine 0047:3F6 ApplyGravityUnlimited

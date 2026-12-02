@@ -34,6 +34,16 @@ static void dispatch(unsigned slot)
 
     switch (entry) {
     case 0: break;
+    case 0x01: item_step_release_on_hit(slot); break;
+    case 0x02: object_clear(slot); break;                /* @routine 0259:36A StageObjectRemove */
+    case 0x03: item_hurt_check_then_jump_by_state(slot, stage1_item_effect); break;
+    case 0x04: case 0x05: case 0x06: case 0x07: case 0x08: case 0x09: case 0x0A: case 0x0B:
+    case 0x0C: case 0x0D: case 0x0E: case 0x0F: case 0x10: case 0x11: case 0x12: case 0x13:
+        item_run_state(slot, stage1_item_effect, stage1_item_flash_end);
+        break;
+    case 0x14: case 0x15: case 0x16: case 0x18: break;   /* the overlay's empty handler (the table names $ABA5) */
+    case 0x1A: item_start_thrown(slot); break;
+    case 0x1F: item_score_marker(slot); break;
     case 0x1B: case 0x1C: case 0x1D: case 0x1E: object_kind_debris(slot); break;
     case 0x20: object_kind_20(slot); break;
     case 0x21: object_kind_21(slot); break;

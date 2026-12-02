@@ -72,6 +72,7 @@ void hit_store_handler(unsigned object, unsigned hit, const HitSpot *spot)
 /*
  * @routine 024F:568 HitReportHandler
  * @routine 05C0:07A HitReportHandlerLong
+ * @routine 0E00:07A ReportHitToStage
  * WHAT IT DOES: What a hit does for the kinds that report it: the hit's position (the object's hitbox centre's low
  * bytes and the other side's fourth hitbox position) go to the stage hit report, and the hit slot's value to the
  * object's hit-taken byte.

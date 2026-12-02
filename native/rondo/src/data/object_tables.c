@@ -5,6 +5,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 
+#include "data/data_internal.h"
 #include "data/object_tables.h"
 
 #define BANK_STAGE_OVERLAY 3u           /* the stage overlay's bank (hex 6B), mapped at $8000 */
@@ -296,6 +297,35 @@ StreamRecord stream_record(uint16_t at)
     return r;
 }
 
+/* ---- the stage overlays' small tables read by the hand-over's routines (LoadRecordThenFrameByKind, StepStageTable9C20) ---- */
+#define STAGE_STEP_TABLE 0x9C20u
+#define FRAME_BY_KIND_TABLE 0x9CFDu
+
+uint8_t stage_step_table_byte(uint8_t index)
+{
+    return overlay_byte((uint16_t)(STAGE_STEP_TABLE + index));
+}
+
+uint8_t loaded_frame_by_kind(unsigned bit)
+{
+    return overlay_byte((uint16_t)(FRAME_BY_KIND_TABLE + (bit & 1u)));
+}
+
+/* ---- the common items (0519:58D, 0519:5B4, 0519:5EF, 0519:764, 051A:12E, 051A:1A8, 0519:329, 0519:72C) ---- */
+uint8_t item_table_byte(ItemTable table, unsigned index)
+{
+    static const uint16_t base[] = {
+        0xA5B0u, 0xA5B2u, 0xA5EBu, 0xA650u, 0xA668u, 0xA671u, 0xA79Eu, 0xA97Eu, 0xA95Eu, 0xA9DCu, 0xA9E1u,
+    };
+
+    return object_bytes((uint16_t)(base[table] + index))[0];
+}
+
+const uint8_t *item_list(ItemList which)
+{
+    return object_bytes(which == ITEM_LIST_RELEASE ? 0xA365u : 0xA745u);
+}
+
 /* ---- stage 1's sequence object (kind $20: src/rondo/object/enemies_l8_st11.c, enemies_l8_st24.c, enemies_l8_st27.c) ---- */
 #define SEQUENCE_SCROLL_LOW 0xB129u     /* StepVerticalScrollTable's steps: the low byte by index (1 to 9) */
 #define SEQUENCE_SCROLL_HIGH 0xB133u    /* and the high byte */
@@ -484,4 +514,27 @@ const uint8_t *fireball_list(FireballList which)
 uint8_t fireball_hit_value(unsigned pick)
 {
     return object_bytes(FIREBALL_HIT_VALUES)[pick];
+}
+
+/* ---- the objects' terrain lookups (TerrainLookupB, 024F:5AB, and the probes of src/rondo/object/sensing.c) ---- */
+#define OBJECT_PROBES 0xC11Fu           /* this overlay's table: a word per probe, each pointing to four columns of four bytes */
+#define PROBE_COLUMN_BYTES 4u
+#define PROBE_ABSENT 0x80u              /* a column whose X offset high byte is this reads as nothing */
+#define WALL_PUSH_TABLE 0x62C3u         /* the resident kernel's: pixels out of a wall by depth */
+
+ObjectProbeColumn object_probe_column(unsigned probe, unsigned column)
+{
+    const uint8_t *entry = object_bytes((uint16_t)(OBJECT_PROBES + 2u * (uint8_t)probe));
+    const uint8_t *c = object_bytes((uint16_t)(entry[0] | entry[1] << 8)) + column * PROBE_COLUMN_BYTES;
+    ObjectProbeColumn p;
+
+    p.present = c[1] != PROBE_ABSENT;
+    p.dx = (uint16_t)(c[0] | c[1] << 8);
+    p.dy = (uint16_t)(c[2] | c[3] << 8);
+    return p;
+}
+
+uint8_t wall_push_pixels(uint8_t depth)
+{
+    return kernel8(WALL_PUSH_TABLE + depth);
 }

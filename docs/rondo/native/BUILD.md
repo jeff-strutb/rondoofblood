@@ -727,3 +727,7 @@ Merged (the object core's later steps `75555e8e`, `f2790a29` up to the tip; `obj
 ### Richter: `player_move` (`n-front`, `dea748ab`), 2026-12-02
 
 Merged (`c501971d`). Builds 0 warnings both, finder 0, `data_check.py` PASS, harness green (proof 6, math 128214, sound 1494/1494, system+video+menu+hud 234644 pass).
+
+### Object kinds `$2E`, `$31`, `$2A` and gravity (`n-object`, `fb4d23c4`), 2026-12-02
+
+Merged (`object/` and `object_tables` equal the branch). Builds 0 warnings both, finder 0, `data_check.py` PASS, harness green (proof 6, math 128214, sound 1494/1494, system+video+menu+hud 234644 pass).

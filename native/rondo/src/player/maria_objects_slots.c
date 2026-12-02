@@ -1,0 +1,200 @@
+/*
+ * maria_objects_slots.c: Maria's companions, the objects in slots 1 and 2 (the flash where she is hit, the one she leaves where
+ * she is, the ones that go with her item 4), their handlers by kind, and the wait on an object's animation that ends its caller.
+ *
+ * Richter's companions are the twins of these (player_objects.c): kind 1 with her animation 3 and her offsets, kind 3 with
+ * sprite set 1 and frame $2B, kind 4 with her places.
+ */
+#include "player/maria_e2.h"
+#include "player/maria_objects_internal.h"
+
+enum {
+    COMPANION_ANIMATION = 3, COMPANION_FOOT_ROWS = 0x10, COMPANION_ON_FLOOR = 0x08, COMPANION_HOLD = 0x10,
+    COMPANION_END_SCRIPT = 8, COMPANION_HIT_TIMER = 8, SUB_MODE_ENDING = 3,
+    KIND3_SPRITE_SET = 1, KIND3_FRAME = 0x2B, KIND3_TIMER = 0x80, KIND4_SPRITE_SET = 3, KIND4_ANIMATION = 0x13,
+    ANIMATION_STOPPED = 0xFF
+};
+
+/*
+ * @routine 01E4:584 MariaObjectAnimationWait
+ * WHAT IT DOES: Steps an object's animation. When it has ended, or shows frame 0, it says so (true) and the routine that called it
+ * goes on; until then it says not (false), and that routine returns at once: the original dropped its caller's return address, so
+ * the caller's own work waited for the end.
+ * WAITS: no.
+ */
+bool maria_object_animation_wait(unsigned slot)
+{
+    Object *o = &g.objects[slot];
+
+    maria_object_animation_tick(slot);
+    /* The tick leaves its zero flag set when the animation has stopped (its timer is $FF) or the frame it shows is 0. */
+    return ANIMATION_TIMER(o) == ANIMATION_STOPPED || o->frame == 0;
+}
+
+/*
+ * @routine 01E1:52F MariaObjectAtPlayerPlace
+ * WHAT IT DOES: Puts an object exactly where she is (the same bytes as Richter's RichterObjectAtPlayerPlace).
+ * WAITS: no.
+ */
+void maria_object_at_player_place(unsigned slot)
+{
+    Object *o = &g.objects[slot];
+
+    o->x_lo = her()->x_lo;
+    o->x_hi = her()->x_hi;
+    o->y_lo = her()->y_lo;
+    o->y_hi = her()->y_hi;
+}
+
+/*
+ * @routine 01E1:58D MariaObjectKind1
+ * WHAT IT DOES: The handler of her companions of kinds 1 and 2, the flash where she is hit. State 0: when its timer (anim_timer)
+ * runs out or was 0, animation 3, sprite set 3, state 1, a place beside her by the slot and bit 1 of the frame count (kept in
+ * work_e; the companion offsets tables), and a read of the terrain $10 rows below her: with bit 3 on it the timer is set to $10.
+ * State 1: when the timer runs out, hit script 8 and the slot is emptied; otherwise it rises from its place one row a frame more
+ * (work_d counts the rows) while its animation runs; when the animation ends it goes back to state 0, unless her hit timer is
+ * below 8, her invincibility runs or the game is in sub-mode 3 (then it is emptied).
+ * WAITS: no.
+ * UNCLEAR: the terrain read's point. The record (and the bytes at $C5DA..$C5E8) gives it the Y high byte `ADC #0` of the low byte's
+ * sum, that is the sum itself (plus the carry of its add), where Richter's twin gives 0. Written as the bytes have it: the read
+ * is made at a Y far down the map, which a stage answers with nothing, so the hold is probably never given. The branch that skips
+ * the read on a carry out of that second add can never be taken (the carry of the first add leaves the low byte at $0F or less).
+ */
+static void companion_kind1(unsigned slot)
+{
+    Object *o = &g.objects[slot];
+    Object *she = her();
+    uint8_t index;
+    unsigned sum, high;
+
+    if (o->state != 0) {
+        if (o->anim_timer != 0 && --o->anim_timer == 0) {
+            maria_start_hit_script(COMPANION_END_SCRIPT);
+            object_clear(slot);
+            return;
+        }
+        index = o->work_e;
+        o->y_lo = (uint8_t)((uint8_t)-o->work_d + maria_table8(MT_COMPANION_Y_OFFSETS, index) + she->y_lo);
+        o->work_d++;
+        if (!maria_object_animation_wait(slot))
+            return;
+        if (she->anim_timer >= COMPANION_HIT_TIMER && g.invincible_timer == 0 && g.game_sub_mode != SUB_MODE_ENDING) {
+            o->work_d = 0;
+            o->state = 0;
+            return;
+        }
+        object_clear(slot);
+        return;
+    }
+    if (o->anim_timer != 0 && --o->anim_timer != 0)
+        return;
+    maria_object_animation_set(slot, COMPANION_ANIMATION);
+    o->sprite_set = MARIA_SPRITE_SET_COMPANION;
+    o->state++;
+    index = (uint8_t)((g.frame_tick & 0x02) | (uint8_t)(slot - 1));
+    o->work_e = index;
+    sum = (unsigned)she->y_lo + maria_table8(MT_COMPANION_Y_OFFSETS, index);
+    o->y_lo = (uint8_t)sum;
+    o->y_hi = (uint8_t)((sum >> 8) + she->y_hi);
+    o->x_lo = (uint8_t)(she->x_lo + maria_table8(MT_COMPANION_X_OFFSETS, index));
+    sum = (unsigned)she->y_lo + COMPANION_FOOT_ROWS;
+    high = (sum & 0xFF) + (sum >> 8);
+    if (high > 0xFF)
+        return;                                         /* never taken: see UNCLEAR above */
+    if ((stage_tile_read(she->x_lo, (uint16_t)(high << 8 | (sum & 0xFF))).answer & COMPANION_ON_FLOOR) != 0)
+        o->anim_timer = COMPANION_HOLD;
+}
+
+/*
+ * @routine 01E1:645 MariaObjectKind3
+ * WHAT IT DOES: The handler of her companion of kind 3: emptied when she is hit (her state 9). State 0: takes her sprite flip, goes
+ * where she is, sprite set 1, frame $2B, timer $80, state 1. State 1: stays where she is, marked, until its timer runs out, then
+ * is emptied.
+ * WAITS: no.
+ */
+static void companion_kind3(unsigned slot)
+{
+    Object *o = &g.objects[slot];
+
+    if (her()->state == MARIA_STATE_HURT) {
+        object_clear(slot);
+        return;
+    }
+    if (o->state == 0) {
+        maria_object_take_flip(slot);
+        maria_object_at_player_place(slot);
+        o->sprite_set = KIND3_SPRITE_SET;
+        o->frame = KIND3_FRAME;
+        o->anim_timer = KIND3_TIMER;
+        maria_object_next_state(slot);
+        return;
+    }
+    maria_object_at_player_place(slot);
+    maria_object_mark_on(slot);
+    if (--o->anim_timer == 0)
+        object_clear(slot);
+}
+
+/*
+ * @routine 01E1:67A MariaObjectKind4
+ * WHAT IT DOES: The handler of her companions of kinds 4 and 5: emptied when she is hit (her state 9). State 0: takes her facing and
+ * sprite flip, marked, at its place beside her, sprite set 3, animation $13, state 1. State 1: moved with the scroll, and put at
+ * its place beside her while its animation runs; emptied when it ends.
+ * WAITS: no.
+ */
+static void companion_kind4(unsigned slot)
+{
+    Object *o = &g.objects[slot];
+
+    if (her()->state == MARIA_STATE_HURT) {
+        object_clear(slot);
+        return;
+    }
+    if (o->state == 0) {
+        maria_object_from_player(slot);
+        maria_object_mark_on(slot);
+        maria_object_place_by_state(slot);
+        o->sprite_set = KIND4_SPRITE_SET;
+        maria_object_animation_set(slot, KIND4_ANIMATION);
+        maria_object_next_state(slot);
+        return;
+    }
+    maria_object_move(slot);
+    if (maria_object_animation_ended_after_tick(slot)) {
+        object_clear(slot);
+        return;
+    }
+    maria_object_place_by_state(slot);
+}
+
+/*
+ * @routine 01E1:6EF MariaRunCompanionKind
+ * @routine 01E1:6E3 MariaRunCompanions
+ * WHAT IT DOES: Runs her companions in slots 1 and 2, each by its kind: none for 0, the flash for 1 and 2, kind 3, kind 4 for 4 and 5.
+ * (The record's table of handlers has six words, kinds 0 to 5; a kind past 5 in these slots would run the bytes after it, and nothing
+ * puts one there.)
+ * WAITS: no.
+ */
+void maria_run_companions(void)
+{
+    unsigned slot;
+
+    for (slot = MARIA_COMPANION_1; slot != MARIA_COMPANIONS_END; slot++) {
+        g.richter_object = (uint8_t)slot;
+        switch (g.objects[slot].kind) {
+        case 1:
+        case 2:
+            companion_kind1(slot);
+            break;
+        case 3:
+            companion_kind3(slot);
+            break;
+        case 4:
+        case 5:
+            companion_kind4(slot);
+            break;
+        default:                                        /* 0 is empty (MariaObjectSlot: nothing) */
+            break;
+        }
+    }
+}

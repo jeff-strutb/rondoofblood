@@ -840,3 +840,7 @@ Merged (`stage_effects.c`, `stage_channels.c`). Headless and Linux builds 0 warn
 ### Walk/door arms (`n-kernel`, `406ad69e`), 2026-12-02
 
 Merged. Three builds 0 warnings; finder 0; `data_check.py` PASS. Palette at update 7399: entries 0..15 `000 000 001 002 003 004 005 006 007 000 001 001 001 040 080 082` (as expected); 256..271 and 368..383 in `stage1-palette-7399.txt`; shot `stage1-8700.ppm` (notes folder).
+
+### Stage substeps (`n-sound`, `91eabce9`), 2026-12-02
+
+Merged and reverted. Builds 0 warnings both; finder 0. `data_check.py`: FAIL (3): `system/stage_flow.c:17` (`SECTION_ORDER 0x9B90u`), `:38` (`START_FRAMES 0x8456u`), `system/stage_start.c:23` (`SECTION_ORDER 0x9B90u`) are disc table addresses outside `data/`; the new readers in `data/hud_tables.c:25-26` now own them (the same two tables).

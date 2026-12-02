@@ -58,3 +58,13 @@ WEAK void stage_spawn_rows_34(void)
     if (!seen++)
         said("stage_spawn_rows_34", "system/stage, n-kernel");
 }
+
+WEAK void draw_tile_script(uint8_t item, uint8_t group)
+{
+    static unsigned seen;
+
+    if (!seen++)
+        said("draw_tile_script", "system/tile_script, core");
+    (void)item;
+    (void)group;
+}

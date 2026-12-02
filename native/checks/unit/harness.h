@@ -30,6 +30,7 @@ void machine_map(unsigned mpr, uint8_t bank);   /* MPR `mpr` (0 to 7) to `bank` 
 int machine_sector_resident(unsigned sector);
 /* A byte of RAM by bank and logical address, for staging and for the field map: no port, no log, no reach. A bank the
    machine holds only (F8 to FB, 68 to 87). */
+uint8_t *machine_bank_memory(uint8_t bank);     /* the live 8 KB of a bank the machine holds, or NULL */
 uint8_t machine_peek(uint8_t bank, uint16_t addr);
 void machine_poke(uint8_t bank, uint16_t addr, uint8_t value);
 

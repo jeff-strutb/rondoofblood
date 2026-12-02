@@ -73,8 +73,10 @@ static const Unit port_unit = {
      0 BounceOffWallsHigh07DA   07DA:235  70:AA35
      1 ByState07DAABDD          07DA:3DD  70:ABDD
      2 SwingAroundNextAndSound07DD 07DD:25F 71:C25F
-     3 CountHitsThenByState07DD 07DD:2AB  71:C2AB */
-static const uint16_t probe_run[] = { 0xAA35, 0xABDD, 0xC25F, 0xC2AB };
+     3 CountHitsThenByState07DD 07DD:2AB  71:C2AB
+     4 RichterVecFrame          01B9:000  6D:A000   (the player overlay's first bank)
+     5 RichterObjectMarkOn      01BD:238  6E:C238   (its second) */
+static const uint16_t probe_run[] = { 0xAA35, 0xABDD, 0xC25F, 0xC2AB, 0xA000, 0xC238 };
 static unsigned probe_index;
 static uint32_t probe_bytes;
 
@@ -105,5 +107,12 @@ static const Unit probe_unit = {
     stage_probe, run_probe, read_probe, native_probe_bytes
 };
 
-const Unit *const proof_units[] = { &wrong_unit, &card_unit, &port_unit, &probe_unit };
+static const Unit two_unit = {
+    "ProofTwoOverlaysResident", "the player overlay (banks 6D and 6E) and stage 04's (70 and 71), resident together",
+    "the same bytes read from the disc", 1,
+    { { "routine", 5 } }, 1, { "first four bytes" }, 0, 0,
+    stage_probe, run_probe, read_probe, native_probe_bytes
+};
+
+const Unit *const proof_units[] = { &wrong_unit, &card_unit, &port_unit, &probe_unit, &two_unit };
 const unsigned proof_unit_count = sizeof proof_units / sizeof proof_units[0];

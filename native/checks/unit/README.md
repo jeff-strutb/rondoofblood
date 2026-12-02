@@ -50,7 +50,10 @@ signature that did not match would not compile. The card's own `call_original_at
   calls and its enemies: `stage04_objects_a.c`, `enemies_stage04_temp.c`...), and `file:TEXT` those filed under a file
   with TEXT in its name (`file:richter`). `resident 0043-004A,0100` loads named sectors, and `resident 4D+12@75:8000` a
   block laid end to end from an address (the sound driver's: sectors 4D to 58 in banks 75 to 77). Specs are joined by
-  commas: `resident kernel,stage:04`. **Where a sector runs** is read from the record's own tags, exactly:
+  commas: `resident kernel,stage:04`. **A token may be limited to banks**: `01B9-01C0@6D+6E`, `stage:04@70+71`, `file:richter@6D`
+  place only the rows of those banks (a sector the tags give two banks goes into one only), so several overlays that
+  share a sector's copies in other banks can be resident together without one overwriting another: the player overlay
+  (sectors 01B9 to 01C0, banks 6D and 6E) and a stage's (70 and 71) are `resident kernel,01B9-01C0@6D+6E,stage:04@70+71`. **Where a sector runs** is read from the record's own tags, exactly:
   `@routine SSSS:OOO` with `@run BB:AAAA` puts the sector's first byte at AAAA less OOO in bank BB
   (`gen_residency.py` writes one row for each sector, bank and base into `residency.gen.c`; a sector that runs in two
   banks is placed in both; a sector whose tags disagree about a base is named in the table's comment). The banks are
@@ -144,7 +147,10 @@ case file or the setup.
    - `unit ProofStageResident: 4 cases, 4 pass, 0 differ, 0 reach outside, 0 unexpected`: with `resident stage:04` and
      banks 70 and 71 mapped, four routines of `stage04_objects_a.c` and `_d.c` read the same four bytes from their run
      addresses as the disc has at the sector and offset their tags give
-   - `unit_check: 10 cases in 4 units: 6 pass, 2 differ, 2 reach outside; 0 unexpected`, exit 0.
+   - `unit ProofTwoOverlaysResident: 4 cases, 4 pass, 0 differ, 0 reach outside, 0 unexpected`: the player overlay
+     (`01B9-01C0@6D+6E`) and stage 04's (`stage:04@70+71`) resident together; with banks 6D and 6E mapped two player
+     routines read the disc's bytes, and with 70 and 71 mapped two stage routines do (neither overwrote the other)
+   - `unit_check: 14 cases in 5 units: 10 pass, 2 differ, 2 reach outside; 0 unexpected`, exit 0.
 
    This is the proof that a wrong native routine is caught and a trapped reach is reported, not passed.
 3. **Math**, stage 3's `math` compared in full: `unit_check: 128214 cases in 11 units: 128214 pass, 0 differ, 0 reach
@@ -251,6 +257,15 @@ A routine reaches a routine of its own overlay through `routine_at`/`resident_at
 resident; a routine of another stage's overlay is not there, so a call to it ends the case as "reaches outside". The
 stage overlay's own bank (`$6B` at $8000) is made resident by the same `stage:NN` where the csv files code there; map it
 with `map 4 6B`.
+
+## The player units and the stage map
+
+`cases/player/` units (Richter's routines: `player/*.c`) run with the player overlay resident, as above. The native
+routines that read the stage's map (`stage_tile_read`, in the object area) read it through `data_bank(b)`, which the
+harness answers over the machine's own memory (`native_data_bank.c`: native bank b is the machine's bank $68 + b, live), so
+the map a case staged for the record, in the bank the stage's map lies in, is the map the native routine reads, copied
+nowhere. `cases/player/sources.txt` (like `cases/object/sources.txt`) lists the native sources the group needs beyond
+`player/player_input.c`, one path under `native/rondo/src` a line.
 
 ## One duplicated name in the record
 

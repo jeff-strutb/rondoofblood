@@ -1016,3 +1016,7 @@ Merged and reverted. Link fails on all four builds: `multiple definition of 'sta
 ### The remaining raster effects (`n-kernel`, `5ce40571` + `6c2ea5bc`), 2026-12-02
 
 Merged (the rename `raster_more` to `plan_more_effects` clears the finder). Four builds 0 warnings; finder 0; `data_check.py` PASS.
+
+### Stage 5 piece A (`n-stage2c`, `903dc30a`) with `n-front` `1561d2a1`, 2026-12-02
+
+Both merged together (piece A re-applied after my revert, then `1561d2a1` removes `object/stage5_spark.c`, so `stage5_spark_of_row` is defined once, in `stage5_a.c`). Four builds 0 warnings and link; finder 0; `data_check.py` PASS.

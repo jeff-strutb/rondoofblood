@@ -7,6 +7,7 @@
 
 #include "audio/audio.h"
 #include "data/menu_tables.h"
+#include "menu/file_menu.h"
 #include "menu/menu.h"
 #include "menu/menu_internal.h"
 #include "system/channels.h"
@@ -81,7 +82,7 @@ static void title_sound_begin(void)
 /* @routine 00C1:287 StageSelectStage: the entry's string drawn after the choice moved. */
 static void stage_select_draw(void)
 {
-    menu_unconverted("DrawGlyphText (the stage select's text)");
+    menu_draw_glyph_text(menu_stage_select_string(select_entry));
 }
 
 /*

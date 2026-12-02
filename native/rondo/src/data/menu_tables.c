@@ -25,6 +25,7 @@ enum {
     SLIDE_SPEEDS_AT = 0x89E8,           /* the X speeds' high bytes, then the Y speeds' */
     STAGE_VOICES_AT = 0x8268,
     STAGE_STAGES_AT = 0x82BE,
+    STAGE_STRINGS_AT = 0x82D5,          /* the words that point to each entry's string */
     START_STAGES_AT = 0x9574,
     START_STAGES_HELD_AT = 0x9581,
     EFFECT_BASE = 0x2000,               /* the effect code and tables are the overlay's second half: bank 6C, whose
@@ -121,6 +122,14 @@ uint8_t menu_slide_speed(unsigned axis, unsigned argument)
 uint8_t menu_stage_select_stage(unsigned entry)
 {
     return at(STAGE_STAGES_AT + entry);
+}
+
+const uint8_t *menu_stage_select_string(unsigned entry)
+{
+    unsigned address = at(STAGE_STRINGS_AT + 2 * entry) | at(STAGE_STRINGS_AT + 2 * entry + 1) << 8;
+
+    at(address);                        /* a string outside the overlay is said once and answered with nothing */
+    return &overlay[address - BASE];
 }
 
 uint8_t menu_stage_select_voice(unsigned character)

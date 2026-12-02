@@ -908,3 +908,7 @@ Merged (after reverting my revert). Four builds 0 warnings and link; finder 0; `
 ### The file menu (`n-sound`, `2b99b2a7`), 2026-12-02
 
 Landed (my revert of its merge reverted; the branch tip was already in). Four builds 0 warnings and link (`effect_saved_colours` now from `n-front`'s tip); finder 0; `data_check.py` PASS. The menu shows only after Run on the title, so no input-free shot.
+
+### Slice B (his), gate, tile piece, tile script (`n-setup`, `7d1f6a54`), 2026-12-02
+
+Merged and reverted. Four builds 0 warnings and link; finder 0; `data_check.py` FAIL: its own compile of `data/*.c` fails to link: `data/stage2_b_tables.c: undefined reference to 'data_bank'` (`data_bank` is `system/scene.c`'s; the data readers must not call it).

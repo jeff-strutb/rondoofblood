@@ -7,4 +7,8 @@
 
 #include "object/object.h"
 
+/* wanted: the core's ExpandStageListsE (the stage 4 copy of ExpandStageLists, 07CF:277): the stage's lists expanded for the part
+   stage_field_82 names; weak stand-in in object/wanted.c until the core makes it public. */
+void expand_stage_lists_e(void);
+
 #endif

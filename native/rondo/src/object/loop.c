@@ -147,6 +147,18 @@ void objects_stage_bind(unsigned stage, bool secret)
         objects_stage_set(&stage1_objects);
         return;
     }
+    if (stage == 6 && !secret) {
+        objects_stage_set(&stage6_objects);
+        return;
+    }
+    if (stage == 7 && !secret) {
+        objects_stage_set(&stage7_objects);
+        return;
+    }
+    if (stage == 8 && !secret) {
+        objects_stage_set(&stage8_objects);
+        return;
+    }
     if (stage == 4 && !secret) {
         objects_stage_set(&stage4_objects);
         return;

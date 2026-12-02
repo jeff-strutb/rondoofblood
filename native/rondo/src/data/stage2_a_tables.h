@@ -43,6 +43,18 @@ typedef enum Stage2ATable {
     S2A_LIST_FLY,
     S2A_LIST_CLEAR,
     S2A_LIST_STEP_46,           /* kind $46's list */
+    S2A_BURST,                  /* kind $4E: the two pieces it bursts into, six bytes each of two (argument, count, X high, X low, Y high, Y low) */
+    S2A_SLOW_STEPS,             /* the X speed it loses by facing (low, high) */
+    S2A_PLAYER_SIDE_SPEEDS,     /* its X speed words by the player's side and its count */
+    S2A_LEAP_SPEEDS,            /* the leap's X speed words by the player's side */
+    S2A_BOX_DX,                 /* the hit box, work_c and work_b by row (six rows) */
+    S2A_BOX_DY,
+    S2A_BOX_HALF_W,
+    S2A_BOX_HALF_H,
+    S2A_BOX_WORK_C,
+    S2A_BOX_WORK_B,
+    S2A_BOX_ROWS,               /* the row by the frame less $29 */
+    S2A_NUMBER_LISTS,           /* the animation lists by number (a word each) */
     S2A_TABLE_COUNT
 } Stage2ATable;
 

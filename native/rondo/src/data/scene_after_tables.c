@@ -22,7 +22,6 @@ enum {
     BASE = 0x8000,
     NONE = 0,
     COMMANDS = 19,
-    PATTERN_BANK = 0x0A,                /* the game's bank mapped at $A000 */
     PATTERN_BASE = 0xA000,
     PATTERN_PAGE = 0xB0,                /* the text patterns lie from here, $80 bytes a code */
     PATTERN_DESTINATION = 0x7000,
@@ -213,12 +212,21 @@ uint8_t scene_after_quake_step(unsigned index)
     return byte_at(AFTER_5A, layout_of(AFTER_5A)->quake + (index & 0x0F));
 }
 
+static const uint8_t *pattern_bank;     /* the bank the scene loader loaded, bound at the scene's begin */
+
+void scene_after_bind(const uint8_t *bank)
+{
+    pattern_bank = bank;
+}
+
 /* A place in the pattern bank by the address the original's code names. */
 static const uint8_t *pattern_at(unsigned address)
 {
     if (address < PATTERN_BASE || address - PATTERN_BASE + AFTER_PATTERN_BYTES > BANK_BYTES)
         return 0;
-    return data_bank(PATTERN_BANK) + (address - PATTERN_BASE);
+    if (pattern_bank == 0)
+        return 0;
+    return pattern_bank + (address - PATTERN_BASE);
 }
 
 const uint8_t *scene_after_pattern_row(unsigned row)

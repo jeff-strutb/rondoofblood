@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """room.py -- a whole room's background, converted to SNES tiles, screens and palettes.
 
-    python3 tools/snes/assets/room.py STAGE STEP ENTRY [CHARACTER] [--from-dump DUMPBASE] --out DIR
+    python3 tools/snes/assets/room.py STAGE STEP ENTRY [CHARACTER] [--from-dump DUMPBASE [--bat]] --out DIR
 
 STAGE and ENTRY are hex. A room is one entry record of one section step (docs/rondo/SNES_PLAN.md
 section 18): STEP picks the level map (zField82), ENTRY the 14-byte record (zField83) read by
@@ -57,6 +57,13 @@ Writes into DIR:
                 PC Engine entry "palette,index" used, the SNES [palette, position] pairs that
                 hold it); the pattern words and colours the conversion used that the model had
                 not set (taken as 0); the tilemap words past video memory; beyond_record.
+
+With --bat (and --from-dump), every word of DUMPBASE's 64 by 64 background table is converted too:
+the table's distinct words are decoded and packed with the room's own (so the tiles and palettes
+are those of the room and the table together), meta.json's "extra_words" gives each table word
+(hex) its SNES word, and DIR gets bat.bin: the table as the SNES's 64 by 64 map (four 32 by 32
+screens, top-left, top-right, bottom-left, bottom-right, each row by row), 4096 words. A dump whose
+MWR is not 64 by 64 is refused. Without --bat nothing above changes.
 """
 import argparse
 import json
@@ -75,6 +82,7 @@ BEYOND_RECORD = {0x07, 0x1A, 0x17, 0x03, 0x08, 0x09, 0x0A, 0x0C, 0x0E, 0x12, 0x1
 PAST_VRAM = 0x800
 BIN = 15
 MAX_TILES = 1024
+REGISTERS_AT = 132608           # the VDC's registers in a .video dump, 4 bytes each; 6 is MWR
 
 
 def record(s, n):
@@ -95,7 +103,9 @@ def fewest(sets):
             limit += 1
 
 
-def convert(stage, step, entry, character=0, dump=None):
+def convert(stage, step, entry, character=0, dump=None, extra=None):
+    """The room's conversion; with `extra` (PC Engine tilemap words), those words are decoded and
+    packed with the room's own and meta["extra_words"] gives each one's SNES word."""
     m, s, vram, colours = background.section_view(stage, step, character)
     if dump:
         vram, colours = background.from_dump(dump)
@@ -124,7 +134,7 @@ def convert(stage, step, entry, character=0, dump=None):
 
     unset_words, unset_colours, past = set(), set(), set()
     decoded = {}
-    for word in sorted({w for words in pce.values() for w in words}):
+    for word in sorted({w for words in pce.values() for w in words} | set(extra or ())):
         pal, tile = word >> 12, word & 0xFFF
         if tile >= PAST_VRAM or tile * 16 + 15 >= len(vram):
             past.add(word)
@@ -190,7 +200,25 @@ def convert(stage, step, entry, character=0, dump=None):
         "unset_pattern_words": len(unset_words), "unset_colours": len(unset_colours),
         "past_video_memory": len(past),
     }
+    if extra is not None:
+        meta["extra_words"] = {f"{w:04X}": snes_word[w] for w in sorted(set(extra))}
     return b"".join(sorted(tiles, key=tiles.get)), screens, cgram, meta
+
+
+def dump_bat(base):
+    """DUMPBASE.video's background table: the VDC's 64 x 64 words at VRAM 0, row by row (the
+    dump's MWR must say 64 by 64: bits 4-5 = 1, bit 6 set)."""
+    d = open(base + ".video", "rb").read()
+    mwr = d[REGISTERS_AT + 4 * 6]
+    if (mwr >> 4) & 7 != 5:
+        raise ValueError(f"{base}: MWR ${mwr:02X} is not a 64 by 64 background table")
+    return [d[2 * i] | d[2 * i + 1] << 8 for i in range(64 * 64)]
+
+
+def snes_bat(bat):
+    """The 64 x 64 PC Engine table (row by row) in the SNES's 64 x 64 order: four 32 x 32 screens,
+    top-left, top-right, bottom-left, bottom-right, each row by row."""
+    return [bat[((q >> 1) * 32 + r) * 64 + (q & 1) * 32 + c] for q in range(4) for r in range(32) for c in range(32)]
 
 
 def main():
@@ -201,12 +229,21 @@ def main():
     ap.add_argument("character", type=int, nargs="?", default=0)
     ap.add_argument("--from-dump")
     ap.add_argument("--out", required=True)
+    ap.add_argument("--bat", action="store_true")
     a = ap.parse_args()
-    tiles, screens, cgram, meta = convert(int(a.stage, 16), a.step, int(a.entry, 16), a.character, a.from_dump)
+    bat = None
+    if a.bat:
+        if not a.from_dump:
+            ap.error("--bat needs --from-dump")
+        bat = dump_bat(a.from_dump)
+    tiles, screens, cgram, meta = convert(int(a.stage, 16), a.step, int(a.entry, 16), a.character, a.from_dump, bat)
     os.makedirs(a.out, exist_ok=True)
     open(os.path.join(a.out, "tiles.bin"), "wb").write(tiles)
     open(os.path.join(a.out, "screens.bin"), "wb").write(b"".join(w.to_bytes(2, "little") for s in screens for w in s))
     open(os.path.join(a.out, "palette.bin"), "wb").write(b"".join(w.to_bytes(2, "little") for w in cgram))
+    if bat is not None:
+        open(os.path.join(a.out, "bat.bin"), "wb").write(
+            b"".join(meta["extra_words"][f"{w:04X}"].to_bytes(2, "little") for w in snes_bat(bat)))
     with open(os.path.join(a.out, "meta.json"), "w") as f:
         json.dump(meta, f, indent=1)
         f.write("\n")

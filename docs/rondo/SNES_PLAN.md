@@ -1235,3 +1235,40 @@ limits 3 to 3 with a start on row 1 and camera mode $08, so its view is
 not the record's rectangle and the "second room" counted there is not
 settled either way. Stage $0A step 1 entries 1 and 4 have no screen in
 their rectangle (mode $16).
+
+## 19. Stage 0's background in motion: effect $0C as HDMA, proved (2026-12-01)
+
+Stage 0 is one screen with the camera fixed; its motion is raster effect
+$0C alone. `tools/snes/assets/bands.py` makes, from a dump's RAM and the
+disc's tables, the scroll on each of the 224 lines and one HDMA channel's
+table (BG1's two scroll registers, mode 3); `tools/snes/bandcheck.py`
+shows it on bsnes over the dump's whole background table and compares
+with the original's picture. `bands on` in the measuring harness logs
+every scroll write with its line (no further core patch).
+
+- **Proof.** 26 dumps over two passes of the stage (`bands_00`): the
+  model's 224 lines equal the logged writes in all 26, and the picture
+  differs in 0 pixels in all 26 (956,288 compared; 22 distinct pictures).
+  Against the next frame's picture the same cartridge differs in 10,363
+  pixels, so the comparison can fail. Five re-run here, with 04/3/05's
+  room proof and the boot check: all hold.
+- **The effect is six bands, not five** (section 14 corrected): band 0 on
+  line 0 only (zRasterArg is 0), then lines 1, 64, 80, 128 and 184. The
+  HDMA table is 6 entries, 31 bytes.
+- **On which line a write shows** (section 13's open item, for $0C): an
+  interrupt at line count n shows from line n + 1, which draws row
+  BYR + 1, so VOFS = BYR - (n + 1); a write in the blank gives
+  VOFS = BYR - 1. From the core's source (vdc.cpp 341-397, 655-678,
+  1267-1269). That the handler's writes always land before line n + 1's
+  latch is measured (125,320 scroll bytes in 6,266 frames), not proved.
+- **The view goes beyond the record.** The bands' X runs over 512 pixels:
+  level cell (1,0), screen 2, is shown though the record's limits are X 0
+  to 0. Both quadrants equal the disc's screens word for word. Camera mode
+  $0F belongs with the modes whose view the record does not give.
+- **Stage 0 is 3,885 frames long** whatever the pad does.
+- **Section 9.2 corrected for Stage 0:** the game's frame work ends well
+  into the next picture's display (line counts 73 to 197), not some 15
+  lines past the blank.
+
+On bsnes only; HDMA is enabled from the NMI each vertical blank. Effects
+other than $0C are refused until each is read and proved the same way.

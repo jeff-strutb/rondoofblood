@@ -23,7 +23,8 @@ header.s, sa1.s and ports.s with snes/test/bgshow.s, linked by snes/test/bgshow.
 DIR's tiles.bin, map.bin and palette.bin (written by tools/snes/assets/background.py) and a
 show.inc made from DIR's meta.json and the files' sizes; padded and checksummed the same way.
 When DIR also has obj.bin, oam.bin and objpal.bin (tools/snes/assets/still.py), the cartridge
-shows those sprites over the background.
+shows those sprites over the background. When DIR has hdma.bin (tools/snes/assets/bands.py), an
+HDMA table for BG1HOFS and BG1VOFS, the cartridge plays it every frame (SHOW_HDMA).
 
 The third builds the costs test cartridge, build/snes/costs.sfc: snes/boot's header.s, sa1.s
 and ports.s with snes/test/costs.s, linked by snes/test/costs.cfg, padded and checksummed the
@@ -89,11 +90,16 @@ def show(data):
             sys.exit(f"build: {data} has sprite files of the wrong size: {sizes}")
     elif any(os.path.exists(p) for p in sprites.values()):
         sys.exit(f"build: {data} has some of obj.bin, oam.bin and objpal.bin but not all")
+    if os.path.exists(os.path.join(data, "hdma.bin")):
+        sizes["hdma"] = os.path.getsize(os.path.join(data, "hdma.bin"))
+        if not 1 <= sizes["hdma"] <= 0x1000 or (sizes["hdma"] - 1) % 5:
+            sys.exit(f"build: {data}'s hdma.bin is {sizes['hdma']} bytes, not entries of 5 and an end")
     with open(os.path.join(work, "show.inc"), "w") as f:
         f.write(f"; Made by tools/snes/build.py --show from {os.path.relpath(data, TOP)}.\n"
                 f"SHOW_HOFS = ${meta['hofs']:04X}\nSHOW_VOFS = ${meta['vofs']:04X}\n"
                 + "".join(f"SHOW_{n.upper()}_SIZE = ${v:04X}\n" for n, v in sizes.items())
-                + ("SHOW_OBJ = 1\n" if "obj" in sizes else ""))
+                + ("SHOW_OBJ = 1\n" if "obj" in sizes else "")
+                + ("SHOW_HDMA = 1\n" if "hdma" in sizes else ""))
     objs = []
     for s in ("boot/header.s", "boot/sa1.s", "boot/ports.s", "test/bgshow.s"):
         o = os.path.join(work, s.replace("/", "_")[:-2] + ".o")

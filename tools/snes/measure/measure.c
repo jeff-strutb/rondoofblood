@@ -4,7 +4,8 @@
  *
  *   measure --core LIB --cue CUE --system DIR --script FILE --out DIR [--idle LO-HI]... [--from FRAME]
  *
- * The script is pcebox's (wait, press, hold, run, include, random, shot, dump, poke, save, load).
+ * The script is pcebox's (wait, press, hold, run, include, random, shot, dump, poke, save, load), and
+ * `bands on` / `bands off`, the band log below.
  * --idle marks physical addresses (hex) as idle time: the game's main program is KernelIdle, a jump
  * to itself at bank $69 offset $0174 (D2174-D2176), and all its work runs in the frame interrupt.
  *
@@ -34,6 +35,10 @@
  * core's video snapshot: VRAM 65,536 words, the sprite table 256 words, the palette 512 words, the VDC's
  * registers), OUT/NAME.vhist (each VRAM word's last four writes: frame and value, 4 bytes each, the value
  * with bit 16 set when the entry is used) and OUT/NAME.frame (the frame of the dump and the frame captured, 8 bytes each).
+ * After the script command `bands on`, each `dump NAME` also writes OUT/NAME.bands: every write to the
+ * VDC's RCR (6), BXR (7) and BYR (8), byte by byte, and every SATB (19) high byte, with where the VDC and
+ * the VCE stood, over four core frames: the two the dump closes (the last finished and the one before)
+ * and the next two (see band_note()); and OUT/bands.csv, every such record made while the log is on.
  * OUT/owners.jsonl: which object drew which sprites with which palettes (see picture()).
  * OUT/psg.bin: every write to the PSG's ports: frame (4 bytes, low first), port $080x's x, value.
  * OUT/sound.csv: every call of SoundCommand: frame, the command in A; a second row with taken 1
@@ -289,6 +294,112 @@ static void dem_vram_dma(void)              /* the VDC's VRAM-to-VRAM DMA, start
     }
     dem_vdma += len;
 }
+/* ---- the band log (`bands on`) ----
+ * Where the VDC and the VCE stood when the game wrote a scroll, raster or SATB register. The hooks run
+ * after the write is made, and VCE::WriteVDC (pce/vce.cpp) brings the VCE and the VDC up to the write's
+ * time (Sync) before making it, so their state then is the state the write landed in. The harness has no
+ * export for that state but the core's save state: retro_serialize, which reads every field and changes
+ * none (state.cpp SubWrite; the StateAction functions act only when loading). From it: the VDC section's
+ * RCRCount, VPhase, HPhase and HPhaseCounter (hw_video/huc6270/vdc.cpp) and the VCE section's scanline,
+ * hblank and hblank_counter (pce/vce.cpp). One record a write, as text:
+ *   run         the core frames finished before the write (`frames`: the write is in core frame run + 1)
+ *   scanline    the VCE's scanline (the core's picture row is scanline - 14)
+ *   hblank, hcount   the VCE's hblank flag and the master cycles left in its present half-line
+ *   vphase      the VDC's vertical phase (0 VDS, 1 VDW, 2 VCR, 3 VSW)
+ *   rcrcount    the VDC's line counter (0 on the first display line)
+ *   hphase, hphasecount   the VDC's horizontal phase (0 HDS, 1 HDS_PART2: the BYR latch done, 2
+ *               HDS_PART3: the BXR latch done, 3 HDW: the line drawn, 4 HDW_FINAL, 5 HDE, 6 HSW) and the
+ *               VDC clocks left in it
+ *   reg, byte, value   the register (6, 7, 8 or 19), 0 for the low byte and 1 for the high, the byte */
+static int bands_on;
+static FILE *fbands;                                /* OUT/bands.csv: every record while the log is on */
+static uint8_t *ser_buf;
+static size_t ser_size;
+struct band_rec { unsigned long run; int scanline, hblank, hcount, vphase, rcrcount, hphase, hphasecount; unsigned reg, byte, value; };
+#define BAND_RING 8192
+static struct band_rec band_ring[BAND_RING];
+static unsigned long band_n;                        /* records made; the ring holds the last BAND_RING */
+static struct { FILE *f; unsigned long from, until; } band_out[64];
+static unsigned band_nout;
+
+/* The value of field `field` of section `section` in the save state in ser_buf: the state is a 32-byte
+ * header, then sections (a 32-byte name, a 4-byte size, then fields: a 1-byte name length, the name, a
+ * 4-byte size, the bytes), little-endian (state.cpp WriteStateChunk and SubWrite). */
+static long state_field(const char *section, const char *field)
+{
+    size_t at = 32, nf = strlen(field);
+    while (at + 36 <= ser_size) {
+        uint32_t size;
+        memcpy(&size, ser_buf + at + 32, 4);
+        size_t body = at + 36, end = body + size;
+        if (!strncmp((const char *)ser_buf + at, section, 32)) {
+            while (body < end) {
+                unsigned len = ser_buf[body];
+                uint32_t fsize;
+                memcpy(&fsize, ser_buf + body + 1 + len, 4);
+                if (len == nf && !memcmp(ser_buf + body + 1, field, nf)) {
+                    long v = 0;
+                    const uint8_t *p = ser_buf + body + 5 + len;
+                    if (fsize == 1) v = p[0];
+                    else if (fsize == 2) v = (int16_t)(p[0] | p[1] << 8);
+                    else if (fsize >= 4) { int32_t w; memcpy(&w, p, 4); v = w; }
+                    return v;
+                }
+                body += 5 + len + fsize;
+            }
+            break;
+        }
+        at = end;
+    }
+    fprintf(stderr, "measure: the save state has no %s.%s\n", section, field);
+    exit(1);
+}
+static void band_write_rec(FILE *f, const struct band_rec *r)
+{
+    fprintf(f, "%lu,%d,%d,%d,%d,%d,%d,%d,%u,%u,%u\n", r->run, r->scanline, r->hblank, r->hcount, r->vphase,
+            r->rcrcount, r->hphase, r->hphasecount, r->reg, r->byte, r->value);
+}
+static void band_note(unsigned reg, unsigned byte, unsigned value)
+{
+    struct band_rec r;
+    if (!ser_buf) { ser_size = core_serialize_size(); ser_buf = malloc(ser_size); }
+    if (!ser_buf || !core_serialize(ser_buf, ser_size)) { fprintf(stderr, "measure: band log: the save state failed\n"); exit(1); }
+    r.run = frames;
+    r.scanline = (int)state_field("VCE", "scanline");
+    r.hblank = (int)state_field("VCE", "hblank");
+    r.hcount = (int)state_field("VCE", "hblank_counter");
+    r.vphase = (int)state_field("VDC", "VPhase");
+    r.rcrcount = (int)state_field("VDC", "RCRCount");
+    r.hphase = (int)state_field("VDC", "HPhase");
+    r.hphasecount = (int)state_field("VDC", "HPhaseCounter");
+    r.reg = reg; r.byte = byte; r.value = value;
+    band_ring[band_n++ % BAND_RING] = r;
+    for (unsigned i = 0; i < band_nout; i++) band_write_rec(band_out[i].f, &r);
+    if (fbands) band_write_rec(fbands, &r);
+}
+/* `dump NAME` with the log on, after F core frames: NAME.bands, the records of core frames F - 1 and F
+ * (run F - 2 and F - 1) out of the ring, then every record made until F + 2 core frames have finished. */
+static void band_open(const char *name)
+{
+    char path[4096];
+    FILE *f;
+    if (band_nout == sizeof band_out / sizeof band_out[0]) { fprintf(stderr, "measure: too many band logs open\n"); exit(1); }
+    snprintf(path, sizeof path, "%s/%s.bands", out_dir, name);
+    if (!(f = fopen(path, "w"))) return;
+    fprintf(f, "run,scanline,hblank,hcount,vphase,rcrcount,hphase,hphasecount,reg,byte,value\n");
+    unsigned long first = band_n > BAND_RING ? band_n - BAND_RING : 0, from = frames >= 2 ? frames - 2 : 0;
+    for (unsigned long i = first; i < band_n; i++)
+        if (band_ring[i % BAND_RING].run >= from) band_write_rec(f, &band_ring[i % BAND_RING]);
+    band_out[band_nout].f = f; band_out[band_nout].from = from; band_out[band_nout].until = frames + 2;
+    band_nout++;
+}
+static void band_close(int all)
+{
+    for (unsigned i = 0; i < band_nout; )
+        if (all || frames >= band_out[i].until) { fclose(band_out[i].f); band_out[i] = band_out[--band_nout]; }
+        else i++;
+}
+
 /* ---- VDC and VCE writes ---- */
 static unsigned long f_bat, f_pat, f_vce, f_satb;
 /* The last four writes of each VRAM word: the frame and the value (`dump` writes them as NAME.vhist). */
@@ -304,12 +415,14 @@ static void wr_hook(uint32_t phys, uint8_t v)
         case 2:
             vdc_r[vdc_sel] = (vdc_r[vdc_sel] & 0xFF00) | v;
             vdc_lo = v;
+            if (bands_on && vdc_sel >= 6 && vdc_sel <= 8) band_note(vdc_sel, 0, v);
             if (vdc_sel == 0) vdc_mawr = (vdc_mawr & 0xFF00) | v;
             else if (vdc_sel == 5) vdc_cr = (vdc_cr & 0xFF00) | v;
             else if (vdc_sel == 9) vdc_mwr = v;
             break;
         case 3:
             vdc_r[vdc_sel] = (vdc_r[vdc_sel] & 0xFF) | (unsigned)v << 8;
+            if (bands_on && ((vdc_sel >= 6 && vdc_sel <= 8) || vdc_sel == 0x13)) band_note(vdc_sel, 1, v);
             if (vdc_sel == 0) vdc_mawr = (vdc_mawr & 0xFF) | (v << 8);
             else if (vdc_sel == 5) vdc_cr = (vdc_cr & 0xFF) | (v << 8);
             else if (vdc_sel == 0x13) { f_satb++; frame_end_capture(); demand_record(); owners_make(); }
@@ -664,7 +777,7 @@ static void rows(void)
 }
 static void run(unsigned long n)
 {
-    while (n--) { core_run(); frames++; picture(); rows(); }
+    while (n--) { core_run(); frames++; picture(); rows(); if (band_nout) band_close(0); }
 }
 static void random_play(uint32_t seed, unsigned long n, unsigned long hold)
 {
@@ -746,6 +859,7 @@ static int run_script(const char *script, int depth)
             if ((f = fopen(path, "wb"))) { fwrite(vhist, 1, sizeof vhist, f); fclose(f); }
             snprintf(path, sizeof path, "%s/%s.frame", out_dir, a1);
             if ((f = fopen(path, "wb"))) { uint64_t fr[2] = { frames, end_frame }; fwrite(fr, 8, 2, f); fclose(f); }
+            if (bands_on) band_open(a1);
         }
         else if (!strcmp(cmd, "save") && k == 2) {
             size_t sz = core_serialize_size(); void *b = malloc(sz); FILE *f = fopen(a1, "wb");
@@ -756,6 +870,15 @@ static int run_script(const char *script, int depth)
             size_t sz = core_serialize_size(); void *b = malloc(sz); FILE *f = fopen(a1, "rb");
             if (!b || !f || fread(b, 1, sz, f) != sz || !core_unserialize(b, sz)) { fprintf(stderr, "measure: load failed\n"); return 2; }
             fclose(f); free(b);
+        }
+        else if (!strcmp(cmd, "bands") && k == 2) {
+            bands_on = !strcmp(a1, "on");
+            if (bands_on && !fbands) {
+                char path[4096];
+                snprintf(path, sizeof path, "%s/bands.csv", out_dir);
+                if ((fbands = fopen(path, "w")))
+                    fprintf(fbands, "run,scanline,hblank,hcount,vphase,rcrcount,hphase,hphasecount,reg,byte,value\n");
+            }
         }
         else if (!strcmp(cmd, "poke") && k >= 2) {
             char a2[32]; const char *colon = strchr(a1, ':'); unsigned v, bank, off;
@@ -854,6 +977,8 @@ int main(int argc, char **argv)
                   "bgvis_tiles,bgvis_content,bgall_tiles,bgvis_pal,bgall_pal,bcols,cols,miss128,miss96,tmax,big,pad,c_spr,c_card,c_snd,s_all,s_spr,s_card,s_snd,s_blk,s_vio,sdist,sbins,s_sa1\n");
     last_clock = core_clock();
     int rc = run_script(script, 0);
+    band_close(1);
+    if (fbands) fclose(fbands);
     fclose(fcsv); fclose(fmarks); if (fover) fclose(fover); if (fpsg) fclose(fpsg); if (fsound) fclose(fsound); if (fowners) fclose(fowners); if (fdemand) fclose(fdemand);
 
     snprintf(path, sizeof path, "%s/rows.csv", out_dir);

@@ -3,7 +3,9 @@
 ; tools/snes/bgcheck.py and tools/snes/stillcheck.py can compare it with the original's picture.
 ; tools/snes/build.py --show DIR assembles it with DIR's tiles.bin, map.bin and palette.bin (and
 ; obj.bin, oam.bin and objpal.bin when DIR has them) and a generated show.inc that gives the
-; scroll and the files' sizes, and defines SHOW_OBJ when there are sprites.
+; scroll and the files' sizes, and defines SHOW_OBJ when there are sprites and SHOW_HDMA when DIR
+; has hdma.bin, a table (tools/snes/assets/bands.py) that HDMA channel 7 plays into BG1HOFS and
+; BG1VOFS every frame.
 
 .p816
 .include "hardware.inc"
@@ -15,6 +17,13 @@
 TILES_AT = $0000                ; layer 1's tiles, VRAM word address
 MAP_AT   = $7000                ; layer 1's 64 x 64 tilemap, VRAM word address
 OBJ_AT   = $4000                ; OBJ memory: two tables of 256 tiles, one after the other
+.ifdef SHOW_HDMA
+HDMAEN   = $420C                ; a bit for each channel HDMA runs, from the next frame's start
+DMAP7    = $4370                ; channel 7: the transfer's pattern
+BBAD7    = $4371                ; the port, as $21xx
+A1T7     = $4372                ; the table's address (word)
+A1B7     = $4374                ; the table's bank
+.endif
 
 ; DMA channel 0 copies `count` bytes from ROM at `source` to the port $21xx, a byte at a time.
 .macro DMA_BYTES port, source, count
@@ -41,7 +50,10 @@ OBJ_AT   = $4000                ; OBJ memory: two tables of 256 tiles, one after
 ; cleared, as the port's own start does. With the screen blanked: Mode 1 with 8 x 8 tiles;
 ; layer 1's tiles at TILES_AT and its 64 x 64 tilemap at MAP_AT; the three files sent from ROM
 ; by DMA channel 0; the scroll written. With SHOW_OBJ also: OBJ tiles at OBJ_AT with 8 x 8 and
-; 16 x 16 sizes, OAM and CGRAM 128-255 sent by DMA, and OBJ on the main screen. The NMI stays off.
+; 16 x 16 sizes, OAM and CGRAM 128-255 sent by DMA, and OBJ on the main screen. The NMI stays off,
+; but with SHOW_HDMA: HDMA channel 7 is pointed at the table (pattern 3: BG1HOFS twice, then BG1VOFS
+; twice, a line count before each four bytes) and, once the screen is on, the vblank NMI is turned on;
+; the NMI enables the channel (Nmi).
 ; Entry: reset. Exit: never.
 .a8
 .i16
@@ -117,8 +129,22 @@ Reset:
     lda #$01
     sta TM                      ; layer 1 alone
 .endif
+.ifdef SHOW_HDMA
+    lda #$03
+    sta DMAP7                   ; two ports, each written twice; the table in the A bus, direct
+    lda #<BG1HOFS
+    sta BBAD7                   ; BG1HOFS, BG1HOFS, BG1VOFS, BG1VOFS
+    ldx #.loword(HdmaTable)
+    stx A1T7
+    lda #^HdmaTable
+    sta A1B7
+.endif
     lda #$0F
     sta INIDISP                 ; the screen on, full brightness
+.ifdef SHOW_HDMA
+    lda #$80
+    sta NMITIMEN                ; the vblank NMI on (no pad read)
+.endif
 @show:
     bra @show
 
@@ -138,10 +164,34 @@ DmaToVram:
     sta MDMAEN
     rts
 
+.ifdef SHOW_HDMA
+; WHAT IT DOES: The vblank interrupt: enables HDMA channel 7, so that the frame that follows plays
+; the table from its first line.
+; HOW: Acknowledges the NMI (RDNMI) and writes HDMAEN. HDMAEN is written here, in the vertical blank,
+; and every frame: the S-CPU starts each enabled channel afresh at the frame's start (line 0: the
+; table's address reloaded from A1T7 and its first entry read), so an enable made in the blank is
+; in force from the next frame's first line, whereas one made while lines are drawn starts the
+; channel with no such start, from whatever its table registers hold. Writing it every vblank is
+; what the port does when its tables change from frame to frame; here the table is fixed and the
+; write repeats the same value. The NMI is taken only after the setup's DMA, so no general DMA
+; runs beside HDMA.
+; Entry: interrupt, any register sizes. Exit: RTI; A and P as they were.
+Nmi:
+    php
+    sep #$20
+    pha
+    lda RDNMI
+    lda #$80
+    sta HDMAEN                  ; channel 7
+    pla
+    plp
+    rti
+.else
 ; WHAT IT DOES: The vblank interrupt, which this cartridge leaves off: returns.
 ; Entry: interrupt. Exit: RTI.
 Nmi:
     rti
+.endif
 
 ; WHAT IT DOES: Where the vectors nothing should take point: stops there.
 Unused:
@@ -156,6 +206,10 @@ Map:
     .incbin "map.bin"
 Palette:
     .incbin "palette.bin"
+.ifdef SHOW_HDMA
+HdmaTable:
+    .incbin "hdma.bin"
+.endif
 .ifdef SHOW_OBJ
 ObjTiles:
     .incbin "obj.bin"

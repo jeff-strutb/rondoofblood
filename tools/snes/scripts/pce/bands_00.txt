@@ -1,0 +1,146 @@
+# Stage 0's background bands: the stage entered as stage_00.txt enters it (the new game, then 3,000
+# frames of seeded random play, which take the game through the prologue's story scene into the
+# stage's play at core frame 12,812), the machine saved there, then two passes of 13 points each, the
+# second from the saved machine with other seeds: 26 points over 6,240 frames of seeded random play,
+# all inside the stage's play (which ends at core frame 16,697 whatever the pad does: its controller
+# scripts the player, so one pass cannot hold 6,000 frames). Each point is a `dump` with the band log on
+# (NAME.bands) and two shots: bNN, the picture of the last core frame the dump closes, and bNN_n, the
+# next core frame's. Which of the two the dump's bands drew is read from NAME.bands by
+# tools/snes/bandcheck.py. The saved machine's path is relative to the directory measure runs in:
+# run this from the repository's top, as tools/snes/measure/run.py is run.
+include _newgame.txt
+wait 1500
+random 3100 3000 8
+save build/snes/measure/bands_00/stage0.state
+bands on
+random 3200 240 8
+dump b00
+shot b00
+wait 1
+shot b00_n
+random 3201 240 8
+dump b01
+shot b01
+wait 1
+shot b01_n
+random 3202 240 8
+dump b02
+shot b02
+wait 1
+shot b02_n
+random 3203 240 8
+dump b03
+shot b03
+wait 1
+shot b03_n
+random 3204 240 8
+dump b04
+shot b04
+wait 1
+shot b04_n
+random 3205 240 8
+dump b05
+shot b05
+wait 1
+shot b05_n
+random 3206 240 8
+dump b06
+shot b06
+wait 1
+shot b06_n
+random 3207 240 8
+dump b07
+shot b07
+wait 1
+shot b07_n
+random 3208 240 8
+dump b08
+shot b08
+wait 1
+shot b08_n
+random 3209 240 8
+dump b09
+shot b09
+wait 1
+shot b09_n
+random 3210 240 8
+dump b10
+shot b10
+wait 1
+shot b10_n
+random 3211 240 8
+dump b11
+shot b11
+wait 1
+shot b11_n
+random 3212 240 8
+dump b12
+shot b12
+wait 1
+shot b12_n
+load build/snes/measure/bands_00/stage0.state
+random 3300 240 8
+dump b13
+shot b13
+wait 1
+shot b13_n
+random 3301 240 8
+dump b14
+shot b14
+wait 1
+shot b14_n
+random 3302 240 8
+dump b15
+shot b15
+wait 1
+shot b15_n
+random 3303 240 8
+dump b16
+shot b16
+wait 1
+shot b16_n
+random 3304 240 8
+dump b17
+shot b17
+wait 1
+shot b17_n
+random 3305 240 8
+dump b18
+shot b18
+wait 1
+shot b18_n
+random 3306 240 8
+dump b19
+shot b19
+wait 1
+shot b19_n
+random 3307 240 8
+dump b20
+shot b20
+wait 1
+shot b20_n
+random 3308 240 8
+dump b21
+shot b21
+wait 1
+shot b21_n
+random 3309 240 8
+dump b22
+shot b22
+wait 1
+shot b22_n
+random 3310 240 8
+dump b23
+shot b23
+wait 1
+shot b23_n
+random 3311 240 8
+dump b24
+shot b24
+wait 1
+shot b24_n
+random 3312 240 8
+dump b25
+shot b25
+wait 1
+shot b25_n

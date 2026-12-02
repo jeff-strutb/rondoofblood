@@ -47,6 +47,12 @@ static uint16_t saved_background[BACKGROUND_COLOURS];
 static uint16_t saved_sprites[SPRITE_COLOURS];
 static uint16_t saved_all[COLOURS];
 
+/* The 512 colours kind 6 keeps (and kind 7 puts back); the file menu's leave page fades them. */
+uint16_t *effect_saved_colours(void)
+{
+    return saved_all;
+}
+
 /* A slot given back: every one of its fields cleared. */
 static void clear_slot(ScriptSlot *s)
 {

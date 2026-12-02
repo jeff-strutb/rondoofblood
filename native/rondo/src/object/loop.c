@@ -148,6 +148,10 @@ void objects_stage_bind(unsigned stage, bool secret)
         objects_stage_set(&stage1_objects);
         return;
     }
+    if (stage == 4 && !secret) {
+        objects_stage_set(&stage4_objects);
+        return;
+    }
     if (stage == 2 && !secret) {
         objects_stage_set(&stage2_objects);
         stage2_c_tables_bind(data_bank(8), data_bank(9));

@@ -14,6 +14,7 @@
 typedef enum ObjectOverlay {
     OVERLAY_SECTOR_0259 = 0,        /* stage 1's */
     OVERLAY_SECTOR_0519,            /* stage 2's */
+    OVERLAY_SECTOR_07D9,            /* stage 4's */
     OBJECT_OVERLAYS
 } ObjectOverlay;
 

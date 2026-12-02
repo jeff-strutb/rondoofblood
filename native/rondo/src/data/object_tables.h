@@ -143,6 +143,11 @@ uint8_t tile_table_byte(TileTable table, uint8_t index);
 uint16_t debris_speed(uint8_t index);
 const uint8_t *debris_list(uint8_t index);
 
+/* ---- kind $29, the boss's fireball ---- */
+typedef enum FireballList { FIREBALL_LIST_FLY_STEP, FIREBALL_LIST_FALL_STEP, FIREBALL_LIST_END_STEP } FireballList;
+const uint8_t *fireball_list(FireballList which);
+uint8_t fireball_hit_value(unsigned pick);
+
 /* ---- the object stream ---- */
 /* The stage overlay's record for a stage section (SetUpObjectsBody): where its stream starts in the stream banks, the axis the
    level runs along (1 vertical, 2 horizontal with a fixed height) and whether the events' flags are cleared. */

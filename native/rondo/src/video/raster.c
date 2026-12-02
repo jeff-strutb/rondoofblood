@@ -210,7 +210,7 @@ void split_plan_begin(uint8_t effect, uint8_t first_line)
         effect_21(first_line);
         break;
     default:
-        if (!raster_more(effect, first_line))
+        if (!plan_more_effects(effect, first_line))
             unconverted("RasterEffect", effect);
         break;
     }

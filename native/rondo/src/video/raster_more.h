@@ -8,6 +8,6 @@
 #include <stdint.h>
 
 /* Works out the plan of `effect` whose first interrupt is at picture line `first`; false when it is not one of these. */
-bool raster_more(uint8_t effect, uint32_t first);
+bool plan_more_effects(uint8_t effect, uint32_t first);
 
 #endif

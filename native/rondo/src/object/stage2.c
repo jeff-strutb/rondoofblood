@@ -76,6 +76,8 @@ static void dispatch(unsigned slot)
     case 0x4C: stage2_kind_4c(slot); break;
     case 0x4F: stage2_kind_4f(slot); break;
     case 0x50: stage2_kind_50(slot); break;
+    case 0x27: stage2_kind_27(slot); break;
+    case 0x28: stage2_kind_28(slot); break;
     /* the overlay's empty handler (the table names $ABDA) */
     case 0x14: case 0x15: case 0x16: case 0x18: case 0x23: case 0x26:
     case 0x36: case 0x37: case 0x38: case 0x39: case 0x47:

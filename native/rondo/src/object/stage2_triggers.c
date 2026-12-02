@@ -1,0 +1,120 @@
+/*
+ * stage2_triggers.c: the stage objects that wait for a hit (the record's StageTriggerObject, 050E:2A4, and StageTriggerObjectB,
+ * 092E:2FC, in the stage overlay's own bank): kinds $27 and $28 of stage 2's dispatch. They take their numbers from their record and
+ * start a step of the stage when hit.
+ */
+#include "object/object.h"
+#include "object/stage2.h"
+
+#define RECORD_FLAG 0x80u               /* added to the hit box byte after the record is loaded */
+#define NUMBER_MASK_A 0x0Fu
+#define NUMBER_MASK_B 0x1Fu
+#define TWO_BITS 0x03u
+#define HIT_LIMIT 5u
+#define STEP_TO_RUN 2u
+
+/* One ROL of a byte with a carry in. */
+static uint8_t rol(uint8_t a, bool *carry)
+{
+    uint8_t out = (uint8_t)((a << 1) | (*carry ? 1u : 0u));
+
+    *carry = (a & 0x80u) != 0;
+    return out;
+}
+
+/*
+ * WHAT IT DOES: The first frame of both triggers: the record is loaded, the hit box byte has $80 added, the number is the start
+ * argument's low bits (work_e), its angle (work_f) the two bits three ROLs of it bring to the bottom (the carry of the hit box add
+ * going in), and, for the first trigger, its count (work_d) the two bits two ROLs further on.
+ */
+static void load_trigger(unsigned slot, uint8_t number_mask, bool takes_count)
+{
+    Object *o = &g.objects[slot];
+    unsigned sum;
+    bool carry;
+    uint8_t a;
+
+    object_load_record(slot);
+    sum = RECORD_FLAG + (unsigned)o->hitbox_on;
+    o->hitbox_on = (uint8_t)sum;
+    carry = sum > 0xFFu;
+    o->work_e = (uint8_t)(o->start_arg & number_mask);
+    a = o->start_arg;
+    a = rol(a, &carry);
+    a = rol(a, &carry);
+    a = rol(a, &carry);
+    o->work_f = (uint8_t)(a & TWO_BITS);
+    if (!takes_count)
+        return;
+    a = rol(a, &carry);
+    a = rol(a, &carry);
+    o->work_d = (uint8_t)(a & TWO_BITS);
+}
+
+/* A hit under five, with a number: the stage's two numbers are handed over and a step started. */
+static bool hit_to_start(Object *o)
+{
+    if (o->hit_taken == 0 || o->hit_taken >= HIT_LIMIT) {
+        o->hit_taken = 0;
+        return false;
+    }
+    g.stage_field_83 = o->work_e;
+    g.stage_field_87 = o->work_f;
+    return true;
+}
+
+/*
+ * @routine 050E:2A4 StageTriggerObject
+ * WHAT IT DOES: A stage object started by a hit. Its first frame loads its record and keeps the record's byte split in three (a
+ * number, an angle and a count); every later frame, when the pad override its count names allows, a hit under five hands its two
+ * numbers to the stage (stage_field_83 and _87) and starts sub-step 2 with the route byte 1.
+ * WAITS: no.
+ */
+void stage2_kind_27(unsigned slot)
+{
+    Object *o = &g.objects[slot];
+
+    if (o->state == 0) {
+        load_trigger(slot, NUMBER_MASK_A, true);
+        return;
+    }
+    o->invuln_timer = 0;
+    if (g.pad_overrides[o->work_d & 0x03u] == 0) {
+        o->hit_taken = 0;
+        return;
+    }
+    if (!hit_to_start(o))
+        return;
+    g.stage_field_8c = 1;
+    g.sub_step = STEP_TO_RUN;
+}
+
+/*
+ * @routine 092E:2FC StageTriggerObjectB
+ * WHAT IT DOES: The sibling for a five-bit number (no count): later, with a negative start argument it waits for the door
+ * (door_ready); when the player may leave the top it does nothing; a hit under five hands the numbers over, starts sub-step 2 with
+ * the route byte 0 and stops the player's speed.
+ * WAITS: no.
+ */
+void stage2_kind_28(unsigned slot)
+{
+    Object *o = &g.objects[slot];
+
+    if (o->state == 0) {
+        load_trigger(slot, NUMBER_MASK_B, false);
+        return;
+    }
+    o->invuln_timer = 0;
+    if ((o->start_arg & 0x80u) != 0 && g.door_ready == 0) {
+        o->hit_taken = 0;
+        return;
+    }
+    if ((uint8_t)(g.may_leave_top - 1u) == 0)
+        return;
+    if (!hit_to_start(o))
+        return;
+    g.stage_field_8c = 0;
+    g.sub_step = STEP_TO_RUN;
+    g.objects[0].vx_hi = 0;
+    g.objects[0].vx_lo = 0;
+}

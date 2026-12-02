@@ -493,11 +493,11 @@ uint8_t fireball_hit_value(unsigned pick)
 #define PROBE_ABSENT 0x80u              /* a column whose X offset high byte is this reads as nothing */
 #define WALL_PUSH_TABLE 0x62C3u         /* the resident kernel's: pixels out of a wall by depth */
 
-ProbeColumn object_probe_column(unsigned probe, unsigned column)
+ObjectProbeColumn object_probe_column(unsigned probe, unsigned column)
 {
     const uint8_t *entry = object_bytes((uint16_t)(OBJECT_PROBES + 2u * (uint8_t)probe));
     const uint8_t *c = object_bytes((uint16_t)(entry[0] | entry[1] << 8)) + column * PROBE_COLUMN_BYTES;
-    ProbeColumn p;
+    ObjectProbeColumn p;
 
     p.present = c[1] != PROBE_ABSENT;
     p.dx = (uint16_t)(c[0] | c[1] << 8);

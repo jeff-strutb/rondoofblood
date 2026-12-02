@@ -150,11 +150,11 @@ uint8_t fireball_hit_value(unsigned pick);
 
 /* ---- the objects' terrain probes (sensing.c, terrain.c) ---- */
 /* Column `column` (0 to 3) of probe `probe` of the overlay's table: its offsets from the object's position (16-bit, two's complement), or absent. */
-typedef struct ProbeColumn {
+typedef struct ObjectProbeColumn {
     bool present;
     uint16_t dx, dy;
-} ProbeColumn;
-ProbeColumn object_probe_column(unsigned probe, unsigned column);
+} ObjectProbeColumn;
+ObjectProbeColumn object_probe_column(unsigned probe, unsigned column);
 /* How far out of a wall the object is pushed, by how deep into the tile it was (the kernel's table). */
 uint8_t wall_push_pixels(uint8_t depth);
 

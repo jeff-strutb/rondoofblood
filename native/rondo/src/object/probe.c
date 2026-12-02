@@ -51,7 +51,7 @@ static void lookup(unsigned probe, unsigned slot)
     const Object *o = &g.objects[slot];
 
     for (unsigned c = 0; c < COLUMNS; c++) {
-        ProbeColumn col = object_probe_column(probe, c);
+        ObjectProbeColumn col = object_probe_column(probe, c);
         TerrainPoint read = { 0, 0, 0 };
 
         if (col.present)
@@ -75,7 +75,7 @@ static void lookup_alt(unsigned probe, unsigned slot)
     lookup(probe, slot);
     for (unsigned c = 0; c < COLUMNS; c++) {
         uint8_t wanted = (uint8_t)(g.tile_hit[c] & LOOK_AGAIN);
-        ProbeColumn col;
+        ObjectProbeColumn col;
         TerrainPoint read;
 
         if ((wanted & LOOK_AGAIN_SKIP) != 0 || wanted == 0)

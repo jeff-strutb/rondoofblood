@@ -936,3 +936,7 @@ Merged; one conflict in `object/stage4.c` (the two includes, `stage4_s3.h` and `
 ### Stage select text (`n-front`, `ebf8990b`), 2026-12-02
 
 Merged. Four builds 0 warnings; finder 0; `data_check.py` PASS.
+
+### Slice B (his), gate, tile piece, tile script (`n-setup`, branch `n-stage2-bt2`) and `n-object` `59ec918f`, 2026-12-02
+
+Both merged (`59ec918f`: one conflict, the same two includes in `stage4.c` in the other order, kept). Four builds 0 warnings; finder 0; `data_check.py` PASS (`data_bank` no longer called from `data/stage2_b_tables.c`).

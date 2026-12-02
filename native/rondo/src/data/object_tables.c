@@ -115,6 +115,17 @@ static const HitPlaces hit_places[OBJECT_OVERLAYS] = {
     [OVERLAY_SECTOR_0BF9] = { 0xABE8u, 0xA26Du, 0xA27Du, 0xA269u, 0xAC47u, 0xAC40u, 0xAC08u, 0xAC10u, 0xA13Cu, 0xA146u, 0xA166u },
     [OVERLAY_SECTOR_0A99] = { 0xAC14u, 0xA26Du, 0xA27Du, 0xA269u, 0xAC83u, 0xAC7Cu, 0xAC44u, 0xAC4Cu, 0xA13Cu, 0xA146u, 0xA166u },
     [OVERLAY_SECTOR_0939] = { 0xABCDu, 0xA26Du, 0xA27Du, 0xA269u, 0xAC3Cu, 0xAC35u, 0xABFDu, 0xAC05u, 0xA13Cu, 0xA146u, 0xA166u },
+    [OVERLAY_SECTOR_05C9] = { 0xAB8Fu, 0xA26Du, 0xA27Du, 0xA269u, 0xABEEu, 0xABE7u, 0xABBFu, 0xABC7u, 0xA13Cu, 0xA146u, 0xA166u },
+    [OVERLAY_SECTOR_0729] = { 0xAB97u, 0xA26Du, 0xA27Du, 0xA269u, 0xABF6u, 0xABEFu, 0xABC7u, 0xABCFu, 0xA13Cu, 0xA146u, 0xA166u },
+    [OVERLAY_SECTOR_0889] = { 0xAA94u, 0xA26Du, 0xA27Du, 0xA269u, 0xAAE3u, 0xAADCu, 0xAAC4u, 0xAACCu, 0xA13Cu, 0xA146u, 0xA166u },
+    [OVERLAY_SECTOR_09E9] = { 0xAB9Fu, 0xA26Du, 0xA27Du, 0xA269u, 0xAC1Eu, 0xAC17u, 0xABEFu, 0xABF7u, 0xA13Cu, 0xA146u, 0xA166u },
+    [OVERLAY_SECTOR_0B49] = { 0xAA98u, 0xA26Du, 0xA27Du, 0xA269u, 0xAAE7u, 0xAAE0u, 0xAAC8u, 0xAAD0u, 0xA13Cu, 0xA146u, 0xA166u },
+    [OVERLAY_SECTOR_0CA9] = { 0xABFCu, 0xA26Du, 0xA27Du, 0xA269u, 0xAC6Bu, 0xAC64u, 0xAC3Cu, 0xAC44u, 0xA13Cu, 0xA146u, 0xA166u },
+    [OVERLAY_SECTOR_0E09] = { 0xAB01u, 0xA26Du, 0xA27Du, 0xA269u, 0xAB50u, 0xAB49u, 0xAB31u, 0xAB39u, 0xA13Cu, 0xA146u, 0xA166u },
+    [OVERLAY_SECTOR_0F69] = { 0xAA98u, 0xA26Du, 0xA27Du, 0xA269u, 0xAB07u, 0xAB00u, 0xAAD8u, 0xAAE0u, 0xA13Cu, 0xA146u, 0xA166u },
+    [OVERLAY_SECTOR_10C9] = { 0xABABu, 0xA26Du, 0xA27Du, 0xA269u, 0xAC29u, 0xAC22u, 0xABFAu, 0xAC02u, 0xA13Cu, 0xA146u, 0xA166u },
+    [OVERLAY_SECTOR_13F9] = { 0xAC38u, 0xA26Du, 0xA27Du, 0xA269u, 0xAC97u, 0xAC90u, 0xAC68u, 0xAC70u, 0xA13Cu, 0xA146u, 0xA166u },
+    [OVERLAY_SECTOR_16C9] = { 0xAB66u, 0xA26Du, 0xA27Du, 0xA269u, 0xABC5u, 0xABBEu, 0xAB96u, 0xAB9Eu, 0xA13Cu, 0xA146u, 0xA166u },
 };
 
 uint8_t hit_damage(ObjectOverlay overlay, uint8_t row, uint8_t hit)
@@ -297,10 +308,58 @@ static const struct { uint16_t bank_byte, sections; } stream_places[OBJECT_OVERL
     [OVERLAY_SECTOR_0BF9] = { 0xACA7u, 0x9E05u },
     [OVERLAY_SECTOR_0A99] = { 0xACE3u, 0x9E30u },
     [OVERLAY_SECTOR_0939] = { 0xAC8Eu, 0x9E00u },
+    [OVERLAY_SECTOR_05C9] = { 0xAC0Eu, 0x9EBDu },
+    [OVERLAY_SECTOR_0729] = { 0xAC16u, 0x9F90u },
+    [OVERLAY_SECTOR_0889] = { 0xAB03u, 0x9E90u },
+    [OVERLAY_SECTOR_09E9] = { 0xAC5Eu, 0x9ED6u },
+    [OVERLAY_SECTOR_0B49] = { 0xAB27u, 0x9EA1u },
+    [OVERLAY_SECTOR_0CA9] = { 0xAC8Bu, 0x9EA4u },
+    [OVERLAY_SECTOR_0E09] = { 0xAB70u, 0x9ED3u },
+    [OVERLAY_SECTOR_0F69] = { 0xABA7u, 0x9F47u },
+    [OVERLAY_SECTOR_10C9] = { 0xACC9u, 0x9F4Au },
+    [OVERLAY_SECTOR_13F9] = { 0xAD57u, 0x9F7Eu },
+    [OVERLAY_SECTOR_16C9] = { 0xAC65u, 0x9F6Du },
 };
 #define STREAM_RECORD_BYTES 10u
 
 static ObjectOverlay selected_overlay;
+
+/* The tile pieces' tables of each copy (the operands of the code of kind $17: 16-byte records by the tile row, and the entries):
+   a copy that has none is not read. */
+static const struct { uint16_t records, entries; } tile_places[OBJECT_OVERLAYS] = {
+    [OVERLAY_SECTOR_0519] = { 0xB07Eu, 0xB0DEu },
+    [OVERLAY_SECTOR_05C9] = { 0xAE60u, 0xAE70u },
+    [OVERLAY_SECTOR_0729] = { 0xAE94u, 0xAEA4u },
+    [OVERLAY_SECTOR_0889] = { 0xC221u, 0xC231u },
+    [OVERLAY_SECTOR_09E9] = { 0xBCE1u, 0xBCF1u },
+    [OVERLAY_SECTOR_0B49] = { 0xB36Eu, 0xB36Eu },
+    [OVERLAY_SECTOR_0CA9] = { 0xAE9Cu, 0xAEBCu },
+    [OVERLAY_SECTOR_0E09] = { 0xAEF3u, 0xAF03u },
+    [OVERLAY_SECTOR_0F69] = { 0xADBCu, 0xADBCu },
+    [OVERLAY_SECTOR_10C9] = { 0xAEF3u, 0xAF03u },
+    [OVERLAY_SECTOR_13F9] = { 0xAEA6u, 0xAEC6u },
+    [OVERLAY_SECTOR_16C9] = { 0xAE7Cu, 0xAEBCu },
+};
+
+/* The gate's two tables (kind $19's frames and lists by side) in the stage overlay: the normal stages' copy of its code is at
+   $99BB, the secret routes' at $9CCD, with the same bytes and the tables $312 on. */
+#define GATE_PLACE_NORMAL 0x99EBu
+#define GATE_PLACE_SECRET 0x9CFDu
+
+uint16_t gate_tables_place(void)
+{
+    return selected_overlay >= OVERLAY_SECTOR_05C9 ? GATE_PLACE_SECRET : GATE_PLACE_NORMAL;
+}
+
+uint16_t tile_piece_records_place(void)
+{
+    return tile_places[selected_overlay].records;
+}
+
+uint16_t tile_piece_entries_place(void)
+{
+    return tile_places[selected_overlay].entries;
+}
 
 void object_tables_overlay(ObjectOverlay overlay)
 {

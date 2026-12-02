@@ -1,0 +1,90 @@
+/*
+ * stage8s.c: zStage 8's secret route's object overlay (the record's sector 0E09 set): the dispatch by kind of its table at
+ * $AAAA, which names the same common objects as the other stages' (the candle, the things an enemy drops, the debris, the
+ * thrown item, the score marker, the gate and the tile piece) and the stage's own kinds. A kind not converted yet prints its
+ * number once on stderr and does nothing.
+ *
+ * The stage's own kinds (kind, the handler's address in the overlay, the record's routine where the record names it):
+ *   $20  $ABD4  StartFrameByArgSet6_0E0A
+ *   $21  $ACA0  SubStepPickup0E0A4A0
+ *   $22  $AE3A  FlungObject0E0A
+ *   $23  $B040  CheckedJump0E0B040
+ *   $24  $BC12  CopyPlaceAndHitBoxOfSlot10
+ *   $25  $B8CC  CheckThenJump0E0C0CC
+ *   $26  $BD87  LoadHeadingByArg0E0C
+ *   $27  $B845  LoadThenSwingAndDrop
+ *   $28  $BB81  LoadRandomFall0E0C
+ *   $29  $BC78  LoadOrListThenClear0E0C
+ *   $2A  $BCA8  CheckedJump0E0C4A8
+ *   $2B  $BDC0  JumpByStateTable0E0C5C0
+ */
+#include <stdio.h>
+
+#include "object/gate.h"
+#include "object/object.h"
+#include "object/stage2.h"
+#include "object/stage8s.h"
+
+#define KINDS 256u
+
+static void unconverted(unsigned slot)
+{
+    static uint8_t said[KINDS];
+    uint8_t kind = g.objects[slot].kind;
+
+    if (!said[kind]) {
+        said[kind] = 1;
+        fprintf(stderr, "rondo: object kind $%02X is not converted yet (zStage 8 secret's dispatch): a stand-in does nothing\n", kind);
+    }
+}
+
+/*
+ * @routine 0E09:313 DispatchByKind0E09 (the table is at $AAAA; kind 0 does nothing)
+ * WHAT IT DOES: Sends an object to the code its kind names (the overlay's table holds one address per kind, kind 1 first).
+ * WAITS: no.
+ */
+static void dispatch(unsigned slot)
+{
+    /* the table is indexed by the kind less one, doubled in a byte: a kind from $81 on goes round to the table's start again */
+    unsigned kind = g.objects[slot].kind;
+    unsigned entry = kind == 0 ? 0 : ((kind - 1u) & 0x7Fu) + 1u;
+
+    switch (entry) {
+    case 0x00: break;
+    /* the objects every overlay has, with this overlay's tables */
+    case 0x01:
+        item_step_release_on_hit(slot);
+        break;
+    case 0x02:
+        object_clear(slot);
+        break;
+    case 0x03:
+        item_hurt_check_then_jump_by_state(slot, stage1_item_effect);
+        break;
+    case 0x04: case 0x05: case 0x06: case 0x07: case 0x08: case 0x09: case 0x0A: case 0x0B:
+    case 0x0C: case 0x0D: case 0x0E: case 0x0F: case 0x10: case 0x11: case 0x12: case 0x13:
+        item_run_state(slot, stage1_item_effect, stage1_item_flash_end);
+        break;
+    case 0x17:
+        stage2_kind_17(slot);
+        break;
+    case 0x19:
+        object_kind_19(slot);
+        break;
+    case 0x1A:
+        item_start_thrown(slot);
+        break;
+    case 0x1B: case 0x1C: case 0x1D: case 0x1E:
+        object_kind_debris(slot);
+        break;
+    case 0x1F:
+        item_score_marker(slot);
+        break;
+    /* the overlay's empty handlers */
+    case 0x14: case 0x15: case 0x16: case 0x18:
+        break;
+    default: unconverted(slot); break;
+    }
+}
+
+const ObjectStage stage8s_objects = { OVERLAY_SECTOR_0E09, dispatch };

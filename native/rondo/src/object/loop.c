@@ -139,7 +139,7 @@ WaitRun objects_run(void)
 
 /*
  * The stage's objects, chosen when its scenes are loaded (the stage start calls this once): stage 1 (index 0, not secret) has
- * its overlay converted; other stages have none yet, and say so once.
+ * its overlay converted; the secret routes of zStages 2 to 10, 12 and 14 each have their own overlay; other stages have none yet, and say so once.
  */
 void objects_stage_bind(unsigned stage, bool secret)
 {
@@ -170,6 +170,28 @@ void objects_stage_bind(unsigned stage, bool secret)
     if (stage == 2 && !secret) {
         objects_stage_set(&stage2_objects);
         return;
+    }
+    if (secret) {
+        static const struct { unsigned stage; const ObjectStage *objects; } secrets[] = {
+            { 2, &stage2s_objects },
+            { 3, &stage3s_objects },
+            { 4, &stage4s_objects },
+            { 5, &stage5s_objects },
+            { 6, &stage6s_objects },
+            { 7, &stage7s_objects },
+            { 8, &stage8s_objects },
+            { 9, &stage9s_objects },
+            { 10, &stage10s_objects },
+            { 12, &stage12s_objects },
+            { 14, &stage14s_objects },
+        };
+
+        for (unsigned i = 0; i < sizeof secrets / sizeof secrets[0]; i++) {
+            if (secrets[i].stage == stage) {
+                objects_stage_set(secrets[i].objects);
+                return;
+            }
+        }
     }
     objects_stage_set(0);
     fprintf(stderr, "rondo: the objects of stage %u%s are not converted yet\n", stage, secret ? " (secret)" : "");

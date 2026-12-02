@@ -213,3 +213,39 @@ void split_plan_send(void)
             npce_line(plan[i].line, NPCE_LINE_LAYER_ON, 0);
     }
 }
+
+/* ---- what a stage's own raster effect needs to write its plan (the effects of the stages past the first are in system/ files of
+   their owners; each calls these) ---- */
+
+void split_band_from(uint32_t line, unsigned band)
+{
+    band_from(line, band % SCROLL_BANDS);
+}
+
+uint32_t split_line_of_compare(unsigned compare)
+{
+    return line_of_compare(compare);
+}
+
+void split_work_band(unsigned x_from_band, uint8_t y_lo, uint8_t y_hi)
+{
+    x_from_band %= SCROLL_BANDS;
+    g.band_bgx_lo[WORK_BAND] = g.band_bgx_lo[x_from_band];
+    g.band_bgx_hi[WORK_BAND] = g.band_bgx_hi[x_from_band];
+    g.band_bgy_lo[WORK_BAND] = y_lo;
+    g.band_bgy_hi[WORK_BAND] = y_hi;
+}
+
+void split_layer_off_from(uint32_t line)
+{
+    if (plan_count == 0)
+        return;
+    if (plan[plan_count - 1].line == line) {
+        plan[plan_count - 1].layer_off = 1;
+    } else if (plan_count < PLAN_MAX) {
+        plan[plan_count] = plan[plan_count - 1];
+        plan[plan_count].line = line;
+        plan[plan_count].layer_off = 1;
+        plan_count++;
+    }
+}

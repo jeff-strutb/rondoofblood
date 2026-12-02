@@ -860,3 +860,7 @@ Merged. Three builds 0 warnings; finder 0; `data_check.py` PASS. Death run (Righ
 ### The route byte (`n-kernel`, `b7a874e2`), 2026-12-02
 
 Merged. Four builds 0 warnings; finder 0; `data_check.py` PASS. Boss run (Right and whip, to u9700): the boss (slot 25, kind $27) keeps health 3 and `hitbox_on` 2, states 7-9, at x $BA-$F4; the player's health $5C→$44. The boss was not killed, so the stage's exit (sub-mode 3, clear kind 4) was not reached. `boss-9000-9700.txt` (notes).
+
+### Stage 2 skeleton and slice A (`n-object`, `3b421b98`), 2026-12-02
+
+Merged and reverted. Builds (all four): 1 warning, `object/stage2_a.c:27:13: 'load_record_only' defined but not used [-Wunused-function]`. Finder 0; `data_check.py` PASS.

@@ -5,7 +5,7 @@
  */
 #include "data/maria_input_tables.h"
 
-enum { OVERLAY_BYTES = 16 * 1024, ANIMATION_LISTS = 0xBF3D };
+enum { OVERLAY_BYTES = 16 * 1024 };
 
 static const uint16_t byte_at[MIT_BYTE_TABLES] = {
     [MIT_PAD_SEQUENCE] = 0xB96B, [MIT_TURN_STATES] = 0xBA54, [MIT_INVINCIBLE_SCRIPTS] = 0xBABB,
@@ -40,14 +40,4 @@ uint16_t maria_input_table16(MariaInputTable table, unsigned index)
     unsigned address = word_at[table - MIT_WALK_SPEEDS] + 2 * index;
 
     return (uint16_t)(at(address) | at(address + 1) << 8);
-}
-
-const uint8_t *maria_animation_list(unsigned animation)
-{
-    unsigned base;
-    const uint8_t *image = maria_overlay_image(&base);
-    unsigned entry = ANIMATION_LISTS + 2 * animation;
-    unsigned list = at(entry) | at(entry + 1) << 8;
-
-    return &image[list - base];
 }

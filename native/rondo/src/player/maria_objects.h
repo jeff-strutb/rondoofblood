@@ -13,12 +13,20 @@
 #include <stdbool.h>
 #include <stdint.h>
 
+#include "player/maria.h"
+#include "player/maria_d4.h"
+#include "player/maria_e2.h"
+#include "player/maria_kinds.h"
+#include "player/maria_objects_kind15.h"
+#include "player/maria_objects_kind19.h"
+#include "player/maria_twins.h"
+#include "player/player_objects.h"
+
 /* ---- exported: the frame ---- */
-/* @routine 01E1:724 MariaRunObjects: one frame of her objects: her companions in slots 1 and 2, then slots 3 to 15 by their kind. */
-void maria_run_objects(void);
-/* @routine 01E1:4BE MariaClearObjectsBut: slots 1 to 15 emptied but item 4's objects (kind 4, and kind $0C in state 2); time back
-   to normal and the pad's forced presses off. */
-void maria_clear_objects_but(void);
+/* maria_run_objects (@routine 01E1:724 MariaRunObjects, the table entry $A009: one frame of her objects, her companions in slots 1
+   and 2, then slots 3 to 15 by their kind) and maria_clear_objects_but (@routine 01E1:4BE MariaClearObjectsBut, the entry $A015:
+   slots 1 to 15 emptied but item 4's objects, kind 4 and kind $0C in state 2; time back to normal and the pad's forced presses off)
+   are declared once, in maria.h. */
 /* @routine 01E1:443 MariaStagePointFrame: one frame of the stage's point row in her death (step 2 of the state that runs it). */
 void maria_stage_point_frame(void);
 
@@ -75,22 +83,5 @@ uint8_t maria_object_probe_at_solid(unsigned slot, int8_t across, int8_t down);
 uint8_t maria_object_probe_below(unsigned slot, int8_t down);
 /* @routine 01E2:443 MariaObjectProbeBelowAny: straight below by `down` rows (0 to 255), the answer's bits 0, 4 and 5. */
 uint8_t maria_object_probe_below_any(unsigned slot, int8_t down, uint8_t *depth);
-
-/* ---- wanted from the other Maria areas (record names in snake_case; the prototypes are the ones their headers declare) ---- */
-/* the stage overlay's vector at $8009 (ClearStageBitRowsFour and its copies): clears the stage's bit in four rows of the video
-   memory words from `address`; `progress` goes in and what the stage leaves in it comes back. (The same as player_objects.h's.) */
-uint8_t stage_clear_bit_rows(uint16_t address, uint8_t progress);
-/* [E1/A] MariaSetVelocityXFromTable / MariaSetVelocityYFromTable: the object's X (Y) speed from entry `entry` of her table. */
-void maria_set_velocity_x_from_table(unsigned slot, unsigned entry);
-void maria_set_velocity_y_from_table(unsigned slot, unsigned entry);
-/* [A] MariaStartHitScript: starts script `script` in the player's slot. */
-void maria_start_hit_script(uint8_t script);
-/* [D3] the handlers of kinds 11, 15, 16, 18, 19 and 22 (maria_objects_kind15.c, maria_objects_kind19.c; no header yet). */
-void maria_kind11(unsigned slot);   /* @routine 01E4:1B3 MariaKind11 */
-void maria_kind15(unsigned slot);   /* @routine 01E3:77D MariaKind15 */
-void maria_kind16(unsigned slot);   /* @routine 01E3:5FD MariaKind16 */
-void maria_kind18(unsigned slot);   /* @routine 01E4:225 MariaKind18 */
-void maria_kind19(unsigned slot);   /* @routine 01E4:27D MariaKind19 */
-void maria_kind22(unsigned slot);   /* @routine 01E3:71B MariaKind22 */
 
 #endif

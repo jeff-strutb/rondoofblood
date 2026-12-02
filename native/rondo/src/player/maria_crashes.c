@@ -107,7 +107,7 @@ static void crash0_rise(unsigned slot)
 {
     Object *o = &g.objects[slot];
 
-    maria_object_apply_velocity(slot);
+    maria_object_move_by_velocity(slot);
     if (!maria_gone()) {
         if (g.crash_field_d2 == RELEASED) {
             o->frame = K13_HOVER_FRAME;
@@ -136,7 +136,7 @@ static void crash0_hover(unsigned slot)
 {
     Object *o = &g.objects[slot];
 
-    maria_object_apply_velocity(slot);
+    maria_object_move_by_velocity(slot);
     if (o->y_hi == ABOVE) {
         o->y_lo = 0;
         o->y_hi = 0;
@@ -199,7 +199,7 @@ static void crash0_rain(unsigned slot)
 {
     Object *o = &g.objects[slot];
 
-    maria_object_apply_velocity(slot);
+    maria_object_move_by_velocity(slot);
     if (--o->anim_timer == 0) {
         maria_set_velocity_y_from_table(slot, K13_LEAVE_SPEED);
         g.crash_field_d2 = MET;

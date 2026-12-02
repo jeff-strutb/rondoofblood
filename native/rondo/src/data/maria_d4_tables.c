@@ -9,9 +9,7 @@
 #include <stdlib.h>
 
 #include "data/maria_d4_tables.h"
-
-/* wanted (F, data/maria_tables.{c,h}): Maria's overlay as the original ran it, and the address its first byte ran at. */
-const uint8_t *maria_overlay_image(unsigned *base);
+#include "data/maria_tables.h"
 
 enum { OVERLAY_BYTES = 8 * 2048 };
 

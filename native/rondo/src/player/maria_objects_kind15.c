@@ -76,7 +76,7 @@ static void fly_along(unsigned slot)
     o->vx_lo = (uint8_t)v.x;
     o->vy_hi = (uint8_t)(v.y >> 8);
     o->vy_lo = (uint8_t)v.y;
-    maria_object_apply_velocity(slot);
+    maria_object_move_by_velocity(slot);
 }
 
 /*
@@ -162,7 +162,7 @@ static void kind16_drift(unsigned slot)
 {
     Object *o = &g.objects[slot];
 
-    maria_object_apply_velocity(slot);
+    maria_object_move_by_velocity(slot);
     if (--TIMER(o) != 0)
         return;
     g.objects[SLOT_FIRST + 1].kind = KIND22;
@@ -254,7 +254,7 @@ void maria_kind22(unsigned slot)
         maria_object_next_state(slot);
         return;
     }
-    maria_object_apply_velocity(slot);
+    maria_object_move_by_velocity(slot);
     speed = (uint16_t)((o->vy_hi << 8 | o->vy_lo) + KIND22_SPEED_ADD);
     o->vy_hi = (uint8_t)(speed >> 8);
     o->vy_lo = (uint8_t)speed;
@@ -298,17 +298,17 @@ static void kind15_start(unsigned slot)
     o->work_n = KIND15_WORK_N;
     index = 2u * (unsigned)(uint8_t)(slot - SLOT_FIRST);
     if (o->facing_left != 0) {
-        o->x_lo = maria_kind_table8(MKT_KIND15_START_PLACES_LEFT, index);
-        o->y_lo = maria_kind_table8(MKT_KIND15_START_PLACES_LEFT, index + 1);
+        o->x_lo = maria_kinds_table8(MKT_KIND15_START_PLACES_LEFT, index);
+        o->y_lo = maria_kinds_table8(MKT_KIND15_START_PLACES_LEFT, index + 1);
     } else {
-        o->x_lo = maria_kind_table8(MKT_KIND15_START_PLACES, index);
-        o->y_lo = maria_kind_table8(MKT_KIND15_START_PLACES, index + 1);
+        o->x_lo = maria_kinds_table8(MKT_KIND15_START_PLACES, index);
+        o->y_lo = maria_kinds_table8(MKT_KIND15_START_PLACES, index + 1);
     }
     index = slot - SLOT_FIRST;
-    o->vx_hi = (uint8_t)(maria_kind_table16(MKT_KIND15_START_SPEEDS_X, index) >> 8);
-    o->vx_lo = (uint8_t)maria_kind_table16(MKT_KIND15_START_SPEEDS_X, index);
-    o->vy_hi = (uint8_t)(maria_kind_table16(MKT_KIND15_START_SPEEDS_Y, index) >> 8);
-    o->vy_lo = (uint8_t)maria_kind_table16(MKT_KIND15_START_SPEEDS_Y, index);
+    o->vx_hi = (uint8_t)(maria_kinds_table16(MKT_KIND15_START_SPEEDS_X, index) >> 8);
+    o->vx_lo = (uint8_t)maria_kinds_table16(MKT_KIND15_START_SPEEDS_X, index);
+    o->vy_hi = (uint8_t)(maria_kinds_table16(MKT_KIND15_START_SPEEDS_Y, index) >> 8);
+    o->vy_lo = (uint8_t)maria_kinds_table16(MKT_KIND15_START_SPEEDS_Y, index);
     maria_object_facing_velocity(slot);
     o->sprite_set = SPRITE_SET_MARIA_OBJECTS;
     o->frame = KIND15_FRAME;
@@ -327,7 +327,7 @@ static void kind15_fly(unsigned slot)
 {
     Object *o = &g.objects[slot];
 
-    maria_object_apply_velocity(slot);
+    maria_object_move_by_velocity(slot);
     maria_object_mark_on(slot);
     if ((TIMER(o) & SCRIPT_EVERY_MASK) == 1) {
         script_slot_start_sole(SCRIPT_SLOT_EFFECTS, KIND15_SCRIPT);
@@ -404,7 +404,7 @@ static void ride_on(unsigned slot)
 
     maria_object_move(slot);
     speed = (uint16_t)((o->vx_hi << 8 | o->vx_lo) + KIND15_RIDE_ADD +
-                       (maria_kind_table8(MKT_KIND15_RIDE_SPEEDS_HI, o->facing_left) << 8));
+                       (maria_kinds_table8(MKT_KIND15_RIDE_SPEEDS_HI, o->facing_left) << 8));
     o->vx_hi = (uint8_t)(speed >> 8);
     o->vx_lo = (uint8_t)speed;
     steer_by_pad(slot);
@@ -494,8 +494,8 @@ static void kind15_rain(unsigned slot)
             piece = &g.objects[n];
             piece->kind = KIND11;
             place = 2u * (RAIN_COUNT(o) & 0x07);
-            x = (uint16_t)(maria_kind_table16(MKT_KIND15_RAIN_PLACES, place) + (o->x_hi << 8 | o->x_lo));
-            y = (uint16_t)(maria_kind_table16(MKT_KIND15_RAIN_PLACES, place + 1) + (o->y_hi << 8 | o->y_lo));
+            x = (uint16_t)(maria_kinds_table16(MKT_KIND15_RAIN_PLACES, place) + (o->x_hi << 8 | o->x_lo));
+            y = (uint16_t)(maria_kinds_table16(MKT_KIND15_RAIN_PLACES, place + 1) + (o->y_hi << 8 | o->y_lo));
             piece->x_hi = (uint8_t)(x >> 8);
             piece->x_lo = (uint8_t)x;
             piece->y_hi = (uint8_t)(y >> 8);

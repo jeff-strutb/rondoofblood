@@ -10,6 +10,8 @@
 #include <stdbool.h>
 #include <stdint.h>
 
+#include "player/maria.h"
+
 /* ---- the pad ---- */
 /* @routine 01E0:124 MariaReadPad: what is held, and what is newly pressed (no steadying of bit 0, no history). */
 void maria_read_pad(void);
@@ -23,8 +25,8 @@ void maria_pad_sequence_clear(void);
 /* ---- the animation (slot 0) ---- */
 /* @routine 01E0:1A2 MariaSetAnimation: starts an animation from its first step. */
 void maria_animation_set(uint8_t animation);
-/* @routine 01E0:190 MariaAnimationTick: counts the frame on show down, moving on to the next step. False when stopped. */
-bool maria_animation_tick(void);
+/* maria_animation_tick (@routine 01E0:190 MariaAnimationTick, the table entry $A01B) and maria_set_animation (the entry $A018,
+   which is maria_animation_set) are declared once, in maria.h. */
 /* @routine 01E0:187 MariaAnimationRunning: steps the animation; true when it has ended. */
 bool maria_animation_ended_after_tick(void);
 /* @routine 01E0:180 MariaAnimationWait: steps the animation. True when it has ended; false while it runs, and then the routine

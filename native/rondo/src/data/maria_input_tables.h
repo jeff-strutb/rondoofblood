@@ -9,8 +9,7 @@
 
 #include <stdint.h>
 
-/* wanted (foundation, data/maria_tables.c): Maria's overlay as the original ran it: 16 KB, its first byte run at *base ($A000). */
-const uint8_t *maria_overlay_image(unsigned *base);
+#include "data/maria_tables.h"
 
 typedef enum MariaInputTable {
     /* bytes */
@@ -37,9 +36,5 @@ typedef enum MariaInputTable {
 /* Element `index` of a table of bytes or of words (the enum says which; words are low byte first). */
 uint8_t maria_input_table8(MariaInputTable table, unsigned index);
 uint16_t maria_input_table16(MariaInputTable table, unsigned index);
-
-/* The list of her animation `animation` (her AnimationLists, a word each): pairs of (frames, frame); the first byte $FF stops it and
-   $FE starts it over. Valid while the overlay is. */
-const uint8_t *maria_animation_list(unsigned animation);
 
 #endif

@@ -10,7 +10,7 @@
 
 #include <stdint.h>
 
-typedef enum MariaKindTable {
+typedef enum MariaKindsTable {
     /* bytes */
     MKT_KIND15_START_PLACES,            /* MariaKind15StartPlaces: kind 15's X low and Y low at its start facing right, a pair by slot less 5 */
     MKT_KIND15_RIDE_SPEEDS_HI,          /* MariaKind15RideSpeedsHi: the X speed's high byte added each frame of its ride, by facing (2) */
@@ -25,10 +25,10 @@ typedef enum MariaKindTable {
     MKT_KIND15_START_SPEEDS_Y,          /* MariaKind15StartSpeedsY: kind 15's Y speed at its start, by slot less 5 */
     MKT_KIND15_RAIN_PLACES,             /* MariaKind15RainPlaces: a kind 11 piece's place from kind 15: X then Y, two words by (count and 7) */
     MKT_WORD_TABLES
-} MariaKindTable;
+} MariaKindsTable;
 
 /* Element `index` of a table of bytes or of words (the enum says which). */
-uint8_t maria_kind_table8(MariaKindTable table, unsigned index);
-uint16_t maria_kind_table16(MariaKindTable table, unsigned index);
+uint8_t maria_kinds_table8(MariaKindsTable table, unsigned index);
+uint16_t maria_kinds_table16(MariaKindsTable table, unsigned index);
 
 #endif

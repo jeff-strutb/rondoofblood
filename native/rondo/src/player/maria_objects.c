@@ -94,7 +94,7 @@ void maria_clear_objects_but(void)
 void maria_object_place_by_state(unsigned slot)
 {
     unsigned index = (unsigned)(uint8_t)((uint8_t)(slot - 1) << 1) +
-                     maria_table8(MT_SLOT_PLACE_BY_STATE, her()->state);
+                     maria_table8(MT_SLOT_PLACE_BY_STATE, maria()->state);
 
     maria_object_at_player(slot, (int8_t)maria_table8(MT_SLOT_PLACES, index),
                            (int8_t)maria_table8(MT_SLOT_PLACES, index + 1));
@@ -128,7 +128,7 @@ void maria_claim_kind3_slot(void)
  */
 void maria_object_start_animation(unsigned slot, uint8_t animation)
 {
-    maria_object_animation_set(slot, animation);
+    maria_object_set_animation(slot, animation);
     g.objects[slot].sprite_set = MARIA_SPRITE_SET_OBJECTS;
     maria_object_next_state(slot);
 }
@@ -167,15 +167,15 @@ bool maria_object_hit_by_checked(unsigned slot)
 void maria_object_above_player(unsigned slot)
 {
     Object *o = &g.objects[slot];
-    unsigned low = (unsigned)her()->y_lo + (uint8_t)-ABOVE_HER;
+    unsigned low = (unsigned)maria()->y_lo + (uint8_t)-ABOVE_HER;
 
     o->y_lo = (uint8_t)low;
-    o->y_hi = (uint8_t)(her()->y_hi + 0xFF + (low >> 8));
-    if (her()->frame == FRAME_HIGHER)
+    o->y_hi = (uint8_t)(maria()->y_hi + 0xFF + (low >> 8));
+    if (maria()->frame == FRAME_HIGHER)
         return;
     low = (unsigned)o->y_lo + (uint8_t)-ABOVE_HER_MORE;
     o->y_lo = (uint8_t)low;
-    o->y_hi = (uint8_t)(her()->y_hi + 0xFF + (low >> 8));
+    o->y_hi = (uint8_t)(maria()->y_hi + 0xFF + (low >> 8));
 }
 
 /*
@@ -186,7 +186,7 @@ void maria_object_above_player(unsigned slot)
  */
 void maria_object_frame_from_player(unsigned slot)
 {
-    g.objects[slot].frame = (uint8_t)(her()->frame - FRAME_FIRST + FRAME_OWN_FIRST);
+    g.objects[slot].frame = (uint8_t)(maria()->frame - FRAME_FIRST + FRAME_OWN_FIRST);
     if ((g.wave_counter & 0x01) == 0)
         g.objects[slot].frame = 0;
 }
@@ -249,7 +249,7 @@ void maria_object_frame24_next(unsigned slot)
  */
 void maria_object_frame_by_player_frame(unsigned slot)
 {
-    g.objects[slot].frame = maria_table8(MT_FRAME_BY_PLAYER_FRAME, (uint8_t)(her()->frame - FRAME_TABLE_FIRST));
+    g.objects[slot].frame = maria_table8(MT_FRAME_BY_PLAYER_FRAME, (uint8_t)(maria()->frame - FRAME_TABLE_FIRST));
 }
 
 /*

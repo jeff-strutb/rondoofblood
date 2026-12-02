@@ -89,7 +89,7 @@ void maria_kind18(unsigned slot)
                 maria_object_from_player(slot);
                 return;
             }
-            maria_claim_kind3_slot(slot);
+            maria_claim_kind3_slot();
             object_clear(slot);
             return;
         }
@@ -121,7 +121,7 @@ static void kind19_start(unsigned slot)
     maria_object_from_player(slot);
     maria_object_at_player(slot, KIND19_ACROSS, KIND19_DOWN);
     o->facing_left = 0;
-    maria_object_start_animation(slot, maria_kind_table8(MKT_KIND19_ANIMATIONS, slot - SLOT_FIRST));
+    maria_object_start_animation(slot, maria_kinds_table8(MKT_KIND19_ANIMATIONS, slot - SLOT_FIRST));
 }
 
 /*
@@ -138,7 +138,7 @@ static void aim_at_place(unsigned slot)
     AngleVelocity v;
 
     target = angle_between((uint16_t)(o->x_hi << 8 | o->x_lo), (uint16_t)(o->y_hi << 8 | o->y_lo),
-                           maria_kind_table8(MKT_KIND19_TARGETS_X, index), maria_kind_table8(MKT_KIND19_TARGETS_Y, index));
+                           maria_kinds_table8(MKT_KIND19_TARGETS_X, index), maria_kinds_table8(MKT_KIND19_TARGETS_Y, index));
     angle = (uint8_t)(turn_angle_toward(FLY_ANGLE(o), target, KIND19_TURN_STEP) & KIND19_ANGLE_MASK);
     FLY_ANGLE(o) = angle;
     v = velocity_from_angle(angle, KIND19_AIM_SPEED);
@@ -162,8 +162,8 @@ static void kind19_aim(unsigned slot)
 
     maria_object_animation_tick(slot);
     aim_at_place(slot);
-    maria_object_apply_velocity(slot);
-    if (o->y_lo >= maria_kind_table8(MKT_KIND19_TARGETS_Y, index))
+    maria_object_move_by_velocity(slot);
+    if (o->y_lo >= maria_kinds_table8(MKT_KIND19_TARGETS_Y, index))
         return;
     if (slot == SLOT_LAST) {
         sound_play(KIND19_SOUND);
@@ -171,7 +171,7 @@ static void kind19_aim(unsigned slot)
         g.fade_count = 1;
         g.fade_active = 1;
     }
-    o->anim_timer = maria_kind_table8(MKT_KIND19_WAITS, index);
+    o->anim_timer = maria_kinds_table8(MKT_KIND19_WAITS, index);
     maria_object_stop(slot);
     maria_object_next_state(slot);
 }
@@ -207,7 +207,7 @@ static void kind19_fall(unsigned slot)
 {
     Object *o = &g.objects[slot];
 
-    maria_object_apply_velocity(slot);
+    maria_object_move_by_velocity(slot);
     maria_object_fall_capped(slot);
     o->anim_timer++;
     if (o->anim_timer != KIND19_FALL_FRAMES)

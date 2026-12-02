@@ -2,8 +2,8 @@
  * maria_objects_internal.h: what the five files of Maria's core objects share (maria_objects*.c) and nobody else.
  *
  * Maria is object 0 of g.objects. Her objects are slots 1 to 15; slots 1 and 2 are her companions. The record names a column by
- * several uses; here they have the names of the use, as macros of a pointer to the object. Until the integrator's
- * maria_internal.h exists these stand in for it, and the constants carry a MARIA_ prefix so that they cannot meet its.
+ * several uses; here they have the names of the use, as macros of a pointer to the object. Her states, her slot's accessor
+ * maria() and the object columns every area of hers shares are maria_internal.h's; what is only these files' is here.
  */
 #ifndef RONDO_MARIA_OBJECTS_INTERNAL_H
 #define RONDO_MARIA_OBJECTS_INTERNAL_H
@@ -13,32 +13,22 @@
 
 #include "data/maria_tables.h"
 #include "math/math.h"
+#include "player/maria_internal.h"
 #include "player/maria_objects.h"
-#include "player/player_internal.h"
 #include "system/state.h"
 
 /* ---- the object's columns by their use on her objects ---- */
-#define OBJECT_FALL_LO(o) ((o)->work_h)         /* OBJ_FALL_LO: the low byte of the pull maria_object_fall_capped adds to the Y speed */
-#define OBJECT_FALL_HI(o) ((o)->work_i)         /* OBJ_FALL_HI: its high byte */
-#define OBJECT_HIT_BY_SLOT(o) ((o)->work_o)     /* OBJ_HIT_BY_SLOT: the slot of the object whose hit test found it */
-#define OBJECT_ATTACK_POWER(o) ((o)->work_n)    /* OBJ_ATTACK_POWER: the hit an attack object gives */
 #define OBJECT_HIT_RESULT(o) ((o)->work_p)      /* OBJ_WORK_P: what the stage's hit handler made of the strike */
 
 enum {
     MARIA_FIRST_OTHER_SLOT = 1, MARIA_COMPANION_1 = 1, MARIA_COMPANION_2 = 2, MARIA_COMPANIONS_END = 3,
     MARIA_FIRST_OBJECT_SLOT = 3, MARIA_OBJECTS_END = 16,    /* slots 3 to 15 */
     MARIA_FIRST_ENEMY_SLOT = 0x10,                          /* a hit by an object of this slot or more is an enemy's */
-    MARIA_STATE_CROUCH = 2, MARIA_STATE_HURT = 9,           /* her states that her objects look at */
     MARIA_SPRITE_SET_OBJECTS = 1,                           /* the sprite pattern set of her attack, items and effects */
     MARIA_SPRITE_SET_COMPANION = 3,
     MARIA_OBJECT_MARK = 0x10,                               /* bit 4 of OBJ_SPRITE_ATTR: the mark that flickers an object */
     MARIA_STRIKING = 2                                      /* OBJ_HITBOX_ON of an object that is striking */
 };
-
-static inline Object *her(void)
-{
-    return &g.objects[PLAYER_SLOT];
-}
 
 /* An object's speed set from the kernel's (speed, angle) result. */
 static inline void object_set_velocity(Object *o, AngleVelocity v)

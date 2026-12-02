@@ -110,7 +110,7 @@ uint8_t maria_object_probe_below_any(unsigned slot, int8_t down, uint8_t *depth)
  */
 static bool point_row(void)
 {
-    Object *she = her();
+    Object *she = maria();
     uint16_t address = POINT_ROW_FIRST;
     uint8_t progress = she->work_k;
     unsigned count;

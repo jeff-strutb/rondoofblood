@@ -80,7 +80,7 @@ void maria_death_frame(void)
         maria_read_columns();
         maria_floor_check(NULL);
         maria_land_on_floor();
-        if (!maria_animation_running())
+        if (!maria_animation_ended_after_tick())
             return;
         DISSOLVE_PHASE(o) = 0;
         DISSOLVE_CLOCK(o) = DISSOLVE_CLOCK_START;

@@ -15,5 +15,5 @@ void maria_death_objects(void)
 {
     maria_death_frame();
     (void)player_camera_frame();
-    maria_run_objects();
+    (void)maria_run_objects();
 }

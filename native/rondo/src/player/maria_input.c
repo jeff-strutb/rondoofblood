@@ -175,6 +175,16 @@ void maria_animation_set(uint8_t animation)
 }
 
 /*
+ * @routine 01DD:018 MariaVecSetAnimation ($A018; the stage's flow calls it for Maria)
+ * WHAT IT DOES: The table's entry for maria_animation_set.
+ * WAITS: no.
+ */
+void maria_set_animation(uint8_t animation)
+{
+    maria_animation_set(animation);
+}
+
+/*
  * @routine 01E0:187 MariaAnimationRunning
  * WHAT IT DOES: Steps the animation; says whether it has ended (the timer is $FF).
  * WAITS: no.

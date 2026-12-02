@@ -20,7 +20,7 @@
 
 enum {
     HALF_H = 5, HALF_W = 0x0C, FALL = 0x24, WORK_N = 0x0C, TURNS = 3, START_FRAME = 0x0B, TURN_FRAME = 0x0C,
-    STATE_START = 0, STATE_WALK = 1, STATE_LANDED = 2, STATE_LEAP = 3, STATE_TURNED = 4, STATE_STEP = 5, STATE_FALL_WALK = 6,
+    STATE_START = 0, STATE_WALKING = 1, STATE_LANDED = 2, STATE_LEAP = 3, STATE_TURNED = 4, STATE_STEP = 5, STATE_FALL_WALK = 6,
     BELOW_SCREEN = 1,                           /* Y high 1: past the bottom of the first screen down */
     ABOVE_SCREEN = 0xFF,                        /* Y high $FF: above the top */
     ROWS = 8,                                   /* how far below its feet it reads the ground */
@@ -85,7 +85,7 @@ static void kind2_drop(unsigned slot)
 {
     maria_set_velocity_y_from_table(slot, SPEED_Y_DROP);
     maria_object_start_animation(slot, ANIMATION_DROP);
-    g.objects[slot].state = STATE_WALK;
+    g.objects[slot].state = STATE_WALKING;
 }
 
 /*
@@ -389,7 +389,7 @@ void maria_kind2(unsigned slot)
     case STATE_START:
         kind2_start(slot);
         break;
-    case STATE_WALK:
+    case STATE_WALKING:
     case STATE_FALL_WALK:
         kind2_walk(slot);
         break;

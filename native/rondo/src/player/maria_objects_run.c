@@ -55,11 +55,12 @@ static void run_object_slot(unsigned slot)
  * WHAT IT DOES: A frame of her objects: her companions in slots 1 and 2, then the objects of slots 3 to 15.
  * WAITS: no.
  */
-void maria_run_objects(void)
+WaitRun maria_run_objects(void)
 {
     unsigned slot;
 
     maria_run_companions();
     for (slot = MARIA_FIRST_OBJECT_SLOT; slot != MARIA_OBJECTS_END; slot++)
         run_object_slot(slot);
+    return WAIT_DONE;
 }

@@ -17,7 +17,7 @@ enum {
     ITEM4_STEP_THROWN = 1,                      /* her step of item 4 at which kind 12 is let go */
     PLAYER_FRAME_HELD = 0x42,                   /* her frame in which kind 12 does not animate */
     /* kind 10 */
-    STATE_RISE = 1, STATE_TURN = 2, STATE_FALL = 3,
+    STATE_RISE = 1, STATE_TURN = 2, STATE_FALLING = 3,
     SEQ_WORK_N = 0x0D, SEQ_HALF_H = 6, SEQ_HALF_W = 0x0F, SEQ_DY = 3, SEQ_DX = 0x0F,
     SEQ_START_FRAME = 0x11, SEQ_STOP_FRAME = 0x47, SEQ_FLY_FRAME = 0x46, SEQ_LAST_FRAME = 0x12,
     SEQ_TIMER = 0x20, SEQ_FALL_LO = 0x24,
@@ -235,7 +235,7 @@ void maria_sequence_object(unsigned slot)
     case STATE_TURN:
         sequence_object_turn(slot);
         break;
-    case STATE_FALL:
+    case STATE_FALLING:
         sequence_object_fall(slot);
         break;
     default:

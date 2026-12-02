@@ -13,6 +13,7 @@
 #include <stdbool.h>
 #include <stdint.h>
 
+#include "player/maria.h"
 #include "player/player_terrain.h"
 
 /* ---- terrain: reads of the map around her (maria_e2_terrain.c) ----------------------------------------------------------- */
@@ -33,18 +34,10 @@ uint8_t maria_column_offset(unsigned column);
 
 /* ---- terrain: the five columns, the floor, the wall (the camera's contract too: player_terrain.h) -------------------------- */
 
-/* @routine 01E0:63F MariaReadColumns (the overlay's $A006; PlayerMoved in the camera when her overlay is resident): reads the five
-   columns $16 below her into g.column_hit, g.column_row and g.column_x. */
-void maria_read_columns(void);
+/* maria_read_columns (the overlay's $A006: reads the five columns $16 below her into g.column_hit, g.column_row and g.column_x),
+   maria_wall ($A021) and maria_floor ($A024) are table entries: declared once, in maria.h. */
 /* @routine 01E0:639 MariaReadColumnsHigh: the same read $0B below her. */
 void maria_read_columns_high(void);
-/* @routine 01E0:683 MariaWallPushed, 01E0:68A MariaWall (the overlay's $A021; PlayerWall in the camera when hers is resident):
-   does she run into a wall on `side` (0 right, 1 left). Same result as player_wall. */
-PlayerWallProbe maria_wall(uint8_t side);
-/* @routine 01E0:6E5 MariaFloor (the overlay's $A024; PlayerFloor in the camera when hers is resident): reads the five columns and,
-   with a floor under her, lifts her out of it (above the top of the map her Y becomes 0). True when she stands on a floor and is
-   not being pushed up through it. */
-bool maria_floor(void);
 /* @routine 01E0:5D8 MariaFloorOddScreen, 01E0:5DE MariaFloorCheck: after maria_read_columns, is there a floor under her and at
    which column (*column, 0 to 2; may be NULL). Clears the push's floor and lift bits in g.player_push as it goes. */
 bool maria_floor_check(uint8_t *column);
@@ -108,15 +101,16 @@ void maria_object_set_animation(unsigned slot, uint8_t animation);
 void maria_object_animation_tick(unsigned slot);
 /* @routine 01E4:58C MariaObjectAnimationRunning: steps the object's animation; true when it has ended (timer $FF). */
 bool maria_object_animation_running(unsigned slot);
-/* The same function, under the name area D2's files use. */
+/* The same function under the second name its callers use. */
 bool maria_object_animation_ended_after_tick(unsigned slot);
 /* @routine 01E1:2CB MariaObjectFallCapped: the object's Y speed made larger by its own pull (work_h low byte, work_i high byte),
    held at $0700. */
 void maria_object_fall_capped(unsigned slot);
 /* @routine 01E1:328 MariaObjectAgainstScroll: the object moved by the negative of this frame's scroll on both axes. */
 void maria_object_against_scroll(unsigned slot);
-/* @routine 01E1:361 MariaObjectApplyVelocity: the object moved by its speed, Y then X. */
-void maria_object_apply_velocity(unsigned slot);
+/* @routine 01E1:361 MariaObjectApplyVelocity: the object moved by its speed, Y then X. (The table entry $A01E,
+   maria_object_apply_velocity(void) in maria.h, moves slot 0 through this.) */
+void maria_object_move_by_velocity(unsigned slot);
 /* @routine 01E1:358 MariaObjectMove: the object moved against the scroll (unless the camera holds still), then by its speed. */
 void maria_object_move(unsigned slot);
 /* @routine 01E1:369 MariaObjectFacingVelocity: the object's X speed turned round when it faces left. */

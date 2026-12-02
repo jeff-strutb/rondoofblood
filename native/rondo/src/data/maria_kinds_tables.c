@@ -40,12 +40,12 @@ static uint8_t at(unsigned address)
     return image[address - base];
 }
 
-uint8_t maria_kind_table8(MariaKindTable table, unsigned index)
+uint8_t maria_kinds_table8(MariaKindsTable table, unsigned index)
 {
     return at(byte_at[table] + index);
 }
 
-uint16_t maria_kind_table16(MariaKindTable table, unsigned index)
+uint16_t maria_kinds_table16(MariaKindsTable table, unsigned index)
 {
     unsigned address = word_at[table - MKT_KIND15_START_SPEEDS_X] + 2 * index;
 

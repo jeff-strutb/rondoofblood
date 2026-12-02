@@ -33,7 +33,7 @@ static void attack_start(unsigned slot)
 
     maria_object_from_player(slot);
     maria_object_at_player(slot, START_ACROSS, START_DOWN_STANDING);
-    if (her()->state == MARIA_STATE_CROUCH)
+    if (maria()->state == MARIA_STATE_CROUCH)
         maria_object_at_player(slot, START_ACROSS, START_DOWN_CROUCHING);
     o->hitbox_half_h = ATTACK_HALF;
     o->hitbox_half_w = ATTACK_HALF;
@@ -86,7 +86,7 @@ static void attack_fall(unsigned slot)
         object_clear(slot);
         return;
     }
-    maria_object_apply_velocity(slot);
+    maria_object_move_by_velocity(slot);
     maria_object_fall_capped(slot);
     if (!maria_object_animation_ended_after_tick(slot))
         return;
@@ -105,7 +105,7 @@ static void attack_fall(unsigned slot)
 static void attack_return(unsigned slot)
 {
     Object *o = &g.objects[slot];
-    Object *she = her();
+    Object *she = maria();
     uint16_t her_x = (uint16_t)(she->x_hi << 8 | she->x_lo);
     uint16_t aim_y = (uint16_t)((she->y_hi << 8 | she->y_lo) + (uint16_t)(int16_t)(int8_t)she->hitbox_dy);
 
@@ -113,7 +113,7 @@ static void attack_return(unsigned slot)
         object_clear(slot);
         return;
     }
-    maria_object_apply_velocity(slot);
+    maria_object_move_by_velocity(slot);
     maria_object_animation_tick(slot);
     if (she->state != MARIA_STATE_CROUCH)
         aim_y = (uint16_t)(aim_y - RETURN_STANDING_UP);
@@ -150,11 +150,11 @@ void maria_attack_object(unsigned slot)
 static void item5_start(unsigned slot)
 {
     Object *o = &g.objects[slot];
-    uint8_t facing = her()->facing_left;
+    uint8_t facing = maria()->facing_left;
 
     if (slot == ITEM5_FIRST || slot == ITEM5_SECOND) {
         g.objects[slot + 1].kind = KIND_ITEM5;
-        her()->facing_left = (uint8_t)((facing ^ 0x01) & 0x01);
+        maria()->facing_left = (uint8_t)((facing ^ 0x01) & 0x01);
     }
     attack_start(slot);
     maria_set_velocity_x_from_table(slot, ITEM5_VX_ENTRY);
@@ -163,7 +163,7 @@ static void item5_start(unsigned slot)
     OBJECT_FALL_LO(o) = (uint8_t)ITEM5_FALL;
     OBJECT_FALL_HI(o) = (uint8_t)(ITEM5_FALL >> 8);
     o->sprite_attr = ITEM5_ATTRIBUTE;
-    her()->facing_left = facing;
+    maria()->facing_left = facing;
 }
 
 /*

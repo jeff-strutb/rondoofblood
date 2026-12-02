@@ -40,10 +40,10 @@ void maria_object_at_player_place(unsigned slot)
 {
     Object *o = &g.objects[slot];
 
-    o->x_lo = her()->x_lo;
-    o->x_hi = her()->x_hi;
-    o->y_lo = her()->y_lo;
-    o->y_hi = her()->y_hi;
+    o->x_lo = maria()->x_lo;
+    o->x_hi = maria()->x_hi;
+    o->y_lo = maria()->y_lo;
+    o->y_hi = maria()->y_hi;
 }
 
 /*
@@ -63,7 +63,7 @@ void maria_object_at_player_place(unsigned slot)
 static void companion_kind1(unsigned slot)
 {
     Object *o = &g.objects[slot];
-    Object *she = her();
+    Object *she = maria();
     uint8_t index;
     unsigned sum, high;
 
@@ -88,7 +88,7 @@ static void companion_kind1(unsigned slot)
     }
     if (o->anim_timer != 0 && --o->anim_timer != 0)
         return;
-    maria_object_animation_set(slot, COMPANION_ANIMATION);
+    maria_object_set_animation(slot, COMPANION_ANIMATION);
     o->sprite_set = MARIA_SPRITE_SET_COMPANION;
     o->state++;
     index = (uint8_t)((g.frame_tick & 0x02) | (uint8_t)(slot - 1));
@@ -116,12 +116,12 @@ static void companion_kind3(unsigned slot)
 {
     Object *o = &g.objects[slot];
 
-    if (her()->state == MARIA_STATE_HURT) {
+    if (maria()->state == MARIA_STATE_HURT) {
         object_clear(slot);
         return;
     }
     if (o->state == 0) {
-        maria_object_take_flip(slot);
+        maria_object_take2fe8(slot);
         maria_object_at_player_place(slot);
         o->sprite_set = KIND3_SPRITE_SET;
         o->frame = KIND3_FRAME;
@@ -146,7 +146,7 @@ static void companion_kind4(unsigned slot)
 {
     Object *o = &g.objects[slot];
 
-    if (her()->state == MARIA_STATE_HURT) {
+    if (maria()->state == MARIA_STATE_HURT) {
         object_clear(slot);
         return;
     }
@@ -155,7 +155,7 @@ static void companion_kind4(unsigned slot)
         maria_object_mark_on(slot);
         maria_object_place_by_state(slot);
         o->sprite_set = KIND4_SPRITE_SET;
-        maria_object_animation_set(slot, KIND4_ANIMATION);
+        maria_object_set_animation(slot, KIND4_ANIMATION);
         maria_object_next_state(slot);
         return;
     }

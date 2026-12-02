@@ -255,10 +255,20 @@ void maria_object_against_scroll(unsigned slot)
  * WHAT IT DOES: Moves an object by its speed, Y then X.
  * WAITS: no.
  */
-void maria_object_apply_velocity(unsigned slot)
+void maria_object_move_by_velocity(unsigned slot)
 {
     object_apply_velocity_y(slot);
     object_apply_velocity_x(slot);
+}
+
+/*
+ * @routine 01DD:01E MariaVecObjectApplyVelocity ($A01E; the stage's flow calls it for Maria herself)
+ * WHAT IT DOES: Moves Maria (slot 0) by her velocity, Y then X, as maria_object_move_by_velocity does for a slot.
+ * WAITS: no.
+ */
+void maria_object_apply_velocity(void)
+{
+    maria_object_move_by_velocity(PLAYER_SLOT);
 }
 
 /*
@@ -270,7 +280,7 @@ void maria_object_move(unsigned slot)
 {
     if (g.camera_mode != CAMERA_HOLDS_STILL)
         maria_object_against_scroll(slot);
-    maria_object_apply_velocity(slot);
+    maria_object_move_by_velocity(slot);
 }
 
 /*

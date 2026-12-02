@@ -2,8 +2,8 @@
  * maria_air.h: Maria in the air and on a ledge, her attack and item crash, and item 4's state (maria_air.c, maria_climb.c,
  * maria_attack.c, maria_item4.c). The twin of player_air.h, with her own numbers, tables and routines.
  *
- * What these files call that other areas of player/ own is declared at the end, under "wanted": each is named as the record
- * names it (MariaStand -> maria_stand); the owner's header must agree.
+ * What these files call that other areas of player/ own is declared once, by the owner's header, which this one includes: each
+ * is named as the record names it (MariaStand -> maria_stand).
  */
 #ifndef RONDO_MARIA_AIR_H
 #define RONDO_MARIA_AIR_H
@@ -11,6 +11,10 @@
 #include <stdbool.h>
 #include <stdint.h>
 
+#include "player/maria_e2.h"
+#include "player/maria_input.h"
+#include "player/maria_state.h"
+#include "player/maria_twins.h"
 #include "system/state.h"
 
 /* Item 4's use of her object's work_d (the record's OBJ_FLASH_FRAMES): the rows of its tiles copied so far (0 to $20). It is
@@ -169,25 +173,5 @@ void maria_item4_air(void);
 void maria_item4_end(void);
 /* @routine 01E0:0DA MariaItem4Cancel: button II pressed with the item direction held. */
 bool maria_item4_cancel(void);
-
-/* ---- wanted from the other areas of Maria (each declared by its owner too; the prototypes agree) ---- */
-/* A (maria_frame.c, maria_stand.c, maria_ground.c) */
-void maria_stand(void);                         /* MariaStand: state 0, step 0, standing */
-void maria_to_fall(void);                       /* MariaToFall: state 4, her fall begun */
-void maria_stop_moving(void);                   /* MariaStopMoving: no speed along Y and X */
-void maria_stop_x(void);                        /* MariaStopX: no speed along X (the record's MariaStopX of maria_frame.c) */
-void maria_clear_slot5_as_kind9(void);          /* MariaClearSlot5AsKind9: slot 5 emptied as kind 9 (item 4's end) */
-void maria_replace_slots_one_two_kind5(void);   /* MariaReplaceSlotsOneTwoKind5 */
-void maria_check_bit3_under(void);              /* MariaCheckBit3Under: the burst when a column under her reads bit 3 */
-/* E1 (richter_state.c's Maria twins) */
-void maria_pad_forces_off(void);                /* MariaPadForcesOff */
-void maria_air_turn(void);                      /* MariaAirTurn */
-bool maria_on_marked_floor(void);               /* MariaOnMarkedFloor: the floor under her is marked */
-void maria_start_hit_script(uint8_t script);    /* MariaStartHitScript */
-/* E1 (player_input.c's Maria code, maria_input.h): maria_animation_set / _tick / _wait / _ended_after_tick,
-   maria_note_item_press, maria_try_item_crash, maria_use_item, maria_use_item_from_throw, maria_clear_pad_overrides.
-   E2 (maria_e2.h): maria_read_columns, maria_floor_check, maria_solid_under_column, maria_has_no_footing, maria_land_on_floor,
-   maria_lift_by_column, maria_marked_above, maria_read_below / _on_screen / _under_feet, maria_column_offset, maria_jump_pressed,
-   maria_ladder_check, maria_claim_slots_b. The kernel's walls (player_camera_internal.h): player_wall_left, player_wall_right. */
 
 #endif

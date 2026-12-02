@@ -6,8 +6,9 @@
  * (maria_objects*.c). The stage's flow picks her or Richter by g.character; that choice is the integrator's, not made here.
  *
  * Each declaration names the area that writes it (A state, B air, C hurt, D objects, E1/E2 twins of Richter's routines).
- * A routine of an area whose header is not in the tree yet is declared here under its owner's name; the owner's own header
- * must agree with it.
+ * These fifteen are the only declarations of the table's entries: the owners' headers include this one and do not declare
+ * them again. A routine of the same name that takes a slot is another function with its own name (see
+ * maria_object_move_by_velocity in maria_e2.h).
  */
 #ifndef RONDO_MARIA_H
 #define RONDO_MARIA_H
@@ -46,7 +47,7 @@ void maria_set_animation(uint8_t animation);
    next step. False when stopped. Area E1. */
 bool maria_animation_tick(void);
 /* @routine 01DD:01E MariaVecObjectApplyVelocity ($A01E, MariaObjectApplyVelocity at $C361): moves Maria (slot 0, as the stage's
-   flow calls it) by her velocity, Y then X. Her own objects move through the object area's version that takes a slot. Area E2/D1. */
+   flow calls it) by her velocity, Y then X: maria_object_move_by_velocity(PLAYER_SLOT). Area E2. */
 void maria_object_apply_velocity(void);
 /* @routine 01DD:021 MariaVecWall ($A021, MariaWall at $BE8A): does she run into a wall on `side` (0 right, 1 left): the camera's
    probe, with the contract of player_wall (player_terrain.h). Area E2. */

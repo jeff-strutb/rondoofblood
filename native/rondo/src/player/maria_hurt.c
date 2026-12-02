@@ -668,7 +668,7 @@ static void hurt_down_step(void)
         hurt_hold_frame();
         return;
     }
-    if (maria_animation_running())
+    if (maria_animation_ended_after_tick())
         maria_stand();
 }
 

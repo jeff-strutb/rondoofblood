@@ -139,25 +139,26 @@ void maria_start_hit_script(uint8_t script)
  * @routine 01DD:02A MariaApplyMoveAndPush
  * WHAT IT DOES: After her move, unless she may go above the map (g.may_leave_top not zero, when it does nothing): reads the
  * five columns under her and, if none of the first three is solid or a floor, lets a push on the floor lift her by the push's
- * depth (g.player_field_ca), which is then cleared.
+ * depth (g.player_field_ca), which is then cleared. (The table entry $A027: the stage's flow takes the WaitRun.)
  * WAITS: no.
  */
-void maria_apply_move_and_push(void)
+WaitRun maria_apply_move_and_push(void)
 {
     unsigned column;
 
     if (g.may_leave_top != 0)
-        return;
+        return WAIT_DONE;
     maria_read_columns();
     for (column = 0; column < FLOOR_COLUMNS; column++) {
         if (g.column_hit[column] & TILE_FLOOR_BITS)
-            return;
+            return WAIT_DONE;
     }
     if (!(g.player_push & PUSH_ON_FLOOR))
-        return;
+        return WAIT_DONE;
     g.column_row[0] = g.player_field_ca;
     maria_lift_by_column(0);
     g.player_field_ca = 0;
+    return WAIT_DONE;
 }
 
 /*

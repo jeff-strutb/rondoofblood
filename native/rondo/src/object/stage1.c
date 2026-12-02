@@ -38,6 +38,7 @@ static void dispatch(unsigned slot)
     case 0x25: object_kind_25(slot); break;
     case 0x26: object_kind_26(slot); break;
     case 0x27: object_kind_27(slot); break;
+    case 0x28: object_kind_28(slot); break;
     case 0x2C: object_kind_2c(slot); break;
     default: unconverted(slot); break;
     }

@@ -107,6 +107,10 @@ uint8_t boss_random_script(unsigned pick);
 uint8_t boss_mark(unsigned index);
 uint8_t boss_mark_script(unsigned index);
 
+/* ---- kind $28 (025C:5F8): the entry by the followed object's mode (a frame, or bit 7 and a list number) and the list ---- */
+uint8_t kind28_entry(uint8_t mode);
+const uint8_t *kind28_list(unsigned list);
+
 /* ---- the object stream ---- */
 /* The stage overlay's record for a stage section (SetUpObjectsBody): where its stream starts in the stream banks, the axis the
    level runs along (1 vertical, 2 horizontal with a fixed height) and whether the events' flags are cleared. */

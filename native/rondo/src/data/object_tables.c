@@ -338,3 +338,17 @@ const uint8_t *boss_list(BossList which)
     }
     return object_bytes(BOSS_LIST_SPIN);
 }
+
+/* ---- kind $28, the boss's follower (025C:5F8 FollowObject19ThenStepListByMode) ---- */
+#define KIND28_ENTRIES 0xBE33u          /* by the followed object's work_i: a frame, or bit 7 set and a list number in the low nibble */
+#define KIND28_LISTS 0xBE3Cu            /* words: the animation lists, by list number */
+
+uint8_t kind28_entry(uint8_t mode)
+{
+    return object_bytes(KIND28_ENTRIES)[mode];
+}
+
+const uint8_t *kind28_list(unsigned list)
+{
+    return list_by_word(KIND28_LISTS, list);
+}

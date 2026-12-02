@@ -204,3 +204,34 @@ void object_kind_2c(unsigned slot)
     if (g.objects[0].x_lo >= 0xC0)
         g.objects[0].x_lo = 0xBF;
 }
+
+/*
+ * @routine 025C:5F8 FollowObject19ThenStepListByMode
+ * WHAT IT DOES: In state 0 loads the record. Later it takes the place of slot $19 (the boss), restarts its animation when slot $19's
+ * work_i (its mode) changed, and shows a frame by that mode: from the overlay's table when the entry is below $80, otherwise by
+ * stepping the list the entry names (its low nibble).
+ * WAITS: no.
+ */
+void object_kind_28(unsigned slot)
+{
+    Object *o = &g.objects[slot];
+    uint8_t mode, entry;
+
+    if (o->state == 0) {
+        object_load_record(slot);
+        return;
+    }
+    object_copy_place(0x19, slot);
+    mode = g.objects[0x19].work_i;
+    if (mode != o->work_d) {
+        o->anim_step = 0;
+        o->anim_timer = 0;
+    }
+    o->work_d = mode;
+    entry = kind28_entry(mode);
+    if ((entry & 0x80) == 0) {
+        o->frame = entry;
+        return;
+    }
+    (void)object_step_frames(slot, kind28_list(entry & 0x0F));
+}

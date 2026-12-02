@@ -30,6 +30,19 @@ typedef enum Stage2ATable {
     S2A_LIST_FOLLOW,            /* kind $32's lists and the speeds it takes on landing */
     S2A_LAND_SPEEDS,
     S2A_LIST_COUNT_OUT,
+    S2A_LIST_SWAY,              /* kind $24's lists, speeds and orders */
+    S2A_SWAY_SPEEDS,
+    S2A_ATTACK_ORDER,
+    S2A_LIST_DROP_THREE,
+    S2A_LIST_SOUND_AT_NINE,
+    S2A_DRIP_TIMES,
+    S2A_DRIP_SPEEDS,
+    S2A_LIST_FOLLOW_BELOW,      /* kind $25's list */
+    S2A_WATER_LEVELS,           /* and its water levels, a word each by the distance and count */
+    S2A_LAUNCH_ANGLES,          /* kind $43's angles by start argument */
+    S2A_LIST_FLY,
+    S2A_LIST_CLEAR,
+    S2A_LIST_STEP_46,           /* kind $46's list */
     S2A_TABLE_COUNT
 } Stage2ATable;
 

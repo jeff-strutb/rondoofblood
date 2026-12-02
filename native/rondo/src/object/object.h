@@ -52,6 +52,9 @@ void object_start_at_place(uint8_t kind, unsigned from, unsigned to);
    ended by a hold of 0; an ended list starts over from nothing. */
 FrameStep object_step_frames(unsigned slot, const uint8_t *list);
 
+/* @routine 0045:640 SetVelocityFromAngle: the object's velocity (8.8) along `angle` at `speed`. */
+void object_set_velocity_from_angle(Object *o, uint8_t angle, uint16_t speed);
+
 /* @routine 0047:3C8 FindFreeSlotFrom30, 0047:3DB FindFreeSlotFrom20, 0047:3DF FindFreeSlotFrom50: the first slot in
    [first, end) with no kind, emptied; -1 when there is none. The original's three ranges: 0x30-0x3F, 0x20-0x3F, 0x50-0x53. */
 int object_find_free(unsigned first, unsigned end);

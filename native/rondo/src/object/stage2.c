@@ -49,11 +49,17 @@ static void dispatch(unsigned slot)
     /* slice A: the kinds of the objects' overlay at 051B to 051C */
     case 0x21: stage2_kind_21(slot); break;
     case 0x22: stage2_kind_22(slot); break;
+    case 0x24: stage2_kind_24(slot); break;
+    case 0x25: stage2_kind_25(slot); break;
     case 0x30: stage2_kind_30(slot); break;
     case 0x31: stage2_kind_31(slot); break;
     case 0x32: stage2_kind_32(slot); break;
     case 0x33: stage2_kind_33(slot); break;
     case 0x3D: stage2_kind_3d(slot); break;
+    case 0x43: stage2_kind_43(slot); break;
+    case 0x45: stage2_kind_45(slot); break;
+    case 0x46: stage2_kind_46(slot); break;
+    case 0x48: stage2_kind_48(slot); break;
     /* the overlay's empty handler (the table names $ABDA) */
     case 0x14: case 0x15: case 0x16: case 0x18: case 0x23: case 0x26:
     case 0x36: case 0x37: case 0x38: case 0x39: case 0x47:

@@ -26,6 +26,19 @@ static const uint16_t places[S2A_TABLE_COUNT] = {
     [S2A_LIST_FOLLOW] = 0xB819u,
     [S2A_LAND_SPEEDS] = 0xB83Au,
     [S2A_LIST_COUNT_OUT] = 0xB86Cu,
+    [S2A_LIST_SWAY] = 0xB950u,
+    [S2A_SWAY_SPEEDS] = 0xB961u,
+    [S2A_ATTACK_ORDER] = 0xB99Du,
+    [S2A_LIST_DROP_THREE] = 0xBA06u,
+    [S2A_LIST_SOUND_AT_NINE] = 0xBA59u,
+    [S2A_DRIP_TIMES] = 0xBB11u,
+    [S2A_DRIP_SPEEDS] = 0xBB19u,
+    [S2A_LIST_FOLLOW_BELOW] = 0xBB67u,
+    [S2A_WATER_LEVELS] = 0xBBB1u,
+    [S2A_LAUNCH_ANGLES] = 0xBC2Bu,
+    [S2A_LIST_FLY] = 0xBC6Cu,
+    [S2A_LIST_CLEAR] = 0xBC86u,
+    [S2A_LIST_STEP_46] = 0xBCFEu,
 };
 
 const uint8_t *stage2_a_bytes(Stage2ATable table)

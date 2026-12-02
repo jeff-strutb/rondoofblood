@@ -46,16 +46,4 @@ uint8_t hud_tile_row_value(unsigned row, unsigned entry);
 uint16_t hud_boss_flash_cell(unsigned index);
 uint8_t hud_boss_flash_mask(unsigned step);
 
-/* The walks of a cleared stage, by route (0 or 1): the scroll's X step (high byte: 1 right, $FF left), what the player's X
-   gets each frame, and the player's X the walks stop at (`index` 0 to 7: [0 + route] the walk-out scroll's, [2 + route]
-   the walk back's, [4 + route] the mark the player walks to, [6 + route] the walk-out's). */
-uint8_t hud_walk_scroll_step(unsigned route);
-uint8_t hud_walk_player_step(unsigned route);
-uint8_t hud_walk_stop_x(unsigned index);
-
-/* The player's frame at a start by character (`character` 0 or 1), and the stage's section record by the step through the
-   stage (`step`; zField82 indexes it). */
-uint8_t hud_start_frame(unsigned character);
-uint8_t hud_section_order(unsigned step);
-
 #endif

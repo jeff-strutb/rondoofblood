@@ -1193,3 +1193,45 @@ Over these recordings:
   of: the recording spends a few frames there (9 of the original's
   palettes in view) and its dump is in the next room. Its packed count is
   still not measured.
+
+### 18.2 The room converter, proved
+
+`tools/snes/assets/room.py` converts a room (stage, step, entry): the
+screens of the step's map inside the entry record's limits, their tiles,
+palettes packed by palette entry (a tile's set is the (palette, index)
+pairs of its pixels, not their colours, so a later colour write can be
+carried; the entry map is written out), and a map of 32 by 32 words a
+screen. `tools/snes/roomcheck.py` shows it on bsnes at a dump's camera and
+compares with the original's picture as `bgcheck.py` does.
+
+Proof, run over every room dump with no raster effect and the background
+on (144; 70 more have a raster effect and are not proved by this tool):
+
+- 114 differ in 0 pixels with the patterns and colours taken from the
+  dump (6,778,011 pixels compared); 84 of those also from the disc alone.
+  The four section starts of 9.1 give the same counts as before. Re-run
+  here on five dumps.
+- In 24 the differing pixels are all in places where the tilemap holds a
+  word that is in none of the stage's blocks: the game wrote it there
+  itself (objects drawn into the background). The converter is not at
+  fault; the port's logic has to make those writes to the SNES map.
+- The other six are not conversions that failed: a shot taken with the
+  display off in mid change; a room not drawn where the camera stands
+  (stage $0C entry 1, camera mode $0D, cause not found); a view needing 9
+  palettes, more than the test cartridge shows; a view outside the
+  record's limits after play changed them; a second-route stage the loader
+  model does not load; a dump outside stage play.
+
+Palettes by entry, over 124 rooms: never fewer than by colour. Over 7:
+stage $02 step 1 entries 1, 3, 4 and 6 (8, 9, 8, 9; all 7 by colour),
+stage $02 step 0 entry 0 (9; 4 by colour) and stage $06 step 1 entry 3
+(10; 9 by colour), the last two with views the record alone does not
+give. So packing by entry everywhere costs palettes those rooms do not
+have: by entry only for the entries a room's scripts change, by colour
+for the rest, is the next refinement, and needs the palette scripts read.
+
+Corrections to section 18: entry 1 of stage $06 step 0 has X 3 to 8 and Y
+limits 3 to 3 with a start on row 1 and camera mode $08, so its view is
+not the record's rectangle and the "second room" counted there is not
+settled either way. Stage $0A step 1 entries 1 and 4 have no screen in
+their rectangle (mode $16).

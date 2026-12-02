@@ -234,3 +234,19 @@ unsigned stage_copy_list_address(const uint8_t *bank, uint8_t list)
 {
     return effect_word(bank, COPY_LISTS + (uint8_t)(list << 1));
 }
+
+/* ---- the per-stage tables of the stage start (stage_start.c): where each stage's overlay keeps its section tables. The code is the same
+   in every stage overlay (src/rondo/system/stage_start.c, stage_lists.c, stage_entry.c, stage_vram_runs.c, stage_start_stages.c); the tables
+   follow it at the addresses each overlay's copy names. ---- */
+StageTables stage_tables(uint8_t stage)
+{
+    static const StageTables first = { 0x9B86u, 0x9B8Eu, 0x9B90u, 0x9B98u, 0x9BA0u, 0x9BC2u };    /* stage 1 (024E, 024F) */
+    static const StageTables second = { 0x9C12u, 0x9C1Au, 0x9C20u, 0x9C28u, 0x9C30u, 0x9C71u };   /* stage 2 (050D, 050E, 050F) */
+
+    switch (stage & 0xBFu) {                    /* the second route's bit does not change the overlay */
+    case 2:
+        return second;
+    default:
+        return first;                           /* the other stages' tables are not read yet: the first's, as the stage 1 flow had them */
+    }
+}

@@ -7,6 +7,7 @@
 #include <stdio.h>
 
 #include "audio/audio.h"
+#include "data/system_tables.h"
 #include "system/pad.h"
 #include "system/reset.h"
 #include "system/stage.h"
@@ -14,7 +15,6 @@
 #include "video/video.h"
 
 #define FORCED_WALK_PADS 0x833Eu        /* the forced pad of a forced walk, by the side the player faces: $80 then $20 */
-#define SECTION_ORDER 0x9B90u           /* the section record by the step through the stage */
 #define SOUND_FADE 0xFE
 #define SOUND_STOP 0xFF
 #define STAGE_BOSS 0x10
@@ -51,7 +51,7 @@ void stage_scroll_speeds_off(void)
 /* @routine 024D:66A StageSectionNext: the stage on to its next section: g.stage_field_82 counted on and g.stage_field_83 from the order. */
 void stage_section_next(void)
 {
-    const uint8_t *order = stage_at(SECTION_ORDER);
+    const uint8_t *order = stage_at(stage_tables(g.stage).order);
 
     g.stage_field_82++;
     if (order)

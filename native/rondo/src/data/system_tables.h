@@ -62,4 +62,12 @@ const uint8_t *stage_channel_list(const uint8_t *bank, uint8_t list);
 const uint8_t *stage_vram_list(const uint8_t *bank, uint8_t number);
 unsigned stage_copy_list_address(const uint8_t *bank, uint8_t list);
 
+/* Where a stage's overlay keeps the section tables the stage start reads (addresses in the overlay, run at $8000): the list channel's list by
+   section, the section scripts (two a section), the section order, the records of the stage lists, the VRAM runs' lists, and the entry
+   records. */
+typedef struct StageTables {
+    uint16_t lists, scripts, order, records, vram_runs, entries;
+} StageTables;
+StageTables stage_tables(uint8_t stage);
+
 #endif

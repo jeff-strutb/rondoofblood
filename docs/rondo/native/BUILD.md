@@ -710,3 +710,7 @@ Merged (`f4f9d761`; `object/` and `object_tables` equal the branch). Headless an
 
 Merged (`126878da`, 40 files, 10,416 lines) and reverted. Compile: **0 errors, 0 warnings** on the headless and Linux builds (`ninja -k 0`). **The link fails** with 11 undefined symbols: `stage_tile_read` (8 uses, `player_terrain.c`), `stage_clear_bit_rows` (3), `scroll_y_from_level_word` (2), `fade_and_stop_sound` (2), `start_debris_burst`, `stage_tile_block_page`, `stage_tile_attribute`, `stage_camera_mode_other`, `scroll_speeds_from_bands`, `scroll_speeds_clear`.
 `npce-find-hardware` `0 nothing found`; `data_check.py` PASS (`0 found`); harness build exit 0 (28 native files). Run not reached (no executable).
+
+### Stage 6: the boss kind `$27` (`n-object`, `0f16c37b`), 2026-12-02
+
+Merged (`a93f2977`; `object/` and `object_tables` equal the branch). Headless and Linux builds: exit 0, 0 warnings. `npce-find-hardware` `0 nothing found`; `data_check.py` PASS (`0 found`). Harness (`build.py` exit 0): proof 6, math 128214, sound 1494/1494, system+video+menu+hud `234644 cases in 31 units: 234644 pass`. Run with Run at 7000 (7700 updates): the `object kind $27` stand-in line is gone.

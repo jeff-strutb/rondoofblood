@@ -12,6 +12,7 @@
  * data/maria_hurt_tables.h.
  */
 #include <stdbool.h>
+#include <stddef.h>
 #include <stdint.h>
 
 #include "audio/audio.h"

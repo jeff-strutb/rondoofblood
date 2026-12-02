@@ -6,6 +6,7 @@
  * stage's field 89 says it is over. Richter's death flies apart in pieces (player_death.c); hers does not.
  */
 #include <stdbool.h>
+#include <stddef.h>
 #include <stdint.h>
 
 #include "player/maria_hurt.h"

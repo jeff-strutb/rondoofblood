@@ -161,8 +161,6 @@ static WaitRun run_command(const CutsceneScene *s, unsigned command, bool *advan
     unsigned object;
 
     *advance = true;
-    if (s->command != 0 && s->command(command, script))
-        return WAIT_DONE;
     switch (command) {
     case COMMAND_START_LIST_AND_CLEAR:
         if (!clearing) {
@@ -239,6 +237,8 @@ static WaitRun run_command(const CutsceneScene *s, unsigned command, bool *advan
         g.scroll_y_hi[0] = (uint8_t)(script[OPERAND] & 0x0F);
         break;
     default:
+        if (s->command != 0)
+            (void)s->command(command, script);
         break;
     }
     return WAIT_DONE;
@@ -262,8 +262,7 @@ static WaitRun script_step(const CutsceneScene *s)
             return WAIT_ON;
         if (!advance)
             return WAIT_DONE;
-        /* The length is that of the command the script is at now: a branch has moved it. */
-        script += cutscene_command_length(s->scene, script[0]);
+        script += cutscene_command_length(s->scene, command);
     }
 }
 

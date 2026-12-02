@@ -6,6 +6,7 @@
 #include <stdio.h>
 
 #include "object/object.h"
+#include "object/gate.h"
 #include "object/stage2.h"
 #include "object/stage2_a.h"
 #include "object/stage2_b.h"
@@ -44,6 +45,8 @@ static void dispatch(unsigned slot)
     case 0x0C: case 0x0D: case 0x0E: case 0x0F: case 0x10: case 0x11: case 0x12: case 0x13:
         item_run_state(slot, stage1_item_effect, stage1_item_flash_end);
         break;
+    case 0x17: stage2_kind_17(slot); break;
+    case 0x19: object_kind_19(slot); break;
     case 0x1A: item_start_thrown(slot); break;
     case 0x1B: case 0x1C: case 0x1D: case 0x1E: object_kind_debris(slot); break;
     case 0x1F: item_score_marker(slot); break;

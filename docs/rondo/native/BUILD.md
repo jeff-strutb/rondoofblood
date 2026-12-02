@@ -836,3 +836,7 @@ Right (8800-9100): x `$43` to `$BF` at `vx $0140`, walk frames `$04`-`$0B`, floo
 ### Stage palette effects and list channels (`n-kernel`, `c9d112e9`), 2026-12-02
 
 Merged (`stage_effects.c`, `stage_channels.c`). Headless and Linux builds 0 warnings; finder 0; `data_check.py` PASS. Linux run to update 7400 (Run at 7000): exit 0; sky pixels `000024` (blue; before: black). Shot `stage1-palette-7399.ppm` in the notes folder.
+
+### Walk/door arms (`n-kernel`, `406ad69e`), 2026-12-02
+
+Merged. Three builds 0 warnings; finder 0; `data_check.py` PASS. Palette at update 7399: entries 0..15 `000 000 001 002 003 004 005 006 007 000 001 001 001 040 080 082` (as expected); 256..271 and 368..383 in `stage1-palette-7399.txt`; shot `stage1-8700.ppm` (notes folder).

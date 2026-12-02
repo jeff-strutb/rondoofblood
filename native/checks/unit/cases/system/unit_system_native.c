@@ -4,6 +4,7 @@
 #include <stdint.h>
 
 #include "system/channels.h"
+#include "system/layers.h"
 #include "system/mode.h"
 #include "system/state.h"
 
@@ -74,4 +75,25 @@ void native_script_set(const uint32_t *in, uint32_t *out)
 void native_script_sole(const uint32_t *in, uint32_t *out)
 {
     out[0] = script_slot_start_sole((uint8_t)in[1], (uint8_t)in[0]);
+}
+
+void native_scroll_speeds_clear(const uint32_t *in, uint32_t *out)
+{
+    (void)in;
+    (void)out;
+    scroll_speeds_clear();
+}
+
+void native_scroll_speeds_from_bands(const uint32_t *in, uint32_t *out)
+{
+    (void)in;
+    (void)out;
+    scroll_speeds_from_bands();
+}
+
+void native_scroll_y_from_level_word(const uint32_t *in, uint32_t *out)
+{
+    (void)in;
+    (void)out;
+    scroll_y_from_level_word();
 }

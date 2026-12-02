@@ -28,11 +28,8 @@ WaitRun player_objects(void);
 /* @routine 01BB:08C RichterApplyMoveAndPush ($A027, 6B:$80A0 the play step's last call): re-reads his columns and lets a push on
    the floor lift him. */
 WaitRun player_move(void);
-/* @routine 01BB:003 RichterStart ($A003, RichterVecStart): starts him by g.stage_start (0 restart, 1 next stage, 3 from a main
-   stage): new game's item and hearts, health, work bytes cleared, stand, animation sound. */
-void player_start(void);
-/* @routine 024D:0CB PlayerStageStart (ResetStageVariables, player_stage_start.c): while the game runs, clears the random
-   bytes and the work bytes of the stage (the stage calls it after player_start). */
+/* @routine 024D:0CB PlayerStageStart (RichterStart at $A003): starts him for the stage by g.stage_start (0 restart, 1 next stage,
+   3 from a main stage): item, hearts, health, work bytes, stand. */
 void player_stage_start(void);
 /* @routine RichterLeapClearingOthers ($A00C): the death leap: slots 1 to 15 cleared, the sound and scripts started, the leap's
    speed by his facing, the leap animation. */
@@ -47,8 +44,7 @@ void player_clear_others_keep_whip(void);
 void player_animation_set(uint8_t animation);
 /* @routine RichterAnimationTick ($A01B): counts the frame on show down, moving on to the next step. False when stopped. */
 bool player_animation_tick(void);
-/* @routine RichterObjectApplyVelocity ($A01E): moves Richter (slot 0, as the stage's flow calls it) by his velocity, Y then X.
-   His own objects move through player_objects.c's version that takes a slot. */
+/* @routine RichterObjectApplyVelocity ($A01E): moves slot 0 by its velocity, Y then X. */
 void player_object_apply_velocity(void);
 
 #endif

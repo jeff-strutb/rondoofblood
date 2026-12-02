@@ -130,27 +130,14 @@ uint8_t menu_stage_select_voice(unsigned character)
 
 /* ---- the palette effects' tables ---- */
 
-/* A read outside the effect overlay (the stage's own effect code runs with other tables than the title's: its lists are not
-   these): said once, and answered with zeros, so a frame of the title's effects over a stage's slots does nothing. */
-static uint8_t outside[512];
-
-static bool effect_inside(unsigned address)
-{
-    static bool said;
-
-    if (address >= BASE && address - BASE < OVERLAY_BYTES - EFFECT_BASE)
-        return true;
-    if (!said) {
-        said = true;
-        fprintf(stderr, "menu: a read outside the effect overlay\n");
-    }
-    return false;
-}
-
 static uint8_t effect8(unsigned address)
 {
     menu_tables_load();
-    return effect_inside(address) ? overlay[EFFECT_BASE + address - BASE] : 0;
+    if (address < BASE || address - BASE >= OVERLAY_BYTES - EFFECT_BASE) {
+        fprintf(stderr, "menu: a read outside the effect overlay\n");
+        exit(1);
+    }
+    return overlay[EFFECT_BASE + address - BASE];
 }
 
 static unsigned effect16(unsigned address)
@@ -160,8 +147,8 @@ static unsigned effect16(unsigned address)
 
 static const uint8_t *effect_at(unsigned address)
 {
-    menu_tables_load();
-    return effect_inside(address) ? &overlay[EFFECT_BASE + address - BASE] : outside;
+    effect8(address);
+    return &overlay[EFFECT_BASE + address - BASE];
 }
 
 /* The list a number names: a word of the table at `negative` (top bit set) or of the table the word at `pointer`

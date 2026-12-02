@@ -126,3 +126,12 @@ uint8_t stage_mask_offset(const uint8_t *overlay, unsigned index)
 {
     return overlay_byte(overlay, MASK_OFFSETS_AT + index);
 }
+
+/* ---- the stage's screen-flash object (the four step routines of system/stage_flash.c): two tables of two bytes in the overlay ---- */
+#define FLASH_FRAMES_AT 0x9CFDu         /* the first frame of the flash by its kind's bit 0 */
+#define FLASH_LISTS_AT 0x9CFFu          /* the list a frame adds to its number, by the same bit */
+
+uint8_t stage_flash_byte(const uint8_t *overlay, unsigned table, unsigned index)
+{
+    return overlay_byte(overlay, (table == FLASH_LISTS ? FLASH_LISTS_AT : FLASH_FRAMES_AT) + (index & 1u));
+}

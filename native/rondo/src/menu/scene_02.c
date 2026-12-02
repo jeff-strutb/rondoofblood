@@ -140,7 +140,7 @@ static void slide_for_count(unsigned object)
 
 static const CutsceneKind KINDS[] = { 0, 0, play_list_once, slide_for_count, steps_b, steps_a };
 
-static const CutsceneScene SCENE = { CUTSCENE_02, KINDS, sizeof KINDS / sizeof KINDS[0], begin };
+static const CutsceneScene SCENE = { CUTSCENE_02, KINDS, sizeof KINDS / sizeof KINDS[0], begin, false, 0 };
 
 /*
  * @routine 224B:000 Scene02Step

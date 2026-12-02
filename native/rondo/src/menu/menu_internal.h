@@ -22,9 +22,6 @@ void glyph_object_step(unsigned object);
 /* One frame of every scene object that has a kind (StepSceneObjects, @routine 00C2:16B). */
 void scene_objects_step(void);
 
-/* The 512 colours the palette effect of kind 6 keeps (effects.c); 512 words. */
-uint16_t *effect_saved_colours(void);
-
 /* A routine of the front end that is not converted yet: names itself once on stderr and does nothing. */
 void menu_unconverted(const char *what);
 

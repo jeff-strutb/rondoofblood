@@ -8,9 +8,7 @@
 #include <stdint.h>
 
 #include "player/player_camera.h"
-#include "player/maria.h"
 #include "player/player_internal.h"
-#include "player/player_terrain.h"
 
 enum {
     SCREEN_MIDDLE = 0x80,           /* where on the screen the player stops and the scroll takes over */
@@ -52,26 +50,5 @@ void player_at_right_edge(void);
 void player_at_left_edge(void);
 /* @routine 0047:6EF PlayerNextX: where his speed would put him along X, 8.8 (screen and fraction). */
 uint16_t player_next_x(void);
-
-/* ---- the probes of the character who plays: the camera moves Maria by her own wall, floor and column reads ---- */
-enum { CHARACTER_MARIA = 1 };
-
-static inline PlayerWallProbe camera_wall(uint8_t side)
-{
-    return g.character == CHARACTER_MARIA ? maria_wall(side) : player_wall(side);
-}
-
-static inline bool camera_floor(void)
-{
-    return g.character == CHARACTER_MARIA ? maria_floor() : player_floor();
-}
-
-static inline void camera_read_columns(void)
-{
-    if (g.character == CHARACTER_MARIA)
-        maria_read_columns();
-    else
-        player_read_columns();
-}
 
 #endif

@@ -162,36 +162,36 @@ uint8_t stage_flash_byte(unsigned table, unsigned index)
 typedef struct EffectLayout {
     unsigned fade_negative, colour_negative, vram_second, copy_lists;
 } EffectLayout;
-/* by stage index: fade negative, colour negative, VRAM list second table, copy lists. From the record's copies of the effect and list channel
-   code in each stage's sector 4 on from the overlay's start (RunListChannelBody, VramListFromTable, EffectFade/EffectColour WithTable). A zero is
-   a table the record has no copy of: it reads zeros (no effect), and the kind 1 negative table ($89C3) is taken as stage 1's in every stage. */
+/* by stage index: fade negative, colour negative, VRAM list second table, copy lists: the operands of each stage's effect sector, read on the
+   disc for all 24 (EffectFade's LDA at $380, EffectColour's two ADCs at $516 and $51B, VramListFromTable's LDA at $145, RunListChannelBody's at
+   $08C, the instructions checked at each). The kind 1 negative table ($89C3, the LDA at $2FA) is the same address in every one. */
 static const EffectLayout effect_normal[17] = {
     [0] = { 0x89E5u, 0x8A0Du, 0x901Fu, 0x901Fu },       /* 0251 */
     [2] = { 0x89DBu, 0x89DDu, 0x9349u, 0x9349u },       /* 0511 */
     [4] = { 0x89E3u, 0x89E3u, 0x9236u, 0x91F2u },       /* 07D1 */
     [5] = { 0x89D7u, 0x89D7u, 0x8E90u, 0x8DECu },       /* 0931 */
-    [6] = { 0, 0, 0x8E5Du, 0x8E25u },                   /* 0A91 */
+    [6] = { 0x89D9u, 0x89D9u, 0x8E5Du, 0x8E25u },       /* 0A91 */
     [7] = { 0x89C7u, 0x89C7u, 0x8CA7u, 0x8CA7u },       /* 0BF1 */
-    [8] = { 0, 0, 0x8D9Cu, 0x8D0Cu },                   /* 0D51 */
+    [8] = { 0x89D1u, 0x89D1u, 0x8D9Cu, 0x8D0Cu },       /* 0D51 */
     [9] = { 0x89DFu, 0x89DFu, 0x8FBBu, 0x8FBBu },       /* 0EB1 */
-    [10] = { 0, 0, 0x8F58u, 0x8F58u },                  /* 1011 */
-    [11] = { 0, 0, 0x9089u, 0x9049u },                  /* 1171 */
-    [12] = { 0x8A0Bu, 0x8A0Bu, 0x8FBBu, 0x8F7Bu },      /* 12D1 (its VramListFromTable copy at $8142 reads $8FBB, checked on the disc) */
+    [10] = { 0x89D9u, 0x89D9u, 0x8F58u, 0x8F58u },      /* 1011 */
+    [11] = { 0x89D1u, 0x89D1u, 0x9089u, 0x9049u },      /* 1171 */
+    [12] = { 0x8A0Bu, 0x8A0Bu, 0x8FBBu, 0x8F7Bu },      /* 12D1 */
     [14] = { 0x89E1u, 0x89E1u, 0x917Eu, 0x8F06u },      /* 1611 */
-    [16] = { 0, 0, 0x92F6u, 0x92F6u }                   /* 18D1 */
+    [16] = { 0x89F3u, 0x89F3u, 0x92F6u, 0x92F6u }       /* 18D1 */
 };
 static const EffectLayout effect_secret[15] = {
     [0] = { 0x89E5u, 0x8A0Du, 0x901Fu, 0x901Fu },       /* 0251 again */
-    [2] = { 0, 0x89E5u, 0x8E4Bu, 0x8E4Bu },             /* 05C1 */
+    [2] = { 0x89E5u, 0x89E5u, 0x8E4Bu, 0x8E4Bu },       /* 05C1 */
     [3] = { 0x89E7u, 0x89E7u, 0x8E95u, 0x8E95u },       /* 0721 */
     [4] = { 0x89E9u, 0x89E9u, 0x901Eu, 0x901Eu },       /* 0881 */
-    [5] = { 0, 0, 0x9020u, 0x8FEAu },                   /* 09E1 */
+    [5] = { 0x89E5u, 0x89E5u, 0x9020u, 0x8FEAu },       /* 09E1 */
     [6] = { 0x8A01u, 0x8A01u, 0x8DE0u, 0x8DD8u },       /* 0B41 */
-    [7] = { 0, 0, 0, 0 },                               /* 0CA1: none in the record */
-    [8] = { 0, 0, 0x8D36u, 0x8D2Eu },                   /* 0E01 */
-    [9] = { 0, 0, 0x8D2Eu, 0x8D2Eu },                   /* 0F61 */
+    [7] = { 0x89E5u, 0x89E5u, 0x8E4Bu, 0x8E4Bu },       /* 0CA1 */
+    [8] = { 0x89E5u, 0x89E5u, 0x8D36u, 0x8D2Eu },       /* 0E01 */
+    [9] = { 0x89E5u, 0x89E5u, 0x8D2Eu, 0x8D2Eu },       /* 0F61 */
     [10] = { 0x8A25u, 0x8A25u, 0x8E56u, 0x8E56u },      /* 10C1 */
-    [12] = { 0x8A0Bu, 0x8A0Bu, 0x8FBBu, 0x8F7Bu },      /* 13F1: 12D1's bytes over its effect code ($362-$580) and its operands at $8C and $8142 */
+    [12] = { 0x8A0Bu, 0x8A0Bu, 0x8FBBu, 0x8F7Bu },      /* 13F1 */
     [14] = { 0x89F3u, 0x89F3u, 0x8FEBu, 0x8FEBu }       /* 16C1 */
 };
 static const EffectLayout *effect_layout = &effect_normal[0];

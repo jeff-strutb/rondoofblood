@@ -4,6 +4,7 @@
  */
 #include "object/object.h"
 #include "player/player_internal.h"
+#include "data/tally_tables.h"
 #include "system/overlay.h"
 #include "system/stage.h"
 #include "system/state.h"
@@ -92,8 +93,8 @@ static WaitRun run_stage_frame(void)
 
 /*
  * The stage overlay's entry 0: the stage's frame, by the sub-mode (the overlay's own jump table at its start, by g.game_sub_mode:
- * 0 the stage start, 1 the play step, 2 the entrance, 3 the cleared stage, 4 the death, 5 the stage's frame, 6 a
- * tally). Each is a routine that can wait; the sub-modes not converted yet print once and do nothing.
+ * 0 the stage start, 1 the play step, 2 the entrance, 3 the cleared stage, 4 the death, 5 the stage's frame, 6 the
+ * tally after the boss, system/stage_tally.c). Each is a routine that can wait; the sub-modes not converted yet print once and do nothing.
  */
 WaitRun stage_sub_start(void);          /* @routine 024D:02D StageStart */
 WaitRun stage_sub_play(void);           /* @routine 024D:1BA StageSubStepPlay */
@@ -117,7 +118,9 @@ static WaitRun stage_dispatch(void)
     case 5:
         return run_stage_frame();
     case 6:
-        return WAIT_DONE;                   /* the table's seventh word is a return in this overlay */
+        /* the table's seventh word, $933F: the tally in the long build (12CF:33F); in the first build SaveAndMapStageBanks
+           (024F:33F), whose bank mapping is the data layer's in the port and which nothing there reaches */
+        return tally_present() ? stage_sub_tally() : WAIT_DONE;
     default:
         return WAIT_DONE;
     }

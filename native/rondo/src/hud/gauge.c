@@ -30,9 +30,10 @@ OBJECT_OWN_FITS(GaugeOwn);
 #define ROW 2                           /* the stage object row the gauge's object is spawned from */
 #define BAR_FULL 0x5E                   /* a cell counts down from here by the value */
 #define SECOND_HALF_FROM 0x3F           /* values from here lie in the bar's second half */
-#define SECOND_HALF_TILES 12u           /* the second half's cells lie this many tiles on */
-#define BAR_FIRST_TILE 0x7D4u           /* the first cell's tile */
-#define BAR_ROW_TILES 8u                /* the tiles from one row of cells to the next */
+#define SECOND_HALF_WORDS 0x01C0u       /* the second half's cells lie this many words on (LDA #$C0, STA $08, INC $09: $01C0) */
+#define BAR_FIRST_WORD 0x7D40u          /* the first cell's video memory word */
+#define BAR_ROW_WORDS 0x0080u           /* the words from one row of cells to the next (the cell's high nibble, three shifts) */
+#define TILE_WORDS 16u
 #define BIT_UP 0x00F0u                  /* the bits a point sets in its word, and the mask that clears them */
 #define MASK_DOWN 0xFF0Fu
 #define OBJECT_X_STOP 0xD8              /* the gauge's object stops walking left here */
@@ -45,20 +46,22 @@ OBJECT_OWN_FITS(GaugeOwn);
  * @routine 024E:4C4 SetGaugeAddressB
  * @routine 05BE:4C4 SetGaugeAddress
  * WHAT IT DOES: The tile word of the gauge's cell for its value; false when the value is zero.
- * HOW: $5E less the value is the cell number; its low nibble is the word along and its high nibble the row of eight
- * tiles, from tile $7D4, and the second half of the bar is twelve tiles on.
+ * HOW: $5E less the value is the cell number; its low nibble is the word along and its high nibble the row ($80 words), from
+ * video memory word $7D40; the second half of the bar (values from $3F) is $01C0 words on.
  */
 static bool gauge_word(TileWord *at)
 {
     uint8_t value = g.boss_gauge_shown;
     uint8_t cell = (uint8_t)(BAR_FULL - value);
+    unsigned address;
 
     if (value == 0)
         return false;
-    at->tile = BAR_FIRST_TILE + (unsigned)(cell >> 4) * BAR_ROW_TILES;
-    at->word = cell & 0x0Fu;
+    address = BAR_FIRST_WORD + (cell & 0x0Fu) + (unsigned)(cell >> 4) * BAR_ROW_WORDS;
     if (value >= SECOND_HALF_FROM)
-        at->tile += SECOND_HALF_TILES;
+        address += SECOND_HALF_WORDS;
+    at->tile = address / TILE_WORDS;
+    at->word = address % TILE_WORDS;
     return true;
 }
 

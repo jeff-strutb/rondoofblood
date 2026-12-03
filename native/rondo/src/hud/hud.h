@@ -83,4 +83,10 @@ void object_spawn_stage_row(unsigned row);
 /* @routine 0045:5D2 ApplyVelocity (menu/object.c): moves an object by its velocity on both axes. */
 void object_apply_velocity(unsigned object);
 
+/* The stage's stock and score rows blended to what they hold now (for the stage's tally, system/stage_tally.c). */
+void stock_blend(void);                 /* @routine 024F:151 BlendStageStockRows (and 05BF:151 BlendStockRows) */
+void score_blend(void);                 /* @routine 024F:1AC BlendStageScoreRows (and 05BF:1AC) */
+/* StageShownStock (slot $56's place 3): the stock as the rows are to show it. */
+void hud_shown_stock_set(uint8_t stock);
+
 #endif

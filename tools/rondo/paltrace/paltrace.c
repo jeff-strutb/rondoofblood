@@ -386,6 +386,8 @@ static void record_frame(void)
     fwrite(&n, 4, 1, record_file);
     fwrite(core_bank(BASE_RAM_BANK), 1, 0x2000, record_file);
     fwrite(snap + 131072, 1, 512, record_file);
+    fwrite(snap + 0x5000 * 2, 1, 0x2000, record_file);   /* video memory $5000-$5FFF */
+    fwrite(snap + 0x7C00 * 2, 1, 0x800, record_file);    /* and $7C00-$7FFF */
     fwrite(&count, 1, 1, record_file);
     fwrite(record_events, 2, record_count, record_file);
     record_count = 0;

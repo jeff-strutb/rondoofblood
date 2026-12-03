@@ -25,4 +25,7 @@ void dev_start_section(void);
 /* The original's random bytes and frame tick as its first stage frame began, when RONDO_START_RANDOM gives them (once). */
 void dev_start_random(void);
 
+/* The sub-mode's step set as a given update begins, when RONDO_DEV_SUB_STEP asks (a development aid). */
+void dev_sub_step(uint32_t update);
+
 #endif

@@ -104,4 +104,9 @@ void player_animation_set(uint8_t animation);   /* $A018 */
 bool player_animation_tick(void);                /* $A01B: false when the animation has stopped */
 void player_object_apply_velocity(void);        /* $A01E: the object: Y then X */
 
+/* @routine 024E:6EA StagePausedStep: the paused game's frame (system/stage_play.c). */
+WaitRun stage_paused_step(void);
+/* Sub-mode 6 of a long-build stage overlay: the tally after the boss (system/stage_tally.c). */
+WaitRun stage_sub_tally(void);
+
 #endif

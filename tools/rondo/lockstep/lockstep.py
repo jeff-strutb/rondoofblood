@@ -26,6 +26,7 @@ import compare  # noqa: E402
 
 RAM = 0x2000
 RECORD_HEAD = 8
+VRAM_SLICE = 0x2800                     # video memory $5000-$5FFF and $7C00-$7FFF, after the SAT: the tally's board, the gauge
 SLOTS = 0x58
 COLUMNS = {                              # the object columns the port's record fills (system/dev_record.c)
     'kind': 0x2750, 'state': 0x27A8, 'substate': 0x2800, 'sprite_set': 0x2A10, 'frame': 0x2A68, 'facing_left': 0x2AC0,
@@ -40,7 +41,8 @@ COLUMNS = {                              # the object columns the port's record 
 GLOBALS = {'random0': 0x2020, 'random1': 0x2021, 'random2': 0x2022, 'random3': 0x2023, 'mode': 0x2030, 'sub_mode': 0x2031,
            'frame_tick': 0x2032, 'item': 0x2093, 'hearts': 0x2094, 'player_health': 0x2098, 'pad_held': 0x20C0,
            'pad_pressed': 0x20C1, 'scroll_x_frac': 0x3E00, 'scroll_x_lo': 0x3E08, 'scroll_x_hi': 0x3E10, 'scroll_y_frac': 0x3E18,
-           'scroll_y_lo': 0x3E20, 'scroll_y_hi': 0x3E28, 'speed_x': 0x3E9E}
+           'scroll_y_lo': 0x3E20, 'scroll_y_hi': 0x3E28, 'speed_x': 0x3E9E, 'sub_step': 0x2038, 'mode_step': 0x2080}
+MASK_BUFFER = (0x3B40, 0x3E)            # the stage tally's board cells
 OBJECT_MODES = (5, 6, 7)                 # the stage, its cleared walk and the death: the modes whose objects are the object table
                                         # (the title and the screens reuse those addresses for their own work)
 EVENT_NAMES = {1: 'SoundCommand', 2: 'CdPlayOnce', 3: 'CdPlayRepeat', 4: 'AdpcmLoad', 5: 'AdpcmPlayFromDisc'}
@@ -52,16 +54,17 @@ DEFAULT_PLAY = [(60, 'RIGHT'), (20, 'RIGHT+I'), (20, 'RIGHT'), (6, 'II'), (20, '
 def read_record(path):
     data = open(path, 'rb').read()
     frames, at = [], 0
-    while at + RECORD_HEAD + 0x2000 + 512 + 1 <= len(data):
+    while at + RECORD_HEAD + 0x2000 + 512 + VRAM_SLICE + 1 <= len(data):
         if data[at:at + 4] != b'FRAM':
             sys.exit('lockstep: %s: a record does not begin FRAM at %d' % (path, at))
         number = struct.unpack_from('<I', data, at + 4)[0]
         ram = data[at + 8:at + 8 + 0x2000]
         sat = struct.unpack_from('<256H', data, at + 8 + 0x2000)
-        count = data[at + 8 + 0x2000 + 512]
-        ev_at = at + 8 + 0x2000 + 512 + 1
+        vram = data[at + 8 + 0x2000 + 512:at + 8 + 0x2000 + 512 + VRAM_SLICE]
+        count = data[at + 8 + 0x2000 + 512 + VRAM_SLICE]
+        ev_at = at + 8 + 0x2000 + 512 + VRAM_SLICE + 1
         events = [(data[ev_at + 2 * i], data[ev_at + 2 * i + 1]) for i in range(count)]
-        frames.append({'n': number, 'ram': ram, 'sat': sat, 'events': events})
+        frames.append({'n': number, 'ram': ram, 'sat': sat, 'vram': vram, 'events': events})
         at = ev_at + 2 * count
     return frames
 
@@ -103,12 +106,29 @@ def load_play(path):
     return play
 
 
-def run_original(stage, section, entry, start_frame, play, frames, out):
+def run_original(stage, section, entry, start_frame, play, frames, out, poke=None):
     script = os.path.join(out, 'original.txt')
     pad = os.path.join(out, 'original_pad.txt')
     rec = os.path.join(out, 'original.rec')
-    with open(pad, 'w') as f:
+    pad_after = os.path.join(out, 'original_pad_after.txt')
+    first, after = play, []
+    if poke:                                           # the play split where the sub-step is asked for
+        first, after, left = [], [], poke[0]
         for n, b in play:
+            if left >= n:
+                first.append((n, b))
+                left -= n
+            elif left > 0:
+                first.append((left, b))
+                after.append((n - left, b))
+                left = 0
+            else:
+                after.append((n, b))
+    with open(pad, 'w') as f:
+        for n, b in first:
+            f.write('%d %s\n' % (n, b))
+    with open(pad_after, 'w') as f:
+        for n, b in after:
             f.write('%d %s\n' % (n, b))
     with open(script, 'w') as f:
         f.write('load %s\nrecord %s\npress I 6\nwait 24\npoke 2081 %02X\n%s' % (os.path.join(compare.STATES, 's1menu.state'), rec,
@@ -119,6 +139,8 @@ def run_original(stage, section, entry, start_frame, play, frames, out):
             used += 71
         if start_frame is not None:
             f.write('wait %d\ninput %s\n' % (max(0, start_frame - used), pad))
+            if poke:
+                f.write('poke 2038 %02X\ninput %s\n' % (poke[1], pad_after))
     subprocess.run([compare.PALTRACE, '--core', compare.CORE, '--cue', compare.CUE, '--system', compare.SYSTEM, '--script', script,
                     '--frames', str(frames)], capture_output=True, text=True, cwd=compare.ORIGINAL, timeout=1800)
     return read_record(rec)
@@ -217,6 +239,18 @@ def first_differences(orig, port, o0, p0, count):
                     detail[key] = 'original %02X port %02X (kind %02X/%02X)' % (o['ram'][at - RAM + s], p['ram'][at - RAM + s],
                                                                              o['ram'][COLUMNS['kind'] - RAM + s],
                                                                              p['ram'][COLUMNS['kind'] - RAM + s])
+        if 'board cells' not in found and o['ram'][MASK_BUFFER[0] - RAM:MASK_BUFFER[0] - RAM + MASK_BUFFER[1]] != \
+                p['ram'][MASK_BUFFER[0] - RAM:MASK_BUFFER[0] - RAM + MASK_BUFFER[1]]:
+            found['board cells'] = k
+            detail['board cells'] = 'original %s port %s' % (o['ram'][MASK_BUFFER[0] - RAM:MASK_BUFFER[0] - RAM + MASK_BUFFER[1]].hex(),
+                                                            p['ram'][MASK_BUFFER[0] - RAM:MASK_BUFFER[0] - RAM + MASK_BUFFER[1]].hex())
+        if 'video $5000-$5FFF, $7C00-$7FFF' not in found and o['vram'] != p['vram']:
+            found['video $5000-$5FFF, $7C00-$7FFF'] = k
+            diff = [i for i in range(0, len(o['vram']), 2) if o['vram'][i:i + 2] != p['vram'][i:i + 2]]
+            at = diff[0] // 2
+            word = 0x5000 + at if at < 0x1000 else 0x7C00 + at - 0x1000
+            detail['video $5000-$5FFF, $7C00-$7FFF'] = '%d words differ, first at $%04X: original %s port %s' % (
+                len(diff), word, o['vram'][diff[0]:diff[0] + 2][::-1].hex(), p['vram'][diff[0]:diff[0] + 2][::-1].hex())
         so, sp = sprites(o['sat']), sprites(p['sat'])
         if 'sprites' not in found and so != sp:
             found['sprites'] = k
@@ -296,7 +330,9 @@ def main():
     a.add_argument('--play')
     a.add_argument('--frames', type=int, default=1200, help='frames of play the original is given the pad for')
     a.add_argument('--out')
+    a.add_argument('--sub-step', help='FRAMES,STEP: g.sub_step ($2038) set to STEP on both sides that many frames into play')
     args = a.parse_args()
+    poke = tuple(int(v, 0) for v in args.sub_step.split(',')) if args.sub_step else None
     stage = int(args.stage, 16)
     out = args.out or os.path.join(compare.NATIVE, 'build/lockstep/stage_%02X_s%d' % (stage, args.section))
     os.makedirs(out, exist_ok=True)
@@ -312,12 +348,18 @@ def main():
     if o_start is None:
         sys.exit('lockstep: the original did not reach its stage in %d frames' % lead)
     o_frame = orig[o_start]['n']
-    orig = run_original(stage, args.section, entry, o_frame, play, args.frames + 120, out)
+    orig = run_original(stage, args.section, entry, o_frame, play, args.frames + 120, out, poke)
     seed = seed_of(orig)
     o_first = next(i for i, f in enumerate(orig) if byte(f, GLOBALS['mode']) == STAGE_MODE)
     padmap = os.path.join(out, 'padmap.txt')
     write_padmap(orig, o_first, padmap)
     os.environ['RONDO_DEV_PADMAP'] = padmap
+    if poke:                                           # the port's update paired with the original's frame after the poke
+        p_anchor = run_port(stage, args.section, entry, seed, None, play, 900, out)
+        p_first0 = next(i for i, f in enumerate(p_anchor) if byte(f, GLOBALS['mode']) == STAGE_MODE)
+        o_first0 = next(i for i, f in enumerate(orig) if byte(f, GLOBALS['mode']) == STAGE_MODE)
+        o_at, p_at = align(orig, p_anchor, play_start(orig), play_start(p_anchor))
+        os.environ['RONDO_DEV_SUB_STEP'] = '%d,%d' % (p_anchor[p_at]['n'] + (o_frame + poke[0] - orig[o_at]['n']), poke[1])
     port = run_port(stage, args.section, entry, seed, None, play, len(orig) + 600, out)
     p_first = next((i for i, f in enumerate(port) if byte(f, GLOBALS['mode']) == STAGE_MODE), None)
     if p_first is None:

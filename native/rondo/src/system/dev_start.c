@@ -88,3 +88,23 @@ void dev_start_random(void)
     g.frame_tick = (uint8_t)v[4];
     fprintf(stderr, "rondo: development start's random bytes %u %u %u %u, frame tick %u\n", v[0], v[1], v[2], v[3], v[4]);
 }
+
+/* RONDO_DEV_SUB_STEP="UPDATE,STEP": the sub-mode's step g.sub_step set to STEP as update UPDATE begins, the request a stage's objects
+   make (the orb asks for 6, the tally); for a lockstep run that asks both games for the same step at the same frame. */
+void dev_sub_step(uint32_t update)
+{
+    static int read;
+    static unsigned at, step;
+    const char *text;
+
+    if (!read) {
+        read = 1;
+        text = getenv("RONDO_DEV_SUB_STEP");
+        if (!text || sscanf(text, "%u,%u", &at, &step) != 2)
+            at = 0;
+    }
+    if (at != 0 && update == at) {
+        g.sub_step = (uint8_t)step;
+        fprintf(stderr, "rondo: development sub-step %u at update %u\n", step, at);
+    }
+}

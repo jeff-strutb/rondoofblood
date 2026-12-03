@@ -214,3 +214,8 @@ void score_blend(void)
         SHOWN_SCORE_HIGH = g.score[2];
     }
 }
+
+void hud_shown_stock_set(uint8_t stock)
+{
+    SHOWN_STOCK = stock;
+}

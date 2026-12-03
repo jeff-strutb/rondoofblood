@@ -2,7 +2,7 @@
  * dev_record.c: the lockstep record (dev_record.h). Not part of the game: off unless RONDO_DEV_RECORD is in the environment.
  * A record is "FRAM", the update's number (32 bits), 8 KB laid out as the original's work RAM $2000-$3FFF with the
  * objects' fields in their columns and the globals at their addresses (all else zero), the sprite list as the SAT's 256
- * words, then the count of sound calls and a kind and value for each.
+ * words, video memory $5000-$5FFF (0x1000 words) and $7C00-$7FFF (0x400), then the count of sound calls and a kind and value for each.
  */
 #include <stdio.h>
 #include <stdlib.h>
@@ -15,6 +15,10 @@
 #define RAM_FIRST 0x2000u
 #define RAM_BYTES 0x2000u
 #define SAT_WORDS 256u
+#define VRAM_SLICE_FIRST 0x5000u        /* the slice of video memory recorded: the stage tally's board */
+#define VRAM_SLICE_WORDS 0x1000u
+#define GAUGE_SLICE_FIRST 0x7C00u
+#define GAUGE_SLICE_WORDS 0x0400u
 #define EVENTS_MAX 255u
 #define SPRITE_Y_BIAS 0x40              /* the SAT's places, as object_sprites.c takes them off */
 #define SPRITE_X_BIAS 0x20
@@ -119,6 +123,10 @@ static void globals(uint8_t *ram)
     put(ram, 0x2098, g.player_health);
     put(ram, 0x20C0, g.pad_held);
     put(ram, 0x20C1, g.pad_pressed);
+    put(ram, 0x2038, g.sub_step);
+    put(ram, 0x2080, g.mode_step);
+    for (unsigned i = 0; i < sizeof g.stage_mask_buffer; i++)
+        put(ram, 0x3B40 + i, g.stage_mask_buffer[i]);
     for (unsigned i = 0; i < SCROLL_ENTRIES; i++) {
         put(ram, 0x3E00 + i, (uint8_t)g.scroll_x[i]);
         put(ram, 0x3E08 + i, (uint8_t)(g.scroll_x[i] >> 8));
@@ -168,6 +176,16 @@ void dev_record_frame(void)
     fwrite(&updates, 4, 1, file);
     fwrite(ram, 1, sizeof ram, file);
     fwrite(words, 2, SAT_WORDS, file);
+    for (unsigned w = 0; w < VRAM_SLICE_WORDS; w++) {     /* video memory $5000-$5FFF, as the tiles hold it */
+        uint16_t word = tile_word((VRAM_SLICE_FIRST + w) / 16u, (VRAM_SLICE_FIRST + w) % 16u);
+
+        fwrite(&word, 2, 1, file);
+    }
+    for (unsigned w = 0; w < GAUGE_SLICE_WORDS; w++) {    /* and $7C00-$7FFF: the boss gauge and its flash */
+        uint16_t word = tile_word((GAUGE_SLICE_FIRST + w) / 16u, (GAUGE_SLICE_FIRST + w) % 16u);
+
+        fwrite(&word, 2, 1, file);
+    }
     fwrite(&count, 1, 1, file);
     fwrite(events, 2, event_count, file);
     fflush(file);

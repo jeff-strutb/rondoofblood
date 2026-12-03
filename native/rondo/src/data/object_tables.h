@@ -239,7 +239,8 @@ typedef enum StreamCall {
     STREAM_CALL_UNKNOWN,
     STREAM_CALL_SOUND_58,               /* 1178:67A PlaySound58B, 1018:4D7 PlaySound58A: LDA #$58, JMP SoundCommand */
     STREAM_CALL_MUSIC_FADE,             /* 1178:67F and 1018:4DC: LDA #$FE, JMP SoundCommand */
-    STREAM_CALL_RASTER_STAGE_1,         /* 0938:7F2 SelectRasterStage1: LDA #$01, STA $209E */
+    STREAM_CALL_RASTER_STAGE_1,         /* 0938:7F2 SelectRasterStage1 (and stage 6's $DFF8): LDA #$01, STA $209E */
+    STREAM_CALL_FIELD92_1,              /* stage 4's 07D8:58B: LDA #$01, STA $2092 (the shards' and the boss's flag) */
 } StreamCall;
 StreamCall stream_call_target(uint16_t address);
 

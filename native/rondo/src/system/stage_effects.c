@@ -6,6 +6,8 @@
  * (data/system_tables.h): the colours are the palette's nine-bit words, blue in bits 0 to 2, red 3 to 5, green 6 to 8.
  */
 #include <stdint.h>
+#include <stdio.h>
+#include <stdlib.h>
 
 #include "data/system_tables.h"
 #include "system/stage.h"
@@ -253,6 +255,15 @@ static void effect_dispatch(unsigned slot)
     };
     ScriptSlot *s = &g.script_slots[slot];
 
+    if (getenv("RONDO_DEV_TRACE")) {             /* a development aid: each slot's kind and list as they change */
+        static uint8_t seen_kind[SCRIPT_SLOTS], seen_list[SCRIPT_SLOTS];
+
+        if (seen_kind[slot] != s->kind || seen_list[slot] != s->script) {
+            seen_kind[slot] = s->kind;
+            seen_list[slot] = s->script;
+            fprintf(stderr, "trace: effect slot %X kind %u list %02X timer %02X\n", slot, s->kind, s->script, s->timer);
+        }
+    }
     if (s->kind >= 1 && s->kind <= sizeof effects / sizeof effects[0])
         effects[s->kind - 1](s);
 }

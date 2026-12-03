@@ -69,6 +69,11 @@ uint32_t scene_read(const SceneStep *step, void *out, uint32_t max);
 void scene_map_banks(unsigned scene, unsigned index);               /* a SCENE_STEP_MAP_BANKS step */
 void scene_read_step(unsigned scene, const SceneStep *step);        /* a SCENE_STEP_READ step: its sectors into the place its op names */
 void scene_copy_tiles(void);                                        /* the SCENE_STEP_COPY_TILES step */
+/* A scene script's command 15 (SceneCommandLoadBanks, EndingCommandLoadBanks): block `block` (0 to 3) of the 64 KB of ADPCM
+   memory, the 16 KB from `block` times $4000, into the two RAM banks the original read it into. */
+#define ADPCM_BANK_BLOCKS 4u
+#define ADPCM_BANK_BLOCK_BYTES 0x4000u
+void scene_banks_from_adpcm(unsigned block, const uint8_t *bytes);
 
 /* A list of video-memory uploads in the original's own format (a VRAM list); opaque outside data/: the video area hands it back
    to vram_list_uploads (data/video_tables.h) to get the uploads it holds. */

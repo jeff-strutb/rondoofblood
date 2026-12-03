@@ -1,0 +1,463 @@
+/*
+ * stage14s_boss.c: stage 14's secret route's boss, kind $21 (the record's CountHitsThenState16CB, sector 16CB), written from the
+ * overlay's bytes on the disc ($B14B to $B6EB). At the scroll's start it clears the room, rises with its scripts, floats down
+ * swaying to the floor (the CD kept, the music faded), cries (scripts $83 to $86) and then flies between eight points, sending
+ * kind $28 every $22 frames; at each patience's end it calls a helper (kind $23 or $27 in slot $16) and flies until it is gone,
+ * spitting kind $22. Struck it smokes (kind $9C, sound $13), and in flight recoils to the floor. Dead it calls kind $2B (scripts $96
+ * and $97), dissolves and becomes the stage's pickup (kind $29).
+ */
+#include <stdbool.h>
+#include <stdint.h>
+
+#include "audio/audio.h"
+#include "data/stage14s_tables.h"
+#include "math/math.h"
+#include "object/stage14s.h"
+#include "system/channels.h"
+#include "video/video.h"
+
+#define HELPER_SLOT 0x16u
+#define KIND_SHOT 0x28
+#define KIND_SMOKE 0x9C
+#define KIND_SPIT 0x22
+#define KIND_LAST 0x2B
+#define KIND_PICKUP 0x29
+#define DAMAGING_HIT 5
+#define DEAD_FLAG 0x80u
+#define HIT_ON 2
+#define SCRIPT_KIND 1
+
+enum { STATE_START, STATE_ENTER, STATE_FLY, STATE_CALL, STATE_RECOIL, STATE_DEAD };
+
+static Stage14sBoss *own(unsigned slot)
+{
+    return OBJECT_OWN(Stage14sBoss, &g.objects[slot]);
+}
+
+static void restart_list(Object *o)
+{
+    o->anim_step = 0;
+    o->anim_timer = 0;
+}
+
+static FrameStep step(unsigned slot, Stage14sBossList list)
+{
+    return object_step_frames(slot, stage14s_boss_list(list));
+}
+
+static void to_state(Object *o, uint8_t state)
+{
+    o->state = state;
+    o->substate = 0;
+}
+
+/* ---- every frame ---- */
+
+/* @routine 16CB:175: flying, every $22 frames a shot (kind $28) in a free slot from $30. */
+static void shoot(unsigned slot)
+{
+    Stage14sBoss *b = own(slot);
+    int to;
+
+    if (g.objects[slot].state != STATE_FLY)
+        return;
+    if (b->shot_wait != 0) {
+        b->shot_wait--;
+        return;
+    }
+    b->shot_wait = 0x22;
+    to = object_find_free(0x30, 0x40);
+    if (to >= 0)
+        object_start_at_place(KIND_SHOT, slot, (unsigned)to);
+}
+
+/* @routine 16CB:1C2: every eighth frame smoke (kind $9C, a random step 16 either way and up to 32 up, sound $13) in a free slot from
+   $30. */
+static void smoke(unsigned slot)
+{
+    Object *s;
+    int to;
+
+    if ((own(slot)->frames & 0x07u) != 0)
+        return;
+    to = object_find_free(0x30, 0x40);
+    if (to < 0)
+        return;
+    object_start_at_place(KIND_SMOKE, slot, (unsigned)to);
+    s = &g.objects[to];
+    object_set_vx_high(s, (uint8_t)((next_random(g.random) & 0x1Fu) - 0x10u));
+    object_set_vy_high(s, (uint8_t)((next_random(g.random) & 0x1Fu) - 0x20u));
+    object_apply_velocity((unsigned)to);
+    sound_play(0x13);
+}
+
+/* @routine 16CB:195: after a strike it smokes $10 frames; a damaging hit (sound $8D) starts that, and in flight it recoils. */
+static void struck(unsigned slot)
+{
+    Object *o = &g.objects[slot];
+    Stage14sBoss *b = own(slot);
+
+    if (b->smoke != 0) {
+        smoke(slot);
+        b->smoke--;
+        return;
+    }
+    if (o->hit_taken < DAMAGING_HIT)
+        return;
+    b->smoke = 0x10;
+    sound_play(0x8D);
+    if (o->state == STATE_FLY)
+        to_state(o, STATE_RECOIL);
+}
+
+/* @routine 16CB:1F4: dead before its death, not hit-tested, its death. */
+static void check_dead(unsigned slot)
+{
+    Object *o = &g.objects[slot];
+
+    if ((o->hit_status & DEAD_FLAG) == 0 || o->state >= STATE_DEAD)
+        return;
+    to_state(o, STATE_DEAD);
+    o->hitbox_on = 0;
+}
+
+/* @routine 16CB:46F: it flies on its list at its point, turning 2 at a time, speeding up ($10 a frame, to $01C0) when aimed within 4,
+   else slowing to $0080. */
+static void fly(unsigned slot)
+{
+    Object *o = &g.objects[slot];
+    Stage14sBoss *b = own(slot);
+    uint8_t target;
+
+    (void)step(slot, S14B_LIST_FLY);
+    object_set_velocity_from_angle(o, b->angle, b->speed);
+    object_apply_velocity(slot);
+    target = angle_between(object_px_x(o), object_px_y(o), stage14s_boss_point_x(b->point), stage14s_boss_point_y(b->point));
+    b->angle = (uint8_t)(turn_angle_toward(b->angle, target, 2) & 0xFEu);
+    if ((uint8_t)(b->angle - target + 4u) < 8) {
+        if ((b->speed >> 8) >= 1 && (uint8_t)b->speed >= 0xC0) {
+            b->speed = 0x01C0;
+            return;
+        }
+        b->speed = (uint16_t)(b->speed + 0x10u);
+        return;
+    }
+    if ((b->speed >> 8) == 0 && (uint8_t)b->speed < 0x80)
+        return;
+    b->speed = (uint16_t)(b->speed - 0x10u);
+}
+
+/* ---- state 1: it comes on ---- */
+
+/* The float down's landing: at Y $B6 the CD kept and the music faded, sound $72, its cry's wait. */
+static bool landed(unsigned slot)
+{
+    Object *o = &g.objects[slot];
+
+    if (object_y_low(o) < 0xB6)
+        return false;
+    g.stage_flags |= 0x10u;
+    sound_fade_music();
+    sound_play(0x72);
+    o->substate = 7;
+    object_set_y_low(o, 0xB6);
+    own(slot)->wait = 0x20;
+    return true;
+}
+
+static void enter(unsigned slot)
+{
+    Object *o = &g.objects[slot];
+    Stage14sBoss *b = own(slot);
+
+    switch (o->substate) {
+    case 0:                             /* @routine 16CB:24C: at the scroll's start the room cleared (slots $11 to $4E), a wait */
+        if ((g.x_hi_screen[0] | scroll_low(g.scroll_x[0])) != 0)
+            break;
+        for (unsigned n = 0x11; n < 0x4F; n++)
+            object_clear(n);
+        b->wait = 0x60;
+        o->substate++;
+        break;
+    case 1:                             /* @routine 16CB:267: script $82 in slot 5, sound $25 */
+        if (--b->wait != 0)
+            break;
+        script_slot_start(5, SCRIPT_KIND, 0x82);
+        o->substate++;
+        sound_play(0x25);
+        break;
+    case 2:                             /* @routine 16CB:27E: it rises on its list; then at X $7C, Y $26, frame 0 */
+        if (step(slot, S14B_LIST_RISE) != FRAME_LIST_ENDED) {
+            object_apply_velocity_y(slot);
+            break;
+        }
+        object_set_x_low(o, 0x7C);
+        o->y &= ~0xFF0000u;
+        object_set_y_low(o, 0x26);
+        o->frame = 0;
+        b->wait = 0x30;
+        o->substate++;
+        break;
+    case 3:                             /* @routine 16CB:2D4: then sprite set 4, attribute $10, slowly down */
+        if (--b->wait != 0)
+            break;
+        o->sprite_set = 4;
+        o->sprite_attr = 0x10;
+        b->wait = 0x40;
+        o->vy = (int16_t)0xFFC0;
+        o->substate++;
+        break;
+    case 4:                             /* @routine 16CB:2F6: it floats; then its flip cleared, its sway from $40 */
+        (void)step(slot, S14B_LIST_FLOAT);
+        object_apply_velocity_y(slot);
+        if (--b->wait != 0)
+            break;
+        o->sprite_flip = 0;
+        b->angle = 0x40;
+        o->substate++;
+        break;
+    case 5:                             /* @routine 16CB:315: it sways down one way ($0120 along its sway, turning back 2 a frame) */
+        (void)step(slot, S14B_LIST_FLOAT);
+        if (landed(slot))
+            break;
+        object_set_velocity_from_angle(o, b->angle, 0x0120);
+        object_apply_velocity(slot);
+        b->angle = (uint8_t)(b->angle - 2u);
+        if (b->angle != 0xE0)
+            break;
+        b->angle = 0x40;
+        o->substate++;
+        break;
+    case 6:                             /* @routine 16CB:373: and the other (turning on 2 a frame), then back */
+        (void)step(slot, S14B_LIST_FLOAT);
+        if (landed(slot))
+            break;
+        object_set_velocity_from_angle(o, b->angle, 0x0120);
+        object_apply_velocity(slot);
+        b->angle = (uint8_t)(b->angle + 2u);
+        if (b->angle != 0xA0)
+            break;
+        b->angle = 0x40;
+        o->substate--;
+        break;
+    case 7:                             /* @routine 16CB:3C8: landed, frame 1; then a leap up and frame 3 */
+        o->frame = 1;
+        if (--b->wait != 0)
+            break;
+        object_set_vx_high(o, 0x12);
+        object_set_vy_high(o, 0xE0);
+        object_apply_velocity(slot);
+        restart_list(o);
+        o->frame = 3;
+        o->substate++;
+        break;
+    case 8:                             /* @routine 16CB:3EE: its cry's list, then a wait of $48 */
+        if (step(slot, S14B_LIST_CRY) != FRAME_LIST_ENDED)
+            break;
+        b->wait = 0x48;
+        o->substate++;
+        break;
+    default:                            /* @routine 16CB:40B: it flies, its cries' scripts at their counts; then the fight */
+        fly(slot);
+        if (--b->wait == 0) {           /* @routine 16CB:437 */
+            g.stage_flags &= (uint8_t)~0x18u;
+            music_track_again();
+            g.stage_flags |= 0x04u;
+            b->angle = 0;
+            o->hitbox_on = HIT_ON;
+            to_state(o, STATE_FLY);
+            break;
+        }
+        for (unsigned n = 0; n < 5; n++) {
+            if (b->wait == stage14s_boss_cry_count(n)) {
+                script_slot_start(5, SCRIPT_KIND, stage14s_boss_cry_script(n));
+                break;
+            }
+        }
+        break;
+    }
+}
+
+/* ---- states 2 and 3: the fight ---- */
+
+/* @routine 16CB:453: it faces the player and flies; at its patience's end it calls (state 3). */
+static void fight(unsigned slot)
+{
+    Object *o = &g.objects[slot];
+    Stage14sBoss *b = own(slot);
+
+    o->facing_left = object_side_of_player(slot) & 0x01u;
+    if (b->patience == 0) {
+        b->patience = 0xE0;
+        to_state(o, STATE_CALL);
+        return;
+    }
+    b->patience--;
+    fly(slot);
+}
+
+/* @routine 16CB:539: it calls the helper its calls made name (kind $23 or $27) into slot $16, then flies spitting (kind $22 every
+   other frame in its wait's first part) until the helper is gone. */
+static void call(unsigned slot)
+{
+    Object *o = &g.objects[slot];
+    Stage14sBoss *b = own(slot);
+    int to;
+
+    if (o->substate == 0) {             /* @routine 16CB:54F */
+        uint8_t kind = stage14s_boss_call_kind(b->point);
+
+        object_clear(HELPER_SLOT);
+        object_start_at_place(kind, slot, HELPER_SLOT);
+        b->point++;
+        b->wait = 0x40;
+        o->substate++;
+        return;
+    }
+    if (b->wait >= 0x20 && (b->frames & 0x01u) == 0) {  /* @routine 16CB:58F */
+        to = object_find_free(0x30, 0x40);
+        if (to >= 0)
+            object_start_at_place(KIND_SPIT, slot, (unsigned)to);
+    }
+    fly(slot);
+    if (b->wait != 0) {
+        b->wait--;
+        return;
+    }
+    if (g.objects[HELPER_SLOT].kind != 0)
+        return;
+    b->point--;
+    to_state(o, STATE_FLY);
+}
+
+/* @routine 16CB:5A8: it recoils away from the player to the floor (Y $94), turns round, takes the other side's points, and its
+   patience quarters. */
+static void recoil(unsigned slot)
+{
+    Object *o = &g.objects[slot];
+    Stage14sBoss *b = own(slot);
+
+    if (o->substate == 0) {
+        o->hitbox_on = 0;
+        o->facing_left = object_side_of_player(slot) & 0x01u;
+        o->vx = stage14s_boss_recoil_vx(o->facing_left);
+        o->vy = (int16_t)0xFC00;
+        o->substate++;
+        return;
+    }
+    object_apply_velocity(slot);
+    o->vy = (int16_t)(o->vy + 0x20);
+    if (o->vy < 0 || object_y_low(o) < 0x94)
+        return;
+    object_set_y_low(o, 0x94);
+    o->hitbox_on = HIT_ON;
+    o->facing_left ^= 1u;
+    b->point ^= 2u;
+    b->patience >>= 2;
+    to_state(o, STATE_FLY);
+}
+
+/* ---- state 5: dead ---- */
+
+/* @routine 16CA:235 and 16CA:260 (the overlay's mask and pattern routines at $AA35 and $AA60, stage 8 secret's byte for byte): of
+   each pattern's 64 words, every fourth from the row the step's high bits name loses the bit its low bits name; the patterns walked
+   are g.stream_count's high byte up to its low byte. */
+static void dissolve(uint8_t step_now)
+{
+    unsigned row = step_now >> 4;
+    uint16_t mask = (uint16_t)~(1u << (step_now & 0x0Fu));
+    uint8_t pattern = (uint8_t)(g.stream_count >> 8);
+
+    do {
+        for (unsigned n = 0; n < STAGE14S_BOSS_PATTERN_WORDS; n++) {
+            TileWord at;
+            uint16_t word;
+
+            if ((n & 3u) != row)
+                continue;
+            at = stage14s_boss_pattern_word(pattern, n);
+            word = (uint16_t)(tile_word(at.tile, at.word) & mask);
+            tile_words_put(at.tile, at.word, &word, 1);
+        }
+        pattern++;
+    } while (pattern < (uint8_t)g.stream_count);
+}
+
+static void dead(unsigned slot)
+{
+    Object *o = &g.objects[slot];
+    Stage14sBoss *b = own(slot);
+    int to;
+
+    g.keeps_last_point = 1;
+    switch (o->substate) {
+    case 0:                             /* @routine 16CB:63C: frame 5, a wait of $80 */
+        b->wait = 0x80;
+        o->frame = 5;
+        o->substate++;
+        break;
+    case 1:                             /* @routine 16CB:64A: script $96 in slot 5 and kind $2B in a free slot from $30 */
+        if (--b->wait != 0)
+            break;
+        script_slot_start(5, SCRIPT_KIND, 0x96);
+        to = object_find_free(0x30, 0x40);
+        if (to < 0) {
+            b->wait = 0;                /* the next try after 256 frames */
+            break;
+        }
+        object_start_at_place(KIND_LAST, slot, (unsigned)to);
+        b->wait = 0xC0;
+        o->substate++;
+        break;
+    case 2:                             /* @routine 16CB:66F: script $97 */
+        if (--b->wait != 0)
+            break;
+        script_slot_start(5, SCRIPT_KIND, 0x97);
+        b->wait = 0xC0;
+        o->substate++;
+        break;
+    default:                            /* @routine 16CB:686: it dissolves patterns 0 to 9 every other frame; then emptied, the pickup */
+        g.stream_count = 0x000A;
+        if ((b->frames & 0x01u) == 0) { /* @routine 16CB:6A4 */
+            dissolve(b->dissolve);
+            b->dissolve = (uint8_t)((b->dissolve + 0x13u) & 0x3Fu);
+        }
+        if (--b->wait != 0)
+            break;
+        object_clear(slot);
+        o->kind = KIND_PICKUP;
+        o->state = 0;
+        break;
+    }
+}
+
+/*
+ * @routine 16CB:14B CountHitsThenState16CB
+ * WHAT IT DOES: Counts its frames, shoots in flight, smokes and recoils when struck, goes to its death when dead; then its state (the
+ * table at $B169).
+ * WAITS: no.
+ */
+void stage14s_kind_21(unsigned slot)
+{
+    Object *o = &g.objects[slot];
+    Stage14sBoss *b = own(slot);
+
+    b->frames++;
+    shoot(slot);
+    struck(slot);
+    check_dead(slot);
+    switch (o->state) {
+    case STATE_START:                   /* @routine 16CB:20E: its record, its flip $80, rising, patience $E0 */
+        (void)object_load_record(slot);
+        o->sprite_flip = 0x80;
+        o->vy = (int16_t)0xFE80;
+        b->patience = 0xE0;
+        break;
+    case STATE_ENTER: enter(slot); break;
+    case STATE_FLY: fight(slot); break;
+    case STATE_CALL: call(slot); break;
+    case STATE_RECOIL: recoil(slot); break;
+    case STATE_DEAD: dead(slot); break;
+    default: break;
+    }
+}

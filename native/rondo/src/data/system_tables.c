@@ -1,9 +1,13 @@
 #include <stdbool.h>
+#include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 #include "data/data_internal.h"
 #include "data/system_tables.h"
 
 #define EFFECT_BANK 4                   /* the bank the stage's effect code and tables are in (the stage scene's fifth read lands there) */
+#define EFFECT_SECOND_BANK 7            /* the effect code's second 8 KB, read at $A000 (the objects' overlay read's first bank) */
+#define EFFECT_SECOND_FIRST 0xA000u
 #define STAGE_BANK 3                    /* the stage overlay's bank, run at $8000 */
 
 #define SCENE_READ_DESTINATIONS 0x70F8u         /* a word an op: where the read goes */
@@ -128,9 +132,9 @@ uint8_t stage_ending_byte(unsigned table, unsigned index)
     return table <= ENDING_FADE ? overlay_byte(first[table] + index) : 0;
 }
 
-MapPlace stage_ending_fade_place(unsigned row)
+unsigned stage_ending_fade_word(unsigned row)
 {
-    return map_place_of((unsigned)(overlay_byte(ENDING_FADE_AT + row) | overlay_byte(ENDING_FADE_AT + row + 1) << 8), SCREEN_MAP_COLUMNS);
+    return (unsigned)(overlay_byte(ENDING_FADE_AT + row) | overlay_byte(ENDING_FADE_AT + row + 1) << 8);
 }
 
 uint8_t stage_mask_offset(unsigned index)
@@ -199,6 +203,12 @@ void stage_effect_select(uint8_t stage)
         effect_layout = index < 15 ? &effect_secret[index] : &effect_normal[0];
     else
         effect_layout = index < 17 ? &effect_normal[index] : &effect_normal[0];
+    if (getenv("RONDO_DEV_TRACE")) {             /* a development aid: the effect tables' pointer words this stage reads */
+        const uint8_t *w = loaded_bank(4) + (0x9400u - 0x8000u);
+
+        fprintf(stderr, "trace: effects for stage %02X: pointers at $9400 %02X%02X %02X%02X %02X%02X %02X%02X\n", (unsigned)stage,
+                w[1], w[0], w[3], w[2], w[5], w[4], w[7], w[6]);
+    }
 }
 #define EFFECT_FLASH_COLOURS 0x8612u
 #define EFFECT_FLASH_PALETTES 0x8692u
@@ -211,6 +221,17 @@ static const uint8_t *effect_place(unsigned address)
 {
     if (address >= OVERLAY_FIRST && address - OVERLAY_FIRST < OVERLAY_BANK_BYTES)
         return loaded_bank(EFFECT_BANK) + (address - OVERLAY_FIRST);
+    /* $A000 to $BFFF: the effect code's second 8 KB (its tables' packed palettes, among them), the four sectors after its first four,
+       which the stage scene's read of the objects' overlay puts in bank 7 ahead of the overlay's banks 8 and 9 (the twelve sectors
+       from four before the overlay; stage 2's palettes at $B9AD are sector 0515's bytes at $19AD) */
+    if (address >= EFFECT_SECOND_FIRST && address - EFFECT_SECOND_FIRST < OVERLAY_BANK_BYTES)
+        return loaded_bank(EFFECT_SECOND_BANK) + (address - EFFECT_SECOND_FIRST);
+    {                                            /* said, as the other tables' reads outside their banks are: never silent */
+        static unsigned said;
+
+        if (said++ < 32)
+            fprintf(stderr, "rondo: a stage effect table read at %04X is outside the effect banks: list ends stand in\n", address);
+    }
     if (effect_ends[0] == 0)
         memset(effect_ends, 0xFF, sizeof effect_ends);
     return effect_ends;
@@ -234,6 +255,22 @@ static const uint8_t *effect_pointed(uint8_t list, unsigned pointer, unsigned ne
 
 const uint8_t *stage_effect_list(uint8_t list)
 {
+    const char *dump = getenv("RONDO_DEV_DUMP");
+
+    if (dump && *dump) {                         /* a development aid: the effect banks as the first list is read */
+        static bool dumped;
+
+        if (!dumped) {
+            char path[512];
+            FILE *f;
+
+            dumped = true;
+            snprintf(path, sizeof path, "%s/bank4.bin", dump);
+            if ((f = fopen(path, "wb"))) { fwrite(loaded_bank(EFFECT_BANK), 1, OVERLAY_BANK_BYTES, f); fclose(f); }
+            snprintf(path, sizeof path, "%s/bank7.bin", dump);
+            if ((f = fopen(path, "wb"))) { fwrite(loaded_bank(EFFECT_SECOND_BANK), 1, OVERLAY_BANK_BYTES, f); fclose(f); }
+        }
+    }
     return effect_pointed(list, EFFECT_LIST_POINTER, EFFECT_LIST_NEGATIVE);
 }
 
@@ -437,6 +474,12 @@ uint8_t stage_terrain_attribute(uint8_t page, uint8_t index)
     if (page >= STAGE_PAGES)
         return 0;
     return stage_buffer[page * STAGE_PAGE_BYTES + index];
+}
+
+void stage_lists_fill(unsigned at, unsigned count, uint8_t value)
+{
+    for (unsigned i = 0; i < count && at + i < sizeof stage_buffer; i++)
+        stage_buffer[at + i] = value;
 }
 
 const uint8_t *stage_vram_runs_record(uint8_t stage, unsigned section)

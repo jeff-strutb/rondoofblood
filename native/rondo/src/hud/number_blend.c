@@ -2,10 +2,11 @@
  * number_blend.c: the numbers on the stage's screen, a row of tiles at a time (the record's stage_tile_rows.c,
  * stage_blend_steps.c, stage_blend_long.c and stock_display.c's BlendStockRows).
  *
- * A digit is a row of five tile values (hud_tables.h). The tile values go into the background map's words at the
- * places the stage's tile steps name: step 0 and 1 the stock, 2 to 6 the score, 8 to 10 the hearts. Even steps write
- * the value into one part of the word, the odd step two words further (the original wrote the words through the video
- * controller's data port, byte by byte, reading each word and writing it back; here each is read and written whole).
+ * A digit is a row of five values, one for each of its five pixel rows (hud_tables.h). They go into the pattern words of
+ * the HUD's sprite cells, five words from the VRAM address the stage's tile step names: step 0 and 1 the stock, 2 to 6
+ * the score, 8 to 10 the hearts. An even step packs each value into a word's bits 2 to 9; an odd one into the top six
+ * bits of its words and the low two of the next step's (the original wrote the words through the video controller's
+ * data port, byte by byte, reading each word and writing it back; here each is read and written whole).
  * While the score changes its blend slides the old digit's row into the new one's: each frame the window of the five
  * values moves one further along the old row then the new.
  */
@@ -63,15 +64,15 @@ static uint16_t pack_value(uint16_t word, uint8_t value, int kind)
     return (uint16_t)(low | high << 8);
 }
 
-/* The five entries of the step's row written into the five entries from the step's place. */
-static void write_entries(MapPlace place, int kind, unsigned row_a, unsigned row_b)
+/* The five values of the step's row packed into the five pattern words from the step's word, one word each (SetVramAddresses
+   points the read and the write address at the same word, and each entry's read and write moves both on by one). */
+static void write_entries(TileWord from, int kind, unsigned row_a, unsigned row_b)
 {
     for (unsigned y = 0; y < TILE_ROW_ENTRIES; y++) {
-        MapPlace at = map_place_after(place, y);
-        uint16_t word = map_entry_word(map_get(at.column, at.row));
+        unsigned word_at = from.word + y;
+        uint16_t word = pack_value(tile_word(from.tile, word_at), row_entry(y, row_a, row_b), kind);
 
-        word = pack_value(word, row_entry(y, row_a, row_b), kind);
-        map_put(at.column, at.row, map_entry_from_word(word));
+        tile_words_put(from.tile, word_at, &word, 1);
     }
 }
 
@@ -86,11 +87,11 @@ static void write_entries(MapPlace place, int kind, unsigned row_a, unsigned row
 void tile_rows_blend(unsigned step, unsigned row_a, unsigned row_b)
 {
     if ((step & 1) == 0) {
-        write_entries(hud_tile_step_place(step), 1, row_a, row_b);
+        write_entries(hud_tile_step_word(step), 1, row_a, row_b);
         return;
     }
-    write_entries(hud_tile_step_place(step), 2, row_a, row_b);
-    write_entries(hud_tile_step_place(step + 1), 3, row_a, row_b);
+    write_entries(hud_tile_step_word(step), 2, row_a, row_b);
+    write_entries(hud_tile_step_word(step + 1), 3, row_a, row_b);
 }
 
 /*

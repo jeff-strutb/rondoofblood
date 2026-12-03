@@ -162,15 +162,13 @@ static void place_title_object(unsigned object, uint8_t y)
  *   9, 10  the two title objects; 11 puts the mode in sub-mode 2 (no code there); 12 starts list channel 0 alone
  *   13 places an object that plays a list: the list (its start argument) and the sprite set, kind 2
  *   14 places an object that flies off: frame, sprite set, speed number and count, kind 3
- *   15 (REMOVED) read the ADPCM memory into the four pairs of RAM banks from bank base+$10 (EndingCommandLoadBanks 010D:1A5)
+ *   15 reads the ADPCM memory into the four pairs of RAM banks from bank base+$10 (EndingCommandLoadBanks 010D:1A5)
  * Returns WAIT_ON while the command waits (the blanking of the screen), and false in `advance` for the end command.
  * WAITS: yes, in command 0 (the screen's blanking waits a frame).
  * The blanking is the game's (screen_clear); the original's block move that zeroes the scroll block after the objects are
  * emptied is the same block the blanking has just zeroed, and nothing between wrote it, so it is not done twice.
- * Command 15 is removed. The record's evidence: the ending's code maps no bank and reads nothing from $A000 up except in this
- * command (ending.c has no other tam and no read from that range); the banks it fills (the game's RAM banks from base+$10, the
- * stage's common block) are loaded again by the scene load that ModeEnding makes next (SCENE_COMMON), before anything reads
- * them; and the native game has no ADPCM memory to copy (its sounds are played from their files).
+ * Command 15 is the shared menu_load_banks_from_adpcm (cutscene.c): the native game keeps the ADPCM memory it loaded (audio.c),
+ * so the banks are filled as the record fills them.
  */
 static WaitRun run_command(unsigned command, bool *advance)
 {
@@ -242,7 +240,8 @@ static WaitRun run_command(unsigned command, bool *advance)
         g.game_sub_mode = 2;
         break;
     case COMMAND_LOAD_BANKS:
-        break;                          /* removed: see the comment above */
+        menu_load_banks_from_adpcm();
+        break;
     default:
         menu_unconverted("a command of the ending's script past the sixteen its table has");
         *advance = false;

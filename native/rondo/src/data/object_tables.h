@@ -19,6 +19,8 @@ typedef enum ObjectOverlay {
     OVERLAY_SECTOR_0BF9,            /* stage 7's */
     OVERLAY_SECTOR_0A99,            /* stage 6's */
     OVERLAY_SECTOR_0939,            /* zStage 5's */
+    OVERLAY_SECTOR_0EB9,            /* zStage 9's (a main stage: before the secret routes', which gate_tables_place counts from) */
+    OVERLAY_SECTOR_1019,            /* zStage 10's (a main stage) */
     OVERLAY_SECTOR_05C9,     /* zStage 2 secret's */
     OVERLAY_SECTOR_0729,     /* zStage 3 secret's */
     OVERLAY_SECTOR_0889,     /* zStage 4 secret's */

@@ -1,0 +1,308 @@
+/*
+ * stage12s_kinds.c: stage 12's secret route's own smaller kinds (the overlay at sector 13F9), written from the overlay's bytes on the
+ * disc: a timed cry, a spewer of thrown items, the room's door, a follower and scatterers of slot $10, an after-image, and the twins'
+ * glowing core.
+ */
+#include <stdbool.h>
+#include <stdint.h>
+
+#include "audio/audio.h"
+#include "data/stage12s_tables.h"
+#include "math/math.h"
+#include "object/item_views.h"
+#include "object/stage12s.h"
+#include "player/player.h"
+#include "system/channels.h"
+#include "system/tile_script.h"
+
+#define LEAD_SLOT 0x10u                 /* the boss whose place, facing and frame these follow */
+#define TWIN_A_SLOT 0x11u
+#define TWIN_B_SLOT 0x12u
+#define DOOR_PARTNER_SLOT 0x50u
+#define KIND_THROWN 0x9A
+#define SCRIPT_KIND 1
+
+static uint8_t angle_to_player(unsigned slot)
+{
+    const Object *o = &g.objects[slot];
+    const Object *p = &g.objects[PLAYER_SLOT];
+
+    return angle_between(object_px_x(o), object_px_y(o), object_px_x(p), object_px_y(p));
+}
+
+typedef OBJECT_OWN_VIEW {
+    uint8_t wait;                       /* place 0 */
+} Stage12sCry;
+OBJECT_OWN_FITS(Stage12sCry);
+
+/* @routine 13FD:46A: its next wait, $C0 or more at random. */
+static void cry_wait(Stage12sCry *c)
+{
+    c->wait = (uint8_t)(next_random(g.random) | 0xC0u);
+}
+
+/* @routine 13FD:458 TimedCry13FD: kind $21. Its record; a first wait of $C0 (for Maria $C0 or more at random); then, outside the
+   section's first entry, at each wait's end script $89 in slot 5 and sound $4F; every frame list 0 to 7 by the scroll's X on channel
+   4 (kind 3). */
+void stage12s_kind_21(unsigned slot)
+{
+    Object *o = &g.objects[slot];
+    Stage12sCry *c = OBJECT_OWN(Stage12sCry, o);
+
+    if (o->state == 0) {
+        (void)object_load_record(slot);
+        return;
+    }
+    if (o->state == 1) {
+        o->state++;
+        if (g.character != 0)
+            cry_wait(c);
+        else
+            c->wait = 0xC0;
+        return;
+    }
+    if (g.section_entry == 0 && --c->wait == 0) {
+        script_slot_start(5, SCRIPT_KIND, 0x89);
+        sound_play(0x4F);
+        cry_wait(c);
+    }
+    list_channel_start(4, 3, (uint8_t)((scroll_low(g.scroll_x[0]) >> 1) & 0x07u));
+}
+
+typedef OBJECT_OWN_VIEW {
+    uint8_t direction;                  /* place 0: counts its steps */
+} Stage12sSpewer;
+OBJECT_OWN_FITS(Stage12sSpewer);
+
+/* @routine 13FA:636 SpewAndSettle13FA: kind $22. Its record; then it steps round a star, a thrown item (kind $9A, number 1, a random
+   row) at each point into every free slot from $30; with none free it becomes an item (kind $88) from its start at the level's X
+   $020C, Y $A8, still. */
+void stage12s_kind_22(unsigned slot)
+{
+    Object *o = &g.objects[slot];
+    Stage12sSpewer *s = OBJECT_OWN(Stage12sSpewer, o);
+    uint16_t x;
+    int to;
+
+    if (o->state == 0) {
+        (void)object_load_record(slot);
+        return;
+    }
+    for (;;) {
+        unsigned direction = s->direction & 7u;
+
+        object_set_vx_high(o, stage12s_spew_step_x(direction));
+        object_set_vy_high(o, stage12s_spew_step_y(direction));
+        object_apply_velocity(slot);
+        s->direction++;
+        to = object_find_free(0x30, 0x40);
+        if (to < 0)
+            break;
+        object_start_at_place(KIND_THROWN, slot, (unsigned)to);
+        THROWN_NUMBER(&g.objects[to]) = 1;
+        THROWN_ROW(&g.objects[to]) = (uint8_t)(next_random(g.random) & 0x07u);
+    }
+    o->kind = 0x88;
+    o->state = 0;
+    object_set_vx_high(o, 0);
+    object_set_vy_high(o, 0);
+    x = (uint16_t)(0x020Cu - (uint16_t)(g.x_hi_screen[0] << 8 | scroll_low(g.scroll_x[0])));
+    object_set_x_low(o, (uint8_t)x);
+    object_set_x_screen(o, (uint8_t)(x >> 8));
+    object_set_y_low(o, 0xA8);
+}
+
+/* @routine 13FB:13D JumpByStateTable13FB13D: kind $24, the room's door. Its record and tile script 5; past the scroll's fourth
+   screen the player's pad held 3 frames (nothing) and the start pose 2, it bars him (a $10 by $26 block); when slot $50 reaches
+   state 3, tile script 6 and it is recorded; then it falls ($10 a frame), still barring him. */
+void stage12s_kind_24(unsigned slot)
+{
+    Object *o = &g.objects[slot];
+
+    switch (o->state) {
+    case 0:
+        (void)object_load_record(slot);
+        draw_tile_script(5, 0);
+        break;
+    case 1:                             /* @routine 13FB:15F */
+        if (g.x_hi_screen[0] < 3)
+            break;
+        player_force_pad(3, 0);
+        g.start_pose = 2;
+        (void)object_contact_with_player(slot, 0x10, 0x26);     /* @routine 13FA:235 (ContactWithPlayer, byte for byte) */
+        if (g.objects[DOOR_PARTNER_SLOT].state < 3)
+            break;
+        draw_tile_script(6, 0);
+        (void)record_object_event(slot);
+        o->state++;
+        break;
+    default:                            /* @routine 13FB:192 */
+        (void)object_contact_with_player(slot, 0x10, 0x26);
+        o->vy = (int16_t)(o->vy + 0x10);
+        object_apply_velocity_y(slot);
+        break;
+    }
+}
+
+/* @routine 13FC:12A FollowSlot16UntilLow13FC: kind $3D. Its record at frame $7B; then at slot $10's place until it is at Y $A8 or
+   lower on the first screen, where it goes. */
+void stage12s_kind_3d(unsigned slot)
+{
+    Object *o = &g.objects[slot];
+
+    if (o->state == 0) {
+        (void)object_load_record(slot);
+        o->frame = 0x7B;
+        return;
+    }
+    object_copy_place(LEAD_SLOT, slot);
+    if (object_y_screen(o) == 0 && object_y_low(o) >= 0xA8)
+        object_clear(slot);
+}
+
+/* @routine 13FC:14D LoadScatter13FC: kind $3E. Its record; armed, a step by slot $10's facing and 32 down; a random step (up to 16
+   either way, 16 to 32 up), a random rise; then its list rising, and it goes at the list's end. */
+void stage12s_kind_3e(unsigned slot)
+{
+    Object *o = &g.objects[slot];
+
+    if (o->state == 0) {
+        (void)object_load_record(slot);
+        if (o->start_arg != 0) {
+            object_set_vx_high(o, stage12s_scatter_step_x(g.objects[LEAD_SLOT].facing_left));
+            object_set_vy_high(o, 0x20);
+            object_apply_velocity(slot);
+        }
+        object_set_vx_high(o, (uint8_t)((next_random(g.random) & 0x1Fu) - 0x10u));
+        object_set_vy_high(o, (uint8_t)((next_random(g.random) & 0x0Fu) - 0x20u));
+        object_apply_velocity(slot);
+        o->vy = stage12s_scatter_vy(next_random(g.random) & 0x03u);
+        o->anim_step = 0;
+        o->anim_timer = 0;
+        return;
+    }
+    if (object_step_frames(slot, stage12s_scatter_list()) == FRAME_LIST_ENDED) {
+        object_clear(slot);
+        return;
+    }
+    object_apply_velocity_y(slot);
+}
+
+typedef OBJECT_OWN_VIEW {
+    uint8_t count;                      /* place 0 */
+} Stage12sImage;
+OBJECT_OWN_FITS(Stage12sImage);
+
+/* @routine 13FD:289 AfterImage13FD: kind $41. Its record, $18 frames; every fourth it takes slot $10's facing and frame, between
+   them it shows nothing; then it goes. */
+void stage12s_kind_41(unsigned slot)
+{
+    Object *o = &g.objects[slot];
+    Stage12sImage *im = OBJECT_OWN(Stage12sImage, o);
+
+    if (o->state == 0) {
+        (void)object_load_record(slot);
+        im->count = 0x18;
+        return;
+    }
+    if (--im->count == 0) {
+        object_clear(slot);
+        return;
+    }
+    o->frame = 0;
+    if ((im->count & 0x03u) != 0)
+        return;
+    o->facing_left = g.objects[LEAD_SLOT].facing_left;
+    o->frame = g.objects[LEAD_SLOT].frame;
+}
+
+/* @routine 13FD:3F2: its glow (raster stage 0 or 3 by its phase's top bit, the phase on 4), and it grows $80 a frame to $18. */
+static void core_glow(Stage12sCore *c)
+{
+    c->phase = (uint8_t)(c->phase + 4u);
+    g.raster_stage = stage12s_glow_raster((c->phase >> 7) & 1u);
+    if ((c->size >> 8) < 0x18)
+        c->size = (uint16_t)(c->size + 0x0080u);
+}
+
+/* @routine 13FD:39D: it flies on its angle at $01C0, turning 8 at a time toward the point 48 down at the player's X. */
+static void core_seek_above(unsigned slot)
+{
+    Object *o = &g.objects[slot];
+    Stage12sCore *c = OBJECT_OWN(Stage12sCore, o);
+    const Object *p = &g.objects[PLAYER_SLOT];
+    uint8_t target;
+
+    object_set_velocity_from_angle(o, c->angle, 0x01C0);
+    object_apply_velocity(slot);
+    target = angle_between(object_px_x(o), object_px_y(o), (uint16_t)(object_x_screen(p) << 8 | object_x_low(p)), 0x0030);
+    c->angle = (uint8_t)(turn_angle_toward(c->angle, target, 8) & 0xF8u);
+}
+
+/* @routine 13FD:2B6 JumpByStateTable13FD2B6: kind $42, the twins' core. Its record (armed: to its seeking at once, else at Y $70);
+   with both twins (slots $11 and $12) at their substate 9 it chases the player for $0140 frames, swelling (sound $46 at each
+   swell), then goes; or with both at substate 2 it seeks above the player, then glows for $80 frames and falls glowing to Y $BC,
+   where it goes. */
+void stage12s_kind_42(unsigned slot)
+{
+    Object *o = &g.objects[slot];
+    Stage12sCore *c = OBJECT_OWN(Stage12sCore, o);
+    uint32_t product;
+    uint8_t before;
+
+    switch (o->state) {
+    case 0:                             /* @routine 13FD:2D4 */
+        (void)object_load_record(slot);
+        if (o->start_arg != 0) {
+            o->state = 3;
+            break;
+        }
+        o->y &= ~0xFF0000u;
+        object_set_y_low(o, 0x70);
+        break;
+    case 1:                             /* @routine 13FD:2EB */
+        if (g.objects[TWIN_A_SLOT].substate != 9 || g.objects[TWIN_B_SLOT].substate != 9)
+            break;
+        c->angle = angle_to_player(slot);
+        c->count = 0x0140;
+        o->state++;
+        break;
+    case 2:                             /* @routine 13FD:30D */
+        object_set_velocity_from_angle(o, c->angle, 0x01C0);
+        object_apply_velocity(slot);
+        c->angle = turn_angle_toward(c->angle, angle_to_player(slot), 1);
+        if (--c->count == 0) {
+            object_clear(slot);
+            break;
+        }
+        c->phase = (uint8_t)(c->phase + 4u);
+        product = scale_by_sine(c->swell, 0x0A00);
+        c->size = (uint16_t)((((uint8_t)(product >> 16) + 0x0Bu) & 0xFFu) << 8 | (uint8_t)(product >> 8));
+        before = c->swell;
+        c->swell = (uint8_t)(c->swell + 2u);
+        if (c->swell < before)
+            sound_play(0x46);
+        break;
+    case 3:                             /* @routine 13FD:37E */
+        core_seek_above(slot);
+        if (g.objects[TWIN_A_SLOT].substate != 2 || g.objects[TWIN_B_SLOT].substate != 2)
+            break;
+        c->count = 0x0080;
+        o->state++;
+        break;
+    case 4:                             /* @routine 13FD:3D5 */
+        core_glow(c);
+        if (--c->count == 0)
+            o->state++;
+        break;
+    default:                            /* @routine 13FD:420 */
+        core_glow(c);
+        o->vy = (int16_t)(o->vy + 0x0C);
+        object_apply_velocity_y(slot);
+        if (object_y_low(o) < 0xBC)
+            break;
+        g.raster_stage = 0;
+        object_clear(slot);
+        break;
+    }
+}

@@ -1,7 +1,7 @@
 /*
  * stage_ending.c: the stage's ending effect (src/rondo/object/stage_ending.c StepStageEnding, 024E:7C4, and the mask routines of
  * system/stage_vram_mask.c, stage_mask.c): two objects (84 and 85, set up by the second spawn pair) step along tables of speeds and
- * times, and a fade of random columns is drawn into the map. Run each frame by the stage's frame.
+ * times, and their sprite cells' patterns are faded out with random masks. Run each frame by the stage's frame.
  */
 #include <string.h>
 
@@ -60,19 +60,18 @@ static void mask_row(unsigned x, unsigned from, uint8_t mask)
 
 /*
  * @routine 024F:0B1 MaskVramRowsRandom
- * WHAT IT DOES: Fades part of a row of the map out in a random pattern: reads 64 entries from `place` into the mask buffer
+ * WHAT IT DOES: Fades a sprite cell's pattern out in a random pattern: reads the 64 pattern words from word `at` into the mask buffer
  * (low byte of word i at cell $7F less 2i, high byte below it), masks `rows` rows of it with the random bytes (all of it cleared when
  * `rows` is $10 or more), and writes the words back.
  * HOW: Rows but the last are masked from the cells two on with a mask made of random byte 2 and its high bit set; the last pass
  * masks in place with random byte 2 ORed with random byte 3.
  */
-static void mask_vram_rows(MapPlace place, unsigned rows)
+static void mask_vram_rows(unsigned at, unsigned rows)
 {
     uint16_t words[MASK_CELLS / 2];
 
     for (unsigned i = 0; i < MASK_CELLS / 2; i++) {
-        MapPlace at = map_place_after(place, i);
-        uint16_t word = map_entry_word(map_get(at.column, at.row));
+        uint16_t word = tile_word(0, at + i);
 
         g.stage_mask_buffer[MASK_CELLS - 1 - 2 * i] = (uint8_t)word;
         g.stage_mask_buffer[MASK_CELLS - 2 - 2 * i] = (uint8_t)(word >> 8);
@@ -93,25 +92,20 @@ static void mask_vram_rows(MapPlace place, unsigned rows)
     }
     for (unsigned i = 0; i < MASK_CELLS / 2; i++)
         words[i] = (uint16_t)(g.stage_mask_buffer[MASK_CELLS - 1 - 2 * i] | g.stage_mask_buffer[MASK_CELLS - 2 - 2 * i] << 8);
-    for (unsigned i = 0; i < MASK_CELLS / 2; i++) {
-        MapPlace at = map_place_after(place, i);
-
-        map_put(at.column, at.row, map_entry_from_word(words[i]));
-    }
+    tile_words_put(0, at, words, MASK_CELLS / 2);
 }
 
 /*
  * @routine 024E:866 StepStageEndingFade
- * WHAT IT DOES: The ending's fade: masks columns of rows of the map with random bytes, from the row of the fade table the pick names,
- * the place moving on a column each.
+ * WHAT IT DOES: The ending's fade: masks sprite cells' patterns with random bytes, from the row of the fade table the pick names, the
+ * VRAM address moving on by the row's step (a cell, $40 words, or two) each.
  * HOW: The pick folded into a row of four bytes of the table (address, columns, step); the random bytes stepped and the mask routine
  * run per column.
  */
 static void ending_fade(uint8_t pick)
 {
     unsigned a = pick;
-    unsigned row, columns, step, rows;
-    MapPlace place;
+    unsigned row, columns, step, rows, at;
 
     if (a >= 0x20) {
         bool odd;
@@ -125,13 +119,13 @@ static void ending_fade(uint8_t pick)
     }
     rows = FADE_ROWS - (a & 0x0Fu);
     row = ((a & 0xFFu) >> 2) & 0x0Cu;
-    place = stage_ending_fade_place(row);
+    at = stage_ending_fade_word(row);
     columns = stage_ending_byte(ENDING_FADE, row + 2);
     step = stage_ending_byte(ENDING_FADE, row + 3);
     do {
         (void)next_random(g.random);
-        mask_vram_rows(place, rows);
-        place = map_place_after(place, step);
+        mask_vram_rows(at, rows);
+        at += step;
         columns = (columns - 1u) & 0xFFu;
     } while (columns != 0);
 }

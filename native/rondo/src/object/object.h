@@ -195,6 +195,9 @@ uint8_t object_probe_terrain(uint8_t request, unsigned slot, uint8_t height, Pro
 unsigned object_move_and_land(unsigned slot, uint8_t height);
 /* @routine 0047:367 StopOnLanding, 0047:375 StopOnLandingNoMove (move false), 0047:3AB StopOnLandingFrontColumn: bit 0 landed, bit 1 walled. */
 unsigned object_stop_on_landing(unsigned slot, uint8_t height, bool move, bool front_column_only);
+/* @routine 0940:320 MoveAgainstScrollBand0940 (object/stage5_e.c; stage 9's copy at $DD30): the object moved against its scroll
+   band's movement this frame. */
+void object_move_against_scroll_band(unsigned slot);
 /* @routine 0A9A:33A BounceAtWalls (stage 6's and stage 8's overlays): moves along X and turns round at a ledge or a wall; `height`
    is the probe's height. True when it turned. (object/stage6_b_chain.c) */
 bool object_bounce_at_walls(unsigned slot, uint8_t height);
@@ -265,6 +268,8 @@ extern const ObjectStage stage1_objects;
 extern const ObjectStage stage2_objects;
 extern const ObjectStage stage4_objects;
 extern const ObjectStage stage8_objects;
+extern const ObjectStage stage9_objects;
+extern const ObjectStage stage10_objects;   /* zStage 10's main route: object/stage10.c */
 extern const ObjectStage stage7_objects;
 extern const ObjectStage stage6_objects;
 extern const ObjectStage stage5_objects;   /* zStage 5: object/stage5.c */

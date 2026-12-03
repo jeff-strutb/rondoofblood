@@ -139,7 +139,7 @@ WaitRun objects_run(void)
  */
 void objects_stage_bind(unsigned stage, bool secret)
 {
-    if (stage == 0 && !secret) {
+    if (stage == 0) {                   /* both routes of stage 0 load the same scenes (16 and 18): the overlay at sector 0259 */
         objects_stage_set(&stage1_objects);
         return;
     }
@@ -153,6 +153,14 @@ void objects_stage_bind(unsigned stage, bool secret)
     }
     if (stage == 8 && !secret) {
         objects_stage_set(&stage8_objects);
+        return;
+    }
+    if (stage == 9 && !secret) {
+        objects_stage_set(&stage9_objects);
+        return;
+    }
+    if (stage == 10 && !secret) {
+        objects_stage_set(&stage10_objects);
         return;
     }
     if (stage == 4 && !secret) {

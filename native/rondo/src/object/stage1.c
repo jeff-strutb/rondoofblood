@@ -7,8 +7,13 @@
 
 #include "object/gate.h"
 #include "object/object.h"
+#include "object/stage2.h"
 
 #define KINDS 256u
+
+/* stage1_end.c */
+void stage1_kind_2b(unsigned slot);
+void stage1_kind_2d(unsigned slot);
 
 static void unconverted(unsigned slot)
 {
@@ -43,6 +48,7 @@ static void dispatch(unsigned slot)
         item_run_state(slot, stage1_item_effect, stage1_item_flash_end);
         break;
     case 0x14: case 0x15: case 0x16: case 0x18: break;   /* the overlay's empty handler (the table names $ABA5) */
+    case 0x17: stage2_kind_17(slot); break;   /* @routine 025A:01D: stage 2's TilePieceObject051A, byte for byte but for its tables */
     case 0x19: object_kind_19(slot); break;
     case 0x1A: item_start_thrown(slot); break;
     case 0x1F: item_score_marker(slot); break;
@@ -58,7 +64,9 @@ static void dispatch(unsigned slot)
     case 0x28: object_kind_28(slot); break;
     case 0x29: object_kind_29(slot); break;
     case 0x2A: object_kind_2a(slot); break;
+    case 0x2B: stage1_kind_2b(slot); break;
     case 0x2C: object_kind_2c(slot); break;
+    case 0x2D: stage1_kind_2d(slot); break;
     case 0x2E: object_kind_2e(slot); break;
     case 0x2F: object_kind_2f(slot); break;
     case 0x30: object_kind_30(slot); break;

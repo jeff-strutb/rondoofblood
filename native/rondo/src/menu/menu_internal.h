@@ -70,6 +70,9 @@ void scene_objects_step(void);
 /* The 512 colours the palette effect of kind 6 keeps (effects.c); 512 words. */
 uint16_t *effect_saved_colours(void);
 
+/* A scene script's command 15 (the cutscenes' and the ending's): the 64 KB of ADPCM memory into the RAM banks (cutscene.c). */
+void menu_load_banks_from_adpcm(void);
+
 /* A routine of the front end that is not converted yet: names itself once on stderr and does nothing. */
 void menu_unconverted(const char *what);
 

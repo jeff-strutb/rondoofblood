@@ -280,11 +280,12 @@ static void drift_with_the_current(unsigned slot)
 
 /*
  * @routine 0940:320 MoveAgainstScrollBand0940
+ * and stage 9's same bytes at $DD30 (sector 0EC0:530, no routine in the reference C)
  * WHAT IT DOES: Moves the object against its scroll band's movement this frame, in X and Y: the band's scroll less the main
  * one, subtracted from the position.
  * WAITS: no.
  */
-static void move_against_scroll_band(unsigned slot)
+void object_move_against_scroll_band(unsigned slot)
 {
     Object *o = &g.objects[slot];
     unsigned band = o->scroll_band & 0x7Fu;
@@ -371,7 +372,7 @@ static void ride_and_carry_player(unsigned slot)
 {
     Object *o = &g.objects[slot];
 
-    move_against_scroll_band(slot);
+    object_move_against_scroll_band(slot);
     stage5_float_to_line(FLOAT_LINE, slot);
     drift_with_the_current(slot);
     if (PLATFORM_WAIT(o) != 0) {

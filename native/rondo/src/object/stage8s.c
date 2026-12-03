@@ -88,6 +88,7 @@ static void dispatch(unsigned slot)
     case 0x21: secret_pickup(slot, OVERLAY_SECTOR_0E09); break;
     case 0x22: secret_piece(slot, OVERLAY_SECTOR_0E09); break;
     case 0x20: stage2s_kind_20(slot); break;   /* @routine 0E0A:3D4 StartFrameByArgSet6_0E0A: stage 2 secret's $20, byte for byte */
+    case 0x23: stage8s_kind_23(slot); break;
     case 0x24: stage8s_kind_24(slot); break;
     case 0x25: stage8s_kind_25(slot); break;
     case 0x26: stage8s_kind_26(slot); break;

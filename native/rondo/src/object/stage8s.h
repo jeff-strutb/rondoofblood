@@ -7,6 +7,9 @@
 
 #include "object/object.h"
 
+/* stage8s_boss.c */
+void stage8s_kind_23(unsigned slot);
+
 /* stage8s_kinds.c */
 void stage8s_kind_24(unsigned slot);
 void stage8s_kind_25(unsigned slot);

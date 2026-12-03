@@ -7,6 +7,7 @@
  */
 #include <stdio.h>
 
+#include "object/gate.h"
 #include "object/object.h"
 #include "object/stage2.h"
 #include "object/stage5.h"
@@ -15,6 +16,10 @@
 #include "object/stage5_b2.h"
 #include "object/stage5_c.h"
 #include "object/stage5_d.h"
+
+/* stage5_extra.c */
+void stage5_kind_27(unsigned slot);
+void stage5_kind_2d(unsigned slot);
 
 #define KINDS 256u
 
@@ -51,6 +56,9 @@ static void dispatch(unsigned slot)
         item_run_state(slot, stage1_item_effect, stage1_item_flash_end);
         break;
     case 0x1A: item_start_thrown(slot); break;
+    case 0x19: object_kind_19(slot); break;   /* the stage's gate, as stage 1's and 2's (the code at $99BB, the same bytes) */
+    case 0x27: stage5_kind_27(slot); break;
+    case 0x2D: stage5_kind_2d(slot); break;
     case 0x1B: case 0x1C: case 0x1D: case 0x1E: object_kind_debris(slot); break;
     case 0x1F: item_score_marker(slot); break;
     /* the stage overlay's two trigger objects: the same bytes as stage 2's (sectors 092E and 050E) */

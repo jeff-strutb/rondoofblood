@@ -31,8 +31,9 @@ uint8_t hud_sequence_first_script(unsigned step);
 uint8_t hud_sequence_second_script(unsigned step);
 uint8_t hud_sequence_frame(unsigned step);
 uint8_t hud_sequence_list(unsigned step);
-/* Where the tile step `step` (< TILE_ROW_STEPS) writes (the table is by the step rounded down to even). */
-MapPlace hud_tile_step_place(unsigned step);
+/* The pattern word the tile step `step` (< TILE_ROW_STEPS) writes from: the table's VRAM address (by the step rounded down to
+   even), which is a word of the HUD's sprite cells (stage 2's $6448, $6408, $6048, $6008, $6546, $6506), not a map entry. */
+TileWord hud_tile_step_word(unsigned step);
 /* Entry `entry` (< TILE_ROW_ENTRIES) of the stage's tile-value row `row` (a nibble: a digit). */
 uint8_t hud_tile_row_value(unsigned row, unsigned entry);
 

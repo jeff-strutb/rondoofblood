@@ -26,9 +26,9 @@ bool stage_spawn_row_values(unsigned row, uint8_t *slot, uint8_t *frame, uint8_t
    the table's bank. */
 enum { ENDING_SPEEDS, ENDING_TIMERS, ENDING_FADE };
 uint8_t stage_ending_byte(unsigned table, unsigned index);
-/* The map entry the fade table's row `row` (a byte offset in the table, a multiple of four) starts at: the two bytes of its address word, counted
-   along the map's rows (the table holds zero in every stage overlay of the disc: the fade works on the map's first row). */
-MapPlace stage_ending_fade_place(unsigned row);
+/* The pattern word the fade table's row `row` (a byte offset in the table, a multiple of four) starts at: its VRAM address word, a word of
+   the sprite cells of objects 84 and 85 (stage 2's overlay: $6C00, $6D40, $6D80, $6DC0), counted in words from the store's first. */
+unsigned stage_ending_fade_word(unsigned row);
 uint8_t stage_mask_offset(unsigned index);
 
 /* The stage's screen-flash object: byte `index` (0 or 1) of the table of first frames or of lists, by the flash's kind's bit 0. */
@@ -68,6 +68,9 @@ uint8_t stage_section_order(uint8_t stage, unsigned section);                   
 void stage_lists_expand(uint8_t stage, unsigned section);
 uint8_t stage_terrain_block_page(unsigned block);                                   /* the page of attributes of a map entry's block (8 of them) */
 uint8_t stage_terrain_attribute(uint8_t page, uint8_t index);                       /* an attribute of the buffer's page 0 to 2; 0 past them */
+/* `count` bytes of the buffer from `at` (counted from its start, the original's $7D00) set to `value` (stage 10's kind $35 writes
+   $7E00 to $7E3F). */
+void stage_lists_fill(unsigned at, unsigned count, uint8_t value);
 /* The section's record of VRAM runs, and its entry record, as the byte streams the stage start steps through; NULL when the stage has none. */
 const uint8_t *stage_vram_runs_record(uint8_t stage, unsigned section);
 const uint8_t *stage_entry_record(uint8_t stage, unsigned section);

@@ -25,6 +25,7 @@
 #include "object/object.h"
 #include "object/secret_pickup.h"
 #include "object/stage2.h"
+#include "object/stage2s.h"
 #include "object/stage12s.h"
 
 #define KINDS 256u
@@ -88,6 +89,17 @@ static void dispatch(unsigned slot)
     case 0x30: case 0x31: case 0x32: case 0x33: case 0x34: case 0x35: case 0x36: case 0x37:
     case 0x38: case 0x39: case 0x3A: case 0x3B:
         break;
+    case 0x20: stage2s_kind_20(slot); break;   /* @routine 13FD:444 StartFrameByArgSet6_13FD: stage 2 secret's $20, byte for byte */
+    case 0x21: stage12s_kind_21(slot); break;
+    case 0x22: stage12s_kind_22(slot); break;
+    case 0x24: stage12s_kind_24(slot); break;
+    case 0x3C: stage12s_kind_3c(slot); break;
+    case 0x3D: stage12s_kind_3d(slot); break;
+    case 0x3E: stage12s_kind_3e(slot); break;
+    case 0x3F: stage12s_kind_3f(slot); break;
+    case 0x40: stage12s_kind_40(slot); break;
+    case 0x41: stage12s_kind_41(slot); break;
+    case 0x42: stage12s_kind_42(slot); break;
     case 0x43: secret_pickup(slot, OVERLAY_SECTOR_13F9); break;
     case 0x44: secret_piece(slot, OVERLAY_SECTOR_13F9); break;
     default: unconverted(slot); break;

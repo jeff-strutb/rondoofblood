@@ -69,11 +69,11 @@ uint8_t hud_sequence_list(unsigned step)
     return overlay_byte((uint16_t)(SEQUENCE_LISTS + step));
 }
 
-MapPlace hud_tile_step_place(unsigned step)
+TileWord hud_tile_step_word(unsigned step)
 {
     unsigned at = TILE_STEP_ADDRESSES + (step & STEP_PAIR_MASK);
 
-    return map_place_of((unsigned)(overlay_byte((uint16_t)at) | overlay_byte((uint16_t)(at + 1)) << 8), SCREEN_MAP_COLUMNS);
+    return tile_word_of((unsigned)(overlay_byte((uint16_t)at) | overlay_byte((uint16_t)(at + 1)) << 8));
 }
 
 uint8_t hud_tile_row_value(unsigned row, unsigned entry)

@@ -10,6 +10,7 @@
 #include "audio/audio.h"
 #include "data/menu_tables.h"
 #include "data/stage5_a_tables.h"
+#include "object/banner.h"
 #include "object/contact.h"
 #include "object/object.h"
 #include "object/stage5.h"
@@ -550,7 +551,7 @@ void stage5_kind_31(unsigned slot)
  * WHAT IT DOES: Clears $400 words of tiles from tile $0C0: the sixteen cells the banner's glyphs are written to.
  * WAITS: no.
  */
-static void clear_banner_area(void)
+void banner_clear_area(void)
 {
     tile_words_fill(BANNER_FIRST_TILE, 0, 0, BANNER_WORDS);
 }
@@ -561,12 +562,11 @@ static void clear_banner_area(void)
  * the video place for the glyphs written so far, its shadow plane half a line on.
  * WAITS: no.
  */
-static void write_banner_glyph(const Object *o, uint16_t code)
+void banner_write_glyph(uint16_t code, TileWord place)
 {
     uint8_t *buffer = g.stage_mask_buffer;
     uint8_t glyph[GLYPH_CANVAS];
     uint16_t words[GLYPH_WORDS];
-    TileWord place;
     unsigned n = 0;
 
     if (npce_font_glyph(menu_font(FONT_DOTS), code, glyph))
@@ -589,7 +589,6 @@ static void write_banner_glyph(const Object *o, uint16_t code)
     }
     while (n < GLYPH_WORDS)
         words[n++] = 0;
-    place = stage5_glyph_place((uint8_t)(BANNER_GLYPHS(o) << 1));
     tile_words_put(place.tile, place.word, words, GLYPH_WORDS);
 }
 
@@ -609,7 +608,7 @@ void stage5_kind_33(unsigned slot)
 
         (void)object_load_record(slot);
         script_slot_start(SCRIPT_SLOT_BANNER, SCRIPT_KIND_ONE, SCRIPT_BANNER);
-        clear_banner_area();
+        banner_clear_area();
         object_set_x_low(o, BANNER_X);       /* the screen the record put it on stays */
         object_set_y_low(o, BANNER_Y);
         text = stage5_banner_text((uint8_t)(o->start_arg << 1));
@@ -630,7 +629,7 @@ void stage5_kind_33(unsigned slot)
         }
         if (code != 0x8140)
             sound_play(SOUND_GLYPH);
-        write_banner_glyph(o, code);
+        banner_write_glyph(code, stage5_glyph_place((uint8_t)(BANNER_GLYPHS(o) << 1)));
         BANNER_GLYPHS(o)++;
         text = stage5_text_next(text);
         object_set_banner_text(o, text);

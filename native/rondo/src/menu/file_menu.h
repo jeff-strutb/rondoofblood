@@ -174,7 +174,7 @@ void menu_draw_used_slot_rows(void);
 /* @routine 00DD:7A0 DrawSlotRows: the copy page's three rows; `swap` 1 gives the colours the other way. */
 void menu_draw_slot_rows(unsigned swap);
 
-#define ASK_FOR_INTRO 0                 /* 1 once stage 7 converts the intro scenes (mode 10): docs/rondo/native/STANDINS.md */
+#define ASK_FOR_INTRO 1                 /* the intro scenes (mode 10, menu/ending.c) are converted: the record's bit 3 is set */
 
 /* The cursor value's slot items: item values 9 to 11 are the slots 1 to 3 on the pick pages. */
 #define ITEM_FIRST_SLOT 8

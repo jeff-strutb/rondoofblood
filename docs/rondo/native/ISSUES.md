@@ -16,6 +16,13 @@ Seen (Jeff's screenshot): Richter on the carriage roof, the forest and grass lay
 Log: boot → title → file menu → stage load → mode 05 (the stage) from update 1741; no "not converted" line, so every kind the stage
 started has a handler. Pad presses reach the game (`pad press 40` from update 1747).
 
+## Found in the original while writing (not run)
+
+- Stage 10 secret, kind $26 (`10CD:126`, `$C163`): `stz $0002,x` stores 0 at the I/O page address $0002 plus its slot, which is
+  one of the video chip's ports (by the slot's low two bits: the register select, or the data's low or high byte). The native port
+  has no such port; `object/stage10s_kinds.c` does not make the store. What the store did to the video memory on the original
+  depends on the chip's state at that moment; not measured.
+
 ## Fixed
 
 - 2026-12-02: the file menu froze on page $10 (leave) after GAME START: the native page dispatcher refused step 1 of a page that

@@ -79,6 +79,20 @@ void scene_copy_tiles(void)
     memcpy(bank_ram[SCENE_OVERLAY_BANK], bank_ram[window_bank[TILE_COPY_WINDOW] % DATA_BANKS], TILE_COPY_BYTES);
 }
 
+/*
+ * @routine 25D3:1C0 SceneCommandLoadBanks (and the ending's and each cutscene overlay's copy)
+ * WHAT IT DOES: The part of command 15 that lands in RAM: block `block` of ADPCM memory goes to the banks from $10 past the
+ * game's first RAM bank, two to a block (the original mapped bank $10 + 2 x block at MPR5 and the next at MPR6, read to $A000).
+ */
+#define ADPCM_FIRST_BANK 0x10u
+void scene_banks_from_adpcm(unsigned block, const uint8_t *bytes)
+{
+    unsigned bank = ADPCM_FIRST_BANK + 2u * block;
+
+    memcpy(bank_ram[bank % DATA_BANKS], bytes, BANK_BYTES);
+    memcpy(bank_ram[(bank + 1u) % DATA_BANKS], bytes + BANK_BYTES, BANK_BYTES);
+}
+
 /* The list lies in the kernel's own bytes: a copy is kept for the caller to run (one list at a time). */
 VramList scene_call_list(unsigned offset)
 {

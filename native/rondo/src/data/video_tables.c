@@ -9,6 +9,8 @@
 #include "data/data_internal.h"
 #include "data/video_tables.h"
 
+#define MAP_PLACE_ROWS 64u              /* the map's rows in every screen (64 x 64, 32 x 64 or 128 x 64 entries) */
+
 #define VCE_CONTROL_TABLE 0x43CEu       /* a byte a mode (the colour encoder's control) */
 #define VDC_HDR_TABLE 0x43D4u           /* a word a mode (the display register) */
 
@@ -37,6 +39,14 @@ ScreenSetup screen_setup(unsigned mode)
 MapPlace map_place_of(unsigned entry, unsigned columns)
 {
     MapPlace p = { entry % columns, entry / columns };
+
+    if (p.row >= MAP_PLACE_ROWS) {              /* past the map's 64 rows: a VRAM address of patterns, never a map entry (said, never silent) */
+        static unsigned said;
+
+        if (said++ < 32)
+            fprintf(stderr, "rondo: VRAM address %04X taken as a map place is past the map (row %u): a pattern address read as a map entry\n",
+                    entry, p.row);
+    }
 
     return p;
 }
@@ -321,6 +331,14 @@ CopyStep copy_step_decode(const uint8_t *entry, uint16_t place, unsigned columns
 /* ---- the object sprites' tables ---- */
 #define SPRITE_BANK 0x0A                /* the bank the frame's last call maps: the sprite code's bank, whose tables are read here */
 #define SPRITE_WINDOW (32u * 1024u)     /* the address its tables' pointers are counted from */
+/* The windows the frame interrupt (0043 FrameInterrupt) maps as it calls the sprite writer: MPR3 the base bank ($6000), MPR4 the
+   sprite code's bank $0A ($8000), MPR5 bank 7 ($A000). The sets' frame tables lie in all three: stage 0's set 6 at $AAC4, sets 4, 7
+   and 8 at $6000 to $6CB8. */
+#define SPRITE_WINDOW_6000 0x6000u
+#define SPRITE_WINDOW_A000 0xA000u
+#define SPRITE_BANK_6000 0x00
+#define SPRITE_BANK_A000 0x07
+#define WINDOW_BYTES (8u * 1024u)
 #define MIRROR_TABLE 0x19Fu             /* the tables' places in that bank: mirrored X by width, least X by width, */
 #define X_MIN_TABLE 0x1A1u
 #define SET_TABLE 0x1A3u                /* the sprite sets' frame tables, */
@@ -332,12 +350,25 @@ static const uint8_t *sprite_at(unsigned offset)
     return loaded_bank(SPRITE_BANK) + offset;
 }
 
-/* A pointer the tables hold (an address counted from the window's base) as a place in the bank, or NULL. */
+/* A pointer the tables hold, as the place it names in the bank its window maps, or NULL outside the three windows (said, never
+   silent). */
 static const uint8_t *sprite_pointed(const uint8_t *word)
 {
     unsigned address = (unsigned)(word[0] | word[1] << 8);
 
-    return address < SPRITE_WINDOW ? 0 : sprite_at(address - SPRITE_WINDOW);
+    if (address >= SPRITE_WINDOW_6000 && address < SPRITE_WINDOW_6000 + WINDOW_BYTES)
+        return loaded_bank(SPRITE_BANK_6000) + (address - SPRITE_WINDOW_6000);
+    if (address >= SPRITE_WINDOW && address < SPRITE_WINDOW + WINDOW_BYTES)
+        return sprite_at(address - SPRITE_WINDOW);
+    if (address >= SPRITE_WINDOW_A000 && address < SPRITE_WINDOW_A000 + WINDOW_BYTES)
+        return loaded_bank(SPRITE_BANK_A000) + (address - SPRITE_WINDOW_A000);
+    {
+        static unsigned said;
+
+        if (address != 0 && said++ < 32)
+            fprintf(stderr, "rondo: a sprite table pointer %04X is outside the windows the sprite writer has mapped: no parts\n", address);
+    }
+    return 0;
 }
 
 /* The description of a frame: its part count, then its parts; NULL where the set or the frame has none. */

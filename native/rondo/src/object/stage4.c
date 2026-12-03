@@ -92,6 +92,7 @@ static void dispatch(unsigned slot)
     case 0x37: stage4_kind_37(slot); break;
     /* the stage's gate, as stage 1's and 2's (the code at $99BB, the same bytes) */
     case 0x19: object_kind_19(slot); break;
+    case 0x17: stage2_kind_17(slot); break;   /* @routine 07DA:01D: stage 2's TilePieceObject051A, byte for byte but for its tables */
     /* slice 4: the kinds of the objects' overlay at 07DF and 07E0 ($D0xx to $D9xx) */
     case 0x32: stage4_kind_32(slot); break;
     case 0x38: stage4_kind_38(slot); break;

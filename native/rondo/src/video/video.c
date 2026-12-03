@@ -2,9 +2,15 @@
  * video.c: the game's video state and the picture it sends (FRAME.md section 5). Nothing here reads or writes a port:
  * the state is plain arrays, and video_draw() is the one place that calls the engine for the picture.
  */
+#include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 
 #include "npce/npce.h"
+#ifdef __APPLE__
+#include <mach-o/dyld.h>
+#endif
+
 #include "data/video_tables.h"
 #include "system/state.h"
 #include "video/raster.h"
@@ -111,6 +117,25 @@ npce_map_entry map_entry_of(uint8_t attribute, uint8_t tile)
     return e;
 }
 
+/* A development aid (RONDO_DEV_MAPWATCH=index): who writes one map entry, by caller address. */
+static void map_watch(unsigned index, npce_map_entry e, void *caller)
+{
+    static long watched = -2;
+
+    if (watched == -2) {
+        const char *text = getenv("RONDO_DEV_MAPWATCH");
+
+        watched = text ? strtol(text, NULL, 0) : -1;
+    }
+    if ((long)index == watched)
+#ifdef __APPLE__
+        fprintf(stderr, "mapwatch: entry %u tile %03X palette %X from %p load %p\n", index, e.tile, e.palette, caller,
+                (const void *)_dyld_get_image_header(0));
+#else
+        fprintf(stderr, "mapwatch: entry %u tile %03X palette %X from %p\n", index, e.tile, e.palette, caller);
+#endif
+}
+
 static unsigned map_index(unsigned column, unsigned row)
 {
     return (row * columns_now + column) % MAP_ENTRIES;
@@ -118,6 +143,7 @@ static unsigned map_index(unsigned column, unsigned row)
 
 void map_put(unsigned column, unsigned row, npce_map_entry entry)
 {
+    map_watch(map_index(column, row), entry, __builtin_return_address(0));
     map_store[map_index(column, row)] = entry;
     map_dirty = 1;
 }
@@ -126,8 +152,10 @@ void map_put_row(unsigned column, unsigned row, const npce_map_entry *entries, u
 {
     unsigned first = row * columns_now + column;
 
-    for (unsigned i = 0; i < count; i++)
+    for (unsigned i = 0; i < count; i++) {
+        map_watch((first + i) % MAP_ENTRIES, entries[i], __builtin_return_address(0));
         map_store[(first + i) % MAP_ENTRIES] = entries[i];
+    }
     map_dirty = 1;
 }
 
@@ -135,8 +163,10 @@ void map_fill(unsigned column, unsigned row, npce_map_entry entry, unsigned coun
 {
     unsigned first = row * columns_now + column;
 
-    for (unsigned i = 0; i < count; i++)
+    for (unsigned i = 0; i < count; i++) {
+        map_watch((first + i) % MAP_ENTRIES, entry, __builtin_return_address(0));
         map_store[(first + i) % MAP_ENTRIES] = entry;
+    }
     map_dirty = 1;
 }
 
@@ -335,11 +365,126 @@ static void send_tiles(void)
     }
 }
 
+/* A development aid, off unless RONDO_DEV_VRAMCHECK names a frame: at that picture, which tiles the drawn sprites and the visible
+   map entries point at, and whether those tiles hold anything; and which palettes hold colours. Not part of the game. */
+static bool tile_blank(unsigned tile)
+{
+    for (unsigned w = 0; w < TILE_WORDS; w++) {
+        if (tile_store[(tile % TILE_COUNT) * TILE_WORDS + w] != 0)
+            return false;
+    }
+    return true;
+}
+
+static void dev_vram_check(void)
+{
+    static long frame;
+    static long wanted = -2;
+    unsigned blank_entries = 0, entries = 0, shown = 0;
+
+    if (wanted == -2) {
+        const char *text = getenv("RONDO_DEV_VRAMCHECK");
+
+        wanted = text ? strtol(text, NULL, 10) : -1;
+    }
+    if (wanted < 0 || frame++ != wanted)
+        return;
+    fprintf(stderr, "vramcheck: frame %ld, mode %u, map %ux%u, scroll %u,%u, background %s, sprites %s, %u sprites\n", frame - 1,
+            (unsigned)mode, columns_now, rows_now, (unsigned)(scroll_px(g.band_x[0]) & 0x3FF), (unsigned)(scroll_px(g.band_y[0]) & 0x1FF),
+            background_shown ? "on" : "off", sprites_shown ? "on" : "off", sprite_count);
+    for (unsigned s = 0; s < sprite_count; s++) {
+        const npce_sprite *sp = &sprite_list[s];
+        unsigned cols = sp->width / 16u, cell_rows = sp->height / 16u, blank = 0, cells = 0;
+
+        for (unsigned r = 0; r < cell_rows; r++) {
+            for (unsigned c = 0; c < cols; c++) {
+                unsigned cell = (unsigned)sp->cell + c + (cols <= 2 ? 2u : cols) * r;
+                bool empty = true;
+
+                for (unsigned t = 0; t < CELL_TILES; t++)
+                    empty = empty && tile_blank(cell * CELL_TILES + t);
+                blank += empty;
+                cells++;
+            }
+        }
+        fprintf(stderr, "vramcheck: sprite %u at %d,%d size %ux%u cell %03X (tile %03X) palette %u: %u of %u cells blank\n", s,
+                (int)sp->x, (int)sp->y, (unsigned)sp->width, (unsigned)sp->height, (unsigned)sp->cell,
+                (unsigned)sp->cell * CELL_TILES, (unsigned)sp->palette, blank, cells);
+    }
+    if (columns_now != 0 && rows_now != 0) {
+        unsigned x0 = (scroll_px(g.band_x[0]) & 0x3FF) / 8u, y0 = (scroll_px(g.band_y[0]) & 0x1FF) / 8u;
+
+        for (unsigned r = 0; r < 30u; r++) {
+            for (unsigned c = 0; c < 33u; c++) {
+                unsigned at = ((y0 + r) % rows_now) * columns_now + (x0 + c) % columns_now;
+                npce_map_entry e = map_store[at];
+
+                entries++;
+                if (tile_blank(e.tile)) {
+                    blank_entries++;
+                    if (shown < 24) {
+                        fprintf(stderr, "vramcheck: map row %u col %u tile %03X palette %u: blank tile\n", r, c, (unsigned)e.tile,
+                                (unsigned)e.palette);
+                        shown++;
+                    }
+                }
+            }
+        }
+        fprintf(stderr, "vramcheck: visible map entries %u, on blank tiles %u\n", entries, blank_entries);
+    }
+    {                                            /* the draw order the sprites are written by */
+        uint8_t order[SPRITE_ORDER_ENTRIES];
+        bool ok = sprite_draw_order(g.raster_stage, order);
+
+        fprintf(stderr, "vramcheck: raster stage %02X, order %s:", g.raster_stage, ok ? "found" : "none");
+        for (unsigned i = 0; ok && i < SPRITE_ORDER_ENTRIES; i++)
+            fprintf(stderr, " %02X", order[i]);
+        fprintf(stderr, "\n");
+    }
+    for (unsigned o = 0; o < OBJECT_SLOTS; o++)  /* the object slots in use, for a compare with the original's */
+        if (g.objects[o].kind != 0)
+            fprintf(stderr, "vramcheck: slot %02X kind %02X state %02X set %02X frame %02X parts %02X x %04X y %04X\n", o, g.objects[o].kind,
+                    g.objects[o].state, g.objects[o].sprite_set, g.objects[o].frame, g.objects[o].sprite_attr * 0u + sprite_frame_parts(g.objects[o].sprite_set, g.objects[o].frame),
+                    (unsigned)(g.objects[o].x >> 8) & 0xFFFFu, (unsigned)(g.objects[o].y >> 8) & 0xFFFFu);
+    if (getenv("RONDO_DEV_DUMP")) {              /* the colours themselves, for a compare with the original's */
+        char path[512];
+        FILE *f;
+
+        snprintf(path, sizeof path, "%s/palette.bin", getenv("RONDO_DEV_DUMP"));
+        if ((f = fopen(path, "wb"))) { fwrite(palette, sizeof palette[0], PALETTE_COLOURS, f); fclose(f); }
+        snprintf(path, sizeof path, "%s/map.txt", getenv("RONDO_DEV_DUMP"));
+        if ((f = fopen(path, "w"))) {
+            fprintf(f, "%u %u\n", columns_now, rows_now);
+            for (unsigned i = 0; i < columns_now * rows_now && i < MAP_ENTRIES; i++)
+                fprintf(f, "%u %u\n", map_store[i].tile, map_store[i].palette);
+            fclose(f);
+        }
+        snprintf(path, sizeof path, "%s/tiles.bin", getenv("RONDO_DEV_DUMP"));
+        if ((f = fopen(path, "wb"))) { fwrite(tile_store, sizeof tile_store[0], STORE_WORDS, f); fclose(f); }
+    }
+    for (unsigned p = 0; p < PALETTE_COLOURS / 16u; p++) {
+        unsigned set = 0;
+
+        for (unsigned i = 1; i < 16u; i++)
+            set += palette[p * 16u + i] != 0;
+        fprintf(stderr, "vramcheck: palette %u: %u of 15 colours set\n", p, set);
+    }
+    {
+        unsigned written = 0;
+
+        for (unsigned t = 0; t < TILE_COUNT; t++)
+            written += !tile_blank(t);
+        fprintf(stderr, "vramcheck: tiles holding something: %u of %u\n", written, TILE_COUNT);
+    }
+}
+
 void video_draw(void)
 {
     npce_screen screen;
     npce_layer layer;
     ScreenSetup setup = screen_setup(mode);
+
+    dev_vram_check();
 
     memset(&screen, 0, sizeof screen);
     screen.width = (int32_t)setup.width;

@@ -6,6 +6,7 @@
 #ifndef RONDO_MATH_H
 #define RONDO_MATH_H
 
+#include <stdbool.h>
 #include <stdint.h>
 
 /* MultiplyBySineWord: `value` times the low nine bits of `word` (a sine as 8.8), as the 24-bit product the original
@@ -38,5 +39,7 @@ uint8_t turn_angle_toward(uint8_t now, uint8_t target, uint8_t step);
 
 /* NextRandom: steps the generator (state[0] the low byte) and returns the next byte (state[3] after the step). */
 uint8_t next_random(uint8_t state[4]);
+/* NextRandom as above, and the carry it leaves (the carry out of its last add): `*carry` set when that add passed $FF. */
+uint8_t next_random_carry(uint8_t state[4], bool *carry);
 
 #endif

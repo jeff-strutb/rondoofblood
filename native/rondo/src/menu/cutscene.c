@@ -10,6 +10,7 @@
 
 #include "audio/audio.h"
 #include "data/cutscene_tables.h"
+#include "data/data.h"
 #include "menu/cutscene.h"
 #include "menu/menu_internal.h"
 #include "system/channels.h"
@@ -17,6 +18,23 @@
 #include "system/reset.h"
 #include "system/state.h"
 #include "video/video.h"
+
+/*
+ * @routine 25D3:1C0 Scene5CCommandLoadBanks (and 224B:1C8, 20BC:1D6, 1E61:1D2, 267B:21B, 2703:1D6 in the other cutscene overlays,
+ * and the ending's 010D:1A5 EndingCommandLoadBanks)
+ * WHAT IT DOES: Command 15: for blocks 0 to 3, the 16 KB of ADPCM memory from block times $4000 read into the two RAM banks the
+ * original mapped at MPR5 and MPR6 for it (from $10 past the game's first bank).
+ * WAITS: no (the original's ad_read waited for the ADPCM to be idle; the native unit keeps no memory to wait on).
+ */
+void menu_load_banks_from_adpcm(void)
+{
+    static uint8_t block_bytes[ADPCM_BANK_BLOCK_BYTES];
+
+    for (unsigned block = 0; block < ADPCM_BANK_BLOCKS; block++) {
+        (void)adpcm_memory_read(block * ADPCM_BANK_BLOCK_BYTES, block_bytes, ADPCM_BANK_BLOCK_BYTES);
+        scene_banks_from_adpcm(block, block_bytes);
+    }
+}
 
 enum {
     SUB_MODE_BEGIN = 0,
@@ -242,7 +260,7 @@ static WaitRun run_command(const CutsceneScene *s, unsigned command, bool *advan
         g.objects[object].kind = KIND_SLIDE;
         break;
     case COMMAND_LOAD_BANKS:
-        menu_unconverted("a cutscene script's load of banks (command 15)");
+        menu_load_banks_from_adpcm();
         break;
     case COMMAND_SET_SCROLL:
         g.scroll_x[0] = scroll_with_high(g.scroll_x[0], (uint8_t)(script[OPERAND] >> 4));

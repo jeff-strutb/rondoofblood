@@ -161,6 +161,13 @@ uint8_t turn_angle_toward(uint8_t now, uint8_t target, uint8_t step)
  */
 uint8_t next_random(uint8_t state[4])
 {
+    bool carry;
+
+    return next_random_carry(state, &carry);
+}
+
+uint8_t next_random_carry(uint8_t state[4], bool *carry_out)
+{
     unsigned s;
     unsigned carry;
 
@@ -180,6 +187,7 @@ uint8_t next_random(uint8_t state[4])
     carry = s >> 8;
     s = state[3] + state[0] + carry;
     state[3] = (uint8_t)s;
+    *carry_out = (s >> 8) != 0;         /* the carry NextRandom leaves */
     if (++state[0] == 0 && ++state[1] == 0 && ++state[2] == 0)
         state[3]++;
     return state[3];

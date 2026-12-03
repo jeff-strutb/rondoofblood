@@ -118,3 +118,18 @@ Halves added that do nothing visible: ErodePattern* (15) DissolveStep* (5) DrawW
  TallyRevealWrite3CD TallyCellWrite3CD TallyCellWrite031F StageVecClearBitRows ClearBitRowsFour3CD FillMarkedTileVdc026F StageMarkCell3CD StageDigitAddress3CD SelectVdcControl
  SelectVramData SelectVramReadAddress SelectVramWriteAddress.
 Also exported for the other bg_ files: BgMapDirtyAll (every block dirty again), FrameMapFlush.
+
+MODE3 (native rooms; Jeff: no run-time conversion; snes/native_plan/format_rooms.md sections 3-5, 8; snes/native/rooms.s)
+- CopyTileBlockToVram / CopyBlockToVram0D6C are `JUMP RoomBlockDraw` (same entry and exit). BgmBlobEnsure, BgmBlockDraw, BgmXlat, BgmRefill, the BGM_VALID / V_MEMO*
+  caches and the room-change clearing of BgmEnsure are gone under MODE3: RoomLoad owns the shadow, the dirty bits, BGM_BLK (SNES words) and BGM_SET (collision words).
+  BgmInitAll (first use) zeroes the variables but keeps V_ANY, V_DIRTY and the shadow, which RoomLoad has set before the first game call.
+- BgmPutAt (every single-cell write: WriteTile, VdcWriteData*, DrawColumnCell0ECB, BlockDrawTiles0D53, the And/Or read-modify-writes, the clears, ...): the word 0
+  and PCE_BLANK ($0110) go to RoomMapPut as slot 0 (SNES word 0, the original word as the collision word); EVERY OTHER PC Engine word has no native form yet and goes to
+  TerrainMap only (the shadow cell is left as the room's blocks and scripts drew it). Sites that write such words (MAP class, bg_map.md 2A):
+  DrawColumnCell0ECB (bg_map_core.s:1790; callers game/calls_b45.s:450,475,631,656: words from the game's tables), BlockDrawTiles0D53 ($01CF,$017E; :1834; caller
+  stage08_bank4_objects.s:885), SoundAndTileWriteAtFrame24Vdc ($518F x2; :2386), HitCountdownThenTileRowsDraw161E ($0111 x2; :2409), SwingSlotChain07DFWriteStrips
+  ($73xx x32; :2430), WriteTile (:1298; game/tile_script.s:162,173, engine/vlist_run.s:856), VdcWriteDataLow/High (:1746; game/calls_b41.s:660,668,671),
+  WriteVramList (:1536), BgmAndWord/BgmOrWord on map cells (:1098, :1189; AndVramWithMask088C game/calls_b44.s:671-686, ClearStageBitRows* if they are map cells).
+- RunTileScript (:1377) is the original's interpreter and still writes PC Engine words through BgmPutAt (so, as above, terrain only). The native runner is RoomRunScript
+  (A item, Y group); only DrawTileScript (game/tile_script.s, `DrawTileScript:` before `CALL SetVramFromScript` / `JUMP RunTileScript`) has the group and item, so
+  it has to `JUMP RoomRunScript` under MODE3 (bg_map cannot recover them from the script pointer).

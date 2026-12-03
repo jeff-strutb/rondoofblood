@@ -260,11 +260,24 @@ Obj2DynBind:
     lda #0
     sta f:OV_D1                 ; DNEW 2: the caller overwrites the whole cell (ObjVramClearCells): a zeroed one, no ROM copy, no S-CPU fetch
 @fetchit:
+    ; the search runs over cells SprNSlots .. OBJDYN_N-1: the cells below SprNSlots are the profile's native slots (snes/native/sprites.s SprProfileLoad), bound
+    ; by their own binder and never free for this one (format_sprites.md 7.2: two binders share Obj2DynP)
     lda f:OV_DYNNEXT
-    and #$003F
+    cmp #OBJDYN_N
+    bcs @low
+    cmp f:SprNSlots
+    bcs @start
+@low:
+    lda f:SprNSlots             ; (OV_DYNNEXT is kept inside the range; the checks keep the search there whatever it holds)
+@start:
     sta f:OV_D2
-    lda #64
-    sta f:OV_D3
+    lda #OBJDYN_N
+    sec
+    sbc f:SprNSlots
+    sta f:OV_D3                 ; the cells to try
+    bne @try
+    sec                         ; no cell outside the native slots
+    rts
 @try:
     lda f:OV_D2
     asl a
@@ -281,18 +294,24 @@ Obj2DynBind:
     bne @free                   ; the pattern cell it was bound to names something else now: free
     lda f:OV_D2
     inc a
-    and #$003F
+    cmp #OBJDYN_N
+    bcc @nw
+    lda f:SprNSlots
+@nw:
     sta f:OV_D2
     lda f:OV_D3
     dec a
     sta f:OV_D3
     bne @try
-    sec                         ; 64 dynamic cells in use
+    sec                         ; every dynamic cell in use
     rts
 @free:
     lda f:OV_D2
     inc a
-    and #$003F
+    cmp #OBJDYN_N
+    bcc @fw
+    lda f:SprNSlots
+@fw:
     sta f:OV_DYNNEXT
     lda f:OV_D1
     LBEQ @zero
@@ -419,7 +438,7 @@ Obj2DynReset:
     sta f:Obj2DynP,x
     inx
     inx
-    cpx #128
+    cpx #OBJDYN_N*2
     bcc @p
     lda #0
     ldx #0
@@ -427,7 +446,7 @@ Obj2DynReset:
     sta f:Obj2DynDirty,x
     inx
     inx
-    cpx #64
+    cpx #OBJDYN_N               ; (even: two bytes a store)
     bcc @d
     ldx #0
 @q:
@@ -437,6 +456,7 @@ Obj2DynReset:
     cpx #64
     bcc @q
     sta f:OV_DYNNEXT
+    sta f:SprNSlots             ; no native slots until SprSelectObj binds the profile's (obj_cells.s ObjSelectProfile, after this)
     sta f:OV_DNEW
     sta f:OV_ALIVE
     sta f:OV_NAHEAD

@@ -52,7 +52,7 @@ KernelStart:
     ; BW-RAM is battery backed and holds whatever it held at power-off: every claim of ENGINE.md section 2 except the save file ($43:0000-$0FFF) and the blocks the S-CPU's
     ; SpcInit and MsuInit have just set ($40:7200-$74FF) is zeroed, so no subsystem's "init" ever reads a leftover (a magic byte, a ring index, a cache key, a dirty mask).
     CLEAR_BW $40, $0100, $1F00     ; the game's state window (state.map)
-    CLEAR_BW $40, $2000, $5100     ; menu_ ($2000-$6CFF: slots, scenepic's SPV, MenuVars, MenuStage, MenuLut), PalSaveArea ($6D00-$70FF)
+    CLEAR_BW $40, $2000, $5100     ; menu_ ($2000-$6CFF: slots, scenepic's SPV, MenuVars, MenuStage, the glyph regions' shadow), PalSaveArea ($6D00-$70FF)
     CLEAR_BW $42, $0000, $2700     ; the game's outside state, bg_load's BgRoom, vlist's variables
     CLEAR_BW $42, $4000, $2300     ; TerrainMap, TerrainList
     CLEAR_BW $42, $A000, $4000     ; the stage's object stream image

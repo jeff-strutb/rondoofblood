@@ -15,130 +15,130 @@ ObjProfile_0:                                  ; ('stage', 0, 0)
     .faraddr ObjData_00 + 10655
     .faraddr ObjData_00 + 10659
     .faraddr ObjData_06 + 16494                ; PH_CELLS: local id - 1 -> global id (words)
-    .faraddr ObjData_06 + 18472                ; PH_INIT: pattern cell, local id; $FFFF
+    .faraddr ObjData_06 + 18568                ; PH_INIT: pattern cell, local id; $FFFF
     .faraddr ObjLists_0
     .byte 135                               ; PH_NLISTS
     .byte 128                               ; PH_NPIN
     .byte 4                               ; PH_TABLES
     .byte 64                              ; PH_RING
-    .faraddr ObjData_06 + 23560                ; PH_PININFO: mask (bit t = table t+1), slots in tables 1-3
+    .faraddr ObjData_06 + 23882                ; PH_PININFO: mask (bit t = table t+1), slots in tables 1-3
     .faraddr ObjPinLoad_0
-    .word 988                         ; PH_NIDS
-    .faraddr ObjData_06 + 24072                ; PH_PSETS: pattern cell -> the sprite sets that name it (bit s)
+    .word 1036                         ; PH_NIDS
+    .faraddr ObjData_06 + 24394                ; PH_PSETS: pattern cell -> the sprite sets that name it (bit s)
     .byte 0                               ; PH_RES: every cell resident (method R)
 .global ObjProfile_0
 ObjLists_0:
-    .faraddr ObjData_06 + 19890
-    .faraddr ObjData_06 + 19890
-    .faraddr ObjData_06 + 19912
-    .faraddr ObjData_06 + 19934
-    .faraddr ObjData_06 + 19956
-    .faraddr ObjData_06 + 19978
-    .faraddr ObjData_06 + 20000
-    .faraddr ObjData_06 + 20018
-    .faraddr ObjData_06 + 20036
-    .faraddr ObjData_06 + 20062
-    .faraddr ObjData_06 + 20084
-    .faraddr ObjData_06 + 20102
-    .faraddr ObjData_06 + 20124
-    .faraddr ObjData_06 + 20146
-    .faraddr ObjData_06 + 20164
-    .faraddr ObjData_06 + 20182
-    .faraddr ObjData_06 + 20204
-    .faraddr ObjData_06 + 20226
-    .faraddr ObjData_06 + 20248
-    .faraddr ObjData_06 + 20124
-    .faraddr ObjData_06 + 20146
-    .faraddr ObjData_06 + 20274
-    .faraddr ObjData_06 + 20296
-    .faraddr ObjData_06 + 20000
-    .faraddr ObjData_06 + 20318
-    .faraddr ObjData_06 + 20340
-    .faraddr ObjData_06 + 20362
-    .faraddr ObjData_06 + 20084
-    .faraddr ObjData_06 + 20384
-    .faraddr ObjData_06 + 20406
-    .faraddr ObjData_06 + 20428
-    .faraddr ObjData_06 + 20000
-    .faraddr ObjData_06 + 20446
-    .faraddr ObjData_06 + 20464
-    .faraddr ObjData_06 + 20486
-    .faraddr ObjData_06 + 20084
-    .faraddr ObjData_06 + 20504
-    .faraddr ObjData_06 + 20522
-    .faraddr ObjData_06 + 20548
-    .faraddr ObjData_06 + 20574
-    .faraddr ObjData_06 + 20600
-    .faraddr ObjData_06 + 20626
-    .faraddr ObjData_06 + 20652
-    .faraddr ObjData_06 + 20678
+    .faraddr ObjData_06 + 20090
+    .faraddr ObjData_06 + 20090
+    .faraddr ObjData_06 + 20112
+    .faraddr ObjData_06 + 20134
+    .faraddr ObjData_06 + 20156
+    .faraddr ObjData_06 + 20178
+    .faraddr ObjData_06 + 20200
+    .faraddr ObjData_06 + 20218
+    .faraddr ObjData_06 + 20236
+    .faraddr ObjData_06 + 20262
+    .faraddr ObjData_06 + 20284
+    .faraddr ObjData_06 + 20302
+    .faraddr ObjData_06 + 20324
+    .faraddr ObjData_06 + 20346
+    .faraddr ObjData_06 + 20364
+    .faraddr ObjData_06 + 20382
+    .faraddr ObjData_06 + 20404
+    .faraddr ObjData_06 + 20426
+    .faraddr ObjData_06 + 20448
+    .faraddr ObjData_06 + 20324
+    .faraddr ObjData_06 + 20346
+    .faraddr ObjData_06 + 20474
+    .faraddr ObjData_06 + 20496
+    .faraddr ObjData_06 + 20200
+    .faraddr ObjData_06 + 20518
+    .faraddr ObjData_06 + 20540
+    .faraddr ObjData_06 + 20562
+    .faraddr ObjData_06 + 20284
+    .faraddr ObjData_06 + 20584
+    .faraddr ObjData_06 + 20606
+    .faraddr ObjData_06 + 20628
+    .faraddr ObjData_06 + 20200
+    .faraddr ObjData_06 + 20646
+    .faraddr ObjData_06 + 20664
+    .faraddr ObjData_06 + 20686
+    .faraddr ObjData_06 + 20284
     .faraddr ObjData_06 + 20704
     .faraddr ObjData_06 + 20722
-    .faraddr ObjData_06 + 20740
-    .faraddr ObjData_06 + 20758
-    .faraddr ObjData_06 + 20776
-    .faraddr ObjData_06 + 20794
-    .faraddr ObjData_06 + 20812
-    .faraddr ObjData_06 + 20834
-    .faraddr ObjData_06 + 20856
-    .faraddr ObjData_06 + 20882
-    .faraddr ObjData_06 + 20908
-    .faraddr ObjData_06 + 20934
-    .faraddr ObjData_06 + 20960
-    .faraddr ObjData_06 + 20986
+    .faraddr ObjData_06 + 20748
+    .faraddr ObjData_06 + 20774
+    .faraddr ObjData_06 + 20800
+    .faraddr ObjData_06 + 20826
+    .faraddr ObjData_06 + 20852
+    .faraddr ObjData_06 + 20878
+    .faraddr ObjData_06 + 20904
+    .faraddr ObjData_06 + 20922
+    .faraddr ObjData_06 + 20940
+    .faraddr ObjData_06 + 20958
+    .faraddr ObjData_06 + 20976
+    .faraddr ObjData_06 + 20994
     .faraddr ObjData_06 + 21012
     .faraddr ObjData_06 + 21034
-    .faraddr ObjData_06 + 21060
-    .faraddr ObjData_06 + 21086
-    .faraddr ObjData_06 + 21112
-    .faraddr ObjData_06 + 21138
-    .faraddr ObjData_06 + 21164
-    .faraddr ObjData_06 + 21190
-    .faraddr ObjData_06 + 21216
-    .faraddr ObjData_06 + 21242
-    .faraddr ObjData_06 + 21268
-    .faraddr ObjData_06 + 21294
-    .faraddr ObjData_06 + 21316
-    .faraddr ObjData_06 + 20522
-    .faraddr ObjData_06 + 20776
-    .faraddr ObjData_06 + 20406
-    .faraddr ObjData_06 + 20464
+    .faraddr ObjData_06 + 21056
+    .faraddr ObjData_06 + 21082
+    .faraddr ObjData_06 + 21108
+    .faraddr ObjData_06 + 21134
+    .faraddr ObjData_06 + 21160
+    .faraddr ObjData_06 + 21186
+    .faraddr ObjData_06 + 21212
+    .faraddr ObjData_06 + 21234
+    .faraddr ObjData_06 + 21260
+    .faraddr ObjData_06 + 21286
+    .faraddr ObjData_06 + 21312
     .faraddr ObjData_06 + 21338
-    .faraddr ObjData_06 + 21380
-    .faraddr ObjData_06 + 21422
-    .faraddr ObjData_06 + 21448
-    .faraddr ObjData_06 + 21470
-    .faraddr ObjData_06 + 21496
-    .faraddr ObjData_06 + 21518
-    .faraddr ObjData_06 + 21544
-    .faraddr ObjData_06 + 21566
-    .faraddr ObjData_06 + 21596
-    .faraddr ObjData_06 + 21618
-    .faraddr ObjData_06 + 21640
-    .faraddr ObjData_06 + 21662
-    .faraddr ObjData_06 + 21684
-    .faraddr ObjData_06 + 21702
-    .faraddr ObjData_06 + 21684
-    .faraddr ObjData_06 + 21702
-    .faraddr ObjData_06 + 21720
-    .faraddr ObjData_06 + 21742
-    .faraddr ObjData_06 + 21764
-    .faraddr ObjData_06 + 21830
-    .faraddr ObjData_06 + 21844
-    .faraddr 0
-    .faraddr 0
-    .faraddr 0
-    .faraddr 0
-    .faraddr 0
-    .faraddr 0
-    .faraddr 0
-    .faraddr 0
-    .faraddr 0
-    .faraddr ObjData_06 + 21870
+    .faraddr ObjData_06 + 21364
+    .faraddr ObjData_06 + 21390
+    .faraddr ObjData_06 + 21416
+    .faraddr ObjData_06 + 21442
+    .faraddr ObjData_06 + 21468
+    .faraddr ObjData_06 + 21494
+    .faraddr ObjData_06 + 21516
+    .faraddr ObjData_06 + 20722
+    .faraddr ObjData_06 + 20976
+    .faraddr ObjData_06 + 20606
+    .faraddr ObjData_06 + 20664
+    .faraddr ObjData_06 + 21538
+    .faraddr ObjData_06 + 21580
+    .faraddr ObjData_06 + 21622
+    .faraddr ObjData_06 + 21648
+    .faraddr ObjData_06 + 21670
+    .faraddr ObjData_06 + 21696
+    .faraddr ObjData_06 + 21718
+    .faraddr ObjData_06 + 21744
+    .faraddr ObjData_06 + 21766
+    .faraddr ObjData_06 + 21796
+    .faraddr ObjData_06 + 21818
+    .faraddr ObjData_06 + 21840
+    .faraddr ObjData_06 + 21862
     .faraddr ObjData_06 + 21884
-    .faraddr 0
-    .faraddr ObjData_06 + 21910
+    .faraddr ObjData_06 + 21902
+    .faraddr ObjData_06 + 21884
+    .faraddr ObjData_06 + 21902
+    .faraddr ObjData_06 + 21920
+    .faraddr ObjData_06 + 21942
     .faraddr ObjData_06 + 21964
+    .faraddr ObjData_06 + 22030
+    .faraddr ObjData_06 + 22044
+    .faraddr ObjData_06 + 22070
+    .faraddr ObjData_06 + 22080
+    .faraddr ObjData_06 + 22090
+    .faraddr ObjData_06 + 22100
+    .faraddr ObjData_06 + 22118
+    .faraddr ObjData_06 + 22136
+    .faraddr ObjData_06 + 22150
+    .faraddr ObjData_06 + 22164
+    .faraddr ObjData_06 + 22178
+    .faraddr ObjData_06 + 22192
+    .faraddr ObjData_06 + 22206
+    .faraddr 0
+    .faraddr ObjData_06 + 22232
+    .faraddr ObjData_06 + 22286
     .faraddr 0
     .faraddr 0
     .faraddr 0
@@ -156,23 +156,23 @@ ObjLists_0:
     .faraddr 0
     .faraddr 0
     .faraddr 0
-    .faraddr ObjData_06 + 21982
-    .faraddr ObjData_06 + 22496
-    .faraddr ObjData_06 + 22562
-    .faraddr ObjData_06 + 22804
-    .faraddr ObjData_06 + 22854
-    .faraddr ObjData_06 + 23112
-    .faraddr ObjData_06 + 23514
+    .faraddr ObjData_06 + 22304
+    .faraddr ObjData_06 + 22818
+    .faraddr ObjData_06 + 22884
+    .faraddr ObjData_06 + 23126
+    .faraddr ObjData_06 + 23176
+    .faraddr ObjData_06 + 23434
+    .faraddr ObjData_06 + 23836
 ObjPinLoad_0:                                  ; count, then (VRAM word address, far address, bytes)
     .byte 3
     .word $5000
-    .faraddr ObjCell_51 + 20352
+    .faraddr ObjCell_57 + 19200
     .word 8192
     .word $6000
-    .faraddr ObjCell_52 + 0
+    .faraddr ObjCell_58 + 0
     .word 8192
     .word $7000
-    .faraddr ObjCell_52 + 8192
+    .faraddr ObjCell_58 + 8192
     .word 8192
 
 ObjProfile_1:                                  ; ('stage', 0, 1)
@@ -185,117 +185,130 @@ ObjProfile_1:                                  ; ('stage', 0, 1)
     .faraddr ObjData_00 + 9429
     .faraddr ObjData_00 + 10655
     .faraddr ObjData_00 + 10659
-    .faraddr ObjData_06 + 25096                ; PH_CELLS: local id - 1 -> global id (words)
-    .faraddr ObjData_06 + 26922                ; PH_INIT: pattern cell, local id; $FFFF
+    .faraddr ObjData_06 + 25418                ; PH_CELLS: local id - 1 -> global id (words)
+    .faraddr ObjData_06 + 27320                ; PH_INIT: pattern cell, local id; $FFFF
     .faraddr ObjLists_1
     .byte 135                               ; PH_NLISTS
     .byte 128                               ; PH_NPIN
     .byte 4                               ; PH_TABLES
     .byte 64                              ; PH_RING
-    .faraddr ObjData_06 + 23560                ; PH_PININFO: mask (bit t = table t+1), slots in tables 1-3
+    .faraddr ObjData_06 + 23882                ; PH_PININFO: mask (bit t = table t+1), slots in tables 1-3
     .faraddr ObjPinLoad_1
-    .word 912                         ; PH_NIDS
-    .faraddr ObjData_07 + 0                ; PH_PSETS: pattern cell -> the sprite sets that name it (bit s)
+    .word 950                         ; PH_NIDS
+    .faraddr ObjData_07 + 448                ; PH_PSETS: pattern cell -> the sprite sets that name it (bit s)
     .byte 0                               ; PH_RES: every cell resident (method R)
 .global ObjProfile_1
 ObjLists_1:
-    .faraddr ObjData_06 + 28332
-    .faraddr ObjData_06 + 28332
-    .faraddr ObjData_06 + 28346
-    .faraddr ObjData_06 + 28364
-    .faraddr ObjData_06 + 28382
-    .faraddr ObjData_06 + 28396
-    .faraddr ObjData_06 + 28410
-    .faraddr ObjData_06 + 28424
-    .faraddr ObjData_06 + 28438
-    .faraddr ObjData_06 + 28452
-    .faraddr ObjData_06 + 28466
-    .faraddr ObjData_06 + 28484
-    .faraddr ObjData_06 + 28502
-    .faraddr ObjData_06 + 28520
-    .faraddr ObjData_06 + 28534
-    .faraddr ObjData_06 + 28552
-    .faraddr ObjData_06 + 28570
-    .faraddr ObjData_06 + 28588
-    .faraddr ObjData_06 + 28602
-    .faraddr ObjData_06 + 28616
-    .faraddr ObjData_06 + 28634
-    .faraddr ObjData_06 + 28652
-    .faraddr ObjData_06 + 28670
-    .faraddr ObjData_06 + 28684
-    .faraddr ObjData_06 + 28698
-    .faraddr ObjData_06 + 28716
-    .faraddr ObjData_06 + 28730
-    .faraddr ObjData_06 + 28744
-    .faraddr ObjData_06 + 28758
-    .faraddr ObjData_06 + 28780
-    .faraddr ObjData_06 + 28798
-    .faraddr ObjData_06 + 28816
-    .faraddr ObjData_06 + 28830
+    .faraddr ObjData_06 + 28834
+    .faraddr ObjData_06 + 28834
     .faraddr ObjData_06 + 28848
     .faraddr ObjData_06 + 28866
     .faraddr ObjData_06 + 28884
-    .faraddr ObjData_06 + 28902
-    .faraddr ObjData_06 + 28928
-    .faraddr ObjData_06 + 28946
-    .faraddr ObjData_06 + 28956
-    .faraddr ObjData_06 + 28966
-    .faraddr ObjData_06 + 28980
-    .faraddr ObjData_06 + 28994
-    .faraddr ObjData_06 + 29008
+    .faraddr ObjData_06 + 28898
+    .faraddr ObjData_06 + 28912
+    .faraddr ObjData_06 + 28926
+    .faraddr ObjData_06 + 28940
+    .faraddr ObjData_06 + 28954
+    .faraddr ObjData_06 + 28968
+    .faraddr ObjData_06 + 28986
+    .faraddr ObjData_06 + 29004
     .faraddr ObjData_06 + 29022
-    .faraddr ObjData_06 + 29048
-    .faraddr ObjData_06 + 29062
-    .faraddr ObjData_06 + 29076
+    .faraddr ObjData_06 + 29036
+    .faraddr ObjData_06 + 29054
+    .faraddr ObjData_06 + 29072
     .faraddr ObjData_06 + 29090
-    .faraddr ObjData_06 + 29108
-    .faraddr ObjData_06 + 29130
-    .faraddr ObjData_06 + 29152
-    .faraddr ObjData_06 + 28884
-    .faraddr ObjData_06 + 29178
+    .faraddr ObjData_06 + 29104
+    .faraddr ObjData_06 + 29118
+    .faraddr ObjData_06 + 29136
+    .faraddr ObjData_06 + 29154
+    .faraddr ObjData_06 + 29172
+    .faraddr ObjData_06 + 29186
     .faraddr ObjData_06 + 29200
-    .faraddr ObjData_06 + 29222
-    .faraddr ObjData_06 + 29244
-    .faraddr ObjData_06 + 29258
-    .faraddr ObjData_06 + 29272
+    .faraddr ObjData_06 + 29218
+    .faraddr ObjData_06 + 29232
+    .faraddr ObjData_06 + 29246
+    .faraddr ObjData_06 + 29260
     .faraddr ObjData_06 + 29282
-    .faraddr ObjData_06 + 29316
-    .faraddr ObjData_06 + 29330
-    .faraddr ObjData_06 + 29340
+    .faraddr ObjData_06 + 29300
+    .faraddr ObjData_06 + 29318
+    .faraddr ObjData_06 + 29332
     .faraddr ObjData_06 + 29350
-    .faraddr ObjData_06 + 29360
-    .faraddr ObjData_06 + 29382
+    .faraddr ObjData_06 + 29368
+    .faraddr ObjData_06 + 29386
     .faraddr ObjData_06 + 29404
-    .faraddr ObjData_06 + 29426
+    .faraddr ObjData_06 + 29430
     .faraddr ObjData_06 + 29448
-    .faraddr ObjData_06 + 29470
-    .faraddr ObjData_06 + 29484
-    .faraddr ObjData_06 + 29484
+    .faraddr ObjData_06 + 29458
+    .faraddr ObjData_06 + 29468
+    .faraddr ObjData_06 + 29482
+    .faraddr ObjData_06 + 29496
     .faraddr ObjData_06 + 29510
-    .faraddr ObjData_06 + 28780
-    .faraddr ObjData_06 + 28848
-    .faraddr ObjData_06 + 29510
-    .faraddr ObjData_06 + 29572
-    .faraddr ObjData_06 + 29510
-    .faraddr ObjData_06 + 29510
-    .faraddr ObjData_06 + 29510
-    .faraddr ObjData_06 + 29510
-    .faraddr ObjData_06 + 29510
-    .faraddr ObjData_06 + 29510
-    .faraddr ObjData_06 + 29638
-    .faraddr ObjData_06 + 29676
-    .faraddr ObjData_06 + 29510
-    .faraddr ObjData_06 + 29510
-    .faraddr ObjData_06 + 29510
-    .faraddr ObjData_06 + 29510
-    .faraddr ObjData_06 + 29510
-    .faraddr ObjData_06 + 29510
-    .faraddr ObjData_06 + 29510
-    .faraddr ObjData_06 + 29510
-    .faraddr ObjData_06 + 29510
-    .faraddr ObjData_06 + 29742
-    .faraddr ObjData_06 + 29510
-    .faraddr ObjData_06 + 29808
+    .faraddr ObjData_06 + 29524
+    .faraddr ObjData_06 + 29550
+    .faraddr ObjData_06 + 29564
+    .faraddr ObjData_06 + 29578
+    .faraddr ObjData_06 + 29592
+    .faraddr ObjData_06 + 29610
+    .faraddr ObjData_06 + 29632
+    .faraddr ObjData_06 + 29654
+    .faraddr ObjData_06 + 29386
+    .faraddr ObjData_06 + 29680
+    .faraddr ObjData_06 + 29702
+    .faraddr ObjData_06 + 29724
+    .faraddr ObjData_06 + 29746
+    .faraddr ObjData_06 + 29760
+    .faraddr ObjData_06 + 29774
+    .faraddr ObjData_06 + 29784
+    .faraddr ObjData_06 + 29818
+    .faraddr ObjData_06 + 29832
+    .faraddr ObjData_06 + 29842
+    .faraddr ObjData_06 + 29852
+    .faraddr ObjData_06 + 29862
+    .faraddr ObjData_06 + 29884
+    .faraddr ObjData_06 + 29906
+    .faraddr ObjData_06 + 29928
+    .faraddr ObjData_06 + 29950
+    .faraddr ObjData_06 + 29972
+    .faraddr ObjData_06 + 29986
+    .faraddr ObjData_06 + 29986
+    .faraddr ObjData_06 + 30012
+    .faraddr ObjData_06 + 29282
+    .faraddr ObjData_06 + 29350
+    .faraddr ObjData_06 + 30012
+    .faraddr ObjData_06 + 30074
+    .faraddr ObjData_06 + 30012
+    .faraddr ObjData_06 + 30012
+    .faraddr ObjData_06 + 30012
+    .faraddr ObjData_06 + 30012
+    .faraddr ObjData_06 + 30012
+    .faraddr ObjData_06 + 30012
+    .faraddr ObjData_06 + 30140
+    .faraddr ObjData_06 + 30178
+    .faraddr ObjData_06 + 30012
+    .faraddr ObjData_06 + 30012
+    .faraddr ObjData_06 + 30012
+    .faraddr ObjData_06 + 30012
+    .faraddr ObjData_06 + 30012
+    .faraddr ObjData_06 + 30012
+    .faraddr ObjData_06 + 30012
+    .faraddr ObjData_06 + 30012
+    .faraddr ObjData_06 + 30012
+    .faraddr ObjData_06 + 30244
+    .faraddr ObjData_06 + 30012
+    .faraddr ObjData_06 + 30310
+    .faraddr ObjData_06 + 30376
+    .faraddr ObjData_06 + 30386
+    .faraddr ObjData_06 + 30396
+    .faraddr ObjData_06 + 30406
+    .faraddr ObjData_06 + 30424
+    .faraddr ObjData_06 + 30442
+    .faraddr ObjData_06 + 30456
+    .faraddr ObjData_06 + 30470
+    .faraddr ObjData_06 + 30484
+    .faraddr ObjData_06 + 30012
+    .faraddr ObjData_06 + 30012
+    .faraddr 0
+    .faraddr ObjData_06 + 30498
     .faraddr 0
     .faraddr 0
     .faraddr 0
@@ -305,10 +318,6 @@ ObjLists_1:
     .faraddr 0
     .faraddr 0
     .faraddr 0
-    .faraddr ObjData_06 + 29510
-    .faraddr ObjData_06 + 29510
-    .faraddr 0
-    .faraddr ObjData_06 + 29874
     .faraddr 0
     .faraddr 0
     .faraddr 0
@@ -318,32 +327,23 @@ ObjLists_1:
     .faraddr 0
     .faraddr 0
     .faraddr 0
-    .faraddr 0
-    .faraddr 0
-    .faraddr 0
-    .faraddr 0
-    .faraddr 0
-    .faraddr 0
-    .faraddr 0
-    .faraddr 0
-    .faraddr 0
-    .faraddr ObjData_06 + 29940
-    .faraddr ObjData_06 + 30454
-    .faraddr ObjData_06 + 30520
-    .faraddr ObjData_06 + 30762
-    .faraddr ObjData_06 + 30812
-    .faraddr ObjData_06 + 31070
-    .faraddr ObjData_06 + 31472
+    .faraddr ObjData_06 + 30564
+    .faraddr ObjData_06 + 31078
+    .faraddr ObjData_06 + 31144
+    .faraddr ObjData_06 + 31386
+    .faraddr ObjData_06 + 31436
+    .faraddr ObjData_07 + 0
+    .faraddr ObjData_07 + 402
 ObjPinLoad_1:                                  ; count, then (VRAM word address, far address, bytes)
     .byte 3
     .word $5000
-    .faraddr ObjCell_52 + 16384
+    .faraddr ObjCell_58 + 16384
     .word 8192
     .word $6000
-    .faraddr ObjCell_53 + 0
+    .faraddr ObjCell_59 + 0
     .word 8192
     .word $7000
-    .faraddr ObjCell_53 + 8192
+    .faraddr ObjCell_59 + 8192
     .word 8192
 
 ObjProfile_2:                                  ; ('stage', 2, 0)
@@ -356,8 +356,8 @@ ObjProfile_2:                                  ; ('stage', 2, 0)
     .faraddr ObjData_00 + 19055
     .faraddr ObjData_00 + 20547
     .faraddr ObjData_00 + 21285
-    .faraddr ObjData_07 + 1024                ; PH_CELLS: local id - 1 -> global id (words)
-    .faraddr ObjData_07 + 2838                ; PH_INIT: pattern cell, local id; $FFFF
+    .faraddr ObjData_07 + 1472                ; PH_CELLS: local id - 1 -> global id (words)
+    .faraddr ObjData_07 + 3370                ; PH_INIT: pattern cell, local id; $FFFF
     .faraddr ObjLists_2
     .byte 134                               ; PH_NLISTS
     .byte 0                               ; PH_NPIN
@@ -365,145 +365,145 @@ ObjProfile_2:                                  ; ('stage', 2, 0)
     .byte 128                              ; PH_RING
     .faraddr 0
     .faraddr 0
-    .word 906                         ; PH_NIDS
-    .faraddr ObjData_07 + 7254                ; PH_PSETS: pattern cell -> the sprite sets that name it (bit s)
+    .word 948                         ; PH_NIDS
+    .faraddr ObjData_07 + 7978                ; PH_PSETS: pattern cell -> the sprite sets that name it (bit s)
     .byte 0                               ; PH_RES: every cell resident (method R)
 .global ObjProfile_2
 ObjLists_2:
-    .faraddr ObjData_07 + 3852
-    .faraddr ObjData_07 + 3852
-    .faraddr ObjData_07 + 3874
-    .faraddr ObjData_07 + 3896
-    .faraddr ObjData_07 + 3918
-    .faraddr ObjData_07 + 3940
-    .faraddr ObjData_07 + 3962
-    .faraddr ObjData_07 + 3980
-    .faraddr ObjData_07 + 3998
-    .faraddr ObjData_07 + 4024
-    .faraddr ObjData_07 + 4046
-    .faraddr ObjData_07 + 4064
-    .faraddr ObjData_07 + 4086
-    .faraddr ObjData_07 + 4108
-    .faraddr ObjData_07 + 4126
-    .faraddr ObjData_07 + 4144
-    .faraddr ObjData_07 + 4166
-    .faraddr ObjData_07 + 4188
-    .faraddr ObjData_07 + 4210
-    .faraddr ObjData_07 + 4086
-    .faraddr ObjData_07 + 4108
-    .faraddr ObjData_07 + 4236
-    .faraddr ObjData_07 + 4258
-    .faraddr ObjData_07 + 3962
-    .faraddr ObjData_07 + 4280
-    .faraddr ObjData_07 + 4302
-    .faraddr ObjData_07 + 4324
-    .faraddr ObjData_07 + 4046
-    .faraddr ObjData_07 + 4346
-    .faraddr ObjData_07 + 4368
-    .faraddr ObjData_07 + 4390
-    .faraddr ObjData_07 + 3962
-    .faraddr ObjData_07 + 4408
-    .faraddr ObjData_07 + 4426
-    .faraddr ObjData_07 + 4448
-    .faraddr ObjData_07 + 4046
-    .faraddr ObjData_07 + 4466
-    .faraddr ObjData_07 + 4484
-    .faraddr ObjData_07 + 4510
-    .faraddr ObjData_07 + 4536
-    .faraddr ObjData_07 + 4562
-    .faraddr ObjData_07 + 4588
-    .faraddr ObjData_07 + 4614
-    .faraddr ObjData_07 + 4640
+    .faraddr ObjData_06 + 20178
+    .faraddr ObjData_06 + 20178
+    .faraddr ObjData_07 + 4476
+    .faraddr ObjData_07 + 4498
+    .faraddr ObjData_07 + 4520
+    .faraddr ObjData_07 + 4542
+    .faraddr ObjData_07 + 4564
+    .faraddr ObjData_07 + 4582
+    .faraddr ObjData_07 + 4600
+    .faraddr ObjData_07 + 4626
+    .faraddr ObjData_07 + 4648
     .faraddr ObjData_07 + 4666
-    .faraddr ObjData_07 + 4684
-    .faraddr ObjData_07 + 4702
-    .faraddr ObjData_07 + 4720
-    .faraddr ObjData_07 + 4738
-    .faraddr ObjData_07 + 4756
-    .faraddr ObjData_07 + 4774
-    .faraddr ObjData_07 + 4796
-    .faraddr ObjData_07 + 4818
-    .faraddr ObjData_07 + 4844
-    .faraddr ObjData_07 + 4870
-    .faraddr ObjData_07 + 4896
-    .faraddr ObjData_07 + 4922
+    .faraddr ObjData_07 + 4688
+    .faraddr ObjData_07 + 4710
+    .faraddr ObjData_07 + 4728
+    .faraddr ObjData_07 + 4746
+    .faraddr ObjData_07 + 4768
+    .faraddr ObjData_07 + 4790
+    .faraddr ObjData_07 + 4812
+    .faraddr ObjData_07 + 4688
+    .faraddr ObjData_07 + 4710
+    .faraddr ObjData_07 + 4838
+    .faraddr ObjData_07 + 4860
+    .faraddr ObjData_07 + 4564
+    .faraddr ObjData_07 + 4882
+    .faraddr ObjData_07 + 4904
+    .faraddr ObjData_07 + 4926
+    .faraddr ObjData_07 + 4648
     .faraddr ObjData_07 + 4948
-    .faraddr ObjData_07 + 4974
-    .faraddr ObjData_07 + 4996
-    .faraddr ObjData_07 + 5022
-    .faraddr ObjData_07 + 5048
-    .faraddr ObjData_07 + 5074
-    .faraddr ObjData_07 + 5100
-    .faraddr ObjData_07 + 5126
-    .faraddr ObjData_07 + 5152
-    .faraddr ObjData_07 + 5178
-    .faraddr ObjData_07 + 5204
-    .faraddr ObjData_07 + 5230
-    .faraddr ObjData_07 + 5256
-    .faraddr ObjData_07 + 5278
-    .faraddr ObjData_07 + 4484
-    .faraddr ObjData_07 + 4738
-    .faraddr ObjData_07 + 4368
-    .faraddr ObjData_07 + 4426
-    .faraddr ObjData_07 + 5300
-    .faraddr ObjData_07 + 5342
-    .faraddr ObjData_07 + 5384
-    .faraddr ObjData_07 + 5410
-    .faraddr ObjData_07 + 5432
-    .faraddr ObjData_07 + 5458
-    .faraddr ObjData_07 + 5480
-    .faraddr ObjData_07 + 5506
-    .faraddr ObjData_07 + 5528
-    .faraddr ObjData_07 + 5558
-    .faraddr ObjData_07 + 5580
-    .faraddr ObjData_07 + 5602
+    .faraddr ObjData_07 + 4970
+    .faraddr ObjData_07 + 4992
+    .faraddr ObjData_07 + 4564
+    .faraddr ObjData_07 + 5010
+    .faraddr ObjData_07 + 5028
+    .faraddr ObjData_07 + 5050
+    .faraddr ObjData_07 + 4648
+    .faraddr ObjData_07 + 5068
+    .faraddr ObjData_07 + 5086
+    .faraddr ObjData_07 + 5112
+    .faraddr ObjData_07 + 5138
+    .faraddr ObjData_07 + 5164
+    .faraddr ObjData_07 + 5190
+    .faraddr ObjData_07 + 5216
+    .faraddr ObjData_07 + 5242
+    .faraddr ObjData_07 + 5268
+    .faraddr ObjData_07 + 5286
+    .faraddr ObjData_07 + 5304
+    .faraddr ObjData_07 + 5322
+    .faraddr ObjData_07 + 5340
+    .faraddr ObjData_07 + 5358
+    .faraddr ObjData_07 + 5376
+    .faraddr ObjData_07 + 5398
+    .faraddr ObjData_07 + 5420
+    .faraddr ObjData_07 + 5446
+    .faraddr ObjData_07 + 5472
+    .faraddr ObjData_07 + 5498
+    .faraddr ObjData_07 + 5524
+    .faraddr ObjData_07 + 5550
+    .faraddr ObjData_07 + 5576
+    .faraddr ObjData_07 + 5598
     .faraddr ObjData_07 + 5624
-    .faraddr ObjData_07 + 5646
-    .faraddr ObjData_07 + 5664
-    .faraddr ObjData_07 + 5646
-    .faraddr ObjData_07 + 5664
-    .faraddr ObjData_07 + 5682
-    .faraddr ObjData_07 + 5704
-    .faraddr ObjData_07 + 5726
-    .faraddr ObjData_07 + 5792
+    .faraddr ObjData_07 + 5650
+    .faraddr ObjData_07 + 5676
+    .faraddr ObjData_07 + 5702
+    .faraddr ObjData_07 + 5728
+    .faraddr ObjData_07 + 5754
+    .faraddr ObjData_07 + 5780
     .faraddr ObjData_07 + 5806
-    .faraddr 0
-    .faraddr 0
-    .faraddr 0
-    .faraddr 0
-    .faraddr 0
-    .faraddr 0
-    .faraddr 0
-    .faraddr 0
-    .faraddr 0
     .faraddr ObjData_07 + 5832
-    .faraddr ObjData_07 + 5846
-    .faraddr 0
-    .faraddr ObjData_07 + 5872
-    .faraddr ObjData_07 + 5926
-    .faraddr 0
-    .faraddr 0
-    .faraddr 0
-    .faraddr 0
-    .faraddr 0
-    .faraddr 0
-    .faraddr 0
-    .faraddr 0
-    .faraddr 0
-    .faraddr 0
-    .faraddr 0
-    .faraddr 0
-    .faraddr 0
-    .faraddr 0
-    .faraddr 0
-    .faraddr 0
-    .faraddr 0
-    .faraddr 0
+    .faraddr ObjData_07 + 5858
+    .faraddr ObjData_07 + 5880
+    .faraddr ObjData_07 + 5086
+    .faraddr ObjData_07 + 5340
+    .faraddr ObjData_07 + 4970
+    .faraddr ObjData_07 + 5028
+    .faraddr ObjData_07 + 5902
     .faraddr ObjData_07 + 5944
-    .faraddr ObjData_07 + 6302
-    .faraddr ObjData_07 + 6912
-    .faraddr ObjData_07 + 7042
-    .faraddr ObjData_07 + 7144
+    .faraddr ObjData_07 + 5986
+    .faraddr ObjData_07 + 6012
+    .faraddr ObjData_07 + 6034
+    .faraddr ObjData_07 + 6060
+    .faraddr ObjData_07 + 6082
+    .faraddr ObjData_07 + 6108
+    .faraddr ObjData_07 + 6130
+    .faraddr ObjData_07 + 6160
+    .faraddr ObjData_07 + 6182
+    .faraddr ObjData_07 + 6204
+    .faraddr ObjData_07 + 6226
+    .faraddr ObjData_07 + 6248
+    .faraddr ObjData_07 + 6266
+    .faraddr ObjData_07 + 6248
+    .faraddr ObjData_07 + 6266
+    .faraddr ObjData_07 + 6284
+    .faraddr ObjData_07 + 6306
+    .faraddr ObjData_07 + 6328
+    .faraddr ObjData_07 + 6394
+    .faraddr ObjData_07 + 6408
+    .faraddr ObjData_07 + 6434
+    .faraddr ObjData_07 + 6444
+    .faraddr ObjData_07 + 6454
+    .faraddr ObjData_07 + 6464
+    .faraddr ObjData_07 + 6482
+    .faraddr ObjData_07 + 6500
+    .faraddr ObjData_07 + 6514
+    .faraddr ObjData_07 + 6528
+    .faraddr ObjData_07 + 6542
+    .faraddr ObjData_07 + 6556
+    .faraddr ObjData_07 + 6570
+    .faraddr 0
+    .faraddr ObjData_07 + 6596
+    .faraddr ObjData_07 + 6650
+    .faraddr 0
+    .faraddr 0
+    .faraddr 0
+    .faraddr 0
+    .faraddr 0
+    .faraddr 0
+    .faraddr 0
+    .faraddr 0
+    .faraddr 0
+    .faraddr 0
+    .faraddr 0
+    .faraddr 0
+    .faraddr 0
+    .faraddr 0
+    .faraddr 0
+    .faraddr 0
+    .faraddr 0
+    .faraddr 0
+    .faraddr ObjData_07 + 6668
+    .faraddr ObjData_07 + 7026
+    .faraddr ObjData_07 + 7636
+    .faraddr ObjData_07 + 7766
+    .faraddr ObjData_07 + 7868
 
 ObjProfile_3:                                  ; ('stage', 2, 1)
     .faraddr ObjData_00 + 13173
@@ -515,8 +515,8 @@ ObjProfile_3:                                  ; ('stage', 2, 1)
     .faraddr ObjData_00 + 19055
     .faraddr ObjData_00 + 20547
     .faraddr ObjData_00 + 21285
-    .faraddr ObjData_07 + 8278                ; PH_CELLS: local id - 1 -> global id (words)
-    .faraddr ObjData_07 + 9950                ; PH_INIT: pattern cell, local id; $FFFF
+    .faraddr ObjData_07 + 9002                ; PH_CELLS: local id - 1 -> global id (words)
+    .faraddr ObjData_07 + 10756                ; PH_INIT: pattern cell, local id; $FFFF
     .faraddr ObjLists_3
     .byte 134                               ; PH_NLISTS
     .byte 0                               ; PH_NPIN
@@ -524,108 +524,121 @@ ObjProfile_3:                                  ; ('stage', 2, 1)
     .byte 128                              ; PH_RING
     .faraddr 0
     .faraddr 0
-    .word 835                         ; PH_NIDS
-    .faraddr ObjData_07 + 13832                ; PH_PSETS: pattern cell -> the sprite sets that name it (bit s)
+    .word 876                         ; PH_NIDS
+    .faraddr ObjData_07 + 14858                ; PH_PSETS: pattern cell -> the sprite sets that name it (bit s)
     .byte 0                               ; PH_RES: every cell resident (method R)
 .global ObjProfile_3
 ObjLists_3:
-    .faraddr ObjData_07 + 10964
-    .faraddr ObjData_07 + 10964
-    .faraddr ObjData_07 + 10978
-    .faraddr ObjData_07 + 10996
-    .faraddr ObjData_07 + 11014
-    .faraddr ObjData_07 + 11028
-    .faraddr ObjData_07 + 11042
-    .faraddr ObjData_07 + 11056
-    .faraddr ObjData_07 + 11070
-    .faraddr ObjData_07 + 11084
-    .faraddr ObjData_07 + 11098
-    .faraddr ObjData_07 + 11116
-    .faraddr ObjData_07 + 11134
-    .faraddr ObjData_06 + 28670
-    .faraddr ObjData_07 + 11152
-    .faraddr ObjData_07 + 11170
-    .faraddr ObjData_07 + 11188
-    .faraddr ObjData_07 + 11206
-    .faraddr ObjData_07 + 11220
-    .faraddr ObjData_06 + 20146
-    .faraddr ObjData_06 + 20164
-    .faraddr ObjData_07 + 11234
-    .faraddr ObjData_07 + 11252
-    .faraddr ObjData_07 + 11266
-    .faraddr ObjData_07 + 11280
-    .faraddr ObjData_07 + 11298
-    .faraddr ObjData_07 + 11312
-    .faraddr ObjData_07 + 11326
-    .faraddr ObjData_07 + 11340
-    .faraddr ObjData_07 + 11362
-    .faraddr ObjData_07 + 11380
-    .faraddr ObjData_07 + 11398
-    .faraddr ObjData_07 + 11412
-    .faraddr ObjData_07 + 11430
-    .faraddr ObjData_07 + 11448
-    .faraddr ObjData_07 + 11466
-    .faraddr ObjData_07 + 11484
-    .faraddr ObjData_07 + 11510
-    .faraddr ObjData_07 + 11528
-    .faraddr ObjData_07 + 11538
-    .faraddr ObjData_07 + 11548
-    .faraddr ObjData_07 + 11562
-    .faraddr ObjData_07 + 11576
-    .faraddr ObjData_07 + 11590
-    .faraddr ObjData_07 + 11604
-    .faraddr ObjData_07 + 11630
-    .faraddr ObjData_07 + 11644
-    .faraddr ObjData_07 + 11658
-    .faraddr ObjData_07 + 11672
-    .faraddr ObjData_07 + 11690
-    .faraddr ObjData_07 + 11712
-    .faraddr ObjData_07 + 11734
-    .faraddr ObjData_07 + 11466
-    .faraddr ObjData_07 + 11760
-    .faraddr ObjData_07 + 11782
-    .faraddr ObjData_07 + 11804
-    .faraddr ObjData_07 + 11826
-    .faraddr ObjData_07 + 11840
-    .faraddr ObjData_07 + 11854
-    .faraddr ObjData_07 + 11864
-    .faraddr ObjData_07 + 11898
+    .faraddr ObjData_07 + 11862
+    .faraddr ObjData_07 + 11862
+    .faraddr ObjData_07 + 11876
+    .faraddr ObjData_07 + 11894
     .faraddr ObjData_07 + 11912
-    .faraddr ObjData_07 + 11922
-    .faraddr ObjData_07 + 11932
-    .faraddr ObjData_07 + 11942
-    .faraddr ObjData_07 + 11964
-    .faraddr ObjData_07 + 11986
-    .faraddr ObjData_07 + 12008
-    .faraddr ObjData_07 + 12030
-    .faraddr ObjData_07 + 12052
-    .faraddr ObjData_07 + 12066
-    .faraddr ObjData_07 + 12066
-    .faraddr ObjData_07 + 12092
-    .faraddr ObjData_07 + 11362
-    .faraddr ObjData_07 + 11430
-    .faraddr ObjData_07 + 12092
-    .faraddr ObjData_07 + 12154
-    .faraddr ObjData_07 + 12092
-    .faraddr ObjData_07 + 12092
-    .faraddr ObjData_07 + 12092
-    .faraddr ObjData_07 + 12092
-    .faraddr ObjData_07 + 12092
-    .faraddr ObjData_07 + 12092
-    .faraddr ObjData_07 + 12220
-    .faraddr ObjData_07 + 12258
-    .faraddr ObjData_07 + 12092
-    .faraddr ObjData_07 + 12092
-    .faraddr ObjData_07 + 12092
-    .faraddr ObjData_07 + 12092
-    .faraddr ObjData_07 + 12092
-    .faraddr ObjData_07 + 12092
-    .faraddr ObjData_07 + 12092
-    .faraddr ObjData_07 + 12092
-    .faraddr ObjData_07 + 12092
-    .faraddr ObjData_07 + 12324
-    .faraddr ObjData_07 + 12092
-    .faraddr ObjData_07 + 12390
+    .faraddr ObjData_07 + 11926
+    .faraddr ObjData_07 + 11940
+    .faraddr ObjData_07 + 11954
+    .faraddr ObjData_07 + 11968
+    .faraddr ObjData_07 + 11982
+    .faraddr ObjData_07 + 11996
+    .faraddr ObjData_07 + 12014
+    .faraddr ObjData_07 + 12032
+    .faraddr ObjData_07 + 12050
+    .faraddr ObjData_07 + 12064
+    .faraddr ObjData_07 + 12082
+    .faraddr ObjData_07 + 12100
+    .faraddr ObjData_07 + 12118
+    .faraddr ObjData_07 + 12132
+    .faraddr ObjData_07 + 12146
+    .faraddr ObjData_06 + 20346
+    .faraddr ObjData_07 + 12164
+    .faraddr ObjData_07 + 12182
+    .faraddr ObjData_07 + 12196
+    .faraddr ObjData_07 + 12210
+    .faraddr ObjData_07 + 12228
+    .faraddr ObjData_07 + 12242
+    .faraddr ObjData_07 + 12256
+    .faraddr ObjData_07 + 12270
+    .faraddr ObjData_07 + 12292
+    .faraddr ObjData_07 + 12310
+    .faraddr ObjData_07 + 12328
+    .faraddr ObjData_07 + 12342
+    .faraddr ObjData_07 + 12360
+    .faraddr ObjData_07 + 12378
+    .faraddr ObjData_07 + 12396
+    .faraddr ObjData_07 + 12414
+    .faraddr ObjData_07 + 12440
+    .faraddr ObjData_07 + 12458
+    .faraddr ObjData_07 + 12468
+    .faraddr ObjData_07 + 12478
+    .faraddr ObjData_07 + 12492
+    .faraddr ObjData_07 + 12506
+    .faraddr ObjData_07 + 12520
+    .faraddr ObjData_07 + 12534
+    .faraddr ObjData_07 + 12560
+    .faraddr ObjData_07 + 12574
+    .faraddr ObjData_07 + 12588
+    .faraddr ObjData_07 + 12602
+    .faraddr ObjData_07 + 12620
+    .faraddr ObjData_07 + 12642
+    .faraddr ObjData_07 + 5138
+    .faraddr ObjData_07 + 12396
+    .faraddr ObjData_07 + 12664
+    .faraddr ObjData_07 + 12686
+    .faraddr ObjData_07 + 12708
+    .faraddr ObjData_07 + 12730
+    .faraddr ObjData_07 + 12744
+    .faraddr ObjData_07 + 12758
+    .faraddr ObjData_07 + 12768
+    .faraddr ObjData_07 + 12802
+    .faraddr ObjData_07 + 12816
+    .faraddr ObjData_07 + 12826
+    .faraddr ObjData_07 + 12836
+    .faraddr ObjData_07 + 12846
+    .faraddr ObjData_07 + 12868
+    .faraddr ObjData_07 + 12890
+    .faraddr ObjData_07 + 12912
+    .faraddr ObjData_07 + 12934
+    .faraddr ObjData_07 + 12956
+    .faraddr ObjData_07 + 12970
+    .faraddr ObjData_07 + 12970
+    .faraddr ObjData_07 + 12996
+    .faraddr ObjData_07 + 12292
+    .faraddr ObjData_07 + 12360
+    .faraddr ObjData_07 + 12996
+    .faraddr ObjData_07 + 13058
+    .faraddr ObjData_07 + 12996
+    .faraddr ObjData_07 + 12996
+    .faraddr ObjData_07 + 12996
+    .faraddr ObjData_07 + 12996
+    .faraddr ObjData_07 + 12996
+    .faraddr ObjData_07 + 12996
+    .faraddr ObjData_07 + 13124
+    .faraddr ObjData_07 + 13162
+    .faraddr ObjData_07 + 12996
+    .faraddr ObjData_07 + 12996
+    .faraddr ObjData_07 + 12996
+    .faraddr ObjData_07 + 12996
+    .faraddr ObjData_07 + 12996
+    .faraddr ObjData_07 + 12996
+    .faraddr ObjData_07 + 12996
+    .faraddr ObjData_07 + 12996
+    .faraddr ObjData_07 + 12996
+    .faraddr ObjData_07 + 13228
+    .faraddr ObjData_07 + 12996
+    .faraddr ObjData_07 + 13294
+    .faraddr ObjData_07 + 13360
+    .faraddr ObjData_07 + 13370
+    .faraddr ObjData_07 + 13380
+    .faraddr ObjData_07 + 13390
+    .faraddr ObjData_07 + 13408
+    .faraddr ObjData_07 + 13426
+    .faraddr ObjData_07 + 13440
+    .faraddr ObjData_07 + 13454
+    .faraddr ObjData_07 + 13468
+    .faraddr ObjData_07 + 12996
+    .faraddr ObjData_07 + 12996
+    .faraddr 0
+    .faraddr ObjData_07 + 13482
     .faraddr 0
     .faraddr 0
     .faraddr 0
@@ -635,10 +648,6 @@ ObjLists_3:
     .faraddr 0
     .faraddr 0
     .faraddr 0
-    .faraddr ObjData_07 + 12092
-    .faraddr ObjData_07 + 12092
-    .faraddr 0
-    .faraddr ObjData_07 + 12456
     .faraddr 0
     .faraddr 0
     .faraddr 0
@@ -649,20 +658,11 @@ ObjLists_3:
     .faraddr 0
     .faraddr 0
     .faraddr 0
-    .faraddr 0
-    .faraddr 0
-    .faraddr 0
-    .faraddr 0
-    .faraddr 0
-    .faraddr 0
-    .faraddr 0
-    .faraddr 0
-    .faraddr 0
-    .faraddr ObjData_07 + 12522
-    .faraddr ObjData_07 + 12880
-    .faraddr ObjData_07 + 13490
-    .faraddr ObjData_07 + 13620
-    .faraddr ObjData_07 + 13722
+    .faraddr ObjData_07 + 13548
+    .faraddr ObjData_07 + 13906
+    .faraddr ObjData_07 + 14516
+    .faraddr ObjData_07 + 14646
+    .faraddr ObjData_07 + 14748
 
 ObjProfile_4:                                  ; ('stage', 4, 0)
     .faraddr ObjData_00 + 0
@@ -674,8 +674,8 @@ ObjProfile_4:                                  ; ('stage', 4, 0)
     .faraddr ObjData_00 + 29614
     .faraddr ObjData_00 + 30215
     .faraddr ObjData_00 + 30887
-    .faraddr ObjData_07 + 14856                ; PH_CELLS: local id - 1 -> global id (words)
-    .faraddr ObjData_07 + 16676                ; PH_INIT: pattern cell, local id; $FFFF
+    .faraddr ObjData_07 + 15882                ; PH_CELLS: local id - 1 -> global id (words)
+    .faraddr ObjData_07 + 17792                ; PH_INIT: pattern cell, local id; $FFFF
     .faraddr ObjLists_4
     .byte 136                               ; PH_NLISTS
     .byte 0                               ; PH_NPIN
@@ -683,108 +683,122 @@ ObjProfile_4:                                  ; ('stage', 4, 0)
     .byte 128                              ; PH_RING
     .faraddr 0
     .faraddr 0
-    .word 909                         ; PH_NIDS
-    .faraddr ObjData_07 + 21888                ; PH_PSETS: pattern cell -> the sprite sets that name it (bit s)
+    .word 954                         ; PH_NIDS
+    .faraddr ObjData_07 + 23230                ; PH_PSETS: pattern cell -> the sprite sets that name it (bit s)
     .byte 0                               ; PH_RES: every cell resident (method R)
 .global ObjProfile_4
 ObjLists_4:
-    .faraddr ObjData_07 + 17730
-    .faraddr ObjData_07 + 17730
-    .faraddr ObjData_07 + 17752
-    .faraddr ObjData_07 + 17774
-    .faraddr ObjData_07 + 17796
-    .faraddr ObjData_07 + 17818
-    .faraddr ObjData_07 + 17840
-    .faraddr ObjData_07 + 17858
-    .faraddr ObjData_07 + 17876
-    .faraddr ObjData_07 + 17902
-    .faraddr ObjData_07 + 17924
-    .faraddr ObjData_07 + 17942
-    .faraddr ObjData_07 + 17964
-    .faraddr ObjData_07 + 17986
-    .faraddr ObjData_07 + 18004
-    .faraddr ObjData_07 + 18022
-    .faraddr ObjData_07 + 18044
-    .faraddr ObjData_07 + 18066
-    .faraddr ObjData_07 + 18088
-    .faraddr ObjData_07 + 17964
-    .faraddr ObjData_07 + 17986
-    .faraddr ObjData_07 + 18114
-    .faraddr ObjData_07 + 18136
-    .faraddr ObjData_07 + 17840
-    .faraddr ObjData_07 + 18158
-    .faraddr ObjData_07 + 18180
-    .faraddr ObjData_07 + 18202
-    .faraddr ObjData_07 + 17924
-    .faraddr ObjData_07 + 18224
-    .faraddr ObjData_07 + 18246
-    .faraddr ObjData_07 + 18268
-    .faraddr ObjData_07 + 17840
-    .faraddr ObjData_07 + 18286
-    .faraddr ObjData_07 + 18304
-    .faraddr ObjData_07 + 18326
-    .faraddr ObjData_07 + 17924
-    .faraddr ObjData_07 + 18344
-    .faraddr ObjData_07 + 18362
-    .faraddr ObjData_07 + 18388
-    .faraddr ObjData_07 + 18414
-    .faraddr ObjData_07 + 18440
-    .faraddr ObjData_07 + 18466
-    .faraddr ObjData_07 + 18492
-    .faraddr ObjData_07 + 18518
-    .faraddr ObjData_07 + 18544
-    .faraddr ObjData_07 + 18562
-    .faraddr ObjData_07 + 18580
-    .faraddr ObjData_07 + 18598
-    .faraddr ObjData_07 + 18616
-    .faraddr ObjData_07 + 18634
-    .faraddr ObjData_07 + 18652
-    .faraddr ObjData_07 + 18674
-    .faraddr ObjData_07 + 18696
-    .faraddr ObjData_07 + 18722
-    .faraddr ObjData_07 + 18748
-    .faraddr ObjData_07 + 18774
-    .faraddr ObjData_07 + 18800
-    .faraddr ObjData_07 + 18826
-    .faraddr ObjData_07 + 18852
-    .faraddr ObjData_07 + 18874
-    .faraddr ObjData_07 + 18900
-    .faraddr ObjData_07 + 18926
-    .faraddr ObjData_07 + 18952
-    .faraddr ObjData_07 + 18978
-    .faraddr ObjData_07 + 19004
-    .faraddr ObjData_07 + 19030
-    .faraddr ObjData_07 + 19056
-    .faraddr ObjData_07 + 19082
-    .faraddr ObjData_07 + 19108
-    .faraddr ObjData_07 + 19134
-    .faraddr ObjData_07 + 19156
-    .faraddr ObjData_07 + 18362
-    .faraddr ObjData_07 + 18616
-    .faraddr ObjData_07 + 18246
-    .faraddr ObjData_07 + 18304
-    .faraddr ObjData_07 + 19178
-    .faraddr ObjData_07 + 19220
-    .faraddr ObjData_07 + 19262
-    .faraddr ObjData_07 + 19288
-    .faraddr ObjData_07 + 19310
-    .faraddr ObjData_07 + 19336
-    .faraddr ObjData_07 + 19358
-    .faraddr ObjData_07 + 19384
-    .faraddr ObjData_07 + 19406
-    .faraddr ObjData_07 + 19436
-    .faraddr ObjData_07 + 19458
-    .faraddr ObjData_07 + 19480
-    .faraddr ObjData_07 + 19502
+    .faraddr ObjData_07 + 18950
+    .faraddr ObjData_07 + 18950
+    .faraddr ObjData_07 + 18972
+    .faraddr ObjData_07 + 18994
+    .faraddr ObjData_07 + 19016
+    .faraddr ObjData_07 + 19038
+    .faraddr ObjData_07 + 19060
+    .faraddr ObjData_07 + 19078
+    .faraddr ObjData_07 + 19096
+    .faraddr ObjData_07 + 19122
+    .faraddr ObjData_07 + 19144
+    .faraddr ObjData_07 + 19162
+    .faraddr ObjData_07 + 19184
+    .faraddr ObjData_07 + 19206
+    .faraddr ObjData_07 + 19224
+    .faraddr ObjData_07 + 19242
+    .faraddr ObjData_07 + 19264
+    .faraddr ObjData_07 + 19286
+    .faraddr ObjData_07 + 19308
+    .faraddr ObjData_07 + 19184
+    .faraddr ObjData_07 + 19206
+    .faraddr ObjData_07 + 19334
+    .faraddr ObjData_07 + 19356
+    .faraddr ObjData_07 + 19060
+    .faraddr ObjData_07 + 19378
+    .faraddr ObjData_07 + 19400
+    .faraddr ObjData_07 + 19422
+    .faraddr ObjData_07 + 19144
+    .faraddr ObjData_07 + 19444
+    .faraddr ObjData_07 + 19466
+    .faraddr ObjData_07 + 19488
+    .faraddr ObjData_07 + 19060
+    .faraddr ObjData_07 + 19506
     .faraddr ObjData_07 + 19524
-    .faraddr ObjData_07 + 19542
-    .faraddr ObjData_07 + 19524
-    .faraddr ObjData_07 + 19542
-    .faraddr ObjData_07 + 19560
+    .faraddr ObjData_07 + 19546
+    .faraddr ObjData_07 + 19144
+    .faraddr ObjData_07 + 19564
     .faraddr ObjData_07 + 19582
-    .faraddr ObjData_07 + 19604
-    .faraddr ObjData_07 + 19670
-    .faraddr ObjData_07 + 19684
+    .faraddr ObjData_07 + 19608
+    .faraddr ObjData_07 + 19634
+    .faraddr ObjData_07 + 19660
+    .faraddr ObjData_07 + 19686
+    .faraddr ObjData_07 + 19712
+    .faraddr ObjData_07 + 19738
+    .faraddr ObjData_07 + 19764
+    .faraddr ObjData_07 + 19782
+    .faraddr ObjData_07 + 19800
+    .faraddr ObjData_07 + 19818
+    .faraddr ObjData_07 + 19836
+    .faraddr ObjData_07 + 19854
+    .faraddr ObjData_07 + 19872
+    .faraddr ObjData_07 + 19894
+    .faraddr ObjData_07 + 19916
+    .faraddr ObjData_07 + 19942
+    .faraddr ObjData_07 + 19968
+    .faraddr ObjData_07 + 19994
+    .faraddr ObjData_07 + 20020
+    .faraddr ObjData_07 + 20046
+    .faraddr ObjData_07 + 20072
+    .faraddr ObjData_07 + 20094
+    .faraddr ObjData_07 + 20120
+    .faraddr ObjData_07 + 20146
+    .faraddr ObjData_07 + 20172
+    .faraddr ObjData_07 + 20198
+    .faraddr ObjData_07 + 20224
+    .faraddr ObjData_07 + 20250
+    .faraddr ObjData_07 + 20276
+    .faraddr ObjData_07 + 20302
+    .faraddr ObjData_07 + 20328
+    .faraddr ObjData_07 + 20354
+    .faraddr ObjData_07 + 20376
+    .faraddr ObjData_07 + 19582
+    .faraddr ObjData_07 + 19836
+    .faraddr ObjData_07 + 19466
+    .faraddr ObjData_07 + 19524
+    .faraddr ObjData_07 + 20398
+    .faraddr ObjData_07 + 20440
+    .faraddr ObjData_07 + 20482
+    .faraddr ObjData_07 + 20508
+    .faraddr ObjData_07 + 20530
+    .faraddr ObjData_07 + 20556
+    .faraddr ObjData_07 + 20578
+    .faraddr ObjData_07 + 20604
+    .faraddr ObjData_07 + 20626
+    .faraddr ObjData_07 + 20656
+    .faraddr ObjData_07 + 20678
+    .faraddr ObjData_07 + 20700
+    .faraddr ObjData_07 + 20722
+    .faraddr ObjData_07 + 20744
+    .faraddr ObjData_07 + 20762
+    .faraddr ObjData_07 + 20744
+    .faraddr ObjData_07 + 20762
+    .faraddr ObjData_07 + 20780
+    .faraddr ObjData_07 + 20802
+    .faraddr ObjData_07 + 20824
+    .faraddr ObjData_07 + 20890
+    .faraddr ObjData_07 + 20904
+    .faraddr ObjData_07 + 20930
+    .faraddr ObjData_07 + 20940
+    .faraddr ObjData_07 + 20950
+    .faraddr ObjData_07 + 20960
+    .faraddr ObjData_07 + 20978
+    .faraddr ObjData_07 + 20996
+    .faraddr ObjData_07 + 21010
+    .faraddr ObjData_07 + 21024
+    .faraddr ObjData_07 + 21038
+    .faraddr ObjData_07 + 21052
+    .faraddr ObjData_07 + 21066
+    .faraddr 0
+    .faraddr ObjData_07 + 21092
+    .faraddr ObjData_07 + 21146
     .faraddr 0
     .faraddr 0
     .faraddr 0
@@ -794,11 +808,6 @@ ObjLists_4:
     .faraddr 0
     .faraddr 0
     .faraddr 0
-    .faraddr ObjData_07 + 19710
-    .faraddr ObjData_07 + 19724
-    .faraddr 0
-    .faraddr ObjData_07 + 19750
-    .faraddr ObjData_07 + 19804
     .faraddr 0
     .faraddr 0
     .faraddr 0
@@ -808,22 +817,13 @@ ObjLists_4:
     .faraddr 0
     .faraddr 0
     .faraddr 0
-    .faraddr 0
-    .faraddr 0
-    .faraddr 0
-    .faraddr 0
-    .faraddr 0
-    .faraddr 0
-    .faraddr 0
-    .faraddr 0
-    .faraddr 0
-    .faraddr ObjData_07 + 19822
-    .faraddr ObjData_07 + 20456
-    .faraddr ObjData_07 + 20610
-    .faraddr ObjData_07 + 20868
-    .faraddr ObjData_07 + 20902
-    .faraddr ObjData_07 + 21068
-    .faraddr ObjData_07 + 21510
+    .faraddr ObjData_07 + 21164
+    .faraddr ObjData_07 + 21798
+    .faraddr ObjData_07 + 21952
+    .faraddr ObjData_07 + 22210
+    .faraddr ObjData_07 + 22244
+    .faraddr ObjData_07 + 22410
+    .faraddr ObjData_07 + 22852
 
 ObjProfile_5:                                  ; ('stage', 4, 1)
     .faraddr ObjData_00 + 13173
@@ -835,8 +835,8 @@ ObjProfile_5:                                  ; ('stage', 4, 1)
     .faraddr ObjData_00 + 29614
     .faraddr ObjData_00 + 30215
     .faraddr ObjData_00 + 30887
-    .faraddr ObjData_07 + 22912                ; PH_CELLS: local id - 1 -> global id (words)
-    .faraddr ObjData_07 + 24590                ; PH_INIT: pattern cell, local id; $FFFF
+    .faraddr ObjData_07 + 24254                ; PH_CELLS: local id - 1 -> global id (words)
+    .faraddr ObjData_07 + 26020                ; PH_INIT: pattern cell, local id; $FFFF
     .faraddr ObjLists_5
     .byte 136                               ; PH_NLISTS
     .byte 0                               ; PH_NPIN
@@ -844,108 +844,121 @@ ObjProfile_5:                                  ; ('stage', 4, 1)
     .byte 128                              ; PH_RING
     .faraddr 0
     .faraddr 0
-    .word 838                         ; PH_NIDS
-    .faraddr ObjData_07 + 29264                ; PH_PSETS: pattern cell -> the sprite sets that name it (bit s)
+    .word 882                         ; PH_NIDS
+    .faraddr ObjData_07 + 30854                ; PH_PSETS: pattern cell -> the sprite sets that name it (bit s)
     .byte 0                               ; PH_RES: every cell resident (method R)
 .global ObjProfile_5
 ObjLists_5:
-    .faraddr ObjData_07 + 25644
-    .faraddr ObjData_07 + 25644
-    .faraddr ObjData_07 + 25658
-    .faraddr ObjData_07 + 25676
-    .faraddr ObjData_07 + 25694
-    .faraddr ObjData_07 + 25708
-    .faraddr ObjData_07 + 25722
-    .faraddr ObjData_07 + 25736
-    .faraddr ObjData_07 + 25750
-    .faraddr ObjData_07 + 25764
-    .faraddr ObjData_07 + 25778
-    .faraddr ObjData_07 + 25796
-    .faraddr ObjData_07 + 25814
-    .faraddr ObjData_07 + 25832
-    .faraddr ObjData_07 + 25846
-    .faraddr ObjData_07 + 25864
-    .faraddr ObjData_07 + 25882
-    .faraddr ObjData_07 + 25900
-    .faraddr ObjData_07 + 25914
-    .faraddr ObjData_07 + 25928
-    .faraddr ObjData_07 + 25946
-    .faraddr ObjData_07 + 25964
-    .faraddr ObjData_07 + 25982
-    .faraddr ObjData_07 + 25996
-    .faraddr ObjData_07 + 26010
-    .faraddr ObjData_07 + 26028
-    .faraddr ObjData_07 + 26042
-    .faraddr ObjData_07 + 26056
-    .faraddr ObjData_07 + 26070
-    .faraddr ObjData_07 + 26092
-    .faraddr ObjData_07 + 26110
-    .faraddr ObjData_07 + 26128
-    .faraddr ObjData_07 + 11448
-    .faraddr ObjData_07 + 11466
-    .faraddr ObjData_07 + 26142
-    .faraddr ObjData_07 + 11510
-    .faraddr ObjData_07 + 26160
-    .faraddr ObjData_07 + 26186
-    .faraddr ObjData_07 + 26204
-    .faraddr ObjData_07 + 26214
-    .faraddr ObjData_07 + 26224
-    .faraddr ObjData_07 + 26238
-    .faraddr ObjData_07 + 26252
-    .faraddr ObjData_07 + 26266
-    .faraddr ObjData_07 + 26280
-    .faraddr ObjData_07 + 26306
-    .faraddr ObjData_07 + 26320
-    .faraddr ObjData_07 + 26334
-    .faraddr ObjData_07 + 26348
-    .faraddr ObjData_07 + 26366
-    .faraddr ObjData_07 + 26388
-    .faraddr ObjData_07 + 26410
-    .faraddr ObjData_07 + 11510
-    .faraddr ObjData_07 + 26436
-    .faraddr ObjData_07 + 26458
-    .faraddr ObjData_07 + 26480
-    .faraddr ObjData_07 + 26502
-    .faraddr ObjData_07 + 26516
-    .faraddr ObjData_07 + 26530
-    .faraddr ObjData_07 + 26540
-    .faraddr ObjData_07 + 26574
-    .faraddr ObjData_07 + 26588
-    .faraddr ObjData_07 + 26598
-    .faraddr ObjData_07 + 26608
-    .faraddr ObjData_07 + 26618
-    .faraddr ObjData_07 + 26640
-    .faraddr ObjData_07 + 26662
-    .faraddr ObjData_07 + 26684
-    .faraddr ObjData_07 + 26706
-    .faraddr ObjData_07 + 26728
-    .faraddr ObjData_07 + 26742
-    .faraddr ObjData_07 + 26742
-    .faraddr ObjData_07 + 26768
-    .faraddr ObjData_07 + 26092
-    .faraddr ObjData_07 + 11466
-    .faraddr ObjData_07 + 26768
-    .faraddr ObjData_07 + 26830
-    .faraddr ObjData_07 + 26768
-    .faraddr ObjData_07 + 26768
-    .faraddr ObjData_07 + 26768
-    .faraddr ObjData_07 + 26768
-    .faraddr ObjData_07 + 26768
-    .faraddr ObjData_07 + 26768
-    .faraddr ObjData_07 + 26896
-    .faraddr ObjData_07 + 26934
-    .faraddr ObjData_07 + 26768
-    .faraddr ObjData_07 + 26768
-    .faraddr ObjData_07 + 26768
-    .faraddr ObjData_07 + 26768
-    .faraddr ObjData_07 + 26768
-    .faraddr ObjData_07 + 26768
-    .faraddr ObjData_07 + 26768
-    .faraddr ObjData_07 + 26768
-    .faraddr ObjData_07 + 26768
-    .faraddr ObjData_07 + 27000
-    .faraddr ObjData_07 + 26768
-    .faraddr ObjData_07 + 27066
+    .faraddr ObjData_07 + 27178
+    .faraddr ObjData_07 + 27178
+    .faraddr ObjData_07 + 27192
+    .faraddr ObjData_07 + 27210
+    .faraddr ObjData_07 + 27228
+    .faraddr ObjData_07 + 27242
+    .faraddr ObjData_07 + 27256
+    .faraddr ObjData_07 + 27270
+    .faraddr ObjData_07 + 27284
+    .faraddr ObjData_07 + 27298
+    .faraddr ObjData_07 + 27312
+    .faraddr ObjData_07 + 27330
+    .faraddr ObjData_07 + 27348
+    .faraddr ObjData_07 + 27366
+    .faraddr ObjData_07 + 27380
+    .faraddr ObjData_07 + 27398
+    .faraddr ObjData_07 + 27416
+    .faraddr ObjData_07 + 27434
+    .faraddr ObjData_07 + 27448
+    .faraddr ObjData_06 + 29350
+    .faraddr ObjData_06 + 29368
+    .faraddr ObjData_07 + 27462
+    .faraddr ObjData_07 + 12242
+    .faraddr ObjData_07 + 27480
+    .faraddr ObjData_07 + 27494
+    .faraddr ObjData_07 + 27512
+    .faraddr ObjData_07 + 27526
+    .faraddr ObjData_07 + 27540
+    .faraddr ObjData_07 + 27554
+    .faraddr ObjData_07 + 27576
+    .faraddr ObjData_07 + 27594
+    .faraddr ObjData_07 + 27612
+    .faraddr ObjData_07 + 27626
+    .faraddr ObjData_07 + 27644
+    .faraddr ObjData_07 + 27662
+    .faraddr ObjData_06 + 29592
+    .faraddr ObjData_07 + 27680
+    .faraddr ObjData_07 + 27706
+    .faraddr ObjData_07 + 27724
+    .faraddr ObjData_07 + 27734
+    .faraddr ObjData_07 + 27744
+    .faraddr ObjData_07 + 27758
+    .faraddr ObjData_07 + 27772
+    .faraddr ObjData_07 + 27786
+    .faraddr ObjData_06 + 20800
+    .faraddr ObjData_07 + 27800
+    .faraddr ObjData_07 + 27814
+    .faraddr ObjData_07 + 27828
+    .faraddr ObjData_07 + 27842
+    .faraddr ObjData_07 + 27860
+    .faraddr ObjData_07 + 27882
+    .faraddr ObjData_07 + 19634
+    .faraddr ObjData_06 + 29592
+    .faraddr ObjData_07 + 27904
+    .faraddr ObjData_07 + 27926
+    .faraddr ObjData_07 + 27948
+    .faraddr ObjData_07 + 27970
+    .faraddr ObjData_07 + 27984
+    .faraddr ObjData_07 + 27998
+    .faraddr ObjData_07 + 28008
+    .faraddr ObjData_07 + 28042
+    .faraddr ObjData_07 + 28056
+    .faraddr ObjData_07 + 28066
+    .faraddr ObjData_07 + 28076
+    .faraddr ObjData_07 + 28086
+    .faraddr ObjData_07 + 28108
+    .faraddr ObjData_07 + 28130
+    .faraddr ObjData_07 + 28152
+    .faraddr ObjData_07 + 28174
+    .faraddr ObjData_07 + 28196
+    .faraddr ObjData_07 + 28210
+    .faraddr ObjData_07 + 28210
+    .faraddr ObjData_07 + 28236
+    .faraddr ObjData_07 + 27576
+    .faraddr ObjData_07 + 27644
+    .faraddr ObjData_07 + 28236
+    .faraddr ObjData_07 + 28298
+    .faraddr ObjData_07 + 28236
+    .faraddr ObjData_07 + 28236
+    .faraddr ObjData_07 + 28236
+    .faraddr ObjData_07 + 28236
+    .faraddr ObjData_07 + 28236
+    .faraddr ObjData_07 + 28236
+    .faraddr ObjData_07 + 28364
+    .faraddr ObjData_07 + 28402
+    .faraddr ObjData_07 + 28236
+    .faraddr ObjData_07 + 28236
+    .faraddr ObjData_07 + 28236
+    .faraddr ObjData_07 + 28236
+    .faraddr ObjData_07 + 28236
+    .faraddr ObjData_07 + 28236
+    .faraddr ObjData_07 + 28236
+    .faraddr ObjData_07 + 28236
+    .faraddr ObjData_07 + 28236
+    .faraddr ObjData_07 + 28468
+    .faraddr ObjData_07 + 28236
+    .faraddr ObjData_07 + 28534
+    .faraddr ObjData_07 + 28600
+    .faraddr ObjData_07 + 28610
+    .faraddr ObjData_07 + 28620
+    .faraddr ObjData_07 + 28630
+    .faraddr ObjData_07 + 28648
+    .faraddr ObjData_07 + 28666
+    .faraddr ObjData_07 + 28680
+    .faraddr ObjData_07 + 28694
+    .faraddr ObjData_07 + 28708
+    .faraddr ObjData_07 + 28236
+    .faraddr ObjData_07 + 28236
+    .faraddr 0
+    .faraddr ObjData_07 + 28722
     .faraddr 0
     .faraddr 0
     .faraddr 0
@@ -955,10 +968,6 @@ ObjLists_5:
     .faraddr 0
     .faraddr 0
     .faraddr 0
-    .faraddr ObjData_07 + 26768
-    .faraddr ObjData_07 + 26768
-    .faraddr 0
-    .faraddr ObjData_07 + 27132
     .faraddr 0
     .faraddr 0
     .faraddr 0
@@ -969,22 +978,13 @@ ObjLists_5:
     .faraddr 0
     .faraddr 0
     .faraddr 0
-    .faraddr 0
-    .faraddr 0
-    .faraddr 0
-    .faraddr 0
-    .faraddr 0
-    .faraddr 0
-    .faraddr 0
-    .faraddr 0
-    .faraddr 0
-    .faraddr ObjData_07 + 27198
-    .faraddr ObjData_07 + 27832
-    .faraddr ObjData_07 + 27986
-    .faraddr ObjData_07 + 28244
-    .faraddr ObjData_07 + 28278
-    .faraddr ObjData_07 + 28444
-    .faraddr ObjData_07 + 28886
+    .faraddr ObjData_07 + 28788
+    .faraddr ObjData_07 + 29422
+    .faraddr ObjData_07 + 29576
+    .faraddr ObjData_07 + 29834
+    .faraddr ObjData_07 + 29868
+    .faraddr ObjData_07 + 30034
+    .faraddr ObjData_07 + 30476
 
 ObjProfile_6:                                  ; ('stage', 5, 0)
     .faraddr ObjData_00 + 0
@@ -997,7 +997,7 @@ ObjProfile_6:                                  ; ('stage', 5, 0)
     .faraddr ObjData_01 + 4805
     .faraddr ObjData_01 + 5283
     .faraddr ObjData_08 + 0                ; PH_CELLS: local id - 1 -> global id (words)
-    .faraddr ObjData_08 + 1910                ; PH_INIT: pattern cell, local id; $FFFF
+    .faraddr ObjData_08 + 1988                ; PH_INIT: pattern cell, local id; $FFFF
     .faraddr ObjLists_6
     .byte 134                               ; PH_NLISTS
     .byte 0                               ; PH_NPIN
@@ -1005,108 +1005,122 @@ ObjProfile_6:                                  ; ('stage', 5, 0)
     .byte 128                              ; PH_RING
     .faraddr 0
     .faraddr 0
-    .word 954                         ; PH_NIDS
-    .faraddr ObjData_08 + 7430                ; PH_PSETS: pattern cell -> the sprite sets that name it (bit s)
+    .word 993                         ; PH_NIDS
+    .faraddr ObjData_08 + 7692                ; PH_PSETS: pattern cell -> the sprite sets that name it (bit s)
     .byte 0                               ; PH_RES: every cell resident (method R)
 .global ObjProfile_6
 ObjLists_6:
-    .faraddr ObjData_08 + 2960
-    .faraddr ObjData_08 + 2960
-    .faraddr ObjData_08 + 2982
-    .faraddr ObjData_08 + 3004
-    .faraddr ObjData_08 + 3026
-    .faraddr ObjData_08 + 3048
-    .faraddr ObjData_08 + 3070
-    .faraddr ObjData_08 + 3088
-    .faraddr ObjData_08 + 3106
-    .faraddr ObjData_08 + 3132
-    .faraddr ObjData_08 + 3154
-    .faraddr ObjData_08 + 3172
-    .faraddr ObjData_08 + 3194
-    .faraddr ObjData_08 + 3216
-    .faraddr ObjData_08 + 3234
-    .faraddr ObjData_08 + 3252
-    .faraddr ObjData_08 + 3274
-    .faraddr ObjData_08 + 3296
-    .faraddr ObjData_08 + 3318
-    .faraddr ObjData_08 + 3194
-    .faraddr ObjData_08 + 3216
-    .faraddr ObjData_08 + 3344
-    .faraddr ObjData_08 + 3366
-    .faraddr ObjData_08 + 3070
-    .faraddr ObjData_08 + 3388
+    .faraddr ObjData_08 + 3118
+    .faraddr ObjData_08 + 3118
+    .faraddr ObjData_08 + 3140
+    .faraddr ObjData_08 + 3162
+    .faraddr ObjData_08 + 3184
+    .faraddr ObjData_08 + 3206
+    .faraddr ObjData_08 + 3228
+    .faraddr ObjData_08 + 3246
+    .faraddr ObjData_08 + 3264
+    .faraddr ObjData_08 + 3290
+    .faraddr ObjData_08 + 3312
+    .faraddr ObjData_08 + 3330
+    .faraddr ObjData_08 + 3352
+    .faraddr ObjData_08 + 3374
+    .faraddr ObjData_08 + 3392
     .faraddr ObjData_08 + 3410
     .faraddr ObjData_08 + 3432
-    .faraddr ObjData_08 + 3154
     .faraddr ObjData_08 + 3454
     .faraddr ObjData_08 + 3476
-    .faraddr ObjData_08 + 3498
-    .faraddr ObjData_08 + 3070
-    .faraddr ObjData_08 + 3516
-    .faraddr ObjData_08 + 3534
-    .faraddr ObjData_08 + 3556
-    .faraddr ObjData_08 + 3154
-    .faraddr ObjData_08 + 3574
-    .faraddr ObjData_08 + 3592
-    .faraddr ObjData_08 + 3618
-    .faraddr ObjData_06 + 20036
-    .faraddr ObjData_08 + 3644
-    .faraddr ObjData_08 + 3670
-    .faraddr ObjData_08 + 3696
-    .faraddr ObjData_08 + 3722
-    .faraddr ObjData_08 + 3748
-    .faraddr ObjData_08 + 3766
-    .faraddr ObjData_08 + 3784
+    .faraddr ObjData_08 + 3352
+    .faraddr ObjData_08 + 3374
+    .faraddr ObjData_08 + 3502
+    .faraddr ObjData_08 + 3524
+    .faraddr ObjData_08 + 3228
+    .faraddr ObjData_08 + 3546
+    .faraddr ObjData_08 + 3568
+    .faraddr ObjData_08 + 3590
+    .faraddr ObjData_08 + 3312
+    .faraddr ObjData_08 + 3612
+    .faraddr ObjData_08 + 3634
+    .faraddr ObjData_08 + 3656
+    .faraddr ObjData_08 + 3228
+    .faraddr ObjData_08 + 3674
+    .faraddr ObjData_08 + 3692
+    .faraddr ObjData_08 + 3714
+    .faraddr ObjData_08 + 3312
+    .faraddr ObjData_08 + 3732
+    .faraddr ObjData_08 + 3750
+    .faraddr ObjData_08 + 3776
     .faraddr ObjData_08 + 3802
-    .faraddr ObjData_08 + 3820
-    .faraddr ObjData_08 + 3838
-    .faraddr ObjData_08 + 3856
-    .faraddr ObjData_08 + 3878
-    .faraddr ObjData_08 + 3900
-    .faraddr ObjData_08 + 3926
-    .faraddr ObjData_08 + 3952
+    .faraddr ObjData_06 + 20236
+    .faraddr ObjData_08 + 3828
+    .faraddr ObjData_08 + 3854
+    .faraddr ObjData_08 + 3880
+    .faraddr ObjData_08 + 3906
+    .faraddr ObjData_08 + 3924
+    .faraddr ObjData_08 + 3942
+    .faraddr ObjData_08 + 3960
+    .faraddr ObjData_06 + 20364
     .faraddr ObjData_08 + 3978
-    .faraddr ObjData_08 + 4004
-    .faraddr ObjData_08 + 4030
-    .faraddr ObjData_08 + 4056
-    .faraddr ObjData_08 + 4078
-    .faraddr ObjData_08 + 4104
-    .faraddr ObjData_08 + 4130
-    .faraddr ObjData_08 + 4156
-    .faraddr ObjData_08 + 4182
-    .faraddr ObjData_08 + 4208
-    .faraddr ObjData_08 + 4234
-    .faraddr ObjData_08 + 4260
-    .faraddr ObjData_08 + 4286
-    .faraddr ObjData_08 + 4312
-    .faraddr ObjData_08 + 4338
-    .faraddr ObjData_08 + 4360
-    .faraddr ObjData_08 + 3592
-    .faraddr ObjData_08 + 3820
-    .faraddr ObjData_08 + 3476
-    .faraddr ObjData_08 + 3534
-    .faraddr ObjData_08 + 4382
-    .faraddr ObjData_08 + 4424
-    .faraddr ObjData_08 + 4466
-    .faraddr ObjData_08 + 4492
-    .faraddr ObjData_08 + 4514
-    .faraddr ObjData_08 + 4540
-    .faraddr ObjData_08 + 4562
-    .faraddr ObjData_08 + 4588
-    .faraddr ObjData_08 + 4610
-    .faraddr ObjData_08 + 4640
-    .faraddr ObjData_08 + 4662
-    .faraddr ObjData_08 + 4684
-    .faraddr ObjData_08 + 4706
+    .faraddr ObjData_08 + 3996
+    .faraddr ObjData_08 + 4018
+    .faraddr ObjData_08 + 4040
+    .faraddr ObjData_08 + 4066
+    .faraddr ObjData_08 + 4092
+    .faraddr ObjData_08 + 4118
+    .faraddr ObjData_08 + 4144
+    .faraddr ObjData_08 + 4170
+    .faraddr ObjData_08 + 4196
+    .faraddr ObjData_08 + 4218
+    .faraddr ObjData_08 + 4244
+    .faraddr ObjData_08 + 4270
+    .faraddr ObjData_08 + 4296
+    .faraddr ObjData_08 + 4322
+    .faraddr ObjData_08 + 4348
+    .faraddr ObjData_08 + 4374
+    .faraddr ObjData_08 + 4400
+    .faraddr ObjData_08 + 4426
+    .faraddr ObjData_08 + 4452
+    .faraddr ObjData_08 + 4478
+    .faraddr ObjData_08 + 4500
+    .faraddr ObjData_08 + 3750
+    .faraddr ObjData_06 + 20364
+    .faraddr ObjData_08 + 3634
+    .faraddr ObjData_08 + 3692
+    .faraddr ObjData_08 + 4522
+    .faraddr ObjData_08 + 4564
+    .faraddr ObjData_08 + 4606
+    .faraddr ObjData_08 + 4632
+    .faraddr ObjData_08 + 4654
+    .faraddr ObjData_08 + 4680
+    .faraddr ObjData_08 + 4702
     .faraddr ObjData_08 + 4728
-    .faraddr ObjData_08 + 4746
-    .faraddr ObjData_08 + 4728
-    .faraddr ObjData_08 + 4746
-    .faraddr ObjData_08 + 4764
-    .faraddr ObjData_08 + 4786
-    .faraddr ObjData_08 + 4808
-    .faraddr ObjData_08 + 4874
-    .faraddr ObjData_08 + 4888
+    .faraddr ObjData_08 + 4750
+    .faraddr ObjData_08 + 4780
+    .faraddr ObjData_08 + 4802
+    .faraddr ObjData_08 + 4824
+    .faraddr ObjData_08 + 4846
+    .faraddr ObjData_08 + 4868
+    .faraddr ObjData_08 + 4886
+    .faraddr ObjData_08 + 4868
+    .faraddr ObjData_08 + 4886
+    .faraddr ObjData_08 + 4904
+    .faraddr ObjData_08 + 4926
+    .faraddr ObjData_08 + 4948
+    .faraddr ObjData_08 + 5014
+    .faraddr ObjData_08 + 5028
+    .faraddr ObjData_08 + 5054
+    .faraddr ObjData_08 + 5064
+    .faraddr ObjData_08 + 5074
+    .faraddr ObjData_08 + 5084
+    .faraddr ObjData_08 + 5102
+    .faraddr ObjData_08 + 5120
+    .faraddr ObjData_08 + 5134
+    .faraddr ObjData_08 + 5148
+    .faraddr ObjData_08 + 5162
+    .faraddr ObjData_08 + 5176
+    .faraddr ObjData_08 + 5190
+    .faraddr 0
+    .faraddr ObjData_08 + 5216
+    .faraddr ObjData_08 + 5270
     .faraddr 0
     .faraddr 0
     .faraddr 0
@@ -1116,11 +1130,6 @@ ObjLists_6:
     .faraddr 0
     .faraddr 0
     .faraddr 0
-    .faraddr ObjData_08 + 4914
-    .faraddr ObjData_08 + 4928
-    .faraddr 0
-    .faraddr ObjData_08 + 4954
-    .faraddr ObjData_08 + 5008
     .faraddr 0
     .faraddr 0
     .faraddr 0
@@ -1129,21 +1138,12 @@ ObjLists_6:
     .faraddr 0
     .faraddr 0
     .faraddr 0
-    .faraddr 0
-    .faraddr 0
-    .faraddr 0
-    .faraddr 0
-    .faraddr 0
-    .faraddr 0
-    .faraddr 0
-    .faraddr 0
-    .faraddr 0
-    .faraddr ObjData_08 + 5026
-    .faraddr ObjData_08 + 5476
-    .faraddr ObjData_08 + 5990
-    .faraddr ObjData_08 + 6548
-    .faraddr ObjData_08 + 6678
-    .faraddr ObjData_08 + 7172
+    .faraddr ObjData_08 + 5288
+    .faraddr ObjData_08 + 5738
+    .faraddr ObjData_08 + 6252
+    .faraddr ObjData_08 + 6810
+    .faraddr ObjData_08 + 6940
+    .faraddr ObjData_08 + 7434
 
 ObjProfile_7:                                  ; ('stage', 5, 1)
     .faraddr ObjData_00 + 13173
@@ -1155,8 +1155,8 @@ ObjProfile_7:                                  ; ('stage', 5, 1)
     .faraddr ObjData_01 + 3898
     .faraddr ObjData_01 + 4805
     .faraddr ObjData_01 + 5283
-    .faraddr ObjData_08 + 8454                ; PH_CELLS: local id - 1 -> global id (words)
-    .faraddr ObjData_08 + 10222                ; PH_INIT: pattern cell, local id; $FFFF
+    .faraddr ObjData_08 + 8716                ; PH_CELLS: local id - 1 -> global id (words)
+    .faraddr ObjData_08 + 10560                ; PH_INIT: pattern cell, local id; $FFFF
     .faraddr ObjLists_7
     .byte 134                               ; PH_NLISTS
     .byte 0                               ; PH_NPIN
@@ -1164,108 +1164,121 @@ ObjProfile_7:                                  ; ('stage', 5, 1)
     .byte 128                              ; PH_RING
     .faraddr 0
     .faraddr 0
-    .word 883                         ; PH_NIDS
-    .faraddr ObjData_08 + 15248                ; PH_PSETS: pattern cell -> the sprite sets that name it (bit s)
+    .word 921                         ; PH_NIDS
+    .faraddr ObjData_08 + 15798                ; PH_PSETS: pattern cell -> the sprite sets that name it (bit s)
     .byte 0                               ; PH_RES: every cell resident (method R)
 .global ObjProfile_7
 ObjLists_7:
-    .faraddr ObjData_08 + 11272
-    .faraddr ObjData_08 + 11272
-    .faraddr ObjData_08 + 11286
-    .faraddr ObjData_08 + 11304
-    .faraddr ObjData_08 + 11322
-    .faraddr ObjData_08 + 11336
-    .faraddr ObjData_08 + 11350
-    .faraddr ObjData_08 + 11364
-    .faraddr ObjData_08 + 11378
-    .faraddr ObjData_08 + 11392
-    .faraddr ObjData_08 + 11406
-    .faraddr ObjData_08 + 11424
-    .faraddr ObjData_08 + 11442
-    .faraddr ObjData_08 + 11460
-    .faraddr ObjData_08 + 11474
-    .faraddr ObjData_08 + 11492
-    .faraddr ObjData_08 + 11510
-    .faraddr ObjData_08 + 11528
-    .faraddr ObjData_08 + 11542
-    .faraddr ObjData_08 + 11556
-    .faraddr ObjData_08 + 11574
-    .faraddr ObjData_08 + 11592
-    .faraddr ObjData_08 + 11610
-    .faraddr ObjData_08 + 11624
-    .faraddr ObjData_08 + 11638
-    .faraddr ObjData_08 + 11656
-    .faraddr ObjData_08 + 11670
-    .faraddr ObjData_08 + 11684
-    .faraddr ObjData_08 + 11698
-    .faraddr ObjData_08 + 11720
-    .faraddr ObjData_08 + 11738
-    .faraddr ObjData_08 + 11756
-    .faraddr ObjData_08 + 11770
-    .faraddr ObjData_08 + 11788
-    .faraddr ObjData_08 + 11806
+    .faraddr ObjData_08 + 11690
+    .faraddr ObjData_08 + 11690
+    .faraddr ObjData_08 + 11704
+    .faraddr ObjData_08 + 11722
+    .faraddr ObjData_08 + 11740
+    .faraddr ObjData_08 + 11754
+    .faraddr ObjData_08 + 11768
+    .faraddr ObjData_08 + 11782
+    .faraddr ObjData_08 + 11796
+    .faraddr ObjData_08 + 11810
     .faraddr ObjData_08 + 11824
     .faraddr ObjData_08 + 11842
-    .faraddr ObjData_08 + 11868
-    .faraddr ObjData_08 + 11886
-    .faraddr ObjData_08 + 11896
-    .faraddr ObjData_08 + 11906
-    .faraddr ObjData_08 + 11920
-    .faraddr ObjData_08 + 11934
-    .faraddr ObjData_08 + 11948
-    .faraddr ObjData_08 + 11962
-    .faraddr ObjData_08 + 11988
-    .faraddr ObjData_08 + 12002
-    .faraddr ObjData_08 + 12016
-    .faraddr ObjData_08 + 12030
-    .faraddr ObjData_08 + 12048
-    .faraddr ObjData_08 + 12070
-    .faraddr ObjData_08 + 12092
-    .faraddr ObjData_08 + 11824
-    .faraddr ObjData_08 + 12118
-    .faraddr ObjData_06 + 20102
-    .faraddr ObjData_08 + 12140
-    .faraddr ObjData_08 + 12162
-    .faraddr ObjData_08 + 12176
-    .faraddr ObjData_08 + 12190
-    .faraddr ObjData_08 + 12200
-    .faraddr ObjData_08 + 12234
-    .faraddr ObjData_08 + 12248
-    .faraddr ObjData_08 + 12258
-    .faraddr ObjData_08 + 12268
-    .faraddr ObjData_08 + 12278
-    .faraddr ObjData_08 + 12300
-    .faraddr ObjData_08 + 12322
-    .faraddr ObjData_08 + 12344
+    .faraddr ObjData_08 + 11860
+    .faraddr ObjData_08 + 11878
+    .faraddr ObjData_08 + 11892
+    .faraddr ObjData_08 + 11910
+    .faraddr ObjData_08 + 11928
+    .faraddr ObjData_08 + 11946
+    .faraddr ObjData_08 + 11960
+    .faraddr ObjData_08 + 11974
+    .faraddr ObjData_08 + 11992
+    .faraddr ObjData_08 + 12010
+    .faraddr ObjData_08 + 12028
+    .faraddr ObjData_08 + 12042
+    .faraddr ObjData_08 + 12056
+    .faraddr ObjData_08 + 12074
+    .faraddr ObjData_08 + 12088
+    .faraddr ObjData_08 + 12102
+    .faraddr ObjData_08 + 12116
+    .faraddr ObjData_08 + 12138
+    .faraddr ObjData_08 + 12156
+    .faraddr ObjData_08 + 12174
+    .faraddr ObjData_08 + 12188
+    .faraddr ObjData_08 + 12206
+    .faraddr ObjData_08 + 12224
+    .faraddr ObjData_08 + 12242
+    .faraddr ObjData_08 + 12260
+    .faraddr ObjData_08 + 12286
+    .faraddr ObjData_08 + 12304
+    .faraddr ObjData_08 + 12314
+    .faraddr ObjData_08 + 12324
+    .faraddr ObjData_08 + 12338
+    .faraddr ObjData_08 + 12352
     .faraddr ObjData_08 + 12366
-    .faraddr ObjData_06 + 28994
-    .faraddr ObjData_08 + 12388
-    .faraddr ObjData_08 + 12388
-    .faraddr ObjData_08 + 12414
-    .faraddr ObjData_08 + 11720
-    .faraddr ObjData_08 + 11788
-    .faraddr ObjData_08 + 12414
-    .faraddr ObjData_08 + 12476
-    .faraddr ObjData_08 + 12414
-    .faraddr ObjData_08 + 12414
-    .faraddr ObjData_08 + 12414
-    .faraddr ObjData_08 + 12414
-    .faraddr ObjData_08 + 12414
-    .faraddr ObjData_08 + 12414
-    .faraddr ObjData_08 + 12542
-    .faraddr ObjData_08 + 12580
-    .faraddr ObjData_08 + 12414
-    .faraddr ObjData_08 + 12414
-    .faraddr ObjData_08 + 12414
-    .faraddr ObjData_08 + 12414
-    .faraddr ObjData_08 + 12414
-    .faraddr ObjData_08 + 12414
-    .faraddr ObjData_08 + 12414
-    .faraddr ObjData_08 + 12414
-    .faraddr ObjData_08 + 12414
-    .faraddr ObjData_08 + 12646
-    .faraddr ObjData_08 + 12414
-    .faraddr ObjData_08 + 12712
+    .faraddr ObjData_08 + 12380
+    .faraddr ObjData_08 + 12406
+    .faraddr ObjData_08 + 12420
+    .faraddr ObjData_08 + 12434
+    .faraddr ObjData_08 + 12448
+    .faraddr ObjData_08 + 12466
+    .faraddr ObjData_08 + 12488
+    .faraddr ObjData_08 + 3802
+    .faraddr ObjData_08 + 12242
+    .faraddr ObjData_08 + 12510
+    .faraddr ObjData_08 + 12532
+    .faraddr ObjData_08 + 12554
+    .faraddr ObjData_08 + 12576
+    .faraddr ObjData_08 + 12590
+    .faraddr ObjData_08 + 12604
+    .faraddr ObjData_08 + 12614
+    .faraddr ObjData_08 + 12648
+    .faraddr ObjData_08 + 12662
+    .faraddr ObjData_08 + 12672
+    .faraddr ObjData_08 + 12682
+    .faraddr ObjData_08 + 12692
+    .faraddr ObjData_08 + 12714
+    .faraddr ObjData_08 + 12736
+    .faraddr ObjData_08 + 12758
+    .faraddr ObjData_08 + 12780
+    .faraddr ObjData_08 + 12802
+    .faraddr ObjData_08 + 12816
+    .faraddr ObjData_08 + 12816
+    .faraddr ObjData_08 + 12842
+    .faraddr ObjData_08 + 12138
+    .faraddr ObjData_08 + 12206
+    .faraddr ObjData_08 + 12842
+    .faraddr ObjData_08 + 12904
+    .faraddr ObjData_08 + 12842
+    .faraddr ObjData_08 + 12842
+    .faraddr ObjData_08 + 12842
+    .faraddr ObjData_08 + 12842
+    .faraddr ObjData_08 + 12842
+    .faraddr ObjData_08 + 12842
+    .faraddr ObjData_08 + 12970
+    .faraddr ObjData_08 + 13008
+    .faraddr ObjData_08 + 12842
+    .faraddr ObjData_08 + 12842
+    .faraddr ObjData_08 + 12842
+    .faraddr ObjData_08 + 12842
+    .faraddr ObjData_08 + 12842
+    .faraddr ObjData_08 + 12842
+    .faraddr ObjData_08 + 12842
+    .faraddr ObjData_08 + 12842
+    .faraddr ObjData_08 + 12842
+    .faraddr ObjData_08 + 13074
+    .faraddr ObjData_08 + 12842
+    .faraddr ObjData_08 + 13140
+    .faraddr ObjData_08 + 13206
+    .faraddr ObjData_08 + 13216
+    .faraddr ObjData_08 + 13226
+    .faraddr ObjData_08 + 13236
+    .faraddr ObjData_08 + 13254
+    .faraddr ObjData_08 + 13272
+    .faraddr ObjData_08 + 13286
+    .faraddr ObjData_08 + 13300
+    .faraddr ObjData_08 + 13314
+    .faraddr ObjData_08 + 12842
+    .faraddr ObjData_08 + 12842
+    .faraddr 0
+    .faraddr ObjData_08 + 13328
     .faraddr 0
     .faraddr 0
     .faraddr 0
@@ -1275,10 +1288,6 @@ ObjLists_7:
     .faraddr 0
     .faraddr 0
     .faraddr 0
-    .faraddr ObjData_08 + 12414
-    .faraddr ObjData_08 + 12414
-    .faraddr 0
-    .faraddr ObjData_08 + 12778
     .faraddr 0
     .faraddr 0
     .faraddr 0
@@ -1288,21 +1297,12 @@ ObjLists_7:
     .faraddr 0
     .faraddr 0
     .faraddr 0
-    .faraddr 0
-    .faraddr 0
-    .faraddr 0
-    .faraddr 0
-    .faraddr 0
-    .faraddr 0
-    .faraddr 0
-    .faraddr 0
-    .faraddr 0
-    .faraddr ObjData_08 + 12844
-    .faraddr ObjData_08 + 13294
-    .faraddr ObjData_08 + 13808
-    .faraddr ObjData_08 + 14366
-    .faraddr ObjData_08 + 14496
-    .faraddr ObjData_08 + 14990
+    .faraddr ObjData_08 + 13394
+    .faraddr ObjData_08 + 13844
+    .faraddr ObjData_08 + 14358
+    .faraddr ObjData_08 + 14916
+    .faraddr ObjData_08 + 15046
+    .faraddr ObjData_08 + 15540
 
 ObjProfile_8:                                  ; ('stage', 6, 0)
     .faraddr ObjData_00 + 0
@@ -1314,8 +1314,8 @@ ObjProfile_8:                                  ; ('stage', 6, 0)
     .faraddr ObjData_01 + 16900
     .faraddr ObjData_01 + 17832
     .faraddr ObjData_01 + 8582
-    .faraddr ObjData_08 + 16272                ; PH_CELLS: local id - 1 -> global id (words)
-    .faraddr ObjData_08 + 18184                ; PH_INIT: pattern cell, local id; $FFFF
+    .faraddr ObjData_08 + 16822                ; PH_CELLS: local id - 1 -> global id (words)
+    .faraddr ObjData_08 + 18816                ; PH_INIT: pattern cell, local id; $FFFF
     .faraddr ObjLists_8
     .byte 136                               ; PH_NLISTS
     .byte 0                               ; PH_NPIN
@@ -1323,122 +1323,122 @@ ObjProfile_8:                                  ; ('stage', 6, 0)
     .byte 128                              ; PH_RING
     .faraddr 0
     .faraddr 0
-    .word 955                         ; PH_NIDS
-    .faraddr ObjData_08 + 24178                ; PH_PSETS: pattern cell -> the sprite sets that name it (bit s)
+    .word 996                         ; PH_NIDS
+    .faraddr ObjData_08 + 24996                ; PH_PSETS: pattern cell -> the sprite sets that name it (bit s)
     .byte 0                               ; PH_RES: every cell resident (method R)
 .global ObjProfile_8
 ObjLists_8:
-    .faraddr ObjData_08 + 19458
-    .faraddr ObjData_08 + 19458
-    .faraddr ObjData_08 + 19480
-    .faraddr ObjData_08 + 19502
-    .faraddr ObjData_08 + 19524
-    .faraddr ObjData_08 + 19546
-    .faraddr ObjData_08 + 19568
-    .faraddr ObjData_08 + 19586
-    .faraddr ObjData_08 + 19604
-    .faraddr ObjData_08 + 19630
-    .faraddr ObjData_08 + 19652
-    .faraddr ObjData_08 + 19670
-    .faraddr ObjData_08 + 19692
-    .faraddr ObjData_08 + 19714
-    .faraddr ObjData_08 + 19732
-    .faraddr ObjData_08 + 19750
-    .faraddr ObjData_08 + 19772
-    .faraddr ObjData_08 + 19794
-    .faraddr ObjData_08 + 3644
-    .faraddr ObjData_08 + 19692
-    .faraddr ObjData_08 + 19714
-    .faraddr ObjData_08 + 19816
-    .faraddr ObjData_08 + 19838
-    .faraddr ObjData_08 + 19568
-    .faraddr ObjData_08 + 19860
-    .faraddr ObjData_08 + 19882
-    .faraddr ObjData_08 + 19904
-    .faraddr ObjData_08 + 19652
-    .faraddr ObjData_08 + 19926
-    .faraddr ObjData_08 + 19948
-    .faraddr ObjData_08 + 19970
-    .faraddr ObjData_08 + 19568
-    .faraddr ObjData_08 + 19988
-    .faraddr ObjData_08 + 20006
-    .faraddr ObjData_08 + 20028
-    .faraddr ObjData_08 + 19652
-    .faraddr ObjData_08 + 20046
-    .faraddr ObjData_08 + 20064
-    .faraddr ObjData_08 + 20090
-    .faraddr ObjData_08 + 20116
-    .faraddr ObjData_08 + 20142
-    .faraddr ObjData_08 + 20168
-    .faraddr ObjData_08 + 20194
-    .faraddr ObjData_08 + 20220
-    .faraddr ObjData_08 + 20246
-    .faraddr ObjData_08 + 20264
-    .faraddr ObjData_08 + 20282
-    .faraddr ObjData_08 + 20300
-    .faraddr ObjData_08 + 20318
-    .faraddr ObjData_08 + 20336
-    .faraddr ObjData_08 + 20354
-    .faraddr ObjData_08 + 20376
-    .faraddr ObjData_08 + 20398
-    .faraddr ObjData_08 + 20424
-    .faraddr ObjData_08 + 20450
-    .faraddr ObjData_08 + 20476
-    .faraddr ObjData_08 + 20502
-    .faraddr ObjData_08 + 20528
-    .faraddr ObjData_08 + 20554
-    .faraddr ObjData_08 + 20576
-    .faraddr ObjData_08 + 20602
-    .faraddr ObjData_08 + 20628
-    .faraddr ObjData_08 + 20654
-    .faraddr ObjData_08 + 20680
-    .faraddr ObjData_08 + 20706
-    .faraddr ObjData_08 + 20732
-    .faraddr ObjData_08 + 20758
-    .faraddr ObjData_08 + 20784
-    .faraddr ObjData_08 + 20810
-    .faraddr ObjData_08 + 20836
-    .faraddr ObjData_08 + 20858
-    .faraddr ObjData_08 + 20064
-    .faraddr ObjData_08 + 20318
-    .faraddr ObjData_08 + 19948
-    .faraddr ObjData_08 + 20006
-    .faraddr ObjData_08 + 20880
-    .faraddr ObjData_08 + 20922
-    .faraddr ObjData_08 + 20964
-    .faraddr ObjData_08 + 20990
-    .faraddr ObjData_08 + 21012
+    .faraddr ObjData_08 + 20178
+    .faraddr ObjData_08 + 20178
+    .faraddr ObjData_08 + 20200
+    .faraddr ObjData_08 + 20222
+    .faraddr ObjData_08 + 20244
+    .faraddr ObjData_08 + 20266
+    .faraddr ObjData_08 + 20288
+    .faraddr ObjData_08 + 20306
+    .faraddr ObjData_08 + 20324
+    .faraddr ObjData_08 + 20350
+    .faraddr ObjData_08 + 20372
+    .faraddr ObjData_08 + 20390
+    .faraddr ObjData_06 + 20134
+    .faraddr ObjData_08 + 12448
+    .faraddr ObjData_06 + 29118
+    .faraddr ObjData_08 + 20412
+    .faraddr ObjData_08 + 20434
+    .faraddr ObjData_08 + 20456
+    .faraddr ObjData_08 + 20478
+    .faraddr ObjData_06 + 20134
+    .faraddr ObjData_08 + 12448
+    .faraddr ObjData_08 + 20504
+    .faraddr ObjData_08 + 20526
+    .faraddr ObjData_08 + 20288
+    .faraddr ObjData_08 + 20548
+    .faraddr ObjData_08 + 20570
+    .faraddr ObjData_08 + 20592
+    .faraddr ObjData_08 + 20372
+    .faraddr ObjData_08 + 20614
+    .faraddr ObjData_08 + 20636
+    .faraddr ObjData_08 + 20658
+    .faraddr ObjData_08 + 20288
+    .faraddr ObjData_08 + 20676
+    .faraddr ObjData_08 + 20694
+    .faraddr ObjData_08 + 20716
+    .faraddr ObjData_08 + 20372
+    .faraddr ObjData_08 + 20734
+    .faraddr ObjData_08 + 20752
+    .faraddr ObjData_08 + 20778
+    .faraddr ObjData_07 + 4812
+    .faraddr ObjData_08 + 20804
+    .faraddr ObjData_08 + 20830
+    .faraddr ObjData_08 + 20856
+    .faraddr ObjData_08 + 20882
+    .faraddr ObjData_08 + 20908
+    .faraddr ObjData_08 + 20926
+    .faraddr ObjData_08 + 20944
+    .faraddr ObjData_08 + 20962
+    .faraddr ObjData_08 + 20980
+    .faraddr ObjData_08 + 20998
+    .faraddr ObjData_08 + 21016
     .faraddr ObjData_08 + 21038
     .faraddr ObjData_08 + 21060
     .faraddr ObjData_08 + 21086
-    .faraddr ObjData_08 + 21108
+    .faraddr ObjData_08 + 21112
     .faraddr ObjData_08 + 21138
-    .faraddr ObjData_07 + 5278
-    .faraddr ObjData_06 + 21448
-    .faraddr ObjData_08 + 21160
-    .faraddr ObjData_08 + 21182
-    .faraddr ObjData_08 + 21200
-    .faraddr ObjData_08 + 21182
-    .faraddr ObjData_08 + 21200
-    .faraddr ObjData_08 + 21218
-    .faraddr ObjData_08 + 21240
-    .faraddr ObjData_08 + 21262
-    .faraddr ObjData_08 + 21328
+    .faraddr ObjData_08 + 21164
+    .faraddr ObjData_08 + 21190
+    .faraddr ObjData_08 + 21216
+    .faraddr ObjData_08 + 21238
+    .faraddr ObjData_08 + 21264
+    .faraddr ObjData_08 + 21290
+    .faraddr ObjData_08 + 21316
     .faraddr ObjData_08 + 21342
-    .faraddr 0
-    .faraddr 0
-    .faraddr 0
-    .faraddr 0
-    .faraddr 0
-    .faraddr 0
-    .faraddr 0
-    .faraddr 0
-    .faraddr 0
     .faraddr ObjData_08 + 21368
-    .faraddr ObjData_08 + 21382
-    .faraddr ObjData_08 + 21408
-    .faraddr ObjData_08 + 21414
-    .faraddr ObjData_08 + 21468
+    .faraddr ObjData_08 + 21394
+    .faraddr ObjData_08 + 21420
+    .faraddr ObjData_08 + 21446
+    .faraddr ObjData_08 + 21472
+    .faraddr ObjData_08 + 21498
+    .faraddr ObjData_08 + 21520
+    .faraddr ObjData_08 + 20752
+    .faraddr ObjData_08 + 20980
+    .faraddr ObjData_08 + 20636
+    .faraddr ObjData_08 + 20694
+    .faraddr ObjData_08 + 21542
+    .faraddr ObjData_08 + 21584
+    .faraddr ObjData_08 + 21626
+    .faraddr ObjData_08 + 21652
+    .faraddr ObjData_08 + 21674
+    .faraddr ObjData_08 + 21700
+    .faraddr ObjData_08 + 21722
+    .faraddr ObjData_08 + 21748
+    .faraddr ObjData_08 + 21770
+    .faraddr ObjData_08 + 21800
+    .faraddr ObjData_08 + 21822
+    .faraddr ObjData_08 + 21844
+    .faraddr ObjData_08 + 21866
+    .faraddr ObjData_08 + 21888
+    .faraddr ObjData_08 + 21906
+    .faraddr ObjData_08 + 21888
+    .faraddr ObjData_08 + 21906
+    .faraddr ObjData_08 + 21924
+    .faraddr ObjData_08 + 21946
+    .faraddr ObjData_08 + 21968
+    .faraddr ObjData_08 + 22034
+    .faraddr ObjData_08 + 22048
+    .faraddr ObjData_07 + 13380
+    .faraddr ObjData_08 + 22074
+    .faraddr ObjData_08 + 22084
+    .faraddr ObjData_08 + 22094
+    .faraddr ObjData_08 + 22112
+    .faraddr ObjData_08 + 22130
+    .faraddr ObjData_08 + 22144
+    .faraddr ObjData_08 + 22158
+    .faraddr ObjData_08 + 22172
+    .faraddr ObjData_08 + 22186
+    .faraddr ObjData_08 + 22200
+    .faraddr ObjData_08 + 22226
+    .faraddr ObjData_08 + 22232
+    .faraddr ObjData_08 + 22286
     .faraddr 0
     .faraddr 0
     .faraddr 0
@@ -1456,14 +1456,14 @@ ObjLists_8:
     .faraddr 0
     .faraddr 0
     .faraddr 0
-    .faraddr ObjData_08 + 21486
-    .faraddr ObjData_08 + 21872
-    .faraddr ObjData_08 + 22354
-    .faraddr ObjData_08 + 23020
+    .faraddr ObjData_08 + 22304
+    .faraddr ObjData_08 + 22690
+    .faraddr ObjData_08 + 23172
+    .faraddr ObjData_08 + 23838
     .faraddr 0
     .faraddr 0
-    .faraddr ObjData_08 + 23278
-    .faraddr ObjData_08 + 23920
+    .faraddr ObjData_08 + 24096
+    .faraddr ObjData_08 + 24738
 
 ObjProfile_9:                                  ; ('stage', 6, 1)
     .faraddr ObjData_00 + 13173
@@ -1475,8 +1475,8 @@ ObjProfile_9:                                  ; ('stage', 6, 1)
     .faraddr ObjData_01 + 16900
     .faraddr ObjData_01 + 17832
     .faraddr ObjData_01 + 8582
-    .faraddr ObjData_08 + 25202                ; PH_CELLS: local id - 1 -> global id (words)
-    .faraddr ObjData_08 + 26964                ; PH_INIT: pattern cell, local id; $FFFF
+    .faraddr ObjData_08 + 26020                ; PH_CELLS: local id - 1 -> global id (words)
+    .faraddr ObjData_08 + 27862                ; PH_INIT: pattern cell, local id; $FFFF
     .faraddr ObjLists_9
     .byte 136                               ; PH_NLISTS
     .byte 0                               ; PH_NPIN
@@ -1484,121 +1484,121 @@ ObjProfile_9:                                  ; ('stage', 6, 1)
     .byte 128                              ; PH_RING
     .faraddr 0
     .faraddr 0
-    .word 880                         ; PH_NIDS
-    .faraddr ObjData_09 + 900                ; PH_PSETS: pattern cell -> the sprite sets that name it (bit s)
+    .word 920                         ; PH_NIDS
+    .faraddr ObjData_09 + 1824                ; PH_PSETS: pattern cell -> the sprite sets that name it (bit s)
     .byte 0                               ; PH_RES: every cell resident (method R)
 .global ObjProfile_9
 ObjLists_9:
-    .faraddr ObjData_08 + 28222
-    .faraddr ObjData_08 + 28222
-    .faraddr ObjData_08 + 28236
-    .faraddr ObjData_08 + 28254
-    .faraddr ObjData_08 + 28272
-    .faraddr ObjData_08 + 28286
-    .faraddr ObjData_08 + 28300
-    .faraddr ObjData_08 + 28314
-    .faraddr ObjData_08 + 28328
-    .faraddr ObjData_08 + 28342
-    .faraddr ObjData_08 + 28356
-    .faraddr ObjData_08 + 28374
-    .faraddr ObjData_08 + 28392
-    .faraddr ObjData_08 + 28410
-    .faraddr ObjData_08 + 28424
-    .faraddr ObjData_08 + 28442
-    .faraddr ObjData_08 + 28460
-    .faraddr ObjData_08 + 28478
-    .faraddr ObjData_08 + 28492
-    .faraddr ObjData_08 + 28506
-    .faraddr ObjData_08 + 28524
-    .faraddr ObjData_08 + 28542
-    .faraddr ObjData_08 + 28560
-    .faraddr ObjData_08 + 28574
-    .faraddr ObjData_08 + 28588
-    .faraddr ObjData_08 + 28606
-    .faraddr ObjData_08 + 28620
-    .faraddr ObjData_08 + 28634
-    .faraddr ObjData_08 + 28648
-    .faraddr ObjData_08 + 28670
-    .faraddr ObjData_08 + 28688
-    .faraddr ObjData_08 + 28706
-    .faraddr ObjData_06 + 28634
-    .faraddr ObjData_07 + 11134
-    .faraddr ObjData_08 + 28720
-    .faraddr ObjData_07 + 25814
-    .faraddr ObjData_08 + 28738
-    .faraddr ObjData_08 + 28764
-    .faraddr ObjData_08 + 28782
-    .faraddr ObjData_08 + 28792
-    .faraddr ObjData_08 + 28802
-    .faraddr ObjData_08 + 28816
-    .faraddr ObjData_08 + 28830
-    .faraddr ObjData_08 + 28844
-    .faraddr ObjData_08 + 28858
-    .faraddr ObjData_08 + 28884
-    .faraddr ObjData_07 + 11312
-    .faraddr ObjData_08 + 28898
-    .faraddr ObjData_06 + 28928
-    .faraddr ObjData_08 + 28912
-    .faraddr ObjData_08 + 28934
-    .faraddr ObjData_08 + 28956
-    .faraddr ObjData_07 + 25814
-    .faraddr ObjData_08 + 28982
-    .faraddr ObjData_08 + 29004
-    .faraddr ObjData_08 + 29026
-    .faraddr ObjData_08 + 29048
-    .faraddr ObjData_08 + 29062
-    .faraddr ObjData_08 + 29076
-    .faraddr ObjData_08 + 29086
-    .faraddr ObjData_08 + 29120
-    .faraddr ObjData_08 + 29134
-    .faraddr ObjData_08 + 29144
-    .faraddr ObjData_08 + 29154
-    .faraddr ObjData_08 + 29164
-    .faraddr ObjData_08 + 29186
     .faraddr ObjData_08 + 29208
-    .faraddr ObjData_08 + 29230
-    .faraddr ObjData_08 + 29252
-    .faraddr ObjData_08 + 29274
-    .faraddr ObjData_08 + 29288
-    .faraddr ObjData_08 + 29288
+    .faraddr ObjData_08 + 29208
+    .faraddr ObjData_08 + 29222
+    .faraddr ObjData_08 + 29240
+    .faraddr ObjData_08 + 29258
+    .faraddr ObjData_08 + 29272
+    .faraddr ObjData_08 + 29286
+    .faraddr ObjData_08 + 29300
     .faraddr ObjData_08 + 29314
-    .faraddr ObjData_08 + 28670
-    .faraddr ObjData_07 + 11134
-    .faraddr ObjData_08 + 29314
-    .faraddr ObjData_08 + 29376
-    .faraddr ObjData_08 + 29314
-    .faraddr ObjData_08 + 29314
-    .faraddr ObjData_08 + 29314
-    .faraddr ObjData_08 + 29314
-    .faraddr ObjData_08 + 29314
-    .faraddr ObjData_08 + 29314
-    .faraddr ObjData_08 + 29442
-    .faraddr ObjData_08 + 29480
-    .faraddr ObjData_08 + 29314
-    .faraddr ObjData_08 + 29314
-    .faraddr ObjData_08 + 29314
-    .faraddr ObjData_08 + 29314
-    .faraddr ObjData_08 + 29314
-    .faraddr ObjData_08 + 29314
-    .faraddr ObjData_08 + 29314
-    .faraddr ObjData_08 + 29314
-    .faraddr ObjData_08 + 29314
+    .faraddr ObjData_08 + 29328
+    .faraddr ObjData_08 + 29342
+    .faraddr ObjData_08 + 29360
+    .faraddr ObjData_08 + 29378
+    .faraddr ObjData_08 + 29396
+    .faraddr ObjData_08 + 29410
+    .faraddr ObjData_08 + 29428
+    .faraddr ObjData_08 + 29446
+    .faraddr ObjData_06 + 28884
+    .faraddr ObjData_08 + 29464
+    .faraddr ObjData_08 + 29478
+    .faraddr ObjData_08 + 29496
+    .faraddr ObjData_08 + 29514
+    .faraddr ObjData_08 + 29532
     .faraddr ObjData_08 + 29546
-    .faraddr ObjData_08 + 29314
-    .faraddr ObjData_08 + 29612
-    .faraddr 0
-    .faraddr 0
-    .faraddr 0
-    .faraddr 0
-    .faraddr 0
-    .faraddr 0
-    .faraddr 0
-    .faraddr 0
-    .faraddr 0
-    .faraddr ObjData_08 + 29314
-    .faraddr ObjData_08 + 29314
+    .faraddr ObjData_08 + 29560
+    .faraddr ObjData_08 + 29578
+    .faraddr ObjData_08 + 29592
+    .faraddr ObjData_08 + 29606
+    .faraddr ObjData_08 + 29620
+    .faraddr ObjData_08 + 29642
+    .faraddr ObjData_08 + 29660
     .faraddr ObjData_08 + 29678
-    .faraddr ObjData_08 + 29684
+    .faraddr ObjData_08 + 29692
+    .faraddr ObjData_08 + 29710
+    .faraddr ObjData_08 + 29728
+    .faraddr ObjData_08 + 29746
+    .faraddr ObjData_08 + 29764
+    .faraddr ObjData_08 + 29790
+    .faraddr ObjData_08 + 29808
+    .faraddr ObjData_08 + 29818
+    .faraddr ObjData_08 + 29828
+    .faraddr ObjData_08 + 29842
+    .faraddr ObjData_08 + 29856
+    .faraddr ObjData_08 + 29870
+    .faraddr ObjData_07 + 19096
+    .faraddr ObjData_08 + 29884
+    .faraddr ObjData_08 + 29898
+    .faraddr ObjData_08 + 29912
+    .faraddr ObjData_07 + 4728
+    .faraddr ObjData_08 + 29926
+    .faraddr ObjData_08 + 29948
+    .faraddr ObjData_08 + 29970
+    .faraddr ObjData_08 + 29746
+    .faraddr ObjData_08 + 29996
+    .faraddr ObjData_08 + 30018
+    .faraddr ObjData_08 + 30040
+    .faraddr ObjData_08 + 30062
+    .faraddr ObjData_08 + 30076
+    .faraddr ObjData_08 + 30090
+    .faraddr ObjData_08 + 30100
+    .faraddr ObjData_08 + 30134
+    .faraddr ObjData_08 + 30148
+    .faraddr ObjData_08 + 30158
+    .faraddr ObjData_08 + 30168
+    .faraddr ObjData_08 + 30178
+    .faraddr ObjData_08 + 30200
+    .faraddr ObjData_08 + 30222
+    .faraddr ObjData_08 + 30244
+    .faraddr ObjData_08 + 30266
+    .faraddr ObjData_08 + 30288
+    .faraddr ObjData_08 + 30302
+    .faraddr ObjData_08 + 30302
+    .faraddr ObjData_08 + 30328
+    .faraddr ObjData_08 + 29642
+    .faraddr ObjData_08 + 29710
+    .faraddr ObjData_08 + 30328
+    .faraddr ObjData_08 + 30390
+    .faraddr ObjData_08 + 30328
+    .faraddr ObjData_08 + 30328
+    .faraddr ObjData_08 + 30328
+    .faraddr ObjData_08 + 30328
+    .faraddr ObjData_08 + 30328
+    .faraddr ObjData_08 + 30328
+    .faraddr ObjData_08 + 30456
+    .faraddr ObjData_08 + 30494
+    .faraddr ObjData_08 + 30328
+    .faraddr ObjData_08 + 30328
+    .faraddr ObjData_08 + 30328
+    .faraddr ObjData_08 + 30328
+    .faraddr ObjData_08 + 30328
+    .faraddr ObjData_08 + 30328
+    .faraddr ObjData_08 + 30328
+    .faraddr ObjData_08 + 30328
+    .faraddr ObjData_08 + 30328
+    .faraddr ObjData_08 + 30560
+    .faraddr ObjData_08 + 30328
+    .faraddr ObjData_08 + 30626
+    .faraddr ObjData_08 + 5054
+    .faraddr ObjData_08 + 5064
+    .faraddr ObjData_08 + 5074
+    .faraddr ObjData_08 + 5084
+    .faraddr ObjData_08 + 30692
+    .faraddr ObjData_08 + 30710
+    .faraddr ObjData_08 + 5134
+    .faraddr ObjData_08 + 5148
+    .faraddr ObjData_08 + 5162
+    .faraddr ObjData_08 + 30328
+    .faraddr ObjData_08 + 30328
+    .faraddr ObjData_08 + 30724
+    .faraddr ObjData_08 + 30730
     .faraddr 0
     .faraddr 0
     .faraddr 0
@@ -1617,14 +1617,14 @@ ObjLists_9:
     .faraddr 0
     .faraddr 0
     .faraddr 0
-    .faraddr ObjData_08 + 29750
-    .faraddr ObjData_08 + 30136
-    .faraddr ObjData_08 + 30618
-    .faraddr ObjData_08 + 31284
-    .faraddr 0
-    .faraddr 0
+    .faraddr ObjData_08 + 30796
+    .faraddr ObjData_08 + 31182
     .faraddr ObjData_09 + 0
-    .faraddr ObjData_09 + 642
+    .faraddr ObjData_09 + 666
+    .faraddr 0
+    .faraddr 0
+    .faraddr ObjData_09 + 924
+    .faraddr ObjData_09 + 1566
 
 ObjProfile_10:                                  ; ('stage', 7, 0)
     .faraddr ObjData_00 + 0
@@ -1636,8 +1636,8 @@ ObjProfile_10:                                  ; ('stage', 7, 0)
     .faraddr ObjData_01 + 22093
     .faraddr ObjData_01 + 23004
     .faraddr ObjData_00 + 10655
-    .faraddr ObjData_09 + 1924                ; PH_CELLS: local id - 1 -> global id (words)
-    .faraddr ObjData_09 + 3636                ; PH_INIT: pattern cell, local id; $FFFF
+    .faraddr ObjData_09 + 2848                ; PH_CELLS: local id - 1 -> global id (words)
+    .faraddr ObjData_09 + 4646                ; PH_INIT: pattern cell, local id; $FFFF
     .faraddr ObjLists_10
     .byte 136                               ; PH_NLISTS
     .byte 0                               ; PH_NPIN
@@ -1645,108 +1645,122 @@ ObjProfile_10:                                  ; ('stage', 7, 0)
     .byte 128                              ; PH_RING
     .faraddr 0
     .faraddr 0
-    .word 855                         ; PH_NIDS
-    .faraddr ObjData_09 + 8218                ; PH_PSETS: pattern cell -> the sprite sets that name it (bit s)
+    .word 898                         ; PH_NIDS
+    .faraddr ObjData_09 + 9454                ; PH_PSETS: pattern cell -> the sprite sets that name it (bit s)
     .byte 0                               ; PH_RES: every cell resident (method R)
 .global ObjProfile_10
 ObjLists_10:
-    .faraddr ObjData_07 + 17796
-    .faraddr ObjData_07 + 17796
-    .faraddr ObjData_07 + 17818
-    .faraddr ObjData_09 + 4758
-    .faraddr ObjData_06 + 20182
-    .faraddr ObjData_09 + 4780
-    .faraddr ObjData_09 + 4802
-    .faraddr ObjData_09 + 4820
-    .faraddr ObjData_09 + 4838
-    .faraddr ObjData_09 + 4864
-    .faraddr ObjData_09 + 4886
-    .faraddr ObjData_09 + 4904
-    .faraddr ObjData_09 + 4926
-    .faraddr ObjData_09 + 4948
-    .faraddr ObjData_09 + 4966
-    .faraddr ObjData_09 + 4984
-    .faraddr ObjData_09 + 5006
-    .faraddr ObjData_09 + 5028
-    .faraddr ObjData_06 + 20522
-    .faraddr ObjData_09 + 4926
-    .faraddr ObjData_09 + 4948
-    .faraddr ObjData_09 + 5050
-    .faraddr ObjData_09 + 5072
-    .faraddr ObjData_09 + 4802
-    .faraddr ObjData_09 + 5094
-    .faraddr ObjData_09 + 5116
-    .faraddr ObjData_09 + 5138
-    .faraddr ObjData_09 + 4886
-    .faraddr ObjData_09 + 5160
-    .faraddr ObjData_09 + 5182
-    .faraddr ObjData_09 + 5204
-    .faraddr ObjData_09 + 4802
-    .faraddr ObjData_09 + 5222
-    .faraddr ObjData_09 + 5240
-    .faraddr ObjData_09 + 5262
-    .faraddr ObjData_09 + 4886
-    .faraddr ObjData_09 + 5280
-    .faraddr ObjData_09 + 5298
-    .faraddr ObjData_09 + 5324
-    .faraddr ObjData_09 + 5350
-    .faraddr ObjData_09 + 5376
-    .faraddr ObjData_09 + 5402
-    .faraddr ObjData_09 + 5428
-    .faraddr ObjData_09 + 5454
-    .faraddr ObjData_09 + 5480
-    .faraddr ObjData_09 + 5498
-    .faraddr ObjData_09 + 5516
-    .faraddr ObjData_09 + 5534
-    .faraddr ObjData_09 + 5552
-    .faraddr ObjData_09 + 5570
-    .faraddr ObjData_09 + 5588
-    .faraddr ObjData_09 + 5610
-    .faraddr ObjData_09 + 5632
-    .faraddr ObjData_09 + 5658
-    .faraddr ObjData_09 + 5684
-    .faraddr ObjData_09 + 5710
-    .faraddr ObjData_09 + 5736
-    .faraddr ObjData_09 + 5762
-    .faraddr ObjData_09 + 5788
-    .faraddr ObjData_09 + 5810
-    .faraddr ObjData_09 + 5836
-    .faraddr ObjData_09 + 5862
-    .faraddr ObjData_09 + 5888
-    .faraddr ObjData_09 + 5914
-    .faraddr ObjData_09 + 5940
-    .faraddr ObjData_09 + 5966
+    .faraddr ObjData_09 + 5864
+    .faraddr ObjData_09 + 5864
+    .faraddr ObjData_09 + 5886
+    .faraddr ObjData_09 + 5908
+    .faraddr ObjData_09 + 5930
+    .faraddr ObjData_09 + 5952
+    .faraddr ObjData_09 + 5974
     .faraddr ObjData_09 + 5992
-    .faraddr ObjData_09 + 6018
-    .faraddr ObjData_09 + 6044
-    .faraddr ObjData_09 + 6070
-    .faraddr ObjData_09 + 6092
-    .faraddr ObjData_09 + 5298
-    .faraddr ObjData_09 + 5552
-    .faraddr ObjData_09 + 5182
-    .faraddr ObjData_09 + 5240
-    .faraddr ObjData_09 + 6114
-    .faraddr ObjData_09 + 6156
-    .faraddr ObjData_09 + 6198
-    .faraddr ObjData_09 + 6224
-    .faraddr ObjData_09 + 6246
-    .faraddr ObjData_09 + 6272
-    .faraddr ObjData_09 + 6294
-    .faraddr ObjData_09 + 6320
-    .faraddr ObjData_09 + 6342
-    .faraddr ObjData_09 + 6372
-    .faraddr ObjData_09 + 6394
-    .faraddr ObjData_09 + 6416
+    .faraddr ObjData_09 + 6010
+    .faraddr ObjData_09 + 6036
+    .faraddr ObjData_09 + 6058
+    .faraddr ObjData_09 + 6076
+    .faraddr ObjData_07 + 19242
+    .faraddr ObjData_07 + 27626
+    .faraddr ObjData_07 + 27644
+    .faraddr ObjData_09 + 6098
+    .faraddr ObjData_09 + 6120
+    .faraddr ObjData_09 + 6142
+    .faraddr ObjData_09 + 6164
+    .faraddr ObjData_07 + 19242
+    .faraddr ObjData_07 + 27626
+    .faraddr ObjData_09 + 6190
+    .faraddr ObjData_09 + 6212
+    .faraddr ObjData_09 + 5974
+    .faraddr ObjData_09 + 6234
+    .faraddr ObjData_09 + 6256
+    .faraddr ObjData_09 + 6278
+    .faraddr ObjData_09 + 6058
+    .faraddr ObjData_09 + 6300
+    .faraddr ObjData_09 + 6322
+    .faraddr ObjData_09 + 6344
+    .faraddr ObjData_09 + 5974
+    .faraddr ObjData_09 + 6362
+    .faraddr ObjData_09 + 6380
+    .faraddr ObjData_09 + 6402
+    .faraddr ObjData_09 + 6058
+    .faraddr ObjData_09 + 6420
+    .faraddr ObjData_07 + 5190
     .faraddr ObjData_09 + 6438
-    .faraddr ObjData_09 + 6460
-    .faraddr ObjData_09 + 6478
-    .faraddr ObjData_09 + 6460
-    .faraddr ObjData_09 + 6478
-    .faraddr ObjData_09 + 6496
-    .faraddr ObjData_09 + 6518
-    .faraddr ObjData_09 + 6540
-    .faraddr ObjData_09 + 6606
-    .faraddr ObjData_09 + 6620
+    .faraddr ObjData_09 + 6464
+    .faraddr ObjData_09 + 6490
+    .faraddr ObjData_09 + 6516
+    .faraddr ObjData_09 + 6542
+    .faraddr ObjData_09 + 6568
+    .faraddr ObjData_09 + 6594
+    .faraddr ObjData_09 + 6612
+    .faraddr ObjData_09 + 6630
+    .faraddr ObjData_09 + 6648
+    .faraddr ObjData_09 + 6666
+    .faraddr ObjData_09 + 6684
+    .faraddr ObjData_09 + 6702
+    .faraddr ObjData_09 + 6724
+    .faraddr ObjData_09 + 6746
+    .faraddr ObjData_09 + 6772
+    .faraddr ObjData_09 + 6798
+    .faraddr ObjData_09 + 6824
+    .faraddr ObjData_09 + 6850
+    .faraddr ObjData_09 + 6876
+    .faraddr ObjData_09 + 6902
+    .faraddr ObjData_09 + 6924
+    .faraddr ObjData_09 + 6950
+    .faraddr ObjData_09 + 6976
+    .faraddr ObjData_09 + 7002
+    .faraddr ObjData_09 + 7028
+    .faraddr ObjData_09 + 7054
+    .faraddr ObjData_09 + 7080
+    .faraddr ObjData_09 + 7106
+    .faraddr ObjData_09 + 7132
+    .faraddr ObjData_09 + 7158
+    .faraddr ObjData_09 + 7184
+    .faraddr ObjData_09 + 7206
+    .faraddr ObjData_07 + 5190
+    .faraddr ObjData_09 + 6666
+    .faraddr ObjData_09 + 6322
+    .faraddr ObjData_09 + 6380
+    .faraddr ObjData_09 + 7228
+    .faraddr ObjData_09 + 7270
+    .faraddr ObjData_09 + 7312
+    .faraddr ObjData_09 + 7338
+    .faraddr ObjData_09 + 7360
+    .faraddr ObjData_09 + 7386
+    .faraddr ObjData_09 + 7408
+    .faraddr ObjData_09 + 7434
+    .faraddr ObjData_09 + 7456
+    .faraddr ObjData_09 + 7486
+    .faraddr ObjData_09 + 7508
+    .faraddr ObjData_09 + 7530
+    .faraddr ObjData_09 + 7552
+    .faraddr ObjData_09 + 7574
+    .faraddr ObjData_09 + 7592
+    .faraddr ObjData_09 + 7574
+    .faraddr ObjData_09 + 7592
+    .faraddr ObjData_09 + 7610
+    .faraddr ObjData_09 + 7632
+    .faraddr ObjData_09 + 7654
+    .faraddr ObjData_09 + 7720
+    .faraddr ObjData_09 + 7734
+    .faraddr ObjData_09 + 7760
+    .faraddr ObjData_09 + 7770
+    .faraddr ObjData_09 + 7780
+    .faraddr ObjData_09 + 7790
+    .faraddr ObjData_09 + 7808
+    .faraddr ObjData_09 + 7826
+    .faraddr ObjData_09 + 7840
+    .faraddr ObjData_09 + 7854
+    .faraddr ObjData_09 + 7868
+    .faraddr ObjData_09 + 7882
+    .faraddr ObjData_09 + 7896
+    .faraddr 0
+    .faraddr ObjData_09 + 7922
+    .faraddr ObjData_09 + 7976
     .faraddr 0
     .faraddr 0
     .faraddr 0
@@ -1756,11 +1770,6 @@ ObjLists_10:
     .faraddr 0
     .faraddr 0
     .faraddr 0
-    .faraddr ObjData_09 + 6646
-    .faraddr ObjData_09 + 6660
-    .faraddr 0
-    .faraddr ObjData_09 + 6686
-    .faraddr ObjData_09 + 6740
     .faraddr 0
     .faraddr 0
     .faraddr 0
@@ -1770,22 +1779,13 @@ ObjLists_10:
     .faraddr 0
     .faraddr 0
     .faraddr 0
+    .faraddr ObjData_09 + 7994
+    .faraddr ObjData_09 + 8340
+    .faraddr ObjData_09 + 8790
+    .faraddr ObjData_09 + 8920
     .faraddr 0
-    .faraddr 0
-    .faraddr 0
-    .faraddr 0
-    .faraddr 0
-    .faraddr 0
-    .faraddr 0
-    .faraddr 0
-    .faraddr 0
-    .faraddr ObjData_09 + 6758
-    .faraddr ObjData_09 + 7104
-    .faraddr ObjData_09 + 7554
-    .faraddr ObjData_09 + 7684
-    .faraddr 0
-    .faraddr ObjData_09 + 7942
-    .faraddr ObjData_09 + 8200
+    .faraddr ObjData_09 + 9178
+    .faraddr ObjData_09 + 9436
 
 ObjProfile_11:                                  ; ('stage', 7, 1)
     .faraddr ObjData_00 + 13173
@@ -1797,8 +1797,8 @@ ObjProfile_11:                                  ; ('stage', 7, 1)
     .faraddr ObjData_01 + 22093
     .faraddr ObjData_01 + 23004
     .faraddr ObjData_00 + 10655
-    .faraddr ObjData_09 + 9242                ; PH_CELLS: local id - 1 -> global id (words)
-    .faraddr ObjData_09 + 10808                ; PH_INIT: pattern cell, local id; $FFFF
+    .faraddr ObjData_09 + 10478                ; PH_CELLS: local id - 1 -> global id (words)
+    .faraddr ObjData_09 + 12128                ; PH_INIT: pattern cell, local id; $FFFF
     .faraddr ObjLists_11
     .byte 136                               ; PH_NLISTS
     .byte 0                               ; PH_NPIN
@@ -1806,108 +1806,121 @@ ObjProfile_11:                                  ; ('stage', 7, 1)
     .byte 128                              ; PH_RING
     .faraddr 0
     .faraddr 0
-    .word 782                         ; PH_NIDS
-    .faraddr ObjData_09 + 14908                ; PH_PSETS: pattern cell -> the sprite sets that name it (bit s)
+    .word 824                         ; PH_NIDS
+    .faraddr ObjData_09 + 16496                ; PH_PSETS: pattern cell -> the sprite sets that name it (bit s)
     .byte 0                               ; PH_RES: every cell resident (method R)
 .global ObjProfile_11
 ObjLists_11:
-    .faraddr ObjData_09 + 11922
-    .faraddr ObjData_09 + 11922
-    .faraddr ObjData_09 + 11936
-    .faraddr ObjData_09 + 11954
-    .faraddr ObjData_09 + 11972
-    .faraddr ObjData_09 + 11986
-    .faraddr ObjData_09 + 12000
-    .faraddr ObjData_09 + 12014
-    .faraddr ObjData_09 + 12028
-    .faraddr ObjData_09 + 12042
-    .faraddr ObjData_09 + 12056
-    .faraddr ObjData_09 + 12074
-    .faraddr ObjData_09 + 12092
-    .faraddr ObjData_09 + 12110
-    .faraddr ObjData_09 + 12124
-    .faraddr ObjData_09 + 12142
-    .faraddr ObjData_09 + 12160
-    .faraddr ObjData_09 + 12178
-    .faraddr ObjData_09 + 12192
-    .faraddr ObjData_06 + 28884
-    .faraddr ObjData_09 + 12206
-    .faraddr ObjData_09 + 12224
-    .faraddr ObjData_09 + 12242
-    .faraddr ObjData_09 + 12256
-    .faraddr ObjData_09 + 12270
-    .faraddr ObjData_09 + 12288
-    .faraddr ObjData_09 + 12302
-    .faraddr ObjData_09 + 12316
-    .faraddr ObjData_09 + 12330
-    .faraddr ObjData_09 + 12352
-    .faraddr ObjData_09 + 12370
-    .faraddr ObjData_09 + 12388
-    .faraddr ObjData_09 + 12402
-    .faraddr ObjData_06 + 29090
-    .faraddr ObjData_09 + 12420
-    .faraddr ObjData_09 + 12438
-    .faraddr ObjData_09 + 12456
-    .faraddr ObjData_08 + 20336
-    .faraddr ObjData_09 + 12482
-    .faraddr ObjData_09 + 12492
-    .faraddr ObjData_09 + 12502
-    .faraddr ObjData_09 + 12516
-    .faraddr ObjData_07 + 26320
-    .faraddr ObjData_07 + 26334
-    .faraddr ObjData_09 + 12530
-    .faraddr ObjData_09 + 12556
-    .faraddr ObjData_09 + 12570
-    .faraddr ObjData_09 + 12584
-    .faraddr ObjData_09 + 12598
-    .faraddr ObjData_09 + 12616
-    .faraddr ObjData_09 + 12638
-    .faraddr ObjData_09 + 12660
-    .faraddr ObjData_09 + 12438
-    .faraddr ObjData_09 + 12686
-    .faraddr ObjData_09 + 12708
-    .faraddr ObjData_09 + 12730
-    .faraddr ObjData_09 + 12752
-    .faraddr ObjData_09 + 12766
-    .faraddr ObjData_09 + 12780
-    .faraddr ObjData_09 + 12790
-    .faraddr ObjData_09 + 12824
-    .faraddr ObjData_09 + 12838
-    .faraddr ObjData_09 + 12848
-    .faraddr ObjData_09 + 12858
-    .faraddr ObjData_09 + 12868
-    .faraddr ObjData_09 + 12890
-    .faraddr ObjData_09 + 12912
-    .faraddr ObjData_09 + 12934
-    .faraddr ObjData_09 + 12956
-    .faraddr ObjData_09 + 12978
-    .faraddr ObjData_09 + 12992
-    .faraddr ObjData_09 + 12992
-    .faraddr ObjData_09 + 13018
-    .faraddr ObjData_09 + 12352
-    .faraddr ObjData_06 + 29090
-    .faraddr ObjData_09 + 13018
-    .faraddr ObjData_09 + 13080
-    .faraddr ObjData_09 + 13018
-    .faraddr ObjData_09 + 13018
-    .faraddr ObjData_09 + 13018
-    .faraddr ObjData_09 + 13018
-    .faraddr ObjData_09 + 13018
-    .faraddr ObjData_09 + 13018
-    .faraddr ObjData_09 + 13146
-    .faraddr ObjData_09 + 13184
-    .faraddr ObjData_09 + 13018
-    .faraddr ObjData_09 + 13018
-    .faraddr ObjData_09 + 13018
-    .faraddr ObjData_09 + 13018
-    .faraddr ObjData_09 + 13018
-    .faraddr ObjData_09 + 13018
-    .faraddr ObjData_09 + 13018
-    .faraddr ObjData_09 + 13018
-    .faraddr ObjData_09 + 13018
-    .faraddr ObjData_09 + 13250
-    .faraddr ObjData_09 + 13018
-    .faraddr ObjData_09 + 13316
+    .faraddr ObjData_09 + 13338
+    .faraddr ObjData_09 + 13338
+    .faraddr ObjData_09 + 13352
+    .faraddr ObjData_09 + 13370
+    .faraddr ObjData_09 + 13388
+    .faraddr ObjData_09 + 13402
+    .faraddr ObjData_09 + 13416
+    .faraddr ObjData_09 + 13430
+    .faraddr ObjData_09 + 13444
+    .faraddr ObjData_09 + 13458
+    .faraddr ObjData_09 + 13472
+    .faraddr ObjData_09 + 13490
+    .faraddr ObjData_09 + 13508
+    .faraddr ObjData_09 + 13526
+    .faraddr ObjData_09 + 13540
+    .faraddr ObjData_09 + 13558
+    .faraddr ObjData_09 + 13576
+    .faraddr ObjData_09 + 13594
+    .faraddr ObjData_09 + 13608
+    .faraddr ObjData_09 + 13622
+    .faraddr ObjData_09 + 13640
+    .faraddr ObjData_09 + 13658
+    .faraddr ObjData_07 + 27526
+    .faraddr ObjData_09 + 13676
+    .faraddr ObjData_09 + 13690
+    .faraddr ObjData_09 + 13708
+    .faraddr ObjData_09 + 13722
+    .faraddr ObjData_09 + 13736
+    .faraddr ObjData_09 + 13750
+    .faraddr ObjData_09 + 13772
+    .faraddr ObjData_09 + 13790
+    .faraddr ObjData_09 + 13808
+    .faraddr ObjData_09 + 13822
+    .faraddr ObjData_09 + 13840
+    .faraddr ObjData_09 + 13858
+    .faraddr ObjData_09 + 13876
+    .faraddr ObjData_09 + 13894
+    .faraddr ObjData_09 + 13920
+    .faraddr ObjData_09 + 13938
+    .faraddr ObjData_09 + 13948
+    .faraddr ObjData_09 + 13958
+    .faraddr ObjData_09 + 13972
+    .faraddr ObjData_09 + 13986
+    .faraddr ObjData_09 + 14000
+    .faraddr ObjData_09 + 14014
+    .faraddr ObjData_09 + 14040
+    .faraddr ObjData_09 + 14054
+    .faraddr ObjData_09 + 14068
+    .faraddr ObjData_06 + 20976
+    .faraddr ObjData_09 + 14082
+    .faraddr ObjData_09 + 14104
+    .faraddr ObjData_09 + 14126
+    .faraddr ObjData_09 + 13876
+    .faraddr ObjData_09 + 14152
+    .faraddr ObjData_09 + 14174
+    .faraddr ObjData_09 + 14196
+    .faraddr ObjData_09 + 14218
+    .faraddr ObjData_09 + 14232
+    .faraddr ObjData_09 + 14246
+    .faraddr ObjData_09 + 14256
+    .faraddr ObjData_09 + 14290
+    .faraddr ObjData_09 + 14304
+    .faraddr ObjData_09 + 14314
+    .faraddr ObjData_09 + 14324
+    .faraddr ObjData_09 + 14334
+    .faraddr ObjData_09 + 14356
+    .faraddr ObjData_09 + 14378
+    .faraddr ObjData_09 + 14400
+    .faraddr ObjData_09 + 14422
+    .faraddr ObjData_09 + 14444
+    .faraddr ObjData_09 + 14458
+    .faraddr ObjData_09 + 14458
+    .faraddr ObjData_09 + 14484
+    .faraddr ObjData_09 + 13772
+    .faraddr ObjData_09 + 13840
+    .faraddr ObjData_09 + 14484
+    .faraddr ObjData_09 + 14546
+    .faraddr ObjData_09 + 14484
+    .faraddr ObjData_09 + 14484
+    .faraddr ObjData_09 + 14484
+    .faraddr ObjData_09 + 14484
+    .faraddr ObjData_09 + 14484
+    .faraddr ObjData_09 + 14484
+    .faraddr ObjData_09 + 14612
+    .faraddr ObjData_09 + 14650
+    .faraddr ObjData_09 + 14484
+    .faraddr ObjData_09 + 14484
+    .faraddr ObjData_09 + 14484
+    .faraddr ObjData_09 + 14484
+    .faraddr ObjData_09 + 14484
+    .faraddr ObjData_09 + 14484
+    .faraddr ObjData_09 + 14484
+    .faraddr ObjData_09 + 14484
+    .faraddr ObjData_09 + 14484
+    .faraddr ObjData_09 + 14716
+    .faraddr ObjData_09 + 14484
+    .faraddr ObjData_09 + 14782
+    .faraddr ObjData_09 + 14848
+    .faraddr ObjData_09 + 14858
+    .faraddr ObjData_09 + 14868
+    .faraddr ObjData_09 + 14878
+    .faraddr ObjData_09 + 14896
+    .faraddr ObjData_09 + 14914
+    .faraddr ObjData_09 + 14928
+    .faraddr ObjData_09 + 14942
+    .faraddr ObjData_09 + 14956
+    .faraddr ObjData_09 + 14484
+    .faraddr ObjData_09 + 14484
+    .faraddr 0
+    .faraddr ObjData_09 + 14970
     .faraddr 0
     .faraddr 0
     .faraddr 0
@@ -1917,10 +1930,6 @@ ObjLists_11:
     .faraddr 0
     .faraddr 0
     .faraddr 0
-    .faraddr ObjData_09 + 13018
-    .faraddr ObjData_09 + 13018
-    .faraddr 0
-    .faraddr ObjData_09 + 13382
     .faraddr 0
     .faraddr 0
     .faraddr 0
@@ -1931,22 +1940,13 @@ ObjLists_11:
     .faraddr 0
     .faraddr 0
     .faraddr 0
+    .faraddr ObjData_09 + 15036
+    .faraddr ObjData_09 + 15382
+    .faraddr ObjData_09 + 15832
+    .faraddr ObjData_09 + 15962
     .faraddr 0
-    .faraddr 0
-    .faraddr 0
-    .faraddr 0
-    .faraddr 0
-    .faraddr 0
-    .faraddr 0
-    .faraddr 0
-    .faraddr 0
-    .faraddr ObjData_09 + 13448
-    .faraddr ObjData_09 + 13794
-    .faraddr ObjData_09 + 14244
-    .faraddr ObjData_09 + 14374
-    .faraddr 0
-    .faraddr ObjData_09 + 14632
-    .faraddr ObjData_09 + 14890
+    .faraddr ObjData_09 + 16220
+    .faraddr ObjData_09 + 16478
 
 ObjProfile_12:                                  ; ('stage', 8, 0)
     .faraddr ObjData_00 + 0
@@ -1958,8 +1958,8 @@ ObjProfile_12:                                  ; ('stage', 8, 0)
     .faraddr ObjData_01 + 26100
     .faraddr ObjData_01 + 27996
     .faraddr ObjData_01 + 28064
-    .faraddr ObjData_09 + 15932                ; PH_CELLS: local id - 1 -> global id (words)
-    .faraddr ObjData_09 + 17688                ; PH_INIT: pattern cell, local id; $FFFF
+    .faraddr ObjData_09 + 17520                ; PH_CELLS: local id - 1 -> global id (words)
+    .faraddr ObjData_09 + 19366                ; PH_INIT: pattern cell, local id; $FFFF
     .faraddr ObjLists_12
     .byte 134                               ; PH_NLISTS
     .byte 0                               ; PH_NPIN
@@ -1967,145 +1967,145 @@ ObjProfile_12:                                  ; ('stage', 8, 0)
     .byte 128                              ; PH_RING
     .faraddr 0
     .faraddr 0
-    .word 877                         ; PH_NIDS
-    .faraddr ObjData_09 + 22502                ; PH_PSETS: pattern cell -> the sprite sets that name it (bit s)
+    .word 922                         ; PH_NIDS
+    .faraddr ObjData_09 + 24440                ; PH_PSETS: pattern cell -> the sprite sets that name it (bit s)
     .byte 0                               ; PH_RES: every cell resident (method R)
 .global ObjProfile_12
 ObjLists_12:
-    .faraddr ObjData_09 + 18994
-    .faraddr ObjData_09 + 18994
-    .faraddr ObjData_09 + 19016
-    .faraddr ObjData_09 + 19038
-    .faraddr ObjData_09 + 19060
-    .faraddr ObjData_08 + 19692
-    .faraddr ObjData_09 + 19082
-    .faraddr ObjData_09 + 19100
-    .faraddr ObjData_08 + 3618
-    .faraddr ObjData_09 + 19118
-    .faraddr ObjData_09 + 19140
-    .faraddr ObjData_09 + 19158
-    .faraddr ObjData_09 + 19180
-    .faraddr ObjData_09 + 19202
-    .faraddr ObjData_09 + 19220
-    .faraddr ObjData_09 + 19238
-    .faraddr ObjData_09 + 19260
-    .faraddr ObjData_09 + 19282
-    .faraddr ObjData_09 + 19304
-    .faraddr ObjData_09 + 19180
-    .faraddr ObjData_09 + 19202
-    .faraddr ObjData_09 + 19330
-    .faraddr ObjData_09 + 19352
-    .faraddr ObjData_09 + 19082
-    .faraddr ObjData_09 + 19374
-    .faraddr ObjData_09 + 19396
-    .faraddr ObjData_09 + 19418
-    .faraddr ObjData_09 + 19140
-    .faraddr ObjData_09 + 19440
-    .faraddr ObjData_09 + 19462
-    .faraddr ObjData_09 + 19484
-    .faraddr ObjData_09 + 19082
-    .faraddr ObjData_09 + 19502
-    .faraddr ObjData_09 + 19520
-    .faraddr ObjData_09 + 19542
-    .faraddr ObjData_09 + 19140
-    .faraddr ObjData_09 + 19560
-    .faraddr ObjData_09 + 19578
-    .faraddr ObjData_06 + 20522
-    .faraddr ObjData_06 + 20548
-    .faraddr ObjData_06 + 20574
-    .faraddr ObjData_06 + 20600
-    .faraddr ObjData_09 + 19604
-    .faraddr ObjData_09 + 19630
-    .faraddr ObjData_09 + 19656
-    .faraddr ObjData_09 + 19674
-    .faraddr ObjData_09 + 19692
-    .faraddr ObjData_09 + 19710
-    .faraddr ObjData_09 + 19728
-    .faraddr ObjData_09 + 19746
-    .faraddr ObjData_09 + 19764
-    .faraddr ObjData_09 + 19786
-    .faraddr ObjData_09 + 19808
-    .faraddr ObjData_09 + 19834
-    .faraddr ObjData_09 + 19860
-    .faraddr ObjData_09 + 19886
-    .faraddr ObjData_09 + 19912
-    .faraddr ObjData_09 + 19938
-    .faraddr ObjData_09 + 19964
-    .faraddr ObjData_09 + 19986
-    .faraddr ObjData_09 + 20012
-    .faraddr ObjData_09 + 20038
-    .faraddr ObjData_09 + 20064
-    .faraddr ObjData_09 + 20090
-    .faraddr ObjData_09 + 20116
-    .faraddr ObjData_09 + 20142
-    .faraddr ObjData_09 + 20168
-    .faraddr ObjData_09 + 20194
-    .faraddr ObjData_09 + 20220
-    .faraddr ObjData_09 + 20246
-    .faraddr ObjData_08 + 20990
-    .faraddr ObjData_09 + 19578
-    .faraddr ObjData_09 + 19728
-    .faraddr ObjData_09 + 19462
-    .faraddr ObjData_09 + 19520
-    .faraddr ObjData_09 + 20268
-    .faraddr ObjData_09 + 20310
-    .faraddr ObjData_09 + 20352
-    .faraddr ObjData_09 + 20378
-    .faraddr ObjData_09 + 20400
-    .faraddr ObjData_09 + 20426
-    .faraddr ObjData_09 + 20448
-    .faraddr ObjData_09 + 20474
-    .faraddr ObjData_09 + 20496
-    .faraddr ObjData_09 + 20526
-    .faraddr ObjData_07 + 5410
-    .faraddr ObjData_09 + 20548
-    .faraddr ObjData_09 + 20570
-    .faraddr ObjData_09 + 20592
-    .faraddr ObjData_09 + 20610
-    .faraddr ObjData_09 + 20592
-    .faraddr ObjData_09 + 20610
-    .faraddr ObjData_09 + 20628
-    .faraddr ObjData_09 + 20650
-    .faraddr ObjData_09 + 20672
-    .faraddr ObjData_09 + 20738
-    .faraddr ObjData_09 + 20752
-    .faraddr 0
-    .faraddr 0
-    .faraddr 0
-    .faraddr 0
-    .faraddr 0
-    .faraddr 0
-    .faraddr 0
-    .faraddr 0
-    .faraddr 0
-    .faraddr ObjData_09 + 20778
-    .faraddr ObjData_09 + 20792
-    .faraddr 0
-    .faraddr ObjData_09 + 20818
-    .faraddr ObjData_09 + 20872
-    .faraddr 0
-    .faraddr 0
-    .faraddr 0
-    .faraddr 0
-    .faraddr 0
-    .faraddr 0
-    .faraddr 0
-    .faraddr 0
-    .faraddr 0
-    .faraddr 0
-    .faraddr 0
-    .faraddr 0
-    .faraddr 0
-    .faraddr 0
-    .faraddr 0
-    .faraddr 0
-    .faraddr 0
-    .faraddr ObjData_09 + 20890
-    .faraddr ObjData_09 + 21152
-    .faraddr ObjData_09 + 21410
+    .faraddr ObjData_09 + 20776
+    .faraddr ObjData_09 + 20776
+    .faraddr ObjData_09 + 20798
+    .faraddr ObjData_09 + 20820
+    .faraddr ObjData_09 + 20842
+    .faraddr ObjData_09 + 20864
+    .faraddr ObjData_09 + 20886
+    .faraddr ObjData_09 + 20904
+    .faraddr ObjData_08 + 3802
+    .faraddr ObjData_09 + 20922
+    .faraddr ObjData_09 + 20944
+    .faraddr ObjData_09 + 20962
+    .faraddr ObjData_09 + 20984
+    .faraddr ObjData_09 + 21006
+    .faraddr ObjData_09 + 13508
+    .faraddr ObjData_09 + 21024
+    .faraddr ObjData_09 + 21046
+    .faraddr ObjData_09 + 21068
+    .faraddr ObjData_09 + 21090
+    .faraddr ObjData_09 + 20984
+    .faraddr ObjData_09 + 21006
+    .faraddr ObjData_09 + 21116
+    .faraddr ObjData_09 + 21138
+    .faraddr ObjData_09 + 20886
+    .faraddr ObjData_09 + 21160
+    .faraddr ObjData_09 + 21182
+    .faraddr ObjData_09 + 21204
+    .faraddr ObjData_09 + 20944
+    .faraddr ObjData_09 + 21226
+    .faraddr ObjData_09 + 21248
+    .faraddr ObjData_09 + 21270
+    .faraddr ObjData_09 + 20886
+    .faraddr ObjData_09 + 21288
+    .faraddr ObjData_09 + 21306
+    .faraddr ObjData_09 + 21328
+    .faraddr ObjData_09 + 20944
+    .faraddr ObjData_09 + 21346
+    .faraddr ObjData_09 + 21364
+    .faraddr ObjData_06 + 20722
+    .faraddr ObjData_06 + 20748
+    .faraddr ObjData_06 + 20774
+    .faraddr ObjData_06 + 20800
+    .faraddr ObjData_09 + 21390
+    .faraddr ObjData_09 + 21416
+    .faraddr ObjData_09 + 21442
+    .faraddr ObjData_09 + 21460
+    .faraddr ObjData_09 + 21478
+    .faraddr ObjData_09 + 21496
+    .faraddr ObjData_09 + 21514
+    .faraddr ObjData_09 + 21532
+    .faraddr ObjData_09 + 21550
+    .faraddr ObjData_09 + 21572
+    .faraddr ObjData_09 + 21594
+    .faraddr ObjData_09 + 21620
+    .faraddr ObjData_09 + 21646
+    .faraddr ObjData_09 + 21672
+    .faraddr ObjData_09 + 21698
+    .faraddr ObjData_09 + 21724
+    .faraddr ObjData_09 + 21750
+    .faraddr ObjData_09 + 21772
+    .faraddr ObjData_09 + 21798
+    .faraddr ObjData_09 + 21824
+    .faraddr ObjData_09 + 21850
+    .faraddr ObjData_09 + 21876
+    .faraddr ObjData_09 + 21902
     .faraddr ObjData_09 + 21928
+    .faraddr ObjData_09 + 21954
+    .faraddr ObjData_09 + 21980
+    .faraddr ObjData_09 + 22006
+    .faraddr ObjData_09 + 22032
+    .faraddr ObjData_09 + 22054
+    .faraddr ObjData_09 + 21364
+    .faraddr ObjData_09 + 21514
+    .faraddr ObjData_09 + 21248
+    .faraddr ObjData_09 + 21306
+    .faraddr ObjData_09 + 22076
+    .faraddr ObjData_09 + 22118
+    .faraddr ObjData_09 + 22160
     .faraddr ObjData_09 + 22186
-    .faraddr ObjData_09 + 22316
+    .faraddr ObjData_09 + 22208
+    .faraddr ObjData_09 + 22234
+    .faraddr ObjData_09 + 22256
+    .faraddr ObjData_09 + 22282
+    .faraddr ObjData_09 + 22304
+    .faraddr ObjData_09 + 22334
+    .faraddr ObjData_09 + 22356
+    .faraddr ObjData_09 + 22378
+    .faraddr ObjData_09 + 22400
+    .faraddr ObjData_09 + 22422
+    .faraddr ObjData_09 + 22440
+    .faraddr ObjData_09 + 22422
+    .faraddr ObjData_09 + 22440
+    .faraddr ObjData_09 + 22458
+    .faraddr ObjData_09 + 22480
+    .faraddr ObjData_09 + 22502
+    .faraddr ObjData_09 + 22568
+    .faraddr ObjData_09 + 22582
+    .faraddr ObjData_09 + 22608
+    .faraddr ObjData_09 + 22618
+    .faraddr ObjData_09 + 22628
+    .faraddr ObjData_09 + 22638
+    .faraddr ObjData_09 + 22656
+    .faraddr ObjData_09 + 22674
+    .faraddr ObjData_09 + 22688
+    .faraddr ObjData_09 + 22702
+    .faraddr ObjData_06 + 22136
+    .faraddr ObjData_09 + 22716
+    .faraddr ObjData_09 + 22730
+    .faraddr 0
+    .faraddr ObjData_09 + 22756
+    .faraddr ObjData_09 + 22810
+    .faraddr 0
+    .faraddr 0
+    .faraddr 0
+    .faraddr 0
+    .faraddr 0
+    .faraddr 0
+    .faraddr 0
+    .faraddr 0
+    .faraddr 0
+    .faraddr 0
+    .faraddr 0
+    .faraddr 0
+    .faraddr 0
+    .faraddr 0
+    .faraddr 0
+    .faraddr 0
+    .faraddr 0
+    .faraddr ObjData_09 + 22828
+    .faraddr ObjData_09 + 23090
+    .faraddr ObjData_09 + 23348
+    .faraddr ObjData_09 + 23866
+    .faraddr ObjData_09 + 24124
+    .faraddr ObjData_09 + 24254
 
 ObjProfile_13:                                  ; ('stage', 8, 1)
     .faraddr ObjData_00 + 13173
@@ -2117,8 +2117,8 @@ ObjProfile_13:                                  ; ('stage', 8, 1)
     .faraddr ObjData_01 + 26100
     .faraddr ObjData_01 + 27996
     .faraddr ObjData_01 + 28064
-    .faraddr ObjData_09 + 23526                ; PH_CELLS: local id - 1 -> global id (words)
-    .faraddr ObjData_09 + 25132                ; PH_INIT: pattern cell, local id; $FFFF
+    .faraddr ObjData_09 + 25464                ; PH_CELLS: local id - 1 -> global id (words)
+    .faraddr ObjData_09 + 27158                ; PH_INIT: pattern cell, local id; $FFFF
     .faraddr ObjLists_13
     .byte 134                               ; PH_NLISTS
     .byte 0                               ; PH_NPIN
@@ -2126,108 +2126,121 @@ ObjProfile_13:                                  ; ('stage', 8, 1)
     .byte 128                              ; PH_RING
     .faraddr 0
     .faraddr 0
-    .word 802                         ; PH_NIDS
-    .faraddr ObjData_09 + 29450                ; PH_PSETS: pattern cell -> the sprite sets that name it (bit s)
+    .word 846                         ; PH_NIDS
+    .faraddr ObjData_09 + 30196                ; PH_PSETS: pattern cell -> the sprite sets that name it (bit s)
     .byte 0                               ; PH_RES: every cell resident (method R)
 .global ObjProfile_13
 ObjLists_13:
-    .faraddr ObjData_09 + 26422
-    .faraddr ObjData_09 + 26422
-    .faraddr ObjData_09 + 26436
-    .faraddr ObjData_09 + 26454
-    .faraddr ObjData_09 + 26472
-    .faraddr ObjData_09 + 26486
-    .faraddr ObjData_09 + 26500
-    .faraddr ObjData_09 + 26514
-    .faraddr ObjData_09 + 26528
-    .faraddr ObjData_09 + 26542
-    .faraddr ObjData_09 + 26556
-    .faraddr ObjData_09 + 26574
-    .faraddr ObjData_09 + 26592
-    .faraddr ObjData_08 + 28560
-    .faraddr ObjData_09 + 26610
-    .faraddr ObjData_09 + 26628
-    .faraddr ObjData_09 + 26646
-    .faraddr ObjData_09 + 26664
-    .faraddr ObjData_09 + 26678
-    .faraddr ObjData_09 + 26692
-    .faraddr ObjData_09 + 26710
-    .faraddr ObjData_09 + 26728
-    .faraddr ObjData_09 + 26746
-    .faraddr ObjData_09 + 26760
-    .faraddr ObjData_09 + 26774
-    .faraddr ObjData_09 + 26792
-    .faraddr ObjData_09 + 26806
-    .faraddr ObjData_09 + 26820
-    .faraddr ObjData_09 + 26834
-    .faraddr ObjData_09 + 26856
-    .faraddr ObjData_09 + 26874
-    .faraddr ObjData_09 + 26892
-    .faraddr ObjData_06 + 20164
-    .faraddr ObjData_07 + 25928
-    .faraddr ObjData_07 + 25946
-    .faraddr ObjData_09 + 26906
-    .faraddr ObjData_09 + 26924
-    .faraddr ObjData_09 + 26950
-    .faraddr ObjData_09 + 26968
-    .faraddr ObjData_09 + 26978
-    .faraddr ObjData_09 + 26988
-    .faraddr ObjData_09 + 27002
-    .faraddr ObjData_09 + 27016
-    .faraddr ObjData_09 + 12288
-    .faraddr ObjData_08 + 20116
-    .faraddr ObjData_09 + 27030
-    .faraddr ObjData_09 + 27044
-    .faraddr ObjData_09 + 27058
-    .faraddr ObjData_07 + 11510
-    .faraddr ObjData_09 + 27072
-    .faraddr ObjData_09 + 27094
-    .faraddr ObjData_09 + 27116
-    .faraddr ObjData_09 + 26906
-    .faraddr ObjData_09 + 27142
-    .faraddr ObjData_09 + 27164
-    .faraddr ObjData_09 + 27186
-    .faraddr ObjData_09 + 27208
-    .faraddr ObjData_09 + 27222
-    .faraddr ObjData_09 + 27236
-    .faraddr ObjData_09 + 27246
-    .faraddr ObjData_09 + 27280
-    .faraddr ObjData_09 + 27294
-    .faraddr ObjData_09 + 27304
-    .faraddr ObjData_09 + 27314
-    .faraddr ObjData_09 + 27324
-    .faraddr ObjData_09 + 27346
-    .faraddr ObjData_09 + 27368
-    .faraddr ObjData_09 + 27390
-    .faraddr ObjData_09 + 27412
-    .faraddr ObjData_09 + 27434
-    .faraddr ObjData_09 + 27448
-    .faraddr ObjData_09 + 27448
-    .faraddr ObjData_09 + 27474
-    .faraddr ObjData_09 + 26856
-    .faraddr ObjData_07 + 25928
-    .faraddr ObjData_09 + 27474
-    .faraddr ObjData_09 + 27536
-    .faraddr ObjData_09 + 27474
-    .faraddr ObjData_09 + 27474
-    .faraddr ObjData_09 + 27474
-    .faraddr ObjData_09 + 27474
-    .faraddr ObjData_09 + 27474
-    .faraddr ObjData_09 + 27474
-    .faraddr ObjData_09 + 27602
-    .faraddr ObjData_09 + 27640
-    .faraddr ObjData_09 + 27474
-    .faraddr ObjData_09 + 27474
-    .faraddr ObjData_09 + 27474
-    .faraddr ObjData_09 + 27474
-    .faraddr ObjData_09 + 27474
-    .faraddr ObjData_09 + 27474
-    .faraddr ObjData_09 + 27474
-    .faraddr ObjData_09 + 27474
-    .faraddr ObjData_09 + 27474
-    .faraddr ObjData_09 + 27706
-    .faraddr ObjData_09 + 27474
-    .faraddr ObjData_09 + 13080
+    .faraddr ObjData_06 + 28834
+    .faraddr ObjData_06 + 28834
+    .faraddr ObjData_06 + 28848
+    .faraddr ObjData_06 + 28866
+    .faraddr ObjData_06 + 28884
+    .faraddr ObjData_06 + 28898
+    .faraddr ObjData_06 + 28912
+    .faraddr ObjData_06 + 28926
+    .faraddr ObjData_06 + 28940
+    .faraddr ObjData_06 + 28954
+    .faraddr ObjData_06 + 28968
+    .faraddr ObjData_06 + 28986
+    .faraddr ObjData_06 + 29004
+    .faraddr ObjData_06 + 29022
+    .faraddr ObjData_06 + 29036
+    .faraddr ObjData_06 + 29054
+    .faraddr ObjData_06 + 29072
+    .faraddr ObjData_06 + 29090
+    .faraddr ObjData_06 + 29104
+    .faraddr ObjData_06 + 29118
+    .faraddr ObjData_06 + 29136
+    .faraddr ObjData_06 + 29154
+    .faraddr ObjData_06 + 29172
+    .faraddr ObjData_06 + 29186
+    .faraddr ObjData_06 + 29200
+    .faraddr ObjData_06 + 29218
+    .faraddr ObjData_06 + 29232
+    .faraddr ObjData_06 + 29246
+    .faraddr ObjData_06 + 29260
+    .faraddr ObjData_06 + 29282
+    .faraddr ObjData_06 + 29300
+    .faraddr ObjData_06 + 29318
+    .faraddr ObjData_06 + 29332
+    .faraddr ObjData_06 + 29350
+    .faraddr ObjData_06 + 29368
+    .faraddr ObjData_06 + 29386
+    .faraddr ObjData_06 + 29404
+    .faraddr ObjData_06 + 29430
+    .faraddr ObjData_06 + 29448
+    .faraddr ObjData_06 + 29458
+    .faraddr ObjData_06 + 29468
+    .faraddr ObjData_06 + 29482
+    .faraddr ObjData_06 + 29496
+    .faraddr ObjData_06 + 29510
+    .faraddr ObjData_06 + 29524
+    .faraddr ObjData_06 + 29550
+    .faraddr ObjData_06 + 29564
+    .faraddr ObjData_06 + 29578
+    .faraddr ObjData_06 + 29592
+    .faraddr ObjData_06 + 29610
+    .faraddr ObjData_06 + 29632
+    .faraddr ObjData_06 + 29654
+    .faraddr ObjData_06 + 29386
+    .faraddr ObjData_06 + 29680
+    .faraddr ObjData_06 + 29702
+    .faraddr ObjData_06 + 29724
+    .faraddr ObjData_06 + 29746
+    .faraddr ObjData_06 + 29760
+    .faraddr ObjData_06 + 29774
+    .faraddr ObjData_06 + 29784
+    .faraddr ObjData_06 + 29818
+    .faraddr ObjData_06 + 29832
+    .faraddr ObjData_06 + 29842
+    .faraddr ObjData_06 + 29852
+    .faraddr ObjData_06 + 29862
+    .faraddr ObjData_06 + 29884
+    .faraddr ObjData_06 + 29906
+    .faraddr ObjData_06 + 29928
+    .faraddr ObjData_06 + 29950
+    .faraddr ObjData_06 + 29972
+    .faraddr ObjData_06 + 29986
+    .faraddr ObjData_06 + 29986
+    .faraddr ObjData_06 + 30012
+    .faraddr ObjData_06 + 29282
+    .faraddr ObjData_06 + 29350
+    .faraddr ObjData_06 + 30012
+    .faraddr ObjData_06 + 30074
+    .faraddr ObjData_06 + 30012
+    .faraddr ObjData_06 + 30012
+    .faraddr ObjData_06 + 30012
+    .faraddr ObjData_06 + 30012
+    .faraddr ObjData_06 + 30012
+    .faraddr ObjData_06 + 30012
+    .faraddr ObjData_06 + 30140
+    .faraddr ObjData_06 + 30178
+    .faraddr ObjData_06 + 30012
+    .faraddr ObjData_06 + 30012
+    .faraddr ObjData_06 + 30012
+    .faraddr ObjData_06 + 30012
+    .faraddr ObjData_06 + 30012
+    .faraddr ObjData_06 + 30012
+    .faraddr ObjData_06 + 30012
+    .faraddr ObjData_06 + 30012
+    .faraddr ObjData_06 + 30012
+    .faraddr ObjData_06 + 30244
+    .faraddr ObjData_06 + 30012
+    .faraddr ObjData_06 + 30310
+    .faraddr ObjData_06 + 30376
+    .faraddr ObjData_06 + 30386
+    .faraddr ObjData_06 + 30396
+    .faraddr ObjData_06 + 30406
+    .faraddr ObjData_09 + 28552
+    .faraddr ObjData_09 + 28570
+    .faraddr ObjData_06 + 30456
+    .faraddr ObjData_06 + 30470
+    .faraddr ObjData_06 + 30484
+    .faraddr ObjData_06 + 30012
+    .faraddr ObjData_06 + 30012
+    .faraddr 0
+    .faraddr ObjData_06 + 30498
     .faraddr 0
     .faraddr 0
     .faraddr 0
@@ -2237,10 +2250,6 @@ ObjLists_13:
     .faraddr 0
     .faraddr 0
     .faraddr 0
-    .faraddr ObjData_09 + 27474
-    .faraddr ObjData_09 + 27474
-    .faraddr 0
-    .faraddr ObjData_09 + 27772
     .faraddr 0
     .faraddr 0
     .faraddr 0
@@ -2250,21 +2259,12 @@ ObjLists_13:
     .faraddr 0
     .faraddr 0
     .faraddr 0
-    .faraddr 0
-    .faraddr 0
-    .faraddr 0
-    .faraddr 0
-    .faraddr 0
-    .faraddr 0
-    .faraddr 0
-    .faraddr 0
-    .faraddr 0
-    .faraddr ObjData_09 + 27838
-    .faraddr ObjData_09 + 28100
-    .faraddr ObjData_09 + 28358
-    .faraddr ObjData_09 + 28876
-    .faraddr ObjData_09 + 29134
-    .faraddr ObjData_09 + 29264
+    .faraddr ObjData_09 + 28584
+    .faraddr ObjData_09 + 28846
+    .faraddr ObjData_09 + 29104
+    .faraddr ObjData_09 + 29622
+    .faraddr ObjData_09 + 29880
+    .faraddr ObjData_09 + 30010
 
 ObjProfile_14:                                  ; ('stage', 9, 0)
     .faraddr ObjData_00 + 0
@@ -2277,7 +2277,7 @@ ObjProfile_14:                                  ; ('stage', 9, 0)
     .faraddr ObjData_02 + 3249
     .faraddr ObjData_00 + 10655
     .faraddr ObjData_10 + 0                ; PH_CELLS: local id - 1 -> global id (words)
-    .faraddr ObjData_10 + 1660                ; PH_INIT: pattern cell, local id; $FFFF
+    .faraddr ObjData_10 + 1738                ; PH_INIT: pattern cell, local id; $FFFF
     .faraddr ObjLists_14
     .byte 134                               ; PH_NLISTS
     .byte 0                               ; PH_NPIN
@@ -2285,145 +2285,145 @@ ObjProfile_14:                                  ; ('stage', 9, 0)
     .byte 128                              ; PH_RING
     .faraddr 0
     .faraddr 0
-    .word 829                         ; PH_NIDS
-    .faraddr ObjData_10 + 7096                ; PH_PSETS: pattern cell -> the sprite sets that name it (bit s)
+    .word 868                         ; PH_NIDS
+    .faraddr ObjData_10 + 7350                ; PH_PSETS: pattern cell -> the sprite sets that name it (bit s)
     .byte 0                               ; PH_RES: every cell resident (method R)
 .global ObjProfile_14
 ObjLists_14:
-    .faraddr ObjData_10 + 2798
-    .faraddr ObjData_10 + 2798
-    .faraddr ObjData_10 + 2820
-    .faraddr ObjData_10 + 2842
-    .faraddr ObjData_10 + 2864
-    .faraddr ObjData_10 + 2886
-    .faraddr ObjData_10 + 2908
-    .faraddr ObjData_10 + 2926
-    .faraddr ObjData_10 + 2944
-    .faraddr ObjData_10 + 2970
-    .faraddr ObjData_10 + 2992
-    .faraddr ObjData_10 + 3010
-    .faraddr ObjData_10 + 3032
-    .faraddr ObjData_10 + 3054
-    .faraddr ObjData_10 + 3072
-    .faraddr ObjData_10 + 3090
-    .faraddr ObjData_10 + 3112
-    .faraddr ObjData_10 + 3134
-    .faraddr ObjData_10 + 3156
-    .faraddr ObjData_10 + 3032
-    .faraddr ObjData_10 + 3054
-    .faraddr ObjData_10 + 3182
-    .faraddr ObjData_10 + 3204
-    .faraddr ObjData_10 + 2908
-    .faraddr ObjData_10 + 3226
+    .faraddr ObjData_10 + 2956
+    .faraddr ObjData_10 + 2956
+    .faraddr ObjData_10 + 2978
+    .faraddr ObjData_10 + 3000
+    .faraddr ObjData_10 + 3022
+    .faraddr ObjData_10 + 3044
+    .faraddr ObjData_10 + 3066
+    .faraddr ObjData_10 + 3084
+    .faraddr ObjData_10 + 3102
+    .faraddr ObjData_10 + 3128
+    .faraddr ObjData_10 + 3150
+    .faraddr ObjData_10 + 3168
+    .faraddr ObjData_10 + 3190
+    .faraddr ObjData_10 + 3212
+    .faraddr ObjData_10 + 3230
     .faraddr ObjData_10 + 3248
     .faraddr ObjData_10 + 3270
-    .faraddr ObjData_10 + 2992
     .faraddr ObjData_10 + 3292
     .faraddr ObjData_10 + 3314
-    .faraddr ObjData_10 + 3336
-    .faraddr ObjData_10 + 2908
-    .faraddr ObjData_10 + 3354
-    .faraddr ObjData_10 + 3372
-    .faraddr ObjData_10 + 3394
-    .faraddr ObjData_10 + 2992
-    .faraddr ObjData_10 + 3412
-    .faraddr ObjData_10 + 3430
-    .faraddr ObjData_10 + 3456
-    .faraddr ObjData_10 + 3482
-    .faraddr ObjData_10 + 3508
-    .faraddr ObjData_10 + 3534
-    .faraddr ObjData_10 + 3560
-    .faraddr ObjData_10 + 3586
-    .faraddr ObjData_10 + 3612
-    .faraddr ObjData_10 + 3630
-    .faraddr ObjData_10 + 3648
+    .faraddr ObjData_10 + 3190
+    .faraddr ObjData_10 + 3212
+    .faraddr ObjData_10 + 3340
+    .faraddr ObjData_10 + 3362
+    .faraddr ObjData_10 + 3066
+    .faraddr ObjData_10 + 3384
+    .faraddr ObjData_10 + 3406
+    .faraddr ObjData_10 + 3428
+    .faraddr ObjData_10 + 3150
+    .faraddr ObjData_10 + 3450
+    .faraddr ObjData_10 + 3472
+    .faraddr ObjData_10 + 3494
+    .faraddr ObjData_10 + 3066
+    .faraddr ObjData_10 + 3512
+    .faraddr ObjData_10 + 3530
+    .faraddr ObjData_10 + 3552
+    .faraddr ObjData_10 + 3150
+    .faraddr ObjData_10 + 3570
+    .faraddr ObjData_10 + 3588
+    .faraddr ObjData_10 + 3614
+    .faraddr ObjData_10 + 3640
+    .faraddr ObjData_08 + 12380
     .faraddr ObjData_10 + 3666
-    .faraddr ObjData_10 + 3684
-    .faraddr ObjData_10 + 3702
-    .faraddr ObjData_10 + 3720
-    .faraddr ObjData_10 + 3742
-    .faraddr ObjData_10 + 3764
-    .faraddr ObjData_10 + 3790
+    .faraddr ObjData_10 + 3692
+    .faraddr ObjData_10 + 3718
+    .faraddr ObjData_10 + 3744
+    .faraddr ObjData_10 + 3762
+    .faraddr ObjData_10 + 3780
+    .faraddr ObjData_10 + 3798
     .faraddr ObjData_10 + 3816
-    .faraddr ObjData_10 + 3842
-    .faraddr ObjData_10 + 3868
-    .faraddr ObjData_10 + 3894
-    .faraddr ObjData_10 + 3920
-    .faraddr ObjData_10 + 3942
-    .faraddr ObjData_10 + 3968
-    .faraddr ObjData_10 + 3994
-    .faraddr ObjData_10 + 4020
-    .faraddr ObjData_10 + 4046
-    .faraddr ObjData_10 + 4072
-    .faraddr ObjData_10 + 4098
-    .faraddr ObjData_10 + 4124
-    .faraddr ObjData_10 + 4150
-    .faraddr ObjData_10 + 4176
-    .faraddr ObjData_10 + 4202
-    .faraddr ObjData_10 + 4224
-    .faraddr ObjData_10 + 3430
-    .faraddr ObjData_10 + 3684
-    .faraddr ObjData_10 + 3314
-    .faraddr ObjData_10 + 3372
-    .faraddr ObjData_10 + 4246
-    .faraddr ObjData_10 + 4288
-    .faraddr ObjData_10 + 4330
+    .faraddr ObjData_10 + 3834
+    .faraddr ObjData_10 + 3852
+    .faraddr ObjData_10 + 3874
+    .faraddr ObjData_10 + 3896
+    .faraddr ObjData_10 + 3922
+    .faraddr ObjData_10 + 3948
+    .faraddr ObjData_10 + 3974
+    .faraddr ObjData_10 + 4000
+    .faraddr ObjData_10 + 4026
+    .faraddr ObjData_10 + 4052
+    .faraddr ObjData_10 + 4074
+    .faraddr ObjData_10 + 4100
+    .faraddr ObjData_10 + 4126
+    .faraddr ObjData_10 + 4152
+    .faraddr ObjData_10 + 4178
+    .faraddr ObjData_10 + 4204
+    .faraddr ObjData_10 + 4230
+    .faraddr ObjData_10 + 4256
+    .faraddr ObjData_10 + 4282
+    .faraddr ObjData_10 + 4308
+    .faraddr ObjData_10 + 4334
+    .faraddr ObjData_07 + 4860
+    .faraddr ObjData_10 + 3588
+    .faraddr ObjData_10 + 3816
+    .faraddr ObjData_10 + 3472
+    .faraddr ObjData_10 + 3530
     .faraddr ObjData_10 + 4356
-    .faraddr ObjData_10 + 4378
-    .faraddr ObjData_10 + 4404
-    .faraddr ObjData_10 + 4426
-    .faraddr ObjData_10 + 4452
-    .faraddr ObjData_10 + 4474
-    .faraddr ObjData_10 + 4504
-    .faraddr ObjData_10 + 4526
-    .faraddr ObjData_10 + 4548
-    .faraddr ObjData_09 + 27390
-    .faraddr ObjData_10 + 4570
-    .faraddr ObjData_10 + 4588
-    .faraddr ObjData_10 + 4570
-    .faraddr ObjData_10 + 4588
-    .faraddr ObjData_10 + 4606
-    .faraddr ObjData_10 + 4628
-    .faraddr ObjData_10 + 4650
-    .faraddr ObjData_10 + 4716
-    .faraddr ObjData_10 + 4730
-    .faraddr 0
-    .faraddr 0
-    .faraddr 0
-    .faraddr 0
-    .faraddr 0
-    .faraddr 0
-    .faraddr 0
-    .faraddr 0
-    .faraddr 0
-    .faraddr ObjData_10 + 4756
-    .faraddr ObjData_10 + 4770
-    .faraddr 0
-    .faraddr ObjData_10 + 4796
-    .faraddr ObjData_10 + 4850
-    .faraddr 0
-    .faraddr 0
-    .faraddr 0
-    .faraddr 0
-    .faraddr 0
-    .faraddr 0
-    .faraddr 0
-    .faraddr 0
-    .faraddr 0
-    .faraddr 0
-    .faraddr 0
-    .faraddr 0
-    .faraddr 0
-    .faraddr 0
-    .faraddr 0
-    .faraddr 0
-    .faraddr 0
-    .faraddr ObjData_10 + 4868
+    .faraddr ObjData_10 + 4398
+    .faraddr ObjData_10 + 4440
+    .faraddr ObjData_10 + 4466
+    .faraddr ObjData_10 + 4488
+    .faraddr ObjData_10 + 4514
+    .faraddr ObjData_10 + 4536
+    .faraddr ObjData_10 + 4562
+    .faraddr ObjData_10 + 4584
+    .faraddr ObjData_10 + 4614
+    .faraddr ObjData_10 + 4636
+    .faraddr ObjData_10 + 4658
+    .faraddr ObjData_10 + 4680
+    .faraddr ObjData_10 + 4702
+    .faraddr ObjData_10 + 4720
+    .faraddr ObjData_10 + 4702
+    .faraddr ObjData_10 + 4720
+    .faraddr ObjData_10 + 4738
+    .faraddr ObjData_10 + 4760
+    .faraddr ObjData_10 + 4782
+    .faraddr ObjData_10 + 4848
+    .faraddr ObjData_10 + 4862
+    .faraddr ObjData_10 + 4888
+    .faraddr ObjData_10 + 4898
+    .faraddr ObjData_10 + 4908
+    .faraddr ObjData_10 + 4918
+    .faraddr ObjData_10 + 4936
+    .faraddr ObjData_10 + 4954
+    .faraddr ObjData_10 + 4968
     .faraddr ObjData_10 + 4982
-    .faraddr ObjData_10 + 5736
-    .faraddr ObjData_10 + 6170
-    .faraddr ObjData_10 + 6656
-    .faraddr ObjData_10 + 6714
+    .faraddr ObjData_10 + 4996
+    .faraddr ObjData_10 + 5010
+    .faraddr ObjData_10 + 5024
+    .faraddr 0
+    .faraddr ObjData_10 + 5050
+    .faraddr ObjData_10 + 5104
+    .faraddr 0
+    .faraddr 0
+    .faraddr 0
+    .faraddr 0
+    .faraddr 0
+    .faraddr 0
+    .faraddr 0
+    .faraddr 0
+    .faraddr 0
+    .faraddr 0
+    .faraddr 0
+    .faraddr 0
+    .faraddr 0
+    .faraddr 0
+    .faraddr 0
+    .faraddr 0
+    .faraddr 0
+    .faraddr ObjData_10 + 5122
+    .faraddr ObjData_10 + 5236
+    .faraddr ObjData_10 + 5990
+    .faraddr ObjData_10 + 6424
+    .faraddr ObjData_10 + 6910
+    .faraddr ObjData_10 + 6968
 
 ObjProfile_15:                                  ; ('stage', 9, 1)
     .faraddr ObjData_00 + 13173
@@ -2435,8 +2435,8 @@ ObjProfile_15:                                  ; ('stage', 9, 1)
     .faraddr ObjData_02 + 2207
     .faraddr ObjData_02 + 3249
     .faraddr ObjData_00 + 10655
-    .faraddr ObjData_10 + 8120                ; PH_CELLS: local id - 1 -> global id (words)
-    .faraddr ObjData_10 + 9638                ; PH_INIT: pattern cell, local id; $FFFF
+    .faraddr ObjData_10 + 8374                ; PH_CELLS: local id - 1 -> global id (words)
+    .faraddr ObjData_10 + 9968                ; PH_INIT: pattern cell, local id; $FFFF
     .faraddr ObjLists_15
     .byte 134                               ; PH_NLISTS
     .byte 0                               ; PH_NPIN
@@ -2444,108 +2444,121 @@ ObjProfile_15:                                  ; ('stage', 9, 1)
     .byte 128                              ; PH_RING
     .faraddr 0
     .faraddr 0
-    .word 758                         ; PH_NIDS
-    .faraddr ObjData_10 + 14532                ; PH_PSETS: pattern cell -> the sprite sets that name it (bit s)
+    .word 796                         ; PH_NIDS
+    .faraddr ObjData_10 + 15002                ; PH_PSETS: pattern cell -> the sprite sets that name it (bit s)
     .byte 0                               ; PH_RES: every cell resident (method R)
 .global ObjProfile_15
 ObjLists_15:
-    .faraddr ObjData_10 + 10776
-    .faraddr ObjData_10 + 10776
-    .faraddr ObjData_10 + 10790
-    .faraddr ObjData_10 + 10808
-    .faraddr ObjData_10 + 10826
-    .faraddr ObjData_10 + 10840
-    .faraddr ObjData_10 + 10854
-    .faraddr ObjData_10 + 10868
-    .faraddr ObjData_10 + 10882
-    .faraddr ObjData_10 + 10896
-    .faraddr ObjData_10 + 10910
-    .faraddr ObjData_10 + 10928
-    .faraddr ObjData_10 + 10946
-    .faraddr ObjData_10 + 10964
-    .faraddr ObjData_10 + 10978
-    .faraddr ObjData_10 + 10996
-    .faraddr ObjData_10 + 11014
-    .faraddr ObjData_10 + 11032
-    .faraddr ObjData_10 + 11046
-    .faraddr ObjData_10 + 11060
-    .faraddr ObjData_10 + 11078
-    .faraddr ObjData_10 + 11096
-    .faraddr ObjData_10 + 11114
-    .faraddr ObjData_10 + 11128
-    .faraddr ObjData_10 + 11142
-    .faraddr ObjData_10 + 11160
-    .faraddr ObjData_10 + 11174
-    .faraddr ObjData_10 + 11188
-    .faraddr ObjData_10 + 11202
-    .faraddr ObjData_10 + 11224
-    .faraddr ObjData_10 + 11242
-    .faraddr ObjData_10 + 11260
-    .faraddr ObjData_10 + 11274
+    .faraddr ObjData_10 + 11186
+    .faraddr ObjData_10 + 11186
+    .faraddr ObjData_10 + 11200
+    .faraddr ObjData_10 + 11218
+    .faraddr ObjData_10 + 11236
+    .faraddr ObjData_10 + 11250
+    .faraddr ObjData_10 + 11264
+    .faraddr ObjData_10 + 11278
     .faraddr ObjData_10 + 11292
-    .faraddr ObjData_10 + 11310
-    .faraddr ObjData_10 + 11328
-    .faraddr ObjData_10 + 11346
-    .faraddr ObjData_10 + 11372
-    .faraddr ObjData_10 + 11390
-    .faraddr ObjData_10 + 11400
-    .faraddr ObjData_10 + 11410
+    .faraddr ObjData_10 + 11306
+    .faraddr ObjData_10 + 11320
+    .faraddr ObjData_10 + 11338
+    .faraddr ObjData_10 + 11356
+    .faraddr ObjData_10 + 11374
+    .faraddr ObjData_10 + 11388
+    .faraddr ObjData_10 + 11406
     .faraddr ObjData_10 + 11424
-    .faraddr ObjData_10 + 11438
-    .faraddr ObjData_10 + 11452
-    .faraddr ObjData_10 + 11466
-    .faraddr ObjData_10 + 11492
+    .faraddr ObjData_10 + 11442
+    .faraddr ObjData_10 + 11456
+    .faraddr ObjData_10 + 11470
+    .faraddr ObjData_10 + 11488
     .faraddr ObjData_10 + 11506
-    .faraddr ObjData_10 + 11520
-    .faraddr ObjData_10 + 11534
+    .faraddr ObjData_10 + 11524
+    .faraddr ObjData_10 + 11538
     .faraddr ObjData_10 + 11552
-    .faraddr ObjData_10 + 11574
-    .faraddr ObjData_10 + 11596
-    .faraddr ObjData_10 + 11328
-    .faraddr ObjData_10 + 11622
-    .faraddr ObjData_10 + 11644
-    .faraddr ObjData_10 + 11666
-    .faraddr ObjData_10 + 11688
+    .faraddr ObjData_10 + 11570
+    .faraddr ObjData_10 + 11584
+    .faraddr ObjData_10 + 11598
+    .faraddr ObjData_10 + 11612
+    .faraddr ObjData_10 + 11634
+    .faraddr ObjData_10 + 11652
+    .faraddr ObjData_10 + 11670
+    .faraddr ObjData_10 + 11684
     .faraddr ObjData_10 + 11702
-    .faraddr ObjData_10 + 11716
-    .faraddr ObjData_10 + 11726
-    .faraddr ObjData_10 + 11760
-    .faraddr ObjData_10 + 11774
-    .faraddr ObjData_10 + 11784
-    .faraddr ObjData_10 + 11794
-    .faraddr ObjData_10 + 11804
-    .faraddr ObjData_10 + 11826
+    .faraddr ObjData_10 + 11720
+    .faraddr ObjData_10 + 11738
+    .faraddr ObjData_10 + 11756
+    .faraddr ObjData_10 + 11782
+    .faraddr ObjData_10 + 11800
+    .faraddr ObjData_10 + 11810
+    .faraddr ObjData_10 + 11820
+    .faraddr ObjData_10 + 11834
     .faraddr ObjData_10 + 11848
-    .faraddr ObjData_10 + 11870
-    .faraddr ObjData_10 + 11892
-    .faraddr ObjData_07 + 11252
-    .faraddr ObjData_10 + 11914
-    .faraddr ObjData_10 + 11914
-    .faraddr ObjData_10 + 11940
-    .faraddr ObjData_10 + 11224
-    .faraddr ObjData_10 + 11292
-    .faraddr ObjData_10 + 11940
-    .faraddr ObjData_10 + 12002
-    .faraddr ObjData_10 + 11940
-    .faraddr ObjData_10 + 11940
-    .faraddr ObjData_10 + 11940
-    .faraddr ObjData_10 + 11940
-    .faraddr ObjData_10 + 11940
-    .faraddr ObjData_10 + 11940
-    .faraddr ObjData_10 + 12068
-    .faraddr ObjData_10 + 12106
-    .faraddr ObjData_10 + 11940
-    .faraddr ObjData_10 + 11940
-    .faraddr ObjData_10 + 11940
-    .faraddr ObjData_10 + 11940
-    .faraddr ObjData_10 + 11940
-    .faraddr ObjData_10 + 11940
-    .faraddr ObjData_10 + 11940
-    .faraddr ObjData_10 + 11940
-    .faraddr ObjData_10 + 11940
-    .faraddr ObjData_10 + 12172
-    .faraddr ObjData_10 + 11940
-    .faraddr ObjData_08 + 12580
+    .faraddr ObjData_10 + 11862
+    .faraddr ObjData_10 + 11876
+    .faraddr ObjData_10 + 11902
+    .faraddr ObjData_06 + 28834
+    .faraddr ObjData_10 + 11916
+    .faraddr ObjData_10 + 11930
+    .faraddr ObjData_10 + 11948
+    .faraddr ObjData_10 + 11970
+    .faraddr ObjData_10 + 3640
+    .faraddr ObjData_10 + 11738
+    .faraddr ObjData_10 + 11992
+    .faraddr ObjData_08 + 20390
+    .faraddr ObjData_10 + 12014
+    .faraddr ObjData_10 + 12036
+    .faraddr ObjData_10 + 12050
+    .faraddr ObjData_10 + 12064
+    .faraddr ObjData_10 + 12074
+    .faraddr ObjData_10 + 12108
+    .faraddr ObjData_10 + 12122
+    .faraddr ObjData_10 + 12132
+    .faraddr ObjData_10 + 12142
+    .faraddr ObjData_10 + 12152
+    .faraddr ObjData_10 + 12174
+    .faraddr ObjData_10 + 12196
+    .faraddr ObjData_10 + 12218
+    .faraddr ObjData_10 + 12240
+    .faraddr ObjData_08 + 29856
+    .faraddr ObjData_10 + 12262
+    .faraddr ObjData_10 + 12262
+    .faraddr ObjData_10 + 12288
+    .faraddr ObjData_10 + 11634
+    .faraddr ObjData_10 + 11702
+    .faraddr ObjData_10 + 12288
+    .faraddr ObjData_10 + 12350
+    .faraddr ObjData_10 + 12288
+    .faraddr ObjData_10 + 12288
+    .faraddr ObjData_10 + 12288
+    .faraddr ObjData_10 + 12288
+    .faraddr ObjData_10 + 12288
+    .faraddr ObjData_10 + 12288
+    .faraddr ObjData_10 + 12416
+    .faraddr ObjData_10 + 12454
+    .faraddr ObjData_10 + 12288
+    .faraddr ObjData_10 + 12288
+    .faraddr ObjData_10 + 12288
+    .faraddr ObjData_10 + 12288
+    .faraddr ObjData_10 + 12288
+    .faraddr ObjData_10 + 12288
+    .faraddr ObjData_10 + 12288
+    .faraddr ObjData_10 + 12288
+    .faraddr ObjData_10 + 12288
+    .faraddr ObjData_10 + 12520
+    .faraddr ObjData_10 + 12288
+    .faraddr ObjData_08 + 13008
+    .faraddr ObjData_10 + 12586
+    .faraddr ObjData_10 + 12596
+    .faraddr ObjData_10 + 12606
+    .faraddr ObjData_10 + 12616
+    .faraddr ObjData_10 + 12634
+    .faraddr ObjData_10 + 12652
+    .faraddr ObjData_10 + 12666
+    .faraddr ObjData_10 + 12680
+    .faraddr ObjData_10 + 12694
+    .faraddr ObjData_10 + 12288
+    .faraddr ObjData_10 + 12288
+    .faraddr 0
+    .faraddr ObjData_10 + 12708
     .faraddr 0
     .faraddr 0
     .faraddr 0
@@ -2555,10 +2568,6 @@ ObjLists_15:
     .faraddr 0
     .faraddr 0
     .faraddr 0
-    .faraddr ObjData_10 + 11940
-    .faraddr ObjData_10 + 11940
-    .faraddr 0
-    .faraddr ObjData_10 + 12238
     .faraddr 0
     .faraddr 0
     .faraddr 0
@@ -2568,21 +2577,12 @@ ObjLists_15:
     .faraddr 0
     .faraddr 0
     .faraddr 0
-    .faraddr 0
-    .faraddr 0
-    .faraddr 0
-    .faraddr 0
-    .faraddr 0
-    .faraddr 0
-    .faraddr 0
-    .faraddr 0
-    .faraddr 0
-    .faraddr ObjData_10 + 12304
-    .faraddr ObjData_10 + 12418
-    .faraddr ObjData_10 + 13172
-    .faraddr ObjData_10 + 13606
-    .faraddr ObjData_10 + 14092
-    .faraddr ObjData_10 + 14150
+    .faraddr ObjData_10 + 12774
+    .faraddr ObjData_10 + 12888
+    .faraddr ObjData_10 + 13642
+    .faraddr ObjData_10 + 14076
+    .faraddr ObjData_10 + 14562
+    .faraddr ObjData_10 + 14620
 
 ObjProfile_16:                                  ; ('stage', 10, 0)
     .faraddr ObjData_00 + 0
@@ -2594,8 +2594,8 @@ ObjProfile_16:                                  ; ('stage', 10, 0)
     .faraddr ObjData_02 + 9612
     .faraddr ObjData_02 + 10560
     .faraddr ObjData_02 + 11765
-    .faraddr ObjData_10 + 15556                ; PH_CELLS: local id - 1 -> global id (words)
-    .faraddr ObjData_10 + 17564                ; PH_INIT: pattern cell, local id; $FFFF
+    .faraddr ObjData_10 + 16026                ; PH_CELLS: local id - 1 -> global id (words)
+    .faraddr ObjData_10 + 18132                ; PH_INIT: pattern cell, local id; $FFFF
     .faraddr ObjLists_16
     .byte 137                               ; PH_NLISTS
     .byte 0                               ; PH_NPIN
@@ -2603,108 +2603,122 @@ ObjProfile_16:                                  ; ('stage', 10, 0)
     .byte 128                              ; PH_RING
     .faraddr 0
     .faraddr 0
-    .word 1003                         ; PH_NIDS
-    .faraddr ObjData_10 + 23058                ; PH_PSETS: pattern cell -> the sprite sets that name it (bit s)
+    .word 1052                         ; PH_NIDS
+    .faraddr ObjData_10 + 23852                ; PH_PSETS: pattern cell -> the sprite sets that name it (bit s)
     .byte 0                               ; PH_RES: every cell resident (method R)
 .global ObjProfile_16
 ObjLists_16:
-    .faraddr ObjData_10 + 18734
-    .faraddr ObjData_10 + 18734
-    .faraddr ObjData_10 + 18756
-    .faraddr ObjData_10 + 18778
-    .faraddr ObjData_09 + 19352
-    .faraddr ObjData_09 + 19374
-    .faraddr ObjData_10 + 18800
-    .faraddr ObjData_10 + 18818
-    .faraddr ObjData_10 + 18836
-    .faraddr ObjData_10 + 18862
-    .faraddr ObjData_10 + 18884
-    .faraddr ObjData_10 + 18902
-    .faraddr ObjData_10 + 18924
-    .faraddr ObjData_06 + 29090
-    .faraddr ObjData_09 + 12420
-    .faraddr ObjData_10 + 18946
-    .faraddr ObjData_10 + 18968
-    .faraddr ObjData_10 + 18990
-    .faraddr ObjData_10 + 19012
-    .faraddr ObjData_10 + 18924
-    .faraddr ObjData_06 + 29090
-    .faraddr ObjData_10 + 19038
-    .faraddr ObjData_10 + 19060
-    .faraddr ObjData_10 + 18800
-    .faraddr ObjData_10 + 19082
-    .faraddr ObjData_10 + 19104
-    .faraddr ObjData_10 + 19126
-    .faraddr ObjData_10 + 18884
-    .faraddr ObjData_10 + 19148
-    .faraddr ObjData_10 + 19170
-    .faraddr ObjData_10 + 19192
-    .faraddr ObjData_10 + 18800
-    .faraddr ObjData_10 + 19210
-    .faraddr ObjData_10 + 19228
-    .faraddr ObjData_10 + 19250
-    .faraddr ObjData_10 + 18884
-    .faraddr ObjData_10 + 19268
-    .faraddr ObjData_10 + 19286
-    .faraddr ObjData_10 + 19312
-    .faraddr ObjData_10 + 19338
-    .faraddr ObjData_10 + 19364
-    .faraddr ObjData_10 + 19390
-    .faraddr ObjData_10 + 19416
-    .faraddr ObjData_10 + 19442
-    .faraddr ObjData_10 + 19468
-    .faraddr ObjData_10 + 19486
-    .faraddr ObjData_10 + 19504
-    .faraddr ObjData_10 + 19522
-    .faraddr ObjData_10 + 19540
-    .faraddr ObjData_10 + 19558
-    .faraddr ObjData_10 + 19576
-    .faraddr ObjData_10 + 19598
-    .faraddr ObjData_10 + 19620
-    .faraddr ObjData_10 + 19646
-    .faraddr ObjData_10 + 19672
+    .faraddr ObjData_10 + 19406
+    .faraddr ObjData_10 + 19406
+    .faraddr ObjData_10 + 19428
+    .faraddr ObjData_10 + 19450
+    .faraddr ObjData_09 + 21138
+    .faraddr ObjData_09 + 21160
+    .faraddr ObjData_10 + 19472
+    .faraddr ObjData_10 + 19490
+    .faraddr ObjData_10 + 19508
+    .faraddr ObjData_10 + 19534
+    .faraddr ObjData_10 + 19556
+    .faraddr ObjData_10 + 19574
+    .faraddr ObjData_10 + 19596
+    .faraddr ObjData_10 + 19618
+    .faraddr ObjData_10 + 19636
+    .faraddr ObjData_10 + 19654
+    .faraddr ObjData_10 + 19676
     .faraddr ObjData_10 + 19698
-    .faraddr ObjData_10 + 19724
-    .faraddr ObjData_10 + 19750
-    .faraddr ObjData_10 + 19776
-    .faraddr ObjData_10 + 19798
-    .faraddr ObjData_10 + 19824
-    .faraddr ObjData_10 + 19850
-    .faraddr ObjData_10 + 19876
-    .faraddr ObjData_10 + 19902
-    .faraddr ObjData_10 + 19928
-    .faraddr ObjData_10 + 19954
-    .faraddr ObjData_10 + 19980
-    .faraddr ObjData_10 + 20006
-    .faraddr ObjData_10 + 20032
-    .faraddr ObjData_06 + 21618
-    .faraddr ObjData_06 + 21640
-    .faraddr ObjData_10 + 19286
-    .faraddr ObjData_10 + 19540
-    .faraddr ObjData_10 + 19170
-    .faraddr ObjData_10 + 19228
-    .faraddr ObjData_10 + 20058
-    .faraddr ObjData_10 + 20100
+    .faraddr ObjData_10 + 19720
+    .faraddr ObjData_10 + 19596
+    .faraddr ObjData_10 + 19618
+    .faraddr ObjData_10 + 19746
+    .faraddr ObjData_10 + 19768
+    .faraddr ObjData_10 + 19472
+    .faraddr ObjData_10 + 19790
+    .faraddr ObjData_10 + 19812
+    .faraddr ObjData_10 + 19834
+    .faraddr ObjData_10 + 19556
+    .faraddr ObjData_10 + 19856
+    .faraddr ObjData_10 + 19878
+    .faraddr ObjData_10 + 19900
+    .faraddr ObjData_10 + 19472
+    .faraddr ObjData_10 + 19918
+    .faraddr ObjData_10 + 19936
+    .faraddr ObjData_10 + 19958
+    .faraddr ObjData_10 + 19556
+    .faraddr ObjData_10 + 19976
+    .faraddr ObjData_09 + 6490
+    .faraddr ObjData_09 + 6516
+    .faraddr ObjData_10 + 19994
+    .faraddr ObjData_10 + 20020
+    .faraddr ObjData_10 + 20046
+    .faraddr ObjData_10 + 20072
+    .faraddr ObjData_10 + 20098
+    .faraddr ObjData_10 + 20124
     .faraddr ObjData_10 + 20142
-    .faraddr ObjData_10 + 20168
-    .faraddr ObjData_10 + 20190
-    .faraddr ObjData_10 + 20216
-    .faraddr ObjData_10 + 20238
-    .faraddr ObjData_10 + 20264
-    .faraddr ObjData_10 + 20286
-    .faraddr ObjData_10 + 20316
-    .faraddr ObjData_10 + 20338
-    .faraddr ObjData_10 + 20360
-    .faraddr ObjData_10 + 20382
-    .faraddr ObjData_10 + 20404
-    .faraddr ObjData_10 + 20422
-    .faraddr ObjData_10 + 20404
-    .faraddr ObjData_10 + 20422
-    .faraddr ObjData_10 + 20440
-    .faraddr ObjData_10 + 20462
-    .faraddr ObjData_10 + 20484
-    .faraddr ObjData_10 + 20550
-    .faraddr ObjData_10 + 20564
+    .faraddr ObjData_10 + 20160
+    .faraddr ObjData_10 + 20178
+    .faraddr ObjData_10 + 20196
+    .faraddr ObjData_10 + 20214
+    .faraddr ObjData_10 + 20232
+    .faraddr ObjData_10 + 20254
+    .faraddr ObjData_10 + 20276
+    .faraddr ObjData_10 + 20302
+    .faraddr ObjData_10 + 20328
+    .faraddr ObjData_10 + 20354
+    .faraddr ObjData_10 + 20380
+    .faraddr ObjData_10 + 20406
+    .faraddr ObjData_10 + 20432
+    .faraddr ObjData_10 + 20454
+    .faraddr ObjData_10 + 20480
+    .faraddr ObjData_10 + 20506
+    .faraddr ObjData_10 + 20532
+    .faraddr ObjData_10 + 20558
+    .faraddr ObjData_10 + 20584
+    .faraddr ObjData_10 + 20610
+    .faraddr ObjData_10 + 20636
+    .faraddr ObjData_10 + 20662
+    .faraddr ObjData_10 + 20688
+    .faraddr ObjData_06 + 21818
+    .faraddr ObjData_06 + 21840
+    .faraddr ObjData_09 + 6490
+    .faraddr ObjData_10 + 20196
+    .faraddr ObjData_10 + 19878
+    .faraddr ObjData_10 + 19936
+    .faraddr ObjData_10 + 20714
+    .faraddr ObjData_10 + 20756
+    .faraddr ObjData_10 + 20798
+    .faraddr ObjData_10 + 20824
+    .faraddr ObjData_10 + 20846
+    .faraddr ObjData_10 + 20872
+    .faraddr ObjData_10 + 20894
+    .faraddr ObjData_10 + 20920
+    .faraddr ObjData_10 + 20942
+    .faraddr ObjData_10 + 20972
+    .faraddr ObjData_10 + 20994
+    .faraddr ObjData_10 + 21016
+    .faraddr ObjData_10 + 21038
+    .faraddr ObjData_10 + 21060
+    .faraddr ObjData_10 + 21078
+    .faraddr ObjData_10 + 21060
+    .faraddr ObjData_10 + 21078
+    .faraddr ObjData_10 + 21096
+    .faraddr ObjData_10 + 21118
+    .faraddr ObjData_10 + 21140
+    .faraddr ObjData_10 + 21206
+    .faraddr ObjData_10 + 21220
+    .faraddr ObjData_10 + 21246
+    .faraddr ObjData_10 + 21256
+    .faraddr ObjData_10 + 21266
+    .faraddr ObjData_10 + 21276
+    .faraddr ObjData_10 + 21294
+    .faraddr ObjData_10 + 21312
+    .faraddr ObjData_10 + 21326
+    .faraddr ObjData_10 + 21340
+    .faraddr ObjData_10 + 21354
+    .faraddr ObjData_10 + 21368
+    .faraddr ObjData_10 + 21382
+    .faraddr 0
+    .faraddr ObjData_10 + 21408
+    .faraddr ObjData_10 + 21462
     .faraddr 0
     .faraddr 0
     .faraddr 0
@@ -2714,11 +2728,6 @@ ObjLists_16:
     .faraddr 0
     .faraddr 0
     .faraddr 0
-    .faraddr ObjData_10 + 20590
-    .faraddr ObjData_10 + 20604
-    .faraddr 0
-    .faraddr ObjData_10 + 20630
-    .faraddr ObjData_10 + 20684
     .faraddr 0
     .faraddr 0
     .faraddr 0
@@ -2728,23 +2737,14 @@ ObjLists_16:
     .faraddr 0
     .faraddr 0
     .faraddr 0
+    .faraddr ObjData_10 + 21480
     .faraddr 0
-    .faraddr 0
-    .faraddr 0
-    .faraddr 0
-    .faraddr 0
-    .faraddr 0
-    .faraddr 0
-    .faraddr 0
-    .faraddr 0
-    .faraddr ObjData_10 + 20702
-    .faraddr 0
-    .faraddr ObjData_10 + 21472
-    .faraddr ObjData_10 + 21730
-    .faraddr ObjData_10 + 22244
-    .faraddr ObjData_10 + 22758
-    .faraddr ObjData_10 + 23016
-    .faraddr ObjData_10 + 21472
+    .faraddr ObjData_10 + 22266
+    .faraddr ObjData_10 + 22524
+    .faraddr ObjData_10 + 23038
+    .faraddr ObjData_10 + 23552
+    .faraddr ObjData_10 + 23810
+    .faraddr ObjData_10 + 22266
 
 ObjProfile_17:                                  ; ('stage', 10, 1)
     .faraddr ObjData_00 + 13173
@@ -2756,8 +2756,8 @@ ObjProfile_17:                                  ; ('stage', 10, 1)
     .faraddr ObjData_02 + 9612
     .faraddr ObjData_02 + 10560
     .faraddr ObjData_02 + 11765
-    .faraddr ObjData_10 + 24082                ; PH_CELLS: local id - 1 -> global id (words)
-    .faraddr ObjData_10 + 25942                ; PH_INIT: pattern cell, local id; $FFFF
+    .faraddr ObjData_10 + 24876                ; PH_CELLS: local id - 1 -> global id (words)
+    .faraddr ObjData_10 + 26832                ; PH_INIT: pattern cell, local id; $FFFF
     .faraddr ObjLists_17
     .byte 137                               ; PH_NLISTS
     .byte 0                               ; PH_NPIN
@@ -2765,148 +2765,148 @@ ObjProfile_17:                                  ; ('stage', 10, 1)
     .byte 128                              ; PH_RING
     .faraddr 0
     .faraddr 0
-    .word 929                         ; PH_NIDS
-    .faraddr ObjData_10 + 30974                ; PH_PSETS: pattern cell -> the sprite sets that name it (bit s)
+    .word 977                         ; PH_NIDS
+    .faraddr ObjData_11 + 300                ; PH_PSETS: pattern cell -> the sprite sets that name it (bit s)
     .byte 0                               ; PH_RES: every cell resident (method R)
 .global ObjProfile_17
 ObjLists_17:
-    .faraddr ObjData_10 + 27096
-    .faraddr ObjData_10 + 27096
-    .faraddr ObjData_10 + 27110
-    .faraddr ObjData_10 + 27128
-    .faraddr ObjData_10 + 27146
-    .faraddr ObjData_10 + 27160
-    .faraddr ObjData_10 + 27174
-    .faraddr ObjData_10 + 27188
-    .faraddr ObjData_10 + 27202
-    .faraddr ObjData_10 + 27216
-    .faraddr ObjData_10 + 27230
-    .faraddr ObjData_10 + 27248
-    .faraddr ObjData_10 + 27266
-    .faraddr ObjData_10 + 27284
-    .faraddr ObjData_10 + 27298
-    .faraddr ObjData_10 + 27316
-    .faraddr ObjData_10 + 27334
-    .faraddr ObjData_10 + 27352
-    .faraddr ObjData_07 + 26056
-    .faraddr ObjData_07 + 18004
-    .faraddr ObjData_10 + 27366
-    .faraddr ObjData_10 + 27384
-    .faraddr ObjData_10 + 27402
-    .faraddr ObjData_10 + 27416
-    .faraddr ObjData_10 + 27430
-    .faraddr ObjData_09 + 12388
-    .faraddr ObjData_10 + 27448
-    .faraddr ObjData_06 + 29076
-    .faraddr ObjData_10 + 27462
-    .faraddr ObjData_10 + 27484
-    .faraddr ObjData_10 + 27502
-    .faraddr ObjData_10 + 27520
-    .faraddr ObjData_10 + 27534
-    .faraddr ObjData_10 + 27552
-    .faraddr ObjData_10 + 27570
-    .faraddr ObjData_10 + 27588
-    .faraddr ObjData_10 + 27606
-    .faraddr ObjData_10 + 27632
-    .faraddr ObjData_10 + 27650
-    .faraddr ObjData_10 + 27660
-    .faraddr ObjData_10 + 27670
-    .faraddr ObjData_10 + 27684
-    .faraddr ObjData_10 + 27698
-    .faraddr ObjData_10 + 27712
-    .faraddr ObjData_09 + 5298
-    .faraddr ObjData_10 + 27726
-    .faraddr ObjData_10 + 27740
-    .faraddr ObjData_10 + 27754
-    .faraddr ObjData_10 + 27768
-    .faraddr ObjData_10 + 27786
-    .faraddr ObjData_10 + 27808
-    .faraddr ObjData_10 + 27830
-    .faraddr ObjData_10 + 27588
-    .faraddr ObjData_10 + 27856
-    .faraddr ObjData_10 + 27878
-    .faraddr ObjData_10 + 27900
-    .faraddr ObjData_10 + 27922
-    .faraddr ObjData_10 + 27936
-    .faraddr ObjData_10 + 27950
-    .faraddr ObjData_10 + 27960
-    .faraddr ObjData_10 + 27994
-    .faraddr ObjData_10 + 28008
-    .faraddr ObjData_10 + 28018
-    .faraddr ObjData_10 + 28028
-    .faraddr ObjData_10 + 28038
-    .faraddr ObjData_10 + 28060
-    .faraddr ObjData_10 + 28082
+    .faraddr ObjData_10 + 28090
+    .faraddr ObjData_10 + 28090
     .faraddr ObjData_10 + 28104
-    .faraddr ObjData_10 + 28126
-    .faraddr ObjData_10 + 28148
-    .faraddr ObjData_10 + 28162
-    .faraddr ObjData_10 + 28162
-    .faraddr ObjData_10 + 28188
-    .faraddr ObjData_10 + 27484
-    .faraddr ObjData_10 + 27552
-    .faraddr ObjData_10 + 28188
-    .faraddr ObjData_10 + 28250
-    .faraddr ObjData_10 + 28188
-    .faraddr ObjData_10 + 28188
-    .faraddr ObjData_10 + 28188
-    .faraddr ObjData_10 + 28188
-    .faraddr ObjData_10 + 28188
-    .faraddr ObjData_10 + 28188
-    .faraddr ObjData_10 + 28316
-    .faraddr ObjData_10 + 28354
-    .faraddr ObjData_10 + 28188
-    .faraddr ObjData_10 + 28188
-    .faraddr ObjData_10 + 28188
-    .faraddr ObjData_10 + 28188
-    .faraddr ObjData_10 + 28188
-    .faraddr ObjData_10 + 28188
-    .faraddr ObjData_10 + 28188
-    .faraddr ObjData_10 + 28188
-    .faraddr ObjData_10 + 28188
-    .faraddr ObjData_10 + 28420
-    .faraddr ObjData_10 + 28188
-    .faraddr ObjData_10 + 28486
-    .faraddr 0
-    .faraddr 0
-    .faraddr 0
-    .faraddr 0
-    .faraddr 0
-    .faraddr 0
-    .faraddr 0
-    .faraddr 0
-    .faraddr 0
-    .faraddr ObjData_10 + 28188
-    .faraddr ObjData_10 + 28188
-    .faraddr 0
-    .faraddr ObjData_10 + 28552
-    .faraddr 0
-    .faraddr 0
-    .faraddr 0
-    .faraddr 0
-    .faraddr 0
-    .faraddr 0
-    .faraddr 0
-    .faraddr 0
-    .faraddr 0
-    .faraddr 0
-    .faraddr 0
-    .faraddr 0
-    .faraddr 0
-    .faraddr 0
-    .faraddr 0
-    .faraddr 0
-    .faraddr 0
-    .faraddr 0
-    .faraddr 0
-    .faraddr ObjData_10 + 28618
-    .faraddr 0
+    .faraddr ObjData_10 + 28122
+    .faraddr ObjData_10 + 28140
+    .faraddr ObjData_10 + 28154
+    .faraddr ObjData_10 + 28168
+    .faraddr ObjData_10 + 28182
+    .faraddr ObjData_10 + 28196
+    .faraddr ObjData_10 + 28210
+    .faraddr ObjData_10 + 28224
+    .faraddr ObjData_10 + 28242
+    .faraddr ObjData_10 + 28260
+    .faraddr ObjData_08 + 29898
+    .faraddr ObjData_10 + 28278
+    .faraddr ObjData_10 + 28296
+    .faraddr ObjData_10 + 28314
+    .faraddr ObjData_10 + 28332
+    .faraddr ObjData_07 + 27540
+    .faraddr ObjData_10 + 28346
+    .faraddr ObjData_10 + 28364
+    .faraddr ObjData_10 + 28382
+    .faraddr ObjData_10 + 28400
+    .faraddr ObjData_10 + 28414
+    .faraddr ObjData_10 + 28428
+    .faraddr ObjData_10 + 28446
+    .faraddr ObjData_10 + 28460
+    .faraddr ObjData_10 + 28474
+    .faraddr ObjData_10 + 28488
+    .faraddr ObjData_10 + 28510
+    .faraddr ObjData_10 + 28528
+    .faraddr ObjData_10 + 28546
+    .faraddr ObjData_10 + 28560
+    .faraddr ObjData_09 + 13920
+    .faraddr ObjData_10 + 28578
+    .faraddr ObjData_10 + 28596
+    .faraddr ObjData_10 + 28614
+    .faraddr ObjData_10 + 28640
+    .faraddr ObjData_10 + 28658
+    .faraddr ObjData_10 + 28668
+    .faraddr ObjData_10 + 28678
+    .faraddr ObjData_10 + 28692
+    .faraddr ObjData_10 + 28706
+    .faraddr ObjData_10 + 28720
+    .faraddr ObjData_10 + 28734
+    .faraddr ObjData_10 + 28760
+    .faraddr ObjData_10 + 28774
+    .faraddr ObjData_10 + 28788
+    .faraddr ObjData_10 + 28802
+    .faraddr ObjData_10 + 28820
+    .faraddr ObjData_10 + 28842
+    .faraddr ObjData_10 + 28864
+    .faraddr ObjData_10 + 28596
+    .faraddr ObjData_10 + 28890
+    .faraddr ObjData_10 + 28912
+    .faraddr ObjData_10 + 28934
+    .faraddr ObjData_10 + 28956
+    .faraddr ObjData_10 + 28970
+    .faraddr ObjData_10 + 28984
+    .faraddr ObjData_10 + 28994
+    .faraddr ObjData_10 + 29028
+    .faraddr ObjData_10 + 29042
+    .faraddr ObjData_10 + 29052
+    .faraddr ObjData_10 + 29062
+    .faraddr ObjData_10 + 29072
+    .faraddr ObjData_10 + 29094
+    .faraddr ObjData_10 + 29116
+    .faraddr ObjData_10 + 29138
+    .faraddr ObjData_10 + 29160
+    .faraddr ObjData_10 + 29182
+    .faraddr ObjData_10 + 29196
+    .faraddr ObjData_10 + 29196
+    .faraddr ObjData_10 + 29222
+    .faraddr ObjData_10 + 28510
+    .faraddr ObjData_09 + 13920
+    .faraddr ObjData_10 + 29222
+    .faraddr ObjData_10 + 29284
+    .faraddr ObjData_10 + 29222
+    .faraddr ObjData_10 + 29222
+    .faraddr ObjData_10 + 29222
+    .faraddr ObjData_10 + 29222
+    .faraddr ObjData_10 + 29222
+    .faraddr ObjData_10 + 29222
+    .faraddr ObjData_10 + 29350
     .faraddr ObjData_10 + 29388
-    .faraddr ObjData_10 + 29646
-    .faraddr ObjData_10 + 30160
-    .faraddr ObjData_10 + 30674
-    .faraddr ObjData_10 + 30932
-    .faraddr ObjData_10 + 29388
+    .faraddr ObjData_10 + 29222
+    .faraddr ObjData_10 + 29222
+    .faraddr ObjData_10 + 29222
+    .faraddr ObjData_10 + 29222
+    .faraddr ObjData_10 + 29222
+    .faraddr ObjData_10 + 29222
+    .faraddr ObjData_10 + 29222
+    .faraddr ObjData_10 + 29222
+    .faraddr ObjData_10 + 29222
+    .faraddr ObjData_10 + 29454
+    .faraddr ObjData_10 + 29222
+    .faraddr ObjData_10 + 29520
+    .faraddr ObjData_09 + 22618
+    .faraddr ObjData_09 + 22628
+    .faraddr ObjData_06 + 22070
+    .faraddr ObjData_10 + 29586
+    .faraddr ObjData_10 + 29604
+    .faraddr ObjData_10 + 29622
+    .faraddr ObjData_10 + 29636
+    .faraddr ObjData_10 + 29650
+    .faraddr ObjData_10 + 29664
+    .faraddr ObjData_10 + 29222
+    .faraddr ObjData_10 + 29222
+    .faraddr 0
+    .faraddr ObjData_10 + 29678
+    .faraddr 0
+    .faraddr 0
+    .faraddr 0
+    .faraddr 0
+    .faraddr 0
+    .faraddr 0
+    .faraddr 0
+    .faraddr 0
+    .faraddr 0
+    .faraddr 0
+    .faraddr 0
+    .faraddr 0
+    .faraddr 0
+    .faraddr 0
+    .faraddr 0
+    .faraddr 0
+    .faraddr 0
+    .faraddr 0
+    .faraddr 0
+    .faraddr ObjData_10 + 29744
+    .faraddr 0
+    .faraddr ObjData_10 + 30530
+    .faraddr ObjData_10 + 30788
+    .faraddr ObjData_10 + 31302
+    .faraddr ObjData_11 + 0
+    .faraddr ObjData_11 + 258
+    .faraddr ObjData_10 + 30530
 
 ObjProfile_18:                                  ; ('stage', 11, 0)
     .faraddr ObjData_00 + 0
@@ -2918,8 +2918,8 @@ ObjProfile_18:                                  ; ('stage', 11, 0)
     .faraddr ObjData_02 + 16762
     .faraddr ObjData_02 + 16810
     .faraddr ObjData_02 + 20727
-    .faraddr ObjData_11 + 0                ; PH_CELLS: local id - 1 -> global id (words)
-    .faraddr ObjData_11 + 1832                ; PH_INIT: pattern cell, local id; $FFFF
+    .faraddr ObjData_11 + 1324                ; PH_CELLS: local id - 1 -> global id (words)
+    .faraddr ObjData_11 + 3236                ; PH_INIT: pattern cell, local id; $FFFF
     .faraddr ObjLists_18
     .byte 133                               ; PH_NLISTS
     .byte 0                               ; PH_NPIN
@@ -2927,108 +2927,122 @@ ObjProfile_18:                                  ; ('stage', 11, 0)
     .byte 128                              ; PH_RING
     .faraddr 0
     .faraddr 0
-    .word 915                         ; PH_NIDS
-    .faraddr ObjData_11 + 4960                ; PH_PSETS: pattern cell -> the sprite sets that name it (bit s)
+    .word 955                         ; PH_NIDS
+    .faraddr ObjData_11 + 8388                ; PH_PSETS: pattern cell -> the sprite sets that name it (bit s)
     .byte 0                               ; PH_RES: every cell resident (method R)
 .global ObjProfile_18
 ObjLists_18:
-    .faraddr ObjData_09 + 18994
-    .faraddr ObjData_09 + 18994
-    .faraddr ObjData_09 + 19016
-    .faraddr ObjData_09 + 19038
-    .faraddr ObjData_09 + 19060
-    .faraddr ObjData_08 + 19692
-    .faraddr ObjData_09 + 19082
-    .faraddr ObjData_09 + 19100
-    .faraddr ObjData_08 + 3618
-    .faraddr ObjData_09 + 19118
-    .faraddr ObjData_09 + 19140
-    .faraddr ObjData_09 + 19158
-    .faraddr ObjData_09 + 19180
-    .faraddr ObjData_09 + 19202
-    .faraddr ObjData_09 + 19220
-    .faraddr ObjData_09 + 19238
-    .faraddr ObjData_09 + 19260
-    .faraddr ObjData_09 + 19282
-    .faraddr ObjData_09 + 19304
-    .faraddr ObjData_09 + 19180
-    .faraddr ObjData_09 + 19202
-    .faraddr ObjData_09 + 19330
-    .faraddr ObjData_09 + 19352
-    .faraddr ObjData_09 + 19082
-    .faraddr ObjData_09 + 19374
-    .faraddr ObjData_09 + 19396
-    .faraddr ObjData_09 + 19418
-    .faraddr ObjData_09 + 19140
-    .faraddr ObjData_09 + 19440
-    .faraddr ObjData_09 + 19462
-    .faraddr ObjData_09 + 19484
-    .faraddr ObjData_09 + 19082
-    .faraddr ObjData_09 + 19502
-    .faraddr ObjData_09 + 19520
-    .faraddr ObjData_09 + 19542
-    .faraddr ObjData_09 + 19140
-    .faraddr ObjData_09 + 19560
-    .faraddr ObjData_09 + 19578
-    .faraddr ObjData_06 + 20522
-    .faraddr ObjData_06 + 20548
-    .faraddr ObjData_06 + 20574
-    .faraddr ObjData_06 + 20600
-    .faraddr ObjData_09 + 19604
-    .faraddr ObjData_09 + 19630
-    .faraddr ObjData_09 + 19656
-    .faraddr ObjData_09 + 19674
-    .faraddr ObjData_09 + 19692
-    .faraddr ObjData_09 + 19710
-    .faraddr ObjData_09 + 19728
-    .faraddr ObjData_09 + 19746
-    .faraddr ObjData_09 + 19764
-    .faraddr ObjData_09 + 19786
-    .faraddr ObjData_09 + 19808
-    .faraddr ObjData_09 + 19834
-    .faraddr ObjData_09 + 19860
-    .faraddr ObjData_09 + 19886
-    .faraddr ObjData_09 + 19912
-    .faraddr ObjData_09 + 19938
-    .faraddr ObjData_09 + 19964
-    .faraddr ObjData_09 + 19986
-    .faraddr ObjData_09 + 20012
-    .faraddr ObjData_09 + 20038
-    .faraddr ObjData_09 + 20064
-    .faraddr ObjData_09 + 20090
-    .faraddr ObjData_09 + 20116
-    .faraddr ObjData_09 + 20142
-    .faraddr ObjData_09 + 20168
-    .faraddr ObjData_09 + 20194
-    .faraddr ObjData_09 + 20220
-    .faraddr ObjData_09 + 20246
-    .faraddr ObjData_08 + 20990
-    .faraddr ObjData_09 + 19578
-    .faraddr ObjData_09 + 19728
-    .faraddr ObjData_09 + 19462
-    .faraddr ObjData_09 + 19520
-    .faraddr ObjData_09 + 20268
-    .faraddr ObjData_09 + 20310
-    .faraddr ObjData_09 + 20352
-    .faraddr ObjData_09 + 20378
-    .faraddr ObjData_09 + 20400
-    .faraddr ObjData_09 + 20426
-    .faraddr ObjData_09 + 20448
-    .faraddr ObjData_09 + 20474
-    .faraddr ObjData_09 + 20496
-    .faraddr ObjData_09 + 20526
-    .faraddr ObjData_07 + 5410
-    .faraddr ObjData_09 + 20548
-    .faraddr ObjData_09 + 20570
-    .faraddr ObjData_09 + 20592
-    .faraddr ObjData_09 + 20610
-    .faraddr ObjData_09 + 20592
-    .faraddr ObjData_09 + 20610
-    .faraddr ObjData_09 + 20628
-    .faraddr ObjData_09 + 20650
-    .faraddr ObjData_09 + 20672
-    .faraddr ObjData_09 + 20738
-    .faraddr ObjData_09 + 20752
+    .faraddr ObjData_11 + 4218
+    .faraddr ObjData_11 + 4218
+    .faraddr ObjData_09 + 20776
+    .faraddr ObjData_09 + 20798
+    .faraddr ObjData_09 + 20820
+    .faraddr ObjData_09 + 20842
+    .faraddr ObjData_11 + 4240
+    .faraddr ObjData_11 + 4258
+    .faraddr ObjData_11 + 4276
+    .faraddr ObjData_11 + 4302
+    .faraddr ObjData_11 + 4324
+    .faraddr ObjData_11 + 4342
+    .faraddr ObjData_11 + 4364
+    .faraddr ObjData_11 + 4386
+    .faraddr ObjData_11 + 4404
+    .faraddr ObjData_08 + 20548
+    .faraddr ObjData_11 + 4422
+    .faraddr ObjData_11 + 4444
+    .faraddr ObjData_11 + 4466
+    .faraddr ObjData_11 + 4364
+    .faraddr ObjData_11 + 4386
+    .faraddr ObjData_11 + 4492
+    .faraddr ObjData_10 + 19450
+    .faraddr ObjData_11 + 4240
+    .faraddr ObjData_09 + 21138
+    .faraddr ObjData_11 + 4514
+    .faraddr ObjData_11 + 4536
+    .faraddr ObjData_11 + 4324
+    .faraddr ObjData_11 + 4558
+    .faraddr ObjData_11 + 4580
+    .faraddr ObjData_11 + 4602
+    .faraddr ObjData_11 + 4240
+    .faraddr ObjData_11 + 4620
+    .faraddr ObjData_11 + 4638
+    .faraddr ObjData_11 + 4660
+    .faraddr ObjData_11 + 4324
+    .faraddr ObjData_11 + 4678
+    .faraddr ObjData_11 + 4696
+    .faraddr ObjData_11 + 4722
+    .faraddr ObjData_11 + 4748
+    .faraddr ObjData_07 + 12534
+    .faraddr ObjData_11 + 4774
+    .faraddr ObjData_11 + 4800
+    .faraddr ObjData_11 + 4826
+    .faraddr ObjData_11 + 4852
+    .faraddr ObjData_11 + 4870
+    .faraddr ObjData_11 + 4888
+    .faraddr ObjData_11 + 4906
+    .faraddr ObjData_07 + 27842
+    .faraddr ObjData_11 + 4924
+    .faraddr ObjData_11 + 4942
+    .faraddr ObjData_11 + 4964
+    .faraddr ObjData_11 + 4986
+    .faraddr ObjData_11 + 5012
+    .faraddr ObjData_11 + 5038
+    .faraddr ObjData_11 + 5064
+    .faraddr ObjData_11 + 5090
+    .faraddr ObjData_11 + 5116
+    .faraddr ObjData_11 + 5142
+    .faraddr ObjData_11 + 5164
+    .faraddr ObjData_11 + 5190
+    .faraddr ObjData_11 + 5216
+    .faraddr ObjData_11 + 5242
+    .faraddr ObjData_11 + 5268
+    .faraddr ObjData_11 + 5294
+    .faraddr ObjData_11 + 5320
+    .faraddr ObjData_11 + 5346
+    .faraddr ObjData_11 + 5372
+    .faraddr ObjData_11 + 5398
+    .faraddr ObjData_11 + 5424
+    .faraddr ObjData_09 + 22032
+    .faraddr ObjData_11 + 4696
+    .faraddr ObjData_07 + 27842
+    .faraddr ObjData_11 + 4580
+    .faraddr ObjData_11 + 4638
+    .faraddr ObjData_11 + 5446
+    .faraddr ObjData_11 + 5488
+    .faraddr ObjData_11 + 5530
+    .faraddr ObjData_11 + 5556
+    .faraddr ObjData_11 + 5578
+    .faraddr ObjData_11 + 5604
+    .faraddr ObjData_11 + 5626
+    .faraddr ObjData_11 + 5652
+    .faraddr ObjData_11 + 5674
+    .faraddr ObjData_11 + 5704
+    .faraddr ObjData_11 + 5726
+    .faraddr ObjData_09 + 22356
+    .faraddr ObjData_11 + 5748
+    .faraddr ObjData_11 + 5770
+    .faraddr ObjData_11 + 5788
+    .faraddr ObjData_11 + 5770
+    .faraddr ObjData_11 + 5788
+    .faraddr ObjData_11 + 5806
+    .faraddr ObjData_11 + 5828
+    .faraddr ObjData_11 + 5850
+    .faraddr ObjData_11 + 5916
+    .faraddr ObjData_11 + 5930
+    .faraddr ObjData_11 + 5956
+    .faraddr ObjData_11 + 5966
+    .faraddr ObjData_11 + 5976
+    .faraddr ObjData_11 + 5986
+    .faraddr ObjData_11 + 6004
+    .faraddr ObjData_09 + 22674
+    .faraddr ObjData_11 + 6022
+    .faraddr ObjData_11 + 6036
+    .faraddr ObjData_11 + 6050
+    .faraddr ObjData_11 + 6064
+    .faraddr ObjData_11 + 6078
+    .faraddr 0
+    .faraddr ObjData_11 + 6104
+    .faraddr ObjData_10 + 21078
     .faraddr 0
     .faraddr 0
     .faraddr 0
@@ -3038,11 +3052,6 @@ ObjLists_18:
     .faraddr 0
     .faraddr 0
     .faraddr 0
-    .faraddr ObjData_09 + 20778
-    .faraddr ObjData_09 + 20792
-    .faraddr 0
-    .faraddr ObjData_09 + 20818
-    .faraddr ObjData_09 + 20872
     .faraddr 0
     .faraddr 0
     .faraddr 0
@@ -3051,20 +3060,11 @@ ObjLists_18:
     .faraddr 0
     .faraddr 0
     .faraddr 0
-    .faraddr 0
-    .faraddr 0
-    .faraddr 0
-    .faraddr 0
-    .faraddr 0
-    .faraddr 0
-    .faraddr 0
-    .faraddr 0
-    .faraddr 0
-    .faraddr ObjData_11 + 2730
-    .faraddr ObjData_11 + 2796
-    .faraddr ObjData_11 + 3374
-    .faraddr ObjData_11 + 3824
-    .faraddr ObjData_11 + 4318
+    .faraddr ObjData_11 + 6158
+    .faraddr ObjData_11 + 6224
+    .faraddr ObjData_11 + 6802
+    .faraddr ObjData_11 + 7252
+    .faraddr ObjData_11 + 7746
 
 ObjProfile_19:                                  ; ('stage', 11, 1)
     .faraddr ObjData_00 + 13173
@@ -3076,8 +3076,8 @@ ObjProfile_19:                                  ; ('stage', 11, 1)
     .faraddr ObjData_02 + 16762
     .faraddr ObjData_02 + 16810
     .faraddr ObjData_02 + 20727
-    .faraddr ObjData_11 + 5984                ; PH_CELLS: local id - 1 -> global id (words)
-    .faraddr ObjData_11 + 7670                ; PH_INIT: pattern cell, local id; $FFFF
+    .faraddr ObjData_11 + 9412                ; PH_CELLS: local id - 1 -> global id (words)
+    .faraddr ObjData_11 + 11176                ; PH_INIT: pattern cell, local id; $FFFF
     .faraddr ObjLists_19
     .byte 133                               ; PH_NLISTS
     .byte 0                               ; PH_NPIN
@@ -3085,108 +3085,121 @@ ObjProfile_19:                                  ; ('stage', 11, 1)
     .byte 128                              ; PH_RING
     .faraddr 0
     .faraddr 0
-    .word 842                         ; PH_NIDS
-    .faraddr ObjData_11 + 12220                ; PH_PSETS: pattern cell -> the sprite sets that name it (bit s)
+    .word 881                         ; PH_NIDS
+    .faraddr ObjData_11 + 15938                ; PH_PSETS: pattern cell -> the sprite sets that name it (bit s)
     .byte 0                               ; PH_RES: every cell resident (method R)
 .global ObjProfile_19
 ObjLists_19:
-    .faraddr ObjData_11 + 8560
-    .faraddr ObjData_11 + 8560
-    .faraddr ObjData_11 + 8574
-    .faraddr ObjData_11 + 8592
-    .faraddr ObjData_11 + 8610
-    .faraddr ObjData_11 + 8624
-    .faraddr ObjData_11 + 8638
-    .faraddr ObjData_11 + 8652
-    .faraddr ObjData_11 + 8666
-    .faraddr ObjData_11 + 8680
-    .faraddr ObjData_11 + 8694
-    .faraddr ObjData_11 + 8712
-    .faraddr ObjData_11 + 8730
-    .faraddr ObjData_11 + 8748
-    .faraddr ObjData_11 + 8762
-    .faraddr ObjData_11 + 8780
-    .faraddr ObjData_11 + 8798
-    .faraddr ObjData_11 + 8816
-    .faraddr ObjData_08 + 12016
-    .faraddr ObjData_08 + 12030
-    .faraddr ObjData_11 + 8830
-    .faraddr ObjData_11 + 8848
-    .faraddr ObjData_11 + 8866
-    .faraddr ObjData_11 + 8880
-    .faraddr ObjData_11 + 8894
-    .faraddr ObjData_11 + 8912
-    .faraddr ObjData_07 + 25832
-    .faraddr ObjData_11 + 8926
-    .faraddr ObjData_11 + 8940
-    .faraddr ObjData_11 + 8962
-    .faraddr ObjData_11 + 8980
-    .faraddr ObjData_11 + 8998
-    .faraddr ObjData_11 + 9012
-    .faraddr ObjData_08 + 3820
-    .faraddr ObjData_08 + 3838
-    .faraddr ObjData_11 + 9030
-    .faraddr ObjData_11 + 9048
-    .faraddr ObjData_11 + 9074
-    .faraddr ObjData_09 + 26978
-    .faraddr ObjData_11 + 9092
-    .faraddr ObjData_11 + 9102
-    .faraddr ObjData_11 + 9116
-    .faraddr ObjData_11 + 9130
-    .faraddr ObjData_11 + 9144
-    .faraddr ObjData_11 + 9158
-    .faraddr ObjData_11 + 9184
-    .faraddr ObjData_11 + 9198
-    .faraddr ObjData_11 + 9212
-    .faraddr ObjData_11 + 9226
-    .faraddr ObjData_11 + 9244
-    .faraddr ObjData_11 + 9266
-    .faraddr ObjData_11 + 9288
-    .faraddr ObjData_11 + 9030
-    .faraddr ObjData_11 + 9314
-    .faraddr ObjData_11 + 9336
-    .faraddr ObjData_11 + 9358
-    .faraddr ObjData_11 + 9380
-    .faraddr ObjData_11 + 9394
-    .faraddr ObjData_11 + 9408
-    .faraddr ObjData_11 + 9418
-    .faraddr ObjData_11 + 9452
-    .faraddr ObjData_09 + 27304
-    .faraddr ObjData_09 + 27314
-    .faraddr ObjData_11 + 9466
-    .faraddr ObjData_11 + 9476
-    .faraddr ObjData_11 + 9498
-    .faraddr ObjData_11 + 9520
-    .faraddr ObjData_11 + 9542
-    .faraddr ObjData_11 + 9564
-    .faraddr ObjData_11 + 9586
-    .faraddr ObjData_11 + 9600
-    .faraddr ObjData_11 + 9600
-    .faraddr ObjData_11 + 9626
-    .faraddr ObjData_11 + 8962
-    .faraddr ObjData_08 + 3820
-    .faraddr ObjData_11 + 9626
-    .faraddr ObjData_11 + 9688
-    .faraddr ObjData_11 + 9626
-    .faraddr ObjData_11 + 9626
-    .faraddr ObjData_11 + 9626
-    .faraddr ObjData_11 + 9626
-    .faraddr ObjData_11 + 9626
-    .faraddr ObjData_11 + 9626
-    .faraddr ObjData_11 + 9754
-    .faraddr ObjData_11 + 9792
-    .faraddr ObjData_11 + 9626
-    .faraddr ObjData_11 + 9626
-    .faraddr ObjData_11 + 9626
-    .faraddr ObjData_11 + 9626
-    .faraddr ObjData_11 + 9626
-    .faraddr ObjData_11 + 9626
-    .faraddr ObjData_11 + 9626
-    .faraddr ObjData_11 + 9626
-    .faraddr ObjData_11 + 9626
-    .faraddr ObjData_11 + 9858
-    .faraddr ObjData_11 + 9626
-    .faraddr ObjData_07 + 12258
+    .faraddr ObjData_11 + 12150
+    .faraddr ObjData_11 + 12150
+    .faraddr ObjData_11 + 12164
+    .faraddr ObjData_11 + 12182
+    .faraddr ObjData_11 + 12200
+    .faraddr ObjData_11 + 12214
+    .faraddr ObjData_11 + 12228
+    .faraddr ObjData_11 + 12242
+    .faraddr ObjData_11 + 12256
+    .faraddr ObjData_11 + 12270
+    .faraddr ObjData_11 + 12284
+    .faraddr ObjData_11 + 12302
+    .faraddr ObjData_11 + 12320
+    .faraddr ObjData_11 + 12338
+    .faraddr ObjData_11 + 12352
+    .faraddr ObjData_11 + 12370
+    .faraddr ObjData_11 + 12388
+    .faraddr ObjData_11 + 12406
+    .faraddr ObjData_11 + 12420
+    .faraddr ObjData_11 + 12434
+    .faraddr ObjData_11 + 12452
+    .faraddr ObjData_11 + 12470
+    .faraddr ObjData_11 + 12488
+    .faraddr ObjData_11 + 12502
+    .faraddr ObjData_11 + 12516
+    .faraddr ObjData_11 + 12534
+    .faraddr ObjData_11 + 12548
+    .faraddr ObjData_11 + 12562
+    .faraddr ObjData_11 + 12576
+    .faraddr ObjData_11 + 12598
+    .faraddr ObjData_11 + 12616
+    .faraddr ObjData_11 + 12634
+    .faraddr ObjData_06 + 20346
+    .faraddr ObjData_06 + 20364
+    .faraddr ObjData_08 + 3978
+    .faraddr ObjData_11 + 12648
+    .faraddr ObjData_11 + 12666
+    .faraddr ObjData_07 + 4710
+    .faraddr ObjData_11 + 12692
+    .faraddr ObjData_11 + 12702
+    .faraddr ObjData_11 + 12712
+    .faraddr ObjData_07 + 27540
+    .faraddr ObjData_11 + 12726
+    .faraddr ObjData_11 + 12740
+    .faraddr ObjData_07 + 4812
+    .faraddr ObjData_11 + 12754
+    .faraddr ObjData_11 + 12768
+    .faraddr ObjData_11 + 12782
+    .faraddr ObjData_07 + 12440
+    .faraddr ObjData_11 + 12796
+    .faraddr ObjData_11 + 12818
+    .faraddr ObjData_11 + 12840
+    .faraddr ObjData_11 + 12648
+    .faraddr ObjData_11 + 12866
+    .faraddr ObjData_11 + 12888
+    .faraddr ObjData_11 + 12910
+    .faraddr ObjData_11 + 12932
+    .faraddr ObjData_11 + 12946
+    .faraddr ObjData_11 + 12960
+    .faraddr ObjData_11 + 12970
+    .faraddr ObjData_11 + 13004
+    .faraddr ObjData_11 + 13018
+    .faraddr ObjData_11 + 13028
+    .faraddr ObjData_11 + 13038
+    .faraddr ObjData_11 + 13048
+    .faraddr ObjData_11 + 13070
+    .faraddr ObjData_11 + 13092
+    .faraddr ObjData_11 + 13114
+    .faraddr ObjData_11 + 13136
+    .faraddr ObjData_11 + 13158
+    .faraddr ObjData_11 + 13172
+    .faraddr ObjData_11 + 13172
+    .faraddr ObjData_11 + 13198
+    .faraddr ObjData_11 + 12598
+    .faraddr ObjData_06 + 20364
+    .faraddr ObjData_11 + 13198
+    .faraddr ObjData_11 + 13260
+    .faraddr ObjData_11 + 13198
+    .faraddr ObjData_11 + 13198
+    .faraddr ObjData_11 + 13198
+    .faraddr ObjData_11 + 13198
+    .faraddr ObjData_11 + 13198
+    .faraddr ObjData_11 + 13198
+    .faraddr ObjData_11 + 13326
+    .faraddr ObjData_11 + 13364
+    .faraddr ObjData_11 + 13198
+    .faraddr ObjData_11 + 13198
+    .faraddr ObjData_11 + 13198
+    .faraddr ObjData_11 + 13198
+    .faraddr ObjData_11 + 13198
+    .faraddr ObjData_11 + 13198
+    .faraddr ObjData_11 + 13198
+    .faraddr ObjData_11 + 13198
+    .faraddr ObjData_11 + 13198
+    .faraddr ObjData_11 + 13430
+    .faraddr ObjData_11 + 13198
+    .faraddr ObjData_11 + 13496
+    .faraddr ObjData_11 + 13562
+    .faraddr ObjData_11 + 13572
+    .faraddr ObjData_11 + 13582
+    .faraddr ObjData_11 + 13592
+    .faraddr ObjData_11 + 13610
+    .faraddr ObjData_09 + 28570
+    .faraddr ObjData_11 + 13628
+    .faraddr ObjData_06 + 30456
+    .faraddr ObjData_06 + 30470
+    .faraddr ObjData_11 + 13198
+    .faraddr ObjData_11 + 13198
+    .faraddr 0
+    .faraddr ObjData_11 + 13642
     .faraddr 0
     .faraddr 0
     .faraddr 0
@@ -3196,10 +3209,6 @@ ObjLists_19:
     .faraddr 0
     .faraddr 0
     .faraddr 0
-    .faraddr ObjData_11 + 9626
-    .faraddr ObjData_11 + 9626
-    .faraddr 0
-    .faraddr ObjData_11 + 9924
     .faraddr 0
     .faraddr 0
     .faraddr 0
@@ -3209,20 +3218,11 @@ ObjLists_19:
     .faraddr 0
     .faraddr 0
     .faraddr 0
-    .faraddr 0
-    .faraddr 0
-    .faraddr 0
-    .faraddr 0
-    .faraddr 0
-    .faraddr 0
-    .faraddr 0
-    .faraddr 0
-    .faraddr 0
-    .faraddr ObjData_11 + 9990
-    .faraddr ObjData_11 + 10056
-    .faraddr ObjData_11 + 10634
-    .faraddr ObjData_11 + 11084
-    .faraddr ObjData_11 + 11578
+    .faraddr ObjData_11 + 13708
+    .faraddr ObjData_11 + 13774
+    .faraddr ObjData_11 + 14352
+    .faraddr ObjData_11 + 14802
+    .faraddr ObjData_11 + 15296
 
 ObjProfile_20:                                  ; ('stage', 12, 0)
     .faraddr ObjData_00 + 0
@@ -3234,8 +3234,8 @@ ObjProfile_20:                                  ; ('stage', 12, 0)
     .faraddr ObjData_02 + 29246
     .faraddr ObjData_02 + 29301
     .faraddr ObjData_03 + 0
-    .faraddr ObjData_11 + 13244                ; PH_CELLS: local id - 1 -> global id (words)
-    .faraddr ObjData_11 + 15476                ; PH_INIT: pattern cell, local id; $FFFF
+    .faraddr ObjData_11 + 16962                ; PH_CELLS: local id - 1 -> global id (words)
+    .faraddr ObjData_11 + 19272                ; PH_INIT: pattern cell, local id; $FFFF
     .faraddr ObjLists_20
     .byte 170                               ; PH_NLISTS
     .byte 0                               ; PH_NPIN
@@ -3243,108 +3243,122 @@ ObjProfile_20:                                  ; ('stage', 12, 0)
     .byte 128                              ; PH_RING
     .faraddr 0
     .faraddr 0
-    .word 1115                         ; PH_NIDS
-    .faraddr ObjData_11 + 21134                ; PH_PSETS: pattern cell -> the sprite sets that name it (bit s)
+    .word 1154                         ; PH_NIDS
+    .faraddr ObjData_11 + 25192                ; PH_PSETS: pattern cell -> the sprite sets that name it (bit s)
     .byte 0                               ; PH_RES: every cell resident (method R)
 .global ObjProfile_20
 ObjLists_20:
-    .faraddr ObjData_11 + 16690
-    .faraddr ObjData_11 + 16690
-    .faraddr ObjData_11 + 16712
-    .faraddr ObjData_11 + 16734
-    .faraddr ObjData_08 + 3252
-    .faraddr ObjData_11 + 16756
-    .faraddr ObjData_11 + 16778
-    .faraddr ObjData_11 + 16796
-    .faraddr ObjData_11 + 16814
-    .faraddr ObjData_11 + 16840
-    .faraddr ObjData_11 + 16862
-    .faraddr ObjData_11 + 16880
-    .faraddr ObjData_11 + 16902
-    .faraddr ObjData_11 + 16924
-    .faraddr ObjData_06 + 28502
-    .faraddr ObjData_09 + 19060
-    .faraddr ObjData_11 + 16942
-    .faraddr ObjData_11 + 16964
-    .faraddr ObjData_08 + 3592
-    .faraddr ObjData_11 + 16902
-    .faraddr ObjData_11 + 16924
-    .faraddr ObjData_11 + 16986
-    .faraddr ObjData_07 + 17730
-    .faraddr ObjData_11 + 16778
-    .faraddr ObjData_07 + 17752
-    .faraddr ObjData_11 + 17008
-    .faraddr ObjData_11 + 17030
-    .faraddr ObjData_11 + 16862
-    .faraddr ObjData_11 + 17052
-    .faraddr ObjData_11 + 17074
-    .faraddr ObjData_11 + 17096
-    .faraddr ObjData_11 + 16778
-    .faraddr ObjData_11 + 17114
-    .faraddr ObjData_11 + 17132
-    .faraddr ObjData_11 + 17154
-    .faraddr ObjData_11 + 16862
-    .faraddr ObjData_11 + 17172
-    .faraddr ObjData_09 + 19304
-    .faraddr ObjData_06 + 20248
-    .faraddr ObjData_09 + 4838
-    .faraddr ObjData_08 + 20064
-    .faraddr ObjData_08 + 20090
-    .faraddr ObjData_11 + 17190
-    .faraddr ObjData_11 + 17216
-    .faraddr ObjData_11 + 17242
-    .faraddr ObjData_11 + 17260
-    .faraddr ObjData_11 + 17278
-    .faraddr ObjData_11 + 17296
-    .faraddr ObjData_11 + 17314
-    .faraddr ObjData_11 + 17332
-    .faraddr ObjData_11 + 17350
-    .faraddr ObjData_11 + 17372
-    .faraddr ObjData_11 + 17394
-    .faraddr ObjData_11 + 17420
-    .faraddr ObjData_11 + 17446
-    .faraddr ObjData_11 + 17472
-    .faraddr ObjData_11 + 17498
-    .faraddr ObjData_11 + 17524
-    .faraddr ObjData_11 + 17550
-    .faraddr ObjData_11 + 17572
-    .faraddr ObjData_11 + 17598
-    .faraddr ObjData_11 + 17624
-    .faraddr ObjData_11 + 17650
-    .faraddr ObjData_11 + 17676
-    .faraddr ObjData_11 + 17702
-    .faraddr ObjData_11 + 17728
-    .faraddr ObjData_11 + 17754
-    .faraddr ObjData_11 + 17780
-    .faraddr ObjData_11 + 17806
-    .faraddr ObjData_11 + 17832
-    .faraddr ObjData_11 + 17854
-    .faraddr ObjData_09 + 19304
-    .faraddr ObjData_11 + 17314
-    .faraddr ObjData_11 + 17074
-    .faraddr ObjData_11 + 17132
-    .faraddr ObjData_11 + 17876
-    .faraddr ObjData_11 + 17918
-    .faraddr ObjData_11 + 17960
-    .faraddr ObjData_11 + 17986
-    .faraddr ObjData_11 + 18008
-    .faraddr ObjData_11 + 18034
-    .faraddr ObjData_11 + 18056
-    .faraddr ObjData_11 + 18082
-    .faraddr ObjData_11 + 18104
-    .faraddr ObjData_11 + 18134
-    .faraddr ObjData_11 + 18156
-    .faraddr ObjData_11 + 18178
-    .faraddr ObjData_11 + 18200
-    .faraddr ObjData_11 + 18222
-    .faraddr ObjData_11 + 18240
-    .faraddr ObjData_11 + 18222
-    .faraddr ObjData_11 + 18240
-    .faraddr ObjData_11 + 18258
-    .faraddr ObjData_11 + 18280
-    .faraddr ObjData_11 + 18302
-    .faraddr ObjData_11 + 18368
-    .faraddr ObjData_11 + 18382
+    .faraddr ObjData_11 + 20566
+    .faraddr ObjData_11 + 20566
+    .faraddr ObjData_11 + 20588
+    .faraddr ObjData_11 + 20610
+    .faraddr ObjData_08 + 3410
+    .faraddr ObjData_08 + 20178
+    .faraddr ObjData_11 + 20632
+    .faraddr ObjData_11 + 20650
+    .faraddr ObjData_11 + 20668
+    .faraddr ObjData_11 + 20694
+    .faraddr ObjData_11 + 20716
+    .faraddr ObjData_11 + 20734
+    .faraddr ObjData_11 + 20756
+    .faraddr ObjData_11 + 20778
+    .faraddr ObjData_06 + 29004
+    .faraddr ObjData_11 + 20796
+    .faraddr ObjData_11 + 20818
+    .faraddr ObjData_11 + 20840
+    .faraddr ObjData_08 + 3750
+    .faraddr ObjData_11 + 20756
+    .faraddr ObjData_11 + 20778
+    .faraddr ObjData_11 + 20862
+    .faraddr ObjData_07 + 4476
+    .faraddr ObjData_11 + 20632
+    .faraddr ObjData_07 + 4498
+    .faraddr ObjData_11 + 20884
+    .faraddr ObjData_11 + 20906
+    .faraddr ObjData_11 + 20716
+    .faraddr ObjData_11 + 20928
+    .faraddr ObjData_11 + 20950
+    .faraddr ObjData_11 + 20972
+    .faraddr ObjData_11 + 20632
+    .faraddr ObjData_11 + 20990
+    .faraddr ObjData_11 + 21008
+    .faraddr ObjData_11 + 21030
+    .faraddr ObjData_11 + 20716
+    .faraddr ObjData_11 + 21048
+    .faraddr ObjData_11 + 21066
+    .faraddr ObjData_09 + 21090
+    .faraddr ObjData_06 + 20448
+    .faraddr ObjData_11 + 21092
+    .faraddr ObjData_11 + 21118
+    .faraddr ObjData_11 + 21144
+    .faraddr ObjData_11 + 21170
+    .faraddr ObjData_11 + 21196
+    .faraddr ObjData_11 + 21214
+    .faraddr ObjData_11 + 21232
+    .faraddr ObjData_11 + 21250
+    .faraddr ObjData_11 + 21268
+    .faraddr ObjData_11 + 21286
+    .faraddr ObjData_11 + 21304
+    .faraddr ObjData_11 + 21326
+    .faraddr ObjData_11 + 21348
+    .faraddr ObjData_11 + 21374
+    .faraddr ObjData_11 + 21400
+    .faraddr ObjData_11 + 21426
+    .faraddr ObjData_11 + 21452
+    .faraddr ObjData_11 + 21478
+    .faraddr ObjData_11 + 21504
+    .faraddr ObjData_11 + 21526
+    .faraddr ObjData_11 + 21552
+    .faraddr ObjData_11 + 21578
+    .faraddr ObjData_11 + 21604
+    .faraddr ObjData_11 + 21630
+    .faraddr ObjData_11 + 21656
+    .faraddr ObjData_11 + 21682
+    .faraddr ObjData_11 + 21708
+    .faraddr ObjData_11 + 21734
+    .faraddr ObjData_11 + 21760
+    .faraddr ObjData_11 + 21786
+    .faraddr ObjData_11 + 21808
+    .faraddr ObjData_11 + 21066
+    .faraddr ObjData_11 + 21268
+    .faraddr ObjData_11 + 20950
+    .faraddr ObjData_11 + 21008
+    .faraddr ObjData_11 + 21830
+    .faraddr ObjData_11 + 21872
+    .faraddr ObjData_11 + 21914
+    .faraddr ObjData_11 + 21940
+    .faraddr ObjData_11 + 21962
+    .faraddr ObjData_11 + 21988
+    .faraddr ObjData_11 + 22010
+    .faraddr ObjData_11 + 22036
+    .faraddr ObjData_11 + 22058
+    .faraddr ObjData_11 + 22088
+    .faraddr ObjData_11 + 22110
+    .faraddr ObjData_11 + 22132
+    .faraddr ObjData_11 + 22154
+    .faraddr ObjData_10 + 5104
+    .faraddr ObjData_11 + 22176
+    .faraddr ObjData_10 + 5104
+    .faraddr ObjData_11 + 22176
+    .faraddr ObjData_11 + 22194
+    .faraddr ObjData_11 + 22216
+    .faraddr ObjData_11 + 22238
+    .faraddr ObjData_11 + 22304
+    .faraddr ObjData_11 + 22318
+    .faraddr ObjData_11 + 22344
+    .faraddr ObjData_11 + 22354
+    .faraddr ObjData_11 + 22364
+    .faraddr ObjData_11 + 22374
+    .faraddr ObjData_11 + 22392
+    .faraddr ObjData_11 + 22410
+    .faraddr ObjData_11 + 22424
+    .faraddr ObjData_11 + 22438
+    .faraddr ObjData_11 + 22452
+    .faraddr ObjData_11 + 22466
+    .faraddr ObjData_11 + 22480
+    .faraddr 0
+    .faraddr ObjData_11 + 22506
+    .faraddr ObjData_11 + 22560
     .faraddr 0
     .faraddr 0
     .faraddr 0
@@ -3354,11 +3368,6 @@ ObjLists_20:
     .faraddr 0
     .faraddr 0
     .faraddr 0
-    .faraddr ObjData_11 + 18408
-    .faraddr ObjData_11 + 18422
-    .faraddr 0
-    .faraddr ObjData_11 + 18448
-    .faraddr ObjData_11 + 18502
     .faraddr 0
     .faraddr 0
     .faraddr 0
@@ -3367,57 +3376,48 @@ ObjLists_20:
     .faraddr 0
     .faraddr 0
     .faraddr 0
+    .faraddr ObjData_11 + 22578
     .faraddr 0
     .faraddr 0
-    .faraddr 0
-    .faraddr 0
-    .faraddr 0
-    .faraddr 0
-    .faraddr 0
-    .faraddr 0
-    .faraddr 0
-    .faraddr ObjData_11 + 18520
-    .faraddr 0
-    .faraddr 0
-    .faraddr ObjData_11 + 19066
-    .faraddr ObjData_11 + 19452
-    .faraddr ObjData_11 + 19966
-    .faraddr ObjData_11 + 20000
-    .faraddr ObjData_11 + 20030
-    .faraddr ObjData_11 + 20064
-    .faraddr ObjData_11 + 20114
-    .faraddr ObjData_11 + 20164
-    .faraddr ObjData_11 + 20214
-    .faraddr ObjData_11 + 20260
-    .faraddr ObjData_11 + 20290
-    .faraddr ObjData_11 + 20324
-    .faraddr ObjData_11 + 20362
-    .faraddr ObjData_11 + 20400
-    .faraddr ObjData_11 + 20442
-    .faraddr ObjData_11 + 20480
-    .faraddr ObjData_11 + 20530
-    .faraddr ObjData_11 + 20580
-    .faraddr ObjData_11 + 20622
-    .faraddr ObjData_11 + 20672
-    .faraddr ObjData_11 + 20702
-    .faraddr ObjData_11 + 20736
-    .faraddr ObjData_11 + 20766
-    .faraddr ObjData_11 + 20800
-    .faraddr ObjData_11 + 20834
-    .faraddr ObjData_11 + 20880
-    .faraddr ObjData_11 + 20918
-    .faraddr ObjData_11 + 20766
-    .faraddr ObjData_11 + 20964
-    .faraddr ObjData_11 + 20998
-    .faraddr ObjData_11 + 21032
-    .faraddr ObjData_11 + 21032
-    .faraddr ObjData_11 + 21074
-    .faraddr ObjData_11 + 21074
-    .faraddr ObjData_11 + 20766
-    .faraddr ObjData_11 + 20766
-    .faraddr ObjData_11 + 20736
-    .faraddr ObjData_11 + 21074
-    .faraddr ObjData_11 + 21100
+    .faraddr ObjData_11 + 23124
+    .faraddr ObjData_11 + 23510
+    .faraddr ObjData_11 + 24024
+    .faraddr ObjData_11 + 24058
+    .faraddr ObjData_11 + 24088
+    .faraddr ObjData_11 + 24122
+    .faraddr ObjData_11 + 24172
+    .faraddr ObjData_11 + 24222
+    .faraddr ObjData_11 + 24272
+    .faraddr ObjData_11 + 24318
+    .faraddr ObjData_11 + 24348
+    .faraddr ObjData_11 + 24382
+    .faraddr ObjData_11 + 24420
+    .faraddr ObjData_11 + 24458
+    .faraddr ObjData_11 + 24500
+    .faraddr ObjData_11 + 24538
+    .faraddr ObjData_11 + 24588
+    .faraddr ObjData_11 + 24638
+    .faraddr ObjData_11 + 24680
+    .faraddr ObjData_11 + 24730
+    .faraddr ObjData_11 + 24760
+    .faraddr ObjData_11 + 24794
+    .faraddr ObjData_11 + 24824
+    .faraddr ObjData_11 + 24858
+    .faraddr ObjData_11 + 24892
+    .faraddr ObjData_11 + 24938
+    .faraddr ObjData_11 + 24976
+    .faraddr ObjData_11 + 24824
+    .faraddr ObjData_11 + 25022
+    .faraddr ObjData_11 + 25056
+    .faraddr ObjData_11 + 25090
+    .faraddr ObjData_11 + 25090
+    .faraddr ObjData_11 + 25132
+    .faraddr ObjData_11 + 25132
+    .faraddr ObjData_11 + 24824
+    .faraddr ObjData_11 + 24824
+    .faraddr ObjData_11 + 24794
+    .faraddr ObjData_11 + 25132
+    .faraddr ObjData_11 + 25158
 
 ObjProfile_21:                                  ; ('stage', 12, 1)
     .faraddr ObjData_00 + 13173
@@ -3429,8 +3429,8 @@ ObjProfile_21:                                  ; ('stage', 12, 1)
     .faraddr ObjData_02 + 29246
     .faraddr ObjData_02 + 29301
     .faraddr ObjData_03 + 0
-    .faraddr ObjData_11 + 22158                ; PH_CELLS: local id - 1 -> global id (words)
-    .faraddr ObjData_11 + 24256                ; PH_INIT: pattern cell, local id; $FFFF
+    .faraddr ObjData_11 + 26216                ; PH_CELLS: local id - 1 -> global id (words)
+    .faraddr ObjData_11 + 28390                ; PH_INIT: pattern cell, local id; $FFFF
     .faraddr ObjLists_21
     .byte 170                               ; PH_NLISTS
     .byte 0                               ; PH_NPIN
@@ -3438,108 +3438,121 @@ ObjProfile_21:                                  ; ('stage', 12, 1)
     .byte 128                              ; PH_RING
     .faraddr 0
     .faraddr 0
-    .word 1048                         ; PH_NIDS
-    .faraddr ObjData_11 + 29356                ; PH_PSETS: pattern cell -> the sprite sets that name it (bit s)
+    .word 1086                         ; PH_NIDS
+    .faraddr ObjData_12 + 1902                ; PH_PSETS: pattern cell -> the sprite sets that name it (bit s)
     .byte 0                               ; PH_RES: every cell resident (method R)
 .global ObjProfile_21
 ObjLists_21:
-    .faraddr ObjData_11 + 25470
-    .faraddr ObjData_11 + 25470
-    .faraddr ObjData_11 + 25484
-    .faraddr ObjData_11 + 25502
-    .faraddr ObjData_11 + 25520
-    .faraddr ObjData_11 + 25534
-    .faraddr ObjData_11 + 25548
-    .faraddr ObjData_11 + 25562
-    .faraddr ObjData_11 + 25576
-    .faraddr ObjData_11 + 25590
-    .faraddr ObjData_11 + 25604
-    .faraddr ObjData_11 + 25622
-    .faraddr ObjData_11 + 25640
-    .faraddr ObjData_10 + 11410
-    .faraddr ObjData_11 + 25658
-    .faraddr ObjData_11 + 25676
-    .faraddr ObjData_11 + 25694
-    .faraddr ObjData_11 + 25712
-    .faraddr ObjData_11 + 25726
-    .faraddr ObjData_11 + 25740
-    .faraddr ObjData_11 + 25758
-    .faraddr ObjData_11 + 25776
-    .faraddr ObjData_11 + 25794
-    .faraddr ObjData_11 + 25808
-    .faraddr ObjData_11 + 25822
-    .faraddr ObjData_11 + 25840
-    .faraddr ObjData_11 + 25854
-    .faraddr ObjData_08 + 11948
-    .faraddr ObjData_11 + 25868
-    .faraddr ObjData_11 + 25890
-    .faraddr ObjData_11 + 25908
-    .faraddr ObjData_08 + 28634
-    .faraddr ObjData_08 + 19714
-    .faraddr ObjData_08 + 19732
-    .faraddr ObjData_11 + 25926
-    .faraddr ObjData_11 + 25944
-    .faraddr ObjData_11 + 25962
-    .faraddr ObjData_11 + 25988
-    .faraddr ObjData_11 + 26006
-    .faraddr ObjData_11 + 26016
-    .faraddr ObjData_10 + 27096
-    .faraddr ObjData_07 + 11220
-    .faraddr ObjData_11 + 26026
-    .faraddr ObjData_11 + 8998
-    .faraddr ObjData_11 + 26040
-    .faraddr ObjData_11 + 26066
-    .faraddr ObjData_11 + 26080
-    .faraddr ObjData_11 + 26094
-    .faraddr ObjData_11 + 26108
-    .faraddr ObjData_11 + 26126
-    .faraddr ObjData_11 + 26148
-    .faraddr ObjData_11 + 26170
-    .faraddr ObjData_11 + 25944
-    .faraddr ObjData_11 + 26196
-    .faraddr ObjData_11 + 26218
-    .faraddr ObjData_11 + 26240
-    .faraddr ObjData_11 + 26262
-    .faraddr ObjData_11 + 26276
-    .faraddr ObjData_11 + 26290
-    .faraddr ObjData_11 + 26300
-    .faraddr ObjData_11 + 26334
-    .faraddr ObjData_11 + 26348
-    .faraddr ObjData_11 + 26358
-    .faraddr ObjData_11 + 26368
-    .faraddr ObjData_11 + 26378
-    .faraddr ObjData_11 + 26400
-    .faraddr ObjData_11 + 26422
-    .faraddr ObjData_11 + 26444
-    .faraddr ObjData_11 + 26466
-    .faraddr ObjData_11 + 26488
-    .faraddr ObjData_11 + 26502
-    .faraddr ObjData_11 + 26502
-    .faraddr ObjData_11 + 26528
-    .faraddr ObjData_11 + 25890
-    .faraddr ObjData_08 + 19732
-    .faraddr ObjData_11 + 26528
-    .faraddr ObjData_11 + 26590
-    .faraddr ObjData_11 + 26528
-    .faraddr ObjData_11 + 26528
-    .faraddr ObjData_11 + 26528
-    .faraddr ObjData_11 + 26528
-    .faraddr ObjData_11 + 26528
-    .faraddr ObjData_11 + 26528
-    .faraddr ObjData_11 + 26656
-    .faraddr ObjData_11 + 26694
-    .faraddr ObjData_11 + 26528
-    .faraddr ObjData_11 + 26528
-    .faraddr ObjData_11 + 26528
-    .faraddr ObjData_11 + 26528
-    .faraddr ObjData_11 + 26528
-    .faraddr ObjData_11 + 26528
-    .faraddr ObjData_11 + 26528
-    .faraddr ObjData_11 + 26528
-    .faraddr ObjData_11 + 26528
-    .faraddr ObjData_11 + 26760
-    .faraddr ObjData_11 + 26528
-    .faraddr ObjData_11 + 26826
+    .faraddr ObjData_11 + 29684
+    .faraddr ObjData_11 + 29684
+    .faraddr ObjData_11 + 29698
+    .faraddr ObjData_11 + 29716
+    .faraddr ObjData_11 + 29734
+    .faraddr ObjData_11 + 29748
+    .faraddr ObjData_11 + 29762
+    .faraddr ObjData_11 + 29776
+    .faraddr ObjData_11 + 29790
+    .faraddr ObjData_11 + 29804
+    .faraddr ObjData_11 + 29818
+    .faraddr ObjData_11 + 29836
+    .faraddr ObjData_11 + 29854
+    .faraddr ObjData_10 + 11820
+    .faraddr ObjData_11 + 29872
+    .faraddr ObjData_11 + 29890
+    .faraddr ObjData_11 + 29908
+    .faraddr ObjData_11 + 29926
+    .faraddr ObjData_11 + 29940
+    .faraddr ObjData_11 + 29954
+    .faraddr ObjData_11 + 29972
+    .faraddr ObjData_11 + 29990
+    .faraddr ObjData_11 + 30008
+    .faraddr ObjData_11 + 30022
+    .faraddr ObjData_11 + 30036
+    .faraddr ObjData_11 + 30054
+    .faraddr ObjData_11 + 30068
+    .faraddr ObjData_08 + 12366
+    .faraddr ObjData_11 + 30082
+    .faraddr ObjData_11 + 30104
+    .faraddr ObjData_11 + 30122
+    .faraddr ObjData_11 + 30140
+    .faraddr ObjData_11 + 30154
+    .faraddr ObjData_11 + 12434
+    .faraddr ObjData_11 + 12452
+    .faraddr ObjData_08 + 29692
+    .faraddr ObjData_11 + 30172
+    .faraddr ObjData_08 + 29728
+    .faraddr ObjData_11 + 30198
+    .faraddr ObjData_11 + 30208
+    .faraddr ObjData_11 + 30218
+    .faraddr ObjData_06 + 29246
+    .faraddr ObjData_10 + 28090
+    .faraddr ObjData_11 + 30232
+    .faraddr ObjData_11 + 30246
+    .faraddr ObjData_11 + 30272
+    .faraddr ObjData_11 + 30286
+    .faraddr ObjData_11 + 30300
+    .faraddr ObjData_11 + 12648
+    .faraddr ObjData_11 + 30314
+    .faraddr ObjData_11 + 30336
+    .faraddr ObjData_09 + 6010
+    .faraddr ObjData_08 + 29692
+    .faraddr ObjData_11 + 30358
+    .faraddr ObjData_11 + 30380
+    .faraddr ObjData_11 + 30402
+    .faraddr ObjData_11 + 30424
+    .faraddr ObjData_11 + 30438
+    .faraddr ObjData_11 + 30452
+    .faraddr ObjData_11 + 30462
+    .faraddr ObjData_11 + 30496
+    .faraddr ObjData_11 + 30510
+    .faraddr ObjData_11 + 30520
+    .faraddr ObjData_11 + 30530
+    .faraddr ObjData_11 + 30540
+    .faraddr ObjData_11 + 30562
+    .faraddr ObjData_11 + 30584
+    .faraddr ObjData_11 + 30606
+    .faraddr ObjData_11 + 30628
+    .faraddr ObjData_11 + 30650
+    .faraddr ObjData_11 + 30664
+    .faraddr ObjData_11 + 30664
+    .faraddr ObjData_11 + 30690
+    .faraddr ObjData_11 + 30104
+    .faraddr ObjData_11 + 12434
+    .faraddr ObjData_11 + 30690
+    .faraddr ObjData_11 + 30752
+    .faraddr ObjData_11 + 30690
+    .faraddr ObjData_11 + 30690
+    .faraddr ObjData_11 + 30690
+    .faraddr ObjData_11 + 30690
+    .faraddr ObjData_11 + 30690
+    .faraddr ObjData_11 + 30690
+    .faraddr ObjData_11 + 30818
+    .faraddr ObjData_11 + 30856
+    .faraddr ObjData_11 + 30690
+    .faraddr ObjData_11 + 30690
+    .faraddr ObjData_11 + 30690
+    .faraddr ObjData_11 + 30690
+    .faraddr ObjData_11 + 30690
+    .faraddr ObjData_11 + 30690
+    .faraddr ObjData_11 + 30690
+    .faraddr ObjData_11 + 30690
+    .faraddr ObjData_11 + 30690
+    .faraddr ObjData_11 + 30922
+    .faraddr ObjData_11 + 30690
+    .faraddr ObjData_11 + 30988
+    .faraddr ObjData_11 + 31054
+    .faraddr ObjData_11 + 31064
+    .faraddr ObjData_11 + 31074
+    .faraddr ObjData_11 + 31084
+    .faraddr ObjData_11 + 31102
+    .faraddr ObjData_11 + 31120
+    .faraddr ObjData_11 + 31134
+    .faraddr ObjData_11 + 31148
+    .faraddr ObjData_11 + 31162
+    .faraddr ObjData_11 + 30690
+    .faraddr ObjData_11 + 30690
+    .faraddr 0
+    .faraddr ObjData_11 + 31176
     .faraddr 0
     .faraddr 0
     .faraddr 0
@@ -3549,10 +3562,6 @@ ObjLists_21:
     .faraddr 0
     .faraddr 0
     .faraddr 0
-    .faraddr ObjData_11 + 26528
-    .faraddr ObjData_11 + 26528
-    .faraddr 0
-    .faraddr ObjData_11 + 26892
     .faraddr 0
     .faraddr 0
     .faraddr 0
@@ -3562,57 +3571,48 @@ ObjLists_21:
     .faraddr 0
     .faraddr 0
     .faraddr 0
+    .faraddr ObjData_11 + 31242
     .faraddr 0
     .faraddr 0
-    .faraddr 0
-    .faraddr 0
-    .faraddr 0
-    .faraddr 0
-    .faraddr 0
-    .faraddr 0
-    .faraddr 0
-    .faraddr ObjData_11 + 26958
-    .faraddr 0
-    .faraddr 0
-    .faraddr ObjData_11 + 27504
-    .faraddr ObjData_11 + 27890
-    .faraddr ObjData_11 + 28404
-    .faraddr ObjData_11 + 28438
-    .faraddr ObjData_11 + 28468
-    .faraddr ObjData_11 + 28502
-    .faraddr ObjData_11 + 28552
-    .faraddr ObjData_11 + 28602
-    .faraddr ObjData_11 + 28652
-    .faraddr ObjData_11 + 28698
-    .faraddr ObjData_11 + 28728
-    .faraddr ObjData_11 + 28762
-    .faraddr ObjData_11 + 28800
-    .faraddr ObjData_11 + 28838
-    .faraddr ObjData_11 + 28880
-    .faraddr ObjData_11 + 20164
-    .faraddr ObjData_11 + 28918
-    .faraddr ObjData_11 + 28968
-    .faraddr ObjData_11 + 29010
-    .faraddr ObjData_11 + 29060
-    .faraddr ObjData_11 + 29090
-    .faraddr ObjData_11 + 20736
-    .faraddr ObjData_11 + 20766
-    .faraddr ObjData_11 + 29124
-    .faraddr ObjData_11 + 29158
-    .faraddr ObjData_11 + 29204
-    .faraddr ObjData_11 + 29242
-    .faraddr ObjData_11 + 20766
-    .faraddr ObjData_11 + 29288
-    .faraddr ObjData_11 + 29322
-    .faraddr ObjData_11 + 21032
-    .faraddr ObjData_11 + 21032
-    .faraddr ObjData_11 + 21074
-    .faraddr ObjData_11 + 21074
-    .faraddr ObjData_11 + 20766
-    .faraddr ObjData_11 + 20766
-    .faraddr ObjData_11 + 20736
-    .faraddr ObjData_11 + 21074
-    .faraddr ObjData_11 + 21100
+    .faraddr ObjData_12 + 0
+    .faraddr ObjData_12 + 386
+    .faraddr ObjData_12 + 900
+    .faraddr ObjData_12 + 934
+    .faraddr ObjData_12 + 964
+    .faraddr ObjData_12 + 998
+    .faraddr ObjData_12 + 1048
+    .faraddr ObjData_12 + 1098
+    .faraddr ObjData_12 + 1148
+    .faraddr ObjData_12 + 1194
+    .faraddr ObjData_12 + 1224
+    .faraddr ObjData_12 + 1258
+    .faraddr ObjData_12 + 1296
+    .faraddr ObjData_12 + 1334
+    .faraddr ObjData_12 + 1376
+    .faraddr ObjData_12 + 1414
+    .faraddr ObjData_12 + 1464
+    .faraddr ObjData_12 + 1514
+    .faraddr ObjData_12 + 1556
+    .faraddr ObjData_12 + 1606
+    .faraddr ObjData_12 + 1636
+    .faraddr ObjData_11 + 24794
+    .faraddr ObjData_11 + 24824
+    .faraddr ObjData_12 + 1670
+    .faraddr ObjData_12 + 1704
+    .faraddr ObjData_12 + 1750
+    .faraddr ObjData_12 + 1788
+    .faraddr ObjData_11 + 24824
+    .faraddr ObjData_12 + 1834
+    .faraddr ObjData_12 + 1868
+    .faraddr ObjData_11 + 25090
+    .faraddr ObjData_11 + 25090
+    .faraddr ObjData_11 + 25132
+    .faraddr ObjData_11 + 25132
+    .faraddr ObjData_11 + 24824
+    .faraddr ObjData_11 + 24824
+    .faraddr ObjData_11 + 24794
+    .faraddr ObjData_11 + 25132
+    .faraddr ObjData_11 + 25158
 
 ObjProfile_22:                                  ; ('stage', 14, 0)
     .faraddr ObjData_00 + 0
@@ -3624,8 +3624,8 @@ ObjProfile_22:                                  ; ('stage', 14, 0)
     .faraddr ObjData_03 + 7723
     .faraddr ObjData_00 + 10655
     .faraddr ObjData_03 + 13242
-    .faraddr ObjData_12 + 0                ; PH_CELLS: local id - 1 -> global id (words)
-    .faraddr ObjData_12 + 2218                ; PH_INIT: pattern cell, local id; $FFFF
+    .faraddr ObjData_12 + 2926                ; PH_CELLS: local id - 1 -> global id (words)
+    .faraddr ObjData_12 + 5228                ; PH_INIT: pattern cell, local id; $FFFF
     .faraddr ObjLists_22
     .byte 142                               ; PH_NLISTS
     .byte 0                               ; PH_NPIN
@@ -3633,153 +3633,153 @@ ObjProfile_22:                                  ; ('stage', 14, 0)
     .byte 128                              ; PH_RING
     .faraddr 0
     .faraddr 0
-    .word 1108                         ; PH_NIDS
-    .faraddr ObjData_12 + 7794                ; PH_PSETS: pattern cell -> the sprite sets that name it (bit s)
+    .word 1150                         ; PH_NIDS
+    .faraddr ObjData_12 + 10948                ; PH_PSETS: pattern cell -> the sprite sets that name it (bit s)
     .byte 0                               ; PH_RES: every cell resident (method R)
 .global ObjProfile_22
 ObjLists_22:
-    .faraddr ObjData_12 + 3636
-    .faraddr ObjData_12 + 3636
-    .faraddr ObjData_12 + 3658
-    .faraddr ObjData_12 + 3680
-    .faraddr ObjData_12 + 3702
-    .faraddr ObjData_08 + 4338
-    .faraddr ObjData_12 + 3724
-    .faraddr ObjData_12 + 3742
-    .faraddr ObjData_07 + 4510
-    .faraddr ObjData_12 + 3760
-    .faraddr ObjData_12 + 3782
-    .faraddr ObjData_12 + 3800
-    .faraddr ObjData_12 + 3822
-    .faraddr ObjData_12 + 3844
-    .faraddr ObjData_12 + 3862
-    .faraddr ObjData_12 + 3880
-    .faraddr ObjData_12 + 3902
-    .faraddr ObjData_12 + 3924
-    .faraddr ObjData_12 + 3946
-    .faraddr ObjData_12 + 3822
-    .faraddr ObjData_12 + 3844
-    .faraddr ObjData_12 + 3972
-    .faraddr ObjData_12 + 3994
-    .faraddr ObjData_12 + 3724
-    .faraddr ObjData_12 + 4016
-    .faraddr ObjData_12 + 4038
-    .faraddr ObjData_12 + 4060
-    .faraddr ObjData_12 + 3782
-    .faraddr ObjData_12 + 4082
-    .faraddr ObjData_12 + 4104
-    .faraddr ObjData_12 + 4126
-    .faraddr ObjData_12 + 3724
-    .faraddr ObjData_12 + 4144
-    .faraddr ObjData_12 + 4162
-    .faraddr ObjData_12 + 4184
-    .faraddr ObjData_12 + 3782
-    .faraddr ObjData_12 + 4202
-    .faraddr ObjData_12 + 4220
-    .faraddr ObjData_12 + 4246
-    .faraddr ObjData_12 + 4272
-    .faraddr ObjData_12 + 4298
-    .faraddr ObjData_12 + 4324
-    .faraddr ObjData_12 + 4350
-    .faraddr ObjData_12 + 4376
-    .faraddr ObjData_12 + 4402
-    .faraddr ObjData_12 + 4420
-    .faraddr ObjData_12 + 4438
-    .faraddr ObjData_12 + 4456
-    .faraddr ObjData_08 + 21182
-    .faraddr ObjData_08 + 21200
-    .faraddr ObjData_12 + 4474
-    .faraddr ObjData_12 + 4496
-    .faraddr ObjData_12 + 4518
-    .faraddr ObjData_12 + 4544
-    .faraddr ObjData_12 + 4570
-    .faraddr ObjData_12 + 4596
-    .faraddr ObjData_12 + 4622
-    .faraddr ObjData_12 + 4648
-    .faraddr ObjData_12 + 4674
-    .faraddr ObjData_12 + 4696
-    .faraddr ObjData_12 + 4722
-    .faraddr ObjData_12 + 4748
-    .faraddr ObjData_12 + 4774
-    .faraddr ObjData_12 + 4800
-    .faraddr ObjData_12 + 4826
-    .faraddr ObjData_12 + 4852
-    .faraddr ObjData_12 + 4878
-    .faraddr ObjData_12 + 4904
-    .faraddr ObjData_12 + 4930
-    .faraddr ObjData_12 + 4956
-    .faraddr ObjData_12 + 4978
-    .faraddr ObjData_12 + 4220
-    .faraddr ObjData_08 + 21182
-    .faraddr ObjData_12 + 4104
-    .faraddr ObjData_12 + 4162
-    .faraddr ObjData_12 + 5000
-    .faraddr ObjData_12 + 5042
-    .faraddr ObjData_12 + 5084
-    .faraddr ObjData_12 + 5110
-    .faraddr ObjData_12 + 5132
-    .faraddr ObjData_12 + 5158
-    .faraddr ObjData_12 + 5180
-    .faraddr ObjData_12 + 5206
-    .faraddr ObjData_12 + 5228
-    .faraddr ObjData_12 + 5258
-    .faraddr ObjData_12 + 5280
-    .faraddr ObjData_12 + 5302
-    .faraddr ObjData_12 + 5324
-    .faraddr ObjData_12 + 5346
-    .faraddr ObjData_12 + 5364
-    .faraddr ObjData_12 + 5346
-    .faraddr ObjData_12 + 5364
-    .faraddr ObjData_12 + 5382
-    .faraddr ObjData_12 + 5404
-    .faraddr ObjData_12 + 5426
-    .faraddr ObjData_12 + 5492
-    .faraddr ObjData_12 + 5506
-    .faraddr 0
-    .faraddr 0
-    .faraddr 0
-    .faraddr 0
-    .faraddr 0
-    .faraddr 0
-    .faraddr 0
-    .faraddr 0
-    .faraddr 0
-    .faraddr ObjData_12 + 5532
-    .faraddr ObjData_12 + 5546
-    .faraddr 0
-    .faraddr ObjData_12 + 5572
-    .faraddr ObjData_12 + 5626
-    .faraddr 0
-    .faraddr 0
-    .faraddr 0
-    .faraddr 0
-    .faraddr 0
-    .faraddr 0
-    .faraddr 0
-    .faraddr 0
-    .faraddr 0
-    .faraddr 0
-    .faraddr 0
-    .faraddr 0
-    .faraddr 0
-    .faraddr 0
-    .faraddr 0
-    .faraddr 0
-    .faraddr 0
-    .faraddr 0
-    .faraddr ObjData_12 + 5644
-    .faraddr ObjData_12 + 6450
-    .faraddr ObjData_12 + 7212
+    .faraddr ObjData_12 + 6738
+    .faraddr ObjData_12 + 6738
+    .faraddr ObjData_12 + 6760
+    .faraddr ObjData_12 + 6782
+    .faraddr ObjData_09 + 6212
+    .faraddr ObjData_09 + 6234
+    .faraddr ObjData_12 + 6804
+    .faraddr ObjData_12 + 6822
+    .faraddr ObjData_07 + 5112
+    .faraddr ObjData_12 + 6840
+    .faraddr ObjData_12 + 6862
+    .faraddr ObjData_12 + 6880
+    .faraddr ObjData_10 + 4636
+    .faraddr ObjData_06 + 20994
+    .faraddr ObjData_12 + 6902
+    .faraddr ObjData_12 + 6920
+    .faraddr ObjData_12 + 6942
+    .faraddr ObjData_12 + 6964
+    .faraddr ObjData_12 + 6986
+    .faraddr ObjData_10 + 4636
+    .faraddr ObjData_06 + 20994
+    .faraddr ObjData_12 + 7012
+    .faraddr ObjData_08 + 21498
+    .faraddr ObjData_12 + 6804
+    .faraddr ObjData_08 + 21520
+    .faraddr ObjData_12 + 7034
+    .faraddr ObjData_12 + 7056
+    .faraddr ObjData_12 + 6862
+    .faraddr ObjData_12 + 7078
+    .faraddr ObjData_12 + 7100
+    .faraddr ObjData_12 + 7122
+    .faraddr ObjData_12 + 6804
+    .faraddr ObjData_12 + 7140
+    .faraddr ObjData_12 + 7158
+    .faraddr ObjData_12 + 7180
+    .faraddr ObjData_12 + 6862
+    .faraddr ObjData_12 + 7198
+    .faraddr ObjData_12 + 7216
+    .faraddr ObjData_12 + 7242
+    .faraddr ObjData_12 + 7268
+    .faraddr ObjData_12 + 7294
+    .faraddr ObjData_12 + 7320
+    .faraddr ObjData_12 + 7346
+    .faraddr ObjData_12 + 7372
+    .faraddr ObjData_12 + 7398
+    .faraddr ObjData_12 + 7416
+    .faraddr ObjData_12 + 7434
+    .faraddr ObjData_12 + 7452
     .faraddr ObjData_12 + 7470
-    .faraddr 0
-    .faraddr 0
-    .faraddr 0
-    .faraddr 0
-    .faraddr 0
-    .faraddr 0
-    .faraddr 0
-    .faraddr 0
+    .faraddr ObjData_12 + 7488
+    .faraddr ObjData_12 + 7506
+    .faraddr ObjData_12 + 7528
+    .faraddr ObjData_12 + 7550
+    .faraddr ObjData_12 + 7576
+    .faraddr ObjData_12 + 7602
+    .faraddr ObjData_12 + 7628
+    .faraddr ObjData_12 + 7654
+    .faraddr ObjData_12 + 7680
+    .faraddr ObjData_12 + 7706
     .faraddr ObjData_12 + 7728
+    .faraddr ObjData_12 + 7754
+    .faraddr ObjData_12 + 7780
+    .faraddr ObjData_12 + 7806
+    .faraddr ObjData_12 + 7832
+    .faraddr ObjData_12 + 7858
+    .faraddr ObjData_12 + 7884
+    .faraddr ObjData_12 + 7910
+    .faraddr ObjData_12 + 7936
+    .faraddr ObjData_12 + 7962
+    .faraddr ObjData_12 + 7988
+    .faraddr ObjData_12 + 8010
+    .faraddr ObjData_12 + 7216
+    .faraddr ObjData_12 + 7470
+    .faraddr ObjData_12 + 7100
+    .faraddr ObjData_12 + 7158
+    .faraddr ObjData_12 + 8032
+    .faraddr ObjData_12 + 8074
+    .faraddr ObjData_12 + 8116
+    .faraddr ObjData_12 + 8142
+    .faraddr ObjData_12 + 8164
+    .faraddr ObjData_12 + 8190
+    .faraddr ObjData_12 + 8212
+    .faraddr ObjData_12 + 8238
+    .faraddr ObjData_12 + 8260
+    .faraddr ObjData_12 + 8290
+    .faraddr ObjData_12 + 8312
+    .faraddr ObjData_12 + 8334
+    .faraddr ObjData_12 + 8356
+    .faraddr ObjData_12 + 8378
+    .faraddr ObjData_12 + 8396
+    .faraddr ObjData_12 + 8378
+    .faraddr ObjData_12 + 8396
+    .faraddr ObjData_12 + 8414
+    .faraddr ObjData_12 + 8436
+    .faraddr ObjData_12 + 8458
+    .faraddr ObjData_12 + 8524
+    .faraddr ObjData_12 + 8538
+    .faraddr ObjData_12 + 8564
+    .faraddr ObjData_12 + 8574
+    .faraddr ObjData_12 + 8584
+    .faraddr ObjData_12 + 8594
+    .faraddr ObjData_12 + 8612
+    .faraddr ObjData_12 + 8630
+    .faraddr ObjData_12 + 8644
+    .faraddr ObjData_12 + 8658
+    .faraddr ObjData_12 + 8672
+    .faraddr ObjData_12 + 8686
+    .faraddr ObjData_12 + 8700
+    .faraddr 0
+    .faraddr ObjData_12 + 8726
+    .faraddr ObjData_12 + 8780
+    .faraddr 0
+    .faraddr 0
+    .faraddr 0
+    .faraddr 0
+    .faraddr 0
+    .faraddr 0
+    .faraddr 0
+    .faraddr 0
+    .faraddr 0
+    .faraddr 0
+    .faraddr 0
+    .faraddr 0
+    .faraddr 0
+    .faraddr 0
+    .faraddr 0
+    .faraddr 0
+    .faraddr 0
+    .faraddr 0
+    .faraddr ObjData_12 + 8798
+    .faraddr ObjData_12 + 9604
+    .faraddr ObjData_12 + 10366
+    .faraddr ObjData_12 + 10624
+    .faraddr 0
+    .faraddr 0
+    .faraddr 0
+    .faraddr 0
+    .faraddr 0
+    .faraddr 0
+    .faraddr 0
+    .faraddr 0
+    .faraddr ObjData_12 + 10882
 
 ObjProfile_23:                                  ; ('stage', 14, 1)
     .faraddr ObjData_00 + 13173
@@ -3791,8 +3791,8 @@ ObjProfile_23:                                  ; ('stage', 14, 1)
     .faraddr ObjData_03 + 7723
     .faraddr ObjData_00 + 10655
     .faraddr ObjData_03 + 13242
-    .faraddr ObjData_12 + 8818                ; PH_CELLS: local id - 1 -> global id (words)
-    .faraddr ObjData_12 + 10886                ; PH_INIT: pattern cell, local id; $FFFF
+    .faraddr ObjData_12 + 11972                ; PH_CELLS: local id - 1 -> global id (words)
+    .faraddr ObjData_12 + 14122                ; PH_INIT: pattern cell, local id; $FFFF
     .faraddr ObjLists_23
     .byte 142                               ; PH_NLISTS
     .byte 0                               ; PH_NPIN
@@ -3800,108 +3800,121 @@ ObjProfile_23:                                  ; ('stage', 14, 1)
     .byte 128                              ; PH_RING
     .faraddr 0
     .faraddr 0
-    .word 1033                         ; PH_NIDS
-    .faraddr ObjData_12 + 15738                ; PH_PSETS: pattern cell -> the sprite sets that name it (bit s)
+    .word 1074                         ; PH_NIDS
+    .faraddr ObjData_12 + 19134                ; PH_PSETS: pattern cell -> the sprite sets that name it (bit s)
     .byte 0                               ; PH_RES: every cell resident (method R)
 .global ObjProfile_23
 ObjLists_23:
-    .faraddr ObjData_12 + 12288
-    .faraddr ObjData_12 + 12288
-    .faraddr ObjData_12 + 12302
-    .faraddr ObjData_12 + 12320
-    .faraddr ObjData_12 + 12338
-    .faraddr ObjData_12 + 12352
-    .faraddr ObjData_12 + 12366
-    .faraddr ObjData_12 + 12380
-    .faraddr ObjData_12 + 12394
-    .faraddr ObjData_12 + 12408
-    .faraddr ObjData_12 + 12422
-    .faraddr ObjData_12 + 12440
-    .faraddr ObjData_12 + 12458
-    .faraddr ObjData_07 + 11576
-    .faraddr ObjData_12 + 12476
-    .faraddr ObjData_12 + 12494
-    .faraddr ObjData_12 + 12512
-    .faraddr ObjData_12 + 12530
-    .faraddr ObjData_12 + 12544
-    .faraddr ObjData_12 + 12558
-    .faraddr ObjData_12 + 12576
-    .faraddr ObjData_12 + 12594
-    .faraddr ObjData_12 + 12612
-    .faraddr ObjData_12 + 12626
-    .faraddr ObjData_12 + 12640
-    .faraddr ObjData_12 + 12658
-    .faraddr ObjData_12 + 12672
-    .faraddr ObjData_12 + 12686
-    .faraddr ObjData_12 + 12700
-    .faraddr ObjData_12 + 12722
-    .faraddr ObjData_12 + 12740
-    .faraddr ObjData_12 + 12758
-    .faraddr ObjData_12 + 12772
-    .faraddr ObjData_10 + 4570
-    .faraddr ObjData_10 + 4588
-    .faraddr ObjData_12 + 12790
-    .faraddr ObjData_12 + 12808
-    .faraddr ObjData_12 + 12834
-    .faraddr ObjData_12 + 12852
-    .faraddr ObjData_12 + 12862
-    .faraddr ObjData_12 + 12872
-    .faraddr ObjData_12 + 12886
-    .faraddr ObjData_12 + 12900
-    .faraddr ObjData_12 + 12914
-    .faraddr ObjData_12 + 12928
-    .faraddr ObjData_12 + 12954
-    .faraddr ObjData_12 + 12968
-    .faraddr ObjData_12 + 12982
-    .faraddr ObjData_12 + 12996
-    .faraddr ObjData_12 + 13014
-    .faraddr ObjData_12 + 13036
-    .faraddr ObjData_12 + 13058
-    .faraddr ObjData_12 + 12790
-    .faraddr ObjData_12 + 13084
-    .faraddr ObjData_12 + 13106
-    .faraddr ObjData_12 + 13128
-    .faraddr ObjData_12 + 13150
-    .faraddr ObjData_12 + 13164
-    .faraddr ObjData_12 + 13178
-    .faraddr ObjData_12 + 13188
-    .faraddr ObjData_12 + 13222
-    .faraddr ObjData_12 + 13236
-    .faraddr ObjData_12 + 13246
-    .faraddr ObjData_12 + 13256
-    .faraddr ObjData_12 + 13266
-    .faraddr ObjData_12 + 13288
-    .faraddr ObjData_12 + 13310
-    .faraddr ObjData_12 + 13332
-    .faraddr ObjData_12 + 13354
-    .faraddr ObjData_12 + 13376
-    .faraddr ObjData_12 + 13390
-    .faraddr ObjData_12 + 13390
-    .faraddr ObjData_12 + 13416
-    .faraddr ObjData_12 + 12722
-    .faraddr ObjData_10 + 4570
-    .faraddr ObjData_12 + 13416
-    .faraddr ObjData_12 + 13478
-    .faraddr ObjData_12 + 13416
-    .faraddr ObjData_12 + 13416
-    .faraddr ObjData_12 + 13416
-    .faraddr ObjData_12 + 13416
-    .faraddr ObjData_12 + 13416
-    .faraddr ObjData_12 + 13416
-    .faraddr ObjData_12 + 13544
-    .faraddr ObjData_12 + 13582
-    .faraddr ObjData_12 + 13416
-    .faraddr ObjData_12 + 13416
-    .faraddr ObjData_12 + 13416
-    .faraddr ObjData_12 + 13416
-    .faraddr ObjData_12 + 13416
-    .faraddr ObjData_12 + 13416
-    .faraddr ObjData_12 + 13416
-    .faraddr ObjData_12 + 13416
-    .faraddr ObjData_12 + 13416
-    .faraddr ObjData_12 + 13648
-    .faraddr ObjData_12 + 13416
-    .faraddr ObjData_12 + 13714
+    .faraddr ObjData_12 + 15616
+    .faraddr ObjData_12 + 15616
+    .faraddr ObjData_12 + 15630
+    .faraddr ObjData_12 + 15648
+    .faraddr ObjData_12 + 15666
+    .faraddr ObjData_12 + 15680
+    .faraddr ObjData_12 + 15694
+    .faraddr ObjData_12 + 15708
+    .faraddr ObjData_12 + 15722
+    .faraddr ObjData_12 + 15736
+    .faraddr ObjData_12 + 15750
+    .faraddr ObjData_12 + 15768
+    .faraddr ObjData_09 + 13858
+    .faraddr ObjData_07 + 12506
+    .faraddr ObjData_12 + 15786
+    .faraddr ObjData_12 + 15804
+    .faraddr ObjData_12 + 15822
+    .faraddr ObjData_12 + 15840
+    .faraddr ObjData_12 + 15854
+    .faraddr ObjData_10 + 28596
+    .faraddr ObjData_12 + 15868
+    .faraddr ObjData_12 + 15886
+    .faraddr ObjData_12 + 15904
+    .faraddr ObjData_12 + 15918
+    .faraddr ObjData_12 + 15932
+    .faraddr ObjData_12 + 15950
+    .faraddr ObjData_12 + 15964
+    .faraddr ObjData_12 + 15978
+    .faraddr ObjData_12 + 15992
+    .faraddr ObjData_12 + 16014
+    .faraddr ObjData_12 + 16032
+    .faraddr ObjData_12 + 16050
+    .faraddr ObjData_12 + 16064
+    .faraddr ObjData_10 + 28802
+    .faraddr ObjData_07 + 5340
+    .faraddr ObjData_07 + 5358
+    .faraddr ObjData_12 + 16082
+    .faraddr ObjData_12 + 16108
+    .faraddr ObjData_12 + 16126
+    .faraddr ObjData_12 + 16136
+    .faraddr ObjData_12 + 16146
+    .faraddr ObjData_12 + 16160
+    .faraddr ObjData_12 + 16174
+    .faraddr ObjData_12 + 16188
+    .faraddr ObjData_12 + 16202
+    .faraddr ObjData_12 + 16228
+    .faraddr ObjData_12 + 16242
+    .faraddr ObjData_12 + 16256
+    .faraddr ObjData_12 + 16270
+    .faraddr ObjData_12 + 16288
+    .faraddr ObjData_12 + 16310
+    .faraddr ObjData_12 + 16332
+    .faraddr ObjData_07 + 5358
+    .faraddr ObjData_12 + 16358
+    .faraddr ObjData_12 + 16380
+    .faraddr ObjData_12 + 16402
+    .faraddr ObjData_12 + 16424
+    .faraddr ObjData_12 + 16438
+    .faraddr ObjData_12 + 16452
+    .faraddr ObjData_12 + 16462
+    .faraddr ObjData_12 + 16496
+    .faraddr ObjData_12 + 16510
+    .faraddr ObjData_12 + 16520
+    .faraddr ObjData_12 + 16530
+    .faraddr ObjData_12 + 16540
+    .faraddr ObjData_12 + 16562
+    .faraddr ObjData_12 + 16584
+    .faraddr ObjData_12 + 16606
+    .faraddr ObjData_12 + 16628
+    .faraddr ObjData_12 + 16650
+    .faraddr ObjData_12 + 16664
+    .faraddr ObjData_12 + 16664
+    .faraddr ObjData_12 + 16690
+    .faraddr ObjData_12 + 16014
+    .faraddr ObjData_10 + 28802
+    .faraddr ObjData_12 + 16690
+    .faraddr ObjData_12 + 16752
+    .faraddr ObjData_12 + 16690
+    .faraddr ObjData_12 + 16690
+    .faraddr ObjData_12 + 16690
+    .faraddr ObjData_12 + 16690
+    .faraddr ObjData_12 + 16690
+    .faraddr ObjData_12 + 16690
+    .faraddr ObjData_12 + 16818
+    .faraddr ObjData_12 + 16856
+    .faraddr ObjData_12 + 16690
+    .faraddr ObjData_12 + 16690
+    .faraddr ObjData_12 + 16690
+    .faraddr ObjData_12 + 16690
+    .faraddr ObjData_12 + 16690
+    .faraddr ObjData_12 + 16690
+    .faraddr ObjData_12 + 16690
+    .faraddr ObjData_12 + 16690
+    .faraddr ObjData_12 + 16690
+    .faraddr ObjData_12 + 16922
+    .faraddr ObjData_12 + 16690
+    .faraddr ObjData_12 + 16988
+    .faraddr ObjData_12 + 17054
+    .faraddr ObjData_12 + 17064
+    .faraddr ObjData_12 + 17074
+    .faraddr ObjData_12 + 17084
+    .faraddr ObjData_12 + 17102
+    .faraddr ObjData_12 + 17120
+    .faraddr ObjData_12 + 17134
+    .faraddr ObjData_12 + 17148
+    .faraddr ObjData_12 + 17162
+    .faraddr ObjData_12 + 16690
+    .faraddr ObjData_12 + 16690
+    .faraddr 0
+    .faraddr ObjData_12 + 17176
     .faraddr 0
     .faraddr 0
     .faraddr 0
@@ -3911,10 +3924,6 @@ ObjLists_23:
     .faraddr 0
     .faraddr 0
     .faraddr 0
-    .faraddr ObjData_12 + 13416
-    .faraddr ObjData_12 + 13416
-    .faraddr 0
-    .faraddr ObjData_12 + 13780
     .faraddr 0
     .faraddr 0
     .faraddr 0
@@ -3925,6 +3934,10 @@ ObjLists_23:
     .faraddr 0
     .faraddr 0
     .faraddr 0
+    .faraddr ObjData_12 + 17242
+    .faraddr ObjData_12 + 18048
+    .faraddr ObjData_12 + 10366
+    .faraddr ObjData_12 + 18810
     .faraddr 0
     .faraddr 0
     .faraddr 0
@@ -3933,20 +3946,7 @@ ObjLists_23:
     .faraddr 0
     .faraddr 0
     .faraddr 0
-    .faraddr 0
-    .faraddr ObjData_12 + 13846
-    .faraddr ObjData_12 + 14652
-    .faraddr ObjData_12 + 7212
-    .faraddr ObjData_12 + 15414
-    .faraddr 0
-    .faraddr 0
-    .faraddr 0
-    .faraddr 0
-    .faraddr 0
-    .faraddr 0
-    .faraddr 0
-    .faraddr 0
-    .faraddr ObjData_12 + 15672
+    .faraddr ObjData_12 + 19068
 
 ObjProfile_24:                                  ; ('stage', 16, 0)
     .faraddr ObjData_00 + 0
@@ -3958,8 +3958,8 @@ ObjProfile_24:                                  ; ('stage', 16, 0)
     .faraddr ObjData_03 + 20179
     .faraddr ObjData_03 + 20469
     .faraddr ObjData_00 + 10655
-    .faraddr ObjData_12 + 16762                ; PH_CELLS: local id - 1 -> global id (words)
-    .faraddr ObjData_12 + 18588                ; PH_INIT: pattern cell, local id; $FFFF
+    .faraddr ObjData_12 + 20158                ; PH_CELLS: local id - 1 -> global id (words)
+    .faraddr ObjData_12 + 22062                ; PH_INIT: pattern cell, local id; $FFFF
     .faraddr ObjLists_24
     .byte 145                               ; PH_NLISTS
     .byte 0                               ; PH_NPIN
@@ -3967,156 +3967,156 @@ ObjProfile_24:                                  ; ('stage', 16, 0)
     .byte 128                              ; PH_RING
     .faraddr 0
     .faraddr 0
-    .word 912                         ; PH_NIDS
-    .faraddr ObjData_12 + 24076                ; PH_PSETS: pattern cell -> the sprite sets that name it (bit s)
+    .word 951                         ; PH_NIDS
+    .faraddr ObjData_12 + 27756                ; PH_PSETS: pattern cell -> the sprite sets that name it (bit s)
     .byte 0                               ; PH_RES: every cell resident (method R)
 .global ObjProfile_24
 ObjLists_24:
-    .faraddr ObjData_12 + 19562
-    .faraddr ObjData_12 + 19562
-    .faraddr ObjData_12 + 19584
-    .faraddr ObjData_12 + 19606
-    .faraddr ObjData_12 + 19628
-    .faraddr ObjData_12 + 19650
-    .faraddr ObjData_12 + 19672
-    .faraddr ObjData_12 + 19690
-    .faraddr ObjData_12 + 19708
-    .faraddr ObjData_12 + 19734
-    .faraddr ObjData_12 + 19756
-    .faraddr ObjData_12 + 19774
-    .faraddr ObjData_12 + 19796
-    .faraddr ObjData_10 + 11292
-    .faraddr ObjData_10 + 11310
-    .faraddr ObjData_08 + 3194
-    .faraddr ObjData_12 + 19818
-    .faraddr ObjData_12 + 19840
-    .faraddr ObjData_12 + 19862
-    .faraddr ObjData_12 + 19796
-    .faraddr ObjData_10 + 11292
-    .faraddr ObjData_12 + 19888
-    .faraddr ObjData_12 + 19910
-    .faraddr ObjData_12 + 19672
-    .faraddr ObjData_12 + 19932
-    .faraddr ObjData_12 + 19954
-    .faraddr ObjData_12 + 19976
-    .faraddr ObjData_12 + 19756
-    .faraddr ObjData_12 + 19998
-    .faraddr ObjData_12 + 20020
-    .faraddr ObjData_12 + 20042
-    .faraddr ObjData_12 + 19672
-    .faraddr ObjData_12 + 20060
-    .faraddr ObjData_12 + 20078
-    .faraddr ObjData_12 + 20100
-    .faraddr ObjData_12 + 19756
-    .faraddr ObjData_12 + 20118
-    .faraddr ObjData_10 + 3508
-    .faraddr ObjData_10 + 3534
-    .faraddr ObjData_12 + 20136
-    .faraddr ObjData_12 + 20162
-    .faraddr ObjData_12 + 20188
-    .faraddr ObjData_12 + 20214
-    .faraddr ObjData_12 + 20240
-    .faraddr ObjData_12 + 20266
-    .faraddr ObjData_12 + 20284
-    .faraddr ObjData_12 + 20302
-    .faraddr ObjData_12 + 20320
-    .faraddr ObjData_12 + 20338
-    .faraddr ObjData_09 + 12092
-    .faraddr ObjData_12 + 20356
-    .faraddr ObjData_12 + 20378
-    .faraddr ObjData_12 + 20400
-    .faraddr ObjData_12 + 20426
-    .faraddr ObjData_12 + 20452
-    .faraddr ObjData_12 + 20478
-    .faraddr ObjData_12 + 20504
-    .faraddr ObjData_12 + 20530
-    .faraddr ObjData_12 + 20556
-    .faraddr ObjData_12 + 20578
-    .faraddr ObjData_12 + 20604
-    .faraddr ObjData_12 + 20630
-    .faraddr ObjData_12 + 20656
-    .faraddr ObjData_12 + 20682
-    .faraddr ObjData_12 + 20708
-    .faraddr ObjData_12 + 20734
-    .faraddr ObjData_12 + 20760
-    .faraddr ObjData_12 + 20786
-    .faraddr ObjData_12 + 20812
-    .faraddr ObjData_12 + 20838
-    .faraddr ObjData_12 + 20860
-    .faraddr ObjData_10 + 3508
-    .faraddr ObjData_12 + 20338
-    .faraddr ObjData_12 + 20020
-    .faraddr ObjData_12 + 20078
-    .faraddr ObjData_12 + 20882
-    .faraddr ObjData_12 + 20924
-    .faraddr ObjData_12 + 20966
-    .faraddr ObjData_12 + 20992
-    .faraddr ObjData_12 + 21014
-    .faraddr ObjData_12 + 21040
-    .faraddr ObjData_12 + 21062
-    .faraddr ObjData_12 + 21088
-    .faraddr ObjData_12 + 21110
-    .faraddr ObjData_12 + 21140
-    .faraddr ObjData_12 + 21162
-    .faraddr ObjData_12 + 21184
-    .faraddr ObjData_12 + 21206
-    .faraddr ObjData_12 + 21228
-    .faraddr ObjData_12 + 21246
-    .faraddr ObjData_12 + 21228
-    .faraddr ObjData_12 + 21246
-    .faraddr ObjData_12 + 21264
-    .faraddr ObjData_12 + 21286
-    .faraddr ObjData_12 + 21308
-    .faraddr ObjData_12 + 21374
-    .faraddr ObjData_12 + 21388
-    .faraddr 0
-    .faraddr 0
-    .faraddr 0
-    .faraddr 0
-    .faraddr 0
-    .faraddr 0
-    .faraddr 0
-    .faraddr 0
-    .faraddr 0
-    .faraddr ObjData_12 + 21414
-    .faraddr ObjData_12 + 21428
-    .faraddr 0
-    .faraddr ObjData_12 + 21454
-    .faraddr ObjData_12 + 21508
-    .faraddr 0
-    .faraddr 0
-    .faraddr 0
-    .faraddr 0
-    .faraddr 0
-    .faraddr 0
-    .faraddr 0
-    .faraddr 0
-    .faraddr 0
-    .faraddr 0
-    .faraddr 0
-    .faraddr 0
-    .faraddr 0
-    .faraddr 0
-    .faraddr 0
-    .faraddr 0
-    .faraddr 0
-    .faraddr ObjData_12 + 21526
-    .faraddr ObjData_12 + 22072
-    .faraddr ObjData_12 + 22330
-    .faraddr ObjData_12 + 22876
-    .faraddr ObjData_12 + 22922
-    .faraddr ObjData_12 + 22968
-    .faraddr ObjData_12 + 23014
-    .faraddr ObjData_12 + 23076
-    .faraddr ObjData_12 + 23142
-    .faraddr ObjData_12 + 23208
-    .faraddr ObjData_12 + 23274
-    .faraddr ObjData_12 + 23292
-    .faraddr ObjData_12 + 23358
+    .faraddr ObjData_12 + 23116
+    .faraddr ObjData_12 + 23116
+    .faraddr ObjData_12 + 23138
+    .faraddr ObjData_12 + 23160
+    .faraddr ObjData_12 + 23182
+    .faraddr ObjData_12 + 23204
+    .faraddr ObjData_12 + 23226
+    .faraddr ObjData_12 + 23244
+    .faraddr ObjData_12 + 23262
+    .faraddr ObjData_12 + 23288
+    .faraddr ObjData_12 + 23310
+    .faraddr ObjData_12 + 23328
+    .faraddr ObjData_12 + 23350
+    .faraddr ObjData_12 + 23372
+    .faraddr ObjData_12 + 23390
+    .faraddr ObjData_08 + 3352
     .faraddr ObjData_12 + 23408
-    .faraddr ObjData_12 + 23474
-    .faraddr ObjData_12 + 23528
+    .faraddr ObjData_12 + 23430
+    .faraddr ObjData_12 + 23452
+    .faraddr ObjData_12 + 23350
+    .faraddr ObjData_12 + 23372
+    .faraddr ObjData_12 + 23478
+    .faraddr ObjData_12 + 23500
+    .faraddr ObjData_12 + 23226
+    .faraddr ObjData_12 + 23522
+    .faraddr ObjData_12 + 23544
+    .faraddr ObjData_12 + 23566
+    .faraddr ObjData_12 + 23310
+    .faraddr ObjData_12 + 23588
+    .faraddr ObjData_12 + 23610
+    .faraddr ObjData_12 + 23632
+    .faraddr ObjData_12 + 23226
+    .faraddr ObjData_12 + 23650
+    .faraddr ObjData_12 + 23668
+    .faraddr ObjData_12 + 23690
+    .faraddr ObjData_12 + 23310
+    .faraddr ObjData_12 + 23708
+    .faraddr ObjData_08 + 12380
+    .faraddr ObjData_10 + 3666
+    .faraddr ObjData_12 + 23726
+    .faraddr ObjData_12 + 23752
+    .faraddr ObjData_12 + 23778
+    .faraddr ObjData_12 + 23804
+    .faraddr ObjData_12 + 23830
+    .faraddr ObjData_12 + 23856
+    .faraddr ObjData_12 + 23874
+    .faraddr ObjData_12 + 23892
+    .faraddr ObjData_12 + 23910
+    .faraddr ObjData_08 + 29790
+    .faraddr ObjData_12 + 23928
+    .faraddr ObjData_12 + 23946
+    .faraddr ObjData_12 + 23968
+    .faraddr ObjData_12 + 23990
+    .faraddr ObjData_12 + 24016
     .faraddr ObjData_12 + 24042
+    .faraddr ObjData_12 + 24068
+    .faraddr ObjData_12 + 24094
+    .faraddr ObjData_12 + 24120
+    .faraddr ObjData_12 + 24146
+    .faraddr ObjData_12 + 24168
+    .faraddr ObjData_12 + 24194
+    .faraddr ObjData_12 + 24220
+    .faraddr ObjData_12 + 24246
+    .faraddr ObjData_12 + 24272
+    .faraddr ObjData_12 + 24298
+    .faraddr ObjData_12 + 24324
+    .faraddr ObjData_12 + 24350
+    .faraddr ObjData_12 + 24376
+    .faraddr ObjData_12 + 24402
+    .faraddr ObjData_12 + 24428
+    .faraddr ObjData_12 + 24450
+    .faraddr ObjData_08 + 12380
+    .faraddr ObjData_08 + 29790
+    .faraddr ObjData_12 + 23610
+    .faraddr ObjData_12 + 23668
+    .faraddr ObjData_12 + 24472
+    .faraddr ObjData_12 + 24514
+    .faraddr ObjData_12 + 24556
+    .faraddr ObjData_12 + 24582
+    .faraddr ObjData_12 + 24604
+    .faraddr ObjData_12 + 24630
+    .faraddr ObjData_12 + 24652
+    .faraddr ObjData_12 + 24678
+    .faraddr ObjData_12 + 24700
+    .faraddr ObjData_12 + 24730
+    .faraddr ObjData_12 + 24752
+    .faraddr ObjData_12 + 24774
+    .faraddr ObjData_12 + 24796
+    .faraddr ObjData_12 + 16108
+    .faraddr ObjData_12 + 24818
+    .faraddr ObjData_12 + 16108
+    .faraddr ObjData_12 + 24818
+    .faraddr ObjData_12 + 24836
+    .faraddr ObjData_12 + 24858
+    .faraddr ObjData_12 + 24880
+    .faraddr ObjData_12 + 16242
+    .faraddr ObjData_12 + 24946
+    .faraddr ObjData_12 + 24972
+    .faraddr ObjData_12 + 24982
+    .faraddr ObjData_12 + 24992
+    .faraddr ObjData_12 + 25002
+    .faraddr ObjData_12 + 25020
+    .faraddr ObjData_12 + 25038
+    .faraddr ObjData_12 + 25052
+    .faraddr ObjData_12 + 25066
+    .faraddr ObjData_12 + 25080
+    .faraddr ObjData_12 + 25094
+    .faraddr ObjData_12 + 25108
+    .faraddr 0
+    .faraddr ObjData_12 + 25134
+    .faraddr ObjData_12 + 25188
+    .faraddr 0
+    .faraddr 0
+    .faraddr 0
+    .faraddr 0
+    .faraddr 0
+    .faraddr 0
+    .faraddr 0
+    .faraddr 0
+    .faraddr 0
+    .faraddr 0
+    .faraddr 0
+    .faraddr 0
+    .faraddr 0
+    .faraddr 0
+    .faraddr 0
+    .faraddr 0
+    .faraddr 0
+    .faraddr ObjData_12 + 25206
+    .faraddr ObjData_12 + 25752
+    .faraddr ObjData_12 + 26010
+    .faraddr ObjData_12 + 26556
+    .faraddr ObjData_12 + 26602
+    .faraddr ObjData_12 + 26648
+    .faraddr ObjData_12 + 26694
+    .faraddr ObjData_12 + 26756
+    .faraddr ObjData_12 + 26822
+    .faraddr ObjData_12 + 26888
+    .faraddr ObjData_12 + 26954
+    .faraddr ObjData_12 + 26972
+    .faraddr ObjData_12 + 27038
+    .faraddr ObjData_12 + 27088
+    .faraddr ObjData_12 + 27154
+    .faraddr ObjData_12 + 27208
+    .faraddr ObjData_12 + 27722
 
 ObjProfile_25:                                  ; ('stage', 16, 1)
     .faraddr ObjData_00 + 13173
@@ -4128,8 +4128,8 @@ ObjProfile_25:                                  ; ('stage', 16, 1)
     .faraddr ObjData_03 + 20179
     .faraddr ObjData_03 + 20469
     .faraddr ObjData_00 + 10655
-    .faraddr ObjData_12 + 25100                ; PH_CELLS: local id - 1 -> global id (words)
-    .faraddr ObjData_12 + 26788                ; PH_INIT: pattern cell, local id; $FFFF
+    .faraddr ObjData_12 + 28780                ; PH_CELLS: local id - 1 -> global id (words)
+    .faraddr ObjData_12 + 30544                ; PH_INIT: pattern cell, local id; $FFFF
     .faraddr ObjLists_25
     .byte 145                               ; PH_NLISTS
     .byte 0                               ; PH_NPIN
@@ -4137,108 +4137,121 @@ ObjProfile_25:                                  ; ('stage', 16, 1)
     .byte 128                              ; PH_RING
     .faraddr 0
     .faraddr 0
-    .word 843                         ; PH_NIDS
-    .faraddr ObjData_13 + 0                ; PH_PSETS: pattern cell -> the sprite sets that name it (bit s)
+    .word 881                         ; PH_NIDS
+    .faraddr ObjData_13 + 3782                ; PH_PSETS: pattern cell -> the sprite sets that name it (bit s)
     .byte 0                               ; PH_RES: every cell resident (method R)
 .global ObjProfile_25
 ObjLists_25:
-    .faraddr ObjData_12 + 27754
-    .faraddr ObjData_12 + 27754
-    .faraddr ObjData_12 + 27768
-    .faraddr ObjData_12 + 27786
-    .faraddr ObjData_12 + 27804
-    .faraddr ObjData_12 + 27818
-    .faraddr ObjData_12 + 27832
-    .faraddr ObjData_12 + 27846
-    .faraddr ObjData_12 + 27860
-    .faraddr ObjData_12 + 27874
-    .faraddr ObjData_12 + 27888
-    .faraddr ObjData_12 + 27906
-    .faraddr ObjData_10 + 11060
-    .faraddr ObjData_12 + 27924
-    .faraddr ObjData_12 + 27938
-    .faraddr ObjData_12 + 27956
-    .faraddr ObjData_12 + 27974
-    .faraddr ObjData_12 + 27992
-    .faraddr ObjData_12 + 28006
-    .faraddr ObjData_12 + 28020
-    .faraddr ObjData_12 + 28038
-    .faraddr ObjData_12 + 28056
-    .faraddr ObjData_12 + 28074
-    .faraddr ObjData_12 + 28088
-    .faraddr ObjData_12 + 28102
-    .faraddr ObjData_12 + 28120
-    .faraddr ObjData_08 + 11610
-    .faraddr ObjData_12 + 28134
-    .faraddr ObjData_12 + 28148
-    .faraddr ObjData_12 + 28170
-    .faraddr ObjData_12 + 28188
-    .faraddr ObjData_12 + 28206
-    .faraddr ObjData_10 + 11372
-    .faraddr ObjData_11 + 25640
-    .faraddr ObjData_12 + 28220
-    .faraddr ObjData_12 + 28238
-    .faraddr ObjData_12 + 28256
-    .faraddr ObjData_12 + 28282
-    .faraddr ObjData_12 + 28300
-    .faraddr ObjData_12 + 28310
-    .faraddr ObjData_12 + 28320
-    .faraddr ObjData_08 + 28492
-    .faraddr ObjData_12 + 28334
-    .faraddr ObjData_12 + 28348
-    .faraddr ObjData_12 + 28362
-    .faraddr ObjData_12 + 28388
-    .faraddr ObjData_11 + 25854
-    .faraddr ObjData_12 + 28402
-    .faraddr ObjData_12 + 28416
-    .faraddr ObjData_12 + 28434
-    .faraddr ObjData_12 + 28456
-    .faraddr ObjData_12 + 28478
-    .faraddr ObjData_12 + 28238
-    .faraddr ObjData_12 + 28504
-    .faraddr ObjData_12 + 28526
-    .faraddr ObjData_12 + 28548
-    .faraddr ObjData_12 + 28570
-    .faraddr ObjData_12 + 28584
-    .faraddr ObjData_12 + 28598
-    .faraddr ObjData_12 + 28608
-    .faraddr ObjData_12 + 28642
-    .faraddr ObjData_12 + 28656
-    .faraddr ObjData_12 + 28666
-    .faraddr ObjData_12 + 28676
-    .faraddr ObjData_12 + 28686
-    .faraddr ObjData_12 + 28708
-    .faraddr ObjData_12 + 28730
-    .faraddr ObjData_12 + 28752
-    .faraddr ObjData_12 + 28774
-    .faraddr ObjData_09 + 26988
-    .faraddr ObjData_12 + 28796
-    .faraddr ObjData_12 + 28796
-    .faraddr ObjData_12 + 28822
-    .faraddr ObjData_12 + 28170
-    .faraddr ObjData_11 + 25640
-    .faraddr ObjData_12 + 28822
-    .faraddr ObjData_12 + 28884
-    .faraddr ObjData_12 + 28822
-    .faraddr ObjData_12 + 28822
-    .faraddr ObjData_12 + 28822
-    .faraddr ObjData_12 + 28822
-    .faraddr ObjData_12 + 28822
-    .faraddr ObjData_12 + 28822
-    .faraddr ObjData_12 + 28950
-    .faraddr ObjData_12 + 28988
-    .faraddr ObjData_12 + 28822
-    .faraddr ObjData_12 + 28822
-    .faraddr ObjData_12 + 28822
-    .faraddr ObjData_12 + 28822
-    .faraddr ObjData_12 + 28822
-    .faraddr ObjData_12 + 28822
-    .faraddr ObjData_12 + 28822
-    .faraddr ObjData_12 + 28822
-    .faraddr ObjData_12 + 28822
-    .faraddr ObjData_12 + 29054
-    .faraddr ObjData_12 + 28822
-    .faraddr ObjData_12 + 29120
+    .faraddr ObjData_12 + 31590
+    .faraddr ObjData_12 + 31590
+    .faraddr ObjData_12 + 31604
+    .faraddr ObjData_12 + 31622
+    .faraddr ObjData_12 + 31640
+    .faraddr ObjData_12 + 31654
+    .faraddr ObjData_12 + 31668
+    .faraddr ObjData_12 + 31682
+    .faraddr ObjData_12 + 31696
+    .faraddr ObjData_12 + 31710
+    .faraddr ObjData_12 + 31724
+    .faraddr ObjData_12 + 31742
+    .faraddr ObjData_10 + 11470
+    .faraddr ObjData_12 + 31760
+    .faraddr ObjData_12 + 31774
+    .faraddr ObjData_12 + 31792
+    .faraddr ObjData_12 + 31810
+    .faraddr ObjData_12 + 31828
+    .faraddr ObjData_12 + 31842
+    .faraddr ObjData_12 + 31856
+    .faraddr ObjData_10 + 3212
+    .faraddr ObjData_12 + 31874
+    .faraddr ObjData_12 + 31892
+    .faraddr ObjData_12 + 31906
+    .faraddr ObjData_12 + 31920
+    .faraddr ObjData_12 + 31938
+    .faraddr ObjData_08 + 12028
+    .faraddr ObjData_12 + 31952
+    .faraddr ObjData_12 + 31966
+    .faraddr ObjData_13 + 0
+    .faraddr ObjData_13 + 18
+    .faraddr ObjData_13 + 36
+    .faraddr ObjData_10 + 11782
+    .faraddr ObjData_11 + 29854
+    .faraddr ObjData_13 + 50
+    .faraddr ObjData_13 + 68
+    .faraddr ObjData_13 + 86
+    .faraddr ObjData_13 + 112
+    .faraddr ObjData_13 + 130
+    .faraddr ObjData_13 + 140
+    .faraddr ObjData_13 + 150
+    .faraddr ObjData_13 + 164
+    .faraddr ObjData_13 + 178
+    .faraddr ObjData_13 + 192
+    .faraddr ObjData_13 + 206
+    .faraddr ObjData_13 + 232
+    .faraddr ObjData_11 + 30068
+    .faraddr ObjData_13 + 246
+    .faraddr ObjData_13 + 260
+    .faraddr ObjData_13 + 278
+    .faraddr ObjData_13 + 300
+    .faraddr ObjData_13 + 322
+    .faraddr ObjData_13 + 68
+    .faraddr ObjData_13 + 348
+    .faraddr ObjData_13 + 370
+    .faraddr ObjData_13 + 392
+    .faraddr ObjData_13 + 414
+    .faraddr ObjData_13 + 428
+    .faraddr ObjData_13 + 442
+    .faraddr ObjData_13 + 452
+    .faraddr ObjData_13 + 486
+    .faraddr ObjData_13 + 500
+    .faraddr ObjData_13 + 510
+    .faraddr ObjData_13 + 520
+    .faraddr ObjData_13 + 530
+    .faraddr ObjData_13 + 552
+    .faraddr ObjData_13 + 574
+    .faraddr ObjData_13 + 596
+    .faraddr ObjData_13 + 618
+    .faraddr ObjData_13 + 640
+    .faraddr ObjData_13 + 654
+    .faraddr ObjData_13 + 654
+    .faraddr ObjData_13 + 680
+    .faraddr ObjData_13 + 0
+    .faraddr ObjData_11 + 29854
+    .faraddr ObjData_13 + 680
+    .faraddr ObjData_13 + 742
+    .faraddr ObjData_13 + 680
+    .faraddr ObjData_13 + 680
+    .faraddr ObjData_13 + 680
+    .faraddr ObjData_13 + 680
+    .faraddr ObjData_13 + 680
+    .faraddr ObjData_13 + 680
+    .faraddr ObjData_13 + 808
+    .faraddr ObjData_13 + 846
+    .faraddr ObjData_13 + 680
+    .faraddr ObjData_13 + 680
+    .faraddr ObjData_13 + 680
+    .faraddr ObjData_13 + 680
+    .faraddr ObjData_13 + 680
+    .faraddr ObjData_13 + 680
+    .faraddr ObjData_13 + 680
+    .faraddr ObjData_13 + 680
+    .faraddr ObjData_13 + 680
+    .faraddr ObjData_13 + 912
+    .faraddr ObjData_13 + 680
+    .faraddr ObjData_13 + 978
+    .faraddr ObjData_13 + 1044
+    .faraddr ObjData_13 + 1054
+    .faraddr ObjData_13 + 1064
+    .faraddr ObjData_13 + 1074
+    .faraddr ObjData_13 + 1092
+    .faraddr ObjData_13 + 1110
+    .faraddr ObjData_13 + 1124
+    .faraddr ObjData_13 + 1138
+    .faraddr ObjData_13 + 1152
+    .faraddr ObjData_13 + 680
+    .faraddr ObjData_13 + 680
+    .faraddr 0
+    .faraddr ObjData_13 + 1166
     .faraddr 0
     .faraddr 0
     .faraddr 0
@@ -4248,10 +4261,6 @@ ObjLists_25:
     .faraddr 0
     .faraddr 0
     .faraddr 0
-    .faraddr ObjData_12 + 28822
-    .faraddr ObjData_12 + 28822
-    .faraddr 0
-    .faraddr ObjData_12 + 29186
     .faraddr 0
     .faraddr 0
     .faraddr 0
@@ -4261,32 +4270,23 @@ ObjLists_25:
     .faraddr 0
     .faraddr 0
     .faraddr 0
-    .faraddr 0
-    .faraddr 0
-    .faraddr 0
-    .faraddr 0
-    .faraddr 0
-    .faraddr 0
-    .faraddr 0
-    .faraddr 0
-    .faraddr 0
-    .faraddr ObjData_12 + 29252
-    .faraddr ObjData_12 + 29798
-    .faraddr ObjData_12 + 30056
-    .faraddr ObjData_12 + 30602
-    .faraddr ObjData_12 + 30648
-    .faraddr ObjData_12 + 30694
-    .faraddr ObjData_12 + 30740
-    .faraddr ObjData_12 + 30802
-    .faraddr ObjData_12 + 30868
-    .faraddr ObjData_12 + 30934
-    .faraddr ObjData_12 + 31000
-    .faraddr ObjData_12 + 31018
-    .faraddr ObjData_12 + 31084
-    .faraddr ObjData_12 + 31134
-    .faraddr ObjData_12 + 31200
-    .faraddr ObjData_12 + 31254
-    .faraddr ObjData_12 + 31768
+    .faraddr ObjData_13 + 1232
+    .faraddr ObjData_13 + 1778
+    .faraddr ObjData_13 + 2036
+    .faraddr ObjData_13 + 2582
+    .faraddr ObjData_13 + 2628
+    .faraddr ObjData_13 + 2674
+    .faraddr ObjData_13 + 2720
+    .faraddr ObjData_13 + 2782
+    .faraddr ObjData_13 + 2848
+    .faraddr ObjData_13 + 2914
+    .faraddr ObjData_13 + 2980
+    .faraddr ObjData_13 + 2998
+    .faraddr ObjData_13 + 3064
+    .faraddr ObjData_13 + 3114
+    .faraddr ObjData_13 + 3180
+    .faraddr ObjData_13 + 3234
+    .faraddr ObjData_13 + 3748
 
 ObjProfile_26:                                  ; ('secret', 130, 0)
     .faraddr ObjData_00 + 0
@@ -4298,8 +4298,8 @@ ObjProfile_26:                                  ; ('secret', 130, 0)
     .faraddr ObjData_03 + 24802
     .faraddr ObjData_03 + 24863
     .faraddr ObjData_00 + 10655
-    .faraddr ObjData_13 + 1024                ; PH_CELLS: local id - 1 -> global id (words)
-    .faraddr ObjData_13 + 2778                ; PH_INIT: pattern cell, local id; $FFFF
+    .faraddr ObjData_13 + 4806                ; PH_CELLS: local id - 1 -> global id (words)
+    .faraddr ObjData_13 + 6638                ; PH_INIT: pattern cell, local id; $FFFF
     .faraddr ObjLists_26
     .byte 174                               ; PH_NLISTS
     .byte 0                               ; PH_NPIN
@@ -4307,108 +4307,122 @@ ObjProfile_26:                                  ; ('secret', 130, 0)
     .byte 128                              ; PH_RING
     .faraddr 0
     .faraddr 0
-    .word 876                         ; PH_NIDS
-    .faraddr ObjData_13 + 6948                ; PH_PSETS: pattern cell -> the sprite sets that name it (bit s)
+    .word 915                         ; PH_NIDS
+    .faraddr ObjData_13 + 11086                ; PH_PSETS: pattern cell -> the sprite sets that name it (bit s)
     .byte 0                               ; PH_RES: every cell resident (method R)
 .global ObjProfile_26
 ObjLists_26:
-    .faraddr ObjData_13 + 4032
-    .faraddr ObjData_13 + 4032
-    .faraddr ObjData_13 + 4054
-    .faraddr ObjData_10 + 18734
-    .faraddr ObjData_10 + 18756
-    .faraddr ObjData_10 + 18778
-    .faraddr ObjData_13 + 4076
-    .faraddr ObjData_13 + 4094
-    .faraddr ObjData_08 + 20064
-    .faraddr ObjData_13 + 4112
-    .faraddr ObjData_13 + 4134
-    .faraddr ObjData_13 + 4152
-    .faraddr ObjData_13 + 4174
-    .faraddr ObjData_13 + 4196
-    .faraddr ObjData_11 + 17314
-    .faraddr ObjData_13 + 4214
-    .faraddr ObjData_13 + 4236
-    .faraddr ObjData_13 + 4258
-    .faraddr ObjData_06 + 20548
-    .faraddr ObjData_13 + 4174
-    .faraddr ObjData_13 + 4196
-    .faraddr ObjData_13 + 4280
-    .faraddr ObjData_08 + 4338
-    .faraddr ObjData_13 + 4076
-    .faraddr ObjData_08 + 4360
-    .faraddr ObjData_13 + 4302
-    .faraddr ObjData_13 + 4324
-    .faraddr ObjData_13 + 4134
-    .faraddr ObjData_13 + 4346
-    .faraddr ObjData_13 + 4368
-    .faraddr ObjData_13 + 4390
-    .faraddr ObjData_13 + 4076
-    .faraddr ObjData_13 + 4408
-    .faraddr ObjData_13 + 4426
-    .faraddr ObjData_13 + 4448
-    .faraddr ObjData_13 + 4134
-    .faraddr ObjData_13 + 4466
-    .faraddr ObjData_09 + 5324
-    .faraddr ObjData_09 + 5350
-    .faraddr ObjData_09 + 5376
-    .faraddr ObjData_09 + 5402
-    .faraddr ObjData_13 + 4484
-    .faraddr ObjData_13 + 4510
-    .faraddr ObjData_13 + 4536
-    .faraddr ObjData_13 + 4562
-    .faraddr ObjData_13 + 4580
-    .faraddr ObjData_13 + 4598
-    .faraddr ObjData_13 + 4616
-    .faraddr ObjData_13 + 4634
-    .faraddr ObjData_13 + 4652
-    .faraddr ObjData_13 + 4670
-    .faraddr ObjData_13 + 4692
-    .faraddr ObjData_13 + 4714
-    .faraddr ObjData_13 + 4740
-    .faraddr ObjData_13 + 4766
-    .faraddr ObjData_13 + 4792
-    .faraddr ObjData_13 + 4818
-    .faraddr ObjData_13 + 4844
-    .faraddr ObjData_13 + 4870
-    .faraddr ObjData_13 + 4892
-    .faraddr ObjData_13 + 4918
-    .faraddr ObjData_13 + 4944
-    .faraddr ObjData_13 + 4970
-    .faraddr ObjData_13 + 4996
-    .faraddr ObjData_13 + 5022
-    .faraddr ObjData_13 + 5048
-    .faraddr ObjData_13 + 5074
-    .faraddr ObjData_13 + 5100
-    .faraddr ObjData_13 + 5126
-    .faraddr ObjData_13 + 5152
-    .faraddr ObjData_13 + 5174
-    .faraddr ObjData_09 + 5324
-    .faraddr ObjData_13 + 4634
-    .faraddr ObjData_13 + 4368
-    .faraddr ObjData_13 + 4426
-    .faraddr ObjData_13 + 5196
-    .faraddr ObjData_13 + 5238
-    .faraddr ObjData_13 + 5280
-    .faraddr ObjData_07 + 5580
-    .faraddr ObjData_13 + 5306
-    .faraddr ObjData_13 + 5332
-    .faraddr ObjData_13 + 5354
-    .faraddr ObjData_13 + 5380
-    .faraddr ObjData_13 + 5402
-    .faraddr ObjData_13 + 5432
-    .faraddr ObjData_13 + 5454
-    .faraddr ObjData_13 + 5476
-    .faraddr ObjData_13 + 5498
-    .faraddr ObjData_09 + 20872
-    .faraddr ObjData_13 + 5520
-    .faraddr ObjData_09 + 20872
-    .faraddr ObjData_13 + 5520
-    .faraddr ObjData_13 + 5538
-    .faraddr ObjData_13 + 5560
-    .faraddr ObjData_13 + 5582
-    .faraddr ObjData_13 + 5648
-    .faraddr ObjData_13 + 5662
+    .faraddr ObjData_07 + 19016
+    .faraddr ObjData_07 + 19016
+    .faraddr ObjData_07 + 19038
+    .faraddr ObjData_13 + 7972
+    .faraddr ObjData_06 + 20382
+    .faraddr ObjData_13 + 7994
+    .faraddr ObjData_13 + 8016
+    .faraddr ObjData_13 + 8034
+    .faraddr ObjData_11 + 21092
+    .faraddr ObjData_13 + 8052
+    .faraddr ObjData_13 + 8074
+    .faraddr ObjData_13 + 8092
+    .faraddr ObjData_13 + 8114
+    .faraddr ObjData_13 + 8136
+    .faraddr ObjData_11 + 21268
+    .faraddr ObjData_13 + 8154
+    .faraddr ObjData_13 + 8176
+    .faraddr ObjData_13 + 8198
+    .faraddr ObjData_06 + 20722
+    .faraddr ObjData_13 + 8114
+    .faraddr ObjData_13 + 8136
+    .faraddr ObjData_13 + 8220
+    .faraddr ObjData_08 + 4478
+    .faraddr ObjData_13 + 8016
+    .faraddr ObjData_08 + 4500
+    .faraddr ObjData_13 + 8242
+    .faraddr ObjData_13 + 8264
+    .faraddr ObjData_13 + 8074
+    .faraddr ObjData_13 + 8286
+    .faraddr ObjData_13 + 8308
+    .faraddr ObjData_13 + 8330
+    .faraddr ObjData_13 + 8016
+    .faraddr ObjData_13 + 8348
+    .faraddr ObjData_13 + 8366
+    .faraddr ObjData_13 + 8388
+    .faraddr ObjData_13 + 8074
+    .faraddr ObjData_13 + 8406
+    .faraddr ObjData_13 + 8424
+    .faraddr ObjData_13 + 8450
+    .faraddr ObjData_13 + 8476
+    .faraddr ObjData_13 + 8502
+    .faraddr ObjData_10 + 28864
+    .faraddr ObjData_13 + 8528
+    .faraddr ObjData_13 + 8554
+    .faraddr ObjData_13 + 8580
+    .faraddr ObjData_13 + 8598
+    .faraddr ObjData_13 + 8616
+    .faraddr ObjData_13 + 8634
+    .faraddr ObjData_13 + 8652
+    .faraddr ObjData_13 + 8670
+    .faraddr ObjData_13 + 8688
+    .faraddr ObjData_13 + 8710
+    .faraddr ObjData_13 + 8732
+    .faraddr ObjData_13 + 8758
+    .faraddr ObjData_13 + 8784
+    .faraddr ObjData_13 + 8810
+    .faraddr ObjData_13 + 8836
+    .faraddr ObjData_13 + 8862
+    .faraddr ObjData_13 + 8888
+    .faraddr ObjData_13 + 8910
+    .faraddr ObjData_13 + 8936
+    .faraddr ObjData_13 + 8962
+    .faraddr ObjData_13 + 8988
+    .faraddr ObjData_13 + 9014
+    .faraddr ObjData_13 + 9040
+    .faraddr ObjData_13 + 9066
+    .faraddr ObjData_13 + 9092
+    .faraddr ObjData_13 + 9118
+    .faraddr ObjData_13 + 9144
+    .faraddr ObjData_13 + 9170
+    .faraddr ObjData_11 + 5726
+    .faraddr ObjData_13 + 8424
+    .faraddr ObjData_13 + 8652
+    .faraddr ObjData_13 + 8308
+    .faraddr ObjData_13 + 8366
+    .faraddr ObjData_13 + 9192
+    .faraddr ObjData_13 + 9234
+    .faraddr ObjData_13 + 9276
+    .faraddr ObjData_13 + 9302
+    .faraddr ObjData_13 + 9324
+    .faraddr ObjData_13 + 9350
+    .faraddr ObjData_13 + 9372
+    .faraddr ObjData_13 + 9398
+    .faraddr ObjData_13 + 9420
+    .faraddr ObjData_13 + 9450
+    .faraddr ObjData_13 + 9472
+    .faraddr ObjData_13 + 9494
+    .faraddr ObjData_13 + 9516
+    .faraddr ObjData_13 + 9538
+    .faraddr ObjData_13 + 9556
+    .faraddr ObjData_13 + 9538
+    .faraddr ObjData_13 + 9556
+    .faraddr ObjData_13 + 9574
+    .faraddr ObjData_13 + 9596
+    .faraddr ObjData_13 + 9618
+    .faraddr ObjData_13 + 9684
+    .faraddr ObjData_13 + 9698
+    .faraddr ObjData_09 + 7770
+    .faraddr ObjData_09 + 7780
+    .faraddr ObjData_13 + 9724
+    .faraddr ObjData_13 + 9734
+    .faraddr ObjData_13 + 9752
+    .faraddr ObjData_13 + 9770
+    .faraddr ObjData_13 + 9784
+    .faraddr ObjData_13 + 9798
+    .faraddr ObjData_13 + 9812
+    .faraddr ObjData_13 + 9826
+    .faraddr ObjData_13 + 9840
+    .faraddr 0
+    .faraddr ObjData_13 + 9866
+    .faraddr ObjData_13 + 9920
     .faraddr 0
     .faraddr 0
     .faraddr 0
@@ -4418,11 +4432,6 @@ ObjLists_26:
     .faraddr 0
     .faraddr 0
     .faraddr 0
-    .faraddr ObjData_13 + 5688
-    .faraddr ObjData_13 + 5702
-    .faraddr 0
-    .faraddr ObjData_13 + 5728
-    .faraddr ObjData_13 + 5782
     .faraddr 0
     .faraddr 0
     .faraddr 0
@@ -4431,61 +4440,52 @@ ObjLists_26:
     .faraddr 0
     .faraddr 0
     .faraddr 0
-    .faraddr 0
-    .faraddr 0
-    .faraddr 0
-    .faraddr 0
-    .faraddr 0
-    .faraddr 0
-    .faraddr 0
-    .faraddr 0
-    .faraddr 0
-    .faraddr ObjData_13 + 5800
-    .faraddr ObjData_13 + 5834
-    .faraddr ObjData_13 + 5868
-    .faraddr ObjData_13 + 5918
-    .faraddr ObjData_13 + 5918
-    .faraddr ObjData_13 + 5976
-    .faraddr ObjData_13 + 6034
-    .faraddr ObjData_13 + 6092
-    .faraddr ObjData_13 + 6130
-    .faraddr ObjData_13 + 6188
-    .faraddr ObjData_13 + 5976
-    .faraddr ObjData_13 + 6250
-    .faraddr ObjData_13 + 5976
-    .faraddr ObjData_13 + 6188
-    .faraddr ObjData_13 + 6034
-    .faraddr ObjData_13 + 6188
-    .faraddr ObjData_13 + 5976
-    .faraddr ObjData_13 + 6034
-    .faraddr ObjData_13 + 6034
-    .faraddr ObjData_13 + 6292
-    .faraddr ObjData_13 + 6326
-    .faraddr ObjData_13 + 6360
-    .faraddr ObjData_13 + 6394
-    .faraddr ObjData_13 + 6428
-    .faraddr ObjData_13 + 6494
-    .faraddr ObjData_13 + 6624
-    .faraddr ObjData_13 + 6034
-    .faraddr ObjData_13 + 6746
-    .faraddr ObjData_13 + 6856
-    .faraddr ObjData_13 + 6898
-    .faraddr ObjData_13 + 6034
-    .faraddr ObjData_13 + 6092
-    .faraddr ObjData_13 + 6130
-    .faraddr ObjData_13 + 6250
-    .faraddr ObjData_13 + 6092
-    .faraddr ObjData_13 + 6130
-    .faraddr ObjData_13 + 6188
-    .faraddr ObjData_13 + 5976
-    .faraddr ObjData_13 + 6250
-    .faraddr ObjData_13 + 6250
-    .faraddr ObjData_13 + 6250
-    .faraddr ObjData_13 + 6092
-    .faraddr ObjData_13 + 6130
-    .faraddr ObjData_13 + 6188
-    .faraddr ObjData_13 + 5976
-    .faraddr ObjData_13 + 6250
+    .faraddr ObjData_13 + 9938
+    .faraddr ObjData_13 + 9972
+    .faraddr ObjData_13 + 10006
+    .faraddr ObjData_13 + 10056
+    .faraddr ObjData_13 + 10056
+    .faraddr ObjData_13 + 10114
+    .faraddr ObjData_13 + 10172
+    .faraddr ObjData_13 + 10230
+    .faraddr ObjData_13 + 10268
+    .faraddr ObjData_13 + 10326
+    .faraddr ObjData_13 + 10114
+    .faraddr ObjData_13 + 10388
+    .faraddr ObjData_13 + 10114
+    .faraddr ObjData_13 + 10326
+    .faraddr ObjData_13 + 10172
+    .faraddr ObjData_13 + 10326
+    .faraddr ObjData_13 + 10114
+    .faraddr ObjData_13 + 10172
+    .faraddr ObjData_13 + 10172
+    .faraddr ObjData_13 + 10430
+    .faraddr ObjData_13 + 10464
+    .faraddr ObjData_13 + 10498
+    .faraddr ObjData_13 + 10532
+    .faraddr ObjData_13 + 10566
+    .faraddr ObjData_13 + 10632
+    .faraddr ObjData_13 + 10762
+    .faraddr ObjData_13 + 10172
+    .faraddr ObjData_13 + 10884
+    .faraddr ObjData_13 + 10994
+    .faraddr ObjData_13 + 11036
+    .faraddr ObjData_13 + 10172
+    .faraddr ObjData_13 + 10230
+    .faraddr ObjData_13 + 10268
+    .faraddr ObjData_13 + 10388
+    .faraddr ObjData_13 + 10230
+    .faraddr ObjData_13 + 10268
+    .faraddr ObjData_13 + 10326
+    .faraddr ObjData_13 + 10114
+    .faraddr ObjData_13 + 10388
+    .faraddr ObjData_13 + 10388
+    .faraddr ObjData_13 + 10388
+    .faraddr ObjData_13 + 10230
+    .faraddr ObjData_13 + 10268
+    .faraddr ObjData_13 + 10326
+    .faraddr ObjData_13 + 10114
+    .faraddr ObjData_13 + 10388
 
 ObjProfile_27:                                  ; ('secret', 130, 1)
     .faraddr ObjData_00 + 13173
@@ -4497,8 +4497,8 @@ ObjProfile_27:                                  ; ('secret', 130, 1)
     .faraddr ObjData_03 + 24802
     .faraddr ObjData_03 + 24863
     .faraddr ObjData_00 + 10655
-    .faraddr ObjData_13 + 7972                ; PH_CELLS: local id - 1 -> global id (words)
-    .faraddr ObjData_13 + 9592                ; PH_INIT: pattern cell, local id; $FFFF
+    .faraddr ObjData_13 + 12110                ; PH_CELLS: local id - 1 -> global id (words)
+    .faraddr ObjData_13 + 13806                ; PH_INIT: pattern cell, local id; $FFFF
     .faraddr ObjLists_27
     .byte 174                               ; PH_NLISTS
     .byte 0                               ; PH_NPIN
@@ -4506,108 +4506,121 @@ ObjProfile_27:                                  ; ('secret', 130, 1)
     .byte 128                              ; PH_RING
     .faraddr 0
     .faraddr 0
-    .word 809                         ; PH_NIDS
-    .faraddr ObjData_13 + 13212                ; PH_PSETS: pattern cell -> the sprite sets that name it (bit s)
+    .word 847                         ; PH_NIDS
+    .faraddr ObjData_13 + 17710                ; PH_PSETS: pattern cell -> the sprite sets that name it (bit s)
     .byte 0                               ; PH_RES: every cell resident (method R)
 .global ObjProfile_27
 ObjLists_27:
-    .faraddr ObjData_07 + 25832
-    .faraddr ObjData_07 + 25832
-    .faraddr ObjData_13 + 10846
-    .faraddr ObjData_13 + 10864
-    .faraddr ObjData_13 + 10882
-    .faraddr ObjData_13 + 10896
-    .faraddr ObjData_13 + 10910
-    .faraddr ObjData_13 + 10924
-    .faraddr ObjData_13 + 10938
-    .faraddr ObjData_13 + 10952
-    .faraddr ObjData_13 + 10966
-    .faraddr ObjData_13 + 10984
-    .faraddr ObjData_06 + 28848
-    .faraddr ObjData_13 + 11002
-    .faraddr ObjData_13 + 11016
-    .faraddr ObjData_13 + 11034
-    .faraddr ObjData_13 + 11052
-    .faraddr ObjData_13 + 11070
-    .faraddr ObjData_13 + 11084
-    .faraddr ObjData_13 + 11098
-    .faraddr ObjData_07 + 11412
-    .faraddr ObjData_13 + 11116
-    .faraddr ObjData_13 + 11134
-    .faraddr ObjData_13 + 11148
-    .faraddr ObjData_13 + 11162
-    .faraddr ObjData_13 + 11180
-    .faraddr ObjData_06 + 29062
-    .faraddr ObjData_13 + 11194
-    .faraddr ObjData_13 + 11208
-    .faraddr ObjData_13 + 11230
-    .faraddr ObjData_13 + 11248
-    .faraddr ObjData_13 + 11266
-    .faraddr ObjData_09 + 12438
-    .faraddr ObjData_08 + 20318
-    .faraddr ObjData_08 + 20336
-    .faraddr ObjData_13 + 11280
-    .faraddr ObjData_13 + 11298
-    .faraddr ObjData_07 + 11672
-    .faraddr ObjData_13 + 11324
-    .faraddr ObjData_10 + 27650
-    .faraddr ObjData_13 + 11334
-    .faraddr ObjData_13 + 11348
-    .faraddr ObjData_13 + 11362
-    .faraddr ObjData_12 + 12658
-    .faraddr ObjData_07 + 26410
-    .faraddr ObjData_13 + 11376
-    .faraddr ObjData_13 + 11390
-    .faraddr ObjData_13 + 11404
-    .faraddr ObjData_13 + 11418
-    .faraddr ObjData_13 + 11436
-    .faraddr ObjData_13 + 11458
-    .faraddr ObjData_12 + 3946
-    .faraddr ObjData_13 + 11280
-    .faraddr ObjData_13 + 11480
-    .faraddr ObjData_13 + 11502
-    .faraddr ObjData_13 + 11524
-    .faraddr ObjData_13 + 11546
-    .faraddr ObjData_13 + 11560
-    .faraddr ObjData_13 + 11574
-    .faraddr ObjData_13 + 11584
-    .faraddr ObjData_13 + 11618
-    .faraddr ObjData_13 + 11632
-    .faraddr ObjData_10 + 28008
-    .faraddr ObjData_10 + 28018
-    .faraddr ObjData_13 + 11642
-    .faraddr ObjData_13 + 11664
-    .faraddr ObjData_13 + 11686
-    .faraddr ObjData_13 + 11708
-    .faraddr ObjData_13 + 11730
-    .faraddr ObjData_13 + 11752
-    .faraddr ObjData_13 + 11766
-    .faraddr ObjData_13 + 11766
-    .faraddr ObjData_13 + 11792
-    .faraddr ObjData_13 + 11230
-    .faraddr ObjData_08 + 20318
-    .faraddr ObjData_13 + 11792
-    .faraddr ObjData_13 + 11854
-    .faraddr ObjData_13 + 11792
-    .faraddr ObjData_13 + 11792
-    .faraddr ObjData_13 + 11792
-    .faraddr ObjData_13 + 11792
-    .faraddr ObjData_13 + 11792
-    .faraddr ObjData_13 + 11792
-    .faraddr ObjData_13 + 11920
-    .faraddr ObjData_13 + 11958
-    .faraddr ObjData_13 + 11792
-    .faraddr ObjData_13 + 11792
-    .faraddr ObjData_13 + 11792
-    .faraddr ObjData_13 + 11792
-    .faraddr ObjData_13 + 11792
-    .faraddr ObjData_13 + 11792
-    .faraddr ObjData_13 + 11792
-    .faraddr ObjData_13 + 11792
-    .faraddr ObjData_13 + 11792
-    .faraddr ObjData_13 + 12024
-    .faraddr ObjData_13 + 11792
-    .faraddr ObjData_12 + 13478
+    .faraddr ObjData_13 + 15140
+    .faraddr ObjData_13 + 15140
+    .faraddr ObjData_13 + 15154
+    .faraddr ObjData_13 + 15172
+    .faraddr ObjData_13 + 15190
+    .faraddr ObjData_13 + 15204
+    .faraddr ObjData_13 + 15218
+    .faraddr ObjData_13 + 15232
+    .faraddr ObjData_13 + 15246
+    .faraddr ObjData_13 + 15260
+    .faraddr ObjData_13 + 15274
+    .faraddr ObjData_13 + 15292
+    .faraddr ObjData_13 + 15310
+    .faraddr ObjData_13 + 15328
+    .faraddr ObjData_13 + 15342
+    .faraddr ObjData_13 + 15360
+    .faraddr ObjData_13 + 15378
+    .faraddr ObjData_13 + 15396
+    .faraddr ObjData_13 + 15410
+    .faraddr ObjData_13 + 15424
+    .faraddr ObjData_13 + 15442
+    .faraddr ObjData_13 + 15460
+    .faraddr ObjData_13 + 15478
+    .faraddr ObjData_13 + 15492
+    .faraddr ObjData_13 + 15506
+    .faraddr ObjData_13 + 15524
+    .faraddr ObjData_13 + 15538
+    .faraddr ObjData_11 + 12782
+    .faraddr ObjData_13 + 15552
+    .faraddr ObjData_13 + 15574
+    .faraddr ObjData_13 + 15592
+    .faraddr ObjData_13 + 15610
+    .faraddr ObjData_09 + 13858
+    .faraddr ObjData_09 + 13876
+    .faraddr ObjData_10 + 28560
+    .faraddr ObjData_09 + 13920
+    .faraddr ObjData_13 + 15624
+    .faraddr ObjData_10 + 28596
+    .faraddr ObjData_13 + 15650
+    .faraddr ObjData_13 + 15660
+    .faraddr ObjData_07 + 27814
+    .faraddr ObjData_07 + 27828
+    .faraddr ObjData_13 + 15670
+    .faraddr ObjData_13 + 15684
+    .faraddr ObjData_07 + 19608
+    .faraddr ObjData_13 + 15698
+    .faraddr ObjData_13 + 15712
+    .faraddr ObjData_13 + 15726
+    .faraddr ObjData_12 + 6902
+    .faraddr ObjData_13 + 15740
+    .faraddr ObjData_13 + 15762
+    .faraddr ObjData_09 + 6490
+    .faraddr ObjData_09 + 13920
+    .faraddr ObjData_13 + 15784
+    .faraddr ObjData_13 + 15806
+    .faraddr ObjData_13 + 15828
+    .faraddr ObjData_13 + 15850
+    .faraddr ObjData_13 + 15864
+    .faraddr ObjData_13 + 15878
+    .faraddr ObjData_13 + 15888
+    .faraddr ObjData_13 + 15922
+    .faraddr ObjData_13 + 15936
+    .faraddr ObjData_13 + 15946
+    .faraddr ObjData_13 + 15956
+    .faraddr ObjData_13 + 15966
+    .faraddr ObjData_13 + 15988
+    .faraddr ObjData_13 + 16010
+    .faraddr ObjData_13 + 16032
+    .faraddr ObjData_13 + 16054
+    .faraddr ObjData_13 + 16076
+    .faraddr ObjData_13 + 16090
+    .faraddr ObjData_13 + 16090
+    .faraddr ObjData_13 + 16116
+    .faraddr ObjData_13 + 15574
+    .faraddr ObjData_09 + 13876
+    .faraddr ObjData_13 + 16116
+    .faraddr ObjData_13 + 16178
+    .faraddr ObjData_13 + 16116
+    .faraddr ObjData_13 + 16116
+    .faraddr ObjData_13 + 16116
+    .faraddr ObjData_13 + 16116
+    .faraddr ObjData_13 + 16116
+    .faraddr ObjData_13 + 16116
+    .faraddr ObjData_13 + 16244
+    .faraddr ObjData_13 + 16282
+    .faraddr ObjData_13 + 16116
+    .faraddr ObjData_13 + 16116
+    .faraddr ObjData_13 + 16116
+    .faraddr ObjData_13 + 16116
+    .faraddr ObjData_13 + 16116
+    .faraddr ObjData_13 + 16116
+    .faraddr ObjData_13 + 16116
+    .faraddr ObjData_13 + 16116
+    .faraddr ObjData_13 + 16116
+    .faraddr ObjData_13 + 16348
+    .faraddr ObjData_13 + 16116
+    .faraddr ObjData_13 + 16414
+    .faraddr ObjData_13 + 16480
+    .faraddr ObjData_13 + 16490
+    .faraddr ObjData_13 + 16500
+    .faraddr ObjData_13 + 16510
+    .faraddr ObjData_13 + 16528
+    .faraddr ObjData_13 + 16546
+    .faraddr ObjData_13 + 16560
+    .faraddr ObjData_13 + 16574
+    .faraddr ObjData_09 + 22688
+    .faraddr ObjData_13 + 16116
+    .faraddr ObjData_13 + 16116
+    .faraddr 0
+    .faraddr ObjData_13 + 16588
     .faraddr 0
     .faraddr 0
     .faraddr 0
@@ -4617,10 +4630,6 @@ ObjLists_27:
     .faraddr 0
     .faraddr 0
     .faraddr 0
-    .faraddr ObjData_13 + 11792
-    .faraddr ObjData_13 + 11792
-    .faraddr 0
-    .faraddr ObjData_13 + 12090
     .faraddr 0
     .faraddr 0
     .faraddr 0
@@ -4630,61 +4639,52 @@ ObjLists_27:
     .faraddr 0
     .faraddr 0
     .faraddr 0
-    .faraddr 0
-    .faraddr 0
-    .faraddr 0
-    .faraddr 0
-    .faraddr 0
-    .faraddr 0
-    .faraddr 0
-    .faraddr 0
-    .faraddr 0
-    .faraddr ObjData_13 + 12156
-    .faraddr ObjData_13 + 12190
-    .faraddr ObjData_13 + 12224
-    .faraddr ObjData_13 + 12274
-    .faraddr ObjData_13 + 12274
-    .faraddr ObjData_13 + 12332
-    .faraddr ObjData_13 + 12390
-    .faraddr ObjData_13 + 12448
-    .faraddr ObjData_13 + 12486
-    .faraddr ObjData_13 + 12544
-    .faraddr ObjData_13 + 12332
-    .faraddr ObjData_13 + 12606
-    .faraddr ObjData_13 + 12332
-    .faraddr ObjData_13 + 12544
-    .faraddr ObjData_13 + 12390
-    .faraddr ObjData_13 + 12544
-    .faraddr ObjData_13 + 12332
-    .faraddr ObjData_13 + 12390
-    .faraddr ObjData_13 + 12390
-    .faraddr ObjData_13 + 12648
-    .faraddr ObjData_13 + 12682
-    .faraddr ObjData_13 + 12716
-    .faraddr ObjData_13 + 12750
-    .faraddr ObjData_13 + 12784
-    .faraddr ObjData_13 + 12850
-    .faraddr ObjData_13 + 12980
-    .faraddr ObjData_13 + 12390
-    .faraddr ObjData_13 + 13102
-    .faraddr ObjData_13 + 6856
-    .faraddr ObjData_13 + 6898
-    .faraddr ObjData_13 + 12390
-    .faraddr ObjData_13 + 12448
-    .faraddr ObjData_13 + 12486
-    .faraddr ObjData_13 + 12606
-    .faraddr ObjData_13 + 12448
-    .faraddr ObjData_13 + 12486
-    .faraddr ObjData_13 + 12544
-    .faraddr ObjData_13 + 12332
-    .faraddr ObjData_13 + 12606
-    .faraddr ObjData_13 + 12606
-    .faraddr ObjData_13 + 12606
-    .faraddr ObjData_13 + 12448
-    .faraddr ObjData_13 + 12486
-    .faraddr ObjData_13 + 12544
-    .faraddr ObjData_13 + 12332
-    .faraddr ObjData_13 + 12606
+    .faraddr ObjData_13 + 16654
+    .faraddr ObjData_13 + 16688
+    .faraddr ObjData_13 + 16722
+    .faraddr ObjData_13 + 16772
+    .faraddr ObjData_13 + 16772
+    .faraddr ObjData_13 + 16830
+    .faraddr ObjData_13 + 16888
+    .faraddr ObjData_13 + 16946
+    .faraddr ObjData_13 + 16984
+    .faraddr ObjData_13 + 17042
+    .faraddr ObjData_13 + 16830
+    .faraddr ObjData_13 + 17104
+    .faraddr ObjData_13 + 16830
+    .faraddr ObjData_13 + 17042
+    .faraddr ObjData_13 + 16888
+    .faraddr ObjData_13 + 17042
+    .faraddr ObjData_13 + 16830
+    .faraddr ObjData_13 + 16888
+    .faraddr ObjData_13 + 16888
+    .faraddr ObjData_13 + 17146
+    .faraddr ObjData_13 + 17180
+    .faraddr ObjData_13 + 17214
+    .faraddr ObjData_13 + 17248
+    .faraddr ObjData_13 + 17282
+    .faraddr ObjData_13 + 17348
+    .faraddr ObjData_13 + 17478
+    .faraddr ObjData_13 + 16888
+    .faraddr ObjData_13 + 17600
+    .faraddr ObjData_13 + 10994
+    .faraddr ObjData_13 + 11036
+    .faraddr ObjData_13 + 16888
+    .faraddr ObjData_13 + 16946
+    .faraddr ObjData_13 + 16984
+    .faraddr ObjData_13 + 17104
+    .faraddr ObjData_13 + 16946
+    .faraddr ObjData_13 + 16984
+    .faraddr ObjData_13 + 17042
+    .faraddr ObjData_13 + 16830
+    .faraddr ObjData_13 + 17104
+    .faraddr ObjData_13 + 17104
+    .faraddr ObjData_13 + 17104
+    .faraddr ObjData_13 + 16946
+    .faraddr ObjData_13 + 16984
+    .faraddr ObjData_13 + 17042
+    .faraddr ObjData_13 + 16830
+    .faraddr ObjData_13 + 17104
 
 ObjProfile_28:                                  ; ('secret', 131, 0)
     .faraddr ObjData_00 + 0
@@ -4696,8 +4696,8 @@ ObjProfile_28:                                  ; ('secret', 131, 0)
     .faraddr ObjData_03 + 24802
     .faraddr ObjData_03 + 27250
     .faraddr ObjData_00 + 10655
-    .faraddr ObjData_13 + 14236                ; PH_CELLS: local id - 1 -> global id (words)
-    .faraddr ObjData_13 + 16128                ; PH_INIT: pattern cell, local id; $FFFF
+    .faraddr ObjData_13 + 18734                ; PH_CELLS: local id - 1 -> global id (words)
+    .faraddr ObjData_13 + 20704                ; PH_INIT: pattern cell, local id; $FFFF
     .faraddr ObjLists_28
     .byte 174                               ; PH_NLISTS
     .byte 0                               ; PH_NPIN
@@ -4705,108 +4705,122 @@ ObjProfile_28:                                  ; ('secret', 131, 0)
     .byte 128                              ; PH_RING
     .faraddr 0
     .faraddr 0
-    .word 945                         ; PH_NIDS
-    .faraddr ObjData_13 + 20596                ; PH_PSETS: pattern cell -> the sprite sets that name it (bit s)
+    .word 984                         ; PH_NIDS
+    .faraddr ObjData_13 + 25316                ; PH_PSETS: pattern cell -> the sprite sets that name it (bit s)
     .byte 0                               ; PH_RES: every cell resident (method R)
 .global ObjProfile_28
 ObjLists_28:
-    .faraddr ObjData_13 + 17470
-    .faraddr ObjData_13 + 17470
-    .faraddr ObjData_10 + 4202
-    .faraddr ObjData_10 + 4224
-    .faraddr ObjData_07 + 18136
-    .faraddr ObjData_07 + 18158
-    .faraddr ObjData_13 + 17492
-    .faraddr ObjData_13 + 17510
-    .faraddr ObjData_13 + 17528
-    .faraddr ObjData_13 + 17554
-    .faraddr ObjData_13 + 17576
-    .faraddr ObjData_13 + 17594
-    .faraddr ObjData_13 + 17616
-    .faraddr ObjData_13 + 17638
-    .faraddr ObjData_13 + 17656
-    .faraddr ObjData_13 + 17674
-    .faraddr ObjData_13 + 17696
-    .faraddr ObjData_13 + 17718
-    .faraddr ObjData_13 + 17740
-    .faraddr ObjData_13 + 17616
-    .faraddr ObjData_13 + 17638
-    .faraddr ObjData_13 + 17766
-    .faraddr ObjData_13 + 17788
-    .faraddr ObjData_13 + 17492
-    .faraddr ObjData_13 + 17810
-    .faraddr ObjData_13 + 17832
-    .faraddr ObjData_13 + 17854
-    .faraddr ObjData_13 + 17576
-    .faraddr ObjData_13 + 17876
-    .faraddr ObjData_13 + 17898
-    .faraddr ObjData_13 + 17920
-    .faraddr ObjData_13 + 17492
-    .faraddr ObjData_13 + 17938
-    .faraddr ObjData_13 + 17956
-    .faraddr ObjData_13 + 17978
-    .faraddr ObjData_13 + 17576
-    .faraddr ObjData_13 + 17996
-    .faraddr ObjData_13 + 18014
-    .faraddr ObjData_13 + 18040
-    .faraddr ObjData_13 + 18066
-    .faraddr ObjData_13 + 18092
-    .faraddr ObjData_12 + 13058
-    .faraddr ObjData_13 + 18118
-    .faraddr ObjData_13 + 18144
-    .faraddr ObjData_13 + 18170
-    .faraddr ObjData_13 + 18188
-    .faraddr ObjData_13 + 18206
-    .faraddr ObjData_13 + 18224
-    .faraddr ObjData_13 + 18242
-    .faraddr ObjData_13 + 18260
-    .faraddr ObjData_13 + 18278
-    .faraddr ObjData_13 + 18300
-    .faraddr ObjData_13 + 18322
-    .faraddr ObjData_13 + 18348
-    .faraddr ObjData_13 + 18374
-    .faraddr ObjData_13 + 18400
-    .faraddr ObjData_13 + 18426
-    .faraddr ObjData_13 + 18452
-    .faraddr ObjData_13 + 18478
-    .faraddr ObjData_13 + 18500
-    .faraddr ObjData_13 + 18526
-    .faraddr ObjData_13 + 18552
-    .faraddr ObjData_13 + 18578
-    .faraddr ObjData_13 + 18604
-    .faraddr ObjData_13 + 18630
-    .faraddr ObjData_13 + 18656
-    .faraddr ObjData_13 + 18682
-    .faraddr ObjData_13 + 18708
-    .faraddr ObjData_13 + 18734
-    .faraddr ObjData_13 + 18760
-    .faraddr ObjData_13 + 18782
-    .faraddr ObjData_13 + 18014
-    .faraddr ObjData_13 + 18242
-    .faraddr ObjData_13 + 17898
-    .faraddr ObjData_13 + 17956
-    .faraddr ObjData_13 + 18804
-    .faraddr ObjData_13 + 18846
-    .faraddr ObjData_13 + 18888
-    .faraddr ObjData_13 + 18914
-    .faraddr ObjData_13 + 18936
-    .faraddr ObjData_13 + 18962
-    .faraddr ObjData_13 + 18984
-    .faraddr ObjData_13 + 19010
-    .faraddr ObjData_13 + 19032
-    .faraddr ObjData_13 + 19062
-    .faraddr ObjData_13 + 19084
-    .faraddr ObjData_13 + 19106
-    .faraddr ObjData_13 + 19128
-    .faraddr ObjData_13 + 19150
-    .faraddr ObjData_13 + 19168
-    .faraddr ObjData_13 + 19150
-    .faraddr ObjData_13 + 19168
-    .faraddr ObjData_13 + 19186
-    .faraddr ObjData_13 + 19208
-    .faraddr ObjData_13 + 19230
-    .faraddr ObjData_13 + 19296
-    .faraddr ObjData_13 + 19310
+    .faraddr ObjData_13 + 22126
+    .faraddr ObjData_13 + 22126
+    .faraddr ObjData_10 + 4334
+    .faraddr ObjData_07 + 4860
+    .faraddr ObjData_07 + 4882
+    .faraddr ObjData_13 + 22148
+    .faraddr ObjData_13 + 22170
+    .faraddr ObjData_13 + 22188
+    .faraddr ObjData_07 + 12534
+    .faraddr ObjData_13 + 22206
+    .faraddr ObjData_13 + 22228
+    .faraddr ObjData_13 + 22246
+    .faraddr ObjData_13 + 22268
+    .faraddr ObjData_13 + 22290
+    .faraddr ObjData_07 + 27842
+    .faraddr ObjData_13 + 22308
+    .faraddr ObjData_13 + 22330
+    .faraddr ObjData_13 + 22352
+    .faraddr ObjData_13 + 22374
+    .faraddr ObjData_13 + 22268
+    .faraddr ObjData_13 + 22290
+    .faraddr ObjData_13 + 22400
+    .faraddr ObjData_13 + 22422
+    .faraddr ObjData_13 + 22170
+    .faraddr ObjData_13 + 22444
+    .faraddr ObjData_13 + 22466
+    .faraddr ObjData_13 + 22488
+    .faraddr ObjData_13 + 22228
+    .faraddr ObjData_13 + 22510
+    .faraddr ObjData_13 + 22532
+    .faraddr ObjData_13 + 22554
+    .faraddr ObjData_13 + 22170
+    .faraddr ObjData_13 + 22572
+    .faraddr ObjData_13 + 22590
+    .faraddr ObjData_13 + 22612
+    .faraddr ObjData_13 + 22228
+    .faraddr ObjData_13 + 22630
+    .faraddr ObjData_13 + 22648
+    .faraddr ObjData_13 + 22674
+    .faraddr ObjData_13 + 22700
+    .faraddr ObjData_13 + 22726
+    .faraddr ObjData_13 + 22752
+    .faraddr ObjData_13 + 22778
+    .faraddr ObjData_13 + 22804
+    .faraddr ObjData_13 + 22830
+    .faraddr ObjData_13 + 22848
+    .faraddr ObjData_13 + 22866
+    .faraddr ObjData_13 + 22884
+    .faraddr ObjData_13 + 22902
+    .faraddr ObjData_13 + 22920
+    .faraddr ObjData_13 + 22938
+    .faraddr ObjData_13 + 22960
+    .faraddr ObjData_13 + 22982
+    .faraddr ObjData_13 + 23008
+    .faraddr ObjData_13 + 23034
+    .faraddr ObjData_13 + 23060
+    .faraddr ObjData_13 + 23086
+    .faraddr ObjData_13 + 23112
+    .faraddr ObjData_13 + 23138
+    .faraddr ObjData_13 + 23160
+    .faraddr ObjData_13 + 23186
+    .faraddr ObjData_13 + 23212
+    .faraddr ObjData_13 + 23238
+    .faraddr ObjData_13 + 23264
+    .faraddr ObjData_13 + 23290
+    .faraddr ObjData_13 + 23316
+    .faraddr ObjData_13 + 23342
+    .faraddr ObjData_13 + 23368
+    .faraddr ObjData_13 + 23394
+    .faraddr ObjData_07 + 20678
+    .faraddr ObjData_07 + 20700
+    .faraddr ObjData_13 + 22648
+    .faraddr ObjData_13 + 22902
+    .faraddr ObjData_13 + 22532
+    .faraddr ObjData_13 + 22590
+    .faraddr ObjData_13 + 23420
+    .faraddr ObjData_13 + 23462
+    .faraddr ObjData_13 + 23504
+    .faraddr ObjData_13 + 23530
+    .faraddr ObjData_13 + 23552
+    .faraddr ObjData_13 + 23578
+    .faraddr ObjData_13 + 23600
+    .faraddr ObjData_13 + 23626
+    .faraddr ObjData_13 + 23648
+    .faraddr ObjData_13 + 23678
+    .faraddr ObjData_13 + 23700
+    .faraddr ObjData_13 + 23722
+    .faraddr ObjData_13 + 23744
+    .faraddr ObjData_13 + 23766
+    .faraddr ObjData_07 + 6650
+    .faraddr ObjData_13 + 23766
+    .faraddr ObjData_07 + 6650
+    .faraddr ObjData_13 + 23784
+    .faraddr ObjData_13 + 23806
+    .faraddr ObjData_13 + 23828
+    .faraddr ObjData_13 + 23894
+    .faraddr ObjData_13 + 23908
+    .faraddr ObjData_13 + 23934
+    .faraddr ObjData_13 + 23944
+    .faraddr ObjData_13 + 23954
+    .faraddr ObjData_13 + 23964
+    .faraddr ObjData_13 + 23982
+    .faraddr ObjData_13 + 24000
+    .faraddr ObjData_13 + 24014
+    .faraddr ObjData_13 + 24028
+    .faraddr ObjData_13 + 24042
+    .faraddr ObjData_13 + 24056
+    .faraddr ObjData_13 + 24070
+    .faraddr 0
+    .faraddr ObjData_13 + 24096
+    .faraddr ObjData_13 + 24150
     .faraddr 0
     .faraddr 0
     .faraddr 0
@@ -4816,11 +4830,6 @@ ObjLists_28:
     .faraddr 0
     .faraddr 0
     .faraddr 0
-    .faraddr ObjData_13 + 19336
-    .faraddr ObjData_13 + 19350
-    .faraddr 0
-    .faraddr ObjData_13 + 19376
-    .faraddr ObjData_13 + 19430
     .faraddr 0
     .faraddr 0
     .faraddr 0
@@ -4829,61 +4838,52 @@ ObjLists_28:
     .faraddr 0
     .faraddr 0
     .faraddr 0
-    .faraddr 0
-    .faraddr 0
-    .faraddr 0
-    .faraddr 0
-    .faraddr 0
-    .faraddr 0
-    .faraddr 0
-    .faraddr 0
-    .faraddr 0
-    .faraddr ObjData_13 + 19448
-    .faraddr ObjData_13 + 19482
-    .faraddr ObjData_13 + 19516
-    .faraddr ObjData_13 + 19566
-    .faraddr ObjData_13 + 19566
-    .faraddr ObjData_13 + 19624
-    .faraddr ObjData_13 + 19682
-    .faraddr ObjData_13 + 19740
-    .faraddr ObjData_13 + 19778
-    .faraddr ObjData_13 + 19836
-    .faraddr ObjData_13 + 19624
-    .faraddr ObjData_13 + 19898
-    .faraddr ObjData_13 + 19624
-    .faraddr ObjData_13 + 19836
-    .faraddr ObjData_13 + 19682
-    .faraddr ObjData_13 + 19836
-    .faraddr ObjData_13 + 19624
-    .faraddr ObjData_13 + 19682
-    .faraddr ObjData_13 + 19682
-    .faraddr ObjData_13 + 19940
-    .faraddr ObjData_13 + 19974
-    .faraddr ObjData_13 + 20008
-    .faraddr ObjData_13 + 20042
-    .faraddr ObjData_13 + 20076
-    .faraddr ObjData_13 + 20142
-    .faraddr ObjData_13 + 20272
-    .faraddr ObjData_13 + 19682
-    .faraddr ObjData_13 + 20394
-    .faraddr ObjData_13 + 20504
-    .faraddr ObjData_13 + 20546
-    .faraddr ObjData_13 + 19682
-    .faraddr ObjData_13 + 19740
-    .faraddr ObjData_13 + 19778
-    .faraddr ObjData_13 + 19898
-    .faraddr ObjData_13 + 19740
-    .faraddr ObjData_13 + 19778
-    .faraddr ObjData_13 + 19836
-    .faraddr ObjData_13 + 19624
-    .faraddr ObjData_13 + 19898
-    .faraddr ObjData_13 + 19898
-    .faraddr ObjData_13 + 19898
-    .faraddr ObjData_13 + 19740
-    .faraddr ObjData_13 + 19778
-    .faraddr ObjData_13 + 19836
-    .faraddr ObjData_13 + 19624
-    .faraddr ObjData_13 + 19898
+    .faraddr ObjData_13 + 24168
+    .faraddr ObjData_13 + 24202
+    .faraddr ObjData_13 + 24236
+    .faraddr ObjData_13 + 24286
+    .faraddr ObjData_13 + 24286
+    .faraddr ObjData_13 + 24344
+    .faraddr ObjData_13 + 24402
+    .faraddr ObjData_13 + 24460
+    .faraddr ObjData_13 + 24498
+    .faraddr ObjData_13 + 24556
+    .faraddr ObjData_13 + 24344
+    .faraddr ObjData_13 + 24618
+    .faraddr ObjData_13 + 24344
+    .faraddr ObjData_13 + 24556
+    .faraddr ObjData_13 + 24402
+    .faraddr ObjData_13 + 24556
+    .faraddr ObjData_13 + 24344
+    .faraddr ObjData_13 + 24402
+    .faraddr ObjData_13 + 24402
+    .faraddr ObjData_13 + 24660
+    .faraddr ObjData_13 + 24694
+    .faraddr ObjData_13 + 24728
+    .faraddr ObjData_13 + 24762
+    .faraddr ObjData_13 + 24796
+    .faraddr ObjData_13 + 24862
+    .faraddr ObjData_13 + 24992
+    .faraddr ObjData_13 + 24402
+    .faraddr ObjData_13 + 25114
+    .faraddr ObjData_13 + 25224
+    .faraddr ObjData_13 + 25266
+    .faraddr ObjData_13 + 24402
+    .faraddr ObjData_13 + 24460
+    .faraddr ObjData_13 + 24498
+    .faraddr ObjData_13 + 24618
+    .faraddr ObjData_13 + 24460
+    .faraddr ObjData_13 + 24498
+    .faraddr ObjData_13 + 24556
+    .faraddr ObjData_13 + 24344
+    .faraddr ObjData_13 + 24618
+    .faraddr ObjData_13 + 24618
+    .faraddr ObjData_13 + 24618
+    .faraddr ObjData_13 + 24460
+    .faraddr ObjData_13 + 24498
+    .faraddr ObjData_13 + 24556
+    .faraddr ObjData_13 + 24344
+    .faraddr ObjData_13 + 24618
 
 ObjProfile_29:                                  ; ('secret', 131, 1)
     .faraddr ObjData_00 + 13173
@@ -4895,8 +4895,8 @@ ObjProfile_29:                                  ; ('secret', 131, 1)
     .faraddr ObjData_03 + 24802
     .faraddr ObjData_03 + 27250
     .faraddr ObjData_00 + 10655
-    .faraddr ObjData_13 + 21620                ; PH_CELLS: local id - 1 -> global id (words)
-    .faraddr ObjData_13 + 23378                ; PH_INIT: pattern cell, local id; $FFFF
+    .faraddr ObjData_13 + 26340                ; PH_CELLS: local id - 1 -> global id (words)
+    .faraddr ObjData_13 + 28174                ; PH_INIT: pattern cell, local id; $FFFF
     .faraddr ObjLists_29
     .byte 174                               ; PH_NLISTS
     .byte 0                               ; PH_NPIN
@@ -4904,108 +4904,121 @@ ObjProfile_29:                                  ; ('secret', 131, 1)
     .byte 128                              ; PH_RING
     .faraddr 0
     .faraddr 0
-    .word 878                         ; PH_NIDS
-    .faraddr ObjData_13 + 27228                ; PH_PSETS: pattern cell -> the sprite sets that name it (bit s)
+    .word 916                         ; PH_NIDS
+    .faraddr ObjData_14 + 324                ; PH_PSETS: pattern cell -> the sprite sets that name it (bit s)
     .byte 0                               ; PH_RES: every cell resident (method R)
 .global ObjProfile_29
 ObjLists_29:
-    .faraddr ObjData_13 + 24720
-    .faraddr ObjData_13 + 24720
-    .faraddr ObjData_13 + 24734
-    .faraddr ObjData_13 + 24752
-    .faraddr ObjData_13 + 24770
-    .faraddr ObjData_13 + 24784
-    .faraddr ObjData_13 + 24798
-    .faraddr ObjData_13 + 24812
-    .faraddr ObjData_13 + 24826
-    .faraddr ObjData_13 + 24840
-    .faraddr ObjData_13 + 24854
-    .faraddr ObjData_13 + 24872
-    .faraddr ObjData_11 + 17332
-    .faraddr ObjData_13 + 24890
-    .faraddr ObjData_13 + 24904
-    .faraddr ObjData_13 + 24922
-    .faraddr ObjData_13 + 24940
-    .faraddr ObjData_13 + 24958
-    .faraddr ObjData_13 + 24972
-    .faraddr ObjData_10 + 27570
-    .faraddr ObjData_10 + 27588
-    .faraddr ObjData_13 + 24986
-    .faraddr ObjData_07 + 26320
-    .faraddr ObjData_13 + 25004
-    .faraddr ObjData_13 + 25018
-    .faraddr ObjData_13 + 25036
-    .faraddr ObjData_08 + 29274
-    .faraddr ObjData_13 + 25050
-    .faraddr ObjData_13 + 25064
-    .faraddr ObjData_13 + 25086
-    .faraddr ObjData_13 + 25104
-    .faraddr ObjData_13 + 25122
-    .faraddr ObjData_13 + 25136
-    .faraddr ObjData_13 + 25154
-    .faraddr ObjData_10 + 27768
-    .faraddr ObjData_13 + 25172
-    .faraddr ObjData_13 + 25190
-    .faraddr ObjData_13 + 25216
-    .faraddr ObjData_13 + 25234
-    .faraddr ObjData_13 + 25244
-    .faraddr ObjData_13 + 25254
-    .faraddr ObjData_13 + 25268
-    .faraddr ObjData_13 + 25282
-    .faraddr ObjData_13 + 25296
-    .faraddr ObjData_13 + 25310
-    .faraddr ObjData_13 + 25336
-    .faraddr ObjData_07 + 12052
-    .faraddr ObjData_13 + 25350
-    .faraddr ObjData_10 + 19540
-    .faraddr ObjData_13 + 25364
-    .faraddr ObjData_13 + 25386
-    .faraddr ObjData_13 + 25408
-    .faraddr ObjData_13 + 25172
-    .faraddr ObjData_13 + 25434
-    .faraddr ObjData_13 + 25456
-    .faraddr ObjData_13 + 25478
-    .faraddr ObjData_13 + 25500
-    .faraddr ObjData_13 + 25514
-    .faraddr ObjData_13 + 25528
-    .faraddr ObjData_13 + 25538
-    .faraddr ObjData_13 + 25572
-    .faraddr ObjData_13 + 25586
-    .faraddr ObjData_13 + 25596
-    .faraddr ObjData_13 + 25606
-    .faraddr ObjData_13 + 25616
-    .faraddr ObjData_13 + 25638
-    .faraddr ObjData_13 + 25660
-    .faraddr ObjData_13 + 25682
-    .faraddr ObjData_13 + 25704
-    .faraddr ObjData_13 + 25726
-    .faraddr ObjData_13 + 25740
-    .faraddr ObjData_13 + 25740
-    .faraddr ObjData_13 + 25766
-    .faraddr ObjData_13 + 25086
-    .faraddr ObjData_13 + 25154
-    .faraddr ObjData_13 + 25766
-    .faraddr ObjData_13 + 25828
-    .faraddr ObjData_13 + 25766
-    .faraddr ObjData_13 + 25766
-    .faraddr ObjData_13 + 25766
-    .faraddr ObjData_13 + 25766
-    .faraddr ObjData_13 + 25766
-    .faraddr ObjData_13 + 25766
-    .faraddr ObjData_13 + 25894
-    .faraddr ObjData_13 + 12090
-    .faraddr ObjData_13 + 25766
-    .faraddr ObjData_13 + 25766
-    .faraddr ObjData_13 + 25766
-    .faraddr ObjData_13 + 25766
-    .faraddr ObjData_13 + 25766
-    .faraddr ObjData_13 + 25766
-    .faraddr ObjData_13 + 25766
-    .faraddr ObjData_13 + 25766
-    .faraddr ObjData_13 + 25766
-    .faraddr ObjData_13 + 25932
-    .faraddr ObjData_13 + 25766
-    .faraddr ObjData_13 + 25998
+    .faraddr ObjData_13 + 29596
+    .faraddr ObjData_13 + 29596
+    .faraddr ObjData_13 + 29610
+    .faraddr ObjData_13 + 29628
+    .faraddr ObjData_13 + 29646
+    .faraddr ObjData_13 + 29660
+    .faraddr ObjData_13 + 29674
+    .faraddr ObjData_13 + 29688
+    .faraddr ObjData_13 + 29702
+    .faraddr ObjData_13 + 29716
+    .faraddr ObjData_13 + 29730
+    .faraddr ObjData_13 + 29748
+    .faraddr ObjData_07 + 12440
+    .faraddr ObjData_10 + 28460
+    .faraddr ObjData_13 + 29766
+    .faraddr ObjData_13 + 29784
+    .faraddr ObjData_13 + 29802
+    .faraddr ObjData_13 + 29820
+    .faraddr ObjData_07 + 12520
+    .faraddr ObjData_13 + 29834
+    .faraddr ObjData_13 + 29852
+    .faraddr ObjData_13 + 29870
+    .faraddr ObjData_13 + 29888
+    .faraddr ObjData_13 + 29902
+    .faraddr ObjData_13 + 29916
+    .faraddr ObjData_13 + 29934
+    .faraddr ObjData_13 + 29948
+    .faraddr ObjData_13 + 29962
+    .faraddr ObjData_13 + 29976
+    .faraddr ObjData_13 + 29998
+    .faraddr ObjData_13 + 30016
+    .faraddr ObjData_12 + 15978
+    .faraddr ObjData_13 + 30034
+    .faraddr ObjData_13 + 30052
+    .faraddr ObjData_13 + 30070
+    .faraddr ObjData_10 + 4702
+    .faraddr ObjData_13 + 30088
+    .faraddr ObjData_13 + 30114
+    .faraddr ObjData_13 + 30132
+    .faraddr ObjData_13 + 30142
+    .faraddr ObjData_13 + 30152
+    .faraddr ObjData_13 + 30166
+    .faraddr ObjData_13 + 30180
+    .faraddr ObjData_13 + 30194
+    .faraddr ObjData_13 + 30208
+    .faraddr ObjData_13 + 30234
+    .faraddr ObjData_13 + 30248
+    .faraddr ObjData_13 + 30262
+    .faraddr ObjData_13 + 30276
+    .faraddr ObjData_13 + 30294
+    .faraddr ObjData_13 + 30316
+    .faraddr ObjData_13 + 30338
+    .faraddr ObjData_10 + 4702
+    .faraddr ObjData_13 + 30364
+    .faraddr ObjData_13 + 30386
+    .faraddr ObjData_13 + 30408
+    .faraddr ObjData_13 + 30430
+    .faraddr ObjData_13 + 30444
+    .faraddr ObjData_13 + 30458
+    .faraddr ObjData_13 + 30468
+    .faraddr ObjData_13 + 30502
+    .faraddr ObjData_13 + 30516
+    .faraddr ObjData_13 + 30526
+    .faraddr ObjData_13 + 30536
+    .faraddr ObjData_13 + 30546
+    .faraddr ObjData_13 + 30568
+    .faraddr ObjData_13 + 30590
+    .faraddr ObjData_13 + 30612
+    .faraddr ObjData_13 + 30634
+    .faraddr ObjData_13 + 30656
+    .faraddr ObjData_13 + 30670
+    .faraddr ObjData_13 + 30670
+    .faraddr ObjData_13 + 30696
+    .faraddr ObjData_13 + 29998
+    .faraddr ObjData_13 + 30052
+    .faraddr ObjData_13 + 30696
+    .faraddr ObjData_13 + 30758
+    .faraddr ObjData_13 + 30696
+    .faraddr ObjData_13 + 30696
+    .faraddr ObjData_13 + 30696
+    .faraddr ObjData_13 + 30696
+    .faraddr ObjData_13 + 30696
+    .faraddr ObjData_13 + 30696
+    .faraddr ObjData_13 + 30824
+    .faraddr ObjData_07 + 28722
+    .faraddr ObjData_13 + 30696
+    .faraddr ObjData_13 + 30696
+    .faraddr ObjData_13 + 30696
+    .faraddr ObjData_13 + 30696
+    .faraddr ObjData_13 + 30696
+    .faraddr ObjData_13 + 30696
+    .faraddr ObjData_13 + 30696
+    .faraddr ObjData_13 + 30696
+    .faraddr ObjData_13 + 30696
+    .faraddr ObjData_13 + 30862
+    .faraddr ObjData_13 + 30696
+    .faraddr ObjData_13 + 30928
+    .faraddr ObjData_07 + 20950
+    .faraddr ObjData_13 + 30994
+    .faraddr ObjData_13 + 31004
+    .faraddr ObjData_13 + 31014
+    .faraddr ObjData_13 + 31032
+    .faraddr ObjData_13 + 31050
+    .faraddr ObjData_13 + 31064
+    .faraddr ObjData_13 + 31078
+    .faraddr ObjData_13 + 31092
+    .faraddr ObjData_13 + 30696
+    .faraddr ObjData_13 + 30696
+    .faraddr 0
+    .faraddr ObjData_13 + 31106
     .faraddr 0
     .faraddr 0
     .faraddr 0
@@ -5015,10 +5028,6 @@ ObjLists_29:
     .faraddr 0
     .faraddr 0
     .faraddr 0
-    .faraddr ObjData_13 + 25766
-    .faraddr ObjData_13 + 25766
-    .faraddr 0
-    .faraddr ObjData_13 + 26064
     .faraddr 0
     .faraddr 0
     .faraddr 0
@@ -5028,61 +5037,52 @@ ObjLists_29:
     .faraddr 0
     .faraddr 0
     .faraddr 0
-    .faraddr 0
-    .faraddr 0
-    .faraddr 0
-    .faraddr 0
-    .faraddr 0
-    .faraddr 0
-    .faraddr 0
-    .faraddr 0
-    .faraddr 0
-    .faraddr ObjData_13 + 26130
-    .faraddr ObjData_13 + 26164
-    .faraddr ObjData_13 + 26198
-    .faraddr ObjData_13 + 26248
-    .faraddr ObjData_13 + 26248
-    .faraddr ObjData_13 + 26306
-    .faraddr ObjData_13 + 26364
-    .faraddr ObjData_13 + 26422
-    .faraddr ObjData_13 + 26460
-    .faraddr ObjData_13 + 26518
-    .faraddr ObjData_13 + 26306
-    .faraddr ObjData_13 + 26580
-    .faraddr ObjData_13 + 26306
-    .faraddr ObjData_13 + 26518
-    .faraddr ObjData_13 + 26364
-    .faraddr ObjData_13 + 26518
-    .faraddr ObjData_13 + 26306
-    .faraddr ObjData_13 + 26364
-    .faraddr ObjData_13 + 26364
-    .faraddr ObjData_13 + 26622
-    .faraddr ObjData_13 + 26656
-    .faraddr ObjData_13 + 26690
-    .faraddr ObjData_13 + 26724
-    .faraddr ObjData_13 + 26758
-    .faraddr ObjData_13 + 26824
-    .faraddr ObjData_13 + 26954
-    .faraddr ObjData_13 + 26364
-    .faraddr ObjData_13 + 27076
-    .faraddr ObjData_13 + 27186
-    .faraddr ObjData_12 + 23358
-    .faraddr ObjData_13 + 26364
-    .faraddr ObjData_13 + 26422
-    .faraddr ObjData_13 + 26460
-    .faraddr ObjData_13 + 26580
-    .faraddr ObjData_13 + 26422
-    .faraddr ObjData_13 + 26460
-    .faraddr ObjData_13 + 26518
-    .faraddr ObjData_13 + 26306
-    .faraddr ObjData_13 + 26580
-    .faraddr ObjData_13 + 26580
-    .faraddr ObjData_13 + 26580
-    .faraddr ObjData_13 + 26422
-    .faraddr ObjData_13 + 26460
-    .faraddr ObjData_13 + 26518
-    .faraddr ObjData_13 + 26306
-    .faraddr ObjData_13 + 26580
+    .faraddr ObjData_13 + 31172
+    .faraddr ObjData_13 + 31206
+    .faraddr ObjData_13 + 31240
+    .faraddr ObjData_13 + 31290
+    .faraddr ObjData_13 + 31290
+    .faraddr ObjData_13 + 31348
+    .faraddr ObjData_13 + 31406
+    .faraddr ObjData_13 + 31464
+    .faraddr ObjData_13 + 31502
+    .faraddr ObjData_13 + 31560
+    .faraddr ObjData_13 + 31348
+    .faraddr ObjData_13 + 31622
+    .faraddr ObjData_13 + 31348
+    .faraddr ObjData_13 + 31560
+    .faraddr ObjData_13 + 31406
+    .faraddr ObjData_13 + 31560
+    .faraddr ObjData_13 + 31348
+    .faraddr ObjData_13 + 31406
+    .faraddr ObjData_13 + 31406
+    .faraddr ObjData_13 + 31664
+    .faraddr ObjData_13 + 31698
+    .faraddr ObjData_13 + 31732
+    .faraddr ObjData_13 + 31766
+    .faraddr ObjData_13 + 31800
+    .faraddr ObjData_13 + 31866
+    .faraddr ObjData_14 + 0
+    .faraddr ObjData_13 + 31406
+    .faraddr ObjData_14 + 122
+    .faraddr ObjData_14 + 232
+    .faraddr ObjData_14 + 274
+    .faraddr ObjData_13 + 31406
+    .faraddr ObjData_13 + 31464
+    .faraddr ObjData_13 + 31502
+    .faraddr ObjData_13 + 31622
+    .faraddr ObjData_13 + 31464
+    .faraddr ObjData_13 + 31502
+    .faraddr ObjData_13 + 31560
+    .faraddr ObjData_13 + 31348
+    .faraddr ObjData_13 + 31622
+    .faraddr ObjData_13 + 31622
+    .faraddr ObjData_13 + 31622
+    .faraddr ObjData_13 + 31464
+    .faraddr ObjData_13 + 31502
+    .faraddr ObjData_13 + 31560
+    .faraddr ObjData_13 + 31348
+    .faraddr ObjData_13 + 31622
 
 ObjProfile_30:                                  ; ('secret', 132, 0)
     .faraddr ObjData_00 + 0
@@ -5094,8 +5094,8 @@ ObjProfile_30:                                  ; ('secret', 132, 0)
     .faraddr ObjData_03 + 28868
     .faraddr ObjData_03 + 29080
     .faraddr ObjData_03 + 30158
-    .faraddr ObjData_13 + 28252                ; PH_CELLS: local id - 1 -> global id (words)
-    .faraddr ObjData_13 + 30092                ; PH_INIT: pattern cell, local id; $FFFF
+    .faraddr ObjData_14 + 1348                ; PH_CELLS: local id - 1 -> global id (words)
+    .faraddr ObjData_14 + 3266                ; PH_INIT: pattern cell, local id; $FFFF
     .faraddr ObjLists_30
     .byte 191                               ; PH_NLISTS
     .byte 0                               ; PH_NPIN
@@ -5103,108 +5103,122 @@ ObjProfile_30:                                  ; ('secret', 132, 0)
     .byte 128                              ; PH_RING
     .faraddr 0
     .faraddr 0
-    .word 919                         ; PH_NIDS
-    .faraddr ObjData_14 + 2684                ; PH_PSETS: pattern cell -> the sprite sets that name it (bit s)
+    .word 958                         ; PH_NIDS
+    .faraddr ObjData_14 + 7986                ; PH_PSETS: pattern cell -> the sprite sets that name it (bit s)
     .byte 0                               ; PH_RES: every cell resident (method R)
 .global ObjProfile_30
 ObjLists_30:
-    .faraddr ObjData_08 + 19524
-    .faraddr ObjData_08 + 19524
-    .faraddr ObjData_08 + 19546
-    .faraddr ObjData_13 + 31186
-    .faraddr ObjData_11 + 16902
-    .faraddr ObjData_13 + 31208
-    .faraddr ObjData_13 + 31230
-    .faraddr ObjData_13 + 31248
-    .faraddr ObjData_10 + 3534
-    .faraddr ObjData_13 + 31266
-    .faraddr ObjData_13 + 31288
-    .faraddr ObjData_13 + 31306
-    .faraddr ObjData_13 + 31328
-    .faraddr ObjData_13 + 31350
-    .faraddr ObjData_13 + 31368
-    .faraddr ObjData_09 + 19180
-    .faraddr ObjData_13 + 31386
-    .faraddr ObjData_13 + 31408
-    .faraddr ObjData_13 + 31430
-    .faraddr ObjData_13 + 31328
-    .faraddr ObjData_13 + 31350
-    .faraddr ObjData_13 + 31456
-    .faraddr ObjData_13 + 31478
-    .faraddr ObjData_13 + 31230
-    .faraddr ObjData_13 + 31500
-    .faraddr ObjData_13 + 31522
-    .faraddr ObjData_13 + 31544
-    .faraddr ObjData_13 + 31288
-    .faraddr ObjData_13 + 31566
-    .faraddr ObjData_13 + 31588
-    .faraddr ObjData_13 + 31610
-    .faraddr ObjData_13 + 31230
-    .faraddr ObjData_13 + 31628
-    .faraddr ObjData_13 + 31646
-    .faraddr ObjData_13 + 31668
-    .faraddr ObjData_13 + 31288
-    .faraddr ObjData_13 + 31686
-    .faraddr ObjData_13 + 31704
-    .faraddr ObjData_13 + 31730
-    .faraddr ObjData_13 + 31756
-    .faraddr ObjData_13 + 31782
-    .faraddr ObjData_11 + 9288
-    .faraddr ObjData_13 + 31808
-    .faraddr ObjData_13 + 31834
-    .faraddr ObjData_13 + 31860
-    .faraddr ObjData_13 + 31878
-    .faraddr ObjData_13 + 31896
-    .faraddr ObjData_13 + 31914
-    .faraddr ObjData_13 + 31932
-    .faraddr ObjData_13 + 31950
-    .faraddr ObjData_13 + 31968
-    .faraddr ObjData_14 + 0
-    .faraddr ObjData_14 + 22
-    .faraddr ObjData_14 + 48
-    .faraddr ObjData_14 + 74
-    .faraddr ObjData_14 + 100
-    .faraddr ObjData_14 + 126
-    .faraddr ObjData_14 + 152
-    .faraddr ObjData_14 + 178
-    .faraddr ObjData_14 + 200
-    .faraddr ObjData_14 + 226
-    .faraddr ObjData_14 + 252
-    .faraddr ObjData_14 + 278
-    .faraddr ObjData_14 + 304
-    .faraddr ObjData_14 + 330
-    .faraddr ObjData_14 + 356
-    .faraddr ObjData_14 + 382
-    .faraddr ObjData_14 + 408
-    .faraddr ObjData_14 + 434
-    .faraddr ObjData_11 + 17986
-    .faraddr ObjData_14 + 460
-    .faraddr ObjData_13 + 31704
-    .faraddr ObjData_13 + 31932
-    .faraddr ObjData_13 + 31588
-    .faraddr ObjData_13 + 31646
-    .faraddr ObjData_14 + 482
-    .faraddr ObjData_14 + 524
-    .faraddr ObjData_14 + 566
-    .faraddr ObjData_14 + 592
-    .faraddr ObjData_14 + 614
-    .faraddr ObjData_14 + 640
-    .faraddr ObjData_14 + 662
-    .faraddr ObjData_14 + 688
-    .faraddr ObjData_14 + 710
-    .faraddr ObjData_14 + 740
-    .faraddr ObjData_14 + 762
-    .faraddr ObjData_14 + 784
-    .faraddr ObjData_14 + 806
-    .faraddr ObjData_14 + 828
-    .faraddr ObjData_14 + 846
-    .faraddr ObjData_14 + 828
-    .faraddr ObjData_14 + 846
-    .faraddr ObjData_14 + 864
-    .faraddr ObjData_14 + 886
-    .faraddr ObjData_14 + 908
-    .faraddr ObjData_14 + 974
-    .faraddr ObjData_14 + 988
+    .faraddr ObjData_14 + 4440
+    .faraddr ObjData_14 + 4440
+    .faraddr ObjData_14 + 4462
+    .faraddr ObjData_14 + 4484
+    .faraddr ObjData_11 + 20756
+    .faraddr ObjData_14 + 4506
+    .faraddr ObjData_14 + 4528
+    .faraddr ObjData_14 + 4546
+    .faraddr ObjData_10 + 3666
+    .faraddr ObjData_14 + 4564
+    .faraddr ObjData_14 + 4586
+    .faraddr ObjData_14 + 4604
+    .faraddr ObjData_08 + 20412
+    .faraddr ObjData_08 + 29710
+    .faraddr ObjData_08 + 29728
+    .faraddr ObjData_07 + 18972
+    .faraddr ObjData_14 + 4626
+    .faraddr ObjData_14 + 4648
+    .faraddr ObjData_14 + 4670
+    .faraddr ObjData_08 + 20412
+    .faraddr ObjData_08 + 29710
+    .faraddr ObjData_14 + 4696
+    .faraddr ObjData_14 + 4718
+    .faraddr ObjData_14 + 4528
+    .faraddr ObjData_14 + 4740
+    .faraddr ObjData_14 + 4762
+    .faraddr ObjData_14 + 4784
+    .faraddr ObjData_14 + 4586
+    .faraddr ObjData_14 + 4806
+    .faraddr ObjData_14 + 4828
+    .faraddr ObjData_14 + 4850
+    .faraddr ObjData_14 + 4528
+    .faraddr ObjData_14 + 4868
+    .faraddr ObjData_14 + 4886
+    .faraddr ObjData_14 + 4908
+    .faraddr ObjData_14 + 4586
+    .faraddr ObjData_14 + 4926
+    .faraddr ObjData_14 + 4944
+    .faraddr ObjData_14 + 4970
+    .faraddr ObjData_14 + 4996
+    .faraddr ObjData_14 + 5022
+    .faraddr ObjData_11 + 12840
+    .faraddr ObjData_14 + 5048
+    .faraddr ObjData_14 + 5074
+    .faraddr ObjData_14 + 5100
+    .faraddr ObjData_14 + 5118
+    .faraddr ObjData_14 + 5136
+    .faraddr ObjData_14 + 5154
+    .faraddr ObjData_10 + 28596
+    .faraddr ObjData_12 + 15868
+    .faraddr ObjData_14 + 5172
+    .faraddr ObjData_14 + 5194
+    .faraddr ObjData_14 + 5216
+    .faraddr ObjData_14 + 5242
+    .faraddr ObjData_14 + 5268
+    .faraddr ObjData_14 + 5294
+    .faraddr ObjData_14 + 5320
+    .faraddr ObjData_14 + 5346
+    .faraddr ObjData_14 + 5372
+    .faraddr ObjData_14 + 5394
+    .faraddr ObjData_14 + 5420
+    .faraddr ObjData_14 + 5446
+    .faraddr ObjData_14 + 5472
+    .faraddr ObjData_14 + 5498
+    .faraddr ObjData_14 + 5524
+    .faraddr ObjData_14 + 5550
+    .faraddr ObjData_14 + 5576
+    .faraddr ObjData_14 + 5602
+    .faraddr ObjData_14 + 5628
+    .faraddr ObjData_11 + 21940
+    .faraddr ObjData_14 + 5654
+    .faraddr ObjData_14 + 4944
+    .faraddr ObjData_10 + 28596
+    .faraddr ObjData_14 + 4828
+    .faraddr ObjData_14 + 4886
+    .faraddr ObjData_14 + 5676
+    .faraddr ObjData_14 + 5718
+    .faraddr ObjData_14 + 5760
+    .faraddr ObjData_14 + 5786
+    .faraddr ObjData_14 + 5808
+    .faraddr ObjData_14 + 5834
+    .faraddr ObjData_14 + 5856
+    .faraddr ObjData_14 + 5882
+    .faraddr ObjData_14 + 5904
+    .faraddr ObjData_14 + 5934
+    .faraddr ObjData_14 + 5956
+    .faraddr ObjData_14 + 5978
+    .faraddr ObjData_14 + 6000
+    .faraddr ObjData_14 + 6022
+    .faraddr ObjData_14 + 6040
+    .faraddr ObjData_14 + 6022
+    .faraddr ObjData_14 + 6040
+    .faraddr ObjData_14 + 6058
+    .faraddr ObjData_14 + 6080
+    .faraddr ObjData_14 + 6102
+    .faraddr ObjData_14 + 6168
+    .faraddr ObjData_14 + 6182
+    .faraddr ObjData_14 + 6208
+    .faraddr ObjData_14 + 6218
+    .faraddr ObjData_14 + 6228
+    .faraddr ObjData_14 + 6238
+    .faraddr ObjData_14 + 6256
+    .faraddr ObjData_14 + 6274
+    .faraddr ObjData_07 + 28708
+    .faraddr ObjData_14 + 6288
+    .faraddr ObjData_14 + 6302
+    .faraddr ObjData_14 + 6316
+    .faraddr ObjData_14 + 6330
+    .faraddr 0
+    .faraddr ObjData_14 + 6356
+    .faraddr ObjData_14 + 6410
     .faraddr 0
     .faraddr 0
     .faraddr 0
@@ -5214,11 +5228,6 @@ ObjLists_30:
     .faraddr 0
     .faraddr 0
     .faraddr 0
-    .faraddr ObjData_14 + 1014
-    .faraddr ObjData_14 + 1028
-    .faraddr 0
-    .faraddr ObjData_14 + 1054
-    .faraddr ObjData_14 + 1108
     .faraddr 0
     .faraddr 0
     .faraddr 0
@@ -5227,78 +5236,69 @@ ObjLists_30:
     .faraddr 0
     .faraddr 0
     .faraddr 0
+    .faraddr ObjData_14 + 6428
     .faraddr 0
     .faraddr 0
-    .faraddr 0
-    .faraddr 0
-    .faraddr 0
-    .faraddr 0
-    .faraddr 0
-    .faraddr 0
-    .faraddr 0
-    .faraddr ObjData_14 + 1126
-    .faraddr 0
-    .faraddr 0
-    .faraddr ObjData_14 + 1416
-    .faraddr ObjData_14 + 1618
-    .faraddr ObjData_14 + 1652
-    .faraddr ObjData_14 + 1678
-    .faraddr ObjData_14 + 1704
-    .faraddr ObjData_14 + 1730
-    .faraddr ObjData_14 + 1756
-    .faraddr ObjData_14 + 1782
-    .faraddr ObjData_14 + 1808
-    .faraddr ObjData_14 + 1834
-    .faraddr ObjData_14 + 1860
-    .faraddr ObjData_14 + 1886
-    .faraddr ObjData_14 + 1912
-    .faraddr ObjData_14 + 1938
-    .faraddr ObjData_14 + 1964
-    .faraddr ObjData_14 + 1964
-    .faraddr ObjData_14 + 1990
-    .faraddr ObjData_14 + 1990
-    .faraddr ObjData_14 + 2016
-    .faraddr ObjData_14 + 2042
-    .faraddr ObjData_14 + 2042
-    .faraddr ObjData_14 + 2042
-    .faraddr ObjData_14 + 2042
-    .faraddr ObjData_14 + 2042
-    .faraddr ObjData_14 + 2068
-    .faraddr ObjData_14 + 2086
-    .faraddr ObjData_14 + 2068
-    .faraddr ObjData_14 + 2086
-    .faraddr ObjData_14 + 2104
-    .faraddr ObjData_14 + 2122
-    .faraddr ObjData_14 + 2104
-    .faraddr ObjData_14 + 2122
-    .faraddr ObjData_14 + 2140
-    .faraddr ObjData_14 + 2166
-    .faraddr ObjData_14 + 2192
-    .faraddr ObjData_14 + 2218
-    .faraddr ObjData_14 + 2244
-    .faraddr ObjData_14 + 2270
-    .faraddr ObjData_14 + 2292
-    .faraddr ObjData_14 + 2318
-    .faraddr ObjData_14 + 2344
-    .faraddr ObjData_14 + 2370
-    .faraddr ObjData_14 + 2396
-    .faraddr ObjData_14 + 2418
-    .faraddr ObjData_14 + 2436
-    .faraddr ObjData_14 + 2462
-    .faraddr ObjData_14 + 2484
-    .faraddr ObjData_14 + 2510
-    .faraddr ObjData_14 + 2536
-    .faraddr ObjData_14 + 2562
-    .faraddr ObjData_14 + 2588
-    .faraddr ObjData_14 + 2610
-    .faraddr ObjData_14 + 2610
-    .faraddr ObjData_14 + 2636
-    .faraddr ObjData_14 + 2658
-    .faraddr ObjData_14 + 2658
-    .faraddr ObjData_14 + 2658
-    .faraddr ObjData_14 + 2658
-    .faraddr ObjData_14 + 2658
-    .faraddr ObjData_14 + 2658
+    .faraddr ObjData_14 + 6718
+    .faraddr ObjData_14 + 6920
+    .faraddr ObjData_14 + 6954
+    .faraddr ObjData_14 + 6980
+    .faraddr ObjData_14 + 7006
+    .faraddr ObjData_14 + 7032
+    .faraddr ObjData_14 + 7058
+    .faraddr ObjData_14 + 7084
+    .faraddr ObjData_14 + 7110
+    .faraddr ObjData_14 + 7136
+    .faraddr ObjData_14 + 7162
+    .faraddr ObjData_14 + 7188
+    .faraddr ObjData_14 + 7214
+    .faraddr ObjData_14 + 7240
+    .faraddr ObjData_14 + 7266
+    .faraddr ObjData_14 + 7266
+    .faraddr ObjData_14 + 7292
+    .faraddr ObjData_14 + 7292
+    .faraddr ObjData_14 + 7318
+    .faraddr ObjData_14 + 7344
+    .faraddr ObjData_14 + 7344
+    .faraddr ObjData_14 + 7344
+    .faraddr ObjData_14 + 7344
+    .faraddr ObjData_14 + 7344
+    .faraddr ObjData_14 + 7370
+    .faraddr ObjData_14 + 7388
+    .faraddr ObjData_14 + 7370
+    .faraddr ObjData_14 + 7388
+    .faraddr ObjData_14 + 7406
+    .faraddr ObjData_14 + 7424
+    .faraddr ObjData_14 + 7406
+    .faraddr ObjData_14 + 7424
+    .faraddr ObjData_14 + 7442
+    .faraddr ObjData_14 + 7468
+    .faraddr ObjData_14 + 7494
+    .faraddr ObjData_14 + 7520
+    .faraddr ObjData_14 + 7546
+    .faraddr ObjData_14 + 7572
+    .faraddr ObjData_14 + 7594
+    .faraddr ObjData_14 + 7620
+    .faraddr ObjData_14 + 7646
+    .faraddr ObjData_14 + 7672
+    .faraddr ObjData_14 + 7698
+    .faraddr ObjData_14 + 7720
+    .faraddr ObjData_14 + 7738
+    .faraddr ObjData_14 + 7764
+    .faraddr ObjData_14 + 7786
+    .faraddr ObjData_14 + 7812
+    .faraddr ObjData_14 + 7838
+    .faraddr ObjData_14 + 7864
+    .faraddr ObjData_14 + 7890
+    .faraddr ObjData_14 + 7912
+    .faraddr ObjData_14 + 7912
+    .faraddr ObjData_14 + 7938
+    .faraddr ObjData_14 + 7960
+    .faraddr ObjData_14 + 7960
+    .faraddr ObjData_14 + 7960
+    .faraddr ObjData_14 + 7960
+    .faraddr ObjData_14 + 7960
+    .faraddr ObjData_14 + 7960
 
 ObjProfile_31:                                  ; ('secret', 132, 1)
     .faraddr ObjData_00 + 13173
@@ -5310,8 +5310,8 @@ ObjProfile_31:                                  ; ('secret', 132, 1)
     .faraddr ObjData_03 + 28868
     .faraddr ObjData_03 + 29080
     .faraddr ObjData_03 + 30158
-    .faraddr ObjData_14 + 3708                ; PH_CELLS: local id - 1 -> global id (words)
-    .faraddr ObjData_14 + 5414                ; PH_INIT: pattern cell, local id; $FFFF
+    .faraddr ObjData_14 + 9010                ; PH_CELLS: local id - 1 -> global id (words)
+    .faraddr ObjData_14 + 10792                ; PH_INIT: pattern cell, local id; $FFFF
     .faraddr ObjLists_31
     .byte 191                               ; PH_NLISTS
     .byte 0                               ; PH_NPIN
@@ -5319,108 +5319,121 @@ ObjProfile_31:                                  ; ('secret', 132, 1)
     .byte 128                              ; PH_RING
     .faraddr 0
     .faraddr 0
-    .word 852                         ; PH_NIDS
-    .faraddr ObjData_14 + 9414                ; PH_PSETS: pattern cell -> the sprite sets that name it (bit s)
+    .word 890                         ; PH_NIDS
+    .faraddr ObjData_14 + 15052                ; PH_PSETS: pattern cell -> the sprite sets that name it (bit s)
     .byte 0                               ; PH_RES: every cell resident (method R)
 .global ObjProfile_31
 ObjLists_31:
-    .faraddr ObjData_14 + 6508
-    .faraddr ObjData_14 + 6508
-    .faraddr ObjData_14 + 6522
-    .faraddr ObjData_14 + 6540
-    .faraddr ObjData_14 + 6558
-    .faraddr ObjData_14 + 6572
-    .faraddr ObjData_14 + 6586
-    .faraddr ObjData_14 + 6600
-    .faraddr ObjData_14 + 6614
-    .faraddr ObjData_14 + 6628
-    .faraddr ObjData_14 + 6642
-    .faraddr ObjData_14 + 6660
-    .faraddr ObjData_14 + 6678
-    .faraddr ObjData_14 + 6696
-    .faraddr ObjData_14 + 6710
-    .faraddr ObjData_14 + 6728
-    .faraddr ObjData_14 + 6746
-    .faraddr ObjData_14 + 6764
-    .faraddr ObjData_08 + 28606
-    .faraddr ObjData_14 + 6778
-    .faraddr ObjData_08 + 19714
-    .faraddr ObjData_14 + 6796
-    .faraddr ObjData_14 + 6814
-    .faraddr ObjData_14 + 6828
-    .faraddr ObjData_14 + 6842
-    .faraddr ObjData_14 + 6860
-    .faraddr ObjData_14 + 6874
-    .faraddr ObjData_14 + 6888
-    .faraddr ObjData_14 + 6902
-    .faraddr ObjData_14 + 6924
-    .faraddr ObjData_14 + 6942
-    .faraddr ObjData_06 + 28744
-    .faraddr ObjData_14 + 6960
-    .faraddr ObjData_14 + 6978
-    .faraddr ObjData_14 + 6996
-    .faraddr ObjData_14 + 7014
-    .faraddr ObjData_14 + 7032
-    .faraddr ObjData_11 + 26108
-    .faraddr ObjData_14 + 7058
-    .faraddr ObjData_14 + 7068
-    .faraddr ObjData_14 + 7078
-    .faraddr ObjData_13 + 11084
-    .faraddr ObjData_09 + 12242
-    .faraddr ObjData_14 + 7092
-    .faraddr ObjData_14 + 7106
-    .faraddr ObjData_14 + 7132
-    .faraddr ObjData_12 + 12288
-    .faraddr ObjData_14 + 7146
-    .faraddr ObjData_13 + 4196
-    .faraddr ObjData_14 + 7160
-    .faraddr ObjData_14 + 7182
-    .faraddr ObjData_14 + 7204
-    .faraddr ObjData_14 + 7014
-    .faraddr ObjData_14 + 7230
-    .faraddr ObjData_14 + 7252
-    .faraddr ObjData_14 + 7274
-    .faraddr ObjData_14 + 7296
-    .faraddr ObjData_14 + 7310
-    .faraddr ObjData_14 + 7324
-    .faraddr ObjData_14 + 7334
-    .faraddr ObjData_14 + 7368
-    .faraddr ObjData_14 + 7382
-    .faraddr ObjData_14 + 7392
-    .faraddr ObjData_14 + 7402
-    .faraddr ObjData_14 + 7412
-    .faraddr ObjData_14 + 7434
-    .faraddr ObjData_14 + 7456
-    .faraddr ObjData_14 + 7478
-    .faraddr ObjData_14 + 7500
-    .faraddr ObjData_14 + 7522
-    .faraddr ObjData_14 + 7536
-    .faraddr ObjData_14 + 7536
-    .faraddr ObjData_14 + 7562
-    .faraddr ObjData_14 + 6924
-    .faraddr ObjData_14 + 6978
-    .faraddr ObjData_14 + 7562
-    .faraddr ObjData_08 + 29480
-    .faraddr ObjData_14 + 7562
-    .faraddr ObjData_14 + 7562
-    .faraddr ObjData_14 + 7562
-    .faraddr ObjData_14 + 7562
-    .faraddr ObjData_14 + 7562
-    .faraddr ObjData_14 + 7562
-    .faraddr ObjData_14 + 7624
-    .faraddr ObjData_14 + 7662
-    .faraddr ObjData_14 + 7562
-    .faraddr ObjData_14 + 7562
-    .faraddr ObjData_14 + 7562
-    .faraddr ObjData_14 + 7562
-    .faraddr ObjData_14 + 7562
-    .faraddr ObjData_14 + 7562
-    .faraddr ObjData_14 + 7562
-    .faraddr ObjData_14 + 7562
-    .faraddr ObjData_14 + 7562
-    .faraddr ObjData_14 + 7728
-    .faraddr ObjData_14 + 7562
-    .faraddr ObjData_14 + 7794
+    .faraddr ObjData_14 + 11966
+    .faraddr ObjData_14 + 11966
+    .faraddr ObjData_14 + 11980
+    .faraddr ObjData_14 + 11998
+    .faraddr ObjData_14 + 12016
+    .faraddr ObjData_14 + 12030
+    .faraddr ObjData_14 + 12044
+    .faraddr ObjData_14 + 12058
+    .faraddr ObjData_14 + 12072
+    .faraddr ObjData_14 + 12086
+    .faraddr ObjData_14 + 12100
+    .faraddr ObjData_14 + 12118
+    .faraddr ObjData_14 + 12136
+    .faraddr ObjData_14 + 12154
+    .faraddr ObjData_14 + 12168
+    .faraddr ObjData_14 + 12186
+    .faraddr ObjData_14 + 12204
+    .faraddr ObjData_14 + 12222
+    .faraddr ObjData_14 + 12236
+    .faraddr ObjData_14 + 12250
+    .faraddr ObjData_11 + 30154
+    .faraddr ObjData_14 + 12268
+    .faraddr ObjData_14 + 12286
+    .faraddr ObjData_14 + 12300
+    .faraddr ObjData_14 + 12314
+    .faraddr ObjData_14 + 12332
+    .faraddr ObjData_06 + 29172
+    .faraddr ObjData_14 + 12346
+    .faraddr ObjData_14 + 12360
+    .faraddr ObjData_14 + 12382
+    .faraddr ObjData_14 + 12400
+    .faraddr ObjData_14 + 12418
+    .faraddr ObjData_14 + 12432
+    .faraddr ObjData_07 + 12146
+    .faraddr ObjData_06 + 20346
+    .faraddr ObjData_06 + 20364
+    .faraddr ObjData_14 + 12450
+    .faraddr ObjData_11 + 12648
+    .faraddr ObjData_14 + 12476
+    .faraddr ObjData_14 + 12486
+    .faraddr ObjData_14 + 12496
+    .faraddr ObjData_13 + 15410
+    .faraddr ObjData_14 + 12510
+    .faraddr ObjData_14 + 12524
+    .faraddr ObjData_11 + 21118
+    .faraddr ObjData_14 + 12538
+    .faraddr ObjData_14 + 12552
+    .faraddr ObjData_09 + 13736
+    .faraddr ObjData_07 + 12396
+    .faraddr ObjData_14 + 12566
+    .faraddr ObjData_14 + 12588
+    .faraddr ObjData_14 + 12610
+    .faraddr ObjData_06 + 20364
+    .faraddr ObjData_14 + 12636
+    .faraddr ObjData_14 + 12658
+    .faraddr ObjData_14 + 12680
+    .faraddr ObjData_14 + 12702
+    .faraddr ObjData_14 + 12716
+    .faraddr ObjData_14 + 12730
+    .faraddr ObjData_14 + 12740
+    .faraddr ObjData_14 + 12774
+    .faraddr ObjData_14 + 12788
+    .faraddr ObjData_14 + 12798
+    .faraddr ObjData_14 + 12808
+    .faraddr ObjData_14 + 12818
+    .faraddr ObjData_14 + 12840
+    .faraddr ObjData_14 + 12862
+    .faraddr ObjData_14 + 12884
+    .faraddr ObjData_14 + 12906
+    .faraddr ObjData_14 + 12928
+    .faraddr ObjData_14 + 12942
+    .faraddr ObjData_14 + 12942
+    .faraddr ObjData_14 + 12968
+    .faraddr ObjData_14 + 12382
+    .faraddr ObjData_07 + 12146
+    .faraddr ObjData_14 + 12968
+    .faraddr ObjData_14 + 13030
+    .faraddr ObjData_14 + 12968
+    .faraddr ObjData_14 + 12968
+    .faraddr ObjData_14 + 12968
+    .faraddr ObjData_14 + 12968
+    .faraddr ObjData_14 + 12968
+    .faraddr ObjData_14 + 12968
+    .faraddr ObjData_14 + 13096
+    .faraddr ObjData_14 + 13134
+    .faraddr ObjData_14 + 12968
+    .faraddr ObjData_14 + 12968
+    .faraddr ObjData_14 + 12968
+    .faraddr ObjData_14 + 12968
+    .faraddr ObjData_14 + 12968
+    .faraddr ObjData_14 + 12968
+    .faraddr ObjData_14 + 12968
+    .faraddr ObjData_14 + 12968
+    .faraddr ObjData_14 + 12968
+    .faraddr ObjData_14 + 13200
+    .faraddr ObjData_14 + 12968
+    .faraddr ObjData_14 + 13266
+    .faraddr ObjData_14 + 13332
+    .faraddr ObjData_14 + 13342
+    .faraddr ObjData_14 + 13352
+    .faraddr ObjData_14 + 13362
+    .faraddr ObjData_14 + 13380
+    .faraddr ObjData_14 + 13398
+    .faraddr ObjData_14 + 13412
+    .faraddr ObjData_14 + 13426
+    .faraddr ObjData_14 + 13440
+    .faraddr ObjData_14 + 12968
+    .faraddr ObjData_14 + 12968
+    .faraddr 0
+    .faraddr ObjData_14 + 13454
     .faraddr 0
     .faraddr 0
     .faraddr 0
@@ -5430,10 +5443,6 @@ ObjLists_31:
     .faraddr 0
     .faraddr 0
     .faraddr 0
-    .faraddr ObjData_14 + 7562
-    .faraddr ObjData_14 + 7562
-    .faraddr 0
-    .faraddr ObjData_14 + 7860
     .faraddr 0
     .faraddr 0
     .faraddr 0
@@ -5443,78 +5452,69 @@ ObjLists_31:
     .faraddr 0
     .faraddr 0
     .faraddr 0
+    .faraddr ObjData_14 + 13520
     .faraddr 0
     .faraddr 0
-    .faraddr 0
-    .faraddr 0
-    .faraddr 0
-    .faraddr 0
-    .faraddr 0
-    .faraddr 0
-    .faraddr 0
-    .faraddr ObjData_14 + 7926
-    .faraddr 0
-    .faraddr 0
-    .faraddr ObjData_14 + 8216
-    .faraddr ObjData_14 + 8418
-    .faraddr ObjData_14 + 8452
-    .faraddr ObjData_14 + 8478
-    .faraddr ObjData_14 + 8504
-    .faraddr ObjData_14 + 8530
-    .faraddr ObjData_14 + 8556
-    .faraddr ObjData_14 + 8582
-    .faraddr ObjData_14 + 8608
-    .faraddr ObjData_14 + 8634
-    .faraddr ObjData_14 + 8660
-    .faraddr ObjData_14 + 8686
-    .faraddr ObjData_14 + 8712
-    .faraddr ObjData_14 + 8738
-    .faraddr ObjData_14 + 8764
-    .faraddr ObjData_14 + 8764
-    .faraddr ObjData_14 + 8790
-    .faraddr ObjData_14 + 8790
-    .faraddr ObjData_14 + 8816
-    .faraddr ObjData_14 + 8842
-    .faraddr ObjData_14 + 8842
-    .faraddr ObjData_14 + 8842
-    .faraddr ObjData_14 + 8842
-    .faraddr ObjData_14 + 8842
-    .faraddr ObjData_14 + 8868
-    .faraddr ObjData_14 + 8886
-    .faraddr ObjData_14 + 8868
-    .faraddr ObjData_14 + 8886
-    .faraddr ObjData_14 + 8904
-    .faraddr ObjData_14 + 8922
-    .faraddr ObjData_14 + 8904
-    .faraddr ObjData_14 + 8922
-    .faraddr ObjData_14 + 8940
-    .faraddr ObjData_14 + 8966
-    .faraddr ObjData_14 + 8992
-    .faraddr ObjData_14 + 9018
-    .faraddr ObjData_14 + 9044
-    .faraddr ObjData_14 + 9070
-    .faraddr ObjData_14 + 1964
-    .faraddr ObjData_14 + 9092
-    .faraddr ObjData_14 + 9118
-    .faraddr ObjData_14 + 9144
-    .faraddr ObjData_14 + 9170
-    .faraddr ObjData_14 + 2104
-    .faraddr ObjData_14 + 9192
-    .faraddr ObjData_14 + 9218
-    .faraddr ObjData_14 + 9240
-    .faraddr ObjData_14 + 9266
-    .faraddr ObjData_14 + 9292
-    .faraddr ObjData_14 + 9318
-    .faraddr ObjData_14 + 9344
-    .faraddr ObjData_14 + 9366
-    .faraddr ObjData_14 + 9366
-    .faraddr ObjData_14 + 9392
-    .faraddr ObjData_14 + 2344
-    .faraddr ObjData_14 + 2344
-    .faraddr ObjData_14 + 2344
-    .faraddr ObjData_14 + 2344
-    .faraddr ObjData_14 + 2344
-    .faraddr ObjData_14 + 2344
+    .faraddr ObjData_14 + 13810
+    .faraddr ObjData_14 + 14012
+    .faraddr ObjData_14 + 14046
+    .faraddr ObjData_14 + 14072
+    .faraddr ObjData_14 + 14098
+    .faraddr ObjData_14 + 14124
+    .faraddr ObjData_14 + 14150
+    .faraddr ObjData_14 + 14176
+    .faraddr ObjData_14 + 14202
+    .faraddr ObjData_14 + 14228
+    .faraddr ObjData_14 + 14254
+    .faraddr ObjData_14 + 14280
+    .faraddr ObjData_14 + 14306
+    .faraddr ObjData_14 + 14332
+    .faraddr ObjData_14 + 14358
+    .faraddr ObjData_14 + 14358
+    .faraddr ObjData_14 + 14384
+    .faraddr ObjData_14 + 14384
+    .faraddr ObjData_14 + 14410
+    .faraddr ObjData_14 + 14436
+    .faraddr ObjData_14 + 14436
+    .faraddr ObjData_14 + 14436
+    .faraddr ObjData_14 + 14436
+    .faraddr ObjData_14 + 14436
+    .faraddr ObjData_14 + 14462
+    .faraddr ObjData_14 + 14480
+    .faraddr ObjData_14 + 14462
+    .faraddr ObjData_14 + 14480
+    .faraddr ObjData_14 + 14498
+    .faraddr ObjData_14 + 14516
+    .faraddr ObjData_14 + 14498
+    .faraddr ObjData_14 + 14516
+    .faraddr ObjData_14 + 14534
+    .faraddr ObjData_14 + 14560
+    .faraddr ObjData_14 + 14586
+    .faraddr ObjData_14 + 14612
+    .faraddr ObjData_14 + 7214
+    .faraddr ObjData_14 + 14638
+    .faraddr ObjData_14 + 14660
+    .faraddr ObjData_14 + 14686
+    .faraddr ObjData_14 + 14712
+    .faraddr ObjData_14 + 14738
+    .faraddr ObjData_14 + 14764
+    .faraddr ObjData_14 + 14786
+    .faraddr ObjData_14 + 14804
+    .faraddr ObjData_14 + 14830
+    .faraddr ObjData_14 + 14852
+    .faraddr ObjData_14 + 14878
+    .faraddr ObjData_14 + 14904
+    .faraddr ObjData_14 + 14930
+    .faraddr ObjData_14 + 14956
+    .faraddr ObjData_14 + 14978
+    .faraddr ObjData_14 + 14978
+    .faraddr ObjData_14 + 15004
+    .faraddr ObjData_14 + 15026
+    .faraddr ObjData_14 + 15026
+    .faraddr ObjData_14 + 15026
+    .faraddr ObjData_14 + 15026
+    .faraddr ObjData_14 + 15026
+    .faraddr ObjData_14 + 15026
 
 ObjProfile_32:                                  ; ('secret', 133, 0)
     .faraddr ObjData_00 + 0
@@ -5526,8 +5526,8 @@ ObjProfile_32:                                  ; ('secret', 133, 0)
     .faraddr ObjData_04 + 2794
     .faraddr ObjData_03 + 20469
     .faraddr ObjData_04 + 2898
-    .faraddr ObjData_14 + 10438                ; PH_CELLS: local id - 1 -> global id (words)
-    .faraddr ObjData_14 + 11746                ; PH_INIT: pattern cell, local id; $FFFF
+    .faraddr ObjData_14 + 16076                ; PH_CELLS: local id - 1 -> global id (words)
+    .faraddr ObjData_14 + 17462                ; PH_INIT: pattern cell, local id; $FFFF
     .faraddr ObjLists_32
     .byte 130                               ; PH_NLISTS
     .byte 0                               ; PH_NPIN
@@ -5535,108 +5535,122 @@ ObjProfile_32:                                  ; ('secret', 133, 0)
     .byte 128                              ; PH_RING
     .faraddr 0
     .faraddr 0
-    .word 653                         ; PH_NIDS
-    .faraddr ObjData_14 + 14820                ; PH_PSETS: pattern cell -> the sprite sets that name it (bit s)
+    .word 692                         ; PH_NIDS
+    .faraddr ObjData_14 + 20626                ; PH_PSETS: pattern cell -> the sprite sets that name it (bit s)
     .byte 0                               ; PH_RES: every cell resident (method R)
 .global ObjProfile_32
 ObjLists_32:
-    .faraddr ObjData_14 + 12836
-    .faraddr ObjData_14 + 12836
-    .faraddr ObjData_14 + 12858
-    .faraddr ObjData_09 + 19238
-    .faraddr ObjData_14 + 12880
-    .faraddr ObjData_14 + 12902
-    .faraddr ObjData_14 + 12924
-    .faraddr ObjData_14 + 12942
-    .faraddr ObjData_14 + 12960
-    .faraddr ObjData_14 + 12986
-    .faraddr ObjData_14 + 13008
-    .faraddr ObjData_14 + 13026
-    .faraddr ObjData_14 + 13048
-    .faraddr ObjData_07 + 11448
-    .faraddr ObjData_07 + 11466
-    .faraddr ObjData_07 + 4258
-    .faraddr ObjData_14 + 13070
-    .faraddr ObjData_14 + 13092
-    .faraddr ObjData_13 + 31782
-    .faraddr ObjData_14 + 13048
-    .faraddr ObjData_07 + 11448
-    .faraddr ObjData_14 + 13114
-    .faraddr ObjData_14 + 13136
-    .faraddr ObjData_14 + 12924
-    .faraddr ObjData_14 + 13158
-    .faraddr ObjData_14 + 13180
-    .faraddr ObjData_14 + 13202
-    .faraddr ObjData_14 + 13008
-    .faraddr ObjData_14 + 13224
-    .faraddr ObjData_14 + 13246
-    .faraddr ObjData_14 + 13268
-    .faraddr ObjData_14 + 12924
-    .faraddr ObjData_14 + 13286
-    .faraddr ObjData_14 + 13304
-    .faraddr ObjData_14 + 13326
-    .faraddr ObjData_14 + 13008
-    .faraddr ObjData_14 + 13344
-    .faraddr ObjData_14 + 13362
-    .faraddr ObjData_14 + 13388
-    .faraddr ObjData_09 + 12660
-    .faraddr ObjData_14 + 13414
-    .faraddr ObjData_12 + 3946
-    .faraddr ObjData_14 + 13440
-    .faraddr ObjData_14 + 13466
-    .faraddr ObjData_14 + 13492
-    .faraddr ObjData_14 + 13510
-    .faraddr ObjData_14 + 13528
-    .faraddr ObjData_14 + 13546
-    .faraddr ObjData_14 + 13564
-    .faraddr ObjData_14 + 13582
-    .faraddr ObjData_14 + 13600
-    .faraddr ObjData_14 + 13622
-    .faraddr ObjData_14 + 13644
-    .faraddr ObjData_14 + 13670
-    .faraddr ObjData_14 + 13696
-    .faraddr ObjData_14 + 13722
-    .faraddr ObjData_14 + 13748
-    .faraddr ObjData_14 + 13774
-    .faraddr ObjData_14 + 13800
-    .faraddr ObjData_14 + 13822
-    .faraddr ObjData_14 + 13848
-    .faraddr ObjData_14 + 13874
-    .faraddr ObjData_14 + 13900
-    .faraddr ObjData_14 + 13926
-    .faraddr ObjData_14 + 13952
-    .faraddr ObjData_14 + 13978
-    .faraddr ObjData_14 + 14004
-    .faraddr ObjData_14 + 14030
-    .faraddr ObjData_14 + 14056
-    .faraddr ObjData_14 + 14082
-    .faraddr ObjData_14 + 14104
-    .faraddr ObjData_14 + 13362
-    .faraddr ObjData_14 + 13564
-    .faraddr ObjData_14 + 13246
-    .faraddr ObjData_14 + 13304
-    .faraddr ObjData_14 + 14126
-    .faraddr ObjData_14 + 14168
-    .faraddr ObjData_14 + 14210
-    .faraddr ObjData_14 + 14236
-    .faraddr ObjData_14 + 14258
-    .faraddr ObjData_14 + 14284
-    .faraddr ObjData_14 + 14306
-    .faraddr ObjData_14 + 14332
-    .faraddr ObjData_14 + 14354
-    .faraddr ObjData_14 + 14384
-    .faraddr ObjData_14 + 14406
-    .faraddr ObjData_14 + 14428
-    .faraddr ObjData_14 + 14450
-    .faraddr ObjData_14 + 14472
-    .faraddr ObjData_14 + 14490
-    .faraddr ObjData_14 + 14472
-    .faraddr ObjData_14 + 14490
-    .faraddr ObjData_14 + 14508
-    .faraddr ObjData_14 + 14530
-    .faraddr ObjData_14 + 14552
-    .faraddr ObjData_14 + 14618
-    .faraddr ObjData_14 + 14632
+    .faraddr ObjData_14 + 18632
+    .faraddr ObjData_14 + 18632
+    .faraddr ObjData_09 + 5864
+    .faraddr ObjData_09 + 5886
+    .faraddr ObjData_09 + 5908
+    .faraddr ObjData_09 + 5930
+    .faraddr ObjData_14 + 18654
+    .faraddr ObjData_14 + 18672
+    .faraddr ObjData_14 + 18690
+    .faraddr ObjData_14 + 18716
+    .faraddr ObjData_14 + 18738
+    .faraddr ObjData_14 + 18756
+    .faraddr ObjData_14 + 18778
+    .faraddr ObjData_14 + 18800
+    .faraddr ObjData_14 + 18818
+    .faraddr ObjData_14 + 18836
+    .faraddr ObjData_14 + 18858
+    .faraddr ObjData_14 + 18880
+    .faraddr ObjData_14 + 5022
+    .faraddr ObjData_14 + 18778
+    .faraddr ObjData_14 + 18800
+    .faraddr ObjData_14 + 18902
+    .faraddr ObjData_12 + 6782
+    .faraddr ObjData_14 + 18654
+    .faraddr ObjData_09 + 6212
+    .faraddr ObjData_14 + 18924
+    .faraddr ObjData_14 + 18946
+    .faraddr ObjData_14 + 18738
+    .faraddr ObjData_14 + 18968
+    .faraddr ObjData_14 + 18990
+    .faraddr ObjData_14 + 19012
+    .faraddr ObjData_14 + 18654
+    .faraddr ObjData_14 + 19030
+    .faraddr ObjData_14 + 19048
+    .faraddr ObjData_14 + 19070
+    .faraddr ObjData_14 + 18738
+    .faraddr ObjData_14 + 19088
+    .faraddr ObjData_14 + 19106
+    .faraddr ObjData_10 + 28734
+    .faraddr ObjData_14 + 19132
+    .faraddr ObjData_14 + 19158
+    .faraddr ObjData_14 + 19184
+    .faraddr ObjData_14 + 19210
+    .faraddr ObjData_14 + 19236
+    .faraddr ObjData_14 + 19262
+    .faraddr ObjData_14 + 19280
+    .faraddr ObjData_14 + 19298
+    .faraddr ObjData_14 + 19316
+    .faraddr ObjData_14 + 19334
+    .faraddr ObjData_14 + 19352
+    .faraddr ObjData_14 + 19370
+    .faraddr ObjData_14 + 19392
+    .faraddr ObjData_14 + 19414
+    .faraddr ObjData_14 + 19440
+    .faraddr ObjData_14 + 19466
+    .faraddr ObjData_14 + 19492
+    .faraddr ObjData_14 + 19518
+    .faraddr ObjData_14 + 19544
+    .faraddr ObjData_14 + 19570
+    .faraddr ObjData_14 + 19592
+    .faraddr ObjData_14 + 19618
+    .faraddr ObjData_14 + 19644
+    .faraddr ObjData_14 + 19670
+    .faraddr ObjData_14 + 19696
+    .faraddr ObjData_14 + 19722
+    .faraddr ObjData_14 + 19748
+    .faraddr ObjData_14 + 19774
+    .faraddr ObjData_14 + 19800
+    .faraddr ObjData_14 + 19826
+    .faraddr ObjData_14 + 19852
+    .faraddr ObjData_09 + 7184
+    .faraddr ObjData_14 + 19106
+    .faraddr ObjData_14 + 19334
+    .faraddr ObjData_14 + 18990
+    .faraddr ObjData_14 + 19048
+    .faraddr ObjData_14 + 19874
+    .faraddr ObjData_14 + 19916
+    .faraddr ObjData_14 + 19958
+    .faraddr ObjData_14 + 19984
+    .faraddr ObjData_14 + 20006
+    .faraddr ObjData_14 + 20032
+    .faraddr ObjData_14 + 20054
+    .faraddr ObjData_14 + 20080
+    .faraddr ObjData_14 + 20102
+    .faraddr ObjData_14 + 20132
+    .faraddr ObjData_14 + 20154
+    .faraddr ObjData_09 + 7508
+    .faraddr ObjData_14 + 20176
+    .faraddr ObjData_14 + 20198
+    .faraddr ObjData_14 + 20216
+    .faraddr ObjData_14 + 20198
+    .faraddr ObjData_14 + 20216
+    .faraddr ObjData_14 + 20234
+    .faraddr ObjData_14 + 20256
+    .faraddr ObjData_14 + 20278
+    .faraddr ObjData_14 + 20344
+    .faraddr ObjData_14 + 20358
+    .faraddr ObjData_13 + 31004
+    .faraddr ObjData_14 + 20384
+    .faraddr ObjData_14 + 20394
+    .faraddr ObjData_14 + 20404
+    .faraddr ObjData_09 + 14896
+    .faraddr ObjData_14 + 20422
+    .faraddr ObjData_14 + 20436
+    .faraddr ObjData_14 + 20450
+    .faraddr ObjData_12 + 17134
+    .faraddr ObjData_14 + 20464
+    .faraddr ObjData_14 + 20478
+    .faraddr 0
+    .faraddr ObjData_14 + 20504
+    .faraddr ObjData_12 + 8396
     .faraddr 0
     .faraddr 0
     .faraddr 0
@@ -5646,11 +5660,6 @@ ObjLists_32:
     .faraddr 0
     .faraddr 0
     .faraddr 0
-    .faraddr ObjData_14 + 14658
-    .faraddr ObjData_14 + 14672
-    .faraddr 0
-    .faraddr ObjData_14 + 14698
-    .faraddr ObjData_13 + 19168
     .faraddr 0
     .faraddr 0
     .faraddr 0
@@ -5659,17 +5668,8 @@ ObjLists_32:
     .faraddr 0
     .faraddr 0
     .faraddr 0
-    .faraddr 0
-    .faraddr 0
-    .faraddr 0
-    .faraddr 0
-    .faraddr 0
-    .faraddr 0
-    .faraddr 0
-    .faraddr 0
-    .faraddr 0
-    .faraddr ObjData_14 + 14752
-    .faraddr ObjData_14 + 14786
+    .faraddr ObjData_14 + 20558
+    .faraddr ObjData_14 + 20592
 
 ObjProfile_33:                                  ; ('secret', 133, 1)
     .faraddr ObjData_00 + 13173
@@ -5681,8 +5681,8 @@ ObjProfile_33:                                  ; ('secret', 133, 1)
     .faraddr ObjData_04 + 2794
     .faraddr ObjData_03 + 20469
     .faraddr ObjData_04 + 2898
-    .faraddr ObjData_14 + 15844                ; PH_CELLS: local id - 1 -> global id (words)
-    .faraddr ObjData_14 + 17018                ; PH_INIT: pattern cell, local id; $FFFF
+    .faraddr ObjData_14 + 21650                ; PH_CELLS: local id - 1 -> global id (words)
+    .faraddr ObjData_14 + 22900                ; PH_INIT: pattern cell, local id; $FFFF
     .faraddr ObjLists_33
     .byte 130                               ; PH_NLISTS
     .byte 0                               ; PH_NPIN
@@ -5690,108 +5690,121 @@ ObjProfile_33:                                  ; ('secret', 133, 1)
     .byte 128                              ; PH_RING
     .faraddr 0
     .faraddr 0
-    .word 586                         ; PH_NIDS
-    .faraddr ObjData_14 + 19440                ; PH_PSETS: pattern cell -> the sprite sets that name it (bit s)
+    .word 624                         ; PH_NIDS
+    .faraddr ObjData_14 + 25558                ; PH_PSETS: pattern cell -> the sprite sets that name it (bit s)
     .byte 0                               ; PH_RES: every cell resident (method R)
 .global ObjProfile_33
 ObjLists_33:
-    .faraddr ObjData_14 + 6874
-    .faraddr ObjData_14 + 6874
-    .faraddr ObjData_14 + 18108
-    .faraddr ObjData_14 + 18126
-    .faraddr ObjData_14 + 18144
-    .faraddr ObjData_14 + 18158
-    .faraddr ObjData_14 + 18172
-    .faraddr ObjData_14 + 18186
-    .faraddr ObjData_14 + 18200
-    .faraddr ObjData_14 + 18214
-    .faraddr ObjData_14 + 18228
-    .faraddr ObjData_14 + 18246
-    .faraddr ObjData_11 + 9012
-    .faraddr ObjData_08 + 28830
-    .faraddr ObjData_14 + 18264
-    .faraddr ObjData_14 + 18282
-    .faraddr ObjData_14 + 18300
-    .faraddr ObjData_14 + 18318
-    .faraddr ObjData_14 + 18332
-    .faraddr ObjData_11 + 9074
-    .faraddr ObjData_14 + 18346
-    .faraddr ObjData_14 + 18364
-    .faraddr ObjData_09 + 27016
-    .faraddr ObjData_14 + 18382
-    .faraddr ObjData_14 + 18396
-    .faraddr ObjData_06 + 29008
-    .faraddr ObjData_14 + 18414
-    .faraddr ObjData_14 + 18428
-    .faraddr ObjData_14 + 18442
-    .faraddr ObjData_14 + 18464
-    .faraddr ObjData_14 + 18482
-    .faraddr ObjData_14 + 18500
-    .faraddr ObjData_14 + 18514
-    .faraddr ObjData_12 + 12458
-    .faraddr ObjData_14 + 18532
-    .faraddr ObjData_14 + 18550
-    .faraddr ObjData_14 + 18568
-    .faraddr ObjData_14 + 18594
-    .faraddr ObjData_14 + 18612
-    .faraddr ObjData_14 + 18622
-    .faraddr ObjData_14 + 18632
-    .faraddr ObjData_14 + 18646
-    .faraddr ObjData_14 + 18660
-    .faraddr ObjData_13 + 25036
-    .faraddr ObjData_07 + 18388
-    .faraddr ObjData_14 + 18674
-    .faraddr ObjData_12 + 12672
-    .faraddr ObjData_14 + 18688
-    .faraddr ObjData_14 + 18702
-    .faraddr ObjData_14 + 18720
-    .faraddr ObjData_14 + 18742
-    .faraddr ObjData_10 + 19286
-    .faraddr ObjData_14 + 18550
-    .faraddr ObjData_14 + 18764
-    .faraddr ObjData_14 + 18786
-    .faraddr ObjData_14 + 18808
-    .faraddr ObjData_14 + 18830
-    .faraddr ObjData_14 + 18844
-    .faraddr ObjData_14 + 18858
-    .faraddr ObjData_14 + 18868
-    .faraddr ObjData_14 + 18902
-    .faraddr ObjData_14 + 18916
-    .faraddr ObjData_14 + 18926
-    .faraddr ObjData_14 + 18936
-    .faraddr ObjData_14 + 18946
-    .faraddr ObjData_14 + 18968
-    .faraddr ObjData_14 + 18990
-    .faraddr ObjData_10 + 28060
-    .faraddr ObjData_14 + 19012
-    .faraddr ObjData_14 + 19034
-    .faraddr ObjData_14 + 19048
-    .faraddr ObjData_14 + 19048
-    .faraddr ObjData_14 + 19074
-    .faraddr ObjData_14 + 18464
-    .faraddr ObjData_12 + 12458
-    .faraddr ObjData_14 + 19074
-    .faraddr ObjData_06 + 29808
-    .faraddr ObjData_14 + 19074
-    .faraddr ObjData_14 + 19074
-    .faraddr ObjData_14 + 19074
-    .faraddr ObjData_14 + 19074
-    .faraddr ObjData_14 + 19074
-    .faraddr ObjData_14 + 19074
-    .faraddr ObjData_14 + 19136
-    .faraddr ObjData_14 + 19174
-    .faraddr ObjData_14 + 19074
-    .faraddr ObjData_14 + 19074
-    .faraddr ObjData_14 + 19074
-    .faraddr ObjData_14 + 19074
-    .faraddr ObjData_14 + 19074
-    .faraddr ObjData_14 + 19074
-    .faraddr ObjData_14 + 19074
-    .faraddr ObjData_14 + 19074
-    .faraddr ObjData_14 + 19074
-    .faraddr ObjData_14 + 19240
-    .faraddr ObjData_14 + 19074
-    .faraddr ObjData_13 + 25828
+    .faraddr ObjData_06 + 29172
+    .faraddr ObjData_06 + 29172
+    .faraddr ObjData_14 + 24070
+    .faraddr ObjData_14 + 24088
+    .faraddr ObjData_14 + 24106
+    .faraddr ObjData_14 + 24120
+    .faraddr ObjData_14 + 24134
+    .faraddr ObjData_14 + 24148
+    .faraddr ObjData_14 + 24162
+    .faraddr ObjData_14 + 24176
+    .faraddr ObjData_14 + 24190
+    .faraddr ObjData_14 + 24208
+    .faraddr ObjData_14 + 24226
+    .faraddr ObjData_14 + 24244
+    .faraddr ObjData_14 + 24258
+    .faraddr ObjData_14 + 24276
+    .faraddr ObjData_14 + 24294
+    .faraddr ObjData_14 + 24312
+    .faraddr ObjData_07 + 12228
+    .faraddr ObjData_14 + 24326
+    .faraddr ObjData_06 + 29430
+    .faraddr ObjData_14 + 24344
+    .faraddr ObjData_06 + 29468
+    .faraddr ObjData_14 + 24362
+    .faraddr ObjData_14 + 24376
+    .faraddr ObjData_14 + 24394
+    .faraddr ObjData_12 + 15616
+    .faraddr ObjData_14 + 24408
+    .faraddr ObjData_14 + 24422
+    .faraddr ObjData_14 + 24444
+    .faraddr ObjData_14 + 24462
+    .faraddr ObjData_06 + 29578
+    .faraddr ObjData_06 + 29592
+    .faraddr ObjData_14 + 24480
+    .faraddr ObjData_07 + 27706
+    .faraddr ObjData_14 + 24498
+    .faraddr ObjData_14 + 24516
+    .faraddr ObjData_14 + 24542
+    .faraddr ObjData_14 + 24560
+    .faraddr ObjData_14 + 24570
+    .faraddr ObjData_14 + 24580
+    .faraddr ObjData_14 + 24594
+    .faraddr ObjData_14 + 24608
+    .faraddr ObjData_13 + 29934
+    .faraddr ObjData_14 + 24622
+    .faraddr ObjData_14 + 24648
+    .faraddr ObjData_14 + 24662
+    .faraddr ObjData_14 + 24676
+    .faraddr ObjData_14 + 24690
+    .faraddr ObjData_14 + 24708
+    .faraddr ObjData_14 + 24730
+    .faraddr ObjData_07 + 19686
+    .faraddr ObjData_14 + 24498
+    .faraddr ObjData_14 + 24752
+    .faraddr ObjData_14 + 24774
+    .faraddr ObjData_14 + 24796
+    .faraddr ObjData_14 + 24818
+    .faraddr ObjData_14 + 24832
+    .faraddr ObjData_14 + 24846
+    .faraddr ObjData_14 + 24856
+    .faraddr ObjData_14 + 24890
+    .faraddr ObjData_14 + 24904
+    .faraddr ObjData_14 + 24914
+    .faraddr ObjData_14 + 24924
+    .faraddr ObjData_14 + 24934
+    .faraddr ObjData_14 + 24956
+    .faraddr ObjData_14 + 24978
+    .faraddr ObjData_14 + 25000
+    .faraddr ObjData_14 + 25022
+    .faraddr ObjData_14 + 25044
+    .faraddr ObjData_14 + 25058
+    .faraddr ObjData_14 + 25058
+    .faraddr ObjData_14 + 25084
+    .faraddr ObjData_14 + 24444
+    .faraddr ObjData_14 + 24480
+    .faraddr ObjData_14 + 25084
+    .faraddr ObjData_07 + 13162
+    .faraddr ObjData_14 + 25084
+    .faraddr ObjData_14 + 25084
+    .faraddr ObjData_14 + 25084
+    .faraddr ObjData_14 + 25084
+    .faraddr ObjData_14 + 25084
+    .faraddr ObjData_14 + 25084
+    .faraddr ObjData_14 + 25146
+    .faraddr ObjData_14 + 25184
+    .faraddr ObjData_14 + 25084
+    .faraddr ObjData_14 + 25084
+    .faraddr ObjData_14 + 25084
+    .faraddr ObjData_14 + 25084
+    .faraddr ObjData_14 + 25084
+    .faraddr ObjData_14 + 25084
+    .faraddr ObjData_14 + 25084
+    .faraddr ObjData_14 + 25084
+    .faraddr ObjData_14 + 25084
+    .faraddr ObjData_14 + 25250
+    .faraddr ObjData_14 + 25084
+    .faraddr ObjData_13 + 30758
+    .faraddr ObjData_14 + 25316
+    .faraddr ObjData_14 + 25326
+    .faraddr ObjData_14 + 25336
+    .faraddr ObjData_14 + 25346
+    .faraddr ObjData_14 + 25364
+    .faraddr ObjData_14 + 25382
+    .faraddr ObjData_14 + 6302
+    .faraddr ObjData_14 + 25396
+    .faraddr ObjData_14 + 25410
+    .faraddr ObjData_14 + 25084
+    .faraddr ObjData_14 + 25084
+    .faraddr 0
+    .faraddr ObjData_14 + 25424
     .faraddr 0
     .faraddr 0
     .faraddr 0
@@ -5801,10 +5814,6 @@ ObjLists_33:
     .faraddr 0
     .faraddr 0
     .faraddr 0
-    .faraddr ObjData_14 + 19074
-    .faraddr ObjData_14 + 19074
-    .faraddr 0
-    .faraddr ObjData_14 + 19306
     .faraddr 0
     .faraddr 0
     .faraddr 0
@@ -5814,17 +5823,8 @@ ObjLists_33:
     .faraddr 0
     .faraddr 0
     .faraddr 0
-    .faraddr 0
-    .faraddr 0
-    .faraddr 0
-    .faraddr 0
-    .faraddr 0
-    .faraddr 0
-    .faraddr 0
-    .faraddr 0
-    .faraddr 0
-    .faraddr ObjData_14 + 19372
-    .faraddr ObjData_14 + 19406
+    .faraddr ObjData_14 + 25490
+    .faraddr ObjData_14 + 25524
 
 ObjProfile_34:                                  ; ('secret', 134, 0)
     .faraddr ObjData_00 + 0
@@ -5836,8 +5836,8 @@ ObjProfile_34:                                  ; ('secret', 134, 0)
     .faraddr ObjData_04 + 8548
     .faraddr ObjData_04 + 8765
     .faraddr ObjData_04 + 9104
-    .faraddr ObjData_14 + 20464                ; PH_CELLS: local id - 1 -> global id (words)
-    .faraddr ObjData_14 + 22532                ; PH_INIT: pattern cell, local id; $FFFF
+    .faraddr ObjData_14 + 26582                ; PH_CELLS: local id - 1 -> global id (words)
+    .faraddr ObjData_14 + 28736                ; PH_INIT: pattern cell, local id; $FFFF
     .faraddr ObjLists_34
     .byte 208                               ; PH_NLISTS
     .byte 0                               ; PH_NPIN
@@ -5845,108 +5845,122 @@ ObjProfile_34:                                  ; ('secret', 134, 0)
     .byte 128                              ; PH_RING
     .faraddr 0
     .faraddr 0
-    .word 1033                         ; PH_NIDS
-    .faraddr ObjData_14 + 27240                ; PH_PSETS: pattern cell -> the sprite sets that name it (bit s)
+    .word 1076                         ; PH_NIDS
+    .faraddr ObjData_15 + 1816                ; PH_PSETS: pattern cell -> the sprite sets that name it (bit s)
     .byte 0                               ; PH_RES: every cell resident (method R)
 .global ObjProfile_34
 ObjLists_34:
-    .faraddr ObjData_14 + 23762
-    .faraddr ObjData_14 + 23762
-    .faraddr ObjData_14 + 23784
-    .faraddr ObjData_14 + 23806
-    .faraddr ObjData_14 + 23828
-    .faraddr ObjData_13 + 4174
-    .faraddr ObjData_14 + 23850
-    .faraddr ObjData_14 + 23868
-    .faraddr ObjData_09 + 19578
-    .faraddr ObjData_14 + 23886
-    .faraddr ObjData_14 + 23908
-    .faraddr ObjData_14 + 23926
-    .faraddr ObjData_14 + 13136
-    .faraddr ObjData_10 + 27570
-    .faraddr ObjData_10 + 27588
-    .faraddr ObjData_14 + 23948
-    .faraddr ObjData_14 + 23970
-    .faraddr ObjData_14 + 23992
-    .faraddr ObjData_14 + 24014
-    .faraddr ObjData_14 + 13136
-    .faraddr ObjData_10 + 27570
-    .faraddr ObjData_14 + 24040
-    .faraddr ObjData_12 + 3822
-    .faraddr ObjData_14 + 23850
-    .faraddr ObjData_08 + 4492
-    .faraddr ObjData_14 + 24062
-    .faraddr ObjData_14 + 24084
-    .faraddr ObjData_14 + 23908
-    .faraddr ObjData_14 + 24106
-    .faraddr ObjData_14 + 24128
-    .faraddr ObjData_14 + 24150
-    .faraddr ObjData_14 + 23850
-    .faraddr ObjData_14 + 24168
-    .faraddr ObjData_14 + 24186
-    .faraddr ObjData_14 + 24208
-    .faraddr ObjData_14 + 23908
-    .faraddr ObjData_14 + 24226
-    .faraddr ObjData_10 + 19364
-    .faraddr ObjData_10 + 19390
-    .faraddr ObjData_14 + 24244
-    .faraddr ObjData_12 + 12928
-    .faraddr ObjData_14 + 24270
-    .faraddr ObjData_14 + 24296
-    .faraddr ObjData_14 + 24322
-    .faraddr ObjData_14 + 24348
-    .faraddr ObjData_14 + 24366
-    .faraddr ObjData_14 + 24384
-    .faraddr ObjData_14 + 24402
-    .faraddr ObjData_14 + 24420
-    .faraddr ObjData_14 + 24438
-    .faraddr ObjData_14 + 24456
-    .faraddr ObjData_14 + 24478
-    .faraddr ObjData_14 + 24500
-    .faraddr ObjData_14 + 24526
-    .faraddr ObjData_14 + 24552
-    .faraddr ObjData_14 + 24578
-    .faraddr ObjData_14 + 24604
-    .faraddr ObjData_14 + 24630
-    .faraddr ObjData_14 + 24656
-    .faraddr ObjData_14 + 24678
-    .faraddr ObjData_14 + 24704
-    .faraddr ObjData_14 + 24730
-    .faraddr ObjData_14 + 24756
-    .faraddr ObjData_14 + 24782
-    .faraddr ObjData_14 + 24808
-    .faraddr ObjData_14 + 24834
-    .faraddr ObjData_14 + 24860
-    .faraddr ObjData_14 + 24886
-    .faraddr ObjData_14 + 24912
-    .faraddr ObjData_14 + 24938
-    .faraddr ObjData_07 + 5580
-    .faraddr ObjData_10 + 19364
-    .faraddr ObjData_14 + 24420
-    .faraddr ObjData_14 + 24128
-    .faraddr ObjData_14 + 24186
-    .faraddr ObjData_14 + 24960
-    .faraddr ObjData_14 + 25002
-    .faraddr ObjData_14 + 25044
-    .faraddr ObjData_09 + 6416
-    .faraddr ObjData_14 + 25070
-    .faraddr ObjData_14 + 25096
-    .faraddr ObjData_14 + 25118
-    .faraddr ObjData_14 + 25144
-    .faraddr ObjData_14 + 25166
-    .faraddr ObjData_14 + 25196
-    .faraddr ObjData_14 + 25218
-    .faraddr ObjData_14 + 25240
-    .faraddr ObjData_14 + 25262
-    .faraddr ObjData_14 + 25284
-    .faraddr ObjData_14 + 25302
-    .faraddr ObjData_14 + 25284
-    .faraddr ObjData_14 + 25302
-    .faraddr ObjData_14 + 25320
-    .faraddr ObjData_14 + 25342
-    .faraddr ObjData_14 + 25364
-    .faraddr ObjData_14 + 25430
-    .faraddr ObjData_14 + 25444
+    .faraddr ObjData_14 + 30062
+    .faraddr ObjData_14 + 30062
+    .faraddr ObjData_06 + 20496
+    .faraddr ObjData_06 + 20518
+    .faraddr ObjData_13 + 22126
+    .faraddr ObjData_10 + 4334
+    .faraddr ObjData_14 + 30084
+    .faraddr ObjData_14 + 30102
+    .faraddr ObjData_14 + 30120
+    .faraddr ObjData_14 + 30146
+    .faraddr ObjData_14 + 30168
+    .faraddr ObjData_14 + 30186
+    .faraddr ObjData_14 + 30208
+    .faraddr ObjData_14 + 30230
+    .faraddr ObjData_14 + 30248
+    .faraddr ObjData_14 + 30266
+    .faraddr ObjData_14 + 30288
+    .faraddr ObjData_14 + 30310
+    .faraddr ObjData_07 + 5138
+    .faraddr ObjData_14 + 30208
+    .faraddr ObjData_14 + 30230
+    .faraddr ObjData_14 + 30332
+    .faraddr ObjData_14 + 30354
+    .faraddr ObjData_14 + 30084
+    .faraddr ObjData_14 + 30376
+    .faraddr ObjData_14 + 30398
+    .faraddr ObjData_14 + 30420
+    .faraddr ObjData_14 + 30168
+    .faraddr ObjData_14 + 30442
+    .faraddr ObjData_14 + 30464
+    .faraddr ObjData_14 + 30486
+    .faraddr ObjData_14 + 30084
+    .faraddr ObjData_14 + 30504
+    .faraddr ObjData_14 + 30522
+    .faraddr ObjData_14 + 30544
+    .faraddr ObjData_14 + 30168
+    .faraddr ObjData_14 + 30562
+    .faraddr ObjData_14 + 30580
+    .faraddr ObjData_13 + 30208
+    .faraddr ObjData_14 + 30606
+    .faraddr ObjData_14 + 30632
+    .faraddr ObjData_14 + 30658
+    .faraddr ObjData_14 + 30684
+    .faraddr ObjData_14 + 30710
+    .faraddr ObjData_14 + 30736
+    .faraddr ObjData_14 + 30754
+    .faraddr ObjData_14 + 30772
+    .faraddr ObjData_14 + 30790
+    .faraddr ObjData_14 + 30808
+    .faraddr ObjData_14 + 30826
+    .faraddr ObjData_14 + 30844
+    .faraddr ObjData_14 + 30866
+    .faraddr ObjData_14 + 30888
+    .faraddr ObjData_14 + 30914
+    .faraddr ObjData_14 + 30940
+    .faraddr ObjData_14 + 30966
+    .faraddr ObjData_14 + 30992
+    .faraddr ObjData_14 + 31018
+    .faraddr ObjData_14 + 31044
+    .faraddr ObjData_14 + 31066
+    .faraddr ObjData_14 + 31092
+    .faraddr ObjData_14 + 31118
+    .faraddr ObjData_14 + 31144
+    .faraddr ObjData_14 + 31170
+    .faraddr ObjData_14 + 31196
+    .faraddr ObjData_14 + 31222
+    .faraddr ObjData_14 + 31248
+    .faraddr ObjData_14 + 31274
+    .faraddr ObjData_14 + 31300
+    .faraddr ObjData_14 + 31326
+    .faraddr ObjData_14 + 31348
+    .faraddr ObjData_14 + 30580
+    .faraddr ObjData_14 + 30808
+    .faraddr ObjData_14 + 30464
+    .faraddr ObjData_14 + 30522
+    .faraddr ObjData_14 + 31370
+    .faraddr ObjData_14 + 31412
+    .faraddr ObjData_14 + 31454
+    .faraddr ObjData_09 + 7530
+    .faraddr ObjData_14 + 31480
+    .faraddr ObjData_14 + 31506
+    .faraddr ObjData_14 + 31528
+    .faraddr ObjData_14 + 31554
+    .faraddr ObjData_14 + 31576
+    .faraddr ObjData_14 + 31606
+    .faraddr ObjData_14 + 31628
+    .faraddr ObjData_12 + 8142
+    .faraddr ObjData_14 + 31650
+    .faraddr ObjData_14 + 31672
+    .faraddr ObjData_14 + 31690
+    .faraddr ObjData_14 + 31672
+    .faraddr ObjData_14 + 31690
+    .faraddr ObjData_14 + 31708
+    .faraddr ObjData_14 + 31730
+    .faraddr ObjData_14 + 31752
+    .faraddr ObjData_14 + 31818
+    .faraddr ObjData_14 + 31832
+    .faraddr ObjData_14 + 31858
+    .faraddr ObjData_14 + 31868
+    .faraddr ObjData_14 + 31878
+    .faraddr ObjData_14 + 31888
+    .faraddr ObjData_14 + 31906
+    .faraddr ObjData_14 + 31924
+    .faraddr ObjData_14 + 31938
+    .faraddr ObjData_14 + 31952
+    .faraddr ObjData_14 + 31966
+    .faraddr ObjData_14 + 31980
+    .faraddr ObjData_15 + 0
+    .faraddr 0
+    .faraddr ObjData_15 + 26
+    .faraddr ObjData_15 + 80
     .faraddr 0
     .faraddr 0
     .faraddr 0
@@ -5956,11 +5970,6 @@ ObjLists_34:
     .faraddr 0
     .faraddr 0
     .faraddr 0
-    .faraddr ObjData_14 + 25470
-    .faraddr ObjData_14 + 25484
-    .faraddr 0
-    .faraddr ObjData_14 + 25510
-    .faraddr ObjData_14 + 25564
     .faraddr 0
     .faraddr 0
     .faraddr 0
@@ -5969,95 +5978,86 @@ ObjLists_34:
     .faraddr 0
     .faraddr 0
     .faraddr 0
-    .faraddr 0
-    .faraddr 0
-    .faraddr 0
-    .faraddr 0
-    .faraddr 0
-    .faraddr 0
-    .faraddr 0
-    .faraddr 0
-    .faraddr 0
-    .faraddr ObjData_14 + 25582
-    .faraddr ObjData_14 + 25616
-    .faraddr ObjData_14 + 25626
-    .faraddr ObjData_14 + 25660
-    .faraddr ObjData_14 + 25660
-    .faraddr ObjData_14 + 25686
-    .faraddr ObjData_14 + 25708
-    .faraddr ObjData_14 + 25730
-    .faraddr ObjData_14 + 25730
-    .faraddr ObjData_14 + 25730
-    .faraddr ObjData_14 + 25730
-    .faraddr ObjData_14 + 25730
-    .faraddr ObjData_14 + 25730
-    .faraddr ObjData_14 + 25780
-    .faraddr ObjData_14 + 25826
-    .faraddr ObjData_14 + 25880
-    .faraddr ObjData_14 + 25942
-    .faraddr ObjData_14 + 25988
-    .faraddr ObjData_14 + 26018
-    .faraddr ObjData_14 + 26018
-    .faraddr ObjData_14 + 26018
-    .faraddr ObjData_14 + 26048
-    .faraddr ObjData_14 + 26078
-    .faraddr ObjData_14 + 26104
-    .faraddr ObjData_14 + 26104
-    .faraddr ObjData_14 + 26104
-    .faraddr ObjData_14 + 26104
-    .faraddr ObjData_14 + 26130
-    .faraddr ObjData_14 + 26168
-    .faraddr ObjData_14 + 26194
-    .faraddr ObjData_14 + 26220
-    .faraddr ObjData_14 + 2140
-    .faraddr ObjData_14 + 26104
-    .faraddr ObjData_14 + 26250
-    .faraddr ObjData_14 + 26250
-    .faraddr ObjData_14 + 26284
-    .faraddr ObjData_14 + 26104
-    .faraddr ObjData_14 + 26314
-    .faraddr ObjData_14 + 26314
-    .faraddr ObjData_14 + 26336
-    .faraddr ObjData_12 + 31768
-    .faraddr ObjData_14 + 26362
-    .faraddr ObjData_14 + 26104
-    .faraddr ObjData_14 + 26388
-    .faraddr ObjData_14 + 26410
-    .faraddr ObjData_14 + 26436
-    .faraddr ObjData_14 + 2436
-    .faraddr ObjData_14 + 26462
-    .faraddr ObjData_14 + 26462
-    .faraddr ObjData_14 + 26496
-    .faraddr ObjData_14 + 26538
-    .faraddr ObjData_14 + 26584
-    .faraddr ObjData_14 + 26584
-    .faraddr ObjData_14 + 26634
-    .faraddr ObjData_14 + 26664
-    .faraddr ObjData_14 + 26694
-    .faraddr ObjData_14 + 26048
-    .faraddr ObjData_14 + 26048
-    .faraddr ObjData_14 + 26078
-    .faraddr ObjData_14 + 26728
-    .faraddr ObjData_14 + 26104
-    .faraddr ObjData_14 + 26104
-    .faraddr ObjData_14 + 26786
-    .faraddr ObjData_14 + 26800
-    .faraddr ObjData_14 + 26814
-    .faraddr ObjData_14 + 26840
-    .faraddr ObjData_14 + 26840
-    .faraddr ObjData_14 + 26840
-    .faraddr ObjData_14 + 26858
-    .faraddr ObjData_14 + 26900
-    .faraddr ObjData_14 + 26922
-    .faraddr ObjData_14 + 26984
-    .faraddr ObjData_14 + 27018
-    .faraddr ObjData_14 + 27018
-    .faraddr ObjData_14 + 27068
-    .faraddr ObjData_14 + 27118
-    .faraddr ObjData_14 + 27168
-    .faraddr ObjData_14 + 27210
-    .faraddr ObjData_14 + 27210
-    .faraddr ObjData_14 + 27210
+    .faraddr ObjData_15 + 98
+    .faraddr ObjData_15 + 132
+    .faraddr ObjData_15 + 142
+    .faraddr ObjData_15 + 176
+    .faraddr ObjData_15 + 176
+    .faraddr ObjData_15 + 202
+    .faraddr ObjData_15 + 224
+    .faraddr ObjData_15 + 246
+    .faraddr ObjData_15 + 246
+    .faraddr ObjData_15 + 246
+    .faraddr ObjData_15 + 246
+    .faraddr ObjData_15 + 246
+    .faraddr ObjData_15 + 246
+    .faraddr ObjData_15 + 296
+    .faraddr ObjData_15 + 342
+    .faraddr ObjData_15 + 396
+    .faraddr ObjData_15 + 458
+    .faraddr ObjData_15 + 504
+    .faraddr ObjData_15 + 534
+    .faraddr ObjData_15 + 534
+    .faraddr ObjData_15 + 534
+    .faraddr ObjData_15 + 564
+    .faraddr ObjData_14 + 7266
+    .faraddr ObjData_15 + 594
+    .faraddr ObjData_15 + 594
+    .faraddr ObjData_15 + 594
+    .faraddr ObjData_15 + 594
+    .faraddr ObjData_15 + 620
+    .faraddr ObjData_15 + 658
+    .faraddr ObjData_15 + 684
+    .faraddr ObjData_15 + 710
+    .faraddr ObjData_15 + 740
+    .faraddr ObjData_15 + 594
+    .faraddr ObjData_15 + 766
+    .faraddr ObjData_15 + 766
+    .faraddr ObjData_15 + 800
+    .faraddr ObjData_15 + 594
+    .faraddr ObjData_15 + 830
+    .faraddr ObjData_15 + 830
+    .faraddr ObjData_15 + 852
+    .faraddr ObjData_15 + 878
+    .faraddr ObjData_15 + 912
+    .faraddr ObjData_15 + 594
+    .faraddr ObjData_15 + 938
+    .faraddr ObjData_15 + 960
+    .faraddr ObjData_15 + 986
+    .faraddr ObjData_15 + 1012
+    .faraddr ObjData_15 + 1038
+    .faraddr ObjData_15 + 1038
+    .faraddr ObjData_15 + 1072
+    .faraddr ObjData_15 + 1114
+    .faraddr ObjData_15 + 1160
+    .faraddr ObjData_15 + 1160
+    .faraddr ObjData_15 + 1210
+    .faraddr ObjData_15 + 1240
+    .faraddr ObjData_15 + 1270
+    .faraddr ObjData_15 + 564
+    .faraddr ObjData_15 + 564
+    .faraddr ObjData_14 + 7266
+    .faraddr ObjData_15 + 1304
+    .faraddr ObjData_15 + 594
+    .faraddr ObjData_15 + 594
+    .faraddr ObjData_15 + 1362
+    .faraddr ObjData_15 + 1376
+    .faraddr ObjData_15 + 1390
+    .faraddr ObjData_15 + 1416
+    .faraddr ObjData_15 + 1416
+    .faraddr ObjData_15 + 1416
+    .faraddr ObjData_15 + 1434
+    .faraddr ObjData_15 + 1476
+    .faraddr ObjData_15 + 1498
+    .faraddr ObjData_15 + 1560
+    .faraddr ObjData_15 + 1594
+    .faraddr ObjData_15 + 1594
+    .faraddr ObjData_15 + 1644
+    .faraddr ObjData_15 + 1694
+    .faraddr ObjData_15 + 1744
+    .faraddr ObjData_15 + 1786
+    .faraddr ObjData_15 + 1786
+    .faraddr ObjData_15 + 1786
 
 ObjProfile_35:                                  ; ('secret', 134, 1)
     .faraddr ObjData_00 + 13173
@@ -6069,8 +6069,8 @@ ObjProfile_35:                                  ; ('secret', 134, 1)
     .faraddr ObjData_04 + 8548
     .faraddr ObjData_04 + 8765
     .faraddr ObjData_04 + 9104
-    .faraddr ObjData_14 + 28264                ; PH_CELLS: local id - 1 -> global id (words)
-    .faraddr ObjData_14 + 30190                ; PH_INIT: pattern cell, local id; $FFFF
+    .faraddr ObjData_15 + 2840                ; PH_CELLS: local id - 1 -> global id (words)
+    .faraddr ObjData_15 + 4850                ; PH_INIT: pattern cell, local id; $FFFF
     .faraddr ObjLists_35
     .byte 208                               ; PH_NLISTS
     .byte 0                               ; PH_NPIN
@@ -6078,108 +6078,121 @@ ObjProfile_35:                                  ; ('secret', 134, 1)
     .byte 128                              ; PH_RING
     .faraddr 0
     .faraddr 0
-    .word 962                         ; PH_NIDS
-    .faraddr ObjData_15 + 2504                ; PH_PSETS: pattern cell -> the sprite sets that name it (bit s)
+    .word 1004                         ; PH_NIDS
+    .faraddr ObjData_15 + 9232                ; PH_PSETS: pattern cell -> the sprite sets that name it (bit s)
     .byte 0                               ; PH_RES: every cell resident (method R)
 .global ObjProfile_35
 ObjLists_35:
-    .faraddr ObjData_14 + 31404
-    .faraddr ObjData_14 + 31404
-    .faraddr ObjData_14 + 31418
-    .faraddr ObjData_14 + 31436
-    .faraddr ObjData_14 + 31454
-    .faraddr ObjData_14 + 31468
-    .faraddr ObjData_14 + 31482
-    .faraddr ObjData_14 + 31496
-    .faraddr ObjData_14 + 31510
-    .faraddr ObjData_14 + 31524
-    .faraddr ObjData_14 + 31538
-    .faraddr ObjData_14 + 31556
-    .faraddr ObjData_07 + 11412
-    .faraddr ObjData_14 + 31574
-    .faraddr ObjData_14 + 31588
-    .faraddr ObjData_14 + 31606
-    .faraddr ObjData_14 + 31624
-    .faraddr ObjData_14 + 31642
-    .faraddr ObjData_09 + 27058
-    .faraddr ObjData_07 + 11510
-    .faraddr ObjData_14 + 31656
-    .faraddr ObjData_14 + 31674
-    .faraddr ObjData_14 + 31692
-    .faraddr ObjData_14 + 31706
-    .faraddr ObjData_14 + 31720
-    .faraddr ObjData_13 + 24972
-    .faraddr ObjData_14 + 31738
-    .faraddr ObjData_14 + 31752
-    .faraddr ObjData_14 + 31766
-    .faraddr ObjData_14 + 31788
-    .faraddr ObjData_14 + 31806
-    .faraddr ObjData_14 + 31824
-    .faraddr ObjData_14 + 31838
-    .faraddr ObjData_07 + 26348
-    .faraddr ObjData_09 + 19728
-    .faraddr ObjData_09 + 19746
-    .faraddr ObjData_14 + 31856
-    .faraddr ObjData_14 + 31882
-    .faraddr ObjData_14 + 31900
-    .faraddr ObjData_14 + 31910
-    .faraddr ObjData_14 + 31920
-    .faraddr ObjData_14 + 31934
-    .faraddr ObjData_14 + 31948
-    .faraddr ObjData_14 + 31962
-    .faraddr ObjData_10 + 19312
-    .faraddr ObjData_14 + 31976
-    .faraddr ObjData_15 + 0
-    .faraddr ObjData_15 + 14
-    .faraddr ObjData_15 + 28
-    .faraddr ObjData_15 + 46
-    .faraddr ObjData_15 + 68
-    .faraddr ObjData_15 + 90
-    .faraddr ObjData_09 + 19746
-    .faraddr ObjData_15 + 116
-    .faraddr ObjData_15 + 138
-    .faraddr ObjData_15 + 160
-    .faraddr ObjData_15 + 182
-    .faraddr ObjData_15 + 196
-    .faraddr ObjData_15 + 210
-    .faraddr ObjData_15 + 220
-    .faraddr ObjData_15 + 254
-    .faraddr ObjData_15 + 268
-    .faraddr ObjData_15 + 278
-    .faraddr ObjData_15 + 288
-    .faraddr ObjData_15 + 298
-    .faraddr ObjData_15 + 320
-    .faraddr ObjData_15 + 342
-    .faraddr ObjData_15 + 364
-    .faraddr ObjData_15 + 386
-    .faraddr ObjData_15 + 408
-    .faraddr ObjData_15 + 422
-    .faraddr ObjData_15 + 422
-    .faraddr ObjData_15 + 448
-    .faraddr ObjData_14 + 31788
-    .faraddr ObjData_07 + 26348
-    .faraddr ObjData_15 + 448
-    .faraddr ObjData_15 + 510
-    .faraddr ObjData_15 + 448
-    .faraddr ObjData_15 + 448
-    .faraddr ObjData_15 + 448
-    .faraddr ObjData_15 + 448
-    .faraddr ObjData_15 + 448
-    .faraddr ObjData_15 + 448
-    .faraddr ObjData_15 + 576
-    .faraddr ObjData_13 + 25828
-    .faraddr ObjData_15 + 448
-    .faraddr ObjData_15 + 448
-    .faraddr ObjData_15 + 448
-    .faraddr ObjData_15 + 448
-    .faraddr ObjData_15 + 448
-    .faraddr ObjData_15 + 448
-    .faraddr ObjData_15 + 448
-    .faraddr ObjData_15 + 448
-    .faraddr ObjData_15 + 448
-    .faraddr ObjData_15 + 614
-    .faraddr ObjData_15 + 448
-    .faraddr ObjData_15 + 680
+    .faraddr ObjData_15 + 6160
+    .faraddr ObjData_15 + 6160
+    .faraddr ObjData_15 + 6174
+    .faraddr ObjData_15 + 6192
+    .faraddr ObjData_15 + 6210
+    .faraddr ObjData_15 + 6224
+    .faraddr ObjData_15 + 6238
+    .faraddr ObjData_15 + 6252
+    .faraddr ObjData_15 + 6266
+    .faraddr ObjData_15 + 6280
+    .faraddr ObjData_15 + 6294
+    .faraddr ObjData_15 + 6312
+    .faraddr ObjData_10 + 28346
+    .faraddr ObjData_13 + 15478
+    .faraddr ObjData_15 + 6330
+    .faraddr ObjData_15 + 6348
+    .faraddr ObjData_15 + 6366
+    .faraddr ObjData_15 + 6384
+    .faraddr ObjData_15 + 6398
+    .faraddr ObjData_11 + 21286
+    .faraddr ObjData_15 + 6412
+    .faraddr ObjData_15 + 6430
+    .faraddr ObjData_15 + 6448
+    .faraddr ObjData_15 + 6462
+    .faraddr ObjData_15 + 6476
+    .faraddr ObjData_15 + 6494
+    .faraddr ObjData_15 + 6508
+    .faraddr ObjData_15 + 6522
+    .faraddr ObjData_15 + 6536
+    .faraddr ObjData_15 + 6558
+    .faraddr ObjData_15 + 6576
+    .faraddr ObjData_15 + 6594
+    .faraddr ObjData_10 + 28640
+    .faraddr ObjData_15 + 6608
+    .faraddr ObjData_15 + 6626
+    .faraddr ObjData_15 + 6644
+    .faraddr ObjData_15 + 6662
+    .faraddr ObjData_15 + 6688
+    .faraddr ObjData_15 + 6706
+    .faraddr ObjData_15 + 6716
+    .faraddr ObjData_14 + 12928
+    .faraddr ObjData_15 + 6726
+    .faraddr ObjData_15 + 6740
+    .faraddr ObjData_15 + 6754
+    .faraddr ObjData_15 + 6768
+    .faraddr ObjData_15 + 6794
+    .faraddr ObjData_13 + 30152
+    .faraddr ObjData_13 + 30166
+    .faraddr ObjData_12 + 24818
+    .faraddr ObjData_15 + 6808
+    .faraddr ObjData_15 + 6830
+    .faraddr ObjData_14 + 30606
+    .faraddr ObjData_15 + 6644
+    .faraddr ObjData_15 + 6852
+    .faraddr ObjData_15 + 6874
+    .faraddr ObjData_15 + 6896
+    .faraddr ObjData_15 + 6918
+    .faraddr ObjData_15 + 6932
+    .faraddr ObjData_15 + 6946
+    .faraddr ObjData_15 + 6956
+    .faraddr ObjData_15 + 6990
+    .faraddr ObjData_15 + 7004
+    .faraddr ObjData_15 + 7014
+    .faraddr ObjData_15 + 7024
+    .faraddr ObjData_15 + 7034
+    .faraddr ObjData_15 + 7056
+    .faraddr ObjData_15 + 7078
+    .faraddr ObjData_15 + 7100
+    .faraddr ObjData_15 + 7122
+    .faraddr ObjData_15 + 7144
+    .faraddr ObjData_15 + 7158
+    .faraddr ObjData_15 + 7158
+    .faraddr ObjData_15 + 7184
+    .faraddr ObjData_15 + 6558
+    .faraddr ObjData_15 + 6608
+    .faraddr ObjData_15 + 7184
+    .faraddr ObjData_15 + 7246
+    .faraddr ObjData_15 + 7184
+    .faraddr ObjData_15 + 7184
+    .faraddr ObjData_15 + 7184
+    .faraddr ObjData_15 + 7184
+    .faraddr ObjData_15 + 7184
+    .faraddr ObjData_15 + 7184
+    .faraddr ObjData_15 + 7312
+    .faraddr ObjData_15 + 7350
+    .faraddr ObjData_15 + 7184
+    .faraddr ObjData_15 + 7184
+    .faraddr ObjData_15 + 7184
+    .faraddr ObjData_15 + 7184
+    .faraddr ObjData_15 + 7184
+    .faraddr ObjData_15 + 7184
+    .faraddr ObjData_15 + 7184
+    .faraddr ObjData_15 + 7184
+    .faraddr ObjData_15 + 7184
+    .faraddr ObjData_15 + 7416
+    .faraddr ObjData_15 + 7184
+    .faraddr ObjData_14 + 25424
+    .faraddr ObjData_15 + 7482
+    .faraddr ObjData_15 + 7492
+    .faraddr ObjData_07 + 6434
+    .faraddr ObjData_15 + 7502
+    .faraddr ObjData_15 + 7520
+    .faraddr ObjData_15 + 7538
+    .faraddr ObjData_15 + 7552
+    .faraddr ObjData_15 + 7566
+    .faraddr ObjData_15 + 7580
+    .faraddr ObjData_15 + 7184
+    .faraddr ObjData_15 + 7184
+    .faraddr 0
+    .faraddr ObjData_15 + 7594
     .faraddr 0
     .faraddr 0
     .faraddr 0
@@ -6189,10 +6202,6 @@ ObjLists_35:
     .faraddr 0
     .faraddr 0
     .faraddr 0
-    .faraddr ObjData_15 + 448
-    .faraddr ObjData_15 + 448
-    .faraddr 0
-    .faraddr ObjData_15 + 746
     .faraddr 0
     .faraddr 0
     .faraddr 0
@@ -6202,95 +6211,86 @@ ObjLists_35:
     .faraddr 0
     .faraddr 0
     .faraddr 0
-    .faraddr 0
-    .faraddr 0
-    .faraddr 0
-    .faraddr 0
-    .faraddr 0
-    .faraddr 0
-    .faraddr 0
-    .faraddr 0
-    .faraddr 0
-    .faraddr ObjData_15 + 812
-    .faraddr ObjData_15 + 846
-    .faraddr ObjData_15 + 856
-    .faraddr ObjData_15 + 890
-    .faraddr ObjData_15 + 890
-    .faraddr ObjData_15 + 916
-    .faraddr ObjData_15 + 938
-    .faraddr ObjData_15 + 960
-    .faraddr ObjData_15 + 960
-    .faraddr ObjData_15 + 960
-    .faraddr ObjData_15 + 960
-    .faraddr ObjData_15 + 960
-    .faraddr ObjData_15 + 960
-    .faraddr ObjData_15 + 1010
-    .faraddr ObjData_15 + 1056
-    .faraddr ObjData_15 + 1110
-    .faraddr ObjData_15 + 1172
-    .faraddr ObjData_15 + 1218
-    .faraddr ObjData_15 + 1248
-    .faraddr ObjData_15 + 1248
-    .faraddr ObjData_15 + 1248
-    .faraddr ObjData_15 + 1278
-    .faraddr ObjData_15 + 1308
-    .faraddr ObjData_15 + 1334
-    .faraddr ObjData_15 + 1334
-    .faraddr ObjData_15 + 1334
-    .faraddr ObjData_15 + 1334
-    .faraddr ObjData_15 + 1360
-    .faraddr ObjData_14 + 1730
-    .faraddr ObjData_14 + 1756
-    .faraddr ObjData_15 + 1398
-    .faraddr ObjData_15 + 1428
-    .faraddr ObjData_15 + 1334
-    .faraddr ObjData_15 + 1454
-    .faraddr ObjData_15 + 1454
-    .faraddr ObjData_15 + 1488
-    .faraddr ObjData_15 + 1334
-    .faraddr ObjData_15 + 1518
-    .faraddr ObjData_15 + 1518
-    .faraddr ObjData_15 + 1540
-    .faraddr ObjData_15 + 1566
-    .faraddr ObjData_15 + 1600
-    .faraddr ObjData_15 + 1334
-    .faraddr ObjData_15 + 1626
-    .faraddr ObjData_15 + 1648
-    .faraddr ObjData_15 + 1674
-    .faraddr ObjData_15 + 1700
-    .faraddr ObjData_15 + 1726
-    .faraddr ObjData_15 + 1726
-    .faraddr ObjData_15 + 1760
-    .faraddr ObjData_15 + 1802
-    .faraddr ObjData_15 + 1848
-    .faraddr ObjData_15 + 1848
-    .faraddr ObjData_15 + 1898
-    .faraddr ObjData_15 + 1928
-    .faraddr ObjData_15 + 1958
-    .faraddr ObjData_15 + 1278
-    .faraddr ObjData_15 + 1278
-    .faraddr ObjData_15 + 1308
-    .faraddr ObjData_15 + 1992
-    .faraddr ObjData_15 + 1334
-    .faraddr ObjData_15 + 1334
-    .faraddr ObjData_15 + 2050
-    .faraddr ObjData_15 + 2064
-    .faraddr ObjData_15 + 2078
-    .faraddr ObjData_15 + 2104
-    .faraddr ObjData_15 + 2104
-    .faraddr ObjData_15 + 2104
-    .faraddr ObjData_15 + 2122
-    .faraddr ObjData_15 + 2164
-    .faraddr ObjData_15 + 2186
-    .faraddr ObjData_15 + 2248
-    .faraddr ObjData_15 + 2282
-    .faraddr ObjData_15 + 2282
-    .faraddr ObjData_15 + 2332
-    .faraddr ObjData_15 + 2382
-    .faraddr ObjData_15 + 2432
-    .faraddr ObjData_15 + 2474
-    .faraddr ObjData_15 + 2474
-    .faraddr ObjData_15 + 2474
+    .faraddr ObjData_15 + 7660
+    .faraddr ObjData_15 + 7694
+    .faraddr ObjData_15 + 7704
+    .faraddr ObjData_15 + 7738
+    .faraddr ObjData_15 + 7738
+    .faraddr ObjData_15 + 7764
+    .faraddr ObjData_15 + 7786
+    .faraddr ObjData_15 + 7808
+    .faraddr ObjData_15 + 7808
+    .faraddr ObjData_15 + 7808
+    .faraddr ObjData_15 + 7808
+    .faraddr ObjData_15 + 7808
+    .faraddr ObjData_15 + 7808
+    .faraddr ObjData_15 + 7858
+    .faraddr ObjData_15 + 7904
+    .faraddr ObjData_15 + 7958
+    .faraddr ObjData_15 + 8020
+    .faraddr ObjData_15 + 8066
+    .faraddr ObjData_15 + 8096
+    .faraddr ObjData_15 + 8096
+    .faraddr ObjData_15 + 8096
+    .faraddr ObjData_15 + 8126
+    .faraddr ObjData_14 + 6954
+    .faraddr ObjData_14 + 6980
+    .faraddr ObjData_14 + 6980
+    .faraddr ObjData_14 + 6980
+    .faraddr ObjData_14 + 6980
+    .faraddr ObjData_15 + 8156
+    .faraddr ObjData_15 + 8194
+    .faraddr ObjData_15 + 8220
+    .faraddr ObjData_15 + 8246
+    .faraddr ObjData_14 + 14534
+    .faraddr ObjData_14 + 6980
+    .faraddr ObjData_15 + 8276
+    .faraddr ObjData_15 + 8276
+    .faraddr ObjData_15 + 8310
+    .faraddr ObjData_14 + 6980
+    .faraddr ObjData_15 + 8340
+    .faraddr ObjData_15 + 8340
+    .faraddr ObjData_14 + 7240
+    .faraddr ObjData_15 + 8362
+    .faraddr ObjData_15 + 8396
+    .faraddr ObjData_14 + 6980
+    .faraddr ObjData_15 + 8422
+    .faraddr ObjData_15 + 8444
+    .faraddr ObjData_15 + 8470
+    .faraddr ObjData_14 + 14804
+    .faraddr ObjData_15 + 8496
+    .faraddr ObjData_15 + 8496
+    .faraddr ObjData_15 + 8530
+    .faraddr ObjData_15 + 8572
+    .faraddr ObjData_15 + 8618
+    .faraddr ObjData_15 + 8618
+    .faraddr ObjData_15 + 8668
+    .faraddr ObjData_15 + 8698
+    .faraddr ObjData_15 + 8728
+    .faraddr ObjData_15 + 8126
+    .faraddr ObjData_15 + 8126
+    .faraddr ObjData_14 + 6954
+    .faraddr ObjData_15 + 8762
+    .faraddr ObjData_14 + 6980
+    .faraddr ObjData_14 + 6980
+    .faraddr ObjData_15 + 8820
+    .faraddr ObjData_15 + 8834
+    .faraddr ObjData_15 + 8848
+    .faraddr ObjData_15 + 8874
+    .faraddr ObjData_15 + 8874
+    .faraddr ObjData_15 + 8874
+    .faraddr ObjData_15 + 8892
+    .faraddr ObjData_15 + 8934
+    .faraddr ObjData_15 + 8956
+    .faraddr ObjData_15 + 9018
+    .faraddr ObjData_15 + 9052
+    .faraddr ObjData_15 + 9052
+    .faraddr ObjData_15 + 9102
+    .faraddr ObjData_15 + 9152
+    .faraddr ObjData_15 + 1434
+    .faraddr ObjData_15 + 9202
+    .faraddr ObjData_15 + 9202
+    .faraddr ObjData_15 + 9202
 
 ObjProfile_36:                                  ; ('secret', 135, 0)
     .faraddr ObjData_00 + 0
@@ -6302,8 +6302,8 @@ ObjProfile_36:                                  ; ('secret', 135, 0)
     .faraddr ObjData_04 + 10602
     .faraddr ObjData_03 + 20469
     .faraddr ObjData_00 + 10655
-    .faraddr ObjData_15 + 3528                ; PH_CELLS: local id - 1 -> global id (words)
-    .faraddr ObjData_15 + 5246                ; PH_INIT: pattern cell, local id; $FFFF
+    .faraddr ObjData_15 + 10256                ; PH_CELLS: local id - 1 -> global id (words)
+    .faraddr ObjData_15 + 12052                ; PH_INIT: pattern cell, local id; $FFFF
     .faraddr ObjLists_36
     .byte 157                               ; PH_NLISTS
     .byte 0                               ; PH_NPIN
@@ -6311,108 +6311,122 @@ ObjProfile_36:                                  ; ('secret', 135, 0)
     .byte 128                              ; PH_RING
     .faraddr 0
     .faraddr 0
-    .word 858                         ; PH_NIDS
-    .faraddr ObjData_15 + 9180                ; PH_PSETS: pattern cell -> the sprite sets that name it (bit s)
+    .word 897                         ; PH_NIDS
+    .faraddr ObjData_15 + 16184                ; PH_PSETS: pattern cell -> the sprite sets that name it (bit s)
     .byte 0                               ; PH_RES: every cell resident (method R)
 .global ObjProfile_36
 ObjLists_36:
-    .faraddr ObjData_15 + 6296
-    .faraddr ObjData_15 + 6296
-    .faraddr ObjData_15 + 6318
-    .faraddr ObjData_14 + 12836
-    .faraddr ObjData_14 + 12858
-    .faraddr ObjData_09 + 19238
-    .faraddr ObjData_07 + 17858
-    .faraddr ObjData_15 + 6340
-    .faraddr ObjData_15 + 6358
-    .faraddr ObjData_15 + 6384
-    .faraddr ObjData_15 + 6406
-    .faraddr ObjData_15 + 6424
-    .faraddr ObjData_06 + 20296
-    .faraddr ObjData_07 + 18004
-    .faraddr ObjData_10 + 27366
-    .faraddr ObjData_15 + 6446
-    .faraddr ObjData_15 + 6468
-    .faraddr ObjData_15 + 6490
-    .faraddr ObjData_15 + 6512
-    .faraddr ObjData_06 + 20296
-    .faraddr ObjData_07 + 18004
-    .faraddr ObjData_15 + 6538
-    .faraddr ObjData_15 + 6560
-    .faraddr ObjData_07 + 17858
-    .faraddr ObjData_10 + 18946
-    .faraddr ObjData_15 + 6582
-    .faraddr ObjData_15 + 6604
-    .faraddr ObjData_15 + 6406
-    .faraddr ObjData_15 + 6626
-    .faraddr ObjData_15 + 6648
-    .faraddr ObjData_15 + 6670
-    .faraddr ObjData_07 + 17858
-    .faraddr ObjData_15 + 6688
-    .faraddr ObjData_15 + 6706
-    .faraddr ObjData_15 + 6728
-    .faraddr ObjData_15 + 6406
-    .faraddr ObjData_15 + 6746
-    .faraddr ObjData_07 + 4536
-    .faraddr ObjData_07 + 4562
-    .faraddr ObjData_07 + 4588
-    .faraddr ObjData_13 + 17740
-    .faraddr ObjData_15 + 6764
-    .faraddr ObjData_15 + 6790
-    .faraddr ObjData_15 + 6816
-    .faraddr ObjData_15 + 6842
-    .faraddr ObjData_15 + 6860
-    .faraddr ObjData_15 + 6878
-    .faraddr ObjData_15 + 6896
-    .faraddr ObjData_07 + 18634
-    .faraddr ObjData_15 + 28
-    .faraddr ObjData_15 + 6914
-    .faraddr ObjData_15 + 6936
-    .faraddr ObjData_15 + 6958
-    .faraddr ObjData_15 + 6984
-    .faraddr ObjData_15 + 7010
-    .faraddr ObjData_15 + 7036
-    .faraddr ObjData_15 + 7062
-    .faraddr ObjData_15 + 7088
-    .faraddr ObjData_15 + 7114
-    .faraddr ObjData_15 + 7136
-    .faraddr ObjData_15 + 7162
-    .faraddr ObjData_15 + 7188
-    .faraddr ObjData_15 + 7214
-    .faraddr ObjData_15 + 7240
-    .faraddr ObjData_15 + 7266
-    .faraddr ObjData_15 + 7292
-    .faraddr ObjData_15 + 7318
-    .faraddr ObjData_15 + 7344
-    .faraddr ObjData_15 + 7370
-    .faraddr ObjData_15 + 7396
-    .faraddr ObjData_15 + 7418
-    .faraddr ObjData_07 + 4536
-    .faraddr ObjData_07 + 18634
-    .faraddr ObjData_15 + 6648
-    .faraddr ObjData_15 + 6706
-    .faraddr ObjData_15 + 7440
-    .faraddr ObjData_15 + 7482
-    .faraddr ObjData_15 + 7524
-    .faraddr ObjData_15 + 7550
-    .faraddr ObjData_15 + 7572
-    .faraddr ObjData_15 + 7598
-    .faraddr ObjData_15 + 7620
-    .faraddr ObjData_15 + 7646
-    .faraddr ObjData_15 + 7668
-    .faraddr ObjData_15 + 7698
-    .faraddr ObjData_15 + 7720
-    .faraddr ObjData_15 + 7742
-    .faraddr ObjData_15 + 7764
-    .faraddr ObjData_07 + 19542
-    .faraddr ObjData_14 + 1108
-    .faraddr ObjData_07 + 19542
-    .faraddr ObjData_14 + 1108
-    .faraddr ObjData_15 + 7786
-    .faraddr ObjData_15 + 7808
-    .faraddr ObjData_15 + 7830
-    .faraddr ObjData_15 + 7896
-    .faraddr ObjData_15 + 7910
+    .faraddr ObjData_15 + 13182
+    .faraddr ObjData_15 + 13182
+    .faraddr ObjData_15 + 13204
+    .faraddr ObjData_14 + 18632
+    .faraddr ObjData_09 + 5864
+    .faraddr ObjData_09 + 5886
+    .faraddr ObjData_15 + 13226
+    .faraddr ObjData_15 + 13244
+    .faraddr ObjData_11 + 4466
+    .faraddr ObjData_15 + 13262
+    .faraddr ObjData_15 + 13284
+    .faraddr ObjData_15 + 13302
+    .faraddr ObjData_09 + 21138
+    .faraddr ObjData_15 + 13324
+    .faraddr ObjData_07 + 12342
+    .faraddr ObjData_15 + 13342
+    .faraddr ObjData_15 + 13364
+    .faraddr ObjData_15 + 13386
+    .faraddr ObjData_15 + 13408
+    .faraddr ObjData_09 + 21138
+    .faraddr ObjData_15 + 13324
+    .faraddr ObjData_15 + 13434
+    .faraddr ObjData_12 + 6738
+    .faraddr ObjData_15 + 13226
+    .faraddr ObjData_12 + 6760
+    .faraddr ObjData_15 + 13456
+    .faraddr ObjData_15 + 13478
+    .faraddr ObjData_15 + 13284
+    .faraddr ObjData_15 + 13500
+    .faraddr ObjData_15 + 13522
+    .faraddr ObjData_15 + 13544
+    .faraddr ObjData_15 + 13226
+    .faraddr ObjData_15 + 13562
+    .faraddr ObjData_15 + 13580
+    .faraddr ObjData_15 + 13602
+    .faraddr ObjData_15 + 13284
+    .faraddr ObjData_15 + 13620
+    .faraddr ObjData_09 + 14014
+    .faraddr ObjData_15 + 13638
+    .faraddr ObjData_15 + 13664
+    .faraddr ObjData_13 + 22374
+    .faraddr ObjData_15 + 13690
+    .faraddr ObjData_15 + 13716
+    .faraddr ObjData_15 + 13742
+    .faraddr ObjData_15 + 13768
+    .faraddr ObjData_15 + 13786
+    .faraddr ObjData_15 + 13804
+    .faraddr ObjData_15 + 13822
+    .faraddr ObjData_15 + 13840
+    .faraddr ObjData_15 + 13858
+    .faraddr ObjData_15 + 13876
+    .faraddr ObjData_15 + 13898
+    .faraddr ObjData_15 + 13920
+    .faraddr ObjData_15 + 13946
+    .faraddr ObjData_15 + 13972
+    .faraddr ObjData_15 + 13998
+    .faraddr ObjData_15 + 14024
+    .faraddr ObjData_15 + 14050
+    .faraddr ObjData_15 + 14076
+    .faraddr ObjData_15 + 14098
+    .faraddr ObjData_15 + 14124
+    .faraddr ObjData_15 + 14150
+    .faraddr ObjData_15 + 14176
+    .faraddr ObjData_15 + 14202
+    .faraddr ObjData_15 + 14228
+    .faraddr ObjData_15 + 14254
+    .faraddr ObjData_15 + 14280
+    .faraddr ObjData_15 + 14306
+    .faraddr ObjData_15 + 14332
+    .faraddr ObjData_08 + 21844
+    .faraddr ObjData_15 + 14358
+    .faraddr ObjData_09 + 14014
+    .faraddr ObjData_15 + 13840
+    .faraddr ObjData_15 + 13522
+    .faraddr ObjData_15 + 13580
+    .faraddr ObjData_15 + 14380
+    .faraddr ObjData_15 + 14422
+    .faraddr ObjData_15 + 14464
+    .faraddr ObjData_06 + 21818
+    .faraddr ObjData_15 + 14490
+    .faraddr ObjData_15 + 14516
+    .faraddr ObjData_15 + 14538
+    .faraddr ObjData_15 + 14564
+    .faraddr ObjData_15 + 14586
+    .faraddr ObjData_15 + 14616
+    .faraddr ObjData_15 + 14638
+    .faraddr ObjData_15 + 14660
+    .faraddr ObjData_15 + 14682
+    .faraddr ObjData_15 + 14704
+    .faraddr ObjData_15 + 14722
+    .faraddr ObjData_15 + 14704
+    .faraddr ObjData_15 + 14722
+    .faraddr ObjData_15 + 14740
+    .faraddr ObjData_15 + 14762
+    .faraddr ObjData_15 + 14784
+    .faraddr ObjData_15 + 14850
+    .faraddr ObjData_15 + 14864
+    .faraddr ObjData_15 + 14890
+    .faraddr ObjData_07 + 20930
+    .faraddr ObjData_07 + 20940
+    .faraddr ObjData_15 + 14900
+    .faraddr ObjData_15 + 14918
+    .faraddr ObjData_15 + 14936
+    .faraddr ObjData_15 + 14950
+    .faraddr ObjData_15 + 14964
+    .faraddr ObjData_13 + 31064
+    .faraddr ObjData_15 + 14978
+    .faraddr ObjData_15 + 14992
+    .faraddr 0
+    .faraddr ObjData_15 + 15018
+    .faraddr ObjData_15 + 15072
     .faraddr 0
     .faraddr 0
     .faraddr 0
@@ -6422,11 +6436,6 @@ ObjLists_36:
     .faraddr 0
     .faraddr 0
     .faraddr 0
-    .faraddr ObjData_15 + 7936
-    .faraddr ObjData_15 + 7950
-    .faraddr 0
-    .faraddr ObjData_15 + 7976
-    .faraddr ObjData_15 + 8030
     .faraddr 0
     .faraddr 0
     .faraddr 0
@@ -6435,44 +6444,35 @@ ObjLists_36:
     .faraddr 0
     .faraddr 0
     .faraddr 0
-    .faraddr 0
-    .faraddr 0
-    .faraddr 0
-    .faraddr 0
-    .faraddr 0
-    .faraddr 0
-    .faraddr 0
-    .faraddr 0
-    .faraddr 0
-    .faraddr ObjData_15 + 8048
-    .faraddr ObjData_15 + 8082
-    .faraddr ObjData_15 + 8116
-    .faraddr ObjData_15 + 8178
-    .faraddr ObjData_15 + 8240
-    .faraddr ObjData_15 + 8302
-    .faraddr ObjData_15 + 8364
-    .faraddr ObjData_15 + 8426
-    .faraddr ObjData_15 + 8488
-    .faraddr ObjData_15 + 8522
-    .faraddr ObjData_15 + 8556
-    .faraddr ObjData_15 + 8590
-    .faraddr ObjData_15 + 8624
-    .faraddr ObjData_15 + 8678
-    .faraddr ObjData_15 + 8708
-    .faraddr ObjData_15 + 8708
-    .faraddr ObjData_15 + 8742
-    .faraddr ObjData_15 + 8776
-    .faraddr ObjData_15 + 8810
-    .faraddr ObjData_15 + 8844
-    .faraddr ObjData_15 + 8844
-    .faraddr ObjData_15 + 8878
-    .faraddr ObjData_15 + 8912
-    .faraddr ObjData_15 + 8946
-    .faraddr ObjData_15 + 8980
-    .faraddr ObjData_15 + 9042
-    .faraddr ObjData_15 + 9104
-    .faraddr ObjData_14 + 26362
-    .faraddr ObjData_15 + 9138
+    .faraddr ObjData_15 + 15090
+    .faraddr ObjData_15 + 15124
+    .faraddr ObjData_15 + 15158
+    .faraddr ObjData_15 + 15220
+    .faraddr ObjData_15 + 15282
+    .faraddr ObjData_15 + 15344
+    .faraddr ObjData_15 + 15406
+    .faraddr ObjData_15 + 15468
+    .faraddr ObjData_15 + 15530
+    .faraddr ObjData_15 + 15564
+    .faraddr ObjData_15 + 15598
+    .faraddr ObjData_15 + 15632
+    .faraddr ObjData_15 + 15666
+    .faraddr ObjData_15 + 534
+    .faraddr ObjData_15 + 15720
+    .faraddr ObjData_15 + 15720
+    .faraddr ObjData_15 + 15754
+    .faraddr ObjData_15 + 15788
+    .faraddr ObjData_15 + 15822
+    .faraddr ObjData_15 + 15856
+    .faraddr ObjData_15 + 15856
+    .faraddr ObjData_15 + 15890
+    .faraddr ObjData_15 + 8496
+    .faraddr ObjData_15 + 15924
+    .faraddr ObjData_15 + 15958
+    .faraddr ObjData_15 + 16020
+    .faraddr ObjData_15 + 16082
+    .faraddr ObjData_15 + 16116
+    .faraddr ObjData_15 + 16142
 
 ObjProfile_37:                                  ; ('secret', 135, 1)
     .faraddr ObjData_00 + 13173
@@ -6484,8 +6484,8 @@ ObjProfile_37:                                  ; ('secret', 135, 1)
     .faraddr ObjData_04 + 10602
     .faraddr ObjData_03 + 20469
     .faraddr ObjData_00 + 10655
-    .faraddr ObjData_15 + 10204                ; PH_CELLS: local id - 1 -> global id (words)
-    .faraddr ObjData_15 + 11784                ; PH_INIT: pattern cell, local id; $FFFF
+    .faraddr ObjData_15 + 17208                ; PH_CELLS: local id - 1 -> global id (words)
+    .faraddr ObjData_15 + 18864                ; PH_INIT: pattern cell, local id; $FFFF
     .faraddr ObjLists_37
     .byte 157                               ; PH_NLISTS
     .byte 0                               ; PH_NPIN
@@ -6493,108 +6493,121 @@ ObjProfile_37:                                  ; ('secret', 135, 1)
     .byte 128                              ; PH_RING
     .faraddr 0
     .faraddr 0
-    .word 789                         ; PH_NIDS
-    .faraddr ObjData_15 + 15334                ; PH_PSETS: pattern cell -> the sprite sets that name it (bit s)
+    .word 827                         ; PH_NIDS
+    .faraddr ObjData_15 + 21150                ; PH_PSETS: pattern cell -> the sprite sets that name it (bit s)
     .byte 0                               ; PH_RES: every cell resident (method R)
 .global ObjProfile_37
 ObjLists_37:
-    .faraddr ObjData_15 + 12826
-    .faraddr ObjData_15 + 12826
-    .faraddr ObjData_15 + 12840
-    .faraddr ObjData_15 + 12858
-    .faraddr ObjData_15 + 12876
-    .faraddr ObjData_15 + 12890
-    .faraddr ObjData_15 + 12904
-    .faraddr ObjData_15 + 12918
-    .faraddr ObjData_15 + 12932
-    .faraddr ObjData_15 + 12946
-    .faraddr ObjData_15 + 12960
-    .faraddr ObjData_15 + 12978
-    .faraddr ObjData_09 + 19202
-    .faraddr ObjData_15 + 12996
-    .faraddr ObjData_15 + 13010
-    .faraddr ObjData_15 + 13028
-    .faraddr ObjData_15 + 13046
-    .faraddr ObjData_15 + 13064
-    .faraddr ObjData_15 + 13078
-    .faraddr ObjData_08 + 3838
-    .faraddr ObjData_11 + 9030
-    .faraddr ObjData_15 + 13092
-    .faraddr ObjData_15 + 13110
-    .faraddr ObjData_15 + 13124
-    .faraddr ObjData_15 + 13138
-    .faraddr ObjData_07 + 11398
-    .faraddr ObjData_06 + 28966
-    .faraddr ObjData_15 + 13156
-    .faraddr ObjData_15 + 13170
-    .faraddr ObjData_15 + 13192
-    .faraddr ObjData_15 + 13210
-    .faraddr ObjData_15 + 13228
-    .faraddr ObjData_15 + 13242
-    .faraddr ObjData_15 + 13260
-    .faraddr ObjData_11 + 9226
-    .faraddr ObjData_14 + 18514
-    .faraddr ObjData_15 + 13278
-    .faraddr ObjData_14 + 18532
-    .faraddr ObjData_15 + 13304
-    .faraddr ObjData_15 + 13314
-    .faraddr ObjData_07 + 26252
-    .faraddr ObjData_07 + 26266
-    .faraddr ObjData_15 + 13324
-    .faraddr ObjData_15 + 13338
-    .faraddr ObjData_15 + 13352
-    .faraddr ObjData_15 + 13378
-    .faraddr ObjData_13 + 11334
-    .faraddr ObjData_13 + 11348
-    .faraddr ObjData_15 + 13392
-    .faraddr ObjData_15 + 13410
-    .faraddr ObjData_15 + 13432
-    .faraddr ObjData_15 + 13454
-    .faraddr ObjData_14 + 18514
-    .faraddr ObjData_15 + 13480
-    .faraddr ObjData_15 + 13502
-    .faraddr ObjData_15 + 13524
-    .faraddr ObjData_15 + 13546
-    .faraddr ObjData_15 + 13560
-    .faraddr ObjData_15 + 13574
-    .faraddr ObjData_15 + 13584
-    .faraddr ObjData_15 + 13618
-    .faraddr ObjData_15 + 13632
-    .faraddr ObjData_15 + 13642
-    .faraddr ObjData_15 + 13652
-    .faraddr ObjData_15 + 13662
-    .faraddr ObjData_15 + 13684
-    .faraddr ObjData_15 + 13706
-    .faraddr ObjData_15 + 13728
-    .faraddr ObjData_15 + 13750
-    .faraddr ObjData_15 + 13772
-    .faraddr ObjData_15 + 13786
-    .faraddr ObjData_15 + 13786
-    .faraddr ObjData_15 + 13812
-    .faraddr ObjData_15 + 13192
-    .faraddr ObjData_15 + 13260
-    .faraddr ObjData_15 + 13812
-    .faraddr ObjData_15 + 13874
-    .faraddr ObjData_15 + 13812
-    .faraddr ObjData_15 + 13812
-    .faraddr ObjData_15 + 13812
-    .faraddr ObjData_15 + 13812
-    .faraddr ObjData_15 + 13812
-    .faraddr ObjData_15 + 13812
-    .faraddr ObjData_15 + 13940
-    .faraddr ObjData_09 + 27772
-    .faraddr ObjData_15 + 13812
-    .faraddr ObjData_15 + 13812
-    .faraddr ObjData_15 + 13812
-    .faraddr ObjData_15 + 13812
-    .faraddr ObjData_15 + 13812
-    .faraddr ObjData_15 + 13812
-    .faraddr ObjData_15 + 13812
-    .faraddr ObjData_15 + 13812
-    .faraddr ObjData_15 + 13812
-    .faraddr ObjData_15 + 13978
-    .faraddr ObjData_15 + 13812
-    .faraddr ObjData_15 + 14044
+    .faraddr ObjData_07 + 27178
+    .faraddr ObjData_07 + 27178
+    .faraddr ObjData_07 + 27192
+    .faraddr ObjData_07 + 27210
+    .faraddr ObjData_07 + 27228
+    .faraddr ObjData_07 + 27242
+    .faraddr ObjData_07 + 27256
+    .faraddr ObjData_07 + 27270
+    .faraddr ObjData_07 + 27284
+    .faraddr ObjData_07 + 27298
+    .faraddr ObjData_07 + 27312
+    .faraddr ObjData_07 + 27330
+    .faraddr ObjData_07 + 27348
+    .faraddr ObjData_07 + 27366
+    .faraddr ObjData_07 + 27380
+    .faraddr ObjData_07 + 27398
+    .faraddr ObjData_07 + 27416
+    .faraddr ObjData_07 + 27434
+    .faraddr ObjData_07 + 27448
+    .faraddr ObjData_06 + 29350
+    .faraddr ObjData_06 + 29368
+    .faraddr ObjData_07 + 27462
+    .faraddr ObjData_07 + 12242
+    .faraddr ObjData_07 + 27480
+    .faraddr ObjData_07 + 27494
+    .faraddr ObjData_07 + 27512
+    .faraddr ObjData_07 + 27526
+    .faraddr ObjData_07 + 27540
+    .faraddr ObjData_07 + 27554
+    .faraddr ObjData_07 + 27576
+    .faraddr ObjData_07 + 27594
+    .faraddr ObjData_07 + 27612
+    .faraddr ObjData_07 + 27626
+    .faraddr ObjData_07 + 27644
+    .faraddr ObjData_07 + 27662
+    .faraddr ObjData_06 + 29592
+    .faraddr ObjData_07 + 27680
+    .faraddr ObjData_07 + 27706
+    .faraddr ObjData_07 + 27724
+    .faraddr ObjData_07 + 27734
+    .faraddr ObjData_07 + 27744
+    .faraddr ObjData_07 + 27758
+    .faraddr ObjData_07 + 27772
+    .faraddr ObjData_07 + 27786
+    .faraddr ObjData_06 + 20800
+    .faraddr ObjData_07 + 27800
+    .faraddr ObjData_07 + 27814
+    .faraddr ObjData_07 + 27828
+    .faraddr ObjData_07 + 27842
+    .faraddr ObjData_07 + 27860
+    .faraddr ObjData_07 + 27882
+    .faraddr ObjData_07 + 19634
+    .faraddr ObjData_06 + 29592
+    .faraddr ObjData_07 + 27904
+    .faraddr ObjData_07 + 27926
+    .faraddr ObjData_07 + 27948
+    .faraddr ObjData_07 + 27970
+    .faraddr ObjData_07 + 27984
+    .faraddr ObjData_07 + 27998
+    .faraddr ObjData_07 + 28008
+    .faraddr ObjData_07 + 28042
+    .faraddr ObjData_07 + 28056
+    .faraddr ObjData_07 + 28066
+    .faraddr ObjData_07 + 28076
+    .faraddr ObjData_07 + 28086
+    .faraddr ObjData_07 + 28108
+    .faraddr ObjData_07 + 28130
+    .faraddr ObjData_07 + 28152
+    .faraddr ObjData_07 + 28174
+    .faraddr ObjData_07 + 28196
+    .faraddr ObjData_07 + 28210
+    .faraddr ObjData_07 + 28210
+    .faraddr ObjData_07 + 28236
+    .faraddr ObjData_07 + 27576
+    .faraddr ObjData_07 + 27644
+    .faraddr ObjData_07 + 28236
+    .faraddr ObjData_07 + 28298
+    .faraddr ObjData_07 + 28236
+    .faraddr ObjData_07 + 28236
+    .faraddr ObjData_07 + 28236
+    .faraddr ObjData_07 + 28236
+    .faraddr ObjData_07 + 28236
+    .faraddr ObjData_07 + 28236
+    .faraddr ObjData_07 + 28364
+    .faraddr ObjData_07 + 28402
+    .faraddr ObjData_07 + 28236
+    .faraddr ObjData_07 + 28236
+    .faraddr ObjData_07 + 28236
+    .faraddr ObjData_07 + 28236
+    .faraddr ObjData_07 + 28236
+    .faraddr ObjData_07 + 28236
+    .faraddr ObjData_07 + 28236
+    .faraddr ObjData_07 + 28236
+    .faraddr ObjData_07 + 28236
+    .faraddr ObjData_07 + 28468
+    .faraddr ObjData_07 + 28236
+    .faraddr ObjData_07 + 28534
+    .faraddr ObjData_07 + 28600
+    .faraddr ObjData_07 + 28610
+    .faraddr ObjData_07 + 28620
+    .faraddr ObjData_07 + 28630
+    .faraddr ObjData_15 + 19986
+    .faraddr ObjData_15 + 20004
+    .faraddr ObjData_07 + 28680
+    .faraddr ObjData_07 + 28694
+    .faraddr ObjData_07 + 28708
+    .faraddr ObjData_07 + 28236
+    .faraddr ObjData_07 + 28236
+    .faraddr 0
+    .faraddr ObjData_07 + 28722
     .faraddr 0
     .faraddr 0
     .faraddr 0
@@ -6604,10 +6617,6 @@ ObjLists_37:
     .faraddr 0
     .faraddr 0
     .faraddr 0
-    .faraddr ObjData_15 + 13812
-    .faraddr ObjData_15 + 13812
-    .faraddr 0
-    .faraddr ObjData_15 + 14110
     .faraddr 0
     .faraddr 0
     .faraddr 0
@@ -6617,44 +6626,35 @@ ObjLists_37:
     .faraddr 0
     .faraddr 0
     .faraddr 0
-    .faraddr 0
-    .faraddr 0
-    .faraddr 0
-    .faraddr 0
-    .faraddr 0
-    .faraddr 0
-    .faraddr 0
-    .faraddr 0
-    .faraddr 0
-    .faraddr ObjData_15 + 14176
-    .faraddr ObjData_15 + 14210
-    .faraddr ObjData_15 + 14244
-    .faraddr ObjData_15 + 14306
-    .faraddr ObjData_15 + 14368
-    .faraddr ObjData_15 + 14430
-    .faraddr ObjData_15 + 14492
-    .faraddr ObjData_15 + 14554
-    .faraddr ObjData_15 + 14616
-    .faraddr ObjData_15 + 14650
-    .faraddr ObjData_15 + 14684
-    .faraddr ObjData_15 + 14718
-    .faraddr ObjData_15 + 14752
-    .faraddr ObjData_15 + 14806
-    .faraddr ObjData_15 + 14836
-    .faraddr ObjData_15 + 14836
-    .faraddr ObjData_15 + 14870
-    .faraddr ObjData_15 + 14904
-    .faraddr ObjData_15 + 14938
-    .faraddr ObjData_15 + 14972
-    .faraddr ObjData_15 + 14972
-    .faraddr ObjData_15 + 15006
-    .faraddr ObjData_15 + 15040
-    .faraddr ObjData_15 + 15074
-    .faraddr ObjData_15 + 15108
-    .faraddr ObjData_15 + 15170
-    .faraddr ObjData_15 + 15232
-    .faraddr ObjData_15 + 15266
-    .faraddr ObjData_15 + 15292
+    .faraddr ObjData_15 + 20018
+    .faraddr ObjData_15 + 20052
+    .faraddr ObjData_15 + 20086
+    .faraddr ObjData_15 + 20148
+    .faraddr ObjData_15 + 20210
+    .faraddr ObjData_15 + 20272
+    .faraddr ObjData_15 + 20334
+    .faraddr ObjData_15 + 20396
+    .faraddr ObjData_15 + 20458
+    .faraddr ObjData_15 + 20492
+    .faraddr ObjData_15 + 20526
+    .faraddr ObjData_15 + 20560
+    .faraddr ObjData_15 + 20594
+    .faraddr ObjData_15 + 20648
+    .faraddr ObjData_15 + 20678
+    .faraddr ObjData_15 + 20678
+    .faraddr ObjData_15 + 20712
+    .faraddr ObjData_15 + 20746
+    .faraddr ObjData_15 + 20780
+    .faraddr ObjData_15 + 20814
+    .faraddr ObjData_15 + 20814
+    .faraddr ObjData_15 + 20848
+    .faraddr ObjData_15 + 20882
+    .faraddr ObjData_15 + 20916
+    .faraddr ObjData_15 + 20950
+    .faraddr ObjData_15 + 21012
+    .faraddr ObjData_15 + 21074
+    .faraddr ObjData_15 + 594
+    .faraddr ObjData_15 + 21108
 
 ObjProfile_38:                                  ; ('secret', 136, 0)
     .faraddr ObjData_00 + 0
@@ -6666,8 +6666,8 @@ ObjProfile_38:                                  ; ('secret', 136, 0)
     .faraddr ObjData_04 + 8548
     .faraddr ObjData_04 + 8765
     .faraddr ObjData_04 + 15856
-    .faraddr ObjData_15 + 16358                ; PH_CELLS: local id - 1 -> global id (words)
-    .faraddr ObjData_15 + 18338                ; PH_INIT: pattern cell, local id; $FFFF
+    .faraddr ObjData_15 + 22174                ; PH_CELLS: local id - 1 -> global id (words)
+    .faraddr ObjData_15 + 24240                ; PH_INIT: pattern cell, local id; $FFFF
     .faraddr ObjLists_38
     .byte 133                               ; PH_NLISTS
     .byte 0                               ; PH_NPIN
@@ -6675,108 +6675,122 @@ ObjProfile_38:                                  ; ('secret', 136, 0)
     .byte 128                              ; PH_RING
     .faraddr 0
     .faraddr 0
-    .word 989                         ; PH_NIDS
-    .faraddr ObjData_15 + 24028                ; PH_PSETS: pattern cell -> the sprite sets that name it (bit s)
+    .word 1032                         ; PH_NIDS
+    .faraddr ObjData_15 + 30232                ; PH_PSETS: pattern cell -> the sprite sets that name it (bit s)
     .byte 0                               ; PH_RES: every cell resident (method R)
 .global ObjProfile_38
 ObjLists_38:
-    .faraddr ObjData_15 + 19776
-    .faraddr ObjData_15 + 19776
-    .faraddr ObjData_15 + 19798
-    .faraddr ObjData_15 + 19820
-    .faraddr ObjData_12 + 19562
-    .faraddr ObjData_12 + 19584
-    .faraddr ObjData_15 + 19842
-    .faraddr ObjData_15 + 19860
-    .faraddr ObjData_15 + 19878
-    .faraddr ObjData_15 + 19904
-    .faraddr ObjData_15 + 19926
-    .faraddr ObjData_15 + 19944
-    .faraddr ObjData_08 + 3048
-    .faraddr ObjData_15 + 19966
-    .faraddr ObjData_15 + 19984
-    .faraddr ObjData_15 + 20002
-    .faraddr ObjData_15 + 20024
-    .faraddr ObjData_15 + 20046
-    .faraddr ObjData_15 + 20068
-    .faraddr ObjData_08 + 3048
-    .faraddr ObjData_15 + 19966
-    .faraddr ObjData_15 + 20094
-    .faraddr ObjData_15 + 20116
-    .faraddr ObjData_15 + 19842
-    .faraddr ObjData_15 + 20138
-    .faraddr ObjData_15 + 20160
-    .faraddr ObjData_15 + 20182
-    .faraddr ObjData_15 + 19926
-    .faraddr ObjData_15 + 20204
-    .faraddr ObjData_15 + 20226
-    .faraddr ObjData_15 + 20248
-    .faraddr ObjData_15 + 19842
-    .faraddr ObjData_15 + 20266
-    .faraddr ObjData_15 + 20284
-    .faraddr ObjData_15 + 20306
-    .faraddr ObjData_15 + 19926
-    .faraddr ObjData_15 + 20324
-    .faraddr ObjData_15 + 20342
-    .faraddr ObjData_08 + 19604
-    .faraddr ObjData_15 + 20368
-    .faraddr ObjData_15 + 20394
-    .faraddr ObjData_15 + 20420
-    .faraddr ObjData_15 + 20446
-    .faraddr ObjData_15 + 20472
-    .faraddr ObjData_15 + 20498
-    .faraddr ObjData_15 + 20516
-    .faraddr ObjData_15 + 20534
-    .faraddr ObjData_15 + 20552
-    .faraddr ObjData_15 + 20570
-    .faraddr ObjData_11 + 25988
-    .faraddr ObjData_15 + 20588
-    .faraddr ObjData_15 + 20610
-    .faraddr ObjData_15 + 20632
-    .faraddr ObjData_15 + 20658
-    .faraddr ObjData_15 + 20684
-    .faraddr ObjData_15 + 20710
-    .faraddr ObjData_15 + 20736
-    .faraddr ObjData_15 + 20762
-    .faraddr ObjData_15 + 20788
-    .faraddr ObjData_15 + 20810
-    .faraddr ObjData_15 + 20836
-    .faraddr ObjData_15 + 20862
-    .faraddr ObjData_15 + 20888
-    .faraddr ObjData_15 + 20914
-    .faraddr ObjData_15 + 20940
-    .faraddr ObjData_15 + 20966
-    .faraddr ObjData_15 + 20992
-    .faraddr ObjData_15 + 21018
-    .faraddr ObjData_15 + 21044
-    .faraddr ObjData_09 + 4984
-    .faraddr ObjData_15 + 21070
-    .faraddr ObjData_15 + 20342
-    .faraddr ObjData_15 + 20570
-    .faraddr ObjData_15 + 20226
-    .faraddr ObjData_15 + 20284
-    .faraddr ObjData_15 + 21092
-    .faraddr ObjData_15 + 21134
-    .faraddr ObjData_15 + 21176
-    .faraddr ObjData_08 + 4360
-    .faraddr ObjData_15 + 21202
-    .faraddr ObjData_15 + 21228
-    .faraddr ObjData_15 + 21250
-    .faraddr ObjData_15 + 21276
-    .faraddr ObjData_15 + 21298
-    .faraddr ObjData_15 + 21328
-    .faraddr ObjData_15 + 21350
-    .faraddr ObjData_15 + 21372
-    .faraddr ObjData_15 + 21394
-    .faraddr ObjData_07 + 4738
-    .faraddr ObjData_07 + 4756
-    .faraddr ObjData_07 + 4738
-    .faraddr ObjData_07 + 4756
-    .faraddr ObjData_15 + 21416
-    .faraddr ObjData_15 + 21438
-    .faraddr ObjData_15 + 21460
-    .faraddr ObjData_12 + 12900
-    .faraddr ObjData_15 + 21526
+    .faraddr ObjData_15 + 25774
+    .faraddr ObjData_15 + 25774
+    .faraddr ObjData_15 + 25796
+    .faraddr ObjData_15 + 25818
+    .faraddr ObjData_15 + 25840
+    .faraddr ObjData_15 + 25862
+    .faraddr ObjData_15 + 25884
+    .faraddr ObjData_15 + 25902
+    .faraddr ObjData_15 + 25920
+    .faraddr ObjData_15 + 25946
+    .faraddr ObjData_15 + 25968
+    .faraddr ObjData_15 + 25986
+    .faraddr ObjData_15 + 26008
+    .faraddr ObjData_08 + 11974
+    .faraddr ObjData_08 + 11992
+    .faraddr ObjData_15 + 26030
+    .faraddr ObjData_15 + 26052
+    .faraddr ObjData_15 + 26074
+    .faraddr ObjData_15 + 26096
+    .faraddr ObjData_15 + 26008
+    .faraddr ObjData_08 + 11974
+    .faraddr ObjData_15 + 26122
+    .faraddr ObjData_15 + 26144
+    .faraddr ObjData_15 + 25884
+    .faraddr ObjData_15 + 26166
+    .faraddr ObjData_15 + 26188
+    .faraddr ObjData_15 + 26210
+    .faraddr ObjData_15 + 25968
+    .faraddr ObjData_15 + 26232
+    .faraddr ObjData_15 + 26254
+    .faraddr ObjData_15 + 26276
+    .faraddr ObjData_15 + 25884
+    .faraddr ObjData_15 + 26294
+    .faraddr ObjData_15 + 26312
+    .faraddr ObjData_15 + 26334
+    .faraddr ObjData_15 + 25968
+    .faraddr ObjData_15 + 26352
+    .faraddr ObjData_13 + 206
+    .faraddr ObjData_15 + 26370
+    .faraddr ObjData_15 + 26396
+    .faraddr ObjData_15 + 26422
+    .faraddr ObjData_08 + 3750
+    .faraddr ObjData_15 + 26448
+    .faraddr ObjData_15 + 26474
+    .faraddr ObjData_15 + 26500
+    .faraddr ObjData_15 + 26518
+    .faraddr ObjData_15 + 26536
+    .faraddr ObjData_15 + 26554
+    .faraddr ObjData_15 + 26572
+    .faraddr ObjData_15 + 26590
+    .faraddr ObjData_15 + 26608
+    .faraddr ObjData_15 + 26630
+    .faraddr ObjData_15 + 26652
+    .faraddr ObjData_15 + 26678
+    .faraddr ObjData_15 + 26704
+    .faraddr ObjData_15 + 26730
+    .faraddr ObjData_15 + 26756
+    .faraddr ObjData_15 + 26782
+    .faraddr ObjData_15 + 26808
+    .faraddr ObjData_15 + 26830
+    .faraddr ObjData_15 + 26856
+    .faraddr ObjData_15 + 26882
+    .faraddr ObjData_15 + 26908
+    .faraddr ObjData_15 + 26934
+    .faraddr ObjData_15 + 26960
+    .faraddr ObjData_15 + 26986
+    .faraddr ObjData_15 + 27012
+    .faraddr ObjData_15 + 27038
+    .faraddr ObjData_15 + 27064
+    .faraddr ObjData_09 + 6098
+    .faraddr ObjData_10 + 19596
+    .faraddr ObjData_13 + 206
+    .faraddr ObjData_15 + 26572
+    .faraddr ObjData_15 + 26254
+    .faraddr ObjData_15 + 26312
+    .faraddr ObjData_15 + 27090
+    .faraddr ObjData_15 + 27132
+    .faraddr ObjData_15 + 27174
+    .faraddr ObjData_15 + 27200
+    .faraddr ObjData_15 + 27222
+    .faraddr ObjData_15 + 27248
+    .faraddr ObjData_15 + 27270
+    .faraddr ObjData_15 + 27296
+    .faraddr ObjData_15 + 27318
+    .faraddr ObjData_15 + 27348
+    .faraddr ObjData_15 + 27370
+    .faraddr ObjData_15 + 27392
+    .faraddr ObjData_15 + 27414
+    .faraddr ObjData_15 + 27436
+    .faraddr ObjData_15 + 27454
+    .faraddr ObjData_15 + 27436
+    .faraddr ObjData_15 + 27454
+    .faraddr ObjData_15 + 27472
+    .faraddr ObjData_15 + 27494
+    .faraddr ObjData_15 + 27516
+    .faraddr ObjData_15 + 27582
+    .faraddr ObjData_15 + 27596
+    .faraddr ObjData_15 + 27622
+    .faraddr ObjData_15 + 27632
+    .faraddr ObjData_15 + 27642
+    .faraddr ObjData_15 + 27652
+    .faraddr ObjData_15 + 27670
+    .faraddr ObjData_10 + 4954
+    .faraddr ObjData_15 + 27688
+    .faraddr ObjData_15 + 27702
+    .faraddr ObjData_15 + 27716
+    .faraddr ObjData_15 + 27730
+    .faraddr ObjData_15 + 27744
+    .faraddr 0
+    .faraddr ObjData_15 + 27770
+    .faraddr ObjData_15 + 27824
     .faraddr 0
     .faraddr 0
     .faraddr 0
@@ -6786,11 +6800,6 @@ ObjLists_38:
     .faraddr 0
     .faraddr 0
     .faraddr 0
-    .faraddr ObjData_15 + 21552
-    .faraddr ObjData_14 + 24270
-    .faraddr 0
-    .faraddr ObjData_15 + 21566
-    .faraddr ObjData_15 + 21620
     .faraddr 0
     .faraddr 0
     .faraddr 0
@@ -6799,20 +6808,11 @@ ObjLists_38:
     .faraddr 0
     .faraddr 0
     .faraddr 0
-    .faraddr 0
-    .faraddr 0
-    .faraddr 0
-    .faraddr 0
-    .faraddr 0
-    .faraddr 0
-    .faraddr 0
-    .faraddr 0
-    .faraddr 0
-    .faraddr ObjData_15 + 21638
-    .faraddr ObjData_15 + 22704
-    .faraddr ObjData_15 + 22738
-    .faraddr ObjData_15 + 23152
-    .faraddr ObjData_15 + 23666
+    .faraddr ObjData_15 + 27842
+    .faraddr ObjData_15 + 28908
+    .faraddr ObjData_15 + 28942
+    .faraddr ObjData_15 + 29356
+    .faraddr ObjData_15 + 29870
 
 ObjProfile_39:                                  ; ('secret', 136, 1)
     .faraddr ObjData_00 + 13173
@@ -6824,8 +6824,8 @@ ObjProfile_39:                                  ; ('secret', 136, 1)
     .faraddr ObjData_04 + 8548
     .faraddr ObjData_04 + 8765
     .faraddr ObjData_04 + 15856
-    .faraddr ObjData_15 + 25052                ; PH_CELLS: local id - 1 -> global id (words)
-    .faraddr ObjData_15 + 26890                ; PH_INIT: pattern cell, local id; $FFFF
+    .faraddr ObjData_16 + 0                ; PH_CELLS: local id - 1 -> global id (words)
+    .faraddr ObjData_16 + 1922                ; PH_INIT: pattern cell, local id; $FFFF
     .faraddr ObjLists_39
     .byte 133                               ; PH_NLISTS
     .byte 0                               ; PH_NPIN
@@ -6833,108 +6833,121 @@ ObjProfile_39:                                  ; ('secret', 136, 1)
     .byte 128                              ; PH_RING
     .faraddr 0
     .faraddr 0
-    .word 918                         ; PH_NIDS
-    .faraddr ObjData_16 + 362                ; PH_PSETS: pattern cell -> the sprite sets that name it (bit s)
+    .word 960                         ; PH_NIDS
+    .faraddr ObjData_16 + 7456                ; PH_PSETS: pattern cell -> the sprite sets that name it (bit s)
     .byte 0                               ; PH_RES: every cell resident (method R)
 .global ObjProfile_39
 ObjLists_39:
-    .faraddr ObjData_15 + 28312
-    .faraddr ObjData_15 + 28312
-    .faraddr ObjData_15 + 28326
-    .faraddr ObjData_15 + 28344
-    .faraddr ObjData_15 + 28362
-    .faraddr ObjData_15 + 28376
-    .faraddr ObjData_15 + 28390
-    .faraddr ObjData_15 + 28404
-    .faraddr ObjData_15 + 28418
-    .faraddr ObjData_15 + 28432
-    .faraddr ObjData_15 + 28446
-    .faraddr ObjData_15 + 28464
-    .faraddr ObjData_15 + 28482
-    .faraddr ObjData_15 + 28500
-    .faraddr ObjData_15 + 28514
-    .faraddr ObjData_15 + 28532
-    .faraddr ObjData_15 + 28550
-    .faraddr ObjData_15 + 28568
-    .faraddr ObjData_15 + 28582
-    .faraddr ObjData_15 + 28596
-    .faraddr ObjData_15 + 28614
-    .faraddr ObjData_15 + 28632
-    .faraddr ObjData_08 + 11460
-    .faraddr ObjData_15 + 28650
-    .faraddr ObjData_15 + 28664
-    .faraddr ObjData_15 + 28682
-    .faraddr ObjData_15 + 28696
-    .faraddr ObjData_15 + 28710
-    .faraddr ObjData_15 + 28724
-    .faraddr ObjData_15 + 28746
-    .faraddr ObjData_15 + 28764
-    .faraddr ObjData_15 + 28782
-    .faraddr ObjData_15 + 28796
-    .faraddr ObjData_15 + 28814
-    .faraddr ObjData_15 + 28832
-    .faraddr ObjData_15 + 28850
-    .faraddr ObjData_15 + 28868
-    .faraddr ObjData_15 + 28894
-    .faraddr ObjData_15 + 28912
-    .faraddr ObjData_15 + 28922
-    .faraddr ObjData_15 + 28932
-    .faraddr ObjData_15 + 28946
-    .faraddr ObjData_15 + 28960
-    .faraddr ObjData_15 + 28974
-    .faraddr ObjData_11 + 16814
-    .faraddr ObjData_15 + 28988
-    .faraddr ObjData_15 + 29002
-    .faraddr ObjData_15 + 29016
-    .faraddr ObjData_15 + 29030
-    .faraddr ObjData_15 + 29048
-    .faraddr ObjData_15 + 29070
-    .faraddr ObjData_15 + 29092
-    .faraddr ObjData_15 + 28850
-    .faraddr ObjData_15 + 29118
-    .faraddr ObjData_15 + 29140
-    .faraddr ObjData_15 + 29162
-    .faraddr ObjData_15 + 29184
-    .faraddr ObjData_15 + 29198
-    .faraddr ObjData_15 + 29212
-    .faraddr ObjData_15 + 29222
-    .faraddr ObjData_15 + 29256
-    .faraddr ObjData_15 + 29270
-    .faraddr ObjData_15 + 29280
-    .faraddr ObjData_15 + 29290
-    .faraddr ObjData_15 + 29300
-    .faraddr ObjData_15 + 29322
-    .faraddr ObjData_15 + 29344
-    .faraddr ObjData_15 + 29366
-    .faraddr ObjData_15 + 29388
-    .faraddr ObjData_15 + 29410
-    .faraddr ObjData_15 + 29424
-    .faraddr ObjData_15 + 29424
-    .faraddr ObjData_15 + 29450
-    .faraddr ObjData_15 + 28746
-    .faraddr ObjData_15 + 28814
-    .faraddr ObjData_15 + 29450
-    .faraddr ObjData_15 + 29512
-    .faraddr ObjData_15 + 29450
-    .faraddr ObjData_15 + 29450
-    .faraddr ObjData_15 + 29450
-    .faraddr ObjData_15 + 29450
-    .faraddr ObjData_15 + 29450
-    .faraddr ObjData_15 + 29450
-    .faraddr ObjData_15 + 29578
-    .faraddr ObjData_15 + 29616
-    .faraddr ObjData_15 + 29450
-    .faraddr ObjData_15 + 29450
-    .faraddr ObjData_15 + 29450
-    .faraddr ObjData_15 + 29450
-    .faraddr ObjData_15 + 29450
-    .faraddr ObjData_15 + 29450
-    .faraddr ObjData_15 + 29450
-    .faraddr ObjData_15 + 29450
-    .faraddr ObjData_15 + 29450
-    .faraddr ObjData_15 + 29682
-    .faraddr ObjData_15 + 29450
-    .faraddr ObjData_15 + 29748
+    .faraddr ObjData_16 + 3440
+    .faraddr ObjData_16 + 3440
+    .faraddr ObjData_16 + 3454
+    .faraddr ObjData_16 + 3472
+    .faraddr ObjData_16 + 3490
+    .faraddr ObjData_16 + 3504
+    .faraddr ObjData_16 + 3518
+    .faraddr ObjData_16 + 3532
+    .faraddr ObjData_16 + 3546
+    .faraddr ObjData_16 + 3560
+    .faraddr ObjData_16 + 3574
+    .faraddr ObjData_16 + 3592
+    .faraddr ObjData_16 + 3610
+    .faraddr ObjData_16 + 3628
+    .faraddr ObjData_16 + 3642
+    .faraddr ObjData_16 + 3660
+    .faraddr ObjData_16 + 3678
+    .faraddr ObjData_16 + 3696
+    .faraddr ObjData_16 + 3710
+    .faraddr ObjData_16 + 3724
+    .faraddr ObjData_08 + 11860
+    .faraddr ObjData_16 + 3742
+    .faraddr ObjData_16 + 3760
+    .faraddr ObjData_16 + 3774
+    .faraddr ObjData_16 + 3788
+    .faraddr ObjData_16 + 3806
+    .faraddr ObjData_16 + 3820
+    .faraddr ObjData_16 + 3834
+    .faraddr ObjData_16 + 3848
+    .faraddr ObjData_16 + 3870
+    .faraddr ObjData_16 + 3888
+    .faraddr ObjData_16 + 3906
+    .faraddr ObjData_16 + 3920
+    .faraddr ObjData_16 + 3938
+    .faraddr ObjData_16 + 3956
+    .faraddr ObjData_16 + 3974
+    .faraddr ObjData_16 + 3992
+    .faraddr ObjData_16 + 4018
+    .faraddr ObjData_16 + 4036
+    .faraddr ObjData_16 + 4046
+    .faraddr ObjData_16 + 4056
+    .faraddr ObjData_16 + 4070
+    .faraddr ObjData_16 + 4084
+    .faraddr ObjData_16 + 4098
+    .faraddr ObjData_16 + 4112
+    .faraddr ObjData_16 + 4138
+    .faraddr ObjData_13 + 178
+    .faraddr ObjData_13 + 192
+    .faraddr ObjData_08 + 29496
+    .faraddr ObjData_16 + 4152
+    .faraddr ObjData_16 + 4174
+    .faraddr ObjData_15 + 26396
+    .faraddr ObjData_16 + 3974
+    .faraddr ObjData_16 + 4196
+    .faraddr ObjData_16 + 4218
+    .faraddr ObjData_16 + 4240
+    .faraddr ObjData_16 + 4262
+    .faraddr ObjData_16 + 4276
+    .faraddr ObjData_16 + 4290
+    .faraddr ObjData_16 + 4300
+    .faraddr ObjData_16 + 4334
+    .faraddr ObjData_16 + 4348
+    .faraddr ObjData_16 + 4358
+    .faraddr ObjData_16 + 4368
+    .faraddr ObjData_16 + 4378
+    .faraddr ObjData_16 + 4400
+    .faraddr ObjData_16 + 4422
+    .faraddr ObjData_16 + 4444
+    .faraddr ObjData_16 + 4466
+    .faraddr ObjData_16 + 4488
+    .faraddr ObjData_16 + 4502
+    .faraddr ObjData_16 + 4502
+    .faraddr ObjData_16 + 4528
+    .faraddr ObjData_16 + 3870
+    .faraddr ObjData_16 + 3938
+    .faraddr ObjData_16 + 4528
+    .faraddr ObjData_16 + 4590
+    .faraddr ObjData_16 + 4528
+    .faraddr ObjData_16 + 4528
+    .faraddr ObjData_16 + 4528
+    .faraddr ObjData_16 + 4528
+    .faraddr ObjData_16 + 4528
+    .faraddr ObjData_16 + 4528
+    .faraddr ObjData_16 + 4656
+    .faraddr ObjData_16 + 4694
+    .faraddr ObjData_16 + 4528
+    .faraddr ObjData_16 + 4528
+    .faraddr ObjData_16 + 4528
+    .faraddr ObjData_16 + 4528
+    .faraddr ObjData_16 + 4528
+    .faraddr ObjData_16 + 4528
+    .faraddr ObjData_16 + 4528
+    .faraddr ObjData_16 + 4528
+    .faraddr ObjData_16 + 4528
+    .faraddr ObjData_16 + 4760
+    .faraddr ObjData_16 + 4528
+    .faraddr ObjData_16 + 4826
+    .faraddr ObjData_16 + 4892
+    .faraddr ObjData_16 + 4902
+    .faraddr ObjData_16 + 4912
+    .faraddr ObjData_16 + 4922
+    .faraddr ObjData_16 + 4940
+    .faraddr ObjData_10 + 12652
+    .faraddr ObjData_16 + 4958
+    .faraddr ObjData_16 + 4972
+    .faraddr ObjData_16 + 4986
+    .faraddr ObjData_16 + 4528
+    .faraddr ObjData_16 + 4528
+    .faraddr 0
+    .faraddr ObjData_16 + 5000
     .faraddr 0
     .faraddr 0
     .faraddr 0
@@ -6944,10 +6957,6 @@ ObjLists_39:
     .faraddr 0
     .faraddr 0
     .faraddr 0
-    .faraddr ObjData_15 + 29450
-    .faraddr ObjData_15 + 29450
-    .faraddr 0
-    .faraddr ObjData_15 + 29814
     .faraddr 0
     .faraddr 0
     .faraddr 0
@@ -6957,20 +6966,11 @@ ObjLists_39:
     .faraddr 0
     .faraddr 0
     .faraddr 0
-    .faraddr 0
-    .faraddr 0
-    .faraddr 0
-    .faraddr 0
-    .faraddr 0
-    .faraddr 0
-    .faraddr 0
-    .faraddr 0
-    .faraddr 0
-    .faraddr ObjData_15 + 29880
-    .faraddr ObjData_13 + 5834
-    .faraddr ObjData_15 + 30946
-    .faraddr ObjData_15 + 31360
-    .faraddr ObjData_16 + 0
+    .faraddr ObjData_16 + 5066
+    .faraddr ObjData_16 + 6132
+    .faraddr ObjData_16 + 6166
+    .faraddr ObjData_16 + 6580
+    .faraddr ObjData_16 + 7094
 
 ObjProfile_40:                                  ; ('secret', 137, 0)
     .faraddr ObjData_00 + 0
@@ -6982,8 +6982,8 @@ ObjProfile_40:                                  ; ('secret', 137, 0)
     .faraddr ObjData_04 + 18959
     .faraddr ObjData_03 + 24863
     .faraddr ObjData_04 + 19051
-    .faraddr ObjData_16 + 1386                ; PH_CELLS: local id - 1 -> global id (words)
-    .faraddr ObjData_16 + 2698                ; PH_INIT: pattern cell, local id; $FFFF
+    .faraddr ObjData_16 + 8480                ; PH_CELLS: local id - 1 -> global id (words)
+    .faraddr ObjData_16 + 9870                ; PH_INIT: pattern cell, local id; $FFFF
     .faraddr ObjLists_40
     .byte 130                               ; PH_NLISTS
     .byte 0                               ; PH_NPIN
@@ -6991,108 +6991,122 @@ ObjProfile_40:                                  ; ('secret', 137, 0)
     .byte 128                              ; PH_RING
     .faraddr 0
     .faraddr 0
-    .word 655                         ; PH_NIDS
-    .faraddr ObjData_16 + 5562                ; PH_PSETS: pattern cell -> the sprite sets that name it (bit s)
+    .word 694                         ; PH_NIDS
+    .faraddr ObjData_16 + 12898                ; PH_PSETS: pattern cell -> the sprite sets that name it (bit s)
     .byte 0                               ; PH_RES: every cell resident (method R)
 .global ObjProfile_40
 ObjLists_40:
-    .faraddr ObjData_16 + 3796
-    .faraddr ObjData_16 + 3796
-    .faraddr ObjData_13 + 4032
-    .faraddr ObjData_13 + 4054
-    .faraddr ObjData_10 + 18734
-    .faraddr ObjData_10 + 18756
-    .faraddr ObjData_16 + 3818
-    .faraddr ObjData_16 + 3836
-    .faraddr ObjData_16 + 3854
-    .faraddr ObjData_16 + 3880
-    .faraddr ObjData_16 + 3902
-    .faraddr ObjData_16 + 3920
-    .faraddr ObjData_14 + 23828
-    .faraddr ObjData_16 + 3942
-    .faraddr ObjData_15 + 13242
-    .faraddr ObjData_16 + 3960
-    .faraddr ObjData_16 + 3982
-    .faraddr ObjData_16 + 4004
-    .faraddr ObjData_16 + 4026
-    .faraddr ObjData_14 + 23828
-    .faraddr ObjData_16 + 3942
-    .faraddr ObjData_16 + 4052
-    .faraddr ObjData_12 + 3702
-    .faraddr ObjData_16 + 3818
-    .faraddr ObjData_08 + 4338
-    .faraddr ObjData_16 + 4074
-    .faraddr ObjData_16 + 4096
-    .faraddr ObjData_16 + 3902
-    .faraddr ObjData_16 + 4118
-    .faraddr ObjData_16 + 4140
-    .faraddr ObjData_16 + 4162
-    .faraddr ObjData_16 + 3818
-    .faraddr ObjData_16 + 4180
-    .faraddr ObjData_16 + 4198
-    .faraddr ObjData_16 + 4220
-    .faraddr ObjData_16 + 3902
-    .faraddr ObjData_16 + 4238
-    .faraddr ObjData_07 + 4588
-    .faraddr ObjData_13 + 17740
-    .faraddr ObjData_15 + 6764
-    .faraddr ObjData_16 + 4256
-    .faraddr ObjData_10 + 27830
-    .faraddr ObjData_16 + 4282
-    .faraddr ObjData_16 + 4308
-    .faraddr ObjData_16 + 4334
-    .faraddr ObjData_16 + 4352
-    .faraddr ObjData_16 + 4370
-    .faraddr ObjData_16 + 4388
-    .faraddr ObjData_16 + 4406
-    .faraddr ObjData_08 + 4728
-    .faraddr ObjData_16 + 4424
-    .faraddr ObjData_16 + 4446
-    .faraddr ObjData_16 + 4468
-    .faraddr ObjData_16 + 4494
-    .faraddr ObjData_16 + 4520
-    .faraddr ObjData_16 + 4546
-    .faraddr ObjData_16 + 4572
-    .faraddr ObjData_16 + 4598
-    .faraddr ObjData_16 + 4624
-    .faraddr ObjData_16 + 4646
-    .faraddr ObjData_16 + 4672
-    .faraddr ObjData_16 + 4698
-    .faraddr ObjData_16 + 4724
-    .faraddr ObjData_16 + 4750
-    .faraddr ObjData_16 + 4776
-    .faraddr ObjData_16 + 4802
-    .faraddr ObjData_16 + 4828
-    .faraddr ObjData_16 + 4854
-    .faraddr ObjData_16 + 4880
-    .faraddr ObjData_16 + 4906
-    .faraddr ObjData_13 + 5152
-    .faraddr ObjData_07 + 4588
-    .faraddr ObjData_16 + 4406
-    .faraddr ObjData_16 + 4140
-    .faraddr ObjData_16 + 4198
-    .faraddr ObjData_16 + 4928
-    .faraddr ObjData_16 + 4970
-    .faraddr ObjData_16 + 5012
-    .faraddr ObjData_14 + 24938
-    .faraddr ObjData_16 + 5038
-    .faraddr ObjData_16 + 5064
-    .faraddr ObjData_16 + 5086
-    .faraddr ObjData_16 + 5112
-    .faraddr ObjData_16 + 5134
-    .faraddr ObjData_16 + 5164
-    .faraddr ObjData_16 + 5186
-    .faraddr ObjData_13 + 5454
-    .faraddr ObjData_16 + 5208
-    .faraddr ObjData_16 + 5230
-    .faraddr ObjData_16 + 5248
-    .faraddr ObjData_16 + 5230
-    .faraddr ObjData_16 + 5248
-    .faraddr ObjData_16 + 5266
-    .faraddr ObjData_16 + 5288
-    .faraddr ObjData_16 + 5310
-    .faraddr ObjData_16 + 5376
-    .faraddr ObjData_16 + 5390
+    .faraddr ObjData_07 + 18994
+    .faraddr ObjData_07 + 18994
+    .faraddr ObjData_07 + 19016
+    .faraddr ObjData_07 + 19038
+    .faraddr ObjData_13 + 7972
+    .faraddr ObjData_06 + 20382
+    .faraddr ObjData_16 + 11048
+    .faraddr ObjData_16 + 11066
+    .faraddr ObjData_16 + 11084
+    .faraddr ObjData_16 + 11110
+    .faraddr ObjData_16 + 11132
+    .faraddr ObjData_16 + 11150
+    .faraddr ObjData_16 + 11172
+    .faraddr ObjData_07 + 12378
+    .faraddr ObjData_07 + 12396
+    .faraddr ObjData_16 + 11194
+    .faraddr ObjData_16 + 11216
+    .faraddr ObjData_16 + 11238
+    .faraddr ObjData_11 + 4722
+    .faraddr ObjData_16 + 11172
+    .faraddr ObjData_07 + 12378
+    .faraddr ObjData_16 + 11260
+    .faraddr ObjData_16 + 11282
+    .faraddr ObjData_16 + 11048
+    .faraddr ObjData_08 + 4478
+    .faraddr ObjData_16 + 11304
+    .faraddr ObjData_16 + 11326
+    .faraddr ObjData_16 + 11132
+    .faraddr ObjData_16 + 11348
+    .faraddr ObjData_16 + 11370
+    .faraddr ObjData_16 + 11392
+    .faraddr ObjData_16 + 11048
+    .faraddr ObjData_16 + 11410
+    .faraddr ObjData_16 + 11428
+    .faraddr ObjData_16 + 11450
+    .faraddr ObjData_16 + 11132
+    .faraddr ObjData_16 + 11468
+    .faraddr ObjData_15 + 13664
+    .faraddr ObjData_13 + 22374
+    .faraddr ObjData_15 + 13690
+    .faraddr ObjData_16 + 11486
+    .faraddr ObjData_15 + 6768
+    .faraddr ObjData_16 + 11512
+    .faraddr ObjData_16 + 11538
+    .faraddr ObjData_16 + 11564
+    .faraddr ObjData_16 + 11582
+    .faraddr ObjData_16 + 11600
+    .faraddr ObjData_16 + 11618
+    .faraddr ObjData_16 + 11636
+    .faraddr ObjData_08 + 4868
+    .faraddr ObjData_16 + 11654
+    .faraddr ObjData_16 + 11676
+    .faraddr ObjData_16 + 11698
+    .faraddr ObjData_16 + 11724
+    .faraddr ObjData_16 + 11750
+    .faraddr ObjData_16 + 11776
+    .faraddr ObjData_16 + 11802
+    .faraddr ObjData_16 + 11828
+    .faraddr ObjData_16 + 11854
+    .faraddr ObjData_16 + 11876
+    .faraddr ObjData_16 + 11902
+    .faraddr ObjData_16 + 11928
+    .faraddr ObjData_16 + 11954
+    .faraddr ObjData_16 + 11980
+    .faraddr ObjData_16 + 12006
+    .faraddr ObjData_16 + 12032
+    .faraddr ObjData_16 + 12058
+    .faraddr ObjData_16 + 12084
+    .faraddr ObjData_16 + 12110
+    .faraddr ObjData_16 + 12136
+    .faraddr ObjData_13 + 9170
+    .faraddr ObjData_15 + 13664
+    .faraddr ObjData_16 + 11636
+    .faraddr ObjData_16 + 11370
+    .faraddr ObjData_16 + 11428
+    .faraddr ObjData_16 + 12158
+    .faraddr ObjData_16 + 12200
+    .faraddr ObjData_16 + 12242
+    .faraddr ObjData_16 + 12268
+    .faraddr ObjData_16 + 12290
+    .faraddr ObjData_16 + 12316
+    .faraddr ObjData_16 + 12338
+    .faraddr ObjData_16 + 12364
+    .faraddr ObjData_16 + 12386
+    .faraddr ObjData_16 + 12416
+    .faraddr ObjData_16 + 12438
+    .faraddr ObjData_13 + 9472
+    .faraddr ObjData_16 + 12460
+    .faraddr ObjData_16 + 12482
+    .faraddr ObjData_16 + 12500
+    .faraddr ObjData_16 + 12482
+    .faraddr ObjData_16 + 12500
+    .faraddr ObjData_16 + 12518
+    .faraddr ObjData_16 + 12540
+    .faraddr ObjData_16 + 12562
+    .faraddr ObjData_16 + 12628
+    .faraddr ObjData_16 + 12642
+    .faraddr ObjData_14 + 20384
+    .faraddr ObjData_14 + 20394
+    .faraddr ObjData_12 + 17054
+    .faraddr ObjData_16 + 12668
+    .faraddr ObjData_16 + 12686
+    .faraddr ObjData_16 + 12704
+    .faraddr ObjData_13 + 31092
+    .faraddr ObjData_09 + 7840
+    .faraddr ObjData_09 + 7854
+    .faraddr ObjData_16 + 12718
+    .faraddr ObjData_16 + 12732
+    .faraddr 0
+    .faraddr ObjData_16 + 12758
+    .faraddr ObjData_16 + 12812
     .faraddr 0
     .faraddr 0
     .faraddr 0
@@ -7102,11 +7116,6 @@ ObjLists_40:
     .faraddr 0
     .faraddr 0
     .faraddr 0
-    .faraddr ObjData_16 + 5416
-    .faraddr ObjData_16 + 5430
-    .faraddr 0
-    .faraddr ObjData_16 + 5456
-    .faraddr ObjData_16 + 5510
     .faraddr 0
     .faraddr 0
     .faraddr 0
@@ -7115,17 +7124,8 @@ ObjLists_40:
     .faraddr 0
     .faraddr 0
     .faraddr 0
-    .faraddr 0
-    .faraddr 0
-    .faraddr 0
-    .faraddr 0
-    .faraddr 0
-    .faraddr 0
-    .faraddr 0
-    .faraddr 0
-    .faraddr 0
-    .faraddr ObjData_16 + 5528
-    .faraddr ObjData_15 + 14650
+    .faraddr ObjData_16 + 12830
+    .faraddr ObjData_16 + 12864
 
 ObjProfile_41:                                  ; ('secret', 137, 1)
     .faraddr ObjData_00 + 13173
@@ -7137,8 +7137,8 @@ ObjProfile_41:                                  ; ('secret', 137, 1)
     .faraddr ObjData_04 + 18959
     .faraddr ObjData_03 + 24863
     .faraddr ObjData_04 + 19051
-    .faraddr ObjData_16 + 6586                ; PH_CELLS: local id - 1 -> global id (words)
-    .faraddr ObjData_16 + 7764                ; PH_INIT: pattern cell, local id; $FFFF
+    .faraddr ObjData_16 + 13922                ; PH_CELLS: local id - 1 -> global id (words)
+    .faraddr ObjData_16 + 15176                ; PH_INIT: pattern cell, local id; $FFFF
     .faraddr ObjLists_41
     .byte 130                               ; PH_NLISTS
     .byte 0                               ; PH_NPIN
@@ -7146,108 +7146,121 @@ ObjProfile_41:                                  ; ('secret', 137, 1)
     .byte 128                              ; PH_RING
     .faraddr 0
     .faraddr 0
-    .word 588                         ; PH_NIDS
-    .faraddr ObjData_16 + 10362                ; PH_PSETS: pattern cell -> the sprite sets that name it (bit s)
+    .word 626                         ; PH_NIDS
+    .faraddr ObjData_16 + 17750                ; PH_PSETS: pattern cell -> the sprite sets that name it (bit s)
     .byte 0                               ; PH_RES: every cell resident (method R)
 .global ObjProfile_41
 ObjLists_41:
-    .faraddr ObjData_16 + 8862
-    .faraddr ObjData_16 + 8862
-    .faraddr ObjData_16 + 8876
-    .faraddr ObjData_16 + 8894
-    .faraddr ObjData_16 + 8912
-    .faraddr ObjData_16 + 8926
-    .faraddr ObjData_16 + 8940
-    .faraddr ObjData_16 + 8954
-    .faraddr ObjData_16 + 8968
-    .faraddr ObjData_16 + 8982
-    .faraddr ObjData_16 + 8996
-    .faraddr ObjData_16 + 9014
-    .faraddr ObjData_07 + 25928
-    .faraddr ObjData_07 + 11252
-    .faraddr ObjData_16 + 9032
-    .faraddr ObjData_16 + 9050
-    .faraddr ObjData_16 + 9068
-    .faraddr ObjData_16 + 9086
-    .faraddr ObjData_16 + 9100
-    .faraddr ObjData_16 + 9114
-    .faraddr ObjData_16 + 9132
-    .faraddr ObjData_16 + 9150
-    .faraddr ObjData_11 + 9130
-    .faraddr ObjData_16 + 9168
-    .faraddr ObjData_16 + 9182
-    .faraddr ObjData_15 + 13228
-    .faraddr ObjData_09 + 27044
-    .faraddr ObjData_16 + 9200
-    .faraddr ObjData_16 + 9214
-    .faraddr ObjData_16 + 9236
-    .faraddr ObjData_16 + 9254
-    .faraddr ObjData_16 + 9272
-    .faraddr ObjData_07 + 26186
-    .faraddr ObjData_16 + 9286
-    .faraddr ObjData_16 + 9304
-    .faraddr ObjData_16 + 9322
-    .faraddr ObjData_16 + 9340
-    .faraddr ObjData_16 + 9366
-    .faraddr ObjData_14 + 18622
-    .faraddr ObjData_16 + 9384
-    .faraddr ObjData_11 + 26488
-    .faraddr ObjData_16 + 9394
-    .faraddr ObjData_12 + 12612
-    .faraddr ObjData_16 + 9408
-    .faraddr ObjData_16 + 9422
-    .faraddr ObjData_16 + 9448
-    .faraddr ObjData_16 + 9462
-    .faraddr ObjData_16 + 9476
-    .faraddr ObjData_16 + 9490
-    .faraddr ObjData_16 + 9508
-    .faraddr ObjData_16 + 9530
-    .faraddr ObjData_09 + 5376
-    .faraddr ObjData_16 + 9322
-    .faraddr ObjData_16 + 9552
-    .faraddr ObjData_16 + 9574
-    .faraddr ObjData_16 + 9596
-    .faraddr ObjData_16 + 9618
-    .faraddr ObjData_16 + 9632
-    .faraddr ObjData_16 + 9646
-    .faraddr ObjData_16 + 9656
-    .faraddr ObjData_16 + 9690
-    .faraddr ObjData_14 + 18926
-    .faraddr ObjData_14 + 18936
-    .faraddr ObjData_16 + 9704
-    .faraddr ObjData_16 + 9714
-    .faraddr ObjData_16 + 9736
-    .faraddr ObjData_16 + 9758
-    .faraddr ObjData_16 + 9780
-    .faraddr ObjData_16 + 9802
-    .faraddr ObjData_16 + 9824
-    .faraddr ObjData_16 + 9838
-    .faraddr ObjData_16 + 9838
-    .faraddr ObjData_16 + 9864
-    .faraddr ObjData_16 + 9236
-    .faraddr ObjData_16 + 9286
-    .faraddr ObjData_16 + 9864
-    .faraddr ObjData_16 + 9926
-    .faraddr ObjData_16 + 9864
-    .faraddr ObjData_16 + 9864
-    .faraddr ObjData_16 + 9864
-    .faraddr ObjData_16 + 9864
-    .faraddr ObjData_16 + 9864
-    .faraddr ObjData_16 + 9864
-    .faraddr ObjData_16 + 9992
-    .faraddr ObjData_16 + 10030
-    .faraddr ObjData_16 + 9864
-    .faraddr ObjData_16 + 9864
-    .faraddr ObjData_16 + 9864
-    .faraddr ObjData_16 + 9864
-    .faraddr ObjData_16 + 9864
-    .faraddr ObjData_16 + 9864
-    .faraddr ObjData_16 + 9864
-    .faraddr ObjData_16 + 9864
-    .faraddr ObjData_16 + 9864
-    .faraddr ObjData_16 + 10096
-    .faraddr ObjData_16 + 9864
-    .faraddr ObjData_16 + 10162
+    .faraddr ObjData_07 + 12050
+    .faraddr ObjData_07 + 12050
+    .faraddr ObjData_16 + 16354
+    .faraddr ObjData_16 + 16372
+    .faraddr ObjData_16 + 16390
+    .faraddr ObjData_16 + 16404
+    .faraddr ObjData_16 + 16418
+    .faraddr ObjData_16 + 16432
+    .faraddr ObjData_16 + 16446
+    .faraddr ObjData_16 + 16460
+    .faraddr ObjData_16 + 16474
+    .faraddr ObjData_16 + 16492
+    .faraddr ObjData_16 + 16510
+    .faraddr ObjData_08 + 29856
+    .faraddr ObjData_16 + 16528
+    .faraddr ObjData_16 + 16546
+    .faraddr ObjData_16 + 16564
+    .faraddr ObjData_16 + 16582
+    .faraddr ObjData_16 + 16596
+    .faraddr ObjData_16 + 16610
+    .faraddr ObjData_16 + 16628
+    .faraddr ObjData_16 + 16646
+    .faraddr ObjData_16 + 16664
+    .faraddr ObjData_16 + 16678
+    .faraddr ObjData_16 + 16692
+    .faraddr ObjData_07 + 27612
+    .faraddr ObjData_16 + 16710
+    .faraddr ObjData_16 + 16724
+    .faraddr ObjData_16 + 16738
+    .faraddr ObjData_16 + 16760
+    .faraddr ObjData_16 + 16778
+    .faraddr ObjData_16 + 16796
+    .faraddr ObjData_15 + 6412
+    .faraddr ObjData_10 + 19618
+    .faraddr ObjData_10 + 19636
+    .faraddr ObjData_08 + 20980
+    .faraddr ObjData_16 + 16810
+    .faraddr ObjData_14 + 30230
+    .faraddr ObjData_14 + 24570
+    .faraddr ObjData_16 + 16836
+    .faraddr ObjData_11 + 30650
+    .faraddr ObjData_16 + 16846
+    .faraddr ObjData_16 + 16860
+    .faraddr ObjData_16 + 16874
+    .faraddr ObjData_07 + 5138
+    .faraddr ObjData_16 + 16888
+    .faraddr ObjData_10 + 28706
+    .faraddr ObjData_10 + 28720
+    .faraddr ObjData_15 + 6688
+    .faraddr ObjData_16 + 16902
+    .faraddr ObjData_16 + 16924
+    .faraddr ObjData_14 + 19158
+    .faraddr ObjData_08 + 20980
+    .faraddr ObjData_16 + 16946
+    .faraddr ObjData_16 + 16968
+    .faraddr ObjData_16 + 16990
+    .faraddr ObjData_16 + 17012
+    .faraddr ObjData_16 + 17026
+    .faraddr ObjData_16 + 17040
+    .faraddr ObjData_16 + 17050
+    .faraddr ObjData_16 + 17084
+    .faraddr ObjData_14 + 24914
+    .faraddr ObjData_14 + 24924
+    .faraddr ObjData_16 + 17098
+    .faraddr ObjData_16 + 17108
+    .faraddr ObjData_16 + 17130
+    .faraddr ObjData_16 + 17152
+    .faraddr ObjData_16 + 17174
+    .faraddr ObjData_16 + 17196
+    .faraddr ObjData_16 + 17218
+    .faraddr ObjData_16 + 17232
+    .faraddr ObjData_16 + 17232
+    .faraddr ObjData_16 + 17258
+    .faraddr ObjData_16 + 16760
+    .faraddr ObjData_10 + 19618
+    .faraddr ObjData_16 + 17258
+    .faraddr ObjData_16 + 17320
+    .faraddr ObjData_16 + 17258
+    .faraddr ObjData_16 + 17258
+    .faraddr ObjData_16 + 17258
+    .faraddr ObjData_16 + 17258
+    .faraddr ObjData_16 + 17258
+    .faraddr ObjData_16 + 17258
+    .faraddr ObjData_16 + 17386
+    .faraddr ObjData_14 + 13454
+    .faraddr ObjData_16 + 17258
+    .faraddr ObjData_16 + 17258
+    .faraddr ObjData_16 + 17258
+    .faraddr ObjData_16 + 17258
+    .faraddr ObjData_16 + 17258
+    .faraddr ObjData_16 + 17258
+    .faraddr ObjData_16 + 17258
+    .faraddr ObjData_16 + 17258
+    .faraddr ObjData_16 + 17258
+    .faraddr ObjData_16 + 17424
+    .faraddr ObjData_16 + 17258
+    .faraddr ObjData_16 + 17490
+    .faraddr ObjData_14 + 25326
+    .faraddr ObjData_14 + 25336
+    .faraddr ObjData_16 + 17556
+    .faraddr ObjData_16 + 17566
+    .faraddr ObjData_16 + 17584
+    .faraddr ObjData_16 + 17602
+    .faraddr ObjData_09 + 14942
+    .faraddr ObjData_09 + 14956
+    .faraddr ObjData_11 + 6022
+    .faraddr ObjData_16 + 17258
+    .faraddr ObjData_16 + 17258
+    .faraddr 0
+    .faraddr ObjData_16 + 17616
     .faraddr 0
     .faraddr 0
     .faraddr 0
@@ -7257,10 +7270,6 @@ ObjLists_41:
     .faraddr 0
     .faraddr 0
     .faraddr 0
-    .faraddr ObjData_16 + 9864
-    .faraddr ObjData_16 + 9864
-    .faraddr 0
-    .faraddr ObjData_16 + 10228
     .faraddr 0
     .faraddr 0
     .faraddr 0
@@ -7270,17 +7279,8 @@ ObjLists_41:
     .faraddr 0
     .faraddr 0
     .faraddr 0
-    .faraddr 0
-    .faraddr 0
-    .faraddr 0
-    .faraddr 0
-    .faraddr 0
-    .faraddr 0
-    .faraddr 0
-    .faraddr 0
-    .faraddr 0
-    .faraddr ObjData_16 + 10294
-    .faraddr ObjData_16 + 10328
+    .faraddr ObjData_16 + 17682
+    .faraddr ObjData_16 + 17716
 
 ObjProfile_42:                                  ; ('secret', 138, 0)
     .faraddr ObjData_00 + 0
@@ -7292,8 +7292,8 @@ ObjProfile_42:                                  ; ('secret', 138, 0)
     .faraddr ObjData_04 + 25083
     .faraddr ObjData_03 + 20469
     .faraddr ObjData_04 + 25344
-    .faraddr ObjData_16 + 11386                ; PH_CELLS: local id - 1 -> global id (words)
-    .faraddr ObjData_16 + 13460                ; PH_INIT: pattern cell, local id; $FFFF
+    .faraddr ObjData_16 + 18774                ; PH_CELLS: local id - 1 -> global id (words)
+    .faraddr ObjData_16 + 20938                ; PH_INIT: pattern cell, local id; $FFFF
     .faraddr ObjLists_42
     .byte 188                               ; PH_NLISTS
     .byte 0                               ; PH_NPIN
@@ -7301,108 +7301,122 @@ ObjProfile_42:                                  ; ('secret', 138, 0)
     .byte 128                              ; PH_RING
     .faraddr 0
     .faraddr 0
-    .word 1036                         ; PH_NIDS
-    .faraddr ObjData_16 + 18480                ; PH_PSETS: pattern cell -> the sprite sets that name it (bit s)
+    .word 1081                         ; PH_NIDS
+    .faraddr ObjData_16 + 26160                ; PH_PSETS: pattern cell -> the sprite sets that name it (bit s)
     .byte 0                               ; PH_RES: every cell resident (method R)
 .global ObjProfile_42
 ObjLists_42:
-    .faraddr ObjData_14 + 12858
-    .faraddr ObjData_14 + 12858
-    .faraddr ObjData_09 + 19238
-    .faraddr ObjData_14 + 12880
-    .faraddr ObjData_14 + 12902
-    .faraddr ObjData_16 + 14586
-    .faraddr ObjData_09 + 4820
-    .faraddr ObjData_16 + 14608
-    .faraddr ObjData_16 + 14626
-    .faraddr ObjData_16 + 14652
-    .faraddr ObjData_16 + 14674
-    .faraddr ObjData_11 + 26218
-    .faraddr ObjData_16 + 14692
-    .faraddr ObjData_09 + 4966
-    .faraddr ObjData_16 + 14714
-    .faraddr ObjData_07 + 4280
-    .faraddr ObjData_16 + 14732
-    .faraddr ObjData_16 + 14754
-    .faraddr ObjData_16 + 14776
-    .faraddr ObjData_16 + 14692
-    .faraddr ObjData_09 + 4966
-    .faraddr ObjData_16 + 14802
-    .faraddr ObjData_14 + 13158
-    .faraddr ObjData_09 + 4820
-    .faraddr ObjData_16 + 14824
-    .faraddr ObjData_16 + 14846
-    .faraddr ObjData_16 + 14868
-    .faraddr ObjData_16 + 14674
-    .faraddr ObjData_16 + 14890
-    .faraddr ObjData_16 + 14912
-    .faraddr ObjData_16 + 14934
-    .faraddr ObjData_09 + 4820
-    .faraddr ObjData_16 + 14952
-    .faraddr ObjData_16 + 14970
-    .faraddr ObjData_16 + 14992
-    .faraddr ObjData_16 + 14674
-    .faraddr ObjData_16 + 15010
-    .faraddr ObjData_15 + 13454
-    .faraddr ObjData_16 + 15028
-    .faraddr ObjData_10 + 19286
-    .faraddr ObjData_10 + 19312
-    .faraddr ObjData_10 + 19338
-    .faraddr ObjData_16 + 15054
-    .faraddr ObjData_16 + 15080
-    .faraddr ObjData_16 + 15106
-    .faraddr ObjData_16 + 15124
-    .faraddr ObjData_16 + 15142
-    .faraddr ObjData_16 + 15160
-    .faraddr ObjData_09 + 5570
-    .faraddr ObjData_16 + 15178
-    .faraddr ObjData_16 + 15196
-    .faraddr ObjData_16 + 15218
-    .faraddr ObjData_16 + 15240
-    .faraddr ObjData_16 + 15266
-    .faraddr ObjData_16 + 15292
-    .faraddr ObjData_16 + 15318
-    .faraddr ObjData_16 + 15344
-    .faraddr ObjData_16 + 15370
-    .faraddr ObjData_16 + 15396
-    .faraddr ObjData_16 + 15418
-    .faraddr ObjData_16 + 15444
-    .faraddr ObjData_16 + 15470
-    .faraddr ObjData_16 + 15496
-    .faraddr ObjData_16 + 15522
-    .faraddr ObjData_16 + 15548
-    .faraddr ObjData_16 + 15574
-    .faraddr ObjData_16 + 15600
-    .faraddr ObjData_16 + 15626
-    .faraddr ObjData_16 + 15652
-    .faraddr ObjData_14 + 14104
-    .faraddr ObjData_16 + 15678
-    .faraddr ObjData_15 + 13454
-    .faraddr ObjData_09 + 5570
-    .faraddr ObjData_16 + 14912
-    .faraddr ObjData_16 + 14970
-    .faraddr ObjData_16 + 15700
-    .faraddr ObjData_16 + 15742
-    .faraddr ObjData_16 + 15784
-    .faraddr ObjData_16 + 15810
-    .faraddr ObjData_16 + 15832
-    .faraddr ObjData_16 + 15858
-    .faraddr ObjData_16 + 15880
-    .faraddr ObjData_16 + 15906
-    .faraddr ObjData_16 + 15928
-    .faraddr ObjData_16 + 15958
-    .faraddr ObjData_14 + 14428
-    .faraddr ObjData_16 + 15980
-    .faraddr ObjData_16 + 16002
-    .faraddr ObjData_09 + 6478
-    .faraddr ObjData_16 + 16024
-    .faraddr ObjData_09 + 6478
-    .faraddr ObjData_16 + 16024
-    .faraddr ObjData_16 + 16042
-    .faraddr ObjData_16 + 16064
-    .faraddr ObjData_16 + 16086
-    .faraddr ObjData_16 + 16152
-    .faraddr ObjData_16 + 16166
+    .faraddr ObjData_08 + 20548
+    .faraddr ObjData_08 + 20548
+    .faraddr ObjData_09 + 21024
+    .faraddr ObjData_16 + 22168
+    .faraddr ObjData_16 + 22190
+    .faraddr ObjData_16 + 22212
+    .faraddr ObjData_13 + 8034
+    .faraddr ObjData_16 + 22234
+    .faraddr ObjData_16 + 22252
+    .faraddr ObjData_16 + 22278
+    .faraddr ObjData_16 + 22300
+    .faraddr ObjData_16 + 22318
+    .faraddr ObjData_10 + 4334
+    .faraddr ObjData_11 + 21268
+    .faraddr ObjData_11 + 21286
+    .faraddr ObjData_16 + 22340
+    .faraddr ObjData_16 + 22362
+    .faraddr ObjData_16 + 22384
+    .faraddr ObjData_16 + 22406
+    .faraddr ObjData_10 + 4334
+    .faraddr ObjData_11 + 21268
+    .faraddr ObjData_16 + 22432
+    .faraddr ObjData_16 + 22454
+    .faraddr ObjData_13 + 8034
+    .faraddr ObjData_15 + 27200
+    .faraddr ObjData_16 + 22476
+    .faraddr ObjData_16 + 22498
+    .faraddr ObjData_16 + 22300
+    .faraddr ObjData_16 + 22520
+    .faraddr ObjData_16 + 22542
+    .faraddr ObjData_16 + 22564
+    .faraddr ObjData_13 + 8034
+    .faraddr ObjData_16 + 22582
+    .faraddr ObjData_16 + 22600
+    .faraddr ObjData_16 + 22622
+    .faraddr ObjData_16 + 22300
+    .faraddr ObjData_16 + 22640
+    .faraddr ObjData_09 + 6438
+    .faraddr ObjData_09 + 6464
+    .faraddr ObjData_09 + 6490
+    .faraddr ObjData_09 + 6516
+    .faraddr ObjData_10 + 19994
+    .faraddr ObjData_16 + 22658
+    .faraddr ObjData_16 + 22684
+    .faraddr ObjData_16 + 22710
+    .faraddr ObjData_16 + 22728
+    .faraddr ObjData_16 + 22746
+    .faraddr ObjData_16 + 22764
+    .faraddr ObjData_13 + 8670
+    .faraddr ObjData_16 + 22782
+    .faraddr ObjData_16 + 22800
+    .faraddr ObjData_16 + 22822
+    .faraddr ObjData_16 + 22844
+    .faraddr ObjData_16 + 22870
+    .faraddr ObjData_16 + 22896
+    .faraddr ObjData_16 + 22922
+    .faraddr ObjData_16 + 22948
+    .faraddr ObjData_16 + 22974
+    .faraddr ObjData_16 + 23000
+    .faraddr ObjData_16 + 23022
+    .faraddr ObjData_16 + 23048
+    .faraddr ObjData_16 + 23074
+    .faraddr ObjData_16 + 23100
+    .faraddr ObjData_16 + 23126
+    .faraddr ObjData_16 + 23152
+    .faraddr ObjData_16 + 23178
+    .faraddr ObjData_16 + 23204
+    .faraddr ObjData_16 + 23230
+    .faraddr ObjData_16 + 23256
+    .faraddr ObjData_16 + 23282
+    .faraddr ObjData_16 + 23304
+    .faraddr ObjData_09 + 6438
+    .faraddr ObjData_13 + 8670
+    .faraddr ObjData_16 + 22542
+    .faraddr ObjData_16 + 22600
+    .faraddr ObjData_16 + 23326
+    .faraddr ObjData_16 + 23368
+    .faraddr ObjData_16 + 23410
+    .faraddr ObjData_14 + 31348
+    .faraddr ObjData_16 + 23436
+    .faraddr ObjData_16 + 23462
+    .faraddr ObjData_16 + 23484
+    .faraddr ObjData_16 + 23510
+    .faraddr ObjData_16 + 23532
+    .faraddr ObjData_16 + 23562
+    .faraddr ObjData_12 + 7988
+    .faraddr ObjData_12 + 8010
+    .faraddr ObjData_16 + 23584
+    .faraddr ObjData_13 + 9556
+    .faraddr ObjData_16 + 23606
+    .faraddr ObjData_13 + 9556
+    .faraddr ObjData_16 + 23606
+    .faraddr ObjData_16 + 23624
+    .faraddr ObjData_16 + 23646
+    .faraddr ObjData_16 + 23668
+    .faraddr ObjData_16 + 23734
+    .faraddr ObjData_16 + 23748
+    .faraddr ObjData_13 + 9724
+    .faraddr ObjData_16 + 23774
+    .faraddr ObjData_16 + 23784
+    .faraddr ObjData_16 + 23794
+    .faraddr ObjData_16 + 23812
+    .faraddr ObjData_16 + 23830
+    .faraddr ObjData_09 + 7868
+    .faraddr ObjData_16 + 23844
+    .faraddr ObjData_16 + 23858
+    .faraddr ObjData_16 + 23872
+    .faraddr ObjData_16 + 23886
+    .faraddr 0
+    .faraddr ObjData_16 + 23912
+    .faraddr ObjData_16 + 23966
     .faraddr 0
     .faraddr 0
     .faraddr 0
@@ -7412,11 +7426,6 @@ ObjLists_42:
     .faraddr 0
     .faraddr 0
     .faraddr 0
-    .faraddr ObjData_16 + 16192
-    .faraddr ObjData_16 + 16206
-    .faraddr 0
-    .faraddr ObjData_16 + 16232
-    .faraddr ObjData_16 + 16286
     .faraddr 0
     .faraddr 0
     .faraddr 0
@@ -7425,75 +7434,66 @@ ObjLists_42:
     .faraddr 0
     .faraddr 0
     .faraddr 0
-    .faraddr 0
-    .faraddr 0
-    .faraddr 0
-    .faraddr 0
-    .faraddr 0
-    .faraddr 0
-    .faraddr 0
-    .faraddr 0
-    .faraddr 0
-    .faraddr ObjData_16 + 16304
-    .faraddr ObjData_16 + 16338
-    .faraddr ObjData_16 + 16372
-    .faraddr ObjData_16 + 16402
-    .faraddr ObjData_16 + 16432
-    .faraddr ObjData_16 + 16462
-    .faraddr ObjData_16 + 16528
-    .faraddr ObjData_16 + 16586
-    .faraddr ObjData_16 + 16632
-    .faraddr ObjData_16 + 16674
-    .faraddr ObjData_16 + 16712
-    .faraddr ObjData_16 + 16778
-    .faraddr ObjData_16 + 16840
-    .faraddr ObjData_16 + 16894
-    .faraddr ObjData_16 + 16940
-    .faraddr ObjData_16 + 16958
-    .faraddr ObjData_16 + 16972
-    .faraddr ObjData_16 + 17002
-    .faraddr ObjData_16 + 17020
-    .faraddr ObjData_16 + 17070
-    .faraddr ObjData_16 + 17096
-    .faraddr ObjData_16 + 17114
-    .faraddr ObjData_16 + 17132
-    .faraddr ObjData_16 + 17158
-    .faraddr ObjData_16 + 17196
-    .faraddr ObjData_16 + 17226
-    .faraddr ObjData_16 + 17236
-    .faraddr ObjData_16 + 17246
-    .faraddr ObjData_16 + 17252
-    .faraddr ObjData_16 + 17278
-    .faraddr ObjData_16 + 17304
-    .faraddr ObjData_16 + 17330
-    .faraddr ObjData_16 + 17356
-    .faraddr ObjData_16 + 17382
-    .faraddr ObjData_16 + 17408
-    .faraddr ObjData_16 + 17426
-    .faraddr ObjData_16 + 17440
-    .faraddr ObjData_16 + 17458
-    .faraddr ObjData_16 + 17476
-    .faraddr ObjData_16 + 17494
-    .faraddr ObjData_16 + 17520
-    .faraddr ObjData_16 + 17542
-    .faraddr ObjData_16 + 17560
-    .faraddr ObjData_16 + 17610
-    .faraddr ObjData_16 + 17660
-    .faraddr ObjData_16 + 17706
-    .faraddr ObjData_16 + 17740
-    .faraddr ObjData_16 + 17778
-    .faraddr ObjData_16 + 17844
-    .faraddr ObjData_16 + 17894
-    .faraddr ObjData_16 + 17952
-    .faraddr ObjData_16 + 18018
-    .faraddr ObjData_16 + 18044
-    .faraddr ObjData_16 + 18070
-    .faraddr ObjData_16 + 18124
-    .faraddr ObjData_16 + 18182
-    .faraddr ObjData_16 + 18236
-    .faraddr ObjData_16 + 18302
-    .faraddr ObjData_16 + 18360
-    .faraddr ObjData_16 + 18422
+    .faraddr ObjData_16 + 23984
+    .faraddr ObjData_16 + 24018
+    .faraddr ObjData_16 + 24052
+    .faraddr ObjData_16 + 24082
+    .faraddr ObjData_16 + 24112
+    .faraddr ObjData_16 + 24142
+    .faraddr ObjData_16 + 24208
+    .faraddr ObjData_16 + 24266
+    .faraddr ObjData_16 + 24312
+    .faraddr ObjData_16 + 24354
+    .faraddr ObjData_16 + 24392
+    .faraddr ObjData_16 + 24458
+    .faraddr ObjData_16 + 24520
+    .faraddr ObjData_16 + 24574
+    .faraddr ObjData_16 + 24620
+    .faraddr ObjData_16 + 24638
+    .faraddr ObjData_16 + 24652
+    .faraddr ObjData_16 + 24682
+    .faraddr ObjData_16 + 24700
+    .faraddr ObjData_16 + 24750
+    .faraddr ObjData_16 + 24776
+    .faraddr ObjData_16 + 24794
+    .faraddr ObjData_16 + 24812
+    .faraddr ObjData_16 + 24838
+    .faraddr ObjData_16 + 24876
+    .faraddr ObjData_16 + 24906
+    .faraddr ObjData_16 + 24916
+    .faraddr ObjData_16 + 24926
+    .faraddr ObjData_16 + 24932
+    .faraddr ObjData_16 + 24958
+    .faraddr ObjData_16 + 24984
+    .faraddr ObjData_16 + 25010
+    .faraddr ObjData_16 + 25036
+    .faraddr ObjData_16 + 25062
+    .faraddr ObjData_16 + 25088
+    .faraddr ObjData_16 + 25106
+    .faraddr ObjData_16 + 25120
+    .faraddr ObjData_16 + 25138
+    .faraddr ObjData_16 + 25156
+    .faraddr ObjData_16 + 25174
+    .faraddr ObjData_16 + 25200
+    .faraddr ObjData_16 + 25222
+    .faraddr ObjData_16 + 25240
+    .faraddr ObjData_16 + 25290
+    .faraddr ObjData_16 + 25340
+    .faraddr ObjData_16 + 25386
+    .faraddr ObjData_16 + 25420
+    .faraddr ObjData_16 + 25458
+    .faraddr ObjData_16 + 25524
+    .faraddr ObjData_16 + 25574
+    .faraddr ObjData_16 + 25632
+    .faraddr ObjData_16 + 25698
+    .faraddr ObjData_16 + 25724
+    .faraddr ObjData_16 + 25750
+    .faraddr ObjData_16 + 25804
+    .faraddr ObjData_16 + 25862
+    .faraddr ObjData_16 + 25916
+    .faraddr ObjData_16 + 25982
+    .faraddr ObjData_16 + 26040
+    .faraddr ObjData_16 + 26102
 
 ObjProfile_43:                                  ; ('secret', 138, 1)
     .faraddr ObjData_00 + 13173
@@ -7505,8 +7505,8 @@ ObjProfile_43:                                  ; ('secret', 138, 1)
     .faraddr ObjData_04 + 25083
     .faraddr ObjData_03 + 20469
     .faraddr ObjData_04 + 25344
-    .faraddr ObjData_16 + 19504                ; PH_CELLS: local id - 1 -> global id (words)
-    .faraddr ObjData_16 + 21440                ; PH_INIT: pattern cell, local id; $FFFF
+    .faraddr ObjData_16 + 27184                ; PH_CELLS: local id - 1 -> global id (words)
+    .faraddr ObjData_16 + 29208                ; PH_INIT: pattern cell, local id; $FFFF
     .faraddr ObjLists_43
     .byte 188                               ; PH_NLISTS
     .byte 0                               ; PH_NPIN
@@ -7514,108 +7514,121 @@ ObjProfile_43:                                  ; ('secret', 138, 1)
     .byte 128                              ; PH_RING
     .faraddr 0
     .faraddr 0
-    .word 967                         ; PH_NIDS
-    .faraddr ObjData_16 + 26014                ; PH_PSETS: pattern cell -> the sprite sets that name it (bit s)
+    .word 1011                         ; PH_NIDS
+    .faraddr ObjData_17 + 1910                ; PH_PSETS: pattern cell -> the sprite sets that name it (bit s)
     .byte 0                               ; PH_RES: every cell resident (method R)
 .global ObjProfile_43
 ObjLists_43:
-    .faraddr ObjData_16 + 22558
-    .faraddr ObjData_16 + 22558
-    .faraddr ObjData_16 + 22572
-    .faraddr ObjData_16 + 22590
-    .faraddr ObjData_16 + 22608
-    .faraddr ObjData_16 + 22622
-    .faraddr ObjData_16 + 22636
-    .faraddr ObjData_16 + 22650
-    .faraddr ObjData_16 + 22664
-    .faraddr ObjData_16 + 22678
-    .faraddr ObjData_16 + 22692
-    .faraddr ObjData_16 + 22710
-    .faraddr ObjData_06 + 28830
-    .faraddr ObjData_11 + 26080
-    .faraddr ObjData_16 + 22728
-    .faraddr ObjData_16 + 22746
-    .faraddr ObjData_16 + 22764
-    .faraddr ObjData_16 + 22782
-    .faraddr ObjData_08 + 28898
-    .faraddr ObjData_06 + 28928
-    .faraddr ObjData_13 + 11098
-    .faraddr ObjData_16 + 22796
-    .faraddr ObjData_14 + 31574
-    .faraddr ObjData_16 + 22814
-    .faraddr ObjData_16 + 22828
-    .faraddr ObjData_14 + 7146
-    .faraddr ObjData_16 + 22846
-    .faraddr ObjData_13 + 11180
-    .faraddr ObjData_16 + 22860
-    .faraddr ObjData_16 + 22882
-    .faraddr ObjData_16 + 22900
-    .faraddr ObjData_16 + 22918
-    .faraddr ObjData_09 + 12420
-    .faraddr ObjData_09 + 12438
-    .faraddr ObjData_08 + 20318
-    .faraddr ObjData_08 + 20336
-    .faraddr ObjData_16 + 22932
-    .faraddr ObjData_16 + 22958
-    .faraddr ObjData_16 + 22976
-    .faraddr ObjData_16 + 22986
-    .faraddr ObjData_16 + 22996
-    .faraddr ObjData_16 + 23010
-    .faraddr ObjData_10 + 27670
-    .faraddr ObjData_10 + 27684
-    .faraddr ObjData_16 + 23024
-    .faraddr ObjData_16 + 23050
-    .faraddr ObjData_16 + 23064
-    .faraddr ObjData_16 + 23078
-    .faraddr ObjData_12 + 3862
-    .faraddr ObjData_16 + 23092
-    .faraddr ObjData_16 + 23114
-    .faraddr ObjData_16 + 4256
-    .faraddr ObjData_08 + 20336
-    .faraddr ObjData_16 + 23136
-    .faraddr ObjData_16 + 23158
-    .faraddr ObjData_16 + 23180
-    .faraddr ObjData_16 + 23202
-    .faraddr ObjData_16 + 23216
-    .faraddr ObjData_16 + 23230
-    .faraddr ObjData_16 + 23240
-    .faraddr ObjData_16 + 23274
-    .faraddr ObjData_16 + 23288
-    .faraddr ObjData_16 + 23298
-    .faraddr ObjData_13 + 11632
-    .faraddr ObjData_16 + 23308
-    .faraddr ObjData_16 + 23330
-    .faraddr ObjData_16 + 23352
-    .faraddr ObjData_16 + 23374
-    .faraddr ObjData_16 + 23396
-    .faraddr ObjData_16 + 23418
-    .faraddr ObjData_16 + 23432
-    .faraddr ObjData_16 + 23432
-    .faraddr ObjData_16 + 23458
-    .faraddr ObjData_16 + 22882
-    .faraddr ObjData_09 + 12438
-    .faraddr ObjData_16 + 23458
-    .faraddr ObjData_16 + 23520
-    .faraddr ObjData_16 + 23458
-    .faraddr ObjData_16 + 23458
-    .faraddr ObjData_16 + 23458
-    .faraddr ObjData_16 + 23458
-    .faraddr ObjData_16 + 23458
-    .faraddr ObjData_16 + 23458
-    .faraddr ObjData_16 + 23586
-    .faraddr ObjData_16 + 23624
-    .faraddr ObjData_16 + 23458
-    .faraddr ObjData_16 + 23458
-    .faraddr ObjData_16 + 23458
-    .faraddr ObjData_16 + 23458
-    .faraddr ObjData_16 + 23458
-    .faraddr ObjData_16 + 23458
-    .faraddr ObjData_16 + 23458
-    .faraddr ObjData_16 + 23458
-    .faraddr ObjData_16 + 23458
-    .faraddr ObjData_16 + 23690
-    .faraddr ObjData_16 + 23458
-    .faraddr ObjData_16 + 23756
+    .faraddr ObjData_11 + 30218
+    .faraddr ObjData_11 + 30218
+    .faraddr ObjData_16 + 30430
+    .faraddr ObjData_16 + 30448
+    .faraddr ObjData_07 + 12118
+    .faraddr ObjData_16 + 30466
+    .faraddr ObjData_16 + 30480
+    .faraddr ObjData_16 + 30494
+    .faraddr ObjData_16 + 30508
+    .faraddr ObjData_16 + 30522
+    .faraddr ObjData_16 + 30536
+    .faraddr ObjData_16 + 30554
+    .faraddr ObjData_08 + 3978
+    .faraddr ObjData_16 + 4488
+    .faraddr ObjData_16 + 30572
+    .faraddr ObjData_16 + 30590
+    .faraddr ObjData_16 + 30608
+    .faraddr ObjData_16 + 30626
+    .faraddr ObjData_16 + 30640
+    .faraddr ObjData_16 + 30654
+    .faraddr ObjData_16 + 30672
+    .faraddr ObjData_16 + 30690
+    .faraddr ObjData_16 + 30708
+    .faraddr ObjData_16 + 30722
+    .faraddr ObjData_16 + 30736
+    .faraddr ObjData_16 + 30754
+    .faraddr ObjData_16 + 30768
+    .faraddr ObjData_09 + 13808
+    .faraddr ObjData_16 + 30782
+    .faraddr ObjData_16 + 30804
+    .faraddr ObjData_16 + 30822
+    .faraddr ObjData_16 + 30840
+    .faraddr ObjData_16 + 30854
+    .faraddr ObjData_16 + 30872
+    .faraddr ObjData_13 + 29834
+    .faraddr ObjData_13 + 29852
+    .faraddr ObjData_16 + 30890
+    .faraddr ObjData_16 + 30916
+    .faraddr ObjData_13 + 15660
+    .faraddr ObjData_16 + 30934
+    .faraddr ObjData_16 + 30944
+    .faraddr ObjData_16 + 30958
+    .faraddr ObjData_10 + 28678
+    .faraddr ObjData_10 + 28692
+    .faraddr ObjData_14 + 19106
+    .faraddr ObjData_16 + 30972
+    .faraddr ObjData_16 + 30986
+    .faraddr ObjData_16 + 31000
+    .faraddr ObjData_13 + 30070
+    .faraddr ObjData_16 + 31014
+    .faraddr ObjData_16 + 31036
+    .faraddr ObjData_13 + 8502
+    .faraddr ObjData_13 + 29852
+    .faraddr ObjData_16 + 31058
+    .faraddr ObjData_16 + 31080
+    .faraddr ObjData_16 + 31102
+    .faraddr ObjData_16 + 31124
+    .faraddr ObjData_16 + 31138
+    .faraddr ObjData_16 + 31152
+    .faraddr ObjData_16 + 31162
+    .faraddr ObjData_16 + 31196
+    .faraddr ObjData_13 + 15946
+    .faraddr ObjData_13 + 15956
+    .faraddr ObjData_16 + 31210
+    .faraddr ObjData_16 + 31220
+    .faraddr ObjData_14 + 25000
+    .faraddr ObjData_16 + 31242
+    .faraddr ObjData_16 + 31264
+    .faraddr ObjData_16 + 31286
+    .faraddr ObjData_16 + 31308
+    .faraddr ObjData_16 + 31322
+    .faraddr ObjData_16 + 31322
+    .faraddr ObjData_16 + 31348
+    .faraddr ObjData_16 + 30804
+    .faraddr ObjData_16 + 30872
+    .faraddr ObjData_16 + 31348
+    .faraddr ObjData_16 + 31410
+    .faraddr ObjData_16 + 31348
+    .faraddr ObjData_16 + 31348
+    .faraddr ObjData_16 + 31348
+    .faraddr ObjData_16 + 31348
+    .faraddr ObjData_16 + 31348
+    .faraddr ObjData_16 + 31348
+    .faraddr ObjData_16 + 31476
+    .faraddr ObjData_16 + 31514
+    .faraddr ObjData_16 + 31348
+    .faraddr ObjData_16 + 31348
+    .faraddr ObjData_16 + 31348
+    .faraddr ObjData_16 + 31348
+    .faraddr ObjData_16 + 31348
+    .faraddr ObjData_16 + 31348
+    .faraddr ObjData_16 + 31348
+    .faraddr ObjData_16 + 31348
+    .faraddr ObjData_16 + 31348
+    .faraddr ObjData_16 + 31580
+    .faraddr ObjData_16 + 31348
+    .faraddr ObjData_16 + 31646
+    .faraddr ObjData_13 + 16490
+    .faraddr ObjData_13 + 16500
+    .faraddr ObjData_09 + 22608
+    .faraddr ObjData_16 + 31712
+    .faraddr ObjData_13 + 9752
+    .faraddr ObjData_16 + 31730
+    .faraddr ObjData_16 + 31744
+    .faraddr ObjData_16 + 31758
+    .faraddr ObjData_10 + 29636
+    .faraddr ObjData_16 + 31348
+    .faraddr ObjData_16 + 31348
+    .faraddr 0
+    .faraddr ObjData_16 + 31772
     .faraddr 0
     .faraddr 0
     .faraddr 0
@@ -7625,10 +7638,6 @@ ObjLists_43:
     .faraddr 0
     .faraddr 0
     .faraddr 0
-    .faraddr ObjData_16 + 23458
-    .faraddr ObjData_16 + 23458
-    .faraddr 0
-    .faraddr ObjData_16 + 23822
     .faraddr 0
     .faraddr 0
     .faraddr 0
@@ -7638,75 +7647,66 @@ ObjLists_43:
     .faraddr 0
     .faraddr 0
     .faraddr 0
-    .faraddr 0
-    .faraddr 0
-    .faraddr 0
-    .faraddr 0
-    .faraddr 0
-    .faraddr 0
-    .faraddr 0
-    .faraddr 0
-    .faraddr 0
-    .faraddr ObjData_16 + 23888
-    .faraddr ObjData_16 + 23922
-    .faraddr ObjData_16 + 23956
-    .faraddr ObjData_16 + 23986
-    .faraddr ObjData_16 + 24016
-    .faraddr ObjData_16 + 24046
-    .faraddr ObjData_16 + 24112
-    .faraddr ObjData_16 + 24170
-    .faraddr ObjData_16 + 24216
-    .faraddr ObjData_16 + 24258
-    .faraddr ObjData_16 + 24296
-    .faraddr ObjData_16 + 24362
-    .faraddr ObjData_16 + 24424
-    .faraddr ObjData_16 + 24478
-    .faraddr ObjData_16 + 24524
-    .faraddr ObjData_16 + 24542
-    .faraddr ObjData_16 + 24556
-    .faraddr ObjData_16 + 24586
-    .faraddr ObjData_16 + 24604
-    .faraddr ObjData_16 + 24654
-    .faraddr ObjData_16 + 24680
-    .faraddr ObjData_16 + 24698
-    .faraddr ObjData_16 + 24716
-    .faraddr ObjData_16 + 24742
-    .faraddr ObjData_16 + 24780
-    .faraddr ObjData_16 + 24810
-    .faraddr ObjData_16 + 24820
-    .faraddr ObjData_16 + 24830
-    .faraddr ObjData_16 + 24836
-    .faraddr ObjData_16 + 24862
-    .faraddr ObjData_16 + 24888
-    .faraddr ObjData_16 + 24914
-    .faraddr ObjData_16 + 24940
-    .faraddr ObjData_16 + 24966
-    .faraddr ObjData_16 + 24992
-    .faraddr ObjData_16 + 25010
-    .faraddr ObjData_16 + 25024
-    .faraddr ObjData_16 + 25042
-    .faraddr ObjData_16 + 25060
-    .faraddr ObjData_16 + 25078
-    .faraddr ObjData_16 + 25104
-    .faraddr ObjData_16 + 25126
-    .faraddr ObjData_16 + 25144
-    .faraddr ObjData_16 + 25194
-    .faraddr ObjData_16 + 25244
-    .faraddr ObjData_16 + 25290
-    .faraddr ObjData_16 + 25324
-    .faraddr ObjData_16 + 25362
-    .faraddr ObjData_16 + 17844
-    .faraddr ObjData_16 + 25428
-    .faraddr ObjData_16 + 25486
-    .faraddr ObjData_16 + 25552
-    .faraddr ObjData_16 + 25578
-    .faraddr ObjData_16 + 25604
-    .faraddr ObjData_16 + 25658
-    .faraddr ObjData_16 + 25716
-    .faraddr ObjData_16 + 25770
-    .faraddr ObjData_16 + 25836
-    .faraddr ObjData_16 + 25894
-    .faraddr ObjData_16 + 25956
+    .faraddr ObjData_16 + 31838
+    .faraddr ObjData_16 + 31872
+    .faraddr ObjData_16 + 31906
+    .faraddr ObjData_16 + 31936
+    .faraddr ObjData_16 + 31966
+    .faraddr ObjData_17 + 0
+    .faraddr ObjData_17 + 66
+    .faraddr ObjData_17 + 124
+    .faraddr ObjData_17 + 170
+    .faraddr ObjData_17 + 212
+    .faraddr ObjData_17 + 250
+    .faraddr ObjData_17 + 316
+    .faraddr ObjData_17 + 378
+    .faraddr ObjData_17 + 432
+    .faraddr ObjData_17 + 478
+    .faraddr ObjData_17 + 496
+    .faraddr ObjData_17 + 510
+    .faraddr ObjData_17 + 540
+    .faraddr ObjData_17 + 558
+    .faraddr ObjData_17 + 608
+    .faraddr ObjData_17 + 634
+    .faraddr ObjData_17 + 652
+    .faraddr ObjData_17 + 670
+    .faraddr ObjData_17 + 696
+    .faraddr ObjData_17 + 734
+    .faraddr ObjData_17 + 764
+    .faraddr ObjData_17 + 774
+    .faraddr ObjData_17 + 784
+    .faraddr ObjData_17 + 790
+    .faraddr ObjData_17 + 816
+    .faraddr ObjData_17 + 842
+    .faraddr ObjData_17 + 868
+    .faraddr ObjData_17 + 894
+    .faraddr ObjData_17 + 920
+    .faraddr ObjData_17 + 946
+    .faraddr ObjData_17 + 964
+    .faraddr ObjData_17 + 978
+    .faraddr ObjData_17 + 996
+    .faraddr ObjData_17 + 1014
+    .faraddr ObjData_17 + 1032
+    .faraddr ObjData_17 + 1058
+    .faraddr ObjData_17 + 1080
+    .faraddr ObjData_17 + 1098
+    .faraddr ObjData_17 + 1148
+    .faraddr ObjData_17 + 1198
+    .faraddr ObjData_17 + 1244
+    .faraddr ObjData_17 + 1278
+    .faraddr ObjData_17 + 1316
+    .faraddr ObjData_16 + 25524
+    .faraddr ObjData_17 + 1382
+    .faraddr ObjData_17 + 1440
+    .faraddr ObjData_17 + 1506
+    .faraddr ObjData_17 + 1532
+    .faraddr ObjData_17 + 1558
+    .faraddr ObjData_17 + 1612
+    .faraddr ObjData_17 + 1670
+    .faraddr ObjData_17 + 1724
+    .faraddr ObjData_16 + 25574
+    .faraddr ObjData_17 + 1790
+    .faraddr ObjData_17 + 1852
 
 ObjProfile_44:                                  ; ('secret', 140, 0)
     .faraddr ObjData_00 + 0
@@ -7718,8 +7718,8 @@ ObjProfile_44:                                  ; ('secret', 140, 0)
     .faraddr ObjData_02 + 29246
     .faraddr ObjData_02 + 29301
     .faraddr ObjData_03 + 0
-    .faraddr ObjData_16 + 27038                ; PH_CELLS: local id - 1 -> global id (words)
-    .faraddr ObjData_16 + 28914                ; PH_INIT: pattern cell, local id; $FFFF
+    .faraddr ObjData_17 + 2934                ; PH_CELLS: local id - 1 -> global id (words)
+    .faraddr ObjData_17 + 4888                ; PH_INIT: pattern cell, local id; $FFFF
     .faraddr ObjLists_44
     .byte 169                               ; PH_NLISTS
     .byte 0                               ; PH_NPIN
@@ -7727,108 +7727,122 @@ ObjProfile_44:                                  ; ('secret', 140, 0)
     .byte 128                              ; PH_RING
     .faraddr 0
     .faraddr 0
-    .word 937                         ; PH_NIDS
-    .faraddr ObjData_11 + 21134                ; PH_PSETS: pattern cell -> the sprite sets that name it (bit s)
+    .word 976                         ; PH_NIDS
+    .faraddr ObjData_11 + 25192                ; PH_PSETS: pattern cell -> the sprite sets that name it (bit s)
     .byte 0                               ; PH_RES: every cell resident (method R)
 .global ObjProfile_44
 ObjLists_44:
-    .faraddr ObjData_16 + 3796
-    .faraddr ObjData_16 + 3796
-    .faraddr ObjData_13 + 4032
-    .faraddr ObjData_13 + 4054
-    .faraddr ObjData_10 + 18734
-    .faraddr ObjData_10 + 18756
-    .faraddr ObjData_16 + 3818
-    .faraddr ObjData_16 + 3836
-    .faraddr ObjData_16 + 3854
-    .faraddr ObjData_16 + 3880
-    .faraddr ObjData_16 + 3902
-    .faraddr ObjData_16 + 3920
-    .faraddr ObjData_14 + 23828
-    .faraddr ObjData_16 + 3942
-    .faraddr ObjData_15 + 13242
-    .faraddr ObjData_16 + 3960
-    .faraddr ObjData_16 + 3982
-    .faraddr ObjData_16 + 4004
-    .faraddr ObjData_16 + 4026
-    .faraddr ObjData_14 + 23828
-    .faraddr ObjData_16 + 3942
-    .faraddr ObjData_16 + 4052
-    .faraddr ObjData_12 + 3702
-    .faraddr ObjData_16 + 3818
-    .faraddr ObjData_08 + 4338
-    .faraddr ObjData_16 + 4074
-    .faraddr ObjData_16 + 4096
-    .faraddr ObjData_16 + 3902
-    .faraddr ObjData_16 + 4118
-    .faraddr ObjData_16 + 4140
-    .faraddr ObjData_16 + 4162
-    .faraddr ObjData_16 + 3818
-    .faraddr ObjData_16 + 4180
-    .faraddr ObjData_16 + 4198
-    .faraddr ObjData_16 + 4220
-    .faraddr ObjData_16 + 3902
-    .faraddr ObjData_16 + 4238
-    .faraddr ObjData_07 + 4588
-    .faraddr ObjData_13 + 17740
-    .faraddr ObjData_15 + 6764
-    .faraddr ObjData_16 + 4256
-    .faraddr ObjData_10 + 27830
-    .faraddr ObjData_16 + 4282
-    .faraddr ObjData_16 + 4308
-    .faraddr ObjData_16 + 4334
-    .faraddr ObjData_16 + 4352
-    .faraddr ObjData_16 + 4370
-    .faraddr ObjData_16 + 4388
-    .faraddr ObjData_16 + 4406
-    .faraddr ObjData_08 + 4728
-    .faraddr ObjData_16 + 4424
-    .faraddr ObjData_16 + 4446
-    .faraddr ObjData_16 + 4468
-    .faraddr ObjData_16 + 4494
-    .faraddr ObjData_16 + 4520
-    .faraddr ObjData_16 + 4546
-    .faraddr ObjData_16 + 4572
-    .faraddr ObjData_16 + 4598
-    .faraddr ObjData_16 + 4624
-    .faraddr ObjData_16 + 4646
-    .faraddr ObjData_16 + 4672
-    .faraddr ObjData_16 + 4698
-    .faraddr ObjData_16 + 4724
-    .faraddr ObjData_16 + 4750
-    .faraddr ObjData_16 + 4776
-    .faraddr ObjData_16 + 4802
-    .faraddr ObjData_16 + 4828
-    .faraddr ObjData_16 + 4854
-    .faraddr ObjData_16 + 4880
-    .faraddr ObjData_16 + 4906
-    .faraddr ObjData_13 + 5152
-    .faraddr ObjData_07 + 4588
-    .faraddr ObjData_16 + 4406
-    .faraddr ObjData_16 + 4140
-    .faraddr ObjData_16 + 4198
-    .faraddr ObjData_16 + 4928
-    .faraddr ObjData_16 + 4970
-    .faraddr ObjData_16 + 5012
-    .faraddr ObjData_14 + 24938
-    .faraddr ObjData_16 + 5038
-    .faraddr ObjData_16 + 5064
-    .faraddr ObjData_16 + 5086
-    .faraddr ObjData_16 + 5112
-    .faraddr ObjData_16 + 5134
-    .faraddr ObjData_16 + 5164
-    .faraddr ObjData_16 + 5186
-    .faraddr ObjData_13 + 5454
-    .faraddr ObjData_16 + 5208
-    .faraddr ObjData_16 + 5230
-    .faraddr ObjData_16 + 5248
-    .faraddr ObjData_16 + 5230
-    .faraddr ObjData_16 + 5248
-    .faraddr ObjData_16 + 5266
-    .faraddr ObjData_16 + 5288
-    .faraddr ObjData_16 + 5310
-    .faraddr ObjData_16 + 5376
-    .faraddr ObjData_16 + 5390
+    .faraddr ObjData_07 + 18994
+    .faraddr ObjData_07 + 18994
+    .faraddr ObjData_07 + 19016
+    .faraddr ObjData_07 + 19038
+    .faraddr ObjData_13 + 7972
+    .faraddr ObjData_06 + 20382
+    .faraddr ObjData_16 + 11048
+    .faraddr ObjData_16 + 11066
+    .faraddr ObjData_16 + 11084
+    .faraddr ObjData_16 + 11110
+    .faraddr ObjData_16 + 11132
+    .faraddr ObjData_16 + 11150
+    .faraddr ObjData_16 + 11172
+    .faraddr ObjData_07 + 12378
+    .faraddr ObjData_07 + 12396
+    .faraddr ObjData_16 + 11194
+    .faraddr ObjData_16 + 11216
+    .faraddr ObjData_16 + 11238
+    .faraddr ObjData_11 + 4722
+    .faraddr ObjData_16 + 11172
+    .faraddr ObjData_07 + 12378
+    .faraddr ObjData_16 + 11260
+    .faraddr ObjData_16 + 11282
+    .faraddr ObjData_16 + 11048
+    .faraddr ObjData_08 + 4478
+    .faraddr ObjData_16 + 11304
+    .faraddr ObjData_16 + 11326
+    .faraddr ObjData_16 + 11132
+    .faraddr ObjData_16 + 11348
+    .faraddr ObjData_16 + 11370
+    .faraddr ObjData_16 + 11392
+    .faraddr ObjData_16 + 11048
+    .faraddr ObjData_16 + 11410
+    .faraddr ObjData_16 + 11428
+    .faraddr ObjData_16 + 11450
+    .faraddr ObjData_16 + 11132
+    .faraddr ObjData_16 + 11468
+    .faraddr ObjData_15 + 13664
+    .faraddr ObjData_13 + 22374
+    .faraddr ObjData_15 + 13690
+    .faraddr ObjData_16 + 11486
+    .faraddr ObjData_15 + 6768
+    .faraddr ObjData_16 + 11512
+    .faraddr ObjData_16 + 11538
+    .faraddr ObjData_16 + 11564
+    .faraddr ObjData_16 + 11582
+    .faraddr ObjData_16 + 11600
+    .faraddr ObjData_16 + 11618
+    .faraddr ObjData_16 + 11636
+    .faraddr ObjData_08 + 4868
+    .faraddr ObjData_16 + 11654
+    .faraddr ObjData_16 + 11676
+    .faraddr ObjData_16 + 11698
+    .faraddr ObjData_16 + 11724
+    .faraddr ObjData_16 + 11750
+    .faraddr ObjData_16 + 11776
+    .faraddr ObjData_16 + 11802
+    .faraddr ObjData_16 + 11828
+    .faraddr ObjData_16 + 11854
+    .faraddr ObjData_16 + 11876
+    .faraddr ObjData_16 + 11902
+    .faraddr ObjData_16 + 11928
+    .faraddr ObjData_16 + 11954
+    .faraddr ObjData_16 + 11980
+    .faraddr ObjData_16 + 12006
+    .faraddr ObjData_16 + 12032
+    .faraddr ObjData_16 + 12058
+    .faraddr ObjData_16 + 12084
+    .faraddr ObjData_16 + 12110
+    .faraddr ObjData_16 + 12136
+    .faraddr ObjData_13 + 9170
+    .faraddr ObjData_15 + 13664
+    .faraddr ObjData_16 + 11636
+    .faraddr ObjData_16 + 11370
+    .faraddr ObjData_16 + 11428
+    .faraddr ObjData_16 + 12158
+    .faraddr ObjData_16 + 12200
+    .faraddr ObjData_16 + 12242
+    .faraddr ObjData_16 + 12268
+    .faraddr ObjData_16 + 12290
+    .faraddr ObjData_16 + 12316
+    .faraddr ObjData_16 + 12338
+    .faraddr ObjData_16 + 12364
+    .faraddr ObjData_16 + 12386
+    .faraddr ObjData_16 + 12416
+    .faraddr ObjData_16 + 12438
+    .faraddr ObjData_13 + 9472
+    .faraddr ObjData_16 + 12460
+    .faraddr ObjData_16 + 12482
+    .faraddr ObjData_16 + 12500
+    .faraddr ObjData_16 + 12482
+    .faraddr ObjData_16 + 12500
+    .faraddr ObjData_16 + 12518
+    .faraddr ObjData_16 + 12540
+    .faraddr ObjData_16 + 12562
+    .faraddr ObjData_16 + 12628
+    .faraddr ObjData_16 + 12642
+    .faraddr ObjData_14 + 20384
+    .faraddr ObjData_14 + 20394
+    .faraddr ObjData_12 + 17054
+    .faraddr ObjData_16 + 12668
+    .faraddr ObjData_16 + 12686
+    .faraddr ObjData_16 + 12704
+    .faraddr ObjData_13 + 31092
+    .faraddr ObjData_09 + 7840
+    .faraddr ObjData_09 + 7854
+    .faraddr ObjData_16 + 12718
+    .faraddr ObjData_16 + 12732
+    .faraddr 0
+    .faraddr ObjData_16 + 12758
+    .faraddr ObjData_16 + 12812
     .faraddr 0
     .faraddr 0
     .faraddr 0
@@ -7838,11 +7852,6 @@ ObjLists_44:
     .faraddr 0
     .faraddr 0
     .faraddr 0
-    .faraddr ObjData_16 + 5416
-    .faraddr ObjData_16 + 5430
-    .faraddr 0
-    .faraddr ObjData_16 + 5456
-    .faraddr ObjData_16 + 5510
     .faraddr 0
     .faraddr 0
     .faraddr 0
@@ -7851,56 +7860,47 @@ ObjLists_44:
     .faraddr 0
     .faraddr 0
     .faraddr 0
+    .faraddr ObjData_16 + 12830
     .faraddr 0
     .faraddr 0
     .faraddr 0
     .faraddr 0
-    .faraddr 0
-    .faraddr 0
-    .faraddr 0
-    .faraddr 0
-    .faraddr 0
-    .faraddr ObjData_16 + 5528
-    .faraddr 0
-    .faraddr 0
-    .faraddr 0
-    .faraddr 0
-    .faraddr ObjData_15 + 14650
-    .faraddr ObjData_16 + 30064
-    .faraddr ObjData_16 + 30094
-    .faraddr ObjData_16 + 30128
-    .faraddr ObjData_16 + 30178
-    .faraddr ObjData_16 + 30228
-    .faraddr ObjData_16 + 30278
-    .faraddr ObjData_16 + 30324
-    .faraddr ObjData_16 + 30354
-    .faraddr ObjData_16 + 30388
-    .faraddr ObjData_16 + 30426
-    .faraddr ObjData_16 + 30464
-    .faraddr ObjData_16 + 30506
-    .faraddr ObjData_16 + 30544
-    .faraddr ObjData_16 + 30594
-    .faraddr ObjData_16 + 30644
-    .faraddr ObjData_16 + 30686
-    .faraddr ObjData_16 + 30736
-    .faraddr ObjData_16 + 30766
-    .faraddr ObjData_16 + 30800
-    .faraddr ObjData_16 + 30830
-    .faraddr ObjData_16 + 30864
-    .faraddr ObjData_16 + 30898
-    .faraddr ObjData_16 + 30944
-    .faraddr ObjData_16 + 30982
-    .faraddr ObjData_16 + 31028
-    .faraddr ObjData_16 + 31062
-    .faraddr ObjData_16 + 31096
-    .faraddr ObjData_16 + 31130
-    .faraddr ObjData_16 + 31172
-    .faraddr ObjData_16 + 31214
-    .faraddr ObjData_16 + 31240
-    .faraddr ObjData_16 + 31266
-    .faraddr ObjData_16 + 31266
-    .faraddr ObjData_16 + 31300
-    .faraddr ObjData_16 + 31330
+    .faraddr ObjData_16 + 12864
+    .faraddr ObjData_17 + 6118
+    .faraddr ObjData_17 + 6148
+    .faraddr ObjData_17 + 6182
+    .faraddr ObjData_17 + 6232
+    .faraddr ObjData_17 + 6282
+    .faraddr ObjData_17 + 6332
+    .faraddr ObjData_17 + 6378
+    .faraddr ObjData_17 + 6408
+    .faraddr ObjData_17 + 6442
+    .faraddr ObjData_17 + 6480
+    .faraddr ObjData_17 + 6518
+    .faraddr ObjData_17 + 6560
+    .faraddr ObjData_17 + 6598
+    .faraddr ObjData_17 + 6648
+    .faraddr ObjData_17 + 6698
+    .faraddr ObjData_17 + 6740
+    .faraddr ObjData_17 + 6790
+    .faraddr ObjData_17 + 6820
+    .faraddr ObjData_17 + 6854
+    .faraddr ObjData_17 + 6884
+    .faraddr ObjData_17 + 6918
+    .faraddr ObjData_17 + 6952
+    .faraddr ObjData_17 + 6998
+    .faraddr ObjData_17 + 7036
+    .faraddr ObjData_17 + 7082
+    .faraddr ObjData_17 + 7116
+    .faraddr ObjData_17 + 7150
+    .faraddr ObjData_17 + 7184
+    .faraddr ObjData_17 + 7226
+    .faraddr ObjData_17 + 7268
+    .faraddr ObjData_17 + 7294
+    .faraddr ObjData_17 + 7320
+    .faraddr ObjData_17 + 7320
+    .faraddr ObjData_17 + 7354
+    .faraddr ObjData_17 + 7384
 
 ObjProfile_45:                                  ; ('secret', 140, 1)
     .faraddr ObjData_00 + 13173
@@ -7912,8 +7912,8 @@ ObjProfile_45:                                  ; ('secret', 140, 1)
     .faraddr ObjData_02 + 29246
     .faraddr ObjData_02 + 29301
     .faraddr ObjData_03 + 0
-    .faraddr ObjData_17 + 0                ; PH_CELLS: local id - 1 -> global id (words)
-    .faraddr ObjData_17 + 1742                ; PH_INIT: pattern cell, local id; $FFFF
+    .faraddr ObjData_17 + 7410                ; PH_CELLS: local id - 1 -> global id (words)
+    .faraddr ObjData_17 + 9228                ; PH_INIT: pattern cell, local id; $FFFF
     .faraddr ObjLists_45
     .byte 169                               ; PH_NLISTS
     .byte 0                               ; PH_NPIN
@@ -7921,108 +7921,121 @@ ObjProfile_45:                                  ; ('secret', 140, 1)
     .byte 128                              ; PH_RING
     .faraddr 0
     .faraddr 0
-    .word 870                         ; PH_NIDS
-    .faraddr ObjData_11 + 29356                ; PH_PSETS: pattern cell -> the sprite sets that name it (bit s)
+    .word 908                         ; PH_NIDS
+    .faraddr ObjData_12 + 1902                ; PH_PSETS: pattern cell -> the sprite sets that name it (bit s)
     .byte 0                               ; PH_RES: every cell resident (method R)
 .global ObjProfile_45
 ObjLists_45:
-    .faraddr ObjData_16 + 8862
-    .faraddr ObjData_16 + 8862
-    .faraddr ObjData_16 + 8876
-    .faraddr ObjData_16 + 8894
-    .faraddr ObjData_16 + 8912
-    .faraddr ObjData_16 + 8926
-    .faraddr ObjData_16 + 8940
-    .faraddr ObjData_16 + 8954
-    .faraddr ObjData_16 + 8968
-    .faraddr ObjData_16 + 8982
-    .faraddr ObjData_16 + 8996
-    .faraddr ObjData_16 + 9014
-    .faraddr ObjData_07 + 25928
-    .faraddr ObjData_07 + 11252
-    .faraddr ObjData_16 + 9032
-    .faraddr ObjData_16 + 9050
-    .faraddr ObjData_16 + 9068
-    .faraddr ObjData_16 + 9086
-    .faraddr ObjData_16 + 9100
-    .faraddr ObjData_16 + 9114
-    .faraddr ObjData_16 + 9132
-    .faraddr ObjData_16 + 9150
-    .faraddr ObjData_11 + 9130
-    .faraddr ObjData_16 + 9168
-    .faraddr ObjData_16 + 9182
-    .faraddr ObjData_15 + 13228
-    .faraddr ObjData_09 + 27044
-    .faraddr ObjData_16 + 9200
-    .faraddr ObjData_16 + 9214
-    .faraddr ObjData_16 + 9236
-    .faraddr ObjData_16 + 9254
-    .faraddr ObjData_16 + 9272
-    .faraddr ObjData_07 + 26186
-    .faraddr ObjData_16 + 9286
-    .faraddr ObjData_16 + 9304
-    .faraddr ObjData_16 + 9322
-    .faraddr ObjData_16 + 9340
-    .faraddr ObjData_16 + 9366
-    .faraddr ObjData_14 + 18622
-    .faraddr ObjData_16 + 9384
-    .faraddr ObjData_11 + 26488
-    .faraddr ObjData_16 + 9394
-    .faraddr ObjData_12 + 12612
-    .faraddr ObjData_16 + 9408
-    .faraddr ObjData_16 + 9422
-    .faraddr ObjData_16 + 9448
-    .faraddr ObjData_16 + 9462
-    .faraddr ObjData_16 + 9476
-    .faraddr ObjData_16 + 9490
-    .faraddr ObjData_16 + 9508
-    .faraddr ObjData_16 + 9530
-    .faraddr ObjData_09 + 5376
-    .faraddr ObjData_16 + 9322
-    .faraddr ObjData_16 + 9552
-    .faraddr ObjData_16 + 9574
-    .faraddr ObjData_16 + 9596
-    .faraddr ObjData_16 + 9618
-    .faraddr ObjData_16 + 9632
-    .faraddr ObjData_16 + 9646
-    .faraddr ObjData_16 + 9656
-    .faraddr ObjData_16 + 9690
-    .faraddr ObjData_14 + 18926
-    .faraddr ObjData_14 + 18936
-    .faraddr ObjData_16 + 9704
-    .faraddr ObjData_16 + 9714
-    .faraddr ObjData_16 + 9736
-    .faraddr ObjData_16 + 9758
-    .faraddr ObjData_16 + 9780
-    .faraddr ObjData_16 + 9802
-    .faraddr ObjData_16 + 9824
-    .faraddr ObjData_16 + 9838
-    .faraddr ObjData_16 + 9838
-    .faraddr ObjData_16 + 9864
-    .faraddr ObjData_16 + 9236
-    .faraddr ObjData_16 + 9286
-    .faraddr ObjData_16 + 9864
-    .faraddr ObjData_16 + 9926
-    .faraddr ObjData_16 + 9864
-    .faraddr ObjData_16 + 9864
-    .faraddr ObjData_16 + 9864
-    .faraddr ObjData_16 + 9864
-    .faraddr ObjData_16 + 9864
-    .faraddr ObjData_16 + 9864
-    .faraddr ObjData_16 + 9992
-    .faraddr ObjData_16 + 10030
-    .faraddr ObjData_16 + 9864
-    .faraddr ObjData_16 + 9864
-    .faraddr ObjData_16 + 9864
-    .faraddr ObjData_16 + 9864
-    .faraddr ObjData_16 + 9864
-    .faraddr ObjData_16 + 9864
-    .faraddr ObjData_16 + 9864
-    .faraddr ObjData_16 + 9864
-    .faraddr ObjData_16 + 9864
-    .faraddr ObjData_16 + 10096
-    .faraddr ObjData_16 + 9864
-    .faraddr ObjData_16 + 10162
+    .faraddr ObjData_07 + 12050
+    .faraddr ObjData_07 + 12050
+    .faraddr ObjData_16 + 16354
+    .faraddr ObjData_16 + 16372
+    .faraddr ObjData_16 + 16390
+    .faraddr ObjData_16 + 16404
+    .faraddr ObjData_16 + 16418
+    .faraddr ObjData_16 + 16432
+    .faraddr ObjData_16 + 16446
+    .faraddr ObjData_16 + 16460
+    .faraddr ObjData_16 + 16474
+    .faraddr ObjData_16 + 16492
+    .faraddr ObjData_16 + 16510
+    .faraddr ObjData_08 + 29856
+    .faraddr ObjData_16 + 16528
+    .faraddr ObjData_16 + 16546
+    .faraddr ObjData_16 + 16564
+    .faraddr ObjData_16 + 16582
+    .faraddr ObjData_16 + 16596
+    .faraddr ObjData_16 + 16610
+    .faraddr ObjData_16 + 16628
+    .faraddr ObjData_16 + 16646
+    .faraddr ObjData_16 + 16664
+    .faraddr ObjData_16 + 16678
+    .faraddr ObjData_16 + 16692
+    .faraddr ObjData_07 + 27612
+    .faraddr ObjData_16 + 16710
+    .faraddr ObjData_16 + 16724
+    .faraddr ObjData_16 + 16738
+    .faraddr ObjData_16 + 16760
+    .faraddr ObjData_16 + 16778
+    .faraddr ObjData_16 + 16796
+    .faraddr ObjData_15 + 6412
+    .faraddr ObjData_10 + 19618
+    .faraddr ObjData_10 + 19636
+    .faraddr ObjData_08 + 20980
+    .faraddr ObjData_16 + 16810
+    .faraddr ObjData_14 + 30230
+    .faraddr ObjData_14 + 24570
+    .faraddr ObjData_16 + 16836
+    .faraddr ObjData_11 + 30650
+    .faraddr ObjData_16 + 16846
+    .faraddr ObjData_16 + 16860
+    .faraddr ObjData_16 + 16874
+    .faraddr ObjData_07 + 5138
+    .faraddr ObjData_16 + 16888
+    .faraddr ObjData_10 + 28706
+    .faraddr ObjData_10 + 28720
+    .faraddr ObjData_15 + 6688
+    .faraddr ObjData_16 + 16902
+    .faraddr ObjData_16 + 16924
+    .faraddr ObjData_14 + 19158
+    .faraddr ObjData_08 + 20980
+    .faraddr ObjData_16 + 16946
+    .faraddr ObjData_16 + 16968
+    .faraddr ObjData_16 + 16990
+    .faraddr ObjData_16 + 17012
+    .faraddr ObjData_16 + 17026
+    .faraddr ObjData_16 + 17040
+    .faraddr ObjData_16 + 17050
+    .faraddr ObjData_16 + 17084
+    .faraddr ObjData_14 + 24914
+    .faraddr ObjData_14 + 24924
+    .faraddr ObjData_16 + 17098
+    .faraddr ObjData_16 + 17108
+    .faraddr ObjData_16 + 17130
+    .faraddr ObjData_16 + 17152
+    .faraddr ObjData_16 + 17174
+    .faraddr ObjData_16 + 17196
+    .faraddr ObjData_16 + 17218
+    .faraddr ObjData_16 + 17232
+    .faraddr ObjData_16 + 17232
+    .faraddr ObjData_16 + 17258
+    .faraddr ObjData_16 + 16760
+    .faraddr ObjData_10 + 19618
+    .faraddr ObjData_16 + 17258
+    .faraddr ObjData_16 + 17320
+    .faraddr ObjData_16 + 17258
+    .faraddr ObjData_16 + 17258
+    .faraddr ObjData_16 + 17258
+    .faraddr ObjData_16 + 17258
+    .faraddr ObjData_16 + 17258
+    .faraddr ObjData_16 + 17258
+    .faraddr ObjData_16 + 17386
+    .faraddr ObjData_14 + 13454
+    .faraddr ObjData_16 + 17258
+    .faraddr ObjData_16 + 17258
+    .faraddr ObjData_16 + 17258
+    .faraddr ObjData_16 + 17258
+    .faraddr ObjData_16 + 17258
+    .faraddr ObjData_16 + 17258
+    .faraddr ObjData_16 + 17258
+    .faraddr ObjData_16 + 17258
+    .faraddr ObjData_16 + 17258
+    .faraddr ObjData_16 + 17424
+    .faraddr ObjData_16 + 17258
+    .faraddr ObjData_16 + 17490
+    .faraddr ObjData_14 + 25326
+    .faraddr ObjData_14 + 25336
+    .faraddr ObjData_16 + 17556
+    .faraddr ObjData_16 + 17566
+    .faraddr ObjData_16 + 17584
+    .faraddr ObjData_16 + 17602
+    .faraddr ObjData_09 + 14942
+    .faraddr ObjData_09 + 14956
+    .faraddr ObjData_11 + 6022
+    .faraddr ObjData_16 + 17258
+    .faraddr ObjData_16 + 17258
+    .faraddr 0
+    .faraddr ObjData_16 + 17616
     .faraddr 0
     .faraddr 0
     .faraddr 0
@@ -8032,10 +8045,6 @@ ObjLists_45:
     .faraddr 0
     .faraddr 0
     .faraddr 0
-    .faraddr ObjData_16 + 9864
-    .faraddr ObjData_16 + 9864
-    .faraddr 0
-    .faraddr ObjData_16 + 10228
     .faraddr 0
     .faraddr 0
     .faraddr 0
@@ -8045,56 +8054,47 @@ ObjLists_45:
     .faraddr 0
     .faraddr 0
     .faraddr 0
+    .faraddr ObjData_16 + 17682
     .faraddr 0
     .faraddr 0
     .faraddr 0
     .faraddr 0
-    .faraddr 0
-    .faraddr 0
-    .faraddr 0
-    .faraddr 0
-    .faraddr 0
-    .faraddr ObjData_16 + 10294
-    .faraddr 0
-    .faraddr 0
-    .faraddr 0
-    .faraddr 0
-    .faraddr ObjData_16 + 10328
-    .faraddr ObjData_17 + 2892
-    .faraddr ObjData_17 + 2922
-    .faraddr ObjData_17 + 2956
-    .faraddr ObjData_17 + 3006
-    .faraddr ObjData_17 + 3056
-    .faraddr ObjData_17 + 3106
-    .faraddr ObjData_17 + 3152
-    .faraddr ObjData_17 + 3182
-    .faraddr ObjData_17 + 3216
-    .faraddr ObjData_17 + 3254
-    .faraddr ObjData_17 + 3292
-    .faraddr ObjData_17 + 3334
-    .faraddr ObjData_17 + 3372
-    .faraddr ObjData_17 + 3422
-    .faraddr ObjData_17 + 3472
-    .faraddr ObjData_17 + 3514
-    .faraddr ObjData_17 + 3564
-    .faraddr ObjData_17 + 3594
-    .faraddr ObjData_17 + 3628
-    .faraddr ObjData_17 + 3658
-    .faraddr ObjData_17 + 3692
-    .faraddr ObjData_17 + 3726
-    .faraddr ObjData_17 + 3772
-    .faraddr ObjData_17 + 3810
-    .faraddr ObjData_17 + 3856
-    .faraddr ObjData_17 + 3890
-    .faraddr ObjData_17 + 3924
-    .faraddr ObjData_17 + 3958
-    .faraddr ObjData_17 + 4000
-    .faraddr ObjData_17 + 4042
-    .faraddr ObjData_17 + 4068
-    .faraddr ObjData_17 + 4094
-    .faraddr ObjData_17 + 4094
-    .faraddr ObjData_17 + 4128
-    .faraddr ObjData_17 + 4158
+    .faraddr ObjData_16 + 17716
+    .faraddr ObjData_17 + 10458
+    .faraddr ObjData_17 + 10488
+    .faraddr ObjData_17 + 10522
+    .faraddr ObjData_17 + 10572
+    .faraddr ObjData_17 + 10622
+    .faraddr ObjData_17 + 10672
+    .faraddr ObjData_17 + 10718
+    .faraddr ObjData_17 + 10748
+    .faraddr ObjData_17 + 10782
+    .faraddr ObjData_17 + 10820
+    .faraddr ObjData_17 + 10858
+    .faraddr ObjData_17 + 10900
+    .faraddr ObjData_17 + 10938
+    .faraddr ObjData_17 + 10988
+    .faraddr ObjData_17 + 11038
+    .faraddr ObjData_17 + 11080
+    .faraddr ObjData_17 + 11130
+    .faraddr ObjData_17 + 11160
+    .faraddr ObjData_17 + 11194
+    .faraddr ObjData_17 + 11224
+    .faraddr ObjData_17 + 11258
+    .faraddr ObjData_17 + 11292
+    .faraddr ObjData_17 + 11338
+    .faraddr ObjData_17 + 11376
+    .faraddr ObjData_17 + 11422
+    .faraddr ObjData_17 + 6820
+    .faraddr ObjData_17 + 11456
+    .faraddr ObjData_17 + 11490
+    .faraddr ObjData_17 + 11532
+    .faraddr ObjData_17 + 11574
+    .faraddr ObjData_17 + 11600
+    .faraddr ObjData_17 + 11626
+    .faraddr ObjData_17 + 11626
+    .faraddr ObjData_17 + 11660
+    .faraddr ObjData_17 + 11690
 
 ObjProfile_46:                                  ; ('secret', 142, 0)
     .faraddr ObjData_00 + 0
@@ -8106,8 +8106,8 @@ ObjProfile_46:                                  ; ('secret', 142, 0)
     .faraddr ObjData_00 + 10655
     .faraddr ObjData_03 + 20469
     .faraddr ObjData_00 + 10655
-    .faraddr ObjData_17 + 4184                ; PH_CELLS: local id - 1 -> global id (words)
-    .faraddr ObjData_17 + 5380                ; PH_INIT: pattern cell, local id; $FFFF
+    .faraddr ObjData_17 + 11716                ; PH_CELLS: local id - 1 -> global id (words)
+    .faraddr ObjData_17 + 12990                ; PH_INIT: pattern cell, local id; $FFFF
     .faraddr ObjLists_46
     .byte 130                               ; PH_NLISTS
     .byte 0                               ; PH_NPIN
@@ -8115,108 +8115,122 @@ ObjProfile_46:                                  ; ('secret', 142, 0)
     .byte 128                              ; PH_RING
     .faraddr 0
     .faraddr 0
-    .word 597                         ; PH_NIDS
-    .faraddr ObjData_17 + 8216                ; PH_PSETS: pattern cell -> the sprite sets that name it (bit s)
+    .word 636                         ; PH_NIDS
+    .faraddr ObjData_17 + 16046                ; PH_PSETS: pattern cell -> the sprite sets that name it (bit s)
     .byte 0                               ; PH_RES: every cell resident (method R)
 .global ObjProfile_46
 ObjLists_46:
-    .faraddr ObjData_08 + 3388
-    .faraddr ObjData_08 + 3388
-    .faraddr ObjData_17 + 6422
-    .faraddr ObjData_06 + 19890
-    .faraddr ObjData_06 + 19912
-    .faraddr ObjData_06 + 19934
-    .faraddr ObjData_17 + 6444
-    .faraddr ObjData_09 + 19082
-    .faraddr ObjData_12 + 28478
-    .faraddr ObjData_17 + 6462
-    .faraddr ObjData_17 + 6484
-    .faraddr ObjData_17 + 6502
-    .faraddr ObjData_07 + 3918
-    .faraddr ObjData_17 + 6524
-    .faraddr ObjData_09 + 19202
-    .faraddr ObjData_07 + 17818
-    .faraddr ObjData_17 + 6542
-    .faraddr ObjData_17 + 6564
-    .faraddr ObjData_17 + 6586
-    .faraddr ObjData_07 + 3918
-    .faraddr ObjData_17 + 6524
-    .faraddr ObjData_17 + 6612
-    .faraddr ObjData_17 + 6634
-    .faraddr ObjData_17 + 6444
-    .faraddr ObjData_17 + 6656
-    .faraddr ObjData_17 + 6678
-    .faraddr ObjData_17 + 6700
-    .faraddr ObjData_17 + 6484
-    .faraddr ObjData_17 + 6722
-    .faraddr ObjData_17 + 6744
-    .faraddr ObjData_17 + 6766
-    .faraddr ObjData_17 + 6444
-    .faraddr ObjData_17 + 6784
-    .faraddr ObjData_17 + 6802
-    .faraddr ObjData_17 + 6824
-    .faraddr ObjData_17 + 6484
-    .faraddr ObjData_17 + 6842
-    .faraddr ObjData_08 + 20168
-    .faraddr ObjData_17 + 6860
-    .faraddr ObjData_17 + 6886
-    .faraddr ObjData_06 + 29152
-    .faraddr ObjData_17 + 6912
-    .faraddr ObjData_17 + 6938
-    .faraddr ObjData_17 + 6964
-    .faraddr ObjData_17 + 6990
-    .faraddr ObjData_17 + 7008
-    .faraddr ObjData_17 + 7026
-    .faraddr ObjData_17 + 7044
-    .faraddr ObjData_07 + 26348
-    .faraddr ObjData_09 + 19728
-    .faraddr ObjData_17 + 7062
-    .faraddr ObjData_17 + 7084
-    .faraddr ObjData_17 + 7106
-    .faraddr ObjData_17 + 7132
-    .faraddr ObjData_17 + 7158
-    .faraddr ObjData_17 + 7184
-    .faraddr ObjData_17 + 7210
-    .faraddr ObjData_17 + 7236
-    .faraddr ObjData_17 + 7262
-    .faraddr ObjData_17 + 7284
-    .faraddr ObjData_17 + 7310
-    .faraddr ObjData_17 + 7336
-    .faraddr ObjData_17 + 7362
-    .faraddr ObjData_17 + 7388
-    .faraddr ObjData_17 + 7414
-    .faraddr ObjData_17 + 7440
-    .faraddr ObjData_17 + 7466
-    .faraddr ObjData_17 + 7492
-    .faraddr ObjData_17 + 7518
-    .faraddr ObjData_17 + 7544
-    .faraddr ObjData_17 + 7566
-    .faraddr ObjData_08 + 20168
-    .faraddr ObjData_07 + 26348
-    .faraddr ObjData_17 + 6744
-    .faraddr ObjData_17 + 6802
-    .faraddr ObjData_17 + 7588
-    .faraddr ObjData_17 + 7630
-    .faraddr ObjData_17 + 7672
-    .faraddr ObjData_07 + 5256
-    .faraddr ObjData_17 + 7698
-    .faraddr ObjData_17 + 7724
-    .faraddr ObjData_17 + 7746
-    .faraddr ObjData_17 + 7772
-    .faraddr ObjData_17 + 7794
-    .faraddr ObjData_17 + 7824
-    .faraddr ObjData_13 + 5152
-    .faraddr ObjData_13 + 5174
-    .faraddr ObjData_17 + 7846
-    .faraddr ObjData_17 + 7868
-    .faraddr ObjData_09 + 20592
-    .faraddr ObjData_17 + 7868
-    .faraddr ObjData_09 + 20592
-    .faraddr ObjData_17 + 7886
-    .faraddr ObjData_17 + 7908
-    .faraddr ObjData_17 + 7930
-    .faraddr ObjData_17 + 7996
-    .faraddr ObjData_17 + 8010
+    .faraddr ObjData_08 + 3546
+    .faraddr ObjData_08 + 3546
+    .faraddr ObjData_11 + 4218
+    .faraddr ObjData_09 + 20776
+    .faraddr ObjData_09 + 20798
+    .faraddr ObjData_09 + 20820
+    .faraddr ObjData_17 + 14112
+    .faraddr ObjData_17 + 14130
+    .faraddr ObjData_17 + 14148
+    .faraddr ObjData_17 + 14174
+    .faraddr ObjData_17 + 14196
+    .faraddr ObjData_17 + 14214
+    .faraddr ObjData_17 + 14236
+    .faraddr ObjData_15 + 26590
+    .faraddr ObjData_17 + 14258
+    .faraddr ObjData_08 + 20526
+    .faraddr ObjData_17 + 14276
+    .faraddr ObjData_17 + 14298
+    .faraddr ObjData_17 + 14320
+    .faraddr ObjData_17 + 14236
+    .faraddr ObjData_15 + 26590
+    .faraddr ObjData_17 + 14346
+    .faraddr ObjData_10 + 19428
+    .faraddr ObjData_17 + 14112
+    .faraddr ObjData_10 + 19450
+    .faraddr ObjData_17 + 14368
+    .faraddr ObjData_17 + 14390
+    .faraddr ObjData_17 + 14196
+    .faraddr ObjData_17 + 14412
+    .faraddr ObjData_17 + 14434
+    .faraddr ObjData_17 + 14456
+    .faraddr ObjData_17 + 14112
+    .faraddr ObjData_17 + 14474
+    .faraddr ObjData_17 + 14492
+    .faraddr ObjData_17 + 14514
+    .faraddr ObjData_17 + 14196
+    .faraddr ObjData_17 + 14532
+    .faraddr ObjData_17 + 14550
+    .faraddr ObjData_17 + 14576
+    .faraddr ObjData_17 + 14602
+    .faraddr ObjData_06 + 29654
+    .faraddr ObjData_17 + 14628
+    .faraddr ObjData_17 + 14654
+    .faraddr ObjData_17 + 14680
+    .faraddr ObjData_17 + 14706
+    .faraddr ObjData_17 + 14724
+    .faraddr ObjData_17 + 14742
+    .faraddr ObjData_17 + 14760
+    .faraddr ObjData_17 + 14778
+    .faraddr ObjData_17 + 14796
+    .faraddr ObjData_17 + 14814
+    .faraddr ObjData_17 + 14836
+    .faraddr ObjData_17 + 14858
+    .faraddr ObjData_17 + 14884
+    .faraddr ObjData_17 + 14910
+    .faraddr ObjData_17 + 14936
+    .faraddr ObjData_17 + 14962
+    .faraddr ObjData_17 + 14988
+    .faraddr ObjData_17 + 15014
+    .faraddr ObjData_17 + 15036
+    .faraddr ObjData_17 + 15062
+    .faraddr ObjData_17 + 15088
+    .faraddr ObjData_17 + 15114
+    .faraddr ObjData_17 + 15140
+    .faraddr ObjData_17 + 15166
+    .faraddr ObjData_17 + 15192
+    .faraddr ObjData_17 + 15218
+    .faraddr ObjData_17 + 15244
+    .faraddr ObjData_17 + 15270
+    .faraddr ObjData_17 + 15296
+    .faraddr ObjData_11 + 5424
+    .faraddr ObjData_17 + 14550
+    .faraddr ObjData_17 + 14778
+    .faraddr ObjData_17 + 14434
+    .faraddr ObjData_17 + 14492
+    .faraddr ObjData_17 + 15318
+    .faraddr ObjData_17 + 15360
+    .faraddr ObjData_17 + 15402
+    .faraddr ObjData_17 + 15428
+    .faraddr ObjData_17 + 15450
+    .faraddr ObjData_17 + 15476
+    .faraddr ObjData_17 + 15498
+    .faraddr ObjData_17 + 15524
+    .faraddr ObjData_17 + 15546
+    .faraddr ObjData_17 + 15576
+    .faraddr ObjData_13 + 9170
+    .faraddr ObjData_11 + 5726
+    .faraddr ObjData_17 + 15598
+    .faraddr ObjData_17 + 15620
+    .faraddr ObjData_17 + 15638
+    .faraddr ObjData_17 + 15620
+    .faraddr ObjData_17 + 15638
+    .faraddr ObjData_17 + 15656
+    .faraddr ObjData_17 + 15678
+    .faraddr ObjData_17 + 15700
+    .faraddr ObjData_17 + 15766
+    .faraddr ObjData_17 + 15780
+    .faraddr ObjData_09 + 14868
+    .faraddr ObjData_17 + 15806
+    .faraddr ObjData_13 + 16480
+    .faraddr ObjData_17 + 15816
+    .faraddr ObjData_17 + 15834
+    .faraddr ObjData_17 + 15852
+    .faraddr ObjData_14 + 25396
+    .faraddr ObjData_14 + 25410
+    .faraddr ObjData_16 + 31744
+    .faraddr ObjData_17 + 15866
+    .faraddr ObjData_17 + 15880
+    .faraddr 0
+    .faraddr ObjData_17 + 15906
+    .faraddr ObjData_17 + 15960
     .faraddr 0
     .faraddr 0
     .faraddr 0
@@ -8226,11 +8240,6 @@ ObjLists_46:
     .faraddr 0
     .faraddr 0
     .faraddr 0
-    .faraddr ObjData_17 + 8036
-    .faraddr ObjData_17 + 8050
-    .faraddr 0
-    .faraddr ObjData_17 + 8076
-    .faraddr ObjData_17 + 8130
     .faraddr 0
     .faraddr 0
     .faraddr 0
@@ -8239,17 +8248,8 @@ ObjLists_46:
     .faraddr 0
     .faraddr 0
     .faraddr 0
-    .faraddr 0
-    .faraddr 0
-    .faraddr 0
-    .faraddr 0
-    .faraddr 0
-    .faraddr 0
-    .faraddr 0
-    .faraddr 0
-    .faraddr 0
-    .faraddr ObjData_17 + 8148
-    .faraddr ObjData_17 + 8182
+    .faraddr ObjData_17 + 15978
+    .faraddr ObjData_17 + 16012
 
 ObjProfile_47:                                  ; ('secret', 142, 1)
     .faraddr ObjData_00 + 13173
@@ -8261,8 +8261,8 @@ ObjProfile_47:                                  ; ('secret', 142, 1)
     .faraddr ObjData_00 + 10655
     .faraddr ObjData_03 + 20469
     .faraddr ObjData_00 + 10655
-    .faraddr ObjData_17 + 9240                ; PH_CELLS: local id - 1 -> global id (words)
-    .faraddr ObjData_17 + 10294                ; PH_INIT: pattern cell, local id; $FFFF
+    .faraddr ObjData_17 + 17070                ; PH_CELLS: local id - 1 -> global id (words)
+    .faraddr ObjData_17 + 18200                ; PH_INIT: pattern cell, local id; $FFFF
     .faraddr ObjLists_47
     .byte 130                               ; PH_NLISTS
     .byte 0                               ; PH_NPIN
@@ -8270,108 +8270,121 @@ ObjProfile_47:                                  ; ('secret', 142, 1)
     .byte 128                              ; PH_RING
     .faraddr 0
     .faraddr 0
-    .word 526                         ; PH_NIDS
-    .faraddr ObjData_17 + 11354                ; PH_PSETS: pattern cell -> the sprite sets that name it (bit s)
+    .word 564                         ; PH_NIDS
+    .faraddr ObjData_17 + 20844                ; PH_PSETS: pattern cell -> the sprite sets that name it (bit s)
     .byte 0                               ; PH_RES: every cell resident (method R)
 .global ObjProfile_47
 ObjLists_47:
-    .faraddr ObjData_09 + 26422
-    .faraddr ObjData_09 + 26422
-    .faraddr ObjData_09 + 26436
-    .faraddr ObjData_09 + 26454
-    .faraddr ObjData_09 + 26472
-    .faraddr ObjData_09 + 26486
-    .faraddr ObjData_09 + 26500
-    .faraddr ObjData_09 + 26514
-    .faraddr ObjData_09 + 26528
-    .faraddr ObjData_09 + 26542
-    .faraddr ObjData_09 + 26556
-    .faraddr ObjData_09 + 26574
-    .faraddr ObjData_09 + 26592
-    .faraddr ObjData_08 + 28560
-    .faraddr ObjData_09 + 26610
-    .faraddr ObjData_09 + 26628
-    .faraddr ObjData_09 + 26646
-    .faraddr ObjData_09 + 26664
-    .faraddr ObjData_09 + 26678
-    .faraddr ObjData_09 + 26692
-    .faraddr ObjData_09 + 26710
-    .faraddr ObjData_09 + 26728
-    .faraddr ObjData_09 + 26746
-    .faraddr ObjData_09 + 26760
-    .faraddr ObjData_09 + 26774
-    .faraddr ObjData_09 + 26792
-    .faraddr ObjData_09 + 26806
-    .faraddr ObjData_09 + 26820
-    .faraddr ObjData_09 + 26834
-    .faraddr ObjData_09 + 26856
-    .faraddr ObjData_09 + 26874
-    .faraddr ObjData_09 + 26892
-    .faraddr ObjData_06 + 20164
-    .faraddr ObjData_07 + 25928
-    .faraddr ObjData_07 + 25946
-    .faraddr ObjData_09 + 26906
-    .faraddr ObjData_09 + 26924
-    .faraddr ObjData_09 + 26950
-    .faraddr ObjData_09 + 26968
-    .faraddr ObjData_09 + 26978
-    .faraddr ObjData_09 + 26988
-    .faraddr ObjData_09 + 27002
-    .faraddr ObjData_09 + 27016
-    .faraddr ObjData_09 + 12288
-    .faraddr ObjData_08 + 20116
-    .faraddr ObjData_09 + 27030
-    .faraddr ObjData_09 + 27044
-    .faraddr ObjData_09 + 27058
-    .faraddr ObjData_07 + 11510
-    .faraddr ObjData_09 + 27072
-    .faraddr ObjData_09 + 27094
-    .faraddr ObjData_09 + 27116
-    .faraddr ObjData_09 + 26906
-    .faraddr ObjData_09 + 27142
-    .faraddr ObjData_09 + 27164
-    .faraddr ObjData_09 + 27186
-    .faraddr ObjData_09 + 27208
-    .faraddr ObjData_09 + 27222
-    .faraddr ObjData_09 + 27236
-    .faraddr ObjData_09 + 27246
-    .faraddr ObjData_09 + 27280
-    .faraddr ObjData_09 + 27294
-    .faraddr ObjData_09 + 27304
-    .faraddr ObjData_09 + 27314
-    .faraddr ObjData_09 + 27324
-    .faraddr ObjData_09 + 27346
-    .faraddr ObjData_09 + 27368
-    .faraddr ObjData_09 + 27390
-    .faraddr ObjData_09 + 27412
-    .faraddr ObjData_09 + 27434
-    .faraddr ObjData_09 + 27448
-    .faraddr ObjData_09 + 27448
-    .faraddr ObjData_09 + 27474
-    .faraddr ObjData_09 + 26856
-    .faraddr ObjData_07 + 25928
-    .faraddr ObjData_09 + 27474
-    .faraddr ObjData_09 + 27536
-    .faraddr ObjData_09 + 27474
-    .faraddr ObjData_09 + 27474
-    .faraddr ObjData_09 + 27474
-    .faraddr ObjData_09 + 27474
-    .faraddr ObjData_09 + 27474
-    .faraddr ObjData_09 + 27474
-    .faraddr ObjData_09 + 27602
-    .faraddr ObjData_09 + 27640
-    .faraddr ObjData_09 + 27474
-    .faraddr ObjData_09 + 27474
-    .faraddr ObjData_09 + 27474
-    .faraddr ObjData_09 + 27474
-    .faraddr ObjData_09 + 27474
-    .faraddr ObjData_09 + 27474
-    .faraddr ObjData_09 + 27474
-    .faraddr ObjData_09 + 27474
-    .faraddr ObjData_09 + 27474
-    .faraddr ObjData_09 + 27706
-    .faraddr ObjData_09 + 27474
-    .faraddr ObjData_09 + 13080
+    .faraddr ObjData_16 + 4084
+    .faraddr ObjData_16 + 4084
+    .faraddr ObjData_17 + 19306
+    .faraddr ObjData_17 + 19324
+    .faraddr ObjData_17 + 19342
+    .faraddr ObjData_17 + 19356
+    .faraddr ObjData_17 + 19370
+    .faraddr ObjData_17 + 19384
+    .faraddr ObjData_17 + 19398
+    .faraddr ObjData_17 + 19412
+    .faraddr ObjData_17 + 19426
+    .faraddr ObjData_17 + 19444
+    .faraddr ObjData_17 + 19462
+    .faraddr ObjData_17 + 19480
+    .faraddr ObjData_17 + 19494
+    .faraddr ObjData_17 + 19512
+    .faraddr ObjData_17 + 19530
+    .faraddr ObjData_17 + 19548
+    .faraddr ObjData_17 + 19562
+    .faraddr ObjData_17 + 19576
+    .faraddr ObjData_17 + 19594
+    .faraddr ObjData_17 + 19612
+    .faraddr ObjData_17 + 19630
+    .faraddr ObjData_17 + 19644
+    .faraddr ObjData_17 + 19658
+    .faraddr ObjData_17 + 19676
+    .faraddr ObjData_17 + 19690
+    .faraddr ObjData_17 + 19704
+    .faraddr ObjData_17 + 19718
+    .faraddr ObjData_17 + 19740
+    .faraddr ObjData_17 + 19758
+    .faraddr ObjData_17 + 19776
+    .faraddr ObjData_17 + 19790
+    .faraddr ObjData_16 + 16510
+    .faraddr ObjData_17 + 19808
+    .faraddr ObjData_17 + 19826
+    .faraddr ObjData_17 + 19844
+    .faraddr ObjData_17 + 19870
+    .faraddr ObjData_17 + 19888
+    .faraddr ObjData_17 + 19898
+    .faraddr ObjData_13 + 640
+    .faraddr ObjData_17 + 19908
+    .faraddr ObjData_06 + 29468
+    .faraddr ObjData_06 + 29482
+    .faraddr ObjData_17 + 19922
+    .faraddr ObjData_17 + 19948
+    .faraddr ObjData_16 + 16710
+    .faraddr ObjData_17 + 19962
+    .faraddr ObjData_11 + 21268
+    .faraddr ObjData_17 + 19976
+    .faraddr ObjData_17 + 19998
+    .faraddr ObjData_17 + 14602
+    .faraddr ObjData_17 + 19826
+    .faraddr ObjData_17 + 20020
+    .faraddr ObjData_17 + 20042
+    .faraddr ObjData_17 + 20064
+    .faraddr ObjData_17 + 20086
+    .faraddr ObjData_17 + 20100
+    .faraddr ObjData_17 + 20114
+    .faraddr ObjData_17 + 20124
+    .faraddr ObjData_17 + 20158
+    .faraddr ObjData_17 + 20172
+    .faraddr ObjData_17 + 20182
+    .faraddr ObjData_17 + 20192
+    .faraddr ObjData_17 + 20202
+    .faraddr ObjData_17 + 20224
+    .faraddr ObjData_17 + 20246
+    .faraddr ObjData_17 + 20268
+    .faraddr ObjData_17 + 20290
+    .faraddr ObjData_17 + 20312
+    .faraddr ObjData_17 + 20326
+    .faraddr ObjData_17 + 20326
+    .faraddr ObjData_17 + 20352
+    .faraddr ObjData_17 + 19740
+    .faraddr ObjData_16 + 16510
+    .faraddr ObjData_17 + 20352
+    .faraddr ObjData_17 + 20414
+    .faraddr ObjData_17 + 20352
+    .faraddr ObjData_17 + 20352
+    .faraddr ObjData_17 + 20352
+    .faraddr ObjData_17 + 20352
+    .faraddr ObjData_17 + 20352
+    .faraddr ObjData_17 + 20352
+    .faraddr ObjData_17 + 20480
+    .faraddr ObjData_17 + 20518
+    .faraddr ObjData_17 + 20352
+    .faraddr ObjData_17 + 20352
+    .faraddr ObjData_17 + 20352
+    .faraddr ObjData_17 + 20352
+    .faraddr ObjData_17 + 20352
+    .faraddr ObjData_17 + 20352
+    .faraddr ObjData_17 + 20352
+    .faraddr ObjData_17 + 20352
+    .faraddr ObjData_17 + 20352
+    .faraddr ObjData_17 + 20584
+    .faraddr ObjData_17 + 20352
+    .faraddr ObjData_17 + 20650
+    .faraddr ObjData_17 + 20716
+    .faraddr ObjData_17 + 20726
+    .faraddr ObjData_17 + 20736
+    .faraddr ObjData_17 + 20746
+    .faraddr ObjData_17 + 20764
+    .faraddr ObjData_17 + 20782
+    .faraddr ObjData_17 + 20796
+    .faraddr ObjData_11 + 13628
+    .faraddr ObjData_06 + 30456
+    .faraddr ObjData_17 + 20352
+    .faraddr ObjData_17 + 20352
+    .faraddr 0
+    .faraddr ObjData_13 + 16282
     .faraddr 0
     .faraddr 0
     .faraddr 0
@@ -8381,10 +8394,6 @@ ObjLists_47:
     .faraddr 0
     .faraddr 0
     .faraddr 0
-    .faraddr ObjData_09 + 27474
-    .faraddr ObjData_09 + 27474
-    .faraddr 0
-    .faraddr ObjData_09 + 27772
     .faraddr 0
     .faraddr 0
     .faraddr 0
@@ -8394,17 +8403,8 @@ ObjLists_47:
     .faraddr 0
     .faraddr 0
     .faraddr 0
-    .faraddr 0
-    .faraddr 0
-    .faraddr 0
-    .faraddr 0
-    .faraddr 0
-    .faraddr 0
-    .faraddr 0
-    .faraddr 0
-    .faraddr 0
-    .faraddr ObjData_17 + 8148
-    .faraddr ObjData_17 + 11320
+    .faraddr ObjData_17 + 15978
+    .faraddr ObjData_17 + 20810
 
 ObjProfile_48:                                  ; ('scene', 0, 0)
     .faraddr ObjData_00 + 0
@@ -8416,8 +8416,8 @@ ObjProfile_48:                                  ; ('scene', 0, 0)
     .faraddr ObjData_00 + 10655
     .faraddr ObjData_00 + 10655
     .faraddr ObjData_00 + 10655
-    .faraddr ObjData_17 + 12378                ; PH_CELLS: local id - 1 -> global id (words)
-    .faraddr ObjData_17 + 13032                ; PH_INIT: pattern cell, local id; $FFFF
+    .faraddr ObjData_17 + 21868                ; PH_CELLS: local id - 1 -> global id (words)
+    .faraddr ObjData_17 + 22522                ; PH_INIT: pattern cell, local id; $FFFF
     .faraddr 0
     .byte 0                               ; PH_NLISTS
     .byte 0                               ; PH_NPIN
@@ -8426,7 +8426,7 @@ ObjProfile_48:                                  ; ('scene', 0, 0)
     .faraddr 0
     .faraddr 0
     .word 326                         ; PH_NIDS
-    .faraddr ObjData_17 + 14338                ; PH_PSETS: pattern cell -> the sprite sets that name it (bit s)
+    .faraddr ObjData_17 + 23828                ; PH_PSETS: pattern cell -> the sprite sets that name it (bit s)
     .byte 0                               ; PH_RES: every cell resident (method R)
 .global ObjProfile_48
 
@@ -8440,8 +8440,8 @@ ObjProfile_49:                                  ; ('scene', 1, 0)
     .faraddr ObjData_00 + 10655
     .faraddr ObjData_00 + 10655
     .faraddr ObjData_00 + 10655
-    .faraddr ObjData_17 + 15362                ; PH_CELLS: local id - 1 -> global id (words)
-    .faraddr ObjData_17 + 16032                ; PH_INIT: pattern cell, local id; $FFFF
+    .faraddr ObjData_17 + 24852                ; PH_CELLS: local id - 1 -> global id (words)
+    .faraddr ObjData_17 + 25522                ; PH_INIT: pattern cell, local id; $FFFF
     .faraddr 0
     .byte 0                               ; PH_NLISTS
     .byte 0                               ; PH_NPIN
@@ -8450,7 +8450,7 @@ ObjProfile_49:                                  ; ('scene', 1, 0)
     .faraddr 0
     .faraddr 0
     .word 334                         ; PH_NIDS
-    .faraddr ObjData_17 + 17370                ; PH_PSETS: pattern cell -> the sprite sets that name it (bit s)
+    .faraddr ObjData_17 + 26860                ; PH_PSETS: pattern cell -> the sprite sets that name it (bit s)
     .byte 0                               ; PH_RES: every cell resident (method R)
 .global ObjProfile_49
 
@@ -8464,8 +8464,8 @@ ObjProfile_50:                                  ; ('scene', 2, 0)
     .faraddr ObjData_00 + 10655
     .faraddr ObjData_00 + 10655
     .faraddr ObjData_00 + 10655
-    .faraddr ObjData_17 + 18394                ; PH_CELLS: local id - 1 -> global id (words)
-    .faraddr ObjData_17 + 19202                ; PH_INIT: pattern cell, local id; $FFFF
+    .faraddr ObjData_17 + 27884                ; PH_CELLS: local id - 1 -> global id (words)
+    .faraddr ObjData_17 + 28692                ; PH_INIT: pattern cell, local id; $FFFF
     .faraddr 0
     .byte 0                               ; PH_NLISTS
     .byte 0                               ; PH_NPIN
@@ -8474,7 +8474,7 @@ ObjProfile_50:                                  ; ('scene', 2, 0)
     .faraddr 0
     .faraddr 0
     .word 403                         ; PH_NIDS
-    .faraddr ObjData_17 + 20844                ; PH_PSETS: pattern cell -> the sprite sets that name it (bit s)
+    .faraddr ObjData_17 + 30334                ; PH_PSETS: pattern cell -> the sprite sets that name it (bit s)
     .byte 0                               ; PH_RES: every cell resident (method R)
 .global ObjProfile_50
 
@@ -8488,8 +8488,8 @@ ObjProfile_51:                                  ; ('scene', 3, 0)
     .faraddr ObjData_00 + 10655
     .faraddr ObjData_00 + 10655
     .faraddr ObjData_00 + 10655
-    .faraddr ObjData_17 + 21868                ; PH_CELLS: local id - 1 -> global id (words)
-    .faraddr ObjData_17 + 22132                ; PH_INIT: pattern cell, local id; $FFFF
+    .faraddr ObjData_17 + 31358                ; PH_CELLS: local id - 1 -> global id (words)
+    .faraddr ObjData_18 + 0                ; PH_INIT: pattern cell, local id; $FFFF
     .faraddr 0
     .byte 0                               ; PH_NLISTS
     .byte 0                               ; PH_NPIN
@@ -8498,7 +8498,7 @@ ObjProfile_51:                                  ; ('scene', 3, 0)
     .faraddr 0
     .faraddr 0
     .word 131                         ; PH_NIDS
-    .faraddr ObjData_17 + 22658                ; PH_PSETS: pattern cell -> the sprite sets that name it (bit s)
+    .faraddr ObjData_18 + 526                ; PH_PSETS: pattern cell -> the sprite sets that name it (bit s)
     .byte 0                               ; PH_RES: every cell resident (method R)
 .global ObjProfile_51
 
@@ -8512,8 +8512,8 @@ ObjProfile_52:                                  ; ('scene', 4, 0)
     .faraddr ObjData_00 + 10655
     .faraddr ObjData_00 + 10655
     .faraddr ObjData_00 + 10655
-    .faraddr ObjData_17 + 23682                ; PH_CELLS: local id - 1 -> global id (words)
-    .faraddr ObjData_17 + 24502                ; PH_INIT: pattern cell, local id; $FFFF
+    .faraddr ObjData_18 + 1550                ; PH_CELLS: local id - 1 -> global id (words)
+    .faraddr ObjData_18 + 2370                ; PH_INIT: pattern cell, local id; $FFFF
     .faraddr 0
     .byte 0                               ; PH_NLISTS
     .byte 0                               ; PH_NPIN
@@ -8522,7 +8522,7 @@ ObjProfile_52:                                  ; ('scene', 4, 0)
     .faraddr 0
     .faraddr 0
     .word 409                         ; PH_NIDS
-    .faraddr ObjData_17 + 20844                ; PH_PSETS: pattern cell -> the sprite sets that name it (bit s)
+    .faraddr ObjData_17 + 30334                ; PH_PSETS: pattern cell -> the sprite sets that name it (bit s)
     .byte 0                               ; PH_RES: every cell resident (method R)
 .global ObjProfile_52
 
@@ -8536,8 +8536,8 @@ ObjProfile_53:                                  ; ('scene', 7, 0)
     .faraddr ObjData_00 + 10655
     .faraddr ObjData_00 + 10655
     .faraddr ObjData_00 + 10655
-    .faraddr ObjData_17 + 26140                ; PH_CELLS: local id - 1 -> global id (words)
-    .faraddr ObjData_17 + 26880                ; PH_INIT: pattern cell, local id; $FFFF
+    .faraddr ObjData_18 + 4008                ; PH_CELLS: local id - 1 -> global id (words)
+    .faraddr ObjData_18 + 4748                ; PH_INIT: pattern cell, local id; $FFFF
     .faraddr 0
     .byte 0                               ; PH_NLISTS
     .byte 0                               ; PH_NPIN
@@ -8546,7 +8546,7 @@ ObjProfile_53:                                  ; ('scene', 7, 0)
     .faraddr 0
     .faraddr 0
     .word 369                         ; PH_NIDS
-    .faraddr ObjData_17 + 28358                ; PH_PSETS: pattern cell -> the sprite sets that name it (bit s)
+    .faraddr ObjData_18 + 6226                ; PH_PSETS: pattern cell -> the sprite sets that name it (bit s)
     .byte 0                               ; PH_RES: every cell resident (method R)
 .global ObjProfile_53
 
@@ -8560,8 +8560,8 @@ ObjProfile_54:                                  ; ('scene', 8, 0)
     .faraddr ObjData_00 + 10655
     .faraddr ObjData_00 + 10655
     .faraddr ObjData_00 + 10655
-    .faraddr ObjData_17 + 29382                ; PH_CELLS: local id - 1 -> global id (words)
-    .faraddr ObjData_17 + 30202                ; PH_INIT: pattern cell, local id; $FFFF
+    .faraddr ObjData_18 + 7250                ; PH_CELLS: local id - 1 -> global id (words)
+    .faraddr ObjData_18 + 8070                ; PH_INIT: pattern cell, local id; $FFFF
     .faraddr 0
     .byte 0                               ; PH_NLISTS
     .byte 0                               ; PH_NPIN
@@ -8570,7 +8570,7 @@ ObjProfile_54:                                  ; ('scene', 8, 0)
     .faraddr 0
     .faraddr 0
     .word 409                         ; PH_NIDS
-    .faraddr ObjData_17 + 20844                ; PH_PSETS: pattern cell -> the sprite sets that name it (bit s)
+    .faraddr ObjData_17 + 30334                ; PH_PSETS: pattern cell -> the sprite sets that name it (bit s)
     .byte 0                               ; PH_RES: every cell resident (method R)
 .global ObjProfile_54
 
@@ -8584,8 +8584,8 @@ ObjProfile_55:                                  ; ('scene', 10, 0)
     .faraddr ObjData_00 + 10655
     .faraddr ObjData_00 + 10655
     .faraddr ObjData_00 + 10655
-    .faraddr ObjData_18 + 0                ; PH_CELLS: local id - 1 -> global id (words)
-    .faraddr ObjData_18 + 808                ; PH_INIT: pattern cell, local id; $FFFF
+    .faraddr ObjData_18 + 9708                ; PH_CELLS: local id - 1 -> global id (words)
+    .faraddr ObjData_18 + 10516                ; PH_INIT: pattern cell, local id; $FFFF
     .faraddr 0
     .byte 0                               ; PH_NLISTS
     .byte 0                               ; PH_NPIN
@@ -8594,7 +8594,7 @@ ObjProfile_55:                                  ; ('scene', 10, 0)
     .faraddr 0
     .faraddr 0
     .word 403                         ; PH_NIDS
-    .faraddr ObjData_17 + 20844                ; PH_PSETS: pattern cell -> the sprite sets that name it (bit s)
+    .faraddr ObjData_17 + 30334                ; PH_PSETS: pattern cell -> the sprite sets that name it (bit s)
     .byte 0                               ; PH_RES: every cell resident (method R)
 .global ObjProfile_55
 
@@ -8608,8 +8608,8 @@ ObjProfile_56:                                  ; ('scene', 11, 0)
     .faraddr ObjData_00 + 10655
     .faraddr ObjData_00 + 10655
     .faraddr ObjData_00 + 10655
-    .faraddr ObjData_18 + 2446                ; PH_CELLS: local id - 1 -> global id (words)
-    .faraddr ObjData_18 + 2844                ; PH_INIT: pattern cell, local id; $FFFF
+    .faraddr ObjData_18 + 12154                ; PH_CELLS: local id - 1 -> global id (words)
+    .faraddr ObjData_18 + 12552                ; PH_INIT: pattern cell, local id; $FFFF
     .faraddr 0
     .byte 0                               ; PH_NLISTS
     .byte 0                               ; PH_NPIN
@@ -8618,7 +8618,7 @@ ObjProfile_56:                                  ; ('scene', 11, 0)
     .faraddr 0
     .faraddr 0
     .word 198                         ; PH_NIDS
-    .faraddr ObjData_18 + 3638                ; PH_PSETS: pattern cell -> the sprite sets that name it (bit s)
+    .faraddr ObjData_18 + 13346                ; PH_PSETS: pattern cell -> the sprite sets that name it (bit s)
     .byte 0                               ; PH_RES: every cell resident (method R)
 .global ObjProfile_56
 
@@ -8632,8 +8632,8 @@ ObjProfile_57:                                  ; ('scene', 12, 0)
     .faraddr ObjData_00 + 10655
     .faraddr ObjData_00 + 10655
     .faraddr ObjData_00 + 10655
-    .faraddr ObjData_18 + 4662                ; PH_CELLS: local id - 1 -> global id (words)
-    .faraddr ObjData_18 + 5476                ; PH_INIT: pattern cell, local id; $FFFF
+    .faraddr ObjData_18 + 14370                ; PH_CELLS: local id - 1 -> global id (words)
+    .faraddr ObjData_18 + 15184                ; PH_INIT: pattern cell, local id; $FFFF
     .faraddr 0
     .byte 0                               ; PH_NLISTS
     .byte 0                               ; PH_NPIN
@@ -8642,7 +8642,7 @@ ObjProfile_57:                                  ; ('scene', 12, 0)
     .faraddr 0
     .faraddr 0
     .word 406                         ; PH_NIDS
-    .faraddr ObjData_17 + 20844                ; PH_PSETS: pattern cell -> the sprite sets that name it (bit s)
+    .faraddr ObjData_17 + 30334                ; PH_PSETS: pattern cell -> the sprite sets that name it (bit s)
     .byte 0                               ; PH_RES: every cell resident (method R)
 .global ObjProfile_57
 
@@ -8656,8 +8656,8 @@ ObjProfile_58:                                  ; ('scene', 13, 0)
     .faraddr ObjData_00 + 10655
     .faraddr ObjData_00 + 10655
     .faraddr ObjData_00 + 10655
-    .faraddr ObjData_18 + 7110                ; PH_CELLS: local id - 1 -> global id (words)
-    .faraddr ObjData_18 + 7854                ; PH_INIT: pattern cell, local id; $FFFF
+    .faraddr ObjData_18 + 16818                ; PH_CELLS: local id - 1 -> global id (words)
+    .faraddr ObjData_18 + 17562                ; PH_INIT: pattern cell, local id; $FFFF
     .faraddr 0
     .byte 0                               ; PH_NLISTS
     .byte 0                               ; PH_NPIN
@@ -8666,7 +8666,7 @@ ObjProfile_58:                                  ; ('scene', 13, 0)
     .faraddr 0
     .faraddr 0
     .word 371                         ; PH_NIDS
-    .faraddr ObjData_18 + 9340                ; PH_PSETS: pattern cell -> the sprite sets that name it (bit s)
+    .faraddr ObjData_18 + 19048                ; PH_PSETS: pattern cell -> the sprite sets that name it (bit s)
     .byte 0                               ; PH_RES: every cell resident (method R)
 .global ObjProfile_58
 
@@ -8680,8 +8680,8 @@ ObjProfile_59:                                  ; ('scene', 14, 0)
     .faraddr ObjData_00 + 10655
     .faraddr ObjData_00 + 10655
     .faraddr ObjData_00 + 10655
-    .faraddr ObjData_18 + 10364                ; PH_CELLS: local id - 1 -> global id (words)
-    .faraddr ObjData_18 + 11184                ; PH_INIT: pattern cell, local id; $FFFF
+    .faraddr ObjData_18 + 20072                ; PH_CELLS: local id - 1 -> global id (words)
+    .faraddr ObjData_18 + 20892                ; PH_INIT: pattern cell, local id; $FFFF
     .faraddr 0
     .byte 0                               ; PH_NLISTS
     .byte 0                               ; PH_NPIN
@@ -8690,7 +8690,7 @@ ObjProfile_59:                                  ; ('scene', 14, 0)
     .faraddr 0
     .faraddr 0
     .word 409                         ; PH_NIDS
-    .faraddr ObjData_17 + 20844                ; PH_PSETS: pattern cell -> the sprite sets that name it (bit s)
+    .faraddr ObjData_17 + 30334                ; PH_PSETS: pattern cell -> the sprite sets that name it (bit s)
     .byte 0                               ; PH_RES: every cell resident (method R)
 .global ObjProfile_59
 
@@ -8704,8 +8704,8 @@ ObjProfile_60:                                  ; ('scene', 15, 0)
     .faraddr ObjData_00 + 10655
     .faraddr ObjData_00 + 10655
     .faraddr ObjData_00 + 10655
-    .faraddr ObjData_18 + 12826                ; PH_CELLS: local id - 1 -> global id (words)
-    .faraddr ObjData_18 + 13400                ; PH_INIT: pattern cell, local id; $FFFF
+    .faraddr ObjData_18 + 22534                ; PH_CELLS: local id - 1 -> global id (words)
+    .faraddr ObjData_18 + 23108                ; PH_INIT: pattern cell, local id; $FFFF
     .faraddr 0
     .byte 0                               ; PH_NLISTS
     .byte 0                               ; PH_NPIN
@@ -8714,7 +8714,7 @@ ObjProfile_60:                                  ; ('scene', 15, 0)
     .faraddr 0
     .faraddr 0
     .word 286                         ; PH_NIDS
-    .faraddr ObjData_18 + 14546                ; PH_PSETS: pattern cell -> the sprite sets that name it (bit s)
+    .faraddr ObjData_18 + 24254                ; PH_PSETS: pattern cell -> the sprite sets that name it (bit s)
     .byte 0                               ; PH_RES: every cell resident (method R)
 .global ObjProfile_60
 
@@ -8728,8 +8728,8 @@ ObjProfile_61:                                  ; ('scene', 18, 0)
     .faraddr ObjData_00 + 9429
     .faraddr ObjData_00 + 10655
     .faraddr ObjData_00 + 10659
-    .faraddr ObjData_18 + 15570                ; PH_CELLS: local id - 1 -> global id (words)
-    .faraddr ObjData_18 + 15990                ; PH_INIT: pattern cell, local id; $FFFF
+    .faraddr ObjData_18 + 25278                ; PH_CELLS: local id - 1 -> global id (words)
+    .faraddr ObjData_18 + 25698                ; PH_INIT: pattern cell, local id; $FFFF
     .faraddr 0
     .byte 0                               ; PH_NLISTS
     .byte 0                               ; PH_NPIN
@@ -8738,7 +8738,7 @@ ObjProfile_61:                                  ; ('scene', 18, 0)
     .faraddr 0
     .faraddr 0
     .word 209                         ; PH_NIDS
-    .faraddr ObjData_18 + 17460                ; PH_PSETS: pattern cell -> the sprite sets that name it (bit s)
+    .faraddr ObjData_18 + 27168                ; PH_PSETS: pattern cell -> the sprite sets that name it (bit s)
     .byte 0                               ; PH_RES: every cell resident (method R)
 .global ObjProfile_61
 
@@ -8752,8 +8752,8 @@ ObjProfile_62:                                  ; ('scene', 21, 0)
     .faraddr ObjData_00 + 19055
     .faraddr ObjData_00 + 20547
     .faraddr ObjData_00 + 21285
-    .faraddr ObjData_18 + 18484                ; PH_CELLS: local id - 1 -> global id (words)
-    .faraddr ObjData_18 + 18960                ; PH_INIT: pattern cell, local id; $FFFF
+    .faraddr ObjData_18 + 28192                ; PH_CELLS: local id - 1 -> global id (words)
+    .faraddr ObjData_18 + 28668                ; PH_INIT: pattern cell, local id; $FFFF
     .faraddr 0
     .byte 0                               ; PH_NLISTS
     .byte 0                               ; PH_NPIN
@@ -8762,7 +8762,7 @@ ObjProfile_62:                                  ; ('scene', 21, 0)
     .faraddr 0
     .faraddr 0
     .word 237                         ; PH_NIDS
-    .faraddr ObjData_18 + 20022                ; PH_PSETS: pattern cell -> the sprite sets that name it (bit s)
+    .faraddr ObjData_18 + 29730                ; PH_PSETS: pattern cell -> the sprite sets that name it (bit s)
     .byte 0                               ; PH_RES: every cell resident (method R)
 .global ObjProfile_62
 
@@ -8776,8 +8776,8 @@ ObjProfile_63:                                  ; ('scene', 24, 0)
     .faraddr ObjData_03 + 24802
     .faraddr ObjData_03 + 24863
     .faraddr ObjData_00 + 10655
-    .faraddr ObjData_18 + 21046                ; PH_CELLS: local id - 1 -> global id (words)
-    .faraddr ObjData_18 + 21572                ; PH_INIT: pattern cell, local id; $FFFF
+    .faraddr ObjData_18 + 30754                ; PH_CELLS: local id - 1 -> global id (words)
+    .faraddr ObjData_19 + 0                ; PH_INIT: pattern cell, local id; $FFFF
     .faraddr 0
     .byte 0                               ; PH_NLISTS
     .byte 0                               ; PH_NPIN
@@ -8786,7 +8786,7 @@ ObjProfile_63:                                  ; ('scene', 24, 0)
     .faraddr 0
     .faraddr 0
     .word 262                         ; PH_NIDS
-    .faraddr ObjData_18 + 22862                ; PH_PSETS: pattern cell -> the sprite sets that name it (bit s)
+    .faraddr ObjData_19 + 1290                ; PH_PSETS: pattern cell -> the sprite sets that name it (bit s)
     .byte 0                               ; PH_RES: every cell resident (method R)
 .global ObjProfile_63
 
@@ -8800,8 +8800,8 @@ ObjProfile_64:                                  ; ('scene', 27, 0)
     .faraddr ObjData_03 + 24802
     .faraddr ObjData_03 + 27250
     .faraddr ObjData_00 + 10655
-    .faraddr ObjData_18 + 23886                ; PH_CELLS: local id - 1 -> global id (words)
-    .faraddr ObjData_18 + 24506                ; PH_INIT: pattern cell, local id; $FFFF
+    .faraddr ObjData_19 + 2314                ; PH_CELLS: local id - 1 -> global id (words)
+    .faraddr ObjData_19 + 2934                ; PH_INIT: pattern cell, local id; $FFFF
     .faraddr 0
     .byte 0                               ; PH_NLISTS
     .byte 0                               ; PH_NPIN
@@ -8810,7 +8810,7 @@ ObjProfile_64:                                  ; ('scene', 27, 0)
     .faraddr 0
     .faraddr 0
     .word 309                         ; PH_NIDS
-    .faraddr ObjData_18 + 25884                ; PH_PSETS: pattern cell -> the sprite sets that name it (bit s)
+    .faraddr ObjData_19 + 4312                ; PH_PSETS: pattern cell -> the sprite sets that name it (bit s)
     .byte 0                               ; PH_RES: every cell resident (method R)
 .global ObjProfile_64
 
@@ -8824,8 +8824,8 @@ ObjProfile_65:                                  ; ('scene', 30, 0)
     .faraddr ObjData_00 + 29614
     .faraddr ObjData_00 + 30215
     .faraddr ObjData_00 + 30887
-    .faraddr ObjData_18 + 26908                ; PH_CELLS: local id - 1 -> global id (words)
-    .faraddr ObjData_18 + 27398                ; PH_INIT: pattern cell, local id; $FFFF
+    .faraddr ObjData_19 + 5336                ; PH_CELLS: local id - 1 -> global id (words)
+    .faraddr ObjData_19 + 5826                ; PH_INIT: pattern cell, local id; $FFFF
     .faraddr 0
     .byte 0                               ; PH_NLISTS
     .byte 0                               ; PH_NPIN
@@ -8834,7 +8834,7 @@ ObjProfile_65:                                  ; ('scene', 30, 0)
     .faraddr 0
     .faraddr 0
     .word 244                         ; PH_NIDS
-    .faraddr ObjData_18 + 28504                ; PH_PSETS: pattern cell -> the sprite sets that name it (bit s)
+    .faraddr ObjData_19 + 6932                ; PH_PSETS: pattern cell -> the sprite sets that name it (bit s)
     .byte 0                               ; PH_RES: every cell resident (method R)
 .global ObjProfile_65
 
@@ -8848,8 +8848,8 @@ ObjProfile_66:                                  ; ('scene', 33, 0)
     .faraddr ObjData_03 + 28868
     .faraddr ObjData_03 + 29080
     .faraddr ObjData_03 + 30158
-    .faraddr ObjData_18 + 29528                ; PH_CELLS: local id - 1 -> global id (words)
-    .faraddr ObjData_18 + 29906                ; PH_INIT: pattern cell, local id; $FFFF
+    .faraddr ObjData_19 + 7956                ; PH_CELLS: local id - 1 -> global id (words)
+    .faraddr ObjData_19 + 8334                ; PH_INIT: pattern cell, local id; $FFFF
     .faraddr 0
     .byte 0                               ; PH_NLISTS
     .byte 0                               ; PH_NPIN
@@ -8858,7 +8858,7 @@ ObjProfile_66:                                  ; ('scene', 33, 0)
     .faraddr 0
     .faraddr 0
     .word 188                         ; PH_NIDS
-    .faraddr ObjData_19 + 0                ; PH_PSETS: pattern cell -> the sprite sets that name it (bit s)
+    .faraddr ObjData_19 + 9456                ; PH_PSETS: pattern cell -> the sprite sets that name it (bit s)
     .byte 0                               ; PH_RES: every cell resident (method R)
 .global ObjProfile_66
 
@@ -8872,8 +8872,8 @@ ObjProfile_67:                                  ; ('scene', 36, 0)
     .faraddr ObjData_01 + 3898
     .faraddr ObjData_01 + 4805
     .faraddr ObjData_01 + 5283
-    .faraddr ObjData_19 + 1024                ; PH_CELLS: local id - 1 -> global id (words)
-    .faraddr ObjData_19 + 1254                ; PH_INIT: pattern cell, local id; $FFFF
+    .faraddr ObjData_19 + 10480                ; PH_CELLS: local id - 1 -> global id (words)
+    .faraddr ObjData_19 + 10710                ; PH_INIT: pattern cell, local id; $FFFF
     .faraddr 0
     .byte 0                               ; PH_NLISTS
     .byte 0                               ; PH_NPIN
@@ -8882,7 +8882,7 @@ ObjProfile_67:                                  ; ('scene', 36, 0)
     .faraddr 0
     .faraddr 0
     .word 114                         ; PH_NIDS
-    .faraddr ObjData_19 + 2340                ; PH_PSETS: pattern cell -> the sprite sets that name it (bit s)
+    .faraddr ObjData_19 + 11796                ; PH_PSETS: pattern cell -> the sprite sets that name it (bit s)
     .byte 1                               ; PH_RES: every cell resident (method R)
 .global ObjProfile_67
 
@@ -8896,8 +8896,8 @@ ObjProfile_68:                                  ; ('scene', 39, 0)
     .faraddr ObjData_04 + 2794
     .faraddr ObjData_03 + 20469
     .faraddr ObjData_04 + 2898
-    .faraddr ObjData_19 + 3364                ; PH_CELLS: local id - 1 -> global id (words)
-    .faraddr ObjData_19 + 3876                ; PH_INIT: pattern cell, local id; $FFFF
+    .faraddr ObjData_19 + 12820                ; PH_CELLS: local id - 1 -> global id (words)
+    .faraddr ObjData_19 + 13332                ; PH_INIT: pattern cell, local id; $FFFF
     .faraddr 0
     .byte 0                               ; PH_NLISTS
     .byte 0                               ; PH_NPIN
@@ -8906,7 +8906,7 @@ ObjProfile_68:                                  ; ('scene', 39, 0)
     .faraddr 0
     .faraddr 0
     .word 255                         ; PH_NIDS
-    .faraddr ObjData_19 + 5002                ; PH_PSETS: pattern cell -> the sprite sets that name it (bit s)
+    .faraddr ObjData_19 + 14458                ; PH_PSETS: pattern cell -> the sprite sets that name it (bit s)
     .byte 0                               ; PH_RES: every cell resident (method R)
 .global ObjProfile_68
 
@@ -8920,8 +8920,8 @@ ObjProfile_69:                                  ; ('scene', 42, 0)
     .faraddr ObjData_01 + 16900
     .faraddr ObjData_01 + 17832
     .faraddr ObjData_01 + 8582
-    .faraddr ObjData_19 + 6026                ; PH_CELLS: local id - 1 -> global id (words)
-    .faraddr ObjData_19 + 6376                ; PH_INIT: pattern cell, local id; $FFFF
+    .faraddr ObjData_19 + 15482                ; PH_CELLS: local id - 1 -> global id (words)
+    .faraddr ObjData_19 + 15832                ; PH_INIT: pattern cell, local id; $FFFF
     .faraddr 0
     .byte 0                               ; PH_NLISTS
     .byte 0                               ; PH_NPIN
@@ -8930,7 +8930,7 @@ ObjProfile_69:                                  ; ('scene', 42, 0)
     .faraddr 0
     .faraddr 0
     .word 174                         ; PH_NIDS
-    .faraddr ObjData_19 + 7678                ; PH_PSETS: pattern cell -> the sprite sets that name it (bit s)
+    .faraddr ObjData_19 + 17134                ; PH_PSETS: pattern cell -> the sprite sets that name it (bit s)
     .byte 0                               ; PH_RES: every cell resident (method R)
 .global ObjProfile_69
 
@@ -8944,8 +8944,8 @@ ObjProfile_70:                                  ; ('scene', 45, 0)
     .faraddr ObjData_04 + 8548
     .faraddr ObjData_04 + 8765
     .faraddr ObjData_04 + 9104
-    .faraddr ObjData_19 + 8702                ; PH_CELLS: local id - 1 -> global id (words)
-    .faraddr ObjData_19 + 9280                ; PH_INIT: pattern cell, local id; $FFFF
+    .faraddr ObjData_19 + 18158                ; PH_CELLS: local id - 1 -> global id (words)
+    .faraddr ObjData_19 + 18736                ; PH_INIT: pattern cell, local id; $FFFF
     .faraddr 0
     .byte 0                               ; PH_NLISTS
     .byte 0                               ; PH_NPIN
@@ -8954,7 +8954,7 @@ ObjProfile_70:                                  ; ('scene', 45, 0)
     .faraddr 0
     .faraddr 0
     .word 288                         ; PH_NIDS
-    .faraddr ObjData_19 + 10546                ; PH_PSETS: pattern cell -> the sprite sets that name it (bit s)
+    .faraddr ObjData_19 + 20002                ; PH_PSETS: pattern cell -> the sprite sets that name it (bit s)
     .byte 0                               ; PH_RES: every cell resident (method R)
 .global ObjProfile_70
 
@@ -8968,8 +8968,8 @@ ObjProfile_71:                                  ; ('scene', 48, 0)
     .faraddr ObjData_01 + 22093
     .faraddr ObjData_01 + 23004
     .faraddr ObjData_00 + 10655
-    .faraddr ObjData_19 + 11570                ; PH_CELLS: local id - 1 -> global id (words)
-    .faraddr ObjData_19 + 12086                ; PH_INIT: pattern cell, local id; $FFFF
+    .faraddr ObjData_19 + 21026                ; PH_CELLS: local id - 1 -> global id (words)
+    .faraddr ObjData_19 + 21542                ; PH_INIT: pattern cell, local id; $FFFF
     .faraddr 0
     .byte 0                               ; PH_NLISTS
     .byte 0                               ; PH_NPIN
@@ -8978,7 +8978,7 @@ ObjProfile_71:                                  ; ('scene', 48, 0)
     .faraddr 0
     .faraddr 0
     .word 257                         ; PH_NIDS
-    .faraddr ObjData_19 + 13244                ; PH_PSETS: pattern cell -> the sprite sets that name it (bit s)
+    .faraddr ObjData_19 + 22700                ; PH_PSETS: pattern cell -> the sprite sets that name it (bit s)
     .byte 0                               ; PH_RES: every cell resident (method R)
 .global ObjProfile_71
 
@@ -8992,8 +8992,8 @@ ObjProfile_72:                                  ; ('scene', 51, 0)
     .faraddr ObjData_04 + 10602
     .faraddr ObjData_03 + 20469
     .faraddr ObjData_00 + 10655
-    .faraddr ObjData_19 + 14268                ; PH_CELLS: local id - 1 -> global id (words)
-    .faraddr ObjData_19 + 14752                ; PH_INIT: pattern cell, local id; $FFFF
+    .faraddr ObjData_19 + 23724                ; PH_CELLS: local id - 1 -> global id (words)
+    .faraddr ObjData_19 + 24208                ; PH_INIT: pattern cell, local id; $FFFF
     .faraddr 0
     .byte 0                               ; PH_NLISTS
     .byte 0                               ; PH_NPIN
@@ -9002,7 +9002,7 @@ ObjProfile_72:                                  ; ('scene', 51, 0)
     .faraddr 0
     .faraddr 0
     .word 241                         ; PH_NIDS
-    .faraddr ObjData_19 + 15822                ; PH_PSETS: pattern cell -> the sprite sets that name it (bit s)
+    .faraddr ObjData_19 + 25278                ; PH_PSETS: pattern cell -> the sprite sets that name it (bit s)
     .byte 0                               ; PH_RES: every cell resident (method R)
 .global ObjProfile_72
 
@@ -9016,8 +9016,8 @@ ObjProfile_73:                                  ; ('scene', 54, 0)
     .faraddr ObjData_01 + 26100
     .faraddr ObjData_01 + 27996
     .faraddr ObjData_01 + 28064
-    .faraddr ObjData_19 + 16846                ; PH_CELLS: local id - 1 -> global id (words)
-    .faraddr ObjData_19 + 17256                ; PH_INIT: pattern cell, local id; $FFFF
+    .faraddr ObjData_19 + 26302                ; PH_CELLS: local id - 1 -> global id (words)
+    .faraddr ObjData_19 + 26712                ; PH_INIT: pattern cell, local id; $FFFF
     .faraddr 0
     .byte 0                               ; PH_NLISTS
     .byte 0                               ; PH_NPIN
@@ -9026,7 +9026,7 @@ ObjProfile_73:                                  ; ('scene', 54, 0)
     .faraddr 0
     .faraddr 0
     .word 204                         ; PH_NIDS
-    .faraddr ObjData_19 + 18606                ; PH_PSETS: pattern cell -> the sprite sets that name it (bit s)
+    .faraddr ObjData_19 + 28062                ; PH_PSETS: pattern cell -> the sprite sets that name it (bit s)
     .byte 0                               ; PH_RES: every cell resident (method R)
 .global ObjProfile_73
 
@@ -9040,8 +9040,8 @@ ObjProfile_74:                                  ; ('scene', 57, 0)
     .faraddr ObjData_04 + 8548
     .faraddr ObjData_04 + 8765
     .faraddr ObjData_04 + 15856
-    .faraddr ObjData_19 + 19630                ; PH_CELLS: local id - 1 -> global id (words)
-    .faraddr ObjData_19 + 19794                ; PH_INIT: pattern cell, local id; $FFFF
+    .faraddr ObjData_19 + 29086                ; PH_CELLS: local id - 1 -> global id (words)
+    .faraddr ObjData_19 + 29250                ; PH_INIT: pattern cell, local id; $FFFF
     .faraddr 0
     .byte 0                               ; PH_NLISTS
     .byte 0                               ; PH_NPIN
@@ -9050,7 +9050,7 @@ ObjProfile_74:                                  ; ('scene', 57, 0)
     .faraddr 0
     .faraddr 0
     .word 81                         ; PH_NIDS
-    .faraddr ObjData_19 + 21268                ; PH_PSETS: pattern cell -> the sprite sets that name it (bit s)
+    .faraddr ObjData_19 + 30724                ; PH_PSETS: pattern cell -> the sprite sets that name it (bit s)
     .byte 1                               ; PH_RES: every cell resident (method R)
 .global ObjProfile_74
 
@@ -9064,8 +9064,8 @@ ObjProfile_75:                                  ; ('scene', 60, 0)
     .faraddr ObjData_02 + 2207
     .faraddr ObjData_02 + 3249
     .faraddr ObjData_00 + 10655
-    .faraddr ObjData_19 + 22292                ; PH_CELLS: local id - 1 -> global id (words)
-    .faraddr ObjData_19 + 22460                ; PH_INIT: pattern cell, local id; $FFFF
+    .faraddr ObjData_19 + 31748                ; PH_CELLS: local id - 1 -> global id (words)
+    .faraddr ObjData_20 + 0                ; PH_INIT: pattern cell, local id; $FFFF
     .faraddr 0
     .byte 0                               ; PH_NLISTS
     .byte 0                               ; PH_NPIN
@@ -9074,7 +9074,7 @@ ObjProfile_75:                                  ; ('scene', 60, 0)
     .faraddr 0
     .faraddr 0
     .word 83                         ; PH_NIDS
-    .faraddr ObjData_19 + 23634                ; PH_PSETS: pattern cell -> the sprite sets that name it (bit s)
+    .faraddr ObjData_20 + 1174                ; PH_PSETS: pattern cell -> the sprite sets that name it (bit s)
     .byte 1                               ; PH_RES: every cell resident (method R)
 .global ObjProfile_75
 
@@ -9088,8 +9088,8 @@ ObjProfile_76:                                  ; ('scene', 63, 0)
     .faraddr ObjData_04 + 18959
     .faraddr ObjData_03 + 24863
     .faraddr ObjData_04 + 19051
-    .faraddr ObjData_19 + 24658                ; PH_CELLS: local id - 1 -> global id (words)
-    .faraddr ObjData_19 + 25174                ; PH_INIT: pattern cell, local id; $FFFF
+    .faraddr ObjData_20 + 2198                ; PH_CELLS: local id - 1 -> global id (words)
+    .faraddr ObjData_20 + 2714                ; PH_INIT: pattern cell, local id; $FFFF
     .faraddr 0
     .byte 0                               ; PH_NLISTS
     .byte 0                               ; PH_NPIN
@@ -9098,7 +9098,7 @@ ObjProfile_76:                                  ; ('scene', 63, 0)
     .faraddr 0
     .faraddr 0
     .word 257                         ; PH_NIDS
-    .faraddr ObjData_19 + 26308                ; PH_PSETS: pattern cell -> the sprite sets that name it (bit s)
+    .faraddr ObjData_20 + 3848                ; PH_PSETS: pattern cell -> the sprite sets that name it (bit s)
     .byte 0                               ; PH_RES: every cell resident (method R)
 .global ObjProfile_76
 
@@ -9112,8 +9112,8 @@ ObjProfile_77:                                  ; ('scene', 66, 0)
     .faraddr ObjData_02 + 9612
     .faraddr ObjData_02 + 10560
     .faraddr ObjData_02 + 11765
-    .faraddr ObjData_19 + 27332                ; PH_CELLS: local id - 1 -> global id (words)
-    .faraddr ObjData_19 + 27880                ; PH_INIT: pattern cell, local id; $FFFF
+    .faraddr ObjData_20 + 4872                ; PH_CELLS: local id - 1 -> global id (words)
+    .faraddr ObjData_20 + 5420                ; PH_INIT: pattern cell, local id; $FFFF
     .faraddr 0
     .byte 0                               ; PH_NLISTS
     .byte 0                               ; PH_NPIN
@@ -9122,7 +9122,7 @@ ObjProfile_77:                                  ; ('scene', 66, 0)
     .faraddr 0
     .faraddr 0
     .word 273                         ; PH_NIDS
-    .faraddr ObjData_19 + 29094                ; PH_PSETS: pattern cell -> the sprite sets that name it (bit s)
+    .faraddr ObjData_20 + 6634                ; PH_PSETS: pattern cell -> the sprite sets that name it (bit s)
     .byte 0                               ; PH_RES: every cell resident (method R)
 .global ObjProfile_77
 
@@ -9136,8 +9136,8 @@ ObjProfile_78:                                  ; ('scene', 69, 0)
     .faraddr ObjData_04 + 25083
     .faraddr ObjData_03 + 20469
     .faraddr ObjData_04 + 25344
-    .faraddr ObjData_19 + 30118                ; PH_CELLS: local id - 1 -> global id (words)
-    .faraddr ObjData_19 + 30648                ; PH_INIT: pattern cell, local id; $FFFF
+    .faraddr ObjData_20 + 7658                ; PH_CELLS: local id - 1 -> global id (words)
+    .faraddr ObjData_20 + 8188                ; PH_INIT: pattern cell, local id; $FFFF
     .faraddr 0
     .byte 0                               ; PH_NLISTS
     .byte 0                               ; PH_NPIN
@@ -9146,7 +9146,7 @@ ObjProfile_78:                                  ; ('scene', 69, 0)
     .faraddr 0
     .faraddr 0
     .word 264                         ; PH_NIDS
-    .faraddr ObjData_20 + 0                ; PH_PSETS: pattern cell -> the sprite sets that name it (bit s)
+    .faraddr ObjData_20 + 9382                ; PH_PSETS: pattern cell -> the sprite sets that name it (bit s)
     .byte 0                               ; PH_RES: every cell resident (method R)
 .global ObjProfile_78
 
@@ -9160,8 +9160,8 @@ ObjProfile_79:                                  ; ('scene', 72, 0)
     .faraddr ObjData_02 + 16762
     .faraddr ObjData_02 + 16810
     .faraddr ObjData_02 + 20727
-    .faraddr ObjData_20 + 1024                ; PH_CELLS: local id - 1 -> global id (words)
-    .faraddr ObjData_20 + 1442                ; PH_INIT: pattern cell, local id; $FFFF
+    .faraddr ObjData_20 + 10406                ; PH_CELLS: local id - 1 -> global id (words)
+    .faraddr ObjData_20 + 10824                ; PH_INIT: pattern cell, local id; $FFFF
     .faraddr 0
     .byte 0                               ; PH_NLISTS
     .byte 0                               ; PH_NPIN
@@ -9170,7 +9170,7 @@ ObjProfile_79:                                  ; ('scene', 72, 0)
     .faraddr 0
     .faraddr 0
     .word 208                         ; PH_NIDS
-    .faraddr ObjData_20 + 2384                ; PH_PSETS: pattern cell -> the sprite sets that name it (bit s)
+    .faraddr ObjData_20 + 11766                ; PH_PSETS: pattern cell -> the sprite sets that name it (bit s)
     .byte 0                               ; PH_RES: every cell resident (method R)
 .global ObjProfile_79
 
@@ -9184,8 +9184,8 @@ ObjProfile_80:                                  ; ('scene', 75, 0)
     .faraddr ObjData_02 + 29246
     .faraddr ObjData_02 + 29301
     .faraddr ObjData_03 + 0
-    .faraddr ObjData_20 + 3408                ; PH_CELLS: local id - 1 -> global id (words)
-    .faraddr ObjData_20 + 3724                ; PH_INIT: pattern cell, local id; $FFFF
+    .faraddr ObjData_20 + 12790                ; PH_CELLS: local id - 1 -> global id (words)
+    .faraddr ObjData_20 + 13106                ; PH_INIT: pattern cell, local id; $FFFF
     .faraddr 0
     .byte 0                               ; PH_NLISTS
     .byte 0                               ; PH_NPIN
@@ -9194,7 +9194,7 @@ ObjProfile_80:                                  ; ('scene', 75, 0)
     .faraddr 0
     .faraddr 0
     .word 157                         ; PH_NIDS
-    .faraddr ObjData_20 + 4974                ; PH_PSETS: pattern cell -> the sprite sets that name it (bit s)
+    .faraddr ObjData_20 + 14356                ; PH_PSETS: pattern cell -> the sprite sets that name it (bit s)
     .byte 0                               ; PH_RES: every cell resident (method R)
 .global ObjProfile_80
 
@@ -9208,8 +9208,8 @@ ObjProfile_81:                                  ; ('scene', 78, 0)
     .faraddr ObjData_02 + 29246
     .faraddr ObjData_02 + 29301
     .faraddr ObjData_03 + 0
-    .faraddr ObjData_20 + 5998                ; PH_CELLS: local id - 1 -> global id (words)
-    .faraddr ObjData_20 + 6514                ; PH_INIT: pattern cell, local id; $FFFF
+    .faraddr ObjData_20 + 15380                ; PH_CELLS: local id - 1 -> global id (words)
+    .faraddr ObjData_20 + 15896                ; PH_INIT: pattern cell, local id; $FFFF
     .faraddr 0
     .byte 0                               ; PH_NLISTS
     .byte 0                               ; PH_NPIN
@@ -9218,7 +9218,7 @@ ObjProfile_81:                                  ; ('scene', 78, 0)
     .faraddr 0
     .faraddr 0
     .word 257                         ; PH_NIDS
-    .faraddr ObjData_20 + 4974                ; PH_PSETS: pattern cell -> the sprite sets that name it (bit s)
+    .faraddr ObjData_20 + 14356                ; PH_PSETS: pattern cell -> the sprite sets that name it (bit s)
     .byte 0                               ; PH_RES: every cell resident (method R)
 .global ObjProfile_81
 
@@ -9232,8 +9232,8 @@ ObjProfile_82:                                  ; ('scene', 81, 0)
     .faraddr ObjData_03 + 7723
     .faraddr ObjData_00 + 10655
     .faraddr ObjData_03 + 13242
-    .faraddr ObjData_20 + 7700                ; PH_CELLS: local id - 1 -> global id (words)
-    .faraddr ObjData_20 + 8350                ; PH_INIT: pattern cell, local id; $FFFF
+    .faraddr ObjData_20 + 17082                ; PH_CELLS: local id - 1 -> global id (words)
+    .faraddr ObjData_20 + 17732                ; PH_INIT: pattern cell, local id; $FFFF
     .faraddr 0
     .byte 0                               ; PH_NLISTS
     .byte 0                               ; PH_NPIN
@@ -9242,7 +9242,7 @@ ObjProfile_82:                                  ; ('scene', 81, 0)
     .faraddr 0
     .faraddr 0
     .word 324                         ; PH_NIDS
-    .faraddr ObjData_20 + 9800                ; PH_PSETS: pattern cell -> the sprite sets that name it (bit s)
+    .faraddr ObjData_20 + 19182                ; PH_PSETS: pattern cell -> the sprite sets that name it (bit s)
     .byte 0                               ; PH_RES: every cell resident (method R)
 .global ObjProfile_82
 
@@ -9256,8 +9256,8 @@ ObjProfile_83:                                  ; ('scene', 84, 0)
     .faraddr ObjData_00 + 10655
     .faraddr ObjData_03 + 20469
     .faraddr ObjData_00 + 10655
-    .faraddr ObjData_20 + 10824                ; PH_CELLS: local id - 1 -> global id (words)
-    .faraddr ObjData_20 + 11216                ; PH_INIT: pattern cell, local id; $FFFF
+    .faraddr ObjData_20 + 20206                ; PH_CELLS: local id - 1 -> global id (words)
+    .faraddr ObjData_20 + 20598                ; PH_INIT: pattern cell, local id; $FFFF
     .faraddr 0
     .byte 0                               ; PH_NLISTS
     .byte 0                               ; PH_NPIN
@@ -9266,7 +9266,7 @@ ObjProfile_83:                                  ; ('scene', 84, 0)
     .faraddr 0
     .faraddr 0
     .word 195                         ; PH_NIDS
-    .faraddr ObjData_20 + 12278                ; PH_PSETS: pattern cell -> the sprite sets that name it (bit s)
+    .faraddr ObjData_20 + 21660                ; PH_PSETS: pattern cell -> the sprite sets that name it (bit s)
     .byte 0                               ; PH_RES: every cell resident (method R)
 .global ObjProfile_83
 
@@ -9280,8 +9280,8 @@ ObjProfile_84:                                  ; ('scene', 87, 0)
     .faraddr ObjData_03 + 20179
     .faraddr ObjData_03 + 20469
     .faraddr ObjData_00 + 10655
-    .faraddr ObjData_20 + 13302                ; PH_CELLS: local id - 1 -> global id (words)
-    .faraddr ObjData_20 + 13502                ; PH_INIT: pattern cell, local id; $FFFF
+    .faraddr ObjData_20 + 22684                ; PH_CELLS: local id - 1 -> global id (words)
+    .faraddr ObjData_20 + 22884                ; PH_INIT: pattern cell, local id; $FFFF
     .faraddr 0
     .byte 0                               ; PH_NLISTS
     .byte 0                               ; PH_NPIN
@@ -9290,7 +9290,7 @@ ObjProfile_84:                                  ; ('scene', 87, 0)
     .faraddr 0
     .faraddr 0
     .word 99                         ; PH_NIDS
-    .faraddr ObjData_20 + 14516                ; PH_PSETS: pattern cell -> the sprite sets that name it (bit s)
+    .faraddr ObjData_20 + 23898                ; PH_PSETS: pattern cell -> the sprite sets that name it (bit s)
     .byte 1                               ; PH_RES: every cell resident (method R)
 .global ObjProfile_84
 
@@ -9304,8 +9304,8 @@ ObjProfile_85:                                  ; ('scene', 88, 0)
     .faraddr ObjData_00 + 10655
     .faraddr ObjData_00 + 10655
     .faraddr ObjData_00 + 10655
-    .faraddr ObjData_20 + 15540                ; PH_CELLS: local id - 1 -> global id (words)
-    .faraddr ObjData_20 + 16100                ; PH_INIT: pattern cell, local id; $FFFF
+    .faraddr ObjData_20 + 24922                ; PH_CELLS: local id - 1 -> global id (words)
+    .faraddr ObjData_20 + 25482                ; PH_INIT: pattern cell, local id; $FFFF
     .faraddr 0
     .byte 0                               ; PH_NLISTS
     .byte 0                               ; PH_NPIN
@@ -9314,7 +9314,7 @@ ObjProfile_85:                                  ; ('scene', 88, 0)
     .faraddr 0
     .faraddr 0
     .word 279                         ; PH_NIDS
-    .faraddr ObjData_17 + 20844                ; PH_PSETS: pattern cell -> the sprite sets that name it (bit s)
+    .faraddr ObjData_17 + 30334                ; PH_PSETS: pattern cell -> the sprite sets that name it (bit s)
     .byte 0                               ; PH_RES: every cell resident (method R)
 .global ObjProfile_85
 
@@ -9328,8 +9328,8 @@ ObjProfile_86:                                  ; ('scene', 89, 0)
     .faraddr ObjData_00 + 10655
     .faraddr ObjData_00 + 10655
     .faraddr ObjData_00 + 10655
-    .faraddr ObjData_20 + 17230                ; PH_CELLS: local id - 1 -> global id (words)
-    .faraddr ObjData_20 + 17870                ; PH_INIT: pattern cell, local id; $FFFF
+    .faraddr ObjData_20 + 26612                ; PH_CELLS: local id - 1 -> global id (words)
+    .faraddr ObjData_20 + 27252                ; PH_INIT: pattern cell, local id; $FFFF
     .faraddr 0
     .byte 0                               ; PH_NLISTS
     .byte 0                               ; PH_NPIN
@@ -9338,7 +9338,7 @@ ObjProfile_86:                                  ; ('scene', 89, 0)
     .faraddr 0
     .faraddr 0
     .word 319                         ; PH_NIDS
-    .faraddr ObjData_20 + 19148                ; PH_PSETS: pattern cell -> the sprite sets that name it (bit s)
+    .faraddr ObjData_20 + 28530                ; PH_PSETS: pattern cell -> the sprite sets that name it (bit s)
     .byte 0                               ; PH_RES: every cell resident (method R)
 .global ObjProfile_86
 
@@ -9352,8 +9352,8 @@ ObjProfile_87:                                  ; ('scene', 91, 0)
     .faraddr ObjData_00 + 10655
     .faraddr ObjData_00 + 10655
     .faraddr ObjData_00 + 10655
-    .faraddr ObjData_20 + 20172                ; PH_CELLS: local id - 1 -> global id (words)
-    .faraddr ObjData_20 + 20810                ; PH_INIT: pattern cell, local id; $FFFF
+    .faraddr ObjData_20 + 29554                ; PH_CELLS: local id - 1 -> global id (words)
+    .faraddr ObjData_20 + 30192                ; PH_INIT: pattern cell, local id; $FFFF
     .faraddr 0
     .byte 0                               ; PH_NLISTS
     .byte 0                               ; PH_NPIN
@@ -9362,7 +9362,7 @@ ObjProfile_87:                                  ; ('scene', 91, 0)
     .faraddr 0
     .faraddr 0
     .word 318                         ; PH_NIDS
-    .faraddr ObjData_20 + 22084                ; PH_PSETS: pattern cell -> the sprite sets that name it (bit s)
+    .faraddr ObjData_21 + 0                ; PH_PSETS: pattern cell -> the sprite sets that name it (bit s)
     .byte 0                               ; PH_RES: every cell resident (method R)
 .global ObjProfile_87
 
@@ -9376,8 +9376,8 @@ ObjProfile_88:                                  ; ('scene', 92, 0)
     .faraddr ObjData_00 + 10655
     .faraddr ObjData_00 + 10655
     .faraddr ObjData_00 + 10655
-    .faraddr ObjData_20 + 23108                ; PH_CELLS: local id - 1 -> global id (words)
-    .faraddr ObjData_20 + 23904                ; PH_INIT: pattern cell, local id; $FFFF
+    .faraddr ObjData_21 + 1024                ; PH_CELLS: local id - 1 -> global id (words)
+    .faraddr ObjData_21 + 1820                ; PH_INIT: pattern cell, local id; $FFFF
     .faraddr 0
     .byte 0                               ; PH_NLISTS
     .byte 0                               ; PH_NPIN
@@ -9386,7 +9386,7 @@ ObjProfile_88:                                  ; ('scene', 92, 0)
     .faraddr 0
     .faraddr 0
     .word 397                         ; PH_NIDS
-    .faraddr ObjData_17 + 20844                ; PH_PSETS: pattern cell -> the sprite sets that name it (bit s)
+    .faraddr ObjData_17 + 30334                ; PH_PSETS: pattern cell -> the sprite sets that name it (bit s)
     .byte 0                               ; PH_RES: every cell resident (method R)
 .global ObjProfile_88
 
@@ -9400,8 +9400,8 @@ ObjProfile_89:                                  ; ('scene', 93, 0)
     .faraddr ObjData_00 + 10655
     .faraddr ObjData_00 + 10655
     .faraddr ObjData_00 + 10655
-    .faraddr ObjData_20 + 25522                ; PH_CELLS: local id - 1 -> global id (words)
-    .faraddr ObjData_20 + 26152                ; PH_INIT: pattern cell, local id; $FFFF
+    .faraddr ObjData_21 + 3438                ; PH_CELLS: local id - 1 -> global id (words)
+    .faraddr ObjData_21 + 4068                ; PH_INIT: pattern cell, local id; $FFFF
     .faraddr 0
     .byte 0                               ; PH_NLISTS
     .byte 0                               ; PH_NPIN
@@ -9410,7 +9410,7 @@ ObjProfile_89:                                  ; ('scene', 93, 0)
     .faraddr 0
     .faraddr 0
     .word 314                         ; PH_NIDS
-    .faraddr ObjData_20 + 27410                ; PH_PSETS: pattern cell -> the sprite sets that name it (bit s)
+    .faraddr ObjData_21 + 5326                ; PH_PSETS: pattern cell -> the sprite sets that name it (bit s)
     .byte 0                               ; PH_RES: every cell resident (method R)
 .global ObjProfile_89
 
@@ -9424,8 +9424,8 @@ ObjProfile_90:                                  ; ('scene', 94, 0)
     .faraddr ObjData_02 + 29246
     .faraddr ObjData_02 + 29301
     .faraddr ObjData_03 + 0
-    .faraddr ObjData_20 + 28434                ; PH_CELLS: local id - 1 -> global id (words)
-    .faraddr ObjData_20 + 29002                ; PH_INIT: pattern cell, local id; $FFFF
+    .faraddr ObjData_21 + 6350                ; PH_CELLS: local id - 1 -> global id (words)
+    .faraddr ObjData_21 + 6918                ; PH_INIT: pattern cell, local id; $FFFF
     .faraddr 0
     .byte 0                               ; PH_NLISTS
     .byte 0                               ; PH_NPIN
@@ -9434,11 +9434,301 @@ ObjProfile_90:                                  ; ('scene', 94, 0)
     .faraddr 0
     .faraddr 0
     .word 283                         ; PH_NIDS
-    .faraddr ObjData_20 + 4974                ; PH_PSETS: pattern cell -> the sprite sets that name it (bit s)
+    .faraddr ObjData_20 + 14356                ; PH_PSETS: pattern cell -> the sprite sets that name it (bit s)
     .byte 0                               ; PH_RES: every cell resident (method R)
 .global ObjProfile_90
 
-ObjProfile_91:                                  ; ('oldcard', 0, 0)
+ObjProfile_91:                                  ; ('world', 1, 0)
+    .faraddr ObjData_00 + 10655
+    .faraddr ObjData_00 + 10655
+    .faraddr 0
+    .faraddr ObjData_05 + 22306
+    .faraddr ObjData_00 + 10655
+    .faraddr ObjData_00 + 10655
+    .faraddr ObjData_00 + 10655
+    .faraddr ObjData_00 + 10655
+    .faraddr ObjData_00 + 10655
+    .faraddr ObjData_21 + 8104                ; PH_CELLS: local id - 1 -> global id (words)
+    .faraddr ObjData_21 + 8978                ; PH_INIT: pattern cell, local id; $FFFF
+    .faraddr ObjLists_91
+    .byte 19                               ; PH_NLISTS
+    .byte 0                               ; PH_NPIN
+    .byte 2                               ; PH_TABLES
+    .byte 128                              ; PH_RING
+    .faraddr 0
+    .faraddr 0
+    .word 436                         ; PH_NIDS
+    .faraddr ObjData_18 + 6226                ; PH_PSETS: pattern cell -> the sprite sets that name it (bit s)
+    .byte 0                               ; PH_RES: every cell resident (method R)
+.global ObjProfile_91
+ObjLists_91:
+    .faraddr ObjData_21 + 10456
+    .faraddr 0
+    .faraddr 0
+    .faraddr ObjData_21 + 10466
+    .faraddr 0
+    .faraddr 0
+    .faraddr 0
+    .faraddr 0
+    .faraddr ObjData_21 + 10520
+    .faraddr 0
+    .faraddr 0
+    .faraddr ObjData_21 + 10574
+    .faraddr 0
+    .faraddr 0
+    .faraddr 0
+    .faraddr 0
+    .faraddr ObjData_21 + 10628
+    .faraddr 0
+    .faraddr ObjData_21 + 10678
+
+ObjProfile_92:                                  ; ('world', 2, 0)
+    .faraddr ObjData_00 + 10655
+    .faraddr ObjData_00 + 10655
+    .faraddr 0
+    .faraddr ObjData_05 + 20860
+    .faraddr ObjData_00 + 10655
+    .faraddr ObjData_00 + 10655
+    .faraddr ObjData_00 + 10655
+    .faraddr ObjData_00 + 10655
+    .faraddr ObjData_00 + 10655
+    .faraddr ObjData_21 + 10740                ; PH_CELLS: local id - 1 -> global id (words)
+    .faraddr ObjData_21 + 11386                ; PH_INIT: pattern cell, local id; $FFFF
+    .faraddr ObjLists_92
+    .byte 16                               ; PH_NLISTS
+    .byte 0                               ; PH_NPIN
+    .byte 2                               ; PH_TABLES
+    .byte 128                              ; PH_RING
+    .faraddr 0
+    .faraddr 0
+    .word 322                         ; PH_NIDS
+    .faraddr ObjData_18 + 526                ; PH_PSETS: pattern cell -> the sprite sets that name it (bit s)
+    .byte 0                               ; PH_RES: every cell resident (method R)
+.global ObjProfile_92
+ObjLists_92:
+    .faraddr 0
+    .faraddr 0
+    .faraddr 0
+    .faraddr 0
+    .faraddr ObjData_21 + 11912
+    .faraddr 0
+    .faraddr 0
+    .faraddr ObjData_21 + 12426
+    .faraddr 0
+    .faraddr 0
+    .faraddr 0
+    .faraddr 0
+    .faraddr 0
+    .faraddr 0
+    .faraddr 0
+    .faraddr ObjData_21 + 11912
+
+ObjProfile_93:                                  ; ('world', 3, 0)
+    .faraddr ObjData_00 + 10655
+    .faraddr ObjData_00 + 10655
+    .faraddr 0
+    .faraddr ObjData_05 + 25621
+    .faraddr ObjData_00 + 10655
+    .faraddr ObjData_00 + 10655
+    .faraddr ObjData_00 + 10655
+    .faraddr ObjData_00 + 10655
+    .faraddr ObjData_00 + 10655
+    .faraddr ObjData_21 + 12732                ; PH_CELLS: local id - 1 -> global id (words)
+    .faraddr ObjData_21 + 13218                ; PH_INIT: pattern cell, local id; $FFFF
+    .faraddr ObjLists_93
+    .byte 2                               ; PH_NLISTS
+    .byte 0                               ; PH_NPIN
+    .byte 2                               ; PH_TABLES
+    .byte 128                              ; PH_RING
+    .faraddr 0
+    .faraddr 0
+    .word 242                         ; PH_NIDS
+    .faraddr ObjData_18 + 13346                ; PH_PSETS: pattern cell -> the sprite sets that name it (bit s)
+    .byte 0                               ; PH_RES: every cell resident (method R)
+.global ObjProfile_93
+ObjLists_93:
+    .faraddr 0
+    .faraddr ObjData_21 + 14012
+
+ObjProfile_94:                                  ; ('world', 4, 0)
+    .faraddr ObjData_00 + 10655
+    .faraddr ObjData_00 + 10655
+    .faraddr 0
+    .faraddr ObjData_05 + 26260
+    .faraddr ObjData_00 + 10655
+    .faraddr ObjData_00 + 10655
+    .faraddr ObjData_00 + 10655
+    .faraddr ObjData_00 + 10655
+    .faraddr ObjData_00 + 10655
+    .faraddr ObjData_21 + 14270                ; PH_CELLS: local id - 1 -> global id (words)
+    .faraddr ObjData_21 + 15376                ; PH_INIT: pattern cell, local id; $FFFF
+    .faraddr ObjLists_94
+    .byte 10                               ; PH_NLISTS
+    .byte 0                               ; PH_NPIN
+    .byte 2                               ; PH_TABLES
+    .byte 128                              ; PH_RING
+    .faraddr 0
+    .faraddr 0
+    .word 552                         ; PH_NIDS
+    .faraddr ObjData_18 + 19048                ; PH_PSETS: pattern cell -> the sprite sets that name it (bit s)
+    .byte 0                               ; PH_RES: every cell resident (method R)
+.global ObjProfile_94
+ObjLists_94:
+    .faraddr ObjData_21 + 16858
+    .faraddr 0
+    .faraddr 0
+    .faraddr ObjData_21 + 17208
+    .faraddr ObjData_21 + 17558
+    .faraddr 0
+    .faraddr 0
+    .faraddr ObjData_21 + 17908
+    .faraddr 0
+    .faraddr ObjData_21 + 18150
+
+ObjProfile_95:                                  ; ('world', 5, 0)
+    .faraddr ObjData_00 + 10655
+    .faraddr ObjData_00 + 10655
+    .faraddr 0
+    .faraddr ObjData_06 + 0
+    .faraddr ObjData_00 + 10655
+    .faraddr ObjData_00 + 10655
+    .faraddr ObjData_00 + 10655
+    .faraddr ObjData_00 + 10655
+    .faraddr ObjData_00 + 10655
+    .faraddr ObjData_21 + 18412                ; PH_CELLS: local id - 1 -> global id (words)
+    .faraddr ObjData_21 + 19172                ; PH_INIT: pattern cell, local id; $FFFF
+    .faraddr ObjLists_95
+    .byte 15                               ; PH_NLISTS
+    .byte 0                               ; PH_NPIN
+    .byte 2                               ; PH_TABLES
+    .byte 128                              ; PH_RING
+    .faraddr 0
+    .faraddr 0
+    .word 379                         ; PH_NIDS
+    .faraddr ObjData_18 + 24254                ; PH_PSETS: pattern cell -> the sprite sets that name it (bit s)
+    .byte 0                               ; PH_RES: every cell resident (method R)
+.global ObjProfile_95
+ObjLists_95:
+    .faraddr 0
+    .faraddr 0
+    .faraddr 0
+    .faraddr ObjData_21 + 20322
+    .faraddr 0
+    .faraddr ObjData_21 + 20322
+    .faraddr 0
+    .faraddr 0
+    .faraddr 0
+    .faraddr 0
+    .faraddr ObjData_21 + 20580
+    .faraddr 0
+    .faraddr 0
+    .faraddr 0
+    .faraddr ObjData_21 + 20580
+
+ObjProfile_96:                                  ; ('world', 6, 0)
+    .faraddr ObjData_00 + 10655
+    .faraddr ObjData_00 + 10655
+    .faraddr 0
+    .faraddr ObjData_06 + 3648
+    .faraddr ObjData_00 + 10655
+    .faraddr ObjData_00 + 10655
+    .faraddr ObjData_00 + 10655
+    .faraddr ObjData_00 + 10655
+    .faraddr ObjData_00 + 10655
+    .faraddr ObjData_21 + 20702                ; PH_CELLS: local id - 1 -> global id (words)
+    .faraddr ObjData_21 + 22076                ; PH_INIT: pattern cell, local id; $FFFF
+    .faraddr ObjLists_96
+    .byte 12                               ; PH_NLISTS
+    .byte 0                               ; PH_NPIN
+    .byte 2                               ; PH_TABLES
+    .byte 128                              ; PH_RING
+    .faraddr 0
+    .faraddr 0
+    .word 686                         ; PH_NIDS
+    .faraddr ObjData_20 + 28530                ; PH_PSETS: pattern cell -> the sprite sets that name it (bit s)
+    .byte 0                               ; PH_RES: every cell resident (method R)
+.global ObjProfile_96
+ObjLists_96:
+    .faraddr 0
+    .faraddr ObjData_21 + 22846
+    .faraddr 0
+    .faraddr 0
+    .faraddr 0
+    .faraddr ObjData_21 + 23104
+    .faraddr 0
+    .faraddr ObjData_21 + 23394
+    .faraddr ObjData_21 + 23988
+    .faraddr 0
+    .faraddr ObjData_21 + 24390
+    .faraddr ObjData_21 + 24776
+
+ObjProfile_97:                                  ; ('world', 7, 0)
+    .faraddr ObjData_00 + 10655
+    .faraddr ObjData_00 + 10655
+    .faraddr 0
+    .faraddr ObjData_06 + 7594
+    .faraddr ObjData_00 + 10655
+    .faraddr ObjData_00 + 10655
+    .faraddr ObjData_00 + 10655
+    .faraddr ObjData_00 + 10655
+    .faraddr ObjData_00 + 10655
+    .faraddr ObjData_21 + 24938                ; PH_CELLS: local id - 1 -> global id (words)
+    .faraddr ObjData_21 + 22076                ; PH_INIT: pattern cell, local id; $FFFF
+    .faraddr ObjLists_97
+    .byte 10                               ; PH_NLISTS
+    .byte 0                               ; PH_NPIN
+    .byte 2                               ; PH_TABLES
+    .byte 128                              ; PH_RING
+    .faraddr 0
+    .faraddr 0
+    .word 247                         ; PH_NIDS
+    .faraddr ObjData_21 + 0                ; PH_PSETS: pattern cell -> the sprite sets that name it (bit s)
+    .byte 0                               ; PH_RES: every cell resident (method R)
+.global ObjProfile_97
+ObjLists_97:
+    .faraddr 0
+    .faraddr ObjData_21 + 25434
+    .faraddr ObjData_21 + 25512
+    .faraddr 0
+    .faraddr ObjData_21 + 25522
+    .faraddr 0
+    .faraddr ObjData_21 + 25512
+    .faraddr 0
+    .faraddr 0
+    .faraddr ObjData_21 + 25600
+
+ObjProfile_98:                                  ; ('world', 8, 0)
+    .faraddr ObjData_00 + 10655
+    .faraddr ObjData_00 + 10655
+    .faraddr 0
+    .faraddr ObjData_06 + 10497
+    .faraddr ObjData_00 + 10655
+    .faraddr ObjData_00 + 10655
+    .faraddr ObjData_00 + 10655
+    .faraddr ObjData_00 + 10655
+    .faraddr ObjData_00 + 10655
+    .faraddr ObjData_21 + 25678                ; PH_CELLS: local id - 1 -> global id (words)
+    .faraddr ObjData_21 + 26758                ; PH_INIT: pattern cell, local id; $FFFF
+    .faraddr ObjLists_98
+    .byte 6                               ; PH_NLISTS
+    .byte 0                               ; PH_NPIN
+    .byte 2                               ; PH_TABLES
+    .byte 128                              ; PH_RING
+    .faraddr 0
+    .faraddr 0
+    .word 539                         ; PH_NIDS
+    .faraddr ObjData_21 + 5326                ; PH_PSETS: pattern cell -> the sprite sets that name it (bit s)
+    .byte 0                               ; PH_RES: every cell resident (method R)
+.global ObjProfile_98
+ObjLists_98:
+    .faraddr 0
+    .faraddr 0
+    .faraddr 0
+    .faraddr ObjData_21 + 28016
+    .faraddr ObjData_21 + 28714
+    .faraddr ObjData_21 + 28972
+
+ObjProfile_99:                                  ; ('oldcard', 0, 0)
     .faraddr ObjData_06 + 14316
     .faraddr 0
     .faraddr 0
@@ -9448,8 +9738,8 @@ ObjProfile_91:                                  ; ('oldcard', 0, 0)
     .faraddr 0
     .faraddr 0
     .faraddr 0
-    .faraddr ObjData_20 + 30188                ; PH_CELLS: local id - 1 -> global id (words)
-    .faraddr ObjData_20 + 30190                ; PH_INIT: pattern cell, local id; $FFFF
+    .faraddr ObjData_21 + 29042                ; PH_CELLS: local id - 1 -> global id (words)
+    .faraddr ObjData_21 + 29044                ; PH_INIT: pattern cell, local id; $FFFF
     .faraddr 0
     .byte 0                               ; PH_NLISTS
     .byte 0                               ; PH_NPIN
@@ -9458,7 +9748,7 @@ ObjProfile_91:                                  ; ('oldcard', 0, 0)
     .faraddr 0
     .faraddr 0
     .word 0                         ; PH_NIDS
-    .faraddr ObjData_20 + 30192                ; PH_PSETS: pattern cell -> the sprite sets that name it (bit s)
+    .faraddr ObjData_21 + 29046                ; PH_PSETS: pattern cell -> the sprite sets that name it (bit s)
     .byte 0                               ; PH_RES: every cell resident (method R)
-.global ObjProfile_91
+.global ObjProfile_99
 

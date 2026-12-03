@@ -15,33 +15,13 @@
 .i8
 
 .include "menu_font_rows.inc"
-.include "menu_t_glyphs.inc"
+.scope PceGlyph
+.include "menu_t_glyphs.inc"                    ; (only GlyphNumbers is used from it: the glyph numbers of the objects' steps)
+.endscope
+GlyphNumbers = PceGlyph::GlyphNumbers
+.include "build/snes/native/scenes/scenes_text.inc"
 
 GLYPHS_IN_FILE0 = 1780
-
-; Puts the map cursor on a place of the original's map. Entry: A the place's low byte, X its high byte. Exit: A, X, Y changed.
-PlaceCursor:
-.a8
-.i8
-    pha
-    and #((1 << MENU_PLACE_SHIFT) - 1)
-    sta f:FB + mbT
-    pla
-    .repeat MENU_PLACE_SHIFT
-    lsr a
-    .endrepeat
-    sta f:FB + mbT + 1
-    txa
-    .repeat 8 - MENU_PLACE_SHIFT
-    asl a
-    .endrepeat
-    ora f:FB + mbT + 1
-    pha
-    lda f:FB + mbT
-    tax
-    pla
-    CALL MenuCursor
-    rts
 
 ; @original BiosExGetfnt (the System Card's ex_getfnt, _DH = 1: the 12 by 12 dot font)
 ; WHAT IT DOES: Copies the dots of the Shift-JIS character (A its high byte, Y its low byte) into the 32 bytes at StageMaskBuffer + X: 16 rows of 2
@@ -223,8 +203,9 @@ WriteGlyphRows:
     bne @row
     rts
 
-; WHAT IT DOES: Writes three consecutive map entries at the map place zTemp08/09 plus Y: the tile number in A (low) and X (high), one up each time.
-; Entry: A, X the first entry, Y the offset. Exit: A, X, Y kept.
+; WHAT IT DOES: Writes three consecutive map words at the map cell (row zTemp08, column zTemp09), or with Y not 0 at the row below and three columns back (the second row of a glyph pair
+; after the column has moved on by 3): the SNES word in A (low) / X (high), one up each time.
+; Entry: A, X the first word, Y 0 or 1. Exit: A, X, Y kept.
 WriteGlyphMapRow:
 .a8
 .i8
@@ -235,21 +216,26 @@ WriteGlyphMapRow:
     txa
     sta f:FB + mbT + 6
     tya
-    clc
-    adc zTemp08
-    pha
+    beq @first
     lda zTemp09
-    adc #$00
+    sec
+    sbc #$03
     tax
-    pla
-    jsr PlaceCursor
+    lda zTemp08
+    inc a
+    bra @cursor
+@first:
+    ldx zTemp09
+    lda zTemp08
+@cursor:
+    CALL MenuCursor
     lda #$03
     sta f:FB + mbT + 7
 @entry:
     lda f:FB + mbT + 6
     tax
     lda f:FB + mbT + 5
-    CALL MenuPutCell
+    CALL MenuPutWord
     lda f:FB + mbT + 5
     inc a
     sta f:FB + mbT + 5
@@ -317,16 +303,18 @@ SetGlyphVramPlace:
     sta zTemp00
     lda OBJ_START_ARG,x
     asl a
-    tay
-    lda GlyphPlaces,y
+    phx
+    tax                         ; the object's place of the loaded screen (nGlyphPlaces: the build's, per screen)
+    lda f:$400000 + nGlyphPlaces,x
     clc
     adc zBiosAl
     clc
     adc zTemp00
     sta zTemp02
-    lda GlyphPlaces+1,y
+    lda f:$400000 + nGlyphPlaces+1,x
     adc zTemp01
     sta zTemp03
+    plx
     phx
     lda zTemp02
     ldx zTemp03

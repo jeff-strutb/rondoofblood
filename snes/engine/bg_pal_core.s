@@ -27,6 +27,9 @@
 .export LoadPackedPalette, LoadPackedPaletteB, LoadPackedPaletteC, LoadPackedPalette14E1, LoadPackedPalette1531
 .export BiosExColorcmd, TitleCycleColours
 .export FrameEffectStep, BgPalSetVideoOverlay, BgPalSetEffectStep
+.if MODE3
+.export StageEffectList, StageEffectFade, StageEffectColour, StageFlashSave, StageFlashFill, StageFlashRestore
+.endif
 .export BgPalRoomEnter, BgPalMapSet, BgPalMapIdentity, BgPalMapPalettes, BgPalHudInit, BgPalHudOff, BgPalHudExtra, BgPalFlush
 
 .segment "CODE"
@@ -70,7 +73,7 @@ m_rd:
     inc a
     and #$01FF
     sta f:BgPalNo
-    jsr ColourGet
+    jsr PalGet
     plx
     sta a:dest,x
     inx
@@ -734,7 +737,7 @@ TitleCycleColours:
 .i8
     ENTER16
     ldy #$0000
-    jsr ColourGet
+    jsr PalGet
     pha
     lda #$0000
     sta f:BgPalK32              ; UpTab is one row
@@ -1085,7 +1088,7 @@ FrameEffectStep:
 @m0:
     cmp f:BgPalMenuSeen
     beq @same
-    sta f:BgPalMenuSeen         ; a menu scene began or ended: its palette map (mvPalMap) or the room's is what the colours go through now
+    sta f:BgPalMenuSeen         ; a menu scene began or ended: its palette table (BgPalMenuPal) or the room's is what the colours go through now
 @same:
     lda f:BgPalMenuSeen
     bne @nomap                  ; a menu scene shows: no room
@@ -1178,6 +1181,12 @@ BgPalSectors:
 BgPalSetVideoOverlay:
 .a8
 .i8
+.if MODE3
+    pha
+    lda #$00
+    sta f:BgPalStOk             ; a new overlay is a new stage: its colour data is chosen again (StSelect)
+    pla
+.endif
     sta f:BgPalTmp
     txa
     sta f:BgPalTmp+1
@@ -1254,6 +1263,541 @@ BgPalFlush:
     LEAVE8
     rts
 
+
+.if MODE3
+; ================================================================================================================================
+; The stage's colour effects on the native data (MODE3; snes/native_plan/format_colours.md sections 3 and 4)
+; ================================================================================================================================
+; The lists of a stage's colour effects are data the build made with the CGRAM entry in place of the original's colour number (tools/snes/native/colours.py:
+; snes/engine/native_col_SS_C.s, one unit per stage and character); nothing here looks a colour number up. The data is the stage's (ColStageSlotOf / ColStageTab of
+; snes/native/colours.s: chosen by zStage and zCharacter as the rooms are) and the background writes are snes/native/colours.s's (ColourLoadRuns, ColourFadeRuns,
+; ColourSetRow, ColourFillRuns, ColourSaveRuns, ColourRestoreRuns), which read the lists through the data bank: each handler here sets the data bank to the stage
+; data's for the length of the call (every bank $00-$3F and $80-$BF shows $3000-$37FF and $6000-$7FFF, so the slot columns are read with `a:` as the game's own
+; handlers read them). The sprite parts of the lists (runs of the original's sprite colour numbers $100-$1FF) go through PalPut's sprite path: obj_pal's, unchanged.
+; The game's stage overlays call these in place of their own EffectList / EffectFade / EffectColour bodies and of ColourSaveBackground / ColourSaveSprites,
+; the palette write of the flash and ColourRestoreBackground / ColourRestoreSprites (stage play only: scenes and menus keep the routines above).
+
+; The run list's cursor (zTemp02) on by two. 16-bit A.
+.macro SPNEXT
+    lda <zTemp02
+    clc
+    adc #$0002
+    sta <zTemp02
+.endmacro
+
+; WHAT IT DOES: Chooses the colour data of the stage (zStage, zCharacter) unless it is the one already chosen: BgPalStData holds the ColStageTab record, BgPalStOn says
+; there is one (a stage id with no data: 0).
+; Entry: 8-bit A, X, Y. Exit: A, Y changed, X kept.
+StSelect:
+.a8
+.i8
+    lda f:BgPalStOk
+    beq @new
+    lda <zStage
+    cmp f:BgPalStId
+    bne @new
+    lda <zCharacter
+    cmp f:BgPalStCh
+    bne @new
+    rts
+@new:
+    phx
+    lda <zStage
+    sta f:BgPalStId
+    lda <zCharacter
+    sta f:BgPalStCh
+    lda #$01
+    sta f:BgPalStOk
+    lda #$00
+    sta f:BgPalStOn
+    lda <zStage
+    tax
+    lda f:ColStageSlotOf,x
+    cmp #$FF
+    beq @out                    ; no data for this stage
+    rep #$30
+.a16
+.i16
+    and #$00FF
+    asl a
+    sta f:BgPalTmp
+    lda <zCharacter
+    and #$0001
+    ora f:BgPalTmp              ; the slot * 2 + the character
+    asl a
+    asl a
+    asl a
+    asl a                       ; 16 bytes a record
+    tax
+    ldy #$0000
+@c:
+    lda f:ColStageTab,x
+    phx
+    tyx
+    sta f:BgPalStData,x
+    plx
+    inx
+    inx
+    iny
+    iny
+    cpy #$0010
+    bcc @c
+    sep #$30
+.a8
+.i8
+    lda #$01
+    sta f:BgPalStOn
+@out:
+    plx
+    rts
+
+; WHAT IT DOES: Chooses the stage's data and puts the data bank on it. Entry: the caller has done PHB. Exit: C clear: DB the data's bank; C set: the stage has no data
+; (DB kept). X kept; A, Y changed.
+StEnter:
+.a8
+.i8
+    jsr StSelect
+    lda f:BgPalStOn
+    beq @none
+    lda f:BgPalStData+2         ; the bank of the K1Low pointer: the five tables are one unit
+    pha
+    plb
+    clc
+    rts
+@none:
+    sec
+    rts
+
+; Copies the ptr3 at BgPalStData + A (0 K1Low, 3 K1High, 6 K2High, 9 K4, 12 K5) to zTemp04-06. X kept; A changed.
+StPtrAt:
+.a8
+.i8
+    phx
+    tax
+    lda f:BgPalStData,x
+    sta <zTemp04
+    lda f:BgPalStData+1,x
+    sta <zTemp05
+    lda f:BgPalStData+2,x
+    sta <zTemp06
+    plx
+    rts
+
+; The slot X given back (the original's ClearEffectSlot: eight columns cleared). Keeps A, X, Y.
+StClearSlot:
+.a8
+.i8
+    stz a:ScriptSlotKind,x
+    stz a:ScriptSlotScript,x
+    stz a:ScriptSlotField18,x
+    stz a:ScriptSlotField24,x
+    stz a:ScriptSlotTimer,x
+    stz a:ScriptSlotField3C,x
+    stz a:ScriptSlotField48,x
+    stz a:ScriptSlotField54,x
+    rts
+
+; @original EffectList* (kind 1 of the stage overlays: a list of palette loads played one a step; orig menu/effect_slots_census.s kind 1)
+; WHAT IT DOES: As the original: once the slot's timer has run down it takes the list's loads one a step (the timer set from the list's first byte), counts a round at the
+; list's end and starts again, and gives the slot back when the rounds the list names (bit 7: for ever) have been played. The list is K1Low[n] (n < $80) or K1High[n - $80]
+; of the stage's data (ScriptSlotScript n); a load is its background runs (ColourLoadRuns) and its sprite runs. A stage with no data, or a list the build could not read
+; (word 0), gives the slot back at once.
+; Entry: X the slot. Exit: X kept; A, Y changed. Clobbers zTemp00-06, zTemp0A/0B, zTemp0E/0F.
+StageEffectList:
+.a8
+.i8
+    phb
+    jsr StEnter
+    bcs @gone
+    jsr StListBody
+    plb
+    rts
+@gone:
+    jsr StClearSlot
+    plb
+    rts
+
+StListBody:
+.a8
+.i8
+    lda a:ScriptSlotTimer,x
+    beq @at0
+    dec a:ScriptSlotTimer,x
+    rts
+@at0:
+    lda a:ScriptSlotScript,x
+    bmi @hi
+    asl a
+    pha
+    lda #$00
+    bra @tab
+@hi:
+    asl a
+    pha
+    lda #$03
+@tab:
+    jsr StPtrAt
+    pla
+    tay
+    lda [<zTemp04],y
+    sta <zTemp00
+    iny
+    lda [<zTemp04],y
+    sta <zTemp01
+    ora <zTemp00
+    bne @have
+    jmp StClearSlot             ; the list could not be read
+@have:
+    ldy #$00
+    lda (<zTemp00),y
+    sta a:ScriptSlotTimer,x
+@at4:
+    lda a:ScriptSlotField18,x
+    asl a
+    asl a
+    inc a
+    inc a
+    tay                         ; the entry: 4 bytes, the list's timer and rounds before the first
+    lda (<zTemp00),y
+    sta <zTemp02
+    iny
+    lda (<zTemp00),y
+    sta <zTemp03
+    iny
+    cmp #$FF
+    bne @load
+    lda <zTemp02
+    cmp #$FF
+    beq @at3                    ; the end word $FFFF
+@load:
+    sty <zTemp0E                ; the entry's sprite list pointer
+    CALL ColourLoadRuns         ; the background colours of the load by CGRAM entry
+    ldy <zTemp0E
+    lda (<zTemp00),y
+    sta <zTemp02
+    iny
+    lda (<zTemp00),y
+    sta <zTemp03
+    jsr StSpriteLoad
+    inc a:ScriptSlotField18,x
+    jmp StListBody              ; the original re-enters its handler: a timer of 0 plays the next load in the same step
+@at3:
+    inc a:ScriptSlotField24,x
+    lda #$00
+    sta a:ScriptSlotField18,x
+    ldy #$01
+    lda (<zTemp00),y
+    bmi @at4
+    and #$7F
+    cmp a:ScriptSlotField24,x
+    bcs @at4
+    jmp StClearSlot
+
+; @original EffectFade* (kind 2 of the stage overlays: palettes one step down a round, 8 rounds; orig menu/effect_slots_census.s kind 2)
+; WHAT IT DOES: As the original: once the timer has run down it counts a round (the slot is given back after the eighth), sets the timer from the list's first byte and
+; takes every palette of the list one level down in each channel (ColourFadeRuns for the background, the sprite runs through ObjPalWork). The list is K2High[n - $80]
+; of the stage's data; a number below $80 has none (writers.py: no list of the stage's kind 2 below $80 works), so the rounds count and nothing changes.
+; Entry: X the slot. Exit: X kept; A, Y changed. Clobbers zTemp00-06, zTemp0E.
+StageEffectFade:
+.a8
+.i8
+    lda a:ScriptSlotTimer,x
+    beq @at0
+    dec a:ScriptSlotTimer,x
+    rts
+@at0:
+    inc a:ScriptSlotField24,x
+    lda a:ScriptSlotField24,x
+    cmp #$08
+    bcc @at1
+    jmp StClearSlot
+@at1:
+    phb
+    jsr StEnter
+    bcs @out
+    lda a:ScriptSlotScript,x
+    asl a
+    bcc @out                    ; below $80: no list
+    pha
+    lda #$06
+    jsr StPtrAt
+    pla
+    tay
+    lda [<zTemp04],y
+    sta <zTemp00
+    iny
+    lda [<zTemp04],y
+    sta <zTemp01
+    ora <zTemp00
+    beq @out
+    ldy #$00
+    lda (<zTemp00),y
+    sta a:ScriptSlotTimer,x
+    iny
+    sty <zTemp0E
+@e:
+    ldy <zTemp0E
+    lda (<zTemp00),y
+    sta <zTemp02
+    iny
+    lda (<zTemp00),y
+    sta <zTemp03
+    iny
+    cmp #$FF
+    bne @do
+    lda <zTemp02
+    cmp #$FF
+    beq @out                    ; the end word
+@do:
+    sty <zTemp0E
+    CALL ColourFadeRuns         ; the palette's entries one level down
+    ldy <zTemp0E
+    lda (<zTemp00),y
+    sta <zTemp02
+    iny
+    lda (<zTemp00),y
+    sta <zTemp03
+    iny
+    sty <zTemp0E
+    jsr StSpriteFade
+    bra @e
+@out:
+    plb
+    rts
+
+; @original EffectColour* (kind 4 of the stage overlays: one colour set, the slot given back; orig menu/effect_slots_b.s:8-45)
+; WHAT IT DOES: Row n of the stage's K4 table (ScriptSlotScript n: the CGRAM entry and the SNES colour) is put at its entry (ColourSetRow); a row for a sprite colour
+; ($81xx: the original's sprite colour number) goes to PalPut's sprite path; a row of $FFFF (the stage draws that colour nowhere) does nothing. The slot is given back.
+; Entry: X the slot. Exit: X kept; A, Y changed. Clobbers zTemp02-06, zTemp08-0B.
+StageEffectColour:
+.a8
+.i8
+    phb
+    jsr StEnter
+    bcs @gone
+    lda #$09
+    jsr StPtrAt
+    rep #$20
+.a16
+    lda a:ScriptSlotScript,x
+    and #$00FF
+    asl a
+    asl a
+    clc
+    adc <zTemp04                ; K4 + 4 n (K4 is in the data bank: a 16-bit address)
+    sta <zTemp02
+    sep #$20
+.a8
+    CALL ColourSetRow
+    lda <zTemp09
+    cmp #$81
+    bne @gone                   ; put (0) or nothing ($FF)
+    lda #$01
+    sta <zTemp09                ; the sprite colour number $100 + P * 16 + E
+    jsr ColourSet
+@gone:
+    jsr StClearSlot
+    plb
+    rts
+
+; The flash of the stage overlays (kind 5: orig effect_slots_census.s:2837-2915). The game's handler keeps its own colour table (FlashColours) and its rounds, and calls
+; these three where it called ColourSaveBackground + ColourSaveSprites, the fill of the palettes of its list with a colour, and ColourRestoreBackground +
+; ColourRestoreSprites. The palettes are the stage's K5: the entries of the layout, in CGRAM order, and the sprite colours the list names.
+
+; Entry: DB the data's. Exit: zTemp02/03 the K5 background runs, zTemp0E/0F its sprite runs. Keeps X.
+StK5:
+.a8
+.i8
+    lda #$0C
+    jsr StPtrAt
+    ldy #$00
+    lda [<zTemp04],y
+    sta <zTemp02
+    iny
+    lda [<zTemp04],y
+    sta <zTemp03
+    iny
+    lda [<zTemp04],y
+    sta <zTemp0E
+    iny
+    lda [<zTemp04],y
+    sta <zTemp0F
+    rts
+
+; WHAT IT DOES: The flash's save: the stage's background entries (ColourSaveRuns) and the sprite colours the original saved (ColourSaveSprites).
+; Entry: nothing. Exit: A, X, Y kept, flags changed.
+StageFlashSave:
+.a8
+.i8
+    pha
+    phx
+    phy
+    phb
+    jsr StEnter
+    bcs @out
+    jsr StK5
+    CALL ColourSaveRuns
+@out:
+    plb
+    jsr ColourSaveSprites
+    ply
+    plx
+    pla
+    rts
+
+; WHAT IT DOES: One round of the flash: every entry of the stage's K5 palettes, background and sprite, is given the colour zTemp0A/0B.
+; Entry: zTemp0A/0B the SNES colour. Exit: A, X, Y kept, flags changed; zTemp02/03 changed.
+StageFlashFill:
+.a8
+.i8
+    pha
+    phx
+    phy
+    phb
+    jsr StEnter
+    bcs @out
+    jsr StK5
+    CALL ColourFillRuns
+    lda <zTemp0E
+    sta <zTemp02
+    lda <zTemp0F
+    sta <zTemp03
+    jsr StSpriteFill
+@out:
+    plb
+    ply
+    plx
+    pla
+    rts
+
+; WHAT IT DOES: The flash's end: the saved colours back (ColourRestoreRuns for the background, ColourRestoreSprites).
+; Entry: nothing. Exit: A, X, Y kept, flags changed.
+StageFlashRestore:
+.a8
+.i8
+    pha
+    phx
+    phy
+    phb
+    jsr StEnter
+    bcs @out
+    jsr StK5
+    CALL ColourRestoreRuns
+@out:
+    plb
+    jsr ColourRestoreSprites
+    ply
+    plx
+    pla
+    rts
+
+; The sprite parts of the lists (DB the data's; zTemp02/03 the run list; runs `.word count, first`: first the original's sprite colour number $100-$1FF; `.word 0` ends).
+; Each colour goes through PalPut's sprite path: ObjPalWork, BgPalObjChg, obj_'s slot (obj_pal's rules; nothing here chooses a place). Keep X. Clobber A, Y, zTemp04-07.
+
+; With colours: each run's words to the numbers from its first.
+StSpriteLoad:
+.a8
+.i8
+    phx
+    rep #$30
+.a16
+.i16
+@run:
+    lda (<zTemp02)
+    beq @end
+    sta <zTemp04
+    SPNEXT
+    lda (<zTemp02)
+    and #$01FF
+    sta <zTemp06
+    SPNEXT
+@c:
+    lda (<zTemp02)
+    ldy <zTemp06
+    jsr PalPut
+    SPNEXT
+    inc <zTemp06
+    dec <zTemp04
+    bne @c
+    bra @run
+@end:
+    sep #$30
+.a8
+.i8
+    plx
+    rts
+
+; Without colours: each number's colour one level down (ShadeTab row 1).
+StSpriteFade:
+.a8
+.i8
+    phx
+    rep #$30
+.a16
+.i16
+    lda #$0020
+    sta f:BgPalK32
+@run:
+    lda (<zTemp02)
+    bne @go
+    brl @end                    ; (MAPWORD makes the loop too long for a short branch)
+@go:
+    sta <zTemp04
+    SPNEXT
+    lda (<zTemp02)
+    and #$01FF
+    sta <zTemp06
+    SPNEXT
+@c:
+    ldy <zTemp06
+    jsr PalGet
+    MAPWORD ShadeTab
+    ldy <zTemp06
+    jsr PalPut
+    inc <zTemp06
+    dec <zTemp04
+    bne @c
+    brl @run
+@end:
+    sep #$30
+.a8
+.i8
+    plx
+    rts
+
+; Without colours: each number given the colour zTemp0A/0B.
+StSpriteFill:
+.a8
+.i8
+    phx
+    rep #$30
+.a16
+.i16
+@run:
+    lda (<zTemp02)
+    beq @end
+    sta <zTemp04
+    SPNEXT
+    lda (<zTemp02)
+    and #$01FF
+    sta <zTemp06
+    SPNEXT
+@c:
+    lda <zTemp0A
+    ldy <zTemp06
+    jsr PalPut
+    inc <zTemp06
+    dec <zTemp04
+    bne @c
+    bra @run
+@end:
+    sep #$30
+.a8
+.i8
+    plx
+    rts
+.endif
+
 ; ================================================================================================================================
 ; The room's map, the scenes' maps, the HUD's colours
 ; ================================================================================================================================
@@ -1268,6 +1812,9 @@ BgPalFlush:
 BgPalRoomEnter:
 .a8
 .i8
+.if MODE3
+    rts                         ; native rooms (snes/native/rooms.s RoomLoad puts the room's CGRAM image in EngCgram): no map is built for a room, none is in force
+.endif
     lda f:BgRoom+BgrValid
     beq @out
     lda f:BgPalMapOn
@@ -1371,7 +1918,7 @@ BgPalMapSet:
     rts
 
 ; WHAT IT DOES: Installs the palette-to-palette map of a scene: 16 bytes at the 24-bit address in zTemp00-zTemp02, the original's background palette P
-; (0-15) to the SNES palette (0-7; 8 and up: not drawn), the entries keeping their positions. (menu_'s mvPalMap is this table.)
+; (0-15) to the SNES palette (0-7; 8 and up: not drawn), the entries keeping their positions.
 ; Entry: zTemp00-02 the address. Exit: A, X, Y changed.
 BgPalMapPalettes:
 .a8
@@ -1466,44 +2013,6 @@ MapRelay:
     bne @e
     rts
 
-.if MODE3
-; MODE3 (MODE3_NOTES.txt sections 3-4): a colour of the original is one token and a token one CGRAM entry, so every list of the palette map holds one place,
-; the entry 0-255. BgPalMap is then 256 words by the original's entry: the CGRAM entry, $FFFF not drawn (M = 0, X = 0).
-MapBuild:
-.a16
-.i16
-    lda #$0000
-    sta f:BgPalLoop2            ; the entry
-@e:
-    lda f:BgPalLoop2
-    asl a
-    tay
-    lda [<zTemp00],y            ; the list's offset
-    beq @none
-    tay
-    lda [<zTemp00],y
-    and #$00FF                  ; places in the list (1)
-    beq @none
-    iny
-    lda [<zTemp00],y
-    and #$00FF                  ; its place: the CGRAM entry
-    bra @put
-@none:
-    lda #$FFFF
-@put:
-    pha
-    lda f:BgPalLoop2
-    asl a
-    tax
-    pla
-    sta f:BgPalMap,x
-    lda f:BgPalLoop2
-    inc a
-    sta f:BgPalLoop2
-    cmp #$0100
-    bcc @e
-    rts
-.else
 ; Makes BgPalMap from the palette map at the address in zTemp00-02 (M = 0, X = 0). A place in a SNES palette of 8 or more (a room the converter packed into
 ; more palettes than the PPU has) is left out; a list kept to one place is stored in the index itself, to several in a record.
 MapBuild:
@@ -1639,7 +2148,6 @@ MapBuild:
     rep #$20
 .a16
     rts
-.endif
 
 ; WHAT IT DOES: The stage's HUD (BG2) shows sprite colours of the game on a BG palette of its own (hud_: palette 7): copies the table built from hud.json
 ; (bg_pal_hud.inc: a count, then pairs of the sprite colour number P * 16 + E and the CGRAM colour number it is shown at) to BgPalHud, and puts the game's sprite
@@ -1648,6 +2156,16 @@ MapBuild:
 BgPalHudInit:
 .a8
 .i8
+.if MODE3
+    php                         ; MODE3 (MODE3_NOTES.txt 5 item 5): no BG HUD; the HUD's objects are sprites with obj_'s palettes, and CGRAM 0-127 are the room's
+    pha
+    lda #$00
+    sta f:BgPalHudN
+    sta f:BgPalHudCore
+    pla
+    plp
+    rts
+.endif
     ENTER16
     lda f:BgPalHudTab
     and #$00FF
@@ -1683,6 +2201,13 @@ BgPalHudExtra:
 .i8
     php
     pha
+.if MODE3
+    lda #$00                    ; MODE3: no BG HUD palettes (BgPalHudInit)
+    sta f:BgPalHudN
+    pla
+    plp
+    rts
+.endif
     clc
     adc f:BgPalHudCore
     sta f:BgPalHudN
@@ -1815,7 +2340,7 @@ PalPut:
 
 ; The colour of the colour number Y (0-511) as SNES word in A: a background entry's first place in CGRAM (0 where the context's map does not draw it), a sprite colour's
 ; ObjPalWork. Keeps Y; clobbers X.
-ColourGet:
+PalGet:
 .a16
 .i16
     cpy #$0100
@@ -1872,13 +2397,6 @@ BgMapFirst:
     beq @identity
     cmp #$0002
     beq @palettes
-.if MODE3
-    tya
-    asl a
-    tax
-    lda f:BgPalMap,x            ; MODE3: the CGRAM entry, $FFFF not drawn (MapBuild)
-    rts
-.else
     tya
     tax
     lda f:BgPalMap,x
@@ -1887,7 +2405,6 @@ BgMapFirst:
     cmp #$0080
     bcs @multi
     rts
-.endif
 @identity:
     cpy #$0080
     bcs @none
@@ -1994,15 +2511,6 @@ BgMapPut:
     beq @identity
     cmp #$0002
     beq @palettes
-.if MODE3
-    tya
-    asl a
-    tax
-    lda f:BgPalMap,x            ; MODE3: the CGRAM entry, $FFFF not drawn (MapBuild)
-    cmp #$FFFF
-    beq @out
-    jmp PutBgCg
-.else
     tya
     tax
     lda f:BgPalMap,x
@@ -2011,7 +2519,6 @@ BgMapPut:
     cmp #$0080
     bcs @multi
     jmp PutBgCg
-.endif
 @identity:
     cpy #$0080
     bcs @out

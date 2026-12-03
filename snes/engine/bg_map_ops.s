@@ -29,12 +29,13 @@
 ; row A (0-15; Y the row it blends from). hud_ draws the digits (HudSetDigit): the roll between the old and the new digit (StageBlendStep 0-5) is shown as the new digit.
 ; Entry: A the new row, Y the old, X the step (zTemp04). Exit: X the blend step, Y 5, C 1, A changed (the original's).
 .if MODE3
-; MODE3 (MODE3_NOTES.txt section 5.5): the HUD is the original's sprites, so the rows go where the original writes them: the sprite pattern words of the step,
-; read and written back through obj2 (ObjVramReadWord / ObjVramWriteWord), from the address SetStageTileVramAddress puts in the map cursor.
+; MODE3 (MODE3_NOTES.txt section 5.5): the HUD is the original's sprites, so the rows go into the HUD's sprite cells, natively: snes/native/sprites.s SprHudRow
+; changes the two bytes of the step's cells that hold glyph byte Y (the build's SprHudDest: the original's StageTileVramAddress words made into slot byte offsets
+; once, tools/snes/native/sprites.py, format_sprites.md section 3). The values and the bit split are the original's: v << 2 and the two bits out (asl / rol).
 ; StageTileRows is the stage bank MapStageBanks puts at $C000 (zRamBaseBank + $11 = $79 with the card's RAM from $68, tools/snes/assets/disc.py BASE); its 80 bytes
 ; (rows 0-15: the digits 0-9, a dash, then zeros) are the same in every stage's image (checked over all 48 stage and character images).
 ; @disc bytes StageTileRows 79:C534 80
-; Entry: A the new row, Y the old, X the step. Exit: X the blend step, Y 5, C 1 (the original's).
+; Entry: A the new row, Y the old, X the step. Exit: X the blend step, Y 5, C 1 (the original's); zTemp04 one on after an odd step (the original's).
 BlendStageTileRows:
 .a8
 .i8
@@ -52,12 +53,8 @@ BlendStageTileRows:
     clc
     adc <zTemp06
     sta <zTemp06                ; the second row's offset
-    jsr BlendRowAddress
-    lda <zTemp04
-    lsr a
-    bcs @odd
     ldy #$00
-@even:                          ; an even step: the value << 2 into bits 4-7 of the low byte, the two bits out into bits 0-1 of the high
+@b:                             ; glyph byte Y: the original's value, split as its asl / rol pair does (zTemp02 = v << 2, zTemp03 = the two bits out)
     jsr BlendRowValue
     stz <zTemp03
     asl a
@@ -65,55 +62,16 @@ BlendStageTileRows:
     asl a
     rol <zTemp03
     sta <zTemp02
-    CALL ObjVramReadWord        ; A the low byte, X the high
-    and #$0F
-    ora <zTemp02
-    pha
-    txa
-    and #$FC
-    ora <zTemp03
-    tax
-    pla
-    CALL ObjVramWriteWord
+    tyx                         ; the byte
+    lda <zTemp04                ; the step: even, both parts into its word; odd, part A into its word's high byte, B into the next step's low byte
+    CALL SprHudRow              ; (X, Y kept)
     iny
     cpy #$05
-    bne @even
-    bra @out
-@odd:                           ; an odd step: the value << 2 into bits 4-7 of the high byte ...
-    ldy #$00
-@odd1:
-    jsr BlendRowValue
-    asl a
-    asl a
-    sta <zTemp02
-    CALL ObjVramReadWord
-    pha
-    txa
-    and #$0F
-    ora <zTemp02
-    tax
-    pla
-    CALL ObjVramWriteWord
-    iny
-    cpy #$05
-    bne @odd1
-    inc <zTemp04                ; ... and the two bits out into bits 0-1 of the next step's low byte
-    jsr BlendRowAddress
-    ldy #$00
-@odd2:
-    jsr BlendRowValue
-    stz <zTemp02
-    asl a
-    rol <zTemp02
-    asl a
-    rol <zTemp02
-    CALL ObjVramReadWord
-    and #$FC
-    ora <zTemp02
-    CALL ObjVramWriteWord
-    iny
-    cpy #$05
-    bne @odd2
+    bne @b
+    lda <zTemp04
+    lsr a
+    bcc @out
+    inc <zTemp04                ; the original's odd step moves zTemp04 on to the next step for its second loop
 @out:
     ldx StageBlendStep
     ldy #$05
@@ -156,16 +114,6 @@ BlendRowValue:
     lda StageTileRows,x
     rts
 
-; SetStageTileVramAddress (the original's call) puts the step zTemp04's word in the map cursor; obj2's address is that word. Exit: zBiosCl-Ch; A, X, Y changed.
-BlendRowAddress:
-.a8
-.i8
-    CALL SetStageTileVramAddress
-    lda f:BGM_VARS+V_WR
-    sta <zBiosCl
-    lda f:BGM_VARS+V_WR+1
-    sta <zBiosCh
-    rts
 .else
 BlendStageTileRows:
 .a8

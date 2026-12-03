@@ -221,6 +221,20 @@ FrameVideoSetup:
     ora #$80
     sta f:EngDisplayWant
 @shown:
+    lda f:StWorld               ; a story world: its banded picture follows the scroll (snes/native/story.s StoryBandUpdate; nothing when none is on screen)
+    beq @nostb
+    rep #$20
+.a16
+    lda ScrollBgy
+    dec a                       ; the top line shown (VOFS below)
+    lsr a
+    lsr a
+    lsr a
+    sep #$20
+.a8
+    and #$3F                    ; its map row, 0-63
+    CALL StoryBandUpdate
+@nostb:
     ; ---- band 0: the blank's write, shown from line 0 (HOFS = BXR, VOFS = BYR - 1, both mod 512) ----
     rep #$30
 .a16

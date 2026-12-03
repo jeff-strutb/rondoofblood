@@ -41,6 +41,12 @@ BgPalPalM       = BgPalVars + $16   ; word  scratch: the palette PalMarkPal is m
 BgPalLoop       = BgPalVars + $18   ; word  scratch: a loop's count
 BgPalLoop2      = BgPalVars + $1A   ; word  scratch
 BgPalMapSrc     = BgPalVars + $1C   ; 3 bytes: the ROM address of the room map BgPalMap was made from (BgrPceToSnes of the room)
+; ---- the stage's native colour data (MODE3: snes/native/colours.s, tools/snes/native/colours.py; bg_pal_core.s StageColoursSelect) ----
+BgPalStOk       = BgPalVars + $B0   ; byte  1 when BgPalStData was chosen for the stage in BgPalStId / BgPalStCh (BgPalSetVideoOverlay clears it: a new overlay, a new stage)
+BgPalStId       = BgPalVars + $B1   ; byte  the zStage the data was chosen for
+BgPalStCh       = BgPalVars + $B2   ; byte  the zCharacter it was chosen for
+BgPalStOn       = BgPalVars + $B3   ; byte  1 when the stage has colour data (ColStageTab), else the stage's colour effects do nothing
+BgPalStData     = BgPalVars + $B4   ; 16 bytes: the ColStageTab record: ptr3 K1Low, K1High, K2High, K4, K5 (one bank), one pad byte
 BgPalHud        = ENG + $8000       ; 64 pairs of bytes: (the original's sprite colour number P * 16 + E, the CGRAM colour number 0-127 it is shown at on the HUD's palettes):
                                     ; the core's (palette 7, from hud.json) first, then hud2's (the gauge's palette 4, the item box's 5 and 6: Hud2HudPairs). $41:8000-$807F
 BGPAL_HUD_MAX   = 64
@@ -66,8 +72,8 @@ BgPalShR        = BGPAL + $0500     ; 32 words
 BgPalShG        = BGPAL + $0540     ; 32 words
 BgPalShB        = BGPAL + $0580     ; 32 words
 
-; ---- menu_'s side (menu_defs.inc: MenuVars = $5000 of bank $40; mvOn = MenuVars + $09, mvPalMap = MenuVars + $10): while mvOn is not zero a menu scene shows and
-; the original's background palette P (0-15) is the SNES palette mvPalMap[P] (0-7; 8 and up not drawn), every entry keeping its position ----
+; ---- menu_'s side (menu_defs.inc: MenuVars = $5000 of bank $40; mvOn = MenuVars + $09, the table at MenuVars + $10): while mvOn is not zero a menu scene shows and
+; the original's background palette P (0-15) is the SNES palette of the table's byte P (0-7; 8 and up not drawn: scenes.s copies the set's ScSetPal row there), every entry keeping its position ----
 BgPalMenuOn     = $400000 + $5009
 BgPalMenuPal    = $400000 + $5010
 

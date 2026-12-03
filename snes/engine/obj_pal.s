@@ -20,6 +20,7 @@ ObjPalSlotOf = ObjPalSlot       ; the long address bg_raster reads (bg_raster_NO
 .export ObjPalSlotOf
 
 .import ObjGChunks
+.import StWorld, StObjRes            ; snes/native/story.s
 
 .segment "CODE"
 .a8
@@ -126,6 +127,17 @@ ObjPalAssign:
     sta f:OP_CHG
     sta f:OP_N                  ; palette being placed
 .if MODE3
+    lda f:EngSceneKind          ; a scene's picture (ENG_PROFILE_SCENE) is Mode 1 with its own palettes: no room's colours take sprite groups
+    and #$00FF
+    cmp #ENG_PROFILE_SCENE
+    bcc @room
+    lda f:StWorld               ; a story world's mode 3 picture takes StObjRes groups (snes/native/story.s); the front end's mode 1 pictures none
+    and #$00FF
+    beq @lim
+    lda f:StObjRes
+    and #$00FF
+    bra @lim
+@room:
     lda f:BgRoom+BgrObjRes      ; MODE3_NOTES.txt section 3: the room's colours take groups 7 down; the sprites get 0 .. 7 - BgrObjRes
     and #$00FF
     cmp #9

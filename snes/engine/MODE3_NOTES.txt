@@ -75,5 +75,101 @@ hold exactly that when they are shared. Scenes (scenepic, menu: profile SCENE) s
  6.2 Native form: the same routines as SA-1 code; "the write address" is the pattern store's word address; a word at an address of a background tile goes into the
   store (tile = address >> 4, row = address & 15, the original's planar word), a word of a sprite cell goes to obj2 (ObjVramWriteWord), a word below $1000 is a map word
   (bg_map). The tile is marked changed; the room build (and, with the screen on, a changed tile's rebuild through the blank's queue) makes its 8-bit SNES tile.
- 6.3 OPEN, next to analyse (not decided): the streams read the stage's Super RAM banks (zRamBaseBank + n). Which banks each stage's lists read, their size, and how the
-  SA-1 reaches them (MSU-1 reads of the stage's bank images) are to be measured from the original's loads before the store and the reader are written.
+ 6.3 The streams' source: the stage's Super RAM banks are disc sectors the scene loads put there (LoadSceneScript's ops). Measured over all 48 stage and character
+  images (tools/snes/assets/disc.py's replay): 1,664 distinct sectors (3.4 MB), at most 129 sectors (258 KB) in one image. scene_banks.s (written) runs the scene's
+  ops on SceneBankSrc ($43:3080: the track kilobyte of every Super RAM kilobyte); the stream reader reads its bytes through the MSU-1 from there.
+  The sectors in rondo.msu (decided): the pool. Every read op of the scenes a stage image is made of (scenes 0, 1, 4, 5, 6 and, for every nonzero entry
+  f of the kernel's stage tables $74B1 (17) and $74C2 (15), scenes f, f + 1, f + 2) names a run of track sectors; their union is 2,720 sectors in 73 runs
+  (5,440 KB). The pool is those runs in track order, end to end, cut into 85 MSU units of 64 KB (5,440 = 85 x 64):snes/engine/bg_map_blk_24.s .. _108.s, each
+  `.incbin "build/rondo/disc/track02.bin", offset, length` pieces and its label ScenePoolNNN. (The stem bg_map_blk_ is the one MSU stem of the build
+  (gamebuild.py MSU_RE) whose maker writes only its own numbers, 00-23, and deletes none: ISSUES.md item 4 names it.) scene_pool.s (ROM): ScenePoolRuns
+  (73 x 3 words: first track sector, sectors, first pool kilobyte, by track sector) and ScenePoolUnits (85 far addresses of the units).
+  A track kilobyte t -> the run r with first*2 <= t < (first + sectors)*2 -> pool kilobyte p = r.pool + t - first*2 -> MSU: ScenePoolUnits[p >> 6] + (p & 63) << 10
+  (a unit lies in one 64 KB virtual bank: no carry). A kilobyte in no run, or SceneBankSrc $FFFF, reads as zeros.
+  The S-CPU's main loop serves MsuFetch on every pass (kernel_scpu_main.s Main), with the screen on or off: a fetch in play costs the SA-1 the wait to that pass.
+ 6.4 The reader (scene_banks.s SceneByte): the byte at a logical address $8000-$DFFF under SR_MPR (3 bytes: the relative banks at $8000, $A000, $C000): kilobyte
+  index = bank * 8 + (address >> 10 & 7) (bank 32 or more: zero) -> SceneBankSrc -> the track kilobyte; two cache slots of 1 KB (BW-RAM $43:C900-$D0FF), each tagged
+  with its track kilobyte ($FFFF none), replaced alternately; a miss is one MsuFetch of 1,024 bytes. The tags are cleared by SceneBanksLoad (a scene's load changes
+  what the banks hold).
+ 6.5 The video memory mirror (decided; it replaces the slot store): the PC Engine's 32K words above the map, $1000-$7FFF, as they are (the original's planar words),
+  56 KB in 28 granules of 1K words (2 KB), each at a 2 KB piece of free BW-RAM (ENGINE.md section 2): $40:7800, $40:C000-$F800 (8), $41:8800-$A800 (5),
+  $41:E000-$F800 (4), $42:2800-$3800 (3), $42:E000-$F800 (4), $43:8800-$9800 (3) = 28 (not $42:6300-$A3FF: scenepic's staging, which a stage's list can use
+  through ScenePicList). VramMirrorGranules (ROM): 28 far addresses. Word a: granule (a >> 10) - 4, byte offset (a & $3FF) * 2.
+  A changed map: one bit a tile (a >> 4, 2,048 bits, 256 bytes, $43:3300-$33FF): set by every write; the room build clears it. The mirror is not cleared:
+  BW-RAM keeps whatever was there, as the video memory keeps whatever was there.
+ 6.6 The runner (vlist_run.s, MODE3 and a stage profile; the other paths as today): VlRunList's room-program part (VlRoomRec / VlExec) gives way to the original's
+  list, run as VramListFromIndex does: number n < $80: the table's address = the word at $9802 (OverlayListChannelSeqs + 2), the list = the word at table + 2n;
+  n >= $80: the list = the word at the overlay's second table + 2 (n - $80) (the original's 8-bit ASL), the table's address by overlay (vram_update.s
+  VramListFromTable*). Every overlay runs at $6C:8000 (@run 6C): the list and its tables are read with SR_MPR[0] = 4. VramListRun (the original's pointer in
+  zProduct1/2, Y) runs it directly. Then the original's loop: the bank byte (0 -> $31 if zIdleFlag bit 0; $28-$2F - $18 unless zIdleFlag bit 0) = SR_MPR[1],
+  + 1 = SR_MPR[2]; the mode byte (zTemp11); the write address (kept, zMultiplierLo/Hi); the source pointer (zTemp12 / zProduct0); mode bit 7: the count byte X,
+  then X blocks of 16 words (0 = 256; CopyWordsToVdc, layers.s); else the command stream of 6.1. Every word to the write address, which then steps on one:
+  an address below $1000 is a map word (bg_map: SetVramAddresses, WriteTile); $1000-$7FFF goes to the mirror and marks its tile changed; $8000 and more is
+  dropped (the VDC writes only inside its 32K words: tools/toolchains/src/pce/mednafen/hw_video/huc6270/vdc.cpp CheckAndCommitPending, `pending_write_addr <
+  VRAM_Size`); the address steps on as a 16-bit register either way. The sprite cells a list writes stay ObjLoadList's (decided 2026-12-02): obj2's word writer
+  binds a dynamic cell per edited cell and has 64 (obj2_NOTES.txt OPEN 7: "a 65th edited cell is not edited"), and a list loads hundreds of cells; the converted
+  directory (ObjLoadList by list number) is the route that holds them. A list run with no list number (VramListRun's pointer matched no handle) has no sprite part.
+
+7. THE ROOM BUILD (game code; in MODE3 stage play it replaces the room record's RR_TILES, RR_SDIR, RR_PAL, RR_MAP and RR_REG)
+ Measured 2026-12-02 over all 834 room loads (room.py's decode of the screens' and the scripts' words, the stage's video memory and colours):
+  - distinct PC Engine words a room uses: most 716; more than 640 in 6 loads (stage 09 step 1 entry 3; stage 04 step 0 entries 0 and 11; both characters),
+    more than 384 in 126 (none of stage 0, the STAGE0 profile's only stage).
+  - distinct palette entries (palette * 16 + index, index 1-15) a room uses: most 173; more than 135 in 58 loads, more than 165 in 8.
+    (Merged by colour value, with the entries the scripts write kept apart, the most is 153; that merge needs writers.py's analysis, a tool's: not taken.)
+  So one CGRAM entry per original entry fits every room, and section 3's sharing over camera views is not needed: the room's entries are its own.
+ 7.1 The entries. BgPalMap (256 words in MODE3, bg_pal) is made as the room's words are met: an entry e met first takes the next CGRAM entry in the order
+  1-127, then 128 + 16p (p = 7 down to 0), then 128 + 16p + 1..15 (p = 7 down; BgrObjRes = the groups taken, obj_'s OP_LIM follows it). Its colour is
+  BgPalOrig[e]: PalPut keeps every background colour the original writes, by entry, whatever the map ($43:3400-$35FF, 256 words); ColourGet reads a background
+  entry from there. A room's load: BgPalMap all $FFFF, the order back at 1, BgrObjRes 0.
+ 7.2 The tiles. BgmXlat (MODE3) is RmXlat: a word cache of 1,024 entries (4 bytes: the PC Engine word, the SNES word; open addressing; $43:E880-$F87F)
+  cleared at the room's load. A word met first takes the next tile slot (1 .. the profile's tiles - 1; slot 0 stays blank). Its 8-bit tile is made from the
+  mirror's 16 words of PC Engine tile (word & $FFF) (word 0-7: row r planes 0 / 1, low / high byte; 8-15 planes 2 / 3; bit 7 the left pixel): pixel = BgPalMap
+  [(word >> 12) * 16 + index], index 0 -> 0; into a staging buffer, sent to VRAM (tile base + slot * 32 words) through VQ_BG; a refused send waits in the
+  pending list and is asked again each frame (RmFlush). The SNES map word: the slot, no flips, priority 0. A tile number below $100 (the PC Engine's map area) or
+  past $7FF has no pattern words in the mirror: the word maps to 0. The slots run out (the 6 loads above): the word maps to 0 and RmOver counts it: OPEN.
+  Measured again with the room's screen words only (no script words): stage 04's loads need 584 / 551 / 584 (fit), stage 09 step 1 entry 3 needs 715 (does
+  not). Written (room_m3.s RmRecycle, bg_map_core.s BgmRefill): a word that meets no slot is blank for now and sets RmFull; at the next frame's start every
+  slot a word of TerrainMap (the original's whole 64 x 64 map) uses is kept with its number, the others are freed (RmFree, taken first), the cache is made again
+  from the kept ones, bg_map drops its translated blocks (BGM_VALID) and translates again every cell left blank (BgmPutAt). A table that alone holds more than
+  639 pattern words keeps the rest blank (RmOver counts them): never measured, the most a whole room uses being 716 over all its 64 x 64 maps.
+ 7.3 A mirror tile changed in play: RmFlush first runs RmScan: every bit of VramMirrorChanged is cleared and every slot whose word's tile (RmSlotWord & $FFF) it
+  is, any palette, is pending again (RmPendBits: a slot is in RmPend once); its tile is made from the mirror when sent, so later writes before the send are in it.
+  RmReset clears VramMirrorChanged (the stage load's writes are the slots' first making).
+ 7.5 bg_map's FrameMapFlush sent the BG1 map to the mode 1 addresses ($3000 GENERAL, $1000 STAGE0), which are BG1 tile memory in MODE3; fixed
+  2026-12-03 to $5000 / $3000 under MODE3 (the addresses BgLoadRoom sets in BgrVramMap). hud_frame.s HudBases' fixed BG2 addresses are not reached in MODE3
+  (HudSync keeps EngHudOn 0, so HudInit and HudFrame never run).
+ 7.4 The loader (bg_load_room.s, MODE3): section 4's record fields are not used. No RR_TILES upload (the map cleared to slot 0, blank); no RR_PAL fetch
+  (colours come from the original's own writes through PalPut into BgPalOrig, the VCE keeping them across rooms; RmEntry puts each in EngCgram when met;
+  entry 0 the backdrop through BgMapPut); RR_OBJRES not read (RmReset 0, RmEntry raises it); BgrPceToSnes and BgrRegion 0 (no record map; BgRegionFrame
+  does nothing). bg_pal's BgPalRoomEnter puts the room build's BgPalMap in force (BgPalMapOn 1) and builds nothing.
+  A scene's map (scenepic_core.s LoadPalettes: BgPalMapSet's MapBuild) overwrites BgPalMap; traced, it never lands on a loaded room: LoadSet is reached
+  only through DrawUnit <- DrawIndex <- ScenePicList (ScenePicBand has no caller), and ScenePicList draws only in the SCENE profile (EngSceneKind = SCENE
+  is written only by ScenePicLoadWorld; BgLoadRoom writes STAGE0 / GENERAL) or for list $6C after calling ScenePicLoadWorld itself. ScenePicLoadWorld
+  clears BgrValid, so the room shown next is loaded again (RmReset: BgPalMap all $FFFF, then BgPalRoomEnter).
+
+8. THE PATTERN EFFECTS (bgfx_core.s, MODE3; section 5 item 4)
+ The four routines are the original's again: CopyEightWordsToVram051B and MergeEightWordsToVram051B (Stage 02's water: eight words from (zTemp08) to $1800 + 16Y;
+ low bytes into $18A0 + 16Y, high bytes kept; the source in the bank DrawWaterTiles051B maps at $8000, the RAM base + $14: SR_MPR[0] = $14), CopyWaveColumns093A
+ (Stage 05: 12 runs, tables $B2BD / $B2D5 in the bank at $A000, + 8) and CopyEightVramRows0BFF (Stage 07: 8 runs, tables $D569 / $D579 in the bank at $C000, + 9;
+ two of its destinations are $0FF0, the map's last row). Reads and writes through vlist_m3.s VmReadWord / VmWriteWord (map below $1000, mirror above, nothing
+ from $8000); the copies keep the VDC's read-ahead (the next word fetched before the current one is written). Checked on the stage images (disc.py): the copies'
+ lists lie in the same window as their tables. BgfxRoomLoaded and BgfxFrame do nothing in MODE3 (no ROM variants); the room build makes the changed tiles (7.3). The search is over the slots made (at most 640) for each changed tile.
+
+9. SCENES (Jeff, 2026-12-03: the build-time scene snapshots go; and "No real-time conversion. That's just the SNES being a PCE emulator which defeats the
+ entire point.") THE DESIGN BELOW (9.1-9.4) IS REJECTED: it is real-time conversion. Scenes are to be SNES-form data plus native SNES routines for every
+ moving part (the file screen's waves first). Kept for the record only.
+ DESIGN, not written, rejected. Why: a build-time snapshot of a scene cannot follow what the original does while it runs. Seen in runs: the file screen's waves are
+ tiles $144.. rewritten every few frames by list channels 6 and 7 (kind 3 copy lists 1 and 0) after channel 0 runs list $0D at the menu's entry (the
+ original, paltrace, 260-300 frames after Run on the title); the opening's pictures need the original's list order.
+ 9.1 The lists. A scene's VRAM list (VlRunList / the VramListFrom* names / VramListRun0111) runs as the original's code: vlist_m3.s VmListRun over the
+  scene's banks (scene_banks.s SceneBanksLoad at every scene load, SceneByte reads through SR_MPR), as stage lists do in MODE3. Kind 3 copy lists and every
+  other writer of tile patterns go through VmWriteWord / VmReadWord, so the mirror holds what the original's video memory holds.
+ 9.2 The words. Map words (below $1000) go to the scene's BG1 map; tile words ($1000-$7FFF) to the mirror, with the changed bits (vram_mirror.s).
+  Mode 1 scenes: a PC Engine pattern tile and an SNES 4bpp tile have the same 16-word layout, so a tile is sent as the mirror holds it; a map word's
+  tile number goes through a word cache to an SNES tile slot (1-1023, slot 0 blank; the text regions' 320 tiles stay at 704-1023 for the scenes that
+  have them) and its palette through the scene's palette table (0-15 -> 0-7, the mvPalMap rule), as 7.2 does for 8-bit tiles. A changed mirror tile
+  that a slot holds is sent again (7.3's scan). The 14 mode-F sets (more than 8 palettes) take 7's MODE3 build instead.
+ 9.3 What goes: scenepic_build.py, the scenepic MSU units and sets, MenuLut, the set loads (LoadSet), once 9.1-9.2 draw every scene. The text regions
+  (menu_'s glyph writers) and the sprite cells (obj2) stay as they are.
+ 9.4 Open before writing: the largest picture's tiles at once (front list $0A names 1,363 distinct tiles over 64 rows, drawn in bands; a 64 x 64 map
+  holds more than 1,023 only if the bands are on the map together: measure on the original's video memory), and the SA-1 time of a list run per frame.

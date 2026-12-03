@@ -249,7 +249,7 @@ Obj2Reloads:
     lda f:OV_D0
     inc a
     sta f:OV_D0
-    cmp #64
+    cmp #OBJDYN_N
     LBCC @d
 @out:
     rts

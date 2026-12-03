@@ -11,7 +11,7 @@
 .include "state.inc"
 .include "engine.inc"
 .include "bg_load.inc"
-.include "bg_pal.inc"           ; BgPalSnap: MODE3's palette image is fetched there (MODE3_NOTES.txt section 4)
+.include "bg_pal.inc"
 
 .export BgLoadRoom, BgEnsureRoom, BgXlatPce, LoadSceneScript, MapStageBankPair
 .export MapOverlayBank7, MapOverlayBank7At802C, MapOverlayBank7At80A0, MapOverlayBank7At8044
@@ -196,11 +196,6 @@ LoadSceneScript:
     lda #$01
     sta f:EngLoadSeen
     CALL WaitVblankDisplayOff   ; the scene's picture world and sprite profile are set up with the screen forced off (and acknowledged)
-.if MODE3
-    pla
-    pha
-    CALL SceneBanksLoad         ; MODE3_NOTES.txt 6.3: the scene's ops on the Super RAM banks' table (where the VRAM streams read from)
-.endif
     pla
     pha
     CALL ObjSceneLoad           ; obj_NOTES N2: A the scene
@@ -232,6 +227,14 @@ BgEnsureRoom:
     lda zCharacter
     cmp f:BgRoom+BgrCharacter
     bne @load
+    ; The room is the loaded one, but the stage's own scene loads (StageEnter at a continue: stage 0's scene $12) may have selected those scenes'
+    ; sprite profile (ObjSceneLoad): the stage's is put back then, and only then (ObjStageEnsure); when it is still in use the directory keeps what the
+    ; section's lists put in it (StartStageLists' list runs before this call in InitStage's set-up). Only with the screen forced off, as BgLoadRoom does it:
+    ; the original's bank-7 mapping also stands inside routines run in play.
+    lda f:EngBlankAck
+    beq @same
+    CALL ObjStageEnsure
+@same:
     lda #$00
     rts
 @load:
@@ -250,6 +253,44 @@ BgLoadRoom:
     lda #$00
     sta f:BgRoom+BgrValid
     CALLK WaitVblankDisplayOff
+.if MODE3
+    ; the native room (format_rooms.md): RoomFind (rooms.s) finds the record of (zStage, zField82, zField83, zCharacter); RoomRecPtr holds its address.
+    CALLK RoomFind
+    cmp #$00
+    beq @found
+    brl @none
+@found:
+    lda f:RoomRecPtr
+    sta <L_room
+    lda f:RoomRecPtr+1
+    sta <L_room+1
+    lda f:RoomRecPtr+2
+    sta <L_room+2
+    ; the stage's record (the object stream image, the block tables: stage data, not the room's; the native record holds neither): BgStageRecord[(slot * 2 + character) * 3]
+    ldx zStage
+    lda f:BgStageSlotOf,x
+    cmp #$FF
+    bne @sslot
+    brl @none
+@sslot:
+    asl a
+    ora zCharacter
+    sta <L_t
+    asl a
+    clc
+    adc <L_t
+    tax
+    lda f:BgStageRecord,x
+    sta <L_stg
+    lda f:BgStageRecord+1,x
+    sta <L_stg+1
+    lda f:BgStageRecord+2,x
+    sta <L_stg+2
+    ora <L_stg
+    ora <L_stg+1
+    bne @room_common
+    brl @none
+.else
     ; the stage's index: BgStageIndex[(slot * 2 + character) * 3]
     ldx zStage
     lda f:BgStageSlotOf,x
@@ -334,6 +375,8 @@ BgLoadRoom:
     brl @none
 @room:
     LDP <L_room, RR_STAGE, L_stg
+.endif
+@room_common:
     ; ---- the room's facts into BgRoom ----
     lda zStage
     sta f:BgRoom+BgrStage
@@ -344,14 +387,24 @@ BgLoadRoom:
     lda zCharacter
     sta f:BgRoom+BgrCharacter
 .if MODE3
-    RDB <L_room, RR_OBJRES, BgRoom+BgrObjRes
-    lda #$08
-    sta f:BgRoom+BgrPalettes    ; MODE3: every BG entry is reachable; bg_pal's palette loops cover CGRAM 0-127 (MODE3_NOTES.txt section 3)
+    lda #$08                    ; every BG entry is reachable; bg_pal's palette loops cover CGRAM 0-127 (MODE3_NOTES.txt section 3). BgrObjRes is RoomLoad's (RN_OBJRES).
+    sta f:BgRoom+BgrPalettes
+    RDW <L_room, RN_NTILES, BgRoom+BgrTiles
+    RDW <L_room, RN_TILES_LEN, BgRoom+BgrTilesLen
+    lda #$00
+    sta f:BgRoom+BgrScreens     ; the native record has no screens, translation table, directories, palette map, camera or raster bytes: BgrPairs .. BgrBeyond are 0
+    ldx #BgrBeyond-BgrPairs     ; (BgrPairs 14 .. BgrBeyond 33 are contiguous)
+@zfacts:
+    sta f:BgRoom+BgrPairs,x
+    dex
+    bpl @zfacts
+    sta f:BgRoom+BgrRegion      ; no old camera-region table (the room's own region state is rooms.s RoomRegionFrame's, from RN_REGION)
+    sta f:BgRoom+BgrRegion+1
+    sta f:BgRoom+BgrRegion+2
 .else
     RDB <L_room, RR_NPAL, BgRoom+BgrPalettes
     lda #$00
     sta f:BgRoom+BgrObjRes
-.endif
     RDB <L_room, RR_NSCREENS, BgRoom+BgrScreens
     RDW <L_room, RR_TILES_N, BgRoom+BgrTiles
     RDW <L_room, RR_PAIRS, BgRoom+BgrPairs
@@ -362,12 +415,15 @@ BgLoadRoom:
     RDP <L_room, RR_PAL, BgRoom+BgrPaletteRom
     RDP <L_room, RR_MAP, BgRoom+BgrPceToSnes
     RDP <L_room, RR_REG, BgRoom+BgrRegion
+.endif
     lda #$FF
     sta f:BgRoom+BgrRegionKey
     sta f:BgRoom+BgrRegionKey+1
+.if !MODE3
     RDB <L_room, RR_CAM, BgRoom+BgrCameraMode
     RDB <L_room, RR_RASTER, BgRoom+BgrRaster
     RDB <L_room, RR_BEYOND, BgRoom+BgrBeyond
+.endif
     RDB <L_stg, SR_STREAM_BANK, BgRoom+BgrStreamBank
     RDB <L_stg, SR_STREAM_OFF, BgRoom+BgrStreamOff
     lda <L_stg
@@ -452,6 +508,10 @@ BgLoadRoom:
     sta f:EngPpu+PPU_BGMODE
     lda #$01
     sta f:EngPpuDirty
+.if MODE3
+    ; ---- the native room: tiles, the BG1 map cleared, the CGRAM image, the block table and collision words, the effect, script and region state (rooms.s RoomLoad) ----
+    CALLK RoomLoad
+.else
     ; ---- the tiles to VRAM (bulk, the screen is off) ----
     rep #$20
 .a16
@@ -523,86 +583,6 @@ BgLoadRoom:
     cmp #$04
     bcc @clr
     CALLK BulkSubmit
-.if MODE3
-    ; ---- MODE3_NOTES.txt section 4: RR_PAL is CGRAM 0-255 as the room starts (512 bytes, MSU data), fetched into BgPalSnap; the room's own entries
-    ; go into EngCgram: 0-127, the eight entries 128 + 16p (no sprite shows them), and the BgrObjRes whole groups p = 7 down; every palette marked ----
-    LDP <L_room, RR_PAL, L_src
-    lda <L_src+2
-    sta f:EngMsuArg
-    lda <L_src
-    sta f:EngMsuArg+1
-    lda <L_src+1
-    sta f:EngMsuArg+2
-    rep #$20
-.a16
-    lda #.loword(BgPalSnap)
-    sta f:EngMsuArg+3
-    lda #$0200
-    sta f:EngMsuArg+6
-    sep #$20
-.a8
-    lda #.bankbyte(BgPalSnap)
-    sta f:EngMsuArg+5
-    CALLK MsuFetch
-    rep #$30
-.a16
-.i16
-    ldx #$0000
-@pbg:                           ; entries 0-127
-    lda f:BgPalSnap,x
-    sta f:EngCgram,x
-    inx
-    inx
-    cpx #$0100
-    bne @pbg
-@pz:                            ; entries 128 + 16p, p = 0-7 (X = $0100 + 32p)
-    lda f:BgPalSnap,x
-    sta f:EngCgram,x
-    txa
-    clc
-    adc #$0020
-    tax
-    cpx #$0200
-    bcc @pz
-    lda f:BgRoom+BgrObjRes
-    and #$00FF
-    beq @pgdone
-    cmp #$0009
-    bcc @pgn
-    lda #$0008
-@pgn:
-    asl a
-    asl a
-    asl a
-    asl a
-    asl a                       ; 32 bytes a group
-    eor #$FFFF
-    sec
-    adc #$0200                  ; $0200 - 32 * groups: the first byte of group 8 - groups
-    tax
-@pg:                            ; the room's whole groups, up to entry 255
-    lda f:BgPalSnap,x
-    sta f:EngCgram,x
-    inx
-    inx
-    cpx #$0200
-    bne @pg
-@pgdone:
-    sep #$30
-.a8
-.i8
-    lda #$10
-    sta <L_t+1                  ; all 16 palettes of CGRAM marked
-    lda #$00
-    sta <L_t
-@dirty:
-    lda <L_t
-    CALLK PalDirty
-    inc <L_t
-    lda <L_t
-    cmp <L_t+1
-    bcc @dirty
-.else
     ; ---- the palettes: the room's start colours into EngCgram, marked dirty ----
     lda f:BgRoom+BgrPalettes
     cmp #$09
@@ -700,6 +680,7 @@ BgLoadRoom:
     CALLK MsuFetch
 @btdone:
 .endif
+.if !MODE3                      ; (RoomLoad cleared TerrainMap and TerrainList)
     ; ---- the terrain copies start empty: the game's set-up draws, bg_map copies, ExpandStageLists fills the list ----
     rep #$30
 .a16
@@ -722,6 +703,7 @@ BgLoadRoom:
     sep #$30
 .a8
 .i8
+.endif
     lda #$01
     sta f:BgRoom+BgrValid
     lda #$01
@@ -743,6 +725,11 @@ BgLoadRoom:
 BgXlatPce:
 .a8
 .i8
+.if MODE3
+    lda #$00                    ; the native rooms hold SNES map words made at build time: no PC Engine word is translated at run time (format_rooms.md section 4)
+    tay
+    rts
+.endif
     phx
     sta f:EngTmp+6              ; the key
     tya

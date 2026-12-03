@@ -76,10 +76,8 @@ StepStageFrame_frame:           ; $8BB3: the original's source names it ScatterD
     cmp zField99
     beq StepStageFrame_at4
     bcs StepStageFrame_at5
-    jsr SetHealthBarAddress
-    ldx #$FF
-    ldy #$F0
-    CALL AndVramData
+    lda zField99                    ; the health bar's level, cleared in its sprite cell (SprHealthClear, snes/native/sprites.s)
+    CALL SprHealthClear
     dec zField99
     bra StepStageFrame_at6
 StepStageFrame_at5:
@@ -90,10 +88,8 @@ StepStageFrame_at5:
     SMB_KEEP 6, <zField8E
 StepStageFrame_at7:
     inc zField99
-    jsr SetHealthBarAddress
-    ldx #$00
-    ldy #$0F
-    CALL OrVramData
+    lda zField99                    ; the health bar's level, lit in its sprite cell (SprHealthSet, snes/native/sprites.s)
+    CALL SprHealthSet
     bra StepStageFrame_at8
 StepStageFrame_at4:
     SMB_KEEP 5, <zField8E
@@ -243,10 +239,8 @@ StepStageFrameLong_frame:
     cmp zField99
     beq StepStageFrameLong_at4
     bcs StepStageFrameLong_at5
-    jsr SetHealthBarAddressLong
-    ldx #$FF
-    ldy #$F0
-    CALL AndVramDataLong
+    lda zField99                    ; the health bar's level, cleared in its sprite cell (SprHealthClear, snes/native/sprites.s)
+    CALL SprHealthClear
     dec zField99
     bra StepStageFrameLong_at6
 StepStageFrameLong_at5:
@@ -257,10 +251,8 @@ StepStageFrameLong_at5:
     SMB_KEEP 6, <zField8E
 StepStageFrameLong_at7:
     inc zField99
-    jsr SetHealthBarAddressLong
-    ldx #$00
-    ldy #$0F
-    CALL OrVramDataLong
+    lda zField99                    ; the health bar's level, lit in its sprite cell (SprHealthSet, snes/native/sprites.s)
+    CALL SprHealthSet
     bra StepStageFrameLong_at8
 StepStageFrameLong_at4:
     SMB_KEEP 5, <zField8E

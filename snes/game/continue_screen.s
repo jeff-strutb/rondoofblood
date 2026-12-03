@@ -1,6 +1,6 @@
-; asm/rondo/menu/continue_screen.s converted for the SA-1: the continue screen's steps, its letters' decisions and its menu. The routines
-; that write the video chip (WriteLetterColumn, ContinueWaitMaria, MariaLetterReveal, ContinueShowMenu, ClearVramRows, SetVramAddressXY) and
-; the palette fade (ContinueFade) are not converted (snes/game/hw/continue_screen.txt).
+; asm/rondo/menu/continue_screen.s converted for the SA-1: the continue screen's steps, its letters' decisions and its menu. The letters' cells are
+; native SNES sprite cells (snes/engine/menu_continue.s: ClearVramRows, WriteLetterRow, MariaLetterReveal, ContinueWaitMaria, on snes/native/sprites.s); the
+; menu's blanked line and the palette fade are menu_continue.s's too (snes/game/hw/continue_screen.txt).
 ; Conventions: snes/game/player_input.s head; snes/game/huc.inc, snes/game/slot.inc.
 
 .p816
@@ -199,22 +199,7 @@ RichterLetterStep_at1:
     cmp #$10
     bcs RichterLetterStep_at0
     jsr LetterPlace
-    rep #$20
-.a16
-    clc
-    lda #.loword(ContinueRichterPatterns)
-    adc <zTemp08
-    sta <zTemp08
-    sep #$20
-.a8
-    lda #$0F
-    CALL WriteLetterColumn
-    lda #$1F
-    CALL WriteLetterColumn
-    lda #$2F
-    CALL WriteLetterColumn
-    lda #$3F
-    CALL WriteLetterColumn
+    CALL WriteLetterRow         ; the four WriteLetterColumn words (columns $0F $1F $2F $3F less the step = row 15 - step of the four planes) as one row of the SNES cell
     php
     pha
     phx
@@ -326,15 +311,7 @@ MariaLetterStep:
     dec a
     bne ContinueWaitMaria_at6
     jsr LetterPlace
-    rep #$20
-.a16
-    clc
-    lda #.loword(ContinueMariaPatterns)
-    adc <zTemp08
-    sta <zTemp08
-    sep #$20
-.a8
-    CALL MariaLetterReveal
+    CALL MariaLetterReveal      ; the letter's SNES cell (the build's of 78:BB54 + letter * $80) turned a step into its slot (snes/engine/menu_continue.s)
     lda OBJ_WORK_D,x
     cmp #$20
     bne ContinueWaitMaria_at6
@@ -413,7 +390,7 @@ StretchLetterPlanes_at2:
 ClearLetterPlaneByte:
 .a8
 .i8
-    stz StageMaskBuffer,x
+    jsr LetterClrX
     pha
     txa
     clc
@@ -435,8 +412,8 @@ CopyLetterPlaneColumn:
     lda #$08
     sta <zPlaneRowsLeft
 CopyLetterPlaneColumn_at0:
-    lda StageMaskBuffer,x
-    sta StageMaskBuffer,y
+    jsr LetterGetX
+    jsr LetterPutY
     txa
     clc
     adc #$10
@@ -504,7 +481,7 @@ TransposeTile:
     sta <zTransposeRowsLeft
 TransposeTile_at1:
     ldx #$00
-    lda StageMaskBuffer,y
+    jsr LetterGetY
 TransposeTile_at0:
     asl a
     rol <zTemp08,x
@@ -530,7 +507,7 @@ TransposeTileMirrored:
     sta <zTransposeRowsLeft
 TransposeTileMirrored_at1:
     ldx #$07
-    lda StageMaskBuffer,y
+    jsr LetterGetY
 TransposeTileMirrored_at0:
     asl a
     ror <zTemp08,x
@@ -553,11 +530,62 @@ StoreTileRows:
     ldx #$00
 StoreTileRows_at0:
     lda <zTemp08,x
-    sta StageMaskBuffer,y
+    jsr LetterPutY
     iny
     inx
     cpx #$08
     bne StoreTileRows_at0
+    rts
+
+; The letter buffer StageMaskBuffer holds Maria's letter in the SNES cell's own byte order (MariaLetterReveal, snes/engine/menu_continue.s); the routines above keep
+; the original's index arithmetic (byte = column + 16 * row: column the pixel row, row plane * 2 + side) and reach each byte at the place the build gives it
+; (SprLetterBufOff, tools/snes/native/sprites.py: the original's buffer index -> the SNES cell's byte). Each keeps X, Y and the flags of the access as a LDA/STA would
+; not: N and Z are from the last of their own loads (no caller reads them: the original's following instruction sets them).
+; A := the byte of index X. X, Y kept.
+LetterGetX:
+.a8
+.i8
+    phx
+    lda f:SprLetterBufOff,x
+    tax
+    lda StageMaskBuffer,x
+    plx
+    rts
+; A := the byte of index Y. X, Y kept.
+LetterGetY:
+.a8
+.i8
+    phx
+    tyx
+    lda f:SprLetterBufOff,x
+    tax
+    lda StageMaskBuffer,x
+    plx
+    rts
+; The byte of index Y := A. A, X, Y kept.
+LetterPutY:
+.a8
+.i8
+    phx
+    pha
+    tyx
+    lda f:SprLetterBufOff,x
+    tax
+    pla
+    sta StageMaskBuffer,x
+    plx
+    rts
+; The byte of index X := 0. A, X, Y kept.
+LetterClrX:
+.a8
+.i8
+    phx
+    pha
+    lda f:SprLetterBufOff,x
+    tax
+    stz StageMaskBuffer,x
+    pla
+    plx
     rts
 
 ; @original ContinueClear 75:83D8

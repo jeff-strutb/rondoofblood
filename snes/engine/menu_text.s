@@ -7,6 +7,7 @@
 .p816
 .include "menu_b_defs.inc"
 
+.import ScZero32
 .export WriteLowDigitTile, WriteHexByteTiles, WriteDimHexByte
 .export DrawSlotDetails, DrawSlotContinuesAndFace
 .export DrawSlotName, DrawSlotPercent, BlankTextRow, RecolorTextRun
@@ -20,20 +21,22 @@
 
 .include "menu_t_slots.inc"
 .include "menu_t_entries.inc"
+.include "build/snes/native/scenes/scenes_text.inc"        ; SNES slots and palettes of the text (tools/snes/native/scenes.py)
+.include "build/snes/native/scenes/scenes_textdata.inc"
 
 ; ---- digits ----
 
 ; (WriteDigitTile, DrawSelectedFileDigit, DrawCursorRowDigit, DrawChosenItemDigit and DrawSlotScore are hud_digits.s's: HWROUTINES lists them under hud_)
 ; This file's own copy of the digit tile write, not exported:
-; WHAT IT DOES: Writes one digit tile at the map cursor: tile $10 over the digit, palette 1 ($11 high byte), and moves the cursor on.
+; WHAT IT DOES: Writes one digit at the map cursor: the SNES word of slot $10 + the digit (the digits are the text block's slots $10-$1F), the normal text palette, and moves the cursor on.
 ; Entry: A the digit. Exit: A the value ORed with $10, X and Y kept.
 DigitTile:
 .a8
 .i8
     ora #$10
     phx
-    ldx #$11
-    CALL MenuPutCell
+    ldx #SC_HI_NORMAL
+    CALL MenuPutWord
     plx
     rts
 
@@ -60,7 +63,7 @@ WriteHexByteTiles:
     bra WriteLowDigitTile
 
 ; @original WriteDimHexByte 6F:ACEF
-; WHAT IT DOES: Writes a byte as two digit tiles in palette 6 ($61 high byte). Entry: A the byte. Exit: A the low digit's tile, X and Y kept.
+; WHAT IT DOES: Writes a byte as two digit tiles in the dim palette (SC_Q_DIM). Entry: A the byte. Exit: A the low digit's tile, X and Y kept.
 WriteDimHexByte:
 .a8
 .i8
@@ -75,8 +78,8 @@ WriteDimHexByte:
 @tile:
     ora #$10
     phx
-    ldx #$61
-    CALL MenuPutCell
+    ldx #SC_HI_DIM
+    CALL MenuPutWord
     plx
     rts
 
@@ -118,11 +121,11 @@ DrawSlotContinuesAndFace:
     asl a
     tay
     lda FaceTiles,y
-    ldx #$11
-    CALL MenuPutCell
+    ldx #SC_HI_NORMAL
+    CALL MenuPutWord
     lda FaceTiles+1,y
-    ldx #$11
-    CALL MenuPutCell
+    ldx #SC_HI_NORMAL
+    CALL MenuPutWord
     rts
 
 ; ---- the slots' text rows ----
@@ -161,8 +164,8 @@ DrawSlotName:
 @char:
     lda f:SaveBuffer+21,x
     phx
-    ldx #$11
-    CALL MenuPutCell
+    ldx #SC_HI_NORMAL
+    CALL MenuPutWord
     plx
     inx
     iny
@@ -192,8 +195,8 @@ DrawSlotPercent:
     bra @hex
 @blank:
     lda #$20
-    ldx #$11
-    CALL MenuPutCell
+    ldx #SC_HI_NORMAL
+    CALL MenuPutWord
     lda zTemp08
 @hex:
     jsr WriteHexByteTiles
@@ -201,7 +204,7 @@ DrawSlotPercent:
     rts
 
 ; @original BlankTextRow 6F:A85D
-; WHAT IT DOES: Makes the low byte of the eight entries of a text row $3D (blank), the high byte (palette) staying. Entry: A the row. Exit: X kept.
+; WHAT IT DOES: Makes the slot of the eight words of a text row $3D (the blank character), the palette staying. Entry: A the row. Exit: X kept.
 BlankTextRow:
 .a8
 .i8
@@ -219,15 +222,16 @@ BlankTextRow:
     rts
 
 ; @original RecolorTextRun 6F:A8B2
-; WHAT IT DOES: Gives a run of the text a palette: from the place TextColorCells names on, each entry whose high nibble is not 0 has its high byte
-; replaced by TextPalettes[Y], until an entry whose high nibble is 3 ends the run (entries with high nibble 0 stay as they are).
-; Entry: A the row, Y the palette index. Exit: zBiosAl the palette byte, zBiosAh the last high byte; X kept.
+; WHAT IT DOES: Gives a run of the text a palette: from the place TextColorCells names on, each word whose palette is not "stays" (SC_Q_STAY, the original's palette 0) has its palette
+; replaced by TextPalettesSnes[Y], until a word whose palette is the end marker (SC_Q_END, the original's palette 3) ends the run (words of the "stays" palette stay as they are).
+; All the palette numbers are the build's SNES numbers (scenes_text.inc); the words are SNES map words and only their palette bits are read and written.
+; Entry: A the row, Y the palette index. Exit: zBiosAl the SNES palette put on the run, zBiosAh the last word's high byte; X kept.
 RecolorTextRun:
 .a8
 .i8
     phx
     pha
-    lda TextPalettes,y
+    lda TextPalettesSnes,y
     sta zBiosAl
     pla
     asl a
@@ -241,31 +245,33 @@ RecolorTextRun:
     tax
     lda f:FB + mbRow
     CALL MenuCursor
-    CALL MenuGetCell
-    tay                             ; the low byte
+    CALL MenuGetCell                ; A, X: the word's low and high byte
     txa
     sta zBiosAh
-    and #$F0
-    beq @next                       ; high nibble 0: stays
-    cmp #$30
-    beq @end
+    lsr a
+    lsr a
+    and #$07                        ; the word's SNES palette
+    cmp #SC_Q_STAY
+    beq @next                       ; stays
+    cmp #SC_Q_END
+    beq @end                        ; the run's end
     lda f:FB + mbCol
     tax
     lda f:FB + mbRow
     CALL MenuCursor
-    tya
-    ldx zBiosAl
-    CALL MenuPutCell
+    lda zBiosAl
+    CALL MenuSetHigh                ; the palette replaced, the slot staying
 @next:
     lda f:FB + mbCol
     inc a
     and #((1 << MENU_PLACE_SHIFT) - 1)
     sta f:FB + mbCol
-    bne @entry
-    lda f:FB + mbRow
+    beq :+
+    jmp @entry
+:   lda f:FB + mbRow
     inc a
     sta f:FB + mbRow
-    bra @entry
+    jmp @entry
 @end:
     plx
     rts
@@ -281,9 +287,9 @@ FileMenuEraseStartRow:
     ldx #$08
 @cell:
     phx
-    lda #$FF
-    ldx #$10
-    CALL MenuPutCell
+    lda #$00                        ; $10FF: tile $0FF draws nothing (slot 0), palette 1
+    ldx #SC_HI_NORMAL
+    CALL MenuPutWord
     plx
     dex
     bne @cell
@@ -329,7 +335,7 @@ DrawEntryTiles:
     ldy #$00
 @tile:
     lda (<zTemp00),y
-    CALL MenuPutCell
+    CALL MenuPutWord
     iny
     cpy #$0C
     bne @tile
@@ -342,17 +348,26 @@ MapMenuOverlayBank:
 .i8
     rts
 
-; WHAT IT DOES: Blanks the first tile of the file menu's tile memory: the tile $110 (sixteen zero words from the place $1100). Entry: none. Exit: A, X, Y changed.
+; The original's FileMenuBlankFirstRow (the file menu's tile $110: sixteen zero words from the place $1100)
+; WHAT IT DOES: Blanks the tile $110 of the file menu's tile memory: the slot SC_TXT0 + $10 (VRAM word 16 * that), sixteen zero words, one queue record from the build's blank tile (ScZero32).
+; A record the queue refuses is dropped. Entry: none. Exit: A, X, Y changed.
 FileMenuBlankFirstRow:
 .a8
 .i8
-    lda #$00
-    ldx #$11
-    CALL MenuTileAt
-    lda #$00
-    ldx #$00
-    ldy #$10
-    CALL MenuTileFill
+    rep #$20
+.a16
+    lda #((SC_TXT0 + $10) * 16)
+    sta f:EngVqArg
+    lda #.loword(ScZero32)
+    sta f:EngVqArg+2
+    lda #32
+    sta f:EngVqArg+5
+    sep #$20
+.a8
+    lda #^ScZero32
+    sta f:EngVqArg+4
+    ldx #VQ_BG
+    jsl VqAdd__L
     rts
 
 ; ---- the name entry's hardware halves (hw/name_entry.txt): the name's tiles are at the place $00D0 plus the count ----
@@ -382,8 +397,8 @@ NameTypeCharacterDraw:
     pha
     phx
     jsr NameCell
-    ldx #$11
-    CALL MenuPutCell
+    ldx #SC_HI_NORMAL
+    CALL MenuPutWord
     plx
     pla
     plp
@@ -397,9 +412,9 @@ ShowNameCursorDraw:
     pha
     phx
     jsr NameCell
-    lda #$FF
-    ldx #$10
-    CALL MenuPutCell
+    lda #$00                        ; $10FF: tile $0FF draws nothing (slot 0), palette 1
+    ldx #SC_HI_NORMAL
+    CALL MenuPutWord
     plx
     pla
     plp
@@ -414,8 +429,8 @@ NameBackspaceDraw:
     phx
     jsr NameCell
     lda #$3D
-    ldx #$11
-    CALL MenuPutCell
+    ldx #SC_HI_NORMAL
+    CALL MenuPutWord
     plx
     pla
     plp

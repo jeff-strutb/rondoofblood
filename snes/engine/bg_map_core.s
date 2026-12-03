@@ -8,6 +8,8 @@
 ;   through the kernel's queues, rows or columns, whichever is the cheaper, inside the blank's budget (a refused record stays dirty for the next blank).
 ; Converted code calls these as `CALL Name` with the conventions of snes/game/CONVENTIONS.md (D = $3000, M = X = 1). No PC Engine VRAM address other than
 ; the table's own is interpreted: an address of $1000 or more (the PC Engine's pattern area) is not the map and its writes are dropped, its reads give 0.
+; MODE3 (native rooms, snes/native/rooms.s): nothing is translated at run time; blocks are RoomBlockDraw's, the room's block table and collision words are RoomLoad's.
+; See bg_map_NOTES.txt, MODE3 section, for the writes that have no native form yet.
 
 .p816
 .include "state.inc"
@@ -67,6 +69,29 @@ Bit16:
 BgmInitAll:
 .a16
 .i16
+.if MODE3
+; MODE3 (native rooms, snes/native/rooms.s): RoomLoad owns the shadow, the dirty bits and V_ANY (it clears them for its room before any game call reaches bg_map),
+; so the first-use init zeroes every other variable and leaves those three alone; the made-block bits are not used (the room's block table is data).
+    ldx #0
+    lda #0
+@v:
+    cpx #V_ANY
+    beq @keep
+    cpx #V_DIRTY
+    bcc @zero
+    cpx #V_DIRTY+$20
+    bcc @keep
+@zero:
+    sta f:BGM_VARS,x
+@keep:
+    inx
+    inx
+    cpx #$0100
+    bcc @v
+    lda #$A55A
+    sta f:V+V_MAGIC
+    rts
+.else
     ldx #0
     lda #0
 @v:
@@ -89,6 +114,7 @@ BgmInitAll:
     lda #$A55A
     sta f:V+V_MAGIC
     rts
+.endif
 
 BgmZeroShadow:
 .a16
@@ -122,6 +148,9 @@ BgmEnsure:
     beq @magic
     jsr BgmInitAll
 @magic:
+.if MODE3
+    rts                         ; MODE3: the room is RoomLoad's (it clears the shadow and the dirty bits for its own room); no cache is keyed by bg_load's record
+.else
     lda f:BgRoom+BgrValid
     cmp f:V+V_SEEN0
     bne @changed
@@ -164,7 +193,9 @@ BgmEnsure:
     lda #$FFFF
     sta f:V+V_MEMOKEY
     rts
+.endif
 
+.if !MODE3
 ; WHAT IT DOES: The SNES map word of a PC Engine word in the room (bg_load's table BgrXlat, 4 bytes an entry, sorted by the PC Engine word): a binary
 ; search; a word the table does not hold is blank (0). The last answer is remembered.
 ; Entry: A the PC Engine word. Exit: A the SNES word. X, Y changed.
@@ -240,6 +271,7 @@ BgmXlat:
 @out:
     lda f:V+V_MEMOVAL
     rts
+.endif
 
 ; WHAT IT DOES: The byte offset in the shadow of the map cell at address A (< $1000: row * 64 + column): its screen of 2 KB, then (row mod 32) * 64 +
 ; (column mod 32) * 2.
@@ -305,6 +337,36 @@ BgmDirty:
 BgmPutAt:
 .a16
 .i16
+.if MODE3
+; MODE3: no word is translated. The game's word goes to TerrainMap in its own form, as the original keeps it. The shadow takes the word's SNES form only where
+; the room's data gives one without a table: the zero word and the blank word PCE_BLANK are the room's slot 0 (the blank tile; format_rooms.md, RoomLoad), and
+; they go through the native RoomMapPut (shadow, TerrainMap, dirty bit). Any other word has no native form here yet: it reaches TerrainMap only (the callers
+; are listed in bg_map_NOTES.txt, MODE3 section), and the shadow cell keeps what the room's blocks and scripts drew.
+    sta f:V+V_T1
+    txa
+    sta f:V+V_T0
+    lda f:V+V_T1
+    beq @native
+    cmp #PCE_BLANK
+    beq @native
+    lda f:V+V_T0
+    asl a
+    tax
+    lda f:V+V_T1
+    sta f:TerrainMap,x
+    bra @done
+@native:
+    lda f:V+V_T0
+    tax                         ; X the cell
+    lda f:V+V_T1
+    tay                         ; Y the collision word (the original's)
+    lda #$0000                  ; A the SNES word: slot 0
+    CALL RoomMapPut             ; X kept
+@done:
+    lda f:V+V_T0
+    tax
+    rts
+.else
     sta f:V+V_T1
     txa
     sta f:V+V_T0
@@ -324,6 +386,8 @@ BgmPutAt:
     lda f:V+V_T0
     tax
     rts
+
+.endif
 
 ; WHAT IT DOES: The PC Engine word of the table at address X (0 outside the map).
 ; Entry: X the address. Exit: A the word; X kept.
@@ -883,10 +947,18 @@ FrameMapFlush:
     and #$00FF
     cmp #1
     beq @stage0
+.if MODE3
+    lda #$5000                  ; MODE3_NOTES.txt section 2: GENERAL's BG1 map (bg_load_room.s BgrVramMap; $3000 is BG1 tile memory there)
+.else
     lda #$3000
+.endif
     bra @base
 @stage0:
+.if MODE3
+    lda #$3000                  ; STAGE0's BG1 map in MODE3 ($1000 is BG1 tile memory there)
+.else
     lda #$1000
+.endif
 @base:
     sta f:V+V_QBASE
     cmp f:V+V_BASESEEN
@@ -1786,6 +1858,7 @@ BlockDrawTiles0D53:
 ; ======================================================================================================================================
 ; blocks
 ; ======================================================================================================================================
+.if !MODE3                      ; MODE3: the room's block table is RoomLoad's data (BGM_BLK, BGM_SET) and RoomBlockDraw draws from it
 ; The far pointer of each stage's block set (tools/snes/engine/bg_map_data.py): 3 bytes by zStage (bit 7 the secret stages), 0 none.
 ; BgmBlockDir is bg_map_dir.s (made by the tool).
 
@@ -2006,6 +2079,7 @@ BgmBlockDraw:
     bcc @rows
     lda f:V+V_T0
     jmp BgmDirty
+.endif                          ; !MODE3
 
 
 .a8
@@ -2017,6 +2091,9 @@ BgmBlockDraw:
 ; Entry: A block, C bank bit, zTemp10-11 the address. Exit: A $10, Z 1, C 1, N 0, Y $20; X kept.
 CopyTileBlockToVram:
 CopyBlockToVram0D6C:
+.if MODE3
+    JUMP RoomBlockDraw          ; MODE3: the room's block table (SNES words) and its collision words, same entry and exit (snes/native/rooms.s)
+.else
     phx
     ldx #$00
     bcc @c0
@@ -2040,6 +2117,7 @@ CopyBlockToVram0D6C:
     lda #$10
     cmp #$10
     rts
+.endif
 
 ; @original CopyEightVramRows0BFF 0BFF:4F8
 ; WHAT IT DOES: Copies eight runs of 8 words inside the video memory at the pattern area ($2000 up: stage 7's water): pattern data, which the
@@ -2059,8 +2137,12 @@ BgmClearMap:
 .a16
 .i16
     jsr BgmEnsure
+.if MODE3
+    lda #0                      ; MODE3: the blank word's SNES form is the room's slot 0 (no translation; see BgmPutAt)
+.else
     lda #PCE_BLANK
     jsr BgmXlat
+.endif
     sta f:V+V_T2
     ldx #0
 @l:
@@ -2514,9 +2596,14 @@ ClearStageBitRows031F:
 
 ; @original ClearStageBitRowsFour 6B:92D9
 ; WHAT IT DOES: ClearStageBitRows four times, for four stages' entries.
+; MODE3: its only callers are Richter's and Maria's death sweep on the player's sprite cells $182-$187 (measure_addresses.md 1.5): the native form is
+; snes/native/sprites.s SprDeathRows4 (X = the callers' points left, kept: the point's cell is the build's SprDeathSlot[6 - X]; same exit).
 ClearStageBitRowsFour:
 .a8
 .i8
+.if MODE3
+    JUMP SprDeathRows4
+.endif
     jsr ClearStageBitRows
     jsr ClearStageBitRows
     jsr ClearStageBitRows

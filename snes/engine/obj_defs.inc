@@ -187,10 +187,10 @@ OS_XE           = OS_BASE + $30     ; word: the end of the object list's place r
 
 
 ; ---- obj2_: dynamic cells, the event-driven load-ahead, the resident profiles (snes/engine/obj2_NOTES.txt) ----
-OBJDYN          = $431000           ; BW-RAM bank $43 $1000-$2FFF (obj2_NOTES NEEDS 1): 64 dynamic cells x 128 bytes, in the cell's SNES form (top two tiles, then the bottom two)
-OBJDYN_N        = 64
-OBJSCR          = $433000           ; BW-RAM bank $43 $3000-$307F (free in ENGINE.md section 2): one scratch cell, where ObjVramReadWord has the S-CPU copy a PAGED ROM cell to read a word of it
-OBJDYN_ID0      = $07C0             ; the local ids of the dynamic cells: OBJDYN_ID0 + d
+OBJDYN          = $431000           ; BW-RAM bank $43 $1000-$3FFF (obj2_NOTES NEEDS 1, OPEN 4): 96 dynamic cells x 128 bytes, in the cell's SNES form (top two tiles, then the bottom two)
+OBJDYN_N        = 96                ; the original's scene text keeps six lines of 16 cells live at once (obj2_NOTES.txt OPEN 4)
+OBJSCR          = $438540           ; BW-RAM bank $43 $8540-$85BF (ENGINE.md section 2; was $3000, now OBJDYN's): one scratch cell, where ObjVramReadWord has the S-CPU copy a PAGED ROM cell to read a word of it
+OBJDYN_ID0      = $07A0             ; the local ids of the dynamic cells: OBJDYN_ID0 + d, $07A0-$07FF (OD_SLOT holds 2,048 ids; a profile's own ids reach 1,115 at most)
 OV_PEND         = ENG_OBJ + $1800   ; 64 bytes: a bit for each pattern cell 0-511 a list has rewritten whose cell is not yet in video memory (load-ahead pending)
 OV_ALIVE        = ENG_OBJ + $1750   ; word: bit s set when an object of sprite set s has a frame this frame
 OV_PSETSP       = ENG_OBJ + $1752   ; 3 bytes: PH_PSETS far address (0 none)
@@ -209,8 +209,10 @@ OV_D4           = ENG_OBJ + $1770
 OV_D5           = ENG_OBJ + $1772
 OV_D6           = ENG_OBJ + $1774
 OV_D7           = ENG_OBJ + $1776
-Obj2DynP        = ENG_OBJ + $1900   ; 64 words: the pattern cell dynamic cell d is bound to ($FFFF free)
-Obj2DynMask     = ENG_OBJ + $1980   ; 64 words: the colour indices the dynamic cell's pixels may use (the mask of the cell it was made from)
-Obj2DynDirty    = ENG_OBJ + $1A00   ; 64 bytes: 1 = dynamic cell d's pixels changed since they were last sent to video memory
+Obj2DynP        = ENG_OBJ + $1900   ; OBJDYN_N words ($1900-$19BF): the pattern cell dynamic cell d is bound to ($FFFF free)
+Obj2DynMask     = ENG_OBJ + $19C0   ; OBJDYN_N words ($19C0-$1A7F): the colour indices the dynamic cell's pixels may use (the mask of the cell it was made from)
+Obj2DynDirty    = ENG_OBJ + $1A80   ; OBJDYN_N bytes ($1A80-$1ADF): 1 = dynamic cell d's pixels changed since they were last sent to video memory
+SPR_VARS        = ENG_OBJ + $1B00   ; 64 bytes ($1B00-$1B3F): snes/native/sprites.s's variables (format_sprites.md 7.1; the area past Obj2DynDirty, $1AE0-$1FFF, has no other user)
+SprNSlots       = SPR_VARS + $26    ; word: the dynamic cells 0 .. SprNSlots-1 are the profile's native slots (SprProfileLoad); Obj2DynBind takes only cells from SprNSlots up
 OV_DNEW         = ENG_OBJ + $1778   ; word: 1 = Obj2DynBind makes a zeroed dynamic cell for a blank pattern cell (the pixel writers), 0 = a blank cell has none
 OV_SRC          = ENG_OBJ + $177A   ; 3 bytes: the pixel writers' source pointer

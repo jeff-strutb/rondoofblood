@@ -5,8 +5,9 @@
 .p816
 .include "menu_defs.inc"
 .include "state.inc"
+SCENE_MAP_BASE = $4000             ; VRAM word of BG1's map (the scene profile: scenepic_defs.inc SCENE_MAP_WORD)
 
-.export MenuCursor, MenuPutCell, MenuGetCell, MenuSetLow, MenuSetHigh, MenuFillCells
+.export MenuCursor, MenuPutWord, MenuGetCell, MenuSetLow, MenuSetHigh, MenuFillCells
 .export MenuTileAt, MenuTileWriteWord, MenuTileReadWord, MenuTileOrLow, MenuTileFill, MenuTileClearCells, MenuTileOrRun16
 .export MenuMarkAllDirty, MenuFrame, MenuClearMap
 
@@ -15,7 +16,7 @@
 .i8
 
 MENU_STUB MenuCursor
-MENU_STUB MenuPutCell
+MENU_STUB MenuPutWord
 MENU_STUB MenuGetCell
 MENU_STUB MenuSetLow
 MENU_STUB MenuSetHigh
@@ -31,86 +32,9 @@ MENU_STUB MenuMarkAllDirty
 MENU_STUB MenuFrame
 MENU_STUB MenuClearMap
 
-; WHAT IT DOES: Puts the map cursor on a cell. Entry: A row (0-31), X column (0-127). Exit: A, X, Y kept.
-MenuCursor_:
-.a8
-.i8
-    pha
-    phx
-    rep #$30
-.a16
-.i16
-    and #$001F
-    xba
-    sta mvCur
-    txa
-    and #$007F
-    asl a
-    clc
-    adc mvCur
-    sta mvCur
-    sep #$30
-.a8
-.i8
-    plx
-    pla
-    rts
-
-; Marks the cell at byte offset X (16-bit) dirty. M = 8, X = 16 on entry and exit; A, X kept.
-MarkDirtyX:
-.a8
-.i16
-    pha
-    phx
-    rep #$20
-.a16
-    txa
-    xba
-    and #$001F
-    tay                         ; row
-    txa
-    and #$00FF
-    lsr a                       ; column
-    sep #$20
-.a8
-    sta mvT+2
-    cpy #$0020
-    bcs @done
-    lda mvDirtyLo,y
-    cmp mvT+2
-    bcc @hi
-    lda mvT+2
-    sta mvDirtyLo,y
-@hi:
-    lda mvDirtyHi,y
-    cmp #$FF
-    beq @sethi
-    cmp mvT+2
-    bcs @done
-@sethi:
-    lda mvT+2
-    sta mvDirtyHi,y
-@done:
-    plx
-    pla
-    rts
-
-; Steps the cursor X (byte offset) on one cell, wrapping at the map's end. M = 8, X = 16.
-NextCell:
-.a8
-.i16
-    inx
-    inx
-    cpx #$2000
-    bcc @ok
-    ldx #$0000
-@ok:
-    stx mvCur
-    rts
-
-; WHAT IT DOES: Writes one map entry at the cursor and moves the cursor on a cell. Entry: A the entry's low byte, X its high byte (tile bits 8-11,
-; palette bits 4-7). Exit: A, X, Y kept.
-MenuPutCell_:
+; WHAT IT DOES (native front end world): Writes the SNES map word A (low byte) / X (high byte) = slot | palette << 10 at the cursor and moves the cursor on. The caller computes the
+; word from the build's SNES constants (scenes_text.inc); nothing is looked up or converted. Exit: A, X, Y kept.
+MenuPutWord_:
 .a8
 .i8
     sta mvT
@@ -118,74 +42,20 @@ MenuPutCell_:
     phy
     rep #$10
 .i16
-    ldx mvCur
+    jsr CellX
+    rep #$20
+.a16
     lda mvT
     sta f:MenuMap,x
-    lda mvT+1
-    sta f:MenuMap+1,x
-    jsr MarkDirtyX
-    jsr NextCell
+    sep #$20
+.a8
+    jsr MarkDirtyN
+    jsr NextCellN
     sep #$10
 .i8
     ply
     lda mvT
     ldx mvT+1
-    rts
-
-; WHAT IT DOES: Reads the entry at the cursor and moves the cursor on. Exit: A low byte, X high byte, Y kept.
-MenuGetCell_:
-.a8
-.i8
-    phy
-    rep #$10
-.i16
-    ldx mvCur
-    lda f:MenuMap,x
-    sta mvT
-    lda f:MenuMap+1,x
-    sta mvT+1
-    jsr NextCell
-    sep #$10
-.i8
-    ply
-    lda mvT
-    ldx mvT+1
-    rts
-
-; WHAT IT DOES: Replaces the low byte of the entry at the cursor (the high byte stays) and moves on. Entry: A the byte. Exit: A, X, Y kept.
-MenuSetLow_:
-.a8
-.i8
-    phx
-    phy
-    rep #$10
-.i16
-    ldx mvCur
-    sta f:MenuMap,x
-    jsr MarkDirtyX
-    jsr NextCell
-    sep #$10
-.i8
-    ply
-    plx
-    rts
-
-; WHAT IT DOES: Replaces the high byte of the entry at the cursor and moves on. Entry: A the byte. Exit: A, X, Y kept.
-MenuSetHigh_:
-.a8
-.i8
-    phx
-    phy
-    rep #$10
-.i16
-    ldx mvCur
-    sta f:MenuMap+1,x
-    jsr MarkDirtyX
-    jsr NextCell
-    sep #$10
-.i8
-    ply
-    plx
     rts
 
 ; WHAT IT DOES: Writes the same entry Y times (0 = 256) from the cursor. Entry: A low, X high, Y count. Exit: A, X kept, Y 0.
@@ -195,59 +65,11 @@ MenuFillCells_:
     pha
     phx
 @loop:
-    jsr MenuPutCell_
+    jsr MenuPutWord_
     dey
     bne @loop
     plx
     pla
-    rts
-
-; WHAT IT DOES: Sets all of the map dirty (a scene's whole picture is sent again by MenuFrame).
-MenuMarkAllDirty_:
-.a8
-.i8
-    pha
-    phx
-    ldx #$1F
-@l:
-    lda #$00
-    sta mvDirtyLo,x
-    lda #$7F
-    sta mvDirtyHi,x
-    dex
-    bpl @l
-    lda #$FF
-    sta mvHofs
-    sta mvHofs+1
-    plx
-    pla
-    rts
-
-; WHAT IT DOES: Zeroes the map shadow and marks nothing dirty. Entry: none. Exit: A, X, Y changed.
-MenuClearMap_:
-.a8
-.i8
-    rep #$30
-.a16
-.i16
-    ldx #$1FFE
-@l:
-    lda #$0000
-    sta f:MenuMap,x
-    dex
-    dex
-    bpl @l
-    sep #$30
-.a8
-.i8
-    ldx #$1F
-@c:
-    lda #$FF
-    sta mvDirtyLo,x
-    lda #$00
-    sta mvDirtyHi,x
-    dex
-    bpl @c
     rts
 
 ; ---- text-tile regions ----------------------------------------------------------------------------------------------------------------------
@@ -260,104 +82,7 @@ MenuTileAt_:
     sta mvT
     stx mvT+1
     stz mvSprOn
-    rep #$30
-.a16
-.i16
-    ldy #$0000
-@next:
-    cpy #$000A
-    bcs @none
-    lda mvT
-    sec
-    sbc mvRegPce,y
-    bcc @step
-    cmp mvRegLen,y
-    bcs @step
-    asl a                       ; word offset -> byte offset
-    sta mvT+2
-    tya
-    lsr a                       ; slot number
-    xba
-    lsr a
-    lsr a
-    lsr a                       ; slot * $800
-    xba
-    and #$FFFF
-    clc
-    adc mvT+2
-    sta mvTile
-    sep #$30
-.a8
-.i8
-    ply
-    clc
-    rts
-.a16
-.i16
-@step:
-    iny
-    iny
-    bra @next
-@none:
-    lda #$FFFF
-    sta mvTile
-    lda mvT
-    sta mvSprAt
-    sep #$30
-.a8
-.i8
-    lda mvT
-    ldx mvT+1
-    CALL ObjVramPatternPlace    ; no text-tile region holds it: is it a sprite pattern place (a cell a sprite frame names)? then writes go to the sprite cells
-    bcs @notspr
-    lda #1
-    sta mvSprOn
-@notspr:
-    ply
-    sec
-    rts
-
-; Marks the word at byte offset X (16-bit) of the slot space dirty. M = 8, X = 16.
-SlotDirty:
-.a8
-.i16
-    phx
-    phy
-    rep #$20
-.a16
-    txa
-    xba
-    lsr a
-    lsr a
-    lsr a
-    and #$0007
-    asl a
-    tay                         ; slot * 2
-    txa
-    and #$07FF
-    lsr a                       ; word offset in the slot
-    sta mvT+2
-    lda mvSlotLo,y
-    cmp #$FFFF
-    beq @first
-    lda mvT+2
-    cmp mvSlotLo,y
-    bcs @hi
-@first:
-    lda mvT+2
-    sta mvSlotLo,y
-@hi:
-    lda mvSlotHi,y
-    cmp mvT+2
-    bcs @done
-    lda mvT+2
-    sta mvSlotHi,y
-@done:
-    sep #$20
-.a8
-    ply
-    plx
-    rts
+    jmp TileAtN                 ; (TileAtN pulls Y)
 
 ; WHAT IT DOES: Writes a word at the tile cursor and moves it on. Entry: A low byte, X high byte. Exit: A, X, Y kept; nothing if no region.
 MenuTileWriteWord_:
@@ -593,9 +318,8 @@ MenuTileClearCells_:
     rts
 
 ; ---- the blank's share --------------------------------------------------------------------------------------------------------------------
-; WHAT IT DOES: Sends the changed cells of the map (and the changed words of the text-tile slots) through queue 0: each dirty row's cells
-; (converted by MenuLut and mvPalMap) in runs that stay on one 32-column screen of the ring; a refused run waits for the next frame.
-; Entry: none. Exit: A, X, Y changed. Called once a frame by the SA-1's frame (NEEDS in menu_NOTES.txt).
+; WHAT IT DOES: Sends the changed words of the text regions and the changed cells of the map through queue 0 (FlushSlotsN, FlushMapN: straight from the shadow, nothing converted); a
+; refused run waits for the next frame. Entry: none. Exit: A, X, Y changed. Called once a frame by the SA-1's frame (NEEDS in menu_NOTES.txt).
 MenuFrame_:
 .a8
 .i8
@@ -603,80 +327,8 @@ MenuFrame_:
     bne @go
     rts
 @go:
-    jsr FlushSlots
-    jsr FlushMap
-    rts
-
-; Sends each dirty slot extent as one record.
-FlushSlots:
-.a8
-.i8
-    ldx #$00
-@slot:
-    cpx #MENU_SLOTS
-    bcc @s
-    rts
-@s:
-    phx
-    rep #$30
-.a16
-.i16
-    txa
-    and #$00FF
-    asl a
-    tay
-    lda mvSlotLo,y
-    cmp #$FFFF
-    beq @next
-    sta mvT                   ; first word
-    lda mvSlotHi,y
-    sec
-    sbc mvT
-    inc a                       ; words
-    asl a
-    sta f:EngVqArg+5            ; length in bytes
-    lda mvT
-    clc
-    adc mvRegSnes,y
-    sta f:EngVqArg              ; VMADD
-    tya
-    lsr a
-    xba
-    lsr a
-    lsr a
-    lsr a
-    xba
-    and #$FFFF
-    sta mvT+2                 ; slot * $800 (as a word)
-    lda mvT
-    asl a
-    clc
-    adc mvT+2
-    clc
-    adc #MenuSlotRam
-    sta f:EngVqArg+2            ; source word
-    sep #$30                    ; (CallVqAdd is entered 8-bit; Y is the slot's word offset, below 256)
-.a8
-.i8
-    lda #MENU_BANK
-    sta f:EngVqArg+4
-    ldx #VQ_BG
-    jsr CallVqAdd
-    rep #$30
-.a16
-.i16
-    bcs @next                   ; refused: stays dirty
-    lda #$FFFF
-    sta mvSlotLo,y
-    lda #$0000
-    sta mvSlotHi,y
-@next:
-    sep #$30
-.a8
-.i8
-    plx
-    inx
-    bra @slot
+    jsr FlushSlotsN
+    jmp FlushMapN
 
 CallVqAdd:
 .a8
@@ -684,180 +336,521 @@ CallVqAdd:
     jsl VqAdd__L
     rts
 
-; Sends dirty map rows. One run per dirty row: columns lo..hi (ring screens split).
-FlushMap:
+; ---- the map cursor, cell writes and sends (menu_defs.inc: the shadow is the SNES map image) -----------------------------------------------------------------------------------------------------
+; The shadow MenuMap is the SNES map image (64 x 64 words, four 32 x 32 screens): cell (row, col) at word ((row >> 5) << 11) | ((col >> 5) << 10) | ((row & 31) << 5) | (col & 31). The
+; game's text writes arrive as the original's entries (tile number low byte, high byte tile bits 8-11 / palette bits 4-7: the game's own values); each is made an SNES map word
+; here by the build's constants (scenes_text.inc: slot = the game's code, palette bits); MenuPutWord writes the word it is given. Nothing is looked up or converted at run time.
+
+; WHAT IT DOES: Puts the cursor on cell (row A, column X & 63): the title's column 96 / 97 are the fold's columns 32 / 33. A, X, Y kept.
+MenuCursor_:
+CursorN:
 .a8
 .i8
-    ldy #$00
-@row:
-    cpy #$20
-    bcc @r
-    rts
-@r:
-    lda mvDirtyLo,y
-    cmp #$FF
-    beq @nextrow
-    cmp mvDirtyHi,y
-    beq @doit
-    bcs @clear
-@doit:
-    ; (the conversion and queueing of a row run is the one place that needs the scene's tables: see MenuSendRow)
-    phy
-    jsr MenuSendRow
-    ply
-    bcs @stop
-@clear:
-    lda #$FF
-    sta mvDirtyLo,y
-@nextrow:
-    iny
-    bra @row
-@stop:
+    pha
+    and #$3F
+    sta mvNRow
+    txa
+    and #$3F
+    sta mvNCol
+    pla
     rts
 
-; WHAT IT DOES: Converts row Y's dirty columns into MenuStage and queues them, one record per 32-column screen. C set = refused.
-; Row Y, columns mvDirtyLo[Y]..mvDirtyHi[Y]; each cell: tile t -> MenuLut word, palette p -> mvPalMap, word = tile | p << 10.
-MenuSendRow:
+; The byte offset in MenuMap of the cursor's cell, in X. Entry: M8, X 16-bit. Exit: M8, X 16-bit the offset; A changed.
+CellX:
 .a8
-.i8
-    sty mvT+3
-    lda mvDirtyLo,y
-    sta mvT                   ; column
-@run:
-    lda mvT+3
-    tay
-    lda mvDirtyHi,y
-    cmp mvT
-    bcs @more
-    clc
-    rts
-@more:
-    ; run: from column mvT to the end of its 32-column group or mvDirtyHi
-    rep #$30
-.a16
 .i16
-    lda mvT
+    rep #$20
+.a16
+    lda mvNRow
     and #$00FF
-    sta mvU                 ; first column
+    tax
     and #$001F
-    eor #$001F
-    clc
-    adc mvU                 ; last column of the group
-    sta mvU+2
-    lda mvT+3
+    asl a
+    asl a
+    asl a
+    asl a
+    asl a
+    sta mvU
+    txa
+    and #$0020
+    asl a
+    asl a
+    asl a
+    asl a
+    asl a
+    asl a
+    ora mvU
+    sta mvU
+    lda mvNCol
+    and #$00FF
+    tax
+    and #$001F
+    ora mvU
+    sta mvU
+    txa
+    and #$0020
+    asl a
+    asl a
+    asl a
+    asl a
+    asl a
+    ora mvU
+    asl a
+    tax
+    sep #$20
+.a8
+    rts
+
+; Marks the cursor's cell dirty. Entry: M8, X 16-bit. A, X kept.
+MarkDirtyN:
+.a8
+.i16
+    phx
+    rep #$20
+.a16
+    lda mvNRow
     and #$00FF
     tay
     sep #$20
 .a8
-    lda mvDirtyHi,y
+    lda mvNDirtyLo,y
+    cmp mvNCol
+    bcc @hi
+    lda mvNCol
+    sta mvNDirtyLo,y
+@hi:
+    lda mvNDirtyHi,y
+    cmp mvNCol
+    bcs @done
+    lda mvNCol
+    sta mvNDirtyHi,y
+@done:
+    plx
+    rts
+
+; The cursor one cell on along the row, the next row after column 63. M8.
+NextCellN:
+.a8
+    inc mvNCol
+    lda mvNCol
+    cmp #$40
+    bcc @ok
+    stz mvNCol
+    lda mvNRow
+    inc a
+    and #$3F
+    sta mvNRow
+@ok:
+    rts
+
+; WHAT IT DOES: Reads the SNES word at the cursor and moves on. Exit: A its low byte, X its high byte, Y kept.
+MenuGetCell_:
+GetCellN:
+.a8
+.i8
+    phy
+    rep #$10
+.i16
+    jsr CellX
+    lda f:MenuMap,x
+    sta mvT
+    lda f:MenuMap+1,x
+    sta mvT+1
+    jsr NextCellN
+    sep #$10
+.i8
+    ply
+    lda mvT
+    ldx mvT+1
+    rts
+
+; WHAT IT DOES: Replaces the slot field of the SNES word at the cursor by A (0-255: the text block's slot = the game's code), the palette bits staying, and moves on.
+MenuSetLow_:
+SetLowN:
+.a8
+.i8
+    phx
+    phy
+    sta mvT
+    rep #$10
+.i16
+    jsr CellX
     rep #$20
 .a16
-    and #$00FF
-    cmp mvU+2
-    bcs @lim
-    sta mvU+2
-@lim:
-    ; cells mvU .. mvU+2 of row (mvT+3): convert
-    lda mvT+3
-    and #$00FF
-    xba
-    lsr a                       ; row * 128
-    clc
-    adc mvU
-    asl a
-    tax                         ; byte offset in MenuMap
-    ldy #$0000                  ; output offset
-    lda mvU+2
-    sec
-    sbc mvU
-    inc a
-    sta mvU+4                 ; count
-@cell:
     lda f:MenuMap,x
-    pha
-    and #$0FFF
-    asl a
-    phx
-    tax
-    lda MenuLut,x
-    plx
-    sta mvU+6
-    pla
-    xba
-    lsr a
-    lsr a
-    lsr a
-    lsr a
-    and #$000F
-    phx
-    tax
-    lda mvPalMap,x
-    and #$0007
-    plx
-    xba
-    asl a
-    asl a
-    ora mvU+6
-    sta MenuStage,y
-    inx
-    inx
-    iny
-    iny
-    dec mvU+4
-    bne @cell
-    ; the record: ring column = column & 63, screen = (column >> 5) & 1
-    lda mvU
-    and #$003F
-    sta mvU+6
-    and #$0020
-    xba
-    lsr a
-    lsr a
-    lsr a                       ; screen * $400 ($20 -> $0400)
-    sta mvU+8
-    lda mvU+6
-    and #$001F
-    clc
-    adc mvU+8
-    sta mvU+8
-    lda mvT+3
+    and #$FC00
+    sta mvU+2
+    lda mvT
     and #$00FF
+    ora mvU+2
+    sta f:MenuMap,x
+    sep #$20
+.a8
+    jsr MarkDirtyN
+    jsr NextCellN
+    sep #$10
+.i8
+    ply
+    plx
+    lda mvT
+    rts
+
+; WHAT IT DOES: Replaces the palette of the SNES word at the cursor by the SNES palette number A (0-7, from the build's constants), the slot staying, and moves on.
+MenuSetHigh_:
+SetHighN:
+.a8
+.i8
+    phx
+    phy
+    sta mvT
+    rep #$10
+.i16
+    jsr CellX
+    rep #$20
+.a16
+    lda mvT
+    and #$0007
     asl a
     asl a
     asl a
     asl a
-    asl a                       ; row * 32
-    clc
-    adc mvU+8
-    clc
-    adc mvMapSnes
-    sta f:EngVqArg
-    tya
-    sta f:EngVqArg+5            ; bytes
-    lda #MenuStage
-    sta f:EngVqArg+2
+    asl a
+    asl a
+    asl a
+    asl a
+    asl a
+    asl a
+    sta mvU+4
+    lda f:MenuMap,x
+    and #$03FF
+    ora mvU+4
+    sta f:MenuMap,x
+    sep #$20
+.a8
+    jsr MarkDirtyN
+    jsr NextCellN
+    sep #$10
+.i8
+    ply
+    plx
+    lda mvT
+    rts
+
+MenuMarkAllDirty_:
+MarkAllDirtyN:
+.a8
+.i8
+    pha
+    phx
+    ldx #$3F
+@l:
+    lda #$00
+    sta mvNDirtyLo,x
+    lda #$3F
+    sta mvNDirtyHi,x
+    dex
+    bpl @l
+    plx
+    pla
+    rts
+
+; The shadow zeroed (the VRAM map was blanked with it), nothing dirty.
+MenuClearMap_:
+ClearMapN:
+.a8
+.i8
+    rep #$30
+.a16
+.i16
+    ldx #$1FFE
+@l:
+    lda #$0000
+    sta f:MenuMap,x
+    dex
+    dex
+    bpl @l
     sep #$30
 .a8
 .i8
-    lda #MENU_BANK
+    ldx #$3F
+@c:
+    lda #$FF
+    sta mvNDirtyLo,x
+    lda #$00
+    sta mvNDirtyHi,x
+    dex
+    bpl @c
+    stz mvNRow
+    stz mvNCol
+    rts
+
+; WHAT IT DOES: Sends the dirty cells: per row, the columns first..last in runs that stay on one 32-column screen, straight from the shadow (it is the VRAM image: no conversion); a run the
+; queue refuses stays dirty for the next frame. M = X = 8.
+FlushMapN:
+.a8
+.i8
+    lda mvNRow
+    sta mvU+8
+    lda mvNCol
+    sta mvU+9
+    ldy #$00
+@row:
+    cpy #$40
+    bcc @r
+    jmp @done
+@r:
+    lda mvNDirtyLo,y
+    cmp #$FF
+    bne :+
+    jmp @next
+:   cmp mvNDirtyHi,y
+    beq @go
+    bcc @go
+    jmp @clear
+@go:
+    sty mvT+3
+    sta mvT                     ; first column
+    lda mvNDirtyHi,y
+    sta mvT+1
+    ldx mvT
+    cpx #$20
+    bcs @e                      ; first column on the right screen: the last is the dirty one
+    cmp #$20
+    bcc @e
+    lda #$1F                    ; the run ends at the left screen's last column
+@e:
+    sta mvT+2
+    lda mvT+3
+    sta mvNRow
+    lda mvT
+    sta mvNCol
+    rep #$10
+.i16
+    jsr CellX
+    rep #$20
+.a16
+    txa
+    pha
+    lsr a
+    clc
+    adc #SCENE_MAP_BASE
+    sta f:EngVqArg
+    pla
+    clc
+    adc #.loword(MenuMap)
+    sta f:EngVqArg+2
+    sep #$20
+.a8
+    lda #^MenuMap
     sta f:EngVqArg+4
+    lda mvT+2
+    sec
+    sbc mvT
+    inc a
+    asl a
+    sta f:EngVqArg+5
+    lda #$00
+    sta f:EngVqArg+6
+    sep #$10
+.i8
     ldx #VQ_BG
     jsr CallVqAdd
-    bcc @sent
-    sec
-    rts
-@sent:
-    ; advance this row's first dirty column past the run
-    lda mvU+2
-    inc a
-    sta mvT
     ldy mvT+3
-    cmp #$80
-    bcs @alldone
-    sta mvDirtyLo,y
-    jmp @run
-@alldone:
+    bcs @stop                   ; refused: stays dirty
+    lda mvT+2
+    inc a
+    sta mvNDirtyLo,y
+    cmp mvNDirtyHi,y
+    beq @again
+    bcc @again
+@clear:
     lda #$FF
-    sta mvDirtyLo,y
+    sta mvNDirtyLo,y
+    lda #$00
+    sta mvNDirtyHi,y
+    bra @next
+@again:
+    lda mvNDirtyLo,y
+    jmp @go
+@next:
+    iny
+    jmp @row
+@stop:
+@done:
+    lda mvU+8
+    sta mvNRow
+    lda mvU+9
+    sta mvNCol
+    rts
+
+; ---- the native glyph / text regions (menu_defs.inc nRegSnes ...): keyed by SNES VRAM word ----------------------------------------------------------------------------------------
+; WHAT IT DOES: Puts the tile cursor on the SNES VRAM word A (low) / X (high) when a region of the loaded set holds it; the cursor is then the shadow offset from MenuSlotRam and the
+; region is remembered for the dirty range. Not in a region: the sprite pattern place test of the legacy form (story scenes' text). Entry as MenuTileAt_ after its first stores.
+TileAtN:
+.a8
+.i8
+    rep #$30
+.a16
+.i16
+    ldx #$0000
+@next:
+    sep #$20
+.a8
+    txa
+    lsr a
+    cmp mvNRegions
+    rep #$20
+.a16
+    bcs @none
+    lda mvT
+    sec
+    sbc nRegSnes,x
+    bcc @step
+    cmp nRegLen,x
+    bcs @step
+    asl a
+    clc
+    adc nRegOff,x
+    sta mvTile
+    txa
+    lsr a
+    sep #$30
+.a8
+.i8
+    sta mvCurReg
+    ply
     clc
     rts
+.a16
+.i16
+@step:
+    inx
+    inx
+    bra @next
+@none:
+    lda #$FFFF
+    sta mvTile
+    lda mvT
+    sta mvSprAt
+    sep #$30
+.a8
+.i8
+    lda mvT
+    ldx mvT+1
+    CALL ObjVramPatternPlace
+    bcs @notspr
+    lda #1
+    sta mvSprOn
+@notspr:
+    ply
+    sec
+    rts
+
+; Marks the word at byte offset X (16-bit) of the slot space dirty in the region the tile cursor is in. M = 8, X = 16; A, X, Y kept.
+SlotDirty:
+SlotDirtyN:
+.a8
+.i16
+    phx
+    phy
+    rep #$20
+.a16
+    lda mvCurReg
+    and #$00FF
+    asl a
+    tay
+    txa
+    sec
+    sbc nRegOff,y
+    lsr a
+    sta mvT+2
+    lda nSlotLo,y
+    cmp #$FFFF
+    beq @first
+    lda mvT+2
+    cmp nSlotLo,y
+    bcs @hi
+@first:
+    lda mvT+2
+    sta nSlotLo,y
+@hi:
+    lda nSlotHi,y
+    cmp mvT+2
+    bcs @done
+    lda mvT+2
+    sta nSlotHi,y
+@done:
+    sep #$20
+.a8
+    ply
+    plx
+    rts
+
+; WHAT IT DOES: Sends each region's changed words (first..last) as one record from the shadow; a refused record stays dirty. M = X = 8.
+FlushSlotsN:
+.a8
+.i8
+    rep #$30
+.a16
+.i16
+    ldx #$0000
+@next:
+    sep #$20
+.a8
+    txa
+    lsr a
+    cmp mvNRegions
+    rep #$20
+.a16
+    bcc @go
+    sep #$30
+.a8
+.i8
+    rts
+.a16
+.i16
+@go:
+    lda nSlotLo,x
+    cmp #$FFFF
+    beq @skip
+    sta mvT
+    lda nSlotHi,x
+    sec
+    sbc mvT
+    inc a
+    asl a
+    sta f:EngVqArg+5
+    lda mvT
+    clc
+    adc nRegSnes,x
+    sta f:EngVqArg
+    lda mvT
+    asl a
+    clc
+    adc nRegOff,x
+    clc
+    adc #MenuSlotRam
+    sta f:EngVqArg+2
+    sep #$20
+.a8
+    lda #MENU_BANK
+    sta f:EngVqArg+4
+    phx
+    sep #$10
+.i8
+    ldx #VQ_BG
+    jsr CallVqAdd
+    rep #$10
+.i16
+    plx
+    rep #$20
+.a16
+    bcs @skip                   ; refused: stays dirty
+    lda #$FFFF
+    sta nSlotLo,x
+    lda #$0000
+    sta nSlotHi,x
+@skip:
+    inx
+    inx
+    bra @next

@@ -65,6 +65,11 @@ hud_'s HudInit BgPalHudInit / BgPalHudOff. menu_: BgPalMenuOn ($40:5009 = MenuVa
    16 bytes at $40:5010 (mvPalMap) hold 60 00 61 00 00 00 20 00 00 04 06 FF.. instead of the scene's table (00 01 .. 07 04 05 06 FF..): the loader's table is wrong (scenepic_core
    LoadPalettes: `spPal` is set to the staging address after the first fetch; a second load of the same set would fetch from it as if it were the MSU item: not confirmed). With the
    garbage table palettes 1, 3, 4, 5, 7 and 8 land on SNES palette 0. With the table the build made (checked by forcing it) the Konami logo shows its real colours.
+   Read 2026-12-03 (code only, not run): the suspected cause does not hold. LoadSet reads spPal from the set's header (fetched into SPS_SET) before every
+   LoadPalettes, and MsuFetch waits until the S-CPU has copied (kernel_sa1_queue.s), so the table is fetched from the right item each time. The only
+   writers of mvPalMap now are scenepic_core.s's init (identity 0-7, $FF 8-15) and LoadPalettes' copy. The garbage is 16-bit words, as MenuSendRow's
+   locals were when they ran past mvT (4 bytes) into mvPalMap; commit 5b65cc2f moved them to mvU ($D0). The observation's date against that commit is
+   not recorded, so whether the logo is right now needs a run of the current ROM.
 2. Camera regions: see section 1 (the colours of entries a region first shows are not supplied; fix: the region maps carry the slots' colours, a build change).
 3. The room's colours at a door come from bg_load's start colours of the room (the dumped play colours); a script's fade or flash state does not carry across rooms (the original's
    colour chip did). A stage start's lists write the real colours at once.
@@ -72,3 +77,16 @@ hud_'s HudInit BgPalHudInit / BgPalHudOff. menu_: BgPalMenuOn ($40:5009 = MenuVa
 5. FrameEffectStep's default for every stage overlay is RunScriptSlotsByPause as the converters wrote it; the other stage overlays' own EffectFade/EffectColour copies are reached
    only if a converter's kind table names them.
 6. Raster effects 8, 14, 23, 25, 29 (sprite colours flattened below a line) are bg_raster's and use the CGRAM shadow and ObjPalSlot.
+
+==================================================================================================================
+5. MODE3: THE STAGE'S COLOUR EFFECTS ON THE NATIVE DATA (2026-12-03; snes/native_plan/format_colours.md)
+==================================================================================================================
+Stage play does not go through PalPut / BgMapPut for the background. The room's start colours are RoomLoad's (the room record's RN_CGRAM image into EngCgram); BgPalRoomEnter
+does nothing in MODE3 (no map is built, none is in force; nothing mirrors the PC Engine's colour memory: BgPalOrig is gone). The stage's colour effects run on the data of
+tools/snes/native/colours.py (one unit per stage and character, snes/engine/native_col_SS_C.s; the index ColStageSlotOf / ColStageTab is snes/native/colours.s's, chosen by zStage and
+zCharacter, StSelect, cached in BgPalSt* of bg_pal.inc and cleared by BgPalSetVideoOverlay). The entry points of the stage overlays (X the slot, DB set to the data's bank inside):
+  StageEffectList (kind 1), StageEffectFade (kind 2), StageEffectColour (kind 4): the whole step of the original's EffectList / EffectFade / EffectColour.
+  StageFlashSave, StageFlashFill (zTemp0A/0B the round's colour), StageFlashRestore (kind 5): where the game's flash handler called ColourSaveBackground + Sprites, wrote the palettes of its list,
+  ColourRestoreBackground + Sprites; the handler keeps FlashColours and its rounds.
+Sprite parts of lists (runs of $100-$1FF) go through PalPut's sprite path (ObjPalWork, obj_pal's slots), unchanged. Scenes and menus keep every routine of sections 1-2. A stage kind 2 list
+number below $80 has no list (writers.py): the rounds count and nothing changes. ColourGet of the old core is PalGet (colours.s owns the name ColourGet).

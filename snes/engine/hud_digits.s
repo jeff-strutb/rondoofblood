@@ -8,6 +8,7 @@
 .p816
 .include "state.inc"
 .include "engine.inc"           ; MODE3
+.include "build/snes/native/scenes/scenes_text.inc"   ; SC_HI_NORMAL: the text layer's SNES constants (tools/snes/native/scenes.py)
 
 .export StageDrawDigit152D, StageDrawDigit3CD
 .export WriteDigitTile, DrawSelectedFileDigit, DrawCursorRowDigit, DrawChosenItemDigit, DrawSlotScore
@@ -21,13 +22,12 @@
 ; HOW: HudSetDigit lays the digit's pixel patch over the BG2 tiles; the blank sends them.
 ; Entry: A the digit (0-15), X the place. Exit: A, X, Y changed.
 .if MODE3
-; MODE3 (MODE3_NOTES.txt section 5.5): the HUD is the original's sprites, so the digit goes where the original puts it: into the sprite pattern words of the
-; place, read and written back through obj2's word writers (ObjVramReadWord / ObjVramWriteWord: the cell becomes dynamic and the sprite pass sends it).
-; The glyphs and the places' addresses are the original's tables, from the live copy of the program (sector 134D; 03CD itself is never loaded).
+; MODE3 (MODE3_NOTES.txt section 5.5): the HUD is the original's sprites, so the digit goes into the HUD's sprite cells, natively: snes/native/sprites.s SprHudRow
+; changes the two bytes of the place's cells that hold glyph byte Y. The place table StageDigitAddresses3CD (6B:8D09 of sector 134D) is the same six words as
+; StageTileVramAddress (checked by tools/snes/native/sprites.py), so the build's SprHudDest for step X is this place's. The glyphs and the bit split are the original's.
 ; @disc load raw 134D 6B 4
-; @disc bytes StageDigitAddresses3CD 6B:8D09 12
 ; @disc bytes StageDigitGlyphs3CD 6B:8D15 72
-; Entry: A the digit (0-13), X the place. Exit: Y 5; A, X changed; zTemp00-04 changed (the original's).
+; Entry: A the digit (0-13), X the place. Exit: Y 5; A, X changed; zTemp00-04 changed (the original's; zTemp04 one on after an odd place).
 StageDrawDigit152D:
 StageDrawDigit3CD:
 .a8
@@ -39,12 +39,8 @@ StageDrawDigit3CD:
     clc
     adc <zTemp00
     sta <zTemp00                ; the glyph's first row: digit * 5
-    jsr StageDigitAddress
-    lda <zTemp04
-    lsr a
-    bcs @odd
     ldy #$00
-@even:                          ; an even place: the glyph's row << 2 into bits 4-7 of the low byte, the two bits out into bits 0-1 of the high
+@b:                             ; glyph byte Y, split as the original's asl / rol pair does (zTemp02 = v << 2, zTemp03 = the two bits out)
     tya
     clc
     adc <zTemp00
@@ -56,78 +52,17 @@ StageDrawDigit3CD:
     asl a
     rol <zTemp03
     sta <zTemp02
-    CALL ObjVramReadWord        ; A the low byte, X the high
-    and #$0F
-    ora <zTemp02
-    pha
-    txa
-    and #$FC
-    ora <zTemp03
-    tax
-    pla
-    CALL ObjVramWriteWord       ; the word back, the address on one (the original's two auto-incrementing pointers)
+    tyx                         ; the byte
+    lda <zTemp04                ; the place: even, both parts into its word; odd, part A into its word's high byte, B into the next place's low byte
+    CALL SprHudRow              ; (X, Y kept)
     iny
     cpy #$05
-    bne @even
-    rts
-@odd:                           ; an odd place: the row << 2 into bits 4-7 of the high byte ...
-    ldy #$00
-@odd1:
-    tya
-    clc
-    adc <zTemp00
-    tax
-    lda StageDigitGlyphs3CD,x
-    asl a
-    asl a
-    sta <zTemp02
-    CALL ObjVramReadWord
-    pha
-    txa
-    and #$0F
-    ora <zTemp02
-    tax
-    pla
-    CALL ObjVramWriteWord
-    iny
-    cpy #$05
-    bne @odd1
-    inc <zTemp04                ; ... and the two bits out into bits 0-1 of the next pair's low byte
-    jsr StageDigitAddress
-    ldy #$00
-@odd2:
-    tya
-    clc
-    adc <zTemp00
-    tax
-    lda StageDigitGlyphs3CD,x
-    stz <zTemp02
-    asl a
-    rol <zTemp02
-    asl a
-    rol <zTemp02
-    CALL ObjVramReadWord
-    and #$FC
-    ora <zTemp02
-    CALL ObjVramWriteWord
-    iny
-    cpy #$05
-    bne @odd2
-    rts
-
-; @original StageDigitAddress3CD 03CE:4FA
-; WHAT IT DOES: The sprite pattern word of the place zTemp04 (its even pair) from the original's table, as obj2's word address (zBiosCl-Ch).
-; Entry: zTemp04 the place. Exit: zBiosCl-Ch set; A, X changed.
-StageDigitAddress:
-.a8
-.i8
+    bne @b
     lda <zTemp04
-    and #$FE
-    tax
-    lda StageDigitAddresses3CD,x
-    sta <zBiosCl
-    lda StageDigitAddresses3CD+1,x
-    sta <zBiosCh
+    lsr a
+    bcc @out
+    inc <zTemp04                ; the original's odd place moves zTemp04 on for its second loop
+@out:
     rts
 .else
 StageDrawDigit152D:
@@ -143,9 +78,9 @@ StageDrawDigit3CD:
 WriteDigitTile:
 .a8
 .i8
-    ora #$10
-    ldx #$11
-    CALL MenuPutCell
+    ora #$10                    ; the digit's slot ($10 + the digit: the text block, scenes_text.inc)
+    ldx #SC_HI_NORMAL
+    CALL MenuPutWord
     rts
 
 ; Writes A as two digit tiles, the high nibble first; Y kept.
@@ -175,8 +110,8 @@ DrawSelectedFileDigit:
 DigitPut:
     clc
     adc #$10
-    ldx #$11
-    CALL MenuPutCell
+    ldx #SC_HI_NORMAL
+    CALL MenuPutWord
     rts
 
 ; @original DrawCursorRowDigit 00C4:0E2

@@ -1,13 +1,13 @@
-; The continue screen's drawing halves (snes/game/hw/continue_screen.txt): the letters' tile data, the menu's blanked line, the fade of the saved
-; colours. The letters are tile data the screen writes while it runs: each lies in a text-tile region of the scene package (menu_defs.inc,
-; MenuTileAt), sent by MenuFrame; a place is the original's word address of that tile memory, found through the scene's region table.
+; The continue screen's drawing halves (snes/game/hw/continue_screen.txt): the letters, the menu's blanked line, the fade of the saved colours.
+; The letters are sprite cells ($6E00 + $40 words a letter = cells $1B8-$1BF): native SNES cells, the stage profile's slots SprLetterSlot (the continue screen
+; runs in the stage's load: ModeDead, overlay bank $75), written by snes/native/sprites.s from the build's SNES cells of the letters (SprLetterImg).
 ; SA-1 code, CONVENTIONS entry/exit. Variables: MenuVars + $E0 ... $FF.
 
 .p816
 .include "state.inc"
 .include "menu_defs.inc"
 
-.export ClearVramRows, SetVramAddressXY, WriteLetterColumn, MariaLetterReveal
+.export ClearVramRows, WriteLetterRow, MariaLetterReveal
 .export ContinueFade, ContinueShowMenu, ContinueWaitMaria, CopyWordsToVdc0111
 
 .segment "CODE"
@@ -19,106 +19,63 @@ SV      = $400000 + MenuVars + $E0
 ; The saved colours the fade works on are SNES colours in the area bg_pal's ColourSaveAll / ColourRestoreAll use (PalSaveArea, engine.inc); bg_pal's ColourFadeSaved
 ; steps them.
 
-; Maria's eight letters' patterns, $80 bytes a letter (the disc's 78:BB54, tools/snes/engine/menu_scenes.py).
-MenuMariaPatterns:
-.include "menu_scene_data_a.inc"
-
-; WHAT IT DOES: Clears A rows of $40 zero words of tile memory from place X (low) / Y (high). A 0 clears 256 rows.
-; Exit: A 2, X 0, Y kept, N and Z clear.
+; @original ClearVramRows 004D:4C8 (asm/rondo/menu/continue_screen.s)
+; WHAT IT DOES: Clears A rows of $40 words from the place X (low) / Y (high): rows are sprite cells ($40 words a cell); the continue screen's (ContinueBegin: eight
+; from $6E00) are its letters' cells $1B8-$1BF, the stage profile's slots SprLetterSlot (snes/native/sprites.s SprLetterClear clears them). A 0 is 256 rows.
+; Entry: A rows, X the place's low byte, Y its high byte. Exit: A 2, X 0, N 0, Z 1 (the original's); Y, C and V kept.
 ClearVramRows:
-    sta <zTemp00
-    phy
-    phy
-    txa
-    plx                         ; X = the place's high byte
-    CALL MenuTileAt
-@row:
-    lda #$00
-    ldx #$00
-    ldy #$40
-    CALL MenuTileFill
-    dec <zTemp00
-    bne @row
-    ply
+.a8
+.i8
+    php
+    CALL SprLetterClear
+    plp
     ldx #$00
     lda #$02
     rts
 
-; WHAT IT DOES: Points the tile cursor at place X (low) / Y (high). Exit: A 2, X, Y kept.
-SetVramAddressXY:
+; @original RichterLetterStep's four WriteLetterColumn 004D:0F2 (columns $0F $1F $2F $3F less the step: pixel row 15 - step of the four planes)
+; WHAT IT DOES: Writes the row of Richter's letter X that its step reveals: row 15 - OBJ_WORK_D of the letter's cell (the build's SNES cell of 78:B754 + X * $80)
+; into its slot (SprLetterRow).
+; Entry: X the letter. Exit: A changed (the original's last word's high byte is not read: RichterLetterStep counts the step next); X kept.
+WriteLetterRow:
 .a8
 .i8
-    phx
-    phy
-    txa
-    phy
-    plx
-    CALL MenuTileAt
-    ply
-    plx
-    lda #$02
-    rts
-
-; WHAT IT DOES: Writes one word of a stepping letter: place (zTemp00 + column - step, zTemp01), the word of the pattern at that index.
-; The pattern is read through zTemp08 in the caller's bank.
-; Entry: A the column, X the letter. Exit: A the word's high byte, X kept.
-; @db caller
-WriteLetterColumn:
-.a8
-.i8
-    sta <zTemp10
-    phx
-    lda <zTemp00
-    clc
-    adc <zTemp10
+    lda #$0F
     sec
     sbc OBJ_WORK_D,x
-    ldx <zTemp01
-    CALL MenuTileAt
-    plx
-    phx
-    lda <zTemp10
-    sec
-    sbc OBJ_WORK_D,x
-    asl a
-    tay
-    lda (<zTemp08),y
-    pha
-    iny
-    lda (<zTemp08),y
-    tax
-    pla
-    CALL MenuTileWriteWord
-    txa
-    plx
+    CALL SprLetterRow
     rts
 
-; WHAT IT DOES: One step of one of Maria's turning letters: its pattern into StageMaskBuffer's two planes, its step counted, the planes
-; stretched and turned by eight times the count (not a multiple of 256), and the planes written to its tile place (zTemp00/01).
-; Entry: X the letter, zTemp00-01 its place, zTemp08-09 its pattern (caller's bank). Exit: X kept.
-; @db caller
+; @original MariaLetterReveal 004D:208 (asm/rondo/menu/continue_screen.s)
+; WHAT IT DOES: One step of one of Maria's turning letters: its cell (the build's SNES cell of 78:BB54 + X * $80) into StageMaskBuffer in the cell's own byte order, its
+; step counted, the planes stretched and turned by eight times the count (not when that is a multiple of 256: StretchLetterPlanes / TurnLetterPlanes, which reach the
+; buffer through SprLetterBufOff, the build's byte place of each of the original's buffer bytes), and the buffer stored into the letter's slot.
+; Entry: X the letter. Exit: A changed, X kept.
 MariaLetterReveal:
 .a8
 .i8
     phx
-    ldy #$00
-    ldx #$00
-@copy:
-    lda (<zTemp08),y
-    sta StageMaskBuffer+16,x
-    iny
-    lda (<zTemp08),y
-    sta StageMaskBuffer,x
-    iny
-    inx
-    tya
-    and #$1F
-    bne @same
     txa
     clc
-    adc #$10
-    tax
-@same:
+    adc #$08                    ; Maria's letters are images 8-15
+    rep #$20
+.a16
+    and #$00FF
+    xba
+    lsr a                       ; * 128
+    clc
+    adc #.loword(SprLetterImg)
+    sta <zTemp08
+    sep #$20
+.a8
+    lda #^SprLetterImg
+    adc #0
+    sta <zTemp0A
+    ldy #$00
+@copy:
+    lda [<zTemp08],y
+    sta StageMaskBuffer,y
+    iny
     cpy #$80
     bne @copy
     plx
@@ -134,26 +91,8 @@ MariaLetterReveal:
     pla
     CALL TurnLetterPlanes
 @place:
-    lda <zTemp00
-    ldx <zTemp01
-    CALL MenuTileAt
-    ldy #$00
-@write:
-    ldx StageMaskBuffer,y
-    lda StageMaskBuffer+16,y
-    CALL MenuTileWriteWord
-    iny
-    tya
-    and #$0F
-    bne @cont
-    tya
-    clc
-    adc #$10
-    tay
-@cont:
-    cpy #$80
-    bne @write
     plx
+    CALL SprLetterTurnStore
     lda #$80
     rts
 
@@ -215,19 +154,18 @@ ContinueShowMenu:
     lsr a
     bcs @done
 @blank:
-    lda #21                     ; row 21, column 0: the continue picture is 64 cells wide (scenepic_NOTES.txt NEEDS 8)
+    lda #21                     ; the original's VRAM $0540 = row 21, column 0 of the 64-wide table: 32 cells of its blank word $0110
     ldx #0
-    CALL MenuCursor
-    lda #$10
-    ldx #$01
-    ldy #$20
-    CALL MenuFillCells
+    ldy #32
+    CALL StoryMapBlank          ; as the loaded set's blank cell, one queue record (snes/native/story.s)
 @done:
     inc <zGameSubMode
     rts
 
+; @original ContinueWaitMaria 004D:187
 ; WHAT IT DOES: Maria's message, a frame (the continue screen's sub-mode). RUN: once the last letter is done goes on; before, writes every
 ; letter whole at once and goes on. Otherwise, once the last letter is done the screen's timer runs; until then every letter steps.
+; HOW: the whole letters are SprLetterStore of Maria's images (8 + letter) into the letters' slots (snes/native/sprites.s).
 ContinueWaitMaria:
 .a8
 .i8
@@ -243,39 +181,10 @@ ContinueWaitMaria:
 @whole:
     ldx #$07
 @letter:
-    CALL LetterPlace
-    phx
-    lda <zTemp00
-    ldx <zTemp01
-    CALL MenuTileAt
-    rep #$20
-.a16
-    lda <zTemp08
-    sta f:SV
-    sep #$20
-.a8
-    ldy #$40
-@word:
-    rep #$30
-.a16
-.i16
-    lda f:SV
-    tax
-    inx
-    inx
     txa
-    sta f:SV
-    lda f:MenuMariaPatterns-2,x
-    sep #$30
-.a8
-.i8
-    xba
-    tax
-    xba
-    CALL MenuTileWriteWord
-    dey
-    bne @word
-    plx
+    clc
+    adc #$08
+    CALL SprLetterStore
     dex
     bpl @letter
     stz <zField80

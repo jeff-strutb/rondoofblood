@@ -57,6 +57,8 @@ STREAM_VALUES = None
 _stage = disc.Memory.stage
 
 
+STAGE_ONLY = False              # --stage-only (main)
+
 def _stage_secret(self, stage, character=0, secret=False):
     """disc.Memory.stage with bit 7 of the stage id meaning the second route's table (the game's own convention)."""
     if stage & 0x80:
@@ -283,7 +285,7 @@ def convert_stage(sid, character, pool, index, report, rooms_out):
     block = blocks.blocks(m)
     used = sorted({b & 0x7F for mp in levels.values() for b in mp if b & 0x7F})
     pce = {}
-    for n in used:
+    for n in ([] if STAGE_ONLY else used):              # --stage-only: the native rooms (tools/snes/native/rooms.py) replace the screens and rooms
         words = [0] * 1024
         try:
             for row, keys in enumerate(screen_of.screen(n)):
@@ -309,7 +311,7 @@ def convert_stage(sid, character, pool, index, report, rooms_out):
     # the rooms --------------------------------------------------------------------------------------------------
     rec_labels = {}
     rooms = 0
-    for step in range(n_steps):
+    for step in range(0 if STAGE_ONLY else n_steps):
         for e in range(n_entries):
             rec = room.record(s, e)
             x_min, x_max, y_min, y_max = rec[6], rec[7], rec[8], rec[9]
@@ -436,10 +438,12 @@ def main():
     ap.add_argument("--report")
     ap.add_argument("--stubs-only", action="store_true", help="only write the stubs in snes/engine from the last build's meta.json")
     ap.add_argument("--budget", type=int, default=ROOM_BUDGET, help="BG palettes a room may use (8 minus the HUD's)")
+    ap.add_argument("--stage-only", action="store_true", help="only the stage records (block tables, object stream image): MODE3's native rooms replace the rest")
     ap.add_argument("--out", help="write the build products here instead of build/snes/engine/bg_load (with --no-stubs: a private trial)")
     a = ap.parse_args()
-    global BUDGET
+    global BUDGET, STAGE_ONLY
     BUDGET = a.budget
+    STAGE_ONLY = a.stage_only
     if a.out:
         global OUT
         OUT = os.path.abspath(a.out)

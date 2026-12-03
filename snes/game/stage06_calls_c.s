@@ -190,7 +190,7 @@ StepSlots54And55ThenMask0A8F:
 ; WHAT IT DOES: From the level in A (folded down when $20 or more) sets the mask's depth (multiplier high, $10 less
 ; the low four bits) and picks one of four runs of VRAM rows; for each row takes a random number and masks the row
 ; (Stage 06's $8000 overlay).
-; HOW: Bits 4-5 of the folded level index four-byte records; a loop that adds the step to the 16-bit address. The run's address zTemp10-11 gets the random byte added as one 16-bit add (and #$00FF).
+; HOW: Bits 4-5 of the folded level pick the run r; its column count (SprFadeCols) in zTemp12, zTemp10 the index r * 8 into SprFadeSlotsRC; per column NextRandom and SprFadeCell on that cell with zTransposeRowsLeft rows (the original's MaskVramRowsRandom).
 ; PORT: routines of other files by CALL and JUMP.
 ; Entry: A the level. Exit: A, X, Y and the flags as its last instruction or call left them.
 MaskVramRowsByLevel0A8F:
@@ -218,29 +218,23 @@ MaskVramRowsByLevel0A8F:
     lsr a
     lsr a
     and #$0C
-    tax
-    rep #$20
-    .a16
-    lda MaskVramRowsByLevel0A8FRuns,x
-    sta <zTemp10
-    sep #$20
-    .a8
-    lda MaskVramRowsByLevel0A8FRuns+2,x
-    sta <zTemp12
-    lda MaskVramRowsByLevel0A8FRuns+3,x
-    sta <zProduct0
+    lsr a
+    lsr a
+    tax                             ; the run r (0-3)
+    lda f:SprFadeCols,x
+    sta <zTemp12                    ; the run's columns
+    txa
+    asl a
+    asl a
+    asl a
+    sta <zTemp10                    ; r * 8: the index of its first slot in SprFadeSlotsRC
 @at3:
     CALL VecNextRandom
-    CALL MaskVramRowsRandom
-    lda <zProduct0
-    rep #$20
-    .a16
-    and #$00FF
-    clc
-    adc <zTemp10
-    sta <zTemp10
-    sep #$20
-    .a8
+    ldx <zTemp10
+    lda f:SprFadeSlotsRC,x          ; the column's sprite cell (snes/native/sprites.s tables)
+    ldx <zTransposeRowsLeft
+    CALL SprFadeCell
+    inc <zTemp10
     dec <zTemp12
     bne @at3
     rts

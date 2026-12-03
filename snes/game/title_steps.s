@@ -386,6 +386,7 @@ AttractBlink:
 ; @disc code AttractSteps 6B:870E 6
 ; @disc bytes StageSelectVoices 6B:8268 2
 ; @disc bytes StageSelectStages 6B:82BE 23
-; @disc ptrs StageSelectTexts 6B:82D5 23
-; @disc bytes StageSelectTextData 6B:8303 391
 ; @disc bytes TitleAttractScript 6B:9192 80
+
+; the glyph strings and their pointer tables, headers in SNES form (tools/snes/native/scenes.py; were the @disc tables StageSelectTextData, StageSelectTexts)
+.include "build/snes/native/scenes/scenes_glyph_ts.inc"

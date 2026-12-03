@@ -99,12 +99,10 @@ StepStageEnding:
     bra StepStageEndingFade
 
 ; @original StepStageEndingFade 6B:9066
-; WHAT IT DOES: StepStageEnding's fade: masks columns of VRAM rows with random bytes, from the row of the fade
-; table the pick names, the address moving on a column each.
-; HOW: The pick folded into a row, four bytes of StageEndingFadeRows (address, columns, step); NextRandom and
-; MaskVramRowsRandom per column.
-; HOW (16-bit): the fade address zTemp10/zTemp11 is one word, loaded and stepped by the column with one 16-bit add; C after
-; the add is the word's carry, not the low byte's (nothing reads it: the routine ends the handler).
+; WHAT IT DOES: StepStageEnding's fade: masks columns of sprite cells with random bytes, from the row of the fade
+; table the pick names, the next column's cell each time.
+; HOW: The pick folded into a row r as the original; the row's column count (SprFadeCols) in zTemp12, zTemp10 the index r * 8 into
+; SprFadeSlotsRC; per column NextRandom, then SprFadeCell on that slot with SpritesLeft rows (the original's MaskVramRowsRandom).
 ; Entry: A the pick (OBJ_CHILD_ORDER of slot 84). Exit: as the last column left it.
 StepStageEndingFade:
 .a8
@@ -131,29 +129,23 @@ StepStageEndingFade:
     lsr a
     lsr a
     and #$0C
-    tax
-    rep #$20
-    .a16
-    lda StageEndingFadeRows,x
-    sta <zTemp10
-    sep #$20
-    .a8
-    lda StageEndingFadeRows+2,x
-    sta <zTemp12
-    lda StageEndingFadeRows+3,x
-    sta zProduct0
+    lsr a
+    lsr a
+    tax                             ; the row r (0-3) of the fade table
+    lda f:SprFadeCols,x
+    sta <zTemp12                    ; the row's columns
+    txa
+    asl a
+    asl a
+    asl a
+    sta <zTemp10                    ; r * 8: the index of its first slot in SprFadeSlotsRC
 @column:
     CALL VecNextRandom
-    CALL MaskVramRowsRandom
-    lda zProduct0
-    rep #$20
-    .a16
-    and #$00FF
-    clc
-    adc <zTemp10
-    sta <zTemp10
-    sep #$20
-    .a8
+    ldx <zTemp10
+    lda f:SprFadeSlotsRC,x          ; the column's sprite cell (snes/native/sprites.s tables)
+    ldx SpritesLeft
+    CALL SprFadeCell
+    inc <zTemp10
     dec <zTemp12
     bne @column
     rts

@@ -61,3 +61,18 @@ SR_SIZE         = 16
 
 BG_SCREENS      = 128           ; screen numbers 0-127
 BG_FRAME        = 32            ; bytes of direct-page frame the loader's routines use (bg_load_room.s)
+
+; The native room's ROM record (RoRoom_*, 30 bytes; snes/native_plan/format_rooms.md section 3), found by RoomFind (snes/native/rooms.s; RoomRecPtr holds its address)
+RN_TILES        = 0             ; ptr3  MSU: the slots' 64-byte tiles, slot 0 first
+RN_TILES_LEN    = 3             ; word  bytes
+RN_NTILES       = 5             ; word  slots
+RN_CGRAM        = 7             ; ptr3  MSU: 512 bytes, CGRAM 0-255 as the section starts
+RN_OBJRES       = 10            ; byte  sprite groups the stage's layout takes
+RN_FLAGS        = 11            ; byte  bit 0: a region descriptor
+RN_BLOCKS       = 12            ; ptr3  MSU: 512 blocks x 16 SNES words
+RN_COLL         = 15            ; ptr3  MSU: 512 blocks x 16 original words
+RN_FX           = 18            ; ptr3  ROM effects descriptor or 0
+RN_SCRIPTS      = 21            ; ptr3  ROM script data
+RN_REGION       = 24            ; ptr3  ROM region descriptor or 0
+RN_LISTS        = 27            ; ptr3  ROM list programs (format_lists.md section 3: byte ncopy, byte nvram, ...)
+RN_SIZE         = 30

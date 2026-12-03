@@ -8,6 +8,7 @@
 .include "state.inc"
 .include "huc.inc"
 .include "slot.inc"
+GlyphPlacesRam = $400000 + $5100 + $E0   ; menu_defs.inc nGlyphPlaces (MenuStage + $E0 of BW-RAM bank $40): the glyph objects' tile places of the loaded screen, written by scenes.s at a set load
 .include "batch1.inc"
 
 .export IncrementTempWord, WriteGlyphRowsTwice, PadRepeatReset, MenuBackOnButtonII, MenuBackToPageEight, PadRepeatUpdate
@@ -29,7 +30,6 @@
 ; @disc bytes CursorFrames 6B:9D55 4
 ; @disc bytes SlotOffsets 6B:9252 3
 ; @disc code GlyphPasses 6F:A0F2 4
-; @disc bytes GlyphPlaces 6F:A500 90
 ; @disc ptrs ObjectLists 6F:A55A 8
 ; @disc bytes ObjectListData 6F:A56A 303
 ; @disc bytes CursorPlaces 6F:AD1F 176
@@ -590,7 +590,10 @@ ClearVramBlock:
     tay
     rep #$20
 .a16
-    lda GlyphPlaces,y
+    phx
+    tyx
+    lda f:GlyphPlacesRam,x      ; the object's place of the loaded screen (the build's, per screen)
+    plx
     sta <zTemp08
     sep #$20
 .a8
@@ -1116,3 +1119,4 @@ ClearScriptSlotB:
     stz ScriptSlotField48,x
     stz ScriptSlotField54,x
     rts
+

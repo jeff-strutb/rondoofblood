@@ -12,6 +12,7 @@
 
 .p816
 .include "state.inc"
+.include "build/snes/native/scenes/scenes_text.inc"   ; the text layer's SNES constants (tools/snes/native/scenes.py)
 .include "huc.inc"
 .include "batch1.inc"
 .include "slot.inc"
@@ -100,22 +101,12 @@ MapStart = StageVramBuffer+16
 ; @disc ptrs MapNeighbours 6F:AF49 6
 ; @disc bytes MapPathListData 6F:B1D2 39
 ; @disc ptrs MapPathLists 6F:B1CC 3
-; @disc bytes MapNameData 6F:B254 273
-; @disc ptrs MapNames 6F:B23A 13
-; @disc bytes MapTextAData 6F:B37F 377
-; @disc ptrs MapTextsA 6F:B365 13
-; @disc bytes MapTextBData 6F:B512 377
-; @disc ptrs MapTextsB 6F:B4F8 13
-; @disc bytes MarkTextData 6F:AAB6 429
-; @disc ptrs MarkTexts 6F:AA7B 13
 ; @disc bytes EntryNameData 6F:BA69 180
 ; @disc ptrs EntryNames 6F:BA4B 14
 ; @disc ptrs UnknownName 6F:BA67 1
 ; @disc bytes PortraitListData 6F:BC9C 120
 ; @disc ptrs PortraitLists 6F:BC90 4
 ; @disc ptrs PortraitFlashLists 6F:BC98 2
-; @disc bytes MenuMessageData 6F:BD75 138
-; @disc ptrs MenuMessages 6F:BD6D 4
 
 
 ; @original FileMenuReadSave 6B:9265
@@ -2005,20 +1996,20 @@ DrawRecordList_tB9B9:
     LDA_LONG_Y SaveScoreTotal+3
     and ClearedMasks,x
     beq DrawRecordList_at2
-    ldx #$51
+    ldx #SC_HI_CLEARED  ; X: the SNES palette bits of the name's words (scenes_text.inc), as DrawEntryTiles writes them
     bra DrawRecordList_tB9C7
 DrawRecordList_at2:
-    ldx #$41
+    ldx #SC_HI_HILITE  ; X: the SNES palette bits of the name's words (scenes_text.inc), as DrawEntryTiles writes them
 DrawRecordList_tB9C7:
     lda <zBiosAl
     bra DrawRecordList_at3
 DrawRecordList_at0:
-    ldx #$41
+    ldx #SC_HI_HILITE  ; X: the SNES palette bits of the name's words (scenes_text.inc), as DrawEntryTiles writes them
     lda <zBiosAl
     jsr DrawUnknownName
     bra DrawRecordList_at4
 DrawRecordList_at1:
-    ldx #$11
+    ldx #SC_HI_NORMAL  ; X: the SNES palette bits of the name's words (scenes_text.inc), as DrawEntryTiles writes them
 DrawRecordList_at3:
     jsr DrawEntryName
 DrawRecordList_at4:
@@ -2998,13 +2989,13 @@ ShowShopLine_at1:
     tax
     jsr SlotEntryTest
     bne ShowShopLine_at2
-    ldx #$11
+    ldx #SC_HI_NORMAL  ; X: the SNES palette bits of the name's words (scenes_text.inc), as DrawEntryTiles writes them
     lda <zBiosAl
     jsr DrawUnknownName
     bra ShowShopLine_at0
 ShowShopLine_at2:
     lda <zBiosAl
-    ldx #$11
+    ldx #SC_HI_NORMAL  ; X: the SNES palette bits of the name's words (scenes_text.inc), as DrawEntryTiles writes them
     jsr DrawEntryName
 ShowShopLine_at0:
     plx
@@ -3035,7 +3026,7 @@ HideShopLine_at1:
     tax
     jsr SlotEntryTest
     bne HideShopLine_at2
-    ldx #$41
+    ldx #SC_HI_HILITE  ; X: the SNES palette bits of the name's words (scenes_text.inc), as DrawEntryTiles writes them
     lda <zBiosAl
     jsr DrawUnknownName
     bra HideShopLine_at0
@@ -3720,4 +3711,5 @@ FileMenuFrame_at0:
     .addr FileMenuMapPage, FileMenuNoticePage, MusicSelectStep, FileMenuShopPage
     .addr FileMenuLeaveStep
 
-
+; the glyph strings and their pointer tables, headers in SNES form (tools/snes/native/scenes.py; were the @disc tables MapNameData, MapNames, MapTextAData, MapTextBData, MapTextsA, MapTextsB, MarkTextData, MarkTexts, MenuMessageData, MenuMessages)
+.include "build/snes/native/scenes/scenes_glyph_fm.inc"

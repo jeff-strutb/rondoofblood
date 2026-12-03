@@ -81,35 +81,32 @@ MariaItem4Landed:
     rts
 
 ; @original MariaItem4CopyTiles 6D:B6FA
-; WHAT IT DOES: Copies four VRAM words of item 4's tiles, $10 apart, from $6Fxx to $6Cxx at the row OBJ_WORK_D gives
-; (from $10 on, $40 more and $10 less), and counts OBJ_WORK_D on; Z set once it reaches $20.
-; HOW: zTemp00, zTemp01 and zTemp03 set up; a BSR to MariaCopyVramWord four times; INC of OBJ_WORK_D, CMP #$20.
-; Entry: nothing. Exit: Z (true) when OBJ_FLASH_FRAMES has counted to $20; its one caller branches on it.
+; WHAT IT DOES: Copies one pixel row (the four planes: the original's four VRAM words $10 apart) of item 4's tiles from the
+; cell $6Fxx to the cell $6Cxx at the row OBJ_FLASH_FRAMES gives (from $10 on, the second cell, row less $10), and counts
+; OBJ_FLASH_FRAMES on; Z set once it reaches $20.
+; HOW: The original's four MariaCopyVramWord calls are one SprCopyRowSlot (snes/native/sprites.s): h = frame >> 4 names the source
+; slot (SprMariaSrc) and the destination slot (SprMariaDst), the row is frame & 15; INC of OBJ_FLASH_FRAMES, CMP #$20.
+; Entry: nothing. Exit: Z (true) when OBJ_FLASH_FRAMES has counted to $20; its one caller branches on it. X kept.
 MariaItem4CopyTiles:
 .a8
 .i8
+    phx
     lda OBJ_FLASH_FRAMES
-    cmp #$10
-    bcc MariaItem4CopyTiles_at0
-    sec
-    sbc #$10
-    ora #$40
-MariaItem4CopyTiles_at0:
-    sta <zTemp00
-    lda #$6F
-    sta <zTemp01
-    lda #$6C
-    sta <zTemp03
-    CLY_KEEP
-MariaItem4CopyTiles_to1:
-    jsr MariaCopyVramWord
-    lda <zTemp00
-    clc
-    adc #$10
-    sta <zTemp00
-    iny
-    cpy #$04
-    bne MariaItem4CopyTiles_to1
+    lsr a
+    lsr a
+    lsr a
+    lsr a
+    tax                             ; h, the cell's half
+    lda f:SprMariaSrc,x
+    tay                             ; the source slot
+    lda f:SprMariaDst,x
+    pha                             ; the destination slot
+    lda OBJ_FLASH_FRAMES
+    and #$0F
+    tax                             ; the pixel row
+    pla
+    CALL SprCopyRowSlot
+    plx
     inc OBJ_FLASH_FRAMES
     lda OBJ_FLASH_FRAMES
     cmp #$20

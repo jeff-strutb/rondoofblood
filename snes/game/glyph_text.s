@@ -6,6 +6,7 @@
 
 .p816
 .include "state.inc"
+.include "build/snes/native/scenes/scenes_text.inc"   ; SC_Q_GLYPH
 
 .export DrawGlyphText, DrawGlyphPair, WriteGlyphMapRows
 
@@ -198,7 +199,7 @@ WriteGlyphMapRows:
     lsr a
     lsr a
     lsr a
-    ora #$F000
+    ora #(SC_Q_GLYPH << 10)     ; the slot (the tile place's SNES word >> 4) and the glyph pairs' SNES palette
     pha                         ; the tile number the six entries count from
     sec
     sbc #$0006
@@ -209,13 +210,10 @@ WriteGlyphMapRows:
     xba
     ldy #$00
     CALL WriteGlyphMapRow       ; three entries at the map place: base less 6, 5 and 4
-    lda <zTemp08
+    lda <zTemp09                ; the map column on by 3 (zTemp08 the row, zTemp09 the column: the strings' headers are SNES form)
     clc
     adc #$03
-    sta <zTemp08
-    bcc @at0
-    inc <zTemp09
-@at0:
+    sta <zTemp09
     rep #$20
 .a16
     lda 1,s
@@ -226,7 +224,7 @@ WriteGlyphMapRows:
     xba
     tax
     xba
-    ldy #$3D                    ; the map place (already moved by 3) plus $3D: a row below
+    ldy #$01                    ; the row below, three columns back (the column has moved on by 3)
     CALL WriteGlyphMapRow       ; base less 3, 2 and 1
     rep #$20
 .a16

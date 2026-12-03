@@ -107,3 +107,17 @@ DONE (49 of the area's HWROUTINES names + 5 halves from snes/game/hw): RunListCh
  Of these the bodies that do work are RunListChannel* (the state machine), FrameRunListChannels, VramListRun and VramListRun0111 (handle lookup, list run); VramListRun14E1/1531,
  VramCommands*, SaveVramToRam and ListChannelVramCopy are returns, as explained in OPEN.
 NOT DONE: tile-animation data for scenes (OPEN 4); exact palettes for the animated frames (NEEDS 5).
+
+==================================================================================================================
+7. MODE3 (native): the stage path runs the native rooms' list data (snes/native_plan/format_lists.md, tools/snes/native/lists.py)
+==================================================================================================================
+With MODE3 = 1 the stage overlays no longer use VlProf/VlStageProf/VlTileTab or the PC Engine streams (vlist_m3.s: VmRunNumber, VmListRun; room_m3.s: RmFlush are not called; those files go to snes/attic).
+ - Profile: VL_V_PROF = VL_PROF_NAT ($80) for a stage whose id has a slot in RoomStageSlotOf (VlSetStage, by the entry's stage id or zStage; VL_V_SLOT = the slot), $FF none.
+   Sequences (kind 1) and handles (VramListRun) come from ListStageProf by (slot * 2 + zCharacter) * 9, +0 sequences, +3 handles (same formats as before; VlP1Prof).
+ - Room: the list record is the ptr3 at RN_LISTS (27) of the loaded room's record RoomRecPtr (rooms.s RmRec), null record = none. A channel's ListWord key is the record's low word (VL_V_KEY)
+   and bank (VL_V_KEYB); a pending program keeps the record's bank in the high byte of its bank word. Pending programs run only on a stage frame (VlPending).
+ - Ops: LOAD takes the op's length (64) and the tile unit's far address from LsTileTab (PAGED units); MAPN ($04: word cell, byte count, count x (SNES word, original word)) calls RoomMapPut for cell, cell + 1, ...
+   (A SNES word, X cell, Y original word, M16). The scene profiles (00C5, 0111) keep VlProf, VlTileTab and the PC Engine MAP op ($03).
+ - Unchanged: the channel semantics (holds, restart with the guard, kind 1 $FE/$FF, kind 3, refused-record retry), ScenePicList and ObjLoadList calls.
+ - Needs: rooms.s must keep RmRec valid only while a room is loaded (this file takes a nonzero RoomRecPtr as "a room is loaded"; BgrValid is no longer read on the stage path), and RoomMapPut's long entry
+   must be callable from M16 (`; @db caller`: the usual __L thunk does php/xba/pla and is M8 only).

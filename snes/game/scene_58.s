@@ -754,7 +754,8 @@ Scene58SpawnCycleA:
 Scene58LoadPatterns:
 .a8
 .i8
-    CALL Scene58LoadPatternsHw
+    lda #$00                    ; native: the five pattern rows as SNES cells, slots 0-4 of the scene's profile (snes/native/sprites.s SprTextRows)
+    CALL SprTextRows
     JUMP VecClearObject
 
 ; @original Scene58Swing 6B:83B9

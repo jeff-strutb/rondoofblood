@@ -221,6 +221,9 @@ BgfxLoad:
 BgfxRoomLoaded:
 .a8
 .i8
+.if MODE3
+    rts                         ; MODE3: no variants; rooms.s RoomLoad has put the room's effect state in its start (format_rooms.md section 6)
+.endif
     REPX
     lda f:V+VX_MAGIC
     cmp #<BGFX_MAGIC
@@ -275,6 +278,24 @@ BgfxSet:
 CopyEightWordsToVram051B:
 .a8
 .i8
+.if MODE3
+; MODE3: DrawWaterTiles051B calls this ten times a frame (Y = 0-7, then 8-9) and MergeEightWordsToVram051B five; the room's prepared water frame is one call of
+; rooms.s RoomFxWater (A the phase 0-15 = zTemp09 - $80, the 10 rows and the 5 merged rows of phase & 3), made at the first call (Y = 0) of the frame. A refused
+; record (C set) is not repeated: the next frame's call sends its own frame (format_rooms.md section 6).
+    cpy #0
+    bne @rest
+    phx
+    phy
+    lda <zTemp09
+    sec
+    sbc #$80
+    and #$0F
+    CALL RoomFxWater
+    ply
+    plx
+@rest:
+    rts
+.endif
     phx
     phy
     jsr BgfxEnsure
@@ -301,6 +322,9 @@ CopyEightWordsToVram051B:
 MergeEightWordsToVram051B:
 .a8
 .i8
+.if MODE3
+    rts                         ; MODE3: the merged rows went out with the frame RoomFxWater queued at row 0 of CopyEightWordsToVram051B
+.endif
     phx
     phy
     jsr BgfxEnsure
@@ -330,6 +354,14 @@ MergeEightWordsToVram051B:
 CopyWaveColumns093A:
 .a8
 .i8
+.if MODE3
+    phx                         ; MODE3: one call a frame (WavingBackdrop093A): rooms.s RoomFxWave with the argument as it is (it keeps A & $1F)
+    phy
+    CALL RoomFxWave
+    ply
+    plx
+    rts
+.endif
     phx
     phy
     pha
@@ -365,6 +397,14 @@ CopyWaveColumns093A:
 BgfxRows0BFF:
 .a8
 .i8
+.if MODE3
+    phx                         ; MODE3: one call a frame (AnimateTilesByScroll0BFF): rooms.s RoomFxRows with the argument (the 6 tiles and the 8 map words)
+    phy
+    CALL RoomFxRows
+    ply
+    plx
+    rts
+.endif
     phx
     phy
     pha
@@ -407,6 +447,9 @@ DrawWaterTiles051B_BankMapping:
 BgfxFrame:
 .a8
 .i8
+.if MODE3
+    rts                         ; MODE3: nothing of bgfx's to send (rooms.s RoomFx* queue their prepared frames as they are called, VQ_BG)
+.endif
     jsr BgfxEnsure
     REP30
     lda f:V+VX_N

@@ -261,7 +261,8 @@ Scene58PlaceObject:
 Scene5ALoadPatterns:
 .a8
 .i8
-    CALL Scene5ALoadPatternsHw
+    lda #$01                    ; native: the five pattern rows as SNES cells, slots 0-4 of the scene's profile (snes/native/sprites.s SprTextRows)
+    CALL SprTextRows
     JUMP VecClearObject
 
 ; @original Scene5ASparkleFall 6B:853A

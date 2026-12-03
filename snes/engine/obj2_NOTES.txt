@@ -198,9 +198,46 @@ the profile has the tables and no pixels (U = 0, nothing is drawn). The mini-gam
  4 The scene text / letters (NEEDS 7): written by menu_ as background tile regions; the sprite side exists (2.4) and is not called. Names: Scene58LoadPatternsHw, Scene5ALoadPatternsHw,
    Scene58TextPatternsCopyHw, Scene5ATextPatternsCopyHw, Scene58TextDrawGlyph (and Scene5A's), Scene58TextStart's clear, WriteLetterColumn, MariaLetterReveal: DEFINED by menu_ (menu_scene.s, menu_continue.s),
    so not redefined here (duplicate symbols); their sprite-cell effect is NOT DONE until menu_ calls ObjVram*.
+   Read 2026-12-02 (asm/rondo/menu/scene_text_c.s): the original's text is a SPRITE object: Scene58TextShow sets OBJ_FRAME / OBJ_SPRITE_SET from the line
+   place's tables ($8E7E, $8E84), Scene58TextStart takes OBJ_SPRITE_ATTR from the line and a rising Y speed (-$60), Scene58TextRise moves it. The six line
+   places (disc, sector 267C + $672: $7000 $7400 $7800 $7C00 $0800 $0C00) are each $400 words = 16 cells: 96 cells if all six are live at once, past the 64
+   dynamic cells (OPEN 7). Traced (asm/rondo/menu/scene_58.s): the only script commands that give a kind-1 object its OBJ_START_ARG are
+   Scene58CommandPlaceTitleObjectALow (slot $2E) and Scene58CommandPlaceTitleObjectB (slot $2F), each clearing its slot first; so at most two text
+   objects live at once ... CORRECTED the same day: those two commands are never in scene $58's scripts (main script $8E8A: 102 commands to its end; branch
+   script $9225: 41; walked by the length table $8043; neither has command 9 or 10, nor PlaceKind with kind 1). The text objects are made at run time by
+   two spawners, kind 14 Scene58SpawnCycleA ($828B, placed by the branch script) and kind 10 Scene58SpawnCycleB ($8476, the main script): each fills its
+   six slots ($82E8 / $84D3: objects 8-13) in turn, a kind-1 object with OBJ_START_ARG = the spawner's OBJ_WORK_F, which steps 0..5 and wraps, so all six
+   line places are used. Waits between lines (steps $82EE / $84D9): $4C and $34 frames in turn (~64); a line rises $60/256 px a frame (~24 px apart),
+   and an object ends only when its slot is spawned again (Scene58TextRise has no end), so six lines are live and on screen together: 96 cells.
+   Frames by line place ($8E7E): $53 $54 $55 $56 $58 $59, sprite set 3 ($8E84).
+   SO: 96 text cells against OBJDYN's 64 (OPEN 7). OBJDYN's address is worked out 16-bit in bank $43 (obj_sprites.s, obj2_dyn.s): 96 cells would reach
+   $43:3FFF over scene_banks' and room_m3's claims at $43:3000-$3BFF; no 4 KB is free in bank $43 (ENGINE.md section 2).
+   PLAN (checked, not written): OBJDYN grows to 96 cells in place, $43:1000-$3FFF, one store for every profile (every `f:OBJDYN,x` site keeps its form;
+   (id - OBJDYN_ID0) * 128 reaches $2F80 for cell 95; ids $07C0-$081F are 16-bit words in OD_DIR and the draw entries, no 11-bit field). The claims at
+   $43:3000-$3BFF move to bank $43's free rows, each block keeping its own layout (all are equates):
+     OBJSCR $3000-$307F -> $8540-$85BF;  scene_banks + reader + VR_/VL_/VX3_ variables $3080-$32FF -> $E2C0-$E53F (+$B240);
+     VramMirrorChanged, BgPalOrig, RM_VARS $3300-$36FF -> $DB00-$DEFF (+$A800);  RmPend $3700-$3BFF -> $F880-$FD7F.
+   obj2's per-cell tables (obj_defs.inc Obj2DynP / Obj2DynMask / Obj2DynDirty, 64 entries at ENG_OBJ + $1900-$1A3F) grow to 96; the cell search's
+   `and #$003F` wraps and `lda #64` counts in Obj2DynBind (and the other per-cell loops: obj2_dyn.s, obj_sprites.s 1620, obj2_ahead.inc, obj_cells.s)
+   become OBJDYN_N; each `#64` / `#$003F` is read first, as some are the 64 words of one cell, not the cell count.
+   WRITTEN 2026-12-03 (built, not run): the four blocks moved (ENGINE.md section 2); OBJDYN_N = 96, $43:1000-$3FFF. The ids moved down: OBJDYN_ID0 =
+   $07A0 (ids $07A0-$07FF), because OD_SLOT holds 2,048 ids and OD_OWNER follows it (an id past $07FF would write there); a profile's own ids reach
+   1,115. Obj2DynP / Obj2DynMask / Obj2DynDirty at ENG_OBJ + $1900 / $19C0 / $1A80, 96 entries each. Changed loops: Obj2DynReset (both tables),
+   Obj2DynBind's search and its two wraps (a compare with OBJDYN_N), obj2_ahead.inc's dirty-cell pass. Left as they are (not cell counts): the 64 words
+   of a cell (obj2_dyn.s word loops, `and #$003F` word indexes, `+ $40` cell addresses), OV_PEND's 64 bytes, the 64-byte VRAM records.
+   menu_'s side (2026-12-03, built, not run): no rewrite was needed. menu_core.s MenuTileAt_ already sends a word no text region holds to the sprite
+   cells (ObjVramPatternPlace, then MenuTileWriteWord_ / MenuTileOrLow_ / MenuTileFill_ through SprWriteWord / SprOrWord / SprReadWord = ObjVram*), and
+   scenepic makes no region for the $58/$5A text (scenepic_NOTES.txt 3). The fault was MenuTileAt_ scanning all five region slots whatever the set
+   installed: LoadRegions writes them only for the file menu's sets and a set without regions clears only mvNRegions, so the file menu's $7000 region
+   (and, before any file-menu set, whatever BW-RAM held) caught the text. MenuTileAt_ now scans the first mvNRegions slots only.
+   Not checked here: that the scene profile's PH_PSETS names the text cells ($1C0-$1EF, $20-$3F: frames $53-$59 of set 3), which ObjVramPatternPlace needs.
+   (bounds.txt: scenes 58 and 5A share profile 85, set 3's frames up to 100 cells, ring 128; the cell bits themselves not read.)
+   The continue letters (menu_continue.s WriteLetterColumn, MariaLetterReveal, $6E00 = cells $1B8 on): $6E00 is in none of the file menu's five
+   regions ($1400 $45C0 $4C00 $49C0 $7000, $400 words each), so they already went to obj2's cells; WriteLetterColumn read back against
+   asm/rondo/menu/continue_screen.s (the column less the step added to the low byte only): matches.
  5 The old card's pixels (section 3).
  6 Dynamic cells aliasing: ObjCopyVram of a pattern cell that is dynamic copies the id, so the two pattern cells share the one pixel store (an edit shows on both). Nothing in the tables copies an edited cell.
- 7 64 dynamic cells at most; the 28-cell scene text ($7000-$7C00 = 48 cells) plus 8 letters fit; a 65th edited cell is not edited (Obj2DynBind returns C set).
+ 7 96 dynamic cells at most (was 64; OPEN 4): the scene text's six lines (96 cells) fill them; an edited cell past that is not edited (Obj2DynBind returns C set).
  8 The section-start lists are taken as display-off loads (sections.py start_list); if bg_load runs one with the display on, its cells go through Obj2Ahead like any list (its pending bits set only with the
    display on).
  9 The run-time-edited cells address their cell by the original's own pattern number (address >> 6) taken from zBiosCl-Ch: a number, not a video-chip register model; the tables of the original are the data.

@@ -44,32 +44,42 @@ The S-CPU's work RAM is the kernel's only (direct page $00-$2F for the halt scre
 | $40:7200-$73FF | 512 | sound driver block (SND_BLOCK; ring at +$100) -- moved from $1D00, which the game state occupies |
 | $40:7400-$74FF | 256 | MSU-1 player block (MSU_BLOCK) -- moved from $1F00 likewise |
 | $40:8000-$BFFF | 16 KB | bg_map BGM_SET: the stage's block set (copied from rondo.msu) |
-| $40:7100-$71FF, $7500-$7FFF, $C000-$FFFF | 20 KB | free |
+| $40:7800-$7FFF, $C000-$FFFF | 2 KB, 16 KB | MODE3 video memory mirror, granules 0, 1-8 (MODE3_NOTES.txt 6.5) |
+| $40:7100-$71FF, $7500-$77FF | 1 KB | free |
 | $41:0000-$00FF | 256 | kernel block (EngFrameGo ... EngHudKey, engine.inc; $00-$78 used) |
 | $41:0100-$031F, $0400-$05FF, $0600-$06FF | 544, 512, 256 | EngOam, EngCgram, EngPpu + scroll + EngHdmaCh |
 | $41:0800 / $1000 / $1800 | 3 x 2 KB | VRAM queues 0/1/2; $2000 EngBulk (2 KB); $2800-$3FFF ENG_STAGE (6 KB) |
 | $41:4000 / $5000 | 2 x 4 KB | HDMA sets (bg_raster; its state in set 0's tail $0F00-$0F82) |
 | $41:6000-$7FFF | 8 KB | obj_/obj2_ (ENG_OBJ; used to $7747 + the OD_*) |
 | $41:8000-$807F | 128 | bg_pal BgPalHud (64 HUD colour pairs: the core's, then hud2's gauge and item box) |
-| $41:8080-$B3FF | 13 KB | FREE (bg_map moved to bank $43) |
+| $41:8800-$AFFF | 10 KB | MODE3 video memory mirror, granules 9-13 |
+| $41:8080-$87FF, $B000-$B3FF | 3 KB | free |
 | $41:B400-$BFFF | 3 KB | bg_pal (ObjPalWork = the game's sprite colours as SNES words, flash areas, BgPalMap, variables) |
 | $41:C000-$DFFF | 8 KB | stage profiles: hud_ ($C000-$C830) and hud2_ ($D000-$D900, flash masks $D630-$D643); scene profiles: menu_'s MenuMap (the HUD is off: EngHudOn) |
-| $41:E000-$FFFF | 8 KB | ENG_KERNEL spare |
+| $41:E000-$FFFF | 8 KB | MODE3 video memory mirror, granules 14-17 (was ENG_KERNEL spare: no file uses it) |
 | $42:0000-$2213 | 8.5 KB | game: SaveWorkArea $0000, StageVramCopy $0300, RichterKind8Path $0700, Stage08PointBuffer $0800, chain buffers $0900-$0BFF, StageBlockTiles $0C00-$2213 |
 | $42:2400-$25FF | 512 | bg_load BgRoom, BgScene |
 | $42:2600-$267F | 128 | vlist VL_VARS |
 | $42:4000-$5FFF, $6000-$62FF | 8 KB, 768 | TerrainMap, TerrainList (snes/game/terrain.s; moved from $41:0000/$2000, which the kernel shadows hold) |
 | $42:A000-$DFFF | 16 KB | the stage's object stream image (copied from rondo.msu by BgLoadRoom; LevelStreamBank = $42) |
-| $42:2214-$23FF, $2680-$3FFF, $6300-$9FFF, $E000-$FFFF | 38 KB | free |
+| $42:2800-$3FFF, $E000-$FFFF | 6 KB, 8 KB | MODE3 video memory mirror, granules 18-20, 21-24 |
+| $42:2214-$23FF, $2680-$27FF, $6300-$9FFF | 24 KB | free ($6300-$A3FF is scenepic's SPS_UNIT staging whenever a picture is drawn) |
 | $43:0000-$0FFF | 4 KB | BackupFile (144 B + magic) |
-| $43:1000-$2FFF | 8 KB | obj2 OBJDYN (64 dynamic cells x 128 B) |
+| $43:1000-$3FFF | 12 KB | obj2 OBJDYN (96 dynamic cells x 128 B, local ids $07A0-$07FF; obj2_NOTES.txt OPEN 4) |
 | $43:4000-$7FFF, $8000-$803F, $A000-$BFFF | 16 KB, 64, 8 KB | bg_map BGM_BLK, BGM_VALID, BGM_SHADOW |
 | $43:C000-$C0FF, $C100-$C8FF | 256, 2 KB | bg_map BGM_VARS, BGM_STAGE |
 | $43:E000-$E2BF | 704 | bgfx |
 | $43:E800-$E87F | 128 | tally_ banner scratch |
-| $43:3000-$307F | 128 | obj2 OBJSCR (one scratch cell: ObjVramReadWord has the S-CPU copy a paged cell there) |
-| $43:3080-$328F | 528 | scene_banks SceneBankSrc (the track kilobyte of each Super RAM kilobyte) and its variables (MODE3_NOTES.txt 6.3) |
-| $43:3290-$3FFF, $8040-$9FFF, $C900-$DFFF, $E2C0-$E7FF, $E880-$FFFF | 28 KB | free |
+| $43:8540-$85BF | 128 | obj2 OBJSCR (one scratch cell: ObjVramReadWord has the S-CPU copy a paged cell there) |
+| $43:E2C0-$E4CF | 528 | scene_banks SceneBankSrc (the track kilobyte of each Super RAM kilobyte) and its variables (MODE3_NOTES.txt 6.3) |
+| $43:E4D0-$E53F, $DB00-$DBFF | 112, 256 | scene_banks reader variables (cache tags, SR_MPR; vram_mirror VM_, vlist_m3 VR_, vlist_run VL_M3_Y, bgfx_core VX3_ to $E501); MODE3 mirror changed map (a bit a tile) |
+| $43:8800-$9FFF | 6 KB | MODE3 video memory mirror, granules 25-27 |
+| $43:C900-$D0FF | 2 KB | scene_banks reader cache (two 1 KB slots) |
+| $43:DC00-$DDFF, $DE00-$DEFF, $F880-$FD7F | 512, 256, 1,280 | MODE3 room build (room_m3.s, MODE3_NOTES.txt 7): BgPalOrig, variables, RmPend |
+| $43:8040-$853F, $D100-$D4FF, $E880-$F87F | 1,280, 1 KB, 4 KB | MODE3 room build: RmSlotWord, RmStage (16 staging tiles), RmCache (the word cache) |
+| $43:D500-$D9FF, $DA00-$DA4F | 1,280, 80 | MODE3 room build: RmFree (slots RmRecycle freed), RmMark (room_m3.s) |
+| $43:85C0-$87FF, $DA50-$DAFF, $DF00-$DFFF, $E540-$E7FF, $FD80-$FFFF | 2.3 KB | free |
+| ($43:F000-$F807) | 2 KB | the PROFILE diagnostic build only (kernel_sa1_frame.s ProfMark ring and scratch); over RmCache: never in the plain build |
 Total claimed about 150 KB of the 256 KB; no region is claimed twice. The game's clear at start covers $40:0100-$1FFF and $42:0000-$22FF only. BW-RAM is not cleared at power on elsewhere: every subsystem checks its own magic.
 The game's `outside.map` lines are bank $42 only; the reservations above are in its header comment and in engine.inc.
 

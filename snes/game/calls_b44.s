@@ -651,39 +651,48 @@ DotsRowByA088C_at2:
     rts
 
 ; @original FourMaskedRows088C 70:BCB0
-; WHAT IT DOES: Masks four VRAM tiles of a column from the address table's entry Y; nothing when its high byte is 0.
-; HOW: The calls in turn.
-; PORT: routines of other files by CALL and JUMP.
-; Entry: X the mask index, Y the column. Exit: Y the column + 1.
-; @db caller
+; WHAT IT DOES: Masks the four planes of one pixel row of a column's sprite cell with the mask StageMaskBuffer holds at X; nothing when
+; the address table's entry at Y has no cell (the original: its high byte is 0).
+; HOW: The original read the entry's two bytes through zBiosBl-Bh and ANDed four VRAM words $10 apart (AndVramWithMask088C). The entry's
+; word number k = (zBiosBl-Bh + Y - DotsRowByA088CColumns) / 2 names the cell by the build's SprT_DotsRowByA088C ($FF where the high byte
+; was 0); the entry's low byte is a cell's own offset (the table's are $00, $40, $80, $C0), so the pixel row is zBiosDl AND $F; the mask
+; (StageMaskBuffer,x, both bytes) goes in zTemp00-01 and SprAnd4Mask (snes/native/sprites.s) does the four planes.
+; Entry: X the mask index, Y the column. Exit: Y the column + 1; X kept; zTemp00-01 the mask.
 FourMaskedRows088C:
 .a8
 .i8
+    phy
+    phx
+    rep #$20
+.a16
+    tya                             ; Y (8-bit index) zero-extended
+    clc
+    adc <zBiosBl
+    sec
+    sbc #.loword(DotsRowByA088CColumns)
+    lsr a
+    tax                             ; k, the table word's number
+    sep #$20
+.a8
+    lda f:SprT_DotsRowByA088C,x
+    cmp #$FF
+    beq @none                       ; the high byte 0: no cell
+    pha                             ; the slot
+    lda $02,s                       ; the mask index
+    tax
+    lda StageMaskBuffer,x
+    sta <zTemp00
+    sta <zTemp01
     lda <zBiosDl
     and #$0F
-    clc
-    adc (<zBiosBl),y
-    sta <zBiosCl
+    tax                             ; the pixel row
+    pla
+    CALL SprAnd4Mask
+@none:
+    plx
+    ply
     iny
-    lda (<zBiosBl),y
-    beq DotsRowByA088C_at2         ; the original's DotsRowByA088C+$3D: the rts at the end of DotsRowByA088C
-    sta <zBiosCh
-    CALL AndVramWithMask088C
-    lda <zBiosCl
-    clc
-    adc #$10
-    sta <zBiosCl
-    CALL AndVramWithMask088C
-    lda <zBiosCl
-    clc
-    adc #$10
-    sta <zBiosCl
-    CALL AndVramWithMask088C
-    lda <zBiosCl
-    clc
-    adc #$10
-    sta <zBiosCl
-    JUMP AndVramWithMask088C        ; falls on into the next routine of the overlay
+    rts
 
 ; @original ScatterBySlot09EC 70:B925
 ; WHAT IT DOES: Takes a speed by its slot, hit box off, substate on.

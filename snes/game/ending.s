@@ -92,7 +92,15 @@ EndingEffectList:
     lda (<zTemp00),y
     cmp #$FF
     beq @at3
+    lda ScriptSlotScript,x      ; native: the build's SNES form of this list's load for the set on screen (snes/native/story.s StoryPaletteLoad)
+    phy
+    ldy ScriptSlotField18,x
+    CALL StoryPaletteLoad
+    ply
+    bcc @at5
+    lda (<zTemp00),y            ; no SNES form (no story world, or a list the build has not rewritten): the packed block as before
     CALL LoadPackedPalette
+@at5:
     inc ScriptSlotField18,x
     bra EndingEffectList
 @at3:
@@ -133,7 +141,10 @@ EndingEffectList:
 ; @disc bytes FlyOffSpeedYHi 6B:89F1 5
 ; @disc ptrs EndingLists 6B:8A05 17
 ; @disc bytes EndingListData 6B:8A27 124
-; @disc bytes EndingScript 6B:8AA3 746
+; @disc bytes EndingScript 6B:8AA3 748
+; (746 bytes of script, its last command the 1-byte End at $8D8C, plus the 2 bytes after it: EndingScriptStep reads every command's two time bytes,
+; End's included, so End runs when the counter reaches the overlay's next bytes, $80 $0D = frame $0D80. Without them the copy's End waited for the ROM's
+; next bytes and the scene never ended.)
 ; @disc code EffectTable 6C:82EA 7 pick=82F8:EndingEffectList,8371:EndingEffectFade
 
 
@@ -2000,6 +2011,8 @@ EndingEffectFade:
     ldy #$00
     lda (<zTemp00),y
     sta ScriptSlotTimer,x
+    lda ScriptSlotScript,x      ; native: the list's background palettes faded on the set's CGRAM entries (snes/native/story.s StoryFadeLoad; StFadeDone 1)
+    CALL StoryFadeLoad          ; (X, Y, zTemp00-02 kept)
     iny
 @at9:
     lda (<zTemp00),y
@@ -2015,6 +2028,11 @@ EndingEffectFade:
 .a8
     iny
     iny
+    lda f:StFadeDone            ; faded natively: a background palette (address below $100) is done; sprite palettes as before
+    beq @old
+    lda <zTemp09
+    beq @at9
+@old:
     CALL ColourReadPalette      ; the palette at zTemp08/09: its 16 colours, SNES words, into SavedColoursLo
     CALL ColourFadeBuffer       ; each one step down (the SNES levels of the game's levels one lower)
     ldx #$20                    ; the original's loop leaves X $20

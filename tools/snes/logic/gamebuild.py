@@ -32,9 +32,9 @@ MSU_BANKS_OFF = 0x100000                # engine.inc MSU_BANKS_OFF
 MSU_SYM_CAP = 0x100000
 
 # ---- what is data (no wrapper, a segment of its own), what goes to the MSU-1, what is read first ----
-DATA_RE = re.compile(r"^(bg_load_[dim]\d+|obj_cell_\d+|bg_load_top|bg_map_blk_\d+|obj_data_\d+|obj_gc_\d+|obj_prof(_\d+)?|vlist_d\d+|vlist_t\d+|vlist_i\d+|vlist_top|scenepic_d\d+)$")
-MSU_RE = re.compile(r"^(bg_load_m\d+|bg_map_blk_\d+|scenepic_d\d+)$")        # bulk data only a load reads (ENGINE.md section 6): bg_load_build.py's MSU pool (tiles, palettes, screens, block tables) and the scene pictures
-PAGED_RE = re.compile(r"^(obj_cell_\d+|vlist_t\d+)$")                       # DMA-source-only data (the sprite cells): ROM blocks 3-7, the S-CPU pages window F for the DMA (ENGINE.md section 6)
+DATA_RE = re.compile(r"^(bg_load_[dim]\d+|obj_cell_\d+|bg_load_top|bg_map_blk_\d+|obj_data_\d+|obj_gc_\d+|obj_prof(_\d+)?|vlist_d\d+|vlist_t\d+|vlist_i\d+|vlist_top|native_(?:rod|rom|lsd|lst|ri)\d+|native_top|native_col_[0-9A-F]{2}_[01]|native_sc(?:tab|tile\d+|map\d+)|native_story_top|native_story_rec|native_sty\d+|native_stm\d+)$")        # native_*: tools/snes/native/rooms.py's units (snes/engine/native_*.s stubs)
+MSU_RE = re.compile(r"^(bg_load_m\d+|bg_map_blk_\d+|native_rom\d+|native_stm\d+)$")        # bulk data only a load reads (ENGINE.md section 6): bg_load_build.py's MSU pool (tiles, palettes, screens, block tables) and the scene pictures
+PAGED_RE = re.compile(r"^(obj_cell_\d+|vlist_t\d+|native_lst\d+|native_sc(?:tile|map)\d+)$")                       # DMA-source-only data (the sprite cells): ROM blocks 3-7, the S-CPU pages window F for the DMA (ENGINE.md section 6)
 FIXED_BANKS = 96                                                # ROM blocks 0-2: banks $00-$3F, $80-$9F; the fixed class
 PAGED_BANKS = 128                                               # 32 KB units of blocks 3-6 reachable by the linear label scheme ($C0 + ...)
 # ROM data placement order (the first tiers are the ones the in-frame code reads most); what does not fit the 4 MB the SA-1 sees is overflow
@@ -53,7 +53,9 @@ if PROFILE:
 # Edits applied to the staged copy of a file at build time, by file name (none now: every one that was here is made in the file itself).
 PENDING_EDITS = {}
 # every subsystem's generated include directory under build/snes/engine; a file's own comes first in its include path (bg_load and vlist both have d000.inc)
-ENG_DIRS = ["bg_load", "vlist", "scenepic", "menu", "hud", "hud2", "bg_pal", "bg_raster", "bgfx", "obj", "obj2", "bg_map", "tally"]
+NATIVE_CODE = ["rooms.s", "colours.s", "scenes.s", "sprites.s", "story.s"]           # snes/native/ files that are part of the game build (their data: the native_* stubs in snes/engine, tools/snes/native/)
+NATIVE_UNIT_RE = re.compile(r"^(RoD|RoM|LsD|LsT)(\d{3})\.inc$")
+ENG_DIRS = ["bg_load", "vlist", "menu", "hud", "hud2", "bg_pal", "bg_raster", "bgfx", "obj", "obj2", "bg_map", "tally"]
 
 
 # ---------------------------------------------------------------------------------------------------------------------------------
@@ -66,26 +68,37 @@ def DATA_TOOLS(B):
     assets = sorted(glob.glob(tl("assets", "*.py")))
     eng = lambda *n: [tl("engine", x) for x in n]
     snd = sorted(glob.glob(tl("sound", "*.py"))) + glob.glob(os.path.join(T, "snes", "sound", "spc", "driver.asm"))
+    nat = lambda *p: os.path.join(T, "build", "snes", "native", *p)
+    nt = lambda *n: [tl("native", x) for x in n]
     # (name, command, products that must exist, inputs whose newest mtime the products must not be older than, tools it follows)
     return [
-        # room2_NOTES.txt NEEDS 2: vlist_build (its animated.json, from any bg_load products), bg_load_build with the HUD's palettes taken off (8 - 4), vlist_build again
-        ("vlist_first", ["tools/snes/engine/vlist_build.py"], [e("vlist", "animated.json")], eng("vlist_build.py"), []),
-        ("bg_load_build", ["tools/snes/engine/bg_load_build.py", "--budget", "4"], [e("bg_load", "top.inc"), e("bg_load", "d000.inc")],
-         assets + eng("bg_load_build.py", "bgfx_words.py", "bgfx_data.py", "bgfx_progread.py", "room2_regions.py") + [e("vlist", "animated.json")], []),
-        ("vlist_build", ["tools/snes/engine/vlist_build.py"], [e("vlist", "top.inc")], eng("vlist_build.py"), ["bg_load_build"]),
+        # MODE3 (native rooms): bg_load_build makes only the stage records (block tables, object stream image), vlist_build only the scene overlays' profiles
+        ("bg_load_build", ["tools/snes/engine/bg_load_build.py", "--budget", "4", "--stage-only"], [e("bg_load", "top.inc"), e("bg_load", "d000.inc")],
+         assets + eng("bg_load_build.py", "bgfx_words.py", "bgfx_data.py", "bgfx_progread.py", "room2_regions.py"), []),
+        ("vlist_build", ["tools/snes/engine/vlist_build.py", "--scenes-only"], [e("vlist", "top.inc")], eng("vlist_build.py"), ["bg_load_build"]),
         ("bg_map_data", ["tools/snes/engine/bg_map_data.py"], [e("bg_map", "blk_23.bin")], eng("bg_map_data.py"), []),
         ("obj2_build", ["tools/snes/engine/obj2_build.py"], [os.path.join(T, "snes", "engine", "obj2_tabs.s")], eng("obj2_build.py", "obj2_data.py"), []),
-        ("obj_build", ["tools/snes/engine/obj_build.py"], [e("obj", "bounds.txt"), e("obj", "cell_00.bin")], assets + eng("obj_build.py") + [os.path.join(T, "snes", "engine", "obj2_tabs.s")], ["obj2_build"]),
+        ("obj_build", ["tools/snes/engine/obj_build.py"], [e("obj", "bounds.txt"), e("obj", "cell_00.bin")], assets + eng("obj_build.py") + nt("story.py") + [os.path.join(T, "snes", "engine", "obj2_tabs.s"), os.path.join(T, "snes", "engine", "engine.inc")], ["obj2_build"]),
+        ("native_sprites", ["tools/snes/native/sprites.py"], [nat("sprites", "sprites_tabs.inc"), nat("sprites", "summary.txt")], assets + nt("sprites.py") + eng("obj_build.py", "obj2_build.py", "menu_font.py", "menu_scenes.py") + [e("obj", "profiles.json")], ["obj_build"]),
         ("hud_build", ["tools/snes/engine/hud_build.py"], [e("hud", "hud_data.inc"), e("hud", "hud.json")], assets + eng("hud_build.py"), []),
         ("hud2_build", ["tools/snes/engine/hud2_build.py"], [e("hud2", "hud2_data.inc")], eng("hud2_build.py"), ["hud_build"]),
         ("bg_pal_build", ["tools/snes/engine/bg_pal_build.py"], [e("bg_pal", "bg_pal_hud.inc")], eng("bg_pal_build.py"), ["hud_build"]),
         ("menu_tables", ["tools/snes/engine/menu_tables.py"], [e("menu", "menu_t_entries.inc")], eng("menu_tables.py"), []),
         ("menu_font", ["tools/snes/engine/menu_font.py"], [e("menu", "menu_font0_data.inc")], eng("menu_font.py"), []),
         ("menu_scenes", ["tools/snes/engine/menu_scenes.py"], [e("menu", "menu_scene_data_a.inc")], eng("menu_scenes.py"), []),
-        ("scenepic_build", ["tools/snes/engine/scenepic_build.py"], [e("scenepic", "report.txt"), os.path.join(T, "snes", "engine", "scenepic_idx.s")],
-         assets + eng("scenepic_build.py"), ["menu_tables", "menu_font", "menu_scenes"]),
         ("bg_raster_data", ["tools/snes/engine/bg_raster_data.py"], [os.path.join(T, "snes", "engine", "bg_raster_tables.inc")], eng("bg_raster_data.py"), []),
         ("tally_build", ["tools/snes/engine/tally_build.py"], [e("tally", "tally_draw_data.inc")], eng("tally_build.py"), []),
+        # the native Mode 3 rooms (format_rooms.md, format_lists.md): RoD/RoM/LsD/LsT units, ri000.s, top.inc; bg_load_build's machinery reads vlist's animated.json (the tiles the lists rewrite)
+        ("native_rooms", ["tools/snes/native/rooms.py"], [nat("rooms", "RoD000.inc"), nat("rooms", "RoM000.inc"), nat("rooms", "LsD000.inc"), nat("rooms", "LsT000.inc"),
+                                                          nat("rooms", "ri000.s"), nat("rooms", "top.inc"), nat("rooms", "summary.json")],
+         assets + eng("bg_load_build.py", "bgfx_words.py", "bgfx_data.py", "bgfx_progread.py", "vlist_build.py") + nt("rooms.py", "lists.py") + [e("vlist", "animated.json")], []),
+        # colours imports rooms (its union is the one the layout uses): levels.inc (colours.s includes it), stage_SS_C.inc, layout.json
+        ("native_colours", ["tools/snes/native/colours.py"], [nat("colours", "levels.inc"), nat("colours", "layout.json"), nat("colours", "stage_00_0.inc")],
+         assets + nt("colours.py", "rooms.py", "lists.py"), ["native_rooms"]),
+        ("native_story", ["tools/snes/native/story.py", "--stubs", "--no-compare"], [nat("story", "story_top.inc"), nat("story", "story_rec.inc"), nat("story", "sty000.inc"), nat("story", "stm000.inc")],
+         assets + nt("story.py") + eng("vlist_build.py") + [tl("logic", "colourconv.py")], []),
+        ("native_scenes", ["tools/snes/native/scenes.py", "--no-compare"], [nat("scenes", "sctab.inc"), nat("scenes", "scmap9.inc"), nat("scenes", "tiles9.bin")],
+         assets + nt("scenes.py") + eng("vlist_build.py"), []),
         ("spc_build", ["tools/snes/sound/spc_build.py"], [os.path.join(T, "build", "snes", "sound", "spc_rom.s"), os.path.join(T, "build", "snes", "sound", "spc_msu.bin")], snd, []),
         ("msu_tracks", ["tools/snes/sound/msu_tracks.py"], [os.path.join(T, "build", "snes", "rondo-1.pcm"), os.path.join(T, "build", "snes", "rondo-106.pcm")],
          [tl("sound", "msu_tracks.py"), os.path.join(T, "snes", "sound", "msu.inc")], []),
@@ -94,7 +107,7 @@ def DATA_TOOLS(B):
 
 def py_closure(B, script):
     """The tool's own file and every python module it imports (transitively) from the repository's tool directories."""
-    dirs = [os.path.join(B.TOP, "tools", "snes", d) for d in ("assets", "engine", "logic", "sound", "")] + [os.path.join(B.TOP, "tools", "rondo"), os.path.join(B.TOP, "tools")]
+    dirs = [os.path.join(B.TOP, "tools", "snes", d) for d in ("assets", "engine", "logic", "native", "sound", "")] + [os.path.join(B.TOP, "tools", "rondo"), os.path.join(B.TOP, "tools")]
     seen, todo = set(), [os.path.join(B.TOP, script)]
     while todo:
         p = todo.pop()
@@ -252,7 +265,8 @@ SPC_BASE_S = """; Made by tools/snes/logic/gamebuild.py: where spc_msu.bin (the 
 
 def includes(B, gen, stem):
     inc = ["-I", os.path.join(B.SRC, "include"), "-I", os.path.join(B.SRC, "game"), "-I", gen, "-I", os.path.join(B.SRC, "engine"),
-           "-I", os.path.join(B.SRC, "sound"), "-I", os.path.join(B.SRC, "sound", "spc"), "-I", os.path.join(B.OUT, "sound")]
+           "-I", os.path.join(B.SRC, "sound"), "-I", os.path.join(B.SRC, "sound", "spc"), "-I", os.path.join(B.OUT, "sound"),
+           "-I", B.TOP]                         # the repo root: the native_* stubs include build/snes/native/rooms/NAME.inc (ca65 does not search the working directory)
     first = [d for d in ENG_DIRS if stem.startswith(d + "_") or stem == d]
     for d in first + [d for d in ENG_DIRS if d not in first]:
         p = os.path.join(B.OUT, "engine", d)
@@ -280,6 +294,7 @@ def engine_sources(B, gamegen, game_stems, gen):
     cand = [os.path.join(src, "engine", f) for f in sorted(os.listdir(os.path.join(src, "engine"))) if f.endswith(".s")]
     for sd in ("sound", os.path.join("sound", "spc")):
         cand += sorted(glob.glob(os.path.join(src, sd, "*.s")))
+    cand += [os.path.join(src, "native", f) for f in NATIVE_CODE]               # the native engine files (snes/native/*.s): SA-1 code, wrapped like the engine's
     cand.append(os.path.join(B.OUT, "sound", "spc_rom.s"))
     raw, wrapped, data, spc = [], [], [], None
     for p in cand:
@@ -379,6 +394,20 @@ def classify(name, hwnames, hwhalves):
     return "logic/data (overlay table, window, other)"
 
 
+def native_units_check(B):
+    """Every native unit rooms.py made (build/snes/native/rooms/{RoD,RoM,LsD,LsT}NNN.inc) has its stub snes/engine/native_<name>.s, and every stub has its unit: a count that
+    changed with the data stops the build here instead of dropping data (or linking a stale unit) silently."""
+    if os.environ.get("RONDO_DATA") == "list":
+        return
+    d = os.path.join(B.OUT, "native", "rooms")
+    made = {f[:-4].lower() for f in os.listdir(d) if NATIVE_UNIT_RE.match(f)} if os.path.isdir(d) else set()
+    made |= {f[:-2] for f in os.listdir(d) if re.match(r"^ri\d{3}\.s$", f)} if os.path.isdir(d) else set()
+    stubs = {f[len("native_"):-2] for f in os.listdir(os.path.join(B.SRC, "engine")) if re.match(r"^native_(rod|rom|lsd|lst|ri)\d{3}\.s$", f)}
+    if made != stubs:
+        sys.exit("build: native units and snes/engine/native_*.s stubs differ (rooms.py's unit count changed; add or remove the stubs): "
+                 f"no stub for {sorted(made - stubs)[:8]}{'...' if len(made - stubs) > 8 else ''}; no unit for {sorted(stubs - made)[:8]}{'...' if len(stubs - made) > 8 else ''}")
+
+
 def build(B):
     import statemap
     import gamedata
@@ -399,6 +428,7 @@ def build(B):
         sys.exit("build: MISSING STATE named in snes/game/hw/*.txt; run tools/snes/logic/pointerbanks.py to place them:\n"
                  + "".join(f"  {n}[{c}]\n" for n, c in sorted(miss.items())))
     run_data_tools(B)
+    native_units_check(B)
     prepare_incs(B)
     files = gamegen.generate()
     inc0 = includes(B, gen, "")
@@ -601,6 +631,9 @@ def build(B):
                 q = os.path.join(outd, "engine", d, inc)
                 if os.path.exists(q):
                     utext += open(q).read()
+            q = os.path.join(top, inc)                                          # a repo-relative include (the native_* stubs: build/snes/native/rooms/LsT000.inc)
+            if os.path.isfile(q):
+                utext += open(q).read()
         paged_labels[stem] = set(re.findall(r"\.(?:global|export)\s+(\w+)", utext))
     # THE RULE: nothing the SA-1 runs refers to a paged unit's labels (only data tables, which store the address, may)
     for stem, k in kind.items():

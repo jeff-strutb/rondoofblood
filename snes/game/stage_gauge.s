@@ -62,10 +62,10 @@ GaugeStep:
     cmp BossGaugeShown
     beq GaugeStepUp_at0
     bcs GaugeStepUp
-    jsr SetGaugeAddress
+    lda BossGaugeShown              ; the gauge value, cleared in its sprite cell (SprGaugeClear, snes/native/sprites.s)
+    CALL SprGaugeClear
     ldx #$0F
     ldy #$FF
-    CALL AndVramDataLong
     dec BossGaugeShown
     rts
 GaugeStep_at0:
@@ -88,10 +88,10 @@ GaugeStepUp:
 .a8
 .i8
     inc BossGaugeShown
-    jsr SetGaugeAddress
+    lda BossGaugeShown              ; the gauge value, lit in its sprite cell (SprGaugeSet, snes/native/sprites.s)
+    CALL SprGaugeSet
     ldx #$F0
     ldy #$00
-    CALL OrVramDataLong
 GaugeStepUp_at0:
     rts
 
@@ -178,10 +178,10 @@ GaugeStepB:
     cmp BossGaugeShown
     beq GaugeStepUpB_at0
     bcs GaugeStepUpB
-    jsr SetGaugeAddressB
+    lda BossGaugeShown              ; the gauge value, cleared in its sprite cell (SprGaugeClear, snes/native/sprites.s)
+    CALL SprGaugeClear
     ldx #$0F
     ldy #$FF
-    CALL AndVramData
     dec BossGaugeShown
     rts
 GaugeStepB_at0:
@@ -203,10 +203,10 @@ GaugeStepUpB:
 .a8
 .i8
     inc BossGaugeShown
-    jsr SetGaugeAddressB
+    lda BossGaugeShown              ; the gauge value, lit in its sprite cell (SprGaugeSet, snes/native/sprites.s)
+    CALL SprGaugeSet
     ldx #$F0
     ldy #$00
-    CALL OrVramData
 GaugeStepUpB_at0:
     rts
 

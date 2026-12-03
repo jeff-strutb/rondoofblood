@@ -529,7 +529,14 @@ ObjPartLoop:
     bra @prio
 @behind:
 .if MODE3
+    lda f:EngSceneKind          ; a scene's picture is Mode 1: priority 1, as there
+    and #$00FF
+    cmp #ENG_PROFILE_SCENE
+    beq @behind1
     lda #$0000                  ; MODE3 (MODE3_NOTES.txt section 5.3): OBJ priority 0 (2) is behind BG1's low (3) and high (7) tiles; priority 1 (4) would be in front of the low
+    bra @prio
+@behind1:
+    lda #$0010
 .else
     lda #$0010
 .endif

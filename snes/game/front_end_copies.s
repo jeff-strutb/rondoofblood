@@ -216,8 +216,12 @@ VramListFromIndex0111:
 .a16
     lda ChannelLists+2
     pha
-    lda ($01,s),y
-    sta <zProduct1
+    lda ($01,s),y               ; the entry: this file's copy of the list (ChannelListsVramLists + its offset)
+    sec
+    sbc #.loword(ChannelListsVramLists)
+    clc
+    adc #$9841                  ; zp $14 is the list's address in the overlay, as the original's: the copy keeps the lists' layout from $6C:9841, and
+    sta <zProduct1              ; VramListRun0111 names a list by that address (vlist's handle table VlHnd_0111, the original's pointers)
     pla
     sep #$20
 .a8

@@ -4,8 +4,8 @@
 ; the second copy with two scroll shakers, and the scene effects' jump table. Conventions: snes/game/CONVENTIONS.md,
 ; snes/game/player_input.s's head.
 ;
-; The video chip and the BIOS are hardware (section 4 of CONVENTIONS.md): each half that writes or reads the video memory, or calls
-; the BIOS font, is a name this file CALLs and does not define (snes/game/hw/scene_text_c.txt). The decisions stay here: the
+; The text's cells are native SNES sprite cells (snes/native/sprites.s: SprTextClear, SprTextPattern, SprTextGlyph; slot = line place * 16 + column), the
+; card's font lookup is made at build time (tools/snes/native/sprites.py: each line's glyph images). The decisions stay here: the
 ; line's number and address, the glyph codes, the waits, the states, the glyph buffer in StageMaskBuffer. A line is its words
 ; of the table (a pointer to bytes of this file, read through zTemp10): X, then the sprite attribute, then the glyph codes.
 ; An object's position words are reached by the slot doubled.
@@ -57,18 +57,15 @@ Scene58TextObject:
 ; WHAT IT DOES: The step for state 0: clears the video memory of the line's place (the place OBJ_START_ARG names: $400
 ; words of zeros), sets a rising Y speed of -$60, takes the line OBJ_WORK_D names, its sprite attribute from the line's
 ; second byte, a wait of $12 in OBJ_WORK_H, and steps the state on.
-; HOW: The video half is Scene58TextStartVramHw (Y the place doubled; it selects the video address from its row table, clears the 16-bit runs (rep #$20 / sep #$20): OBJ_VY, zTemp10.
-; words, leaves zTemp00 0 as the original's counter); the Y speed is a word reached by the slot doubled; the line pointer is
+; HOW: The clearing is SprTextClear (snes/native/sprites.s: the place's sixteen SNES cells, slots place * 16 on); ; words, leaves zTemp00 0 as the original's counter); the Y speed is a word reached by the slot doubled; the line pointer is
 ; the table word, in this file's bank.
 ; Entry: X the object. Exit: X the object; Y 1; N and Z from the sprite attribute.
 Scene58TextStart:
     .a8
     .i8
     lda OBJ_START_ARG,x
-    asl a
-    tay
-    CALL Scene58TextStartVramHw
-    stz <zTemp00
+    CALL SprTextClear           ; the line place's sixteen cells cleared (snes/native/sprites.s: slots place * 16 on)
+    stz <zTemp00                ; (the original's clearing loop leaves its counter 0)
     txa
     asl a
     tay
@@ -109,28 +106,23 @@ Scene58TextSkipSpace:
 ; WHAT IT DOES: The write step for a line whose sprite attribute has bit 7: one pattern of the overlay's own copied from the
 ; font table (the code, doubled through zTemp00, at $B000 by the code) to the glyph's video place, skipping code $20; at the
 ; line's end the object is placed and its state stepped on.
-; HOW: The glyph's video address is Scene58TextGlyphVramAddress (hardware, not converted); the 128-byte copy to the video
-; memory is Scene58TextPatternsCopyHw (the font pointer in zTemp00-01, Y 0); the rest is the original's.
+; HOW: The pattern copy is SprTextPattern (snes/native/sprites.s): the code's cell, made at build time from the overlay's 64 words at $B000 + code * $80,
+; stored into the glyph's SNES cell (slot place * 16 + column); the rest is the original's.
 ; Entry: X the object, zTemp10-11 the line. Exit: as the last test or jump left them.
 Scene58TextPatterns:
     .a8
     .i8
     stz <zTemp08
     stz <zBiosAl
-    CALL Scene58TextGlyphVramAddress
     ldy OBJ_WORK_G,x
     iny
     iny
     lda (<zTemp10),y
     cmp #$20
     beq Scene58TextSkipSpace
-    stz <zTemp00
-    lsr a
-    ror <zTemp00
-    ora #$B0
-    sta <zTemp01
-    ldy #$00
-    CALL Scene58TextPatternsCopyHw
+    tay                         ; the code: its pattern (the overlay's $B000 + code * $80, made an SNES cell at build time) into the glyph's cell
+    lda #$00
+    CALL SprTextPattern
     inc OBJ_WORK_G,x
     ldy OBJ_WORK_G,x
     iny
@@ -145,7 +137,7 @@ Scene58TextPatterns:
 ; WHAT IT DOES: The step for state 1: counts OBJ_WORK_H down, takes the line, and if bit 7 of the sprite attribute is set the
 ; glyph is drawn from the overlay's patterns instead; otherwise the next code of the line (OBJ_WORK_G) is looked up in the
 ; card's font into the buffer StageMaskBuffer, or a code $E0.. is the blank glyph, and drawn.
-; HOW: The font lookup (BIOS, with the buffer address and the font code in zBiosAh and zBiosAl) is Scene58TextGetFontHw; it runs 16-bit runs (rep #$20 / sep #$20): zTemp10.
+; HOW: The card's font lookup is made at build time (sprites.py text_data: each line's Shift-JIS pairs as glyph images); zBiosAh/Al keep the code; it runs 16-bit runs (rep #$20 / sep #$20): zTemp10.
 ; into Scene58TextNextGlyph.
 ; Entry: X the object. Exit: as the next glyph.
 Scene58TextWrite:
@@ -173,19 +165,17 @@ Scene58TextWrite:
     beq Scene58TextBlankGlyph
     iny
     lda (<zTemp10),y
-    sta <zBiosAl
-    phx
-    CALL Scene58TextGetFontHw
-    plx
+    sta <zBiosAl                ; (the card's font lookup is made at build time: the line's glyph images, tools/snes/native/sprites.py text_data)
 
 ; @original Scene58TextNextGlyph 6B:8894
 ; WHAT IT DOES: Draws the glyph, goes on to the next code, and if the next code is 0 ends the line.
-; HOW: The drawing is Scene58TextDrawGlyph (hardware, not converted); it runs into Scene58TextLineDone.
+; HOW: The drawing is SprTextGlyph (snes/native/sprites.s: the build's glyph image for the line and code ORed into its SNES cell); it runs into Scene58TextLineDone.
 ; Entry: X the object. Exit: as the last test left it.
 Scene58TextNextGlyph:
     .a8
     .i8
-    CALL Scene58TextDrawGlyph
+    lda #$00
+    CALL SprTextGlyph           ; the line's glyph image for this code ORed into its cell (snes/native/sprites.s)
     inc OBJ_WORK_G,x
     lda OBJ_WORK_G,x
     inc a

@@ -50,7 +50,20 @@ OUT = os.path.join(TOP, "build", "snes", "engine", "obj")
 ENGINE = os.path.join(TOP, "snes", "engine")
 HEAP_FILE = 32000               # bytes of one heap file (a wrapper file must fit one 32 KB bank with its code-free segment)
 HEIGHT = (16, 32, 64, 64)
-HUD_CELLS = set(range(0x180, 0x1A0)) - set(range(0x182, 0x188))     # the HUD's cells (hud.py): BG2 draws them, not sprites
+HUD_CELLS_BG2 = set(range(0x180, 0x1A0)) - set(range(0x182, 0x188))     # the HUD's cells (hud.py): with MODE3 0, BG2 draws them, not sprites
+
+
+def engine_mode3():
+    """MODE3 as snes/engine/engine.inc sets it (`MODE3 = n` under `.ifndef MODE3`): with MODE3 1 the HUD is the original's sprites (MODE3_NOTES.txt 5.5)."""
+    m = re.search(r"^MODE3\s*=\s*(\d+)", open(os.path.join(TOP, "snes", "engine", "engine.inc")).read(), re.M)
+    if not m:
+        raise SystemExit("obj_build: engine.inc sets no MODE3")
+    return int(m.group(1))
+
+
+# the cells a stage profile leaves out: the HUD's when BG2 draws it (MODE3 0); none with MODE3 1, where the HUD objects (slots 85-87) are sprites and their
+# cells $180-$19F must be in the stage's directory (format_sprites.md 7.3: without them the HUD's art is blank and only what the effects draw shows)
+HUD_CELLS = set() if engine_mode3() else HUD_CELLS_BG2
 MAX_IDS = 2047
 STAGE0_HORSES = os.path.join(TOP, "build", "snes", "objplan", "film_00", "horses.bin")
 
@@ -175,6 +188,21 @@ class Profile:
         self.hud_cut = False
 
 
+class _Base:
+    def __init__(self, vram):
+        self.vram = vram
+
+
+def world_image(wn):
+    """A story world (tools/snes/native/story.py: worlds 1-8, the opening's scenes 7/8/9 and the story scenes): the memory after the boot and all the world's scenes,
+    the video memory as they leave it, and the world's script trace (story.trace_world: every list the scripts start, run in their order on the state before it)."""
+    sys.path.insert(0, os.path.join(TOP, "tools", "snes", "native"))
+    import story
+    w = story.World(wn)
+    story.trace_world(w)
+    return w.m, _Base(w.base), w
+
+
 def image(kind, a, b=0):
     m = disc.Memory()
     v = video.Video(m, 0)
@@ -220,7 +248,11 @@ def build(horses_path, report):
         nonlocal consts, objlists
         if kind == "oldcard":
             return old_card_profile(a)
-        m, v = image(kind, a, b)
+        trace = None
+        if kind == "world":
+            m, v, trace = world_image(a)
+        else:
+            m, v = image(kind, a, b)
         fr = sprites.Frames(m)
         mirror = (fr.byte(sprites.MIRROR_WIDTH), fr.byte(sprites.MIRROR_WIDTH + 1))
         xmin = (fr.byte(sprites.X_MIN), fr.byte(sprites.X_MIN + 1))
@@ -286,6 +318,24 @@ def build(horses_path, report):
                     pairs.append((p, g))
                 if pairs:
                     listed[n] = pairs
+        if trace is not None:
+            # the scene's list-written sprite cells (ISSUES.md item 7): every list the world's scripts start, its cells that a frame names, with the contents the list
+            # leaves at its first draw in the script's order (story.py's trace); ObjLoadList(n) puts them in the directory when story.s draws the list
+            for n, probe in sorted(trace.probe.items()):
+                ev = next((e for e in trace.events if e[3] == n), None)
+                if ev is None:
+                    continue
+                # a cell whose tiles a map cell of the world names is a picture's background (measure_scenes.md: class A goes to the map); the sprite cells are the
+                # written cells none of whose four tiles the world's map names (class S)
+                written = {x >> 6 for _, x, _ in probe.log if 0x1000 <= x < 0x8000}
+                written = {c for c in written if not any(((c << 2) + k) in trace.world_named for k in range(4))}
+                st = ev[5]
+                pairs = []
+                for p in sorted(named & written):
+                    g, _ = gid_of([st[p * 64 + i] or 0 for i in range(64)], p)
+                    pairs.append((p, g))
+                if pairs:
+                    listed[n] = pairs
         prof = Profile((kind, a, b))
         prof.sets, prof.init, prof.lists, prof.named = refs, init, listed, named
         prof.frames, prof.stage_play = sset, stage_play
@@ -333,6 +383,8 @@ def build(horses_path, report):
     for n in range(95):
         todo.append(("scene", n, 0, f"scene {n:02X}", ("scene", n)))
     todo.append(("stage+scene", 0x0C, 0x5E, "stage 0C then scene 5E", ("after", 0x0C)))
+    for wn in range(1, 9):              # the story worlds: each of their scenes selects the world's profile (it holds the lists the scripts run)
+        todo.append(("world", wn, 0, f"story world {wn}", ("world", wn)))
     for n in range(2):
         todo.append(("oldcard", n, 0, f"old card screen {n}", ("oldcard", n)))
 
@@ -353,6 +405,10 @@ def build(horses_path, report):
             scene_prof[a] = idx
         elif kind == "oldcard":
             oldcard_prof[a] = idx
+        elif kind == "world":
+            import story
+            for sc in story.WORLDS[a]["scenes"]:
+                scene_prof[sc] = idx
         else:
             scene_prof[0x100 | 0x0C] = idx      # the mid-play scene $5E of stage $0C: obj_ looks it up as scene $5E after stage $0C
         if report:
@@ -451,13 +507,15 @@ def build(horses_path, report):
         a("    .byte " + ", ".join(str(x) for x in objlists[s_]))
     a(".global ObjLists")
     a("")
-    a("; profile by stage byte (zStage; bit 7 = second route) and character: slot (stage & $0F) | (stage >> 3 & $10), * 2 + character")
-    a("ObjStageProfile:                                  ; 32 stage slots x 2 characters, $FF = none")
-    table = [0xFF] * 64
+    a("; profile by stage byte (zStage; bit 7 = second route) and character: slot (stage & $1F) | (stage >> 2 & $20), * 2 + character")
+    a("; (main stages $00-$10 in slots 0-$1F, second routes $80-$8E in $20-$3F: the old (stage & $0F) | (stage >> 3 & $10) put stage $10 on stage $00)")
+    a("ObjStageProfile:                                  ; 64 stage slots x 2 characters, $FF = none")
+    table = [0xFF] * 128
     for (s_, c), idx in stage_prof.items():
-        slot = (s_ & 0x0F) | ((s_ >> 3) & 0x10)
+        slot = (s_ & 0x1F) | ((s_ >> 2) & 0x20)
+        assert table[slot * 2 + c] == 0xFF, f"obj_build: two stages in profile slot {slot}"
         table[slot * 2 + c] = idx
-    for r in range(0, 64, 16):
+    for r in range(0, 128, 16):
         a("    .byte " + ", ".join(str(x) for x in table[r:r + 16]))
     a(".global ObjStageProfile")
     a("ObjSceneProfile:                                  ; by scene number 0-94, $FF = none; then scene $5E after stage $0C")
@@ -634,6 +692,10 @@ def build(horses_path, report):
                "max_ids": max(len(p.used) for p in profiles), "pinned_profiles": sorted(pinned),
                "stage_profiles": len(stage_prof), "scene_profiles": len(scene_prof)}
     json.dump(summary, open(os.path.join(OUT, "summary.json"), "w"), indent=1)
+    # which stage and scene loads use which profile (the index ObjSelectProfile takes): tools/snes/native/sprites.py makes its per-profile table from it
+    json.dump({"profiles": len(profiles), "stage": sorted([s_, c, i] for (s_, c), i in stage_prof.items()),
+               "scene": sorted([n, i] for n, i in scene_prof.items())},
+              open(os.path.join(OUT, "profiles.json"), "w"), indent=1)
     print(json.dumps(summary, indent=1))
 
 

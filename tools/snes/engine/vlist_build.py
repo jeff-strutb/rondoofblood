@@ -754,8 +754,9 @@ def main():
     ap.add_argument("--characters", default="0,1")
     ap.add_argument("--report")
     ap.add_argument("--no-stubs", action="store_true")
+    ap.add_argument("--scenes-only", action="store_true", help="only the scene overlays' profiles: MODE3's native lists (tools/snes/native/lists.py) replace the stages'")
     a = ap.parse_args()
-    stages = [int(x, 16) for x in a.stages.split(",")] if a.stages else STAGE_IDS + SECRET_IDS
+    stages = [] if a.scenes_only else [int(x, 16) for x in a.stages.split(",")] if a.stages else STAGE_IDS + SECRET_IDS
     chars = [int(x) for x in a.characters.split(",")]
     report = []
     profiles, scenes, pool, st, heavy = build(stages, chars, report)

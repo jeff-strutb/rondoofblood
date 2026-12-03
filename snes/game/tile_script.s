@@ -118,39 +118,12 @@ TileOpAlternateDown_to_RunTileScript:
 ; Entry: A item, Y group, stage overlay mapped, zTemp04 the attribute. Exit: as
 ; RunTileScript. Clobbers zTemp00-03, zTemp08-09.
 ; The overlay's pointer is read by its old name: it has no record.
+; Native (snes/native_plan/format_rooms.md section 5): the stage's tile scripts are the room's build-time streams of (SNES word, original word), attribute ops
+; folded (the original's callers leave zTemp04 to the script's own $C0-$FD ops); rooms.s RoomRunScript draws item A of group Y.
 DrawTileScript:
 .a8
 .i8
-    pha                         ; the item
-    phb                         ; the data bank of the overlay's tile scripts, from OverlayTileScriptsBank, for the reads
-    lda OverlayTileScriptsBank
-    pha
-    plb
-    lda OverlayTileScripts
-    sta <zTemp08
-    lda OverlayTileScripts+1
-    sta <zTemp09
-    tya
-    asl a
-    tay
-    lda (<zTemp08),y
-    sta <zTemp00
-    iny
-    lda (<zTemp08),y
-    sta <zTemp01
-    lda 2,s                     ; the item
-    asl a
-    tay
-    lda (<zTemp00),y
-    sta <zTemp02
-    iny
-    lda (<zTemp00),y
-    sta <zTemp03
-    plb
-    pla
-    CALL VecClearVdcControlHigh
-    CALL SetVramFromScript
-    JUMP RunTileScript
+    JUMP RoomRunScript
 
 ; @original WriteTileAscending 6A:6509
 ; WHAT IT DOES: Writes a tile and gives the next one up.

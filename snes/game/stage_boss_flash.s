@@ -28,12 +28,8 @@ BossGaugeFlash:
     and #$01
     sta <zTemp01
 BossGaugeFlash_at0:
-    lda <zTemp01
-    asl a
-    tax
-    ldy BossFlashAddresses+1,x
-    lda BossFlashAddresses,x
-    tax
+    ldx <zTemp01
+    lda f:SprFlashSlot,x            ; the cell's sprite slot for flash entry zTemp01 (snes/native/sprites.s tables)
     jsr BossFlashMaskCell
     inc <zTemp01
     inc <zTemp01
@@ -59,15 +55,16 @@ BossGaugeFlash_at0:
     rts
 
 ; @original BossFlashMaskCell 6B:8D64
-; WHAT IT DOES: Masks one cell of VRAM, $40 words, with random bits and a pattern by the flash's step.
-; HOW: The VRAM address from X and Y ($937D); for each word, BossFlashMasks by the step's low three bits OR a random
-; byte OR zRandom2 OR zRandom1 is both masks of AndVramData, X kept on the stack.
-; Entry: X and Y the address. Exit: X 0, N 0, Z 1; A, Y, C and V as the last AndVramData left them.
+; WHAT IT DOES: Masks one cell (its sprite slot) of $40 words with random bits and a pattern by the flash's step.
+; HOW: A the slot, kept on the stack; for each word 0-63 in the original's order, BossFlashMasks by the step's low three bits OR a
+; random byte OR zRandom2 OR zRandom1 is the mask (both bytes of the word, as the original's AndVramData with X = Y = the mask),
+; put in zTemp00 and applied by SprAndWord (snes/native/sprites.s).
+; Entry: A the slot. Exit: X $40, Z set; A, Y, C and V as the last SprAndWord left them.
 BossFlashMaskCell:
 .a8
 .i8
-    CALL SetVramAddresses
-    ldx #$40
+    pha
+    ldx #$00
 BossFlashMaskCell_at0:
     lda BossFlashStep
     and #$07
@@ -76,13 +73,11 @@ BossFlashMaskCell_at0:
     ora <zRandom2
     ora <zRandom1
     ora BossFlashMasks,y
-    phx
-    tax
-    tay
-    CALL AndVramData
-    plx
-    dex
+    sta <zTemp00
+    lda $01,s
+    CALL SprAndWord
+    inx
+    cpx #$40
     bne BossFlashMaskCell_at0
+    pla
     rts
-
-

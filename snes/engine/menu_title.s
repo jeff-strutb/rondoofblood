@@ -4,8 +4,10 @@
 .p816
 .include "state.inc"
 .include "menu_defs.inc"
+MV              = $400000 + MenuVars
 
-.export TitleTileRowsHw, TitleTileWrite, MirrorVramBlock
+.import ScTitleRecs
+.export TitleTileRowsHw, MirrorVramBlock
 .export Scene02LoadBanksHw, Scene0CLoadBanksHw, Scene0ELoadBanksHw, Scene58LoadBanksHw, Scene5ALoadBanksHw, Scene5CLoadBanksHw
 .export Scene58StepMapHw, Scene5AStepMapHw, AttractStepMapHw
 .export OldCardMain, OldCardSoftReset, SetBackgroundScroll, SelectVdcRegisterOldCard
@@ -15,8 +17,7 @@
 .a8
 .i8
 
-; WHAT IT DOES: The title's two rows of cycling tiles: tiles zTemp00 and +1 at row 0 / column 96 and 97, +2 and +3 at row 1 / column 96 and 97
-; (palette 3, tile high byte 1: the entry's high byte $31); zTemp00 ends four on.
+; WHAT IT DOES: The title's two rows of cycling tiles (TitleTileRowsNative's records); zTemp00 ends four on.
 ; Entry: zTemp00 the first tile. Exit: A, X, Y kept.
 TitleTileRowsHw:
 .a8
@@ -24,34 +25,62 @@ TitleTileRowsHw:
     pha
     phx
     phy
-    lda #$00
-    ldx #96
-    CALL MenuCursor
-    jsr TitleTileWrite
-    jsr TitleTileWrite
-    lda #$01
-    ldx #96
-    CALL MenuCursor
-    jsr TitleTileWrite
-    jsr TitleTileWrite
+    jsr TitleTileRowsNative
     ply
     plx
     pla
     rts
 
-; WHAT IT DOES: Writes the next tile of the title's cycling pattern ((zTemp00, $31)) at the map cursor and counts zTemp00 on.
-; Entry: the map cursor set. Exit: A the tile written, X, Y kept.
-TitleTileWrite:
+; WHAT IT DOES: The native form of TitleTileRows' video writes (title.s:257): the four phases of the cycling tiles ($96 on, four a phase, zTemp00 the first) are two ready queue records each
+; (scenes.py's ScTitleRecs, phase * 2 + row: the SNES map words of the tile slots, palette and the fold's column 32 / 33 already in them), sent through queue 0; zTemp00 ends four on.
+; A record the queue refuses is dropped (the title writes again next frame). Entry: zTemp00 the first tile. Exit: A, X, Y changed.
+TitleTileRowsNative:
 .a8
 .i8
-    phx
-    phy
     lda <zTemp00
-    ldx #$31
-    CALL MenuPutCell
-    inc <zTemp00
-    ply
+    sec
+    sbc #$96
+    lsr a
+    lsr a
+    and #$03
+    asl a
+    sta f:MV + (mvT - MenuVars)         ; the phase's first record
+    lda #$02
+    sta f:MV + (mvT - MenuVars) + 1     ; rows left
+@row:
+    lda f:MV + (mvT - MenuVars)
+    asl a
+    asl a
+    asl a
+    sec
+    sbc f:MV + (mvT - MenuVars)         ; * 7
+    tax
+    ldy #$00
+@copy:
+    lda f:ScTitleRecs,x
+    phx
+    tyx
+    sta f:EngVqArg,x
     plx
+    inx
+    iny
+    cpy #$07
+    bne @copy
+    ldx #VQ_BG
+    jsl VqAdd__L
+    lda f:MV + (mvT - MenuVars)
+    inc a
+    sta f:MV + (mvT - MenuVars)
+    lda f:MV + (mvT - MenuVars) + 1
+    dec a
+    sta f:MV + (mvT - MenuVars) + 1
+    beq :+
+    jmp @row
+:
+    lda <zTemp00
+    clc
+    adc #$04
+    sta <zTemp00
     rts
 
 ; WHAT IT DOES: The attract's object handler that mirrors the title picture's block left to right on its second frame. The mirrored block is

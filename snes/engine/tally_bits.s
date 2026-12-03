@@ -8,6 +8,9 @@
 
 .p816
 .include "state.inc"
+.ifndef ENG
+.include "engine.inc"           ; MODE3
+.endif
 
 .export StageVecClearBitRows, ClearBitRowsFour3CD, StageClearBitRows152D, StageClearBitRows3CD, TallyBitRowsStep
 
@@ -86,8 +89,13 @@ TallyBitRowsStep:
 ; WHAT IT DOES: The step four times, for four stages' entries: the death's sweep of one point row: the four planes of four pixel rows of the player's pattern cells lose
 ; the stage's bits.
 ; Entry: zTemp08-09 the point, zTemp0F the entry. Exit: A the new zTemp0F, Y the stage index; X kept.
+; MODE3 (format_sprites.md, snes/native/sprites.s SprDeathRows4): the four steps on the player's cell natively: the cell is the death's point j = 6 - X (the callers'
+; count of points left, which this routine keeps), the slot the build's SprDeathSlot[j]; no PC Engine address is decoded. Same exit.
 StageVecClearBitRows:
 ClearBitRowsFour3CD:
+.if MODE3
+    JUMP SprDeathRows4
+.endif
     jsr TallyBitRowsStep
     jsr TallyBitRowsStep
     jsr TallyBitRowsStep

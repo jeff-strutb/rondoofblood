@@ -371,8 +371,8 @@ StageHasTally:
 ; @original SetUpStageObjects 6B:8A5F (every stage program holds it at $8A5F; each reads its own section records)
 ; WHAT IT DOES: Sets a stage's objects up: clears the enemy slots, places the object stream and the axis from the section's record, clears
 ; the event flags when the record says to, walks the whole stream once, and runs the first frame of objects.
-; HOW: The stage's four-byte record for zField83 is in StageObjectRecordsAll at slot * 64 + zField83 * 4 (a 16-bit index: 23 * 64 is over
-; 255): the stream's place (two bytes), the axis, and a clear-the-flags byte. The original's two bank pairs mapped at $A000/$C000 have no
+; HOW: The stage's four-byte record for zField83 is in StageObjectRecordsAll at slot * 96 + zField83 * 4 (a 16-bit index: 23 * 96 is over
+; 255; the block is 96 bytes because stage 8's section order reaches entries 16 and 18 of its 22 records): the stream's place (two bytes), the axis, and a clear-the-flags byte. The original's two bank pairs mapped at $A000/$C000 have no
 ; SNES counterpart (the stream's bank is the room's, set by the room loader); StreamFullWalk then walks the stream from the scroll, and
 ; StepScrollAndRunObjects ends it.
 ; Entry: X the caller's. Exit: as RunObjects.
@@ -386,13 +386,17 @@ SetUpStageObjects:
 .a16
 .i16
     and #$00FF
+    pha
+    asl a
+    clc
+    adc $01,s                       ; slot * 3
+    plx
     asl a
     asl a
     asl a
     asl a
     asl a
-    asl a
-    pha                             ; slot * 64
+    pha                             ; slot * 96
     sep #$20
 .a8
     lda <zField83
@@ -661,53 +665,53 @@ StageVramRunTabs:
 ; @disc ptrs VramRuns16BD 6B:9F45 1
 ; @disc bytes VramRunsData16BD 6B:9F47 6
 
-; Every stage's section records for its objects (the original's table the LDAs at $8A6B-$8A7D read by zField83 * 4), 64 bytes a stage
-; (16 sections), in slot order; the addresses are each program's own (asm/rondo/system/stage_objects.s, StageObjectRecords..W).
+; Every stage's section records for its objects (the original's table the LDAs at $8A6B-$8A7D read by zField83 * 4), 96 bytes a stage
+; (24 sections: stage 8 has 22 section records, stage 14 has 20, and its section order reaches entries 16 and 18), in slot order; the addresses are each program's own (asm/rondo/system/stage_objects.s, StageObjectRecords..W).
 ; @disc load stage 0
-; @disc bytes StageObjectRecordsAll 6B:9BD2 64
+; @disc bytes StageObjectRecordsAll 6B:9BD2 96
 ; @disc load stage 2
-; @disc bytes ObjectRecords050D 6B:9D01 64
+; @disc bytes ObjectRecords050D 6B:9D01 96
 ; @disc load stage 4
-; @disc bytes ObjectRecords07CD 6B:9E19 64
+; @disc bytes ObjectRecords07CD 6B:9E19 96
 ; @disc load stage 5
-; @disc bytes ObjectRecords092D 6B:9E00 64
+; @disc bytes ObjectRecords092D 6B:9E00 96
 ; @disc load stage 6
-; @disc bytes ObjectRecords0A8D 6B:9E30 64
+; @disc bytes ObjectRecords0A8D 6B:9E30 96
 ; @disc load stage 7
-; @disc bytes ObjectRecords0BED 6B:9E05 64
+; @disc bytes ObjectRecords0BED 6B:9E05 96
 ; @disc load stage 8
-; @disc bytes ObjectRecords0D4D 6B:9EA1 64
+; @disc bytes ObjectRecords0D4D 6B:9EA1 96
 ; @disc load stage 9
-; @disc bytes ObjectRecords0EAD 6B:9F36 64
+; @disc bytes ObjectRecords0EAD 6B:9F36 96
 ; @disc load stage 10
-; @disc bytes ObjectRecords100D 6B:9D8A 64
+; @disc bytes ObjectRecords100D 6B:9D8A 96
 ; @disc load stage 11
-; @disc bytes ObjectRecords116D 6B:9D54 64
+; @disc bytes ObjectRecords116D 6B:9D54 96
 ; @disc load stage 12
-; @disc bytes ObjectRecords12CD 6B:9F7E 64
+; @disc bytes ObjectRecords12CD 6B:9F7E 96
 ; @disc load stage 14
-; @disc bytes ObjectRecords160D 6B:9E26 64
+; @disc bytes ObjectRecords160D 6B:9E26 96
 ; @disc load stage 16
-; @disc bytes ObjectRecords18CD 6B:9F31 64
+; @disc bytes ObjectRecords18CD 6B:9F31 96
 ; @disc load stage 19
-; @disc bytes ObjectRecords05BD 6B:9EBD 64
+; @disc bytes ObjectRecords05BD 6B:9EBD 96
 ; @disc load stage 20
-; @disc bytes ObjectRecords071D 6B:9F90 64
+; @disc bytes ObjectRecords071D 6B:9F90 96
 ; @disc load stage 21
-; @disc bytes ObjectRecords087D 6B:9E90 64
+; @disc bytes ObjectRecords087D 6B:9E90 96
 ; @disc load stage 22
-; @disc bytes ObjectRecords09DD 6B:9ED6 64
+; @disc bytes ObjectRecords09DD 6B:9ED6 96
 ; @disc load stage 23
-; @disc bytes ObjectRecords0B3D 6B:9EA1 64
+; @disc bytes ObjectRecords0B3D 6B:9EA1 96
 ; @disc load stage 24
-; @disc bytes ObjectRecords0C9D 6B:9EA4 64
+; @disc bytes ObjectRecords0C9D 6B:9EA4 96
 ; @disc load stage 25
-; @disc bytes ObjectRecords0DFD 6B:9ED3 64
+; @disc bytes ObjectRecords0DFD 6B:9ED3 96
 ; @disc load stage 26
-; @disc bytes ObjectRecords0F5D 6B:9F47 64
+; @disc bytes ObjectRecords0F5D 6B:9F47 96
 ; @disc load stage 27
-; @disc bytes ObjectRecords10BD 6B:9F4A 64
+; @disc bytes ObjectRecords10BD 6B:9F4A 96
 ; @disc load stage 29
-; @disc bytes ObjectRecords13ED 6B:9F7E 64
+; @disc bytes ObjectRecords13ED 6B:9F7E 96
 ; @disc load stage 31
-; @disc bytes ObjectRecords16BD 6B:9F6D 64
+; @disc bytes ObjectRecords16BD 6B:9F6D 96

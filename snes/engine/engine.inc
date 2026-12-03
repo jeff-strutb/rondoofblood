@@ -18,7 +18,8 @@ JOY2L           = $421A
 .endif
 
 .ifndef LATE_HALT                    ; (the profiled build, RONDO_PROFILE=1, defines it 0 on the command line)
-LATE_HALT       = 1                 ; 1: the first late frame stops the game on the LATE screen (kernel_halt.s); 0: it is only counted in EngLateCount
+LATE_HALT       = 0                 ; 1: the first late frame stops the game on the LATE screen (kernel_halt.s); 0: it is only counted in EngLateCount
+                                    ; (0 since 2026-12-03, Jeff: the attract demo's colour loads run late, ISSUES.md item 3; counted, the game goes on)
 .endif
 
 ; ---- kernel block ($41:0000-$41:00FF) ----
@@ -189,10 +190,11 @@ ENG_PROFILE_STAGE0  = 1             ; BG1 tiles $0000-$0FFF, map $1000-$1FFF, HU
 ENG_PROFILE_SCENE   = 2             ; BG1 tiles $0000-$3FFF, BG1 map $4000-$4FFF (64 x 64), BG2 map $5000 (unused), OBJ $6000-$7FFF (scenepic_NOTES.txt NEEDS 1)
 
 ; MODE3 (snes/engine/MODE3_NOTES.txt, Jeff's decision 2026-12-02): 1 = stage rooms in BG mode 3, BG1 8 bits a pixel, the HUD as sprites, one CGRAM
-; allocator. The room data must then be the converter's MODE3 format (64-byte tiles, RR_PAL 512 bytes, RR_OBJRES); 0 = today's mode 1 data.
+; allocator, the room built as game code from the original's own VRAM and colour writes (MODE3_NOTES.txt 6-8; the record's tile, palette and map fields unused,
+; 7.4); 0 = today's mode 1 data.
 ; Profiles with MODE3: GENERAL BG1 tiles $0000-$4FFF (640), map $5000-$5FFF, OBJ $6000-$7FFF; STAGE0 tiles $0000-$2FFF (384), map $3000-$3FFF, OBJ $4000-$7FFF.
 .ifndef MODE3
-MODE3           = 0
+MODE3           = 1               ; 2026-12-03: the native rooms (snes/native, format_rooms.md); MODE3 0 is the retired Mode 1 room path
 .endif
 
 ; The sound agents' blocks, for reference: MSU-1 player snes/sound/msu.inc (MSU_BLOCK $40:1F00), SPC700 keeper snes/sound/spc/apu.inc.

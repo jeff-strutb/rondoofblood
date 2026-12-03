@@ -335,10 +335,10 @@ GaugeCheckAndStep12CE_at0:
     cmp BossGaugeShown
     beq GaugeCheckAndStep12CE_at2
     bcs GaugeCheckAndStep12CE_at3
-    CALL SetGaugeAddress
+    lda BossGaugeShown              ; the gauge value, cleared in its sprite cell (SprGaugeClear, snes/native/sprites.s)
+    CALL SprGaugeClear
     ldx #$0F
     ldy #$FF
-    CALL AndVramDataLong
     dec BossGaugeShown
     rts
 GaugeCheckAndStep12CE_at1:
@@ -353,24 +353,24 @@ GaugeCheckAndStep12CE_at1:
     rts
 GaugeCheckAndStep12CE_at3:
     inc BossGaugeShown
-    CALL SetGaugeAddress
+    lda BossGaugeShown              ; the gauge value, lit in its sprite cell (SprGaugeSet, snes/native/sprites.s)
+    CALL SprGaugeSet
     ldx #$F0
     ldy #$00
-    CALL OrVramDataLong
 GaugeCheckAndStep12CE_at2:
     rts
 
 ; @original BossFlashMaskCell12CE 6B:8D64
-; WHAT IT DOES: Masks one cell of VRAM, $40 words, with random bits and a pattern picked by the flash's step, as
+; WHAT IT DOES: Masks one cell (its sprite slot) of $40 words with random bits and a pattern picked by the flash's step, as
 ; BossFlashMaskCell (Stage 0C's overlay).
-; HOW: SetVramAddressesLong from X and Y; for each word NextRandom ORed with zRandom2, zRandom1 and the pattern by
-; BossFlashStep's low three bits is both masks of AndVramDataLong, X kept on the stack.
-; Entry: X as the caller set it. Exit: A, X, Y and the flags as its last instruction or call left them.
+; HOW: As BossFlashMaskCell (stage_boss_flash.s): A the slot, kept on the stack; per word 0-63 the mask (the step's pattern OR a
+; random byte OR zRandom2 OR zRandom1) in zTemp00 and SprAndWord.
+; Entry: A the slot. Exit: X $40, Z set; A, Y, C and V as the last SprAndWord left them.
 BossFlashMaskCell12CE:
 .a8
 .i8
-    CALL SetVramAddressesLong
-    ldx #$40
+    pha
+    ldx #$00
 BossFlashMaskCell12CE_at0:
     lda BossFlashStep
     and #$07
@@ -379,13 +379,13 @@ BossFlashMaskCell12CE_at0:
     ora <zRandom2
     ora <zRandom1
     ora BossFlashMaskCell12CEMasks,y
-    phx
-    tax
-    tay
-    CALL AndVramDataLong
-    plx
-    dex
+    sta <zTemp00
+    lda $01,s
+    CALL SprAndWord
+    inx
+    cpx #$40
     bne BossFlashMaskCell12CE_at0
+    pla
     rts
 
 ; @original StageSubModeTally12CF 6B:933F

@@ -8,7 +8,7 @@
 .include "obj_defs.inc"
 .include "bg_load.inc"
 
-.export ObjStageLoad, ObjSceneLoad, ObjSelectProfile, ObjLoadList, ObjOldCardLoad
+.export ObjStageLoad, ObjStageEnsure, ObjSceneLoad, ObjSelectProfile, ObjLoadList, ObjOldCardLoad
 
 .import ObjProfiles, ObjStageProfile, ObjSceneProfile, ObjOldCardProfile
 
@@ -25,17 +25,42 @@ ObjStageLoad:
     sta f:OV_TMP0
     lsr a
     lsr a
-    lsr a
-    and #$10
+    and #$20
     sta f:OV_TMP1
     lda f:OV_TMP0
-    and #$0F
-    ora f:OV_TMP1               ; slot: (stage & $0F) | (stage >> 3 & $10)
+    and #$1F
+    ora f:OV_TMP1               ; slot: (stage & $1F) | (stage >> 2 & $20): main stages $00-$10 in 0-$1F, second routes in $20-$3F (obj_build.py)
     asl a
     ora f:BgRoom+BgrCharacter   ; * 2 + character
-    and #$3F
+    and #$7F
     tax
     lda f:ObjStageProfile,x
+    jmp ObjSelectProfile
+
+; WHAT IT DOES: The stage's profile put back only when another load (a scene's, ObjSceneLoad) replaced it: when it is still the one in use, nothing changes, so the
+; pattern directory keeps what the lists run since the stage's load left in it (ObjLoadList). Called by bg_load's BgEnsureRoom when the room is the loaded one.
+; Entry: BgRoom valid. Exit: A, X, Y changed.
+ObjStageEnsure:
+.a8
+.i8
+    lda f:BgRoom+BgrStage
+    sta f:OV_TMP0
+    lsr a
+    lsr a
+    and #$20
+    sta f:OV_TMP1
+    lda f:OV_TMP0
+    and #$1F
+    ora f:OV_TMP1               ; the slot, as ObjStageLoad
+    asl a
+    ora f:BgRoom+BgrCharacter
+    and #$7F
+    tax
+    lda f:ObjStageProfile,x
+    cmp f:OV_PROF
+    bne @other
+    rts
+@other:
     jmp ObjSelectProfile
 
 ; WHAT IT DOES: The sprite side of another scene's load (title, story scenes, ending, the mid-play scene $5E of stage $0C): the profile the scene's own load makes.
@@ -373,6 +398,16 @@ ObjSelectProfile:
 .a16
 .i16
 @done:
+    ; the native sprite-cell slots of the profile (snes/native/sprites.s, format_sprites.md 7.2): after Obj2DynReset and after the directory holds the profile's
+    ; initial pairs, so each slot is made from the cell the directory names for it; the cells below SprNSlots are then the slots' and Obj2DynBind keeps off them
+    sep #$30
+.a8
+.i8
+    lda f:OV_PROF
+    CALL SprSelectObj
+    rep #$30
+.a16
+.i16
     lda #OBJ_MAGIC
     sta f:OV_MAGIC
     pla

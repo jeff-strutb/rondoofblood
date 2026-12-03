@@ -59,6 +59,7 @@
 .export StreamSpawnIfOther
 .export StreamCallOverlay
 .export JumpThroughRecord
+.export StreamCallSetField92, StreamCallSelectRasterStage6, StreamCallHitboxOnSlot0, StreamCallSoundFE, StreamCallMariaSlot65Step
 
 .segment "CODE"
 .a8
@@ -738,11 +739,135 @@ StreamCallOverlay:
     jmp RecordIfMarked
 
 ; @original JumpThroughRecord 6A:60E3
-; WHAT IT DOES: The jump StreamCallOverlay reaches a record's code by.
-; HOW: JMP (zTemp09), a jump within this file's bank to the native address the record holds. OPEN: a record's
-; code pointer that must reach another file's code is not decided (reported).
-; Entry: zTemp09-0A code. Exit: as that code leaves it.
+; WHAT IT DOES: The jump StreamCallOverlay reaches a record's code by: runs the stage's own code the record's address names.
+; HOW: The record's address (zTemp09-0A) is the original's address in the stream's first bank ($6F at $A000, or the window the stage's
+; stream bank map gives it), which is not a native address; the code at each such address on the disc (read from every
+; handler 6 record of every stage's stream: stage 4 $BD8B, 5 $BFF2, 6 $DFF8, 7 $BA9F, $0A $BCD7 and $BCDC, $0B $BE7A and $BE7F, $0E $BC38;
+; no secret stage's stream has one) is converted below or in its stage's own file, and the address is compared with each. The
+; addresses are all different from stage to stage. An address that none of them names ends the call (no stream holds one).
+; Entry: zTemp09-0A the record's address. Exit: as that code leaves it.
 JumpThroughRecord:
     .a8
     .i8
-    jmp (zTemp09)
+    rep #$20
+    .a16
+    lda <zTemp09
+    cmp #$BD8B
+    beq @bd8b
+    cmp #$BFF2
+    beq @bff2
+    cmp #$DFF8
+    beq @dff8
+    cmp #$BA9F
+    beq @ba9f
+    cmp #$BCD7
+    beq @bcd7
+    cmp #$BCDC
+    beq @bcdc
+    cmp #$BE7A
+    beq @be7a
+    cmp #$BE7F
+    beq @be7f
+    cmp #$BC38
+    beq @bc38
+    sep #$20
+    .a8
+    rts
+@bd8b:
+    sep #$20
+    .a8
+    jmp StreamCallSetField92
+@bff2:
+    sep #$20
+    .a8
+    JUMP SelectRasterStage1
+@dff8:
+    sep #$20
+    .a8
+    jmp StreamCallSelectRasterStage6
+@ba9f:
+    sep #$20
+    .a8
+    jmp StreamCallHitboxOnSlot0
+@bcd7:
+    sep #$20
+    .a8
+    JUMP PlaySound58A
+@bcdc:
+    sep #$20
+    .a8
+    jmp StreamCallSoundFE
+@be7a:
+    sep #$20
+    .a8
+    JUMP PlaySound58B
+@be7f:
+    sep #$20
+    .a8
+    jmp StreamCallSoundFE
+@bc38:
+    sep #$20
+    .a8
+    jmp StreamCallMariaSlot65Step
+
+; @original StreamCallSetField92 6F:BD8B
+; WHAT IT DOES: Stage 4's stream call (section 3, the boss): sets zField92 to 1 (read by the shards' wait, BossSetUp07DD and the
+; stage-clear test).
+; HOW: LDA #1, STA, RTS, as the disc has it.
+; Entry: nothing. Exit: A 1, N and Z clear; X, Y, C and V kept.
+StreamCallSetField92:
+    .a8
+    .i8
+    lda #$01
+    sta <zField92
+    rts
+
+; @original StreamCallSelectRasterStage6 74:DFF8
+; WHAT IT DOES: Stage 6's stream call (section 2, at stream positions $0010 and $05E0): sets the raster stage (the sprite draw order)
+; to 1, as SelectRasterStage1 does for stage 5.
+; HOW: LDA #1, STA zRasterStage, RTS.
+; Entry: nothing. Exit: A 1, N and Z clear; X, Y, C and V kept.
+StreamCallSelectRasterStage6:
+    .a8
+    .i8
+    lda #$01
+    sta <zRasterStage
+    rts
+
+; @original StreamCallHitboxOnSlot0 6F:BA9F
+; WHAT IT DOES: Stage 7's stream call: sets slot 0's hit-test byte (OBJ_HITBOX_ON) to 1.
+; HOW: LDA #1, STA, RTS, as the disc has it (the absolute store at $3250).
+; Entry: nothing. Exit: A 1, N and Z clear; X, Y, C and V kept.
+StreamCallHitboxOnSlot0:
+    .a8
+    .i8
+    lda #$01
+    sta OBJ_HITBOX_ON
+    rts
+
+; @original StreamCallSoundFE 6F:BCDC
+; WHAT IT DOES: Stage $0A's and stage $0B's stream call (at $BCDC and $BE7F): plays sound $FE.
+; HOW: LDA #$FE and a tail jump into SoundCommand, as PlaySound58A does with $58.
+; Entry: Y kept for the sound. Exit: as SoundCommand.
+StreamCallSoundFE:
+    .a8
+    .i8
+    lda #$FE
+    JUMP VecSoundCommand
+
+; @original StreamCallMariaSlot65Step 6F:BC38
+; WHAT IT DOES: Stage $0E's stream call: when Maria is playing (zCharacter not 0), adds 8 to the low byte of slot $41's X position
+; ($2C09), the carry dropped.
+; HOW: One test of zCharacter, then LDA, CLC, ADC, STA on the low byte of the word OBJ_X[$41] (the slot doubled, $82).
+; Entry: nothing. Exit: Richter: A zCharacter's value (0), Z set. Maria: A the new low byte, N, Z, C, V from the add; X, Y kept.
+StreamCallMariaSlot65Step:
+    .a8
+    .i8
+    lda <zCharacter
+    beq @at0
+    lda OBJ_X+$82
+    clc
+    adc #$08
+    sta OBJ_X+$82
+@at0:
+    rts

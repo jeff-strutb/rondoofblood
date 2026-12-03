@@ -27,25 +27,30 @@ ObjLists:                                       ; the object lists by zRasterSta
     .byte 84, 85, 86, 87, 80, 81, 82, 83, 0, 1, 2, 4, 3, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 48, 49, 50, 51, 52, 53, 54, 55, 56, 57, 58, 59, 60, 61, 62, 63, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40, 41, 42, 43, 44, 45, 46, 47, 64, 65, 66, 67, 68, 69, 70, 71, 72, 73, 74, 75, 76, 77, 78, 79
 .global ObjLists
 
-; profile by stage byte (zStage; bit 7 = second route) and character: slot (stage & $0F) | (stage >> 3 & $10), * 2 + character
-ObjStageProfile:                                  ; 32 stage slots x 2 characters, $FF = none
-    .byte 24, 25, 255, 255, 2, 3, 255, 255, 4, 5, 6, 7, 8, 9, 10, 11
+; profile by stage byte (zStage; bit 7 = second route) and character: slot (stage & $1F) | (stage >> 2 & $20), * 2 + character
+; (main stages $00-$10 in slots 0-$1F, second routes $80-$8E in $20-$3F: the old (stage & $0F) | (stage >> 3 & $10) put stage $10 on stage $00)
+ObjStageProfile:                                  ; 64 stage slots x 2 characters, $FF = none
+    .byte 0, 1, 255, 255, 2, 3, 255, 255, 4, 5, 6, 7, 8, 9, 10, 11
     .byte 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 255, 255, 22, 23, 255, 255
+    .byte 24, 25, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255
+    .byte 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255
     .byte 0, 1, 255, 255, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37
     .byte 38, 39, 40, 41, 42, 43, 255, 255, 44, 45, 255, 255, 46, 47, 255, 255
+    .byte 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255
+    .byte 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255
 .global ObjStageProfile
 ObjSceneProfile:                                  ; by scene number 0-94, $FF = none; then scene $5E after stage $0C
-    .byte 48, 49, 50, 51, 52, 52, 52, 53, 54, 52, 55, 56, 57, 58, 59, 60
+    .byte 48, 49, 92, 92, 52, 52, 52, 91, 91, 91, 93, 93, 94, 94, 95, 95
     .byte 52, 52, 61, 52, 52, 62, 52, 52, 63, 52, 52, 64, 52, 52, 65, 52
     .byte 52, 66, 52, 52, 67, 52, 52, 68, 52, 52, 69, 52, 52, 70, 52, 52
     .byte 71, 52, 52, 72, 52, 52, 73, 52, 52, 74, 52, 52, 75, 52, 52, 76
     .byte 52, 52, 77, 52, 52, 78, 52, 52, 79, 52, 52, 80, 52, 52, 81, 52
-    .byte 52, 82, 52, 52, 83, 52, 52, 84, 85, 86, 85, 87, 88, 89, 90, 44
+    .byte 52, 82, 52, 52, 83, 52, 52, 84, 96, 96, 97, 97, 98, 98, 90, 44
 .global ObjSceneProfile
 ObjOldCardProfile:                                ; the old System Card's title screen and player screen, $FF = none
-    .byte 91, 91
+    .byte 99, 99
 .global ObjOldCardProfile
-ObjProfileCount = 92
+ObjProfileCount = 100
 .global ObjProfileCount
 ObjProfiles:
     .faraddr ObjProfile_0
@@ -140,4 +145,12 @@ ObjProfiles:
     .faraddr ObjProfile_89
     .faraddr ObjProfile_90
     .faraddr ObjProfile_91
+    .faraddr ObjProfile_92
+    .faraddr ObjProfile_93
+    .faraddr ObjProfile_94
+    .faraddr ObjProfile_95
+    .faraddr ObjProfile_96
+    .faraddr ObjProfile_97
+    .faraddr ObjProfile_98
+    .faraddr ObjProfile_99
 .global ObjProfiles

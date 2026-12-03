@@ -38,6 +38,7 @@
 #include "object/gate.h"
 #include "object/object.h"
 #include "object/stage12.h"
+#include "object/stage12_more.h"
 #include "object/stage12s.h"
 #include "object/stage2.h"
 #include "object/stage2s.h"
@@ -87,6 +88,19 @@ static void dispatch(unsigned slot)
     case 0x20: stage2s_kind_20(slot); break;
     case 0x21: stage12s_kind_21(slot); break;
     case 0x22: stage12_kind_22(slot); break;
+    case 0x23: stage12_kind_23(slot); break;
+    case 0x24: stage12s_kind_24(slot); break;   /* 12DA:71E: the secret route's code byte for byte but for its table operands, which it does not read */
+    case 0x25: stage12_kind_25(slot); break;
+    case 0x27: stage12_kind_27(slot); break;
+    case 0x28: stage12_kind_28(slot); break;
+    case 0x2A: stage12_kind_2a(slot); break;
+    case 0x2C: stage12_kind_2c(slot); break;
+    case 0x2D: stage12_kind_2d(slot); break;
+    case 0x2F: stage12_kind_2f(slot); break;
+    case 0x31: stage12_kind_31(slot); break;
+    case 0x34: stage12_kind_34(slot); break;
+    case 0x35: stage12_kind_35(slot); break;
+    case 0x37: stage12_kind_37(slot); break;
     case 0x26: stage12_kind_26(slot); break;
     case 0x29: stage12_kind_29(slot); break;
     case 0x2B: stage12_kind_2b(slot); break;

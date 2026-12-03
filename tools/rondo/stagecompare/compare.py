@@ -135,6 +135,9 @@ def report(stage, o, p):
         lines.append('port says: ' + n)
     pal = [k for k in range(32) if o['colours'][16 * k:16 * k + 16] != p['colours'][16 * k:16 * k + 16]]
     lines.append('palettes differing: %s' % (' '.join('%d' % k for k in pal) or 'none'))
+    empty_o = [k for k in pal if not any(o['colours'][16 * k + 1:16 * k + 16])]
+    empty_p = [k for k in pal if not any(p['colours'][16 * k + 1:16 * k + 16])]
+    lines.append('palettes empty on one side: original %s; port %s' % (' '.join(map(str, empty_o)) or 'none', ' '.join(map(str, empty_p)) or 'none'))
     for k in pal:
         d = [i for i in range(16) if o['colours'][16 * k + i] != p['colours'][16 * k + i]]
         lines.append('  palette %2d at %s: original %s  port %s' % (k, d[:8], ' '.join('%03X' % o['colours'][16 * k + i] for i in d[:8]),
@@ -225,6 +228,8 @@ def main():
     a.add_argument('--frames', type=int, default=500)
     a.add_argument('--section', type=int, default=0)
     a.add_argument('--entry')
+    a.add_argument('--offset', type=int, default=0,
+                   help='frames the port runs fewer than the original (about 260: the original loads that much longer)')
     a.add_argument('--out')
     args = a.parse_args()
     stage = int(args.stage, 16)
@@ -240,7 +245,7 @@ def main():
     if (args.section or args.entry is not None) and entry >= entry_records(stage):
         sys.exit('compare: stage %02X section %d names entry %02X, but the stage has %d entry records: not a section of it'
                  % (stage, args.section, entry, entry_records(stage)))
-    p = run_port(stage, args.frames, out, args.section, entry)
+    p = run_port(stage, args.frames - args.offset, out, args.section, entry)
     o = run_original(stage, args.frames, out, args.section, entry)
     text = report(stage, o, p)
     open(os.path.join(out, 'report.txt'), 'w').write(text + '\n')

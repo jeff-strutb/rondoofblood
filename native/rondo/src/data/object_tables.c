@@ -126,6 +126,8 @@ static const HitPlaces hit_places[OBJECT_OVERLAYS] = {
     [OVERLAY_SECTOR_1179] = { 0xAC16u, 0xA26Du, 0xA27Du, 0xA269u, 0xAC96u, 0xAC8Eu, 0xAC56u, 0xAC5Eu, 0xA13Cu, 0xA146u, 0xA166u },
     /* stage 12: its copy's operands (A29E, A2B3, A2B8, A2E1, A2EF, A30D) */
     [OVERLAY_SECTOR_12D9] = { 0xAC28u, 0xA26Du, 0xA27Du, 0xA269u, 0xACB7u, 0xACB0u, 0xAC88u, 0xAC90u, 0xA13Cu, 0xA146u, 0xA166u },
+    /* stage 14: its copy's operands (A29E, A2B3, A2E1, A2EF, A30D) */
+    [OVERLAY_SECTOR_1619] = { 0xAC22u, 0xA26Du, 0xA27Du, 0xA269u, 0xAC91u, 0xAC8Au, 0xAC62u, 0xAC6Au, 0xA13Cu, 0xA146u, 0xA166u },
     /* stage 16: the same operands in its copy */
     [OVERLAY_SECTOR_18D9] = { 0xAB3Au, 0xA26Du, 0xA27Du, 0xA269u, 0xABA9u, 0xABA2u, 0xAB7Au, 0xAB82u, 0xA13Cu, 0xA146u, 0xA166u },
 };
@@ -329,6 +331,7 @@ static const struct { uint16_t bank_byte, sections; } stream_places[OBJECT_OVERL
     [OVERLAY_SECTOR_1019] = { 0xAD1Bu, 0x9D8Au },     /* stage 10: the same operands in its stage overlay */
     [OVERLAY_SECTOR_1179] = { 0xAD36u, 0x9D54u },     /* stage 11: SetUpStageObjectsS' operands (116E:25F) */
     [OVERLAY_SECTOR_12D9] = { 0xACF7u, 0x9F7Eu },     /* stage 12: SetUpStageObjects' operands (12CE:25F) */
+    [OVERLAY_SECTOR_1619] = { 0xAD31u, 0x9E26u },     /* stage 14: its stage overlay's operands at image offsets $A41 and $A6B */
     [OVERLAY_SECTOR_18D9] = { 0xAC49u, 0x9F31u },     /* stage 16: SetUpStageObjectsW's operands (18CE:25F) */
 };
 #define STREAM_RECORD_BYTES 10u
@@ -359,6 +362,7 @@ static const struct { uint16_t records, entries; } tile_places[OBJECT_OVERLAYS] 
     [OVERLAY_SECTOR_1019] = { 0xB016u, 0xB046u },     /* stage 10: TilePieceObject101A's operands */
     [OVERLAY_SECTOR_1179] = { 0xB072u, 0xB0B2u },     /* stage 11: TilePieceObject117A's operands */
     [OVERLAY_SECTOR_12D9] = { 0xAEDEu, 0xAEFEu },     /* stage 12: TilePieceObject12DA's and DrawTilePiece12DA's operands */
+    [OVERLAY_SECTOR_1619] = { 0xB0A2u, 0xB0F2u },     /* stage 14: TilePieceObject161A's operands */
     [OVERLAY_SECTOR_18D9] = { 0xAE84u, 0xAEC4u },     /* stage 16: TilePieceObject18DA's and DrawTilePiece18DA's operands */
 };
 

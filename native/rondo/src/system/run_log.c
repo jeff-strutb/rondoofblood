@@ -79,6 +79,8 @@ void run_log_open(void)
     localtime_r(&now, &local);
     strftime(stamp, sizeof stamp, "%Y%m%d-%H%M%S", &local);
     snprintf(log_path, sizeof log_path, "%s/rondo-%s.log", dir, stamp);
+    if (getenv("RONDO_LOG_FILE") && *getenv("RONDO_LOG_FILE"))   /* a development aid: a run's log at a place of its own */
+        snprintf(log_path, sizeof log_path, "%s", getenv("RONDO_LOG_FILE"));
     if (freopen(log_path, "w", stderr) == NULL)
         return;
     setvbuf(stderr, NULL, _IONBF, 0);

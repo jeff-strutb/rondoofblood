@@ -9,7 +9,7 @@
  * select at once. The script: "wait N" (N frames, pad released), "press B+B N" (hold N frames, then release),
  * "shot FILE" (the last frame as a PPM), "save FILE" / "load FILE" (the core's state), "dump BANK FILE" (8 KB of a
  * physical bank, hex), "ram ADDR LEN" (work RAM bytes, hex), "pal FILE" (the 512 colours as written since the run
- * began), "video FILE" (rondo_video_snapshot: VRAM, the SAT, the colours, the VDC registers) and "mpr"; '#' starts a
+ * began), "video FILE" (rondo_video_snapshot: VRAM, the SAT, the colours, the VDC registers), "poke ADDR VALUE" and "mpr"; '#' starts a
  * comment. After the script it runs --frames more frames (default 600). Entries --from to --to (hex, default 30 to
  * AF) are watched. PALTRACE_EACH=1 prints every frame a writer writes in, with the effect slots.
  *
@@ -367,6 +367,9 @@ static int run_script(const char *path)
             FILE *d = fopen(a1, "wb");
 
             if (d) { fwrite(snap, 1, size, d); fclose(d); }
+        } else if (!strcmp(cmd, "poke") && sscanf(line, "%*s %lx %511s", &n, a1) == 2) {
+            /* "poke ADDR VALUE": a work RAM byte ($2000-$3FFF), hex */
+            ((uint8_t *)core_bank(BASE_RAM_BANK))[(n - 0x2000) & 0x1FFF] = (uint8_t)strtoul(a1, NULL, 16);
         } else if (!strcmp(cmd, "mpr")) {
             for (unsigned m = 0; m < 8; m++)
                 printf("mpr%u %02X ", m, core_mpr(m));

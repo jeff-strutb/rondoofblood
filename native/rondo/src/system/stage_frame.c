@@ -18,6 +18,7 @@
 WaitRun stage_tick(void);               /* @routine 024E:36D StepStageFrame */
 WaitRun player_camera_frame(void);      /* @routine 0047:608 PlayerAndCameraFrame */
 WaitRun stage_scroll_step(void);        /* @routine 024E:... the overlay's scroll step ($8A36) */
+WaitRun stage_camera_step(void);        /* @routine 024D:0BF StageCameraStep */
 
 /*
  * @routine 024E:051 RunStageFrame
@@ -52,7 +53,7 @@ static WaitRun run_stage_frame(void)
         at = 3;
         /* fall through */
     case 3:
-        run = stage_player_objects();
+        run = stage_camera_step();                  /* $80BF StageCameraStep in every stage overlay (JSR MapOverlayBank7, JMP CameraStep) */
         if (run == WAIT_ON)
             return run;
         at = 4;

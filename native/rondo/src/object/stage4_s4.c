@@ -307,13 +307,14 @@ void stage4_kind_3a(unsigned slot)
 
 /*
  * @routine 07DF:52D ByState07DFD52D
- * WHAT IT DOES: Goes to the state's handler of the chain's object: 0 nothing, 1 waits for the end of the stage and for the room to be
+ * WHAT IT DOES: Goes to the state's handler of the chain's object: 0 loads the record, 1 waits for the end of the stage and for the room to be
  * cleared, 2 sets the chain up, 3 swings, 4 shakes the anchor (the table has five).
  * WAITS: no.
  */
 void stage4_kind_39(unsigned slot)
 {
     switch (g.objects[slot].state) {
+    case 0: (void)object_load_record(slot); break;      /* the table's first word is $40D2, LoadObjectRecord (07DF:53F on the disc) */
     case 1: stage4_chain_leave_when_cleared(slot); break;
     case 2: stage4_chain_set_up(slot); break;
     case 3: stage4_chain_swing(slot); break;
@@ -501,13 +502,14 @@ static void set_exit_when_flag_cleared(unsigned slot)
 
 /*
  * @routine 07E0:129 ByState07E0D929
- * WHAT IT DOES: Goes to the exit door's state handler: 0 nothing, 1 waits for a hit, 2 for the stage's part 2, 3 for the waits, 4 sets
+ * WHAT IT DOES: Goes to the exit door's state handler: 0 loads the record, 1 waits for a hit, 2 for the stage's part 2, 3 for the waits, 4 sets
  * the exit (the table has five).
  * WAITS: no.
  */
 void stage4_kind_40(unsigned slot)
 {
     switch (g.objects[slot].state) {
+    case 0: (void)object_load_record(slot); break;      /* the table's first word is $40D2, LoadObjectRecord (07E0:13B on the disc) */
     case 1: exit_door_when_hit(slot); break;
     case 2: next_when_part_2(slot); break;
     case 3: flag_after_four_waits(slot); break;

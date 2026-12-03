@@ -261,6 +261,13 @@ static void note_write(unsigned index)
 static void wr_hook(uint32_t phys, uint8_t v)
 {
     unsigned bank = phys >> 13, off = phys & 0x1FFFu;
+    static long watch = -2;
+
+    if (watch == -2)                    /* PALTRACE_WATCH=ADDR (hex, work RAM $2000-$3FFF): each write to it, with the PC and MPRs */
+        watch = getenv("PALTRACE_WATCH") ? strtol(getenv("PALTRACE_WATCH"), NULL, 16) : -1;
+    if (watch >= 0 && bank == BASE_RAM_BANK && off == ((unsigned)watch & 0x1FFFu))
+        printf("watch frame %lu pc %04X mpr2-6 %02X %02X %02X %02X %02X value %02X\n", frames, core_pc(), core_mpr(2), core_mpr(3),
+               core_mpr(4), core_mpr(5), core_mpr(6), v);
 
     if (bank == IO_BANK && (off & 0x1C00u) == 0 && getenv("PALTRACE_VDC")) {
         static unsigned long seen_frame = ~0ul;  /* the banks mapped as the sprite writer (PCs $8066-$819E) first writes the VDC each frame */
@@ -307,6 +314,83 @@ static void wr_hook(uint32_t phys, uint8_t v)
     }
 }
 
+/*
+ * The lockstep record ("record FILE"): as each frame's logic begins (FrameInterrupt's full frame, 69:41A1, after the busy
+ * check: the last frame's logic and sprite list are done, the point the port's record is taken at), the frame's number, the work RAM ($2000-$3FFF), the SAT (256 words) and
+ * the sound calls the game made in it: SoundCommand (69:4393), CdPlayOnce (6A:6F43), CdPlayRepeat (6A:6F4D), AdpcmLoad (6A:6E43)
+ * and AdpcmPlayFromDisc (6A:6EEB), each with A at its entry. tools/rondo/lockstep reads it beside the port's.
+ */
+struct rondo_regs { uint8_t a, x, y, s, p, speed; uint16_t pc; uint8_t mpr[8]; };
+static FILE *record_file;
+static uint8_t record_events[256][2];
+static unsigned record_count;
+static void (*core_get_regs)(struct rondo_regs *);
+
+static void record_frame(void);
+
+static int record_exec_hook(void)
+{
+    unsigned pc = core_pc();
+    uint8_t kind = 0;
+    static int trace_n = -1;
+    static unsigned trace_pc[16];
+
+    if (trace_n < 0) {                  /* PALTRACE_PC=A,B,...: at each of these PCs (with the bank at MPR5 given as PALTRACE_PCBANK),
+                                           the frame, A, X, Y, P and the X position bytes of object X */
+        const char *t = getenv("PALTRACE_PC");
+
+        trace_n = 0;
+        while (t && *t && trace_n < 16) {
+            trace_pc[trace_n++] = (unsigned)strtoul(t, (char **)&t, 16);
+            if (*t == ',')
+                t++;
+        }
+    }
+    for (int i = 0; i < trace_n; i++)
+        if (pc == trace_pc[i]) {
+            struct rondo_regs r;
+            const uint8_t *ram = core_bank(BASE_RAM_BANK);
+
+            core_get_regs(&r);
+            printf("pc frame %lu pc %04X a %02X x %02X y %02X p %02X mpr5 %02X objx %02X%02X\n", frames, pc, r.a, r.x, r.y, r.p,
+                   core_mpr(5), ram[0x0B70 + r.x], ram[0x0BC8 + r.x]);
+        }
+
+    if (pc == 0x41A1u && core_mpr(2) == 0x69u) {
+        record_frame();                 /* FrameInterrupt's full frame begins (INC zFrameBusy): the last frame's logic is done */
+        return 0;
+    }
+    if (pc == 0x4393u && core_mpr(2) == 0x69u)
+        kind = 1;
+    else if (core_mpr(3) == 0x6Au)
+        kind = pc == 0x6F43u ? 2 : pc == 0x6F4Du ? 3 : pc == 0x6E43u ? 4 : pc == 0x6EEBu ? 5 : 0;
+    if (kind && record_count < 256) {
+        struct rondo_regs r;
+
+        core_get_regs(&r);
+        record_events[record_count][0] = kind;
+        record_events[record_count][1] = r.a;
+        record_count++;
+    }
+    return 0;
+}
+
+static void record_frame(void)
+{
+    static uint8_t snap[1 << 18];
+    uint32_t n = (uint32_t)frames;
+    uint8_t count = (uint8_t)record_count;
+
+    ((unsigned (*)(uint8_t *))sym(core_lib, "rondo_video_snapshot"))(snap);
+    fwrite("FRAM", 1, 4, record_file);
+    fwrite(&n, 4, 1, record_file);
+    fwrite(core_bank(BASE_RAM_BANK), 1, 0x2000, record_file);
+    fwrite(snap + 131072, 1, 512, record_file);
+    fwrite(&count, 1, 1, record_file);
+    fwrite(record_events, 2, record_count, record_file);
+    record_count = 0;
+}
+
 static void run_frames(unsigned long n)
 {
     while (n--) {
@@ -333,7 +417,33 @@ static int run_script(const char *path)
             *hash = 0;
         if (sscanf(line, "%31s", cmd) != 1)
             continue;
-        if (!strcmp(cmd, "wait") && sscanf(line, "%*s %lu", &n) == 1) {
+        if (!strcmp(cmd, "record") && sscanf(line, "%*s %511s", a1) == 1) {
+            /* "record FILE": from here on, a lockstep record of every frame */
+            record_file = fopen(a1, "wb");
+            if (!record_file) {
+                fprintf(stderr, "paltrace: record %s failed\n", a1);
+                return 1;
+            }
+            core_get_regs = (void (*)(struct rondo_regs *))sym(core_lib, "rondo_get_regs");
+            ((void (*)(int (*)(void), void (*)(void)))sym(core_lib, "rondo_set_exec_hook"))(record_exec_hook, NULL);
+        } else if (!strcmp(cmd, "input") && sscanf(line, "%*s %511s", a1) == 1) {
+            /* "input FILE": lines "N BUTTONS" (N frames with BUTTONS held, as press names them; - for none) */
+            FILE *in = fopen(a1, "r");
+            char l2[256], b2[128];
+            unsigned long k;
+
+            if (!in) {
+                fprintf(stderr, "paltrace: input %s failed\n", a1);
+                return 1;
+            }
+            while (fgets(l2, sizeof l2, in))
+                if (l2[0] != '#' && sscanf(l2, "%lu %127s", &k, b2) == 2) {
+                    pad = strcmp(b2, "-") ? buttons(b2) : 0;
+                    run_frames(k);
+                }
+            pad = 0;
+            fclose(in);
+        } else if (!strcmp(cmd, "wait") && sscanf(line, "%*s %lu", &n) == 1) {
             pad = 0;
             run_frames(n);
         } else if (!strcmp(cmd, "press") && sscanf(line, "%*s %511s %lu", a1, &n) == 2) {
@@ -497,6 +607,8 @@ int main(int argc, char **argv)
         printf("pc %04X  mpr2-6 %02X %02X %02X %02X %02X  first frame %lu  entries %03X-%03X  writes %lu\n", writers[i].pc,
                writers[i].mpr[0], writers[i].mpr[1], writers[i].mpr[2], writers[i].mpr[3], writers[i].mpr[4],
                writers[i].first_frame, writers[i].lowest, writers[i].highest, writers[i].writes);
+    if (record_file)
+        fclose(record_file);
     ((void (*)(void))sym(lib, "retro_unload_game"))();
     ((void (*)(void))sym(lib, "retro_deinit"))();
     return 0;

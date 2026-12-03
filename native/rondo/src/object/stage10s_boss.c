@@ -220,7 +220,7 @@ static void rise(unsigned slot)
         if (step(slot, S10B_LIST_LEAVE) != FRAME_LIST_ENDED)
             break;
         g.stage_flags |= 0x10u;
-        sound_stop_all();
+        sound_command_stop();
         g.stage_flags &= (uint8_t)~0x18u;
         music_track_again();
         g.stage_flags |= 0x04u;

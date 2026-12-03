@@ -317,7 +317,7 @@ void item_start_kind_from_character(unsigned slot)
  * @routine 0519:5EF ChangeKindFromTable
  * WHAT IT DOES: An object changes into another kind: sound $0B plays, the item in hand counts as unused, item_in_hand takes a
  * byte of a table by the kind less $80 (its old value indexes the table of new kinds). A zero there clears the object.
- * Otherwise the object takes the new kind and state 0 with a timer of $60, is put at the player's place, moved 8 up, and thrown
+ * Otherwise the object takes the new kind and state 0 with $60 frames before it can be hit again, is put at the player's place, moved 8 up, and thrown
  * up at $FEC0 and sideways by a speed picked by the player's facing.
  * WAITS: no.
  */
@@ -338,7 +338,7 @@ void item_change_kind_from_table(unsigned slot)
     }
     o->kind = next;
     o->state = 0;
-    ITEM_TIMER(o) = 0x60;
+    o->invuln_timer = 0x60;             /* STA $3A90,X (0519:618): frames before the thrown-off item can be taken again */
     object_copy_place(0, slot);
     object_set_px_y(o, (uint16_t)(object_px_y(o) - 8u));
     o->vy = (int16_t)0xFEC0;

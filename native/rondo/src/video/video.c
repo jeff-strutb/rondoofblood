@@ -303,6 +303,12 @@ void sprite_put(npce_sprite sprite)
     }
 }
 
+unsigned sprite_list_read(const npce_sprite **list)
+{
+    *list = sprite_list;
+    return sprite_count;
+}
+
 /* ---- the display ---- */
 
 /*

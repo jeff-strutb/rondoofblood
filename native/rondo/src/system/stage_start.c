@@ -302,7 +302,7 @@ static void music_by_stage(void)                    /* a stage of $80 or more: $
 {
     if (g.stage == 0x80)
         return;
-    sound_stop_all();
+    sound_command_stop();
     start_sound(0x5A);
 }
 
@@ -315,7 +315,7 @@ static void music_keep(void)                        /* the same, the fade's end 
 static void music_boss(void)                        /* the music stopped and $5B kept and sent, with bit 3 */
 {
     g.stage_flags |= 0x08;
-    sound_stop_all();
+    sound_command_stop();
     start_sound(0x5B);
 }
 

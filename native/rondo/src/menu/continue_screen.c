@@ -106,6 +106,7 @@ typedef OBJECT_OWN_VIEW {
     uint8_t screen_rounds;
 } ContinueObject;
 OBJECT_OWN_FITS(ContinueObject);
+#define SOUND_COMMAND_STOP 0xFF        /* the sound command that stops every channel */
 #define LETTER_COUNT(o) (OBJECT_OWN(ContinueObject, o)->letter_count)
 #define SCREEN_FRAMES(o) (OBJECT_OWN(ContinueObject, o)->screen_frames)
 #define SCREEN_ROUNDS(o) (OBJECT_OWN(ContinueObject, o)->screen_rounds)
@@ -615,7 +616,7 @@ static void menu(void)
     cursor_blink();
     if ((pressed & PAD_CHOOSE) != 0) {
         sound_play(continue_voice(g.character));
-        sound_stop_all();
+        sound_play(SOUND_COMMAND_STOP);          /* SoundCommand $FF (004D:48C), not SoundStopAll */
         g.mode_done++;
         return;
     }

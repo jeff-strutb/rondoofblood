@@ -7,6 +7,7 @@
 
 #include "audio/audio.h"
 #include "math/math.h"
+#include "system/dev_start.h"
 #include "system/overlay.h"
 #include "system/frame.h"
 #include "system/mode.h"
@@ -77,6 +78,8 @@ static WaitRun frame_logic(void)
         /* fall through */
     case 2:
         if (!random_done) {
+            if (g.game_mode == MODE_STAGE)
+                dev_start_random();     /* a development start's seed, as the first stage frame begins (off unless RONDO_START_RANDOM is set) */
             random_step();              /* once a frame, between the overlay's entries and the mode's handler */
             random_done = true;
         }

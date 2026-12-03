@@ -166,7 +166,7 @@ WaitRun stage_sub_entrance(void)
             if (g.stage == STAGE_SECRET_START)
                 sound_fade_music();
             else
-                sound_stop_all();
+                sound_command_stop();
         }
         at = 1;
     }
@@ -348,7 +348,7 @@ static WaitRun cleared_leave(void)
 {
     WaitRun run;
 
-    sound_stop_all();
+    sound_command_stop();
     run = stage_player_move();
     if (run == WAIT_ON)
         return run;

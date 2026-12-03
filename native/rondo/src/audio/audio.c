@@ -11,6 +11,7 @@
 #include "audio/audio.h"
 #include "audio/driver.h"
 #include "data/data.h"
+#include "system/dev_record.h"
 #include "system/state.h"
 
 #define MUSIC_QUEUE_BYTES 4096          /* room for the messages of the updates the audio thread has not yet taken */
@@ -108,6 +109,8 @@ void sound_play(uint8_t command)
 {
     AudioMessage m = { 0 };
 
+    dev_record_event(DEV_RECORD_SOUND, command);
+
     m.kind = MSG_COMMAND;
     m.command = command;
     m.stage = g.stage;
@@ -121,6 +124,16 @@ void sound_play(uint8_t command)
             unit_ends = npce_updates() + play_updates(play.length, adpcm_rate_mhz(play.rate), AUDIO_UPDATE_HZ);
         }
     }
+}
+
+/*
+ * @routine 0045:592 SoundCommandStop
+ * WHAT IT DOES: LDA #$FF, JMP the SoundCommand vector ($401B): the stop as a sound command. The kernel's vector at $4087 leads here;
+ * FadeAndStopSound runs into it.
+ */
+void sound_command_stop(void)
+{
+    sound_play(0xFF);
 }
 
 /*
@@ -138,20 +151,12 @@ void sound_stop_all(void)
 
 void sound_fade_music(void)
 {
-    AudioMessage m = { 0 };
-
-    m.kind = MSG_COMMAND;
-    m.command = 0xFE;
-    send(&m);
+    sound_play(0xFE);                   /* SoundCommand $FE */
 }
 
 void sound_balance(bool second_table)
 {
-    AudioMessage m = { 0 };
-
-    m.kind = MSG_COMMAND;
-    m.command = second_table ? 0xFD : 0xFC;
-    send(&m);
+    sound_play(second_table ? 0xFD : 0xFC);   /* SoundCommand $FD or $FC */
 }
 
 /* ---- CD audio ---- */
@@ -197,6 +202,7 @@ void music_track(unsigned entry, bool repeat)
     npce_track file;
     uint64_t from;
 
+    dev_record_event(repeat ? DEV_RECORD_TRACK_REPEAT : DEV_RECORD_TRACK_ONCE, (uint8_t)entry);
     g.cd_track = (uint8_t)entry;
     if (!cd_track(entry, &t))
         return;
@@ -301,6 +307,7 @@ bool adpcm_playing(void)
  */
 void adpcm_load(uint8_t sound)
 {
+    dev_record_event(DEV_RECORD_ADPCM_LOAD, sound);
     if (sound == g.music_wanted)
         return;
     g.music_wanted = sound;
@@ -329,6 +336,8 @@ void voice_play(uint8_t sound)
 {
     AudioMessage m = { 0 };
     uint32_t bytes;
+
+    dev_record_event(DEV_RECORD_VOICE, sound);
 
     if (sound >= ADPCM_STREAMS || adpcm_stream_sectors(sound) == 0)
         return;

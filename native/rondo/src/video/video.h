@@ -93,6 +93,8 @@ void palette_load_packed(uint16_t first, const uint8_t *blocks);
 void sprites_clear(void);                               /* ex_satclr: the list empty */
 /* ex_sprput: one more, if the list holds fewer than 64. The sprite's `tiles` is the game's cells. */
 void sprite_put(npce_sprite sprite);
+/* The frame's list as it stands, and its length (for the lockstep record, system/dev_record.c). */
+unsigned sprite_list_read(const npce_sprite **list);
 
 /* ---- the display ---- */
 /* @routine 0043:2D4 ResetDisplayControl: layer and sprites to be shown, scroll zero, no raster effect, the delay 4 updates. */

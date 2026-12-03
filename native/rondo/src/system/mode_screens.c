@@ -116,9 +116,11 @@ WaitRun mode_dead(void)
         at = 0;
         return WAIT_DONE;
     }
-    run = stage_enter();                /* StageEnterNext */
+    run = stage_enter();                /* StageEnterNext (0045:1F0): StageEnter, ResetScoreCounters, NextGameMode */
     if (run == WAIT_ON)
         return run;
+    score_reset();
+    (void)mode_next();                  /* mode 4, set above, on to the stage's mode */
     at = 0;
     return WAIT_DONE;
 }

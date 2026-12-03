@@ -79,6 +79,22 @@ static bool emit_object(unsigned object, int *room)
     return false;
 }
 
+/* The table's last entry as the controller's table holds it: the record cleared what was left of the room only while the count
+   of sprites left was not zero, so a frame that wrote exactly 63 left the 64th as an earlier frame wrote it. */
+static npce_sprite last_entry;
+static bool last_entry_set;
+
+static void keep_last_entry(void)
+{
+    const npce_sprite *list;
+    unsigned count = sprite_list_read(&list);
+
+    if (count == SPRITE_ROOM) {
+        last_entry = list[SPRITE_ROOM - 1];
+        last_entry_set = true;
+    }
+}
+
 void object_sprites_write(void)
 {
     uint8_t list[SPRITE_ORDER_ENTRIES];
@@ -94,7 +110,15 @@ void object_sprites_write(void)
 
         if (shows && (o->sprite_attr & SKIP_ALTERNATE_FRAMES))
             shows = ((object ^ g.frame_tick) & 1u) != 0;
-        if (shows && emit_object(object, &room))
+        if (shows && emit_object(object, &room)) {
+            keep_last_entry();          /* the room ran out: the 64th was written */
             return;
+        }
+    }
+    if (room == 0) {                    /* 63 written, the count left zero: no clear, the 64th stands as it was */
+        if (last_entry_set)
+            sprite_put(last_entry);
+    } else {
+        last_entry_set = false;         /* the rest of the room, the 64th with it, cleared to zero words (shown nowhere) */
     }
 }

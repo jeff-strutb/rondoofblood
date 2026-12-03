@@ -22,4 +22,7 @@ void dev_start_apply(void);
    The stage comparison sets the original's $2082 and $2083 at the same point (tools/rondo/stagecompare). */
 void dev_start_section(void);
 
+/* The original's random bytes and frame tick as its first stage frame began, when RONDO_START_RANDOM gives them (once). */
+void dev_start_random(void);
+
 #endif

@@ -43,9 +43,12 @@ void audio_update(void);
 void sound_play(uint8_t command);
 /* @routine 0043:33F SoundStopAll: stops every sound channel (the driver's command $FF). */
 void sound_stop_all(void);
-/* The driver's command $FE: the music fades out. */
+/* @routine 0045:592 SoundCommandStop (the kernel's vector at $4087, the tail of FadeAndStopSound): SoundCommand $FF, the stop
+   given as a command (not SoundStopAll, which calls the driver's stop entry). */
+void sound_command_stop(void);
+/* SoundCommand $FE: the music fades out. */
 void sound_fade_music(void);
-/* The driver's commands $FD and $FC: the second or the first balance table. */
+/* SoundCommand $FD or $FC: the second or the first balance table. */
 void sound_balance(bool second_table);
 /* @routine 0053:233 SoundInit: starts the driver. */
 void sound_init(void);

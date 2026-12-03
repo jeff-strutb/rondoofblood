@@ -92,7 +92,7 @@ static void start(unsigned slot, const SecretPickup *p)
     g.stage_flags |= FADE_SENDS_SOUND;
     g.fade_sound = START_SOUND;
     if (g.time_slow_mode == 0) {
-        sound_stop_all();
+        sound_command_stop();
         sound_play(START_SOUND);
     }
 }

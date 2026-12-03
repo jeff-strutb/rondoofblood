@@ -159,7 +159,7 @@ void stage4_kind_3e(unsigned slot)
         if (g.time_slow_mode != 0)
             break;
         PLAYER_PAD_FORCE_FRAMES(&g.objects[0]) = 0xC0;
-        sound_stop_all();
+        sound_command_stop();             /* JSR $4087 (07DA:435) */
         sound_play(0x56);
         g.hit_attack_flags = 0;
         o->state++;

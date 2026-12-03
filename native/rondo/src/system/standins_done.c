@@ -46,14 +46,14 @@ void expand_stage_lists_e(void)
 /*
  * @routine 0045:587 FadeAndStopSound
  * WHAT IT DOES: Fades the CD audio out, unless bit 3 or bit 4 of g.stage_flags says the stage's track goes on, and stops the sound
- * (the driver's command $FF).
+ * with SoundCommand $FF, running into SoundCommandStop at 69:5592 (not SoundStopAll).
  * WAITS: no.
  */
 void fade_and_stop_sound(void)
 {
     if ((g.stage_flags & KEEP_TRACK_FLAGS) == 0)
         music_fade(CD_FADE_OUT);
-    sound_stop_all();
+    sound_command_stop();
 }
 
 /* One video memory word ANDed with `mask`, in place: the word at `address`, read and written back. */

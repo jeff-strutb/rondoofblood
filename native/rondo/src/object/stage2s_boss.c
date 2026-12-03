@@ -176,14 +176,21 @@ static uint8_t wanted_facing(unsigned slot)
     return (uint8_t)(((object_x_low(o) >> 7) & 1u) ^ 1u);
 }
 
-/* @routine 05CB:465: at its walk list's end: 0 walk on, 1 stop now, 2 count down. */
+/*
+ * @routine 05CB:465: at its walk list's end: 0 walk on, 1 stop now, 2 count down. Begun off the band and off it now, it answers
+ * with CLA ($B472), which sets no flags: the caller's BEQ reads the Z the band test's last load or compare left, set only for X
+ * low exactly $C8 on the first screen (CMP #$C8 equal). Any other place falls through to the CMP #1, unequal, and counts down.
+ */
 static unsigned walk_end(unsigned slot)
 {
-    bool off = off_band(&g.objects[slot]);
+    const Object *o = &g.objects[slot];
+    bool off = off_band(o);
 
     if (own(slot)->turned_off_band == 0)
         return off ? 1u : 2u;
-    return off ? 0u : 2u;
+    if (!off)
+        return 2u;
+    return (object_x_screen(o) == 0 && object_x_low(o) == 0xC8) ? 0u : 2u;
 }
 
 /* @routine 05CB:3F3 and 05CB:47F: its turn list; at its end frame 5, facing the other way, and on. */

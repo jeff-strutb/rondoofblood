@@ -68,3 +68,23 @@ void dev_start_section(void)
     g.section_entry = (uint8_t)entry;
     fprintf(stderr, "rondo: development start at section %d, entry %02X\n", section, g.section_entry);
 }
+
+/* RONDO_START_RANDOM="R0,R1,R2,R3,TICK": the random bytes and the frame tick the original held as its first frame in the stage
+   mode began (its stage start clears neither while the game is not running), given to the port as its first frame in that mode
+   begins, before the frame's step, so a lockstep run's objects take the same random numbers from their set-up on. */
+void dev_start_random(void)
+{
+    static bool taken;
+    const char *text = getenv("RONDO_START_RANDOM");
+    unsigned v[5];
+
+    if (taken || !dev_start_enabled() || !text)
+        return;
+    taken = true;
+    if (sscanf(text, "%u,%u,%u,%u,%u", &v[0], &v[1], &v[2], &v[3], &v[4]) != 5)
+        return;
+    for (unsigned i = 0; i < 4; i++)
+        g.random[i] = (uint8_t)v[i];
+    g.frame_tick = (uint8_t)v[4];
+    fprintf(stderr, "rondo: development start's random bytes %u %u %u %u, frame tick %u\n", v[0], v[1], v[2], v[3], v[4]);
+}

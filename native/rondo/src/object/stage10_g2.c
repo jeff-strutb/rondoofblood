@@ -638,8 +638,8 @@ static void waver_drift(unsigned slot, Object *o, Stage10Waver *w)
 /*
  * @routine 1020:063 StartAtOffsetByWorkG1020
  * WHAT IT DOES: Kind $33 (and $B3). State 0: its record, flip $80 when its mode's bit 0 is clear; by the low three bits of its pick its
- * list number, its Y low byte $DC, an X offset added to its place and its angle's step from the tables; then its drift. Other states:
- * its drift.
+ * list number, its Y low byte $DC, an X offset added to its place and its angle's step from the tables; then a step of its list
+ * (no drift that frame). Other states: its drift.
  * WAITS: no.
  */
 void stage10_kind_33(unsigned slot)
@@ -660,7 +660,7 @@ void stage10_kind_33(unsigned slot)
     object_set_y_low(o, WAVER_Y);
     object_set_px_x(o, (uint16_t)(object_px_x(o) + (uint16_t)stage10_g2_waver_offset(pick)));
     w->step = stage10_g2_waver_step(pick);
-    waver_drift(slot, o, w);
+    (void)object_step_frames(slot, stage10_g2_waver_list(w->list));     /* JSR $40A8, RTS (1020:0B8): its list only, no drift */
 }
 
 /* Kind $34's own state (the original's columns $34B8 to $3568). */

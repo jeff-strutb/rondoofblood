@@ -6,6 +6,7 @@
 #include "audio/audio.h"
 #include "data/data.h"
 #include "npce/npce.h"
+#include "system/dev_record.h"
 #include "system/frame.h"
 #include "system/run_log.h"
 #include "system/start.h"
@@ -22,6 +23,7 @@ static void init(void)
 static void update(const npce_input *input)
 {
     frame_update(input);
+    dev_record_frame();                 /* the lockstep record, when RONDO_DEV_RECORD asks for it */
 }
 
 static void draw(float between)

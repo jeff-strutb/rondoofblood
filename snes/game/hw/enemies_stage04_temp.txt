@@ -1,0 +1,1 @@
+VecSoundIfOnFirstScreen: plays the sound effect numbered in A when the object is on the first screen (far-off objects stay silent)

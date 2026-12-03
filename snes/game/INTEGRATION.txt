@@ -1,0 +1,94 @@
+INTEGRATION LOG (tools/snes/build.py --game; the integrator's notes). Build with GAME_ONLY=1 to leave the engine's and the sound's SA-1 files out while they change.
+State at the end of this pass: `python3 tools/snes/build.py --game` links with GAME_ONLY=1 (build/snes/rondo.sfc 1,048,576 bytes, 22 banks used:
+bank $00 for boot/kernel, 21 banks of game files, 304 game files). Without GAME_ONLY the link stops on duplicate names the engine/sound agents
+define twice themselves (DrawSprites, DrawObjectSprite, PlayCdTrack in snes/engine/menu_title.s and obj_sprites.s / snes/sound/cd_calls.s): not the game's.
+
+ITEM 1  state placed (tools/snes/logic/pointerbanks.py, fullmap.py, statemap.py; snes/game/map.d/pointerbanks.map, outside.map)
+  - statemap.py: new line kind `NAME - alias SRC` (second name for placed bytes). pointerbanks.py: table NATIVE (placed natively) and ALIASES.
+  - Aliases: OverlayRamBA41 = AimTrailThenSteer12DCTrail (70:BA41, 240 bytes); OverlayRamC7FC = TurnThenTrail101ETrail (71:C7FC, 240); the six
+    0ECB column runs ColumnBumps0ECB.. = RunRipple0ECBColumns[B] (74:D8F7-D986, 144 bytes, one placement); OverlayRamBB66/BBA6 = Stage08PointBuffer
+    +0/+64; ObjectPool3F90 = RasterMarks+1; ExitDoorFlags26EF, ScrollOffsetSwitch, CardArg* = their base RAM bytes; PathLoopWordA/B0EBB =
+    StageVramBuffer+$BD/$BE; MenuBlocked, PadRepeat = SaveWorkArea+$DB/$F2.
+  - Native: OverlayRamBA41, C7FC, 7E00, Stage07AngleTrail, Stage08PartAngle/SpeedX/Y Hi/Lo, the 0ECB columns, OverlayEffect*Lists cells,
+    OverlayTileScripts(+Bank), zScriptPtrBank. Extended RAM (bank $42, 24-bit): StartPieceChainBuffer 1-4, StageBlockTiles (5652; the stage loader builds it).
+    Too small in state.inc: StageVramBuffer now 256 bytes (the old 64 + GameRamClearEnd's 192; GameRamClearEnd is an alias inside it), LevelFullWalk 3,
+    ScrollXMinHi 8 (moved to $7075). zBiosBh/zBiosDl are real zero-page bytes ($30FB, $30FE).
+  - The accesses to the extended names were rewritten (xram.inc): enemies_stage06_temp.s, calls_b21.s; the block-table readers (XLD_IZY).
+ITEM 2  core bank: `; @bank core` removed from all 57 files. 459 near jsr/jmp/.addr between files (they had silently worked only inside bank $00) are
+  CALL/JUMP/NEAR_ now (script run over the cross-reference of every file). The prebuilt tables (richter/batch1/batch2 includes) are copied into each
+  reading file by gamegen.py (local_tables), replacing the imports. `#>Name+k` forms are parenthesised (a range error near $FFxx). huc.inc BBS/BBR no
+  longer make a normal label (it broke `@` labels after them). No file is over 32 KB (first-fit packs 304 files into 21 banks).
+ITEM 3  `@db caller`: StepObjectFrames (spawn.s), VecStepObjectFrames (vectors.s). ScriptStep (attract.s): sets the data bank from zScriptPtrBank (a wrapper
+  around ScriptStepBody; ScriptLengths read with f:). SelectBlockTables readers (BitmapBitShifted, BlockIndexForPlace, DrawBlockColumn/Row,
+  stage_camera_copies.s): bank $42 through XLD_IZY. DrawGlyph*/glyph_text.s, BitmapBitShifted were already marked. The other pointer stores
+  (scene_xx, title_steps) already store their own bank. NOT DONE: the effect/list/script-slot steppers deref numbers and tables of their own files
+  (checked: ListChannelList/ScriptSlotScript hold numbers, not pointers); the OverlayEffect*Lists cells are read with the reader's bank (listed in
+  DATA_NEEDED.txt section C as undecided). DATA_NEEDED.txt: 41 ResetStageVariables routines (32 with constants), the level-stream tables, 7 cells, 110 overlay tables.
+ITEM 4  frame-dropping routines: RichterAnimationWait/MariaAnimationWait callers in richter_fall/hurt/state.s and maria_climb.s now call the Running
+  routine and `rts` themselves; the other `pla pla` routines are only jsr'd inside their file (checked by search). Rule in CONVENTIONS section 7.
+  Not changed: StageFrameSkip3CD (no caller found).
+ITEM 5  names: HomeAroundSlot16_13FC_at51; MariaUseItem_p1C (label added in player_input.s); LeapByFacing117F_p26, LoadFrameByArg12D0_pF,
+  LoadFrameByStep0EBB_p10, LoadThenClearBuffer18DD_pC, RideWaterThrowing09EB_at0, RiseThenCueMusic_at0 are a lone RTS (disc byte $60), labels in jump_tables_b.s.
+  PlayerProgram*/PlayerOvl*: player_vectors.s dispatches on zCharacter. StageTerrainRead, StageVecTerrainTileRead, TileReadVector0EBD jump to
+  TerrainTileRead (overlay_vectors.s). BitMaskFromIndexNNNN are aliases of BitMaskFromIndex. DemoPadStep = StageDemoPadStep.
+  NOT DONE: OverlayEntry0-3 (mode/overlay dependent: boot, logo, title, stage programs share $8000), OverlayTerrainLookup/Alt (per stage program;
+  41 programs, key zStage through StageScenes), SetUpScroll10BD (stage program code at 6B:88FB, in no file), MapOverlayBank7At8044,
+  MapOverlayBanks5And6At (bank mapping). These stay placeholders (hardware/overlay-window class).
+ITEM 6  gamegen.py: a code table's `pick` is chosen per overlay: the overlay id (`; @routine OVERLAY:OFFSET`) most of the table's unambiguous targets
+  belong to decides between routines that begin at one address; existing `pick=` still wins. `Name = Other` counts as defined.
+ITEM 7  NoRoutine*: 17 converted from the disc bytes (jump_tables_b.s, hit_test.s, stage08_calls_c.s, stage08_more_c.s). NoRoutine08_B934 is not a
+  routine: the 6th word of ActByStateUnlessBroken0D5CJumps points at an operand byte; the table is read as 5 words. Nothing remains.
+ITEM 8  duplicate names: VecSoundCommand, VecSoundStopAll, VecAdpcmLoad were in vectors.s and snes/sound/spc/sound_calls.s: kept the sound's.
+BLOCK CLEARS (coordinator's note): the clears of the scroll block, the list channels, the script slots, the player's globals and the opening row buffer
+  are CLEAR_ORIG_* now (channels.s, file_menu.s, scene_copies.s, ending.s, stage_census.s CLEAR_SCROLL_A/B, stage_init.s, stage_flow_c.s,
+  stage0608_entries_c.s, stage0c_objects_c.s, stage0e_objects_c.s, calls_b49.s, stage_b_census.s, richter_state.s RichterClearWork,
+  stage_c_census.s). The old per-name lists used names that no longer exist (RamAt3EC0) and missed the unnamed bytes. Remaining contiguous loops are
+  zero-page runs and the ScrollXFrac 48-byte run (native-contiguous: checked).
+UNRESOLVED NAMES (GAME_ONLY link, 487 placeholders incl. __L stubs): engine/hardware names of HWROUTINES.txt 120; hardware halves of snes/game/hw/*.txt 244
+  (includes the overlay-window names); System Card BIOS 7; logic with reason 116 = 110 overlay data tables read by name (DATA_NEEDED.txt D), the
+  overlay-window code names above (5), kernel Sa1Boot/Sa1GameFrame, SpcCoreBlob/SpcCtx*/SpcDriverImage/SpcSetTable (sound agent's), DispatchKindWithoutHandler (a deliberate halt for kinds with no handler).
+
+== FOLLOW-UP PASS: overlay data tables, demo pad scripts, window dispatch (logic side) ==
+GAMEGEN: `; @disc load raw SECTOR BANK COUNT` (tools/snes/logic/gamegen.py, RawMemory): COUNT disc sectors of track 02 from SECTOR (hex) as the original's overlay sits in
+  RAM: the first 8 KB in bank BANK (logical $8000 window), the next in BANK+1 ... For sectors no scene loads (the census overlays); the `BB:AAAA` of the table lines
+  below it are the original's own (6C at $8000 for the effect/list overlays; 71 for the $C000/$A000-window probe banks, the table's own window). Pointer tables
+  (`ptrs`) resolve only against tables of the same raw load (several overlays in one file have equal bank:address pairs).
+ITEM 1  tables (all in the file that reads them, a block `---- overlay tables` at its end, read from the disc by @disc, none written by hand):
+  102 names of DATA_NEEDED D defined (all but MapOverlayBank7At8044, which is bank-mapping code: hw/stage_programs_census_d.txt). Blocks and regions added:
+  effect_slots_census.s 67 tables / 16 overlays (EffectLists, EffectFadeLists, EffectColourLists, FlashColours 128 B, FlashPalettes to the $FF pair; a pointer table
+  where the bytes are one (count = (first list - table)/2), its lists as one region named by the label that starts it (0441: EffectFadeLists0441 IS the list region),
+  parsed by the list format (kind 1: timer, rounds, 4-byte entries to a $FF entry; fade: timer, address pairs to $FF)); list_channels_census.s 28 (copy lists parsed by
+  the copy-list opcodes 0/1/2/>=3/>=$80, VRAM lists to the first $FF); front_end_copies.s 7 (the 0111 overlay: ChannelLists = the two cell words at $9800,
+  sequence table, VRAM list table of 28 words); ending.s 6, effects_unrun.s 12 (the four ending overlays' own fade tables and their own cell at $9402: the code
+  reads EndingFadeCellA-D / FadePointer instead of the OverlayEffectFadeLists cell: in these overlays the cell IS the overlay's own data); probe tables: stage_programs_census_b/c/d.s,
+  stage_b_census.s, stage_c_census.s 12 names (16-byte lists, 4 columns of dx, dy words); terrain.s/terrain_b.s: TerrainLookupAltH/I/J/KProbes are the tables
+  those files already declared (TerrainProbesH/I/J/K), the readers use those names; stage_camera_copies.s LayerPlaceOffsetsLoAlt12D5 (2 bytes, $AB07).
+  COULD NOT SIZE (nothing at the nominal place is a table; the program is unloaded and unreachable; declared as 32 raw bytes at the sibling programs' place so the
+  name resolves): ProbeTable026F, ProbeTable10E0, StageProbePointLists152D; EffectLists of 00C5/1845/1AA0/1C2F/1DDA/25F7 and EffectFadeLists of nothing: the bytes at
+  the constant are no pointer table (the overlay has no negative-numbered lists; the original reads the same bytes): 32 raw bytes. ListChannelCopyLists25F7 the same.
+  ListChannelCopySource*: the word at $9800 of a census overlay is $FFFF (the stage supplies it): 2 bytes as on the disc.
+  The pointers inside the lists to PACKED PALETTES (EffectList entries: palette address, source address) and the VRAM lists' sources are the original's 16-bit values,
+  not native: their dereferencers are hardware halves (LoadPackedPaletteB, VramListRun*): NEEDS-ENGINE (DATA_NEEDED.txt).
+  OverlayListChannelSeqs (4 bytes, two pointers) + OverlayListChannelSeqsBank placed natively (pointerbanks.py NATIVE) for list_channels_census.s's reads of the
+  stage's cell; front_end_copies.s reads its own ChannelLists instead (the overlay's $9800).
+ITEM 2  scripts: snes/game/stage_demo_pads.s (new): 33 demo pad records (pairs count/pad to a zero count), the disc's bytes of the stage program's $A000/$C000 data
+  banks (program sector + $C / + $10), one label DemoPad<program>; the 32 ResetStageVariables* routines (player_stage_start.s, stage_programs_census_b/c/d.s) and
+  ResetKernelWords13ED (calls_b45.s) store #<label, #>label and zScriptPtrBank := #^label (the "_at0" lines of DATA_NEEDED A were only a branch label of the same
+  routine). StageDemoPadPlay already reads with DB := zScriptPtrBank. EndingScripts1E61 (ending.s: 2 pointers + EndingScriptData1E61, 1,335 bytes of the
+  overlay's script area up to its $FF fill); EndingBegin1E61 stores zScriptPtrBank := its own bank. Level stream: every read through zTemp10 in stream.s is now
+  LDA_STREAM_IZY (DB := LevelStreamBank for that read, N Z kept); writers keep the original 16-bit address (unchanged). The scene_xx files read their own scripts with their own
+  bank (no change). Not done: the effect/list cells (OverlayEffect*Lists, OverlayTileScripts) are read with the reader's bank (see NEEDS-ENGINE).
+ITEM 3  window dispatch (snes/game/overlay_windows.s + overlay_windows.inc): state byte OverlayWindow8000 (pointerbanks.py NATIVE) = the program mapped at $8000,
+  values OVLWIN_<first sector>_<bank> (54 programs that have at least one converted entry); OverlayEntry0-3, OverlayTerrainLookup, OverlayTerrainLookupAlt are
+  exported routines that compare the byte (A held in B by XBA, X and Y untouched) and JUMP to the program's routine; no/other value -> OverlayWindowNoTarget (STP).
+  Entries resolved: E0 8, E1 19, E2 13, E3 8, $800C 37, $800F 36 of 82 programs x 6 entries; the rest have no converted routine behind the vector (the bytes are another
+  overlay's converted routine's copy or the entry is code of an unconverted piece): they halt. Rows (mode, stage): modes 0 boot, 1 logo, 2 attract (E2, E3), 3 attract play (E0),
+  4 stage load/menu ($800C), 7 dead (E0), 8 screens (E0), 9 ending (E0): 9 mode rows; stage play (E0, $800C, $800F) by zStage and route and character: 36 rows
+  (zStage $00-$10 even x route x character) onto 16 loaded programs (program = the sector + 4 of the stage scene's read to bank $68 at $8000): 024D (00, R2:00, R2:10),
+  050D (02), 05BD (R2:02), 07CD (04), 087D (R2:04), 0A8D (06), 0B3D (R2:06), 0D4D (08), 0DFD (R2:08), 100D (0A), 10BD (R2:0A), 12CD (0C), 13ED (R2:0C), 160D (0E),
+  16BD (R2:0E), 18CD (10): 45 (mode, stage) rows in all. SetUpScroll10BD converted (calls_b49.s: SetUpStageScrollTwice's bytes with the 10BD program's calls).
+  StageOverlayWindow_*: pieces of the stage program at $A321..$ADAF, unnamed in the listing, drawing code: hw/*.txt names (hardware halves), not converted.
+  MapOverlayBank7At8044, MapOverlayBanks5And6At: bank mapping, hw/stage_programs_census_d.txt and _b.txt.
+ITEM 4  StageFrameSkip3CD: converted (stage_c_census.s) and exported; no caller exists in the original either (the unloaded program 03CD): nothing to change.
+PLACEHOLDERS LEFT (GAME_ONLY link, 375): engine hardware names and hardware halves of hw/*.txt, System Card BIOS, Sa1Boot/Sa1GameFrame, Spc*, DispatchKindWithoutHandler
+  (deliberate halt): no logic or data name.

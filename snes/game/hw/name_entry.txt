@@ -1,0 +1,3 @@
+NameTypeCharacterDraw: shows the typed character on the name screen: puts the character in A (palette 1) as a tile at the place of the name's count (MenuNameLength); A, X, Y and the flags kept
+ShowNameCursorDraw: shows the blank cursor tile on the name screen at the place of the name's count (MenuNameLength); A, X, Y kept
+NameBackspaceDraw: shows the erased tile on the name screen at the place of the cursor (MenuNameLength, the count not yet lowered), taking the cursor off; A, X, Y kept

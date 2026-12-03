@@ -1,0 +1,1 @@
+VecSoundCommand: sends a sound or music command (A) to the sound driver: a sound effect, a music cue or a fade

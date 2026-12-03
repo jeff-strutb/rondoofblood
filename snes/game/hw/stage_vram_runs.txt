@@ -1,0 +1,1 @@
+MISSING STATE: StageVramBuffer[256]  (ExpandStageVramRuns clears and fills 255 bytes from $3D00; state.inc has StageVramBuffer as 64 bytes, and the bytes after them are other names)

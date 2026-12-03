@@ -1,0 +1,7 @@
+VecSoundCommand: plays the sound effect or music cue numbered in A (sound driver)
+VecDrawTileScript: draws item A of the tile script group Y into the background map (video memory), so a wall or floor changes picture
+ReadVramWord0394_0BFF: reads the background-map word at video address $0394, the tile the stage-7 wall-redraw object watches: A its low byte, Y its high byte (the original sets the video chip's read address through VecSelectVramReadAddress and ST1/ST2, selects data reads with VecSelectVramData, and reads the data port)
+ReadVramWord0418_0BFF: as ReadVramWord0394_0BFF for the word at video address $0418, the tile the stage-7 partner check reads
+ReadVramWord05BE_0BFF: as ReadVramWord0394_0BFF for the word at video address $05BE, the tile the stage-7 secret wall reads
+CopyEightVramRows0BFF: copies eight runs of eight background-map words inside video memory, the source rows picked by the low bits of A and the destinations turned by its upper bits, so that the tile map follows the scroll (not converted)
+MISSING STATE: Stage07AngleTrail[129]

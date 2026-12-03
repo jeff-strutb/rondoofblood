@@ -1,0 +1,5 @@
+Scene0ELoadBanksHw: the script command's four disc reads: for n 0 to 3, maps the RAM bank zRamBaseBank + $10 + 2n at $A000 and the next at $C000 and reads $4000 bytes from the disc through BiosAdRead (disc address zBiosCh = n * $20 on, zBiosCl 0, zBiosDh 0, to $A000); the SNES loading is written elsewhere
+VecClearScreenState: clears the screen's state (video memory side included)
+VecAdpcmPlayFromDisc: starts an ADPCM sample read from the disc (the voice the script names)
+VecCdPlayOnce: starts a CD audio track once
+MISSING STATE: zScriptPtrBank[1]

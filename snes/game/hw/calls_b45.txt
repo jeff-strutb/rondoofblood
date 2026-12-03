@@ -1,0 +1,9 @@
+VecSoundCommand: sends a sound or music command (A) to the sound driver: a sound effect, a music cue or a fade
+DrawColumnCell0ECB: writes the cell's tile words (the list at zTemp00, ended by $FF) to the video RAM at the address in zTemp05/zTemp07: a rippling column drawn pressed or raised
+ScreenTileAddress0ECB: works out the video-RAM address of the column's tile from its screen place (zTemp00-03) into zTemp05/zTemp07
+MISSING STATE: ColumnBumps0ECB[24]   ; overlay 0ECB's work bytes at 74:D8F7: a press counter by column (the original also names it RippleUnderPlayer0ECBBumps)
+MISSING STATE: ColumnRaised0ECB[24]   ; 74:D90F: 1 while a column is drawn raised
+MISSING STATE: ColumnTimers0ECB[24]   ; 74:D927: counts until a raised column sinks
+MISSING STATE: ColumnBumpsB0ECB[24]   ; 74:D93F: the second ripple's press counters (RippleUnderPlayerB0ECBBumps)
+MISSING STATE: ColumnRaisedB0ECB[24]   ; 74:D957
+MISSING STATE: ColumnTimersB0ECB[24]   ; 74:D96F

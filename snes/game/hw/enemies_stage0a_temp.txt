@@ -1,0 +1,1 @@
+VecSoundIfOnFirstScreen: sends a sound command to the sound driver when the object is on the first screen

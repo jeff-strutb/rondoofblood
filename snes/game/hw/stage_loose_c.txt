@@ -1,0 +1,2 @@
+VecSoundCommand: plays a sound effect on the sound driver (the piece's bounce and break sounds)
+VecDrawTileScript: draws a script of background tiles into the video memory (a tile piece's picture)

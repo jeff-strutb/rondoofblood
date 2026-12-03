@@ -1,0 +1,2 @@
+VecSoundCommand: plays the sound or music whose number is in A (the sound driver)
+MapOverlayBank7: maps the stage's overlay bank 7 into the game's code window before the stage set-up code runs (bank mapping)

@@ -1,0 +1,1 @@
+VecSoundCommand: plays the sound effect numbered in A (the break and the leap of this stage's objects)

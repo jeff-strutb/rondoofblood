@@ -1,0 +1,191 @@
+DATA_NEEDED: data the converted game logic reads or points at that is in no code file of snes/game. The engine's stage loader (snes/engine/bg_load*) supplies it.
+Made at integration (snes/game/INTEGRATION.txt, items 3 and 7). Original bank:address is where the PC Engine game keeps it (RAM bank numbers as `@run` lines: $6B at $8000-$9FFF, $6C, $6D at $A000...).
+Nothing here is invented: each line is a name or a constant of the converted code. Where a count is given it is how many names/routines.
+
+== A. The demo pad record's address, stored in zScriptPtr by each stage overlay's ResetStageVariables (41 routines) ==
+Each routine stores the original's address (bank $6B, the stage overlay's own memory) as the original does; the record there is read by StageDemoPadStep/StageDemoPadPlay (stage_play.s) through zScriptPtr with the data bank zScriptPtrBank.
+The loader must put the record's bytes in ROM, store its bank in zScriptPtrBank and give zScriptPtr its native address (the routine stores the PC Engine address below):
+  ResetStageVariables024D (player_stage_start.s): zScriptPtr := $C20D  = 6B:C20D, the stage's demo pad record
+  ResetStageVariables026D (stage_programs_census_b.s): zScriptPtr := $D541  = 6B:D541, the stage's demo pad record
+  ResetStageVariables026D_at0 (stage_programs_census_b.s): no constant store found (the routine sets it otherwise)
+  ResetStageVariables031D (stage_programs_census_c.s): zScriptPtr := $BF1E  = 6B:BF1E, the stage's demo pad record
+  ResetStageVariables031D_at0 (stage_programs_census_c.s): no constant store found (the routine sets it otherwise)
+  ResetStageVariables043D (stage_programs_census_c.s): zScriptPtr := $C340  = 6B:C340, the stage's demo pad record
+  ResetStageVariables043D_at0 (stage_programs_census_c.s): no constant store found (the routine sets it otherwise)
+  ResetStageVariables050D (player_stage_start.s): zScriptPtr := $CE66  = 6B:CE66, the stage's demo pad record
+  ResetStageVariables05BD (player_stage_start.s): zScriptPtr := $BE15  = 6B:BE15, the stage's demo pad record
+  ResetStageVariables064D (stage_programs_census_c.s): zScriptPtr := $DC6A  = 6B:DC6A, the stage's demo pad record
+  ResetStageVariables064D_at0 (stage_programs_census_c.s): no constant store found (the routine sets it otherwise)
+  ResetStageVariables071D (player_stage_start.s): zScriptPtr := $C24E  = 6B:C24E, the stage's demo pad record
+  ResetStageVariables07CD (player_stage_start.s): zScriptPtr := $DC50  = 6B:DC50, the stage's demo pad record
+  ResetStageVariables087D (player_stage_start.s): zScriptPtr := $C3AA  = 6B:C3AA, the stage's demo pad record
+  ResetStageVariables092D (player_stage_start.s): zScriptPtr := $DB8F  = 6B:DB8F, the stage's demo pad record
+  ResetStageVariables09DD (player_stage_start.s): zScriptPtr := $C274  = 6B:C274, the stage's demo pad record
+  ResetStageVariables0A8D (player_stage_start.s): zScriptPtr := $DDD7  = 6B:DDD7, the stage's demo pad record
+  ResetStageVariables0B3D (player_stage_start.s): zScriptPtr := $D46F  = 6B:D46F, the stage's demo pad record
+  ResetStageVariables0BED (player_stage_start.s): zScriptPtr := $DA06  = 6B:DA06, the stage's demo pad record
+  ResetStageVariables0C9D (player_stage_start.s): zScriptPtr := $C31A  = 6B:C31A, the stage's demo pad record
+  ResetStageVariables0D4D (player_stage_start.s): zScriptPtr := $D937  = 6B:D937, the stage's demo pad record
+  ResetStageVariables0DFD (player_stage_start.s): zScriptPtr := $C15C  = 6B:C15C, the stage's demo pad record
+  ResetStageVariables0EAD (player_stage_start.s): zScriptPtr := $B389  = 6B:B389, the stage's demo pad record
+  ResetStageVariables0F5D (player_stage_start.s): zScriptPtr := $B1F3  = 6B:B1F3, the stage's demo pad record
+  ResetStageVariables100D (player_stage_start.s): zScriptPtr := $D556  = 6B:D556, the stage's demo pad record
+  ResetStageVariables10BD (player_stage_start.s): zScriptPtr := $C58C  = 6B:C58C, the stage's demo pad record
+  ResetStageVariables10DD (stage_programs_census_c.s): zScriptPtr := $C6F1  = 6B:C6F1, the stage's demo pad record
+  ResetStageVariables10DD_at0 (stage_programs_census_c.s): no constant store found (the routine sets it otherwise)
+  ResetStageVariables116D (player_stage_start.s): zScriptPtr := $DB63  = 6B:DB63, the stage's demo pad record
+  ResetStageVariables122D (stage_programs_census_c.s): zScriptPtr := $D712  = 6B:D712, the stage's demo pad record
+  ResetStageVariables122D_at0 (stage_programs_census_c.s): no constant store found (the routine sets it otherwise)
+  ResetStageVariables12CD (player_stage_start.s): zScriptPtr := $D25A  = 6B:D25A, the stage's demo pad record
+  ResetStageVariables160D (player_stage_start.s): zScriptPtr := $D916  = 6B:D916, the stage's demo pad record
+  ResetStageVariables16BD (player_stage_start.s): zScriptPtr := $BF26  = 6B:BF26, the stage's demo pad record
+  ResetStageVariables18CD (player_stage_start.s): zScriptPtr := $C373  = 6B:C373, the stage's demo pad record
+  ResetStageVariables1A2D (stage_programs_census_d.s): zScriptPtr := $DCA3  = 6B:DCA3, the stage's demo pad record
+  ResetStageVariables1A2D_at0 (stage_programs_census_d.s): no constant store found (the routine sets it otherwise)
+  ResetStageVariables1B8D (stage_programs_census_d.s): zScriptPtr := $D9C4  = 6B:D9C4, the stage's demo pad record
+  ResetStageVariables1B8D_at0 (stage_programs_census_d.s): no constant store found (the routine sets it otherwise)
+  ResetStageVariables1CED (stage_programs_census_d.s): zScriptPtr := $DC06  = 6B:DC06, the stage's demo pad record
+  ResetStageVariables1CED_at0 (stage_programs_census_d.s): no constant store found (the routine sets it otherwise)
+
+== B. Level-stream and object-record pointers (words that are the original's addresses into the stage program's data) ==
+  stage_b_census.s:3368: StageLevelRecords152D StageRouteData152D+$C7
+  stage_c_census.s:4764: StageLevelRecords3CD 
+  stage_census.s:111: StageObjectRecords026E ; 6B:9D23, four bytes by section: the stream place (2), the axis, clear the flags
+  stage_census.s:487: StageObjectRecords031E ; 6B:9E4F, four bytes by section: the stream place (2), the axis, clear the flags
+  stage_census.s:861: StageObjectRecords043E ; 6B:9F22, four bytes by section: the stream place (2), the axis, clear the flags
+  stage_census.s:1248: StageObjectRecords064E ; 6B:9E22, four bytes by section: the stream place (2), the axis, clear the flags
+  stage_census.s:1627: StageObjectRecords10DE ; 6B:9F10, four bytes by section: the stream place (2), the axis, clear the flags
+  stage_census.s:2034: StageObjectRecords122E ; 6B:9E48, four bytes by section: the stream place (2), the axis, clear the flags
+  stage_census.s:2435: StageObjectRecords1A2E ; 6B:9E12, four bytes by section: the stream place (2), the axis, clear the flags
+  stage_census.s:2851: StageObjectRecords1B8E ; 6B:9EC3, four bytes by section: the stream place (2), the axis, clear the flags
+  stage_census.s:3245: StageObjectRecords1CEE ; 6B:9D76, four bytes by section: the stream place (2), the axis, clear the flags
+  stage_programs_census_d.s:2116: StageLevelRecords14DD 
+  The words of these tables are PC Engine addresses of the stage program's level stream; writers copy them into LevelStream (LevelStreamBank is its bank byte, snes/game/map.d/pointerbanks.map): the loader supplies the stream data and the pointers with their bank.
+
+== C. Overlay pointer cells (native 16-bit words placed by pointerbanks.py; the loader fills them with the pointer and, where the reader needs it, the bank) ==
+  OverlayEffectLists: $9400 of the effect/list overlay: pointer to the kind 1 list table
+  OverlayEffectFadeLists: $9402: kind 2 (fade) list table
+  OverlayEffectShadeLists: $9404: kind 3 (shade) list table
+  OverlayEffectColourLists: $9406: kind 4 colour table
+  OverlayTileScripts: $8014 of the stage program: pointer to the tile script groups (tile_script.s reads it with the data bank OverlayTileScriptsBank)
+  OverlayTileScriptsBank: bank byte of OverlayTileScripts
+  zScriptPtrBank: bank byte of zScriptPtr, stored by every file that points zScriptPtr at its own data
+  The effect list cells are read as two bytes by effect_slots_census.s / effects_unrun.s / ending.s with the reader's own data bank: the tables they point to must be in the reading file's bank or the reader must take a bank byte (not decided: stop-and-report class of CONVENTIONS section 2).
+
+== D. Overlay tables the converted code reads by name and no @disc declares (the name is a constant of the original: `Name = $ADDRESS`) ==
+  BitMaskFromIndex032A = $A959 ; BitMaskFromIndex's bytes in this program  [read in stage_unreached_c.s]
+  BitMaskFromIndex044A = $A959 ; BitMaskFromIndex's bytes in this program  [read in stage_unreached_c.s]
+  BitMaskFromIndex123B = $A959 ; BitMaskFromIndex's bytes in this program  [read in stage_unreached_c.s]
+  BitMaskFromIndex12EA = $A959 ; BitMaskFromIndex's bytes in this program  [read in stage_unreached_c.s]
+  BitMaskFromIndex143A = $A959 ; BitMaskFromIndex's bytes in this program  [read in stage_unreached_c.s]
+  BitMaskFromIndex1A3B = $A959 ; BitMaskFromIndex's bytes in this program  [read in stage_unreached_c.s]
+  BitMaskFromIndex1CFA = $A959 ; BitMaskFromIndex's bytes in this program  [read in stage_unreached_c.s]
+  ChannelCopyLists00C5 = $829F ; the table of copy lists a list channel of kind 3 steps  [read in front_end_copies.s]
+  ChannelCopyLists14E1 = $8F98   [read in list_channels_census.s]
+  ChannelCopyLists1531 = $8E98   [read in list_channels_census.s]
+  ChannelCopyLists1551 = $9165   [read in list_channels_census.s]
+  ChannelLists = $9800 ; channel lists  [read in front_end_copies.s]
+  EffectFadeLists00C5 = $9444 ; 00C5's fade lists for a negative list number  [read in effect_slots_census.s]
+  EffectFadeLists0441 = $89BC ; 0441's fade lists for a negative list number  [read in effect_slots_census.s]
+  EffectFadeLists0651 = $89AC ; 0651's fade lists for a negative list number  [read in effect_slots_census.s]
+  EffectFadeLists1231 = $89B2 ; 1231's fade lists for a negative list number  [read in effect_slots_census.s]
+  EffectFadeLists1845 = $9412 ; 1845's fade lists for a negative list number  [read in effect_slots_census.s]
+  EffectFadeLists1A31 = $89D9 ; 1A31's fade lists for a negative list number  [read in effect_slots_census.s]
+  EffectFadeLists1AA0 = $940E ; 1AA0's fade lists for a negative list number  [read in effect_slots_census.s]
+  EffectFadeLists1B91 = $89CF ; 1B91's fade lists for a negative list number  [read in effect_slots_census.s]
+  EffectFadeLists1C2F = $9410 ; 1C2F's fade lists for a negative list number  [read in effect_slots_census.s]
+  EffectFadeLists1CF1 = $89D1 ; 1CF1's fade lists for a negative list number  [read in effect_slots_census.s]
+  EffectFadeLists1DDA = $9416 ; 1DDA's fade lists for a negative list number  [read in effect_slots_census.s]
+  EffectFadeLists25F7 = $9410 ; 25F7's fade lists for a negative list number  [read in effect_slots_census.s]
+  EffectLists00C5 = $8A84 ; 00C5's lists for a negative list number  [read in effect_slots_census.s]
+  EffectLists0441 = $8998 ; 0441's lists for a negative list number  [read in effect_slots_census.s]
+  EffectLists0651 = $8998 ; 0651's lists for a negative list number  [read in effect_slots_census.s]
+  EffectLists1231 = $8998 ; 1231's lists for a negative list number  [read in effect_slots_census.s]
+  EffectLists14E1 = $893D   [read in effect_slots_census.s]
+  EffectLists1531 = $8932   [read in effect_slots_census.s]
+  EffectLists1845 = $89A7 ; 1845's lists for a negative list number  [read in effect_slots_census.s]
+  EffectLists1A31 = $89C3 ; 1A31's lists for a negative list number  [read in effect_slots_census.s]
+  EffectLists1AA0 = $89A7 ; 1AA0's lists for a negative list number  [read in effect_slots_census.s]
+  EffectLists1B91 = $89C3 ; 1B91's lists for a negative list number  [read in effect_slots_census.s]
+  EffectLists1C2F = $89A7 ; 1C2F's lists for a negative list number  [read in effect_slots_census.s]
+  EffectLists1CF1 = $89C3 ; 1CF1's lists for a negative list number  [read in effect_slots_census.s]
+  EffectLists1DDA = $89A7 ; 1DDA's lists for a negative list number  [read in effect_slots_census.s]
+  EffectLists25F7 = $89C3 ; 25F7's lists for a negative list number  [read in effect_slots_census.s]
+  EndingFadeLists = $9442 ; fade lists for a negative list number  [read in ending.s]
+  FadePointer = $9402 ; fade pointer  [read in ending.s]
+  FlashColours00C5 = $86D3 ; 00C5's flash colours  [read in effect_slots_census.s]
+  FlashColours0111 = $8621 ; 0111's flash colours  [read in effect_slots_census.s]
+  FlashColours0441 = $85E7 ; 0441's flash colours  [read in effect_slots_census.s]
+  FlashColours0651 = $85E7 ; 0651's flash colours  [read in effect_slots_census.s]
+  FlashColours1231 = $85E7 ; 1231's flash colours  [read in effect_slots_census.s]
+  FlashColours14E1 = $858E   [read in effect_slots_census.s]
+  FlashColours1531 = $8583   [read in effect_slots_census.s]
+  FlashColours1845 = $85F6 ; 1845's flash colours  [read in effect_slots_census.s]
+  FlashColours1A31 = $8612 ; 1A31's flash colours  [read in effect_slots_census.s]
+  FlashColours1AA0 = $85F6 ; 1AA0's flash colours  [read in effect_slots_census.s]
+  FlashColours1B91 = $8612 ; 1B91's flash colours  [read in effect_slots_census.s]
+  FlashColours1C2F = $85F6 ; 1C2F's flash colours  [read in effect_slots_census.s]
+  FlashColours1CF1 = $8612 ; 1CF1's flash colours  [read in effect_slots_census.s]
+  FlashColours1DDA = $85F6 ; 1DDA's flash colours  [read in effect_slots_census.s]
+  FlashColours25F7 = $8612 ; 25F7's flash colours  [read in effect_slots_census.s]
+  FlashPalettes00C5 = $8753 ; 00C5's flash palette addresses  [read in effect_slots_census.s]
+  FlashPalettes0111 = $86A1 ; 0111's flash palette addresses  [read in effect_slots_census.s]
+  FlashPalettes0441 = $8667 ; 0441's flash palette addresses  [read in effect_slots_census.s]
+  FlashPalettes0651 = $8667 ; 0651's flash palette addresses  [read in effect_slots_census.s]
+  FlashPalettes1231 = $8667 ; 1231's flash palette addresses  [read in effect_slots_census.s]
+  FlashPalettes14E1 = $860E   [read in effect_slots_census.s]
+  FlashPalettes1531 = $8603   [read in effect_slots_census.s]
+  FlashPalettes1845 = $8676 ; 1845's flash palette addresses  [read in effect_slots_census.s]
+  FlashPalettes1A31 = $8692 ; 1A31's flash palette addresses  [read in effect_slots_census.s]
+  FlashPalettes1AA0 = $8676 ; 1AA0's flash palette addresses  [read in effect_slots_census.s]
+  FlashPalettes1B91 = $8692 ; 1B91's flash palette addresses  [read in effect_slots_census.s]
+  FlashPalettes1C2F = $8676 ; 1C2F's flash palette addresses  [read in effect_slots_census.s]
+  FlashPalettes1CF1 = $8692 ; 1CF1's flash palette addresses  [read in effect_slots_census.s]
+  FlashPalettes1DDA = $8676 ; 1DDA's flash palette addresses  [read in effect_slots_census.s]
+  FlashPalettes25F7 = $8692 ; 25F7's flash palette addresses  [read in effect_slots_census.s]
+  LayerPlaceOffsetsLoAlt12D5 = $AB07   [read in stage_camera_copies.s]
+  ListChannelCopyLists0441 = $8E6A ; the VRAM copy lists, a word by list number  [read in list_channels_census.s]
+  ListChannelCopyLists0651 = $8DC1 ; the VRAM copy lists, a word by list number  [read in list_channels_census.s]
+  ListChannelCopyLists1231 = $8EA0 ; the VRAM copy lists, a word by list number  [read in list_channels_census.s]
+  ListChannelCopyLists1B91 = $8CF2 ; the VRAM copy lists, a word by list number  [read in list_channels_census.s]
+  ListChannelCopyLists1CF1 = $9049 ; the VRAM copy lists, a word by list number  [read in list_channels_census.s]
+  ListChannelCopyLists25F7 = $829F ; the VRAM copy lists, a word by list number  [read in list_channels_census.s]
+  ListChannelCopySource0441 = $9800 ; the word the VRAM copy lists take as source  [read in list_channels_census.s]
+  ListChannelCopySource0651 = $9800 ; the word the VRAM copy lists take as source  [read in list_channels_census.s]
+  ListChannelCopySource1231 = $9800 ; the word the VRAM copy lists take as source  [read in list_channels_census.s]
+  ListChannelCopySource1A31 = $9800 ; the word the VRAM copy lists take as source  [read in list_channels_census.s]
+  ListChannelCopySource1B91 = $9800 ; the word the VRAM copy lists take as source  [read in list_channels_census.s]
+  ListChannelCopySource1CF1 = $9800 ; the word the VRAM copy lists take as source  [read in list_channels_census.s]
+  ListChannelCopySource25F7 = $9800 ; the word the VRAM copy lists take as source  [read in list_channels_census.s]
+  MapOverlayBank7At8044 = $8044 ; MapOverlayBank7's bytes (024D:0B7) at this address  [read in stage_programs_census_d.s]
+  ProbeTable026F = $D2BB ; the probe table: a pointer to each probe's four columns of offsets  [read in stage_programs_census_b.s]
+  ProbeTable0320 = $BDF5 ; the probe table: a pointer to each probe's four columns of offsets  [read in stage_programs_census_c.s]
+  ProbeTable0440 = $C1C6 ; the probe table: a pointer to each probe's four columns of offsets  [read in stage_programs_census_c.s]
+  ProbeTable064F = $B63B ; the probe table: a pointer to each probe's four columns of offsets  [read in stage_programs_census_c.s]
+  ProbeTable10E0 = $C55F ; the probe table: a pointer to each probe's four columns of offsets  [read in stage_programs_census_c.s]
+  ProbeTable122F = $D4C4 ; the probe table: a pointer to each probe's four columns of offsets  [read in stage_programs_census_c.s]
+  ProbeTable1A2F = $BCDF ; the probe table: a pointer to each probe's four columns of offsets  [read in stage_programs_census_d.s]
+  ProbeTable1B8F = $D85F ; the probe table: a pointer to each probe's four columns of offsets  [read in stage_programs_census_d.s]
+  ProbeTable1CEF = $DA45 ; the probe table: a pointer to each probe's four columns of offsets  [read in stage_programs_census_d.s]
+  SetUpScroll10BD = $88FB ; the section's scroll set-up  [read in calls_b49.s]
+  StageProbeLists14DD = $C3B5 ; this build's table  [read in stage_programs_census_d.s]
+  TerrainLookupAltHWords = $B23F ; a table of the loaded overlay, read here  [read in terrain.s]
+  TerrainLookupAltIProbes = $D2CF ; the probe table: a pointer to each probe's four columns of offsets  [read in terrain.s]
+  TerrainLookupAltJProbes = $D9A2 ; the probe table: a pointer to each probe's four columns of offsets  [read in terrain_b.s]
+  TerrainLookupAltKProbes = $D6C8 ; the probe table: a pointer to each probe's four columns of offsets  [read in terrain_b.s]
+  VramListsOwn1531 = $8EDC   [read in list_channels_census.s]
+  VramListsOwn1551 = $91A9   [read in list_channels_census.s]
+
+== FOLLOW-UP: what is done on the logic side (INTEGRATION.txt, follow-up pass) ==
+A: DONE. The demo pad records are in stage_demo_pads.s; the writers store the label's address and bank. B: stream readers read through LevelStreamBank (stream.s); the tables' words
+stay the original's addresses. D: DONE (declared in the reading files, `@disc load raw`). C: OverlayListChannelSeqs(+Bank) added; the cells are the loader's (below).
+
+== NEEDS-ENGINE ==
+1. OverlayWindow8000 (one byte, snes/game/overlay_windows.inc names OVLWIN_<sector>_<bank>): set at every place the original loads/maps a program at $8000:
+   mode 0-4, 7, 8, 9 (title/menu program OVLWIN_00C1_6B, ending OVLWIN_010D_6B, screens Scene58/5C), the stage load (stage program by zStage/route/character: see
+   INTEGRATION.txt ITEM 3, 16 programs), the effect/list overlays at bank 6C. The converted loaders are hardware (not converted), so the engine's loader sets it.
+2. The cells the stage program's data holds at $9400-$9406 and $9800-$9802 (OverlayEffectLists/FadeLists/ShadeLists/ColourLists, OverlayListChannelSeqs, $9802 = VRAM list table),
+   $8014 (OverlayTileScripts): the loader writes the native address AND the bank byte (OverlayEffect*ListsBank do not exist yet: the readers in effect_slots_census.s,
+   list_channels_census.s, tile_script.s dereference with the reading file's own data bank: the lists the cells point to must be in that bank or the readers must set DB).
+3. EffectList entries hold the PC Engine addresses of packed palettes (and VRAM lists hold source addresses): raw words, dereferenced by the hardware halves LoadPackedPalette*, VramListRun*.
+4. Stage demo pad records: DemoPad<program> are ROM data of stage_demo_pads.s; nothing for the loader to supply.

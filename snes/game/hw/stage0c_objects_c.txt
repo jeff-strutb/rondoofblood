@@ -1,0 +1,16 @@
+MapOverlayBank7: maps the overlay's code bank into the CPU's address window (the camera step and scroll-speed clear need it)
+MapOverlayBanks5And6: maps the stage's two overlay data banks into the CPU's address window after the camera and objects run
+MapStageBanksLong: maps the stage's two Super RAM banks (the tally board's pictures) into the CPU's address window
+VecAdpcmLoad: loads a voice clip into the ADPCM sound chip's memory from the disc (the stage's cue sounds)
+VecSoundCommand: plays a sound effect or music change on the sound driver
+VecStopSound: silences the sound driver (the tally starts)
+SetVramAddressesLong: points the video chip at the boss gauge's cell in the background map
+AndVramDataLong: clears bits of the boss gauge cell in video memory
+OrVramDataLong: sets bits of the boss gauge cell in video memory
+SetVramAddresses: points the video chip at a cell of the background map (the boss gauge flash)
+AndVramData: masks one word of video memory (the boss gauge flash)
+TallyCell12CF: draws one cell of the tally board into the video memory (not converted)
+ClearVramBlocks12CF: clears blocks of the board's rows in the video memory (not converted)
+SetVramWriteAddress12CF: sets the video chip's write address for the board (not converted)
+TallyRevealDraw12CF: the drawing half of TallyReveal12CF, split off: draws the board cell X (zTemp00 its byte before the shade step) as a 16-word glyph or through TallyCell12CF (video; written fresh)
+ExpandStageVramRunsT: expands the stage's stored runs of background data into the video memory when a new section loads

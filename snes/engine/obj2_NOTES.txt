@@ -1,0 +1,218 @@
+obj2_: sprite cells, the second half: the zero-late-frames guarantee and the run-time-edited sprite patterns
+Files: snes/engine/obj2_dyn.s (dynamic cells, the pixel operations, the copy-list entry, the pixel writers), obj2_ahead.inc (INCLUDED by obj_sprites.s: the event-driven load-ahead and the
+send of changed cells), obj2_tabs.s (MADE by tools/snes/engine/obj2_build.py: every Erode*/Dissolve*/MaskVramWords* entry and its address table), this file. The obj_ files were edited by
+me (the brief gave them): obj_defs.inc, obj_sprites.s, obj_cells.s, obj_pal.s, tools/snes/engine/obj_build.py (+ tools/snes/engine/obj2_data.py, obj2_build.py). Everything assembles privately
+(build/snes/engine/obj2/asm.sh: ca65 with call.inc in front, include paths as the brief); nothing was run (rules).
+
+==================================================================================================================
+1. ZERO LATE FRAMES FOR SPRITES
+==================================================================================================================
+1.1 What a late frame is here: the blank sends every OBJ load inside the budget (ENG_UNITS_OBJ, 21 cells a blank at 250 units a cell: two 64-byte records from ROM); a cell the blank cannot take is
+left out of that frame (ObjQueueLoads' refuse path): sprites partly shown. The ruling forbids it. The bound below is how many NEW cells a frame can ask for; a frame that asks for <= 21 is never late.
+
+1.2 The three ways a cell is in video memory before a frame shows it (all derived from the disc's tables, none from a recording):
+ METHOD R, resident: the profile's every cell (U distinct contents over the whole load: initial pairs + every list) fits the ring (U <= 128 and no pins). Build: PH_RES = 1. Run time: ObjSelectProfile
+   -> ObjResidentLoad (obj_cells.s): cell id n takes slot n - 1 for good, loaded through the bulk queue with the display off (EngBlankAck set; refused with the display on: the ring serves the profile).
+   After it a frame loads NOTHING: bound 0. Profiles: scenes $24, $39, $3C, $57 (U = 114, 81, 83, 99).
+ METHOD P, pinned tables chosen by OBSEL (obj_NOTES, as written, Stage 0's horses, tools/snes/assets/objplan.py's plan) + a 64-cell ring. Unchanged.
+ METHOD S, streamed with load-ahead from the game's own pattern-load events (new, below). Every other profile.
+
+1.3 The event-driven load-ahead (what is new). The original changes what a pattern number holds only through its VRAM lists (VramListFromIndex, the list channels' sprite steps, ObjLoadList's call N3)
+ and the copy lists; the patterns an object can show were written frames before it draws them. So:
+  * ObjLoadList (obj_cells.s): for every (pattern cell, cell) pair a list leaves, besides the directory entry it sets a PENDING bit (OV_PEND, 512 bits) - only with the display on (EngBlankAck = 0): a
+    load with the display off needs no spreading, the cells come with the profile.
+  * every profile header carries PH_PSETS: for each of the 512 pattern cells the sprite sets (bit s) whose frames name it (build time, from the frame tables). The pass knows which sets are ALIVE this
+    frame (OV_ALIVE: ObjAhead sets bit OBJ_SPRITE_SET of every slot that has a frame, near the screen or not).
+  * Obj2Ahead (obj2_ahead.inc), after the frame's own needs (ObjResolve, ObjAhead): every pending cell whose directory cell is not in video memory and which an alive set names gets a ring slot and goes in the
+    load queue, at most OA_CAP = 12 a frame (of the 21 a blank takes; the frame's own first-sight loads and the proximity pass keep the rest). A pending cell nobody can show yet stays pending until its
+    cell is in video memory, pinned, blank or rewritten; the scan costs a word test for each of 32 words plus a few dozen cycles a pending bit.
+  * ObjFrameTail (obj_sprites.s, NEEDS 2): after the list channels have run (step 8 of Sa1GameFrame) the same pass queues what the lists have just written for THE BLANK THAT FOLLOWS the event - one blank
+    earlier than the next frame's pass would: the cells of an event reach video memory a blank before the earliest frame that can show them.
+  The first frame that can show a pattern a list wrote at step 8 of frame k is frame k + 1 (its logic follows, then its sprite pass: its OAM is sent in blank k + 1). Between: blank k (the tail) and blank
+  k + 1 (the frame's pass: first-sight loads, Obj2Ahead): two blanks for an event, 2 x 21 cells at most, 2 x 12 of them from the ahead queue.
+
+1.4 The bound, per profile, taken from the disc's own tables (tools/snes/engine/obj_build.py writes build/snes/engine/obj/bounds.txt; the rows below are its first lines, one per stage / scene group,
+ character 0; character 1 differs only in the player's own set 0/1 frames, smaller by <= 3 cells: bounds.txt has every profile):
+   U  = distinct cell contents the profile can ever show;   ring = cells video memory holds for it.
+   F  = the most cells ONE object's frame shows (distinct 16 x 16 cells of one frame of one set, the HUD's cells left out): an object that appears with a frame whose cells nobody loaded needs F new cells
+        in the blank of its first frame. F <= 21 is met by first-sight loading alone.
+   LP = the most cells ONE in-play list writes onto cells a frame names (lists the section starts do not run: StartStageLists' own list per section, sections.py start_list); LS = the same for the section-start
+        lists: those run when a section begins, with the display off (bg_load's loads), so they cost no blank (ruling: big loads happen with the display off).
+   Sections: every section of a stage shares the stage's profile; they differ only by their start list (LS), which loads with the display off. So the in-play bound is per stage, and what is listed
+   below under a stage holds for each of its sections.
+  stage 00 c0, stage 80 c0                         P  U= 988 ring= 64 F= 28 LP=100 LS=128
+  stage 02 c0                                      S  U= 906 ring=128 F= 36 LP= 32 LS=152
+  stage 04 c0                                      S  U= 909 ring=128 F= 38 LP= 94 LS=158
+  stage 05 c0                                      S  U= 954 ring=128 F= 22 LP=123 LS=139
+  stage 06 c0                                      S  U= 955 ring=128 F= 18 LP= 64 LS=166
+  stage 07 c0                                      S  U= 855 ring=128 F= 21 LP= 64 LS=112
+  stage 08 c0                                      S  U= 877 ring=128 F= 16 LP= 64 LS=129
+  stage 09 c0                                      S  U= 829 ring=128 F= 16 LP=121 LS=188
+  stage 0A c0                                      S  U=1003 ring=128 F= 38 LP=128 LS=192
+  stage 0B c0                                      S  U= 915 ring=128 F= 22 LP=123 LS=160
+  stage 0C c0                                      S  U=1115 ring=128 F= 18 LP=128 LS=136
+  stage 0E c0                                      S  U=1108 ring=128 F= 24 LP= 64 LS=201
+  stage 10 c0                                      S  U= 912 ring=128 F= 41 LP=136 LS=136
+  stage 82 c0                                      S  U= 876 ring=128 F= 32 LP= 32 LS= 12
+  stage 83 c0                                      S  U= 945 ring=128 F= 19 LP= 32 LS= 12
+  stage 84 c0                                      S  U= 919 ring=128 F= 27 LP= 50 LS= 72
+  stage 85 c0                                      S  U= 653 ring=128 F= 17 LP= 16 LS=  8
+  stage 86 c0                                      S  U=1033 ring=128 F= 31 LP= 16 LS=  8
+  stage 87 c0                                      S  U= 858 ring=128 F= 16 LP= 16 LS=  8
+  stage 88 c0                                      S  U= 989 ring=128 F= 36 LP=128 LS=266
+  stage 89 c0                                      S  U= 655 ring=128 F= 28 LP= 16 LS=  8
+  stage 8A c0                                      S  U=1036 ring=128 F= 18 LP= 16 LS=  8
+  scene 0C after 0C, stage 8C c0                   S  U= 937 ring=128 F= 18 LP= 16 LS=  8
+  stage 8E c0                                      S  U= 597 ring=128 F= 17 LP= 16 LS=  8
+  scene 00                                         S  U= 326 ring=128 F=100 LP=  0 LS=  0
+  scene 01                                         S  U= 334 ring=128 F=100 LP=  0 LS=  0
+  scene 02                                         S  U= 403 ring=128 F=100 LP=  0 LS=  0
+  scene 03                                         S  U= 131 ring=128 F= 80 LP=  0 LS=  0
+  scene 04, scene 05, scene 06, scene 09, scen...  S  U= 409 ring=128 F=100 LP=  0 LS=  0
+  scene 07                                         S  U= 369 ring=128 F= 70 LP=  0 LS=  0
+  scene 08                                         S  U= 409 ring=128 F=100 LP=  0 LS=  0
+  scene 0A                                         S  U= 403 ring=128 F=100 LP=  0 LS=  0
+  scene 0B                                         S  U= 198 ring=128 F=107 LP=  0 LS=  0
+  scene 0C                                         S  U= 406 ring=128 F=100 LP=  0 LS=  0
+  scene 0D                                         S  U= 371 ring=128 F= 59 LP=  0 LS=  0
+  scene 0E                                         S  U= 409 ring=128 F=100 LP=  0 LS=  0
+  scene 0F                                         S  U= 286 ring=128 F= 65 LP=  0 LS=  0
+  scene 12                                         S  U= 209 ring=128 F= 28 LP=  0 LS=  0
+  scene 15                                         S  U= 237 ring=128 F= 36 LP=  0 LS=  0
+  scene 18                                         S  U= 262 ring=128 F= 32 LP=  0 LS=  0
+  scene 1B                                         S  U= 309 ring=128 F= 19 LP=  0 LS=  0
+  scene 1E                                         S  U= 244 ring=128 F= 38 LP=  0 LS=  0
+  scene 21                                         S  U= 188 ring=128 F= 27 LP=  0 LS=  0
+  scene 24                                         R  U= 114 ring=128 F= 22 LP=  0 LS=  0
+  scene 27                                         S  U= 255 ring=128 F= 17 LP=  0 LS=  0
+  scene 2A                                         S  U= 174 ring=128 F= 18 LP=  0 LS=  0
+  scene 2D                                         S  U= 288 ring=128 F= 31 LP=  0 LS=  0
+  scene 30                                         S  U= 257 ring=128 F= 21 LP=  0 LS=  0
+  scene 33                                         S  U= 241 ring=128 F= 16 LP=  0 LS=  0
+  scene 36                                         S  U= 204 ring=128 F= 16 LP=  0 LS=  0
+  scene 39                                         R  U=  81 ring=128 F= 36 LP=  0 LS=  0
+  scene 3C                                         R  U=  83 ring=128 F= 16 LP=  0 LS=  0
+  scene 3F                                         S  U= 257 ring=128 F= 28 LP=  0 LS=  0
+  scene 42                                         S  U= 273 ring=128 F= 40 LP=  0 LS=  0
+  scene 45                                         S  U= 264 ring=128 F= 19 LP=  0 LS=  0
+  scene 48                                         S  U= 208 ring=128 F= 22 LP=  0 LS=  0
+  scene 4B                                         S  U= 157 ring=128 F= 18 LP=  0 LS=  0
+  scene 4E                                         S  U= 257 ring=128 F= 18 LP=  0 LS=  0
+  scene 51                                         S  U= 324 ring=128 F= 24 LP=  0 LS=  0
+  scene 54                                         S  U= 195 ring=128 F= 17 LP=  0 LS=  0
+  scene 57                                         R  U=  99 ring=128 F= 41 LP=  0 LS=  0
+  scene 58, scene 5A                               S  U= 279 ring=128 F=100 LP=  0 LS=  0
+  scene 59                                         S  U= 319 ring=128 F=159 LP=  0 LS=  0
+  scene 5B                                         S  U= 318 ring=128 F=159 LP=  0 LS=  0
+  scene 5C                                         S  U= 397 ring=128 F=100 LP=  0 LS=  0
+  scene 5D                                         S  U= 314 ring=128 F= 82 LP=  0 LS=  0
+  scene 5E                                         S  U= 283 ring=128 F= 18 LP=  0 LS=  0
+  old card 0, old card 1                           S  U=   0 ring=128 F= 34 LP=  0 LS=  0
+ What the numbers say: a stage's in-play frame needs at most F new cells for one object (F <= 21 in stages $06 $07 $08 $09 $0C and $83, $85, $87, $8A, $8C, $8E: met by first sight alone) and the player's
+ cells (<= 18, set 0/1) beside it. Where F > 21 (stages $02 $04 $05 $0A $0B $0E $10, $82, $84, $86, $88, $89, scenes with set 3/4 pictures) the object's first frame cannot be loaded in one blank unless its
+ cells were loaded before it appeared: they are in lists (LP), so Obj2Ahead + ObjFrameTail spread them (two blanks of lead per event, 12 + 21 cells), which covers F <= 33 when the event is two blanks
+ ahead of the object's first frame; frames above 33 (stages $02 36, $04 38, $0A 38, $10 41, $88 36, scene $42 40) and in-play lists above 33 (LP) need the event further ahead than the tables can show.
+
+1.5 OPEN (numbers, not hidden; the full list is under OPEN in build/snes/engine/obj/bounds.txt, 75 profile rows):
+  O1 No method meets "<= 21 new cells in every frame" for these, from the tables alone: every S profile whose F > 21 or whose LP > 24 (all stages except the ones named in 1.4 as met; their LP is 16 to 136).
+     What would settle each is when the original shows the object after its list: not in the frame or list tables (it is in the object code). With the object created at the event's own frame (the worst case)
+     the lead is 2 blanks: bound met up to F = 33; the stage-$04/$0A/$10 big frames (38, 38, 41) and the big in-play lists are not.
+  O2 Story scenes and the opening: a scene's frame table names pictures of 59 to 159 cells in one frame (set 3: scene $59 and $5B: 159, over the 128 OAM entries: a picture on a BACKGROUND layer, plan 12.6/12.9,
+     menu_'s). The profile's cells of those scenes stream through the ring; 4 scenes are method R. A scene's pictures (U 188-409) need pinned tables chosen by OBSEL as Stage 0's horses are, or a
+     background layer; the kernel's scene VRAM layout (ENGINE.md GENERAL: two OBJ tables) gives them no room. Not built.
+  O3 The load-time sets of large enemies and bosses ("a set loaded when its object is created", plan 12.4) are loaded from their list event by Obj2Ahead, not at object creation: the object's creation is game
+     code, not a hardware event.
+  O4 The residency of method R needs the display off acknowledged (EngBlankAck) at ObjSelectProfile; bg_load must call ObjSceneLoad with the forced blank on and acknowledged.
+  O5 Stage 0: the pinned tables (horses) are from the one recorded run (obj_NOTES O2); the bound from the disc's frame tables for the horses is F(set 8) = 28, in-play lists <= 16 (LP = 100 is the boss list).
+
+==================================================================================================================
+2. RUN-TIME-EDITED SPRITE PATTERNS: DYNAMIC CELLS
+==================================================================================================================
+2.1 Decision by address (each routine's own table, read from its overlay on the disc, checked in build/snes/engine/obj2/classify.txt): every ErodePattern*/ErodeVramWords* (pickups: VRAM $5000-$51FF = cells
+ $140-$147, the 05CC copy $5000-$5680 = cells $140-$15A, secret 03's $2600-$27C0), every DissolveStep*/DissolveWords* (the dissolving walls $2C80-$5EC0), DissolveWords093F ($4140-$4E80), MaskVramWords0AA0
+ (stage 06, $4140-$4F40) and MaskVramWords0D6C (stage 08, $3F00-$3FFF = cells $FC-$FF) work on addresses that are multiples of $40 NAMED BY SPRITE FRAMES of their stage and overlap no background tile (kinds.py)
+ - except DissolveStep13FC0EA (2 of 6 patterns) and ErodePattern13FD5F4 (4 of 8) whose words are also in the BACKGROUND tile set of their stage: the background's copy of those words is bgfx's; here only the
+ sprite side is edited. All are therefore mine; bgfx_ handed them over and removed them from bg_map_ops.s (NEEDS 4).
+2.2 The cell: obj2_dyn.s. Editing a pattern cell binds a dynamic cell d (0-63, OBJDYN = $43:1000-$2FFF, 128 bytes each in the SNES form: top two tiles, then the bottom two): the ROM cell's bytes are copied, the
+ directory names the cell with the local id OBJDYN_ID0 + d = $07C0 + d until a list rewrites the pattern cell (then the cell is free again: Obj2DynBind scans for a free one). The PC Engine word is a row of one
+ plane: its HIGH byte is the left 8 pixels = the SNES left tile's byte, its LOW byte the right 8 pixels = the right tile's byte (bit 7 / bit 15 leftmost on both): so the original's operations are exact on the bytes:
+   Obj2WordsShift (12 ErodeVramWords copies): left tile bytes >> 1, right tile bytes << 1 (16-bit shifts with $7F7F / $FEFE), the original's "low byte shifted left, high byte right".
+   Obj2WordsAnd (3 ErodeVramWords copies, 6 DissolveWords, MaskVramWords0AA0): rows r with r & 3 = zTemp00, in all four planes, right bytes &= zTemp01, left bytes &= zTemp02.
+ Their exit is the original's: zBiosCl-Ch $40 on, C set, X and Y kept, zTemp00-05 kept (the routines save the direct page words they use).
+ ErodePattern* (15): X = the pattern, the table of the overlay's addresses, Y = 2 X on exit; DissolveStep* (5): the original's step, instruction for instruction (clock bit, phase, DissolveMask* of the game, the
+ pattern table from WorkByteA to WorkByteB, the phase + $13 / $11 & $3F); MaskVramWords0D6C: four words $10 apart (the four planes of a row) through ObjVramReadWord/WriteWord with its two mask tables.
+2.3 Sending: a dirty cell (Obj2DynDirty) that has a ring slot is sent again in place by Obj2Reloads (end of ObjPass; two VQ_OBJ records from BW-RAM, within EngBudget/EngBudgetObj): the old pixels stay on
+ screen until the send fits - never a missing sprite; the dirty mark goes when both records are queued. A dirty cell not in video memory is loaded from BW-RAM by the ordinary load when a frame first draws it
+ (ObjQueueLoads takes OBJDYN for ids >= $07C0 and clears the dirty mark). The colour mask (obj_pal's sharing rule) of a dynamic cell is the mask of the ROM cell it was made from (erosion only removes pixels).
+ Cost: a shift of one cell about 600 SA-1 cycles, the mask about 450; the ROM copy at bind 900; the reload scan 64 bytes a frame. The 27-cell variant (ErodePattern05CC058, pickup of Secret stage 02) edits 27 cells in
+ one game frame: the SNES sends only the cells a frame DRAWS (none of the dirty cells costs a blank until it is on screen); a frame that draws more than the blank takes keeps the old pixels of the rest one more frame.
+2.4 Pixel writers for the scene text and letters (obj2_dyn.s, exported, NOT YET CALLED by anyone, see OPEN 4): ObjVramWriteWord (A low, X high, zBiosCl-Ch the address, +1), ObjVramReadWord (A low, X high),
+ ObjVramWriteCell (zBiosCl-Ch a cell address, zTemp00-02 the far pointer of 64 words, +$40), ObjVramClearCells (A cells from zBiosCl-Ch): exactly what Scene58/5A LoadPatternsHw (5 cells to $7000),
+ TextPatternsCopyHw (1 cell), TextStart's clear ($400 words = 16 cells), TextDrawGlyph (read, OR, write) and the continue letters need on a sprite pattern place.
+2.5 Copy lists of the list channels (kind 3, VRAM to VRAM): decoded from every overlay on the disc (obj2_data.py copy_entries): in the 8 stage overlays that have them (140 copies) none moves whole cells onto
+ a sprite cell (stage $0E's 160-word copies to $2500/$25A0 are background tiles, secret 86's copy goes to the map); the scene images use two tables: the shared one (25 copies, 8 of them whole cells:
+ $1500/$15C0/$1680 -> $1440, 192 words = cells $54/$57/$5A -> $51, in the title scenes 4/5/6... and scene $58/$5A, which name cells $51-$56) and scene $51's (6 whole-cell copies). They are directory copies:
+ ObjCopyVram (obj2_dyn.s: zTemp00-01 source, zTemp02-03 destination, zTemp04 words) makes the destination cells name what the source cells name and marks them pending. The build names the SOURCE cells of such
+ copies (obj_build.py: named |= sources) so the profile's directory holds their contents.
+
+==================================================================================================================
+3. THE OLD SYSTEM CARD'S OWN SPRITE TABLES
+==================================================================================================================
+obj_build.py reads the old-card program (disc sectors $23-$36 at $4000, as codemap.py loads it), its frame table at $4C9D (56 frames of the game's own part format; its mirror constants equal the game's)
+and builds two profiles (title screen, player screen; ObjOldCardProfile, ObjOldCardLoad A = 0/1 in obj_cells.s) with DrawSprites/DrawObjectSprite (obj_sprites.s) reading its set 0. The frames name 155 cells
+($C0 on); the program's own loads write only VRAM words $0000-$0FFF (two 8 KB tile images through TIA), so the pixels of those cells come from a source the disc image does not hold (the System Card's BIOS):
+the profile has the tables and no pixels (U = 0, nothing is drawn). The mini-game never runs on the SNES (menu_title.s: OldCardMain returns at once).
+
+==================================================================================================================
+4. NEEDS (shared files / other subsystems: exact text)
+==================================================================================================================
+1 snes/engine/ENGINE.md section 2 (BW-RAM): bank $43 $1000-$2FFF is obj2_'s: 64 dynamic cells x 128 bytes (OBJDYN, obj_defs.inc). (bgfx_ notes say $43:1000-$1FFF: it is $1000-$2FFF now; no other file
+  uses $43:2000-$3FFF per the engine notes; bg_map starts at $43:4000.)
+2 snes/engine/kernel_sa1_frame.s: after `CALL FrameRunListChannels` add `CALL ObjFrameTail` (M = X = 1 entry and exit; A, X, Y changed). Without it Obj2Ahead still runs inside the next frame's pass (one blank
+  later). Also in the frame's ENGINE.md list as step 9.
+3 tools/snes/build.py (--game), before assembling the engine files: `python3 tools/snes/engine/obj_build.py` (as N1 of obj_NOTES: now ALSO writes PH_PSETS/PH_RES, the old-card profiles and
+  build/snes/engine/obj/bounds.txt) and `python3 tools/snes/engine/obj2_build.py` (1.5 s: writes snes/engine/obj2_tabs.s, build/snes/engine/obj2/classify.txt). Include path snes/engine (obj_sprites.s includes
+  obj2_ahead.inc); the working directory the repository root as before.
+4 snes/engine/bg_map_ops.s (bgfx_): its export of MaskVramWords0D6C and its empty label are to go: obj2_tabs.s defines it now (4 words $10 apart ANDed on the sprite cells $FC-$FF). Every other name of
+  obj2_tabs.s (the 15 ErodePattern, 15 ErodeVramWords, 6 DissolveWords, 5 DissolveStep, MaskVramWords0AA0) was already removed there.
+5 snes/engine/menu_title.s: remove DrawSprites and DrawObjectSprite (empty names): obj_sprites.s defines them (the old card's pass over its own sprite tables); both exist now and duplicate.
+6 bg_load (the list channel runner of kind 3): after each copy entry it runs that moves whole cells (source, destination, count multiples of 64 words), `CALL ObjCopyVram` with zTemp00-01 = source word address,
+  zTemp02-03 = destination, zTemp04 = words; the C flag returned says whether it was a sprite-cell copy (it does nothing otherwise). Without it the title's and scene $58/$5A's cell copies
+  never reach the directory.
+7 menu_ (menu_scene.s, menu_continue.s): the places that are SPRITE pattern memory - the scene text lines $7000-$7BFF and their five pattern rows (Scene58/5A TextPatternsCopyHw, LoadPatternsHw, TextDrawGlyph,
+  TextStart's clear), the continue letters $6E00 (WriteLetterColumn, MariaLetterReveal) - are written by those routines as background tile regions today; they are cells $1B8-$1EF named by scene $58/$5A's set 3
+  (48 + 8 cells). They are to call ObjVramWriteWord / ReadWord / WriteCell / ClearCells (2.4) at those addresses instead.
+8 bg_load: `CALL ObjOldCardLoad` (A = 0 title, 1 player screen) in the old-card loads if they are ever run; none today.
+
+==================================================================================================================
+5. DATA
+==================================================================================================================
+ Heap (obj_data_NN.s): 75 files, 2,351,521 bytes (was 2,253,532: + the per-profile PH_PSETS tables (1 KB each, shared by content), the copy sources, the old card's set). obj_prof.s/obj_prof_00.s: the headers are 52
+ bytes (was 48). obj2_tabs.s, obj2_dyn.s: a few KB each (one bank each); obj2_ahead.inc (in obj_sprites.s): about 1 KB; sizes not measured (no link here). RAM: ENG_OBJ now to $41:6000-$7FFF's $1A40 and OD_*; the dynamic
+ store $43:1000-$2FFF (8 KB). Cost per frame on the SA-1: the event scan 0.4 K cycles + 0.1 K a pending bit; the reload scan 1.3 K; dynamic edits as 2.3.
+
+==================================================================================================================
+6. OPEN
+==================================================================================================================
+ 1-3 (section 1.5).
+ 4 The scene text / letters (NEEDS 7): written by menu_ as background tile regions; the sprite side exists (2.4) and is not called. Names: Scene58LoadPatternsHw, Scene5ALoadPatternsHw,
+   Scene58TextPatternsCopyHw, Scene5ATextPatternsCopyHw, Scene58TextDrawGlyph (and Scene5A's), Scene58TextStart's clear, WriteLetterColumn, MariaLetterReveal: DEFINED by menu_ (menu_scene.s, menu_continue.s),
+   so not redefined here (duplicate symbols); their sprite-cell effect is NOT DONE until menu_ calls ObjVram*.
+ 5 The old card's pixels (section 3).
+ 6 Dynamic cells aliasing: ObjCopyVram of a pattern cell that is dynamic copies the id, so the two pattern cells share the one pixel store (an edit shows on both). Nothing in the tables copies an edited cell.
+ 7 64 dynamic cells at most; the 28-cell scene text ($7000-$7C00 = 48 cells) plus 8 letters fit; a 65th edited cell is not edited (Obj2DynBind returns C set).
+ 8 The section-start lists are taken as display-off loads (sections.py start_list); if bg_load runs one with the display on, its cells go through Obj2Ahead like any list (its pending bits set only with the
+   display on).
+ 9 The run-time-edited cells address their cell by the original's own pattern number (address >> 6) taken from zBiosCl-Ch: a number, not a video-chip register model; the tables of the original are the data.
+
+==================================================================================================================
+7. DONE / NOT DONE (by original routine name)
+==================================================================================================================
+DONE (defined in obj2_tabs.s / obj2_dyn.s; assemble privately, NOT run): ErodePattern05CA41B 05CC058 072A423 072C520 088C53B 09ED12F 0B4A334 0B4D19E 0CAA346 0E0A37D 0F6D679 10CA2F3 13FD5F4 16CA2B6 18DA27E (15);
+ ErodeVramWords05CA43C 05CC09F 072A444 072C541 088C55C 09ED150 0B4A355 0B4D1BD 0CAA367 0E0A39E 0F6D69A 10CA314 13FD615 16CA2D7 18DA29F (15); DissolveWords093F 0E0A260 10CA29D 12DA365 13FA365 16CA260 (6);
+ DissolveStep0E0B7ED 10CC5E1 12DE65E 13FC0EA 16CB6A4 (5); MaskVramWords0AA0, MaskVramWords0D6C (2). New: Obj2WordsShift, Obj2WordsAnd, Obj2DynReset, ObjCopyVram, ObjVramWriteWord, ObjVramReadWord,
+ ObjVramWriteCell, ObjVramClearCells, ObjFrameTail, ObjOldCardLoad; (inside obj_sprites.s) Obj2Ahead, Obj2Reloads; (obj_cells.s) ObjPendSet, ObjResidentLoad.
+DONE (analysis): the per-profile bound (section 1.4), the copy-list decode (2.5), the old card's tables (3).
+NOT DONE: the sprite effect of Scene58LoadPatternsHw, Scene5ALoadPatternsHw, Scene58TextPatternsCopyHw, Scene5ATextPatternsCopyHw, Scene58TextDrawGlyph, Scene5ATextDrawGlyph, the two TextStart clears,
+ WriteLetterColumn, MariaLetterReveal (menu_ owns the names, OPEN 4); DissolveMask12DA33A is the game's (snes/game/dissolve_b.s); method P for any profile but Stage 0; a zero-late proof where F or LP exceed
+ the blank (1.5).

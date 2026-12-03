@@ -1,0 +1,2 @@
+ClearBannerArea0ECC: clears the banner area of the background map in video memory (Stage 09's overlay) (not converted)
+VecSoundCommand: plays a sound effect on the sound driver (every-fourth-frame sound of Stage 09)

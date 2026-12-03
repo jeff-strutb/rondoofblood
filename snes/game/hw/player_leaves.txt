@@ -1,0 +1,2 @@
+MapOverlayBanks5And6: maps the overlay's second and third code banks into the PC Engine's memory windows 5 and 6 (bank mapping, TAM); the port has no bank windows, so the build places the code and nothing calls this (not converted)
+MapOverlayBank7: maps the overlay's fourth bank into the PC Engine's memory window 5 (bank mapping, TAM) (not converted)

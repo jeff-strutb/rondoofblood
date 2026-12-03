@@ -1,0 +1,37 @@
+MapOverlayBanks5And6At8021: maps the stage program's banks into the CPU's windows (bank mapping); nothing to do on the port
+MapOverlayBank7At802C: maps the stage program's bank 7 into the window at $A000 (bank mapping)
+VecSoundCommand: starts a sound or music command in the sound driver
+VecStopSound: stops the sound driver's music
+VecCdPlayAgain: restarts the stage's CD track
+BiosCdFade: fades the CD track (the CD audio fade)
+BiosCdPause: pauses the CD track
+BiosAdStat: asks the ADPCM unit whether it is still playing
+AndVramDataAt942A: clears bits of the video chip's data word at the VRAM address already set (inside TallyCell152D)
+OrVramDataAt9439: sets bits of the video chip's data word at the VRAM address already set (inside TallyCell152D)
+StageOverlayFrame152D: the frame of the overlays: maps stage banks (TAM) around the stage program's pieces at $AE47 and $A000 (not converted)
+StageBarErase152D: blanks a health bar's piece in video memory through the chip's data port (not converted)
+StageDrawDigit152D: draws a digit of the score, hearts or time display into video memory (not converted)
+StageOpeningCopyRow152D: reads one row of the screen back from video memory for the opening's fade (not converted)
+StageOpeningWriteRow152D: writes that row back to video memory (not converted)
+StageClearBitRows152D: clears one bit in four video-memory words for the map entry named (not converted)
+ContinueStart152D: the continue screen's start: its rows drawn into video memory (not converted)
+ContinueRowStep152D: one row of the continue screen's reveal: slides its object, writes the row's video memory (not converted)
+ContinueRowDraw152D: one word of a continue row's picture, written to video memory (not converted)
+TallyReveal152D: the tally board's reveal: bank mapping and video-memory cell writes (not converted)
+TallyCell152D: draws one tally cell into video memory (not converted)
+TallyHealth152D: redraws the tally's health cells: bank mapping and video-memory writes (not converted)
+TallyHearts152D: redraws the tally's hearts cells: bank mapping and video-memory writes (not converted)
+StageClearWords152D: clears rows of 64 video-memory words from an address (not converted)
+SetVramAddresses152D: points the video chip's read and write addresses at a word (not converted)
+SetVramWriteAddress152D: points the video chip's write address at a word and selects the data port (not converted)
+ProbeTile152D: reads the background's tile entry at a point through the video chip (the port replaces it by its TerrainMap copy, as terrain.s) (not converted)
+StageUnpackList152D: fills SaveBuffer and writes list records to the original's memory addresses taken from disc data (addresses of the PC Engine map: no native meaning) (not converted)
+StageOverlayWindow_321: the stage program's piece at $A321 (unnamed in the listing)
+StageOverlayWindow_36C: the stage program's piece at $A36C (unnamed in the listing)
+StageOverlayWindow_5EB: the stage program's piece at $A5EB (unnamed in the listing)
+StageOverlayWindow_626: the stage program's piece at $A626 (unnamed in the listing)
+StageOverlayWindow_DAF: the stage program's piece at $ADAF (unnamed in the listing)
+StageProbePointLists152D: table at $DB54 under MPR6 (the stage's data, another file's): the object's probe points' offsets; not in this overlay's sectors, so none is written here (StageProbePoints152D reads it)
+MISSING STATE: ScrollXMinHi[8]
+MISSING STATE: LevelFullWalk[3]
+StageLevelRecords152D: the level's stream words in this table are the original's addresses into the stage program's data (another file): kept as the disc's bytes, a cross-file pointer not decided

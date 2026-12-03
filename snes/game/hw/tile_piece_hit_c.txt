@@ -1,0 +1,2 @@
+VecDrawTileScript: queues an object's tile script to be drawn into the background at the next frame
+VecSoundCommand: starts a sound effect or music by number (sound driver)

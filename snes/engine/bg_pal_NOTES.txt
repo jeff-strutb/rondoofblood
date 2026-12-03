@@ -1,0 +1,74 @@
+bg_pal: palettes and colour effects
+Files: snes/engine/bg_pal.inc, bg_pal_core.s; tool tools/snes/engine/bg_pal_build.py (build products build/snes/engine/bg_pal/: bg_pal_oldcard.inc, bg_pal_hud.inc, bg_pal_levels.inc);
+tools/snes/logic/colourconv.py (the colour conversion of the build); snes/engine/COLOUR_NATIVE.md (the inventory of every user of colour and what replaced it); this file.
+
+==================================================================================================================
+1. THE DESIGN (true native port: no emulation of the PC Engine's colour chip, none of its address latch, port protocol or colour RAM)
+==================================================================================================================
+Colours exist in SNES form only. Every colour VALUE in the game's code and data is an SNES BGR555 word, made at BUILD TIME from the disc's nine-bit GGGRRRBBB colours
+(each 3-bit level v becomes v << 2 | v >> 1: tools/snes/logic/colourconv.py; used by gamegen.py for `fmt=k` tables and packed palette blocks, overlaycells.py for the
+overlay header cells, gamedata.py for the ending's lists, bg_pal_build.py for the old card's tables). Nothing at run time converts or holds a nine-bit colour.
+RUN TIME keeps:
+  - the CGRAM shadow EngCgram (the background colours, 0-127: BG palettes 0-7; the HUD's 4-7 in stage play), sent by the kernel's DMA in the blank (PalDirty);
+  - ObjPalWork (bg_pal.inc): the game's 16 sprite palettes of 16 colours as SNES words. obj_ lays them into the 8 OBJ palettes each frame (the game's sprite palette
+    numbers are not CGRAM places: obj_ assigns them); a write to a sprite colour is stored here, BgPalObjChg bit P is set, and when obj_ has a slot for P and the frame's cells
+    draw the colour it also goes to the slot's CGRAM entry at once; the HUD's copies (BgPalHud) are written as well;
+  - the working copies the effects need, all SNES words: SavedColoursLo (a palette being faded), PaletteWork, the flash's BgPalFlashBg (CGRAM 0-127) and BgPalFlashSpr
+    (ObjPalWork 128-255), PalSaveBg/PalSaveSpr (kinds 6/7 and the menu fades), BgPalSnap (scratch of a camera region's change of map).
+A colour the game writes is named by its number in the game's own palette set (0-255 background: palette * 16 + entry; 256-511 sprite): the number in the original's lists, a
+KEY into the PLACE MAP of the context, not a colour value and not a chip address: the room's (bg_load's palette map BgRoom+BgrPceToSnes made by the room converter's mixed packing;
+BgPalRoomEnter makes BgPalMap), a scene's own (BgPalMapSet / BgPalMapPalettes / BgPalMapIdentity, the menu layer's mvPalMap while a menu scene shows), the HUD's (BgPalHud, from
+hud.json). The map says which CGRAM entries the number is. A write goes to EVERY place, a read comes from the FIRST one (0 where the entry is drawn nowhere). Colour 0 of palette 0
+is the backdrop (CGRAM 0); colour 0 of the other palettes is not drawn. A write that leaves the place's colour as it is marks nothing. Why the keys are not converted to CGRAM
+indices in the lists: the same list runs in every room of a stage and each room packs its own places (rooms differ); a per-room copy of every list is 438 rooms of data.
+Fades and shades are steps of the SNES's own 5-bit levels: ShadeTab (8 rows of 32 bytes: row k = k game levels off, the levels 0 4 9 13 18 22 27 31 of the nine-bit colours), UpTab (one level
+up): the same visible sequence as the original's 3-bit steps. The title's colour cycle starts at colour 0 = $000 (established on the original: $49, $92, ... $1FF every fourth frame, no
+carry between the fields) and is one level more per channel per step (TitleCycleColours); its stop (blue at its top level) is the original's.
+
+DIRTY MARKING. The first write that changes a palette in a frame calls PalDirty at once (83 units; a refusal sets the palette's bit in BgPalPend and BgPalFlush (end of every
+FrameEffectStep) asks again each frame).
+
+FrameEffectStep (ENGINE.md step 7) = the original's FrameInterrupt first call, OverlayEntry1 of the overlay in bank $6C: it runs that overlay's EffectStep. BgPalCtx picks it:
+0 RunScriptSlotsByPause (every stage overlay; the default after boot), 2 EffectStep00C5, 3 EffectStep14E1 (sectors 14E1, 1551, 1781), 4 EffectStep1531, 5 EndingEffectEntry
+(ending overlays 1E65 20C0 224F 23FA), 6-16 the unreachable census overlays' EffectStep copies. BgPalSetVideoOverlay (A = sector low, X = sector high) chooses from the
+sector of the overlay the loader read into bank $6C.
+
+CAMERA REGIONS (room2_region.s moves BgRoom+BgrPceToSnes to the map of the camera's key; 4 rooms): BgPalRoomEnter sees the new map address with the same region table
+(BgPalRegSrc) and moves the colours: each background entry's colour is read through the old map and written through the new one (MapSnap, MapRelay). An entry the old map
+did not draw but the new one does keeps what the new place held: the colours of the not-yet-seen part of a region room are NOT supplied (see section 4).
+
+==================================================================================================================
+2. INTERFACE (all `CALL`, D = $3000, 8-bit; A X Y kept unless stated). The colour number is in zTemp08 (low) / zTemp09 (bit 0 set: sprite), a colour in zTemp0A / zTemp0B.
+==================================================================================================================
+ColourReadPalette / ColourWritePalette (the 16 colours of the palette starting at that number <-> SavedColoursLo, 16 SNES words), ColourSet (one colour), ColourFadeBuffer (one step
+down of SavedColoursLo), ColourFadeSlotBuffer (the same on ScriptSlotKind+64), ColourShadeWord (zTemp06 levels off the colour zTemp0A/0B), ColourReadPaletteWork /
+ColourWritePaletteWork (A = the palette's first colour number; PaletteWork: the title's rotation), ColourReadSlotPalette / ColourWriteSlotPalette (ScriptSlotKind+64),
+ColourSaveBackground / ColourSaveSprites / ColourRestoreBackground / ColourRestoreSprites (the flash: CGRAM 0-127 and ObjPalWork 128-255), ColourSaveAll / ColourRestoreAll (kinds 6
+and 7), ColourFadeSaved (A 0 all, 1 without the game's sprite palette 5: the file menu and the continue screen), TitleCycleColours (colour 0 one level up, to colours 0 / $10 / $20, the
+new colour in zTemp00/01), LoadPackedPalette, B, C, 14E1, 1531 (`@db caller`: entry zTemp00/01 the list, Y the place; the list entry: the first colour's number, the pointer to the block;
+the block: a count byte and count + 1 rows of eight SNES words), BiosExColorcmd (the old card's tables, SNES words).
+Engine-side: FrameEffectStep, BgPalSetVideoOverlay, BgPalSetEffectStep (A = context), BgPalRoomEnter, BgPalMapSet / BgPalMapPalettes (zTemp00-02 = 24-bit address), BgPalMapIdentity,
+BgPalHudInit (copies BgPalHudTab and writes ObjPalWork's HUD colours to their CGRAM entries), BgPalHudOff, BgPalFlush. State others read (bg_pal.inc): ObjPalWork, BgPalObjChg.
+
+==================================================================================================================
+3. NEEDS (shared-file changes)
+==================================================================================================================
+Build: before assembling snes/engine run `python3 tools/snes/engine/bg_pal_build.py` (needs build/rondo/disc/track02.bin and build/snes/engine/hud/hud.json; about 1 second) and
+-I build/snes/engine/bg_pal on the engine files' ca65 include path (bg_pal_levels.inc is new). bg_load's BgEnsureRoom calls BgPalRoomEnter; the overlay loader BgPalSetVideoOverlay;
+hud_'s HudInit BgPalHudInit / BgPalHudOff. menu_: BgPalMenuOn ($40:5009 = MenuVars + mvOn) and BgPalMenuPal ($40:5010 = MenuVars + mvPalMap) are in bg_pal.inc as numbers.
+
+==================================================================================================================
+4. OPEN (what the model leaves; nothing decided against a ruling)
+==================================================================================================================
+1. A scene whose place map folds several of the game's palettes onto one SNES palette cannot keep them apart: reads return what was last written to the shared place. The room
+   converter packs written entries apart (writers.py) and scenepic_build's tables are identity for palettes 0-7. OBSERVED: after the title's first set is loaded (about frame 244) the
+   16 bytes at $40:5010 (mvPalMap) hold 60 00 61 00 00 00 20 00 00 04 06 FF.. instead of the scene's table (00 01 .. 07 04 05 06 FF..): the loader's table is wrong (scenepic_core
+   LoadPalettes: `spPal` is set to the staging address after the first fetch; a second load of the same set would fetch from it as if it were the MSU item: not confirmed). With the
+   garbage table palettes 1, 3, 4, 5, 7 and 8 land on SNES palette 0. With the table the build made (checked by forcing it) the Konami logo shows its real colours.
+2. Camera regions: see section 1 (the colours of entries a region first shows are not supplied; fix: the region maps carry the slots' colours, a build change).
+3. The room's colours at a door come from bg_load's start colours of the room (the dumped play colours); a script's fade or flash state does not carry across rooms (the original's
+   colour chip did). A stage start's lists write the real colours at once.
+4. Rooms packed into more than 8 palettes (bg_load OPEN 1): places past SNES palette 7 are dropped.
+5. FrameEffectStep's default for every stage overlay is RunScriptSlotsByPause as the converters wrote it; the other stage overlays' own EffectFade/EffectColour copies are reached
+   only if a converter's kind table names them.
+6. Raster effects 8, 14, 23, 25, 29 (sprite colours flattened below a line) are bg_raster's and use the CGRAM shadow and ObjPalSlot.

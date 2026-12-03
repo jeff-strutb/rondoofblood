@@ -1,0 +1,1 @@
+VecSoundCommand: starts a sound effect or song by number (the flash's end plays $71) in the sound driver

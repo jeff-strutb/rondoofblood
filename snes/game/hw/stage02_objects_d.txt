@@ -1,0 +1,5 @@
+VecSoundCommand: plays the sound effect or music numbered in A (sound driver)
+BiosCdFade: fades the CD music out over the time in A (CD audio)
+CopyEightWordsToVram051B: (not converted) copies the eight words at (zTemp08) to row Y of the water's tiles in video memory, so the water's tiles are drawn
+MergeEightWordsToVram051B: (not converted) merges the eight words at (zTemp08) over row Y of the water's top tiles in video memory (each word read first, then written back), so the water surface is drawn
+DrawWaterTiles051B_BankMapping: (bank mapping, not converted) maps the bank $14 above the RAM base so that zTemp08-09 reach the water's tiles round its three loops (MPR4 put back after); the tile data for CopyEightWordsToVram051B and MergeEightWordsToVram051B is theirs to reach

@@ -1,0 +1,3 @@
+SaveAndMapStageBanksLong: saves the CPU's bank mapping and maps the stage's tile banks in for the blend (bank mapping)
+RestoreStageBanksLong: puts the saved bank mapping back after the blend (bank mapping)
+VecSoundCommand: sends a command to the sound driver (the extra-life jingle)

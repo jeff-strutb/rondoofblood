@@ -1,0 +1,109 @@
+vlist: the video list channels (the eight list channels of the original, their VRAM lists and copy lists)
+Files: snes/engine/vlist_run.s (the channel runner, the program interpreter, every original name), snes/engine/vlist.inc (formats, variables), build products stubs
+vlist_dNNN.s / vlist_iNNN.s / vlist_top.s (generated), tools/snes/engine/vlist_build.py (the build tool), this file. Build products: build/snes/engine/vlist/.
+SA-1 code, game conventions (CALL Name, D = $3000, M = X = 1). Assembled clean through gamegen's wrapper + ca65 (build/snes/engine/vlist/t/asm.py); nothing was run (rules):
+every cost and behaviour below is from reading the code and the original, not from a run.
+
+==================================================================================================================
+1. WHAT IT IS AND HOW IT WORKS
+==================================================================================================================
+The original's channel (state ListChannelKind/List/Place/Hold and ListWord, started by StartListChannelKind1/2/3 with a list number) each frame, by its kind:
+  1  plays a SEQUENCE: pairs (hold, VRAM list number) from the overlay's table at the word $9800 points at, until $FF (the channel is freed) or $FE (the channel's own list runs, then
+     the channel is freed: the original falls into the "any other kind" path with A = $FE); each step waits `hold` frames (Hold counts down one a frame) and runs its VRAM list.
+  3  steps a COPY LIST: a table of copy lists by list number; commands: 0 n (hold n frames), 1 (a copy inside the video memory, source and destination packed in 5 bytes),
+     2 (start the list over, in the same frame), >= 3 (a copy, 6 bytes), >= $80 (end: the channel is freed). Every command up to a hold runs in the SAME frame. Copies move
+     words of video memory to video memory: they are the background's tile animation (waves, torches, the conveyor, the clock tower's gears). zPaused bit 0 stops kind 3.
+  other  one VRAM list (VramListFromIndex: a list number below $80 from the overlay's table at $9802, from $80 the overlay's own second table), then the channel is freed.
+Natively all three are the same state machine on SNES-native data (vlist_run.s; the 23 copy names RunListChannelXXXX are entries that pick the profile by their stage id).
+ListWord holds the program's byte OFFSET, not a pointer. Hold, Place and the free are exactly the original's.
+
+Build time (tools/snes/engine/vlist_build.py): for every stage id (13 normal, 11 second-route), both characters, every room of bg_load's products (834), the tool
+ - reads the overlay's own tables from the disc (disc.py replays the loads; the table addresses are operands of the overlay's code: $9800/$9802, the copy table's operand in the
+   kind-3 block, video.second_table), runs every VRAM list as video.py (the game's interpreter), runs every copy list command by command on a copy of the room's video-memory
+   model (the section's start state, as room.py converts it), and converts what they write:
+     tile writes  (pattern words $1100 and up of a tile the room's screens use): the room's translation table (BgrXlat) gives every SNES tile the tile's (palette, tile) words
+                  map to; the pattern is redrawn in the room's SNES palette of that word (the palette map BgrPceToSnes; an entry the SNES palette does not hold takes the position of
+                  the same colour, else is transparent: counted below). One LOAD record each: SNES VRAM word address (tile number * 16, BgrVramTiles 0) and 32 bytes.
+     map writes   (words below $1000: the 64 x 64 background table): MAP records, the table cell and the PC Engine words; bg_map translates them (the room's table) and keeps TerrainMap.
+     sprite cells (a VRAM list entry that writes words no screen of the room draws and a sprite frame names): left to the sprite subsystem: the run time gives EVERY list number it
+                  runs to ObjLoadList (obj_NOTES N3), whose own tool converted them.
+ - copy lists keep their structure (holds, restart, end). A copy list is built for a room only where its source words are all set in the section's video model (a list the section
+   never loads the frames for is not that section's). VRAM lists that are a section's own start list are not rebuilt (the room is made from that state) unless a sequence names them.
+ - writes build/snes/engine/vlist/ (section 3).
+Run time per frame (FrameRunListChannels, called by the kernel's step 8): the pending programs first (VRAM-list programs a refused record left; each is tied to the room it was made for),
+then channel 7 down to 0. The overlay comes from bg_pal's context (BgPalCtx: 0 a stage overlay, by zStage and VlStageProf; 2 the title scene's (00C5); 3 and 4 the front-end overlays
+14E1/1531: the game's converted RunListChannel14E1/1531 are called; 5 the ending: the converted RunListChannels0111). A LOAD record is `CALL VqAdd` (queue 0, charged to the blank's
+budget); a refused one stops the program and is tried again at the next blank (kind 3: ListWord keeps the offset; a VRAM list: the pending list). Nothing touches the PPU.
+
+==================================================================================================================
+2. FORMATS (vlist.inc says the same as assembler names)
+==================================================================================================================
+Profile record (VlProf + 24 * profile; VlStageProf[stage id] = profile + 1, $00 none; the scene overlays 00C5 and 0111 follow the stages: VL_PROF_00C5, VL_PROF_0111 in gen.inc):
+  +0 ptr3 sequences (byte count, count x ptr3 to the (hold, list) pairs)  +3/+6 ptr3 rooms of character 0/1  +9/+12 ptr3 32-byte masks of the VRAM lists that write pattern words (kept, unused:
+  ObjLoadList takes every number)  +15 ptr3 handles (word count, then (word the original's list address, byte list number): VramListRun)  +18 word stage id  +20..23 spare.
+Rooms: byte steps, byte entries, steps x entries ptr3 of room records (index step * entries + entry; BgRoom's BgrStep, BgrEntry, BgrCharacter pick it).
+Room record: byte ncopy, byte nvram, ncopy x ptr3 (copy list programs by list number), nvram x (byte VRAM list number, ptr3 program). 285 distinct records (identical ones shared).
+Program ops: $00 n HOLD | $01 dst(2) distance(2) length(2) LOAD: one queue record, the 32 bytes at program start + distance (same bank; a program and the tiles it loads are in one unit) |
+  $02 RESTART | $03 cell(2) count(1) words MAP | $80 END. Variables: BW-RAM $42:2600-$267F (vlist.inc).
+
+==================================================================================================================
+3. DATA (tools/snes/engine/vlist_build.py over the whole game, 35 s with bg_load's products built; report build/snes/engine/vlist/report.txt)
+==================================================================================================================
+ 26 data units vlist_d000..d025: 750,905 bytes (each at most 30,000: one ROM bank each), 71,653 tile LOAD records (32 bytes each, shared where equal inside a unit) and 15,986 MAP
+ records; index text vlist_i000.s 26,479 bytes of .faraddr/.byte tables (sequences, handles, masks, room tables and 285 room records), vlist_top.s (profile table 24 x 26 = 624 bytes
+ and VlStageProf 256), code about 2.4 KB (vlist_run.s). About 28 ROM banks of 32 KB in the 8 MB map; no MSU data. animated.json (not ROM): per stage and character, the PC Engine
+ tiles a list rewrites and the (palette, index) entries their patterns use (for NEEDS 5).
+ Totals with the screen on or off: where the lists are, by stage (list: rooms with a program, tile loads, map ops, the most records between two holds), from report.txt:
+ copy lists: stage 04 #0 98 rooms/900/6, #1 98/2688/12; 05 #0 66/2010/20 (the waving backdrop); 06 #0 74/520/7; 0B #0-7 and 0C #0-7 3 records; 0E #1 74/8288/20, #2 74/3708/28, #3-18 2 records
+ (gears and water: 19 lists); 0E #0 2; second route 85 #0 8, 8C #0-7 3. Lists with no tile of the room in them are programs of holds only (shared).
+
+==================================================================================================================
+4. NEEDS (changes to shared files; exact text)
+==================================================================================================================
+1. snes/game/map.d/outside.map (or the engine map): reserve BW-RAM $42:2600-$42:267F (128 bytes, VL_VARS in vlist.inc; the module makes them itself at the first call, magic word at +$7E).
+2. build (tools/snes/build.py / gamebuild.py): after tools/snes/engine/bg_load_build.py run `python3 tools/snes/engine/vlist_build.py` (needs build/rondo/disc/track02.bin and
+   build/snes/engine/bg_load/ products; about 35 s; writes build/snes/engine/vlist/ and the stubs snes/engine/vlist_dNNN.s, vlist_iNNN.s, vlist_top.s) and add
+   `-I build/snes/engine/vlist` to the engine files' ca65 include path (the stubs include dNNN.inc, iNNN.s, top.inc by plain name; vlist_run.s includes gen.inc).
+   gamebuild.engine_sources: vlist_d*.s units are up to 30,000 bytes: pack each so it fits one bank (first-fit by size does this).
+3. The loader that reads an overlay into bank $6C calls `CALL BgPalSetVideoOverlay` (bg_pal NEEDS 4): FrameRunListChannels reads BgPalCtx to know the overlay. Without it every
+   frame is treated as a stage overlay (right for the stages, wrong in the title and ending scenes).
+4. bg_map NEEDS 1 (FrameMapFlush after FrameRunListChannels in kernel_sa1_frame.s) is needed for the MAP records to reach the screen.
+5. bg_load_build.py / room.py (the room's tiles and palettes are made without knowing what the lists animate): to make the animation exact, room.convert must (a) give every PC Engine
+   tile listed in build/snes/engine/vlist/animated.json for the stage and character its own SNES tile (never merged with an equal-pixel tile: 6 copy and 241 list tile pairs share a SNES
+   tile whose new content differs: both are written, the last wins), and (b) pack the (palette, index) entries of that file into the room's SNES palettes (today the frames use
+   entries the room's palette lacks: 10,006 pixel entries in copy lists and 53,989 in lists end up transparent, 518 and 6,024 were rescued by colour). Until then the animation shows
+   with those pixels missing. vlist_build.py reads bg_load's products as they are, so it must run after any change to them.
+6. obj: ObjLoadList exists and is called with A = every list number (obj_NOTES N3): nothing to change.
+
+==================================================================================================================
+5. OPEN (the rulings do not settle; nothing decided against a ruling)
+==================================================================================================================
+1. STEPS OVER THE BLANK. A step is every record between two holds (copy lists) or the whole list (kind 1/2). At 92 units a 32-byte record and 5,193 units after the fixed part, 56 records
+   fit a blank. Over that, with the display on: stage 04 list 135 (485 records), 06 list 108 (58), 06 list 132 (177), 06 list 133 (125), 07 list 108 (75), 09 list 131 (583),
+   0A list 132 (237), second-route 83 list 108 (57). All are VRAM lists (stage tile-set changes, not animations): the run time keeps one step per frame in the sense that a refused
+   record leaves the REST of the list pending (VlPendAdd, 4 places) and sends it in the next blanks, in order; the bulk path (screen off) is not used by these lists. Every copy-list step is
+   within 28 records (stage 0E list 2) = 2,576 units: no copy list is over. (The tool lists them in report.txt: "steps over the blank's budget".)
+2. Sprite entries. A list entry that writes pattern words that a sprite frame names and no screen of the room draws is left to the sprite subsystem; an entry on the room's own tiles is
+   background even if a frame also names them (kinds.py's rule). 101,554 such entry-room pairs are left to obj.
+3. VRAM lists that no channel starts in the original (the tool converts the superset: every list of the overlay's two tables except the sections' start lists, and not the second-table
+   entries that are copy lists) cost ROM only; which are run is the game's data (stream records, scripts).
+4. Scene overlays. 00C5 (title/boot scene) and 0111 (ending scene) have sequences, handles and the sprite hand-off; a scene has no room, so their background tile and table writes
+   (title pictures, ending tile animation) have NO native data here; ListChannelVramCopy (the kind-3 copy of the converted front-end runners: 0111, 14E1, 1531, 1551) is a return, and
+   the overlays 14E1, 1531, 1551, 1781 have no tables built at all (VramListRun14E1/1531 return at once). Those pictures are menu_'s scene tiles; a map from the copy's source/destination
+   to menu_'s tiles is needed (an interface the rulings do not give).
+5. The census overlays 0441, 0651, 1231, 1A31, 1B91, 1CF1, 25F7 (converted by the game, tables undefined, sectors no scene loads) and the stage overlays 0CA1 (stage $87) and 1401
+   (stage $8C), which have no HWROUTINES name, are not entries here; FrameRunListChannels runs stages $87 and $8C by zStage through the same data.
+6. VramListRun's Y (the place in the list) is taken as the list's start; zProduct1/2 is a handle searched in the profile's table (a list address nothing in the table names runs nothing).
+7. SaveVramToRam does nothing: StageVramCopy ($42:0300) is read by no routine of snes/game or asm/rondo (grep), and the video memory words it copied are sprite cells (obj_).
+8. A kind-3 or kind-1 channel in a room with no program (no room loaded, a list the section has no frames for) is freed at its first step instead of looping on garbage.
+9. Rooms that need more than 8 palettes (bg_load OPEN 1): a palette number over 7 in a translation word is used as given when matching positions; tiles of those palettes may not show.
+
+==================================================================================================================
+6. DONE / NOT DONE by routine name
+==================================================================================================================
+DONE (49 of the area's HWROUTINES names + 5 halves from snes/game/hw): RunListChannel{00C5 0251 0511 05C1 0721 07D1 0881 0931 09E1 0A91 0B41 0BF1 0D51 0E01 0EB1 0F61 1011 10C1 1171 12D1 1611
+ 16C1 18D1} (23), VramListRun VramListRun0111 VramListRun14E1 VramListRun1531, VramCommands{Fetch Repeat Pairs Address AddressAdd}{"" 0111 14E1 1531} (20), SaveVramToRam,
+ FrameRunListChannels; from the hw files: VramCommandsNext{"" 0111 14E1 1531} (4, same return as the others), ListChannelVramCopy (a return, OPEN 4).
+ Of these the bodies that do work are RunListChannel* (the state machine), FrameRunListChannels, VramListRun and VramListRun0111 (handle lookup, list run); VramListRun14E1/1531,
+ VramCommands*, SaveVramToRam and ListChannelVramCopy are returns, as explained in OPEN.
+NOT DONE: tile-animation data for scenes (OPEN 4); exact palettes for the animated frames (NEEDS 5).

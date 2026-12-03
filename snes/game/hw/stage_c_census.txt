@@ -1,0 +1,45 @@
+; stage_c_census.s: the hardware names it leaves as CALL, and what they do for the game. A line marked (not converted) is a routine
+; of the original this file does not convert (it only drives the video chip); (split off X) is the hardware half of a routine
+; converted here, named by the converter.
+; Open points, not names: (1) the demo recorder's buffer (DemoPadBuffer3CD, $A000-$DFFF, RAM bank $40 above zRamBaseBank mapped by
+; TAM) and zScriptPtr's words keep the original's addresses; the SNES buffer is not decided. (2) StageUnpackList3CD's packed lists
+; name their targets as the original's addresses ($7E41, $7D11 ...: the save work area and base RAM) and ProbeTile3CD reads through a
+; pointer into SaveBuffer's page ($7D00 up); the native address of those areas is not decided. (3) StageLevelRecords3CD's stream
+; pointers ($AF4B ...) point into another overlay's data: LevelStreamBank is not set by StageLevelStart3CD.
+
+BiosCdFade: the System Card's CD fade: fades the CD audio out or in (A the type)
+BiosCdPause: the System Card's CD pause: pauses the CD audio track; the stage retries it until the card answers zero
+VecSoundCommand: the kernel's sound hook: A a sound or music command for the sound driver
+VecStopSound: stops the sound driver's music and effects
+VecCdPlayAgain: the kernel's piece that starts the stage's CD track again
+VecSelectVramReadAddress: selects the video chip's VRAM read-address register
+VecSelectVramWriteAddress: selects the video chip's VRAM write-address register
+VecSelectVramData: selects the video chip's VRAM data port
+MapOverlayBanks5And6: maps the player program's two banks at $A000 and $C000 (bank mapping)
+MapOverlayBank7: maps the stage overlay's bank 7 at $A000 (bank mapping)
+MapStageBanks: maps the stage's banks into the CPU's windows (bank mapping)
+AndVramData: ANDs a mask (X low, Y high bytes) into the VRAM word at the video chip's address
+OrVramData: ORs a mask (X low, Y high bytes) into the VRAM word at the video chip's address
+SetVramAddressXY: points the video chip's VRAM addresses at the word in X and Y
+SetVramAddresses3CD: (not converted) points the video chip's VRAM read and write addresses at the word in X and Y
+SetVramWriteAddress3CD: (not converted) points the video chip's VRAM write address at the word in X and Y and selects its data port
+StageClearWords3CD: (not converted) clears A rows of 64 VRAM words from the address in X and Y
+StageDrawDigit3CD: (not converted) draws the digit in A into the display's tiles in VRAM at the place in X
+StageDigitAddress3CD: (not converted) points the video chip at the display place zTemp04 names (its VRAM address from a table of words at $8D09)
+StageClearBitRows3CD: (not converted) clears one bit of four VRAM words for the map entry zTemp0F names (masks at $90E5 and $90ED)
+ClearBitRowsFour3CD: (not converted) runs StageClearBitRows3CD four times
+StageEntryB3CD: (not converted) a jump to $0000, the video chip's register page: no code is there, the build has no routine at this entry
+ClearVramRows031F: (not converted) clears A rows of 64 VRAM words from the address in X and Y (the 031D program's copy)
+SetVramAddresses031F: points the video chip's VRAM read and write addresses at the word in X and Y (the 031D program's copy)
+StageOpeningWriteRow152D: writes the faded row's buffer back into VRAM (the 152D copy's bytes the opening's fade runs on into)
+MapDemoBuffer3CD: (split off DemoStart3CD) bank mapping: maps the RAM bank $40 above zRamBaseBank at $A000 (A the bank plus the add) for the demo recorder's buffer
+MapDemoBuffers3CD: (split off DemoStep3CD) bank mapping: maps the RAM banks $40 and $41 above zRamBaseBank at $A000 and $C000 for the demo recorder's buffer
+MapOverlayBanks8And9: (split off StageOverlayFrame3CD) bank mapping: maps the RAM banks 8 and 9 above zRamBaseBank at $A000 and $C000 for the object loop
+StageRowRead3CD: (split off StageOpeningCopyRow3CD) reads the 64 VRAM words of the row at zTemp10-11 into the buffer at OBJ_HITBOX_DX+80, X 0 after
+TallyRevealWrite3CD: (split off TallyReveal3CD) writes 16 words of the glyph at zTemp10-11 into VRAM at the address in X and Y
+TallyRevealWrite031F: (split off TallyReveal031F) writes 16 words of the glyph at zTemp10-11 into VRAM at the address in X and Y
+TallyCellWrite3CD: (split off TallyCell3CD) writes the cell's eight glyph rows (zTemp10-11) into the byte of the VRAM word the video chip is pointed at, the other byte written back as it was (zTemp01 bit 0 picks the byte)
+TallyCellWrite031F: (split off TallyCell031F) as TallyCellWrite3CD
+StageMarkCell3CD: (split off StageMapDebugPage3CD) marks the map cell Y on the screen: 16 VRAM words of $55AA at the cell's place (Y times 8, high byte ORed with zTemp02)
+StageProbePointLists3CD: (data, not in any disc image) the table at $D756 under MPR6 that StageProbePoints3CD and StageProbeAgain3CD read: a pointer a list to four pairs of X and Y offsets; the disc's loads never put it there, so it is not written out
+ProbeTileRead3CD: (split off ProbeTile3CD) reads the map word at the VRAM address zTemp05 (low), zTemp07 (high): zTemp08 its low byte, zTemp09 its high byte's low three bits, A the latter

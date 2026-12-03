@@ -1,0 +1,22 @@
+FileMenuEraseStartRow: sets the video chip's write address to the text row of the slot being erased (Y the row index doubled: the word at TextRowAddresses+6+Y, $A894 of the menu overlay) and writes eight blank tiles ($10FF) there; Y kept, X ends 0
+DrawSlotMarkAddress: points the video chip's write address at the place of the selected slot's mark number ($02C4) and selects its data port, for WriteHexByteTiles; A, X, Y kept
+DrawSlotRecordAddress: points the video chip's write address at the record score line ($0556) and selects its data port, for WriteHexByteTiles and WriteDimHexByte; A, X, Y kept
+DrawEntryPlace: Y the record entry doubled: points the video chip's write address at the place of that entry's name (the word at EntryPlaces+Y, $BA2F of the menu overlay) and selects its data port; X, Y kept
+DrawEntryTiles: writes the twelve tiles of a record entry's name to the video memory: for Y from 0 to 11 the byte (zTemp00),Y is the low byte and X the high byte (the palette); the string is in the CALLER's data bank (file_menu.s's EntryNameData); A the last tile, Y $0C, Z and C set, N clear, X kept
+MapMenuOverlayBank: maps the RAM bank in A at $A000 (TAM #$20): the file menu's second overlay (the base bank plus 7); the cartridge holds that code, so the game only chooses the bank; A, X, Y kept
+FileMenuBlankFirstRow: sets the video chip's write address to $1100 and writes sixteen blank words (the screen's first row of the file menu)
+DrawChosenItemDigit: draws MenuChosenItem as a digit tile at the screen place $01C7 (not converted: video writes)
+DrawSlotScore: draws the selected slot's total score, six digits, at the screen place $01D4 (not converted: video writes)
+WriteDimHexByte: writes a byte as two digit tiles in palette 6 to the video memory (not converted: video writes)
+VecResetGameState: wipes the game state and waits for the vertical blank with the display off
+VecBackupRead: reads the backup memory's file; the answer in A (0 read, 1 not formatted, 2 no file, other bad)
+VecBackupWrite: writes the backup memory's file from SaveBuffer; the answer in A (0 written, 1 no room)
+VecBackupFormat: formats the backup memory
+VecCdPlayRepeat: starts the CD audio track in A, repeating
+VecCdPlayOnce: starts the CD audio track in A once
+BiosCdPause: pauses the CD audio
+BiosCdFade: fades the CD audio out over the frames in A
+VecSoundCommand: sends the command in A to the sound driver (the menu's sounds)
+VecClearObject, VecStartListChannel0Kind2, VecStartListChannelKind2, VecStartListChannelKind3, VecStartScriptSlot0Kind1, VecStepObjectFrames, VecApplyVelocity, VecScaleBySine, VecNextRandom: kernel routines of other files (CALL)
+DrawSlotName, DrawSlotPercent, BlankTextRow, RecolorTextRun, DrawSlotDetails, DrawCursorRowDigit, DrawSelectedFileDigit, WriteHexByteTiles, DrawGlyphText: drawing routines of snes/game/file_select.s and glyph_text.s (CALL; see hw/file_select.txt)
+MISSING STATE: MenuBlocked[1]

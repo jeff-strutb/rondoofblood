@@ -1,0 +1,9 @@
+VecSoundCommand: plays the sound effect or music cue numbered in A (sound driver)
+BlockDrawTiles0D53: writes two background tile words ($01CF and $017E) to the map at the video address the falling block's number names, so the block's landing shows in the background (not converted)
+RestoreBank3At8000_0D5A: puts the bank three above zRamBaseBank back at $8000 (MPR4) after a bank-four object routine ran (bank mapping) (not converted)
+MapBank9AtC000_0D5A: puts bank 9 (above zRamBaseBank) back at $C000, the game code the stage 08 object routines run from (bank mapping) (not converted)
+ActByState284InBank19_0D5AMapBank: the routine's own inline TAM: maps bank $19 above zRamBaseBank at $C000 so ActByState0D2D_284 can run
+RunBlockInBank4_0D5AMapBank: the routine's own inline TAM: maps the bank four above zRamBaseBank at $8000 (MPR4) so the falling-block routine BlockByState0D53 can run
+RunCarrierInBank4_0D5AMapBank: the routine's own inline TAM: maps the bank four above zRamBaseBank at $8000 (MPR4) so the carrier routine CarrierByState0D52 can run
+RunPlatformInBank4_0D5AMapBank: the routine's own inline TAM: maps the bank four above zRamBaseBank at $8000 (MPR4) so the platform routine PlatformByState0D53 can run
+RunLiftRoomInBank4_0D5AMapBank: the routine's own inline TAM: maps the bank four above zRamBaseBank at $8000 (MPR4) so the lift-room set-up routine SetUpLiftRoom0D52 can run

@@ -1,0 +1,6 @@
+EndingLoadAdpcmBank: loads one of four banks of the ending's sound (zTemp00, 0 to 3) from the ADPCM memory into the RAM banks the ending's scenery uses: maps the two RAM banks, sets the ADPCM address and the length, and waits for the read (the original's ad_read)
+VecCdPlayOnce: plays the CD audio track A once (the ending's music)
+VecResetGameState: wipes the game's state with the display off and waits for the vertical blank (EndingBegin, EndingBegin1E61)
+VecStepObjectFrames: steps an object's animation along the list at zTemp10/11 (kernel); EndingFrameList hands it a pointer into EndingListData of the ending's bank: it must be `@db caller` (reads the list in the caller's data bank)
+EffectFlash0111: the palette flash effect handler at 6C:856F, jumped to by EndingEffectStep for a paused ending (asm/rondo/menu/effect_slots_census.s)
+UNRESOLVED DATA (names used as the original's, no @disc, the overlay's tables are not read by any converted routine's file): EndingFadeLists (the fade lists a negative list number picks, 6C:9442), FadePointer and OverlayEffectFadeLists (the word at 6C:9402 that points to the positive numbers' fade lists), EndingScripts1E61 (the script pointers of the overlay at sector 1E61, not on any loaded scene)

@@ -1,0 +1,2 @@
+VecSoundCommand: starts a sound effect by number (the hit's $62, the held and slowed hits' $12 and $24, the throw's $63, the throw's landing $02) in the sound driver
+RichterHurtLandSound: the sound it plays ($4A) goes through VecSoundCommand (the sound driver); its other work, slots 1 and 2 to kind 4, is converted

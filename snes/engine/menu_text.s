@@ -1,0 +1,422 @@
+; The file select's, file menu's and name entry's text and digit drawing (the hardware halves of snes/game/file_select.s, file_menu.s, name_entry.s:
+; hw/file_select.txt, hw/file_menu.txt, hw/name_entry.txt), natively: entries are written to the scene's map shadow (menu_core.s: MenuCursor, MenuPutCell,
+; MenuSetLow ...) and sent by MenuFrame. The original's "set the video write address, then write words" is "put the map cursor on a cell, then put
+; entries": the cell is (row, column) of the scene's map, converted from the original's place by tools/snes/engine/menu_tables.py or here at assembly time.
+; SA-1 code, CONVENTIONS entry/exit (D $3000, M = X = 1).
+
+.p816
+.include "menu_b_defs.inc"
+
+.export WriteLowDigitTile, WriteHexByteTiles, WriteDimHexByte
+.export DrawSlotDetails, DrawSlotContinuesAndFace
+.export DrawSlotName, DrawSlotPercent, BlankTextRow, RecolorTextRun
+.export FileMenuEraseStartRow, DrawSlotMarkAddress, DrawSlotRecordAddress, DrawEntryPlace, DrawEntryTiles
+.export MapMenuOverlayBank, FileMenuBlankFirstRow
+.export NameTypeCharacterDraw, ShowNameCursorDraw, NameBackspaceDraw
+
+.segment "CODE"
+.a8
+.i8
+
+.include "menu_t_slots.inc"
+.include "menu_t_entries.inc"
+
+; ---- digits ----
+
+; (WriteDigitTile, DrawSelectedFileDigit, DrawCursorRowDigit, DrawChosenItemDigit and DrawSlotScore are hud_digits.s's: HWROUTINES lists them under hud_)
+; This file's own copy of the digit tile write, not exported:
+; WHAT IT DOES: Writes one digit tile at the map cursor: tile $10 over the digit, palette 1 ($11 high byte), and moves the cursor on.
+; Entry: A the digit. Exit: A the value ORed with $10, X and Y kept.
+DigitTile:
+.a8
+.i8
+    ora #$10
+    phx
+    ldx #$11
+    CALL MenuPutCell
+    plx
+    rts
+
+; @original WriteLowDigitTile 6F:A979
+; Writes the low nibble of A as a digit tile. Entry: A. Exit: as WriteDigitTile.
+WriteLowDigitTile:
+.a8
+.i8
+    and #$0F
+    bra DigitTile
+
+; @original WriteHexByteTiles 6F:A971
+; WHAT IT DOES: Writes a byte as two hex digit tiles, high digit first. Entry: A the byte. Exit: A the low digit's tile, X and Y kept.
+WriteHexByteTiles:
+.a8
+.i8
+    pha
+    lsr a
+    lsr a
+    lsr a
+    lsr a
+    jsr DigitTile
+    pla
+    bra WriteLowDigitTile
+
+; @original WriteDimHexByte 6F:ACEF
+; WHAT IT DOES: Writes a byte as two digit tiles in palette 6 ($61 high byte). Entry: A the byte. Exit: A the low digit's tile, X and Y kept.
+WriteDimHexByte:
+.a8
+.i8
+    pha
+    lsr a
+    lsr a
+    lsr a
+    lsr a
+    jsr @tile
+    pla
+    and #$0F
+@tile:
+    ora #$10
+    phx
+    ldx #$61
+    CALL MenuPutCell
+    plx
+    rts
+
+; ---- the file select's digits ----
+
+; @original DrawSlotDetails 6F:A953
+; WHAT IT DOES: Draws the selected slot's continues and face (DrawSlotContinuesAndFace) and its score total at the place $022E.
+DrawSlotDetails:
+.a8
+.i8
+    jsr DrawSlotContinuesAndFace
+    CELL $022E
+ScoreDigits:
+    ldy zSaveSlot
+    ldx SlotOffsets,y
+    lda f:SaveScoreTotal+2,x
+    jsr WriteHexByteTiles
+    lda f:SaveScoreTotal+1,x
+    jsr WriteHexByteTiles
+    lda f:SaveScoreTotal,x
+    jmp WriteHexByteTiles
+
+; @original DrawSlotContinuesAndFace 6F:A983
+; WHAT IT DOES: Writes the chosen slot's continues left (two digits, from its bytes $1D and $1E) at the place $06AD and the character's face tile pair
+; (FaceTiles by MenuSlotProgress) at $0229, palette 1. Exit: A the second tile, X the slot, Y the table index.
+DrawSlotContinuesAndFace:
+.a8
+.i8
+    CELL $06AD
+    ldy zSaveSlot
+    ldx SlotOffsets,y
+    lda f:SaveContinues+1,x
+    jsr WriteLowDigitTile
+    lda f:SaveContinues,x
+    jsr WriteHexByteTiles
+    CELL $0229
+    ldx zSaveSlot
+    lda f:MenuSlotProgress,x
+    asl a
+    tay
+    lda FaceTiles,y
+    ldx #$11
+    CALL MenuPutCell
+    lda FaceTiles+1,y
+    ldx #$11
+    CALL MenuPutCell
+    rts
+
+; ---- the slots' text rows ----
+
+; The slot (0-2) of a text row A and the table index (row doubled): the original's repeated subtraction of 3. Entry: A the row. Exit: A the slot, Y the row doubled.
+RowToSlot:
+.a8
+.i8
+    pha
+    asl a
+    tay
+    pla
+@sub:
+    cmp #$03
+    bcc @done
+    sbc #$03
+    bra @sub
+@done:
+    rts
+
+; @original DrawSlotName 6F:A7D2
+; WHAT IT DOES: Writes the eight characters of a save slot's name (from byte 21 of its slot of SaveBuffer) as tiles with palette 1 at the row's place.
+; Entry: A the row. Exit: X kept.
+DrawSlotName:
+.a8
+.i8
+    phx
+    jsr RowToSlot
+    sta f:FB + mbT
+    CELL_TABLE TextRowCells
+    lda f:FB + mbT
+    tax
+    ldy SlotOffsets,x
+    tyx
+    ldy #$00
+@char:
+    lda f:SaveBuffer+21,x
+    phx
+    ldx #$11
+    CALL MenuPutCell
+    plx
+    inx
+    iny
+    cpy #$08
+    bne @char
+    plx
+    rts
+
+; @original DrawSlotPercent 6F:A806
+; WHAT IT DOES: Writes a save slot's completion (SlotCompletionPercent) at the row's place (PercentCells): "1" and two digits for 100, else a blank tile
+; and two digits. Entry: A the row. Exit: X kept.
+DrawSlotPercent:
+.a8
+.i8
+    phx
+    jsr RowToSlot
+    sta f:FB + mbT
+    CELL_TABLE PercentCells
+    lda f:FB + mbT
+    tay
+    CALL SlotCompletionPercent
+    lda zTemp09
+    beq @blank
+    lda #$01
+    jsr DigitTile
+    lda #$00
+    bra @hex
+@blank:
+    lda #$20
+    ldx #$11
+    CALL MenuPutCell
+    lda zTemp08
+@hex:
+    jsr WriteHexByteTiles
+    plx
+    rts
+
+; @original BlankTextRow 6F:A85D
+; WHAT IT DOES: Makes the low byte of the eight entries of a text row $3D (blank), the high byte (palette) staying. Entry: A the row. Exit: X kept.
+BlankTextRow:
+.a8
+.i8
+    phx
+    asl a
+    tay
+    CELL_TABLE TextRowCells
+    ldx #$08
+@cell:
+    lda #$3D
+    CALL MenuSetLow
+    dex
+    bne @cell
+    plx
+    rts
+
+; @original RecolorTextRun 6F:A8B2
+; WHAT IT DOES: Gives a run of the text a palette: from the place TextColorCells names on, each entry whose high nibble is not 0 has its high byte
+; replaced by TextPalettes[Y], until an entry whose high nibble is 3 ends the run (entries with high nibble 0 stay as they are).
+; Entry: A the row, Y the palette index. Exit: zBiosAl the palette byte, zBiosAh the last high byte; X kept.
+RecolorTextRun:
+.a8
+.i8
+    phx
+    pha
+    lda TextPalettes,y
+    sta zBiosAl
+    pla
+    asl a
+    tay
+    lda TextColorCells,y
+    sta f:FB + mbRow
+    lda TextColorCells+1,y
+    sta f:FB + mbCol
+@entry:
+    lda f:FB + mbCol
+    tax
+    lda f:FB + mbRow
+    CALL MenuCursor
+    CALL MenuGetCell
+    tay                             ; the low byte
+    txa
+    sta zBiosAh
+    and #$F0
+    beq @next                       ; high nibble 0: stays
+    cmp #$30
+    beq @end
+    lda f:FB + mbCol
+    tax
+    lda f:FB + mbRow
+    CALL MenuCursor
+    tya
+    ldx zBiosAl
+    CALL MenuPutCell
+@next:
+    lda f:FB + mbCol
+    inc a
+    and #((1 << MENU_PLACE_SHIFT) - 1)
+    sta f:FB + mbCol
+    bne @entry
+    lda f:FB + mbRow
+    inc a
+    sta f:FB + mbRow
+    bra @entry
+@end:
+    plx
+    rts
+
+; ---- the file menu's hardware halves (hw/file_menu.txt) ----
+
+; WHAT IT DOES: Puts the map cursor on the text row of the slot being erased (TextRowCells, the word at TextRowAddresses + 6 + Y) and writes eight blank
+; tiles ($10FF) there. Entry: Y the row index doubled (kept). Exit: X 0.
+FileMenuEraseStartRow:
+.a8
+.i8
+    CELL_TABLE TextRowCells+6
+    ldx #$08
+@cell:
+    phx
+    lda #$FF
+    ldx #$10
+    CALL MenuPutCell
+    plx
+    dex
+    bne @cell
+    rts
+
+; Puts the map cursor on the place of the selected slot's mark number ($02C4). A, X, Y kept.
+DrawSlotMarkAddress:
+.a8
+.i8
+    pha
+    phx
+    CELL $02C4
+    plx
+    pla
+    rts
+
+; Puts the map cursor on the record score line ($0556). A, X, Y kept.
+DrawSlotRecordAddress:
+.a8
+.i8
+    pha
+    phx
+    CELL $0556
+    plx
+    pla
+    rts
+
+; WHAT IT DOES: Puts the map cursor on the place of a record entry's name (EntryCells). Entry: Y the entry doubled. Exit: A changed, X, Y kept.
+DrawEntryPlace:
+.a8
+.i8
+    phx
+    CELL_TABLE EntryCells
+    plx
+    rts
+
+; WHAT IT DOES: Writes the twelve tiles of a record entry's name at the map cursor: the low bytes from the string at zTemp00/01 (in the caller's data bank), the
+; high byte X (the palette). Entry: zTemp00/01 the string, X the high byte. Exit: A the last tile, Y $0C, X kept.
+; @db caller
+DrawEntryTiles:
+.a8
+.i8
+    ldy #$00
+@tile:
+    lda (<zTemp00),y
+    CALL MenuPutCell
+    iny
+    cpy #$0C
+    bne @tile
+    rts
+
+; The file menu's overlay bank mapping half: nothing to map (the code is in the cartridge). A, X, Y kept.
+; (The saved colours' bank mapping is gone and their fade is bg_pal_core.s's ColourFadeSaved: FileMenuLeaveStep calls it.)
+MapMenuOverlayBank:
+.a8
+.i8
+    rts
+
+; WHAT IT DOES: Blanks the first tile of the file menu's tile memory: the tile $110 (sixteen zero words from the place $1100). Entry: none. Exit: A, X, Y changed.
+FileMenuBlankFirstRow:
+.a8
+.i8
+    lda #$00
+    ldx #$11
+    CALL MenuTileAt
+    lda #$00
+    ldx #$00
+    ldy #$10
+    CALL MenuTileFill
+    rts
+
+; ---- the name entry's hardware halves (hw/name_entry.txt): the name's tiles are at the place $00D0 plus the count ----
+
+; Puts the map cursor on the cell of the name's count. A, X, Y kept (the caller's).
+NameCell:
+.a8
+.i8
+    pha
+    phx
+    lda f:MenuNameLength
+    clc
+    adc #($D0 & ((1 << MENU_PLACE_SHIFT) - 1))
+    tax
+    lda #($D0 >> MENU_PLACE_SHIFT)
+    CALL MenuCursor
+    plx
+    pla
+    rts
+
+; @original NameTypeCharacter's tile write 6B:95D2
+; WHAT IT DOES: Shows the typed character at the place of the name's count: tile A, palette 1. A, X, Y and the flags kept.
+NameTypeCharacterDraw:
+.a8
+.i8
+    php
+    pha
+    phx
+    jsr NameCell
+    ldx #$11
+    CALL MenuPutCell
+    plx
+    pla
+    plp
+    rts
+
+; WHAT IT DOES: Shows the blank cursor tile ($10FF) at the place of the name's count. A, X, Y and the flags kept.
+ShowNameCursorDraw:
+.a8
+.i8
+    php
+    pha
+    phx
+    jsr NameCell
+    lda #$FF
+    ldx #$10
+    CALL MenuPutCell
+    plx
+    pla
+    plp
+    rts
+
+; WHAT IT DOES: Shows the erased tile ($113D) at the place of the name's count (not yet lowered). A, X, Y and the flags kept.
+NameBackspaceDraw:
+.a8
+.i8
+    php
+    pha
+    phx
+    jsr NameCell
+    lda #$3D
+    ldx #$11
+    CALL MenuPutCell
+    plx
+    pla
+    plp
+    rts

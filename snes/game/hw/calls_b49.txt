@@ -1,0 +1,5 @@
+VecSoundCommand: sends a sound or music command (A) to the sound driver: a sound effect, a music cue or a fade
+VecAdpcmLoad: loads the ADPCM voice A (a character's voice) from the disc into the ADPCM memory
+ExpandStageVramRunsR: expands the stage's video-RAM run lists into video memory
+MapOverlayBank7: maps the stage overlay's bank 7 into the CPU's address window (bank mapping)
+DrawGlyph0ECC: draws one text glyph of the message (BIOS font fetch, then a tile written to the video RAM by the tile place): all video (not converted)

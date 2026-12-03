@@ -1,0 +1,3 @@
+VecSoundCommand: sends a sound or music command (A) to the sound driver: a sound effect, a music cue or a fade
+MISSING STATE: PathLoopWordA0EBB[1]   ; overlay 0EBB's work byte at $3DBD (RAM): set after the path's loops
+MISSING STATE: PathLoopWordB0EBB[1]   ; overlay 0EBB's work byte at $3DBE (RAM): set after the path's loops

@@ -1,0 +1,33 @@
+menu_scene (fork C): scene pictures, title, continue screen, story-scene text, palette halves.
+Files: snes/engine/menu_pal.s, menu_title.s, menu_continue.s, menu_scene.s; tool tools/snes/engine/menu_scenes.py. All four assemble (ca65 --cpu 65816 -U, driver with call.inc, private dir build/snes/engine/menu/).
+Generated includes (the tool writes them to build/snes/engine/menu/): menu_scene_data_a.inc (Maria's letters, 1024 bytes), menu_scene_data_b.inc (text line places 12 + 12 bytes, pattern rows 2 x 640 bytes).
+
+DONE (name: how)
+- (replaced: bg_pal's TitleCycleColours, ColourReadPaletteWork / ColourWritePaletteWork and ColourReadPalette / ColourWritePalette: SNES colour words in zTemp00/01, PaletteWork and SavedColoursLo, written to EngCgram through mvPalMap; snes/engine/COLOUR_NATIVE.md.)
+- TitleTileRowsHw, TitleTileWrite: cells row 0 / row 1, column 96-97 ((tile, $31)).
+- MirrorVramBlock: the mirrored block is baked into the scene package at build time (not yet built, see NOT DONE): the handler counts its first frame and clears the object.
+- ClearVramRows, SetVramAddressXY, WriteLetterColumn, MariaLetterReveal, CopyWordsToVdc0111: on the text-tile regions (MenuTileAt ...).
+- ContinueFade (fade of the saved palette PalSaveArea, nine steps, one step down of every channel in SNES levels, bg_pal's ColourFadeSaved), ContinueShowMenu (32 cells at row 10, column 64), ContinueWaitMaria (letters written whole from MenuMariaPatterns, the tool's copy of 78:BB54).
+- Scene58/Scene5A: TextStartVramHw, TextGlyphVramAddress, TextDrawGlyph, TextPatternsCopyHw, TextGetFontHw; Scene58LoadPatternsHw, Scene5ALoadPatternsHw (five rows to place $7000).
+- No-ops by design (loading is the scene package / the SNES build): Scene02/0C/0E/58/5A/5C LoadBanksHw, Scene58StepMapHw, Scene5AStepMapHw, AttractStepMapHw, EndingLoadAdpcmBank.
+- Old System Card screen (never on the SNES): OldCardMain, OldCardSoftReset, SetBackgroundScroll, SelectVdcRegisterOldCard, DrawSprites, DrawObjectSprite, PlayCdTrack return at once.
+- Already converted in snes/game (not redefined): TitleCycle, TitlePaletteRotate, TitleTileRows, EffectVceSave/Restore/SelectSavedBank copies, EndingCommandStartList, Scene*CommandStartListAndClear, Scene58LoadPatterns, Scene5ALoadPatterns, Scene58/5A TextStart/TextPatterns. The EffectVce* callees (VceSaveAllColours, VceRestoreAllColours, VceRead/WriteSavedColours ...) are bg_pal's.
+
+NOT DONE
+- Scene packages: no scene's picture is built or loaded. menu_scenes.py has package() (writes a loader using MenuBulkAdd / VqAdd VQ_BULK / BulkSubmit from tile blobs) and dumps the front-end scenes' (4, 6) load-list pattern words (fronttiles.bin), but not their 128 x 32 map: the maps come from VRAM lists the scenes' scripts start (list channel 0 and the overlays' tables), which this model does not run yet; no tile table (MenuLut), palette map (mvPalMap) or region table (mvReg*) is produced, so MenuFrame shows nothing and every region-based routine above drops its writes until a package sets them. MenuSceneInit is not written. Story scenes, attract, ending, stage select, continue and game-over pictures: none.
+- The tile identity LUT and region table must agree with obj_cells where a region is sprite memory (the continue letters at $6E00 and the scene text at $7000-$7C00 are sprite patterns).
+
+NEEDS
+1. Build: include path -I build/snes/engine/menu (the .include of menu_scene_data_a.inc / _b.inc), and run python3 tools/snes/engine/menu_scenes.py before assembling.
+2. BW-RAM bank $40 $2000-$6FFF reserved for menu_ (lead's list), plus 1024 bytes for PalSaveArea (defaults to $40:6D00 via `.ifndef PalSaveArea` in menu_continue.s; define it once for bg_pal and menu_continue.s).
+3. MenuVars $E0-$FF are this fork's scratch (SV in the files); other menu_ files must not use them.
+4. A frame hook: CALL MenuFrame once a frame after FrameVideoSetup.
+5. kernel_sa1_*: VqAdd, BulkSubmit, PalDirty are called as VqAdd__L, BulkSubmit__L, PalDirty__L (exports of the kernel file).
+6. BiosExGetfnt, StretchLetterPlanes, TurnLetterPlanes, LetterPlace, MariaLetterStep, Scene58TextShiftGlyph / Scene5ATextShiftGlyph, StartScriptSlotKind6/7, VecStartScriptSlot0Kind1, VecClearObject are other files' routines (CALLed).
+
+OPEN
+- Region places that are sprite patterns (see NOT DONE) and which cells of the 128-wide map the title's scroll shows (MenuFrame sends the ring by scroll, the packages must set the first column).
+- ContinueFade works on PalSaveArea, SNES colours (BGR555): bg_pal's ColourSaveAll writes that area (CGRAM 0-127 then ObjPalWork) and ColourFadeSaved steps it (snes/engine/COLOUR_NATIVE.md).
+- Maria letters' ContinueWaitMaria uses its own copy of the patterns because ContinueMariaPatterns is a local label of continue_screen.s.
+
+DATA: menu_scene_data_a.inc 1024 bytes, _b.inc 24 + 1280 bytes (ROM, bank of menu_continue.s / menu_scene.s); fronttiles.bin 64 KB (build scratch only).

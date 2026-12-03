@@ -1,0 +1,19 @@
+menu_ / hud_ subsystem: lead notes. Details per part: hud_NOTES.txt, menu_text_NOTES.txt, menu_scene_NOTES.txt.
+
+FILES (snes/engine): menu_defs.inc, menu_b_defs.inc, menu_core.s (map shadow, cursor, text-tile regions, MenuFrame), menu_text.s, menu_glyph.s, menu_font0.s,
+menu_font1.s, menu_title.s, menu_continue.s, menu_scene.s, hud_frame.s, hud_digits.s. menu_pal.s.unused: left out, bg_pal_core.s defines the same five names.
+Tools (tools/snes/engine): hud_build.py, menu_tables.py, menu_font.py, menu_scenes.py. Generated data: build/snes/engine/{menu,hud}/.
+
+NEEDS (shared files):
+1. Build: -I build/snes/engine/menu -I build/snes/engine/hud for snes/engine/*.s (and --bin-include-dir); run hud_build.py, menu_tables.py, menu_font.py, menu_scenes.py first.
+2. BW-RAM $40:2000-$40:6FFF reserved for menu_ (MENU_RAM; $40:6D00 PalSaveArea 1 KB per menu_continue.s).
+3. Sa1GameFrame: CALL MenuFrame and CALL HudFrame each frame after FrameVideoSetup; HudInit at stage/section start with the display off.
+4. A scene VRAM profile (ENG_PROFILE_SCENE) and BG1 map base / tile base for scenes; TM must include BG2 in stage play.
+5. bg_load: BlendStageTileRows* should CALL HudSetDigit; bg_map's SetVramAddresses/AndVramData/OrVramData gauge writes do nothing for the HUD.
+6. bg_pal: HUD PCE colours into CGRAM palette 7 (hud.json); scene PCE-palette to SNES-palette map = mvPalMap.
+
+DONE: all hud_/menu_ routines of the three part notes, except the lists below. NOT DONE: scene pictures (maps, tile tables, palette maps, region tables for
+scenes 4/6, story scenes, attract, ending, stage select, continue, game over; MenuSceneInit/MenuSceneLoad_NN); HUD boss bar, item box, title card;
+StageBarErase152D body; Tally*/ClearBannerArea*/DrawColumnCell* drawing halves.
+OPEN: menu map width (core assumes 128 cells; fork B's file-menu data says 64: MENU_PLACE_SHIFT); 128-wide title under the SNES 64-wide ring; pixel 0 of
+tiles; sprite-pattern text regions (scene $58/$5A, continue letters) vs obj_cells; ENG_HUD shared by profile (HUD in stage play, menu map in scenes).

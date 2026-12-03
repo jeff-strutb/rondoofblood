@@ -1,0 +1,8 @@
+VecDrawTileScript: queues an object's tile script to be drawn into the background map at the next frame (video)
+VecSoundCommand: plays the sound effect or music numbered in A (sound driver)
+SwingSlotChain07DFWriteStrips: HARDWARE HALF of SwingSlotChain07DF, split off (not converted): when the swing ends it rewrites two strips of 16 background map words in the video memory, the first at VRAM $062C and the second at $066C, the low bytes from the 32-byte table at 71:D845 (first 16 bytes the first strip, next 16 the second), the high byte of every word $73; the game redraws the chain's anchor tiles with it (X, the object, is not read after it)
+
+ENTRY NEEDED: HomeAroundSlot16_13FC+$51 (70:BB74) as HomeAroundSlot16_13FC_51: the second half of HomeAroundSlot16_13FC (from the compare of the angle with the target on), called by ChaseSlot13_13FC and ChaseSlot13Again13FC with A the turned angle and zTemp02 the target angle
+ENTRY NEEDED: BitMaskFromIndex1CFA (74:A959): the copy of BitMaskFromIndex inside the unloaded program of sector 1CFA, called by StartNextUnlessTaken1CFA (a routine entry with no name of its own in the disassembly; the same bytes as BitMaskFromIndex)
+
+NAME NEEDED (no routine of these names exists in the disassembly; each is that program's copy of BitMaskFromIndex, called by its StartNextUnlessTaken; the same bytes as BitMaskFromIndex): BitMaskFromIndex032A, BitMaskFromIndex044A, BitMaskFromIndex123B, BitMaskFromIndex12EA, BitMaskFromIndex143A, BitMaskFromIndex1A3B

@@ -1,0 +1,8 @@
+VramListFromTable0441: picks the VRAM list (from this overlay's second table of lists) for a list number of $80 or more and runs it through VramListRun (not converted: the lists are the video loader's data, with bank numbers and pointers into mapped banks)
+VramListFromTable0651: the same for overlay 0651 (not converted)
+VramListFromTable1231: the same for overlay 1231 (not converted)
+VramListFromTable1A31: the same for overlay 1A31 (not converted)
+VramListFromTable1B91: the same for overlay 1B91 (not converted)
+VramListFromTable1CF1: the same for overlay 1CF1 (not converted)
+VramListFromTable25F7: the same for overlay 25F7 (not converted)
+VramListRun: runs a list of VRAM copy commands that loads graphics into the video chip's VRAM

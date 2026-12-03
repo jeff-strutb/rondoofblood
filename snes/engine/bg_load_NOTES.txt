@@ -1,0 +1,138 @@
+bg_load: stage / section / room loading and stage data
+Files: snes/engine/bg_load.inc (record offsets), bg_load_room.s (loader, bank-mapping names), bg_load_alias.s (overlay-copy names), bg_load_top.s, bg_load_dNNN.s,
+bg_load_iNNN.s (generated stubs), tools/snes/engine/bg_load_build.py (the build tool), this file. Build products: build/snes/engine/bg_load/.
+The record formats below are fixed; bg_load.inc has the same offsets as assembler names.
+
+==================================================================================================================
+1. WHAT bg_load LOADED WHERE  (the table the other bg_/obj_/hud_ subsystems read)
+==================================================================================================================
+Little endian. "ptr3" = a 24-bit ROM address (low, high, bank); read it with `lda [dp],y` or `lda f:`; all-zero = absent. Everything here is valid after a
+load and until the next one. Loads happen with the screen forced OFF (WaitVblankDisplayOff, the bulk queue); nothing is sent while the picture is on.
+
+1.1 BgRoom, the room now loaded: BW-RAM $42:2400 (256 bytes reserved $42:2400-$42:24FF; $42:2500-$42:25FF also bg_load's). Offsets (bg_load.inc):
+  +$00 BgrValid       byte  0 nothing loaded, 1 a room is loaded (written last)
+  +$01 BgrStage       byte  zStage ($00 $02 $04..$10; bit 7 = second route $82..$8E)      +$02 BgrStep byte zField82     +$03 BgrEntry byte zField83
+  +$04 BgrCharacter   byte  0 Richter, 1 Maria                                            +$05 BgrProfile byte  ENG_PROFILE_STAGE0 (stage $00) / GENERAL
+  +$06 BgrPalettes    byte  BG palettes of the room. 1-8 fit CGRAM 0-127. MORE THAN 8 (see OPEN 1): only the first 8 are loaded
+  +$07 BgrScreens     byte  screens of the room                                           +$08 BgrTiles word  SNES tiles loaded (tile 0 blank)
+  +$0A BgrVramTiles   word  VRAM word address of the BG1 tiles ($0000)                    +$0C BgrVramMap word VRAM word of the BG1 64x64 map ($3000, stage 0: $1000)
+  +$0E BgrPairs       word  entries of BgrXlat                                            +$36 BgrTilesLen word bytes of tiles
+  +$10 BgrXlat        ptr3  TRANSLATION TABLE (ROM): BgrPairs x 4 bytes sorted by the first word: PCE tilemap word (palette<<12 | tile) then SNES map word
+                            (tile | palette<<10, the room's tile numbers and palettes). A PCE word not in the table is blank (SNES 0). It covers every
+                            word of every screen of the room. bg_map converts what the game writes into its 64x64 table with it (`CALL BgXlatPce`, A:Y word in/out).
+  +$13 BgrSnesScreens ptr3  SNES SCREEN DIRECTORY (ROM): 128 x ptr3 by screen number (the level map's byte & $7F): the screen's 2,048 bytes = 32x32 SNES map
+                            words, row by row; 0 where the screen is not in the room
+  +$16 BgrPceScreens  ptr3  PCE SCREEN DIRECTORY (ROM, per stage and character, every screen any step of the stage uses): 128 x ptr3, 2,048 bytes = 32x32 PCE
+                            words (palette<<12 | tile) = what the original's block drawing puts into its table = what TerrainMap holds; 0 = none
+  +$19 BgrPaletteRom  ptr3  16 x BgrPalettes SNES colours (palette k colour j at k*16+j, word 0 of every palette the backdrop): the 512-colour state the
+                            section's start leaves for the background; already copied to EngCgram[0..] with EngCgDirty set by the load
+  +$1C BgrPceToSnes   ptr3  PALETTE MAP for bg_pal (ROM): 256 words (by PCE colour entry = palette*16+index) = byte offset from the table's start to a list
+                            (offset 0 = entry unused by the room): count byte, then count bytes (SNES palette<<4 | position). room.py "mixed" packing: entries a stage's
+                            scripts can write (writers.py) keep a position of their own; the others share a position with every entry of the same colour
+  +$1F BgrCameraMode  byte  the entry record's camera mode        +$20 BgrRaster byte the record's raster effect
+  +$21 BgrBeyond      byte  1 = the camera mode shows more than the record's rectangle: the room then holds the rectangle plus one screen on every side
+  +$22 BgrStreamBank  byte  ROM bank of the stage's object stream image (what LevelStreamBank was set to)   +$23 BgrStreamOff byte the overlay's stream bank offset
+  +$30 BgrStageRec    ptr3  the stage's StageRec (1.3)     +$33 BgrRoomRec ptr3 the room's RoomRec (1.3)
+The sprite subsystem's index is the key (BgrStage, BgrStep, BgrEntry, BgrCharacter) of the room (the game's own sprite-set choice is per object kind); bg_load
+holds no sprite pattern data. HUD tiles/map, OBJ cells: not loaded by bg_load.
+
+1.2 Where it went at a load: VRAM word $0000 (BG1 tiles, BgrTiles x 32 bytes) by a bulk record from ROM; the BG1 map (4,096 words at BgrVramMap) cleared to tile 0 by
+four bulk records (the game's own set-up then draws it, through bg_map); EngCgram[0 .. 16*BgrPalettes) and EngCgDirty bits 0.. ; EngPpu BGMODE=1, BG1SC, BG2SC,
+BG12NBA for the profile (STAGE0: $13/$30/$20, GENERAL: $33/$50/$40; the HUD's tile base is BG2's: $2000 / $4000 words) and EngPpuDirty; EngSceneKind; the game's
+state: LevelStreamBank, and the RAM StageBlockTiles (5,652 bytes of block tables) ; TerrainMap (8 KB) and TerrainList (768 B) cleared. The screen is left OFF.
+TM/TS/scroll/INIDISP/OBSEL stay bg_raster's / obj_'s.
+
+1.3 ROM records (written by bg_load_build.py)
+  RoomRec (36 bytes, RR_ in bg_load.inc) one per (stage, character, step, entry) that has a screen in its rectangle: tiles ptr3+len, palettes ptr3+count, screens count,
+  xlat ptr3+pairs, screen directory ptr3, PCE directory ptr3, palette map ptr3, camera mode, raster effect, beyond flag, StageRec ptr3, tile count.
+  StageRec (16 bytes, SR_ in bg_load.inc) per (stage, character): block tables ptr3 + length (the original's bank $6F $A9EC-$BFFF), the OBJECT STREAM IMAGE
+  ptr3 (16 KB = the two banks the stream walk maps at $A000 and $C000, zRamBaseBank + the overlay's offset byte; found in the stage's SetUpStageObjects code),
+  that image's ROM bank, the offset byte.  The image's ROM address has the ORIGINAL's low 16 bits ($A000-$DFFF): the stream pointers LevelStreamLo/Hi the converted
+  code stores stay the original's addresses and only LevelStreamBank is needed (set at the load, and by MapStageBankPair when A is the stage's offset byte).
+  Top tables (bg_load_top.s): BgStageSlotOf[256] (stage id -> slot, $FF none), BgStageIndex[slot*2+character] ptr3 -> stage index: byte steps, byte entries, then
+  steps*entries ptr3 of RoomRec (0 = no room); BgStageRecord[slot*2+character] ptr3 -> StageRec.
+
+1.4 Entry points (all `CALL`, D=$3000, 8-bit):
+  BgEnsureRoom   loads the room of (zStage, zField82, zField83, zCharacter) unless it is the loaded one. A 0 ok / 1 no such room. It is called by MapOverlayBank7
+                 (and MapOverlayBank7At802C/At80A0/At8044): the original's InitStage maps the overlay's bank 7 right after LoadStageEntry and before the first draw, so the
+                 stage's room is loaded there, every time a stage, section or room starts (a door, a gate, a story return), with the screen forced off; a room whose
+                 key is the loaded one costs about 20 SA-1 cycles.
+  BgLoadRoom     the same, always reloads.
+  BgXlatPce      A = PCE word low, Y = high -> A = SNES low, Y = high (binary search of BgrXlat; 0 if absent). X kept.
+  LoadSceneScript  only notes the scene (BgScene $42:2500): every table the converted code reads is its own build-time copy.
+
+==================================================================================================================
+2. ROUTINES (HWROUTINES.txt "== bg_load (189) ==": 190 names with the one that is listed twice by owner)
+==================================================================================================================
+Already defined in snes/game when last looked (the game wins; not redefined): 109 of the 190 (ClearListChannels, ExpandStageLists*, ExpandStageVramRuns* including the
+dead-program copies 031F..1CEF / 031E..1CEE the converters have since written, InitStage*, StageClearedWalkOn*, StageLoadRowMap*, StageResetScroll*, ...). If a converter later
+defines a name bg_load_alias.s / bg_load_room.s also defines, the link reports a duplicate: delete the line here.
+DONE here, 15 of the list (bg_load_alias.s; each a JUMP to the routine the copy repeats, ENGINE.md section 4): TerrainTileRead026F and 0320 (-> TerrainTileRead),
+BlendStageTileRows026E, CopyTileBlockToVram10C5 and 12D5, ClearVramRows031F, MaskVramRowsRandom026F and 031F, SetVramAddresses026F 031F 152D 3CD (-> the generic copies
+of their owners), SetVramWriteAddress152D and 3CD (-> SetVramWriteAddress12CF), StageEntryB3CD (rts: the original's entry jumps into the hardware page).
+DONE here, from the hw/*.txt halves in the area (bg_load_room.s; MapSavedPaletteBank is bg_pal's): LoadSceneScript, MapOverlayBank7 (+At802C, At80A0, At8044), MapStageBankPair, and the no-op bank-mapping names
+MapBankMpr5 MapBankMpr6 MapBankMprN MapBank9AtC000_0D5A MapBankThreeBack117A RestoreBank3At8000_0D5A MapDemoBuffer3CD MapDemoBuffers3CD MapOverlayBanks5And6 (+At, At8021)
+MapOverlayBanks8And9 MapSavedPaletteBank MapStageBanks (+At9307, At95E8, Long) RestoreStageBanks (+Long) SaveAndMapStageBanks (+Long) and the ten inline-TAM names
+ActByState284InBank19_0D5AMapBank RunBlockInBank4_0D5AMapBank RunCarrierInBank4_0D5AMapBank RunKindsInBankC0D5AMapBank RunLeaperInBank4_117AMapBank
+RunLiftRoomInBank4_0D5AMapBank RunOtherStateTableInBank19_0D5AMapBank RunPlatformInBank4_0D5AMapBank RunStateTableInBank19_0D5AMapBank RunThrowerInBank4_117AMapBank.
+VramListFromIndex, VramListFromTable0441 0651 1231 1A31 1B91 1CF1 25F7, VramListFromTableA..W (31 names, not in HWROUTINES): JUMP ObjLoadList (A = the original's list
+number); BgRoom tells the stage.
+NOT DONE, 66 names of the list: ClearStageBitRows ClearStageBitRows026F ClearStageBitRows031F ClearStageBitRowsLong ContinueRowDraw152D ContinueRowStep152D ContinueStart152D
+ProbeTile152D RunListChannel{00C5 0251 0511 05C1 0721 07D1 0881 0931 09E1 0A91 0B41 0BF1 0D51 0E01 0EB1 0F61 1011 10C1 1171 12D1 1611 16C1 18D1} SaveVramToRam
+StageClearBitRows152D StageClearBitRows3CD StageClearWords152D StageClearWords3CD StageOpeningCopyRow152D StageOpeningWriteRow152D StageUnpackList152D TallyCell152D
+TallyReveal152D VramCommands{Address AddressAdd Fetch Pairs Repeat}{ "" 0111 14E1 1531} VramListRun VramListRun0111 VramListRun14E1 VramListRun1531.
+Why: (a) the VramCommands*/VramListRun* family and the 23 RunListChannel copies run the original's PC Engine VRAM command streams and copy lists (the lists are data whose
+meaning, sprite pattern or background tile or tile animation, the build has not been taught: the classification kinds.py does per section is not wired into a table of
+lists, and the copy lists' kind 3 is tile animation that needs the animated frames re-indexed to the room's palettes, which room.py does not do); (b) ClearStageBitRows*,
+StageClearBitRows*, StageClearWords*, StageOpening*, SaveVramToRam, Continue*, Tally*, ProbeTile152D edit the words of the PC Engine's 64x64 background table in VRAM:
+they need bg_map's word-edit routines (And/OrVramData, SetVramAddresses) as their base and are a SNES-side rewrite of picture effects (stage-clear erosion, the
+continue and tally boards), not loading; (c) StageUnpackList152D differs from the converted 3CD copy (carry rule on the pointers' high bytes), so no alias.
+No names are stubbed: the build gives each an `stp` placeholder, which halts where the game reaches it.
+
+==================================================================================================================
+3. DATA (bg_load_build.py, run over the whole game; report in build/snes/engine/bg_load/report.txt)
+==================================================================================================================
+Stages (conversion over the disc): the 13 normal ($00 $02 $04 $05 $06 $07 $08 $09 $0A $0B $0C $0E $10) and 11 second-route ones ($82-$8A, $8C, $8E; $8B/$8D/$8F have no tables), both characters,
+every step x every entry that has a screen in its rectangle. 834 RoomRecs (24 stage slots), content-deduplicated (equal tiles, screens, palettes, tables stored once).
+ROM: 134 data units of up to 32,768 bytes = 4,387,796 bytes of pooled blobs (tiles, SNES screens, PCE screens, translation tables, palette maps, block tables, and the object
+stream images (16 KB each, deduplicated across stages and characters; an image unit holds the image at unit offset $2000 and other blobs around it, so the unit is a whole 32,768-byte
+bank and the image's low 16 address bits are $A000-$DFFF), plus 13 index units (text .faraddr tables) about 373 KB, plus the top table. About 4.8 MB = 148 ROM banks of 32 KB in
+the 8 MB map, no MSU data. 42 of the 834 rooms need more than 8 BG palettes (report.txt; OPEN 1).
+Files: 134 stubs bg_load_dNNN.s + 13 bg_load_iNNN.s + bg_load_top.s (generated by the tool into snes/engine, each `.include`s its product by plain name).
+Build time of the tool: about 7 minutes (14 s a stage and character).
+BW-RAM: BgRoom $42:2400-$24FF, BgScene $42:2500; StageBlockTiles $42:0C00-$2213 is the game's (state.inc) and fills up to my BgRoom's neighbour.
+
+==================================================================================================================
+4. NEEDS (changes to shared files; exact text)
+==================================================================================================================
+1. build (tools/snes/build.py / gamebuild.py): before assembling snes/engine, run `python3 tools/snes/engine/bg_load_build.py` (needs build/rondo/disc/track02.bin; about 7
+   minutes; writes build/snes/engine/bg_load/ and the stubs bg_load_*.s in snes/engine) and add `-I build/snes/engine/bg_load` to the engine files' ca65 include path
+   (the stubs include dNNN.inc, iNNN.s, top.inc by plain name; the .inc files .incbin the .bin by absolute path).
+2. gamebuild.engine_sources: files named bg_load_d*.s / bg_load_i*.s / bg_load_top.s must be packed so that a data unit of exactly 32,768 bytes sits alone in its bank
+   (first-fit by size does this); nothing else.
+3. snes/game/terrain.s: TerrainMap = $410000 and TerrainList = $412000 collide with the kernel's shadows and BW-RAM bank $41's ENG_BG (BG1 map shadow 8 KB + TerrainMap 8 KB
+   would fill the 16 KB bg region: no room for column staging and logical palettes). Proposed: `TerrainMap = $424000` (8 KB, $42:4000-$5FFF) and `TerrainList = $426000`
+   (768 B), bank $42 beyond StageBlockTiles ($42:0C00-$2213) and bg_load's $42:2400-$25FF. bg_load_room.s refers to the two names only, as `f:TerrainMap`, `f:TerrainList`.
+4. snes/game/map.d/outside.map: reserve $42:2400-$42:25FF (bg_load) and $42:4000-$42:62FF (the terrain copies) so nothing else is placed there.
+5. bg_map's ClearScreenState/ResetGameState (HWROUTINES line 573: bg_map's): none needed for the room load (the hook is MapOverlayBank7). bg_map must fill BG1 map words
+   through `CALL BgXlatPce` (or its own search of BgrXlat) and the PCE words into TerrainMap.
+6. obj_: export `ObjLoadList` (A = the original's list number from VramListFromIndex / VramListFromTable*; BgRoom holds the stage and step; return with 8-bit A X Y; a list of
+   background data may be ignored: the room's tiles are loaded). Until it exists the build puts an `stp` placeholder in.
+7. bg_raster/bg_pal: read BgrRaster/BgrCameraMode and BgrPceToSnes/BgrPaletteRom; FrameVideoSetup turns the display on after the load (the load leaves EngDisplayWant bit 7 set).
+8. state.inc: `zScriptPtrBank` is not set by bg_load (OPEN 3).
+
+==================================================================================================================
+5. OPEN (the rulings do not settle; nothing decided against a ruling)
+==================================================================================================================
+1. Rooms that need more than 8 BG palettes: stage $06 steps 0-2 entries 1, 3, 4, 6 (9 to 12), and others listed in report.txt. The load clamps to 8 (the HUD palette share is the
+   hud_ owner's). The plan (section 17/18) says the packing for those is by region as the camera moves; the build packs the whole room, so those rooms show wrong colours
+   past the 8th palette until the region assignment (bg_map's column words carrying the palette) is designed.
+2. Beyond-record rooms (camera modes $03 $07 $08 $09 $0A $0C $0E $12 $13 $17 $19 $1A): the room is the record's rectangle plus one screen on each side (stage 0's bands need
+   level cell (1,0), SNES_PLAN 19); whether that is all the camera ever shows is the plan's own open item (18).
+3. LevelStreamBank is set. zScriptPtrBank (the demo pad records and scene scripts at $C20D, $CE66 ...) is NOT: it depends on which bank pair each ResetStageVariables copy means
+   (the object loop's pair zRamBaseBank+8/+9 or the stream's), which the converted files do not say. The stream pair's image is in ROM; the object loop's pair is not.
+4. Palettes: a room is packed with the stage's start colours; colour changes the stage's scripts make afterwards go through BgrPceToSnes (bg_pal).
+5. Tile animation (kind 3 copy lists: water, lava, the carriage...) and list-fed sprite/background tile writes are not converted (section 2 (a)).
+6. Second-route stages are packed by palette entry (writers.py reads the normal stages' tables only), so more rooms there may need more than 8 palettes.
+7. Where the hook sits: a room whose step/entry changes while the screen is on (a gate scrolling into the next step) is loaded at the next MapOverlayBank7, which forces the
+   screen off for that load. The original reloads such a section with the display off too (zDisplayDelay), but the blink on the SNES is a count of frames I have not measured.

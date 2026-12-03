@@ -1,0 +1,306 @@
+; The scene screens' colour work: the title's cycling colours, its palette rotation halves and the ending's fade reads/writes. The original
+; works on PC Engine colour words (nine bits, GGGRRRBBB); the SNES keeps BGR555 in EngCgram. A PC Engine background palette p (0-15) is the
+; SNES palette mvPalMap[p] (menu_defs.inc); colour numbers 256 and up are the sprite palettes, which obj_pal assigns: a write there is dropped.
+; SA-1 code, CONVENTIONS entry/exit. Variables of this file: MenuVars + $E0 ... $FF (listed in menu_scene_NOTES.txt).
+
+.p816
+.include "state.inc"
+.include "menu_defs.inc"
+
+.export TitleCycleColoursHw, TitlePaletteReadHw, TitlePaletteWriteHw
+.export EndingFadeReadPalette, EndingFadeWritePalette
+
+.segment "CODE"
+.a8
+.i8
+
+SV      = $400000 + MenuVars + $E0      ; 32 bytes of scratch, long-addressed
+PALMAP  = $400000 + mvPalMap
+
+; PC Engine colour number (A, 16-bit) -> byte offset in EngCgram of its SNES colour, or $FFFF (sprite colours). 16-bit registers.
+.a16
+.i16
+ColourOffset:
+    cmp #$0100
+    bcs @none
+    pha
+    lsr a
+    lsr a
+    lsr a
+    lsr a
+    and #$000F
+    tax
+    lda f:PALMAP,x
+    and #$0007
+    asl a
+    asl a
+    asl a
+    asl a
+    asl a
+    sta f:SV
+    pla
+    and #$000F
+    asl a
+    clc
+    adc f:SV
+    rts
+@none:
+    lda #$FFFF
+    rts
+
+; 3-bit level (A) -> 5-bit level, as the asset converters do: v << 2 | v >> 1.
+Level:
+    sta f:SV+2
+    asl a
+    asl a
+    sta f:SV+4
+    lda f:SV+2
+    lsr a
+    ora f:SV+4
+    rts
+
+; PC Engine colour word (A) -> SNES BGR555 word (A).
+PceToSnes:
+    sta f:SV+6
+    and #$0007
+    jsr Level
+    .repeat 10
+    asl a
+    .endrepeat
+    sta f:SV+8                  ; blue
+    lda f:SV+6
+    .repeat 3
+    lsr a
+    .endrepeat
+    and #$0007
+    jsr Level
+    ora f:SV+8
+    sta f:SV+8                  ; red
+    lda f:SV+6
+    .repeat 6
+    lsr a
+    .endrepeat
+    and #$0007
+    jsr Level
+    .repeat 5
+    asl a
+    .endrepeat
+    ora f:SV+8
+    rts
+
+; SNES BGR555 word (A) -> PC Engine colour word (A).
+SnesToPce:
+    sta f:SV+6
+    and #$001F
+    lsr a
+    lsr a
+    .repeat 3
+    asl a
+    .endrepeat
+    sta f:SV+8                  ; red
+    lda f:SV+6
+    .repeat 5
+    lsr a
+    .endrepeat
+    and #$001F
+    lsr a
+    lsr a
+    .repeat 6
+    asl a
+    .endrepeat
+    ora f:SV+8
+    sta f:SV+8                  ; green
+    lda f:SV+6
+    .repeat 10
+    lsr a
+    .endrepeat
+    and #$001F
+    lsr a
+    lsr a
+    ora f:SV+8
+    rts
+
+; Writes PC Engine colour word SV+10 as colour number A and marks its palette to be sent. 16-bit registers; A, X, Y changed.
+PutColour:
+    jsr ColourOffset
+    cmp #$FFFF
+    beq @out
+    tax
+    lda f:SV+10
+    jsr PceToSnes
+    sta f:EngCgram,x
+    txa
+    .repeat 5
+    lsr a
+    .endrepeat
+    sep #$30
+.a8
+.i8
+    jsl PalDirty__L
+    rep #$30
+.a16
+.i16
+@out:
+    rts
+
+; Reads colour number A as a PC Engine colour word (A); a sprite colour reads 0.
+GetColour:
+    jsr ColourOffset
+    cmp #$FFFF
+    beq @zero
+    tax
+    lda f:EngCgram,x
+    jmp SnesToPce
+@zero:
+    lda #$0000
+    rts
+
+; WHAT IT DOES: Adds $49 to colour 0 as a PC Engine word (the carry runs into the next field, as the original's 16-bit add), leaves the sum in
+; zTemp00 (low) and zTemp01 (high), and writes it to colours 0, $10 and $20.
+; Entry: none. Exit: A, X, Y kept.
+TitleCycleColoursHw:
+    pha
+    phx
+    phy
+    rep #$30
+.a16
+.i16
+    lda #$0000
+    jsr GetColour
+    clc
+    adc #$0049
+    sta <zTemp00                ; zTemp00 low, zTemp01 high
+    sta f:SV+10
+    lda #$0000
+    jsr PutColour
+    lda #$0010
+    jsr PutColour
+    lda #$0020
+    jsr PutColour
+    sep #$30
+.a8
+.i8
+    ply
+    plx
+    pla
+    rts
+
+; Reads the 16 colours from colour number SV+12 (16-bit) into the 32 bytes at PaletteWork: PC Engine words, low byte first.
+.macro READ_PALETTE dest
+    ldy #$0000
+:   lda f:SV+12
+    clc
+    adc f:SV+14
+    jsr GetColour
+    sta dest,y
+    lda f:SV+14
+    inc a
+    sta f:SV+14
+    iny
+    iny
+    cpy #$0020
+    bcc :-
+.endmacro
+
+.macro WRITE_PALETTE src
+    ldy #$0000
+:   lda src,y
+    sta f:SV+10
+    lda f:SV+12
+    clc
+    adc f:SV+14
+    jsr PutColour
+    lda f:SV+14
+    inc a
+    sta f:SV+14
+    iny
+    iny
+    cpy #$0020
+    bcc :-
+.endmacro
+
+; WHAT IT DOES: Reads the 16 colours of the palette whose first colour number is A into PaletteWork. A, X, Y kept.
+TitlePaletteReadHw:
+    pha
+    phx
+    phy
+    rep #$30
+.a16
+.i16
+    and #$00FF
+    sta f:SV+12
+    lda #$0000
+    sta f:SV+14
+    READ_PALETTE PaletteWork
+    sep #$30
+.a8
+.i8
+    ply
+    plx
+    pla
+    rts
+
+; WHAT IT DOES: Writes PaletteWork's 32 bytes back to the palette whose first colour number is A. A, X, Y kept.
+TitlePaletteWriteHw:
+    pha
+    phx
+    phy
+    rep #$30
+.a16
+.i16
+    and #$00FF
+    sta f:SV+12
+    lda #$0000
+    sta f:SV+14
+    WRITE_PALETTE PaletteWork
+    sep #$30
+.a8
+.i8
+    ply
+    plx
+    pla
+    rts
+
+; WHAT IT DOES: Reads the 16 colours at the colour number in zTemp08/09 into SavedColoursLo (32 bytes), for the ending's fade. A, X, Y kept.
+EndingFadeReadPalette:
+    pha
+    phx
+    phy
+    rep #$30
+.a16
+.i16
+    lda <zTemp08
+    and #$01FF
+    sta f:SV+12
+    lda #$0000
+    sta f:SV+14
+    READ_PALETTE SavedColoursLo
+    sep #$30
+.a8
+.i8
+    ply
+    plx
+    pla
+    rts
+
+; WHAT IT DOES: Writes SavedColoursLo's 32 bytes back to the colours at the colour number in zTemp08/09. A, X, Y kept.
+EndingFadeWritePalette:
+    pha
+    phx
+    phy
+    rep #$30
+.a16
+.i16
+    lda <zTemp08
+    and #$01FF
+    sta f:SV+12
+    lda #$0000
+    sta f:SV+14
+    WRITE_PALETTE SavedColoursLo
+    sep #$30
+.a8
+.i8
+    ply
+    plx
+    pla
+    rts

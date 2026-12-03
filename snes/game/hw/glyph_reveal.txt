@@ -1,0 +1,1 @@
+BiosExGetfnt: the System Card's font fetch: copies the dots of the Shift-JIS character (A its high byte, Y its low byte) from the card's font into StageMaskBuffer+X (here X is 4: the original's $3B44), for the glyph reveal's next letter; the caller keeps X (the object) on the stack

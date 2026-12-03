@@ -1,0 +1,50 @@
+menu_text / menu_glyph / menu_font: the file menu's, file select's, name entry's and glyph objects' hardware halves (fork B of menu_)
+Files: snes/engine/menu_text.s, menu_glyph.s, menu_font0.s, menu_font1.s, menu_b_defs.inc; tools/snes/engine/menu_tables.py, menu_font.py.
+Built on menu_core.s (MenuCursor, MenuPutCell, MenuGetCell, MenuSetLow, MenuTileAt, MenuTileWriteWord, MenuTileOrLow, MenuTileFill). Every file assembles
+privately (ca65 --cpu 65816 -U, driver with call.inc, include paths snes/engine, snes/include, build/snes/logic/gen, snes/game, build/snes/engine/menu).
+
+HOW IT WORKS
+- The original's "set the video write address, then write words" is "put the map cursor on a cell (row, column), then put entries". Places are converted at
+  assembly time (macro CELL) or by menu_tables.py into (row, column) byte pairs. The file menu's map is 64 cells wide (its entries' places are 64 apart, a glyph
+  pair's second row is +$40): row = place >> 6, column = place & 63 (MENU_PLACE_SHIFT in menu_b_defs.inc: one number to change).
+- Tile-memory places (GlyphPlaces $1400 $45C0 $4C00 $49C0 $7000, a glyph pair's tile place in zTemp10/11, $1100 ...) stay words and are KEYS of the scene's
+  region table (MenuTileAt); the SNES tile memory they stand for is wherever the scene package put it.
+- Font: the game asks ex_getfnt with _DH = 1 (12 by 12 dots, 18 bytes a glyph, expanded to 32 bytes as the card does). menu_font.py writes the card's 3,461 glyphs
+  (card ROM $30000 up) and the row table; BiosExGetfnt ports sjis_to_font_index and MenuFontCopy0/1 expand the glyph into StageMaskBuffer+X.
+
+DONE (names exported by these files)
+ menu_text.s: WriteLowDigitTile, WriteHexByteTiles, WriteDimHexByte, DrawSlotDetails, DrawSlotContinuesAndFace, DrawSlotName, DrawSlotPercent, BlankTextRow,
+   RecolorTextRun, FileMenuEraseStartRow, DrawSlotMarkAddress, DrawSlotRecordAddress, DrawEntryPlace, DrawEntryTiles (@db caller), MapMenuOverlayBank,
+   FileMenuBlankFirstRow, NameTypeCharacterDraw, ShowNameCursorDraw, NameBackspaceDraw.
+ menu_glyph.s: BiosExGetfnt, GlyphTileAddress, WriteGlyphRows, WriteGlyphMapRow, ClearVramBlockWipe, SetGlyphVramPlace, OrBufferIntoVramLow, OverlayGlyphRows,
+   OverlayGlyphRowsBoth, OverlayGlyphPass, OverlayGlyphPassBoth.
+ menu_font0.s / menu_font1.s: MenuFontCopy0, MenuFontCopy1.
+NOT MINE (already defined elsewhere, not redefined): DrawSlotMark, DrawSlotRecord, DrawEntryName, DrawUnknownName, FileMenuEraseStart, FileMenuLeaveStep,
+   NameTypeCharacter, ShowNameCursor, NameBackspace, ClearVramBlock, WriteGlyphRowsTwice, DrawGlyphPair, WriteGlyphMapRows (snes/game: converted);
+   WriteDigitTile, DrawSelectedFileDigit, DrawCursorRowDigit, DrawChosenItemDigit, DrawSlotScore (hud_digits.s); FadeSavedColours, MapSavedColoursBank (bg_pal_core.s);
+   WriteLetterColumn, ClearVramRows, SetVramAddressXY, Scene*Text* halves (fork C).
+NOT DONE: none of the assigned list; the glyph text of the scenes (Scene58/5A Text*) is fork C's.
+
+NEEDS (shared files, exact text)
+ 1. Build include path for generated data: ca65 `-I build/snes/engine/menu` for snes/engine/menu_*.s (they include menu_t_slots.inc, menu_t_entries.inc,
+    menu_t_glyphs.inc, menu_font_rows.inc, menu_font0_data.inc, menu_font1_data.inc), and the build step: `python3 tools/snes/engine/menu_tables.py` and
+    `python3 tools/snes/engine/menu_font.py` before assembling the engine files.
+ 2. BW-RAM bank $40 $2000-$6FFF for menu_ (menu_defs.inc), as the lead's NEEDS: this group's scratch is MenuVars+$A0..$CF (mbT, mbRow, mbCol) and
+    MenuVars+$F0..$F3 (menu_font*.s); fork C must not use those.
+ 3. Scene regions: every scene that shows text must put in its region table the PC Engine tile-memory keys the text uses: file menu/select GlyphPlaces
+    ($1400, $45C0, $4C00, $49C0, $7000; 64 tiles each), the glyph strings' tile places (DrawSlotMark's string: $0800 ...), tile $110 ($1100, 16 words); the
+    scene's tile table (MenuLut) must map the digit/blank tiles ($10-$1F, $20, $3D, $FF, $13D...) and the glyph tiles the map entries name.
+ 4. Saved-colours: FileMenuLeaveStep's halves are bg_pal_core.s's; nothing needed from this group.
+ 5. MenuFrame must run once per frame (lead's NEEDS), after the game frame.
+
+DATA
+ ROM: menu_font0.s 32,260 bytes (1,780 glyphs) and menu_font1.s ~29,900 bytes (1,681 glyphs): 62,298 bytes of glyph data in 2 banks; menu_text.s ~1.3 KB,
+ menu_glyph.s ~1.7 KB including FontRowStarts (78 B) and tables of ~250 B. BW-RAM: only the shared menu_defs.inc areas.
+
+OPEN
+ - Map width of the file menu/name entry/glyph text: the places in the original's data are 64 apart and glyph rows are +$40, so 64 cells is used (hw: ScrSiz 3 would
+   be 128 wide at the title); if the menu scenes really run on a 128-wide map change MENU_PLACE_SHIFT to 7 and the tool's MAP_SHIFT.
+ - Font: only the 12 dot font (_DH = 1) is converted; a caller with _DH = 0 (the 16 dot font) is not served (none found in the game).
+ - Fade steps: the original's colour fields are 3 bits, ours 5; bg_pal_core.s's FadeSavedColours decides the step size.
+ - Pixel 0 of tiles (PCE background pixel 0 is opaque per palette) is a scene-package matter (build-time re-indexing), not decided here.
+ - The text-tile shadow has 5 slots of 2 KB (menu_defs.inc): GlyphPlaces' five regions fill them; Scene text regions of fork C share the same slots.

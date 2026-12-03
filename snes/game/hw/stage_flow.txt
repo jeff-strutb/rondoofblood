@@ -1,0 +1,8 @@
+MapOverlayBank7: maps the stage overlay's bank 7 (the scroll set-up and camera code at $A000) into the CPU's window (bank mapping)
+MapOverlayBanks5And6: maps the player program's bank and the object loop's bank into the CPU's windows (bank mapping)
+BiosCdFade: starts a fade of the CD audio track, A the fade's type ($0C or 0) (System Card call)
+VecSoundCommand: sends the sound command in A (music or effect, $FF fades the music out) to the sound driver
+VecStopSound: stops the music the sound driver is playing
+VecCdPlayAgain: the System Card's play-again of the CD audio track the stage started with (CD)
+VecClearScreenState: clears the video chip's screen and its scroll registers' state at a stage's start
+ExpandStageVramRuns: writes the stage's runs of tiles into the video chip's memory

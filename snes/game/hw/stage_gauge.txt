@@ -1,0 +1,6 @@
+SetVramAddressesLong: points the video chip at the gauge's cell in the background map
+SetVramAddresses: as SetVramAddressesLong for the stage overlays whose video routine is at $937D
+AndVramDataLong: clears bits of the gauge cell in video memory (the gauge shrinks a step)
+AndVramData: as AndVramDataLong for the overlays whose video routine is at $937D
+OrVramDataLong: sets bits of the gauge cell in video memory (the gauge grows a step)
+OrVramData: as OrVramDataLong for the overlays whose video routine is at $937D

@@ -1,0 +1,141 @@
+obj_: sprites (WriteObjectSprites, the OBJ cell cache, the 8 OBJ palettes)
+Files: snes/engine/obj_*.s, tools/snes/engine/obj_*.py, this notes file. Build products: build/snes/engine/obj/.
+
+==================================================================================================================
+0. INTERFACE FOR bg_pal (fixed from here on; written against bg_pal.inc as it stands)
+==================================================================================================================
+The 8 SNES OBJ palettes are CGRAM 128-255 = EngCgram + $100 .. +$1FF (palette n at EngCgram + $100 + n*32, colour 0 of each is transparent;
+EngCgDirty bit 8 + n). The original's 16 sprite palettes P (colour chip entries 256 + P*16 + i) live in bg_pal's ObjPalWork
+(bg_pal.inc: 256 SNES words, index P * 16 + i) and nowhere else in the engine. obj_ ASSIGNS them to the 8 OBJ palettes every frame, after the game's
+logic and the sprite walk (WriteObjectSprites, step 5 of Sa1GameFrame), from what the frame's sprites draw:
+
+ (a) obj_ READS  ObjPalWork[P*16 + i] (SNES BGR555 words: the build converted every colour of the game's data with the rule bg_pal and background.py share: level(v) = v << 2 | v >> 1 for each
+     of red = bits 3-5, green = bits 6-8, blue = bits 0-2) and BgPalObjChg (bit P set = P was written; obj_ clears the word when it has
+     refreshed the colours it uses; a bit of a palette no sprite draws with this frame is left set and handled when it is used).
+ (b) obj_ PROVIDES (bytes in BW-RAM bank $41, read with `lda f:ObjPalSlot,x`; the names bg_pal.inc already assumes):
+       ObjPalSlot     = ENG_OBJ + $0000   16 bytes by original sprite palette P: the OBJ palette 0-7 it lives in NOW (this frame's assignment,
+                                          valid from the end of WriteObjectSprites), $FF when no sprite of the frame draws with P.
+                                          Several P may share one slot (their colours agree at every index both use; see (c)).
+       ObjPalMembers  = ENG_OBJ + $0010   8 words by OBJ palette n: bit mask (bit P) of the original palettes in it, 0 = free this frame.
+       ObjPalUsed     = ENG_OBJ + $0020   16 words by P: the colour indices (bit i, bit 0 never) the frame's drawn cells use with P.
+       ObjPalOver     = ENG_OBJ + $1740   byte, count (saturating) of palettes that did not fit 8 groups (diagnostic).
+     Where P's colour i is NOW in CGRAM: slot = ObjPalSlot[P]; if slot != $FF: CGRAM colour 128 + slot*16 + i, shadow word
+     EngCgram + $100 + slot*32 + i*2. bg_pal may write a sprite colour THROUGH that slot at once (a flash step that must show in the
+     coming blank): obj_ writes the same value from ObjPalWork at the end of the next WriteObjectSprites, so the two never disagree; bg_pal
+     must not write an index of a slot that is not in ObjPalUsed[P] (it would corrupt a sharing partner's colour for a frame). A palette no
+     sprite uses has no slot: its write stays in ObjPalWork only. bg_pal sets EngCgDirty bits 8-15 itself only for what it wrote through a
+     slot; obj_ sets them (through PalDirty) for what it assigned.
+ (c) Sharing rule (SNES_PLAN section 10, ruled): sprite pixels are kept; an OBJ palette holds the original palettes whose colours agree at
+     every index BOTH use (indices from each drawn cell's own pixel mask, build time). Assignment is sticky (P keeps the slot it had when it
+     still agrees), so a quiet screen sends no OBJ palette. When more than 8 groups are needed (12 frames measured, one scene of stage $0B)
+     the extra palette takes the slot where it disagrees at fewest indices (ObjPalOver counts the frames).
+ (d) The send: obj_ calls `CALL PalDirty` (A = 8 + n) for each OBJ palette whose colours changed; a refused call (no budget) is kept in
+     ObjPalPending (word at ENG_OBJ + $1742) and retried at the next WriteObjectSprites.
+ (e) The raster effects that flatten or restore the sprite colours (RasterEffect 8/14/23/25/29, ColourSaveSprites/ColourRestoreSprites) work on
+     ObjPalWork (obj_ follows it every frame) and, where a line needs the CGRAM index of original palette P, use ObjPalSlot[P].
+     Raster effect 8/0E/17/19/1D (the 15-colour change of sprite palette 0, plan 15) writes OBJ palette ObjPalSlot[0].
+
+==================================================================================================================
+1. WHAT IS HERE
+==================================================================================================================
+Source (all SA-1, the game's conventions, `CALL Name`; D = $3000, M = X = 1 at every entry and exit; the direct page bytes $00-$17 are used as scratch inside
+the sprite pass, which runs after the game's logic as the original's did; ObjSelectProfile and ObjLoadList save and restore $00-$05):
+  snes/engine/obj_defs.inc    the names: ENG_OBJ's layout (BW-RAM $41:6000-$7FFF), the draw list entry, the profile header (PH_*), macros (long branches, GCELL)
+  snes/engine/obj_sprites.s   WriteObjectSprites, EmitObjectSprites, DrawSprites, DrawObjectSprite (the pass: walk, line rule, pinned table, ring, loads, OAM)
+  snes/engine/obj_cells.s     ObjStageLoad, ObjSceneLoad, ObjSelectProfile, ObjLoadList (the profile of a load, the pattern directory)
+  snes/engine/obj_pal.s       ObjPalAssign (the 8 OBJ palettes; section 0)
+  snes/engine/obj_prof.s, obj_prof_NN.s, obj_gc_N.s, obj_data_NN.s   MADE by tools/snes/engine/obj_build.py (profile headers and tables, the global cell
+                              table, the heap files that `.incbin` build/snes/engine/obj/data_NN.bin): never edited by hand.
+  tools/snes/engine/obj_build.py   the build tool (run from the repository root; 35 s; reads the disc as tools/snes/assets/disc.py does).
+
+THE PASS (Sa1GameFrame step 5, WriteObjectSprites), for every frame:
+  1 the object list is the original's: ObjLists[zRasterStage] (the 5 lists of 88 slots in the sprite overlay, read from the disc), a slot counts when OBJ_FRAME != 0
+    and, with OBJ_SPRITE_ATTR bit 4, only when (slot xor zFrameTick) is odd. Each object's frame is a list of PARTS (build time: sprites.py's tables, each part
+    resolved: dy, dx facing right, dx facing left = MIRROR_WIDTH - dx, flags, attribute, first pattern cell). The part tests are EmitObjectSprites' own (Y + $40 + dy
+    in 0..$12F, X + $20 + dx in X_MIN..$11F, the mirror, the attribute/palette/priority arms, OBJ_SPRITE_FLIP on priority); a part is cut into its 16 x 16 cells
+    (pattern number alignment rules of the PC Engine), a cell is kept if it lies on the picture (-16 < X < 256, -16 < Y < 224) and its pattern cell is not blank
+    in the pattern directory (OD_DIR, pattern cell -> local cell id, 0 = blank); it becomes a draw list entry (X, Y, id, flips, priority 2 = bit 7 set / 1, original
+    palette). The HUD (slots 85-87's cells $180-$19F less the player's $182-$187) is not in the directory in stage profiles: hud_ draws it on BG2.
+  2 line rule: a byte per 8-line row sums the tile weights of the cells touching it (2 a cell, 1 where one of its tiles is wholly off the picture); only when some row
+    holds more than 34 does the exact count run (per line: tiles <= 34 and OBJ <= 32, biased words, one add and a mask test per line): the cell that would break a
+    line is left out, in draw order, so the rearmost go. (The 32-OBJ and 34-tile limits are the SNES's; the original's own 16 columns are not reproduced.)
+  3 PINNED table (Stage 0 only, profiles of stage 0: horses.bin of tools/snes/assets/objplan.py's plan): the lowest of tables 1-3 that holds every pinned cell the frame
+    draws; a cell the table lacks is left out; EngObsel = base | (table - 1) << 3 (gap), the ring is table 0 (64 slots). All other profiles: two tables, 128 slots,
+    EngObsel = $03 (base $6000, gap 0).
+  4 RING: every cell in the list that is in VRAM is stamped with the frame's stamp; each missing cell takes the next ring slot whose stamp is not this frame's (so a cell
+    drawn this frame is never given up), its old owner is forgotten, and (slot, id) goes to the load queue (24 at most). OBJECTS NEAR THE SCREEN (within 128 pixels
+    either way) have the cells of their current and NEXT frame made resident the same way, after the frame's own needs (the load-ahead rule of SNES_PLAN 12.3: graphics
+    are there before the object is on screen / before the next pose is shown).
+  5 the queue is sent: for each cell two VQ_OBJ records straight from ROM (64 bytes top tiles at base + (slot & $78) * 64 + (slot & 7) * 32 words, 64 bytes bottom tiles
+    256 words on), only while EngBudget and EngBudgetObj hold both (250 units); a cell that does not get in gives its slot back and its entries are left out of this frame.
+  6 ObjPalAssign (section 0), then EngOam: entries in draw order (the lower the more in front, as the original's table), 16 x 16 (size bit set), X bit 8 for cells left of the
+    picture, tile = (k >> 3) * 32 + (k & 7) * 2 in the cell's table, attribute = flips | priority << 4 | OBJ palette << 1 | table; the entries of the frame before beyond
+    this frame's count are hidden (Y $E0); EngObsel set.
+
+PROFILES (build time, 91 of them): one for each stage byte and character (13 stages + the second route's 13, 2 characters: 50 stage/character pairs, mostly sharing),
+one for each of the scenes 0-94 on its own (the boot's load, then the scene), and one for scene $5E after stage $0C (the mid-play load). Each profile is the sprite sets the
+overlay's SpriteSetTable names in that load's memory, the cells' contents (the pattern memory after the load's lists), and the lists (the numbers VramListFromIndex takes: $00-$7F the
+shared table, $80+ the stage's own) rewritten patterns: a list becomes (pattern cell, local id) pairs. Local ids are per profile (<= 2047; the most is 1,115), 16-bit, id 0 = blank.
+Header format and the other tables: obj_defs.inc (PH_*) and obj_build.py's docstring. Table lookups in the code: ObjStageProfile[((stage & $0F) | (stage >> 3 & $10)) * 2 + character],
+ObjSceneProfile[scene] ($FF none; entry 95 = scene $5E after stage $0C).
+
+==================================================================================================================
+2. NEEDS (changes in shared files / other subsystems: exact text)
+==================================================================================================================
+N1 tools/snes/build.py (--game), before the assembly of the engine files: `python3 tools/snes/engine/obj_build.py` (run from the repository root; it writes build/snes/engine/obj/data_NN.bin,
+   snes/engine/obj_prof*.s, obj_gc_*.s, obj_data_*.s; the assembly of obj_data_NN.s needs the working directory to be the repository root: `.incbin "build/snes/engine/obj/data_NN.bin"`).
+   Until then the files are as the last run of the tool left them (they are present now).
+N2 bg_load (the end of BgLoadRoom, display still off): `CALL ObjStageLoad` (reads BgRoom's BgrStage and BgrCharacter). For every other scene load (title, story scenes, ending, the
+   file/old-card screens, the mid-play scene $5E): `CALL ObjSceneLoad` with A = the scene number. The sprite pass draws nothing until one of them has run.
+N3 bg_load's list runner (VramListFromIndex and the list channels' per-step calls): for EVERY list number the original runs, `CALL ObjLoadList` with A = that number (it only touches the
+   pattern directory, it does not load anything; lists that write no sprite cells have no entry and cost a few cycles). Lists that bg_load converts for its own part keep doing that.
+N4 bg_pal: provide ObjPalWork/BgPalObjChg as bg_pal.inc names them (done there), never write EngCgram + $100 .. $1FF except through ObjPalSlot as section 0 says.
+N5 kernel: nothing; WriteObjectSprites is already step 5 of Sa1GameFrame. EngOam is written whole each frame (hidden Y = $E0 for the unused); EngObsel is written each frame.
+N6 bg_load/kernel (STAGE0): `ENG_PROFILE_STAGE0` must be the VRAM profile of the stage-0 profiles (4 OBJ tables at $4000-$7FFF); obj_ reads the profile's own PH_TABLES (4 for stage 0, 2 elsewhere), the
+   table base ($4000 / $6000) follows from it. bg_load sets EngSceneKind; they must agree (stage 0 only).
+N7 kernel: the S-CPU's NMI sends EngOam every blank when EngOamOn != 0; the kernel must set EngOamOn = 1 once ObjStageLoad/ObjSceneLoad has run (the first frame's OAM is all hidden until then).
+
+==================================================================================================================
+3. DATA (sizes; ROM banks: the build packs the files first-fit, one file per 32 KB bank)
+==================================================================================================================
+  heap (cells, sets, per-profile tables): 2,253,532 bytes in 71 files obj_data_NN.s (<= 32,000 bytes each). Of it: 12,813 distinct 16 x 16 cells x 128 bytes = 1,640,064; 97 distinct sets;
+  the rest is local-id words, initial pairs, list pairs (per profile), Stage 0's three pinned tables (3 x 8,192, shared by the two characters' profiles).
+  obj_gc_0-3.s: the global cell table, 12,814 entries x 5 bytes = 64,070 (4 files of 4,096 entries: 20,480 bytes each). obj_prof.s about 1.6 KB of tables (colour rule 1,024, object lists 440,
+  stage/scene tables); obj_prof_00.s the 91 profile headers and list tables (about 29 KB).
+  Total about 2.35 MB of ROM. The cells of the 96 scene profiles include the leftover sets the scenes' banks hold (the tables of garbage that the original never draws): if ROM is short,
+  restrict scene profiles to the sets their load wrote (disc.Memory.origin tells which bytes a scene wrote).
+  RAM: ENG_OBJ $41:6000-$7FFF: the used part is $41:6000-$7747 (about 6 KB): OD_DIR 1 KB, OD_SLOT 2 KB, ring owner/stamp 384 B, draw list 1,152 B, line counts 448 B, variables.
+  Cost: the pass is bounded by the draw list (144 cells) and 88 slots; a typical frame (30-60 cells) is estimated 8-12 k SA-1 cycles, a crowded one (the exact line count) 25 k; not measured.
+
+==================================================================================================================
+4. OPEN (what the rulings do not settle; none decided against a ruling)
+==================================================================================================================
+O1 A frame that needs more than about 21 NEW cells in one blank is not shown whole in that frame (the cell budget; each cell is two records straight from ROM, 250 units; the plan's 30-cell
+   demo frame fits only with run merging, which needs the staging that SA-1 copy cost rules out: SA-1 DMA ROM -> BW-RAM would allow it and is not used). The load-ahead rule (objects within
+   128 pixels, current and next frame) spreads loads; the build does NOT prove 0 late frames for any scene (no recordings were used: banned). The plan's 12.5 bound per scene is not computed.
+O2 Pinned (resident) cells exist only for Stage 0's horses and come from tools/snes/assets/objplan.py's plan.json/horses.bin (build/snes/objplan/film_00/horses.bin), which was packed from one
+   recorded run, not from the disc's bound (plan 12.5). Without that file the profile has no pinned cells and the ring serves the horses (not within the budget). Resident sets for large
+   enemies/bosses and story scenes' pictures (plan 12.4/12.9: "a set loaded when its object is created", "a rigid picture on a background layer") are NOT built: every profile's cells stream.
+O3 DrawSprites/DrawObjectSprite (the old card mini-game) run the same pass over slots 0-87 with the profile in use; the old card's own sprite tables (SpriteSetTable at its overlay's $4C9D) are not
+   read, so its sets are the profile's. Needs a profile made from that overlay.
+O4 Pattern memory written other than by VRAM lists is not modelled: VRAM-to-VRAM copy lists (list channel kind 3: ChannelCopyLists), the pickup erosion and dissolve routines (ErodePattern*, ErodeVramWords*,
+   DissolveWords*, DissolveStep*, DissolveMask*: 13 + 13 + 5 + 5 + 1 names in snes/game/hw/pickup*.txt, effect files), the scene text/letter patterns (Scene58/5A *PatternsHw, *TextPatternsCopyHw,
+   WriteLetterColumn, MariaLetterReveal) and the HUD digits. They change a pattern cell's pixels at run time: they need DYNAMIC cells (a cell whose source is a BW-RAM copy that the routine edits, loaded as
+   any cell). The mechanism is not built (O4 names are NOT DONE below). The pickup's erosion is per byte of the cell (low byte of a word shifted left, high byte right: on the SNES cell, the left tiles' bytes
+   shift right and the right tiles' bytes left), so it fits.
+O5 The original's 63-sprite room is not reproduced (the SNES shows up to 128 cells, 17 a line); the original's own overflow (16 columns a line) is not reproduced (SNES_PLAN 16: the ruling).
+O6 The part-level draw test (X_MIN, $12F, $11F) keeps the original's windows; a cell wholly outside the picture inside a visible part is dropped (as still.py).
+O7 Stage profile selection assumes bg_load's BgrStage is the zStage byte (bit 7 = second route) and BgrCharacter 0/1 (obj_cells.s ObjStageLoad).
+O8 STAGE0 + the screen on at ObjSelectProfile: the pinned tables cannot be loaded (display off required); the profile then runs without pinned cells (ring over tables 0 and 1).
+
+==================================================================================================================
+5. DONE / NOT DONE (by original routine name)
+==================================================================================================================
+DONE (native, assemble and link privately; NOT run, by rule): WriteObjectSprites, EmitObjectSprites, DrawSprites, DrawObjectSprite (old card: see O3).
+DONE (new, engine-side, called by others: N2, N3): ObjStageLoad, ObjSceneLoad, ObjSelectProfile, ObjLoadList, ObjPalAssign.
+NOT DONE (O4): ErodePattern05CA41B 05CC058 072A423 072C520 088C53B 09ED12F 0B4A334 0B4D19E 0CAA346 0E0A37D 0F6D679 10CA2F3 13FD5F4 16CA2B6 18DA27E; ErodeVramWords05CA43C 05CC09F 072A444 072C541 088C55C
+09ED150 0B4A355 0B4D1BD 0CAA367 0E0A39E 0F6D69A 10CA314 13FD615 16CA2D7 18DA29F; DissolveWords0E0A260/10CA29D/12DA365/13FA365/16CA260; DissolveStep0E0B7ED/10CC5E1/12DE65E/13FC0EA/16CB6A4; DissolveMask12DA33A;
+Scene58/5A LoadPatternsHw and TextPatternsCopyHw (if the scene text is sprites: the owner of menu_ decides).
+
+BgrSpriteSets / BgrSpriteSetList / StageSpriteSets (bg_load_NOTES 1.1, 1.3) are not needed: the profile is chosen by (stage, character) / scene and carries its own sets, cells and lists, all read
+from the disc by obj_build.py.

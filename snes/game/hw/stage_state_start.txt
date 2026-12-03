@@ -1,0 +1,1 @@
+BiosCdPause: pauses the CD audio track (System Card call); a secret/CD stage start waits until the card answers zero.

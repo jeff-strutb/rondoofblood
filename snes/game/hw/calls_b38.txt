@@ -1,0 +1,2 @@
+FillFourColumns161E: writes four rows of four copies of tile word $0110 into the video chip's VRAM at the address by the start argument (not converted)
+VecSoundCommand: plays a sound effect or music cue on the sound driver

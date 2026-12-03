@@ -1,0 +1,4 @@
+VecDrawTileScript: draws a tile script (a block of background tiles) into the video chip's map at the object's place: the object's picture as scenery
+VecCdPlayAgain: restarts the CD music track that was playing
+VecSoundCommand: sends a command (a sound effect or a piece of music) to the sound driver
+ReadVramWord05FB: reads the word the video chip's memory holds at $05FB (selects the read address, reads the data port's two bytes): A the low byte, Y the high byte; the object watches that word for a mark ($43) the scene's drawing leaves there (WatchVramForMark)

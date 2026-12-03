@@ -1,0 +1,6 @@
+VecSoundCommand: sends a sound or music command (A) to the sound driver: a sound effect, a music cue or a fade
+PlaySoundTwo: starts two sound effects in turn through the sound driver
+VecCdPlayAgain: restarts the CD music track from its start
+CallD400InBank12_0EBA: maps the stage's bank 12 into MPR6, calls OnToD409_0ECB, maps bank 9 back (the bank mapping is hardware: not converted; the call is kept)
+CallD403InBank12_0EBA: maps the stage's bank 12 into MPR6, calls OnToD6BA0ECB, maps bank 9 back (the bank mapping is hardware: not converted; the call is kept)
+CallD406InBank12_0EBA: maps the stage's bank 12 into MPR6, calls OnToD987_0ECB, maps bank 9 back (the bank mapping is hardware: not converted; the call is kept)

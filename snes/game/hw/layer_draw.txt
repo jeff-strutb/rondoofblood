@@ -1,0 +1,5 @@
+EmitObjectSprites: turns one object's sprite description (its parts: offsets, pattern, attributes) into the video chip's sprite table words, leaving out the parts off the screen, until the parts or the frame's room run out (not converted)
+WriteObjectSprites: fills the video chip's sprite table for the frame: every object in the section's list that has a frame and shows this frame goes through EmitObjectSprites, and the room left in the table is cleared (not converted)
+VecSelectVdcControl: selects the video chip's control register (hardware, called by WriteObjectSprites)
+VecSelectVramWriteAddress: selects the video memory's write address (hardware, called by WriteObjectSprites)
+VecSelectVramData: selects the video memory's data port (hardware, called by WriteObjectSprites)

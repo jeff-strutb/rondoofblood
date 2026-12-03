@@ -1,0 +1,27 @@
+# The zero page names that the converted routines of the later batches use, on the direct page: the original's zero page lives
+# at $3000 + its zero-page address (see state.map), so every z* byte is at its own offset, not in BW-RAM. One line a name; a name
+# that is the first of a run of the original's bytes names the run (the ram.inc names after it are its aliases).
+zProduct0           $3013   byte[3]     zProduct0   # the multiply's product, low byte first (VecSetVelocityFromAngle, VecScaleByCosine: pending; the converted trig.s)
+zMultiplierLo       $3016   byte[2]     zMultiplierLo   # the multiplier of the product (zMultiplierHi is also SpritesLeft)
+zRandom0            $3020   byte[4]     zRandom0   # the random number's state
+zScore0             $3024   byte[3]     zScore0   # the score's three BCD bytes
+zSaveSlot           $3027   byte        zSaveSlot
+zGameMode           $3030   byte        zGameMode
+zGameSubMode        $3031   byte        zGameSubMode
+zModeDone           $3037   byte        zModeDone
+zDisplayDelay       $3039   byte        zDisplayDelay
+zFadeActive         $303C   byte        zFadeActive
+zSoundChannel       $3052   byte        zSoundChannel
+zStage              $3081   byte        zStage
+zClearKind          $3084   byte[2]     zClearKind   # zField85 follows it
+zField8C            $308C   byte        zField8C
+zStock              $308D   byte        zStock
+zField95            $3095   byte        zField95
+zScoreAddLo         $3096   byte[2]     zScoreAddLo   # zScoreAddHi follows it
+zField99            $3099   byte        zField99
+zModeEvents         $309A   byte        zModeEvents
+zCharacter          $309F   byte        zCharacter
+zCharacterLoaded    $30A0   byte        zCharacterLoaded
+zMusicWanted        $30A2   byte        zMusicWanted
+zHitSlot            $30DA   byte        zHitSlot
+zBiosAl             $30F8   byte[3]     zBiosAl   # zBiosAh and zBiosBl follow it

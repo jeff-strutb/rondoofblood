@@ -1,0 +1,2 @@
+CopyWordsToVdc: writes blocks of sixteen words from a pointer to the video memory's data port (not converted)
+MISSING STATE: ScrollOffsetSwitch[1]

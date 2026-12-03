@@ -29,7 +29,7 @@
 zVdcReg             -       none        zVdcReg
 # The sound driver's own bytes: every base RAM byte its command entry (VecSoundCommand) wrote during Stage 0's
 # play, read from the trace (tools/snes/logic/cases.py). The port's sound is written fresh for the SNES.
-SoundDriver         -       none        $2034 $2051 $2055 $2056 $2057 $205C $205D $20F8 $20F9 $20FA $20FB $20FE $20FF
+SoundDriver         -       none        $2034 $2051 $2055 $2056 $2057 $205C $205D $20F8 $20F9 $20FA $20FF
 SoundDriver         -       none        $229D $229E $229F $22A0 $22A5 $22A6 $22A7 $22A8 $22A9 $22AA $22D0 $22E0 $22F7
 SoundDriver         -       none        $22FF $2307 $231F $2327 $232F $2337 $233F $2347 $234F $2357 $235F $2367 $236F
 SoundDriver         -       none        $2377 $237F $2387 $23D7 $23DF $23E7 $23EF $23FF $2407 $2417 $241F $242F $2437

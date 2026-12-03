@@ -18,16 +18,22 @@
 ; @original VecClearObject 69:4054
 ; WHAT IT DOES: The kernel's vector to ClearObject. HOW: A jump. Entry, exit: as ClearObject.
 VecClearObject:
+.a8
+.i8
     jmp ClearObject
 
 ; @original VecApplyVelocityX 69:4060
 ; WHAT IT DOES: The kernel's vector to ApplyVelocityX. HOW: A jump. Entry, exit: as ApplyVelocityX.
 VecApplyVelocityX:
+.a8
+.i8
     jmp ApplyVelocityX
 
 ; @original VecApplyVelocityY 69:4063
 ; WHAT IT DOES: The kernel's vector to ApplyVelocityY. HOW: A jump. Entry, exit: as ApplyVelocityY.
 VecApplyVelocityY:
+.a8
+.i8
     jmp ApplyVelocityY
 
 ; @original ClearObject 69:59ED
@@ -36,6 +42,8 @@ VecApplyVelocityY:
 ; HOW: STZ by slot; the place's words by the slot doubled in Y, Y kept.
 ; Entry: X object. Exit: A, X, Y and flags kept.
 ClearObject:
+.a8
+.i8
     php
     stz OBJ_KIND,x
     stz OBJ_STATE,x
@@ -64,6 +72,8 @@ ClearObject:
 ; HOW: STZ by slot; the speeds' words by the slot doubled in Y, Y kept.
 ; Entry: X object. Exit: A, X, Y and flags kept.
 ClearObjectExceptPlace:
+.a8
+.i8
     php
     stz OBJ_FACING_LEFT,x
     stz OBJ_SPRITE_ATTR,x
@@ -124,57 +134,77 @@ ClearObjectExceptPlace:
 ; @original ApplyVelocityY 69:55F6
 ; WHAT IT DOES: Moves an object by its Y speed: the speed's low byte into the fraction, its high byte
 ; (sign-extended through zTemp10) into the position, with the carries.
-; HOW: OBJ_Y_FRAC by slot; OBJ_VY and OBJ_Y by the slot doubled in Y, a byte at a time as the original (its
-; last add's flags are the exit's); Y kept.
-; Entry: X object. Exit: A the position's high byte, N, Z, C and V from its add; X and Y kept. Clobbers zTemp10.
+; HOW: OBJ_Y_FRAC by slot (8-bit add of the speed's low byte, its carry kept); the speed's high byte sign-extended to 16 bits is added
+; with that carry to the OBJ_Y word by one 16-bit add (C, V, N as the original's last add; Z and A differ: XBA makes A the sum's
+; high byte again, N and Z from it, C and V untouched); the slot doubled in Y, Y kept. zTemp10, the original's scratch sign byte,
+; is no longer written.
+; Entry: X object. Exit: A the position's high byte, N, Z, C and V from its add; X and Y kept.
 ApplyVelocityY:
-    stz <zTemp10
+.a8
+.i8
     phy
     txa
     asl a
     tay
-    lda OBJ_VY+1,y
-    bpl @positive
-    dec <zTemp10
-@positive:
+    rep #$20
+.a16
+    lda OBJ_VY,y
+    xba
+    and #$00FF
+    eor #$0080
+    sec
+    sbc #$0080
+    pha
+    sep #$20
+.a8
     lda OBJ_VY,y
     clc
     adc OBJ_Y_FRAC,x
     sta OBJ_Y_FRAC,x
-    lda OBJ_VY+1,y
+    rep #$20
+.a16
+    pla
     adc OBJ_Y,y
     sta OBJ_Y,y
-    lda <zTemp10
-    adc OBJ_Y+1,y
-    sta OBJ_Y+1,y
+    sep #$20
+.a8
     ply
-    ora #$00                    ; N and Z from the sum again (PLY took them); C and V are the add's
+    xba
     rts
 
 ; @original ApplyVelocityX 69:561B
 ; WHAT IT DOES: Moves an object by its X speed, as ApplyVelocityY.
-; HOW: OBJ_X_FRAC by slot; OBJ_VX and OBJ_X by the slot doubled in Y; Y kept.
-; Entry: X object. Exit: A the position's high byte, N, Z, C and V from its add; X and Y kept. Clobbers zTemp10.
+; HOW: As ApplyVelocityY with OBJ_X_FRAC, OBJ_VX and OBJ_X.
+; Entry: X object. Exit: A the position's high byte, N, Z, C and V from its add; X and Y kept.
 ApplyVelocityX:
-    stz <zTemp10
+.a8
+.i8
     phy
     txa
     asl a
     tay
-    lda OBJ_VX+1,y
-    bpl @positive
-    dec <zTemp10
-@positive:
+    rep #$20
+.a16
+    lda OBJ_VX,y
+    xba
+    and #$00FF
+    eor #$0080
+    sec
+    sbc #$0080
+    pha
+    sep #$20
+.a8
     lda OBJ_VX,y
     clc
     adc OBJ_X_FRAC,x
     sta OBJ_X_FRAC,x
-    lda OBJ_VX+1,y
+    rep #$20
+.a16
+    pla
     adc OBJ_X,y
     sta OBJ_X,y
-    lda <zTemp10
-    adc OBJ_X+1,y
-    sta OBJ_X+1,y
+    sep #$20
+.a8
     ply
-    ora #$00
+    xba
     rts

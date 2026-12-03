@@ -1,0 +1,7 @@
+VecSoundStopAll: silences every sound channel (the title starts with the sound driver stopped)
+VecBackupRead: reads the backup memory (the saved-game area): A 0 read well, 1 not formatted, other errors; the title notes whether the save was read
+BiosExScrSiz: sets the video screen size (A 3: the 64 by 32 background)
+VecSoundCommand: sends a command number to the sound driver (a stage select voice, $01 the cursor, $FD, $7A the attract music cut)
+AttractStepMapHw: maps the RAM bank A (zRamBaseBank + 7, the attract scene's data) into the window at $A000 (TAM #$20); the SNES needs nothing here
+BiosCdFade: fades the CD audio out with the type in A ($0C)
+MISSING STATE: zScriptPtrBank[1]

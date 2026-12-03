@@ -1,0 +1,2 @@
+VecSoundCommand: plays the sound effect numbered in A (a splash, a throw, a break)
+VecSoundIfOnFirstScreen: plays the sound effect numbered in A when the object is on the first screen (so far-off objects stay silent)

@@ -1,0 +1,6 @@
+SetVramAddresses: points both the video memory's read and write addresses at one word and selects its data port (not converted)
+AndVramData: clears bits of the video memory word under the address, in place (not converted)
+OrVramData: sets bits of the video memory word under the address, in place (not converted)
+SetVramAddressesLong: SetVramAddresses as the 05BF group of overlays runs it at $968F (hardware; called by the converted SetStageTileVramAddressLong)
+AndVramDataLong: AndVramData in the 05BF group of overlays (not converted)
+OrVramDataLong: OrVramData in the 05BF group of overlays (not converted)

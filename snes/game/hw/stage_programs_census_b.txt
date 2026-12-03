@@ -1,0 +1,39 @@
+BlendStageTileRows026E: writes five tile colour values into the video memory words of one tile-row step of the stage, from one row (or two blended rows) of the stage's tile rows (not converted)
+ClearStageBitRows026F: clears one bit in four video memory words for the map entry named (the stage's cleared marks on the map) (not converted)
+MaskVramRowsRandom026F: fades part of the stage's background out in a random pattern: reads video memory words into the mask buffer, masks rows with random bytes and writes them back (not converted)
+SetVramAddresses026F: points the video chip's read and write addresses at the word X and Y name and selects the data port (a copy for the 026D programs) (not converted)
+TerrainTileRead026F: reads the background's tile entry at a point through the video chip; the port replaces it by its own TerrainMap copy (snes/game/terrain.s) (not converted)
+FillMarkedTileVdc026F: for the one marked tile: selects the video write address (A its low byte, zTemp03 ORed with zTemp02 its high byte), the data port, and writes sixteen words $55AA; X ends 0 (the original's count)
+AndVramData: ANDs the video memory word under the video address with X and Y (the health bar's cells drawn lower)
+BiosCdFade: fades the CD music out when a door with a boss-room argument opens
+BiosCdPause: pauses the CD audio track (System Card call); the stage's secret start waits until the card answers zero
+MapOverlayBank7: maps the stage overlay's bank 7 into the CPU's address window so the stage program's code and tables can be read (bank mapping)
+MapOverlayBanks5And6: maps the stage program's two banks into the CPU's windows 5 and 6 (bank mapping; nothing to do on the port)
+MapStageBankPair: the original's inline CLC / ADC zRamBaseBank / TAM / INC / TAM: A the offset above the RAM base bank; maps that bank at $A000 and the next at $C000 (bank mapping)
+OrVramData: ORs X and Y into the video memory word under the video address (the health bar's cells drawn higher)
+RestoreStageBanks: puts back the banks SaveAndMapStageBanks kept in windows 5 and 6 (bank mapping)
+SaveAndMapStageBanks: keeps the banks mapped in windows 5 and 6 and maps the stage's two RAM banks there (bank mapping)
+StageOverlayWindow_8EC: the stage program's first set-up at $A8EC (unnamed in the listing): draws the stage's first screens into the video memory
+VecAdpcmLoad: loads a voice clip into the ADPCM sound unit's memory from the disc
+VecCdPlayAgain: restarts the stage's CD music track
+VecSoundCommand: sends a sound or music command (A) to the sound driver
+VecStopSound: stops the sound driver's music
+MISSING TABLE: ProbeTable026F at $D2BB of the program at 026D: not in the program's own four sectors (the stage's data in another bank), so no bytes are written here; the routines read it by this name
+UNRESOLVED CODE POINTER: StageDeathSteps026D: word $87EA of StageDeathSteps026D names no routine of the listing
+UNRESOLVED CODE POINTER: StageDeathSteps026D: word $87C9 of StageDeathSteps026D names no routine of the listing
+UNRESOLVED CODE POINTER: StageDeathSteps026D: word $87E0 of StageDeathSteps026D names no routine of the listing
+UNRESOLVED CODE POINTER: HitHandlers026F: word $95A2 of HitHandlers026F names no routine of the listing
+UNRESOLVED CODE POINTER: HitHandlers026F: word $95A2 of HitHandlers026F names no routine of the listing
+UNRESOLVED CODE POINTER: TileHandlers026F: word $97CB of TileHandlers026F names no routine of the listing
+UNRESOLVED CODE POINTER: TileHandlers026F: word $97CB of TileHandlers026F names no routine of the listing
+UNRESOLVED CODE POINTER: TileHandlers026F: word $9992 of TileHandlers026F names no routine of the listing
+UNRESOLVED CODE POINTER: TileHandlers026F: word $9997 of TileHandlers026F names no routine of the listing
+UNRESOLVED CODE POINTER: TileHandlers026F: word $99A1 of TileHandlers026F names no routine of the listing
+UNRESOLVED CODE POINTER: TileHandlers026F: word $99AB of TileHandlers026F names no routine of the listing
+UNRESOLVED CODE POINTER: TileHandlers026F: word $99B5 of TileHandlers026F names no routine of the listing
+UNRESOLVED CODE POINTER: TileHandlers026F: word $99BF of TileHandlers026F names no routine of the listing
+UNRESOLVED CODE POINTER: TileHandlers026F: word $99C9 of TileHandlers026F names no routine of the listing
+UNRESOLVED CODE POINTER: TileHandlers026F: word $99D3 of TileHandlers026F names no routine of the listing
+UNRESOLVED CODE POINTER: StageGateHandlers026F: word $9A77 of StageGateHandlers026F names no routine of the listing
+UNRESOLVED CODE POINTER: StageGateHandlers026F: word $9ABF of StageGateHandlers026F names no routine of the listing
+MapOverlayBanks5And6At: the program's code at $8021 that maps its banks 5 and 6 (bank mapping, hardware; the stage's loader makes the same choice)

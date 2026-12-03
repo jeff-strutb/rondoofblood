@@ -1,0 +1,16 @@
+ListChannelVramCopy: copies zTemp0C words inside the video memory (the game's list channels use it to move tiles): from the video address zTemp08/09 to zTemp0A/0B, read port to write port; the caller keeps A, X, Y, zTemp00/01
+VramListRun1531: the VRAM list loop of this overlay: for each entry of the list at zProduct1/2 maps the entry's tile bank, sets the video write address and copies words or runs a command stream to the video memory, until the list's $FF (not converted)
+VramCommandsFetch1531: the VRAM list loop's command stream reader (not converted)
+VramCommandsNext1531: steps the command stream on to the next command (not converted)
+VramCommandsRepeat1531: a command that writes one word to the video memory a number of times (not converted)
+VramCommandsPairs1531: a command that writes a run of low bytes with a shared high byte to the video memory (not converted)
+VramCommandsAddressAdd1531: a command that moves the video write address on by a given amount (not converted)
+VramCommandsAddress1531: a command that sets the video write address (not converted)
+VramListRun14E1: the VRAM list loop of this overlay: for each entry of the list at zProduct1/2 maps the entry's tile bank, sets the video write address and copies words or runs a command stream to the video memory, until the list's $FF (not converted)
+VramCommandsFetch14E1: the VRAM list loop's command stream reader (not converted)
+VramCommandsNext14E1: steps the command stream on to the next command (not converted)
+VramCommandsRepeat14E1: a command that writes one word to the video memory a number of times (not converted)
+VramCommandsPairs14E1: a command that writes a run of low bytes with a shared high byte to the video memory (not converted)
+VramCommandsAddressAdd14E1: a command that moves the video write address on by a given amount (not converted)
+VramCommandsAddress14E1: a command that sets the video write address (not converted)
+VramListFromIndex, AddToListWord: the kernel's copies (asm/rondo/system/vram_update.s, layers.s), called by the runners of the sectors 0441 to 25F7

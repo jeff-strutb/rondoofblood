@@ -1,0 +1,10 @@
+WriteLetterColumn: writes one word of a stepping Richter letter to the video chip's VRAM, from the letter's pattern through zTemp08-09 (not converted; the pointer is into ContinueRichterPatterns of continue_screen.s)
+ContinueWaitMaria: Maria's message frame: on RUN writes every letter whole to VRAM and goes on, else steps her letters (not converted: the whole-write loop and SetVramAddressXY are the video chip's; the stepping half calls MariaLetterStep)
+MariaLetterReveal: one step of one of Maria's turning letters: its pattern copied into StageMaskBuffer, stretched and turned, then written to the letter's VRAM (not converted: it ends in VRAM writes; the pointer zTemp08-09 it reads is into ContinueMariaPatterns)
+ContinueFade: fades the screen out: every fourth frame lowers each colour of the palette words in the mapped bank's $B000-$B3FF (but $B2A0-$B2BF) one step, starting script slots 6 and 7 (not converted: it works on the colour chip's palette data in a mapped bank)
+ContinueShowMenu: starts the menu's script and, with no third choice, blanks the third choice's VRAM line (not converted: VRAM writes)
+ClearVramRows: clears VRAM rows of $40 zero words from an address (CALLed by ContinueBegin)
+SetVramAddressXY: points the video chip's VRAM writes at the address in X and Y (CALLed by the unconverted routines)
+VecSoundCommand: sends a command to the sound driver (the continue music, the move sound, the voices)
+LetterPlace (converted, its bank mapping half dropped): the original maps the letters' bank pair ($10 above the RAM base bank) into MPR5 and MPR6 so the patterns can be read; the port reads them from ContinueRichterPatterns and ContinueMariaPatterns in this file's bank, so no mapping is made
+ClearLetterPlaneByte (converted): the original's SAX pair is a push and pull; N and Z leave as the restored A, which no caller reads

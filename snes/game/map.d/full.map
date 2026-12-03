@@ -1,0 +1,224 @@
+# Made by tools/snes/logic/fullmap.py. Do not edit: re-run it. Every base RAM byte the other fragments leave out.
+# ---- zero page, on the direct page at $3000 + its address ----
+zCdPlayMode                  $3018   byte[8]     zCdPlayMode
+zIdleFlag                    $302F   byte        zIdleFlag
+zFrameBusy                   $3033   byte        zFrameBusy
+zGameRunning                 $3035   byte[2]     zGameRunning
+zVdcStatus                   $303A   byte        zVdcStatus
+zAttractStep                 $303E   byte        zAttractStep
+zTitleBeginCleared           $303F   byte[6]     zTitleBeginCleared
+zRasterEffect                $3045   byte        zRasterEffect
+zRasterArg                   $3046   byte        zRasterArg
+zFrameCount                  $3047   byte[3]     zFrameCount
+zVdcCrLo                     $304A   byte        zVdcCrLo
+zVdcCrHi                     $304B   byte        zVdcCrHi
+zVideoMode                   $304C   byte[3]     zVideoMode
+zSoundChannelBit             $3050   byte        zSoundChannelBit
+zSoundSequenceLo             $3053   byte        zSoundSequenceLo
+zSoundSequenceHi             $3054   byte        zSoundSequenceHi
+zSoundFine                   $3058   byte        zSoundFine
+zSoundStepHi                 $3059   byte        zSoundStepHi
+zSoundQuotientLo             $305A   byte        zSoundQuotientLo
+zSoundQuotientHi             $305B   byte        zSoundQuotientHi
+zSoundAltBalance             $3071   byte[7]     zSoundAltBalance
+zWaitTimer                   $3078   byte        zWaitTimer
+zWaitTimer2                  $3079   byte        zWaitTimer2
+zWaitTimer3                  $307A   byte        zWaitTimer3
+zWaitTimer4                  $307B   byte        zWaitTimer4
+zDemoPadLast                 $307C   byte        zDemoPadLast
+zDemoPadFrames               $307D   byte        zDemoPadFrames
+zScriptPtr                   $307E   byte        zScriptPtr
+zScriptPtrHi                 $307F   byte        zScriptPtrHi
+zField80                     $3080   byte        zField80
+zField82                     $3082   byte        zField82
+zField83                     $3083   byte        zField83
+zField86                     $3086   byte        zField86
+zField87                     $3087   byte        zField87
+zFallStep                    $3088   byte        zFallStep
+zField89                     $3089   byte        zField89
+zField8A                     $308A   byte        zField8A
+zField8F                     $308F   byte        zField8F
+zField90                     $3090   byte        zField90
+zField91                     $3091   byte        zField91
+zField92                     $3092   byte        zField92
+zFadeCount                   $309B   byte        zFadeCount
+zCdTrack                     $309C   byte        zCdTrack
+zFadeSound                   $309D   byte        zFadeSound
+zRasterStage                 $309E   byte        zRasterStage
+zStageRequested              $30A1   byte        zStageRequested
+zFieldA3                     $30A3   byte[29]    zFieldA3
+zFieldC4                     $30C4   byte[2]     zFieldC4
+zCrashKind                   $30D0   byte        zCrashKind
+zCrashPhase                  $30D1   byte        zCrashPhase
+zFieldD2                     $30D2   byte        zFieldD2
+zRaftRider                   $30D5   byte[4]     zRaftRider
+zRamBaseBank                 $30DB   byte[26]    zRamBaseBank
+BiosIrqDisable               $30F5   byte[3]     BiosIrqDisable
+zBiosBh                      $30FB   byte        zBiosBh
+zBiosCl                      $30FC   byte        zBiosCl
+zBiosCh                      $30FD   byte        zBiosCh
+zBiosDl                      $30FE   byte        zBiosDl
+RamAt2028                    $3028   byte[7]     $2028
+RamAt203D                    $303D   byte        $203D
+RamAt205E                    $305E   byte[19]    $205E
+RamAt20C3                    $30C3   byte        $20C3
+RamAt20C7                    $30C7   byte[2]     $20C7
+RamAt20D4                    $30D4   byte        $20D4
+
+# ---- words: the low and the high byte of one quantity, one word (snes/game/WORDS.txt lists them) ----
+SoundGlideStep               $7569   word[8]     SoundGlideStepLo SoundGlideStepHi
+SoundLoopAStart              $7579   word[8]     SoundLoopAStartLo SoundLoopAStartHi
+SoundLoopBStart              $7589   word[8]     SoundLoopBStartLo SoundLoopBStartHi
+SoundRamp                    $7599   word[8]     SoundRampLo SoundRampHi
+SoundRepeatMark              $75A9   word[8]     SoundRepeatMarkLo SoundRepeatMarkHi
+SoundRepeatReturn            $75B9   word[8]     SoundRepeatReturnLo SoundRepeatReturnHi
+SoundModulationMask          $75E4   word[6]     SoundModulationMaskLo SoundModulationMaskHi
+SoundPanStep                 $75F0   word[6]     SoundPanStepLo SoundPanStepHi
+SoundReturn                  $75FC   word[6]     SoundReturnLo SoundReturnHi
+SoundSequence                $7608   word[6]     SoundSequenceLo SoundSequenceHi
+SoundSlide                   $7614   word[6]     SoundSlideLo SoundSlideHi
+SoundSlideStep               $7620   word[6]     SoundSlideStepLo SoundSlideStepHi
+SoundVibratoGrow             $762C   word[6]     SoundVibratoGrowLo SoundVibratoGrowHi
+BlockMoveLength              $7800   word        BlockMoveLengthLo BlockMoveLengthHi
+Continues                    $7802   word        ContinuesLo ContinuesHi
+ScrollYMax                   $7804   word        ScrollYMaxLo ScrollYMaxHi
+BiosScreen                   $7F2A   word        BiosScreenLo BiosScreenHi
+BlockMoveDest                $7F2C   word        BlockMoveDestLo BlockMoveDestHi
+BlockMoveSource              $7F2E   word        BlockMoveSourceLo BlockMoveSourceHi
+PlayerJumpStartY             $7F30   word        PlayerJumpStartYLo PlayerJumpStartYHi
+
+# ---- every other free byte, one line a run to the next name; the runs keep their order and spacing ----
+StageVramBuffer              $71C4   byte[256]   StageVramBuffer
+RamAt25FD                    $72C4   byte[207]   $25FD
+RasterMarks                  $7393   byte[113]   RasterMarks
+BiosJoyTrigger2              $7404   byte[111]   BiosJoyTrigger2
+RamAt3CB0                    $7473   byte[79]    $3CB0
+RamAt3F57                    $74C2   byte[41]    $3F57
+RamAt22AB                    $74EB   byte[37]    $22AB
+ScrollStateClearEnd          $7510   byte[30]    ScrollStateClearEnd
+RamAt3F0F                    $752E   byte[21]    $3F0F
+RamAt2200                    $7543   byte[20]    $2200
+RamAt2216                    $7557   byte[18]    $2216
+RamAt3ED8                    $75C9   byte[14]    $3ED8
+RasterStep                   $75D7   byte[13]    RasterStep
+RamAt2703                    $7638   byte[12]    $2703
+ContinueChoice               $7644   byte[12]    ContinueChoice
+TitleSeen                    $7650   byte[11]    TitleSeen
+RamAt22D1                    $765B   byte[9]     $22D1
+ScrollBandFirst              $7664   byte[9]     ScrollBandFirst
+ScrollBandFourth             $766D   byte[9]     ScrollBandFourth
+SoundTempoLo                 $7676   byte[8]     SoundTempoLo
+SoundTempoTarget             $767E   byte[8]     SoundTempoTarget
+SoundRepeatState             $7686   byte[8]     SoundRepeatState
+SoundSlideTarget             $768E   byte[8]     SoundSlideTarget
+SoundPanTarget               $7696   byte[8]     SoundPanTarget
+SoundGlideFrames             $769E   byte[8]     SoundGlideFrames
+SoundGlideDelay              $76A6   byte[8]     SoundGlideDelay
+SoundPitchFine               $76AE   byte[8]     SoundPitchFine
+SoundPitchNote               $76B6   byte[8]     SoundPitchNote
+SoundGlideTargetFine         $76BE   byte[8]     SoundGlideTargetFine
+SoundGlideTargetNote         $76C6   byte[8]     SoundGlideTargetNote
+SoundGlideDelaySet           $76CE   byte[8]     SoundGlideDelaySet
+SoundGlideFromLast           $76D6   byte[8]     SoundGlideFromLast
+SoundGlideOffsetFine         $76DE   byte[8]     SoundGlideOffsetFine
+SoundGlideOffsetNote         $76E6   byte[8]     SoundGlideOffsetNote
+SoundVibratoWait             $76EE   byte[8]     SoundVibratoWait
+SoundVibratoPhase            $76F6   byte[8]     SoundVibratoPhase
+SoundVibratoDepth            $76FE   byte[8]     SoundVibratoDepth
+SoundVibratoDelay            $7706   byte[8]     SoundVibratoDelay
+SoundVibratoSpeed            $770E   byte[8]     SoundVibratoSpeed
+SoundModulationPhaseLo       $7716   byte[8]     SoundModulationPhaseLo
+SoundModulationPhase         $771E   byte[8]     SoundModulationPhase
+SoundTremoloPhase            $7726   byte[8]     SoundTremoloPhase
+SoundTremoloWait             $772E   byte[8]     SoundTremoloWait
+SoundTremoloSpeed            $7736   byte[8]     SoundTremoloSpeed
+SoundTremoloDelay            $773E   byte[8]     SoundTremoloDelay
+SoundEnvelopeTimer           $7746   byte[8]     SoundEnvelopeTimer
+RamAt25E8                    $774E   byte[8]     $25E8
+HitStoreGateB                $7756   byte[8]     HitStoreGateB
+CameraScreenByte             $775E   byte[8]     CameraScreenByte
+ScrollBandYFracStep          $7766   byte[8]     ScrollBandYFracStep
+SoundTempo                   $776E   byte[6]     SoundTempo
+SoundGateTimer               $7774   byte[6]     SoundGateTimer
+SoundGate                    $777A   byte[6]     SoundGate
+SoundLoopBCount              $7780   byte[6]     SoundLoopBCount
+SoundVolumeAddB              $7786   byte[6]     SoundVolumeAddB
+SoundDetuneBFine             $778C   byte[6]     SoundDetuneBFine
+SoundDetuneBNote             $7792   byte[6]     SoundDetuneBNote
+SoundPanLo                   $7798   byte[6]     SoundPanLo
+SoundPanSet                  $779E   byte[6]     SoundPanSet
+SoundGlideFramesSet          $77A4   byte[6]     SoundGlideFramesSet
+SoundVibratoDepthMax         $77AA   byte[6]     SoundVibratoDepthMax
+SoundTremoloDepth            $77B0   byte[6]     SoundTremoloDepth
+SoundTranspose               $77B6   byte[6]     SoundTranspose
+SoundResting                 $77BC   byte[6]     SoundResting
+SoundAttackRate              $77C2   byte[6]     SoundAttackRate
+SoundDecayRate               $77C8   byte[6]     SoundDecayRate
+SoundSustainLevel            $77CE   byte[6]     SoundSustainLevel
+SoundEnvelopeLevel           $77D4   byte[6]     SoundEnvelopeLevel
+SoundGateSet                 $77DA   byte[6]     SoundGateSet
+SoundStartClearedUnread      $77E0   byte[6]     SoundStartClearedUnread
+SoundFadeStep                $77E6   byte[5]     SoundFadeStep
+RamAt2229                    $77EB   byte[4]     $2229
+GameRamStart                 $77EF   byte[4]     GameRamStart
+TileDepthY                   $77F3   byte[4]     TileDepthY
+SoundCommandArgs             $77F7   byte[3]     SoundCommandArgs
+LevelFullWalk                $77FA   byte[3]     LevelFullWalk
+ScreenWideFlag               $77FD   byte[3]     ScreenWideFlag
+RamAt240E                    $7806   byte[2]     $240E
+SoundPaused                  $7808   byte        SoundPaused
+SoundCommandByte             $7809   byte        SoundCommandByte
+BlockMoveStub                $780A   byte        BlockMoveStub
+BiosAdpcmBusy                $780B   byte        BiosAdpcmBusy
+StageFlashActive             $780C   byte        StageFlashActive
+StageDoorHeld                $780D   byte        StageDoorHeld
+PlayerClimbReach             $780E   byte        PlayerClimbReach
+PlayerKeptRasterStage        $780F   byte        PlayerKeptRasterStage
+PlayerDyingTimer             $7810   byte        PlayerDyingTimer
+ListChannelClearEnd          $7811   byte        ListChannelClearEnd
+RamAt3EBA                    $7812   byte        $3EBA
+VdcCrShadow                  $7813   byte        VdcCrShadow
+ProgressCharacter            $7814   byte        ProgressCharacter
+Scroll3E66                   $7E84   byte[8]     Scroll3E66
+ScrollYMinHi                 $7E8C   byte[8]     ScrollYMinHi
+SoundTempoSlideBy            $7E94   byte[6]     SoundTempoSlideBy
+SoundTempoPhase              $7E9A   byte[6]     SoundTempoPhase
+SoundNoteLength              $7EA0   byte[6]     SoundNoteLength
+SoundChannelDefaultArg       $7EA6   byte[6]     SoundChannelDefaultArg
+SoundLoopACount              $7EAC   byte[6]     SoundLoopACount
+SoundVolumeAddA              $7EB2   byte[6]     SoundVolumeAddA
+SoundDetuneAFine             $7EB8   byte[6]     SoundDetuneAFine
+SoundDetuneANote             $7EBE   byte[6]     SoundDetuneANote
+SoundVolumeBase              $7EC4   byte[6]     SoundVolumeBase
+SoundPan                     $7ECA   byte[6]     SoundPan
+SoundStartMarkUnread         $7ED0   byte[6]     SoundStartMarkUnread
+SoundVibratoDepthLo          $7ED6   byte[6]     SoundVibratoDepthLo
+SoundModulationSpeed         $7EDC   byte[6]     SoundModulationSpeed
+SoundChannelWave             $7EE2   byte[6]     SoundChannelWave
+SoundFineTune                $7EE8   byte[6]     SoundFineTune
+SoundRampBy                  $7EEE   byte[6]     SoundRampBy
+SoundAttackLevel             $7EF4   byte[6]     SoundAttackLevel
+SoundReleaseRate             $7EFA   byte[6]     SoundReleaseRate
+SoundEnvelopePhase           $7F00   byte[6]     SoundEnvelopePhase
+SoundInitClearedUnread       $7F06   byte[6]     SoundInitClearedUnread
+SoundVolumeDefault           $7F0C   byte[6]     SoundVolumeDefault
+RamAt3EC8                    $7F12   byte[6]     $3EC8
+RamAt22A1                    $7F18   byte[4]     $22A1
+TileDepthX                   $7F1C   byte[4]     TileDepthX
+RamAt3BFC                    $7F20   byte[4]     $3BFC
+AdpcmReadStub                $7F24   byte[3]     AdpcmReadStub
+PlayerVarsBlock              $7F27   byte[3]     PlayerVarsBlock
+BlockMoveReturn              $7F32   byte[2]     BlockMoveReturn
+RamAt250E                    $7F34   byte[2]     $250E
+SoundFullTempo               $7F36   byte        SoundFullTempo
+RamAt25FA                    $7F37   byte        $25FA
+AdpcmReadSavedBank           $7F38   byte        AdpcmReadSavedBank
+BossGaugeShown               $7F39   byte        BossGaugeShown
+RamAt2747                    $7F3A   byte        $2747
+PlayerClimbLandFacing        $7F3B   byte        PlayerClimbLandFacing
+PlayerKind7Caught            $7F3C   byte        PlayerKind7Caught
+PlayerKeepsLastPoint         $7F3D   byte        PlayerKeepsLastPoint
+RamAt3EB7                    $7F3E   byte        $3EB7
+CameraWavePhase              $7F3F   byte        CameraWavePhase
+RasterLine                   $7F40   byte        RasterLine
+TitleSaveRead                $7F41   byte        TitleSaveRead

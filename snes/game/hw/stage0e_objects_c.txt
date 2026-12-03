@@ -1,0 +1,5 @@
+MapOverlayBank7: maps the overlay's code bank into the CPU's address window (the scroll set-up needs it)
+VecSoundCommand: plays a sound effect on the sound driver
+VecSoundIfOnFirstScreen: plays a sound effect only while the object is on the first screen
+VecDrawTileScript: draws a script of background tiles into the video memory (the light's cracked wall picture)
+HitCountdownThenTileRowsDraw161E: the video half of HitCountdownThenTileRows161E, split off: writes two video-memory words $0111 at the address a table (6B... overlay 71:D02C, a word per OBJ_WORK_D 0 to 6) gives for the object's OBJ_WORK_D (written fresh)

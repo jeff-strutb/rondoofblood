@@ -1,0 +1,2 @@
+VecCdPlayAgain: starts the CD audio track again (the card's play command)
+VecSoundCommand: plays the sound effect or music numbered in A on the sound driver

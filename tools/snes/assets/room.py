@@ -87,6 +87,7 @@ import background  # noqa: E402
 import blocks  # noqa: E402
 import maps  # noqa: E402
 import pack  # noqa: E402
+import room2_regions  # noqa: E402
 import writers  # noqa: E402
 
 FIELDS = ("x_screen", "y_screen", "x_lo", "y_lo", "camera_mode", "column_blocks",
@@ -116,11 +117,29 @@ def fewest(sets):
             limit += 1
 
 
-def convert(stage, step, entry, character=0, dump=None, extra=None, packing="entry", keep=None):
+def convert(stage, step, entry, character=0, dump=None, extra=None, packing="entry", keep=None, soft=None, dynamic=None,
+            anim=None, pack_soft=False, budget=None, margin=None):
     """The room's conversion; with `extra` (PC Engine tilemap words), those words are decoded and
     packed with the room's own and meta["extra_words"] gives each one's SNES word. With packing
     "mixed", the entries in `keep` (a set of (palette, index); by default writers.py's for the
-    stage and character) are packed by entry and the rest by colour."""
+    stage and character) are packed by entry and the rest by colour.
+
+    `soft` (PC Engine words the stage's scripts and objects draw outside the room's screens, snes/engine/bgfx_NOTES.txt):
+    packed after the room's own, never adding a palette: a word whose colour entries are already in a palette, or fit
+    into the free positions of one, gets its SNES word (meta["soft_words"]); the others stay blank, as without `soft`
+    (meta["soft_left"] counts them). `dynamic` (a set of PC Engine tile numbers): every word of the room whose tile is
+    in it gets a tile of its own that nothing shares (the pixels of such a tile are changed in play: bgfx_*.s);
+    meta["dynamic"] lists them: the PC Engine word, its SNES tile and palette, the 16 positions that colour index 0-15
+    takes in that palette, and meta["dynamic_tiles"] each such PC Engine tile's 16 pattern words at the section's start.
+
+    Second pass (snes/engine/room2_NOTES.txt):
+    `anim` {PC Engine tile: set of colour indices its animation frames use}: every word of such a tile also needs those indices of its palette, so no
+    frame shows a missing colour. `pack_soft`: the `soft` words are packed like the room's own words (their colours are in the packing, a palette is added
+    when they need one) instead of being fitted into free positions; they can be drawn anywhere, so they count as present in every window.
+    `budget`: the BG palettes the room may use (8 minus the HUD's); when the plain packing needs more, the words are packed by camera region
+    (room2_regions.py) and the palettes are SLOTS shared over the camera's places: meta["region"] holds the windows and their palette maps and
+    meta["fits"] says whether the room fits `budget` slots after both. `margin`: windows' margin (default 1 for a beyond-record camera mode or a raster
+    effect, else 0)."""
     m, s, vram, colours = background.section_view(stage, step, character)
     if dump:
         vram, colours = background.from_dump(dump)
@@ -149,12 +168,23 @@ def convert(stage, step, entry, character=0, dump=None, extra=None, packing="ent
 
     unset_words, unset_colours, past = set(), set(), set()
     decoded = {}
-    for word in sorted({w for words in pce.values() for w in words} | set(extra or ())):
+    soft_decoded = {}
+    screen_words = {w for words in pce.values() for w in words}
+    hard_words = sorted(screen_words | set(extra or ()))
+    soft_words = sorted(set(soft or ()) - set(hard_words))
+    packed_soft = set()
+    if pack_soft:
+        packed_soft = set(soft_words)
+        hard_words = sorted(set(hard_words) | packed_soft)
+        soft_words = []
+    colour_of = {}
+
+    def decode(word, into):
         pal, tile = word >> 12, word & 0xFFF
         if tile >= PAST_VRAM or tile * 16 + 15 >= len(vram):
             past.add(word)
-            decoded[word] = ([[0] * 8 for _ in range(8)], set())
-            continue
+            into[word] = ([[0] * 8 for _ in range(8)], set())
+            return
         pattern = []
         for k in range(16):
             w = vram[tile * 16 + k]
@@ -163,7 +193,18 @@ def convert(stage, step, entry, character=0, dump=None, extra=None, packing="ent
                 w = 0
             pattern.append(w)
         rows = background.indices(pattern)
-        decoded[word] = (rows, {(pal, i) for row in rows for i in row if i})
+        into[word] = (rows, {(pal, i) for row in rows for i in row if i})
+
+    for word in hard_words:
+        decode(word, decoded)
+    for word in soft_words:
+        decode(word, soft_decoded)
+    if anim:
+        # the colours an animation's frames use: every index they draw, at the palette of each word of the tile
+        for word, (rows, need) in list(decoded.items()):
+            more = anim.get(word & 0xFFF)
+            if more and (word & 0xFFF) < PAST_VRAM and word not in past:
+                decoded[word] = (rows, set(need) | {(word >> 12, i) for i in more if i})
 
     def colour(e):
         c = colours[e]
@@ -172,11 +213,19 @@ def convert(stage, step, entry, character=0, dump=None, extra=None, packing="ent
             return 0
         return c
 
+    class Nine(dict):
+        def __missing__(self, e):
+            self[e] = colour(e[0] * 16 + e[1])
+            return self[e]
+
     used = sorted(set().union(*(need for _, need in decoded.values())))
-    nine = {(p, i): colour(p * 16 + i) for p, i in used}
+    nine = Nine()
+    for e in used:
+        nine[e]
     backdrop = colour(0)
 
     writers_found = None
+    unknown = set()
     if packing == "mixed":
         if keep is None:
             writers_found, keep = writers.writers(stage, character)
@@ -186,7 +235,7 @@ def convert(stage, step, entry, character=0, dump=None, extra=None, packing="ent
         unknown = {e for e in used if colours[e[0] * 16 + e[1]] is None}
 
         def token(e):
-            return ("e",) + e if e in keep or e in unknown else ("c", nine[e])
+            return ("e",) + e if e in keep or e in unknown or colours[e[0] * 16 + e[1]] is None else ("c", nine[e])
     elif packing == "entry":
         def token(e):
             return e
@@ -195,42 +244,172 @@ def convert(stage, step, entry, character=0, dump=None, extra=None, packing="ent
 
     bins = [sorted(b) for b in fewest([{token(e) for e in need} for _, need in decoded.values()])]
     by_colour = len(fewest([{nine[e] for e in need} for _, need in decoded.values()]))
+
+    # by camera region (room2_regions.py): the plain packing needs more palettes than the room may use
+    plain_bins = len(bins)
+    word_bin, slot_of_bin, region_plan, region_margin = None, None, None, 0
+    if budget and plain_bins > budget and pack_soft and cells:
+        region_margin = margin if margin is not None else (256 if f["raster_effect"] else 0)
+        foot = {}
+        for n in cells:
+            for i, w in enumerate(pce[n]):
+                if w in screen_words:
+                    for col, row in cells[n]:
+                        foot.setdefault(w, set()).add(((col * 32 + i % 32) // 8, (row * 32 + i // 32) // 8))
+        wtoks, wfoot = {}, {}
+        for w, (_, need) in decoded.items():
+            wtoks[w] = frozenset(token(e) for e in need)
+            wfoot[w] = foot.get(w) if w in screen_words else None
+        allcells = sorted({tuple(c) for n in cells for c in cells[n]})
+        region_plan = room2_regions.plan(sorted(decoded), wtoks, wfoot, allcells, region_margin, budget, seed_bins=bins)
+        bins = region_plan["bins"]
+        word_bin = region_plan["word_bin"]
+        slot_of_bin = [c % budget for c in region_plan["slot_of_bin"]]
+
+    # the soft words: into the palettes as they are, never a new one
+    soft_placed, soft_left, soft_override, soft_approx = {}, [], {}, []
+    for word in soft_words:
+        rows, need = soft_decoded[word]
+        toks = {token(e) for e in need}
+        k = next((k for k, b in enumerate(bins) if toks <= set(b)), None)
+        if k is None:
+            k = next((k for k, b in enumerate(bins) if len(set(b) | toks) <= BIN), None)
+            if k is not None:
+                bins[k] = sorted(set(bins[k]) | toks)
+        if k is None:
+            # no palette has room for its colours: the palette nearest in colour takes it, each entry the position of the nearest colour in it
+            def dist(a, b):
+                return sum((x - y) ** 2 for x, y in zip(((a >> 3) & 7, (a >> 6) & 7, a & 7), ((b >> 3) & 7, (b >> 6) & 7, b & 7)))
+
+            def tcolour(t):
+                return t[1] if t[0] == "c" else nine[t[1:]] if t[0] == "e" else nine[t]
+            best = None
+            for kk, b in enumerate(bins):
+                if not b:
+                    continue
+                place, err = {}, 0
+                for e in need:
+                    t = token(e)
+                    if t in b:
+                        place[e] = b.index(t) + 1
+                        continue
+                    c = nine[e]
+                    j = min(range(len(b)), key=lambda j: dist(c, tcolour(b[j])))
+                    place[e] = j + 1
+                    err += dist(c, tcolour(b[j]))
+                if best is None or err < best[0]:
+                    best = (err, kk, place)
+            if best is None:
+                soft_left.append(word)
+                continue
+            soft_override[word] = (best[1], best[2])
+            soft_approx.append(word)
+            soft_placed[word] = (rows, need)
+        else:
+            soft_placed[word] = (rows, need)
+    for word, item in soft_placed.items():
+        decoded[word] = item
+    used = sorted(set().union(*(need for w, (_, need) in decoded.items() if w not in soft_override)))
+    for e in used:
+        nine[e]
+    if packing == "mixed":
+        unknown = {e for e in used if colours[e[0] * 16 + e[1]] is None}
+
+    dyn_tiles = set(dynamic or ())
     tiles = {bytes(32): 0}
     snes_word = {}
+    dyn_made = []
+    later = []
     for word, (rows, need) in decoded.items():
+        if (word & 0xFFF) in dyn_tiles and word & 0xFFF < PAST_VRAM and word not in past:
+            later.append(word)
+            continue
         need_tokens = {token(e) for e in need}
-        k = next((k for k, b in enumerate(bins) if need_tokens <= set(b)), 0)
-        place = {e: bins[k].index(token(e)) + 1 for e in need} if need else {}
+        k = word_bin[word] if word_bin else next((k for k, b in enumerate(bins) if need_tokens <= set(b)), 0)
+        place = {e: bins[k].index(token(e)) + 1 for e in need if token(e) in bins[k]} if need else {}
+        if word in soft_override:
+            k, place = soft_override[word]
         t = background.snes_tile([[place.get((word >> 12, i), 0) if i else 0 for i in row] for row in rows])
         if t not in tiles:
+            if len(tiles) >= MAX_TILES and (word in soft_placed or word in packed_soft):
+                soft_left.append(word)
+                soft_placed.pop(word, None)
+                packed_soft.discard(word)
+                continue
             tiles[t] = len(tiles)
-        snes_word[word] = tiles[t] | k << 10
-    if len(tiles) > MAX_TILES:
-        raise ValueError(f"the room needs {len(tiles)} tiles, more than {MAX_TILES}")
+        snes_word[word] = tiles[t] | (slot_of_bin[k] if slot_of_bin else k) << 10
+    ndyn_base = len(tiles)
+    dyn_list = []
+    for word in sorted(later):
+        rows, need = decoded[word]
+        need_tokens = {token(e) for e in need}
+        k = word_bin[word] if word_bin else next((k for k, b in enumerate(bins) if need_tokens <= set(b)), 0)
+        place = {e: bins[k].index(token(e)) + 1 for e in need if token(e) in bins[k]} if need else {}
+        if word in soft_override:
+            k, place = soft_override[word]
+        t = background.snes_tile([[place.get((word >> 12, i), 0) if i else 0 for i in row] for row in rows])
+        number = ndyn_base + len(dyn_list)
+        dyn_list.append((word, t, k))
+        snes_word[word] = number | (slot_of_bin[k] if slot_of_bin else k) << 10
+    if len(tiles) + len(dyn_list) > MAX_TILES:
+        raise ValueError(f"the room needs {len(tiles) + len(dyn_list)} tiles, more than {MAX_TILES}")
+    tile_data = b"".join(sorted(tiles, key=tiles.get)) + b"".join(t for _, t, _ in dyn_list)
 
-    cgram = [0] * (16 * max(8, len(bins)))
+    nslots = (max(1, min(budget, region_plan["slots_used"])) if region_plan else len(bins))
+    cgram = [0] * (16 * max(8, nslots))
     cgram[0] = background.snes_colour(backdrop)
-    snes_to_pce = []
-    pce_to_snes = {}
+
+    def bin_colour(k, j):
+        t = bins[k][j - 1]
+        if packing == "mixed":
+            return background.snes_colour(t[1] if t[0] == "c" else nine[t[1:]])
+        return background.snes_colour(nine[t])
+
+    held = {}
     if packing == "mixed":
-        held = {}
         for e in used:
             held.setdefault(token(e), []).append(e)
-        for k, b in enumerate(bins):
-            positions = [None] * 16
-            for j, t in enumerate(b, 1):
-                cgram[k * 16 + j] = background.snes_colour(t[1] if t[0] == "c" else nine[t[1:]])
-                positions[j] = [list(e) for e in held[t]]
-                for e in held[t]:
-                    pce_to_snes.setdefault(f"{e[0]},{e[1]}", []).append([k, j])
-            snes_to_pce.append(positions)
-    for k, b in enumerate(bins if packing == "entry" else ()):
-        positions = [None] * 16
-        for j, e in enumerate(b, 1):
-            cgram[k * 16 + j] = background.snes_colour(nine[e])
-            positions[j] = list(e)
-            pce_to_snes.setdefault(f"{e[0]},{e[1]}", []).append([k, j])
-        snes_to_pce.append(positions)
+    else:
+        for e in used:
+            held.setdefault(e, []).append(e)
+    bin_entries = []                # per bin: {"p,e": position}
+    bin_positions = []              # per bin: 16 positions, each the list of PC Engine entries it holds
+    for k, b in enumerate(bins):
+        pos = [None] * 16
+        ent = {}
+        for j, t in enumerate(b, 1):
+            pos[j] = [list(e) for e in held.get(t, [])]
+            for e in held.get(t, []):
+                ent[f"{e[0]},{e[1]}"] = j
+        bin_entries.append(ent)
+        bin_positions.append(pos)
+    start_key = None
+    if region_plan:
+        keys = region_plan["keys"]
+        c0, r0, nc, nr = room2_regions.key_range(allcells, region_margin)
+        sk = (min(max((f["x_screen"] * 256 + f["x_lo"]) // 64, c0), c0 + nc - 1), min(max((f["y_screen"] * 256 + f["y_lo"]) // 64, r0), r0 + nr - 1))
+        start_key = sk
+        resident = region_plan["resident"][sk] if region_plan["slots_used"] <= budget else range(len(bins))     # a room that does not fit: one map, every bin folded onto the slots
+    else:
+        resident = range(len(bins))
+    snes_to_pce = [[None] * 16 for _ in range(max(nslots, 1))]
+    pce_to_snes = {}
+    for k in resident:
+        sl = slot_of_bin[k] if slot_of_bin else k
+        if sl >= len(snes_to_pce):
+            continue
+        for j in range(1, len(bins[k]) + 1):
+            cgram[sl * 16 + j] = bin_colour(k, j)
+            snes_to_pce[sl][j] = bin_positions[k][j] if packing == "mixed" else (list(bins[k][j - 1]))
+        for key, j in bin_entries[k].items():
+            pce_to_snes.setdefault(key, []).append([sl, j])
+    if packing == "entry":
+        for k in resident:
+            sl = slot_of_bin[k] if slot_of_bin else k
+            for j, e in enumerate(bins[k], 1):
+                pce_to_snes.setdefault(f"{e[0]},{e[1]}", [])
+                if [sl, j] not in pce_to_snes[f"{e[0]},{e[1]}"]:
+                    pce_to_snes[f"{e[0]},{e[1]}"].append([sl, j])
 
     screens = [[snes_word[w] for w in pce[n]] for n in sorted(pce)]
     meta = {
@@ -240,7 +419,7 @@ def convert(stage, step, entry, character=0, dump=None, extra=None, packing="ent
         "camera_mode": f["camera_mode"], "raster_effect": f["raster_effect"],
         "beyond_record": f["camera_mode"] in BEYOND_RECORD,
         "screens": [{"screen": n, "cells": cells[n]} for n in sorted(cells)],
-        "pairs": len(decoded), "tiles": len(tiles), "palettes": len(bins), "palettes_by_colour": by_colour,
+        "pairs": len(decoded), "tiles": len(tiles) + len(dyn_list), "palettes": nslots, "bins": len(bins), "plain_palettes": plain_bins, "palettes_by_colour": by_colour,
         "snes_to_pce": snes_to_pce, "pce_to_snes": pce_to_snes,
         "unset_pattern_words": len(unset_words), "unset_colours": len(unset_colours),
         "past_video_memory": len(past),
@@ -256,9 +435,51 @@ def convert(stage, step, entry, character=0, dump=None, extra=None, packing="ent
         if writers_found is not None:
             meta["writers"] = [{"where": w, "kind": kind, "script": n, "entries": [list(e) for e in bg], "note": note}
                                for w, kind, n, bg, note in writers_found if bg]
+    meta["fits"] = (budget is None) or (nslots <= budget and (not region_plan or region_plan["slots_used"] <= budget))
+    if region_plan:
+        meta["region"] = {
+            "margin": region_margin, "packer": region_plan["packer"], "slots_used": region_plan["slots_used"],
+            "max_resident": region_plan["max_resident"], "floor": region_plan["floor"], "start": list(start_key), "bins": len(bins),
+            "window": [c0, r0, nc, nr],
+            "slot_of_bin": slot_of_bin, "bin_entries": bin_entries, "bin_positions": bin_positions,
+            "resident": {f"{k[0]},{k[1]}": v for k, v in region_plan["resident"].items()},
+        }
+    if packed_soft or (pack_soft and soft is not None):
+        meta["soft_words"] = {f"{w:04X}": snes_word[w] for w in sorted(set(soft or ())) if w in snes_word and w not in screen_words}
+        meta["soft_left"] = len(soft_left)
+        meta["soft_approximated"] = 0
     if extra is not None:
         meta["extra_words"] = {f"{w:04X}": snes_word[w] for w in sorted(set(extra))}
-    return b"".join(sorted(tiles, key=tiles.get)), screens, cgram, meta
+    if soft is not None and not pack_soft:
+        meta["soft_words"] = {f"{w:04X}": snes_word[w] for w in sorted(soft_placed)}
+        meta["soft_left"] = len(soft_left)
+        meta["soft_approximated"] = len(soft_approx)
+    if dyn_list:
+        # the 16 positions colour index i takes in the palette a dynamic word uses: its own entry's position, else (a colour the room's
+        # tiles never held at that index) the nearest colour of that palette; index 0 stays 0
+        def near(pal, i, k):
+            c = colours[pal * 16 + i] or 0
+            best, bd = 0, None
+            for j in range(1, 16):
+                if j > len(bins[k]):
+                    continue
+                v = bin_colour(k, j)
+                r = lambda w: ((w & 31), (w >> 5) & 31, (w >> 10) & 31)
+                d = sum((a - b) ** 2 for a, b in zip(r(v), r(background.snes_colour(c))))
+                if bd is None or d < bd:
+                    best, bd = j, d
+            return best
+        dyn_meta = []
+        for word, t, k in dyn_list:
+            pal = word >> 12
+            lut = [0] * 16
+            for i in range(1, 16):
+                tok = token((pal, i))
+                lut[i] = bins[k].index(tok) + 1 if tok in bins[k] else near(pal, i, k)
+            dyn_meta.append({"word": word, "tile": snes_word[word] & 0x3FF, "palette": (slot_of_bin[k] if slot_of_bin else k), "lut": lut, "pce_tile": word & 0xFFF})
+        meta["dynamic"] = dyn_meta
+        meta["dynamic_tiles"] = {f"{t:03X}": [(vram[t * 16 + k] or 0) for k in range(16)] for t in sorted({d["pce_tile"] for d in dyn_meta})}
+    return tile_data, screens, cgram, meta
 
 
 def dump_bat(base):

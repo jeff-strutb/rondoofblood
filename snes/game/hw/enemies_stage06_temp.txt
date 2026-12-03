@@ -1,0 +1,7 @@
+VecDrawTileScript: draws a tile script (a block of background tiles) into the video chip's map at the object's place: the object's picture as scenery
+VecSoundCommand: sends a command (a sound effect or a piece of music) to the sound driver
+VecCdPlayAgain: restarts the CD music track that was playing
+MISSING STATE: StartPieceChainBuffer[192]
+MISSING STATE: StartPieceChainBuffer2[192]
+MISSING STATE: StartPieceChainBuffer3[192]
+MISSING STATE: StartPieceChainBuffer4[192]

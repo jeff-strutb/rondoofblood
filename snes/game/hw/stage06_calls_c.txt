@@ -1,0 +1,4 @@
+MaskVramRowsRandom: fades part of a stage's background out in a random pattern: reads $80 words of VRAM from the address in zTemp10-11 into the mask buffer, masks rows of it with random bytes and writes it back (the stage 6 wipe; reads and writes the video chip)
+VecSoundCommand: plays the sound effect or music cue numbered in A (sound driver)
+VecSoundIfOnFirstScreen: plays the sound numbered in A when the object is on the first screen (sound driver)
+MaskVramWords0AA0 (not converted): erodes the background in the video memory: of $40 words from the address in zBiosCl/zBiosCh it ANDs every word whose index low bits equal zTemp00 with the mask in zTemp01-02 (the stage 6 wipe; reads and writes the video chip)

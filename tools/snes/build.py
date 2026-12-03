@@ -1,19 +1,10 @@
 #!/usr/bin/env python3
-"""build.py -- assemble the SNES cartridge and make its MSU-1 files.
+"""build.py -- assemble the SNES cartridge(s).
 
-Every .s under snes/ is assembled for the 65816 with the pinned ca65 and linked by
-snes/rondo.cfg. The image is padded to the ROM size its header names and the header's
-checksum is written. Beside it go the two files an MSU-1 reads, named as bsnes and the
-flash cartridges look for them:
+The default build is the small boot-test cartridge, build/snes/boot.sfc: every .s under snes/ except test/, game/, engine/ and sound/, linked by
+snes/rondo.cfg (no MSU-1 files). The game is `--game`:
 
-    build/snes/rondo.sfc      the cartridge (SA-1, 256 KB of BW-RAM)
-    build/snes/rondo.msu      the MSU-1's data file
-    build/snes/rondo-1.pcm    audio track 1
-
-Until the port has data of its own, the data file is the four bytes "RNDO" and track 1 is
-one second of a 440 Hz tone that loops: enough for the boot check to prove both paths.
-snes/test/ holds test cartridges and snes/game/ the converted game logic, which no cartridge but a test
-cartridge links yet; neither is part of this cartridge.
+    python3 tools/snes/build.py --game       build/snes/rondo.sfc (+ rondo.msu and the rondo-N.pcm tracks beside it, rondo.sym, unresolved.txt, rom_overflow.txt)
 
     python3 tools/snes/build.py
     python3 tools/snes/build.py --show DIR
@@ -21,6 +12,7 @@ cartridge links yet; neither is part of this cartridge.
     python3 tools/snes/build.py --film DIR
     python3 tools/snes/build.py --proof
     python3 tools/snes/build.py --playshow DIR
+    python3 tools/snes/build.py --game
 
 The second builds the background test cartridge instead, build/snes/bgshow.sfc: snes/boot's
 header.s, sa1.s and ports.s with snes/test/bgshow.s, linked by snes/test/bgshow.cfg, with
@@ -50,10 +42,13 @@ snes/test/playshow.s and every snes/game/*.s, linked by snes/test/playshow.cfg, 
 on the include path (DIR's play.inc, tables.inc and play.bin, written by tools/snes/assets/playdata.py); padded
 to the header's 1 MB and checksummed the same way, every label written to build/snes/playshow/obj/playshow.labels.
 tools/snes/playcheck.py builds and runs it.
+
+--game builds the whole game, build/snes/rondo.sfc: snes/boot, every snes/game/*.s, the engine (snes/engine) and the sound (snes/sound), their data tools run
+first (only if stale), packed into banks and linked by tools/snes/logic/gamebuild.py; names no file defines get placeholders that stop on the halt screen
+(kernel_halt.s). See snes/game/CONVENTIONS.md and snes/engine/ENGINE.md.
 """
 import glob
 import json
-import math
 import os
 import struct
 import subprocess
@@ -221,7 +216,20 @@ def playshow(data):
     print(f"build: playshow.sfc {len(rom)} bytes, checksum {c:04X}, from {os.path.relpath(data, TOP)}")
 
 
+def game():
+    """The whole game: snes/boot and every snes/game/*.s, packed into banks and linked to build/snes/rondo.sfc."""
+    sys.path.insert(0, os.path.join(TOP, "tools", "snes", "logic"))
+    import gamebuild
+    gamebuild.build(sys.modules[__name__])
+
+
 def main():
+    if len(sys.argv) == 3 and sys.argv[1] == "--game-one":
+        sys.path.insert(0, os.path.join(TOP, "tools", "snes", "logic"))
+        import gamebuild
+        sys.exit(gamebuild.one(sys.modules[__name__], sys.argv[2]))
+    if len(sys.argv) == 2 and sys.argv[1] == "--game":
+        return game()
     if len(sys.argv) == 3 and sys.argv[1] == "--playshow":
         return playshow(sys.argv[2])
     if len(sys.argv) == 2 and sys.argv[1] == "--proof":
@@ -237,20 +245,15 @@ def main():
     os.makedirs(os.path.join(OUT, "obj"), exist_ok=True)
     objs = []
     for s in sorted(glob.glob(os.path.join(SRC, "**", "*.s"), recursive=True)):
-        if os.path.relpath(s, SRC).split(os.sep)[0] in ("test", "game"):
+        if os.path.relpath(s, SRC).split(os.sep)[0] in ("test", "game", "engine", "sound"):
             continue
         o = os.path.join(OUT, "obj", os.path.relpath(s, SRC).replace(os.sep, "_")[:-2] + ".o")
         run([CA65, "--cpu", "65816", "-I", os.path.join(SRC, "include"), "-o", o, s])
         objs.append(o)
-    image = os.path.join(OUT, "rondo.bin")
-    run([LD65, "-C", os.path.join(SRC, "rondo.cfg"), "-m", os.path.join(OUT, "rondo.map"), "-o", image] + objs)
-    rom, c = finish(image, os.path.join(OUT, "rondo.sfc"))
-
-    open(os.path.join(OUT, "rondo.msu"), "wb").write(b"RNDO")
-    tone = b"".join(struct.pack("<hh", v, v) for v in
-                    (round(16384 * math.sin(2 * math.pi * 440 * n / 44100)) for n in range(44100)))
-    open(os.path.join(OUT, "rondo-1.pcm"), "wb").write(b"MSU1" + struct.pack("<I", 0) + tone)
-    print(f"build: rondo.sfc {len(rom)} bytes, checksum {c:04X}")
+    image = os.path.join(OUT, "boot.bin")
+    run([LD65, "-C", os.path.join(SRC, "rondo.cfg"), "-m", os.path.join(OUT, "boot.map"), "-o", image] + objs)
+    rom, c = finish(image, os.path.join(OUT, "boot.sfc"))
+    print(f"build: boot.sfc {len(rom)} bytes, checksum {c:04X}")
 
 
 if __name__ == "__main__":

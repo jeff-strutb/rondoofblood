@@ -1,0 +1,6 @@
+SaveAndMapStageBanks: keeps the banks mapped in windows 5 and 6 (two bytes of stage state) and maps the stage's two RAM banks there (bank mapping, TMA and TAM) (not converted)
+MapStageBanks: maps the stage's two RAM banks, $10 and $11 above the card's first RAM bank (zRamBaseBank), into windows 5 and 6 (bank mapping, TAM) (not converted)
+RestoreStageBanks: puts back the banks SaveAndMapStageBanks kept in windows 5 and 6 (bank mapping, TAM) (not converted)
+SaveAndMapStageBanksLong: as SaveAndMapStageBanks in the thirteen stage overlays that keep their stage helpers $312 higher (bank mapping) (not converted)
+MapStageBanksLong: as MapStageBanks in those overlays (bank mapping) (not converted)
+RestoreStageBanksLong: as RestoreStageBanks in those overlays (bank mapping) (not converted)

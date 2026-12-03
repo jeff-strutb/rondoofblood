@@ -1,0 +1,3 @@
+VecSoundCommand: plays the sound effect or music cue numbered in A (sound driver)
+MISSING STATE: ObjectPool3F90[112]
+MISSING STATE: OverlayRamBA41[240]

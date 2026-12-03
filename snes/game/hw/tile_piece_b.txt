@@ -1,0 +1,1 @@
+VecDrawTileScript: draws a tile script item (a piece of scenery: its tile map words) onto the background; called by every TilePieceObject* when its piece first appears and by TilePieceInRange* paths through DrawTilePiece* (not converted here; the video side is written fresh elsewhere)

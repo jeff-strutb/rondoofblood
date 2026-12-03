@@ -1,0 +1,23 @@
+# The state of the later batches' routines that is not on the direct page (the z* names are in directpage.map): the original's
+# other bytes, placed once each at addresses of the port's choosing in BW-RAM $7080 up.
+BiosJoyTrigger       $7080   byte        BiosJoyTrigger   # the pad trigger byte the stage's frame reads
+SoundFading          $7081   byte        SoundFading   # the sound driver's fade flag (replayed by the pending frame call)
+SoundChannelCommand  $7082   byte[6]     SoundChannelCommand   # the sound driver's channel arrays: 6 each (the last two bytes of the original's 8 are none bytes of the SoundDriver lines)
+SoundChannelPriority $7088   byte[6]     SoundChannelPriority
+LevelStreamLo        $708E   byte[3]     LevelStreamLo   # the level's stream pointer, LevelStreamHi and LevelAxis follow it
+EventFlags           $7091   byte[32]    EventFlags   # the bit set of events the save remembers
+StagesReached        $70B1   byte[20]    StagesReached   # the stages reached, then visited: one run of 20 bytes, as the save copies it (StagesVisited is its byte 10)
+SavedColoursLo       $70C5   byte[32]    SavedColoursLo   # the colours a flash keeps (SavedColoursHi follows)
+StageMaskBuffer      $70E5   byte[128]   StageMaskBuffer   # the stage overlay's mask buffer: the 128 bytes MaskVramRowsRandom (pending) works in
+ScrollBgx            $7165   word[9]     ScrollBgxLo ScrollBgxHi   # the raster bands' scroll: 9 bands, a low and a high byte array of the original, one word array
+ScrollBgy            $7177   word[9]     ScrollBgyLo ScrollBgyHi
+LevelScrollY         $7189   byte[2]     RasterWaterWanted   # the level's scroll Y: RasterWaterWanted and LevelYHi are its low and high byte (layers.s reads it as a word)
+ScrollYOffset        $718B   byte        ScrollYOffset
+RasterWaterLine      $718C   byte        RasterWaterLine
+RasterEffectNow      $718D   byte        RasterEffectNow
+WorkByteA            $718E   byte[4]     WorkByteA   # WorkByteA, WorkByteB, StreamStepLo, StreamStepHi: the work bytes the hit test and the stream walk use
+ObjectCueIndex       $7192   byte        ObjectCueIndex
+HitboxXLo            $7193   byte[16]    HitboxXLo   # the hit boxes: 16 a table, the hit test's
+HitboxYLo            $71A3   byte[16]    HitboxYLo
+HitboxHi             $71B3   byte[16]    HitboxHi
+HitAttackFlags       $71C3   byte        HitAttackFlags

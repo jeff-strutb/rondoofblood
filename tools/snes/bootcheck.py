@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """bootcheck.py -- prove the cartridge boots on bsnes as an SA-1 cartridge with an MSU-1.
 
-Runs build/snes/rondo.sfc for 120 frames (tools/snes/scripts/snes/boot.txt) and checks what
+Runs build/snes/boot.sfc for 120 frames (tools/snes/scripts/snes/boot.txt) and checks what
 snes/boot/ is written to leave behind:
 
   - the core gives it 128 KB of work RAM, 256 KB of BW-RAM and 2 KB of internal RAM;
@@ -34,7 +34,7 @@ def main():
     os.makedirs(OUT, exist_ok=True)
     r = subprocess.run([os.path.join(TOP, "build", "snes", "tools", "snesbox"),
                         "--core", os.path.join(TOP, "tools", "toolchains", "bsnes", "bsnes_libretro.dylib"),
-                        "--rom", os.path.join(TOP, "build", "snes", "rondo.sfc"),
+                        "--rom", os.path.join(TOP, "build", "snes", "boot.sfc"),
                         "--script", os.path.join(TOP, "tools", "snes", "scripts", "snes", "boot.txt"),
                         "--out", OUT, "--audio"], capture_output=True, text=True, timeout=300)
     sys.stdout.write(r.stdout)

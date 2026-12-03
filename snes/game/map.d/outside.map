@@ -1,0 +1,15 @@
+# Made by tools/snes/logic/fullmap.py. Do not edit. RAM the game uses outside base RAM, in BW-RAM banks $42-$43
+# (24-bit addresses: lda f:NAME,x; the window at $6000 does not reach them).
+#   NAME  ADDRESS  xbyte[N]  BANK:ADDRESS [alias]     BANK:ADDRESS is the PC Engine RAM bank and logical address
+# Reserved in bank $42 by the engine (snes/engine/ENGINE.md section 2; the lines above are the game's, these have no state name):
+#   $42:2400-$25FF  bg_load BgRoom/BgScene        $42:2600-$267F  vlist VL_VARS          $42:2680-$3FFF  free
+#   $42:4000-$5FFF  TerrainMap (8 KB, terrain.s)   $42:6000-$62FF  TerrainList (768, terrain.s)   $42:6300-$FFFF  free
+SaveWorkArea             $420000 xbyte[768]   6A:7D00 alias   # the backup file in RAM and the file menu's variables (ram.inc Save*, Menu*), bank $6A $7D00-$7FFF
+StageVramCopy            $420300 xbyte[1024]   68:9C00   # the stage's VRAM copy buffer written in stages $0C and $10, bank $68 $9C00-$9FFF
+RichterKind8Path         $420700 xbyte[256]   6D:D1DE   # kind 8's path buffer: four bytes by the count, index width bounds it to 256
+Stage08PointBuffer       $420800 xbyte[256]   6D:BB66   # the buffer the stage 8 loader writes by Y at ram.inc's RichterWallPushBits+1 (a constant table in Richter's overlay; index width bounds it to 256); OverlayRamBB66 and OverlayRamBBA6 are its first and second 64 bytes (pointerbanks.map)
+StartPieceChainBuffer    $420900 xbyte[192]   00:0000   # stage 6's start-piece chain buffer 1 (enemies_stage06_temp.s)
+StartPieceChainBuffer2   $4209C0 xbyte[192]   00:0000   # stage 6's start-piece chain buffer 2
+StartPieceChainBuffer3   $420A80 xbyte[192]   00:0000   # stage 6's start-piece chain buffer 3
+StartPieceChainBuffer4   $420B40 xbyte[192]   00:0000   # stage 6's start-piece chain buffer 4
+StageBlockTiles          $420C00 xbyte[5652]   6F:A9EC   # the stages' tile block tables, bank $6F $A9EC-$BFFF, built by the stage loader (snes/game/DATA_NEEDED.txt): the second tables at +$0000 (64 bytes a block), the bitmaps at +$00C0 etc.

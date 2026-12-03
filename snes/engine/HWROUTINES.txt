@@ -1,0 +1,573 @@
+Original hardware-class routines (direct access to the video chip, colour chip, block moves to them) by owner file prefix.
+One line each: Name | bank:address | what it does for the game. A routine of a family with overlay copies (RunListChannel00C5, EffectFade0441,
+ExpandStageLists026F ...) is one native routine: the owner exports every copy's name as an alias of it. Where the original works in PC Engine
+video memory (VRAM list channels, ExpandStageVramRuns/Lists, VramCommands*, Select*/SetVramAddresses/AndVramData/OrVramData), the owner replaces it
+at its source: the build converts the lists, runs and tile scripts into SNES data (queue records, tilemap words, palette entries); the routine's
+name stays and does the SNES thing with the converted data. No PC Engine VRAM address is ever interpreted at run time.
+Counts by owner: bg_load 189, bg_map 85, bg_pal 109, bg_raster 24, hud_ 8, kernel_ 10, menu_ 77, obj_sprites 2, sound (snes/sound) 33; 537 in all (537 found by tools: direct VDC/VCE/PSG/block-move use in asm/rondo).
+
+== bg_load (189) ==
+BlendStageTileRows026E | 026E:53A | Writes five tile colour values into the VRAM words of one tile row step of the stage, from one row of StageTileRows or, while a blend runs, from that 
+ClearListChannels | 0045:506 | Stops every list channel and everything kept after them.
+ClearStageBitRows | 024F:2DF | Masks four rows of VRAM words by the stage's cleared bit and moves zTemp0F on to the next stage's entry.
+ClearStageBitRows026F | 026F:29D | Clears the stage's bit in four rows of VRAM words (as ClearStageBitRows, 024F:2DF). Programs 064F, 122F, 1A2F, 1B8F and 1CEF hold the same bytes.
+ClearStageBitRows031F | 031F:291 | Clears the stage's bit in four rows of VRAM words (as ClearStageBitRows, 024F:2DF). Programs 043F and 10DF hold the same bytes.
+ClearStageBitRowsLong | 05BF:2DF | ClearStageBitRows for the other stage group, whose VRAM routine is at $968F.
+ClearVramRows031F | 031F:5FE | ClearVramRows' bytes (004D:4C8) in this program.
+ContinueRowDraw152D | 152F:015 | One word of a continue row's picture: the VDC pointed at the row's word A less its count, and the picture's word there (from zTemp08-09, two bytes a w
+ContinueRowStep152D | 152E:783 | One row of the continue screen's reveal, X the row. While its byte at $2818 is 0 its object slides right by 8 a frame as its count at $32C8 runs down,
+ContinueStart152D | 152E:6F9 | The continue screen's start: sound $36, zRasterStage cleared; for each of the eight rows (7 down to 0) its 64 VRAM words at $6E00 + row x $40 cleared,
+CopyTileBlockToVram10C5 | 10C5:390 | CopyTileBlockToVram's copy in the program at 10C5, its camera module $390 on.
+CopyTileBlockToVram12D5 | 12D5:389 | CopyTileBlockToVram's copy in the program at 12D5, its camera module $389 on.
+EffectRestoreColours1531 | 1531:55C | Ends a palette effect of the list program at sector 1531: clears zFadeActive, sends the program's 256 background and 128 sprite colours to the VCE, an
+ExpandStageLists | 024F:277 | Builds the stage's list buffer ($7D00, $300 bytes) from the record of the current stage section (zField82): the record's first eight bytes, then runs 
+ExpandStageLists026F | 026F:235 | Builds the stage's list buffer ($7D00, $300 bytes) from the current section's record, from this program's table of records at $9C4A.
+ExpandStageLists031F | 031F:229 | Builds the stage's list buffer ($7D00, $300 bytes) from the current section's record, from this program's table of records at $9E11.
+ExpandStageLists043F | 043F:229 | Builds the stage's list buffer ($7D00, $300 bytes) from the current section's record, from this program's table of records at $9ED5.
+ExpandStageLists064F | 064F:235 | Builds the stage's list buffer ($7D00, $300 bytes) from the current section's record, from this program's table of records at $9CFB.
+ExpandStageLists10DF | 10DF:229 | Builds the stage's list buffer ($7D00, $300 bytes) from the current section's record, from this program's table of records at $9ECF.
+ExpandStageLists122F | 122F:235 | Builds the stage's list buffer ($7D00, $300 bytes) from the current section's record, from this program's table of records at $9CCA.
+ExpandStageLists1A2F | 1A2F:235 | Builds the stage's list buffer ($7D00, $300 bytes) from the current section's record, from this program's table of records at $9CC5.
+ExpandStageLists1B8F | 1B8F:235 | Builds the stage's list buffer ($7D00, $300 bytes) from the current section's record, from this program's table of records at $9D0D.
+ExpandStageLists1CEF | 1CEF:235 | Builds the stage's list buffer ($7D00, $300 bytes) from the current section's record, from this program's table of records at $9C9F.
+ExpandStageListsB | 050F:277 | Builds the stage's list buffer ($7D00, $300 bytes) from the record of the current stage section (zField82): the record's first eight bytes, then runs 
+ExpandStageListsC | 05BF:277 | Builds the stage's list buffer ($7D00, $300 bytes) from the record of the current stage section (zField82): the record's first eight bytes, then runs 
+ExpandStageListsD | 071F:277 | Builds the stage's list buffer ($7D00, $300 bytes) from the record of the current stage section (zField82): the record's first eight bytes, then runs 
+ExpandStageListsE | 07CF:277 | Builds the stage's list buffer ($7D00, $300 bytes) from the record of the current stage section (zField82): the record's first eight bytes, then runs 
+ExpandStageListsF | 087F:277 | Builds the stage's list buffer ($7D00, $300 bytes) from the record of the current stage section (zField82): the record's first eight bytes, then runs 
+ExpandStageListsG | 092F:277 | Builds the stage's list buffer ($7D00, $300 bytes) from the record of the current stage section (zField82): the record's first eight bytes, then runs 
+ExpandStageListsH | 09DF:277 | Builds the stage's list buffer ($7D00, $300 bytes) from the record of the current stage section (zField82): the record's first eight bytes, then runs 
+ExpandStageListsI | 0A8F:277 | Builds the stage's list buffer ($7D00, $300 bytes) from the record of the current stage section (zField82): the record's first eight bytes, then runs 
+ExpandStageListsJ | 0B3F:277 | Builds the stage's list buffer ($7D00, $300 bytes) from the record of the current stage section (zField82): the record's first eight bytes, then runs 
+ExpandStageListsK | 0BEF:277 | Builds the stage's list buffer ($7D00, $300 bytes) from the record of the current stage section (zField82): the record's first eight bytes, then runs 
+ExpandStageListsL | 0C9F:277 | Builds the stage's list buffer ($7D00, $300 bytes) from the record of the current stage section (zField82): the record's first eight bytes, then runs 
+ExpandStageListsM | 0D4F:277 | Builds the stage's list buffer ($7D00, $300 bytes) from the record of the current stage section (zField82): the record's first eight bytes, then runs 
+ExpandStageListsN | 0DFF:277 | Builds the stage's list buffer ($7D00, $300 bytes) from the record of the current stage section (zField82): the record's first eight bytes, then runs 
+ExpandStageListsO | 0EAF:277 | Builds the stage's list buffer ($7D00, $300 bytes) from the record of the current stage section (zField82): the record's first eight bytes, then runs 
+ExpandStageListsP | 0F5F:277 | Builds the stage's list buffer ($7D00, $300 bytes) from the record of the current stage section (zField82): the record's first eight bytes, then runs 
+ExpandStageListsQ | 100F:277 | Builds the stage's list buffer ($7D00, $300 bytes) from the record of the current stage section (zField82): the record's first eight bytes, then runs 
+ExpandStageListsR | 10BF:277 | Builds the stage's list buffer ($7D00, $300 bytes) from the record of the current stage section (zField82): the record's first eight bytes, then runs 
+ExpandStageListsS | 116F:277 | Builds the stage's list buffer ($7D00, $300 bytes) from the record of the current stage section (zField82): the record's first eight bytes, then runs 
+ExpandStageListsT | 12CF:277 | Builds the stage's list buffer ($7D00, $300 bytes) from the record of the current stage section (zField82): the record's first eight bytes, then runs 
+ExpandStageListsU | 160F:277 | Builds the stage's list buffer ($7D00, $300 bytes) from the record of the current stage section (zField82): the record's first eight bytes, then runs 
+ExpandStageListsV | 18CF:277 | Builds the stage's list buffer ($7D00, $300 bytes) from the record of the current stage section (zField82): the record's first eight bytes, then runs 
+ExpandStageVramRuns | 024E:082 | Builds the stage's VRAM copy buffer ($3D00, 256 bytes) from a compressed list: clears it, then fills the runs the list for the current stage section (
+ExpandStageVramRuns026E | 026E:03D | Clears the stage's VRAM copy buffer and fills the runs of the current section's list, from this program's table of lists at $9C52.
+ExpandStageVramRuns031E | 031E:03D | Clears the stage's VRAM copy buffer and fills the runs of the current section's list, from this program's table of lists at $9E19.
+ExpandStageVramRuns043E | 043E:03D | Clears the stage's VRAM copy buffer and fills the runs of the current section's list, from this program's table of lists at $9EDD.
+ExpandStageVramRuns064E | 064E:03D | Clears the stage's VRAM copy buffer and fills the runs of the current section's list, from this program's table of lists at $9D01.
+ExpandStageVramRuns10DE | 10DE:03D | Clears the stage's VRAM copy buffer and fills the runs of the current section's list, from this program's table of lists at $9ED7.
+ExpandStageVramRuns122E | 122E:03D | Clears the stage's VRAM copy buffer and fills the runs of the current section's list, from this program's table of lists at $9CD0.
+ExpandStageVramRuns1A2E | 1A2E:03D | Clears the stage's VRAM copy buffer and fills the runs of the current section's list, from this program's table of lists at $9CCD.
+ExpandStageVramRuns1B8E | 1B8E:03D | Clears the stage's VRAM copy buffer and fills the runs of the current section's list, from this program's table of lists at $9D15.
+ExpandStageVramRuns1CEE | 1CEE:03D | Clears the stage's VRAM copy buffer and fills the runs of the current section's list, from this program's table of lists at $9CAB.
+ExpandStageVramRunsB | 050E:082 | Builds the stage's VRAM copy buffer ($3D00, 256 bytes) from a compressed list: clears it, then fills the runs the list for the current stage section (
+ExpandStageVramRunsC | 05BE:082 | Builds the stage's VRAM copy buffer ($3D00, 256 bytes) from a compressed list: clears it, then fills the runs the list for the current stage section (
+ExpandStageVramRunsD | 071E:082 | Builds the stage's VRAM copy buffer ($3D00, 256 bytes) from a compressed list: clears it, then fills the runs the list for the current stage section (
+ExpandStageVramRunsE | 07CE:082 | Builds the stage's VRAM copy buffer ($3D00, 256 bytes) from a compressed list: clears it, then fills the runs the list for the current stage section (
+ExpandStageVramRunsF | 087E:082 | Builds the stage's VRAM copy buffer ($3D00, 256 bytes) from a compressed list: clears it, then fills the runs the list for the current stage section (
+ExpandStageVramRunsG | 092E:082 | Builds the stage's VRAM copy buffer ($3D00, 256 bytes) from a compressed list: clears it, then fills the runs the list for the current stage section (
+ExpandStageVramRunsH | 09DE:082 | Builds the stage's VRAM copy buffer ($3D00, 256 bytes) from a compressed list: clears it, then fills the runs the list for the current stage section (
+ExpandStageVramRunsI | 0A8E:082 | Builds the stage's VRAM copy buffer ($3D00, 256 bytes) from a compressed list: clears it, then fills the runs the list for the current stage section (
+ExpandStageVramRunsJ | 0B3E:082 | Builds the stage's VRAM copy buffer ($3D00, 256 bytes) from a compressed list: clears it, then fills the runs the list for the current stage section (
+ExpandStageVramRunsK | 0BEE:082 | Builds the stage's VRAM copy buffer ($3D00, 256 bytes) from a compressed list: clears it, then fills the runs the list for the current stage section (
+ExpandStageVramRunsL | 0C9E:082 | Builds the stage's VRAM copy buffer ($3D00, 256 bytes) from a compressed list: clears it, then fills the runs the list for the current stage section (
+ExpandStageVramRunsM | 0D4E:082 | Builds the stage's VRAM copy buffer ($3D00, 256 bytes) from a compressed list: clears it, then fills the runs the list for the current stage section (
+ExpandStageVramRunsN | 0DFE:082 | Builds the stage's VRAM copy buffer ($3D00, 256 bytes) from a compressed list: clears it, then fills the runs the list for the current stage section (
+ExpandStageVramRunsO | 0EAE:082 | Builds the stage's VRAM copy buffer ($3D00, 256 bytes) from a compressed list: clears it, then fills the runs the list for the current stage section (
+ExpandStageVramRunsP | 0F5E:082 | Builds the stage's VRAM copy buffer ($3D00, 256 bytes) from a compressed list: clears it, then fills the runs the list for the current stage section (
+ExpandStageVramRunsQ | 100E:082 | Builds the stage's VRAM copy buffer ($3D00, 256 bytes) from a compressed list: clears it, then fills the runs the list for the current stage section (
+ExpandStageVramRunsR | 10BE:082 | Builds the stage's VRAM copy buffer ($3D00, 256 bytes) from a compressed list: clears it, then fills the runs the list for the current stage section (
+ExpandStageVramRunsS | 116E:082 | Builds the stage's VRAM copy buffer ($3D00, 256 bytes) from a compressed list: clears it, then fills the runs the list for the current stage section (
+ExpandStageVramRunsT | 12CE:082 | Builds the stage's VRAM copy buffer ($3D00, 256 bytes) from a compressed list: clears it, then fills the runs the list for the current stage section (
+ExpandStageVramRunsU | 160E:082 | Builds the stage's VRAM copy buffer ($3D00, 256 bytes) from a compressed list: clears it, then fills the runs the list for the current stage section (
+ExpandStageVramRunsV | 18CE:082 | Builds the stage's VRAM copy buffer ($3D00, 256 bytes) from a compressed list: clears it, then fills the runs the list for the current stage section (
+FillMarkedTiles026F | 026F:3DF | For each non-zero byte of a 256-byte table from index Y on, fills one 16-word VRAM tile with $55AA: the tile at address X*$100 + index*16.
+InitStage | 024E:0EC | Starts a stage: clears the screen and the scroll state, loads the section's entry record, maps the object bank and runs the overlay's set-up at $A94C;
+InitStage026E | 026E:0A2 | Starts a stage: clears the screen and the scroll state, loads the section's entry record, maps the object bank and runs the overlay's set-up at $A8EC;
+InitStage031E | 031E:0A2 | Starts a stage: clears the screen and the scroll state, loads the section's entry record, maps the object bank and runs the overlay's set-up at $A8EC;
+InitStage043E | 043E:0A2 | Starts a stage: clears the screen and the scroll state, loads the section's entry record, maps the object bank and runs the overlay's set-up at $A8EC;
+InitStage064E | 064E:0A2 | Starts a stage: clears the screen and the scroll state, loads the section's entry record, maps the object bank and runs the overlay's set-up at $A8EC;
+InitStage10DE | 10DE:0A2 | Starts a stage: clears the screen and the scroll state, loads the section's entry record, maps the object bank and runs the overlay's set-up at $A8EC;
+InitStage122E | 122E:0A2 | Starts a stage: clears the screen and the scroll state, loads the section's entry record, maps the object bank and runs the overlay's set-up at $A8EC;
+InitStage1A2E | 1A2E:0A2 | Starts a stage: clears the screen and the scroll state, loads the section's entry record, maps the object bank and runs the overlay's set-up at $A8EC;
+InitStage1B8E | 1B8E:0A2 | Starts a stage: clears the screen and the scroll state, loads the section's entry record, maps the object bank and runs the overlay's set-up at $A8EC;
+InitStage1CEE | 1CEE:0A2 | Starts a stage: clears the screen and the scroll state, loads the section's entry record, maps the object bank and runs the overlay's set-up at $A8EC;
+InitStageB | 10BE:0EC | Starts a stage: clears the screen and the scroll state, loads the section's entry record, maps the object bank and runs the overlay's set-up at $ACDC;
+MaskVramRowsRandom026F | 026F:06F | Masks a region of VRAM with random bits: copied into the mask buffer, masked row by row, and written back (as MaskVramRowsRandom, 024F:0B1). Programs 
+MaskVramRowsRandom031F | 031F:063 | Masks a region of VRAM with random bits: copied into the mask buffer, masked row by row, and written back (as MaskVramRowsRandom, 024F:0B1). Programs 
+ProbeTile152D | 152F:6C6 | Says what the map holds at a point: the background's entry there (its place from the point plus the scroll, read from VRAM), the entry's page in SaveB
+ProbeTile3CD | 03CF:74F | Says what the map holds at a point, as ProbeTile152D up to the attribute: a page of bit 7 gives 0, an attribute below $80 or from $90 up is the answer
+RunListChannel00C5 | 00C5:018 | Runs one list channel by its kind, as RunListChannel0441: 1 plays a list of VRAM lists with a hold between them, 3 steps a list of VRAM copies (its li
+RunListChannel0111 | 0111:018 | As RunListChannel00C5 (00C5:018), whose bytes these are.
+RunListChannel0251 | 0251:018 | Runs one list channel by its kind, as RunListChannel0441: 1 plays a list of VRAM lists with a hold between them, 3 steps a list of VRAM copies (its li
+RunListChannel0441 | 0441:018 | Runs one list channel by its kind: 1 plays a list of VRAM lists with a hold between them, 3 steps a list of VRAM copies (its lists from the table at $
+RunListChannel0511 | 0511:018 | Runs one list channel by its kind, as RunListChannel0441: 1 plays a list of VRAM lists with a hold between them, 3 steps a list of VRAM copies (its li
+RunListChannel05C1 | 05C1:018 | Runs one list channel by its kind, as RunListChannel0441: 1 plays a list of VRAM lists with a hold between them, 3 steps a list of VRAM copies (its li
+RunListChannel0651 | 0651:018 | Runs one list channel by its kind: 1 plays a list of VRAM lists with a hold between them, 3 steps a list of VRAM copies (its lists from the table at $
+RunListChannel0721 | 0721:018 | Runs one list channel by its kind, as RunListChannel0441: 1 plays a list of VRAM lists with a hold between them, 3 steps a list of VRAM copies (its li
+RunListChannel07D1 | 07D1:018 | Runs one list channel by its kind, as RunListChannel0441: 1 plays a list of VRAM lists with a hold between them, 3 steps a list of VRAM copies (its li
+RunListChannel0881 | 0881:018 | Runs one list channel by its kind, as RunListChannel0441: 1 plays a list of VRAM lists with a hold between them, 3 steps a list of VRAM copies (its li
+RunListChannel0931 | 0931:018 | Runs one list channel by its kind, as RunListChannel0441: 1 plays a list of VRAM lists with a hold between them, 3 steps a list of VRAM copies (its li
+RunListChannel09E1 | 09E1:018 | Runs one list channel by its kind, as RunListChannel0441: 1 plays a list of VRAM lists with a hold between them, 3 steps a list of VRAM copies (its li
+RunListChannel0A91 | 0A91:018 | Runs one list channel by its kind, as RunListChannel0441: 1 plays a list of VRAM lists with a hold between them, 3 steps a list of VRAM copies (its li
+RunListChannel0B41 | 0B41:018 | Runs one list channel by its kind, as RunListChannel0441: 1 plays a list of VRAM lists with a hold between them, 3 steps a list of VRAM copies (its li
+RunListChannel0BF1 | 0BF1:018 | Runs one list channel by its kind, as RunListChannel0441: 1 plays a list of VRAM lists with a hold between them, 3 steps a list of VRAM copies (its li
+RunListChannel0D51 | 0D51:018 | Runs one list channel by its kind, as RunListChannel0441: 1 plays a list of VRAM lists with a hold between them, 3 steps a list of VRAM copies (its li
+RunListChannel0E01 | 0E01:018 | Runs one list channel by its kind, as RunListChannel0441: 1 plays a list of VRAM lists with a hold between them, 3 steps a list of VRAM copies (its li
+RunListChannel0EB1 | 0EB1:018 | Runs one list channel by its kind, as RunListChannel0441: 1 plays a list of VRAM lists with a hold between them, 3 steps a list of VRAM copies (its li
+RunListChannel0F61 | 0F61:018 | Runs one list channel by its kind, as RunListChannel0441: 1 plays a list of VRAM lists with a hold between them, 3 steps a list of VRAM copies (its li
+RunListChannel1011 | 1011:018 | Runs one list channel by its kind, as RunListChannel0441: 1 plays a list of VRAM lists with a hold between them, 3 steps a list of VRAM copies (its li
+RunListChannel10C1 | 10C1:018 | Runs one list channel by its kind, as RunListChannel0441: 1 plays a list of VRAM lists with a hold between them, 3 steps a list of VRAM copies (its li
+RunListChannel1171 | 1171:018 | Runs one list channel by its kind, as RunListChannel0441: 1 plays a list of VRAM lists with a hold between them, 3 steps a list of VRAM copies (its li
+RunListChannel1231 | 1231:018 | Runs one list channel by its kind: 1 plays a list of VRAM lists with a hold between them, 3 steps a list of VRAM copies (its lists from the table at $
+RunListChannel12D1 | 12D1:018 | Runs one list channel by its kind, as RunListChannel0441: 1 plays a list of VRAM lists with a hold between them, 3 steps a list of VRAM copies (its li
+RunListChannel14E1 | 14E1:018 | Runs one list channel of the list program at sector 14E1: kind 1 plays a list of VRAM lists with holds, kind 3 steps a list of shifted VRAM copies (ki
+RunListChannel1531 | 1531:018 | Runs one list channel of the list program at sector 1531: kind 1 plays a list of VRAM lists with holds, kind 3 steps a list of shifted VRAM copies (ki
+RunListChannel1551 | 1551:018 | Runs one list channel of the list program at sector 1551: kind 1 plays a list of VRAM lists with holds, kind 3 steps a list of shifted VRAM copies (as
+RunListChannel1611 | 1611:018 | Runs one list channel by its kind, as RunListChannel0441: 1 plays a list of VRAM lists with a hold between them, 3 steps a list of VRAM copies (its li
+RunListChannel16C1 | 16C1:018 | Runs one list channel by its kind, as RunListChannel0441: 1 plays a list of VRAM lists with a hold between them, 3 steps a list of VRAM copies (its li
+RunListChannel18D1 | 18D1:018 | Runs one list channel by its kind, as RunListChannel0441: 1 plays a list of VRAM lists with a hold between them, 3 steps a list of VRAM copies (its li
+RunListChannel1A31 | 1A31:018 | Runs one list channel by its kind: 1 plays a list of VRAM lists with a hold between them, 3 steps a list of VRAM copies (its lists from the table at $
+RunListChannel1B91 | 1B91:018 | Runs one list channel by its kind: 1 plays a list of VRAM lists with a hold between them, 3 steps a list of VRAM copies (its lists from the table at $
+RunListChannel1CF1 | 1CF1:018 | Runs one list channel by its kind: 1 plays a list of VRAM lists with a hold between them, 3 steps a list of VRAM copies (its lists from the table at $
+RunListChannel25F7 | 25F7:018 | Runs one list channel by its kind: 1 plays a list of VRAM lists with a hold between them, 3 steps a list of VRAM copies (its lists from the table at $
+SaveVramToRam | 0048:60A | Copies $400 bytes of VRAM from $7E00 to RAM at $9C00, in the bank at zRamBaseBank.
+SetUpStageScrollTwice | 050E:0FB | Sets up the stage's scroll from the section's record: keeps the camera's X for the entry, clears the scroll state, loads the entry and sets up the scr
+SetUpStageScrollTwice12CE | 12CE:0FB | InitStageC without the screen clear: keeps the camera's X in zBiosAl-Ah, then clears the scroll state, loads the section's entry and runs the overlay'
+SetVramAddresses026F | 026F:33B | Points the VDC's read and write addresses at X and Y and selects the data register: this program's SetVramAddresses.
+SetVramAddresses031F | 031F:61C | Points the VDC's read and write addresses at X and Y and selects the data register: this program's SetVramAddresses.
+SetVramAddresses152D | 152F:415 | Points both of the VDC's VRAM addresses at the word in X and Y, then runs on into SetVramWriteAddress152D. The bytes are those of SetVramAddresses (ma
+SetVramAddresses3CD | 03CF:410 | Points both of the VDC's VRAM addresses at the word in X and Y, then runs on into SetVramWriteAddress3CD. The bytes are those of SetVramAddresses (map
+SetVramWriteAddress152D | 152F:41E | Points the VDC's VRAM write address at the word in X and Y and selects the data port.
+SetVramWriteAddress3CD | 03CF:419 | Points the VDC's VRAM write address at the word in X and Y and selects the data port.
+StageClearBitRows152D | 152E:678 | Clears one bit of four VRAM words $10 apart, for the map entry zTemp0F names: its low nibble picks the bit (the masks at $8ED2 and $8EDA), its high ni
+StageClearBitRows3CD | 03CF:09D | Clears one bit of four VRAM words $10 apart for the map entry zTemp0F names, as StageClearBitRows152D; each word pointed at by SetVramAddresses3CD (X 
+StageClearWords152D | 152F:3F7 | Clears A rows of 64 VRAM words from the address in X and Y.
+StageClearWords3CD | 03CF:3F2 | Clears A rows of 64 VRAM words from the address in X and Y.
+StageClearedNextRoom | 024D:513 | Scrolls the next room in with the player carried along; at the screen's edge changes section and music, loads the section's lists, runs and entry, set
+StageClearedWalkOn026D | 026D:4EB | The walk into the next screen: the player and the scroll move until ScrollXLo is 0; then the next section (below zField8C 7, by the program's own tabl
+StageClearedWalkOn14DD | 14DD:511 | StageClearedWalkOn3CD's code in the copy of its program at 14DD (and 15BD, 177D), which reads its own tables.
+StageClearedWalkOn152D | 152D:3C1 | The cleared stage's last step: the player walks on with the scroll until its X low byte at $3E08 is 0; then the next stage: below zField8C 5 the next 
+StageClearedWalkOn3CD | 03CD:511 | The cleared stage's last step: the player walks on with the scroll until ScrollXLo is 0; then the next stage: below zField8C 7 the route's next stage 
+StageEntryB3CD | 03CD:003 | The overlay's entry at $8003: a jump to $0000, the hardware page, where no code is (the entry of this build that has no routine).
+StageLoadRowMap14DD | 14DE:01E | StageLoadRowMap3CD's code in the copy of its program at 14DD (and 15BD, 177D), which reads its own tables.
+StageLoadRowMap152D | 152D:5EA | Fills the stage's row map at $3A00: cleared from KernelZeros (255 bytes), then unpacked from the route's list (the table at $9A68 by zField82): a byte
+StageLoadRowMap3CD | 03CE:01E | Fills the stage's row map at $3A00 as StageLoadRowMap152D does, from the route's list in the table at $9D69 by zField82.
+StageMapDebugPage3CD | 03CF:4B4 | Marks a page's cells on the screen: for each cell from Y to $FF of the page at A00 that is not 0, the 16 VRAM words at the cell's place (Y times 8, th
+StageOpeningCopyRow152D | 152E:4EF | Fades one row of the screen in VRAM: the row's 64 words (at the address in zTemp10-11) read into the buffer at $397E; at a level of $10 or more cleare
+StageOpeningCopyRow3CD | 03CE:752 | Fades one row of the screen in VRAM, as StageOpeningCopyRow152D, the passes over the buffer at $3980 by StageFadeRowNext3CD and StageFadeRowSelf3CD; t
+StageOpeningWriteRow152D | 152E:5B8 | Writes the row's 64 words from the buffer at $397E back through the VDC's data port.
+StageResetScroll14DD | 14DE:078 | StageResetScroll3CD's code in the copy of its program at 14DD (and 15BD, 177D), which reads its own tables.
+StageResetScroll152D | 152D:631 | Sets the stage's screen up: the kernel's piece at $4009, the scroll cleared and loaded for the stage (zField8E kept), the overlay at $A000's piece at 
+StageResetScroll3CD | 03CE:078 | Sets the stage's screen up: the scroll's page and X kept in zBiosAl and zBiosAh, the kernel's piece at $4009, the scroll cleared, the byte at $2ED8 cl
+StageUnpackList14DD | 14DF:035 | StageUnpackList3CD's code in the copy of its program at 14DD (and 15BD, 177D), which reads its own tables.
+StageUnpackList152D | 152E:60E | Unpacks the route's list (the table at $9A62 by zField82) into memory: SaveBuffer's 767 bytes cleared from KernelZeros and its first 8 taken from the 
+StageUnpackList3CD | 03CF:035 | Unpacks the route's list (the table at $9D63 by zField82) into memory, as StageUnpackList152D; the pointers' high bytes are counted only on a carry.
+TallyCell031F | 031F:41B | As TallyCell3CD: one cell of the board drawn.
+TallyCell152D | 152F:22C | Draws one of the board's cells past the first ten columns: A the cell's index, zTemp00 its value (its top two bits the shade, its low six the glyph). 
+TallyCell3CD | 03CF:22A | Draws one of the board's cells past the first ten columns: A the cell's index, zTemp00 its value (its top two bits the shade, its low six the glyph). 
+TallyReveal031F | 031F:390 | As TallyReveal3CD, but the reveal's end does not set bit 1 of zPaused: one cell of the board revealed a call.
+TallyReveal152D | 152F:198 | The board's reveal, under the stage's banks: once all 62 cells at $3980 are 0 the reveal is done (zPaused's bit 1 set, the wait at $3310 $40, the next
+TallyReveal3CD | 03CF:19D | The board's reveal, under the stage's banks: once all 62 cells at $3980 are 0 the reveal is done (zPaused's bit 1 set, the wait at $3310 $40, the next
+TerrainTileRead026F | 026F:6A1 | The terrain tile read of the stage programs (as TerrainTileRead, 050F:67F), with this program's handler table at $973C. Programs 064F, 122F, 1A2F, 1B8
+TerrainTileRead0320 | 0320:123 | The terrain tile read of the stage programs (as TerrainTileRead, 050F:67F), with this program's handler table at $99BE. Programs 0440, 10E0 hold the s
+VramCommandsAddress | 00C5:266 | The stream's address command ($FD): the VDC's write address and the kept copy of it are set to the two bytes that follow.
+VramCommandsAddress0111 | 0111:266 | As VramCommandsAddress (00C5:266), whose bytes these are.
+VramCommandsAddress14E1 | 14E1:227 | As VramCommandsAddress (00C5:266), moved to this address in the list program at sector 14E1.
+VramCommandsAddress1531 | 1531:21C | As VramCommandsAddress (00C5:266), moved to this address in the list program at sector 1531.
+VramCommandsAddressAdd | 00C5:247 | The stream's address-add command ($FE): the VDC's write address is set to the last address set plus the two bytes that follow, its high byte masked to
+VramCommandsAddressAdd0111 | 0111:247 | As VramCommandsAddressAdd (00C5:247), whose bytes these are.
+VramCommandsAddressAdd14E1 | 14E1:208 | As VramCommandsAddressAdd (00C5:247), moved to this address in the list program at sector 14E1.
+VramCommandsAddressAdd1531 | 1531:1FD | As VramCommandsAddressAdd (00C5:247), moved to this address in the list program at sector 1531.
+VramCommandsFetch | 00C5:1CD | Runs one stream of VRAM commands from the pointer in zp $12: counted words, a word repeated, pairs of a byte and a fixed byte, a new write address (ab
+VramCommandsFetch0111 | 0111:1CD | As VramCommandsFetch (00C5:1CD), whose bytes these are.
+VramCommandsFetch14E1 | 14E1:18E | As VramCommandsFetch (00C5:1CD), moved to this address in the list program at sector 14E1.
+VramCommandsFetch1531 | 1531:183 | As VramCommandsFetch (00C5:1CD), moved to this address in the list program at sector 1531.
+VramCommandsPairs | 00C5:22B | The stream's pairs command: a count, a fixed high byte, then that many low bytes, each written to the VDC's data port with the fixed byte as its high 
+VramCommandsPairs0111 | 0111:22B | As VramCommandsPairs (00C5:22B), whose bytes these are.
+VramCommandsPairs14E1 | 14E1:1EC | As VramCommandsPairs (00C5:22B), moved to this address in the list program at sector 14E1.
+VramCommandsPairs1531 | 1531:1E1 | As VramCommandsPairs (00C5:22B), moved to this address in the list program at sector 1531.
+VramCommandsRepeat | 00C5:20E | The commands from $820E on: a counted word written again and again, and the stream's other forms.
+VramCommandsRepeat0111 | 0111:20E | As VramCommandsRepeat (00C5:20E), whose bytes these are.
+VramCommandsRepeat14E1 | 14E1:1CF | As VramCommandsRepeat (00C5:20E), moved to this address in the list program at sector 14E1.
+VramCommandsRepeat1531 | 1531:1C4 | As VramCommandsRepeat (00C5:20E), moved to this address in the list program at sector 1531.
+VramListRun | 00C5:169 | Runs the VRAM list at zp $14, Y its place: each entry maps its tile bank, sets the VRAM write address, and copies words or runs a stream of commands, 
+VramListRun0111 | 0111:169 | As VramListRun (00C5:169), whose bytes these are.
+VramListRun14E1 | 14E1:138 | Runs the VRAM list at zp $14, Y its place, in the list program at sector 14E1: each entry maps its tile bank, sets the VRAM write address, and copies 
+VramListRun1531 | 1531:136 | Runs the VRAM list at zp $14, Y its place, in the list program at sector 1531: each entry maps its tile bank, sets the VRAM write address, and copies 
+
+== bg_map (85) ==
+ClearScreenState | 0046:3A0 | Blanks the screen for a new scene: display off, no raster effect, the scroll and band tables zero, and the whole background map filled with the blank 
+ResetGameState | 0046:375 | Starts over from nothing: display off, the VCE's first colours black, the level pointer and all game RAM zero, then a blank screen.
+AndVramData | 024F:392 | Clears bits of the VRAM word under the VDC's address: the word the caller has selected for reading and writing at once is ANDed with a mask in place.
+AndVramDataLong | 05BF:6A4 | AndVramData in 05BF's group of stage overlays: ANDs the VRAM word under the VDC's address with a mask in place.
+AndVramWithMask088C | 088C:4DB | ANDs the VRAM word at zBiosCl-Ch with StageMaskBuffer's byte X on both halves (secret stage 04's overlay).
+BlendStageTileRows | 024E:584 | Writes five tile colour values into the VRAM words of one tile row step of the stage, taken from one row of StageTileRows, or, while a blend runs (Sta
+BlockDrawTiles0D53 | 0D53:358 | Writes two words, $01CF and $017E, to the tile map at the address the number names.
+BossPhasesHurtFallAndTileWrites | 0B4A:6B6 | A boss in phases. State 0 loads the record. State 1: at 1 to 4 hits records the event and goes to state 2; at 5 hits, with the player on the right, ta
+BreakableWallBroken093A | 093A:6E0 | State 1: while the tiles beneath are not the wall's, redraws it; a hit of 1 or 2 shows the broken frame and waits $20. State 2 counts and draws script
+CheckTileAndPartner0BFF | 0BFF:42A | Reads the VRAM word at $0418: unless its low byte is $19, reports whether the slot in OBJ_START_ARG is empty (Stage 07's overlay).
+ClearBannerArea093A | 093B:001 | Clears $1000 VRAM words from $0C00.
+ClearBannerArea0ECC | 0ECC:2A5 | ClearBannerArea093A's code in Stage 09's overlay: writes $400 zero words from VRAM $0C00.
+ClearVramBlocks12CF | 12CF:671 | Clears A blocks of $40 VRAM words from the address X (low) and Y (high) (Stage 0C's overlay).
+CopyBlockToVram0D6C | 0D6C:401 | Copies the 32 bytes at $C000 plus 32 times A to VRAM as four rows of four words, from the address in zTemp10-11 with the rows $40 words apart, the add
+CopyEightVramRows0BFF | 0BFF:4F8 | Copies eight runs of 8 VRAM words: the source addresses from the list A's low three bits pick, the destinations from a table turned within each group 
+CopyEightWordsToVram051B | 051D:56B | Copies the eight words at (zTemp08) to VRAM $1800 plus 16 times Y.
+CopyTileBlockToVram | 0255:000 | Copies one 4 by 4 tile block's sixteen words to the VRAM, four to a row, from the block graphics, starting at the VRAM address in zTemp10 and going do
+CopyWaveColumns093A | 093B:24C | Copies twelve eight-word runs between VRAM addresses: from the pairs at the table for the phase's low bits, to the table of destinations turned by the
+CopyWordsToVdc | 00C5:27F | Writes X blocks of sixteen words from the pointer in zTemp12 to the VDC's data port, moving the pointer on a block at a time.
+CrumbleColumnByTile093A | 093B:119 | State 1: redraws it whole while the tile beneath is $15 or more; below X $E0 goes on with a wait of $10. State 2 crumbles one piece per wait with soun
+DissolveWords093F | 093F:479 | Over $40 words from the address in zBiosCl-Ch, masks the words whose index low bits are zTemp00.
+DissolveWords0E0A260 | 0E0A:260 | Applies a dissolve step's mask (Secret stage 08): of the 64 VRAM words from the address in zBiosCl-Ch, every fourth one, from the row zTemp00 names, i
+DissolveWords10CA29D | 10CA:29D | Applies a dissolve step's mask (Secret stage 0A): of the 64 VRAM words from the address in zBiosCl-Ch, every fourth one, from the row zTemp00 names, i
+DissolveWords12DA365 | 12DA:365 | Applies a dissolve step's mask (Stage 0C): of the 64 VRAM words from the address in zBiosCl-Ch, every fourth one, from the row zTemp00 names, is ANDed
+DissolveWords13FA365 | 13FA:365 | Applies a dissolve step's mask (Secret stage 0C): of the 64 VRAM words from the address in zBiosCl-Ch, every fourth one, from the row zTemp00 names, i
+DissolveWords16CA260 | 16CA:260 | Applies a dissolve step's mask (Secret stage 0E): of the 64 VRAM words from the address in zBiosCl-Ch, every fourth one, from the row zTemp00 names, i
+DrawColumnCell0ECB | 0ECB:595 | Writes VRAM words down a column: with the address increment of $10 words set (control high byte $10), from the address in zTemp05 and zTemp07, the wor
+DrawColumnWhenReady161E | 161E:55A | Once off the left edge and not yet drawn: draws four rows of four cells from the argument's tile list.
+DrawGlyph0ECC | 0ECC:2C6 | Fetches the glyph whose code the pointer in zTemp00 holds from the system card and writes it to VRAM, thinned.
+EndingEffectFade | 0111:371 | A palette effect that fades palettes down: once its timer has run down it counts a round, gives the slot back after the eighth, and otherwise takes th
+ErodeVramWords05CA43C | 05CA:43C | Erodes 64 words of VRAM from the address in zBiosCl-Ch: each word's low byte is shifted left and its high byte right.
+ErodeVramWords05CC09F | 05CC:09F | Of the 64 VRAM words from zBiosCl-Ch on, ANDs every fourth one, from the row zTemp00 names, with zTemp01 (low byte) and zTemp02 (high byte); a copy of
+ErodeVramWords072A444 | 072A:444 | Erodes 64 words of VRAM from the address in zBiosCl-Ch: each word's low byte is shifted left and its high byte right.
+ErodeVramWords072C541 | 072C:541 | Of the 64 VRAM words from zBiosCl-Ch on, ANDs every fourth one, from the row zTemp00 names, with zTemp01 (low byte) and zTemp02 (high byte); a copy of
+ErodeVramWords088C55C | 088C:55C | Erodes 64 words of VRAM from the address in zBiosCl-Ch: each word's low byte is shifted left and its high byte right.
+ErodeVramWords09ED150 | 09ED:150 | Erodes 64 words of VRAM from the address in zBiosCl-Ch: each word's low byte is shifted left and its high byte right.
+ErodeVramWords0B4A355 | 0B4A:355 | Erodes 64 words of VRAM from the address in zBiosCl-Ch: each word's low byte is shifted left and its high byte right.
+ErodeVramWords0B4D1BD | 0B4D:1BD | Of the 64 VRAM words from zBiosCl-Ch on, ANDs every fourth one, from the row zTemp00 names, with zTemp01 (low byte) and zTemp02 (high byte); a copy of
+ErodeVramWords0CAA367 | 0CAA:367 | Erodes 64 words of VRAM from the address in zBiosCl-Ch: each word's low byte is shifted left and its high byte right.
+ErodeVramWords0E0A39E | 0E0A:39E | Erodes 64 words of VRAM from the address in zBiosCl-Ch: each word's low byte is shifted left and its high byte right.
+ErodeVramWords0F6D69A | 0F6D:69A | Erodes 64 words of VRAM from the address in zBiosCl-Ch: each word's low byte is shifted left and its high byte right.
+ErodeVramWords10CA314 | 10CA:314 | Erodes 64 words of VRAM from the address in zBiosCl-Ch: each word's low byte is shifted left and its high byte right.
+ErodeVramWords13FD615 | 13FD:615 | Erodes 64 words of VRAM from the address in zBiosCl-Ch: each word's low byte is shifted left and its high byte right.
+ErodeVramWords16CA2D7 | 16CA:2D7 | Erodes 64 words of VRAM from the address in zBiosCl-Ch: each word's low byte is shifted left and its high byte right.
+ErodeVramWords18DA29F | 18DA:29F | Erodes 64 words of VRAM from the address in zBiosCl-Ch: each word's low byte is shifted left and its high byte right.
+FillFourColumns161E | 161E:53C | Four rows of four cells of tile word $0110 at the address by its argument.
+HitCountdownThenTileRows161E | 161E:799 | In state 0 starts the object. In state 1, on a hit of exactly 5 sets the invulnerability timer $10 and steps the frame down (to $36 when under $31); a
+MariaClearWork | 01DD:16B | RichterClearWork in Maria's player overlay (01DD), the same instructions at her address.
+MariaCopyVramWord | 01DF:728 | Copies one VRAM word: read from zTemp01:zTemp00, written to zTemp03:zTemp00.
+MaskVramRowsRandom | 024F:0B1 | Fades part of a VRAM region out in a random pattern: reads $80 words from the VRAM address in zTemp10-11 into the mask buffer, masks rows of the buffe
+MaskVramRowsRandomLong | 12CF:0B1 | MaskVramRowsRandom for the stages whose overlay keeps SetVramAddresses at $968F.
+MaskVramWords0AA0 | 0AA0:3F3 | ANDs the mask zTemp01:zTemp02 into every fourth of the $40 VRAM words from zBiosC, the ones whose number's low two bits equal zTemp00 (Stage 06's over
+MaskVramWords0D6C | 0D6C:718 | ANDs four VRAM words, $10 apart from zTemp09-08 plus zTemp0F's high four bits, with the low and high mask bytes zTemp0F's low four bits pick (Stage 08
+MergeEightWordsToVram051B | 051D:58F | Writes the eight words at (zTemp08) to VRAM $18A0 plus 16 times Y, reading the VRAM word first each time.
+NextSectionByRoute10BD | 10BD:513 | Moves to the next section or stage by the route in zField8C, with its sound or cry, and restarts the sub-mode.
+NextVramLine | 0047:538 | Moves drawing down to the start of the next background line, $40 tiles on from the line's start.
+OrVramData | 024F:3A1 | Sets bits of the VRAM word under the VDC's address: the word the caller has selected for reading and writing at once is ORed with a mask in place.
+OrVramDataLong | 05BF:6B3 | OrVramData in 05BF's group of stage overlays: ORs the VRAM word under the VDC's address with a mask in place.
+ProbeTileRead9991 | 05C0:191 | Says what the map holds at a point: the attribute of the background tile there, 0 if its page has none, $81 for a slope or step, which moves the row i
+RedrawIfTileChanged0BFF | 0BFF:377 | With the scroll at screen 0, reads the VRAM word at $0394 and, unless its low byte is $D0, draws item $0D of tile script group 0 (Stage 07's overlay).
+ReloadStageEntryAndScroll0A8E | 0A8E:0FB | Reloads the stage's entry with the scroll's place kept: the screen and X low byte of the scroll into zBiosAl and zBiosAh, the scroll's tables zeroed, 
+ResetScrollAndSetUpSection160E | 160E:0FB | Keeps ScrollXHiScreen and ScrollXLo in zBiosAl-Ah, clears the scroll bytes from ScrollXFrac and the column blocks and the player's sprite flip, loads 
+RichterClearWork | 01B9:11E | Clears the player's work bytes and zero page.
+RunTileScript | 0047:476 | Runs a tile script until op $FF. Ops: $00 a literal tile word; $01-$1F a tile repeated; $20-$3F tiles ascending; $40-$7F alternating; $80-$BF literal 
+SecretWallOnHit0BFF | 0BFF:482 | With PlayerDoorReady set and a hit below 3, when the VRAM word at $05BE has low byte $17, steps zField8C on, sets zSubStep 3, starts list channel $85 
+SelectVdcRegister | 0046:366 | Selects a VDC register, remembering which so the frame interrupt can put it back.
+SetUpStageScrollTwice100E | 100E:0FB | Keeps the camera's X (ScrollXHiScreen and ScrollXLo) in zBiosAl-Ah, clears the scroll state, the column blocks and the player's sprite flip, loads the
+SetUpStageScrollTwice116E | 116E:0FB | Keeps the camera's X (ScrollXHiScreen and ScrollXLo) in zBiosAl-Ah, clears the scroll state, the column blocks and the player's sprite flip, loads the
+SetVramAddresses | 024F:37D | Points both of the VDC's VRAM addresses, the one it reads from and the one it writes to, at the same word, and selects the data port, so a word can be
+SetVramAddressesLong | 05BF:68F | SetVramAddresses, as the stages whose overlay runs it at $968F have it.
+SetVramFromScript | 0047:51E | Takes a VRAM address from the script and readies writes there.
+SetVramWriteAddress12CF | 12CF:698 | Sets the VDC's write address to X (low) and Y (high) and selects the data register, for TallyReveal12CF and ClearVramBlocks12CF (Stage 0C's overlay).
+StageClearVramRowsOn | 024F:364 | Writes rows of $40 zero words to the VDC from where it points, zTemp00 rows.
+StageSectionHandover12CD | 12CD:513 | The stage's fifth sub-step: scrolls on, moving the player with the camera, until ScrollXLo reaches 0; then moves to the next section, plays its music 
+StepListC170ThenMoveAlongAngle | 10CD:126 | Steps the animation list at $C170, sets the object's speed from its angle OBJ_WORK_D with the length OBJ_WORK_E:OBJ_WORK_F, moves it and adds $000C to
+SwingSlotChain07DF | 07DF:711 | State 2 of ByState07DFD52D, by OBJ_WORK_I. 1 does nothing. With OBJ_WORK_H not 0, counts it down and at 0, in the slot OBJ_WORK_G names, runs StartAhe
+TallyCell12CF | 12CF:48E | Draws one board cell from index $0A up: the cell's place gives the VRAM word (rows of eight from $5008) and which of its bytes the cell fills; eight b
+TallyReveal12CF | 12CF:403 | The board's reveal, under the stage's banks: once all 62 cells of StageMaskBuffer are 0, slot 0's OBJ_WORK_E $40 and TallyNext12CF. Else a random cell
+TerrainTileRead | 050F:67F | Says what the map holds at a point: the attribute of the background tile there, 0 if its page has none, $81 for a slope or step, which moves the row i
+VramReadByArg161E | 161E:5AE | Sets the VDC read address (low byte by the start argument and zTemp08, high byte 4) and selects the data port.
+WatchVramForMark | 0CAD:165 | In state 0 loads the object's record and sets its sprite set to 6 and its frame to 7. Each frame it reads the VDC's video RAM at $05FB and, unless the
+WriteBandScroll | 0043:2F9 | Writes one raster band's background scroll to the VDC.
+WriteBannerGlyph093A | 093B:022 | Reads the card's glyph for the Shift-JIS pair at (zTemp00), shifts its lines three pixels, and writes it at the VRAM place for OBJ_PIECE_NEXT, its sha
+WriteTile | 0047:513 | Writes one tile to VRAM.
+WriteVramList | 0046:3CD | Writes a list of VRAM words: a write address, then words whose low byte is a list byte and whose high byte is held; with carry set at entry every word
+
+== bg_pal (109) ==
+EffectColour00C5 | 00C5:5C0 | As EffectColour1A31, whose instructions these are with this overlay's table addresses.
+EffectColour0111 | 0111:50E | As EffectColour1A31, whose instructions these are with this overlay's table addresses.
+EffectColour0251 | 0251:4FF | Kind 3 of the palette effects; as EffectColour1A31 with the overlay at sector 0251's table of lists for a negative list number ($8A0D).
+EffectColour0441 | 0441:4FB | Kind 4: a palette effect that sets one VCE colour and ends: four bytes of a table (a VCE address, the colour's two bytes) picked by the list number, t
+EffectColour0511 | 0511:4FF | Kind 3 of the palette effects; as EffectColour1A31 with the overlay at sector 0511's table of lists for a negative list number ($89DD).
+EffectColour05C1 | 05C1:4FF | Kind 3 of the palette effects; as EffectColour1A31 with this overlay's table of lists for a negative list number ($89E5), Secret stage 02's overlay.
+EffectColour0651 | 0651:4FB | Kind 4: a palette effect that sets one VCE colour and ends: four bytes of a table (a VCE address, the colour's two bytes) picked by the list number, t
+EffectColour0721 | 0721:4FF | Kind 3 of the palette effects; as EffectColour1A31 with this overlay's table of lists for a negative list number ($89E7), Secret stage 03's overlay.
+EffectColour07D1 | 07D1:4FF | Kind 3 of the palette effects; as EffectColour1A31 with the overlay at sector 07D1's table of lists for a negative list number ($89E3).
+EffectColour0881 | 0881:4FF | Kind 3 of the palette effects; as EffectColour1A31 with this overlay's table of lists for a negative list number ($89E9), Secret stage 04's overlay.
+EffectColour0931 | 0931:4FF | Kind 3 of the palette effects; as EffectColour1A31 with the overlay at sector 0931's table of lists for a negative list number ($89D7).
+EffectColour0B41 | 0B41:4FF | Kind 3 of the palette effects; as EffectColour1A31 with this overlay's table of lists for a negative list number ($8A01), Secret stage 06's overlay.
+EffectColour0BF1 | 0BF1:4FF | Kind 3 of the palette effects; as EffectColour1A31 with the overlay at sector 0BF1's table of lists for a negative list number ($89C7).
+EffectColour0EB1 | 0EB1:4FF | Kind 3 of the palette effects; as EffectColour1A31 with this overlay's table of lists for a negative list number ($89DF), Stage 09's overlay.
+EffectColour10C1 | 10C1:4FF | Kind 3 of the palette effects; as EffectColour1A31 with this overlay's table of lists for a negative list number ($8A25), Secret stage 0A's overlay.
+EffectColour1231 | 1231:4FB | Kind 4: a palette effect that sets one VCE colour and ends: four bytes of a table (a VCE address, the colour's two bytes) picked by the list number, t
+EffectColour12D1 | 12D1:4FF | Kind 3 of the palette effects; as EffectColour1A31 with this overlay's table of lists for a negative list number ($8A0B), Stage 0C's overlay.
+EffectColour14E1 | 14E1:4A2 | Effect kind 4 of the list program at sector 14E1: writes one colour from a table of four bytes and gives the slot back.
+EffectColour1531 | 1531:497 | Effect kind 4 of the list program at sector 1531: writes one colour from a table of four bytes and gives the slot back.
+EffectColour1551 | 1551:4A2 | Effect kind 4 of the list program at sector 1551: writes one colour from a table of four bytes and gives the slot back.
+EffectColour1611 | 1611:4FF | Kind 3 of the palette effects; as EffectColour1A31 with this overlay's table of lists for a negative list number ($89E1), Stage 0E's overlay.
+EffectColour16C1 | 16C1:4FF | Kind 3 of the palette effects; as EffectColour1A31 with this overlay's table of lists for a negative list number ($89F3), Secret stage 0E's overlay.
+EffectColour1845 | 1845:50A | Kind 4: a palette effect that sets one VCE colour and ends: four bytes of a table (a VCE address, the colour's two bytes) picked by the list number, t
+EffectColour1A31 | 1A31:4FF | Kind 4: a palette effect that sets one VCE colour and ends: four bytes of a table (a VCE address, the colour's two bytes) picked by the list number, t
+EffectColour1AA0 | 1AA0:50A | Kind 4: a palette effect that sets one VCE colour and ends: four bytes of a table (a VCE address, the colour's two bytes) picked by the list number, t
+EffectColour1B91 | 1B91:4FF | Kind 4: a palette effect that sets one VCE colour and ends: four bytes of a table (a VCE address, the colour's two bytes) picked by the list number, t
+EffectColour1C2F | 1C2F:50A | Kind 4: a palette effect that sets one VCE colour and ends: four bytes of a table (a VCE address, the colour's two bytes) picked by the list number, t
+EffectColour1CF1 | 1CF1:4FF | Kind 4: a palette effect that sets one VCE colour and ends: four bytes of a table (a VCE address, the colour's two bytes) picked by the list number, t
+EffectColour1DDA | 1DDA:50A | Kind 4: a palette effect that sets one VCE colour and ends: four bytes of a table (a VCE address, the colour's two bytes) picked by the list number, t
+EffectColour25F7 | 25F7:4FF | Kind 4: a palette effect that sets one VCE colour and ends: four bytes of a table (a VCE address, the colour's two bytes) picked by the list number, t
+EffectFade00C5 | 00C5:423 | As EffectFade1A31, whose instructions these are with this overlay's table addresses.
+EffectFade0251 | 0251:362 | Kind 2 of the palette effects: fades palettes down a step a round; as EffectFade1A31 with the overlay at sector 0251's table of lists for a negative l
+EffectFade0441 | 0441:35E | Kind 2: a palette effect that fades palettes down: once its timer has run down it counts a round, gives the slot back after the eighth, and otherwise 
+EffectFade0511 | 0511:362 | Kind 2 of the palette effects: fades palettes down a step a round; as EffectFade1A31 with the overlay at sector 0511's table of lists for a negative l
+EffectFade0651 | 0651:35E | Kind 2: a palette effect that fades palettes down: once its timer has run down it counts a round, gives the slot back after the eighth, and otherwise 
+EffectFade0721 | 0721:362 | Kind 2 of the palette effects: fades palettes down a step a round; as EffectFade1A31 with this overlay's table of lists for a negative list number ($8
+EffectFade07D1 | 07D1:362 | Kind 2 of the palette effects: fades palettes down a step a round; as EffectFade1A31 with the overlay at sector 07D1's table of lists for a negative l
+EffectFade0881 | 0881:362 | Kind 2 of the palette effects: fades palettes down a step a round; as EffectFade1A31 with this overlay's table of lists for a negative list number ($8
+EffectFade0931 | 0931:362 | Kind 2 of the palette effects: fades palettes down a step a round; as EffectFade1A31 with the overlay at sector 0931's table of lists for a negative l
+EffectFade0B41 | 0B41:362 | Kind 2 of the palette effects: fades palettes down a step a round; as EffectFade1A31 with this overlay's table of lists for a negative list number ($8
+EffectFade0BF1 | 0BF1:362 | Kind 2 of the palette effects: fades palettes down a step a round; as EffectFade1A31 with the overlay at sector 0BF1's table of lists for a negative l
+EffectFade0EB1 | 0EB1:362 | Kind 2 of the palette effects: fades palettes down a step a round; as EffectFade1A31 with this overlay's table of lists for a negative list number ($8
+EffectFade10C1 | 10C1:362 | Kind 2 of the palette effects: fades palettes down a step a round; as EffectFade1A31 with this overlay's table of lists for a negative list number ($8
+EffectFade1231 | 1231:35E | Kind 2: a palette effect that fades palettes down: once its timer has run down it counts a round, gives the slot back after the eighth, and otherwise 
+EffectFade12D1 | 12D1:362 | Kind 2 of the palette effects: fades palettes down a step a round; as EffectFade1A31 with this overlay's table of lists for a negative list number ($8
+EffectFade14E1 | 14E1:320 | Effect kind 2 of the list program at sector 14E1: darkens the list's palettes by one step in each component, up to eight rounds. A list number's top b
+EffectFade1531 | 1531:315 | Effect kind 2 of the list program at sector 1531: darkens the list's palettes by one step in each component, up to eight rounds. A list number's top b
+EffectFade1611 | 1611:362 | Kind 2 of the palette effects: fades palettes down a step a round; as EffectFade1A31 with this overlay's table of lists for a negative list number ($8
+EffectFade16C1 | 16C1:362 | Kind 2 of the palette effects: fades palettes down a step a round; as EffectFade1A31 with this overlay's table of lists for a negative list number ($8
+EffectFade1845 | 1845:36D | Kind 2: a palette effect that fades palettes down: once its timer has run down it counts a round, gives the slot back after the eighth, and otherwise 
+EffectFade1A31 | 1A31:362 | Kind 2: a palette effect that fades palettes down: once its timer has run down it counts a round, gives the slot back after the eighth, and otherwise 
+EffectFade1AA0 | 1AA0:36D | Kind 2: a palette effect that fades palettes down: once its timer has run down it counts a round, gives the slot back after the eighth, and otherwise 
+EffectFade1B91 | 1B91:362 | Kind 2: a palette effect that fades palettes down: once its timer has run down it counts a round, gives the slot back after the eighth, and otherwise 
+EffectFade1C2F | 1C2F:36D | Kind 2: a palette effect that fades palettes down: once its timer has run down it counts a round, gives the slot back after the eighth, and otherwise 
+EffectFade1CF1 | 1CF1:362 | Kind 2: a palette effect that fades palettes down: once its timer has run down it counts a round, gives the slot back after the eighth, and otherwise 
+EffectFade1DDA | 1DDA:36D | Kind 2: a palette effect that fades palettes down: once its timer has run down it counts a round, gives the slot back after the eighth, and otherwise 
+EffectFade25F7 | 25F7:362 | Kind 2: a palette effect that fades palettes down: once its timer has run down it counts a round, gives the slot back after the eighth, and otherwise 
+EffectFade2707 | 2707:362 | Kind 2 of the palette effects: fades palettes down a step a round; as EffectFade1A31 with the overlay at sector 2707's table of lists for a negative l
+EffectFlash00C5 | 00C5:621 | As EffectFlash1A31, whose instructions these are with this overlay's table addresses.
+EffectFlash0111 | 0111:56F | As EffectFlash1A31, whose instructions these are with this overlay's table addresses.
+EffectFlash0441 | 0441:535 | Kind 5: a palette effect that flashes: the first time it saves the VCE's background and sprite palettes in the overlay's RAM; each round it fills a 16
+EffectFlash0651 | 0651:535 | Kind 5: a palette effect that flashes: the first time it saves the VCE's background and sprite palettes in the overlay's RAM; each round it fills a 16
+EffectFlash1231 | 1231:535 | Kind 5: a palette effect that flashes: the first time it saves the VCE's background and sprite palettes in the overlay's RAM; each round it fills a 16
+EffectFlash14E1 | 14E1:4DC | Effect kind 5 of the list program at sector 14E1: saves the VCE's colours the first round, writes one colour over the listed palettes each round, and 
+EffectFlash1531 | 1531:4D1 | Effect kind 5 of the list program at sector 1531: saves the VCE's colours the first round, writes one colour over the listed palettes each round, and 
+EffectFlash1845 | 1845:544 | Kind 5: a palette effect that flashes: the first time it saves the VCE's background and sprite palettes in the overlay's RAM; each round it fills a 16
+EffectFlash1A31 | 1A31:560 | Kind 5: a palette effect that flashes: the first time it saves the VCE's background and sprite palettes in the overlay's RAM; each round it fills a 16
+EffectFlash1AA0 | 1AA0:544 | Kind 5: a palette effect that flashes: the first time it saves the VCE's background and sprite palettes in the overlay's RAM; each round it fills a 16
+EffectFlash1B91 | 1B91:560 | Kind 5: a palette effect that flashes: the first time it saves the VCE's background and sprite palettes in the overlay's RAM; each round it fills a 16
+EffectFlash1C2F | 1C2F:544 | Kind 5: a palette effect that flashes: the first time it saves the VCE's background and sprite palettes in the overlay's RAM; each round it fills a 16
+EffectFlash1CF1 | 1CF1:560 | Kind 5: a palette effect that flashes: the first time it saves the VCE's background and sprite palettes in the overlay's RAM; each round it fills a 16
+EffectFlash1DDA | 1DDA:544 | Kind 5: a palette effect that flashes: the first time it saves the VCE's background and sprite palettes in the overlay's RAM; each round it fills a 16
+EffectFlash25F7 | 25F7:560 | Kind 5: a palette effect that flashes: the first time it saves the VCE's background and sprite palettes in the overlay's RAM; each round it fills a 16
+EffectFlashEnd00C5 | 00C5:6AC | As EffectFlashEnd1A31, whose instructions these are with this overlay's table addresses.
+EffectFlashEnd0111 | 0111:5FA | As EffectFlashEnd1A31, whose instructions these are with this overlay's table addresses.
+EffectFlashEnd0441 | 0441:5C0 | The end of kind 5: the two saved palettes written back to the VCE, the flag at zero page $3C cleared, the slot given back.
+EffectFlashEnd0651 | 0651:5C0 | The end of kind 5: the two saved palettes written back to the VCE, the flag at zero page $3C cleared, the slot given back.
+EffectFlashEnd1231 | 1231:5C0 | The end of kind 5: the two saved palettes written back to the VCE, the flag at zero page $3C cleared, the slot given back.
+EffectFlashEnd14E1 | 14E1:567 | The end of kind 5 in the list program at sector 14E1: clears zFadeActive, writes the saved colours back and empties the slot.
+EffectFlashEnd1845 | 1845:5CF | The end of kind 5: the two saved palettes written back to the VCE, the flag at zero page $3C cleared, the slot given back.
+EffectFlashEnd1A31 | 1A31:5EB | The end of kind 5: the two saved palettes written back to the VCE, the flag at zero page $3C cleared, the slot given back.
+EffectFlashEnd1AA0 | 1AA0:5CF | The end of kind 5: the two saved palettes written back to the VCE, the flag at zero page $3C cleared, the slot given back.
+EffectFlashEnd1B91 | 1B91:5EB | The end of kind 5: the two saved palettes written back to the VCE, the flag at zero page $3C cleared, the slot given back.
+EffectFlashEnd1C2F | 1C2F:5CF | The end of kind 5: the two saved palettes written back to the VCE, the flag at zero page $3C cleared, the slot given back.
+EffectFlashEnd1CF1 | 1CF1:5EB | The end of kind 5: the two saved palettes written back to the VCE, the flag at zero page $3C cleared, the slot given back.
+EffectFlashEnd1DDA | 1DDA:5CF | The end of kind 5: the two saved palettes written back to the VCE, the flag at zero page $3C cleared, the slot given back.
+EffectFlashEnd25F7 | 25F7:5EB | The end of kind 5: the two saved palettes written back to the VCE, the flag at zero page $3C cleared, the slot given back.
+EffectShade00C5 | 00C5:4CC | As EffectShade1A31, whose instructions these are with this overlay's table addresses.
+EffectShade0111 | 0111:41A | As EffectShade1A31, whose instructions these are with this overlay's table addresses.
+EffectShade0441 | 0441:407 | Kind 3: a palette effect that darkens palettes by an amount that grows each round: once its timer has run down it counts a round (the slot is given ba
+EffectShade0651 | 0651:407 | Kind 3: a palette effect that darkens palettes by an amount that grows each round: once its timer has run down it counts a round (the slot is given ba
+EffectShade1231 | 1231:407 | Kind 3: a palette effect that darkens palettes by an amount that grows each round: once its timer has run down it counts a round (the slot is given ba
+EffectShade14E1 | 14E1:3BB | Effect kind 3 of the list program at sector 14E1: writes the list's palettes with each component taken down by what zTemp08, zTemp09 and zTemp0A hold.
+EffectShade1531 | 1531:3B0 | Effect kind 3 of the list program at sector 1531: writes the list's palettes with each component taken down by what zTemp08, zTemp09 and zTemp0A hold.
+EffectShade1845 | 1845:416 | Kind 3: a palette effect that darkens palettes by an amount that grows each round: once its timer has run down it counts a round (the slot is given ba
+EffectShade1A31 | 1A31:40B | Kind 3: a palette effect that darkens palettes by an amount that grows each round: once its timer has run down it counts a round (the slot is given ba
+EffectShade1AA0 | 1AA0:416 | Kind 3: a palette effect that darkens palettes by an amount that grows each round: once its timer has run down it counts a round (the slot is given ba
+EffectShade1B91 | 1B91:40B | Kind 3: a palette effect that darkens palettes by an amount that grows each round: once its timer has run down it counts a round (the slot is given ba
+EffectShade1C2F | 1C2F:416 | Kind 3: a palette effect that darkens palettes by an amount that grows each round: once its timer has run down it counts a round (the slot is given ba
+EffectShade1CF1 | 1CF1:40B | Kind 3: a palette effect that darkens palettes by an amount that grows each round: once its timer has run down it counts a round (the slot is given ba
+EffectShade1DDA | 1DDA:416 | Kind 3: a palette effect that darkens palettes by an amount that grows each round: once its timer has run down it counts a round (the slot is given ba
+EffectShade25F7 | 25F7:40B | Kind 3: a palette effect that darkens palettes by an amount that grows each round: once its timer has run down it counts a round (the slot is given ba
+EndingEffectFadeA | 1E65:371 | A palette effect that fades palettes down: once its timer has run down it counts a round, gives the slot back after the eighth, and otherwise takes th
+EndingEffectFadeB | 20C0:371 | A palette effect that fades palettes down: once its timer has run down it counts a round, gives the slot back after the eighth, and otherwise takes th
+EndingEffectFadeC | 224F:371 | A palette effect that fades palettes down: once its timer has run down it counts a round, gives the slot back after the eighth, and otherwise takes th
+EndingEffectFadeD | 23FA:371 | A palette effect that fades palettes down: once its timer has run down it counts a round, gives the slot back after the eighth, and otherwise takes th
+LoadPackedPalette | 0251:4BF | Loads a packed palette into the VCE from a list: the colour address, a pointer to the blocks, then the colours, eight a block with their ninth bits in
+LoadPackedPaletteB | 00C5:580 | LoadPackedPalette, as the 00C5 overlay has it at $8580.
+LoadPackedPaletteC | 0111:4CE | LoadPackedPalette, as the 0111 overlay has it at $84CE.
+
+== bg_raster (24) ==
+RasterBandThenLine | 0045:0F0 | The usual raster step: writes a band's scroll, then the next band's compare line.
+RasterEffect11 | 0044:0C1 | Raster effect 11: the background off below the line.
+RasterEffect12 | 0044:0CE | Raster effect 12: five bands from tables.
+RasterEffect13 | 0044:139 | Raster effect 13: six bands from tables, the first scrolled one line further for the one band, the last with the background off at the game's say.
+RasterEffect14 | 0044:1D1 | Raster effect 14: bands with the sprite colours flattened and restored over the last two.
+RasterEffect15 | 0044:216 | Raster effect 15: a water wave: the band each line pair shifted sideways by a table that moves with the frame's count, for 20 steps.
+RasterEffect16 | 0044:2B1 | Raster effect 16: six bands from tables.
+RasterEffect17 | 0044:321 | Raster effect 17: six bands from tables.
+RasterEffect18 | 0044:38F | Raster effect 18: a band whose height the game sets, then the rest of the screen following it.
+RasterEffect19 | 0044:415 | Raster effect 19: a stretch of screen with the background off, its edges set by two bytes the game moves.
+RasterEffect20 | 0044:479 | Raster effect 20: as effect 19 with the edges allowed to meet: steps skip when a moving edge passes a fixed line at $60, $77, $A7 or $BF.
+RasterEffect21 | 0044:532 | Raster effect 21: five bands split at $7F, $87 and $FF, then a late compare, the background off in the last at a stage value.
+RasterEffect23 | 0044:5E1 | Raster effect 23: the sprite colours flattened from line $141's compare and restored after.
+RasterEffect24 | 0044:626 | Raster effect 24: water under a line with a wave that moves on its own counter, for 16 steps; each step the background moves further down, two or thre
+RasterEffect26 | 0044:6B0 | Raster effect 26: a marked band every two lines, for $70 steps.
+RasterEffect27 | 0044:726 | Raster effect 27: a marked band every eight lines, for $1C steps.
+RasterEffect28 | 0044:7A0 | Raster effect 28: a band every two lines from line $A7, each shaking a pixel or two sideways, now and then, at random.
+RasterEffect29 | 0044:609 | Raster effect 29: the sprite colours flattened from a later compare than effect 23's, and restored after.
+RasterEffect30 | 0045:02D | Raster effect 30: five bands from tables.
+RasterEffect31 | 0045:09B | Raster effect 31: the background off from one line and back on at another, with band 1's Y set for the second.
+RasterEffect6 | 0043:643 | Raster effect 6: seven bands from tables.
+RasterEffect7 | 0043:6B6 | Raster effect 7: seven bands from tables, with word Y offsets.
+RasterEffect8 | 0043:76A | Raster effect 8: the most elaborate of the splits. Two bands from tables, a third, the background off, then sprites' colours flattened below a line an
+RasterEffect8Step4 | 0043:730 | Effect 8's fifth step: turns the background off below the band.
+
+== hud_ (8) ==
+DrawChosenItemDigit | 00C4:0F1 | Draws MenuChosenItem as a digit tile at the screen place $01C7.
+DrawCursorRowDigit | 00C4:0E2 | Draws the number of the cursor's row as a digit tile at the screen place $012B.
+DrawSelectedFileDigit | 00C4:0CC | Draws the number of the selected file as a digit tile at the screen place $00CE.
+DrawSlotScore | 00DE:14A | Draws the selected slot's total score, six digits, at $01D4.
+StageBarErase152D | 152E:1BE | Blanks a bar's piece in VRAM at the address in X and Y, in 64 words: each word ANDed with a mask of the kernel's random piece at $4051, zRandom2 and z
+StageDrawDigit152D | 152E:1E9 | Draws the digit in A into the display at the place in X (StageDigitAddress152D): the digit's five rows (five bytes from $8A84 up) laid into the VRAM w
+StageDrawDigit3CD | 03CE:47A | Draws the digit in A into the display at the place in X, as StageDrawDigit152D, from the glyphs at $8D15 up (StageDigitAddress3CD).
+WriteDigitTile | 00DE:17B | Writes one digit tile to the screen: the digit's tile number is $10 over the digit, with palette 1 in the high byte.
+
+== kernel_ (10) ==
+BootStart | 0002:000 | The boot program: writes zeros to VRAM $1100 to $110F and the VDC's control register's high byte, fills VRAM from 0 with 4096 words of $0110, asks the
+BootStart02B1 | 02B1:000 | BootStart of another build: writes zeros to VRAM $1100 to $110F and the VDC's control register's high byte, fills VRAM from 0 with 4096 words of $0110
+ClearVdcControlHigh | 0046:36C | Zeroes the high byte of the VDC's control register.
+FrameInterrupt | 0043:177 | The VDC's interrupt. A raster interrupt goes to the raster handler. A vblank runs a frame: all of video first, then with interrupts on the game's obje
+KernelStart | 0043:0F9 | Where the loader lands: zeroes RAM, starts the System Card's pad and display services and the sound driver, sets the display and first palette, instal
+LateFrame | 0043:298 | A frame that began while the last was still running: only video and sound are kept up, and the game's logic loses the frame.
+ResetDisplayControl | 0043:2D4 | Sets up the display to come on: the game's control value becomes sprites and background on with the vblank interrupt enabled, scroll zero, no raster e
+WaitVblankDisplayOff | 0043:3D8 | Turns the display off at the next vertical blank, and with it any raster effect.
+WriteScreenTiming | 0043:31C | Sets the VDC's horizontal timing for a screen width.
+WriteVdcControl | 0043:3EE | Writes the VDC control value the game wants.
+
+== menu_ (77) ==
+BlankTextRow | 00DE:05D | Blanks a row of eight tiles of the menu's text: each tile's number becomes $3D and its palette byte stays.
+ClearVramBlock | 00DD:01C | Blanks 1024 words of VRAM at the place the object's kind names, and moves the object on to its next state.
+ClearVramRows | 004D:4C8 | Clears VRAM from an address, $40 zero words a row.
+ContinueFade | 004D:330 | Fades the screen out. Its first frame clears the list channels and script slots and starts script slot 0 as kind 6 with the script in Y; then every fo
+ContinueShowMenu | 004D:41C | Shows the menu: its script, and, when there is no third choice, the third choice's line blanked (VRAM $0540, $20 words of tile $0110).
+ContinueWaitMaria | 004D:187 | Maria's message, a frame. RUN: once the last letter is done goes on; before, writes every letter whole at once and goes on. Otherwise, once the last l
+CopyWordsToVdc0111 | 0111:27F | As CopyWordsToVdc (00C5:27F), whose bytes these are.
+DrawEntryName | 00E0:202 | Draws entry A's name at its place.
+DrawGlyphPair | 00C1:4D5 | Draws the next two glyphs of the string as one tile pair: each glyph's 16 by 16 dots from the card's font (or from a table at $8620, $8600, $8640 or $
+DrawObjectSprite | 0023:321 | Writes an object's sprites to the VDC's data port, a part at a time from the list its frame names in the table at $4C9D: each part is five bytes (attr
+DrawSlotContinuesAndFace | 00DE:183 | Writes the chosen save slot's continues left (two digits, from its $1D and $1E bytes) at the screen place $06AD, and the character's face tile pair, a
+DrawSlotDetails | 00DE:153 | Writes the chosen save slot's continues and face (DrawSlotContinuesAndFace) and its score total, six digits, at the screen place $022E.
+DrawSlotMark | 00DE:11D | Draws the selected slot's SLOT_MARK plus one as a BCD number at $02C4, and the mark's string.
+DrawSlotName | 00DD:7D2 | Writes the eight characters of a save slot's name to the screen at the place the menu has for the row.
+DrawSlotPercent | 00DE:006 | Writes the completion of a save slot as a number of up to three digits at the place the menu has for the row: "100" or a blank and two digits.
+DrawSlotRecord | 00DE:48D | Draws the score line at $0556 for the entry the cursor is on: the object's page (OBJ->work_h) plus 7 when its line (OBJ->work_d) is not 0, or 14 for p
+DrawSprites | 0023:2E8 | Draws the frame's sprites: after the card's entry at $E0AE (A 0, X $10), every object of the 88 with a frame is drawn by DrawObjectSprite, 64 sprites 
+DrawUnknownName | 00E0:1E2 | Draws the string for an entry not reached at entry A's place.
+EffectVceRestore00C5 | 00C5:604 | As EffectVceRestore1A31, whose instructions these are with this overlay's table addresses.
+EffectVceRestore0111 | 0111:552 | As EffectVceRestore1A31, whose instructions these are with this overlay's table addresses.
+EffectVceRestore1A31 | 1A31:543 | Kind 7: the 512 colours written back to the VCE from the Super RAM bank mapped at $A000, at $B000.
+EffectVceRestore1B91 | 1B91:543 | Kind 7: the 512 colours written back to the VCE from the Super RAM bank mapped at $A000, at $B000.
+EffectVceRestore1CF1 | 1CF1:543 | Kind 7: the 512 colours written back to the VCE from the Super RAM bank mapped at $A000, at $B000.
+EffectVceRestore25F7 | 25F7:543 | Kind 7: the 512 colours written back to the VCE from the Super RAM bank mapped at $A000, at $B000.
+EffectVceSave00C5 | 00C5:5FA | As EffectVceSave1A31, whose instructions these are with this overlay's table addresses.
+EffectVceSave0111 | 0111:548 | As EffectVceSave1A31, whose instructions these are with this overlay's table addresses.
+EffectVceSave1A31 | 1A31:539 | Kind 6: all 512 colours of the VCE saved in the Super RAM bank mapped at $A000, at $B000.
+EffectVceSave1B91 | 1B91:539 | Kind 6: all 512 colours of the VCE saved in the Super RAM bank mapped at $A000, at $B000.
+EffectVceSave1CF1 | 1CF1:539 | Kind 6: all 512 colours of the VCE saved in the Super RAM bank mapped at $A000, at $B000.
+EffectVceSave25F7 | 25F7:539 | Kind 6: all 512 colours of the VCE saved in the Super RAM bank mapped at $A000, at $B000.
+EndingCommandStartList | 010D:090 | A script command: starts list channel 0 with the operand's list, clears the screen's state and all the object slots, and clears the scroll block again
+FileMenuEraseStart | 00C3:34A | Page 5, step 0: a slot with data is picked for erasing; its text row is overwritten with eight tiles $10FF, sound $3C plays, the erase count is set to
+FileMenuLeaveStep | 00E0:31D | The page that leaves the file menu for the game. First: the saved colours cleared, all colours saved to super RAM (script slot 0 as kind 6), nine fade
+MariaLetterReveal | 004D:208 | One step of one of Maria's turning letters: its pattern copied into StageMaskBuffer's two planes, its step counted, the planes stretched and turned by
+MirrorVramBlock | 00C2:286 | An object handler: on its second frame mirrors a block of VRAM left to right: each byte of $1C blocks of $70 words (the first block $70, the rest 256)
+NameBackspace | 00C3:623 | Takes back the last character of the name: its tile is redrawn as the erased tile, the count goes down by one, and the cursor tile goes where the char
+NameTypeCharacter | 00C3:5D2 | Types the character the cursor is on: it is drawn at the next place, put in the buffer, the count goes up by one, and unless the name is full the curs
+OldCardMain | 0023:000 | The program from where the boot program lands: empties the objects and the scroll, sets the screen through the card, loads (the card's entry at $E0E4 
+OrBufferIntoVramLow | 00DD:133 | Merges the glyph buffer into the VRAM words from the read address on: the low byte of each of 16 words has the buffer's bytes ORed in (every other byt
+OverlayGlyphRows | 00DD:104 | Draws a glyph into the tiles of an object's row by overlaying it on what is in VRAM: two places one glyph number apart are set, the first has the glyp
+OverlayGlyphRowsBoth | 00DD:156 | Draws a glyph into the tiles of an object's row by overlaying it on what is in VRAM, both bytes of each word: the low bytes from the buffer's even byt
+RecolorTextRun | 00DE:0B2 | Gives a run of the menu's text a palette: from the row's VRAM address on, each tile that has a number is rewritten with the palette byte, until a tile
+Scene02CommandStartListAndClear | 224B:0AD | As Scene5CCommandStartListAndClear (25D3:0A5), at this overlay's place in the shared engine.
+Scene0CCommandStartListAndClear | 20BC:0BB | As Scene5CCommandStartListAndClear (25D3:0A5), at this overlay's place in the shared engine.
+Scene0ECommandStartListAndClear | 1E61:0B7 | As Scene5CCommandStartListAndClear (25D3:0A5), at this overlay's place in the shared engine.
+Scene58CommandStartListAndClear | 267B:0C0 | A script command: list channel 0 started with the operand's list, the screen's state, every object and the scroll block ($EE bytes from ScrollXFrac) c
+Scene58LoadPatterns | 267B:389 | An object handler: copies five rows of $80 bytes from $B980, $B380, $B200, $B680 and $B180 (the bank Scene58Step maps at $A000) to VRAM from $7000, th
+Scene58TextDrawGlyph | 267C:0E6 | Draws the 16 by 16 glyph in the buffer at $3B40 into VRAM: its four 8-line quarters ORed into the tiles at the glyph's place, the right half shifted a
+Scene58TextGlyphVramAddress | 267C:180 | Points the VDC at the glyph's VRAM place for both reading and writing: the line's place (by OBJ_START_ARG) plus the glyph's column (OBJ_WORK_G times $
+Scene58TextPatterns | 267C:01D | A pattern line: for each code of the line copies $40 words of the overlay's pattern bank (from $B000 by the code) to the glyph's VRAM place, skipping 
+Scene58TextStart | 267B:7C7 | The text object's state 0: points the VDC at the line's VRAM place by OBJ_START_ARG, clears $400 words there, sets a rising Y speed of -$60, takes the
+Scene5ACommandStartListAndClear | 2703:0BA | A script command: list channel 0 started with the operand's list, the screen's state, every object and the scroll block ($EE bytes from ScrollXFrac) c
+Scene5ALoadPatterns | 2703:2A4 | Scene58LoadPatterns' code in this overlay: loads five sets of patterns into VRAM $7000 and empties the object.
+Scene5ATextDrawGlyph | 2703:7F8 | Draws the 16 by 16 glyph in the buffer at $3B40 into VRAM: its four 8-line quarters ORed into the tiles at the glyph's place, the right half shifted a
+Scene5ATextGlyphVramAddress | 2704:092 | Points the VDC at the glyph's VRAM place for both reading and writing: the line's place (by OBJ_START_ARG) plus the glyph's column (OBJ_WORK_G times $
+Scene5ATextPatterns | 2703:72F | A pattern line: for each code of the line copies $40 words of the overlay's pattern bank (from $B000 by the code) to the glyph's VRAM place, skipping 
+Scene5ATextStart | 2703:6D9 | The text object's state 0: points the VDC at the line's VRAM place by OBJ_START_ARG, clears $400 words there, sets a rising Y speed of -$60, takes the
+Scene5CCommandStartListAndClear | 25D3:0A5 | A script command: starts the operand's list, clears the screen's state, the object slots and the scroll block.
+SelectSavedBank00C5 | 00C5:60E | As SelectSavedBank1A31, whose instructions these are with this overlay's table addresses.
+SelectSavedBank0111 | 0111:55C | As SelectSavedBank1A31, whose instructions these are with this overlay's table addresses.
+SelectSavedBank1A31 | 1A31:54D | Maps the Super RAM bank of the saved palette at $A000 and sets the VCE's colour address to 0.
+SelectSavedBank1B91 | 1B91:54D | Maps the Super RAM bank of the saved palette at $A000 and sets the VCE's colour address to 0.
+SelectSavedBank1CF1 | 1CF1:54D | Maps the Super RAM bank of the saved palette at $A000 and sets the VCE's colour address to 0.
+SelectSavedBank25F7 | 25F7:54D | Maps the Super RAM bank of the saved palette at $A000 and sets the VCE's colour address to 0.
+SelectVdcRegisterOldCard | 0023:270 | Selects a VDC register, remembering which in zVdcReg: this program's copy of SelectVdcRegister.
+SetBackgroundScroll | 0023:24B | Writes the scroll the program wants, band 0's background X and Y, to the VDC's BXR and BYR.
+SetGlyphVramPlace | 00DD:1A3 | Points the VDC's read and write addresses at a glyph's place in VRAM: the object's base place (from a table by the object's kind), plus the column off
+SetVramAddressXY | 004D:4DB | Points the VDC's VRAM writes at an address and selects the data port.
+ShowNameCursor | 00C3:605 | Draws the blank tile where the next character of the name will go, and keeps a space in the name buffer there.
+TitleCycle | 00C1:111 | Every fourth frame, moves colour 0 of palettes 0, 1 and 2 on by $49 together, until its low three bits are all set; then zWaitTimer4 $FF and the next 
+TitlePaletteRotate | 00C1:189 | Rotates part of a 16-colour palette by one: from the colour given to the last, each takes the next one's place and the first goes to the end.
+TitleTileRows | 00C1:1CA | Writes the title's two rows of cycling tiles, $96 on by the frame count's bits 1 and 2: two tiles at VRAM $0060, two at $00E0.
+TitleTileWrite | 00C1:1EE | Writes the next tile of the title's cycling pattern to VRAM.
+WriteDimHexByte | 00DE:4EF | Writes a byte as two digit tiles with palette 6.
+WriteGlyphMapRows | 00C1:660 | Writes the map entries of a glyph pair: three tile numbers at the place in zTemp08 and zTemp09 (which then moves on by 3), and under it, at that place
+WriteGlyphRows | 00C1:5CF | Writes eight rows of a glyph's tile to the VDC, from the glyph buffer at $3B40: every other byte from the buffer is the low byte of a row's word, $FF 
+WriteLetterColumn | 004D:0F2 | Writes one word of a stepping letter: at the letter's VRAM address plus the column less its step count, the word of its pattern at that index.
+
+== obj_sprites (2) ==
+EmitObjectSprites | 00D1:066 | Writes the sprites of one object into the VDC's sprite table, a part at a time, leaving out the parts off the screen, until the object's parts or the 
+WriteObjectSprites | 00D1:000 | Fills the VDC's sprite table for the frame: every object in the section's list that has a frame and shows this frame is written by EmitObjectSprites, 
+
+== sound (snes/sound) (33) ==
+SoundAndTileWriteAtFrame24 | 0B4C:336 | At frame $24 plays sound $19 and writes two tile words into the background map at the column the object's X names (its position plus the scroll less 2
+SoundCommandCall | 0053:750 | Command $FE: plays the sequence at the address given, then comes back after the command; one level only.
+SoundCommandEnvelope | 004E:55B | Command $FA: the channel's envelope: its attack from a preset, its decay and release rates from the tens and units of the second argument, its sustain
+SoundCommandFineTune | 004E:4E5 | Command $F2: the channel's fine tune.
+SoundCommandGlideFromBelow | 004E:4CC | Command $F1: glides into each new note from notes below it, after a delay, over the frames given.
+SoundCommandGlideFromLast | 004E:4BD | Command $F0: glides from the last note to each new one, over the frames given, with no delay.
+SoundCommandJump | 0053:745 | Command $FD: the sequence goes on at the address given.
+SoundCommandLength | 0053:6F1 | How many argument bytes the command in SoundCommandByte takes. Below $60 one, unless its bit 7 says to reuse the channel's default, which goes into So
+SoundCommandLoopAEnd | 004E:39E | Command $E7: the end of loop A: after its passes, on with what it added cleared; else the volume and detune A moved by the arguments and back to its s
+SoundCommandLoopBEnd | 004E:408 | Command $E9: the end of loop B, as loop A's.
+SoundCommandModulation | 004E:36E | Command $E5: the modulation's speed and its two masks, from the start.
+SoundCommandPan | 004E:309 | Command $E3: the channel's pan, unless it is 0.
+SoundCommandPanSlide | 004E:31A | Command $F8: a pan slide by a step toward a target pan, down when the target is below the pan as set.
+SoundCommandRamp | 004E:60C | Command $FB: the ramp's step.
+SoundCommandTempo | 004E:45B | Command $EA: the channel's tempo.
+SoundCommandTempoSlide | 004E:462 | Command $EB: a tempo slide by a step to a target tempo, from no fraction.
+SoundCommandTranspose | 004E:472 | Command $EC: the channel's transpose.
+SoundCommandTremolo | 004E:479 | Command $ED: the tremolo's delay, speed and depth.
+SoundCommandVibrato | 004E:33B | Command $E4: the vibrato's delay, speed and the depth it grows to, by a whole step a frame, from no fraction.
+SoundCommandVibratoGrow | 004E:354 | Command $F9: how fast the vibrato's depth grows, in sixteenths a frame.
+SoundCommandVolume | 004E:48C | Command $EE: the channel's volume, 0 to $0F, as the slide's attenuation $0F less it, with no fraction.
+SoundCommandVolumeSlide | 004E:499 | Command $EF: a volume slide by a step to a target volume, as the attenuation $0F less it; down in attenuation when the target is below the slide's.
+SoundCommandWave | 004E:2FF | Command $E2: the channel's waveform, loaded into its PSG channel.
+SoundDriverCommand | 0053:284 | Takes a command: $FF stops everything, $FE fades the music, $FD and $FC choose the balance tables, $55 to $61 start music and $62 up a voice; below $5
+SoundGlideLookahead | 004E:129 | With no glide going, looks at the channel's next command: a $F3 is a glide to its note, after its delay, over its frames, from the pitch now; it is ta
+SoundPeekCommand | 0053:6C6 | Reads the channel's next sequence command and its arguments without moving its place on.
+SoundReadCommand | 0053:6A3 | Reads the channel's next sequence command and its arguments, moving its place on.
+SoundReadSequence | 0053:645 | Reads a channel's sequence on to its next note, rest or length: commands $E2 up run their handlers, $60 to $6F set the gate notes take and $70 to $7F 
+SoundRest | 004E:2B0 | A rest: the channel silenced for the length in the command's argument, with no gate and no volume.
+SoundSetLength | 004E:2CB | Sets a note's length and its gate from the command's two arguments: the gate is that many sixteenths of the length, at least one frame; a gate of 0 so
+SoundStartMusic | 0053:3B6 | Starts a piece of music, commands $55 to $61, on the six PSG channels: each takes the command and its sequence from the piece's list and starts from n
+SoundStartNote | 004D:610 | Starts a note from the command's three arguments: its length, its gate in sixteenths of the length, and its volume, $10 up; its pitch; then its gate t
+SoundStartVoice | 0053:3F0 | Starts an ADPCM voice, commands $62 up: the second set from $72 on stages $0C up, else the first. One of lower priority than the voice playing is drop
+
+== System Card BIOS calls the game makes (not routines of the game; each is `CALL BiosName` from converted code) ==
+kernel_: BiosExJoysns (pad: kernel reads it each blank), BiosExVsync, BiosExImode, BiosExMemopen, BiosExSetvec, BiosExGetver, BiosMaMul8u (a multiply),
+         BiosExScrmod, BiosExScrSiz, BiosExDotmod (none: fixed 256x224 Mode 1), BiosExDspon, BiosExDspoff, BiosExBgon (EngDisplayWant, EngPpu TM),
+         BiosBmRead, BiosBmWrite, BiosBmFree, BiosBmDelete, BiosBmFormat (backup RAM: BW-RAM $43:0000 file, ENGINE.md section 5)
+bg_pal / bg_map: BiosExColorcmd (colour command list), BiosExSetwrt; obj_: BiosExSprdma, BiosExSatclr; menu_: BiosExGetfnt (font tiles converted at build time)
+snes/sound (not this document's): BiosCdRead, BiosCdPlay, BiosCdSearch, BiosCdPause, BiosCdStat, BiosCdFade, BiosCdBase, BiosAd*, BiosAdpcmBusy
+
+Written now (snes/engine/kernel_sa1_start.s): KernelStart, ResetDisplayControl, WaitVblankDisplayOff, WriteVdcControl, ClearVdcControlHigh, WriteScreenTiming, BackupRead, BackupWrite, BackupFormat, BiosExJoysns/Vsync/Dspon/Dspoff and the no-op BiosEx calls.
+Not written (named in kernel_ but reached only by the original's own boot or interrupt, replaced by kernel_boot.s / kernel_scpu_nmi.s): FrameInterrupt, FrameInterruptExit, LateFrame, the boot programs and IPL.
+ResetGameState and ClearScreenState (video.s) zero game RAM and fill the BG map: bg_map's, with `CALL WaitVblankDisplayOff` and KernelStart's zeroing ranges.

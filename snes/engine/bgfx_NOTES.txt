@@ -1,0 +1,121 @@
+bgfx: background pattern effects and script-drawn tiles
+Files: snes/engine/bgfx_core.s (the routines and the flush), snes/engine/bgfx.inc (BW-RAM places, the room table's format), this file;
+tools/snes/engine/bgfx_words.py (the words scripts draw), tools/snes/engine/bgfx_data.py (the effects worked out for every state), tools/snes/engine/bgfx_progread.py;
+edited with the brief's leave: tools/snes/assets/room.py, tools/snes/engine/bg_load_build.py, snes/engine/bg_map_ops.s.
+Nothing was run (rules). The Python tools were run over the whole disc; bgfx_core.s and bg_map_ops.s assemble clean through gamegen + ca65
+(build/snes/engine/bgfx/t/asm.py bgfx_core.s bg_map_ops.s).
+
+==================================================================================================================
+1. WHAT WAS FOUND (decides the design)
+==================================================================================================================
+The 32 "do nothing" routines of bg_map OPEN 1 are two different things, told apart by the video addresses their tables hold:
+ - SPRITE patterns (video memory $2600-$5FFF; no map word of those stages names a tile there): all 15 ErodeVramWords*/ErodePattern* (pickups at $5000-$51FF; Secret 03's at $2600),
+   the 6 DissolveWords*, 5 DissolveStep*, MaskVramWords0AA0 and MaskVramWords0D6C ($3F80: a Stage 08 sprite cell). Another agent (obj2_dyn.s, obj2_tabs.s) has built exactly the
+   mechanism they need (dynamic sprite cells in BW-RAM, the original's pixel operation on the cell's SNES bytes) and defines every one of these names EXCEPT MaskVramWords0D6C.
+   I removed my do-nothing copies from bg_map_ops.s (a duplicate would stop the link).
+ - BACKGROUND tiles: the water of Stage 02 (tiles $180-$18E), the wave of Stage 05 ($176-$181), Stage 07's rows ($200-$205), the HUD's digits (BlendStageTileRows).
+   These are done here (section 2).
+Not built (needs picture art or a font, section 5): the banner text (WriteBannerGlyph093A, DrawGlyph0ECC: the card's Kanji font), the stage-clear tally board (TallyCell*, TallyReveal*),
+the stage-select picture bits (ClearStageBitRows*, StageClearBitRows*: unreachable overlays or the board's picture).
+
+==================================================================================================================
+2. HOW THE BACKGROUND EFFECTS WORK (water 051B, wave 093A, rows 0BFF)
+==================================================================================================================
+The effects only ever overwrite whole rows of a tile from a fixed source, so the tile they leave depends on the effect's inputs alone. The build therefore works every state out:
+ build (room.py `dynamic`, bg_load_build.py, bgfx_data.py): for every room of Stage 02, 05, 07, each map word whose tile is one the effect writes gets a tile of its own in the room's tile
+   set that nothing shares (a VARIANT, one for each palette the tile is used with), numbered after the room's ordinary tiles. For every variant and every state of its effect the original's pixel
+   operation is done on the PC Engine pattern words (water: words 0-7 from the phase's 32-byte row, the merged rows' low bytes; wave and rows: words 0-7 from the source run the list and turn
+   pick) and the result is recoded to the variant's palette (the room's colour re-indexing: each index goes to the position the palette holds it at, an index the room's tiles never used at that
+   tile takes the nearest colour of the palette; index 0 stays 0). Result: 16 states x variants (water rows), 4 (water merge), 32 (wave, rows), 32 bytes each, a ROM table per class and room
+   (up to 12 KB; equal tables of equal rooms are stored once). The room record gets a pointer to the room's list of variants (RR_DYN = 33, the record's last three bytes).
+ run time (bgfx_core.s): CopyEightWordsToVram051B (Y the row, zTemp09 the page), MergeEightWordsToVram051B (Y, zTemp08), CopyWaveColumns093A (A), BgfxRows0BFF (A) only record the state each
+   variant of their class is to hold (a changed state marks it to send). BgfxFrame, once a frame after FrameMapFlush, sends the marked variants: runs of consecutive tiles of one class and
+   state as ONE record (VMADD = BgrVramTiles + tile * 16, the source straight from ROM), queue 0 (VQ_BG), refused records stay marked. No pixel is touched at run time: no VDC, no VRAM address
+   interpreted; the original's call arguments are read as the numbers they are (page, row, phase). BW-RAM bank $43 $E000-$E2BF (704 bytes): the room's variants.
+ CopyEightWordsToVram051B etc. do nothing outside the three stages' rooms (BgfxEnsure sees the room has no variants).
+ Dynamic tiles are the same in both characters' rooms of a stage. A room without them has RR_DYN = 0.
+ BlendStageTileRows (bg_map_ops.s): CALL HudSetDigit (A the row = the digit, X the step = the place); exit X = StageBlendStep, Y 5, C 1 as the original's. The roll between the old and the new digit
+   (StageBlendStep 0-5) is shown as the new digit at once (hud_ draws digits, not the roll).
+ BgfxRoomLoaded: bg_load calls it when it has loaded a room (every variant is in its start state again); BgfxEnsure also notices a different room record by itself.
+
+==================================================================================================================
+3. NEEDS (changes to shared files; exact text)
+==================================================================================================================
+1. snes/engine/kernel_sa1_frame.s, FrameTail: after `CALL FrameRunListChannels` (and after bg_map's `CALL FrameMapFlush`, bg_map NEEDS 1) add `CALL BgfxFrame`.
+2. snes/engine/bg_map_core.s: the body of CopyEightVramRows0BFF (a bare `rts`, line ~1829) becomes `JUMP BgfxRows0BFF` (Stage 07's rows are bgfx's; the name is bg_map_core's, I may not edit it).
+3. snes/engine/bg_load_room.s: at the end of BgLoadRoom (after BgrValid is written, the screen still off) `CALL BgfxRoomLoaded`.
+4. Build: run `python3 tools/snes/engine/bg_load_build.py` (as bg_load NEEDS 1; it now imports bgfx_words.py and bgfx_data.py and needs nothing else; 4-5 minutes for the whole game). Nothing else of bgfx
+   runs at build time. (bgfx_data.py as a program only writes the three source tables water.bin, wave.bin, copy8.bin for reference.)
+5. snes/engine/ENGINE.md section 2: BW-RAM bank $43: $E000-$E2BF bgfx (variables and the variant arrays, bgfx.inc). (obj2 holds $43:1000-$1FFF.)
+6. snes/engine/engine.inc + kernel_sa1_frame.s BudgetReset, THE BUDGET LINE (section 4): `ENG_UNITS_MAP = 2800` reserved off the top like ENG_UNITS_FIXED; BudgetReset sets
+   EngBudget = ENG_UNITS_BLANK - ENG_UNITS_FIXED - ENG_UNITS_MAP and the OBJ producers' cap likewise less ENG_UNITS_MAP; FrameTail adds `ENG_UNITS_MAP` back to EngBudget right before
+   `CALL FrameMapFlush` (so only the map flush and BgfxFrame can spend it, and nothing is refused for lack of it).
+7. snes/engine/obj2 owner: MaskVramWords0D6C (Stage 08: AND one word in each of the four planes of a sprite cell, the masks from the tables at the overlay's $DF6B/$DF73) is not in obj2_tabs.s.
+   bg_map_ops.s keeps an empty name for it until then; delete the name there when obj2 defines it.
+8. hud_ owner: nothing needed; BlendStageTileRows now calls HudSetDigit.
+
+==================================================================================================================
+4. BUDGET: the most the game changes in one frame, and what it costs (the owner's rule: zero late frames)
+==================================================================================================================
+The background map. Changes to the 64x64 table come from block draws (CopyTileBlockToVram family: DrawBlockColumn / DrawBlockRow of layer_columns.s, the camera copies), tile scripts and the
+object code's strips. Per frame the camera draws at most TWO calls: ColumnDue/RowDueAt in CameraMode 17 and 02 (one column + one row), 12 and 19 (two columns), one in every other mode (counted
+over stage_camera.s). A call draws at most ScrollColumnBlocks & $7F blocks = 16 (max over every entry record of the disc: 8, 9, 10, 14, 16; rows use entry 0's count too). 16 blocks = 64 cells of
+a 4-cell strip: 256 cells, 512 bytes a call; two calls 1,024 bytes (512 cells) a frame. As the flush sends them (queue 1 columns, queue 0 rows; a screen is 32 x 32 cells): a 16-block column =
+2 screens x 4 cell columns of 64 bytes = 8 records of 125 units (59 + 64 + 2) = 1,000 units; a row the same; so TWO CALLS = 2,000 UNITS. Tile scripts draw at most 145 cells in one call (the biggest of all the stages' scripts, Stage 04's $DB2E; measured over every script by bgfx_words.py's op walk): 290 bytes, at worst
+8 row records of 96 units = about 800 units, and the frame can hold one such call beside the camera's. (The stage-clear sequence's MaskVramRowsRandom/ClearVramBlocks and the objects' own strips
+(FillFourColumns161E: 4 x 4 cells) were not counted separately: they happen with the screen scrolling not at all.) Caution for the owner of bg_map_core.s: when a column and a row land in the same screen the flush picks ROWS for that screen (dirty columns >= dirty rows) and sends every cell row the
+column touches: up to 32 records of 125 = 4,000 units for that screen. That case (a diagonal crossing of a block column and a block row in one frame, camera modes 17 and 02) is not covered by
+the number below; the flush should send a column's strip and a row's strip separately (it knows them: V_DIRTY keeps only the union).
+The dynamic tiles (this subsystem), worst room of each stage (build count: records 59 units + 33 per tile): water Stage 02 16 variants in 2 records = 646 units; wave Stage 05 12 in 1 = 455;
+rows Stage 07 7 in 1 = 290. They are in the stages with 8-block columns and camera modes 00-02/12-17: one column + one row of 8 blocks = 2 x 4 cells... 2 x 8 records x 92 = about 1,470 units.
+Largest frame: two 16-block map calls 2,000 (Stages 06, 08, 10 and Secrets 03, 04, 0A have 16-block columns and no dynamic tiles) + one script 800 = 2,800. Stage 02 (8-block columns, the water): a column,
+a row and its biggest script (32 cells: about 200 units) = 1,470 + 200, plus the water 646 = 2,316; Stage 05 (wave 455, biggest script 40 cells) and Stage 07 are lower.
+=> ENG_UNITS_MAP = 2,800 units. It is 44% of the blank (6,293); with the fixed 1,100 and the 83-unit palettes (1,328 if all 16 change in one frame) the OBJ producers keep 6,293 - 1,100 - 2,800 - 1,328 = 1,065
+units then (and 2,393 with no palette change): the ruled 5,350 OBJ cap cannot hold at the same time as this reserve: the lead decides which gives.
+Without the reserve a refusal can still happen, and the flush then leaves the screen dirty for the next blank (a late column, not a late frame).
+SA-1 cost of bgfx_core.s: a call is about 120 cycles; BgfxFrame about 40 cycles a variant + 150 a record; BgfxLoad (a room change, screen off) about 2,000 cycles.
+
+==================================================================================================================
+5. WORDS THE GAME DRAWS THAT NO SCREEN HOLDS (bg_map NEEDS 5), built in
+==================================================================================================================
+bgfx_words.py reads, for every stage, the overlay's OverlayTileScripts table ($8014 of bank $6B; groups -> items, the banks $6B/$70/$71 at $8000/$A000/$C000) and runs every script of every group with
+RunTileScript's rules (ops $00 literal, $01-$1F repeat, $20-$3F ascending, $40-$7F alternating, $80-$BF literal run, $C0 palette nibble, $D0 attribute low nibble, $E0 jump, $F0 line, $FE address),
+the base attribute 0 (no converted caller sets zTemp04 before DrawTileScript), plus DrawColumnWhenReady161E's 32 tiles with the attribute $B1 (the $B113 of bg_map NEEDS 5). Tile pieces, tile-piece hits
+and the objects that draw "script number N" all reach these scripts, so the union per stage covers them. Words found: 15 to 103 a stage (Stage 05 103, Stage 04 73, Stage 02 64).
+room.convert(soft=...) places them AFTER the room's own words and NEVER adds a palette: a word whose colours are in a palette keeps them exactly; otherwise it goes to the palette nearest in colour,
+each colour index at the position of the nearest colour in it (an approximation, reported); the SNES word enters the room's translation table (BgrXlat) so bg_map's BgmXlat finds it. Never a regression:
+without `soft` room.py's output is byte for byte what it was (checked on 6 rooms), and a word that would need a 1,025th tile is left blank.
+Result of the whole-game run (834 rooms, 496 with script words): 17,391 words placed, 8,729 of them in nearest colours (no free palette position), 226 left blank (room at its tile or palette limit).
+The 42 rooms over 8 palettes are still those of bg_load OPEN 1.
+Not collected (no data found; the original's own immediates are still blank on the SNES): $518F and $0111 of bg_map NEEDS 5 ($0111 is the blank tile, $518F the stage-clear board's), the tile-piece words
+the code builds from a record's byte (the pieces draw scripts; covered), the words ClearBannerArea writes.
+
+==================================================================================================================
+6. DATA (sizes; ROM: bg_load's pool, no MSU data; BW-RAM)
+==================================================================================================================
+Whole-game bg_load run with these changes: 143 data units (4,683,081 bytes; before 141 / 4,616,882: +66,199 bytes), 13 index units (382,284 bytes; before 373,008: +9,276). Of the added bytes about
+52 KB are the class tables (largest room: Stage 05 12,288, Stage 02 5,888, Stage 07 7,168), the rest the extra script tiles.
+Run time BW-RAM: $43:E000-$E2BF, 704 bytes.
+
+==================================================================================================================
+7. OPEN (the rulings do not settle; nothing decided against a ruling)
+==================================================================================================================
+1. Script words' base attribute is 0 (scripts that rely on the caller's zTemp04 for their palette are drawn in palette 0): no converted caller sets it, but an object may leave a value there.
+   Half of the script words are approximated by colour (section 5); a palette past 8 is the plan's by-region question (bg_load OPEN 1).
+2. The digit roll of the HUD (BlendStageTileRows, StageBlendStep) is shown as the new digit at once.
+3. The water's phases, the wave's and the rows' lists are built for the room's initial tile state. A room entered twice keeps the VRAM tiles at their last state unless bg_load calls BgfxRoomLoaded (NEEDS 3):
+   until then a variant keeps the state it was last given and is sent again when the state changes (water and wave change it every few frames).
+4. The effects' source rows are not read at run time; if another routine writes the same tiles (a list channel's copy list, bg_load OPEN 5) they are overwritten by the next call of the effect.
+5. The tally board, banners and the stage-select bits need their picture art: TallyCell12CF TallyReveal* TallyCellWrite* TallyRevealWrite* TallyRevealDraw12CF TallyHealth152D TallyHearts152D (dead overlay copies:
+   152D, 031F), WriteBannerGlyph093A, DrawGlyph0ECC (the card's Kanji font is not on the disc), StageVecClearBitRows, ClearBitRowsFour3CD, StageMarkCell3CD, StageDigitAddress3CD, FillMarkedTileVdc026F
+   (FillMarkedTiles026F: "nothing the game loads reaches it"). They stay names that do nothing (bg_map_ops.s) with the original's register results.
+
+==================================================================================================================
+8. DONE / NOT DONE by routine name
+==================================================================================================================
+DONE (bgfx_core.s): CopyEightWordsToVram051B MergeEightWordsToVram051B CopyWaveColumns093A DrawWaterTiles051B_BankMapping (nothing to map), BgfxRows0BFF (= CopyEightVramRows0BFF, NEEDS 2), BgfxFrame, BgfxRoomLoaded.
+DONE (bg_map_ops.s): BlendStageTileRows (-> HudSetDigit).
+HANDED TO obj2 (defined there, removed from bg_map_ops.s): ErodeVramWords* (15) ErodePattern* (15) DissolveWords* (6) DissolveStep* (5) MaskVramWords0AA0.
+NOT DONE (names that do nothing): MaskVramWords0D6C (obj2's primitive missing, NEEDS 7), WriteBannerGlyph093A DrawGlyph0ECC TallyCell12CF TallyHealth152D TallyHearts152D TallyRevealDraw12CF TallyRevealWrite031F
+TallyRevealWrite3CD TallyCellWrite3CD TallyCellWrite031F StageVecClearBitRows ClearBitRowsFour3CD FillMarkedTileVdc026F StageMarkCell3CD StageDigitAddress3CD SelectVdcControl SelectVramData
+SelectVramReadAddress SelectVramWriteAddress CopyWordsToVdc (a loader's block copy: the tiles are bg_load's).

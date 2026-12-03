@@ -1,0 +1,2 @@
+VecSoundCommand: plays the sound effect or music numbered in A (sound driver)
+SoundEveryFourthFrame: plays the object's sound on every fourth frame (sound driver)

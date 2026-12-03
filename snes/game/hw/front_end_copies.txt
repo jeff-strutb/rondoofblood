@@ -1,0 +1,11 @@
+ListChannelVramCopy: copies zTemp0C words inside the video memory (the game's list channels use it to move tiles): from the video address zTemp08/09 to zTemp0A/0B, read port to write port; the caller keeps A, X, Y, zTemp00/01
+VramListFromTableB: runs a VRAM list by a number of $80 or more from this overlay's own second table (sets the list pointer zProduct1/2 and goes to the list loop); the target of VramListFromIndex0111 for such numbers
+RunListChannels0111: runs every list channel of the frame (the ending scene's copy); the target of VecRunListChannels0111
+VramListRun0111: the VRAM list loop: for each entry of the list at zProduct1/2 maps the entry's tile bank, sets the video write address and copies words or runs a command stream to the video memory, until the list's $FF (not converted)
+VramCommandsFetch0111: the VRAM list loop's command stream reader: reads the next command byte of the stream at zTemp12 and sends it to the command handlers (not converted)
+VramCommandsNext0111: steps the command stream past the command and reads the next (not converted)
+VramCommandsRepeat0111: a command that writes one word to the video memory a number of times (not converted)
+VramCommandsPairs0111: a command that writes a run of low bytes with one shared high byte to the video memory (not converted)
+VramCommandsAddressAdd0111: a command that moves the video write address on by a given amount (not converted)
+VramCommandsAddress0111: a command that sets the video write address (not converted)
+CopyWordsToVdc0111: copies blocks of 16 words from the stream at zTemp12 to the video memory, a block count in X (not converted)

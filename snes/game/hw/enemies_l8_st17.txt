@@ -1,0 +1,3 @@
+BossPhasesHurtFallAndTileWritesVdc: writes the word 0 into video memory at $0F00 plus OBJ_WORK_E of the object X: the video chip's address and data ports (hardware half of the boss's tile writes, not converted)
+VecDrawTileScript: draws a script of background tiles into video memory (A, Y the script)
+VecSoundCommand: plays the sound effect or music numbered in A on the sound driver

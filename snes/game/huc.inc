@@ -15,30 +15,28 @@
 
 ; BBS bit, zp, label / BBR bit, zp, label: a branch on one bit of a byte; A and every flag kept.
 .macro BBS_KEEP bit_, zp, label
-.local skip
     php
     pha
     lda zp
     and #1 << bit_
-    beq skip
+    beq :+
     pla
     plp
     jmp label
-skip:
+:
     pla
     plp
 .endmacro
 .macro BBR_KEEP bit_, zp, label
-.local skip
     php
     pha
     lda zp
     and #1 << bit_
-    bne skip
+    bne :+
     pla
     plp
     jmp label
-skip:
+:
     pla
     plp
 .endmacro

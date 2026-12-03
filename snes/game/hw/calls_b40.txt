@@ -1,0 +1,2 @@
+VecDrawTileScript: draws a tile script on the background through the video chip
+VecSoundCommand: plays a sound effect or music cue on the sound driver

@@ -1,0 +1,2 @@
+VecSoundCommand: plays the sound effect or music cue numbered in A (sound driver); an object that is hit announces it, or a stage object makes its noise
+VecSoundIfOnFirstScreen: plays the sound effect numbered in A when the object is on the first screen (sound driver); the hit sound of an object and the noises of its parts

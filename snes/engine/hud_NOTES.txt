@@ -1,0 +1,42 @@
+hud_ subsystem notes (fork A). Files: snes/engine/hud_frame.s, hud_digits.s; tool tools/snes/engine/hud_build.py (output build/snes/engine/hud/).
+Both files assemble (ca65, private driver in build/snes/engine/hud/).
+
+DESIGN
+The HUD is 48 cells of BG2 (32x32 map, high priority, in front of OBJ). hud_build.py takes a measure dump (default play_06_1/entered), lays the HUD
+sprites as pixels (hudbg.py), then asks tools/snes/assets/hud.py (the game's own drawing model) what each digit place (0-9) x value (0-15) and each
+health bar level (1-92, set/clear) changes, and stores that as pixel patches (cell,row,mask,4 planes). Run time: a state change lays a patch over the
+shadow tile in ENG_HUD; changed tiles go to VRAM via VqAdd queue 0 (92 units/tile). Checked at build time: patches of different places/levels never
+share a pixel. Layout and cells agree for dumps 06, 0C, 07 (hud.json "others"); stage 00's dump has no HUD object (refused).
+Entry points: HudInit (screen off, stage/section start), HudFrame (once a frame), HudSetDigit(A digit, X place), HudBarTo(A level).
+HudFrame follows zField99 (the original's shown health) for the bar; hearts/score numbers arrive through StageDrawDigit152D/3CD (the converted stage code
+calls them with A digit, X place) -> HudSetDigit.
+
+NEEDS (shared files; exact)
+1. Sa1GameFrame (kernel_sa1_frame.s): after step 6 (FrameVideoSetup) add `CALL HudFrame` in stage play (profiles GENERAL/STAGE0); `CALL HudInit` at stage/section start
+   with the screen forced off, after EngSceneKind is set (WaitVblankDisplayOff first). Also `CALL MenuFrame` is the menu fork's.
+2. Build: include path build/snes/engine/hud (hud_frame.s does `.include "hud_data.inc"`); run tools/snes/engine/hud_build.py before assembling.
+3. TM must include BG2 (bg_raster); HudInit writes EngPpu BG2SC, the BG2 nibble of BG12NBA and BG2 scroll (0, $3FF) and sets EngPpuDirty.
+4. bg_pal: the HUD palette is BG palette HUD_PAL_BASE (7) = hudpal.bin, 14 colour entries; the entry->PCE colour map is in hud.json "snes_to_pce"
+   (sprite palette 2 and the wave's colour scripts $122/$123/$127 ...): bg_pal must carry a script's write to those PCE entries into CGRAM palette 7.
+5. bg_load: BlendStageTileRows026E and its overlay copies (HWROUTINES bg_load) are the other path by which the stage code draws these digits: they should
+   `CALL HudSetDigit` (A = the row/value 0-15, X = the step) instead of writing VRAM. bg_map: SetVramAddresses*/AndVramData*/OrVramData* (the gauge cell
+   writes at the health bar words) must do nothing for the HUD, the bar is drawn by HudFrame from zField99.
+6. ENG_HUD is shared with menu_: the HUD uses it only in stage profiles (menu_ uses all 8 KB in scene profiles).
+
+DATA (this set, one stage layout): base tiles 1,536 B, map 2,048 B, palette 32 B, patches 12,832 B + pointers 692 B in hud_frame.s's bank (about 17 KB
+of ROM, one 32 KB bank). Run time: ENG_HUD $0000-$0830.
+
+DONE: StageDrawDigit152D, StageDrawDigit3CD (same code), WriteDigitTile, DrawSelectedFileDigit, DrawCursorRowDigit, DrawChosenItemDigit, DrawSlotScore
+(menu-layer digit tiles on the menu_core map: place $0wxy = row place>>7, column place&127), HUD score/hearts/stock digits and the player health bar.
+NOT DONE:
+- StageBarErase152D: defined but empty (X = 0). The boss bar (slot 85), the item box (slot 86) and the stage title card are not on BG2: hud_build.py only
+  finds slot 87's sprites (hudbg.hud_entries); the boss bar and item box need a dump with those objects drawn. StageBarErase3CD is converted in snes/game.
+- Tally board drawing halves: TallyCellWrite3CD/031F, TallyRevealWrite3CD/031F, TallyRevealDraw12CF, TallyCell152D/12CF (and AndVramDataAt942A/OrVramDataAt9439),
+  ClearBannerArea093A/0ECC, WriteBannerGlyph093A, DrawColumnCell0ECB, ScreenTileAddress0ECB, CopyWaveColumns093A, ReadVramWord093A, StageClearBitRows*,
+  ClearStageBitRows*: these write the stage's own BG1 pattern/tile memory (a board of glyph pictures, banner text, wave columns), so they belong with the BG1 tile
+  writers (bg_map/bg_load) or the scene pictures, not to the HUD; none written.
+OPEN:
+- The HUD's palette entries are keyed by PCE entry (sprite palettes 2.. colours); a section whose scripts change them needs bg_pal to follow hud.json.
+- The base picture has every digit at 0 and an empty bar; HudInit redraws only the hearts. The score/stock/add digits come back when the game's HUD step redraws.
+- One layout built (stages 06, 0C, 07 agree); other stages' dumps should be run through hud_build.py to confirm (play_00 has no HUD object in its dump).
+- HUD tile VRAM bases assume GENERAL ($4000/$5000) and STAGE0 ($2000/$3000) of ENGINE.md section 2.

@@ -1,0 +1,86 @@
+room2: the background palette budget and the room build, second pass
+Files: tools/snes/assets/room.py (packing, budget, regions, animated and script words), tools/snes/assets/room2_regions.py (camera regions), tools/snes/engine/bg_load_build.py
+(region tables, record field RR_REG, budget, stale-file cleanup), tools/snes/engine/room2_survey.py (counts, no output files needed), tools/snes/engine/room2_hudpal.py (HUD
+palette analysis, z3, not a build step), tools/snes/engine/hud2_build.py (one added field, boss `cell_need`), snes/engine/room2_region.s (BgRegionFrame),
+snes/engine/bg_load.inc (RR_REG, RR_SIZE 39, BgrRegion, BgrRegionKey), snes/engine/bg_load_room.s (copies RR_REG into BgRoom). All assemble (ca65 through gamegen; private driver build/snes/engine/room2/asm.py).
+
+==================================================================================================================
+0. TALLY / BANNER INTERFACE: WITHDRAWN
+==================================================================================================================
+The coordinator's correction: the tally board and the banner glyphs are sprite pattern cells (obj2's dynamic cells), not background tiles. Nothing was added to rooms for them.
+
+==================================================================================================================
+1. RESULT IN NUMBERS (whole game, 834 rooms, both characters, every step and entry; room2_survey.py reproduces them)
+==================================================================================================================
+                                        before                                         after
+ HUD BG palettes (stage play)           4 (core 7, items 6 and 5, boss gauge 4)        4. PROVED the minimum for exact colours with static tiles (section 2); Maria's frame 113
+                                                                                         (not drawn before) fits in the same 4.
+ rooms over 8 palettes (clamped)        42                                             96 (exact: script words and animated colours are now in the packing, nothing approximated)
+ rooms over the HUD's leftover 4        not counted (CGRAM 64-127 were overwritten     438 of 834 (plain packing needs more than 4 in 442; camera regions save 4 of them)
+                                        by rooms of more than 4 palettes: HUD colours
+                                        corrupted)
+ rooms over 5 / over 7                  -                                              288 / 124 (budget 5: 288; budget 8: 96)
+ missing-colour entries                 soft words in nearest colours 8,729, left      0 approximated, 0 blank (soft words packed as the room's own: tiles <= 710 of 1,024);
+                                        blank 226; animation pixels transparent        vlist: animation entries not in a room palette 506 (all in rooms that do not fit),
+                                        10,006 (copy lists) + 53,989 (lists)           copy lists 0 (was 10,006), lists 506 (was 53,989)
+ ROM (bg_load pool)                     143 units 4,683,081 B                          144 units 4,714,097 B (+31 KB), index 387,498 B
+
+The 438 rooms are the OPEN list (section 5): the build's report (build/snes/engine/bg_load/report.txt, lines "OVER stage .. c. step . entry ..") gives each with its numbers:
+plain palettes, slots by camera region, most bins one window shows, floor (the most colours any camera window needs / 15). By stage (id: rooms): 00:2 02:60 04:98 05:12 06:54 07:40
+09:14 0A:18 0B:26 0C:14 0E:74 10:0, second route $82:2 $83:6 $84:4 $86:2 $8C:12. Most are rooms of 5-7 palettes; stage $02/$04/$06/$0E have 9-12.
+
+==================================================================================================================
+2. THE HUD (item 1): why 4 and not 1-2
+==================================================================================================================
+The earlier measurement (1-2 palettes) counted the colours of ONE frame. The run-time HUD is static tiles (cells whose pixels digit and bar patches rewrite, the boss gauge's
+levels) plus 15 item-box states whose icons replace tiles. room2_hudpal.py poses it exactly (z3): colour tokens (the three entries colour scripts write, 122 123 127, each their
+own token), every core cell with every pixel its patches can write, every boss cell, every item state's cells; one palette per tile holding all its tokens, <= 15 tokens a palette,
+static tokens in the same place in all states, the core patches' entries in the same place wherever they appear (the patches carry position numbers).
+  static tokens: core 13 + boss 8 not shared = 21 (so >= 2 palettes before any icon).
+  2 palettes: impossible; fails at the first item state (a region tile needs 10 tokens, 4 of them new, and the two static groups share none of them).
+  3 palettes: possible only without the boss gauge (all 15 states incl. Maria's 113); with the gauge it fails from state (0,18).
+  4 palettes: all 15 states and the gauge. This is what hud_/hud2_ built (7, 6, 5, 4), and state 113 now fits too (its colours were the reason it was not drawn).
+So the repack gives no saving by colour: re-indexing by colour is already what hud2_build does (colours of the same value share a position; only the three script entries are kept
+apart). I changed no HUD code. bg_pal's per-colour map for the HUD stays as hud2 NEEDS 6 states it (still NOT implemented in bg_pal_core.s: only palette 7's table exists).
+Options for the lead (a ruling, not mine): (a) the boss gauge's palette 4 is only needed in boss sections; load it when a gauge object appears and give rooms 5 palettes elsewhere
+(needs the list of boss rooms: not derivable from the room data); (b) pack HUD tiles into the rooms' palettes per room (HUD data per room: ~40 KB x variants); (c) accept
+approximate item colours (3 palettes, 113 out, per-palette patch variants); (d) item icons as OBJ.
+
+==================================================================================================================
+3. ROOMS (items 2 and 3): what the build does now
+==================================================================================================================
+room.convert (tools/snes/assets/room.py), called by bg_load_build.py:
+ - budget (BUDGET = ROOM_BUDGET = 4 in bg_load_build.py, --budget N): the BG palettes a room may use, 8 minus the HUD's. CGRAM 0-63 only: the HUD's 64-127 are no longer overwritten.
+ - packing "mixed" (colours packed by value; the entries writers.py says scripts rewrite keep a place of their own), as before.
+ - script-drawn "soft" words (bgfx_words) are packed like the room's own words (pack_soft): their colours are in the palettes, a palette is added when needed; they count as visible in
+   every camera window (they can be drawn anywhere). No nearest-colour approximation, no blank word (soft_left only if the room's 1,024 tiles ran out: 0 rooms).
+ - animated tiles (vlist animated.json: the tiles list/copy channels rewrite, and the colour indices their frames use): each such tile of a room is a dynamic tile of its own (unshared,
+   added to bgfx's `dynamic` set; bgfx_data.dyn_tables ignores tiles that are not its effect classes) and its frames' colours are part of its palette's need. The union of both characters'
+   lists is used for each character so equal rooms stay equal (the pool stores them once). animated.json is vlist_build.py's product: run order vlist_build.py (once, any bg_load
+   products) -> bg_load_build.py -> vlist_build.py (final). On a first run without the file the animated part is simply absent.
+ - camera regions (room2_regions.py) when the plain packing needs more than the budget: words packed by camera window, bins coloured onto slots so that no 256x224 view (camera key = 64-pixel
+   steps of ScrollX/ScrollY, +256 pixels each way in a room with a raster effect) shows two bins of one slot; slot content changes with the camera key. Map words (tile | slot << 10) never change.
+   Result honest: 4 rooms fit through it; the colours per window are the limit (floor column), not the packing.
+ - a room that still does not fit gets ONE palette map with every bin folded onto the slots (bin colour % budget): wrong colours in the part where two bins share a slot. Listed in the report.
+Data format (bg_load.inc): RoomRec is 39 bytes: RR_REG at 36 = ptr3 to the region table, or 0. Table: word kx0, word ky0 (signed), byte nkx, byte nky, then nkx*nky ptr3 of palette maps (row by
+row; the map format of RR_MAP unchanged, places are slot<<4|position). BgRoom gets BgrRegion (+56, ptr3) and BgrRegionKey (+59). Only rooms that fit by region have a table (4 rooms).
+
+==================================================================================================================
+4. NEEDS (exact)
+==================================================================================================================
+1. kernel_sa1_frame.s Sa1GameFrame: `CALL BgRegionFrame` after step 6 (FrameVideoSetup), before step 7 (FrameEffectStep): it only moves BgRoom+BgrPceToSnes to the map of the camera key; bg_pal's
+   BgPalRoomEnter (already asked by FrameEffectStep every frame) re-lays the colours when the address changes (cost ~60,000 SA-1 cycles on a change, 8 palettes marked: 664 units).
+2. Build order and options (tools/snes/build.py / gamebuild.py): vlist_build.py, bg_load_build.py [--budget 4], vlist_build.py again; bg_load_build.py now deletes the old d*/i* files of its
+   output directory first (a stale index file made vlist_build read old rooms); add room2_region.s to the engine sources, `-I build/snes/engine/bg_load` as before.
+3. Whoever owns the HUD palette ruling: BUDGET must equal 8 minus the HUD palettes (hud_ HUD_PAL_BASE 7, hud2 PAL_A 6 PAL_B 5 PAL_BOSS 4 => 4). hud2's NEEDS 6(a)/(b) (bg_pal following the
+   scripts' colours into palettes 6 and 5 and fades into 4/5/6) remain open in bg_pal_core.s.
+4. Verify at first run: the camera key reads ScrollXHiScreen/ScrollX (screen, pixel in it) and ScrollYHiScreen/ScrollY of band 0 as the level's pixel position; room2_region.s assumes it.
+
+==================================================================================================================
+5. OPEN
+==================================================================================================================
+1. 438 rooms do not fit 4 palettes, 288 do not fit 5, 96 do not fit 8 (exactly, with script words and animation colours). The decision is the HUD palette ruling above or the rooms' colours
+   (no approximation was made). Per-room list with numbers: report.txt "OVER" lines of build/snes/engine/bg_load/.
+2. Maria's frame 113 now fits the 4 HUD palettes by the proof, but hud2_build.py still builds 13 of 14 states (its two-palette search): extending it to 4 palettes is not done.
+3. Region slot switching happens through bg_pal's full re-layout (about 60,000 SA-1 cycles at a key change); a finer scheme would write only the slots that changed.
+4. Windows treat raster-effect rooms with a 256-pixel margin and script words as visible everywhere (conservative).

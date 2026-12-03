@@ -1,0 +1,102 @@
+tally_ subsystem notes: the stage-clear tally board, the banner glyphs and the death's bit rows (the remaining in-stage drawing routines).
+Files: snes/engine/tally_draw.s, tally_bits.s, tally_banner.s; tools/snes/engine/tally_build.py (output build/snes/engine/tally/: tally_draw_data.inc, tally_banner_data.inc,
+tally_bits_data.inc). Edited with the brief's leave: snes/engine/bg_map_ops.s (the labels of names defined here deleted, section 5). All three files assemble clean (ca65 --cpu 65816 -U,
+private driver build/snes/engine/tally/drv_*.s with call.inc in front; includes snes/engine, snes/include, build/snes/logic/gen, snes/game, build/snes/engine/tally). Nothing was run.
+
+==================================================================================================================
+1. WHAT WAS FOUND (decides the design; it corrects hud2_NOTES 4A/4B and bgfx_NOTES 5)
+==================================================================================================================
+a. THE BOARD AND THE BANNERS ARE SPRITE PATTERN CELLS, NOT BACKGROUND TILES. hud2_NOTES 4B (blocks of stages $05-$0C "contain tiles $500-$5FF") is a false positive: the second half of a
+   stage's block image holds overlay CODE (its bytes read as words give 63 "blocks" with tiles $5xx); no real block of any stage's 24 block sets (bg_map_data.stage_sets) names a tile
+   in $500-$56F or $5D8-$5FF, and the board is not drawn by the map. What TallyBoard does: ClearVramBlocks12CF clears video words $5000 (14 cells of $40 words), $5400 (12), $5D80 (10);
+   the reveal writes plane `shade` (words 16 shade ... +15) of those cells; the pieces on screen are the objects of spawn rows 5-7 (sprites). A PC Engine sprite pattern cell is 64 words,
+   plane p = words 16 p ..., one word a pixel row, HIGH byte = left 8 dots, LOW byte = right 8 (obj2_NOTES 2.2): exactly the form obj2_dyn.s's dynamic cells take. So room2_ needs NO
+   tally or banner tiles in any room's tile set. The banners are the same: WriteBannerGlyph093A/DrawGlyph0ECC write 64 words at $0C00 + $80 k (sprite cells $30-$3F, 16 places, the table at
+   $B0AF of stage $05's overlay = $DB53 of stage $09's, identical); $0C00-$0FFF is the end of the 64 x 64 map's address range, not a tile place.
+b. WHICH COPIES RUN. The tally exists only in the "12CF family" of overlays: stage $0C's (12CF), stage $10's (18CF) and the secret stages' (05BF 071F 087F 09DF 0B3F 0C9F 0DFF 0F5F 10BF
+   13EF 16BF: Memory.stage finds TallyCell's bytes in the overlay of stage $0C, $10 and secret stages 2-$A, $C, $E and in no other). The 3CD copies (sectors 134D 14DD 154D 15BD 162D
+   177D), the 031F copies (043F, 10DF) and the 152D program are marked "Not loaded" by build/rondo/codemap/loose.csv: never in memory (hud2_NOTES 4A said the 3CD copies were live; they are not).
+   Every tally picture (the 64 small glyphs at $BF54, the big glyphs at $C034, the 62 start cells at $9613) is byte-identical in all of those overlays (checked by tally_build.py).
+c. THE FONT. bgfx_NOTES' "the card's Kanji font is not on the disc" is not an obstacle: the System Card's 12 dot font IS in ROM (menu_font0.s/menu_font1.s, BiosExGetfnt in menu_glyph.s, 3,461
+   glyphs); the banner calls it exactly as the original calls ex_getfnt (A high byte, Y low byte, X = buffer offset 2 = the original's $3B42).
+d. THE "STAGE-SELECT BITS". ClearStageBitRows (four video words $10 apart, ANDed with the stage's cleared-bit masks) is called only through the stage overlay's vector $8009
+   (StageVecClearBitRows) by Richter's death (RichterDeathPointStep: points $40 apart from $6080: the player's own sprite cells $182 ...): the body dissolves a bit a pixel row at a time. It is
+   not the stage-select picture. bg_map_core.s's ClearStageBitRows* mask MAP words and drop addresses from $1000 up, so they do nothing for the death; StageVecClearBitRows here is the
+   sprite version.
+e. SaveVramToRam: no routine reads what it saves (grep of asm/rondo and snes/game for StageVramCopy: only the declaration; same finding as vlist_run.s): stays a name that does nothing (vlist_run.s).
+
+==================================================================================================================
+2. HOW IT WORKS
+==================================================================================================================
+Every drawing is ObjVramReadWord / ObjVramWriteWord / ObjVramWriteCell / ObjVramClearCells (obj2_dyn.s) at the original's own video word address in zBiosCl-Ch: no VDC model, no VRAM address
+interpreted by a chip; the address is the number of a pattern cell (address >> 6) and a word in it (obj2_NOTES 2.2, OPEN 9). The cell becomes a dynamic cell (64 at most; the board takes up
+to 36, the banner 16, the death a few), the sprite pass sends it when a frame draws it. Pictures: tally_build.py reads them from the disc (disc.Memory.stage) into tables local to the file that
+reads them.
+ TallyCell12CF (cells $0A up): the original's shifts of the cell number give the word address $5008 + 16 shade + 256 (u >> 3) + 32 (u & 6) and the byte (u bit 0); the 8 glyph bytes go into the
+   high byte (left 8 dots) or low byte (right) of rows 8-15 of plane `shade`, the other byte read back and kept (ReadWord, WriteWord). Glyph = TallyGlyphSmall + 8 ((value - 1) & $3F).
+ TallyRevealDraw12CF (X the cell, zTemp00 the value before the step): X >= $0A -> TallyCell12CF; else the 16 words of TallyGlyphBig + 32 ((value - 1) & $3F) (16 high bytes, 16 low bytes) to
+   words $5D80 + 64 X + 16 shade.
+ TallyCellWrite3CD/031F and TallyRevealWrite3CD/031F (the halves of the unloaded copies): the same, from the cursor (bg_map's V_WR = SetVramAddresses3CD's place) / X, Y, with the original's
+   pointer ($BF54 + 8 g, $C034 + 32 g) turned into the table's.
+ WriteBannerGlyph093A = DrawGlyph0ECC (the code is the same, the tables equal; also the draw half of ShowMessage0ECC): BiosExGetfnt into StageMaskBuffer + 2, first row blank, each row's 16 bits
+   shifted 3 right (plane 0), plane 1 = plane 0 one more right and one row down, planes 2-3 zero: 64 words in the scratch $43:E800 (128 bytes), ObjVramWriteCell to the place
+   TallyBannerPlaces[OBJ_PIECE_NEXT & $0F]. zTemp00-01 and zBiosCl-Ch are kept. `@db caller` (the text pointer is read in the caller's bank).
+ StageVecClearBitRows (= ClearBitRowsFour3CD) = four TallyBitRowsStep: the four planes' words $10 apart at zTemp08-09 + the entry's address nibble ANDed with TallyBitLo/Hi[stage nibble],
+   zTemp0F + $23 each step, as the original; StageClearBitRows152D/3CD = one step (Y kept).
+ TallyClearCells (A blocks of $40 words at X, Y; keeps A X Y) and TallyClearBanner (the 16 cells $30-$3F): the pattern halves of ClearVramBlocks12CF/StageClearWords* and
+ ClearBannerArea093A/0ECC, which bg_map_core.s defines for the map only (NEEDS 1, 2).
+Cost: a small glyph 8 x (read + write) of about 1,200 SA-1 cycles each in the worst case (a cell not yet bound: +900 for its copy), a big glyph 16 writes; one cell a frame in the tally;
+the banner glyph one ObjVramWriteCell every eighth frame, about 6,000 cycles. All far under the frame.
+
+==================================================================================================================
+3. DATA
+==================================================================================================================
+tally_draw_data.inc 2,560 bytes (512 small + 2,048 big glyph pictures; the big ones past glyph 8 are the original's bytes read the same way), tally_banner_data.inc 32 bytes, tally_bits_data.inc
+32 bytes; code about 1.4 KB (three files, one bank each, any bank). BW-RAM: $43:E800-$E87F (128 bytes) the banner's cell scratch (tally_banner.s TALLY_SCR); dynamic sprite cells as obj2.
+
+==================================================================================================================
+4. NEEDS (shared files; exact text)
+==================================================================================================================
+1. snes/engine/bg_map_core.s, ClearBannerArea093A / ClearBannerArea0ECC: after `SEP30` and before `plx` add `CALL TallyClearBanner` (keeps X, Y; blanks the 16 banner sprite cells).
+2. snes/engine/bg_map_core.s, ClearVramBlocks12CF / StageClearWords152D / StageClearWords3CD: first instructions after the labels (before `ENS8`):
+       cpy #$20
+       bcc @map
+       JUMP TallyClearCells        ; an address from $2000 up is a sprite pattern cell (the board's $5000, $5400, $5D80, $5440, $5540)
+   @map:
+   (A, X, Y are TallyClearCells's own inputs and outputs.) Without it the board's cells keep what the stage's sprites left in them and the tens digits are not blanked.
+3. Build: run `python3 tools/snes/engine/tally_build.py` (1 s; needs the disc image and track02.bin) before assembling snes/engine; add `-I build/snes/engine/tally` for tally_draw.s, tally_bits.s,
+   tally_banner.s (they `.include` their data file).
+4. ENGINE.md section 2: BW-RAM $43:E800-$E87F tally_ (banner scratch).
+5. snes/engine/bg_map_ops.s still holds an empty `MaskVramWords0D6C:` label and its export; obj2_tabs.s defines the name (obj2_NOTES NEEDS 4): delete the label there (duplicate symbol).
+   (I did not touch it: I define nothing named so.)
+6. room2_: no tally board or banner glyph tiles are needed in any room (section 1a); if room2 already added tile slots for tile numbers $500-$56F / $5D8-$5FF / banner places they can go.
+7. obj_ / obj_pal: a dynamic cell bound to a blank pattern cell has the colour mask $FFFE (obj2_dyn.s Obj2DynBind): the board's cells will take up to 15 colours of the sprite palette
+   sharing rule where only 4/8/12 are written (indices 4, 8, 12 from planes 2 and 3 of the glyphs; the reveal's planes 0-1 and the shade steps add 1, 2, 3 on the first ten columns).
+
+==================================================================================================================
+5. DONE / NOT DONE by routine name
+==================================================================================================================
+DONE (new, native, in tally_*.s): TallyCell12CF, TallyRevealDraw12CF, TallyCellWrite3CD, TallyCellWrite031F, TallyRevealWrite3CD, TallyRevealWrite031F, WriteBannerGlyph093A, DrawGlyph0ECC (and
+ ShowMessage0ECC's draw half, which is that call), StageVecClearBitRows, ClearBitRowsFour3CD, StageClearBitRows152D, StageClearBitRows3CD; new entries TallyClearCells, TallyClearBanner,
+ TallyBitRowsStep. Their do-nothing labels and exports are deleted from bg_map_ops.s.
+ALREADY DONE by bg_map_core.s (the map halves; not redefined): ClearBannerArea093A, ClearBannerArea0ECC (map part; pattern part = NEEDS 1), DrawColumnCell0ECB (map words only: nothing of the
+ column is a pattern), DrawColumnWhenReady161E's halves (VramReadByArg161E, VramWriteByArg161E, FillFourColumns161E, HitCountdownThenTileRowsDraw161E), StageClearWords152D/3CD,
+ ClearVramBlocks12CF (pattern part = NEEDS 2), ClearStageBitRows / Long / 026F / 031F / Four (map version; the death does not call them), StageOpeningWriteRow152D, StageRowRead3CD.
+ALREADY DONE elsewhere: MaskVramWords0D6C (obj2_tabs.s: sprite cells $FC-$FF), SaveVramToRam (vlist_run.s: no reader found, nothing to save), FillMarkedTiles026F (converted).
+NOT DONE, with the reason:
+ - TallyHealth152D, TallyHearts152D, TallyCell152D, TallyReveal152D, TallyReveal3CD's 152D twin, StageClearWords152D's caller, StageOpeningCopyRow152D, ContinueRowDraw152D,
+   ContinueRowStep152D, ContinueStart152D: the 152D program is never loaded (section 1b) and has no live copy of the same code (the continue screen the game runs is menu_continue.s's);
+   TallyHealth152D / TallyHearts152D stay the do-nothing labels of bg_map_ops.s, the others stay undefined (stp placeholders).
+ - FillMarkedTileVdc026F, StageMarkCell3CD, StageDigitAddress3CD: the debug page's marks and a display address of the unloaded 3CD tally; they stay bg_map_ops.s's do-nothing names.
+ - TallyCell3CD/031F, TallyReveal3CD/031F, TallyHealth3CD, TallyHearts3CD (converted in snes/game): nothing to add; their halves are defined above.
+ - StageOpeningCopyRow3CD: converted in snes/game (stage_c_census.s); not mine.
+
+==================================================================================================================
+6. OPEN (nothing decided against a ruling)
+==================================================================================================================
+1. ClearBannerArea093A clears $1000 words from $0C00 (cells $30-$6F) in stage $05; TallyClearBanner blanks the 16 cells $30-$3F, the only ones its frames name; the other 32 cells' contents
+   are not erased (nothing in the original can show them either).
+2. The board's cells are blank-bound dynamic cells: their palette is the sprite palette the colour-mask rule gives (NEEDS 7); the original's board colours are the sprite palette its objects
+   name.
+3. The tally exists in stage $0C and in the secret stages' clear (TallyBoard12CF); stage $10 returns to the title at TallyBoard (TallyResetStage10_12CF): no board.
+4. The banner scratch $43:E800 is claimed without the lead's map of bank $43 ($43:E300-$FFFF was unclaimed in the notes read).

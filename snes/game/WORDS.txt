@@ -1,0 +1,35 @@
+# Every merged word: NEW NAME, the original low-byte name, the original high-byte name, element count.
+# A converter replaces each access to the two originals by one 16-bit access to the new name (rep #$20 ... doubled index).
+# Made by tools/snes/logic/fullmap.py. Do not edit.
+OBJ_X OBJ_X_LO OBJ_X_HI 88
+OBJ_Y OBJ_Y_LO OBJ_Y_HI 88
+OBJ_VX OBJ_VX_LO OBJ_VX_HI 88
+OBJ_VY OBJ_VY_LO OBJ_VY_HI 88
+ListWord ListWordLo ListWordHi 8
+PlayerSlowTimer PlayerSlowTimerLo PlayerSlowTimerHi 1
+ScrollX ScrollXLo ScrollXHi 8
+ScrollY ScrollYLo ScrollYHi 8
+ScrollStepY ScrollStepYLo ScrollStepYHi 8
+ScrollStepX ScrollStepXLo ScrollStepXHi 8
+SoundGlideStep SoundGlideStepLo SoundGlideStepHi 8
+SoundLoopAStart SoundLoopAStartLo SoundLoopAStartHi 8
+SoundLoopBStart SoundLoopBStartLo SoundLoopBStartHi 8
+SoundRamp SoundRampLo SoundRampHi 8
+SoundRepeatMark SoundRepeatMarkLo SoundRepeatMarkHi 8
+SoundRepeatReturn SoundRepeatReturnLo SoundRepeatReturnHi 8
+SoundModulationMask SoundModulationMaskLo SoundModulationMaskHi 6
+SoundPanStep SoundPanStepLo SoundPanStepHi 6
+SoundReturn SoundReturnLo SoundReturnHi 6
+SoundSequence SoundSequenceLo SoundSequenceHi 6
+SoundSlide SoundSlideLo SoundSlideHi 6
+SoundSlideStep SoundSlideStepLo SoundSlideStepHi 6
+SoundVibratoGrow SoundVibratoGrowLo SoundVibratoGrowHi 6
+BlockMoveLength BlockMoveLengthLo BlockMoveLengthHi 1
+Continues ContinuesLo ContinuesHi 1
+ScrollYMax ScrollYMaxLo ScrollYMaxHi 1
+BiosScreen BiosScreenLo BiosScreenHi 1
+BlockMoveDest BlockMoveDestLo BlockMoveDestHi 1
+BlockMoveSource BlockMoveSourceLo BlockMoveSourceHi 1
+PlayerJumpStartY PlayerJumpStartYLo PlayerJumpStartYHi 1
+ScrollBgx ScrollBgxLo ScrollBgxHi 9
+ScrollBgy ScrollBgyLo ScrollBgyHi 9

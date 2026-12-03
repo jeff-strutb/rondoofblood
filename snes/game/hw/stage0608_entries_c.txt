@@ -1,0 +1,2 @@
+MapOverlayBank7: maps the overlay's bank 7 into the CPU's address space (bank mapping), so the stage entry and scroll set-up can read its tables
+VecSoundCommand: plays the sound effect or music cue numbered in A (sound driver)

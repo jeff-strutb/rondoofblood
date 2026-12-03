@@ -1,0 +1,1 @@
+VecSoundCommand: plays a sound effect or music cue numbered in A on the sound driver (the objects' hit, break, throw and landing sounds)

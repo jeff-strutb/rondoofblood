@@ -9,7 +9,7 @@
 ;
 ; The mailbox, at $6080-$60FF (BW-RAM block 0's first page, not state; snes/game/state.map):
 ;   MailGo      1 to run a case; 0 when done
-;   MailIndex   the routine, an index into ProofRoutines
+;   MailIndex   word: the routine, an index into ProofRoutines
 ;   MailInA, MailInX, MailInY, MailInP     the registers at entry (P with M, X and I set)
 ;   MailOutA, MailOutX, MailOutY, MailOutP the registers at exit
 ;   MailReturned  1: the routine returned to its caller; 0: it dropped its caller's frame too
@@ -18,7 +18,7 @@
 ;   MailError   0; 1 a stub was called that the case has no record for, or another stub's; then the case
 ;               ends at once with the registers as they were
 ; The stub queue, at BW-RAM $40:2000 up: for each call the case's routine makes to a pending routine
-; (snes/game/pending.inc), in order: u8 the stub's number, u8 n, n x (u16 address, u8 value) the writes the
+; (snes/game/pending.inc), in order: u8 the stub's number, u16 n, n x (u16 address, u8 value) the writes the
 ; original's call made, mapped into the port's layout, then u8 A, X, Y and P as the call returned.
 
 .p816
@@ -29,7 +29,7 @@
 .import ClearPorts
 
 MailGo      = $6080
-MailIndex   = $6081
+MailIndex   = $6086             ; a word: more than 255 routines
 MailInA     = $6082
 MailInX     = $6083
 MailInY     = $6084
@@ -46,7 +46,7 @@ MailSavedS  = $6094             ; the driver's stack pointer before the call
 MailT0      = $6096             ; the stub replay's work bytes
 MailT1      = $6097
 MailT2      = $6098
-MailCount   = $6099
+MailCount   = $6099             ; word
 QUEUE       = $402000
 STACK_TOP   = $37FF
 
@@ -147,7 +147,6 @@ ProofDriver:
     stz MailError
     stz MailQueue
     lda MailIndex
-    and #$00FF
     asl a
     tax
     lda ProofRoutines,x
@@ -214,13 +213,18 @@ StubReplay:
     bne @wrong
     lda f:QUEUE+1,x
     sta MailCount
+    lda f:QUEUE+2,x
+    sta MailCount+1
+    inx
     inx
     inx
 @write:
-    lda MailCount
-    beq @regs
     rep #$20
 .a16
+    lda MailCount
+    beq @counted
+    dec a
+    sta MailCount
     lda f:QUEUE,x
     tay
     sep #$20
@@ -230,8 +234,10 @@ StubReplay:
     inx
     inx
     inx
-    dec MailCount
     bra @write
+@counted:
+    sep #$20
+.a8
 @regs:
     lda f:QUEUE,x
     sta MailT0

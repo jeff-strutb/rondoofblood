@@ -1,0 +1,3 @@
+CopyTileBlockToVram: copies one tile block's pixels into video memory at the address in zTemp10-11 (the block's bank from the carry)
+NOTE (bank undecided): DrawBlockColumn and DrawBlockRow read the block table through (zTemp04),y, and BitmapBitShifted (layers.s) the bitmap through (zTemp0C),y; both pointers are made by SelectBlockTablesA (vram_update.s), whose data is in that file's bank, not necessarily this one's.
+NOTE: ScreenMapAt reads the level's screen map as StageVramBuffer by the place byte (the original's $3D00); state.inc gives that name 64 bytes.

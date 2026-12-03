@@ -1,0 +1,3 @@
+MaskVramRowsRandom: fades part of a stage's background out in a random pattern: reads $80 words of VRAM into the mask buffer, masks rows of it with random bytes and writes it back (not converted: it reads and writes the video chip's VRAM)
+MaskVramRowsRandomLong: the same for the stages whose overlay keeps SetVramAddresses at $968F (not converted)
+SetVramAddresses: points the video chip's VRAM read/write address at the address in X and Y (CALLed by the original)

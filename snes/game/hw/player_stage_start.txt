@@ -1,0 +1,2 @@
+(no hardware routine in player_stage_start.s)
+POINTER NOT DECIDED: the 23 ResetStageVariables copies store a constant original address ($C20D, $CE66, ...) in zScriptPtr/zScriptPtrHi, the word the demo's pad record and scene scripts are read through from another file (menu/attract.s, StageDemoPadStep). The data it names is the stage overlay's own record, in no file of this batch; the CONVENTIONS pointer rule leaves a pointer that must reach another file's data to be decided. The bytes are stored as the original stores them.

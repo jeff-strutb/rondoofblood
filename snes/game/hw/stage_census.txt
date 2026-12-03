@@ -1,0 +1,12 @@
+MapBankMpr5: the original's TAM #$20 (the stage program's bank number in A mapped at $A000, MPR5); the stage streams and tables are read through that window.
+MapBankMpr6: the original's TAM #$40 (the bank in A mapped at $C000, MPR6); the second bank of a pair the stage streams are read through.
+MapOverlayBank7At80A0: maps the stage overlay's bank 7 at its window so the stage program's code and tables can be read.
+MapStageBanksAt9307: maps the stage's banks for the frame step (one stage group's copy of MapStageBanks).
+MapStageBanksAt95E8: the other stage group's copy of MapStageBanks (the stage's banks mapped for the frame step).
+AndVramDataAt9350: ANDs the video memory word under the VRAM address with X and Y (the health bar's cells drawn lower); one stage group's copy.
+AndVramDataAt9631: the other stage group's copy of AndVramDataAt9350.
+OrVramDataAt935F: ORs X and Y into the video memory word under the VRAM address (the health bar's cells drawn higher); one stage group's copy.
+OrVramDataAt9640: the other stage group's copy of OrVramDataAt935F.
+VecSoundCommand: sends a sound command (A) to the sound driver (the bar's rise and fall sounds).
+StageOverlayWindow_8EC: the stage program's first set-up at $A8EC (the original's `jsr StageOverlayWindow+$8EC`, a routine of the loaded stage program with no name of its own): draws the stage's first screens into the video memory.
+StageOverlayWindow_94D: the stage program's second set-up at $A94D (`jsr StageOverlayWindow+$94D`): the second drawing for a raster effect with two set-ups.

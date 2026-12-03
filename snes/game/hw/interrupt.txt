@@ -1,0 +1,6 @@
+KernelStart: where the loader lands: zeroes RAM, starts the card's pad and display services and the sound driver, sets the display and first palette, installs the interrupts, loads the title's scenes (not converted; the port's own start-up is elsewhere)
+KernelIdle: the main program's whole life after start: a jump to itself while the interrupts work (not converted)
+FrameInterrupt: the video chip's interrupt: a raster interrupt goes to the raster handler; a vblank writes the display control, scroll and raster line, maps the overlay banks, then runs the frame's work: overlay entries 1 and 0, SoundFrameTick, BiosExJoysns, NextRandom, FrameModeDispatch, overlay entry 0 again; a frame that begins while the last still runs goes to LateFrame (not converted: the frame's order of calls is for the port's own frame driver)
+FrameInterruptExit: puts back the saved video register, bank mappings and registers at the interrupt's end (not converted)
+IgnoredInterrupt: the handler for the interrupt the game does not use: returns (not converted)
+LateFrame: a frame that began while the last still ran: only the video's raster line, display control and first band's scroll and the sound are kept up, the game's logic loses the frame (not converted)

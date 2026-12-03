@@ -1,0 +1,2 @@
+VecSoundCommand: starts the sound effect or music numbered in A (the whip, the pieces, the death's rain of points)
+StageVecClearBitRows: clears the stage's background bit rows at the point in zTemp08-09 (the death's sweep of points across the screen, drawn by the video chip)

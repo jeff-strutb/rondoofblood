@@ -1,0 +1,5 @@
+MapOverlayBank7: maps the stage overlay's bank 7 (the scroll set-up and camera code at $A000) into the CPU's window (bank mapping)
+MapOverlayBanks5And6: maps the player program's bank and the object loop's bank into the CPU's windows (bank mapping)
+VecSoundCommand: sends the sound command in A (music or effect, $FF fades the music out) to the sound driver
+VecAdpcmLoad: loads the ADPCM sound in A from the disc into the ADPCM chip's memory
+ExpandStageVramRuns: writes the stage's runs of tiles into the video chip's memory

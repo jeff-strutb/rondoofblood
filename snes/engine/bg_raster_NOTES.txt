@@ -1,0 +1,105 @@
+bg_raster: raster effects and display control (FrameVideoSetup, the HDMA tables, the 28 raster halves)
+Files: snes/engine/bg_raster_main.s (code, about 3.8 KB with its tables), snes/engine/bg_raster_tables.inc (made by tools/snes/engine/bg_raster_data.py, 202 bytes),
+this notes file. Build products: build/snes/engine/bg_raster/ (bg_raster_tables.inc, private assembly scripts). Nothing here was run or proved; the file assembles
+(ca65 --cpu 65816 -U, with call.inc in front as the wrapper does); the link leaves exactly these names open: ObjPalSlotOf (obj_), PalDirty__L (kernel),
+RasterStart__L RasterInterrupt__L RasterEndBand1__L RasterEndWorkBand__L RasterEffect8Step0__L RasterEffect8Step3__L (snes/game/raster.s).
+
+==================================================================================================================
+1. HOW IT WORKS
+==================================================================================================================
+FrameVideoSetup (kernel_sa1_frame.s step 6) is the original's frame interrupt, video part, run after the game's logic for the NEXT picture:
+ - restores last picture's flattened sprite palette (PalDirty, see 3), then the original's order: zVdcCrLo and #$FB; RasterEffectNow := zRasterEffect;
+   RasterLine := zRasterArg; RasterStep := 0; CALL RasterStart (the converted band copies); zVdcCrLo or #$04; zDisplayDelay countdown (layers off until it is
+   spent, as the original: 4 frames of delay = 3 frames off); VdcCrShadow; ScrollBandFirst/Fourth; ScrollBgx[0], ScrollBgy[0] := ScrollX[0], ScrollY[0].
+ - the layers of the control value (bit 7 background = BG1 + the HUD's BG2, bit 6 sprites) become EngPpu TM (other TM bits are kept); with neither layer the
+   screen is forced off (EngDisplayWant bit 7 set), with either it is cleared (this is the kernel's open point 4: the load that WaitVblankDisplayOff began is over
+   by the time this runs). INIDISP brightness, BGMODE, BG1SC, BG2SC, NBA are not touched (boot / bg_load).
+ - band 0's write goes to EngScroll BG1 (HOFS = BXR mod 512, VOFS = (BYR - 1) mod 512), and starts the HDMA scroll table at line 0.
+ - the effect's STEPS are then run one after another, as the original's raster interrupts: `CALL RasterInterrupt` (the converted dispatcher) is called at compare count
+   n = RasterLine, then at n = RCR - $40 of the compare value the step set, while that value is above $40, past the last count and under 262 (the counter only goes up;
+   a step that sets none ends the effect). Every step is the original's step: the ones that only decide are converted (snes/game/raster.s: effects 1-5, 9, 10, 22, 8's
+   steps 0 and 3), the ones that wrote the chip inline are here (below). Their hardware halves are mine and write nothing to the PPU, they RECORD:
+     WriteBandScroll X  -> scroll from picture line n + 1: HOFS = BXR mod 512, VOFS = (BYR - (n + 1)) mod 512   (the rule measured and proved for effect $0C,
+                           SNES_PLAN 19, tools/snes/assets/bands.py: 26 dumps, 0 pixels differ)
+     RasterBandThenLine / RasterSetNextLine -> that, then RasterStep + 1 and the next compare value (RCR, a word) for the driver
+     the control-register writes (sprites off / on) -> TM from line n + 1
+     the colour writes (sprite palette 0 flattened) -> see 3
+     RasterDone -> nothing (the driver goes on).
+   The runs between writes become the HDMA tables (entries of at most 127 lines; equal scroll merged; a second write on the same line replaces the first).
+ - tables go to the set the S-CPU will show (EngHdmaBuild): scroll at +$0000 (channel 2: mode 3 on BG1HOFS/BG1VOFS, as bgshow's SHOW_HDMA), TM at +$0500
+   (channel 3: mode 0 on $212C), colours at +$0540/$0580/$05C0/$0600 (channels 4-7); the records go to EngHdmaCh and EngHdmaEn is written WHOLE each frame
+   (only the channels this frame uses). A channel is used only when its table has more than one run (no effect, or an effect with no visible change: no HDMA).
+   Private state: the tail of HDMA set 0 (EngHdmaSet0 + $0F00 ... $0F82).
+ - the state the original's interrupts mutated (the working band 8, band 1/2 words in effects 18, 24, 31, RasterStep, RasterWaterLine copies) is mutated the same
+   way, all at once at the setup instead of through the picture.
+
+Order and timing difference: the original's interrupts ran during the picture, interleaved with the game's logic of the same frame; here all the steps run at the setup, on
+the state the logic of the frame before left (which is what the original's bands copied at its vertical blank too: RasterStart copies ScrollX to ScrollBg at the blank).
+zFrameTick / zWaveCounter / zRandom3 are read at that time (the original read them at the interrupt: up to a frame's logic later).
+
+==================================================================================================================
+2. THE EFFECTS (every one of the 32 has an owner; D = done here, C = converted in snes/game/raster.s)
+==================================================================================================================
+HUD split: none of the effects needs a split for the HUD (the HUD is BG2, in front, outside every scroll write); every band's scroll is still reproduced on BG1
+because the playfield under the HUD strip is scrolled by those bands in the original (the lines before the first interrupt are band 0, the rest as the effect says).
+No effect has an HDMA channel for BG2.
+ 0 RasterDone D (nothing)             1 RasterEndBand1 C (band 1 at RasterLine)       2,3,4,5 C            6 D (7 bands, tables)       7 D (as 6, word Y)
+ 8 D (steps 0, 3 C; 1-2 tables; 4 sprites off 1 line; 5 flatten + flicker; 6+ restore)   9,10 C         11 D (sprites off below the line)   12 D (stage 0)
+13 D (6 bands; sprites off at the game's say)   14 D (bands, then flatten/restore)       15 D (water wave, 20 steps)   16,17 D (6 bands)   18 D (game-set height)
+19 D, 20 D (sprites-off stretch, edges set by the game; 20 skips steps as edges meet)   21 D (5 bands, sprites off in stage 3)   22 C
+23 D (flatten from $0101)  24 D (deep water, 16 steps; the next compare kept in band 2's X as the original)   25 D (flatten at once)
+26 D (112 steps, a band every 2 lines)   27 D (28 steps, every 8 lines)   28 D (shake from line $A7)   29 D (flatten from $0118)   30 D (5 bands)   31 D (sprites off $57-$E7)
+Numbers 32-127: the original read code past its table; the driver runs no effect for them (the game stores 0-$1D).
+
+==================================================================================================================
+3. COLOURS (effects 8, 14, 23, 25, 29)
+==================================================================================================================
+The original read the 15 colours of sprite palette 0 (colours 1-15) into SavedColours, wrote $0007 (full blue) into all 15 at the interrupt (torn across about a line and
+a half), set the sprites off on every other frame below it by a control write, and put the colours back at compare count 225 (below the picture).
+Here: the CGRAM copy of the palette obj_ gave original palette 0 (ObjPalSlotOf[0]; $FF = no sprite uses it: nothing is done) is flattened to $7C00 (BGR555 of $0007) by
+four colour channels (channel 4 mode 3: CGADD twice + colour, channels 5-7 mode 2: the next colours) on 4 lines n + 1 ... n + 4 (colours 1-4, 5-8, 9-12, 12-15); before
+that every channel rewrites its first colours with their own values (a channel's first transfer is at line 0). The restore is the next blank's palette send: this frame
+sets RS_FLAT = 9 + slot and the next FrameVideoSetup calls PalDirty(8 + slot) first, so the blank right after the flattened picture sends the shadow (the true colours).
+SavedColours is not written (the true colours stay in EngCgram, bg_pal's ObjPalWork is untouched); nothing in the engine reads it for this effect.
+Sprites-off on alternate frames: FlickerMasks [$BF, $FF] by zFrameCount bit 0 gives a TM event at line n + 1.
+
+==================================================================================================================
+4. NEEDS (shared files; exact text)
+==================================================================================================================
+N1 (obj_ owner): obj_ exports the long address `ObjPalSlotOf` (16 bytes, BW-RAM bank $41) as obj_NOTES.txt 0 (b) says; this file reads `lda f:ObjPalSlotOf` (palette 0).
+N2 (build): the table include is read from snes/engine (tools/snes/engine/bg_raster_data.py writes build/snes/engine/bg_raster/bg_raster_tables.inc and a copy
+   snes/engine/bg_raster_tables.inc; the copy is checked in, so no build step is needed unless the disc's kernel bank changes). If the build wants only the build
+   directory: run the tool before assembling and add `-I build/snes/engine/bg_raster`.
+N3 (kernel / everyone): EngHdmaEn belongs to bg_raster in every frame FrameVideoSetup runs (it is written whole: HDMA channels 2-7 of every scene are this file's). A menu
+   or scene that needs HDMA of its own must say so (OPEN 3). The bytes EngHdmaSet0 + $0F00 .. + $0F82 are bg_raster's private state: no table of a set may reach them.
+N4 (kernel_sa1_frame.s): none (it already calls FrameVideoSetup after WriteObjectSprites). The kernel's WaitVblankDisplayOff sets EngDisplayWant bit 7: FrameVideoSetup clears
+   it at the end of that same frame (layers on) - a load that must keep the screen off across SEVERAL frames has to keep zVdcCrLo's layer bits clear or zDisplayDelay running.
+N5 (state.inc): none; every name used is in it (RasterStep, RasterLine, RasterEffectNow, RasterWaterLine, RasterMarks, ScrollBgx/y, ScrollX/Y(+Frac), ScrollBandFirst/Fourth,
+   VdcCrShadow, zVdcCrLo, zDisplayDelay, zRasterEffect, zRasterArg, zRasterStage, zFrameCount, zFrameTick, zWaveCounter, zRandom3).
+
+==================================================================================================================
+5. DATA
+==================================================================================================================
+Code and tables: about 3,781 bytes ($EC5) in one bank (the segment of the file; 202 bytes of them the original's tables). No MSU data. BW-RAM: the two HDMA sets' first
+$0640-$0620 bytes used in practice (scroll up to $4F0 = 1,264 bytes, TM $40, colours 4 x $40), RS in set 0's tail.
+
+==================================================================================================================
+6. OPEN (nothing decided against a ruling)
+==================================================================================================================
+1. The first picture line a sprite-layer (control register) write shows on is taken as n + 1, as the scroll writes (SNES_PLAN 13 left it open, 19 proved only the scroll).
+   The colour flatten lines (n + 1 ... n + 4) are my choice (the original's change completes in line n + 2); to be set against the emulator's rows.
+2. The flatten acts on the whole OBJ palette obj_ gave original palette 0; other original palettes sharing that slot (obj_NOTES 0 (c)) are flattened with it.
+3. Scenes outside the game's stages (menus, title, ending) that want HDMA (windows, wipes) while FrameVideoSetup rewrites EngHdmaEn: needs a rule (a byte they set that
+   this file ORs in) - not decided here.
+4. Backdrop-only picture: the original with both layer bits off shows the backdrop colour; here both off = forced blank (black), as ENGINE.md says. A fade-to-colour done
+   that way would show black.
+5. Cost: every step is a CALL into the converted dispatcher plus the step; effect $1A (26, 112 steps) is estimated at about 40,000-50,000 SA-1 cycles of the 178,684 (not
+   measured; all other effects are under 15,000); if it is too much, the step loop can be replaced by closed-form tables for 26/27 (the marks and the wave are table lookups).
+6. VOFS/HOFS mod 512 assume the 64 x 64 BG1 map of both VRAM profiles; a stage whose original map is not 64 x 64 is bg_map's to fold.
+
+==================================================================================================================
+7. DONE / NOT DONE (by name)
+==================================================================================================================
+DONE (29): FrameVideoSetup; WriteBandScroll, RasterBandThenLine, RasterSetNextLine, RasterDone; RasterEffect6, 7, 8, 8Step4, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 23,
+24, 25, 26, 27, 28, 29, 30, 31. Display on/off and forced blank, the display delay, TM, BG1 scroll shadow: in FrameVideoSetup.
+NOT DONE: none of the list. (RasterEffect2-5, 9, 10, 22, 8Step0, 8Step3, RasterEndBand1, RasterEndWorkBand, RasterInterrupt, RasterStart are the converter's.)

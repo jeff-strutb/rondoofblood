@@ -41,8 +41,10 @@ BgPalPalM       = BgPalVars + $16   ; word  scratch: the palette PalMarkPal is m
 BgPalLoop       = BgPalVars + $18   ; word  scratch: a loop's count
 BgPalLoop2      = BgPalVars + $1A   ; word  scratch
 BgPalMapSrc     = BgPalVars + $1C   ; 3 bytes: the ROM address of the room map BgPalMap was made from (BgrPceToSnes of the room)
-BgPalHud        = BgPalVars + $20   ; 32 pairs of bytes: (the original's sprite colour number P * 16 + E, the CGRAM colour number 0-127 it is shown at on the HUD's palette)
-BGPAL_HUD_MAX   = 32
+BgPalHud        = ENG + $8000       ; 64 pairs of bytes: (the original's sprite colour number P * 16 + E, the CGRAM colour number 0-127 it is shown at on the HUD's palettes):
+                                    ; the core's (palette 7, from hud.json) first, then hud2's (the gauge's palette 4, the item box's 5 and 6: Hud2HudPairs). $41:8000-$807F
+BGPAL_HUD_MAX   = 64
+BgPalHudCore    = BgPalVars + $AA   ; byte  the core's pairs at the start of BgPalHud (BgPalHudInit); hud2's follow them
 BgPalPalMap     = BgPalVars + $60   ; 16 bytes: the original's background palette P -> SNES palette 0-7 (>= 8: not drawn), for BgPalMapOn = 2
 BgPalLst        = BgPalVars + $70   ; 32 bytes scratch: one list of a room map being made
 BgPalPoolAt     = BgPalVars + $90   ; word  scratch: the next free byte of the records

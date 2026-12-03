@@ -1,0 +1,14 @@
+OldCardMain: the old-card program's start: empties the objects and the scroll, sets the screen and the colours through the card, reads its title and player screens from the disc, plays the CD track, writes the title's tiles to the video memory, then runs the title and the player screen a frame at a time (not converted)
+OldCardSoftReset: the soft reset's handler: jumps to the card's reset (not converted)
+SetBackgroundScroll: writes the scroll the program wants to the video chip's scroll registers (not converted)
+SelectVdcRegisterOldCard: selects a video chip register, remembering which (not converted)
+DrawSprites: draws the frame's sprites: after the card's entry, every object with a frame goes through DrawObjectSprite, 64 sprites at most; the rest are written as zeros (not converted)
+DrawObjectSprite: writes an object's sprites to the video chip's data port, a part at a time (not converted)
+PlayCdTrack: plays the program's CD track, repeating, asking the card until it answers (not converted)
+BiosExColorcmd: the card's colour command: sets palette entries from the arguments at $221F to $2225 (called by StepTitleTimer)
+MISSING STATE: CardArg221f[1]
+MISSING STATE: CardArg2220[1]
+MISSING STATE: CardArg2221[1]
+MISSING STATE: CardArg2222[1]
+MISSING STATE: CardArg2225[1]
+NOTE: the old-card program's tables (title frames and places, speeds, animation lists) are not in tools/snes/assets/disc.py's image; they are written in old_card.s as bytes read from the disc's sector $23 on (20 sectors to $4000).

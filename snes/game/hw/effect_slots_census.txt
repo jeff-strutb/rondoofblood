@@ -1,0 +1,72 @@
+
+Tables of the overlays the routines read by name (their addresses are the overlay's own RAM/ROM; the disc image has no copy of
+these unreachable overlays, so none is built here): MISSING DATA, to be declared where the overlay's data is placed:
+  EffectColourLists0111
+  EffectColourLists14E1
+  EffectColourLists1531
+  EffectColourLists1551
+  EffectFadeLists00C5
+  EffectFadeLists0441
+  EffectFadeLists0651
+  EffectFadeLists1231
+  EffectFadeLists1845
+  EffectFadeLists1A31
+  EffectFadeLists1AA0
+  EffectFadeLists1B91
+  EffectFadeLists1C2F
+  EffectFadeLists1CF1
+  EffectFadeLists1DDA
+  EffectFadeLists25F7
+  EffectLists00C5
+  EffectLists0441
+  EffectLists0651
+  EffectLists1231
+  EffectLists14E1
+  EffectLists1531
+  EffectLists1845
+  EffectLists1A31
+  EffectLists1AA0
+  EffectLists1B91
+  EffectLists1C2F
+  EffectLists1CF1
+  EffectLists1DDA
+  EffectLists25F7
+  FlashColours00C5
+  FlashColours0111
+  FlashColours0441
+  FlashColours0651
+  FlashColours1231
+  FlashColours14E1
+  FlashColours1531
+  FlashColours1845
+  FlashColours1A31
+  FlashColours1AA0
+  FlashColours1B91
+  FlashColours1C2F
+  FlashColours1CF1
+  FlashColours1DDA
+  FlashColours25F7
+  FlashPalettes00C5
+  FlashPalettes0111
+  FlashPalettes0441
+  FlashPalettes0651
+  FlashPalettes1231
+  FlashPalettes14E1
+  FlashPalettes1531
+  FlashPalettes1845
+  FlashPalettes1A31
+  FlashPalettes1AA0
+  FlashPalettes1B91
+  FlashPalettes1C2F
+  FlashPalettes1CF1
+  FlashPalettes1DDA
+  FlashPalettes25F7
+
+MISSING STATE: OverlayEffectLists[1]   (word, pointer to the table of the kind 1 lists; read as two bytes, the overlay's pointer words)
+MISSING STATE: OverlayEffectFadeLists[1]   (word, pointer to the table of the kind 2 lists; read as two bytes, the overlay's pointer words)
+MISSING STATE: OverlayEffectShadeLists[1]   (word, pointer to the table of the kind 3 lists; read as two bytes, the overlay's pointer words)
+MISSING STATE: OverlayEffectColourLists[1]   (word, pointer to the kind 4 colour table; read as two bytes, the overlay's pointer words)
+MISSING STATE: OverlayEffectListsBank[1]   (the bank byte of OverlayEffectLists: the cell's table is in this file's bank, SetOverlayEffectCells writes it)
+MISSING STATE: OverlayEffectFadeListsBank[1]   (the bank byte of OverlayEffectFadeLists)
+MISSING STATE: OverlayEffectShadeListsBank[1]   (the bank byte of OverlayEffectShadeLists)
+MISSING STATE: OverlayEffectColourListsBank[1]   (the bank byte of OverlayEffectColourLists)

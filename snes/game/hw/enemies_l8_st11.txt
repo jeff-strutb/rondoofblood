@@ -1,0 +1,2 @@
+VecCdPlayAgain: starts the stage's CD audio track again (the card's play command)
+BiosCdFade: fades the CD music out over the step in A (System Card call)

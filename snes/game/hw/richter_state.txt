@@ -1,0 +1,3 @@
+VecFadeAndStopSound: fades the music out and stops the sound channels when the player dies
+VecSoundCommand: starts the sound effect or music numbered in A (hits, the item crash, the death, the invincibility's warnings)
+VecStartListChannelKind2: starts a sound list on a channel (the leap's sound list $60 on channel 6)

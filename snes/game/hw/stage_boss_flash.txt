@@ -1,0 +1,2 @@
+SetVramAddresses: points the video chip at a cell of the background map, so the boss gauge's flash can mask it
+AndVramData: masks one word of the video memory at the chip's write address (the flash's noise over the gauge)

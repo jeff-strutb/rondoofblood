@@ -1,0 +1,1 @@
+BiosCdPause: pauses the CD audio track (System Card call); StagePauseCdThenStock retries it until the card answers zero.

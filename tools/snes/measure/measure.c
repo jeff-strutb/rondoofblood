@@ -147,7 +147,7 @@
  *                 or BSR made inside the call at any depth, in the order they returned: u16 target, u32
  *                 target phys, the registers at the call and at its return (a x y s p, u16 pc: 7 bytes each),
  *                 u32 the order it was made in, u16 its depth (1: made by the routine's own code; n: inside
- *                 n - 1 JSRs and JMPs), u8 kind (0 a JSR or BSR; 1 a JMP abs, which ends with the RTS of the code that
+ *                 n - 1 JSRs and JMPs), u8 kind (0 a JSR or BSR; 1 a JMP abs or JMP (abs), which ends with the RTS of the code that
  *                 made it: its frame has the jumper's stack pointer), u32 n and n (u32 phys, u8 value): every
  *                 write made until it returned
  *   paths.bin     "RONDOPTH", u16 1, u32 routines; each: u16 routine, u32 paths; each: u64 hash, u32 calls,
@@ -607,6 +607,14 @@ static void tr_exec_step(unsigned pc, uint32_t phys)
         TrFrame *g = &tr_stack[tr_n - 1];
         g->tail = 1;
         g->in.pc = (uint16_t)(code_byte(pc + 1) | code_byte(pc + 2) << 8);
+    } else if (tr_n && op == 0x6C && !(tr_stack[tr_n - 1].tail && tr_stack[tr_n - 1].s == r.s)) {
+        /* JMP (abs): the same, to the address the pointer holds (the original's jump through zTemp00-01 to the
+         * code an object's kind names is a call to it as a JMP abs is) */
+        unsigned ptr = code_byte(pc + 1) | code_byte(pc + 2) << 8;
+        tr_push(0, -1, r.s, &r);
+        TrFrame *g = &tr_stack[tr_n - 1];
+        g->tail = 1;
+        g->in.pc = (uint16_t)(code_byte(ptr) | code_byte(ptr + 1) << 8);
     }
     tr_prev_op = (uint8_t)op; tr_prev_s = r.s; tr_prev_valid = tr_n > 0;
 }

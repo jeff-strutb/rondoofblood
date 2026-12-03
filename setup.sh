@@ -2,8 +2,8 @@
 # Stage the toolchain inside the repo. Nothing is installed on the host.
 #
 #   ./setup.sh            the assembler, then check and split the disc
-#   ./setup.sh cc65       one component (cc65, disc, pce, bsnes, snestools)
-#   ./setup.sh snes       everything the SNES port's tools need (pce, bsnes, snestools)
+#   ./setup.sh cc65       one component (cc65, disc, pce, bsnes, snestools, asar)
+#   ./setup.sh snes       everything the SNES port's tools need (pce, bsnes, snestools, asar)
 #
 # Sources land in tools/toolchains/src/<name> at a pinned commit; build
 # products in tools/toolchains/<name>/. Bumping a pin means rebuilding the
@@ -108,6 +108,11 @@ build_snestools() {
     echo "snes tools: built"
 }
 
+# The SPC700 assembler (asar) the sound driver is built with (tools/snes/sound/spc_asar.sh stages it at a pinned commit; ca65 has no SPC700 mode).
+build_asar() {
+    sh "$top/tools/snes/sound/spc_asar.sh"
+}
+
 disc() {
     python3 -I "$top/tools/rondo/disc.py"
     python3 -I "$top/tools/rondo/image.py"
@@ -124,7 +129,8 @@ else
             pce) build_pce ;;
             bsnes) build_bsnes ;;
             snestools) build_snestools ;;
-            snes) build_pce; build_bsnes; build_snestools ;;
+            asar) build_asar ;;
+            snes) build_pce; build_bsnes; build_snestools; build_asar ;;
             *) echo "unknown component: $c" >&2; exit 2 ;;
         esac
     done

@@ -1,0 +1,7 @@
+MirrorVramBlock: mirrors the title picture's block of VRAM left to right (each byte of $1C blocks of $70 words from VRAM $1170 written reversed to $2CE0 on), then clears the object (not converted: it reads and writes the video chip's VRAM)
+VecSoundCommand: sends a command to the sound driver
+VecAdpcmPlayFromDisc: plays a sample straight from the disc as ADPCM (script command ScriptPlayAdpcm)
+VecCdPlayOnce: plays a CD audio track once (script command ScriptPlayTrack)
+VecClearScreenState: blanks the screen's state for a new scene (script command ScriptStartListAndClear; its video chip half is not converted, hw/video.txt)
+VecResetGameState: wipes the game state for the scene (AttractBegin, AttractRestart, AttractEndCountdown; not converted, hw/video.txt)
+VecStepObjectFrames: steps an object's animation along the frame list at zTemp10-11 (reads the list through the pointer the caller hands it: the list is this file's data, so it needs @db caller)

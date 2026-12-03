@@ -1,0 +1,2 @@
+BootStart02B1: the boot program of another build: clears the video chip's memory, asks the CD card its version, maps its RAM banks, reads the next program from the disc and jumps to it (not converted)
+LoadBootBlocks02B1: reads the program's blocks from the disc by the load table's record, mapping the memory banks the ops name (not converted)

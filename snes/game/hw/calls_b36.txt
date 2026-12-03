@@ -1,0 +1,2 @@
+BiosCdFade: fades the CD audio
+VecSoundCommand: plays a sound effect or music cue on the sound driver

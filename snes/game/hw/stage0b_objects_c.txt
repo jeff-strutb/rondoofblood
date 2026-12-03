@@ -1,0 +1,5 @@
+VecSoundCommand: plays the sound or music whose number is in A (the sound driver)
+MapOverlayBank7: maps the stage's overlay bank 7 into the game's code window before the stage set-up code runs (bank mapping)
+RunLeaperInBank4_117AMapBank: the routine's own inline TAM #$10: maps bank 4 above zRamBaseBank at $8000 so the stage 0B leaper routines can run
+MapBankThreeBack117A: puts bank 3 (above zRamBaseBank) back at $8000 after the stage 0B bank-four routines (bank mapping) (not converted)
+RunThrowerInBank4_117AMapBank: the routine's own inline TAM #$10: maps bank 4 above zRamBaseBank at $8000 so the stage 0B thrower routines can run

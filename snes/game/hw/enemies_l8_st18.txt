@@ -1,0 +1,2 @@
+SoundAndTileWriteAtFrame24Vdc: writes two tile words ($518F, twice) into the background map at row $06, the column in A (0-63): the video chip's address and data ports (hardware half of SoundAndTileWriteAtFrame24, not converted)
+VecSoundCommand: plays the sound effect or music numbered in A on the sound driver

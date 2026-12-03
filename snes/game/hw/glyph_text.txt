@@ -1,0 +1,3 @@
+GlyphTileAddress: sets the video chip's write address to the tile place in zTemp10/11 (where the next glyph pair's tile dots will be written) and selects its data port; A, X, Y and the flags kept
+WriteGlyphMapRow: writes three consecutive map entries to the screen: the tile numbers from the 16-bit number (A low, X high), one up each, at the map place zTemp08/09 plus Y; A, X, Y kept
+BiosExGetfnt: the System Card's font fetch: copies the dots of the Shift-JIS character (A its high byte, Y its low byte) from the card's font into StageMaskBuffer+X (the original's destination bytes and a 16-dot size are fixed); the caller keeps what it needs of X and Y

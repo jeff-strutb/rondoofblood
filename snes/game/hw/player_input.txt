@@ -1,0 +1,1 @@
+VecStartListChannelKind2: starts a sound list (the item crash's and the thrown items' cues) on a list channel, which the sound driver plays; the port's sound is written fresh elsewhere (called by RichterUseThrownItem, RichterUseItemSix, RichterUseItemEight, MariaUseItem, MariaTryItemCrash)

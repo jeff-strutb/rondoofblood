@@ -1,0 +1,2 @@
+VecSoundCommand: sends a command (a sound effect or a piece of music) to the sound driver
+VecCdPlayAgain: restarts the CD music track that was playing

@@ -1,0 +1,2 @@
+Scene5ALoadPatternsHw: loads five 128-byte pattern rows (the rows at $B980, $B380, $B200, $B680, $B180 of the bank mapped at $A000) into the video memory at word address $7000 (the original's VecSelectVramWriteAddress, the $7000 address, VecSelectVramData and five block moves); X and Y kept
+VecClearObject: empties an object slot (not hardware; listed only because the original's code goes on to it)

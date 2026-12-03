@@ -1,0 +1,2 @@
+BootStart: the PC Engine boot program: clears the video chip's memory, asks the CD card its version, maps the card's RAM banks and reads the kernel from the disc, then jumps to it (not converted)
+LoadBootBlocks: reads the kernel's blocks from the disc by the load table's record, mapping the memory banks the ops name (not converted)

@@ -34,6 +34,13 @@
  *                       8 KB (what the SA-1 sees at $6000-$7FFF with BMAP 0) appended to OUT/NAME.state
  *   tape FILE           from here on, each frame run takes the next line of FILE as the pad (buttons joined
  *                       by +, or - for none; relative to this script), until the tape's lines run out
+ *   savestate FILE      the whole machine's state to FILE (relative to this script): "SNESBOX1",
+ *                       the frame count (8 bytes), then the core's own serialized state
+ *   loadstate FILE      the machine as FILE saved it; the frame count restored, the pad released,
+ *                       any tape dropped
+ *   sa1trace on         from here, every SA-1 instruction recorded: its program counter (bit 31 WAI, bit 30
+ *                       asleep, bit 29 an interrupt taken) and the SA-1 clocks counted before it (u32 each)
+ *   sa1trace NAME       the records so far to OUT/NAME.sa1, and the trace stopped
  *   marks NAME          OUT/NAME.marks: every mark the cartridge has made so far, one a line,
  *                       "clock value V H": the S-CPU's master clock at the mark (64-bit,
  *                       counted from power on, monotonic), the byte written, and the S-CPU's
@@ -222,6 +229,11 @@ static const uint16_t *(*core_frame)(unsigned *, unsigned *, unsigned *);
 static uint64_t (*core_clock)(void);
 static unsigned (*core_marks)(unsigned *);
 static void (*core_mark)(unsigned, uint64_t *, unsigned *, unsigned *, unsigned *);
+static size_t (*core_state_size)(void);
+static bool (*core_state_save)(void *, size_t);
+static bool (*core_state_load)(const void *, size_t);
+static void (*core_sa1_trace)(unsigned);
+static unsigned (*core_sa1_records)(const uint32_t **);
 
 static unsigned *tape;              /* `tape FILE`: a pad a frame, taken by each frame run while it lasts */
 static unsigned long tape_n, tape_at;
@@ -420,6 +432,57 @@ static void exchange(const char *in, const char *out, unsigned long limit)
     fclose(fo);
 }
 
+/* `savestate FILE` / `loadstate FILE`: "SNESBOX1", the frame count (8 bytes), the core's own state.
+ * Each returns 0, or prints why it could not and returns 1. */
+static int savestate(const char *path)
+{
+    size_t n = core_state_size();
+    uint8_t *data = malloc(n);
+    uint64_t fr = frames;
+    if (!data || !core_state_save(data, n)) {
+        fprintf(stderr, "snesbox: savestate %s: the core gave no state\n", path);
+        free(data);
+        return 1;
+    }
+    FILE *f = fopen(path, "wb");
+    int bad = !f || fwrite("SNESBOX1", 1, 8, f) != 8 || fwrite(&fr, 8, 1, f) != 1 || fwrite(data, 1, n, f) != n;
+    if (f && fclose(f))
+        bad = 1;
+    free(data);
+    if (bad)
+        fprintf(stderr, "snesbox: savestate: cannot write %s\n", path);
+    return bad;
+}
+static int loadstate(const char *path)
+{
+    FILE *f = fopen(path, "rb");
+    char magic[8];
+    uint64_t fr;
+    long end;
+    if (!f || fread(magic, 1, 8, f) != 8 || memcmp(magic, "SNESBOX1", 8) || fread(&fr, 8, 1, f) != 1
+        || fseek(f, 0, SEEK_END) || (end = ftell(f)) < 16 || fseek(f, 16, SEEK_SET)) {
+        fprintf(stderr, "snesbox: loadstate: %s is not a snesbox state\n", path);
+        if (f)
+            fclose(f);
+        return 1;
+    }
+    size_t n = (size_t)end - 16;
+    uint8_t *data = malloc(n ? n : 1);
+    int bad = !data || fread(data, 1, n, f) != n || !core_state_load(data, n);
+    fclose(f);
+    free(data);
+    if (bad) {
+        fprintf(stderr, "snesbox: loadstate: the core refused %s\n", path);
+        return 1;
+    }
+    frames = (unsigned long)fr;
+    pad = 0;
+    free(tape);
+    tape = NULL;
+    tape_n = tape_at = 0;
+    return 0;
+}
+
 static int run_script(const char *script, int depth)
 {
     FILE *s = fopen(script, "r");
@@ -498,6 +561,31 @@ static int run_script(const char *script, int depth)
                 tape[tape_n++] = strcmp(b, "-") ? buttons(b) : 0;
             }
             fclose(t);
+        } else if (!strcmp(cmd, "sa1trace") && k == 2) {
+            if (!strcmp(a1, "on")) {
+                core_sa1_trace(1u << 24);       /* 16M records, 128 MB: several frames of every SA-1 instruction */
+            } else {
+                const uint32_t *rec;
+                unsigned n = core_sa1_records(&rec);
+                FILE *f = open_out(a1, "sa1");
+                fwrite(rec, 8, n, f);
+                fclose(f);
+                core_sa1_trace(0);
+                if (n == 1u << 24)
+                    fprintf(stderr, "snesbox: sa1trace %s: the trace filled; the frames after it were not recorded\n", a1);
+            }
+        } else if ((!strcmp(cmd, "savestate") || !strcmp(cmd, "loadstate")) && k == 2) {
+            char path[4096];
+            const char *slash = strrchr(script, '/');
+            if (a1[0] == '/' || !slash)
+                snprintf(path, sizeof path, "%s", a1);
+            else
+                snprintf(path, sizeof path, "%.*s/%s", (int)(slash - script), script, a1);
+            if (cmd[0] == 's' ? savestate(path) : loadstate(path)) {
+                fprintf(stderr, "snesbox: %s:%d: %s failed\n", script, ln, cmd);
+                fclose(s);
+                return 2;
+            }
         } else if (!strcmp(cmd, "exchange") && k >= 2) {
             char a2[4096];
             unsigned long lim;
@@ -571,6 +659,11 @@ int main(int argc, char **argv)
     core_clock = (uint64_t (*)(void))sym(lib, "rondo_snes_clock");
     core_marks = (unsigned (*)(unsigned *))sym(lib, "rondo_snes_marks");
     core_mark = (void (*)(unsigned, uint64_t *, unsigned *, unsigned *, unsigned *))sym(lib, "rondo_snes_mark");
+    core_state_size = (size_t (*)(void))sym(lib, "retro_serialize_size");
+    core_state_save = (bool (*)(void *, size_t))sym(lib, "retro_serialize");
+    core_state_load = (bool (*)(const void *, size_t))sym(lib, "retro_unserialize");
+    core_sa1_trace = (void (*)(unsigned))sym(lib, "rondo_snes_sa1_trace");
+    core_sa1_records = (unsigned (*)(const uint32_t **))sym(lib, "rondo_snes_sa1_records");
     ((void (*)(void))sym(lib, "retro_init"))();
 
     struct retro_game_info game = { rom, NULL, 0, NULL };

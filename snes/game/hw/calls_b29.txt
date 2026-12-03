@@ -1,0 +1,2 @@
+VecCdPlayAgain: restarts the CD audio track
+VecSoundCommand: plays a sound effect or music cue on the sound driver

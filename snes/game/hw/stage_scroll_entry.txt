@@ -1,0 +1,1 @@
+MapOverlayBank7: maps the stage overlay's bank 7 into the CPU's address window so the scroll set-up code at $A000 and its tables can be read (bank mapping)

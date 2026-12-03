@@ -1,0 +1,6 @@
+LoadSceneScript: loads a scene's data (its graphics, tables and code) from the disc into the console's memory; A the scene
+AdpcmLoad: loads the stage's ADPCM sound from the disc into the ADPCM chip's memory; A the sound
+CdSearchTrack: seeks the CD audio track of the stage's music so it can start at once; A the track
+VecResetGameState: wipes the game's state and waits the frame (video blank)
+VecSoundStopAll: silences every sound channel
+SaveVramToRam: (not converted) copies $400 bytes of the video chip's memory from $7E00 to RAM at $9C00 (StageVramCopy) through the video chip's data port, so a secret stage, stage $0C or stage $10 can put the picture back

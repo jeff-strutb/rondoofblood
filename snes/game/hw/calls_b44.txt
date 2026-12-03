@@ -1,0 +1,5 @@
+VecSoundCommand: sends a sound or music command (A) to the sound driver: a sound effect, a music cue or a fade
+PlaySoundTwo: starts two sound effects in turn through the sound driver
+AndVramWithMask088C: ANDs one video-RAM tile word (the address in zBiosCl-zBiosCh) with the mask byte StageMaskBuffer[X]: the dots of DotsRowByA088C wiping tiles away
+MISSING STATE: zBiosBh[1]   ; the BIOS argument byte $20FB (the high byte of the pointer DotsRowByA088C hands FourMaskedRows088C: its table of video addresses)
+MISSING STATE: zBiosDl[1]   ; the BIOS argument byte $20FE (the row index DotsRowByA088C hands FourMaskedRows088C)

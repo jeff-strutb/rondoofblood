@@ -1,0 +1,2 @@
+VecResetGameState: wipes the game state and waits for the vertical blank with the display off
+MISSING STATE: zScriptPtrBank[1]

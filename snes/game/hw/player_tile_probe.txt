@@ -1,0 +1,2 @@
+VecSelectVramReadAddress: sets the video chip's read address to the background table's entry for a point (replaced by the port's TerrainMap copy, as terrain.s)
+VecSelectVramData: switches the video chip to data reads of that entry (replaced by the port's TerrainMap copy, as terrain.s)

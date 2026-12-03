@@ -1,0 +1,5 @@
+DissolveMask12DA33A: builds the video-memory mask of the dissolving background pieces (the stage dissolves tile by tile)
+DissolveWords12DA365: erodes the background words in the video memory at the address in zBiosCl/zBiosCh
+VecCdPlayRepeat: plays the CD music track, repeating
+VecSoundCommand: plays the sound effect or music cue numbered in A (sound driver)
+MISSING STATE: OverlayRamBA41[240]

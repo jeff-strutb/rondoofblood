@@ -1,0 +1,3 @@
+TitleTileRowsHw: with zTemp00 the first tile: sets the video write address to $0060 and writes two words (zTemp00, $31) and (zTemp00+1, $31), then address $00E0 and two more (zTemp00+2, zTemp00+3), leaving zTemp00 four on; X and Y kept
+TitleTileWrite: (not converted) writes the next tile word (zTemp00, $31) to the video memory and counts zTemp00 on; part of TitleTileRowsHw
+VecSoundCommand: sends a command number (here $55, the logo's music) to the sound driver

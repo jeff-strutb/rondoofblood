@@ -1,0 +1,3 @@
+MapOverlayBanks5And6: maps the player program's bank and the object loop's bank into the CPU's windows (bank mapping)
+(inline, not converted) StageDemoPadStep's ADC zRamBaseBank, TAM #$20, INC A, TAM #$40: maps the demo's pad record banks 8 and 9 above the RAM base bank into the CPU's windows (bank mapping)
+MISSING STATE: zScriptPtrBank[1]

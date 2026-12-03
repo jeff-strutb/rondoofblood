@@ -1,0 +1,13 @@
+VecSoundCommand: plays the sound or music whose number is in A (the sound driver)
+RunKindsInBankC0D5AMapBank: the routine's own inline TAM (no routine of its own in the original): maps bank $0C above zRamBaseBank at $C000 so the stage 08 kind-$59-$5C routines can run
+MapBank9AtC000_0D5A: puts bank 9 (above zRamBaseBank) back at $C000, the game code the stage 08 object routines run from (bank mapping) (not converted)
+RunStateTableInBank19_0D5AMapBank: the routine's own inline TAM: maps bank $19 above zRamBaseBank at $C000 so ActByState0D2D_3CF can run
+RunOtherStateTableInBank19_0D5AMapBank: the routine's own inline TAM: maps bank $19 above zRamBaseBank at $C000 so ActByState0D2D_4D6 can run
+MISSING STATE: Stage08PartAngle[128]
+MISSING STATE: Stage08SpeedXHi[128]
+MISSING STATE: Stage08SpeedXLo[128]
+MISSING STATE: Stage08SpeedYHi[128]
+MISSING STATE: Stage08SpeedYLo[128]
+NO ROUTINE (jump-table target the disassembly does not have; name made up): NoRoutine08_C39D: no routine of the disassembly begins at 81:C39D (target of HitRoutineByArg0D2DJumps)
+NO ROUTINE (jump-table target the disassembly does not have; name made up): NoRoutine08_C8C0: no routine of the disassembly begins at 71:C8C0 (target of ActByState0D5E_0A6Jumps)
+NOTE: Stage08PartAngle is the overlay RAM $B3A3-$B422 and Stage08SpeedYHi/Stage08SpeedYLo are $B3F4-$B573 in the original: the two overlap there; they are separate names here (the routines that use them never run together).

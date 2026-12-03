@@ -1,0 +1,79 @@
+MODE3: the playfield at 256 colours (Jeff's decision, 2026-12-02; snes/ISSUES.md item 4, ENGINE.md section 8 item 5)
+
+The stage playfield is BG1 of BG mode 3 at 8 bits a pixel; the HUD is drawn as sprites, as the original draws it; one allocator gives the 256 CGRAM
+entries to the background and the sprites together. Basis: Rondo never shows more than 256 colours at a time (Jeff), and the SNES's 256 entries
+hold exactly that when they are shared. Scenes (scenepic, menu: profile SCENE) stay in mode 1 at 4 bits a pixel: they already fit.
+
+1. THE HARDWARE (bsnes sfc/ppu, the pinned core in build/bsnes-app; every line here was read there)
+ - Mode 3: BG1 8 bits a pixel, BG2 4 bits, no BG3/BG4 (ppu/io.cpp updateVideoMode case 3). Priorities: BG1 3 / 7 (tile priority bit 0 / 1),
+   BG2 1 / 5, OBJ 2 / 4 / 6 / 8 (OAM priority 0-3). Mode 1 today: BG1 6 / 9, OBJ 2 / 4 / 7 / 10.
+ - A BG1 pixel is its CGRAM entry: pixel.palette = color ? tile.palette + color : 0 (ppu/background.cpp run), tile.palette = paletteGroup << 8
+   truncated to 8 bits = 0 (fetchNameTable, background.hpp `uint8 palette`). So the map word's palette bits (10-12) do nothing; entries 1-255 are
+   reachable; pixel value 0 is transparent (CGRAM 0 is the backdrop).
+ - A sprite pixel is entry 128 + 16 * (OAM palette 0-7) + colour, colour 1-15; colour 0 transparent (ppu/object.cpp: oamTile palette, `if(color)`).
+   So the sprites can show 120 entries; the 8 entries 128 + 16p are never shown by a sprite and the background may use them.
+ - Tile: 32 words, the character at tiledataAddress + tile << 5 (fetchNameTable: origin << 3 + mode, BPP8 = 2). Row r: word r = planes 0 (low
+   byte) and 1 (high byte), word 8 + r = planes 2 / 3, word 16 + r = 4 / 5, word 24 + r = 6 / 7 (fetchCharacter: vram[address + (index << 3)],
+   index 0-3). Pixel bit 7 of a plane byte is the left-most pixel (the bit reversal when not mirrored). Tile number: map word bits 0-9 (0-1023).
+ - VRAM: 32,768 words (ppu.hpp mask $7FFF). Tile base: BG12NBA nibble << 12 words; map base: BGnSC bits 2-7 << 10 words; OBJ base: OBSEL bits
+   0-2 << 13 words (ppu/io.cpp).
+ - CGRAM writes during the picture go to the entry being drawn: safe only from clock 1096 of a line to clock 88 of the next, or in the blank or
+   with the screen off (ppu/io.cpp writeCGRAM). The engine already sends colours only in the blank.
+
+2. VRAM LAYOUT (words)
+ - GENERAL (EngSceneKind 0): BG1 tiles $0000-$4FFF (640 tiles of 32 words), BG1 map $5000-$5FFF (64 x 64), OBJ $6000-$7FFF (two tables).
+   BG12NBA = $00 (BG1 tiles at 0); BG1SC = ($5000 >> 10) << 2 | 3 (64 x 64) = $53. BG2 is not used (no HUD map).
+ - STAGE0 (1): BG1 tiles $0000-$2FFF (384 tiles), BG1 map $3000-$3FFF (BG1SC = $33), OBJ four tables $4000-$7FFF.
+ - SCENE (2): unchanged (mode 1).
+ A room whose 8-bit tiles are more than its profile holds is reported by the converter (it does not build).
+
+3. THE CGRAM ALLOCATION (one room)
+ - 0: the backdrop (the PC Engine's palette 0 entry 0).
+ - The room's tokens (room.py: a colour, or an entry the stage's scripts write, each its own token) take entries 1-127 first, then the eight
+   entries 128 + 16p (p = 7 down to 0), then whole sprite groups 128 + 16p + 1..15 from p = 7 down. RR_OBJRES = the sprite groups the room takes
+   whole: obj_ gives the original's sprite palettes OBJ palettes 0 .. 7 - RR_OBJRES only.
+ - Two tokens share an entry only when no camera view shows both (the converter's colouring over the views: 33 x 29 tiles, widened by the raster
+   margin); at each camera key the region map (RR_REG, room2_region.s) says which token the shared entry holds, as today's per-palette slots do.
+ - obj_ sends 15 words a sprite palette (entries 128 + 16p + 1..15), never entry 128 + 16p.
+
+4. THE ROOM DATA (bg_load.inc RoomRec; changes only)
+ - RR_TILES: 64 bytes a tile (section 1's layout). RR_TILES_N: tiles, at most 640 (GENERAL) / 384 (STAGE0).
+ - RR_SDIR screens: SNES map words with bits 10-12 zero (tile number, priority, flips only).
+ - RR_PAL: 512 bytes, CGRAM 0-255 as the room starts (BGR555 words; entries the room does not own are 0). The loader fetches it into
+   BgPalSnap and copies the room's entries into EngCgram (the whole 256-word CGRAM shadow, engine.inc): 0-127, the eight 128 + 16p, and the
+   RR_OBJRES whole groups p = 7 down to 8 - RR_OBJRES. The other sprite groups are obj_'s.
+ - RR_NPAL becomes RR_OBJRES (byte 8, 0-8); BgRoom keeps it at BgrObjRes (36).
+ - RR_MAP and every RR_REG map: unchanged layout (256 x offset word; at the offset a count, then count x byte) with the byte now the CGRAM entry
+   0-255 (today's palette << 4 | position is already the entry, 0-127).
+ - bg_pal's BgPalMap (made at run time from the map) marks "several places" with bit 7 today; with entries up to 255 that byte form cannot hold
+   it: BgPalMap becomes 256 words (entry, or $8000 + record offset).
+
+5. WHAT FOLLOWS IN THE ENGINE (in order)
+ 1 bg_load_room.s: mode 3, the layout above, 64-byte tiles, RR_PAL by entry, RR_OBJRES into obj_'s allocator; TM = BG1 + OBJ.
+ 2 bg_pal: BgPalMap by word; PalPut and the blank's palette send by entry over 0-255 (EngCgram becomes 256 words).
+ 3 obj_: palettes 0 .. 7 - RR_OBJRES, 15 words each; OAM priority: the original's "behind the background" from 1 to 0 (mode 3: OBJ 1 = 4 is in
+   front of BG1's low tiles at 3; OBJ 0 = 2 is behind both), "in front" stays 2 (6: between BG1 3 and 7, as mode 1's 7 between 6 and 9).
+ 4 bgfx (water, waves, rows) and vlist: their tiles at 64 bytes with entry numbers (tools/snes/engine/bgfx_data.py, vlist_build.py).
+ 5 The HUD: hud_ / hud2 BG2 drawing off; the original's HUD objects drawn by the sprite pass (obj_sprites.s's skip of slots 85-87 goes).
+ 6 bg_raster: channel 3's TM values without BG2.
+
+6. THE CONVERTER IS GAME CODE (Jeff, 2026-12-02: "B, like obj2")
+ The original's VRAM command streams (VramListRun / VramCommands*) run as converted SA-1 code. Their pattern writes (video memory words of background tiles) go into
+ a background pattern store keyed by the original's tile number, as obj2's ObjVramWriteWord fills sprite cells from the original's address. The stage's graphics
+ banks are disc data read through the MSU-1. At room load (screen off) the SA-1 builds the 8-bit tiles and the CGRAM entries of section 3 from the store, the
+ room's screens and the room's palettes; the water and tile-set effects' writes reach the store the same way and the tiles they touch are rebuilt.
+ Section 4's ROM formats (made by the old tools) give way to this; the room data keeps only what the game code does not make.
+
+ 6.1 What the original's streams do (asm/rondo/system/vram_update.s, read in full):
+  VramListRun (00C5:169): the list at zProduct1/2, Y its place; each entry: a bank byte (0 -> $31 when zIdleFlag bit 0; $28-$2F lowered by $18 unless zIdleFlag bit 0),
+   + zRamBaseBank into MPR5 ($A000), + 1 into MPR6 ($C000); a mode byte (zTemp11: bit 7 set = a counted copy through CopyWordsToVdc with the count byte that follows the
+   pointer; clear = a command stream); the write address (two bytes, kept in zMultiplierLo/Hi); the source pointer (zTemp12, zProduct0); until $FF.
+  The command stream (VramCommandsFetch 00C5:1CD and its entries Next 201, Repeat 20E, Pairs 22B, AddressAdd 247, Address 266), by its command byte n:
+   0 = pairs (count, fixed high byte, count low bytes); 1-$7F = repeat (one word written n times); $80-$FC = n & $7F words copied; $FE = address = kept address +
+   the next two bytes (high byte & $0F unless zTemp11 bit 0); $FD = address and kept address = the next two bytes; $FF end.
+   Every word goes to the write address, which steps on one a word (the VDC's auto-increment).
+ 6.2 Native form: the same routines as SA-1 code; "the write address" is the pattern store's word address; a word at an address of a background tile goes into the
+  store (tile = address >> 4, row = address & 15, the original's planar word), a word of a sprite cell goes to obj2 (ObjVramWriteWord), a word below $1000 is a map word
+  (bg_map). The tile is marked changed; the room build (and, with the screen on, a changed tile's rebuild through the blank's queue) makes its 8-bit SNES tile.
+ 6.3 OPEN, next to analyse (not decided): the streams read the stage's Super RAM banks (zRamBaseBank + n). Which banks each stage's lists read, their size, and how the
+  SA-1 reaches them (MSU-1 reads of the stage's bank images) are to be measured from the original's loads before the store and the reader are written.

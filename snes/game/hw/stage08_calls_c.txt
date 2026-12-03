@@ -1,0 +1,13 @@
+VecSoundCommand: plays the sound or music whose number is in A (the sound driver)
+VecSoundIfOnFirstScreen: plays the sound whose number is in A when the object is on the first screen (the sound driver)
+CopyBlockToVram0D6C: copies the 32 bytes at $C000 + 32 * A (a block of the stage 08 floor picture) to video memory as four rows of four words from the address in zTemp10-11 (not converted)
+MaskVramWords0D6C: reads four rows of video-memory words from the address in zTemp08-09 and writes them back ANDed with the masks of the entry in zTemp0F (the stage 08 floor picture gets eaten away) (not converted)
+MISSING STATE: Stage08PartAngle[128]
+MISSING STATE: Stage08SpeedXHi[128]
+MISSING STATE: Stage08SpeedXLo[128]
+MISSING STATE: Stage08SpeedYHi[128]
+MISSING STATE: Stage08SpeedYLo[128]
+NO ROUTINE (jump-table target the disassembly does not have; name made up): NoRoutine08_B7DE: no routine of the disassembly begins at 70:B7DE (target of MoveThenBySubstate0D5BJumps)
+NO ROUTINE (jump-table target the disassembly does not have; name made up): NoRoutine08_B934: no routine of the disassembly begins at 70:B934 (target of ActByStateUnlessBroken0D5CJumps)
+NO ROUTINE (jump-table target the disassembly does not have; name made up): NoRoutine08_BBE4: no routine of the disassembly begins at 70:BBE4 (target of ActByStateAfterHitCheck0D5CJumps)
+NOTE: Stage08PartAngle is the overlay RAM $B3A3-$B422 and Stage08SpeedYHi/Stage08SpeedYLo are $B3F4-$B573 in the original: the two overlap there; they are separate names here (the routines that use them never run together).

@@ -1,0 +1,4 @@
+VecSoundCommand: plays the sound effect or music cue numbered in A (sound driver)
+BiosCdFade: fades the CD music volume out over the step in A (the secret-room object starts the fade-out as the player arrives)
+CopyEightVramRows0BFF: copies eight runs of eight background-map words inside video memory, the source rows picked by the low bits of A and the destinations turned by its upper bits, so that the tile map follows the scroll (not converted)
+MISSING STATE: Stage07AngleTrail[129]

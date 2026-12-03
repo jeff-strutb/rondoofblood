@@ -1,0 +1,21 @@
+SelectVramWriteAddress: selects the video chip's VRAM write address
+SelectVramReadAddress: selects the video chip's VRAM read address
+SelectVramData: selects the video chip's VRAM data port
+SelectVdcControl: selects the video chip's control register
+ClearVdcControlHigh: zeroes the video chip's control register high byte
+SoundCommand: sends a command (a sound or music number) to the sound driver
+SoundStopAll: stops every sound channel
+FadeAndStopSound: fades the music out and stops it
+StopSound: stops the music
+AdpcmLoad: loads a speech/effect sample into ADPCM memory from the disc
+AdpcmPlayFromDisc: plays a sample straight from the disc as ADPCM
+CdPlayAgain: starts the current CD audio track again
+CdPlayRepeat: plays a CD audio track repeating
+CdPlayOnce: plays a CD audio track once
+BackupRead: reads the save data from the backup memory
+BackupWrite: writes the save data to the backup memory
+BackupFormat: formats the backup memory
+ResetGameState: starts the game state over from nothing (display off, colours black, game RAM zero) (not converted, see hw/video.txt)
+ClearScreenState: blanks the screen for a new scene (not converted, see hw/video.txt)
+KernelStart: the kernel's start-up (the boot code)
+DrawTileScript: draws one of the stage's tile scripts into the background (converted in tile_script.s; it ends in the VRAM writers)

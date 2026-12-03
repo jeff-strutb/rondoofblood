@@ -1,0 +1,2 @@
+VecSoundCommand: plays a sound effect or music cue numbered in A on the sound driver (the objects' hit, break, throw and landing sounds)
+VecDrawTileScript: queues an object's tile script to be drawn into the background at the next frame (a hit piece's picture, as scenery)

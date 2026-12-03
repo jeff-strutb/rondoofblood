@@ -1,0 +1,3 @@
+BiosAdStop: stops the ADPCM sound that is playing (the platform pair's rumble, started with sound $AB)
+VecSoundCommand: plays the sound effect or music cue numbered in A (sound driver)
+VecStartListChannelKind2: starts a sound list (list number in A) on a list channel (channel in X), which the sound driver plays

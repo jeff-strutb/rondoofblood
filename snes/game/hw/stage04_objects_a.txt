@@ -1,0 +1,4 @@
+VecStopSound: stops the sound that is playing (sound driver)
+VecSoundCommand: plays the sound effect or music numbered in A (sound driver)
+VecDrawTileScript: queues an object's tile script to be drawn into the background at the next frame (video)
+BiosCdFade: fades the CD music out over the time in A (CD audio)

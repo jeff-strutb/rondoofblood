@@ -1,0 +1,1 @@
+BiosCdFade: fades the CD music volume out over the step in A (the ending pieces silence the music as they arrive)

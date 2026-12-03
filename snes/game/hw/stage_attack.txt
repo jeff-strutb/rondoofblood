@@ -1,0 +1,2 @@
+StageClearVramRowsOn: clears rows of the background map in video memory (the stage's ending wipe) (not converted)
+BiosCdFade: fades the CD music out when a door with a boss-room argument opens

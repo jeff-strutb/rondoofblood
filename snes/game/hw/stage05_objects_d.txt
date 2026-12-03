@@ -1,0 +1,3 @@
+VecSoundCommand: plays the sound effect or music cue numbered in A (sound driver)
+VecStartListChannelKind2: starts a sound list (list number in A) on a list channel (channel in X), which the sound driver plays
+DissolveWords093F (not converted): erodes the background in the video memory: of $40 words from the address in zBiosCl/zBiosCh it ANDs every word whose index low bits equal zTemp00 with the mask in zTemp01-02 (the dissolve of the boss's hall; reads and writes the video chip)

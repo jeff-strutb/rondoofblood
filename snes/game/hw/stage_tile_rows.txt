@@ -1,0 +1,2 @@
+BlendStageTileRows: writes five tile colour values into the VRAM words of one tile-row step of the stage, from one row (or two blended rows) of StageTileRows (not converted: it reads and writes the video chip's VRAM; the converted routines of stage_tile_rows.s and stage_tick.s call it)
+SetStageTileVramAddress: points the video chip's VRAM address at the step's word (CALLed by BlendStageTileRows)

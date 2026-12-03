@@ -95,13 +95,13 @@ def converted():
                        "free_dropped": set(), "pointers": []}
                 out[m.group(1)] = cur
                 continue
-            m = re.match(r";\s*@proof\s+(pointer|free|free-dropped|replaces)\s+(.*)", ln)
+            m = re.match(r";\s*@proof\s+(pointer|pointer-part|free|free-dropped|replaces)\s+(.*)", ln)
             if m and cur is not None:
                 words = m.group(2).split(":")[0].split()
                 if m.group(1) == "replaces":
                     replaced.update(words)
-                elif m.group(1) == "pointer":
-                    cur["pointers"].append((words[0], words[1]))
+                elif m.group(1) in ("pointer", "pointer-part"):
+                    cur["pointers"].append((words[0], words[1], m.group(1) == "pointer-part"))
                 elif m.group(1) == "free":
                     cur["free"].update(words)
                 else:
@@ -154,7 +154,7 @@ def main():
         f.write("; Made by tools/snes/logic/prove.py: every converted routine, in its order. Do not edit.\n")
         f.write("".join(f".import {n}\n" for n in names))
         f.write("ProofRoutines:\n" + "".join(f"    .addr {n}\n" for n in names))
-    for tool in (["tools/snes/logic/statemap.py"], ["tools/snes/logic/gamedata.py"], ["tools/snes/logic/terraindata.py"],
+    for tool in (["tools/snes/logic/statemap.py"], ["tools/snes/logic/gamedata.py"], ["tools/snes/logic/batch1data.py"], ["tools/snes/logic/terraindata.py"],
                  ["tools/snes/build.py", "--proof"]):
         r = subprocess.run([sys.executable, os.path.join(TOP, tool[0])] + tool[1:], capture_output=True, text=True)
         if r.returncode:
@@ -201,11 +201,11 @@ def main():
     for name, ridx, cs in jobs:
         info = conv[name]
         ptrs = []
-        for word, label in info["pointers"] + [(statemap_name(o), lb) for o, lb in smap.pointers]:
+        for word, label, part in info["pointers"] + [(statemap_name(o), lb, False) for o, lb in smap.pointers]:
             o, a = native_word(word)
             lo, hi = ptr_ranges[label]
-            if (o, a, lo, hi, lab[label], label) not in ptrs:
-                ptrs.append((o, a, lo, hi, lab[label], label))
+            if (o, a, lo, hi, lab[label], label, part) not in ptrs:
+                ptrs.append((o, a, lo, hi, lab[label], label, part))
         for c in cs:
             fail = []
             # every byte the call wrote must be placed by the map, unless only a pending call wrote it (its writes
@@ -219,11 +219,21 @@ def main():
                 im = {a: filler(a) for a in list(range(IRAM_LO, IRAM_HI)) + list(range(BW_LO, BW_HI))}
                 for o, a in smap.native.items():
                     im[a] = ram[o]
-                for o, a, lo, hi, base, label in ptrs:
+                whole = set()
+                for o, a, lo, hi, base, label, part in ptrs:
                     v = ram[o] | ram[o + 1] << 8
                     if v in ptr_values[label]:     # a value the table holds: a pointer the routines gave it
                         v = base + v - lo
                         im[a], im[a + 1] = v & 0xFF, v >> 8
+                        whole.add(o)
+                for o, a, lo, hi, base, label, part in ptrs:
+                    if part and o not in whole:    # `@proof pointer-part`: a pointer of which a call left one byte
+                        for w in ptr_values[label]:
+                            n = base + w - lo
+                            if ram[o] == w & 0xFF:
+                                im[a] = n & 0xFF
+                            if ram[o + 1] == w >> 8:
+                                im[a + 1] = n >> 8
                 return im
             entry, expect = image(c.ram_in), image(c.ram_out)
             # the stubs, in the order the calls were made; a pending call's own calls are part of it
@@ -233,7 +243,7 @@ def main():
                     if sc["depth"] > skip_depth:
                         continue
                     skip_depth = None
-                bank = c.mpr[sc["target"] >> 13]
+                bank = sc["phys"] >> 13               # the bank the call went to (a call may map banks before it)
                 tname = by_addr.get((bank, sc["target"]))
                 tname = alias.get(tname, tname)
                 if tname in replaced:
@@ -256,15 +266,23 @@ def main():
                             continue
                         o = phys & 0x1FFF
                         stub_written.add(o)
-                        if o in STACK_PAGE or o in smap.none:
+                        if o in STACK_PAGE or (o in smap.none and o not in smap.native):   # a byte the map also places is state
                             continue
                         if o not in smap.native:
                             fail.append(f"{tname} writes ${0x2000 + o:04X}, which the map does not place")
                             continue
-                        ws.append((smap.native[o], v))
+                        ws.append((o, v))
+                    last = {o: i for i, (o, v) in enumerate(ws)}
+                    for o, a, lo, hi, base, label, part in ptrs:     # a pointer word the call left whole, with a value the
+                        if o in last and o + 1 in last:              # table holds, is replayed as its native address, as the
+                            v = ws[last[o]][1] | ws[last[o + 1]][1] << 8     # expected state holds it
+                            if v in ptr_values[label]:
+                                v = base + v - lo
+                                ws[last[o]], ws[last[o + 1]] = (o, v & 0xFF), (o + 1, v >> 8)
+                    ws = [(smap.native[o], v) for o, v in ws]
                     if sc["out"]["pc"] != (sc["in"]["pc"] if False else sc["out"]["pc"]):
                         pass
-                    queue += bytes([pend.index(tname) + 1, len(ws)])
+                    queue += bytes([pend.index(tname) + 1]) + struct.pack("<H", len(ws))
                     for a, v in ws:
                         queue += struct.pack("<HB", a, v)
                     queue += bytes([sc["out"]["a"], sc["out"]["x"], sc["out"]["y"], regs_p(sc["out"]["p"])])
@@ -285,7 +303,7 @@ def main():
             bw = bytes(entry[a] for a in range(BW_LO, BW_HI))
             mail = bytearray(16)
             mail[0] = 1
-            mail[1] = names.index(name)
+            mail[6], mail[7] = names.index(name) & 0xFF, names.index(name) >> 8     # a word: more than 255 routines
             mail[2], mail[3], mail[4], mail[5] = c.entry["a"], c.entry["x"], c.entry["y"], regs_p(c.entry["p"])
             blocks = [(2, 0, iram), (1, BW_LO - 0x6000, bw), (1, QUEUE, bytes(queue)), (1, MAIL, bytes(mail))]
             if not records:                     # the port's terrain copies (snes/game/terrain.s), laid once

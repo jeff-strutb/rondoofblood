@@ -1,0 +1,3 @@
+VecSoundCommand: SoundCommand (through its overlay vector): gives the sound driver a command: a sound effect or music track to play, or $FF to stop.
+BlendStageRowsOfPlayer: Maps the stage's banks and blends the stage's two colour rows the score bytes name (the colour chip's palette), for the score and hearts shown.
+GiveExtraLife: Plays sound $52, adds one to the stock of lives (decimal, at most 99) and shows it with the stock blend (sound driver and the colour chip).

@@ -1,0 +1,1 @@
+IplStart: the disc's loader: checks the card's signature, reads the graphics data, ADPCM and program from the disc into the mapped banks and jumps to the program (not converted)

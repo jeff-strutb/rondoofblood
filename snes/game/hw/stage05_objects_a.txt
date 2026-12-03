@@ -1,0 +1,7 @@
+VecSoundCommand: plays the sound effect or music numbered in A (sound driver)
+VecDrawTileScript: queues an object's tile script to be drawn into the background at the next frame (video)
+ReadVramWord093A: HARDWARE HALF of BreakableWallBroken093A and CrumbleColumnByTile093A, split out of them (not converted): reads the background tile word at the video memory address A (low), Y (high); A its low byte, Y its high byte; the game asks whether the wall's or the column's tile is still drawn beneath it
+ReadVramNextWord093A: HARDWARE HALF of BreakableWallBroken093A (not converted): the background tile word after the one ReadVramWord093A read; A its low byte, Y its high byte
+ClearBannerArea093A: (not converted) clears the banner's text area in video memory before the banner's text is written
+WriteBannerGlyph093A: (not converted) writes the card-font glyph of the Shift-JIS pair at (zTemp00), shifted three pixels with its shadow, into the banner's place in video memory
+CopyWaveColumns093A: (not converted) copies twelve eight-word runs of the wave backdrop between video memory addresses, turning the backdrop's wave by the phase in A

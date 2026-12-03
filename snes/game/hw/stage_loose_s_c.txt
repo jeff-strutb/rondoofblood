@@ -1,0 +1,9 @@
+DrawColumnCell0ECB: draws a column of ripple tiles into the video memory (Stage 09's water) (not converted)
+ClearBannerArea0ECC: clears the banner area of the background map in video memory before a message is typed (Stage 09)
+VecDrawTileScript: draws a script of background tiles into the video memory (a hit tile piece's picture)
+VecSoundCommand: plays a sound effect on the sound driver (bounces, the message's typing sound)
+MISSING STATE: RunRipple0ECBColumns[24]
+MISSING STATE: RunRipple0ECBColumnsB[24]
+MISSING STATE: RunRippleB0ECBColumns[20]
+MISSING STATE: RunRippleB0ECBColumnsB[20]
+DrawGlyph0ECC: draws one typed character of the message into the banner area of the background (video memory); its text pointer in zTemp00-01 points into this file's ShowMessage0ECCStrings

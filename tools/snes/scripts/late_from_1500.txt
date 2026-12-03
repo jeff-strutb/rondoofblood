@@ -1,0 +1,7 @@
+loadstate /Users/jeffreywilbur/projects/strutb/rondoofblood/build/snes/states/f01775.state
+sa1trace on
+run 1
+sa1trace t1776
+sa1trace on
+run 1
+sa1trace t1777

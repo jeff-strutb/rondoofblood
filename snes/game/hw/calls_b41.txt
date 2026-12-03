@@ -1,0 +1,8 @@
+VecSoundCommand: sends a sound or music command (A) to the sound driver: a sound effect, a music cue or a fade
+VramReadByArg161E: points the video chip's read address at the map cell of the column's start argument, so the game can see whether the column is drawn
+VramWriteByArg161E: points the video chip's write address at the map cell of the next row of the column being drawn
+VdcReadData: reads the video chip's data port (a map cell): A its low byte, Y its high byte, X kept (the half of DrawColumnWhenReady161E that tests whether the cell is already the finished tile $13)
+VdcWriteDataLow: writes A to the video data port's low byte (a tile cell of the column being drawn); X, Y kept
+VdcWriteDataHigh: writes A to the video data port's high byte, completing the cell (DrawColumnWhenReady161E gives $B1, the cells' palette and tile page); X, Y kept
+MISSING STATE: TurnThenTrail101ETrail[128]   ; overlay 101E's work bytes at 71:C7FC: the leader's aiming angles, written by TurnThenTrail101E, read by the followers
+MISSING STATE: AimTrailThenSteer12DCTrail[240]   ; overlay 12DC's work bytes at 70:BA41: the leader's aiming angles, written by AimTrailThenSteer12DC, read by the followers

@@ -21,11 +21,17 @@ import re
 import sys
 
 TOP = os.path.normpath(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", ".."))
-MAP = os.path.join(TOP, "snes", "game", "state.map")
+GAME_DIR = os.path.join(TOP, "snes", "game")
+MAP = os.path.join(GAME_DIR, "state.map")
 RAM = os.path.join(TOP, "asm", "rondo", "include", "ram.inc")
 GEN = os.path.join(TOP, "build", "snes", "logic", "gen")
 STATE_REGIONS = ((0x3000, 0x3700), (0x6100, 0x8000))     # internal RAM below the stack; BW-RAM past its first page
+XRAM = (0x420000, 0x440000)                              # BW-RAM banks $42-$43, 24-bit addressed, for RAM outside base RAM
 STACK_PAGE = range(0x100, 0x200)                         # the original's stack page, as base RAM offsets
+
+
+def kind_is_nbyte(ln):
+    return len(ln) > 3 and ln[2].startswith("nbyte")
 
 
 def ram_names():
@@ -88,6 +94,9 @@ class Map:
         self.original = {}
         self.word_of = {}           # base RAM offset -> (line name, element) for bytes of word lines
         self.none = set()           # base RAM offsets that are the PC Engine's own, not state on the SNES
+        self.outside = []           # (name, 24-bit address, bytes, original bank, original address): RAM outside base RAM
+        self.nbytes, self.nlines = {}, []      # native-only bytes (pointer banks): address -> name; (name, address, count)
+        self.aliases = []           # (name, source token): a name for bytes another line places
         self.pointers = []          # (base RAM offset of a word, the table's label) compared as pointers
         seen = set()
         for path, n, ln in [(p, n, ln) for p in paths for n, ln in enumerate(open(p), 1)]:
@@ -98,10 +107,43 @@ class Map:
                 for tok in ln[3:]:
                     self.none.add(orig(tok))
                 continue
+            if ln[1] == "-" and ln[2] == "alias":        # a second name for bytes placed elsewhere: "NAME - alias SRC", SRC = $base-RAM-address or Name[+n]
+                if ln[0] in seen:
+                    raise ValueError(f"{os.path.relpath(path, TOP)}:{n}: {ln[0]} is named twice")
+                seen.add(ln[0])
+                self.aliases.append((ln[0], ln[3]))
+                continue
             if ln[1] == "-" and ln[2] == "pointer":      # a word compared through a table's address translation
                 self.pointers.append((orig(ln[0]), ln[3]))
                 continue
             name, addr, kind, origs = ln[0], int(ln[1].lstrip("$"), 16), ln[2], ln[3:]
+            if kind_is_nbyte(ln):                       # native-only bytes with no original: "NAME $addr nbyte[N] -"
+                mn = re.match(r"nbyte(?:\[(\d+)\])?$", ln[2])
+                cnt = int(mn.group(1) or 1)
+                a0 = int(ln[1].lstrip("$"), 16)
+                for k in range(cnt):
+                    if a0 + k in self.original or a0 + k in self.nbytes or not any(lo <= a0 + k < hi for lo, hi in STATE_REGIONS):
+                        raise ValueError(f"{os.path.relpath(path, TOP)}:{n}: ${a0 + k:04X} is taken or outside the state regions")
+                    self.nbytes[a0 + k] = ln[0]
+                if ln[0] in seen:
+                    raise ValueError(f"{os.path.relpath(path, TOP)}:{n}: {ln[0]} is named twice")
+                seen.add(ln[0])
+                self.nlines.append((ln[0], a0, cnt))
+                continue
+            mx = re.match(r"xbyte(?:\[(\d+)\])?$", kind)
+            if mx:                                      # RAM outside base RAM: "NAME $42xxxx xbyte[N] BANK:ADDRESS"
+                bank, oaddr = (int(t, 16) for t in origs[0].split(":"))
+                cnt = int(mx.group(1) or 1)
+                if not (XRAM[0] <= addr and addr + cnt <= XRAM[1]):
+                    raise ValueError(f"{os.path.relpath(path, TOP)}:{n}: ${addr:06X} is outside the extended RAM {XRAM}")
+                for o2, a2, c2, *_ in self.outside:
+                    if addr < a2 + c2 and a2 < addr + cnt:
+                        raise ValueError(f"{os.path.relpath(path, TOP)}:{n}: extended RAM ${addr:06X} overlaps")
+                if name in seen:
+                    raise ValueError(f"{os.path.relpath(path, TOP)}:{n}: {name} is named twice")
+                seen.add(name)
+                self.outside.append((name, addr, cnt, bank, oaddr, 'alias' in origs[1:]))
+                continue
             m = re.match(r"(byte|word)(?:\[(\d+)\])?$", kind)
             if not m or not origs:
                 raise ValueError(f"{os.path.relpath(path, TOP)}:{n}: cannot read the line")
@@ -144,19 +186,73 @@ class Map:
         own = {ln[0] for ln in self.lines}
         for name, addr, kind, count, origs, size in self.lines:
             out.append(f"{name:24} = ${addr:04X}     ; {kind}{f'[{count}]' if count > 1 else ''}: {' '.join(origs)}\n")
+        for name, a0, cnt in self.nlines:
+            out.append(f"{name:24} = ${a0:04X}     ; nbyte[{cnt}]: native only, a pointer's bank byte\n")
+            own.add(name)
+        own |= {x[0] for x in self.outside}
+        for name, addr, cnt, bank, oaddr, _al in self.outside:
+            out.append(f"{name:24} = ${addr:06X}   ; {cnt} bytes of bank ${bank:02X} ${oaddr:04X}\n")
+        addr_of = {ln[0]: ln[1] for ln in self.lines}
+        addr_of.update({n: a0 for n, a0, c in self.nlines})
+        addr_of.update({x[0]: x[1] for x in self.outside})
+        for name, o in self.aliases:
+            mm = re.match(r"(\$[0-9A-Fa-f]+|\w+)(?:\+(\d+))?$", o)
+            if mm.group(1).startswith("$") or mm.group(1) in names:
+                base = int(mm.group(1)[1:], 16) if mm.group(1).startswith("$") else names[mm.group(1)]
+                off = base + int(mm.group(2) or 0) - 0x2000
+                if off not in self.native:
+                    raise ValueError(f"alias {name}: base RAM ${base:04X} is not placed")
+                tgt = self.native[off]
+            elif mm.group(1) in addr_of:
+                tgt = addr_of[mm.group(1)] + int(mm.group(2) or 0)
+            else:
+                raise ValueError(f"alias {name}: {o} is not a placed name")
+            out.append(f"{name:24} = ${tgt:0{6 if tgt > 0xFFFF else 4}X}     ; alias of {o}\n")
+            own.add(name)
+            addr_of[name] = tgt
         for name, a in sorted(names.items(), key=lambda kv: (kv[1], kv[0])):
+            for xn, xa, xc, xb, xo, xal in self.outside:
+                if xal and name not in own and xo <= a < xo + xc and a >= 0x4000:
+                    out.append(f"{name:24} = ${xa + a - xo:06X}   ; ram.inc's ${a:04X}, inside {xn}\n")
+                    own.add(name)
             o = a - 0x2000
             if name in own or o not in self.native or o in self.word_of:
                 continue
             out.append(f"{name:24} = ${self.native[o]:04X}     ; ram.inc's ${a:04X}, the same bytes\n")
+        out.append('.include "clearblocks.inc"      ; the block clears by the original\'s addresses (tools/snes/logic/gamegen.py)\n')
         return "".join(out)
+
+
+def write_atomic(path, text):
+    tmp = f"{path}.{os.getpid()}.tmp"
+    with open(tmp, "w") as f:
+        f.write(text)
+    os.replace(tmp, path)
+
+
+def state_stale():
+    """True when state.inc is missing or older than ram.inc, a map fragment or this tool."""
+    inc = os.path.join(GEN, "state.inc")
+    if not os.path.exists(inc):
+        return True
+    t = os.path.getmtime(inc)
+    return any(os.path.getmtime(p) > t for p in map_files() + [RAM, os.path.abspath(__file__)])
+
+
+def make_state():
+    m = Map()
+    os.makedirs(GEN, exist_ok=True)
+    if not os.path.exists(os.path.join(GEN, "clearblocks.inc")):
+        write_atomic(os.path.join(GEN, "clearblocks.inc"), "; written by gamegen.py\n")
+    write_atomic(os.path.join(GEN, "state.inc"), m.include())
 
 
 def main():
     m = Map()
     os.makedirs(GEN, exist_ok=True)
-    with open(os.path.join(GEN, "state.inc"), "w") as f:
-        f.write(m.include())
+    if not os.path.exists(os.path.join(GEN, "clearblocks.inc")):
+        write_atomic(os.path.join(GEN, "clearblocks.inc"), "; written by gamegen.py\n")
+    write_atomic(os.path.join(GEN, "state.inc"), m.include())
     names, _ = pending()
     with open(os.path.join(GEN, "pending_all.inc"), "w") as f:
         f.write("; Made by tools/snes/logic/statemap.py: pending.inc, then every pending.d/*.inc. Do not edit.\n"

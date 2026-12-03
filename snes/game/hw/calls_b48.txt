@@ -1,0 +1,5 @@
+VecSoundCommand: sends a sound or music command (A) to the sound driver: a sound effect, a music cue or a fade
+MapOverlayBank7: maps the stage overlay's bank 7 into the CPU's address window (bank mapping)
+ScrollStepInBanks13EE: maps bank 8's pair, then the stage's own pair, into MPR5 and MPR6 around the object stream's step (the bank mapping is hardware: not converted; the call VecStreamScrollStep is kept)
+StepThenBank8_13EE: the bank mapping of bank 8's pair before it goes to the objects' overlay entry (not converted; the jump is kept)
+LoadLevelStream13EE: the bank mapping of bank 8's pair and the stage's own pair around the stream walk (not converted; the calls are kept)

@@ -27,7 +27,7 @@
 .export LoadPackedPalette, LoadPackedPaletteB, LoadPackedPaletteC, LoadPackedPalette14E1, LoadPackedPalette1531
 .export BiosExColorcmd, TitleCycleColours
 .export FrameEffectStep, BgPalSetVideoOverlay, BgPalSetEffectStep
-.export BgPalRoomEnter, BgPalMapSet, BgPalMapIdentity, BgPalMapPalettes, BgPalHudInit, BgPalHudOff, BgPalFlush
+.export BgPalRoomEnter, BgPalMapSet, BgPalMapIdentity, BgPalMapPalettes, BgPalHudInit, BgPalHudOff, BgPalHudExtra, BgPalFlush
 
 .segment "CODE"
 .a8
@@ -146,9 +146,16 @@ m_wr:
 ; The colour at (zTemp02) (a SNES word, read through the data bank the caller left) shaded by the three tables BgPalShR/G/B that ColourShadeBlock made: A and zTemp0A/0B the
 ; shaded colour. The tables are indexed by twice the channel value, so each channel is one shift or two, a mask and one load; bit 15 of the source goes unused as in MAPWORD
 ; (green and blue masks leave it out, red takes bits 0-4). Clobbers X, zTemp0C/0D. 16-bit registers.
+; A load with no shade (ColourLoadBlock: bit 15 of zTemp06/07 set for the block) takes the colour as it is, bit 15 cleared: what the identity tables gave, R | G << 5 | B << 10,
+; without the three lookups (X and zTemp0C/0D then untouched).
 .macro SHADE
     lda (<zTemp02)
-    sta <zTemp0C
+    bit <zTemp06
+    bpl :+
+    and #$7FFF
+    sta <zTemp0A                    ; no shade: the colour itself
+    bra :++
+:   sta <zTemp0C
     asl a
     and #$003E
     tax
@@ -172,6 +179,7 @@ m_wr:
     lda f:BgPalShB,x
     ora <zTemp0A
     sta <zTemp0A                    ; + blue
+:
 .endmacro
 
 ; ================================================================================================================================
@@ -364,31 +372,12 @@ ColourLoadBlock:
     pha
     lda <zTemp10
     pha
+    lda <zTemp06                    ; kept for the caller: within the block zTemp06/07 is SHADE's mode (bit 15: no shade)
+    pha
     cpy #$0001
     bne @shtab
-    ldx #$0000
-    lda #$0000
-@idl:
-    sta f:BgPalShR,x
-    pha
-    asl a
-    asl a
-    asl a
-    asl a
-    asl a
-    sta f:BgPalShG,x
-    asl a
-    asl a
-    asl a
-    asl a
-    asl a
-    sta f:BgPalShB,x
-    pla
-    inc a
-    inx
-    inx
-    cpx #$0040
-    bcc @idl
+    lda #$8000                      ; no shade: SHADE takes each colour as it is, no tables
+    sta <zTemp06
     bra @places
 @shtab:
     ; the three tables of the row zTemp06 & 7 of ShadeTab (the pointer in zTemp0C-0E: a long pointer, so the 8-bit values read with Y and the words go out with X)
@@ -427,6 +416,7 @@ ColourLoadBlock:
     inx
     cpx #$0040
     bcc @tab
+    stz <zTemp06                    ; the tables made (zTemp06 read above): SHADE shades through them
 @places:
     ; what the places are, decided once (the state PalPut reads)
     lda f:BgPalMenuOn
@@ -518,6 +508,8 @@ ColourLoadBlock:
 @done:
     lda <zTemp0A
     sta f:BgPalS
+    pla
+    sta <zTemp06                    ; the caller's zTemp06/07
     pla
     sta <zTemp10
     pla
@@ -1474,6 +1466,44 @@ MapRelay:
     bne @e
     rts
 
+.if MODE3
+; MODE3 (MODE3_NOTES.txt sections 3-4): a colour of the original is one token and a token one CGRAM entry, so every list of the palette map holds one place,
+; the entry 0-255. BgPalMap is then 256 words by the original's entry: the CGRAM entry, $FFFF not drawn (M = 0, X = 0).
+MapBuild:
+.a16
+.i16
+    lda #$0000
+    sta f:BgPalLoop2            ; the entry
+@e:
+    lda f:BgPalLoop2
+    asl a
+    tay
+    lda [<zTemp00],y            ; the list's offset
+    beq @none
+    tay
+    lda [<zTemp00],y
+    and #$00FF                  ; places in the list (1)
+    beq @none
+    iny
+    lda [<zTemp00],y
+    and #$00FF                  ; its place: the CGRAM entry
+    bra @put
+@none:
+    lda #$FFFF
+@put:
+    pha
+    lda f:BgPalLoop2
+    asl a
+    tax
+    pla
+    sta f:BgPalMap,x
+    lda f:BgPalLoop2
+    inc a
+    sta f:BgPalLoop2
+    cmp #$0100
+    bcc @e
+    rts
+.else
 ; Makes BgPalMap from the palette map at the address in zTemp00-02 (M = 0, X = 0). A place in a SNES palette of 8 or more (a room the converter packed into
 ; more palettes than the PPU has) is left out; a list kept to one place is stored in the index itself, to several in a record.
 MapBuild:
@@ -1609,6 +1639,7 @@ MapBuild:
     rep #$20
 .a16
     rts
+.endif
 
 ; WHAT IT DOES: The stage's HUD (BG2) shows sprite colours of the game on a BG palette of its own (hud_: palette 7): copies the table built from hud.json
 ; (bg_pal_hud.inc: a count, then pairs of the sprite colour number P * 16 + E and the CGRAM colour number it is shown at) to BgPalHud, and puts the game's sprite
@@ -1635,10 +1666,31 @@ BgPalHudInit:
 .a8
     lda f:BgPalHudTab
     sta f:BgPalHudN
+    sta f:BgPalHudCore
     rep #$20
 .a16
     jsr HudApply
     LEAVE8
+    rts
+
+; WHAT IT DOES: hud2_NOTES NEEDS 6 (b): the HUD's other palettes take part in the colour effects as palette 7 does. Hud2 has written its pairs (the gauge's and the
+; item box's: the game's sprite colour each of their CGRAM colours shows) into BgPalHud after the core's and their count in A: BgPalHudN becomes the core's
+; count plus A, and every pair's colour is put from the game's sprite colours as they stand (a fade or flash already under way included). From then on every
+; write to one of those sprite colours (the fades and flashes write them) reaches these palettes too, as for palette 7.
+; Entry: A (8-bit) hud2's pairs. Exit: A, X, Y and every flag kept.
+BgPalHudExtra:
+.a8
+.i8
+    php
+    pha
+    clc
+    adc f:BgPalHudCore
+    sta f:BgPalHudN
+    ENTER16
+    jsr HudApply
+    LEAVE8
+    pla
+    plp
     rts
 
 ; WHAT IT DOES: The HUD is not shown (a scene): writes to sprite colours no longer go to a BG palette.
@@ -1820,6 +1872,13 @@ BgMapFirst:
     beq @identity
     cmp #$0002
     beq @palettes
+.if MODE3
+    tya
+    asl a
+    tax
+    lda f:BgPalMap,x            ; MODE3: the CGRAM entry, $FFFF not drawn (MapBuild)
+    rts
+.else
     tya
     tax
     lda f:BgPalMap,x
@@ -1828,6 +1887,7 @@ BgMapFirst:
     cmp #$0080
     bcs @multi
     rts
+.endif
 @identity:
     cpy #$0080
     bcs @none
@@ -1934,6 +1994,15 @@ BgMapPut:
     beq @identity
     cmp #$0002
     beq @palettes
+.if MODE3
+    tya
+    asl a
+    tax
+    lda f:BgPalMap,x            ; MODE3: the CGRAM entry, $FFFF not drawn (MapBuild)
+    cmp #$FFFF
+    beq @out
+    jmp PutBgCg
+.else
     tya
     tax
     lda f:BgPalMap,x
@@ -1942,6 +2011,7 @@ BgMapPut:
     cmp #$0080
     bcs @multi
     jmp PutBgCg
+.endif
 @identity:
     cpy #$0080
     bcs @out

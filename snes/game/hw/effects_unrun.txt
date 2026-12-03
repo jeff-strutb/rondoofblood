@@ -1,0 +1,9 @@
+
+Tables of the overlays the routines read by name (their addresses are the overlay's own RAM/ROM; the disc image has no copy of
+these unreachable overlays, so none is built here): MISSING DATA, to be declared where the overlay's data is placed:
+  EndingFadeNegativeListsA
+  EndingFadeNegativeListsB
+  EndingFadeNegativeListsC
+  EndingFadeNegativeListsD
+
+MISSING STATE: OverlayEffectFadeLists[1]   (word, pointer to the table of the kind 2 lists; read as two bytes, the overlay's pointer words)

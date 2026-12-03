@@ -1,0 +1,1 @@
+(no hardware: LoadStageEntry reads the stage program's record table and writes the scroll state and the player's slot only)

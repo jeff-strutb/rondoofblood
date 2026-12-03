@@ -1,0 +1,1 @@
+MapStageBankPair: the original's inline CLC / ADC zRamBaseBank / TAM #$20 / INC A / TAM #$40 in every StageScrollStep: A the offset above the RAM base bank; maps that bank at $A000 (window 5) and the next at $C000 (window 6), so the stream's tables and code can be read (bank mapping; the original has no routine of this name)

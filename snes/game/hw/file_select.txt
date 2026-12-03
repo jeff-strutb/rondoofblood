@@ -1,0 +1,22 @@
+ClearVramBlockWipe: blanks 1024 words of the video memory from the video address in zTemp08/09 (the file select scene's text area); A, X, Y kept
+WriteGlyphRows: writes eight rows of a glyph's tile from StageMaskBuffer (offset X) to the video memory (not converted)
+DrawSelectedFileDigit: draws the number of the selected file as a digit tile on the file screen (not converted)
+DrawCursorRowDigit: draws the number of the cursor's row as a digit tile on the file screen (not converted)
+OverlayGlyphPass: one pass of the glyph draw: overlays the glyph buffer's low bytes on the tiles already in the video memory, then shifts the buffer one pixel right (not converted)
+OverlayGlyphRows: overlays the glyph buffer on the tile rows of an object's glyph in the video memory, low bytes then high bytes (not converted)
+OrBufferIntoVramLow: merges the glyph buffer into the low bytes of video memory words from the read address on (not converted)
+OverlayGlyphPassBoth: as OverlayGlyphPass with both bytes of each row overlaid (not converted)
+OverlayGlyphRowsBoth: as OverlayGlyphRows with both bytes of each row overlaid (not converted)
+SetGlyphVramPlace: points the video chip's read and write addresses at a glyph's place (not converted)
+DrawSlotName: writes the eight characters of a save slot's name to its row of the file menu (not converted)
+DrawSlotPercent: writes a save slot's completion (SlotCompletionPercent) as digits to its row of the file menu (not converted)
+BlankTextRow: blanks a row of eight tiles of the menu's text (not converted)
+RecolorTextRun: gives a run of the menu's text a palette by rewriting the tiles' palette bits in the video memory (not converted)
+DrawSlotDetails: writes the chosen slot's continues, face and score digits to the file menu (not converted)
+WriteHexByteTiles: writes a byte as two hex digit tiles to the screen (not converted)
+WriteLowDigitTile: writes the low nibble of A as a digit tile (not converted)
+WriteDigitTile: writes one digit tile to the screen (not converted)
+DrawSlotContinuesAndFace: writes the chosen slot's continues digits and its face tiles to the file menu (not converted)
+VecClearObject, VecApplyVelocity, VecNextRandom, VecStartScriptSlotKind2: kernel routines of other files (CALL)
+MISSING STATE: MenuBlocked[1]
+MISSING STATE: PadRepeat[8]

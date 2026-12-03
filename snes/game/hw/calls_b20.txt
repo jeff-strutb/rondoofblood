@@ -1,0 +1,4 @@
+BiosCdFade: fades the CD music out (the step in A)
+VecSoundCommand: plays the sound effect or music cue numbered in A (sound driver)
+MISSING STATE: ExitDoorFlags26EF[1]
+MISSING STATE: OverlayRamC7FC[240]

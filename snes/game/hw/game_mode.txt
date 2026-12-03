@@ -1,0 +1,16 @@
+WaitVblankDisplayOff: waits for the frame's end and switches the display off, so the next screen can be loaded
+BiosExScrSiz: sets the screen size (the card's ex_scrsiz)
+BiosCdFade: fades the CD audio out
+VecBackupRead: reads the game's saved-progress file into the save buffer
+VecBackupWrite: writes the saved-progress file back from the save buffer
+VecSoundCommand: sends a command to the sound driver
+VecSoundStopAll: stops every sound
+LoadSceneScript: loads a scene's code and data from the disc and runs its overlay setup
+AdpcmLoad: loads a sound's samples from the disc into ADPCM memory
+AdpcmLoadFixed: loads the fixed block of ADPCM samples from the disc
+OverlayEntry0: entry 0 of the overlay mapped at $8000 (the frame of the current mode's overlay); which overlay is a loader decision, not made here
+OverlayEntry1: entry 1 of the mapped overlay (the logo's frame)
+OverlayEntry2: entry 2 of the mapped overlay (the title's frame)
+OverlayEntry3: entry 3 of the mapped overlay (the title's other frame)
+OverlayTerrainLookup: the mapped overlay's fifth entry at $800C (the menu overlay's frame, in mode 4)
+ModeDead's TAM: maps the menu overlay's bank at the start of mode 7 (bank mapping, not converted; the call to OverlayEntry0 stands for the mapped overlay)

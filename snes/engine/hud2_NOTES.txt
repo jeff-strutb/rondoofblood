@@ -1,0 +1,121 @@
+hud2_ subsystem notes: the rest of the HUD on BG2 (boss gauge, item box, the gauge's erase) and the analysis of the in-stage drawing halves.
+Files: snes/engine/hud2_frame.s, tools/snes/engine/hud2_build.py (output build/snes/engine/hud2/: hud2_data.inc, hud2.json, stages.txt). hud2_frame.s assembles
+(ca65 --cpu 65816 -U, private driver build/snes/engine/hud2/drv_frame.s with call.inc in front; includes snes/engine, snes/include, build/snes/logic/gen, snes/game).
+
+==================================================================================================================
+1. WHAT IS DONE
+==================================================================================================================
+Entry points (SA-1, CONVENTIONS entry/exit, `CALL`): Hud2Init (screen off, after HudInit), Hud2Frame (once a frame, after HudFrame), StageBarErase152D (see 5),
+Hud2AndPatternWord / Hud2BarMaskWord (the flash's word masks, NEEDS 5).
+
+Every stage's HUD layout (item 1 of the brief, "derived, not from three dumps"): the HUD is three objects, slots 87 (frame, stock, score, hearts, health), 86 (item box)
+and 85 (boss gauge). Their sprite parts are in the sprite banks the sprite pass maps ($68/$72/$6F, the same in every stage); their places are the spawn rows of each
+stage overlay (SpawnStageObject: rows 0, 1, 2 = (8,16) frame 1, (28,36) frame 0, (255,16) frame 21: read from stage 6's overlay); the digits' tables (StageTileRows,
+StageTileVramAddress), the health bar's constants and the frame table are read by hud.py from each overlay by the bytes of the routine that uses them.
+hud2_build.py --check-stages ran hud_build.convert on every stage dump (play_*): the base picture, map, every digit-place patch and every health-bar-level patch, the
+cells, places and palette bins are IDENTICAL in all 33 dumps of the 13 stages $00 $02 $04 $05 $06 $07 $08 $09 $0A $0B $0C $0E (stage $00 through a relaxed run of
+slot 87's entries: its slots 84/85 are the horses); stages.txt. The frame table at $8C19 (sub-weapon -> item frame: 00 00 0E 11 0F 0D 10 13 12) is byte-identical in all
+13 overlays including $10. Conclusion: ONE layout for the whole game; the core hud_ layout stands for every stage and no other layout is needed.
+Stage $10 and the secret stages have no dump: their tables were not run through hud.py (the frame table was).
+
+Lives/stock, hearts, score: the core (hud_frame.s) already draws them as digit places 0-1 (stock), 1-6 (score), 3-6 (score to add), 8-9 (hearts) through
+StageDrawDigit152D/3CD -> HudSetDigit; the check above shows the layout is the same in every stage. Nothing further was needed there.
+
+Boss gauge (slot 85, set 5 frame 21; hud2_build.py build_boss): 32 BG2 cells (cols 27-30, rows 2-13), palette 4 (10 colours; positions 1-10), tile numbers 64-95
+(HUD2_EXTRA0). The fill is BossGaugeShown (0-92): a patch per level, set or clear, built by running the game's own SetGaugeAddress/OrVramData model over the
+pattern words (92 levels, each with pixels, no two sharing a pixel: checked). Hud2Frame follows BossGaugeShown one level a frame, as the game steps it. While the object
+exists its X (255 -> 216, a pixel a frame) and Y (the flash makes it fall) place the cells in 8-pixel steps (see OPEN 1); when slot 85's frame leaves 21 the map
+words are cleared and the next gauge starts empty. The flash (BossGaugeFlash -> BossFlashMaskCell, converted in snes/game/stage_boss_flash.s) is carried to the BG2
+tiles by Hud2AndPatternWord (NEEDS 5): the eight pattern cells at VRAM $7E00 + 64 k are the gauge's eight 16x16 cells (read from BossFlashAddresses at $8D0D in the
+live overlays: $7E00 ... $7FC0 in every stage); the word's plane, row and byte pick the SNES tile byte (high byte of the 16-pixel word = left tile).
+
+Item box (slot 86, set 3; build_states): 13 states (Richter frames 13-19; Maria 14, 15, 16, 18, 19 and 114, with Maria's own art), each the pixel image of the
+frame art + the icon, in front, over the 17 cells the icons cover (region, row order). A state replaces the core's tiles of those cells EXCEPT the pixels the core's
+patches can still write (digit and health-bar footprints: a mask per row, checked disjoint from the icon in 12 of 13 states) and moves the cells' map words to
+palette 6 or 5 (a cell with only the frame's colours goes back to palette 7). Colours the core's patches write keep their palette-7 positions in 6 and 5; the colour
+scripts' entries (hud.json: PCE $122 $123 $127 -> positions 2, 3, 7) keep theirs. The state follows OBJ_FRAME of slot 86 and zCharacter.
+
+==================================================================================================================
+2. NEEDS (shared files; exact)
+==================================================================================================================
+1. Sa1GameFrame (kernel_sa1_frame.s): `CALL Hud2Init` right after `CALL HudInit` (screen forced off, stage profiles only) and `CALL Hud2Frame` right after `CALL HudFrame`.
+2. Build: run `python3 tools/snes/engine/hud2_build.py` before assembling (about 1 minute; needs the measure dumps and the disc); add `-I build/snes/engine/hud2` for
+   snes/engine/hud2_frame.s (it does `.include "hud2_data.inc"`).
+3. hud_digits.s: delete the routine `StageBarErase152D` (its empty body, label and `.export` entry): hud2_frame.s defines and exports it. (The 152D program is
+   never loaded: see 4; the name exists only because its file was converted.)
+4. obj_ (WriteObjectSprites): the three HUD objects are drawn on BG2 now. Skip slot 87 and slot 86 always (kind 0), and slot 85 when OBJ_SPRITE_SET + 85 = 5 and
+   OBJ_FRAME + 85 = 21 (the gauge; in stage $00 slot 85 holds the horses, frames 3 and 4, which stay sprites). Otherwise the HUD shows twice.
+5. bg_map_core.s, the flash (BossFlashMaskCell calls SetVramAddresses then AndVramData 64 times a cell, on the pattern words $7E00-$7FFF that bg_map drops):
+   in BgmAndOrTail's `@skip` branch (write cursor >= $1000), for the AND operation only and V_WR in $7E00-$7FFF, store the cursor word at f:ENG_HUD + $1630 and V_T1
+   (low mask, high mask) at f:ENG_HUD + $1632 and `CALL Hud2BarMaskWord`. (StageBarErase3CD in snes/game does the same through these two names.)
+6. bg_load / bg_pal, palettes: BG palettes 4, 5 and 6 are taken by the HUD while a stage plays (4 the boss gauge, 5 and 6 the item box; the core's is 7). Hud2Init writes
+   palette 4's 10 colours into EngCgram (they are PCE sprite palette 7's entries of the gauge) and Hud2Frame writes 5 and 6 at an item change, with PalDirty.
+   bg_pal must (a) carry a colour script's write to PCE entry $122/$123/$127 into palette 7 AND into palettes 6 and 5 at the same positions (2, 3, 7) when the bit of that
+   position is set in the words at f:ENG_HUD + $1640 (palette 6) and + $1642 (palette 5), which Hud2 sets from the state; (b) apply a fade or flash of the colour chip to
+   palettes 4, 5, 6 as to palette 7 (their colours' PCE entries are in hud2.json; the item's change with the state).
+7. Core internals used: the core's shadow/dirty layout (ENG_HUD + tile * 32, dirty bytes ENG_HUD + $0700) and the VRAM bases HudBases leaves at ENG_HUD + $081A (tiles)
+   and + $081C (map). hud_frame.s documents the first; export the second (a name) if the core changes.
+8. Memory: ENG_HUD + $1000-$1900 (hud2's shadow, dirty, variables, staging) in stage profiles only, like the core's.
+
+==================================================================================================================
+3. DATA
+==================================================================================================================
+hud2_data.inc: boss tiles 1,024 B, boss patches 1,472 B + pointers 372 B, boss map/cell tables 150 B, item states 8,177 B (13 records of 629 B), region tables 750 B;
+code about 3 KB: 14,723 bytes (the assembled segment) in one bank. VRAM: HUD tiles 64-97 (34 tiles) of the HUD's tile area (256 tiles in GENERAL, 320 in STAGE0).
+BW-RAM: ENG_HUD + $1000-$1900. CGRAM: BG palettes 4, 5, 6.
+
+==================================================================================================================
+4. WHAT THE REST OF THE BRIEF TURNED UP (analysis; nothing of it is written)
+==================================================================================================================
+A. DEAD CODE. The routines named ...152D (StageBarErase152D, ContinueRowDraw152D, ContinueRowStep152D, ContinueStart152D, StageOpeningCopyRow152D, StageClearBitRows152D,
+   TallyCell152D, TallyReveal152D, TallyHealth152D, TallyHearts152D, StageClearWords152D, StageUnpackList152D, ProbeTile152D, StageDrawDigit152D ...) are in the program
+   at sectors 152D-1530; the census marks them "@unreachable ... no read the game makes loads disc sectors 152D to 1530" and gives it no copies. Likewise the ...031F
+   family ("Nothing the game does loads this program (codemap.unloaded_programs)"). They never run in the game. Leaving them undefined (an stp placeholder) is correct; the
+   same names are defined as do-nothing halves by bg_map where it matters. The ...3CD routines are copies of live programs (sectors 134D 14DD 154D 15BD 162D 177D), and
+   12CF is stage $0C's overlay: those are live.
+B. THE STAGE-CLEAR TALLY (TallyReveal3CD/12CF, TallyCell*, TallyRevealWrite3CD, TallyCellWrite3CD, TallyRevealDraw12CF) draws into the PC Engine's BACKGROUND PATTERN memory,
+   not the map: TallyBoard clears VRAM $5000 (14 rows of 64 words), $5400 (12) and $5D80 (10) and TallyReveal then writes, in a random order and three shade steps, the first
+   ten cells of the board as whole 16-word tile glyphs (tile $5D8 + 4 * cell + shade) and the other 52 cells as one bit plane of a tile (tile $500 + ...; the glyph's eight bytes
+   from a picture in the stage's second bank pair: $B77E / $B69E in the dead 152D program, $BF54 and the 3CD copies' own). The picture on screen is the stage's own
+   background MAP, whose blocks already reference those tiles: the blocks of bank bit 1 of stages $05 (53 blocks), $06 (33), $07 (14), $08 (23), $09 (21), $0A (22), $0B (11),
+   $0C (63) contain tiles $500-$5FF. So the board's geometry is the stage-clear room's map (found at run time in TerrainMap), and its glyph pixels are new tile data. The
+   SNES needs, per stage: SNES tiles for the board's glyph art (a build step reading the stage's glyph pictures through disc.Memory's stage banks, as hud.py does) in the room's
+   BG1 tile set, and a rule for their palette (the glyphs' PCE palette nibble is the map word's; the room's re-indexing assigns SNES palettes tile by tile). That is bg_load's
+   room build (tiles it loads, translation table BgrXlat), not something the engine can add at run time without the lead's decision. Same for ClearBannerArea/WriteBannerGlyph093A,
+   DrawGlyph0ECC (the banner text of stages $05 and $09), CopyWaveColumns093A, StageClearBitRows3CD / ClearStageBitRows* (stage-select picture bits), the Erode/Dissolve family.
+C. TITLE CARD ("STAGE n"): kept as the game builds it, as SPRITE OBJECTS from obj_. The pieces are objects (StageDrawPiece: pieces 3 and 4 take a slot, a sprite set, X and Y
+   from tables; StageOpeningStep moves them each frame by 24-bit velocities in steps of the count tables), the rest of the opening is a random fade of the background rows
+   (StageOpeningFade/CopyRow, dead in 152D). Moving them on BG2 would need a per-pixel scroll of part of a layer, which is exactly what BG2 as the HUD cannot give. Not on BG2.
+D. SaveVramToRam (stage load, stages $0C and $10): copies the gauge's eight pattern cells ($7E00-$7FFF, $400 bytes) to RAM $9C00. Nothing in the disassembly reads that copy
+   back (the buffer has no reader); the gauge's art on the SNES is the build-time Hud2BossTiles, reloaded when a gauge appears. Not defined here (needs the lead to confirm
+   no list restores it).
+
+==================================================================================================================
+5. STATUS BY NAME
+==================================================================================================================
+DONE: Hud2Init, Hud2Frame, Hud2AndPatternWord, Hud2BarMaskWord, StageBarErase152D (dead-code name; the 64 words become the four tiles of a gauge cell), the boss gauge, the item box
+(13 of 14 states), the all-stage layout check.
+NOT DONE (reasons in 4): TallyCell12CF, TallyRevealDraw12CF, TallyCellWrite3CD, TallyRevealWrite3CD, TallyCellWrite031F, TallyRevealWrite031F, TallyHealth152D, TallyHearts152D,
+TallyCell152D, TallyReveal152D (the last four and the 031F ones dead), ContinueRowDraw152D, ContinueRowStep152D, ContinueStart152D (dead), WriteBannerGlyph093A,
+DrawGlyph0ECC, CopyWaveColumns093A, StageClearBitRows152D/3CD, ClearStageBitRows*, ClearBitRowsFour3CD, StageOpeningCopyRow152D (dead), StageVecClearBitRows, SaveVramToRam,
+ProbeTile152D (dead), StageMarkCell3CD (a debug page's mark, not shown), StageDigitAddress3CD (the converted digit code is replaced by HudSetDigit), the Erode*/Dissolve* halves.
+bg_map defines most of these as do-nothing names (bg_map_NOTES.txt, "DEFINED AS NAMES THAT DO NOTHING VISIBLE"): until the board's tiles exist, the tally shows
+nothing and the game goes on.
+
+==================================================================================================================
+6. OPEN (nothing decided against a ruling)
+==================================================================================================================
+1. The gauge's slide-in (X 255 to 216, a pixel a frame, 39 frames) and its fall (Y, the flash) are drawn in 8-pixel steps: BG2 has one scroll for the whole HUD. A pixel-exact
+   slide would rewrite up to 28 tiles a frame (about 2,600 budget units) or need a second HUD layer / an HDMA scroll of BG2 for the right edge (bg_raster owns HDMA).
+2. PALETTES: the item box needs 2 more BG palettes (12 of 13 states fit in two; every cell packed by its own colours), the gauge 1: 4 of the 8 BG palettes are the HUD's while a
+   stage plays (4, 5, 6, 7), leaving BG1 palettes 0-3. SNES_PLAN 17 left 7 beside the HUD. Options for the lead: pack the HUD with the room's tiles per section (plan 8.1's
+   packing, not done), give the gauge and icons to OBJ at the front priority, or accept rooms of at most 4 palettes in stage play.
+3. Maria's frame 113 (her big 32 x 32 sub-weapon icon, Y 40): 17 cells, 16 colours and the health bar's column among them need three palettes; shares 29 + 13 pixels with the
+   digits' and the bar's footprints. Not drawn (the empty box shows). Frame 113 is the replacement of Richter's frame 17.
+4. The item states' art comes from stage 6 step 1 (character 0 and 1): the icon art was checked to be the same in stages $02 $04 $06 $0C for each character. Maria's HUD frame
+   (set 5 frame 1) is built from Richter's dump; the frame's patterns were not compared for character 1.
+5. The core's HudFrame draws the player's bar from zField99 only; the boss gauge uses BossGaugeShown ($7F39); neither the game's sounds nor its flash timing is touched.
+6. Unclaimed halves found by the grep (not drawing of digits/bars/letters/banners/tally cells, for the lead to assign): SceneCallOverlay, SceneReadSectors, IplStart,
+   LoadBootBlocks(02B1), BackupFailed, KernelIdle, FrameInterrupt(Exit), LateFrame, IgnoredInterrupt, ListChannelVramCopy, OverlayTerrainLookup, StageOverlayFrame152D,
+   StageLevelRecords152D, StageProbePointLists152D/3CD, StageUnpackList152D, VecAdpcmLoad, VecSoundCommand, VecSoundStopAll, the RunListChannel* / VramCommands* / VramList*
+   families (bg_load's NOT DONE), Scene58/5A Text* (menu_scene says done under other names: check the link), AdpcmLoad/AdpcmPlayFromDisc, the Bios* and Psg* halves (sound).

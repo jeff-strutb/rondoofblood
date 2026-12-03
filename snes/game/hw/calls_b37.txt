@@ -1,0 +1,3 @@
+VecSoundCommand: plays a sound effect or music cue on the sound driver
+VramReadByArg161E: sets the video chip's VRAM read address from the start argument and selects its data port (not converted)
+VramWriteByArg161E: selects the video chip's VRAM write address by the object's start argument, then runs the end of VramReadByArg161E (not converted)

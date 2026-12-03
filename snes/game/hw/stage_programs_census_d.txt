@@ -1,0 +1,10 @@
+MapOverlayBanks5And6: maps the stage program's two banks into the CPU's windows 5 and 6 (bank mapping; nothing to do on the port)
+StageOverlayWindow_74E: the stage program's piece at $A74E (unnamed in the listing)
+StageOverlayWindow_79D: the stage program's piece at $A79D (unnamed in the listing)
+VecCdPlayAgain: restarts the stage's CD music track
+VecSoundCommand: sends a sound or music command (A) to the sound driver
+MISSING TABLE: ProbeTable1A2F at $BCDF of the program at 1A2D: not in the program's own four sectors (the stage's data in another bank), so no bytes are written here; the routines read it by this name
+MISSING TABLE: ProbeTable1B8F at $D85F of the program at 1B8D: not in the program's own four sectors (the stage's data in another bank), so no bytes are written here; the routines read it by this name
+MISSING TABLE: ProbeTable1CEF at $DA45 of the program at 1CED: not in the program's own four sectors (the stage's data in another bank), so no bytes are written here; the routines read it by this name
+MISSING TABLE: StageProbeLists14DD at $C3B5 of the program at 14DD: not in the program's own four sectors (the stage's data in another bank), so no bytes are written here; the routines read it by this name
+MapOverlayBank7At8044: MapOverlayBank7's bytes (024D:0B7) as the program at sector 1A2D/1B8D/1CED keeps them at $8044: maps the program's bank 7 (bank mapping, hardware)

@@ -1,0 +1,2 @@
+AndVramWithMask088C: (not converted) ANDs a background word in the video memory with a mask byte (reads and writes the video chip)
+VecSoundCommand: plays the sound effect or music cue numbered in A (sound driver)

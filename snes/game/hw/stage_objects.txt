@@ -1,0 +1,2 @@
+MapOverlayBank7: maps the stage overlay's bank 7 (the stream's code at $A000) into the CPU's window (bank mapping)
+(inline, not converted) each SetUpStageObjects copy's two pairs of ADC zRamBaseBank, TAM #$20, INC A, TAM #$40: map the object loop's banks (8 above the RAM base bank) and the object stream's banks (the offset the overlay keeps in a byte at $AC16-$AD91) into the CPU's windows (bank mapping)

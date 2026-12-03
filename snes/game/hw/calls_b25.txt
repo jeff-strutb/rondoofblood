@@ -1,0 +1,2 @@
+VecSoundCommand: plays a sound effect or music cue on the sound driver
+VecSoundIfOnFirstScreen: plays a sound cue only when the object is on the first screen

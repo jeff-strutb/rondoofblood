@@ -1,0 +1,1 @@
+VecSoundCommand: plays a sound effect or music cue on the sound driver

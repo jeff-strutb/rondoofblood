@@ -163,7 +163,10 @@ def report(stage, o, p):
     mrows = {}
     for i in range(min(cols * rows, len(entries))):
         w = o['vram'][i]
-        if (w & 0xFFF, w >> 12) != entries[i]:
+        # The original's VRAM is one space: the map's words are also tiles $000-$0FF's patterns (word i is tile i/16's). The port keeps
+        # the two apart, so a word that equals the port's pattern word at the same address is a tile write (e.g. stage 5's banner clear
+        # of $0C00-$0FFF), not a map difference.
+        if (w & 0xFFF, w >> 12) != entries[i] and w != p['tiles'][i]:
             mrows.setdefault(i // cols, []).append(i % cols)
     lines.append('map %dx%d rows differing: %s' % (cols, rows, ' '.join('%d(%d)' % (r, len(c)) for r, c in sorted(mrows.items())) or 'none'))
     for r, c in sorted(mrows.items())[:6]:

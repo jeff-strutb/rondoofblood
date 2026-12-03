@@ -99,22 +99,3 @@ WEAK void stage_camera_mode_other(unsigned mode)
     (void)mode;
 }
 
-/* core (system/stage): the stage's clear-bit rows, and the sound fade the death and the stage's exits use */
-WEAK uint8_t stage_clear_bit_rows(uint16_t address, uint8_t progress)
-{
-    static unsigned seen;
-
-    if (!seen++)
-        said("stage_clear_bit_rows", "system/stage, n-kernel");
-    (void)address;
-    (void)progress;
-    return 0;
-}
-
-WEAK void fade_and_stop_sound(void)
-{
-    static unsigned seen;
-
-    if (!seen++)
-        said("fade_and_stop_sound", "system/mode, n-kernel");
-}

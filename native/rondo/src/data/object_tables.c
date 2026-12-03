@@ -122,6 +122,12 @@ static const HitPlaces hit_places[OBJECT_OVERLAYS] = {
     [OVERLAY_SECTOR_0EB9] = { 0xAC50u, 0xA26Du, 0xA27Du, 0xA269u, 0xAC9Fu, 0xAC98u, 0xAC70u, 0xAC78u, 0xA13Cu, 0xA146u, 0xA166u },
     /* stage 10: the same operands read in its copy */
     [OVERLAY_SECTOR_1019] = { 0xAC0Cu, 0xA26Du, 0xA27Du, 0xA269u, 0xAC7Bu, 0xAC74u, 0xAC4Cu, 0xAC54u, 0xA13Cu, 0xA146u, 0xA166u },
+    /* stage 11: its copy's operands (A29E, A2B3, A2B8, A2E1, A2EF, A30D) */
+    [OVERLAY_SECTOR_1179] = { 0xAC16u, 0xA26Du, 0xA27Du, 0xA269u, 0xAC96u, 0xAC8Eu, 0xAC56u, 0xAC5Eu, 0xA13Cu, 0xA146u, 0xA166u },
+    /* stage 12: its copy's operands (A29E, A2B3, A2B8, A2E1, A2EF, A30D) */
+    [OVERLAY_SECTOR_12D9] = { 0xAC28u, 0xA26Du, 0xA27Du, 0xA269u, 0xACB7u, 0xACB0u, 0xAC88u, 0xAC90u, 0xA13Cu, 0xA146u, 0xA166u },
+    /* stage 16: the same operands in its copy */
+    [OVERLAY_SECTOR_18D9] = { 0xAB3Au, 0xA26Du, 0xA27Du, 0xA269u, 0xABA9u, 0xABA2u, 0xAB7Au, 0xAB82u, 0xA13Cu, 0xA146u, 0xA166u },
 };
 
 /*
@@ -321,6 +327,9 @@ static const struct { uint16_t bank_byte, sections; } stream_places[OBJECT_OVERL
     [OVERLAY_SECTOR_16C9] = { 0xAC65u, 0x9F6Du },
     [OVERLAY_SECTOR_0EB9] = { 0xAD3Fu, 0x9F36u },     /* stage 9: the stage overlay's operands at file offsets $2A41 and $2A6B */
     [OVERLAY_SECTOR_1019] = { 0xAD1Bu, 0x9D8Au },     /* stage 10: the same operands in its stage overlay */
+    [OVERLAY_SECTOR_1179] = { 0xAD36u, 0x9D54u },     /* stage 11: SetUpStageObjectsS' operands (116E:25F) */
+    [OVERLAY_SECTOR_12D9] = { 0xACF7u, 0x9F7Eu },     /* stage 12: SetUpStageObjects' operands (12CE:25F) */
+    [OVERLAY_SECTOR_18D9] = { 0xAC49u, 0x9F31u },     /* stage 16: SetUpStageObjectsW's operands (18CE:25F) */
 };
 #define STREAM_RECORD_BYTES 10u
 
@@ -348,6 +357,9 @@ static const struct { uint16_t records, entries; } tile_places[OBJECT_OVERLAYS] 
     [OVERLAY_SECTOR_16C9] = { 0xAE7Cu, 0xAEBCu },
     [OVERLAY_SECTOR_0EB9] = { 0xAF1Cu, 0xAF3Cu },     /* stage 9: TilePieceObject0EBA's operands */
     [OVERLAY_SECTOR_1019] = { 0xB016u, 0xB046u },     /* stage 10: TilePieceObject101A's operands */
+    [OVERLAY_SECTOR_1179] = { 0xB072u, 0xB0B2u },     /* stage 11: TilePieceObject117A's operands */
+    [OVERLAY_SECTOR_12D9] = { 0xAEDEu, 0xAEFEu },     /* stage 12: TilePieceObject12DA's and DrawTilePiece12DA's operands */
+    [OVERLAY_SECTOR_18D9] = { 0xAE84u, 0xAEC4u },     /* stage 16: TilePieceObject18DA's and DrawTilePiece18DA's operands */
 };
 
 /* The gate's two tables (kind $19's frames and lists by side) in the stage overlay: the normal stages' copy of its code is at
@@ -357,7 +369,11 @@ static const struct { uint16_t records, entries; } tile_places[OBJECT_OVERLAYS] 
 
 uint16_t gate_tables_place(void)
 {
-    return selected_overlay >= OVERLAY_SECTOR_05C9 ? GATE_PLACE_SECRET : GATE_PLACE_NORMAL;
+    /* stages 12 and 16's main routes hold the secret routes' copy (their dispatches name the gate at $9CCD; checked on the disc) */
+    bool secret_copy = selected_overlay >= OVERLAY_SECTOR_05C9 || selected_overlay == OVERLAY_SECTOR_12D9
+                       || selected_overlay == OVERLAY_SECTOR_18D9;
+
+    return secret_copy ? GATE_PLACE_SECRET : GATE_PLACE_NORMAL;
 }
 
 uint16_t tile_piece_records_place(void)

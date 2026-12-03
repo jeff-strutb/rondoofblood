@@ -9,6 +9,10 @@
 #include "object/gate.h"
 #include "object/object.h"
 #include "object/stage10.h"
+#include "object/stage10_g1.h"
+#include "object/stage10_g2.h"
+#include "object/stage10_g3.h"
+#include "object/stage10_g4.h"
 #include "object/stage2.h"
 
 #define KINDS 256u
@@ -60,6 +64,38 @@ static void dispatch(unsigned slot)
     case 0x26: stage10_kind_26(slot); break;
     case 0x2A: stage10_kind_2a(slot); break;
     case 0x3B: stage10_kind_3b(slot); break;
+    case 0x23: stage10_kind_23(slot); break;
+    case 0x24: stage10_kind_24(slot); break;
+    case 0x25: stage10_kind_25(slot); break;
+    case 0x27: stage10_kind_27(slot); break;
+    case 0x28: stage10_kind_28(slot); break;
+    case 0x2C: stage10_kind_2c(slot); break;
+    case 0x2D: stage10_kind_2d(slot); break;
+    case 0x2E: stage10_kind_2e(slot); break;
+    case 0x2F: stage10_kind_2f(slot); break;
+    case 0x30: stage10_kind_30(slot); break;
+    case 0x31: stage10_kind_31(slot); break;   /* also $B1, the pieces $32 starts */
+    case 0x32: stage10_kind_32(slot); break;
+    case 0x33: stage10_kind_33(slot); break;   /* also $B3, the pieces $34 starts */
+    case 0x34: stage10_kind_34(slot); break;
+    case 0x36: stage10_kind_36(slot); break;
+    case 0x37: stage10_kind_37(slot); break;
+    case 0x41: stage10_kind_41(slot); break;   /* also $C1 */
+    case 0x42: stage10_kind_42(slot); break;   /* also $C2 */
+    case 0x43: stage10_kind_43(slot); break;   /* also $C3 */
+    case 0x44: stage10_kind_44(slot); break;
+    case 0x45: stage10_kind_45(slot); break;
+    case 0x48: stage10_kind_48(slot); break;
+    case 0x49: stage10_kind_49(slot); break;
+    case 0x4A: stage10_kind_4a(slot); break;
+    case 0x38: stage10_kind_38(slot); break;
+    case 0x39: stage10_kind_39(slot); break;
+    case 0x3A: stage10_kind_3a(slot); break;
+    case 0x3C: stage10_kind_3c(slot); break;
+    case 0x3D: stage10_kind_3d(slot); break;
+    case 0x3E: stage10_kind_3e(slot); break;
+    case 0x3F: stage10_kind_3f(slot); break;
+    case 0x40: stage10_kind_40(slot); break;
     case 0x29: stage10_kind_29(slot); break;
     case 0x2B: stage10_kind_2b(slot); break;   /* and its woken kind $AB */
     case 0x35: stage10_kind_35(slot); break;

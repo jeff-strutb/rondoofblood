@@ -176,7 +176,7 @@ static const EffectLayout effect_normal[17] = {
     [9] = { 0x89DFu, 0x89DFu, 0x8FBBu, 0x8FBBu },       /* 0EB1 */
     [10] = { 0, 0, 0x8F58u, 0x8F58u },                  /* 1011 */
     [11] = { 0, 0, 0x9089u, 0x9049u },                  /* 1171 */
-    [12] = { 0x8A0Bu, 0x8A0Bu, 0, 0x8F7Bu },            /* 12D1 */
+    [12] = { 0x8A0Bu, 0x8A0Bu, 0x8FBBu, 0x8F7Bu },      /* 12D1 (its VramListFromTable copy at $8142 reads $8FBB, checked on the disc) */
     [14] = { 0x89E1u, 0x89E1u, 0x917Eu, 0x8F06u },      /* 1611 */
     [16] = { 0, 0, 0x92F6u, 0x92F6u }                   /* 18D1 */
 };
@@ -191,6 +191,7 @@ static const EffectLayout effect_secret[15] = {
     [8] = { 0, 0, 0x8D36u, 0x8D2Eu },                   /* 0E01 */
     [9] = { 0, 0, 0x8D2Eu, 0x8D2Eu },                   /* 0F61 */
     [10] = { 0x8A25u, 0x8A25u, 0x8E56u, 0x8E56u },      /* 10C1 */
+    [12] = { 0, 0, 0x8FBBu, 0 },                        /* 13F1: its copy at $8142 reads $8FBB (checked on the disc); its other tables not yet found */
     [14] = { 0x89F3u, 0x89F3u, 0x8FEBu, 0x8FEBu }       /* 16C1 */
 };
 static const EffectLayout *effect_layout = &effect_normal[0];

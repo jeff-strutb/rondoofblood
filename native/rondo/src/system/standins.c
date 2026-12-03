@@ -16,16 +16,6 @@ static void said(const char *name, const char *owner)
     fprintf(stderr, "rondo: %s is not converted yet (%s): a stand-in answers\n", name, owner);
 }
 
-WEAK const Overlay *scene_overlay_entries(uint8_t scene)
-{
-    static unsigned seen;
-
-    if (!seen++)
-        said("scene_overlay_entries", "menu/, n-front");
-    (void)scene;
-    return 0;
-}
-
 WEAK WaitRun scene_overlay_call(uint8_t scene, unsigned offset)
 {
     static unsigned seen;

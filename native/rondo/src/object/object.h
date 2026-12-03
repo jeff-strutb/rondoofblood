@@ -270,6 +270,9 @@ extern const ObjectStage stage4_objects;
 extern const ObjectStage stage8_objects;
 extern const ObjectStage stage9_objects;
 extern const ObjectStage stage10_objects;   /* zStage 10's main route: object/stage10.c */
+extern const ObjectStage stage11_objects;   /* zStage 11's main route: object/stage11.c */
+extern const ObjectStage stage12_objects;   /* zStage 12's main route: object/stage12.c */
+extern const ObjectStage stage16_objects;   /* zStage 16's main route: object/stage16.c */
 extern const ObjectStage stage7_objects;
 extern const ObjectStage stage6_objects;
 extern const ObjectStage stage5_objects;   /* zStage 5: object/stage5.c */

@@ -7,6 +7,7 @@
 
 #include "data/object_tables.h"
 #include "object/object.h"
+#include "object/stage10_g4.h"
 #include "system/channels.h"
 
 #define PACE_RUNS_WHEN_HURT 0x04u       /* pace bit 2: the object runs on the frames its hurt timer counts down */
@@ -160,7 +161,20 @@ void objects_stage_bind(unsigned stage, bool secret)
         return;
     }
     if (stage == 10 && !secret) {
+        stage10_trail_clear();
         objects_stage_set(&stage10_objects);
+        return;
+    }
+    if (stage == 11 && !secret) {
+        objects_stage_set(&stage11_objects);
+        return;
+    }
+    if (stage == 12 && !secret) {
+        objects_stage_set(&stage12_objects);
+        return;
+    }
+    if (stage == 16 && !secret) {
+        objects_stage_set(&stage16_objects);
         return;
     }
     if (stage == 4 && !secret) {

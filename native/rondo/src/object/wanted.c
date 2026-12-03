@@ -69,10 +69,3 @@ WEAK void draw_tile_script(uint8_t item, uint8_t group)
     (void)group;
 }
 
-WEAK void expand_stage_lists_e(void)
-{
-    static unsigned seen;
-
-    if (!seen++)
-        said("expand_stage_lists_e", "system/stage_start, core");
-}

@@ -9,7 +9,7 @@ stage asked for, $40 | n (n with bit 7 for a secret route). The port starts the 
 sets the same byte the same way. Both then run FRAMES frames and their state is compared:
 
   palette   the 512 colours (by palette of 16)
-  tiles     the pattern words of VRAM $1000-$7FFF, by tile (BG and sprite cells alike)
+  tiles     the pattern words of VRAM $1100-$7FFF, by tile (BG and sprite cells alike; $1000-$10FF is the original's sprite table)
   map       the 64x64 map entries (tile and palette), by row
   objects   each slot's kind, sprite set, frame and state
   sprites   the drawn sprites: position, cell, palette
@@ -125,10 +125,12 @@ def report(stage, o, p):
         d = [i for i in range(16) if o['colours'][16 * k + i] != p['colours'][16 * k + i]]
         lines.append('  palette %2d at %s: original %s  port %s' % (k, d[:8], ' '.join('%03X' % o['colours'][16 * k + i] for i in d[:8]),
                                                                    ' '.join('%03X' % p['colours'][16 * k + i] for i in d[:8])))
-    tiles = [t for t in range(0x100, 0x800) if o['vram'][16 * t:16 * t + 16] != p['tiles'][16 * t:16 * t + 16]]
+    # VRAM $1000-$10FF (tiles $100-$10F) is the original's sprite attribute table (WriteObjectSprites, 00D1:000; SATB $1000); the port
+    # draws from a sprite list and keeps no table there, so those tiles are left out and the sprites compared below.
+    tiles = [t for t in range(0x110, 0x800) if o['vram'][16 * t:16 * t + 16] != p['tiles'][16 * t:16 * t + 16]]
     blank_p = [t for t in tiles if not any(p['tiles'][16 * t:16 * t + 16])]
     blank_o = [t for t in tiles if not any(o['vram'][16 * t:16 * t + 16])]
-    lines.append('tiles differing ($100-$7FF): %d  [%s]' % (len(tiles), ranges(tiles)))
+    lines.append('tiles differing ($110-$7FF): %d  [%s]' % (len(tiles), ranges(tiles)))
     lines.append('  of them blank in the port: %d [%s]; blank in the original: %d [%s]' % (len(blank_p), ranges(blank_p),
                                                                                          len(blank_o), ranges(blank_o)))
     cols, rows, entries = p['map']

@@ -7,7 +7,7 @@
  * The stage's own kinds (kind, the handler's address in the overlay, the record's routine where the record names it):
  *   $20  $C271  StartFrameByArgSet6_18DD (stage 2 secret's $20, byte for byte)
  *   $22  $C260  LoadRecordAtX80
- *   $24  $B153  ChannelByFrame18DB (the boss: not converted)
+ *   $24  $B153  ChannelByFrame18DB (the boss, and its woken kind $A4 through the wrap: object/stage16_boss.c)
  *   $25  $BA7D  ShieldOfLeader18DC
  *   $26  $BE4B  LoadSoundByArg18DC
  *   $27  $BD4D  LoadThenList18DC_54D
@@ -29,6 +29,7 @@
 #include "object/object.h"
 #include "object/secret_pickup.h"
 #include "object/stage16.h"
+#include "object/stage16_boss.h"
 #include "object/stage2.h"
 #include "object/stage2s.h"
 
@@ -79,6 +80,7 @@ static void dispatch(unsigned slot)
         break;
     case 0x20: stage2s_kind_20(slot); break;
     case 0x22: stage16_kind_22(slot); break;
+    case 0x24: stage16_kind_24(slot); break;   /* also $A4 */
     case 0x25: stage16_kind_25(slot); break;
     case 0x26: stage16_kind_26(slot); break;
     case 0x27: stage16_kind_27(slot); break;
@@ -92,7 +94,7 @@ static void dispatch(unsigned slot)
     case 0x30: secret_pickup(slot, OVERLAY_SECTOR_18D9); break;
     case 0x31: secret_piece(slot, OVERLAY_SECTOR_18D9); break;
     case 0x32: stage16_kind_32(slot); break;
-    default: unconverted(slot); break;     /* $24 (and its woken kind $A4) and $2B */
+    default: unconverted(slot); break;     /* $2B */
     }
 }
 

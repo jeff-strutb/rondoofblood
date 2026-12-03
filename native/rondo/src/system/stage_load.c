@@ -33,15 +33,24 @@ const uint16_t *stage_kept_vram(void)
     return kept;
 }
 
+#define KEPT_BANK 0                     /* the base RAM bank (zRamBaseBank), mapped at $8000 */
+#define KEPT_OFFSET 0x1C00u             /* $9C00 in it: the stage's VRAM list reads it back at $BC00 of bank 0 into $7E00 */
+
 /*
  * @routine 0048:60A SaveVramToRam
- * WHAT IT DOES: Keeps 512 words of the pattern store (the original copied $400 bytes of video memory to RAM, for the stage's
- * own code to read back).
+ * WHAT IT DOES: Keeps the $400 bytes of video memory from $7E00 (512 pattern words) in the base RAM bank at $9C00, low byte first,
+ * for the stage's VRAM list to put back ("bank 0, to $7E00, from $BC00, 32 blocks").
  */
 static void save_vram(void)
 {
-    for (unsigned i = 0; i < KEPT_WORDS; i++)
+    uint8_t bytes[KEPT_WORDS * 2u];
+
+    for (unsigned i = 0; i < KEPT_WORDS; i++) {
         kept[i] = tile_word(KEPT_FIRST_TILE, i);
+        bytes[2u * i] = (uint8_t)kept[i];
+        bytes[2u * i + 1u] = (uint8_t)(kept[i] >> 8);
+    }
+    loaded_bank_put(KEPT_BANK, KEPT_OFFSET, bytes, sizeof bytes);
 }
 
 /* A stage's request turned into the stage to run where its end leads elsewhere (the record's stage_redirect); true when

@@ -24,6 +24,12 @@ const uint8_t *loaded_bank(uint8_t bank)
     return bank_ram[bank % DATA_BANKS];
 }
 
+void loaded_bank_put(uint8_t bank, unsigned offset, const uint8_t *bytes, unsigned count)
+{
+    for (unsigned i = 0; i < count; i++)
+        bank_ram[bank % DATA_BANKS][(offset + i) % BANK_BYTES] = bytes[i];
+}
+
 const uint8_t *loaded_window_at(uint16_t address)
 {
     unsigned place;

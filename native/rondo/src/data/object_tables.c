@@ -635,7 +635,7 @@ static const uint16_t tile_tables[] = {
 
 uint8_t tile_table_byte(TileTable table, uint8_t index)
 {
-    return bank_byte(BANK_STAGE_OVERLAY, (uint16_t)(tile_tables[table] + index));
+    return bank_byte(BANK_STAGE_OVERLAY, (uint16_t)(stage_overlay_place(tile_tables[table]) + index));
 }
 
 /* ---- the objects the death of an enemy leaves (kinds $9B to $9E: StepFallingItem, 0519:36D) ---- */

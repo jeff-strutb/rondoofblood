@@ -191,7 +191,7 @@ static const EffectLayout effect_secret[15] = {
     [8] = { 0, 0, 0x8D36u, 0x8D2Eu },                   /* 0E01 */
     [9] = { 0, 0, 0x8D2Eu, 0x8D2Eu },                   /* 0F61 */
     [10] = { 0x8A25u, 0x8A25u, 0x8E56u, 0x8E56u },      /* 10C1 */
-    [12] = { 0, 0, 0x8FBBu, 0 },                        /* 13F1: its copy at $8142 reads $8FBB (checked on the disc); its other tables not yet found */
+    [12] = { 0x8A0Bu, 0x8A0Bu, 0x8FBBu, 0x8F7Bu },      /* 13F1: 12D1's bytes over its effect code ($362-$580) and its operands at $8C and $8142 */
     [14] = { 0x89F3u, 0x89F3u, 0x8FEBu, 0x8FEBu }       /* 16C1 */
 };
 static const EffectLayout *effect_layout = &effect_normal[0];
@@ -373,7 +373,8 @@ StageTables stage_tables(uint8_t stage)
         [8] = { 0x9EA4u, 0x9EA5u, 0x9EA7u, 0x9EA8u, 0x9EAAu, 0x9EB3u },     /* 0DFD */
         [9] = { 0x9F19u, 0x9F1Au, 0x9F1Cu, 0x9F1Du, 0x9F1Fu, 0x9F27u },     /* 0F5D */
         [10] = { 0x9F03u, 0x9F04u, 0x9F06u, 0x9F07u, 0x9F09u, 0x9F1Au },    /* 10BD */
-        [14] = { 0x9F3Fu, 0x9F40u, 0x9F42u, 0, 0, 0x9F4Du }                 /* 16BD: no copy of its lists' records or VRAM runs in the record */
+        [12] = { 0x9F27u, 0x9F2Fu, 0x9F35u, 0x9F3Du, 0x9F45u, 0x9F5Eu },    /* 13ED: the operands at $88B6, $88C6, $8050, $9282, $888D, $8958 (as 12CD's) */
+        [14] = { 0x9F3Fu, 0x9F40u, 0x9F42u, 0x9F43u, 0x9F45u, 0x9F4Du }     /* 16BD: the operands at $88B6, $88C6, $8050, $9282, $888D, $8958 */
     };
     unsigned index = stage & 0x3Fu;                                         /* the second route's bit does not change the overlay */
     const StageTables *table = (stage & 0x80u) ? (index < 15 ? &secret[index] : 0) : (index < 17 ? &normal[index] : 0);

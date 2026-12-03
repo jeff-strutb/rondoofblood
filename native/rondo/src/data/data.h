@@ -121,4 +121,8 @@ uint16_t sine_word(unsigned step);
 /* The angle for the pair of four-bit values (the vector's Y high, its X low): 0 to 255 (the 256 entries). */
 uint8_t arctangent_nibbles(uint8_t y_and_x);
 
+/* Bytes written into one of the game's RAM banks, from `offset` in it (what the original's own stores into those banks did; the copy
+   of video memory SaveVramToRam keeps in bank 0, which the stage's VRAM lists read back). */
+void loaded_bank_put(uint8_t bank, unsigned offset, const uint8_t *bytes, unsigned count);
+
 #endif

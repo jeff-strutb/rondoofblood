@@ -64,7 +64,7 @@ void maria_note_presses_b(void)
  */
 uint8_t maria_read_at_offset(unsigned offset)
 {
-    uint8_t x = (uint8_t)(maria()->x_lo + maria_table8(MT_PROBE_OFFSETS, offset));
+    uint8_t x = (uint8_t)(object_x_low(maria()) + maria_table8(MT_PROBE_OFFSETS, offset));
 
     return maria_read_on_screen(x, maria_table8(MT_PROBE_OFFSETS, offset + 1)).answer;
 }
@@ -119,17 +119,15 @@ void maria_climb_move(void)
     if (ANIMATION_AT(o) == before)
         return;
     at = (unsigned)(o->state - FIRST_CLIMB_STATE) << 1;
-    o->vx_hi = maria_table8(MT_CLIMB_MOVE_SPEEDS, at);
-    o->vy_hi = maria_table8(MT_CLIMB_MOVE_SPEEDS, at + 1);
-    o->vx_lo = 0;
-    o->vy_lo = 0;
+    o->vx = (int16_t)(maria_table8(MT_CLIMB_MOVE_SPEEDS, at) << 8);
+    o->vy = (int16_t)(maria_table8(MT_CLIMB_MOVE_SPEEDS, at + 1) << 8);
 }
 
 /*
  * @routine 01DE:563 MariaClimbPad
  * WHAT IT DOES: The pad on a ledge's hold: a direction that goes on (the first or second of the tables, or the third while
  * g.forced_press_b is clear) with neither button held starts her animation again; a direction that turns her hold (likewise) held
- * for eight frames (g.player_field_c4 counts them) changes it: the animation, frame, facing and state from the tables, her
+ * for eight frames (g.climb_turn_count counts them) changes it: the animation, frame, facing and state from the tables, her
  * animation stopped, step 0, no X or Y fraction.
  * WAITS: no.
  */
@@ -152,19 +150,19 @@ void maria_climb_pad(void)
         || (g.forced_press_b == 0 && held == maria_table8(MT_CLIMB_TURN_PADS_C, way));
     if (!turns)
         return;
-    if (g.player_field_c4 < TURN_AFTER) {
-        g.player_field_c4++;
+    if (g.climb_turn_count < TURN_AFTER) {
+        g.climb_turn_count++;
         return;
     }
-    g.player_field_c4 = 0;
+    g.climb_turn_count = 0;
     ANIMATION(o) = maria_table8(MT_CLIMB_TURN_ANIMATIONS, way);
     ANIMATION_TIMER(o) = HOLD_STOPPED;
     o->frame = maria_table8(MT_CLIMB_TURN_FRAMES, way);
     o->facing_left = maria_table8(MT_CLIMB_TURN_FACINGS, way);
     o->state = maria_table8(MT_CLIMB_TURN_STATES, way);
     SUBSTATE(o) = 0;
-    o->x_frac = 0;
-    o->y_frac = 0;
+    o->x &= ~0xFFu;
+    o->y &= ~0xFFu;
 }
 
 /*
@@ -177,7 +175,7 @@ void maria_climb_let_go(void)
 {
     maria_clear_pad_overrides();
     g.forced_press_b = 0;
-    g.player_field_c6 = 0;
+    g.air_turn_count = 0;
     if (g.pad_held & PAD_UP_HELD) {
         if (!maria_ladder_check())
             return;
@@ -301,8 +299,8 @@ static void across_face(unsigned way)
     Object *o = maria();
 
     o->facing_left = maria_table8(MT_CLIMB_FACINGS, way);
-    o->x_frac = 0;
-    o->y_frac = 0;
+    o->x &= ~0xFFu;
+    o->y &= ~0xFFu;
     maria_stop_x();
 }
 
@@ -323,12 +321,11 @@ void maria_climb_across(void)
     }
     if (g.climb_reach != 0) {
         maria_animation_tick();
-        o->vx_lo = 0;
         if (g.climb_reach & 0x80) {
-            o->vx_hi = 0xFF;
+            o->vx = -0x100;
             g.climb_reach++;
         } else {
-            o->vx_hi = 1;
+            o->vx = 0x100;
             g.climb_reach--;
         }
         return;

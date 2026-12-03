@@ -4,7 +4,7 @@
  * bouncing shot (kind $3A) and the wobbling shot (kind $3B).
  *
  * Slot $10 is the chain's first segment (it creates the rest) and slot $17 the last, the head, which attacks; each
- * segment places the next after it on its angle (work_e), swinging between $A0 and $F0 by a speed word (work_f, work_g).
+ * segment places the next after it on its angle (ANGLE), swinging between $A0 and $F0 by a speed (chain_swing_speed).
  */
 #include "audio/audio.h"
 #include "data/stage2_c_tables.h"
@@ -22,12 +22,32 @@
 #define POOL_END 0x29u
 #define FLICKER 0x10u                   /* sprite attribute bit 4 */
 
-#define ANGLE(o) ((o)->work_e)          /* piece_place: the segment's angle on the creature */
-#define ANGLE_STEP_SUM(o) ((o)->work_d) /* piece_next: what the swing speed's high byte has added up to */
-#define SWING_LO(o) ((o)->work_f)       /* swoop_speed_lo, swoop_speed_hi: the swing's speed word (bit 7 of the low byte: falling) */
-#define SWING_HI(o) ((o)->work_g)
-#define HEAD_LIST(o) ((o)->work_h)      /* fall_lo: the head's list number (0 to 2); the flying head's swing size */
-#define REMAINS_COUNT(o) ((o)->work_i)  /* rain_count: pieces thrown so far */
+/* A segment's own state. */
+typedef OBJECT_OWN_VIEW {
+    uint8_t angle_step_sum;             /* what the swing speed's fraction has added up to (its own sum, apart from the angle's) */
+    uint8_t angle;                      /* the segment's angle on the creature */
+    int16_t swing_speed;                /* 8.8 signed, in angle steps a frame; negative when swinging back */
+    uint8_t head_list;                  /* the head's list number (0 to 2); the flying head's swing size */
+    uint8_t remains_count;              /* pieces thrown so far */
+} Stage2Segment;
+OBJECT_OWN_FITS(Stage2Segment);
+#define ANGLE(o) (OBJECT_OWN(Stage2Segment, o)->angle)
+#define ANGLE_STEP_SUM(o) (OBJECT_OWN(Stage2Segment, o)->angle_step_sum)
+#define HEAD_LIST(o) (OBJECT_OWN(Stage2Segment, o)->head_list)
+#define REMAINS_COUNT(o) (OBJECT_OWN(Stage2Segment, o)->remains_count)
+static inline int16_t chain_swing_speed(const Object *o) { return OBJECT_OWN(const Stage2Segment, o)->swing_speed; }
+static inline void chain_set_swing_speed(Object *o, int16_t speed) { OBJECT_OWN(Stage2Segment, o)->swing_speed = speed; }
+/* The wobbling shot's (kind $3B) own state. */
+typedef OBJECT_OWN_VIEW {
+    int16_t drift;                      /* its drift down, 8.8 signed, added to Y each frame */
+    uint8_t flip;                       /* flips between $00 and $80 each frame */
+    uint8_t wobble_angle;               /* the angle of its sine wobble */
+} WobblingShot;
+OBJECT_OWN_FITS(WobblingShot);
+static inline int16_t shot_drift(const Object *o) { return OBJECT_OWN(const WobblingShot, o)->drift; }
+static inline void shot_set_drift(Object *o, uint16_t drift) { OBJECT_OWN(WobblingShot, o)->drift = (int16_t)drift; }
+#define SHOT_WOBBLE_ANGLE(o) (OBJECT_OWN(WobblingShot, o)->wobble_angle)
+#define SHOT_FLIP(o) (OBJECT_OWN(WobblingShot, o)->flip)
 
 static void restart_animation(Object *o)
 {
@@ -35,19 +55,10 @@ static void restart_animation(Object *o)
     o->anim_timer = 0;
 }
 
-/* A speed word plus a byte: the low byte added, the carry into the high byte. */
-static void add_to_vy(Object *o, uint8_t add)
-{
-    unsigned sum = o->vy_lo + add;
-
-    o->vy_lo = (uint8_t)sum;
-    o->vy_hi = (uint8_t)(o->vy_hi + (sum > 0xFFu));
-}
-
 /* The object's place as the map's point: the terrain bits (bits 0 and 1 of the tile's answer) there. */
 static uint8_t terrain_bits(const Object *o)
 {
-    TerrainPoint point = stage_tile_read((uint16_t)(o->x_hi << 8 | o->x_lo), (uint16_t)(o->y_hi << 8 | o->y_lo));
+    TerrainPoint point = stage_tile_read(object_px_x(o), object_px_y(o));
 
     return (uint8_t)(point.answer & 0x03u);
 }
@@ -86,7 +97,7 @@ static void set_head_hitbox_open(Object *o)
  */
 static FrameStep step_head_list(unsigned slot)
 {
-    uint8_t row = (uint8_t)(g.objects[slot].work_h << 1);
+    uint8_t row = (uint8_t)(HEAD_LIST(&g.objects[slot]) << 1);
 
     return object_step_frames(slot, stage2_head_list(row));
 }
@@ -101,13 +112,7 @@ static void speed_swings(void)
     for (unsigned segment = CHAIN_HEAD; segment < CHAIN_END; segment++) {
         Object *o = &g.objects[segment];
 
-        if ((SWING_LO(o) & 0x80u) == 0) {
-            SWING_HI(o) = 0xC0;
-            SWING_LO(o) = 0x01;
-        } else {
-            SWING_HI(o) = 0x40;
-            SWING_LO(o) = 0xFE;
-        }
+        chain_set_swing_speed(o, chain_swing_speed(o) >= 0 ? 0x01C0 : (int16_t)0xFE40);
     }
 }
 
@@ -120,8 +125,8 @@ static void throw_from_mouth(unsigned slot)
 {
     const Object *o = &g.objects[slot];
     int found = object_find_free(FIND_FIRST, FIND_END);
-    unsigned to, low;
-    uint8_t high;
+    unsigned to;
+    uint16_t above;
 
     if (found < 0)
         return;
@@ -129,11 +134,9 @@ static void throw_from_mouth(unsigned slot)
     stage2_copy_facing(slot, to);
     if (stage2_place_ahead(slot, to, 0x0028) != 0)
         return;
-    low = o->y_lo + 0xFAu;
-    g.objects[to].y_lo = (uint8_t)low;
-    high = (uint8_t)(o->y_hi + 0xFFu + (low > 0xFFu));
-    g.objects[to].y_hi = high;
-    if (high != 0)
+    above = (uint16_t)(object_px_y(o) - 6u);
+    object_set_px_y(&g.objects[to], above);
+    if ((above >> 8) != 0)
         return;
     g.objects[to].kind = 0x3A;
 }
@@ -157,9 +160,8 @@ static void throw_from_slot_pool(unsigned slot)
     stage2_copy_facing(slot, to);
     if (stage2_place_ahead(slot, to, 0x000C) != 0)
         return;
-    g.objects[to].y_lo = o->y_lo;
-    g.objects[to].y_hi = o->y_hi;
-    if (o->y_hi != 0)
+    object_set_px_y(&g.objects[to], object_px_y(o));
+    if (object_y_screen(o) != 0)
         return;
     g.objects[to].kind = 0x3B;
 }
@@ -211,7 +213,7 @@ static void throw_remains(unsigned slot)
 {
     Object *o = &g.objects[slot];
     int found;
-    unsigned to, low;
+    unsigned to;
     uint8_t row;
     Object *piece;
 
@@ -229,16 +231,9 @@ static void throw_remains(unsigned slot)
     piece->kind = 0x9E;
     piece->sprite_flip = 0x80;
     row = (uint8_t)(REMAINS_COUNT(o) << 2);
-    piece->x_lo = stage2_remains_place(row, 0);
-    piece->x_hi = stage2_remains_place(row, 1);
-    piece->y_lo = stage2_remains_place(row, 2);
-    piece->y_hi = stage2_remains_place(row, 3);
-    low = o->x_lo + piece->x_lo;
-    piece->x_lo = (uint8_t)low;
-    piece->x_hi = (uint8_t)(o->x_hi + piece->x_hi + (low > 0xFFu));
-    low = o->y_lo + piece->y_lo;
-    piece->y_lo = (uint8_t)low;
-    piece->y_hi = (uint8_t)(o->y_hi + piece->y_hi + (low > 0xFFu));
+    /* the place of the table's point (two words) from the object's */
+    object_set_px_x(piece, (uint16_t)(object_px_x(o) + (stage2_remains_place(row, 0) | stage2_remains_place(row, 1) << 8)));
+    object_set_px_y(piece, (uint16_t)(object_px_y(o) + (stage2_remains_place(row, 2) | stage2_remains_place(row, 3) << 8)));
     sound_play(0x15);
     REMAINS_COUNT(o)++;
 }
@@ -253,7 +248,7 @@ static void segment_dies(unsigned slot)
 {
     Object *o = &g.objects[slot];
     uint8_t index = (uint8_t)(slot - CHAIN_HEAD);
-    uint8_t x_lo, x_hi, y_lo, y_hi;
+    uint16_t px_x, px_y;
 
     if (o->substate == 0) {
         o->hitbox_on = 0;
@@ -269,17 +264,13 @@ static void segment_dies(unsigned slot)
         throw_remains(slot);
         return;
     }
-    if (o->x_hi == 0)
+    if (object_px_x(o) < 0x100)
         sound_play(stage2_segment_sound(index));
-    x_lo = o->x_lo;
-    x_hi = o->x_hi;
-    y_lo = o->y_lo;
-    y_hi = o->y_hi;
+    px_x = object_px_x(o);
+    px_y = object_px_y(o);
     object_clear(slot);
-    o->y_hi = y_hi;
-    o->y_lo = y_lo;
-    o->x_hi = x_hi;
-    o->x_lo = x_lo;
+    object_set_px_x(o, px_x);
+    object_set_px_y(o, px_y);
     o->kind = stage2_segment_kind(index);
     o->sprite_flip = 0x80;
 }
@@ -296,8 +287,8 @@ static void segment_follow(unsigned slot)
     Object *o = &g.objects[slot];
     Object *next = &g.objects[slot + 1u];
     AngleVelocity velocity;
-    uint8_t scroll_x_sign = 0, scroll_y_sign = 0, place;
-    unsigned sum;
+    uint8_t place;
+    int16_t swing;
     bool falling;
 
     if (o->state != 1) {
@@ -310,25 +301,16 @@ static void segment_follow(unsigned slot)
     object_apply_velocity_x(slot);
     object_apply_velocity_y(slot);
     velocity = velocity_from_angle(ANGLE(o), 0x0800);          /* the next segment's speed, from this one's angle */
-    next->vx_hi = (uint8_t)(velocity.x >> 8);
-    next->vx_lo = (uint8_t)velocity.x;
-    next->vy_hi = (uint8_t)(velocity.y >> 8);
-    next->vy_lo = (uint8_t)velocity.y;
-    if (g.speed_x[0] & 0x80u)
-        scroll_x_sign = 0xFF;
-    if (g.speed_y[0] & 0x80u)
-        scroll_y_sign = 0xFF;
-    next->x_frac = o->x_frac;
-    sum = o->x_lo + g.speed_x[0];
-    next->x_lo = (uint8_t)sum;
-    next->x_hi = (uint8_t)(o->x_hi + scroll_x_sign + (sum > 0xFFu));
-    next->y_frac = o->y_frac;
-    sum = o->y_lo + g.speed_y[0];
-    next->y_lo = (uint8_t)sum;
-    next->y_hi = (uint8_t)(o->y_hi + scroll_y_sign + (sum > 0xFFu));
-    falling = (SWING_LO(o) & 0x80u) != 0;
-    ANGLE_STEP_SUM(o) = (uint8_t)(SWING_HI(o) + ANGLE_STEP_SUM(o));
-    place = (uint8_t)(SWING_LO(o) + ANGLE(o));
+    next->vx = (int16_t)velocity.x;
+    next->vy = (int16_t)velocity.y;
+    /* the next segment is where this one is, the camera's movement (signed bytes of whole pixels) added; the fraction as this one's */
+    next->x = (uint32_t)(uint16_t)(object_px_x(o) + (int16_t)(int8_t)g.speed_x[0]) << 8 | (o->x & 0xFFu);
+    next->y = (uint32_t)(uint16_t)(object_px_y(o) + (int16_t)(int8_t)g.speed_y[0]) << 8 | (o->y & 0xFFu);
+    swing = chain_swing_speed(o);
+    falling = swing < 0;
+    /* the speed's two halves are added to the angle's two bytes separately: the fraction's carry does not reach the angle */
+    ANGLE_STEP_SUM(o) = (uint8_t)((uint8_t)swing + ANGLE_STEP_SUM(o));
+    place = (uint8_t)((uint8_t)((uint16_t)swing >> 8) + ANGLE(o));
     ANGLE(o) = place;
     if (!falling) {
         if (place < 0xF0)
@@ -341,10 +323,7 @@ static void segment_follow(unsigned slot)
     }
     ANGLE(o) = place;
     ANGLE_STEP_SUM(o) = 0;
-    SWING_LO(o) = (uint8_t)~SWING_LO(o);
-    SWING_HI(o) = (uint8_t)(~SWING_HI(o) + 1u);
-    if (SWING_HI(o) == 0)
-        SWING_LO(o)++;
+    chain_set_swing_speed(o, (int16_t)(0u - (uint16_t)swing));      /* the swing turns back */
 }
 
 /*
@@ -369,10 +348,8 @@ void stage2_kind_35(unsigned slot)
         for (unsigned other = slot + 1u; other <= CHAIN_TAIL; other++) {
             object_clear(other);
             g.objects[other].kind = 0x35;
-            g.objects[other].x_lo = o->x_lo;
-            g.objects[other].x_hi = o->x_hi;
-            g.objects[other].y_lo = o->y_lo;
-            g.objects[other].y_hi = o->y_hi;
+            object_set_px_x(&g.objects[other], object_px_x(o));
+            object_set_px_y(&g.objects[other], object_px_y(o));
         }
     }
     (void)object_load_record(slot);
@@ -385,8 +362,7 @@ void stage2_kind_35(unsigned slot)
     stage2_face_player_by_place(slot);
     index = (uint8_t)(slot - CHAIN_HEAD);
     ANGLE(o) = stage2_chain_piece(index);
-    SWING_HI(o) = 0x00;
-    SWING_LO(o) = 0x01;
+    chain_set_swing_speed(o, 0x0100);
     o->frame = stage2_chain_frame(index);
     if (slot == CHAIN_TAIL)
         o->health = 0x10;
@@ -401,7 +377,7 @@ static void falling_shot(unsigned slot)
 {
     object_apply_velocity_x(slot);
     object_apply_velocity_y(slot);
-    add_to_vy(&g.objects[slot], 0x18);
+    g.objects[slot].vy = (int16_t)(g.objects[slot].vy + 0x18);
     stage2_clear_off_first_screen(slot);
 }
 
@@ -419,11 +395,9 @@ void stage2_kind_3a(unsigned slot)
         (void)object_load_record(slot);
         o->sprite_flip = 0x80;
         o->frame = 0x19;
-        o->vx_lo = 0x00;
-        o->vx_hi = 0x04;
+        o->vx = 0x0400;
         stage2_negate_speed_if_facing_left(slot);
-        o->vy_lo = 0x00;
-        o->vy_hi = 0x00;
+        o->vy = 0;
         return;
     }
     if (o->state != 1) {
@@ -431,17 +405,15 @@ void stage2_kind_3a(unsigned slot)
         return;
     }
     if (terrain_bits(o) != 0) {                 /* @routine 051F:367 TerrainAtPlace051B */
-        o->vx_lo = 0x00;
-        o->vx_hi = 0xFF;
+        o->vx = -0x0100;
         stage2_negate_speed_if_facing_left(slot);
-        o->vy_lo = 0x00;
-        o->vy_hi = 0xFF;
+        o->vy = -0x0100;
         o->state++;
         return;
     }
     object_apply_velocity_x(slot);
     object_apply_velocity_y(slot);
-    add_to_vy(o, 0x09);
+    o->vy = (int16_t)(o->vy + 0x09);
     stage2_clear_off_first_screen(slot);
 }
 
@@ -454,37 +426,28 @@ void stage2_kind_3a(unsigned slot)
 void stage2_kind_3b(unsigned slot)
 {
     Object *o = &g.objects[slot];
-    unsigned sum;
-    uint8_t row, sign;
+    uint8_t row;
     uint32_t product;
 
     if (o->state == 0) {
         (void)object_load_record(slot);
         o->sprite_flip = 0x80;
-        o->vx_lo = 0x00;
-        o->vx_hi = 0x01;
+        o->vx = 0x0100;
         stage2_negate_speed_if_facing_left(slot);
         row = (uint8_t)((slot & 0x03u) << 1);
-        ANGLE_STEP_SUM(o) = stage2_wobbling_drift(row, 0);      /* piece_next: the drift's fraction */
-        ANGLE(o) = stage2_wobbling_drift(row, 1);               /* piece_place: its whole part */
-        SWING_HI(o) = next_random(g.random);
+        shot_set_drift(o, (uint16_t)(stage2_wobbling_drift(row, 0) | stage2_wobbling_drift(row, 1) << 8));    /* fraction, then whole part */
+        SHOT_WOBBLE_ANGLE(o) = next_random(g.random);
         return;
     }
     (void)object_step_frames(slot, stage2_wobbling_list());
     object_apply_velocity_x(slot);
-    sign = (ANGLE(o) & 0x80u) ? 0xFF : 0x00;
-    sum = o->y_frac + ANGLE_STEP_SUM(o);
-    o->y_frac = (uint8_t)sum;
-    sum = o->y_lo + ANGLE(o) + (sum > 0xFFu);
-    o->y_lo = (uint8_t)sum;
-    o->y_hi = (uint8_t)(sign + o->y_hi + (sum > 0xFFu));
+    o->y = (o->y + (uint32_t)(int32_t)shot_drift(o)) & OBJ_POS_MASK;    /* the drift down, sign extended to the position's 24 bits */
     object_apply_velocity_y(slot);
-    product = scale_by_sine(SWING_HI(o), 0x0030);
-    o->vy_hi = (uint8_t)(product >> 16);
-    o->vy_lo = (uint8_t)(product >> 8);
+    product = scale_by_sine(SHOT_WOBBLE_ANGLE(o), 0x0030);
+    o->vy = (int16_t)(product >> 8);
     object_apply_velocity_y(slot);
-    SWING_LO(o) = (uint8_t)(SWING_LO(o) + 0x80u);
-    SWING_HI(o) = (uint8_t)(SWING_HI(o) + 0x02u);
+    SHOT_FLIP(o) = (uint8_t)(SHOT_FLIP(o) + 0x80u);
+    SHOT_WOBBLE_ANGLE(o) = (uint8_t)(SHOT_WOBBLE_ANGLE(o) + 0x02u);
     if (terrain_bits(o) == 0) {
         stage2_clear_off_first_screen(slot);
         return;

@@ -17,7 +17,7 @@ static uint8_t reset_at;
  * WHAT IT DOES: Blanks the screen for a new scene: display off, no raster effect, the scroll and band tables zero, and
  * the whole background map filled with the blank tile.
  * HOW: Display off at the next blank (the one wait); then the delay, the effect and the screen mode cleared, the
- * original's block of the scroll, the bands and the limits zeroed, and the map's 4,096 words written.
+ * original's block of the scroll, the bands and the limits zeroed, and the map's 4,096 entries written.
  */
 WaitRun screen_clear(void)
 {
@@ -30,23 +30,13 @@ WaitRun screen_clear(void)
     g.display_delay = BANDS_AND_SCROLL_FIRST_FRAME_DELAY;
     g.raster_effect = 0;
     screen_mode_set(0);
-    memset(g.scroll_x_frac, 0, sizeof g.scroll_x_frac);
-    memset(g.scroll_x_lo, 0, sizeof g.scroll_x_lo);
-    memset(g.scroll_x_hi, 0, sizeof g.scroll_x_hi);
-    memset(g.scroll_y_frac, 0, sizeof g.scroll_y_frac);
-    memset(g.scroll_y_lo, 0, sizeof g.scroll_y_lo);
-    memset(g.scroll_y_hi, 0, sizeof g.scroll_y_hi);
-    memset(g.band_first, 0, sizeof g.band_first);
-    memset(g.band_bgx_lo, 0, sizeof g.band_bgx_lo);
-    memset(g.band_bgx_hi, 0, sizeof g.band_bgx_hi);
-    memset(g.band_fourth, 0, sizeof g.band_fourth);
-    memset(g.band_bgy_lo, 0, sizeof g.band_bgy_lo);
-    memset(g.band_bgy_hi, 0, sizeof g.band_bgy_hi);
+    memset(g.scroll_x, 0, sizeof g.scroll_x);
+    memset(g.scroll_y, 0, sizeof g.scroll_y);
+    memset(g.band_x, 0, sizeof g.band_x);
+    memset(g.band_y, 0, sizeof g.band_y);
     memset(g.column_blocks, 0, sizeof g.column_blocks);
-    memset(g.step_y_lo, 0, sizeof g.step_y_lo);
-    memset(g.step_y_hi, 0, sizeof g.step_y_hi);
-    memset(g.step_x_lo, 0, sizeof g.step_x_lo);
-    memset(g.step_x_hi, 0, sizeof g.step_x_hi);
+    memset(g.step_y, 0, sizeof g.step_y);
+    memset(g.step_x, 0, sizeof g.step_x);
     memset(g.y_hi_screen, 0, sizeof g.y_hi_screen);
     memset(g.x_hi_screen, 0, sizeof g.x_hi_screen);
     memset(g.speed_x, 0, sizeof g.speed_x);
@@ -57,12 +47,12 @@ WaitRun screen_clear(void)
     g.scroll_y_offset = 0;
     g.water_line = 0;
     g.camera_wave_phase = 0;
-    g.scroll_x_min_hi = 0;
+    g.scroll_x_min_screen = 0;
     g.scroll_x_max = 0;
-    g.scroll_y_min_hi = 0;
+    g.scroll_y_min_screen = 0;
     g.scroll_y_max = 0;
     memset(g.band_y_frac_step, 0, sizeof g.band_y_frac_step);
-    vram_fill(0, PIXEL_BLANK_TILE, MAP_WORDS);
+    map_fill(0, 0, map_entry(PIXEL_BLANK_TILE, 0), MAP_ENTRIES);
     return WAIT_DONE;
 }
 
@@ -79,7 +69,7 @@ void game_ram_clear(void)
     memset(&g.hitbox_pos, 0, sizeof g.hitbox_pos);
     g.hit_attack_flags = 0;
     g.stage_flash_active = 0;
-    g.field_2742 = 0;
+    g.boss_gauge_shown = 0;
     g.stage_door_held = 0;
     g.level_full_walk = 0;
     g.hit_store_gate = 0;
@@ -106,8 +96,7 @@ void game_ram_clear(void)
     g.held = 0;
     g.held_count = 0;
     g.feet_on_mark = 0;
-    g.slow_timer_lo = 0;
-    g.slow_timer_hi = 0;
+    g.slow_timer = 0;
     g.kept_raster_stage = 0;
     g.kind7_caught = 0;
     g.start_pose = 0;
@@ -121,8 +110,7 @@ void game_ram_clear(void)
     memset(g.objects, 0, sizeof g.objects);
     memset(g.script_slots, 0, sizeof g.script_slots);
     memset(g.list_channels, 0, sizeof g.list_channels);
-    memset(g.saved_colours_lo, 0, sizeof g.saved_colours_lo);
-    memset(g.saved_colours_hi, 0, sizeof g.saved_colours_hi);
+    memset(g.saved_colours, 0, sizeof g.saved_colours);
 }
 
 /*

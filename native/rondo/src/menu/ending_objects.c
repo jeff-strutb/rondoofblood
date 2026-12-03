@@ -3,7 +3,7 @@
  * dispatch by kind (the record's menu/ending.c, sector $010D, $010E). An object keeps its steps in its state byte; its kind
  * picks the code. The objects that rise, fall, fly and scatter are in ending_credits.c.
  *
- * Several handlers hold: they count the object's hold (its work_d) down and, until it has run out, return at once.
+ * Several handlers hold: they count the object's hold (its SCENE_TIMER) down and, until it has run out, return at once.
  */
 #include <stdbool.h>
 #include <stdint.h>
@@ -38,7 +38,7 @@ enum {
  */
 bool ending_hold_running(unsigned object)
 {
-    return --g.objects[object].work_d != 0;
+    return --SCENE_TIMER(&g.objects[object]) != 0;
 }
 
 /*
@@ -54,10 +54,10 @@ FrameStep ending_play_list(unsigned object, unsigned list)
 void ending_set_bands(uint8_t first, uint8_t second)
 {
     g.raster_effect = BANDS_EFFECT;
-    g.scroll_y_lo[BAND_C] = first;
-    g.scroll_y_lo[BAND_A] = first;
-    g.scroll_y_lo[BAND_D] = second;
-    g.scroll_y_lo[BAND_B] = second;
+    g.scroll_y[BAND_C] = scroll_with_low(g.scroll_y[BAND_C], first);
+    g.scroll_y[BAND_A] = scroll_with_low(g.scroll_y[BAND_A], first);
+    g.scroll_y[BAND_D] = scroll_with_low(g.scroll_y[BAND_D], second);
+    g.scroll_y[BAND_B] = scroll_with_low(g.scroll_y[BAND_B], second);
 }
 
 /*
@@ -66,8 +66,8 @@ void ending_set_bands(uint8_t first, uint8_t second)
  */
 static uint8_t scroll_back_8(void)
 {
-    g.scroll_x_lo[SCROLL_FIRST] = (uint8_t)(g.scroll_x_lo[SCROLL_FIRST] - 8);
-    return g.scroll_x_lo[SCROLL_FIRST];
+    g.scroll_x[SCROLL_FIRST] = scroll_with_low(g.scroll_x[SCROLL_FIRST], (uint8_t)(scroll_low(g.scroll_x[SCROLL_FIRST]) - 8));
+    return scroll_low(g.scroll_x[SCROLL_FIRST]);
 }
 
 /*
@@ -76,8 +76,8 @@ static uint8_t scroll_back_8(void)
  */
 static void scroll_slots(void)
 {
-    g.scroll_x_lo[SLOT_SLOW] = (uint8_t)(g.scroll_x_lo[SLOT_SLOW] + 4);
-    g.scroll_x_lo[SLOT_FAST] = (uint8_t)(g.scroll_x_lo[SLOT_FAST] + 8);
+    g.scroll_x[SLOT_SLOW] = scroll_with_low(g.scroll_x[SLOT_SLOW], (uint8_t)(scroll_low(g.scroll_x[SLOT_SLOW]) + 4));
+    g.scroll_x[SLOT_FAST] = scroll_with_low(g.scroll_x[SLOT_FAST], (uint8_t)(scroll_low(g.scroll_x[SLOT_FAST]) + 8));
 }
 
 /*
@@ -86,7 +86,7 @@ static void scroll_slots(void)
  */
 static void clear_after_scroll_x(unsigned object)
 {
-    g.scroll_x_hi[SCROLL_FIRST]++;
+    g.scroll_x[SCROLL_FIRST] = scroll_with_high(g.scroll_x[SCROLL_FIRST], (uint8_t)(scroll_high(g.scroll_x[SCROLL_FIRST]) + 1));
     object_clear(object);
 }
 
@@ -96,7 +96,7 @@ static void clear_after_scroll_x(unsigned object)
  */
 static void clear_after_scroll_y(unsigned object)
 {
-    g.scroll_y_hi[SCROLL_FIRST]++;
+    g.scroll_y[SCROLL_FIRST] = scroll_with_high(g.scroll_y[SCROLL_FIRST], (uint8_t)(scroll_high(g.scroll_y[SCROLL_FIRST]) + 1));
     object_clear(object);
 }
 
@@ -111,7 +111,8 @@ static void scroll_run_up(unsigned object)
 
     if (o->state != 0)
         return;
-    if (++g.scroll_x_lo[SCROLL_FIRST] == 0x80)
+    g.scroll_x[SCROLL_FIRST] = scroll_with_low(g.scroll_x[SCROLL_FIRST], (uint8_t)(scroll_low(g.scroll_x[SCROLL_FIRST]) + 1));
+    if (scroll_low(g.scroll_x[SCROLL_FIRST]) == 0x80)
         o->state++;
 }
 
@@ -126,18 +127,17 @@ static void scroll_pull(unsigned object)
     Object *o = &g.objects[object];
 
     if (o->state == 0) {
-        g.scroll_x_lo[SCROLL_FIRST] = 0x80;
+        g.scroll_x[SCROLL_FIRST] = scroll_with_low(g.scroll_x[SCROLL_FIRST], 0x80);
         o->state++;
         return;
     }
     if (o->state != 1)
         return;
-    if (--g.objects[1].x_lo == 0xFF)
-        g.objects[1].x_hi--;
-    g.objects[2].x_lo--;
-    if (--g.objects[3].x_lo == 0xFF)
-        g.objects[3].x_hi--;
-    if (--g.scroll_x_lo[SCROLL_FIRST] == 0)
+    object_set_px_x(&g.objects[1], (uint16_t)(object_px_x(&g.objects[1]) - 1));
+    object_add_x_low(&g.objects[2], -1);
+    object_set_px_x(&g.objects[3], (uint16_t)(object_px_x(&g.objects[3]) - 1));
+    g.scroll_x[SCROLL_FIRST] = scroll_with_low(g.scroll_x[SCROLL_FIRST], (uint8_t)(scroll_low(g.scroll_x[SCROLL_FIRST]) - 1));
+    if (scroll_low(g.scroll_x[SCROLL_FIRST]) == 0)
         o->state++;
 }
 
@@ -229,7 +229,7 @@ static void scroll_window_hold(unsigned object)
     Object *o = &g.objects[object];
 
     ending_set_bands(0x0F, 0x6F);
-    o->work_d = 0x40;
+    SCENE_TIMER(o) = 0x40;
     o->state++;
 }
 
@@ -246,7 +246,7 @@ static void scroll_window_steps(unsigned object)
     switch (o->state) {
     case 0:
         ending_set_bands(0x1F, 0xAF);
-        o->work_d = 0x20;
+        SCENE_TIMER(o) = 0x20;
         o->state++;
         break;
     case 1:
@@ -258,11 +258,11 @@ static void scroll_window_steps(unsigned object)
         o->state++;
         break;
     case 3:
-        g.scroll_x_lo[BAND_A] = (uint8_t)(g.scroll_x_lo[BAND_A] + 4);
-        if (g.scroll_x_lo[BAND_A] != 0)
+        g.scroll_x[BAND_A] = scroll_with_low(g.scroll_x[BAND_A], (uint8_t)(scroll_low(g.scroll_x[BAND_A]) + 4));
+        if (scroll_low(g.scroll_x[BAND_A]) != 0)
             return;
         g.objects[0].state++;
-        g.scroll_x_hi[BAND_A]++;
+        g.scroll_x[BAND_A] = scroll_with_high(g.scroll_x[BAND_A], (uint8_t)(scroll_high(g.scroll_x[BAND_A]) + 1));
         o->state++;
         break;
     default:
@@ -281,7 +281,7 @@ static void start_list_3(unsigned object)
     if (ending_hold_running(object))
         return;
     list_channel_start(SCRIPT_CHANNEL, CHANNEL_KIND_3, 0);
-    o->work_d = 0x20;
+    SCENE_TIMER(o) = 0x20;
     o->state++;
 }
 
@@ -298,9 +298,9 @@ static void start_script_18(unsigned object)
         return;
     script_slot_start(SCRIPT_CHANNEL, SCRIPT_KIND_1, 0x18);
     g.objects[2].frame++;
-    g.objects[3].x_lo = (uint8_t)(g.objects[3].x_lo + 2);
-    g.scroll_x_hi[BAND_B]++;
-    g.scroll_x_lo[BAND_B]--;
+    object_add_x_low(&g.objects[3], 2);
+    g.scroll_x[BAND_B] = scroll_with_high(g.scroll_x[BAND_B], (uint8_t)(scroll_high(g.scroll_x[BAND_B]) + 1));
+    g.scroll_x[BAND_B] = scroll_with_low(g.scroll_x[BAND_B], (uint8_t)(scroll_low(g.scroll_x[BAND_B]) - 1));
     o->state++;
 }
 
@@ -313,18 +313,18 @@ static void start_script_18(unsigned object)
 static void scroll_slide(unsigned object)
 {
     Object *o = &g.objects[object];
-    uint8_t low = (uint8_t)(g.scroll_x_lo[BAND_B] - 4);
+    uint8_t low = (uint8_t)(scroll_low(g.scroll_x[BAND_B]) - 4);
 
     if (low >= 0x80) {
-        g.scroll_x_lo[BAND_B] = low;
+        g.scroll_x[BAND_B] = scroll_with_low(g.scroll_x[BAND_B], low);
         return;
     }
-    g.scroll_y_hi[BAND_D]++;
-    o->work_d = 0x30;
+    g.scroll_y[BAND_D] = scroll_with_high(g.scroll_y[BAND_D], (uint8_t)(scroll_high(g.scroll_y[BAND_D]) + 1));
+    SCENE_TIMER(o) = 0x30;
     g.objects[4].state++;
     script_slot_start(SCRIPT_CHANNEL, SCRIPT_KIND_1, 0x17);
     o->state++;
-    g.scroll_x_lo[BAND_B] = 0x80;
+    g.scroll_x[BAND_B] = scroll_with_low(g.scroll_x[BAND_B], 0x80);
 }
 
 /*
@@ -338,13 +338,13 @@ static void split_scrolls(unsigned object)
 
     if (ending_hold_running(object))
         return;
-    g.scroll_y_hi[BAND_D] = 0;
-    g.scroll_y_hi[BAND_A]++;
-    g.scroll_y_hi[BAND_B]++;
-    g.scroll_y_lo[BAND_B] = 0x6F;
-    g.scroll_x_hi[BAND_B] = 0;
-    g.scroll_x_lo[BAND_B] = 0;
-    o->work_d = 0x20;
+    g.scroll_y[BAND_D] = scroll_with_high(g.scroll_y[BAND_D], 0);
+    g.scroll_y[BAND_A] = scroll_with_high(g.scroll_y[BAND_A], (uint8_t)(scroll_high(g.scroll_y[BAND_A]) + 1));
+    g.scroll_y[BAND_B] = scroll_with_high(g.scroll_y[BAND_B], (uint8_t)(scroll_high(g.scroll_y[BAND_B]) + 1));
+    g.scroll_y[BAND_B] = scroll_with_low(g.scroll_y[BAND_B], 0x6F);
+    g.scroll_x[BAND_B] = scroll_with_high(g.scroll_x[BAND_B], 0);
+    g.scroll_x[BAND_B] = scroll_with_low(g.scroll_x[BAND_B], 0);
+    SCENE_TIMER(o) = 0x20;
     g.objects[1].state++;
     o->state++;
 }
@@ -360,8 +360,8 @@ static void scrolls_on(unsigned object)
 
     if (ending_hold_running(object))
         return;
-    g.scroll_y_hi[BAND_D]++;
-    g.scroll_x_hi[BAND_B]++;
+    g.scroll_y[BAND_D] = scroll_with_high(g.scroll_y[BAND_D], (uint8_t)(scroll_high(g.scroll_y[BAND_D]) + 1));
+    g.scroll_x[BAND_B] = scroll_with_high(g.scroll_x[BAND_B], (uint8_t)(scroll_high(g.scroll_x[BAND_B]) + 1));
     g.objects[6].state++;
     o->state++;
 }
@@ -412,17 +412,17 @@ static void scroll_right_6(unsigned object)
 
     if (o->state > 1)
         return;
-    total = (unsigned)g.scroll_x_lo[SCROLL_FIRST] + 6;
-    g.scroll_x_lo[SCROLL_FIRST] = (uint8_t)total;
+    total = (unsigned)scroll_low(g.scroll_x[SCROLL_FIRST]) + 6;
+    g.scroll_x[SCROLL_FIRST] = scroll_with_low(g.scroll_x[SCROLL_FIRST], (uint8_t)total);
     if (o->state == 1)
-        g.scroll_x_lo[SCROLL_FIRST]++;
+        g.scroll_x[SCROLL_FIRST] = scroll_with_low(g.scroll_x[SCROLL_FIRST], (uint8_t)(scroll_low(g.scroll_x[SCROLL_FIRST]) + 1));
     if (total <= 0xFF)
         return;
     if (o->state == 0) {
-        g.scroll_y_hi[SCROLL_FIRST]++;
+        g.scroll_y[SCROLL_FIRST] = scroll_with_high(g.scroll_y[SCROLL_FIRST], (uint8_t)(scroll_high(g.scroll_y[SCROLL_FIRST]) + 1));
     } else {
-        g.scroll_x_hi[SCROLL_FIRST]++;
-        g.scroll_x_lo[SCROLL_FIRST] = 0;
+        g.scroll_x[SCROLL_FIRST] = scroll_with_high(g.scroll_x[SCROLL_FIRST], (uint8_t)(scroll_high(g.scroll_x[SCROLL_FIRST]) + 1));
+        g.scroll_x[SCROLL_FIRST] = scroll_with_low(g.scroll_x[SCROLL_FIRST], 0);
     }
     o->state++;
 }
@@ -439,19 +439,20 @@ static void scroll_up(unsigned object)
 
     if (o->state == 0) {
         g.raster_effect = BANDS_EFFECT;
-        g.scroll_y_lo[BAND_A] = 0x0F;
-        g.scroll_y_hi[BAND_A]++;
-        g.scroll_y_lo[BAND_C] = 0x2F;
-        g.scroll_y_lo[BAND_D] = 0xBF;
-        g.scroll_x_hi[BAND_B]++;
+        g.scroll_y[BAND_A] = scroll_with_low(g.scroll_y[BAND_A], 0x0F);
+        g.scroll_y[BAND_A] = scroll_with_high(g.scroll_y[BAND_A], (uint8_t)(scroll_high(g.scroll_y[BAND_A]) + 1));
+        g.scroll_y[BAND_C] = scroll_with_low(g.scroll_y[BAND_C], 0x2F);
+        g.scroll_y[BAND_D] = scroll_with_low(g.scroll_y[BAND_D], 0xBF);
+        g.scroll_x[BAND_B] = scroll_with_high(g.scroll_x[BAND_B], (uint8_t)(scroll_high(g.scroll_x[BAND_B]) + 1));
         o->state++;
         return;
     }
     if (o->state != 1)
         return;
-    if (--g.scroll_y_lo[BAND_A] == 0xFF)
-        g.scroll_y_hi[BAND_A]--;
-    if (g.scroll_y_lo[BAND_A] == 0x2F)
+    g.scroll_y[BAND_A] = scroll_with_low(g.scroll_y[BAND_A], (uint8_t)(scroll_low(g.scroll_y[BAND_A]) - 1));
+    if (scroll_low(g.scroll_y[BAND_A]) == 0xFF)
+        g.scroll_y[BAND_A] = scroll_with_high(g.scroll_y[BAND_A], (uint8_t)(scroll_high(g.scroll_y[BAND_A]) - 1));
+    if (scroll_low(g.scroll_y[BAND_A]) == 0x2F)
         o->state++;
 }
 
@@ -468,21 +469,21 @@ static void scroll_down(unsigned object)
 
     if (o->state == 0) {
         g.raster_effect = BANDS_EFFECT;
-        g.scroll_y_lo[BAND_C] = 0x1F;
-        g.scroll_y_lo[BAND_A] = 0x00;
-        g.scroll_y_hi[SCROLL_FIRST]++;
-        g.scroll_y_lo[BAND_D] = 0xBF;
-        g.scroll_x_hi[BAND_B]++;
+        g.scroll_y[BAND_C] = scroll_with_low(g.scroll_y[BAND_C], 0x1F);
+        g.scroll_y[BAND_A] = scroll_with_low(g.scroll_y[BAND_A], 0x00);
+        g.scroll_y[SCROLL_FIRST] = scroll_with_high(g.scroll_y[SCROLL_FIRST], (uint8_t)(scroll_high(g.scroll_y[SCROLL_FIRST]) + 1));
+        g.scroll_y[BAND_D] = scroll_with_low(g.scroll_y[BAND_D], 0xBF);
+        g.scroll_x[BAND_B] = scroll_with_high(g.scroll_x[BAND_B], (uint8_t)(scroll_high(g.scroll_x[BAND_B]) + 1));
         o->state++;
         return;
     }
     if (o->state == 1) {
         if ((g.frame_tick & 1) == 0)
             return;
-        g.scroll_y_lo[BAND_A]++;
-        g.objects[object + 1].y_lo--;
-        g.objects[object + 2].y_lo--;
-        if (g.scroll_y_lo[BAND_A] == 0x1F) {
+        g.scroll_y[BAND_A] = scroll_with_low(g.scroll_y[BAND_A], (uint8_t)(scroll_low(g.scroll_y[BAND_A]) + 1));
+        object_add_y_low(&g.objects[object + 1], -1);
+        object_add_y_low(&g.objects[object + 2], -1);
+        if (scroll_low(g.scroll_y[BAND_A]) == 0x1F) {
             o->state++;
             g.objects[object + 2].frame = 0;
         }
@@ -504,8 +505,8 @@ static void scroll_steps(unsigned object)
 
     switch (o->state) {
     case 0:
-        g.scroll_x_hi[SCROLL_FIRST]++;
-        g.scroll_y_hi[SCROLL_FIRST]++;
+        g.scroll_x[SCROLL_FIRST] = scroll_with_high(g.scroll_x[SCROLL_FIRST], (uint8_t)(scroll_high(g.scroll_x[SCROLL_FIRST]) + 1));
+        g.scroll_y[SCROLL_FIRST] = scroll_with_high(g.scroll_y[SCROLL_FIRST], (uint8_t)(scroll_high(g.scroll_y[SCROLL_FIRST]) + 1));
         o->state++;
         break;
     case 1:
@@ -514,21 +515,17 @@ static void scroll_steps(unsigned object)
         if (scroll_back_8() != 0xF8)
             return;
         if (o->state == 1) {
-            g.scroll_x_hi[SCROLL_FIRST] = 0;
+            g.scroll_x[SCROLL_FIRST] = scroll_with_high(g.scroll_x[SCROLL_FIRST], 0);
         } else if (o->state == 2) {
-            g.scroll_y_hi[SCROLL_FIRST] = 0;
+            g.scroll_y[SCROLL_FIRST] = scroll_with_high(g.scroll_y[SCROLL_FIRST], 0);
             list_channel_start((uint8_t)object, CHANNEL_KIND_2, 0x0D);
         } else {
-            g.scroll_y_hi[SCROLL_FIRST]++;
+            g.scroll_y[SCROLL_FIRST] = scroll_with_high(g.scroll_y[SCROLL_FIRST], (uint8_t)(scroll_high(g.scroll_y[SCROLL_FIRST]) + 1));
         }
         o->state++;
         break;
     case 4: {
-        unsigned total = (unsigned)g.objects[1].x_lo + 0x10;
-
-        g.objects[1].x_lo = (uint8_t)total;
-        if (total > 0xFF)
-            g.objects[1].x_hi++;
+        object_set_px_x(&g.objects[1], (uint16_t)(object_px_x(&g.objects[1]) + 0x10));
         if (scroll_back_8() == 0)
             o->state++;
         break;
@@ -550,7 +547,7 @@ static void hold_then_script_19(unsigned object)
 
     if (o->state == 0) {
         ending_set_bands(0x2F, 0xBF);
-        o->work_d = 0x40;
+        SCENE_TIMER(o) = 0x40;
         o->state++;
         return;
     }
@@ -608,31 +605,31 @@ static void scroll_squeeze(unsigned object)
     switch (o->state) {
     case 0:
         g.raster_effect = SQUEEZE_EFFECT;
-        g.scroll_y_hi[BAND_A]++;
-        g.scroll_y_lo[BAND_A] = 0x2F;
-        g.scroll_y_lo[BAND_C] = 0x2F;
-        g.scroll_y_lo[BAND_B] = 0xBF;
-        g.scroll_y_lo[BAND_D] = 0xBF;
-        g.scroll_y_lo[SCROLL_FIRST] = 0x5F;
-        g.scroll_y_lo[SLOT_FAST] = 0xA7;
-        o->work_d = 0x40;
+        g.scroll_y[BAND_A] = scroll_with_high(g.scroll_y[BAND_A], (uint8_t)(scroll_high(g.scroll_y[BAND_A]) + 1));
+        g.scroll_y[BAND_A] = scroll_with_low(g.scroll_y[BAND_A], 0x2F);
+        g.scroll_y[BAND_C] = scroll_with_low(g.scroll_y[BAND_C], 0x2F);
+        g.scroll_y[BAND_B] = scroll_with_low(g.scroll_y[BAND_B], 0xBF);
+        g.scroll_y[BAND_D] = scroll_with_low(g.scroll_y[BAND_D], 0xBF);
+        g.scroll_y[SCROLL_FIRST] = scroll_with_low(g.scroll_y[SCROLL_FIRST], 0x5F);
+        g.scroll_y[SLOT_FAST] = scroll_with_low(g.scroll_y[SLOT_FAST], 0xA7);
+        SCENE_TIMER(o) = 0x40;
         o->state++;
         break;
     case 1:
-        if (--o->work_d == 0)
+        if (--SCENE_TIMER(o) == 0)
             o->state++;
         break;
     case 2:
         scroll_slots();
         if ((g.frame_tick & 1) == 0)
             return;
-        g.scroll_y_lo[BAND_C]++;
-        g.scroll_y_lo[BAND_D]--;
-        if (g.scroll_y_lo[BAND_C] == 0x78)
+        g.scroll_y[BAND_C] = scroll_with_low(g.scroll_y[BAND_C], (uint8_t)(scroll_low(g.scroll_y[BAND_C]) + 1));
+        g.scroll_y[BAND_D] = scroll_with_low(g.scroll_y[BAND_D], (uint8_t)(scroll_low(g.scroll_y[BAND_D]) - 1));
+        if (scroll_low(g.scroll_y[BAND_C]) == 0x78)
             o->state++;
-        g.scroll_y_lo[BAND_A] = g.scroll_y_lo[BAND_C];
-        if (g.scroll_y_lo[BAND_D] >= 0xA7)
-            g.scroll_y_lo[SLOT_FAST] = g.scroll_y_lo[BAND_D];
+        g.scroll_y[BAND_A] = scroll_with_low(g.scroll_y[BAND_A], scroll_low(g.scroll_y[BAND_C]));
+        if (scroll_low(g.scroll_y[BAND_D]) >= 0xA7)
+            g.scroll_y[SLOT_FAST] = scroll_with_low(g.scroll_y[SLOT_FAST], scroll_low(g.scroll_y[BAND_D]));
         break;
     default:
         scroll_slots();

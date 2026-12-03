@@ -28,7 +28,9 @@
 
 #include "object/gate.h"
 #include "object/object.h"
+#include "object/secret_pickup.h"
 #include "object/stage2.h"
+#include "object/stage2s.h"
 #include "object/stage6s.h"
 
 #define KINDS 256u
@@ -89,6 +91,24 @@ static void dispatch(unsigned slot)
     /* the overlay's empty handlers */
     case 0x14: case 0x15: case 0x16: case 0x18:
         break;
+    case 0x21: secret_pickup(slot, OVERLAY_SECTOR_0B49); break;
+    case 0x22: secret_piece(slot, OVERLAY_SECTOR_0B49); break;
+    case 0x20: stage2s_kind_20(slot); break;   /* @routine 0B4A:38B StartFrameByArgSet6_0B4A: stage 2 secret's $20, byte for byte */
+    case 0x23: stage6s_kind_23(slot); break;
+    case 0x24: stage6s_kind_24(slot); break;
+    case 0x25: stage6s_kind_25(slot); break;
+    case 0x26: stage6s_kind_26(slot); break;
+    case 0x27: stage6s_kind_27(slot); break;
+    case 0x28: stage6s_kind_28(slot); break;
+    case 0x29: stage6s_kind_29(slot); break;
+    case 0x2A: stage6s_kind_2a(slot); break;
+    case 0x2B: stage6s_kind_2b(slot); break;
+    case 0x2C: stage6s_kind_2c(slot); break;
+    case 0x2D: stage6s_kind_2d(slot); break;
+    case 0x2E: stage6s_kind_2e(slot); break;
+    case 0x2F: if (g.objects[slot].state == 0) (void)object_load_record(slot); break;   /* @routine 0B4B:01E LoadRecordInStateZero */
+    case 0x30: stage6s_kind_30(slot); break;
+    case 0x31: stage6s_kind_31(slot); break;
     default: unconverted(slot); break;
     }
 }

@@ -1,22 +1,37 @@
 /*
  * stage1_kinds.c: stage 1's objects of the overlay at sector 025B (the record's src/rondo/object/enemies_l8_st12.c, the
  * routines the stage's object stream names for its kinds $21 to $26). The slot $10 they watch is one of the stage's own
- * objects (its state says how far the stage's opening has gone and its work_e is a fall they follow); the record does not
+ * objects (its state says how far the stage's opening has gone and its SEQUENCE_FALL is a fall they follow); the record does not
  * name it, and neither do these.
  */
 #include "audio/audio.h"
 #include "data/object_tables.h"
 #include "math/math.h"
 #include "object/object.h"
+#include "object/stage1_boss.h"
 #include "system/channels.h"
 
 #define WATCHED_SLOT 0x10u              /* the stage object these kinds follow (the record's slot $10) */
 #define WATCHED_STATE_STARTED 4u        /* its state from which the lists change */
 
+/* The own state of the stage's small kinds: one byte, and kind $25's and $2A's second. */
+typedef OBJECT_OWN_VIEW {
+    uint8_t first;                      /* kinds $22 and $25: 1 once the list has been switched (kind $25: the slow list is running);
+                                           kind $26: 1 once it has waited its one round; kind $28: the boss's mode its frame was last
+                                           picked for */
+    uint8_t second;                     /* kind $25: frames left of its wait (state 2); kind $2A: frames left of its flight */
+} Stage1Small;
+OBJECT_OWN_FITS(Stage1Small);
+#define LIST_SWITCHED(o) (OBJECT_OWN(Stage1Small, o)->first)
+#define WAIT_COUNT(o) (OBJECT_OWN(Stage1Small, o)->second)
+#define DRIFT_STARTED(o) (OBJECT_OWN(Stage1Small, o)->first)
+#define SEEN_MODE(o) (OBJECT_OWN(Stage1Small, o)->first)
+#define THROW_TIMER(o) (OBJECT_OWN(Stage1Small, o)->second)
+
 /*
  * @routine 025B:148 LoadRecordPlaceByKind
  * WHAT IT DOES: In state 0 loads the record, sets sprite set 6 and the frame from a table by start_arg; when the object's
- * scroll-band byte is 0 it is placed at X $0120 with a Y from a second table, and that byte takes the low nibble 6.
+ * scroll-band byte is 0 it is placed at X $0120 with a Y low byte from a second table, and that byte takes the low nibble 6.
  * WAITS: no.
  */
 void object_kind_21(unsigned slot)
@@ -31,17 +46,16 @@ void object_kind_21(unsigned slot)
     o->frame = frame;
     if (o->scroll_band != 0)
         return;
-    o->x_lo = 0x20;
-    o->x_hi = 0x01;
-    o->y_lo = y_low;
+    object_set_px_x(o, 0x0120);
+    object_set_y_low(o, y_low);
     o->scroll_band = (uint8_t)((o->scroll_band & 0xF0) | 0x06);
 }
 
 /*
  * @routine 025B:1BC LoadRecordThenStepListByKind
- * WHAT IT DOES: In state 0 loads the record and moves the object one left (X high less one); then steps an animation list
- * picked by start_arg (two entries each): the first of its two while its work_d is counting; when work_d is 0 the second
- * pair while the watched object's state is under 4, else from the start with work_d counting.
+ * WHAT IT DOES: In state 0 loads the record and moves the object one screen left (X high less one); then steps an animation list
+ * picked by start_arg (two entries each): the first of its two while its list is switched; when it is not, the second
+ * pair while the watched object's state is under 4, else from the start with the list switched.
  * WAITS: no.
  */
 void object_kind_22(unsigned slot)
@@ -50,12 +64,12 @@ void object_kind_22(unsigned slot)
     unsigned entry = o->start_arg;
 
     if (object_load_if_new(slot))
-        o->x_hi--;
-    if (o->work_d == 0) {
+        object_set_x_screen(o, (uint8_t)(object_x_screen(o) - 1));      /* one screen ($100 pixels) to the left */
+    if (LIST_SWITCHED(o) == 0) {
         if (g.objects[WATCHED_SLOT].state >= WATCHED_STATE_STARTED) {
             o->anim_step = 0;
             o->anim_timer = 0;
-            o->work_d++;
+            LIST_SWITCHED(o)++;
         } else {
             entry += 2;
         }
@@ -65,7 +79,7 @@ void object_kind_22(unsigned slot)
 
 /*
  * @routine 025B:229 LoadRecordSinkThenStepListByKind
- * WHAT IT DOES: In state 0 loads the record and moves the object one left; then adds the watched object's work_e to its Y
+ * WHAT IT DOES: In state 0 loads the record and moves the object one screen left; then adds the watched object's fall to its Y
  * low byte and steps the animation list picked by start_arg.
  * WAITS: no.
  */
@@ -74,15 +88,15 @@ void object_kind_23(unsigned slot)
     Object *o = &g.objects[slot];
 
     if (object_load_if_new(slot))
-        o->x_hi--;
-    o->y_lo = (uint8_t)(o->y_lo + g.objects[WATCHED_SLOT].work_e);
+        object_set_x_screen(o, (uint8_t)(object_x_screen(o) - 1));      /* one screen ($100 pixels) to the left */
+    object_set_y_low(o, (uint8_t)(object_y_low(o) + SEQUENCE_FALL(&g.objects[WATCHED_SLOT])));
     (void)object_step_frames(slot, kind23_list(o->start_arg));
 }
 
 /*
  * @routine 025B:1A1 LoadRecordThenSinkByF3520
- * WHAT IT DOES: In state 0 loads the record, sets the frame 6 and moves the object one left; then adds the watched object's
- * work_e to its Y low byte.
+ * WHAT IT DOES: In state 0 loads the record, sets the frame 6 and moves the object one screen left; then adds the watched object's
+ * fall to its Y low byte.
  * WAITS: no.
  */
 void object_kind_24(unsigned slot)
@@ -91,16 +105,16 @@ void object_kind_24(unsigned slot)
 
     if (object_load_if_new(slot)) {
         o->frame = 6;
-        o->x_hi--;
+        object_set_x_screen(o, (uint8_t)(object_x_screen(o) - 1));      /* one screen ($100 pixels) to the left */
     }
-    o->y_lo = (uint8_t)(o->y_lo + g.objects[WATCHED_SLOT].work_e);
+    object_set_y_low(o, (uint8_t)(object_y_low(o) + SEQUENCE_FALL(&g.objects[WATCHED_SLOT])));
 }
 
 /*
  * @routine 025B:266 StateMachineWithSoundAndList
  * WHAT IT DOES: An object of several phases. State 0 loads the record. State 1 waits on the watched object's state (3 or
- * 6): it steps the animation list (the fast one, or the slow one while work_d counts), plays sound $72 when the scroll's
- * second X low byte is clear and the watched state is 3, and at state 6 goes on. State 2 counts work_e down and goes on.
+ * 6): it steps the animation list (the fast one, or the slow one while its list is switched), plays sound $72 when the scroll's
+ * second X low byte is clear and the watched state is 3, and at state 6 goes on. State 2 counts its wait down and goes on.
  * Later states fall, and once off screen to the left start list channel 5 with list $82 and clear the object.
  * WAITS: no.
  */
@@ -110,7 +124,7 @@ void object_kind_25(unsigned slot)
     unsigned watched;
 
     if (object_load_if_new(slot)) {
-        o->x_hi--;
+        object_set_x_screen(o, (uint8_t)(object_x_screen(o) - 1));      /* one screen ($100 pixels) to the left */
         return;
     }
     if (o->state == 1) {
@@ -120,12 +134,12 @@ void object_kind_25(unsigned slot)
         if (watched == 6) {
             o->frame = 0x1C;
             o->state++;
-            o->work_e = 0x0A;
+            WAIT_COUNT(o) = 0x0A;
             return;
         }
-        if (watched == 3 && o->work_d == 0 && (g.scroll_x_lo[1] & 0x7F) == 0)
+        if (watched == 3 && LIST_SWITCHED(o) == 0 && (scroll_low(g.scroll_x[1]) & 0x7F) == 0)
             sound = true;
-        slow = o->work_d != 0 || sound;
+        slow = LIST_SWITCHED(o) != 0 || sound;
         if (!slow) {
             (void)object_step_frames(slot, kind25_list(false));
             return;
@@ -134,22 +148,22 @@ void object_kind_25(unsigned slot)
             sound_play(0x72);
             o->anim_step = 0;
             o->anim_timer = 0;
-            o->work_d++;
+            LIST_SWITCHED(o)++;
         }
         if (object_step_frames(slot, kind25_list(true)) == FRAME_LIST_ENDED)
-            o->work_d = 0;
+            LIST_SWITCHED(o) = 0;
         return;
     }
     if (o->state == 2) {
-        o->work_e--;
-        if (o->work_e == 0) {
+        WAIT_COUNT(o)--;
+        if (WAIT_COUNT(o) == 0) {
             o->scroll_band = (uint8_t)((o->scroll_band & 0xF0) | 0x05);
             o->state++;
         }
         return;
     }
-    o->y_lo++;
-    if ((o->x_lo & 0x80) != 0 || (o->x_hi & 0x80) == 0)
+    object_set_y_low(o, (uint8_t)(object_y_low(o) + 1));
+    if ((object_x_low(o) & 0x80) != 0 || object_px_x(o) < 0x8000)
         return;
     list_channel_start(5, 2, 0x82);
     object_clear(slot);
@@ -167,26 +181,26 @@ void object_kind_26(unsigned slot)
     Object *o = &g.objects[slot];
 
     if (object_load_if_new(slot)) {
-        o->vx_hi = 0xE8;
-        o->vy_hi = 0x0C;
+        object_set_vx_high(o, 0xE8);
+        object_set_vy_high(o, 0x0C);
         return;
     }
     if (g.objects[WATCHED_SLOT].state < WATCHED_STATE_STARTED || o->start_arg != 0)
         return;
-    if (o->work_d == 0) {
-        o->work_d++;
+    if (DRIFT_STARTED(o) == 0) {
+        DRIFT_STARTED(o)++;
         o->frame = 0x1D;
         return;
     }
     object_apply_velocity(slot);
-    if ((o->x_lo & 0x80) != 0 && (o->x_hi & 0x80) != 0) {
-        o->x_hi++;
-        o->x_lo = (uint8_t)(o->x_lo + (next_random(g.random) & 0x0F));
+    if ((object_x_low(o) & 0x80) != 0 && (object_px_x(o) & 0x8000) != 0) {
+        o->x = (o->x + 0x10000u) & OBJ_POS_MASK;    /* the pixel's high byte up one */
+        object_set_x_low(o, (uint8_t)(object_x_low(o) + (next_random(g.random) & 0x0F)));
     }
-    if ((o->y_lo & 0x80) != 0 || o->y_hi == 0)
+    if ((object_y_low(o) & 0x80) != 0 || object_px_y(o) < 0x100)
         return;
-    o->y_hi--;
-    o->y_lo = (uint8_t)(o->y_lo - (next_random(g.random) & 0x0F));
+    o->y = (o->y - 0x10000u) & OBJ_POS_MASK;       /* the pixel's high byte down one */
+    object_set_y_low(o, (uint8_t)(object_y_low(o) - (next_random(g.random) & 0x0F)));
 }
 
 /*
@@ -201,14 +215,14 @@ void object_kind_2c(unsigned slot)
         object_load_record(slot);
         return;
     }
-    if (g.objects[0].x_lo >= 0xC0)
-        g.objects[0].x_lo = 0xBF;
+    if (object_x_low(&g.objects[0]) >= 0xC0)
+        object_set_x_low(&g.objects[0], 0xBF);
 }
 
 /*
  * @routine 025C:5F8 FollowObject19ThenStepListByMode
  * WHAT IT DOES: In state 0 loads the record. Later it takes the place of slot $19 (the boss), restarts its animation when slot $19's
- * work_i (its mode) changed, and shows a frame by that mode: from the overlay's table when the entry is below $80, otherwise by
+ * mode changed, and shows a frame by that mode: from the overlay's table when the entry is below $80, otherwise by
  * stepping the list the entry names (its low nibble).
  * WAITS: no.
  */
@@ -222,12 +236,12 @@ void object_kind_28(unsigned slot)
         return;
     }
     object_copy_place(0x19, slot);
-    mode = g.objects[0x19].work_i;
-    if (mode != o->work_d) {
+    mode = BOSS_MODE(&g.objects[0x19]);
+    if (mode != SEEN_MODE(o)) {
         o->anim_step = 0;
         o->anim_timer = 0;
     }
-    o->work_d = mode;
+    SEEN_MODE(o) = mode;
     entry = kind28_entry(mode);
     if ((entry & 0x80) == 0) {
         o->frame = entry;
@@ -239,7 +253,7 @@ void object_kind_28(unsigned slot)
 /*
  * @routine 025D:040 LoadRecordFlashByNumberThenMoveOrClear
  * WHAT IT DOES: In state 0 loads the record, gives it the speed X -$0400 and Y -$0180 and the flash attribute from the overlay's
- * table by work_d. Later it steps its animation list and moves, or is emptied when the list ends.
+ * table by its number. Later it steps its animation list and moves, or is emptied when the list ends.
  * WAITS: no.
  */
 void object_kind_2f(unsigned slot)
@@ -248,10 +262,9 @@ void object_kind_2f(unsigned slot)
 
     if (o->state == 0) {
         object_load_record(slot);
-        o->vy_hi = 0xFE;
-        o->vy_lo = 0x80;
-        o->vx_hi = 0xFC;
-        o->sprite_attr = kind2f_attribute(o->work_d);
+        o->vy = (int16_t)0xFE80;
+        object_set_vx_high(o, 0xFC);
+        o->sprite_attr = kind2f_attribute(PIECE_NUMBER(o));
         return;
     }
     if (object_step_frames(slot, kind2f_list()) == FRAME_LIST_ENDED) {
@@ -276,14 +289,12 @@ void object_kind_30(unsigned slot)
         AngleVelocity v;
 
         object_load_record(slot);
-        o->vy_hi = (uint8_t)((next_random(g.random) & 0x1F) - 0x10);
-        o->vx_hi = 0x18;
+        object_set_vy_high(o, (uint8_t)((next_random(g.random) & 0x1F) - 0x10));
+        object_set_vx_high(o, 0x18);
         object_apply_velocity(slot);
         v = velocity_from_angle(0x68, 0x0100);
-        o->vx_hi = (uint8_t)(v.x >> 8);
-        o->vx_lo = (uint8_t)v.x;
-        o->vy_hi = (uint8_t)(v.y >> 8);
-        o->vy_lo = (uint8_t)v.y;
+        o->vx = (int16_t)v.x;
+        o->vy = (int16_t)v.y;
         return;
     }
     if (object_step_frames(slot, kind30_list()) == FRAME_LIST_ENDED) {
@@ -309,12 +320,9 @@ void object_kind_2e(unsigned slot)
     }
     object_load_record(slot);
     o->frame = 0x6F;
-    o->x_hi = 0x01;
-    o->x_lo = 0x20;
-    o->y_hi = 0;
-    o->y_lo = 0x38;
-    o->vx_hi = 0xFF;
-    o->vx_lo = 0xE0;
+    object_set_px_x(o, 0x0120);
+    object_set_px_y(o, 0x0038);
+    o->vx = (int16_t)0xFFE0;
 }
 
 /*
@@ -328,8 +336,8 @@ void object_kind_31(unsigned slot)
 
     if (!object_load_if_new(slot))
         return;
-    o->x_lo = g.objects[0].x_lo;
-    o->y_lo = g.objects[0].y_lo;
+    object_set_x_low(o, object_x_low(&g.objects[0]));
+    object_set_y_low(o, object_y_low(&g.objects[0]));
     o->scroll_band = (uint8_t)((o->scroll_band & 0xF0) | 0x01);
 }
 
@@ -338,8 +346,8 @@ void object_kind_31(unsigned slot)
  * @routine 025C:58E FallThenTurnAtTimerEnd
  * @routine 025C:5B8 StepListCBThenMoveOrClear
  * WHAT IT DOES: A piece thrown from the boss, three states (the overlay's table at $BD2E). State 0 loads the record, then gives it the
- * speed (both axes) and the timer work_e the overlay's tables hold for its number work_d, and the frame $28 plus the number.
- * State 1 pulls it down and moves it; when work_e counts down to zero it takes sprite set 3, frame 0, the speed X -$0400, Y -$0100,
+ * speed (both axes) and the timer the overlay's tables hold for its number, and the frame $28 plus the number.
+ * State 1 pulls it down and moves it; when its timer counts down to zero it takes sprite set 3, frame 0, the speed X -$0400, Y -$0100,
  * clears the animation and goes to the next state. State 2 steps an animation list while it moves by its speed, and empties it when
  * the list ends.
  * WAITS: no.
@@ -353,25 +361,22 @@ void object_kind_2a(unsigned slot)
         Kind2aThrow t;
 
         object_load_record(slot);
-        t = kind2a_throw(o->work_d);
-        o->vx_hi = t.vx_hi;
-        o->vx_lo = t.vx_lo;
-        o->vy_hi = t.vy_hi;
-        o->vy_lo = t.vy_lo;
-        o->work_e = t.timer;
-        o->frame = (uint8_t)(o->work_d + 0x28);
+        t = kind2a_throw(PIECE_NUMBER(o));
+        o->vx = t.vx;
+        o->vy = t.vy;
+        THROW_TIMER(o) = t.timer;
+        o->frame = (uint8_t)(PIECE_NUMBER(o) + 0x28);
         break;
     }
     case 1:
         object_apply_gravity_unlimited(slot);
         object_apply_velocity(slot);
-        o->work_e--;
-        if (o->work_e == 0) {
+        THROW_TIMER(o)--;
+        if (THROW_TIMER(o) == 0) {
             o->sprite_set = 3;
             o->frame = 0;
-            o->vx_hi = 0xFC;
-            o->vy_hi = 0xFF;
-            o->vy_lo = 0;
+            object_set_vx_high(o, 0xFC);
+            o->vy = (int16_t)0xFF00;
             o->anim_step = 0;
             o->anim_timer = 0;
             o->state++;
@@ -408,8 +413,7 @@ void object_kind_debris(unsigned slot)
         o->anim_step = 0;
         o->anim_timer = 0;
         speed = debris_speed(index);
-        o->vy_lo = (uint8_t)speed;
-        o->vy_hi = (uint8_t)(speed >> 8);
+        o->vy = (int16_t)speed;
         return;
     }
     object_apply_velocity_y(slot);

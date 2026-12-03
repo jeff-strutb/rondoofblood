@@ -9,6 +9,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 
+#include "data/data_internal.h"
 #include "data/player_hurt_tables.h"
 #include "data/player_tables.h"
 
@@ -77,13 +78,24 @@ static const uint16_t demo_record[PLAYER_STAGE_PROGRAMS] = {
     0xD937, 0xC15C, 0xB389, 0xB1F3, 0xD556, 0xC58C, 0xDB63, 0xD25A, 0xD916, 0xBF26, 0xC373
 };
 
-uint16_t player_stage_demo_record(unsigned program)
+#define DEMO_BANK 8                     /* the demo's record lies in this bank above the RAM base and the next */
+#define DEMO_WINDOW (40u * 1024u)       /* where the two were mapped */
+#define DEMO_BYTES (2u * BANK_BYTES)
+
+DemoPadRecord player_stage_demo_pad(unsigned program)
 {
+    DemoPadRecord none = { 0, 0 };
+    unsigned address, at;
+
     if (program >= PLAYER_STAGE_PROGRAMS) {
         fprintf(stderr, "player: no stage program %u\n", program);
         exit(1);
     }
-    return demo_record[program];
+    address = demo_record[program];
+    at = address - DEMO_WINDOW;
+    if (address < DEMO_WINDOW || at >= DEMO_BYTES)
+        return none;
+    return (DemoPadRecord){ loaded_bank(DEMO_BANK) + at, DEMO_BYTES - at };
 }
 
 /* Which stage program (the index into the 23 ResetStageVariables copies above) a stage runs: the program whose overlay sector lies

@@ -1,7 +1,7 @@
 /*
  * file_text.c: the menus' glyph text (the record's menu/glyph_text.c): a string of two-byte codes (the first byte the
  * code's high byte, a zero ending the string), each pair of glyphs drawn as one 24 by 16 dot picture of six tiles: the
- * glyph's dots from the card's font (or from a table for a few codes), merged into a buffer and written to video memory,
+ * glyph's dots from the card's font (or from a table for a few codes), merged into a buffer and written to the tiles,
  * and the map's tile numbers for them written under it. A string's first four bytes are the place of its map entries and
  * of its tiles.
  */
@@ -16,11 +16,11 @@
 enum {
     FONT_DOTS = 12,                     /* the font's size the card was asked for (its size byte 1) */
     GLYPH_BYTES = 32,                   /* a glyph: 16 rows of two bytes, left half then right half */
-    TILE_STEP = 0x60,                   /* a pair's six tiles, in words: 16 each */
+    TILE_STEP = 6,                      /* a pair's six tiles */
     TILE_WORDS_PER_PLANE_PAIR = 8,      /* the rows of a tile's half */
     PAIR_SHIFT = 4,                     /* the second glyph is moved right four dots, so a pair is 12 + 12 dots wide */
     MAP_ROW_STEP = 3,                   /* a pair's three map entries a row */
-    MAP_SECOND_ROW = 0x3D,              /* from the next entry after the first row to the second row's: 64 less 3 */
+    MAP_FIRST_ROW_BEHIND = 6,           /* the first row's tiles are the tile place's less 6, 5 and 4; the second's less 3, 2 and 1 */
     MAP_PALETTE = 0xF000,               /* the map entries' attribute: palette 15 */
     PLANE_HIGH = 0xFF00,                /* each row's word has its high byte full */
     CODE_TABLE = 0x9C,                  /* a code whose glyph the menu keeps itself */
@@ -57,30 +57,30 @@ static void table_glyph(FileMenuGlyph which, uint8_t *into)
  * @routine 00C1:5CF WriteGlyphRows
  * @routine 00C1:5CA WriteGlyphRowsTwice
  * WHAT IT DOES: Writes eight rows of a tile from the glyph buffer at the offset: every other byte is a row's low byte, the
- * high byte full; twice, so the tile's second half has the same rows. Returns the address after the tile's 16 words.
+ * high byte full; twice, so the tile's second half has the same rows. The place moves on to the next tile.
  */
-static unsigned write_tile(unsigned at, unsigned offset)
+static void write_tile(TileWord *at, unsigned offset)
 {
     uint16_t words[2 * TILE_WORDS_PER_PLANE_PAIR];
 
     for (unsigned half = 0; half < 2; half++)
         for (unsigned row = 0; row < TILE_WORDS_PER_PLANE_PAIR; row++)
             words[half * TILE_WORDS_PER_PLANE_PAIR + row] = (uint16_t)(PLANE_HIGH | buffer[offset + 2 * row]);
-    vram_write((uint16_t)at, words, 2 * TILE_WORDS_PER_PLANE_PAIR);
-    return at + 2 * TILE_WORDS_PER_PLANE_PAIR;
+    tile_words_put(at->tile, at->word, words, 2 * TILE_WORDS_PER_PLANE_PAIR);
+    at->tile++;
 }
 
 /*
  * @routine 00C1:4D5 DrawGlyphPair
  * WHAT IT DOES: Draws the next two glyphs of the string as one tile group: each glyph's dots from the card's font (or from a
  * table for the codes $9C?? as a first glyph, and $9CC9, $9C72 and $E081 as a second; a zero byte in place of the second glyph
- * leaves it blank), the second shifted right four dots and merged over the first, then written to video memory at the tile
- * place, which moves on by $60. Returns the string after the pair.
+ * leaves it blank), the second shifted right four dots and merged over the first, then written to the tiles at the tile
+ * place, which moves on by six tiles. Returns the string after the pair.
  */
-static const uint8_t *draw_pair(const uint8_t *string, unsigned *tile_place)
+static const uint8_t *draw_pair(const uint8_t *string, TileWord *tile_place)
 {
     unsigned code = string[0] << 8 | string[1];
-    unsigned at = *tile_place;
+    TileWord at = *tile_place;
 
     string += 2;
     if (code >> 8 == CODE_TABLE)
@@ -118,35 +118,34 @@ static const uint8_t *draw_pair(const uint8_t *string, unsigned *tile_place)
         }
         buffer[x] |= *left;
     }
-    at = write_tile(at, 0x00);
-    at = write_tile(at, 0x01);
-    at = write_tile(at, 0x21);
-    at = write_tile(at, 0x10);
-    at = write_tile(at, 0x11);
-    at = write_tile(at, 0x31);
-    *tile_place = (*tile_place + TILE_STEP) & 0xFFFF;
-    (void)at;
+    write_tile(&at, 0x00);
+    write_tile(&at, 0x01);
+    write_tile(&at, 0x21);
+    write_tile(&at, 0x10);
+    write_tile(&at, 0x11);
+    write_tile(&at, 0x31);
+    tile_place->tile += TILE_STEP;
     return string;
 }
 
 /*
  * @routine 00C1:660 WriteGlyphMapRows
- * WHAT IT DOES: Writes the map entries of a glyph group: three tile numbers at the map place (which then moves on by 3) and,
- * under it, at that place plus $40, three more. The tile numbers are the tile place (already moved on) divided by 16 less 6, 5
- * and 4 for the first row and less 3, 2 and 1 for the second, in palette 15.
+ * WHAT IT DOES: Writes the map entries of a glyph group: three tile numbers at the map place (which then moves on three columns) and,
+ * under it, in the next row, three more. The tile numbers are the tile place's tile (already moved on) less 6, 5 and 4 for the first
+ * row and less 3, 2 and 1 for the second, in palette 15.
  */
-static void write_map_rows(unsigned *map_place, unsigned tile_place)
+static void write_map_rows(MapPlace *map_at, const TileWord *tile_place)
 {
-    unsigned base = (MAP_PALETTE | (tile_place >> 4)) & 0xFFFF;
-    uint16_t words[MAP_COUNT];
+    unsigned base = (MAP_PALETTE | tile_place->tile) & 0xFFFF;
+    npce_map_entry entries[MAP_COUNT];
 
     for (unsigned i = 0; i < MAP_COUNT; i++)
-        words[i] = (uint16_t)(base - (6 - i));
-    vram_write((uint16_t)*map_place, words, MAP_COUNT);
-    *map_place = (*map_place + MAP_ROW_STEP) & 0xFFFF;
+        entries[i] = map_entry_from_word((uint16_t)(base - (MAP_FIRST_ROW_BEHIND - i)));
+    map_put_row(map_at->column, map_at->row, entries, MAP_COUNT);
     for (unsigned i = 0; i < MAP_COUNT; i++)
-        words[i] = (uint16_t)(base - (3 - i));
-    vram_write((uint16_t)(*map_place + MAP_SECOND_ROW), words, MAP_COUNT);
+        entries[i] = map_entry_from_word((uint16_t)(base - (MAP_COUNT - i)));
+    map_put_row(map_at->column, map_at->row + 1, entries, MAP_COUNT);
+    *map_at = map_place_after(*map_at, MAP_ROW_STEP);
 }
 
 /*
@@ -156,12 +155,12 @@ static void write_map_rows(unsigned *map_place, unsigned tile_place)
  */
 void menu_draw_glyph_text(const uint8_t *string)
 {
-    unsigned map_place = string[0] | string[1] << 8;
-    unsigned tile_place = string[2] | string[3] << 8;
+    MapPlace map_at;
+    TileWord tile_place;
 
-    string += 4;
+    string = file_menu_glyph_text(string, &map_at, &tile_place);
     while (*string != 0) {
         string = draw_pair(string, &tile_place);
-        write_map_rows(&map_place, tile_place);
+        write_map_rows(&map_at, &tile_place);
     }
 }

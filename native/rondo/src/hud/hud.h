@@ -58,20 +58,17 @@ WaitRun stage_sequence_step(void);
  * @routine 024E:48B GaugeStepB
  * @routine 05BE:48B GaugeStep
  * @routine 024E:483 GaugeTimerCheckB
- * The boss gauge's frame, which the stage tick goes on to when g.stage_flags_8e bit 2 is set: while the gauge's object
+ * The boss gauge's frame, which the stage tick goes on to when g.stage_flags bit 2 is set: while the gauge's object
  * has no frame its row is spawned again; then the object's X one down, and the gauge one step towards its target or, once
  * the boss is done, the flash. The record's two overlay groups' copies are one function.
  */
 WaitRun stage_gauge_frame(void);
 
-/* Gives data/hud_tables the stage's overlay and second bank; every entry point that reads a table does it first. */
-void hud_bind(void);
-
 /* ---- the demo's pad (demo.c) ---- */
 
-/* The demo's record starts at `address`, as the stage's start set the original's script pointer ($C20D in the first
-   stage's overlay): pairs of a count of frames and a pad, in the demo's two banks. */
-void demo_pad_start(uint16_t address);
+/* The demo's record starts at the one the stage program `program` points the demo reader at (data/player_hurt_tables.h):
+   pairs of a count of frames and a pad. */
+void demo_pad_start(unsigned program);
 /*
  * @routine 024D:0E8 StageDemoPadStep
  * @routine 024D:147 StageDemoPadPlay

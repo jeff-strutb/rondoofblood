@@ -47,7 +47,7 @@ typedef enum Stage2ATable {
     S2A_SLOW_STEPS,             /* the X speed it loses by facing (low, high) */
     S2A_PLAYER_SIDE_SPEEDS,     /* its X speed words by the player's side and its count */
     S2A_LEAP_SPEEDS,            /* the leap's X speed words by the player's side */
-    S2A_BOX_DX,                 /* the hit box, work_c and work_b by row (six rows) */
+    S2A_BOX_DX,                 /* the hit box, byte C and byte B by row (six rows) */
     S2A_BOX_DY,
     S2A_BOX_HALF_W,
     S2A_BOX_HALF_H,

@@ -1,6 +1,6 @@
 /*
  * stage4_s4_tables.h: the tables of stage 4's fourth slice of objects (the overlay at sectors 07DF and 07E0, $D0xx to $D9xx), read
- * from the objects' overlay (object_tables.h overlay_bytes). Each lies at the address the original's code read it at; a reader
+ * from the objects' overlay (data_internal.h overlay_bytes). Each lies at the address the original's code read it at; a reader
  * says which routine reads it. A frame list is a pointer for object_step_frames.
  */
 #ifndef RONDO_STAGE4_S4_TABLES_H
@@ -29,7 +29,7 @@ uint8_t stage4_break_offset(uint8_t row, unsigned k);   /* $D3F6: hit box X offs
 
 uint8_t stage4_torch_script(uint8_t index);             /* $D8EA (FlickeringTorch07E0): two scripts */
 
-uint8_t stage4_chain_slot_value(uint8_t slot);          /* $D68D (SetUpSlotChain07DF): work_g by slot number */
+uint8_t stage4_chain_slot_value(uint8_t slot);          /* $D68D (SetUpSlotChain07DF): byte G by slot number */
 uint8_t stage4_chain_tile(uint8_t index);               /* $D845 (SwingSlotChain07DF): the low tile bytes of the two strips, thirty-two */
 
 #endif

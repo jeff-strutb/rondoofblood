@@ -15,7 +15,6 @@
 #include "menu/scene_after.h"
 #include "object/object.h"
 #include "system/reset.h"
-#include "system/scene.h"
 #include "system/state.h"
 
 enum {
@@ -44,7 +43,6 @@ static WaitRun begin(void)
 {
     if (game_reset() == WAIT_ON)
         return WAIT_ON;
-    scene_after_bind(data_bank(AFTER_PATTERN_BANK));
     cutscene_start(scene_after_script(AFTER_5A));
     return WAIT_DONE;
 }
@@ -56,7 +54,7 @@ static WaitRun begin(void)
 static void jitter_scroll(unsigned object)
 {
     (void)object;
-    g.scroll_y_lo[0] = scene_after_quake_step(next_random(g.random) & SHAKE_STEP_MASK);
+    g.scroll_y[0] = scroll_with_low(g.scroll_y[0], scene_after_quake_step(next_random(g.random) & SHAKE_STEP_MASK));
 }
 
 /*
@@ -71,20 +69,20 @@ static void quake_scroll(unsigned object)
     unsigned step;
 
     if (o->state == 0) {
-        o->work_d = QUAKE_FRAMES;
+        SCENE_TIMER(o) = QUAKE_FRAMES;
         o->state++;
         return;
     }
     if (o->state == QUAKE_COUNTING) {
-        if (--o->work_d == 0) {
+        if (--SCENE_TIMER(o) == 0) {
             o->state++;
             return;
         }
         step = scene_after_quake_step(next_random(g.random) & SHAKE_STEP_MASK);
-        g.scroll_y_lo[0] = (uint8_t)(step + (uint8_t)((uint8_t)(QUAKE_FRAMES_FULL - o->work_d) >> 1));
+        g.scroll_y[0] = scroll_with_low(g.scroll_y[0], (uint8_t)(step + (uint8_t)((uint8_t)(QUAKE_FRAMES_FULL - SCENE_TIMER(o)) >> 1)));
     } else {
         step = scene_after_quake_step(next_random(g.random) & SHAKE_STEP_MASK);
-        g.scroll_y_lo[0] = (uint8_t)(step + QUAKE_REST_Y);
+        g.scroll_y[0] = scroll_with_low(g.scroll_y[0], (uint8_t)(step + QUAKE_REST_Y));
     }
 }
 

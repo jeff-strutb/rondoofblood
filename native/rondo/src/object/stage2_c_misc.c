@@ -8,15 +8,21 @@
 #include "data/stage2_c_tables.h"
 #include "math/math.h"
 #include "object/object.h"
+#include "object/stage2.h"
 #include "object/stage2_c.h"
 
 #define SPAWN_FIRST 0x30u               /* FindFreeSlotFrom30: slots $30 to $3F */
 #define SPAWN_END 0x40u
 #define SPAWNED_KIND 0xAF               /* what the emitter starts */
-#define PLAYER_SLOT 0u
 
-#define TIMER(o) ((o)->work_d)          /* the emitter's and sinker's own byte (the record's f34b8) */
-#define POINT(o) ((o)->work_e)          /* the emitter's point counter */
+/* The emitter's and the sinker's own state. */
+typedef OBJECT_OWN_VIEW {
+    uint8_t timer;
+    uint8_t point;                      /* the emitter's point counter */
+} Stage2Emitter;
+OBJECT_OWN_FITS(Stage2Emitter);
+#define TIMER(o) (OBJECT_OWN(Stage2Emitter, o)->timer)
+#define POINT(o) (OBJECT_OWN(Stage2Emitter, o)->point)
 
 /*
  * @routine 051E:009 FallAndClearBelow051B
@@ -26,13 +32,11 @@
 void stage2_fall_and_clear_below(unsigned slot)
 {
     Object *o = &g.objects[slot];
-    unsigned sum = o->vy_lo + 0x28u;
 
-    o->vy_lo = (uint8_t)sum;
-    o->vy_hi = (uint8_t)(o->vy_hi + (sum > 0xFFu));
+    o->vy = (int16_t)(o->vy + 0x28);
     object_apply_velocity_y(slot);
     object_apply_velocity_x(slot);
-    if (o->y_hi == 0x01)
+    if (object_y_screen(o) == 0x01)
         object_clear(slot);
 }
 
@@ -71,12 +75,11 @@ void stage2_spawn_point_from_tables(unsigned slot)
     spawned->kind = SPAWNED_KIND;
     spawned->start_arg = o->start_arg;
     index = (uint8_t)(((POINT(o) & 0x07u) << 2) + stage2_spawn_row(o->start_arg));
-    spawned->x_lo = stage2_spawn_place(index, 0);
-    spawned->x_hi = stage2_spawn_place(index, 1);
-    spawned->y_lo = stage2_spawn_place(index, 2);
-    spawned->y_hi = stage2_spawn_place(index, 3);
-    spawned->x_lo = (uint8_t)((next_random(g.random) & 0x07u) + spawned->x_lo);
-    spawned->y_lo = (uint8_t)((next_random(g.random) & 0x07u) + spawned->y_lo);
+    object_set_px_x(spawned, (uint16_t)(stage2_spawn_place(index, 0) | stage2_spawn_place(index, 1) << 8));
+    object_set_px_y(spawned, (uint16_t)(stage2_spawn_place(index, 2) | stage2_spawn_place(index, 3) << 8));
+    /* the random 0 to 7 is added to the low bytes alone: no carry to the screens */
+    object_set_x_low(spawned, (uint8_t)((next_random(g.random) & 0x07u) + object_x_low(spawned)));
+    object_set_y_low(spawned, (uint8_t)((next_random(g.random) & 0x07u) + object_y_low(spawned)));
     POINT(spawned) = (uint8_t)(POINT(o) & 0x03u);
     POINT(o)++;
 }
@@ -91,19 +94,17 @@ void stage2_spawn_point_from_tables(unsigned slot)
 void stage2_kind_2d(unsigned slot)
 {
     Object *o = &g.objects[slot];
-    unsigned sum;
 
     if (o->state == 0) {
         (void)object_load_record(slot);
         o->sprite_flip = 0x80;
-        TIMER(o) = o->y_lo;
+        TIMER(o) = object_y_low(o);
         o->anim_step = (uint8_t)(next_random(g.random) & 0x0Fu);
     }
-    sum = o->y_frac + 0x80u;
-    o->y_frac = (uint8_t)sum;
-    o->y_lo = (uint8_t)(o->y_lo + 0xFEu + (sum > 0xFFu));
+    /* $FE80 added to the fraction and low byte together; the carry does not reach the screen byte */
+    o->y = (o->y & 0xFF0000u) | ((o->y + 0xFE80u) & 0xFFFFu);
     if (object_step_frames(slot, stage2_sink_list()) == FRAME_LIST_ENDED)
-        o->y_lo = TIMER(o);
+        object_set_y_low(o, TIMER(o));
 }
 
 /*
@@ -111,8 +112,8 @@ void stage2_kind_2d(unsigned slot)
  * WHAT IT DOES: In state 0 loads the object's record and sets sprite set 6. Later, in substate 0, it waits until the player is at
  * Y low $AA and X low $CC to $D3 and the pad's new presses have bit 4; then it moves to the next substate, clears its
  * animation step and timer and takes the player's X low and Y low plus $D8 as its place. In another substate it sets the
- * player's work_e to $C0 and work_f to $10 and steps its animation list; sound $3B when a frame changes; when the list ends
- * it clears its substate and frame and the player's work_e.
+ * player's PLAYER_PAD_FORCE_FRAMES to $C0 and PLAYER_PAD_FORCED to $10 and steps its animation list; sound $3B when a frame changes; when the list ends
+ * it clears its substate and frame and the player's PLAYER_PAD_FORCE_FRAMES.
  * WAITS: no.
  */
 void stage2_kind_3c(unsigned slot)
@@ -127,22 +128,22 @@ void stage2_kind_3c(unsigned slot)
         return;
     }
     if (o->substate == 0) {
-        if (player->y_lo != 0xAA || player->x_lo >= 0xD4 || player->x_lo < 0xCC || (g.pad_pressed & 0x10u) == 0)
+        if (object_y_low(player) != 0xAA || object_x_low(player) >= 0xD4 || object_x_low(player) < 0xCC || (g.pad_pressed & 0x10u) == 0)
             return;
         o->substate++;
         o->anim_step = 0;
         o->anim_timer = 0;
-        o->x_lo = player->x_lo;
-        o->y_lo = (uint8_t)(player->y_lo + 0xD8u);
+        object_set_x_low(o, object_x_low(player));      /* the low bytes alone, as they are the place's */
+        object_set_y_low(o, (uint8_t)(object_y_low(player) + 0xD8u));
         return;
     }
-    player->work_e = 0xC0;
-    player->work_f = 0x10;
+    PLAYER_PAD_FORCE_FRAMES(player) = 0xC0;
+    PLAYER_PAD_FORCED(player) = 0x10;
     step = object_step_frames(slot, stage2_wait_list());
     if (step == FRAME_LIST_ENDED) {
         o->substate = 0;
         o->frame = 0;
-        player->work_e = 0;
+        PLAYER_PAD_FORCE_FRAMES(player) = 0;
         return;
     }
     if (step == FRAME_CHANGED)

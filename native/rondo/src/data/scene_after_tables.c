@@ -13,7 +13,8 @@
 
 #include "data/data.h"
 #include "data/scene_after_tables.h"
-#include "system/scene.h"
+#include "data/video_tables.h"
+#include "data/data_internal.h"
 
 enum {
     READ_BYTES = 12 * 2048,
@@ -23,6 +24,7 @@ enum {
     NONE = 0,
     COMMANDS = 19,
     PATTERN_BASE = 0xA000,
+    AFTER_PATTERN_BANK = 0x0A,          /* the game's bank mapped at $A000 in these scenes: the patterns the text and LoadPatterns copy lie in it */
     PATTERN_PAGE = 0xB0,                /* the text patterns lie from here, $80 bytes a code */
     PATTERN_DESTINATION = 0x7000,
     BLANK_GLYPH_BYTES = 32
@@ -47,7 +49,7 @@ typedef struct Layout {
     uint16_t sparkles;                  /* the sparkle slots, by random value */
     uint16_t layers[3];                 /* the scrolling layers' speeds: fraction, low and high, each a byte a layer */
     uint16_t lines;                     /* the text lines: a word each */
-    uint16_t places;                    /* the text line places' video addresses: a word each */
+    uint16_t places;                    /* the text line places' video addresses (tile words: $7000 and on, and $0800 and $0C00): a word each */
     uint16_t frames;                    /* their sprite frames, and sprite sets: a byte each */
     uint16_t sprite_sets;
     uint16_t blank;                     /* the blank glyph */
@@ -186,9 +188,9 @@ const uint8_t *scene_after_text_line(unsigned scene, unsigned line)
     return place_at(scene, word_at(scene, l->lines + (uint8_t)(line << 1)));
 }
 
-uint16_t scene_after_text_place(unsigned scene, unsigned place)
+TileWord scene_after_text_place(unsigned scene, unsigned place)
 {
-    return (uint16_t)word_at(scene, layout_of(scene)->places + (uint8_t)(place << 1));
+    return tile_word_of(word_at(scene, layout_of(scene)->places + (uint8_t)(place << 1)));
 }
 
 uint8_t scene_after_text_frame(unsigned scene, unsigned place)
@@ -212,21 +214,12 @@ uint8_t scene_after_quake_step(unsigned index)
     return byte_at(AFTER_5A, layout_of(AFTER_5A)->quake + (index & 0x0F));
 }
 
-static const uint8_t *pattern_bank;     /* the bank the scene loader loaded, bound at the scene's begin */
-
-void scene_after_bind(const uint8_t *bank)
-{
-    pattern_bank = bank;
-}
-
-/* A place in the pattern bank by the address the original's code names. */
+/* A place in the pattern bank (the scene loader's bank $0A, mapped at $A000 in these scenes) by the address the original's code names. */
 static const uint8_t *pattern_at(unsigned address)
 {
     if (address < PATTERN_BASE || address - PATTERN_BASE + AFTER_PATTERN_BYTES > BANK_BYTES)
         return 0;
-    if (pattern_bank == 0)
-        return 0;
-    return pattern_bank + (address - PATTERN_BASE);
+    return loaded_bank(AFTER_PATTERN_BANK) + (address - PATTERN_BASE);
 }
 
 const uint8_t *scene_after_pattern_row(unsigned row)
@@ -234,9 +227,9 @@ const uint8_t *scene_after_pattern_row(unsigned row)
     return row < AFTER_PATTERN_ROWS ? pattern_at(PATTERN_ROWS[row]) : 0;
 }
 
-uint16_t scene_after_pattern_destination(void)
+TileWord scene_after_pattern_destination(void)
 {
-    return PATTERN_DESTINATION;
+    return tile_word_of(PATTERN_DESTINATION);
 }
 
 const uint8_t *scene_after_text_pattern(unsigned code)

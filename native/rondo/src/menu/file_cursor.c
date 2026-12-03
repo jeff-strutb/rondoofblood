@@ -2,8 +2,8 @@
  * file_cursor.c: the file menu's pad and cursor (the record's menu/file_select.c).
  *
  * The menu reads the first pad with a key repeat, moves a cursor value up and down the items of the page, and shows it
- * as two cursor objects that glide (or shake) to the place the value names. The cursor value is the object's work_d, its
- * target place work_f (X) and work_g (Y), and work_e says it is on its way. The same code moves the name page's two
+ * as two cursor objects that glide (or shake) to the place the value names. The cursor value is the object's CURSOR_VALUE, its
+ * target place CURSOR_TARGET_X and CURSOR_TARGET_Y, and CURSOR_ON_ITS_WAY says it is on its way. The same code moves the name page's two
  * cursor objects, 2 and 3.
  */
 #include "data/file_menu_tables.h"
@@ -24,7 +24,6 @@
 #define SHAKE_CENTRE 8
 #define ITEM_NEEDS_DATA 0x14            /* an item that cannot be picked while the file has no data */
 #define ITEM_NEEDS_ROOM 0x15            /* an item that cannot be picked while the slot is full */
-#define CURSOR_MOVING 1
 #define BELOW_PLACE 0xB0                /* a cursor below this Y shows the other picture */
 #define SHIFT_FIRST_OBJECT 0x10
 #define SHIFT_END_OBJECT 0x40
@@ -88,10 +87,10 @@ void menu_set_slot_not_full(bool not_full)
 }
 
 /* A cursor object's cursor value, and the place it is sent to. */
-#define CURSOR_VALUE(o) (g.objects[o].work_d)
-#define TARGET_X(o) (g.objects[o].work_f)
-#define TARGET_Y(o) (g.objects[o].work_g)
-#define MOVING(o) (g.objects[o].work_e)
+#define VALUE_OF(o) CURSOR_VALUE(&g.objects[o])
+#define TARGET_X(o) CURSOR_TARGET_X(&g.objects[o])
+#define TARGET_Y(o) CURSOR_TARGET_Y(&g.objects[o])
+#define MOVING(o) CURSOR_ON_ITS_WAY(&g.objects[o])
 
 /*
  * @routine 00C4:5BA SetCursorTarget
@@ -101,8 +100,8 @@ void menu_set_slot_not_full(bool not_full)
  */
 static void set_cursor_target(unsigned object)
 {
-    TARGET_X(object) = file_menu_cursor_place(CURSOR_VALUE(object), object & 1, 0);
-    TARGET_Y(object) = file_menu_cursor_place(CURSOR_VALUE(object), object & 1, 1);
+    TARGET_X(object) = file_menu_cursor_place(VALUE_OF(object), object & 1, 0);
+    TARGET_Y(object) = file_menu_cursor_place(VALUE_OF(object), object & 1, 1);
     MOVING(object) = CURSOR_MOVING;
 }
 
@@ -112,8 +111,8 @@ static void set_cursor_target(unsigned object)
  */
 void menu_cursor_set_value(uint8_t value)
 {
-    CURSOR_VALUE(0) = value;
-    CURSOR_VALUE(1) = value;
+    VALUE_OF(0) = value;
+    VALUE_OF(1) = value;
     set_cursor_target(0);
     set_cursor_target(1);
 }
@@ -129,9 +128,9 @@ void menu_cursor_place_objects(uint8_t value)
     for (unsigned object = 0; object < CURSOR_OBJECTS; object++) {
         object_clear(object);
         g.objects[object].sprite_set = 4;
-        CURSOR_VALUE(object) = value;
-        g.objects[object].x_lo = file_menu_cursor_place(value, object & 1, 0);
-        g.objects[object].y_lo = file_menu_cursor_place(value, object & 1, 1);
+        VALUE_OF(object) = value;
+        object_set_x_low(&g.objects[object], file_menu_cursor_place(value, object & 1, 0));     /* a cleared object */
+        object_set_y_low(&g.objects[object], file_menu_cursor_place(value, object & 1, 1));
     }
 }
 
@@ -151,27 +150,19 @@ void menu_object_frame_from_tick(unsigned object)
  */
 void menu_halve_velocity(unsigned object)
 {
-    Object *o = &g.objects[object];
-    int16_t x = (int16_t)(o->vx_hi << 8 | o->vx_lo);
-    int16_t y = (int16_t)(o->vy_hi << 8 | o->vy_lo);
-
-    x = (int16_t)(x >> 1);
-    y = (int16_t)(y >> 1);
-    o->vx_hi = (uint8_t)((uint16_t)x >> 8);
-    o->vx_lo = (uint8_t)x;
-    o->vy_hi = (uint8_t)((uint16_t)y >> 8);
-    o->vy_lo = (uint8_t)y;
+    object_halve_velocity(&g.objects[object]);
 }
 
-/* A speed of half the distance to `aim` from `place` (a 9-bit difference rotated down, its sign flipped): high byte,
-   then the low byte's top bit. */
-static void speed_toward(uint8_t aim, uint8_t place, uint8_t *high, uint8_t *low)
+/* A speed (8.8) of half the distance to `aim` from `place` (a 9-bit difference rotated down, its sign flipped): the
+   difference's bits 1 to 7 and the sign below the fraction's top bit, which is its bit 0. */
+static int16_t speed_toward(uint8_t aim, uint8_t place)
 {
     uint8_t diff = (uint8_t)(aim - place);
     bool no_borrow = aim >= place;
+    uint8_t high = (uint8_t)(((no_borrow ? 0x80 : 0) | (diff >> 1)) ^ 0x80);
+    uint8_t low = (uint8_t)((diff & 1) ? 0x80 : 0);
 
-    *high = (uint8_t)(((no_borrow ? 0x80 : 0) | (diff >> 1)) ^ 0x80);
-    *low = (uint8_t)((diff & 1) ? 0x80 : 0);
+    return (int16_t)(high << 8 | low);
 }
 
 /* A cursor object one frame towards (aim_x, aim_y), a quarter of the way: its speed set, halved again and applied. */
@@ -179,8 +170,8 @@ static void move_toward(unsigned object, uint8_t aim_x, uint8_t aim_y)
 {
     Object *o = &g.objects[object];
 
-    speed_toward(aim_x, o->x_lo, &o->vx_hi, &o->vx_lo);
-    speed_toward(aim_y, o->y_lo, &o->vy_hi, &o->vy_lo);
+    o->vx = speed_toward(aim_x, object_x_low(o));
+    o->vy = speed_toward(aim_y, object_y_low(o));
     menu_halve_velocity(object);
     object_apply_velocity(object);
 }
@@ -188,7 +179,7 @@ static void move_toward(unsigned object, uint8_t aim_x, uint8_t aim_y)
 /* The moving flag cleared once the object is on its target. */
 static void stop_on_target(unsigned object)
 {
-    if (g.objects[object].x_lo == TARGET_X(object) && g.objects[object].y_lo == TARGET_Y(object))
+    if (object_x_low(&g.objects[object]) == TARGET_X(object) && object_y_low(&g.objects[object]) == TARGET_Y(object))
         MOVING(object) = 0;
 }
 
@@ -207,7 +198,7 @@ static void glide_cursor(unsigned object)
         unsigned index;
 
         move_toward(object, TARGET_X(object), TARGET_Y(object));
-        index = (o->y_lo >= BELOW_PLACE ? 2u : 0u) | (object >= 3 ? 1u : 0u);
+        index = (object_y_low(o) >= BELOW_PLACE ? 2u : 0u) | (object >= 3 ? 1u : 0u);
         o->frame = file_menu_cursor_frame(index);
         stop_on_target(object);
     }
@@ -264,7 +255,7 @@ void menu_cursor_move_by_pad(unsigned menu)
 
         if (pressed == 0)
             return;
-        value = CURSOR_VALUE(0);
+        value = VALUE_OF(0);
         if ((pressed & BUTTON_DOWN) == 0) {
             value--;
             if (value == file_menu_cursor_first_item(index))
@@ -276,9 +267,9 @@ void menu_cursor_move_by_pad(unsigned menu)
         }
         menu_cursor_set_value(value);
         index = (uint8_t)((uint8_t)((value << 1) | 1) << 1);
-        if (CURSOR_VALUE(0) == ITEM_NEEDS_DATA && (slot_bytes(g.save_slot)[SLOT_FIRST_BYTE] & 1) == 0)
+        if (VALUE_OF(0) == ITEM_NEEDS_DATA && (slot_bytes(g.save_slot)[SLOT_FIRST_BYTE] & 1) == 0)
             continue;
-        if (CURSOR_VALUE(0) == ITEM_NEEDS_ROOM && slot_not_full)
+        if (VALUE_OF(0) == ITEM_NEEDS_ROOM && slot_not_full)
             continue;
         return;
     }
@@ -294,16 +285,12 @@ void menu_cursor_move_by_pad(unsigned menu)
 void menu_objects_shift_by_scroll(void)
 {
     uint16_t kept = (uint16_t)(g.speed_y[0] << 8 | g.speed_x[0]);
-    uint16_t now = (uint16_t)(g.scroll_x_hi[0] << 8 | g.scroll_x_lo[0]);
+    uint16_t now = scroll_px(g.scroll_x[0]);
     uint16_t shift = (uint16_t)(kept - now);
 
     g.speed_x[0] = (uint8_t)shift;
     g.speed_y[0] = (uint8_t)(shift >> 8);
     for (unsigned object = SHIFT_FIRST_OBJECT; object < SHIFT_END_OBJECT; object++) {
-        uint16_t x = (uint16_t)(g.objects[object].x_hi << 8 | g.objects[object].x_lo);
-
-        x = (uint16_t)(x + shift);
-        g.objects[object].x_hi = (uint8_t)(x >> 8);
-        g.objects[object].x_lo = (uint8_t)x;
+        object_set_px_x(&g.objects[object], (uint16_t)(object_px_x(&g.objects[object]) + shift));
     }
 }

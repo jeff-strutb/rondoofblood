@@ -6,6 +6,7 @@
  */
 #include "audio/audio.h"
 #include "data/gate_tables.h"
+#include "object/item_views.h"
 #include "object/stage2.h"
 #include "system/tile_script.h"
 
@@ -27,16 +28,29 @@
 #define FIELD_RECORD_KIND 5u
 #define FIELD_RECORD_SPEEDS 6u
 
+/* The tile piece's own state. */
+typedef OBJECT_OWN_VIEW {
+    uint8_t breaks;                     /* the breaks it has had */
+    uint8_t record;                     /* its record's place in tile_piece_record: the start argument times 16 */
+} Stage2TilePiece;
+OBJECT_OWN_FITS(Stage2TilePiece);
+#define PIECE_RECORD(o) (OBJECT_OWN(Stage2TilePiece, o)->record)
+#define PIECE_BREAKS(o) (OBJECT_OWN(Stage2TilePiece, o)->breaks)
+/* The pieces (kind $9A, the thrown item) it throws out: item_views.h's ItemOwn, the value it is given (1) its number and its own
+   number, 0 to 5, its row. */
+#define THROWN_VALUE(o) (OBJECT_OWN(ItemOwn, o)->first)
+#define THROWN_PIECE_NUMBER(o) (OBJECT_OWN(ItemOwn, o)->second)
+
 /* @routine 072A:055 BitMaskFromIndex072A: the byte with only bit `index` set; 0 for an index of 8 or more. */
 static uint8_t bit_mask(uint8_t index)
 {
     return index < 8 ? (uint8_t)(1u << index) : 0;
 }
 
-/* The tile script the piece draws now: its record's script plus the breaks it has had (work_d). */
+/* The tile script the piece draws now: its record's script plus the breaks it has had (PIECE_BREAKS). */
 static void draw_piece(const Object *o)
 {
-    draw_tile_script((uint8_t)(tile_piece_record(o->work_e, FIELD_RECORD_ITEM) + o->work_d), 0);
+    draw_tile_script((uint8_t)(tile_piece_record(PIECE_RECORD(o), FIELD_RECORD_ITEM) + PIECE_BREAKS(o)), 0);
 }
 
 /*
@@ -47,14 +61,14 @@ static void draw_piece(const Object *o)
  */
 static void finish_breaking(Object *o)
 {
-    g.stage_field_8f |= bit_mask(o->start_arg);
-    o->kind = tile_piece_record(o->work_e, FIELD_RECORD_KIND);
+    g.pieces_broken |= bit_mask(o->start_arg);
+    o->kind = tile_piece_record(PIECE_RECORD(o), FIELD_RECORD_KIND);
     o->state = 0;
-    o->vx_hi = 0;
-    o->vy_hi = 0;
+    object_set_vx_high(o, 0);           /* the speeds' fractions stay */
+    object_set_vy_high(o, 0);
 }
 
-/* The code at $A90B: throws six pieces (kind $9A, `value` in their work_d, their number in work_e) out from the piece. */
+/* The code at $A90B: throws six pieces (kind $9A, `value` in THROWN_VALUE, their number in THROWN_PIECE_NUMBER) out from the piece. */
 static void throw_pieces(unsigned slot, uint8_t value)
 {
     for (unsigned number = 0; number < PIECES_THROWN; number++) {
@@ -62,9 +76,9 @@ static void throw_pieces(unsigned slot, uint8_t value)
 
         if (to < 0)
             return;
-        g.objects[to].work_d = value;
+        THROWN_VALUE(&g.objects[to]) = value;
         object_start_at_place(KIND_PIECE, slot, (unsigned)to);
-        g.objects[to].work_e = (uint8_t)number;
+        THROWN_PIECE_NUMBER(&g.objects[to]) = (uint8_t)number;
     }
 }
 
@@ -80,17 +94,17 @@ static void break_piece(unsigned slot)
     uint8_t step;
 
     o->invuln_timer = BREAK_INVULNERABLE;
-    draw_tile_script((uint8_t)(tile_piece_record(o->work_e, FIELD_RECORD_ITEM) + o->work_d + 1u), 0);
+    draw_tile_script((uint8_t)(tile_piece_record(PIECE_RECORD(o), FIELD_RECORD_ITEM) + PIECE_BREAKS(o) + 1u), 0);
     sound_play(BREAK_SOUND);
     throw_pieces(slot, 1);
-    o->work_d++;
-    if (o->work_d >= tile_piece_record(o->work_e, FIELD_RECORD_BREAKS)) {
+    PIECE_BREAKS(o)++;
+    if (PIECE_BREAKS(o) >= tile_piece_record(PIECE_RECORD(o), FIELD_RECORD_BREAKS)) {
         finish_breaking(o);
         return;
     }
-    step = (uint8_t)((uint8_t)(o->work_d - 1u) * 2u + o->work_e);
-    o->vx_hi = tile_piece_record(step, FIELD_RECORD_SPEEDS);
-    o->vy_hi = tile_piece_record(step, FIELD_RECORD_SPEEDS + 1u);
+    step = (uint8_t)((uint8_t)(PIECE_BREAKS(o) - 1u) * 2u + PIECE_RECORD(o));
+    object_set_vx_high(o, tile_piece_record(step, FIELD_RECORD_SPEEDS));        /* the speeds' fractions stay */
+    object_set_vy_high(o, tile_piece_record(step, FIELD_RECORD_SPEEDS + 1u));
     object_apply_velocity(slot);
 }
 
@@ -102,7 +116,7 @@ static void break_piece(unsigned slot)
 static void check_hit(unsigned slot)
 {
     Object *o = &g.objects[slot];
-    uint8_t row = tile_piece_record(o->work_e, FIELD_RECORD_ROW);
+    uint8_t row = tile_piece_record(PIECE_RECORD(o), FIELD_RECORD_ROW);
 
     if (tile_piece_entry((uint8_t)((uint8_t)(row << 4) + o->hit_taken)) != 0)
         break_piece(slot);
@@ -118,16 +132,16 @@ static void in_range(unsigned slot)
 {
     const Object *o = &g.objects[slot];
 
-    if (o->x_hi == 0) {
-        if (o->y_hi == 0) {
+    if (object_px_x(o) < 0x100) {
+        if (object_y_screen(o) == 0) {
             check_hit(slot);
             return;
         }
-        if (o->y_hi == Y_SCREEN_ABOVE) {
-            if (o->y_lo < Y_ABOVE_FROM)
+        if (object_y_screen(o) == Y_SCREEN_ABOVE) {
+            if (object_y_low(o) < Y_ABOVE_FROM)
                 return;
         } else {
-            if (o->y_hi != Y_SCREEN_BELOW || o->y_lo >= Y_BELOW_UNTIL)
+            if (object_y_screen(o) != Y_SCREEN_BELOW || object_y_low(o) >= Y_BELOW_UNTIL)
                 return;
         }
     }
@@ -138,8 +152,8 @@ static void in_range(unsigned slot)
 /*
  * @routine 051A:01D TilePieceObject051A
  * WHAT IT DOES: A piece of the scenery drawn from a tile script. In state 0 the object is cleared when the bit its start argument
- * names is set in the stage's flags; otherwise it loads its record, takes work_e as the start argument times 16, copies two bytes of
- * its record into its hit box and draws the tile script the record names (plus work_d). In later states it checks its place.
+ * names is set in the stage's flags; otherwise it loads its record, takes PIECE_RECORD as the start argument times 16, copies two bytes of
+ * its record into its hit box and draws the tile script the record names (plus PIECE_BREAKS). In later states it checks its place.
  * WAITS: no.
  */
 void stage2_kind_17(unsigned slot)
@@ -150,13 +164,13 @@ void stage2_kind_17(unsigned slot)
         in_range(slot);
         return;
     }
-    if (g.stage_field_8f & bit_mask(o->start_arg)) {
+    if (g.pieces_broken & bit_mask(o->start_arg)) {
         object_clear(slot);
         return;
     }
     (void)object_load_record(slot);
-    o->work_e = (uint8_t)(o->start_arg << 4);
-    o->hitbox_half_w = tile_piece_record(o->work_e, FIELD_RECORD_HALF_W);
-    o->hitbox_half_h = tile_piece_record(o->work_e, FIELD_RECORD_HALF_H);
+    PIECE_RECORD(o) = (uint8_t)(o->start_arg << 4);
+    o->hitbox_half_w = tile_piece_record(PIECE_RECORD(o), FIELD_RECORD_HALF_W);
+    o->hitbox_half_h = tile_piece_record(PIECE_RECORD(o), FIELD_RECORD_HALF_H);
     draw_piece(o);
 }

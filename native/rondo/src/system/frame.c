@@ -11,6 +11,7 @@
 #include "system/frame.h"
 #include "system/mode.h"
 #include "system/pad.h"
+#include "system/run_log.h"
 #include "system/start.h"
 #include "system/state.h"
 #include "system/wait.h"
@@ -98,14 +99,17 @@ void frame_update(const npce_input *input)
     frame_start(input);
     if (pad_soft_reset()) {
         game_start();                   /* select newly pressed with run held: the card's soft reset, a game action */
+        run_log_frame(logic_at, wait_left);
         return;
     }
     if (wait_left != 0 && --wait_left != 0) {
         audio_update();
+        run_log_frame(logic_at, wait_left);
         return;                         /* a wait goes on: this frame's logic is lost, as LateFrame's was */
     }
     (void)frame_logic();
     audio_update();
+    run_log_frame(logic_at, wait_left);
 }
 
 /* Power-on and the soft reset: no wait is running and the logic starts a frame afresh. */

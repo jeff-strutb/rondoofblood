@@ -3,9 +3,7 @@
  * to DDE0): kinds $30 (the platform), $3D (a splash), $3E (a trail), $3F (the drip emitter), $45 (the fish spawner), $46 (the
  * leaping fish), $48 and $49 (the doors), and the summoner's substates, which a kind of another file runs.
  *
- * The kinds' own bytes: work_d the object's wait or the drop it follows or its own state flag (the record's piece_next), work_e
- * a count or pick (piece_place), work_f the minion's slot or the drift's turns (swoop_speed_lo), work_h the fish's paling
- * (fall_lo).
+ * The kinds' own bytes are named below.
  */
 #include "audio/audio.h"
 #include "data/stage5_e_tables.h"
@@ -13,11 +11,42 @@
 #include "object/object.h"
 #include "object/stage2.h"
 #include "object/stage5.h"
+#include "player/player.h"
 
-#define NEXT(o) ((o)->work_d)
-#define PLACE(o) ((o)->work_e)
-#define SWOOP_LO(o) ((o)->work_f)
-#define PALE(o) ((o)->work_h)
+/* The summoner (kind $3C) and its minions. */
+typedef OBJECT_OWN_VIEW {
+    uint8_t summoner;                   /* a minion: the slot of the summoner that started it */
+    uint8_t pick;                       /* the summoner: which of two minions it summons */
+    uint8_t minion;                     /* the summoner: the slot of the minion it started */
+} Summoning;
+OBJECT_OWN_FITS(Summoning);
+#define SUMMON_PICK(o) (OBJECT_OWN(Summoning, o)->pick)
+#define SUMMON_MINION(o) (OBJECT_OWN(Summoning, o)->minion)
+#define MINION_SUMMONER(o) (OBJECT_OWN(Summoning, o)->summoner)
+/* Kind $3F, the drip emitter, and kind $45, the fish spawner: frames to the next; kinds $3D and $3E: the slot of the drop they
+   follow. */
+typedef OBJECT_OWN_VIEW { uint8_t first; } Stage5OneByte;
+OBJECT_OWN_FITS(Stage5OneByte);
+#define DRIP_WAIT(o) (OBJECT_OWN(Stage5OneByte, o)->first)
+#define DROP_SLOT(o) (OBJECT_OWN(Stage5OneByte, o)->first)
+#define SPAWN_WAIT(o) (OBJECT_OWN(Stage5OneByte, o)->first)
+/* Kind $30, the platform. */
+typedef OBJECT_OWN_VIEW {
+    uint8_t stood_on;                   /* 1 while the player has been on it */
+    uint8_t wait;                       /* frames it floats before it carries the player */
+    uint8_t turns;                      /* the turns its drift has made */
+} FloatingPlatform;
+OBJECT_OWN_FITS(FloatingPlatform);
+#define PLATFORM_STOOD_ON(o) (OBJECT_OWN(FloatingPlatform, o)->stood_on)
+#define PLATFORM_WAIT(o) (OBJECT_OWN(FloatingPlatform, o)->wait)
+#define PLATFORM_TURNS(o) (OBJECT_OWN(FloatingPlatform, o)->turns)
+/* Kind $46, the fish. */
+typedef OBJECT_OWN_VIEW {
+    uint8_t unused[OWN_3618];
+    uint8_t paling;                     /* frames its paling has left */
+} Fish;
+OBJECT_OWN_FITS(Fish);
+#define FISH_PALING(o) (OBJECT_OWN(Fish, o)->paling)
 
 #define FIND_DROP_FIRST 0x30u           /* the drip emitter's slots $30 to $33 */
 #define FIND_DROP_END 0x34u
@@ -28,7 +57,7 @@
 #define RIDE_WIDTH 0x30u                /* the platform's contact box, as ContactWithPlayer takes it */
 #define RIDE_HEIGHT 0x16u
 #define FLOAT_LINE 0x9Cu                /* the platform floats to this Y */
-#define PLAYER_SLOT 0u
+#define PAGE 0x100u                    /* a pixel position of this or more is off the first screen */
 
 static void restart_animation(Object *o)
 {
@@ -64,7 +93,7 @@ void stage5_by_substate_summon(unsigned slot)
 
     switch (o->substate) {
     case 0:
-        PLACE(o) = (uint8_t)(next_random(g.random) & 0x01u);
+        SUMMON_PICK(o) = (uint8_t)(next_random(g.random) & 0x01u);
         o->substate++;
         break;
     case 1:
@@ -75,14 +104,14 @@ void stage5_by_substate_summon(unsigned slot)
             end_summon(o);
             break;
         }
-        object_start_at_place(stage5_minion_kind(PLACE(o)), slot, to);
+        object_start_at_place(stage5_minion_kind(SUMMON_PICK(o)), slot, to);
         g.objects[to].facing_left = o->facing_left;
-        NEXT(&g.objects[to]) = (uint8_t)slot;
-        SWOOP_LO(o) = (uint8_t)to;
+        MINION_SUMMONER(&g.objects[to]) = (uint8_t)slot;
+        SUMMON_MINION(o) = (uint8_t)to;
         o->substate++;
         break;
     case 2:
-        if (g.objects[SWOOP_LO(o)].kind != stage5_minion_kind(PLACE(o)))
+        if (g.objects[SUMMON_MINION(o)].kind != stage5_minion_kind(SUMMON_PICK(o)))
             end_summon(o);
         break;
     default:
@@ -105,14 +134,13 @@ void stage5_kind_3f(unsigned slot)
 
     if (o->state == 0) {
         (void)object_load_record(slot);
-        o->x_hi = 0x01;
-        o->x_lo = 0x20;
-        NEXT(o) = 0x20;
+        object_set_px_x(o, 0x0120);
+        DRIP_WAIT(o) = 0x20;
         return;
     }
-    if (--NEXT(o) != 0)
+    if (--DRIP_WAIT(o) != 0)
         return;
-    NEXT(o) = 0xE0;
+    DRIP_WAIT(o) = 0xE0;
     for (to = FIND_DROP_FIRST; to < FIND_DROP_END; to++)
         if (g.objects[to].kind == 0)
             break;
@@ -125,7 +153,7 @@ void stage5_kind_3f(unsigned slot)
 
 /*
  * @routine 0940:0CB SplashOfDrop0940
- * WHAT IT DOES: State 0 loads it. While its drop (work_d) is kind $3C, steps the splash's list with the frame's X offset; else
+ * WHAT IT DOES: State 0 loads it. While its drop is kind $3C, steps the splash's list with the frame's X offset; else
  * cleared.
  * WAITS: no.
  */
@@ -138,7 +166,7 @@ void stage5_kind_3d(unsigned slot)
         o->hitbox_dy = 0x02;
         return;
     }
-    if (g.objects[NEXT(o)].kind != DROP_KIND) {
+    if (g.objects[DROP_SLOT(o)].kind != DROP_KIND) {
         object_clear(slot);
         return;
     }
@@ -163,7 +191,7 @@ void stage5_kind_3e(unsigned slot)
         (void)object_load_record(slot);
         return;
     }
-    if (g.objects[NEXT(o)].kind != DROP_KIND) {
+    if (g.objects[DROP_SLOT(o)].kind != DROP_KIND) {
         object_clear(slot);
         return;
     }
@@ -210,18 +238,14 @@ void stage5_kind_48(unsigned slot)
 void stage5_float_to_line(uint8_t line, unsigned slot)
 {
     Object *o = &g.objects[slot];
-    uint8_t speed;
 
     object_apply_velocity_y(slot);
-    if (o->y_lo > line) {
-        speed = o->vy_lo;
-        o->vy_lo = (uint8_t)(speed - 0x40u);
-        o->vy_hi = (uint8_t)(o->vy_hi - (speed < 0x40u));
+    if (object_y_low(o) > line) {
+        o->vy = (int16_t)(o->vy - 0x40);
         return;
     }
-    o->y_lo = line;
-    o->vy_hi = 0;
-    o->vy_lo = 0;
+    object_set_y_low(o, line);       /* the screen it lies on stays */
+    o->vy = 0;
 }
 
 /*
@@ -234,7 +258,6 @@ static void drift_with_the_current(unsigned slot)
 {
     Object *o = &g.objects[slot];
     bool turned = false;
-    uint8_t speed;
 
     if (object_step_frames(slot, stage5_drift_list()) == FRAME_CHANGED) {
         uint8_t arg = o->start_arg;
@@ -242,21 +265,15 @@ static void drift_with_the_current(unsigned slot)
         if (arg != 0)
             o->frame = (uint8_t)(o->frame + 0x06u);
         if (o->frame == stage5_drift_end_frame(arg)) {
-            SWOOP_LO(o)++;
-            o->vx_hi = 0xFE;
-            o->vx_lo = 0x70;
+            PLATFORM_TURNS(o)++;
+            o->vx = -0x0190;
             turned = true;
         }
     }
     if (!turned) {
-        speed = o->vx_lo;
-        o->vx_lo = (uint8_t)(speed + 0x04u);
-        speed = (uint8_t)(o->vx_hi + (speed >= 0xFCu));
-        o->vx_hi = speed;
-        if ((speed & 0x80u) == 0) {
-            o->vx_hi = 0;
-            o->vx_lo = 0;
-        }
+        o->vx = (int16_t)(o->vx + 0x04);
+        if (o->vx >= 0)
+            o->vx = 0;
     }
     object_apply_velocity_x(slot);
 }
@@ -271,41 +288,23 @@ static void move_against_scroll_band(unsigned slot)
 {
     Object *o = &g.objects[slot];
     unsigned band = o->scroll_band & 0x7Fu;
-    uint8_t value, step, across_frac, across, down_frac, down, wide;
-    bool borrow;
-    unsigned sum;
+    uint16_t across, down;
+    uint8_t down_frac, down_frac_new;
+    uint32_t across_whole;
 
-    value = g.scroll_x_frac[band];
-    step = g.band_first[band];
-    across_frac = (uint8_t)(value - step);
-    borrow = value < step;
-    value = g.scroll_x_lo[band];
-    step = g.band_bgx_lo[band];
-    across = (uint8_t)(value - step - borrow);
-    value = g.scroll_y_frac[band];
-    step = g.band_fourth[band];
-    borrow = value < step;
-    down_frac = (uint8_t)(value - step);
+    /* the scroll's pixel low byte and fraction less the band's, as 8.8 */
+    across = (uint16_t)((uint16_t)g.scroll_x[band] - (uint16_t)g.band_x[band]);
+    down = (uint16_t)((uint16_t)g.scroll_y[band] - (uint16_t)g.band_y[band]);
+    down_frac = (uint8_t)down;
     if (band < sizeof g.band_y_frac_step)
         g.band_y_frac_step[band] = down_frac;
-    value = g.scroll_y_lo[band];
-    step = g.band_bgy_lo[band];
-    down = (uint8_t)(value - step - borrow);
-    wide = (across & 0x80u) ? 0xFF : 0x00;
-    value = o->x_frac;
-    o->x_frac = (uint8_t)(value - across_frac);
-    borrow = value < across_frac;
-    value = o->x_lo;
-    o->x_lo = (uint8_t)(value - across - borrow);
-    sum = (unsigned)across + borrow;
-    borrow = value < sum;
-    o->x_hi = (uint8_t)(o->x_hi - wide - borrow);
-    wide = (down & 0x80u) ? 0xFF : 0x00;
-    o->y_frac = (uint8_t)(o->y_frac - down_frac);
-    value = o->y_lo;
-    o->y_lo = (uint8_t)(value - down);
-    borrow = value < down;
-    o->y_hi = (uint8_t)(o->y_hi - wide - borrow);
+    /* X takes the band's sign-extended 16.8 difference off its 24-bit position, the borrow running through all three bytes */
+    across_whole = (uint32_t)(int32_t)(int16_t)across;
+    o->x = (o->x - across_whole) & OBJ_POS_MASK;
+    /* Y does not borrow from its fraction into its pixel (as the original): the pixel takes the signed whole part alone */
+    down_frac_new = (uint8_t)(o->y - down_frac);
+    object_set_px_y(o, (uint16_t)(object_px_y(o) - (uint16_t)(int16_t)(int8_t)(down >> 8)));
+    o->y = (o->y & ~0xFFu) | down_frac_new;
 }
 
 /* The player's hold while the platform carries him: state, pose and the platform's own flags. */
@@ -313,9 +312,8 @@ static void hold_player_for_ride(unsigned slot, uint8_t place)
 {
     Object *o = &g.objects[slot];
 
-    g.objects[PLAYER_SLOT].work_e = place;
+    player_force_pad(place, 0);
     g.start_pose = 0x02;
-    g.objects[PLAYER_SLOT].work_f = 0;
     o->loop_flags = (uint8_t)(o->loop_flags | 0x01u);
     o->state++;                                 /* NextStateOfPlatform0940 */
 }
@@ -342,10 +340,9 @@ static void elevator_wait_for_rider(unsigned slot)
         o->state++;
         return;
     }
-    o->vy_hi = 0x01;
-    o->vy_lo = 0x40;
-    NEXT(o) = 0x01;
-    PLACE(o) = 0x80;
+    o->vy = 0x0140;
+    PLATFORM_STOOD_ON(o) = 0x01;
+    PLATFORM_WAIT(o) = 0x80;
     hold_player_for_ride(slot, 0x80);
 }
 
@@ -360,7 +357,7 @@ static void float_then_next(unsigned slot)
 
     (void)object_contact_with_player(slot, RIDE_WIDTH, RIDE_HEIGHT);
     stage5_float_to_line(FLOAT_LINE, slot);
-    if (--PLACE(o) == 0)
+    if (--PLATFORM_WAIT(o) == 0)
         o->state++;
 }
 
@@ -377,23 +374,21 @@ static void ride_and_carry_player(unsigned slot)
     move_against_scroll_band(slot);
     stage5_float_to_line(FLOAT_LINE, slot);
     drift_with_the_current(slot);
-    if (PLACE(o) != 0) {
-        PLACE(o)--;
+    if (PLATFORM_WAIT(o) != 0) {
+        PLATFORM_WAIT(o)--;
         return;
     }
     if (!object_contact_with_player(slot, RIDE_WIDTH, RIDE_HEIGHT)) {
-        if (NEXT(o) != 0)
-            PLACE(o) = 0x08;
-        NEXT(o) = 0;
+        if (PLATFORM_STOOD_ON(o) != 0)
+            PLATFORM_WAIT(o) = 0x08;
+        PLATFORM_STOOD_ON(o) = 0;
         return;
     }
     g.player_push = (uint8_t)((g.player_push | 0x10u) & 0xF9u);
-    g.push_x = (uint16_t)(o->vx_hi << 8 | o->vx_lo);
-    if (NEXT(o) == 0 && o->y_lo == FLOAT_LINE) {
-        o->vy_hi = 0x01;
-        o->vy_lo = 0x40;
-    }
-    NEXT(o) = 0x01;
+    g.push_x = (uint16_t)o->vx;
+    if (PLATFORM_STOOD_ON(o) == 0 && object_y_low(o) == FLOAT_LINE)
+        o->vy = 0x0140;
+    PLATFORM_STOOD_ON(o) = 0x01;
 }
 
 /*
@@ -432,18 +427,18 @@ void stage5_kind_45(unsigned slot)
     }
     if (g.x_hi_screen[0] == 0 || g.x_hi_screen[0] == 0x03)
         return;
-    if (NEXT(o) != 0) {
-        NEXT(o)--;
+    if (SPAWN_WAIT(o) != 0) {
+        SPAWN_WAIT(o)--;
         return;
     }
     found = object_find_free(0x20, 0x40);
     if (found < 0)
         return;
     g.objects[found].kind = FISH_KIND;
-    NEXT(o) = o->start_arg;
+    SPAWN_WAIT(o) = o->start_arg;
     if (g.x_hi_screen[0] >= 0x03)
         return;
-    NEXT(o) = 0x20;
+    SPAWN_WAIT(o) = 0x20;
 }
 
 /*
@@ -478,16 +473,15 @@ static void fish_flight(unsigned slot)
         o->hitbox_on = 0;
         o->sprite_set = 0x03;
         o->frame = 0;
-        o->vy_hi = 0xFE;
-        o->vy_lo = 0x80;
+        o->vy = -0x0180;
         o->state++;
         return;
     }
-    if (PALE(o) != 0) {
-        o->sprite_attr = (uint8_t)((PALE(o) >> 4) + 0x8C);
-        PALE(o)--;
+    if (FISH_PALING(o) != 0) {
+        o->sprite_attr = (uint8_t)((FISH_PALING(o) >> 4) + 0x8C);
+        FISH_PALING(o)--;
     }
-    if ((o->y_lo & 0xF0u) == 0xA0) {
+    if ((object_y_low(o) & 0xF0u) == 0xA0) {
         sound_play(0x23);
         start_debris_burst(slot, 0);
         o->sprite_attr = 0x8F;
@@ -513,11 +507,10 @@ void stage5_kind_46(unsigned slot)
     }
     (void)object_load_record(slot);
     o->sprite_attr = 0x8F;
-    o->y_lo = stage5_fish_y((uint8_t)(next_random(g.random) & 0x03u));
-    o->x_lo = stage5_fish_x((uint8_t)(next_random(g.random) & 0x07u));
+    object_set_y_low(o, stage5_fish_y((uint8_t)(next_random(g.random) & 0x03u)));       /* the screen it lies on stays */
+    object_set_x_low(o, stage5_fish_x((uint8_t)(next_random(g.random) & 0x07u)));
     o->facing_left = (uint8_t)(object_side_of_player(slot) & 0x01u);
-    o->vy_hi = 0xF6;
-    o->vy_lo = 0x80;
-    PALE(o) = 0x40;
+    o->vy = -0x0980;
+    FISH_PALING(o) = 0x40;
     sound_play(0x98);
 }

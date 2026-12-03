@@ -16,6 +16,8 @@ bool score_add_word(uint16_t points_bcd);
 void give_extra_life(void);
 /* @routine 0046:323 RecordEvent: marks event `event` in the bit set the save keeps (an object so marked does not come back). */
 void record_event(uint8_t event);
+/* @routine 0046:303 BitOfIndex: whether event `event` is marked in that bit set. */
+bool event_recorded(uint8_t event);
 /* @routine 0046:319 RecordObjectEvent: if the object is one the save remembers (its flags' bit 7), marks its event; true when it did. */
 bool record_object_event(unsigned slot);
 

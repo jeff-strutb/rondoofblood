@@ -4,7 +4,7 @@
  * kind $4B (the rising bubble picture).
  *
  * The head's states: 0 sets it up, 1 aims it, 2 swells the swing, 3 shrinks it, 4 falls. The swing is two sizes
- * (work_f, work_g and work_h, work_i) the body is placed at, at the angle work_e.
+ * (head_size_x and head_size_y) the body is placed at, at the angle ANGLE.
  */
 #include "audio/audio.h"
 #include "data/stage2_c_tables.h"
@@ -12,15 +12,35 @@
 #include "object/object.h"
 #include "object/stage2_c.h"
 
-#define ANGLE(o) ((o)->work_e)          /* piece_place: the body's angle on the swing */
-#define ANGLE_SUM(o) ((o)->work_d)      /* piece_next: what the step has added up to */
-#define SIZE_X_LO(o) ((o)->work_f)      /* swoop_speed_lo, swoop_speed_hi: the swing's size along X */
-#define SIZE_X_HI(o) ((o)->work_g)
-#define SIZE_Y_LO(o) ((o)->work_h)      /* fall_lo, rain_count: its size along Y */
-#define SIZE_Y_HI(o) ((o)->work_i)
-#define SAVED_SUBSTATE(o) ((o)->work_l)
-#define COUNT(o) ((o)->work_k)
-#define ANGLE_STEP(o) ((o)->work_m)     /* knock_forward: how far the angle steps a frame */
+/* The head's own state. */
+typedef OBJECT_OWN_VIEW {
+    union {
+        uint16_t turn;                  /* the body's angle on the swing, 8.8 (the step adds to both bytes, the carry running up) */
+        struct {
+            uint8_t angle_sum;          /* what the step has added up to (the angle's fraction) */
+            uint8_t angle;              /* the body's angle on the swing (the whole part) */
+        };
+    };
+    uint16_t size_x;                    /* the swing's size along X, 8.8 */
+    uint16_t size_y;                    /* the swing's size along Y, 8.8 */
+    uint8_t aim_angle;                  /* the angle from the body to the player, when the head is aimed */
+    uint8_t count;
+    uint8_t saved_substate;
+    uint8_t angle_step;                 /* how far the angle steps a frame */
+} Stage2Head;
+OBJECT_OWN_FITS(Stage2Head);
+#define ANGLE(o) (OBJECT_OWN(Stage2Head, o)->angle)
+#define ANGLE_SUM(o) (OBJECT_OWN(Stage2Head, o)->angle_sum)
+#define AIM_ANGLE(o) (OBJECT_OWN(Stage2Head, o)->aim_angle)
+#define SAVED_SUBSTATE(o) (OBJECT_OWN(Stage2Head, o)->saved_substate)
+#define COUNT(o) (OBJECT_OWN(Stage2Head, o)->count)
+#define ANGLE_STEP(o) (OBJECT_OWN(Stage2Head, o)->angle_step)
+static inline uint16_t head_size_x(const Object *o) { return OBJECT_OWN(const Stage2Head, o)->size_x; }
+static inline void head_set_size_x(Object *o, uint16_t size) { OBJECT_OWN(Stage2Head, o)->size_x = size; }
+static inline uint16_t head_size_y(const Object *o) { return OBJECT_OWN(const Stage2Head, o)->size_y; }
+static inline void head_set_size_y(Object *o, uint16_t size) { OBJECT_OWN(Stage2Head, o)->size_y = size; }
+static inline uint16_t head_angle_turn(const Object *o) { return OBJECT_OWN(const Stage2Head, o)->turn; }
+static inline void head_set_angle_turn(Object *o, uint16_t turn) { ANGLE_SUM(o) = (uint8_t)turn; ANGLE(o) = (uint8_t)(turn >> 8); }
 
 #define FIND_FIRST 0x30u
 #define FIND_END 0x40u
@@ -37,14 +57,7 @@ static uint8_t angle_to_player(unsigned slot)
 {
     const Object *o = &g.objects[slot], *player = &g.objects[0];
 
-    return angle_between((uint16_t)(o->x_hi << 8 | o->x_lo), (uint16_t)(o->y_hi << 8 | o->y_lo),
-                         (uint16_t)(player->x_hi << 8 | player->x_lo), (uint16_t)(player->y_hi << 8 | player->y_lo));
-}
-
-/* The signed byte `offset` as the high byte of a 16-bit sign extension. */
-static uint8_t sign_of(uint8_t offset)
-{
-    return (offset & 0x80u) ? 0xFF : 0x00;
+    return angle_between(object_px_x(o), object_px_y(o), object_px_x(player), object_px_y(player));
 }
 
 /*
@@ -55,11 +68,8 @@ static uint8_t sign_of(uint8_t offset)
 static void move_with_scroll(unsigned slot)
 {
     Object *o = &g.objects[slot];
-    uint8_t speed = g.speed_x[0];
-    unsigned sum = speed + o->x_lo;
 
-    o->x_lo = (uint8_t)sum;
-    o->x_hi = (uint8_t)(sign_of(speed) + o->x_hi + (sum > 0xFFu));
+    object_set_px_x(o, (uint16_t)(object_px_x(o) + (int16_t)(int8_t)g.speed_x[0]));
 }
 
 /*
@@ -72,8 +82,7 @@ static void drip_from_body(unsigned slot)
     const Object *body = &g.objects[slot + 1u];
     Object *drop;
     int found;
-    uint8_t row, offset_lo, offset_hi;
-    unsigned sum;
+    uint8_t row;
 
     if ((g.wave_counter & 0x03u) != 0)
         return;
@@ -82,15 +91,10 @@ static void drip_from_body(unsigned slot)
         return;
     drop = &g.objects[found];
     row = (uint8_t)((next_random(g.random) & 0x07u) << 1);
-    offset_lo = stage2_drip_offset(row, 0);
-    offset_hi = stage2_drip_offset(row, 1);
     drop->kind = 0x4B;
-    sum = body->x_lo + offset_lo;
-    drop->x_lo = (uint8_t)sum;
-    drop->x_hi = (uint8_t)(body->x_hi + offset_hi + (sum > 0xFFu));
-    sum = body->y_lo + 0xF4u;
-    drop->y_lo = (uint8_t)sum;
-    drop->y_hi = (uint8_t)(0xFFu + drop->y_hi + (sum > 0xFFu));      /* the drop's own Y high, which is still clear */
+    object_set_px_x(drop, (uint16_t)(object_px_x(body) + (stage2_drip_offset(row, 0) | stage2_drip_offset(row, 1) << 8)));
+    /* The Y low byte 12 above the body's; the screen byte is the drop's own (still clear) less one, plus the carry. */
+    object_set_px_y(drop, (uint16_t)(0xFF00u + object_y_low(body) + 0xF4u));
 }
 
 /*
@@ -105,7 +109,6 @@ static void splash_beside_body(unsigned slot)
     Object *splash;
     int found;
     uint8_t across, down;
-    unsigned sum;
 
     if ((g.wave_counter & 0x07u) != 0x06)
         return;
@@ -115,12 +118,8 @@ static void splash_beside_body(unsigned slot)
     splash = &g.objects[found];
     across = (uint8_t)((next_random(g.random) & 0x0Fu) - 0x08u);
     down = (uint8_t)((next_random(g.random) & 0x0Fu) - 0x08u);
-    sum = body->x_lo + across;
-    splash->x_lo = (uint8_t)sum;
-    splash->x_hi = (uint8_t)(body->x_hi + sign_of(across) + (sum > 0xFFu));
-    sum = body->y_lo + down;
-    splash->y_lo = (uint8_t)sum;
-    splash->y_hi = (uint8_t)(body->y_hi + sign_of(down) + (sum > 0xFFu));
+    object_set_px_x(splash, (uint16_t)(object_px_x(body) + (int16_t)(int8_t)across));
+    object_set_px_y(splash, (uint16_t)(object_px_y(body) + (int16_t)(int8_t)down));
     splash->kind = 0x9D;
 }
 
@@ -166,23 +165,16 @@ static void place_flying_body(unsigned slot)
     Object *o = &g.objects[slot];
     Object *body = &g.objects[slot + 1u];
     uint8_t across, down, step;
-    unsigned sum;
 
     move_with_scroll(slot + 1u);
-    across = (uint8_t)(scale_by_cosine(ANGLE(o), (uint16_t)(SIZE_X_HI(o) << 8 | SIZE_X_LO(o))) >> 16);
-    sum = o->x_lo + across;
-    body->x_lo = (uint8_t)sum;
-    body->x_hi = (uint8_t)(o->x_hi + sign_of(across) + (sum > 0xFFu));
-    down = (uint8_t)(scale_by_sine(ANGLE(o), (uint16_t)(SIZE_Y_HI(o) << 8 | SIZE_Y_LO(o))) >> 16);
-    sum = o->y_lo + down;
-    body->y_lo = (uint8_t)sum;
-    body->y_hi = (uint8_t)(o->y_hi + sign_of(down) + (sum > 0xFFu));
+    across = (uint8_t)(scale_by_cosine(ANGLE(o), head_size_x(o)) >> 16);
+    object_set_px_x(body, (uint16_t)(object_px_x(o) + (int16_t)(int8_t)across));
+    down = (uint8_t)(scale_by_sine(ANGLE(o), head_size_y(o)) >> 16);
+    object_set_px_y(body, (uint16_t)(object_px_y(o) + (int16_t)(int8_t)down));
     if (o->substate == 0x02)
         return;
     step = ANGLE_STEP(o);
-    sum = step + ANGLE_SUM(o);
-    ANGLE_SUM(o) = (uint8_t)sum;
-    ANGLE(o) = (uint8_t)(step + ANGLE(o) + (sum > 0xFFu));
+    head_set_angle_turn(o, (uint16_t)(head_angle_turn(o) + (step << 8 | step)));
 }
 
 /*
@@ -198,10 +190,8 @@ static void set_up_flying_head(unsigned slot)
     (void)object_load_record(slot);
     (void)object_step_frames(slot + 1u, stage2_flier_list(0));
     ANGLE(o) = 0xC0;
-    SIZE_X_LO(o) = 0x00;
-    SIZE_X_HI(o) = 0x20;
-    SIZE_Y_LO(o) = 0x00;
-    SIZE_Y_HI(o) = 0x10;
+    head_set_size_x(o, 0x2000);
+    head_set_size_y(o, 0x1000);
     ANGLE_STEP(o) = 0x01;                       /* the original stored $40 and then $01 here: the second is what stays */
     object_clear(slot + 1u);
     g.objects[slot + 1u].kind = 0x4A;
@@ -225,19 +215,15 @@ static void aim_flying_head(unsigned slot)
         place_flying_body(slot);
         return;
     }
-    SIZE_X_LO(body) = SIZE_X_LO(o);
-    SIZE_X_HI(body) = SIZE_X_HI(o);
-    SIZE_Y_LO(body) = SIZE_Y_LO(o);
-    SIZE_Y_HI(body) = SIZE_Y_HI(o);
-    o->work_j = angle_to_player(slot + 1u);
-    velocity = velocity_from_angle(o->work_j, 0x0140);
-    o->vx_hi = (uint8_t)(velocity.x >> 8);
-    o->vx_lo = (uint8_t)velocity.x;
-    o->vy_hi = (uint8_t)(velocity.y >> 8);
-    o->vy_lo = (uint8_t)velocity.y;
-    if (o->vx_hi & 0x80u)
+    head_set_size_x(body, head_size_x(o));
+    head_set_size_y(body, head_size_y(o));
+    AIM_ANGLE(o) = angle_to_player(slot + 1u);
+    velocity = velocity_from_angle(AIM_ANGLE(o), 0x0140);
+    o->vx = (int16_t)velocity.x;
+    o->vy = (int16_t)velocity.y;
+    if (o->vx < 0)
         object_negate_velocity_x(slot);
-    if (o->vx_hi & 0x80u)                       /* the X speed again, as the original's bytes test it */
+    if (o->vx < 0)                              /* the X speed again, as the original tests it (it stays negative only at -$8000) */
         object_negate_velocity_y(slot);
     COUNT(o) = 0x30;
     o->state++;
@@ -253,18 +239,14 @@ static void aim_flying_head(unsigned slot)
 static void flying_head_swell(unsigned slot)
 {
     Object *o = &g.objects[slot];
-    unsigned sum;
 
     flying_head_parts(slot);
     place_flying_body(slot);
     if (o->substate == 0x02)
         return;
-    sum = o->vx_lo + SIZE_X_LO(o);
-    SIZE_X_LO(o) = (uint8_t)sum;
-    SIZE_X_HI(o) = (uint8_t)(o->vx_hi + SIZE_X_HI(o) + (sum > 0xFFu));
-    sum = o->vx_lo + SIZE_Y_LO(o);
-    SIZE_Y_LO(o) = (uint8_t)sum;
-    SIZE_Y_HI(o) = (uint8_t)(o->vx_hi + SIZE_Y_HI(o) + (sum > 0xFFu));
+    /* both sizes grow by the X speed */
+    head_set_size_x(o, (uint16_t)(head_size_x(o) + (uint16_t)o->vx));
+    head_set_size_y(o, (uint16_t)(head_size_y(o) + (uint16_t)o->vx));
     if (--COUNT(o) != 0)
         return;
     object_negate_velocity_x(slot);
@@ -287,10 +269,8 @@ static void flying_head_shrink(unsigned slot)
     if (o->state < 0x04)
         return;
     o->state = 0x01;
-    SIZE_X_LO(o) = SIZE_X_LO(body);
-    SIZE_X_HI(o) = SIZE_X_HI(body);
-    SIZE_Y_LO(o) = SIZE_Y_LO(body);
-    SIZE_Y_HI(o) = SIZE_Y_HI(body);
+    head_set_size_x(o, head_size_x(body));
+    head_set_size_y(o, head_size_y(body));
 }
 
 /*
@@ -306,8 +286,7 @@ static void flying_head_fall(unsigned slot)
 
     if (o->substate == 0) {
         restart_animation(body);
-        body->vy_lo = 0x00;
-        body->vy_hi = 0x01;
+        body->vy = 0x0100;
         o->substate++;
         body->loop_flags = (uint8_t)(body->loop_flags & 0xFE);
         return;
@@ -317,7 +296,7 @@ static void flying_head_fall(unsigned slot)
     (void)object_step_frames(slot + 1u, stage2_flier_list(2));
     object_apply_velocity_y(slot + 1u);
     body->sprite_attr |= FLICKER;
-    if (body->y_hi != 0x01 && body->y_lo < 0xF0)
+    if (object_y_screen(body) != 0x01 && object_y_low(body) < 0xF0)
         return;
     object_clear(slot);
     object_clear(slot + 1u);
@@ -384,7 +363,9 @@ void stage2_kind_4a(unsigned slot)
  */
 static void rise_and_clear_at_list_end(unsigned slot)
 {
-    g.objects[slot].y_lo--;
+    Object *o = &g.objects[slot];
+
+    object_set_y_low(o, (uint8_t)(object_y_low(o) - 1u));    /* the low byte alone: no borrow from the screen */
     if (object_step_frames(slot, stage2_bubble_picture_list()) == FRAME_LIST_ENDED)
         object_clear(slot);
 }

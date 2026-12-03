@@ -1,6 +1,6 @@
 /*
  * object_tables.h: the stage overlays' tables the object system reads (src/rondo/object), written from the routines
- * that read them. They lie in the banks the stage's scenes loaded (system/scene.h data_bank), so a reader answers for
+ * that read them. They lie in the banks the stage's scenes loaded, so a reader answers for
  * the stage whose scenes were loaded last. Each reader says which copy of the original's overlay it is the table of:
  * `overlay` is an OVERLAY_* below; only the copies a converted stage uses have a table.
  */
@@ -33,34 +33,24 @@ typedef enum ObjectOverlay {
     OBJECT_OVERLAYS
 } ObjectOverlay;
 
-/* Binds the readers to the banks of the stage the scene loader loaded (system/scene.h data_bank), once at start. */
-void object_tables_bind(const uint8_t *(*bank_of)(uint8_t bank));
 /* Chooses the copy of the overlay whose stream places the readers use (stage_section, the stream's banks). */
 void object_tables_overlay(ObjectOverlay overlay);
 
-/* The bytes of the objects' overlay from `address` ($A000 to $DFFF: banks 8 and 9) for the stage tables' readers in data/ (the
-   stage 2 kinds' tables); a place never leaves data/. */
-const uint8_t *overlay_bytes(uint16_t address);
 /* The tile pieces' two tables of the selected copy of the overlay (stage 2's kind $17 breaks a tile in the wall): the records'
    place and the entries' place, each a place in the overlay for overlay_bytes; 0 when the copy has none. */
 /* The gate's table of first frames by side in the stage overlay (the lists follow it two bytes on). */
 uint16_t gate_tables_place(void);
 uint16_t tile_piece_records_place(void);
 uint16_t tile_piece_entries_place(void);
-/* A byte of the stage overlay ($8000 to $9FFF, bank 3) for the same readers. */
-uint8_t stage_overlay_byte(uint16_t address);
-/* The 8 KB of a game bank (counted from the first RAM bank, as the scene scripts count them), for a table the original read through a
-   window it mapped itself (stage 2's water tiles). */
-const uint8_t *object_bank_window(uint8_t bank);
 
 /* ---- the object records (LoadObjectRecord, src/rondo/object/spawn.c:0047:0E6) ---- */
 /* The twelve bytes the stage overlay holds for an object of `kind` (from 1), as the loader unpacked them. */
 typedef struct ObjectRecord {
-    uint8_t work_c;                 /* byte 0 */
-    uint8_t work_b;                 /* byte 1 */
+    uint8_t byte_0;                 /* byte 0 */
+    uint8_t byte_1;                 /* byte 1 */
     uint8_t health;                 /* byte 2 */
     uint8_t hitbox_on;              /* byte 3, low nibble */
-    uint8_t work_a;                 /* byte 3, high nibble */
+    uint8_t nibble;                 /* byte 3, high nibble */
     bool flag;                      /* byte 3, bit 3: the loader leaves it in the carry for its caller */
     uint8_t hitbox_half_w;          /* byte 4 */
     uint8_t hitbox_half_h;          /* byte 5 */
@@ -74,7 +64,7 @@ typedef struct ObjectRecord {
 ObjectRecord object_record(unsigned kind);
 
 /* ---- what a hit does (HitDamage, ObjectHit, ScoreForKind: src/rondo/object/hit_handling.c) ---- */
-/* HitDamage: the damage the hit `hit` (the object's hit_taken) does to an object whose work_a is `row`. */
+/* HitDamage: the damage the hit `hit` (the object's hit_taken) does to an object whose record nibble is `row`. */
 uint8_t hit_damage(ObjectOverlay overlay, uint8_t row, uint8_t hit);
 /* ObjectHit's tables by the hit (hit_taken): the frames the object cannot be hit again, and its hurt frames. */
 uint8_t hit_invulnerable_frames(ObjectOverlay overlay, uint8_t hit);
@@ -156,7 +146,7 @@ const uint8_t *kind30_list(void);
 
 /* ---- kind $2A, the thrown piece (025C:534) ---- */
 typedef struct Kind2aThrow {
-    uint8_t vx_lo, vx_hi, vy_lo, vy_hi;   /* its speed by the number (work_d) */
+    int16_t vx, vy;                       /* its speed by the number (byte D), 8.8 */
     uint8_t timer;                        /* and the frames before it turns */
 } Kind2aThrow;
 Kind2aThrow kind2a_throw(uint8_t number);
@@ -170,9 +160,9 @@ typedef enum ItemTable {
     ITEM_CHANGE_FIELD,          /* the byte a kind change keeps, by the kind less $80 */
     ITEM_CHANGE_KIND,           /* the kind it becomes, by that byte (0: none, the object goes) */
     ITEM_CHANGE_THROW,          /* the sideways speed (low, high) of a changed object, by the player's facing doubled */
-    ITEM_FRAME_BY_CHARACTER,    /* the frame a started item keeps in work_e: a pair by the kind less $84, one by character */
+    ITEM_FRAME_BY_CHARACTER,    /* the frame a started item keeps in byte E: a pair by the kind less $84, one by character */
     ITEM_THROWN_FRAME,          /* the frame of a thrown item, by its timer */
-    ITEM_THROWN_SPEED,          /* its four byte rows: X speed low, high, Y speed low, high, by work_e */
+    ITEM_THROWN_SPEED,          /* its four byte rows: X speed low, high, Y speed low, high, by byte E */
     ITEM_PICKUP_FRAME,          /* a score pickup's frame by its timer */
     ITEM_PICKUP_SCORE           /* and the BCD points it adds: a word by the timer */
 } ItemTable;

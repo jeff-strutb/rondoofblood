@@ -8,6 +8,9 @@
 #include <stdio.h>
 
 #include "audio/audio.h"
+#include "hud/hud_internal.h"
+#include "object/object.h"
+#include "player/player.h"
 #include "system/channels.h"
 #include "system/pad.h"
 #include "system/stage.h"
@@ -17,7 +20,7 @@
 #define PAUSED_ON 0x01                  /* g.paused: the stage is paused */
 #define PAUSED_MENU 0x02                /* the pause screen is up */
 #define PAUSED_LOCK 0x03
-#define FIELD8E_SOUND 0x08              /* g.stage_flags_8e: the fade's end sends the sound g.fade_sound */
+#define FIELD8E_SOUND 0x08              /* g.stage_flags: the fade's end sends the sound g.fade_sound */
 #define FIELD8E_KEEP_CD 0x10
 #define FIELD8E_NO_FADE 0x18
 #define FIELD8E_CENTRE 0x80             /* the walk to the screen's middle */
@@ -30,6 +33,8 @@
 #define SUB_MODE_TALLY 6
 #define FADE_STEP_LATE 5
 #define TALLY_WAIT 0x40
+#define TALLY_WAIT_LEFT(o) (OBJECT_OWN(PlayerOwn, o)->tally_wait)     /* the player in the stage tally: the wait */
+#define TALLY_STEP(o) (OBJECT_OWN(PlayerOwn, o)->tally_step)          /* and the tally's step */
 #define SLOW_TIMER_SCRIPT 9
 #define SLOW_TIMER_SLOT 7
 
@@ -80,7 +85,7 @@ static void scroll_speeds_off(void)
 /*
  * @routine 024D:178 StageFadeTimer
  * WHAT IT DOES: The fade's countdown, two a frame. When the count reaches zero on the first step the fade is running and,
- * unless g.stage_flags_8e's bits 3 or 4 are set, the CD fades out; when it reaches zero on the second the mark is cleared and,
+ * unless g.stage_flags's bits 3 or 4 are set, the CD fades out; when it reaches zero on the second the mark is cleared and,
  * unless bit 4 is set, the sound g.fade_sound goes out (bit 3 set) or the CD fade is cancelled.
  */
 void stage_fade_timer(void)
@@ -89,16 +94,16 @@ void stage_fade_timer(void)
         return;
     if (--g.fade_count == 0) {
         g.fade_active = 1;
-        if ((g.stage_flags_8e & FIELD8E_NO_FADE) == 0)
+        if ((g.stage_flags & FIELD8E_NO_FADE) == 0)
             music_fade(FADE_TYPE_OUT);
         return;
     }
     if (--g.fade_count != 0)
         return;
     g.fade_active = 0;
-    if (g.stage_flags_8e & FIELD8E_KEEP_CD)
+    if (g.stage_flags & FIELD8E_KEEP_CD)
         return;
-    if (g.stage_flags_8e & FIELD8E_SOUND)
+    if (g.stage_flags & FIELD8E_SOUND)
         sound_play(g.fade_sound);
     else
         music_fade(FADE_TYPE_NONE);
@@ -118,8 +123,8 @@ static void restart_fade_if_slowed(void)
 static void sub_step_start(uint8_t sub_mode, uint8_t step)
 {
     g.game_sub_mode = sub_mode;
-    g.stage_field_80 = step;
-    g.stage_field_89 = 0;
+    g.mode_step = step;
+    g.death_done = 0;
     scroll_speeds_off();
 }
 
@@ -130,8 +135,8 @@ static void sub_step_start(uint8_t sub_mode, uint8_t step)
  */
 static void pause_set(void)
 {
-    if (g.objects[87].work_f == 0 && !(g.paused & PAUSED_ON)) {
-        g.objects[87].work_g = 0;               /* StageSequenceDelay */
+    if (SEQUENCE_FLAG == 0 && !(g.paused & PAUSED_ON)) {
+        STOCK_TIMER = 0;                        /* StageSequenceDelay */
         g.paused = 1;
     } else {
         g.paused |= PAUSED_LOCK;
@@ -192,20 +197,20 @@ static void sub_step_tally(void)
     g.forced_press = 0;
     g.forced_press_b = 0;
     g.fall_step = 0;
-    g.objects[0].work_f = 0;
-    g.objects[0].work_e = TALLY_WAIT;
+    TALLY_STEP(&g.objects[0]) = 0;
+    TALLY_WAIT_LEFT(&g.objects[0]) = TALLY_WAIT;
     restart_fade_if_slowed();
 }
 
 /*
  * @routine 024D:260 StageChooseClearKind
- * WHAT IT DOES: Chooses how the cleared stage plays out (g.clear_kind) from g.stage_field_8c: 0 gives 2, negative 4, else 1 for
+ * WHAT IT DOES: Chooses how the cleared stage plays out (g.clear_kind) from g.exit_route: 0 gives 2, negative 4, else 1 for
  * 1, 2, $0D, $0E and 7 up to $0A but $0B and $0C, and 3 otherwise; then sub-mode 3 with the scroll stopped and the forced
  * presses and time-slowing cleared.
  */
 static void sub_step_clear_kind(void)
 {
-    uint8_t route = g.stage_field_8c;
+    uint8_t route = g.exit_route;
     uint8_t kind;
 
     if (route == 0) {
@@ -225,7 +230,7 @@ static void sub_step_clear_kind(void)
     }
     g.clear_kind = kind;
     g.game_sub_mode = SUB_MODE_CLEAR;
-    g.stage_field_85 = 0;
+    g.exit_step = 0;
     scroll_speeds_off();
     g.forced_press = 0;
     g.forced_press_b = 0;
@@ -259,13 +264,26 @@ static void run_asked_step(void)
     }
 }
 
+/* One frame of the slow timer: its low byte counts down and, when that reaches 0, its high byte does; true when the high byte
+   reaches 0 as well (the end of the slowing). */
+static bool slow_timer_count_down(void)
+{
+    uint8_t low = (uint8_t)(g.slow_timer - 1u);
+    uint8_t high = (uint8_t)(g.slow_timer >> 8);
+
+    if (low == 0)
+        high--;
+    g.slow_timer = (uint16_t)(high << 8 | low);
+    return low == 0 && high == 0;
+}
+
 /*
  * @routine 024D:1BA StageSubStepPlay
  * WHAT IT DOES: The stage's play sub-step, one frame: the demo's pad, the fade's countdown and the pause. Paused, the paused frame
  * runs instead. Else: the wave counter steps; the player's slow timer counts down (script 9 in slot 7 at its end) and while it runs
  * the layers' scroll steps are cleared and the player runs on even counts only; the player's frame, and unless a sub-step is asked
  * for, the player and the camera, the camera step and the player's objects (or the walk to the middle while bit 7 of
- * g.stage_flags_8e is set), the scroll and the objects, the hit tests, the stage's frame and the player's move. Last, the sub-step
+ * g.stage_flags is set), the scroll and the objects, the hit tests, the stage's frame and the player's move. Last, the sub-step
  * asked for in g.sub_step (cleared) runs.
  */
 WaitRun stage_sub_play(void)
@@ -284,14 +302,12 @@ WaitRun stage_sub_play(void)
             return stage_paused_step();
         g.wave_counter++;
         player_runs = true;
-        if (g.slow_timer_lo | g.slow_timer_hi) {
-            if (--g.slow_timer_lo == 0 && --g.slow_timer_hi == 0)
+        if (g.slow_timer != 0) {
+            if (slow_timer_count_down())
                 script_slot_start(SLOW_TIMER_SLOT, 1, SLOW_TIMER_SCRIPT);
-            g.step_x_hi[0] = 0;
-            g.step_x_lo[0] = 0;
-            g.step_y_hi[0] = 0;
-            g.step_y_lo[0] = 0;
-            player_runs = (g.slow_timer_lo & 1) == 0;       /* the player runs on even counts only */
+            g.step_x[0] = 0;
+            g.step_y[0] = 0;
+            player_runs = (g.slow_timer & 1) == 0;          /* the player runs on even counts only */
         }
         at = 1;
         /* fall through */
@@ -317,11 +333,11 @@ WaitRun stage_sub_play(void)
         at = 3;
         /* fall through */
     case 3:
-        if (g.stage_flags_8e & FIELD8E_CENTRE) {
+        if (g.stage_flags & FIELD8E_CENTRE) {
             run = stage_player_to_centre();
         } else {
             run = stage_camera_step();
-            if (run == WAIT_DONE && (g.slow_timer_lo & 1) == 0)
+            if (run == WAIT_DONE && (g.slow_timer & 1) == 0)
                 run = stage_player_objects();
         }
         if (run == WAIT_ON)

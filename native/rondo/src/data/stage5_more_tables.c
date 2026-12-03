@@ -1,6 +1,7 @@
 /*
  * stage5_more_tables.c: see stage5_more_tables.h. The tables lie $18 bytes into the places the record names ($A146 and $A166).
  */
+#include "data/data_internal.h"
 #include "data/object_tables.h"
 #include "data/stage5_more_tables.h"
 

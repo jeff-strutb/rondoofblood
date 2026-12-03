@@ -34,7 +34,7 @@ enum {
     INVINCIBLE_START = 0x80,            /* the timer at which the start sound plays */
     INVINCIBLE_ENDING = 0x10,           /* the timer at which the ending sound plays */
     INVINCIBLE_MARKS = 6,
-    INVINCIBLE_FLASH = 2,               /* work_n while the potion's invincibility runs */
+    INVINCIBLE_FLASH = 2,               /* the hit kind she gives while the potion's invincibility runs */
     INVINCIBLE_NORMAL = 1,
     SOUND_INVINCIBLE_START = 0x31,
     SOUND_INVINCIBLE_ENDING = 0x32,
@@ -55,17 +55,17 @@ void maria_clear_work(void)
     g.pad_held = 0;
     g.pad_pressed = 0;
     g.pad_previous = 0;
-    g.player_field_c4 = 0;
-    g.player_field_c6 = 0;
+    g.climb_turn_count = 0;
+    g.air_turn_count = 0;
     g.player_push = 0;
-    g.player_field_ca = 0;
+    g.push_floor_depth = 0;
     g.player_push_depth = 0;
     g.push_x = 0;
     g.push_y = 0;
     g.crash_kind = 0;
     g.crash_phase = 0;
-    g.crash_field_d2 = 0;
-    g.player_field_d3 = 0;
+    g.crash_meeting = 0;
+    g.pad_override_spare = 0;
     g.raft_rider = 0;                   /* $20D5, in the same block */
     for (i = 0; i < sizeof g.column_hit; i++) {
         g.column_hit[i] = 0;
@@ -90,8 +90,7 @@ void maria_clear_work(void)
     g.held_count = 0;
     g.feet_on_mark = 0;
     maria_pad_sequence_clear();
-    g.slow_timer_lo = 0;
-    g.slow_timer_hi = 0;
+    g.slow_timer = 0;
     g.kept_raster_stage = 0;
     for (i = 0; i < sizeof g.stage_hit_report; i++)
         g.stage_hit_report[i] = 0;
@@ -115,13 +114,13 @@ void maria_clear_work(void)
 void maria_clear_keep_place(void)
 {
     Object *o = richter();
-    uint8_t x = o->x_lo;
-    uint8_t y = o->y_lo;
+    uint8_t x = object_x_low(o);
+    uint8_t y = object_y_low(o);
     uint8_t facing = o->facing_left;
 
     object_clear(PLAYER_SLOT);
-    o->x_lo = x;
-    o->y_lo = y;
+    object_set_x_low(o, x);
+    object_set_y_low(o, y);
     o->facing_left = facing;
 }
 
@@ -139,7 +138,7 @@ void maria_start_hit_script(uint8_t script)
  * @routine 01DD:02A MariaApplyMoveAndPush
  * WHAT IT DOES: After her move, unless she may go above the map (g.may_leave_top not zero, when it does nothing): reads the
  * five columns under her and, if none of the first three is solid or a floor, lets a push on the floor lift her by the push's
- * depth (g.player_field_ca), which is then cleared. (The table entry $A027: the stage's flow takes the WaitRun.)
+ * depth (g.push_floor_depth), which is then cleared. (The table entry $A027: the stage's flow takes the WaitRun.)
  * WAITS: no.
  */
 WaitRun maria_apply_move_and_push(void)
@@ -155,9 +154,9 @@ WaitRun maria_apply_move_and_push(void)
     }
     if (!(g.player_push & PUSH_ON_FLOOR))
         return WAIT_DONE;
-    g.column_row[0] = g.player_field_ca;
+    g.column_row[0] = g.push_floor_depth;
     maria_lift_by_column(0);
-    g.player_field_ca = 0;
+    g.push_floor_depth = 0;
     return WAIT_DONE;
 }
 
@@ -171,7 +170,7 @@ bool maria_on_marked_floor(void)
 {
     uint8_t marks;
 
-    if (richter()->y_lo < FLOOR_MARK_FROM)
+    if (object_y_low(richter()) < FLOOR_MARK_FROM)
         return false;
     marks = g.column_hit[0] & FLOOR_MARKS;
     if (marks == 0)
@@ -191,12 +190,8 @@ bool maria_on_marked_floor(void)
 void maria_fall_gravity(void)
 {
     Object *o = richter();
-    unsigned speed = ((unsigned)o->vy_hi << 8 | o->vy_lo) + FALL_PULL;
 
-    o->vy_lo = (uint8_t)speed;
-    o->vy_hi = (uint8_t)(speed >> 8);
-    if (!(o->vy_hi & 0x80) && o->vy_hi >= FALL_LIMIT)
-        o->vy_lo = 0;
+    object_pull_down(o, FALL_PULL, FALL_LIMIT);
 }
 
 /*
@@ -216,9 +211,8 @@ void maria_invincible_tick(void)
 
     if (timer == 0)
         return;
-    g.slow_timer_lo = 0;
-    g.slow_timer_hi = 0;
-    o->work_n = INVINCIBLE_FLASH;
+    g.slow_timer = 0;
+    HIT_KIND(o) = INVINCIBLE_FLASH;
     if ((g.wave_counter & INVINCIBLE_FRAME_BITS) != 0)
         return;
     HIT_TIMER(o) = INVINCIBLE_HIT_TIMER;
@@ -229,7 +223,7 @@ void maria_invincible_tick(void)
     timer = --g.invincible_timer;
     if (timer == 0) {
         HIT_TIMER(o) = 1;
-        o->work_n = INVINCIBLE_NORMAL;
+        HIT_KIND(o) = INVINCIBLE_NORMAL;
         return;
     }
     for (mark = 0; mark < INVINCIBLE_MARKS; mark++) {
@@ -257,14 +251,13 @@ static void speed_by_facing(MariaInputTable table)
     Object *o = richter();
     uint16_t speed = maria_input_table16(table, o->facing_left);
 
-    o->vx_lo = (uint8_t)speed;
-    o->vx_hi = (uint8_t)(speed >> 8);
+    o->vx = (int16_t)speed;
 }
 
 /*
  * @routine 01DE:143 MariaTurnOnPress
  * WHAT IT DOES: A new press of the way she faces sets her walking speed; a new press of the other way turns her round first,
- * counting the turn (g.player_field_c6), and sets it. No press of either, nothing.
+ * counting the turn (g.air_turn_count), and sets it. No press of either, nothing.
  * WAITS: no.
  */
 void maria_turn_on_press(void)
@@ -276,7 +269,7 @@ void maria_turn_on_press(void)
     if (!(g.pad_pressed & toward)) {
         if (!(g.pad_pressed & away))
             return;
-        g.player_field_c6++;
+        g.air_turn_count++;
         o->facing_left = o->facing_left == 0 ? 1 : 0;
     }
     speed_by_facing(MIT_WALK_SPEEDS);
@@ -285,7 +278,7 @@ void maria_turn_on_press(void)
 /*
  * @routine 01DE:17F MariaAirTurn
  * WHAT IT DOES: Her turn in the air: in animations $0A and $14 as maria_turn_on_press; otherwise a new press against the way she
- * moves (left while moving right or still, right while moving left) turns her, counts the turn (g.player_field_c6) and sets her
+ * moves (left while moving right or still, right while moving left) turns her, counts the turn (g.air_turn_count) and sets her
  * air speed.
  * WAITS: no.
  * Note: everything for a speed to the left, and the return when she faces left while moving right, have never been traced.
@@ -298,7 +291,7 @@ void maria_air_turn(void)
         maria_turn_on_press();
         return;
     }
-    if (!(o->vx_hi & 0x80)) {
+    if (o->vx >= 0) {
         if (o->facing_left != 0 || !(g.pad_pressed & PAD_LEFT_BIT))
             return;
         o->facing_left = 1;
@@ -307,7 +300,7 @@ void maria_air_turn(void)
             return;
         o->facing_left = 0;
     }
-    g.player_field_c6++;
+    g.air_turn_count++;
     speed_by_facing(MIT_AIR_SPEEDS);
 }
 
@@ -330,8 +323,7 @@ void maria_set_velocity_y_from_table(unsigned slot, unsigned entry)
 {
     uint16_t speed = maria_input_table16(MIT_OBJECT_SPEEDS_Y, entry);
 
-    g.objects[slot].vy_lo = (uint8_t)speed;
-    g.objects[slot].vy_hi = (uint8_t)(speed >> 8);
+    g.objects[slot].vy = (int16_t)speed;
 }
 
 /*
@@ -343,6 +335,5 @@ void maria_set_velocity_x_from_table(unsigned slot, unsigned entry)
 {
     uint16_t speed = maria_input_table16(MIT_OBJECT_SPEEDS_X, entry);
 
-    g.objects[slot].vx_lo = (uint8_t)speed;
-    g.objects[slot].vx_hi = (uint8_t)(speed >> 8);
+    g.objects[slot].vx = (int16_t)speed;
 }

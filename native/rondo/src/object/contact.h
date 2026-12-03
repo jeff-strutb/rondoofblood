@@ -12,7 +12,7 @@
  * @routine 072A:235 ContactWithPlayer
  * Tests whether the object, a block of `width` by `height` (a 12 by 16 pixel box's half sizes as the stage's kinds give them),
  * touches the player (slot 0). Returns true when the player stands on its top; sets the player's push (g.player_push bits,
- * g.player_push_depth, g.player_field_ca, g.anchor_object) for the side or the top touched.
+ * g.player_push_depth, g.push_floor_depth, g.anchor_object) for the side or the top touched.
  */
 bool object_contact_with_player(unsigned slot, uint8_t width, uint8_t height);
 

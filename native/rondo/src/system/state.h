@@ -41,36 +41,35 @@
 #define SCROLL_BANDS 9                  /* the raster bands' scroll columns */
 #define RASTER_MARKS 11
 
+#define OBJ_POS_MASK 0xFFFFFFu          /* positions are 24 bits: the original wraps there */
+
 /* ObjFlags: the bits of Object.scroll_band */
 #define OBJ_SCROLL_BAND_MASK 0x7F       /* the scroll-speed band the object moves with */
 #define OBJ_RECORDS_EVENT 0x80          /* records an event when told to */
 
 /* ---- objects (src/rondo/object, system/objects) ------------------------------------------------------------------
    One record per slot; the original held each field as a column of OBJECT_SLOTS bytes, slot s at the column's address
-   plus s. work_a to work_p are the kinds' own bytes: each kind's code names its use of them (the record's OBJ_*
-   aliases, e.g. a pickup's timer is work_d) and wraps them in its own accessors.
-   The stage overlays keep their own state in the last two slots (86 and 87) of seven columns: state_350e is
-   objects[86].work_d and objects[87].work_d, state_3566 work_e, state_35be work_f, state_3616 work_g, blend_on
-   work_h, blend_step work_i, state_371e work_j. Their owner names them where it converts the overlay. */
+   plus s. A kind's own state is Object.own, which each kind reads through its typed view (object/object_own.h).
+   The stage overlay's number display keeps its state in the own state of the last two slots, 86 and 87 (hud/hud_internal.h's
+   HudShown and HudSequence views), so that the clears of every slot clear it as the original's did. */
+#define OBJECT_OWN_BYTES 13             /* the kind's own state: the original's thirteen columns $34B8 to $38D8 */
+
 typedef struct Object {
-    uint8_t kind;                       /* $2750 0 an empty slot; it picks the object's code */
+    uint8_t kind;                      /* $2750 0 an empty slot; it picks the object's code */
     uint8_t state;                      /* $27A8 stepped, compared, doubled to pick a handler */
     uint8_t substate;                   /* $2800 the step within the state; cleared when the state changes */
     uint8_t sprite_set;                 /* $2A10 the sprite pattern set (3 to 7) */
     uint8_t frame;                      /* $2A68 the animation frame */
     uint8_t facing_left;                /* $2AC0 1 when it faces left */
     uint8_t sprite_attr;                /* $2B18 sprite colour and attribute byte */
-    uint8_t x_hi;                       /* $2B70 position X, high, low and fraction */
-    uint8_t x_lo;                       /* $2BC8 */
-    uint8_t x_frac;                     /* $2C20 */
-    uint8_t y_hi;                       /* $2C78 position Y */
-    uint8_t y_lo;                       /* $2CD0 */
-    uint8_t y_frac;                     /* $2D28 */
-    uint8_t vx_hi;                      /* $2D80 velocity X, high and low */
-    uint8_t vx_lo;                      /* $2DD8 */
-    uint8_t vy_hi;                      /* $2E30 velocity Y */
-    uint8_t vy_lo;                      /* $2E88 */
-    uint8_t work_a;                     /* $2EE0 a kind's own byte (the player's animation) */
+    uint32_t x;                         /* $2B70 position X, 16.8: bits 8 to 23 the pixel, bits 0 to 7 its fraction; $2B70 high, $2BC8 low, $2C20 fraction */
+    uint32_t y;                         /* $2C78 position Y, as X; $2C78 high, $2CD0 low, $2D28 fraction */
+    int16_t vx;                         /* $2D80 velocity X, 8.8 signed; $2D80 high, $2DD8 low */
+    int16_t vy;                         /* $2E30 velocity Y, 8.8 signed; $2E30 high, $2E88 low */
+    union {                             /* $2EE0 the high nibble of the record's fourth byte: */
+        uint8_t damage_row;             /* an enemy's: the row of the damage table its hits are taken by */
+        uint8_t animation;              /* the player's and Maria's: the animation in play */
+    };
     uint8_t scroll_band;                /* $2F38 bits 0 to 6 the scroll band; bit 7 OBJ_RECORDS_EVENT */
     uint8_t hurt_timer;                 /* $2F90 frames held after a damaging hit */
     uint8_t sprite_flip;                /* $2FE8 flip bits for the attribute word */
@@ -82,24 +81,15 @@ typedef struct Object {
     uint8_t hit_reaction;               /* $31F8 flash frames, item it may drop, sound it plays */
     uint8_t hitbox_on;                  /* $3250 whether it is hit-tested */
     uint8_t health;                     /* $32A8 damage takes from it; negative, it has none */
-    uint8_t work_b;                     /* $3300 */
-    uint8_t work_c;                     /* $3358 */
+    uint8_t touch_value;                /* $3300 the record's second byte: what its touch's hit carries (the player's health byte takes it) */
+    uint8_t touch_hit;                  /* $3358 the record's first byte: the hit its touch gives the player; 0 none */
     uint8_t hit_taken;                  /* $33B0 the hit it has taken this frame; 5 or more is damaging */
     uint8_t anim_step;                  /* $3408 the step in its frame list */
     uint8_t anim_timer;                 /* $3460 frames left on the step */
-    uint8_t work_d;                     /* $34B8 */
-    uint8_t work_e;                     /* $3510 */
-    uint8_t work_f;                     /* $3568 */
-    uint8_t work_g;                     /* $35C0 */
-    uint8_t work_h;                     /* $3618 */
-    uint8_t work_i;                     /* $3670 */
-    uint8_t work_j;                     /* $36C8 */
-    uint8_t work_k;                     /* $3720 */
-    uint8_t work_l;                     /* $3778 */
-    uint8_t work_m;                     /* $37D0 */
-    uint8_t work_n;                     /* $3828 */
-    uint8_t work_o;                     /* $3880 */
-    uint8_t work_p;                     /* $38D8 */
+    /* $34B8 to $38D8: the kind's own state, thirteen of the original's columns. Each kind reads and writes it only through its
+       own typed view (object/object_own.h OBJECT_OWN), whose fields keep the original's places: byte 0 the column at $34B8,
+       byte 1 $3510 and so on to byte 12 at $38D8; a value the original split over two columns is one native field there. */
+    uint8_t own[OBJECT_OWN_BYTES];
     uint8_t hitbox_dx;                  /* $3930 the hitbox centre's X offset */
     uint8_t hitbox_half_w;              /* $3988 its half width; 0 with the half height: none */
     uint8_t hitbox_dy;                  /* $39E0 the centre's Y offset */
@@ -108,24 +98,23 @@ typedef struct Object {
     uint8_t saved_attr;                 /* $3AE8 sprite_attr saved over a hit's flash */
 } Object;
 
-/* The hitbox centres of the first HITBOX_SLOTS slots, as the hit tests make them each frame. */
+/* The hitbox centres of the first HITBOX_SLOTS slots, as the hit tests make them each frame: the object's pixel plus the
+   hitbox's offset (16 bits, wrapping). A centre is on the first screen when both its coordinates are under $100. */
 typedef struct HitboxPos {
-    uint8_t x_lo[HITBOX_SLOTS];         /* $2710 X low plus the hitbox X offset */
-    uint8_t y_lo[HITBOX_SLOTS];         /* $2720 */
-    uint8_t hi[HITBOX_SLOTS];           /* $2730 X high plus the offset's sign, ORed with Y high plus its sign */
+    uint16_t x[HITBOX_SLOTS];           /* $2710 X: the low bytes; the high byte lives in $2730, ORed with Y's */
+    uint16_t y[HITBOX_SLOTS];           /* $2720 Y: the low bytes; $2730 is the OR of both high bytes (not zero: off the first screen) */
 } HitboxPos;
 
 /* ---- sound (src/rondo/audio) ------------------------------------------------------------------------------------
-   The driver's record per channel, field for field as the original's columns (a 16-bit value is its low and high
-   bytes, as there; the music code of stage 4 may merge them with the comparison's own mask). */
+   The driver's record per channel, field for field as the original's columns, a 16-bit value (the original's low byte and
+   high byte, or its note and fine part) as one uint16_t, the high byte of the original's pair the high byte of the value.
+   The driver keeps its own typed state (audio/driver.h); this one is what the comparison reads. */
 typedef struct SoundChannel {
-    uint8_t sequence_lo;                /* $22F0 the place in the channel's sequence */
-    uint8_t sequence_hi;                /* $22F8 */
+    uint16_t sequence;                  /* $22F0 low, $22F8 high: the place in the channel's sequence */
     uint8_t tempo_slide_by;             /* $2300 */
-    uint8_t tempo_lo;                   /* $2308 */
     uint8_t tempo_target;               /* $2310 */
     uint8_t tempo_phase;                /* $2318 */
-    uint8_t tempo;                      /* $2320 */
+    uint16_t tempo;                     /* $2320 high, $2308 low (the fraction) */
     uint8_t note_length;                /* $2328 */
     uint8_t gate_timer;                 /* $2330 */
     uint8_t channel_default_arg;        /* $2338 */
@@ -134,59 +123,41 @@ typedef struct SoundChannel {
     uint8_t loop_b_count;               /* $2350 */
     uint8_t volume_add_a;               /* $2358 */
     uint8_t volume_add_b;               /* $2360 */
-    uint8_t detune_a_fine;              /* $2368 */
-    uint8_t detune_b_fine;              /* $2370 */
-    uint8_t detune_a_note;              /* $2378 */
-    uint8_t detune_b_note;              /* $2380 */
-    uint8_t loop_a_start_lo;            /* $2388 */
-    uint8_t loop_b_start_lo;            /* $2390 */
-    uint8_t loop_a_start_hi;            /* $2398 */
-    uint8_t loop_b_start_hi;            /* $23A0 */
+    uint16_t detune_a;                  /* $2378 high (the note), $2368 low (the fine part) */
+    uint16_t detune_b;                  /* $2380 high, $2370 low */
+    uint16_t loop_a_start;              /* $2398 high, $2388 low */
+    uint16_t loop_b_start;              /* $23A0 high, $2390 low */
     uint8_t repeat_state;               /* $23A8 */
-    uint8_t repeat_mark_lo;             /* $23B0 */
-    uint8_t repeat_mark_hi;             /* $23B8 */
-    uint8_t repeat_return_lo;           /* $23C0 */
-    uint8_t repeat_return_hi;           /* $23C8 */
-    uint8_t slide_step_lo;              /* $23D0 */
-    uint8_t slide_step_hi;              /* $23D8 */
-    uint8_t slide_lo;                   /* $23E0 */
-    uint8_t slide_hi;                   /* $23E8 */
+    uint16_t repeat_mark;               /* $23B8 high, $23B0 low */
+    uint16_t repeat_return;             /* $23C8 high, $23C0 low */
+    uint16_t slide_step;                /* $23D8 high, $23D0 low */
+    uint16_t slide;                     /* $23E8 high, $23E0 low */
     uint8_t slide_target;               /* $23F0 */
     uint8_t volume_base;                /* $23F8 */
-    uint8_t pan_step_lo;                /* $2400 */
-    uint8_t pan_step_hi;                /* $2408 */
-    uint8_t pan_lo;                     /* $2410 */
-    uint8_t pan;                        /* $2418 */
+    uint16_t pan_step;                  /* $2408 high, $2400 low */
+    uint16_t pan;                       /* $2418 high, $2410 low */
     uint8_t pan_target;                 /* $2420 */
     uint8_t pan_set;                    /* $2428 */
     uint8_t start_mark_unread;          /* $2430 written by SoundStartChannel, never read */
     uint8_t glide_frames;               /* $2438 */
     uint8_t glide_delay;                /* $2440 */
-    uint8_t pitch_fine;                 /* $2448 */
-    uint8_t pitch_note;                 /* $2450 */
-    uint8_t glide_step_lo;              /* $2458 */
-    uint8_t glide_step_hi;              /* $2460 */
-    uint8_t glide_target_fine;          /* $2468 */
-    uint8_t glide_target_note;          /* $2470 */
+    uint16_t pitch;                     /* $2450 high (the note), $2448 low (the fine part) */
+    uint16_t glide_step;                /* $2460 high, $2458 low */
+    uint16_t glide_target;              /* $2470 high (the note), $2468 low (the fine part) */
     uint8_t glide_frames_set;           /* $2478 */
     uint8_t glide_delay_set;            /* $2480 */
     uint8_t glide_from_last;            /* $2488 */
-    uint8_t glide_offset_fine;          /* $2490 */
-    uint8_t glide_offset_note;          /* $2498 */
+    uint16_t glide_offset;              /* $2498 high (the note), $2490 low (the fine part) */
     uint8_t vibrato_wait;               /* $24A0 */
     uint8_t vibrato_phase;              /* $24A8 */
-    uint8_t vibrato_depth_lo;           /* $24B0 */
-    uint8_t vibrato_depth;              /* $24B8 */
+    uint16_t vibrato_depth;             /* $24B8 high, $24B0 low */
     uint8_t vibrato_depth_max;          /* $24C0 */
     uint8_t vibrato_delay;              /* $24C8 */
     uint8_t vibrato_speed;              /* $24D0 */
-    uint8_t vibrato_grow_lo;            /* $24D8 */
-    uint8_t vibrato_grow_hi;            /* $24E0 */
-    uint8_t modulation_phase_lo;        /* $24E8 */
-    uint8_t modulation_phase;           /* $24F0 */
+    uint16_t vibrato_grow;              /* $24E0 high, $24D8 low */
+    uint16_t modulation_phase;          /* $24F0 high, $24E8 low */
     uint8_t modulation_speed;           /* $24F8 */
-    uint8_t modulation_mask_lo;         /* $2500 */
-    uint8_t modulation_mask_hi;         /* $2508 */
+    uint16_t modulation_mask;           /* $2508 high, $2500 low */
     uint8_t tremolo_phase;              /* $2510 */
     uint8_t tremolo_wait;               /* $2518 */
     uint8_t tremolo_depth;              /* $2520 */
@@ -197,8 +168,7 @@ typedef struct SoundChannel {
     uint8_t fine_tune;                  /* $2548 */
     uint8_t resting;                    /* $2550 1 while a rest sounds */
     uint8_t ramp_by;                    /* $2558 */
-    uint8_t ramp_lo;                    /* $2560 */
-    uint8_t ramp_hi;                    /* $2568 */
+    uint16_t ramp;                      /* $2568 high, $2560 low */
     uint8_t attack_rate;                /* $2570 */
     uint8_t attack_level;               /* $2578 */
     uint8_t decay_rate;                 /* $2580 */
@@ -211,8 +181,7 @@ typedef struct SoundChannel {
     uint8_t channel_command;            /* $25B8 the command playing on the channel */
     uint8_t gate_set;                   /* $25C0 */
     uint8_t volume_default;             /* $25C8 */
-    uint8_t return_lo;                  /* $25D0 */
-    uint8_t return_hi;                  /* $25D8 */
+    uint16_t call_return;               /* $25D8 high, $25D0 low: where a called sequence returns to */
     uint8_t start_cleared_unread;       /* $25E0 cleared by start, never read */
     uint8_t channel_priority;           /* $25F0 */
 } SoundChannel;
@@ -248,8 +217,7 @@ typedef struct ListChannel {
     uint8_t list;                       /* $3C88 */
     uint8_t place;                      /* $3C90 position in the list */
     uint8_t hold;                       /* $3C98 hold timer */
-    uint8_t word_lo;                    /* $3CA0 the channel's word, low (AddToListWord adds a byte with carry) */
-    uint8_t word_hi;                    /* $3CA8 high */
+    uint16_t word;                      /* $3CA0 low, $3CA8 high: the channel's word (AddToListWord adds a byte with carry) */
 } ListChannel;
 
 /* ---- the save file (system/disc_load.c BackupRead/BackupWrite, system/game_mode.c SaveProgress) -----------------
@@ -263,6 +231,25 @@ typedef struct ListChannel {
 typedef struct SaveFile {
     uint8_t bytes[SAVE_FILE_BYTES];     /* $7D00 (144) */
 } SaveFile;
+
+/* ---- scroll and band positions ------------------------------------------------------------------------------------
+   A scroll entry's X or Y and a raster band's X or Y are 16.8 values like an object's position: bits 8 to 23 the pixel, bits
+   0 to 7 its fraction. The pixel's low byte is the place on the screen, its high byte the screen (the original's low and high
+   bytes). The original often wrote one byte alone, leaving the others as they were; these read and write them so. A step is
+   8.8, signed (int16_t): its high byte is the whole pixels a frame, its low byte the fraction. */
+static inline uint16_t scroll_px(uint32_t pos) { return (uint16_t)(pos >> 8); }
+static inline uint8_t scroll_low(uint32_t pos) { return (uint8_t)(pos >> 8); }
+static inline uint8_t scroll_high(uint32_t pos) { return (uint8_t)(pos >> 16); }
+static inline uint8_t scroll_fraction(uint32_t pos) { return (uint8_t)pos; }
+static inline uint32_t scroll_with_px(uint32_t pos, uint16_t pixel) { return ((uint32_t)pixel << 8) | (pos & 0xFFu); }
+static inline uint32_t scroll_with_low(uint32_t pos, uint8_t low) { return (pos & ~0xFF00u) | ((uint32_t)low << 8); }
+static inline uint32_t scroll_with_high(uint32_t pos, uint8_t high) { return (pos & ~0xFF0000u) | ((uint32_t)high << 16); }
+static inline uint32_t scroll_with_fraction(uint32_t pos, uint8_t fraction) { return (pos & ~0xFFu) | fraction; }
+/* A step's high byte alone and its low byte alone. */
+static inline uint8_t step_high(int16_t step) { return (uint8_t)((uint16_t)step >> 8); }
+static inline uint8_t step_low(int16_t step) { return (uint8_t)step; }
+static inline int16_t step_with_high(int16_t step, uint8_t high) { return (int16_t)(((uint16_t)step & 0xFFu) | ((uint16_t)high << 8)); }
+static inline int16_t step_with_low(int16_t step, uint8_t low) { return (int16_t)(((uint16_t)step & 0xFF00u) | low); }
 
 /* ---- the whole state --------------------------------------------------------------------------------------------- */
 typedef struct State {
@@ -293,34 +280,34 @@ typedef struct State {
     /* -- stage: which stage, who plays, what the player holds (system/stage_*.c) -- */
     uint8_t score[3];                   /* $2024 (3) the score, BCD, low byte first */
     uint8_t save_slot;                  /* $2027 the save slot in use; negative none */
-    uint8_t stage_field_80;             /* $2080 cleared on entering a stage */
+    uint8_t mode_step;                  /* $2080 the step of the mode's part that runs: the stage death's step, the file menu page's step, the continue screen's fade mark; cleared on entering a stage */
     uint8_t stage;                      /* $2081 the stage; bit 7 secret; bit 6 asks for a restart */
-    uint8_t stage_field_82;             /* $2082 cleared on entering a stage */
-    uint8_t stage_field_83;             /* $2083 read on entering stage hex 85 */
+    uint8_t section_index;              /* $2082 which section of the stage is played (counted on by StageSectionNext); cleared on entering a stage */
+    uint8_t section_entry;              /* $2083 the entry record the stage loads, the order's value for section_index; read on entering stage hex 85 */
     uint8_t clear_kind;                 /* $2084 how a cleared stage plays out, 1 to 4 */
-    uint8_t stage_field_85;             /* $2085 cleared on entering a stage */
-    uint8_t stage_field_86;             /* $2086 the stage overlay's byte copied to stage_field_83 */
-    uint8_t stage_field_87;             /* $2087 the blend row byte the stage overlay stores */
+    uint8_t exit_step;                  /* $2085 the step of the stage's way out (the cleared stage's finish, the room changes), counted on as each step is done; cleared on entering a stage */
+    uint8_t restart_entry;              /* $2086 the entry record the stage was last started at: section_entry's value, which a restart after a death loads again */
+    uint8_t entrance_kind;              /* $2087 how the player enters: 0 and 1 a forced walk in, 2 a fall to the right, 3 to the left */
     uint8_t fall_step;                  /* $2088 the step of the player's fall after death */
-    uint8_t stage_field_89;             /* $2089 cleared on entering a stage */
+    uint8_t death_done;                 /* $2089 set to 1 when the player's death piece has run out (StageDeathByStep counts on at it); cleared on entering a stage and at each sub-step's start */
     uint8_t stage_start;                /* $208A how the stage starts */
-    uint8_t stage_field_8c;             /* $208C decides a secret stage's route at 5 or more */
+    uint8_t exit_route;                 /* $208C the way out a gate or a door asked for: its number plus 1 in bits 0 to 6 (5 or more decides a secret stage's route), bit 7 set once the scroll has arrived */
     uint8_t stock;                      /* $208D the player's stock */
-    uint8_t stage_flags_8e;             /* $208E set by the stage load; bits 3 and 4 keep the CD playing */
-    uint8_t stage_field_8f;             /* $208F cleared on entering a stage */
-    uint8_t stage_field_90;             /* $2090 cleared on entering a stage */
-    uint8_t stage_field_91;             /* $2091 cleared on entering a stage */
-    uint8_t stage_field_92;             /* $2092 cleared on entering a stage */
-    uint8_t stage_field_93;             /* $2093 cleared with the score */
+    uint8_t stage_flags;                /* $208E set by the stage load; bit 0 the stage's ending effect is done (also: no rows 3 and 4, no plain start), bit 1 a room change (the entry record's start place is skipped), bit 2 the boss gauge runs, bit 3 the fade's end sends fade_sound, bit 4 keeps the CD playing, bit 5 the health bar has caught up once, bit 6 the bar's rising sound has played, bit 7 the walk to the screen's middle */
+    uint8_t pieces_broken;              /* $208F a bit for each start argument of the stage's breaking pieces (and bits the stage 2 scroll limits test) that have broken; cleared on entering a stage */
+    uint8_t extra_life_taken;           /* $2090 1 once a 1-up has been taken (a kind hex 93 object then starts as kind hex 84); cleared on entering a stage and by the continue screen */
+    uint8_t spare_2091;                 /* $2091 only ever cleared (entering a stage, the continue screen); the original reads it only in code nothing loads */
+    uint8_t boss_beaten;                /* $2092 stage 4: 1 once its boss is beaten (the shards wait while it is not 0); 0 at the section's start; cleared on entering a stage; the second room keeps the ADPCM when it is 4 */
+    uint8_t item_in_hand;               /* $2093 0 and 1 the whip, 2 to 5 a thrown item, 6 to 8 a special; cleared with the score */
     uint8_t hearts;                     /* $2094 hearts, BCD; set when the player starts */
-    uint8_t stage_field_95;             /* $2095 set to 5 on entering a stage */
+    uint8_t hearts_shown;               /* $2095 the hearts as the stage's tile rows last drew them; set to 5 on entering a stage */
     uint8_t score_add[2];               /* $2096 (2) score to add to the save, BCD, low first */
     uint8_t player_health;              /* $2098 the player's health */
-    uint8_t stage_field_99;             /* $2099 cleared on entering a stage */
+    uint8_t health_shown;               /* $2099 the health as the stage's bar last drew it (counts toward player_health); cleared on entering a stage */
     uint8_t character;                  /* $209F which character plays */
     uint8_t character_loaded;           /* $20A0 whose scene is loaded; hex FF none */
     uint8_t stage_requested;            /* $20A1 the stage as it was asked for */
-    uint8_t stage_field_a3;             /* $20A3 goes to stage_field_83 after a screen */
+    uint8_t entry_after_screen;         /* $20A3 goes to section_entry after a screen */
     uint8_t raft_rider;                 /* $20D5 stage 09's rafts: facing while riding, and whether he rode one */
     uint8_t richter_object;             /* $20D9 the slot of the object of Richter's that is being run */
     uint8_t hit_slot;                   /* $20DA the hit object's slot kept across a jump */
@@ -333,27 +320,16 @@ typedef struct State {
     uint8_t raster_line;                /* $3F32 the raster line this frame starts from */
     uint8_t raster_step;                /* $3F33 the raster band the handler is on */
     uint8_t raster_marks[RASTER_MARKS]; /* $3F8F (11) one byte per band for the marked raster effects */
-    uint8_t saved_colours_lo[16];       /* $3C60 (16) sprite colours a raster effect keeps */
-    uint8_t saved_colours_hi[16];       /* $3C70 (16) */
+    uint16_t saved_colours[16];         /* $3C60 low, $3C70 high (16) sprite colours a raster effect keeps */
 
     /* -- scroll and camera (system/scroll, camera) -- */
-    uint8_t scroll_x_frac[SCROLL_ENTRIES]; /* $3E00 (8) the scroll the game sets, by entry */
-    uint8_t scroll_x_lo[SCROLL_ENTRIES];   /* $3E08 (8) */
-    uint8_t scroll_x_hi[SCROLL_ENTRIES];   /* $3E10 (8) */
-    uint8_t scroll_y_frac[SCROLL_ENTRIES]; /* $3E18 (8) */
-    uint8_t scroll_y_lo[SCROLL_ENTRIES];   /* $3E20 (8) */
-    uint8_t scroll_y_hi[SCROLL_ENTRIES];   /* $3E28 (8) */
-    uint8_t band_first[SCROLL_BANDS];      /* $3E30 (9) the first of the six scroll bytes, by band */
-    uint8_t band_bgx_lo[SCROLL_BANDS];     /* $3E39 (9) background X by raster band */
-    uint8_t band_bgx_hi[SCROLL_BANDS];     /* $3E42 (9) */
-    uint8_t band_fourth[SCROLL_BANDS];     /* $3E4B (9) the fourth of the six scroll bytes, by band */
-    uint8_t band_bgy_lo[SCROLL_BANDS];     /* $3E54 (9) background Y by raster band */
-    uint8_t band_bgy_hi[SCROLL_BANDS];     /* $3E5D (9) */
+    uint32_t scroll_x[SCROLL_ENTRIES];     /* $3E00 (8 x 3) the scroll the game sets, by entry; 16.8 like an object's X: bits 8 to 23 the pixel (low byte $3E08, high $3E10), bits 0 to 7 the fraction ($3E00) */
+    uint32_t scroll_y[SCROLL_ENTRIES];     /* $3E18 (8 x 3) as scroll_x: fraction $3E18, pixel low $3E20, high $3E28 */
+    uint32_t band_x[SCROLL_BANDS];         /* $3E30 (9 x 3) background X by raster band, 16.8: fraction $3E30, pixel low $3E39, high $3E42 */
+    uint32_t band_y[SCROLL_BANDS];         /* $3E4B (9 x 3) background Y by raster band: fraction $3E4B, pixel low $3E54, high $3E5D */
     uint8_t column_blocks[SCROLL_ENTRIES]; /* $3E66 (8) a layer entry's column: bits 0 to 6 the blocks a column draws */
-    uint8_t step_y_lo[SCROLL_ENTRIES];     /* $3E6E (8) this frame's scroll along Y, by entry */
-    uint8_t step_y_hi[SCROLL_ENTRIES];     /* $3E76 (8) */
-    uint8_t step_x_lo[SCROLL_ENTRIES];     /* $3E7E (8) */
-    uint8_t step_x_hi[SCROLL_ENTRIES];     /* $3E86 (8) */
+    int16_t step_y[SCROLL_ENTRIES];        /* $3E6E (8 x 2) this frame's scroll along Y, by entry; 8.8 signed: low byte $3E6E, high $3E76 */
+    int16_t step_x[SCROLL_ENTRIES];        /* $3E7E (8 x 2) along X: low byte $3E7E, high $3E86 */
     uint8_t y_hi_screen[SCROLL_ENTRIES];   /* $3E8E (8) scroll Y high of the level position */
     uint8_t x_hi_screen[SCROLL_ENTRIES];   /* $3E96 (8) */
     uint8_t speed_x[SCROLL_ENTRIES];       /* $3E9E (8) scroll speed along X this frame */
@@ -364,9 +340,9 @@ typedef struct State {
     uint8_t scroll_y_offset;            /* $3EBB fixed Y offset of a horizontal level */
     uint8_t water_line;                 /* $3EBC the water line this frame */
     uint8_t camera_wave_phase;          /* $3EBD the phase of the water camera's wave */
-    uint8_t scroll_x_min_hi;            /* $3EBE the scroll's start along X */
+    uint8_t scroll_x_min_screen;        /* $3EBE the screen the scroll starts on along X (the original's high byte of a limit whose low byte is 0) */
     uint16_t scroll_x_max;              /* $3EC6 (2) the scroll's limit along X, high byte first */
-    uint8_t scroll_y_min_hi;            /* $3ECE the scroll's start along Y */
+    uint8_t scroll_y_min_screen;        /* $3ECE the screen the scroll starts on along Y */
     uint16_t scroll_y_max;              /* $3ED6 (2) the scroll's limit along Y, high byte first */
     uint8_t band_y_frac_step[8];        /* $3EE6 (8) by band: the scroll's Y fraction less the band's */
 
@@ -383,7 +359,7 @@ typedef struct State {
     HitboxPos hitbox_pos;               /* $2710 (48) */
     uint8_t hit_attack_flags;           /* $2740 bits 0 and 1 mark the player attacks that hit objects this frame */
     uint8_t stage_flash_active;         /* $2741 1 while the screen flash object runs */
-    uint8_t field_2742;                 /* $2742 a stage overlay byte; the boss gauge's value in the boss stages */
+    uint8_t boss_gauge_shown;           /* $2742 the value the boss's gauge is drawn at */
     uint8_t stage_door_held;            /* $2743 1 while the stage holds its doors shut */
     uint8_t level_full_walk;            /* $2744 set during a whole-screen stream walk */
     uint8_t hit_store_gate;             /* $2745 nonzero keeps the first object from taking the hitter's bytes; the boss bar's length in the 152D programs */
@@ -391,22 +367,34 @@ typedef struct State {
     uint8_t stage_hit_report[4];        /* $3BEB (4) the stage overlay's hit report */
     uint8_t stage_mask_buffer[128];     /* $3B40 (128) the stage overlay's mask routines work in place */
     uint8_t stage_vram_buffer[256];     /* $3D00 (256) the stage overlay's VRAM copy buffer */
+    /* Stage 8's roamers (kind $4F): each one's last 64 speeds (8.8), newest first, by its start argument, which its seven trailing
+       parts (kind $50) move by. The original kept them as four byte buffers in its objects' overlay at $B2F4 to $B4F3. */
+    int16_t roamer_vx_history[2][64];
+    int16_t roamer_vy_history[2][64];
+    /* Stage 3 secret's boss chain (kind $24): its last 192 speeds (8.8), newest first, which its 22 segments (kind $25) move by.
+       The original kept them as four byte buffers in its objects' overlay at $B46E to $B76D. */
+    int16_t chain_vx_history[192];
+    int16_t chain_vy_history[192];
+    /* Stage 4 secret's boss (kind $20): its last 64 places on the first screen (X and Y pixels), newest first, which its echoes
+       (kind $26) stand at. The original kept them in its objects' overlay at $BB66 and $BBA6. */
+    uint8_t trail_x_history[64];
+    uint8_t trail_y_history[64];
 
     /* -- the player (object/richter*, maria*, player_*) -- */
     uint8_t pad_held;                   /* $20C0 the pad as the player reads it */
     uint8_t pad_pressed;                /* $20C1 the pad's new presses */
     uint8_t pad_previous;               /* $20C2 the pad before a forced input */
-    uint8_t player_field_c4;            /* $20C4 cleared on starting to climb */
-    uint8_t player_field_c6;            /* $20C6 cleared on a knock-back or a jump */
+    uint8_t climb_turn_count;           /* $20C4 frames counted toward a turn on the climb; cleared on starting to climb */
+    uint8_t air_turn_count;             /* $20C6 turns counted in the air; cleared on a knock-back or a jump */
     uint8_t player_push;                /* $20C9 what pushes the player this frame */
-    uint8_t player_field_ca;            /* $20CA read by the floor check; its sign says a push does not lift the player */
+    uint8_t push_floor_depth;          /* $20CA the depth a contact gave a push; read by the floor check; its sign says a push does not lift the player */
     uint8_t player_push_depth;          /* $20CB how deep a push counts as a wall */
     uint16_t push_x;                    /* $20CC (2) push along X, low byte first */
     uint16_t push_y;                    /* $20CE (2) push along Y, low byte first */
     uint8_t crash_kind;                 /* $20D0 her item crash's kind less hex 0D */
     uint8_t crash_phase;                /* $20D1 her item crash's phase */
-    uint8_t crash_field_d2;             /* $20D2 cleared when her item crash starts; the crash's phases wait on it */
-    uint8_t player_field_d3;            /* $20D3 cleared with the player's pad overrides */
+    uint8_t crash_meeting;              /* $20D2 cleared when her item crash starts; the crash's phases wait on it */
+    uint8_t pad_override_spare;         /* $20D3 only ever cleared, with the player's pad overrides */
     uint8_t column_hit[5];              /* $3BC3 (5) the attribute each of the five columns read */
     uint8_t column_row[5];              /* $3BC8 (5) how far into its tile each column read */
     uint8_t column_x[5];                /* $3BCD (5) the pixel across its tile each column read */
@@ -426,8 +414,7 @@ typedef struct State {
     uint8_t held;                       /* $3BE2 not zero while a hit's hold is on him */
     uint8_t held_count;                 /* $3BE3 the hold's count; at 8 it ends */
     uint8_t feet_on_mark;               /* $3BE4 1 when one of her three columns 4 rows below her reads bit 2 */
-    uint8_t slow_timer_lo;              /* $3BE8 low byte of the timer a hit sets while it slows the scroll */
-    uint8_t slow_timer_hi;              /* $3BE9 high byte */
+    uint16_t slow_timer;                /* $3BE8 low byte, $3BE9 high byte: the timer a hit sets while it slows the scroll; each frame the low byte counts down, and when it reaches 0 the high byte does; the timer ends when that reaches 0 (so $01FF lasts 255 frames) */
     uint8_t kept_raster_stage;          /* $3BEA raster_stage kept while Richter's kind hex 0E runs */
     uint8_t kind7_caught;               /* $3BEF 1 when a stage object has caught Richter's kind 7 in slot 5 */
     uint8_t start_pose;                 /* $3BF0 1 from the stage's start until its forced pad has run out */

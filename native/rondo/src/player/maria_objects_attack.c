@@ -42,8 +42,7 @@ static void attack_start(unsigned slot)
     maria_set_velocity_x_from_table(slot, ATTACK_VX_ENTRY);
     maria_object_facing_velocity(slot);
     maria_set_velocity_y_from_table(slot, ATTACK_VY_ENTRY);
-    OBJECT_FALL_LO(o) = (uint8_t)ATTACK_FALL_START;
-    OBJECT_FALL_HI(o) = (uint8_t)(ATTACK_FALL_START >> 8);
+    object_set_fall_pull(o, (uint16_t)ATTACK_FALL_START);
     OBJECT_ATTACK_POWER(o) = ATTACK_POWER;
     maria_object_start_animation(slot, ANIMATION_START);
 }
@@ -65,8 +64,7 @@ static void attack_fly(unsigned slot)
     if (!maria_object_accelerate(slot))
         return;
     maria_set_velocity_y_from_table(slot, TURN_VY_ENTRY);
-    OBJECT_FALL_LO(o) = (uint8_t)TURN_FALL;
-    OBJECT_FALL_HI(o) = (uint8_t)(TURN_FALL >> 8);
+    object_set_fall_pull(o, (uint16_t)TURN_FALL);
     maria_object_start_animation(slot, ANIMATION_TURN);
 }
 
@@ -74,7 +72,7 @@ static void attack_fly(unsigned slot)
  * @routine 01E1:7FF MariaAttackFall
  * @routine 01E2:145 MariaItem5Fall
  * WHAT IT DOES: Her attack's object after its turn (item 5's too): emptied when it reaches her; otherwise it moves (not with the
- * scroll) and falls, and when its animation ends it takes the angle back toward her for the way it faces (work_d), animation 2
+ * scroll) and falls, and when its animation ends it takes the angle back toward her for the way it faces (its fly angle), animation 2
  * and its next state.
  * WAITS: no.
  */
@@ -90,7 +88,7 @@ static void attack_fall(unsigned slot)
     maria_object_fall_capped(slot);
     if (!maria_object_animation_ended_after_tick(slot))
         return;
-    o->work_d = maria_table8(MT_ATTACK_ANGLES, o->facing_left);
+    OBJECT_FLY_ANGLE(o) = maria_table8(MT_ATTACK_ANGLES, o->facing_left);
     maria_object_start_animation(slot, ANIMATION_RETURN);
 }
 
@@ -106,8 +104,8 @@ static void attack_return(unsigned slot)
 {
     Object *o = &g.objects[slot];
     Object *she = maria();
-    uint16_t her_x = (uint16_t)(she->x_hi << 8 | she->x_lo);
-    uint16_t aim_y = (uint16_t)((she->y_hi << 8 | she->y_lo) + (uint16_t)(int16_t)(int8_t)she->hitbox_dy);
+    uint16_t her_x = object_px_x(she);
+    uint16_t aim_y = (uint16_t)(object_px_y(she) + (uint16_t)(int16_t)(int8_t)she->hitbox_dy);
 
     if (maria_object_near_player(slot)) {
         object_clear(slot);
@@ -117,8 +115,7 @@ static void attack_return(unsigned slot)
     maria_object_animation_tick(slot);
     if (she->state != MARIA_STATE_CROUCH)
         aim_y = (uint16_t)(aim_y - RETURN_STANDING_UP);
-    object_set_velocity(o, velocity_from_angle(angle_between((uint16_t)(o->x_hi << 8 | o->x_lo),
-                                                             (uint16_t)(o->y_hi << 8 | o->y_lo), her_x, aim_y),
+    object_set_velocity(o, velocity_from_angle(angle_between(object_px_x(o), object_px_y(o), her_x, aim_y),
                                                RETURN_SPEED));
 }
 
@@ -160,8 +157,7 @@ static void item5_start(unsigned slot)
     maria_set_velocity_x_from_table(slot, ITEM5_VX_ENTRY);
     maria_object_facing_velocity(slot);
     maria_set_velocity_y_from_table(slot, ITEM5_VY_ENTRY);
-    OBJECT_FALL_LO(o) = (uint8_t)ITEM5_FALL;
-    OBJECT_FALL_HI(o) = (uint8_t)(ITEM5_FALL >> 8);
+    object_set_fall_pull(o, (uint16_t)ITEM5_FALL);
     o->sprite_attr = ITEM5_ATTRIBUTE;
     maria()->facing_left = facing;
 }

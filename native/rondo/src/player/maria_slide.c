@@ -54,8 +54,7 @@ static void to_slide_air(void)
     Object *o = maria();
     uint16_t speed = maria_table16(MT_SLIDE_AIR_SPEEDS, o->facing_left);
 
-    o->vx_lo = (uint8_t)speed;
-    o->vx_hi = (uint8_t)(speed >> 8);
+    o->vx = (int16_t)speed;
     o->state = MARIA_STATE_SLIDE_AIR;
     SUBSTATE(o) = 0;
 }
@@ -69,15 +68,12 @@ static void to_slide_air(void)
 static void slide_slow(void)
 {
     Object *o = maria();
-    uint16_t speed = (uint16_t)((o->vx_hi << 8) | o->vx_lo);
-    uint8_t before = o->vx_hi;
+    bool was_left = o->vx < 0;
 
-    if (speed == 0)
+    if (o->vx == 0)
         return;
-    speed = (uint16_t)(speed + maria_table16(MT_SLIDE_FRICTION, o->facing_left));
-    o->vx_lo = (uint8_t)speed;
-    o->vx_hi = (uint8_t)(speed >> 8);
-    if ((o->vx_hi ^ before) & 0x80)
+    o->vx = (int16_t)(o->vx + maria_table16(MT_SLIDE_FRICTION, o->facing_left));
+    if ((o->vx < 0) != was_left)
         maria_stop_x();
 }
 
@@ -96,13 +92,13 @@ void maria_state_slide_held(void)
     Ledge ledge;
 
     if (no_footing()) {
-        o->y_lo++;
+        object_set_y_low(o, (uint8_t)(object_y_low(o) + 1));
         if (!no_footing()) {
             to_slide_air();
             return;
         }
-        o->y_lo--;
-        o->y_lo--;
+        object_set_y_low(o, (uint8_t)(object_y_low(o) - 1));
+        object_set_y_low(o, (uint8_t)(object_y_low(o) - 1));
         if (no_footing()) {
             to_slide_air();
             return;
@@ -157,7 +153,7 @@ void maria_state_slide(void)
         return;
     }
     if (no_footing()) {
-        o->y_lo++;
+        object_set_y_low(o, (uint8_t)(object_y_low(o) + 1));
         if (no_footing()) {
             to_slide_air();
             return;
@@ -173,8 +169,7 @@ void maria_state_slide(void)
     if (!(g.pad_held & PAD_HORIZONTAL))
         return;
     speed = maria_table16(MT_CRAWL_SPEEDS, (g.pad_held & PAD_RIGHT_BIT) ? 0 : 1);
-    o->vx_lo = (uint8_t)speed;
-    o->vx_hi = (uint8_t)(speed >> 8);
+    o->vx = (int16_t)speed;
 }
 
 /*
@@ -188,12 +183,11 @@ void maria_state_slide_air(void)
 {
     Object *o = maria();
     uint8_t column, row;
-    unsigned speed;
 
     maria_read_columns();
     if (maria_floor_check(&column) && !maria_solid_under_column(column)) {
-        if (o->vy_hi < SLIDE_LAND_SLOW && (g.pad_held & PAD_JUMP_BIT) && (g.pad_held & SLIDE_LAND_HELD_UP)) {
-            o->y_lo = (uint8_t)(o->y_lo - g.column_row[column]);
+        if ((uint16_t)o->vy < SLIDE_LAND_SLOW * 0x100u && (g.pad_held & PAD_JUMP_BIT) && (g.pad_held & SLIDE_LAND_HELD_UP)) {
+            object_set_y_low(o, (uint8_t)(object_y_low(o) - g.column_row[column]));
             maria_slide_start();
             return;
         }
@@ -209,11 +203,7 @@ void maria_state_slide_air(void)
         return;
     }
     maria_check_bit3_under();
-    speed = (((unsigned)o->vy_hi << 8) | o->vy_lo) + SLIDE_GRAVITY;
-    o->vy_lo = (uint8_t)speed;
-    o->vy_hi = (uint8_t)(speed >> 8);
-    if (!(o->vy_hi & 0x80) && o->vy_hi >= FALL_SPEED_TOP)
-        o->vy_lo = 0;
+    object_pull_down(o, SLIDE_GRAVITY, FALL_SPEED_TOP);
     if (maria_jump_pressed()) {
         maria_second_jump();
         return;

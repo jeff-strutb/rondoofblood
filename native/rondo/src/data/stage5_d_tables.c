@@ -2,6 +2,7 @@
  * stage5_d_tables.c: the tables of zStage 5's objects of stage05_objects_d (stage5_d_tables.h), at the addresses the original's code
  * read them at, in the objects' overlay.
  */
+#include "data/data_internal.h"
 #include "data/object_tables.h"
 #include "data/stage5_d_tables.h"
 
@@ -54,7 +55,7 @@ uint8_t stage5_d_attack_pause(uint8_t row) { return byte_at(ATTACK_PAUSES + row)
 const uint8_t *stage5_d_rain_list(void) { return overlay_bytes(RAIN_LIST); }
 uint8_t stage5_d_rain_count(uint8_t row) { return byte_at(RAIN_COUNTS + row); }
 uint8_t stage5_d_rain_speed(uint8_t row, unsigned k) { return byte_at(RAIN_SPEEDS + row * 2u + k); }
-uint16_t stage5_d_strip_place(unsigned strip) { return word_at(STRIP_PLACES + strip * 2u); }
+TileWord stage5_d_strip_place(unsigned strip) { return tile_word_of(word_at(STRIP_PLACES + strip * 2u)); }
 uint8_t stage5_d_dagger_speed(uint8_t facing) { return byte_at(DAGGER_SPEEDS + facing); }
 const uint8_t *stage5_d_dagger_list(void) { return overlay_bytes(DAGGER_LIST); }
 

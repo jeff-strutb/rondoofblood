@@ -28,15 +28,15 @@ enum {
 static uint8_t probe(unsigned slot, uint16_t across, uint16_t down, uint8_t *depth)
 {
     Object *o = &g.objects[slot];
-    unsigned low = (unsigned)o->y_lo + (down & 0xFF);
-    uint16_t x = (uint16_t)((o->x_hi << 8 | o->x_lo) + across);
+    unsigned low = (unsigned)object_y_low(o) + (down & 0xFF);
+    uint16_t x = (uint16_t)(object_px_x(o) + across);
     TerrainPoint point;
 
     if (depth != NULL)
         *depth = (uint8_t)low;
     if (low > 0xFF)
         return 0;
-    point = stage_tile_read(x, (uint16_t)((uint8_t)(o->y_hi + (down >> 8)) << 8 | low));
+    point = stage_tile_read(x, (uint16_t)((uint8_t)(object_y_screen(o) + (down >> 8)) << 8 | low));
     if (depth != NULL)
         *depth = point.down;
     return point.answer;
@@ -104,29 +104,29 @@ uint8_t maria_object_probe_below_any(unsigned slot, int8_t down, uint8_t *depth)
  * @routine 01E1:473 MariaStagePointStep
  * @routine 01E1:456 MariaStagePointRow
  * WHAT IT DOES: Gives the stage's clearing of its bit rows (its vector at $8009) six points $40 apart from $6080, each with her
- * work_k as the progress; what the stage leaves of it after the last point is her work_k afterwards (the record reloads it from
- * work_k before every point and keeps the last's). Her work_j counts one down; true when it reaches 0.
+ * dissolve phase as the progress; what the stage leaves of it after the last point is her phase afterwards (the record reloads it from
+ * the phase before every point and keeps the last's). Her dissolve clock counts one down; true when it reaches 0.
  * WAITS: no.
  */
 static bool point_row(void)
 {
     Object *she = maria();
     uint16_t address = POINT_ROW_FIRST;
-    uint8_t progress = she->work_k;
+    uint8_t progress = OBJECT_DISSOLVE_PHASE(she);
     unsigned count;
 
     for (count = POINT_ROW_POINTS; count != 0; count--) {
-        progress = stage_clear_bit_rows(address, she->work_k);
+        progress = stage_clear_bit_rows(address, OBJECT_DISSOLVE_PHASE(she));
         address = (uint16_t)(address + POINT_ROW_GAP);
     }
-    she->work_k = progress;
-    return --she->work_j == 0;
+    OBJECT_DISSOLVE_PHASE(she) = progress;
+    return --OBJECT_DISSOLVE_CLOCK(she) == 0;
 }
 
 /*
  * @routine 01E1:443 MariaStagePointFrame
  * WHAT IT DOES: A frame of her stage's point row in her death (step 2 of the state that runs it): the columns under her, the floor
- * and the landing, then the row of points; when her count in work_j runs out, g.stage_field_89 becomes 1.
+ * and the landing, then the row of points; when her dissolve clock runs out, g.death_done becomes 1.
  * WAITS: no.
  */
 void maria_stage_point_frame(void)
@@ -135,5 +135,5 @@ void maria_stage_point_frame(void)
     (void)maria_floor_check(NULL);
     (void)maria_land_on_floor();
     if (point_row())
-        g.stage_field_89 = STAGE_STEP_DONE;
+        g.death_done = STAGE_STEP_DONE;
 }

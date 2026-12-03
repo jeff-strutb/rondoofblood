@@ -3,8 +3,7 @@
  * runs A8BC to B546, SparkOfRow093E of 093E, and the small kinds of enemies_stage05_temp.c that lie with them): kinds $20, $21, $22,
  * $24, $29, $31, $32, $33, $34, $35, $37, $3A, $40, $42, $43, $44 and $47. The tile piece, kind $17, is in stage5_a_tile.c.
  *
- * The kinds' own bytes: work_d a count (the record's piece_next), work_e a wait or a text's low address (piece_place), work_f a text's
- * high address (swoop_speed_lo), work_g a wait (swoop_speed_hi).
+ * The kinds' own bytes: those of kinds $29, $34 and $35 are named in object/stage5_views.h, the others below.
  */
 #include <string.h>
 
@@ -17,14 +16,45 @@
 #include "object/stage5_a.h"
 #include "object/stage5_b1.h"
 #include "object/stage5_c.h"
+#include "object/stage5_views.h"
 #include "system/channels.h"
 #include "system/tile_script.h"
 #include "video/video.h"
 
-#define NEXT(o) ((o)->work_d)
-#define PLACE(o) ((o)->work_e)
-#define TEXT_HIGH(o) ((o)->work_f)
-#define WAIT(o) ((o)->work_g)
+/* Kind $3A, the breakable wall; kind $32, the one that carries a child: one count each. */
+typedef OBJECT_OWN_VIEW {
+    uint8_t wait;                       /* the wall: frames it waits broken before it falls; the carrier: frames it falls before it clears */
+} Stage5Waiter;
+OBJECT_OWN_FITS(Stage5Waiter);
+#define WALL_WAIT(o) (OBJECT_OWN(Stage5Waiter, o)->wait)
+#define CARRIER_WAIT(o) (OBJECT_OWN(Stage5Waiter, o)->wait)
+/* Kind $22, the crumbling column. */
+typedef OBJECT_OWN_VIEW {
+    uint8_t pieces;                     /* pieces it has left */
+    uint8_t wait;                       /* frames to its next crumble */
+} CrumblingColumn;
+OBJECT_OWN_FITS(CrumblingColumn);
+#define COLUMN_PIECES(o) (OBJECT_OWN(CrumblingColumn, o)->pieces)
+#define COLUMN_WAIT(o) (OBJECT_OWN(CrumblingColumn, o)->wait)
+/* Kind $33, the banner. */
+typedef OBJECT_OWN_VIEW {
+    uint8_t glyphs;                     /* glyphs written (the glyph's place) */
+    uint16_t text;                      /* its place in its text (data/'s, stage5_banner_text) */
+    uint8_t end_wait;                   /* frames it waits after its last glyph */
+} Banner;
+OBJECT_OWN_FITS(Banner);
+#define BANNER_GLYPHS(o) (OBJECT_OWN(Banner, o)->glyphs)
+#define BANNER_END_WAIT(o) (OBJECT_OWN(Banner, o)->end_wait)
+static inline uint16_t object_banner_text(Object *o) { return OBJECT_OWN(Banner, o)->text; }
+static inline void object_set_banner_text(Object *o, uint16_t text) { OBJECT_OWN(Banner, o)->text = text; }
+/* Kind $40, the platform on water. */
+typedef OBJECT_OWN_VIEW {
+    uint8_t stood_on;                   /* 1 while the player has been on it */
+    uint8_t home_y;                     /* its Y low byte when it started */
+} WaterPlatform;
+OBJECT_OWN_FITS(WaterPlatform);
+#define PLATFORM_STOOD_ON(o) (OBJECT_OWN(WaterPlatform, o)->stood_on)
+#define PLATFORM_HOME_Y(o) (OBJECT_OWN(WaterPlatform, o)->home_y)
 
 #define SPRITE_SET_PICTURES 0x06u
 #define SCRIPT_KIND_ONE 1u
@@ -33,6 +63,7 @@
 #define SCRIPT_SLOT_BANNER 5u
 #define LIST_CHANNEL_WAVE 5u
 #define LIST_KIND_THREE 3u
+#define PAGE 0x100u                     /* a pixel position of this or more is off the first screen */
 #define FREE_FIRST 0x30u                /* FindFreeSlotFrom30: slots $30 to $3F */
 #define FREE_END 0x40u
 #define KIND_STONE 0x37u
@@ -48,7 +79,10 @@
 #define SCRIPT_WALL_WHOLE 0x0Fu
 #define SCRIPT_WALL_BROKEN 0x16u
 #define SCRIPT_COLUMN_WHOLE 0x04u
-#define WALL_TILE_PLACE 0x0331u         /* the VRAM word the wall looks at, plus its argument doubled */
+#define BANNER_FIRST_TILE 0x0C0u        /* the banner's glyph cells, sixteen of them (the glyph places run from tile $C4): cleared from this tile */
+#define BANNER_WORDS 0x400u
+#define WALL_COLUMN 49u                 /* the map entry the wall looks at, plus its argument doubled along the row (entry $331 of the 64 wide map) */
+#define WALL_ROW 12u
 #define COLUMN_STANDS_TILE 0x15u
 #define STONES_DROPPED 6u               /* five and the count's zero */
 #define CARRIED_LIFT 0xE6u              /* the Y speed high that lifts the carried child: -$1A00 */
@@ -134,15 +168,15 @@ void stage5_kind_42(unsigned slot)
 void stage5_kind_47(unsigned slot)
 {
     Object *o = &g.objects[slot];
+    uint16_t x;
 
     stage5_kind_20(slot);
     o->sprite_attr = 0x87;
     o->loop_flags |= 0x02;
-    if (o->x_hi != 0x01)
+    x = object_px_x(o);
+    if (x < 0x180 || x >= 0x200)        /* the pixel $0180 to $01FF: high byte 1 with the low byte from $80 */
         return;
-    if ((o->x_lo & 0x80u) == 0)
-        return;
-    o->x_hi = 0xFF;
+    object_set_px_x(o, (uint16_t)(x - 0x200));      /* the high byte becomes $FF */
 }
 
 /*
@@ -158,6 +192,7 @@ void stage5_kind_44(unsigned slot)
     Object *o = &g.objects[slot];
     unsigned low;
     unsigned screen;
+    uint16_t x;
     uint8_t speed;
 
     if (o->state == 0) {
@@ -165,30 +200,29 @@ void stage5_kind_44(unsigned slot)
         return;
     }
     o->frame = 2;
-    low = (unsigned)o->x_lo + g.scroll_x_lo[0];
-    screen = (unsigned)o->x_hi + g.x_hi_screen[0] + (low > 0xFFu ? 1u : 0u);
+    low = (unsigned)object_x_low(o) + scroll_low(g.scroll_x[0]);
+    screen = (unsigned)object_x_screen(o) + g.x_hi_screen[0] + (low > 0xFFu ? 1u : 0u);
     if ((uint8_t)screen >= 7 && ((uint8_t)low & 0x80u) != 0)
         o->frame = 0;
     speed = g.speed_x[0];
     if (speed == 0)
         return;
+    x = object_px_x(o);
     if ((speed & 0x80u) == 0) {
-        if (o->x_hi != 0xFF || o->x_lo >= 0xE0)
+        if (x < 0xFF00 || (uint8_t)x >= 0xE0)       /* high byte $FF with the low byte under $E0 */
             return;
-        o->x_lo = (uint8_t)(o->x_lo + 0x80u);
-        o->x_hi = 1;
+        object_set_px_x(o, (uint16_t)(0x0100u | (uint8_t)(x + 0x80u)));     /* the low byte wraps alone, the high byte is 1 */
         return;
     }
-    if (o->x_hi != 1 || o->x_lo < 0x20)
+    if (x < 0x100 || x >= 0x200 || (uint8_t)x < 0x20)       /* high byte 1 with the low byte from $20 */
         return;
-    o->x_lo = (uint8_t)(o->x_lo + 0x80u);
-    o->x_hi = 0xFF;
+    object_set_px_x(o, (uint16_t)(0xFF00u | (uint8_t)(x + 0x80u)));         /* the low byte wraps alone, the high byte is $FF */
 }
 
 /*
  * @routine 093D:7A0 StartThenBlinkAndExpire
- * WHAT IT DOES: The first time (state 0) starts the object from its record and sets work_e to $10. After that it counts work_e down,
- * removing the object at zero; otherwise it shows frame 0, or its work_d as the frame on every fourth count.
+ * WHAT IT DOES: The first time (state 0) starts the object from its record and sets its life to $10. After that it counts its life down,
+ * removing the object at zero; otherwise it shows frame 0, or its frame as the frame on every fourth count.
  * WAITS: no.
  */
 void stage5_kind_35(unsigned slot)
@@ -197,22 +231,22 @@ void stage5_kind_35(unsigned slot)
 
     if (o->state == 0) {
         (void)object_load_record(slot);
-        PLACE(o) = 0x10;
+        SLASH_SHOT_LIFE(o) = 0x10;
         return;
     }
-    if (--PLACE(o) == 0) {
+    if (--SLASH_SHOT_LIFE(o) == 0) {
         object_clear(slot);
         return;
     }
     o->frame = 0;
-    if ((PLACE(o) & 0x03u) == 0)
-        o->frame = NEXT(o);
+    if ((SLASH_SHOT_LIFE(o) & 0x03u) == 0)
+        o->frame = SLASH_SHOT_FRAME(o);
 }
 
 /*
  * @routine 093D:76B StartWithFrameAndFace, 093D:78C CountdownThenFallOrBecomeType9B
- * WHAT IT DOES: The first time (state 0) starts the object from its record, gives it a frame from a table by its work_d, and turns its
- * X speed round when the player is on its left. Later it counts work_e down; at zero it becomes a kind $9B in state 0, else gravity
+ * WHAT IT DOES: The first time (state 0) starts the object from its record, gives it a frame from a table by its frame pick, and turns its
+ * X speed round when the player is on its left. Later it counts its life down; at zero it becomes a kind $9B in state 0, else gravity
  * pulls it down and it moves.
  * WAITS: no.
  */
@@ -221,7 +255,7 @@ void stage5_kind_34(unsigned slot)
     Object *o = &g.objects[slot];
 
     if (o->state != 0) {
-        if (--PLACE(o) == 0) {
+        if (--BURST_PIECE_LIFE(o) == 0) {
             o->kind = 0x9B;
             o->state = 0;
             return;
@@ -231,15 +265,15 @@ void stage5_kind_34(unsigned slot)
         return;
     }
     (void)object_load_record(slot);
-    o->frame = stage5_face_frame(NEXT(o));
+    o->frame = stage5_face_frame(BURST_PIECE_FACE(o));
     if ((object_side_of_player(slot) & 0x01u) != 0)
         object_negate_velocity_x(slot);
 }
 
 /*
  * @routine 093C:5C4 StartThenAnimateAndExpire
- * WHAT IT DOES: The first time (state 0) starts the object from its record, sets its sprite set to its work_d plus 3 and work_e to
- * $28. After that it animates along the list its work_d picks and counts work_e down; at zero the object removes itself, otherwise it
+ * WHAT IT DOES: The first time (state 0) starts the object from its record, sets its sprite set to its pick plus 3 and its life to
+ * $28. After that it animates along the list its pick names and counts its life down; at zero the object removes itself, otherwise it
  * goes on as FollowParentYAndLeave.
  * WAITS: no.
  */
@@ -249,12 +283,12 @@ void stage5_kind_29(unsigned slot)
 
     if (o->state == 0) {
         (void)object_load_record(slot);
-        o->sprite_set = (uint8_t)(NEXT(o) + 3u);
-        PLACE(o) = 0x28;
+        o->sprite_set = (uint8_t)(EXPIRE_PICK(o) + 3u);
+        EXPIRE_WAIT(o) = 0x28;
         return;
     }
-    (void)object_step_frames(slot, stage5_expire_list((uint8_t)(NEXT(o) << 1)));
-    if (--PLACE(o) == 0) {
+    (void)object_step_frames(slot, stage5_expire_list((uint8_t)(EXPIRE_PICK(o) << 1)));
+    if (--EXPIRE_WAIT(o) == 0) {
         object_clear(slot);
         return;
     }
@@ -279,7 +313,7 @@ void stage5_exit_when_door_hit(unsigned slot)
         return;
     if (o->hit_taken == 0 || o->hit_taken >= 0x03)
         return;
-    g.stage_field_8c = (uint8_t)(0x80u | o->start_arg);
+    g.exit_route = (uint8_t)(0x80u | o->start_arg);
     g.sub_step = 0x03;
 }
 
@@ -302,15 +336,11 @@ static void draw_wall_script(const Object *o, uint8_t base)
 static void fall_stone(unsigned slot)
 {
     Object *o = &g.objects[slot];
-    uint8_t speed;
 
     (void)object_contact_with_player(slot, 0x0C, 0x1D);
-    speed = o->vy_lo;
-    o->vy_lo = (uint8_t)(speed + 0x14u);
-    if (speed >= 0xEC)
-        o->vy_hi++;
+    o->vy = (int16_t)(o->vy + 0x14);
     object_apply_velocity(slot);
-    if (o->y_hi != 0)
+    if (object_px_y(o) >= PAGE)
         object_clear(slot);
 }
 
@@ -325,22 +355,25 @@ static void wall_broken(unsigned slot, uint8_t state)
     Object *o = &g.objects[slot];
 
     if (state == 1) {
-        uint16_t place = (uint16_t)(WALL_TILE_PLACE + (o->start_arg << 1));
+        MapPlace first = { WALL_COLUMN + (o->start_arg << 1), WALL_ROW };
 
-        for (unsigned i = 0; i < 2; i++)
-            if ((uint8_t)vram_read((uint16_t)(place + i)) == TILE_WALL_WHOLE) {
+        for (unsigned i = 0; i < 2; i++) {
+            MapPlace place = map_place_after(first, i);
+
+            if ((uint8_t)map_get(place.column, place.row).tile == TILE_WALL_WHOLE) {
                 draw_wall_script(o, SCRIPT_WALL_WHOLE);
                 return;
             }
+        }
         if (o->hit_taken == 0 || o->hit_taken >= 0x03)
             return;
         o->frame = stage5_wall_broken_frame(o->start_arg);
-        NEXT(o) = 0x20;
+        WALL_WAIT(o) = 0x20;
         o->state++;
         return;
     }
     if (state == 2) {
-        if (--NEXT(o) != 0)
+        if (--WALL_WAIT(o) != 0)
             return;
         draw_wall_script(o, SCRIPT_WALL_BROKEN);
         o->state++;
@@ -368,7 +401,7 @@ void stage5_kind_3a(unsigned slot)
 /* @routine 093B:10C DrawColumnWhole093A: four pieces left: draws tile script 4 plus start_arg. */
 static void draw_column_whole(Object *o)
 {
-    NEXT(o) = 0x04;
+    COLUMN_PIECES(o) = 0x04;
     draw_tile_script((uint8_t)(SCRIPT_COLUMN_WHOLE + o->start_arg), 0);
 }
 
@@ -386,14 +419,16 @@ static void crumble_column(unsigned slot, uint8_t state)
     if (state == 1) {
         uint8_t row = (uint8_t)((o->start_arg >> 1) & 0x06u);
 
-        if ((uint8_t)vram_read(stage5_column_place(row)) >= COLUMN_STANDS_TILE) {
+        MapPlace place = stage5_column_place(row);
+
+        if ((uint8_t)map_get(place.column, place.row).tile >= COLUMN_STANDS_TILE) {
             draw_column_whole(o);
             return;
         }
-        if (o->x_hi != 0 || o->x_lo >= 0xE0)
+        if (object_px_x(o) >= PAGE || object_x_low(o) >= 0xE0)
             return;
         o->state++;
-        PLACE(o) = 0x10;
+        COLUMN_WAIT(o) = 0x10;
         return;
     }
     if (state != 2) {
@@ -401,14 +436,14 @@ static void crumble_column(unsigned slot, uint8_t state)
         object_clear(slot);
         return;
     }
-    if (--PLACE(o) != 0)
+    if (--COLUMN_WAIT(o) != 0)
         return;
-    NEXT(o)--;
-    if (NEXT(o) != 0)
-        draw_tile_script((uint8_t)(NEXT(o) + o->start_arg), 0);
+    COLUMN_PIECES(o)--;
+    if (COLUMN_PIECES(o) != 0)
+        draw_tile_script((uint8_t)(COLUMN_PIECES(o) + o->start_arg), 0);
     sound_play(SOUND_COLUMN);
-    if (NEXT(o) != 0) {
-        PLACE(o) = 0x10;
+    if (COLUMN_PIECES(o) != 0) {
+        COLUMN_WAIT(o) = 0x10;
         return;
     }
     for (unsigned stone = STONES_DROPPED; stone-- > 0;) {
@@ -449,7 +484,6 @@ void stage5_kind_37(unsigned slot)
 {
     Object *o = &g.objects[slot];
     uint8_t stone;
-    unsigned sum;
 
     if (o->state != 0) {
         fall_stone(slot);
@@ -459,19 +493,14 @@ void stage5_kind_37(unsigned slot)
     o->sprite_set = SPRITE_SET_PICTURES;
     stone = o->start_arg;
     o->frame = (uint8_t)(stone + 0x14u);
-    sum = (unsigned)stage5_stone_x_offset(stone) + o->x_lo;
-    o->x_lo = (uint8_t)sum;
-    o->x_hi = (uint8_t)(0xFFu + o->x_hi + (sum > 0xFFu ? 1u : 0u));
-    sum = (unsigned)stage5_stone_y_offset(stone) + o->y_lo;
-    o->y_lo = (uint8_t)sum;
-    if (sum > 0xFFu)
-        o->y_hi++;
-    o->vy_lo = stage5_stone_speed(stone);
+    object_set_px_x(o, (uint16_t)(object_px_x(o) + stage5_stone_x_offset(stone) - 0x100));      /* its offset on, and a screen back */
+    object_set_px_y(o, (uint16_t)(object_px_y(o) + stage5_stone_y_offset(stone)));
+    object_set_vy_low(o, stage5_stone_speed(stone));        /* the speed's whole part stays as the record gave it */
 }
 
 /*
  * @routine 093B:24C CopyWaveColumns093A
- * WHAT IT DOES: Copies twelve eight-word runs between video addresses: from the addresses of the list for the phase's low bits, to the
+ * WHAT IT DOES: Copies twelve eight-word runs between places: from the places of the list for the phase's low bits, to the
  * table of destinations turned by the phase's high bits.
  * WAITS: no.
  */
@@ -481,12 +510,14 @@ static void copy_wave_columns(uint8_t phase)
 
     for (uint8_t index = 0; index < WAVE_RUNS; index++) {
         uint16_t words[WAVE_WORDS];
-        uint16_t from = stage5_wave_source(phase, index);
+        TileWord from = stage5_wave_source(phase, index);
+        TileWord to;
         uint8_t run = (uint8_t)((uint8_t)((index + turn) & 0x03u) | (index & 0xFCu));
 
+        to = stage5_wave_destination((uint8_t)(run << 1));
         for (unsigned i = 0; i < WAVE_WORDS; i++)
-            words[i] = vram_read((uint16_t)(from + i));
-        vram_write(stage5_wave_destination((uint8_t)(run << 1)), words, WAVE_WORDS);
+            words[i] = tile_word(from.tile, from.word + i);
+        tile_words_put(to.tile, to.word, words, WAVE_WORDS);
     }
 }
 
@@ -499,44 +530,44 @@ static void copy_wave_columns(uint8_t phase)
 void stage5_kind_31(unsigned slot)
 {
     Object *o = &g.objects[slot];
-    uint8_t low, borrow;
-    uint8_t high, phase;
+    uint16_t wave_x;
+    uint8_t low, high, phase;
 
     if (o->state == 0) {
         if (o->start_arg == 0)
             list_channel_start(LIST_CHANNEL_WAVE, LIST_KIND_THREE, 0x00);
         (void)object_load_record(slot);
     }
-    low = (uint8_t)(g.scroll_x_frac[1] - g.step_x_lo[1]);
-    borrow = g.scroll_x_frac[1] < g.step_x_lo[1];
-    high = (uint8_t)(g.scroll_x_lo[1] - g.step_x_hi[1] - borrow);
+    wave_x = (uint16_t)((uint16_t)g.scroll_x[1] - (uint16_t)g.step_x[1]);   /* the scroll's pixel low byte and fraction less the 8.8 step */
+    low = (uint8_t)wave_x;
+    high = (uint8_t)(wave_x >> 8);
     phase = (uint8_t)((high + 0x08u + (low >> 7)) & 0x1Fu);
     copy_wave_columns(phase);
 }
 
 /*
  * @routine 093B:001 ClearBannerArea093A
- * WHAT IT DOES: Clears $400 video words from $0C00.
+ * WHAT IT DOES: Clears $400 words of tiles from tile $0C0: the sixteen cells the banner's glyphs are written to.
  * WAITS: no.
  */
 static void clear_banner_area(void)
 {
-    vram_fill(0x0C00, 0, 0x400);
+    tile_words_fill(BANNER_FIRST_TILE, 0, 0, BANNER_WORDS);
 }
 
 /*
  * @routine 093B:022 WriteBannerGlyph093A
- * WHAT IT DOES: Takes the font's glyph for the Shift-JIS pair at the text's address, shifts its lines three pixels, and writes it at
- * the video place for work_d, its shadow plane half a line on.
+ * WHAT IT DOES: Takes the font's glyph for the Shift-JIS pair `code` the text is at, shifts its lines three pixels, and writes it at
+ * the video place for the glyphs written so far, its shadow plane half a line on.
  * WAITS: no.
  */
-static void write_banner_glyph(const Object *o, uint16_t text)
+static void write_banner_glyph(const Object *o, uint16_t code)
 {
     uint8_t *buffer = g.stage_mask_buffer;
     uint8_t glyph[GLYPH_CANVAS];
     uint16_t words[GLYPH_WORDS];
+    TileWord place;
     unsigned n = 0;
-    uint16_t code = (uint16_t)(stage5_text_byte(text) << 8 | stage5_text_byte((uint16_t)(text + 1u)));
 
     if (npce_font_glyph(menu_font(FONT_DOTS), code, glyph))
         memcpy(buffer + 2, glyph, GLYPH_CANVAS);
@@ -558,7 +589,8 @@ static void write_banner_glyph(const Object *o, uint16_t text)
     }
     while (n < GLYPH_WORDS)
         words[n++] = 0;
-    vram_write(stage5_glyph_place((uint8_t)(NEXT(o) << 1)), words, GLYPH_WORDS);
+    place = stage5_glyph_place((uint8_t)(BANNER_GLYPHS(o) << 1));
+    tile_words_put(place.tile, place.word, words, GLYPH_WORDS);
 }
 
 /*
@@ -578,35 +610,33 @@ void stage5_kind_33(unsigned slot)
         (void)object_load_record(slot);
         script_slot_start(SCRIPT_SLOT_BANNER, SCRIPT_KIND_ONE, SCRIPT_BANNER);
         clear_banner_area();
-        o->x_lo = BANNER_X;
-        o->y_lo = BANNER_Y;
+        object_set_x_low(o, BANNER_X);       /* the screen the record put it on stays */
+        object_set_y_low(o, BANNER_Y);
         text = stage5_banner_text((uint8_t)(o->start_arg << 1));
-        PLACE(o) = (uint8_t)text;
-        TEXT_HIGH(o) = (uint8_t)(text >> 8);
+        object_set_banner_text(o, text);
         return;
     }
     if (o->state == 1) {
-        uint16_t text = (uint16_t)(TEXT_HIGH(o) << 8 | PLACE(o));
-        uint8_t first;
+        uint16_t text = object_banner_text(o);
+        uint16_t code;
 
         if ((g.wave_counter & 0x07u) != 0)
             return;
-        first = stage5_text_byte(text);
-        if (first == 0) {
-            WAIT(o) = 0x40;
+        code = stage5_text_code(text);
+        if ((code >> 8) == 0) {
+            BANNER_END_WAIT(o) = 0x40;
             o->state++;
             return;
         }
-        if (first != 0x81 || stage5_text_byte((uint16_t)(text + 1u)) != 0x40)
+        if (code != 0x8140)
             sound_play(SOUND_GLYPH);
-        write_banner_glyph(o, text);
-        NEXT(o)++;
-        text = (uint16_t)(text + 2u);
-        PLACE(o) = (uint8_t)text;
-        TEXT_HIGH(o) = (uint8_t)(text >> 8);
+        write_banner_glyph(o, code);
+        BANNER_GLYPHS(o)++;
+        text = stage5_text_next(text);
+        object_set_banner_text(o, text);
         return;
     }
-    if (--WAIT(o) == 0)
+    if (--BANNER_END_WAIT(o) == 0)
         object_clear(slot);
 }
 
@@ -625,11 +655,11 @@ static void carry_child(unsigned slot)
     if (c->kind != KIND_CHILD || c->state >= 0x03)
         return;
     object_copy_place(slot, child);
-    if (c->y_hi != 0) {
+    if (object_px_y(c) >= PAGE) {
         object_clear(child);
         return;
     }
-    c->vy_hi = CARRIED_LIFT;
+    object_set_vy_high(c, CARRIED_LIFT);        /* the fraction stays */
     object_apply_velocity_y(child);
 }
 
@@ -650,11 +680,11 @@ static void throw_when_struck(unsigned slot)
     if (found < 0)
         return;
     object_start_at_place(KIND_SHARD, slot, (unsigned)found);
-    g.objects[found].vy_hi = 0xFB;
+    object_set_vy_high(&g.objects[found], 0xFB);       /* the fraction stays */
     g.objects[found].invuln_timer = 0x16;
     (void)record_object_event(slot);
     sound_play(SOUND_THROWN);
-    NEXT(o) = 0x40;
+    CARRIER_WAIT(o) = 0x40;
     o->state++;
 }
 
@@ -671,7 +701,7 @@ void stage5_spark_of_row(unsigned slot, unsigned row)
         return;
     object_start_at_place(KIND_SPARK, slot, (unsigned)found);
     sound_play(SOUND_SPARK);
-    g.objects[found].vx_hi = stage5_spark_speed((uint8_t)(row << 1));
+    object_set_vx_high(&g.objects[found], stage5_spark_speed((uint8_t)(row << 1)));       /* the fraction stays */
     object_apply_velocity((unsigned)found);
 }
 
@@ -687,12 +717,12 @@ static void fall_carrying_then_burst(unsigned slot)
     carry_child(slot);
     object_apply_gravity_unlimited(slot);
     object_apply_velocity_y(slot);
-    if (--NEXT(o) == 0) {
+    if (--CARRIER_WAIT(o) == 0) {
         object_clear(slot);
         return;
     }
     for (uint8_t row = 0; row < 0x08; row++)
-        if (NEXT(o) == stage5_carry_time(row)) {
+        if (CARRIER_WAIT(o) == stage5_carry_time(row)) {
             stage5_spark_of_row(slot, row);
             return;
         }
@@ -726,17 +756,15 @@ void stage5_kind_40(unsigned slot)
         (void)object_load_record(slot);
         o->sprite_set = SPRITE_SET_PICTURES;
         o->frame = 0x1B;
-        PLACE(o) = o->y_lo;
+        PLATFORM_HOME_Y(o) = object_y_low(o);
         return;
     }
     stage5_float_to_line(PLATFORM_LINE, slot);
     if (!object_contact_with_player(slot, 0x18, 0x1D)) {
-        NEXT(o) = 0;
+        PLATFORM_STOOD_ON(o) = 0;
         return;
     }
-    if (NEXT(o) == 0 && o->y_lo == PLATFORM_LINE) {
-        o->vy_hi = 0x01;
-        o->vy_lo = 0xC0;
-    }
-    NEXT(o) = 0x01;
+    if (PLATFORM_STOOD_ON(o) == 0 && object_y_low(o) == PLATFORM_LINE)
+        o->vy = 0x01C0;
+    PLATFORM_STOOD_ON(o) = 0x01;
 }

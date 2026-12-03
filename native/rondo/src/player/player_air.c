@@ -11,6 +11,7 @@
 #include <stdint.h>
 
 #include "audio/audio.h"
+#include "object/item_views.h"
 #include "player/player_air.h"
 #include "player/player_camera.h"
 #include "player/player_internal.h"
@@ -23,14 +24,16 @@ enum {
     SCRIPT_DEBRIS = 0x08,
     KIND_CLEARED_BY_DEBRIS = 1,         /* the kind the debris clears from slots 1 and 2 */
     DEBRIS_BELOW = 0x10,                /* the burst is made this far below him */
-    SCRIPT_AFTER_DEBRIS_SLOT = 7,       /* where the loop's count stands after the script's start */
+    DEBRIS_TIMER = 0,                   /* the timer the burst's pieces are given */
+    DEBRIS_PIECES = 6, DEBRIS_FIRST_SLOT = 0x30, DEBRIS_END_SLOT = 0x40, KIND_DEBRIS = 0x9A,
+    SCAN_AFTER_EMPTIED = 6,             /* where the scan of slots goes on after it emptied one */
     MARK_FROM_ROW = 0x10,               /* ground under the feet counts once he is this far down the screen */
     MARK_BITS = 0x24,
     MARK_ALWAYS = 0x20,
     MARKED_LIFT = 0x08,
     STEP_PLAIN = 0, STEP_ATTACK = 1, STEP_HURT_FALL = 2, STEP_HURT_END = 3,
-    FALL_ATTACK_VY_HI = 0x03, FALL_ATTACK_DRIFT = 4, FALL_NO_DRIFT = 0xFF,
-    FALL_PULL_LO = 0x48,                /* the fall's own pull a frame, low byte (the jump's is player_fall_gravity's) */
+    FALL_ATTACK_VY = 0x0300, FALL_ATTACK_DRIFT = 4, FALL_NO_DRIFT = 0xFF,
+    FALL_PULL = 0x48,                   /* the fall's own pull a frame, 8.8 (the jump's is player_fall_gravity's) */
     FALL_TOP_SPEED = 7,                 /* Y speed high byte at which the fall stops speeding up, and a landing is hard */
     TURN_UNTIL_BAND = 3,                /* the pad's turn in the air works while the animation is before this step */
     KNOCK_BAND = 2, KNOCK_TIMER_LIMIT = 8,
@@ -46,38 +49,63 @@ enum {
     PROBE_RIGHT = 0x08, PROBE_LEFT = 0xF8, PROBE_NEAR = 0x0E, PROBE_DEEP = 0x1E, CLIMB_MARK = 0x04
 };
 
+/* A debris piece (the thrown item, kind $9A; item_views.h's ItemOwn): the value it was given, and its number in the burst, 0 to 5. */
+#define DEBRIS_PIECE_TIMER(o) THROWN_NUMBER(o)
+#define DEBRIS_PIECE_NUMBER(o) THROWN_ROW(o)
+
+/*
+ * @routine 01BA:6D0 RichterStartDebrisBurst
+ * WHAT IT DOES: Starts up to six kind $9A objects at the place given, each in the first free slot from $30, each given the timer
+ * and its own number 0 to 5; stops at the first search that finds no slot. (The place is given by the caller; the original is
+ * the burst of the object overlays, in Richter's copy, and takes an object's place.)
+ * WAITS: no.
+ */
+static void start_debris_burst_at(uint32_t x, uint32_t y, uint8_t timer)
+{
+    for (uint8_t number = 0; number < DEBRIS_PIECES; number++) {
+        int slot;
+        Object *piece;
+
+        g.hit_slot = number;            /* the original keeps its count here, and leaves it */
+        slot = object_find_free(DEBRIS_FIRST_SLOT, DEBRIS_END_SLOT);
+        if (slot < 0)
+            return;
+        piece = &g.objects[slot];
+        DEBRIS_PIECE_TIMER(piece) = timer;
+        piece->kind = KIND_DEBRIS;
+        piece->x = x;
+        piece->y = y;
+        DEBRIS_PIECE_NUMBER(piece) = number;
+    }
+}
+
 /*
  * @routine 01BA:68B RichterDebrisOnMarkedColumns
  * WHAT IT DOES: When a column read under him is marked for debris (bit 3 of the first three): sound $23; each of slots 2 and
  * 1 holding kind 1 is emptied, with script 8; a burst of debris 16 pixels below him.
- * The scan of slots does not stop at slot 1: after the first it emptied the original's count stood at 7, so it went on down
- * from 6 (slots 6 to 1), clearing any kind 1 it met, the whip's slot 3 among them.
+ * The scan of slots does not stop at slot 1: after each one it emptied it goes on from slot 6 (slots 6 to 1), clearing any
+ * kind 1 it met, the whip's slot 3 among them (the original's count stood at 7 after the script's start).
  * WAITS: no.
  */
 void player_debris_on_marked_columns(void)
 {
     Object *o = richter();
-    uint8_t slot, y_lo, y_hi;
-    unsigned moved;
+    unsigned slot;
 
     if (!((g.column_hit[0] | g.column_hit[1] | g.column_hit[2]) & DEBRIS_BIT))
         return;
     sound_play(SOUND_DEBRIS);
-    for (slot = 2; slot != 0; slot--) {
-        if (g.objects[slot].kind != KIND_CLEARED_BY_DEBRIS)
+    slot = 2;
+    while (slot != 0) {
+        if (g.objects[slot].kind == KIND_CLEARED_BY_DEBRIS) {
+            object_clear(slot);
+            player_start_hit_script(SCRIPT_DEBRIS);
+            slot = SCAN_AFTER_EMPTIED;
             continue;
-        object_clear(slot);
-        player_start_hit_script(SCRIPT_DEBRIS);
-        slot = SCRIPT_AFTER_DEBRIS_SLOT;
+        }
+        slot--;
     }
-    y_lo = o->y_lo;
-    y_hi = o->y_hi;
-    moved = (unsigned)y_lo + DEBRIS_BELOW;
-    o->y_lo = (uint8_t)moved;
-    o->y_hi = (uint8_t)(y_hi + (moved >> 8));
-    start_debris_burst(PLAYER_SLOT, 0);
-    o->y_hi = y_hi;
-    o->y_lo = y_lo;
+    start_debris_burst_at(o->x, (o->y + ((uint32_t)DEBRIS_BELOW << 8)) & OBJ_POS_MASK, DEBRIS_TIMER);
 }
 
 /*
@@ -92,7 +120,7 @@ bool player_on_marked_under_feet(uint8_t *row)
     TerrainPoint under;
     uint8_t answer;
 
-    if (richter()->y_lo < MARK_FROM_ROW)
+    if (object_y_low(richter()) < MARK_FROM_ROW)
         return false;
     under = player_read_under_feet();
     *row = under.down;
@@ -117,21 +145,20 @@ static void air_turn_speed(void)
     if (SUBSTATE(o) == STEP_ATTACK)
         return;
     speed = player_table16(PT_AIR_TURN_SPEEDS, o->facing_left);
-    o->vx_lo = (uint8_t)speed;
-    o->vx_hi = (uint8_t)(speed >> 8);
+    o->vx = (int16_t)speed;
 }
 
 /* A turn in the air counted, and he faces the way given. */
 static void air_turn_to(uint8_t facing_left)
 {
-    g.player_field_c6++;
+    g.air_turn_count++;
     richter()->facing_left = facing_left;
 }
 
 /*
  * @routine 01BA:338 RichterAirTurnFacingLeft
  * WHAT IT DOES: Still in the air facing left: left held gives the turn's speed; right held turns him right, counts the turn
- * (g.player_field_c6) and gives it.
+ * (g.air_turn_count) and gives it.
  * WAITS: no.
  */
 static void air_turn_facing_left(void)
@@ -165,7 +192,7 @@ static void air_turn_still(void)
 /*
  * @routine 01BA:34B RichterAirControl
  * WHAT IT DOES: The pad's turn in the air: with no X speed, as RichterAirTurnStill; moving one way while facing the other,
- * the pad held the way he moves turns him to face it, counts the turn (g.player_field_c6), and with the jump button held
+ * the pad held the way he moves turns him to face it, counts the turn (g.air_turn_count), and with the jump button held
  * gives the turn's speed.
  * WAITS: no.
  */
@@ -173,11 +200,11 @@ void player_air_control(void)
 {
     Object *o = richter();
 
-    if ((o->vx_hi | o->vx_lo) == 0) {
+    if (o->vx == 0) {
         air_turn_still();
         return;
     }
-    if (!(o->vx_hi & 0x80)) {
+    if (o->vx >= 0) {
         if (o->facing_left != 0 || !(g.pad_held & PAD_LEFT_BIT))
             return;
         o->facing_left = 1;
@@ -186,7 +213,7 @@ void player_air_control(void)
             return;
         o->facing_left = 0;
     }
-    g.player_field_c6++;
+    g.air_turn_count++;
     if (g.pad_held & PAD_JUMP_BIT)
         air_turn_speed();
 }
@@ -220,8 +247,7 @@ void player_fall_attacking(void)
     }
     o->state = STATE_FALL;
     SUBSTATE(o) = STEP_ATTACK;
-    o->vy_lo = 0;
-    o->vy_hi = FALL_ATTACK_VY_HI;
+    o->vy = FALL_ATTACK_VY;
     FALL_DRIFT_DELAY(o) = FALL_ATTACK_DRIFT;
     player_stop_x();
 }
@@ -236,7 +262,7 @@ bool player_down_on_first_column_floor(void)
 {
     uint8_t column;
 
-    if (!(g.pad_held & PAD_DOWN_HELD) || (richter()->vy_hi & 0x80))
+    if (!(g.pad_held & PAD_DOWN_HELD) || richter()->vy < 0)
         return false;
     player_read_columns();
     if (!player_floor_check(&column))
@@ -261,7 +287,7 @@ static bool air_landing(uint8_t *column)
 /* A mark (bit 2) read below him at his X plus dx, the row his Y plus dy. A row off the screen reads as nothing. */
 static bool mark_beside(uint8_t dx, uint8_t dy)
 {
-    return (player_read_below((uint8_t)(richter()->x_lo + dx), dy).answer & CLIMB_MARK) != 0;
+    return (player_read_below((uint8_t)(object_x_low(richter()) + dx), dy).answer & CLIMB_MARK) != 0;
 }
 
 /* The state, frame and animation a landing on a marked floor takes, by the index (facing, or facing plus 2 for the other side). */
@@ -299,7 +325,7 @@ static void climb_land_right(void)
     }
     move = player_table8(PT_CLIMB_LAND_STEPS_RIGHT, g.column_x[0]);
     if (SUBSTATE(o) == STEP_ATTACK) {
-        o->x_lo = (uint8_t)(o->x_lo + move);
+        object_set_x_low(o, (uint8_t)(object_x_low(o) + move));
         climb_land_attacking(o->facing_left);
         return;
     }
@@ -314,7 +340,7 @@ static void climb_land_left(void)
     uint8_t move = player_table8(PT_CLIMB_LAND_STEPS_LEFT, g.column_x[0]);
 
     if (SUBSTATE(o) == STEP_ATTACK) {
-        o->x_lo = (uint8_t)(o->x_lo + move);
+        object_set_x_low(o, (uint8_t)(object_x_low(o) + move));
         climb_land_attacking((uint8_t)(o->facing_left + 2));
         return;
     }
@@ -329,7 +355,7 @@ static void land_on_mark(void)
 {
     Object *o = richter();
 
-    if ((g.jump_kind & JUMP_KNOCKED) || o->vy_hi == FALL_TOP_SPEED) {
+    if ((g.jump_kind & JUMP_KNOCKED) || (o->vy >> 8) == FALL_TOP_SPEED) {
         player_replace_slots_one_two();
         sound_play(SOUND_LAND);
         PAD_FORCE_FRAMES(o) = MARK_FORCE_FRAMES;
@@ -339,8 +365,8 @@ static void land_on_mark(void)
     g.may_leave_top = 1;
     g.climb_land_facing = 0;
     player_stop_moving();
-    o->x_frac = 0;
-    o->y_frac = 0;
+    o->x &= ~0xFFu;                     /* the fractions of his place cleared */
+    o->y &= ~0xFFu;
     if (mark_beside(PROBE_RIGHT, PROBE_NEAR)) {
         climb_land_right();
         return;
@@ -374,7 +400,7 @@ void player_land_on_marked(void)
 {
     Object *o = richter();
 
-    o->y_lo = (uint8_t)(o->y_lo - g.column_row[0]);
+    object_set_y_low(o, (uint8_t)(object_y_low(o) - g.column_row[0]));
     land_on_mark();
 }
 
@@ -388,7 +414,7 @@ void player_land_on_marked_feet(uint8_t row)
 {
     Object *o = richter();
 
-    o->y_lo = (uint8_t)(o->y_lo + MARKED_LIFT - row);
+    object_set_y_low(o, (uint8_t)(object_y_low(o) + MARKED_LIFT - row));
     land_on_mark();
 }
 
@@ -451,8 +477,7 @@ void player_land_hard(void)
         player_stop_moving();
         return;
     }
-    o->vy_lo = 0;
-    o->vy_hi = 0;
+    o->vy = 0;
     player_knock_speed_x(o->facing_left);
 }
 
@@ -466,7 +491,7 @@ void player_land(void)
 {
     Object *o = richter();
 
-    if (o->vy_hi == FALL_TOP_SPEED) {
+    if ((o->vy >> 8) == FALL_TOP_SPEED) {
         player_land_hard();
         return;
     }
@@ -514,7 +539,7 @@ static bool air_floor(void)
 {
     uint8_t column;
 
-    if (richter()->vy_hi & 0x80)
+    if (richter()->vy < 0)
         return false;
     if (air_landing(&column)) {
         player_land_on_column(column);
@@ -529,7 +554,7 @@ static bool air_floor(void)
 /*
  * @routine 01BA:163 RichterStateFall
  * WHAT IT DOES: State 4, falling: lands on a floor whose column answers 0; once OBJ_FALL_DRIFT_DELAY runs out drifts by
- * facing; debris on marked columns; lands on a marked floor or marked ground; gravity at $48 a frame to $0700; at step 0 the
+ * facing; debris on marked columns; lands on a marked floor or marked ground; gravity at $0048 a frame to $0700; at step 0 the
  * item may be used (an attack in the air), at step 1 (attacking) the attack runs to its end, frame $12, step 0.
  * WAITS: no.
  */
@@ -538,7 +563,6 @@ void player_state_fall(void)
     Object *o = richter();
     uint8_t column;
     uint16_t speed;
-    unsigned pull;
 
     if (air_landing(&column)) {
         player_land_on_column(column);
@@ -546,17 +570,12 @@ void player_state_fall(void)
     }
     if (FALL_DRIFT_DELAY(o) != 0 && --FALL_DRIFT_DELAY(o) == 0) {
         speed = player_table16(PT_FALL_DRIFT_SPEEDS, o->facing_left);
-        o->vx_lo = (uint8_t)speed;
-        o->vx_hi = (uint8_t)(speed >> 8);
+        o->vx = (int16_t)speed;
     }
     player_debris_on_marked_columns();
     if (air_marked_landing())
         return;
-    pull = (unsigned)o->vy_lo + FALL_PULL_LO;
-    o->vy_lo = (uint8_t)pull;
-    o->vy_hi = (uint8_t)(o->vy_hi + (pull >> 8));
-    if (!(o->vy_hi & 0x80) && o->vy_hi >= FALL_TOP_SPEED)
-        o->vy_lo = 0;
+    object_pull_down(o, FALL_PULL, FALL_TOP_SPEED);
     if (SUBSTATE(o) == STEP_PLAIN) {
         player_note_item_press();
         if (player_use_item())
@@ -580,7 +599,7 @@ static void air_step1(void)
 {
     Object *o = richter();
 
-    if (g.player_field_c6 == 0 && ANIMATION_AT(o) < TURN_UNTIL_BAND)
+    if (g.air_turn_count == 0 && ANIMATION_AT(o) < TURN_UNTIL_BAND)
         player_air_control();
     if (air_floor())
         return;
@@ -601,10 +620,10 @@ static bool knock_back_pressed(void)
 
     if (g.jump_kind != 0)
         return false;
-    if (o->vx_hi != 0) {
-        /* Bit 2 of the high byte stands for the way he moves (a left speed has all its high bits set); against the facing
-           it is backward. */
-        backward = (((o->vx_hi >> 2) ^ o->facing_left) & 1) != 0;
+    if ((o->vx >> 8) != 0) {
+        /* Bit 2 of the speed's high byte stands for the way he moves (a left speed has all its high bits set); against the
+           facing it is backward. */
+        backward = ((((uint8_t)(o->vx >> 8) >> 2) ^ o->facing_left) & 1) != 0;
     }
     if (!backward || ANIMATION_AT(o) >= KNOCK_BAND)
         return false;
@@ -627,7 +646,7 @@ static void air_step0(void)
         player_knock_back();
         return;
     }
-    if (g.player_field_c6 == 0)
+    if (g.air_turn_count == 0)
         player_air_control();
     if (air_floor())
         return;

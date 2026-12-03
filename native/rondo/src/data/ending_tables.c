@@ -190,9 +190,9 @@ const uint8_t *ending_effect_fade_list(uint8_t list)
     return effect_pointed(list, EFFECT_FADE_POINTER, EFFECT_FADE_NEGATIVE);
 }
 
-const uint8_t *ending_effect_blocks(unsigned pointer)
+const uint8_t *ending_effect_blocks(const uint8_t *pointer)
 {
-    return effect_at(pointer);
+    return effect_at((unsigned)(pointer[0] | pointer[1] << 8));
 }
 
 const uint8_t *ending_channel_list(uint8_t list)
@@ -200,11 +200,14 @@ const uint8_t *ending_channel_list(uint8_t list)
     return effect_at(effect16(effect16(CHANNEL_LISTS_POINTER) + (uint8_t)(list << 1)));
 }
 
-const uint8_t *ending_vram_list(uint8_t number)
+VramList ending_vram_list(uint8_t number)
 {
     unsigned index = (uint8_t)(number << 1);
+    VramList list;
 
     if (number & 0x80)
-        return effect_at(effect16(VRAM_LIST_SECOND + index));
-    return effect_at(effect16(effect16(VRAM_LIST_POINTER) + index));
+        list.entries = effect_at(effect16(VRAM_LIST_SECOND + index));
+    else
+        list.entries = effect_at(effect16(effect16(VRAM_LIST_POINTER) + index));
+    return list;
 }

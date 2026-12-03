@@ -8,7 +8,6 @@
 #include "data/object_tables.h"
 #include "object/object.h"
 #include "system/channels.h"
-#include "system/scene.h"
 
 #define PACE_RUNS_WHEN_HURT 0x04u       /* pace bit 2: the object runs on the frames its hurt timer counts down */
 #define FLAG_STAYS_PUT 0x01u            /* loop_flags bit 0: no scroll */
@@ -18,34 +17,32 @@
 #define SLOW_NONE 0u
 #define SLOW_WAVE 3u                    /* the time-slowing mode that runs the objects on every fourth frame */
 
-/* One axis of the scroll: the object's 16-bit position takes off the scroll speed's sign-extended word. */
-static void scroll_axis(uint8_t *high, uint8_t *low, uint8_t speed)
+/* One axis of the scroll: the object's 16-bit pixel takes off the scroll speed's sign-extended word; the fraction stays. */
+static void scroll_axis(uint32_t *position, uint8_t speed)
 {
-    uint16_t position = (uint16_t)(*low | *high << 8);
     uint16_t step = (speed & 0x80) ? (uint16_t)(0xFF00u | speed) : speed;
+    uint16_t pixel = (uint16_t)((uint16_t)(*position >> 8) - step);
 
-    position = (uint16_t)(position - step);
-    *low = (uint8_t)position;
-    *high = (uint8_t)(position >> 8);
+    *position = (uint32_t)pixel << 8 | (*position & 0xFFu);
 }
 
-/* The far-off-screen test of one axis: the high byte is not zero and the low byte is on the far side of the half. */
-static bool past_edge(uint8_t high, uint8_t low)
+/* The far-off-screen test of one axis: the pixel is outside the first 256 and its low byte is on the far side of the half. */
+static bool past_edge(uint32_t position)
 {
+    uint8_t high = (uint8_t)(position >> 16), low = (uint8_t)(position >> 8);
+
     if (high == 0)
         return false;
     return (high & 0x80) ? low < 0x80 : low >= 0x80;
 }
 
-/* An object with loop_flags bit 2 runs only on the first screen or just before or beyond it: x high 0, or 1 with a low
-   byte under $40, or $FF with one from $C0. */
+/* An object with loop_flags bit 2 runs only on the first screen or just before or beyond it: pixel X under $140 (the first
+   screen, or $100 to $13F), or from $FFC0 (the 64 before it). */
 static bool in_hold_window(const Object *o)
 {
-    if (o->x_hi == 0)
-        return true;
-    if ((o->x_hi & 0x80) == 0)
-        return o->x_hi == 1 && o->x_lo < 0x40;
-    return o->x_hi == 0xFF && o->x_lo >= 0xC0;
+    uint16_t x = object_px_x(o);
+
+    return x < 0x140 || x >= 0xFFC0;
 }
 
 /* Whether the player's time-slowing mode skips this object on this frame (the skip tables are the overlay's). */
@@ -90,11 +87,11 @@ void objects_run_with(const ObjectStage *stage)
             uint8_t band = o->scroll_band & OBJ_SCROLL_BAND_MASK;
 
             if ((o->loop_flags & FLAG_STAYS_PUT) == 0) {
-                scroll_axis(&o->x_hi, &o->x_lo, g.speed_x[band % SCROLL_ENTRIES]);
-                scroll_axis(&o->y_hi, &o->y_lo, g.speed_y[band % SCROLL_ENTRIES]);
+                scroll_axis(&o->x, g.speed_x[band % SCROLL_ENTRIES]);
+                scroll_axis(&o->y, g.speed_y[band % SCROLL_ENTRIES]);
             }
             if ((o->loop_flags & FLAG_NOT_CLEARED_FAR_OFF) == 0
-                && (past_edge(o->x_hi, o->x_lo) || past_edge(o->y_hi, o->y_lo))) {
+                && (past_edge(o->x) || past_edge(o->y))) {
                 object_clear(slot);
                 continue;
             }
@@ -123,7 +120,6 @@ static const ObjectStage *current_stage;
 
 void objects_stage_set(const ObjectStage *stage)
 {
-    object_tables_bind(data_bank);       /* the tables are read from the banks the stage's scenes loaded */
     if (stage)
         object_tables_overlay(stage->overlay);
     current_stage = stage;

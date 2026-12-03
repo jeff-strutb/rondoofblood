@@ -53,14 +53,14 @@ static void scroll_up_and_clear(unsigned object)
     Object *o = &g.objects[object];
 
     if (o->state == 0) {
-        o->work_d = SCROLL_UP_FRAMES;
+        SCENE_TIMER(o) = SCROLL_UP_FRAMES;
         o->state++;
         return;
     }
-    g.scroll_x_lo[0] = (uint8_t)(g.scroll_x_lo[0] + SCROLL_UP_STEP);
-    if (--o->work_d != 0)
+    g.scroll_x[0] = scroll_with_low(g.scroll_x[0], (uint8_t)(scroll_low(g.scroll_x[0]) + SCROLL_UP_STEP));
+    if (--SCENE_TIMER(o) != 0)
         return;
-    g.scroll_x_hi[0] = 0;
+    g.scroll_x[0] = scroll_with_high(g.scroll_x[0], 0);
     object_clear(object);
 }
 
@@ -74,22 +74,21 @@ static void drift_five_objects(unsigned object)
     Object *o = &g.objects[object];
 
     if (o->state == 0) {
-        g.scroll_x_lo[0] = DRIFT_START;
-        o->work_d = DRIFT_FRAMES;
+        g.scroll_x[0] = scroll_with_low(g.scroll_x[0], DRIFT_START);
+        SCENE_TIMER(o) = DRIFT_FRAMES;
         o->state++;
         return;
     }
-    g.scroll_x_lo[0]++;
+    g.scroll_x[0] = scroll_with_low(g.scroll_x[0], (uint8_t)(scroll_low(g.scroll_x[0]) + 1));
     for (unsigned i = 0; i < DRIFT_OBJECTS; i++) {
         unsigned slot = cutscene_5c_drifter(i);
 
-        g.objects[slot].vx_lo = DRIFT_START;
-        g.objects[slot].vx_hi = DRIFT_SPEED_HIGH;
+        g.objects[slot].vx = (int16_t)(DRIFT_SPEED_HIGH << 8 | DRIFT_START);
         object_apply_velocity_x(slot);
     }
-    if (--o->work_d != 0)
+    if (--SCENE_TIMER(o) != 0)
         return;
-    g.scroll_x_hi[0] = 0;
+    g.scroll_x[0] = scroll_with_high(g.scroll_x[0], 0);
     object_clear(object);
 }
 

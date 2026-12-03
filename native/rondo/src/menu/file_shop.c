@@ -1,7 +1,7 @@
 /*
  * file_shop.c: the file menu's shop (page 15): the record list's entries, bought with the slot's total score, each of which
- * starts a stage (the record's menu/file_menu.c). Two cursor objects (0 and 1) mark the row (work_h, 7 the last) and the
- * column (work_d); the entry is the row, plus 7 for the right column.
+ * starts a stage (the record's menu/file_menu.c). Two cursor objects (0 and 1) mark the row (CURSOR_ROW, 7 the last) and the
+ * column (CURSOR_VALUE); the entry is the row, plus 7 for the right column.
  */
 #include <stdint.h>
 
@@ -46,29 +46,30 @@
  */
 static void place_shop_cursor(void)
 {
-    if (CURSOR(0).work_h == SHOP_LAST_ROW) {
-        CURSOR(0).work_g = PLACE_Y_LAST;
-        CURSOR(1).work_g = PLACE_Y_LAST;
-        CURSOR(0).work_f = PLACE_X_LAST_LEFT;
-        CURSOR(1).work_f = PLACE_X_LAST_RIGHT;
+    if (CURSOR_ROW(&CURSOR(0)) == SHOP_LAST_ROW) {
+        CURSOR_TARGET_Y(&CURSOR(0)) = PLACE_Y_LAST;
+        CURSOR_TARGET_Y(&CURSOR(1)) = PLACE_Y_LAST;
+        CURSOR_TARGET_X(&CURSOR(0)) = PLACE_X_LAST_LEFT;
+        CURSOR_TARGET_X(&CURSOR(1)) = PLACE_X_LAST_RIGHT;
     } else {
-        CURSOR(0).work_g = PLACE_Y_ROWS;
-        CURSOR(1).work_g = PLACE_Y_ROWS;
-        CURSOR(0).work_f = PLACE_X_LEFT;
-        CURSOR(1).work_f = PLACE_X_RIGHT;
+        CURSOR_TARGET_Y(&CURSOR(0)) = PLACE_Y_ROWS;
+        CURSOR_TARGET_Y(&CURSOR(1)) = PLACE_Y_ROWS;
+        CURSOR_TARGET_X(&CURSOR(0)) = PLACE_X_LEFT;
+        CURSOR_TARGET_X(&CURSOR(1)) = PLACE_X_RIGHT;
     }
-    CURSOR(0).work_e = 1;
-    CURSOR(1).work_e = 1;
+    CURSOR_ON_ITS_WAY(&CURSOR(0)) = CURSOR_MOVING;
+    CURSOR_ON_ITS_WAY(&CURSOR(1)) = CURSOR_MOVING;
 }
 
-/* The speed that takes an object half the way to its place on one axis: half of the distance, signed, in two bytes. */
-static void half_way(uint8_t target, uint8_t position, uint8_t *high, uint8_t *low)
+/* The speed (8.8) that takes an object half the way to its place on one axis: half of the distance, signed. */
+static int16_t half_way(uint8_t target, uint8_t position)
 {
     uint8_t diff = (uint8_t)(target - position);
     unsigned positive = target >= position ? 0x80u : 0;
+    uint8_t high = (uint8_t)(((diff >> 1) | positive) ^ 0x80);
+    uint8_t low = (uint8_t)((diff & 1) << 7);
 
-    *high = (uint8_t)(((diff >> 1) | positive) ^ 0x80);
-    *low = (uint8_t)((diff & 1) << 7);
+    return (int16_t)(high << 8 | low);
 }
 
 /* One cursor object's move towards its place, and its frame from the tick. */
@@ -76,13 +77,13 @@ static void move_shop_object(unsigned object)
 {
     Object *o = &g.objects[object];
 
-    if (o->work_e != 0) {
-        half_way(o->work_f, o->x_lo, &o->vx_hi, &o->vx_lo);
-        half_way(o->work_g, o->y_lo, &o->vy_hi, &o->vy_lo);
+    if (CURSOR_ON_ITS_WAY(o) != 0) {
+        o->vx = half_way(CURSOR_TARGET_X(o), object_x_low(o));
+        o->vy = half_way(CURSOR_TARGET_Y(o), object_y_low(o));
         menu_halve_velocity(object);
         object_apply_velocity(object);
-        if (o->x_lo == o->work_f && o->y_lo == o->work_g)
-            o->work_e = 0;
+        if (object_x_low(o) == CURSOR_TARGET_X(o) && object_y_low(o) == CURSOR_TARGET_Y(o))
+            CURSOR_ON_ITS_WAY(o) = 0;
     }
     menu_object_frame_from_tick(object);
 }
@@ -101,11 +102,11 @@ static void move_shop_cursor(void)
 /* The entry the cursor is on: false on the last row. */
 static bool shop_entry(unsigned *entry)
 {
-    unsigned row = CURSOR(0).work_h;
+    unsigned row = CURSOR_ROW(&CURSOR(0));
 
     if (row == SHOP_LAST_ROW)
         return false;
-    if (CURSOR(0).work_d != 0)
+    if (CURSOR_VALUE(&CURSOR(0)) != 0)
         row += SHOP_COLUMN_SHIFT;
     *entry = row;
     return true;
@@ -153,12 +154,12 @@ static void hide_shop_line(void)
  */
 WaitRun file_shop_start(void)
 {
-    CURSOR(0).x_lo = CENTRE;
-    CURSOR(0).y_lo = CENTRE;
-    CURSOR(1).x_lo = CENTRE;
-    CURSOR(1).y_lo = CENTRE;
-    CURSOR(0).work_d = 0;
-    CURSOR(0).work_h = 0;
+    object_set_x_low(&CURSOR(0), CENTRE);
+    object_set_y_low(&CURSOR(0), CENTRE);
+    object_set_x_low(&CURSOR(1), CENTRE);
+    object_set_y_low(&CURSOR(1), CENTRE);
+    CURSOR_VALUE(&CURSOR(0)) = 0;
+    CURSOR_ROW(&CURSOR(0)) = 0;
     place_shop_cursor();
     show_shop_line();
     menu_step_advance();
@@ -209,17 +210,17 @@ WaitRun file_shop_step(void)
 
     if (trigger & PAD_DIRECTIONS) {
         hide_shop_line();
-        if ((trigger & PAD_SIDES) && CURSOR(0).work_h != SHOP_LAST_ROW)
-            CURSOR(0).work_d ^= 1;
+        if ((trigger & PAD_SIDES) && CURSOR_ROW(&CURSOR(0)) != SHOP_LAST_ROW)
+            CURSOR_VALUE(&CURSOR(0)) ^= 1;
         if (trigger & MENU_PAD_DOWN) {
-            CURSOR(0).work_h++;
-            if (CURSOR(0).work_h == SHOP_ROWS)
-                CURSOR(0).work_h = 0;
+            CURSOR_ROW(&CURSOR(0))++;
+            if (CURSOR_ROW(&CURSOR(0)) == SHOP_ROWS)
+                CURSOR_ROW(&CURSOR(0)) = 0;
         }
         if (trigger & MENU_PAD_UP) {
-            CURSOR(0).work_h--;
-            if (CURSOR(0).work_h & 0x80)
-                CURSOR(0).work_h = SHOP_LAST_ROW;
+            CURSOR_ROW(&CURSOR(0))--;
+            if (CURSOR_ROW(&CURSOR(0)) & 0x80)
+                CURSOR_ROW(&CURSOR(0)) = SHOP_LAST_ROW;
         }
         place_shop_cursor();
         show_shop_line();

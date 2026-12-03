@@ -35,7 +35,7 @@ enum {
     HIT_TIMER_TAKEN = 0x30,             /* frames of invulnerability a hit taken first gives */
     BLINK_PRESSES = 8,                  /* presses that free him of the blink */
     PAD_DIRECTIONS = 0xF0,
-    BELOW_THE_MAP = 0xFF,               /* Y high byte above the map */
+    BELOW_THE_MAP = 0xFF,               /* the pixel Y's high byte above the map */
     DEATH_TIMER = 0x60,
     SOUND_DEATH = 0x60,
     SOUND_LIFE_LOST = 0x64,
@@ -45,7 +45,7 @@ enum {
     LIFE_LOST_SUB_STEP = 4,             /* g.sub_step when the health has run out */
     OWN_OBJECTS_FIRST = 1,
     OWN_OBJECTS_END = 16,
-    INVINCIBLE_FLASH = 2,               /* work_n while the potion's invincibility runs */
+    INVINCIBLE_FLASH = 2,               /* the hit kind he gives while the potion's invincibility runs */
     INVINCIBLE_NORMAL = 1,
     INVINCIBLE_FRAME_BITS = 0x03,       /* the tick works on every fourth frame */
     INVINCIBLE_HIT_TIMER = 0x80,        /* the hit timer value that holds hits off */
@@ -94,7 +94,7 @@ static bool spike_below(void)
         /* One pixel in toward him, whichever side the column lies. */
         if (across != 0)
             across = (across & 0x80) ? (uint8_t)(across + 1) : (uint8_t)(across - 1);
-        point = player_read_above((uint8_t)(across + o->x_lo), player_table8(PT_FOOT_Y_BY_STATE, o->state));
+        point = player_read_above((uint8_t)(across + object_x_low(o)), player_table8(PT_FOOT_Y_BY_STATE, o->state));
         if (point.answer & TILE_SPIKE)
             return true;
     }
@@ -194,9 +194,8 @@ static void invincible_tick(void)
 
     if (timer == 0)
         return;
-    g.slow_timer_lo = 0;
-    g.slow_timer_hi = 0;
-    o->work_n = INVINCIBLE_FLASH;
+    g.slow_timer = 0;
+    HIT_KIND(o) = INVINCIBLE_FLASH;
     if ((g.wave_counter & INVINCIBLE_FRAME_BITS) != 0)
         return;
     HIT_TIMER(o) = INVINCIBLE_HIT_TIMER;
@@ -207,7 +206,7 @@ static void invincible_tick(void)
     timer = --g.invincible_timer;
     if (timer == 0) {
         HIT_TIMER(o) = 1;
-        o->work_n = INVINCIBLE_NORMAL;
+        HIT_KIND(o) = INVINCIBLE_NORMAL;
         return;
     }
     for (mark = 0; mark < INVINCIBLE_MARKS; mark++) {
@@ -300,7 +299,7 @@ static void after_hit(void)
         g.held = 0;
         player_start_hit_script(SCRIPT_END);
     }
-    if (o->y_hi == BELOW_THE_MAP) {
+    if (object_px_y(o) >= BELOW_THE_MAP * 0x100) {
         g.pad_held &= PAD_DIRECTIONS;
         g.pad_pressed &= PAD_DIRECTIONS;
     }
@@ -352,12 +351,14 @@ static void state_frame(void)
 {
     Object *o = richter();
     uint8_t damage, health;
+    uint16_t y = object_px_y(o);
 
     if (g.dying != 0) {
         dying_step();
         return;
     }
-    if (!(o->y_hi & 0x80) && (o->y_hi == 1 || o->y_lo == 0xFF)) {
+    /* fallen from the map: a whole pixel Y of 256 to 511, or a low byte of $FF on the screens above */
+    if (y < 0x8000 && ((y >> 8) == 1 || (uint8_t)y == 0xFF)) {
         die();
         return;
     }
@@ -368,7 +369,7 @@ static void state_frame(void)
             after_hit();
             return;
         }
-        if ((g.held | g.slow_timer_lo | g.slow_timer_hi) == 0)
+        if ((g.held | g.slow_timer) == 0)
             player_start_hit_script(SCRIPT_END);
     }
     if (o->hit_taken == 0) {

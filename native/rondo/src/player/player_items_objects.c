@@ -40,9 +40,24 @@ enum {
     SLOT_PAIR_NEXT = 1
 };
 
+/* The own state of the thrown items' objects. */
+typedef OBJECT_OWN_VIEW {
+    uint8_t flask_marked;               /* kind 4: 1 once it landed on a marked floor */
+    union {
+        uint8_t boomerang_count;        /* kind 3: steps counted; it is emptied at $FF */
+        uint8_t flask_flames;           /* kind 4 and its flames ($0A): the flames made so far in the line */
+    };
+    uint8_t boomerang_trail;            /* kind 3: frames since its last trail object */
+} ThrownItemOwn;
+OBJECT_OWN_FITS(ThrownItemOwn);
+#define BOOMERANG_COUNT(o) (OBJECT_OWN(ThrownItemOwn, o)->boomerang_count)
+#define BOOMERANG_TRAIL(o) (OBJECT_OWN(ThrownItemOwn, o)->boomerang_trail)
+#define FLASK_MARKED(o) (OBJECT_OWN(ThrownItemOwn, o)->flask_marked)
+#define FLASK_FLAMES(o) (OBJECT_OWN(ThrownItemOwn, o)->flask_flames)
+
 /*
  * @routine 01BD:5C9 RichterKind2Fly
- * WHAT IT DOES: Kind 2 in flight: with its hitbox on, sound 6 every eighth wave count; deflected (work_p 2), hitbox and mark
+ * WHAT IT DOES: Kind 2 in flight: with its hitbox on, sound 6 every eighth wave count; deflected (HIT_RESULT 2), hitbox and mark
  * off, the bounce's speeds (X entry 7 by facing, Y entry 2), animation $1C and sound $11; animation 8 once its own ends;
  * hitbox by frame; emptied below the map or off the screen's sides; else moved with the scroll and falling at $44 a frame to
  * $0700.
@@ -66,15 +81,15 @@ static void kind2_fly(unsigned slot)
     if (player_object_animation_ended_after_tick(slot))
         player_object_animation_set(slot, KIND2_ANIMATION_FLYING);
     player_object_hitbox_by_frame(slot);
-    if (o->y_hi == 1) {
+    if (object_y_screen(o) == 1) {
         object_clear(slot);
         return;
     }
-    if (o->y_hi != 0xFF && o->y_lo >= 0xF0) {
+    if (object_y_screen(o) != 0xFF && object_y_low(o) >= 0xF0) {
         object_clear(slot);
         return;
     }
-    if (o->x_hi != 0 && o->x_lo >= 0x10 && o->x_lo < 0xF0) {
+    if (object_px_x(o) >= 0x100 && object_x_low(o) >= 0x10 && object_x_low(o) < 0xF0) {
         object_clear(slot);
         return;
     }
@@ -115,16 +130,16 @@ void player_kind2_frame(unsigned slot)
 
 /*
  * @routine 01BD:815 RichterKind3Trail
- * WHAT IT DOES: Every eighth frame by work_f, a kind 9 object at this one's place in the first free of the next two slots.
+ * WHAT IT DOES: Every eighth frame by BOOMERANG_TRAIL, a kind 9 object at this one's place in the first free of the next two slots.
  * WAITS: no.
  */
 static void kind3_trail(unsigned slot)
 {
     unsigned other;
 
-    if (++g.objects[slot].work_f != KIND3_TRAIL_EVERY)
+    if (++BOOMERANG_TRAIL(&g.objects[slot]) != KIND3_TRAIL_EVERY)
         return;
-    g.objects[slot].work_f = 0;
+    BOOMERANG_TRAIL(&g.objects[slot]) = 0;
     other = slot + 1;
     if (g.objects[other].kind != 0) {
         other++;
@@ -137,27 +152,27 @@ static void kind3_trail(unsigned slot)
 
 /*
  * @routine 01BD:794 RichterKind3Count
- * WHAT IT DOES: Counts kind 3's work_e up (emptied at $FF), its animation the byte of the table by the count's high nibble;
+ * WHAT IT DOES: Counts kind 3's BOOMERANG_COUNT up (emptied at $FF), its animation the byte of the table by the count's high nibble;
  * sound 7 every sixteenth count, or with animation $0B sound 8 every fourth.
  * WAITS: no.
  */
 static void kind3_count(unsigned slot)
 {
     Object *o = &g.objects[slot];
-    uint8_t count = o->work_e;
+    uint8_t count = BOOMERANG_COUNT(o);
 
     if (count == KIND3_COUNT_LAST) {
         object_clear(slot);
         return;
     }
-    o->work_e++;
+    BOOMERANG_COUNT(o)++;
     ANIMATION(o) = player_object_table8(POT_KIND3_ANIMATIONS, count >> 4);
     if (ANIMATION(o) == KIND3_ANIMATION_SLOW_COUNT) {
-        if ((o->work_e & 0x03) == 0)
+        if ((BOOMERANG_COUNT(o) & 0x03) == 0)
             sound_play(SOUND_KIND3_SLOW);
         return;
     }
-    if ((o->work_e & 0x0F) == 0)
+    if ((BOOMERANG_COUNT(o) & 0x0F) == 0)
         sound_play(SOUND_KIND3_FAST);
 }
 
@@ -170,25 +185,23 @@ static void kind3_count(unsigned slot)
 static void kind3_move(unsigned slot)
 {
     Object *o = &g.objects[slot];
-    uint8_t before;
-    uint16_t speed;
+    int16_t before;
 
     kind3_trail(slot);
     player_object_animation_tick(slot);
     player_object_hitbox_on(slot);
     player_object_scroll_and_move(slot);
-    if (o->vx_hi == player_object_table8(POT_KIND3_TOP_SPEEDS, o->facing_left))
+    if ((uint8_t)(o->vx >> 8) == player_object_table8(POT_KIND3_TOP_SPEEDS, o->facing_left))
         return;
-    before = o->vx_hi;
-    speed = (uint16_t)((o->vx_hi << 8 | o->vx_lo) + player_object_table16(POT_KIND3_EASES, o->facing_left));
-    player_object_set_vx(slot, speed);
-    if (((o->vx_hi ^ before) & 0x80) != 0)
+    before = o->vx;
+    o->vx = (int16_t)(before + player_object_table16(POT_KIND3_EASES, o->facing_left));
+    if ((o->vx < 0) != (before < 0))
         o->state++;
 }
 
 /*
  * @routine 01BD:6C0 RichterKind3Out
- * WHAT IT DOES: Kind 3's first leg: deflected (work_p 2), its count to $30, timer $40, X speed the byte of the table by facing
+ * WHAT IT DOES: Kind 3's first leg: deflected (HIT_RESULT 2), its count to $30, timer $40, X speed the byte of the table by facing
  * (both bytes), sound $11; then the count, and as kind3_move.
  * WAITS: no.
  */
@@ -199,10 +212,9 @@ static void kind3_out(unsigned slot)
     if (HIT_RESULT(o) == HIT_DEFLECTED) {
         uint8_t speed = player_object_table8(POT_KIND3_DEFLECT_SPEEDS, o->facing_left);
 
-        o->work_e = KIND3_OUT_COUNT;
+        BOOMERANG_COUNT(o) = KIND3_OUT_COUNT;
         o->anim_timer = KIND3_OUT_TIMER;
-        o->vx_lo = speed;
-        o->vx_hi = speed;
+        o->vx = (int16_t)(speed << 8 | speed);
         HIT_RESULT(o) = 0;
         sound_play(SOUND_ITEM_DEFLECTED);
     }
@@ -238,7 +250,7 @@ static void kind3_back(unsigned slot)
         object_clear(slot);
         return;
     }
-    if (o->x_hi == player_object_table8(POT_KIND3_EDGE_SCREENS, o->facing_left)) {
+    if (object_x_screen(o) == player_object_table8(POT_KIND3_EDGE_SCREENS, o->facing_left)) {
         object_clear(slot);
         return;
     }
@@ -269,7 +281,7 @@ static void kind3_rise(unsigned slot)
 {
     Object *o = &g.objects[slot];
 
-    o->work_e++;
+    BOOMERANG_COUNT(o)++;
     if (richter()->state == STATE_HURT) {
         object_clear(slot);
         return;
@@ -277,7 +289,7 @@ static void kind3_rise(unsigned slot)
     player_object_animation_tick(slot);
     player_object_scroll_and_move(slot);
     player_object_set_y(slot, (uint16_t)(player_object_y(PLAYER_SLOT) + KIND3_RISE_BELOW));
-    if (o->work_e == KIND3_RISE_STATE_COUNT)
+    if (BOOMERANG_COUNT(o) == KIND3_RISE_STATE_COUNT)
         player_object_next_state(slot);
 }
 
@@ -392,7 +404,7 @@ static void kind5_start(unsigned slot)
 /*
  * @routine 01BE:0DF RichterKind5Fly
  * WHAT IT DOES: Kind 5 (and kind $0C) in flight: emptied off range; while the object that tested it is not striking (hitbox 2)
- * or nothing hit it, moved with the scroll, hitbox on, work_p cleared. Hit (work_p 1): stopped, frame $3D for 6 frames, the
+ * or nothing hit it, moved with the scroll, hitbox on, HIT_RESULT cleared. Hit (HIT_RESULT 1): stopped, frame $3D for 6 frames, the
  * next state, hitbox off, or for 4 frames with it on when the hitter's is. Deflected (2): hitbox off, the bounce's X speed by
  * facing, animation $0D, Y entry 2, sound $11, state 3.
  * WAITS: no.
@@ -505,16 +517,16 @@ void player_kind12_frame(unsigned slot)
 
 /*
  * $CC33 on: kind 4 lands: sound 5, set on the floor by the depth of the tile read, stopped, frame $56 for 3 frames, the next
- * state. (Part of RichterKind4LandMarked, which sets work_d first.)
+ * state. (Part of RichterKind4LandMarked, which sets FLASK_MARKED first.)
  */
 static void kind4_land(unsigned slot, uint8_t depth)
 {
     Object *o = &g.objects[slot];
 
     sound_play(SOUND_KIND4_LAND);
-    o->y_lo = (uint8_t)(o->y_lo - depth);
+    object_set_y_low(o, (uint8_t)(object_y_low(o) - depth));
     player_object_stop(slot);
-    o->y_frac = 0;
+    o->y &= ~0xFFu;                     /* the Y fraction cleared */
     o->frame = KIND4_LAND_FRAME;
     ANIMATION_TIMER(o) = KIND4_LAND_FRAMES;
     player_object_next_state(slot);
@@ -522,12 +534,12 @@ static void kind4_land(unsigned slot, uint8_t depth)
 
 /*
  * @routine 01BE:42F RichterKind4LandMarked
- * WHAT IT DOES: Kind 4 lands on a marked floor: work_d 1, then the landing.
+ * WHAT IT DOES: Kind 4 lands on a marked floor: FLASK_MARKED 1, then the landing.
  * WAITS: no.
  */
 static void kind4_land_marked(unsigned slot, uint8_t depth)
 {
-    g.objects[slot].work_d = 1;
+    FLASK_MARKED(&g.objects[slot]) = 1;
     kind4_land(slot, depth);
 }
 
@@ -544,11 +556,11 @@ static void kind4_fall(unsigned slot)
     uint8_t found, depth = 0;
     bool feet_only;
 
-    if (o->y_hi == 1) {
+    if (object_y_screen(o) == 1) {
         object_clear(slot);
         return;
     }
-    feet_only = o->y_hi == 0xFF || (o->vy_hi & 0x80) != 0;
+    feet_only = object_y_screen(o) == 0xFF || o->vy < 0;
     if (!feet_only) {
         found = player_object_probe_below(slot, PROBE_AHEAD, &depth);
         if (found != 0) {
@@ -606,7 +618,7 @@ static void kind4_start(unsigned slot)
 /*
  * @routine 01BE:455 RichterKind4Landed
  * WHAT IT DOES: Kind 4 on the floor: hitbox and move; when its timer runs out, landed plain: animation $12, X speed entry 6 by
- * facing, its place kept in work_f to work_h (the flames' angle pair), state 4; landed marked: animation $13, the next state.
+ * facing, its place kept as its angle (the flames' angle), state 4; landed marked: animation $13, the next state.
  * WAITS: no.
  */
 static void kind4_landed(unsigned slot)
@@ -616,7 +628,7 @@ static void kind4_landed(unsigned slot)
     player_object_hit_and_move(slot);
     if (--ANIMATION_TIMER(o) != 0)
         return;
-    if (o->work_d != 0) {
+    if (FLASK_MARKED(o) != 0) {
         player_object_animation_set(slot, KIND4_ANIMATION_SPLASH);
         player_object_next_state(slot);
         return;
@@ -624,9 +636,7 @@ static void kind4_landed(unsigned slot)
     player_object_animation_set(slot, KIND4_ANIMATION_RUN);
     player_set_velocity_x_from_table(slot, KIND4_SPEED_X_RUN);
     player_negate_velocity_x_if_facing_left(slot);
-    o->work_f = o->x_lo;
-    o->work_g = o->x_hi;
-    o->work_h = o->x_frac;
+    object_set_angle(o, o->x);
     o->state = KIND4_STATE_BURN;
 }
 
@@ -657,23 +667,17 @@ static void kind4_spawn(unsigned slot)
 
     if (ANIMATION_AT(o) != KIND4_FLAME_STEP)
         return;
-    if (o->work_e == KIND4_FLAMES)
+    if (FLASK_FLAMES(o) == KIND4_FLAMES)
         return;
-    flame->work_e = (uint8_t)(o->work_e + 1);
+    FLASK_FLAMES(flame) = (uint8_t)(FLASK_FLAMES(o) + 1);
     flame->sprite_flip = o->sprite_flip;
     flame->facing_left = o->facing_left;
-    flame->x_lo = o->work_f;
-    flame->work_f = o->work_f;
-    flame->x_hi = o->work_g;
-    flame->work_g = o->work_g;
-    flame->x_frac = o->x_frac;
-    flame->work_h = o->x_frac;
-    flame->y_lo = o->y_lo;
-    flame->y_hi = o->y_hi;
-    flame->vx_hi = o->vx_hi;
-    flame->vx_lo = o->vx_lo;
-    flame->vy_hi = o->vy_hi;
-    flame->vy_lo = o->vy_lo;
+    /* its place and its angle are both the angle's upper two bytes it kept when it landed, and the fraction of its X now */
+    flame->x = (object_angle(o) & ~0xFFu) | (o->x & 0xFFu);
+    object_set_angle(flame, flame->x);
+    object_set_px_y(flame, object_px_y(o));
+    flame->vx = o->vx;
+    flame->vy = o->vy;
     flame->sprite_set = o->sprite_set;
     HIT_KIND(flame) = HIT_KIND(o);
     player_object_animation_set(flame_slot, KIND4_ANIMATION_RUN);
@@ -738,7 +742,7 @@ static void kind4_drop(unsigned slot)
         return;
     }
     player_move_object_up_by_signed(slot, depth);
-    o->y_frac = 0;
+    o->y &= ~0xFFu;                     /* the Y fraction cleared */
     player_object_stop_y(slot);
     o->state--;
 }

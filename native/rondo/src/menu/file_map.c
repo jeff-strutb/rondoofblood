@@ -82,10 +82,10 @@ static void place_map_marks(void)
         object_clear(mark);
         g.objects[mark].sprite_set = PICTURE_SET_MAP;
         g.objects[shadow].sprite_set = PICTURE_SET_MAP;
-        g.objects[mark].x_lo = file_menu_map_x(k);
-        g.objects[shadow].x_lo = file_menu_map_x(k);
-        g.objects[mark].y_lo = file_menu_map_y(k);
-        g.objects[shadow].y_lo = file_menu_map_y(k);
+        object_set_x_low(&g.objects[mark], file_menu_map_x(k));     /* the mark is cleared; the shadow is not, its screens stay */
+        object_set_x_low(&g.objects[shadow], file_menu_map_x(k));
+        object_set_y_low(&g.objects[mark], file_menu_map_y(k));
+        object_set_y_low(&g.objects[shadow], file_menu_map_y(k));
         if (menu_slot_cleared(k))
             g.objects[mark].frame = MARK_FRAME_OPEN;
     }
@@ -147,8 +147,8 @@ static void place_map_path(void)
     if (path == 0)
         return;
     g.objects[PATH_OBJECT].start_arg = (uint8_t)path;
-    g.objects[PATH_OBJECT].x_lo = file_menu_map_path_x(position);
-    g.objects[PATH_OBJECT].y_lo = file_menu_map_path_y(position);
+    object_set_x_low(&g.objects[PATH_OBJECT], file_menu_map_path_x(position));      /* a cleared object */
+    object_set_y_low(&g.objects[PATH_OBJECT], file_menu_map_path_y(position));
     g.objects[PATH_OBJECT].sprite_set = PICTURE_SET_MAP;
 }
 
@@ -163,8 +163,8 @@ static void move_map_cursor(void)
 
     (void)object_step_frames(0, file_menu_map_cursor_list());
     wave = scale_by_sine((uint8_t)(g.frame_tick << 2), CURSOR_WAVE_VALUE);
-    g.objects[0].y_lo = (uint8_t)(file_menu_map_y(position) + ((wave >> 8) & 0xFF));
-    g.objects[0].x_lo = file_menu_map_x(position);
+    object_set_y_low(&g.objects[0], (uint8_t)(file_menu_map_y(position) + ((wave >> 8) & 0xFF)));
+    object_set_x_low(&g.objects[0], file_menu_map_x(position));
 }
 
 /*
@@ -359,8 +359,8 @@ WaitRun file_map_leave_draw(void)
     menu_place_object_list((slot_bytes(slot)[0] & 0x01) ? OBJECTS_SLOT_DATA : OBJECTS_SLOT_NEW);
     menu_slot_pictures(slot);
     for (unsigned object = SHIFT_FIRST_OBJECT; object < SHIFT_END_OBJECT; object++)
-        g.objects[object].x_hi--;
-    g.scroll_x_hi[0]++;
+        object_set_px_x(&g.objects[object], (uint16_t)(object_px_x(&g.objects[object]) - 0x100));    /* the screen byte down one */
+    g.scroll_x[0] = scroll_with_high(g.scroll_x[0], (uint8_t)(scroll_high(g.scroll_x[0]) + 1));
     menu_set_page(PAGE_SLOT_PANEL);
     return WAIT_DONE;
 }

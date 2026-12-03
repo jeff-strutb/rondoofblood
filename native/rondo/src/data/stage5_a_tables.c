@@ -2,6 +2,7 @@
  * stage5_a_tables.c: the tables of zStage 5's first piece of objects (stage5_a_tables.h), at the addresses the original's code read
  * them at, in the objects' overlay.
  */
+#include "data/data_internal.h"
 #include "data/object_tables.h"
 #include "data/stage5_a_tables.h"
 
@@ -51,19 +52,24 @@ uint16_t stage5_banner_text(uint8_t row)
     return word_at(BANNER_TEXTS + row);
 }
 
-uint8_t stage5_text_byte(uint16_t address)
+uint16_t stage5_text_code(uint16_t place)
 {
-    return byte_at(address);
+    return (uint16_t)(byte_at(place) << 8 | byte_at(place + 1u));
 }
 
-uint16_t stage5_glyph_place(uint8_t row)
+uint16_t stage5_text_next(uint16_t place)
 {
-    return word_at(GLYPH_PLACES + row);
+    return (uint16_t)(place + 2u);
 }
 
-uint16_t stage5_column_place(uint8_t row)
+TileWord stage5_glyph_place(uint8_t row)
 {
-    return word_at(COLUMN_PLACES + row);
+    return tile_word_of(word_at(GLYPH_PLACES + row));
+}
+
+MapPlace stage5_column_place(uint8_t row)
+{
+    return map_place_of(word_at(COLUMN_PLACES + row), SCREEN_MAP_COLUMNS);
 }
 
 uint8_t stage5_stone_x_offset(uint8_t stone)
@@ -81,14 +87,14 @@ uint8_t stage5_stone_speed(uint8_t stone)
     return byte_at(STONE_SPEEDS + stone);
 }
 
-uint16_t stage5_wave_destination(uint8_t index)
+TileWord stage5_wave_destination(uint8_t index)
 {
-    return word_at(WAVE_DESTINATIONS + index);
+    return tile_word_of(word_at(WAVE_DESTINATIONS + index));
 }
 
-uint16_t stage5_wave_source(uint8_t phase, uint8_t run)
+TileWord stage5_wave_source(uint8_t phase, uint8_t run)
 {
-    return word_at(word_at(WAVE_SOURCES + 2u * (phase & 0x07u)) + 2u * run);
+    return tile_word_of(word_at(word_at(WAVE_SOURCES + 2u * (phase & 0x07u)) + 2u * run));
 }
 
 uint8_t stage5_carry_time(uint8_t row)

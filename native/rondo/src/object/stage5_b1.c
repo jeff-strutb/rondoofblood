@@ -4,13 +4,14 @@
  * counting object that bursts into six pieces when hit, and its states). What their states and substates call, and the
  * routines of the same sector that other files of the stage own, are declared in stage5_b1.h under "wanted".
  *
- * The kinds' own bytes: work_d the piece's wait or the count it carries, work_e its pick, work_f the parent's slot, work_h the
- * kind $2A's frame count (the record's fall_lo), work_i the count or pick, work_j the thrown piece's side, work_k the facing kept.
+ * The kinds' own bytes are named in object/stage5_views.h.
  */
 #include "audio/audio.h"
 #include "data/stage5_b1_tables.h"
 #include "object/object.h"
 #include "object/stage5_b1.h"
+#include "object/stage5_b2.h"
+#include "object/stage5_views.h"
 
 #define MARK_WIDTH 0x14u                /* the contact box kind $26 tests the player against, as ContactWithPlayer takes it */
 #define MARK_HEIGHT 0x20u
@@ -22,23 +23,12 @@
 #define SOUND_BURST 0x93u
 #define STATE_BURST 6u                  /* the state kind $2A goes to when hit */
 #define HEIGHT_DOWN_SHIFT 4u            /* start_arg sixteenths down */
+#define PAGE 0x100u                     /* a pixel position of this or more is off the first screen */
 
 static void restart_animation(Object *o)
 {
     o->anim_step = 0;
     o->anim_timer = 0;
-}
-
-/* @routine 093D:016 HalveVelocity093D (B2's): both speeds halved, their signs kept; here for SpringAway093C alone. */
-static void halve_velocity(Object *o)
-{
-    unsigned carry = (o->vx_hi & 0x01u) ? 0x80u : 0u;
-
-    o->vx_hi = (uint8_t)((o->vx_hi >> 1) | (o->vx_hi & 0x80u));
-    o->vx_lo = (uint8_t)((o->vx_lo >> 1) | carry);
-    carry = (o->vy_hi & 0x01u) ? 0x80u : 0u;
-    o->vy_hi = (uint8_t)((o->vy_hi >> 1) | (o->vy_hi & 0x80u));
-    o->vy_lo = (uint8_t)((o->vy_lo >> 1) | carry);
 }
 
 /* ---- kind $26 ---- */
@@ -53,44 +43,35 @@ static void probe_from_below(unsigned slot)
 {
     Object *o = &g.objects[slot];
     uint16_t down;
-    uint16_t place;
 
-    if (o->state == 0 || o->y_hi != 0)
+    if (o->state == 0 || object_px_y(o) >= PAGE)
         return;
     down = (uint8_t)(o->start_arg << HEIGHT_DOWN_SHIFT);
-    place = (uint16_t)(o->y_hi << 8 | o->y_lo);
-    place = (uint16_t)(place + down);
-    o->y_hi = (uint8_t)(place >> 8);
-    o->y_lo = (uint8_t)place;
+    object_set_px_y(o, (uint16_t)(object_px_y(o) + down));      /* the probe asks the floor at the place below */
     object_apply_velocity_y(slot);
     object_apply_gravity(slot);
-    if (object_probe_terrain(PROBE_REQUEST_FLOOR_LIFT, slot, PROBE_HEIGHT, PROBE_LOOK_PLAIN) & PROBE_FLOOR) {
-        o->vy_hi = 0;
-        o->vy_lo = 0;
-    }
-    place = (uint16_t)(o->y_hi << 8 | o->y_lo);
-    place = (uint16_t)(place - down);
-    o->y_hi = (uint8_t)(place >> 8);
-    o->y_lo = (uint8_t)place;
+    if (object_probe_terrain(PROBE_REQUEST_FLOOR_LIFT, slot, PROBE_HEIGHT, PROBE_LOOK_PLAIN) & PROBE_FLOOR)
+        o->vy = 0;
+    object_set_px_y(o, (uint16_t)(object_px_y(o) - down));
 }
 
 /*
  * @routine 093C:385 State1ByWorkJ093C
- * WHAT IT DOES: State 1 with frame 1, or frame 4 when work_j is not 0.
+ * WHAT IT DOES: State 1 with frame 1, or frame 4 when the side pick is not 0.
  * WAITS: no.
  */
-static void state_1_by_work_j(Object *o)
+static void state_1_by_side(Object *o)
 {
     o->state = 0x01;
     o->frame = 0x01;
-    if (o->work_j != 0)
+    if (GROUP_SIDE(o) != 0)
         o->frame = 0x04;
 }
 
 /*
  * @routine 093C:2F3 TossObjectByCount093C
- * WHAT IT DOES: In a free slot from $30 starts the kind the table gives for work_i (none free: state 1 by work_j), carrying the
- * count, the facing and its own slot, and thrown left at -8 or, with work_j, at -18 facing the other way; goes to the next
+ * WHAT IT DOES: In a free slot from $30 starts the kind the table gives for its phase (none free: state 1 by the side pick), carrying the
+ * count, the facing and its own slot, and thrown left at -8 or, with the side pick, at -18 facing the other way; goes to the next
  * substate.
  * WAITS: no.
  */
@@ -101,18 +82,18 @@ static void toss_object_by_count(unsigned slot)
     Object *piece;
 
     if (found < 0) {
-        state_1_by_work_j(o);
+        state_1_by_side(o);
         return;
     }
     piece = &g.objects[found];
-    object_start_at_place(stage5_toss_kind(o->work_i), slot, (unsigned)found);
-    piece->work_d = o->work_i;
+    object_start_at_place(stage5_toss_kind(GROUP_PHASE(o)), slot, (unsigned)found);
+    TOSSED_COUNT(piece) = GROUP_PHASE(o);
     piece->facing_left = o->facing_left;
-    piece->work_f = (uint8_t)slot;
-    if (o->work_j == 0) {
-        piece->vx_hi = 0xF8;
+    PARENT_SLOT(piece) = (uint8_t)slot;
+    if (GROUP_SIDE(o) == 0) {
+        object_set_vx_high(piece, 0xF8);      /* the fraction stays as the slot had it */
     } else {
-        piece->vx_hi = 0xEE;
+        object_set_vx_high(piece, 0xEE);
         piece->facing_left ^= 0x01u;
     }
     o->substate++;
@@ -202,10 +183,10 @@ static void scatter_six(unsigned slot)
             return;
         to = &g.objects[found];
         object_start_at_place(PIECE_KIND, slot, (unsigned)found);
-        to->work_d = stage5_scatter_byte(piece, 0);
-        to->work_e = stage5_scatter_byte(piece, 1);
-        to->vx_hi = stage5_scatter_byte(piece, 2);
-        to->vy_hi = stage5_scatter_byte(piece, 3);
+        ORBIT_WAIT(to) = stage5_scatter_byte(piece, 0);
+        ORBIT_COUNT(to) = stage5_scatter_byte(piece, 1);
+        object_set_vx_high(to, stage5_scatter_byte(piece, 2));       /* the fractions stay as the slot had them */
+        object_set_vy_high(to, stage5_scatter_byte(piece, 3));
     }
 }
 
@@ -229,8 +210,8 @@ static void burst_when_hit(unsigned slot)
 
 /*
  * @routine 093C:781 SpringAway093C
- * WHAT IT DOES: As the stage 4 bat's spring away with this stage's speeds: keeps the facing in work_k, picks a row from the
- * distance to the player (work_i), takes its speeds, turns both back, halves them, waits $0C, restarts the animation and goes to the
+ * WHAT IT DOES: As the stage 4 bat's spring away with this stage's speeds: keeps the facing, picks a row from the
+ * distance to the player, takes its speeds, turns both back, halves them, waits $0C, restarts the animation and goes to the
  * next substate.
  * WAITS: no.
  */
@@ -238,13 +219,13 @@ static void spring_away(unsigned slot)
 {
     Object *o = &g.objects[slot];
 
-    o->work_k = o->facing_left;
-    o->work_i = (uint8_t)(object_player_distance_sum(slot, false) & 0x0Fu);
+    COUNTER_FACING(o) = o->facing_left;
+    COUNTER_ROW(o) = (uint8_t)(object_player_distance_sum(slot, false) & 0x0Fu);
     stage5_pick_speed_and_turn_c(slot);
     object_negate_velocity_x(slot);
     object_negate_velocity_y(slot);
-    halve_velocity(o);
-    o->work_d = 0x0C;
+    object_halve_velocity(&g.objects[slot]);
+    COUNTER_WAIT(o) = 0x0C;
     restart_animation(o);
     o->substate++;
 }
@@ -268,7 +249,7 @@ static void by_substate_state_4(unsigned slot)
 
 /*
  * @routine 093C:612 CountHitThenByState093C
- * WHAT IT DOES: Counts work_h, bursts when hit and goes to the state's handler (the table at $BE2A): 0 loads the record, 1 starts
+ * WHAT IT DOES: Counts the frames, bursts when hit and goes to the state's handler (the table at $BE2A): 0 loads the record, 1 starts
  * the charge when the player is near, 2 picks the state by the player's distance, 3 turns on a random beat, 4 goes by its substates,
  * 5 waits to state 2, 6 becomes the $9C kind at the list's end.
  * WAITS: no.
@@ -277,7 +258,7 @@ void stage5_kind_2a(unsigned slot)
 {
     Object *o = &g.objects[slot];
 
-    o->work_h++;
+    FRAME_COUNT(o)++;
     burst_when_hit(slot);
     switch (o->state) {
     case 0: (void)object_load_record(slot); break;

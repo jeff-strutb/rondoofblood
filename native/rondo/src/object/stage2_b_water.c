@@ -1,7 +1,7 @@
 /*
  * stage2_b_water.c: stage 2's water (kind $34, the record's src/rondo/object/stage02_objects_d.c, 051D:4C6 to 051D:5C8): the
- * object that flickers the water's colours with two palette scripts and, each frame, writes the water's moving tiles into video
- * memory from the tile rows kept in bank $14 above the first RAM bank.
+ * object that flickers the water's colours with two palette scripts and, each frame, writes the water's moving tiles into the
+ * pattern store from the tile rows kept in bank $14 above the first RAM bank.
  */
 #include "data/stage2_b_tables.h"
 #include "math/math.h"
@@ -12,20 +12,22 @@
 #define SCRIPT_SLOT_COLOURS 8u          /* the palette scripts start in slots 8 and 9 */
 #define SCRIPT_KIND_PALETTE 4u
 #define SCRIPT_MARK 0x80u
-#define WATER_VRAM 0x1800u              /* the water's tiles: rows of eight words from here, 16 words apart */
-#define WATER_MERGE_VRAM 0x18A0u        /* the second set, written over the low bytes only */
+#define WATER_FIRST_TILE 0x180u         /* the water's tiles: a row of eight words (a tile's first half) in each tile from here */
+#define WATER_MERGE_FIRST_TILE 0x18Au   /* the second set, written over the low bytes only */
 #define ROW_WORDS 8u                    /* a row is eight words, 16 bytes of the tile rows */
-#define ROW_STEP 16u                    /* and its place in video memory steps 16 words */
 #define PLAIN_ROWS 10u                  /* rows 0 to 9 are copied; the first eight come from different rows, the last two repeat the first two */
 #define MERGED_ROWS 5u
-#define WAVE_PAGE 0x80u                 /* the water's tile rows lie from $8000 of their bank */
-#define MERGE_PAGE 0x90u                /* and the merged ones from $9000 */
 #define SCROLL_ENTRY_WATER 6u           /* the scroll entry whose movement stirs the waves */
 #define SCROLL_ENTRY_CAMERA 4u          /* the scroll entry the object keeps its place from */
 
+/* The water object's own state: the camera entry's X low byte of the frame before (the wave place is picked from it). */
+typedef OBJECT_OWN_VIEW { uint8_t camera_x; } Water;
+OBJECT_OWN_FITS(Water);
+#define WATER_CAMERA_X(o) (OBJECT_OWN(Water, o)->camera_x)
+
 /*
  * @routine 051D:56B CopyEightWordsToVram051B
- * WHAT IT DOES: Copies the eight words at `source` to video memory $1800 plus 16 times `row`.
+ * WHAT IT DOES: Copies the eight words at `source` to the first eight words of tile $180 plus `row`.
  * WAITS: no.
  */
 static void copy_eight_words(unsigned row, const uint8_t *source)
@@ -34,51 +36,47 @@ static void copy_eight_words(unsigned row, const uint8_t *source)
 
     for (unsigned i = 0; i < ROW_WORDS; i++)
         words[i] = (uint16_t)(source[2 * i] | source[2 * i + 1] << 8);
-    vram_write((uint16_t)(WATER_VRAM + row * ROW_STEP), words, ROW_WORDS);
+    tile_words_put(WATER_FIRST_TILE + row, 0, words, ROW_WORDS);
 }
 
 /*
  * @routine 051D:58F MergeEightWordsToVram051B
- * WHAT IT DOES: Writes the low bytes of the eight words at `source` (every second byte of its sixteen) over video memory $18A0
- * plus 16 times `row`, each word keeping the high byte it had.
+ * WHAT IT DOES: Writes the low bytes of the eight words at `source` (every second byte of its sixteen) over the first eight
+ * words of tile $18A plus `row`, each word keeping the high byte it had.
  * WAITS: no.
  */
 static void merge_eight_words(unsigned row, const uint8_t *source)
 {
     uint16_t words[ROW_WORDS];
-    uint16_t address = (uint16_t)(WATER_MERGE_VRAM + row * ROW_STEP);
+    unsigned tile = WATER_MERGE_FIRST_TILE + row;
 
     for (unsigned i = 0; i < ROW_WORDS; i++)
-        words[i] = (uint16_t)((vram_read((uint16_t)(address + i)) & 0xFF00u) | source[2 * i]);
-    vram_write(address, words, ROW_WORDS);
+        words[i] = (uint16_t)((tile_word(tile, i) & 0xFF00u) | source[2 * i]);
+    tile_words_put(tile, 0, words, ROW_WORDS);
 }
 
 /*
  * @routine 051D:4F5 DrawWaterTiles051B
- * WHAT IT DOES: Picks a wave place from the camera's movement and draws the water's tiles into video memory: eight and two of the
+ * WHAT IT DOES: Picks a wave place from the camera's movement and draws the water's tiles: eight and two of the
  * moving rows, then five merged rows.
  * WAITS: no.
  */
 static void draw_water_tiles(unsigned slot)
 {
     Object *o = &g.objects[slot];
-    uint8_t level = o->work_d;
+    uint8_t level = WATER_CAMERA_X(o);
     uint8_t wave;
 
-    if (g.step_x_lo[SCROLL_ENTRY_WATER] != g.step_x_hi[SCROLL_ENTRY_WATER])
+    if (step_low(g.step_x[SCROLL_ENTRY_WATER]) != step_high(g.step_x[SCROLL_ENTRY_WATER]))
         level = (uint8_t)((next_random(g.random) & 0x03u) + level);
     wave = (uint8_t)(((level >> 1) & 0x0Fu) ^ 0x0Fu);
     /* CopyScrollToTimer (051D:4E8): the object's timer takes the camera entry's X low byte for the next frame */
-    o->work_d = g.scroll_x_lo[SCROLL_ENTRY_CAMERA];
+    WATER_CAMERA_X(o) = scroll_low(g.scroll_x[SCROLL_ENTRY_CAMERA]);
     for (unsigned row = 0; row < PLAIN_ROWS; row++) {
-        uint16_t at = (uint16_t)((WAVE_PAGE + wave) << 8 | (uint8_t)((row & 0x07u) << 5));
-
-        copy_eight_words(row, water_tiles(at));
+        copy_eight_words(row, water_wave_row(wave, row));
     }
     for (unsigned row = 0; row < MERGED_ROWS; row++) {
-        uint16_t at = (uint16_t)(MERGE_PAGE << 8 | (uint8_t)((wave & 0x03u) << 5));
-
-        merge_eight_words(row, water_tiles(at));
+        merge_eight_words(row, water_merge_row(wave));
     }
 }
 
@@ -95,7 +93,7 @@ void stage2_kind_34(unsigned slot)
     script_slot_start(SCRIPT_SLOT_COLOURS, SCRIPT_KIND_PALETTE, script);
     script_slot_start(SCRIPT_SLOT_COLOURS + 1, SCRIPT_KIND_PALETTE, (uint8_t)(script + 1));
     if (object_load_if_new(slot)) {
-        g.objects[slot].work_d = g.scroll_x_lo[SCROLL_ENTRY_CAMERA];
+        WATER_CAMERA_X(&g.objects[slot]) = scroll_low(g.scroll_x[SCROLL_ENTRY_CAMERA]);
         return;
     }
     draw_water_tiles(slot);

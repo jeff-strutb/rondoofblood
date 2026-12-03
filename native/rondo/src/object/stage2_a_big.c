@@ -8,6 +8,7 @@
 #include "object/object.h"
 #include "object/stage2.h"
 #include "object/stage2_a.h"
+#include "object/stage2_b.h"
 #include "system/pad.h"
 
 #define HEIGHT_PROBE 4u
@@ -15,6 +16,17 @@
 #define SLOT_END_FREE 0x40u
 #define STATE_BURST 0x0Bu               /* the state a hit sends it to */
 #define PLAYER_STATE_SLIDING 0x03u      /* the player's state it watches for */
+
+/* Kind $4E's own state. */
+typedef OBJECT_OWN_VIEW {
+    uint8_t clock;                      /* frames it has run, counted up (wraps) */
+    uint8_t piece_place;                /* the place in the tables of the move it is making: its speed's row, even, by the player's side */
+    uint8_t charge_count;               /* frames to wait out before it moves again */
+} BigOne;
+OBJECT_OWN_FITS(BigOne);
+#define BIG_CLOCK(o) (OBJECT_OWN(BigOne, o)->clock)
+#define PIECE_PLACE(o) (OBJECT_OWN(BigOne, o)->piece_place)
+#define CHARGE_COUNT(o) (OBJECT_OWN(BigOne, o)->charge_count)
 
 static void reset_animation(Object *o)
 {
@@ -24,7 +36,7 @@ static void reset_animation(Object *o)
 
 /*
  * @routine 051D:171 SetHitBoxByFrameTable051B
- * WHAT IT DOES: The hit box and work_c and work_b from the tables, by the row the frame less $29 names.
+ * WHAT IT DOES: The hit box and the record's first two bytes (touch_hit and touch_value) from the tables, by the row the frame less $29 names.
  * WAITS: no.
  */
 static void set_hitbox_by_frame_table(Object *o)
@@ -35,8 +47,8 @@ static void set_hitbox_by_frame_table(Object *o)
     o->hitbox_dy = stage2_a_bytes(S2A_BOX_DY)[row];
     o->hitbox_half_w = stage2_a_bytes(S2A_BOX_HALF_W)[row];
     o->hitbox_half_h = stage2_a_bytes(S2A_BOX_HALF_H)[row];
-    o->work_c = stage2_a_bytes(S2A_BOX_WORK_C)[row];
-    o->work_b = stage2_a_bytes(S2A_BOX_WORK_B)[row];
+    o->touch_hit = stage2_a_bytes(S2A_BOX_WORK_C)[row];
+    o->touch_value = stage2_a_bytes(S2A_BOX_WORK_B)[row];
 }
 
 /*
@@ -54,23 +66,22 @@ static FrameStep step_list_by_number(unsigned slot, unsigned number)
 
 /*
  * @routine 051D:0A3 SpeedByPlayerSide051B
- * WHAT IT DOES: Faces the player and takes the X speed the table holds for the facing and work_e (the piece place).
+ * WHAT IT DOES: Faces the player and takes the X speed the table holds for the facing and PIECE_PLACE.
  * WAITS: no.
  */
 static void speed_by_player_side(unsigned slot, Object *o)
 {
     unsigned side = object_side_of_player(slot) & 0x01u;
-    unsigned row = (uint8_t)((side ^ o->work_e) << 1);
+    unsigned row = (uint8_t)((side ^ PIECE_PLACE(o)) << 1);
 
     o->facing_left = (uint8_t)side;
-    o->vx_hi = stage2_a_bytes(S2A_PLAYER_SIDE_SPEEDS)[row + 1u];
-    o->vx_lo = stage2_a_bytes(S2A_PLAYER_SIDE_SPEEDS)[row];
+    o->vx = (int16_t)object_table_word(stage2_a_bytes(S2A_PLAYER_SIDE_SPEEDS) + row);
 }
 
-/* The states a move starts: a count in work_e, the speed by the player's side, the state, and its animation from the start. */
+/* The states a move starts: the piece place, the speed by the player's side, the state, and its animation from the start. */
 static void start_state(unsigned slot, Object *o, uint8_t place, uint8_t state)
 {
-    o->work_e = place;
+    PIECE_PLACE(o) = place;
     speed_by_player_side(slot, o);
     o->state = state;
     o->substate = 0;
@@ -92,10 +103,10 @@ static void start_state_8(unsigned slot, Object *o)
 /* @routine 051C:765 StartState7_051B: piece place 4, state 7 rising at -4. */
 static void start_state_7(unsigned slot, Object *o)
 {
-    o->work_e = 4;
+    PIECE_PLACE(o) = 4;
     speed_by_player_side(slot, o);
     o->state = 7;
-    o->vy_hi = 0xFC;
+    object_set_vy_high(o, 0xFC);       /* the Y speed's fraction stays */
     o->substate = 0;
     reset_animation(o);
 }
@@ -103,17 +114,17 @@ static void start_state_7(unsigned slot, Object *o)
 /* @routine 051C:792 StartState6_051B: piece place 2, state 6 rising at -6. */
 static void start_state_6(unsigned slot, Object *o)
 {
-    o->work_e = 2;
+    PIECE_PLACE(o) = 2;
     speed_by_player_side(slot, o);
     o->state = 6;
-    o->vy_hi = 0xFA;
+    object_set_vy_high(o, 0xFA);       /* the Y speed's fraction stays */
     o->substate = 0;
     reset_animation(o);
 }
 
 /*
  * @routine 051D:08D PlayerHeadingToObject051B
- * WHAT IT DOES: Not moving (both bytes of its X speed zero): false. Else true, and `differs` is bit 0 of the sign of its X speed
+ * WHAT IT DOES: Not moving (its X speed zero): false. Else true, and `differs` is bit 0 of the sign of its X speed
  * against the object's facing.
  * WAITS: no.
  */
@@ -121,11 +132,11 @@ static bool player_heading(const Object *o, unsigned *differs)
 {
     const Object *player = &g.objects[0];
 
-    if ((player->vx_lo | player->vx_hi) == 0) {
+    if (player->vx == 0) {
         *differs = 0;
         return false;
     }
-    *differs = (unsigned)(((player->vx_hi >> 7) ^ o->facing_left) & 0x01u);
+    *differs = (unsigned)(((player->vx < 0 ? 1u : 0u) ^ o->facing_left) & 0x01u);
     return true;
 }
 
@@ -137,12 +148,8 @@ static bool player_heading(const Object *o, unsigned *differs)
 static void slow_by_facing(Object *o)
 {
     unsigned row = (unsigned)(o->facing_left & 0x01u) << 1;
-    unsigned step_lo = stage2_a_bytes(S2A_SLOW_STEPS)[row];
-    unsigned step_hi = stage2_a_bytes(S2A_SLOW_STEPS)[row + 1u];
-    unsigned borrow = o->vx_lo < step_lo ? 1u : 0u;
 
-    o->vx_lo = (uint8_t)(o->vx_lo - step_lo);
-    o->vx_hi = (uint8_t)(o->vx_hi - step_hi - borrow);
+    o->vx = (int16_t)((uint16_t)o->vx - object_table_word(stage2_a_bytes(S2A_SLOW_STEPS) + row));
 }
 
 /*
@@ -156,9 +163,8 @@ static void choose_attack_by_player(unsigned slot, Object *o)
     unsigned differs;
 
     if (object_distance_x(slot).distance < 0x28) {
-        o->work_e = 0;
-        o->vx_hi = 0;
-        o->vx_lo = 0;
+        PIECE_PLACE(o) = 0;
+        o->vx = 0;
         o->state = 3;
         o->substate = 0;
         reset_animation(o);
@@ -170,10 +176,9 @@ static void choose_attack_by_player(unsigned slot, Object *o)
     }
     if (!player_heading(o, &differs) || differs != 0)
         return;
-    o->work_e = 0;
-    o->vx_hi = 0;
-    o->vx_lo = 0;
-    o->work_f = 0x40;
+    PIECE_PLACE(o) = 0;
+    o->vx = 0;
+    CHARGE_COUNT(o) = 0x40;
     o->frame = 0x32;
     set_hitbox_by_frame_table(o);
     o->state = 5;
@@ -215,7 +220,7 @@ static void state_2(unsigned slot, Object *o)
         if (step == FRAME_LIST_ENDED) {
             o->substate++;
             if (o->substate == 2) {
-                o->work_e++;
+                PIECE_PLACE(o)++;
                 speed_by_player_side(slot, o);
             }
         }
@@ -228,7 +233,7 @@ static void state_2(unsigned slot, Object *o)
         }
         if (step == FRAME_LIST_ENDED) {
             o->substate = 0;
-            o->work_e = 0;
+            PIECE_PLACE(o) = 0;
             speed_by_player_side(slot, o);
         }
         move_land_then_look_or_jump(slot, o);
@@ -239,7 +244,7 @@ static void state_2(unsigned slot, Object *o)
  * @routine 051C:781 WaitWhileCharged051B
  * @routine 051C:7AE ReloadWaitThenNext051B
  * @routine 051C:7B7 CountThenState2_051B
- * WHAT IT DOES: Substate 0: while the player moves toward it, counts work_f out and backs off at zero; otherwise reloads the count
+ * WHAT IT DOES: Substate 0: while the player moves toward it, counts CHARGE_COUNT out and backs off at zero; otherwise reloads the count
  * ($50) and goes on. Substate 1 counts down and goes to state 2.
  * WAITS: no.
  */
@@ -248,16 +253,16 @@ static void wait_while_charged(unsigned slot, Object *o)
     unsigned differs;
 
     if (o->substate != 0) {
-        if (--o->work_f == 0)
+        if (--CHARGE_COUNT(o) == 0)
             start_state_2(slot, o);
         return;
     }
     if (!player_heading(o, &differs) || differs != 0) {
-        o->work_f = 0x50;
+        CHARGE_COUNT(o) = 0x50;
         o->substate++;
         return;
     }
-    if (--o->work_f != 0)
+    if (--CHARGE_COUNT(o) != 0)
         return;
     start_state_6(slot, o);
 }
@@ -344,7 +349,7 @@ static void face_off(unsigned slot, Object *o)
     } else {
         slow_by_facing(o);
         if ((object_side_of_player(slot) & 0x01u) != o->facing_left && g.objects[0].state == PLAYER_STATE_SLIDING) {
-            o->work_e = 0x0B;
+            PIECE_PLACE(o) = 0x0B;
             speed_by_player_side(slot, o);
             o->state = 0x0A;
             o->facing_left ^= 0x01;
@@ -391,11 +396,9 @@ static void burst_into_two_pieces(unsigned slot, Object *o)
         p = &g.objects[to];
         p->facing_left = o->facing_left;
         p->start_arg = table[piece];
-        p->work_d = table[2u + piece];
-        p->vx_hi = table[4u + piece];
-        p->vx_lo = table[6u + piece];
-        p->vy_hi = table[8u + piece];
-        p->vy_lo = table[10u + piece];
+        RUBBLE_COUNT(p) = table[2u + piece];
+        p->vx = (int16_t)(table[4u + piece] << 8 | table[6u + piece]);
+        p->vy = (int16_t)(table[8u + piece] << 8 | table[10u + piece]);
     }
     object_clear(slot);
 }
@@ -420,7 +423,7 @@ static void state_4(unsigned slot, Object *o)
         o->substate++;
         break;
     case 1:
-        if (o->x_hi != 0 || (uint8_t)(o->x_lo >> 4) >= (uint8_t)(o->start_arg & 0x0Fu))
+        if (object_px_x(o) >= 0x100 || (uint8_t)(object_x_low(o) >> 4) >= (uint8_t)(o->start_arg & 0x0Fu))
             break;
         draw_tile_script((uint8_t)(((o->start_arg & 0x70u) >> 4) + 1u), 0);
         object_clear(slot + 1u);
@@ -430,9 +433,8 @@ static void state_4(unsigned slot, Object *o)
         o->hitbox_on = 0x02;
         o->loop_flags |= 0x40;
         row = (unsigned)(object_side_of_player(slot) & 0x01u) << 1;
-        o->vx_lo = stage2_a_bytes(S2A_LEAP_SPEEDS)[row];
-        o->vx_hi = stage2_a_bytes(S2A_LEAP_SPEEDS)[row + 1u];
-        o->vy_hi = 0xFC;
+        o->vx = (int16_t)object_table_word(stage2_a_bytes(S2A_LEAP_SPEEDS) + row);
+        object_set_vy_high(o, 0xFC);   /* the Y speed's fraction stays */
         o->substate++;
         break;
     case 2:
@@ -448,7 +450,7 @@ static void state_4(unsigned slot, Object *o)
  * @routine 051C:59E CountHitThenByState051BBD9E
  * @routine 051C:5CE State11WhenHit051BBDCE
  * @routine 051C:636 LoadThenByStartArgSign051B
- * WHAT IT DOES: Counts work_d up, sends a hit object (under state $0B) to state $0B, and runs the handler of its state: 0 loads the
+ * WHAT IT DOES: Counts BIG_CLOCK up, sends a hit object (under state $0B) to state $0B, and runs the handler of its state: 0 loads the
  * record (a negative start argument makes it a piece of the scene: no hit box, state 4), 2 walks, 3 stands, 4 the scene, 5
  * decides, 6 and 7 jump, 8 lands slowing, 9 faces off, 10 slows and lands, 11 bursts.
  * WAITS: no.
@@ -457,7 +459,7 @@ void stage2_kind_4e(unsigned slot)
 {
     Object *o = &g.objects[slot];
 
-    o->work_d++;
+    BIG_CLOCK(o)++;
     if (o->state < STATE_BURST && (o->hit_status & 0x80) != 0) {
         o->state = STATE_BURST;
         o->substate = 0;

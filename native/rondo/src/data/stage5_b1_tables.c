@@ -2,6 +2,7 @@
  * stage5_b1_tables.c: the tables of zStage 5's objects of the first part of stage05_objects_b (stage5_b1_tables.h), at the
  * addresses the original's code read them at, in the objects' overlay.
  */
+#include "data/data_internal.h"
 #include "data/object_tables.h"
 #include "data/stage5_b1_tables.h"
 

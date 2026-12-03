@@ -8,6 +8,7 @@
 #define RONDO_STAGE4_S4_H
 
 #include "object/object.h"
+#include "object/stage4.h"
 
 void stage4_kind_32(unsigned slot);     /* @routine 07E0:0AE FlickeringTorch07E0 */
 void stage4_kind_38(unsigned slot);     /* @routine 07DF:36D StandWithBox07DF */

@@ -11,6 +11,8 @@
 
 #include <stdint.h>
 
+#include "data/video_tables.h"
+
 #define AFTER_58 0x58
 #define AFTER_5A 0x5A
 
@@ -35,7 +37,7 @@ uint8_t scene_after_slide_speed(unsigned scene, unsigned part, unsigned argument
 /* The screen shake's scroll value for step `index` (0 to 3): axis 0 the X high byte, 1 the Y high byte. */
 uint8_t scene_after_shake(unsigned scene, unsigned axis, unsigned index);
 
-/* A spawn cycle's tables. Slot `phase` (0 to 5) of the six it spawns in; step `step`'s wait (part 0) and the work_d its
+/* A spawn cycle's tables. Slot `phase` (0 to 5) of the six it spawns in; step `step`'s wait (part 0) and the byte D its
    spawned object takes (part 1); the last step's wait is 0. */
 uint8_t scene_after_cycle_slot(unsigned scene, AfterCycle cycle, unsigned phase);
 uint8_t scene_after_cycle_step(unsigned scene, AfterCycle cycle, unsigned step, unsigned part);
@@ -46,11 +48,11 @@ uint8_t scene_after_sparkle_slot(unsigned scene, unsigned index);
 /* The 24-bit speed of the scrolling layer `layer` (1 to 4): byte `part` (0 fraction, 1 low, 2 high). */
 uint8_t scene_after_layer_speed(unsigned scene, unsigned part, unsigned layer);
 
-/* The text object's tables. Line number `line` (the object's work_d): its bytes (the place's X, the attribute whose bit 7
+/* The text object's tables. Line number `line` (the object's byte D): its bytes (the place's X, the attribute whose bit 7
    marks a line drawn from patterns, then the line's codes). The video address of the line place `place` (the object's start
    argument), the sprite frame and sprite set it shows with. The 32 bytes of the blank glyph. */
 const uint8_t *scene_after_text_line(unsigned scene, unsigned line);
-uint16_t scene_after_text_place(unsigned scene, unsigned place);
+TileWord scene_after_text_place(unsigned scene, unsigned place);
 uint8_t scene_after_text_frame(unsigned scene, unsigned place);
 uint8_t scene_after_text_sprite_set(unsigned scene, unsigned place);
 const uint8_t *scene_after_blank_glyph(unsigned scene);
@@ -62,15 +64,11 @@ uint8_t scene_after_quake_step(unsigned index);
 #define AFTER_PATTERN_ROWS 5
 #define AFTER_PATTERN_BYTES 0x80
 /* Row `row` (0 to 4) of the patterns the load-patterns object copies, AFTER_PATTERN_BYTES bytes (words low byte first),
-   and the video address they are copied to (one row after the other). */
+   and the tile word they are copied to (one row after the other). */
 const uint8_t *scene_after_pattern_row(unsigned row);
-uint16_t scene_after_pattern_destination(void);
+TileWord scene_after_pattern_destination(void);
 /* The pattern of the text object's code `code` (below $80): AFTER_PATTERN_BYTES bytes, or 0 where the code names none. */
 const uint8_t *scene_after_text_pattern(unsigned code);
 
-/* The game's bank mapped at $A000 in these scenes (bank number AFTER_PATTERN_BANK of system/scene.h data_bank), bound once at
-   the scene's begin: the patterns the text and LoadPatterns copy lie in it. */
-#define AFTER_PATTERN_BANK 0x0A
-void scene_after_bind(const uint8_t *bank);
 
 #endif

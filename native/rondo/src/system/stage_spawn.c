@@ -17,17 +17,14 @@ void object_clear(unsigned slot);
  */
 void object_spawn_stage_row(unsigned row)
 {
-    uint8_t slot, frame, sprite_set, x_lo, y_lo;
+    uint8_t slot, frame, sprite_set, x_low, y_low;
     unsigned s;
-
-    const uint8_t *overlay = stage_at(32u * 1024u);
-
-    if (!overlay || !stage_spawn_row_values(overlay, row, &slot, &frame, &sprite_set, &x_lo, &y_lo))
+    if (!stage_spawn_row_values(row, &slot, &frame, &sprite_set, &x_low, &y_low))
         return;
     s = slot % OBJECT_SLOTS;
     object_clear(s);
     g.objects[s].frame = frame;
     g.objects[s].sprite_set = sprite_set;
-    g.objects[s].x_lo = x_lo;
-    g.objects[s].y_lo = y_lo;
+    g.objects[s].x = (uint32_t)x_low << 8;          /* the slot was emptied: the screen byte and the fraction are 0 */
+    g.objects[s].y = (uint32_t)y_low << 8;
 }

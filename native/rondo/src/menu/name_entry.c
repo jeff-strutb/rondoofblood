@@ -3,8 +3,8 @@
  *
  * The name is eight characters (tile numbers) in g.menu_name, the count typed so far g.menu_name_length; each is also drawn
  * as a tile in the row of the map from word $00D0, and a blank tile after the last marks where the next goes. A cursor
- * object (object 2 and its pair 3) moves over the grid: its column is work_d, its row work_h, its target place work_f and
- * work_g; the last row (4) is one wide key, "end". The cursor's own objects 0 and 1 are not on this page.
+ * object (object 2 and its pair 3) moves over the grid: its column is CURSOR_VALUE, its row CURSOR_ROW, its target place CURSOR_TARGET_X and
+ * CURSOR_TARGET_Y; the last row (4) is one wide key, "end". The cursor's own objects 0 and 1 are not on this page.
  */
 #include <stdint.h>
 
@@ -16,12 +16,14 @@
 #include "video/video.h"
 
 #define NAME_LENGTH 8
-#define NAME_ROW_AT 0x00D0              /* the map words the typed tiles are drawn in */
+#define NAME_COLUMN 16                  /* the map place the typed tiles are drawn from in the 64 wide map: (16, 3) */
+#define NAME_ROW 3
 #define NAME_OBJECT 2                   /* the grid cursor, with object 3 */
 #define NAME_SPACE 0x20
-#define TILE_CURSOR 0x10FF              /* the tile that marks where the next character goes */
-#define TILE_ERASED 0x113D              /* a character taken back */
-#define TILE_TYPED 0x1100               /* palette 1: a typed character's tile is this ORed with its number */
+#define NAME_PALETTE 1                  /* the typed tiles' palette */
+#define TILE_CURSOR 0x0FF               /* the tile that marks where the next character goes */
+#define TILE_ERASED 0x13D               /* a character taken back */
+#define TILE_TYPED 0x100                /* a typed character's tile is this ORed with its number */
 #define GRID_ROWS 5
 #define GRID_COLUMNS 8
 #define LAST_ROW 4
@@ -43,6 +45,12 @@
 
 static const uint8_t cheat_fill[CHEAT_FLAGS_SIZE] = { 0xC5, 0xFF, 0x7F, 0x45 };
 
+/* The map entry of the name's `place`th character (the name is eight long: it stays in its row), set to tile `tile`. */
+static void name_tile_put(unsigned place, unsigned tile)
+{
+    map_put(NAME_COLUMN + place, NAME_ROW, map_entry(tile, NAME_PALETTE));
+}
+
 /*
  * @routine 00C3:605 ShowNameCursor
  * WHAT IT DOES: Draws the blank tile where the next character of the name will go, and keeps a space in the name buffer
@@ -50,7 +58,7 @@ static const uint8_t cheat_fill[CHEAT_FLAGS_SIZE] = { 0xC5, 0xFF, 0x7F, 0x45 };
  */
 static void show_name_cursor(void)
 {
-    vram_fill((uint16_t)(NAME_ROW_AT + g.menu_name_length), TILE_CURSOR, 1);
+    name_tile_put(g.menu_name_length, TILE_CURSOR);
     g.menu_name[g.menu_name_length & 7] = NAME_SPACE;
 }
 
@@ -61,7 +69,7 @@ static void show_name_cursor(void)
  */
 static void name_backspace(void)
 {
-    vram_fill((uint16_t)(NAME_ROW_AT + g.menu_name_length), TILE_ERASED, 1);
+    name_tile_put(g.menu_name_length, TILE_ERASED);
     g.menu_name_length--;
     g.menu_name[g.menu_name_length & 7] = NAME_SPACE;
     show_name_cursor();
@@ -75,11 +83,11 @@ static void name_backspace(void)
 static void name_type_character(void)
 {
     const Object *cursor = &g.objects[NAME_OBJECT];
-    unsigned row = cursor->work_h;
-    unsigned index = (uint8_t)(row << 3) + cursor->work_d + ((row & 0x20) ? 1u : 0u);
+    unsigned row = CURSOR_ROW(cursor);
+    unsigned index = (uint8_t)(row << 3) + CURSOR_VALUE(cursor) + ((row & 0x20) ? 1u : 0u);
     uint8_t character = file_menu_name_grid(index & 0xFF);
 
-    vram_fill((uint16_t)(NAME_ROW_AT + g.menu_name_length), (uint16_t)(TILE_TYPED | character), 1);
+    name_tile_put(g.menu_name_length, TILE_TYPED | character);
     g.menu_name[g.menu_name_length & 7] = character;
     g.menu_name_length++;
     if (g.menu_name_length != NAME_LENGTH)
@@ -95,20 +103,20 @@ static void name_cursor_target(unsigned object)
 {
     Object *a = &g.objects[object];
     Object *b = &g.objects[object + 1];
-    uint8_t place = file_menu_name_row_place(a->work_h);
+    uint8_t place = file_menu_name_row_place(CURSOR_ROW(a));
 
-    a->work_g = place;
-    b->work_g = place;
-    if (a->work_h == LAST_ROW) {
-        a->work_f = END_KEY_LEFT;
-        b->work_f = END_KEY_RIGHT;
+    CURSOR_TARGET_Y(a) = place;
+    CURSOR_TARGET_Y(b) = place;
+    if (CURSOR_ROW(a) == LAST_ROW) {
+        CURSOR_TARGET_X(a) = END_KEY_LEFT;
+        CURSOR_TARGET_X(b) = END_KEY_RIGHT;
     } else {
-        place = file_menu_name_column_place(a->work_d);
-        a->work_f = place;
-        b->work_f = place;
+        place = file_menu_name_column_place(CURSOR_VALUE(a));
+        CURSOR_TARGET_X(a) = place;
+        CURSOR_TARGET_X(b) = place;
     }
-    a->work_e = 1;
-    b->work_e = 1;
+    CURSOR_ON_ITS_WAY(a) = CURSOR_MOVING;
+    CURSOR_ON_ITS_WAY(b) = CURSOR_MOVING;
 }
 
 /*
@@ -123,8 +131,8 @@ WaitRun name_entry_start(void)
     object_clear(NAME_OBJECT);
     for (unsigned object = NAME_OBJECT; object <= NAME_OBJECT + 1; object++) {
         g.objects[object].sprite_set = CURSOR_SPRITE_SET;
-        g.objects[object].x_lo = CURSOR_START_PLACE;
-        g.objects[object].y_lo = CURSOR_START_PLACE;
+        object_set_x_low(&g.objects[object], CURSOR_START_PLACE);     /* a cleared object: the screens are 0 */
+        object_set_y_low(&g.objects[object], CURSOR_START_PLACE);
     }
     name_cursor_target(NAME_OBJECT);
     menu_pad_repeat_reset();
@@ -202,19 +210,19 @@ WaitRun name_entry_type(void)
     menu_pad_repeat_update();
     bits = (uint8_t)(menu_pad_repeat_bits() & 0xF0);
     if (bits != 0) {
-        if ((bits & MENU_PAD_LEFT) && cursor->work_h != LAST_ROW)
-            cursor->work_d = (uint8_t)((cursor->work_d - 1) & (GRID_COLUMNS - 1));
+        if ((bits & MENU_PAD_LEFT) && CURSOR_ROW(cursor) != LAST_ROW)
+            CURSOR_VALUE(cursor) = (uint8_t)((CURSOR_VALUE(cursor) - 1) & (GRID_COLUMNS - 1));
         if (bits & MENU_PAD_DOWN) {
-            cursor->work_h++;
-            if (cursor->work_h == GRID_ROWS)
-                cursor->work_h = 0;
+            CURSOR_ROW(cursor)++;
+            if (CURSOR_ROW(cursor) == GRID_ROWS)
+                CURSOR_ROW(cursor) = 0;
         }
-        if ((bits & MENU_PAD_RIGHT) && cursor->work_h != LAST_ROW)
-            cursor->work_d = (uint8_t)((cursor->work_d + 1) & (GRID_COLUMNS - 1));
+        if ((bits & MENU_PAD_RIGHT) && CURSOR_ROW(cursor) != LAST_ROW)
+            CURSOR_VALUE(cursor) = (uint8_t)((CURSOR_VALUE(cursor) + 1) & (GRID_COLUMNS - 1));
         if (bits & MENU_PAD_UP) {
-            cursor->work_h--;
-            if (cursor->work_h & 0x80)
-                cursor->work_h = LAST_ROW;
+            CURSOR_ROW(cursor)--;
+            if (CURSOR_ROW(cursor) & 0x80)
+                CURSOR_ROW(cursor) = LAST_ROW;
         }
         name_cursor_target(NAME_OBJECT);
     }
@@ -222,7 +230,7 @@ WaitRun name_entry_type(void)
     menu_cursor_jitter();
     trigger = menu_trigger();
     if (trigger & BUTTON_I) {
-        if (cursor->work_h == LAST_ROW) {
+        if (CURSOR_ROW(cursor) == LAST_ROW) {
             name_accept();
             return WAIT_DONE;
         }
@@ -230,14 +238,14 @@ WaitRun name_entry_type(void)
         sound_play(TYPE_SOUND);
         if (g.menu_name_length != NAME_LENGTH)
             return WAIT_DONE;
-        g.menu_copy_from = cursor->work_d;
-        g.menu_copy_to = cursor->work_h;
-        cursor->work_h = LAST_ROW;
+        g.menu_copy_from = CURSOR_VALUE(cursor);
+        g.menu_copy_to = CURSOR_ROW(cursor);
+        CURSOR_ROW(cursor) = LAST_ROW;
         name_cursor_target(NAME_OBJECT);
         menu_step_advance();
         return WAIT_DONE;
     }
-    if ((trigger & BUTTON_II) == 0 || cursor->work_h == LAST_ROW)
+    if ((trigger & BUTTON_II) == 0 || CURSOR_ROW(cursor) == LAST_ROW)
         return WAIT_DONE;
     if (g.menu_name_length == 0) {
         name_leave();
@@ -267,11 +275,11 @@ WaitRun name_entry_end(void)
         name_accept();
         return WAIT_DONE;
     }
-    cursor->work_d = g.menu_copy_from;
-    cursor->work_h = g.menu_copy_to;
+    CURSOR_VALUE(cursor) = g.menu_copy_from;
+    CURSOR_ROW(cursor) = g.menu_copy_to;
     name_cursor_target(NAME_OBJECT);
     g.menu_name_length--;
     show_name_cursor();
-    menu_set_step((uint8_t)(g.stage_field_80 - 1));
+    menu_set_step((uint8_t)(g.mode_step - 1));
     return WAIT_DONE;
 }

@@ -103,8 +103,7 @@ void maria_object_animation_tick(unsigned slot);
 bool maria_object_animation_running(unsigned slot);
 /* The same function under the second name its callers use. */
 bool maria_object_animation_ended_after_tick(unsigned slot);
-/* @routine 01E1:2CB MariaObjectFallCapped: the object's Y speed made larger by its own pull (work_h low byte, work_i high byte),
-   held at $0700. */
+/* @routine 01E1:2CB MariaObjectFallCapped: the object's Y speed made larger by its own pull (its fall pull), held at $0700. */
 void maria_object_fall_capped(unsigned slot);
 /* @routine 01E1:328 MariaObjectAgainstScroll: the object moved by the negative of this frame's scroll on both axes. */
 void maria_object_against_scroll(unsigned slot);

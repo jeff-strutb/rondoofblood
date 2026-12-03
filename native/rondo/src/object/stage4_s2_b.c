@@ -2,8 +2,7 @@
  * stage4_s2_b.c: stage 4's thrower, kind $25 (the record's stage04_objects_b.c, runs BA91 to BE4E): it holds a kind $27 object in the
  * slot below in its hand and throws it, throws kind $26 shots, walks, dashes, and burns away when hit.
  *
- * The kind's own bytes: work_d a wait, work_f the way it walks, work_g a count, work_h the bounce, work_i the move count; start_arg
- * (the number, 0 to 2) picks its table rows.
+ * The kind's own bytes are named by use below; start_arg (the number, 0 to 2) picks its table rows.
  */
 #include "audio/audio.h"
 #include "data/stage4_s2_tables.h"
@@ -27,6 +26,22 @@
 #define LEVEL_DISTANCE 0x18u
 #define FLIP_MASK_WALK 0x06u
 #define THROW_STEP 5u
+
+/* Kind $25's own state (the shot's number is stage4_s2.h's). */
+typedef OBJECT_OWN_VIEW {
+    uint8_t wait;                       /* frames to its next attack; burning, frames to its end (and to the sparks) */
+    uint8_t unused;
+    uint8_t way;                        /* the way it walks: its facing, or the other (indexes the speed table) */
+    uint8_t ticks;                      /* frames it has run, counted up always */
+    uint8_t bounces;                    /* burning: the bounces taken, 0 to 6 (indexes the table of bounce speeds) */
+    uint8_t moves;                      /* the moves it has chosen: its low bits pick the wait and the move */
+} Stage4Thrower;
+OBJECT_OWN_FITS(Stage4Thrower);
+#define THROWER_WAIT(o) (OBJECT_OWN(Stage4Thrower, o)->wait)
+#define THROWER_WAY(o) (OBJECT_OWN(Stage4Thrower, o)->way)
+#define THROWER_TICKS(o) (OBJECT_OWN(Stage4Thrower, o)->ticks)
+#define THROWER_BOUNCES(o) (OBJECT_OWN(Stage4Thrower, o)->bounces)
+#define THROWER_MOVES(o) (OBJECT_OWN(Stage4Thrower, o)->moves)
 
 static void restart_animation(Object *o)
 {
@@ -61,11 +76,9 @@ static void drop_thrown_and_recoil(unsigned slot)
     o->hitbox_on = 0;
     object_clear(slot - 1u);
     restart_animation(o);
-    o->vx_hi = 0;
-    o->vx_lo = 0;
-    o->vy_hi = 0xFE;
-    o->vy_lo = 0x40;
-    o->work_d = 0x40;
+    o->vx = 0;
+    o->vy = (int16_t)0xFE40;
+    THROWER_WAIT(o) = 0x40;
     o->state = STATE_BURN;
 }
 
@@ -81,7 +94,7 @@ static void load_thrower_with_object(unsigned slot)
 
     (void)object_load_record(slot);
     o->facing_left = object_side_of_player(slot) & 0x01u;
-    o->work_d = 0x40;
+    THROWER_WAIT(o) = 0x40;
     object_clear(slot - 1u);
     object_start_at_place(HELD_KIND, slot, slot - 1u);
     if (o->start_arg == 0x02)
@@ -90,7 +103,7 @@ static void load_thrower_with_object(unsigned slot)
 
 /*
  * @routine 07DC:3B0 StepAndWalk07DB
- * WHAT IT DOES: Steps the walking list and walks the way work_f says, turning back at walls.
+ * WHAT IT DOES: Steps the walking list and walks the way THROWER_WAY says, turning back at walls.
  * WAITS: no.
  */
 static void step_and_walk(unsigned slot)
@@ -99,15 +112,14 @@ static void step_and_walk(unsigned slot)
     uint16_t speed;
 
     (void)object_step_frames(slot, stage4_thrower_walk_list());
-    speed = stage4_thrower_walk_speed((uint8_t)(o->work_f << 1));
-    o->vx_hi = (uint8_t)(speed >> 8);
-    o->vx_lo = (uint8_t)speed;
+    speed = stage4_thrower_walk_speed((uint8_t)(THROWER_WAY(o) << 1));
+    o->vx = (int16_t)speed;
     (void)stage4_bounce_off_walls_high(slot, FLIP_MASK_WALK);
 }
 
 /*
  * @routine 07DC:3E5 AttackWhenWaitOver07DB
- * WHAT IT DOES: While work_d counts, false. At zero picks the next wait from the table by number and work_i, starts state 4 and
+ * WHAT IT DOES: While THROWER_WAIT counts, false. At zero picks the next wait from the table by number and THROWER_MOVES, starts state 4 and
  * returns true.
  * WAITS: no.
  */
@@ -115,11 +127,11 @@ static bool attack_when_wait_over(unsigned slot)
 {
     Object *o = &g.objects[slot];
 
-    if (o->work_d != 0) {
-        o->work_d--;
+    if (THROWER_WAIT(o) != 0) {
+        THROWER_WAIT(o)--;
         return false;
     }
-    o->work_d = stage4_thrower_wait((uint8_t)((o->start_arg << 3) + (o->work_i & 0x07u)));
+    THROWER_WAIT(o) = stage4_thrower_wait((uint8_t)((o->start_arg << 3) + (THROWER_MOVES(o) & 0x07u)));
     restart_animation(o);
     o->state = STATE_ATTACK;
     o->substate = 0;
@@ -136,7 +148,7 @@ static void walk_until_near(unsigned slot)
     Object *o = &g.objects[slot];
 
     step_and_walk(slot);
-    o->work_f = o->facing_left;
+    THROWER_WAY(o) = o->facing_left;
     if (attack_when_wait_over(slot))
         return;
     if (object_distance_x(slot).distance >= NEAR_DISTANCE)
@@ -154,7 +166,7 @@ static void walk_away_until_far(unsigned slot)
     Object *o = &g.objects[slot];
 
     step_and_walk(slot);
-    o->work_f = (uint8_t)(o->facing_left ^ 0x01u);
+    THROWER_WAY(o) = (uint8_t)(o->facing_left ^ 0x01u);
     if (attack_when_wait_over(slot))
         return;
     if (object_distance_x(slot).distance < FAR_DISTANCE)
@@ -172,14 +184,14 @@ static void choose_next_move(unsigned slot)
 {
     Object *o = &g.objects[slot];
 
-    if (o->x_hi == 0) {
+    if (object_px_x(o) < 0x100) {
         if (object_distance_y(slot).distance < LEVEL_DISTANCE) {
-            o->substate = stage4_thrower_move((uint8_t)((o->start_arg << 4) + (o->work_i & 0x0Fu)));
-            o->work_i++;
+            o->substate = stage4_thrower_move((uint8_t)((o->start_arg << 4) + (THROWER_MOVES(o) & 0x0Fu)));
+            THROWER_MOVES(o)++;
             return;
         }
-        o->work_i++;
-        if ((o->work_i & 0x03u) == 0) {
+        THROWER_MOVES(o)++;
+        if ((THROWER_MOVES(o) & 0x03u) == 0) {
             o->substate = 0x03;
             return;
         }
@@ -203,7 +215,7 @@ static void restart_in_state_3(unsigned slot)
 
 /*
  * @routine 07DC:504 ThrowAtFrameFive07DB
- * WHAT IT DOES: At animation step 5, sound 6 and a kind $26 object with this facing, its work_e the substate less one.
+ * WHAT IT DOES: At animation step 5, sound 6 and a kind $26 object with this facing, its SHOT_NUMBER the substate less one.
  * WAITS: no.
  */
 static void throw_at_frame_five(unsigned slot)
@@ -219,7 +231,7 @@ static void throw_at_frame_five(unsigned slot)
         return;
     object_start_at_place(SHOT_KIND, slot, (unsigned)found);
     g.objects[found].facing_left = o->facing_left;
-    g.objects[found].work_e = (uint8_t)(o->substate - 1u);
+    SHOT_NUMBER(&g.objects[found]) = (uint8_t)(o->substate - 1u);
 }
 
 /*
@@ -252,8 +264,7 @@ static void dash_along_list(unsigned slot)
         return;
     }
     speed = stage4_thrower_dash_speed((uint8_t)(o->facing_left << 1));
-    o->vx_hi = (uint8_t)(speed >> 8);
-    o->vx_lo = (uint8_t)speed;
+    o->vx = (int16_t)speed;
     if (o->anim_step < 0x02)
         return;
     (void)stage4_bounce_off_walls_high(slot, FLIP_MASK_WALK);
@@ -278,7 +289,7 @@ static void attack_by_substate(unsigned slot)
 
 /*
  * @routine 07DC:60C SparkByCount07DB
- * WHAT IT DOES: When work_d matches one of eight counts, starts a kind $9C spark with that row's speed, sound $15, and moves it once.
+ * WHAT IT DOES: When THROWER_WAIT matches one of eight counts, starts a kind $9C spark with that row's speed, sound $15, and moves it once.
  * WAITS: no.
  */
 static void spark_by_count(unsigned slot)
@@ -289,7 +300,7 @@ static void spark_by_count(unsigned slot)
         int found;
         Object *spark;
 
-        if (o->work_d != stage4_thrower_spark_time(row))
+        if (THROWER_WAIT(o) != stage4_thrower_spark_time(row))
             continue;
         found = object_find_free(SHOT_FIRST, SHOT_END);
         if (found < 0)
@@ -297,8 +308,8 @@ static void spark_by_count(unsigned slot)
         spark = &g.objects[found];
         object_start_at_place(SPARK_KIND, slot, (unsigned)found);
         object_sound_if_on_first_screen(0x15, (unsigned)found);
-        spark->vx_hi = stage4_thrower_spark_speed((uint8_t)(row << 1), 0);
-        spark->vy_hi = stage4_thrower_spark_speed((uint8_t)(row << 1), 1);
+        spark->vx = (int16_t)object_word(stage4_thrower_spark_speed((uint8_t)(row << 1), 0), 0);   /* a slot just emptied: the fractions are zero */
+        spark->vy = (int16_t)object_word(stage4_thrower_spark_speed((uint8_t)(row << 1), 1), 0);
         object_apply_velocity((unsigned)found);
         return;
     }
@@ -316,7 +327,7 @@ static void burning_debris(unsigned slot)
     uint16_t speed;
 
     (void)object_step_frames(slot, stage4_thrower_burning_list());
-    if (--o->work_d == 0) {
+    if (--THROWER_WAIT(o) == 0) {
         object_clear(slot);
         return;
     }
@@ -325,11 +336,10 @@ static void burning_debris(unsigned slot)
         return;
     if (o->frame != 0x1B)
         return;
-    speed = stage4_thrower_bounce((uint8_t)(o->work_h << 1));
-    o->vy_hi = (uint8_t)(speed >> 8);
-    o->vy_lo = (uint8_t)speed;
-    if (o->work_h != 0x06)
-        o->work_h++;
+    speed = stage4_thrower_bounce((uint8_t)(THROWER_BOUNCES(o) << 1));
+    o->vy = (int16_t)speed;
+    if (THROWER_BOUNCES(o) != 0x06)
+        THROWER_BOUNCES(o)++;
 }
 
 /*
@@ -366,9 +376,9 @@ void stage4_kind_25(unsigned slot)
 {
     Object *o = &g.objects[slot];
     Object *held = &g.objects[slot - 1u];
-    uint8_t row;
+    uint8_t row, throw_x;
 
-    o->work_g++;
+    THROWER_TICKS(o)++;
     face_player_in_some_states(slot);
     drop_thrown_and_recoil(slot);
     o->hitbox_half_w = (o->frame == 0x12) ? 0x13 : 0x08;
@@ -377,10 +387,11 @@ void stage4_kind_25(unsigned slot)
         return;
     object_copy_place(slot, slot - 1u);
     row = (uint8_t)((uint8_t)(o->frame - 1u) << 1);
-    held->vx_hi = stage4_thrower_throw_speed(row, 0);
-    held->vy_hi = stage4_thrower_throw_speed(row, 1);
+    throw_x = stage4_thrower_throw_speed(row, 0);
     held->facing_left = o->facing_left;
     if (o->facing_left != 0)
-        held->vx_hi = (uint8_t)-held->vx_hi;
+        throw_x = (uint8_t)-throw_x;
+    object_set_vx_high(held, throw_x);          /* the speeds' fractions stay as the held object had them */
+    object_set_vy_high(held, stage4_thrower_throw_speed(row, 1));
     object_apply_velocity(slot - 1u);
 }

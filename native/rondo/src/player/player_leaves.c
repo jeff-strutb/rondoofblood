@@ -24,13 +24,6 @@ enum {
     ANGLE_STEP = 0x40                   /* the angle's step by the X speed's sign: +$40 or -$40 */
 };
 
-/* The columns of an object that hold an angle in the objects' use, from the most significant byte down: work_g, work_f and
-   work_h (the record names work_f angle_hi and work_g angle_lo; in the adds work_g takes the carry of work_f, and work_f the
-   carry of work_h). */
-#define ANGLE_HIGH(o) ((o)->work_g)
-#define ANGLE_LOW(o) ((o)->work_f)
-#define ANGLE_FRACTION(o) ((o)->work_h)
-
 /*
  * @routine 01BB:79E RichterReadAtOffset
  * WHAT IT DOES: Reads the terrain at a point offset from his own place by a pair of the probe offsets table: his X low plus
@@ -40,7 +33,7 @@ enum {
 uint8_t player_read_at_offset(unsigned offset)
 {
     Object *o = richter();
-    uint8_t x = (uint8_t)(o->x_lo + player_table8(PT_PROBE_OFFSETS, offset));
+    uint8_t x = (uint8_t)(object_x_low(o) + player_table8(PT_PROBE_OFFSETS, offset));
 
     return player_read_on_screen(x, player_table8(PT_PROBE_OFFSETS, offset + 1)).answer;
 }
@@ -108,8 +101,7 @@ void player_set_velocity_y_from_table(unsigned slot, unsigned entry)
 {
     uint16_t speed = player_table16(PT_OBJECT_SPEEDS_Y, entry);
 
-    g.objects[slot].vy_lo = (uint8_t)speed;
-    g.objects[slot].vy_hi = (uint8_t)(speed >> 8);
+    g.objects[slot].vy = (int16_t)speed;
 }
 
 /*
@@ -121,8 +113,7 @@ void player_set_velocity_x_from_table(unsigned slot, unsigned entry)
 {
     uint16_t speed = player_table16(PT_OBJECT_SPEEDS_X, entry);
 
-    g.objects[slot].vx_lo = (uint8_t)speed;
-    g.objects[slot].vx_hi = (uint8_t)(speed >> 8);
+    g.objects[slot].vx = (int16_t)speed;
 }
 
 /*
@@ -146,10 +137,10 @@ void player_clear_object_if_off_range(unsigned slot)
 {
     const Object *o = &g.objects[slot];
 
-    if (o->y_hi == 0) {
-        if (o->x_hi == 0)
+    if (object_px_y(o) < 0x100) {
+        if (object_px_x(o) < 0x100)
             return;
-        if (o->x_lo < OFF_RANGE_LOW || o->x_lo >= OFF_RANGE_HIGH)
+        if (object_x_low(o) < OFF_RANGE_LOW || object_x_low(o) >= OFF_RANGE_HIGH)
             return;
     }
     object_clear(slot);
@@ -164,10 +155,8 @@ void player_clear_object_if_off_range(unsigned slot)
 void player_clear_object_in_y_and_copy_place(unsigned source, unsigned target)
 {
     object_clear(target);
-    g.objects[target].x_lo = g.objects[source].x_lo;
-    g.objects[target].x_hi = g.objects[source].x_hi;
-    g.objects[target].y_lo = g.objects[source].y_lo;
-    g.objects[target].y_hi = g.objects[source].y_hi;
+    object_set_px_x(&g.objects[target], object_px_x(&g.objects[source]));
+    object_set_px_y(&g.objects[target], object_px_y(&g.objects[source]));
 }
 
 /*
@@ -180,11 +169,8 @@ void player_clear_object_in_y_and_copy_place(unsigned source, unsigned target)
 void player_move_object_up_by_signed(unsigned slot, int8_t up)
 {
     Object *o = &g.objects[slot];
-    uint16_t y = (uint16_t)(o->y_hi << 8 | o->y_lo);
 
-    y = (uint16_t)(y - (uint16_t)(int16_t)up);
-    o->y_lo = (uint8_t)y;
-    o->y_hi = (uint8_t)(y >> 8);
+    object_set_px_y(o, (uint16_t)(object_px_y(o) - (uint16_t)(int16_t)up));
 }
 
 /*
@@ -198,20 +184,20 @@ bool player_object_touches_player_box(unsigned slot)
 {
     const Object *o = &g.objects[slot];
     const Object *him = richter();
-    uint8_t centre_y = (uint8_t)(him->y_lo + him->hitbox_dy);
+    uint8_t centre_y = (uint8_t)(object_y_low(him) + him->hitbox_dy);
 
-    if (o->x_hi != 0)
+    if (object_px_x(o) >= 0x100)
         return false;
-    if ((uint8_t)(o->x_lo - him->x_lo + TOUCH_HALF_WIDTH) >= 2 * TOUCH_HALF_WIDTH)
+    if ((uint8_t)(object_x_low(o) - object_x_low(him) + TOUCH_HALF_WIDTH) >= 2 * TOUCH_HALF_WIDTH)
         return false;
-    if (o->y_hi != 0)
+    if (object_px_y(o) >= 0x100)
         return false;
-    return (uint8_t)(o->y_lo - centre_y + TOUCH_HALF_HEIGHT) < 2 * TOUCH_HALF_HEIGHT;
+    return (uint8_t)(object_y_low(o) - centre_y + TOUCH_HALF_HEIGHT) < 2 * TOUCH_HALF_HEIGHT;
 }
 
 /*
  * @routine 01BE:4E6 NudgeAngleByVelocityAndScroll
- * WHAT IT DOES: Moves the object's angle (work_g high, work_f low, work_h the fraction below them) first, when it moves
+ * WHAT IT DOES: Moves the object's angle (24 bits, the low byte its fraction) first, when it moves
  * sideways, by $40 of the fraction up or down by its X speed's sign (a 24-bit add of +$40 right, -$40 left); then by the
  * scroll's X speed negated, sign extended, into the angle's two bytes.
  * The two steps of the original are tables read by the sign ($40 and $C0 with fills $00 and $FF; $00 and $FF), which are
@@ -222,19 +208,12 @@ void player_nudge_angle_by_velocity_and_scroll(unsigned slot)
 {
     Object *o = &g.objects[slot];
     uint8_t scroll_negated;
-    uint16_t angle;
+    uint32_t angle = object_angle(o);
 
-    if ((o->vx_hi | o->vx_lo) != 0) {
-        uint32_t whole = (uint32_t)ANGLE_HIGH(o) << 16 | (uint32_t)ANGLE_LOW(o) << 8 | ANGLE_FRACTION(o);
-
-        whole += (o->vx_hi & 0x80) ? (uint32_t)(0x1000000 - ANGLE_STEP) : ANGLE_STEP;
-        ANGLE_FRACTION(o) = (uint8_t)whole;
-        ANGLE_LOW(o) = (uint8_t)(whole >> 8);
-        ANGLE_HIGH(o) = (uint8_t)(whole >> 16);
-    }
+    if (o->vx != 0)
+        angle = (angle + (o->vx < 0 ? (uint32_t)(0x1000000 - ANGLE_STEP) : ANGLE_STEP)) & OBJ_POS_MASK;
     scroll_negated = (uint8_t)(-g.speed_x[0]);
-    angle = (uint16_t)(ANGLE_HIGH(o) << 8 | ANGLE_LOW(o));
-    angle = (uint16_t)(angle + (uint16_t)(int16_t)(int8_t)scroll_negated);
-    ANGLE_LOW(o) = (uint8_t)angle;
-    ANGLE_HIGH(o) = (uint8_t)(angle >> 8);
+    /* the scroll's step goes into the angle's upper two bytes; the fraction stays */
+    angle = (angle & 0xFFu) | (uint32_t)(uint16_t)((angle >> 8) + (uint16_t)(int16_t)(int8_t)scroll_negated) << 8;
+    object_set_angle(o, angle);
 }

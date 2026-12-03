@@ -13,6 +13,11 @@
 #define HIT_LIMIT 5u
 #define STEP_TO_RUN 2u
 
+/* The triggers' own state (stage2.h's Stage2Trigger). */
+#define TRIGGER_NUMBER(o) (OBJECT_OWN(Stage2Trigger, o)->number)
+#define TRIGGER_ANGLE(o) (OBJECT_OWN(Stage2Trigger, o)->angle)
+#define TRIGGER_COUNT(o) (OBJECT_OWN(Stage2Trigger, o)->count)
+
 /* One ROL of a byte with a carry in. */
 static uint8_t rol(uint8_t a, bool *carry)
 {
@@ -24,8 +29,8 @@ static uint8_t rol(uint8_t a, bool *carry)
 
 /*
  * WHAT IT DOES: The first frame of both triggers: the record is loaded, the hit box byte has $80 added, the number is the start
- * argument's low bits (work_e), its angle (work_f) the two bits three ROLs of it bring to the bottom (the carry of the hit box add
- * going in), and, for the first trigger, its count (work_d) the two bits two ROLs further on.
+ * argument's low bits (TRIGGER_NUMBER), its angle (TRIGGER_ANGLE) the two bits three ROLs of it bring to the bottom (the carry of the hit box add
+ * going in), and, for the first trigger, its count (TRIGGER_COUNT) the two bits two ROLs further on.
  */
 static void load_trigger(unsigned slot, uint8_t number_mask, bool takes_count)
 {
@@ -38,17 +43,17 @@ static void load_trigger(unsigned slot, uint8_t number_mask, bool takes_count)
     sum = RECORD_FLAG + (unsigned)o->hitbox_on;
     o->hitbox_on = (uint8_t)sum;
     carry = sum > 0xFFu;
-    o->work_e = (uint8_t)(o->start_arg & number_mask);
+    TRIGGER_NUMBER(o) = (uint8_t)(o->start_arg & number_mask);
     a = o->start_arg;
     a = rol(a, &carry);
     a = rol(a, &carry);
     a = rol(a, &carry);
-    o->work_f = (uint8_t)(a & TWO_BITS);
+    TRIGGER_ANGLE(o) = (uint8_t)(a & TWO_BITS);
     if (!takes_count)
         return;
     a = rol(a, &carry);
     a = rol(a, &carry);
-    o->work_d = (uint8_t)(a & TWO_BITS);
+    TRIGGER_COUNT(o) = (uint8_t)(a & TWO_BITS);
 }
 
 /* A hit under five, with a number: the stage's two numbers are handed over and a step started. */
@@ -58,8 +63,8 @@ static bool hit_to_start(Object *o)
         o->hit_taken = 0;
         return false;
     }
-    g.stage_field_83 = o->work_e;
-    g.stage_field_87 = o->work_f;
+    g.section_entry = TRIGGER_NUMBER(o);
+    g.entrance_kind = TRIGGER_ANGLE(o);
     return true;
 }
 
@@ -67,7 +72,7 @@ static bool hit_to_start(Object *o)
  * @routine 050E:2A4 StageTriggerObject
  * WHAT IT DOES: A stage object started by a hit. Its first frame loads its record and keeps the record's byte split in three (a
  * number, an angle and a count); every later frame, when the pad override its count names allows, a hit under five hands its two
- * numbers to the stage (stage_field_83 and _87) and starts sub-step 2 with the route byte 1.
+ * numbers to the stage (section_entry and entrance_kind) and starts sub-step 2 with the route byte 1.
  * WAITS: no.
  */
 void stage2_kind_27(unsigned slot)
@@ -79,13 +84,13 @@ void stage2_kind_27(unsigned slot)
         return;
     }
     o->invuln_timer = 0;
-    if (g.pad_overrides[o->work_d & 0x03u] == 0) {
+    if (g.pad_overrides[TRIGGER_COUNT(o) & 0x03u] == 0) {
         o->hit_taken = 0;
         return;
     }
     if (!hit_to_start(o))
         return;
-    g.stage_field_8c = 1;
+    g.exit_route = 1;
     g.sub_step = STEP_TO_RUN;
 }
 
@@ -113,8 +118,7 @@ void stage2_kind_28(unsigned slot)
         return;
     if (!hit_to_start(o))
         return;
-    g.stage_field_8c = 0;
+    g.exit_route = 0;
     g.sub_step = STEP_TO_RUN;
-    g.objects[0].vx_hi = 0;
-    g.objects[0].vx_lo = 0;
+    g.objects[0].vx = 0;
 }

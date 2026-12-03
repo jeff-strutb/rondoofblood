@@ -20,7 +20,7 @@
 #include "player/maria_hurt.h"
 #include "player/player_internal.h"
 
-#define KNOCK_FORWARD(o) ((o)->work_m)          /* OBJ_KNOCK_FORWARD: 1 when the hit knocks her the way she faces */
+#define KNOCK_FORWARD(o) (OBJECT_OWN(PlayerOwn, o)->knock_forward)     /* 1 when the hit knocks her the way she faces */
 
 enum {
     /* the objects beside her, slots 1 and 2 */
@@ -31,7 +31,7 @@ enum {
     HIT_KIND_THREE = 3, HIT_KIND_FOUR = 4, HIT_KIND_FIVE = 5, HIT_KIND_SPIKE = 6, HIT_SPIKE_BECOMES = 2,
     /* the hit effects */
     EFFECT_10_KIND = 1, EFFECT_10_TIMER = 0x0A, EFFECT_10_SCRIPT = 0x0A, EFFECT_20_SCRIPT = 0x01,
-    EFFECT_40_SCRIPT = 0x1C, SLOW_TIMER_LO = 0xFF, SLOW_TIMER_HI = 0x01,
+    EFFECT_40_SCRIPT = 0x1C, SLOW_TIMER = 0x01FF,
     /* the sounds */
     SOUND_HIT = 0x66, SOUND_EFFECT_20 = 0x12, SOUND_EFFECT_40 = 0x24, SOUND_THROWN = 0x67, SOUND_THROWN_LAND = 0x02,
     SOUND_HURT_LAND = 0x4A,
@@ -42,23 +42,11 @@ enum {
     FRAME_CROUCHED = 0x1B, FRAME_SLIDE = 0x16, FRAME_CLIMB_HIT = 0x2C, SLIDE_FRAMES = 8, RESUME_FRAMES = 0x20,
     ANIMATION_KNOCKED = 0x22, ANIMATION_DOWN = 0x1A, ANIMATION_THROWN = 0x1B, ANIMATION_THROWN_LAND = 0x1D,
     ANIMATION_THROWN_HELD = 0x24, ANIMATION_STOPPED = 0xFF,
-    /* speeds, as high bytes of the 8.8 speed unless a word */
-    KNOCK_UP_HI = 0xFC, IN_AIR_UP_HI = 0xFE, KIND_FIVE_UP_HI = 0xFB, THROWN_UP_LO = 0x50, THROWN_AIR_UP_HI = 0xFE,
-    THROWN_GROUND_UP_HI = 0xFC, THROWN_FOUR_UP = 0xF900, THROWN_FOUR_RIGHT = 0x0480, HELD_FALL_HI = 0x02,
+    /* speeds (8.8): the landings' are the speed's high byte alone, in pixels a frame */
+    KNOCK_UP = -0x400, IN_AIR_UP = -0x200, KIND_FIVE_UP = -0x500, THROWN_AIR_UP = -0x1B0,
+    THROWN_GROUND_UP = -0x3B0, THROWN_FOUR_UP = -0x700, THROWN_FOUR_RIGHT = 0x0480, HELD_FALL_HI = 0x02,
     HURT_FALL_HI = 0x07, WAVE_EVERY_EIGHTH = 0x07
 };
-
-static void set_velocity_y(Object *o, uint16_t speed)
-{
-    o->vy_lo = (uint8_t)speed;
-    o->vy_hi = (uint8_t)(speed >> 8);
-}
-
-static void set_velocity_x(Object *o, uint16_t speed)
-{
-    o->vx_lo = (uint8_t)speed;
-    o->vx_hi = (uint8_t)(speed >> 8);
-}
 
 /*
  * @routine 01DF:60B MariaKnockSpeedX
@@ -69,7 +57,7 @@ void maria_knock_speed_x(void)
 {
     Object *o = richter();
 
-    set_velocity_x(o, maria_knock_speed(KNOCK_RIGHT(o)));
+    o->vx = (int16_t)maria_knock_speed(KNOCK_RIGHT(o));
 }
 
 /*
@@ -94,10 +82,10 @@ void maria_hurt_side(void)
         } else {
             const Object *hitter = &g.objects[HIT_BY_SLOT(o)];
 
-            if (hitter->x_hi != 0) {
-                if (hitter->x_hi & 0x80)
+            if (object_px_x(hitter) >= 0x100) {
+                if (object_px_x(hitter) & 0x8000u)
                     KNOCK_RIGHT(o) = 1;
-            } else if (hitter->x_lo < o->x_lo) {
+            } else if (object_x_low(hitter) < object_x_low(o)) {
                 KNOCK_RIGHT(o) = 1;
             }
         }
@@ -130,8 +118,7 @@ void maria_hit_effects(void)
         script = EFFECT_20_SCRIPT;
     } else if (o->hit_taken & HIT_EFFECT_40) {
         sound_play(SOUND_EFFECT_40);
-        g.slow_timer_lo = SLOW_TIMER_LO;
-        g.slow_timer_hi = SLOW_TIMER_HI;
+        g.slow_timer = SLOW_TIMER;
         script = EFFECT_40_SCRIPT;
     } else {
         o->hit_taken = 0;
@@ -164,8 +151,7 @@ static void hurt_knock_up(void)
 
     SUBSTATE(o) = STEP_KNOCKED_UP;
     maria_animation_set((uint8_t)(ANIMATION_KNOCKED + KNOCK_FORWARD(o)));
-    o->vy_lo = 0;
-    o->vy_hi = KNOCK_UP_HI;
+    o->vy = KNOCK_UP;
     maria_hit_sound_and_effects();
 }
 
@@ -249,8 +235,7 @@ static void hurt_in_air(void)
     Object *o = richter();
 
     hurt_knock_up();
-    o->vy_lo = 0;
-    o->vy_hi = IN_AIR_UP_HI;
+    o->vy = IN_AIR_UP;
 }
 
 /*
@@ -263,8 +248,7 @@ static void hurt_climb_kind_five(void)
     Object *o = richter();
 
     hurt_knock_up();
-    o->vy_lo = 0;
-    o->vy_hi = KIND_FIVE_UP_HI;
+    o->vy = KIND_FIVE_UP;
 }
 
 /*
@@ -314,16 +298,14 @@ static void hurt_kind_three(void)
     maria_stop_moving();
     kind = maria_hurt_throw_kind(STATE_BEFORE_HIT(o));
     if (kind != MARIA_THROW_GROUND && kind != MARIA_THROW_ITEM4) {
-        o->vy_lo = THROWN_UP_LO;
-        o->vy_hi = THROWN_AIR_UP_HI;
+        o->vy = THROWN_AIR_UP;
     } else {
         if (kind == MARIA_THROW_ITEM4)
             maria_clear_slot5_as_kind9();
         maria_lift_three();
-        o->vy_lo = THROWN_UP_LO;
-        o->vy_hi = THROWN_GROUND_UP_HI;
+        o->vy = THROWN_GROUND_UP;
     }
-    set_velocity_x(o, maria_throw_speed_x(KNOCK_RIGHT(o)));
+    o->vx = (int16_t)maria_throw_speed_x(KNOCK_RIGHT(o));
     thrown_end(STEP_THROWN_THREE);
 }
 
@@ -341,9 +323,9 @@ static void hurt_kind_four(void)
     maria_stop_moving();
     if (maria_hurt_throw_kind(STATE_BEFORE_HIT(o)) == MARIA_THROW_ITEM4)
         maria_clear_slot5_as_kind9();
-    set_velocity_y(o, THROWN_FOUR_UP);
+    o->vy = THROWN_FOUR_UP;
     maria_lift_three();
-    set_velocity_x(o, THROWN_FOUR_RIGHT);
+    o->vx = THROWN_FOUR_RIGHT;
     thrown_end(STEP_THROWN_FOUR);
 }
 
@@ -357,7 +339,7 @@ static bool floor_under_or_below(bool read_first)
         maria_read_columns();
     if (maria_floor_check(NULL))
         return true;
-    o->y_lo++;
+    object_set_y_low(o, (uint8_t)(object_y_low(o) + 1));
     maria_read_columns();
     return maria_floor_check(NULL);
 }
@@ -380,8 +362,7 @@ static void hurt_start(void)
     g.attack_kind = 0;
     g.held = 0;
     g.held_count = 0;
-    g.slow_timer_lo = 0;
-    g.slow_timer_hi = 0;
+    g.slow_timer = 0;
     maria_hurt_side();
     kind = o->hit_taken & HIT_KINDS;
     if (kind == HIT_KIND_THREE) {
@@ -431,7 +412,7 @@ static void hurt_land_sound(void)
 /*
  * @routine 01DF:5F7 MariaHurtHeldLanding
  * @routine 01DF:601 MariaHurtHeldLandingFeet
- * WHAT IT DOES: The held landing on a marked floor (and on marked ground under her feet): her Y speed's high byte 2. Where
+ * WHAT IT DOES: The held landing on a marked floor (and on marked ground under her feet): her Y speed's high byte set to 2. Where
  * Richter's matching routine plays the landing's sound, hers called its own address (a JSR to itself that never returned,
  * src/rondo/object/maria_hurt.c:835-851): the original froze here for good. A bug, not reproduced: the store, then the frame
  * ends (docs/rondo/native/DEPARTURES.md, entry 1).
@@ -439,7 +420,7 @@ static void hurt_land_sound(void)
  */
 static void hurt_held_landing(void)
 {
-    richter()->vy_hi = HELD_FALL_HI;
+    object_set_vy_high(richter(), HELD_FALL_HI);
 }
 
 /*
@@ -453,7 +434,7 @@ static void hurt_land_on_marked(void)
         hurt_held_landing();
         return;
     }
-    richter()->vy_hi = HURT_FALL_HI;
+    object_set_vy_high(richter(), HURT_FALL_HI);
     maria_land_on_marked();
 }
 
@@ -469,7 +450,7 @@ static void hurt_land_on_marked_feet(uint8_t row)
         hurt_held_landing();
         return;
     }
-    richter()->vy_hi = HURT_FALL_HI;
+    object_set_vy_high(richter(), HURT_FALL_HI);
     maria_land_on_marked_feet(row);
 }
 
@@ -486,18 +467,18 @@ static void hurt_knocked(void)
 
     maria_animation_tick();
     maria_knock_speed_x();
-    if (!(o->vy_hi & 0x80)) {
+    if (o->vy >= 0) {
         uint8_t column, feet_row;
 
         maria_read_columns();
         if (maria_floor_check(&column) && !maria_solid_under_column(column)) {
             if (g.held != 0) {
-                o->vy_hi = HELD_FALL_HI;
+                object_set_vy_high(o, HELD_FALL_HI);
                 maria_jump_land(column);
                 hurt_land_sound();
                 return;
             }
-            o->vy_hi = HURT_FALL_HI;
+            object_set_vy_high(o, HURT_FALL_HI);
             maria_jump_land(column);
             return;
         }
@@ -527,15 +508,14 @@ static void hurt_thrown(void)
     Object *o = richter();
 
     maria_read_columns();
-    if (o->y_hi == 0 && !(o->vy_hi & 0x80)) {
+    if (object_px_y(o) < 0x100 && o->vy >= 0) {
         uint8_t column;
 
         if (maria_floor_check(&column) && !maria_solid_under_column(column)) {
             uint8_t animation;
 
-            o->y_lo = (uint8_t)(o->y_lo - g.column_row[column]);
-            o->vy_lo = 0;
-            o->vy_hi = 0;
+            object_set_y_low(o, (uint8_t)(object_y_low(o) - g.column_row[column]));
+            o->vy = 0;
             maria_replace_slots_one_two_kind5();
             if (ANIMATION_TIMER(o) == ANIMATION_STOPPED) {
                 sound_play(SOUND_THROWN_LAND);
@@ -545,7 +525,7 @@ static void hurt_thrown(void)
             }
             maria_animation_set(animation);
             SUBSTATE(o)++;
-            set_velocity_x(o, maria_thrown_land_speed_x(KNOCK_RIGHT(o)));
+            o->vx = (int16_t)maria_thrown_land_speed_x(KNOCK_RIGHT(o));
             return;
         }
         maria_check_bit3_under();

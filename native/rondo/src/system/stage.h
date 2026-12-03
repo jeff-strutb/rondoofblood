@@ -31,14 +31,6 @@ WaitRun stage_load(void);
 /* wanted from n-object (the object core): binds its table readers to the banks the stage's scenes filled; called once the load is done. */
 void objects_stage_bind(unsigned stage, bool secret);
 
-/* The stage overlay's own bytes (its tables and records), which the stage scene's reads put in the bank the original's frame
-   maps as bank 3 above the RAM base: `address` is the original's address in it ( to $9FFF), where its code read them.
-   NULL outside that. */
-const uint8_t *stage_at(uint16_t address);
-/* The stage's list buffer (the original kept it in the backup file's RAM): the stage's lists are expanded into it. */
-#define STAGE_BUFFER_BYTES 0x300
-uint8_t *stage_buffer(void);
-
 /* @routine 0048:60A SaveVramToRam: 512 words of video memory kept; the words the stage kept (what its code later reads back). */
 const uint16_t *stage_kept_vram(void);
 

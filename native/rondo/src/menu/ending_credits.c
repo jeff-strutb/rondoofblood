@@ -8,6 +8,7 @@
 #include "data/ending_tables.h"
 #include "math/math.h"
 #include "menu/ending.h"
+#include "menu/menu_internal.h"
 #include "system/channels.h"
 #include "system/state.h"
 
@@ -48,7 +49,7 @@ static uint8_t *delayed_timer(unsigned object)
 /* The end of three handlers that rise: after a move the state goes on when the Y low byte is at the mark. */
 static void rise_to(Object *o, uint8_t mark)
 {
-    if (o->y_lo == mark)
+    if (object_y_low(o) == mark)
         o->state++;
 }
 
@@ -70,8 +71,8 @@ void ending_rise_to_y40(unsigned object)
         break;
     case 2:
         o->frame = 0x0D;
-        o->y_lo--;
-        if (o->y_lo == 0x40) {
+        object_add_y_low(o, -1);
+        if (object_y_low(o) == 0x40) {
             o->sprite_attr = 0x8D;
             o->state++;
         }
@@ -94,8 +95,8 @@ void ending_rise_frame_31(unsigned object)
     case 0:
         o->sprite_set = SPRITE_SET;
         o->frame = 0x31;
-        o->vy_hi = (uint8_t)(o->vy_hi - 2);
-        o->work_d = 0xB0;
+        o->vy = (int16_t)(o->vy - 0x200);
+        SCENE_TIMER(o) = 0xB0;
         o->state++;
         break;
     case 1:
@@ -121,9 +122,9 @@ static void rise_frame_32(unsigned object, uint8_t hold, uint8_t delay)
     switch (o->state) {
     case 0:
         o->sprite_set = SPRITE_SET;
-        o->vy_lo = 0x60;
-        o->vy_hi = (uint8_t)(o->vy_hi - 2);
-        o->work_d = hold;
+        object_set_vy_low(o, 0x60);
+        o->vy = (int16_t)(o->vy - 0x200);
+        SCENE_TIMER(o) = hold;
         *delayed_timer(object) = (uint8_t)(*delayed_timer(object) + delay);
         o->state++;
         break;
@@ -174,8 +175,8 @@ void ending_rise_with_list(unsigned object)
     switch (o->state) {
     case 0:
         o->sprite_set = SPRITE_SET;
-        o->vy_hi--;
-        o->work_d = 0x80;
+        o->vy = (int16_t)(o->vy - 0x100);
+        SCENE_TIMER(o) = 0x80;
         o->state++;
         break;
     case 1:
@@ -221,15 +222,13 @@ void ending_fly_off(unsigned object)
 
     switch (o->state) {
     case 0:
-        o->vx_lo = ending_fly_speed(0, o->start_arg);
-        o->vx_hi = ending_fly_speed(1, o->start_arg);
-        o->vy_lo = ending_fly_speed(2, o->start_arg);
-        o->vy_hi = ending_fly_speed(3, o->start_arg);
+        o->vx = (int16_t)(ending_fly_speed(0, o->start_arg) | ending_fly_speed(1, o->start_arg) << 8);
+        o->vy = (int16_t)(ending_fly_speed(2, o->start_arg) | ending_fly_speed(3, o->start_arg) << 8);
         o->state++;
         break;
     case 1:
         object_apply_velocity(object);
-        if (--o->work_d == 0)
+        if (--SCENE_TIMER(o) == 0)
             o->state++;
         break;
     default:
@@ -255,35 +254,32 @@ void ending_drop_and_bounce(unsigned object)
         g.raster_arg = 0;
         o->sprite_set = SPRITE_SET;
         o->frame = 1;
-        o->vx_lo = 0xC0;
+        object_set_vx_low(o, 0xC0);
         o->state++;
         break;
     case 1: {
-        unsigned speed = (unsigned)(o->vy_hi << 8 | o->vy_lo) + FALL_STEP;
-
-        o->vy_lo = (uint8_t)speed;
-        o->vy_hi = (uint8_t)(speed >> 8);
+        o->vy = (int16_t)(o->vy + FALL_STEP);
         object_apply_velocity(object);
-        if (o->y_lo >= 0x60) {
-            o->y_lo = 0x60;
-            o->x_lo = 0x60;
+        if (object_y_low(o) >= 0x60) {
+            object_set_y_low(o, 0x60);
+            object_set_x_low(o, 0x60);
             o->state++;
         }
         break;
     }
     case 2:
-        o->work_d = (uint8_t)(o->work_d + 0x10);
-        if ((o->work_d & 0x80) != 0) {
-            o->y_lo = 0x60;
+        SCENE_TIMER(o) = (uint8_t)(SCENE_TIMER(o) + 0x10);
+        if ((SCENE_TIMER(o) & 0x80) != 0) {
+            object_set_y_low(o, 0x60);
             o->state++;
-            g.scroll_y_lo[BAND_A] = 0x2F;
-            g.scroll_y_lo[BAND_B] = 0xAF;
+            g.scroll_y[BAND_A] = scroll_with_low(g.scroll_y[BAND_A], 0x2F);
+            g.scroll_y[BAND_B] = scroll_with_low(g.scroll_y[BAND_B], 0xAF);
         } else {
-            uint8_t bounce = (uint8_t)(scale_by_sine(o->work_d, SINE_VALUE) >> 16);
+            uint8_t bounce = (uint8_t)(scale_by_sine(SCENE_TIMER(o), SINE_VALUE) >> 16);
 
-            o->y_lo = (uint8_t)(0x60 + bounce);
-            g.scroll_y_lo[BAND_A] = (uint8_t)(0x2F - bounce);
-            g.scroll_y_lo[BAND_B] = (uint8_t)(0xAF - bounce);
+            object_set_y_low(o, (uint8_t)(0x60 + bounce));
+            g.scroll_y[BAND_A] = scroll_with_low(g.scroll_y[BAND_A], (uint8_t)(0x2F - bounce));
+            g.scroll_y[BAND_B] = scroll_with_low(g.scroll_y[BAND_B], (uint8_t)(0xAF - bounce));
         }
         break;
     default:
@@ -301,26 +297,19 @@ void ending_aim_at_place(unsigned object)
     Object *o = &g.objects[object];
 
     if (o->state == 0) {
-        uint16_t dx = (uint16_t)((o->x_hi << 8 | o->x_lo) - AIM_X);
-        uint16_t dy = (uint16_t)((o->y_hi << 8 | o->y_lo) - AIM_Y);
+        uint16_t dx = (uint16_t)(object_px_x(o) - AIM_X);
+        uint16_t dy = (uint16_t)(object_px_y(o) - AIM_Y);
 
         dx = (uint16_t)(dx << AIM_SHIFT);
         dy = (uint16_t)(dy << AIM_SHIFT);
-        o->vx_hi = (uint8_t)(dx >> 8);
-        o->vx_lo = (uint8_t)dx;
-        o->vy_hi = (uint8_t)(dy >> 8);
-        o->vy_lo = (uint8_t)dy;
+        o->vx = (int16_t)dx;
+        o->vy = (int16_t)dy;
         o->state++;
         return;
     }
     if (o->state != 1)
         return;
-    {
-        unsigned speed = (unsigned)(o->vy_hi << 8 | o->vy_lo) + AIM_GRAVITY;
-
-        o->vy_lo = (uint8_t)speed;
-        o->vy_hi = (uint8_t)(speed >> 8);
-    }
+    o->vy = (int16_t)(o->vy + AIM_GRAVITY);
     object_apply_velocity(object);
 }
 
@@ -338,10 +327,10 @@ void ending_credit_scroll_start(unsigned object)
     list_channel_start(CREDIT_CHANNEL, CHANNEL_KIND_2, (uint8_t)(CREDIT_LIST + (g.frame_tick & 3)));
     if (o->state == 0) {
         script_slot_start(0, SCRIPT_KIND_1, CREDIT_SCRIPT);
-        o->work_d = CREDIT_HOLD;
-        g.scroll_x_hi[0]++;
-        g.scroll_y_hi[0]++;
-        g.scroll_y_lo[0]--;
+        SCENE_TIMER(o) = CREDIT_HOLD;
+        g.scroll_x[0] = scroll_with_high(g.scroll_x[0], (uint8_t)(scroll_high(g.scroll_x[0]) + 1));
+        g.scroll_y[0] = scroll_with_high(g.scroll_y[0], (uint8_t)(scroll_high(g.scroll_y[0]) + 1));
+        g.scroll_y[0] = scroll_with_low(g.scroll_y[0], (uint8_t)(scroll_low(g.scroll_y[0]) - 1));
         o->state++;
         return;
     }
@@ -349,9 +338,9 @@ void ending_credit_scroll_start(unsigned object)
         return;
     if (ending_hold_running(object))
         return;
-    g.scroll_x_hi[0] = ending_credit_scroll_x(o->state);
-    g.scroll_y_hi[0] = ending_credit_scroll_y(o->state);
-    o->work_d = CREDIT_HOLD;
+    g.scroll_x[0] = scroll_with_high(g.scroll_x[0], ending_credit_scroll_x(o->state));
+    g.scroll_y[0] = scroll_with_high(g.scroll_y[0], ending_credit_scroll_y(o->state));
+    SCENE_TIMER(o) = CREDIT_HOLD;
     o->state++;
 }
 
@@ -366,7 +355,7 @@ void ending_falling_piece(unsigned object)
     Object *o = &g.objects[object];
 
     if (o->state == 0) {
-        o->vy_hi = ending_piece_speed(object);
+        object_set_vy_high(o, ending_piece_speed(object));
         o->sprite_set = SPRITE_SET;
         o->frame = (uint8_t)(object + FALL_FRAME_BASE);
         o->state++;
@@ -374,8 +363,8 @@ void ending_falling_piece(unsigned object)
     }
     o->sprite_attr = ending_piece_attribute(((uint8_t)(object + g.frame_tick) >> 2) & 1);
     object_apply_velocity(object);
-    if ((o->y_hi & 0x80) != 0 && (o->y_lo & 0x80) == 0)
-        o->y_hi = 1;
+    if ((object_y_screen(o) & 0x80) != 0 && (object_y_low(o) & 0x80) == 0)
+        object_set_px_y(o, (uint16_t)(0x100 | object_y_low(o)));      /* the screen byte 1, the low byte as it is */
 }
 
 /*
@@ -389,7 +378,7 @@ void ending_piece_spawn(unsigned object)
     Object *o = &g.objects[object];
 
     if (o->state == 0) {
-        if (g.objects[1].x_hi == 0 && g.objects[1].x_lo == 0x78)
+        if (object_px_x(&g.objects[1]) == 0x78)
             o->state++;
         return;
     }
@@ -398,8 +387,8 @@ void ending_piece_spawn(unsigned object)
         g.objects[piece].sprite_set = SPRITE_SET;
         g.objects[piece].kind = PIECE_KIND;
         g.objects[piece].frame = (uint8_t)(piece + PIECE_FRAME_BASE);
-        g.objects[piece].x_lo = ending_scatter_x(piece);
-        g.objects[piece].y_lo = ending_scatter_y(piece);
+        object_set_x_low(&g.objects[piece], ending_scatter_x(piece));      /* a cleared object: the screens are 0 */
+        object_set_y_low(&g.objects[piece], ending_scatter_y(piece));
     }
     g.objects[1].frame = 0;
     object_clear(object);

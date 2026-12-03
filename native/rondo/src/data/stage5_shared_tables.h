@@ -1,6 +1,6 @@
 /*
  * stage5_shared_tables.h: the tables of the routines zStage 5's objects share (the record's src/rondo/object/enemies_stage05_temp.c,
- * the routines of sectors 093C and 093D), read from the objects' overlay (object_tables.h overlay_bytes). Each lies at the address
+ * the routines of sectors 093C and 093D), read from the objects' overlay (data_internal.h overlay_bytes). Each lies at the address
  * the original's code read it at; a reader says which routine reads it. A frame list is a pointer for object_step_frames. Where a
  * table has a fixed length, its count is here, so a caller checks an index against it before reading.
  */
@@ -20,9 +20,9 @@
 
 /* $B928 (SetHitboxDxFromFrame): the hit box's X offset by the frame less one, 0 to STAGE5_MARK_FRAMES less one. */
 uint8_t stage5_shared_mark_dx(unsigned index);
-/* $BA5D (AnimateThenState1): the frame list by side (bit 0 of work_h). */
+/* $BA5D (AnimateThenState1): the frame list by side (bit 0 of byte H). */
 const uint8_t *stage5_shared_group_list(unsigned side);
-/* $BAD5, $BAE5, $BAF1 (ChooseNextMoveWhenFacingAway): the phase by a random nibble; the wait by four times the phase plus two random bits; the piece pick by bit 0 of work_h. */
+/* $BAD5, $BAE5, $BAF1 (ChooseNextMoveWhenFacingAway): the phase by a random nibble; the wait by four times the phase plus two random bits; the piece pick by bit 0 of byte H. */
 uint8_t stage5_shared_phase(unsigned index);
 uint8_t stage5_shared_phase_wait(unsigned index);
 uint8_t stage5_shared_piece_pick(unsigned bit);
@@ -51,10 +51,10 @@ uint8_t stage5_shared_beat_speed(unsigned side, unsigned k);
 uint8_t stage5_shared_beat_wait(unsigned index);
 /* $C293 (FaceThePlayerInSomeStates): whether the state faces the player (states 0 to 7). */
 uint8_t stage5_shared_faces_player(unsigned state);
-/* $C356, $C35A (WalkWhileFrameChangesB): the frame list by entry, and the X speed high byte by work_e. */
+/* $C356, $C35A (WalkWhileFrameChangesB): the frame list by entry, and the X speed high byte by byte E. */
 const uint8_t *stage5_shared_walk_list(unsigned entry);
 uint8_t stage5_shared_walk_speed(unsigned number);
-/* $C45C (LaunchHopByF3510): the hop's X speed high byte by work_e. */
+/* $C45C (LaunchHopByF3510): the hop's X speed high byte by byte E. */
 uint8_t stage5_shared_hop_speed(unsigned number);
 /* $C4CE (NextPhaseAtRandom): the wait by the phase counter's low two bits. */
 uint8_t stage5_shared_phase_timer(unsigned index);

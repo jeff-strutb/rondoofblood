@@ -1,7 +1,7 @@
 /*
  * file_menu.c: the file menu's frame and its first pages (the record's menu/file_menu.c, the title overlay's fifth entry).
  *
- * The menu is a page (g.game_sub_mode) and a step of the page (g.stage_field_80): each frame it runs the step its page
+ * The menu is a page (g.game_sub_mode) and a step of the page (g.mode_step): each frame it runs the step its page
  * names. Page 0 reads the save, 1 is the slot list's opening, 3 and 4 pick a slot with no data or with data, 5 erases
  * and 6 copies a slot, 7 is the slot's own page where the game starts. The pages that slide (2, 8, 9, 10) are in
  * file_pages.c, the name page in name_entry.c, the map in file_map.c, the shop in file_shop.c, the notice, the music
@@ -41,7 +41,7 @@
 #define ITEM_MUSIC 0x17
 #define ERASE_FRAMES 0x80
 #define COPY_WAIT_FRAMES 0x80
-#define ERASE_FILL_WORD 0x10FF          /* the erased row's eight tiles */
+#define ERASE_FILL_TILE 0x0FF           /* the erased row's eight tiles (palette 1) */
 #define ERASE_FILL_WORDS 8
 #define ERASE_SOUND 0x3C
 #define REFUSED_SOUND 0x41
@@ -51,7 +51,7 @@
 #define CHARACTER_OBJECT 0x33           /* the character picture, with $34 beside it */
 #define FLASH_OBJECT 0x34
 #define TURN_FIRST_OBJECT 0x2F          /* the four objects that now and then turn round on the character page */
-#define COPY_TIMER_OBJECT 0x26          /* whose work_d is the copy's wait */
+#define COPY_TIMER_OBJECT 0x26          /* whose SCENE_TIMER is the copy's wait */
 #define SOUND_PORTRAIT_FIRST 0x79
 #define SOUND_PORTRAIT_SECOND 0x78
 #define PORTRAIT_FRAME_FIRST 0x31
@@ -81,7 +81,7 @@ uint8_t menu_trigger(void)
  */
 void menu_set_step(uint8_t step)
 {
-    g.stage_field_80 = step;
+    g.mode_step = step;
 }
 
 void menu_set_page(uint8_t page)
@@ -92,7 +92,7 @@ void menu_set_page(uint8_t page)
 
 void menu_step_advance(void)
 {
-    menu_set_step((uint8_t)(g.stage_field_80 + 1));
+    menu_set_step((uint8_t)(g.mode_step + 1));
 }
 
 void menu_page_advance(void)
@@ -285,7 +285,7 @@ static WaitRun open_slots(void)
 static WaitRun open_pick(void)
 {
     if (menu_trigger() & BUTTON_I) {
-        uint8_t item = g.objects[PICK_OBJECT].work_d;
+        uint8_t item = CURSOR_VALUE(&g.objects[PICK_OBJECT]);
 
         if (menu_event_test(item)) {
             g.menu_chosen_item = item;
@@ -318,7 +318,7 @@ static PickResult pick_slot(void)
         menu_back_on_button_ii();
         return PICK_ENDED;
     }
-    item = g.objects[PICK_OBJECT].work_d;
+    item = CURSOR_VALUE(&g.objects[PICK_OBJECT]);
     if (item == ITEM_NO_PICK) {
         menu_back_on_button_ii();
         return PICK_ENDED;
@@ -333,7 +333,7 @@ static PickResult pick_slot(void)
 /* The end FileMenuPickEmpty and FileMenuPickUsed share ($932C): the slot chosen, and page 9. */
 static void select_slot(void)
 {
-    g.menu_selected_slot = (uint8_t)(g.objects[PICK_OBJECT].work_d - ITEM_FIRST_SLOT);
+    g.menu_selected_slot = (uint8_t)(CURSOR_VALUE(&g.objects[PICK_OBJECT]) - ITEM_FIRST_SLOT);
     menu_set_page(PAGE_LIST);
 }
 
@@ -381,6 +381,7 @@ static WaitRun pick_used(void)
 static WaitRun erase_start(void)
 {
     PickResult pick = pick_slot();
+    MapPlace row;
 
     if (pick == PICK_ENDED)
         return WAIT_DONE;
@@ -388,8 +389,8 @@ static WaitRun erase_start(void)
         menu_back_on_button_ii();
         return WAIT_DONE;
     }
-    vram_fill(file_menu_text_row_address(3u + (unsigned)(g.objects[PICK_OBJECT].work_d - 9)), ERASE_FILL_WORD,
-              ERASE_FILL_WORDS);
+    row = file_menu_text_row_place(3u + (unsigned)(CURSOR_VALUE(&g.objects[PICK_OBJECT]) - 9));
+    map_fill(row.column, row.row, map_entry(ERASE_FILL_TILE, 1), ERASE_FILL_WORDS);
     sound_play(ERASE_SOUND);
     erase_timer = ERASE_FRAMES;
     menu_step_advance();
@@ -407,7 +408,7 @@ static WaitRun erase_wait(void)
     unsigned item;
 
     menu_cursor_jitter();
-    item = g.objects[PICK_OBJECT].work_d;
+    item = CURSOR_VALUE(&g.objects[PICK_OBJECT]);
     if (menu_trigger() & BUTTON_II) {
         menu_draw_slot_name(item - 6);
     } else {
@@ -418,7 +419,7 @@ static WaitRun erase_wait(void)
         menu_recolor_text_row(item - 2, 0);
         menu_blank_text_row(item - 6);
     }
-    menu_set_step((uint8_t)(g.stage_field_80 - 1));
+    menu_set_step((uint8_t)(g.mode_step - 1));
     return WAIT_DONE;
 }
 
@@ -465,7 +466,7 @@ static WaitRun copy_pick_from(void)
         menu_back_on_button_ii();
         return WAIT_DONE;
     }
-    item = g.objects[PICK_OBJECT].work_d;
+    item = CURSOR_VALUE(&g.objects[PICK_OBJECT]);
     if (item == ITEM_COPY_BACK) {
         menu_back_to_page_eight();
         return WAIT_DONE;
@@ -517,7 +518,7 @@ static WaitRun copy_pick_to(void)
         copy_cancel();
         return WAIT_DONE;
     }
-    item = g.objects[PICK_OBJECT].work_d;
+    item = CURSOR_VALUE(&g.objects[PICK_OBJECT]);
     if (item == ITEM_COPY_BACK) {
         menu_back_to_page_eight();
         return WAIT_DONE;
@@ -528,7 +529,7 @@ static WaitRun copy_pick_to(void)
         return WAIT_DONE;
     }
     list_channel_start(0, 3, (uint8_t)(item - 9));
-    g.objects[COPY_TIMER_OBJECT].work_d = COPY_WAIT_FRAMES;
+    SCENE_TIMER(&g.objects[COPY_TIMER_OBJECT]) = COPY_WAIT_FRAMES;
     menu_step_advance();
     return WAIT_DONE;
 }
@@ -541,7 +542,7 @@ static WaitRun copy_pick_to(void)
  */
 static WaitRun copy_make(void)
 {
-    if (--g.objects[COPY_TIMER_OBJECT].work_d != 0)
+    if (--SCENE_TIMER(&g.objects[COPY_TIMER_OBJECT]) != 0)
         return WAIT_DONE;
     slot_copy((unsigned)(g.menu_copy_from - 1), (unsigned)(g.menu_copy_to - 1));
     list_channel_start(1, 2, LIST_COPIED);
@@ -555,7 +556,7 @@ static WaitRun copy_make(void)
 /*
  * @routine 00E0:443 AnimateCharacterPortrait
  * WHAT IT DOES: Steps the animation of the menu's character picture (the object whose start argument the character page
- * sets to the slot's character). When the start argument has changed from the one shown (work_d), the turning animation of
+ * sets to the slot's character). When the start argument has changed from the one shown (PORTRAIT_SHOWN), the turning animation of
  * the new one (start argument plus 2) starts; at its end the picture rests on its character's own (start argument less 2).
  * Frames $31 and $37 of the turn play sounds $79 and $78.
  */
@@ -565,11 +566,11 @@ static void animate_character_portrait(unsigned object)
     uint8_t arg = o->start_arg;
     FrameStep step;
 
-    if (arg != o->work_d) {
+    if (arg != PORTRAIT_SHOWN(o)) {
         o->anim_timer = 0;
         o->anim_step = 0;
         arg = (uint8_t)(arg + 2);
-        o->work_d = arg;
+        PORTRAIT_SHOWN(o) = arg;
         o->start_arg = arg;
     }
     step = object_step_frames(object, file_menu_portrait_list(arg));
@@ -577,7 +578,7 @@ static void animate_character_portrait(unsigned object)
         arg = (uint8_t)(o->start_arg - 2);
         if ((arg & 0x80) == 0) {
             o->start_arg = arg;
-            o->work_d = arg;
+            PORTRAIT_SHOWN(o) = arg;
         }
         return;
     }
@@ -593,25 +594,25 @@ static void animate_character_portrait(unsigned object)
  * @routine 00E0:40A AnimateCharacterChoice
  * WHAT IT DOES: The character page's two objects for a frame: object $33 (the character picture) is animated while it is on
  * the screen (its Y low byte not zero); object $34 plays the list for the picture's character (bit 0 of $33's start
- * argument) while its work_d is not zero: 2 starts the list afresh, 1 goes on, and the list's end sets 0.
+ * argument) while its FLASH_STATE is not zero: 2 starts the list afresh, 1 goes on, and the list's end sets 0.
  */
 void menu_animate_character_choice(void)
 {
     Object *flash = &g.objects[FLASH_OBJECT];
 
-    if (g.objects[CHARACTER_OBJECT].y_lo == 0)
+    if (object_y_low(&g.objects[CHARACTER_OBJECT]) == 0)
         return;
     animate_character_portrait(CHARACTER_OBJECT);
-    if (flash->work_d == 0)
+    if (FLASH_STATE(flash) == 0)
         return;
-    if (flash->work_d - 1 != 0) {
+    if (FLASH_STATE(flash) - 1 != 0) {
         flash->anim_timer = 0;
         flash->anim_step = 0;
-        flash->work_d--;
+        FLASH_STATE(flash)--;
     }
     if (object_step_frames(FLASH_OBJECT, file_menu_flash_list(g.objects[CHARACTER_OBJECT].start_arg & 1)) ==
         FRAME_LIST_ENDED)
-        flash->work_d = 0;
+        FLASH_STATE(flash) = 0;
 }
 
 /*
@@ -630,7 +631,7 @@ static WaitRun character_page(void)
 
     menu_animate_character_choice();
     if (menu_trigger() & BUTTON_I) {
-        uint8_t item = g.objects[PICK_OBJECT].work_d;
+        uint8_t item = CURSOR_VALUE(&g.objects[PICK_OBJECT]);
 
         slot = g.save_slot % MENU_SLOTS;
         if (item == ITEM_TO_MAP) {
@@ -675,7 +676,7 @@ static WaitRun character_page(void)
 
             g.menu_slot_character[slot] = character;
             g.objects[CHARACTER_OBJECT].start_arg = character;
-            g.objects[FLASH_OBJECT].work_d = 2;
+            FLASH_STATE(&g.objects[FLASH_OBJECT]) = 2;
             return WAIT_DONE;
         }
     }
@@ -713,31 +714,35 @@ static const Step music_steps[] = { file_music_select };
 static const Step shop_steps[] = { file_shop_start, file_shop_step };
 static const Step leave_steps[] = { file_leave_step };
 
-#define STEPS(table) { table, sizeof table / sizeof table[0] }
+/* A page whose steps the original dispatched by g.mode_step (a step table), or a page that is one routine in the original, run
+   at every step: that routine reads g.mode_step itself (FileMenuLeaveStep's first step and its later ones). */
+#define STEPS(table) { table, sizeof table / sizeof table[0], false }
+#define ONE_ROUTINE(table) { table, 1, true }
 
 typedef struct StepTable {
     const Step *steps;
     unsigned count;
+    bool one_routine;
 } StepTable;
 
 static const StepTable pages[] = {
     [PAGE_READ_SAVE] = STEPS(read_steps),
     [PAGE_OPEN] = STEPS(open_steps),
     [PAGE_SLIDE] = STEPS(slide_steps),
-    [PAGE_PICK_EMPTY] = STEPS(pick_empty_steps),
-    [PAGE_PICK_USED] = STEPS(pick_used_steps),
+    [PAGE_PICK_EMPTY] = ONE_ROUTINE(pick_empty_steps),
+    [PAGE_PICK_USED] = ONE_ROUTINE(pick_used_steps),
     [PAGE_ERASE] = STEPS(erase_steps),
     [PAGE_COPY] = STEPS(copy_steps),
-    [PAGE_CHARACTER] = STEPS(character_steps),
+    [PAGE_CHARACTER] = ONE_ROUTINE(character_steps),
     [PAGE_BACK_TO_START] = STEPS(to_start_steps),
     [PAGE_LIST] = STEPS(list_steps),
     [PAGE_BACK] = STEPS(back_steps),
     [PAGE_NAME] = STEPS(name_steps),
     [PAGE_MAP] = STEPS(map_steps),
     [PAGE_NOTICE] = STEPS(notice_steps),
-    [PAGE_MUSIC] = STEPS(music_steps),
+    [PAGE_MUSIC] = ONE_ROUTINE(music_steps),
     [PAGE_SHOP] = STEPS(shop_steps),
-    [PAGE_LEAVE] = STEPS(leave_steps),
+    [PAGE_LEAVE] = ONE_ROUTINE(leave_steps),
 };
 
 /*
@@ -749,7 +754,7 @@ static const StepTable pages[] = {
 WaitRun stage_load_frame(void)
 {
     unsigned page = g.game_sub_mode;
-    unsigned step = g.stage_field_80;
+    unsigned step = g.mode_step;
 
     if (page != PAGE_READ_SAVE && page != PAGE_MAP) {
         if (g.objects[0x26].frame != 0) {
@@ -765,7 +770,11 @@ WaitRun stage_load_frame(void)
             }
         }
     }
-    if (page >= sizeof pages / sizeof pages[0] || step >= pages[page].count)
+    if (page >= sizeof pages / sizeof pages[0])
+        return WAIT_DONE;
+    if (pages[page].one_routine)
+        return pages[page].steps[0]();
+    if (step >= pages[page].count)
         return WAIT_DONE;
     return pages[page].steps[step]();
 }

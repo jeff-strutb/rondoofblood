@@ -3,14 +3,13 @@
  * and the routines they and the stage's other kinds share (the record's stage05_objects_b.c, the routines tagged 093D and
  * 093E, runs C016 to C8C8).
  *
- * The kinds' own bytes: work_d a count (kind $2E's frame count; the piece's wait), work_e the piece's count or the walker's
- * side (its facing, or the facing reversed), work_f the piece's angle, work_g a wait, work_h a frame count, work_i the walker's
- * flag that its slash has ended, work_j the height the chase rises to, work_l the slot the grabber found.
+ * The kinds' own bytes are named in object/stage5_views.h.
  */
 #include "audio/audio.h"
 #include "data/stage5_b2_tables.h"
 #include "object/object.h"
 #include "object/stage5_b2.h"
+#include "object/stage5_views.h"
 
 #define PROBE_HEIGHT 6u                 /* the height of the probes every handler here asks with */
 #define STATE_HIT 6u                    /* kind $2C: the state a hit sends it to (it hops) */
@@ -20,8 +19,9 @@
 #define STATE_NO_GROUND 4u              /* no ground or a wall ahead */
 #define STATE_GRAB 8u                   /* kind $2E */
 #define STATE_STRUCK 9u
-#define SLASH_ENDED(o) ((o)->work_i)
-#define GRABBED(o) ((o)->work_l)
+#define PAGE 0x100u                     /* a pixel position of this or more is off the first screen */
+#define SPEED_CLAMP 0x0200              /* two pixels a frame (8.8) */
+#define THROW_SPEED 0x0300              /* three pixels a frame (8.8) */
 #define ORBIT_START_ANGLE 0x40u
 #define ORBIT_SPEED 0x0100u             /* a pixel a frame (8.8) */
 #define KIND_DEBRIS_A 0x9Bu
@@ -48,30 +48,7 @@ static void restart_animation(Object *o)
     o->anim_timer = 0;
 }
 
-static uint16_t speed_word(uint8_t hi, uint8_t lo)
-{
-    return (uint16_t)(hi << 8 | lo);
-}
-
 /* ---- the speeds ---- */
-
-/*
- * @routine 093D:016 HalveVelocity093D
- * WHAT IT DOES: Halves both speeds, keeping their signs.
- * WAITS: no.
- */
-void stage5_halve_velocity(unsigned slot)
-{
-    Object *o = &g.objects[slot];
-    uint8_t carry;
-
-    carry = (uint8_t)((o->vx_hi & 0x01u) ? 0x80u : 0u);
-    o->vx_hi = (uint8_t)((o->vx_hi >> 1) | (o->vx_hi & 0x80u));
-    o->vx_lo = (uint8_t)((o->vx_lo >> 1) | carry);
-    carry = (uint8_t)((o->vy_hi & 0x01u) ? 0x80u : 0u);
-    o->vy_hi = (uint8_t)((o->vy_hi >> 1) | (o->vy_hi & 0x80u));
-    o->vy_lo = (uint8_t)((o->vy_lo >> 1) | carry);
-}
 
 /*
  * @routine 093D:0C0 ClampSpeedXToTwo093D
@@ -80,16 +57,10 @@ void stage5_halve_velocity(unsigned slot)
  */
 static void clamp_speed_x_to_two(Object *o)
 {
-    if (o->vx_hi & 0x80u) {
-        if (o->vx_hi >= 0xFEu)
-            return;
-        o->vx_hi = 0xFE;
-    } else {
-        if (o->vx_hi < 0x02u)
-            return;
-        o->vx_hi = 0x02;
-    }
-    o->vx_lo = 0;
+    if (o->vx < -SPEED_CLAMP)
+        o->vx = -SPEED_CLAMP;
+    else if (o->vx >= SPEED_CLAMP)
+        o->vx = SPEED_CLAMP;
 }
 
 /*
@@ -99,17 +70,16 @@ static void clamp_speed_x_to_two(Object *o)
  */
 static void throw_upward(Object *o)
 {
-    if (o->vy_hi >= 0xFEu)
+    if (o->vy < 0 && o->vy >= -SPEED_CLAMP)
         return;
-    o->vy_hi = 0xFD;
-    o->vy_lo = 0;
+    o->vy = -THROW_SPEED;
 }
 
 /*
  * @routine 093D:055 ChaseAndRise093D
  * WHAT IT DOES: Moves, pulls its X speed toward the player (kept within 2) and eases its Y speed up by $10. While it is still
  * falling (Y speed not negative) it steps its list facing the player and shows frame $20 when it moves away from the player; once
- * rising it is thrown upward, steps its list, sounds, and when it is above the height in work_j (on the first screen) goes to
+ * rising it is thrown upward, steps its list, sounds, and when it is above its rise height (on the first screen) goes to
  * the next substate.
  * WAITS: no.
  */
@@ -117,27 +87,22 @@ void stage5_chase_and_rise(unsigned slot)
 {
     Object *o = &g.objects[slot];
     unsigned side;
-    uint16_t speed;
 
     object_apply_velocity(slot);
     side = object_side_of_player(slot) & 0x01u;
-    speed = (uint16_t)(speed_word(o->vx_hi, o->vx_lo) + stage5_b2_pull(side));
-    o->vx_hi = (uint8_t)(speed >> 8);
-    o->vx_lo = (uint8_t)speed;
+    o->vx = (int16_t)(o->vx + stage5_b2_pull(side));
     clamp_speed_x_to_two(o);
-    speed = (uint16_t)(speed_word(o->vy_hi, o->vy_lo) - 0x0010u);
-    o->vy_hi = (uint8_t)(speed >> 8);
-    o->vy_lo = (uint8_t)speed;
-    if ((o->vy_hi & 0x80u) == 0) {
+    o->vy = (int16_t)(o->vy - 0x0010);
+    if (o->vy >= 0) {
         (void)stage5_step_frames_facing_player(slot, LIST_FACING_CHASE);
-        if ((unsigned)(o->vx_hi >> 7) != side)
+        if ((unsigned)(o->vx < 0) != side)
             o->frame = 0x20;
         return;
     }
     throw_upward(o);
     (void)stage5_step_frames_facing_player(slot, LIST_FACING_CHASE);
     stage5_sound_every_fourth_frame(slot);
-    if (o->y_hi != 0 || o->y_lo >= o->work_j)
+    if (object_px_y(o) >= PAGE || object_y_low(o) >= COUNTER_RISE_HEIGHT(o))
         return;
     o->substate++;
 }
@@ -155,13 +120,13 @@ void stage5_hover_near_top(unsigned slot)
     (void)stage5_step_frames_facing_player(slot, LIST_FACING_CHASE);
     stage5_sound_every_fourth_frame(slot);
     object_apply_velocity(slot);
-    if (o->y_hi != 0)
+    if (object_px_y(o) >= PAGE)
         return;
-    if (o->y_lo >= 0x10u) {
-        if (o->work_h & 0x01u)
+    if (object_y_low(o) >= 0x10u) {
+        if (FRAME_COUNT(o) & 0x01u)
             return;
-        stage5_halve_velocity(slot);
-        if ((o->vy_hi | o->vy_lo) != 0 && (o->vy_hi & o->vy_lo) != 0xFFu)
+        object_halve_velocity(&g.objects[slot]);
+        if (o->vy != 0 && o->vy != -1)
             return;
     }
     o->state = 5;
@@ -187,12 +152,12 @@ void stage5_become_type_9c_at_list_end(unsigned slot)
 
 /*
  * @routine 093D:1DE CountdownThenState4_093D
- * WHAT IT DOES: Counts work_e out and goes to state 4.
+ * WHAT IT DOES: Counts its count out and goes to state 4.
  * WAITS: no.
  */
 static void countdown_then_state_4(Object *o)
 {
-    if (--o->work_e == 0)
+    if (--ORBIT_COUNT(o) == 0)
         o->state = 4;
 }
 
@@ -205,17 +170,17 @@ static void load_record_start_angle(unsigned slot)
 {
     (void)object_load_record(slot);
     object_apply_velocity(slot);
-    g.objects[slot].work_f = ORBIT_START_ANGLE;
+    ORBIT_ANGLE(&g.objects[slot]) = ORBIT_START_ANGLE;
 }
 
 /*
  * @routine 093D:1F5 CountdownNextState093D
- * WHAT IT DOES: Counts work_d out and goes to the next state.
+ * WHAT IT DOES: Counts its wait out and goes to the next state.
  * WAITS: no.
  */
 static void countdown_next_state(Object *o)
 {
-    if (--o->work_d == 0)
+    if (--ORBIT_WAIT(o) == 0)
         o->state++;
 }
 
@@ -229,12 +194,12 @@ static void orbit_step_back(unsigned slot)
 {
     Object *o = &g.objects[slot];
 
-    object_set_velocity_from_angle(o, o->work_f, ORBIT_SPEED);
+    object_set_velocity_from_angle(o, ORBIT_ANGLE(o), ORBIT_SPEED);
     object_apply_velocity(slot);
-    o->work_f = (uint8_t)(o->work_f - 4u);
-    if (o->work_f != 0xE0)
+    ORBIT_ANGLE(o) = (uint8_t)(ORBIT_ANGLE(o) - 4u);
+    if (ORBIT_ANGLE(o) != 0xE0)
         return;
-    o->work_f = ORBIT_START_ANGLE;
+    ORBIT_ANGLE(o) = ORBIT_START_ANGLE;
     o->state++;
 }
 
@@ -248,12 +213,12 @@ static void orbit_step_forward(unsigned slot)
 {
     Object *o = &g.objects[slot];
 
-    object_set_velocity_from_angle(o, o->work_f, ORBIT_SPEED);
+    object_set_velocity_from_angle(o, ORBIT_ANGLE(o), ORBIT_SPEED);
     object_apply_velocity(slot);
-    o->work_f = (uint8_t)(o->work_f + 4u);
-    if (o->work_f != 0xA0)
+    ORBIT_ANGLE(o) = (uint8_t)(ORBIT_ANGLE(o) + 4u);
+    if (ORBIT_ANGLE(o) != 0xA0)
         return;
-    o->work_f = ORBIT_START_ANGLE;
+    ORBIT_ANGLE(o) = ORBIT_START_ANGLE;
     o->state--;
 }
 
@@ -270,8 +235,8 @@ static void change_to_type_9b(Object *o)
 
 /*
  * @routine 093D:1BF CountThenByState093D1BF
- * WHAT IT DOES: Counts work_e out to state 4 and goes to the state's handler: 0 loads the record and starts the angle at $40, 1
- * counts work_d out and goes on, 2 orbits back, 3 orbits forward, 4 becomes kind $9B. (The table has five handlers; state 4 is
+ * WHAT IT DOES: Counts its count out to state 4 and goes to the state's handler: 0 loads the record and starts the angle at $40, 1
+ * counts its wait out and goes on, 2 orbits back, 3 orbits forward, 4 becomes kind $9B. (The table has five handlers; state 4 is
  * the last, a later state is never reached.)
  * WAITS: no.
  */
@@ -294,14 +259,14 @@ void stage5_kind_2b(unsigned slot)
 
 /*
  * @routine 093D:29B DamageToState6_093D
- * WHAT IT DOES: With work_i set (its slash has ended) and not yet in state 6, a hit that does damage sends it to state 6.
+ * WHAT IT DOES: With its slash ended and not yet in state 6, a hit that does damage sends it to state 6.
  * WAITS: no.
  */
 static void damage_to_state_6(Object *o)
 {
-    if (SLASH_ENDED(o) == 0 || o->state >= STATE_HIT)
+    if (WALKER_SLASH_ENDED(o) == 0 || o->state >= STATE_HIT)
         return;
-    if (hit_damage(OVERLAY_SECTOR_0939, o->work_a, o->hit_taken) == 0)
+    if (hit_damage(OVERLAY_SECTOR_0939, o->damage_row, o->hit_taken) == 0)
         return;
     o->state = STATE_HIT;
     o->substate = 0;
@@ -326,8 +291,8 @@ static void next_state_on_front_landing(unsigned slot)
 
 /*
  * @routine 093D:3B3 CheckGroundAhead093D
- * WHAT IT DOES: Without solid ground under all three floor columns, or with a wall ahead on the side it faces (work_e), goes to
- * state 4 with its animation restarted; otherwise counts work_d down and at zero goes to state 5.
+ * WHAT IT DOES: Without solid ground under all three floor columns, or with a wall ahead on the side it faces (its side), goes to
+ * state 4 with its animation restarted; otherwise counts its wait down and at zero goes to state 5.
  * WAITS: no.
  */
 static void check_ground_ahead(Object *o, unsigned slot)
@@ -337,9 +302,9 @@ static void check_ground_ahead(Object *o, unsigned slot)
     (void)object_probe_terrain(PROBE_FLOOR | PROBE_FLOOR_PUSH, slot, PROBE_HEIGHT, PROBE_LOOK_PLAIN);
     if (g.tile_hit[0] & g.tile_hit[1] & g.tile_hit[2] & 0x01u) {
         (void)object_probe_terrain(PROBE_WALL | PROBE_WALL_PUSH, slot, PROBE_HEIGHT, PROBE_LOOK_PLAIN);
-        column = (unsigned)(o->work_e << 1) & 0x03u;
+        column = (unsigned)(WALKER_SIDE(o) << 1) & 0x03u;
         if (((g.tile_hit[column] | g.tile_hit[column + 1u]) & 0x02u) == 0) {
-            if (--o->work_d != 0)
+            if (--WALKER_WAIT(o) != 0)
                 return;
             restart_animation(o);
             o->state = STATE_CLEAR_AHEAD;
@@ -354,7 +319,7 @@ static void check_ground_ahead(Object *o, unsigned slot)
 
 /*
  * @routine 093D:321 WalkNearOrAttack093D
- * WHAT IT DOES: Walks (list 0), keeps its facing in work_e, goes to state 3 within $4C of the player, and checks the ground ahead.
+ * WHAT IT DOES: Walks (list 0), keeps its facing as its side, goes to state 3 within $4C of the player, and checks the ground ahead.
  * WAITS: no.
  */
 static void walk_near_or_attack(unsigned slot)
@@ -362,7 +327,7 @@ static void walk_near_or_attack(unsigned slot)
     Object *o = &g.objects[slot];
 
     stage5_walk_while_frame_changes(slot, LIST_WALK_NEAR);
-    o->work_e = o->facing_left;
+    WALKER_SIDE(o) = o->facing_left;
     if (object_distance_x(slot).distance < NEAR_RANGE)
         o->state = STATE_NEAR;
     check_ground_ahead(o, slot);
@@ -370,7 +335,7 @@ static void walk_near_or_attack(unsigned slot)
 
 /*
  * @routine 093D:404 WalkFarOrRetreat093D
- * WHAT IT DOES: Walks (list 1), keeps its facing reversed in work_e, goes back to state 2 from $6C away from the player, and checks
+ * WHAT IT DOES: Walks (list 1), keeps its facing reversed as its side, goes back to state 2 from $6C away from the player, and checks
  * the ground ahead.
  * WAITS: no.
  */
@@ -379,7 +344,7 @@ static void walk_far_or_retreat(unsigned slot)
     Object *o = &g.objects[slot];
 
     stage5_walk_while_frame_changes(slot, LIST_WALK_FAR);
-    o->work_e = (uint8_t)(o->facing_left ^ 0x01u);
+    WALKER_SIDE(o) = (uint8_t)(o->facing_left ^ 0x01u);
     if (object_distance_x(slot).distance >= FAR_RANGE)
         o->state = STATE_FAR;
     check_ground_ahead(o, slot);
@@ -387,7 +352,7 @@ static void walk_far_or_retreat(unsigned slot)
 
 /*
  * @routine 093D:467 LandThenFrame39_093D
- * WHAT IT DOES: On landing at the front column: frame $39, a wait of $0C (work_g), next substate.
+ * WHAT IT DOES: On landing at the front column: frame $39, a wait of $0C (the hop wait), next substate.
  * WAITS: no.
  */
 static void land_then_frame_39(unsigned slot)
@@ -396,19 +361,19 @@ static void land_then_frame_39(unsigned slot)
 
     if (!lands(slot))
         return;
-    o->work_g = 0x0C;
+    WALKER_HOP_WAIT(o) = 0x0C;
     o->frame = 0x39;
     o->substate++;
 }
 
 /*
  * @routine 093D:47C CountThenState2_093D
- * WHAT IT DOES: Counts work_g out and goes to state 2 with its animation restarted.
+ * WHAT IT DOES: Counts the hop wait out and goes to state 2 with its animation restarted.
  * WAITS: no.
  */
 static void count_then_state_2(Object *o)
 {
-    if (--o->work_g != 0)
+    if (--WALKER_HOP_WAIT(o) != 0)
         return;
     restart_animation(o);
     o->state = STATE_FAR;
@@ -424,7 +389,7 @@ static void state_4_by_substate(unsigned slot)
     Object *o = &g.objects[slot];
 
     switch (o->substate) {
-    case 0: stage5_launch_hop_by_work_e(slot); break;
+    case 0: stage5_launch_hop_by_side(slot); break;
     case 1: stage5_countdown_next_step_b(slot); break;
     case 2: land_then_frame_39(slot); break;
     case 3: count_then_state_2(o); break;
@@ -445,10 +410,10 @@ static bool move_turning_at_walls(unsigned slot)
 
     object_apply_velocity_x(slot);
     (void)object_probe_terrain(PROBE_FLOOR, slot, PROBE_HEIGHT, PROBE_LOOK_PLAIN);
-    ahead = (unsigned)((o->vx_hi >> 7) ^ 0x01u);        /* 0 going left, 1 going right */
+    ahead = (unsigned)(o->vx >= 0);                     /* 0 going left, 1 going right */
     if (g.tile_hit[ahead + 1u] & 0x01u) {
         (void)object_probe_terrain(PROBE_WALL, slot, PROBE_HEIGHT, PROBE_LOOK_PLAIN);
-        ahead = (unsigned)(((o->vx_hi >> 7) ^ 0x01u) << 1);
+        ahead = (unsigned)(o->vx >= 0) << 1;
         if (((g.tile_hit[ahead] | g.tile_hit[ahead + 1u]) & 0x02u) == 0)
             return true;
     }
@@ -459,8 +424,8 @@ static bool move_turning_at_walls(unsigned slot)
 
 /*
  * @routine 093D:4D2 SlashAlongList093D
- * WHAT IT DOES: Steps the slash's list; at its end sets work_i and goes to state 3. On a new frame, frame $2B sounds $46; it moves
- * at the frame's X speed (by work_e) and, unless it turned back, throws its shot.
+ * WHAT IT DOES: Steps the slash's list; at its end sets its slash-ended flag and goes to state 3. On a new frame, frame $2B sounds $46; it moves
+ * at the frame's X speed (by its side) and, unless it turned back, throws its shot.
  * WAITS: no.
  */
 static void slash_along_list(unsigned slot)
@@ -468,10 +433,10 @@ static void slash_along_list(unsigned slot)
     Object *o = &g.objects[slot];
     FrameStep step;
 
-    SLASH_ENDED(o) = 0;
+    WALKER_SLASH_ENDED(o) = 0;
     step = object_step_frames(slot, stage5_b2_slash_list());
     if (step == FRAME_LIST_ENDED) {
-        SLASH_ENDED(o) = 0x01;
+        WALKER_SLASH_ENDED(o) = 0x01;
         o->state = STATE_NEAR;
         return;
     }
@@ -479,14 +444,14 @@ static void slash_along_list(unsigned slot)
         return;
     if (o->frame == 0x2B)
         sound_play(SOUND_SLASH);
-    o->vx_hi = stage5_b2_slash_speed(o->work_e);
+    object_set_vx_high(o, stage5_b2_slash_speed(WALKER_SIDE(o)));      /* the fraction stays */
     if (move_turning_at_walls(slot))
         stage5_spawn_shot_from_frame(slot);
 }
 
 /*
  * @routine 093D:595 LandThenWait093DC595
- * WHAT IT DOES: Steps its list; on landing at the front column: sound 2, a wait of $18 (work_g), frame $39, next substate.
+ * WHAT IT DOES: Steps its list; on landing at the front column: sound 2, a wait of $18 (the hop wait), frame $39, next substate.
  * WAITS: no.
  */
 static void land_then_wait(unsigned slot)
@@ -497,7 +462,7 @@ static void land_then_wait(unsigned slot)
     if (!lands(slot))
         return;
     sound_play(SOUND_LAND);
-    o->work_g = 0x18;
+    WALKER_HOP_WAIT(o) = 0x18;
     o->frame = 0x39;
     o->substate++;
 }
@@ -545,24 +510,20 @@ static void land_then_state_3(unsigned slot)
 static void hop_at_player(unsigned slot)
 {
     Object *o = &g.objects[slot];
-    uint16_t speed;
 
     if (o->substate != 0) {
         land_then_state_3(slot);
         return;
     }
-    speed = stage5_b2_hop_speed(object_side_of_player(slot) & 0x01u);
-    o->vx_hi = (uint8_t)(speed >> 8);
-    o->vx_lo = (uint8_t)speed;
-    o->vy_hi = 0xFD;
-    o->vy_lo = 0;
+    o->vx = (int16_t)stage5_b2_hop_speed(object_side_of_player(slot) & 0x01u);
+    o->vy = -THROW_SPEED;
     o->frame = 0x36;
     o->substate++;
 }
 
 /*
  * @routine 093D:251 ChecksThenByState093D251
- * WHAT IT DOES: Counts work_h up, faces the player in some states, takes damage into state 6, enters state 7 on the flag, sets its
+ * WHAT IT DOES: Counts the frames, faces the player in some states, takes damage into state 6, enters state 7 on the flag, sets its
  * hit box from its frame, then goes to the state's handler: 0 starts and makes a neighbour, 1 lands, 2 walks near, 3 walks far,
  * 4 and 5 by substate, 6 hops, 7 bursts into eight pieces.
  * WAITS: no.
@@ -571,7 +532,7 @@ void stage5_kind_2c(unsigned slot)
 {
     Object *o = &g.objects[slot];
 
-    o->work_h++;
+    FRAME_COUNT(o)++;
     stage5_face_the_player_in_some_states(slot);
     damage_to_state_6(o);
     stage5_enter_state7_on_flag_or_y_sign_change(slot);
@@ -611,7 +572,7 @@ static uint8_t distance_between(uint8_t a, uint8_t b)
 /*
  * @routine 093E:04C FindNearby093E
  * WHAT IT DOES: Looks through the slots 1 to 15 for an object on the first screen whose hit box centre (its X offset turned by its
- * facing) is within $3C across and its Y within $30 down of this one's position; keeps its slot in work_l and answers true, else false.
+ * facing) is within $3C across and its Y within $30 down of this one's position; keeps its slot as the one it grabbed and answers true, else false.
  * WAITS: no.
  */
 static bool find_nearby(Object *o)
@@ -620,15 +581,15 @@ static bool find_nearby(Object *o)
         const Object *t = &g.objects[other];
         uint8_t offset, centre;
 
-        if (t->kind == 0 || (t->x_hi | t->y_hi) != 0)
+        if (t->kind == 0 || (object_px_x(t) | object_px_y(t)) >= PAGE)
             continue;
         offset = t->facing_left ? (uint8_t)(0u - t->hitbox_dx) : t->hitbox_dx;
-        centre = (uint8_t)(t->x_lo + offset);
-        if (distance_between(centre, o->x_lo) >= GRAB_ACROSS)
+        centre = (uint8_t)(object_x_low(t) + offset);
+        if (distance_between(centre, object_x_low(o)) >= GRAB_ACROSS)
             continue;
-        if (distance_between(t->y_lo, o->y_lo) >= GRAB_DOWN)
+        if (distance_between(object_y_low(t), object_y_low(o)) >= GRAB_DOWN)
             continue;
-        GRABBED(o) = (uint8_t)other;
+        PALE_HELD_SLOT(o) = (uint8_t)other;
         return true;
     }
     return false;
@@ -643,7 +604,7 @@ static bool find_nearby(Object *o)
 static void grab_when_struck_or_idle(Object *o)
 {
     if (o->hit_taken < 0x05u) {
-        if (stage5_b2_grabs(o->state) == 0 || (o->x_hi | o->y_hi) != 0)
+        if (stage5_b2_grabs(o->state) == 0 || (object_px_x(o) | object_px_y(o)) >= PAGE)
             return;
     }
     if (!find_nearby(o))
@@ -691,7 +652,7 @@ static void set_hit_box_by_frame(Object *o)
 
 /*
  * @routine 093D:7C7 ChecksThenByState093D7C7
- * WHAT IT DOES: Counts work_d up, faces the player in some states, grabs an object that is near, goes to state 9 when hit, sets its
+ * WHAT IT DOES: Counts the frames, faces the player in some states, grabs an object that is near, goes to state 9 when hit, sets its
  * hit box from its frame, then goes to the state's handler (states 0 to 9, all in the stage's other files).
  * WAITS: no.
  */
@@ -699,7 +660,7 @@ void stage5_kind_2e(unsigned slot)
 {
     Object *o = &g.objects[slot];
 
-    o->work_d++;
+    PALE_FRAMES(o)++;
     face_player_in_some_states(o, slot);
     grab_when_struck_or_idle(o);
     state_9_when_hit(o);

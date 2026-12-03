@@ -4,7 +4,7 @@
  * He is on the screen at 8.8 (the screen position and a fraction; for Y with a screen above, Y's high byte). Past the middle,
  * $80, his speed moves the scroll instead, until the level's end (or its start) stops the scroll. The original wrote the two
  * axes twice in the same shape; here an Axis holds what differs. A scroll position is the scroll's low byte and its fraction
- * (16 bits) on a screen number (its high byte).
+ * (the low 16 bits of the scroll's 16.8 position) on a screen number (x_hi_screen).
  */
 #include <stdbool.h>
 #include <stdint.h>
@@ -14,32 +14,30 @@
 
 /* One axis of the camera: the player's place and speed, the scroll's, the step the frame gives the scroll, and its limits. */
 typedef struct Axis {
-    uint8_t *pos_lo;                /* the player's place on the screen */
-    uint8_t *pos_frac;
+    uint32_t *pos;                  /* the player's place: its low 16 bits are the place on the screen (low byte and fraction) */
     uint16_t speed;                 /* his speed, 8.8 */
-    uint8_t *scroll_frac;           /* the scroll's position in the level */
-    uint8_t *scroll_lo;
+    uint32_t *scroll;               /* the scroll's position in the level: its low 16 bits (low byte and fraction) */
     const uint8_t *screen;          /* and the screen it is on */
-    uint8_t *step_lo;               /* what the frame moves the scroll by */
-    uint8_t *step_hi;
+    int16_t *step;                  /* what the frame moves the scroll by, 8.8 */
     uint8_t min_screen;             /* the screen the scroll starts on */
     uint8_t max_screen;             /* the limit it stops at: a screen and a low byte */
     uint8_t max_lo;
     bool back_adds_step;            /* going back, the player's remainder is the step itself (Y) and not the overshoot (X) */
 } Axis;
 
-static uint16_t word(uint8_t high, uint8_t low)
+/* The screen position of the player on an axis: the pixel's low byte. */
+static uint8_t pos_low(const Axis *a)
 {
-    return (uint16_t)(high << 8 | low);
+    return (uint8_t)(*a->pos >> 8);
 }
 
 static Axis axis_x(void)
 {
     Object *o = richter();
     Axis a = {
-        &o->x_lo, &o->x_frac, word(o->vx_hi, o->vx_lo),
-        &g.scroll_x_frac[0], &g.scroll_x_lo[0], &g.x_hi_screen[0], &g.step_x_lo[0], &g.step_x_hi[0],
-        g.scroll_x_min_hi, (uint8_t)(g.scroll_x_max >> 8), (uint8_t)g.scroll_x_max, false
+        &o->x, (uint16_t)o->vx,
+        &g.scroll_x[0], &g.x_hi_screen[0], &g.step_x[0],
+        g.scroll_x_min_screen, (uint8_t)(g.scroll_x_max >> 8), (uint8_t)g.scroll_x_max, false
     };
 
     return a;
@@ -49,9 +47,9 @@ static Axis axis_y(void)
 {
     Object *o = richter();
     Axis a = {
-        &o->y_lo, &o->y_frac, word(o->vy_hi, o->vy_lo),
-        &g.scroll_y_frac[0], &g.scroll_y_lo[0], &g.y_hi_screen[0], &g.step_y_lo[0], &g.step_y_hi[0],
-        g.scroll_y_min_hi, (uint8_t)(g.scroll_y_max >> 8), (uint8_t)g.scroll_y_max, true
+        &o->y, (uint16_t)o->vy,
+        &g.scroll_y[0], &g.y_hi_screen[0], &g.step_y[0],
+        g.scroll_y_min_screen, (uint8_t)(g.scroll_y_max >> 8), (uint8_t)g.scroll_y_max, true
     };
 
     return a;
@@ -59,24 +57,23 @@ static Axis axis_y(void)
 
 static void set_step(const Axis *a, uint16_t step)
 {
-    *a->step_lo = (uint8_t)step;
-    *a->step_hi = (uint8_t)(step >> 8);
+    *a->step = (int16_t)step;
 }
 
 static uint16_t place(const Axis *a)
 {
-    return word(*a->pos_lo, *a->pos_frac);
+    return (uint16_t)*a->pos;
 }
 
+/* Sets the place on the screen: the screen byte of the position stays. */
 static void set_place(const Axis *a, uint16_t value)
 {
-    *a->pos_frac = (uint8_t)value;
-    *a->pos_lo = (uint8_t)(value >> 8);
+    *a->pos = (*a->pos & ~0xFFFFu) | value;
 }
 
 static uint16_t scroll_place(const Axis *a)
 {
-    return word(*a->scroll_lo, *a->scroll_frac);
+    return (uint16_t)*a->scroll;
 }
 
 /* Whether a scroll position (screen, low byte) has reached the limit. */
@@ -98,7 +95,7 @@ typedef enum Moved { MOVED_PLAYER, MOVED_SCROLL, MOVED_BOTH } Moved;
  */
 static Moved move_forward(const Axis *a, uint16_t next)
 {
-    bool past = *a->pos_lo >= SCREEN_MIDDLE;
+    bool past = pos_low(a) >= SCREEN_MIDDLE;
     uint16_t step;
     uint32_t sum;
     uint8_t screen;
@@ -107,7 +104,7 @@ static Moved move_forward(const Axis *a, uint16_t next)
         set_place(a, next);
         return MOVED_PLAYER;
     }
-    if (*a->screen == a->max_screen && *a->scroll_lo == a->max_lo) {
+    if (*a->screen == a->max_screen && scroll_low(*a->scroll) == a->max_lo) {
         set_place(a, next);
         return MOVED_PLAYER;
     }
@@ -115,14 +112,12 @@ static Moved move_forward(const Axis *a, uint16_t next)
     sum = (uint32_t)scroll_place(a) + step;
     screen = (uint8_t)(*a->screen + (sum >> 16));
     if (!scroll_reaches_limit(a, screen, (uint8_t)(sum >> 8))) {
-        if (!past) {
-            *a->pos_lo = SCREEN_MIDDLE;
-            *a->pos_frac = 0;
-        }
+        if (!past)
+            set_place(a, SCREEN_MIDDLE << 8);
         set_step(a, step);
         return MOVED_SCROLL;
     }
-    step = (uint16_t)(word(a->max_lo, 0) - scroll_place(a));
+    step = (uint16_t)(object_word(a->max_lo, 0) - scroll_place(a));
     set_step(a, step);
     set_place(a, (uint16_t)(next - step));
     return MOVED_BOTH;
@@ -132,8 +127,7 @@ static Moved move_forward(const Axis *a, uint16_t next)
 static void scroll_takes_back(const Axis *a, bool at_middle, uint16_t amount)
 {
     if (at_middle) {
-        *a->pos_lo = SCREEN_MIDDLE;
-        *a->pos_frac = 0;
+        set_place(a, SCREEN_MIDDLE << 8);
         set_step(a, amount);
     } else {
         set_step(a, a->speed);
@@ -149,7 +143,7 @@ static void scroll_takes_back(const Axis *a, bool at_middle, uint16_t amount)
 static Moved move_backward(const Axis *a, uint16_t next)
 {
     uint16_t amount = (uint16_t)(next - (SCREEN_MIDDLE << 8));
-    bool past = *a->pos_lo >= SCREEN_MIDDLE;
+    bool past = pos_low(a) >= SCREEN_MIDDLE;
     uint16_t at;
     uint32_t sum;
     uint16_t step;
@@ -189,8 +183,7 @@ void player_stop_x(void)
 {
     Object *o = richter();
 
-    o->vx_lo = 0;
-    o->vx_hi = 0;
+    o->vx = 0;
 }
 
 /*
@@ -202,8 +195,8 @@ void player_at_right_edge(void)
 {
     Object *o = richter();
 
-    o->x_lo = PLAYER_MAX_X;
-    o->x_frac = 0;
+    object_set_x_low(o, PLAYER_MAX_X);
+    o->x &= ~0xFFu;
 }
 
 /*
@@ -217,8 +210,8 @@ void player_at_left_edge(void)
 {
     Object *o = richter();
 
-    o->x_lo = PLAYER_MIN_X;
-    o->x_frac = 0;
+    object_set_x_low(o, PLAYER_MIN_X);
+    o->x &= ~0xFFu;
 }
 
 /*
@@ -228,11 +221,7 @@ void player_at_left_edge(void)
  */
 static void player_at_top(void)
 {
-    Object *o = richter();
-
-    o->y_frac = 0;
-    o->y_lo = 0;
-    o->y_hi = 0;
+    richter()->y = 0;
 }
 
 /*
@@ -245,7 +234,7 @@ uint16_t player_next_x(void)
 {
     Object *o = richter();
 
-    return (uint16_t)(word(o->vx_hi, o->vx_lo) + word(o->x_lo, o->x_frac));
+    return (uint16_t)((uint16_t)o->vx + (uint16_t)o->x);
 }
 
 /* ---- walls ---- */
@@ -275,22 +264,22 @@ bool player_wall_right(void)
     if (!wall.wall)
         return false;
     if (o->state == STATE_AIR) {
-        if (!(o->vy_hi & 0x80))
+        if (o->vy >= 0)
             player_stop_x();
         return true;
     }
-    moved = (uint8_t)(o->x_lo - wall.depth);
+    moved = (uint8_t)(object_x_low(o) - wall.depth);
     if (moved < PLAYER_MIN_X) {
         player_at_left_edge();
         return true;
     }
-    kept = o->x_lo;
-    o->x_lo = moved;
-    o->x_frac = 0;
+    kept = object_x_low(o);
+    object_set_x_low(o, moved);
+    o->x &= ~0xFFu;
     player_stop_x();
     g.player_push = 0;
     if (wall_stops_him(1))
-        o->x_lo = kept;                         /* there is a wall there too: he stays where he was */
+        object_set_x_low(o, kept);                         /* there is a wall there too: he stays where he was */
     return true;
 }
 
@@ -310,22 +299,22 @@ bool player_wall_left(void)
     if (!wall.wall)
         return false;
     if (o->state == STATE_AIR) {
-        if (!(o->vy_hi & 0x80))
+        if (o->vy >= 0)
             player_stop_x();
         return true;
     }
-    moved = (uint8_t)(wall_left_push(wall.depth) + o->x_lo);
+    moved = (uint8_t)(wall_left_push(wall.depth) + object_x_low(o));
     if (moved >= PLAYER_MAX_X) {
         player_at_right_edge();
         return true;
     }
-    kept = o->x_lo;
-    o->x_lo = moved;
-    o->x_frac = 0;
+    kept = object_x_low(o);
+    object_set_x_low(o, moved);
+    o->x &= ~0xFFu;
     player_stop_x();
     g.player_push = 0;
     if (wall_stops_him(0))
-        o->x_lo = kept;
+        object_set_x_low(o, kept);
     return true;
 }
 
@@ -399,8 +388,8 @@ XWay player_x_way(void)
 {
     Object *o = richter();
 
-    if (o->vx_hi | o->vx_lo)
-        return (o->vx_hi & 0x80) ? X_LEFT : X_RIGHT;
+    if (o->vx != 0)
+        return o->vx < 0 ? X_LEFT : X_RIGHT;
     if (g.player_push & PUSH_LEFT)
         return X_LEFT;
     if (g.player_push & PUSH_RIGHT)
@@ -426,8 +415,8 @@ void player_x_on_screen(void)
     if (way == X_LEFT ? player_wall_left() : player_wall_right())
         return;
     next = player_next_x();
-    o->x_frac = (uint8_t)next;
-    o->x_lo = x = (uint8_t)(next >> 8);
+    o->x = (o->x & ~0xFFFFu) | next;    /* the low byte and the fraction; the screen byte stays */
+    x = (uint8_t)(next >> 8);
     if (x >= PLAYER_MAX_X)
         player_at_right_edge();
     else if (x < PLAYER_MIN_X)
@@ -438,21 +427,16 @@ void player_x_on_screen(void)
 
 /*
  * @routine 0047:5B3 MovePlayerY
- * WHAT IT DOES: Moves the player by his Y speed (a 16.8 add with the speed's sign in the high byte), and stops him at the top
- * of the map unless the section lets him leave it.
+ * WHAT IT DOES: Moves the player by his Y speed (a 16.8 add of the sign extended speed), and stops him at the top of the map
+ * unless the section lets him leave it.
  * WAITS: no.
  */
 static void player_move_y(void)
 {
     Object *o = richter();
-    uint32_t sum = (uint32_t)o->vy_lo + o->y_frac;
-    uint8_t sign = (o->vy_hi & 0x80) ? 0xFF : 0x00;
 
-    o->y_frac = (uint8_t)sum;
-    sum = (uint32_t)o->vy_hi + o->y_lo + (sum >> 8);
-    o->y_lo = (uint8_t)sum;
-    o->y_hi = (uint8_t)(sign + o->y_hi + (sum >> 8));
-    if ((o->y_hi & 0x80) && g.may_leave_top == 0)
+    object_apply_velocity_y(PLAYER_SLOT);
+    if ((o->y & 0x800000u) && g.may_leave_top == 0)     /* the screen above the map */
         player_at_top();
 }
 
@@ -467,10 +451,10 @@ void player_move_y_if_moving(void)
 {
     Object *o = richter();
 
-    if ((o->vy_hi | o->vy_lo) == 0)
+    if (o->vy == 0)
         return;
     player_move_y();
-    if (o->vy_hi & 0x80)
+    if (o->vy < 0)
         return;
     camera_floor();
 }
@@ -478,7 +462,7 @@ void player_move_y_if_moving(void)
 /*
  * @routine 0048:298 MovePlayerDown
  * WHAT IT DOES: Moves the player down, or the scroll under him, as MovePlayerRight does to the right. His position is 16.8
- * (the screen above it in y_hi): a move that stays on the screen takes the screen too; one the scroll shares leaves it.
+ * (the screen above it in the position's high byte): a move that stays on the screen takes the screen too; one the scroll shares leaves it.
  * WAITS: no.
  */
 void player_move_down(void)
@@ -486,11 +470,11 @@ void player_move_down(void)
     Object *o = richter();
     Axis a = axis_y();
     uint32_t sum = (uint32_t)a.speed + place(&a);
-    uint8_t screen = (uint8_t)(o->y_hi + (sum >> 16));
+    uint8_t screen = (uint8_t)((o->y >> 16) + (sum >> 16));
 
     set_step(&a, 0);
     if (move_forward(&a, (uint16_t)sum) == MOVED_PLAYER)
-        o->y_hi = screen;
+        o->y = (o->y & 0xFFFFu) | (uint32_t)screen << 16;
 }
 
 /*

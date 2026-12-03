@@ -149,7 +149,7 @@ WaitRun mode_game_over_wait(void)
     going = false;
     if (restart) {
         g.character = 0;
-        g.stage_field_80 = 0;
+        g.mode_step = 0;
         mode_set(MODE_STAGE_LOAD);
     }
     return WAIT_DONE;
@@ -215,11 +215,11 @@ WaitRun mode_screen(void)
     run = stage_load();
     if (run == WAIT_ON)
         return run;
-    g.stage_field_99 = 0;
-    g.stage_field_95 = SCREEN_FIELD_95;
+    g.health_shown = 0;
+    g.hearts_shown = SCREEN_FIELD_95;
     g.stage_start = SCREEN_START;
-    g.stage_flags_8e = SCREEN_FLAGS_8E;
-    g.stage_field_83 = g.stage_field_a3;
+    g.stage_flags = SCREEN_FLAGS_8E;
+    g.section_entry = g.entry_after_screen;
     mode_set(MODE_STAGE);
     at = 0;
     return WAIT_DONE;

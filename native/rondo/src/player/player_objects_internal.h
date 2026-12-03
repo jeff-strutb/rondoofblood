@@ -17,8 +17,26 @@
 #include "system/state.h"
 
 /* ---- the object's columns by their use on Richter's objects ---- */
-#define HIT_KIND(o) ((o)->work_n)       /* OBJ_WORK_N: the kind of hit it gives what it strikes (the stage's hit-handler index) */
-#define HIT_RESULT(o) ((o)->work_p)     /* OBJ_WORK_P: what the stage's hit handler made of its strike: 1 hit, 2 deflected */
+#define HIT_RESULT(o) (object_hit_own(o)->strike_report)       /* what the stage's hit handler made of its strike: 1 hit, 2 deflected */
+
+/* The own state his objects share across their kinds. */
+typedef OBJECT_OWN_VIEW {
+    union {
+        uint8_t out_count;              /* charged by holding the attack (the whip and the thrown items): frames out, the charge's count */
+        uint8_t struck;                 /* kind 7 (held out while he attacks): 1 once an enemy's striking hitbox tested it */
+        uint8_t rise;                   /* the flash companions of slots 1 and 2 (kinds 1 and 2): frames it has risen */
+    };
+    uint8_t companion_place;            /* the flash companions: their place's index in the tables (bit 1 of the frame count, the slot less 1) */
+    uint8_t charged;                    /* 1 once the pad's press has charged it */
+    uint8_t quickened;                  /* 1 once its frame was made longer (player_object_quicken) */
+} RichterObjectOwn;
+OBJECT_OWN_FITS(RichterObjectOwn);
+#define OUT_COUNT(o) (OBJECT_OWN(RichterObjectOwn, o)->out_count)
+#define CHARGED(o) (OBJECT_OWN(RichterObjectOwn, o)->charged)
+#define QUICKENED(o) (OBJECT_OWN(RichterObjectOwn, o)->quickened)
+#define KIND7_STRUCK(o) (OBJECT_OWN(RichterObjectOwn, o)->struck)
+#define COMPANION_RISE(o) (OBJECT_OWN(RichterObjectOwn, o)->rise)
+#define COMPANION_PLACE(o) (OBJECT_OWN(RichterObjectOwn, o)->companion_place)
 #define HIT_LANDED 1
 #define HIT_DEFLECTED 2
 
@@ -36,35 +54,31 @@ enum {
 };
 
 /* ---- shared routines (player_object_util.c) ---- */
-/* The object's position as one word each way. */
+/* The object's whole pixel, and setting it (the fraction stays). */
 static inline uint16_t player_object_x(unsigned slot)
 {
-    return (uint16_t)(g.objects[slot].x_hi << 8 | g.objects[slot].x_lo);
+    return object_px_x(&g.objects[slot]);
 }
 static inline uint16_t player_object_y(unsigned slot)
 {
-    return (uint16_t)(g.objects[slot].y_hi << 8 | g.objects[slot].y_lo);
+    return object_px_y(&g.objects[slot]);
 }
 static inline void player_object_set_x(unsigned slot, uint16_t x)
 {
-    g.objects[slot].x_hi = (uint8_t)(x >> 8);
-    g.objects[slot].x_lo = (uint8_t)x;
+    object_set_px_x(&g.objects[slot], x);
 }
 static inline void player_object_set_y(unsigned slot, uint16_t y)
 {
-    g.objects[slot].y_hi = (uint8_t)(y >> 8);
-    g.objects[slot].y_lo = (uint8_t)y;
+    object_set_px_y(&g.objects[slot], y);
 }
-/* An object's speed as a word (high byte, low byte). */
+/* An object's speed set (8.8). */
 static inline void player_object_set_vx(unsigned slot, uint16_t v)
 {
-    g.objects[slot].vx_hi = (uint8_t)(v >> 8);
-    g.objects[slot].vx_lo = (uint8_t)v;
+    g.objects[slot].vx = (int16_t)v;
 }
 static inline void player_object_set_vy(unsigned slot, uint16_t v)
 {
-    g.objects[slot].vy_hi = (uint8_t)(v >> 8);
-    g.objects[slot].vy_lo = (uint8_t)v;
+    g.objects[slot].vy = (int16_t)v;
 }
 
 /* @routine 01BD:238 RichterObjectMarkOn / 01BD:3EC RichterObjectMarkOff: sets / clears bit 4 of OBJ_SPRITE_ATTR. */

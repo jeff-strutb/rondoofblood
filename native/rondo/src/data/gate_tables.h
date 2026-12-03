@@ -13,7 +13,7 @@ uint8_t gate_first_frame(unsigned side);
 /* StageGateFrame: what is added to a gate's frame to give its list by side, the table at $99ED. */
 uint8_t gate_list_offset(unsigned side);
 
-/* Stage 2's tile pieces (the tables of the objects' overlay at sector $519): record `field` of the piece whose work_e is `y`
+/* Stage 2's tile pieces (the tables of the objects' overlay at sector $519): record `field` of the piece whose byte E is `y`
    (start_arg times 16). Fields: 0 the breaks it takes, 1 and 2 its hit box half width and height, 3 its tile script, 4 its row of
    the entries table, 5 the kind it becomes, 6 on the speeds (X high, Y high) of each break. Records start at $B07E. */
 uint8_t tile_piece_record(uint8_t y, unsigned field);

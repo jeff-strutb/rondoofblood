@@ -1,83 +1,78 @@
 /*
  * object_sprites.c: WriteObjectSprites and EmitObjectSprites (src/rondo/system/layer_draw.c). The record wrote the four
- * words of each sprite to the video controller's sprite table at word $1000 (set up there and copied by the controller's
- * DMA each blank); here each sprite is one entry of the sprite list (video.h), which is how the picture takes it.
+ * words of each sprite to the video controller's sprite table (copied by the controller's DMA each blank); here each sprite
+ * is one entry of the sprite list (video.h), built from the part's data with its position, size, cell, palette, flips and
+ * priority as fields.
  */
-#include "system/scene.h"
+#include <string.h>
+
+#include "data/video_tables.h"
+#include "object/object.h"
 #include "system/state.h"
 #include "video/object_sprites.h"
 #include "video/video.h"
 
-#define OVERLAY_BANK 0x0A               /* the bank the frame's last call maps: the sprite code's bank, whose tables are read here */
-#define WINDOW_BASE (32u * 1024u)       /* the address its tables' pointers are counted from */
-#define MIRROR_TABLE 0x19Fu             /* the tables' places in that bank: mirrored X by width, least X by width, */
-#define X_MIN_TABLE 0x1A1u              /* the sprite sets' frame tables, */
-#define SET_TABLE 0x1A3u
-#define ORDER_TABLE 0x1B5u              /* and the order lists by stage value */
-#define OBJECTS_IN_LIST 0x58
 #define SPRITE_ROOM 64                  /* 63 and the entry that finds the room gone: the table's 64 */
-#define PART_BYTES 5
 #define Y_BIAS 0x40
 #define X_BIAS 0x20
 #define Y_LIMIT 0x130                   /* a part shows with its Y word below this, counted from 0 */
 #define X_LIMIT 0x120
 #define SKIP_ALTERNATE_FRAMES 0x10      /* an object whose attribute has this bit shows on alternate frames */
-
-static const uint8_t *overlay_at(unsigned offset)
-{
-    return data_bank(OVERLAY_BANK) + offset;
-}
-
-/* A pointer the tables hold (an address counted from the window's base) as a place in the bank, or NULL. */
-static const uint8_t *pointed(const uint8_t *word)
-{
-    unsigned address = (unsigned)(word[0] | word[1] << 8);
-
-    return address < WINDOW_BASE ? 0 : overlay_at(address - WINDOW_BASE);
-}
+#define PART_WIDE 0x01u                 /* a part's flags: 32 pixels wide */
+#define PART_FLIP_X 0x08u               /* mirrored across */
+#define PART_HEIGHT_SHIFT 4             /* its height: 0 16 pixels, 1 32, 2 and 3 64 */
+#define PART_HEIGHT_MASK 0x03u
+#define PART_FLIP_Y 0x80u               /* mirrored down */
+#define ATTRIBUTE_FRONT 0x80u           /* a part's attribute: in front of the layer */
+#define ATTRIBUTE_PALETTE 0x0Fu
+#define ATTRIBUTE_CELL_SHIFT 4          /* the part's attribute holds bits 8 to 10 of its pattern number in bits 4 to 6 */
+#define ATTRIBUTE_CELL_MASK 0x70u
+#define PATTERN_CELL_MASK 0x1FFu        /* the pattern counts 32-word halves of a cell: its bit 0 is not part of the cell */
 
 /* One object's parts; true when the room for sprites ran out. */
 static bool emit_object(unsigned object, int *room)
 {
     const Object *o = &g.objects[object % OBJECT_SLOTS];
-    unsigned ypos = (unsigned)((o->y_hi << 8 | o->y_lo) + Y_BIAS) & 0xFFFFu;
-    unsigned xpos = (unsigned)((o->x_hi << 8 | o->x_lo) + X_BIAS) & 0xFFFFu;
-    const uint8_t *frames = pointed(overlay_at(SET_TABLE + ((o->sprite_set << 1) & 0xFFu)));
-    const uint8_t *part, *description;
-    unsigned parts;
+    unsigned ypos = (unsigned)(object_px_y(o) + Y_BIAS) & 0xFFFFu;
+    unsigned xpos = (unsigned)(object_px_x(o) + X_BIAS) & 0xFFFFu;
+    unsigned parts = sprite_frame_parts(o->sprite_set, o->frame);
 
-    if (!frames)
-        return false;
-    description = pointed(frames + 2u * o->frame);
-    if (!description)
-        return false;
-    parts = description[0];
-    for (part = description + 1; parts != 0; parts--, part += PART_BYTES) {
-        unsigned flags = part[0], wide = flags & 1u;
-        unsigned y = (unsigned)(ypos + (int8_t)part[1]) & 0xFFFFu;
-        int xoff = o->facing_left ? (int8_t)(uint8_t)(overlay_at(MIRROR_TABLE)[wide] - part[2]) : (int8_t)part[2];
+    for (unsigned index = 0; index < parts; index++) {
+        SpritePart part = sprite_frame_part(o->sprite_set, o->frame, index);
+        unsigned flags = part.flags, wide = flags & 1u;
+        unsigned y = (unsigned)(ypos + (int8_t)part.y) & 0xFFFFu;
+        int xoff = o->facing_left ? (int8_t)(uint8_t)(sprite_mirror_x(wide) - part.x) : (int8_t)part.x;
         unsigned x = (unsigned)(xpos + xoff) & 0xFFFFu;
         unsigned attribute, palette = o->sprite_attr & 0x0Fu;
-        SpriteWords sprite;
+        npce_sprite sprite;
+        unsigned height_code, pattern;
 
         if (y >= Y_LIMIT)
             continue;
-        if (x >= X_LIMIT || (x < 0x100 && x < overlay_at(X_MIN_TABLE)[wide] && (x >> 8) == 0))
+        if (x >= X_LIMIT || (x < 0x100 && x < sprite_least_x(wide) && (x >> 8) == 0))
             continue;
         if (o->facing_left)
             flags ^= 0x08u;
         if (o->sprite_attr & 0x80u)
-            attribute = (part[4] & 0x80u) | palette;
+            attribute = (part.attribute & 0x80u) | palette;
         else if (o->sprite_attr & 0x40u)
-            attribute = (part[4] + palette) & 0x8Fu;
+            attribute = (part.attribute + palette) & 0x8Fu;
         else
-            attribute = part[4] & 0x8Fu;
+            attribute = part.attribute & 0x8Fu;
         attribute = (attribute ^ (o->sprite_flip & 0x80u)) & 0xFFu;
-        sprite.y = (uint16_t)y;
-        sprite.x = (uint16_t)x;
-        sprite.pattern = (uint16_t)(part[3] | ((part[4] & 0x70u) >> 4) << 8);
-        sprite.attributes = (uint16_t)(attribute | flags << 8);
-        satb_put(&sprite);
+        pattern = part.pattern | ((part.attribute & ATTRIBUTE_CELL_MASK) >> ATTRIBUTE_CELL_SHIFT) << 8;
+        height_code = (flags >> PART_HEIGHT_SHIFT) & PART_HEIGHT_MASK;
+        memset(&sprite, 0, sizeof sprite);
+        sprite.x = (int32_t)x - X_BIAS;
+        sprite.y = (int32_t)y - Y_BIAS;
+        sprite.width = (flags & PART_WIDE) ? 32 : 16;
+        sprite.height = (uint16_t)(height_code == 0 ? 16 : height_code == 1 ? 32 : 64);
+        sprite.cell = (uint16_t)((pattern >> 1) & PATTERN_CELL_MASK);
+        sprite.palette = (uint8_t)(attribute & ATTRIBUTE_PALETTE);
+        sprite.in_front = (attribute & ATTRIBUTE_FRONT) != 0;
+        sprite.hflip = (flags & PART_FLIP_X) != 0;
+        sprite.vflip = (flags & PART_FLIP_Y) != 0;
+        sprite_put(sprite);
         if (--*room < 0)
             return true;
     }
@@ -86,13 +81,13 @@ static bool emit_object(unsigned object, int *room)
 
 void object_sprites_write(void)
 {
-    const uint8_t *list = pointed(overlay_at(ORDER_TABLE + ((g.raster_stage << 1) & 0xFFu)));
+    uint8_t list[SPRITE_ORDER_ENTRIES];
     int room = SPRITE_ROOM - 1;
 
-    satb_clear();
-    if (!list)
+    sprites_clear();
+    if (!sprite_draw_order(g.raster_stage, list))
         return;
-    for (unsigned i = 0; i < OBJECTS_IN_LIST; i++) {
+    for (unsigned i = 0; i < SPRITE_ORDER_ENTRIES; i++) {
         unsigned object = list[i];
         const Object *o = &g.objects[object % OBJECT_SLOTS];
         bool shows = o->frame != 0;

@@ -3,7 +3,7 @@
  * stage04_objects_d.c, runs C25F to C543, and SparkOnFirstScreen07DD of stage04_objects_e): kinds $28 (the walker spawner), $29
  * (the walker, with its spark), $2C (the tail and the burning water by state) and the swing run by kind $2B's state 2.
  *
- * The kinds' own bytes: work_d a count or wait, or the swing angle (the record's piece_next), work_e a wait (piece_place).
+ * The kinds' own bytes are named by use below (PART_ANGLE and PART_WAIT, which kind $2B's swing uses, are in stage4_s2.h).
  */
 #include "audio/audio.h"
 #include "data/object_tables.h"
@@ -12,8 +12,18 @@
 #include "object/object.h"
 #include "object/stage4_s2.h"
 
-#define NEXT(o) ((o)->work_d)
-#define PLACE(o) ((o)->work_e)
+/* Kind $2C, the tail and the burning water: */
+typedef OBJECT_OWN_VIEW {
+    uint8_t ticks;                      /* frames it has run, counted up always: bit 2 picks the bob */
+    uint8_t wait;                       /* frames to its next state, or in the burning water to its counts */
+} Tail;
+OBJECT_OWN_FITS(Tail);
+#define TAIL_TICKS(o) (OBJECT_OWN(Tail, o)->ticks)
+#define TAIL_WAIT(o) (OBJECT_OWN(Tail, o)->wait)
+/* Kind $28, the walker spawner: frames to the next walker. */
+typedef OBJECT_OWN_VIEW { uint8_t wait; } WalkerSpawner;
+OBJECT_OWN_FITS(WalkerSpawner);
+#define SPAWN_WAIT(o) (OBJECT_OWN(WalkerSpawner, o)->wait)
 
 #define EMBER_FIRST 0x30u               /* FindFreeSlotFrom30: slots $30 to $3F */
 #define EMBER_END 0x40u
@@ -44,18 +54,16 @@ void stage4_swing_around_next_and_sound(unsigned slot)
 
     (void)object_step_frames(slot, stage4_water_list());
     object_copy_place(slot + 1u, slot);
-    o->vy_hi = 0x23;
+    object_set_vy_high(o, 0x23);
     object_apply_velocity_y(slot);
-    velocity = velocity_from_angle(NEXT(o), 0x1000);
+    velocity = velocity_from_angle(PART_ANGLE(o), 0x1000);
     vy = velocity.y;
     vy = (uint16_t)((vy & 0x8000u) | (vy >> 1));          /* the sign kept, the speed halved */
-    o->vx_hi = (uint8_t)(velocity.x >> 8);
-    o->vx_lo = (uint8_t)velocity.x;
-    o->vy_hi = (uint8_t)(vy >> 8);
-    o->vy_lo = (uint8_t)vy;
+    o->vx = (int16_t)velocity.x;
+    o->vy = (int16_t)vy;
     object_apply_velocity(slot);
-    angle = NEXT(o);
-    NEXT(o) = (uint8_t)(angle + 0x08u);
+    angle = PART_ANGLE(o);
+    PART_ANGLE(o) = (uint8_t)(angle + 0x08u);
     if (angle + 0x08u <= 0xFFu)
         return;
     sound_play(0x4A);
@@ -91,7 +99,7 @@ static void drop_without_base(unsigned slot)
     o->pace = (uint8_t)(o->pace & 0x87);
     restart_animation(o);
     o->hitbox_on = 0;
-    PLACE(o) = 0x30;
+    TAIL_WAIT(o) = 0x30;
 }
 
 /*
@@ -110,13 +118,12 @@ static void tail_by_body_state(unsigned slot)
     if (head->kind != 0xAA || head->state >= 0x02)
         o->frame = 0x59;
     if (body->state != 0x01) {
-        o->y_lo = 0x8E;
+        object_set_y_low(o, 0x8E);
         return;
     }
-    o->y_lo = (uint8_t)(o->y_lo + stage4_tail_bob((uint8_t)((NEXT(o) >> 2) & 0x01u)));
-    speed = stage4_tail_speed((uint8_t)((o->x_hi & 0x01u) << 1));
-    o->vx_hi = (uint8_t)(speed >> 8);
-    o->vx_lo = (uint8_t)speed;
+    object_set_y_low(o, (uint8_t)(object_y_low(o) + stage4_tail_bob((uint8_t)((TAIL_TICKS(o) >> 2) & 0x01u))));
+    speed = stage4_tail_speed((uint8_t)((object_x_screen(o) & 0x01u) << 1));
+    o->vx = (int16_t)speed;
     object_apply_velocity_x(slot);
 }
 
@@ -127,9 +134,9 @@ static void tail_by_body_state(unsigned slot)
  */
 static void next_state_after_wait30(Object *o)
 {
-    if (--PLACE(o) != 0)
+    if (--TAIL_WAIT(o) != 0)
         return;
-    PLACE(o) = 0x30;
+    TAIL_WAIT(o) = 0x30;
     o->state++;
 }
 
@@ -148,8 +155,8 @@ static void throw_ember_of_row(unsigned slot, uint8_t row)
         return;
     ember = &g.objects[found];
     object_start_at_place(0x9E, slot, (unsigned)found);
-    ember->vx_hi = stage4_ember_speed(index, 0);
-    ember->vy_hi = stage4_ember_speed(index, 1);
+    ember->vx = (int16_t)object_word(stage4_ember_speed(index, 0), 0);      /* a slot just emptied: the fractions are zero */
+    ember->vy = (int16_t)object_word(stage4_ember_speed(index, 1), 0);
     object_apply_velocity((unsigned)found);
 }
 
@@ -168,10 +175,10 @@ static void burning_water_at_counts(unsigned slot)
         object_clear(slot);
         return;
     }
-    g.level_y_word = stage4_burning_level((uint8_t)((PLACE(o) & 0x07u) << 1));
-    PLACE(o)--;
+    g.level_y_word = stage4_burning_level((uint8_t)((TAIL_WAIT(o) & 0x07u) << 1));
+    TAIL_WAIT(o)--;
     for (uint8_t row = 0; row < 0x08; row++)
-        if (PLACE(o) == stage4_burning_time(row)) {
+        if (TAIL_WAIT(o) == stage4_burning_time(row)) {
             throw_ember_of_row(slot, row);
             return;
         }
@@ -187,7 +194,7 @@ void stage4_kind_2c(unsigned slot)
 {
     Object *o = &g.objects[slot];
 
-    NEXT(o)++;
+    TAIL_TICKS(o)++;
     hurt_time_by_hit(o);
     drop_without_base(slot);
     switch (o->state) {
@@ -217,8 +224,8 @@ void stage4_kind_28(unsigned slot)
         (void)object_load_record(slot);
         return;
     }
-    if (NEXT(o) != 0) {
-        NEXT(o)--;
+    if (SPAWN_WAIT(o) != 0) {
+        SPAWN_WAIT(o)--;
         return;
     }
     for (to = WALKER_FIRST; to < WALKER_END; to++)       /* @routine 07DD:44D FindEmptyOf30to34_07DD */
@@ -230,7 +237,7 @@ void stage4_kind_28(unsigned slot)
     object_start_at_place(0x29, slot, to);
     g.objects[to].start_arg = o->start_arg;
     row = (uint8_t)((next_random(g.random) & 0x03u) + (uint8_t)(o->start_arg << 2));
-    NEXT(o) = stage4_spawn_wait(row);
+    SPAWN_WAIT(o) = stage4_spawn_wait(row);
 }
 
 /*
@@ -257,8 +264,7 @@ static void enter_from_random_side(unsigned slot)
     }
     o->facing_left = facing;
     place = stage4_enter_place((uint8_t)((uint8_t)(o->start_arg << 2) + (uint8_t)(facing << 1)));
-    o->x_hi = (uint8_t)(place >> 8);
-    o->x_lo = (uint8_t)place;
+    object_set_px_x(o, place);
 }
 
 /*
@@ -274,31 +280,23 @@ static void walk_on_landing(unsigned slot)
     if ((object_stop_on_landing(slot, HEIGHT_WALKER, true, false) & PROBE_FLOOR) == 0)
         return;
     speed = stage4_walk_speed((uint8_t)(o->facing_left << 1));
-    o->vx_hi = (uint8_t)(speed >> 8);
-    o->vx_lo = (uint8_t)speed;
+    o->vx = (int16_t)speed;
     o->state++;
 }
 
 /*
  * @routine 07DF:349 RightOfObject4DWithin
  * WHAT IT DOES: Says whether the object stands to the right of the object in slot $4D, which must be kind $AC, by less than `limit`:
- * the X high bytes (less the low bytes' borrow) must be equal and the low difference under the limit.
+ * the whole pixels' difference (its high byte less the low bytes' borrow) must be zero and the low byte under the limit.
  * WAITS: no.
  */
 static bool right_of_leader_within(const Object *o, uint8_t limit)
 {
     const Object *other = &g.objects[LEADER_SLOT];
-    uint8_t low, high;
-    bool borrow;
 
     if (other->kind != LEADER_KIND)
         return false;
-    low = (uint8_t)(o->x_lo - other->x_lo);
-    borrow = o->x_lo < other->x_lo;
-    high = (uint8_t)(o->x_hi - other->x_hi - (borrow ? 1 : 0));
-    if (high != 0)
-        return false;
-    return low < limit;
+    return (uint16_t)(object_px_x(o) - object_px_x(other)) < limit;
 }
 
 /*
@@ -332,8 +330,7 @@ static void walk_until_near_slot_4d(unsigned slot)
     if (hits & PROBE_FLOOR)
         return;
     restart_animation(o);
-    o->vx_hi = 0;
-    o->vx_lo = 0;
+    o->vx = 0;
     o->state = 0x01;
 }
 
@@ -346,7 +343,7 @@ static void spark_on_first_screen(unsigned slot)
 {
     const Object *o = &g.objects[slot];
 
-    if (o->x_hi != 0 || o->start_arg == 0) {
+    if (object_px_x(o) >= 0x100 || o->start_arg == 0) {
         object_clear(slot);
         return;
     }

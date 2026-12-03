@@ -3,7 +3,7 @@
  *
  * A cleared stage leaves by the way g.clear_kind names; stage_flow.c has the restart, the finish and the leave, and calls
  * these two for the walk (1) and the door (3). Both run the scroll step and the stage tick first, then one of five steps
- * chosen by g.stage_field_85, which each step counts on when it is done. A piece of a step that can wait keeps where it
+ * chosen by g.exit_step, which each step counts on when it is done. A piece of a step that can wait keeps where it
  * stopped in `at`, as FRAME.md says.
  */
 #include <stdbool.h>
@@ -11,6 +11,8 @@
 #include "audio/audio.h"
 #include "data/hud_tables.h"
 #include "hud/hud.h"
+#include "object/object.h"
+#include "player/player_internal.h"
 #include "system/channels.h"
 #include "system/stage.h"
 #include "system/state.h"
@@ -19,9 +21,9 @@
 #define KIND_SLOTS_LAST 0x50
 #define KIND_LIVE_BELOW 0x80            /* a kind under this is a live object; from it up the slot is a stage marker */
 #define WALK_MARK 0xE0                  /* the walk's mark in the player's work byte while he walks back */
-#define SHOW_BIT 0x80                   /* g.stage_field_8c: the scroll has arrived (bit 7) */
+#define SHOW_BIT 0x80                   /* g.exit_route: the scroll has arrived (bit 7) */
 #define ROUTE_MASK 0x01
-#define WALK_ROOMS_FROM 7               /* g.stage_field_8c: from here the room is the stage's own, not a section */
+#define WALK_ROOMS_FROM 7               /* g.exit_route: from here the room is the stage's own, not a section */
 #define WALK_OUT_SECTION_FROM 0x0F      /* the door: from here a section and entrance are chosen from the route */
 #define DOOR_LIST_A 0x0B                /* the door's two other ends that start a list channel and change section */
 #define DOOR_LIST_B 0x0C
@@ -37,7 +39,7 @@
 #define STAGE_SECRET_NO_FADE_B 0x89
 #define STAGE_SECRET_KEEP 0x8E
 #define FIELD92_KEEP_SOUND 0x04
-#define FLAG_FADED 0x10                 /* g.stage_flags_8e: the music was faded for this room change */
+#define FLAG_FADED 0x10                 /* g.stage_flags: the music was faded for this room change */
 #define FLAG_ROOM_CHANGE 0x02
 #define CAMERA_MODE_A 0x0D
 #define CAMERA_MODE_B 0x11
@@ -69,19 +71,19 @@ static WaitRun scroll_and_objects(uint8_t *at_scroll, uint8_t first)
     return WAIT_DONE;
 }
 
-/* The route the walk goes by: (g.stage_field_8c - 1) AND 1. */
+/* The route the walk goes by: (g.exit_route - 1) AND 1. */
 static unsigned route(void)
 {
-    return (unsigned)(g.stage_field_8c - 1) & ROUTE_MASK;
+    return (unsigned)(g.exit_route - 1) & ROUTE_MASK;
 }
 
 /* After a walk: a two frame display delay, the walk cleared, the next section, back to play (StageNextSectionAfterWalk). */
 static void next_section_after_walk(void)
 {
     g.display_delay = DISPLAY_DELAY;
-    g.objects[0].work_e = 0;
+    PAD_FORCE_FRAMES(&g.objects[0]) = 0;
     g.hit_attack_flags = 0;
-    g.objects[0].work_f = 0;
+    PAD_FORCED(&g.objects[0]) = 0;
     stage_section_next();
     g.clear_kind = 0;
     g.objects[0].frame = 0;
@@ -111,20 +113,20 @@ static WaitRun wait_empty(uint8_t *at_step)
             return WAIT_DONE;
     }
     g.hit_attack_flags = 0;
-    g.stage_field_85++;
+    g.exit_step++;
     return WAIT_DONE;
 }
 
 /*
  * @routine 024D:4C7 StageClearedWaitScroll
- * WHAT IT DOES: The scroll and the objects run, and once g.stage_field_8c's bit 7 is set the next step comes.
+ * WHAT IT DOES: The scroll and the objects run, and once g.exit_route's bit 7 is set the next step comes.
  */
 static WaitRun wait_scroll(uint8_t *at_step)
 {
     if (scroll_and_objects(at_step, 3) == WAIT_ON)
         return WAIT_ON;
-    if (g.stage_field_8c & SHOW_BIT)
-        g.stage_field_85++;
+    if (g.exit_route & SHOW_BIT)
+        g.exit_step++;
     return WAIT_DONE;
 }
 
@@ -139,20 +141,19 @@ static WaitRun walk_out_scroll(uint8_t *at_step)
     unsigned r = route();
 
     if (at <= 2) {
-        g.step_x_hi[0] = hud_walk_scroll_step(r);
-        g.step_x_lo[0] = 0;
-        g.scroll_x_frac[0] = 0;
-        g.objects[0].x_lo = (uint8_t)(g.objects[0].x_lo + hud_walk_player_step(r));
+        g.step_x[0] = (int16_t)(hud_walk_scroll_step(r) << 8);
+        g.scroll_x[0] = scroll_with_fraction(g.scroll_x[0], 0);
+        object_set_x_low(&g.objects[0], (uint8_t)(object_x_low(&g.objects[0]) + hud_walk_player_step(r)));
     }
     PIECE(3, stage_camera_step());
     *at_step = at;
     if (scroll_and_objects(at_step, 4) == WAIT_ON)
         return WAIT_ON;
-    if (g.objects[0].x_lo != hud_walk_stop_x(route()))
+    if (object_x_low(&g.objects[0]) != hud_walk_stop_x(route()))
         return WAIT_DONE;
     stage_scroll_speeds_off();
-    g.step_x_hi[0] = 0;
-    g.stage_field_85++;
+    g.step_x[0] = step_with_high(g.step_x[0], 0);
+    g.exit_step++;
     return WAIT_DONE;
 }
 
@@ -171,21 +172,21 @@ static WaitRun walk_to_stop(uint8_t *at_step)
     if (scroll_and_objects(at_step, 3) == WAIT_ON)
         return WAIT_ON;
     at = *at_step;
-    g.objects[0].work_e = WALK_MARK;
-    g.objects[0].work_f = hud_walk_stop_x(4 + route());
+    PAD_FORCE_FRAMES(&g.objects[0]) = WALK_MARK;
+    PAD_FORCED(&g.objects[0]) = hud_walk_stop_x(4 + route());
     PIECE(5, stage_player_frame());
     *at_step = at;
     r = route();
-    g.objects[0].x_lo = (uint8_t)(g.objects[0].x_lo - hud_walk_player_step(r));
-    if (g.objects[0].x_lo != hud_walk_stop_x(2 + r))
+    object_set_x_low(&g.objects[0], (uint8_t)(object_x_low(&g.objects[0]) - hud_walk_player_step(r)));
+    if (object_x_low(&g.objects[0]) != hud_walk_stop_x(2 + r))
         return WAIT_DONE;
-    g.stage_field_8c &= (uint8_t)~SHOW_BIT;
-    g.objects[0].work_e = 0;
-    g.objects[0].work_f = 0;
+    g.exit_route &= (uint8_t)~SHOW_BIT;
+    PAD_FORCE_FRAMES(&g.objects[0]) = 0;
+    PAD_FORCED(&g.objects[0]) = 0;
     g.stage_start = 2;
     stage_player_start_character();
     stage_show_start_frame();
-    g.stage_field_85++;
+    g.exit_step++;
     return WAIT_DONE;
 }
 
@@ -196,12 +197,12 @@ static WaitRun walk_to_stop(uint8_t *at_step)
  */
 static void next_room_change(void)
 {
-    if (g.stage_field_8c < WALK_ROOMS_FROM) {
+    if (g.exit_route < WALK_ROOMS_FROM) {
         stage_section_next();
-        g.stage_field_86 = g.stage_field_83;
+        g.restart_entry = g.section_entry;
         return;
     }
-    g.stage_field_83++;
+    g.section_entry++;
     if (g.stage == STAGE_SECRET_NO_FADE_A || g.stage == STAGE_SECRET_NO_FADE_B)
         return;
     {
@@ -213,11 +214,11 @@ static void next_room_change(void)
         } else if (g.stage == STAGE_WITH_SECOND_ROOM_SECRET) {
             play = true;
         } else if (g.stage != STAGE_SECRET_KEEP) {
-            g.stage_flags_8e |= FLAG_FADED;
+            g.stage_flags |= FLAG_FADED;
             sound_fade_music();
         }
         if (load) {
-            if (g.stage_field_92 != FIELD92_KEEP_SOUND)
+            if (g.boss_beaten != FIELD92_KEEP_SOUND)
                 adpcm_load((uint8_t)(STAGE_SECOND_ROOM_ADPCM + g.character));
             play = true;
         }
@@ -234,26 +235,25 @@ static WaitRun next_room(uint8_t *at_step)
     unsigned r = route();
 
     if (at <= 2) {
-        g.step_x_hi[0] = hud_walk_scroll_step(r);
-        g.step_x_lo[0] = 0;
-        g.objects[0].x_lo = (uint8_t)(g.objects[0].x_lo + hud_walk_player_step(r));
+        g.step_x[0] = (int16_t)(hud_walk_scroll_step(r) << 8);
+        object_set_x_low(&g.objects[0], (uint8_t)(object_x_low(&g.objects[0]) + hud_walk_player_step(r)));
     }
     PIECE(3, stage_camera_step());
     *at_step = at;
     if (scroll_and_objects(at_step, 4) == WAIT_ON)
         return WAIT_ON;
-    if (g.scroll_x_lo[0] != 0)
+    if (scroll_low(g.scroll_x[0]) != 0)
         return WAIT_DONE;
     next_room_change();
-    g.stage_flags_8e |= FLAG_ROOM_CHANGE;
-    if (g.stage_field_8c < WALK_ROOMS_FROM)
+    g.stage_flags |= FLAG_ROOM_CHANGE;
+    if (g.exit_route < WALK_ROOMS_FROM)
         stage_lists_start();
     stage_vram_runs_expand();
     stage_entry_reload();
-    g.stage_flags_8e &= (uint8_t)~FLAG_ROOM_CHANGE;
-    if (g.stage_field_8c < WALK_ROOMS_FROM || g.stage_field_8c >= 9)
+    g.stage_flags &= (uint8_t)~FLAG_ROOM_CHANGE;
+    if (g.exit_route < WALK_ROOMS_FROM || g.exit_route >= 9)
         stage_objects_set_up();
-    g.stage_field_8c = 0;
+    g.exit_route = 0;
     g.paused = 0;
     g.game_sub_mode = 1;
     return WAIT_DONE;
@@ -271,26 +271,26 @@ static WaitRun stop_and_step(uint8_t *at_step)
         stage_scroll_speeds_off();
     if (scroll_and_objects(at_step, 3) == WAIT_ON)
         return WAIT_ON;
-    g.stage_field_85++;
+    g.exit_step++;
     return WAIT_DONE;
 }
 
 /*
  * @routine 024D:695 StageClearedScrollOn
- * WHAT IT DOES: The scroll and the objects run, g.stage_field_8c's bit 7 is cleared and the next step comes.
+ * WHAT IT DOES: The scroll and the objects run, g.exit_route's bit 7 is cleared and the next step comes.
  */
 static WaitRun scroll_on(uint8_t *at_step)
 {
     if (scroll_and_objects(at_step, 3) == WAIT_ON)
         return WAIT_ON;
-    g.stage_field_8c &= (uint8_t)~SHOW_BIT;
-    g.stage_field_85++;
+    g.exit_route &= (uint8_t)~SHOW_BIT;
+    g.exit_step++;
     return WAIT_DONE;
 }
 
 /*
  * @routine 024D:69D StageClearedWalkOut
- * WHAT IT DOES: Walks the player out of the stage to the route's mark; there ends the stage: from g.stage_field_8c $0F up it
+ * WHAT IT DOES: Walks the player out of the stage to the route's mark; there ends the stage: from g.exit_route $0F up it
  * chooses the next section and entrance and enters the stage's state again; at $0B or $0C it starts a list channel and
  * changes section; else ends the mode.
  */
@@ -303,18 +303,18 @@ static WaitRun door_walk_out(uint8_t *at_step)
     if (scroll_and_objects(at_step, 3) == WAIT_ON)
         return WAIT_ON;
     at = *at_step;
-    g.objects[0].work_f = hud_walk_stop_x(4 + route());
-    g.objects[0].work_e = g.objects[0].work_f;
+    PAD_FORCED(&g.objects[0]) = hud_walk_stop_x(4 + route());
+    PAD_FORCE_FRAMES(&g.objects[0]) = PAD_FORCED(&g.objects[0]);
     PIECE(5, stage_player_frame());
     *at_step = at;
     r = route();
-    g.objects[0].x_lo = (uint8_t)(g.objects[0].x_lo + hud_walk_scroll_step(r));
-    if (g.objects[0].x_lo == 0)
-        g.objects[0].x_hi = (uint8_t)(g.objects[0].x_hi + hud_walk_scroll_step(r));
-    if (g.objects[0].x_lo != hud_walk_stop_x(6 + route()))
+    object_set_x_low(&g.objects[0], (uint8_t)(object_x_low(&g.objects[0]) + hud_walk_scroll_step(r)));
+    if (object_x_low(&g.objects[0]) == 0)           /* the screen byte steps by the same only when the low byte came round to 0 */
+        g.objects[0].x = (g.objects[0].x + ((uint32_t)(uint8_t)hud_walk_scroll_step(r) << 16)) & OBJ_POS_MASK;
+    if (object_x_low(&g.objects[0]) != hud_walk_stop_x(6 + route()))
         return WAIT_DONE;
-    if (g.stage_field_8c < WALK_OUT_SECTION_FROM) {
-        if (g.stage_field_8c != DOOR_LIST_A && g.stage_field_8c != DOOR_LIST_B) {
+    if (g.exit_route < WALK_OUT_SECTION_FROM) {
+        if (g.exit_route != DOOR_LIST_A && g.exit_route != DOOR_LIST_B) {
             g.mode_done++;
             return WAIT_DONE;
         }
@@ -322,8 +322,8 @@ static WaitRun door_walk_out(uint8_t *at_step)
         next_section_after_walk();
         return WAIT_DONE;
     }
-    g.stage_field_83 = (uint8_t)((g.stage_field_8c - 1) >> SECTION_FROM_ROUTE_SHIFT);
-    g.stage_field_87 = (uint8_t)((((g.stage_field_8c - 1) & ROUTE_MASK) | 2));
+    g.section_entry = (uint8_t)((g.exit_route - 1) >> SECTION_FROM_ROUTE_SHIFT);
+    g.entrance_kind = (uint8_t)((((g.exit_route - 1) & ROUTE_MASK) | 2));
     stage_state_enter();
     return WAIT_DONE;
 }
@@ -338,7 +338,6 @@ static WaitRun cleared_way(const Step *steps, uint8_t *at)
     uint8_t position = *at;
     uint8_t before;
 
-    hud_bind();
     if (position == 0) {
         run = stage_scroll_step();
         if (run == WAIT_ON)
@@ -352,11 +351,11 @@ static WaitRun cleared_way(const Step *steps, uint8_t *at)
             return run;
         position = 2;
     }
-    if (g.stage_field_85 >= 5) {
+    if (g.exit_step >= 5) {
         *at = 0;
         return WAIT_DONE;
     }
-    before = g.stage_field_85;
+    before = g.exit_step;
     *at = position;
     run = steps[before](at);
     if (run == WAIT_ON)

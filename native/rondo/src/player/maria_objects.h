@@ -49,18 +49,18 @@ bool maria_object_animation_wait(unsigned slot);
 void maria_claim_kind3_slot(void);
 /* @routine 01E3:26B MariaStartScriptSlot3: starts script `script` in script slot 3 as kind 5, unless slot 3 is in use. */
 void maria_start_script_slot3(uint8_t script);
-/* @routine 01E2:40B MariaObjectHitByChecked: whether the object takes the hit its hit test found (its hitbox goes off, its work_d
-   counts one down: true); otherwise its work_p is cleared (false). Its hit-by slot is cleared either way. */
+/* @routine 01E2:40B MariaObjectHitByChecked: whether the object takes the hit its hit test found (its hitbox goes off, its wall turns
+   count one down: true); otherwise its hit result is cleared (false). Its hit-by slot is cleared either way. */
 bool maria_object_hit_by_checked(unsigned slot);
 /* @routine 01E2:616 MariaObjectAbovePlayer: puts the object's Y ten rows above hers, and three more unless her frame is $42. */
 void maria_object_above_player(unsigned slot);
 /* @routine 01E2:6D0 MariaObjectFrameFromPlayer: the object's frame from hers (less $45, plus $11), shown on odd counts of g.wave_counter. */
 void maria_object_frame_from_player(unsigned slot);
-/* @routine 01E2:7B5 MariaObjectVelocityFromWork: points the object along the angle in work_d at the speed work_f:work_e. */
+/* @routine 01E2:7B5 MariaObjectVelocityFromWork: points the object along its fly angle at its fly speed. */
 void maria_object_velocity_from_work(unsigned slot);
 /* @routine 01E3:33F MariaObjectFarOffScreen: true when the object is more than $30 pixels off the screen. */
 bool maria_object_far_off_screen(unsigned slot);
-/* @routine 01E3:35D MariaObjectFrame24Next: frame $24, g.crash_field_d2 cleared, the next state. */
+/* @routine 01E3:35D MariaObjectFrame24Next: frame $24, g.crash_meeting cleared, the next state. */
 void maria_object_frame24_next(unsigned slot);
 /* @routine 01E3:38C MariaObjectFrameByPlayerFrame: the object's frame from the table by her frame less $53. */
 void maria_object_frame_by_player_frame(unsigned slot);

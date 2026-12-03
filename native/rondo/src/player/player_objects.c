@@ -28,8 +28,8 @@ enum {
  * @routine 01BD:241 RichterCompanionKind1
  * WHAT IT DOES: Slot 1 or 2 holding kind 1 or 2, the flash where he is hit. State 0: when its timer runs out (or was 0),
  * animation $11, sprite set 3, state 1, its place from his by the offsets of the tables (by the slot less 1 and bit 1 of the
- * frame count, kept in work_e), and its timer $10 when the stage's terrain $10 below him has bit 3. State 1: when the timer
- * runs out, hit script 8 and the slot is emptied; otherwise it rises with work_d, and once its animation ends goes back to
+ * frame count, kept in COMPANION_PLACE), and its timer $10 when the stage's terrain $10 below him has bit 3. State 1: when the timer
+ * runs out, hit script 8 and the slot is emptied; otherwise it rises with COMPANION_RISE, and once its animation ends goes back to
  * state 0 unless his hit timer is below 8, his invincibility runs, or the game is in sub-mode 3 (then it is emptied).
  * WAITS: no.
  */
@@ -38,7 +38,7 @@ static void companion_kind1(unsigned slot)
     Object *o = &g.objects[slot];
     Object *him = richter();
     uint8_t index;
-    unsigned sum, below;
+    unsigned below;
 
     if (o->state != 0) {
         if (o->anim_timer != 0 && --o->anim_timer == 0) {
@@ -46,16 +46,16 @@ static void companion_kind1(unsigned slot)
             object_clear(slot);
             return;
         }
-        index = o->work_e;
-        o->y_lo = (uint8_t)((uint8_t)-o->work_d + player_table8(PT_COMPANION_PLACE_Y, index) + him->y_lo);
-        o->work_d++;
+        index = COMPANION_PLACE(o);
+        object_set_y_low(o, (uint8_t)((uint8_t)-COMPANION_RISE(o) + player_table8(PT_COMPANION_PLACE_Y, index) + object_y_low(him)));
+        COMPANION_RISE(o)++;
         if (!player_object_animation_wait(slot))
             return;
         if (HIT_TIMER(him) < COMPANION_HIT_TIMER_END || g.invincible_timer != 0 || g.game_sub_mode == SUB_MODE_ENDING) {
             object_clear(slot);
             return;
         }
-        o->work_d = 0;
+        COMPANION_RISE(o) = 0;
         o->state = 0;
         return;
     }
@@ -65,16 +65,14 @@ static void companion_kind1(unsigned slot)
     o->sprite_set = SPRITE_SET_COMPANION;
     o->state++;
     index = (uint8_t)((g.frame_tick & 0x02) | (uint8_t)(slot - 1));
-    o->work_e = index;
-    sum = (unsigned)him->y_lo + player_table8(PT_COMPANION_PLACE_Y, index);
-    o->y_lo = (uint8_t)sum;
-    o->y_hi = (uint8_t)((sum >> 8) + him->y_hi);
-    o->x_lo = (uint8_t)(him->x_lo + player_table8(PT_COMPANION_PLACE_X, index));
+    COMPANION_PLACE(o) = index;
+    object_set_px_y(o, (uint16_t)(object_px_y(him) + player_table8(PT_COMPANION_PLACE_Y, index)));
+    object_set_x_low(o, (uint8_t)(object_x_low(him) + player_table8(PT_COMPANION_PLACE_X, index)));
     /* The terrain $10 below him, on the first screen: a hit on a marked tile holds it there. */
-    below = (unsigned)him->y_lo + COMPANION_PLACE_DROP;
+    below = (unsigned)object_y_low(him) + COMPANION_PLACE_DROP;
     if (below > 0xFF)
         return;
-    if ((stage_tile_read(him->x_lo, (uint16_t)below).answer & COMPANION_MARK_BIT) != 0)
+    if ((stage_tile_read(object_x_low(him), (uint16_t)below).answer & COMPANION_MARK_BIT) != 0)
         o->anim_timer = COMPANION_HOLD_FRAMES;
 }
 

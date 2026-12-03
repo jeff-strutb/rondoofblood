@@ -3,7 +3,7 @@
  * columns under his feet, the floor and the wall the camera asks about before it moves him, the footing, the ledge and ladder
  * checks.
  *
- * Positions are the object's: x_lo and y_hi:y_lo, relative to the screen. A point is read through the stage (stage_tile_read);
+ * Positions are the object's: the pixel's low byte along X, the whole pixel along Y, relative to the screen. A point is read through the stage (stage_tile_read);
  * what a read gives is the tile's answer and where in the tile the point lies (TerrainPoint). The probe columns' answers are kept
  * in g.column_hit, g.column_row and g.column_x (the original's RichterColumnHit, RichterColumnRow, RichterColumnX): the floor
  * checks and the state handlers read them after player_read_columns.
@@ -62,7 +62,7 @@ static TerrainPoint nothing_read(uint8_t x, uint8_t row)
  */
 TerrainPoint player_read_below(uint8_t x, uint8_t dy)
 {
-    unsigned sum = (unsigned)richter()->y_lo + dy;
+    unsigned sum = (unsigned)object_y_low(richter()) + dy;
     uint8_t row = (uint8_t)sum;
 
     if (sum > 0xFF)
@@ -78,7 +78,7 @@ TerrainPoint player_read_below(uint8_t x, uint8_t dy)
  */
 TerrainPoint player_read_above(uint8_t x, uint8_t dy)
 {
-    unsigned sum = (unsigned)richter()->y_lo + dy;
+    unsigned sum = (unsigned)object_y_low(richter()) + dy;
     uint8_t row = (uint8_t)sum;
 
     if (sum <= 0xFF)
@@ -94,7 +94,7 @@ TerrainPoint player_read_above(uint8_t x, uint8_t dy)
 TerrainPoint player_read_on_screen(uint8_t x, uint8_t dy)
 {
     const Object *o = richter();
-    unsigned y = (((unsigned)o->y_hi << 8) | o->y_lo) + dy;
+    unsigned y = (unsigned)object_px_y(o) + dy;
 
     return stage_tile_read(x, (uint16_t)y);
 }
@@ -125,7 +125,7 @@ uint8_t player_column_offset(unsigned column)
 /* One column's point read `below` rows under him: its offset from his X, then the read. */
 static TerrainPoint column_point(unsigned column, uint8_t below)
 {
-    uint8_t x = (uint8_t)(richter()->x_lo + player_column_offset(column));
+    uint8_t x = (uint8_t)(object_x_low(richter()) + player_column_offset(column));
 
     return player_read_below(x, below);
 }
@@ -137,7 +137,7 @@ static TerrainPoint column_point(unsigned column, uint8_t below)
  */
 TerrainPoint player_read_under_feet(void)
 {
-    return player_read_below(richter()->x_lo, BELOW_SOLES);
+    return player_read_below(object_x_low(richter()), BELOW_SOLES);
 }
 
 /* ---- the five columns ------------------------------------------------------------------------------------------------- */
@@ -214,7 +214,7 @@ PlayerWallProbe player_wall(uint8_t side)
     }
     if (g.player_push & player_table8(PT_WALL_PUSH_BITS, side))
         return wall_pushed();
-    x = (uint8_t)(o->x_lo + player_table8(PT_WALL_REACH, side));
+    x = (uint8_t)(object_x_low(o) + player_table8(PT_WALL_REACH, side));
     if (o->state == STATE_AIR || o->state == STATE_FALL)
         column = WALL_FIRST_IN_AIR;
     else if (o->state == STATE_CROUCH)
@@ -223,7 +223,7 @@ PlayerWallProbe player_wall(uint8_t side)
         column = WALL_FIRST_STANDING;
     for (; column < WALL_COLUMNS; column++) {
         uint16_t lift = (uint16_t)((player_table8(PT_WALL_LIFT_HIGH, column) << 8) | player_table8(PT_WALL_LIFT, column));
-        uint16_t y = (uint16_t)((((unsigned)o->y_hi << 8) | o->y_lo) + lift);
+        uint16_t y = (uint16_t)(object_px_y(o) + lift);
         TerrainPoint point = read_if_on_page(x, y);
 
         if (point.answer & WALL_BIT) {
@@ -241,7 +241,7 @@ PlayerWallProbe player_wall(uint8_t side)
 static void floor_clears_push(void)
 {
     g.player_push &= (uint8_t)~PUSH_ON_FLOOR;
-    if (!(g.player_field_ca & 0x80) && ((g.push_y >> 8) & 0x80))
+    if (!(g.push_floor_depth & 0x80) && ((g.push_y >> 8) & 0x80))
         return;
     g.player_push &= (uint8_t)~PUSH_LIFTING;
 }
@@ -262,7 +262,7 @@ static void floor_odd_screen(void)
  * @routine 01BC:2C2 RichterFloorCheck
  * WHAT IT DOES: Says whether the columns read have a floor under Richter, and at which: on odd screens across, always at the
  * first, with its depth cleared. Otherwise bits $81 of the first three columns, but bit 7 alone (a slope) counts only for the
- * first. A push that was already carrying him on the floor counts too, and gives its depth (g.player_field_ca) to the first
+ * first. A push that was already carrying him on the floor counts too, and gives its depth (g.push_floor_depth) to the first
  * column. With no floor the push's floor and lift bits come off.
  * WAITS: no.
  */
@@ -273,7 +273,7 @@ bool player_floor_check(uint8_t *column)
 
     if (column != NULL)
         *column = 0;
-    if (richter()->x_hi & 1) {
+    if (object_px_x(richter()) & 0x100) {         /* an odd screen */
         floor_odd_screen();
         return true;
     }
@@ -291,7 +291,7 @@ bool player_floor_check(uint8_t *column)
     if (found)
         return true;
     if (g.player_push & PUSH_ON_FLOOR) {
-        g.column_row[0] = g.player_field_ca;
+        g.column_row[0] = g.push_floor_depth;
         return true;
     }
     g.player_push &= (uint8_t)~PUSH_ON_FLOOR;
@@ -331,15 +331,13 @@ bool player_has_no_footing(void)
 static bool lift_out_of_floor(uint8_t depth)
 {
     Object *o = richter();
-    unsigned y = (((unsigned)o->y_hi << 8) | o->y_lo) - (uint16_t)(int16_t)(int8_t)depth;
+    uint16_t y = (uint16_t)(object_px_y(o) - (uint16_t)(int16_t)(int8_t)depth);
 
-    o->y_lo = (uint8_t)y;
-    o->y_hi = (uint8_t)(y >> 8);
-    if (o->y_hi & 0x80) {
-        o->y_lo = TOP_OF_MAP_Y;
-        o->y_hi = 0;
+    if (y & 0x8000) {
+        object_set_px_y(o, TOP_OF_MAP_Y);
         return true;
     }
+    object_set_px_y(o, y);
     return false;
 }
 
@@ -442,14 +440,14 @@ bool player_ladder_check(void)
         return false;
     if (g.camera_mode == CAMERA_LADDER)
         return true;
-    if (o->y_hi != 0 || o->y_lo >= LADDER_LOWEST_Y)
+    if (object_px_y(o) >= 0x100 || object_y_low(o) >= LADDER_LOWEST_Y)
         return false;
     for (;;) {
-        unsigned y = o->y_lo + reach;
+        unsigned y = object_y_low(o) + reach;
 
         if ((y >> 8) != 0)
             return false;
-        point = stage_tile_read(o->x_lo, (uint16_t)y);
+        point = stage_tile_read(object_x_low(o), (uint16_t)y);
         if (point.answer & TILE_SOLID) {
             if (first)
                 return false;
@@ -460,7 +458,7 @@ bool player_ladder_check(void)
             return false;
         first = false;
     }
-    point = stage_tile_read(o->x_lo, (uint16_t)(o->y_lo + reach - LADDER_STEP));
+    point = stage_tile_read(object_x_low(o), (uint16_t)(object_y_low(o) + reach - LADDER_STEP));
     return (point.answer & TILE_LADDER_BITS) == 0;
 }
 

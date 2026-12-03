@@ -20,17 +20,9 @@
 #define MARIA (&g.objects[0])
 
 /* Object columns by their use on these objects. */
-#define HIT_KIND(o) ((o)->work_n)           /* the kind of hit the object gives what it strikes */
-#define HIT_RESULT(o) ((o)->work_p)         /* what the stage's hit handler made of its strike: 1 hit, 2 deflected */
-#define HIT_BY_SLOT(o) ((o)->work_o)        /* the slot of the object whose hit test found this one */
-#define ANIMATION(o) ((o)->work_a)          /* the animation in play */
+#define HIT_RESULT(o) (object_hit_own(o)->strike_report)   /* what the stage's hit handler made of its strike: 1 hit, 2 deflected */
 #define ANIMATION_TIMER(o) ((o)->hurt_timer)/* frames left on the animation's step ($FF stopped); the pieces use it as their own timer */
-#define FLY_ANGLE(o) ((o)->work_d)          /* items 3 and 8: the angle the velocity is set along */
-#define FLY_SPEED_LO(o) ((o)->work_e)       /* item 3: its speed's low byte */
-#define FLY_SPEED_HI(o) ((o)->work_f)       /* item 3: its speed's high byte */
-#define FALL_LO(o) ((o)->work_h)            /* the pull maria_object_fall_capped adds to the Y speed each frame: low byte */
-#define FALL_HI(o) ((o)->work_i)            /* and its high byte */
-#define ATTACK_SLOT(o) ((o)->work_d)        /* item 7's part: the slot of the attack's object it follows */
+#define ATTACK_SLOT(o) (OBJECT_OWN(MariaObjectOwn, o)->attack_slot)   /* item 7's part: the slot of the attack's object it follows */
 
 enum {
     SLOT_ITEM = 5,                          /* the slot item objects are made in (item 3, 6, 8 may also use 8) */
@@ -55,11 +47,11 @@ enum {
     I3_TURN_EVERY = 7, I3_EDGE_LEFT = 0x30, I3_EDGE_RIGHT = 0xD0,
 
     /* item 6, kind 6, and its pieces, kind 20 */
-    I6_ACROSS = 2, I6_DOWN = -2, I6_HALF_H = 8, I6_HALF_W = 5, I6_SPEED_X = 9, I6_SPEED_Y = 7, I6_FALL_LO = 0x24,
+    I6_ACROSS = 2, I6_DOWN = -2, I6_HALF_H = 8, I6_HALF_W = 5, I6_SPEED_X = 9, I6_SPEED_Y = 7, I6_FALL = 0x24,
     I6_HIT_KIND = 0x0C, I6_SPRITE_SET = 1, I6_FRAME = 0x2D, I6_LAND_ANIMATION = 0x0B, I6_LAND_SPEED_Y = 0x0E,
     I6_LAND_BIT = 0x10, I6_PROBE_DOWN = 8, I6_LAST_PIECE_SLOT = 0x0B, KIND_I6_PIECE = 0x14, I6_BROKEN_FRAME = 0x30,
     I6_BROKEN_TIMER = 0x20,
-    P6_FIRST_SLOT = 6, P6_FALL_LO = 0xD0, P6_FALL_HI = 0xFF, P6_HALF_H = 4, P6_HALF_W = 6, P6_DX = 0xFC, P6_HIT_KIND = 5,
+    P6_FIRST_SLOT = 6, P6_FALL = 0xFFD0, P6_HALF_H = 4, P6_HALF_W = 6, P6_DX = 0xFC, P6_HIT_KIND = 5,
 
     /* item 8, kind 8 */
     KIND8 = 8, I8_LAST_SLOT = 12, I8_SOUND = 0x0A, I8_ACROSS = 2, I8_DOWN = -2, I8_HALF_H = 8, I8_HALF_W = 5, I8_HIT_KIND = 6,
@@ -77,11 +69,8 @@ enum {
 static void object_set_fall(unsigned slot, uint8_t pull)
 {
     Object *o = &g.objects[slot];
-    uint16_t speed = (uint16_t)(o->vy_hi << 8 | o->vy_lo);
 
-    speed = (uint16_t)(speed + pull);
-    o->vy_hi = (uint8_t)(speed >> 8);
-    o->vy_lo = (uint8_t)speed;
+    o->vy = (int16_t)(o->vy + pull);
 }
 
 /*
@@ -116,8 +105,7 @@ void maria_object_kind9(unsigned slot)
     maria_object_at_player_place(slot);
     index = slot - PIECE9_FIRST;
     speed = maria_d4_table16(MD4_PIECE_SPEEDS_X, index);
-    o->vx_hi = (uint8_t)(speed >> 8);
-    o->vx_lo = (uint8_t)speed;
+    o->vx = (int16_t)speed;
     if ((slot & 1) == 0)
         maria_set_velocity_y_from_table(slot, 0);
     ANIMATION_TIMER(o) = PIECE9_TIMER;
@@ -135,8 +123,7 @@ void maria_object_fall_start7(unsigned slot)
 {
     Object *o = &g.objects[slot];
 
-    FALL_LO(o) = FALL7_PULL;
-    FALL_HI(o) = 0;
+    object_set_fall_pull(o, FALL7_PULL);
     maria_object_start_animation(slot, FALL7_ANIMATION);
 }
 
@@ -144,7 +131,7 @@ void maria_object_fall_start7(unsigned slot)
 
 /*
  * @routine 01E2:497 MariaItem7Part
- * WHAT IT DOES: The handler of kind 7, item 7's part. While the attack's object (the slot in its work_d) is out, it sits 7
+ * WHAT IT DOES: The handler of kind 7, item 7's part. While the attack's object (the slot in ATTACK_SLOT) is out, it sits 7
  * rows below it, with its facing and flip, sprite set 3 frame $13, an 8 by 8 hitbox 6 down, live, hit kind $0C. When the
  * attack's object is gone it makes sure her kind-3 companion is out (maria_claim_kind3_slot) and is cleared, unless
  * g.kind7_caught is set: then (the stage's object has caught it) it is cleared at once without that, and the item in hand is
@@ -155,25 +142,21 @@ void maria_item7_part(unsigned slot)
 {
     Object *o = &g.objects[slot];
     const Object *attack = &g.objects[ATTACK_SLOT(o)];
-    uint16_t y;
 
     if (attack->kind == 0) {
         if (g.kind7_caught == 0) {
             maria_claim_kind3_slot();
         } else {
             g.kind7_caught = 0;
-            g.stage_field_93 = 0;           /* the item in hand (zField93) */
+            g.item_in_hand = 0;           /* the item in hand (zField93) */
         }
         object_clear(slot);
         return;
     }
     o->sprite_set = PART_SPRITE_SET;
     o->frame = PART_FRAME;
-    o->x_lo = attack->x_lo;
-    o->x_hi = attack->x_hi;
-    y = (uint16_t)((attack->y_hi << 8 | attack->y_lo) + PART_DOWN);
-    o->y_hi = (uint8_t)(y >> 8);
-    o->y_lo = (uint8_t)y;
+    object_set_px_x(o, object_px_x(attack));
+    object_set_px_y(o, (uint16_t)(object_px_y(attack) + PART_DOWN));
     o->sprite_flip = attack->sprite_flip;
     o->facing_left = attack->facing_left;
     o->hitbox_dy = PART_HITBOX_DY;
@@ -183,7 +166,7 @@ void maria_item7_part(unsigned slot)
     HIT_KIND(o) = PART_HIT_KIND;
     if (g.kind7_caught != 0) {
         g.kind7_caught = 0;
-        g.stage_field_93 = 0;
+        g.item_in_hand = 0;
         object_clear(slot);
     }
 }
@@ -198,7 +181,7 @@ void maria_item4_object(unsigned slot)
 {
     Object *o = &g.objects[slot];
 
-    if (MARIA->y_hi == BELOW_SCREEN) {
+    if (object_y_screen(MARIA) == BELOW_SCREEN) {
         object_clear(slot);
         return;
     }
@@ -230,9 +213,8 @@ static void item3_start(unsigned slot)
     o->hitbox_half_w = I3_HALF_W;
     o->hitbox_on = 1;
     HIT_KIND(o) = I3_HIT_KIND;
-    FLY_ANGLE(o) = maria_d4_table8(MD4_ITEM3_ANGLES, o->facing_left);
-    FLY_SPEED_LO(o) = 0;
-    FLY_SPEED_HI(o) = I3_SPEED_HI;
+    OBJECT_FLY_ANGLE(o) = maria_d4_table8(MD4_ITEM3_ANGLES, o->facing_left);
+    object_set_fly_speed(o, I3_SPEED_HI << 8);
     maria_object_start_animation(slot, I3_ANIMATION);
 }
 
@@ -254,7 +236,7 @@ static void item3_fly(unsigned slot)
         maria_object_next_state(slot);
         return;
     }
-    FLY_ANGLE(o) = (uint8_t)(FLY_ANGLE(o) + maria_d4_table8(MD4_ITEM3_TURNS, o->facing_left));
+    OBJECT_FLY_ANGLE(o) = (uint8_t)(OBJECT_FLY_ANGLE(o) + maria_d4_table8(MD4_ITEM3_TURNS, o->facing_left));
     maria_object_velocity_from_work(slot);
 }
 
@@ -262,23 +244,20 @@ static void item3_fly(unsigned slot)
  * @routine 01E2:7CA MariaItem3Rush
  * WHAT IT DOES: State 2 of item 3's object: it animates; its speed grows by $0030 a frame; every eighth frame (g.wave_counter)
  * its angle turns by the turns table's second pair (entry facing + 2); its velocity follows and it moves (against the scroll).
- * On a screen past the first (X high byte not 0) with its X low byte from $30 to $CF it is cleared.
+ * On a screen past the first (X not under 256) with its X low byte from $30 to $CF it is cleared.
  * WAITS: no.
  */
 static void item3_rush(unsigned slot)
 {
     Object *o = &g.objects[slot];
-    uint16_t speed;
 
     maria_object_animation_tick(slot);
-    speed = (uint16_t)((FLY_SPEED_HI(o) << 8 | FLY_SPEED_LO(o)) + I3_SPEED_STEP);
-    FLY_SPEED_HI(o) = (uint8_t)(speed >> 8);
-    FLY_SPEED_LO(o) = (uint8_t)speed;
+    object_set_fly_speed(o, (uint16_t)(object_fly_speed(o) + I3_SPEED_STEP));
     if ((g.wave_counter & I3_TURN_EVERY) == 0)
-        FLY_ANGLE(o) = (uint8_t)(FLY_ANGLE(o) + maria_d4_table8(MD4_ITEM3_TURNS, o->facing_left + 2u));
+        OBJECT_FLY_ANGLE(o) = (uint8_t)(OBJECT_FLY_ANGLE(o) + maria_d4_table8(MD4_ITEM3_TURNS, o->facing_left + 2u));
     maria_object_velocity_from_work(slot);
     maria_object_move(slot);
-    if (o->x_hi != 0 && o->x_lo >= I3_EDGE_LEFT && o->x_lo < I3_EDGE_RIGHT)
+    if (object_px_x(o) >= 0x100 && object_x_low(o) >= I3_EDGE_LEFT && object_x_low(o) < I3_EDGE_RIGHT)
         object_clear(slot);
 }
 
@@ -328,7 +307,7 @@ static void item6_piece_fly(unsigned slot)
     maria_object_animation_tick(slot);
     maria_object_move(slot);
     maria_object_fall_capped(slot);
-    if (g.objects[slot].y_hi == ABOVE)
+    if (object_y_screen(&g.objects[slot]) == ABOVE)
         object_clear(slot);
 }
 
@@ -349,10 +328,8 @@ void maria_item6_piece(unsigned slot)
         return;
     }
     o->facing_left = maria_d4_table8(MD4_PIECE_FACINGS, index);
-    FALL_LO(o) = P6_FALL_LO;
-    FALL_HI(o) = P6_FALL_HI;
-    o->vy_lo = maria_d4_table8(MD4_PIECE_VY_LO, index);
-    o->vy_hi = maria_d4_table8(MD4_PIECE_VY_HI, index);
+    object_set_fall_pull(o, P6_FALL);
+    o->vy = (int16_t)(maria_d4_table8(MD4_PIECE_VY_HI, index) << 8 | maria_d4_table8(MD4_PIECE_VY_LO, index));
     maria_set_velocity_x_from_table(slot, maria_d4_table8(MD4_PIECE_VX, index));
     maria_object_facing_velocity(slot);
     maria_item6_piece_hitbox(slot);
@@ -387,8 +364,7 @@ void maria_item6(unsigned slot)
         maria_set_velocity_x_from_table(slot, I6_SPEED_X);
         maria_object_facing_velocity(slot);
         maria_set_velocity_y_from_table(slot, I6_SPEED_Y);
-        FALL_LO(o) = I6_FALL_LO;
-        FALL_HI(o) = 0;
+        object_set_fall_pull(o, I6_FALL);
         HIT_KIND(o) = I6_HIT_KIND;
         o->sprite_set = I6_SPRITE_SET;
         o->frame = I6_FRAME;
@@ -397,17 +373,17 @@ void maria_item6(unsigned slot)
     case 1:
         maria_object_move(slot);
         maria_object_fall_capped(slot);
-        if (o->y_hi == BELOW_SCREEN) {
+        if (object_y_screen(o) == BELOW_SCREEN) {
             object_clear(slot);             /* the record goes through MariaKind2Clear, which is only ClearObject */
             return;
         }
-        if (o->y_hi != ABOVE && !(o->vy_hi & 0x80)) {
+        if (object_y_screen(o) != ABOVE && o->vy >= 0) {
             found = maria_object_probe_below_any(slot, I6_PROBE_DOWN, &depth);
             if (found != 0 && maria_object_probe_below(slot, 0) == 0) {
                 found = maria_object_probe_below_any(slot, I6_PROBE_DOWN, &depth);
-                o->y_lo = (uint8_t)(o->y_lo - depth);
+                object_set_y_low(o, (uint8_t)(object_y_low(o) - depth));
                 maria_object_stop(slot);
-                o->y_frac = 0;
+                o->y &= ~0xFFu;
                 if (found & I6_LAND_BIT)
                     maria_set_velocity_y_from_table(slot, I6_LAND_SPEED_Y);
                 maria_object_start_animation(slot, I6_LAND_ANIMATION);
@@ -425,10 +401,8 @@ void maria_item6(unsigned slot)
             Object *p = &g.objects[piece];
 
             object_clear(piece);
-            p->x_lo = lead->x_lo;
-            p->x_hi = lead->x_hi;
-            p->y_lo = lead->y_lo;
-            p->y_hi = lead->y_hi;
+            object_set_px_x(p, object_px_x(lead));
+            object_set_px_y(p, object_px_y(lead));
             p->kind = KIND_I6_PIECE;
             p->sprite_flip = lead->sprite_flip;
             if (piece == I6_LAST_PIECE_SLOT)
@@ -481,7 +455,7 @@ void maria_item8(unsigned slot)
         HIT_KIND(o) = I8_HIT_KIND;
         maria_set_velocity_x_from_table(slot, I8_SPEED_X);
         maria_object_facing_velocity(slot);
-        FLY_ANGLE(o) = maria_d4_table8(MD4_ITEM8_ANGLES, index);
+        OBJECT_FLY_ANGLE(o) = maria_d4_table8(MD4_ITEM8_ANGLES, index);
         o->anim_timer = maria_d4_table8(MD4_ITEM8_TIMERS, index);
         o->facing_left = 0;
         maria_object_start_animation(slot, maria_d4_table8(MD4_ITEM8_ANIMATIONS, index));
@@ -493,10 +467,9 @@ void maria_item8(unsigned slot)
         maria_object_against_scroll(slot);
         return;
     }
-    vy = (uint16_t)(scale_by_cosine(FLY_ANGLE(o), I8_SPEED) >> 8);
-    FLY_ANGLE(o) = (uint8_t)(FLY_ANGLE(o) + I8_TURN);
-    o->vy_hi = (uint8_t)(vy >> 8);
-    o->vy_lo = (uint8_t)vy;
+    vy = (uint16_t)(scale_by_cosine(OBJECT_FLY_ANGLE(o), I8_SPEED) >> 8);
+    OBJECT_FLY_ANGLE(o) = (uint8_t)(OBJECT_FLY_ANGLE(o) + I8_TURN);
+    o->vy = (int16_t)vy;
     maria_object_move(slot);
     if (g.objects[HIT_BY_SLOT(o)].hitbox_on == STRUCK && (HIT_RESULT(o) == 1 || HIT_RESULT(o) == 2)) {
         ANIMATION_TIMER(o) = 1;

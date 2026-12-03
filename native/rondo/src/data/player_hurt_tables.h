@@ -1,7 +1,7 @@
 /*
  * player_hurt_tables.h: the tables of the hurt state and of the stage start that are choices, not elements: which
- * reaction a hit starts by the state he was in, which handler a step of the hurt state runs, and where each stage's demo
- * record lies. Where each lies in the player's overlay is written once, in player_hurt_tables.c.
+ * reaction a hit starts by the state he was in, which handler a step of the hurt state runs, and each stage's demo
+ * record. Where each lies in the player's overlay is written once, in player_hurt_tables.c.
  */
 #ifndef RONDO_PLAYER_HURT_TABLES_H
 #define RONDO_PLAYER_HURT_TABLES_H
@@ -32,10 +32,15 @@ typedef enum HurtStepKind {
 HurtReaction player_hurt_reaction(unsigned state);
 HurtStepKind player_hurt_step_kind(unsigned step);
 
-/* The stage programs (the stage overlays whose start resets the demo), and the address of the demo record each one's start
-   points the demo reader at (the pointer ResetStageVariables* leaves), in the order of the routines' tags. */
+/* The stage programs (the stage overlays whose start resets the demo), in the order of the routines' tags. */
 #define PLAYER_STAGE_PROGRAMS 23
-uint16_t player_stage_demo_record(unsigned program);
+/* The demo record the stage program's start points the demo reader at (the pointer ResetStageVariables* leaves): pairs of a count of
+   frames and a pad, in the demo's two banks, `bytes` of them from there on; none (NULL, 0) when the pointer names nothing in them. */
+typedef struct DemoPadRecord {
+    const uint8_t *pairs;
+    unsigned bytes;
+} DemoPadRecord;
+DemoPadRecord player_stage_demo_pad(unsigned program);
 /* The stage program a stage (0 to 16, or a secret stage 0 to 14) runs, or -1 when the stage has none. */
 int player_stage_program(unsigned stage, bool secret);
 

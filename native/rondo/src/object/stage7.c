@@ -10,6 +10,7 @@
 #include "object/gate.h"
 #include "object/stage2.h"
 #include "object/stage7.h"
+#include "object/tile_piece.h"
 
 #define KINDS 256u
 
@@ -54,8 +55,56 @@ static void dispatch(unsigned slot)
     case 0x25: stage2_kind_28(slot); break;
     /* the stage's gate */
     case 0x19: object_kind_19(slot); break;
-    /* the overlay's empty handler (the table names $ABE7) */
-    case 0x14: case 0x15: case 0x16: case 0x18: case 0x4B:
+    /* the stage's own kinds */
+    case 0x21: stage7_kind_21(slot); break;
+    case 0x26: stage7_kind_26(slot); break;
+    case 0x27: stage7_kind_27(slot); break;
+    case 0x28: stage7_kind_28(slot); break;
+    case 0x29: stage7_kind_29(slot); break;
+    case 0x2A: stage7_kind_2a(slot); break;
+    case 0x2B: stage7_kind_2b(slot); break;
+    case 0x2C: stage7_kind_2c(slot); break;
+    case 0x2D: stage7_kind_2d(slot); break;
+    case 0x2E: stage7_kind_2e(slot); break;
+    case 0x33: stage7_kind_33(slot); break;
+    case 0x34: stage7_kind_34(slot); break;
+    case 0x35: stage7_kind_35(slot); break;
+    case 0x36: stage7_kind_36(slot); break;
+    case 0x37: stage7_kind_37(slot); break;
+    case 0x38: stage7_kind_38(slot); break;
+    case 0x39: stage7_kind_39(slot); break;
+    case 0x3A: stage7_kind_3a(slot); break;
+    case 0x3B: stage7_kind_3b(slot); break;
+    case 0x3C: stage7_kind_3c(slot); break;
+    case 0x3D: stage7_kind_3d(slot); break;
+    case 0x3E: stage7_kind_3e(slot); break;
+    case 0x3F: stage7_kind_3f(slot); break;
+    case 0x40: stage7_kind_40(slot); break;
+    case 0x41: stage7_kind_41(slot); break;
+    case 0x42: stage7_kind_42(slot); break;
+    case 0x46: stage7_kind_46(slot); break;
+    case 0x47: stage7_kind_47(slot); break;
+    case 0x17: tile_piece_with_debris(slot); break;
+    case 0x20: stage7_kind_20(slot); break;
+    case 0x23: stage7_kind_23(slot); break;
+    case 0x2F: stage7_kind_2f(slot); break;
+    case 0x30: stage7_kind_30(slot); break;
+    case 0x31: stage7_kind_31(slot); break;
+    case 0x32: stage7_kind_32(slot); break;
+    case 0x43: stage7_kind_43(slot); break;
+    case 0x44: stage7_kind_44(slot); break;
+    case 0x45: stage7_kind_45(slot); break;
+    case 0x48: stage7_kind_48(slot); break;
+    case 0x49: stage7_kind_49(slot); break;
+    case 0x4C: stage7_kind_4c(slot); break;
+    case 0x4D: stage7_kind_4d(slot); break;
+    case 0x4E: stage7_kind_4e(slot); break;
+    case 0x4F: stage7_kind_4f(slot); break;
+    case 0x50: stage7_kind_50(slot); break;
+    case 0x51: stage7_kind_51(slot); break;
+    case 0x52: stage7_kind_52(slot); break;
+    /* the overlay's empty handlers (the table names $ABE7, and $D083 for kind $4A: each a bare return) */
+    case 0x14: case 0x15: case 0x16: case 0x18: case 0x4A: case 0x4B:
         break;
     default: unconverted(slot); break;
     }

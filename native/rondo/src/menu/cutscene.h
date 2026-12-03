@@ -41,7 +41,7 @@ void cutscene_start(const uint8_t *script);
 /* @routine 25D3:293 Scene5CPlayListOnce: the object plays its frame list once, then goes on a state (unless the start
    argument is negative). */
 void cutscene_play_list_once(unsigned scene, unsigned object);
-/* @routine 25D3:2A9 Scene5CSlideForCount: the speeds the start argument names, then moved for work_d frames. */
+/* @routine 25D3:2A9 Scene5CSlideForCount: the speeds the start argument names, then moved for SCENE_TIMER frames. */
 void cutscene_slide_for_count(unsigned scene, unsigned object);
 
 /* The overlay of the cutscene scene `scene` (the pairs $0A and $0B, $0C and $0D, ... share one); 0 for a scene that is not

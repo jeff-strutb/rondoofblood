@@ -1,6 +1,6 @@
 /*
  * stage5_e_tables.h: the tables of zStage 5's objects of the sectors 093F-0940's last file (the record's
- * src/rondo/object/stage05_objects_e.c, runs D81C-DDE0), read from the objects' overlay (object_tables.h overlay_bytes). Each
+ * src/rondo/object/stage05_objects_e.c, runs D81C-DDE0), read from the objects' overlay (data_internal.h overlay_bytes). Each
  * lies at the address the original's code read it at; a reader says which routine reads it. A frame list is a pointer for
  * object_step_frames.
  */

@@ -1,8 +1,8 @@
 /*
  * maria_item4.c: item 4's state ($10) and her pad sequence's move (state $11).
  *
- * Item 4 is a state of its own (maria_throw_item starts it). Its steps: 0 the start, which copies its tiles in video memory four
- * words a frame ($6Fxx to $6Cxx, counted in ITEM4_TILES_DONE up to $20) while her animation runs; 1 a walk, with the pad's
+ * Item 4 is a state of its own (maria_throw_item starts it). Its steps: 0 the start, which copies its tiles four
+ * words a frame (the tiles $6F0 to $6FF to $6C0 to $6CF, counted in ITEM4_TILES_DONE up to $20) while her animation runs; 1 a walk, with the pad's
  * overrides; 2 the air. Button II pressed with the item direction held ends it (maria_item4_end).
  */
 #include <stdbool.h>
@@ -24,13 +24,14 @@ enum {
     FRAME_ITEM4_STILL = 0x42, FRAME_SEQUENCE_END = 0x46, SEQUENCE_LAND_TIMER = 0x0C,
     ITEM4_END_HIT_TIMER = 0x30,
     ITEM4_LOW_Y = 0xB0,                 /* from this row down the screen the pad's overrides 2 and 3 hold on a mark */
-    ITEM4_VY_LO = 0x80, ITEM4_VY_HI = 0xFE,
+    ITEM4_VY = -0x180 /* $FE80 */,
     ITEM4_PULL = 0x48, FALL_TOP_SPEED = 7,
     HARD_LANDING_SPEED = 6, SOUND_ITEM4_HARD = 0x30, SOUND_ITEM4_LAND = 0x4A,
     MARK_FLOOR = 0x24,                  /* bits 2 and 5 of a column's answer: a mark under her */
     MARK_ABOVE_ONLY = 0x20,
     TILE_BLOCKS = 0x24, BELOW_LOW = 0x12, LOW_COLUMNS = 3,
-    TILES_FROM_PAGE = 0x6F, TILES_TO_PAGE = 0x6C, TILES_NEXT = 0x10, TILES_WORDS = 4, TILES_FIRST_PAGE_ROWS = 0x10,
+    TILES_FROM_FIRST = 0x6F0, TILES_TO_FIRST = 0x6C0,   /* the tiles copied from and to: the first of sixteen */
+    TILES_NEXT = 0x10, TILES_WORDS = 4, TILES_FIRST_PAGE_ROWS = 0x10,
     TILES_SECOND_PAGE = 0x40, TILES_DONE = 0x20,
     PAD_II = 0x02
 };
@@ -101,26 +102,25 @@ void maria_item4_jump(void)
     Object *o = maria();
 
     maria_lift_three();
-    o->vy_lo = ITEM4_VY_LO;
-    o->vy_hi = ITEM4_VY_HI;
+    o->vy = ITEM4_VY;
     maria_item4_to_air();
 }
 
 /*
  * @routine 01DF:728 MariaCopyVramWord
- * WHAT IT DOES: Copies one word of video memory: the word at `from` written to `to`.
+ * WHAT IT DOES: Copies one word of a tile: word `from_word` of tile `from_tile` written to word `to_word` of tile `to_tile`.
  * WAITS: no.
  */
-void maria_copy_vram_word(uint16_t from, uint16_t to)
+void maria_copy_tile_word(unsigned from_tile, unsigned from_word, unsigned to_tile, unsigned to_word)
 {
-    uint16_t word = vram_read(from);
+    uint16_t word = tile_word(from_tile, from_word);
 
-    vram_write(to, &word, 1);
+    tile_words_put(to_tile, to_word, &word, 1);
 }
 
 /*
  * @routine 01DF:6FA MariaItem4CopyTiles
- * WHAT IT DOES: Copies four words of item 4's tiles in video memory, $10 apart, from page $6F to page $6C at the row
+ * WHAT IT DOES: Copies four words of item 4's tiles, one tile on each, from tiles $6F0 on to tiles $6C0 on at the row
  * ITEM4_TILES_DONE gives (from $10 on, the rows are $40 more and $10 less), and counts it on. True once it has counted to $20.
  * WAITS: no.
  */
@@ -133,7 +133,8 @@ bool maria_item4_copy_tiles(void)
     if (row >= TILES_FIRST_PAGE_ROWS)
         row = (uint8_t)((row - TILES_FIRST_PAGE_ROWS) | TILES_SECOND_PAGE);
     for (word = 0; word < TILES_WORDS; word++) {
-        maria_copy_vram_word((uint16_t)(TILES_FROM_PAGE << 8 | row), (uint16_t)(TILES_TO_PAGE << 8 | row));
+        maria_copy_tile_word(TILES_FROM_FIRST + row / TILE_WORDS, row % TILE_WORDS, TILES_TO_FIRST + row / TILE_WORDS,
+                             row % TILE_WORDS);
         row = (uint8_t)(row + TILES_NEXT);
     }
     ITEM4_TILES_DONE(o)++;
@@ -202,7 +203,7 @@ static int low_columns_blocked(uint8_t *answer)
     uint8_t read;
 
     for (column = 0; column < LOW_COLUMNS; column++) {
-        read = maria_read_below((uint8_t)(o->x_lo + maria_column_offset(column)), BELOW_LOW).answer;
+        read = maria_read_below((uint8_t)(object_x_low(o) + maria_column_offset(column)), BELOW_LOW).answer;
         if (read & TILE_BLOCKS) {
             *answer = (uint8_t)(read & TILE_BLOCKS);
             return (int)column;
@@ -236,8 +237,7 @@ static void item4_step(void)
 
     maria_animation_tick();
     speed = maria_table16(MT_ITEM4_WALK_SPEEDS, o->facing_left);
-    o->vx_lo = (uint8_t)speed;
-    o->vx_hi = (uint8_t)(speed >> 8);
+    o->vx = (int16_t)speed;
     other_side_off();
 }
 
@@ -264,12 +264,12 @@ void maria_item4_walk(void)
         if (columns_marked()) {
             g.pad_overrides[2] = 0;
             g.pad_overrides[3] = 0;
-            if (o->y_lo >= ITEM4_LOW_Y) {
+            if (object_y_low(o) >= ITEM4_LOW_Y) {
                 g.pad_overrides[2] = 1;
                 g.pad_overrides[3] = 1;
             }
         } else {
-            o->y_lo++;
+            object_set_y_low(o, (uint8_t)(object_y_low(o) + 1));
             maria_read_columns();
             if (maria_has_no_footing()) {
                 maria_item4_to_air();
@@ -284,14 +284,14 @@ void maria_item4_walk(void)
     (void)maria_land_on_floor();
     if (g.pad_held & PAD_RIGHT_BIT) {
         o->facing_left = 0;
-        o->x_lo++;
+        object_set_x_low(o, (uint8_t)(object_x_low(o) + 1));
         open = maria_item4_blocked();
-        o->x_lo--;
+        object_set_x_low(o, (uint8_t)(object_x_low(o) - 1));
     } else if (g.pad_held & PAD_LEFT_BIT) {
         o->facing_left = 1;
-        o->x_lo--;
+        object_set_x_low(o, (uint8_t)(object_x_low(o) - 1));
         open = maria_item4_blocked();
-        o->x_lo++;
+        object_set_x_low(o, (uint8_t)(object_x_low(o) + 1));
     } else {
         maria_item4_still();
         return;
@@ -317,13 +317,12 @@ void maria_item4_air(void)
     Object *o = maria();
     uint8_t column = 0;
     bool landed = false;
-    unsigned pull;
 
     if (maria_item4_cancel()) {
         maria_item4_end();
         return;
     }
-    if (!(o->vy_hi & 0x80)) {
+    if (o->vy >= 0) {
         landed = floor_to_stand_on(&column);
         if (!landed) {
             for (column = 0; column < 3; column++) {
@@ -334,21 +333,17 @@ void maria_item4_air(void)
             }
         }
         if (landed) {
-            o->y_lo = (uint8_t)(o->y_lo - g.column_row[column]);
+            object_set_y_low(o, (uint8_t)(object_y_low(o) - g.column_row[column]));
             maria_replace_slots_one_two_kind5();
-            sound_play(o->vy_hi >= HARD_LANDING_SPEED ? SOUND_ITEM4_HARD : SOUND_ITEM4_LAND);
+            sound_play(o->vy >= HARD_LANDING_SPEED * 0x100 ? SOUND_ITEM4_HARD : SOUND_ITEM4_LAND);
             maria_stop_moving();
             maria_item4_landed();
             return;
         }
         maria_check_bit3_under();
     }
-    pull = (unsigned)o->vy_lo + ITEM4_PULL;
-    o->vy_lo = (uint8_t)pull;
-    o->vy_hi = (uint8_t)(o->vy_hi + (pull >> 8));
-    if (!(o->vy_hi & 0x80) && o->vy_hi >= FALL_TOP_SPEED)
-        o->vy_lo = 0;
-    if (!(o->vy_hi & 0x80) && o->vy_hi >= HARD_LANDING_SPEED)
+    object_pull_down(o, ITEM4_PULL, FALL_TOP_SPEED);
+    if (o->vy >= HARD_LANDING_SPEED * 0x100)
         g.objects[SLOT_ITEM].hitbox_on = 1;
 }
 

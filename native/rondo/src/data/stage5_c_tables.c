@@ -2,6 +2,7 @@
  * stage5_c_tables.c: the tables of zStage 5's pale enemy, flames and boss head (stage5_c_tables.h), at the addresses the
  * original's code read them at, in the objects' overlay.
  */
+#include "data/data_internal.h"
 #include "data/object_tables.h"
 #include "data/stage5_c_tables.h"
 

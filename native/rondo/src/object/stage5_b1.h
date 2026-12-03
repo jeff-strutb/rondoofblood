@@ -38,7 +38,7 @@ void stage5_become_type_9c_at_list_end(unsigned slot);          /* @routine 093D
 void stage5_animate_move_then_set_up_at_random(unsigned slot);  /* @routine 093D:02B (substate 1) */
 void stage5_chase_and_rise(unsigned slot);                      /* @routine 093D:055 ChaseAndRise093D (substate 2; B2's) */
 void stage5_hover_near_top(unsigned slot);                      /* @routine 093D:102 HoverNearTop093D (substate 3; B2's) */
-/* SpringAway093C's speed pick: the object's X and Y speeds from the stage's table by work_i, work_e one more, X reversed when
+/* SpringAway093C's speed pick: the object's X and Y speeds from the stage's table by its row, one more walk counted, X reversed when
    the player is on its left (the stage's copy of PickSpeedAndTurnFromTable). */
 void stage5_pick_speed_and_turn_c(unsigned slot);               /* @routine 093C:7AA PickSpeedAndTurnFromTableC */
 

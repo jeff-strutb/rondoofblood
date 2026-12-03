@@ -19,20 +19,20 @@ enum {
     /* kind 6, the stopwatch, and kind $10 */
     KIND6 = 6, KIND16 = 0x10, SOUND_KIND6 = 0x5F, KIND6_ANIMATION = 0x16, KIND6_ANIMATION_SPUN = 0x0E,
     KIND6_ANIMATION_END = 0x0F, KIND6_ANIMATION_FADE = 0x10, KIND6_SPIN_END = 0x73, CIRCLE_START_COUNT = 0x46,
-    CIRCLE_SPEED_LOW = 0xE0, CIRCLE_SPEED_HIGH = 4, CIRCLE_ANGLE_STEP = 2, KIND6_STATE_WAIT = 5, KIND6_STATE_FADE = 6,
+    CIRCLE_SPEED = 0x04E0, CIRCLE_ANGLE_STEP = 2, KIND6_STATE_WAIT = 5, KIND6_STATE_FADE = 6,
     FADE_OUT = 2, KIND16_ATTRIBUTE = 0x85, KIND16_HIT_KIND = 0x0C, KIND16_AIM_FRAMES = 0x70, KIND16_AIM_SPEED = 0x0380,
     KIND16_TURN_AT = 0x38, TIME_SLOW_KIND16 = 2,
 
     /* kind 8, the chain */
     KIND_CHAIN = 8, KIND8_ANGLE = 0xA4, KIND8_HIT_KIND = 0x0A, KIND8_TAIL_ANIMATION = 6, KIND8_LEAD_ANIMATION = 0x19,
-    KIND8_SOUND = 0x09, KIND8_START_DOWN = -24, KIND8_GROW = 0x18, KIND8_PATH_ENTRIES = 64,
+    KIND8_SOUND = 0x09, KIND8_START_DOWN = -24, KIND8_GROW = 0x18, KIND8_SPEED = 0x0100, KIND8_PATH_ENTRIES = 64,
 
     /* kinds $0B and $0D */
     KIND11_STEP = 2, KIND11_ANIMATION = 8, KIND11_SOUND_OTHER = 0x3D, KIND11_SOUND = 0x3E, KIND_ELEVEN_B = 0x0D, KIND_ELEVEN_C = 0x0C,
     KIND11_WOBBLE_FRAMES = 0x40, KIND11_HIT_KIND = 8, KIND11_START_DOWN = -8, KIND11_GROW = 0x70, KIND11_SPEED_TURN = 0x0F,
     KIND11_SCRIPT = 1, KIND11_SCRIPT_C = 3,
     KIND13_HIT_KIND = 0x0D, KIND13_ANIMATION_GROW = 0x17, KIND13_ANIMATION = 0x15, KIND13_FIRST_FRAME = 0x6E,
-    KIND13_FIRST_PIECE = 6, KIND13_END_SLOT = 0x0F, KIND13_SPEED_LOW = 0x60, KIND13_WOBBLE = 0x3C,
+    KIND13_FIRST_PIECE = 6, KIND13_END_SLOT = 0x0F, KIND13_SPEED = 0x0160, KIND13_WOBBLE = 0x3C,
     PLAYER_STATE_REACH_A = 0x0B, PLAYER_STATE_REACH_B = 0x0C,
 
     /* kinds $0E and $0F */
@@ -54,6 +54,61 @@ enum {
     KIND20_REACH_MAX = 0x60, KIND20_WIDTH_MAX = 0x18, KIND20_WIDTH_GROW = 0x40, KIND20_ANGLE_STEP = 4
 };
 
+/* ---- the crash objects' own state ---- */
+typedef OBJECT_OWN_VIEW {
+    union {
+        uint8_t flight_angle;           /* kinds 6, 8, $0B, $0D and $10: the angle its velocity is set along */
+        uint8_t rain_drop;              /* kind $0E, the rain: its next drop's slot less 6, 0 to 9 */
+        uint8_t pair_rows_left;         /* kind $12, the pair that crosses the screen: rows of points left to clear */
+    };
+    union {
+        uint8_t rain_place;             /* kind $0E: its next drop's place in the table, 0 to 15 */
+        uint8_t pair_progress;          /* kind $12: the progress the stage's rows keep */
+        uint8_t link_angle;             /* kind $14: its angle round slot 5 */
+    };
+    union {
+        uint16_t flight_speed;          /* the fliers: the speed (8.8) along the angle */
+        uint16_t link_reach;            /* kind $14: its reach (8.8) */
+    };
+    union {
+        uint16_t link_width;            /* kind $14: its width (8.8) */
+        OBJECT_OWN_VIEW {
+            uint8_t unused_4;
+            union {
+                uint8_t wobble_count;   /* kinds $0B and $0D: frames of wobble left; 0 once it has grown to speed */
+                uint8_t chain_delay;    /* kind 8, the chain: frames it waits before it moves */
+            };
+        };
+    };
+    union {
+        uint8_t wobble_step;            /* kinds $0B and $0D: the table's byte for the angle's wobble, by the speed's whole part */
+        uint8_t chain_count;            /* kind 8: the lead's steps, which index the path; a link's delay, the steps back it follows */
+    };
+    uint8_t unused_7;
+    uint8_t link_stop;                  /* kind $13: 1 once a link was struck (the links set it on slot 5) */
+    uint8_t link_stops_done;            /* kind $13: the stops taken */
+} CrashOwn;
+OBJECT_OWN_FITS(CrashOwn);
+#define CRASH_OWN(o) OBJECT_OWN(CrashOwn, o)
+#define FLIGHT_ANGLE(o) (CRASH_OWN(o)->flight_angle)
+#define WOBBLE_COUNT(o) (CRASH_OWN(o)->wobble_count)
+#define WOBBLE_STEP(o) (CRASH_OWN(o)->wobble_step)
+#define CHAIN_DELAY(o) (CRASH_OWN(o)->chain_delay)
+#define CHAIN_COUNT(o) (CRASH_OWN(o)->chain_count)
+#define RAIN_DROP(o) (CRASH_OWN(o)->rain_drop)
+#define RAIN_PLACE(o) (CRASH_OWN(o)->rain_place)
+#define PAIR_ROWS_LEFT(o) (CRASH_OWN(o)->pair_rows_left)
+#define PAIR_PROGRESS(o) (CRASH_OWN(o)->pair_progress)
+#define LINK_STOP(o) (CRASH_OWN(o)->link_stop)
+#define LINK_STOPS_DONE(o) (CRASH_OWN(o)->link_stops_done)
+#define LINK_ANGLE(o) (CRASH_OWN(o)->link_angle)
+static inline uint16_t object_flight_speed(Object *o) { return CRASH_OWN(o)->flight_speed; }
+static inline void object_set_flight_speed(Object *o, uint16_t speed) { CRASH_OWN(o)->flight_speed = speed; }
+static inline uint16_t object_link_reach(Object *o) { return CRASH_OWN(o)->link_reach; }
+static inline void object_set_link_reach(Object *o, uint16_t reach) { CRASH_OWN(o)->link_reach = reach; }
+static inline uint16_t object_link_width(Object *o) { return CRASH_OWN(o)->link_width; }
+static inline void object_set_link_width(Object *o, uint16_t width) { CRASH_OWN(o)->link_width = width; }
+
 /* ---- kind 6, the stopwatch, and kind $10, its aimed form ---- */
 
 /*
@@ -65,9 +120,8 @@ static void kind6_circle_start(unsigned slot)
 {
     Object *o = &g.objects[slot];
 
-    o->work_f = CIRCLE_SPEED_LOW;
-    o->work_g = CIRCLE_SPEED_HIGH;
-    o->work_d = player_object_table8(POT_KIND6_ANGLES, slot);
+    object_set_flight_speed(o, CIRCLE_SPEED);
+    FLIGHT_ANGLE(o) = player_object_table8(POT_KIND6_ANGLES, slot);
     o->anim_timer = CIRCLE_START_COUNT;
 }
 
@@ -85,8 +139,8 @@ static void kind6_circle_step(unsigned slot)
     if (o->anim_timer == KIND6_SPIN_END)
         return;
     player_object_move_by_velocity(slot);
-    o->work_d = (uint8_t)(o->work_d + CIRCLE_ANGLE_STEP);
-    v = velocity_from_angle(o->work_d, (uint16_t)(o->work_g << 8 | o->work_f));
+    FLIGHT_ANGLE(o) = (uint8_t)(FLIGHT_ANGLE(o) + CIRCLE_ANGLE_STEP);
+    v = velocity_from_angle(FLIGHT_ANGLE(o), object_flight_speed(o));
     player_object_set_vx(slot, v.x);
     player_object_set_vy(slot, v.y);
     o->anim_timer++;
@@ -98,10 +152,8 @@ static void kind6_take_place(unsigned slot)
     Object *o = &g.objects[slot];
     unsigned place = (unsigned)(uint8_t)((uint8_t)(slot - FIRST_CRASH_SLOT) << 2);
 
-    o->x_lo = player_object_table8(POT_KIND6_PLACES, place);
-    o->x_hi = player_object_table8(POT_KIND6_PLACES, place + 1);
-    o->y_lo = player_object_table8(POT_KIND6_PLACES, place + 2);
-    o->y_hi = player_object_table8(POT_KIND6_PLACES, place + 3);
+    object_set_px_x(o, (uint16_t)(player_object_table8(POT_KIND6_PLACES, place) | player_object_table8(POT_KIND6_PLACES, place + 1) << 8));
+    object_set_px_y(o, (uint16_t)(player_object_table8(POT_KIND6_PLACES, place + 2) | player_object_table8(POT_KIND6_PLACES, place + 3) << 8));
 }
 
 /* Makes slots 4 to 15 all `kind`: the lead (the first of them to run, slot 5) does it for the rest. */
@@ -234,7 +286,7 @@ static void kind6_gather(unsigned slot)
  */
 static void kind6_fade(unsigned slot)
 {
-    g.objects[slot].y_lo--;
+    object_set_y_low(&g.objects[slot], (uint8_t)(object_y_low(&g.objects[slot]) - 1));
     if (!player_object_animation_wait(slot))
         return;
     g.fade_count = FADE_OUT;
@@ -295,7 +347,7 @@ static bool find_target(unsigned *target)
     for (other = SLOT_FIRST_ENEMY; other != SLOT_END_ENEMY; other++) {
         const Object *e = &g.objects[other];
 
-        if (e->hitbox_on == STRIKING && !(e->health & 0x80) && (e->x_hi | e->y_hi) == 0) {
+        if (e->hitbox_on == STRIKING && !(e->health & 0x80) && (object_px_x(e) | object_px_y(e)) < 0x100) {
             *target = other;
             return true;
         }
@@ -404,10 +456,10 @@ static void kind11_start(unsigned slot)
         return;
     player_object_mark_then_from_player(slot);
     player_object_at_player(slot, 0, KIND11_START_DOWN);
-    o->work_g++;
-    o->work_d = player_object_table8(POT_KIND11_ANGLES, slot);
+    object_set_flight_speed(o, (uint16_t)(object_flight_speed(o) + 0x100));    /* the speed's whole part up one */
+    FLIGHT_ANGLE(o) = player_object_table8(POT_KIND11_ANGLES, slot);
     HIT_KIND(o) = KIND11_HIT_KIND;
-    o->work_i = KIND11_WOBBLE_FRAMES;
+    WOBBLE_COUNT(o) = KIND11_WOBBLE_FRAMES;
     player_object_start_animation(slot, KIND11_ANIMATION);
     if (o->kind != KIND_ELEVEN_B)
         sound_play(KIND11_SOUND_OTHER);
@@ -416,8 +468,8 @@ static void kind11_start(unsigned slot)
 
 /*
  * @routine 01BE:7E6 RichterKind11Move
- * WHAT IT DOES: Kind $0B on its way: animated, hitbox on, moved with the scroll, then its velocity from its angle (work_d) at
- * the speed in work_f and work_g.
+ * WHAT IT DOES: Kind $0B on its way: animated, hitbox on, moved with the scroll, then its velocity from its angle (FLIGHT_ANGLE) at
+ * the speed (object_flight_speed).
  * WAITS: no.
  */
 static void kind11_move(unsigned slot)
@@ -428,16 +480,16 @@ static void kind11_move(unsigned slot)
     player_object_animation_tick(slot);
     player_object_hitbox_on(slot);
     player_object_scroll_and_move(slot);
-    v = velocity_from_angle(o->work_d, (uint16_t)(o->work_g << 8 | o->work_f));
+    v = velocity_from_angle(FLIGHT_ANGLE(o), object_flight_speed(o));
     player_object_set_vx(slot, v.x);
     player_object_set_vy(slot, v.y);
 }
 
 /*
  * @routine 01BE:76F RichterKind11Fly
- * WHAT IT DOES: Kind $0B in flight: its angle wobbles by the byte of the table (facing plus work_j); while its wobble count
- * (work_i) is zero or when it counts down to zero it grows: it is unmarked and script 1 (3 for kind $0C) starts on slot 3 when
- * the count reaches zero, the speed grows by $70 (held at $0F00), work_j the table's byte by its high byte; emptied below the
+ * WHAT IT DOES: Kind $0B in flight: its angle wobbles by the byte of the table (facing plus WOBBLE_STEP); while its wobble count
+ * (WOBBLE_COUNT) is zero or when it counts down to zero it grows: it is unmarked and script 1 (3 for kind $0C) starts on slot 3 when
+ * the count reaches zero, the speed grows by $70 (held at $0F00), WOBBLE_STEP the table's byte by its whole part; emptied below the
  * map's second screen or off the screen's sides; else as kind11_move.
  * (The record's header says the count unmarks it while it runs; the code, and the bytes it was made from, do it at the end.)
  * WAITS: no.
@@ -447,9 +499,9 @@ static void kind11_fly(unsigned slot)
     Object *o = &g.objects[slot];
     bool grow = true;
 
-    o->work_d = (uint8_t)(o->work_d + player_object_table8(POT_KIND11_WOBBLE, o->facing_left + o->work_j));
-    if (o->work_i != 0) {
-        if (--o->work_i == 0) {
+    FLIGHT_ANGLE(o) = (uint8_t)(FLIGHT_ANGLE(o) + player_object_table8(POT_KIND11_WOBBLE, o->facing_left + WOBBLE_STEP(o)));
+    if (WOBBLE_COUNT(o) != 0) {
+        if (--WOBBLE_COUNT(o) == 0) {
             player_object_mark_off(slot);
             script_slot_start_sole(SCRIPT_SLOT_EFFECTS, o->kind == KIND_ELEVEN_C ? KIND11_SCRIPT_C : KIND11_SCRIPT);
         } else {
@@ -457,19 +509,18 @@ static void kind11_fly(unsigned slot)
         }
     }
     if (grow) {
-        unsigned speed = (unsigned)(o->work_g << 8 | o->work_f) + KIND11_GROW;
+        uint16_t speed = (uint16_t)(object_flight_speed(o) + KIND11_GROW);
 
-        o->work_f = (uint8_t)speed;
-        o->work_g = (uint8_t)(speed >> 8);
-        if (o->work_g == KIND11_SPEED_TURN)
-            o->work_f = 0;
-        o->work_j = player_object_table8(POT_KIND11_WOBBLE_STEPS, o->work_g);
+        if ((speed >> 8) == KIND11_SPEED_TURN)
+            speed &= 0xFF00u;           /* at the turning speed the fraction is dropped */
+        object_set_flight_speed(o, speed);
+        WOBBLE_STEP(o) = player_object_table8(POT_KIND11_WOBBLE_STEPS, (unsigned)(speed >> 8));
     }
-    if (o->y_hi == 2) {
+    if (object_y_screen(o) == 2) {
         object_clear(slot);
         return;
     }
-    if (o->x_hi != 0 && o->x_lo >= 0x20 && o->x_lo < 0xE0) {
+    if (object_px_x(o) >= 0x100 && object_x_low(o) >= 0x20 && object_x_low(o) < 0xE0) {
         object_clear(slot);
         return;
     }
@@ -558,9 +609,8 @@ static void kind13_start(unsigned slot)
     kind11_start(slot);
     if (o->state == 0)
         return;
-    o->work_f = KIND13_SPEED_LOW;
-    o->work_g = 1;
-    o->work_i = KIND13_WOBBLE;
+    object_set_flight_speed(o, KIND13_SPEED);
+    WOBBLE_COUNT(o) = KIND13_WOBBLE;
     player_object_animation_set(slot, KIND13_ANIMATION_GROW);
 }
 
@@ -573,7 +623,7 @@ static void kind13_start(unsigned slot)
 static void kind13_fly(unsigned slot)
 {
     kind11_fly(slot);
-    if (g.objects[slot].work_i != 0)
+    if (WOBBLE_COUNT(&g.objects[slot]) != 0)
         return;
     g.objects[slot].state++;
     if (slot != SLOT_KIND13_LEAD)
@@ -637,9 +687,9 @@ void player_kind13_frame(unsigned slot)
     }
 }
 
-/* Kind 8's path: the speeds the lead went at, four bytes (X low, X high, Y low, Y high) by its count, which the links follow.
-   In the original it lay in the overlay's memory ($D1DE, 256 bytes). */
-static uint8_t kind8_path[KIND8_PATH_ENTRIES * 4];
+/* Kind 8's path: the velocities the lead went at (X, Y), by its count, which the links follow. In the original it lay in the
+   overlay's memory ($D1DE, 256 bytes: four bytes an entry, X low and high, Y low and high). */
+static struct { int16_t vx, vy; } kind8_path[KIND8_PATH_ENTRIES];
 
 /*
  * @routine 01BF:143 RichterKind8Fly
@@ -654,32 +704,26 @@ static void kind8_fly(unsigned slot)
     Object *o = &g.objects[slot];
     unsigned index;
 
-    if (o->work_i != 0) {
-        o->work_i--;
+    if (CHAIN_DELAY(o) != 0) {
+        CHAIN_DELAY(o)--;
         player_object_scroll_and_move(slot);
         return;
     }
     if (slot == SLOT_KIND8_LEAD) {
-        unsigned speed;
-
-        o->work_d = (uint8_t)(o->work_d + player_object_table8(POT_KIND11_WOBBLE, o->facing_left));
-        speed = (unsigned)(o->work_g << 8 | o->work_f) + KIND8_GROW;
-        o->work_f = (uint8_t)speed;
-        o->work_g = (uint8_t)(speed >> 8);
+        FLIGHT_ANGLE(o) = (uint8_t)(FLIGHT_ANGLE(o) + player_object_table8(POT_KIND11_WOBBLE, o->facing_left));
+        object_set_flight_speed(o, (uint16_t)(object_flight_speed(o) + KIND8_GROW));
         kind11_move(slot);
-        index = (unsigned)(uint8_t)(o->work_j << 2);
-        kind8_path[index] = o->vx_lo;
-        kind8_path[index + 1] = o->vx_hi;
-        kind8_path[index + 2] = o->vy_lo;
-        kind8_path[index + 3] = o->vy_hi;
-        o->work_j++;
-        if (o->y_hi == 2) {
+        index = CHAIN_COUNT(o) % KIND8_PATH_ENTRIES;
+        kind8_path[index].vx = o->vx;
+        kind8_path[index].vy = o->vy;
+        CHAIN_COUNT(o)++;
+        if (object_y_screen(o) == 2) {
             object_clear(slot);
             return;
         }
-        if (o->x_hi == 0)
+        if (object_px_x(o) < 0x100)
             return;
-        if (o->x_lo >= 0x60 && o->x_lo < 0xA0)
+        if (object_x_low(o) >= 0x60 && object_x_low(o) < 0xA0)
             object_clear(slot);
         return;
     }
@@ -687,11 +731,9 @@ static void kind8_fly(unsigned slot)
         object_clear(slot);
         return;
     }
-    index = (unsigned)(uint8_t)((uint8_t)(g.objects[SLOT_KIND8_LEAD].work_j - o->work_j) << 2);
-    o->vx_lo = kind8_path[index];
-    o->vx_hi = kind8_path[index + 1];
-    o->vy_lo = kind8_path[index + 2];
-    o->vy_hi = kind8_path[index + 3];
+    index = (uint8_t)(CHAIN_COUNT(&g.objects[SLOT_KIND8_LEAD]) - CHAIN_COUNT(o)) % KIND8_PATH_ENTRIES;
+    o->vx = kind8_path[index].vx;
+    o->vy = kind8_path[index].vy;
     player_object_scroll_and_move(slot);
 }
 
@@ -724,12 +766,11 @@ void player_kind8_frame(unsigned slot)
     }
     player_object_from_player(slot);
     player_object_at_player(slot, 0, KIND8_START_DOWN);
-    o->work_f = 0;
-    o->work_g = 1;
-    o->work_d = KIND8_ANGLE;
+    object_set_flight_speed(o, KIND8_SPEED);
+    FLIGHT_ANGLE(o) = KIND8_ANGLE;
     HIT_KIND(o) = KIND8_HIT_KIND;
-    o->work_i = player_object_table8(POT_KIND8_DELAYS, slot);
-    o->work_j = o->work_i;
+    CHAIN_DELAY(o) = player_object_table8(POT_KIND8_DELAYS, slot);
+    CHAIN_COUNT(o) = CHAIN_DELAY(o);
     player_object_mark_on(slot);
     player_object_start_animation(slot, KIND8_TAIL_ANIMATION);
     player_object_hitbox_on(slot);
@@ -777,16 +818,16 @@ void player_kind14_frame(unsigned slot)
     }
     if ((g.wave_counter & 0x01) != 0)
         return;
-    piece = (unsigned)(uint8_t)(o->work_d + KIND14_FIRST_DROP);
+    piece = (unsigned)(uint8_t)(RAIN_DROP(o) + KIND14_FIRST_DROP);
     drop = &g.objects[piece];
     if (drop->kind != 0)
         return;
     drop->kind = KIND_DROP;
-    index = (unsigned)(uint8_t)(o->work_e << 2);
-    drop->y_lo = player_object_table8(POT_KIND14_DROPS, index);
-    drop->y_hi = player_object_table8(POT_KIND14_DROPS, index + 1);
-    drop->x_lo = (uint8_t)((g.wave_counter & 0x07) + player_object_table8(POT_KIND14_DROPS, index + 2));
-    drop->x_hi = player_object_table8(POT_KIND14_DROPS, index + 3);
+    index = (unsigned)(uint8_t)(RAIN_PLACE(o) << 2);
+    object_set_px_y(drop, (uint16_t)(player_object_table8(POT_KIND14_DROPS, index) | player_object_table8(POT_KIND14_DROPS, index + 1) << 8));
+    /* the wobble is added to the X low byte alone: its carry does not reach the high byte */
+    object_set_px_x(drop, (uint16_t)((uint8_t)((g.wave_counter & 0x07) + player_object_table8(POT_KIND14_DROPS, index + 2))
+                                     | player_object_table8(POT_KIND14_DROPS, index + 3) << 8));
     drop->sprite_set = SPRITE_SET_PLAYER_OBJECTS;
     drop->frame = DROP_FRAME;
     player_set_velocity_x_from_table(piece, DROP_SPEED_X);
@@ -794,12 +835,12 @@ void player_kind14_frame(unsigned slot)
     player_set_velocity_y_from_table(piece, DROP_SPEED_Y);
     HIT_KIND(drop) = DROP_HIT_KIND;
     player_object_hitbox_on(piece);
-    o->work_e = (uint8_t)((o->work_e + 1) & 0x0F);
+    RAIN_PLACE(o) = (uint8_t)((RAIN_PLACE(o) + 1) & 0x0F);
     /* the other count goes up by one as a decimal digit (a decimal add, then its low digit) */
-    count = (unsigned)(o->work_d & 0x0F) + 1;
+    count = (unsigned)(RAIN_DROP(o) & 0x0F) + 1;
     if (count >= 0x0A)
         count += 6;
-    o->work_d = (uint8_t)(count & 0x0F);
+    RAIN_DROP(o) = (uint8_t)(count & 0x0F);
 }
 
 /*
@@ -839,7 +880,7 @@ void player_kind15_frame(unsigned slot)
     player_object_scroll_and_move(slot);
     if (HIT_BY_SLOT(o) != 0)
         kind15_shot(HIT_BY_SLOT(o));
-    if (o->y_hi == 1) {
+    if (object_y_screen(o) == 1) {
         object_clear(slot);
         return;
     }
@@ -891,8 +932,8 @@ void player_kind17_frame(unsigned slot)
  */
 static void kind18_pair(unsigned slot)
 {
-    g.objects[slot + 1].x_lo = g.objects[slot].x_lo;
-    g.objects[slot + 1].y_lo = g.objects[slot].y_lo;
+    object_set_x_low(&g.objects[slot + 1], object_x_low(&g.objects[slot]));
+    object_set_y_low(&g.objects[slot + 1], object_y_low(&g.objects[slot]));
 }
 
 /*
@@ -941,7 +982,7 @@ static void kind18_fly(unsigned slot)
     Object *next = &g.objects[slot + 1];
 
     player_object_move_by_velocity(slot);
-    if (o->x_lo >= 0x7C && o->x_lo < 0x84 && o->y_lo >= 0x48 && o->y_lo < 0x58)
+    if (object_x_low(o) >= 0x7C && object_x_low(o) < 0x84 && object_y_low(o) >= 0x48 && object_y_low(o) < 0x58)
         player_object_stop(slot);
     if (!player_object_animation_wait(slot))
         return;
@@ -994,11 +1035,11 @@ static void kind18_rise(unsigned slot)
     player_object_move_by_velocity(slot);
     kind18_pair(slot);
     if (o->anim_timer >= KIND18_FALL_AT)
-        player_object_set_vy(slot, (uint16_t)((o->vy_hi << 8 | o->vy_lo) + KIND18_FALL_BY));
-    if (o->y_hi != 0) {
-        o->y_hi = 0;
-        o->x_lo = (uint8_t)(o->x_lo + KIND18_STEP_ACROSS);
-        sound_play(player_object_table8(POT_KIND18_SOUNDS, o->x_lo >> 7));
+        o->vy = (int16_t)(o->vy + KIND18_FALL_BY);
+    if (object_px_y(o) >= 0x100) {
+        object_set_px_y(o, object_y_low(o));
+        object_set_x_low(o, (uint8_t)(object_x_low(o) + KIND18_STEP_ACROSS));
+        sound_play(player_object_table8(POT_KIND18_SOUNDS, object_x_low(o) >> 7));
         kind18_pair(slot);
     }
     player_object_mark_on(slot);
@@ -1011,15 +1052,15 @@ static void kind18_rise(unsigned slot)
  */
 static void kind18_fade(unsigned slot)
 {
-    g.objects[slot].work_d = KIND18_ROWS;
-    g.objects[slot].work_e = 0;
+    PAIR_ROWS_LEFT(&g.objects[slot]) = KIND18_ROWS;
+    PAIR_PROGRESS(&g.objects[slot]) = 0;
     player_object_mark_off(slot);
     player_object_next_state(slot);
 }
 
 /*
  * @routine 01BF:814 RichterKind18Points
- * WHAT IT DOES: Kind $12's end: eleven points from $6C00 to the stage's clearing of its bit rows each frame, its work_e as the
+ * WHAT IT DOES: Kind $12's end: eleven points from $6C00 to the stage's clearing of its bit rows each frame, its PAIR_PROGRESS as the
  * progress for each and what the stage leaves kept; when its rows run out, both halves emptied.
  * WAITS: no.
  */
@@ -1027,8 +1068,8 @@ static void kind18_points(unsigned slot)
 {
     Object *o = &g.objects[slot];
 
-    o->work_e = player_death_points(KIND18_POINT_FIRST, KIND18_POINTS, o->work_e);
-    if (--o->work_d != 0)
+    PAIR_PROGRESS(o) = player_death_points(KIND18_POINT_FIRST, KIND18_POINTS, PAIR_PROGRESS(o));
+    if (--PAIR_ROWS_LEFT(o) != 0)
         return;
     object_clear(slot + 1);
     object_clear(slot);
@@ -1112,7 +1153,7 @@ static void kind19_hold(unsigned slot)
 
 /*
  * @routine 01C0:0D8 RichterKind19Fly
- * WHAT IT DOES: Kind $13 flying: up to 8 times, a stop (work_l) takes its X speed away; moved with the scroll; its X speed grows
+ * WHAT IT DOES: Kind $13 flying: up to 8 times, a stop (LINK_STOP) takes its X speed away; moved with the scroll; its X speed grows
  * by the word of the table by facing; emptied once it is $20 into a screen beside.
  * WAITS: no.
  */
@@ -1120,20 +1161,19 @@ static void kind19_fly(unsigned slot)
 {
     Object *o = &g.objects[slot];
 
-    if (o->work_m < KIND19_STOPS && o->work_l != 0) {
-        o->work_l = 0;
-        o->vx_lo = 0;
-        o->vx_hi = 0;
-        o->work_m++;
+    if (LINK_STOPS_DONE(o) < KIND19_STOPS && LINK_STOP(o) != 0) {
+        LINK_STOP(o) = 0;
+        o->vx = 0;
+        LINK_STOPS_DONE(o)++;
     }
     player_object_scroll_and_move(slot);
-    player_object_set_vx(slot, (uint16_t)((o->vx_hi << 8 | o->vx_lo) + player_object_table16(POT_KIND19_PULLS, o->facing_left)));
-    if (o->x_hi == 0)
+    o->vx = (int16_t)(o->vx + player_object_table16(POT_KIND19_PULLS, o->facing_left));
+    if (object_px_x(o) < 0x100)
         return;
-    if (o->x_hi & 0x80) {
-        if (o->x_lo < 0xE0)
+    if (object_px_x(o) & 0x8000) {
+        if (object_x_low(o) < 0xE0)
             object_clear(slot);
-    } else if (o->x_lo >= 0x20) {
+    } else if (object_x_low(o) >= 0x20) {
         object_clear(slot);
     }
 }
@@ -1155,7 +1195,7 @@ void player_kind19_frame(unsigned slot)
 
 /*
  * @routine 01C0:182 RichterKind20Struck
- * WHAT IT DOES: Notes on slot 5's work_l whether the object that tested this link is striking (hitbox 2 or more), clearing the
+ * WHAT IT DOES: Notes on slot 5's LINK_STOP whether the object that tested this link is striking (hitbox 2 or more), clearing the
  * slot of the object that hit it then.
  * WAITS: no.
  */
@@ -1163,41 +1203,37 @@ static void kind20_struck(unsigned slot)
 {
     Object *o = &g.objects[slot];
 
-    g.objects[SLOT_KIND20_LEAD].work_l = 0;
+    LINK_STOP(&g.objects[SLOT_KIND20_LEAD]) = 0;
     if (g.objects[HIT_BY_SLOT(o)].hitbox_on >= STRIKING) {
-        g.objects[SLOT_KIND20_LEAD].work_l = 1;
+        LINK_STOP(&g.objects[SLOT_KIND20_LEAD]) = 1;
         HIT_BY_SLOT(o) = 0;
     }
 }
 
 /*
  * @routine 01C0:198 RichterKind20Swing
- * WHAT IT DOES: A link of kind $14 swinging round slot 5: the strike noted; its reach (work_f-g) grows by $0100 to $6000, its
- * width (work_h-i) by $40 to $1800; its angle (work_e) 4 on; placed at slot 5 plus the width by the angle's cosine across and the
+ * WHAT IT DOES: A link of kind $14 swinging round slot 5: the strike noted; its reach grows by $0100 to $6000, its
+ * width by $40 to $1800; its angle (LINK_ANGLE) 4 on; placed at slot 5 plus the width by the angle's cosine across and the
  * reach by its sine down (the product's high byte, with its sign).
  * WAITS: no.
  */
 static void kind20_swing(unsigned slot)
 {
     Object *o = &g.objects[slot];
-    uint16_t width, reach;
+    uint16_t width = object_link_width(o), reach = object_link_reach(o);
     int8_t across, down;
 
     kind20_struck(slot);
-    if (o->work_g < KIND20_REACH_MAX)
-        o->work_g++;
-    if (o->work_i < KIND20_WIDTH_MAX) {
-        unsigned grown = (unsigned)o->work_h + KIND20_WIDTH_GROW;
-
-        o->work_h = (uint8_t)grown;
-        o->work_i = (uint8_t)(o->work_i + (grown >> 8));
-    }
-    o->work_e = (uint8_t)(o->work_e + KIND20_ANGLE_STEP);
-    width = (uint16_t)(o->work_i << 8 | o->work_h);
-    reach = (uint16_t)(o->work_g << 8 | o->work_f);
-    across = (int8_t)(scale_by_cosine(o->work_e, width) >> 16);
+    if ((reach >> 8) < KIND20_REACH_MAX)
+        reach = (uint16_t)(reach + 0x100);
+    if ((width >> 8) < KIND20_WIDTH_MAX)
+        width = (uint16_t)(width + KIND20_WIDTH_GROW);
+    object_set_link_reach(o, reach);
+    object_set_link_width(o, width);
+    LINK_ANGLE(o) = (uint8_t)(LINK_ANGLE(o) + KIND20_ANGLE_STEP);
+    across = (int8_t)(scale_by_cosine(LINK_ANGLE(o), width) >> 16);
     player_object_set_x(slot, (uint16_t)(player_object_x(SLOT_KIND20_LEAD) + (uint16_t)(int16_t)across));
-    down = (int8_t)(scale_by_sine(o->work_e, reach) >> 16);
+    down = (int8_t)(scale_by_sine(LINK_ANGLE(o), reach) >> 16);
     player_object_set_y(slot, (uint16_t)(player_object_y(SLOT_KIND20_LEAD) + (uint16_t)(int16_t)down));
 }
 
@@ -1220,7 +1256,7 @@ void player_kind20_frame(unsigned slot)
         kind20_swing(slot);
         return;
     }
-    o->work_e = player_object_table8(POT_KIND20_ANGLES, slot);
+    LINK_ANGLE(o) = player_object_table8(POT_KIND20_ANGLES, slot);
     o->frame = KIND20_FRAME;
     o->sprite_set = SPRITE_SET_PLAYER_OBJECTS;
     player_object_next_state(slot);

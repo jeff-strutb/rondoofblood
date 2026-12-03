@@ -2,8 +2,8 @@
  * player_camera_tables.c: the kernel's camera tables, read from the resident kernel by their places in it. This is the one
  * file that knows where they lie (player_camera_tables.h).
  */
+#include "data/data_internal.h"
 #include "data/player_camera_tables.h"
-#include "data/system_tables.h"
 
 enum {
     MODE_TABLE = 0x6689,                /* CameraModeHandlers: 30 words */

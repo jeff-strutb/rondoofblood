@@ -3,6 +3,9 @@
 #include "data/data_internal.h"
 #include "data/system_tables.h"
 
+#define EFFECT_BANK 4                   /* the bank the stage's effect code and tables are in (the stage scene's fifth read lands there) */
+#define STAGE_BANK 3                    /* the stage overlay's bank, run at $8000 */
+
 #define SCENE_READ_DESTINATIONS 0x70F8u         /* a word an op: where the read goes */
 #define SCENE_CALL_TABLE 0x72C8u                /* a word a call */
 #define ATTRACT_STAGE_TABLE 0x51B1u             /* a byte a step */
@@ -81,7 +84,7 @@ unsigned kernel_bytes(uint16_t address, uint8_t *out, unsigned max)
     return n;
 }
 
-/* The first stage's spawn tables, five parallel tables of eight rows in its overlay (the bank the caller passes: the stage overlay, run at $8000). */
+/* The first stage's spawn tables, five parallel tables of eight rows in its overlay (the stage overlay, run at $8000). */
 #define OVERLAY_FIRST 0x8000u
 #define SPAWN_SLOTS 0x93D0u
 #define SPAWN_FRAMES 0x93D8u
@@ -90,15 +93,17 @@ unsigned kernel_bytes(uint16_t address, uint8_t *out, unsigned max)
 #define SPAWN_Y_LO 0x93F0u
 #define SPAWN_ROWS 8u
 
-bool stage_spawn_row_values(const uint8_t *bank, unsigned row, uint8_t *slot, uint8_t *frame, uint8_t *sprite_set, uint8_t *x_lo, uint8_t *y_lo)
+bool stage_spawn_row_values(unsigned row, uint8_t *slot, uint8_t *frame, uint8_t *sprite_set, uint8_t *x_low, uint8_t *y_low)
 {
+    const uint8_t *bank = loaded_bank(STAGE_BANK);
+
     if (row >= SPAWN_ROWS)
         return false;
     *slot = bank[SPAWN_SLOTS - OVERLAY_FIRST + row];
     *frame = bank[SPAWN_FRAMES - OVERLAY_FIRST + row];
     *sprite_set = bank[SPAWN_SPRITE_SETS - OVERLAY_FIRST + row];
-    *x_lo = bank[SPAWN_X_LO - OVERLAY_FIRST + row];
-    *y_lo = bank[SPAWN_Y_LO - OVERLAY_FIRST + row];
+    *x_low = bank[SPAWN_X_LO - OVERLAY_FIRST + row];
+    *y_low = bank[SPAWN_Y_LO - OVERLAY_FIRST + row];
     return true;
 }
 
@@ -109,36 +114,41 @@ bool stage_spawn_row_values(const uint8_t *bank, unsigned row, uint8_t *slot, ui
 #define MASK_OFFSETS_AT 0x9149u         /* StageMaskOffsets: 00 01 20 21 40 41 60 61 */
 #define OVERLAY_BANK_BYTES (8u * 1024u)
 
-static uint8_t overlay_byte(const uint8_t *overlay, unsigned address)
+static uint8_t overlay_byte(unsigned address)
 {
     unsigned at = address - OVERLAY_FIRST;
 
-    return at < OVERLAY_BANK_BYTES ? overlay[at] : 0;
+    return at < OVERLAY_BANK_BYTES ? loaded_bank(STAGE_BANK)[at] : 0;
 }
 
-uint8_t stage_ending_byte(const uint8_t *overlay, unsigned table, unsigned index)
+uint8_t stage_ending_byte(unsigned table, unsigned index)
 {
     static const unsigned first[] = { ENDING_SPEEDS_AT, ENDING_TIMERS_AT, ENDING_FADE_AT };
 
-    return table <= ENDING_FADE ? overlay_byte(overlay, first[table] + index) : 0;
+    return table <= ENDING_FADE ? overlay_byte(first[table] + index) : 0;
 }
 
-uint8_t stage_mask_offset(const uint8_t *overlay, unsigned index)
+MapPlace stage_ending_fade_place(unsigned row)
 {
-    return overlay_byte(overlay, MASK_OFFSETS_AT + index);
+    return map_place_of((unsigned)(overlay_byte(ENDING_FADE_AT + row) | overlay_byte(ENDING_FADE_AT + row + 1) << 8), SCREEN_MAP_COLUMNS);
+}
+
+uint8_t stage_mask_offset(unsigned index)
+{
+    return overlay_byte(MASK_OFFSETS_AT + index);
 }
 
 /* ---- the stage's screen-flash object (the four step routines of system/stage_flash.c): two tables of two bytes in the overlay ---- */
 #define FLASH_FRAMES_AT 0x9CFDu         /* the first frame of the flash by its kind's bit 0 */
 #define FLASH_LISTS_AT 0x9CFFu          /* the list a frame adds to its number, by the same bit */
 
-uint8_t stage_flash_byte(const uint8_t *overlay, unsigned table, unsigned index)
+uint8_t stage_flash_byte(unsigned table, unsigned index)
 {
-    return overlay_byte(overlay, (table == FLASH_LISTS ? FLASH_LISTS_AT : FLASH_FRAMES_AT) + (index & 1u));
+    return overlay_byte((table == FLASH_LISTS ? FLASH_LISTS_AT : FLASH_FRAMES_AT) + (index & 1u));
 }
 
 /* ---- the stage's palette effects (system/stage_effects.c): the tables of sector 0251's effect code, which the loader's tile copy puts in
-   the first 5 KB of bank 4 and whose pointer words ($9400 on) lie past it, in the front end's overlay left there. `bank` is bank 4. ---- */
+   the first 5 KB of bank 4 and whose pointer words ($9400 on) lie past it, in the front end's overlay left there. ---- */
 #define EFFECT_LIST_POINTER 0x9400u
 #define EFFECT_FADE_POINTER 0x9402u
 #define EFFECT_SHADE_POINTER 0x9404u
@@ -197,91 +207,99 @@ void stage_effect_select(uint8_t stage)
    a hold of $FF is the longest wait, not a loop). */
 static uint8_t effect_ends[512];
 
-static const uint8_t *effect_place(const uint8_t *bank, unsigned address)
+static const uint8_t *effect_place(unsigned address)
 {
     if (address >= OVERLAY_FIRST && address - OVERLAY_FIRST < OVERLAY_BANK_BYTES)
-        return bank + (address - OVERLAY_FIRST);
+        return loaded_bank(EFFECT_BANK) + (address - OVERLAY_FIRST);
     if (effect_ends[0] == 0)
         memset(effect_ends, 0xFF, sizeof effect_ends);
     return effect_ends;
 }
 
-static unsigned effect_word(const uint8_t *bank, unsigned address)
+static unsigned effect_word(unsigned address)
 {
-    const uint8_t *w = effect_place(bank, address);
+    const uint8_t *w = effect_place(address);
 
     return (unsigned)(w[0] | w[1] << 8);
 }
 
-static const uint8_t *effect_pointed(const uint8_t *bank, uint8_t list, unsigned pointer, unsigned negative)
+static const uint8_t *effect_pointed(uint8_t list, unsigned pointer, unsigned negative)
 {
     unsigned index = (uint8_t)(list << 1);
 
     if (negative != 0 && (list & 0x80) != 0)
-        return effect_place(bank, effect_word(bank, negative + index));
-    return effect_place(bank, effect_word(bank, effect_word(bank, pointer) + index));
+        return effect_place(effect_word(negative + index));
+    return effect_place(effect_word(effect_word(pointer) + index));
 }
 
-const uint8_t *stage_effect_list(const uint8_t *bank, uint8_t list)
+const uint8_t *stage_effect_list(uint8_t list)
 {
-    return effect_pointed(bank, list, EFFECT_LIST_POINTER, EFFECT_LIST_NEGATIVE);
+    return effect_pointed(list, EFFECT_LIST_POINTER, EFFECT_LIST_NEGATIVE);
 }
 
-const uint8_t *stage_effect_fade_list(const uint8_t *bank, uint8_t list)
+const uint8_t *stage_effect_fade_list(uint8_t list)
 {
-    return effect_pointed(bank, list, EFFECT_FADE_POINTER, effect_layout->fade_negative);
+    return effect_pointed(list, EFFECT_FADE_POINTER, effect_layout->fade_negative);
 }
 
-const uint8_t *stage_effect_shade_list(const uint8_t *bank, uint8_t list)
+const uint8_t *stage_effect_shade_list(uint8_t list)
 {
-    return effect_pointed(bank, list, EFFECT_SHADE_POINTER, 0);
+    return effect_pointed(list, EFFECT_SHADE_POINTER, 0);
 }
 
-const uint8_t *stage_effect_colour(const uint8_t *bank, uint8_t list)
+const uint8_t *stage_effect_colour(uint8_t list)
 {
     unsigned carry = (list & 0x40) != 0;
     unsigned step = (uint8_t)(list << 2);
-    unsigned table = (list & 0x80) == 0 ? effect_word(bank, EFFECT_COLOUR_POINTER) : effect_layout->colour_negative;
+    unsigned table = (list & 0x80) == 0 ? effect_word(EFFECT_COLOUR_POINTER) : effect_layout->colour_negative;
 
-    return effect_place(bank, table + step + carry);
+    return effect_place(table + step + carry);
 }
 
-const uint8_t *stage_effect_blocks(const uint8_t *bank, unsigned pointer)
+const uint8_t *stage_effect_blocks(const uint8_t *pointer)
 {
-    return effect_place(bank, pointer);
+    return effect_place((unsigned)(pointer[0] | pointer[1] << 8));
 }
 
-uint16_t stage_effect_flash_colour(const uint8_t *bank, unsigned index)
+uint16_t stage_effect_flash_colour(unsigned index)
 {
-    return (uint16_t)effect_word(bank, EFFECT_FLASH_COLOURS + index);
+    return (uint16_t)effect_word(EFFECT_FLASH_COLOURS + index);
 }
 
-const uint8_t *stage_effect_flash_palettes(const uint8_t *bank)
+const uint8_t *stage_effect_flash_palettes(void)
 {
-    return effect_place(bank, EFFECT_FLASH_PALETTES);
+    return effect_place(EFFECT_FLASH_PALETTES);
 }
 
-/* ---- the stage's list channels (system/stage_channels.c): sector 0251's tables in bank 4 (`bank`) ---- */
+/* ---- the stage's list channels (system/stage_channels.c): sector 0251's tables ---- */
 #define CHANNEL_LISTS_POINTER 0x9800u   /* a word naming the table of the lists a kind 1 channel plays */
 #define VRAM_LIST_POINTER 0x9802u       /* the word naming the table of video-memory lists (numbers below $80) */
 
-const uint8_t *stage_channel_list(const uint8_t *bank, uint8_t list)
+const uint8_t *stage_channel_list(uint8_t list)
 {
-    return effect_place(bank, effect_word(bank, effect_word(bank, CHANNEL_LISTS_POINTER) + (uint8_t)(list << 1)));
+    return effect_place(effect_word(effect_word(CHANNEL_LISTS_POINTER) + (uint8_t)(list << 1)));
 }
 
-const uint8_t *stage_vram_list(const uint8_t *bank, uint8_t number)
+VramList stage_vram_list(uint8_t number)
 {
     unsigned index = (uint8_t)(number << 1);
+    VramList list;
 
     if (number & 0x80)
-        return effect_place(bank, effect_word(bank, effect_layout->vram_second + index));
-    return effect_place(bank, effect_word(bank, effect_word(bank, VRAM_LIST_POINTER) + index));
+        list.entries = effect_place(effect_word(effect_layout->vram_second + index));
+    else
+        list.entries = effect_place(effect_word(effect_word(VRAM_LIST_POINTER) + index));
+    return list;
 }
 
-unsigned stage_copy_list_address(const uint8_t *bank, uint8_t list)
+uint16_t stage_copy_list_start(uint8_t list)
 {
-    return effect_word(bank, effect_layout->copy_lists + (uint8_t)(list << 1));
+    return (uint16_t)effect_word(effect_layout->copy_lists + (uint8_t)(list << 1));
+}
+
+CopyStep stage_copy_step(uint16_t place, unsigned map_columns)
+{
+    return copy_step_decode(effect_place(place), place, map_columns);
 }
 
 /* ---- the per-stage tables of the stage start (stage_start.c): where each stage's overlay keeps its section tables. The code is the same
@@ -325,4 +343,128 @@ StageTables stage_tables(uint8_t stage)
     if (!table || table->lists == 0)
         return normal[0];                       /* a stage the record gives no overlay for: the first's, as the stage 1 flow had them */
     return *table;
+}
+
+/* ---- the stage start's reads of the stage overlay (system/stage_start.c, stage_flow.c): the tables at the first stage's addresses, and
+   each stage's own section tables (stage_tables) ---- */
+#define STAGE_WINDOW_BYTES (8u * 1024u)
+#define STAGE_BUFFER_BYTES 0x300u       /* the stage's list buffer (the original kept it in the backup file's RAM) */
+#define STAGE_BUFFER_ADDRESS (31u * 1024u + 0x100u)     /* where the stage's list records say their destinations begin */
+#define STAGE_HEADER_BYTES 8u
+#define STAGE_PAGE_BYTES 256u
+#define STAGE_PAGES 3u                  /* the buffer's three pages of attributes (the original's RAM ended there) */
+#define EFFECT_SECOND_SETUP 0x88CEu     /* a byte by raster effect: non-zero, the effect has a second set-up */
+#define CHARACTER_OFFSETS 0x8A32u       /* the second character's start moved by the first object's kind */
+#define FORCED_WALK_PADS 0x833Eu        /* the forced pad of a forced walk, by the side the player faces: $80 then $20 */
+#define START_FRAMES 0x8456u            /* the player's frame at a start, by character */
+
+static uint8_t stage_buffer[STAGE_BUFFER_BYTES];
+
+/* A place in the stage overlay's window by the address the original's pointers hold; NULL outside it. */
+static const uint8_t *stage_place(uint16_t address)
+{
+    if (address < OVERLAY_FIRST || address - OVERLAY_FIRST >= STAGE_WINDOW_BYTES)
+        return 0;
+    return loaded_bank(STAGE_BANK) + (address - OVERLAY_FIRST);
+}
+
+/* A table of the stage overlay by its address, indexed past its bank's end as the original's code did (the next bank follows). */
+static uint8_t stage_table_byte(unsigned address, unsigned index)
+{
+    return loaded_bank(STAGE_BANK)[address - OVERLAY_FIRST + index];
+}
+
+/* The word at table + 2 * index of the stage overlay, resolved to the place it names. */
+static const uint8_t *stage_record(uint16_t table, unsigned index)
+{
+    const uint8_t *w = stage_place((uint16_t)(table + 2 * index));
+
+    return w ? stage_place((uint16_t)(w[0] | w[1] << 8)) : 0;
+}
+
+uint8_t stage_section_list(uint8_t stage, unsigned section)
+{
+    return stage_table_byte(stage_tables(stage).lists, section);
+}
+
+uint8_t stage_section_script(uint8_t stage, unsigned section, unsigned character)
+{
+    return stage_table_byte(stage_tables(stage).scripts, (section << 1) + character);
+}
+
+uint8_t stage_section_order(uint8_t stage, unsigned section)
+{
+    return stage_table_byte(stage_tables(stage).order, section);
+}
+
+/* The record's first eight bytes go to the buffer, then runs of one value are stored at the places the record names: a zero byte
+   sets the destination from the word that follows; any other byte is a count of times to store the value after it, moving the
+   destination on past them; $FF ends the record. */
+void stage_lists_expand(uint8_t stage, unsigned section)
+{
+    const uint8_t *p = stage_record(stage_tables(stage).records, section);
+    unsigned destination = 0;
+    unsigned step = STAGE_HEADER_BYTES;
+
+    memset(stage_buffer, 0, sizeof stage_buffer);
+    if (!p)
+        return;
+    memcpy(stage_buffer, p, STAGE_HEADER_BYTES);
+    for (;;) {
+        p += step;
+        if (p[0] == 0) {
+            destination = (unsigned)(p[1] | p[2] << 8) - STAGE_BUFFER_ADDRESS;
+            step = 3;
+        } else if (p[0] == 0xFF) {
+            return;
+        } else {
+            for (unsigned i = 0; i < p[0]; i++)
+                if (destination + i < sizeof stage_buffer)
+                    stage_buffer[destination + i] = p[1];
+            destination += p[0];
+            step = 2;
+        }
+    }
+}
+
+uint8_t stage_terrain_block_page(unsigned block)
+{
+    return stage_buffer[block & 7u];
+}
+
+uint8_t stage_terrain_attribute(uint8_t page, uint8_t index)
+{
+    if (page >= STAGE_PAGES)
+        return 0;
+    return stage_buffer[page * STAGE_PAGE_BYTES + index];
+}
+
+const uint8_t *stage_vram_runs_record(uint8_t stage, unsigned section)
+{
+    return stage_record(stage_tables(stage).vram_runs, section);
+}
+
+const uint8_t *stage_entry_record(uint8_t stage, unsigned section)
+{
+    return stage_record(stage_tables(stage).entries, section);
+}
+
+bool stage_raster_has_second_setup(uint8_t effect)
+{
+    return stage_table_byte(EFFECT_SECOND_SETUP, effect) != 0;
+}
+
+uint8_t stage_character_offset(unsigned kind)
+{
+    return stage_table_byte(CHARACTER_OFFSETS, kind);
+}
+
+uint8_t stage_forced_walk_pad(unsigned side)
+{
+    return stage_table_byte(FORCED_WALK_PADS, side);
+}
+
+uint8_t stage_start_frame(unsigned character)
+{
+    return stage_table_byte(START_FRAMES, character);
 }

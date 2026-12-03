@@ -2,6 +2,7 @@
  * stage5_shared_tables.c: the tables of the routines zStage 5's objects share (stage5_shared_tables.h), at the addresses the
  * original's code read them at, in the objects' overlay.
  */
+#include "data/data_internal.h"
 #include "data/object_tables.h"
 #include "data/stage5_shared_tables.h"
 

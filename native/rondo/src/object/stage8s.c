@@ -22,7 +22,9 @@
 
 #include "object/gate.h"
 #include "object/object.h"
+#include "object/secret_pickup.h"
 #include "object/stage2.h"
+#include "object/stage2s.h"
 #include "object/stage8s.h"
 
 #define KINDS 256u
@@ -83,6 +85,17 @@ static void dispatch(unsigned slot)
     /* the overlay's empty handlers */
     case 0x14: case 0x15: case 0x16: case 0x18:
         break;
+    case 0x21: secret_pickup(slot, OVERLAY_SECTOR_0E09); break;
+    case 0x22: secret_piece(slot, OVERLAY_SECTOR_0E09); break;
+    case 0x20: stage2s_kind_20(slot); break;   /* @routine 0E0A:3D4 StartFrameByArgSet6_0E0A: stage 2 secret's $20, byte for byte */
+    case 0x24: stage8s_kind_24(slot); break;
+    case 0x25: stage8s_kind_25(slot); break;
+    case 0x26: stage8s_kind_26(slot); break;
+    case 0x27: stage8s_kind_27(slot); break;
+    case 0x28: stage8s_kind_28(slot); break;
+    case 0x29: stage8s_kind_29(slot); break;
+    case 0x2A: stage8s_kind_2a(slot); break;
+    case 0x2B: stage8s_kind_2b(slot); break;
     default: unconverted(slot); break;
     }
 }

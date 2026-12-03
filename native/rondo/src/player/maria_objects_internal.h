@@ -18,7 +18,7 @@
 #include "system/state.h"
 
 /* ---- the object's columns by their use on her objects ---- */
-#define OBJECT_HIT_RESULT(o) ((o)->work_p)      /* OBJ_WORK_P: what the stage's hit handler made of the strike */
+#define OBJECT_HIT_RESULT(o) (object_hit_own(o)->strike_report)        /* what the stage's hit handler made of the strike */
 
 enum {
     MARIA_FIRST_OTHER_SLOT = 1, MARIA_COMPANION_1 = 1, MARIA_COMPANION_2 = 2, MARIA_COMPANIONS_END = 3,
@@ -33,10 +33,8 @@ enum {
 /* An object's speed set from the kernel's (speed, angle) result. */
 static inline void object_set_velocity(Object *o, AngleVelocity v)
 {
-    o->vx_hi = (uint8_t)(v.x >> 8);
-    o->vx_lo = (uint8_t)v.x;
-    o->vy_hi = (uint8_t)(v.y >> 8);
-    o->vy_lo = (uint8_t)v.y;
+    o->vx = (int16_t)v.x;
+    o->vy = (int16_t)v.y;
 }
 
 /* maria_objects.c, used by maria_objects_slots.c: @routine 01E1:6A5 MariaObjectPlaceByState: puts a companion (slot 1 or 2) at its

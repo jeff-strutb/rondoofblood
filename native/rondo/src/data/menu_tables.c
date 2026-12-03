@@ -109,7 +109,7 @@ DebrisPiece menu_debris(unsigned piece)
 
     p.x = at(from);
     p.y = at(from + 1);
-    p.y_speed_hi = at(from + 2);
+    p.y_speed_whole = at(from + 2);
     p.frame = at(from + 3);
     return p;
 }
@@ -208,9 +208,9 @@ const uint8_t *menu_effect_colour(uint8_t list)
     return effect_at(table + step + carry);
 }
 
-const uint8_t *menu_effect_blocks(unsigned pointer)
+const uint8_t *menu_effect_blocks(const uint8_t *pointer)
 {
-    return effect_at(pointer);
+    return effect_at((unsigned)(pointer[0] | pointer[1] << 8));
 }
 
 uint16_t menu_effect_flash_colour(unsigned index)
@@ -230,9 +230,14 @@ const uint8_t *menu_channel_list(uint8_t list)
     return effect_at(effect16(effect16(CHANNEL_LISTS_POINTER) + (uint8_t)(list << 1)));
 }
 
-unsigned menu_copy_list_address(uint8_t list)
+uint16_t menu_copy_list_start(uint8_t list)
 {
-    return effect16(COPY_LISTS + (uint8_t)(list << 1));
+    return (uint16_t)effect16(COPY_LISTS + (uint8_t)(list << 1));
+}
+
+CopyStep menu_copy_step(uint16_t place, unsigned map_columns)
+{
+    return copy_step_decode(effect_at(place), place, map_columns);
 }
 
 /* ---- the glyph objects' tables: the third bank of scene 4's third read (12 sectors read to three banks) ---- */
@@ -300,9 +305,9 @@ const uint8_t *menu_glyph_string(uint8_t index)
     return &glyph_bank[address - GLYPH_BASE];
 }
 
-uint16_t menu_glyph_place(unsigned argument)
+TileWord menu_glyph_place(unsigned argument)
 {
-    return (uint16_t)glyph16(GLYPH_PLACES_AT + 2 * argument);
+    return tile_word_of(glyph16(GLYPH_PLACES_AT + 2 * argument));
 }
 
 uint8_t menu_glyph_number(unsigned step)
@@ -371,13 +376,16 @@ const npce_font *menu_font(unsigned dots)
     return dots == 12 ? load_font(0, 12, "font/12.bin") : load_font(1, 16, "font/16.bin");
 }
 
-const uint8_t *menu_vram_list(uint8_t number)
+VramList menu_vram_list(uint8_t number)
 {
     unsigned index = (uint8_t)(number << 1);
+    VramList list;
 
     if (number & 0x80)
-        return effect_at(effect16(VRAM_LIST_SECOND + index));
-    return effect_at(effect16(effect16(VRAM_LIST_POINTER) + index));
+        list.entries = effect_at(effect16(VRAM_LIST_SECOND + index));
+    else
+        list.entries = effect_at(effect16(effect16(VRAM_LIST_POINTER) + index));
+    return list;
 }
 
 uint8_t menu_start_stage(unsigned progress, bool held_code)

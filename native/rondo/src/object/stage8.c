@@ -8,8 +8,10 @@
 
 #include "object/object.h"
 #include "object/gate.h"
+#include "object/lob.h"
 #include "object/stage2.h"
 #include "object/stage8.h"
+#include "object/tile_piece.h"
 
 #define KINDS 256u
 
@@ -56,6 +58,61 @@ static void dispatch(unsigned slot)
     /* the overlay's empty handler (the table names $AC5F) */
     case 0x14: case 0x15: case 0x16: case 0x18: case 0x4D: case 0x4E:
         break;
+    /* the table names a bare return ($B0CA, $BD1A, $BFBA, $BD1B, $BD19) */
+    case 0x28: case 0x29: case 0x2A: case 0x34: case 0x4B: case 0x4C:
+        break;
+    /* the stage's own kinds */
+    case 0x20: case 0x4A: stage8_kind_20(slot); break;
+    case 0x2B: case 0x2C: case 0x3A: stage8_kind_2b(slot); break;
+    case 0x2D: stage8_kind_2d(slot); break;
+    case 0x2E: stage8_kind_2e(slot); break;
+    case 0x2F: stage8_kind_2f(slot); break;
+    case 0x30: stage8_kind_30(slot); break;
+    case 0x31: stage8_kind_31(slot); break;
+    case 0x32: stage8_kind_32(slot); break;
+    case 0x33: stage8_kind_33(slot); break;
+    case 0x35: stage8_kind_35(slot); break;
+    case 0x36: stage8_kind_36(slot); break;
+    case 0x37: stage8_kind_37(slot); break;
+    case 0x38: stage8_kind_38(slot); break;
+    case 0x3C: stage8_kind_3c(slot); break;
+    case 0x3D: stage8_kind_3d(slot); break;
+    case 0x3E: stage8_kind_3e(slot); break;
+    case 0x48: stage8_kind_48(slot); break;
+    /* @routine 0D5E:3B2 (at $CBB2) the lob, @routine 0D5E:41C (at $CC1C) the faller: stage 7's code with this overlay's tables */
+    case 0x40: stage8_kind_40(slot); break;
+    case 0x59: case 0x5A: case 0x5B: case 0x5C: stage8_kind_59_to_5c(slot); break;
+    /* @routine 0D5A:01D TilePieceObject0D5A: stage 7's tile piece, byte for byte but its two table places (data/object_tables.c) */
+    case 0x17: tile_piece_with_debris(slot); break;
+    case 0x43: stage8_kind_43(slot); break;
+    case 0x44: stage8_kind_44(slot); break;
+    case 0x5F: stage8_kind_5f(slot); break;
+    case 0x3F: stage8_kind_3f(slot); break;
+    case 0x47: stage8_kind_47(slot); break;
+    case 0x49: stage8_kind_49(slot); break;
+    case 0x5D: stage8_kind_5d(slot); break;
+    case 0x45: stage8_kind_45(slot); break;
+    case 0x46: stage8_kind_46(slot); break;
+    case 0x4F: stage8_kind_4f(slot); break;
+    case 0x50: stage8_kind_50(slot); break;
+    case 0x51: stage8_kind_51(slot); break;
+    case 0x52: stage8_kind_52(slot); break;
+    case 0x53: stage8_kind_53(slot); break;
+    case 0x54: stage8_kind_54(slot); break;
+    case 0x55: stage8_kind_55(slot); break;
+    case 0x5E: stage8_kind_5e(slot); break;
+    case 0x56: stage8_kind_56(slot); break;
+    case 0x57: stage8_kind_57(slot); break;
+    case 0x58: stage8_kind_58(slot); break;
+    case 0x41: object_lob(slot, OVERLAY_SECTOR_0D59); break;
+    case 0x42: object_faller(slot, OVERLAY_SECTOR_0D59); break;
+    case 0x21: stage8_kind_21(slot); break;
+    case 0x22: stage8_kind_22(slot); break;
+    case 0x23: stage8_kind_23(slot); break;
+    case 0x24: stage8_kind_24(slot); break;
+    case 0x25: stage8_kind_25(slot); break;
+    case 0x26: stage8_kind_26(slot); break;
+    case 0x27: stage8_kind_27(slot); break;
     default: unconverted(slot); break;
     }
 }

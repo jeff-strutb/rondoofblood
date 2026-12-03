@@ -26,6 +26,7 @@
 
 #include "object/gate.h"
 #include "object/object.h"
+#include "object/secret_pickup.h"
 #include "object/stage2.h"
 #include "object/stage10s.h"
 
@@ -90,6 +91,8 @@ static void dispatch(unsigned slot)
     /* the overlay's empty handlers */
     case 0x14: case 0x15: case 0x16: case 0x18:
         break;
+    case 0x29: secret_pickup(slot, OVERLAY_SECTOR_10C9); break;
+    case 0x2A: secret_piece(slot, OVERLAY_SECTOR_10C9); break;
     default: unconverted(slot); break;
     }
 }

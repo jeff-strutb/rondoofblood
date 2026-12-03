@@ -5,6 +5,7 @@
  */
 #include "audio/audio.h"
 #include "data/object_tables.h"
+#include "object/item_views.h"
 #include "object/object.h"
 #include "system/channels.h"
 
@@ -31,6 +32,11 @@ void stock_blend(void);
 #define EXTRA_LIFE_SCORE_TIMER 4u
 #define BCD_CAP 0x99u
 
+/* The screen flash object: the frames it has left. */
+typedef OBJECT_OWN_VIEW { uint8_t count; } ScreenFlash;
+OBJECT_OWN_FITS(ScreenFlash);
+#define FLASH_COUNT(o) (OBJECT_OWN(ScreenFlash, o)->count)
+
 /*
  * @routine 0259:675 StageFlashStart
  * WHAT IT DOES: Starts the screen flash unless one is running, in which case the object goes: sound $50, the sole script slot 3
@@ -48,7 +54,7 @@ static void flash_start(unsigned slot)
     g.stage_flash_active = 1;
     sound_play(SOUND_FLASH);
     script_slot_start_sole(FLASH_SCRIPT_SLOT, 0);
-    o->work_d = FLASH_FRAMES;
+    FLASH_COUNT(o) = FLASH_FRAMES;
     g.hit_attack_flags |= ATTACK_FLASH_BIT;
     o->frame = 0;
     o->state++;
@@ -65,7 +71,7 @@ void stage1_item_flash_end(unsigned slot)
     Object *o = &g.objects[slot];
 
     g.hit_attack_flags &= (uint8_t)~ATTACK_FLASH_BIT;
-    if (--o->work_d != 0)
+    if (--FLASH_COUNT(o) != 0)
         return;
     g.stage_flash_active = 0;
     object_clear(slot);
@@ -96,7 +102,7 @@ static void meat(unsigned slot)
     if (g.player_health == HEALTH_FULL) {
         sound_play(SOUND_PICKUP);
         o->kind = 0x9F;
-        o->work_d = MEAT_SCORE_TIMER;
+        MARKER_VALUE(o) = MEAT_SCORE_TIMER;
         o->state = 0;
         return;
     }
@@ -109,7 +115,7 @@ static void meat(unsigned slot)
 /*
  * @routine 0259:6DB StagePickupExtraLife
  * WHAT IT DOES: The 1-up taken: the object becomes the score marker (kind $9F, the fourth points entry, state 0),
- * stage_field_90 is 1, sound $52, one is added to the stock in decimal (held at 99), and the stock rows are blended.
+ * extra_life_taken is 1, sound $52, one is added to the stock in decimal (held at 99), and the stock rows are blended.
  * WAITS: no.
  */
 static void extra_life(unsigned slot)
@@ -118,9 +124,9 @@ static void extra_life(unsigned slot)
     unsigned stock;
 
     o->kind = 0x9F;
-    o->work_d = EXTRA_LIFE_SCORE_TIMER;
+    MARKER_VALUE(o) = EXTRA_LIFE_SCORE_TIMER;
     o->state = 0;
-    g.stage_field_90 = 1;
+    g.extra_life_taken = 1;
     sound_play(SOUND_EXTRA_LIFE);
     stock = (g.stock & 0x0Fu) == 9 ? (unsigned)(g.stock & 0xF0u) + 0x10u : (unsigned)g.stock + 1u;
     g.stock = (stock > 0x99u) ? BCD_CAP : (uint8_t)stock;

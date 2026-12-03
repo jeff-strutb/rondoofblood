@@ -33,7 +33,7 @@ enum {
     HIT_KIND_THREE = 3, HIT_KIND_FOUR = 4, HIT_KIND_FIVE = 5, HIT_KIND_SPIKE = 6, HIT_SPIKE_BECOMES = 2,
     /* the hit effects */
     EFFECT_10_KIND = 1, EFFECT_10_TIMER = 0x0A, EFFECT_10_SCRIPT = 0x0A, EFFECT_20_SCRIPT = 0x01,
-    EFFECT_40_SCRIPT = 0x17, SLOW_TIMER_LO = 0xFF, SLOW_TIMER_HI = 0x01,
+    EFFECT_40_SCRIPT = 0x17, SLOW_TIMER = 0x01FF,
     /* the steps of this state */
     STEP_ATTACKING = 1, STEP_KNOCKED_UP = 2, STEP_RESUME = 3, STEP_DOWN = 6, STEP_THROWN_THREE = 7,
     STEP_THROWN_FOUR = 9, STEP_THROWN_LAST = 0x0A, STEP_SLIDE = 1, STEP_SLIDE_LOW = 0x0B,
@@ -41,22 +41,20 @@ enum {
     FRAME_CROUCHED = 0x0E, FRAME_KNOCKED_UP = 0x46, FRAME_SLIDE = 0x72, SLIDE_FRAMES = 8, RESUME_FRAMES = 0x20,
     ANIM_DOWN = 0x1E, ANIM_THROWN = 0x1F, ANIM_THROWN_LAND_STOPPED = 0x20, ANIM_THROWN_LAND = 0x21,
     ANIMATION_STOPPED = 0xFF,
-    /* speeds, as high bytes of the 8.8 speed unless a word */
-    KNOCK_UP = 0xFC00, IN_AIR_UP_HI = 0xFD, KIND_FIVE_UP_HI = 0xFB, THROWN_AIR_UP = 0xFE50, THROWN_GROUND_UP = 0xFC50,
+    /* speeds (8.8); the *_HI ones are the speed's high byte alone, written as the original does with the fraction left */
+    KNOCK_UP = 0xFC00, IN_AIR_UP = -0x0300, KIND_FIVE_UP = -0x0500, THROWN_AIR_UP = 0xFE50, THROWN_GROUND_UP = 0xFC50,
     THROWN_FOUR_UP = 0xF980, THROWN_FOUR_RIGHT = 0x0380, HELD_FALL_HI = 0x02, HURT_FALL_HI = 0x07,
     FIRST_CLIMB_STATE = 5, WAVE_EVERY_EIGHTH = 0x07
 };
 
 static void set_velocity_y(Object *o, uint16_t speed)
 {
-    o->vy_lo = (uint8_t)speed;
-    o->vy_hi = (uint8_t)(speed >> 8);
+    o->vy = (int16_t)speed;
 }
 
 static void set_velocity_x(Object *o, uint16_t speed)
 {
-    o->vx_lo = (uint8_t)speed;
-    o->vx_hi = (uint8_t)(speed >> 8);
+    o->vx = (int16_t)speed;
 }
 
 /*
@@ -160,8 +158,7 @@ static void hit_effects(void)
         script = EFFECT_20_SCRIPT;
     } else if (o->hit_taken & HIT_EFFECT_40) {
         sound_play(SOUND_HIT_EFFECT_40);
-        g.slow_timer_lo = SLOW_TIMER_LO;
-        g.slow_timer_hi = SLOW_TIMER_HI;
+        g.slow_timer = SLOW_TIMER;
         script = EFFECT_40_SCRIPT;
     } else {
         o->hit_taken = 0;
@@ -277,8 +274,7 @@ static void hurt_in_air(void)
     Object *o = richter();
 
     hurt_knock_up();
-    o->vy_lo = 0;
-    o->vy_hi = IN_AIR_UP_HI;
+    o->vy = IN_AIR_UP;
 }
 
 /*
@@ -296,8 +292,7 @@ static void hurt_climb_kind_five(void)
     else
         player_nudge_a();
     hurt_knock_up();
-    o->vy_lo = 0;
-    o->vy_hi = KIND_FIVE_UP_HI;
+    o->vy = KIND_FIVE_UP;
 }
 
 /*
@@ -379,7 +374,7 @@ static bool floor_under_or_below(bool read_first)
         player_read_columns();
     if (player_floor_check(NULL))
         return true;
-    o->y_lo++;
+    object_set_y_low(o, (uint8_t)(object_y_low(o) + 1));
     player_read_columns();
     return player_floor_check(NULL);
 }
@@ -403,8 +398,7 @@ static void hurt_start(void)
     g.attack_kind = 0;
     g.held = 0;
     g.held_count = 0;
-    g.slow_timer_lo = 0;
-    g.slow_timer_hi = 0;
+    g.slow_timer = 0;
     g.jump_kind = 0;
     KNOCK_RIGHT(o) = o->facing_left;
     kind = o->hit_taken & HIT_KINDS;
@@ -414,10 +408,10 @@ static void hurt_start(void)
         const Object *hitter = &g.objects[HIT_BY_SLOT(o)];
 
         KNOCK_RIGHT(o) = 0;
-        if (hitter->x_hi != 0) {
-            if (hitter->x_hi & 0x80)
+        if (object_px_x(hitter) >= 0x100) {
+            if (object_px_x(hitter) & 0x8000)
                 KNOCK_RIGHT(o) = 1;
-        } else if (hitter->x_lo < o->x_lo) {
+        } else if (object_x_low(hitter) < object_x_low(o)) {
             KNOCK_RIGHT(o) = 1;
         }
     }
@@ -462,7 +456,7 @@ static void hurt_thrown(void)
     uint8_t column = 0;
 
     player_read_columns();
-    if (o->y_hi == 0 && !(o->vy_hi & 0x80)) {
+    if (object_px_y(o) < 0x100 && o->vy >= 0) {
         if (player_floor_check(&column))
             landed = !player_solid_under_column(column);
         if (!landed)
@@ -473,9 +467,8 @@ static void hurt_thrown(void)
         player_animation_tick();
         return;
     }
-    o->y_lo = (uint8_t)(o->y_lo - g.column_row[column]);
-    o->vy_lo = 0;
-    o->vy_hi = 0;
+    object_set_y_low(o, (uint8_t)(object_y_low(o) - g.column_row[column]));
+    o->vy = 0;
     player_replace_slots_one_two();
     if (ANIMATION_TIMER(o) == ANIMATION_STOPPED) {
         sound_play(SOUND_THROWN_LAND);
@@ -588,12 +581,12 @@ static void hurt_land_on_marked(void)
     Object *o = richter();
 
     if (g.held != 0) {
-        o->vy_hi = HELD_FALL_HI;
+        object_set_vy_high(o, HELD_FALL_HI);
         hurt_land_sound();
         hurt_land_sound();
         return;
     }
-    o->vy_hi = HURT_FALL_HI;
+    object_set_vy_high(o, HURT_FALL_HI);
     player_land_on_marked();
 }
 
@@ -608,12 +601,12 @@ static void hurt_land_on_marked_feet(uint8_t row)
     Object *o = richter();
 
     if (g.held != 0) {
-        o->vy_hi = HELD_FALL_HI;
+        object_set_vy_high(o, HELD_FALL_HI);
         hurt_land_sound();
         hurt_land_sound();
         return;
     }
-    o->vy_hi = HURT_FALL_HI;
+    object_set_vy_high(o, HURT_FALL_HI);
     player_land_on_marked_feet(row);
 }
 
@@ -629,17 +622,17 @@ static void hurt_knocked(void)
     Object *o = richter();
 
     knock_speed_x_from_hit();
-    if (!(o->vy_hi & 0x80)) {
+    if (o->vy >= 0) {
         uint8_t column, feet_row;
 
         player_read_columns();
         if (player_floor_check(&column) && !player_solid_under_column(column)) {
             if (g.held == 0) {
-                o->vy_hi = HURT_FALL_HI;
+                object_set_vy_high(o, HURT_FALL_HI);
                 player_land_on_column(column);
                 return;
             }
-            o->vy_hi = HELD_FALL_HI;
+            object_set_vy_high(o, HELD_FALL_HI);
             player_land_on_column(column);
             hurt_land_sound();
             return;

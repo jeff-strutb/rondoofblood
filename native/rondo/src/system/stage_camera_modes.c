@@ -23,46 +23,60 @@
 
 void stage_camera_mode_other(unsigned mode);
 
-static unsigned sign_of(uint8_t step_high)
+static unsigned sign_of(int16_t step)
 {
-    return step_high >> 7;
+    return step < 0;
 }
 
-static uint16_t step_x(unsigned entry)
+/* One byte of an entry's scroll set alone (the others stay, the fraction too). */
+static void set_scroll_x_low(unsigned entry, uint8_t low)
 {
-    return (uint16_t)(g.step_x_hi[entry] << 8 | g.step_x_lo[entry]);
+    g.scroll_x[entry] = scroll_with_low(g.scroll_x[entry], low);
 }
 
-static void set_step_x(unsigned entry, uint16_t step)
+static void set_scroll_y_low(unsigned entry, uint8_t low)
 {
-    g.step_x_lo[entry] = (uint8_t)step;
-    g.step_x_hi[entry] = (uint8_t)(step >> 8);
+    g.scroll_y[entry] = scroll_with_low(g.scroll_y[entry], low);
+}
+
+static void set_scroll_x_high(unsigned entry, uint8_t high)
+{
+    g.scroll_x[entry] = scroll_with_high(g.scroll_x[entry], high);
+}
+
+static void set_scroll_y_high(unsigned entry, uint8_t high)
+{
+    g.scroll_y[entry] = scroll_with_high(g.scroll_y[entry], high);
+}
+
+/* The scroll Y pixel of an entry set whole (low byte and high byte), its fraction kept. */
+static void set_scroll_y_px(unsigned entry, uint16_t pixel)
+{
+    g.scroll_y[entry] = scroll_with_px(g.scroll_y[entry], pixel);
 }
 
 /* @routine 0255:132 ScrollStepXHalf, 0255:131 ScrollStepXHalfOf0, 0255:12F ScrollStepXHalfOf0To1: entry `to`'s step along X half entry `from`'s, its sign kept. */
 static void step_half(unsigned from, unsigned to)
 {
-    uint16_t step = step_x(from);
-
-    set_step_x(to, (uint16_t)((step >> 1) | (step & 0x8000u)));
+    g.step_x[to] = (int16_t)(g.step_x[from] >> 1);
 }
 
 /* One parallax entry's step: entry `from`'s plus `add` (CameraParallaxSteps' adds). */
 static void step_plus(unsigned from, unsigned to, uint8_t add)
 {
-    set_step_x(to, (uint16_t)(step_x(from) + add));
+    g.step_x[to] = (int16_t)(g.step_x[from] + add);
 }
 
 /* Entry `from`'s step less `less`, in entry `to` (CameraMode19's subtracts). */
 static void step_less(unsigned from, unsigned to, uint8_t less)
 {
-    set_step_x(to, (uint16_t)(step_x(from) - less));
+    g.step_x[to] = (int16_t)(g.step_x[from] - less);
 }
 
 /* Entry `to`'s step the sum of entries a's and b's. */
 static void step_sum(unsigned a, unsigned b, unsigned to)
 {
-    set_step_x(to, (uint16_t)(step_x(a) + step_x(b)));
+    g.step_x[to] = (int16_t)(g.step_x[a] + g.step_x[b]);
 }
 
 /*
@@ -83,12 +97,12 @@ static void keep_screen_byte(void)
 static void column_due(unsigned entry, unsigned index)
 {
     if (index == 0) {
-        uint8_t band = (uint8_t)(g.band_bgx_lo[entry] - 1);
-        uint8_t wanted = (uint8_t)(g.scroll_x_lo[entry] - 1);
+        uint8_t band = (uint8_t)(scroll_low(g.band_x[entry]) - 1);
+        uint8_t wanted = (uint8_t)(scroll_low(g.scroll_x[entry]) - 1);
 
         if ((wanted ^ band) & COLUMN_BIT)
             draw_block_column(entry, index);
-    } else if ((g.scroll_x_lo[entry] ^ g.band_bgx_lo[entry]) & COLUMN_BIT) {
+    } else if ((scroll_low(g.scroll_x[entry]) ^ scroll_low(g.band_x[entry])) & COLUMN_BIT) {
         draw_block_column(entry, index);
     }
 }
@@ -97,7 +111,7 @@ static void column_due(unsigned entry, unsigned index)
 static void advance_and_draw_column(unsigned entry)
 {
     scroll_x_advance(entry);
-    column_due(entry, sign_of(g.step_x_hi[entry]));
+    column_due(entry, sign_of(g.step_x[entry]));
 }
 
 /*
@@ -108,7 +122,7 @@ static void camera_mode_00(void)
 {
     scroll_x_advance(0);
     keep_screen_byte();
-    column_due(0, sign_of(g.step_x_hi[0]));
+    column_due(0, sign_of(g.step_x[0]));
 }
 
 /*
@@ -118,7 +132,7 @@ static void camera_mode_00(void)
 static void camera_mode_00_set(uint8_t blocks, uint8_t scroll_y)
 {
     g.column_blocks[0] = blocks;
-    g.scroll_y_lo[0] = scroll_y;
+    set_scroll_y_low(0, scroll_y);
     camera_mode_00();
 }
 
@@ -154,9 +168,9 @@ static void parallax_steps(void)
  */
 static void camera_bands_y(uint8_t scroll_y)
 {
-    g.scroll_y_lo[0] = scroll_y;
+    set_scroll_y_low(0, scroll_y);
     camera_mode_00();
-    g.scroll_y_lo[0] = 0;
+    set_scroll_y_low(0, 0);
     g.column_blocks[0] = 8;
     parallax_steps();
 }
@@ -176,7 +190,7 @@ static void camera_mode_01(void)
 {
     scroll_y_advance(0);
     keep_screen_byte();
-    row_due(0, sign_of(g.step_y_hi[0]));
+    row_due(0, sign_of(g.step_y[0]));
 }
 
 /*
@@ -189,47 +203,42 @@ static void camera_mode_02(void)
     scroll_x_advance(0);
     scroll_y_advance(0);
     keep_screen_byte();
-    column_due(0, sign_of(g.step_x_hi[0]));
-    row_due(0, sign_of(g.step_y_hi[0]));
+    column_due(0, sign_of(g.step_x[0]));
+    row_due(0, sign_of(g.step_y[0]));
 }
 
 /* @routine 0255:54A CameraMode00KeepY: camera mode 0 with entry 0's scroll Y and screen row kept as they were. */
 static void camera_mode_00_keep_y(void)
 {
-    uint8_t low = g.scroll_y_lo[0];
-    uint8_t high = g.scroll_y_hi[0];
+    uint16_t pixel = scroll_px(g.scroll_y[0]);
     uint8_t screen = g.y_hi_screen[0];
 
     camera_mode_00();
     g.y_hi_screen[0] = screen;
-    g.scroll_y_hi[0] = high;
-    g.scroll_y_lo[0] = low;
+    set_scroll_y_px(0, pixel);
 }
 
 /* @routine 0255:4D0 ScrollYAtTop: the scroll Y and its screen cleared, with the Y offset. */
 static void scroll_y_at_top(void)
 {
-    g.scroll_y_lo[0] = 0;
+    set_scroll_y_px(0, 0);
     g.scroll_y_offset = 0;
-    g.scroll_y_hi[0] = 0;
     g.y_hi_screen[0] = 0;
 }
 
 /* The scroll Y and the Y offset both `value`, on the top screen (the tail of ScrollYSlideDown, ScrollYSlideBy84 and ScrollYSlideBy4). */
 static void scroll_y_on_top_screen(uint8_t value)
 {
-    g.scroll_y_lo[0] = value;
+    set_scroll_y_px(0, value);
     g.scroll_y_offset = value;
-    g.scroll_y_hi[0] = 0;
     g.y_hi_screen[0] = 0;
 }
 
 /* @routine 0255:4EE ScrollYAtBottom: the scroll Y $100 (screen row 1) with the Y offset cleared. */
 static void scroll_y_at_bottom(void)
 {
-    g.scroll_y_hi[0] = 1;
+    set_scroll_y_px(0, 0x100);
     g.y_hi_screen[0] = 1;
-    g.scroll_y_lo[0] = 0;
     g.scroll_y_offset = 0;
 }
 
@@ -242,8 +251,8 @@ static void scroll_y_slide_down(uint8_t scroll_x)
 /* @routine 0255:4C9 ScrollYHeldByX: holds the scroll Y at the top until entry 0's scroll X passes $F8, past which it slides down. */
 static void scroll_y_held_by_x(void)
 {
-    if (g.scroll_x_lo[0] >= WIDE_X_PAST)
-        scroll_y_slide_down(g.scroll_x_lo[0]);
+    if (scroll_low(g.scroll_x[0]) >= WIDE_X_PAST)
+        scroll_y_slide_down(scroll_low(g.scroll_x[0]));
     else
         scroll_y_at_top();
 }
@@ -251,16 +260,16 @@ static void scroll_y_held_by_x(void)
 /* @routine 0255:4FD ScrollYSlideBy84: the scroll Y half of entry 0's scroll X plus $84, at the bottom past $F8. */
 static void scroll_y_slide_by_84(void)
 {
-    if (g.scroll_x_lo[0] >= WIDE_X_PAST)
+    if (scroll_low(g.scroll_x[0]) >= WIDE_X_PAST)
         scroll_y_at_bottom();
     else
-        scroll_y_on_top_screen((uint8_t)((g.scroll_x_lo[0] >> 1) + 0x84));
+        scroll_y_on_top_screen((uint8_t)((scroll_low(g.scroll_x[0]) >> 1) + 0x84));
 }
 
 /* @routine 0255:515 ScrollYSlideBy4: the scroll Y half of entry 0's scroll X plus 4, on the top screen. */
 static void scroll_y_slide_by_4(void)
 {
-    scroll_y_on_top_screen((uint8_t)((g.scroll_x_lo[0] >> 1) + 4));
+    scroll_y_on_top_screen((uint8_t)((scroll_low(g.scroll_x[0]) >> 1) + 4));
 }
 
 /*
@@ -287,24 +296,20 @@ static void camera_mode_hills(unsigned first)
     else if (screen == first + 3)
         scroll_y_at_bottom();
     else
-        g.scroll_y_offset = g.scroll_y_lo[0];
+        g.scroll_y_offset = scroll_low(g.scroll_y[0]);
 }
 
 /* Entry 1 at half entry 0's scroll X: its screen the half of entry 0's, the bit shifted out going into the low byte's top (CameraMode03 and 06). */
 static void entry_1_at_half_x(void)
 {
-    uint8_t high = g.scroll_x_hi[0];
-    uint8_t low = g.scroll_x_lo[0];
-
-    g.scroll_x_hi[1] = (uint8_t)(high >> 1);
-    g.scroll_x_lo[1] = (uint8_t)((low >> 1) | ((high & 1u) << 7));
+    g.scroll_x[1] = scroll_with_px(g.scroll_x[1], (uint16_t)(scroll_px(g.scroll_x[0]) >> 1));
 }
 
 /* @routine 0255:3F6 CameraMode03: one block a column at scroll Y $C0; entry 3 half of 0 and entry 4 of 3, entry 2 their sum, entry 2 moved and drawn; entry 1 at half entry 0's scroll X, row $100, and the Y offset cleared. */
 static void camera_mode_03(void)
 {
     camera_mode_00_set(1, 0xC0);
-    g.scroll_y_lo[0] = 0;
+    set_scroll_y_low(0, 0);
     g.column_blocks[0] = 8;
     step_half(0, 3);
     step_half(3, 4);
@@ -312,16 +317,14 @@ static void camera_mode_03(void)
     g.column_blocks[2] = 6;
     advance_and_draw_column(2);
     entry_1_at_half_x();
-    g.scroll_y_lo[1] = 0;
-    g.scroll_y_hi[1] = 1;
+    set_scroll_y_px(1, 0x100);
     g.scroll_y_offset = 0;
 }
 
 /* @routine 0255:467 CameraMode04: camera modes 4 and 5: camera mode 0 at scroll Y 0, then the scroll Y from the level word and the Y offset cleared. */
 static void camera_mode_04(void)
 {
-    g.scroll_y_lo[0] = 0;
-    g.scroll_y_hi[0] = 0;
+    set_scroll_y_px(0, 0);
     camera_mode_00();
     scroll_y_from_level_word();
     g.scroll_y_offset = 0;
@@ -330,7 +333,7 @@ static void camera_mode_04(void)
 /* @routine 0255:477 CameraMode06: band 1's scroll X from entry 1's, camera mode 0, then entry 1 at half entry 0's scroll X and the Y offset cleared. */
 static void camera_mode_06(void)
 {
-    g.band_bgx_lo[1] = g.scroll_x_lo[1];
+    g.band_x[1] = scroll_with_low(g.band_x[1], scroll_low(g.scroll_x[1]));
     camera_mode_00();
     entry_1_at_half_x();
     g.scroll_y_offset = 0;
@@ -343,11 +346,10 @@ static void camera_mode_08(void)
 
     camera_mode_00_set(8, 0);
     g.y_hi_screen[1] = 2;
-    g.scroll_y_hi[1] = 0;
+    set_scroll_y_high(1, 0);
     g.column_blocks[0] = 0x10;
-    half = (uint8_t)((g.scroll_x_lo[0] >> 1) | ((g.x_hi_screen[0] & 1u) << 7));
-    g.step_x_hi[1] = (uint8_t)(half - g.scroll_x_lo[1]);
-    g.step_x_lo[1] = 0;
+    half = (uint8_t)((scroll_low(g.scroll_x[0]) >> 1) | ((g.x_hi_screen[0] & 1u) << 7));
+    g.step_x[1] = (int16_t)((uint16_t)(uint8_t)(half - scroll_low(g.scroll_x[1])) << 8);
     g.column_blocks[1] = 4;
     advance_and_draw_column(1);
     g.scroll_y_offset = 0;
@@ -357,13 +359,13 @@ static void camera_mode_08(void)
 static void camera_mode_09(void)
 {
     camera_mode_00_set(8, 0);
-    g.scroll_y_lo[0] = 0;
+    set_scroll_y_low(0, 0);
     g.column_blocks[0] = 8;
     step_half(0, 1);
     step_half(1, 2);
-    g.scroll_y_hi[0] = 0;
-    g.scroll_y_hi[1] = 1;
-    g.scroll_y_hi[2] = 1;
+    set_scroll_y_high(0, 0);
+    set_scroll_y_high(1, 1);
+    set_scroll_y_high(2, 1);
     scroll_x_advance(1);
     scroll_x_advance(2);
     scroll_y_from_level_word();
@@ -375,7 +377,7 @@ static void camera_mode_0e(void)
 {
     camera_mode_00_set(8, 0);
     g.y_hi_screen[1] = 1;
-    g.scroll_y_hi[1] = 1;
+    set_scroll_y_high(1, 1);
     g.column_blocks[0] = 0x10;
     step_half(0, 1);
     g.column_blocks[1] = 5;
@@ -387,41 +389,40 @@ static void camera_mode_0e(void)
 static void camera_mode_10(void)
 {
     camera_mode_00_set(8, 0);
-    g.scroll_y_lo[0] = 0;
+    set_scroll_y_low(0, 0);
     g.column_blocks[0] = 8;
     step_half(0, 1);
-    g.step_x_lo[4] = 0x80;
+    g.step_x[4] = step_with_low(g.step_x[4], 0x80);
     step_half(1, 2);
-    g.step_x_lo[5] = 0x40;
+    g.step_x[5] = step_with_low(g.step_x[5], 0x40);
     step_half(2, 3);
-    g.step_x_lo[6] = 0x20;
+    g.step_x[6] = step_with_low(g.step_x[6], 0x20);
     parallax_advance();
 }
 
 /* @routine 0255:2F5 CameraMode12: entries 3 and 4's steps from entries 0 and 6's, entry 4 with 6's added again, entry 6 stopped; entry 1 half of 0 and entries 5 and 2 halves again; camera mode 0 at its own rows, then entries 3, 1, 4 and 2 moved with their columns. */
 static void camera_mode_12(void)
 {
-    uint16_t sum = (uint16_t)(step_x(0) + step_x(6));
+    int16_t sum = (int16_t)(g.step_x[0] + g.step_x[6]);
 
-    set_step_x(3, sum);
-    set_step_x(4, sum);
+    g.step_x[3] = sum;
+    g.step_x[4] = sum;
     step_sum(4, 6, 4);
-    set_step_x(6, 0);
+    g.step_x[6] = 0;
     step_half(0, 1);
-    g.scroll_y_lo[1] = 0x3F;
-    g.scroll_y_hi[1] = 1;
+    set_scroll_y_px(1, 0x13F);
     step_half(1, 5);
     step_half(5, 2);
     step_sum(5, 2, 2);
     camera_mode_00_set(2, 0xC0);
     g.column_blocks[3] = 4;
-    g.scroll_y_lo[3] = 0x40;
+    set_scroll_y_low(3, 0x40);
     advance_and_draw_column(3);
-    g.scroll_y_lo[3] = 0x47;
+    set_scroll_y_low(3, 0x47);
     scroll_x_advance(1);
     scroll_x_advance(4);
     g.column_blocks[2] = 2;
-    g.scroll_y_lo[0] = 0;
+    set_scroll_y_low(0, 0);
     advance_and_draw_column(2);
 }
 
@@ -438,8 +439,8 @@ static void camera_mode_13(void)
     g.column_blocks[2] = 5;
     advance_and_draw_column(2);
     scroll_y_from_level_word();
-    g.scroll_y_hi[0] = 1;
-    g.scroll_y_lo[2] = g.scroll_y_lo[0];
+    set_scroll_y_high(0, 1);
+    set_scroll_y_low(2, scroll_low(g.scroll_y[0]));
     scroll_x_advance(1);
 }
 
@@ -447,9 +448,9 @@ static void camera_mode_13(void)
 static void camera_mode_14(void)
 {
     camera_mode_00_set(8, 0);
-    g.scroll_y_lo[0] = 0;
+    set_scroll_y_low(0, 0);
     g.column_blocks[0] = 8;
-    g.scroll_y_hi[4] = 1;
+    set_scroll_y_high(4, 1);
     parallax_steps();
 }
 
@@ -473,8 +474,7 @@ static void camera_water_wave(void)
 static void camera_mode_15(void)
 {
     camera_water_wave();
-    g.scroll_y_lo[0] = 0;
-    g.scroll_y_hi[0] = 0;
+    set_scroll_y_px(0, 0);
     camera_mode_00();
     scroll_y_from_level_word();
     g.y_hi_screen[0] = (uint8_t)((g.y_hi_screen[0] + 1) & 0xFE);
@@ -483,9 +483,9 @@ static void camera_mode_15(void)
 /* @routine 0255:210 CameraMode16: entry 2's screen from entry 0's, its low byte crept along every fourth wave count, then camera mode $15. */
 static void camera_mode_16(void)
 {
-    g.scroll_x_hi[2] = g.scroll_x_hi[0];
+    set_scroll_x_high(2, scroll_high(g.scroll_x[0]));
     if ((g.wave_counter & 0x03) == 0)
-        g.scroll_x_lo[2] = (uint8_t)((g.scroll_x_lo[2] + 1) & 0x3F);
+        set_scroll_x_low(2, (uint8_t)((scroll_low(g.scroll_x[2]) + 1) & 0x3F));
     camera_mode_15();
 }
 
@@ -493,19 +493,19 @@ static void camera_mode_16(void)
 static void camera_mode_17(void)
 {
     scroll_x_advance(0);
-    column_due(0, sign_of(g.step_x_hi[0]));
+    column_due(0, sign_of(g.step_x[0]));
     scroll_y_advance(0);
-    row_due(0, sign_of(g.step_y_hi[0]));
-    g.scroll_y_offset = g.scroll_y_lo[0];
+    row_due(0, sign_of(g.step_y[0]));
+    g.scroll_y_offset = scroll_low(g.scroll_y[0]);
 }
 
 /* @routine 0255:167 CameraMode19: three blocks a column at scroll Y $40; entries 4, 5 and 6's X steps are entries 1, 2 and 3's less $40, $20 and $10; entries 1 and 2 moved with six blocks a column at their own scroll Y and their columns drawn; then entries 3 to 6 move. */
 static void camera_mode_19(void)
 {
     g.column_blocks[0] = 3;
-    g.scroll_y_lo[0] = 0x40;
+    set_scroll_y_low(0, 0x40);
     camera_mode_00();
-    g.scroll_y_lo[0] = 0;
+    set_scroll_y_low(0, 0);
     g.column_blocks[0] = 8;
     step_half(0, 1);
     step_less(1, 4, 0x40);
@@ -514,13 +514,13 @@ static void camera_mode_19(void)
     step_half(2, 3);
     step_less(3, 6, 0x10);
     g.column_blocks[1] = 6;
-    g.scroll_y_lo[1] = 0xC0;
+    set_scroll_y_low(1, 0xC0);
     advance_and_draw_column(1);
-    g.scroll_y_lo[1] = 0;
+    set_scroll_y_low(1, 0);
     g.column_blocks[2] = 6;
-    g.scroll_y_lo[2] = 0xA0;
+    set_scroll_y_low(2, 0xA0);
     advance_and_draw_column(2);
-    g.scroll_y_lo[2] = 0;
+    set_scroll_y_low(2, 0);
     for (unsigned entry = 3; entry <= PARALLAX_LAST; entry++)
         scroll_x_advance(entry);
 }
@@ -529,19 +529,17 @@ static void camera_mode_19(void)
 static void camera_mode_1b(void)
 {
     camera_mode_00_set(8, 0);
-    g.scroll_y_lo[0] = 0;
+    set_scroll_y_low(0, 0);
     g.column_blocks[0] = 8;
-    g.scroll_y_lo[1] = 0xBF;
-    g.step_x_lo[1] = 0xC0;
-    g.step_x_hi[1] = 0xFF;
+    set_scroll_y_low(1, 0xBF);
+    g.step_x[1] = -0x40;
     scroll_x_advance(1);
 }
 
 /* @routine 0255:44B CameraMode1C: camera mode 0 at scroll Y $100, the scroll Y from the level word when it is not zero, and the Y offset 1. */
 static void camera_mode_1c(void)
 {
-    g.scroll_y_lo[0] = 0;
-    g.scroll_y_hi[0] = 1;
+    set_scroll_y_px(0, 0x100);
     camera_mode_00();
     if (g.level_y_word != 0)
         scroll_y_from_level_word();
@@ -554,13 +552,13 @@ static void camera_mode_1d(void)
     unsigned screen;
 
     g.column_blocks[0] = 8;
-    g.scroll_y_lo[0] = 0;
+    set_scroll_y_low(0, 0);
     camera_mode_00();
-    g.scroll_y_lo[0] = 0;
+    set_scroll_y_low(0, 0);
     g.column_blocks[0] = 8;
     screen = (uint8_t)(g.x_hi_screen[0] + 1);
-    g.scroll_x_hi[1] = (uint8_t)((screen >> 1) + 1);
-    g.scroll_x_lo[1] = (uint8_t)((g.scroll_x_lo[0] >> 1) | ((screen & 1u) << 7));
+    set_scroll_x_high(1, (uint8_t)((screen >> 1) + 1));
+    set_scroll_x_low(1, (uint8_t)((scroll_low(g.scroll_x[0]) >> 1) | ((screen & 1u) << 7)));
 }
 
 /*

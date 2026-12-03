@@ -33,11 +33,10 @@ void stage4_kind_2f(unsigned slot)
     }
     object_sound_if_on_first_screen(SOUND_BONE, slot);
     (void)object_load_record(slot);
-    o->vy_hi = BONE_RISE_HI;
+    object_set_vy_high(o, BONE_RISE_HI);
     object_apply_velocity_y(slot);
     speed = stage4_s3_word(S4S3_BONE_SPEEDS, o->facing_left);
-    o->vx_hi = (uint8_t)(speed >> 8);
-    o->vx_lo = (uint8_t)speed;
+    o->vx = (int16_t)speed;
 }
 
 /*
@@ -58,8 +57,7 @@ static void die_when_hit(unsigned slot)
     o->anim_timer = 0;
     o->sprite_set = SPRITE_SET_DYING;
     o->frame = 0;
-    o->vy_hi = 0xFE;
-    o->vy_lo = 0xFE;
+    o->vy = (int16_t)0xFEFE;
     o->state = BAT_STATE_SINK;
 }
 
@@ -77,15 +75,13 @@ static void enter_at_random_edge(unsigned slot)
 
     (void)object_load_record(slot);
     pick = next_random(g.random);
-    o->work_d = pick;
+    BAT_PHASE(o) = pick;
     side = pick & 0x01u;
     speed = stage4_s3_word(S4S3_EDGE_SIDES, 2u * side);
     place = stage4_s3_word(S4S3_EDGE_SIDES, 2u * side + 1u);
-    o->vx_hi = (uint8_t)(speed >> 8);
-    o->vx_lo = (uint8_t)speed;
-    o->x_hi = (uint8_t)(place >> 8);
-    o->x_lo = (uint8_t)place;
-    o->y_lo = stage4_s3_byte(S4S3_EDGE_ROWS, next_random(g.random) & 0x03u);
+    o->vx = (int16_t)speed;
+    object_set_px_x(o, place);
+    object_set_y_low(o, stage4_s3_byte(S4S3_EDGE_ROWS, next_random(g.random) & 0x03u));    /* the screen it is on stays */
     o->facing_left = object_side_of_player(slot) & 0x01u;
 }
 

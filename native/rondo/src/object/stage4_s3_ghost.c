@@ -41,17 +41,37 @@
 #define DRIFT_SCALE_X 0x00A0u
 #define PLAYER_SLOT 0u
 
-/* A word of the product `product` of ScaleBy: its high byte and its middle byte are the speed's high and low bytes. */
-static void speed_x_from(Object *o, uint32_t product)
-{
-    o->vx_hi = (uint8_t)(product >> 16);
-    o->vx_lo = (uint8_t)(product >> 8);
-}
+/* The ghost's own state (kind $2D). */
+typedef OBJECT_OWN_VIEW {
+    uint8_t unused;
+    uint8_t ghoul_wait;                 /* frames the ghoul rests or walks */
+    union {
+        uint16_t walk_life;             /* from the leap on (states 3 to 7): the count of the walk, counted down in state 5 */
+        struct {
+            uint8_t lives;              /* states 1 and 2: the walk life's low byte, which the drift counts down alone (a random 0 to
+                                           3 table value at the start) */
+            uint8_t walk_life_high;
+        };
+    };
+    uint8_t pale_count;                 /* the fall's count, from $40: its high digit picks the palette */
+    uint8_t bob;                        /* the angle whose sine moves it up and down */
+    uint8_t sway;                       /* the angle whose cosine moves it sideways */
+    uint8_t ghoul_bounces;              /* the bounces of its leap taken, 0 to 2 */
+} Ghost;
+OBJECT_OWN_FITS(Ghost);
+#define GHOST_LIVES(o) (OBJECT_OWN(Ghost, o)->lives)
+#define GHOST_BOB(o) (OBJECT_OWN(Ghost, o)->bob)
+#define GHOST_SWAY(o) (OBJECT_OWN(Ghost, o)->sway)
+#define PALE_COUNT(o) (OBJECT_OWN(Ghost, o)->pale_count)
+#define GHOUL_WAIT(o) (OBJECT_OWN(Ghost, o)->ghoul_wait)
+#define GHOUL_BOUNCES(o) (OBJECT_OWN(Ghost, o)->ghoul_bounces)
+static inline uint16_t object_walk_life(const Object *o) { return OBJECT_OWN(const Ghost, o)->walk_life; }
+static inline void object_set_walk_life(Object *o, uint16_t life) { OBJECT_OWN(Ghost, o)->walk_life = life; }
 
-static void speed_y_from(Object *o, uint32_t product)
+/* The product `product` of ScaleBy as a speed: its high byte and its middle byte are the speed's high and low bytes. */
+static int16_t speed_from_product(uint32_t product)
 {
-    o->vy_hi = (uint8_t)(product >> 16);
-    o->vy_lo = (uint8_t)(product >> 8);
+    return (int16_t)(uint16_t)(product >> 8);
 }
 
 /*
@@ -63,7 +83,7 @@ static void picture_by_rise(unsigned slot)
 {
     Object *o = &g.objects[slot];
 
-    if ((o->vy_hi & 0x80) == 0) {
+    if (o->vy >= 0) {
         o->frame = FRAME_FALLING;
         return;
     }
@@ -93,43 +113,34 @@ static void set_up_ghost(unsigned slot)
 {
     Object *o = &g.objects[slot];
     uint8_t speed;
-    unsigned sum;
 
     (void)object_load_record(slot);
     o->sprite_attr = ATTR_GHOST;
-    o->x_hi = 0;
-    o->y_hi = 0;
-    o->x_lo = stage4_s3_byte(S4S3_GHOST_PLACE_X, next_random(g.random) & 0x07u);
+    object_set_px_x(o, stage4_s3_byte(S4S3_GHOST_PLACE_X, next_random(g.random) & 0x07u));
     speed = g.speed_x[0];
-    if (speed != 0) {
-        uint16_t step = stage4_s3_word(S4S3_SCROLL_SHIFTS, speed >> 7);
-
-        sum = (unsigned)o->x_lo + (uint8_t)step;
-        o->x_lo = (uint8_t)sum;
-        o->x_hi = (uint8_t)(o->x_hi + (uint8_t)(step >> 8) + (sum > 0xFFu));
-    }
-    o->y_lo = stage4_s3_byte(S4S3_GHOST_PLACE_Y, next_random(g.random) & 0x03u);
-    o->work_j = next_random(g.random);
-    o->work_g = stage4_s3_byte(S4S3_GHOST_LIVES, next_random(g.random) & 0x03u);
+    if (speed != 0)
+        object_set_px_x(o, (uint16_t)(object_px_x(o) + stage4_s3_word(S4S3_SCROLL_SHIFTS, speed >> 7)));
+    object_set_px_y(o, stage4_s3_byte(S4S3_GHOST_PLACE_Y, next_random(g.random) & 0x03u));
+    GHOST_SWAY(o) = next_random(g.random);
+    GHOST_LIVES(o) = stage4_s3_byte(S4S3_GHOST_LIVES, next_random(g.random) & 0x03u);
     o->facing_left = object_side_of_player(slot) & 0x01u;
-    o->vy_hi = 0xFF;
-    o->vy_lo = 0x40;
+    o->vy = (int16_t)0xFF40;
 }
 
 /*
  * @routine 07DE:3CB SwayAndRise07DE
- * WHAT IT DOES: Sways sideways on the cosine of work_j and rises; above Y $E0 on the first screen goes on.
+ * WHAT IT DOES: Sways sideways on the cosine of GHOST_SWAY and rises; above Y $E0 on the first screen goes on.
  * WAITS: no.
  */
 static void sway_and_rise(unsigned slot)
 {
     Object *o = &g.objects[slot];
 
-    speed_x_from(o, scale_by_cosine(o->work_j, SWAY_SCALE));
+    o->vx = speed_from_product(scale_by_cosine(GHOST_SWAY(o), SWAY_SCALE));
     object_apply_velocity_x(slot);
-    o->work_j++;
+    GHOST_SWAY(o)++;
     object_apply_velocity(slot);
-    if (o->y_hi != 0 || o->y_lo >= GHOST_RISE_LIMIT)
+    if (object_px_y(o) >= 0x100 || object_y_low(o) >= GHOST_RISE_LIMIT)
         return;
     o->state++;
 }
@@ -146,29 +157,27 @@ static void ghost_drift(unsigned slot)
     unsigned row;
 
     (void)object_step_frames(slot, stage4_s3_list(S4S3_LIST_GHOST_DRIFT));
-    speed_y_from(o, scale_by_sine(o->work_i, DRIFT_SCALE_Y));
+    o->vy = speed_from_product(scale_by_sine(GHOST_BOB(o), DRIFT_SCALE_Y));
     object_apply_velocity_y(slot);
-    speed_x_from(o, scale_by_cosine(o->work_j, DRIFT_SCALE_X));
+    o->vx = speed_from_product(scale_by_cosine(GHOST_SWAY(o), DRIFT_SCALE_X));
     object_apply_velocity_x(slot);
-    o->work_i++;
-    o->work_j++;
-    if (--o->work_g == 0)
+    GHOST_BOB(o)++;
+    GHOST_SWAY(o)++;
+    if (--GHOST_LIVES(o) == 0)
         return;
     if (object_distance_x(slot).distance < GHOST_NEAR)
         return;
-    o->vy_hi = 0xF6;
-    o->vy_lo = 0x80;
-    o->work_h = 0x40;
+    o->vy = (int16_t)0xF680;
+    PALE_COUNT(o) = 0x40;
     row = next_random(g.random) & 0x0Eu;
-    o->work_f = stage4_s3_byte(S4S3_GHOST_LEAPS, row + 1u);
-    o->work_g = stage4_s3_byte(S4S3_GHOST_LEAPS, row);
+    object_set_walk_life(o, object_word(stage4_s3_byte(S4S3_GHOST_LEAPS, row + 1u), stage4_s3_byte(S4S3_GHOST_LEAPS, row)));
     object_sound_if_on_first_screen(SOUND_LEAP, slot);
     o->state++;
 }
 
 /*
  * @routine 07DE:492 FallPaleAndLand07DE
- * WHAT IT DOES: While work_h counts down, a palette from $8C by it. At Y $D0-$DF bursts debris. Lands (height 8) to the next state;
+ * WHAT IT DOES: While PALE_COUNT counts down, a palette from $8C by it. At Y $D0-$DF bursts debris. Lands (height 8) to the next state;
  * then shows frame $79 or steps the rising picture.
  * WAITS: no.
  */
@@ -176,11 +185,11 @@ static void fall_pale_and_land(unsigned slot)
 {
     Object *o = &g.objects[slot];
 
-    if (o->work_h != 0) {
-        o->sprite_attr = (uint8_t)((o->work_h >> 4) + ATTR_FALL_BASE);
-        o->work_h--;
+    if (PALE_COUNT(o) != 0) {
+        o->sprite_attr = (uint8_t)((PALE_COUNT(o) >> 4) + ATTR_FALL_BASE);
+        PALE_COUNT(o)--;
     }
-    if ((o->y_lo & 0xF0u) == Y_DEBRIS_NIBBLE)
+    if ((object_y_low(o) & 0xF0u) == Y_DEBRIS_NIBBLE)
         debris_with_sound(slot);
     if (object_stop_on_landing(slot, PROBE_HEIGHT_LAND, true, false) & PROBE_FLOOR) {
         o->substate = 0;
@@ -200,10 +209,8 @@ static void rest_off_edge(unsigned slot)
 
     if (object_probe_terrain(PROBE_REQUEST_GROUND, slot, PROBE_HEIGHT_LAND, PROBE_LOOK_PLAIN) & PROBE_FLOOR)
         return;
-    o->vx_hi = 0;
-    o->vx_lo = 0;
-    o->vy_hi = 0;
-    o->vy_lo = 0;
+    o->vx = 0;
+    o->vy = 0;
     o->state = STATE_FALL;
 }
 
@@ -220,25 +227,24 @@ static void rest_then_rise(unsigned slot)
     if (o->substate == 0) {
         o->anim_step = 0;
         o->anim_timer = 0;
-        o->vx_hi = 0;
-        o->vx_lo = 0;
-        o->work_e = GHOUL_REST_WAIT;
+        o->vx = 0;
+        GHOUL_WAIT(o) = GHOUL_REST_WAIT;
         o->substate++;
-        if (o->x_hi == 0)
+        if (object_px_x(o) < 0x100)
             return;
-        if (o->x_hi & 0x80u) {
-            if (o->x_lo >= EDGE_OFF_RIGHT)
+        if (object_px_x(o) & 0x8000u) {
+            if (object_x_low(o) >= EDGE_OFF_RIGHT)
                 return;
-        } else if (o->x_lo < EDGE_OFF_LEFT) {
+        } else if (object_x_low(o) < EDGE_OFF_LEFT) {
             return;
         }
         object_clear(slot);
         return;
     }
     (void)object_step_frames(slot, stage4_s3_list(S4S3_LIST_GHOUL_WALK));
-    if (--o->work_e == 0) {
+    if (--GHOUL_WAIT(o) == 0) {
         o->facing_left = object_side_of_player(slot) & 0x01u;
-        o->work_e = GHOUL_WALK_WAIT;
+        GHOUL_WAIT(o) = GHOUL_WALK_WAIT;
         o->state++;
         o->substate = 0;
     }
@@ -248,10 +254,7 @@ static void rest_then_rise(unsigned slot)
 /* @routine 07DE:5F2 WalkSpeedByFacing07DE: the X speed the table gives for the facing. */
 static void walk_speed_by_facing(Object *o)
 {
-    uint16_t speed = stage4_s3_word(S4S3_LEAP_WALK_SPEEDS, o->facing_left);
-
-    o->vx_hi = (uint8_t)(speed >> 8);
-    o->vx_lo = (uint8_t)speed;
+    o->vx = (int16_t)stage4_s3_word(S4S3_LEAP_WALK_SPEEDS, o->facing_left);
 }
 
 /*
@@ -265,8 +268,7 @@ static void choose_ghoul_attack(unsigned slot)
     uint8_t choice;
 
     o->facing_left = object_side_of_player(slot) & 0x01u;
-    o->vx_hi = 0;
-    o->vx_lo = 0;
+    o->vx = 0;
     choice = stage4_s3_byte(S4S3_ATTACK_CHOICES, next_random(g.random) >> 4);
     if (choice == 0) {
         o->state = STATE_THROW;
@@ -277,12 +279,11 @@ static void choose_ghoul_attack(unsigned slot)
         o->substate = 0;
         return;
     }
-    o->vy_hi = 0xFE;
-    o->vy_lo = 0x00;
+    o->vy = (int16_t)0xFE00;
     o->hitbox_half_w = 0x16;
     o->hitbox_half_h = 0x08;
     o->frame = FRAME_LEAP;
-    o->work_k = 0;
+    GHOUL_BOUNCES(o) = 0;
     o->state = STATE_LEAP;
     o->substate = 0;
     walk_speed_by_facing(o);
@@ -290,22 +291,19 @@ static void choose_ghoul_attack(unsigned slot)
 
 /*
  * @routine 07DE:574 WalkThenChoose07DE
- * WHAT IT DOES: Steps the walk list and walks the way it faces while work_e counts; at zero chooses what to do.
+ * WHAT IT DOES: Steps the walk list and walks the way it faces while GHOUL_WAIT counts; at zero chooses what to do.
  * WAITS: no.
  */
 static void walk_then_choose(unsigned slot)
 {
     Object *o = &g.objects[slot];
-    uint16_t speed;
 
     (void)object_step_frames(slot, stage4_s3_list(S4S3_LIST_GHOUL_WALK));
-    if (--o->work_e == 0) {
+    if (--GHOUL_WAIT(o) == 0) {
         choose_ghoul_attack(slot);
         return;
     }
-    speed = stage4_s3_word(S4S3_WALK_SPEEDS, o->facing_left);
-    o->vx_hi = (uint8_t)(speed >> 8);
-    o->vx_lo = (uint8_t)speed;
+    o->vx = (int16_t)stage4_s3_word(S4S3_WALK_SPEEDS, o->facing_left);
     object_apply_velocity_x(slot);
     rest_off_edge(slot);
 }
@@ -344,21 +342,16 @@ static void slow_and_land_after_leap(unsigned slot)
 {
     Object *o = &g.objects[slot];
     uint16_t step = stage4_s3_word(S4S3_LEAP_SLOWS, o->facing_left);
-    unsigned low = (unsigned)o->vx_lo + (uint8_t)step;
-    unsigned high = (unsigned)o->vx_hi + (uint8_t)(step >> 8) + (low > 0xFFu);
     unsigned hits;
 
-    o->vx_lo = (uint8_t)low;
-    o->vx_hi = (uint8_t)high;
-    if ((o->vx_hi | o->vx_lo) != 0) {
+    o->vx = (int16_t)(o->vx + step);
+    if (o->vx != 0) {
         hits = object_move_and_land(slot, PROBE_HEIGHT_LEAP);
         if ((hits & PROBE_WALL) == 0) {
             if (hits & PROBE_FLOOR)
                 return;
-            o->vx_hi = 0;
-            o->vx_lo = 0;
-            o->vy_hi = 0;
-            o->vy_lo = 0;
+            o->vx = 0;
+            o->vy = 0;
             o->state = STATE_FALL;
             o->substate = 0;
             return;
@@ -366,10 +359,8 @@ static void slow_and_land_after_leap(unsigned slot)
     }
     o->anim_step = 0;
     o->anim_timer = 0;
-    o->vx_hi = 0;
-    o->vx_lo = 0;
-    o->vy_hi = 0xFD;
-    o->vy_lo = 0;
+    o->vx = 0;
+    o->vy = (int16_t)0xFD00;
     o->hitbox_half_w = 0x0C;
     o->hitbox_half_h = 0x10;
     o->state = STATE_FALL;
@@ -392,14 +383,13 @@ static void leap_and_bounce(unsigned slot)
     if ((object_stop_on_landing(slot, PROBE_HEIGHT_LEAP, true, false) & PROBE_FLOOR) == 0)
         return;
     walk_speed_by_facing(o);
-    if (o->work_k >= 2) {
+    if (GHOUL_BOUNCES(o) >= 2) {
         o->substate++;
         return;
     }
-    bounce = stage4_s3_word(S4S3_BOUNCES, o->work_k);
-    o->vy_hi = (uint8_t)(bounce >> 8);
-    o->vy_lo = (uint8_t)bounce;
-    o->work_k++;
+    bounce = stage4_s3_word(S4S3_BOUNCES, GHOUL_BOUNCES(o));
+    o->vy = (int16_t)bounce;
+    GHOUL_BOUNCES(o)++;
 }
 
 /*
@@ -412,12 +402,11 @@ static void die_rising_then_fall(unsigned slot)
     Object *o = &g.objects[slot];
 
     if (o->substate == 0) {
-        o->vy_hi = 0xFC;
-        o->vy_lo = 0x00;
+        o->vy = (int16_t)0xFC00;
         o->substate++;
         return;
     }
-    if ((o->y_lo & 0xF0u) == Y_DEBRIS_NIBBLE)
+    if ((object_y_low(o) & 0xF0u) == Y_DEBRIS_NIBBLE)
         debris_with_sound(slot);
     object_apply_gravity_unlimited(slot);
     object_apply_velocity(slot);
@@ -441,21 +430,18 @@ void stage4_sink_pale_and_clear(unsigned slot)
 
 /*
  * @routine 07DE:2F0 CountRiseTime07DE
- * WHAT IT DOES: In state 5 counts the walk's life, the 16-bit count whose low byte is work_g and high byte work_f, out and goes to
+ * WHAT IT DOES: In state 5 counts the walk's life, the 16-bit count (object_walk_life), out and goes to
  * state 8.
  * WAITS: no.
  */
 static void count_rise_time(unsigned slot)
 {
     Object *o = &g.objects[slot];
-    uint8_t before;
 
     if (o->state != STATE_WALK)
         return;
-    before = o->work_g;
-    o->work_g = (uint8_t)(before - 1u);
-    o->work_f = (uint8_t)(o->work_f - (before == 0));
-    if ((o->work_f | o->work_g) != 0)
+    object_set_walk_life(o, (uint16_t)(object_walk_life(o) - 1u));
+    if (object_walk_life(o) != 0)
         return;
     o->state = STATE_DIE_RISING;
 }
@@ -478,8 +464,7 @@ static void die_when_hit(unsigned slot)
     o->anim_timer = 0;
     o->sprite_set = SPRITE_SET_DYING;
     o->frame = 0;
-    o->vy_hi = 0xFE;
-    o->vy_lo = 0xFE;
+    o->vy = (int16_t)0xFEFE;
     o->state = STATE_SINK;
 }
 

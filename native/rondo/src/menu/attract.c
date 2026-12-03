@@ -88,10 +88,8 @@ static Object *place_object(unsigned object)
 
     object_clear(object);
     o = &g.objects[object];
-    o->x_lo = script(4);
-    o->x_hi = script(5);
-    o->y_lo = script(6);
-    o->y_hi = script(7);
+    object_set_px_x(o, (uint16_t)(script(4) | script(5) << 8));     /* a cleared object: the fractions are zero */
+    object_set_px_y(o, (uint16_t)(script(6) | script(7) << 8));
     return o;
 }
 
@@ -105,10 +103,10 @@ static void place_title_object(unsigned object, uint8_t y_low)
     o = &g.objects[object];
     o->kind++;
     o->start_arg = script(OPERAND);
-    o->work_d = script(4);
-    o->work_e = script(5);
-    o->work_f = script(6);
-    o->y_lo = y_low;
+    GLYPH_STRING(o) = script(4);
+    GLYPH_WAIT_LOW(o) = script(5);
+    GLYPH_WAIT_HIGH(o) = script(6);
+    object_set_y_low(o, y_low);
 }
 
 /*
@@ -211,7 +209,7 @@ static WaitRun script_command(uint8_t command, bool *advance)
         o->frame = script(8);
         o->sprite_set = script(9);
         o->start_arg = script(10);
-        o->work_d = script(11);
+        SCENE_TIMER(o) = script(11);
         o->kind = 3;
         break;
     default:

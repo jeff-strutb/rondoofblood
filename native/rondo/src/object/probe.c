@@ -19,25 +19,9 @@
 #define LOOK_AGAIN_SOLID 0x01u
 #define LOOK_AGAIN_KEEPS 0x5Eu          /* what a second solid look leaves of the answer */
 #define LOOK_AGAIN_RISE 8u
-#define DEADLY_THROW 0x40u              /* the Y speed low byte deadly ground gives */
+#define DEADLY_THROW 0x40               /* the Y speed deadly ground gives (8.8) */
 #define REQUEST_FLOOR_LIFT (PROBE_FLOOR | PROBE_FLOOR_PUSH)
 #define REQUEST_WALL_PUSH (PROBE_WALL | PROBE_WALL_PUSH)
-
-static uint16_t position_x(const Object *o)
-{
-    return (uint16_t)(o->x_hi << 8 | o->x_lo);
-}
-
-static uint16_t position_y(const Object *o)
-{
-    return (uint16_t)(o->y_hi << 8 | o->y_lo);
-}
-
-static void set_position_y(Object *o, uint16_t y)
-{
-    o->y_lo = (uint8_t)y;
-    o->y_hi = (uint8_t)(y >> 8);
-}
 
 /*
  * @routine 024F:5AB TerrainLookupB
@@ -55,7 +39,7 @@ static void lookup(unsigned probe, unsigned slot)
         TerrainPoint read = { 0, 0, 0 };
 
         if (col.present)
-            read = stage_tile_read((uint16_t)(col.dx + position_x(o)), (uint16_t)(col.dy + position_y(o)));
+            read = stage_tile_read((uint16_t)(col.dx + object_px_x(o)), (uint16_t)(col.dy + object_px_y(o)));
         g.tile_hit[c] = read.answer;
         g.tile_depth_x[c] = read.across;
         g.tile_depth_y[c] = read.down;
@@ -81,7 +65,7 @@ static void lookup_alt(unsigned probe, unsigned slot)
         if ((wanted & LOOK_AGAIN_SKIP) != 0 || wanted == 0)
             continue;
         col = object_probe_column(probe, c);
-        read = stage_tile_read((uint16_t)(col.dx + position_x(o)), (uint16_t)(col.dy + position_y(o) - LOOK_AGAIN_RISE));
+        read = stage_tile_read((uint16_t)(col.dx + object_px_x(o)), (uint16_t)(col.dy + object_px_y(o) - LOOK_AGAIN_RISE));
         if (read.answer & LOOK_AGAIN_SOLID)
             g.tile_hit[c] &= LOOK_AGAIN_KEEPS;
     }
@@ -111,7 +95,7 @@ static uint8_t probe_walls(uint8_t request, unsigned slot, uint8_t height, uint8
     if ((request & PROBE_WALL) == 0)
         return answer;
     lookup(height + 1u, slot);
-    column = (o->vx_hi & 0x80) != 0 ? 0 : COLUMNS_ON_LEFT;
+    column = o->vx < 0 ? 0 : COLUMNS_ON_LEFT;
     if ((g.tile_hit[column] & TILE_SOLID_SIDE) == 0) {
         column++;
         if ((g.tile_hit[column] & TILE_SOLID_SIDE) == 0)
@@ -121,18 +105,10 @@ static uint8_t probe_walls(uint8_t request, unsigned slot, uint8_t height, uint8
     if (request & PROBE_WALL_PUSH) {
         uint8_t depth = g.tile_depth_x[column];
 
-        if (column < COLUMNS_ON_LEFT) {
-            unsigned sum = (unsigned)o->x_lo + wall_push_pixels(depth);
-
-            o->x_lo = (uint8_t)sum;
-            if (sum > 0xFFu)
-                o->x_hi++;
-        } else {
-            unsigned borrow = o->x_lo < depth ? 1u : 0u;
-
-            o->x_lo = (uint8_t)(o->x_lo - depth);
-            o->x_hi = (uint8_t)(o->x_hi - borrow);
-        }
+        if (column < COLUMNS_ON_LEFT)
+            object_set_px_x(o, (uint16_t)(object_px_x(o) + wall_push_pixels(depth)));
+        else
+            object_set_px_x(o, (uint16_t)(object_px_x(o) - depth));
     }
     return answer;
 }
@@ -149,19 +125,17 @@ static uint8_t floor_hit(uint8_t request, unsigned slot, unsigned column, uint8_
 
     answer |= PROBE_FLOOR;
     if (request & PROBE_FLOOR_PUSH)
-        set_position_y(o, (uint16_t)(position_y(o) - (int16_t)(int8_t)g.tile_depth_y[column]));
+        object_set_px_y(o, (uint16_t)(object_px_y(o) - (int16_t)(int8_t)g.tile_depth_y[column]));
     return probe_walls(request, slot, height, answer);
 }
 
-/* Deadly ground throws the object up at a fixed speed, with no X speed. */
+/* Deadly ground throws the object up at a fixed speed (DEADLY_THROW/256 pixel a frame), with no X speed. */
 static uint8_t deadly_hit(unsigned slot, uint8_t answer)
 {
     Object *o = &g.objects[slot];
 
-    o->vx_hi = 0;
-    o->vx_lo = 0;
-    o->vy_hi = 0;
-    o->vy_lo = DEADLY_THROW;
+    o->vx = 0;
+    o->vy = DEADLY_THROW;
     return answer | PROBE_SPIKES;
 }
 
@@ -224,10 +198,9 @@ unsigned object_move_and_land(unsigned slot, uint8_t height)
 
     object_apply_velocity(slot);
     object_apply_gravity(slot);
-    if ((o->vy_hi & 0x80) == 0 && (object_probe_terrain(REQUEST_FLOOR_LIFT, slot, height, PROBE_LOOK_PLAIN) & PROBE_FLOOR) != 0) {
+    if (o->vy >= 0 && (object_probe_terrain(REQUEST_FLOOR_LIFT, slot, height, PROBE_LOOK_PLAIN) & PROBE_FLOOR) != 0) {
         hits = 1;
-        o->vy_hi = 0;
-        o->vy_lo = 0;
+        o->vy = 0;
     }
     if (object_probe_terrain(REQUEST_WALL_PUSH, slot, height, PROBE_LOOK_PLAIN) & PROBE_WALL)
         hits |= PROBE_WALL;
@@ -254,15 +227,13 @@ unsigned object_stop_on_landing(unsigned slot, uint8_t height, bool move, bool f
         object_apply_velocity(slot);
         object_apply_gravity(slot);
     }
-    if ((o->vy_hi & 0x80) == 0)
+    if (o->vy >= 0)
         floor_answer = object_probe_terrain(REQUEST_FLOOR_LIFT, slot, height,
                                             front_column_only ? PROBE_LOOK_FRONT_COLUMN : PROBE_LOOK_ALT);
     hits = (object_probe_terrain(REQUEST_WALL_PUSH, slot, height, PROBE_LOOK_PLAIN) & PROBE_WALL);
     if (floor_answer & PROBE_FLOOR) {
-        o->vx_hi = 0;
-        o->vx_lo = 0;
-        o->vy_hi = 0;
-        o->vy_lo = 0;
+        o->vx = 0;
+        o->vy = 0;
         hits |= PROBE_FLOOR;
     }
     return hits;

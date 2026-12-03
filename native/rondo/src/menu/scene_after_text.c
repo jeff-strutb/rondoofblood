@@ -1,12 +1,12 @@
 /*
  * scene_after_text.c: the text object of the cutscene overlays after a stage (kind 1 of scenes $58 and $59, scenes $5A and
- * $5B): the staff text the spawn cycles start. It writes a line into video memory a glyph a frame, as the 16 by 16 glyphs of
+ * $5B): the staff text the spawn cycles start. It writes a line into the pattern store a glyph a frame, as the 16 by 16 glyphs of
  * the card's font (npce_font) or as the overlay's own patterns, then shows it as a sprite that rises. Its states, by the
  * object's state: 0 blank the line's place and take the line, 1 write the next glyph, 2 show the sprite when its wait has run
  * out, 3 rise, 4 clear.
  *
- * The object keeps in its fields: start_arg which place in video memory (and which sprite frame), work_d which line, work_g
- * the glyph written, work_h the wait.
+ * The object keeps in its fields: start_arg which place of the patterns (and which sprite frame), TEXT_LINE which line, TEXT_GLYPH
+ * the glyph written, TEXT_WAIT the wait.
  */
 #include <stdint.h>
 #include <string.h>
@@ -20,7 +20,7 @@
 #include "video/video.h"
 
 enum {
-    PLACE_WORDS = 0x400,                /* the video words a line's place is blanked over */
+    PLACE_WORDS = 0x400,                /* the words a line's place is blanked over */
     FONT_DOTS = 16,                     /* the card's font was asked for its 16-dot size (the size byte 0) */
     GLYPH_BYTES = 32,                   /* 16 rows of two bytes */
     LOWER_BYTES = 30,                   /* the lower quarters are a row short */
@@ -49,33 +49,31 @@ static uint8_t buffer[GLYPH_BYTES];     /* the glyph buffer the glyph being draw
 /*
  * @routine 267C:180 Scene58TextGlyphVramAddress
  * @routine 2704:092 Scene5ATextGlyphVramAddress
- * WHAT IT DOES: The video address of the glyph's place: the line place's address (by the object's start argument) plus the
- * glyph's column times $40, plus `row` (zBiosAl) and `plane` (zTemp08). The sums are the original's byte adds: the first
- * add's carry is dropped, the second's goes into the high byte.
+ * WHAT IT DOES: The tile word of the glyph's place: the line place's tile word (by the object's start argument), four tiles on
+ * (one 64 word column) for each glyph of the line written, plus `row` words (zBiosAl) and `plane` words (zTemp08).
+ * HOW: The original added these to the address by bytes with the first carry dropped; the places' low bytes and the offsets never
+ * carry, so it is the sum.
  */
-static uint16_t glyph_place(unsigned scene, const Object *o, unsigned row, unsigned plane)
+static TileWord glyph_place(unsigned scene, const Object *o, unsigned row, unsigned plane)
 {
-    unsigned base = scene_after_text_place(scene, o->start_arg);
-    unsigned column = o->work_g;
-    unsigned within = (((column & 3) << 6) | plane) & 0xFF;
-    unsigned low = (uint8_t)((base & 0xFF) + row) + within;
-    unsigned high = (base >> 8) + (column >> 2) + (low > 0xFF ? 1 : 0);
+    TileWord base = scene_after_text_place(scene, o->start_arg);
+    TileWord place = { base.tile + TEXT_GLYPH(o) * CELL_TILES, base.word + row + plane };
 
-    return (uint16_t)((high & 0xFF) << 8 | (low & 0xFF));
+    return place;
 }
 
 /*
- * (the part of Scene58TextDrawGlyph and Scene5ATextDrawGlyph that does each of their four ORs of rows into video memory)
+ * (the part of Scene58TextDrawGlyph and Scene5ATextDrawGlyph that does each of their four ORs of rows into the patterns)
  * WHAT IT DOES: ORs `bytes` of the glyph buffer, a row of two bytes (the first the left eight dots) to a word, into the
- * words from `at`.
+ * words from the tile word `at`.
  */
-static void or_rows(uint16_t at, unsigned bytes)
+static void or_rows(TileWord at, unsigned bytes)
 {
     for (unsigned i = 0; i < bytes; i += 2) {
-        uint16_t place = (uint16_t)(at + i / 2);
-        uint16_t word = (uint16_t)(vram_read(place) | buffer[i] << 8 | buffer[i + 1]);
+        unsigned word = at.word + i / 2;
+        uint16_t value = (uint16_t)(tile_word(at.tile, word) | buffer[i] << 8 | buffer[i + 1]);
 
-        vram_write(place, &word, 1);
+        tile_words_put(at.tile, word, &value, 1);
     }
 }
 
@@ -119,27 +117,27 @@ static void draw_glyph(unsigned scene, const Object *o)
  */
 static void line_done(Object *o, const uint8_t *line)
 {
-    o->x_lo = line[LINE_PLACE];
-    o->y_hi = 0;
-    o->work_g = 0;
+    object_set_x_low(o, line[LINE_PLACE]);
+    object_set_px_y(o, object_y_low(o));       /* the Y screen byte cleared */
+    TEXT_GLYPH(o) = 0;
     o->state++;
 }
 
 /*
  * @routine 267B:7C7 Scene58TextStart
  * @routine 2703:6D9 Scene5ATextStart
- * WHAT IT DOES: State 0: blanks the line's place ($400 words of video memory), gives the object a rising speed, takes the
- * line work_d names (its attribute from the line's second byte), sets a wait of $12 and goes on a state.
+ * WHAT IT DOES: State 0: blanks the line's place ($400 words), gives the object a rising speed, takes the
+ * line TEXT_LINE names (its attribute from the line's second byte), sets a wait of $12 and goes on a state.
  */
 static void text_start(unsigned scene, Object *o)
 {
-    const uint8_t *line = scene_after_text_line(scene, o->work_d);
+    const uint8_t *line = scene_after_text_line(scene, TEXT_LINE(o));
+    TileWord place = scene_after_text_place(scene, o->start_arg);
 
-    vram_fill(scene_after_text_place(scene, o->start_arg), 0, PLACE_WORDS);
-    o->vy_hi = RISE_SPEED_HIGH;
-    o->vy_lo = RISE_SPEED_LOW;
+    tile_words_fill(place.tile, place.word, 0, PLACE_WORDS);
+    o->vy = (int16_t)(RISE_SPEED_HIGH << 8 | RISE_SPEED_LOW);
     o->sprite_attr = line[LINE_ATTRIBUTE];
-    o->work_h = WRITE_WAIT;
+    TEXT_WAIT(o) = WRITE_WAIT;
     o->state++;
 }
 
@@ -153,22 +151,24 @@ static void text_start(unsigned scene, Object *o)
  */
 static void write_patterns(unsigned scene, Object *o, const uint8_t *line)
 {
-    unsigned code = line[(uint8_t)(o->work_g + LINE_CODES)];
+    unsigned code = line[(uint8_t)(TEXT_GLYPH(o) + LINE_CODES)];
     const uint8_t *pattern;
     uint16_t words[PATTERN_WORDS];
+    TileWord place;
 
     if (code == SPACE_CODE) {
-        o->work_g++;
+        TEXT_GLYPH(o)++;
         return;
     }
     pattern = scene_after_text_pattern(code);
     if (pattern != 0) {
         for (unsigned i = 0; i < PATTERN_WORDS; i++)
             words[i] = (uint16_t)(pattern[2 * i] | pattern[2 * i + 1] << 8);
-        vram_write(glyph_place(scene, o, 0, 0), words, PATTERN_WORDS);
+place = glyph_place(scene, o, 0, 0);
+        tile_words_put(place.tile, place.word, words, PATTERN_WORDS);
     }
-    o->work_g++;
-    if ((line[(uint8_t)(o->work_g + LINE_CODES)] & 0x80) != 0)
+    TEXT_GLYPH(o)++;
+    if ((line[(uint8_t)(TEXT_GLYPH(o) + LINE_CODES)] & 0x80) != 0)
         line_done(o, line);
 }
 
@@ -186,16 +186,16 @@ static void write_patterns(unsigned scene, Object *o, const uint8_t *line)
  */
 static void text_write(unsigned scene, Object *o)
 {
-    const uint8_t *line = scene_after_text_line(scene, o->work_d);
+    const uint8_t *line = scene_after_text_line(scene, TEXT_LINE(o));
     unsigned index;
     unsigned high;
 
-    o->work_h--;
+    TEXT_WAIT(o)--;
     if ((o->sprite_attr & LINE_PATTERNS) != 0) {
         write_patterns(scene, o, line);
         return;
     }
-    index = (uint8_t)((uint8_t)(o->work_g + 1) << 1);
+    index = (uint8_t)((uint8_t)(TEXT_GLYPH(o) + 1) << 1);
     high = line[index];
     if (high == BLANK_CODE) {
         memcpy(buffer, scene_after_blank_glyph(scene), GLYPH_BYTES);
@@ -207,8 +207,8 @@ static void text_write(unsigned scene, Object *o)
             memcpy(buffer, glyph, GLYPH_BYTES);
     }
     draw_glyph(scene, o);
-    o->work_g++;
-    index = (uint8_t)((uint8_t)(o->work_g + 1) << 1);
+    TEXT_GLYPH(o)++;
+    index = (uint8_t)((uint8_t)(TEXT_GLYPH(o) + 1) << 1);
     if (line[index] == 0)
         line_done(o, line);
 }
@@ -221,7 +221,7 @@ static void text_write(unsigned scene, Object *o)
  */
 static void text_show(unsigned scene, Object *o)
 {
-    if (--o->work_h != 0)
+    if (--TEXT_WAIT(o) != 0)
         return;
     o->frame = scene_after_text_frame(scene, o->start_arg);
     o->sprite_set = scene_after_text_sprite_set(scene, o->start_arg);

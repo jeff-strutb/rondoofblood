@@ -5,11 +5,12 @@
 #include "object/object.h"
 
 /* |object - player| on one axis as a byte, or FAR_AWAY when either is outside the first 256 pixels. */
-static ObjectDistance axis_distance(uint8_t high, uint8_t player_high, uint8_t low, uint8_t player_low)
+static ObjectDistance axis_distance(uint16_t pixel, uint16_t player_pixel)
 {
     ObjectDistance d = { OBJECT_FAR_AWAY, true, false };
+    uint8_t low = (uint8_t)pixel, player_low = (uint8_t)player_pixel;
 
-    if ((high | player_high) == 0) {
+    if ((pixel | player_pixel) < 0x100u) {
         d.far = false;
         d.further = low >= player_low;
         d.distance = d.further ? (uint8_t)(low - player_low) : (uint8_t)(player_low - low);
@@ -27,7 +28,7 @@ ObjectDistance object_distance_x(unsigned slot)
 {
     const Object *o = &g.objects[slot], *p = &g.objects[0];
 
-    return axis_distance(o->x_hi, p->x_hi, o->x_lo, p->x_lo);
+    return axis_distance(object_px_x(o), object_px_x(p));
 }
 
 /*
@@ -39,33 +40,39 @@ ObjectDistance object_distance_y(unsigned slot)
 {
     const Object *o = &g.objects[slot], *p = &g.objects[0];
 
-    return axis_distance(o->y_hi, p->y_hi, o->y_lo, p->y_lo);
+    return axis_distance(object_px_y(o), object_px_y(p));
 }
 
 /*
  * @routine 0047:2FB SideOfPlayer
  * WHAT IT DOES: Says which side of the player an object is on: bit 0 set when it is left of the player, bit 1 when
  * above. On each axis a high byte that is not zero decides by its sign (negative is before the player); zero compares
- * the low byte with the player's. The player's high byte is not looked at.
+ * the low byte with the player's. The player's high byte is not looked at. (A pixel under 256 has a zero high byte; the sign of the
+ * high byte is bit 15 of the pixel.)
  * WAITS: no.
  */
 uint8_t object_side_of_player(unsigned slot)
 {
     const Object *o = &g.objects[slot], *p = &g.objects[0];
+    uint16_t x = object_px_x(o), y = object_px_y(o);
     uint8_t sides;
 
-    if (o->x_hi == 0)
-        sides = o->x_lo < p->x_lo ? 1 : 0;
+    if (x < 0x100u)
+        sides = (uint8_t)x < (uint8_t)object_px_x(p) ? 1 : 0;
     else
-        sides = (o->x_hi & 0x80) != 0 ? 1 : 0;
-    if (o->y_hi == 0) {
-        if (o->y_lo < p->y_lo)
+        sides = (x & 0x8000u) != 0 ? 1 : 0;
+    if (y < 0x100u) {
+        if ((uint8_t)y < (uint8_t)object_px_y(p))
             sides |= 2;
-    } else if ((o->y_hi & 0x80) != 0) {
+    } else if ((y & 0x8000u) != 0) {
         sides |= 2;
     }
     return sides;
 }
+
+/* The low byte of a position's pixel (the original's X or Y low), and its fraction byte, as the sum reads them. */
+static uint8_t pixel_low(uint32_t position) { return (uint8_t)(position >> 8); }
+static uint8_t fraction(uint32_t position) { return (uint8_t)position; }
 
 /* One add of the sum: the byte, with the carry running on. */
 static uint8_t add_carry(uint8_t value, uint8_t other, unsigned *carry)
@@ -93,18 +100,18 @@ uint8_t object_player_distance_sum(unsigned slot, bool carry_in)
 
     sum = add_carry(sum, s[0x10].anim_step, &carry);
     sum = add_carry(sum, s[0x20].anim_timer, &carry);
-    sum = add_carry(sum, s[0x11].y_lo, &carry);
-    sum = add_carry(sum, (uint8_t)~s[0x12].x_frac, &carry);
-    sum = add_carry(sum, (uint8_t)~s[0x13].y_lo, &carry);
-    sum = add_carry(sum, s[0x14].x_lo, &carry);
+    sum = add_carry(sum, pixel_low(s[0x11].y), &carry);
+    sum = add_carry(sum, (uint8_t)~fraction(s[0x12].x), &carry);
+    sum = add_carry(sum, (uint8_t)~pixel_low(s[0x13].y), &carry);
+    sum = add_carry(sum, pixel_low(s[0x14].x), &carry);
     sum = add_carry(sum, s[0x15].kind, &carry);
     sum = add_carry(sum, (uint8_t)~s[0x16].kind, &carry);
-    sum = add_carry(sum, (uint8_t)~s[0x17].x_frac, &carry);
-    sum = add_carry(sum, s[0x30].y_lo, &carry);
+    sum = add_carry(sum, (uint8_t)~fraction(s[0x17].x), &carry);
+    sum = add_carry(sum, pixel_low(s[0x30].y), &carry);
     sum = add_carry(sum, s[0x31].kind, &carry);
-    sum = add_carry(sum, (uint8_t)~s[0x32].x_lo, &carry);
-    sum = add_carry(sum, (uint8_t)~s[0x33].y_lo, &carry);
-    sum = add_carry(sum, s[0].work_a, &carry);
+    sum = add_carry(sum, (uint8_t)~pixel_low(s[0x32].x), &carry);
+    sum = add_carry(sum, (uint8_t)~pixel_low(s[0x33].y), &carry);
+    sum = add_carry(sum, ANIMATION(&s[0]), &carry);
     carry = 1;
     return add_carry(sum, (uint8_t)~s[0].hurt_timer, &carry);
 }

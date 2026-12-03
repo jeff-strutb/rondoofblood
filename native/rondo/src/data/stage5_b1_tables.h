@@ -1,7 +1,7 @@
 /*
  * stage5_b1_tables.h: the tables of zStage 5's objects of the first part of stage05_objects_b (the record's
  * src/rondo/object/stage05_objects_b.c, the routines of sector 093C, runs B82F-BFC0), read from the objects' overlay
- * (object_tables.h overlay_bytes). Each lies at the address the original's code read it at; a reader says which routine
+ * (data_internal.h overlay_bytes). Each lies at the address the original's code read it at; a reader says which routine
  * reads it.
  */
 #ifndef RONDO_STAGE5_B1_TABLES_H

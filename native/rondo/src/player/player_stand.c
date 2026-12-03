@@ -347,7 +347,7 @@ void player_state_walk(void)
 
     player_read_columns();
     if (!player_floor_check(NULL)) {
-        o->y_lo++;
+        object_set_y_low(o, (uint8_t)(object_y_low(o) + 1));
         player_read_columns();
         if (!player_floor_check(NULL)) {
             player_to_fall();

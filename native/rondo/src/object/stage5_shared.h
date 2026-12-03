@@ -10,9 +10,9 @@
 #include "object/stage5_b1.h"
 #include "object/stage5_b2.h"
 
-/* @routine 093C:1A5 PickTimersAtRandom: work_e and work_d from one of four pairs of a table, picked at random. */
+/* @routine 093C:1A5 PickTimersAtRandom: the timer pair (object_group_timer) from one of four pairs of a table, picked at random. */
 void stage5_pick_timers_at_random(unsigned slot);
-/* @routine 093C:1C1 PickAngleAtRandom: work_g and work_f from one of four pairs of a table, picked at random. */
+/* @routine 093C:1C1 PickAngleAtRandom: the angle pair (object_group_angle_wait) from one of four pairs of a table, picked at random. */
 void stage5_pick_angle_at_random(unsigned slot);
 
 #endif

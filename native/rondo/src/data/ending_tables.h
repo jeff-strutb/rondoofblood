@@ -13,6 +13,8 @@
 
 #include <stdint.h>
 
+#include "data/data.h"
+
 /* The scene whose first read holds the ending's overlay. */
 #define ENDING_SCENE 7
 
@@ -48,12 +50,12 @@ uint8_t ending_fly_speed(unsigned part, unsigned argument);
    with its top bit set picks from the overlay's table of negative numbers, else from the table the overlay's pointer names. */
 const uint8_t *ending_effect_list(uint8_t list);
 const uint8_t *ending_effect_fade_list(uint8_t list);
-/* The blocks of a packed palette, from the pointer a list holds (an address of the bank as it ran). */
-const uint8_t *ending_effect_blocks(unsigned pointer);
+/* The blocks of a packed palette, from the pointer word at `pointer` (the two bytes of a list entry that name them). */
+const uint8_t *ending_effect_blocks(const uint8_t *pointer);
 
 /* The list channels' tables of this bank (the same layout as the title's): a kind 1 channel's list of video-memory lists and a
    video-memory list by number. The bank has no list of copies the ending starts. */
 const uint8_t *ending_channel_list(uint8_t list);
-const uint8_t *ending_vram_list(uint8_t number);
+VramList ending_vram_list(uint8_t number);
 
 #endif

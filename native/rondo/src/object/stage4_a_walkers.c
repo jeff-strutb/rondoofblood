@@ -5,6 +5,7 @@
 #include "audio/audio.h"
 #include "data/stage4_a_tables.h"
 #include "math/math.h"
+#include "object/lob.h"
 #include "object/object.h"
 #include "object/stage4.h"
 #include "object/stage4_a.h"
@@ -15,6 +16,41 @@
 #define SOUND_BURST 0x8Bu
 #define STATE_HIT_20 6u                 /* the state a hit sends $20 to (it bursts) */
 #define STATE_HIT_22 6u
+
+/* ---- the kinds' own state: one typed view a kind, each name below the view's field for the kinds' code ---- */
+
+/* Kind $20, the bat that charges. */
+typedef OBJECT_OWN_VIEW {
+    uint8_t wait;                       /* frames it waits or hovers */
+    uint8_t beats;                      /* the speeds it has taken (counted up; nothing reads it) */
+    uint8_t unused[OWN_3618 - OWN_3568];
+    uint8_t ticks;                      /* frames it has run, counted up always; its low bits time the sound */
+    uint8_t speed_row;                  /* the row of the table its speeds come from (the distance sum's low nibble) */
+    uint8_t rise_to;                    /* the low byte of Y where it stops rising */
+    uint8_t facing_kept;                /* its facing when it sprang away */
+} ChargingBat;
+OBJECT_OWN_FITS(ChargingBat);
+#define BAT_WAIT(o) (OBJECT_OWN(ChargingBat, o)->wait)
+#define BAT_BEATS(o) (OBJECT_OWN(ChargingBat, o)->beats)
+#define BAT_TICKS(o) (OBJECT_OWN(ChargingBat, o)->ticks)
+#define BAT_SPEED_ROW(o) (OBJECT_OWN(ChargingBat, o)->speed_row)
+#define BAT_RISE_TO(o) (OBJECT_OWN(ChargingBat, o)->rise_to)
+#define BAT_FACING_KEPT(o) (OBJECT_OWN(ChargingBat, o)->facing_kept)
+/* Kind $21, the piece it throws, and kind $22, the walker: three counts each. */
+typedef OBJECT_OWN_VIEW {
+    uint8_t wait;                       /* the piece: frames it holds before it circles; the walker: frames to the next move */
+    uint8_t second;                     /* the piece: frames to its end, counted down from the start; the walker: which way it goes,
+                                           its facing or the other (indexes the speed tables) */
+    uint8_t third;                      /* the piece: the angle it circles at; the walker: the shots it has fired (the low two bits
+                                           pick the next wait) */
+} Stage4Walker;
+OBJECT_OWN_FITS(Stage4Walker);
+#define PIECE_WAIT(o) (OBJECT_OWN(Stage4Walker, o)->wait)
+#define PIECE_LIFE(o) (OBJECT_OWN(Stage4Walker, o)->second)
+#define PIECE_ANGLE(o) (OBJECT_OWN(Stage4Walker, o)->third)
+#define WALKER_WAIT(o) (OBJECT_OWN(Stage4Walker, o)->wait)
+#define WALKER_WAY(o) (OBJECT_OWN(Stage4Walker, o)->second)
+#define WALKER_SHOTS(o) (OBJECT_OWN(Stage4Walker, o)->third)
 
 static void reset_animation(Object *o)
 {
@@ -39,37 +75,26 @@ static FrameStep step_facing_player_always(unsigned slot, unsigned number)
     return object_step_frames(slot, stage4_a_list_by_word(S4A_ALWAYS_LISTS, number >> 1));
 }
 
-/* A speed word halved, its sign kept. */
-static void halve(uint8_t *hi, uint8_t *lo)
-{
-    unsigned carry = (*hi & 0x01u) ? 0x80u : 0u;
-
-    *hi = (uint8_t)((*hi >> 1) | (*hi & 0x80u));
-    *lo = (uint8_t)((*lo >> 1) | carry);
-}
-
 /*
  * @routine 07DB:4E7 PickSpeedAndTurnFromTableB
- * WHAT IT DOES: Sets the object's X and Y speeds from a table of four-byte rows (work_i picks the row), adds one to work_e, and
+ * WHAT IT DOES: Sets the object's X and Y speeds from a table of four-byte rows (BAT_SPEED_ROW picks the row), adds one to BAT_BEATS, and
  * reverses its X speed when the player is on its left.
  * WAITS: no.
  */
 static void pick_speed_and_turn(unsigned slot, Object *o)
 {
-    const uint8_t *row = stage4_a_bytes(S4A_PICK_SPEEDS) + (uint8_t)(o->work_i << 2);
+    const uint8_t *row = stage4_a_bytes(S4A_PICK_SPEEDS) + (uint8_t)(BAT_SPEED_ROW(o) << 2);
 
-    o->vx_lo = row[0];
-    o->vx_hi = row[1];
-    o->vy_lo = row[2];
-    o->vy_hi = row[3];
-    o->work_e++;
+    o->vx = (int16_t)object_word(row[1], row[0]);
+    o->vy = (int16_t)object_word(row[3], row[2]);
+    BAT_BEATS(o)++;
     if (object_side_of_player(slot) & 0x01u)
         object_negate_velocity_x(slot);
 }
 
 /*
  * @routine 07DB:336 SpawnSixPiecesA
- * WHAT IT DOES: Starts up to six kind $21 objects at the place, each in a free slot from $30, with its work_d, work_e, X and Y speed
+ * WHAT IT DOES: Starts up to six kind $21 objects at the place, each in a free slot from $30, with its PIECE_WAIT, PIECE_LIFE, X and Y speed
  * high from a row of four of a table; stops when no slot is free.
  * WAITS: no.
  */
@@ -85,10 +110,10 @@ static void spawn_six_pieces(unsigned slot)
             return;
         object_start_at_place(0x21, slot, (unsigned)found);
         p = &g.objects[found];
-        p->work_d = table[piece << 2];
-        p->work_e = table[(piece << 2) + 1u];
-        p->vx_hi = table[(piece << 2) + 2u];
-        p->vy_hi = table[(piece << 2) + 3u];
+        PIECE_WAIT(p) = table[piece << 2];
+        PIECE_LIFE(p) = table[(piece << 2) + 1u];
+        p->vx = (int16_t)object_word(table[(piece << 2) + 2u], 0);      /* a slot just emptied: the speeds' fractions are zero */
+        p->vy = (int16_t)object_word(table[(piece << 2) + 3u], 0);
     }
 }
 
@@ -118,11 +143,11 @@ static void burst_when_flagged_hit(unsigned slot, Object *o)
 static void pick_state_by_distance(unsigned slot, Object *o)
 {
     o->substate = 0;
-    if (o->x_hi != 0) {
+    if (object_px_x(o) >= 0x100) {
         o->state = 3;
         return;
     }
-    if (o->y_hi != 0) {
+    if (object_px_y(o) >= 0x100) {
         o->state = 4;
         return;
     }
@@ -133,7 +158,7 @@ static void pick_state_by_distance(unsigned slot, Object *o)
  * @routine 07DB:398 ChargeWhenPlayerNear
  * WHAT IT DOES: Animates the object facing the player (list 0). With bit 7 of its start argument clear and the player under $68
  * away along X, it stops its animation, keeps bit 7 of its scroll byte, takes an X speed by its facing and a Y speed by its start
- * argument, sets work_j to $48 plus five bits of the player's distance sum and enters state 4, substate 2.
+ * argument, sets BAT_RISE_TO to $48 plus five bits of the player's distance sum and enters state 4, substate 2.
  * WAITS: no.
  */
 static void charge_when_player_near(unsigned slot, Object *o)
@@ -145,11 +170,10 @@ static void charge_when_player_near(unsigned slot, Object *o)
         return;
     reset_animation(o);
     o->scroll_band &= 0x80;
-    o->vx_hi = stage4_a_bytes(S4A_CHARGE_X)[o->facing_left];
+    object_set_vx_high(o, stage4_a_bytes(S4A_CHARGE_X)[o->facing_left]);
     y = (unsigned)((o->start_arg >> 1) << 1);
-    o->vy_lo = stage4_a_bytes(S4A_CHARGE_Y)[y];
-    o->vy_hi = stage4_a_bytes(S4A_CHARGE_Y)[y + 1u];
-    o->work_j = (uint8_t)((object_player_distance_sum(slot, false) & 0x1Fu) + 0x48u);
+    o->vy = (int16_t)object_word(stage4_a_bytes(S4A_CHARGE_Y)[y + 1u], stage4_a_bytes(S4A_CHARGE_Y)[y]);
+    BAT_RISE_TO(o) = (uint8_t)((object_player_distance_sum(slot, false) & 0x1Fu) + 0x48u);
     o->state = 4;
     o->substate = 2;
 }
@@ -157,58 +181,57 @@ static void charge_when_player_near(unsigned slot, Object *o)
 /* @routine 07DB:622 ThrowUpward: throws an object upward at 3 pixels a frame, unless it is already rising slowly. */
 static void throw_upward(Object *o)
 {
-    if (o->vy_hi >= 0xFE)
+    if ((uint16_t)o->vy >= 0xFE00u)
         return;
-    o->vy_hi = 0xFD;
-    o->vy_lo = 0;
+    o->vy = (int16_t)0xFD00;
 }
 
-/* @routine 07DB:632 SoundEveryFourthFrameB: sound $22, on the first screen, on the frames when work_h's low two bits are zero. */
+/* @routine 07DB:632 SoundEveryFourthFrameB: sound $22, on the first screen, on the frames when BAT_TICKS's low two bits are zero. */
 static void sound_every_fourth_frame(unsigned slot, const Object *o)
 {
-    if ((o->work_h & 0x03u) == 0)
+    if ((BAT_TICKS(o) & 0x03u) == 0)
         object_sound_if_on_first_screen(0x22, slot);
 }
 
 /* @routine 07DB:5FD ClampSpeedXToTwo: keeps the X speed from passing 2 pixels a frame either way. */
 static void clamp_speed_x_to_two(Object *o)
 {
-    if (o->vx_hi & 0x80u) {
-        if (o->vx_hi >= 0xFE)
+    uint8_t whole = (uint8_t)((uint16_t)o->vx >> 8);
+
+    if (whole & 0x80u) {
+        if (whole >= 0xFE)
             return;
-        o->vx_hi = 0xFE;
+        o->vx = (int16_t)0xFE00;
     } else {
-        if (o->vx_hi < 2)
+        if (whole < 2)
             return;
-        o->vx_hi = 2;
+        o->vx = 0x0200;
     }
-    o->vx_lo = 0;
 }
 
 /*
  * @routine 07DB:4BE SpringAway07DB
- * WHAT IT DOES: Keeps the facing in work_k, picks a row from the distance to the player and takes its speeds, turns both back, halves
+ * WHAT IT DOES: Keeps the facing in BAT_FACING_KEPT, picks a row from the distance to the player and takes its speeds, turns both back, halves
  * them, waits $0C and goes to the next substate.
  * WAITS: no.
  */
 static void spring_away(unsigned slot, Object *o)
 {
-    o->work_k = o->facing_left;
-    o->work_i = (uint8_t)(object_player_distance_sum(slot, false) & 0x0Fu);
+    BAT_FACING_KEPT(o) = o->facing_left;
+    BAT_SPEED_ROW(o) = (uint8_t)(object_player_distance_sum(slot, false) & 0x0Fu);
     pick_speed_and_turn(slot, o);
     object_negate_velocity_x(slot);
     object_negate_velocity_y(slot);
-    halve(&o->vx_hi, &o->vx_lo);
-    halve(&o->vy_hi, &o->vy_lo);
-    o->work_d = 0x0C;
+    object_halve_velocity(o);
+    BAT_WAIT(o) = 0x0C;
     reset_animation(o);
     o->substate++;
 }
 
 /*
  * @routine 07DB:568 AnimateMoveThenSetUpNextStep
- * WHAT IT DOES: Animates the object facing the player (list 4), moves it, and counts work_d down; at zero it plays sound $8B (first
- * screen only), picks a speed and turn, sets work_j to $58 plus six bits of the player's distance sum, stops its animation and
+ * WHAT IT DOES: Animates the object facing the player (list 4), moves it, and counts BAT_WAIT down; at zero it plays sound $8B (first
+ * screen only), picks a speed and turn, sets BAT_RISE_TO to $58 plus six bits of the player's distance sum, stops its animation and
  * goes to the next substate.
  * WAITS: no.
  */
@@ -216,11 +239,11 @@ static void animate_move_then_set_up(unsigned slot, Object *o)
 {
     step_facing_player(slot, 4);
     object_apply_velocity(slot);
-    if (--o->work_d != 0)
+    if (--BAT_WAIT(o) != 0)
         return;
     object_sound_if_on_first_screen(SOUND_BURST, slot);
     pick_speed_and_turn(slot, o);
-    o->work_j = (uint8_t)((object_player_distance_sum(slot, false) & 0x3Fu) + 0x58u);
+    BAT_RISE_TO(o) = (uint8_t)((object_player_distance_sum(slot, false) & 0x3Fu) + 0x58u);
     reset_animation(o);
     o->substate++;
 }
@@ -228,33 +251,30 @@ static void animate_move_then_set_up(unsigned slot, Object *o)
 /*
  * @routine 07DB:592 ChaseAndRise07DB
  * WHAT IT DOES: Moves, accelerates toward the player (clamped to 2), and rises faster. While moving down, steps its list and shows
- * frame $4A when moving toward the player; once moving up, throws upward and sounds, and at the height in work_j goes to the
+ * frame $4A when moving toward the player; once moving up, throws upward and sounds, and at the height in BAT_RISE_TO goes to the
  * next substate.
  * WAITS: no.
  */
 static void chase_and_rise(unsigned slot, Object *o)
 {
     const uint8_t *pulls = stage4_a_bytes(S4A_PULLS);
-    unsigned side, sum;
+    unsigned side;
 
     object_apply_velocity(slot);
     side = object_side_of_player(slot) & 0x01u;
-    sum = (unsigned)o->vx_lo + pulls[side << 1];
-    o->vx_lo = (uint8_t)sum;
-    o->vx_hi = (uint8_t)(o->vx_hi + pulls[(side << 1) + 1u] + (sum > 0xFFu ? 1u : 0u));
+    o->vx = (int16_t)(o->vx + object_word(pulls[(side << 1) + 1u], pulls[side << 1]));
     clamp_speed_x_to_two(o);
-    o->vy_hi = (uint8_t)(o->vy_hi - (o->vy_lo < 0x10 ? 1u : 0u));
-    o->vy_lo = (uint8_t)(o->vy_lo - 0x10u);
-    if ((o->vy_hi & 0x80u) == 0) {
+    o->vy = (int16_t)(o->vy - 0x10);
+    if (o->vy >= 0) {
         step_facing_player(slot, 4);
-        if ((((o->vx_hi >> 7) ^ side) & 0x01u) != 0)
+        if ((((unsigned)(o->vx < 0) ^ side) & 0x01u) != 0)
             o->frame = 0x4A;
         return;
     }
     throw_upward(o);
     step_facing_player(slot, 4);
     sound_every_fourth_frame(slot, o);
-    if (o->y_hi != 0 || o->y_lo >= o->work_j)
+    if (object_px_y(o) >= 0x100 || object_y_low(o) >= BAT_RISE_TO(o))
         return;
     o->substate++;
 }
@@ -270,14 +290,13 @@ static void hover_near_top(unsigned slot, Object *o)
     step_facing_player(slot, 4);
     sound_every_fourth_frame(slot, o);
     object_apply_velocity(slot);
-    if (o->y_hi != 0)
+    if (object_px_y(o) >= 0x100)
         return;
-    if (o->y_lo >= 0x10) {
-        if (o->work_h & 0x01u)
+    if (object_y_low(o) >= 0x10) {
+        if (BAT_TICKS(o) & 0x01u)
             return;
-        halve(&o->vx_hi, &o->vx_lo);
-        halve(&o->vy_hi, &o->vy_lo);
-        if ((o->vy_hi | o->vy_lo) != 0 && (o->vy_hi & o->vy_lo) != 0xFF)
+        object_halve_velocity(o);
+        if (o->vy != 0 && o->vy != -1)
             return;
     }
     o->state = 5;
@@ -299,16 +318,15 @@ static void walk_on_random_beat(unsigned slot, Object *o)
     if (o->substate == 0) {
         unsigned y = (unsigned)(object_side_of_player(slot) & 0x01u) << 1;
 
-        o->vx_hi = speeds[y];
-        o->vx_lo = speeds[y + 1u];
-        o->work_d = stage4_a_bytes(S4A_WALK_TIMERS)[next_random(g.random) & 0x07u];
+        o->vx = (int16_t)object_word(speeds[y], speeds[y + 1u]);
+        BAT_WAIT(o) = stage4_a_bytes(S4A_WALK_TIMERS)[next_random(g.random) & 0x07u];
         reset_animation(o);
-        o->work_e++;
+        BAT_BEATS(o)++;
         o->substate++;
         return;
     }
     step_facing_player(slot, 2);
-    if (--o->work_d != 0) {
+    if (--BAT_WAIT(o) != 0) {
         object_apply_velocity_x(slot);
         return;
     }
@@ -318,19 +336,19 @@ static void walk_on_random_beat(unsigned slot, Object *o)
 
 /*
  * @routine 07DB:6CE WaitThenState2
- * WHAT IT DOES: A two-step wait: the first time (substate 0) it sets work_d to $1C and goes on; after that it animates facing the
+ * WHAT IT DOES: A two-step wait: the first time (substate 0) it sets BAT_WAIT to $1C and goes on; after that it animates facing the
  * player (list 2) and counts the wait down; at zero the object enters state 2.
  * WAITS: no.
  */
 static void wait_then_state_2(unsigned slot, Object *o)
 {
     if (o->substate == 0) {
-        o->work_d = 0x1C;
+        BAT_WAIT(o) = 0x1C;
         o->substate++;
         return;
     }
     step_facing_player(slot, 2);
-    if (--o->work_d == 0)
+    if (--BAT_WAIT(o) == 0)
         o->state = 2;
 }
 
@@ -347,7 +365,7 @@ static void become_9c_when_animation_ends(unsigned slot, Object *o)
  * @routine 07DB:2EB CountCheckThenByState07DB
  * @routine 07DB:384 LoadRecordFacingAndRandomFrame
  * @routine 07DB:4A4 BySubstate07DAB4A4
- * WHAT IT DOES: Counts work_h up, bursts when hit, and runs the handler of its state: 0 loads the record with the facing bit 0 of its
+ * WHAT IT DOES: Counts BAT_TICKS up, bursts when hit, and runs the handler of its state: 0 loads the record with the facing bit 0 of its
  * start argument and a random animation step; 1 charges when the player is near; 2 picks a state by the player's distance; 3 walks
  * on a random beat; 4 springs away, animates and moves, chases and rises, then hovers (by substate); 5 waits; 6 (hit) becomes
  * kind $9C when its animation ends.
@@ -357,7 +375,7 @@ void stage4_kind_20(unsigned slot)
 {
     Object *o = &g.objects[slot];
 
-    o->work_h++;
+    BAT_TICKS(o)++;
     burst_when_flagged_hit(slot, o);
     switch (o->state) {
     case 0:
@@ -391,8 +409,8 @@ void stage4_kind_20(unsigned slot)
  * @routine 07DB:73B OrbitStepBack
  * @routine 07DB:760 OrbitStepForward
  * @routine 07DB:785 ChangeToType9B
- * WHAT IT DOES: The piece the bat throws: counts work_e down to state 4 and runs the handler of its state: 0 loads the record, moves
- * and takes angle $40; 1 counts work_d out and goes on; 2 moves on a circle by the angle (radius 1.0), the angle turning back by
+ * WHAT IT DOES: The piece the bat throws: counts PIECE_LIFE down to state 4 and runs the handler of its state: 0 loads the record, moves
+ * and takes angle $40; 1 counts PIECE_WAIT out and goes on; 2 moves on a circle by the angle (radius 1.0), the angle turning back by
  * 4, and at $E0 takes $40 and goes on; 3 the same forward (at $A0, back a state); 4 becomes kind $9B.
  * WAITS: no.
  */
@@ -400,34 +418,34 @@ void stage4_kind_21(unsigned slot)
 {
     Object *o = &g.objects[slot];
 
-    if (--o->work_e == 0)
+    if (--PIECE_LIFE(o) == 0)
         o->state = 4;
     switch (o->state) {
     case 0:
         object_load_record(slot);
         object_apply_velocity(slot);
-        o->work_f = 0x40;
+        PIECE_ANGLE(o) = 0x40;
         break;
     case 1:
-        if (--o->work_d == 0)
+        if (--PIECE_WAIT(o) == 0)
             o->state++;
         break;
     case 2:
-        object_set_velocity_from_angle(o, o->work_f, 0x0100);
+        object_set_velocity_from_angle(o, PIECE_ANGLE(o), 0x0100);
         object_apply_velocity(slot);
-        o->work_f = (uint8_t)(o->work_f - 4u);
-        if (o->work_f != 0xE0)
+        PIECE_ANGLE(o) = (uint8_t)(PIECE_ANGLE(o) - 4u);
+        if (PIECE_ANGLE(o) != 0xE0)
             break;
-        o->work_f = 0x40;
+        PIECE_ANGLE(o) = 0x40;
         o->state++;
         break;
     case 3:
-        object_set_velocity_from_angle(o, o->work_f, 0x0100);
+        object_set_velocity_from_angle(o, PIECE_ANGLE(o), 0x0100);
         object_apply_velocity(slot);
-        o->work_f = (uint8_t)(o->work_f + 4u);
-        if (o->work_f != 0xA0)
+        PIECE_ANGLE(o) = (uint8_t)(PIECE_ANGLE(o) + 4u);
+        if (PIECE_ANGLE(o) != 0xA0)
             break;
-        o->work_f = 0x40;
+        PIECE_ANGLE(o) = 0x40;
         o->state--;
         break;
     case 4:
@@ -441,28 +459,28 @@ void stage4_kind_21(unsigned slot)
 /*
  * @routine 07DB:7F1 WalkWhileFrameChanges
  * WHAT IT DOES: Animates the object facing the player (always) and, on the frames where the picture changed, gives it an X speed
- * high byte from a table by work_e and moves it along X.
+ * high byte from a table by WALKER_WAY and moves it along X.
  * WAITS: no.
  */
 static void walk_while_frame_changes(unsigned slot, Object *o)
 {
     if (step_facing_player_always(slot, 0) != FRAME_CHANGED)
         return;
-    o->vx_hi = stage4_a_bytes(S4A_WALK_X)[o->work_e];
+    object_set_vx_high(o, stage4_a_bytes(S4A_WALK_X)[WALKER_WAY(o)]);
     object_apply_velocity_x(slot);
 }
 
 /*
  * @routine 07DC:078 CheckGroundAhead07DB
  * WHAT IT DOES: Without solid ground ahead and below (the three columns of the floor probe must all say floor), goes to state 5
- * with its animation restarted; otherwise counts work_d down to state 4 (the animation stopped).
+ * with its animation restarted; otherwise counts WALKER_WAIT down to state 4 (the animation stopped).
  * WAITS: no.
  */
 static void check_ground_ahead(unsigned slot, Object *o)
 {
     object_probe_terrain(PROBE_FLOOR | PROBE_FLOOR_PUSH, slot, HEIGHT_PROBE, PROBE_LOOK_PLAIN);
     if ((g.tile_hit[0] & g.tile_hit[1] & g.tile_hit[2] & 0x01u) != 0) {
-        if (--o->work_d == 0) {
+        if (--WALKER_WAIT(o) == 0) {
             reset_animation(o);
             o->state = 4;
         }
@@ -502,7 +520,7 @@ void stage4_kind_22(unsigned slot)
     switch (o->state) {
     case 0:
         object_load_record(slot);
-        o->work_d = 0x50;
+        WALKER_WAIT(o) = 0x50;
         break;
     case 1:
         if (g.objects[0x54].frame == 0x04)
@@ -512,14 +530,14 @@ void stage4_kind_22(unsigned slot)
         break;
     case 2:
         walk_while_frame_changes(slot, o);
-        o->work_e = o->facing_left;
+        WALKER_WAY(o) = o->facing_left;
         if (object_distance_x(slot).distance < 0x4C)
             o->state = 3;
         check_ground_ahead(slot, o);
         break;
     case 3:
         walk_while_frame_changes(slot, o);
-        o->work_e = (uint8_t)(o->facing_left ^ 0x01u);
+        WALKER_WAY(o) = (uint8_t)(o->facing_left ^ 0x01u);
         if (object_distance_x(slot).distance >= 0x6C)
             o->state = 2;
         check_ground_ahead(slot, o);
@@ -529,8 +547,8 @@ void stage4_kind_22(unsigned slot)
         case FRAME_LIST_ENDED:
             reset_animation(o);
             o->state = 3;
-            o->work_f++;
-            o->work_d = stage4_a_bytes(S4A_FIRE_TIMERS)[o->work_f & 0x03u];
+            WALKER_SHOTS(o)++;
+            WALKER_WAIT(o) = stage4_a_bytes(S4A_FIRE_TIMERS)[WALKER_SHOTS(o) & 0x03u];
             break;
         case FRAME_CHANGED:
             if (o->frame != 0x32)
@@ -547,10 +565,8 @@ void stage4_kind_22(unsigned slot)
         case 0:
             if (step_facing_player_always(slot, 4) != FRAME_LIST_ENDED)
                 break;
-            o->vx_hi = stage4_a_bytes(S4A_HOP_SPEEDS)[o->work_e];
-            o->vy_hi = 0xFD;
-            o->vx_lo = 0;
-            o->vy_lo = 0;
+            o->vx = (int16_t)object_word(stage4_a_bytes(S4A_HOP_SPEEDS)[WALKER_WAY(o)], 0);
+            o->vy = (int16_t)0xFD00;
             reset_animation(o);
             o->substate++;
             break;
@@ -579,12 +595,10 @@ void stage4_kind_22(unsigned slot)
             object_start_at_place(0x24, slot, (unsigned)found);
             p = &g.objects[found];
             p->facing_left = o->facing_left;
-            p->work_d = row[0];
-            p->work_e = row[1];
-            p->vx_hi = row[2];
-            p->vx_lo = row[3];
-            p->vy_hi = row[4];
-            p->vy_lo = row[5];
+            OBJECT_OWN(Faller, p)->list = row[0];
+            OBJECT_OWN(Faller, p)->wait = row[1];
+            p->vx = (int16_t)object_word(row[2], row[3]);
+            p->vy = (int16_t)object_word(row[4], row[5]);
         }
         object_clear(slot);
         break;

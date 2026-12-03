@@ -7,6 +7,19 @@
 #define RONDO_STAGE4_S2_H
 
 #include "object/object.h"
+#include "object/stage4.h"
+
+/* Kind $26, the shot the thrower (kind $25, stage4_s2_b.c) starts and the shot's own code (stage4_s2_c.c) runs; and kinds $2A and
+   $2B, the boss's parts (stage4_s2_c.c), and the swing kind $2B's state 2 runs (stage4_s2_d.c): their own state. */
+typedef OBJECT_OWN_VIEW {
+    uint8_t angle;                      /* the parts: the angle of their circle or swing (kind $2B: $80 once the water has flickered) */
+    uint8_t second;                     /* the shot: which it is, 0 to 2 (the thrower's substate less one): picks its speeds; 2 hops;
+                                           the parts: frames they wait or flicker the water, counted down */
+} Stage4Part;
+OBJECT_OWN_FITS(Stage4Part);
+#define SHOT_NUMBER(o) (OBJECT_OWN(Stage4Part, o)->second)
+#define PART_ANGLE(o) (OBJECT_OWN(Stage4Part, o)->angle)
+#define PART_WAIT(o) (OBJECT_OWN(Stage4Part, o)->second)
 
 void stage4_kind_23(unsigned slot);     /* @routine 07DC:1E6 StartLobTowardPlayer */
 void stage4_kind_24(unsigned slot);     /* @routine 07DC:250 FallAnimatedThenBecomeKind9B */

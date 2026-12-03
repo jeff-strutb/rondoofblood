@@ -67,24 +67,22 @@ void after_play_list_once(unsigned scene, unsigned object)
 /*
  * @routine 267B:6B7 Scene58Slide
  * @routine 2703:5D2 Scene5ASlide
- * WHAT IT DOES: Takes the speeds its start argument names, then moves for work_d frames and moves on a state.
+ * WHAT IT DOES: Takes the speeds its start argument names, then moves for SCENE_TIMER frames and moves on a state.
  */
 void after_slide(unsigned scene, unsigned object)
 {
     Object *o = &g.objects[object];
 
     if (o->state == 0) {
-        o->vx_lo = scene_after_slide_speed(scene, 0, o->start_arg);
-        o->vx_hi = scene_after_slide_speed(scene, 1, o->start_arg);
-        o->vy_lo = scene_after_slide_speed(scene, 2, o->start_arg);
-        o->vy_hi = scene_after_slide_speed(scene, 3, o->start_arg);
+        o->vx = (int16_t)(scene_after_slide_speed(scene, 0, o->start_arg) | scene_after_slide_speed(scene, 1, o->start_arg) << 8);
+        o->vy = (int16_t)(scene_after_slide_speed(scene, 2, o->start_arg) | scene_after_slide_speed(scene, 3, o->start_arg) << 8);
         o->state++;
         return;
     }
     if (o->state != SLIDE_RUNNING)
         return;
     object_apply_velocity(object);
-    if (--o->work_d == 0)
+    if (--SCENE_TIMER(o) == 0)
         o->state++;
 }
 
@@ -93,12 +91,12 @@ void after_slide(unsigned scene, unsigned object)
  * @routine 2703:5B3 Scene5ASlideThenList
  * @routine 267B:713 Scene58FrameList
  * @routine 2703:62E Scene5AFrameList
- * WHAT IT DOES: The slide, then the object steps along the frame list work_e names (in every state).
+ * WHAT IT DOES: The slide, then the object steps along the frame list AFTER_LIST names (in every state).
  */
 void after_slide_then_list(unsigned scene, unsigned object)
 {
     after_slide(scene, object);
-    (void)object_step_frames(object, scene_after_frame_list(scene, g.objects[object].work_e));
+    (void)object_step_frames(object, scene_after_frame_list(scene, AFTER_LIST(&g.objects[object])));
 }
 
 /*
@@ -113,17 +111,17 @@ void after_cycle_lists(unsigned object, unsigned delay, unsigned limit)
 
     if (o->state == 0) {
         o->state++;
-        o->work_e = LIST_FIRST;
-        o->work_d = (uint8_t)delay;
+        AFTER_LIST(o) = LIST_FIRST;
+        SCENE_TIMER(o) = (uint8_t)delay;
         return;
     }
-    if (--o->work_d != 0)
+    if (--SCENE_TIMER(o) != 0)
         return;
-    o->work_e++;
-    if (o->work_e == limit)
-        o->work_e = LIST_FIRST;
-    list_channel_start(LIST_CHANNEL, LIST_KIND, o->work_e);
-    o->work_d = (uint8_t)delay;
+    AFTER_LIST(o)++;
+    if (AFTER_LIST(o) == limit)
+        AFTER_LIST(o) = LIST_FIRST;
+    list_channel_start(LIST_CHANNEL, LIST_KIND, AFTER_LIST(o));
+    SCENE_TIMER(o) = (uint8_t)delay;
 }
 
 /*
@@ -140,17 +138,17 @@ void after_shake(unsigned scene, unsigned object)
     if ((g.frame_tick & SHAKE_TICK_MASK) != 0)
         return;
     index = (g.frame_tick & SHAKE_INDEX_MASK) >> SHAKE_INDEX_SHIFT;
-    g.scroll_x_hi[0] = scene_after_shake(scene, 0, index);
-    g.scroll_y_hi[0] = scene_after_shake(scene, 1, index);
+    g.scroll_x[0] = scroll_with_high(g.scroll_x[0], scene_after_shake(scene, 0, index));
+    g.scroll_y[0] = scroll_with_high(g.scroll_y[0], scene_after_shake(scene, 1, index));
 }
 
 /*
  * @routine 267B:28B Scene58SpawnCycleA
  * @routine 267B:476 Scene58SpawnCycleB
  * @routine 2703:391 Scene5ASpawnCycle
- * WHAT IT DOES: Spawns the staff text in a cycle of six slots: each time its wait (work_e) runs out, the next slot (work_f
- * from 1 to 5 and then 0) is emptied and started as kind 1 at Y $170 with start argument work_f and, as its work_d, the
- * line the step table gives for this object's step (work_d); the step goes on, and the table's wait for it is the next
+ * WHAT IT DOES: Spawns the staff text in a cycle of six slots: each time its wait (CYCLE_WAIT) runs out, the next slot (CYCLE_PHASE
+ * from 1 to 5 and then 0) is emptied and started as kind 1 at Y $170 with start argument CYCLE_PHASE and, as its TEXT_LINE, the
+ * line the step table gives for this object's step (CYCLE_STEP); the step goes on, and the table's wait for it is the next
  * wait, or 0 to clear this object.
  */
 void after_spawn_cycle(unsigned scene, AfterCycle cycle, unsigned object)
@@ -159,30 +157,29 @@ void after_spawn_cycle(unsigned scene, AfterCycle cycle, unsigned object)
     unsigned phase, slot, wait;
 
     if (o->state == 0) {
-        o->work_e++;
+        CYCLE_WAIT(o)++;
         o->state++;
         return;
     }
-    if (--o->work_e != 0)
+    if (--CYCLE_WAIT(o) != 0)
         return;
-    o->work_f++;
-    if (o->work_f == CYCLE_SLOTS)
-        o->work_f = 0;
-    phase = o->work_f;
+    CYCLE_PHASE(o)++;
+    if (CYCLE_PHASE(o) == CYCLE_SLOTS)
+        CYCLE_PHASE(o) = 0;
+    phase = CYCLE_PHASE(o);
     slot = scene_after_cycle_slot(scene, cycle, phase);
     object_clear(slot);
-    g.objects[slot].work_d = scene_after_cycle_step(scene, cycle, o->work_d, 1);
-    g.objects[slot].start_arg = o->work_f;
+    TEXT_LINE(&g.objects[slot]) = scene_after_cycle_step(scene, cycle, CYCLE_STEP(o), 1);
+    g.objects[slot].start_arg = CYCLE_PHASE(o);
     g.objects[slot].kind = CYCLE_SPAWN_KIND;
-    g.objects[slot].y_hi = CYCLE_SPAWN_Y_HIGH;
-    g.objects[slot].y_lo = CYCLE_SPAWN_Y_LOW;
-    o->work_d++;
-    wait = scene_after_cycle_step(scene, cycle, o->work_d, 0);
+    object_set_px_y(&g.objects[slot], (uint16_t)(CYCLE_SPAWN_Y_HIGH << 8 | CYCLE_SPAWN_Y_LOW));     /* a cleared object */
+    CYCLE_STEP(o)++;
+    wait = scene_after_cycle_step(scene, cycle, CYCLE_STEP(o), 0);
     if (wait == 0) {
         object_clear(object);
         return;
     }
-    o->work_e = (uint8_t)wait;
+    CYCLE_WAIT(o) = (uint8_t)wait;
 }
 
 /*
@@ -200,15 +197,13 @@ void after_swing(unsigned object, const uint8_t lo[6], const uint8_t hi[6])
     bool past;
 
     if (o->state >= SWING_STATES) {
-        swung->vx_lo = lo[SWING_STATES];
-        swung->vx_hi = hi[SWING_STATES];
+        swung->vx = (int16_t)(hi[SWING_STATES] << 8 | lo[SWING_STATES]);
         object_apply_velocity_x(SWING_OBJECT);
         return;
     }
-    swung->vx_lo = lo[o->state];
-    swung->vx_hi = hi[o->state];
+    swung->vx = (int16_t)(hi[o->state] << 8 | lo[o->state]);
     object_apply_velocity_x(SWING_OBJECT);
-    past = swung->x_lo >= (odd ? SWING_SECOND_TURN : SWING_FIRST_TURN);
+    past = object_x_low(swung) >= (odd ? SWING_SECOND_TURN : SWING_FIRST_TURN);
     if (odd ? past : !past)
         o->state++;
 }
@@ -216,12 +211,12 @@ void after_swing(unsigned object, const uint8_t lo[6], const uint8_t hi[6])
 /*
  * @routine 267B:389 Scene58LoadPatterns
  * @routine 2703:2A4 Scene5ALoadPatterns
- * WHAT IT DOES: Copies the five rows of patterns the scene's data bank holds into video memory, one after the other from the
+ * WHAT IT DOES: Copies the five rows of patterns the scene's data bank holds into the pattern store, one after the other from the
  * patterns' place, then clears itself.
  */
 void after_load_patterns(unsigned object)
 {
-    unsigned at = scene_after_pattern_destination();
+    TileWord at = scene_after_pattern_destination();
 
     for (unsigned row = 0; row < AFTER_PATTERN_ROWS; row++) {
         const uint8_t *bytes = scene_after_pattern_row(row);
@@ -231,8 +226,8 @@ void after_load_patterns(unsigned object)
             continue;
         for (unsigned i = 0; i < PATTERN_WORDS; i++)
             words[i] = (uint16_t)(bytes[2 * i] | bytes[2 * i + 1] << 8);
-        vram_write((uint16_t)at, words, PATTERN_WORDS);
-        at += PATTERN_WORDS;
+        tile_words_put(at.tile, at.word, words, PATTERN_WORDS);
+        at.word += PATTERN_WORDS;
     }
     object_clear(object);
 }
@@ -264,9 +259,8 @@ static bool spawn_sparkle(unsigned scene, unsigned base)
 
     if (s->kind != 0)
         return false;
-    s->x_lo = next_random(g.random);
-    s->y_lo = next_random(g.random) & SPARKLE_Y_MASK;
-    s->y_hi = SPARKLE_Y_HIGH;
+    object_set_x_low(s, next_random(g.random));     /* the slot is empty: the screen byte stays as it was */
+    object_set_px_y(s, (uint16_t)(SPARKLE_Y_HIGH << 8 | (next_random(g.random) & SPARKLE_Y_MASK)));
     frame = next_random(g.random) & SPARKLE_FRAME_MASK;
     if (frame == 0)
         frame++;
@@ -287,15 +281,15 @@ void after_sparkles(unsigned scene, unsigned base, unsigned object)
 
     if (o->state == 0) {
         o->state++;
-        o->work_d = SPARKLE_WAIT;
+        SCENE_TIMER(o) = SPARKLE_WAIT;
         return;
     }
-    if (--o->work_d != 0)
+    if (--SCENE_TIMER(o) != 0)
         return;
     if (spawn_sparkle(scene, base))
-        o->work_d = SPARKLE_WAIT;
+        SCENE_TIMER(o) = SPARKLE_WAIT;
     else
-        o->work_d++;
+        SCENE_TIMER(o)++;
 }
 
 /*
@@ -306,12 +300,10 @@ void after_sparkles(unsigned scene, unsigned base, unsigned object)
 void after_sparkle_fall(unsigned object)
 {
     Object *o = &g.objects[object];
-    unsigned total = SPARKLE_GRAVITY + o->vy_lo;
 
-    o->vy_lo = (uint8_t)total;
-    o->vy_hi = (uint8_t)(o->vy_hi + (total > 0xFF ? 1 : 0));
+    o->vy = (int16_t)(o->vy + SPARKLE_GRAVITY);
     object_apply_velocity_y(object);
-    if (o->y_hi != 0 && (o->y_hi & 0x80) == 0)
+    if (object_y_screen(o) != 0 && (object_y_screen(o) & 0x80) == 0)
         object_clear(object);
 }
 
@@ -331,12 +323,10 @@ void after_scroll_layers(unsigned scene, unsigned raster, unsigned end, unsigned
         return;
     }
     for (unsigned layer = LAYER_FIRST; layer < end; layer++) {
-        unsigned total = scene_after_layer_speed(scene, 0, layer) + g.scroll_x_frac[layer];
+        uint32_t speed = (uint32_t)scene_after_layer_speed(scene, 0, layer) |
+                         (uint32_t)scene_after_layer_speed(scene, 1, layer) << 8 |
+                         (uint32_t)scene_after_layer_speed(scene, 2, layer) << 16;
 
-        g.scroll_x_frac[layer] = (uint8_t)total;
-        total = scene_after_layer_speed(scene, 1, layer) + g.scroll_x_lo[layer] + (total > 0xFF ? 1 : 0);
-        g.scroll_x_lo[layer] = (uint8_t)total;
-        total = scene_after_layer_speed(scene, 2, layer) + g.scroll_x_hi[layer] + (total > 0xFF ? 1 : 0);
-        g.scroll_x_hi[layer] = (uint8_t)total;
+        g.scroll_x[layer] = (g.scroll_x[layer] + speed) & OBJ_POS_MASK;
     }
 }

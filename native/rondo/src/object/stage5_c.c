@@ -2,10 +2,8 @@
  * stage5_c.c: zStage 5's flames (kinds $2F and $36), the two-part boss's head (kind $38) and the handlers of states 0 to 9 of
  * the pale enemy (kind $2E, object/stage5_b2.c): the record's stage05_objects_c.c, runs C8EB to D082.
  *
- * The pale enemy's own bytes: work_d none, work_e the angle it flies at, work_f and work_g its speed (high and low byte) while it
- * curves, work_h which row of the aim tables comes next, work_i the count the dying one sparks at, work_j the count to the next
- * turn, work_k a wait, work_l the slot of the object that holds it. A flame's work_d is its number in the volley. The head's
- * work_i counts frames and work_j says its body has been let go.
+ * The pale enemy's own bytes are named in object/stage5_views.h. A flame's number in the volley and the head's two bytes are named
+ * below.
  */
 #include "audio/audio.h"
 #include "data/stage5_c_tables.h"
@@ -13,6 +11,7 @@
 #include "object/object.h"
 #include "object/stage5_b2.h"
 #include "object/stage5_c.h"
+#include "object/stage5_views.h"
 
 /* the pale enemy */
 #define PALE_ATTRIBUTE 0x8Du            /* the colour it is drawn in while it sleeps */
@@ -72,12 +71,24 @@
 #define SPARK_ROWS 8u
 
 /* the flames */
+typedef OBJECT_OWN_VIEW { uint8_t number; /* its number in the volley (0 to 6) */ } VolleyFlame;
+OBJECT_OWN_FITS(VolleyFlame);
+#define FLAME_NUMBER(o) (OBJECT_OWN(VolleyFlame, o)->number)
+#define PAGE 0x100u                     /* a pixel position of this or more is off the first screen */
 #define BURST_BOX_ROWS 5u               /* the burst's last box row (the frames from $70; a later frame keeps the last) */
 #define BURST_FIRST_FRAME 0x70u
 #define FLAME_RISE 0xE8u                /* the Y speed (high byte) of its first step, upward */
 #define FLAME_SPEED 0x0140u
 
 /* the head */
+typedef OBJECT_OWN_VIEW {
+    uint8_t unused[OWN_3670];
+    uint8_t frames;                     /* frames it has run */
+    uint8_t body_released;              /* 1 once its body has been let go */
+} BossHead;
+OBJECT_OWN_FITS(BossHead);
+#define HEAD_FRAMES(o) (OBJECT_OWN(BossHead, o)->frames)
+#define HEAD_BODY_RELEASED(o) (OBJECT_OWN(BossHead, o)->body_released)
 #define HEAD_LAST_BOX_ROW 0x22u         /* its box rows are for the frames 1 to $23 */
 #define HEAD_BOX_WIDEN 0x08u
 #define HEAD_STATE_DEAD_END 5u          /* from this state a hit does not send it to state 5 again */
@@ -99,12 +110,12 @@ static uint8_t random_byte(void)
 
 static uint16_t place_x(const Object *o)
 {
-    return (uint16_t)(o->x_hi << 8 | o->x_lo);
+    return object_px_x(o);
 }
 
 static uint16_t place_y(const Object *o)
 {
-    return (uint16_t)(o->y_hi << 8 | o->y_lo);
+    return object_px_y(o);
 }
 
 /* @routine 0046:02D AngleToPlayer: the angle from the object to the player (slot 0). */
@@ -159,7 +170,7 @@ void stage5_step_then_next(unsigned slot)
 
     if (object_step_frames(slot, stage5_c_list(STAGE5_C_LIST_WAKE)) != FRAME_LIST_ENDED)
         return;
-    o->work_j = FIRST_TURN_COUNT;
+    PALE_TURN_COUNT(o) = FIRST_TURN_COUNT;
     o->state++;
 }
 
@@ -193,13 +204,13 @@ void stage5_choose_by_distance(unsigned slot)
  */
 static void count_to_turn(Object *o)
 {
-    if (--o->work_k == 0) {
+    if (--PALE_WAIT(o) == 0) {
         o->state = STATE_WAIT;
         return;
     }
-    if (--o->work_j != 0)
+    if (--PALE_TURN_COUNT(o) != 0)
         return;
-    o->work_j = stage5_c_turn_count((uint8_t)(random_byte() & TURN_PICK_MASK));
+    PALE_TURN_COUNT(o) = stage5_c_turn_count((uint8_t)(random_byte() & TURN_PICK_MASK));
     restart_animation(o);
     o->state = STATE_TURN;
     o->substate = 0;
@@ -229,30 +240,27 @@ void stage5_pick_wait_then_move(unsigned slot)
         step_waiting(slot);
         return;
     }
-    o->work_k = stage5_c_wait((uint8_t)(random_byte() & WAIT_PICK_MASK));
+    PALE_WAIT(o) = stage5_c_wait((uint8_t)(random_byte() & WAIT_PICK_MASK));
     restart_animation(o);
     o->substate++;
 }
 
 /*
  * @routine 093E:219 CurveSlowing093E
- * WHAT IT DOES: Steps its curve list and moves at its angle at the speed in work_f and work_g, which falls by 8 a frame until
+ * WHAT IT DOES: Steps its curve list and moves at its angle at its curve speed, which falls by 8 a frame until
  * it is nothing; then counts.
  * WAITS: no.
  */
 static void curve_slowing(unsigned slot)
 {
     Object *o = &g.objects[slot];
-    uint16_t speed = (uint16_t)(o->work_f << 8 | o->work_g);
+    uint16_t speed = object_pale_speed(o);
 
     (void)object_step_frames(slot, stage5_c_list(STAGE5_C_LIST_CURVE));
-    object_set_velocity_from_angle(o, o->work_e, speed);
+    object_set_velocity_from_angle(o, PALE_ANGLE(o), speed);
     object_apply_velocity(slot);
-    if (speed != 0) {
-        speed = (uint16_t)(speed - CURVE_SLOWING);
-        o->work_f = (uint8_t)(speed >> 8);
-        o->work_g = (uint8_t)speed;
-    }
+    if (speed != 0)
+        object_set_pale_speed(o, (uint16_t)(speed - CURVE_SLOWING));
     count_to_turn(o);
 }
 
@@ -271,12 +279,11 @@ void stage5_aim_near_player(unsigned slot)
         curve_slowing(slot);
         return;
     }
-    row = (uint8_t)(o->work_h & AIM_ROW_MASK);
-    o->work_e = (uint8_t)(angle_to_player(o) + stage5_c_aim_offset(row));
-    o->work_k = stage5_c_aim_wait(row);
-    o->work_f = (uint8_t)(CURVE_SPEED >> 8);
-    o->work_g = (uint8_t)CURVE_SPEED;
-    o->work_h++;
+    row = (uint8_t)(PALE_AIM_ROW(o) & AIM_ROW_MASK);
+    PALE_ANGLE(o) = (uint8_t)(angle_to_player(o) + stage5_c_aim_offset(row));
+    PALE_WAIT(o) = stage5_c_aim_wait(row);
+    object_set_pale_speed(o, CURVE_SPEED);
+    PALE_AIM_ROW(o)++;
     o->substate++;
 }
 
@@ -291,7 +298,7 @@ static void drift_until_wait(unsigned slot)
 
     (void)object_step_frames(slot, stage5_c_list(STAGE5_C_LIST_CURVE));
     object_apply_velocity(slot);
-    if (--o->work_k == 0)
+    if (--PALE_WAIT(o) == 0)
         o->state = STATE_WAIT;
 }
 
@@ -305,25 +312,20 @@ void stage5_drift_to_player(unsigned slot)
 {
     Object *o = &g.objects[slot];
     uint8_t side;
-    uint16_t speed;
 
     if (o->substate != 0) {
         drift_until_wait(slot);
         return;
     }
-    o->vx_hi = o->vx_lo = o->vy_hi = o->vy_lo = 0;
-    if (object_distance_x(slot).distance >= DRIFT_RANGE) {
-        speed = stage5_c_drift_speed(object_side_of_player(slot) & SIDE_LEFT);
-        o->vx_hi = (uint8_t)(speed >> 8);
-        o->vx_lo = (uint8_t)speed;
-    }
+    o->vx = 0;
+    o->vy = 0;
+    if (object_distance_x(slot).distance >= DRIFT_RANGE)
+        o->vx = (int16_t)stage5_c_drift_speed(object_side_of_player(slot) & SIDE_LEFT);
     if (object_distance_y(slot).distance >= DRIFT_RANGE) {
         side = (uint8_t)(object_side_of_player(slot) & SIDE_ABOVE);
-        speed = stage5_c_drift_speed((unsigned)side >> SIDE_ABOVE_TO_WORD);
-        o->vy_hi = (uint8_t)(speed >> 8);
-        o->vy_lo = (uint8_t)speed;
+        o->vy = (int16_t)stage5_c_drift_speed((unsigned)side >> SIDE_ABOVE_TO_WORD);
     }
-    o->work_k = DRIFT_WAIT;
+    PALE_WAIT(o) = DRIFT_WAIT;
     o->substate++;
 }
 
@@ -373,10 +375,7 @@ static void choose_attack(unsigned slot)
  */
 static void dash_by_facing(Object *o)
 {
-    uint16_t speed = stage5_c_dash_speed(o->facing_left);
-
-    o->vx_hi = (uint8_t)(speed >> 8);
-    o->vx_lo = (uint8_t)speed;
+    o->vx = (int16_t)stage5_c_dash_speed(o->facing_left);
     o->substate++;
 }
 
@@ -396,7 +395,7 @@ static void dash_then_aim(unsigned slot)
     object_set_velocity_from_angle(o, angle_to_player(o), DASH_AIM_SPEED);
     o->facing_left = (uint8_t)(object_side_of_player(slot) & SIDE_LEFT);
     restart_animation(o);
-    o->work_k = DASH_WAIT;
+    PALE_WAIT(o) = DASH_WAIT;
     o->substate++;
 }
 
@@ -411,7 +410,7 @@ static void fly_then_state_4(unsigned slot)
 
     (void)object_step_frames(slot, stage5_c_list(STAGE5_C_LIST_FLY_TO_STATE_4));
     object_apply_velocity(slot);
-    if (--o->work_k != 0)
+    if (--PALE_WAIT(o) != 0)
         return;
     restart_animation(o);
     o->state = STATE_ATTACK_FLY;
@@ -433,7 +432,7 @@ static void aim_beside_player(unsigned slot)
     angle = angle_between_offset(place_x(o), place_y(o), place_x(player), place_y(player),
                                  stage5_c_beside_offset(o->facing_left), 0);
     object_set_velocity_from_angle(o, angle, BESIDE_SPEED);
-    o->work_k = BESIDE_WAIT;
+    PALE_WAIT(o) = BESIDE_WAIT;
     o->substate++;
 }
 
@@ -450,7 +449,7 @@ static void fly_at_point(unsigned slot)
     (void)object_step_frames(slot, stage5_c_list(STAGE5_C_LIST_FLY_AT_POINT));
     object_apply_velocity(slot);
     o->facing_left = (uint8_t)(object_side_of_player(slot) & SIDE_LEFT);
-    if (--o->work_k == 0) {
+    if (--PALE_WAIT(o) == 0) {
         restart_state_3(o);
         return;
     }
@@ -516,7 +515,7 @@ static void fly_until_edge(unsigned slot)
 
     object_apply_velocity(slot);
     if (object_step_frames(slot, stage5_c_list(STAGE5_C_LIST_FLY_TO_EDGE)) != FRAME_LIST_ENDED
-        && o->x_lo < EDGE_FAR && o->x_lo >= EDGE_NEAR)
+        && object_x_low(o) < EDGE_FAR && object_x_low(o) >= EDGE_NEAR)
         return;
     restart_animation(o);
     o->substate++;
@@ -540,7 +539,7 @@ static void start_seven_flames(unsigned slot)
             return;
         object_start_at_place(KIND_FLAME, slot, (unsigned)to);
         g.objects[to].facing_left = g.objects[slot].facing_left;
-        g.objects[to].work_d = (uint8_t)number;
+        FLAME_NUMBER(&g.objects[to]) = (uint8_t)number;
     }
 }
 
@@ -592,7 +591,7 @@ void stage5_state7_by_substate(unsigned slot)
 
 /*
  * @routine 093E:583 LungeFromHolder093E
- * WHAT IT DOES: Flies from the place of the hit box of the object that holds it (work_l; its box's X offset, turned round when
+ * WHAT IT DOES: Flies from the place of the hit box of the object that holds it (its held slot; its box's X offset, turned round when
  * that object faces left, added to its X as a plain byte) at speed $0400, along the angle to that place turned by one of two
  * angles at random, with a wait of $14.
  * WAITS: no.
@@ -600,7 +599,7 @@ void stage5_state7_by_substate(unsigned slot)
 static void lunge_from_holder(unsigned slot)
 {
     Object *o = &g.objects[slot];
-    const Object *holder = &g.objects[o->work_l];
+    const Object *holder = &g.objects[PALE_HELD_SLOT(o)];
     uint8_t offset = holder->hitbox_dx;
     uint8_t angle;
 
@@ -609,7 +608,7 @@ static void lunge_from_holder(unsigned slot)
     angle = angle_between(place_x(o), place_y(o), (uint16_t)(place_x(holder) + offset), place_y(holder));
     angle = (uint8_t)(angle + stage5_c_lunge_turn(random_byte() & LUNGE_PICK_MASK));
     object_set_velocity_from_angle(o, angle, LUNGE_SPEED);
-    o->work_k = LUNGE_WAIT;
+    PALE_WAIT(o) = LUNGE_WAIT;
     o->substate++;
 }
 
@@ -624,9 +623,9 @@ static void lunge_away(unsigned slot)
 
     (void)object_step_frames(slot, stage5_c_list(STAGE5_C_LIST_LUNGE_AWAY));
     object_apply_velocity(slot);
-    if (--o->work_k != 0)
+    if (--PALE_WAIT(o) != 0)
         return;
-    o->work_k = LUNGE_WAIT;
+    PALE_WAIT(o) = LUNGE_WAIT;
     o->substate++;
 }
 
@@ -637,7 +636,7 @@ static void lunge_away(unsigned slot)
  */
 static void count_then_state_3(Object *o)
 {
-    if (--o->work_k != 0)
+    if (--PALE_WAIT(o) != 0)
         return;
     restart_animation(o);
     o->state = STATE_WAIT;
@@ -674,18 +673,18 @@ void stage5_die_with_sparks(unsigned slot)
 
     if (o->substate == 0) {
         o->frame = DYING_FRAME;
-        o->work_i = DYING_COUNT;
+        PALE_SPARK_COUNT(o) = DYING_COUNT;
         o->substate++;
         return;
     }
     object_apply_gravity_unlimited(slot);
     object_apply_velocity_y(slot);
-    if (--o->work_i == 0) {
+    if (--PALE_SPARK_COUNT(o) == 0) {
         object_clear(slot);
         return;
     }
     for (row = 0; row < SPARK_ROWS; row++) {
-        if (o->work_i == stage5_c_spark_time((uint8_t)row)) {
+        if (PALE_SPARK_COUNT(o) == stage5_c_spark_time((uint8_t)row)) {
             stage5_spark_of_row(slot, row);
             return;
         }
@@ -733,7 +732,7 @@ static void fly_flame(unsigned slot)
     Object *o = &g.objects[slot];
 
     (void)object_step_frames(slot, stage5_c_list(STAGE5_C_LIST_FLAME_FLY));
-    if ((o->x_hi | o->y_hi) != 0) {
+    if ((object_px_x(o) | object_px_y(o)) >= PAGE) {
         object_clear(slot);
         return;
     }
@@ -756,10 +755,10 @@ void stage5_kind_36(unsigned slot)
         return;
     }
     (void)object_load_record(slot);
-    o->vx_hi = stage5_c_flame_launch_speed(o->facing_left);
-    o->vy_hi = FLAME_RISE;
+    object_set_vx_high(o, stage5_c_flame_launch_speed(o->facing_left));       /* the fractions stay as the record gave them */
+    object_set_vy_high(o, FLAME_RISE);
     object_apply_velocity(slot);
-    angle = (uint8_t)(stage5_c_flame_launch_angle(o->facing_left) + stage5_c_flame_spread(o->work_d));
+    angle = (uint8_t)(stage5_c_flame_launch_angle(o->facing_left) + stage5_c_flame_spread(FLAME_NUMBER(o)));
     object_set_velocity_from_angle(o, angle, FLAME_SPEED);
 }
 
@@ -833,7 +832,7 @@ static void head_by_state(unsigned slot)
 /*
  * @routine 093F:032 DriveBodyBelow093F
  * WHAT IT DOES: Once, when its health is under $17: the body (the slot before) goes on a state and the head's pace bits are
- * cleared (work_j says it is done). Otherwise the body takes its place, facing and colour and one step at the speeds the frame
+ * cleared (its released flag says it is done). Otherwise the body takes its place, facing and colour and one step at the speeds the frame
  * names, turned round when it faces left.
  * WAITS: no.
  */
@@ -843,11 +842,11 @@ static void drive_body_below(unsigned slot)
     Object *body = &g.objects[slot - BODY_BELOW];
     uint8_t offset;
 
-    if (o->work_j != 0)
+    if (HEAD_BODY_RELEASED(o) != 0)
         return;
     if (o->health < HEAD_LOW_HEALTH) {
         body->state++;
-        o->work_j++;
+        HEAD_BODY_RELEASED(o)++;
         o->pace &= HEAD_PACE_CLEAR;
         return;
     }
@@ -855,8 +854,8 @@ static void drive_body_below(unsigned slot)
     body->facing_left = o->facing_left;
     body->sprite_attr = o->sprite_attr;
     offset = (uint8_t)((uint8_t)(o->frame - 1u) << 1);
-    body->vx_hi = stage5_c_body_speed(offset);
-    body->vy_hi = stage5_c_body_speed((uint8_t)(offset + 1u));
+    object_set_vx_high(body, stage5_c_body_speed(offset));       /* the fractions stay */
+    object_set_vy_high(body, stage5_c_body_speed((uint8_t)(offset + 1u)));
     if (body->facing_left != 0)
         object_negate_velocity_x(slot - BODY_BELOW);
     object_apply_velocity(slot - BODY_BELOW);
@@ -872,7 +871,7 @@ void stage5_kind_38(unsigned slot)
 {
     Object *o = &g.objects[slot];
 
-    o->work_i++;
+    HEAD_FRAMES(o)++;
     face_player_in_some_states(slot);
     state_5_when_hit(o);
     set_hit_box_by_frame(o);

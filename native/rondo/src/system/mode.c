@@ -24,7 +24,8 @@
 #define SCENE_SCREENS_C 9
 #define BOOT_DISPLAY_DELAY 4
 #define BOOT_SUB_MODE 3
-#define BOOT_MAP_SIZE 5
+#define BOOT_MAP_COLUMNS 64             /* the map the boot mode leaves: 64 x 64 */
+#define BOOT_MAP_ROWS 64
 #define CHARACTER_NONE 0xFF
 #define GAME_OVER_WAIT 0x40
 #define CD_FADE_OUT 0x0C
@@ -56,7 +57,7 @@ static WaitRun mode_boot(void)
     }
     at = 0;
     g.display_delay = BOOT_DISPLAY_DELAY;
-    screen_size_set(BOOT_MAP_SIZE);                 /* ex_scrsiz(5): the 64 x 64 map */
+    map_size_set(BOOT_MAP_COLUMNS, BOOT_MAP_ROWS);  /* ex_scrsiz(5): the 64 x 64 map */
     g.stage = 0;
     g.character_loaded = CHARACTER_NONE;
     g.character = 0;
@@ -77,7 +78,7 @@ static WaitRun mode_logo(void)
     if (run == WAIT_ON)
         return run;
     if (g.mode_done != 0) {
-        g.stage_field_80 = 0;
+        g.mode_step = 0;
         mode_set(MODE_STAGE_LOAD);
     }
     return WAIT_DONE;

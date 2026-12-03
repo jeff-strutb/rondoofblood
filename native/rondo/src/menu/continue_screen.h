@@ -11,9 +11,9 @@
  *   g.mode_done      0 until a choice is made; then 1 (the screen's last act): the handler goes on
  *   g.continue_choice  the choice made: 0 continue, 1 go back to the title, 2 continue as the other character (only
  *                    when the menu had its third choice)
- *   g.game_sub_mode  the screen's step (0 to 5), g.stage_field_80 (the fade's mark), g.objects[0..8] (the message's
+ *   g.game_sub_mode  the screen's step (0 to 5), g.mode_step (the fade's mark), g.objects[0..8] (the message's
  *                    letters and the cursor), the script slots and list channels
- * and the palette, video memory (the letters from word $6E00, the menu), the music ($61) and the choice's voice.
+ * and the palette, video memory (the letters from tile $6E0, the menu), the music ($61) and the choice's voice.
  * The handler must keep the stage's frame code running each update (its palette-effect and script-slot step, its list
  * channels, its sprite writer): the screen starts scripts, a list channel and objects for them to run.
  */

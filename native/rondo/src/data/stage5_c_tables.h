@@ -1,7 +1,7 @@
 /*
  * stage5_c_tables.h: the tables of zStage 5's pale enemy (kind $2E's states 0 to 9), the flames (kinds $2F and $36) and the
  * two-part boss's head (kind $38), the record's src/rondo/object/stage05_objects_c.c (runs C8EB to D082), read from the
- * objects' overlay (object_tables.h overlay_bytes). Each lies at the address the original's code read it at; a reader says which
+ * objects' overlay (data_internal.h overlay_bytes). Each lies at the address the original's code read it at; a reader says which
  * routine reads it. A frame list is a pointer for object_step_frames.
  */
 #ifndef RONDO_STAGE5_C_TABLES_H

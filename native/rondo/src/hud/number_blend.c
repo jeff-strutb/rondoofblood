@@ -63,13 +63,15 @@ static uint16_t pack_value(uint16_t word, uint8_t value, int kind)
     return (uint16_t)(low | high << 8);
 }
 
-/* The five entries of the step's row written into the five words from the step's address. */
-static void write_entries(uint16_t address, int kind, unsigned row_a, unsigned row_b)
+/* The five entries of the step's row written into the five entries from the step's place. */
+static void write_entries(MapPlace place, int kind, unsigned row_a, unsigned row_b)
 {
     for (unsigned y = 0; y < TILE_ROW_ENTRIES; y++) {
-        uint16_t word = pack_value(vram_read((uint16_t)(address + y)), row_entry(y, row_a, row_b), kind);
+        MapPlace at = map_place_after(place, y);
+        uint16_t word = map_entry_word(map_get(at.column, at.row));
 
-        vram_write((uint16_t)(address + y), &word, 1);
+        word = pack_value(word, row_entry(y, row_a, row_b), kind);
+        map_put(at.column, at.row, map_entry_from_word(word));
     }
 }
 
@@ -78,17 +80,17 @@ static void write_entries(uint16_t address, int kind, unsigned row_a, unsigned r
  * WHAT IT DOES: Writes five tile values into the map words of one tile step of the stage, taken from one row of the
  * stage's tile rows, or, while a blend runs, from that row and a second one, BLEND_STEP entries along.
  * HOW: An even step packs each value into the words' middle bits (kind 1); an odd one writes the first of its two
- * words (kind 2) and then the next step's (kind 3). The address of each is the stage's table by the step rounded down
- * to even; the video controller's increment is one word.
+ * words (kind 2) and then the next step's (kind 3). The place of each is the stage's table by the step rounded down
+ * to even; the places follow one another a word at a time.
  */
 void tile_rows_blend(unsigned step, unsigned row_a, unsigned row_b)
 {
     if ((step & 1) == 0) {
-        write_entries(hud_tile_step_address(step), 1, row_a, row_b);
+        write_entries(hud_tile_step_place(step), 1, row_a, row_b);
         return;
     }
-    write_entries(hud_tile_step_address(step), 2, row_a, row_b);
-    write_entries(hud_tile_step_address(step + 1), 3, row_a, row_b);
+    write_entries(hud_tile_step_place(step), 2, row_a, row_b);
+    write_entries(hud_tile_step_place(step + 1), 3, row_a, row_b);
 }
 
 /*

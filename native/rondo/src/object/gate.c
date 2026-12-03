@@ -27,7 +27,14 @@
 #define SUB_STEP_LEAVE 3u
 #define STAGE_ROOM_READY 2u             /* the stage's step 2: the room is up */
 
-/* gate_wait is the object's work_d (frames before its next step), gate_step its work_e (the step of its opening, 0 to 3). */
+/* The gate's own state: the frames before its next step, and the step of its opening, 0 to 3. */
+typedef OBJECT_OWN_VIEW {
+    uint8_t wait;
+    uint8_t step;
+} Gate;
+OBJECT_OWN_FITS(Gate);
+#define GATE_WAIT(o) (OBJECT_OWN(Gate, o)->wait)
+#define GATE_STEP(o) (OBJECT_OWN(Gate, o)->step)
 
 /*
  * @routine 0250:1DB StageGateShow
@@ -59,13 +66,13 @@ static void gate_door_touched(unsigned slot)
         return;
     if (o->hit_taken == 0 || o->hit_taken >= 0x03u)
         return;
-    g.stage_field_8c = (uint8_t)((o->start_arg & 0x0Fu) + 1u);
+    g.exit_route = (uint8_t)((o->start_arg & 0x0Fu) + 1u);
     if (g.camera_mode == CAMERA_MODE_LOCKED_A || g.camera_mode == CAMERA_MODE_LOCKED_B)
         g.camera_mode = 0;
     g.sub_step = SUB_STEP_LEAVE;
     o->state++;
-    o->work_e = 0;
-    o->work_d = STEP_FRAMES;
+    GATE_STEP(o) = 0;
+    GATE_WAIT(o) = STEP_FRAMES;
     high = (uint8_t)(o->start_arg & 0xF0u);
     if (high != 0) {
         g.raster_effect = 0;
@@ -85,7 +92,7 @@ static void gate_door_touched(unsigned slot)
  */
 static void gate_wait_room(unsigned slot)
 {
-    if (g.stage_field_85 == STAGE_ROOM_READY)
+    if (g.exit_step == STAGE_ROOM_READY)
         g.objects[slot].state++;
 }
 
@@ -95,8 +102,8 @@ static void gate_frame(unsigned slot)
     Object *o = &g.objects[slot];
     unsigned side = o->start_arg & 0x01u;
 
-    o->work_d = STEP_FRAMES;
-    o->frame = (uint8_t)(gate_first_frame(side) + o->work_e);
+    GATE_WAIT(o) = STEP_FRAMES;
+    o->frame = (uint8_t)(gate_first_frame(side) + GATE_STEP(o));
     list_channel_start(LIST_CHANNEL_GATE, 2, (uint8_t)(o->frame + gate_list_offset(side)));
 }
 
@@ -110,14 +117,14 @@ static void gate_rise(unsigned slot)
 {
     Object *o = &g.objects[slot];
 
-    if (--o->work_d != 0)
+    if (--GATE_WAIT(o) != 0)
         return;
-    if (++o->work_e != STEPS_OPEN) {
+    if (++GATE_STEP(o) != STEPS_OPEN) {
         gate_frame(slot);
         return;
     }
     o->state++;
-    g.stage_field_8c |= 0x80u;
+    g.exit_route |= 0x80u;
     sound_play(GATE_SOUND);
 }
 
@@ -132,10 +139,10 @@ static void gate_advance(unsigned slot)
     Object *o = &g.objects[slot];
     uint8_t nibble;
 
-    if (g.stage_field_8c & 0x80u)
+    if (g.exit_route & 0x80u)
         return;
     o->state++;
-    o->work_d = STEP_FRAMES;
+    GATE_WAIT(o) = STEP_FRAMES;
     nibble = (uint8_t)(o->start_arg & 0x0Fu);
     if ((nibble >= 2 && nibble < 6) || nibble == 0x0A || nibble == 0x0B)
         o->state++;
@@ -150,9 +157,9 @@ static void gate_fall(unsigned slot)
 {
     Object *o = &g.objects[slot];
 
-    if (--o->work_d != 0)
+    if (--GATE_WAIT(o) != 0)
         return;
-    if (!(--o->work_e & 0x80u)) {
+    if (!(--GATE_STEP(o) & 0x80u)) {
         gate_frame(slot);
         return;
     }

@@ -22,10 +22,11 @@
 enum {
     TITLE_LAYER = 1,                    /* the layer the title scrolls */
     PALETTE_SIZE = 16,
-    TILE_HIGH = 0x31,                   /* the high byte of the cycling tiles' map words: palette 3, tile $1xx */
+    TILE_HIGH = 0x31,                   /* the attribute of the cycling tiles' map entries: palette 3, tile $1xx */
     TILE_FIRST = 0x96,
-    TITLE_TILE_ROW_A = 0x0060,                /* the two rows of the cycling tiles, in video memory */
-    TITLE_TILE_ROW_B = 0x00E0,
+    TITLE_TILE_COLUMN = 96,             /* the two rows of the cycling tiles in the title's 128 by 32 map: entries $60 and $E0 */
+    TITLE_TILE_ROW_A = 0,
+    TITLE_TILE_ROW_B = 1,
     BLINK_COUNT = 3,
     BLINK_PALETTE = 3,                  /* palette 3 from colour 2 */
     BLINK_FROM = 2,
@@ -37,7 +38,8 @@ enum {
     CYCLE_END = 7,
     END_WAIT = 0x20,
     SCROLL_IN_STEP = 8,
-    SCREEN_SIZE_TITLE = 3,
+    TITLE_MAP_COLUMNS = 128,            /* the map's size the title sets (ex_scrsiz 3) */
+    TITLE_MAP_ROWS = 32,
     TITLE_RASTER_LINE = 0x10
 };
 
@@ -71,20 +73,20 @@ static void title_palette_rotate(unsigned palette, unsigned from)
  * @routine 00C1:1CA TitleTileRows
  * @routine 00C1:1EE TitleTileWrite
  * WHAT IT DOES: Writes the title's two rows of cycling tiles: tile $96 on by the frame count's bits 1 and 2, two
- * tiles at video address $0060 and the next two at $00E0, each with the high byte $31.
+ * tiles at map entry $0060 and the next two at $00E0, each with the attribute $31.
  * WAITS: no.
  */
 static void title_tile_rows(void)
 {
     uint16_t tile = (uint16_t)(((g.frame_tick << 1) & 0x0C) + TILE_FIRST);
-    uint16_t row_a[2], row_b[2];
+    npce_map_entry row_a[2], row_b[2];
 
-    row_a[0] = (uint16_t)(TILE_HIGH << 8 | (uint8_t)tile);
-    row_a[1] = (uint16_t)(TILE_HIGH << 8 | (uint8_t)(tile + 1));
-    row_b[0] = (uint16_t)(TILE_HIGH << 8 | (uint8_t)(tile + 2));
-    row_b[1] = (uint16_t)(TILE_HIGH << 8 | (uint8_t)(tile + 3));
-    vram_write(TITLE_TILE_ROW_A, row_a, 2);
-    vram_write(TITLE_TILE_ROW_B, row_b, 2);
+    row_a[0] = map_entry_of(TILE_HIGH, (uint8_t)tile);
+    row_a[1] = map_entry_of(TILE_HIGH, (uint8_t)(tile + 1));
+    row_b[0] = map_entry_of(TILE_HIGH, (uint8_t)(tile + 2));
+    row_b[1] = map_entry_of(TILE_HIGH, (uint8_t)(tile + 3));
+    map_put_row(TITLE_TILE_COLUMN, TITLE_TILE_ROW_A, row_a, 2);
+    map_put_row(TITLE_TILE_COLUMN, TITLE_TILE_ROW_B, row_b, 2);
 }
 
 /*
@@ -99,15 +101,15 @@ static void title_set_up(void)
     sound_stop_all();
     if (save_read())
         g.title_save_read = 1;
-    screen_size_set(SCREEN_SIZE_TITLE);
+    map_size_set(TITLE_MAP_COLUMNS, TITLE_MAP_ROWS);
     list_channel_start(0, 2, 0);
     script_slot_start(0, 1, 0);
     g.raster_effect = 1;
-    g.scroll_x_lo[TITLE_LAYER] = 0;
-    g.scroll_x_hi[TITLE_LAYER] = 3;
+    g.scroll_x[TITLE_LAYER] = scroll_with_low(g.scroll_x[TITLE_LAYER], 0);
+    g.scroll_x[TITLE_LAYER] = scroll_with_high(g.scroll_x[TITLE_LAYER], 3);
     g.raster_arg = TITLE_RASTER_LINE;
-    g.scroll_y_lo[TITLE_LAYER] = 0;
-    g.scroll_y_hi[TITLE_LAYER] = 0;
+    g.scroll_y[TITLE_LAYER] = scroll_with_low(g.scroll_y[TITLE_LAYER], 0);
+    g.scroll_y[TITLE_LAYER] = scroll_with_high(g.scroll_y[TITLE_LAYER], 0);
     g.game_sub_mode++;
 }
 
@@ -154,9 +156,9 @@ static void title_last_script(void)
 static void title_scroll_in(void)
 {
     title_tile_rows();
-    g.scroll_x_hi[TITLE_LAYER] = 2;
-    g.scroll_x_lo[TITLE_LAYER] = (uint8_t)(g.scroll_x_lo[TITLE_LAYER] - SCROLL_IN_STEP);
-    if (g.scroll_x_lo[TITLE_LAYER] == 0) {
+    g.scroll_x[TITLE_LAYER] = scroll_with_high(g.scroll_x[TITLE_LAYER], 2);
+    g.scroll_x[TITLE_LAYER] = scroll_with_low(g.scroll_x[TITLE_LAYER], (uint8_t)(scroll_low(g.scroll_x[TITLE_LAYER]) - SCROLL_IN_STEP));
+    if (scroll_low(g.scroll_x[TITLE_LAYER]) == 0) {
         WAIT_BLINK = BLINK_COUNT;
         g.game_sub_mode++;
     }

@@ -3,7 +3,7 @@
  * torch, the raised and the pictured objects and the exit door (the record's stage04_objects_h.c, runs D029 to D9DC), kinds $32, $38,
  * $3A, $3C, $3D, $40, $46 and $4B, and the dispatch by state of kind $39 (whose states are in stage4_s4_chain.c).
  *
- * The kinds' own bytes: work_d a count (the record's piece_next), work_e a wait (piece_place), work_f the door's caught mark.
+ * The kinds' own bytes are named by use below.
  */
 #include "audio/audio.h"
 #include "data/stage4_s4_tables.h"
@@ -13,8 +13,21 @@
 #include "object/stage4_s4.h"
 #include "system/channels.h"
 
-#define NEXT(o) ((o)->work_d)
-#define PLACE(o) ((o)->work_e)
+/* Kind $3A, the breakable; kind $3D, the falling spike trap; kind $40, the exit door: their own state. */
+typedef OBJECT_OWN_VIEW {
+    uint8_t first;                      /* the breakable: the wait the argument gives, which a hit not by the player's state 2
+                                           restores; the trap: frames to its next step; the door: frames of a wait, counted down */
+    uint8_t second;                     /* the breakable: frames left to its next step, counted down; the door: the waits it has
+                                           counted out (to four) */
+    uint8_t caught;                     /* the door: 1 once a first hit has marked the kind 7 object in slot 5 caught */
+} Stage4Fixture;
+OBJECT_OWN_FITS(Stage4Fixture);
+#define BREAK_RELOAD(o) (OBJECT_OWN(Stage4Fixture, o)->first)
+#define BREAK_WAIT(o) (OBJECT_OWN(Stage4Fixture, o)->second)
+#define SPIKE_COUNT(o) (OBJECT_OWN(Stage4Fixture, o)->first)
+#define DOOR_CAUGHT(o) (OBJECT_OWN(Stage4Fixture, o)->caught)
+#define DOOR_WAIT(o) (OBJECT_OWN(Stage4Fixture, o)->first)
+#define DOOR_WAITS(o) (OBJECT_OWN(Stage4Fixture, o)->second)
 
 #define SOUND_DEBRIS 0x23u
 #define SOUND_BREAKING 0x3Au
@@ -37,7 +50,7 @@
 /*
  * @routine 07DF:349 RightOfObject4DWithin
  * WHAT IT DOES: True when the object stands to the right of the object in slot $4D by less than `limit`, when slot $4D holds a kind
- * $AC object and the two are in the same 256-pixel column.
+ * $AC object (the two whole pixels' difference, under `limit`, covers the same 256-pixel column).
  * WAITS: no.
  */
 static bool right_of_rider_within(const Object *o, uint8_t limit)
@@ -46,9 +59,7 @@ static bool right_of_rider_within(const Object *o, uint8_t limit)
 
     if (rider->kind != KIND_RIDER)
         return false;
-    if (o->x_hi != (uint8_t)(rider->x_hi + (o->x_lo < rider->x_lo ? 1u : 0u)))
-        return false;
-    return (uint8_t)(o->x_lo - rider->x_lo) < limit;
+    return (uint16_t)(object_px_x(o) - object_px_x(rider)) < limit;     /* the same column and the low bytes' difference under the limit */
 }
 
 /*
@@ -64,21 +75,18 @@ void stage4_bat_swoop(unsigned slot)
     uint8_t row;
 
     (void)object_step_frames(slot, stage4_s4_list(S4S4_LIST_BAT));
-    product = scale_by_cosine(NEXT(o), 0x0040);
-    o->vy_hi = (uint8_t)(product >> 16);
-    o->vy_lo = (uint8_t)(product >> 8);
+    product = scale_by_cosine(BAT_PHASE(o), 0x0040);
+    o->vy = (int16_t)(uint16_t)(product >> 8);
     object_apply_velocity_y(slot);
-    NEXT(o)++;
+    BAT_PHASE(o)++;
     object_apply_velocity_x(slot);
     if (object_distance_x(slot).distance >= BAT_NEAR)
         return;
     if (next_random(g.random) >= 0x02)
         return;
     row = (uint8_t)((next_random(g.random) & 0x07u) << 2);
-    o->vx_lo = stage4_dive_speed(row, 0);
-    o->vx_hi = stage4_dive_speed(row, 1);
-    o->vy_lo = stage4_dive_speed(row, 2);
-    o->vy_hi = stage4_dive_speed(row, 3);
+    o->vx = (int16_t)object_word(stage4_dive_speed(row, 1), stage4_dive_speed(row, 0));
+    o->vy = (int16_t)object_word(stage4_dive_speed(row, 3), stage4_dive_speed(row, 2));
     if (o->facing_left != 0)
         object_negate_velocity_x(slot);
     o->state++;
@@ -94,7 +102,7 @@ void stage4_fall_burst_at_line(unsigned slot)
     Object *o = &g.objects[slot];
 
     (void)object_step_frames(slot, stage4_s4_list(S4S4_LIST_BAT));
-    if ((o->y_lo & 0xF0u) == 0xD0u) {
+    if ((object_y_low(o) & 0xF0u) == 0xD0u) {
         object_sound_if_on_first_screen(SOUND_DEBRIS, slot);
         start_debris_burst(slot, 0);
     }
@@ -126,9 +134,9 @@ static void break_when_hit_or_passed(unsigned slot)
     if (was == 0x38) {
         /* @routine 07DF:331 StartTypeAndLaunchUp: a kind $9C where this one is, moved once up by -$10 pixels */
         object_start_at_place(KIND_SPARK_UP, slot, (unsigned)found);
-        g.objects[found].vy_hi = 0xF0;
+        g.objects[found].vy = (int16_t)0xF000;      /* a slot just emptied: the fraction is zero */
         object_apply_velocity_y((unsigned)found);
-        g.objects[found].vy_hi = 0;
+        g.objects[found].vy = 0;
         return;
     }
     object_start_at_place(KIND_DEBRIS, slot, (unsigned)found);
@@ -189,8 +197,8 @@ static void load_breakable(unsigned slot)
     o->hitbox_dx = stage4_break_offset(row, 0);
     o->hitbox_dy = stage4_break_offset(row, 1);
     wait = stage4_break_load_wait(o->start_arg);
-    NEXT(o) = wait;
-    PLACE(o) = wait;
+    BREAK_RELOAD(o) = wait;
+    BREAK_WAIT(o) = wait;
 }
 
 /*
@@ -218,11 +226,11 @@ static void count_while_hit(unsigned slot)
     Object *o = &g.objects[slot];
 
     if (!take_hit_by_argument(slot)) {
-        PLACE(o) = NEXT(o);
+        BREAK_WAIT(o) = BREAK_RELOAD(o);
         return;
     }
-    if (PLACE(o) != 0) {
-        PLACE(o)--;
+    if (BREAK_WAIT(o) != 0) {
+        BREAK_WAIT(o)--;
         return;
     }
     o->state++;
@@ -238,7 +246,7 @@ static void start_breaking(unsigned slot)
     Object *o = &g.objects[slot];
 
     o->frame = stage4_break_frame(o->start_arg);
-    PLACE(o) = stage4_break_wait(o->start_arg);
+    BREAK_WAIT(o) = stage4_break_wait(o->start_arg);
     sound_play(SOUND_BREAKING);
     o->substate++;
 }
@@ -255,8 +263,8 @@ static void rise_then_become(unsigned slot)
 
     if (stage4_break_become_kind(o->start_arg) == 0x88)
         (void)object_step_frames(slot, stage4_s4_list(S4S4_LIST_RISE));
-    o->y_lo--;
-    if (--PLACE(o) != 0)
+    object_set_y_low(o, (uint8_t)(object_y_low(o) - 1u));
+    if (--BREAK_WAIT(o) != 0)
         return;
     (void)record_object_event(slot);
     o->kind = stage4_break_become_kind(o->start_arg);
@@ -264,8 +272,7 @@ static void rise_then_become(unsigned slot)
     o->substate = 0;
     o->hitbox_dx = 0;
     o->hitbox_dy = 0;
-    o->vy_hi = 0;
-    o->vy_lo = 0;
+    o->vy = 0;
 }
 
 /*
@@ -330,20 +337,20 @@ void stage4_kind_3d(unsigned slot)
         (void)object_load_record(slot);
         return;
     case 1:
-        if (o->x_lo != 0)
+        if (object_x_low(o) != 0)
             return;
-        NEXT(o) = (uint8_t)((g.wave_counter & 0x1Fu) + 0x20u);
+        SPIKE_COUNT(o) = (uint8_t)((g.wave_counter & 0x1Fu) + 0x20u);
         o->state++;
         return;
     case 2:
-        if (--NEXT(o) != 0)
+        if (--SPIKE_COUNT(o) != 0)
             return;
         script_slot_start(o->start_arg, SCRIPT_KIND_ONE, SCRIPT_SPIKES);
-        NEXT(o) = 0x10;
+        SPIKE_COUNT(o) = 0x10;
         o->state++;
         return;
     default:
-        if (--NEXT(o) != 0)
+        if (--SPIKE_COUNT(o) != 0)
             return;
         o->state = 0x01;
         sound_play(SOUND_SPIKE);
@@ -388,12 +395,12 @@ void stage4_kind_4b(unsigned slot)
         return;
     }
     if (o->state == 1) {
-        if (g.stage_field_8c != 0)
+        if (g.exit_route != 0)
             o->state++;
         return;
     }
-    o->y_lo--;
-    if ((--o->y_lo & 0x80u) == 0)
+    object_set_y_low(o, (uint8_t)(object_y_low(o) - 2u));      /* rises 2 a frame */
+    if ((object_y_low(o) & 0x80u) == 0)
         return;
     object_clear(slot);
 }
@@ -424,22 +431,22 @@ static void exit_door_when_hit(unsigned slot)
 {
     Object *o = &g.objects[slot];
 
-    if (o->work_f == 0) {
+    if (DOOR_CAUGHT(o) == 0) {
         if (o->hit_taken == 0 || g.objects[PLAYER_KIND_SEVEN_SLOT].kind != 0x07)
             return;
         g.kind7_caught = 0x01;
-        o->work_f++;
+        DOOR_CAUGHT(o)++;
     }
     if (((g.stage_door_held ^ 0x01u) & g.door_ready) == 0)
         return;
     if (o->hit_taken == 0 || o->hit_taken >= 0x03)
         return;
-    g.stage_field_8c = (uint8_t)((o->start_arg & 0x0Fu) + 1u);
+    g.exit_route = (uint8_t)((o->start_arg & 0x0Fu) + 1u);
     g.sub_step = 0x03;
     sound_play(SOUND_EXIT);
     o->state++;
-    PLACE(o) = 0;
-    NEXT(o) = 0x04;
+    DOOR_WAITS(o) = 0;
+    DOOR_WAIT(o) = 0x04;
 }
 
 /*
@@ -449,28 +456,28 @@ static void exit_door_when_hit(unsigned slot)
  */
 static void next_when_part_2(unsigned slot)
 {
-    if (g.stage_field_85 == 0x02)
+    if (g.exit_step == 0x02)
         g.objects[slot].state++;
 }
 
 /*
  * @routine 07E0:19A FlagAfterFourWaits07E0
- * WHAT IT DOES: After four waits of work_d, goes on and sets bit 7 of the stage's field $8C.
+ * WHAT IT DOES: After four waits of DOOR_WAIT, goes on and sets bit 7 of the stage's field $8C.
  * WAITS: no.
  */
 static void flag_after_four_waits(unsigned slot)
 {
     Object *o = &g.objects[slot];
 
-    if (--NEXT(o) != 0)
+    if (--DOOR_WAIT(o) != 0)
         return;
-    PLACE(o)++;
-    if (PLACE(o) != 0x04) {
-        NEXT(o) = 0x04;
+    DOOR_WAITS(o)++;
+    if (DOOR_WAITS(o) != 0x04) {
+        DOOR_WAIT(o) = 0x04;
         return;
     }
     o->state++;
-    g.stage_field_8c |= 0x80u;
+    g.exit_route |= 0x80u;
 }
 
 /*
@@ -483,13 +490,13 @@ static void set_exit_when_flag_cleared(unsigned slot)
 {
     Object *o = &g.objects[slot];
 
-    if (g.stage_field_8c & 0x80u)
+    if (g.exit_route & 0x80u)
         return;
     o->state++;
-    NEXT(o) = 0x04;
+    DOOR_WAIT(o) = 0x04;
     if ((g.progress_character & 0x01u) != 0)
         o->start_arg = (uint8_t)((o->start_arg & 0x0Fu) | 0xA0u);
-    g.stage_field_8c = (uint8_t)(o->start_arg + 1u);
+    g.exit_route = (uint8_t)(o->start_arg + 1u);
 }
 
 /*

@@ -11,19 +11,11 @@
 #define BANK_STAGE_OVERLAY 3u           /* the stage overlay's bank (hex 6B), mapped at $8000 */
 #define BANK_STAGE_OBJECTS 8u           /* the objects' overlay bank (hex 70), mapped at $A000 */
 #define OBJECT_RECORDS_POINTER 0x8012u  /* OverlayObjectRecords: the stage overlay's pointer to its records */
-#define BANKS 0x80u                     /* the game's RAM banks (system/scene.h DATA_BANKS) */
+#define BANKS DATA_BANKS                /* the game's RAM banks */
 #define BANK_WINDOW_BYTES 0x2000u       /* each bank is 8 KB, mapped at a window whose address the table's address carries */
 
-/* Where the banks are: bound once by the object system from the scene loader's banks, so data/ does not depend on it. */
-static const uint8_t *(*bank_image)(uint8_t bank);
-
-void object_tables_bind(const uint8_t *(*bank_of)(uint8_t bank))
-{
-    bank_image = bank_of;
-}
-
-/* A table read the object system cannot answer (a place outside the banks, or no stage bound yet): said once on stderr and read
-   as zeros, as the stand-ins of the rest of the game do. */
+/* A table read the object system cannot answer (a place outside the banks): said once on stderr and read as zeros, as the stand-ins
+   of the rest of the game do. */
 static uint8_t zeros[BANK_WINDOW_BYTES];
 
 static void unreadable(const char *what, unsigned where)
@@ -31,16 +23,16 @@ static void unreadable(const char *what, unsigned where)
     static unsigned seen;
 
     if (!seen++)
-        fprintf(stderr, "rondo: the object tables cannot read %s %04X (outside the banks or not bound): zeros stand in\n", what, where);
+        fprintf(stderr, "rondo: the object tables cannot read %s %04X (outside the banks): zeros stand in\n", what, where);
 }
 
 static uint8_t bank_byte(unsigned bank, uint16_t address)
 {
-    if (bank >= BANKS || !bank_image) {
+    if (bank >= BANKS) {
         unreadable("bank", bank);
         return 0;
     }
-    return bank_image((uint8_t)bank)[address & (BANK_WINDOW_BYTES - 1u)];
+    return loaded_bank((uint8_t)bank)[address & (BANK_WINDOW_BYTES - 1u)];
 }
 
 static uint16_t bank_word(unsigned bank, uint16_t address)
@@ -73,12 +65,12 @@ ObjectRecord object_record(unsigned kind)
     uint16_t at = overlay_word((uint16_t)(table + (uint8_t)(2u * (kind - 1u))));
     uint8_t packed;
 
-    r.work_c = overlay_byte(at);
-    r.work_b = overlay_byte((uint16_t)(at + 1u));
+    r.byte_0 = overlay_byte(at);
+    r.byte_1 = overlay_byte((uint16_t)(at + 1u));
     r.health = overlay_byte((uint16_t)(at + 2u));
     packed = overlay_byte((uint16_t)(at + 3u));
     r.hitbox_on = packed & 0x0Fu;
-    r.work_a = packed >> 4;
+    r.nibble = packed >> 4;
     r.flag = (packed & 0x08u) != 0;
     r.hitbox_half_w = overlay_byte((uint16_t)(at + 4u));
     r.hitbox_half_h = overlay_byte((uint16_t)(at + 5u));
@@ -94,7 +86,7 @@ ObjectRecord object_record(unsigned kind)
 /* The places of the tables in each copy of the object overlay: the address each routine of the copy reads. Sector 0259's
    copy is the one in the record's hit_handling.c; the others are added when their stages convert. */
 typedef struct HitPlaces {
-    uint16_t damage;                    /* HitDamage's table, indexed by work_a * 16 + hit (hit_damage_at) */
+    uint16_t damage;                    /* HitDamage's table, indexed by the record nibble * 16 + hit (hit_damage_at) */
     uint16_t invulnerable;              /* ObjectHit's byte by hit (hit_taken): the invulnerable frames */
     uint16_t hurt;                      /* and the hurt frames */
     uint16_t sound;                     /* the sound command by the death-sound bits */
@@ -128,6 +120,10 @@ static const HitPlaces hit_places[OBJECT_OVERLAYS] = {
     [OVERLAY_SECTOR_16C9] = { 0xAB66u, 0xA26Du, 0xA27Du, 0xA269u, 0xABC5u, 0xABBEu, 0xAB96u, 0xAB9Eu, 0xA13Cu, 0xA146u, 0xA166u },
 };
 
+/*
+ * @routine 0BF9:28D HitDamage0BF9 (stage 7's copy of HitDamage: its table at $ABE8, in the overlay's places)
+ * The damage the object takes from the hit it has taken: the overlay's table by its record nibble and the hit.
+ */
 uint8_t hit_damage(ObjectOverlay overlay, uint8_t row, uint8_t hit)
 {
     return bank_byte(BANK_STAGE_OBJECTS, (uint16_t)(hit_places[overlay].damage + (uint8_t)((uint8_t)(row << 4) + hit)));
@@ -188,7 +184,7 @@ uint8_t loop_slow_skip(ObjectOverlay overlay, unsigned mode, uint8_t index)
 #define HIT_HANDLER_KINDS 15u
 
 /* What the original's handler addresses are: the routines of 024F:543 to 024F:5A9 (hit_test.c, stage_attack.c, and the
-   bytes at $9580, which the record has no routine for: LDA work_n,Y; STA hit_taken,X; RTS, read from the disc). */
+   bytes at $9580, which the record has no routine for: LDA byte N,Y; STA hit_taken,X; RTS, read from the disc). */
 static const struct { uint16_t address; HitHandlerKind kind; } hit_handlers[] = {
     { 0x9543u, HIT_HANDLER_STORE }, { 0x9568u, HIT_HANDLER_REPORT }, { 0x955Bu, HIT_HANDLER_REPORT_LOW },
     { 0x9580u, HIT_HANDLER_TAKE }, { 0x9587u, HIT_HANDLER_REPORT_HIGH }, { 0x9593u, HIT_HANDLER_REPORT_TOP },
@@ -214,11 +210,11 @@ static const uint8_t *object_bytes(uint16_t address)
 {
     unsigned bank = BANK_STAGE_OBJECTS + (unsigned)((address - 0xA000u) >> 13);
 
-    if (bank >= BANKS || !bank_image) {
+    if (bank >= BANKS) {
         unreadable("address", address);
         return zeros;
     }
-    return bank_image((uint8_t)bank) + (address & (BANK_WINDOW_BYTES - 1u));
+    return loaded_bank((uint8_t)bank) + (address & (BANK_WINDOW_BYTES - 1u));
 }
 
 const uint8_t *overlay_bytes(uint16_t address)
@@ -228,11 +224,11 @@ const uint8_t *overlay_bytes(uint16_t address)
 
 const uint8_t *object_bank_window(uint8_t bank)
 {
-    if (bank >= BANKS || !bank_image) {
-        fprintf(stderr, "data: bank %u is outside the game's RAM or not bound\n", bank);
+    if (bank >= BANKS) {
+        fprintf(stderr, "data: bank %u is outside the game's RAM\n", bank);
         exit(1);
     }
-    return bank_image(bank);
+    return loaded_bank(bank);
 }
 
 uint8_t stage_overlay_byte(uint16_t address)
@@ -332,8 +328,11 @@ static const struct { uint16_t records, entries; } tile_places[OBJECT_OVERLAYS] 
     [OVERLAY_SECTOR_0729] = { 0xAE94u, 0xAEA4u },
     [OVERLAY_SECTOR_0889] = { 0xC221u, 0xC231u },
     [OVERLAY_SECTOR_09E9] = { 0xBCE1u, 0xBCF1u },
+    [OVERLAY_SECTOR_0A99] = { 0xB677u, 0xB6C7u },     /* stage 6: TilePieceObject0A9A's records and DrawTilePiece0A9A's entries */
     [OVERLAY_SECTOR_0B49] = { 0xB36Eu, 0xB36Eu },
+    [OVERLAY_SECTOR_0BF9] = { 0xB036u, 0xB0A6u },     /* stage 7: TilePieceObject0BFA's records ($B037 on) and DrawTilePiece0BFA's entries */
     [OVERLAY_SECTOR_0CA9] = { 0xAE9Cu, 0xAEBCu },
+    [OVERLAY_SECTOR_0D59] = { 0xB01Bu, 0xB07Bu },     /* stage 8: TilePieceObject0D5A's records ($B01C on) and DrawTilePiece0D5A's entries */
     [OVERLAY_SECTOR_0E09] = { 0xAEF3u, 0xAF03u },
     [OVERLAY_SECTOR_0F69] = { 0xADBCu, 0xADBCu },
     [OVERLAY_SECTOR_10C9] = { 0xAEF3u, 0xAF03u },
@@ -371,11 +370,11 @@ static uint8_t stream_byte(uint16_t address)
     unsigned first = bank_byte(BANK_STAGE_OBJECTS, stream_places[selected_overlay].bank_byte);
     unsigned bank = first + (unsigned)((address - 0xA000u) >> 13);
 
-    if (address < 0xA000u || bank >= BANKS || !bank_image) {
+    if (address < 0xA000u || bank >= BANKS) {
         unreadable("the stream's address", address);
         return 0xFF;
     }
-    return bank_image((uint8_t)bank)[address & (BANK_WINDOW_BYTES - 1u)];
+    return loaded_bank((uint8_t)bank)[address & (BANK_WINDOW_BYTES - 1u)];
 }
 
 StreamSection stream_section(unsigned section)
@@ -495,7 +494,7 @@ const uint8_t *boss_list(BossList which)
 }
 
 /* ---- kind $28, the boss's follower (025C:5F8 FollowObject19ThenStepListByMode) ---- */
-#define KIND28_ENTRIES 0xBE33u          /* by the followed object's work_i: a frame, or bit 7 set and a list number in the low nibble */
+#define KIND28_ENTRIES 0xBE33u          /* by the followed object's byte I: a frame, or bit 7 set and a list number in the low nibble */
 #define KIND28_LISTS 0xBE3Cu            /* words: the animation lists, by list number */
 
 uint8_t kind28_entry(uint8_t mode)
@@ -509,7 +508,7 @@ const uint8_t *kind28_list(unsigned list)
 }
 
 /* ---- kinds $2F and $30 (the overlay at sector 025D: src/rondo/object/enemies_l8_st14.c) ---- */
-#define KIND2F_ATTRS 0xC061u            /* the flash attribute byte by work_d */
+#define KIND2F_ATTRS 0xC061u            /* the flash attribute byte by byte D */
 #define KIND2F_LIST 0xC076u
 #define KIND30_LIST 0xC0FCu
 
@@ -529,8 +528,8 @@ const uint8_t *kind30_list(void)
 }
 
 /* ---- kind $2A (025C:534, 025C:58E, 025C:5B8: src/rondo/object/enemies_l8_st13.c): the thrown piece ---- */
-#define KIND2A_SPEEDS 0xBD66u           /* four bytes by work_d: X speed low and high, Y speed low and high */
-#define KIND2A_TIMERS 0xBD86u           /* the timer by work_d */
+#define KIND2A_SPEEDS 0xBD66u           /* four bytes by byte D: X speed low and high, Y speed low and high */
+#define KIND2A_TIMERS 0xBD86u           /* the timer by byte D */
 #define KIND2A_LIST 0xBDCBu
 
 Kind2aThrow kind2a_throw(uint8_t number)
@@ -538,10 +537,8 @@ Kind2aThrow kind2a_throw(uint8_t number)
     const uint8_t *row = object_bytes(KIND2A_SPEEDS) + 4u * number;
     Kind2aThrow t;
 
-    t.vx_lo = row[0];
-    t.vx_hi = row[1];
-    t.vy_lo = row[2];
-    t.vy_hi = row[3];
+    t.vx = (int16_t)(row[0] | row[1] << 8);
+    t.vy = (int16_t)(row[2] | row[3] << 8);
     t.timer = object_bytes(KIND2A_TIMERS)[number];
     return t;
 }

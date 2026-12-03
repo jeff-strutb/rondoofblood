@@ -6,8 +6,8 @@
  *
  * A glyph is the card's 12-dot font (npce_font): 12 rows of two bytes, placed in a buffer of 16 rows with two blank
  * rows above and below, merged over the tiles with an OR (the low bytes of the words, then the high bytes), shifted
- * right a dot at a time for every odd glyph. The object keeps in its fields: start_arg which block of tiles, work_d
- * which string, work_e and work_f a wait, work_g the glyph count and then the glide's step count.
+ * right a dot at a time for every odd glyph. The object keeps in its fields: start_arg which block of tiles, GLYPH_STRING
+ * which string, GLYPH_WAIT_LOW and GLYPH_WAIT_HIGH a wait, GLYPH_COUNT the glyph count and then the glide's step count.
  */
 #include <stdint.h>
 
@@ -20,12 +20,11 @@
 #include "video/video.h"
 
 enum {
-    BLOCK_WORDS = 1024,                 /* the video words a glyph object blanks */
+    BLOCK_WORDS = 1024,                 /* the words a glyph object blanks */
     BUFFER_BYTES = 32,                  /* 16 rows of two bytes */
     FONT_ROWS_AT = 4,                   /* the glyph's first row in the buffer: two blank rows above it */
     FONT_BYTES = 24,                    /* 12 rows of two bytes */
     FONT_DOTS = 12,
-    TILE_WORDS = 16,                    /* the words a tile pair's glyph half covers */
     GLIDE_STEPS = 0x10,
     OBJECT_FIRST_TITLE = 0x2E,          /* the first of the title's two objects; it starts the glide's scripts */
     SCRIPT_SLOT_GLIDE = 7,
@@ -37,13 +36,15 @@ static uint8_t buffer[BUFFER_BYTES];    /* the glyph buffer: the rows of the gly
 
 /*
  * @routine 00DD:01C ClearVramBlock
- * WHAT IT DOES: Blanks 1024 words of video memory at the place the object's start argument names, and moves the
+ * WHAT IT DOES: Blanks 1024 words at the place the object's start argument names, and moves the
  * object on to its next state.
  * WAITS: no.
  */
 static void clear_vram_block(Object *o)
 {
-    vram_fill(menu_glyph_place(o->start_arg), 0, BLOCK_WORDS);
+    TileWord place = menu_glyph_place(o->start_arg);
+
+    tile_words_fill(place.tile, place.word, 0, BLOCK_WORDS);
     o->state++;
 }
 
@@ -69,42 +70,41 @@ static void shift_buffer_right(void)
 
 /*
  * @routine 00DD:1A3 SetGlyphVramPlace
- * WHAT IT DOES: The video address a glyph's tile is drawn at: the object's block of tiles, plus the column offset,
- * plus the glyph number's low two bits as the top bits of a byte (with the half-column ORed in), plus the number
- * shifted down two as the address's high byte. The first add's carry is dropped, as the original's.
+ * WHAT IT DOES: The tile word a glyph's tile is drawn at: the object's block of tiles, four tiles (one 64 word cell) on for each
+ * glyph number, plus the column offset and the half-column offset as words.
+ * HOW: The original added these to the address by bytes with the first carry dropped; the block's low byte and the offsets never
+ * carry there, so it is the sum.
  * WAITS: no.
  */
-static unsigned glyph_place(const Object *o, unsigned glyph, unsigned column, unsigned half)
+static TileWord glyph_place(const Object *o, unsigned glyph, unsigned column, unsigned half)
 {
-    unsigned base = menu_glyph_place(o->start_arg);
-    unsigned within = (((glyph & 2) << 6) | ((glyph & 1) << 6) | half) & 0xFF;
-    unsigned low = (uint8_t)((base & 0xFF) + column) + within;
-    unsigned high = (base >> 8) + (glyph >> 2) + (low > 0xFF ? 1 : 0);
+    TileWord base = menu_glyph_place(o->start_arg);
+    TileWord place = { base.tile + glyph * CELL_TILES, base.word + column + half };
 
-    return (high & 0xFF) << 8 | (low & 0xFF);
+    return place;
 }
 
-/* The sixteen words from `at` with `low` ORed into the low bytes and `high` into the high bytes, from the buffer's
+/* The sixteen words from the tile word `at` with `low` ORed into the low bytes and `high` into the high bytes, from the buffer's
    bytes at `low_at` and `high_at` (counting by twos). */
-static void or_words(unsigned at, int low_at, int high_at)
+static void or_words(TileWord at, int low_at, int high_at)
 {
     unsigned i;
 
     for (i = 0; i < TILE_WORDS; i++) {
-        uint16_t word = vram_read((uint16_t)(at + i));
+        uint16_t word = tile_word(at.tile, at.word + i);
 
         if (low_at >= 0)
             word |= buffer[low_at + 2 * i];
         if (high_at >= 0)
             word |= (uint16_t)(buffer[high_at + 2 * i] << 8);
-        vram_write((uint16_t)(at + i), &word, 1);
+        tile_words_put(at.tile, at.word + i, &word, 1);
     }
 }
 
 /*
  * @routine 00DD:104 OverlayGlyphRows
  * @routine 00DD:0FA OverlayGlyphPass
- * WHAT IT DOES: Draws a glyph into the tiles of an object's row by overlaying it on what is in video memory: two
+ * WHAT IT DOES: Draws a glyph into the tiles of an object's row by overlaying it on what is there: two
  * places one glyph number apart are set, the first has the glyph buffer's even bytes ORed into its low bytes, the
  * second its odd bytes into its high bytes. A pass does it with the column offset 0, then shifts the buffer right a
  * dot and does it again with the offset 1 and the half-column set.
@@ -112,7 +112,7 @@ static void or_words(unsigned at, int low_at, int high_at)
  */
 static void overlay_rows(const Object *o, unsigned column, unsigned half)
 {
-    unsigned glyph = menu_glyph_number(o->work_g);
+    unsigned glyph = menu_glyph_number(GLYPH_COUNT(o));
 
     or_words(glyph_place(o, glyph, column, half), 0, -1);
     or_words(glyph_place(o, glyph + 1, column, half), -1, 1);
@@ -127,7 +127,7 @@ static void overlay_rows(const Object *o, unsigned column, unsigned half)
  */
 static void overlay_rows_both(const Object *o, unsigned column, unsigned half)
 {
-    unsigned glyph = menu_glyph_number(o->work_g);
+    unsigned glyph = menu_glyph_number(GLYPH_COUNT(o));
 
     or_words(glyph_place(o, glyph, column, half), 1, 0);
 }
@@ -140,7 +140,7 @@ static void overlay_rows_both(const Object *o, unsigned column, unsigned half)
  */
 static void glyph_pass_by_step(const Object *o)
 {
-    unsigned step = o->work_g & 3;
+    unsigned step = GLYPH_COUNT(o) & 3;
     void (*rows)(const Object *, unsigned, unsigned) = (step == 1 || step == 2) ? overlay_rows_both : overlay_rows;
 
     rows(o, 0, NO_HALF);
@@ -158,8 +158,8 @@ static void glyph_pass_by_step(const Object *o)
 static void glyph_reveal_next(unsigned object)
 {
     Object *o = &g.objects[object];
-    const uint8_t *string = menu_glyph_string(o->work_d);
-    unsigned at = 2u * o->work_g + 1;
+    const uint8_t *string = menu_glyph_string(GLYPH_STRING(o));
+    unsigned at = 2u * GLYPH_COUNT(o) + 1;
     uint16_t code = (uint16_t)(string[at] << 8 | string[at + 1]);
     uint8_t glyph[32];
     unsigned i;
@@ -172,17 +172,17 @@ static void glyph_reveal_next(unsigned object)
         buffer[i] = 0;
         buffer[FONT_ROWS_AT + FONT_BYTES + i] = 0;
     }
-    if (o->work_g & 1)
+    if (GLYPH_COUNT(o) & 1)
         for (i = 0; i < 4; i++)
             shift_buffer_right();
     glyph_pass_by_step(o);
-    o->work_g++;
-    if (string[2u * o->work_g + 1] != 0)
+    GLYPH_COUNT(o)++;
+    if (string[2u * GLYPH_COUNT(o) + 1] != 0)
         return;
-    o->x_lo = string[0];
+    object_set_x_low(o, string[0]);    /* the object's screen (0, as placed) stays */
     o->frame = menu_glyph_frame(o->start_arg);
     o->sprite_set = menu_glyph_sprite_set(o->start_arg);
-    o->work_g = GLIDE_STEPS;
+    GLYPH_COUNT(o) = GLIDE_STEPS;
     if (object == OBJECT_FIRST_TITLE)
         script_slot_start(SCRIPT_SLOT_GLIDE, 3, 1);
     o->state++;
@@ -196,15 +196,15 @@ static void glyph_reveal_next(unsigned object)
  */
 static void glide_up(Object *o)
 {
-    if (!(o->work_g & 1))
-        o->y_lo--;
-    if (--o->work_g == 0)
+    if (!(GLYPH_COUNT(o) & 1))
+        object_set_y_low(o, (uint8_t)(object_y_low(o) - 1));
+    if (--GLYPH_COUNT(o) == 0)
         o->state++;
 }
 
 /*
  * @routine 00DD:1F5 WaitThenStartGlide
- * WHAT IT DOES: Waits out the object's two-byte count (work_e, then work_f), then, for the first title object, starts
+ * WHAT IT DOES: Waits out the object's two-byte count (GLYPH_WAIT_LOW, then GLYPH_WAIT_HIGH), then, for the first title object, starts
  * script slot 7 as kind 2 with script 6; sets the glide's step count to 16 and goes on a state. Nothing found reaches
  * it (the state before it is not left that way).
  * WAITS: no.
@@ -213,13 +213,13 @@ static void wait_then_start_glide(unsigned object)
 {
     Object *o = &g.objects[object];
 
-    if (--o->work_e != 0)
+    if (--GLYPH_WAIT_LOW(o) != 0)
         return;
-    if (!(--o->work_f & 0x80))
+    if (!(--GLYPH_WAIT_HIGH(o) & 0x80))
         return;
     if (object == OBJECT_FIRST_TITLE)
         script_slot_start(SCRIPT_SLOT_GLIDE, 2, 6);
-    o->work_g = GLIDE_STEPS;
+    GLYPH_COUNT(o) = GLIDE_STEPS;
     o->state++;
 }
 
@@ -233,9 +233,9 @@ static void glide_down(unsigned object)
 {
     Object *o = &g.objects[object];
 
-    if (!(o->work_g & 1))
-        o->y_lo++;
-    if (--o->work_g == 0)
+    if (!(GLYPH_COUNT(o) & 1))
+        object_set_y_low(o, (uint8_t)(object_y_low(o) + 1));
+    if (--GLYPH_COUNT(o) == 0)
         object_clear(object);
 }
 

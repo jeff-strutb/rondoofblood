@@ -5,7 +5,7 @@
  *
  * Maria is object 0 of g.objects. An object is a slot of g.objects, named by an `unsigned` index. An animation of her objects is a
  * list of pairs (frames to show, frame) in her overlay (data/maria_tables.h, maria_object_animation_list); the pair's first byte is $FF to stop the
- * animation and $FE to start the list over. The object keeps the animation in play (work_a), the step in its list (scroll_band),
+ * animation and $FE to start the list over. The object keeps the animation in play (ANIMATION), the step in its list (scroll_band),
  * and the frames left on the step (hurt_timer), as the player does (player_internal.h's ANIMATION macros).
  */
 #include <stdbool.h>
@@ -19,7 +19,7 @@ enum {
     MARK_BIT = 0x10,                    /* bit 4 of an object's sprite attribute: the mark that flickers it */
     ANIMATION_STOPPED = 0xFF,
     ANIMATION_LOOPS = 0xFE,
-    FALL_LIMIT = 7,                     /* the Y speed's high byte a fall is held at ($0700) */
+    FALL_LIMIT = 7,                     /* the pixels a frame a fall is held at ($0700) */
     CAMERA_HOLDS_STILL = 0x17,          /* the camera mode in which the scroll does not move the objects */
     NEAR_ON_NEXT_SCREEN = 1,            /* an object on the second screen down counts as near at once */
     NEAR_ACROSS_HALF = 4, NEAR_ACROSS = 8,      /* within 4 either side across: (dx + 4) < 8 */
@@ -29,28 +29,6 @@ enum {
     REPLACED_KIND = 4, REPLACED_FIRST = 1, REPLACED_END = 3,    /* slots 1 and 2 */
     KIND_WHIP = 1, KIND_ITEM = 2                                /* the kinds that are left standing */
 };
-
-static inline uint16_t x_of(unsigned slot)
-{
-    return (uint16_t)(g.objects[slot].x_hi << 8 | g.objects[slot].x_lo);
-}
-
-static inline uint16_t y_of(unsigned slot)
-{
-    return (uint16_t)(g.objects[slot].y_hi << 8 | g.objects[slot].y_lo);
-}
-
-static inline void set_x(unsigned slot, uint16_t x)
-{
-    g.objects[slot].x_hi = (uint8_t)(x >> 8);
-    g.objects[slot].x_lo = (uint8_t)x;
-}
-
-static inline void set_y(unsigned slot, uint16_t y)
-{
-    g.objects[slot].y_hi = (uint8_t)(y >> 8);
-    g.objects[slot].y_lo = (uint8_t)y;
-}
 
 /*
  * @routine 01E1:37C MariaObjectMarkOn
@@ -117,8 +95,8 @@ void maria_object_at_player(unsigned slot, int8_t across, int8_t down)
 
     if (g.objects[slot].facing_left != 0)
         x_offset = (int16_t)-x_offset;
-    set_x(slot, (uint16_t)(x_of(PLAYER_SLOT) + (uint16_t)x_offset));
-    set_y(slot, (uint16_t)(y_of(PLAYER_SLOT) + (uint16_t)(int16_t)down));
+    object_set_px_x(&g.objects[slot], (uint16_t)(object_px_x(richter()) + (uint16_t)x_offset));
+    object_set_px_y(&g.objects[slot], (uint16_t)(object_px_y(richter()) + (uint16_t)(int16_t)down));
 }
 
 /*
@@ -129,7 +107,7 @@ void maria_object_at_player(unsigned slot, int8_t across, int8_t down)
  */
 void maria_object_add_x(unsigned slot, uint16_t amount)
 {
-    set_x(slot, (uint16_t)(x_of(slot) + amount));
+    object_set_px_x(&g.objects[slot], (uint16_t)(object_px_x(&g.objects[slot]) + amount));
 }
 
 /* ---- the animation of her objects ------------------------------------------------------------------------------------- */
@@ -216,23 +194,17 @@ bool maria_object_animation_ended_after_tick(unsigned slot)
 
 /*
  * @routine 01E1:2CB MariaObjectFallCapped
- * WHAT IT DOES: Adds an object's own pull (its work_h, the low byte, and work_i, the high byte) to its Y speed, and holds that speed
+ * WHAT IT DOES: Adds an object's own pull (its fall pull, 8.8) to its Y speed, and holds that speed
  * at $0700: a speed of 7 and up in the high byte (not a negative one) becomes $0700.
  * WAITS: no.
  */
 void maria_object_fall_capped(unsigned slot)
 {
     Object *o = &g.objects[slot];
-    uint16_t speed = (uint16_t)(o->vy_hi << 8 | o->vy_lo);
-    uint16_t pull = (uint16_t)(o->work_i << 8 | o->work_h);
 
-    speed = (uint16_t)(speed + pull);
-    o->vy_hi = (uint8_t)(speed >> 8);
-    o->vy_lo = (uint8_t)speed;
-    if (!(o->vy_hi & 0x80) && o->vy_hi >= FALL_LIMIT) {
-        o->vy_hi = FALL_LIMIT;
-        o->vy_lo = 0;
-    }
+    o->vy = (int16_t)(o->vy + object_fall_pull(o));
+    if (o->vy >= FALL_LIMIT * 0x100)
+        o->vy = FALL_LIMIT * 0x100;
 }
 
 /*
@@ -247,7 +219,7 @@ void maria_object_against_scroll(unsigned slot)
     uint8_t step_y = (uint8_t)-g.speed_y[0];
 
     maria_object_add_x(slot, (uint16_t)(int16_t)(int8_t)step_x);
-    set_y(slot, (uint16_t)(y_of(slot) + (uint16_t)(int16_t)(int8_t)step_y));
+    object_set_px_y(&g.objects[slot], (uint16_t)(object_px_y(&g.objects[slot]) + (uint16_t)(int16_t)(int8_t)step_y));
 }
 
 /*
@@ -313,13 +285,10 @@ void maria_object_clear(unsigned slot)
 bool maria_object_accelerate(unsigned slot)
 {
     Object *o = &g.objects[slot];
-    uint8_t before = o->vx_hi;
-    uint16_t speed = (uint16_t)(o->vx_hi << 8 | o->vx_lo);
+    bool was_left = o->vx < 0;
 
-    speed = (uint16_t)(speed + maria_table16(MT_OBJECT_ACCEL_STEPS, o->facing_left));
-    o->vx_hi = (uint8_t)(speed >> 8);
-    o->vx_lo = (uint8_t)speed;
-    return ((o->vx_hi ^ before) & 0x80) != 0;
+    o->vx = (int16_t)(o->vx + maria_table16(MT_OBJECT_ACCEL_STEPS, o->facing_left));
+    return (o->vx < 0) != was_left;
 }
 
 /*
@@ -334,16 +303,16 @@ bool maria_object_near_player(unsigned slot)
     const Object *o = &g.objects[slot];
     uint8_t point;
 
-    if (o->y_hi == NEAR_ON_NEXT_SCREEN)
+    if (object_y_screen(o) == NEAR_ON_NEXT_SCREEN)
         return true;
-    point = (uint8_t)(richter()->y_lo + richter()->hitbox_dy);
-    if (o->x_hi != 0)
+    point = (uint8_t)(object_y_low(richter()) + richter()->hitbox_dy);
+    if (object_px_x(o) >= 0x100)
         return false;
-    if ((uint8_t)((uint8_t)(o->x_lo - richter()->x_lo) + NEAR_ACROSS_HALF) >= NEAR_ACROSS)
+    if ((uint8_t)((uint8_t)(object_x_low(o) - object_x_low(richter())) + NEAR_ACROSS_HALF) >= NEAR_ACROSS)
         return false;
-    if (o->y_hi != 0)
+    if (object_px_y(o) >= 0x100)
         return false;
-    return (uint8_t)((uint8_t)(o->y_lo - point) + NEAR_DOWN_HALF) < NEAR_DOWN;
+    return (uint8_t)((uint8_t)(object_y_low(o) - point) + NEAR_DOWN_HALF) < NEAR_DOWN;
 }
 
 /* ---- the claims of her object slots ----------------------------------------------------------------------------------- */

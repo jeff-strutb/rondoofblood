@@ -49,3 +49,12 @@ Jeff, 2026-12-02: "Don't reproduce bugs."
   zero would corrupt memory in the original.
 - Native: a count of zero starts no follower (`stage5_start_group_then_throw`, object/stage5_shared.c).
 - Status: applied.
+
+## Stage 7, a column leader with no followers would start 256 objects (applied)
+
+- Routine: LoadAndStartFollowers0BFD 0BFD:05F (src/rondo/object/stage07_more_c.c:713), run by the column of throwers (kind $3C)
+  when it starts.
+- Record: a start argument below $80 is the number of followers; the loop starts one, then counts the argument down and tests for
+  0, so an argument of 0 wraps round and starts 256 objects over the slots after it.
+- Native: a leader with an argument of 0 starts none (`start_column`, object/stage7_column.c).
+- Status: applied.

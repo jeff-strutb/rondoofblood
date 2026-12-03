@@ -2,6 +2,7 @@
  * stage5_b2_tables.c: the tables of zStage 5's kinds $2B, $2C and $2E (stage5_b2_tables.h), at the addresses the original's code
  * read them at, in the objects' overlay.
  */
+#include "data/data_internal.h"
 #include "data/object_tables.h"
 #include "data/stage5_b2_tables.h"
 

@@ -55,7 +55,7 @@ void player_stage_start_reset(unsigned program)
     g.frame_tick = 0;
     g.demo_pad_last = 0;
     g.demo_pad_frames = 0;
-    demo_pad_start(player_stage_demo_record(program));
+    demo_pad_start(program);
 }
 
 /*

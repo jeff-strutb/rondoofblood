@@ -2,7 +2,7 @@
  * file_menu.h: the file menu's own pieces (docs/rondo/native/STANDINS.md, "File menu"), which the files of menu/file_*.c share
  * with each other and with nobody else. menu.h has the one entry the rest of the game calls: stage_load_frame.
  *
- * The menu is a page (g.game_sub_mode) and a step of the page (g.stage_field_80, the record's zField80): each frame it runs
+ * The menu is a page (g.game_sub_mode) and a step of the page (g.mode_step, the record's zField80): each frame it runs
  * the step its page names. Seventeen pages take the player from reading the save through the slot list, the slot's own
  * page, the name, the map, the shop and the music to the page that leaves for the game.
  */
@@ -13,6 +13,7 @@
 #include <stdint.h>
 
 #include "system/state.h"
+#include "video/video.h"
 
 #define MENU_SLOTS 3                    /* the save file's slots */
 #define SLOT_BYTES 0x30                 /* a slot's bytes in the file */
@@ -106,8 +107,8 @@ void menu_draw_slot_score(void);
 void menu_blank_text_row(unsigned row);
 /* @routine 00DE:0B2 RecolorTextRun: a run of text row `row` given the palette `palette_index` names. */
 void menu_recolor_text_row(unsigned row, unsigned palette_index);
-/* @routine 00DE:171 WriteHexByteTiles: a byte as two hex digit tiles at map word `address`; returns the address after them. */
-unsigned menu_write_hex_byte(unsigned address, uint8_t byte);
+/* @routine 00DE:171 WriteHexByteTiles: a byte as two hex digit tiles at map place `at`; returns the place after them. */
+MapPlace menu_write_hex_byte(MapPlace at, uint8_t byte);
 /* @routine 00DD:50A PlaceObjectList: the scene objects of object list `list` put on the screen. */
 void menu_place_object_list(unsigned list);
 

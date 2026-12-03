@@ -1,6 +1,6 @@
 /*
  * tile_script.c: the tile scripts (the record's src/rondo/system/tile_script.c, 0047:405 to 0047:550). A script is read from the
- * overlay's bytes, wherever its pointers lead: the stage overlay's bank ($8000 to $9FFF) or the objects' banks ($A000 up).
+ * overlay's bytes, wherever its pointers lead, through data/tile_script_tables.h.
  */
 #include <stdio.h>
 
@@ -8,7 +8,6 @@
 #include "system/tile_script.h"
 #include "video/video.h"
 
-#define LINE_WORDS 0x40u                /* the map is 64 tiles across */
 #define MAX_OPS 4096u                   /* no script of the game has more ops than this: a script that has is not one (a bad pointer) */
 
 enum {
@@ -20,44 +19,41 @@ enum {
 static uint8_t attribute;
 
 typedef struct Script {
-    uint16_t at;                        /* the byte the script is at */
-    uint16_t word;                      /* the video memory word the next tile goes to */
-    uint16_t line;                      /* the first word of the line being drawn */
+    TileScript at;                      /* the byte the script is at */
+    MapPlace place;                     /* the map entry the next tile goes to */
+    MapPlace line;                      /* the first entry of the line being drawn */
 } Script;
-
-static uint16_t overlay_word(uint16_t address)
-{
-    return (uint16_t)(tile_script_byte(address) | tile_script_byte((uint16_t)(address + 1u)) << 8);
-}
 
 static uint8_t next_byte(Script *s)
 {
-    return tile_script_byte(s->at++);
+    return tile_script_next(&s->at);
+}
+
+/* One map entry written at the script's place, which moves on one. */
+static void put_entry(Script *s, npce_map_entry entry)
+{
+    map_put(s->place.column, s->place.row, entry);
+    s->place = map_place_after(s->place, 1);
 }
 
 /* @routine 0047:513 WriteTile: one tile, with the attribute, written and the place moved on. */
 static void write_tile(Script *s, uint8_t tile)
 {
-    uint16_t word = (uint16_t)(tile | attribute << 8);
-
-    vram_write((uint16_t)(s->word & (VRAM_WORDS - 1u)), &word, 1);
-    s->word++;
+    put_entry(s, map_entry_of(attribute, tile));
 }
 
-/* @routine 0047:51E SetVramFromScript: the script's next two bytes are the word to draw from, and the line's start. */
+/* @routine 0047:51E SetVramFromScript: the script's next two bytes are the map entry to draw from, and the line's start. */
 static void set_address(Script *s)
 {
-    uint16_t low = next_byte(s);
-
-    s->word = (uint16_t)(low | next_byte(s) << 8);
-    s->line = s->word;
+    s->place = tile_script_map_place(&s->at);
+    s->line = s->place;
 }
 
 /* @routine 0047:538 NextVramLine: drawing goes on at the start of the next map line. */
 static void next_line(Script *s)
 {
-    s->line = (uint16_t)(s->line + LINE_WORDS);
-    s->word = s->line;
+    s->line.row++;
+    s->place = s->line;
 }
 
 /* The count of a run of tiles: the op's low bits, where 0 is the whole 256 (the original counted down to zero). */
@@ -70,14 +66,14 @@ static unsigned run_count(unsigned bits)
  * @routine 0047:476 RunTileScript
  * WHAT IT DOES: Runs a tile script until op $FF. Ops: $00 a literal tile word; $01-$1F a tile repeated; $20-$3F tiles ascending;
  * $40-$5F two tiles alternating up and $60-$7F down; $80-$BF literal tiles; $C0-$CF the palette; $E0 jump; $F0 next line; $FE a
- * new video memory address; the rest of $D0-$FD the attribute's low nibble.
+ * new map place; the rest of $D0-$FD the attribute's low nibble.
  * WAITS: no.
  */
 static void run_script(Script *s)
 {
     for (unsigned ops = 0;; ops++) {
         if (ops >= MAX_OPS) {
-            fprintf(stderr, "rondo: a tile script ran %u ops without ending (at its byte %u): stopped\n", ops, (unsigned)s->at);
+            fprintf(stderr, "rondo: a tile script ran %u ops without ending: stopped\n", ops);
             return;
         }
         uint8_t op = next_byte(s);
@@ -91,15 +87,12 @@ static void run_script(Script *s)
         } else if (op == OP_NEXT_LINE) {
             next_line(s);
         } else if (op == OP_LITERAL_WORD) {
-            uint16_t low = next_byte(s);
-            uint16_t word = (uint16_t)(low | next_byte(s) << 8);
+            unsigned low = next_byte(s);
+            unsigned high = next_byte(s);
 
-            vram_write((uint16_t)(s->word & (VRAM_WORDS - 1u)), &word, 1);
-            s->word++;
+            put_entry(s, map_entry_of((uint8_t)high, (uint8_t)low));
         } else if (op == OP_JUMP) {
-            uint16_t low = next_byte(s);
-
-            s->at = (uint16_t)(low | next_byte(s) << 8);
+            tile_script_jump(&s->at);
         } else if (op >= OP_ATTRIBUTE_LOW) {
             attribute = (uint8_t)((attribute & 0xF0u) | (op & 0x0Fu));
         } else if (op >= OP_PALETTE) {
@@ -130,16 +123,13 @@ static void run_script(Script *s)
 /*
  * @routine 0047:44D DrawTileScript
  * WHAT IT DOES: Draws one of the stage's tile scripts: a group and an item within it. The overlay's pointer at $8014 leads to a
- * table of groups, each a table of scripts; the script's first two bytes are the video memory address it draws from.
+ * table of groups, each a table of scripts; the script's first two bytes are the map entry it draws from.
  * WAITS: no.
  */
 void draw_tile_script(uint8_t item, uint8_t group)
 {
-    Script s = { 0, 0, 0 };
-    uint16_t groups = tile_script_groups();
-    uint16_t scripts = overlay_word((uint16_t)(groups + (uint8_t)(group << 1)));
+    Script s = { tile_script_find(group, item), { 0, 0 }, { 0, 0 } };
 
-    s.at = overlay_word((uint16_t)(scripts + (uint8_t)(item << 1)));
     set_address(&s);
     run_script(&s);
 }

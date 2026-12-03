@@ -44,17 +44,17 @@ static void clear_work(void)
     g.pad_held = 0;
     g.pad_pressed = 0;
     g.pad_previous = 0;
-    g.player_field_c4 = 0;
-    g.player_field_c6 = 0;
+    g.climb_turn_count = 0;
+    g.air_turn_count = 0;
     g.player_push = 0;
-    g.player_field_ca = 0;
+    g.push_floor_depth = 0;
     g.player_push_depth = 0;
     g.push_x = 0;
     g.push_y = 0;
     g.crash_kind = 0;
     g.crash_phase = 0;
-    g.crash_field_d2 = 0;
-    g.player_field_d3 = 0;
+    g.crash_meeting = 0;
+    g.pad_override_spare = 0;
     g.raft_rider = 0;                   /* $20D5, in the same block */
     for (i = 0; i < sizeof g.column_hit; i++) {
         g.column_hit[i] = 0;
@@ -78,8 +78,7 @@ static void clear_work(void)
     g.held = 0;
     g.held_count = 0;
     g.feet_on_mark = 0;
-    g.slow_timer_lo = 0;
-    g.slow_timer_hi = 0;
+    g.slow_timer = 0;
     g.kept_raster_stage = 0;
     for (i = 0; i < sizeof g.stage_hit_report; i++)
         g.stage_hit_report[i] = 0;
@@ -103,13 +102,13 @@ static void clear_work(void)
 static void clear_keep_place(void)
 {
     Object *o = richter();
-    uint8_t x = o->x_lo;
-    uint8_t y = o->y_lo;
+    uint8_t x = object_x_low(o);
+    uint8_t y = object_y_low(o);
     uint8_t facing = o->facing_left;
 
     object_clear(PLAYER_SLOT);
-    o->x_lo = x;
-    o->y_lo = y;
+    object_set_x_low(o, x);
+    object_set_y_low(o, y);
     o->facing_left = facing;
 }
 
@@ -139,7 +138,7 @@ void player_start(void)
         clear_work();
         clear_keep_place();
         o->hitbox_on = 1;
-        o->work_n = 1;
+        HIT_KIND(o) = 1;
         HIT_TIMER(o) = 1;
     }
     g.item_first_use = 1;
@@ -166,12 +165,10 @@ void player_leap_clearing_others(void)
     player_start_hit_script(LEAP_SCRIPT);
     if (g.held == 0 && !(o->hit_taken & LEAP_NO_SCRIPT_BIT))
         player_start_hit_script(LEAP_SCRIPT_UNLESS_HELD);
-    o->vy_lo = 0x80;
-    o->vy_hi = 0xFE;
+    o->vy = -0x0180;
     player_animation_set(LEAP_ANIMATION);
     speed = player_table16(PT_LEAP_SPEEDS, o->facing_left);
-    o->vx_lo = (uint8_t)speed;
-    o->vx_hi = (uint8_t)(speed >> 8);
+    o->vx = (int16_t)speed;
     o->state = STATE_STAND;
     o->kind = LEAP_KIND;
 }
@@ -200,7 +197,7 @@ void player_clear_others_keep_whip(void)
  * @routine 01B9:02A RichterApplyMoveAndPush
  * @routine 01B9:027 RichterApplyMoveAndPushGoTo
  * WHAT IT DOES: After his move: reads the five columns under him and, if none of the first three is solid or a floor, lets a
- * push on the floor lift him by the push's depth (g.player_field_ca), which is then cleared.
+ * push on the floor lift him by the push's depth (g.push_floor_depth), which is then cleared.
  * WAITS: no.
  */
 void player_apply_move_and_push(void)
@@ -214,9 +211,9 @@ void player_apply_move_and_push(void)
     }
     if (!(g.player_push & PUSH_ON_FLOOR))
         return;
-    g.column_row[0] = g.player_field_ca;
+    g.column_row[0] = g.push_floor_depth;
     player_lift_by_column(0);
-    g.player_field_ca = 0;
+    g.push_floor_depth = 0;
 }
 
 /*

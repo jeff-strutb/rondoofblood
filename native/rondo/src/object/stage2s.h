@@ -7,4 +7,15 @@
 
 #include "object/object.h"
 
+/* stage2s_kinds.c */
+void stage2s_kind_20(unsigned slot);
+void stage2s_kind_21(unsigned slot);
+void stage2s_kind_25(unsigned slot);
+/* stage2s_boss.c */
+void stage2s_kind_24(unsigned slot);
+void stage2s_kind_26(unsigned slot);
+void stage2s_kind_27(unsigned slot);
+void stage2s_kind_28(unsigned slot);
+void stage2s_kind_29(unsigned slot);
+
 #endif

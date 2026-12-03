@@ -43,6 +43,20 @@ enum {
     ANGLE_SHIFT = 3
 };
 
+/* The scene's objects' own state. The two pieces: the frames they have left to swing. The raster bands' object: its hold, two
+   counters (the fine one runs through zero for each count of the coarse one). */
+typedef OBJECT_OWN_VIEW {
+    union {
+        uint8_t piece_count;
+        uint8_t hold_fine;
+    };
+    uint8_t hold_coarse;
+} Scene0EObject;
+OBJECT_OWN_FITS(Scene0EObject);
+#define PIECE_COUNT(o) (OBJECT_OWN(Scene0EObject, o)->piece_count)
+#define HOLD_LOW(o) (OBJECT_OWN(Scene0EObject, o)->hold_fine)
+#define HOLD_HIGH(o) (OBJECT_OWN(Scene0EObject, o)->hold_coarse)
+
 /*
  * @routine 1E61:00B EndingBegin1E61
  * WHAT IT DOES: Starts the scene of $0E and $0F: bit 3 of the progress byte, the script of the character, the frame counter
@@ -73,11 +87,11 @@ static void rise_scroll(unsigned object)
     }
     if (o->state != 1)
         return;
-    g.scroll_x_lo[0]++;
-    total = (unsigned)g.scroll_y_frac[0] + HALF_DOT;
-    g.scroll_y_frac[0] = (uint8_t)total;
-    g.scroll_y_lo[0] = (uint8_t)(g.scroll_y_lo[0] + (total > 0xFF ? 1 : 0));
-    if ((uint8_t)(g.scroll_x_lo[0] + 1) == 0)
+    g.scroll_x[0] = scroll_with_low(g.scroll_x[0], (uint8_t)(scroll_low(g.scroll_x[0]) + 1));
+    total = (unsigned)scroll_fraction(g.scroll_y[0]) + HALF_DOT;
+    g.scroll_y[0] = scroll_with_fraction(g.scroll_y[0], (uint8_t)total);
+    g.scroll_y[0] = scroll_with_low(g.scroll_y[0], (uint8_t)(scroll_low(g.scroll_y[0]) + (total > 0xFF ? 1 : 0)));
+    if ((uint8_t)(scroll_low(g.scroll_x[0]) + 1) == 0)
         o->state++;
 }
 
@@ -88,15 +102,14 @@ static void rise_scroll(unsigned object)
  */
 static void piece_start(Object *o, unsigned wait)
 {
-    o->work_d = (uint8_t)wait;
+    PIECE_COUNT(o) = (uint8_t)wait;
     o->state++;
 }
 
 /* The two pieces, objects 0 and 1: object 0's X up and object 1's X down a frame. */
 static void pieces_apart(void)
 {
-    if (++g.objects[0].x_lo == 0)
-        g.objects[0].x_hi++;
+    object_set_px_x(&g.objects[0], (uint16_t)(object_px_x(&g.objects[0]) + 1));
 }
 
 /*
@@ -107,19 +120,19 @@ static void pieces_apart(void)
  */
 static void piece_swing(Object *o, unsigned limit, unsigned base, bool gap)
 {
-    if ((uint8_t)(--o->work_d) == 0xFF) {
+    if ((uint8_t)(--PIECE_COUNT(o)) == 0xFF) {
         o->state++;
         return;
     }
-    if (o->work_d >= limit) {
-        uint8_t angle = (uint8_t)((uint8_t)(o->work_d << ANGLE_SHIFT) + PIECE_ANGLE_BASE);
+    if (PIECE_COUNT(o) >= limit) {
+        uint8_t angle = (uint8_t)((uint8_t)(PIECE_COUNT(o) << ANGLE_SHIFT) + PIECE_ANGLE_BASE);
         uint8_t y = (uint8_t)(base + ((scale_by_sine(angle, PIECE_WAVE_VALUE) >> 8) & 0xFF));
 
-        g.objects[0].y_lo = y;
-        g.objects[1].y_lo = gap ? (uint8_t)(y + PIECE_GAP_A) : y;
+        object_set_y_low(&g.objects[0], y);
+        object_set_y_low(&g.objects[1], gap ? (uint8_t)(y + PIECE_GAP_A) : y);
         pieces_apart();
     }
-    g.objects[1].x_lo--;
+    object_add_x_low(&g.objects[1], -1);
 }
 
 /*
@@ -164,32 +177,34 @@ static void bands(Object *o, unsigned upper_start, unsigned lower_start, unsigne
     switch (o->state) {
     case 0:
         g.raster_effect = RASTER_EFFECT;
-        g.scroll_y_hi[0]++;
-        g.scroll_y_lo[BANDS_UPPER] = (uint8_t)upper_start;
-        g.scroll_y_lo[BANDS_LOWER] = (uint8_t)lower_start;
-        g.scroll_x_hi[2]++;
-        o->work_e = (uint8_t)hold_high;
-        o->work_d = (uint8_t)hold_low;
+        g.scroll_y[0] = scroll_with_high(g.scroll_y[0], (uint8_t)(scroll_high(g.scroll_y[0]) + 1));
+        g.scroll_y[BANDS_UPPER] = scroll_with_low(g.scroll_y[BANDS_UPPER], (uint8_t)upper_start);
+        g.scroll_y[BANDS_LOWER] = scroll_with_low(g.scroll_y[BANDS_LOWER], (uint8_t)lower_start);
+        g.scroll_x[2] = scroll_with_high(g.scroll_x[2], (uint8_t)(scroll_high(g.scroll_x[2]) + 1));
+        HOLD_HIGH(o) = (uint8_t)hold_high;
+        HOLD_LOW(o) = (uint8_t)hold_low;
         o->state++;
         break;
     case 1:
-        if ((uint8_t)(--o->work_d) != 0)
+        if ((uint8_t)(--HOLD_LOW(o)) != 0)
             break;
-        if (((uint8_t)(--o->work_e) & 0x80) == 0)
+        if (((uint8_t)(--HOLD_HIGH(o)) & 0x80) == 0)
             break;
         o->state++;
         break;
     case 2:
-        if (g.scroll_y_lo[BANDS_UPPER] != upper_end) {
-            unsigned frac = g.scroll_y_frac[BANDS_UPPER];
+        if (scroll_low(g.scroll_y[BANDS_UPPER]) != upper_end) {
+            unsigned frac = scroll_fraction(g.scroll_y[BANDS_UPPER]);
 
-            g.scroll_y_frac[BANDS_UPPER] = (uint8_t)(frac - HALF_DOT);
-            g.scroll_y_lo[BANDS_UPPER] = (uint8_t)(g.scroll_y_lo[BANDS_UPPER] - (frac >= HALF_DOT ? 0 : 1));
+            g.scroll_y[BANDS_UPPER] = scroll_with_fraction(g.scroll_y[BANDS_UPPER], (uint8_t)(frac - HALF_DOT));
+            g.scroll_y[BANDS_UPPER] = scroll_with_low(g.scroll_y[BANDS_UPPER],
+                                                      (uint8_t)(scroll_low(g.scroll_y[BANDS_UPPER]) - (frac >= HALF_DOT ? 0 : 1)));
         }
-        total = (unsigned)g.scroll_y_frac[BANDS_LOWER] + HALF_DOT;
-        g.scroll_y_frac[BANDS_LOWER] = (uint8_t)total;
-        g.scroll_y_lo[BANDS_LOWER] = (uint8_t)(g.scroll_y_lo[BANDS_LOWER] + (total > 0xFF ? 1 : 0));
-        if (g.scroll_y_lo[BANDS_LOWER] == lower_end)
+        total = (unsigned)scroll_fraction(g.scroll_y[BANDS_LOWER]) + HALF_DOT;
+        g.scroll_y[BANDS_LOWER] = scroll_with_fraction(g.scroll_y[BANDS_LOWER], (uint8_t)total);
+        g.scroll_y[BANDS_LOWER] = scroll_with_low(g.scroll_y[BANDS_LOWER],
+                                                  (uint8_t)(scroll_low(g.scroll_y[BANDS_LOWER]) + (total > 0xFF ? 1 : 0)));
+        if (scroll_low(g.scroll_y[BANDS_LOWER]) == lower_end)
             o->state++;
         break;
     default:

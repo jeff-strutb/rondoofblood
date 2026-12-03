@@ -4,13 +4,12 @@
  * are built on it (player/player_terrain.h).
  */
 #include "data/object_tables.h"
+#include "data/system_tables.h"
 #include "object/object.h"
 #include "player/player_terrain.h"
 #include "system/stage.h"
 #include "video/video.h"
 
-#define PAGE_BYTES 256u
-#define PAGES 3u                        /* the buffer's three pages of attributes (the original's RAM ended there) */
 #define NO_PAGE 0x80u                   /* a page byte with this bit set: the block has no attributes */
 #define FIRST_HANDLED 0x80u
 #define END_HANDLED 0x9Cu               /* from here an attribute is itself the answer */
@@ -24,7 +23,7 @@
  */
 uint8_t stage_tile_block_page(unsigned block)
 {
-    return stage_buffer()[block & 7u];
+    return stage_terrain_block_page(block);
 }
 
 /*
@@ -34,9 +33,7 @@ uint8_t stage_tile_block_page(unsigned block)
  */
 uint8_t stage_tile_attribute(uint8_t page, uint8_t index)
 {
-    if (page >= PAGES)
-        return 0;
-    return stage_buffer()[page * PAGE_BYTES + index];
+    return stage_terrain_attribute(page, index);
 }
 
 /*
@@ -92,8 +89,8 @@ static uint8_t slope_row(uint8_t attribute, uint8_t column, uint8_t row)
  * @routine 024F:67F TerrainTileRead (the stage 1 overlay's copy)
  * WHAT IT DOES: Says what the map holds at a point (the screen-relative 16-bit pixel x, y; the scroll is added here): the attribute
  * of the background tile there, 0 if its page has none, $81 for a slope or step, which moves the row in the tile.
- * HOW: The point plus the scroll gives the tile's place in the 64 by 64 background; its entry is read from video memory. The
- * entry's low byte and the page its bits 8 to 10 name (through the buffer's first eight bytes) give the attribute. Attributes $80
+ * HOW: The point plus the scroll gives the tile's place in the 64 by 64 background; its entry is read from the map. The
+ * entry's tile low byte and the page its bits 8 to 10 name (through the buffer's first eight bytes) give the attribute. Attributes $80
  * to $9B go through a table of handlers; `across` is the point's pixel across its tile and `down` how far into it, after the
  * handler.
  * WAITS: no.
@@ -101,17 +98,17 @@ static uint8_t slope_row(uint8_t attribute, uint8_t column, uint8_t row)
 TerrainPoint stage_tile_read(uint16_t x, uint16_t y)
 {
     TerrainPoint point = { 0, 0, 0 };
-    unsigned sx = (uint16_t)(x + (g.scroll_x_hi[0] << 8 | g.scroll_x_lo[0]));
-    unsigned sy = (uint16_t)(y + (g.scroll_y_hi[0] << 8 | g.scroll_y_lo[0]));
-    uint16_t entry = vram_read((uint16_t)(((sy >> 3) & 0x3Fu) << 6 | ((sx >> 3) & 0x3Fu)));
+    unsigned sx = (uint16_t)(x + scroll_px(g.scroll_x[0]));
+    unsigned sy = (uint16_t)(y + scroll_px(g.scroll_y[0]));
+    npce_map_entry entry = map_get((sx >> 3) & 0x3Fu, (sy >> 3) & 0x3Fu);
     uint8_t page, attribute;
 
     point.across = (uint8_t)(sx & 7u);
     point.down = (uint8_t)(sy & 7u);
-    page = stage_tile_block_page((entry >> 8) & 7u);
+    page = stage_tile_block_page((entry.tile >> 8) & 7u);
     if (page & NO_PAGE)
         return point;
-    attribute = stage_tile_attribute(page, (uint8_t)entry);
+    attribute = stage_tile_attribute(page, (uint8_t)entry.tile);
     if (attribute < FIRST_HANDLED || attribute >= END_HANDLED) {
         point.answer = attribute;
         return point;

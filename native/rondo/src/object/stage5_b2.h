@@ -13,7 +13,6 @@ void stage5_kind_2c(unsigned slot);     /* @routine 093D:251 ChecksThenByState09
 void stage5_kind_2e(unsigned slot);     /* @routine 093D:7C7 ChecksThenByState093D7C7 (the one that grabs) */
 
 /* Routines of this file that kinds of piece B1 (the 093C routines) name in their tables. */
-void stage5_halve_velocity(unsigned slot);              /* @routine 093D:016 HalveVelocity093D */
 void stage5_chase_and_rise(unsigned slot);              /* @routine 093D:055 ChaseAndRise093D */
 void stage5_hover_near_top(unsigned slot);              /* @routine 093D:102 HoverNearTop093D */
 void stage5_become_type_9c_at_list_end(unsigned slot);  /* @routine 093D:1AF BecomeType9CAtListEnd093D */
@@ -23,9 +22,9 @@ void stage5_become_type_9c_at_list_end(unsigned slot);  /* @routine 093D:1AF Bec
 /* @routine 093C:6E9 StepFramesFacingPlayerC: turns to face the player and steps the list `entry` of the word table at $BEFE. */
 FrameStep stage5_step_frames_facing_player(unsigned slot, unsigned entry);
 /* @routine 093D:33A WalkWhileFrameChangesB: steps the list `entry` of the word table at $C356; on a new frame takes the X speed
-   high byte the table at $C35A gives by work_e and moves along X. */
+   high byte the table at $C35A gives by its side and moves along X. */
 void stage5_walk_while_frame_changes(unsigned slot, unsigned entry);
-/* @routine 093D:0F5 SoundEveryFourthFrame: sound $22 when work_h's low two bits are zero. */
+/* @routine 093D:0F5 SoundEveryFourthFrame: sound $22 when the frame count's low two bits are zero. */
 void stage5_sound_every_fourth_frame(unsigned slot);
 /* @routine 093D:51F SpawnShotFromFrame: from frame $2B a kind $35 shot in a free slot from $30, facing as this one, its life_timer the frame. */
 void stage5_spawn_shot_from_frame(unsigned slot);
@@ -37,7 +36,7 @@ void stage5_enter_state7_on_flag_or_y_sign_change(unsigned slot);
 void stage5_set_hitbox_from_frame_rows_indirect(unsigned slot);
 /* kind $2C's handlers of states and substates that live in other record files */
 void stage5_start_and_make_neighbour(unsigned slot);    /* @routine 093D:2FD StartAndMakeNeighbour (state 0) */
-void stage5_launch_hop_by_work_e(unsigned slot);        /* @routine 093D:43A LaunchHopByF3510 (state 4, substate 0) */
+void stage5_launch_hop_by_side(unsigned slot);        /* @routine 093D:43A LaunchHopByF3510 (state 4, substate 0) */
 void stage5_countdown_next_step_b(unsigned slot);       /* @routine 093D:45E CountdownNextStepB (state 4, substate 1) */
 void stage5_next_phase_at_random(unsigned slot);        /* @routine 093D:4AB NextPhaseAtRandom (state 5, substate 0) */
 void stage5_leap_away_from_player_table(unsigned slot); /* @routine 093D:53D LeapAwayFromPlayerTable (state 5, substate 2) */

@@ -31,7 +31,7 @@ enum {
     ANIMATION_CROUCH = 0x0E,
     ANIMATION_FALL = 0x0D,
     STEP_CROUCH = 3,
-    FALL_SPEED_HI = 2,                  /* the fall's first Y speed: $0200 */
+    FALL_SPEED = 0x200,                 /* the fall's first Y speed: $0200 */
     FALL_DRIFT_FRAMES = 4,              /* frames until a fall's small drift in X */
     CAMERA_PUSH_IGNORED = 0x18,         /* the camera mode in which a push is not a hit */
     PUSH_ON_FLOOR = 0x01,
@@ -42,7 +42,7 @@ enum {
     SLOT_ITEM = 5,                      /* the slot item 4's object lies in */
     ITEM_KIND_ENDED = 9,
     SOUND_ITEM_ENDED = 0x19,
-    DYING_Y_LO = 0xFF,                  /* the death holds her at Y $00FF */
+    DYING_Y = 0xFF,                     /* the death holds her at Y $00FF */
     DYING_HOLD = 1,                     /* the timer's value while another object is still out */
     DEATH_SUB_STEP = 5,                 /* g.sub_step once the dying is over */
     DEATH_TIMER = 0x40,
@@ -85,7 +85,7 @@ void maria_start(void)
         maria_clear_work();
         maria_clear_keep_place();
         o->hitbox_on = 1;
-        o->work_n = 1;
+        HIT_KIND(o) = 1;
         HIT_TIMER(o) = 1;
     }
     g.item_first_use = 1;
@@ -148,8 +148,7 @@ void maria_stop_moving(void)
 {
     Object *o = maria();
 
-    o->vy_lo = 0;
-    o->vy_hi = 0;
+    o->vy = 0;
     maria_stop_x();
 }
 
@@ -162,8 +161,7 @@ void maria_stop_x(void)
 {
     Object *o = maria();
 
-    o->vx_lo = 0;
-    o->vx_hi = 0;
+    o->vx = 0;
 }
 
 /*
@@ -179,8 +177,7 @@ void maria_to_fall(void)
     o->state = MARIA_STATE_FALL;
     SUBSTATE(o) = 0;
     maria_animation_set(ANIMATION_FALL);
-    o->vy_lo = 0;
-    o->vy_hi = FALL_SPEED_HI;
+    o->vy = FALL_SPEED;
     FALL_DRIFT_DELAY(o) = FALL_DRIFT_FRAMES;
     maria_stop_x();
     maria_pad_forces_off();
@@ -206,7 +203,7 @@ static bool spike_below(void)
         /* One pixel in toward her, whichever side the column lies. */
         if (across != 0)
             across = (across & 0x80) ? (uint8_t)(across + 1) : (uint8_t)(across - 1);
-        point = maria_read_above((uint8_t)(across + o->x_lo), maria_table8(MT_FOOT_Y_BY_STATE, o->state));
+        point = maria_read_above((uint8_t)(across + object_x_low(o)), maria_table8(MT_FOOT_Y_BY_STATE, o->state));
         if (point.answer & TILE_SPIKE)
             return true;
     }
@@ -267,8 +264,7 @@ void maria_dying_step(void)
     unsigned object;
 
     maria_stop_x();
-    o->y_lo = DYING_Y_LO;
-    o->y_hi = 0;
+    object_set_px_y(o, DYING_Y);
     o->frame = 0;
     if (--g.dying_timer != 0)
         return;

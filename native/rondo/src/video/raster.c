@@ -41,14 +41,31 @@ static Event events[EVENT_MAX];
 static unsigned event_count;
 
 /* A band of the tables: its scroll as the controller's registers hold it (BXR 10 bits, BYR 9 bits). */
-static int32_t band_x(unsigned band)
+static int32_t band_scroll_x(unsigned band)
 {
-    return (int32_t)((g.band_bgx_lo[band] | (g.band_bgx_hi[band] << 8)) & 0x3FF);
+    return (int32_t)(scroll_px(g.band_x[band]) & 0x3FF);
 }
 
-static int32_t band_y(unsigned band)
+static int32_t band_scroll_y(unsigned band)
 {
-    return (int32_t)((g.band_bgy_lo[band] | (g.band_bgy_hi[band] << 8)) & 0x1FF);
+    return (int32_t)(scroll_px(g.band_y[band]) & 0x1FF);
+}
+
+/* The working band takes band `band`'s X pixel. */
+static void work_x(unsigned band)
+{
+    g.band_x[WORK_BAND] = scroll_with_px(g.band_x[WORK_BAND], scroll_px(g.band_x[band]));
+}
+
+/* The working band's Y pixel set whole, and its low byte alone. */
+static void work_y(uint16_t pixel)
+{
+    g.band_y[WORK_BAND] = scroll_with_px(g.band_y[WORK_BAND], pixel);
+}
+
+static void work_y_low(uint8_t low)
+{
+    g.band_y[WORK_BAND] = scroll_with_low(g.band_y[WORK_BAND], low);
 }
 
 /* @routine 0043:2F9 WriteBandScroll, from a handler: band `band`'s scroll holds from picture line `line` on. */
@@ -56,8 +73,8 @@ static void band_from(uint32_t line, unsigned band)
 {
     if (plan_count < PLAN_MAX) {
         plan[plan_count].line = line;
-        plan[plan_count].x = band_x(band);
-        plan[plan_count].y = band_y(band);
+        plan[plan_count].x = band_scroll_x(band);
+        plan[plan_count].y = band_scroll_y(band);
         plan_count++;
     }
 }
@@ -96,27 +113,17 @@ static void effect_1(uint32_t first)
 static void effect_2(uint32_t first)
 {
     band_from(first, 1);
-    g.band_bgx_lo[WORK_BAND] = g.band_bgx_lo[0];
-    g.band_bgx_hi[WORK_BAND] = g.band_bgx_hi[0];
-    g.band_bgy_hi[WORK_BAND] = g.band_bgy_hi[0];
-    g.band_bgy_lo[WORK_BAND] = 0x7F;
+    work_x(0);
+    work_y((uint16_t)(scroll_high(g.band_y[0]) << 8 | 0x7F));
     band_from(line_of_compare(0xBF), WORK_BAND);
 }
 
 /* The effects' tables are in the resident kernel (data/video_tables.h). */
-#define EFFECT12_BANDS 0x4931u
-#define EFFECT12_Y_ADDS 0x4934u
-#define EFFECT12_LINES 0x4935u
-
 /* The working band takes band `band`'s X, and its Y with `add` added to the low byte, the carry into the high. */
 static void work_from(unsigned band, uint8_t add)
 {
-    unsigned low = g.band_bgy_lo[band] + add;
-
-    g.band_bgx_lo[WORK_BAND] = g.band_bgx_lo[band];
-    g.band_bgx_hi[WORK_BAND] = g.band_bgx_hi[band];
-    g.band_bgy_lo[WORK_BAND] = (uint8_t)low;
-    g.band_bgy_hi[WORK_BAND] = (uint8_t)(g.band_bgy_hi[band] + (low > 0xFF));
+    work_x(band);
+    work_y((uint16_t)(scroll_px(g.band_y[band]) + add));
 }
 
 /*
@@ -131,13 +138,12 @@ static void effect_12(uint32_t first)
     band_from(first, 2);
     line = line_of_compare(0x7F);
     for (unsigned step = 1; step <= 3; step++) {
-        work_from(band_effect_byte(EFFECT12_BANDS + step), band_effect_byte(EFFECT12_Y_ADDS + step));
+        work_from(raster_table_byte(RASTER_EFFECT12_BANDS, step), raster_table_byte(RASTER_EFFECT12_Y_ADDS, step));
         band_from(line, WORK_BAND);
-        line = band_effect_byte(EFFECT12_LINES + step);
+        line = raster_table_byte(RASTER_EFFECT12_LINES, step);
     }
-    g.band_bgx_lo[WORK_BAND] = g.band_bgx_lo[5];
-    g.band_bgx_hi[WORK_BAND] = g.band_bgx_hi[5];
-    g.band_bgy_lo[WORK_BAND] = 0xB8;                    /* its Y high stays as the last step left it */
+    work_x(5);
+    work_y_low(0xB8);                                   /* its Y high stays as the last step left it */
     band_from(line, WORK_BAND);
 }
 
@@ -149,19 +155,15 @@ static void effect_12(uint32_t first)
  */
 static void effect_18(uint32_t first)
 {
-    unsigned height = g.band_bgy_lo[2];
+    unsigned height = scroll_low(g.band_y[2]);
     unsigned low;
 
-    g.band_bgx_lo[WORK_BAND] = g.band_bgx_lo[0];
-    g.band_bgx_hi[WORK_BAND] = 0x01;
-    g.band_bgy_lo[WORK_BAND] = 0x68;
-    g.band_bgy_hi[WORK_BAND] = 0x01;
+    g.band_x[WORK_BAND] = scroll_with_px(g.band_x[WORK_BAND], (uint16_t)(0x100 | scroll_low(g.band_x[0])));
+    work_y(0x168);
     band_from(first, WORK_BAND);
-    low = g.band_bgy_lo[0] + height;
-    g.band_bgx_lo[1] = g.band_bgx_lo[0];
-    g.band_bgx_hi[1] = g.band_bgx_hi[0];
-    g.band_bgy_lo[1] = (uint8_t)low;
-    g.band_bgy_hi[1] = (uint8_t)(low > 0xFF);
+    low = scroll_low(g.band_y[0]) + height;
+    g.band_x[1] = scroll_with_px(g.band_x[1], scroll_px(g.band_x[0]));
+    g.band_y[1] = scroll_with_px(g.band_y[1], (uint16_t)low);
     band_from(height, 1);
     band_from((0xE0u - height) & 0xFFu, WORK_BAND);
 }
@@ -176,12 +178,10 @@ static void effect_21(uint32_t first)
     band_from(first, 2);
     band_from(line_of_compare(0x7F), 1);
     band_from(line_of_compare(0x87), 3);
-    g.band_bgx_lo[WORK_BAND] = g.band_bgx_lo[0];
-    g.band_bgx_hi[WORK_BAND] = g.band_bgx_hi[0];
-    g.band_bgy_lo[WORK_BAND] = 0xBF;
-    g.band_bgy_hi[WORK_BAND] = 0;
+    work_x(0);
+    work_y(0xBF);
     band_from(line_of_compare(0xFF), WORK_BAND);
-    g.band_bgy_lo[WORK_BAND] = 0xC7;                    /* the same X from band 0, the last band's Y */
+    work_y_low(0xC7);                    /* the same X from band 0, the last band's Y */
     band_from(0x107u - COMPARE_BASE, WORK_BAND);
     if (g.raster_stage == 3)
         split_sprites_off_from(0x107u - COMPARE_BASE);       /* the handler cleared the VDC's sprite enable (bit 6 of its control) */
@@ -239,13 +239,10 @@ uint32_t split_line_of_compare(unsigned compare)
     return line_of_compare(compare);
 }
 
-void split_work_band(unsigned x_from_band, uint8_t y_lo, uint8_t y_hi)
+void split_work_band(unsigned x_from_band, uint16_t y)
 {
-    x_from_band %= SCROLL_BANDS;
-    g.band_bgx_lo[WORK_BAND] = g.band_bgx_lo[x_from_band];
-    g.band_bgx_hi[WORK_BAND] = g.band_bgx_hi[x_from_band];
-    g.band_bgy_lo[WORK_BAND] = y_lo;
-    g.band_bgy_hi[WORK_BAND] = y_hi;
+    work_x(x_from_band % SCROLL_BANDS);
+    work_y(y);
 }
 
 void split_line_event(uint32_t line, int field, int32_t value)

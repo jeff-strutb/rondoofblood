@@ -11,6 +11,7 @@
 #include "object/stage5_b1.h"
 #include "object/stage5_b2.h"
 #include "object/stage5_shared.h"
+#include "object/stage5_views.h"
 
 enum {
     STATE_NONE = 0,
@@ -20,7 +21,7 @@ enum {
     TIME_SLOW_TWO = 2,
     WAVE_BEAT_MASK = 7,                 /* the wave counter's three low bits */
     DEAD_BIT = 0x80,                    /* hit_status bit 7: the object is dead */
-    FIRST_SCREEN_ACROSS = 0             /* the angle pair counts only on the first screen across (X high byte 0) */
+    PAGE = 0x100                        /* the angle pair counts only on the first screen across (pixel X under $100) */
 };
 
 /*
@@ -54,18 +55,9 @@ void stage5_enter_state_four_on_flag(unsigned slot)
     o->state = STATE_FOUR;
 }
 
-/* A sixteen bit value (high byte, low byte) taken down by one. */
-static void count_down(uint8_t *high, uint8_t *low)
-{
-    unsigned value = ((unsigned)*high << 8 | *low) - 1u;
-
-    *high = (uint8_t)(value >> 8);
-    *low = (uint8_t)value;
-}
-
 /*
  * @routine 093C:1E4 CountTimerPairDownOrRepick
- * WHAT IT DOES: Counts the timer pair (work_e low, work_d high) down; already at zero it picks new timers at random, stops
+ * WHAT IT DOES: Counts the timer pair down; already at zero it picks new timers at random, stops
  * the animation and enters state 2.
  * WAITS: no.
  */
@@ -73,19 +65,19 @@ static void count_timer_pair(unsigned slot)
 {
     Object *o = &g.objects[slot];
 
-    if (o->work_d == 0 && o->work_e == 0) {
+    if (object_group_timer(o) == 0) {
         stage5_pick_timers_at_random(slot);
         o->anim_step = 0;
         o->anim_timer = 0;
         o->state = STATE_AFTER_TIMER_PAIR;
         return;
     }
-    count_down(&o->work_d, &o->work_e);
+    object_set_group_timer(o, (uint16_t)(object_group_timer(o) - 1u));
 }
 
 /*
  * @routine 093C:20D CountAnglePairDownOrRepick
- * WHAT IT DOES: On the first screen across only: counts the angle pair (work_g low, work_f high) down; already at zero it picks
+ * WHAT IT DOES: On the first screen across only: counts the angle pair down; already at zero it picks
  * a new angle at random, stops the animation, clears the step and enters state 3.
  * WAITS: no.
  */
@@ -93,9 +85,9 @@ static void count_angle_pair(unsigned slot)
 {
     Object *o = &g.objects[slot];
 
-    if (o->x_hi != FIRST_SCREEN_ACROSS)
+    if (object_px_x(o) >= PAGE)
         return;
-    if (o->work_f == 0 && o->work_g == 0) {
+    if (object_group_angle_wait(o) == 0) {
         stage5_pick_angle_at_random(slot);
         o->anim_step = 0;
         o->anim_timer = 0;
@@ -103,7 +95,7 @@ static void count_angle_pair(unsigned slot)
         o->state = STATE_AFTER_ANGLE_PAIR;
         return;
     }
-    count_down(&o->work_f, &o->work_g);
+    object_set_group_angle_wait(o, (uint16_t)(object_group_angle_wait(o) - 1u));
 }
 
 /*
@@ -120,13 +112,13 @@ void stage5_count_both_pairs(unsigned slot)
 
 /*
  * @routine 093D:45E CountdownNextStepB
- * WHAT IT DOES: Counts work_g down; at zero the object's step (substate) goes up by one.
+ * WHAT IT DOES: Counts the hop wait down; at zero the object's step (substate) goes up by one.
  * WAITS: no.
  */
 void stage5_countdown_next_step_b(unsigned slot)
 {
     Object *o = &g.objects[slot];
 
-    if (--o->work_g == 0)
+    if (--WALKER_HOP_WAIT(o) == 0)
         o->substate++;
 }

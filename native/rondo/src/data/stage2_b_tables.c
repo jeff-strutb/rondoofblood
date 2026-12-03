@@ -2,6 +2,7 @@
  * stage2_b_tables.c: stage 2's object overlay tables for slice B's kinds (src/rondo/object/stage02_objects_d.c). Each table's place
  * is the address the original's code reads it at, in the stage overlay's address space (data/object_tables.h).
  */
+#include "data/data_internal.h"
 #include "data/object_tables.h"
 #include "data/stage2_b_tables.h"
 
@@ -46,9 +47,22 @@ uint8_t door_script(uint8_t row)
     return stage_overlay_byte((uint16_t)(DOOR_SCRIPTS + row));
 }
 
-const uint8_t *water_tiles(uint16_t address)
+#define WATER_WAVE_PAGE 0x80u           /* the water's tile rows lie from $8000 of their bank, a page to a wave place */
+#define WATER_MERGE_PAGE 0x90u          /* and the merged ones from $9000 */
+
+static const uint8_t *water_tiles(uint16_t address)
 {
     return object_bank_window(WATER_BANK) + (address & 0x1FFFu);
+}
+
+const uint8_t *water_wave_row(uint8_t wave, unsigned row)
+{
+    return water_tiles((uint16_t)((WATER_WAVE_PAGE + wave) << 8 | (uint8_t)((row & 0x07u) << 5)));
+}
+
+const uint8_t *water_merge_row(uint8_t wave)
+{
+    return water_tiles((uint16_t)(WATER_MERGE_PAGE << 8 | (uint8_t)((wave & 0x03u) << 5)));
 }
 
 const uint8_t *raft_list(void)

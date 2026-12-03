@@ -19,6 +19,60 @@
 #define HISTORY 0x20u
 #define STAGE_FADE 0x0Cu
 
+/* ---- the kinds' own state: one typed view a kind, each name below the view's field for the kinds' code ---- */
+
+/* The kinds that keep one or two counts: kind $3E, the scene of the shattering (frames left of the wait the state counts down);
+   kind $3F, a shard that falls after a wait (the list it steps and falls by, frames it waits before it falls); kind $44, the
+   palette swap (frames to the next swap, and bit 0: which of the two scripts runs); kind $45, a shard of the scene (frames it waits
+   before it goes on); kind $48, a link of the swinging ball's chain (the angle it is placed at from the link below, and its number
+   in the chain, 0 the lowest); kind $49, the picture that bobs (the angle whose cosine moves it); kind $4A, the end of the stage
+   (its wait, counted down by two). */
+typedef OBJECT_OWN_VIEW {
+    uint8_t first;
+    uint8_t second;
+} Stage4Counts;
+OBJECT_OWN_FITS(Stage4Counts);
+#define SCENE_WAIT(o) (OBJECT_OWN(Stage4Counts, o)->first)
+#define FALL_LIST(o) (OBJECT_OWN(Stage4Counts, o)->first)
+#define FALL_WAIT(o) (OBJECT_OWN(Stage4Counts, o)->second)
+#define SWAP_COUNT(o) (OBJECT_OWN(Stage4Counts, o)->first)
+#define SWAP_PHASE(o) (OBJECT_OWN(Stage4Counts, o)->second)
+#define SHARD_WAIT(o) (OBJECT_OWN(Stage4Counts, o)->first)
+#define LINK_ANGLE(o) (OBJECT_OWN(Stage4Counts, o)->first)
+#define LINK_NUMBER(o) (OBJECT_OWN(Stage4Counts, o)->second)
+#define BOB_ANGLE(o) (OBJECT_OWN(Stage4Counts, o)->first)
+#define END_WAIT(o) (OBJECT_OWN(Stage4Counts, o)->first)
+/* Kind $42, the floating lanterns. */
+typedef OBJECT_OWN_VIEW {
+    uint8_t row;                        /* its row of the speed table: its number times 8 */
+    uint8_t home_x;                     /* the X low it returns to */
+    uint8_t home_y;                     /* the Y low it returns to */
+} Lantern;
+OBJECT_OWN_FITS(Lantern);
+#define LANTERN_ROW(o) (OBJECT_OWN(Lantern, o)->row)
+#define LANTERN_HOME_X(o) (OBJECT_OWN(Lantern, o)->home_x)
+#define LANTERN_HOME_Y(o) (OBJECT_OWN(Lantern, o)->home_y)
+/* Kind $47, the swinging ball. */
+typedef OBJECT_OWN_VIEW {
+    uint16_t phase;                     /* its angle, 8.8 */
+    int16_t speed;                      /* its swing's speed, 8.8 */
+    uint8_t side_before;                /* the swing speed's high byte of the frame before: its sign */
+    uint8_t easing;                     /* what is taken off the speed's turn each frame (0 none; from $0A after a hit) */
+    uint8_t passed_bottom;              /* 1 while the angle is on the far side of the bottom ($40) */
+} SwingingBall;
+OBJECT_OWN_FITS(SwingingBall);
+static inline uint16_t object_swing_phase(const Object *o) { return OBJECT_OWN(const SwingingBall, o)->phase; }
+static inline void object_set_swing_phase(Object *o, uint16_t phase) { OBJECT_OWN(SwingingBall, o)->phase = phase; }
+static inline int16_t object_swing_speed(Object *o) { return OBJECT_OWN(SwingingBall, o)->speed; }
+static inline void object_set_swing_speed(Object *o, int16_t speed) { OBJECT_OWN(SwingingBall, o)->speed = speed; }
+#define SWING_SIDE_BEFORE(o) (OBJECT_OWN(SwingingBall, o)->side_before)
+#define SWING_EASING(o) (OBJECT_OWN(SwingingBall, o)->easing)
+#define SWING_PASSED_BOTTOM(o) (OBJECT_OWN(SwingingBall, o)->passed_bottom)
+
+/* The swing's angle (the whole part of the phase), and setting it with the fraction kept. */
+static inline uint8_t swing_angle(const Object *o) { return (uint8_t)(object_swing_phase(o) >> 8); }
+static inline void set_swing_angle(Object *o, uint8_t angle) { object_set_swing_phase(o, (uint16_t)(angle << 8 | (object_swing_phase(o) & 0xFFu))); }
+
 /* The history of the swinging ball's angles, newest first: the original kept it in the overlay's own memory, past its tables. */
 static uint8_t angle_history[HISTORY];
 
@@ -63,14 +117,12 @@ static void throw_shards(void)
             return;
         p = &g.objects[to];
         p->kind = 0x3F;
-        p->work_d = row[0];
-        p->x_lo = row[1];
-        p->y_lo = row[2];
-        p->vx_hi = row[3];
-        p->vx_lo = row[4];
-        p->vy_hi = row[5];
-        p->vy_lo = row[6];
-        p->work_e = row[7];
+        FALL_LIST(p) = row[0];
+        p->x = (uint32_t)row[1] << 8;           /* a slot object_find_free emptied: the rest of the place is zero */
+        p->y = (uint32_t)row[2] << 8;
+        p->vx = (int16_t)object_word(row[3], row[4]);
+        p->vy = (int16_t)object_word(row[5], row[6]);
+        FALL_WAIT(p) = row[7];
     }
 }
 
@@ -80,8 +132,8 @@ static void throw_shards(void)
  * @routine 07DA:417 StopSoundWhenTimeRuns07DA
  * @routine 07DA:435 FlickerThenShatter07DA
  * @routine 07DA:470 FlickerThenDrop07DA
- * WHAT IT DOES: The scene of the shattering: state 0 loads the record, records the event and locks the player (his work_e $10, start
- * pose 2, work_f 0, attack flags 2) for a wait of $40; state 1 keeps him locked while time is slowed and, once it is not, stops the
+ * WHAT IT DOES: The scene of the shattering: state 0 loads the record, records the event and locks the player (his forced pad frames $10, start
+ * pose 2, forced pad 0, attack flags 2) for a wait of $40; state 1 keeps him locked while time is slowed and, once it is not, stops the
  * sound, plays $56 and goes on; state 2 counts the wait down flickering the water level and at zero draws tile script 3, throws
  * the shards and waits $80; state 3 counts down flickering and at zero clears the water level and the time slowing, starts a kind
  * $AA object in slot $4B and clears itself.
@@ -95,36 +147,36 @@ void stage4_kind_3e(unsigned slot)
     case 0:
         object_load_record(slot);
         record_object_event(slot);
-        g.stage_field_92 = 0;
-        o->work_d = 0x40;
-        g.objects[0].work_e = 0x10;
+        g.boss_beaten = 0;
+        SCENE_WAIT(o) = 0x40;
+        PLAYER_PAD_FORCE_FRAMES(&g.objects[0]) = 0x10;
         g.start_pose = 0x02;
-        g.objects[0].work_f = 0;
+        PLAYER_PAD_FORCED(&g.objects[0]) = 0;
         g.hit_attack_flags = 0x02;
         break;
     case 1:
-        g.objects[0].work_e = 0x10;
+        PLAYER_PAD_FORCE_FRAMES(&g.objects[0]) = 0x10;
         if (g.time_slow_mode != 0)
             break;
-        g.objects[0].work_e = 0xC0;
+        PLAYER_PAD_FORCE_FRAMES(&g.objects[0]) = 0xC0;
         sound_stop_all();
         sound_play(0x56);
         g.hit_attack_flags = 0;
         o->state++;
         break;
     case 2:
-        if (--o->work_d != 0) {
-            water_level(S4A_SHATTER_LEVELS, o->work_d);
+        if (--SCENE_WAIT(o) != 0) {
+            water_level(S4A_SHATTER_LEVELS, SCENE_WAIT(o));
             break;
         }
         draw_tile_script(0x03, 0);
         throw_shards();
-        o->work_d = 0x80;
+        SCENE_WAIT(o) = 0x80;
         o->state++;
         break;
     case 3:
-        if (--o->work_d != 0) {
-            water_level(S4A_DROP_LEVELS, o->work_d);
+        if (--SCENE_WAIT(o) != 0) {
+            water_level(S4A_DROP_LEVELS, SCENE_WAIT(o));
             break;
         }
         g.level_y_word = 0;
@@ -139,7 +191,7 @@ void stage4_kind_3e(unsigned slot)
 
 /*
  * @routine 07DA:5BE FallAfterWaitList07DA
- * WHAT IT DOES: State 0 loads the record; then waits out work_e, then steps the list work_d picks and falls.
+ * WHAT IT DOES: State 0 loads the record; then waits out FALL_WAIT, then steps the list FALL_LIST picks and falls.
  * WAITS: no.
  */
 void stage4_kind_3f(unsigned slot)
@@ -150,11 +202,11 @@ void stage4_kind_3f(unsigned slot)
         object_load_record(slot);
         return;
     }
-    if (o->work_e != 0) {
-        o->work_e--;
+    if (FALL_WAIT(o) != 0) {
+        FALL_WAIT(o)--;
         return;
     }
-    fall_on_list(slot, S4A_FALL_LISTS, o->work_d);
+    fall_on_list(slot, S4A_FALL_LISTS, FALL_LIST(o));
 }
 
 /*
@@ -169,47 +221,37 @@ void stage4_kind_42(unsigned slot)
     Object *o = &g.objects[slot];
     const uint8_t *speeds = stage4_a_bytes(S4A_LANTERN_SPEEDS);
     const uint8_t *places = stage4_a_bytes(S4A_LANTERN_PLACES);
-    unsigned row, sum;
+    unsigned row;
 
     if (o->state == 0) {
         object_load_record(slot);
         record_object_event(slot);
         row = (uint8_t)(o->start_arg << 3);
-        o->work_d = (uint8_t)row;
-        o->vx_hi = speeds[row + 1u];
-        o->vx_lo = speeds[row];
-        o->vy_hi = speeds[row + 3u];
-        o->vy_lo = speeds[row + 2u];
-        o->x_hi = 0;
-        o->y_hi = 0xFF;
+        LANTERN_ROW(o) = (uint8_t)row;
+        o->vx = (int16_t)object_word(speeds[row + 1u], speeds[row]);
+        o->vy = (int16_t)object_word(speeds[row + 3u], speeds[row + 2u]);
         row = (uint8_t)(o->start_arg << 1);
-        o->x_lo = places[row];
-        o->work_e = places[row];
-        o->y_lo = places[row + 1u];
-        o->work_f = places[row + 1u];
-        if (g.stage_field_83 != 0)
+        object_set_px_x(o, places[row]);                /* screen 0 */
+        object_set_px_y(o, (uint16_t)(0xFF00u | places[row + 1u]));     /* screen $FF: above */
+        LANTERN_HOME_X(o) = places[row];
+        LANTERN_HOME_Y(o) = places[row + 1u];
+        if (g.section_entry != 0)
             o->sprite_flip = 0x80;
         return;
     }
     o->frame = 0x29;
     if ((g.wave_counter & 0x03u) == o->start_arg)
         o->frame = 0;
-    row = o->work_d;
-    if (o->vy_hi < speeds[row + 6u]) {
-        sum = (unsigned)o->vy_lo + speeds[row + 4u];
-        o->vy_lo = (uint8_t)sum;
-        o->vy_hi = (uint8_t)(o->vy_hi + (sum > 0xFFu ? 1u : 0u));
-        sum = (unsigned)o->vx_lo - speeds[row + 5u];
-        o->vx_hi = (uint8_t)(o->vx_hi - (o->vx_lo < speeds[row + 5u] ? 1u : 0u));
-        o->vx_lo = (uint8_t)sum;
+    row = LANTERN_ROW(o);
+    if ((uint8_t)((uint16_t)o->vy >> 8) < speeds[row + 6u]) {
+        o->vy = (int16_t)(o->vy + speeds[row + 4u]);
+        o->vx = (int16_t)(o->vx - speeds[row + 5u]);
     }
     object_apply_velocity(slot);
-    if (o->y_hi != 0x01 || o->y_lo < 0x20)
+    if (object_px_y(o) < 0x120u || object_px_y(o) >= 0x200u)    /* Y's screen is 1 and its low byte $20 or more */
         return;
-    o->x_hi = 0;
-    o->y_hi = 0xFF;
-    o->x_lo = o->work_e;
-    o->y_lo = o->work_f;
+    object_set_px_x(o, LANTERN_HOME_X(o));
+    object_set_px_y(o, (uint16_t)(0xFF00u | LANTERN_HOME_Y(o)));
 }
 
 /*
@@ -224,14 +266,14 @@ void stage4_kind_44(unsigned slot)
 
     if (o->state == 0) {
         object_load_record(slot);
-        o->work_d = 0x03;
+        SWAP_COUNT(o) = 0x03;
         return;
     }
-    script_slot_start(4, 4, (uint8_t)((o->work_e & 0x01u) + 0x80u));
-    if (--o->work_d != 0)
+    script_slot_start(4, 4, (uint8_t)((SWAP_PHASE(o) & 0x01u) + 0x80u));
+    if (--SWAP_COUNT(o) != 0)
         return;
-    o->work_d = 0x03;
-    o->work_e ^= 0x01;
+    SWAP_COUNT(o) = 0x03;
+    SWAP_PHASE(o) ^= 0x01;
 }
 
 /*
@@ -240,7 +282,7 @@ void stage4_kind_44(unsigned slot)
  * @routine 07DA:7A5 CountOutWhenFlagged07DA
  * @routine 07DA:7BF FallWithListByArgument07DA
  * WHAT IT DOES: A shard of the scene: state 0 loads the record with the frame and speeds its start argument picks and a wait of
- * $28; state 1, once stage_field_92 is clear, counts the wait out, records the event and goes on (with sound $4E for number 0);
+ * $28; state 1, once boss_beaten is clear, counts the wait out, records the event and goes on (with sound $4E for number 0);
  * state 2 steps the list its argument picks and falls.
  * WAITS: no.
  */
@@ -254,15 +296,13 @@ void stage4_kind_45(unsigned slot)
     case 0:
         object_load_record(slot);
         o->frame = stage4_a_bytes(S4A_SHARD_FRAMES)[o->start_arg];
-        o->work_d = 0x28;
+        SHARD_WAIT(o) = 0x28;
         row = (uint8_t)(o->start_arg << 2);
-        o->vx_hi = speeds[row + 1u];
-        o->vx_lo = speeds[row];
-        o->vy_hi = speeds[row + 3u];
-        o->vy_lo = speeds[row + 2u];
+        o->vx = (int16_t)object_word(speeds[row + 1u], speeds[row]);
+        o->vy = (int16_t)object_word(speeds[row + 3u], speeds[row + 2u]);
         break;
     case 1:
-        if (g.stage_field_92 != 0 || --o->work_d != 0)
+        if (g.boss_beaten != 0 || --SHARD_WAIT(o) != 0)
             break;
         record_object_event(slot);
         o->state++;
@@ -281,15 +321,15 @@ static void shift_angle_history(const Object *o)
 {
     for (unsigned i = HISTORY - 1u; i != 0; i--)
         angle_history[i] = angle_history[i - 1u];
-    angle_history[0] = o->work_d;
+    angle_history[0] = swing_angle(o);
 }
 
 /* @routine 07DB:0ED DampSwingAtTurn07DB: when the swing speed changes sign, takes one from the easing, down to 1. */
 static void damp_swing_at_turn(Object *o)
 {
-    if (((o->work_f ^ o->work_h) & 0x80u) == 0 || o->work_i == 0x01)
+    if ((((uint8_t)((uint16_t)object_swing_speed(o) >> 8) ^ SWING_SIDE_BEFORE(o)) & 0x80u) == 0 || SWING_EASING(o) == 0x01)
         return;
-    o->work_i--;
+    SWING_EASING(o)--;
 }
 
 /*
@@ -301,37 +341,34 @@ static void damp_swing_at_turn(Object *o)
 static void damp_swing_at_bottom(Object *o)
 {
     int16_t speed;
-    unsigned word;
 
-    if (o->work_j != 0) {
-        if (o->work_d < 0x40)
+    if (SWING_PASSED_BOTTOM(o) != 0) {
+        if (swing_angle(o) < 0x40)
             return;
-    } else if (o->work_d >= 0x40) {
+    } else if (swing_angle(o) >= 0x40) {
         return;
     }
-    o->work_j ^= 0x01;
-    speed = (int16_t)(o->work_f << 8 | o->work_g);
-    word = (unsigned)((o->work_f << 8 | o->work_g) - (uint16_t)(speed >> 2)) & 0xFFFFu;
-    o->work_f = (uint8_t)(word >> 8);
-    o->work_g = (uint8_t)word;
-    if ((o->work_f | o->work_g) == 0)
-        o->work_i = 0;
+    SWING_PASSED_BOTTOM(o) ^= 0x01;
+    speed = object_swing_speed(o);
+    speed = (int16_t)(speed - (speed >> 2));
+    object_set_swing_speed(o, speed);
+    if (speed == 0)
+        SWING_EASING(o) = 0;
 }
 
 /* @routine 07DB:151 ClampSwingAngle07DB: keeps the angle between $C0 and $80 round the top: past $80 it stops there, and below 0 it stops at 0. */
 static void clamp_swing_angle(Object *o)
 {
-    if (o->work_d < 0xC0 && o->work_d >= 0x40) {
-        if (o->work_d < 0x80)
+    if (swing_angle(o) < 0xC0 && swing_angle(o) >= 0x40) {
+        if (swing_angle(o) < 0x80)
             return;
-        o->work_d = 0x80;
+        set_swing_angle(o, 0x80);
     } else {
-        if ((o->work_d & 0x80u) == 0)
+        if ((swing_angle(o) & 0x80u) == 0)
             return;
-        o->work_d = 0;
+        set_swing_angle(o, 0);
     }
-    o->work_f = 0;
-    o->work_g = 0;
+    object_set_swing_speed(o, 0);
 }
 
 /*
@@ -344,12 +381,10 @@ static void clamp_swing_angle(Object *o)
 void stage4_kind_47(unsigned slot)
 {
     Object *o = &g.objects[slot];
-    unsigned sum;
-    uint8_t carry;
 
     if (o->state == 0) {
         object_load_record(slot);
-        o->work_d = 0x40;
+        set_swing_angle(o, 0x40);
         for (unsigned i = 0; i < HISTORY; i++)
             angle_history[i] = 0x40;
         for (unsigned link = 0; link < 7; link++) {
@@ -357,39 +392,31 @@ void stage4_kind_47(unsigned slot)
 
             object_clear(at);
             object_start_at_place(0xC8, slot, at);
-            g.objects[at].work_e = (uint8_t)link;
+            LINK_NUMBER(&g.objects[at]) = (uint8_t)link;
         }
         return;
     }
     object_copy_place(slot - 1u, slot);
-    o->vy_hi = 0x08;
+    object_set_vy_high(o, 0x08);
     object_apply_velocity_y(slot);
-    object_set_velocity_from_angle(o, o->work_d, 0x0800);
+    object_set_velocity_from_angle(o, swing_angle(o), 0x0800);
     object_apply_velocity(slot);
     if (o->hit_taken != 0) {
         sound_play(0x12);
         o->invuln_timer = 0x20;
-        o->work_f = (uint8_t)(o->work_f + stage4_a_bytes(S4A_ORBIT_KICKS)[object_side_of_player(slot) & 0x01u]);
-        o->work_i = 0x0A;
+        object_set_swing_speed(o, (int16_t)(object_swing_speed(o) + (stage4_a_bytes(S4A_ORBIT_KICKS)[object_side_of_player(slot) & 0x01u] << 8)));    /* the kick is added to the speed's high byte */
+        SWING_EASING(o) = 0x0A;
     }
     shift_angle_history(o);
     damp_swing_at_turn(o);
     damp_swing_at_bottom(o);
-    o->work_h = o->work_f;
-    sum = (unsigned)o->work_e + o->work_g;
-    carry = sum > 0xFFu ? 1u : 0u;
-    o->work_e = (uint8_t)sum;
-    o->work_d = (uint8_t)(o->work_d + o->work_f + carry);
+    SWING_SIDE_BEFORE(o) = (uint8_t)((uint16_t)object_swing_speed(o) >> 8);
+    object_set_swing_phase(o, (uint16_t)(object_swing_phase(o) + (uint16_t)object_swing_speed(o)));
     clamp_swing_angle(o);
-    if (o->work_d >= 0x40) {
-        carry = o->work_g >= o->work_i ? 1u : 0u;
-        o->work_g = (uint8_t)(o->work_g - o->work_i);
-        o->work_f = (uint8_t)(o->work_f - (carry ? 0u : 1u));
-    } else {
-        sum = (unsigned)o->work_g + o->work_i;
-        o->work_g = (uint8_t)sum;
-        o->work_f = (uint8_t)(o->work_f + (sum > 0xFFu ? 1u : 0u));
-    }
+    if (swing_angle(o) >= 0x40)
+        object_set_swing_speed(o, (int16_t)(object_swing_speed(o) - SWING_EASING(o)));
+    else
+        object_set_swing_speed(o, (int16_t)(object_swing_speed(o) + SWING_EASING(o)));
 }
 
 /*
@@ -405,15 +432,15 @@ void stage4_kind_48(unsigned slot)
 
     if (o->state == 0) {
         object_load_record(slot);
-        o->vy_hi = stage4_a_bytes(S4A_LINK_DROPS)[o->work_e];
+        object_set_vy_high(o, stage4_a_bytes(S4A_LINK_DROPS)[LINK_NUMBER(o)]);
         object_apply_velocity_y(slot);
         return;
     }
-    o->work_d = angle_history[stage4_a_bytes(S4A_LINK_DELAYS)[o->work_e] & (HISTORY - 1u)];
-    if (o->work_e == 0)
+    LINK_ANGLE(o) = angle_history[stage4_a_bytes(S4A_LINK_DELAYS)[LINK_NUMBER(o)] & (HISTORY - 1u)];
+    if (LINK_NUMBER(o) == 0)
         return;
     object_copy_place(slot - 1u, slot);
-    object_set_velocity_from_angle(o, o->work_d, 0x0800);
+    object_set_velocity_from_angle(o, LINK_ANGLE(o), 0x0800);
     object_apply_velocity(slot);
 }
 
@@ -436,20 +463,18 @@ void stage4_kind_49(unsigned slot)
         break;
     case 1:
         object_step_frames(slot, stage4_a_bytes(S4A_LIST_BOB));
-        product = scale_by_cosine(o->work_d, 0x80u);
-        o->vy_hi = (uint8_t)(product >> 16);
-        o->vy_lo = (uint8_t)(product >> 8);
+        product = scale_by_cosine(BOB_ANGLE(o), 0x80u);
+        o->vy = (int16_t)(uint16_t)(product >> 8);
         object_apply_velocity_y(slot);
-        o->work_d++;
+        BOB_ANGLE(o)++;
         break;
     case 2:
         object_step_frames(slot, stage4_a_bytes(S4A_LIST_BOB));
-        o->vy_hi = 0x01;
-        o->vy_lo = 0x40;
+        o->vy = 0x0140;
         object_apply_velocity_y(slot);
-        if (o->y_lo < 0xBC)
+        if (object_y_low(o) < 0xBC)
             break;
-        o->y_lo = 0xBC;
+        object_set_y_low(o, 0xBC);
         o->state++;
         break;
     default: break;
@@ -463,7 +488,7 @@ void stage4_kind_49(unsigned slot)
  * @routine 07DB:2BA EndStageAfterCount07DB
  * WHAT IT DOES: The end of the stage, by state: 0 loads the record; 1 steps its list and, once the player is in substate 1, restarts
  * the animation and goes on; 2 steps its list and at its end fades the music out and goes on; 3 counts its wait down by two and at
- * zero asks the mode for its end (event bit 1), sets stage_field_a3 to 9 and clears itself.
+ * zero asks the mode for its end (event bit 1), sets entry_after_screen to 9 and clears itself.
  * WAITS: no.
  */
 void stage4_kind_4a(unsigned slot)
@@ -488,11 +513,11 @@ void stage4_kind_4a(unsigned slot)
         o->state++;
         break;
     case 3:
-        o->work_d--;
-        if (--o->work_d != 0)
+        END_WAIT(o)--;
+        if (--END_WAIT(o) != 0)
             break;
         g.mode_events |= 0x02;
-        g.stage_field_a3 = 0x09;
+        g.entry_after_screen = 0x09;
         object_clear(slot);
         break;
     default: break;
@@ -506,8 +531,8 @@ void stage4_kind_4a(unsigned slot)
  */
 void stage4_kind_4d(unsigned slot)
 {
-    g.stage_field_82 = 0x03;
+    g.section_index = 0x03;
     expand_stage_lists_e();
-    g.stage_field_82 = 0x02;
+    g.section_index = 0x02;
     object_clear(slot);
 }

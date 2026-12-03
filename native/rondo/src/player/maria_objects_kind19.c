@@ -16,26 +16,22 @@
 #include "system/state.h"
 
 /* ---- the object's columns by their use on these kinds ---- */
-#define FLY_ANGLE(o) ((o)->work_d)              /* OBJ_FLY_ANGLE: the angle its velocity is set along */
-#define FALL_LO(o) ((o)->work_h)                /* OBJ_FALL_LO: the low byte maria_object_fall_capped adds to the Y speed */
-#define FALL_HI(o) ((o)->work_i)                /* OBJ_FALL_HI: its high byte */
-#define ANIMATION(o) ((o)->work_a)              /* OBJ_ANIMATION: the animation in play */
 #define ANIMATION_AT(o) ((o)->scroll_band)      /* OBJ_ANIMATION_AT: the step in the animation's list */
 
 enum {
     PLAYER_OBJECT = 0, PLAYER_STATE_HURT = 9, SLOT_FIRST = 5, SLOT_LAST = 0x0E, SPRITE_SET_MARIA_OBJECTS = 1,
-    KIND11_HALF = 0x0E, KIND11_WORK_N = 0x0D, KIND11_ANIMATION = 0x15, KIND11_SPRITE_SET = 3,
+    KIND11_HALF = 0x0E, KIND11_HIT_KIND = 0x0D, KIND11_ANIMATION = 0x15, KIND11_SPRITE_SET = 3,
     KIND18_FRAME_START = 0x50, KIND18_FRAME_HOLD_A = 0x51, KIND18_FRAME_HOLD_B = 0x52, KIND18_FRAME = 0x2A,
     KIND18_ACROSS = 9, KIND18_DOWN = -15, KIND18_HELD_ACROSS = 7, KIND18_HELD_DOWN = -20,
-    KIND19 = 0x13, KIND19_FOLLOWERS = 9, KIND19_HALF_H = 8, KIND19_HALF_W = 5, KIND19_WORK_N = 0x0B,
-    KIND19_ACROSS = 2, KIND19_DOWN = -2, KIND19_SOUND = 0x5F, KIND19_FALL_ENTRY = 0x0F, KIND19_FALL_LO = 0xC8,
-    KIND19_FALL_HI = 0xFF, KIND19_FALL_FRAMES = 0x20, KIND19_ANIMATION_AT = 2, KIND19_ANIMATION_BACK = 3,
+    KIND19 = 0x13, KIND19_FOLLOWERS = 9, KIND19_HALF_H = 8, KIND19_HALF_W = 5, KIND19_HIT_KIND = 0x0B,
+    KIND19_ACROSS = 2, KIND19_DOWN = -2, KIND19_SOUND = 0x5F, KIND19_FALL_ENTRY = 0x0F, KIND19_FALL = 0xFFC8,
+    KIND19_FALL_FRAMES = 0x20, KIND19_ANIMATION_AT = 2, KIND19_ANIMATION_BACK = 3,
     KIND19_LAST_STATE = 4, KIND19_FADE_END = 2, KIND19_TURN_STEP = 8, KIND19_ANGLE_MASK = 0xF8, KIND19_AIM_SPEED = 0x0100
 };
 
 /*
  * @routine 01E4:1B3 MariaKind11
- * WHAT IT DOES: The handler of kind 11, a falling piece: in state 0 a hitbox $1C square, live, work_n $0D, animation $15,
+ * WHAT IT DOES: The handler of kind 11, a falling piece: in state 0 a hitbox $1C square, live, hit kind $0D, animation $15,
  * sprite set 3, and its next state; after, it moves with its animation and is emptied when the animation has stopped.
  * WAITS: no.
  */
@@ -47,7 +43,7 @@ void maria_kind11(unsigned slot)
         o->hitbox_half_h = KIND11_HALF;
         o->hitbox_half_w = KIND11_HALF;
         o->hitbox_on = 1;
-        o->work_n = KIND11_WORK_N;
+        HIT_KIND(o) = KIND11_HIT_KIND;
         maria_object_set_animation(slot, KIND11_ANIMATION);
         o->sprite_set = KIND11_SPRITE_SET;
         maria_object_next_state(slot);
@@ -101,7 +97,7 @@ void maria_kind18(unsigned slot)
 /*
  * @routine 01E4:28F MariaKind19Start
  * WHAT IT DOES: Kind 19's state 0: from slot 5, slots 6 to 14 become kind $13 too; each takes a hitbox $10 high and $0A wide,
- * live, work_n $0B, her facing and flip, her place plus (2, -2), faces right, and starts its animation by slot (the table
+ * live, hit kind $0B, her facing and flip, her place plus (2, -2), faces right, and starts its animation by slot (the table
  * of kind 19's animations), which moves it to its next state.
  * WAITS: no.
  */
@@ -117,7 +113,7 @@ static void kind19_start(unsigned slot)
     o->hitbox_half_h = KIND19_HALF_H;
     o->hitbox_half_w = KIND19_HALF_W;
     o->hitbox_on = 1;
-    o->work_n = KIND19_WORK_N;
+    HIT_KIND(o) = KIND19_HIT_KIND;
     maria_object_from_player(slot);
     maria_object_at_player(slot, KIND19_ACROSS, KIND19_DOWN);
     o->facing_left = 0;
@@ -127,7 +123,7 @@ static void kind19_start(unsigned slot)
 /*
  * @routine 01E4:36F MariaObjectAimAtPlace
  * WHAT IT DOES: Turns a kind 19 object toward its place (the tables of kind 19's targets by slot less 5; the place's high byte
- * is 0) by up to 8 a frame (its angle in fly_angle, kept a multiple of 8), and gives it speed $0100 along it.
+ * is 0) by up to 8 a frame (its fly angle, kept a multiple of 8), and gives it speed $0100 along it.
  * WAITS: no.
  */
 static void aim_at_place(unsigned slot)
@@ -137,15 +133,13 @@ static void aim_at_place(unsigned slot)
     uint8_t target, angle;
     AngleVelocity v;
 
-    target = angle_between((uint16_t)(o->x_hi << 8 | o->x_lo), (uint16_t)(o->y_hi << 8 | o->y_lo),
+    target = angle_between(object_px_x(o), object_px_y(o),
                            maria_kinds_table8(MKT_KIND19_TARGETS_X, index), maria_kinds_table8(MKT_KIND19_TARGETS_Y, index));
-    angle = (uint8_t)(turn_angle_toward(FLY_ANGLE(o), target, KIND19_TURN_STEP) & KIND19_ANGLE_MASK);
-    FLY_ANGLE(o) = angle;
+    angle = (uint8_t)(turn_angle_toward(OBJECT_FLY_ANGLE(o), target, KIND19_TURN_STEP) & KIND19_ANGLE_MASK);
+    OBJECT_FLY_ANGLE(o) = angle;
     v = velocity_from_angle(angle, KIND19_AIM_SPEED);
-    o->vx_hi = (uint8_t)(v.x >> 8);
-    o->vx_lo = (uint8_t)v.x;
-    o->vy_hi = (uint8_t)(v.y >> 8);
-    o->vy_lo = (uint8_t)v.y;
+    o->vx = (int16_t)v.x;
+    o->vy = (int16_t)v.y;
 }
 
 /*
@@ -163,7 +157,7 @@ static void kind19_aim(unsigned slot)
     maria_object_animation_tick(slot);
     aim_at_place(slot);
     maria_object_move_by_velocity(slot);
-    if (o->y_lo >= maria_kinds_table8(MKT_KIND19_TARGETS_Y, index))
+    if (object_y_low(o) >= maria_kinds_table8(MKT_KIND19_TARGETS_Y, index))
         return;
     if (slot == SLOT_LAST) {
         sound_play(KIND19_SOUND);
@@ -180,7 +174,7 @@ static void kind19_aim(unsigned slot)
  * @routine 01E4:30C MariaKind19Wait
  * WHAT IT DOES: Kind 19's state 2: its wait counts down every other frame (when the wave counter is even), its animation
  * running every frame meanwhile; when it runs out, the Y speed of entry $0F of Maria's speed table, a fall of $FFC8 a frame
- * (fall_lo and fall_hi), and its next state.
+ * (its fall pull), and its next state.
  * WAITS: no.
  */
 static void kind19_wait(unsigned slot)
@@ -192,8 +186,7 @@ static void kind19_wait(unsigned slot)
         return;
     }
     maria_set_velocity_y_from_table(slot, KIND19_FALL_ENTRY);
-    FALL_LO(o) = KIND19_FALL_LO;
-    FALL_HI(o) = KIND19_FALL_HI;
+    object_set_fall_pull(o, KIND19_FALL);
     maria_object_next_state(slot);
 }
 

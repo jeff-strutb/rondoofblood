@@ -47,23 +47,21 @@ static void drift_three(unsigned object)
     Object *o = &g.objects[object];
 
     if (o->state == 0) {
-        o->work_d = DRIFT_FRAMES;
+        SCENE_TIMER(o) = DRIFT_FRAMES;
         o->state++;
         return;
     }
     if (o->state != 1)
         return;
-    if ((uint8_t)(--o->work_d) & 0x80) {
+    if ((uint8_t)(--SCENE_TIMER(o)) & 0x80) {
         o->state++;
         return;
     }
     for (unsigned i = 0; i < DRIFT_COUNT; i++) {
         Object *mover = &g.objects[DRIFTERS[i]];
-        unsigned x = (unsigned)(mover->x_hi << 8 | mover->x_lo) - DRIFT_SPEED_X;
 
-        mover->x_lo = (uint8_t)x;
-        mover->x_hi = (uint8_t)(x >> 8);
-        mover->y_lo--;
+        object_set_px_x(mover, (uint16_t)(object_px_x(mover) - DRIFT_SPEED_X));
+        object_add_y_low(mover, -1);
     }
 }
 

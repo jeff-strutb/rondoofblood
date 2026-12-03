@@ -161,7 +161,7 @@ void player_face_by_pad(void)
 void player_check_turn_window(void)
 {
     Object *o = richter();
-    bool right_half = (o->x_lo & 0x80) != 0;
+    bool right_half = (object_x_low(o) & 0x80) != 0;
 
     g.door_ready = 0;
     if (SUBSTATE(o) != 0)

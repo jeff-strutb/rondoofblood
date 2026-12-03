@@ -19,6 +19,11 @@ npce_game(rondo SOURCES ${RONDO_SOURCES} ASSETS assets ${RONDO_ICON} TITLE "Rond
 target_include_directories(rondo PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/src)
 # npce_songs and npce_canvas only if INVENTORY.md finds the game used the card's PSG player or drawing routines
 target_link_libraries(rondo PRIVATE npce_font)
+if(APPLE)
+  # each link dates the .app itself, so that Finder shows when the program in it was built
+  add_custom_command(TARGET rondo POST_BUILD COMMAND touch "$<TARGET_BUNDLE_DIR:rondo>" VERBATIM)
+endif()
 if(NOT MSVC)
-  target_compile_options(rondo PRIVATE -std=gnu11 -Wall -Wextra)
+  # -fno-strict-aliasing: a kind reads its object's own state through its typed view (object/object_own.h)
+  target_compile_options(rondo PRIVATE -std=gnu11 -Wall -Wextra -fno-strict-aliasing)
 endif()

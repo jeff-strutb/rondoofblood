@@ -18,14 +18,9 @@
  */
 void stage2_negate_speed_if_facing_left(unsigned slot)
 {
-    Object *o = &g.objects[slot];
-    uint16_t speed;
-
-    if (o->facing_left == 0)
+    if (g.objects[slot].facing_left == 0)
         return;
-    speed = (uint16_t)(0u - (uint16_t)(o->vx_hi << 8 | o->vx_lo));
-    o->vx_lo = (uint8_t)speed;
-    o->vx_hi = (uint8_t)(speed >> 8);
+    object_negate_velocity_x(slot);
 }
 
 /*
@@ -40,21 +35,20 @@ void stage2_copy_facing(unsigned slot, unsigned to)
 
 /*
  * @routine 051E:6E6 PlaceAheadInY051B
- * WHAT IT DOES: Gives slot `to` this object's X plus `distance`, the distance negated when the object faces left. Gives back
- * the new X high byte, which the callers test.
+ * WHAT IT DOES: Gives slot `to` this object's X plus `distance`, the distance negated when the object faces left (the sum
+ * is 16 bits of the whole pixel; the fraction stays). Gives back the new X high byte, which the callers test.
  * WAITS: no.
  */
 uint8_t stage2_place_ahead(unsigned slot, unsigned to, uint16_t distance)
 {
     const Object *o = &g.objects[slot];
-    unsigned low;
+    uint16_t ahead;
 
     if (o->facing_left != 0)
         distance = (uint16_t)(0u - distance);
-    low = o->x_lo + (distance & 0xFFu);
-    g.objects[to].x_lo = (uint8_t)low;
-    g.objects[to].x_hi = (uint8_t)(o->x_hi + (distance >> 8) + (low > 0xFFu));
-    return g.objects[to].x_hi;
+    ahead = (uint16_t)(object_px_x(o) + distance);
+    object_set_px_x(&g.objects[to], ahead);
+    return (uint8_t)(ahead >> 8);
 }
 
 /*
@@ -68,10 +62,10 @@ void stage2_face_player_by_place(unsigned slot)
     Object *o = &g.objects[slot];
     bool left;
 
-    if (o->x_hi == 0)
-        left = o->x_lo >= g.objects[0].x_lo;
+    if (object_px_x(o) < 0x100)
+        left = object_x_low(o) >= object_x_low(&g.objects[0]);
     else
-        left = (o->x_hi & 0x80u) == 0;
+        left = (object_px_x(o) & 0x8000u) == 0;
     o->facing_left = left ? 1 : 0;
 }
 
@@ -104,6 +98,6 @@ void stage2_clear_off_first_screen(unsigned slot)
 {
     const Object *o = &g.objects[slot];
 
-    if ((o->y_hi | o->x_hi) != 0)
+    if (object_px_y(o) >= 0x100 || object_px_x(o) >= 0x100)
         object_clear(slot);
 }

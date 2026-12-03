@@ -10,6 +10,7 @@
 
 #include "data/data.h"
 #include "data/file_menu_tables.h"
+#include "data/data_internal.h"
 
 #define NAME_CHARACTERS 8
 
@@ -22,6 +23,7 @@ enum {
     FIRST_BASE = 0x8000,                /* where the original ran the first read's bytes */
     SECOND_WINDOW = 0xA000,             /* where it mapped the third read's last 8 KB */
     SECOND_WINDOW_FROM = 8 * 2048,      /* and where they begin in that read */
+    FIRST_WINDOW_BYTES = SECOND_WINDOW - FIRST_BASE, /* the first read is visible only below the second window */
     SECOND_WINDOW_BYTES = 4 * 2048,
     CURSOR_PLACES_AT = 0xAD1F,
     CURSOR_FRAMES_AT = 0x9D55,
@@ -107,11 +109,11 @@ void file_menu_tables_load(void)
     exit(1);
 }
 
-/* The byte at an address the overlay's code read it at: in the first read's window, or in the mapped last 8 KB. */
+/* The byte at an address the overlay's code read it at: in the first read's window below the second window, or in the mapped last 8 KB. */
 static uint8_t at(unsigned address)
 {
     file_menu_tables_load();
-    if (address >= FIRST_BASE && address - FIRST_BASE < FIRST_BYTES)
+    if (address >= FIRST_BASE && address - FIRST_BASE < FIRST_WINDOW_BYTES)
         return first[address - FIRST_BASE];
     if (address >= SECOND_WINDOW && address - SECOND_WINDOW < SECOND_WINDOW_BYTES)
         return third[SECOND_WINDOW_FROM + (address - SECOND_WINDOW)];
@@ -123,7 +125,7 @@ static uint8_t at(unsigned address)
 static const uint8_t *pointer_to(unsigned address)
 {
     (void)at(address);
-    if (address >= FIRST_BASE && address - FIRST_BASE < FIRST_BYTES)
+    if (address >= FIRST_BASE && address - FIRST_BASE < FIRST_WINDOW_BYTES)
         return first + (address - FIRST_BASE);
     return third + SECOND_WINDOW_FROM + (address - SECOND_WINDOW);
 }
@@ -165,19 +167,26 @@ uint8_t file_menu_cursor_last_item(unsigned menu)
     return at(CURSOR_LAST_ITEMS_AT + menu);
 }
 
-uint16_t file_menu_text_row_address(unsigned row)
+const uint8_t *file_menu_glyph_text(const uint8_t *string, MapPlace *map, TileWord *tile)
 {
-    return (uint16_t)word_at(TEXT_ROW_ADDRESSES_AT + 2 * row);
+    *map = map_place_of((unsigned)(string[0] | string[1] << 8), SCREEN_MAP_COLUMNS);
+    *tile = tile_word_of((unsigned)(string[2] | string[3] << 8));
+    return string + 4;
 }
 
-uint16_t file_menu_text_colour_address(unsigned row)
+MapPlace file_menu_text_row_place(unsigned row)
 {
-    return (uint16_t)word_at(TEXT_COLOUR_ADDRESSES_AT + 2 * row);
+    return map_place_of(word_at(TEXT_ROW_ADDRESSES_AT + 2 * row), SCREEN_MAP_COLUMNS);
 }
 
-uint16_t file_menu_percent_address(unsigned row)
+MapPlace file_menu_text_colour_place(unsigned row)
 {
-    return (uint16_t)word_at(PERCENT_ADDRESSES_AT + 2 * row);
+    return map_place_of(word_at(TEXT_COLOUR_ADDRESSES_AT + 2 * row), SCREEN_MAP_COLUMNS);
+}
+
+MapPlace file_menu_percent_place(unsigned row)
+{
+    return map_place_of(word_at(PERCENT_ADDRESSES_AT + 2 * row), SCREEN_MAP_COLUMNS);
 }
 
 uint8_t file_menu_text_palette(unsigned index)
@@ -247,9 +256,9 @@ uint8_t file_menu_bought_mask(unsigned entry)
     return at(BOUGHT_MASKS_AT + entry);
 }
 
-uint16_t file_menu_entry_place(unsigned entry)
+MapPlace file_menu_entry_place(unsigned entry)
 {
-    return (uint16_t)word_at(ENTRY_PLACES_AT + 2 * entry);
+    return map_place_of(word_at(ENTRY_PLACES_AT + 2 * entry), SCREEN_MAP_COLUMNS);
 }
 
 const uint8_t *file_menu_entry_name(unsigned entry)

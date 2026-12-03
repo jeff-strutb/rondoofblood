@@ -24,11 +24,11 @@ typedef enum Stage4ATable {
     S4A_LIST_BOB,               /* kind $49's list */
     S4A_LIST_WAIT_PLAYER,       /* kind $4A's lists */
     S4A_LIST_FADE_CD,
-    S4A_SIX_PIECES,             /* kind $20's pieces: six rows of four (work_d, work_e, X speed high, Y speed high) */
+    S4A_SIX_PIECES,             /* kind $20's pieces: six rows of four (byte D, byte E, X speed high, Y speed high) */
     S4A_FACING_LISTS,           /* the list words $20 and $21 step facing the player (by the list's number) */
     S4A_CHARGE_X,               /* kind $20's charge: X speed high by facing, */
     S4A_CHARGE_Y,               /* and Y speed (low, high) by the start argument */
-    S4A_PICK_SPEEDS,            /* its speeds: rows of four by work_i (X low, high, Y low, high) */
+    S4A_PICK_SPEEDS,            /* its speeds: rows of four by byte I (X low, high, Y low, high) */
     S4A_STATE_BY_DISTANCE,      /* the state it takes by the low nibble of the player's distance */
     S4A_PULLS,                  /* its X acceleration words by side */
     S4A_WALK_SPEEDS,            /* the random beat walk: X speed (high, low) by side */

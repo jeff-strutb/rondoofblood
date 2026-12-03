@@ -6,9 +6,7 @@
 #include "player/player_internal.h"
 
 /* Maria's object columns by the use these kinds make of them. */
-#define HELD_X_OFFSET(o) ((o)->work_e)          /* OBJ_HELD_X_OFFSET (kind 12): her X less its own when it was caught above her */
-#define FALL_LO(o) ((o)->work_h)                /* OBJ_FALL_LO: the pull MariaObjectFallCapped adds to its Y speed, low byte */
-#define FALL_HI(o) ((o)->work_i)                /* OBJ_FALL_HI: its high byte */
+#define HELD_X_OFFSET(o) (MARIA_OBJECT_OWN(o)->held_x_offset)  /* kind 12: her X less its own when it was caught above her */
 #define SEQUENCE_TIMER(o) ((o)->hurt_timer)     /* kind 10 in flight: frames it has left (the animation timer's byte) */
 
 enum {
@@ -18,7 +16,7 @@ enum {
     PLAYER_FRAME_HELD = 0x42,                   /* her frame in which kind 12 does not animate */
     /* kind 10 */
     STATE_RISE = 1, STATE_TURN = 2, STATE_FALLING = 3,
-    SEQ_WORK_N = 0x0D, SEQ_HALF_H = 6, SEQ_HALF_W = 0x0F, SEQ_DY = 3, SEQ_DX = 0x0F,
+    SEQ_HIT_KIND = 0x0D, SEQ_HALF_H = 6, SEQ_HALF_W = 0x0F, SEQ_DY = 3, SEQ_DX = 0x0F,
     SEQ_START_FRAME = 0x11, SEQ_STOP_FRAME = 0x47, SEQ_FLY_FRAME = 0x46, SEQ_LAST_FRAME = 0x12,
     SEQ_TIMER = 0x20, SEQ_FALL_LO = 0x24,
     SEQ_SPEED_X_START = 3, SEQ_SPEED_X_FLY = 5, SEQ_SPEED_Y_FLY = 3, SEQ_ANIMATION = 0
@@ -35,13 +33,13 @@ static void item4_extra_start(unsigned slot)
     Object *o = &g.objects[slot];
     const Object *her = maria_kind_player();
 
-    if (her->state != STATE_ITEM4 || her->y_hi == BELOW_SCREEN) {
+    if (her->state != STATE_ITEM4 || object_y_screen(her) == BELOW_SCREEN) {
         object_clear(slot);
         return;
     }
     if (her->substate != ITEM4_STEP_THROWN)
         return;
-    o->x_lo = her->x_lo;
+    object_set_x_low(o, object_x_low(her));
     maria_object_fall_start7(slot);
 }
 
@@ -60,9 +58,9 @@ static void item4_extra_follow(unsigned slot)
     maria_object_from_player(slot);
     maria_object_animation_tick(slot);
     maria_object_move(slot);
-    o->x_lo = her->x_lo;
+    object_set_x_low(o, object_x_low(her));
     maria_object_fall_capped(slot);
-    if (o->y_hi == BELOW_SCREEN) {
+    if (object_y_screen(o) == BELOW_SCREEN) {
         object_clear(slot);
         return;
     }
@@ -71,7 +69,7 @@ static void item4_extra_follow(unsigned slot)
     if (!maria_object_near_player(slot))
         return;
     maria_object_above_player(slot);
-    HELD_X_OFFSET(o) = (uint8_t)(her->x_lo - o->x_lo);
+    HELD_X_OFFSET(o) = (uint8_t)(object_x_low(her) - object_x_low(o));
     maria_object_next_state(slot);
 }
 
@@ -90,8 +88,8 @@ static void item4_extra_held(unsigned slot)
     if (her->frame != PLAYER_FRAME_HELD)
         maria_object_animation_tick(slot);
     maria_object_above_player(slot);
-    o->x_lo = (uint8_t)(her->x_lo - HELD_X_OFFSET(o));
-    if (her->state != STATE_ITEM4 || her->y_hi == BELOW_SCREEN)
+    object_set_x_low(o, (uint8_t)(object_x_low(her) - HELD_X_OFFSET(o)));
+    if (her->state != STATE_ITEM4 || object_y_screen(her) == BELOW_SCREEN)
         object_clear(slot);
 }
 
@@ -132,7 +130,7 @@ static void sequence_object_start(unsigned slot)
     maria_object_at_player_place(slot);
     maria_set_velocity_x_from_table(slot, SEQ_SPEED_X_START);
     maria_object_facing_velocity(slot);
-    o->work_n = SEQ_WORK_N;
+    HIT_KIND(o) = SEQ_HIT_KIND;
     o->hitbox_half_h = SEQ_HALF_H;
     o->hitbox_half_w = SEQ_HALF_W;
     o->hitbox_dy = SEQ_DY;
@@ -190,8 +188,7 @@ static void sequence_object_turn(unsigned slot)
     maria_set_velocity_x_from_table(slot, SEQ_SPEED_X_FLY);
     maria_object_facing_velocity(slot);
     maria_set_velocity_y_from_table(slot, SEQ_SPEED_Y_FLY);
-    FALL_LO(o) = SEQ_FALL_LO;
-    FALL_HI(o) = 0;
+    object_set_fall_pull(o, SEQ_FALL_LO);
     o->hitbox_on = 0;
     maria_object_next_state(slot);
 }

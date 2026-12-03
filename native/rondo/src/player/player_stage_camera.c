@@ -33,13 +33,12 @@ static const uint8_t player_moves_with_y[] = { 0x04, 0x05, 0x07, 0x09, 0x0D, 0x1
 /* An entry's step along X as one word. */
 static uint16_t step_x(unsigned entry)
 {
-    return (uint16_t)(g.step_x_hi[entry] << 8 | g.step_x_lo[entry]);
+    return (uint16_t)g.step_x[entry];
 }
 
 static void set_step_x(unsigned entry, uint16_t step)
 {
-    g.step_x_lo[entry] = (uint8_t)step;
-    g.step_x_hi[entry] = (uint8_t)(step >> 8);
+    g.step_x[entry] = (int16_t)step;
 }
 
 /*
@@ -116,9 +115,9 @@ static void camera_mode_parallax_fixed(void)
     unsigned i;
 
     camera_mode_level_y();
-    g.step_x_lo[FIXED_STEP_ENTRY] = FIXED_STEP_LOW;
+    g.step_x[FIXED_STEP_ENTRY] = step_with_low(g.step_x[FIXED_STEP_ENTRY], FIXED_STEP_LOW);
     for (i = 0; i < sizeof fixed_steps; i++)
-        g.step_x_hi[FIXED_STEPS_FIRST + i] = fixed_steps[i];
+        g.step_x[FIXED_STEPS_FIRST + i] = step_with_high(g.step_x[FIXED_STEPS_FIRST + i], fixed_steps[i]);
     camera_parallax_advance();
 }
 
@@ -181,11 +180,7 @@ WaitRun stage_camera_step(void)
     for (i = 0; i < sizeof player_moves_with_y; i++) {
         if (g.camera_mode == player_moves_with_y[i]) {
             int8_t against = (int8_t)(uint8_t)(0u - g.speed_y[0]);
-            uint16_t y = (uint16_t)(o->y_hi << 8 | o->y_lo);
-
-            y = (uint16_t)(y + against);
-            o->y_lo = (uint8_t)y;
-            o->y_hi = (uint8_t)(y >> 8);
+            object_set_px_y(o, (uint16_t)(object_px_y(o) + against));
             break;
         }
     }

@@ -3,9 +3,7 @@
  * summons) and $41 (the shield that follows its holder), and the states of kind $38, the rider carrier (the record's
  * stage05_objects_d.c, sector 093F, runs D083 to D81B).
  *
- * The kinds' own bytes: work_d a wait or count down (the record's piece_next), work_e a pause (piece_place), work_f the walk's
- * direction (swoop_speed_lo), work_g the count of attacks made (swoop_speed_hi), work_h the count the next attack is picked by, work_k the
- * repeats of a throw left, work_l the dissolve's step.
+ * The kinds' own bytes are named below (the carrier's, kind $38, and the walker's, kind $3C, share the wait count).
  */
 #include "audio/audio.h"
 #include "data/stage5_d_tables.h"
@@ -16,13 +14,26 @@
 #include "system/channels.h"
 #include "video/video.h"
 
-#define COUNT(o) ((o)->work_d)
-#define PAUSE(o) ((o)->work_e)
-#define WALK_DIRECTION(o) ((o)->work_f)
-#define ATTACKS_MADE(o) ((o)->work_g)
-#define THROWS_LEFT(o) ((o)->work_k)
-#define DISSOLVE_STEP(o) ((o)->work_l)
-#define ATTACK_ORDER_INDEX(o) ((o)->work_h)     /* the count the next attack is picked by (the record's fall_lo) */
+/* Kind $38's own state (kind $3C uses its count alone). */
+typedef OBJECT_OWN_VIEW {
+    uint8_t count;                      /* kinds $38 and $3C: frames of a wait or count down */
+    uint8_t pause;                      /* frames of its pause between attacks */
+    uint8_t walk_direction;             /* 0 walking left, 1 walking right */
+    uint8_t attacks_made;               /* attacks made (its low two bits pick the next pause) */
+    uint8_t attack_order_index;         /* the count the next attack is picked by */
+    uint8_t unused[OWN_3720 - OWN_3670];
+    uint8_t throws_left;                /* repeats of a throw left */
+    uint8_t dissolve_step;              /* the dissolve's step */
+} Stage5Witch;
+OBJECT_OWN_FITS(Stage5Witch);
+#define COUNT(o) (OBJECT_OWN(Stage5Witch, o)->count)
+#define PAUSE(o) (OBJECT_OWN(Stage5Witch, o)->pause)
+#define WALK_DIRECTION(o) (OBJECT_OWN(Stage5Witch, o)->walk_direction)
+#define ATTACKS_MADE(o) (OBJECT_OWN(Stage5Witch, o)->attacks_made)
+#define THROWS_LEFT(o) (OBJECT_OWN(Stage5Witch, o)->throws_left)
+#define DISSOLVE_STEP(o) (OBJECT_OWN(Stage5Witch, o)->dissolve_step)
+#define ATTACK_ORDER_INDEX(o) (OBJECT_OWN(Stage5Witch, o)->attack_order_index)
+#define PAGE 0x100u                             /* a pixel position of this or more is off the first screen */
 
 enum {
     KIND_RIDER_BELOW = 0x39,            /* started under the carrier */
@@ -103,7 +114,7 @@ enum {
     DISSOLVE_BIT_MASK = 0x0F,           /* and its low bits which bit of each word goes */
     DISSOLVE_LINE_MASK = 0x03,
     DISSOLVE_WORDS = 0x40,              /* the words of a strip */
-    BURST_SPEED_Y = 0xFB,               /* the burst rises at 5 pixels a frame */
+    BURST_SPEED_UP = 5 * 0x100,         /* the burst rises at 5 pixels a frame (8.8) */
     BURST_INVULNERABLE = 0x16,
     DAGGER_THROW_SPEED_Y = 0x1B,
     DAGGER_FIRST_FRAME = 0x2B,
@@ -129,8 +140,8 @@ static void restart_animation(Object *o)
 /* The object's X on the map: the camera's plus its own, a word. */
 static unsigned map_x(const Object *o)
 {
-    unsigned low = (unsigned)g.scroll_x_lo[0] + o->x_lo;
-    uint8_t high = (uint8_t)(g.x_hi_screen[0] + o->x_hi + (low > 0xFFu));
+    unsigned low = (unsigned)scroll_low(g.scroll_x[0]) + object_x_low(o);
+    uint8_t high = (uint8_t)(g.x_hi_screen[0] + object_x_screen(o) + (low > 0xFFu));
 
     return (unsigned)(high << 8 | (low & 0xFFu));
 }
@@ -149,10 +160,10 @@ static void move_turning_at_walls(unsigned slot)
 
     object_apply_velocity_x(slot);
     (void)object_probe_terrain(PROBE_REQUEST_FLOOR_LIFT, slot, PROBE_HEIGHT_WALK, PROBE_LOOK_PLAIN);
-    ahead = (unsigned)((o->vx_hi >> 7) ^ 0x01u);        /* 0 going left, 1 going right */
+    ahead = (unsigned)(o->vx >= 0);                     /* 0 going left, 1 going right */
     if (g.tile_hit[ahead + 1u] & 0x01u) {
         (void)object_probe_terrain(PROBE_WALL, slot, PROBE_HEIGHT_WALK, PROBE_LOOK_PLAIN);
-        ahead = (unsigned)(((o->vx_hi >> 7) ^ 0x01u) << 1);
+        ahead = (unsigned)(o->vx >= 0) << 1;
         if (((g.tile_hit[ahead] | g.tile_hit[ahead + 1u]) & 0x02u) == 0)
             return;
     }
@@ -171,7 +182,7 @@ static void step_and_pick_speed(unsigned slot)
 
     if (object_step_frames(slot, stage5_d_walk_list()) != FRAME_CHANGED)
         return;
-    o->vx_hi = stage5_d_walk_speed(WALK_DIRECTION(o));
+    object_set_vx_high(o, stage5_d_walk_speed(WALK_DIRECTION(o)));       /* the fraction stays */
     move_turning_at_walls(slot);
 }
 
@@ -219,7 +230,7 @@ void stage5_next_on_first_screen(unsigned slot)
 {
     Object *o = &g.objects[slot];
 
-    if (o->x_hi == 0)
+    if (object_px_x(o) < PAGE)
         o->state++;
 }
 
@@ -307,7 +318,7 @@ static void slash_forward(unsigned slot)
         sound_play(SOUND_SLASH_A);
         sound_play(SOUND_SLASH_B);
     }
-    o->vx_hi = stage5_d_slash_speed(o->facing_left);
+    object_set_vx_high(o, stage5_d_slash_speed(o->facing_left));       /* the fraction stays */
     move_turning_at_walls(slot);
 }
 
@@ -321,7 +332,7 @@ static void back_step_waiting(unsigned slot)
     Object *o = &g.objects[slot];
 
     if (object_step_frames(slot, stage5_d_backstep_list()) == FRAME_CHANGED) {
-        o->vx_hi = stage5_d_backstep_speed(o->facing_left);
+        object_set_vx_high(o, stage5_d_backstep_speed(o->facing_left));       /* the fraction stays */
         move_turning_at_walls(slot);
     }
     if (--COUNT(o) != 0)
@@ -350,7 +361,7 @@ static void thrust_forward(unsigned slot)
         sound_play(SOUND_SLASH_A);
         sound_play(SOUND_THRUST_B);
     }
-    o->vx_hi = stage5_d_thrust_speed(o->facing_left);
+    object_set_vx_high(o, stage5_d_thrust_speed(o->facing_left));       /* the fraction stays */
     move_turning_at_walls(slot);
 }
 
@@ -440,8 +451,8 @@ static void rain_at_counts(unsigned slot)
         return;
     object_start_at_place(KIND_DROP, slot, (unsigned)drop);
     sound_play(SOUND_DROP);
-    g.objects[drop].vx_hi = stage5_d_rain_speed((uint8_t)row, 0);
-    g.objects[drop].vy_hi = stage5_d_rain_speed((uint8_t)row, 1);
+    object_set_vx_high(&g.objects[drop], stage5_d_rain_speed((uint8_t)row, 0));       /* the fractions stay as the slot had them */
+    object_set_vy_high(&g.objects[drop], stage5_d_rain_speed((uint8_t)row, 1));
     object_apply_velocity((unsigned)drop);
 }
 
@@ -475,16 +486,15 @@ static void dissolve_strips(uint8_t step)
     uint16_t mask = (uint16_t)~(1u << (step & DISSOLVE_BIT_MASK));
 
     for (unsigned strip = 0; strip < STAGE5_D_STRIPS; strip++) {
-        uint16_t place = stage5_d_strip_place(strip);
+        TileWord place = stage5_d_strip_place(strip);
 
         for (unsigned index = 0; index < DISSOLVE_WORDS; index++) {
-            uint16_t address = (uint16_t)(place + index);
             uint16_t word;
 
             if ((index & DISSOLVE_LINE_MASK) != line)
                 continue;
-            word = (uint16_t)(vram_read(address) & mask);
-            vram_write(address, &word, 1);
+            word = (uint16_t)(tile_word(place.tile, place.word + index) & mask);
+            tile_words_put(place.tile, place.word + index, &word, 1);
         }
     }
 }
@@ -499,10 +509,8 @@ static void dissolve_then_burst(Object *o)
     if (--COUNT(o) == 0) {
         o->kind = KIND_BURST;
         o->state = STATE_BURST_START;
-        o->vx_hi = 0;
-        o->vx_lo = 0;
-        o->vy_hi = BURST_SPEED_Y;
-        o->vy_lo = 0;
+        o->vx = 0;
+        o->vy = -BURST_SPEED_UP;
         o->invuln_timer = BURST_INVULNERABLE;
         return;
     }
@@ -567,8 +575,8 @@ void stage5_kind_3b(unsigned slot)
         return;
     }
     (void)object_load_record(slot);
-    o->vx_hi = stage5_d_dagger_speed(o->facing_left);
-    o->vy_hi = DAGGER_THROW_SPEED_Y;
+    object_set_vx_high(o, stage5_d_dagger_speed(o->facing_left));       /* the fractions stay as the record gave them */
+    object_set_vy_high(o, DAGGER_THROW_SPEED_Y);
     object_apply_velocity(slot);
 }
 
@@ -593,16 +601,13 @@ static void fall_step(unsigned slot)
 static void hop_from_facing(unsigned slot)
 {
     Object *o = &g.objects[slot];
-    uint16_t speed;
 
     if (o->substate != 0) {
         fall_step(slot);
         return;
     }
-    speed = stage5_d_hop_speed(o->facing_left);
-    o->vx_hi = (uint8_t)(speed >> 8);
-    o->vx_lo = (uint8_t)speed;
-    o->vy_hi = HOP_SPEED_Y;
+    o->vx = (int16_t)stage5_d_hop_speed(o->facing_left);
+    object_set_vy_high(o, HOP_SPEED_Y);       /* the fraction stays */
     o->loop_flags = (uint8_t)(o->loop_flags & ~LOOP_FLAG_HELD);
     o->substate++;
 }
@@ -657,7 +662,7 @@ static void walk_left_on_landing(unsigned slot)
     if ((object_stop_on_landing(slot, PROBE_HEIGHT_WALKER, true, false) & PROBE_FLOOR) == 0)
         return;
     o->state++;
-    o->vx_hi = WALK_LEFT_SPEED;
+    object_set_vx_high(o, WALK_LEFT_SPEED);       /* the fraction stays */
 }
 
 /*
@@ -693,7 +698,7 @@ static void walk_and_pause(unsigned slot)
             return;
         }
         if ((hits & PROBE_FLOOR) == 0) {
-            o->vx_hi = 0;
+            object_set_vx_high(o, 0);       /* the fraction stays */
             o->state = STATE_WALKER_LEFT;
             return;
         }

@@ -7,6 +7,7 @@
 #include "audio/audio.h"
 #include "data/object_tables.h"
 #include "math/math.h"
+#include "object/item_views.h"
 #include "object/object.h"
 #include "system/channels.h"
 
@@ -79,7 +80,7 @@ void item_set_blink_flash(unsigned slot)
 
 /*
  * @routine 0519:72C AnimateKind88
- * WHAT IT DOES: For an object of kind $88 only: steps its animation list and keeps the frame it shows in work_e.
+ * WHAT IT DOES: For an object of kind $88 only: steps its animation list and keeps the frame it shows in ITEM_FRAME.
  * WAITS: no.
  */
 void item_animate_kind_88(unsigned slot)
@@ -89,13 +90,13 @@ void item_animate_kind_88(unsigned slot)
     if (o->kind != KIND_88)
         return;
     object_step_frames(slot, item_list(ITEM_LIST_KIND88));
-    o->work_e = o->frame;
+    ITEM_FRAME(o) = o->frame;
 }
 
 /*
  * @routine 0519:482 InitObjectFromRecord
  * WHAT IT DOES: Starts a newly placed object: loads its record, copies slot 0's flip bits, sets its hitbox half sizes and
- * work_e to 4 and its timer (work_d) to $60.
+ * its frame (ITEM_FRAME) to 4 and its timer to $60.
  * WAITS: no.
  */
 bool item_init_from_record(unsigned slot)
@@ -106,25 +107,21 @@ bool item_init_from_record(unsigned slot)
     o->sprite_flip = g.objects[0].sprite_flip;
     o->hitbox_half_w = 4;
     o->hitbox_half_h = 4;
-    o->work_e = 4;
-    o->work_d = 0x60;
+    ITEM_FRAME(o) = 4;
+    ITEM_TIMER(o) = 0x60;
     return flag;
 }
 
-/* The second half of FallAndBounce (from $A4D6), which 0519:519 also uses: the X speed is the cosine of the object's angle (work_f
-   high, work_g low), its Y speed $0080, and the angle turns on by $0280. */
+/* The second half of FallAndBounce (from $A4D6), which 0519:519 also uses: the X speed is the cosine of the object's angle (the
+   high byte of item_angle), its Y speed $0080, and the angle turns on by $0280. */
 static void bounce_from_angle(unsigned slot)
 {
     Object *o = &g.objects[slot];
-    uint32_t product = scale_by_cosine(o->work_f, 256u);
-    unsigned low = (unsigned)o->work_g + 0x80u;
+    uint32_t product = scale_by_cosine((uint8_t)(item_angle(o) >> 8), 256u);
 
-    o->vx_hi = (uint8_t)(product >> 16);
-    o->vx_lo = (uint8_t)(product >> 8);
-    o->vy_hi = 0;
-    o->vy_lo = 0x80;
-    o->work_g = (uint8_t)low;
-    o->work_f = (uint8_t)(o->work_f + 0x02u + (low > 0xFFu ? 1u : 0u));
+    o->vx = (int16_t)(uint16_t)(product >> 8);
+    o->vy = 0x0080;
+    item_set_angle(o, (uint16_t)(item_angle(o) + 0x0280u));
 }
 
 /*
@@ -147,7 +144,7 @@ void item_fall_and_bounce(unsigned slot)
 
 /*
  * @routine 0519:519 FallUntilFloor
- * WHAT IT DOES: One frame of an object that drops until it finds floor. Only on the first screen down (Y high byte 0) it asks
+ * WHAT IT DOES: One frame of an object that drops until it finds floor. Only on the first screen down (pixel Y under $100) it asks
  * the floor: deadly ground ends the frame by moving it down by its Y speed; when there is no floor it moves on both axes and
  * bounces off by its angle.
  * WAITS: no.
@@ -156,7 +153,7 @@ static void fall_until_floor(unsigned slot)
 {
     uint8_t answer;
 
-    if (g.objects[slot].y_hi != 0)
+    if (object_px_y(&g.objects[slot]) >= 0x100)
         return;
     answer = object_probe_terrain(PROBE_FLOOR, slot, PROBE_HEIGHT_FIRST, PROBE_LOOK_PLAIN);
     if (answer & PROBE_SPIKES) {
@@ -185,24 +182,24 @@ void item_fall_then_wait(unsigned slot)
     Object *o = &g.objects[slot];
 
     fall_until_floor(slot);
-    if (--o->work_d != 0)
+    if (--ITEM_TIMER(o) != 0)
         return;
-    o->work_d = 0x40;
+    ITEM_TIMER(o) = 0x40;
     o->state++;
 }
 
-/* The flicker an object shows while its timer runs out: frame 0, and work_e's frame on the beats where bit 1 of the timer is set. */
+/* The flicker an object shows while its timer runs out: frame 0, and ITEM_FRAME on the beats where bit 1 of the timer is set. */
 static void flicker(Object *o)
 {
     o->frame = 0;
-    if (o->work_d & FLICKER_BIT)
-        o->frame = o->work_e;
+    if (ITEM_TIMER(o) & FLICKER_BIT)
+        o->frame = ITEM_FRAME(o);
 }
 
 /*
  * @routine 0519:53A FallThenClear
  * WHAT IT DOES: A falling object that goes away: it falls as FallUntilFloor does and counts its timer down; at zero the object
- * is cleared. Until then its frame is 0, and it shows work_e's on the beats where bit 1 of the timer is set.
+ * is cleared. Until then its frame is 0, and it shows ITEM_FRAME on the beats where bit 1 of the timer is set.
  * WAITS: no.
  */
 void item_fall_then_clear(unsigned slot)
@@ -210,7 +207,7 @@ void item_fall_then_clear(unsigned slot)
     Object *o = &g.objects[slot];
 
     fall_until_floor(slot);
-    if (--o->work_d == 0) {
+    if (--ITEM_TIMER(o) == 0) {
         object_clear(slot);
         return;
     }
@@ -220,19 +217,19 @@ void item_fall_then_clear(unsigned slot)
 /*
  * @routine 0519:49E ClearOnLanding
  * WHAT IT DOES: One frame of an object that falls away: while it is not rising (its Y speed's top bit clear) it asks the floor at
- * a probe height of 2 and, if there is floor, clears itself. Otherwise it takes its frame from work_e and moves on one state.
+ * a probe height of 2 and, if there is floor, clears itself. Otherwise it takes its frame from ITEM_FRAME and moves on one state.
  * WAITS: no.
  */
 void item_clear_on_landing(unsigned slot)
 {
     Object *o = &g.objects[slot];
 
-    if ((o->vy_hi & 0x80) == 0 &&
+    if (o->vy >= 0 &&
         (object_probe_terrain(PROBE_FLOOR, slot, PROBE_HEIGHT_CLEAR, PROBE_LOOK_PLAIN) & PROBE_FLOOR) != 0) {
         object_clear(slot);
         return;
     }
-    o->frame = o->work_e;
+    o->frame = ITEM_FRAME(o);
     o->state++;
 }
 
@@ -248,14 +245,14 @@ void item_settle_on_landing(unsigned slot)
 
     if ((object_stop_on_landing(slot, PROBE_HEIGHT_FIRST, true, false) & PROBE_FLOOR) == 0)
         return;
-    o->work_d = 0xF0;
+    ITEM_TIMER(o) = 0xF0;
     o->state++;
 }
 
 /* The start two waiting handlers share: on the first screen row the object is asked to land. */
 static void land_if_on_row(unsigned slot)
 {
-    if (g.objects[slot].y_hi == 0)
+    if (object_px_y(&g.objects[slot]) < 0x100)
         object_stop_on_landing(slot, PROBE_HEIGHT_FIRST, true, false);
 }
 
@@ -270,15 +267,15 @@ void item_land_then_wait(unsigned slot)
     Object *o = &g.objects[slot];
 
     land_if_on_row(slot);
-    if (--o->work_d != 0)
+    if (--ITEM_TIMER(o) != 0)
         return;
-    o->work_d = 0x50;
+    ITEM_TIMER(o) = 0x50;
     o->state++;
 }
 
 /*
  * @routine 0519:7E6 LandThenClear
- * WHAT IT DOES: As LandThenWait, but at zero the object is cleared; until then its frame is 0, and it shows work_e's on the beats
+ * WHAT IT DOES: As LandThenWait, but at zero the object is cleared; until then its frame is 0, and it shows ITEM_FRAME on the beats
  * where bit 1 of the timer is set.
  * WAITS: no.
  */
@@ -287,7 +284,7 @@ void item_land_then_clear(unsigned slot)
     Object *o = &g.objects[slot];
 
     land_if_on_row(slot);
-    if (--o->work_d == 0) {
+    if (--ITEM_TIMER(o) == 0) {
         object_clear(slot);
         return;
     }
@@ -296,9 +293,9 @@ void item_land_then_clear(unsigned slot)
 
 /*
  * @routine 0519:764 StartKindFromCharacter
- * WHAT IT DOES: Starts an object whose kind is a pair: a kind $93 with stage_field_90 set becomes kind $84, and an object whose
- * kind is the one the table gives for stage_field_93 becomes $84; then the record is loaded, slot 0's flip bits are copied, and
- * work_e is set from a table (a row of two bytes by the kind less $84, the second for the other character).
+ * WHAT IT DOES: Starts an object whose kind is a pair: a kind $93 with extra_life_taken set becomes kind $84, and an object whose
+ * kind is the one the table gives for item_in_hand becomes $84; then the record is loaded, slot 0's flip bits are copied, and
+ * ITEM_FRAME is set from a table (a row of two bytes by the kind less $84, the second for the other character).
  * WAITS: no.
  */
 void item_start_kind_from_character(unsigned slot)
@@ -306,19 +303,19 @@ void item_start_kind_from_character(unsigned slot)
     Object *o = &g.objects[slot];
     unsigned row;
 
-    if (o->kind == KIND_93 && g.stage_field_90 != 0)
+    if (o->kind == KIND_93 && g.extra_life_taken != 0)
         o->kind = KIND_84;
-    if (item_table_byte(ITEM_CHANGE_KIND, g.stage_field_93) == o->kind)
+    if (item_table_byte(ITEM_CHANGE_KIND, g.item_in_hand) == o->kind)
         o->kind = KIND_84;
     object_load_record(slot);
     o->sprite_flip = g.objects[0].sprite_flip;
     row = (uint8_t)((uint8_t)(o->kind - KIND_84) << 1);
-    o->work_e = item_table_byte(ITEM_FRAME_BY_CHARACTER, (uint8_t)(row + g.character));
+    ITEM_FRAME(o) = item_table_byte(ITEM_FRAME_BY_CHARACTER, (uint8_t)(row + g.character));
 }
 
 /*
  * @routine 0519:5EF ChangeKindFromTable
- * WHAT IT DOES: An object changes into another kind: sound $0B plays, the item in hand counts as unused, stage_field_93 takes a
+ * WHAT IT DOES: An object changes into another kind: sound $0B plays, the item in hand counts as unused, item_in_hand takes a
  * byte of a table by the kind less $80 (its old value indexes the table of new kinds). A zero there clears the object.
  * Otherwise the object takes the new kind and state 0 with a timer of $60, is put at the player's place, moved 8 up, and thrown
  * up at $FEC0 and sideways by a speed picked by the player's facing.
@@ -327,14 +324,13 @@ void item_start_kind_from_character(unsigned slot)
 void item_change_kind_from_table(unsigned slot)
 {
     Object *o = &g.objects[slot];
-    uint8_t old = g.stage_field_93;
+    uint8_t old = g.item_in_hand;
     uint8_t next;
     unsigned throw_index;
-    unsigned y;
 
     sound_play(KIND_CHANGE_SOUND);
     g.item_first_use = 1;
-    g.stage_field_93 = item_table_byte(ITEM_CHANGE_FIELD, (uint8_t)(o->kind - 0x80u));
+    g.item_in_hand = item_table_byte(ITEM_CHANGE_FIELD, (uint8_t)(o->kind - 0x80u));
     next = item_table_byte(ITEM_CHANGE_KIND, old);
     if (next == 0) {
         object_clear(slot);
@@ -342,16 +338,13 @@ void item_change_kind_from_table(unsigned slot)
     }
     o->kind = next;
     o->state = 0;
-    o->work_d = 0x60;
+    ITEM_TIMER(o) = 0x60;
     object_copy_place(0, slot);
-    y = (unsigned)(o->y_hi << 8 | o->y_lo) - 8u;
-    o->y_lo = (uint8_t)y;
-    o->y_hi = (uint8_t)(y >> 8);
-    o->vy_hi = 0xFE;
-    o->vy_lo = 0xC0;
+    object_set_px_y(o, (uint16_t)(object_px_y(o) - 8u));
+    o->vy = (int16_t)0xFEC0;
     throw_index = (uint8_t)(g.objects[0].facing_left << 1);
-    o->vx_hi = item_table_byte(ITEM_CHANGE_THROW, throw_index + 1u);
-    o->vx_lo = item_table_byte(ITEM_CHANGE_THROW, throw_index);
+    o->vx = (int16_t)(uint16_t)(item_table_byte(ITEM_CHANGE_THROW, throw_index + 1u) << 8
+                                | item_table_byte(ITEM_CHANGE_THROW, throw_index));
 }
 
 /*
@@ -394,7 +387,7 @@ void item_collect_score(unsigned slot)
         g.score_add[1] = BCD_CAP;
     }
     score_add_blend();
-    o->work_d = (uint8_t)index;
+    MARKER_VALUE(o) = (uint8_t)index;
     o->kind = KIND_SCORE_MARKER;
     o->state = 0;
 }
@@ -402,7 +395,7 @@ void item_collect_score(unsigned slot)
 /*
  * @routine 051A:1A8 StartScorePickup
  * WHAT IT DOES: A score marker's start: loads the record, clears its facing and adds the score a table gives for its timer (two
- * BCD bytes); past the score's mark the player gets an extra life. Its frame comes from a table by the timer, work_e is $18 and
+ * BCD bytes); past the score's mark the player gets an extra life. Its frame comes from a table by the timer, MARKER_COUNT is $18 and
  * its Y speed $FE00.
  * WAITS: no.
  */
@@ -414,19 +407,18 @@ void item_start_score_pickup(unsigned slot)
 
     object_load_record(slot);
     o->facing_left = 0;
-    at = (unsigned)(o->work_d << 1) & 0xFFu;
+    at = (unsigned)(MARKER_VALUE(o) << 1) & 0xFFu;
     points = (uint16_t)(item_table_byte(ITEM_PICKUP_SCORE, at) | item_table_byte(ITEM_PICKUP_SCORE, at + 1u) << 8);
     if (score_add_word(points))
         give_extra_life();
-    o->frame = item_table_byte(ITEM_PICKUP_FRAME, o->work_d);
-    o->work_e = 0x18;
-    o->vy_hi = 0xFE;
-    o->vy_lo = 0;
+    o->frame = item_table_byte(ITEM_PICKUP_FRAME, MARKER_VALUE(o));
+    MARKER_COUNT(o) = 0x18;
+    o->vy = (int16_t)0xFE00;
 }
 
 /*
  * @routine 051A:180 DropOffScreen
- * WHAT IT DOES: A thrown object's frame: when it is below the first screen (Y high byte above 0 and not negative) it is
+ * WHAT IT DOES: A thrown object's frame: when it is below the first screen (pixel Y from $100 to $7FFF) it is
  * cleared; otherwise gravity takes its speed up and it moves by its velocity.
  * WAITS: no.
  */
@@ -434,7 +426,7 @@ void item_drop_off_screen(unsigned slot)
 {
     Object *o = &g.objects[slot];
 
-    if (o->y_hi != 0 && (o->y_hi & 0x80) == 0) {
+    if (object_px_y(o) >= 0x100 && object_px_y(o) < 0x8000) {
         object_clear(slot);
         return;
     }
@@ -445,7 +437,7 @@ void item_drop_off_screen(unsigned slot)
 /*
  * @routine 051A:12E StartThrownItem
  * WHAT IT DOES: A thrown item: from state 0 it loads its record, takes its frame from a table by its timer and its speeds from a
- * four byte row of a table picked by work_e; in any other state it goes on as DropOffScreen.
+ * four byte row of a table picked by THROWN_ROW; in any other state it goes on as DropOffScreen.
  * WAITS: no.
  */
 void item_start_thrown(unsigned slot)
@@ -458,17 +450,15 @@ void item_start_thrown(unsigned slot)
         return;
     }
     object_load_record(slot);
-    o->frame = item_table_byte(ITEM_THROWN_FRAME, o->work_d);
-    row = (uint8_t)(o->work_e << 2);
-    o->vx_lo = item_table_byte(ITEM_THROWN_SPEED, row);
-    o->vx_hi = item_table_byte(ITEM_THROWN_SPEED, row + 1u);
-    o->vy_lo = item_table_byte(ITEM_THROWN_SPEED, row + 2u);
-    o->vy_hi = item_table_byte(ITEM_THROWN_SPEED, row + 3u);
+    o->frame = item_table_byte(ITEM_THROWN_FRAME, THROWN_NUMBER(o));
+    row = (uint8_t)(THROWN_ROW(o) << 2);
+    o->vx = (int16_t)(uint16_t)(item_table_byte(ITEM_THROWN_SPEED, row + 1u) << 8 | item_table_byte(ITEM_THROWN_SPEED, row));
+    o->vy = (int16_t)(uint16_t)(item_table_byte(ITEM_THROWN_SPEED, row + 3u) << 8 | item_table_byte(ITEM_THROWN_SPEED, row + 2u));
 }
 
 /*
  * @routine 051A:1EB FallThenState
- * WHAT IT DOES: Moves an object down by its Y speed; work_e counts down and at zero becomes $10 while the object moves on one
+ * WHAT IT DOES: Moves an object down by its Y speed; MARKER_COUNT counts down and at zero becomes $10 while the object moves on one
  * state.
  * WAITS: no.
  */
@@ -477,20 +467,20 @@ void item_fall_then_state(unsigned slot)
     Object *o = &g.objects[slot];
 
     object_apply_velocity_y(slot);
-    if (--o->work_e != 0)
+    if (--MARKER_COUNT(o) != 0)
         return;
-    o->work_e = 0x10;
+    MARKER_COUNT(o) = 0x10;
     o->state++;
 }
 
 /*
  * @routine 051A:1FC ClearWhenCountEnds
- * WHAT IT DOES: work_e counts down; at zero the object is cleared.
+ * WHAT IT DOES: MARKER_COUNT counts down; at zero the object is cleared.
  * WAITS: no.
  */
 void item_clear_when_count_ends(unsigned slot)
 {
-    if (--g.objects[slot].work_e == 0)
+    if (--MARKER_COUNT(&g.objects[slot]) == 0)
         object_clear(slot);
 }
 

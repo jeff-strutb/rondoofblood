@@ -7,6 +7,7 @@
 #include "data/data.h"
 #include "npce/npce.h"
 #include "system/frame.h"
+#include "system/run_log.h"
 #include "system/start.h"
 #include "video/video.h"
 
@@ -32,6 +33,8 @@ static void draw(float between)
 int main(int argc, char **argv)
 {
     static npce_game game;
+
+    run_log_open();
 
     game.title = "Rondo of Blood";
     game.id = "rondo";

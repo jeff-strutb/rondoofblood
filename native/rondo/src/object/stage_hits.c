@@ -1,18 +1,21 @@
 /*
  * stage_hits.c: the hit handlers of the stage overlay's table (024F:543 to 024F:5A9), and the lookup the hit test uses.
  * The first two (store, report) are in hit.c; these are the attack reports of src/rondo/object/stage_attack.c and the
- * one the record has no routine for (read from the disc: LDA work_n,Y; STA hit_taken,X; RTS).
+ * one the record has no routine for (read from the disc: LDA the attack's hit kind,Y; STA hit_taken,X; RTS).
  */
 #include "data/object_tables.h"
 #include "object/object.h"
 
 #define SIDE_NONE_REPORTED 2u           /* side 2: the attack reports nothing */
 
+/* An attack object: which side its hit report counts, 1 or 2 (OBJ_ATTACK_SIDE). */
+#define ATTACK_SIDE(o) (object_hit_own(o)->strike_report)
+
 /* The end the report routines share (024F:564): the side is stored as the attack's report byte; side 2 stops there, any
    other reports the hit as HitReportHandler does. */
 static void report_side(unsigned object, unsigned hit, uint8_t side, const HitSpot *spot)
 {
-    g.objects[hit].work_p = side;
+    ATTACK_SIDE(&g.objects[hit]) = side;
     if (side != SIDE_NONE_REPORTED)
         hit_report_handler(object, hit, spot);
 }
@@ -51,9 +54,9 @@ static void hit_report_top(unsigned object, unsigned hit, const HitSpot *spot)
 {
     uint8_t side = (uint8_t)((g.objects[object].pace >> 7) + 1);
 
-    g.objects[hit].work_p = side;
+    ATTACK_SIDE(&g.objects[hit]) = side;
     if (side == SIDE_NONE_REPORTED)
-        g.objects[hit].work_n = 5;
+        HIT_KIND(&g.objects[hit]) = 5;
     hit_report_handler(object, hit, spot);
 }
 
@@ -66,10 +69,10 @@ static void hit_report_top(unsigned object, unsigned hit, const HitSpot *spot)
 static void hit_take(unsigned object, unsigned hit, const HitSpot *spot)
 {
     (void)spot;
-    g.objects[object].hit_taken = g.objects[hit].work_n;
+    g.objects[object].hit_taken = HIT_KIND(&g.objects[hit]);
 }
 
-/* The handler stage 1's overlay table names for a hit kind (the hitting slot's work_n); NULL when it names none. */
+/* The handler stage 1's overlay table names for a hit kind (the hitting slot's HIT_KIND); NULL when it names none. */
 HitHandler stage_hit_handler(uint8_t kind)
 {
     switch (hit_handler_kind(kind)) {

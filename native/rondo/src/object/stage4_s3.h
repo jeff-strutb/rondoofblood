@@ -8,6 +8,12 @@
 #define RONDO_STAGE4_S3_H
 
 #include "object/object.h"
+#include "object/stage4.h"
+
+/* Kind $2E, the bat (stage4_s3_bone.c, and the swoop of stage4_s4.c): */
+typedef OBJECT_OWN_VIEW { uint8_t phase; /* the random byte it entered with, then the angle whose cosine it bobs on */ } Stage4Bat;
+OBJECT_OWN_FITS(Stage4Bat);
+#define BAT_PHASE(o) (OBJECT_OWN(Stage4Bat, o)->phase)
 
 void stage4_kind_2d(unsigned slot);     /* @routine 07DE:2C4 AscendHitThenByState07DE */
 void stage4_kind_2e(unsigned slot);     /* @routine 07DE:796 DieCheckThenByState07DE */

@@ -5,6 +5,7 @@
  */
 #include "audio/audio.h"
 #include "data/stage2_b_tables.h"
+#include "object/stage2.h"
 #include "object/stage2_b.h"
 #include "object/stage2_c.h"
 #include "system/channels.h"
@@ -17,7 +18,8 @@
 #define RUBBLE_LANDED_ATTR 0x10u
 #define RUBBLE_LANDED_DROP 0x10u        /* pixels it sinks in when it lands */
 #define PUFF_SOUND 0x13u
-#define PUFF_RISE_HI 0xFDu              /* the puff rises by -3 (8.8 speed -$0300) */
+#define PUFF_RISE (-0x0300)             /* the puff rises by -3 (an 8.8 speed) */
+#define RUBBLE_RISE (-0x0100)           /* and the rubble from its frame $62 on, by -1 */
 #define DOOR_FADE 0x0Cu                 /* the fader's kind when the door is hit (the CD fades out, short) */
 #define SCRIPT_SLOT_END 5u              /* the script slot the stage's end plays its script in */
 #define SCRIPT_ENDED 0x80u
@@ -28,6 +30,11 @@
 #define SCROLL_BIT_WEST 0x08u           /* the flag bit that makes the scroll's start the limit: the camera may not go back */
 #define SPRITE_SET_PICTURES 6u
 #define SPRITE_FLIP_PLAYER 0xC0u        /* both flips, for the player's sprite while the scene runs */
+
+/* Kinds $3E and $41's own state: nonzero once they have done what they wait for. */
+typedef OBJECT_OWN_VIEW { uint8_t done; } WaitsOnce;
+OBJECT_OWN_FITS(WaitsOnce);
+#define DONE_FLAG(o) (OBJECT_OWN(WaitsOnce, o)->done)
 
 /*
  * @routine 051D:302 FallingRubble051B
@@ -48,20 +55,19 @@ void stage2_kind_4f(unsigned slot)
         return;
     }
     if (o->state == 1) {
-        if (--o->work_d == 0) {
+        if (--RUBBLE_COUNT(o) == 0) {
             o->kind = KIND_BECOMES_DEBRIS;
             o->state = 0;
             return;
         }
-        if ((o->work_d & 0x01u) == 0)
+        if ((RUBBLE_COUNT(o) & 0x01u) == 0)
             return;
         if (object_step_frames(slot, rubble_list(o->start_arg)) == FRAME_LIST_ENDED) {
             object_clear(slot);
             return;
         }
         if (o->frame >= RUBBLE_FRAME_RISES) {
-            o->vy_hi = 0xFF;
-            o->vy_lo = 0;
+            o->vy = RUBBLE_RISE;
             object_apply_velocity_y(slot);
             return;
         }
@@ -70,14 +76,14 @@ void stage2_kind_4f(unsigned slot)
             return;
         o->state++;
         o->sprite_attr = RUBBLE_LANDED_ATTR;
-        o->y_lo = (uint8_t)(o->y_lo + RUBBLE_LANDED_DROP);
+        object_set_y_low(o, (uint8_t)(object_y_low(o) + RUBBLE_LANDED_DROP));    /* the low byte alone: no carry to the screen */
         return;
     }
-    if (--o->work_d == 0) {
+    if (--RUBBLE_COUNT(o) == 0) {
         object_clear(slot);
         return;
     }
-    if ((o->work_d & 0x07u) != 0)
+    if ((RUBBLE_COUNT(o) & 0x07u) != 0)
         return;
     to = object_find_free(SLOT_SPAWN_FIRST, SLOT_SPAWN_END);
     if (to < 0)
@@ -100,8 +106,7 @@ void stage2_kind_50(unsigned slot)
         sound_play(PUFF_SOUND);
         o->anim_step = 0;
         o->anim_timer = 0;
-        o->vy_hi = PUFF_RISE_HI;
-        o->vy_lo = 0;
+        o->vy = PUFF_RISE;
         return;
     }
     object_apply_velocity_y(slot);
@@ -140,7 +145,7 @@ void stage2_kind_44(unsigned slot)
         return;
     if (o->hit_taken == 0 || o->hit_taken >= 0x03u)
         return;
-    g.stage_field_8c = (uint8_t)(0x80u | o->start_arg);
+    g.exit_route = (uint8_t)(0x80u | o->start_arg);
     g.sub_step = SUB_STEP_LEAVE;
     music_fade(DOOR_FADE);
 }
@@ -165,12 +170,12 @@ void stage2_kind_40(unsigned slot)
         o->state++;
     }
     g.wave_counter = 0;
-    g.objects[0].work_e = 4;
+    PLAYER_PAD_FORCE_FRAMES(&g.objects[0]) = 4;
     g.start_pose = 2;
-    g.objects[0].work_f = 0;
+    PLAYER_PAD_FORCED(&g.objects[0]) = 0;
     if (g.script_slots[SCRIPT_SLOT_END].script != 0)
         return;
-    g.stage_field_8c = STAGE_FIELD_8C_LEAVE;
+    g.exit_route = STAGE_FIELD_8C_LEAVE;
     g.sub_step = SUB_STEP_LEAVE;
 }
 
@@ -212,17 +217,17 @@ void stage2_kind_3e(unsigned slot)
     uint8_t flags;
 
     (void)object_load_if_new(slot);
-    if (o->work_d != 0)
+    if (DONE_FLAG(o) != 0)
         return;
-    flags = (uint8_t)(g.stage_field_8f & o->start_arg);
+    flags = (uint8_t)(g.pieces_broken & o->start_arg);
     if (flags == 0)
         return;
     if (flags == SCROLL_BIT_WEST)
-        g.scroll_x_min_hi = 0x01;
+        g.scroll_x_min_screen = 0x01;
     else
         g.scroll_x_max = (uint16_t)((g.scroll_x_max & 0x00FFu) | 0x0300u);
-    o->work_d++;
-    g.stage_flags_8e |= 0x80u;
+    DONE_FLAG(o)++;
+    g.stage_flags |= 0x80u;
     (void)record_object_event(slot);
 }
 
@@ -237,13 +242,13 @@ void stage2_kind_41(unsigned slot)
     Object *o = &g.objects[slot];
 
     (void)object_load_if_new(slot);
-    if (o->work_d != 0)
+    if (DONE_FLAG(o) != 0)
         return;
-    if ((g.stage_field_8f & SCROLL_BIT_WEST) == 0)
+    if ((g.pieces_broken & SCROLL_BIT_WEST) == 0)
         return;
     if (o->start_arg < OBJECT_END)
         g.objects[o->start_arg].start_arg = (uint8_t)((g.objects[o->start_arg].start_arg & 0xF0u) | 0x08u);
-    o->work_d++;
+    DONE_FLAG(o)++;
 }
 
 /*
@@ -261,7 +266,7 @@ void stage2_kind_2a(unsigned slot)
         return;
     if (o->start_arg >= OBJECT_END || g.objects[o->start_arg].state < 0x02u)
         return;
-    part = (uint8_t)(g.stage_field_82 + 1u);
+    part = (uint8_t)(g.section_index + 1u);
     row = (uint8_t)((uint8_t)(part << 1) + (part >> 7) + g.character);
     script_slot_start(SCRIPT_SLOT_DOOR, SCRIPT_KIND_ONE, door_script(row));
     (void)record_object_event(slot);

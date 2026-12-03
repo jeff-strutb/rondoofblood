@@ -29,10 +29,10 @@ enum {
     ANIM_LEDGE_CRASH_B = 0x2C,
     CROUCH_STEP = 3,
     FALL_DRIFT_FRAMES = 4,              /* frames until a fall's small drift in X */
-    FALL_SPEED_HI = 0x03,               /* the fall's first Y speed: $0300 */
-    JUMP_SPEED_LO = 0x50, JUMP_SPEED_HI = 0xFB,     /* a jump's Y speed: $FB50 */
-    KNOCK_RISE_LO = 0xC0, KNOCK_RISE_HI = 0xFD,     /* a knock-back's: $FDC0 */
-    LEDGE_JUMP_LO = 0xC0, LEDGE_JUMP_HI = 0xFA,     /* up off a ledge: $FAC0 */
+    FALL_SPEED = 0x0300,                /* the fall's first Y speed */
+    JUMP_SPEED = -0x04B0,               /* a jump's Y speed: $FB50 */
+    KNOCK_RISE = -0x0240,               /* a knock-back's: $FDC0 */
+    LEDGE_JUMP = -0x0540,               /* up off a ledge: $FAC0 */
     LIFT_STEP = 3,
     JUMP_KIND_KNOCKED = 0x01,           /* jump_kind bit 0: a knock-back */
     JUMP_KIND_SAME_WAY = 0x80,          /* jump_kind bit 7: the jump goes the way he already faced */
@@ -71,8 +71,7 @@ void player_stop_moving(void)
 {
     Object *o = richter();
 
-    o->vy_lo = 0;
-    o->vy_hi = 0;
+    o->vy = 0;
     player_stop_x();
 }
 
@@ -86,7 +85,7 @@ void player_pad_overrides_off(void)
 {
     g.forced_press = 0;
     g.forced_press_b = 0;
-    g.player_field_d3 = 0;
+    g.pad_override_spare = 0;
 }
 
 /* The X speed from a table of two words by his facing (low byte first). */
@@ -95,8 +94,7 @@ static void speed_by_facing(PlayerTable table)
     Object *o = richter();
     uint16_t speed = player_table16(table, o->facing_left);
 
-    o->vx_lo = (uint8_t)speed;
-    o->vx_hi = (uint8_t)(speed >> 8);
+    o->vx = (int16_t)speed;
 }
 
 /*
@@ -137,14 +135,9 @@ void player_speed_backstep(void)
 void player_lift_three(void)
 {
     Object *o = richter();
-    bool borrow = o->y_lo < LIFT_STEP;
+    uint16_t y = (uint16_t)(object_px_y(o) - LIFT_STEP);
 
-    o->y_lo = (uint8_t)(o->y_lo - LIFT_STEP);
-    o->y_hi = (uint8_t)(o->y_hi - (borrow ? 1 : 0));
-    if (o->y_hi == 0xFF) {
-        o->y_lo = 0;
-        o->y_hi = 0;
-    }
+    object_set_px_y(o, y >= 0xFF00u ? 0 : y);   /* past the top (a high byte of $FF) it stops at 0 */
 }
 
 /*
@@ -158,8 +151,7 @@ void player_jump_speed(void)
 
     g.jump_kind = 0;
     player_stop_moving();
-    o->vy_lo = JUMP_SPEED_LO;
-    o->vy_hi = JUMP_SPEED_HI;
+    o->vy = JUMP_SPEED;
     player_lift_three();
 }
 
@@ -172,12 +164,8 @@ void player_jump_speed(void)
 void player_fall_gravity(void)
 {
     Object *o = richter();
-    unsigned speed = ((unsigned)o->vy_hi << 8 | o->vy_lo) + FALL_PULL;
 
-    o->vy_lo = (uint8_t)speed;
-    o->vy_hi = (uint8_t)(speed >> 8);
-    if (!(o->vy_hi & 0x80) && o->vy_hi >= FALL_LIMIT)
-        o->vy_lo = 0;
+    object_pull_down(o, FALL_PULL, FALL_LIMIT);
 }
 
 /*
@@ -190,7 +178,7 @@ bool player_on_marked_floor(void)
 {
     uint8_t marks;
 
-    if (richter()->y_lo < FLOOR_MARK_FROM)
+    if (object_y_low(richter()) < FLOOR_MARK_FROM)
         return false;
     marks = g.column_hit[0] & FLOOR_MARKS;
     if (marks == 0)
@@ -210,7 +198,7 @@ uint8_t player_move_stopped(uint8_t move)
 {
     Object *o = richter();
 
-    o->x_lo = (uint8_t)(o->x_lo + move);
+    object_set_x_low(o, (uint8_t)(object_x_low(o) + move));
     ANIMATION_TIMER(o) = 0xFF;
     SUBSTATE(o) = 0;
     return o->facing_left;
@@ -256,8 +244,7 @@ void player_to_fall(void)
 
     player_set_state(STATE_FALL, 0);
     player_animation_set(ANIM_FALL);
-    o->vy_lo = 0;
-    o->vy_hi = FALL_SPEED_HI;
+    o->vy = FALL_SPEED;
     FALL_DRIFT_DELAY(o) = FALL_DRIFT_FRAMES;
     player_stop_x();
     player_pad_overrides_off();
@@ -278,7 +265,7 @@ void player_to_air(void)
 
     g.may_leave_top = 0;
     g.forced_press_b = 0;
-    g.player_field_c6 = 0;
+    g.air_turn_count = 0;
     player_set_state(STATE_AIR, 0);
     player_jump_speed();
     if (g.pad_held & PAD_RIGHT_BIT) {
@@ -314,13 +301,12 @@ void player_knock_back(void)
 
     g.may_leave_top = 0;
     g.forced_press_b = 0;
-    g.player_field_c6 = 0;
+    g.air_turn_count = 0;
     player_jump_speed();
     player_set_state(STATE_AIR, 0);
     player_animation_set(ANIM_KNOCK);
     speed_by_facing(PT_KNOCK_SPEEDS);
-    o->vy_lo = KNOCK_RISE_LO;
-    o->vy_hi = KNOCK_RISE_HI;
+    o->vy = KNOCK_RISE;
     g.jump_kind |= JUMP_KIND_KNOCKED;
 }
 
@@ -425,7 +411,7 @@ static void nudge_by_facing(PlayerTable table)
 {
     Object *o = richter();
 
-    o->x_lo = (uint8_t)(o->x_lo + player_table8(table, o->facing_left));
+    object_set_x_low(o, (uint8_t)(object_x_low(o) + player_table8(table, o->facing_left)));
     g.may_leave_top = 0;
 }
 
@@ -455,8 +441,7 @@ static void jump_off_ledge(void)
     Object *o = richter();
 
     player_to_air();
-    o->vy_lo = LEDGE_JUMP_LO;
-    o->vy_hi = LEDGE_JUMP_HI;
+    o->vy = LEDGE_JUMP;
 }
 
 /*
@@ -478,7 +463,7 @@ static void up_whip(bool second)
 {
     player_clear_pad_overrides();
     g.forced_press_b = 0;
-    g.player_field_c6 = 0;
+    g.air_turn_count = 0;
     if (!(g.pad_held & PAD_UP_HELD)) {
         if (second)
             player_nudge_b();
@@ -572,12 +557,12 @@ void player_climb_start(const Ledge *ledge)
 {
     Object *o = richter();
     uint8_t offset = player_column_offset(ledge->column);
-    uint8_t ahead = (uint8_t)(offset + o->x_lo + CLIMB_PAST_EDGE);
+    uint8_t ahead = (uint8_t)(offset + object_x_low(o) + CLIMB_PAST_EDGE);
     uint8_t across, reach, state;
     bool past;
 
     player_pad_overrides_off();
-    g.player_field_c4 = 0;
+    g.climb_turn_count = 0;
     g.may_leave_top = 1;
     if (ledge->kind == LEDGE_LOW) {
         past = (player_read_below(ahead, CLIMB_LOW_BELOW).answer & CLIMB_EDGE_BIT) != 0;

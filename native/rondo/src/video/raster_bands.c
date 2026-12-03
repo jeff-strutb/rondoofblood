@@ -8,26 +8,22 @@
 
 /* The rows copied, from the entry's row down (the record's BAND_COPY_ROWS): each is one byte of the game's scroll for
    one of the bands'. */
+typedef enum Part { X_LOW, X_HIGH, Y_LOW, Y_HIGH, WATER_LINE } Part;
+
 typedef struct Copy {
-    const uint8_t *from;
-    uint8_t *to;
+    Part part;                          /* the byte of the pixel copied (the fraction is never copied), or the water line */
+    uint8_t band;                       /* the entry copied and the band it goes to */
 } Copy;
 
 static const Copy copies[] = {
-    { &g.scroll_x_lo[7], &g.band_bgx_lo[7] },
-    { &g.scroll_x_lo[6], &g.band_bgx_lo[6] }, { &g.scroll_x_hi[6], &g.band_bgx_hi[6] },
-    { &g.scroll_y_lo[6], &g.band_bgy_lo[6] }, { &g.scroll_y_hi[6], &g.band_bgy_hi[6] },
-    { &g.scroll_x_lo[5], &g.band_bgx_lo[5] }, { &g.scroll_x_hi[5], &g.band_bgx_hi[5] },
-    { &g.scroll_y_lo[5], &g.band_bgy_lo[5] }, { &g.scroll_y_hi[5], &g.band_bgy_hi[5] },
-    { &g.scroll_x_lo[4], &g.band_bgx_lo[4] }, { &g.scroll_x_hi[4], &g.band_bgx_hi[4] },
-    { &g.scroll_y_lo[4], &g.band_bgy_lo[4] }, { &g.scroll_y_hi[4], &g.band_bgy_hi[4] },
-    { &g.scroll_x_lo[3], &g.band_bgx_lo[3] }, { &g.scroll_x_hi[3], &g.band_bgx_hi[3] },
-    { &g.scroll_y_lo[3], &g.band_bgy_lo[3] }, { &g.scroll_y_hi[3], &g.band_bgy_hi[3] },
-    { (const uint8_t *)&g.level_y_word, &g.water_line },       /* the level's Y word's low byte to the water line */
-    { &g.scroll_x_lo[2], &g.band_bgx_lo[2] }, { &g.scroll_x_hi[2], &g.band_bgx_hi[2] },
-    { &g.scroll_y_lo[2], &g.band_bgy_lo[2] }, { &g.scroll_y_hi[2], &g.band_bgy_hi[2] },
-    { &g.scroll_x_lo[1], &g.band_bgx_lo[1] }, { &g.scroll_x_hi[1], &g.band_bgx_hi[1] },
-    { &g.scroll_y_lo[1], &g.band_bgy_lo[1] }, { &g.scroll_y_hi[1], &g.band_bgy_hi[1] }
+    { X_LOW, 7 },
+    { X_LOW, 6 }, { X_HIGH, 6 }, { Y_LOW, 6 }, { Y_HIGH, 6 },
+    { X_LOW, 5 }, { X_HIGH, 5 }, { Y_LOW, 5 }, { Y_HIGH, 5 },
+    { X_LOW, 4 }, { X_HIGH, 4 }, { Y_LOW, 4 }, { Y_HIGH, 4 },
+    { X_LOW, 3 }, { X_HIGH, 3 }, { Y_LOW, 3 }, { Y_HIGH, 3 },
+    { WATER_LINE, 0 },                  /* the level's Y word's low byte to the water line */
+    { X_LOW, 2 }, { X_HIGH, 2 }, { Y_LOW, 2 }, { Y_HIGH, 2 },
+    { X_LOW, 1 }, { X_HIGH, 1 }, { Y_LOW, 1 }, { Y_HIGH, 1 }
 };
 #define COPY_ROWS ((unsigned)(sizeof copies / sizeof copies[0]))
 
@@ -53,6 +49,25 @@ void bands_copy_start(uint8_t effect)
 
     if (effect >= 32)
         return;                         /* a number past the table jumps into code bytes in the original: no effect is that */
-    for (unsigned row = first_row[effect]; row < COPY_ROWS; row++)
-        *copies[row].to = *copies[row].from;
+    for (unsigned row = first_row[effect]; row < COPY_ROWS; row++) {
+        unsigned band = copies[row].band;
+
+        switch (copies[row].part) {
+        case X_LOW:
+            g.band_x[band] = scroll_with_low(g.band_x[band], scroll_low(g.scroll_x[band]));
+            break;
+        case X_HIGH:
+            g.band_x[band] = scroll_with_high(g.band_x[band], scroll_high(g.scroll_x[band]));
+            break;
+        case Y_LOW:
+            g.band_y[band] = scroll_with_low(g.band_y[band], scroll_low(g.scroll_y[band]));
+            break;
+        case Y_HIGH:
+            g.band_y[band] = scroll_with_high(g.band_y[band], scroll_high(g.scroll_y[band]));
+            break;
+        case WATER_LINE:
+            g.water_line = (uint8_t)g.level_y_word;
+            break;
+        }
+    }
 }

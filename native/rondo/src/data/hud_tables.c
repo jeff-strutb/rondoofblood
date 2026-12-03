@@ -5,7 +5,9 @@
  * stage's code was loaded into); the tile-value rows lie in the stage's second bank, which MapStageBanks mapped at its
  * window while the blends ran (src/rondo/system/stage_setup.c).
  */
+#include "data/data_internal.h"
 #include "data/hud_tables.h"
+#include "data/video_tables.h"
 
 #define FRAME_TABLE 0x8C19u             /* the frame the stage's frame object shows, by zField93 */
 #define WAVE_SCRIPT_TABLE 0x8C3Bu       /* StageScriptByWave: eight script numbers */
@@ -22,6 +24,8 @@
 #define WALK_PLAYER_STEPS 0x843Eu       /* WalkPlayerStepByRoute */
 #define WALK_STOP_X 0x8440u             /* WalkStopXByRoute */
 
+#define STAGE_BANK 3                    /* the stage's overlay bank, counted from the first RAM bank */
+#define STAGE_SECOND_BANK 0x11          /* the second of the stage's two banks (MapStageBanks) */
 #define STAGE_SECOND_WINDOW 0xC000u     /* where it was mapped */
 #define TILE_ROWS 0xC534u               /* StageTileRows: rows of five bytes in that bank */
 #define STEP_PAIR_MASK 0xFEu            /* the step's address is by the step rounded down to even */
@@ -29,19 +33,10 @@
 #define OVERLAY_WINDOW 0x8000u          /* where the stage's overlay was mapped, and how much of it the tables lie in */
 #define BANK_WINDOW_BYTES (8u * 1024u)
 
-static const uint8_t *overlay;          /* the stage's overlay bytes from its window's first address */
-static const uint8_t *second_bank;      /* the stage's second bank */
-
-void hud_tables_bind(const uint8_t *overlay_window, const uint8_t *second_stage_bank)
-{
-    overlay = overlay_window;
-    second_bank = second_stage_bank;
-}
-
 static uint8_t overlay_byte(uint16_t address)
 {
-    return overlay && address >= OVERLAY_WINDOW && address - OVERLAY_WINDOW < BANK_WINDOW_BYTES
-               ? overlay[address - OVERLAY_WINDOW] : 0;
+    return address >= OVERLAY_WINDOW && address - OVERLAY_WINDOW < BANK_WINDOW_BYTES
+               ? loaded_bank(STAGE_BANK)[address - OVERLAY_WINDOW] : 0;
 }
 
 uint8_t hud_wave_script(unsigned x)
@@ -74,25 +69,25 @@ uint8_t hud_sequence_list(unsigned step)
     return overlay_byte((uint16_t)(SEQUENCE_LISTS + step));
 }
 
-uint16_t hud_tile_step_address(unsigned step)
+MapPlace hud_tile_step_place(unsigned step)
 {
     unsigned at = TILE_STEP_ADDRESSES + (step & STEP_PAIR_MASK);
 
-    return (uint16_t)(overlay_byte((uint16_t)at) | overlay_byte((uint16_t)(at + 1)) << 8);
+    return map_place_of((unsigned)(overlay_byte((uint16_t)at) | overlay_byte((uint16_t)(at + 1)) << 8), SCREEN_MAP_COLUMNS);
 }
 
 uint8_t hud_tile_row_value(unsigned row, unsigned entry)
 {
     unsigned at = TILE_ROWS - STAGE_SECOND_WINDOW + row * TILE_ROW_ENTRIES + entry;
 
-    return second_bank && at < BANK_WINDOW_BYTES ? second_bank[at] : 0;
+    return at < BANK_WINDOW_BYTES ? loaded_bank(STAGE_SECOND_BANK)[at] : 0;
 }
 
-uint16_t hud_boss_flash_cell(unsigned index)
+TileWord hud_boss_flash_cell(unsigned index)
 {
     unsigned at = BOSS_FLASH_CELL_TABLE + 2 * index;
 
-    return (uint16_t)(overlay_byte((uint16_t)at) | overlay_byte((uint16_t)(at + 1)) << 8);
+    return tile_word_of((unsigned)(overlay_byte((uint16_t)at) | overlay_byte((uint16_t)(at + 1)) << 8));
 }
 
 uint8_t hud_boss_flash_mask(unsigned step)

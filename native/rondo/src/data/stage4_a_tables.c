@@ -1,6 +1,7 @@
 /*
  * stage4_a_tables.c: see stage4_a_tables.h.
  */
+#include "data/data_internal.h"
 #include "data/object_tables.h"
 #include "data/stage4_a_tables.h"
 

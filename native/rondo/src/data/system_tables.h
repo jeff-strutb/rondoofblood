@@ -8,68 +8,72 @@
 #include <stdbool.h>
 #include <stdint.h>
 
-#define SCENE_IMAGE_BYTES 0x6000u       /* the three 8 KB banks the scenes' reads fill, from the first one's start */
+#include "data/data.h"
+#include "data/video_tables.h"
+
 #define ATTRACT_STAGES 5
 
-/* Where the scene read of op `op` (1 to 7) starts in the scene image, from the table the loader indexed by the op
-   (SceneReadDestinations, disc_load.c:955); UINT32_MAX when the table puts it outside the image. */
-uint32_t scene_read_offset(unsigned op);
-/* The pointer the scene overlay's call is given for the table offset `offset` (SceneCallTable, disc_load.c:864). */
-uint16_t scene_call_pointer(unsigned offset);
 /* The stage the demo plays at step `step` (< ATTRACT_STAGES) (AttractStages, game_mode.c:446). */
 uint8_t attract_stage(unsigned step);
 
 
 /* A row of the first stage's spawn tables (its overlay, SpawnStageObject): the object slot to fill, its frame, its sprite set and its X and Y
-   low bytes; false when the row is past the eight or the overlay is not loaded. */
-bool stage_spawn_row_values(const uint8_t *bank, unsigned row, uint8_t *slot, uint8_t *frame, uint8_t *sprite_set, uint8_t *x_lo, uint8_t *y_lo);
+   low bytes; false when the row is past the eight. */
+bool stage_spawn_row_values(unsigned row, uint8_t *slot, uint8_t *frame, uint8_t *sprite_set, uint8_t *x_low, uint8_t *y_low);
 
-/* The three banks the scene op list maps at step `index` (the bank numbers of its three windows, counted from the first
-   bank of the game's RAM); false when that step is not that op. */
-bool scene_step_banks(unsigned scene, unsigned index, uint8_t banks[3]);
-
-/* Up to `max` bytes of the resident kernel from the address a pointer of the kernel's own tables holds. */
-unsigned kernel_bytes(uint16_t address, uint8_t *out, unsigned max);
-
-
-/* The stage ending's tables in the first stage's overlay (`overlay` its bank at the overlay's first address): the byte `index` of the
-   table of speeds, of timers, or of the fade rows (4 bytes a row: VRAM address, columns, step), and the offset `index` (0 to 7) of
-   the mask buffer's cells one masking step touches. 0 past the bank. */
+/* The stage ending's tables in the first stage's overlay: the byte `index` of the table of speeds, of timers, or of the fade rows (4
+   bytes a row: VRAM address, columns, step), and the offset `index` (0 to 7) of the mask buffer's cells one masking step touches. 0 past
+   the table's bank. */
 enum { ENDING_SPEEDS, ENDING_TIMERS, ENDING_FADE };
-uint8_t stage_ending_byte(const uint8_t *overlay, unsigned table, unsigned index);
-uint8_t stage_mask_offset(const uint8_t *overlay, unsigned index);
+uint8_t stage_ending_byte(unsigned table, unsigned index);
+/* The map entry the fade table's row `row` (a byte offset in the table, a multiple of four) starts at: the two bytes of its address word, counted
+   along the map's rows (the table holds zero in every stage overlay of the disc: the fade works on the map's first row). */
+MapPlace stage_ending_fade_place(unsigned row);
+uint8_t stage_mask_offset(unsigned index);
 
 /* The stage's screen-flash object: byte `index` (0 or 1) of the table of first frames or of lists, by the flash's kind's bit 0. */
 enum { FLASH_FRAMES, FLASH_LISTS };
-uint8_t stage_flash_byte(const uint8_t *overlay, unsigned table, unsigned index);
+uint8_t stage_flash_byte(unsigned table, unsigned index);
 
 
-/* The stage's palette effects' tables (sector 0251's effect code in bank 4 : `bank`): the list a number names for kinds 1, 2 and 3, the
-   entry of kind 4's colour table, the blocks of packed colours a pointer names, and kind 5's colours and palettes. Reads outside the
-   bank give zeros. */
-/* The stage whose effect and list channel code is in bank 4: stage 1's (sector 0251) or stage 2's (0511), which differ in four table addresses. */
+/* The stage's palette effects' tables (sector 0251's effect code and its tables): the list a number names for kinds 1, 2 and 3, the
+   entry of kind 4's colour table, the blocks of packed colours a list entry's pointer names, and kind 5's colours and palettes. Reads
+   outside the effect code's bank give list ends ($FF). */
+/* The stage whose effect and list channel code is in the stage scene's effect bank: stage 1's (sector 0251) or stage 2's (0511), which differ in four table addresses. */
 void stage_effect_select(uint8_t stage);
-const uint8_t *stage_effect_list(const uint8_t *bank, uint8_t list);
-const uint8_t *stage_effect_fade_list(const uint8_t *bank, uint8_t list);
-const uint8_t *stage_effect_shade_list(const uint8_t *bank, uint8_t list);
-const uint8_t *stage_effect_colour(const uint8_t *bank, uint8_t list);
-const uint8_t *stage_effect_blocks(const uint8_t *bank, unsigned pointer);
-uint16_t stage_effect_flash_colour(const uint8_t *bank, unsigned index);
-const uint8_t *stage_effect_flash_palettes(const uint8_t *bank);
+const uint8_t *stage_effect_list(uint8_t list);
+const uint8_t *stage_effect_fade_list(uint8_t list);
+const uint8_t *stage_effect_shade_list(uint8_t list);
+const uint8_t *stage_effect_colour(uint8_t list);
+/* The blocks of packed colours the pointer word at `pointer` (the two bytes of a list entry that name them) leads to. */
+const uint8_t *stage_effect_blocks(const uint8_t *pointer);
+uint16_t stage_effect_flash_colour(unsigned index);
+const uint8_t *stage_effect_flash_palettes(void);
 
 
-/* The stage's list channels' tables (bank 4 : `bank`): the table of lists a kind 1 channel plays, the video-memory list a number names, and the
-   address of the list of copies a kind 3 channel steps. */
-const uint8_t *stage_channel_list(const uint8_t *bank, uint8_t list);
-const uint8_t *stage_vram_list(const uint8_t *bank, uint8_t number);
-unsigned stage_copy_list_address(const uint8_t *bank, uint8_t list);
+/* The stage's list channels' tables: the table of lists a kind 1 channel plays, the video-memory list a number names, and where the list of
+   copies a kind 3 channel steps starts (a place the channel keeps and stage_copy_step reads: only data/ knows what it is). */
+const uint8_t *stage_channel_list(uint8_t list);
+VramList stage_vram_list(uint8_t number);
+uint16_t stage_copy_list_start(uint8_t list);
+CopyStep stage_copy_step(uint16_t place, unsigned map_columns);
 
-/* Where a stage's overlay keeps the section tables the stage start reads (addresses in the overlay, run at $8000): the list channel's list by
-   section, the section scripts (two a section), the section order, the records of the stage lists, the VRAM runs' lists, and the entry
-   records. */
-typedef struct StageTables {
-    uint16_t lists, scripts, order, records, vram_runs, entries;
-} StageTables;
-StageTables stage_tables(uint8_t stage);
+/* ---- the stage start's tables (StageStart, src/rondo/system/stage_start.c, stage_lists.c, stage_entry.c, stage_vram_runs.c) ----
+   By the stage (zStage as the game holds it) and the section (the stage's zField82; the order table gives its zField83). */
+uint8_t stage_section_list(uint8_t stage, unsigned section);                        /* the list channel's list for the section */
+uint8_t stage_section_script(uint8_t stage, unsigned section, unsigned character);  /* the section's script for the character */
+uint8_t stage_section_order(uint8_t stage, unsigned section);                       /* the entry the section after it uses */
+/* The section's list buffer expanded from its record of the stage lists (ExpandStageLists); zeros when the record is not there. The
+   buffer is the stage's tile attribute pages, read by stage_terrain_block_page and stage_terrain_attribute. */
+void stage_lists_expand(uint8_t stage, unsigned section);
+uint8_t stage_terrain_block_page(unsigned block);                                   /* the page of attributes of a map entry's block (8 of them) */
+uint8_t stage_terrain_attribute(uint8_t page, uint8_t index);                       /* an attribute of the buffer's page 0 to 2; 0 past them */
+/* The section's record of VRAM runs, and its entry record, as the byte streams the stage start steps through; NULL when the stage has none. */
+const uint8_t *stage_vram_runs_record(uint8_t stage, unsigned section);
+const uint8_t *stage_entry_record(uint8_t stage, unsigned section);
+bool stage_raster_has_second_setup(uint8_t effect);                                 /* the raster effect's camera has a second set-up */
+uint8_t stage_character_offset(unsigned kind);                                      /* the second character's start moved by the first object's kind less 5 */
+uint8_t stage_forced_walk_pad(unsigned side);                                       /* the forced pad of a forced walk by the side the player faces */
+uint8_t stage_start_frame(unsigned character);                                      /* the player's frame at a start */
 
 #endif

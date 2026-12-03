@@ -3,9 +3,8 @@
  * shots, and the flying head (the record's src/rondo/object/stage02_objects_e.c, _f.c and _g.c).
  * Each kind's function is the stage's dispatch by kind (object/stage2.c, which names them) and does the object's frame.
  *
- * The kinds' own bytes are the Object's work_* fields, named here by what these kinds keep in them (the record's
- * aliases): work_d the piece's hit count or a bubble's life, work_e the piece's place or the head's angle, work_f and
- * work_g a swing's speed word (low, high), work_h and work_i the head's two swing sizes, work_m a step.
+ * The kinds' own bytes are named in the files that use them, by what these kinds keep in them (the record's aliases): a
+ * piece's hit count or a bubble's life, the piece's place or the head's angle, a swing's speed, the head's two swing sizes.
  */
 #ifndef RONDO_OBJECT_STAGE2_C_H
 #define RONDO_OBJECT_STAGE2_C_H
@@ -45,7 +44,7 @@ void stage2_clear_off_first_screen(unsigned slot);
 
 /* @routine 051E:009 FallAndClearBelow051B: falls by $28 a frame and clears the object on Y screen 1. */
 void stage2_fall_and_clear_below(unsigned slot);
-/* @routine 051E:109 RandomTimer10: the object's timer (work_d) a random 16 to 31. */
+/* @routine 051E:109 RandomTimer10: the object's timer a random 16 to 31. */
 void stage2_random_timer10(unsigned slot);
 /* @routine 051E:115 SpawnPointFromTables: counts the timer down and at zero starts a kind $AF object at one of the emitter's points. */
 void stage2_spawn_point_from_tables(unsigned slot);

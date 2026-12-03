@@ -10,6 +10,7 @@
  */
 #include <stdint.h>
 
+#include "object/object.h"
 #include "player/player_terrain.h"
 #include "system/state.h"
 
@@ -24,12 +25,12 @@ enum {
 /* The object's position plus a column's offset, each a 16-bit wrap. */
 static uint16_t object_x(const Object *o, const ProbeColumn *column)
 {
-    return (uint16_t)((((unsigned)o->x_hi << 8) | o->x_lo) + column->dx);
+    return (uint16_t)(object_px_x(o) + column->dx);
 }
 
 static uint16_t object_y(const Object *o, const ProbeColumn *column)
 {
-    return (uint16_t)((((unsigned)o->y_hi << 8) | o->y_lo) + column->dy);
+    return (uint16_t)(object_px_y(o) + column->dy);
 }
 
 /*

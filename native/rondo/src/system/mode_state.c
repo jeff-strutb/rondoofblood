@@ -54,5 +54,5 @@ void score_reset(void)
     g.score[1] = 0;
     g.score[2] = 0;
     g.stock = STOCK_AT_START;
-    g.stage_field_93 = 0;
+    g.item_in_hand = 0;
 }

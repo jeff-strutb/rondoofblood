@@ -1,8 +1,9 @@
 /*
  * stage6.c: stage 6's object overlay (the record's sector 0A99 set): the dispatch by kind of its table at $AB77, which names the
  * same common objects as the other stages (the candle, the things an enemy drops, the debris, the thrown item, the score marker),
- * the gate, the stage objects that wait for a hit, and the stage's own kinds. A kind not converted yet prints its number once on
- * stderr and does nothing. The stage's own kinds are added in the files stage6_*.c, one case each.
+ * the gate, the stage objects that wait for a hit, and the stage's own kinds, which are in the files stage6_a*.c (the kinds of
+ * stage6.h) and stage6_b_*.c (the kinds of stage6_b.h), one function each. A kind past the table's end prints its number once on
+ * stderr and does nothing.
  */
 #include <stdio.h>
 
@@ -10,6 +11,8 @@
 #include "object/gate.h"
 #include "object/stage2.h"
 #include "object/stage6.h"
+#include "object/stage6_b.h"
+#include "object/tile_piece.h"
 
 #define KINDS 256u
 
@@ -57,6 +60,51 @@ static void dispatch(unsigned slot)
     /* the overlay's empty handler (the table names $AC13) */
     case 0x14: case 0x15: case 0x16: case 0x18: case 0x28:
         break;
+    /* the stage's own kinds */
+    case 0x17: tile_piece_with_debris(slot); break;
+    case 0x21: stage6_kind_21(slot); break;
+    case 0x22: stage6_kind_22(slot); break;
+    case 0x23: stage6_kind_23(slot); break;
+    case 0x24: stage6_kind_24(slot); break;
+    case 0x25: stage6_kind_25(slot); break;
+    case 0x26: stage6_kind_26(slot); break;
+    case 0x27: stage6_kind_27(slot); break;
+    case 0x29: stage6_kind_29(slot); break;
+    case 0x2A: stage6_kind_2a(slot); break;
+    case 0x2B: stage6_kind_2b(slot); break;
+    case 0x2C: stage6_kind_2c(slot); break;
+    case 0x2D: stage6_kind_2d(slot); break;
+    case 0x2E: stage6_kind_2e(slot); break;
+    case 0x2F: stage6_kind_2f(slot); break;
+    case 0x30: stage6_kind_30(slot); break;
+    case 0x31: stage6_kind_31(slot); break;
+    case 0x32: stage6_kind_32(slot); break;
+    case 0x33: stage6_kind_33(slot); break;
+    case 0x34: stage6_kind_34(slot); break;
+    case 0x35: stage6_kind_35(slot); break;
+    case 0x36: stage6_kind_36(slot); break;
+    case 0x37: stage6_kind_37(slot); break;
+    case 0x38: stage6_kind_38(slot); break;
+    case 0x39: stage6_kind_39(slot); break;
+    case 0x3A: stage6_kind_3a(slot); break;
+    case 0x3B: stage6_kind_3b(slot); break;
+    case 0x3C: stage6_kind_3c(slot); break;
+    case 0x3D: stage6_kind_3d(slot); break;
+    case 0x3E: stage6_kind_3e(slot); break;
+    case 0x3F: stage6_kind_3f(slot); break;
+    case 0x41: stage6_kind_41(slot); break;
+    case 0x43: stage6_kind_43(slot); break;
+    case 0x44: stage6_kind_44(slot); break;
+    case 0x45: stage6_kind_45(slot); break;
+    case 0x46: stage6_kind_46(slot); break;
+    case 0x47: break;                           /* the table names a bare return ($B52A) */
+    case 0x48: stage6_kind_48(slot); break;
+    case 0x49: stage6_kind_49(slot); break;
+    case 0x4A: stage6_kind_4a(slot); break;
+    case 0x4B: stage6_kind_4b(slot); break;
+    case 0x4C: break;                           /* the table names a bare return ($B676) */
+    case 0x4D: stage6_kind_4d(slot); break;
+    case 0x4E: stage6_kind_4e(slot); break;
     default: unconverted(slot); break;
     }
 }

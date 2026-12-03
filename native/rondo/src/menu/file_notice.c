@@ -36,7 +36,14 @@
 #define SCRIPT_NOTICE_B 0x0F
 #define EVENT_INTRO 0x08
 #define NO_SLOT 0xFF
-#define FADE_OBJECT 0x10                /* work_d: the fade's steps left; work_e: frames to the next */
+#define FADE_OBJECT 0x10                /* FADE_COUNT: the fade's steps left; FADE_FRAMES_LEFT: frames to the next */
+typedef OBJECT_OWN_VIEW {
+    uint8_t count;
+    uint8_t frames_left;
+} NoticeFade;
+OBJECT_OWN_FITS(NoticeFade);
+#define FADE_COUNT(o) (OBJECT_OWN(NoticeFade, o)->count)
+#define FADE_FRAMES_LEFT(o) (OBJECT_OWN(NoticeFade, o)->frames_left)
 #define FADE_STEPS 9
 #define FADE_FRAMES_FIRST 1
 #define FADE_FRAMES 8
@@ -45,8 +52,8 @@
 #define SCRIPT_KIND_SAVE 6              /* the palette effects that keep and put back the 512 colours */
 #define SCRIPT_KIND_RESTORE 7
 #define CLEARED_SLOT_COUNT 12
-#define FIRST_ROW_TILES 0x1100          /* the screen's first row of tiles, blanked */
-#define FIRST_ROW_WORDS 0x10
+#define BLANK_FIRST_TILE 0x110          /* the blank tile (the screen's first row of tiles is this one), cleared */
+#define BLANK_TILE_WORDS 0x10
 #define COLOURS 512
 #define COLOUR_PART_MASK 7
 #define COLOUR_RED_SHIFT 3
@@ -68,7 +75,7 @@ WaitRun file_music_select(void)
     unsigned slot = g.save_slot % MENU_SLOTS;
 
     if (trigger & BUTTON_I) {
-        uint8_t item = g.objects[0].work_d;
+        uint8_t item = CURSOR_VALUE(&g.objects[0]);
 
         if (item == ITEM_MUSIC_PAUSE) {
             g.menu_music_playing = MUSIC_PAUSED;
@@ -124,8 +131,8 @@ void menu_place_marks(void)
 
         object_clear(object);
         g.objects[object].sprite_set = PICTURE_SET_NOTICE;
-        g.objects[object].y_lo = MARK_Y;
-        g.objects[object].x_lo = file_menu_mark_x(i);
+        object_set_y_low(&g.objects[object], MARK_Y);       /* a cleared object: the screens are 0 */
+        object_set_x_low(&g.objects[object], file_menu_mark_x(i));
     }
 }
 
@@ -140,8 +147,8 @@ void menu_place_portraits(void)
 
         object_clear(object);
         g.objects[object].sprite_set = PICTURE_SET_NOTICE;
-        g.objects[object].y_lo = PORTRAIT_Y;
-        g.objects[object].x_lo = file_menu_portrait_x(i);
+        object_set_y_low(&g.objects[object], PORTRAIT_Y);
+        object_set_x_low(&g.objects[object], file_menu_portrait_x(i));
         g.objects[object].frame = (uint8_t)((i + 1) ^ 0x03);
     }
 }
@@ -254,18 +261,18 @@ WaitRun file_leave_step(void)
 
     if (!leaving) {
         menu_cursor_jitter();
-        if (g.stage_field_80 == 0) {
+        if (g.mode_step == 0) {
             list_channels_clear();
             for (unsigned slot = 0; slot < CLEARED_SLOT_COUNT; slot++)
                 script_slot_clear((uint8_t)slot);
             script_slot_start(SCRIPT_SLOT_FADE, SCRIPT_KIND_SAVE, 0);
-            fade->work_d = FADE_STEPS;
-            fade->work_e = FADE_FRAMES_FIRST;
+            FADE_COUNT(fade) = FADE_STEPS;
+            FADE_FRAMES_LEFT(fade) = FADE_FRAMES_FIRST;
             music_fade(CD_FADE);
             menu_step_advance();
             return WAIT_DONE;
         }
-        if (--fade->work_e != 0)
+        if (--FADE_FRAMES_LEFT(fade) != 0)
             return WAIT_DONE;
         {
             uint16_t *kept = effect_saved_colours();
@@ -274,10 +281,10 @@ WaitRun file_leave_step(void)
                 kept[i] = fade_colour(kept[i]);
         }
         script_slot_start(SCRIPT_SLOT_FADE, SCRIPT_KIND_RESTORE, 0);
-        fade->work_e = FADE_FRAMES;
-        if (--fade->work_d != 0)
+        FADE_FRAMES_LEFT(fade) = FADE_FRAMES;
+        if (--FADE_COUNT(fade) != 0)
             return WAIT_DONE;
-        vram_fill(FIRST_ROW_TILES, 0, FIRST_ROW_WORDS);
+        tile_words_fill(BLANK_FIRST_TILE, 0, 0, BLANK_TILE_WORDS);
         leaving = true;
     }
     if (game_reset() == WAIT_ON)

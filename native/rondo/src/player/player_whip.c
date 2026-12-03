@@ -39,8 +39,8 @@ static void whip_spark(unsigned slot)
     spark = slot + 1;
     object_clear(spark);
     g.objects[spark].kind = KIND_SPARK;
-    g.objects[spark].x_lo = (uint8_t)x;
-    g.objects[spark].y_lo = (uint8_t)y;
+    object_set_x_low(&g.objects[spark], (uint8_t)x);
+    object_set_y_low(&g.objects[spark], (uint8_t)y);
     g.objects[spark].frame = SPARK_FRAME;
     g.objects[spark].sprite_set = SPRITE_SET_PLAYER_OBJECTS;
     player_object_animation_set(spark, SPARK_ANIMATION);
@@ -86,7 +86,7 @@ void player_whip_frame(unsigned slot)
     }
     player_object_mark_off(slot);
     player_object_from_player(slot);
-    o->work_d++;                                /* how long it has been out: the charge's count */
+    OUT_COUNT(o)++;                             /* how long it has been out: the charge's count */
     player_object_charge(slot);
     player_object_at_player_place(slot);
     animation = player_table8(PT_WHIP_ANIMATIONS, richter()->state);
@@ -100,12 +100,12 @@ void player_whip_frame(unsigned slot)
         object_clear(slot);
         return;
     }
-    if (o->work_d >= WHIP_CHARGED)
-        o->sprite_attr = (uint8_t)(player_table8(PT_CHARGE_PADS, CHARGE_COLOURS + (uint8_t)(o->work_d - WHIP_CHARGED)) | 0x80);
+    if (OUT_COUNT(o) >= WHIP_CHARGED)
+        o->sprite_attr = (uint8_t)(player_table8(PT_CHARGE_PADS, CHARGE_COLOURS + (uint8_t)(OUT_COUNT(o) - WHIP_CHARGED)) | 0x80);
     player_object_flash(slot);
     whip_strike(slot);
     player_object_hitbox_on(slot);
-    if (o->y_lo < WHIP_TOP)
+    if (object_y_low(o) < WHIP_TOP)
         player_object_mark_on(slot);
 }
 
@@ -145,7 +145,7 @@ void player_claim_kind3_slot(void)
 /*
  * @routine 01BE:2CF RichterKind7End
  * WHAT IT DOES: Kind 7 ends: if a stage object caught it (kind7_caught), that is cleared with the item in hand; else, unless it
- * struck (work_d), a kind 3 companion is made sure of; if it struck, the flag is cleared and a kind 3 companion in slot 1 or 2
+ * struck (KIND7_STRUCK), a kind 3 companion is made sure of; if it struck, the flag is cleared and a kind 3 companion in slot 1 or 2
  * is emptied. Then it is emptied.
  * WAITS: no.
  */
@@ -159,7 +159,7 @@ static void kind7_end(unsigned slot)
         object_clear(slot);
         return;
     }
-    if (g.objects[slot].work_d == 0) {
+    if (KIND7_STRUCK(&g.objects[slot]) == 0) {
         player_claim_kind3_slot();
         object_clear(slot);
         return;
@@ -177,7 +177,7 @@ static void kind7_end(unsigned slot)
  * @routine 01BE:301 RichterKind7Frame
  * WHAT IT DOES: Kind 7, held out by him while he attacks: emptied while he is hurt; ended when his step is not 1; at state 0,
  * once his animation reaches step 5, the frame for his state, sprite set 1, his facing, hitbox on, hit kind $0D, his place,
- * the next state; then the frame and his place each frame, and work_d set the first time an enemy (slot $10 up) with a
+ * the next state; then the frame and his place each frame, and KIND7_STRUCK set the first time an enemy (slot $10 up) with a
  * striking hitbox tested it.
  * WAITS: no.
  */
@@ -208,10 +208,10 @@ void player_kind7_frame(unsigned slot)
         return;
     }
     o->frame = player_object_table8(POT_KIND7_FRAMES, him->state);
-    if (o->work_d == 0) {
+    if (KIND7_STRUCK(o) == 0) {
         hitter = HIT_BY_SLOT(o);
         if (hitter >= SLOT_FIRST_ENEMY && g.objects[hitter].hitbox_on >= STRIKING)
-            o->work_d++;
+            KIND7_STRUCK(o)++;
     }
     player_object_at_player_place(slot);
 }

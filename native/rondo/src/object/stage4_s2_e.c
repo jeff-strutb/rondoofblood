@@ -3,20 +3,37 @@
  * C586 to C828, and the states of kind $33 that stage04_objects_f.c holds at C829 to C933): kinds $30 (emits a kind $31 after a
  * wait), $31 (enters, then bobs) and $33 (loads with its rider, waits for its hit, raises six segments, homes on the player).
  *
- * The kinds' own bytes: work_d the wait's high byte or the bobbing angle (the record's piece_next), work_e the wait's low byte
- * or a count (piece_place), work_j the bounces, work_n an attack power, work_l and work_m a segment's parent and number.
+ * The kinds' own bytes are named by use below (a segment's, kind $35's, SEGMENT_PARENT, SEGMENT_NUMBER and SEGMENT_DELAY, are in
+ * stage4.h; its attack power is HIT_KIND).
  */
 #include "audio/audio.h"
 #include "data/stage4_s2_tables.h"
 #include "math/math.h"
 #include "object/object.h"
 #include "object/stage4_s2.h"
+#include "player/player.h"
 
-#define NEXT(o) ((o)->work_d)
-#define PLACE(o) ((o)->work_e)
-#define FALL_LO(o) ((o)->work_h)
-
-#define PLAYER_SLOT 0u
+/* Kind $30, the emitter: its wait. */
+typedef OBJECT_OWN_VIEW { uint16_t wait; } Emitter;
+OBJECT_OWN_FITS(Emitter);
+static inline uint16_t object_emit_wait(Object *o) { return OBJECT_OWN(Emitter, o)->wait; }
+static inline void object_set_emit_wait(Object *o, uint16_t wait) { OBJECT_OWN(Emitter, o)->wait = wait; }
+/* Kind $31, the part that enters, and kind $33, the rider. */
+typedef OBJECT_OWN_VIEW {
+    uint8_t angle;                      /* the part: the angle whose cosine it bobs on; the rider: the angle it bobs on, then the angle
+                                           it homes along (starts at $F0) */
+    uint8_t wait;                       /* the rider: frames to its end (state 4) */
+    uint8_t unused[OWN_3618 - OWN_3568];
+    uint8_t pulse;                      /* the rider: the angle of the cosine its homing speed pulses on, up by 2 a frame */
+    uint8_t unused2;
+    uint8_t bounces;                    /* the rider: the bounces it has taken, 0 to 3 */
+} Rider;
+OBJECT_OWN_FITS(Rider);
+#define ENTER_ANGLE(o) (OBJECT_OWN(Rider, o)->angle)
+#define RIDER_ANGLE(o) (OBJECT_OWN(Rider, o)->angle)
+#define RIDER_WAIT(o) (OBJECT_OWN(Rider, o)->wait)
+#define RIDER_PULSE(o) (OBJECT_OWN(Rider, o)->pulse)
+#define RIDER_BOUNCES(o) (OBJECT_OWN(Rider, o)->bounces)
 #define EMIT_SLOT_FIRST 0x43u           /* where a numbered emitter looks for a free slot: $43 to $4D */
 #define EMIT_SLOT_END 0x4Eu
 #define FIND_FIRST 0x30u                /* FindFreeSlotFrom30: slots $30 to $3F */
@@ -32,7 +49,7 @@ static void restart_animation(Object *o)
 
 /*
  * @routine 07DD:586 EmitAfterWait07DD
- * WHAT IT DOES: State 0 loads the record with a wait of $40. When the 16-bit wait (work_e low, work_d high) is out, starts a kind $31
+ * WHAT IT DOES: State 0 loads the record with a wait of $40. When the 16-bit wait (object_emit_wait) is out, starts a kind $31
  * object (number 0 in a free slot, others in an empty one of $43 to $4D) and picks the next wait.
  * WAITS: no.
  */
@@ -41,17 +58,15 @@ void stage4_kind_30(unsigned slot)
     Object *o = &g.objects[slot];
     unsigned to;
     int found;
-    uint8_t row, low;
+    uint8_t row;
 
     if (o->state == 0) {
         (void)object_load_record(slot);
-        PLACE(o) = 0x40;
+        object_set_emit_wait(o, (uint16_t)((object_emit_wait(o) & 0xFF00u) | 0x40u));      /* the low byte alone: the high byte stays as loaded */
         return;
     }
-    if ((PLACE(o) | NEXT(o)) != 0) {
-        low = PLACE(o);
-        PLACE(o) = (uint8_t)(low - 1u);
-        NEXT(o) = (uint8_t)(NEXT(o) - (low == 0));
+    if (object_emit_wait(o) != 0) {
+        object_set_emit_wait(o, (uint16_t)(object_emit_wait(o) - 1u));
         return;
     }
     if (o->start_arg != 0) {
@@ -70,8 +85,7 @@ void stage4_kind_30(unsigned slot)
     object_start_at_place(0x31, slot, to);
     g.objects[to].start_arg = o->start_arg;
     row = (uint8_t)((o->start_arg & 0x03u) << 1);
-    PLACE(o) = stage4_emit_wait(row, 0);
-    NEXT(o) = stage4_emit_wait(row, 1);
+    object_set_emit_wait(o, object_word(stage4_emit_wait(row, 1), stage4_emit_wait(row, 0)));
 }
 
 /* ---- kind $31: the part that enters ---- */
@@ -81,17 +95,14 @@ static void place_above_player(Object *o)
 {
     const Object *player = &g.objects[PLAYER_SLOT];
 
-    o->y_lo = (uint8_t)(player->y_lo - 0x10u);
-    o->y_hi = (uint8_t)(player->y_hi - (player->y_lo < 0x10u));
+    object_set_px_y(o, (uint16_t)(object_px_y(player) - 0x10u));
 }
 
 /* @routine 07DD:696 PlaceRightWalkingLeft07DD: at X $0110 with X speed $FEC0, then Y from the player's. */
 static void place_right_walking_left(Object *o)
 {
-    o->x_hi = 0x01;
-    o->x_lo = 0x10;
-    o->vx_hi = 0xFE;
-    o->vx_lo = 0xC0;
+    object_set_px_x(o, 0x0110);
+    o->vx = (int16_t)0xFEC0;
     place_above_player(o);
 }
 
@@ -104,7 +115,7 @@ static bool scroll_short_of_right_end(void)
         return true;
     if (diff == 0)
         return false;
-    return g.scroll_x_lo[0] < 0xE0;
+    return scroll_low(g.scroll_x[0]) < 0xE0;
 }
 
 /*
@@ -124,44 +135,40 @@ static void enter_by_side_or_float(unsigned slot)
         place_right_walking_left(o);
         o->hitbox_on = 0;
         o->sprite_flip = 0x80;
-        o->y_hi = 0;
         base = (uint8_t)((next_random(g.random) & 0x3Fu) + 0x48u);
         offset = (uint8_t)(next_random(g.random) & 0x0Fu);
-        o->y_lo = (uint8_t)(offset + base);
+        object_set_px_y(o, (uint8_t)(offset + base));    /* screen 0, at the height chosen */
         o->loop_flags = 0x20;
         o->hit_reaction = 0;
         return;
     }
-    if (player->x_lo < 0x40) {
+    if (object_x_low(player) < 0x40) {
         place_right_walking_left(o);
         return;
     }
-    if (player->x_lo < 0xC0 && scroll_short_of_right_end() && player->facing_left == 0) {
+    if (object_x_low(player) < 0xC0 && scroll_short_of_right_end() && player->facing_left == 0) {
         place_right_walking_left(o);
         return;
     }
     o->facing_left = 0x01;
-    o->x_hi = 0xFF;
-    o->x_lo = 0xF0;
-    o->vx_hi = 0x01;
-    o->vx_lo = 0x40;
+    object_set_px_x(o, 0xFFF0);
+    o->vx = 0x0140;
     place_above_player(o);
 }
 
 /*
  * @routine 07DD:6BC BobOnCosine07DD
- * WHAT IT DOES: Y speed from the cosine of work_d, magnitude 1.0; moves, and advances the angle by 2.
+ * WHAT IT DOES: Y speed from the cosine of ENTER_ANGLE, magnitude 1.0; moves, and advances the angle by 2.
  * WAITS: no.
  */
 static void bob_on_cosine(unsigned slot)
 {
     Object *o = &g.objects[slot];
-    uint32_t product = scale_by_cosine(NEXT(o), 0x0100);
+    uint32_t product = scale_by_cosine(ENTER_ANGLE(o), 0x0100);
 
-    o->vy_hi = (uint8_t)(product >> 16);
-    o->vy_lo = (uint8_t)(product >> 8);
+    o->vy = (int16_t)(uint16_t)(product >> 8);
     object_apply_velocity(slot);
-    NEXT(o) = (uint8_t)(NEXT(o) + 2u);
+    ENTER_ANGLE(o) = (uint8_t)(ENTER_ANGLE(o) + 2u);
 }
 
 /*
@@ -184,22 +191,21 @@ void stage4_kind_31(unsigned slot)
 
 /*
  * @routine 07DD:7FF BobSlowlyOnCosine07DD
- * WHAT IT DOES: Y speed from the cosine of work_d at $20, moves down it and advances the angle by 2; each turn resets Y to $CE.
+ * WHAT IT DOES: Y speed from the cosine of RIDER_ANGLE at $20, moves down it and advances the angle by 2; each turn resets Y to $CE.
  * WAITS: no.
  */
 static void bob_slowly_on_cosine(unsigned slot)
 {
     Object *o = &g.objects[slot];
-    uint32_t product = scale_by_cosine(NEXT(o), 0x0020);
-    unsigned angle = NEXT(o);
+    uint32_t product = scale_by_cosine(RIDER_ANGLE(o), 0x0020);
+    unsigned angle = RIDER_ANGLE(o);
 
-    o->vy_lo = (uint8_t)(product >> 8);
-    o->vy_hi = (uint8_t)(product >> 16);
+    o->vy = (int16_t)(uint16_t)(product >> 8);
     object_apply_velocity_y(slot);
-    NEXT(o) = (uint8_t)(angle + 2u);
+    RIDER_ANGLE(o) = (uint8_t)(angle + 2u);
     if (angle + 2u <= 0xFFu)
         return;
-    o->y_lo = 0xCE;
+    object_set_y_low(o, 0xCE);
 }
 
 /*
@@ -219,7 +225,7 @@ static void break_chain_on_hit(unsigned slot)
     for (unsigned i = 0; i < 6; i++) {
         Object *link = &g.objects[slot + 2u + i];
 
-        link->work_n = stage4_chain_power((uint8_t)i);
+        HIT_KIND(link) = stage4_chain_power((uint8_t)i);
         link->hitbox_on = 0;
         link->pace = (uint8_t)(link->pace & 0x87);
     }
@@ -239,7 +245,7 @@ static void load_with_rider(unsigned slot)
     Object *o = &g.objects[slot];
 
     (void)object_load_record(slot);
-    PLACE(o) = 0x60;
+    RIDER_WAIT(o) = 0x60;
     object_clear(slot + 1u);
     object_start_at_place(0x34, slot, slot + 1u);
     if ((o->start_arg & 0x80u) == 0)
@@ -261,10 +267,10 @@ static void follow_carrier(unsigned slot)
 
     if (o->start_arg & 0x80u)
         return;
-    if ((o->x_hi | o->y_hi) != 0)
+    if ((object_px_x(o) | object_px_y(o)) >= 0x100)
         return;
     object_copy_place(o->start_arg, slot);
-    o->vy_hi = 0x04;
+    object_set_vy_high(o, 0x04);
     object_apply_velocity_y(slot);
 }
 
@@ -277,7 +283,7 @@ static void advance_when_rider_hit(unsigned slot)
 {
     Object *o = &g.objects[slot];
 
-    if (o->x_hi != 0)
+    if (object_px_x(o) >= 0x100)
         return;
     follow_carrier(slot);
     if (g.objects[o->start_arg].hit_taken == 0)
@@ -303,16 +309,16 @@ static void raise_six_segments(unsigned slot)
         return;
     restart_animation(o);
     o->state++;
-    NEXT(o) = 0xF0;
+    RIDER_ANGLE(o) = 0xF0;
     o->hitbox_on = 0x02;
     o->health = 0x03;
     for (unsigned segment = slot + 2u; segment < slot + 8u; segment++) {
         object_clear(segment);
         object_start_at_place(0x35, slot, segment);
-        g.objects[segment].work_l = (uint8_t)slot;
-        NEXT(&g.objects[segment]) = wait;
+        SEGMENT_PARENT(&g.objects[segment]) = (uint8_t)slot;
+        SEGMENT_DELAY(&g.objects[segment]) = wait;
         wait = (uint8_t)(wait + 0x08u);
-        g.objects[segment].work_m = number++;
+        SEGMENT_NUMBER(&g.objects[segment]) = number++;
     }
 }
 
@@ -329,23 +335,17 @@ static void homing_on_player(unsigned slot)
     uint32_t pulse;
     AngleVelocity velocity;
     uint8_t aim;
-    unsigned low;
     uint16_t speed;
 
     (void)object_step_frames(slot, stage4_homing_list());
-    aim = angle_between_offset((uint16_t)(o->x_hi << 8 | o->x_lo), (uint16_t)(o->y_hi << 8 | o->y_lo),
-                               (uint16_t)(player->x_hi << 8 | player->x_lo), (uint16_t)(player->y_hi << 8 | player->y_lo),
-                               0x0000, 0xFFE0);
-    NEXT(o) = turn_angle_toward(NEXT(o), aim, 0x01);
-    pulse = scale_by_cosine(FALL_LO(o), 0x00C0);
-    FALL_LO(o) = (uint8_t)(FALL_LO(o) + 2u);
-    low = (unsigned)((pulse >> 8) & 0xFFu) + 0x40u;
-    speed = (uint16_t)((((pulse >> 16) & 0xFFu) + 1u + (low > 0xFFu)) << 8 | (low & 0xFFu));
-    velocity = velocity_from_angle(NEXT(o), speed);
-    o->vx_hi = (uint8_t)(velocity.x >> 8);
-    o->vx_lo = (uint8_t)velocity.x;
-    o->vy_hi = (uint8_t)(velocity.y >> 8);
-    o->vy_lo = (uint8_t)velocity.y;
+    aim = angle_between_offset(object_px_x(o), object_px_y(o), object_px_x(player), object_px_y(player), 0x0000, 0xFFE0);
+    RIDER_ANGLE(o) = turn_angle_toward(RIDER_ANGLE(o), aim, 0x01);
+    pulse = scale_by_cosine(RIDER_PULSE(o), 0x00C0);
+    RIDER_PULSE(o) = (uint8_t)(RIDER_PULSE(o) + 2u);
+    speed = (uint16_t)((pulse >> 8) + 0x0140u);     /* $0140 and the pulse's product's two middle bytes */
+    velocity = velocity_from_angle(RIDER_ANGLE(o), speed);
+    o->vx = (int16_t)velocity.x;
+    o->vy = (int16_t)velocity.y;
     object_apply_velocity(slot);
 }
 
@@ -360,13 +360,12 @@ static void stop_at_place_of_rider(unsigned slot)
     Object *o = &g.objects[slot];
     uint8_t arg;
 
-    if (o->x_hi != 0)
+    if (object_px_x(o) >= 0x100)
         return;
     arg = (uint8_t)(g.objects[(uint8_t)(o->substate << 1)].start_arg & 0x7Fu);
-    if (o->x_lo >= stage4_rider_place(arg))
+    if (object_x_low(o) >= stage4_rider_place(arg))
         return;
-    o->vx_hi = 0x00;
-    o->vx_lo = 0x20;
+    o->vx = 0x0020;
     o->substate++;
 }
 
@@ -382,17 +381,16 @@ static void bounce_to_rest(unsigned slot)
 
     object_apply_gravity(slot);
     object_apply_velocity(slot);
-    if (o->y_hi != 0 || o->y_lo < 0xB8)
+    if (object_px_y(o) >= 0x100 || object_y_low(o) < 0xB8)
         return;
-    o->y_lo = 0xB8;
-    if (o->work_j >= 0x03) {
+    object_set_y_low(o, 0xB8);
+    if (RIDER_BOUNCES(o) >= 0x03) {
         o->state = 0x02;                        /* @routine 07DD:7DD StartState2_07DD */
         return;
     }
-    speed = stage4_bounce_speed((uint8_t)(o->work_j << 1));
-    o->vy_lo = (uint8_t)speed;
-    o->vy_hi = (uint8_t)(speed >> 8);
-    o->work_j++;
+    speed = stage4_bounce_speed((uint8_t)(RIDER_BOUNCES(o) << 1));
+    o->vy = (int16_t)speed;
+    RIDER_BOUNCES(o)++;
 }
 
 /*
@@ -408,8 +406,7 @@ static void drift_away_when_far(unsigned slot)
         o->state = 0x02;
         return;
     }
-    o->vx_hi = 0xFF;
-    o->vx_lo = 0xC0;
+    o->vx = (int16_t)0xFFC0;
     object_apply_velocity_x(slot);
     bob_slowly_on_cosine(slot);
 }
@@ -448,7 +445,7 @@ void stage4_kind_33(unsigned slot)
     case 2: raise_six_segments(slot); break;
     case 3: homing_on_player(slot); break;
     case 4:
-        if (--PLACE(o) == 0)
+        if (--RIDER_WAIT(o) == 0)
             object_clear(slot);
         break;
     case 5: by_substate(slot); break;

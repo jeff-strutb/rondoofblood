@@ -52,38 +52,27 @@ static inline Object *maria(void)
 }
 
 /* ---- her use of the slot's columns that Richter's code does not use ---- */
-#define KNOCK_FORWARD(o) ((o)->work_m)          /* OBJ_KNOCK_FORWARD: 1 when the hit knocks her the way she faces (added to her hurt animations) */
+#define KNOCK_FORWARD(o) (OBJECT_OWN(PlayerOwn, o)->knock_forward)
 
 /* ---- globals her code uses, by their use (state.h names them by address-function) ---- */
 #define JUMP_START_Y g.jump_start_y             /* PlayerJumpStartYLo/Hi: her Y on the map when the jump started */
 #define FEET_ON_MARK g.feet_on_mark             /* PlayerFeetOnMark: 1 when one of her three columns 4 rows below reads bit 2 */
 #define CRASH_KIND g.crash_kind                 /* zCrashKind: her item crash's kind less $0D */
 #define CRASH_PHASE g.crash_phase               /* zCrashPhase */
-#define CRASH_WAIT g.crash_field_d2             /* zFieldD2: cleared when the crash starts; its phases wait on it, its objects set it */
+#define CRASH_WAIT g.crash_meeting              /* zFieldD2: cleared when the crash starts; its phases wait on it, its objects set it */
 #define BURST_COUNT g.hit_slot                  /* zBurstCount: MariaStart9AObjects's use of zHitSlot: $9A objects started */
 #define CLIMB_STEP_BEFORE g.richter_object      /* zClimbStepBefore: MariaClimbMove's use of zRichterObject: the step before the tick */
 
 /* ---- the columns her companions and objects (slots 1 to 15) use for what their kinds keep ---- */
-#define OBJECT_ANIMATION(o) ((o)->work_a)       /* OBJ_ANIMATION: the animation of an object of hers (MariaObjectAnimations) */
+#define OBJECT_ANIMATION(o) ANIMATION(o)       /* OBJ_ANIMATION: the animation of an object of hers (MariaObjectAnimations) */
 #define OBJECT_ANIMATION_AT(o) ((o)->scroll_band) /* OBJ_ANIMATION_AT: its step in the list */
 #define OBJECT_ANIMATION_TIMER(o) ((o)->hurt_timer) /* OBJ_HURT_TIMER: frames left on the step */
-#define OBJECT_FLY_ANGLE(o) ((o)->work_d)       /* items 3 and 8: the angle the velocity is set along */
-#define OBJECT_FLY_SPEED_LO(o) ((o)->work_e)    /* item 3: the speed's low byte for SetVelocityFromAngle */
-#define OBJECT_FLY_SPEED_HI(o) ((o)->work_f)    /* item 3: its high byte */
-#define OBJECT_WALL_TURNS(o) ((o)->work_d)      /* kind 2: the turns left at walls; at 0 it goes to state 4 instead of 3 */
-#define OBJECT_HELD_X_OFFSET(o) ((o)->work_e)   /* kind 12 (item 4's extra): her X less its own while caught above her */
-#define OBJECT_PIECE_NEXT(o) ((o)->work_d)      /* crash kind 0: its next piece's slot less 6 (0 to 8) */
-#define OBJECT_PIECE_PLACE(o) ((o)->work_e)     /* crash kind 0: its next piece's place in MT_CRASH0_PIECE_PLACES (0 to 15) */
-#define OBJECT_SWOOP_SPEED_LO(o) ((o)->work_f)  /* kinds 15 and 16: the speed's low byte for SetVelocityFromAngle */
-#define OBJECT_SWOOP_SPEED_HI(o) ((o)->work_g)  /* kinds 15 and 16: the high byte */
-#define OBJECT_RAIN_COUNT(o) ((o)->work_i)      /* kind 15: the kind 11 pieces it has dropped (its low three bits pick the next place) */
-#define OBJECT_FALL_LO(o) ((o)->work_h)         /* an object's fall: the low byte added to its Y speed each frame (MariaObjectFallCapped) */
-#define OBJECT_FALL_HI(o) ((o)->work_i)         /* the high byte of that acceleration */
-#define OBJECT_ATTACK_POWER(o) ((o)->work_n)    /* an attack object: the hit it gives the object it reports on */
-#define OBJECT_ATTACK_SIDE(o) ((o)->work_p)     /* an attack object: which side its hit report counts, 1 or 2 */
-#define OBJECT_HIT_BY_SLOT(o) ((o)->work_o)     /* a hit object: the slot of the object whose hit test found it */
-#define OBJECT_DISSOLVE_PHASE(o) ((o)->work_k)  /* a dissolving object: the phase 0 to 63 */
-#define OBJECT_DISSOLVE_CLOCK(o) ((o)->work_j)  /* a dissolving object: the count whose low bits say which frames dissolve */
+#define OBJECT_WALL_TURNS(o) (MARIA_OBJECT_OWN(o)->wall_turns)
+#define OBJECT_ATTACK_SLOT(o) (MARIA_OBJECT_OWN(o)->attack_slot)
+#define OBJECT_ATTACK_POWER(o) (object_hit_own(o)->hit_kind)       /* an attack object: the hit it gives the object it reports on */
+#define OBJECT_ATTACK_SIDE(o) (object_hit_own(o)->strike_report)   /* an attack object: which side its hit report counts, 1 or 2 */
+#define OBJECT_DISSOLVE_PHASE(o) (OBJECT_OWN(PlayerOwn, o)->death_progress) /* her dissolve: the phase 0 to 63 */
+#define OBJECT_DISSOLVE_CLOCK(o) (OBJECT_OWN(PlayerOwn, o)->death_count)    /* her dissolve: the count whose low bits say which frames dissolve */
 
 /* ---- wanted from n-object (object/object.h): the declarations player_internal.h makes are Maria's too ---- */
 

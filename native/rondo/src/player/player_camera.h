@@ -47,10 +47,10 @@ void scroll_x_advance(unsigned entry);
 /* wanted (core):
    @routine 0255:067 ClearScrollSpeeds: the eight X speeds and the eight Y speeds, g.speed_x and g.speed_y, to zero. */
 void scroll_speeds_clear(void);
-/* wanted (core): @routine 0255:073 ScrollSpeedsFromBands: each entry's speed this frame (g.speed_x, g.speed_y) is its scroll (g.scroll_x_lo,
-   g.scroll_y_lo) less its band's (g.band_bgx_lo, g.band_bgy_lo), as bytes, all eight entries. */
+/* wanted (core): @routine 0255:073 ScrollSpeedsFromBands: each entry's speed this frame (g.speed_x, g.speed_y) is its scroll's pixel low byte (scroll_low of g.scroll_x,
+   g.scroll_y) less its band's (g.band_x, g.band_y), as bytes, all eight entries. */
 void scroll_speeds_from_bands(void);
-/* wanted (core): @routine 0255:122 ScrollYFromLevelWord: entry 0's scroll Y (g.scroll_y_lo[0], g.scroll_y_hi[0]) takes the level's Y word
+/* wanted (core): @routine 0255:122 ScrollYFromLevelWord: entry 0's scroll Y (g.scroll_y[0]'s pixel, scroll_px) takes the level's Y word
    (g.level_y_word, low byte first). */
 void scroll_y_from_level_word(void);
 

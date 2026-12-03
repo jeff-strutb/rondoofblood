@@ -17,9 +17,9 @@
 #include "player/maria_twins.h"
 #include "system/state.h"
 
-/* Item 4's use of her object's work_d (the record's OBJ_FLASH_FRAMES): the rows of its tiles copied so far (0 to $20). It is
+/* Item 4's use of one of her object's own bytes (the record's OBJ_FLASH_FRAMES): the rows of its tiles copied so far (0 to $20). It is
    cleared when the item is thrown (maria_throw_item) and counts in maria_item4_copy_tiles. */
-#define ITEM4_TILES_DONE(o) ((o)->work_d)
+#define ITEM4_TILES_DONE(o) (MARIA_OBJECT_OWN(o)->item4_tiles_done)
 
 /* ---- the air: the jump, the fall, the landings (maria_air.c) ---- */
 /* @routine 01DE:26A MariaStateJump: states 3, 11 and 12, in the air. */
@@ -48,7 +48,7 @@ void maria_land_on_marked_back(void);
 /* @routine 01DE:36B MariaLedgePose: gives her the hold on a ledge for a pose. */
 void maria_ledge_pose(uint8_t pose);
 /* @routine 01DE:37E MariaLedgeHoldAt: puts her Y at the ledge's, her animation stopped, step 0; returns her facing. */
-uint8_t maria_ledge_hold_at(uint8_t y_lo);
+uint8_t maria_ledge_hold_at(uint8_t y_low);
 /* @routine 01DE:3E2 MariaLedgeFloorBelow: the read $16 below her at her X; its bit 2 (0 or 4). */
 uint8_t maria_ledge_floor_below(void);
 
@@ -121,7 +121,7 @@ void maria_crash_turn(void);
 void maria_crash_phase(void);
 /* @routine 01DD:559 MariaCrashWait: a crash's first phase. */
 void maria_crash_wait(void);
-/* @routine 01DD:56B MariaCrashSignal: a crash's phase that waits on g.crash_field_d2. */
+/* @routine 01DD:56B MariaCrashSignal: a crash's phase that waits on g.crash_meeting. */
 void maria_crash_signal(void);
 /* @routine 01DD:58B MariaCrashRise: a crash's last phase. */
 void maria_crash_rise(void);
@@ -153,10 +153,10 @@ void maria_state_sequence(void);
 void maria_item4_start(void);
 /* @routine 01DF:6EC MariaItem4Landed: item 4 on the ground. */
 void maria_item4_landed(void);
-/* @routine 01DF:6FA MariaItem4CopyTiles: four words of item 4's tiles in video memory; true when all are done. */
+/* @routine 01DF:6FA MariaItem4CopyTiles: four words of item 4's tiles; true when all are done. */
 bool maria_item4_copy_tiles(void);
-/* @routine 01DF:728 MariaCopyVramWord: one video memory word copied from `from` to `to`. */
-void maria_copy_vram_word(uint16_t from, uint16_t to);
+/* @routine 01DF:728 MariaCopyVramWord: one tile word copied: word `from_word` of tile `from_tile` to word `to_word` of `to_tile`. */
+void maria_copy_tile_word(unsigned from_tile, unsigned from_word, unsigned to_tile, unsigned to_word);
 /* @routine 01DF:752 MariaItem4Jump: item 4's jump. */
 void maria_item4_jump(void);
 /* @routine 01DF:75F MariaItem4ToAir: item 4 in the air. */

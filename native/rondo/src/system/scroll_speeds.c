@@ -25,17 +25,16 @@ void scroll_speeds_clear(void)
 void scroll_speeds_from_bands(void)
 {
     for (unsigned entry = 0; entry < SCROLL_ENTRIES; entry++) {
-        g.speed_x[entry] = (uint8_t)(g.scroll_x_lo[entry] - g.band_bgx_lo[entry]);
-        g.speed_y[entry] = (uint8_t)(g.scroll_y_lo[entry] - g.band_bgy_lo[entry]);
+        g.speed_x[entry] = (uint8_t)(scroll_low(g.scroll_x[entry]) - scroll_low(g.band_x[entry]));
+        g.speed_y[entry] = (uint8_t)(scroll_low(g.scroll_y[entry]) - scroll_low(g.band_y[entry]));
     }
 }
 
 /*
  * @routine 0255:122 ScrollYFromLevelWord
- * WHAT IT DOES: Takes the level's own scroll Y word as the scroll Y the game wants: entry 0's, low byte then high.
+ * WHAT IT DOES: Takes the level's own scroll Y word as the scroll Y the game wants: entry 0's pixel (its fraction stays).
  */
 void scroll_y_from_level_word(void)
 {
-    g.scroll_y_lo[0] = (uint8_t)g.level_y_word;
-    g.scroll_y_hi[0] = (uint8_t)(g.level_y_word >> 8);
+    g.scroll_y[0] = scroll_with_px(g.scroll_y[0], g.level_y_word);
 }

@@ -13,12 +13,87 @@
 #include <stdint.h>
 
 #include "data/object_tables.h"
+#include "object/object_own.h"
 #include "system/state.h"
 #include "system/wait.h"
 
 #define OBJECT_FIRST_ENEMY 0x10u        /* the first slot the loop runs and the first ClearEnemySlots empties */
 #define OBJECT_END_ENEMY 0x54u          /* one past the last slot ClearEnemySlots empties */
 #define OBJECT_END 0x58u                /* one past the last slot the loop runs (OBJECT_SLOTS) */
+
+/* The whole pixel of an object's position (16 bits: the position's bits 8 to 23), and setting it with the fraction kept. */
+static inline uint16_t object_px_x(const Object *o) { return (uint16_t)(o->x >> 8); }
+static inline uint16_t object_px_y(const Object *o) { return (uint16_t)(o->y >> 8); }
+static inline void object_set_px_x(Object *o, uint16_t pixel) { o->x = (uint32_t)pixel << 8 | (o->x & 0xFFu); }
+static inline void object_set_px_y(Object *o, uint16_t pixel) { o->y = (uint32_t)pixel << 8 | (o->y & 0xFFu); }
+
+/* The bytes of an object's pixel, as the original's routines read and write them: the low byte alone (a write of it leaves
+   the screen it lies on, the pixel's high byte, as it was: no carry or borrow reaches it). object_px_x and object_px_y give the
+   whole pixel. */
+static inline uint8_t object_x_low(const Object *o) { return (uint8_t)(o->x >> 8); }
+static inline uint8_t object_y_low(const Object *o) { return (uint8_t)(o->y >> 8); }
+static inline uint8_t object_x_screen(const Object *o) { return (uint8_t)(o->x >> 16); }
+static inline uint8_t object_y_screen(const Object *o) { return (uint8_t)(o->y >> 16); }
+static inline void object_set_x_low(Object *o, uint8_t low) { o->x = (o->x & ~0xFF00u) | (uint32_t)low << 8; }
+static inline void object_set_y_low(Object *o, uint8_t low) { o->y = (o->y & ~0xFF00u) | (uint32_t)low << 8; }
+
+/* Writes the high byte of an object's speed (8.8) alone, as the original does: the fraction stays. */
+static inline void object_set_vx_high(Object *o, uint8_t high) { o->vx = (int16_t)((uint16_t)(o->vx & 0xFF) | (uint16_t)high << 8); }
+static inline void object_set_vy_high(Object *o, uint8_t high) { o->vy = (int16_t)((uint16_t)(o->vy & 0xFF) | (uint16_t)high << 8); }
+
+/* Writes the low byte of an object's speed (the fraction) alone: the high byte (the whole part) stays. */
+static inline void object_set_vx_low(Object *o, uint8_t low) { o->vx = (int16_t)((uint16_t)(o->vx & ~0xFF) | low); }
+static inline void object_set_vy_low(Object *o, uint8_t low) { o->vy = (int16_t)((uint16_t)(o->vy & ~0xFF) | low); }
+
+/* An object's pixel low byte moved by `delta` alone, as the original's byte INC and DEC did: it wraps with no carry or borrow into
+   the screen byte. */
+static inline void object_add_x_low(Object *o, int delta) { object_set_x_low(o, (uint8_t)(object_x_low(o) + delta)); }
+static inline void object_add_y_low(Object *o, int delta) { object_set_y_low(o, (uint8_t)(object_y_low(o) + delta)); }
+
+/* Writes the screen of an object's X, the pixel's high byte, alone: the low byte and the fraction stay. */
+static inline void object_set_x_screen(Object *o, uint8_t screen) { o->x = (o->x & ~0xFF0000u) | (uint32_t)screen << 16; }
+
+/*
+ * @routine 093D:016 HalveVelocity093D
+ * WHAT IT DOES: Halves both speeds, keeping their signs (stage 4's walkers and stage 5's kinds both do it).
+ */
+static inline void object_halve_velocity(Object *o)
+{
+    o->vx = (int16_t)(o->vx >> 1);
+    o->vy = (int16_t)(o->vy >> 1);
+}
+
+/* A 16-bit value from two table bytes, high and low (the tables of the kinds give speeds, places and counts so), and from a table's
+   two bytes, low first. */
+static inline uint16_t object_word(uint8_t high, uint8_t low) { return (uint16_t)(high << 8 | low); }
+static inline uint16_t object_table_word(const uint8_t *p) { return (uint16_t)(p[0] | p[1] << 8); }
+
+/* An object's Y speed pulled down by `pull` (8.8): at `top` pixels a frame or more going down, the fraction is dropped. */
+static inline void object_pull_down(Object *o, uint16_t pull, int top)
+{
+    o->vy = (int16_t)(o->vy + pull);
+    if (o->vy >= top * 0x100)
+        o->vy = (int16_t)(o->vy & ~0xFF);
+}
+
+/* The hit tests' places in an object's own state, which they write whatever the kind (the original's columns $3828, $3880 and
+   $38D8): on an object that hits (the player's attacks, the enemies' shots), the kind of hit it gives (from 1; 0 none); on the
+   object hit, the slot of the object whose hit test found it; on an attack object, the side its hit report counts (1 or 2), which
+   the stage's hit handler then turns into what it made of the strike (1 hit, 2 deflected). A kind that keeps its own state there
+   shares those places with them. */
+typedef OBJECT_OWN_VIEW {
+    uint8_t unused[OWN_3828];
+    uint8_t hit_kind;
+    uint8_t hit_by_slot;
+    uint8_t strike_report;
+} ObjectHitOwn;
+OBJECT_OWN_FITS(ObjectHitOwn);
+static inline ObjectHitOwn *object_hit_own(Object *o) { return OBJECT_OWN(ObjectHitOwn, o); }
+
+/* The fields by their use. */
+#define ANIMATION(o) ((o)->animation)
+#define HIT_KIND(o) (object_hit_own(o)->hit_kind)
+#define HIT_BY_SLOT(o) (object_hit_own(o)->hit_by_slot)
 
 /* What stepping an object's animation list did (StepObjectFrames). */
 typedef enum FrameStep { FRAME_HELD, FRAME_CHANGED, FRAME_LIST_ENDED } FrameStep;
@@ -120,6 +195,9 @@ uint8_t object_probe_terrain(uint8_t request, unsigned slot, uint8_t height, Pro
 unsigned object_move_and_land(unsigned slot, uint8_t height);
 /* @routine 0047:367 StopOnLanding, 0047:375 StopOnLandingNoMove (move false), 0047:3AB StopOnLandingFrontColumn: bit 0 landed, bit 1 walled. */
 unsigned object_stop_on_landing(unsigned slot, uint8_t height, bool move, bool front_column_only);
+/* @routine 0A9A:33A BounceAtWalls (stage 6's and stage 8's overlays): moves along X and turns round at a ledge or a wall; `height`
+   is the probe's height. True when it turned. (object/stage6_b_chain.c) */
+bool object_bounce_at_walls(unsigned slot, uint8_t height);
 
 /* ---- sensing the player (sense.c) ---- */
 #define OBJECT_FAR_AWAY 0xFFu           /* the distance when either object is outside the first 256 pixels */
@@ -144,7 +222,7 @@ typedef struct HitSpot {
     uint8_t x_low, y_low;
 } HitSpot;
 /* A hit handler: `object` was hit by the slot `hit` (of the other side). The handlers the stages' tables name by the
-   hit's kind (the hitting slot's work_n, from 1). */
+   hit's kind (the hitting slot's HIT_KIND, from 1). */
 typedef void (*HitHandler)(unsigned object, unsigned hit, const HitSpot *spot);
 /* @routine 024F:543 HitStoreHandler, 024F:568 HitReportHandler: the two handlers every stage's table has. */
 void hit_store_handler(unsigned object, unsigned hit, const HitSpot *spot);

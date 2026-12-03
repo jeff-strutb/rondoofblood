@@ -25,8 +25,8 @@ static uint8_t faced_offset(const Object *o)
  * @routine 024F:413 ComputeHitboxPositions
  * @routine 05BF:725 ComputeHitboxPositionsLong
  * WHAT IT DOES: Works out where the hitbox centre of each of the first sixteen objects lies: its position plus the
- * hitbox's offset, the X offset turned round when the object faces left. The low bytes go to hitbox_pos.x_lo and y_lo;
- * hitbox_pos.hi gets the X high byte plus the sign of the X offset and the carry, ORed with the same for Y. An object
+ * hitbox's offset, the X offset turned round when the object faces left. The sums go to hitbox_pos.x and y
+ * whole (16 bits, wrapping; the original's high byte is the OR of both sums' high bytes). An object
  * without a hitbox is passed over and its entry left as it was.
  * WAITS: no.
  */
@@ -34,38 +34,32 @@ void hitboxes_compute(void)
 {
     for (unsigned slot = 0; slot < HITBOX_SLOTS; slot++) {
         const Object *o = &g.objects[slot];
-        unsigned sum;
-        uint8_t offset, sign, high;
+        uint16_t x, y;
 
         if (o->hitbox_on == 0)
             continue;
-        offset = faced_offset(o);
-        sign = (offset & 0x80) ? 0xFFu : 0;
-        sum = (unsigned)offset + o->x_lo;
-        g.hitbox_pos.x_lo[slot] = (uint8_t)sum;
-        high = (uint8_t)(o->x_hi + sign + (sum >> 8));
-        sign = (o->hitbox_dy & 0x80) ? 0xFFu : 0;
-        sum = (unsigned)o->y_lo + o->hitbox_dy;
-        g.hitbox_pos.y_lo[slot] = (uint8_t)sum;
-        g.hitbox_pos.hi[slot] = (uint8_t)((uint8_t)(o->y_hi + sign + (sum >> 8)) | high);
+        x = (uint16_t)(object_px_x(o) + (int8_t)faced_offset(o));
+        y = (uint16_t)(object_px_y(o) + (int8_t)o->hitbox_dy);
+        g.hitbox_pos.x[slot] = x;
+        g.hitbox_pos.y[slot] = y;
     }
 }
 
 /*
  * @routine 024F:543 HitStoreHandler
  * @routine 05C0:055 HitStoreHandlerLong
- * WHAT IT DOES: What a hit does for the kinds that take the hit's value: the hit slot's value (its work_n) goes into the
+ * WHAT IT DOES: What a hit does for the kinds that take the hit's value: the hit slot's value (its HIT_KIND) goes into the
  * object's hit-taken byte, and when the player's hit-taken byte was empty it is given the object's own two stored bytes
- * (work_c as its hit-taken, work_b as its health).
+ * (the record's first byte as its hit-taken, its second as its health).
  * WAITS: no.
  */
 void hit_store_handler(unsigned object, unsigned hit, const HitSpot *spot)
 {
     (void)spot;
-    g.objects[object].hit_taken = g.objects[hit].work_n;
+    g.objects[object].hit_taken = HIT_KIND(&g.objects[hit]);
     if (g.objects[0].hit_taken == 0) {
-        g.objects[0].hit_taken = g.objects[object].work_c;
-        g.objects[0].health = g.objects[object].work_b;
+        g.objects[0].hit_taken = g.objects[object].touch_hit;
+        g.objects[0].health = g.objects[object].touch_value;
     }
 }
 
@@ -82,9 +76,9 @@ void hit_report_handler(unsigned object, unsigned hit, const HitSpot *spot)
 {
     g.stage_hit_report[0] = spot->x_low;
     g.stage_hit_report[1] = spot->y_low;
-    g.stage_hit_report[2] = g.hitbox_pos.x_lo[3];
-    g.stage_hit_report[3] = g.hitbox_pos.y_lo[3];
-    g.objects[object].hit_taken = g.objects[hit].work_n;
+    g.stage_hit_report[2] = (uint8_t)g.hitbox_pos.x[3];
+    g.stage_hit_report[3] = (uint8_t)g.hitbox_pos.y[3];
+    g.objects[object].hit_taken = HIT_KIND(&g.objects[hit]);
 }
 
 /* |a - b| as the byte the original compares (a borrow takes the two's complement of the difference). */
@@ -99,7 +93,7 @@ static uint8_t byte_distance(uint8_t a, uint8_t b)
  * @routine 18CF:778 HitTestObjectLongB
  * WHAT IT DOES: Tests the object's hitbox against the hitboxes of the other side's sixteen slots (an object with bit 7 of
  * hitbox_on tests the first only, the rest the last down to the first) and, on the first overlap, records the object in
- * the slot's work_o and the slot in g.hit_slot, and runs the handler the hit's kind (the slot's work_n, from 1) names.
+ * the slot's HIT_BY_SLOT and the slot in g.hit_slot, and runs the handler the hit's kind (the slot's HIT_KIND, from 1) names.
  * The hitbox is placed by its offsets (the X offset turned round when it faces left) and must lie on the first screen;
  * a slot is tested when its hitbox is on and lies on the first screen too; two hitboxes overlap when each axis's distance is
  * under the sum of the half sizes (the sums are bytes).
@@ -109,43 +103,40 @@ void hit_test_object(unsigned slot, HitHandler (*handler_of)(uint8_t kind))
 {
     Object *o = &g.objects[slot];
     HitSpot spot;
-    unsigned sum;
-    uint8_t offset, sign, kind;
+    uint16_t x, y;
+    uint8_t kind;
     int other;
 
     o->hit_taken = 0;
     if (o->hitbox_on == 0 || (o->hitbox_half_w | o->hitbox_half_h) == 0)
         return;
-    offset = faced_offset(o);
-    sign = (offset & 0x80) ? 0xFFu : 0;
-    sum = (unsigned)offset + o->x_lo;
-    spot.x_low = (uint8_t)sum;
-    if ((uint8_t)(o->x_hi + sign + (sum >> 8)) != 0)
+    x = (uint16_t)(object_px_x(o) + (int8_t)faced_offset(o));
+    spot.x_low = (uint8_t)x;
+    if (x >= 0x100)
         return;
-    sign = (o->hitbox_dy & 0x80) ? 0xFFu : 0;
-    sum = (unsigned)o->hitbox_dy + o->y_lo;
-    spot.y_low = (uint8_t)sum;
-    if ((uint8_t)(o->y_hi + sign + (sum >> 8)) != 0)
+    y = (uint16_t)(object_px_y(o) + (int8_t)o->hitbox_dy);
+    spot.y_low = (uint8_t)y;
+    if (y >= 0x100)
         return;
     for (other = (o->hitbox_on & HITBOX_FIRST_SIDE_BIT) ? 0 : (int)OTHER_SIDE_LAST_SLOT; other >= 0; other--) {
         const Object *t = &g.objects[other];
         uint8_t wide, tall;
 
-        if (t->hitbox_on == 0 || g.hitbox_pos.hi[other] != 0)
+        if (t->hitbox_on == 0 || (g.hitbox_pos.x[other] | g.hitbox_pos.y[other]) >= 0x100)
             continue;
         wide = (uint8_t)(o->hitbox_half_w + t->hitbox_half_w);
         tall = (uint8_t)(o->hitbox_half_h + t->hitbox_half_h);
-        if (byte_distance(spot.x_low, g.hitbox_pos.x_lo[other]) >= wide)
+        if (byte_distance(spot.x_low, (uint8_t)g.hitbox_pos.x[other]) >= wide)
             continue;
-        if (byte_distance(spot.y_low, g.hitbox_pos.y_lo[other]) >= tall)
+        if (byte_distance(spot.y_low, (uint8_t)g.hitbox_pos.y[other]) >= tall)
             continue;
         break;
     }
     if (other < 0)
         return;
-    g.objects[other].work_o = (uint8_t)slot;
+    HIT_BY_SLOT(&g.objects[other]) = (uint8_t)slot;
     g.hit_slot = (uint8_t)other;
-    kind = g.objects[other].work_n;
+    kind = HIT_KIND(&g.objects[other]);
     if (kind != 0) {
         HitHandler handler = handler_of(kind);
 
@@ -182,12 +173,13 @@ void hit_test_all(HitHandler (*handler_of)(uint8_t kind))
  */
 void object_sound_if_on_first_screen(uint8_t command, unsigned slot)
 {
-    if ((uint8_t)(g.objects[slot].x_hi | g.objects[slot].y_hi) == 0)
+    if ((object_px_x(&g.objects[slot]) | object_px_y(&g.objects[slot])) < 0x100u)
         sound_play(command);
 }
 
 /*
  * @routine 0259:2A3 ScoreForKind
+ * @routine 0BF9:2A3 ScoreForKind0BF9 (stage 7's copy: the same code, its table from the overlay's places)
  * WHAT IT DOES: When the player's attack flags have bit 0 clear, adds the score the overlay's table gives for the
  * object's kind (less $20; two bytes of BCD) to the score; when that crosses the mark the score watches for, the player
  * gets an extra life.
@@ -203,6 +195,8 @@ static void score_for_kind(unsigned slot, ObjectOverlay overlay)
 
 /*
  * @routine 0259:2C5 DropItemWhenHitF
+ * @routine 0A99:2C5 DropItemWhenHitH (stage 6's copy: the same code, its tables at $AC44 and $AC4C)
+ * @routine 0BF9:2C5 DropItemWhenHitC (stage 7's copy: the same code, its tables at $AC08 and $AC10)
  * WHAT IT DOES: When the object has taken a hit of 5 or more and its hit-reaction bits 2 to 4 are not zero, may drop an
  * item: a random number under the limit the overlay's table gives for those bits less one picks the chance; the item
  * comes from the overlay's table, indexed by the player-distance sum's low nibble plus those bits less one times 16; it
@@ -231,6 +225,8 @@ static void drop_item_when_hit(unsigned slot, ObjectOverlay overlay)
 
 /*
  * @routine 0259:2FE PlayHitSoundA
+ * @routine 0A99:2FE PlayHitSoundM (stage 6's copy: the same code, its table at $AC7C)
+ * @routine 0BF9:2FE PlayHitSoundF (stage 7's copy: the same code, its table at $AC40)
  * WHAT IT DOES: Plays the sound that bits 5 to 7 of the object's hit-reaction ask for, when they are not zero and the
  * object is on the first screen: the overlay's table of sounds, indexed by those bits less one.
  * WAITS: no.
@@ -282,7 +278,7 @@ void object_hit(unsigned slot, ObjectOverlay overlay)
             return;
         if (o->hit_taken == 0)
             return;
-        damage = hit_damage(overlay, o->work_a, o->hit_taken);
+        damage = hit_damage(overlay, o->damage_row, o->hit_taken);
         if (damage == 0)
             return;
         o->invuln_timer = hit_invulnerable_frames(overlay, o->hit_taken);

@@ -23,20 +23,11 @@ enum {
     KIND_DRIFT = 0x0B,
     SCENE_SPRITES = 3,                  /* the sprite set the scene's pictures use */
     DEBRIS_FIRST = 0x1E,                /* the debris fills the objects from here down to 4 */
-    MIRROR_FROM = 0x1170,               /* the block of video memory a mirror turns round, and where it goes */
-    MIRROR_TO = 0x2CE0,
+    MIRROR_FROM_TILE = 0x117,           /* the block of tiles a mirror turns round, and where it goes */
+    MIRROR_TO_TILE = 0x2CE,
     MIRROR_WORDS = 0x70 + 27 * 256,
     SCROLL_LAYER = 0
 };
-
-/* The scroll bytes of the scene's layer 0, as the handlers move them. */
-#define SCROLL_X_LO g.scroll_x_lo[SCROLL_LAYER]
-#define SCROLL_X_HI g.scroll_x_hi[SCROLL_LAYER]
-#define SCROLL_Y_LO g.scroll_y_lo[SCROLL_LAYER]
-#define SCROLL_Y_HI g.scroll_y_hi[SCROLL_LAYER]
-
-/* The byte an object keeps its frame count in (the record names it the life timer). */
-#define TIMER(o) ((o)->work_d)
 
 /*
  * @routine 00C2:1B0 PlayFrameListOnce
@@ -63,12 +54,12 @@ static void slide_for_count(unsigned object)
     Object *o = &g.objects[object];
 
     if (o->state == 0) {
-        o->vx_hi = menu_slide_speed(0, o->start_arg);
-        o->vy_hi = menu_slide_speed(1, o->start_arg);
+        object_set_vx_high(o, menu_slide_speed(0, o->start_arg));
+        object_set_vy_high(o, menu_slide_speed(1, o->start_arg));
         o->state++;
     } else if (o->state == 1) {
         object_apply_velocity(object);
-        if (--TIMER(o) == 0)
+        if (--SCENE_TIMER(o) == 0)
             o->state++;
     }
 }
@@ -120,7 +111,7 @@ static void animate_and_cue_nine(unsigned object, unsigned list)
         o->sprite_set = SCENE_SPRITES;
         o->state++;
     }
-    if ((SCROLL_X_HI | SCROLL_Y_HI | SCROLL_Y_LO) != 0)
+    if ((scroll_high(g.scroll_x[SCROLL_LAYER]) | scroll_high(g.scroll_y[SCROLL_LAYER]) | scroll_low(g.scroll_y[SCROLL_LAYER])) != 0)
         return;
     cue_when_changed(object, object_frame_list(object, list), 9, true);
 }
@@ -139,14 +130,14 @@ static void kind_19(unsigned object)
 
     if (o->state == 0)
         o->state++;
-    TIMER(o)++;
-    SCROLL_X_HI = (TIMER(o) & 0x7F) >= 0x78 ? 1 : 0;
+    SCENE_TIMER(o)++;
+    g.scroll_x[SCROLL_LAYER] = scroll_with_high(g.scroll_x[SCROLL_LAYER], (SCENE_TIMER(o) & 0x7F) >= 0x78 ? 1 : 0);
 }
 
 /*
  * @routine 00C2:286 MirrorVramBlock
- * WHAT IT DOES: Kind 4: on its second frame mirrors a block of video memory left to right: each word of 7,024 words
- * from word $1170 has the bits of its low byte reversed and is written to $2CE0 on; then the object is cleared.
+ * WHAT IT DOES: Kind 4: on its second frame mirrors a block of tiles left to right: each word of 7,024 words
+ * from tile $117 has the bits of its low byte reversed and is written from tile $2CE on; then the object is cleared.
  */
 static void kind_4(unsigned object)
 {
@@ -159,14 +150,14 @@ static void kind_4(unsigned object)
         return;
     }
     for (i = 0; i < MIRROR_WORDS; i++) {
-        uint16_t word = vram_read(MIRROR_FROM + i);
+        uint16_t word = tile_word(MIRROR_FROM_TILE, i);
         uint8_t reversed = 0;
 
         for (bit = 0; bit < 8; bit++)
             reversed |= (uint8_t)(((word >> bit) & 1) << (7 - bit));
         mirrored[i] = (uint16_t)((word & 0xFF00) | reversed);
     }
-    vram_write(MIRROR_TO, mirrored, MIRROR_WORDS);
+    tile_words_put(MIRROR_TO_TILE, 0, mirrored, MIRROR_WORDS);
     object_clear(object);
 }
 
@@ -182,12 +173,14 @@ static void kind_5(unsigned object)
     if (o->state == 0) {
         o->state++;
     } else if (o->state == 1) {
-        if (++SCROLL_X_LO != 0)
+        g.scroll_x[SCROLL_LAYER] = scroll_with_low(g.scroll_x[SCROLL_LAYER], (uint8_t)(scroll_low(g.scroll_x[SCROLL_LAYER]) + 1));
+        if (scroll_low(g.scroll_x[SCROLL_LAYER]) != 0)
             return;
-        SCROLL_Y_HI++;
+        g.scroll_y[SCROLL_LAYER] = scroll_with_high(g.scroll_y[SCROLL_LAYER], (uint8_t)(scroll_high(g.scroll_y[SCROLL_LAYER]) + 1));
         o->state++;
     } else if (o->state == 2) {
-        if (++SCROLL_X_LO == 0x80)
+        g.scroll_x[SCROLL_LAYER] = scroll_with_low(g.scroll_x[SCROLL_LAYER], (uint8_t)(scroll_low(g.scroll_x[SCROLL_LAYER]) + 1));
+        if (scroll_low(g.scroll_x[SCROLL_LAYER]) == 0x80)
             o->state++;
     }
 }
@@ -205,32 +198,30 @@ static void kind_6(unsigned object)
 
     if (o->state == 0) {
         o->state++;
-        o->vy_hi = 2;
-        SCROLL_Y_LO = 0xFF;
+        object_set_vy_high(o, 2);
+        g.scroll_y[SCROLL_LAYER] = scroll_with_low(g.scroll_y[SCROLL_LAYER], 0xFF);
     } else if (o->state == 1) {
-        unsigned speed = (unsigned)(o->vy_hi << 8 | o->vy_lo) + 0x40;
         unsigned borrow, take;
 
-        o->vy_lo = (uint8_t)speed;
-        o->vy_hi = (uint8_t)(speed >> 8);
-        borrow = o->y_frac < o->vy_lo;
-        o->y_frac = (uint8_t)(o->y_frac - o->vy_lo);
-        take = (unsigned)o->vy_hi + borrow;
-        if (SCROLL_Y_LO >= take) {
-            SCROLL_Y_LO = (uint8_t)(SCROLL_Y_LO - take);
+        o->vy = (int16_t)(o->vy + 0x40);
+        borrow = scroll_fraction(o->y) < step_low(o->vy);
+        o->y = scroll_with_fraction(o->y, (uint8_t)(scroll_fraction(o->y) - step_low(o->vy)));
+        take = (unsigned)step_high(o->vy) + borrow;
+        if (scroll_low(g.scroll_y[SCROLL_LAYER]) >= take) {
+            g.scroll_y[SCROLL_LAYER] = scroll_with_low(g.scroll_y[SCROLL_LAYER], (uint8_t)(scroll_low(g.scroll_y[SCROLL_LAYER]) - take));
             return;
         }
-        SCROLL_Y_LO = 0;
+        g.scroll_y[SCROLL_LAYER] = scroll_with_low(g.scroll_y[SCROLL_LAYER], 0);
         script_slot_start(1, 1, 0x0A);
-        TIMER(o) = 0x10;
+        SCENE_TIMER(o) = 0x10;
         o->state++;
     } else if (o->state == 2) {
-        SCROLL_X_LO = (uint8_t)((next_random(g.random) & 0x07) << 1);
-        SCROLL_X_HI = 0;
-        if (--TIMER(o) != 0)
+        g.scroll_x[SCROLL_LAYER] = scroll_with_low(g.scroll_x[SCROLL_LAYER], (uint8_t)((next_random(g.random) & 0x07) << 1));
+        g.scroll_x[SCROLL_LAYER] = scroll_with_high(g.scroll_x[SCROLL_LAYER], 0);
+        if (--SCENE_TIMER(o) != 0)
             return;
-        SCROLL_X_LO = 0;
-        SCROLL_X_HI = 0;
+        g.scroll_x[SCROLL_LAYER] = scroll_with_low(g.scroll_x[SCROLL_LAYER], 0);
+        g.scroll_x[SCROLL_LAYER] = scroll_with_high(g.scroll_x[SCROLL_LAYER], 0);
         o->state++;
     }
 }
@@ -253,12 +244,10 @@ static void scatter_debris(void)
 
         object_clear(object);
         o = &g.objects[object];
-        o->x_lo = p.x;
-        o->vx_lo = (uint8_t)speed;
-        o->vx_hi = (uint8_t)(speed >> 8);
-        o->y_lo = p.y;
-        o->vy_hi = p.y_speed_hi;
-        o->vy_lo = next_random(g.random);
+        object_set_x_low(o, p.x);       /* a cleared object: its screen is 0 */
+        o->vx = (int16_t)speed;
+        object_set_y_low(o, p.y);
+        o->vy = (int16_t)object_word(p.y_speed_whole, next_random(g.random));
         o->frame = p.frame;
         o->sprite_set = SCENE_SPRITES;
         o->kind = KIND_DEBRIS;
@@ -297,28 +286,25 @@ static void kind_7(unsigned object)
 static void kind_8(unsigned object)
 {
     Object *o = &g.objects[object];
-    unsigned speed;
 
     if (o->state == 0) {
         o->state++;
         return;
     }
     object_apply_velocity(object);
-    speed = (unsigned)(o->vy_hi << 8 | o->vy_lo) + 0x20;
-    o->vy_lo = (uint8_t)speed;
-    o->vy_hi = (uint8_t)(speed >> 8);
-    if ((o->y_hi & 0x80) || o->y_hi == 0)
+    o->vy = (int16_t)(o->vy + 0x20);
+    if ((object_y_screen(o) & 0x80) || object_y_screen(o) == 0)
         return;
-    if (o->y_lo >= 0x80)
+    if (object_y_low(o) >= 0x80)
         object_clear(object);
 }
 
 /* The scroll's Y low byte down by two, its high byte cleared; true when it reaches 0. */
 static bool scroll_down_two(void)
 {
-    SCROLL_Y_HI = 0;
-    SCROLL_Y_LO = (uint8_t)(SCROLL_Y_LO - 2);
-    return SCROLL_Y_LO == 0;
+    g.scroll_y[SCROLL_LAYER] = scroll_with_high(g.scroll_y[SCROLL_LAYER], 0);
+    g.scroll_y[SCROLL_LAYER] = scroll_with_low(g.scroll_y[SCROLL_LAYER], (uint8_t)(scroll_low(g.scroll_y[SCROLL_LAYER]) - 2));
+    return scroll_low(g.scroll_y[SCROLL_LAYER]) == 0;
 }
 
 /*
@@ -335,11 +321,11 @@ static void kind_9(unsigned object)
         uint8_t first;
 
         o->state++;
-        o->vy_hi = 0xFF;
+        object_set_vy_high(o, 0xFF);
         o->frame = 0x2F;
         o->sprite_set = SCENE_SPRITES;
-        SCROLL_X_HI++;
-        SCROLL_Y_HI++;
+        g.scroll_x[SCROLL_LAYER] = scroll_with_high(g.scroll_x[SCROLL_LAYER], (uint8_t)(scroll_high(g.scroll_x[SCROLL_LAYER]) + 1));
+        g.scroll_y[SCROLL_LAYER] = scroll_with_high(g.scroll_y[SCROLL_LAYER], (uint8_t)(scroll_high(g.scroll_y[SCROLL_LAYER]) + 1));
         script_slot_start(2, 1, 0x0B);
         script_slot_start(1, 4, 6);
         first = g.script_slots[2].script;
@@ -349,7 +335,7 @@ static void kind_9(unsigned object)
     }
     case 1:
         object_apply_velocity(object);
-        if (!(o->y_lo & 0x80))
+        if (!(object_y_low(o) & 0x80))
             o->state++;
         break;
     case 2:
@@ -359,8 +345,8 @@ static void kind_9(unsigned object)
     case 3:
         object_apply_velocity(object);
         if (scroll_down_two()) {
-            SCROLL_X_HI--;
-            SCROLL_Y_HI++;
+            g.scroll_x[SCROLL_LAYER] = scroll_with_high(g.scroll_x[SCROLL_LAYER], (uint8_t)(scroll_high(g.scroll_x[SCROLL_LAYER]) - 1));
+            g.scroll_y[SCROLL_LAYER] = scroll_with_high(g.scroll_y[SCROLL_LAYER], (uint8_t)(scroll_high(g.scroll_y[SCROLL_LAYER]) + 1));
             o->state++;
         }
         break;
@@ -387,16 +373,16 @@ static void kind_10(unsigned object)
     switch (o->state) {
     case 0:
         o->sprite_set = SCENE_SPRITES;
-        SCROLL_X_HI++;
-        o->vy_hi = 0xFF;
-        TIMER(o) = 0x10;
+        g.scroll_x[SCROLL_LAYER] = scroll_with_high(g.scroll_x[SCROLL_LAYER], (uint8_t)(scroll_high(g.scroll_x[SCROLL_LAYER]) + 1));
+        object_set_vy_high(o, 0xFF);
+        SCENE_TIMER(o) = 0x10;
         o->state++;
         break;
     case 1:
-        if (--TIMER(o) != 0)
+        if (--SCENE_TIMER(o) != 0)
             return;
-        TIMER(o) = 4;
-        SCROLL_X_HI = 0;
+        SCENE_TIMER(o) = 4;
+        g.scroll_x[SCROLL_LAYER] = scroll_with_high(g.scroll_x[SCROLL_LAYER], 0);
         o->state++;
         break;
     case 2:
@@ -406,7 +392,7 @@ static void kind_10(unsigned object)
     case 3:
         if (object_frame_list(object, 5) != FRAME_LIST_ENDED)
             return;
-        if (--TIMER(o) != 0)
+        if (--SCENE_TIMER(o) != 0)
             return;
         g.objects[0x1E].kind = KIND_DRIFT;
         o->state++;
@@ -414,7 +400,7 @@ static void kind_10(unsigned object)
     default:
         object_frame_list(object, 6);
         object_apply_velocity(object);
-        if (o->y_hi & 0x80)
+        if (object_y_screen(o) & 0x80)
             object_clear(object);
         break;
     }
@@ -430,17 +416,15 @@ static void kind_11(unsigned object)
     Object *o = &g.objects[object];
 
     if (o->state == 0) {
-        o->vx_hi++;
-        o->vx_lo = 0x40;
+        o->vx = (int16_t)(o->vx + 0x100);
+        object_set_vx_low(o, 0x40);
         o->state++;
         return;
     }
-    object_frame_list(object, o->y_lo >= 0x50 ? 7 : 6);
+    object_frame_list(object, object_y_low(o) >= 0x50 ? 7 : 6);
     object_apply_velocity(object);
-    if (o->vy_lo < 4)
-        o->vy_hi--;
-    o->vy_lo = (uint8_t)(o->vy_lo - 4);
-    if (o->y_hi & 0x80)
+    o->vy = (int16_t)(o->vy - 4);
+    if (object_y_screen(o) & 0x80)
         object_clear(object);
 }
 
@@ -457,35 +441,41 @@ static void kind_12(unsigned object)
     switch (o->state) {
     case 0:
         o->state++;
-        g.objects[0x10].vx_hi--;
-        g.objects[0x11].vx_hi++;
-        TIMER(o) = 0x40;
+        g.objects[0x10].vx = (int16_t)(g.objects[0x10].vx - 0x100);
+        g.objects[0x11].vx = (int16_t)(g.objects[0x11].vx + 0x100);
+        SCENE_TIMER(o) = 0x40;
         g.raster_effect = 0x12;
         g.raster_arg = 0;
-        g.scroll_y_lo[2] = 0x38;
-        SCROLL_X_HI++;
-        SCROLL_Y_LO = 0x68;
+        g.scroll_y[2] = scroll_with_low(g.scroll_y[2], 0x38);
+        g.scroll_x[SCROLL_LAYER] = scroll_with_high(g.scroll_x[SCROLL_LAYER], (uint8_t)(scroll_high(g.scroll_x[SCROLL_LAYER]) + 1));
+        g.scroll_y[SCROLL_LAYER] = scroll_with_low(g.scroll_y[SCROLL_LAYER], 0x68);
         break;
     case 1:
-        if (--TIMER(o) == 0)
+        if (--SCENE_TIMER(o) == 0)
             o->state++;
         break;
     case 2:
         object_apply_velocity(0x10);
         object_apply_velocity(0x11);
-        if (g.raster_effect != 0 && --g.scroll_y_lo[2] == 0)
-            g.raster_effect = 0;
-        if (--SCROLL_Y_LO != 0)
+        if (g.raster_effect != 0) {
+            g.scroll_y[2] = scroll_with_low(g.scroll_y[2], (uint8_t)(scroll_low(g.scroll_y[2]) - 1));
+            if (scroll_low(g.scroll_y[2]) == 0)
+                g.raster_effect = 0;
+        }
+        {}
+        g.scroll_y[SCROLL_LAYER] = scroll_with_low(g.scroll_y[SCROLL_LAYER], (uint8_t)(scroll_low(g.scroll_y[SCROLL_LAYER]) - 1));
+        if (scroll_low(g.scroll_y[SCROLL_LAYER]) != 0)
             return;
         object_clear(0x10);
         object_clear(0x11);
-        SCROLL_X_HI = 0;
-        SCROLL_Y_HI++;
+        g.scroll_x[SCROLL_LAYER] = scroll_with_high(g.scroll_x[SCROLL_LAYER], 0);
+        g.scroll_y[SCROLL_LAYER] = scroll_with_high(g.scroll_y[SCROLL_LAYER], (uint8_t)(scroll_high(g.scroll_y[SCROLL_LAYER]) + 1));
         o->state++;
         break;
     case 3:
-        SCROLL_Y_HI = 0;
-        if (--SCROLL_Y_LO == 0)
+        g.scroll_y[SCROLL_LAYER] = scroll_with_high(g.scroll_y[SCROLL_LAYER], 0);
+        g.scroll_y[SCROLL_LAYER] = scroll_with_low(g.scroll_y[SCROLL_LAYER], (uint8_t)(scroll_low(g.scroll_y[SCROLL_LAYER]) - 1));
+        if (scroll_low(g.scroll_y[SCROLL_LAYER]) == 0)
             o->state++;
         break;
     default:
@@ -496,7 +486,7 @@ static void kind_12(unsigned object)
 /* The end the flings' states share: eight frames of waiting, then the next state. */
 static void wait_eight_then_advance(Object *o)
 {
-    TIMER(o) = 8;
+    SCENE_TIMER(o) = 8;
     o->state++;
 }
 
@@ -515,28 +505,27 @@ static void fling(unsigned object, bool left)
     case 0:
         o->sprite_set = SCENE_SPRITES;
         if (left) {
-            o->vx_lo = 0x90;
-            o->vx_hi--;
+            object_set_vx_low(o, 0x90);
+            o->vx = (int16_t)(o->vx - 0x100);
         } else {
-            o->vx_lo = 0x70;
+            object_set_vx_low(o, 0x70);
         }
         wait_eight_then_advance(o);
         break;
     case 1:
         object_apply_velocity(object);
-        if (object_frame_list(object, 0x0A) != FRAME_LIST_ENDED || --TIMER(o) != 0)
+        if (object_frame_list(object, 0x0A) != FRAME_LIST_ENDED || --SCENE_TIMER(o) != 0)
             return;
-        o->vy_lo = 0xB0;
-        o->vy_hi--;
+        object_set_vy_low(o, 0xB0);
+        o->vy = (int16_t)(o->vy - 0x100);
         wait_eight_then_advance(o);
         break;
     case 2:
         object_apply_velocity(object);
-        if (object_frame_list(object, left ? 0x0C : 0x0B) != FRAME_LIST_ENDED || --TIMER(o) != 0)
+        if (object_frame_list(object, left ? 0x0C : 0x0B) != FRAME_LIST_ENDED || --SCENE_TIMER(o) != 0)
             return;
-        o->vx_lo = left ? 0xFF : 1;
-        o->vy_lo = 0xFF;
-        o->vy_hi = 0xFF;
+        object_set_vx_low(o, left ? 0xFF : 1);
+        o->vy = (int16_t)0xFFFF;
         wait_eight_then_advance(o);
         break;
     default:

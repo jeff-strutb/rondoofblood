@@ -86,6 +86,15 @@ void record_event(uint8_t event)
 }
 
 /*
+ * @routine 0046:303 BitOfIndex
+ * WHAT IT DOES: Whether an event is marked in the bit set the save keeps (the byte and mask BitOfIndex gives, ANDed with the set).
+ */
+bool event_recorded(uint8_t event)
+{
+    return (g.event_flags[(event >> 3) % sizeof g.event_flags] & (1u << (event & 7u))) != 0;
+}
+
+/*
  * @routine 0046:319 RecordObjectEvent
  * WHAT IT DOES: If an object is one the save remembers, marks its event: bit 7 of the object's flags says it is; its event
  * field says which.

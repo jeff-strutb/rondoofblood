@@ -2,6 +2,7 @@
  * stage4_s3_tables.c: stage 4's third slice's tables (see stage4_s3_tables.h). Each place is the address the original's code reads
  * it at, in the objects' overlay at $A000 (banks 8 and 9).
  */
+#include "data/data_internal.h"
 #include "data/object_tables.h"
 #include "data/stage4_s3_tables.h"
 

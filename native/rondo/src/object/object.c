@@ -27,8 +27,7 @@ void object_clear_except_place(unsigned slot)
 {
     Object *o = &g.objects[slot];
     Object kept = { .kind = o->kind, .state = o->state, .sprite_set = o->sprite_set, .frame = o->frame,
-                    .x_hi = o->x_hi, .x_lo = o->x_lo, .x_frac = o->x_frac,
-                    .y_hi = o->y_hi, .y_lo = o->y_lo, .y_frac = o->y_frac };
+                    .x = o->x, .y = o->y };
 
     *o = kept;
 }
@@ -44,18 +43,6 @@ void object_clear_enemies(void)
         object_clear(slot);
 }
 
-/* One axis: the 16.8 position moved by the 8.8 velocity, which is sign extended to the position's three bytes. */
-static void apply_axis(uint8_t *high, uint8_t *low, uint8_t *frac, uint8_t velocity_hi, uint8_t velocity_lo)
-{
-    uint32_t position = (uint32_t)*frac | (uint32_t)*low << 8 | (uint32_t)*high << 16;
-    uint32_t velocity = (uint32_t)(int32_t)(int16_t)(velocity_lo | velocity_hi << 8) & 0xFFFFFFu;
-
-    position = (position + velocity) & 0xFFFFFFu;
-    *frac = (uint8_t)position;
-    *low = (uint8_t)(position >> 8);
-    *high = (uint8_t)(position >> 16);
-}
-
 /*
  * @routine 0045:61B ApplyVelocityX
  * WHAT IT DOES: Moves an object along X by its X velocity.
@@ -65,7 +52,7 @@ void object_apply_velocity_x(unsigned slot)
 {
     Object *o = &g.objects[slot];
 
-    apply_axis(&o->x_hi, &o->x_lo, &o->x_frac, o->vx_hi, o->vx_lo);
+    o->x = (o->x + (uint32_t)(int32_t)o->vx) & OBJ_POS_MASK;     /* the speed sign extended to the position's 24 bits */
 }
 
 /*
@@ -77,7 +64,7 @@ void object_apply_velocity_y(unsigned slot)
 {
     Object *o = &g.objects[slot];
 
-    apply_axis(&o->y_hi, &o->y_lo, &o->y_frac, o->vy_hi, o->vy_lo);
+    o->y = (o->y + (uint32_t)(int32_t)o->vy) & OBJ_POS_MASK;
 }
 
 /*
@@ -91,14 +78,6 @@ void object_apply_velocity(unsigned slot)
     object_apply_velocity_y(slot);
 }
 
-static void negate_word(uint8_t *high, uint8_t *low)
-{
-    uint16_t value = (uint16_t)(0u - (uint16_t)(*low | *high << 8));
-
-    *low = (uint8_t)value;
-    *high = (uint8_t)(value >> 8);
-}
-
 /*
  * @routine 0046:32D NegateVelocityX
  * WHAT IT DOES: Reverses an object's X velocity: the word's two's complement.
@@ -106,7 +85,7 @@ static void negate_word(uint8_t *high, uint8_t *low)
  */
 void object_negate_velocity_x(unsigned slot)
 {
-    negate_word(&g.objects[slot].vx_hi, &g.objects[slot].vx_lo);
+    g.objects[slot].vx = (int16_t)(0u - (uint16_t)g.objects[slot].vx);
 }
 
 /*
@@ -116,7 +95,7 @@ void object_negate_velocity_x(unsigned slot)
  */
 void object_negate_velocity_y(unsigned slot)
 {
-    negate_word(&g.objects[slot].vy_hi, &g.objects[slot].vy_lo);
+    g.objects[slot].vy = (int16_t)(0u - (uint16_t)g.objects[slot].vy);
 }
 
 /*
@@ -131,12 +110,8 @@ void object_copy_place(unsigned from, unsigned to)
     const Object *a = &g.objects[from];
     Object *b = &g.objects[to];
 
-    b->x_hi = a->x_hi;
-    b->x_lo = a->x_lo;
-    b->x_frac = a->x_frac;
-    b->y_hi = a->y_hi;
-    b->y_lo = a->y_lo;
-    b->y_frac = a->y_frac;
+    b->x = a->x;
+    b->y = a->y;
 }
 
 /*
@@ -210,11 +185,11 @@ bool object_load_record(unsigned slot)
     Object *o = &g.objects[slot];
     ObjectRecord r = object_record(o->kind);
 
-    o->work_c = r.work_c;
-    o->work_b = r.work_b;
+    o->touch_hit = r.byte_0;
+    o->touch_value = r.byte_1;
     o->health = r.health;
     o->hitbox_on = r.hitbox_on;
-    o->work_a = r.work_a;
+    o->damage_row = r.nibble;
     o->hitbox_half_w = r.hitbox_half_w;
     o->hitbox_half_h = r.hitbox_half_h;
     o->sprite_set = r.sprite_set;
@@ -282,14 +257,14 @@ void object_handler_nothing(void)
 
 /*
  * @routine 050D:66A StepStageTable9C20
- * WHAT IT DOES: Steps the stage's first counter (g.stage_field_82) and gives its second (g.stage_field_83) the byte of the
+ * WHAT IT DOES: Steps the stage's first counter (g.section_index) and gives its second (g.section_entry) the byte of the
  * stage's table the first now indexes.
  * WAITS: no.
  */
 void stage_step_counters(void)
 {
-    g.stage_field_82++;
-    g.stage_field_83 = stage_step_table_byte(g.stage_field_82);
+    g.section_index++;
+    g.section_entry = stage_step_table_byte(g.section_index);
 }
 
 /*
@@ -300,11 +275,8 @@ void stage_step_counters(void)
 void object_apply_gravity_unlimited(unsigned slot)
 {
     Object *o = &g.objects[slot];
-    unsigned sum = (unsigned)o->vy_lo + 0x38u;
 
-    o->vy_lo = (uint8_t)sum;
-    if (sum > 0xFFu)
-        o->vy_hi++;
+    o->vy = (int16_t)((uint16_t)o->vy + 0x38u);
 }
 
 /*
@@ -315,9 +287,9 @@ void object_apply_gravity_unlimited(unsigned slot)
  */
 void object_apply_gravity(unsigned slot)
 {
-    uint8_t high = g.objects[slot].vy_hi;
+    int16_t speed = g.objects[slot].vy;
 
-    if ((high & 0x80) == 0 && high >= 7)
+    if (speed >= 7 * 0x100)
         return;
     object_apply_gravity_unlimited(slot);
 }
@@ -331,8 +303,6 @@ void object_set_velocity_from_angle(Object *o, uint8_t angle, uint16_t speed)
 {
     AngleVelocity v = velocity_from_angle(angle, speed);
 
-    o->vx_hi = (uint8_t)(v.x >> 8);
-    o->vx_lo = (uint8_t)v.x;
-    o->vy_hi = (uint8_t)(v.y >> 8);
-    o->vy_lo = (uint8_t)v.y;
+    o->vx = (int16_t)v.x;
+    o->vy = (int16_t)v.y;
 }

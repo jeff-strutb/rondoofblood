@@ -18,8 +18,10 @@ const uint8_t *picture_list(uint8_t start_arg);
 uint8_t flicker_script(unsigned row);
 /* StartScriptWhenOtherAdvances (051D:624): the script by (twice the stage part plus 1) plus the character (the stage overlay's table at $9C1A). */
 uint8_t door_script(uint8_t row);
-/* DrawWaterTiles (051D:4F5): sixteen bytes of the water's tiles at `address` ($8000 to $9FFF) of the bank $14 above the first RAM bank. */
-const uint8_t *water_tiles(uint16_t address);
+/* DrawWaterTiles (051D:4F5): the water's tiles, kept in their own bank, eight words (sixteen bytes) a row. The moving row `row` (0 to 7)
+   of the wave place `wave` (0 to 15), and the merged row of the wave place (its low two bits count). */
+const uint8_t *water_wave_row(uint8_t wave, unsigned row);
+const uint8_t *water_merge_row(uint8_t wave);
 /* RaftOnWater (051D:66E): the raft's animation list ($C64B). */
 const uint8_t *raft_list(void);
 /* SinkAndThrowOnTouch (051D:781): the raft's Y low byte for a step 1 to 15 of its bob ($C7E6). */

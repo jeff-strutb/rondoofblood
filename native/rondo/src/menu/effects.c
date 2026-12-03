@@ -88,7 +88,7 @@ static unsigned down(unsigned component, unsigned amount)
 static void load_packed_palette(const uint8_t *entry)
 {
     unsigned first = (entry[0] | entry[1] << 8) & (COLOURS - 1);
-    const uint8_t *blocks = tables->effect_blocks(entry[2] | entry[3] << 8);
+    const uint8_t *blocks = tables->effect_blocks(entry + 2);
     unsigned count = blocks[0] + 1u, block, i;
 
     for (block = 0; block < count; block++) {
@@ -203,7 +203,7 @@ static void effect_shade(ScriptSlot *s)
     s->timer = list[0];
     for (at = 1; list[at] != LIST_END; at += 4) {
         unsigned first = (list[at] | list[at + 1] << 8) & (COLOURS - 1);
-        const uint8_t *blocks = tables->effect_blocks(list[at + 2] | list[at + 3] << 8);
+        const uint8_t *blocks = tables->effect_blocks(list + at + 2);
         unsigned count = blocks[0] + 1u, block, i;
 
         for (block = 0; block < count; block++) {

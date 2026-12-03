@@ -3,7 +3,7 @@
  *
  * The first stage's overlay carries the tables the stage's frame reads (the wave's scripts, the frame the character
  * shows, the opening sequence's scripts and lists) and, in the stage's second bank, the rows of tile values the number
- * blends draw with. The stage's scenes put them in the game's banks (system/scene.h); each reader gives one by what it
+ * blends draw with. The stage's scenes put them in the game's loaded banks; each reader gives one by what it
  * holds, and the places they lie at in the overlay are written only in hud_tables.c. Written for the first stage's
  * overlay (the record's 024E copy); the other stage overlays carry the same code with other table addresses.
  *
@@ -14,10 +14,7 @@
 
 #include <stdint.h>
 
-/* Where the tables are: the stage's overlay bytes from the first address of the window the original mapped it at (an
-   8 KB bank), and the stage's second bank (the original's second of the two banks MapStageBanks maps). The game gives
-   both before it reads a table; nothing here knows how it holds them. */
-void hud_tables_bind(const uint8_t *overlay_window, const uint8_t *second_stage_bank);
+#include "data/video_tables.h"
 
 #define WAVE_SCRIPTS 8                  /* the scripts the wave counter picks from, by its low three bits */
 #define SEQUENCE_STEPS 13               /* the opening sequence's even counts, 0 to $18 */
@@ -34,16 +31,15 @@ uint8_t hud_sequence_first_script(unsigned step);
 uint8_t hud_sequence_second_script(unsigned step);
 uint8_t hud_sequence_frame(unsigned step);
 uint8_t hud_sequence_list(unsigned step);
-/* Where in video memory the tile step `step` (< TILE_ROW_STEPS) writes: its word address (the table is by the step
-   rounded down to even). */
-uint16_t hud_tile_step_address(unsigned step);
+/* Where the tile step `step` (< TILE_ROW_STEPS) writes (the table is by the step rounded down to even). */
+MapPlace hud_tile_step_place(unsigned step);
 /* Entry `entry` (< TILE_ROW_ENTRIES) of the stage's tile-value row `row` (a nibble: a digit). */
 uint8_t hud_tile_row_value(unsigned row, unsigned entry);
 
-/* The boss gauge's flash: the map word of cell `index` (< BOSS_FLASH_CELLS), and the mask pattern for the flash's step
+/* The boss gauge's flash: the place of cell `index` (< BOSS_FLASH_CELLS), and the mask pattern for the flash's step
    (its low three bits). */
 #define BOSS_FLASH_CELLS 8
-uint16_t hud_boss_flash_cell(unsigned index);
+TileWord hud_boss_flash_cell(unsigned index);
 uint8_t hud_boss_flash_mask(unsigned step);
 
 /* The walks of a cleared stage, by route (0 or 1): the scroll's X step (high byte: 1 right, $FF left), what the player's X

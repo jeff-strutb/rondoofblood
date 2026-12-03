@@ -8,6 +8,10 @@
 #include "player/maria_e2.h"
 #include "player/maria_objects_internal.h"
 
+/* The flash of kinds 1 and 2 (her companions): the rows it has risen, and its index into the companion offsets tables. */
+#define COMPANION_ROWS(o) (MARIA_OBJECT_OWN(o)->companion_rows)
+#define COMPANION_INDEX(o) (MARIA_OBJECT_OWN(o)->companion_index)
+
 enum {
     COMPANION_ANIMATION = 3, COMPANION_FOOT_ROWS = 0x10, COMPANION_ON_FLOOR = 0x08, COMPANION_HOLD = 0x10,
     COMPANION_END_SCRIPT = 8, COMPANION_HIT_TIMER = 8, SUB_MODE_ENDING = 3,
@@ -40,19 +44,17 @@ void maria_object_at_player_place(unsigned slot)
 {
     Object *o = &g.objects[slot];
 
-    o->x_lo = maria()->x_lo;
-    o->x_hi = maria()->x_hi;
-    o->y_lo = maria()->y_lo;
-    o->y_hi = maria()->y_hi;
+    object_set_px_x(o, object_px_x(maria()));
+    object_set_px_y(o, object_px_y(maria()));
 }
 
 /*
  * @routine 01E1:58D MariaObjectKind1
  * WHAT IT DOES: The handler of her companions of kinds 1 and 2, the flash where she is hit. State 0: when its timer (anim_timer)
  * runs out or was 0, animation 3, sprite set 3, state 1, a place beside her by the slot and bit 1 of the frame count (kept in
- * work_e; the companion offsets tables), and a read of the terrain $10 rows below her: with bit 3 on it the timer is set to $10.
+ * its offset index; the companion offsets tables), and a read of the terrain $10 rows below her: with bit 3 on it the timer is set to $10.
  * State 1: when the timer runs out, hit script 8 and the slot is emptied; otherwise it rises from its place one row a frame more
- * (work_d counts the rows) while its animation runs; when the animation ends it goes back to state 0, unless her hit timer is
+ * (its row count) while its animation runs; when the animation ends it goes back to state 0, unless her hit timer is
  * below 8, her invincibility runs or the game is in sub-mode 3 (then it is emptied).
  * WAITS: no.
  * UNCLEAR: the terrain read's point. The record (and the bytes at $C5DA..$C5E8) gives it the Y high byte `ADC #0` of the low byte's
@@ -73,13 +75,13 @@ static void companion_kind1(unsigned slot)
             object_clear(slot);
             return;
         }
-        index = o->work_e;
-        o->y_lo = (uint8_t)((uint8_t)-o->work_d + maria_table8(MT_COMPANION_Y_OFFSETS, index) + she->y_lo);
-        o->work_d++;
+        index = COMPANION_INDEX(o);
+        object_set_y_low(o, (uint8_t)((uint8_t)-COMPANION_ROWS(o) + maria_table8(MT_COMPANION_Y_OFFSETS, index) + object_y_low(she)));
+        COMPANION_ROWS(o)++;
         if (!maria_object_animation_wait(slot))
             return;
         if (she->anim_timer >= COMPANION_HIT_TIMER && g.invincible_timer == 0 && g.game_sub_mode != SUB_MODE_ENDING) {
-            o->work_d = 0;
+            COMPANION_ROWS(o) = 0;
             o->state = 0;
             return;
         }
@@ -92,16 +94,14 @@ static void companion_kind1(unsigned slot)
     o->sprite_set = MARIA_SPRITE_SET_COMPANION;
     o->state++;
     index = (uint8_t)((g.frame_tick & 0x02) | (uint8_t)(slot - 1));
-    o->work_e = index;
-    sum = (unsigned)she->y_lo + maria_table8(MT_COMPANION_Y_OFFSETS, index);
-    o->y_lo = (uint8_t)sum;
-    o->y_hi = (uint8_t)((sum >> 8) + she->y_hi);
-    o->x_lo = (uint8_t)(she->x_lo + maria_table8(MT_COMPANION_X_OFFSETS, index));
-    sum = (unsigned)she->y_lo + COMPANION_FOOT_ROWS;
+    COMPANION_INDEX(o) = index;
+    object_set_px_y(o, (uint16_t)(object_px_y(she) + maria_table8(MT_COMPANION_Y_OFFSETS, index)));
+    object_set_x_low(o, (uint8_t)(object_x_low(she) + maria_table8(MT_COMPANION_X_OFFSETS, index)));
+    sum = (unsigned)object_y_low(she) + COMPANION_FOOT_ROWS;
     high = (sum & 0xFF) + (sum >> 8);
     if (high > 0xFF)
         return;                                         /* never taken: see UNCLEAR above */
-    if ((stage_tile_read(she->x_lo, (uint16_t)(high << 8 | (sum & 0xFF))).answer & COMPANION_ON_FLOOR) != 0)
+    if ((stage_tile_read(object_x_low(she), (uint16_t)(high << 8 | (sum & 0xFF))).answer & COMPANION_ON_FLOOR) != 0)
         o->anim_timer = COMPANION_HOLD;
 }
 

@@ -25,8 +25,7 @@ enum {
  */
 void maria_object_stop_x(unsigned slot)
 {
-    g.objects[slot].vx_lo = 0;
-    g.objects[slot].vx_hi = 0;
+    g.objects[slot].vx = 0;
 }
 
 /*
@@ -36,8 +35,7 @@ void maria_object_stop_x(unsigned slot)
  */
 void maria_object_stop_y(unsigned slot)
 {
-    g.objects[slot].vy_lo = 0;
-    g.objects[slot].vy_hi = 0;
+    g.objects[slot].vy = 0;
 }
 
 /*
@@ -135,24 +133,24 @@ void maria_object_start_animation(unsigned slot, uint8_t animation)
 
 /*
  * @routine 01E2:40B MariaObjectHitByChecked
- * WHAT IT DOES: Whether an object takes the hit its hit test found: the object that hit it (its work_o) must be slot $10 or more,
- * striking (hitbox_on 2) and with health not below zero; then its own hitbox goes off and its work_d counts one down (true).
- * Otherwise its work_p is cleared (false). The hit-by slot is cleared either way.
+ * WHAT IT DOES: Whether an object takes the hit its hit test found: the object that hit it (its hit-by slot) must be slot $10 or more,
+ * striking (hitbox_on 2) and with health not below zero; then its own hitbox goes off and its wall turns count one down (true).
+ * Otherwise its hit result is cleared (false). The hit-by slot is cleared either way.
  * WAITS: no.
  */
 bool maria_object_hit_by_checked(unsigned slot)
 {
     Object *o = &g.objects[slot];
-    unsigned hitter = OBJECT_HIT_BY_SLOT(o);
+    unsigned hitter = HIT_BY_SLOT(o);
 
     if (hitter >= MARIA_FIRST_ENEMY_SLOT && hitter < OBJECT_SLOTS && g.objects[hitter].hitbox_on == MARIA_STRIKING &&
         (g.objects[hitter].health & HITTER_ALIVE_MASK) == 0) {
         o->hitbox_on = 0;
-        OBJECT_HIT_BY_SLOT(o) = 0;
-        o->work_d--;
+        HIT_BY_SLOT(o) = 0;
+        OBJECT_WALL_TURNS(o)--;
         return true;
     }
-    OBJECT_HIT_BY_SLOT(o) = 0;
+    HIT_BY_SLOT(o) = 0;
     OBJECT_HIT_RESULT(o) = 0;
     return false;
 }
@@ -167,15 +165,15 @@ bool maria_object_hit_by_checked(unsigned slot)
 void maria_object_above_player(unsigned slot)
 {
     Object *o = &g.objects[slot];
-    unsigned low = (unsigned)maria()->y_lo + (uint8_t)-ABOVE_HER;
+    uint8_t low;
 
-    o->y_lo = (uint8_t)low;
-    o->y_hi = (uint8_t)(maria()->y_hi + 0xFF + (low >> 8));
+    object_set_px_y(o, (uint16_t)(object_px_y(maria()) - ABOVE_HER));
     if (maria()->frame == FRAME_HIGHER)
         return;
-    low = (unsigned)o->y_lo + (uint8_t)-ABOVE_HER_MORE;
-    o->y_lo = (uint8_t)low;
-    o->y_hi = (uint8_t)(maria()->y_hi + 0xFF + (low >> 8));
+    low = object_y_low(o);
+    /* the screen is hers less the borrow of this step alone */
+    object_set_px_y(o, (uint16_t)((uint16_t)(object_y_screen(maria()) - (low < ABOVE_HER_MORE ? 1 : 0)) << 8 |
+                                  (uint8_t)(low - ABOVE_HER_MORE)));
 }
 
 /*
@@ -193,14 +191,14 @@ void maria_object_frame_from_player(unsigned slot)
 
 /*
  * @routine 01E2:7B5 MariaObjectVelocityFromWork
- * WHAT IT DOES: Points an object along the angle in its work_d at the speed in work_e (low byte) and work_f (high byte).
+ * WHAT IT DOES: Points an object along its fly angle at its fly speed (8.8).
  * WAITS: no.
  */
 void maria_object_velocity_from_work(unsigned slot)
 {
     Object *o = &g.objects[slot];
 
-    object_set_velocity(o, velocity_from_angle(o->work_d, (uint16_t)(o->work_f << 8 | o->work_e)));
+    object_set_velocity(o, velocity_from_angle(OBJECT_FLY_ANGLE(o), object_fly_speed(o)));
 }
 
 /*
@@ -215,7 +213,7 @@ void maria_start_script_slot3(uint8_t script)
 
 /*
  * @routine 01E3:33F MariaObjectFarOffScreen
- * WHAT IT DOES: Says whether an object is more than $30 pixels off the screen: false when its X high byte is 0 (on the screen);
+ * WHAT IT DOES: Says whether an object is more than $30 pixels off the screen: false when its X is under 256 (on the screen);
  * for $FF (the screen to the left) true when its X low byte is below $D0; for any other (past the right edge) true from $30 on.
  * WAITS: no.
  */
@@ -223,22 +221,22 @@ bool maria_object_far_off_screen(unsigned slot)
 {
     Object *o = &g.objects[slot];
 
-    if (o->x_hi == 0)
+    if (object_px_x(o) < 0x100)
         return false;
-    if (o->x_hi == 0xFF)
-        return o->x_lo < EDGE_LEFT_X;
-    return o->x_lo >= EDGE_RIGHT_X;
+    if (object_x_screen(o) == 0xFF)
+        return object_x_low(o) < EDGE_LEFT_X;
+    return object_x_low(o) >= EDGE_RIGHT_X;
 }
 
 /*
  * @routine 01E3:35D MariaObjectFrame24Next
- * WHAT IT DOES: Gives an object frame $24, clears g.crash_field_d2, and moves the object to its next state.
+ * WHAT IT DOES: Gives an object frame $24, clears g.crash_meeting, and moves the object to its next state.
  * WAITS: no.
  */
 void maria_object_frame24_next(unsigned slot)
 {
     g.objects[slot].frame = FRAME_24;
-    g.crash_field_d2 = 0;
+    g.crash_meeting = 0;
     maria_object_next_state(slot);
 }
 

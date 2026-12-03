@@ -11,28 +11,50 @@
 #include <stdint.h>
 
 #include "data/player_tables.h"
+#include "object/object.h"
 #include "player/player.h"
 #include "system/state.h"
 
 /* ---- the object's columns by their use on slot 0 (docs: richter-survey.md section 0) ---- */
-#define ANIMATION(o) ((o)->work_a)              /* OBJ_ANIMATION: the animation in play */
 #define ANIMATION_AT(o) ((o)->scroll_band)      /* OBJ_ANIMATION_AT: the step in the animation's list */
 #define ANIMATION_TIMER(o) ((o)->hurt_timer)    /* OBJ_HURT_TIMER: frames left on the step; $FF stopped */
 #define SUBSTATE(o) ((o)->substate)             /* the step of the state */
 #define HIT_TIMER(o) ((o)->anim_timer)          /* OBJ_ANIM_TIMER: the hit's invulnerability frames ($80 held off by a potion) */
 #define HIT_DAMAGE(o) ((o)->health)             /* OBJ_HEALTH: the damage of the hit being taken (his health is g.player_health) */
 #define CRASH_TIMER(o) ((o)->loop_flags)        /* OBJ_LOOP_FLAGS: the item crash's timer */
-#define FALL_DRIFT_DELAY(o) ((o)->work_d)       /* frames until a fall's small drift in X */
-#define PAD_FORCE_FRAMES(o) ((o)->work_e)       /* frames the forced pad lasts */
-#define PAD_FORCED(o) ((o)->work_f)             /* the forced pad */
-#define STATE_BEFORE_HIT(o) ((o)->work_g)
-#define STEP_BEFORE_HIT(o) ((o)->work_h)
-#define HIT_FRAMES(o) ((o)->work_i)
-#define KNOCK_RIGHT(o) ((o)->work_l)
-#define HIT_BY_SLOT(o) ((o)->work_o)
+/* Slot 0's own state (player.h's PlayerOwn) by its fields. */
+#define FALL_DRIFT_DELAY(o) (OBJECT_OWN(PlayerOwn, o)->fall_drift_delay)
+#define PAD_FORCE_FRAMES(o) (OBJECT_OWN(PlayerOwn, o)->pad_force_frames)
+#define PAD_FORCED(o) (OBJECT_OWN(PlayerOwn, o)->pad_forced)
+#define STATE_BEFORE_HIT(o) (OBJECT_OWN(PlayerOwn, o)->state_before_hit)
+#define STEP_BEFORE_HIT(o) (OBJECT_OWN(PlayerOwn, o)->step_before_hit)
+#define HIT_FRAMES(o) (OBJECT_OWN(PlayerOwn, o)->hit_frames)
+#define KNOCK_RIGHT(o) (OBJECT_OWN(PlayerOwn, o)->knock_right)
+
+/* An object's angle in Richter's objects' use (the flames of the flask, the leaves' nudge): a 16.8 value, its whole part a
+   16-bit field and its fraction the byte after it. */
+typedef OBJECT_OWN_VIEW {
+    uint8_t unused[OWN_3568];
+    uint16_t angle_whole;
+    uint8_t angle_fraction;
+} PlayerObjectAngle;
+OBJECT_OWN_FITS(PlayerObjectAngle);
+
+static inline uint32_t object_angle(Object *o)
+{
+    const PlayerObjectAngle *a = OBJECT_OWN(const PlayerObjectAngle, o);
+
+    return (uint32_t)a->angle_whole << 8 | a->angle_fraction;
+}
+
+static inline void object_set_angle(Object *o, uint32_t angle)
+{
+    OBJECT_OWN(PlayerObjectAngle, o)->angle_whole = (uint16_t)(angle >> 8);
+    OBJECT_OWN(PlayerObjectAngle, o)->angle_fraction = (uint8_t)angle;
+}
 
 /* The record's zero-page bytes of the player's own state that state.h names by address: the item in hand and the hearts. */
-#define ITEM_IN_HAND g.stage_field_93           /* zField93 ($2093): 0 and 1 the whip, 2 to 5 thrown, 6 to 8 special */
+#define ITEM_IN_HAND g.item_in_hand           /* zField93 ($2093): 0 and 1 the whip, 2 to 5 thrown, 6 to 8 special */
 #define HEARTS g.hearts                         /* zField94 ($2094): BCD */
 #define ITEMS 9
 

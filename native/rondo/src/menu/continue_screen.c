@@ -10,9 +10,9 @@
  * pattern is copied into g.stage_mask_buffer as two planes of eight 16-byte rows, stretched about its middle column by
  * the letter's step count, its 8 by 8 tiles transposed before and after, and written out.
  *
- * The object fields the screen keeps its counts in (the record's names are the object columns': life_timer is work_d,
- * angle_hi is work_f): a letter's state, its count in work_d; object 0's work_e and work_f are the screen's timer in frames
- * and in rounds, and its work_d the fade's step count.
+ * The object fields the screen keeps its counts in (LETTER_COUNT, SCREEN_FRAMES, SCREEN_ROUNDS, FADE_COUNT and BLINK_STEP
+ * below): a letter's state and its count; object 0's are the screen's timer in frames and in rounds, and the fade's step
+ * count.
  */
 #include <stdbool.h>
 #include <stdint.h>
@@ -32,7 +32,7 @@ uint16_t *effect_saved_colours(void);
 
 enum {
     LAST_LETTER = 7,
-    LETTER_VRAM_HIGH = 0x6E,            /* the letters' video memory: word $6E00 (the byte of its high half) */
+    LETTER_FIRST_TILE = 0x6E0,          /* the letters' tiles: from tile $6E0, four a letter (CONTINUE_LETTER_WORDS words) */
     MESSAGE_WORDS = CONTINUE_LETTERS * CONTINUE_LETTER_WORDS,   /* the eight rows the set-up clears */
     LETTER_FIRST_FRAME = 0x0D,          /* a letter's object frame: this and its number */
     LETTER_SPRITE_SET = 5,
@@ -86,7 +86,7 @@ enum {
     CURSOR_X = 0x4F,
     MENU_LIST = 0x6C,                   /* list channel 0's list, kind 2 */
     CLEARED_FIRST = 0x54,               /* the objects after the enemies' slots the menu empties */
-    THIRD_CHOICE_LINE = 0x0540,         /* video memory: the third choice's line, blanked when there is none */
+    THIRD_CHOICE_ROW = 21,              /* the map row (of the 64 wide map, from column 0) the third choice's line is in, blanked when there is none */
     THIRD_CHOICE_WORDS = 0x20,
     BLANK_TILE = 0x0110,
     BLINK_PERIOD_MASK = 3,
@@ -94,15 +94,33 @@ enum {
     PAD_MOVES = PAD_UP | PAD_DOWN | PAD_SELECT
 };
 
+/* The objects' own state: a letter's count (steps it has written or turned, or, for Richter's, waits left); object 0's, the
+   screen's: the fade's steps left, and its timer in frames and in rounds; the cursor's step in the blink. */
+typedef OBJECT_OWN_VIEW {
+    union {
+        uint8_t letter_count;
+        uint8_t fade_count;
+        uint8_t blink_step;
+    };
+    uint8_t screen_frames;
+    uint8_t screen_rounds;
+} ContinueObject;
+OBJECT_OWN_FITS(ContinueObject);
+#define LETTER_COUNT(o) (OBJECT_OWN(ContinueObject, o)->letter_count)
+#define SCREEN_FRAMES(o) (OBJECT_OWN(ContinueObject, o)->screen_frames)
+#define SCREEN_ROUNDS(o) (OBJECT_OWN(ContinueObject, o)->screen_rounds)
+#define FADE_COUNT(o) (OBJECT_OWN(ContinueObject, o)->fade_count)
+#define BLINK_STEP(o) (OBJECT_OWN(ContinueObject, o)->blink_step)
+
 static Object *screen_object(void)
 {
     return &g.objects[0];
 }
 
-/* The video memory address of a letter's 64 words: $6E00 plus $40 a letter. */
-static uint16_t letter_address(unsigned letter)
+/* The first tile of a letter's 64 words: $6E0 plus four a letter. */
+static unsigned letter_tile(unsigned letter)
 {
-    return (uint16_t)((LETTER_VRAM_HIGH << 8) + letter * CONTINUE_LETTER_WORDS);
+    return LETTER_FIRST_TILE + letter * CONTINUE_LETTER_WORDS / TILE_WORDS;
 }
 
 /*
@@ -110,39 +128,39 @@ static uint16_t letter_address(unsigned letter)
  * @routine 004D:4C8 ClearVramRows
  * @routine 004D:026 ContinueBegin
  * WHAT IT DOES: The screen's first step for either character: its music, the stage value cleared and the letters' video memory
- * (eight rows of $40 words from $6E00) cleared. (The two video memory routines are vram_fill and vram_write.)
+ * (eight rows of $40 words from tile $6E0) cleared.
  */
 static void begin(void)
 {
     sound_play(CONTINUE_MUSIC);
     g.raster_stage = 0;
-    vram_fill(letter_address(0), 0, MESSAGE_WORDS);
+    tile_words_fill(letter_tile(0), 0, 0, MESSAGE_WORDS);
 }
 
 /* The screen's timer: one round of `frames` frames, in object 0's counters. */
 static void set_screen_timer(uint8_t frames)
 {
-    screen_object()->work_f = 1;
-    screen_object()->work_e = frames;
+    SCREEN_ROUNDS(screen_object()) = 1;
+    SCREEN_FRAMES(screen_object()) = frames;
 }
 
 /*
  * @routine 004D:11F LetterPlace
- * WHAT IT DOES: A letter's places: its video memory address ($6E00 plus $40 words a letter, letter_address) and its pattern
+ * WHAT IT DOES: A letter's places: its tiles (tile $6E0 plus four a letter, letter_tile) and its pattern
  * (CONTINUE_LETTER_BYTES bytes a letter, continue_letter_pattern). The original also mapped the patterns' banks.
  */
 
 /*
  * @routine 004D:0F2 WriteLetterColumn
- * WHAT IT DOES: Writes one word of a stepping letter: at the letter's address plus the column less its step count, the word
+ * WHAT IT DOES: Writes one word of a stepping letter: at the letter's first word plus the column less its step count, the word
  * of its pattern at that index.
  */
 static void write_letter_word(unsigned letter, const uint8_t *pattern, unsigned column)
 {
-    unsigned index = (uint8_t)(column - g.objects[letter].work_d);
+    unsigned index = (uint8_t)(column - LETTER_COUNT(&g.objects[letter]));
     uint16_t word = (uint16_t)(pattern[2 * index] | pattern[2 * index + 1] << 8);
 
-    vram_write((uint16_t)(letter_address(letter) + index), &word, 1);
+    tile_words_put(letter_tile(letter), index, &word, 1);
 }
 
 /*
@@ -156,15 +174,15 @@ static void richter_letter_step(unsigned letter)
     Object *o = &g.objects[letter];
 
     if (o->state == 0) {
-        if (o->work_d == 0) {
+        if (LETTER_COUNT(o) == 0) {
             o->state++;
             return;
         }
-        o->x_lo = (uint8_t)(o->x_lo + RICHTER_STEP_PIXELS);
-        o->work_d--;
+        object_add_x_low(o, RICHTER_STEP_PIXELS);
+        LETTER_COUNT(o)--;
         return;
     }
-    if (o->work_d >= RICHTER_LAST_STEP)
+    if (LETTER_COUNT(o) >= RICHTER_LAST_STEP)
         return;
     {
         const uint8_t *pattern = continue_letter_pattern(false, letter);
@@ -172,8 +190,8 @@ static void richter_letter_step(unsigned letter)
         for (unsigned quarter = 1; quarter <= RICHTER_COLUMNS; quarter++)
             write_letter_word(letter, pattern, quarter * CONTINUE_LETTER_WORDS / RICHTER_COLUMNS - 1);
     }
-    o->y_lo++;
-    o->work_d++;
+    object_add_y_low(o, 1);
+    LETTER_COUNT(o)++;
 }
 
 /*
@@ -189,11 +207,11 @@ static void start_richter(void)
         Object *o = &g.objects[letter];
 
         object_clear((unsigned)letter);
-        o->work_d = (uint8_t)(letter << 1);
+        LETTER_COUNT(o) = (uint8_t)(letter << 1);
         o->frame = (uint8_t)(letter + LETTER_FIRST_FRAME);
         o->sprite_set = LETTER_SPRITE_SET;
-        o->x_lo = LETTER_X;
-        o->y_lo = RICHTER_LETTER_Y;
+        object_set_x_low(o, LETTER_X);          /* a cleared object: the screens are 0 */
+        object_set_y_low(o, RICHTER_LETTER_Y);
     }
     script_slot_start(0, SCRIPT_KIND_PALETTE_LIST, MESSAGE_SCRIPT);
     set_screen_timer(RICHTER_WAIT_FRAMES);
@@ -205,11 +223,11 @@ static void count_down(void)
 {
     Object *screen = screen_object();
 
-    if (--screen->work_e != 0)
+    if (--SCREEN_FRAMES(screen) != 0)
         return;
-    if (--screen->work_f != 0)
+    if (--SCREEN_ROUNDS(screen) != 0)
         return;
-    g.stage_field_80 = 0;
+    g.mode_step = 0;
     g.game_sub_mode++;
 }
 
@@ -222,17 +240,17 @@ static void wait_richter(void)
 {
     Object *last = &g.objects[LAST_LETTER];
 
-    if ((pad_pressed(0) & PAD_RUN) != 0 && last->work_d == RICHTER_DONE) {
-        g.stage_field_80 = 0;
+    if ((pad_pressed(0) & PAD_RUN) != 0 && LETTER_COUNT(last) == RICHTER_DONE) {
+        g.mode_step = 0;
         g.game_sub_mode++;
         return;
     }
     for (int letter = LAST_LETTER; letter >= 0; letter--)
         richter_letter_step((unsigned)letter);
-    if (last->work_d == RICHTER_DONE)
+    if (LETTER_COUNT(last) == RICHTER_DONE)
         count_down();
-    else if (last->work_d == RICHTER_LAST_STEP)
-        last->work_d++;
+    else if (LETTER_COUNT(last) == RICHTER_LAST_STEP)
+        LETTER_COUNT(last)++;
 }
 
 /*
@@ -249,9 +267,9 @@ static void start_maria(void)
 
         object_clear((unsigned)letter);
         o->frame = (uint8_t)(letter + LETTER_FIRST_FRAME);
-        o->x_lo = (uint8_t)((letter << MARIA_LETTER_SPACING_SHIFT) + LETTER_X);
+        object_set_x_low(o, (uint8_t)((letter << MARIA_LETTER_SPACING_SHIFT) + LETTER_X));
         o->sprite_set = LETTER_SPRITE_SET;
-        o->y_lo = MARIA_LETTER_Y;
+        object_set_y_low(o, MARIA_LETTER_Y);
     }
     script_slot_start(0, SCRIPT_KIND_PALETTE_LIST, MESSAGE_SCRIPT);
     set_screen_timer(MARIA_WAIT_FRAMES);
@@ -390,8 +408,8 @@ static void maria_letter_reveal(unsigned letter)
         if (((y + 2) & (TILE_GROUP_BYTES - 1)) == 0)
             at += PLANE_ROW;
     }
-    o->work_d++;
-    amount = (uint8_t)(o->work_d << TURN_SHIFT);
+    LETTER_COUNT(o)++;
+    amount = (uint8_t)(LETTER_COUNT(o) << TURN_SHIFT);
     if (amount != 0) {
         stretch_letter_planes(amount);
         turn_letter_planes(amount);
@@ -403,7 +421,7 @@ static void maria_letter_reveal(unsigned letter)
         if ((at & (PLANE_COLUMNS - 1)) == 0)
             at += PLANE_ROW;
     }
-    vram_write(letter_address(letter), words, CONTINUE_LETTER_WORDS);
+    tile_words_put(letter_tile(letter), 0, words, CONTINUE_LETTER_WORDS);
 }
 
 /*
@@ -419,7 +437,7 @@ static void maria_letter_step(unsigned letter)
     if (o->state != 1)
         return;
     maria_letter_reveal(letter);
-    if (o->work_d != MARIA_DONE)
+    if (LETTER_COUNT(o) != MARIA_DONE)
         return;
     o->state++;
     g.objects[letter + 1].state++;
@@ -433,7 +451,7 @@ static void write_whole_letter(unsigned letter)
 
     for (unsigned i = 0; i < CONTINUE_LETTER_WORDS; i++)
         words[i] = (uint16_t)(pattern[2 * i] | pattern[2 * i + 1] << 8);
-    vram_write(letter_address(letter), words, CONTINUE_LETTER_WORDS);
+    tile_words_put(letter_tile(letter), 0, words, CONTINUE_LETTER_WORDS);
 }
 
 /*
@@ -449,7 +467,7 @@ static void wait_maria(void)
         if (!done)
             for (int letter = LAST_LETTER; letter >= 0; letter--)
                 write_whole_letter((unsigned)letter);
-        g.stage_field_80 = 0;
+        g.mode_step = 0;
         g.game_sub_mode++;
         return;
     }
@@ -487,17 +505,17 @@ static void fade(void)
 {
     Object *screen = screen_object();
 
-    if (g.stage_field_80 == 0) {
+    if (g.mode_step == 0) {
         list_channels_clear();                      /* the record clears 127 of the table's 128 bytes */
         for (unsigned slot = 0; slot < SCRIPT_SLOTS; slot++)
             script_slot_clear((uint8_t)slot);
         script_slot_start(0, SCRIPT_KIND_KEEP, 0);
-        screen->work_d = FADE_STEPS;
-        screen->work_e = 1;
-        g.stage_field_80++;
+        FADE_COUNT(screen) = FADE_STEPS;
+        SCREEN_FRAMES(screen) = 1;
+        g.mode_step++;
         return;
     }
-    if (--screen->work_e != 0)
+    if (--SCREEN_FRAMES(screen) != 0)
         return;
     {
         uint16_t *kept = effect_saved_colours();
@@ -507,8 +525,8 @@ static void fade(void)
                 kept[colour] = dimmed(kept[colour]);
     }
     script_slot_start(0, SCRIPT_KIND_RESTORE, FADE_RESTORE_SCRIPT);
-    screen->work_e = FADE_WAIT;
-    if (--screen->work_d != 0)
+    SCREEN_FRAMES(screen) = FADE_WAIT;
+    if (--FADE_COUNT(screen) != 0)
         return;
     g.game_sub_mode++;
 }
@@ -516,7 +534,7 @@ static void fade(void)
 /* The cursor on the row of the choice. */
 static void place_cursor(void)
 {
-    g.objects[CURSOR].y_lo = continue_cursor_row(g.continue_choice);
+    object_set_y_low(&g.objects[CURSOR], continue_cursor_row(g.continue_choice));
 }
 
 /*
@@ -528,13 +546,13 @@ static void place_cursor(void)
 static void clear_for_menu(void)
 {
     object_clear_enemies();
-    g.stage_field_90 = 0;
-    g.stage_field_91 = 0;
+    g.extra_life_taken = 0;
+    g.spare_2091 = 0;
     g.raster_effect = 0;
-    g.scroll_x_lo[0] = 0;
-    g.scroll_x_hi[0] = 0;
-    g.scroll_y_lo[0] = 0;
-    g.scroll_y_hi[0] = 0;
+    g.scroll_x[0] = scroll_with_low(g.scroll_x[0], 0);
+    g.scroll_x[0] = scroll_with_high(g.scroll_x[0], 0);
+    g.scroll_y[0] = scroll_with_low(g.scroll_y[0], 0);
+    g.scroll_y[0] = scroll_with_high(g.scroll_y[0], 0);
     object_clear(CURSOR);
     for (unsigned slot = CLEARED_FIRST; slot < OBJECT_END; slot++)
         object_clear(slot);
@@ -542,7 +560,7 @@ static void clear_for_menu(void)
     list_channel_start(0, 2, MENU_LIST);
     g.objects[CURSOR].frame = CURSOR_FRAME;
     g.objects[CURSOR].sprite_set = CURSOR_SPRITE_SET;
-    g.objects[CURSOR].x_lo = CURSOR_X;
+    object_set_x_low(&g.objects[CURSOR], CURSOR_X);      /* a cleared object: the screens are 0 */
     g.continue_choice = 0;
     place_cursor();
 }
@@ -561,8 +579,9 @@ static bool third_choice(void)
 static void show_menu(void)
 {
     script_slot_start(0, SCRIPT_KIND_PALETTE_LIST, MENU_SCRIPT);
-    if (!third_choice())
-        vram_fill(THIRD_CHOICE_LINE, BLANK_TILE, THIRD_CHOICE_WORDS);
+    if (!third_choice()) {
+        map_fill(0, THIRD_CHOICE_ROW, map_entry(BLANK_TILE, 0), THIRD_CHOICE_WORDS);
+    }
     g.game_sub_mode++;
 }
 
@@ -576,10 +595,10 @@ static void cursor_blink(void)
 
     if ((g.frame_tick & BLINK_PERIOD_MASK) != 0)
         return;
-    script_slot_start(0, SCRIPT_KIND_BLINK, continue_blink_script(cursor->work_d));
-    cursor->work_d++;
-    if (cursor->work_d >= CONTINUE_BLINK_STEPS)
-        cursor->work_d = 0;
+    script_slot_start(0, SCRIPT_KIND_BLINK, continue_blink_script(BLINK_STEP(cursor)));
+    BLINK_STEP(cursor)++;
+    if (BLINK_STEP(cursor) >= CONTINUE_BLINK_STEPS)
+        BLINK_STEP(cursor) = 0;
 }
 
 /*

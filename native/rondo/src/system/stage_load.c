@@ -6,6 +6,7 @@
 
 #include "audio/audio.h"
 #include "data/data.h"
+#include "data/system_tables.h"
 #include "system/overlay.h"
 #include "system/reset.h"
 #include "system/layers.h"
@@ -19,11 +20,11 @@
 #define ADPCM_MENU 0x24
 #define STAGE_AFTER_LAST_SECRET 0x80    /* the request past the last secret stage: on to stage 2's slot (the title's) */
 #define STAGE_TITLE 0x02                /* stage 2 is the title's load, not a stage */
-#define ROUTE_SECOND 0x05               /* g.stage_field_8c: the second route from here on */
+#define ROUTE_SECOND 0x05               /* g.exit_route: the second route from here on */
 #define STAGE_KEEPS_VRAM_A 0x10
 #define STAGE_KEEPS_VRAM_B 0x0C
 #define KEPT_WORDS 0x200u               /* $400 bytes */
-#define KEPT_FIRST (63u * 512u)         /* the video memory words kept: the last 512 of the sprite cells' range */
+#define KEPT_FIRST_TILE (63u * 512u / 16u)  /* the tile words kept: the last 512 of the sprite cells' range, from this tile */
 
 static uint16_t kept[KEPT_WORDS];
 
@@ -34,13 +35,13 @@ const uint16_t *stage_kept_vram(void)
 
 /*
  * @routine 0048:60A SaveVramToRam
- * WHAT IT DOES: Keeps 512 words of video memory (the original copied $400 bytes of it to RAM, for the stage's own code to
- * read back).
+ * WHAT IT DOES: Keeps 512 words of the pattern store (the original copied $400 bytes of video memory to RAM, for the stage's
+ * own code to read back).
  */
 static void save_vram(void)
 {
     for (unsigned i = 0; i < KEPT_WORDS; i++)
-        kept[i] = vram_read((uint16_t)(KEPT_FIRST + i));
+        kept[i] = tile_word(KEPT_FIRST_TILE, i);
 }
 
 /* A stage's request turned into the stage to run where its end leads elsewhere (the record's stage_redirect); true when
@@ -58,7 +59,7 @@ static bool redirect(uint8_t stage)
         g.stage = 0;
         return true;
     case 0x85:
-        if (g.stage_field_83 == 0x0A) {
+        if (g.section_entry == 0x0A) {
             g.stage_start = 1;
             next = 0x07;
         }
@@ -102,9 +103,9 @@ WaitRun stage_load(void)
     WaitRun run;
 
     if (at == 0) {
-        g.stage_flags_8e = secret ? 9 : 0;
+        g.stage_flags = secret ? 9 : 0;
         if (!secret && g.stage == 0)
-            g.stage_flags_8e++;
+            g.stage_flags++;
         if (g.character != g.character_loaded) {
             g.character_loaded = g.character;
             at = 1;
@@ -154,17 +155,17 @@ WaitRun stage_enter(void)
     WaitRun run;
 
     if (at == 0) {
-        g.stage_field_80 = 0;
-        g.stage_field_89 = 0;
-        g.stage_field_85 = 0;
-        g.stage_field_82 = 0;
-        g.stage_field_8f = 0;
-        g.stage_field_90 = 0;
-        g.stage_field_91 = 0;
-        g.stage_field_92 = 0;
-        g.stage_field_99 = 0;
-        g.stage_field_95 = 5;
-        g.stage_field_8c &= 0x7F;
+        g.mode_step = 0;
+        g.death_done = 0;
+        g.exit_step = 0;
+        g.section_index = 0;
+        g.pieces_broken = 0;
+        g.extra_life_taken = 0;
+        g.spare_2091 = 0;
+        g.boss_beaten = 0;
+        g.health_shown = 0;
+        g.hearts_shown = 5;
+        g.exit_route &= 0x7F;
         at = 1;
     }
     if (at == 1) {
@@ -180,7 +181,7 @@ WaitRun stage_enter(void)
             if (!(g.stage & STAGE_SECRET_BIT)) {
                 uint8_t stage = (uint8_t)((g.stage | STAGE_SECRET_BIT) & ~STAGE_ROUTE_BIT);
 
-                if (g.stage_field_8c >= ROUTE_SECOND)
+                if (g.exit_route >= ROUTE_SECOND)
                     stage |= STAGE_ROUTE_BIT;
                 g.stage = stage;
                 g.stage_start = 3;
@@ -188,12 +189,12 @@ WaitRun stage_enter(void)
                 g.stage = (uint8_t)((g.stage & STAGE_INDEX_MASK) + 2);
                 g.stage_start = 1;
             }
-            g.stage_field_8c = 0;
+            g.exit_route = 0;
         }
         if (!(g.stage_requested & STAGE_RESTART_BIT) && redirect(g.stage)) {
             at = 2;                                 /* the title's: the menu's scenes, no stage */
         } else {
-            g.stage_field_83 = 0;
+            g.section_entry = 0;
             at = 4;
         }
     }

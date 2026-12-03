@@ -3,7 +3,7 @@
  * game: hud.h is what it sees).
  *
  * The stage's overlay kept its number state in the last two slots of seven object columns (state.h says so: `objects[86]`
- * and `objects[87]`, from `work_d` on). The names below are what each byte holds; the original's address is in each
+ * and `objects[87]`, from the fourth work byte on). The names below are what each byte holds; the original's address is in each
  * comment, only for the comparison.
  */
 #ifndef RONDO_HUD_INTERNAL_H
@@ -11,34 +11,51 @@
 
 #include <stdbool.h>
 
+#include "object/object_own.h"
 #include "system/state.h"
 
-/* slot 86: the numbers as shown, and the blend's step */
-#define SHOWN_SCORE_LOW (g.objects[86].work_d)      /* $350E */
-#define SHOWN_SCORE_MID (g.objects[86].work_e)      /* $3566 */
-#define SHOWN_SCORE_HIGH (g.objects[86].work_f)     /* $35BE */
-#define SHOWN_STOCK (g.objects[86].work_g)          /* $3616 */
-#define BLEND_RUNNING (g.objects[86].work_h)        /* $366E nonzero while a blend slides one row into another */
-#define BLEND_STEP (g.objects[86].work_i)           /* $36C6 the score blend's step, 0 to 5 */
-#define SCORE_COPY_LOW (g.objects[86].work_j)       /* $371E the score when its blend began (kept, never read back here) */
-#define SCORE_COPY_MID (g.objects[86].work_k)       /* $3776 */
-#define SCORE_COPY_HIGH (g.objects[86].work_l)      /* $37CE */
+/* Slot 86's own state: the numbers as shown, and the blend's step. Kept in the slot, as the original kept it, so that the
+   clears of every slot (the attract, the continue screen, the ending) clear it too. */
+typedef OBJECT_OWN_VIEW {
+    uint8_t shown_score[3];             /* the score as the tile rows show it: BCD, low byte first, as g.score */
+    uint8_t shown_stock;
+    uint8_t blend_running;              /* nonzero while a blend slides one row into another */
+    uint8_t blend_step;                 /* the score blend's step, 0 to 5 */
+    uint8_t score_copy[3];              /* the score when its blend began (kept, never read back here) */
+} HudShown;
+OBJECT_OWN_FITS(HudShown);
+/* Slot 87's own state: the opening sequence and the blends' switches. */
+typedef OBJECT_OWN_VIEW {
+    uint8_t sequence_count;             /* the opening sequence's count */
+    uint8_t script_shown;               /* the wave script started last */
+    uint8_t sequence_flag;              /* toggled at the end of the sequence */
+    uint8_t stock_timer;                /* frames until the stock's change is shown, counted down */
+    uint8_t score_blend_on;             /* set while the score blend is wanted, clear for the others */
+} HudSequence;
+OBJECT_OWN_FITS(HudSequence);
+#define HUD_SHOWN OBJECT_OWN(HudShown, &g.objects[86])
+#define HUD_SEQUENCE OBJECT_OWN(HudSequence, &g.objects[87])
 
-/* slot 87: the opening sequence and the blends' switches */
-#define SEQUENCE_COUNT (g.objects[87].work_d)       /* $350F the opening sequence's count */
-#define SCRIPT_SHOWN (g.objects[87].work_e)         /* $3567 the wave script started last */
-#define SEQUENCE_FLAG (g.objects[87].work_f)        /* $35BF toggled at the end of the sequence */
-#define STOCK_TIMER (g.objects[87].work_g)          /* $3617 frames until the stock's change is shown, counted down */
-#define SCORE_BLEND_ON (g.objects[87].work_h)       /* $366F set while the score blend is wanted, clear for the others */
+#define SHOWN_SCORE_LOW (HUD_SHOWN->shown_score[0])
+#define SHOWN_SCORE_MID (HUD_SHOWN->shown_score[1])
+#define SHOWN_SCORE_HIGH (HUD_SHOWN->shown_score[2])
+#define SHOWN_STOCK (HUD_SHOWN->shown_stock)
+#define BLEND_RUNNING (HUD_SHOWN->blend_running)
+#define BLEND_STEP (HUD_SHOWN->blend_step)
+#define SCORE_COPY_LOW (HUD_SHOWN->score_copy[0])
+#define SCORE_COPY_MID (HUD_SHOWN->score_copy[1])
+#define SCORE_COPY_HIGH (HUD_SHOWN->score_copy[2])
+#define SEQUENCE_COUNT (HUD_SEQUENCE->sequence_count)
+#define SCRIPT_SHOWN (HUD_SEQUENCE->script_shown)
+#define SEQUENCE_FLAG (HUD_SEQUENCE->sequence_flag)
+#define STOCK_TIMER (HUD_SEQUENCE->stock_timer)
+#define SCORE_BLEND_ON (HUD_SEQUENCE->score_blend_on)
 
 #define FRAME_OBJECT 86                             /* the object whose frame the stage shows ($57 is the next one's) */
 #define FRAME_OBJECT_NEXT 87
 
 #define PAUSED_SEQUENCE 0x02                        /* g.paused bit 1: the opening sequence or a blend is running */
 #define PAUSED_GAME 0x01
-
-/* stage_tick.c: gives data/hud_tables the stage's overlay and second bank (each of the HUD's entry points does it first). */
-void hud_bind(void);
 
 /* number_blend.c */
 /*

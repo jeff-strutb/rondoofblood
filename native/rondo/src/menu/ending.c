@@ -112,10 +112,8 @@ static unsigned place_object(void)
     unsigned object = script[OPERAND];
 
     object_clear(object);
-    g.objects[object].x_lo = script[PLACE_X_LO];
-    g.objects[object].x_hi = script[PLACE_X_HI];
-    g.objects[object].y_lo = script[PLACE_Y_LO];
-    g.objects[object].y_hi = script[PLACE_Y_HI];
+    object_set_px_x(&g.objects[object], (uint16_t)(script[PLACE_X_LO] | script[PLACE_X_HI] << 8));   /* a cleared object: the fractions are zero */
+    object_set_px_y(&g.objects[object], (uint16_t)(script[PLACE_Y_LO] | script[PLACE_Y_HI] << 8));
     return object;
 }
 
@@ -131,10 +129,10 @@ static void place_title_object(unsigned object, uint8_t y)
     object_clear(object);
     g.objects[object].kind++;
     g.objects[object].start_arg = script[OPERAND];
-    g.objects[object].work_d = script[OPERAND + 1];
-    g.objects[object].work_e = script[OPERAND + 2];
-    g.objects[object].work_f = script[OPERAND + 3];
-    g.objects[object].y_lo = y;
+    GLYPH_STRING(&g.objects[object]) = script[OPERAND + 1];
+    GLYPH_WAIT_LOW(&g.objects[object]) = script[OPERAND + 2];
+    GLYPH_WAIT_HIGH(&g.objects[object]) = script[OPERAND + 3];
+    object_set_y_low(&g.objects[object], y);
 }
 
 /*
@@ -226,7 +224,7 @@ static WaitRun run_command(unsigned command, bool *advance)
         g.objects[object].frame = script[AFTER_PLACE];
         g.objects[object].sprite_set = script[AFTER_PLACE + 1];
         g.objects[object].start_arg = script[AFTER_PLACE + 2];
-        g.objects[object].work_d = script[AFTER_PLACE + 3];
+        SCENE_TIMER(&g.objects[object]) = script[AFTER_PLACE + 3];
         g.objects[object].kind = KIND_FLY_OFF;
         break;
     case COMMAND_SKIP:
@@ -332,7 +330,7 @@ WaitRun ending_step(void)
 /* The tables the palette effects and the list channels read in the ending's bank: kinds 1 and 2 of the effects and the lists
    of video-memory lists, which the ending's scripts use; the others it does not start. */
 static const OverlayTables ending_tables = {
-    ending_effect_list, ending_effect_fade_list, 0, 0, ending_effect_blocks, 0, 0, ending_channel_list, 0, ending_vram_list
+    ending_effect_list, ending_effect_fade_list, 0, 0, ending_effect_blocks, 0, 0, ending_channel_list, 0, 0, ending_vram_list
 };
 
 /*

@@ -53,7 +53,7 @@ void player_move_object_up_by_signed(unsigned slot, int8_t up);
    his X, and $14 either side of the point his Y plus his hitbox's Y offset gives; first screen only. */
 bool player_object_touches_player_box(unsigned slot);
 /* @routine 01BE:4E6 NudgeAngleByVelocityAndScroll: moves the object's angle by its X speed's sign and by the scroll
-   speed. The angle is the object's work_g (high byte) and work_f (low byte); work_h is its fraction. */
+   speed. The angle is the object's own 24 bits (object_angle, player_leaves.c), the low byte its fraction. */
 void player_nudge_angle_by_velocity_and_scroll(unsigned slot);
 
 /* ---- player_stage_start.c ---- */

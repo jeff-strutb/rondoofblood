@@ -9,6 +9,8 @@
 
 #include <stdint.h>
 
+#include "data/video_tables.h"
+
 #define STAGE5_D_STRIPS 10u             /* the tile strips the dissolve works on */
 
 uint8_t stage5_d_walk_speed(uint8_t direction);         /* StepAndPickSpeed093F: the X speed high byte by direction (0 left, 1 right) */
@@ -25,7 +27,7 @@ uint8_t stage5_d_attack_pause(uint8_t row);             /* EndAttack093F: the ne
 const uint8_t *stage5_d_rain_list(void);                /* RainDown093F */
 uint8_t stage5_d_rain_count(uint8_t row);               /* RainAtCounts093F: the eight counts a drop starts at */
 uint8_t stage5_d_rain_speed(uint8_t row, unsigned k);   /* RainAtCounts093F: the drop's X (k 0) and Y (k 1) speed high bytes by row */
-uint16_t stage5_d_strip_place(unsigned strip);          /* DissolveStripX093F: the video memory word address of the strip */
+TileWord stage5_d_strip_place(unsigned strip);          /* DissolveStripX093F: where the strip lies */
 uint8_t stage5_d_dagger_speed(uint8_t facing);          /* ThrownDagger093F: the one step it takes at its start, by facing */
 const uint8_t *stage5_d_dagger_list(void);              /* FlyDagger093F */
 uint8_t stage5_d_dagger_box(uint8_t row, unsigned k);   /* FlyDagger093F: the hit box (X offset, Y offset, half width, half height) by frame less the first */

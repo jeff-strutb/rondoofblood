@@ -7,4 +7,14 @@
 
 #include "object/object.h"
 
+/* stage8s_kinds.c */
+void stage8s_kind_24(unsigned slot);
+void stage8s_kind_25(unsigned slot);
+void stage8s_kind_26(unsigned slot);
+void stage8s_kind_27(unsigned slot);
+void stage8s_kind_28(unsigned slot);
+void stage8s_kind_29(unsigned slot);
+void stage8s_kind_2a(unsigned slot);
+void stage8s_kind_2b(unsigned slot);
+
 #endif

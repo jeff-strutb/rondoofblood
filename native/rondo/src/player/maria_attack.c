@@ -34,7 +34,7 @@ enum {
     ANIM_JUMP_UP = 0x0A, ANIM_JUMP_ACROSS = 0x0B,
     CRASH_KIND_BASE = 0x0D, CRASH_SLOW = 2, CRASH_FRAME_HELD = 0x52, CRASH_SCRIPT = 0x1B, CRASH_SIGNALLED = 2,
     TIMER_STOPPED = 0xFF,
-    JUMP_VY_LO = 0x80, JUMP_VY_HI = 0xFC, LIFT_ROWS = 3,
+    JUMP_VY = -0x380 /* $FC80 */, LIFT_ROWS = 3,
     RISE_ROW_LIMIT = 0x10               /* the rise's jump is made from row 0 when she is higher than this */
 };
 
@@ -223,7 +223,7 @@ bool maria_throw_item(void)
             if (g.objects[slot].kind == 0) {
                 object_clear(slot);
                 g.objects[slot].kind = KIND_ITEM7_PART;
-                g.objects[slot].work_d = attack;
+                OBJECT_ATTACK_SLOT(&g.objects[slot]) = attack;
                 return false;           /* the record's TYA: Z from the attack's slot, 3 or 4: never set */
             }
         }
@@ -330,7 +330,7 @@ void maria_crash_turn(void)
 
 /*
  * @routine 01DD:56B MariaCrashSignal
- * WHAT IT DOES: A crash's phase that waits on g.crash_field_d2: once it is set, animation $2C, the signal 2, her animation
+ * WHAT IT DOES: A crash's phase that waits on g.crash_meeting: once it is set, animation $2C, the signal 2, her animation
  * stopped, time back to normal, she may leave the top of the map with no push, and the phase goes on.
  * WAITS: no.
  */
@@ -349,7 +349,7 @@ void maria_crash_signal(void)
 
 /*
  * @routine 01DD:58B MariaCrashRise
- * WHAT IT DOES: A crash's last phase: her animation runs and she may leave the top of the map; once g.crash_field_d2 is set, the
+ * WHAT IT DOES: A crash's last phase: her animation runs and she may leave the top of the map; once g.crash_meeting is set, the
  * crash's end for her and a jump, from row 0 when she is higher than $10.
  * WAITS: no.
  */
@@ -364,8 +364,8 @@ void maria_crash_rise(void)
         return;
     maria_crash_recover();
     g.may_leave_top = 0;
-    if (o->y_lo < RISE_ROW_LIMIT)
-        o->y_lo = 0;
+    if (object_y_low(o) < RISE_ROW_LIMIT)
+        object_set_y_low(o, 0);
     maria_jump();
 }
 
@@ -495,8 +495,7 @@ void maria_speed_walk(void)
     Object *o = maria();
     uint16_t speed = maria_table16(MT_WALK_SPEEDS, o->facing_left);
 
-    o->vx_lo = (uint8_t)speed;
-    o->vx_hi = (uint8_t)(speed >> 8);
+    o->vx = (int16_t)speed;
 }
 
 /*
@@ -507,14 +506,11 @@ void maria_speed_walk(void)
 void maria_lift_three(void)
 {
     Object *o = maria();
-    uint16_t y = (uint16_t)((o->y_hi << 8 | o->y_lo) - LIFT_ROWS);
+    uint16_t y = (uint16_t)(object_px_y(o) - LIFT_ROWS);
 
-    o->y_lo = (uint8_t)y;
-    o->y_hi = (uint8_t)(y >> 8);
-    if (o->y_hi == 0xFF) {
-        o->y_lo = 0;
-        o->y_hi = 0;
-    }
+    if ((y >> 8) == 0xFF)
+        y = 0;
+    object_set_px_y(o, y);
 }
 
 /*
@@ -526,19 +522,18 @@ void maria_lift_three(void)
 void maria_jump_speed(void)
 {
     Object *o = maria();
-    unsigned lo = (unsigned)o->y_lo + g.scroll_y_lo[0];
+    unsigned lo = (unsigned)object_y_low(o) + scroll_low(g.scroll_y[0]);
     uint8_t hi = (uint8_t)(g.y_hi_screen[0] + (lo >> 8));
 
     JUMP_START_Y = (uint16_t)(hi << 8 | (uint8_t)lo);
     maria_stop_moving();
-    o->vy_lo = JUMP_VY_LO;
-    o->vy_hi = JUMP_VY_HI;
+    o->vy = JUMP_VY;
     maria_lift_three();
 }
 
 /*
  * @routine 01DD:6C8 MariaJump
- * WHAT IT DOES: Starts her jump (state 3, step 0): she may not leave the top, g.forced_press_b and g.player_field_c6 are cleared,
+ * WHAT IT DOES: Starts her jump (state 3, step 0): she may not leave the top, g.forced_press_b and g.air_turn_count are cleared,
  * the rise begun. With right or left held she takes the walking speed that way and animation $0B; jumping the way she did not
  * face she keeps her facing and the animation is $0A, as for a jump straight up. (She does not mark the jump's kind, as Richter
  * does.)
@@ -551,7 +546,7 @@ void maria_jump(void)
 
     g.may_leave_top = 0;
     g.forced_press_b = 0;
-    g.player_field_c6 = 0;
+    g.air_turn_count = 0;
     o->state = MARIA_STATE_JUMP;
     SUBSTATE(o) = 0;
     maria_jump_speed();

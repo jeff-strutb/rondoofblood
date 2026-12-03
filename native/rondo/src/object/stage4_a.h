@@ -4,6 +4,8 @@
 #ifndef RONDO_OBJECT_STAGE4_A_H
 #define RONDO_OBJECT_STAGE4_A_H
 
+#include "object/stage4.h"
+
 void stage4_kind_20(unsigned slot);     /* @routine 07DB:2EB the bat that charges */
 void stage4_kind_21(unsigned slot);     /* @routine 07DB:6FC the piece it throws */
 void stage4_kind_22(unsigned slot);     /* @routine 07DB:78E the walker */

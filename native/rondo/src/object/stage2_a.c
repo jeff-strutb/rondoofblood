@@ -17,6 +17,7 @@
 #define SLOT_FIRST_RELEASE 0x50u
 #define SLOT_END_RELEASE 0x54u
 #define HIT_BREAK 5u                    /* a hit of this much or more breaks the object */
+#define THROWN_UP (6u << 8)             /* the piece kind $30 throws is moved up this far (a speed of $FA00 for one move), 16.8 */
 
 /* The two objects that break into a piece share the end: the event recorded, the next kind the start argument names, a timer
    of $10, state 0, and the piece the kind says started in a free slot from $50 to $53 at the place. Returns that slot, or -1. */
@@ -60,9 +61,8 @@ void stage2_kind_30(unsigned slot)
     piece = break_into_piece(slot, 0x9C);
     if (piece < 0)
         return;
-    g.objects[piece].vy_hi = 0xFA;
-    object_apply_velocity_y((unsigned)piece);
-    g.objects[piece].vy_hi = 0;
+    /* The piece is new (its speed is zero), so the move is the whole of what the speed does. */
+    g.objects[piece].y = (g.objects[piece].y - THROWN_UP) & OBJ_POS_MASK;
 }
 
 /*
@@ -92,7 +92,7 @@ void stage2_kind_31(unsigned slot)
 /*
  * @routine 051B:0FE LoadOrFallAlongListByTimer
  * @routine 051B:135 StepListByTimerWithGravity
- * WHAT IT DOES: In state 0 loads the record and takes its two speeds from the four-byte row of a table its timer (work_d) picks.
+ * WHAT IT DOES: In state 0 loads the record and takes its two speeds from the four-byte row of a table its number (PIECE_NUMBER) picks.
  * Later steps the animation list the timer picks, applies gravity without a limit and moves.
  * WAITS: no.
  */
@@ -102,17 +102,15 @@ void stage2_kind_33(unsigned slot)
     unsigned row;
 
     if (o->state != 0) {
-        object_step_frames(slot, stage2_a_list_by_word(S2A_FALL_LISTS, o->work_d));
+        object_step_frames(slot, stage2_a_list_by_word(S2A_FALL_LISTS, PIECE_NUMBER(o)));
         object_apply_gravity_unlimited(slot);
         object_apply_velocity(slot);
         return;
     }
     object_load_record(slot);
-    row = (uint8_t)(o->work_d << 2);
-    o->vx_lo = stage2_a_bytes(S2A_RELEASE_SPEEDS)[row];
-    o->vx_hi = stage2_a_bytes(S2A_RELEASE_SPEEDS)[row + 1u];
-    o->vy_lo = stage2_a_bytes(S2A_RELEASE_SPEEDS)[row + 2u];
-    o->vy_hi = stage2_a_bytes(S2A_RELEASE_SPEEDS)[row + 3u];
+    row = (uint8_t)(PIECE_NUMBER(o) << 2);
+    o->vx = (int16_t)object_table_word(stage2_a_bytes(S2A_RELEASE_SPEEDS) + row);
+    o->vy = (int16_t)object_table_word(stage2_a_bytes(S2A_RELEASE_SPEEDS) + row + 2u);
 }
 
 /*
@@ -131,14 +129,12 @@ void stage2_kind_3d(unsigned slot)
         object_load_record(slot);
         o->sprite_set = 4;
         row = (uint8_t)((next_random(g.random) & 0x07u) << 2);
-        o->vx_lo = stage2_a_bytes(S2A_BOUNCE_SPEEDS)[row];
-        o->vx_hi = stage2_a_bytes(S2A_BOUNCE_SPEEDS)[row + 1u];
-        o->vy_lo = stage2_a_bytes(S2A_BOUNCE_SPEEDS)[row + 2u];
-        o->vy_hi = stage2_a_bytes(S2A_BOUNCE_SPEEDS)[row + 3u];
+        o->vx = (int16_t)object_table_word(stage2_a_bytes(S2A_BOUNCE_SPEEDS) + row);
+        o->vy = (int16_t)object_table_word(stage2_a_bytes(S2A_BOUNCE_SPEEDS) + row + 2u);
         return;
     }
     object_step_frames(slot, stage2_a_bytes(S2A_LIST_FALL_OR_LEAVE));
-    if (o->y_hi != 0 && (o->y_hi & 0x80) == 0) {
+    if (object_y_screen(o) != 0 && (object_y_screen(o) & 0x80) == 0) {
         object_clear(slot);
         return;
     }
@@ -148,8 +144,8 @@ void stage2_kind_3d(unsigned slot)
 
 /*
  * @routine 051B:286 LoadThenSpawnWhileScrolling
- * WHAT IT DOES: In state 0 loads the record. Later, while the screen scrolls right, it counts the 16-bit timer (work_d high,
- * work_e low) down. At zero (and in state 0) it looks in slots $30, $32 and $34 for a pair whose two kinds are zero, clears the
+ * WHAT IT DOES: In state 0 loads the record. Later, while the screen scrolls right, it counts the 16-bit timer (stage2_a_wait)
+ * down. At zero (and in state 0) it looks in slots $30, $32 and $34 for a pair whose two kinds are zero, clears the
  * first, starts a kind $22 object there at its place and sets its timer from a four-entry table by a random number.
  * WAITS: no.
  */
@@ -166,11 +162,9 @@ void stage2_kind_21(unsigned slot)
 
         if (g.speed_x[0] == 0 || (g.speed_x[0] & 0x80) != 0)
             return;
-        left = (unsigned)(o->work_d << 8 | o->work_e);
+        left = stage2_a_wait(o);
         if (left != 0) {
-            left--;
-            o->work_e = (uint8_t)left;
-            o->work_d = (uint8_t)(left >> 8);
+            stage2_a_set_wait(o, (uint16_t)(left - 1u));
             return;
         }
     }
@@ -182,6 +176,5 @@ void stage2_kind_21(unsigned slot)
     object_clear(at);
     object_start_at_place(0x22, slot, at);
     index = (uint8_t)((next_random(g.random) & 0x03u) << 1);
-    o->work_e = stage2_a_bytes(S2A_SPAWN_TIMERS)[index];
-    o->work_d = stage2_a_bytes(S2A_SPAWN_TIMERS)[index + 1u];
+    stage2_a_set_wait(o, object_table_word(stage2_a_bytes(S2A_SPAWN_TIMERS) + index));
 }

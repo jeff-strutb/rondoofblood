@@ -4,7 +4,7 @@
  *
  * An animation of these objects is a list of pairs (frames to show, frame) in the overlay (data/player_object_tables.h); the
  * pair's first byte is $FF to stop the animation and $FE to start the list over. The object keeps the animation in play
- * (work_a), the step in its list, and the frames left on the step (hurt_timer), as Richter himself does (player_input.c).
+ * (ANIMATION), the step in its list, and the frames left on the step (hurt_timer), as Richter himself does (player_input.c).
  */
 #include <stdint.h>
 
@@ -93,14 +93,14 @@ void player_object_next_state(unsigned slot)
 /*
  * @routine 01BD:47C RichterObjectQuicken
  * WHAT IT DOES: Once, at its animation's step 6 and while the whip has struck, makes an object's frame last 4 longer and
- * Richter's one frame shorter than that. The object's work_g marks it done.
+ * Richter's one frame shorter than that. The object's QUICKENED marks it done.
  * WAITS: no.
  */
 void player_object_quicken(unsigned slot)
 {
     Object *o = &g.objects[slot];
 
-    if (o->work_g != 0)
+    if (QUICKENED(o) != 0)
         return;
     if (ANIMATION_AT(o) != QUICKEN_STEP)
         return;
@@ -108,13 +108,13 @@ void player_object_quicken(unsigned slot)
         return;
     ANIMATION_TIMER(o) = (uint8_t)(ANIMATION_TIMER(o) + QUICKEN_BY);
     ANIMATION_TIMER(richter()) = (uint8_t)(ANIMATION_TIMER(o) - 1);
-    o->work_g++;
+    QUICKENED(o)++;
 }
 
 /*
  * @routine 01BD:49F RichterObjectFlash
- * WHAT IT DOES: While an object is charged (work_f), shows the flashing form of its frame, if it is one of the four that have
- * one (frames $07, $0E, $15, $1C become $8E to $91), with its sprite attribute for the flash: the flash flags by work_d less
+ * WHAT IT DOES: While an object is charged (CHARGED), shows the flashing form of its frame, if it is one of the four that have
+ * one (frames $07, $0E, $15, $1C become $8E to $91), with its sprite attribute for the flash: the flash flags by OUT_COUNT less
  * $0E, with bit 7.
  * WAITS: no.
  */
@@ -123,20 +123,20 @@ void player_object_flash(unsigned slot)
     Object *o = &g.objects[slot];
     unsigned i;
 
-    if (o->work_f == 0)
+    if (CHARGED(o) == 0)
         return;
     for (i = 0; i < sizeof flash_frames; i++) {
         if (o->frame != flash_frames[i])
             continue;
         o->frame = (uint8_t)(FLASH_FRAME_FIRST + i);
-        o->sprite_attr = (uint8_t)(player_table8(PT_FLASH_FLAGS, (uint8_t)(o->work_d - CHARGE_FLASH_FIRST)) | FLASH_BIT);
+        o->sprite_attr = (uint8_t)(player_table8(PT_FLASH_FLAGS, (uint8_t)(OUT_COUNT(o) - CHARGE_FLASH_FIRST)) | FLASH_BIT);
         return;
     }
 }
 
 /*
  * @routine 01BD:4D1 RichterObjectCharge
- * WHAT IT DOES: Charges an object (work_f becomes 1) from its count (work_d) of $0C on, the first time the way it faces is
+ * WHAT IT DOES: Charges an object (CHARGED becomes 1) from its count (OUT_COUNT) of $0C on, the first time the way it faces is
  * newly pressed on the pad.
  * WAITS: no.
  */
@@ -144,13 +144,13 @@ void player_object_charge(unsigned slot)
 {
     Object *o = &g.objects[slot];
 
-    if (o->work_d < CHARGE_FROM)
+    if (OUT_COUNT(o) < CHARGE_FROM)
         return;
-    if (o->work_f != 0)
+    if (CHARGED(o) != 0)
         return;
     if ((g.pad_pressed & player_table8(PT_CHARGE_PADS, o->facing_left)) == 0)
         return;
-    o->work_f++;
+    CHARGED(o)++;
 }
 
 /*
@@ -212,9 +212,8 @@ void player_object_add_x(unsigned slot, uint16_t amount)
 void player_object_fall(unsigned slot, uint8_t pull)
 {
     Object *o = &g.objects[slot];
-    uint16_t speed = (uint16_t)(o->vy_hi << 8 | o->vy_lo);
 
-    player_object_set_vy(slot, (uint16_t)(speed + pull));
+    o->vy = (int16_t)(o->vy + pull);
 }
 
 /*
@@ -227,10 +226,8 @@ void player_object_fall_capped(unsigned slot, uint8_t pull)
     Object *o = &g.objects[slot];
 
     player_object_fall(slot, pull);
-    if (!(o->vy_hi & 0x80) && o->vy_hi >= FALL_LIMIT) {
-        o->vy_hi = FALL_LIMIT;
-        o->vy_lo = 0;
-    }
+    if (o->vy >= FALL_LIMIT * 0x100)
+        o->vy = FALL_LIMIT * 0x100;
 }
 
 /*
@@ -240,8 +237,7 @@ void player_object_fall_capped(unsigned slot, uint8_t pull)
  */
 void player_object_stop_x(unsigned slot)
 {
-    g.objects[slot].vx_lo = 0;
-    g.objects[slot].vx_hi = 0;
+    g.objects[slot].vx = 0;
 }
 
 /*
@@ -251,8 +247,7 @@ void player_object_stop_x(unsigned slot)
  */
 void player_object_stop_y(unsigned slot)
 {
-    g.objects[slot].vy_lo = 0;
-    g.objects[slot].vy_hi = 0;
+    g.objects[slot].vy = 0;
 }
 
 /*
@@ -368,14 +363,14 @@ void player_object_scroll_and_move(unsigned slot)
 uint8_t player_object_probe(unsigned slot, uint16_t across, uint16_t down, uint8_t *depth)
 {
     Object *o = &g.objects[slot];
-    unsigned low = (unsigned)o->y_lo + (down & 0xFF);
+    unsigned low = (unsigned)object_y_low(o) + (down & 0xFF);
     TerrainPoint point;
 
     *depth = (uint8_t)low;
     if (low > 0xFF)
         return 0;
     point = stage_tile_read((uint16_t)(player_object_x(slot) + across),
-                            (uint16_t)((uint8_t)(o->y_hi + (down >> 8)) << 8 | (uint8_t)low));
+                            (uint16_t)((uint8_t)(object_y_screen(o) + (down >> 8)) << 8 | (uint8_t)low));
     *depth = point.down;
     return point.answer;
 }

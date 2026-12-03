@@ -27,13 +27,40 @@
 #define LOOP_CARRIES_PLAYER 0x01u       /* loop_flags bit 0: the raft is moving the player with it */
 #define PUSH_CARRIED 0x10u              /* g.player_push bit 4: the player is pushed by the block's speed */
 
+/* The raft's own state. */
+typedef OBJECT_OWN_VIEW {
+    uint16_t swing_angle;               /* the swing's angle (a turn is $10000) */
+    union {
+        uint16_t kept_x;                /* its map X pixel, kept from its start: the swing's drift is corrected to it */
+        struct {
+            uint8_t kept_x_low;
+            uint8_t kept_x_screen;      /* the screen it lay on */
+        };
+    };
+    uint8_t unused;
+    uint8_t touching;                   /* 1 while the player touches it */
+    uint8_t bob;                        /* the step of the bob it sinks by (0 not bobbing, to BOB_END) */
+    uint8_t touch_began;                /* 1 for the frame a touch began */
+    uint8_t touched_before;             /* the touch of the frame before, or 1 on a column hit */
+    uint8_t pieces;                     /* the pieces thrown so far */
+} Raft;
+OBJECT_OWN_FITS(Raft);
+#define RAFT_KEPT_X(o) (OBJECT_OWN(Raft, o)->kept_x_low)
+#define RAFT_KEPT_X_SCREEN(o) (OBJECT_OWN(Raft, o)->kept_x_screen)
+#define RAFT_TOUCHING(o) (OBJECT_OWN(Raft, o)->touching)
+#define RAFT_TOUCHED_BEFORE(o) (OBJECT_OWN(Raft, o)->touched_before)
+#define RAFT_TOUCH_BEGAN(o) (OBJECT_OWN(Raft, o)->touch_began)
+#define RAFT_BOB(o) (OBJECT_OWN(Raft, o)->bob)
+#define RAFT_PIECES(o) (OBJECT_OWN(Raft, o)->pieces)
+static inline uint16_t raft_swing_angle(const Object *o) { return OBJECT_OWN(const Raft, o)->swing_angle; }
+static inline void raft_set_swing_angle(Object *o, uint16_t angle) { OBJECT_OWN(Raft, o)->swing_angle = angle; }
+
 /* A new object of `kind` in slot `to`, at the raft's Y low byte and X (SetKindAndPlaceOfY051B). */
 static void start_piece(unsigned slot, unsigned to, uint8_t kind)
 {
     g.objects[to].kind = kind;
-    g.objects[to].y_lo = g.objects[slot].y_lo;
-    g.objects[to].x_lo = g.objects[slot].x_lo;
-    g.objects[to].x_hi = g.objects[slot].x_hi;
+    object_set_y_low(&g.objects[to], object_y_low(&g.objects[slot]));
+    object_set_px_x(&g.objects[to], object_px_x(&g.objects[slot]));
 }
 
 /*
@@ -64,34 +91,30 @@ static void break_into_six(unsigned slot)
 
 /*
  * @routine 051D:6DE SwingAndDrift051B
- * WHAT IT DOES: X speed from the cosine of a 16-bit angle (work_e:work_d) times $B0; every full turn corrects X by how far it
- * has drifted from the kept map X (work_g).
+ * WHAT IT DOES: X speed from the cosine of a 16-bit angle (raft_swing_angle) times $B0; every full turn corrects X by how far it
+ * has drifted from the kept map X (RAFT_KEPT_X).
  * WAITS: no.
  */
 static void swing_and_drift(unsigned slot)
 {
     Object *o = &g.objects[slot];
-    uint32_t product = scale_by_cosine(o->work_e, SWING_SPEED);
-    unsigned angle = (unsigned)(o->work_e << 8 | o->work_d) + SWING_STEP;
+    uint32_t product = scale_by_cosine((uint8_t)(raft_swing_angle(o) >> 8), SWING_SPEED);
+    unsigned angle = raft_swing_angle(o) + SWING_STEP;
     uint8_t map_x;
 
-    o->vx_hi = (uint8_t)(product >> 16);
-    o->vx_lo = (uint8_t)(product >> 8);
-    o->work_d = (uint8_t)angle;
-    o->work_e = (uint8_t)(angle >> 8);
+    o->vx = (int16_t)(product >> 8);
+    raft_set_swing_angle(o, (uint16_t)angle);
     if (angle <= 0xFFFFu)
         return;
-    o->work_d = 0;
-    o->work_e = 0;
-    o->x_frac = 0;
-    map_x = (uint8_t)(g.scroll_x_lo[0] + o->x_lo);
-    o->vx_hi = (uint8_t)(0u - (uint8_t)(map_x - o->work_g));
-    o->vx_lo = 0;
+    raft_set_swing_angle(o, 0);
+    o->x &= ~0xFFu;                     /* the fraction is dropped */
+    map_x = (uint8_t)(scroll_low(g.scroll_x[0]) + object_x_low(o));
+    o->vx = (int16_t)((uint16_t)(uint8_t)(0u - (uint8_t)(map_x - RAFT_KEPT_X(o))) << 8);
 }
 
 /*
  * @routine 051D:736 CarryTouchingPlayer051B
- * WHAT IT DOES: With the player touching (a box $20 by $10): marks it in work_i (and work_l on a column hit) and, the player
+ * WHAT IT DOES: With the player touching (a box $20 by $10): marks it in RAFT_TOUCHING (and RAFT_TOUCHED_BEFORE on a column hit) and, the player
  * standing still, pushes him by the object's X speed and sets loop flag bit 0; else clears that bit.
  * WAITS: no.
  */
@@ -99,26 +122,26 @@ static void carry_touching_player(unsigned slot)
 {
     Object *o = &g.objects[slot];
 
-    o->work_i = 0;
+    RAFT_TOUCHING(o) = 0;
     if (!object_contact_with_player(slot, BOX_WIDTH, BOX_HEIGHT)) {
         o->loop_flags &= (uint8_t)~LOOP_CARRIES_PLAYER;
         return;
     }
     if ((g.column_hit[0] | g.column_hit[1] | g.column_hit[2]) != 0)
-        o->work_l = 1;
-    o->work_i = 1;
-    if ((g.objects[0].vx_lo | g.objects[0].vx_hi) != 0) {
+        RAFT_TOUCHED_BEFORE(o) = 1;
+    RAFT_TOUCHING(o) = 1;
+    if (g.objects[0].vx != 0) {
         o->loop_flags &= (uint8_t)~LOOP_CARRIES_PLAYER;
         return;
     }
     g.player_push |= PUSH_CARRIED;
-    g.push_x = (uint16_t)(o->vx_hi << 8 | o->vx_lo);
+    g.push_x = (uint16_t)o->vx;
     o->loop_flags |= LOOP_CARRIES_PLAYER;
 }
 
 /*
  * @routine 051D:781 SinkAndThrowOnTouch051B
- * WHAT IT DOES: On a new touch, starts a bob (work_j) and, a free slot found, throws a piece, counting up to four in work_m;
+ * WHAT IT DOES: On a new touch, starts a bob (RAFT_BOB) and, a free slot found, throws a piece, counting up to four in RAFT_PIECES;
  * while bobbing, takes Y from the table at $C7E6.
  * WAITS: no.
  */
@@ -127,23 +150,23 @@ static void sink_and_throw_on_touch(unsigned slot)
     Object *o = &g.objects[slot];
     int to;
 
-    if (o->work_j != 0) {
-        if (o->work_j == BOB_END) {
-            o->work_j = 0;
+    if (RAFT_BOB(o) != 0) {
+        if (RAFT_BOB(o) == BOB_END) {
+            RAFT_BOB(o) = 0;
             return;
         }
-        o->y_lo = raft_bob_y(o->work_j);
-        o->work_j++;
+        object_set_y_low(o, raft_bob_y(RAFT_BOB(o)));
+        RAFT_BOB(o)++;
         return;
     }
-    if (o->work_k == 0)
+    if (RAFT_TOUCH_BEGAN(o) == 0)
         return;
-    o->work_j++;
+    RAFT_BOB(o)++;
     o->anim_step = 1;
-    o->work_m++;
+    RAFT_PIECES(o)++;
     to = object_find_free(SPAWN_FIRST, SPAWN_END);
     if (to < 0) {
-        o->work_m--;
+        RAFT_PIECES(o)--;
         return;
     }
     throw_piece(slot, (unsigned)to);
@@ -152,8 +175,8 @@ static void sink_and_throw_on_touch(unsigned slot)
 /*
  * @routine 051D:66E RaftOnWater051B
  * WHAT IT DOES: A floating platform. State 0 loads the record as sprite set 6 frame 1 and keeps its map X. After: steps the list
- * once started; at four in work_m breaks up; else swings, moves sideways unless holding the player while the screen scrolls,
- * checks for the player and sinks on a new touch (work_k marks a touch that began this frame).
+ * once started; at four in RAFT_PIECES breaks up; else swings, moves sideways unless holding the player while the screen scrolls,
+ * checks for the player and sinks on a new touch (RAFT_TOUCH_BEGAN marks a touch that began this frame).
  * WAITS: no.
  */
 void stage2_kind_2b(unsigned slot)
@@ -164,23 +187,23 @@ void stage2_kind_2b(unsigned slot)
     if (object_load_if_new(slot)) {
         o->sprite_set = SPRITE_SET_RAFT;
         o->frame = FRAME_RAFT;
-        map_x = (unsigned)g.scroll_x_lo[0] + o->x_lo;
-        o->work_g = (uint8_t)map_x;
-        o->work_f = (uint8_t)(g.x_hi_screen[0] + o->x_hi + (map_x > 0xFFu));
+        map_x = (unsigned)scroll_low(g.scroll_x[0]) + object_x_low(o);
+        RAFT_KEPT_X(o) = (uint8_t)map_x;
+        RAFT_KEPT_X_SCREEN(o) = (uint8_t)(g.x_hi_screen[0] + object_x_screen(o) + (map_x > 0xFFu));
         return;
     }
     if (o->anim_step != 0)
         (void)object_step_frames(slot, raft_list());
-    if (o->work_m >= PIECES_TO_BREAK) {
+    if (RAFT_PIECES(o) >= PIECES_TO_BREAK) {
         break_into_six(slot);
         return;
     }
     swing_and_drift(slot);
-    if ((o->loop_flags & LOOP_CARRIES_PLAYER) == 0 || (g.step_x_lo[0] | g.step_x_hi[0]) == 0)
+    if ((o->loop_flags & LOOP_CARRIES_PLAYER) == 0 || g.step_x[0] == 0)
         object_apply_velocity_x(slot);
-    o->work_k = 0;
-    o->work_l = o->work_i;
+    RAFT_TOUCH_BEGAN(o) = 0;
+    RAFT_TOUCHED_BEFORE(o) = RAFT_TOUCHING(o);
     carry_touching_player(slot);
-    o->work_k = (uint8_t)((o->work_l ^ o->work_i) & o->work_i);
+    RAFT_TOUCH_BEGAN(o) = (uint8_t)((RAFT_TOUCHED_BEFORE(o) ^ RAFT_TOUCHING(o)) & RAFT_TOUCHING(o));
     sink_and_throw_on_touch(slot);
 }

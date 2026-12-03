@@ -14,7 +14,6 @@
 #include "menu/scene_after.h"
 #include "object/object.h"
 #include "system/reset.h"
-#include "system/scene.h"
 #include "system/state.h"
 
 enum {
@@ -51,14 +50,13 @@ static WaitRun begin(void)
 {
     if (game_reset() == WAIT_ON)
         return WAIT_ON;
-    scene_after_bind(data_bank(AFTER_PATTERN_BANK));
     cutscene_start(scene_after_script(AFTER_58));
     return WAIT_DONE;
 }
 
 /*
  * @routine 267B:168 Scene58CommandPlaceWorked
- * WHAT IT DOES: Command 17: an object placed at the script's X and Y, its work_e, sprite set, start argument and work_d from
+ * WHAT IT DOES: Command 17: an object placed at the script's X and Y, its AFTER_LIST, sprite set, start argument and SCENE_TIMER from
  * the script, kind 4 (the slide that then plays a frame list).
  */
 static void place_worked(const uint8_t *script)
@@ -68,14 +66,12 @@ static void place_worked(const uint8_t *script)
 
     object_clear(object);
     o = &g.objects[object];
-    o->x_lo = script[PLACE_X_LO];
-    o->x_hi = script[PLACE_X_HI];
-    o->y_lo = script[PLACE_Y_LO];
-    o->y_hi = script[PLACE_Y_HI];
-    o->work_e = script[AFTER_PLACE];
+    object_set_px_x(o, (uint16_t)(script[PLACE_X_LO] | script[PLACE_X_HI] << 8));   /* a cleared object: the fractions are zero */
+    object_set_px_y(o, (uint16_t)(script[PLACE_Y_LO] | script[PLACE_Y_HI] << 8));
+    AFTER_LIST(o) = script[AFTER_PLACE];
     o->sprite_set = script[AFTER_PLACE + 1];
     o->start_arg = script[AFTER_PLACE + 2];
-    o->work_d = script[AFTER_PLACE + 3];
+    SCENE_TIMER(o) = script[AFTER_PLACE + 3];
     o->kind = KIND_WORKED;
 }
 
@@ -95,7 +91,7 @@ static void branch_on_progress(void)
 /*
  * @routine 267B:1B4 Scene58CommandPlaceTitleObjectALow
  * WHAT IT DOES: Command 9 in this overlay: slot $2E emptied and started (kind 1) with the four operands as start argument and
- * work_d to work_f, Y low $40 and X high stepped down one. (No script of the overlay uses it.)
+ * the glyph object's string and waits, Y low $40 and the screen byte of X stepped down one. (No script of the overlay uses it.)
  */
 static void place_title_object_low(const uint8_t *script)
 {
@@ -105,11 +101,11 @@ static void place_title_object_low(const uint8_t *script)
     o = &g.objects[TITLE_OBJECT_A];
     o->kind++;
     o->start_arg = script[3];
-    o->work_d = script[4];
-    o->work_e = script[5];
-    o->work_f = script[6];
-    o->y_lo = TITLE_Y_LOW;
-    o->x_hi--;
+    GLYPH_STRING(o) = script[4];
+    GLYPH_WAIT_LOW(o) = script[5];
+    GLYPH_WAIT_HIGH(o) = script[6];
+    object_set_y_low(o, TITLE_Y_LOW);
+    object_set_px_x(o, (uint16_t)(object_px_x(o) - 0x100));
 }
 
 /*

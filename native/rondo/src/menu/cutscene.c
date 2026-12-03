@@ -142,10 +142,8 @@ static unsigned place_object(void)
     unsigned object = script[OPERAND];
 
     object_clear(object);
-    g.objects[object].x_lo = script[PLACE_X_LO];
-    g.objects[object].x_hi = script[PLACE_X_HI];
-    g.objects[object].y_lo = script[PLACE_Y_LO];
-    g.objects[object].y_hi = script[PLACE_Y_HI];
+    object_set_px_x(&g.objects[object], (uint16_t)(script[PLACE_X_LO] | script[PLACE_X_HI] << 8));   /* a cleared object: the fractions are zero */
+    object_set_px_y(&g.objects[object], (uint16_t)(script[PLACE_Y_LO] | script[PLACE_Y_HI] << 8));
     return object;
 }
 
@@ -155,10 +153,10 @@ static void place_title_object(unsigned object, uint8_t y)
     object_clear(object);
     g.objects[object].kind++;
     g.objects[object].start_arg = script[3];
-    g.objects[object].work_d = script[4];
-    g.objects[object].work_e = script[5];
-    g.objects[object].work_f = script[6];
-    g.objects[object].y_lo = y;
+    GLYPH_STRING(&g.objects[object]) = script[4];
+    GLYPH_WAIT_LOW(&g.objects[object]) = script[5];
+    GLYPH_WAIT_HIGH(&g.objects[object]) = script[6];
+    object_set_y_low(&g.objects[object], y);
 }
 
 /*
@@ -240,15 +238,15 @@ static WaitRun run_command(const CutsceneScene *s, unsigned command, bool *advan
         g.objects[object].frame = script[AFTER_PLACE];
         g.objects[object].sprite_set = script[AFTER_PLACE + 1];
         g.objects[object].start_arg = script[AFTER_PLACE + 2];
-        g.objects[object].work_d = script[AFTER_PLACE + 3];
+        SCENE_TIMER(&g.objects[object]) = script[AFTER_PLACE + 3];
         g.objects[object].kind = KIND_SLIDE;
         break;
     case COMMAND_LOAD_BANKS:
         menu_unconverted("a cutscene script's load of banks (command 15)");
         break;
     case COMMAND_SET_SCROLL:
-        g.scroll_x_hi[0] = (uint8_t)(script[OPERAND] >> 4);
-        g.scroll_y_hi[0] = (uint8_t)(script[OPERAND] & 0x0F);
+        g.scroll_x[0] = scroll_with_high(g.scroll_x[0], (uint8_t)(script[OPERAND] >> 4));
+        g.scroll_y[0] = scroll_with_high(g.scroll_y[0], (uint8_t)(script[OPERAND] & 0x0F));
         break;
     default:
         break;
@@ -331,23 +329,21 @@ void cutscene_play_list_once(unsigned scene, unsigned object)
 
 /*
  * @routine 25D3:2A9 Scene5CSlideForCount
- * WHAT IT DOES: Gives the object the speeds its start argument names, then moves it for work_d frames.
+ * WHAT IT DOES: Gives the object the speeds its start argument names, then moves it for SCENE_TIMER frames.
  */
 void cutscene_slide_for_count(unsigned scene, unsigned object)
 {
     Object *o = &g.objects[object];
 
     if (o->state == 0) {
-        o->vx_lo = cutscene_slide_speed(scene, 0, o->start_arg);
-        o->vx_hi = cutscene_slide_speed(scene, 1, o->start_arg);
-        o->vy_lo = cutscene_slide_speed(scene, 2, o->start_arg);
-        o->vy_hi = cutscene_slide_speed(scene, 3, o->start_arg);
+        o->vx = (int16_t)(cutscene_slide_speed(scene, 0, o->start_arg) | cutscene_slide_speed(scene, 1, o->start_arg) << 8);
+        o->vy = (int16_t)(cutscene_slide_speed(scene, 2, o->start_arg) | cutscene_slide_speed(scene, 3, o->start_arg) << 8);
         o->state++;
         return;
     }
     if (o->state != 1)
         return;
     object_apply_velocity(object);
-    if (--o->work_d == 0)
+    if (--SCENE_TIMER(o) == 0)
         o->state++;
 }

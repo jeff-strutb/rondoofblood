@@ -1,6 +1,7 @@
 /*
  * stage2_a_tables.c: see stage2_a_tables.h. The places are the objects' overlay of stage 2 (sector 051B to 051C, $B000 to $BDFF).
  */
+#include "data/data_internal.h"
 #include "data/object_tables.h"
 #include "data/stage2_a_tables.h"
 

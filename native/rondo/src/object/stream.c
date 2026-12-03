@@ -32,24 +32,15 @@ static Axis level_axis_scroll(void)
     Axis a;
 
     if (g.level_axis == AXIS_VERTICAL) {
-        a.low = g.scroll_y_lo[0];
+        a.low = scroll_low(g.scroll_y[0]);
         a.screen = g.y_hi_screen[0];
         a.speed = g.speed_y[0];
     } else {
-        a.low = g.scroll_x_lo[0];
+        a.low = scroll_low(g.scroll_x[0]);
         a.screen = g.x_hi_screen[0];
         a.speed = g.speed_x[0];
     }
     return a;
-}
-
-/* One position take away another as bytes, with the borrow running on: the original works the 16-bit subtract this way. */
-static void subtract_into(uint8_t *low, uint8_t *high, uint8_t sub_low, uint8_t sub_high)
-{
-    unsigned borrow = *low < sub_low ? 1u : 0u;
-
-    *low = (uint8_t)(*low - sub_low);
-    *high = (uint8_t)(*high - sub_high - borrow);
 }
 
 /*
@@ -63,32 +54,26 @@ static void subtract_into(uint8_t *low, uint8_t *high, uint8_t sub_low, uint8_t 
 static void place_object(const StreamRecord *r)
 {
     Object *o;
-    uint8_t across_low, across_high;
+    uint16_t scroll_x, scroll_y;
 
     object_clear(r->slot);
     o = &g.objects[r->slot];
     o->kind = r->kind;
+    scroll_x = (uint16_t)(scroll_low(g.scroll_x[0]) | g.x_hi_screen[0] << 8);
     if (g.level_axis != AXIS_VERTICAL) {
-        o->x_lo = (uint8_t)r->position;
-        o->x_hi = (uint8_t)(r->position >> 8);
-        subtract_into(&o->x_lo, &o->x_hi, g.scroll_x_lo[0], g.x_hi_screen[0]);
-        across_low = r->arg_a;
-        across_high = r->arg_b;
-        subtract_into(&across_low, &across_high, g.scroll_y_offset, g.y_hi_screen[0]);
-        o->y_lo = across_low;
-        o->y_hi = across_high;
-        if (g.level_axis != AXIS_HEIGHT_FIXED) {
-            uint8_t sign = (g.scroll_y_lo[0] & 0x80) ? 0xFFu : 0;
+        uint16_t across = (uint16_t)((r->arg_a | r->arg_b << 8) - (g.scroll_y_offset | g.y_hi_screen[0] << 8));
 
-            subtract_into(&o->y_lo, &o->y_hi, g.scroll_y_lo[0], sign);
+        if (g.level_axis != AXIS_HEIGHT_FIXED) {
+            uint8_t sign = (scroll_low(g.scroll_y[0]) & 0x80) ? 0xFFu : 0;
+
+            across = (uint16_t)(across - (scroll_low(g.scroll_y[0]) | sign << 8));
         }
+        object_set_px_x(o, (uint16_t)(r->position - scroll_x));
+        object_set_px_y(o, across);
     } else {
-        o->y_lo = (uint8_t)r->position;
-        o->y_hi = (uint8_t)(r->position >> 8);
-        subtract_into(&o->y_lo, &o->y_hi, g.scroll_y_lo[0], g.y_hi_screen[0]);
-        o->x_lo = r->arg_a;
-        o->x_hi = r->arg_b;
-        subtract_into(&o->x_lo, &o->x_hi, g.scroll_x_lo[0], g.x_hi_screen[0]);
+        scroll_y = (uint16_t)(scroll_low(g.scroll_y[0]) | g.y_hi_screen[0] << 8);
+        object_set_px_y(o, (uint16_t)(r->position - scroll_y));
+        object_set_px_x(o, (uint16_t)((r->arg_a | r->arg_b << 8) - scroll_x));
     }
     o->start_arg = r->start_arg;
     o->scroll_band = r->flags;

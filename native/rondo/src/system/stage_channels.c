@@ -10,28 +10,16 @@
 #include <stdint.h>
 
 #include "data/system_tables.h"
-#include "system/scene.h"
+#include "data/video_tables.h"
 #include "system/stage.h"
 #include "system/state.h"
 #include "video/video.h"
 
 #define CHANNELS 8
-#define EFFECT_BANK 4
 #define KIND_LISTS 1
 #define KIND_COPIES 3
 #define LIST_END 0xFF
 #define LIST_RESTART 0xFE
-#define COPY_HOLD 0                     /* the codes of a list of copies */
-#define COPY_SHIFTED 1
-#define COPY_RESTART 2
-#define COPY_SHIFTED_BYTES 5            /* the bytes an entry takes */
-#define COPY_PLAIN_BYTES 6
-#define HOLD_BYTES 2
-
-static const uint8_t *bank(void)
-{
-    return data_bank(EFFECT_BANK);
-}
 
 static void free_channel(ListChannel *c)
 {
@@ -41,45 +29,42 @@ static void free_channel(ListChannel *c)
     c->place = 0;
 }
 
-/* @routine 0251:133 AddToListWord: adds a byte to the channel's 16-bit word (its place in a list of copies), carrying into the high byte. */
-static void add_to_list_word(ListChannel *c, unsigned amount)
+/* The channel's word (its place in the list of copies). */
+static uint16_t place_of(const ListChannel *c)
 {
-    unsigned word = ((unsigned)c->word_hi << 8 | c->word_lo) + amount;
-
-    c->word_lo = (uint8_t)word;
-    c->word_hi = (uint8_t)(word >> 8);
+    return c->word;
 }
 
-static const uint8_t *word_bytes(const ListChannel *c)
+/*
+ * @routine 0251:133 AddToListWord
+ * WHAT IT DOES: Moves the channel's 16-bit word (its place in a list of copies) on to `place`, the place of the entry after the one just
+ * taken (data/ gives it), carrying into the high byte.
+ */
+static void place_set(ListChannel *c, uint16_t place)
 {
-    return stage_effect_blocks(bank(), (unsigned)c->word_hi << 8 | c->word_lo);
+    c->word = place;
 }
 
 static void load_copy_list(ListChannel *c)
 {
-    unsigned address = stage_copy_list_address(bank(), c->list);
-
-    c->word_lo = (uint8_t)address;
-    c->word_hi = (uint8_t)(address >> 8);
+    place_set(c, stage_copy_list_start(c->list));
 }
 
-/* `count` words (0 is 256) copied inside video memory, in order, from `from` to `to`. */
-static void copy_words(unsigned from, unsigned to, unsigned count)
+/* `count` words (0 is 256) of a step copied, in order, from its source to its destination: tile words or map entries. */
+static void copy_words(const CopyStep *step)
 {
-    if (count == 0)
-        count = 256;
-    for (unsigned i = 0; i < count; i++) {
-        uint16_t word = vram_read((uint16_t)(from + i));
+    unsigned count = step->count == 0 ? 256u : step->count;
 
-        vram_write((uint16_t)(to + i), &word, 1);
-    }
+    if (step->tiles)
+        tile_words_copy(step->tile_from, step->tile_to, count);
+    else
+        map_copy(step->map_from, step->map_to, count);
 }
 
 /*
- * Kind 3: the list of copies at the channel's word, one entry after another until a hold or the end. An entry is a code and its
- * operands: 0 holds (its hold) and goes past it, 2 starts the list over, a code with the top bit set ends the list and frees the
- * channel, 1 copies from a shifted place (the read address's low nibble and the write address's high nibble are one byte), and any
- * other copies from a plain place.
+ * Kind 3: the list of copies at the channel's word, one entry after another until a hold or the end. An entry is a step: a hold goes past
+ * its entry and waits, a restart starts the list over, the end frees the channel, and a copy moves words and goes
+ * on to the next entry.
  */
 static void run_copies(ListChannel *c)
 {
@@ -93,35 +78,23 @@ static void run_copies(ListChannel *c)
         return;
     }
     for (;;) {
-        const uint8_t *entry = word_bytes(c);
-        uint8_t op = entry[0];
+        CopyStep step = stage_copy_step(place_of(c), map_columns());
 
-        if (op & 0x80) {
+        if (step.kind == COPY_STEP_END) {
             free_channel(c);
             return;
         }
-        if (op == COPY_HOLD) {
-            c->hold = entry[1];
-            add_to_list_word(c, HOLD_BYTES);
+        if (step.kind == COPY_STEP_HOLD) {
+            c->hold = step.hold;
+            place_set(c, step.next);
             return;
         }
-        if (op == COPY_RESTART) {
+        if (step.kind == COPY_STEP_RESTART) {
             load_copy_list(c);
             continue;
         }
-        if (op == COPY_SHIFTED) {
-            unsigned from = (entry[3] & 0xF0) | (unsigned)entry[1] << 8;
-            unsigned to = ((entry[3] & 0x0F) << 4) | (unsigned)entry[2] << 8;
-
-            copy_words(from, to, entry[4]);
-            add_to_list_word(c, COPY_SHIFTED_BYTES);
-        } else {
-            unsigned from = entry[1] | (unsigned)entry[2] << 8;
-            unsigned to = entry[3] | (unsigned)entry[4] << 8;
-
-            copy_words(from, to, entry[5]);
-            add_to_list_word(c, COPY_PLAIN_BYTES);
-        }
+        copy_words(&step);
+        place_set(c, step.next);
     }
 }
 
@@ -138,7 +111,7 @@ static void run_lists(ListChannel *c)
         c->hold--;
         return;
     }
-    list = stage_channel_list(bank(), c->list);
+    list = stage_channel_list(c->list);
     hold = list[2u * c->place];
     if (hold == LIST_END) {
         free_channel(c);
@@ -147,13 +120,13 @@ static void run_lists(ListChannel *c)
     if (hold == LIST_RESTART) {
         c->hold = 0;
         c->place = 0;
-        vram_list_run(stage_vram_list(bank(), c->list));
+        vram_list_run(stage_vram_list(c->list));
         free_channel(c);
         return;
     }
     c->hold = hold;
     c->place++;
-    vram_list_run(stage_vram_list(bank(), list[2u * (c->place - 1u) + 1]));
+    vram_list_run(stage_vram_list(list[2u * (c->place - 1u) + 1]));
 }
 
 /*
@@ -168,7 +141,7 @@ static void run_channel(ListChannel *c)
     } else if (c->kind == KIND_COPIES) {
         run_copies(c);
     } else {
-        vram_list_run(stage_vram_list(bank(), c->list));
+        vram_list_run(stage_vram_list(c->list));
         free_channel(c);
     }
 }

@@ -4,6 +4,24 @@
 #ifndef RONDO_OBJECT_STAGE2_A_H
 #define RONDO_OBJECT_STAGE2_A_H
 
+#include <stdint.h>
+
+#include "system/state.h"
+
+/* ---- the kinds' own state, shared by the files of the slice ---- */
+/* Kinds $21 and $45 wait on a 16-bit count of frames; kind $33 keeps its number, 0 to 3, the table rows of its speeds and list are
+   by (the walker and the big walker start four), at the same first place. */
+typedef OBJECT_OWN_VIEW {
+    union {
+        uint16_t wait;
+        uint8_t number;
+    };
+} Stage2Waiter;
+OBJECT_OWN_FITS(Stage2Waiter);
+static inline uint16_t stage2_a_wait(const Object *o) { return OBJECT_OWN(const Stage2Waiter, o)->wait; }
+static inline void stage2_a_set_wait(Object *o, uint16_t frames) { OBJECT_OWN(Stage2Waiter, o)->wait = frames; }
+#define PIECE_NUMBER(o) (OBJECT_OWN(Stage2Waiter, o)->number)
+
 void stage2_kind_21(unsigned slot);     /* @routine 051B:286 the spawner */
 void stage2_kind_22(unsigned slot);     /* @routine 051B:2E7 the walker */
 void stage2_kind_30(unsigned slot);     /* @routine 051A:7C5 */

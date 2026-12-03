@@ -13,13 +13,10 @@
 #include "player/player_internal.h"
 
 /* Maria's object columns by the use kind 2 makes of them. */
-#define WALL_TURNS(o) ((o)->work_d)             /* OBJ_WALL_TURNS: the turns it has left at walls */
-#define FALL_LO(o) ((o)->work_h)                /* OBJ_FALL_LO: the pull MariaObjectFallCapped adds to its Y speed, low byte */
-#define FALL_HI(o) ((o)->work_i)                /* OBJ_FALL_HI: its high byte */
-#define ANIMATION_IN_PLAY(o) ((o)->work_a)      /* the animation in play; 0 when it has none */
+#define WALL_TURNS(o) (MARIA_OBJECT_OWN(o)->wall_turns)        /* the turns it has left at walls */
 
 enum {
-    HALF_H = 5, HALF_W = 0x0C, FALL = 0x24, WORK_N = 0x0C, TURNS = 3, START_FRAME = 0x0B, TURN_FRAME = 0x0C,
+    HALF_H = 5, HALF_W = 0x0C, FALL = 0x24, HIT_KIND_GIVEN = 0x0C, TURNS = 3, START_FRAME = 0x0B, TURN_FRAME = 0x0C,
     STATE_START = 0, STATE_WALKING = 1, STATE_LANDED = 2, STATE_LEAP = 3, STATE_TURNED = 4, STATE_STEP = 5, STATE_FALL_WALK = 6,
     BELOW_SCREEN = 1,                           /* Y high 1: past the bottom of the first screen down */
     ABOVE_SCREEN = 0xFF,                        /* Y high $FF: above the top */
@@ -32,13 +29,13 @@ enum {
     SPEED_Y_FALL = 0, SPEED_Y_LEAP = 3, SPEED_Y_TURN = 3, SPEED_Y_DROP = 3, SPEED_Y_RAISED = 0x0E,
     ANIMATION_WALK = 0, ANIMATION_AIR = 4, ANIMATION_DROP = 5, ANIMATION_STEP = 0x0A,
     STEP_DOWN = 6, STEP_DROP = -6,
-    SPECIAL_SPEED_LO = 0x80, SPECIAL_SPEED_FAST_HI = 4, SPECIAL_SPEED_SLOW_HI = 0
+    SPECIAL_SPEED_FAST = 0x480, SPECIAL_SPEED_SLOW = 0x80
 };
 
 /* True on a screen past the first with its X low from $10 to $EF: the test states 2 and 5 empty the object by. */
 static bool in_middle_of_later_screen(const Object *o)
 {
-    return o->x_hi != 0 && o->x_lo < EDGE_RIGHT && o->x_lo >= EDGE_LEFT;
+    return object_px_x(o) >= 0x100 && object_x_low(o) < EDGE_RIGHT && object_x_low(o) >= EDGE_LEFT;
 }
 
 /*
@@ -100,9 +97,9 @@ static void kind2_land(unsigned slot)
     uint8_t depth;
 
     (void)maria_object_probe_below_any(slot, ROWS, &depth);
-    o->y_lo = (uint8_t)(o->y_lo - depth);
+    object_set_y_low(o, (uint8_t)(object_y_low(o) - depth));
     maria_object_stop_y(slot);
-    o->y_frac = 0;
+    o->y &= ~0xFFu;
     maria_object_start_animation(slot, ANIMATION_AIR);
     o->state = STATE_LANDED;
 }
@@ -117,8 +114,8 @@ static void kind2_step(unsigned slot, uint8_t depth)
 {
     Object *o = &g.objects[slot];
 
-    o->y_lo = (uint8_t)(o->y_lo - depth);
-    o->y_lo = (uint8_t)(o->y_lo + STEP_DOWN);
+    object_set_y_low(o, (uint8_t)(object_y_low(o) - depth));
+    object_set_y_low(o, (uint8_t)(object_y_low(o) + STEP_DOWN));
     maria_object_stop_y(slot);
     maria_set_velocity_x_from_table(slot, SPEED_X_STEP);
     maria_object_facing_velocity(slot);
@@ -134,7 +131,7 @@ static void kind2_step(unsigned slot, uint8_t depth)
  */
 static void kind2_edge(unsigned slot)
 {
-    if (g.objects[slot].vy_hi != ABOVE_SCREEN)
+    if ((uint8_t)(g.objects[slot].vy >> 8) != ABOVE_SCREEN)     /* the Y speed's whole part, as a byte */
         return;
     if (maria_object_probe_below_any(slot, ROWS, NULL) & TILE_MARKED) {
         kind2_leap(slot);
@@ -156,12 +153,11 @@ static void kind2_special(unsigned slot)
 
     if (g.x_hi_screen[0] == 0)
         return;
-    o->vy_lo = SPECIAL_SPEED_LO;
-    if (g.x_hi_screen[0] == SCREEN_LAST && o->x_lo >= SPECIAL_X) {
-        o->vy_hi = SPECIAL_SPEED_FAST_HI;
+    if (g.x_hi_screen[0] == SCREEN_LAST && object_x_low(o) >= SPECIAL_X) {
+        o->vy = SPECIAL_SPEED_FAST;
         return;
     }
-    o->vy_hi = SPECIAL_SPEED_SLOW_HI;
+    o->vy = SPECIAL_SPEED_SLOW;
     maria_object_against_scroll(slot);
 }
 
@@ -183,9 +179,8 @@ static void kind2_start(unsigned slot)
     o->hitbox_on = 1;
     maria_set_velocity_x_from_table(slot, SPEED_X_WALK);
     maria_object_facing_velocity(slot);
-    FALL_LO(o) = FALL;
-    FALL_HI(o) = 0;
-    o->work_n = WORK_N;
+    object_set_fall_pull(o, FALL);
+    HIT_KIND(o) = HIT_KIND_GIVEN;
     WALL_TURNS(o) = TURNS;
     maria_object_start_animation(slot, ANIMATION_WALK);
     o->frame = START_FRAME;
@@ -210,13 +205,13 @@ static void kind2_walk(unsigned slot)
     }
     maria_object_move(slot);
     maria_object_fall_capped(slot);
-    if (ANIMATION_IN_PLAY(o) != 0)
+    if (ANIMATION(o) != 0)
         maria_object_animation_tick(slot);
-    if (o->y_hi == BELOW_SCREEN) {
+    if (object_y_screen(o) == BELOW_SCREEN) {
         object_clear(slot);
         return;
     }
-    if (o->y_hi != ABOVE_SCREEN && !(o->vy_hi & 0x80)) {
+    if (object_y_screen(o) != ABOVE_SCREEN && o->vy >= 0) {
         answer = maria_object_probe_below_any(slot, ROWS, NULL);
         if (answer != 0) {
             if (answer & TILE_MARKED) {
@@ -268,7 +263,7 @@ static void kind2_walk2(unsigned slot)
     maria_object_move(slot);
     answer = maria_object_probe_at(slot, 0, ROWS, &depth);          /* the record's MariaObjectProbe with (0, 8) */
     if (answer & TILE_RAISED) {
-        o->y_lo = (uint8_t)(o->y_lo - depth);
+        object_set_y_low(o, (uint8_t)(object_y_low(o) - depth));
         return;
     }
     if (maria_object_probe_at_solid(slot, (int8_t)maria_kind_table8(MKT_KIND2_FLOOR_AHEAD, o->facing_left), ROWS) == 0) {
@@ -312,11 +307,11 @@ static void kind2_air(unsigned slot)
 
     maria_object_move(slot);
     maria_object_fall_capped(slot);
-    if (o->y_hi == BELOW_SCREEN) {
+    if (object_y_screen(o) == BELOW_SCREEN) {
         object_clear(slot);
         return;
     }
-    if (o->y_hi == ABOVE_SCREEN || o->state == STATE_TURNED || (o->vy_hi & 0x80)) {
+    if (object_y_screen(o) == ABOVE_SCREEN || o->state == STATE_TURNED || o->vy < 0) {
         kind2_edge(slot);
         return;
     }
@@ -369,7 +364,7 @@ static void kind2_state5(unsigned slot)
     maria_object_move(slot);
     if (maria_object_probe_at_bit1(slot, (int8_t)maria_kind_table8(MKT_KIND2_STEP_AHEAD, o->facing_left), 2) == 0)
         return;
-    o->y_lo = (uint8_t)(o->y_lo + (uint8_t)STEP_DROP);
+    object_set_y_low(o, (uint8_t)(object_y_low(o) + (uint8_t)STEP_DROP));
     kind2_drop(slot);
     maria_set_velocity_x_from_table(slot, SPEED_X_DROP);
     maria_object_facing_velocity(slot);

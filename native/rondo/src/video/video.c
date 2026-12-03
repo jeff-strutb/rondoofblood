@@ -10,108 +10,207 @@
 #include "video/raster.h"
 #include "video/video.h"
 
-#define CELL_WORDS 64u                  /* a sprite cell, 16 x 16 texels */
-#define TILE_WORDS 16u                  /* a background tile, 8 x 8 texels */
-#define TILES (VRAM_WORDS / TILE_WORDS)
-#define CELLS (VRAM_WORDS / CELL_WORDS)
-#define MAP_FIRST_TILE_WORD MAP_WORDS   /* tiles from here up (the map lies below) */
-
-#define CONTROL_BACKGROUND 0x80u
-#define CONTROL_SPRITES 0x40u
-#define CONTROL_WANTED_START 0xC8u      /* ResetDisplayControl: sprites and background on, the blank interrupt on */
+#define CELL_WORDS (CELL_TILES * TILE_WORDS)   /* a sprite cell, 16 x 16 texels */
+#define STORE_WORDS (TILE_COUNT * TILE_WORDS)
+#define CELLS (TILE_COUNT / CELL_TILES)
 #define DISPLAY_DELAY_FRAMES 4
 #define DEFAULT_ROWS 240u               /* ex_scrmod's 30 rows of tiles */
+#define MAP_SIZE_START 32u              /* the card's start-up sets the 32 x 32 map (ex_scrsiz 0) */
 
-static uint16_t vram[VRAM_WORDS];
-static uint8_t tile_dirty[TILES];       /* a tile's 16 words changed since the last picture (the words are the game's) */
+static uint16_t tile_store[STORE_WORDS];            /* the pattern store: the tiles' words, in tile order */
+static uint8_t tile_dirty[TILE_COUNT];              /* a tile's 16 words changed since the last picture (the words are the game's) */
+static npce_map_entry map_store[MAP_ENTRIES];       /* the map's entries along the rows at the width now */
 static uint8_t map_dirty;
 static uint16_t palette[PALETTE_COLOURS];
 static uint8_t palette_dirty;
-static SpriteWords sprite_list[SPRITE_LIST_MAX];
+static npce_sprite sprite_list[SPRITE_LIST_MAX];
 static unsigned sprite_count;
 
-static uint8_t control_wanted;          /* zVdcCrLo: what the game wants the display control to be */
-static uint8_t control_shown;           /* what this frame's picture shows: the wanted, with the display delay applied */
+static bool background_wanted;          /* whether the game wants the layer shown */
+static bool sprites_wanted;             /* and the sprites */
+static bool background_shown;           /* what this frame's picture shows: the wanted, with the display delay applied */
+static bool sprites_shown;
 static uint8_t mode;                    /* zVideoMode */
-static unsigned rows = DEFAULT_ROWS;    /* the display's lines (VDW + 1) */
+static unsigned rows = DEFAULT_ROWS;    /* the display's lines */
 
 static npce_tiles tiles8;
 static npce_tiles cells16;
 static npce_map map;
-static unsigned map_columns;            /* the background map's size now (ex_scrsiz): 32 x 32 until the game sets another */
-static unsigned map_rows;
+static unsigned columns_now;            /* the background map's size now (ex_scrsiz) */
+static unsigned rows_now;
 static uint8_t map_remake;              /* the size changed: the engine's map is made again at the next picture */
 
 void video_init(void)
 {
-    tiles8 = npce_tiles_create(8, TILES, 1);
+    tiles8 = npce_tiles_create(8, TILE_COUNT, 1);
     cells16 = npce_tiles_create(16, CELLS, 1);
     video_reset();
 }
 
-/* The state as the original's RAM and video memory were at power-on: all zero. */
+/* The state as the original's RAM and video memory were at power-on: all zero (the map, the tiles, the palette, the sprites). */
 void video_reset(void)
 {
-    map_columns = 0;
-    map_rows = 0;
-    memset(vram, 0, sizeof vram);
+    columns_now = 0;
+    rows_now = 0;
+    memset(map_store, 0, sizeof map_store);
+    memset(tile_store, 0, sizeof tile_store);
     memset(palette, 0, sizeof palette);
     memset(tile_dirty, 1, sizeof tile_dirty);
     map_dirty = 1;
     palette_dirty = 1;
     sprite_count = 0;
-    control_wanted = 0;
-    control_shown = 0;
+    background_wanted = false;
+    sprites_wanted = false;
+    background_shown = false;
+    sprites_shown = false;
     mode = 0;
     rows = DEFAULT_ROWS;
-    screen_size_set(0);                      /* the card's start-up sets the 32 x 32 map (ex_scrsiz 0) */
+    map_size_set(MAP_SIZE_START, MAP_SIZE_START);
 }
 
-/* ---- video memory ---- */
+/* ---- the map ---- */
 
-static void mark_changed(uint16_t address, uint32_t count)
+unsigned map_columns(void)
 {
-    uint32_t end = (uint32_t)address + count;
-    uint32_t t;
+    return columns_now;
+}
 
-    if (address < MAP_WORDS)
-        map_dirty = 1;
-    if (end > MAP_FIRST_TILE_WORD) {
-        t = (address > MAP_FIRST_TILE_WORD ? address : MAP_FIRST_TILE_WORD) / TILE_WORDS;
-        for (; t * TILE_WORDS < end && t < TILES; t++)
-            tile_dirty[t] = 1;
-    }
+unsigned map_rows(void)
+{
+    return rows_now;
 }
 
 /*
- * @routine 0046:35D SelectVramWriteAddress, with the writes to the video controller's data port that follow it: the
- * words written one after another from `address`. A write that runs past the end of video memory wraps, as the
- * controller's address does.
+ * ex_scrsiz: the map's size (32, 64 or 128 columns, 32 or 64 rows). The entries stay where they are along the rows, so they
+ * are read at the new width: a map written for one size shows cut up at another.
  */
-void vram_write(uint16_t address, const uint16_t *words, uint32_t count)
+void map_size_set(unsigned columns, unsigned lines)
 {
-    for (uint32_t i = 0; i < count; i++)
-        vram[(address + i) & (VRAM_WORDS - 1)] = words[i];
-    if ((uint32_t)address + count <= VRAM_WORDS)
-        mark_changed(address, count);
-    else
-        mark_changed(0, VRAM_WORDS);
+    if (columns != columns_now || lines != rows_now) {
+        columns_now = columns;
+        rows_now = lines;
+        map_remake = 1;
+        map_dirty = 1;
+    }
 }
 
-void vram_fill(uint16_t address, uint16_t word, uint32_t count)
+MapPlace map_place_after(MapPlace place, unsigned count)
 {
-    for (uint32_t i = 0; i < count; i++)
-        vram[(address + i) & (VRAM_WORDS - 1)] = word;
-    if ((uint32_t)address + count <= VRAM_WORDS)
-        mark_changed(address, count);
-    else
-        mark_changed(0, VRAM_WORDS);
+    unsigned entry = place.row * columns_now + place.column + count;
+    MapPlace p = { entry % columns_now, entry / columns_now };
+
+    return p;
 }
 
-/* The read side of the controller (MARR, VRR) is the game's own copy. */
-uint16_t vram_read(uint16_t address)
+npce_map_entry map_entry_of(uint8_t attribute, uint8_t tile)
 {
-    return vram[address & (VRAM_WORDS - 1)];
+    npce_map_entry e;
+
+    e.tile = (uint16_t)((attribute & 0x0Fu) << 8 | tile);
+    e.palette = (uint8_t)(attribute >> 4);
+    return e;
+}
+
+static unsigned map_index(unsigned column, unsigned row)
+{
+    return (row * columns_now + column) % MAP_ENTRIES;
+}
+
+void map_put(unsigned column, unsigned row, npce_map_entry entry)
+{
+    map_store[map_index(column, row)] = entry;
+    map_dirty = 1;
+}
+
+void map_put_row(unsigned column, unsigned row, const npce_map_entry *entries, unsigned count)
+{
+    unsigned first = row * columns_now + column;
+
+    for (unsigned i = 0; i < count; i++)
+        map_store[(first + i) % MAP_ENTRIES] = entries[i];
+    map_dirty = 1;
+}
+
+void map_fill(unsigned column, unsigned row, npce_map_entry entry, unsigned count)
+{
+    unsigned first = row * columns_now + column;
+
+    for (unsigned i = 0; i < count; i++)
+        map_store[(first + i) % MAP_ENTRIES] = entry;
+    map_dirty = 1;
+}
+
+npce_map_entry map_get(unsigned column, unsigned row)
+{
+    return map_store[map_index(column, row)];
+}
+
+/* ---- the tiles ---- */
+
+/* The tiles `count` words from word `first_word` of the store touch are to be sent. */
+static void tile_words_changed(unsigned first_word, unsigned count)
+{
+    unsigned first = first_word / TILE_WORDS;
+    unsigned last = (first_word + count - 1u) / TILE_WORDS;
+
+    if (last - first >= TILE_COUNT)
+        last = first + TILE_COUNT - 1u;
+    for (unsigned t = first; t <= last; t++)
+        tile_dirty[t % TILE_COUNT] = 1;
+}
+
+/* A write that runs past the end of the store wraps, as the controller's address does. */
+/*
+ * @routine 0046:35D SelectVramWriteAddress, with the writes to the video controller's data port that follow it: the words
+ * written one after another from word `word` of tile `tile`.
+ */
+void tile_words_put(unsigned tile, unsigned word, const uint16_t *words, unsigned count)
+{
+    unsigned first = (tile * TILE_WORDS + word) % STORE_WORDS;
+
+    for (unsigned i = 0; i < count; i++)
+        tile_store[(first + i) % STORE_WORDS] = words[i];
+    if (count != 0)
+        tile_words_changed(first, count);
+}
+
+void tiles_put(unsigned first_tile, const uint16_t *words, unsigned tile_count)
+{
+    tile_words_put(first_tile, 0, words, tile_count * TILE_WORDS);
+}
+
+void tile_words_fill(unsigned tile, unsigned word, uint16_t value, unsigned count)
+{
+    unsigned first = (tile * TILE_WORDS + word) % STORE_WORDS;
+
+    for (unsigned i = 0; i < count; i++)
+        tile_store[(first + i) % STORE_WORDS] = value;
+    if (count != 0)
+        tile_words_changed(first, count);
+}
+
+uint16_t tile_word(unsigned tile, unsigned word)
+{
+    return tile_store[(tile * TILE_WORDS + word) % STORE_WORDS];
+}
+
+void tile_words_copy(TileWord from, TileWord to, unsigned count)
+{
+    for (unsigned i = 0; i < count; i++) {
+        uint16_t word = tile_word(from.tile, from.word + i);
+
+        tile_words_put(to.tile, to.word + i, &word, 1);
+    }
+}
+
+void map_copy(MapPlace from, MapPlace to, unsigned count)
+{
+    for (unsigned i = 0; i < count; i++) {
+        MapPlace f = map_place_after(from, i);
+        MapPlace t = map_place_after(to, i);
+
+        map_put(t.column, t.row, map_get(f.column, f.row));
+    }
 }
 
 /* ---- the palette ---- */
@@ -129,77 +228,46 @@ void palette_read(uint16_t first, uint16_t count, uint16_t *out)
         out[i] = palette[(first + i) % PALETTE_COLOURS];
 }
 
-/*
- * ex_scrsiz: the size code the memory width register took: 0 32 x 32, 1 64 x 32, 2 and 3 128 x 32, 4 32 x 64, 5 64 x 64,
- * 6 and 7 128 x 64. The map words are read at that width, so a map written for one size shows cut up at another.
- */
-void screen_size_set(uint8_t code)
-{
-    static const uint8_t columns[8] = { 32, 64, 128, 128, 32, 64, 128, 128 };
-    static const uint8_t lines[8] = { 32, 32, 32, 32, 64, 64, 64, 64 };
-
-    if (columns[code & 7u] != map_columns || lines[code & 7u] != map_rows) {
-        map_columns = columns[code & 7u];
-        map_rows = lines[code & 7u];
-        map_remake = 1;
-        map_dirty = 1;
-    }
-}
-
 /* ---- the sprite list ---- */
 
-void satb_clear(void)
+void sprites_clear(void)
 {
     sprite_count = 0;
 }
 
-void satb_put(const SpriteWords *sprite)
+void sprite_put(npce_sprite sprite)
 {
-    if (sprite_count < SPRITE_LIST_MAX)
-        sprite_list[sprite_count++] = *sprite;
-}
-
-unsigned satb_count(void)
-{
-    return sprite_count;
+    if (sprite_count < SPRITE_LIST_MAX) {
+        sprite.tiles = cells16;
+        sprite_list[sprite_count++] = sprite;
+    }
 }
 
 /* ---- the display ---- */
 
-uint8_t display_control(void)
-{
-    return control_wanted;
-}
-
-void display_control_set(uint8_t control)
-{
-    control_wanted = control;
-}
-
 /*
  * @routine 0043:2D4 ResetDisplayControl
- * WHAT IT DOES: Sets up the display to come on: the game's control value becomes sprites and background on with the
- * blank interrupt enabled, scroll zero, no raster effect, and a four frame delay. Only the interrupt enable reached the
+ * WHAT IT DOES: Sets up the display to come on: the layer and the sprites are to be shown, scroll zero, no raster effect, and a four frame delay. Only the interrupt enable reached the
  * controller then; the frame turned the display on when the delay ran out.
  */
 void display_reset(void)
 {
-    control_wanted = CONTROL_WANTED_START;
-    g.scroll_x_lo[0] = 0;                    /* ScrollXLo, ScrollXHi, ScrollYLo, ScrollYHi: entry 0 */
-    g.scroll_x_hi[0] = 0;
-    g.scroll_y_lo[0] = 0;
-    g.scroll_y_hi[0] = 0;
+    background_wanted = true;
+    sprites_wanted = true;
+    g.scroll_x[0] = scroll_with_px(g.scroll_x[0], 0);            /* ScrollXLo, ScrollXHi, ScrollYLo, ScrollYHi: entry 0's pixels (the fractions stay) */
+    g.scroll_y[0] = scroll_with_px(g.scroll_y[0], 0);
     g.raster_effect = 0;
     g.display_delay = DISPLAY_DELAY_FRAMES;
 }
 
 /* What WaitVblankDisplayOff did once the blank came: the picture's layer and sprites off and no raster effect now,
-   without changing what the game wants (control_wanted): the next frame's video turns them back on unless the display
+   without changing what the game wants (background_wanted, sprites_wanted): the next frame's video turns them back on unless the display
    delay holds them off. */
 void display_off(void)
 {
     g.raster_effect_now = 0;
-    control_shown &= 0x3F;
+    background_shown = false;
+    sprites_shown = false;
     split_plan_begin(0, 0);
 }
 
@@ -221,12 +289,12 @@ void screen_rows_set(unsigned lines)
 /*
  * @routine 0043:177 FrameInterrupt (its video half, FrameInterrupt's full_frame in src/rondo/system/interrupt.c:148)
  * WHAT IT DOES: At the start of a frame: the screen's timing for its mode, this frame's raster effect and the bands it
- * uses, the display control with the display delay counted down (the display is off until it runs out), and the
+ * uses, the layer and sprites shown with the display delay counted down (they are off until it runs out), and the
  * game's scroll entry 0 as the first band.
  */
 void video_frame_start(void)
 {
-    uint8_t value = control_wanted;
+    bool delayed = false;
 
     g.raster_effect_now = g.raster_effect;
     if (g.raster_effect_now != 0) {
@@ -235,16 +303,12 @@ void video_frame_start(void)
     }
     if (g.display_delay != 0) {
         g.display_delay--;
-        if (g.display_delay != 0)
-            value &= 0x3F;
+        delayed = g.display_delay != 0;
     }
-    control_shown = value;
-    g.band_first[0] = g.scroll_x_frac[0];
-    g.band_bgx_lo[0] = g.scroll_x_lo[0];
-    g.band_bgx_hi[0] = g.scroll_x_hi[0];
-    g.band_fourth[0] = g.scroll_y_frac[0];
-    g.band_bgy_lo[0] = g.scroll_y_lo[0];
-    g.band_bgy_hi[0] = g.scroll_y_hi[0];
+    background_shown = background_wanted && !delayed;
+    sprites_shown = sprites_wanted && !delayed;
+    g.band_x[0] = g.scroll_x[0];
+    g.band_y[0] = g.scroll_y[0];
     split_plan_begin(g.raster_effect_now, g.raster_line);
 }
 
@@ -252,9 +316,9 @@ void video_frame_start(void)
 
 static void send_tiles(void)
 {
-    unsigned t = MAP_FIRST_TILE_WORD / TILE_WORDS;
+    unsigned t = 0;
 
-    while (t < TILES) {
+    while (t < TILE_COUNT) {
         unsigned first, c0, c1;
 
         if (!tile_dirty[t]) {
@@ -262,49 +326,26 @@ static void send_tiles(void)
             continue;
         }
         first = t;
-        while (t < TILES && tile_dirty[t])
+        while (t < TILE_COUNT && tile_dirty[t])
             tile_dirty[t++] = 0;
-        npce_tiles_write(tiles8, first, &vram[first * TILE_WORDS], t - first, NPCE_TILES_PLANAR);
+        npce_tiles_write(tiles8, first, &tile_store[first * TILE_WORDS], t - first, NPCE_TILES_PLANAR);
         c0 = first * TILE_WORDS / CELL_WORDS;
         c1 = (t * TILE_WORDS + CELL_WORDS - 1) / CELL_WORDS;
-        npce_tiles_write(cells16, c0, &vram[c0 * CELL_WORDS], c1 - c0, NPCE_TILES_PLANAR);
+        npce_tiles_write(cells16, c0, &tile_store[c0 * CELL_WORDS], c1 - c0, NPCE_TILES_PLANAR);
     }
-}
-
-/* One of the original's sprite table entries as the engine's: word 0 Y, 1 X, 2 the pattern, 3 the attributes. */
-static npce_sprite sprite_of(const SpriteWords *w)
-{
-    npce_sprite s;
-    unsigned wide_bit = (w->attributes >> 8) & 1u;
-    unsigned height_code = (w->attributes >> 12) & 3u;
-
-    memset(&s, 0, sizeof s);
-    s.x = (int32_t)(w->x & 0x3FFu) - 32;
-    s.y = (int32_t)(w->y & 0x3FFu) - 64;
-    s.width = wide_bit ? 32 : 16;
-    s.height = (uint16_t)(height_code == 0 ? 16 : height_code == 1 ? 32 : 64);
-    s.tiles = cells16;
-    s.cell = (uint16_t)((w->pattern >> 1) & 0x1FFu);   /* the pattern field counts 32-word halves: bit 0 is not part of the cell */
-    s.palette = (uint8_t)(w->attributes & 0x0Fu);
-    s.in_front = (w->attributes >> 7) & 1u;
-    s.hflip = (w->attributes >> 11) & 1u;
-    s.vflip = (w->attributes >> 15) & 1u;
-    return s;
 }
 
 void video_draw(void)
 {
     npce_screen screen;
     npce_layer layer;
-    npce_sprite list[SPRITE_LIST_MAX];
-    uint32_t hdr = screen_hdr(mode);
-    unsigned encoder = screen_encoder_control(mode) ^ 0x04u;
-    unsigned clock = encoder & 3u;
+    ScreenSetup setup = screen_setup(mode);
 
     memset(&screen, 0, sizeof screen);
-    screen.width = (int32_t)(((hdr & 0x7Fu) + 1u) * 8u);
+    screen.width = (int32_t)setup.width;
     screen.height = (int32_t)rows;
-    screen.pixel_width = (uint8_t)(clock == 0 ? NPCE_PIXEL_256 : clock == 1 ? NPCE_PIXEL_341 : NPCE_PIXEL_512);
+    screen.pixel_width = (uint8_t)(setup.pixel_clock == PIXEL_CLOCK_256 ? NPCE_PIXEL_256
+                                   : setup.pixel_clock == PIXEL_CLOCK_341 ? NPCE_PIXEL_341 : NPCE_PIXEL_512);
     npce_screen_set(&screen);
 
     if (palette_dirty) {
@@ -313,27 +354,25 @@ void video_draw(void)
     }
     send_tiles();
     if (map_remake) {
-        map = npce_map_create(map_columns, map_rows);
+        map = npce_map_create(columns_now, rows_now);
         map_remake = 0;
     }
     if (map_dirty) {
-        npce_map_write_pce(map, 0, 0, map_columns, map_rows, vram);
+        npce_map_write(map, 0, 0, columns_now, rows_now, map_store);
         map_dirty = 0;
     }
 
     memset(&layer, 0, sizeof layer);
-    layer.enabled = (control_shown & CONTROL_BACKGROUND) != 0;
+    layer.enabled = background_shown;
     layer.tiles = tiles8;
     layer.map = map;
-    layer.scroll_x = (int32_t)((g.band_bgx_lo[0] | (g.band_bgx_hi[0] << 8)) & 0x3FF);
-    layer.scroll_y = (int32_t)((g.band_bgy_lo[0] | (g.band_bgy_hi[0] << 8)) & 0x1FF);
+    layer.scroll_x = (int32_t)(scroll_px(g.band_x[0]) & 0x3FF);
+    layer.scroll_y = (int32_t)(scroll_px(g.band_y[0]) & 0x1FF);
     npce_layer_set(0, &layer);
     split_plan_send();
 
-    for (unsigned i = 0; i < sprite_count; i++)
-        list[i] = sprite_of(&sprite_list[i]);
-    npce_sprites_set(0, list, sprite_count);
-    npce_sprites_show(0, (control_shown & CONTROL_SPRITES) != 0);
+    npce_sprites_set(0, sprite_list, sprite_count);
+    npce_sprites_show(0, sprites_shown);
 }
 
 /*

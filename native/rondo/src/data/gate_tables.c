@@ -2,6 +2,7 @@
  * gate_tables.c: the gate's and stage 2's tile pieces' tables (see gate_tables.h). The gate's lie in the stage overlay's bank
  * ($8000 to $9FFF, relative bank 3), the tile pieces' in the objects' banks (their places are the selected copy of the overlay's, object_tables.h).
  */
+#include "data/data_internal.h"
 #include "data/gate_tables.h"
 #include "data/object_tables.h"
 

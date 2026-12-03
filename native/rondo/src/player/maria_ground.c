@@ -22,6 +22,10 @@
 #include "player/maria_internal.h"
 #include "player/maria_state.h"
 
+/* The kind $9A objects of the burst: the value they were given, and their number in the burst (0 to 5). */
+#define BURST_VALUE(o) (MARIA_OBJECT_OWN(o)->burst_value)
+#define BURST_NUMBER(o) (MARIA_OBJECT_OWN(o)->burst_number)
+
 enum {
     FACING_RIGHT = 0,
     FACING_LEFT = 1,
@@ -48,8 +52,8 @@ enum {
     BURST_OBJECTS = 6,
     BURST_FIRST_SLOT = 0x30,            /* the burst's objects take slots $30 to $3F */
     BURST_END_SLOT = 0x40,
-    BURST_LAST_COUNTED = 2,             /* the slot the burst's count of her objects starts at, counting down */
-    BURST_COUNT_AFTER_SCRIPT = 7,       /* what the script start leaves in the count's register */
+    BURST_FIRST_SCANNED = 2,            /* the slot the scan of her objects starts at, counting down */
+    BURST_SCAN_AFTER_EMPTIED = 6,       /* where the scan goes on after it emptied a slot */
     KIND_REPLACED_FIVE = 5
 };
 
@@ -69,7 +73,7 @@ void maria_state_walk(void)
 
     maria_read_columns();
     if (!maria_floor_check(NULL)) {
-        o->y_lo++;
+        object_set_y_low(o, (uint8_t)(object_y_low(o) + 1));
         maria_read_columns();
         if (!maria_floor_check(NULL)) {
             maria_to_fall();
@@ -302,11 +306,11 @@ void maria_check_bit3_under(void)
 /*
  * @routine 01DF:028 MariaStart9AObjects
  * WHAT IT DOES: Starts six objects of kind $9A where object `from` is, in free slots from $30 to $3F: each with the value given in
- * its work_d and its number, 0 to 5, in its work_e. With no free slot, stops there.
+ * its value and its number, 0 to 5. With no free slot, stops there.
  * WAITS: no.
  * Note: the original keeps the count in the byte BURST_COUNT (g.hit_slot) and leaves it there; it is written as it was.
  */
-static void start_9a_objects(uint8_t value, unsigned from)
+static void start_9a_objects(uint8_t value, uint32_t x, uint32_t y)
 {
     uint8_t count = 0;
 
@@ -317,9 +321,11 @@ static void start_9a_objects(uint8_t value, unsigned from)
         slot = object_find_free(BURST_FIRST_SLOT, BURST_END_SLOT);
         if (slot < 0)
             break;
-        g.objects[slot].work_d = value;
-        object_start_at_place(BURST_OBJECT, from, (unsigned)slot);
-        g.objects[slot].work_e = count;
+        BURST_VALUE(&g.objects[slot]) = value;
+        g.objects[slot].kind = BURST_OBJECT;
+        g.objects[slot].x = x;
+        g.objects[slot].y = y;
+        BURST_NUMBER(&g.objects[slot]) = count;
         count++;
         if (count >= BURST_OBJECTS)
             break;
@@ -329,36 +335,28 @@ static void start_9a_objects(uint8_t value, unsigned from)
 /*
  * @routine 01DE:7F1 MariaBit3Burst
  * WHAT IT DOES: Sound $23; each of slots 2 and 1 that holds kind 1 is emptied and starts the hit's script 8; then six objects of
- * kind $9A start where she is, 16 rows below her (her Y put back after).
+ * kind $9A start where she is, 16 rows below her.
  * WAITS: no.
- * Note: the original counts the slots down in a register, and its script start leaves 7 there: after a hit the count goes on from
- * slot 6, so any object of kind 1 in slots 3 to 6 is emptied too, and slot 1 or 2 again if it was refilled. The record's C does
- * the same, and so does this.
+ * Note: the scan counts the slots down from 2; after each slot it emptied it goes on from slot 6 (the original's script start
+ * leaves 7 in its count's register, and the count goes down once more), so any object of kind 1 in slots 3 to 6 is emptied too,
+ * and slot 1 or 2 again if it was refilled.
  */
 void maria_bit3_burst(void)
 {
     Object *o = maria();
-    uint8_t slot, y_lo, y_hi;
-    unsigned low;
+    unsigned slot = BURST_FIRST_SCANNED;
 
     sound_play(SOUND_BURST);
-    slot = BURST_LAST_COUNTED;
-    do {
+    while (slot != 0) {
         if (g.objects[slot].kind == BURST_KIND) {
             object_clear(slot);
             maria_start_hit_script(BURST_SCRIPT);
-            slot = BURST_COUNT_AFTER_SCRIPT;
+            slot = BURST_SCAN_AFTER_EMPTIED;
+            continue;
         }
         slot--;
-    } while (slot != 0);
-    y_lo = o->y_lo;
-    y_hi = o->y_hi;
-    low = (unsigned)y_lo + BURST_DROP;
-    o->y_lo = (uint8_t)low;
-    o->y_hi = (uint8_t)(y_hi + (low >> 8));
-    start_9a_objects(0, PLAYER_SLOT);
-    o->y_hi = y_hi;
-    o->y_lo = y_lo;
+    }
+    start_9a_objects(0, o->x, (o->y + (BURST_DROP << 8)) & OBJ_POS_MASK);
 }
 
 /* ---- the slide ---- */
@@ -370,7 +368,7 @@ void maria_bit3_burst(void)
  */
 static uint8_t read_ahead(uint8_t distance)
 {
-    return (uint8_t)(maria_read_below((uint8_t)(maria()->x_lo + distance), AHEAD_BELOW).answer & TILE_AHEAD_BLOCKS);
+    return (uint8_t)(maria_read_below((uint8_t)(object_x_low(maria()) + distance), AHEAD_BELOW).answer & TILE_AHEAD_BLOCKS);
 }
 
 /*
@@ -387,7 +385,7 @@ bool maria_slide_check(void)
 
     face_by_pad(g.pad_held);
     if (maria_jump_pressed()) {
-        bool inside = o->facing_left != 0 ? o->x_lo > EDGE_LEFT : o->x_lo < EDGE_RIGHT;
+        bool inside = o->facing_left != 0 ? object_x_low(o) > EDGE_LEFT : object_x_low(o) < EDGE_RIGHT;
 
         if (inside && read_ahead(maria_table8(MT_SLIDE_AHEAD, o->facing_left)) == 0)
             return true;
@@ -399,7 +397,7 @@ bool maria_slide_check(void)
 /* The tile at her X, `below` rows down, has bit 3. */
 static bool bit3_below(uint8_t below)
 {
-    return (maria_read_below(maria()->x_lo, below).answer & TILE_BIT3) != 0;
+    return (maria_read_below(object_x_low(maria()), below).answer & TILE_BIT3) != 0;
 }
 
 /*
@@ -420,8 +418,7 @@ void maria_slide_start(void)
         maria_replace_slots_one_two();
     maria_stop_moving();
     speed = maria_table16(MT_SLIDE_SPEEDS, o->facing_left);
-    o->vx_lo = (uint8_t)speed;
-    o->vx_hi = (uint8_t)(speed >> 8);
+    o->vx = (int16_t)speed;
     if (g.pad_held & PAD_HORIZONTAL) {
         o->state = MARIA_STATE_SLIDE_HELD;
         SUBSTATE(o) = 0;

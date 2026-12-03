@@ -6,9 +6,10 @@
  *   kind 3  steps a list of video-memory copies (the channel's word is its place in the list);
  *   any other kind runs one video-memory list and frees the channel.
  *
- * A video-memory list is run by the video area (vram_list_run); the copies are done here, word by word, through the
- * game's own copy of video memory.
+ * A video-memory list is run by the video area (vram_list_run); the copies are done here, word by word, in the
+ * game's own map and tiles.
  */
+#include <stdbool.h>
 #include <stdint.h>
 
 #include "data/menu_tables.h"
@@ -23,13 +24,7 @@ enum {
     KIND_LISTS = 1,
     KIND_COPIES = 3,
     LIST_END = 0xFF,
-    LIST_RESTART = 0xFE,
-    COPY_HOLD = 0,                      /* the codes of a list of copies */
-    COPY_SHIFTED = 1,
-    COPY_RESTART = 2,
-    COPY_SHIFTED_BYTES = 5,             /* the bytes an entry takes */
-    COPY_PLAIN_BYTES = 6,
-    HOLD_BYTES = 2
+    LIST_RESTART = 0xFE
 };
 
 /* The set of tables the channels being run read: the title's, or the overlay's whose channels they are. */
@@ -44,60 +39,51 @@ static void free_channel(ListChannel *c)
     c->place = 0;
 }
 
+/* The channel's word (its place in the list of copies). */
+static uint16_t place_of(const ListChannel *c)
+{
+    return c->word;
+}
+
 /*
  * @routine 00C5:133 AddToListWord
- * WHAT IT DOES: Adds a byte to the channel's 16-bit word (its place in a list of copies), carrying into the high byte.
+ * WHAT IT DOES: Moves the channel's 16-bit word (its place in a list of copies) on to `place`, the place of the entry after the one just
+ * taken (the overlay's tables give it), carrying into the high byte.
  * WAITS: no.
  */
-static void add_to_list_word(ListChannel *c, unsigned amount)
+static void place_set(ListChannel *c, uint16_t place)
 {
-    unsigned word = ((unsigned)c->word_hi << 8 | c->word_lo) + amount;
-
-    c->word_lo = (uint8_t)word;
-    c->word_hi = (uint8_t)(word >> 8);
+    c->word = place;
 }
 
-/* The channel's word as the bytes of the list it points into. */
-static const uint8_t *word_bytes(const ListChannel *c)
+/* The channel's word, taken from the table of lists of copies by the channel's list number; false (the channel freed) where the
+   overlay's tables have none. */
+static bool load_copy_list(ListChannel *c)
 {
-    return tables->effect_blocks((unsigned)c->word_hi << 8 | c->word_lo);
-}
-
-/* The channel's word, taken from the table of lists of copies by the channel's list number. */
-static void load_copy_list(ListChannel *c)
-{
-    unsigned address;
-
-    if (tables->copy_list_address == 0) {
+    if (tables->copy_list_start == 0) {
         menu_unconverted("a list of copies of an overlay whose tables have none");
         free_channel(c);
-        return;
+        return false;
     }
-    address = tables->copy_list_address(c->list);
-
-    c->word_lo = (uint8_t)address;
-    c->word_hi = (uint8_t)(address >> 8);
+    place_set(c, tables->copy_list_start(c->list));
+    return true;
 }
 
-/* `count` words (0 is 256) copied inside video memory, in order, from `from` to `to`. */
-static void copy_words(unsigned from, unsigned to, unsigned count)
+/* `count` words (0 is 256) of a step copied, in order, from its source to its destination: tile words or map entries. */
+static void copy_words(const CopyStep *step)
 {
-    unsigned i;
+    unsigned count = step->count == 0 ? 256u : step->count;
 
-    if (count == 0)
-        count = 256;
-    for (i = 0; i < count; i++) {
-        uint16_t word = vram_read(from + i);
-
-        vram_write(to + i, &word, 1);
-    }
+    if (step->tiles)
+        tile_words_copy(step->tile_from, step->tile_to, count);
+    else
+        map_copy(step->map_from, step->map_to, count);
 }
 
 /*
- * Kind 3: the list of copies at the channel's word, one entry after another until a hold or the end. An entry is a
- * code and its operands: 0 holds (its hold) and goes past it, 2 starts the list over, a code with the top bit set
- * ends the list and frees the channel, 1 copies from a shifted place (the read address's low nibble and the write
- * address's high nibble are one byte), and any other copies from a plain place.
+ * Kind 3: the list of copies at the channel's word, one entry after another until a hold or the end. An entry is a step: a hold goes past
+ * its entry and waits, a restart starts the list over, the end frees the channel, and a copy moves words and goes
+ * on to the next entry.
  */
 static void run_copies(ListChannel *c)
 {
@@ -105,41 +91,31 @@ static void run_copies(ListChannel *c)
         return;
     if (c->place == 0) {
         c->place++;
-        load_copy_list(c);
+        if (!load_copy_list(c))
+            return;
     } else if (c->hold != 0) {
         c->hold--;
         return;
     }
     for (;;) {
-        const uint8_t *entry = word_bytes(c);
-        uint8_t op = entry[0];
+        CopyStep step = tables->copy_step(place_of(c), map_columns());
 
-        if (op & 0x80) {
+        if (step.kind == COPY_STEP_END) {
             free_channel(c);
             return;
         }
-        if (op == COPY_HOLD) {
-            c->hold = entry[1];
-            add_to_list_word(c, HOLD_BYTES);
+        if (step.kind == COPY_STEP_HOLD) {
+            c->hold = step.hold;
+            place_set(c, step.next);
             return;
         }
-        if (op == COPY_RESTART) {
-            load_copy_list(c);
+        if (step.kind == COPY_STEP_RESTART) {
+            if (!load_copy_list(c))
+                return;
             continue;
         }
-        if (op == COPY_SHIFTED) {
-            unsigned from = (entry[3] & 0xF0) | (unsigned)entry[1] << 8;
-            unsigned to = ((entry[3] & 0x0F) << 4) | (unsigned)entry[2] << 8;
-
-            copy_words(from, to, entry[4]);
-            add_to_list_word(c, COPY_SHIFTED_BYTES);
-        } else {
-            unsigned from = entry[1] | (unsigned)entry[2] << 8;
-            unsigned to = entry[3] | (unsigned)entry[4] << 8;
-
-            copy_words(from, to, entry[5]);
-            add_to_list_word(c, COPY_PLAIN_BYTES);
-        }
+        copy_words(&step);
+        place_set(c, step.next);
     }
 }
 

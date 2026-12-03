@@ -43,11 +43,15 @@ static WaitRun begin(void)
     return WAIT_DONE;
 }
 
+/* The second object's bob phase: its count of frames, doubled to the sine's angle. */
+typedef OBJECT_OWN_VIEW { uint8_t bob_phase; } Scene02Bob;
+OBJECT_OWN_FITS(Scene02Bob);
+#define BOB_PHASE(o) (OBJECT_OWN(Scene02Bob, o)->bob_phase)
+
 /* An object's Y (16 bits) one up. */
 static void rise(Object *o)
 {
-    if (--o->y_lo == 0xFF)
-        o->y_hi--;
+    object_set_px_y(o, (uint16_t)(object_px_y(o) - 1));
 }
 
 /*
@@ -61,7 +65,7 @@ static void descend(Object *o)
 
     rise(&g.objects[DESCEND_OBJECT_A]);
     rise(&g.objects[DESCEND_OBJECT_B]);
-    level = g.objects[DESCEND_OBJECT_B].y_lo;
+    level = object_y_low(&g.objects[DESCEND_OBJECT_B]);
     if (level == LEVEL_CUE)
         g.objects[CUE_OBJECT].state++;
     else if (level == LEVEL_FRAME)
@@ -98,29 +102,28 @@ static void steps_b(unsigned object)
 
     switch (o->state) {
     case 0:
-        g.scroll_y_lo[0] = SCROLL_START;
+        g.scroll_y[0] = scroll_with_low(g.scroll_y[0], SCROLL_START);
         o->state++;
         break;
     case 1:
-        g.scroll_y_lo[0] = (uint8_t)(g.scroll_y_lo[0] - SCROLL_STEP);
-        if (g.scroll_y_lo[0] == 0)
+        g.scroll_y[0] = scroll_with_low(g.scroll_y[0], (uint8_t)(scroll_low(g.scroll_y[0]) - SCROLL_STEP));
+        if (scroll_low(g.scroll_y[0]) == 0)
             o->state++;
         break;
     case 2:
-        if (++second->y_lo == 0)
-            second->y_hi++;
-        if (second->y_lo == SECOND_STOP)
+        object_set_px_y(second, (uint16_t)(object_px_y(second) + 1));
+        if (object_y_low(second) == SECOND_STOP)
             o->state++;
         break;
     case 3: {
         uint32_t product;
         unsigned total;
 
-        o->work_d++;
-        product = scale_by_sine((uint8_t)(o->work_d << 1), BOB_VALUE);
+        BOB_PHASE(o)++;
+        product = scale_by_sine((uint8_t)(BOB_PHASE(o) << 1), BOB_VALUE);
         total = BOB_BASE + ((product >> 8) & 0xFF);
-        second->y_lo = (uint8_t)total;
-        second->y_hi = (uint8_t)(((product >> 16) & 0xFF) + (total > 0xFF ? 1 : 0));
+        /* the sum's low byte is the pixel's low byte, its carry goes on to the high byte, which is the product's third byte */
+        object_set_px_y(second, (uint16_t)((((product >> 16) & 0xFF) << 8) + total));
         break;
     }
     default:

@@ -53,15 +53,15 @@ static WaitRun begin(void)
     return WAIT_DONE;
 }
 
-/* The object's speed set along an angle, at a speed. */
-static void speed_along(Object *o, uint8_t angle, uint16_t speed)
-{
-    AngleVelocity v = velocity_from_angle(angle, speed);
+/* The orbit's and the swoop's object: its angle count (the angle, then the waits). */
+typedef OBJECT_OWN_VIEW { uint8_t angle_count; } Scene0AOrbit;
+OBJECT_OWN_FITS(Scene0AOrbit);
+#define ANGLE_COUNT(o) (OBJECT_OWN(Scene0AOrbit, o)->angle_count)
 
-    o->vx_hi = (uint8_t)(v.x >> 8);
-    o->vx_lo = (uint8_t)v.x;
-    o->vy_hi = (uint8_t)(v.y >> 8);
-    o->vy_lo = (uint8_t)v.y;
+/* The whole part of a speed (8.8): its high byte. */
+static inline uint8_t speed_whole(int16_t speed)
+{
+    return (uint8_t)((uint16_t)speed >> 8);
 }
 
 /*
@@ -76,32 +76,30 @@ static void orbit(unsigned object)
     case 0:
         o->sprite_set = SPRITE_SET;
         o->frame = ORBIT_FRAME;
-        o->work_d = ORBIT_START_ANGLE;
+        ANGLE_COUNT(o) = ORBIT_START_ANGLE;
         o->state++;
         break;
     case 1:
-        o->work_d++;
-        speed_along(o, o->work_d, ORBIT_SPEED);
-        o->x_lo = (uint8_t)(ORBIT_CENTRE_X + o->vx_hi);
-        o->y_lo = (uint8_t)(ORBIT_CENTRE_Y + o->vy_hi);
-        if (o->work_d & 0x80) {
-            o->work_d = ORBIT_WAIT;
+        ANGLE_COUNT(o)++;
+        object_set_velocity_from_angle(o, ANGLE_COUNT(o), ORBIT_SPEED);
+        object_set_x_low(o, (uint8_t)(ORBIT_CENTRE_X + speed_whole(o->vx)));
+        object_set_y_low(o, (uint8_t)(ORBIT_CENTRE_Y + speed_whole(o->vy)));
+        if (ANGLE_COUNT(o) & 0x80) {
+            ANGLE_COUNT(o) = ORBIT_WAIT;
             o->state++;
         }
         break;
     case 2:
-        if (--o->work_d != 0)
+        if (--ANGLE_COUNT(o) != 0)
             break;
-        o->work_d = ORBIT_WAIT;
-        o->vx_lo = (uint8_t)FLY_SPEED_X;
-        o->vy_lo = (uint8_t)FLY_SPEED_Y;
-        o->vx_hi = (uint8_t)(FLY_SPEED_X >> 8);
-        o->vy_hi = (uint8_t)(FLY_SPEED_Y >> 8);
+        ANGLE_COUNT(o) = ORBIT_WAIT;
+        o->vx = (int16_t)FLY_SPEED_X;
+        o->vy = (int16_t)FLY_SPEED_Y;
         o->state++;
         break;
     case 3:
         object_apply_velocity(object);
-        if (--o->work_d == 0)
+        if (--ANGLE_COUNT(o) == 0)
             o->state++;
         break;
     default:
@@ -109,17 +107,13 @@ static void orbit(unsigned object)
     }
 }
 
-/* The swoop's place: the speed of angle work_d, then X $90 plus its high byte, Y $FF plus the Y speed's high byte as a
+/* The swoop's place: the speed of angle ANGLE_COUNT, then X $90 plus its high byte, Y $FF plus the Y speed's high byte as a
    signed 16-bit place. */
 static void swoop_place(Object *o)
 {
-    unsigned y;
-
-    speed_along(o, o->work_d, SWOOP_SPEED);
-    o->x_lo = (uint8_t)(SWOOP_CENTRE_X + o->vx_hi);
-    y = (unsigned)(SWOOP_CENTRE_Y + (int8_t)o->vy_hi) & 0xFFFF;
-    o->y_lo = (uint8_t)y;
-    o->y_hi = (uint8_t)(y >> 8);
+    object_set_velocity_from_angle(o, ANGLE_COUNT(o), SWOOP_SPEED);
+    object_set_x_low(o, (uint8_t)(SWOOP_CENTRE_X + speed_whole(o->vx)));
+    object_set_px_y(o, (uint16_t)(SWOOP_CENTRE_Y + (int8_t)speed_whole(o->vy)));
 }
 
 /*
@@ -135,27 +129,27 @@ static void swoop(unsigned object)
     case 0:
         o->sprite_set = SPRITE_SET;
         o->frame = SWOOP_FRAME;
-        o->work_d = SWOOP_START_ANGLE;
+        ANGLE_COUNT(o) = SWOOP_START_ANGLE;
         o->state++;
         break;
     case 1:
-        o->work_d++;
+        ANGLE_COUNT(o)++;
         swoop_place(o);
-        if (o->work_d == SWOOP_TURN) {
-            o->work_d = SWOOP_WAIT;
+        if (ANGLE_COUNT(o) == SWOOP_TURN) {
+            ANGLE_COUNT(o) = SWOOP_WAIT;
             o->state++;
         }
         break;
     case 2:
-        if (--o->work_d != 0)
+        if (--ANGLE_COUNT(o) != 0)
             break;
-        o->work_d = SWOOP_TURN;
+        ANGLE_COUNT(o) = SWOOP_TURN;
         o->state++;
         break;
     case 3:
-        o->work_d = (uint8_t)(o->work_d - SWOOP_BACK_STEP);
+        ANGLE_COUNT(o) = (uint8_t)(ANGLE_COUNT(o) - SWOOP_BACK_STEP);
         swoop_place(o);
-        if (o->work_d == SWOOP_END)
+        if (ANGLE_COUNT(o) == SWOOP_END)
             o->state++;
         break;
     default:
@@ -176,16 +170,16 @@ static void steps(unsigned object)
     unsigned total;
 
     if (o->state == STEP_SCROLL_START) {
-        g.scroll_x_lo[0] = SCROLL_START_LOW;
+        g.scroll_x[0] = scroll_with_low(g.scroll_x[0], SCROLL_START_LOW);
         o->state++;
     } else if (o->state == STEP_SCROLL_RIGHT) {
-        total = (unsigned)SCROLL_STEP_FRACTION + g.scroll_x_frac[0];
-        g.scroll_x_frac[0] = (uint8_t)total;
-        total = 1u + g.scroll_x_lo[0] + (total > 0xFF ? 1u : 0u);
-        g.scroll_x_lo[0] = (uint8_t)total;
+        total = (unsigned)SCROLL_STEP_FRACTION + scroll_fraction(g.scroll_x[0]);
+        g.scroll_x[0] = scroll_with_fraction(g.scroll_x[0], (uint8_t)total);
+        total = 1u + scroll_low(g.scroll_x[0]) + (total > 0xFF ? 1u : 0u);
+        g.scroll_x[0] = scroll_with_low(g.scroll_x[0], (uint8_t)total);
         if (total > 0xFF) {
-            g.scroll_x_lo[0] = 0;
-            g.scroll_x_hi[0]++;
+            g.scroll_x[0] = scroll_with_low(g.scroll_x[0], 0);
+            g.scroll_x[0] = scroll_with_high(g.scroll_x[0], (uint8_t)(scroll_high(g.scroll_x[0]) + 1));
             o->state++;
         }
     }

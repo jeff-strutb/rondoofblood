@@ -20,18 +20,11 @@ enum {
     LEVEL_END_FORCED_PAD = PAD_RIGHT_BIT
 };
 
-static uint16_t word(uint8_t high, uint8_t low)
-{
-    return (uint16_t)(high << 8 | low);
-}
-
 /* Both steps of the entry 0 scroll, cleared. */
 static void clear_steps(void)
 {
-    g.step_x_lo[0] = 0;
-    g.step_x_hi[0] = 0;
-    g.step_y_lo[0] = 0;
-    g.step_y_hi[0] = 0;
+    g.step_x[0] = 0;
+    g.step_y[0] = 0;
 }
 
 /*
@@ -46,10 +39,8 @@ static void camera_mode_carried(void)
     player_move_y_if_moving();
     player_x_on_screen();
     if (!(g.player_push & PUSH_ADDS_X)) {
-        g.step_x_lo[0] = (uint8_t)g.push_x;
-        g.step_x_hi[0] = (uint8_t)(g.push_x >> 8);
-        g.step_y_lo[0] = (uint8_t)g.push_y;
-        g.step_y_hi[0] = (uint8_t)(g.push_y >> 8);
+        g.step_x[0] = (int16_t)g.push_x;
+        g.step_y[0] = (int16_t)g.push_y;
     }
 }
 
@@ -65,7 +56,7 @@ static void check_player_at_level_end(void)
 
     if (g.x_hi_screen[0] != (uint8_t)(g.scroll_x_max >> 8))
         return;
-    if (o->x_lo < LEVEL_END_FROM_X || o->x_lo >= LEVEL_END_TO_X)
+    if (object_x_low(o) < LEVEL_END_FROM_X || object_x_low(o) >= LEVEL_END_TO_X)
         return;
     PAD_FORCE_FRAMES(o) = LEVEL_END_FORCED_FRAMES;
     PAD_FORCED(o) = LEVEL_END_FORCED_PAD;
@@ -89,8 +80,7 @@ static void camera_mode_left_wall(void)
 
     check_player_at_level_end();
     player_move_y_if_moving();
-    g.step_x_lo[0] = 0;
-    g.step_x_hi[0] = 0;
+    g.step_x[0] = 0;
     way = player_x_way();
     if (way == X_NOWHERE)
         return;
@@ -104,23 +94,22 @@ static void camera_mode_left_wall(void)
         if ((next >> 8) <= PLAYER_MIN_X) {
             player_at_left_edge();
         } else {
-            o->x_frac = (uint8_t)next;
-            o->x_lo = (uint8_t)(next >> 8);
+            o->x = (o->x & ~0xFFFFu) | next;    /* the low byte and the fraction; the screen byte stays */
         }
         return;
     }
     if (o->state == STATE_AIR) {
-        if (!(o->vy_hi & 0x80))
+        if (o->vy >= 0)
             player_stop_x();
         return;
     }
-    pushed = (uint8_t)(wall_left_push(wall.depth) + o->x_lo);
+    pushed = (uint8_t)(wall_left_push(wall.depth) + object_x_low(o));
     if (pushed >= PLAYER_MAX_X) {
         player_at_right_edge();
         return;
     }
-    o->x_lo = pushed;
-    o->x_frac = 0;
+    object_set_x_low(o, pushed);
+    o->x &= ~0xFFu;
     player_stop_x();
 }
 
@@ -137,8 +126,7 @@ static void camera_mode_follow(void)
     XWay way;
 
     player_move_y_if_moving();
-    g.step_x_lo[0] = 0;
-    g.step_x_hi[0] = 0;
+    g.step_x[0] = 0;
     way = player_x_way();
     if (way == X_LEFT)
         player_move_left_or_wall();
@@ -159,11 +147,10 @@ static void camera_mode_vertical(void)
     Object *o = richter();
 
     player_x_on_screen();
-    g.step_y_lo[0] = 0;
-    g.step_y_hi[0] = 0;
-    if ((o->vy_hi | o->vy_lo) == 0)
-        g.scroll_y_frac[0] = 0;
-    if (o->vy_hi & 0x80) {
+    g.step_y[0] = 0;
+    if (o->vy == 0)
+        g.scroll_y[0] = scroll_with_fraction(g.scroll_y[0], 0);
+    if (o->vy < 0) {
         player_move_up();
         return;
     }
@@ -200,15 +187,6 @@ static void camera_mode_run(void)
     }
 }
 
-/* The sum of a speed and a push, 8.8 words. */
-static void add_push(uint8_t *lo, uint8_t *hi, uint16_t push)
-{
-    uint16_t sum = (uint16_t)(word(*hi, *lo) + push);
-
-    *lo = (uint8_t)sum;
-    *hi = (uint8_t)(sum >> 8);
-}
-
 /*
  * @routine 0047:608 PlayerAndCameraFrame
  * @routine 0043:0D8 VecPlayerAndCameraFrame (one jump to it)
@@ -223,31 +201,28 @@ static void add_push(uint8_t *lo, uint8_t *hi, uint16_t push)
 WaitRun player_camera_frame(void)
 {
     Object *o = richter();
-    uint8_t vx_lo = o->vx_lo, vx_hi = o->vx_hi, vy_lo = o->vy_lo, vy_hi = o->vy_hi;
+    int16_t vx = o->vx, vy = o->vy;
 
     if (g.player_push & PUSH_ADDS_X)
-        add_push(&o->vx_lo, &o->vx_hi, g.push_x);
+        o->vx = (int16_t)(o->vx + g.push_x);
     if (g.player_push & PUSH_ADDS_Y) {
-        add_push(&o->vy_lo, &o->vy_hi, g.push_y);
-        o->y_frac = g.objects[g.anchor_object].y_frac;
-        g.scroll_y_frac[0] = o->y_frac;
+        o->vy = (int16_t)(o->vy + g.push_y);
+        o->y = (o->y & ~0xFFu) | (g.objects[g.anchor_object].y & 0xFFu);    /* the anchor's Y fraction */
+        g.scroll_y[0] = scroll_with_fraction(g.scroll_y[0], (uint8_t)o->y);
     }
     if (g.player_push & PUSH_LIFTS_SCROLL) {
         uint8_t lift = (uint8_t)(g.push_y >> 8);
 
-        g.step_y_lo[0] = 0;
-        g.step_y_hi[0] = lift;
-        o->y_lo = (uint8_t)(o->y_lo - lift);
+        g.step_y[0] = (int16_t)(lift << 8);
+        object_set_y_low(o, (uint8_t)(object_y_low(o) - lift));
     } else {
         camera_mode_run();
     }
-    o->vx_lo = vx_lo;
-    o->vx_hi = vx_hi;
-    o->vy_lo = vy_lo;
-    o->vy_hi = vy_hi;
+    o->vx = vx;
+    o->vy = vy;
     camera_read_columns();
     g.player_push = 0;
-    g.player_field_ca = 0;
+    g.push_floor_depth = 0;
     g.player_push_depth = 0;
     g.push_x = 0;
     g.push_y = 0;

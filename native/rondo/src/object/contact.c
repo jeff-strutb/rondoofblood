@@ -43,18 +43,19 @@ bool object_contact_with_player(unsigned slot, uint8_t width, uint8_t height)
 
     if (g.character != 0)
         width = (uint8_t)(width - CHARACTER_NARROWING);
-    if (player->vy_hi & 0x80)
+    if (player->vy < 0)
         return false;
     x_offset = o->hitbox_dx;
     if (o->facing_left)
         x_offset = (uint8_t)(0u - x_offset);
     band_above = (uint8_t)(height + BAND_ABOVE);
     band_below = (uint8_t)(height - BAND_BELOW);
-    if (!near_distance((uint16_t)(o->x_hi << 8 | (uint8_t)(o->x_lo + x_offset)), (uint16_t)(player->x_hi << 8 | player->x_lo), &across))
+    /* the offset is added to the pixel's low byte alone: its carry does not reach the high byte */
+    if (!near_distance((uint16_t)((object_px_x(o) & 0xFF00u) | (uint8_t)(object_px_x(o) + x_offset)), object_px_x(player), &across))
         return false;
     if (width < across)
         return false;
-    if (!near_distance((uint16_t)(o->y_hi << 8 | o->y_lo), (uint16_t)(player->y_hi << 8 | player->y_lo), &up))
+    if (!near_distance(object_px_y(o), object_px_y(player), &up))
         return false;
     if (sides & SIDE_ABOVE_PLAYER) {
         if (up >= height)
@@ -64,7 +65,7 @@ bool object_contact_with_player(unsigned slot, uint8_t width, uint8_t height)
             return false;
         g.anchor_object = (uint8_t)slot;
         g.player_push |= PUSH_TOP;
-        g.player_field_ca = (uint8_t)(height - (uint8_t)(o->y_lo - player->y_lo));
+        g.push_floor_depth = (uint8_t)(height - (uint8_t)(object_px_y(o) - object_px_y(player)));
         return true;
     }
     inside = (uint8_t)(width - across);

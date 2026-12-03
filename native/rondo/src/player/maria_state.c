@@ -46,7 +46,7 @@ void maria_state_dispatch(void)
 {
     Object *o = maria();
 
-    if (o->y_hi == BELOW_THE_MAP) {
+    if (object_y_screen(o) == BELOW_THE_MAP) {
         g.pad_held &= PAD_DIRECTIONS;
         g.pad_pressed &= PAD_DIRECTIONS;
     }
@@ -176,7 +176,7 @@ static void out_of_health(void)
 }
 
 /* The hit's damage (a half again more than the object's) off her health; none left, out of health, else the hit is taken. */
-static void hit_damage(void)
+static void pay_hit_damage(void)
 {
     Object *o = maria();
     uint8_t health = g.player_health;
@@ -207,7 +207,7 @@ static void state_frame(void)
         maria_dying_step();
         return;
     }
-    if (!(o->y_hi & 0x80) && (o->y_hi == 1 || o->y_lo == 0xFF)) {
+    if (object_px_y(o) < 0x8000 && (object_y_screen(o) == 1 || object_y_low(o) == 0xFF)) {
         maria_die();
         return;
     }
@@ -218,7 +218,7 @@ static void state_frame(void)
             held_frame();
             return;
         }
-        if ((g.held | g.slow_timer_lo | g.slow_timer_hi) == 0)
+        if ((g.held | g.slow_timer) == 0)
             maria_start_hit_script(SCRIPT_END);
     }
     if (o->hit_taken == 0) {
@@ -232,7 +232,7 @@ static void state_frame(void)
     }
     if (ANIMATION(o) == ANIMATION_CRASH || ANIMATION(o) == ANIMATION_CRASH_AIR) {
         if ((o->hit_taken & HIT_KINDS) >= HIT_KIND_THREE) {
-            hit_damage();
+            pay_hit_damage();
             return;
         }
         o->hit_taken = 0;
@@ -240,7 +240,7 @@ static void state_frame(void)
         return;
     }
     if (o->state != MARIA_STATE_ITEM4) {
-        hit_damage();
+        pay_hit_damage();
         return;
     }
     if ((o->hit_taken & HIT_KINDS) >= HIT_KIND_THREE) {

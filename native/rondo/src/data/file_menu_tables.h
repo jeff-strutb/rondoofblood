@@ -13,6 +13,7 @@
 #include <stdint.h>
 
 #include "npce/font.h"
+#include "data/video_tables.h"
 
 /* Reads the overlay's banks through data/ (at the first use of any reader below); ends the run with a message when they
    are missing. */
@@ -36,13 +37,16 @@ uint8_t file_menu_cursor_first_item(unsigned menu);
 uint8_t file_menu_cursor_last_item(unsigned menu);
 
 /* ---- text and numbers on the screen (file_draw.c) ---- */
-/* The map word address of text row `row` (the rows of the slot lists and their commands) where a slot's name goes and
+/* The map place of text row `row` (the rows of the slot lists and their commands) where a slot's name goes and
    where the row's tiles are blanked, the word its colours run begins at, and where a row's percentage is drawn. */
-uint16_t file_menu_text_row_address(unsigned row);
-uint16_t file_menu_text_colour_address(unsigned row);
-uint16_t file_menu_percent_address(unsigned row);
-/* The palette byte (the high byte of a tile's word) a row's colour index gives. */
+MapPlace file_menu_text_row_place(unsigned row);
+MapPlace file_menu_text_colour_place(unsigned row);
+MapPlace file_menu_percent_place(unsigned row);
+/* The attribute byte (the palette in its high nibble) a row's colour index gives. */
 uint8_t file_menu_text_palette(unsigned index);
+/* The header of a glyph text string (menu_draw_glyph_text): the map entry its first two bytes name (low byte first) and the tile word its
+   next two name, where its glyph tiles are written; returns the string's glyph pairs after them. */
+const uint8_t *file_menu_glyph_text(const uint8_t *string, MapPlace *map, TileWord *tile);
 /* The pair of tile numbers of a face (< 16): `half` 0 or 1. */
 uint8_t file_menu_face_tile(unsigned face, unsigned half);
 /* A list of scene objects (PlaceObjectList): its bytes from its first slot on: the slot, the common X high byte, then three
@@ -73,7 +77,7 @@ uint8_t file_menu_entry_mask(unsigned entry);
 /* The bit of the slot's bought bytes (byte $22 for entries 0 to 7, $23 after) that says entry `entry` was bought. */
 uint8_t file_menu_bought_mask(unsigned entry);
 /* The map word an entry's name is drawn at, and the 12 tiles of its name; the name of an entry not reached. */
-uint16_t file_menu_entry_place(unsigned entry);
+MapPlace file_menu_entry_place(unsigned entry);
 const uint8_t *file_menu_entry_name(unsigned entry);
 const uint8_t *file_menu_unknown_name(void);
 /* By the item chosen (1 to 7): the list its page starts (0: by whether the slot has data), what the item is (0 a slot,

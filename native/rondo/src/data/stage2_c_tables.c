@@ -2,6 +2,7 @@
  * stage2_c_tables.c: the tables of stage 2's objects of slice C (stage2_c_tables.h), at the addresses the original's code
  * read them at, in the two banks of the stage's object overlay.
  */
+#include "data/data_internal.h"
 #include "data/object_tables.h"
 #include "data/stage2_c_tables.h"
 

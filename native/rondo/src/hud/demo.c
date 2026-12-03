@@ -9,31 +9,23 @@
  * record's own header says nothing reaches them: no JSR, JMP or table of the overlay names $80F8, and the branch before
  * it goes past it.
  */
+#include "data/player_hurt_tables.h"
 #include "hud/hud.h"
 #include "system/pad.h"
-#include "system/scene.h"
 #include "system/state.h"
 
-#define DEMO_BANK 8                     /* the demo's record lies in this bank above the RAM base and the next */
-#define DEMO_WINDOW (40u * 1024u)           /* where the two were mapped */
-#define DEMO_BYTES (2u * BANK_BYTES)
 #define PAIR_BYTES 2
 
 static const uint8_t *record;           /* the pair the demo is at */
 static unsigned left;                   /* the bytes of the record from there on */
 
-/* The demo's record starts at `address` (the original's script pointer, in the window its banks were mapped at). */
-void demo_pad_start(uint16_t address)
+/* The demo's record starts at the one the stage program `program` points the demo reader at. */
+void demo_pad_start(unsigned program)
 {
-    unsigned at = address - DEMO_WINDOW;
+    DemoPadRecord demo = player_stage_demo_pad(program);
 
-    if (address < DEMO_WINDOW || at >= DEMO_BYTES) {
-        record = 0;
-        left = 0;
-        return;
-    }
-    record = data_bank(DEMO_BANK) + at;
-    left = DEMO_BYTES - at;
+    record = demo.pairs;
+    left = demo.bytes;
 }
 
 /*

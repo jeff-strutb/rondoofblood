@@ -12,7 +12,7 @@
 #define EMIT_AT_START 4u                /* the emissions it makes when it starts */
 #define EMIT_KIND_MASK 0x07u
 #define SEGMENT_BODY_STATE 3u           /* the body's state from which its segments go on */
-#define SEGMENT_WAIT 0x40u
+#define SEGMENT_START_ANGLE 0x40u       /* the angle a segment starts at, and the swing starts over at */
 #define SEGMENT_SOUND 0x10u
 #define KIND_DEBRIS 0x9Bu
 #define CHAIN_RADIUS_STEPS 6u           /* the radius grows to six steps */
@@ -21,30 +21,48 @@
 #define RASTER_ARG_CHAIN 0xC8u
 #define PEND_SCALE 0x0400u              /* the swing's acceleration scale */
 
+/* Kind $35, a segment of the chain: its own state is stage4.h's Stage4Segment (its attack power, counted down to its end, is the hit
+   tests' hit kind). */
+static inline uint16_t object_segment_angle(const Object *o) { return OBJECT_OWN(const Stage4Segment, o)->angle; }
+static inline void object_set_segment_angle(Object *o, uint16_t angle) { OBJECT_OWN(Stage4Segment, o)->angle = angle; }
+static inline uint16_t object_segment_phase(const Object *o) { return OBJECT_OWN(const Stage4Segment, o)->phase; }
+static inline void object_set_segment_phase(Object *o, uint16_t phase) { OBJECT_OWN(Stage4Segment, o)->phase = phase; }
+static inline uint16_t object_segment_radius(const Object *o) { return OBJECT_OWN(const Stage4Segment, o)->radius; }
+static inline void object_set_segment_radius(Object *o, uint16_t radius) { OBJECT_OWN(Stage4Segment, o)->radius = radius; }
+#define SEGMENT_SWINGS(o) (OBJECT_OWN(Stage4Segment, o)->swings)
+/* Kind $37, the emitter. */
+typedef OBJECT_OWN_VIEW {
+    uint8_t wait;                       /* frames between emissions, counted down */
+    uint8_t count;                      /* the emissions made: its low three bits pick the kind */
+} ChainEmitter;
+OBJECT_OWN_FITS(ChainEmitter);
+#define EMITTER_WAIT(o) (OBJECT_OWN(ChainEmitter, o)->wait)
+#define EMITTER_COUNT(o) (OBJECT_OWN(ChainEmitter, o)->count)
+
 /*
  * @routine 07DE:14C SegmentWaitForBody07DE
- * WHAT IT DOES: Follows its body (the slot in work_l); once the body is in state 3, counts piece_next (work_d) out, takes its frame
- * (by its number in work_m) and a wait of $40.
+ * WHAT IT DOES: Follows its body (the slot in SEGMENT_PARENT); once the body is in state 3, counts SEGMENT_DELAY out, takes its frame
+ * (by its SEGMENT_NUMBER) and the angle $40.
  * WAITS: no.
  */
 static void segment_wait_for_body(unsigned slot)
 {
     Object *o = &g.objects[slot];
-    uint8_t body = o->work_l;
+    uint8_t body = SEGMENT_PARENT(o);
 
     object_copy_place(body, slot);
     if (g.objects[body].state < SEGMENT_BODY_STATE)
         return;
-    if (--o->work_d != 0)
+    if (--SEGMENT_DELAY(o) != 0)
         return;
-    o->frame = stage4_s3_byte(S4S3_SEGMENT_FRAMES, o->work_m);
-    o->work_e = SEGMENT_WAIT;
+    o->frame = stage4_s3_byte(S4S3_SEGMENT_FRAMES, SEGMENT_NUMBER(o));
+    object_set_segment_angle(o, (uint16_t)(SEGMENT_START_ANGLE << 8 | (object_segment_angle(o) & 0xFFu)));     /* the whole part alone */
     o->state++;
 }
 
 /*
  * @routine 07DE:1FE PlaceAlongChain07DE
- * WHAT IT DOES: Places itself at radius work_j:work_k and angle work_e from the segment before: the first from two slots before and
+ * WHAT IT DOES: Places itself at radius (object_segment_radius) and angle (the whole part of object_segment_angle) from the segment before: the first from two slots before and
  * 4 down, the others from the one before.
  * WAITS: no.
  */
@@ -52,15 +70,13 @@ static void place_along_chain(unsigned slot)
 {
     Object *o = &g.objects[slot];
 
-    if (o->work_m != 0) {
+    if (SEGMENT_NUMBER(o) != 0) {
         object_copy_place(slot - 1u, slot);
     } else {
         object_copy_place(slot - 2u, slot);
-        if ((unsigned)o->y_lo + CHAIN_FIRST_DROP > 0xFFu)
-            o->y_hi++;
-        o->y_lo = (uint8_t)(o->y_lo + CHAIN_FIRST_DROP);
+        object_set_px_y(o, (uint16_t)(object_px_y(o) + CHAIN_FIRST_DROP));
     }
-    object_set_velocity_from_angle(o, o->work_e, (uint16_t)(o->work_j << 8 | o->work_k));
+    object_set_velocity_from_angle(o, (uint8_t)(object_segment_angle(o) >> 8), object_segment_radius(o));
     object_apply_velocity(slot);
 }
 
@@ -74,39 +90,28 @@ static void segment_swing(unsigned slot)
 {
     Object *o = &g.objects[slot];
     uint32_t product;
-    unsigned sum;
-    uint8_t row, add;
+    uint32_t total;
+    uint16_t pull;
 
-    o->sprite_attr = g.objects[o->work_l].sprite_attr;
+    o->sprite_attr = g.objects[SEGMENT_PARENT(o)].sprite_attr;
     place_along_chain(slot);
-    if (o->work_n != 0 && --o->work_n == 0) {
+    if (HIT_KIND(o) != 0 && --HIT_KIND(o) == 0) {
         object_sound_if_on_first_screen(SEGMENT_SOUND, slot);
         o->kind = KIND_DEBRIS;
         o->state = 0;
         return;
     }
-    if (o->work_j < CHAIN_RADIUS_STEPS) {
-        unsigned radius = (unsigned)o->work_k + 0x08u;
-
-        o->work_k = (uint8_t)radius;
-        if (radius > 0xFFu)
-            o->work_j++;
-    }
-    product = scale_by_cosine(o->work_g, PEND_SCALE);
-    sum = (unsigned)o->work_f + (uint8_t)(product >> 8);
-    o->work_f = (uint8_t)sum;
-    o->work_e = (uint8_t)(o->work_e + (uint8_t)(product >> 16) + (sum > 0xFFu));
-    row = (uint8_t)(o->work_i & 0x03u);
-    add = (uint8_t)stage4_s3_word(S4S3_SEGMENT_PULLS, row);
-    sum = (unsigned)o->work_h + add;
-    o->work_h = (uint8_t)sum;
-    sum = (unsigned)o->work_g + (uint8_t)(stage4_s3_word(S4S3_SEGMENT_PULLS, row) >> 8) + (sum > 0xFFu);
-    o->work_g = (uint8_t)sum;
-    if (sum <= 0xFFu)
+    if ((object_segment_radius(o) >> 8) < CHAIN_RADIUS_STEPS)
+        object_set_segment_radius(o, (uint16_t)(object_segment_radius(o) + 0x08u));
+    product = scale_by_cosine((uint8_t)(object_segment_phase(o) >> 8), PEND_SCALE);
+    object_set_segment_angle(o, (uint16_t)(object_segment_angle(o) + (uint16_t)(product >> 8)));
+    pull = stage4_s3_word(S4S3_SEGMENT_PULLS, SEGMENT_SWINGS(o) & 0x03u);
+    total = (uint32_t)object_segment_phase(o) + pull;
+    object_set_segment_phase(o, (uint16_t)total);
+    if (total <= 0xFFFFu)
         return;
-    o->work_e = SEGMENT_WAIT;
-    o->work_f = 0;
-    o->work_i++;
+    object_set_segment_angle(o, (uint16_t)(SEGMENT_START_ANGLE << 8));
+    SEGMENT_SWINGS(o)++;
 }
 
 /*
@@ -138,8 +143,7 @@ static void face_frame_toward_player(unsigned slot)
 
     o->sprite_attr = before->sprite_attr;
     object_copy_place(slot - 1u, slot);
-    angle = angle_between((uint16_t)(o->x_hi << 8 | o->x_lo), (uint16_t)(o->y_hi << 8 | o->y_lo),
-                          (uint16_t)(player->x_hi << 8 | player->x_lo), (uint16_t)(player->y_hi << 8 | player->y_lo));
+    angle = angle_between(object_px_x(o), object_px_y(o), object_px_x(player), object_px_y(player));
     o->frame = (uint8_t)(((uint8_t)(angle + 0x10u) >> 5) + 0x85u);
 }
 
@@ -160,7 +164,7 @@ void stage4_kind_34(unsigned slot)
 /*
  * @routine 07DE:28C EmitOneOfEight07DE
  * @routine 07DE:2B1 FindEmptyOf20to27_07DE
- * WHAT IT DOES: Counts piece_place (work_e) up and, a slot of $20-$27 free, starts the kind the table gives there with the wait
+ * WHAT IT DOES: Counts EMITTER_COUNT up and, a slot of $20-$27 free, starts the kind the table gives there with the wait
  * start_arg.
  * WAITS: no.
  */
@@ -169,17 +173,17 @@ static void emit_one_of_eight(unsigned slot)
     Object *o = &g.objects[slot];
     int to;
 
-    o->work_e++;
+    EMITTER_COUNT(o)++;
     to = object_find_free(SLOT_EMIT_FIRST, SLOT_EMIT_END);
     if (to < 0)
         return;
-    object_start_at_place((uint8_t)stage4_s3_byte(S4S3_EMIT_KINDS, o->work_e & EMIT_KIND_MASK), slot, (unsigned)to);
-    o->work_d = o->start_arg;
+    object_start_at_place((uint8_t)stage4_s3_byte(S4S3_EMIT_KINDS, EMITTER_COUNT(o) & EMIT_KIND_MASK), slot, (unsigned)to);
+    EMITTER_WAIT(o) = o->start_arg;
 }
 
 /*
  * @routine 07DE:267 EmitFourThenWait07DE
- * WHAT IT DOES: State 0: loads the record, sets raster effect $19 with argument $C8 and emits four times. Later counts work_d out
+ * WHAT IT DOES: State 0: loads the record, sets raster effect $19 with argument $C8 and emits four times. Later counts EMITTER_WAIT out
  * between emissions.
  * WAITS: no.
  */
@@ -188,10 +192,10 @@ void stage4_kind_37(unsigned slot)
     Object *o = &g.objects[slot];
 
     if (o->state != 0) {
-        if (o->work_d == 0)
+        if (EMITTER_WAIT(o) == 0)
             emit_one_of_eight(slot);
         else
-            o->work_d--;
+            EMITTER_WAIT(o)--;
         return;
     }
     (void)object_load_record(slot);

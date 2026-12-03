@@ -63,6 +63,20 @@ unsigned scene_steps(unsigned scene, SceneStep *out, unsigned max);
 /* A read step's bytes into `out`; returns how many it wrote (the step's sectors x 2,048, or less when `max` is). */
 uint32_t scene_read(const SceneStep *step, void *out, uint32_t max);
 
+/* What running a scene's steps does to the game's loaded memory (data/loaded.c; the scene loader says which step, and what
+   the memory is, where it lies and how it is mapped stay here). `scene` is the scene's number, `index` the step's place in its
+   list. */
+void scene_map_banks(unsigned scene, unsigned index);               /* a SCENE_STEP_MAP_BANKS step */
+void scene_read_step(unsigned scene, const SceneStep *step);        /* a SCENE_STEP_READ step: its sectors into the place its op names */
+void scene_copy_tiles(void);                                        /* the SCENE_STEP_COPY_TILES step */
+
+/* A list of video-memory uploads in the original's own format (a VRAM list); opaque outside data/: the video area hands it back
+   to vram_list_uploads (data/video_tables.h) to get the uploads it holds. */
+typedef struct VramList { const uint8_t *entries; } VramList;
+/* The VRAM list the scene overlay's call at table offset `offset` is given (SceneCallOverlay: SceneCallTable); an empty list when
+   the table's pointer names nothing. */
+VramList scene_call_list(unsigned offset);
+
 /* ---- ADPCM (AdpcmLoad, AdpcmLoadFixed, AdpcmPlayFromDisc: src/rondo/system/disc_load.c:370, :442, :492) ---- */
 #define ADPCM_SOUNDS 54         /* the room the table has (the next table follows); records naming no sector are unused */
 #define ADPCM_STREAMS 13

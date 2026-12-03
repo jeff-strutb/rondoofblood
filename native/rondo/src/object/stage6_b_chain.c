@@ -29,9 +29,13 @@ static inline void set_part_direction(Object *o, uint16_t direction) { OBJECT_OW
 static inline uint16_t part_swing(Object *o) { return OBJECT_OWN(ChainPart, o)->swing; }
 static inline void set_part_swing(Object *o, uint16_t swing) { OBJECT_OWN(ChainPart, o)->swing = swing; }
 
-/* The first place of the own state of the kind a routine turns an object into: a count, set to 3 (the record writes the column
-   whatever that kind is). */
-#define NEW_KIND_COUNT(o) ((o)->own[OWN_34B8])
+/* BecomeKindInA's view of the kind it turns an object into: place 0, a count it sets to 3 (the record writes that place whatever
+   the kind given; no caller of the routine is known, in the port or on the overlay's disc sectors). */
+typedef OBJECT_OWN_VIEW {
+    uint8_t count;
+} Stage6NewKind;
+OBJECT_OWN_FITS(Stage6NewKind);
+#define NEW_KIND_COUNT(o) (OBJECT_OWN(Stage6NewKind, o)->count)
 
 #define KIND_PART 0x2Bu                 /* a part of the chain */
 #define KIND_WALKER 0x2Cu               /* what the last part splits into */

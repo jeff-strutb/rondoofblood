@@ -70,6 +70,8 @@ typedef OBJECT_OWN_VIEW {
     uint16_t speed;                     /* its speed, 8.8 */
     uint8_t point;                      /* which of the eight points round the object it steers at */
     uint8_t wait;                       /* frames to its next point */
+    uint8_t unused_5, unused_6, unused_7, unused_8, unused_9, unused_10, unused_11;
+    uint8_t find_wait;                  /* place 12: WaitForSlotThenFind's count before it looks for a kind $C9 */
 } Stage6Steerer;
 OBJECT_OWN_FITS(Stage6Steerer);
 #define STEER_ANGLE(o) (OBJECT_OWN(Stage6Steerer, o)->angle)

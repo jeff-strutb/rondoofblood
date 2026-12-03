@@ -9,6 +9,7 @@
 #include "data/stage6_b_tables.h"
 #include "object/contact.h"
 #include "object/object.h"
+#include "object/stage6.h"
 #include "object/stage6_b.h"
 
 /* Kind $3F, the platforms (and their partner pair, whose slot a pair keeps in its start argument), and the rise that sounds with
@@ -34,9 +35,9 @@ OBJECT_OWN_FITS(DroppingBlock);
 typedef OBJECT_OWN_VIEW { uint8_t voice_stopped; /* 1 once the voice has been stopped */ } FallVoice;
 OBJECT_OWN_FITS(FallVoice);
 #define FALL_ADPCM_STOPPED(o) (OBJECT_OWN(FallVoice, o)->voice_stopped)
-/* A kind $C9 search, and the waiting slot's count (WaitForSlotThenFind): the last place of the waiting object's own state, whatever
-   its kind (the record uses the column so). */
-#define FIND_WAIT(o) ((o)->own[OWN_38D8])
+/* A kind $C9 search, and the waiting slot's count (WaitForSlotThenFind): place 12 of its one caller's state, the steering kind's
+   (stage6_a2.c). */
+#define FIND_WAIT(o) (OBJECT_OWN(Stage6Steerer, o)->find_wait)
 
 #define PICTURE_SPRITE_SET 6u
 #define PICTURE_FRAME_44 0x11u

@@ -630,6 +630,13 @@ void stage7_kind_50(unsigned slot)
 #define PROGRESS_FLAGS_PARTNER 0x02
 #define PARTNER_FLAG 0x0F
 
+/* Kind $51's view of its partner's state: place 1, which it sets to $0F (the record writes that place whatever the partner's kind). */
+typedef OBJECT_OWN_VIEW {
+    uint8_t unused_0;
+    uint8_t flag;
+} Stage7FlaggedPartner;
+OBJECT_OWN_FITS(Stage7FlaggedPartner);
+
 /*
  * @routine 0BFF:609 LoadRecordFlagPartner0BFF
  * WHAT IT DOES: Kind $51. In state 0 loads the record and, with bit 1 of the character's progress, gives its partner the flag $0F.
@@ -642,8 +649,7 @@ void stage7_kind_51(unsigned slot)
         return;
     (void)object_load_record(slot);
     if (g.progress_character & PROGRESS_FLAGS_PARTNER)
-        g.objects[PARTNER(o) % OBJECT_SLOTS].own[OWN_3510] = PARTNER_FLAG;  /* the record writes this column of the partner,
-                                                                                whatever its kind */
+        OBJECT_OWN(Stage7FlaggedPartner, &g.objects[PARTNER(o) % OBJECT_SLOTS])->flag = PARTNER_FLAG;
 }
 
 /* ---- kind $4D: fifty hearts ---- */

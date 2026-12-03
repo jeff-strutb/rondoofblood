@@ -4,6 +4,10 @@
  */
 #include <stdio.h>
 #include <stdlib.h>
+#ifdef __APPLE__
+#include <mach-o/dyld.h>
+#endif
+#include <stdlib.h>
 
 #include "data/data_internal.h"
 #include "data/object_tables.h"
@@ -223,6 +227,11 @@ static const uint8_t *object_bytes(uint16_t address)
     unsigned bank = BANK_STAGE_OBJECTS + (unsigned)((address - 0xA000u) >> 13);
 
     if (bank >= BANKS) {
+#ifdef __APPLE__
+        if (getenv("RONDO_DEV_TRACE"))           /* a development aid: who asked */
+            fprintf(stderr, "trace: object_bytes %04X from %p load %p\n", address, __builtin_return_address(0),
+                    (const void *)_dyld_get_image_header(0));
+#endif
         unreadable("address", address);
         return zeros;
     }
@@ -667,14 +676,18 @@ uint8_t fireball_hit_value(unsigned pick)
 }
 
 /* ---- the objects' terrain lookups (TerrainLookupB, 024F:5AB, and the probes of src/rondo/object/sensing.c) ---- */
-#define OBJECT_PROBES 0xC11Fu           /* this overlay's table: a word per probe, each pointing to four columns of four bytes */
+/* TerrainLookupB (024F:5AB, the stage overlay's code): LDA table,Y with the table's address as its operand at $95AE. Each stage's copy
+   names its own objects' overlay table (stage 1's $C11F, stage 2's $CBE0, stage 12's $D09B ..., checked on the disc for every
+   stage), so it is read from the loaded copy: a word per probe, each pointing to four columns of four bytes. */
+#define OBJECT_PROBES_OPERAND 0x95AEu
 #define PROBE_COLUMN_BYTES 4u
 #define PROBE_ABSENT 0x80u              /* a column whose X offset high byte is this reads as nothing */
 #define WALL_PUSH_TABLE 0x62C3u         /* the resident kernel's: pixels out of a wall by depth */
 
 ObjectProbeColumn object_probe_column(unsigned probe, unsigned column)
 {
-    const uint8_t *entry = object_bytes((uint16_t)(OBJECT_PROBES + 2u * (uint8_t)probe));
+    uint16_t probes = bank_word(BANK_STAGE_OVERLAY, stage_overlay_place(OBJECT_PROBES_OPERAND));
+    const uint8_t *entry = object_bytes((uint16_t)(probes + 2u * (uint8_t)probe));
     const uint8_t *c = object_bytes((uint16_t)(entry[0] | entry[1] << 8)) + column * PROBE_COLUMN_BYTES;
     ObjectProbeColumn p;
 
@@ -689,9 +702,18 @@ uint8_t wall_push_pixels(uint8_t depth)
     return kernel8(WALL_PUSH_TABLE + depth);
 }
 
-/* Stage 11's stream calls (the stream's first bank is sectors 1175 to 1178; checked on the disc). */
+/* The stream calls met (the stream's first bank, bank 7, holds the four sectors before the objects' overlay: stage 5's 0935 to 0938,
+   stage 10's 1015 to 1018, stage 11's 1175 to 1178; the bank byte and the code checked on the disc). */
 StreamCall stream_call_target(uint16_t address)
 {
+    if (selected_overlay == OVERLAY_SECTOR_0939 && address == 0xBFF2u)
+        return STREAM_CALL_RASTER_STAGE_1;
+    if (selected_overlay == OVERLAY_SECTOR_1019) {
+        if (address == 0xBCD7u)
+            return STREAM_CALL_SOUND_58;
+        if (address == 0xBCDCu)
+            return STREAM_CALL_MUSIC_FADE;
+    }
     if (selected_overlay == OVERLAY_SECTOR_1179) {
         if (address == 0xBE7Au)
             return STREAM_CALL_SOUND_58;

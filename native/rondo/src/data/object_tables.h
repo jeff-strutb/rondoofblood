@@ -237,8 +237,9 @@ uint8_t loop_slow_skip(ObjectOverlay overlay, unsigned mode, uint8_t index);
    the loaded objects' overlay and the record's address: what it does, or STREAM_CALL_UNKNOWN for code not met yet. */
 typedef enum StreamCall {
     STREAM_CALL_UNKNOWN,
-    STREAM_CALL_SOUND_58,               /* 1178:67A PlaySound58B: LDA #$58, JMP SoundCommand */
-    STREAM_CALL_MUSIC_FADE,             /* 1178:67F: LDA #$FE, JMP SoundCommand */
+    STREAM_CALL_SOUND_58,               /* 1178:67A PlaySound58B, 1018:4D7 PlaySound58A: LDA #$58, JMP SoundCommand */
+    STREAM_CALL_MUSIC_FADE,             /* 1178:67F and 1018:4DC: LDA #$FE, JMP SoundCommand */
+    STREAM_CALL_RASTER_STAGE_1,         /* 0938:7F2 SelectRasterStage1: LDA #$01, STA $209E */
 } StreamCall;
 StreamCall stream_call_target(uint16_t address);
 

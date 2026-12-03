@@ -31,6 +31,12 @@ static uint16_t palette[PALETTE_COLOURS];
 static uint8_t palette_dirty;
 static npce_sprite sprite_list[SPRITE_LIST_MAX];
 static unsigned sprite_count;
+/* The list the picture shows: the one the last frame's logic built, taken as the frame starts, where the controller's DMA copied
+   the sprite table from video memory at the blank (the frame interrupt sets VSYNC DMA after the sprite writer, 69:4277). The cells
+   the list names are put in place by the list channels at the start of the frame that shows it (RunListChannels, before the logic),
+   so list and cells agree on the screen as they did on the console. */
+static npce_sprite sprite_shown_list[SPRITE_LIST_MAX];
+static unsigned sprite_shown_count;
 
 static bool background_wanted;          /* whether the game wants the layer shown */
 static bool sprites_wanted;             /* and the sprites */
@@ -65,6 +71,7 @@ void video_reset(void)
     map_dirty = 1;
     palette_dirty = 1;
     sprite_count = 0;
+    sprite_shown_count = 0;
     background_wanted = false;
     sprites_wanted = false;
     background_shown = false;
@@ -376,6 +383,8 @@ void video_frame_start(void)
     g.band_x[0] = g.scroll_x[0];
     g.band_y[0] = g.scroll_y[0];
     split_plan_begin(g.raster_effect_now, g.raster_line);
+    memcpy(sprite_shown_list, sprite_list, sprite_count * sizeof sprite_list[0]);    /* the sprite table's DMA at the blank */
+    sprite_shown_count = sprite_count;
 }
 
 /* ---- the picture ---- */
@@ -552,7 +561,7 @@ void video_draw(void)
     npce_layer_set(0, &layer);
     split_plan_send();
 
-    npce_sprites_set(0, sprite_list, sprite_count);
+    npce_sprites_set(0, sprite_shown_list, sprite_shown_count);
     npce_sprites_show(0, sprites_shown);
 }
 

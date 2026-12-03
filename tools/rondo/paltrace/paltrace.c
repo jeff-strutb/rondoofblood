@@ -396,6 +396,24 @@ static void run_frames(unsigned long n)
     while (n--) {
         core_run();
         frames++;
+        {
+            static long from = -2, to;
+            static char dir[400];
+
+            if (from == -2) {           /* PALTRACE_SHOTS=DIR,FROM,TO: a PPM of each frame from FROM to TO, DIR/NNNNNN.ppm */
+                const char *e = getenv("PALTRACE_SHOTS");
+
+                from = -1;
+                if (e && sscanf(e, "%399[^,],%ld,%ld", dir, &from, &to) != 3)
+                    from = -1;
+            }
+            if (from >= 0 && (long)frames >= from && (long)frames <= to) {
+                char path[512];
+
+                snprintf(path, sizeof path, "%s/%06lu.ppm", dir, frames);
+                (void)shot(path);
+            }
+        }
     }
 }
 

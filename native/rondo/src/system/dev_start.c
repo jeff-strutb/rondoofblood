@@ -1,6 +1,7 @@
 /*
  * dev_start.c: the development start (dev_start.h). Not part of the game: off unless RONDO_START_STAGE is in the environment.
  */
+#include <stdio.h>
 #include <stdlib.h>
 
 #include "system/dev_start.h"
@@ -49,4 +50,21 @@ bool dev_start_take(void)
         return false;
     taken = true;
     return true;
+}
+
+void dev_start_section(void)
+{
+    static bool taken;
+    int section, entry;
+
+    if (taken || !dev_start_enabled())
+        return;
+    taken = true;
+    section = read_number("RONDO_START_SECTION", -1);
+    entry = read_number("RONDO_START_ENTRY", -1);
+    if (section <= 0 || entry < 0)
+        return;
+    g.section_index = (uint8_t)section;
+    g.section_entry = (uint8_t)entry;
+    fprintf(stderr, "rondo: development start at section %d, entry %02X\n", section, g.section_entry);
 }

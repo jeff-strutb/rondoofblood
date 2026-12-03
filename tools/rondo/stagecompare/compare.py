@@ -17,7 +17,11 @@ sets the same byte the same way. Both then run FRAMES frames and their state is 
 Timing: the port's frame count runs from its start-up, the original's from the poke; animation frames, colour cycles, random
 masks and positions of moving objects differ for that reason alone. Read a difference as a fault only once it is explained.
 
-  compare.py STAGE [--frames N] [--out DIR]       STAGE in hex, e.g. 0C or 82
+  compare.py STAGE [--section K] [--frames N] [--out DIR]       STAGE in hex, e.g. 0C or 82; K a later section of it
+
+A later section: the port starts it with RONDO_START_SECTION=K (the section byte $2082 = K and the entry byte $2083 = the stage's
+section order for K, set once the stage entry has cleared them) and logs the entry; the original is given the same two bytes at frame
+95 after RUN, between the entry's clear (about frame 86) and the stage load's reads.
 """
 import argparse
 import os
@@ -46,10 +50,14 @@ def build_paltrace():
         subprocess.run(['cc', '-O1', '-Wall', '-I', inc, '-o', PALTRACE, src], check=True)
 
 
-def run_original(stage, frames, out):
+def run_original(stage, frames, out, section=0, entry=0):
     script = os.path.join(out, 'original.txt')
     with open(script, 'w') as f:
-        f.write('load %s\npress I 6\nwait 24\npoke 2081 %02X\nwait %d\n' % (os.path.join(STATES, 's1menu.state'), 0x40 | stage, frames))
+        if section:
+            f.write('load %s\npress I 6\nwait 24\npoke 2081 %02X\nwait 71\npoke 2082 %02X\npoke 2083 %02X\nwait %d\n'
+                    % (os.path.join(STATES, 's1menu.state'), 0x40 | stage, section, entry, frames - 71))
+        else:
+            f.write('load %s\npress I 6\nwait 24\npoke 2081 %02X\nwait %d\n' % (os.path.join(STATES, 's1menu.state'), 0x40 | stage, frames))
         f.write('video %s\nshot %s\nram 2081 2\n' % (os.path.join(out, 'original_video.bin'), os.path.join(out, 'original.ppm')))
         for name, at in COLUMNS.items():
             f.write('ram %04X %X\n' % (at, SLOTS))
@@ -69,12 +77,12 @@ def run_original(stage, frames, out):
     return {'stage': stage_bytes, 'cols': cols, 'vram': vram, 'sat': sat, 'colours': colours}
 
 
-def run_port(stage, frames, out):
+def run_port(stage, frames, out, section=0, entry=0):
     shots = os.path.join(out, 'port_shots')
     os.makedirs(shots, exist_ok=True)
     log_file = os.path.join(out, 'port.log')
     env = dict(os.environ, RONDO_START_STAGE='0x%02X' % stage, RONDO_DEV_DUMP=out, RONDO_DEV_VRAMCHECK=str(frames),
-               RONDO_LOG_FILE=log_file)
+               RONDO_LOG_FILE=log_file, RONDO_START_SECTION=str(section), RONDO_START_ENTRY=str(entry))
     subprocess.run([PORT, '--headless', '--updates', str(frames + 1), '--shots', shots], env=env, capture_output=True,
                    timeout=300)
     log = open(log_file).read()
@@ -99,10 +107,14 @@ def run_port(stage, frames, out):
             w = l.split()
             x, y = w[4].split(',')
             sprites.append((int(x), int(y), w[8]))
+    entry = 0
+    for l in log.splitlines():
+        if 'development start at section' in l:
+            entry = int(l.split()[-1], 16)
     notes = sorted(set(l for l in log.splitlines() if 'not converted' in l or 'STOPPED' in l or 'cannot read' in l
                        or 'outside' in l or 'pattern address read' in l))
     return {'tiles': tiles, 'colours': colours, 'map': (cols, rows, entries), 'objects': objects, 'sprites': sprites,
-            'notes': notes}
+            'notes': notes, 'entry': entry}
 
 
 def ranges(numbers):
@@ -116,7 +128,7 @@ def ranges(numbers):
 
 
 def report(stage, o, p):
-    lines = ['stage %02X: original $2081 %02X $2082 %02X' % (stage, o['stage'][0], o['stage'][1])]
+    lines = ['stage %02X: original $2081 %02X $2082 %02X; port section entry %02X' % (stage, o['stage'][0], o['stage'][1], p['entry'])]
     for n in p['notes']:
         lines.append('port says: ' + n)
     pal = [k for k in range(32) if o['colours'][16 * k:16 * k + 16] != p['colours'][16 * k:16 * k + 16]]
@@ -161,18 +173,41 @@ def report(stage, o, p):
     return '\n'.join(lines)
 
 
+TRACK2 = os.path.join(ORIGINAL, 'references/Akumajou Dracula X - Chi no Rondo (Japan)/Akumajou Dracula X - Chi no Rondo (Japan) (Track 02).bin')
+STAGE_OVERLAYS = {0x00: 0x024D, 0x02: 0x050D, 0x04: 0x07CD, 0x05: 0x092D, 0x06: 0x0A8D, 0x07: 0x0BED, 0x08: 0x0D4D, 0x09: 0x0EAD,
+                  0x0A: 0x100D, 0x0B: 0x116D, 0x0C: 0x12CD, 0x0E: 0x160D, 0x10: 0x18CD, 0x82: 0x05BD, 0x83: 0x071D, 0x84: 0x087D,
+                  0x85: 0x09DD, 0x86: 0x0B3D, 0x87: 0x0C9D, 0x88: 0x0DFD, 0x89: 0x0F5D, 0x8A: 0x10BD, 0x8C: 0x13ED, 0x8E: 0x16BD}
+
+
+def section_entry(stage, section):
+    """The stage's section order for `section`, from its stage overlay on the disc: the order table is the operand of the stage start's
+    LDA order,Y at $8050 (B9 lo hi), the same place in both builds."""
+    tag = STAGE_OVERLAYS[stage]
+    data = b''
+    with open(TRACK2, 'rb') as f:
+        for i in range(4):
+            f.seek((tag + i + 0xE1) * 2352 + 16)
+            data += f.read(2048)
+    if data[0x50] != 0xB9:
+        sys.exit('compare: stage %02X: no LDA order,Y at $8050' % stage)
+    order = data[0x51] | data[0x52] << 8
+    return data[order - 0x8000 + section]
+
+
 def main():
     a = argparse.ArgumentParser()
     a.add_argument('stage')
     a.add_argument('--frames', type=int, default=500)
+    a.add_argument('--section', type=int, default=0)
     a.add_argument('--out')
     args = a.parse_args()
     stage = int(args.stage, 16)
-    out = os.path.abspath(args.out or os.path.join(NATIVE, 'build/compare/stage_%02X' % stage))
+    out = os.path.abspath(args.out or os.path.join(NATIVE, 'build/compare/stage_%02X%s' % (stage, '_s%d' % args.section if args.section else '')))
     os.makedirs(out, exist_ok=True)
     build_paltrace()
-    o = run_original(stage, args.frames, out)
-    p = run_port(stage, args.frames, out)
+    entry = section_entry(stage, args.section) if args.section else 0
+    p = run_port(stage, args.frames, out, args.section, entry)
+    o = run_original(stage, args.frames, out, args.section, entry)
     text = report(stage, o, p)
     open(os.path.join(out, 'report.txt'), 'w').write(text + '\n')
     print(text)

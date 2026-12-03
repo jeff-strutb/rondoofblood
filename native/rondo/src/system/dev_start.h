@@ -17,5 +17,9 @@ bool dev_start_take(void);
    item): g.character, g.stage as a new game's request (bit 6: a restart of the stage, which makes StageEnter start it clean, with a
    new run's items and health), no save slot (negative: nothing is written), no events asked of the mode. */
 void dev_start_apply(void);
+/* RONDO_START_SECTION=k with RONDO_START_ENTRY=e: once, as the first stage entry has cleared the section bytes, g.section_index k and
+   g.section_entry e (the stage's section order for k, which the caller reads from the disc: the new stage's overlay is not loaded yet).
+   The stage comparison sets the original's $2082 and $2083 at the same point (tools/rondo/stagecompare). */
+void dev_start_section(void);
 
 #endif

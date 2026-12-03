@@ -9,6 +9,7 @@
 #include "data/system_tables.h"
 #include "system/overlay.h"
 #include "system/reset.h"
+#include "system/dev_start.h"
 #include "system/layers.h"
 #include "system/scene.h"
 #include "system/stage.h"
@@ -204,6 +205,7 @@ WaitRun stage_enter(void)
             at = 2;                                 /* the title's: the menu's scenes, no stage */
         } else {
             g.section_entry = 0;
+            dev_start_section();                    /* RONDO_START_SECTION: a development start at a later section */
             at = 4;
         }
     }

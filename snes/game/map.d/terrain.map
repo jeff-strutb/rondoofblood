@@ -1,3 +1,0 @@
-# The terrain read (snes/game/terrain.s) reads two pieces of the port's own memory that are not the original's
-# base RAM and so have no line here: TerrainMap ($41:0000, the background table the original reads from VRAM)
-# and TerrainList ($41:2000, the original's $7D00-$7FFF in its bank $6A), made by tools/snes/logic/terraindata.py.

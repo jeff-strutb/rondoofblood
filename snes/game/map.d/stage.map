@@ -1,8 +1,0 @@
-# The stage's bytes the play sub-step's frame reads to choose what runs (StageSubStepPlay, stage_play.s), and the
-# game's frame count the sprite pass reads (WriteObjectSprites: an object with attribute bit 4 is drawn on alternate
-# frames by it). Read by the play test cartridge (snes/test/playshow.s), which runs the converted player update in
-# StageSubStepPlay's order; no converted routine writes them.
-zFrameTick          $3032   byte        zFrameTick
-zSubStep            $3038   byte        zSubStep
-zPaused             $303B   byte        zPaused
-zField8E            $308E   byte        zField8E

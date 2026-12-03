@@ -1,7 +1,0 @@
-# The sound driver's own bytes (continued from state.map's SoundDriver lines): every further base RAM byte
-# VecSoundCommand wrote in the trace of Stage 0's play (tools/snes/logic/trace.py cases, with camera.s).
-SoundDriver         -       none        $22F6 $22FE $2306 $231E $2326 $232E $2336 $233E $2346 $234E $2356 $235E $2366
-SoundDriver         -       none        $236E $2376 $237E $2386 $23D6 $23DE $23E6 $23EE $23FE $2406 $2416 $241E $242E
-SoundDriver         -       none        $2436 $247E $24B6 $24C6 $24DE $24E6 $24FE $2506 $2526 $253E $2546 $254E $2556
-SoundDriver         -       none        $255E $2576 $257E $2586 $258E $2596 $259E $25AE $25B6 $25BE $25C6 $25CE $25D6
-SoundDriver         -       none        $25DE $25E6 $25F6

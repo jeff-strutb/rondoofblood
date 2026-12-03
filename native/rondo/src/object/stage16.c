@@ -14,7 +14,7 @@
  *   $28  $BC86  LoadWaver18DC
  *   $29  $BAD0  CheckedJump18DC2D0
  *   $2A  $BBC2  LoadScatterByArg18DC
- *   $2B  $C134  JumpByStateTable18DD134 (the shade over the screen: not converted)
+ *   $2B  $C134  JumpByStateTable18DD134 (the shade over the screen: object/stage16_shade.c)
  *   $2C  $BEA2  LoadAngleByArg18DC
  *   $2D  $BF10  LoadAimByFacing18DC
  *   $2E  $BF94  LoadRandomUp18DC
@@ -87,6 +87,7 @@ static void dispatch(unsigned slot)
     case 0x28: stage16_kind_28(slot); break;
     case 0x29: stage16_kind_29(slot); break;
     case 0x2A: stage16_kind_2a(slot); break;
+    case 0x2B: stage16_kind_2b(slot); break;
     case 0x2C: stage16_kind_2c(slot); break;
     case 0x2D: stage16_kind_2d(slot); break;
     case 0x2E: stage16_kind_2e(slot); break;
@@ -94,7 +95,7 @@ static void dispatch(unsigned slot)
     case 0x30: secret_pickup(slot, OVERLAY_SECTOR_18D9); break;
     case 0x31: secret_piece(slot, OVERLAY_SECTOR_18D9); break;
     case 0x32: stage16_kind_32(slot); break;
-    default: unconverted(slot); break;     /* $2B */
+    default: unconverted(slot); break;
     }
 }
 

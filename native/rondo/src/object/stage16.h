@@ -21,4 +21,7 @@ void stage16_kind_2e(unsigned slot);
 void stage16_kind_2f(unsigned slot);
 void stage16_kind_32(unsigned slot);
 
+/* stage16_shade.c */
+void stage16_kind_2b(unsigned slot);
+
 #endif

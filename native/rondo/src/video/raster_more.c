@@ -11,8 +11,8 @@
  *
  * Which effect a stage uses is the stage's own record: effect 12 is the first stage's (raster.c), 21 the second's; the rest are the later
  * stages' (their entry records name them: the effect byte of each section's record).
- * Not ported faithfully: effects 26 and 27 read a mark per step of a table in RAM ($3F8F on, $70 and $1C bytes: the record's RasterMarkTable
- * is 17 bytes, g.raster_marks 11), so past the game's own table the marks read as 0 (a band that stands still).
+ * Effects 26 and 27 read a mark per step of the table in RAM at $3F8F (g.raster_marks): $70 and $1C steps, $3F90 to $3FFF, the bytes stage
+ * 16's shade (kind $2B, 18DD:134) marks and takes.
  */
 #include <stdint.h>
 
@@ -505,7 +505,7 @@ static void effect_24(uint32_t first)
 /* The mark of a step of the marked effects' table (see the file header). */
 static uint8_t mark_of(unsigned step)
 {
-    return step < RASTER_MARKS ? g.raster_marks[step] : 0;
+    return g.raster_marks[step % RASTER_MARKS];
 }
 
 /* Effects 26 and 27: a table of bands in RAM, each marked: bit 7 clear stands still, set follows the deep wave. Each step is a line or eight apart. */

@@ -39,7 +39,7 @@
 #define SAVE_STAGE_BYTES 10             /* the stage bits a slot keeps for a character (StagesReached to StagesVisited) */
 #define SCROLL_ENTRIES 8                /* the scroll's per-entry columns (the layers) */
 #define SCROLL_BANDS 9                  /* the raster bands' scroll columns */
-#define RASTER_MARKS 11
+#define RASTER_MARKS 0x71
 
 #define OBJ_POS_MASK 0xFFFFFFu          /* positions are 24 bits: the original wraps there */
 
@@ -319,7 +319,7 @@ typedef struct State {
     uint8_t raster_effect_now;          /* $3F31 the raster effect this frame */
     uint8_t raster_line;                /* $3F32 the raster line this frame starts from */
     uint8_t raster_step;                /* $3F33 the raster band the handler is on */
-    uint8_t raster_marks[RASTER_MARKS]; /* $3F8F (11) one byte per band for the marked raster effects */
+    uint8_t raster_marks[RASTER_MARKS]; /* $3F8F ($71) one byte per band for the marked raster effects 26 and 27 (steps 1 to $70, $3F90 to $3FFF); stage 16's shade (kind $2B) marks them */
     uint16_t saved_colours[16];         /* $3C60 low, $3C70 high (16) sprite colours a raster effect keeps */
 
     /* -- scroll and camera (system/scroll, camera) -- */

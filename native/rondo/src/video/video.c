@@ -472,7 +472,7 @@ static void dev_vram_check(void)
         fprintf(stderr, "\n");
     }
     for (unsigned o = 0; o < OBJECT_SLOTS; o++)  /* the object slots in use, for a compare with the original's */
-        if (g.objects[o].kind != 0)
+        if (g.objects[o].kind != 0 || g.objects[o].frame != 0)
             fprintf(stderr, "vramcheck: slot %02X kind %02X state %02X set %02X frame %02X parts %02X x %04X y %04X\n", o, g.objects[o].kind,
                     g.objects[o].state, g.objects[o].sprite_set, g.objects[o].frame, g.objects[o].sprite_attr * 0u + sprite_frame_parts(g.objects[o].sprite_set, g.objects[o].frame),
                     (unsigned)(g.objects[o].x >> 8) & 0xFFFFu, (unsigned)(g.objects[o].y >> 8) & 0xFFFFu);

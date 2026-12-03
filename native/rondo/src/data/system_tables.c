@@ -103,11 +103,11 @@ bool stage_spawn_row_values(unsigned row, uint8_t *slot, uint8_t *frame, uint8_t
 
     if (row >= SPAWN_ROWS)
         return false;
-    *slot = bank[SPAWN_SLOTS - OVERLAY_FIRST + row];
-    *frame = bank[SPAWN_FRAMES - OVERLAY_FIRST + row];
-    *sprite_set = bank[SPAWN_SPRITE_SETS - OVERLAY_FIRST + row];
-    *x_low = bank[SPAWN_X_LO - OVERLAY_FIRST + row];
-    *y_low = bank[SPAWN_Y_LO - OVERLAY_FIRST + row];
+    *slot = bank[stage_overlay_place(SPAWN_SLOTS) - OVERLAY_FIRST + row];
+    *frame = bank[stage_overlay_place(SPAWN_FRAMES) - OVERLAY_FIRST + row];
+    *sprite_set = bank[stage_overlay_place(SPAWN_SPRITE_SETS) - OVERLAY_FIRST + row];
+    *x_low = bank[stage_overlay_place(SPAWN_X_LO) - OVERLAY_FIRST + row];
+    *y_low = bank[stage_overlay_place(SPAWN_Y_LO) - OVERLAY_FIRST + row];
     return true;
 }
 
@@ -143,12 +143,12 @@ uint8_t stage_mask_offset(unsigned index)
 }
 
 /* ---- the stage's screen-flash object (the four step routines of system/stage_flash.c): two tables of two bytes in the overlay ---- */
-#define FLASH_FRAMES_AT 0x9CFDu         /* the first frame of the flash by its kind's bit 0 */
-#define FLASH_LISTS_AT 0x9CFFu          /* the list a frame adds to its number, by the same bit */
+#define FLASH_FRAMES_AT 0x99EBu         /* the first frame of the flash by its kind's bit 0 (the first build's place; the long build's $9CFD) */
+#define FLASH_LISTS_AT 0x99EDu          /* the list a frame adds to its number, by the same bit */
 
 uint8_t stage_flash_byte(unsigned table, unsigned index)
 {
-    return overlay_byte((table == FLASH_LISTS ? FLASH_LISTS_AT : FLASH_FRAMES_AT) + (index & 1u));
+    return overlay_byte((uint16_t)(stage_overlay_place(table == FLASH_LISTS ? FLASH_LISTS_AT : FLASH_FRAMES_AT) + (index & 1u)));
 }
 
 /* ---- the stage's palette effects (system/stage_effects.c): the tables of sector 0251's effect code, which the loader's tile copy puts in

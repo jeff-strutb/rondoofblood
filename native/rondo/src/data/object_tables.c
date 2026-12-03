@@ -208,9 +208,9 @@ HitHandlerKind hit_handler_kind(uint8_t hit_kind)
 
     if (hit_kind == 0 || hit_kind > HIT_HANDLER_KINDS)
         return HIT_HANDLER_NONE;
-    address = bank_word(BANK_STAGE_OVERLAY, (uint16_t)(HIT_HANDLER_TABLE + 2u * (hit_kind - 1u)));
+    address = bank_word(BANK_STAGE_OVERLAY, (uint16_t)(stage_overlay_place(HIT_HANDLER_TABLE) + 2u * (hit_kind - 1u)));
     for (unsigned i = 0; i < sizeof hit_handlers / sizeof hit_handlers[0]; i++)
-        if (hit_handlers[i].address == address)
+        if (stage_overlay_place(hit_handlers[i].address) == address)
             return hit_handlers[i].kind;
     return HIT_HANDLER_NONE;
 }
@@ -246,6 +246,23 @@ const uint8_t *object_bank_window(uint8_t bank)
 uint8_t stage_overlay_byte(uint16_t address)
 {
     return bank_byte(BANK_STAGE_OVERLAY, address);
+}
+
+#define LONG_BUILD_FROM 0x933Fu         /* where the long build's $312 more bytes begin */
+#define LONG_BUILD_EXTRA 0x312u
+#define SPAWN_CODE_FIRST 0x93B0u        /* the first build's spawn code: LDA $93D0,X (BD D0 93) */
+
+bool stage_overlay_long(void)
+{
+    return !(bank_byte(BANK_STAGE_OVERLAY, SPAWN_CODE_FIRST) == 0xBD && bank_byte(BANK_STAGE_OVERLAY, SPAWN_CODE_FIRST + 1u) == 0xD0
+             && bank_byte(BANK_STAGE_OVERLAY, SPAWN_CODE_FIRST + 2u) == 0x93);
+}
+
+uint16_t stage_overlay_place(uint16_t first_build_address)
+{
+    if (first_build_address >= LONG_BUILD_FROM && first_build_address < 0xA000u && stage_overlay_long())
+        return (uint16_t)(first_build_address + LONG_BUILD_EXTRA);
+    return first_build_address;
 }
 
 #define KIND21_FRAMES 0xB17Eu           /* LoadRecordPlaceByKind: the frame by start_arg */
@@ -296,11 +313,11 @@ StageSpawnRow stage_spawn_row(unsigned row)
     StageSpawnRow r;
 
     row %= SPAWN_ROWS;
-    r.slot = bank_byte(BANK_STAGE_OVERLAY, (uint16_t)(SPAWN_SLOTS + row));
-    r.frame = bank_byte(BANK_STAGE_OVERLAY, (uint16_t)(SPAWN_FRAMES + row));
-    r.sprite_set = bank_byte(BANK_STAGE_OVERLAY, (uint16_t)(SPAWN_SPRITE_SETS + row));
-    r.x_low = bank_byte(BANK_STAGE_OVERLAY, (uint16_t)(SPAWN_X_LOW + row));
-    r.y_low = bank_byte(BANK_STAGE_OVERLAY, (uint16_t)(SPAWN_Y_LOW + row));
+    r.slot = bank_byte(BANK_STAGE_OVERLAY, (uint16_t)(stage_overlay_place(SPAWN_SLOTS) + row));
+    r.frame = bank_byte(BANK_STAGE_OVERLAY, (uint16_t)(stage_overlay_place(SPAWN_FRAMES) + row));
+    r.sprite_set = bank_byte(BANK_STAGE_OVERLAY, (uint16_t)(stage_overlay_place(SPAWN_SPRITE_SETS) + row));
+    r.x_low = bank_byte(BANK_STAGE_OVERLAY, (uint16_t)(stage_overlay_place(SPAWN_X_LOW) + row));
+    r.y_low = bank_byte(BANK_STAGE_OVERLAY, (uint16_t)(stage_overlay_place(SPAWN_Y_LOW) + row));
     return r;
 }
 
@@ -369,15 +386,10 @@ static const struct { uint16_t records, entries; } tile_places[OBJECT_OVERLAYS] 
 /* The gate's two tables (kind $19's frames and lists by side) in the stage overlay: the normal stages' copy of its code is at
    $99BB, the secret routes' at $9CCD, with the same bytes and the tables $312 on. */
 #define GATE_PLACE_NORMAL 0x99EBu
-#define GATE_PLACE_SECRET 0x9CFDu
 
 uint16_t gate_tables_place(void)
 {
-    /* stages 12 and 16's main routes hold the secret routes' copy (their dispatches name the gate at $9CCD; checked on the disc) */
-    bool secret_copy = selected_overlay >= OVERLAY_SECTOR_05C9 || selected_overlay == OVERLAY_SECTOR_12D9
-                       || selected_overlay == OVERLAY_SECTOR_18D9;
-
-    return secret_copy ? GATE_PLACE_SECRET : GATE_PLACE_NORMAL;
+    return stage_overlay_place(GATE_PLACE_NORMAL);          /* $99EB, or $9CFD in the long build */
 }
 
 uint16_t tile_piece_records_place(void)
@@ -439,7 +451,7 @@ StreamRecord stream_record(uint16_t at)
 
 /* ---- the stage overlays' small tables read by the hand-over's routines (LoadRecordThenFrameByKind, StepStageTable9C20) ---- */
 #define STAGE_STEP_TABLE 0x9C20u
-#define FRAME_BY_KIND_TABLE 0x9CFDu
+#define FRAME_BY_KIND_TABLE 0x99EBu     /* the first build's place (LoadRecordThenFrameByKind at $99DB; the long build's $9CFD) */
 
 uint8_t stage_step_table_byte(uint8_t index)
 {
@@ -448,7 +460,7 @@ uint8_t stage_step_table_byte(uint8_t index)
 
 uint8_t loaded_frame_by_kind(unsigned bit)
 {
-    return overlay_byte((uint16_t)(FRAME_BY_KIND_TABLE + (bit & 1u)));
+    return overlay_byte((uint16_t)(stage_overlay_place(FRAME_BY_KIND_TABLE) + (bit & 1u)));
 }
 
 /* ---- the common items (0519:58D, 0519:5B4, 0519:5EF, 0519:764, 051A:12E, 051A:1A8, 0519:329, 0519:72C) ---- */
@@ -598,9 +610,9 @@ TileHandler tile_handler(uint8_t attribute)
 
     if (attribute < TILE_FIRST_HANDLED || attribute - TILE_FIRST_HANDLED >= (int)TILE_HANDLED_KINDS)
         return TILE_HANDLER_NO_HANDLER;
-    address = bank_word(BANK_STAGE_OVERLAY, (uint16_t)(TILE_HANDLER_TABLE + 2u * (attribute - TILE_FIRST_HANDLED)));
+    address = bank_word(BANK_STAGE_OVERLAY, (uint16_t)(stage_overlay_place(TILE_HANDLER_TABLE) + 2u * (attribute - TILE_FIRST_HANDLED)));
     for (unsigned i = 0; i < sizeof tile_handlers / sizeof tile_handlers[0]; i++)
-        if (tile_handlers[i].address == address)
+        if (stage_overlay_place(tile_handlers[i].address) == address)
             return tile_handlers[i].handler;
     return TILE_HANDLER_NO_HANDLER;
 }

@@ -60,6 +60,12 @@ const uint8_t *overlay_bytes(uint16_t address);
 
 /* A byte of the stage overlay ($8000 to $9FFF, bank 3) for the same readers. */
 uint8_t stage_overlay_byte(uint16_t address);
+/* The stage overlay ($8000 to $9FFF) comes in two builds: the first (stages 0, 2 and 4 to 11, 14) and the long one (stages 12 and 16
+   and every secret route), which has $312 more bytes from $933F on, so that everything from there on (code, tables and the code
+   addresses tables hold) lies $312 further on. Checked on the disc for all 24 stage overlays (the spawn code at $93B0 or $96C2).
+   An address the overlay's own code uses, given as the first build's, is moved to the loaded build's place. */
+bool stage_overlay_long(void);
+uint16_t stage_overlay_place(uint16_t first_build_address);
 /* The 8 KB of a game bank (counted from the first RAM bank, as the scene scripts count them), for a table the original read through a
    window it mapped itself (stage 2's water tiles). */
 const uint8_t *object_bank_window(uint8_t bank);

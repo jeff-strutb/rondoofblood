@@ -729,12 +729,14 @@ static void fall_carrying_then_burst(unsigned slot)
 
 /*
  * @routine 093B:3D7 ByState093AB3D7
- * WHAT IT DOES: Goes to the state's handler: 0 nothing, 1 throws when struck, 2 falls carrying and bursts (the table has three).
+ * WHAT IT DOES: Goes to the state's handler: 0 loads the record (the table names LoadObjectRecord, $40D2), 1 throws when struck, 2 falls
+ * carrying and bursts (the table at $B3E9 has three).
  * WAITS: no.
  */
 void stage5_kind_32(unsigned slot)
 {
     switch (g.objects[slot].state) {
+    case 0: (void)object_load_record(slot); break;      /* the state table's first word is $40D2, LoadObjectRecord (093B:3E9 on the disc) */
     case 1: throw_when_struck(slot); break;
     case 2: fall_carrying_then_burst(slot); break;
     default: break;

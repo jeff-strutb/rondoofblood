@@ -708,6 +708,8 @@ StreamCall stream_call_target(uint16_t address)
 {
     if (selected_overlay == OVERLAY_SECTOR_0939 && address == 0xBFF2u)
         return STREAM_CALL_RASTER_STAGE_1;
+    if (selected_overlay == OVERLAY_SECTOR_0A99 && address == 0xDFF8u)   /* stage 6's: LDA #1, STA $9E, RTS (bank $74 at $1FF8, read in the running original) */
+        return STREAM_CALL_RASTER_STAGE_1;
     if (selected_overlay == OVERLAY_SECTOR_1019) {
         if (address == 0xBCD7u)
             return STREAM_CALL_SOUND_58;

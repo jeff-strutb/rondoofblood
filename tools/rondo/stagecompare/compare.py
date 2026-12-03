@@ -52,14 +52,23 @@ def build_paltrace():
         subprocess.run(['cc', '-O1', '-Wall', '-I', inc, '-o', PALTRACE, src], check=True)
 
 
+EVENT_FLAGS = 0x26D3                    # 32 bytes: the events the save remembers; the menu state holds the save's, the port's start none
+EVENT_FLAG_BYTES = 32
+
+
+def clear_event_flags():
+    return ''.join('poke %04X 00\n' % (EVENT_FLAGS + i) for i in range(EVENT_FLAG_BYTES))
+
+
 def run_original(stage, frames, out, section=0, entry=0):
     script = os.path.join(out, 'original.txt')
     with open(script, 'w') as f:
         if section or entry:
-            f.write('load %s\npress I 6\nwait 24\npoke 2081 %02X\nwait 71\npoke 2082 %02X\npoke 2083 %02X\nwait %d\n'
-                    % (os.path.join(STATES, 's1menu.state'), 0x40 | stage, section, entry, frames - 71))
+            f.write('load %s\npress I 6\nwait 24\npoke 2081 %02X\n%swait 71\npoke 2082 %02X\npoke 2083 %02X\nwait %d\n'
+                    % (os.path.join(STATES, 's1menu.state'), 0x40 | stage, clear_event_flags(), section, entry, frames - 71))
         else:
-            f.write('load %s\npress I 6\nwait 24\npoke 2081 %02X\nwait %d\n' % (os.path.join(STATES, 's1menu.state'), 0x40 | stage, frames))
+            f.write('load %s\npress I 6\nwait 24\npoke 2081 %02X\n%swait %d\n' % (os.path.join(STATES, 's1menu.state'), 0x40 | stage,
+                                                                                clear_event_flags(), frames))
         f.write('video %s\nshot %s\nram 2081 2\n' % (os.path.join(out, 'original_video.bin'), os.path.join(out, 'original.ppm')))
         for name, at in COLUMNS.items():
             f.write('ram %04X %X\n' % (at, SLOTS))

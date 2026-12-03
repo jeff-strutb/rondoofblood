@@ -241,6 +241,8 @@ typedef enum StreamCall {
     STREAM_CALL_MUSIC_FADE,             /* 1178:67F and 1018:4DC: LDA #$FE, JMP SoundCommand */
     STREAM_CALL_RASTER_STAGE_1,         /* 0938:7F2 SelectRasterStage1 (and stage 6's $DFF8): LDA #$01, STA $209E */
     STREAM_CALL_FIELD92_1,              /* stage 4's 07D8:58B: LDA #$01, STA $2092 (the shards' and the boss's flag) */
+    STREAM_CALL_PLAYER_HITBOX_ON,       /* stage 7's 0BF8:29F: LDA #$01, STA $3250 (slot 0's hit test on) */
+    STREAM_CALL_MARIA_NUDGE_41,         /* stage $0E's 1618:438: with Maria ($209F), slot $41's X low byte 8 on, no carry */
 } StreamCall;
 StreamCall stream_call_target(uint16_t address);
 

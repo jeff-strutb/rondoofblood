@@ -708,6 +708,10 @@ StreamCall stream_call_target(uint16_t address)
 {
     if (selected_overlay == OVERLAY_SECTOR_0939 && address == 0xBFF2u)
         return STREAM_CALL_RASTER_STAGE_1;
+    if (selected_overlay == OVERLAY_SECTOR_0BF9 && address == 0xBA9Fu)   /* stage 7's: LDA #1, STA $3250, RTS (0BF8:29F on the disc) */
+        return STREAM_CALL_PLAYER_HITBOX_ON;
+    if (selected_overlay == OVERLAY_SECTOR_1619 && address == 0xBC38u)   /* stage $0E's: LDA $9F, BEQ, LDA $2C09, CLC, ADC #8, STA $2C09 (1618:438) */
+        return STREAM_CALL_MARIA_NUDGE_41;
     if (selected_overlay == OVERLAY_SECTOR_07D9 && address == 0xBD8Bu)   /* stage 4's: LDA #1, STA $92, RTS (07D8:58B on the disc) */
         return STREAM_CALL_FIELD92_1;
     if (selected_overlay == OVERLAY_SECTOR_0A99 && address == 0xDFF8u)   /* stage 6's: LDA #1, STA $9E, RTS (bank $74 at $1FF8, read in the running original) */

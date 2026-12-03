@@ -148,6 +148,11 @@ static void run_record(const StreamRecord *r)
         case STREAM_CALL_MUSIC_FADE: sound_fade_music(); break;
         case STREAM_CALL_RASTER_STAGE_1: g.raster_stage = 1; break;
         case STREAM_CALL_FIELD92_1: g.boss_beaten = 1; break;
+        case STREAM_CALL_PLAYER_HITBOX_ON: g.objects[0].hitbox_on = 1; break;
+        case STREAM_CALL_MARIA_NUDGE_41:
+            if (g.character != 0)
+                object_add_x_low(&g.objects[0x41], 8);
+            break;
         default:
             fprintf(stderr, "rondo: a stream record calls overlay code ($%02X%02X): not converted yet\n", r->arg_b, r->arg_a);
             break;

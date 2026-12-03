@@ -36,7 +36,7 @@
 #define HITBOX_SLOTS 16
 #define SAVE_SLOTS 3
 #define SAVE_FILE_BYTES 0x90
-#define SAVE_STAGE_BYTES 10             /* the stage bits a slot keeps for a character (StagesReached to StagesVisited) */
+#define SAVE_STAGE_BYTES 10             /* one table of stage bits by character (StagesReached, or StagesVisited) */
 #define SCROLL_ENTRIES 8                /* the scroll's per-entry columns (the layers) */
 #define SCROLL_BANDS 9                  /* the raster bands' scroll columns */
 #define RASTER_MARKS 0x71
@@ -225,6 +225,7 @@ typedef struct ListChannel {
    save_slot_offset(slot) (data/data.h) bytes in. Named offsets inside a slot, from the routines that read and write them: */
 #define SAVE_CHARACTER 0x00             /* the character (ProgressCharacter) */
 #define SAVE_STAGES_REACHED 0x01        /* SAVE_STAGE_BYTES bytes (StagesReached) */
+#define SAVE_STAGES_VISITED 0x0B        /* SAVE_STAGE_BYTES bytes (StagesVisited); SaveProgress copies $14 bytes from StagesReached */
 #define SAVE_CONTINUES 0x1D             /* continues used, 2 bytes BCD low first */
 #define SAVE_SCORE_TOTAL 0x1F           /* total score, 3 bytes BCD low first */
 #define SAVE_BONUS_SEEN 0x25            /* SaveBonusSeen (game_mode.c:45): score total plus 6 */

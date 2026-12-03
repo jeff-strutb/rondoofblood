@@ -40,7 +40,8 @@ bool save_write(void)
 
 #include "data/data.h"
 
-/* The slot's place in the file and the progress copied in, then the file written. */
+/* The slot's place in the file and the progress copied in (the character, the continues, the $14 bytes of StagesReached
+   and StagesVisited), then the file written. */
 static bool save_slot_progress(unsigned offset)
 {
     uint8_t *slot = g.save_file.bytes + offset;
@@ -48,15 +49,17 @@ static bool save_slot_progress(unsigned offset)
     slot[SAVE_CHARACTER] = g.progress_character;
     slot[SAVE_CONTINUES] = (uint8_t)g.continues;
     slot[SAVE_CONTINUES + 1] = (uint8_t)(g.continues >> 8);
-    for (unsigned i = 0; i < SAVE_STAGE_BYTES; i++)
+    for (unsigned i = 0; i < SAVE_STAGE_BYTES; i++) {
         slot[SAVE_STAGES_REACHED + i] = g.stages_reached[i];
+        slot[SAVE_STAGES_VISITED + i] = g.stages_visited[i];
+    }
     return save_write();
 }
 
 /*
  * @routine 0045:3D7 SaveProgress
- * WHAT IT DOES: The file read, the character, the continues and the stages reached copied into the slot in use, and the file
- * written.
+ * WHAT IT DOES: The file read, the character, the continues, the stages reached and the stages visited copied into the slot
+ * in use, and the file written.
  */
 bool save_progress(void)
 {

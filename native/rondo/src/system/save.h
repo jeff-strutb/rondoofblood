@@ -12,7 +12,7 @@ bool save_read(void);
 /* @routine 0048:443 BackupWrite: g.save_file, written. false when the engine refuses the write. */
 bool save_write(void);
 
-/* @routine 0045:3D7 SaveProgress: the working bytes (the character, the continues, the stages reached) into the slot g.save_slot
+/* @routine 0045:3D7 SaveProgress: the working bytes (the character, the continues, the stages reached and visited) into the slot g.save_slot
    of the file, and the file written. false when the write was refused. */
 bool save_progress(void);
 /* @routine 0045:3E1 SaveScore: as save_progress, with the stage's score (g.score_add, BCD) first added to the slot's total,

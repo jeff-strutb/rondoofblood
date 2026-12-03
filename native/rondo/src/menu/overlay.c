@@ -38,16 +38,3 @@ const Overlay *scene_overlay_entries(uint8_t scene)
         return ending_overlay(scene);
     return cutscene_overlay(scene);
 }
-
-/*
- * @routine 0049:100 SceneCallOverlay
- * WHAT IT DOES: The loader's call of the scene overlay's entry 2 with a pointer from the scene call table. The title
- * scene's list of steps makes no such call.
- */
-WaitRun scene_overlay_call(uint8_t scene, unsigned offset)
-{
-    (void)offset;
-    if (scene != SCENE_MENU_A)
-        menu_unconverted("a scene overlay call (SceneCallOverlay) of a scene past the title's");
-    return WAIT_DONE;
-}

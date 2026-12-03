@@ -16,17 +16,6 @@ static void said(const char *name, const char *owner)
     fprintf(stderr, "rondo: %s is not converted yet (%s): a stand-in answers\n", name, owner);
 }
 
-WEAK WaitRun scene_overlay_call(uint8_t scene, unsigned offset)
-{
-    static unsigned seen;
-
-    if (!seen++)
-        said("scene_overlay_call", "menu/, n-front");
-    (void)scene;
-    (void)offset;
-    return WAIT_DONE;
-}
-
 #include "system/stage.h"
 
 static void pending(const char *name, const char *owner)

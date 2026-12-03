@@ -5,8 +5,8 @@
  * or none. A handler writes only the bands (the game's scroll copied at the frame's start), so the steps can all be
  * run when the frame starts.
  *
- * Converted: effects 0, 1, 2, 12, 18 and 21. The others print their number once (stand-in, FRAME.md) until each is converted, in
- * the order the stages use them (BOOT.md section 3).
+ * Effects 0, 1, 2, 12, 18 and 21 are here; 3 to 11, 13 to 17, 19, 20 and 22 to 31 are in raster_more.c (plan_more_effects).
+ * An effect number past those prints once and makes no split.
  */
 #include <stdio.h>
 

@@ -27,11 +27,12 @@ uint8_t scene_number(void)
 }
 
 /*
- *  0049:100 SceneCallOverlay
- * WHAT IT DOES: The loader's call for the scenes the table has no entry for: the overlay mapped by the scene's bank 4 (the
- * VRAM list runner's) runs the VRAM list whose pointer the call table gives, which lies in the kernel's own bytes: ten
- * copies that put the title's tiles and the other graphics every scene shares into video memory. Run here, at the op's
- * place in the scene's list (after its first reads, before its later ones), with the banks as they stand then.
+ * @routine 0049:100 SceneCallOverlay
+ * WHAT IT DOES: The loader's call of the overlay at relative bank 4's entry $8006 with a pointer from the call table
+ * (SceneCallTable, $72C8). Relative bank 4 is the resident sectors $C5 to $C8, whose $8006 is JMP VecVramListRun: no
+ * scene's list reads into bank 4 before a call (every op $80, $82 and $83 in the 95 lists checked on the disc), so each
+ * call runs the VRAM list at the table's pointer, all of which lie in the kernel's own bytes ($72DA to $747F, the longest
+ * 92 bytes). Run here, at the op's place in the scene's list, with the banks as they stand then.
  */
 static void run_call_list(unsigned offset)
 {
@@ -58,8 +59,7 @@ static unsigned call_offset_by_scene(uint8_t scene)
  * WHAT IT DOES: Loads a scene: runs its list of steps, which read sectors from the disc into the scene's image, copy
  * its tiles, and call the scene's overlay, until the list ends.
  * HOW: The steps are the scene's op list as data/ reads it. A read is done when it returns (there is no drive); the
- * bank-mapping step is nothing; the calls go to the scene's own code (scene_overlay_call), which can wait, and the load
- * goes on from the step it was at. Once the reads have run the scene's overlay is the one the frame calls
+ * bank-mapping step is nothing; each call runs its VRAM list (run_call_list) and does not wait. Once the reads have run the scene's overlay is the one the frame calls
  * (overlay_set), as the original's banks were mapped by then.
  */
 WaitRun scene_load(uint8_t scene)
@@ -79,8 +79,6 @@ WaitRun scene_load(uint8_t scene)
     }
     while (step_at < step_count) {
         const SceneStep *step = &steps[step_at];
-        WaitRun run;
-        unsigned offset;
 
         switch (step->kind) {
         case SCENE_STEP_MAP_BANKS:
@@ -96,20 +94,11 @@ WaitRun scene_load(uint8_t scene)
             run_call_list(CALL_FIRST);          /* both lists lie in the kernel: SceneCallOverlay runs the VRAM list runner with them */
             run_call_list(CALL_SECOND);
             break;
-        case SCENE_STEP_CALL_BY_SCENE:          /* op $82 */
-            offset = call_offset_by_scene(number);
-            if (offset == CALL_OTHER) {
-                run_call_list(offset);
-                break;
-            }
-            run = scene_overlay_call(number, offset);
-            if (run == WAIT_ON)
-                return WAIT_ON;
+        case SCENE_STEP_CALL_BY_SCENE:          /* op $82: the pointer by the scene */
+            run_call_list(call_offset_by_scene(number));
             break;
         case SCENE_STEP_CALL_ONE:               /* op $83 */
-            run = scene_overlay_call(number, CALL_ONE);
-            if (run == WAIT_ON)
-                return WAIT_ON;
+            run_call_list(CALL_ONE);
             break;
         }
         step_at++;

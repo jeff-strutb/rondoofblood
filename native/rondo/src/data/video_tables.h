@@ -94,7 +94,9 @@ typedef enum CopyStepKind {
 typedef struct CopyStep {
     CopyStepKind kind;
     uint8_t hold;
-    bool tiles;                     /* a copy of tile words (from `tile_from` to `tile_to`), else of map entries (`map_from`, `map_to`) */
+    /* Each side is classed by its own video memory address: below $1000 a map entry (`map_from` / `map_to`), from there on a tile word
+       (`tile_from` / `tile_to`). A copy may cross classes: the file screen's copy list 1 copies tile words into the map's last row. */
+    bool from_tiles, to_tiles;
     TileWord tile_from, tile_to;
     MapPlace map_from, map_to;
     unsigned count;

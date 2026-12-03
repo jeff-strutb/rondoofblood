@@ -243,6 +243,36 @@ void map_copy(MapPlace from, MapPlace to, unsigned count)
     }
 }
 
+void copy_step_words(const CopyStep *step, unsigned count)
+{
+    if (step->from_tiles && step->to_tiles) {
+        tile_words_copy(step->tile_from, step->tile_to, count);
+        return;
+    }
+    if (!step->from_tiles && !step->to_tiles) {
+        map_copy(step->map_from, step->map_to, count);
+        return;
+    }
+    for (unsigned i = 0; i < count; i++) {
+        uint16_t word;
+
+        if (step->from_tiles) {
+            word = tile_word(step->tile_from.tile, step->tile_from.word + i);
+        } else {
+            MapPlace f = map_place_after(step->map_from, i);
+
+            word = map_entry_word(map_get(f.column, f.row));
+        }
+        if (step->to_tiles) {
+            tile_words_put(step->tile_to.tile, step->tile_to.word + i, &word, 1);
+        } else {
+            MapPlace t = map_place_after(step->map_to, i);
+
+            map_put(t.column, t.row, map_entry_from_word(word));
+        }
+    }
+}
+
 /* ---- the palette ---- */
 
 void palette_write(uint16_t first, uint16_t count, const uint16_t *grb9)

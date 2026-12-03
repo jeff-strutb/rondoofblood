@@ -74,6 +74,9 @@ uint16_t tile_word(unsigned tile, unsigned word);
 void tile_words_copy(TileWord from, TileWord to, unsigned count);
 /* `count` map entries copied, in order along the rows, from one place to another. */
 void map_copy(MapPlace from, MapPlace to, unsigned count);
+/* A copy list's step: `count` words copied in order from its source to its destination, each side a tile word or a map entry by its
+   own address (a map entry moves as the word the original held it in: tile in bits 0 to 11, palette in 12 to 15). */
+void copy_step_words(const CopyStep *step, unsigned count);
 
 /* ---- the VRAM lists of the scene overlays (vram_list.c) ---- */
 /*  00C5:169 VramListRun: runs the list of entries `list` until its end. */

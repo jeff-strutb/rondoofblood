@@ -288,14 +288,16 @@ void vram_list_uploads(VramList list, bool idle, unsigned map_columns, VramUploa
    up to $1440 and to $0FF0, the cursor tile's words; lists 2 to 7 copy map entries $0225 to $0425 to $0564 and $0575). */
 static void copy_places(CopyStep *step, unsigned from, unsigned to, unsigned columns)
 {
-    step->tiles = from >= MAP_WORDS;
-    if (step->tiles) {
+    step->from_tiles = from >= MAP_WORDS;
+    step->to_tiles = to >= MAP_WORDS;
+    if (step->from_tiles)
         step->tile_from = tile_word_of(from);
-        step->tile_to = tile_word_of(to);
-    } else {
+    else
         step->map_from = map_place_of(from, columns);
+    if (step->to_tiles)
+        step->tile_to = tile_word_of(to);
+    else
         step->map_to = map_place_of(to, columns);
-    }
 }
 
 CopyStep copy_step_decode(const uint8_t *entry, uint16_t place, unsigned columns)

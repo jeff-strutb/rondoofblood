@@ -69,15 +69,10 @@ static bool load_copy_list(ListChannel *c)
     return true;
 }
 
-/* `count` words (0 is 256) of a step copied, in order, from its source to its destination: tile words or map entries. */
+/* `count` words (0 is 256) of a step copied, in order, from its source to its destination: each side tile words or map entries by its own address. */
 static void copy_words(const CopyStep *step)
 {
-    unsigned count = step->count == 0 ? 256u : step->count;
-
-    if (step->tiles)
-        tile_words_copy(step->tile_from, step->tile_to, count);
-    else
-        map_copy(step->map_from, step->map_to, count);
+    copy_step_words(step, step->count == 0 ? 256u : step->count);
 }
 
 /*

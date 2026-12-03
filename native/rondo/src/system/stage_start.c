@@ -275,14 +275,20 @@ void stage_spawn_rows_34(void)
 
 /*
  * @routine 024E:25F SetUpStageObjects
+ * @routine 024E:24F StepScrollAndRunObjects
  * WHAT IT DOES: Sets a stage's objects up: clears the enemy slots, places the object stream and the axis from the section's
- * record, clears the event flags when the record says to, walks the whole stream once.
+ * record, clears the event flags when the record says to, walks the whole stream once, and then runs the objects' first frame
+ * (the stream's scroll step and the objects), as its tail jump to StepScrollAndRunObjects does: before the caller moves the
+ * sub-mode on, so objects that act in sub-mode 0 (stage 10's kind $46, which starts list $88) do so.
+ * WAITS: no (neither the scroll step nor the objects wait).
  */
 void stage_objects_set_up(void)
 {
     object_clear_enemies();
     object_stream_section(g.section_entry);       /* the section's stream pointer, axis and event flags (the object core reads the stage's records) */
     object_stream_full_walk();
+    (void)stage_scroll_step();
+    (void)objects_run();
 }
 
 /* The stage start's sounds and its end (src/rondo/system/stage_flow.c StageStartSound, StageStartMusic*, StageStartDone). */

@@ -66,6 +66,7 @@ void stage_scroll_speeds_off(void);             /* @routine 0255:067 ClearScroll
 void stage_show_start_frame(void);              /* @routine 024D:448 StageShowStartFrame: the player's frame at a start */
 void stage_section_next(void);                  /* @routine 024D:66A StageSectionNext */
 void stage_state_enter(void);                   /* @routine 024E:02B EnterStageState (the death's step 4) */
+void stage_sub_step_death(void);                /* @routine 024D:23D StageSubStepDeath: sub-mode 2, the entrance at g.section_entry */
 void stage_entry_reload(void);                  /* the next room's set-up: scroll state cleared, entry loaded, the camera's set-ups */
 void stage_fade_timer(void);                    /* @routine 024D:178 StageFadeTimer: the fade's countdown, two a frame */
 WaitRun stage_effects_frame(void);             /* @routine 0251:29F RunScriptSlotsByPause: the stage overlay's palette effects, per frame */

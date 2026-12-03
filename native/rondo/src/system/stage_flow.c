@@ -256,7 +256,7 @@ static WaitRun scroll_and_objects(void)
  * @routine 024D:638 StageClearedWalkOnScreen
  * @routine 024D:654 StageNextSectionAfterWalk
  * WHAT IT DOES: The third way out: the stage tick and fade timer run, then the step g.exit_step names: 0 scrolls on a pixel a
- * frame with the player walking against it until screen 7, where it stops the scroll, plays sound $8C and goes on; 1 runs the
+ * frame with the player walking against it (his X low byte a pixel less each frame) until screen 7, where it stops the scroll, plays sound $8C and goes on; 1 runs the
  * player and objects until the announcer's object (slot $22) reaches state 4 with its fall at zero, then starts the walk; 2 walks the
  * player on to X $F0 and changes section.
  */
@@ -279,6 +279,9 @@ static WaitRun cleared_finish(void)
         if (run == WAIT_ON)
             return run;
         g.step_x[0] = 0x0100;
+        /* DEC OBJ_X_LO (024D:5FC): the player is walked back a pixel against the scroll's pixel, so he stays where he stands on
+           the map while the camera moves on; the low byte alone, as the original's DEC (no borrow into the screen byte) */
+        object_set_x_low(&g.objects[0], (uint8_t)(object_x_low(&g.objects[0]) - 1u));
         run = stage_camera_step();
         if (run == WAIT_ON)
             return run;

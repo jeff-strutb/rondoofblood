@@ -163,9 +163,10 @@ static void pause_toggle(void)
 /*
  * @routine 024D:23D StageSubStepDeath
  * WHAT IT DOES: Sub-step for the player's death: sub-mode 2, the scroll stopped, the forced presses and the fall's step cleared;
- * with the time-slowing mode set it is cleared and the fade starts again from 2.
+ * with the time-slowing mode set it is cleared and the fade starts again from 2. Sub-mode 2 is the entrance at g.section_entry
+ * by g.entrance_kind: a trigger's sub-step 2 and a door's walk out (StageClearedWalkOut, a route of $0F and up) come here too.
  */
-static void sub_step_death(void)
+void stage_sub_step_death(void)
 {
     sub_step_start(SUB_MODE_DEATH, 0);
     g.forced_press = 0;
@@ -245,7 +246,7 @@ static void run_asked_step(void)
     g.sub_step = 0;
     switch (step) {
     case 2:
-        sub_step_death();
+        stage_sub_step_death();
         break;
     case 3:
         sub_step_clear_kind();

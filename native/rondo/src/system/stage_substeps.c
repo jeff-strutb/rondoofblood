@@ -291,8 +291,8 @@ static WaitRun scroll_on(uint8_t *at_step)
 /*
  * @routine 024D:69D StageClearedWalkOut
  * WHAT IT DOES: Walks the player out of the stage to the route's mark; there ends the stage: from g.exit_route $0F up it
- * chooses the next section and entrance and enters the stage's state again; at $0B or $0C it starts a list channel and
- * changes section; else ends the mode.
+ * chooses the next section (the route less one, its high digit) and entrance (its bit 0, with 2: a fall in) and goes to the
+ * entrance's sub-mode 2 (StageSubStepDeath); at $0B or $0C it starts a list channel and changes section; else ends the mode.
  */
 static WaitRun door_walk_out(uint8_t *at_step)
 {
@@ -324,7 +324,7 @@ static WaitRun door_walk_out(uint8_t *at_step)
     }
     g.section_entry = (uint8_t)((g.exit_route - 1) >> SECTION_FROM_ROUTE_SHIFT);
     g.entrance_kind = (uint8_t)((((g.exit_route - 1) & ROUTE_MASK) | 2));
-    stage_state_enter();
+    stage_sub_step_death();                         /* JMP StageSubStepDeath ($823D): the entrance at that section */
     return WAIT_DONE;
 }
 

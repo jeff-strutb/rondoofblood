@@ -83,11 +83,14 @@ void audio_init(void)
     sound_init();
 }
 
+static void track_follow_pause(bool paused);
+
 void audio_update(void)
 {
     bool paused = (g.paused & 1) != 0;
     AudioMessage m = { 0 };
 
+    track_follow_pause(paused);
     if (paused == pause_sent)
         return;
     pause_sent = paused;
@@ -166,6 +169,25 @@ static struct {
     npce_track track;
 } tracks[CD_TRACKS];
 
+static bool track_run_held;             /* the game's pause holds the track (a change by Jeff's choice: DEPARTURES.md, entry 6) */
+static bool track_game_held;            /* the game's own cd_pause (music_pause) holds it, until its next play */
+
+/*
+ * A change by Jeff's choice, not the original's (docs/rondo/native/DEPARTURES.md, entry 6): the game's pause (g.paused
+ * bit 0) holds the CD track where it is, and going on lets it play on from there. A track the game held itself
+ * (music_pause) stays held; a track played while the game is paused is held at once (music_track).
+ */
+static void track_follow_pause(bool paused)
+{
+    if (paused == track_run_held)
+        return;
+    track_run_held = paused;
+    if (paused)
+        npce_track_pause(1);
+    else if (!track_game_held)
+        npce_track_pause(0);
+}
+
 /* The player's handle for a track's file, opened the first time it is wanted. */
 static npce_track track_file(const char *asset)
 {
@@ -211,6 +233,9 @@ void music_track(unsigned entry, bool repeat)
         return;
     from = (uint64_t)t.start_frame * TRACK_FRAMES_PER_DISC_FRAME;
     npce_track_play(file, from, repeat, from);
+    track_game_held = false;            /* a play cancels the drive's pause */
+    if (track_run_held)
+        npce_track_pause(1);            /* played while the game is paused: held until it goes on (DEPARTURES.md, entry 6) */
     music_fade(0);
 }
 
@@ -236,6 +261,7 @@ void music_track_select(unsigned entry)
 
 void music_pause(void)
 {
+    track_game_held = true;
     npce_track_pause(1);
 }
 

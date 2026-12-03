@@ -1,13 +1,18 @@
 # Departures from the record
 
-Places where the record does something that is plainly a bug (a hang, a freeze, a crash, an endless loop, a read of garbage)
-and the native port does not reproduce it. Each entry has its evidence. Where it is unclear whether the record's behaviour is a
-bug or intended, the port keeps the record's behaviour and the question goes to Jeff.
+Places where the native port deliberately does not do what the record does. There are two kinds, and each entry names its own:
 
-Jeff, 2026-12-02: "Don't reproduce bugs."
+- **Bug not reproduced.** The record does something that is plainly a bug (a hang, a freeze, a crash, an endless loop, a read of
+  garbage) and the native port does not reproduce it. Each entry has its evidence. Where it is unclear whether the record's
+  behaviour is a bug or intended, the port keeps the record's behaviour and the question goes to Jeff.
+  Jeff, 2026-12-02: "Don't reproduce bugs."
+- **Change by Jeff's choice.** The record's behaviour is intended, and Jeff has chosen, typed, that the native game does
+  otherwise. Each entry quotes his words, says what the record does with its evidence, and where the port does it now.
+  Jeff, 2026-12-03: "Pause it."
 
 ## 1. Maria's held landing froze the game (applied)
 
+- Kind: bug not reproduced.
 - Routines: MariaHurtHeldLanding 01DF:5F7 (src/rondo/object/maria_hurt.c:835-851) and MariaHurtHeldLandingFeet 01DF:601
   (maria_hurt.c:861-875).
 - Record: when Maria is hit with the hold (bit 5) and the knock lands her on a marked floor, the routine stores her Y speed's
@@ -18,6 +23,7 @@ Jeff, 2026-12-02: "Don't reproduce bugs."
 
 ## Stage 5, the walker's hit box read past its table on its first frame (applied)
 
+- Kind: bug not reproduced.
 - Routine: SetHitboxFromFrameRowsIndirect 093D:2D7 (src/rondo/object/enemies_stage05_temp.c:268-300), run by the stage 5 walker (kind
   $2C) every frame before its state (src/rondo/object/stage05_objects_b.c:701).
 - Record: the hit box comes from a table of 25 entries, one for each of the walker's animation frames from the first. The routine
@@ -31,6 +37,7 @@ Jeff, 2026-12-02: "Don't reproduce bugs."
 
 ## Stage 5, the marked object's hit box offset read before its table on its first frame (applied)
 
+- Kind: bug not reproduced.
 - Routine: SetHitboxDxFromFrame 093C:10A (src/rondo/object/enemies_stage05_temp.c:72-110), run by the group leader and followers
   (kind $26) every frame (src/rondo/object/stage05_objects_b.c:71).
 - Record: the offset table has an entry for animation frames 1 to 6. Frames from 7 up clear the offset, but frame 0 passes the
@@ -41,6 +48,7 @@ Jeff, 2026-12-02: "Don't reproduce bugs."
 
 ## Stage 5, a group leader with no followers started 256 objects (applied)
 
+- Kind: bug not reproduced.
 - Routine: StartGroupThenThrow 093C:12E (src/rondo/object/enemies_stage05_temp.c, the routine's tag), run by the group leader (kind
   $26) when it starts.
 - Record: the leader's start argument says how many followers to start. The record counts the followers down and only then tests
@@ -52,9 +60,32 @@ Jeff, 2026-12-02: "Don't reproduce bugs."
 
 ## Stage 7, a column leader with no followers would start 256 objects (applied)
 
+- Kind: bug not reproduced.
 - Routine: LoadAndStartFollowers0BFD 0BFD:05F (src/rondo/object/stage07_more_c.c:713), run by the column of throwers (kind $3C)
   when it starts.
 - Record: a start argument below $80 is the number of followers; the loop starts one, then counts the argument down and tests for
   0, so an argument of 0 wraps round and starts 256 objects over the slots after it.
 - Native: a leader with an argument of 0 starts none (`start_column`, object/stage7_column.c).
+- Status: applied.
+
+## 6. The game's pause pauses the CD music (applied)
+
+- Kind: change by Jeff's choice. Jeff, 2026-12-03, typed: "Pause it".
+- Record: RUN pauses the stage without touching the CD audio, so the track plays on through the pause screen.
+  - StagePauseToggle 024D:1A2 (asm/rondo/system/stage_flow.s:193) and StagePauseSet 024E:6D4 (stage_flow.s:621) only set
+    zPaused ($3B); StagePausedStep 024E:6EA (stage_play.s:315) runs StepStageSequence 024E:6ED (stage_sequence.s), which clears
+    zPaused's bits 1 and 0 on going on and starts only script slots, list channels and blends.
+  - SoundCheckPause 0053:4D4 (asm/rondo/audio/sound_driver.s:2736), run each frame by SoundDriverTick 0053:521: on pausing,
+    SoundSilenceAll (the six PSG channels and the PSG's main volume off), ad_stop and effect $53; on going on, effect channels 6
+    and 7 let go, PSG channels 4 and 5 given their waves back, the main volume full. SoundSilenceAll writes the PSG only, ad_stop
+    the ADPCM only.
+  - No cd_pause ($E018), cd_fade ($E02D) or cd_play ($E012) on the pause's path anywhere in asm/rondo (system, object, menu and
+    audio, the census files included). cd_pause's callers are EnterStageState (stage_state_start.s:21), StagePauseCdThenStock
+    after a death (stage_steps.s:85), the disc loads (disc_load.s:122, 167, 233), the file menu's music select
+    (file_menu.s:2155, 2157) and the stage census copies (stage_b_census.s:1428, 1519; stage_c_census.s:1971, 2005).
+- Native: the PSG and ADPCM follow the record (`check_pause`, native/rondo/src/audio/driver.c:257). In addition the CD track is
+  held where it is while g.paused bit 0 is set and plays on from there when it clears (`track_follow_pause`,
+  native/rondo/src/audio/audio.c:180, called from `audio_update`, audio.c:93, once per update). A track the game held itself
+  with cd_pause (`music_pause`, audio.c:262) is not let go by the pause's end; a track played while the game is paused is held
+  at once (`music_track`, audio.c:236-238), and lets go when the pause ends.
 - Status: applied.

@@ -9,6 +9,7 @@
 #include "object/gate.h"
 #include "object/object.h"
 #include "object/stage11.h"
+#include "object/stage11_more.h"
 #include "object/stage2.h"
 #include "object/stage4_a.h"
 
@@ -61,6 +62,21 @@ static void dispatch(unsigned slot)
     case 0x20: stage11_kind_20(slot); break;
     case 0x23: stage11_kind_23(slot); break;
     case 0x24: stage11_kind_24(slot); break;
+    case 0x25: stage11_kind_25(slot); break;
+    case 0x26: stage11_kind_26(slot); break;   /* its code is in stage bank 4 (1173:24D) */
+    case 0x28: stage11_kind_28(slot); break;   /* its code is in stage bank 4 (1173:110) */
+    case 0x29: stage11_kind_29(slot); break;
+    case 0x2B: stage11_kind_2b(slot); break;
+    case 0x2F: stage11_kind_2f(slot); break;
+    case 0x31: stage11_kind_31(slot); break;
+    case 0x32: stage11_kind_32(slot); break;
+    case 0x33: stage11_kind_33(slot); break;
+    case 0x34: stage11_kind_34(slot); break;
+    case 0x35: stage11_kind_35(slot); break;
+    case 0x38: stage11_kind_38(slot); break;
+    case 0x3A: stage11_kind_3a(slot); break;
+    case 0x3C: stage11_kind_3c(slot); break;
+    case 0x3E: stage11_kind_3e(slot); break;
     case 0x27: stage11_kind_27(slot); break;
     case 0x2A: stage11_kind_2a(slot); break;
     case 0x2C: stage11_kind_2c(slot); break;

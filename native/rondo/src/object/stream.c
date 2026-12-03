@@ -5,6 +5,7 @@
  */
 #include <stdio.h>
 
+#include "audio/audio.h"
 #include "data/object_tables.h"
 #include "object/object.h"
 #include "system/channels.h"
@@ -142,7 +143,13 @@ static void run_record(const StreamRecord *r)
             place_object(r);
         break;
     case HANDLER_CALL:
-        fprintf(stderr, "rondo: a stream record calls overlay code ($%02X%02X): not converted yet\n", r->arg_b, r->arg_a);
+        switch (stream_call_target((uint16_t)(r->arg_b << 8 | r->arg_a))) {
+        case STREAM_CALL_SOUND_58: sound_play(0x58); break;
+        case STREAM_CALL_MUSIC_FADE: sound_fade_music(); break;
+        default:
+            fprintf(stderr, "rondo: a stream record calls overlay code ($%02X%02X): not converted yet\n", r->arg_b, r->arg_a);
+            break;
+        }
         record_if_marked(r);
         break;
     default:

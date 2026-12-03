@@ -688,3 +688,15 @@ uint8_t wall_push_pixels(uint8_t depth)
 {
     return kernel8(WALL_PUSH_TABLE + depth);
 }
+
+/* Stage 11's stream calls (the stream's first bank is sectors 1175 to 1178; checked on the disc). */
+StreamCall stream_call_target(uint16_t address)
+{
+    if (selected_overlay == OVERLAY_SECTOR_1179) {
+        if (address == 0xBE7Au)
+            return STREAM_CALL_SOUND_58;
+        if (address == 0xBE7Fu)
+            return STREAM_CALL_MUSIC_FADE;
+    }
+    return STREAM_CALL_UNKNOWN;
+}

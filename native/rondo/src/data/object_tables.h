@@ -233,4 +233,13 @@ uint8_t loop_cue_script(ObjectOverlay overlay, uint8_t index);
 /* The skip table of the time-slowing mode `mode` (1 or 2): non-zero skips the object this frame. */
 uint8_t loop_slow_skip(ObjectOverlay overlay, unsigned mode, uint8_t index);
 
+/* The code a stream record's handler 6 calls, which lies in the stream's first bank (mapped at $A000 while the stream is walked), by
+   the loaded objects' overlay and the record's address: what it does, or STREAM_CALL_UNKNOWN for code not met yet. */
+typedef enum StreamCall {
+    STREAM_CALL_UNKNOWN,
+    STREAM_CALL_SOUND_58,               /* 1178:67A PlaySound58B: LDA #$58, JMP SoundCommand */
+    STREAM_CALL_MUSIC_FADE,             /* 1178:67F: LDA #$FE, JMP SoundCommand */
+} StreamCall;
+StreamCall stream_call_target(uint16_t address);
+
 #endif

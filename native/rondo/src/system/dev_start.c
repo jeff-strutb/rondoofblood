@@ -62,7 +62,7 @@ void dev_start_section(void)
     taken = true;
     section = read_number("RONDO_START_SECTION", -1);
     entry = read_number("RONDO_START_ENTRY", -1);
-    if (section <= 0 || entry < 0)
+    if (section < 0 || entry < 0 || (section == 0 && entry == 0))
         return;
     g.section_index = (uint8_t)section;
     g.section_entry = (uint8_t)entry;

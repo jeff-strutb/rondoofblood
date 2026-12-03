@@ -17,7 +17,9 @@ sets the same byte the same way. Both then run FRAMES frames and their state is 
 Timing: the port's frame count runs from its start-up, the original's from the poke; animation frames, colour cycles, random
 masks and positions of moving objects differ for that reason alone. Read a difference as a fault only once it is explained.
 
-  compare.py STAGE [--section K] [--frames N] [--out DIR]       STAGE in hex, e.g. 0C or 82; K a later section of it
+  compare.py STAGE [--section K | --entry E] [--frames N] [--out DIR]
+      STAGE in hex, e.g. 0C or 82; K a later section of it; E (hex) one of its entry records, the room a section, a door or a restart
+      starts in, started as section 0
 
 A later section: the port starts it with RONDO_START_SECTION=K (the section byte $2082 = K and the entry byte $2083 = the stage's
 section order for K, set once the stage entry has cleared them) and logs the entry; the original is given the same two bytes at frame
@@ -53,7 +55,7 @@ def build_paltrace():
 def run_original(stage, frames, out, section=0, entry=0):
     script = os.path.join(out, 'original.txt')
     with open(script, 'w') as f:
-        if section:
+        if section or entry:
             f.write('load %s\npress I 6\nwait 24\npoke 2081 %02X\nwait 71\npoke 2082 %02X\npoke 2083 %02X\nwait %d\n'
                     % (os.path.join(STATES, 's1menu.state'), 0x40 | stage, section, entry, frames - 71))
         else:
@@ -179,15 +181,38 @@ STAGE_OVERLAYS = {0x00: 0x024D, 0x02: 0x050D, 0x04: 0x07CD, 0x05: 0x092D, 0x06: 
                   0x85: 0x09DD, 0x86: 0x0B3D, 0x87: 0x0C9D, 0x88: 0x0DFD, 0x89: 0x0F5D, 0x8A: 0x10BD, 0x8C: 0x13ED, 0x8E: 0x16BD}
 
 
-def section_entry(stage, section):
-    """The stage's section order for `section`, from its stage overlay on the disc: the order table is the operand of the stage start's
-    LDA order,Y at $8050 (B9 lo hi), the same place in both builds."""
+def stage_overlay(stage):
     tag = STAGE_OVERLAYS[stage]
     data = b''
     with open(TRACK2, 'rb') as f:
         for i in range(4):
             f.seek((tag + i + 0xE1) * 2352 + 16)
             data += f.read(2048)
+    return data
+
+
+def entry_records(stage):
+    """How many entry records the stage has: the entry table is the operand of the stage start's LDA entries,Y at $8958 (B9 lo hi), a
+    word per record, and the first record follows the table, so the table ends at the lowest pointer it holds."""
+    data = stage_overlay(stage)
+    if data[0x958] != 0xB9:
+        sys.exit('compare: stage %02X: no LDA entries,Y at $8958' % stage)
+    table = data[0x959] | data[0x95A] << 8
+    lowest = 0x10000
+    at = table
+    while at < lowest:
+        word = data[at - 0x8000] | data[at - 0x8000 + 1] << 8
+        if word <= table or word >= 0xA000:
+            break
+        lowest = min(lowest, word)
+        at += 2
+    return (at - table) // 2
+
+
+def section_entry(stage, section):
+    """The stage's section order for `section`, from its stage overlay on the disc: the order table is the operand of the stage start's
+    LDA order,Y at $8050 (B9 lo hi), the same place in both builds."""
+    data = stage_overlay(stage)
     if data[0x50] != 0xB9:
         sys.exit('compare: stage %02X: no LDA order,Y at $8050' % stage)
     order = data[0x51] | data[0x52] << 8
@@ -199,13 +224,22 @@ def main():
     a.add_argument('stage')
     a.add_argument('--frames', type=int, default=500)
     a.add_argument('--section', type=int, default=0)
+    a.add_argument('--entry')
     a.add_argument('--out')
     args = a.parse_args()
     stage = int(args.stage, 16)
-    out = os.path.abspath(args.out or os.path.join(NATIVE, 'build/compare/stage_%02X%s' % (stage, '_s%d' % args.section if args.section else '')))
+    suffix = '_s%d' % args.section if args.section else ('_e%s' % args.entry.upper() if args.entry is not None else '')
+    out = os.path.abspath(args.out or os.path.join(NATIVE, 'build/compare/stage_%02X%s' % (stage, suffix)))
     os.makedirs(out, exist_ok=True)
     build_paltrace()
     entry = section_entry(stage, args.section) if args.section else 0
+    if args.entry is not None:
+        entry = int(args.entry, 16)
+        if args.section:
+            sys.exit('compare: --section and --entry together')
+    if (args.section or args.entry is not None) and entry >= entry_records(stage):
+        sys.exit('compare: stage %02X section %d names entry %02X, but the stage has %d entry records: not a section of it'
+                 % (stage, args.section, entry, entry_records(stage)))
     p = run_port(stage, args.frames, out, args.section, entry)
     o = run_original(stage, args.frames, out, args.section, entry)
     text = report(stage, o, p)

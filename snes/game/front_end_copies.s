@@ -1,7 +1,7 @@
 ; The ending scene's copies of the list channel routines and one frame counter: asm/rondo/menu/front_end_copies.s converted for the SA-1
 ; (the copy of the overlay at sector 0111, at 6C:8000). Conventions: snes/game/CONVENTIONS.md and snes/game/player_input.s's head.
 ; The VRAM list loop and its command streams (VramListRun0111, VramCommands*0111, CopyWordsToVdc0111) are the video chip's: hardware, not
-; converted, named in snes/game/hw/front_end_copies.txt; so is the VRAM-to-VRAM copy of a channel entry (ListChannelVramCopy). The
+; converted, named in snes/game/hw/front_end_copies.txt; the VRAM-to-VRAM copy of a channel entry is not done (it had no native target). The
 ; overlay's data (the table of channel lists, OverlayListChannelSeqs, and the copy lists, ChannelCopyLists00C5) are read by name.
 
 .p816
@@ -16,7 +16,7 @@
 
 ; @original RunListChannel0111 6C:8018
 ; WHAT IT DOES: As RunListChannel00C5 (00C5:018), whose bytes these are.
-; HOW: The kind-counted dispatch of the original. The branch labels the listing takes from other overlays are this routine's own: TitleSteps ($802E) the hold test, EmitObjectSprites ($8066) the channel's freeing, TitleBlink ($809E) the entry at the list word, TitleCycle ($8111) the copy loop. The table pointer is read through the stack (zBiosAl/Ah are not state); the list word is a word (ListWord, the channel doubled); the VRAM copy of an entry is the hardware half ListChannelVramCopy (zTemp08/09 the read address, zTemp0A/0B the write address, zTemp0C the word count), the entry's bytes read here.
+; HOW: The kind-counted dispatch of the original. The branch labels the listing takes from other overlays are this routine's own: TitleSteps ($802E) the hold test, EmitObjectSprites ($8066) the channel's freeing, TitleBlink ($809E) the entry at the list word, TitleCycle ($8111) the copy loop. The table pointer is read through the stack (zBiosAl/Ah are not state); the list word is a word (ListWord, the channel doubled); the VRAM copy of an entry is not done: the entry is stepped over (docs/INTERFACE_lists.md section 3).
 ; The channel's list-table pointer is pushed as one 16-bit word and the entry's list pointer read through it by one 16-bit load into zTemp00-01; ListWord's pointer is copied to zTemp00-01 as a word; a copy entry's source and destination words go to zTemp08-09 and zTemp0A-0B by 16-bit loads through the pointer (A, N, Z differ; the next load sets them). The @at6 entry repacks nibbles of single bytes and stays 8-bit.
 ; Entry, exit: as RunListChannel00C5.
 RunListChannel0111:
@@ -200,33 +200,13 @@ AddToListWord0111:
     rts
 
 ; @original VramListFromIndex0111 6C:8151
-; WHAT IT DOES: As VramListFromIndex (00C5:151), whose bytes these are.
-; HOW: The overlay's table of lists is read through the stack; the list loop (hardware: VramListRun0111) the original runs on into is jumped to.
-; The VRAM-list table pointer is pushed as one word and the entry's list pointer read through it by one 16-bit load into zProduct1-2.
+; WHAT IT DOES: As VramListFromIndex (00C5:151), whose bytes these are: starts the list numbered A.
+; HOW: A is a plain list number; the list is the room's build-time program (vlist_run.s VlRunList, via VramListFromIndex).
 ; Entry, exit: as VramListFromIndex.
 VramListFromIndex0111:
 .a8
 .i8
-    bpl @go
-    JUMP VramListFromTableB
-@go:
-    asl a
-    tay
-    rep #$20
-.a16
-    lda ChannelLists+2
-    pha
-    lda ($01,s),y               ; the entry: this file's copy of the list (ChannelListsVramLists + its offset)
-    sec
-    sbc #.loword(ChannelListsVramLists)
-    clc
-    adc #$9841                  ; zp $14 is the list's address in the overlay, as the original's: the copy keeps the lists' layout from $6C:9841, and
-    sta <zProduct1              ; VramListRun0111 names a list by that address (vlist's handle table VlHnd_0111, the original's pointers)
-    pla
-    sep #$20
-.a8
-    ldy #$00
-    JUMP VramListRun0111
+    JUMP VramListFromIndex
 
 ; @original Scene5CFrameTick 6B:8029
 ; WHAT IT DOES: As EndingFrameTick (010D:029), whose bytes these are.

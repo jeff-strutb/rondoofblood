@@ -178,6 +178,7 @@ SND_DP          = $7200             ; the S-CPU's direct page for it: BW-RAM blo
 .ifndef MSU_BLOCK
 MSU_BLOCK       = $407400           ; the MSU-1 player's block (snes/sound/msu.inc)
 .endif
+SCPU_WAIT       = $0200             ; WRAM, 2 bytes: WAI, RTS (written by kernel_boot.s); the S-CPU's main loop waits there, off the ROM bus
 S_CPU_BWRAM_BLOCK = 3               ; SA1_BMAPS
 
 ; The MSU-1 data file (rondo.msu): build/snes/rondo.msu. Offset 0 holds the symbol section (the halt screen's names), MSU_BANKS_OFF the virtual banks.

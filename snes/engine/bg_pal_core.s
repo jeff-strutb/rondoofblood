@@ -28,6 +28,7 @@
 .export BiosExColorcmd, TitleCycleColours
 .export FrameEffectStep, BgPalSetVideoOverlay, BgPalSetEffectStep
 .if MODE3
+.export ColourRoomEnter
 .export StageEffectList, StageEffectFade, StageEffectColour, StageFlashSave, StageFlashFill, StageFlashRestore
 .endif
 .export BgPalRoomEnter, BgPalMapSet, BgPalMapIdentity, BgPalMapPalettes, BgPalHudInit, BgPalHudOff, BgPalHudExtra, BgPalFlush
@@ -1116,17 +1117,6 @@ BgPalSteps:
     .addr NEAR_EffectStep14E1               ; 3
     .addr NEAR_EffectStep1531               ; 4
     .addr NEAR_EndingEffectEntry            ; 5
-    .addr NEAR_EffectStep0441               ; 6
-    .addr NEAR_EffectStep0651               ; 7
-    .addr NEAR_EffectStep1231               ; 8
-    .addr NEAR_EffectStep1845               ; 9
-    .addr NEAR_EffectStep1A31               ; 10
-    .addr NEAR_EffectStep1AA0               ; 11
-    .addr NEAR_EffectStep1B91               ; 12
-    .addr NEAR_EffectStep1C2F               ; 13
-    .addr NEAR_EffectStep1CF1               ; 14
-    .addr NEAR_EffectStep1DDA               ; 15
-    .addr NEAR_EffectStep25F7               ; 16
 
 ; The disc sector of the overlay read into bank $6C, and the context FrameEffectStep runs for it; any other sector is a stage overlay (context 0).
 BgPalSectors:
@@ -1150,28 +1140,6 @@ BgPalSectors:
     .byte 5
     .word $23FA
     .byte 5
-    .word $0441
-    .byte 6
-    .word $0651
-    .byte 7
-    .word $1231
-    .byte 8
-    .word $1845
-    .byte 9
-    .word $1A31
-    .byte 10
-    .word $1AA0
-    .byte 11
-    .word $1B91
-    .byte 12
-    .word $1C2F
-    .byte 13
-    .word $1CF1
-    .byte 14
-    .word $1DDA
-    .byte 15
-    .word $25F7
-    .byte 16
     .word $FFFF
     .byte 0
 
@@ -1308,6 +1276,8 @@ StSelect:
     sta f:BgPalStCh
     lda #$01
     sta f:BgPalStOk
+    lda #$FF
+    sta f:BgPalStStep           ; no room yet: StRoomSync chooses the unit
     lda #$00
     sta f:BgPalStOn
     lda <zStage
@@ -1329,26 +1299,160 @@ StSelect:
     asl a
     asl a                       ; 16 bytes a record
     tax
-    ldy #$0000
-@c:
+    sep #$20
+.a8
     lda f:ColStageTab,x
-    phx
-    tyx
-    sta f:BgPalStData,x
-    plx
-    inx
-    inx
-    iny
-    iny
-    cpy #$0010
-    bcc @c
+    sta f:BgPalStUnits+0
+    lda f:ColStageTab+1,x
+    sta f:BgPalStUnits+1
+    lda f:ColStageTab+2,x
+    sta f:BgPalStUnits+2
+    lda f:ColStageTab+3,x
+    sta f:BgPalStUnits+3
+    lda f:ColStageTab+4,x
+    sta f:BgPalStUnits+4
+    lda f:ColStageTab+5,x
+    sta f:BgPalStUnits+5
+; (ptr3 of the unit records, ptr3 of the room-to-unit table: BgPalStUnits, BgPalStUnitOf)
     sep #$30
 .a8
 .i8
     lda #$01
     sta f:BgPalStOn
+    lda #$00
+    jsr StUnitTake              ; the stage unit (or, in a stage of room units, the first) until a room is entered
 @out:
     plx
+    rts
+
+; WHAT IT DOES: Copies unit record A (16 bytes) of the stage's unit table (BgPalStUnits) into BgPalStData: the colour data of that unit.
+; Entry: 8-bit A the unit. Exit: A, Y changed; X kept. Clobbers zTemp04-06.
+StUnitTake:
+.a8
+.i8
+    phx
+    pha
+    lda f:BgPalStUnits
+    sta <zTemp04
+    lda f:BgPalStUnits+1
+    sta <zTemp05
+    lda f:BgPalStUnits+2
+    sta <zTemp06
+    pla
+    rep #$30
+.a16
+.i16
+    and #$00FF
+    asl a
+    asl a
+    asl a
+    asl a                       ; 16 bytes a unit
+    tay
+    ldx #$0000
+@u:
+    lda [<zTemp04],y
+    sta f:BgPalStData,x
+    iny
+    iny
+    inx
+    inx
+    cpx #$0010
+    bcc @u
+    sep #$30
+.a8
+.i8
+    plx
+    rts
+
+; WHAT IT DOES: A room is entered: the colour unit of its load is the one the stage's colour effects (K1, K2, K4, K5 of that unit's CGRAM layout) work on. The room's own
+; CGRAM image (rooms.s RoomLoad) must be the one of the same unit (docs/INTERFACE_colours.md 2). A stage of one unit, or a room the table does not list, takes unit 0.
+; Entry: none (the room is the game's: zField82 the step, zField83 the entry, as rooms.s RoomFind reads them). Exit: A, X, Y changed. Clobbers zTemp04-06.
+ColourRoomEnter:
+.a8
+.i8
+    lda <zField82
+    pha
+    lda <zField83
+    pha
+    jsr StSelect
+    lda f:BgPalStOn
+    beq @none
+    lda f:BgPalStUnitOf
+    sta <zTemp04
+    lda f:BgPalStUnitOf+1
+    sta <zTemp05
+    lda f:BgPalStUnitOf+2
+    sta <zTemp06
+    ldy #$00
+    lda [<zTemp04],y            ; steps
+    beq @zero
+    sta f:BgPalTmp
+    iny
+    lda [<zTemp04],y            ; entries a step
+    sta f:BgPalTmp+1
+    plx                         ; the entry
+    pla                         ; the step
+    cmp f:BgPalTmp
+    bcs @zero1
+    phx
+    tax
+    lda #$00
+    clc
+@mul:
+    cpx #$00
+    beq @cell
+    adc f:BgPalTmp+1
+    dex
+    bra @mul
+@cell:
+    plx
+    sta f:BgPalTmp2
+    txa
+    clc
+    adc f:BgPalTmp2             ; the cell: step * entries + entry (a stage's rooms number at most 255)
+    clc
+    adc #$02
+    tay
+    lda [<zTemp04],y
+    cmp #$FF
+    bne @take
+@zero1:
+    lda #$00
+    bra @take
+@zero:
+    plx
+    pla
+    lda #$00
+@take:
+    jmp StUnitTake
+@none:
+    plx
+    pla
+    rts
+
+; WHAT IT DOES: The colour unit follows the room: when the game's room (zField82, zField83) is not the one the unit was chosen for, ColourRoomEnter chooses it again.
+; Every colour effect of the stage enters through StEnter, after the room load that set the pair, so an effect always works on the data of the room it shows.
+; Entry: 8-bit A, X, Y. Exit: A, Y changed; X kept.
+StRoomSync:
+.a8
+.i8
+    lda f:BgPalStOn
+    beq @r
+    lda <zField82
+    cmp f:BgPalStStep
+    bne @new
+    lda <zField83
+    cmp f:BgPalStEnt
+    beq @r
+@new:
+    phx
+    jsr ColourRoomEnter
+    plx
+    lda <zField82
+    sta f:BgPalStStep
+    lda <zField83
+    sta f:BgPalStEnt
+@r:
     rts
 
 ; WHAT IT DOES: Chooses the stage's data and puts the data bank on it. Entry: the caller has done PHB. Exit: C clear: DB the data's bank; C set: the stage has no data
@@ -1357,6 +1461,7 @@ StEnter:
 .a8
 .i8
     jsr StSelect
+    jsr StRoomSync
     lda f:BgPalStOn
     beq @none
     lda f:BgPalStData+2         ; the bank of the K1Low pointer: the five tables are one unit

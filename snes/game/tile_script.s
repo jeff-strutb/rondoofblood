@@ -1,114 +1,16 @@
-; asm/rondo/system/tile_script.s converted for the SA-1: the tile script interpreter's decisions. The routines that write the video
-; chip's VRAM (RunTileScript, WriteTile, SetVramFromScript, NextVramLine) are hardware and stay CALLs/JUMPs (snes/game/hw/tile_script.txt).
+; asm/rondo/system/tile_script.s for the SA-1: DrawTileScript draws the room's own build-time script (rooms.s RoomRunScript); the original's interpreter
+; (attribute ops, ascending/descending writes, RunTileScript, WriteTile) is not in the port.
 ; Conventions: snes/game/player_input.s head; snes/game/huc.inc.
 
 .p816
 .include "state.inc"
 .include "huc.inc"
 
-.export TileOpAttributeHigh, TileOpAttributeLow, TileScriptReturn, TileOpAlternateUp, TileOpAlternateDown
-.export DrawTileScript, WriteTileAscending, WriteTileDescending, AdvanceTileScript, OverlayTileScriptsCellSet
+.export DrawTileScript, OverlayTileScriptsCellSet
 
 .segment "CODE"
 .a8
 .i8
-
-; @original TileOpAttributeHigh 6A:6405
-; WHAT IT DOES: Script ops $C0-$CF: sets the high nibble of the tile attribute, the
-; palette.
-; HOW: The op's low nibble shifted up, ORed with the attribute's low nibble. Then on
-; into RunTileScript.
-; Entry: A op. Exit: back to the loop, with Y the shifted nibble.
-TileOpAttributeHigh:
-.a8
-.i8
-    asl a
-    asl a
-    asl a
-    asl a
-    tay
-    lda <zTemp04
-    and #$0F
-TileOpAttributeHigh_at0:
-    sta <zTemp04
-    tya
-    ora <zTemp04
-    sta <zTemp04
-TileOpAttributeHigh_to_RunTileScript:
-    JUMP RunTileScript
-
-; @original TileOpAttributeLow 6A:6417
-; WHAT IT DOES: Script ops $D0-$FD not otherwise taken: sets the low nibble of the
-; tile attribute, the high bits of the tile number.
-; HOW: The op's low nibble ORed with the attribute's high nibble. Then on into
-; RunTileScript.
-; Entry: A op. Exit: back to the loop, with Y the nibble.
-TileOpAttributeLow:
-.a8
-.i8
-    and #$0F
-    tay
-    lda <zTemp04
-    and #$F0
-    bra TileOpAttributeHigh_at0
-
-; @original TileScriptReturn 6A:6420
-; WHAT IT DOES: Ends a tile script: op $FF.
-; HOW: Returns.
-; Entry: nothing. Exit: everything kept.
-TileScriptReturn:
-.a8
-.i8
-    rts
-
-; @original TileOpAlternateUp 6A:6421
-; WHAT IT DOES: Script ops $40-$5F: a run of tiles alternating up and back, for a
-; two-tile pattern.
-; HOW: Next byte the first tile; WriteTileAscending, WriteTileDescending in turn. Then on
-; into RunTileScript.
-; @db caller
-; Entry: A op. Exit: back to the loop, with Y 0.
-TileOpAlternateUp:
-.a8
-.i8
-    and #$1F
-    tay
-    lda (<zTemp02)
-    jsr AdvanceTileScript
-TileOpAlternateUp_at0:
-    jsr WriteTileAscending
-    dey
-    beq TileOpAlternateUp_to_RunTileScript
-    jsr WriteTileDescending
-    dey
-    bne TileOpAlternateUp_at0
-    bra TileOpAlternateUp_to_RunTileScript
-TileOpAlternateUp_to_RunTileScript:
-    JUMP RunTileScript
-
-; @original TileOpAlternateDown 6A:6437
-; WHAT IT DOES: Script ops $60-$7F: a run of tiles alternating down and back.
-; HOW: Next byte the first tile; WriteTileDescending, WriteTileAscending in turn. Then
-; on into RunTileScript.
-; @db caller
-; Entry: A op. Exit: back to the loop, with Y 0.
-TileOpAlternateDown:
-.a8
-.i8
-    and #$1F
-    tay
-    lda (<zTemp02)
-    jsr AdvanceTileScript
-TileOpAlternateDown_at0:
-    jsr WriteTileDescending
-    dey
-    beq TileOpAlternateDown_to_RunTileScript
-    jsr WriteTileAscending
-    dey
-    bne TileOpAlternateDown_at0
-    bra TileOpAlternateDown_to_RunTileScript
-TileOpAlternateDown_to_RunTileScript:
-    JUMP RunTileScript
 
 ; @original DrawTileScript 6A:644D
 ; WHAT IT DOES: Draws one of the stage's tile scripts: a group and an item within it.
@@ -124,42 +26,6 @@ DrawTileScript:
 .a8
 .i8
     JUMP RoomRunScript
-
-; @original WriteTileAscending 6A:6509
-; WHAT IT DOES: Writes a tile and gives the next one up.
-; HOW: WriteTile, then adds one.
-; Entry: A tile. Exit: A plus one, N and Z from it. X, Y, C, V kept.
-WriteTileAscending:
-.a8
-.i8
-    CALL WriteTile
-    inc a
-    rts
-
-; @original WriteTileDescending 6A:650E
-; WHAT IT DOES: Writes a tile and gives the next one down.
-; HOW: WriteTile, then subtracts one.
-; Entry: A tile. Exit: A minus one, N and Z from it. X, Y, C, V kept.
-WriteTileDescending:
-.a8
-.i8
-    CALL WriteTile
-    dec a
-    rts
-
-; @original AdvanceTileScript 6A:6550
-; WHAT IT DOES: Moves the script pointer on one byte.
-; HOW: A 16-bit increment in zero page.
-; Entry: zTemp02-03 pointer. Exit: N and Z from the last byte stepped. A, X, Y, C,
-; V kept.
-AdvanceTileScript:
-.a8
-.i8
-    inc <zTemp02
-    bne AdvanceTileScript_at0
-    inc <zTemp03
-AdvanceTileScript_at0:
-    rts
 
 ; Not a routine of the original: the load of a stage's program at bank $6B set the word at $8014 (OverlayTileScripts) to the program's table of tile script groups.
 ; WHAT IT DOES: Sets OverlayTileScripts to the native address of the table of the stage scene that has just been loaded, and OverlayTileScriptsBank to this file's bank

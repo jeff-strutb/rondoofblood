@@ -80,7 +80,9 @@ Nmi:
     sta f:EngHalt
 .endif
 @idle:
-    jsr ApplyDisplay
+    lda f:EngDisplayWant
+    bpl @tail                   ; no forced-blank request: the screen stays as the last finished frame left it. A display-on asked for by the frame
+    jsr ApplyDisplay            ; still being built waits for that frame's own blank (its queues, sized for a forced blank, go first; INIDISP last)
     bra @tail
 @frame:
     lda #$00

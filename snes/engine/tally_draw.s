@@ -1,16 +1,23 @@
 ; tally_draw: the stage-clear tally board's drawing halves (snes/engine/tally_NOTES.txt).
-; The board is SPRITE pattern memory, not the background: TallyBoard clears video words $5000 (14 cells of $40 words), $5400 (12) and $5D80 (10) and the reveal writes
-; into them, and the board's pieces are the sprite objects of spawn rows 5 to 7 (nothing in any stage's tile blocks names a tile there). A sprite pattern cell is 64 words:
-; plane p (0-3) = words 16 p ... 16 p + 15, one word a pixel row, the HIGH byte the row's left 8 dots, the LOW byte its right 8. The reveal draws one plane (the shade, 0-3)
-; of a cell at a time, so a cell's colour index builds up over four steps. The native cells are obj2_dyn.s's dynamic sprite cells: ObjVramReadWord / ObjVramWriteWord
-; take the original's own word address in zBiosCl-Ch; the pictures are the tables of tools/snes/engine/tally_build.py (the same in every overlay that holds the tally).
+; The board is SPRITE cells, not the background: 36 cells (board cell 0-13, 14-25, 26-35: the three runs of the original's pattern memory), drawn into by the reveal. A board
+; cell is named by its number 0-35 and by the key TcKey gives (the sprite directory's index of that cell); no PC Engine word address exists here: the game says which board cell
+; (0-35), which plane (the shade) and which rows, and the bytes go to the SNES cell's own byte offsets (TcOff, made below from the cell layout: the top two 8 x 8 tiles then
+; the bottom two, two bitplane bytes a row; a plane's row is a left byte and, 32 on, a right byte). The cell is bound by obj2 (Obj2DynBind) and marked dirty for the sprite pass.
+; The pictures are the tables of tools/snes/engine/tally_build.py (the same in every overlay that holds the tally).
+; A small glyph is 8 bytes (one 8 x 8 picture), a big glyph 32 (16 left bytes, then 16 right bytes).
 ; SA-1 code, snes/game/CONVENTIONS.md section 3 (entry D = $3000, DB = this file's bank, M = X = 1, `CALL Name`; exit M = X = 1).
 
 .p816
 .include "state.inc"
 .include "bg_map.inc"
+.include "obj_defs.inc"
 
-.export TallyCell12CF, TallyRevealDraw12CF, TallyCellWrite3CD, TallyCellWrite031F, TallyRevealWrite3CD, TallyRevealWrite031F, TallyClearCells
+.export TallyCell12CF, TallyRevealDraw12CF, ClearVramBlocks12CF, StageClearWords152D, StageClearWords3CD, TallyClearCells
+.export TcBind, TcBindKey, TcClearKeys, TcOff
+
+.import Obj2DynBind, Obj2MarkDirty
+
+V = BGM_VARS
 
 .segment "CODE"
 .a8
@@ -18,64 +25,86 @@
 
 .include "tally_draw_data.inc"
 
-; The word address of the cell's rows is held in zBiosCl-Ch while the obj2 pixel routines run (their own address register); the routines here keep it as it was.
+; The sprite directory's key of each board cell: cells $140-$14D, $150-$15B, $176-$17F.
+TcKey:
+.repeat 14, I
+    .word $140 + I
+.endrepeat
+.repeat 12, I
+    .word $150 + I
+.endrepeat
+.repeat 10, I
+    .word $176 + I
+.endrepeat
 
-; WHAT IT DOES: The 8 rows of one small glyph into one byte of one plane's rows 8-15 of a sprite cell: row y's word at zBiosCl-Ch + y keeps the byte the cell does not fill
-; (zTemp01 bit 0 clear: the glyph is the HIGH byte, the left 8 dots; set: the LOW byte, the right 8) and takes glyph byte y in the other.
-; Entry: zBiosCl-Ch the first word's address, zTemp10-11 the glyph's 8 bytes (this file's bank), zTemp01 bit 0 the half. Exit: Y 8, Z and C set; zBiosCl-Ch as it was.
-TallyCellRows:
-.a8
-.i8
-    ldy #$00
-@row:
-    CALL ObjVramReadWord                        ; A the word's low byte, X its high byte; the address stays
-    pha
-    lda <zTemp01
+; The byte of the cell's left tile for plane P row R (index P * 16 + R); the right tile's byte is 32 on.
+TcOff:
+.repeat 4, P
+    .repeat 16, R
+        .byte ((R & 8) * 8) + ((R & 7) * 2) + (P & 1) + ((P & 2) * 8)
+    .endrepeat
+.endrepeat
+
+; (TcBindKey: the same with A the sprite directory's key itself, for the banner's cells.)
+; WHAT IT DOES: Binds the board cell A (0-35) to a dynamic cell (a blank one when the cell has none and OV_DNEW says so).
+; Entry: M16 X16, A the board cell, OV_DNEW 1 (a cell that is changed in part) or 2 (a cell that is written whole). Exit: C clear: X the dynamic cell's byte in OBJDYN (d * 128),
+; the cell is marked dirty; C set: no cell. The direct page bytes $00-$05 are changed (the caller keeps them).
+TcBind:
+.a16
+.i16
+    asl a
+    tax
+    lda f:TcKey,x
+TcBindKey:
+.a16
+.i16
+    CALL Obj2DynBind
+    bcs @none
+    lda f:OV_D2
+    xba
     lsr a
-    bcs @right
-    lda (<zTemp10),y                            ; the left 8 dots: the high byte
     tax
-    pla                                         ; the low byte as it was
-    bra @put
-@right:
-    pla
-    lda (<zTemp10),y                            ; the right 8 dots: the low byte (X the word's high byte, kept)
-@put:
-    CALL ObjVramWriteWord                       ; A low, X high; the address steps on one
-    iny
-    cpy #$08
-    bne @row
+    CALL Obj2MarkDirty
+    clc
+    rts
+@none:
+    sec
     rts
 
-; WHAT IT DOES: The 16 words of one big glyph (32 bytes at zTemp10-11: 16 high bytes, then 16 low bytes) to the 16 words at zBiosCl-Ch (one plane of a cell).
-; Entry: zBiosCl-Ch the plane's first word, zTemp10-11 the glyph (this file's bank). Exit: Y 16, Z and C set; zBiosCl-Ch $10 on (as the video chip's address was).
-TallyRevealWords:
+; WHAT IT DOES FOR THE GAME: keeps zTemp00-05 and the mode word around a routine that binds a cell.
+.macro TC_SAVE
+    rep #$30
+.a16
+.i16
+    lda <zTemp00
+    pha
+    lda <zTemp02
+    pha
+    lda <zTemp04
+    pha
+.endmacro
+.macro TC_RESTORE
+    rep #$30
+.a16
+.i16
+    lda #0
+    sta f:OV_DNEW
+    pla
+    sta <zTemp04
+    pla
+    sta <zTemp02
+    pla
+    sta <zTemp00
+    sep #$30
 .a8
 .i8
-    ldy #$00
-@w:
-    lda (<zTemp10),y                            ; the high byte: the left 8 dots
-    tax
-    phy
-    tya
-    clc
-    adc #$10
-    tay
-    lda (<zTemp10),y                            ; the low byte
-    ply
-    CALL ObjVramWriteWord
-    iny
-    cpy #$10
-    bne @w
-    rts
+.endmacro
 
-; @original TallyCell12CF 6B:948E (and TallyCell3CD 03CF:22A, TallyCell031F 031F:41B, TallyCell152D: the other copies' code is the same; only 12CF's is ever loaded)
+; @original TallyCell12CF 6B:948E (and TallyCell3CD 03CF:22A, TallyCell031F 031F:41B, TallyCell152D: the other copies jump here)
 ; WHAT IT DOES: Draws one board cell from index $0A up: A the cell's index, zTemp00 its value (the top two bits the shade, the low six the glyph + 1). The cell's place gives the
-; sprite cell (rows of eight cells from $5000), and which byte it fills (the left 8 dots or the right); the 8 bytes of its glyph go into rows 8-15 of plane `shade` of the cell
-; (video words $5008 + shade 16 + place), the other byte of each word written back as it was.
-; HOW: the original's shifts of the cell number into zTemp01-02 and the word address; the loop of eight reads and writes is TallyCellRows (obj2's dynamic cell).
-; Entry: A the cell's index ($0A-$3D), zTemp00 the cell's value. Exit: Y 8, Z set, C set; zTemp01-02 and zTemp10-11 changed (zTemp08-09 as the original leaves them are
-; not kept: nothing reads them).
+; board cell and which of its two bytes it fills (the left 8 dots or the right); the 8 bytes of its glyph go into rows 8-15 of plane `shade` of that board cell.
+; HOW: the original's shifts of the index into a place number u (bit 0 the byte, bits 1-2 the cell of four, bits 3-5 the group of four cells); board cell = (u >> 3) * 4 + (u >> 1 & 3).
+; Entry: A the cell's index ($0A-$3D), zTemp00 the cell's value. Exit: Y 8, Z set, C set; zTemp01-03 and zTemp10-11 changed.
 TallyCell12CF:
 .a8
 .i8
@@ -95,41 +124,43 @@ TallyCell12CF:
     lda <zTemp01
     and #$03
     ora <zTemp02
-    sta <zTemp01                                ; u: bit 0 the byte, bits 1-2 the cell of four, bits 3-5 the group of four cells
-    ; the word address: $5008 + shade 16 + (u >> 3) $100 + (u & 6) << 5
-    lda <zBiosCl
-    pha
-    lda <zBiosCh
-    pha
+    sta <zTemp01                                ; u
+    lsr a
+    lsr a
+    lsr a
+    asl a
+    asl a
+    sta <zTemp02
+    lda <zTemp01
+    lsr a
+    and #$03
+    ora <zTemp02
+    sta <zTemp02                                ; the board cell
+    lda <zTemp01
+    and #$01
+    asl a
+    asl a
+    asl a
+    asl a
+    asl a
+    sta f:V+V_S4                                ; the byte: 0 left, 32 right
+    lda #$00
+    sta f:V+V_S4+1
+    lda <zTemp00
+    and #$C0
+    lsr a
+    lsr a
+    clc
+    adc #$08                                    ; plane * 16 + row 8
+    sta f:V+V_S2
+    lda #$00
+    sta f:V+V_S2+1
+    lda <zTemp02
+    sta f:V+V_S0
+    lda #$00
+    sta f:V+V_S0+1
     rep #$20
 .a16
-    lda <zTemp01
-    and #$00FF
-    pha
-    lsr a
-    lsr a
-    lsr a
-    xba                                         ; (u >> 3) $100
-    sta <zBiosCl
-    pla
-    and #$0006
-    asl a
-    asl a
-    asl a
-    asl a
-    asl a
-    clc
-    adc <zBiosCl
-    adc #$5008
-    sta <zBiosCl
-    lda <zTemp00
-    and #$00C0                                  ; the shade: value bits 6-7
-    lsr a
-    lsr a
-    clc
-    adc <zBiosCl
-    sta <zBiosCl
-    ; the glyph: (value - 1) & $3F, 8 bytes each, in TallyGlyphSmall
     lda <zTemp00
     dec a
     and #$003F
@@ -138,22 +169,56 @@ TallyCell12CF:
     asl a
     clc
     adc #.loword(TallyGlyphSmall)
-    sta <zTemp10
+    sta <zTemp10                                ; the glyph's 8 bytes
     sep #$20
 .a8
-    jsr TallyCellRows
-    pla
-    sta <zBiosCh
-    pla
-    sta <zBiosCl
+    TC_SAVE
+    lda #1
+    sta f:OV_DNEW
+    lda f:V+V_S0
+    jsr TcBind
+    bcs @skip
+    txa
+    sta f:V+V_S3
+    ldy #$0000
+@row:
+    rep #$20
+.a16
+    tya
+    clc
+    adc f:V+V_S2
+    tax
+    sep #$20
+.a8
+    lda f:TcOff,x
+    clc
+    adc f:V+V_S4
+    sta f:V+V_S5
+    lda #$00
+    sta f:V+V_S5+1
+    rep #$20
+.a16
+    lda f:V+V_S3
+    clc
+    adc f:V+V_S5
+    tax
+    sep #$20
+.a8
+    lda (<zTemp10),y
+    sta f:OBJDYN,x
+    iny
+    cpy #$0008
+    bne @row
+@skip:
+    TC_RESTORE
     ldy #$08
     cpy #$08
     rts
 
 ; @original TallyRevealDraw12CF (the drawing half the converter split off TallyReveal12CF 6B:9403; TallyReveal3CD 03CF:19D has the same half)
-; WHAT IT DOES: Draws the board cell X (zTemp00 its value before the shade step): a cell of the first ten columns as the whole 16-word glyph, a plane of the cell at sprite cell
-; $5D80 + 64 X, the plane the shade picks (words $5D80 + 64 X + 16 shade); the others (index $0A and up) by TallyCell12CF.
-; HOW: the original's dispatch on X & $3F; the glyph's 32 bytes are TallyGlyphBig + 32 ((value - 1) & $3F); the 16 writes are TallyRevealWords (obj2's dynamic cell).
+; WHAT IT DOES: Draws the board cell X (zTemp00 its value before the shade step): a cell of the first ten columns as the whole 16-row glyph, a plane of board cell 26 + X, the
+; plane the shade picks; the others (index $0A and up) by TallyCell12CF.
+; HOW: the glyph's 32 bytes are TallyGlyphBig + 32 ((value - 1) & $3F): 16 left bytes, then 16 right bytes, one a row of the plane.
 ; Entry: X the cell ($00-$3D), zTemp00 the value. Exit: as TallyCell12CF for a cell from $0A; else Y 16, Z and C set.
 TallyRevealDraw12CF:
 .a8
@@ -164,30 +229,20 @@ TallyRevealDraw12CF:
     bcc @glyph
     jmp TallyCell12CF
 @glyph:
-    lda <zBiosCl
-    pha
-    lda <zBiosCh
-    pha
+    clc
+    adc #26                                     ; the board cell
+    sta f:V+V_S0
+    lda #$00
+    sta f:V+V_S0+1
+    lda <zTemp00
+    and #$C0
+    lsr a
+    lsr a
+    sta f:V+V_S2                                ; plane * 16
+    lda #$00
+    sta f:V+V_S2+1
     rep #$20
 .a16
-    txa
-    and #$003F
-    asl a
-    asl a
-    asl a
-    asl a
-    asl a
-    asl a                                       ; 64 X
-    clc
-    adc #$5D80
-    sta <zBiosCl
-    lda <zTemp00
-    and #$00C0
-    lsr a
-    lsr a
-    clc
-    adc <zBiosCl
-    sta <zBiosCl                                ; + 16 shade
     lda <zTemp00
     dec a
     and #$003F
@@ -195,110 +250,149 @@ TallyRevealDraw12CF:
     asl a
     asl a
     asl a
-    asl a                                       ; 32 g
+    asl a
     clc
     adc #.loword(TallyGlyphBig)
     sta <zTemp10
     sep #$20
 .a8
-    jsr TallyRevealWords
-    pla
-    sta <zBiosCh
-    pla
-    sta <zBiosCl
+    TC_SAVE
+    lda #1
+    sta f:OV_DNEW
+    lda f:V+V_S0
+    jsr TcBind
+    bcs @skip
+    txa
+    sta f:V+V_S3
+    ldy #$0000
+@w:
+    rep #$20
+.a16
+    tya
+    clc
+    adc f:V+V_S2
+    tax
+    sep #$20
+.a8
+    lda f:TcOff,x
+    sta f:V+V_S5
+    lda #$00
+    sta f:V+V_S5+1
+    rep #$20
+.a16
+    lda f:V+V_S3
+    clc
+    adc f:V+V_S5
+    tax
+    sep #$20
+.a8
+    lda (<zTemp10),y                            ; the left byte
+    sta f:OBJDYN,x
+    phy
+    tya
+    clc
+    adc #$10
+    tay
+    lda (<zTemp10),y                            ; the right byte
+    ply
+    sta f:OBJDYN+32,x
+    iny
+    cpy #$0010
+    bne @w
+@skip:
+    TC_RESTORE
     ldy #$10
     cpy #$10
     rts
 
-; ---- the other copies' halves: the tally of the programs that no read of the game loads (3CD's six copies, 031F's three): the same drawing from the cursor and the pointer the
-; ---- converted code hands over, kept so that a name the converted files call exists and does what the original's half does.
-; @original TallyCellWrite3CD (split off TallyCell3CD 03CF:22A; TallyCellWrite031F the 031F copy's)
-; WHAT IT DOES: The cell's 8 glyph rows into the byte of the word the video chip is pointed at (SetVramAddresses3CD: the write cursor of bg_map), the other byte written
-; back as it was; zTemp01 bit 0 picks the byte.
-; Entry: the cursor at the first word, zTemp10-11 the original's glyph address ($BF54 + 8 g), zTemp01. Exit: as TallyCellRows.
-TallyCellWrite3CD:
-TallyCellWrite031F:
-    lda <zBiosCl
-    pha
-    lda <zBiosCh
-    pha
-    rep #$20
-.a16
-    lda f:BGM_VARS+V_WR
-    sta <zBiosCl
-    lda <zTemp10
-    sec
-    sbc #$BF54
-    and #$01FF
-    clc
-    adc #.loword(TallyGlyphSmall)
-    sta <zTemp10
-    sep #$20
-.a8
-    jsr TallyCellRows
-    pla
-    sta <zBiosCh
-    pla
-    sta <zBiosCl
-    rts
-
-; @original TallyRevealWrite3CD (split off TallyReveal3CD 03CF:19D; TallyRevealWrite031F the 031F copy's)
-; WHAT IT DOES: 16 words of the glyph at zTemp10-11 into video memory at the address in X (low) and Y (high).
-; Entry: X, Y the address, zTemp10-11 the original's glyph address ($C034 + 32 g). Exit: Y 16, Z and C set.
-TallyRevealWrite3CD:
-TallyRevealWrite031F:
-    lda <zBiosCl
-    pha
-    lda <zBiosCh
-    pha
-    txa
-    sta <zBiosCl
-    tya
-    sta <zBiosCh
-    rep #$20
-.a16
-    lda <zTemp10
-    sec
-    sbc #$C034
-    and #$07FF
-    clc
-    adc #.loword(TallyGlyphBig)
-    sta <zTemp10
-    sep #$20
-.a8
-    jsr TallyRevealWords
-    pla
-    sta <zBiosCh
-    pla
-    sta <zBiosCl
-    rts
-
-; @original (the pattern half of ClearVramBlocks12CF 12CF:671 / StageClearWords3CD 03CF:3F2 / StageClearWords152D 152F:3F7: bg_map_core.s keeps their map half)
-; WHAT IT DOES: A blocks of $40 video words zero from the address in X (low) and Y (high), the addresses that are sprite pattern cells ($2000 and up: the board's $5000,
-; $5400, $5D80 and the tens digits' $5440, $5540): each block is one dynamic cell made blank.
-; Entry: A the blocks, X, Y the address. Exit: A, X, Y kept.
+; @original ClearVramBlocks12CF 12CF:671 (StageClearWords152D 152F:3F7 and StageClearWords3CD 03CF:3F2 are its copies)
+; WHAT IT DOES: Clears A board cells from board cell X (0-35): each is one dynamic cell made blank. (The original's pattern address of the first cell was in X, Y; the board
+; is 36 cells: the callers name the cell, 0 / 14 / 26 the runs' first cells, 15 and 19 the tens digits' cells.)
+; Entry: A the number of cells, X the first board cell. Exit: A, X, Y kept.
+ClearVramBlocks12CF:
+StageClearWords152D:
+StageClearWords3CD:
 TallyClearCells:
-.a8
-.i8
     phx
     phy
     pha
-    rep #$20
-.a16
-    lda <zBiosCl
-    pha
-    sep #$20
-.a8
-    stx <zBiosCl
-    sty <zBiosCh
-    lda $03,s                                   ; the blocks
-    CALL ObjVramClearCells
-    rep #$20
-.a16
+    sta f:V+V_S2                                ; the count (low byte; the high byte is cleared below)
+    lda #$00
+    sta f:V+V_S2+1
+    txa
+    sta f:V+V_S0
+    lda #$00
+    sta f:V+V_S0+1
+    TC_SAVE
+@c:
+    lda #2
+    sta f:OV_DNEW
+    lda f:V+V_S0
+    jsr TcBind
+    bcs @next
+    lda #0
+    ldy #0
+@z:
+    sta f:OBJDYN,x
+    inx
+    inx
+    iny
+    iny
+    cpy #128
+    bcc @z
+@next:
+    lda f:V+V_S0
+    inc a
+    sta f:V+V_S0
+    lda f:V+V_S2
+    dec a
+    sta f:V+V_S2
+    bne @c
+    TC_RESTORE
     pla
-    sta <zBiosCl
-    sep #$20
-.a8
+    ply
+    plx
+    rts
+
+; WHAT IT DOES: Blanks A sprite cells whose keys run from X (a key below $100: the banner's cells $30-$3F), each a blank dynamic cell.
+; Entry: M8 X8, A the number of cells, X the first key. Exit: A, X, Y kept.
+TcClearKeys:
+    phx
+    phy
+    pha
+    sta f:V+V_S2
+    lda #$00
+    sta f:V+V_S2+1
+    txa
+    sta f:V+V_S0
+    lda #$00
+    sta f:V+V_S0+1
+    TC_SAVE
+@c:
+    lda #2
+    sta f:OV_DNEW
+    lda f:V+V_S0
+    jsr TcBindKey
+    bcs @next
+    lda #0
+    ldy #0
+@z:
+    sta f:OBJDYN,x
+    inx
+    inx
+    iny
+    iny
+    cpy #128
+    bcc @z
+@next:
+    lda f:V+V_S0
+    inc a
+    sta f:V+V_S0
+    lda f:V+V_S2
+    dec a
+    sta f:V+V_S2
+    bne @c
+    TC_RESTORE
     pla
     ply
     plx

@@ -7,7 +7,7 @@
 
 .export StageTerrainRead, StageVecTerrainTileRead, TileReadVector0EBD
 .export StageVec8000_050D, StageVec800C_050D, StageVec800F_050D, StageVec8006_071D, StageVec800C_071D, StageVec800F_071D
-.export SceneVec8006_0111, StageLoadVec800C_00C1, JumpToFollowPathAndShow
+.export StageLoadVec800C_00C1, JumpToFollowPathAndShow
 .import StageModeStep026D
 
 .segment "CODE"
@@ -70,15 +70,6 @@ StageVec800F_071D:
 .a8
 .i8
     JUMP ProbeBoxesFlagged0720
-
-; @original SceneVec8006_0111 6C:8006
-; WHAT IT DOES: Goes to the scene overlay's call at $8169.
-; HOW: One jump.
-; Entry, exit: as the routine at $8169.
-SceneVec8006_0111:
-.a8
-.i8
-    JUMP VramListRun0111
 
 ; @original StageLoadVec800C_00C1 6B:800C
 ; WHAT IT DOES: Goes to the stage-load overlay's code at $91E2.

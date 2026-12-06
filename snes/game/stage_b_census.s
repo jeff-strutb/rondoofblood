@@ -72,13 +72,13 @@ fill:
 .export StageBossWalkOut152D, StageClearedLastWalk152D, StageClearedCount152D, StageClearedWalkOff152D, StageDeathByStep152D, StageDeathLeapStart152D
 .export StageDeathFall152D, StagePauseCdThenStock152D, StageStockCheck152D, StageWaitThenStepTwo152D, EnterStageState152D, StageSubModeOpening152D
 .export StageLoadRowMap152D, StageRouteSetUpA152D, StageRouteSetUpB152D, StageResetScroll152D, StageLoadScreen152D, StageLevelStart152D
-.export DoorHandler152D, DoorHandlerB152D, StageHudStart152D, StageHudStep152D, StageHudSound152D, StageHealthBarAddress152D
-.export StageBossBarReset152D, StageBossBar152D, StageBossBarStep152D, StageBossBarAddress152D, StageBossBarFlash152D, StageDigitAddress152D
+.export DoorHandler152D, DoorHandlerB152D, StageHudStart152D, StageHudStep152D, StageHudSound152D
+.export StageBossBarReset152D, StageBossBar152D, StageBossBarStep152D, StageBossBarFlash152D
 .export StagePausedSelect152D, StagePausedFrame152D, StageOpeningStart152D, StageOpeningStep152D, StageOpeningFade152D, StageDrawStock152D
 .export StageDrawScoreAdd152D, StageDrawScore152D, StageDrawNumber152D, ClearBitRowsFour152D, ContinueStep152D, ContinueReveal152D
 .export ContinueDeadFade152D, ContinueMenuStart152D, ContinueMenu152D, ContinueBlink152D, StageSubModeTally152D, TallyStart152D
 .export TallyNext152D, TallyBoard152D, TallyDigits152D, TallyPause152D, TallyCount152D, TallyWaitPress152D
-.export TallyStockBonus152D, TallyEnd152D, TallyWait152D, TallyDigitCell152D, StageSplitTens152D, StageDrawPiece152D
+.export TallyStockBonus152D, TallyEnd152D, TallyWait152D, TallyDigitCell152D, TallyHealth152D, TallyHearts152D, TallyCell152D, StageSplitTens152D, StageDrawPiece152D
 .export StageObjectHits152D, StageHitTimer152D, StageHitNext152D, StagePlaceHitBoxes152D, StagePlaceHitBox152D, StageHitEvent152D
 .export StageHitHandler152D, HitKindSpawn152D, HitKindFacing152D, HitKindState152D, HitKindSide152D, StageProbePoints152D
 .export StageProbeAgain152D, GateObjectStep152D, GateStart152D, GateWaitPlayer152D, GateWaitStep152D, GateOpen152D
@@ -1670,10 +1670,8 @@ StageHudStep152D:
     cmp <zField99
     beq StageHudStep152D_at0
     bcs StageHudStep152D_at1
-    jsr StageHealthBarAddress152D
-    ldx #$FF
-    ldy #$F0
-    CALL AndVramDataAt942A
+    lda <zField99                    ; the health bar's level, cleared in its sprite cell (SprHealthClear, snes/native/sprites.s)
+    CALL SprHealthClear
     dec <zField99
     bra StageHudStep152D_at6
 StageHudStep152D_at1:
@@ -1684,10 +1682,8 @@ StageHudStep152D_at1:
     SMB_KEEP 6, <zField8E
 StageHudStep152D_at2:
     inc <zField99
-    jsr StageHealthBarAddress152D
-    ldx #$00
-    ldy #$0F
-    CALL OrVramDataAt9439
+    lda <zField99                    ; the health bar's level, lit in its sprite cell (SprHealthSet, snes/native/sprites.s)
+    CALL SprHealthSet
     bra StageHudStep152D_at3
 StageHudStep152D_at0:
     SMB_KEEP 5, <zField8E
@@ -1733,46 +1729,6 @@ StageHudSound152D:
     lda StageItemGlowColours152D,x
     ldx #$01
     JUMP VecStartScriptSlotKind4
-
-
-; @original StageHealthBarAddress152D 6B:8899
-; WHAT IT DOES: Points the VDC at the health bar's piece for the shown health zField99 ($5E less it, in the rows from
-; $6500), unless zField99 is 0.
-; HOW: A subtract, nibbles and shifts into zTemp00-01, an add; SetVramAddresses152D with the address in X and
-; Y. 16-bit: zTemp00 handled as words (rep/sep around the run). Flags: none read after the run differ.
-; Entry: nothing. Exit, zField99 0: A 0, N and Z from it. Else: A 2, N and Z clear; X and Y the address, C from the
-; add, V from it. Clobbers zTemp00-01.
-StageHealthBarAddress152D:
-.a8
-.i8
-    lda <zField99
-    beq StageHealthBarAddress152D_at0
-    lda #$5E
-    sec
-    sbc <zField99
-    rep #$20
-.a16
-    and #$00FF
-    pha
-    and #$000F
-    clc
-    adc #$6500
-    sta <zTemp00                ; $6500 plus the low nibble
-    pla
-    and #$00F0
-    asl a
-    asl a
-    asl a                       ; the high nibble times 8
-    clc
-    adc <zTemp00                ; the address: one 16-bit sum
-    sep #$20
-.a8
-    tax
-    xba
-    tay
-    CALL SetVramAddresses152D
-StageHealthBarAddress152D_at0:
-    rts
 
 
 ; @original StageBossBarReset152D 6B:88C2
@@ -1825,10 +1781,8 @@ StageBossBarStep152D_at0:
     cmp BossBarLength
     beq StageBossBarStep152D_at2
     bcs StageBossBarStep152D_at3
-    jsr StageBossBarAddress152D
-    ldx #$0F
-    ldy #$FF
-    CALL AndVramDataAt942A
+    lda BossBarLength                    ; the boss gauge's level, cleared in its sprite cell (SprGaugeClear, snes/native/sprites.s)
+    CALL SprGaugeClear
     dec BossBarLength
     rts
 StageBossBarStep152D_at1:
@@ -1843,63 +1797,14 @@ StageBossBarStep152D_at1:
     rts
 StageBossBarStep152D_at3:
     inc BossBarLength
-    jsr StageBossBarAddress152D
-    ldx #$F0
-    ldy #$00
-    CALL OrVramDataAt9439
+    lda BossBarLength                    ; the boss gauge's level, lit in its sprite cell (SprGaugeSet, snes/native/sprites.s)
+    CALL SprGaugeSet
 StageBossBarStep152D_at2:
     rts
 
 
-; @original StageBossBarAddress152D 6B:891C
-; WHAT IT DOES: Points the VDC at the boss's bar's piece for the length at $2745 ($5E less it, from $5D40, a page on
-; at $3F and more), unless the length is 0.
-; HOW: The page in zTemp08-09; a subtract, nibbles and shifts into zTemp00-01, adds; SetVramAddresses152D with the
-; address in X and Y. 16-bit: zTemp00, zTemp08 handled as words (rep/sep around the run). Flags: none read after the run differ.
-; Entry: nothing. Exit, length 0: A 0, N and Z from it. Else: A 2, N and Z clear; X and Y the address, C and V from the
-; last add. Clobbers zTemp00-01 and zTemp08-09.
-StageBossBarAddress152D:
-.a8
-.i8
-    lda BossBarLength
-    beq StageBossBarStep152D_at2
-    stz <zTemp08
-    stz <zTemp09
-    cmp #$3F
-    bcc StageBossBarAddress152D_at0
-    lda #$C0
-    sta <zTemp08
-    inc <zTemp09
-StageBossBarAddress152D_at0:
-    lda #$5E
-    sec
-    sbc BossBarLength
-    rep #$20
-.a16
-    and #$00FF
-    pha
-    and #$000F
-    clc
-    adc #$5D40
-    sta <zTemp00                ; $5D40 plus the low nibble
-    pla
-    and #$00F0
-    asl a
-    asl a
-    asl a                       ; the high nibble times 8
-    clc
-    adc <zTemp00
-    clc
-    adc <zTemp08                ; plus the base word zTemp08-09: the address, one 16-bit sum
-    sep #$20
-.a8
-    tax
-    xba
-    tay
-    CALL SetVramAddresses152D
 StageBossBarAddress152D_at1:
     rts
-
 
 ; @original StageBossBarFlash152D 6B:897D
 ; WHAT IT DOES: The boss's bar at its end: every other piece of the four (by the wave counter's bit 0, from the table
@@ -1915,13 +1820,9 @@ StageBossBarFlash152D:
     and #$01
     sta <zTemp01
 StageBossBarFlash152D_at0:
-    lda <zTemp01
-    asl a
-    tax
-    ldy StageBossBarPieces152D+1,x
-    lda StageBossBarPieces152D,x
-    tax
-    CALL StageBarErase152D
+    ldx <zTemp01
+    lda f:SprFlashSlot,x                        ; the piece's sprite slot (entry zTemp01)
+    CALL StageBarErase3CD                       ; the same erase (the mask row and the step OBJ_WORK_C+69 are the same bytes in both programs)
     inc <zTemp01
     inc <zTemp01
     lda <zTemp01
@@ -1942,22 +1843,6 @@ StageBossBarFlash152D_at0:
     stz OBJ_FRAME+53
     RMB_KEEP 2, <zField8E
     rts
-
-
-; @original StageDigitAddress152D 6B:8A69
-; WHAT IT DOES: Points the VDC at the display's place zTemp04 (its even pair) from the table of addresses at $8A78.
-; HOW: Two table reads; a jump to SetVramAddresses152D.
-; Entry: zTemp04 the place. Exit: A 2, N and Z clear; X and Y the address.
-StageDigitAddress152D:
-.a8
-.i8
-    lda <zTemp04
-    and #$FE
-    tax
-    lda StageDigitAddresses152D,x
-    ldy StageDigitAddresses152D+1,x
-    tax
-    JUMP SetVramAddresses152D
 
 
 ; @original StagePausedSelect152D 6B:8ACC
@@ -2238,34 +2123,25 @@ StageOpeningFade152D_at0:
     lsr a
     lsr a
     and #$0C
-    tax
-    rep #$20
-.a16
-    lda StageOpeningFadeGroups152D,x
-    sta <zTemp10
-    sep #$20
-.a8
-    rep #$20
-.a16
-    lda StageOpeningFadeGroups152D+2,x
-    sta <zTemp12
-    sep #$20
-.a8
-    xba
-StageOpeningFade152D_at2:
+    lsr a
+    lsr a
+    tax                             ; the row r (0-3) of the fade table
+    lda f:SprFadeCols,x
+    sta <zTemp12                    ; the row's columns
+    txa
+    asl a
+    asl a
+    asl a
+    sta <zTemp10                    ; r * 8: the index of its first slot in SprFadeSlotsRC
+@column:
     CALL VecNextRandom
-    CALL StageOpeningCopyRow152D
-    rep #$20
-.a16
-    lda <zProduct0
-    and #$00FF
-    clc
-    adc <zTemp10                ; the row pointer plus the byte: one 16-bit add
-    sta <zTemp10
-    sep #$20
-.a8
+    ldx <zTemp10
+    lda f:SprFadeSlotsRC,x          ; the column's sprite cell (snes/native/sprites.s tables), as stage_ending.s
+    ldx <SpritesLeft
+    CALL SprFadeCell
+    inc <zTemp10
     dec <zTemp12
-    bne StageOpeningFade152D_at2
+    bne @column
     rts
 
 
@@ -2598,16 +2474,13 @@ TallyBoard152D:
     lda #$18
     sta OBJ_FRAME+51
 TallyBoard152D_at0:
-    ldx #$00
-    ldy #$50
+    ldx #0                                     ; the board's first cell to clear
     lda #$0E
     CALL StageClearWords152D
-    ldx #$00
-    ldy #$54
+    ldx #14                                     ; the board's first cell to clear
     lda #$0C
     CALL StageClearWords152D
-    ldx #$80
-    ldy #$5D
+    ldx #26                                     ; the board's first cell to clear
     lda #$0A
     CALL StageClearWords152D
     CLX_KEEP
@@ -2826,6 +2699,52 @@ TallyDigitCell152D:
 TallyDigitCell152D_at0:
     rts
 
+
+; @original TallyHealth152D 6B:953B (as TallyHealth3CD)
+; WHAT IT DOES: Redraws the board's health: the digits put in, the units' cell $12 stepped; from 10 up the tens' cell $11 too, below it the tens' cell cleared.
+; Entry: nothing. Exit: as TallyDigitCell152D or ClearVramBlocks12CF.
+TallyHealth152D:
+.a8
+.i8
+    CALL MapStageBanks
+    jsr TallyDigits152D
+    ldx #$12
+    jsr TallyDigitCell152D
+    lda <zPlayerHealth
+    cmp #$0A
+    bcc TallyHealth152D_at0
+    ldx #$11
+    bra TallyDigitCell152D
+TallyHealth152D_at0:
+    ldx #15                                     ; the board's cell of the tens digit
+    lda #$01
+    JUMP ClearVramBlocks12CF
+
+; @original TallyHearts152D 6B:9373 (as TallyHearts3CD)
+; WHAT IT DOES: Redraws the board's hearts: the units' cell $22, from $10 up (BCD) the tens' cell $21, below it the tens' cell cleared.
+; Entry: nothing. Exit: as TallyDigitCell152D or ClearVramBlocks12CF.
+TallyHearts152D:
+.a8
+.i8
+    CALL MapStageBanks
+    jsr TallyDigits152D
+    ldx #$22
+    jsr TallyDigitCell152D
+    lda <zField94
+    cmp #$10
+    bcc TallyHearts152D_at0
+    ldx #$21
+    bra TallyDigitCell152D
+TallyHearts152D_at0:
+    ldx #19                                     ; the board's cell of the tens digit
+    lda #$01
+    JUMP ClearVramBlocks12CF
+
+; @original TallyCell152D 152F:41B (the other copies' routine: tally_draw.s)
+TallyCell152D:
+.a8
+.i8
+    JUMP TallyCell12CF
 
 ; @original StageSplitTens152D 6B:940A
 ; WHAT IT DOES: Splits A into its tens (X) and its units (A) by repeated subtracts of ten.
@@ -3540,12 +3459,6 @@ StageItemFrames152D:                    ; 6B:8878
     .byte $12
 StageItemGlowColours152D:                    ; 6B:8891
     .byte $13, $14, $15, $16, $17, $16, $15, $14
-StageBossBarPieces152D:                    ; 6B:8965
-    .byte $00, $5E, $40, $5E, $80, $5E, $C0, $5E
-    .byte $00, $5F, $40, $5F, $80, $5F, $C0, $5F
-StageDigitAddresses152D:                    ; 6B:8A78
-    .byte $48, $64, $08, $64, $48, $60, $08, $60
-    .byte $46, $65, $06, $65
 StagePausedItemOrder152D:                    ; 6B:8AC0
     .byte $02, $02, $02, $02, $03, $04, $05, $06
     .byte $07, $08, $06, $06
@@ -3561,9 +3474,6 @@ StageOpeningSpeeds152D:                    ; 6B:8C86
     .byte $1C, $04, $03, $02, $01, $00
 StageOpeningCounts152D:                    ; 6B:8C8C
     .byte $00, $10, $10, $10, $10, $20, $3F
-StageOpeningFadeGroups152D:                    ; 6B:8C93
-    .byte $00, $6C, $05, $40, $40, $6D, $01, $40
-    .byte $80, $6D, $05, $80, $C0, $6D, $05, $80
 ContinueChoiceMoves152D:                    ; 6B:90C8
     .byte $02, $00, $01, $02, $00
 ContinuePointerX152D:                    ; 6B:90CD

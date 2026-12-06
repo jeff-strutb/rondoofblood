@@ -691,8 +691,10 @@ ScDrawUnit:
     sta f:scMode                ; a big unit: the bulk queue, the screen off
     lda f:EngBlankAck
     beq :+
+    lda f:EngDisplayWant
+    bpl :+                      ; the blank applied is the last frame's: this frame already asked for the display, so queue 0 goes before the display-on
     lda #$01
-    sta f:scMode                ; the screen is off already
+    sta f:scMode                ; the screen is off, and stays off (a forced blank requested this frame)
 :   lda f:scUSet
     cmp #$FF
     beq @screen                 ; no set (a list that names no tiles)

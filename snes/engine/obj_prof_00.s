@@ -166,13 +166,13 @@ ObjLists_0:
 ObjPinLoad_0:                                  ; count, then (VRAM word address, far address, bytes)
     .byte 3
     .word $5000
-    .faraddr ObjCell_57 + 19200
+    .faraddr ObjCell_72 + 512
     .word 8192
     .word $6000
-    .faraddr ObjCell_58 + 0
+    .faraddr ObjCell_72 + 8704
     .word 8192
     .word $7000
-    .faraddr ObjCell_58 + 8192
+    .faraddr ObjCell_72 + 16896
     .word 8192
 
 ObjProfile_1:                                  ; ('stage', 0, 1)
@@ -337,13 +337,13 @@ ObjLists_1:
 ObjPinLoad_1:                                  ; count, then (VRAM word address, far address, bytes)
     .byte 3
     .word $5000
-    .faraddr ObjCell_58 + 16384
+    .faraddr ObjCell_73 + 0
     .word 8192
     .word $6000
-    .faraddr ObjCell_59 + 0
+    .faraddr ObjCell_73 + 8192
     .word 8192
     .word $7000
-    .faraddr ObjCell_59 + 8192
+    .faraddr ObjCell_73 + 16384
     .word 8192
 
 ObjProfile_2:                                  ; ('stage', 2, 0)
@@ -8513,7 +8513,58 @@ ObjProfile_52:                                  ; ('scene', 4, 0)
     .faraddr ObjData_00 + 10655
     .faraddr ObjData_00 + 10655
     .faraddr ObjData_18 + 1550                ; PH_CELLS: local id - 1 -> global id (words)
-    .faraddr ObjData_18 + 2370                ; PH_INIT: pattern cell, local id; $FFFF
+    .faraddr ObjData_18 + 4540                ; PH_INIT: pattern cell, local id; $FFFF
+    .faraddr ObjLists_52
+    .byte 26                               ; PH_NLISTS
+    .byte 0                               ; PH_NPIN
+    .byte 2                               ; PH_TABLES
+    .byte 128                              ; PH_RING
+    .faraddr 0
+    .faraddr 0
+    .word 1494                         ; PH_NIDS
+    .faraddr ObjData_17 + 30334                ; PH_PSETS: pattern cell -> the sprite sets that name it (bit s)
+    .byte 0                               ; PH_RES: every cell resident (method R)
+.global ObjProfile_52
+ObjLists_52:
+    .faraddr 0
+    .faraddr 0
+    .faraddr 0
+    .faraddr 0
+    .faraddr ObjData_18 + 6178
+    .faraddr 0
+    .faraddr ObjData_18 + 6584
+    .faraddr 0
+    .faraddr ObjData_18 + 7462
+    .faraddr 0
+    .faraddr ObjData_18 + 8828
+    .faraddr 0
+    .faraddr ObjData_18 + 9114
+    .faraddr ObjData_18 + 9244
+    .faraddr 0
+    .faraddr 0
+    .faraddr 0
+    .faraddr 0
+    .faraddr 0
+    .faraddr 0
+    .faraddr 0
+    .faraddr 0
+    .faraddr 0
+    .faraddr 0
+    .faraddr 0
+    .faraddr ObjData_18 + 10246
+
+ObjProfile_53:                                  ; ('scene', 5, 0)
+    .faraddr ObjData_00 + 10655
+    .faraddr ObjData_00 + 10655
+    .faraddr 0
+    .faraddr ObjData_05 + 12672
+    .faraddr ObjData_05 + 18473
+    .faraddr ObjData_05 + 20436
+    .faraddr ObjData_00 + 10655
+    .faraddr ObjData_00 + 10655
+    .faraddr ObjData_00 + 10655
+    .faraddr ObjData_18 + 10756                ; PH_CELLS: local id - 1 -> global id (words)
+    .faraddr ObjData_18 + 4540                ; PH_INIT: pattern cell, local id; $FFFF
     .faraddr 0
     .byte 0                               ; PH_NLISTS
     .byte 0                               ; PH_NPIN
@@ -8524,9 +8575,9 @@ ObjProfile_52:                                  ; ('scene', 4, 0)
     .word 409                         ; PH_NIDS
     .faraddr ObjData_17 + 30334                ; PH_PSETS: pattern cell -> the sprite sets that name it (bit s)
     .byte 0                               ; PH_RES: every cell resident (method R)
-.global ObjProfile_52
+.global ObjProfile_53
 
-ObjProfile_53:                                  ; ('scene', 7, 0)
+ObjProfile_54:                                  ; ('scene', 7, 0)
     .faraddr ObjData_00 + 10655
     .faraddr ObjData_00 + 10655
     .faraddr 0
@@ -8536,8 +8587,8 @@ ObjProfile_53:                                  ; ('scene', 7, 0)
     .faraddr ObjData_00 + 10655
     .faraddr ObjData_00 + 10655
     .faraddr ObjData_00 + 10655
-    .faraddr ObjData_18 + 4008                ; PH_CELLS: local id - 1 -> global id (words)
-    .faraddr ObjData_18 + 4748                ; PH_INIT: pattern cell, local id; $FFFF
+    .faraddr ObjData_18 + 11576                ; PH_CELLS: local id - 1 -> global id (words)
+    .faraddr ObjData_18 + 12316                ; PH_INIT: pattern cell, local id; $FFFF
     .faraddr 0
     .byte 0                               ; PH_NLISTS
     .byte 0                               ; PH_NPIN
@@ -8546,11 +8597,11 @@ ObjProfile_53:                                  ; ('scene', 7, 0)
     .faraddr 0
     .faraddr 0
     .word 369                         ; PH_NIDS
-    .faraddr ObjData_18 + 6226                ; PH_PSETS: pattern cell -> the sprite sets that name it (bit s)
+    .faraddr ObjData_18 + 13794                ; PH_PSETS: pattern cell -> the sprite sets that name it (bit s)
     .byte 0                               ; PH_RES: every cell resident (method R)
-.global ObjProfile_53
+.global ObjProfile_54
 
-ObjProfile_54:                                  ; ('scene', 8, 0)
+ObjProfile_55:                                  ; ('scene', 8, 0)
     .faraddr ObjData_00 + 10655
     .faraddr ObjData_00 + 10655
     .faraddr 0
@@ -8560,8 +8611,8 @@ ObjProfile_54:                                  ; ('scene', 8, 0)
     .faraddr ObjData_00 + 10655
     .faraddr ObjData_00 + 10655
     .faraddr ObjData_00 + 10655
-    .faraddr ObjData_18 + 7250                ; PH_CELLS: local id - 1 -> global id (words)
-    .faraddr ObjData_18 + 8070                ; PH_INIT: pattern cell, local id; $FFFF
+    .faraddr ObjData_18 + 14818                ; PH_CELLS: local id - 1 -> global id (words)
+    .faraddr ObjData_18 + 15638                ; PH_INIT: pattern cell, local id; $FFFF
     .faraddr 0
     .byte 0                               ; PH_NLISTS
     .byte 0                               ; PH_NPIN
@@ -8572,9 +8623,9 @@ ObjProfile_54:                                  ; ('scene', 8, 0)
     .word 409                         ; PH_NIDS
     .faraddr ObjData_17 + 30334                ; PH_PSETS: pattern cell -> the sprite sets that name it (bit s)
     .byte 0                               ; PH_RES: every cell resident (method R)
-.global ObjProfile_54
+.global ObjProfile_55
 
-ObjProfile_55:                                  ; ('scene', 10, 0)
+ObjProfile_56:                                  ; ('scene', 10, 0)
     .faraddr ObjData_00 + 10655
     .faraddr ObjData_00 + 10655
     .faraddr 0
@@ -8584,8 +8635,8 @@ ObjProfile_55:                                  ; ('scene', 10, 0)
     .faraddr ObjData_00 + 10655
     .faraddr ObjData_00 + 10655
     .faraddr ObjData_00 + 10655
-    .faraddr ObjData_18 + 9708                ; PH_CELLS: local id - 1 -> global id (words)
-    .faraddr ObjData_18 + 10516                ; PH_INIT: pattern cell, local id; $FFFF
+    .faraddr ObjData_18 + 17276                ; PH_CELLS: local id - 1 -> global id (words)
+    .faraddr ObjData_18 + 18084                ; PH_INIT: pattern cell, local id; $FFFF
     .faraddr 0
     .byte 0                               ; PH_NLISTS
     .byte 0                               ; PH_NPIN
@@ -8596,9 +8647,9 @@ ObjProfile_55:                                  ; ('scene', 10, 0)
     .word 403                         ; PH_NIDS
     .faraddr ObjData_17 + 30334                ; PH_PSETS: pattern cell -> the sprite sets that name it (bit s)
     .byte 0                               ; PH_RES: every cell resident (method R)
-.global ObjProfile_55
+.global ObjProfile_56
 
-ObjProfile_56:                                  ; ('scene', 11, 0)
+ObjProfile_57:                                  ; ('scene', 11, 0)
     .faraddr ObjData_00 + 10655
     .faraddr ObjData_00 + 10655
     .faraddr 0
@@ -8608,8 +8659,8 @@ ObjProfile_56:                                  ; ('scene', 11, 0)
     .faraddr ObjData_00 + 10655
     .faraddr ObjData_00 + 10655
     .faraddr ObjData_00 + 10655
-    .faraddr ObjData_18 + 12154                ; PH_CELLS: local id - 1 -> global id (words)
-    .faraddr ObjData_18 + 12552                ; PH_INIT: pattern cell, local id; $FFFF
+    .faraddr ObjData_18 + 19722                ; PH_CELLS: local id - 1 -> global id (words)
+    .faraddr ObjData_18 + 20120                ; PH_INIT: pattern cell, local id; $FFFF
     .faraddr 0
     .byte 0                               ; PH_NLISTS
     .byte 0                               ; PH_NPIN
@@ -8618,11 +8669,11 @@ ObjProfile_56:                                  ; ('scene', 11, 0)
     .faraddr 0
     .faraddr 0
     .word 198                         ; PH_NIDS
-    .faraddr ObjData_18 + 13346                ; PH_PSETS: pattern cell -> the sprite sets that name it (bit s)
+    .faraddr ObjData_18 + 20914                ; PH_PSETS: pattern cell -> the sprite sets that name it (bit s)
     .byte 0                               ; PH_RES: every cell resident (method R)
-.global ObjProfile_56
+.global ObjProfile_57
 
-ObjProfile_57:                                  ; ('scene', 12, 0)
+ObjProfile_58:                                  ; ('scene', 12, 0)
     .faraddr ObjData_00 + 10655
     .faraddr ObjData_00 + 10655
     .faraddr 0
@@ -8632,8 +8683,8 @@ ObjProfile_57:                                  ; ('scene', 12, 0)
     .faraddr ObjData_00 + 10655
     .faraddr ObjData_00 + 10655
     .faraddr ObjData_00 + 10655
-    .faraddr ObjData_18 + 14370                ; PH_CELLS: local id - 1 -> global id (words)
-    .faraddr ObjData_18 + 15184                ; PH_INIT: pattern cell, local id; $FFFF
+    .faraddr ObjData_18 + 21938                ; PH_CELLS: local id - 1 -> global id (words)
+    .faraddr ObjData_18 + 22752                ; PH_INIT: pattern cell, local id; $FFFF
     .faraddr 0
     .byte 0                               ; PH_NLISTS
     .byte 0                               ; PH_NPIN
@@ -8644,9 +8695,9 @@ ObjProfile_57:                                  ; ('scene', 12, 0)
     .word 406                         ; PH_NIDS
     .faraddr ObjData_17 + 30334                ; PH_PSETS: pattern cell -> the sprite sets that name it (bit s)
     .byte 0                               ; PH_RES: every cell resident (method R)
-.global ObjProfile_57
+.global ObjProfile_58
 
-ObjProfile_58:                                  ; ('scene', 13, 0)
+ObjProfile_59:                                  ; ('scene', 13, 0)
     .faraddr ObjData_00 + 10655
     .faraddr ObjData_00 + 10655
     .faraddr 0
@@ -8656,8 +8707,8 @@ ObjProfile_58:                                  ; ('scene', 13, 0)
     .faraddr ObjData_00 + 10655
     .faraddr ObjData_00 + 10655
     .faraddr ObjData_00 + 10655
-    .faraddr ObjData_18 + 16818                ; PH_CELLS: local id - 1 -> global id (words)
-    .faraddr ObjData_18 + 17562                ; PH_INIT: pattern cell, local id; $FFFF
+    .faraddr ObjData_18 + 24386                ; PH_CELLS: local id - 1 -> global id (words)
+    .faraddr ObjData_18 + 25130                ; PH_INIT: pattern cell, local id; $FFFF
     .faraddr 0
     .byte 0                               ; PH_NLISTS
     .byte 0                               ; PH_NPIN
@@ -8666,11 +8717,11 @@ ObjProfile_58:                                  ; ('scene', 13, 0)
     .faraddr 0
     .faraddr 0
     .word 371                         ; PH_NIDS
-    .faraddr ObjData_18 + 19048                ; PH_PSETS: pattern cell -> the sprite sets that name it (bit s)
+    .faraddr ObjData_18 + 26616                ; PH_PSETS: pattern cell -> the sprite sets that name it (bit s)
     .byte 0                               ; PH_RES: every cell resident (method R)
-.global ObjProfile_58
+.global ObjProfile_59
 
-ObjProfile_59:                                  ; ('scene', 14, 0)
+ObjProfile_60:                                  ; ('scene', 14, 0)
     .faraddr ObjData_00 + 10655
     .faraddr ObjData_00 + 10655
     .faraddr 0
@@ -8680,8 +8731,8 @@ ObjProfile_59:                                  ; ('scene', 14, 0)
     .faraddr ObjData_00 + 10655
     .faraddr ObjData_00 + 10655
     .faraddr ObjData_00 + 10655
-    .faraddr ObjData_18 + 20072                ; PH_CELLS: local id - 1 -> global id (words)
-    .faraddr ObjData_18 + 20892                ; PH_INIT: pattern cell, local id; $FFFF
+    .faraddr ObjData_18 + 27640                ; PH_CELLS: local id - 1 -> global id (words)
+    .faraddr ObjData_18 + 28460                ; PH_INIT: pattern cell, local id; $FFFF
     .faraddr 0
     .byte 0                               ; PH_NLISTS
     .byte 0                               ; PH_NPIN
@@ -8692,9 +8743,9 @@ ObjProfile_59:                                  ; ('scene', 14, 0)
     .word 409                         ; PH_NIDS
     .faraddr ObjData_17 + 30334                ; PH_PSETS: pattern cell -> the sprite sets that name it (bit s)
     .byte 0                               ; PH_RES: every cell resident (method R)
-.global ObjProfile_59
+.global ObjProfile_60
 
-ObjProfile_60:                                  ; ('scene', 15, 0)
+ObjProfile_61:                                  ; ('scene', 15, 0)
     .faraddr ObjData_00 + 10655
     .faraddr ObjData_00 + 10655
     .faraddr 0
@@ -8704,8 +8755,8 @@ ObjProfile_60:                                  ; ('scene', 15, 0)
     .faraddr ObjData_00 + 10655
     .faraddr ObjData_00 + 10655
     .faraddr ObjData_00 + 10655
-    .faraddr ObjData_18 + 22534                ; PH_CELLS: local id - 1 -> global id (words)
-    .faraddr ObjData_18 + 23108                ; PH_INIT: pattern cell, local id; $FFFF
+    .faraddr ObjData_18 + 30102                ; PH_CELLS: local id - 1 -> global id (words)
+    .faraddr ObjData_18 + 30676                ; PH_INIT: pattern cell, local id; $FFFF
     .faraddr 0
     .byte 0                               ; PH_NLISTS
     .byte 0                               ; PH_NPIN
@@ -8714,11 +8765,11 @@ ObjProfile_60:                                  ; ('scene', 15, 0)
     .faraddr 0
     .faraddr 0
     .word 286                         ; PH_NIDS
-    .faraddr ObjData_18 + 24254                ; PH_PSETS: pattern cell -> the sprite sets that name it (bit s)
+    .faraddr ObjData_19 + 0                ; PH_PSETS: pattern cell -> the sprite sets that name it (bit s)
     .byte 0                               ; PH_RES: every cell resident (method R)
-.global ObjProfile_60
+.global ObjProfile_61
 
-ObjProfile_61:                                  ; ('scene', 18, 0)
+ObjProfile_62:                                  ; ('scene', 18, 0)
     .faraddr ObjData_00 + 10655
     .faraddr ObjData_00 + 10655
     .faraddr 0
@@ -8728,8 +8779,8 @@ ObjProfile_61:                                  ; ('scene', 18, 0)
     .faraddr ObjData_00 + 9429
     .faraddr ObjData_00 + 10655
     .faraddr ObjData_00 + 10659
-    .faraddr ObjData_18 + 25278                ; PH_CELLS: local id - 1 -> global id (words)
-    .faraddr ObjData_18 + 25698                ; PH_INIT: pattern cell, local id; $FFFF
+    .faraddr ObjData_19 + 1024                ; PH_CELLS: local id - 1 -> global id (words)
+    .faraddr ObjData_19 + 1444                ; PH_INIT: pattern cell, local id; $FFFF
     .faraddr 0
     .byte 0                               ; PH_NLISTS
     .byte 0                               ; PH_NPIN
@@ -8738,11 +8789,11 @@ ObjProfile_61:                                  ; ('scene', 18, 0)
     .faraddr 0
     .faraddr 0
     .word 209                         ; PH_NIDS
-    .faraddr ObjData_18 + 27168                ; PH_PSETS: pattern cell -> the sprite sets that name it (bit s)
+    .faraddr ObjData_19 + 2914                ; PH_PSETS: pattern cell -> the sprite sets that name it (bit s)
     .byte 0                               ; PH_RES: every cell resident (method R)
-.global ObjProfile_61
+.global ObjProfile_62
 
-ObjProfile_62:                                  ; ('scene', 21, 0)
+ObjProfile_63:                                  ; ('scene', 21, 0)
     .faraddr ObjData_00 + 10655
     .faraddr ObjData_00 + 10655
     .faraddr 0
@@ -8752,8 +8803,8 @@ ObjProfile_62:                                  ; ('scene', 21, 0)
     .faraddr ObjData_00 + 19055
     .faraddr ObjData_00 + 20547
     .faraddr ObjData_00 + 21285
-    .faraddr ObjData_18 + 28192                ; PH_CELLS: local id - 1 -> global id (words)
-    .faraddr ObjData_18 + 28668                ; PH_INIT: pattern cell, local id; $FFFF
+    .faraddr ObjData_19 + 3938                ; PH_CELLS: local id - 1 -> global id (words)
+    .faraddr ObjData_19 + 4414                ; PH_INIT: pattern cell, local id; $FFFF
     .faraddr 0
     .byte 0                               ; PH_NLISTS
     .byte 0                               ; PH_NPIN
@@ -8762,11 +8813,11 @@ ObjProfile_62:                                  ; ('scene', 21, 0)
     .faraddr 0
     .faraddr 0
     .word 237                         ; PH_NIDS
-    .faraddr ObjData_18 + 29730                ; PH_PSETS: pattern cell -> the sprite sets that name it (bit s)
+    .faraddr ObjData_19 + 5476                ; PH_PSETS: pattern cell -> the sprite sets that name it (bit s)
     .byte 0                               ; PH_RES: every cell resident (method R)
-.global ObjProfile_62
+.global ObjProfile_63
 
-ObjProfile_63:                                  ; ('scene', 24, 0)
+ObjProfile_64:                                  ; ('scene', 24, 0)
     .faraddr ObjData_00 + 10655
     .faraddr ObjData_00 + 10655
     .faraddr 0
@@ -8776,8 +8827,8 @@ ObjProfile_63:                                  ; ('scene', 24, 0)
     .faraddr ObjData_03 + 24802
     .faraddr ObjData_03 + 24863
     .faraddr ObjData_00 + 10655
-    .faraddr ObjData_18 + 30754                ; PH_CELLS: local id - 1 -> global id (words)
-    .faraddr ObjData_19 + 0                ; PH_INIT: pattern cell, local id; $FFFF
+    .faraddr ObjData_19 + 6500                ; PH_CELLS: local id - 1 -> global id (words)
+    .faraddr ObjData_19 + 7026                ; PH_INIT: pattern cell, local id; $FFFF
     .faraddr 0
     .byte 0                               ; PH_NLISTS
     .byte 0                               ; PH_NPIN
@@ -8786,11 +8837,11 @@ ObjProfile_63:                                  ; ('scene', 24, 0)
     .faraddr 0
     .faraddr 0
     .word 262                         ; PH_NIDS
-    .faraddr ObjData_19 + 1290                ; PH_PSETS: pattern cell -> the sprite sets that name it (bit s)
+    .faraddr ObjData_19 + 8316                ; PH_PSETS: pattern cell -> the sprite sets that name it (bit s)
     .byte 0                               ; PH_RES: every cell resident (method R)
-.global ObjProfile_63
+.global ObjProfile_64
 
-ObjProfile_64:                                  ; ('scene', 27, 0)
+ObjProfile_65:                                  ; ('scene', 27, 0)
     .faraddr ObjData_00 + 10655
     .faraddr ObjData_00 + 10655
     .faraddr 0
@@ -8800,8 +8851,8 @@ ObjProfile_64:                                  ; ('scene', 27, 0)
     .faraddr ObjData_03 + 24802
     .faraddr ObjData_03 + 27250
     .faraddr ObjData_00 + 10655
-    .faraddr ObjData_19 + 2314                ; PH_CELLS: local id - 1 -> global id (words)
-    .faraddr ObjData_19 + 2934                ; PH_INIT: pattern cell, local id; $FFFF
+    .faraddr ObjData_19 + 9340                ; PH_CELLS: local id - 1 -> global id (words)
+    .faraddr ObjData_19 + 9960                ; PH_INIT: pattern cell, local id; $FFFF
     .faraddr 0
     .byte 0                               ; PH_NLISTS
     .byte 0                               ; PH_NPIN
@@ -8810,11 +8861,11 @@ ObjProfile_64:                                  ; ('scene', 27, 0)
     .faraddr 0
     .faraddr 0
     .word 309                         ; PH_NIDS
-    .faraddr ObjData_19 + 4312                ; PH_PSETS: pattern cell -> the sprite sets that name it (bit s)
+    .faraddr ObjData_19 + 11338                ; PH_PSETS: pattern cell -> the sprite sets that name it (bit s)
     .byte 0                               ; PH_RES: every cell resident (method R)
-.global ObjProfile_64
+.global ObjProfile_65
 
-ObjProfile_65:                                  ; ('scene', 30, 0)
+ObjProfile_66:                                  ; ('scene', 30, 0)
     .faraddr ObjData_00 + 10655
     .faraddr ObjData_00 + 10655
     .faraddr 0
@@ -8824,8 +8875,8 @@ ObjProfile_65:                                  ; ('scene', 30, 0)
     .faraddr ObjData_00 + 29614
     .faraddr ObjData_00 + 30215
     .faraddr ObjData_00 + 30887
-    .faraddr ObjData_19 + 5336                ; PH_CELLS: local id - 1 -> global id (words)
-    .faraddr ObjData_19 + 5826                ; PH_INIT: pattern cell, local id; $FFFF
+    .faraddr ObjData_19 + 12362                ; PH_CELLS: local id - 1 -> global id (words)
+    .faraddr ObjData_19 + 12852                ; PH_INIT: pattern cell, local id; $FFFF
     .faraddr 0
     .byte 0                               ; PH_NLISTS
     .byte 0                               ; PH_NPIN
@@ -8834,11 +8885,11 @@ ObjProfile_65:                                  ; ('scene', 30, 0)
     .faraddr 0
     .faraddr 0
     .word 244                         ; PH_NIDS
-    .faraddr ObjData_19 + 6932                ; PH_PSETS: pattern cell -> the sprite sets that name it (bit s)
+    .faraddr ObjData_19 + 13958                ; PH_PSETS: pattern cell -> the sprite sets that name it (bit s)
     .byte 0                               ; PH_RES: every cell resident (method R)
-.global ObjProfile_65
+.global ObjProfile_66
 
-ObjProfile_66:                                  ; ('scene', 33, 0)
+ObjProfile_67:                                  ; ('scene', 33, 0)
     .faraddr ObjData_00 + 10655
     .faraddr ObjData_00 + 10655
     .faraddr 0
@@ -8848,8 +8899,8 @@ ObjProfile_66:                                  ; ('scene', 33, 0)
     .faraddr ObjData_03 + 28868
     .faraddr ObjData_03 + 29080
     .faraddr ObjData_03 + 30158
-    .faraddr ObjData_19 + 7956                ; PH_CELLS: local id - 1 -> global id (words)
-    .faraddr ObjData_19 + 8334                ; PH_INIT: pattern cell, local id; $FFFF
+    .faraddr ObjData_19 + 14982                ; PH_CELLS: local id - 1 -> global id (words)
+    .faraddr ObjData_19 + 15360                ; PH_INIT: pattern cell, local id; $FFFF
     .faraddr 0
     .byte 0                               ; PH_NLISTS
     .byte 0                               ; PH_NPIN
@@ -8858,11 +8909,11 @@ ObjProfile_66:                                  ; ('scene', 33, 0)
     .faraddr 0
     .faraddr 0
     .word 188                         ; PH_NIDS
-    .faraddr ObjData_19 + 9456                ; PH_PSETS: pattern cell -> the sprite sets that name it (bit s)
+    .faraddr ObjData_19 + 16482                ; PH_PSETS: pattern cell -> the sprite sets that name it (bit s)
     .byte 0                               ; PH_RES: every cell resident (method R)
-.global ObjProfile_66
+.global ObjProfile_67
 
-ObjProfile_67:                                  ; ('scene', 36, 0)
+ObjProfile_68:                                  ; ('scene', 36, 0)
     .faraddr ObjData_00 + 10655
     .faraddr ObjData_00 + 10655
     .faraddr 0
@@ -8872,8 +8923,8 @@ ObjProfile_67:                                  ; ('scene', 36, 0)
     .faraddr ObjData_01 + 3898
     .faraddr ObjData_01 + 4805
     .faraddr ObjData_01 + 5283
-    .faraddr ObjData_19 + 10480                ; PH_CELLS: local id - 1 -> global id (words)
-    .faraddr ObjData_19 + 10710                ; PH_INIT: pattern cell, local id; $FFFF
+    .faraddr ObjData_19 + 17506                ; PH_CELLS: local id - 1 -> global id (words)
+    .faraddr ObjData_19 + 17736                ; PH_INIT: pattern cell, local id; $FFFF
     .faraddr 0
     .byte 0                               ; PH_NLISTS
     .byte 0                               ; PH_NPIN
@@ -8882,11 +8933,11 @@ ObjProfile_67:                                  ; ('scene', 36, 0)
     .faraddr 0
     .faraddr 0
     .word 114                         ; PH_NIDS
-    .faraddr ObjData_19 + 11796                ; PH_PSETS: pattern cell -> the sprite sets that name it (bit s)
+    .faraddr ObjData_19 + 18822                ; PH_PSETS: pattern cell -> the sprite sets that name it (bit s)
     .byte 1                               ; PH_RES: every cell resident (method R)
-.global ObjProfile_67
+.global ObjProfile_68
 
-ObjProfile_68:                                  ; ('scene', 39, 0)
+ObjProfile_69:                                  ; ('scene', 39, 0)
     .faraddr ObjData_00 + 10655
     .faraddr ObjData_00 + 10655
     .faraddr 0
@@ -8896,8 +8947,8 @@ ObjProfile_68:                                  ; ('scene', 39, 0)
     .faraddr ObjData_04 + 2794
     .faraddr ObjData_03 + 20469
     .faraddr ObjData_04 + 2898
-    .faraddr ObjData_19 + 12820                ; PH_CELLS: local id - 1 -> global id (words)
-    .faraddr ObjData_19 + 13332                ; PH_INIT: pattern cell, local id; $FFFF
+    .faraddr ObjData_19 + 19846                ; PH_CELLS: local id - 1 -> global id (words)
+    .faraddr ObjData_19 + 20358                ; PH_INIT: pattern cell, local id; $FFFF
     .faraddr 0
     .byte 0                               ; PH_NLISTS
     .byte 0                               ; PH_NPIN
@@ -8906,11 +8957,11 @@ ObjProfile_68:                                  ; ('scene', 39, 0)
     .faraddr 0
     .faraddr 0
     .word 255                         ; PH_NIDS
-    .faraddr ObjData_19 + 14458                ; PH_PSETS: pattern cell -> the sprite sets that name it (bit s)
+    .faraddr ObjData_19 + 21484                ; PH_PSETS: pattern cell -> the sprite sets that name it (bit s)
     .byte 0                               ; PH_RES: every cell resident (method R)
-.global ObjProfile_68
+.global ObjProfile_69
 
-ObjProfile_69:                                  ; ('scene', 42, 0)
+ObjProfile_70:                                  ; ('scene', 42, 0)
     .faraddr ObjData_00 + 10655
     .faraddr ObjData_00 + 10655
     .faraddr 0
@@ -8920,8 +8971,8 @@ ObjProfile_69:                                  ; ('scene', 42, 0)
     .faraddr ObjData_01 + 16900
     .faraddr ObjData_01 + 17832
     .faraddr ObjData_01 + 8582
-    .faraddr ObjData_19 + 15482                ; PH_CELLS: local id - 1 -> global id (words)
-    .faraddr ObjData_19 + 15832                ; PH_INIT: pattern cell, local id; $FFFF
+    .faraddr ObjData_19 + 22508                ; PH_CELLS: local id - 1 -> global id (words)
+    .faraddr ObjData_19 + 22858                ; PH_INIT: pattern cell, local id; $FFFF
     .faraddr 0
     .byte 0                               ; PH_NLISTS
     .byte 0                               ; PH_NPIN
@@ -8930,11 +8981,11 @@ ObjProfile_69:                                  ; ('scene', 42, 0)
     .faraddr 0
     .faraddr 0
     .word 174                         ; PH_NIDS
-    .faraddr ObjData_19 + 17134                ; PH_PSETS: pattern cell -> the sprite sets that name it (bit s)
+    .faraddr ObjData_19 + 24160                ; PH_PSETS: pattern cell -> the sprite sets that name it (bit s)
     .byte 0                               ; PH_RES: every cell resident (method R)
-.global ObjProfile_69
+.global ObjProfile_70
 
-ObjProfile_70:                                  ; ('scene', 45, 0)
+ObjProfile_71:                                  ; ('scene', 45, 0)
     .faraddr ObjData_00 + 10655
     .faraddr ObjData_00 + 10655
     .faraddr 0
@@ -8944,8 +8995,8 @@ ObjProfile_70:                                  ; ('scene', 45, 0)
     .faraddr ObjData_04 + 8548
     .faraddr ObjData_04 + 8765
     .faraddr ObjData_04 + 9104
-    .faraddr ObjData_19 + 18158                ; PH_CELLS: local id - 1 -> global id (words)
-    .faraddr ObjData_19 + 18736                ; PH_INIT: pattern cell, local id; $FFFF
+    .faraddr ObjData_19 + 25184                ; PH_CELLS: local id - 1 -> global id (words)
+    .faraddr ObjData_19 + 25762                ; PH_INIT: pattern cell, local id; $FFFF
     .faraddr 0
     .byte 0                               ; PH_NLISTS
     .byte 0                               ; PH_NPIN
@@ -8954,11 +9005,11 @@ ObjProfile_70:                                  ; ('scene', 45, 0)
     .faraddr 0
     .faraddr 0
     .word 288                         ; PH_NIDS
-    .faraddr ObjData_19 + 20002                ; PH_PSETS: pattern cell -> the sprite sets that name it (bit s)
+    .faraddr ObjData_19 + 27028                ; PH_PSETS: pattern cell -> the sprite sets that name it (bit s)
     .byte 0                               ; PH_RES: every cell resident (method R)
-.global ObjProfile_70
+.global ObjProfile_71
 
-ObjProfile_71:                                  ; ('scene', 48, 0)
+ObjProfile_72:                                  ; ('scene', 48, 0)
     .faraddr ObjData_00 + 10655
     .faraddr ObjData_00 + 10655
     .faraddr 0
@@ -8968,8 +9019,8 @@ ObjProfile_71:                                  ; ('scene', 48, 0)
     .faraddr ObjData_01 + 22093
     .faraddr ObjData_01 + 23004
     .faraddr ObjData_00 + 10655
-    .faraddr ObjData_19 + 21026                ; PH_CELLS: local id - 1 -> global id (words)
-    .faraddr ObjData_19 + 21542                ; PH_INIT: pattern cell, local id; $FFFF
+    .faraddr ObjData_19 + 28052                ; PH_CELLS: local id - 1 -> global id (words)
+    .faraddr ObjData_19 + 28568                ; PH_INIT: pattern cell, local id; $FFFF
     .faraddr 0
     .byte 0                               ; PH_NLISTS
     .byte 0                               ; PH_NPIN
@@ -8978,11 +9029,11 @@ ObjProfile_71:                                  ; ('scene', 48, 0)
     .faraddr 0
     .faraddr 0
     .word 257                         ; PH_NIDS
-    .faraddr ObjData_19 + 22700                ; PH_PSETS: pattern cell -> the sprite sets that name it (bit s)
+    .faraddr ObjData_19 + 29726                ; PH_PSETS: pattern cell -> the sprite sets that name it (bit s)
     .byte 0                               ; PH_RES: every cell resident (method R)
-.global ObjProfile_71
+.global ObjProfile_72
 
-ObjProfile_72:                                  ; ('scene', 51, 0)
+ObjProfile_73:                                  ; ('scene', 51, 0)
     .faraddr ObjData_00 + 10655
     .faraddr ObjData_00 + 10655
     .faraddr 0
@@ -8992,8 +9043,8 @@ ObjProfile_72:                                  ; ('scene', 51, 0)
     .faraddr ObjData_04 + 10602
     .faraddr ObjData_03 + 20469
     .faraddr ObjData_00 + 10655
-    .faraddr ObjData_19 + 23724                ; PH_CELLS: local id - 1 -> global id (words)
-    .faraddr ObjData_19 + 24208                ; PH_INIT: pattern cell, local id; $FFFF
+    .faraddr ObjData_19 + 30750                ; PH_CELLS: local id - 1 -> global id (words)
+    .faraddr ObjData_20 + 0                ; PH_INIT: pattern cell, local id; $FFFF
     .faraddr 0
     .byte 0                               ; PH_NLISTS
     .byte 0                               ; PH_NPIN
@@ -9002,11 +9053,11 @@ ObjProfile_72:                                  ; ('scene', 51, 0)
     .faraddr 0
     .faraddr 0
     .word 241                         ; PH_NIDS
-    .faraddr ObjData_19 + 25278                ; PH_PSETS: pattern cell -> the sprite sets that name it (bit s)
+    .faraddr ObjData_20 + 1070                ; PH_PSETS: pattern cell -> the sprite sets that name it (bit s)
     .byte 0                               ; PH_RES: every cell resident (method R)
-.global ObjProfile_72
+.global ObjProfile_73
 
-ObjProfile_73:                                  ; ('scene', 54, 0)
+ObjProfile_74:                                  ; ('scene', 54, 0)
     .faraddr ObjData_00 + 10655
     .faraddr ObjData_00 + 10655
     .faraddr 0
@@ -9016,8 +9067,8 @@ ObjProfile_73:                                  ; ('scene', 54, 0)
     .faraddr ObjData_01 + 26100
     .faraddr ObjData_01 + 27996
     .faraddr ObjData_01 + 28064
-    .faraddr ObjData_19 + 26302                ; PH_CELLS: local id - 1 -> global id (words)
-    .faraddr ObjData_19 + 26712                ; PH_INIT: pattern cell, local id; $FFFF
+    .faraddr ObjData_20 + 2094                ; PH_CELLS: local id - 1 -> global id (words)
+    .faraddr ObjData_20 + 2504                ; PH_INIT: pattern cell, local id; $FFFF
     .faraddr 0
     .byte 0                               ; PH_NLISTS
     .byte 0                               ; PH_NPIN
@@ -9026,11 +9077,11 @@ ObjProfile_73:                                  ; ('scene', 54, 0)
     .faraddr 0
     .faraddr 0
     .word 204                         ; PH_NIDS
-    .faraddr ObjData_19 + 28062                ; PH_PSETS: pattern cell -> the sprite sets that name it (bit s)
+    .faraddr ObjData_20 + 3854                ; PH_PSETS: pattern cell -> the sprite sets that name it (bit s)
     .byte 0                               ; PH_RES: every cell resident (method R)
-.global ObjProfile_73
+.global ObjProfile_74
 
-ObjProfile_74:                                  ; ('scene', 57, 0)
+ObjProfile_75:                                  ; ('scene', 57, 0)
     .faraddr ObjData_00 + 10655
     .faraddr ObjData_00 + 10655
     .faraddr 0
@@ -9040,8 +9091,8 @@ ObjProfile_74:                                  ; ('scene', 57, 0)
     .faraddr ObjData_04 + 8548
     .faraddr ObjData_04 + 8765
     .faraddr ObjData_04 + 15856
-    .faraddr ObjData_19 + 29086                ; PH_CELLS: local id - 1 -> global id (words)
-    .faraddr ObjData_19 + 29250                ; PH_INIT: pattern cell, local id; $FFFF
+    .faraddr ObjData_20 + 4878                ; PH_CELLS: local id - 1 -> global id (words)
+    .faraddr ObjData_20 + 5042                ; PH_INIT: pattern cell, local id; $FFFF
     .faraddr 0
     .byte 0                               ; PH_NLISTS
     .byte 0                               ; PH_NPIN
@@ -9050,11 +9101,11 @@ ObjProfile_74:                                  ; ('scene', 57, 0)
     .faraddr 0
     .faraddr 0
     .word 81                         ; PH_NIDS
-    .faraddr ObjData_19 + 30724                ; PH_PSETS: pattern cell -> the sprite sets that name it (bit s)
+    .faraddr ObjData_20 + 6516                ; PH_PSETS: pattern cell -> the sprite sets that name it (bit s)
     .byte 1                               ; PH_RES: every cell resident (method R)
-.global ObjProfile_74
+.global ObjProfile_75
 
-ObjProfile_75:                                  ; ('scene', 60, 0)
+ObjProfile_76:                                  ; ('scene', 60, 0)
     .faraddr ObjData_00 + 10655
     .faraddr ObjData_00 + 10655
     .faraddr 0
@@ -9064,8 +9115,8 @@ ObjProfile_75:                                  ; ('scene', 60, 0)
     .faraddr ObjData_02 + 2207
     .faraddr ObjData_02 + 3249
     .faraddr ObjData_00 + 10655
-    .faraddr ObjData_19 + 31748                ; PH_CELLS: local id - 1 -> global id (words)
-    .faraddr ObjData_20 + 0                ; PH_INIT: pattern cell, local id; $FFFF
+    .faraddr ObjData_20 + 7540                ; PH_CELLS: local id - 1 -> global id (words)
+    .faraddr ObjData_20 + 7708                ; PH_INIT: pattern cell, local id; $FFFF
     .faraddr 0
     .byte 0                               ; PH_NLISTS
     .byte 0                               ; PH_NPIN
@@ -9074,11 +9125,11 @@ ObjProfile_75:                                  ; ('scene', 60, 0)
     .faraddr 0
     .faraddr 0
     .word 83                         ; PH_NIDS
-    .faraddr ObjData_20 + 1174                ; PH_PSETS: pattern cell -> the sprite sets that name it (bit s)
+    .faraddr ObjData_20 + 8882                ; PH_PSETS: pattern cell -> the sprite sets that name it (bit s)
     .byte 1                               ; PH_RES: every cell resident (method R)
-.global ObjProfile_75
+.global ObjProfile_76
 
-ObjProfile_76:                                  ; ('scene', 63, 0)
+ObjProfile_77:                                  ; ('scene', 63, 0)
     .faraddr ObjData_00 + 10655
     .faraddr ObjData_00 + 10655
     .faraddr 0
@@ -9088,8 +9139,8 @@ ObjProfile_76:                                  ; ('scene', 63, 0)
     .faraddr ObjData_04 + 18959
     .faraddr ObjData_03 + 24863
     .faraddr ObjData_04 + 19051
-    .faraddr ObjData_20 + 2198                ; PH_CELLS: local id - 1 -> global id (words)
-    .faraddr ObjData_20 + 2714                ; PH_INIT: pattern cell, local id; $FFFF
+    .faraddr ObjData_20 + 9906                ; PH_CELLS: local id - 1 -> global id (words)
+    .faraddr ObjData_20 + 10422                ; PH_INIT: pattern cell, local id; $FFFF
     .faraddr 0
     .byte 0                               ; PH_NLISTS
     .byte 0                               ; PH_NPIN
@@ -9098,11 +9149,11 @@ ObjProfile_76:                                  ; ('scene', 63, 0)
     .faraddr 0
     .faraddr 0
     .word 257                         ; PH_NIDS
-    .faraddr ObjData_20 + 3848                ; PH_PSETS: pattern cell -> the sprite sets that name it (bit s)
+    .faraddr ObjData_20 + 11556                ; PH_PSETS: pattern cell -> the sprite sets that name it (bit s)
     .byte 0                               ; PH_RES: every cell resident (method R)
-.global ObjProfile_76
+.global ObjProfile_77
 
-ObjProfile_77:                                  ; ('scene', 66, 0)
+ObjProfile_78:                                  ; ('scene', 66, 0)
     .faraddr ObjData_00 + 10655
     .faraddr ObjData_00 + 10655
     .faraddr 0
@@ -9112,8 +9163,8 @@ ObjProfile_77:                                  ; ('scene', 66, 0)
     .faraddr ObjData_02 + 9612
     .faraddr ObjData_02 + 10560
     .faraddr ObjData_02 + 11765
-    .faraddr ObjData_20 + 4872                ; PH_CELLS: local id - 1 -> global id (words)
-    .faraddr ObjData_20 + 5420                ; PH_INIT: pattern cell, local id; $FFFF
+    .faraddr ObjData_20 + 12580                ; PH_CELLS: local id - 1 -> global id (words)
+    .faraddr ObjData_20 + 13128                ; PH_INIT: pattern cell, local id; $FFFF
     .faraddr 0
     .byte 0                               ; PH_NLISTS
     .byte 0                               ; PH_NPIN
@@ -9122,11 +9173,11 @@ ObjProfile_77:                                  ; ('scene', 66, 0)
     .faraddr 0
     .faraddr 0
     .word 273                         ; PH_NIDS
-    .faraddr ObjData_20 + 6634                ; PH_PSETS: pattern cell -> the sprite sets that name it (bit s)
+    .faraddr ObjData_20 + 14342                ; PH_PSETS: pattern cell -> the sprite sets that name it (bit s)
     .byte 0                               ; PH_RES: every cell resident (method R)
-.global ObjProfile_77
+.global ObjProfile_78
 
-ObjProfile_78:                                  ; ('scene', 69, 0)
+ObjProfile_79:                                  ; ('scene', 69, 0)
     .faraddr ObjData_00 + 10655
     .faraddr ObjData_00 + 10655
     .faraddr 0
@@ -9136,8 +9187,8 @@ ObjProfile_78:                                  ; ('scene', 69, 0)
     .faraddr ObjData_04 + 25083
     .faraddr ObjData_03 + 20469
     .faraddr ObjData_04 + 25344
-    .faraddr ObjData_20 + 7658                ; PH_CELLS: local id - 1 -> global id (words)
-    .faraddr ObjData_20 + 8188                ; PH_INIT: pattern cell, local id; $FFFF
+    .faraddr ObjData_20 + 15366                ; PH_CELLS: local id - 1 -> global id (words)
+    .faraddr ObjData_20 + 15896                ; PH_INIT: pattern cell, local id; $FFFF
     .faraddr 0
     .byte 0                               ; PH_NLISTS
     .byte 0                               ; PH_NPIN
@@ -9146,11 +9197,11 @@ ObjProfile_78:                                  ; ('scene', 69, 0)
     .faraddr 0
     .faraddr 0
     .word 264                         ; PH_NIDS
-    .faraddr ObjData_20 + 9382                ; PH_PSETS: pattern cell -> the sprite sets that name it (bit s)
+    .faraddr ObjData_20 + 17090                ; PH_PSETS: pattern cell -> the sprite sets that name it (bit s)
     .byte 0                               ; PH_RES: every cell resident (method R)
-.global ObjProfile_78
+.global ObjProfile_79
 
-ObjProfile_79:                                  ; ('scene', 72, 0)
+ObjProfile_80:                                  ; ('scene', 72, 0)
     .faraddr ObjData_00 + 10655
     .faraddr ObjData_00 + 10655
     .faraddr 0
@@ -9160,8 +9211,8 @@ ObjProfile_79:                                  ; ('scene', 72, 0)
     .faraddr ObjData_02 + 16762
     .faraddr ObjData_02 + 16810
     .faraddr ObjData_02 + 20727
-    .faraddr ObjData_20 + 10406                ; PH_CELLS: local id - 1 -> global id (words)
-    .faraddr ObjData_20 + 10824                ; PH_INIT: pattern cell, local id; $FFFF
+    .faraddr ObjData_20 + 18114                ; PH_CELLS: local id - 1 -> global id (words)
+    .faraddr ObjData_20 + 18532                ; PH_INIT: pattern cell, local id; $FFFF
     .faraddr 0
     .byte 0                               ; PH_NLISTS
     .byte 0                               ; PH_NPIN
@@ -9170,11 +9221,11 @@ ObjProfile_79:                                  ; ('scene', 72, 0)
     .faraddr 0
     .faraddr 0
     .word 208                         ; PH_NIDS
-    .faraddr ObjData_20 + 11766                ; PH_PSETS: pattern cell -> the sprite sets that name it (bit s)
+    .faraddr ObjData_20 + 19474                ; PH_PSETS: pattern cell -> the sprite sets that name it (bit s)
     .byte 0                               ; PH_RES: every cell resident (method R)
-.global ObjProfile_79
+.global ObjProfile_80
 
-ObjProfile_80:                                  ; ('scene', 75, 0)
+ObjProfile_81:                                  ; ('scene', 75, 0)
     .faraddr ObjData_00 + 10655
     .faraddr ObjData_00 + 10655
     .faraddr 0
@@ -9184,8 +9235,8 @@ ObjProfile_80:                                  ; ('scene', 75, 0)
     .faraddr ObjData_02 + 29246
     .faraddr ObjData_02 + 29301
     .faraddr ObjData_03 + 0
-    .faraddr ObjData_20 + 12790                ; PH_CELLS: local id - 1 -> global id (words)
-    .faraddr ObjData_20 + 13106                ; PH_INIT: pattern cell, local id; $FFFF
+    .faraddr ObjData_20 + 20498                ; PH_CELLS: local id - 1 -> global id (words)
+    .faraddr ObjData_20 + 20814                ; PH_INIT: pattern cell, local id; $FFFF
     .faraddr 0
     .byte 0                               ; PH_NLISTS
     .byte 0                               ; PH_NPIN
@@ -9194,11 +9245,11 @@ ObjProfile_80:                                  ; ('scene', 75, 0)
     .faraddr 0
     .faraddr 0
     .word 157                         ; PH_NIDS
-    .faraddr ObjData_20 + 14356                ; PH_PSETS: pattern cell -> the sprite sets that name it (bit s)
+    .faraddr ObjData_20 + 22064                ; PH_PSETS: pattern cell -> the sprite sets that name it (bit s)
     .byte 0                               ; PH_RES: every cell resident (method R)
-.global ObjProfile_80
+.global ObjProfile_81
 
-ObjProfile_81:                                  ; ('scene', 78, 0)
+ObjProfile_82:                                  ; ('scene', 78, 0)
     .faraddr ObjData_00 + 10655
     .faraddr ObjData_00 + 10655
     .faraddr 0
@@ -9208,8 +9259,8 @@ ObjProfile_81:                                  ; ('scene', 78, 0)
     .faraddr ObjData_02 + 29246
     .faraddr ObjData_02 + 29301
     .faraddr ObjData_03 + 0
-    .faraddr ObjData_20 + 15380                ; PH_CELLS: local id - 1 -> global id (words)
-    .faraddr ObjData_20 + 15896                ; PH_INIT: pattern cell, local id; $FFFF
+    .faraddr ObjData_20 + 23088                ; PH_CELLS: local id - 1 -> global id (words)
+    .faraddr ObjData_20 + 23604                ; PH_INIT: pattern cell, local id; $FFFF
     .faraddr 0
     .byte 0                               ; PH_NLISTS
     .byte 0                               ; PH_NPIN
@@ -9218,11 +9269,11 @@ ObjProfile_81:                                  ; ('scene', 78, 0)
     .faraddr 0
     .faraddr 0
     .word 257                         ; PH_NIDS
-    .faraddr ObjData_20 + 14356                ; PH_PSETS: pattern cell -> the sprite sets that name it (bit s)
+    .faraddr ObjData_20 + 22064                ; PH_PSETS: pattern cell -> the sprite sets that name it (bit s)
     .byte 0                               ; PH_RES: every cell resident (method R)
-.global ObjProfile_81
+.global ObjProfile_82
 
-ObjProfile_82:                                  ; ('scene', 81, 0)
+ObjProfile_83:                                  ; ('scene', 81, 0)
     .faraddr ObjData_00 + 10655
     .faraddr ObjData_00 + 10655
     .faraddr 0
@@ -9232,8 +9283,8 @@ ObjProfile_82:                                  ; ('scene', 81, 0)
     .faraddr ObjData_03 + 7723
     .faraddr ObjData_00 + 10655
     .faraddr ObjData_03 + 13242
-    .faraddr ObjData_20 + 17082                ; PH_CELLS: local id - 1 -> global id (words)
-    .faraddr ObjData_20 + 17732                ; PH_INIT: pattern cell, local id; $FFFF
+    .faraddr ObjData_20 + 24790                ; PH_CELLS: local id - 1 -> global id (words)
+    .faraddr ObjData_20 + 25440                ; PH_INIT: pattern cell, local id; $FFFF
     .faraddr 0
     .byte 0                               ; PH_NLISTS
     .byte 0                               ; PH_NPIN
@@ -9242,11 +9293,11 @@ ObjProfile_82:                                  ; ('scene', 81, 0)
     .faraddr 0
     .faraddr 0
     .word 324                         ; PH_NIDS
-    .faraddr ObjData_20 + 19182                ; PH_PSETS: pattern cell -> the sprite sets that name it (bit s)
+    .faraddr ObjData_20 + 26890                ; PH_PSETS: pattern cell -> the sprite sets that name it (bit s)
     .byte 0                               ; PH_RES: every cell resident (method R)
-.global ObjProfile_82
+.global ObjProfile_83
 
-ObjProfile_83:                                  ; ('scene', 84, 0)
+ObjProfile_84:                                  ; ('scene', 84, 0)
     .faraddr ObjData_00 + 10655
     .faraddr ObjData_00 + 10655
     .faraddr 0
@@ -9256,8 +9307,8 @@ ObjProfile_83:                                  ; ('scene', 84, 0)
     .faraddr ObjData_00 + 10655
     .faraddr ObjData_03 + 20469
     .faraddr ObjData_00 + 10655
-    .faraddr ObjData_20 + 20206                ; PH_CELLS: local id - 1 -> global id (words)
-    .faraddr ObjData_20 + 20598                ; PH_INIT: pattern cell, local id; $FFFF
+    .faraddr ObjData_20 + 27914                ; PH_CELLS: local id - 1 -> global id (words)
+    .faraddr ObjData_20 + 28306                ; PH_INIT: pattern cell, local id; $FFFF
     .faraddr 0
     .byte 0                               ; PH_NLISTS
     .byte 0                               ; PH_NPIN
@@ -9266,11 +9317,11 @@ ObjProfile_83:                                  ; ('scene', 84, 0)
     .faraddr 0
     .faraddr 0
     .word 195                         ; PH_NIDS
-    .faraddr ObjData_20 + 21660                ; PH_PSETS: pattern cell -> the sprite sets that name it (bit s)
+    .faraddr ObjData_20 + 29368                ; PH_PSETS: pattern cell -> the sprite sets that name it (bit s)
     .byte 0                               ; PH_RES: every cell resident (method R)
-.global ObjProfile_83
+.global ObjProfile_84
 
-ObjProfile_84:                                  ; ('scene', 87, 0)
+ObjProfile_85:                                  ; ('scene', 87, 0)
     .faraddr ObjData_00 + 10655
     .faraddr ObjData_00 + 10655
     .faraddr 0
@@ -9280,8 +9331,8 @@ ObjProfile_84:                                  ; ('scene', 87, 0)
     .faraddr ObjData_03 + 20179
     .faraddr ObjData_03 + 20469
     .faraddr ObjData_00 + 10655
-    .faraddr ObjData_20 + 22684                ; PH_CELLS: local id - 1 -> global id (words)
-    .faraddr ObjData_20 + 22884                ; PH_INIT: pattern cell, local id; $FFFF
+    .faraddr ObjData_20 + 30392                ; PH_CELLS: local id - 1 -> global id (words)
+    .faraddr ObjData_20 + 30592                ; PH_INIT: pattern cell, local id; $FFFF
     .faraddr 0
     .byte 0                               ; PH_NLISTS
     .byte 0                               ; PH_NPIN
@@ -9290,83 +9341,11 @@ ObjProfile_84:                                  ; ('scene', 87, 0)
     .faraddr 0
     .faraddr 0
     .word 99                         ; PH_NIDS
-    .faraddr ObjData_20 + 23898                ; PH_PSETS: pattern cell -> the sprite sets that name it (bit s)
+    .faraddr ObjData_21 + 0                ; PH_PSETS: pattern cell -> the sprite sets that name it (bit s)
     .byte 1                               ; PH_RES: every cell resident (method R)
-.global ObjProfile_84
-
-ObjProfile_85:                                  ; ('scene', 88, 0)
-    .faraddr ObjData_00 + 10655
-    .faraddr ObjData_00 + 10655
-    .faraddr 0
-    .faraddr ObjData_05 + 12672
-    .faraddr ObjData_05 + 18473
-    .faraddr ObjData_05 + 20436
-    .faraddr ObjData_00 + 10655
-    .faraddr ObjData_00 + 10655
-    .faraddr ObjData_00 + 10655
-    .faraddr ObjData_20 + 24922                ; PH_CELLS: local id - 1 -> global id (words)
-    .faraddr ObjData_20 + 25482                ; PH_INIT: pattern cell, local id; $FFFF
-    .faraddr 0
-    .byte 0                               ; PH_NLISTS
-    .byte 0                               ; PH_NPIN
-    .byte 2                               ; PH_TABLES
-    .byte 128                              ; PH_RING
-    .faraddr 0
-    .faraddr 0
-    .word 279                         ; PH_NIDS
-    .faraddr ObjData_17 + 30334                ; PH_PSETS: pattern cell -> the sprite sets that name it (bit s)
-    .byte 0                               ; PH_RES: every cell resident (method R)
 .global ObjProfile_85
 
-ObjProfile_86:                                  ; ('scene', 89, 0)
-    .faraddr ObjData_00 + 10655
-    .faraddr ObjData_00 + 10655
-    .faraddr 0
-    .faraddr ObjData_06 + 3648
-    .faraddr ObjData_00 + 10655
-    .faraddr ObjData_00 + 10655
-    .faraddr ObjData_00 + 10655
-    .faraddr ObjData_00 + 10655
-    .faraddr ObjData_00 + 10655
-    .faraddr ObjData_20 + 26612                ; PH_CELLS: local id - 1 -> global id (words)
-    .faraddr ObjData_20 + 27252                ; PH_INIT: pattern cell, local id; $FFFF
-    .faraddr 0
-    .byte 0                               ; PH_NLISTS
-    .byte 0                               ; PH_NPIN
-    .byte 2                               ; PH_TABLES
-    .byte 128                              ; PH_RING
-    .faraddr 0
-    .faraddr 0
-    .word 319                         ; PH_NIDS
-    .faraddr ObjData_20 + 28530                ; PH_PSETS: pattern cell -> the sprite sets that name it (bit s)
-    .byte 0                               ; PH_RES: every cell resident (method R)
-.global ObjProfile_86
-
-ObjProfile_87:                                  ; ('scene', 91, 0)
-    .faraddr ObjData_00 + 10655
-    .faraddr ObjData_00 + 10655
-    .faraddr 0
-    .faraddr ObjData_06 + 7594
-    .faraddr ObjData_00 + 10655
-    .faraddr ObjData_00 + 10655
-    .faraddr ObjData_00 + 10655
-    .faraddr ObjData_00 + 10655
-    .faraddr ObjData_00 + 10655
-    .faraddr ObjData_20 + 29554                ; PH_CELLS: local id - 1 -> global id (words)
-    .faraddr ObjData_20 + 30192                ; PH_INIT: pattern cell, local id; $FFFF
-    .faraddr 0
-    .byte 0                               ; PH_NLISTS
-    .byte 0                               ; PH_NPIN
-    .byte 2                               ; PH_TABLES
-    .byte 128                              ; PH_RING
-    .faraddr 0
-    .faraddr 0
-    .word 318                         ; PH_NIDS
-    .faraddr ObjData_21 + 0                ; PH_PSETS: pattern cell -> the sprite sets that name it (bit s)
-    .byte 0                               ; PH_RES: every cell resident (method R)
-.global ObjProfile_87
-
-ObjProfile_88:                                  ; ('scene', 92, 0)
+ObjProfile_86:                                  ; ('scene', 88, 0)
     .faraddr ObjData_00 + 10655
     .faraddr ObjData_00 + 10655
     .faraddr 0
@@ -9377,7 +9356,79 @@ ObjProfile_88:                                  ; ('scene', 92, 0)
     .faraddr ObjData_00 + 10655
     .faraddr ObjData_00 + 10655
     .faraddr ObjData_21 + 1024                ; PH_CELLS: local id - 1 -> global id (words)
-    .faraddr ObjData_21 + 1820                ; PH_INIT: pattern cell, local id; $FFFF
+    .faraddr ObjData_21 + 1584                ; PH_INIT: pattern cell, local id; $FFFF
+    .faraddr 0
+    .byte 0                               ; PH_NLISTS
+    .byte 0                               ; PH_NPIN
+    .byte 2                               ; PH_TABLES
+    .byte 128                              ; PH_RING
+    .faraddr 0
+    .faraddr 0
+    .word 279                         ; PH_NIDS
+    .faraddr ObjData_17 + 30334                ; PH_PSETS: pattern cell -> the sprite sets that name it (bit s)
+    .byte 0                               ; PH_RES: every cell resident (method R)
+.global ObjProfile_86
+
+ObjProfile_87:                                  ; ('scene', 89, 0)
+    .faraddr ObjData_00 + 10655
+    .faraddr ObjData_00 + 10655
+    .faraddr 0
+    .faraddr ObjData_06 + 3648
+    .faraddr ObjData_00 + 10655
+    .faraddr ObjData_00 + 10655
+    .faraddr ObjData_00 + 10655
+    .faraddr ObjData_00 + 10655
+    .faraddr ObjData_00 + 10655
+    .faraddr ObjData_21 + 2714                ; PH_CELLS: local id - 1 -> global id (words)
+    .faraddr ObjData_21 + 3354                ; PH_INIT: pattern cell, local id; $FFFF
+    .faraddr 0
+    .byte 0                               ; PH_NLISTS
+    .byte 0                               ; PH_NPIN
+    .byte 2                               ; PH_TABLES
+    .byte 128                              ; PH_RING
+    .faraddr 0
+    .faraddr 0
+    .word 319                         ; PH_NIDS
+    .faraddr ObjData_21 + 4632                ; PH_PSETS: pattern cell -> the sprite sets that name it (bit s)
+    .byte 0                               ; PH_RES: every cell resident (method R)
+.global ObjProfile_87
+
+ObjProfile_88:                                  ; ('scene', 91, 0)
+    .faraddr ObjData_00 + 10655
+    .faraddr ObjData_00 + 10655
+    .faraddr 0
+    .faraddr ObjData_06 + 7594
+    .faraddr ObjData_00 + 10655
+    .faraddr ObjData_00 + 10655
+    .faraddr ObjData_00 + 10655
+    .faraddr ObjData_00 + 10655
+    .faraddr ObjData_00 + 10655
+    .faraddr ObjData_21 + 5656                ; PH_CELLS: local id - 1 -> global id (words)
+    .faraddr ObjData_21 + 6294                ; PH_INIT: pattern cell, local id; $FFFF
+    .faraddr 0
+    .byte 0                               ; PH_NLISTS
+    .byte 0                               ; PH_NPIN
+    .byte 2                               ; PH_TABLES
+    .byte 128                              ; PH_RING
+    .faraddr 0
+    .faraddr 0
+    .word 318                         ; PH_NIDS
+    .faraddr ObjData_21 + 7568                ; PH_PSETS: pattern cell -> the sprite sets that name it (bit s)
+    .byte 0                               ; PH_RES: every cell resident (method R)
+.global ObjProfile_88
+
+ObjProfile_89:                                  ; ('scene', 92, 0)
+    .faraddr ObjData_00 + 10655
+    .faraddr ObjData_00 + 10655
+    .faraddr 0
+    .faraddr ObjData_05 + 12672
+    .faraddr ObjData_05 + 18473
+    .faraddr ObjData_05 + 20436
+    .faraddr ObjData_00 + 10655
+    .faraddr ObjData_00 + 10655
+    .faraddr ObjData_00 + 10655
+    .faraddr ObjData_21 + 8592                ; PH_CELLS: local id - 1 -> global id (words)
+    .faraddr ObjData_21 + 9388                ; PH_INIT: pattern cell, local id; $FFFF
     .faraddr 0
     .byte 0                               ; PH_NLISTS
     .byte 0                               ; PH_NPIN
@@ -9388,9 +9439,9 @@ ObjProfile_88:                                  ; ('scene', 92, 0)
     .word 397                         ; PH_NIDS
     .faraddr ObjData_17 + 30334                ; PH_PSETS: pattern cell -> the sprite sets that name it (bit s)
     .byte 0                               ; PH_RES: every cell resident (method R)
-.global ObjProfile_88
+.global ObjProfile_89
 
-ObjProfile_89:                                  ; ('scene', 93, 0)
+ObjProfile_90:                                  ; ('scene', 93, 0)
     .faraddr ObjData_00 + 10655
     .faraddr ObjData_00 + 10655
     .faraddr 0
@@ -9400,8 +9451,8 @@ ObjProfile_89:                                  ; ('scene', 93, 0)
     .faraddr ObjData_00 + 10655
     .faraddr ObjData_00 + 10655
     .faraddr ObjData_00 + 10655
-    .faraddr ObjData_21 + 3438                ; PH_CELLS: local id - 1 -> global id (words)
-    .faraddr ObjData_21 + 4068                ; PH_INIT: pattern cell, local id; $FFFF
+    .faraddr ObjData_21 + 11006                ; PH_CELLS: local id - 1 -> global id (words)
+    .faraddr ObjData_21 + 11636                ; PH_INIT: pattern cell, local id; $FFFF
     .faraddr 0
     .byte 0                               ; PH_NLISTS
     .byte 0                               ; PH_NPIN
@@ -9410,11 +9461,11 @@ ObjProfile_89:                                  ; ('scene', 93, 0)
     .faraddr 0
     .faraddr 0
     .word 314                         ; PH_NIDS
-    .faraddr ObjData_21 + 5326                ; PH_PSETS: pattern cell -> the sprite sets that name it (bit s)
+    .faraddr ObjData_21 + 12894                ; PH_PSETS: pattern cell -> the sprite sets that name it (bit s)
     .byte 0                               ; PH_RES: every cell resident (method R)
-.global ObjProfile_89
+.global ObjProfile_90
 
-ObjProfile_90:                                  ; ('scene', 94, 0)
+ObjProfile_91:                                  ; ('scene', 94, 0)
     .faraddr ObjData_00 + 10655
     .faraddr ObjData_00 + 10655
     .faraddr 0
@@ -9424,8 +9475,8 @@ ObjProfile_90:                                  ; ('scene', 94, 0)
     .faraddr ObjData_02 + 29246
     .faraddr ObjData_02 + 29301
     .faraddr ObjData_03 + 0
-    .faraddr ObjData_21 + 6350                ; PH_CELLS: local id - 1 -> global id (words)
-    .faraddr ObjData_21 + 6918                ; PH_INIT: pattern cell, local id; $FFFF
+    .faraddr ObjData_21 + 13918                ; PH_CELLS: local id - 1 -> global id (words)
+    .faraddr ObjData_21 + 14486                ; PH_INIT: pattern cell, local id; $FFFF
     .faraddr 0
     .byte 0                               ; PH_NLISTS
     .byte 0                               ; PH_NPIN
@@ -9434,11 +9485,11 @@ ObjProfile_90:                                  ; ('scene', 94, 0)
     .faraddr 0
     .faraddr 0
     .word 283                         ; PH_NIDS
-    .faraddr ObjData_20 + 14356                ; PH_PSETS: pattern cell -> the sprite sets that name it (bit s)
+    .faraddr ObjData_20 + 22064                ; PH_PSETS: pattern cell -> the sprite sets that name it (bit s)
     .byte 0                               ; PH_RES: every cell resident (method R)
-.global ObjProfile_90
+.global ObjProfile_91
 
-ObjProfile_91:                                  ; ('world', 1, 0)
+ObjProfile_92:                                  ; ('world', 1, 0)
     .faraddr ObjData_00 + 10655
     .faraddr ObjData_00 + 10655
     .faraddr 0
@@ -9448,41 +9499,41 @@ ObjProfile_91:                                  ; ('world', 1, 0)
     .faraddr ObjData_00 + 10655
     .faraddr ObjData_00 + 10655
     .faraddr ObjData_00 + 10655
-    .faraddr ObjData_21 + 8104                ; PH_CELLS: local id - 1 -> global id (words)
-    .faraddr ObjData_21 + 8978                ; PH_INIT: pattern cell, local id; $FFFF
-    .faraddr ObjLists_91
+    .faraddr ObjData_21 + 15672                ; PH_CELLS: local id - 1 -> global id (words)
+    .faraddr ObjData_21 + 18198                ; PH_INIT: pattern cell, local id; $FFFF
+    .faraddr ObjLists_92
     .byte 19                               ; PH_NLISTS
     .byte 0                               ; PH_NPIN
     .byte 2                               ; PH_TABLES
     .byte 128                              ; PH_RING
     .faraddr 0
     .faraddr 0
-    .word 436                         ; PH_NIDS
-    .faraddr ObjData_18 + 6226                ; PH_PSETS: pattern cell -> the sprite sets that name it (bit s)
+    .word 1262                         ; PH_NIDS
+    .faraddr ObjData_18 + 13794                ; PH_PSETS: pattern cell -> the sprite sets that name it (bit s)
     .byte 0                               ; PH_RES: every cell resident (method R)
-.global ObjProfile_91
-ObjLists_91:
-    .faraddr ObjData_21 + 10456
+.global ObjProfile_92
+ObjLists_92:
+    .faraddr ObjData_21 + 19676
     .faraddr 0
     .faraddr 0
-    .faraddr ObjData_21 + 10466
-    .faraddr 0
-    .faraddr 0
-    .faraddr 0
-    .faraddr 0
-    .faraddr ObjData_21 + 10520
-    .faraddr 0
-    .faraddr 0
-    .faraddr ObjData_21 + 10574
+    .faraddr ObjData_21 + 19686
     .faraddr 0
     .faraddr 0
     .faraddr 0
+    .faraddr ObjData_21 + 20352
+    .faraddr ObjData_21 + 20370
+    .faraddr ObjData_21 + 20916
+    .faraddr ObjData_21 + 21030
+    .faraddr ObjData_21 + 21200
     .faraddr 0
-    .faraddr ObjData_21 + 10628
     .faraddr 0
-    .faraddr ObjData_21 + 10678
+    .faraddr ObjData_21 + 21374
+    .faraddr ObjData_21 + 21576
+    .faraddr ObjData_21 + 21834
+    .faraddr 0
+    .faraddr ObjData_21 + 22500
 
-ObjProfile_92:                                  ; ('world', 2, 0)
+ObjProfile_93:                                  ; ('world', 2, 0)
     .faraddr ObjData_00 + 10655
     .faraddr ObjData_00 + 10655
     .faraddr 0
@@ -9492,38 +9543,38 @@ ObjProfile_92:                                  ; ('world', 2, 0)
     .faraddr ObjData_00 + 10655
     .faraddr ObjData_00 + 10655
     .faraddr ObjData_00 + 10655
-    .faraddr ObjData_21 + 10740                ; PH_CELLS: local id - 1 -> global id (words)
-    .faraddr ObjData_21 + 11386                ; PH_INIT: pattern cell, local id; $FFFF
-    .faraddr ObjLists_92
+    .faraddr ObjData_21 + 23422                ; PH_CELLS: local id - 1 -> global id (words)
+    .faraddr ObjData_21 + 24074                ; PH_INIT: pattern cell, local id; $FFFF
+    .faraddr ObjLists_93
     .byte 16                               ; PH_NLISTS
     .byte 0                               ; PH_NPIN
     .byte 2                               ; PH_TABLES
     .byte 128                              ; PH_RING
     .faraddr 0
     .faraddr 0
-    .word 322                         ; PH_NIDS
+    .word 325                         ; PH_NIDS
     .faraddr ObjData_18 + 526                ; PH_PSETS: pattern cell -> the sprite sets that name it (bit s)
     .byte 0                               ; PH_RES: every cell resident (method R)
-.global ObjProfile_92
-ObjLists_92:
+.global ObjProfile_93
+ObjLists_93:
     .faraddr 0
     .faraddr 0
     .faraddr 0
     .faraddr 0
-    .faraddr ObjData_21 + 11912
+    .faraddr ObjData_21 + 24600
     .faraddr 0
     .faraddr 0
-    .faraddr ObjData_21 + 12426
-    .faraddr 0
-    .faraddr 0
-    .faraddr 0
+    .faraddr ObjData_21 + 25126
     .faraddr 0
     .faraddr 0
     .faraddr 0
     .faraddr 0
-    .faraddr ObjData_21 + 11912
+    .faraddr 0
+    .faraddr 0
+    .faraddr 0
+    .faraddr ObjData_21 + 24600
 
-ObjProfile_93:                                  ; ('world', 3, 0)
+ObjProfile_94:                                  ; ('world', 3, 0)
     .faraddr ObjData_00 + 10655
     .faraddr ObjData_00 + 10655
     .faraddr 0
@@ -9533,24 +9584,32 @@ ObjProfile_93:                                  ; ('world', 3, 0)
     .faraddr ObjData_00 + 10655
     .faraddr ObjData_00 + 10655
     .faraddr ObjData_00 + 10655
-    .faraddr ObjData_21 + 12732                ; PH_CELLS: local id - 1 -> global id (words)
-    .faraddr ObjData_21 + 13218                ; PH_INIT: pattern cell, local id; $FFFF
-    .faraddr ObjLists_93
-    .byte 2                               ; PH_NLISTS
+    .faraddr ObjData_21 + 25432                ; PH_CELLS: local id - 1 -> global id (words)
+    .faraddr ObjData_21 + 26168                ; PH_INIT: pattern cell, local id; $FFFF
+    .faraddr ObjLists_94
+    .byte 10                               ; PH_NLISTS
     .byte 0                               ; PH_NPIN
     .byte 2                               ; PH_TABLES
     .byte 128                              ; PH_RING
     .faraddr 0
     .faraddr 0
-    .word 242                         ; PH_NIDS
-    .faraddr ObjData_18 + 13346                ; PH_PSETS: pattern cell -> the sprite sets that name it (bit s)
+    .word 367                         ; PH_NIDS
+    .faraddr ObjData_18 + 20914                ; PH_PSETS: pattern cell -> the sprite sets that name it (bit s)
     .byte 0                               ; PH_RES: every cell resident (method R)
-.global ObjProfile_93
-ObjLists_93:
+.global ObjProfile_94
+ObjLists_94:
     .faraddr 0
-    .faraddr ObjData_21 + 14012
+    .faraddr ObjData_21 + 26962
+    .faraddr ObjData_21 + 27220
+    .faraddr ObjData_21 + 27398
+    .faraddr 0
+    .faraddr 0
+    .faraddr 0
+    .faraddr 0
+    .faraddr ObjData_21 + 27560
+    .faraddr ObjData_21 + 27722
 
-ObjProfile_94:                                  ; ('world', 4, 0)
+ObjProfile_95:                                  ; ('world', 4, 0)
     .faraddr ObjData_00 + 10655
     .faraddr ObjData_00 + 10655
     .faraddr 0
@@ -9560,32 +9619,33 @@ ObjProfile_94:                                  ; ('world', 4, 0)
     .faraddr ObjData_00 + 10655
     .faraddr ObjData_00 + 10655
     .faraddr ObjData_00 + 10655
-    .faraddr ObjData_21 + 14270                ; PH_CELLS: local id - 1 -> global id (words)
-    .faraddr ObjData_21 + 15376                ; PH_INIT: pattern cell, local id; $FFFF
-    .faraddr ObjLists_94
-    .byte 10                               ; PH_NLISTS
+    .faraddr ObjData_21 + 27804                ; PH_CELLS: local id - 1 -> global id (words)
+    .faraddr ObjData_21 + 29492                ; PH_INIT: pattern cell, local id; $FFFF
+    .faraddr ObjLists_95
+    .byte 11                               ; PH_NLISTS
     .byte 0                               ; PH_NPIN
     .byte 2                               ; PH_TABLES
     .byte 128                              ; PH_RING
     .faraddr 0
     .faraddr 0
-    .word 552                         ; PH_NIDS
-    .faraddr ObjData_18 + 19048                ; PH_PSETS: pattern cell -> the sprite sets that name it (bit s)
+    .word 843                         ; PH_NIDS
+    .faraddr ObjData_18 + 26616                ; PH_PSETS: pattern cell -> the sprite sets that name it (bit s)
     .byte 0                               ; PH_RES: every cell resident (method R)
-.global ObjProfile_94
-ObjLists_94:
-    .faraddr ObjData_21 + 16858
+.global ObjProfile_95
+ObjLists_95:
+    .faraddr ObjData_21 + 30974
     .faraddr 0
     .faraddr 0
-    .faraddr ObjData_21 + 17208
-    .faraddr ObjData_21 + 17558
+    .faraddr ObjData_22 + 0
+    .faraddr ObjData_22 + 574
     .faraddr 0
+    .faraddr ObjData_22 + 1340
+    .faraddr ObjData_22 + 1570
     .faraddr 0
-    .faraddr ObjData_21 + 17908
-    .faraddr 0
-    .faraddr ObjData_21 + 18150
+    .faraddr ObjData_22 + 1812
+    .faraddr ObjData_22 + 2578
 
-ObjProfile_95:                                  ; ('world', 5, 0)
+ObjProfile_96:                                  ; ('world', 5, 0)
     .faraddr ObjData_00 + 10655
     .faraddr ObjData_00 + 10655
     .faraddr 0
@@ -9595,37 +9655,37 @@ ObjProfile_95:                                  ; ('world', 5, 0)
     .faraddr ObjData_00 + 10655
     .faraddr ObjData_00 + 10655
     .faraddr ObjData_00 + 10655
-    .faraddr ObjData_21 + 18412                ; PH_CELLS: local id - 1 -> global id (words)
-    .faraddr ObjData_21 + 19172                ; PH_INIT: pattern cell, local id; $FFFF
-    .faraddr ObjLists_95
+    .faraddr ObjData_22 + 2852                ; PH_CELLS: local id - 1 -> global id (words)
+    .faraddr ObjData_22 + 4490                ; PH_INIT: pattern cell, local id; $FFFF
+    .faraddr ObjLists_96
     .byte 15                               ; PH_NLISTS
     .byte 0                               ; PH_NPIN
     .byte 2                               ; PH_TABLES
     .byte 128                              ; PH_RING
     .faraddr 0
     .faraddr 0
-    .word 379                         ; PH_NIDS
-    .faraddr ObjData_18 + 24254                ; PH_PSETS: pattern cell -> the sprite sets that name it (bit s)
+    .word 818                         ; PH_NIDS
+    .faraddr ObjData_19 + 0                ; PH_PSETS: pattern cell -> the sprite sets that name it (bit s)
     .byte 0                               ; PH_RES: every cell resident (method R)
-.global ObjProfile_95
-ObjLists_95:
+.global ObjProfile_96
+ObjLists_96:
+    .faraddr 0
+    .faraddr ObjData_22 + 5640
+    .faraddr 0
+    .faraddr ObjData_22 + 6002
+    .faraddr 0
+    .faraddr ObjData_22 + 6002
     .faraddr 0
     .faraddr 0
     .faraddr 0
-    .faraddr ObjData_21 + 20322
     .faraddr 0
-    .faraddr ObjData_21 + 20322
-    .faraddr 0
+    .faraddr ObjData_22 + 6388
     .faraddr 0
     .faraddr 0
-    .faraddr 0
-    .faraddr ObjData_21 + 20580
-    .faraddr 0
-    .faraddr 0
-    .faraddr 0
-    .faraddr ObjData_21 + 20580
+    .faraddr ObjData_22 + 7242
+    .faraddr ObjData_22 + 6388
 
-ObjProfile_96:                                  ; ('world', 6, 0)
+ObjProfile_97:                                  ; ('world', 6, 0)
     .faraddr ObjData_00 + 10655
     .faraddr ObjData_00 + 10655
     .faraddr 0
@@ -9635,34 +9695,34 @@ ObjProfile_96:                                  ; ('world', 6, 0)
     .faraddr ObjData_00 + 10655
     .faraddr ObjData_00 + 10655
     .faraddr ObjData_00 + 10655
-    .faraddr ObjData_21 + 20702                ; PH_CELLS: local id - 1 -> global id (words)
-    .faraddr ObjData_21 + 22076                ; PH_INIT: pattern cell, local id; $FFFF
-    .faraddr ObjLists_96
+    .faraddr ObjData_22 + 7792                ; PH_CELLS: local id - 1 -> global id (words)
+    .faraddr ObjData_22 + 9612                ; PH_INIT: pattern cell, local id; $FFFF
+    .faraddr ObjLists_97
     .byte 12                               ; PH_NLISTS
     .byte 0                               ; PH_NPIN
     .byte 2                               ; PH_TABLES
     .byte 128                              ; PH_RING
     .faraddr 0
     .faraddr 0
-    .word 686                         ; PH_NIDS
-    .faraddr ObjData_20 + 28530                ; PH_PSETS: pattern cell -> the sprite sets that name it (bit s)
+    .word 909                         ; PH_NIDS
+    .faraddr ObjData_21 + 4632                ; PH_PSETS: pattern cell -> the sprite sets that name it (bit s)
     .byte 0                               ; PH_RES: every cell resident (method R)
-.global ObjProfile_96
-ObjLists_96:
+.global ObjProfile_97
+ObjLists_97:
     .faraddr 0
-    .faraddr ObjData_21 + 22846
+    .faraddr ObjData_22 + 10382
+    .faraddr ObjData_22 + 10936
+    .faraddr ObjData_22 + 11082
     .faraddr 0
+    .faraddr ObjData_22 + 11200
     .faraddr 0
+    .faraddr ObjData_22 + 11842
+    .faraddr ObjData_22 + 12664
     .faraddr 0
-    .faraddr ObjData_21 + 23104
-    .faraddr 0
-    .faraddr ObjData_21 + 23394
-    .faraddr ObjData_21 + 23988
-    .faraddr 0
-    .faraddr ObjData_21 + 24390
-    .faraddr ObjData_21 + 24776
+    .faraddr ObjData_22 + 13070
+    .faraddr ObjData_22 + 13456
 
-ObjProfile_97:                                  ; ('world', 7, 0)
+ObjProfile_98:                                  ; ('world', 7, 0)
     .faraddr ObjData_00 + 10655
     .faraddr ObjData_00 + 10655
     .faraddr 0
@@ -9672,32 +9732,39 @@ ObjProfile_97:                                  ; ('world', 7, 0)
     .faraddr ObjData_00 + 10655
     .faraddr ObjData_00 + 10655
     .faraddr ObjData_00 + 10655
-    .faraddr ObjData_21 + 24938                ; PH_CELLS: local id - 1 -> global id (words)
-    .faraddr ObjData_21 + 22076                ; PH_INIT: pattern cell, local id; $FFFF
-    .faraddr ObjLists_97
-    .byte 10                               ; PH_NLISTS
+    .faraddr ObjData_22 + 13718                ; PH_CELLS: local id - 1 -> global id (words)
+    .faraddr ObjData_22 + 9612                ; PH_INIT: pattern cell, local id; $FFFF
+    .faraddr ObjLists_98
+    .byte 17                               ; PH_NLISTS
     .byte 0                               ; PH_NPIN
     .byte 2                               ; PH_TABLES
     .byte 128                              ; PH_RING
     .faraddr 0
     .faraddr 0
-    .word 247                         ; PH_NIDS
-    .faraddr ObjData_21 + 0                ; PH_PSETS: pattern cell -> the sprite sets that name it (bit s)
+    .word 1139                         ; PH_NIDS
+    .faraddr ObjData_21 + 7568                ; PH_PSETS: pattern cell -> the sprite sets that name it (bit s)
     .byte 0                               ; PH_RES: every cell resident (method R)
-.global ObjProfile_97
-ObjLists_97:
+.global ObjProfile_98
+ObjLists_98:
     .faraddr 0
-    .faraddr ObjData_21 + 25434
-    .faraddr ObjData_21 + 25512
+    .faraddr ObjData_22 + 15998
+    .faraddr ObjData_22 + 16256
     .faraddr 0
-    .faraddr ObjData_21 + 25522
+    .faraddr ObjData_22 + 17450
     .faraddr 0
-    .faraddr ObjData_21 + 25512
+    .faraddr ObjData_22 + 17856
     .faraddr 0
     .faraddr 0
-    .faraddr ObjData_21 + 25600
+    .faraddr ObjData_22 + 18942
+    .faraddr 0
+    .faraddr 0
+    .faraddr 0
+    .faraddr 0
+    .faraddr 0
+    .faraddr 0
+    .faraddr ObjData_22 + 19940
 
-ObjProfile_98:                                  ; ('world', 8, 0)
+ObjProfile_99:                                  ; ('world', 8, 0)
     .faraddr ObjData_00 + 10655
     .faraddr ObjData_00 + 10655
     .faraddr 0
@@ -9707,9 +9774,9 @@ ObjProfile_98:                                  ; ('world', 8, 0)
     .faraddr ObjData_00 + 10655
     .faraddr ObjData_00 + 10655
     .faraddr ObjData_00 + 10655
-    .faraddr ObjData_21 + 25678                ; PH_CELLS: local id - 1 -> global id (words)
-    .faraddr ObjData_21 + 26758                ; PH_INIT: pattern cell, local id; $FFFF
-    .faraddr ObjLists_98
+    .faraddr ObjData_22 + 20962                ; PH_CELLS: local id - 1 -> global id (words)
+    .faraddr ObjData_22 + 22042                ; PH_INIT: pattern cell, local id; $FFFF
+    .faraddr ObjLists_99
     .byte 6                               ; PH_NLISTS
     .byte 0                               ; PH_NPIN
     .byte 2                               ; PH_TABLES
@@ -9717,18 +9784,18 @@ ObjProfile_98:                                  ; ('world', 8, 0)
     .faraddr 0
     .faraddr 0
     .word 539                         ; PH_NIDS
-    .faraddr ObjData_21 + 5326                ; PH_PSETS: pattern cell -> the sprite sets that name it (bit s)
+    .faraddr ObjData_21 + 12894                ; PH_PSETS: pattern cell -> the sprite sets that name it (bit s)
     .byte 0                               ; PH_RES: every cell resident (method R)
-.global ObjProfile_98
-ObjLists_98:
+.global ObjProfile_99
+ObjLists_99:
     .faraddr 0
     .faraddr 0
     .faraddr 0
-    .faraddr ObjData_21 + 28016
-    .faraddr ObjData_21 + 28714
-    .faraddr ObjData_21 + 28972
+    .faraddr ObjData_22 + 23300
+    .faraddr ObjData_22 + 23998
+    .faraddr ObjData_22 + 24256
 
-ObjProfile_99:                                  ; ('oldcard', 0, 0)
+ObjProfile_100:                                  ; ('oldcard', 0, 0)
     .faraddr ObjData_06 + 14316
     .faraddr 0
     .faraddr 0
@@ -9738,8 +9805,8 @@ ObjProfile_99:                                  ; ('oldcard', 0, 0)
     .faraddr 0
     .faraddr 0
     .faraddr 0
-    .faraddr ObjData_21 + 29042                ; PH_CELLS: local id - 1 -> global id (words)
-    .faraddr ObjData_21 + 29044                ; PH_INIT: pattern cell, local id; $FFFF
+    .faraddr ObjData_22 + 24326                ; PH_CELLS: local id - 1 -> global id (words)
+    .faraddr ObjData_22 + 24328                ; PH_INIT: pattern cell, local id; $FFFF
     .faraddr 0
     .byte 0                               ; PH_NLISTS
     .byte 0                               ; PH_NPIN
@@ -9748,7 +9815,7 @@ ObjProfile_99:                                  ; ('oldcard', 0, 0)
     .faraddr 0
     .faraddr 0
     .word 0                         ; PH_NIDS
-    .faraddr ObjData_21 + 29046                ; PH_PSETS: pattern cell -> the sprite sets that name it (bit s)
+    .faraddr ObjData_22 + 24330                ; PH_PSETS: pattern cell -> the sprite sets that name it (bit s)
     .byte 0                               ; PH_RES: every cell resident (method R)
-.global ObjProfile_99
+.global ObjProfile_100
 

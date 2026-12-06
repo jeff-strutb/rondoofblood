@@ -56,6 +56,11 @@ EndingEffectList:
     rts
 @at0:
     lda ScriptSlotScript,x
+    CALL StoryEffectHead        ; native: a story world's own SNES-form list for the set on screen (snes/native/story.s), X and Y kept
+    bcs @disc
+    jmp EndingEffectWorld
+@disc:
+    lda ScriptSlotScript,x      ; no world up: the stage overlay's list (gamedata.py ENDING)
     bpl @at1
     asl a
     tay
@@ -92,15 +97,7 @@ EndingEffectList:
     lda (<zTemp00),y
     cmp #$FF
     beq @at3
-    lda ScriptSlotScript,x      ; native: the build's SNES form of this list's load for the set on screen (snes/native/story.s StoryPaletteLoad)
-    phy
-    ldy ScriptSlotField18,x
-    CALL StoryPaletteLoad
-    ply
-    bcc @at5
-    lda (<zTemp00),y            ; no SNES form (no story world, or a list the build has not rewritten): the packed block as before
     CALL LoadPackedPalette
-@at5:
     inc ScriptSlotField18,x
     bra EndingEffectList
 @at3:
@@ -112,6 +109,51 @@ EndingEffectList:
     and #$7F
     cmp ScriptSlotField24,x
     bcs @at4
+    stz ScriptSlotKind,x
+    stz ScriptSlotScript,x
+    stz ScriptSlotField18,x
+    stz ScriptSlotField24,x
+    stz ScriptSlotTimer,x
+    stz ScriptSlotField3C,x
+    stz ScriptSlotField48,x
+    stz ScriptSlotField54,x
+    rts
+
+; WHAT IT DOES: EndingEffectList's steps while a story world is up, on the world's SNES-form list (StoryEffectHead): the timer from its first byte, the rounds from its
+; second, load k made by StoryPaletteLoad while word k after them is not $FFFF; the slot's fields stepped and given back as the original's (6C:82E9).
+; Entry: X the slot, zTemp00-02 the list (StoryEffectHead). Exit: as EndingEffectList.
+EndingEffectWorld:
+.a8
+.i8
+    lda [<zTemp00]              ; the timer (the original's CLY / LDA (zTemp00),Y)
+    sta ScriptSlotTimer,x
+@load:
+    lda ScriptSlotField18,x
+    asl a
+    clc
+    adc #$02
+    tay
+    rep #$20
+.a16
+    lda [<zTemp00],y            ; load F18's run list; $FFFF the list's end (the original's entry that starts $FF)
+    cmp #$FFFF
+    sep #$20
+.a8
+    beq @round
+    lda ScriptSlotScript,x
+    ldy ScriptSlotField18,x
+    CALL StoryPaletteLoad       ; X, Y and zTemp00-02 kept
+    inc ScriptSlotField18,x
+    jmp EndingEffectList
+@round:
+    inc ScriptSlotField24,x
+    stz ScriptSlotField18,x
+    ldy #$01
+    lda [<zTemp00],y            ; the rounds: bit 7 for ever
+    bmi @load
+    and #$7F
+    cmp ScriptSlotField24,x
+    bcs @load
     stz ScriptSlotKind,x
     stz ScriptSlotScript,x
     stz ScriptSlotField18,x

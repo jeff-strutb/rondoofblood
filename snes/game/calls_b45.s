@@ -6,6 +6,7 @@
 .include "huc.inc"
 .include "slot.inc"
 .include "batch1.inc"
+.include "bg_map.inc"
 
 .export StopAtWall0EC0, WalkUntilCount0EC0, ChooseAfterWalk0EC0, SpeedByFacing0EC0, ListSpawnThenState4_0EC0, BounceThenSlide0EC0
 .export SlideToStop0EC0, OnToD409_0ECB, OnToD987_0ECB, RippleUnderPlayer0ECB, StepColumns0ECB, ColumnStep0ECB
@@ -431,22 +432,12 @@ ColumnStep0ECB:
 ; 16-bit: zTemp00 as native words (rep #$20, the slot doubled in Y or X where indexed); no A, N or Z the original left from the high byte is read after the runs.
 ; Entry: X the column. Exit: X kept; no caller reads more.
 ; @disc load stage 9
-; @disc ptrs ColumnDown0ECBCells 74:D5C8 23
-; @disc bytes ColumnDown0ECBCellsData 74:D624 71
 ColumnDown0ECB:
 .a8
 .i8
     jsr ColumnPoint0ECB
     CALL ScreenTileAddress0ECB
-    txa
-    asl a
-    tay
-    rep #$20
-.a16
-    lda ColumnDown0ECBCells,y
-    sta <zTemp00
-    sep #$20
-.a8
+    lda #SITE_COLDN_P              ; the room\'s table of this column\'s cells (build time, lists.py site_image)
     JUMP DrawColumnCell0ECB
 
 ; @original ColumnUp0ECB 74:D4C1
@@ -456,22 +447,12 @@ ColumnDown0ECB:
 ; 16-bit: zTemp00 as native words (rep #$20, the slot doubled in Y or X where indexed); no A, N or Z the original left from the high byte is read after the runs.
 ; Entry: X the column. Exit: X kept; no caller reads more.
 ; @disc load stage 9
-; @disc ptrs ColumnUp0ECBCells 74:D5F6 23
-; @disc bytes ColumnUp0ECBCellsData 74:D66C 77
 ColumnUp0ECB:
 .a8
 .i8
     jsr ColumnPoint0ECB
     CALL ScreenTileAddress0ECB
-    txa
-    asl a
-    tay
-    rep #$20
-.a16
-    lda ColumnUp0ECBCells,y
-    sta <zTemp00
-    sep #$20
-.a8
+    lda #SITE_COLUP_P              ; the room\'s table of this column\'s cells (build time, lists.py site_image)
     JUMP DrawColumnCell0ECB
 
 ; @original ColumnPoint0ECB 74:D4D7
@@ -612,22 +593,12 @@ ColumnStepB0ECB:
 ; 16-bit: zTemp00 as native words (rep #$20, the slot doubled in Y or X where indexed); no A, N or Z the original left from the high byte is read after the runs.
 ; Entry: X the column. Exit: X kept; no caller reads more.
 ; @disc load stage 9
-; @disc ptrs ColumnDownB0ECBCells 74:D7FD 20
-; @disc bytes ColumnDownB0ECBCellsData 74:D84D 81
 ColumnDownB0ECB:
 .a8
 .i8
     jsr ColumnPointB0ECB
     CALL ScreenTileAddress0ECB
-    txa
-    asl a
-    tay
-    rep #$20
-.a16
-    lda ColumnDownB0ECBCells,y
-    sta <zTemp00
-    sep #$20
-.a8
+    lda #SITE_COLDNB_P              ; the room\'s table of this column\'s cells (build time, lists.py site_image)
     JUMP DrawColumnCell0ECB
 
 ; @original ColumnUpB0ECB 74:D772
@@ -637,22 +608,12 @@ ColumnDownB0ECB:
 ; 16-bit: zTemp00 as native words (rep #$20, the slot doubled in Y or X where indexed); no A, N or Z the original left from the high byte is read after the runs.
 ; Entry: X the column. Exit: X kept; no caller reads more.
 ; @disc load stage 9
-; @disc ptrs ColumnUpB0ECBCells 74:D825 20
-; @disc bytes ColumnUpB0ECBCellsData 74:D89F 87
 ColumnUpB0ECB:
 .a8
 .i8
     jsr ColumnPointB0ECB
     CALL ScreenTileAddress0ECB
-    txa
-    asl a
-    tay
-    rep #$20
-.a16
-    lda ColumnUpB0ECBCells,y
-    sta <zTemp00
-    sep #$20
-.a8
+    lda #SITE_COLUPB_P              ; the room\'s table of this column\'s cells (build time, lists.py site_image)
     JUMP DrawColumnCell0ECB
 
 ; @original ColumnPointB0ECB 74:D788

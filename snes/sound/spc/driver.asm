@@ -11,9 +11,9 @@
 ;
 ; The earlier attempt's driver (branch snes-port, docs/rondo/snes/SOUND.md) is the base. What differs here:
 ;   - the tick comes from SPC timer 2, at the PC Engine's frame rate, not from the S-CPU (see Tick);
-;   - the in-game voice is not streamed: a clip is a BRR sample held in a sample set (spc_voices.py), which the
-;     S-CPU loads into RAM through the load mode below, and a voice is played by one item naming its sample
-;     and pitch;
+;   - the in-game voice is streamed in: a clip is BRR in the MSU-1's data (spc_voices.py); the S-CPU fills one buffer
+;     (SET_BASE up, the one sample VOICE_FIRST) a chunk at a time while the clip plays, ahead of the S-DSP, and a
+;     voice is played by one item giving its pitch;
 ;   - the data is brought in by the S-CPU through the load mode (the IPL brings only this code).
 ; The data's addresses are spc_layout.asm's (written by spc_data.py).
 ;
@@ -28,6 +28,9 @@
 ;   $08         start: the data is in, run SoundInit and the tick
 ;   $10         load mode: blocks of data follow, three bytes a handshake (LoadBlocks), until the end block
 ;   $20         stop the in-game voice
+;   $30         a chunk of the in-game voice's clip: port 1 the handshakes (1-255); that many three-byte handshakes
+;               follow, into the buffer where the last chunk ended (the load mode's handshake), then the main loop
+;   $31         a new clip: the voice stopped, the buffer's write place back at its start
 ;   $40 + h     play the in-game voice: port 1 its sample number, port 3 the pitch's low byte, h its high 4 bits
 ;   $80 + p     the game's pause bit p (zPaused bit 0): the next tick follows it
 ; Port 3 out: $A0, plus 1 while the in-game voice plays. Port 1 out is a command's result.
@@ -53,7 +56,7 @@ PORT3 = $F7
 DIRPAGE   = $1D         ; the sample directory, $1D00
 NOISESRC  = 0           ; the noise sample's number
 SILENTSRC = 2           ; a silent sample: a voice with no instrument, or a pitch the S-DSP cannot carry
-MVOL      = 97          ; the main volume
+MVOL      = 127         ; the main volume (spc_data.py: LEVELS)
 VOICE_VOL = 127         ; the in-game voice: S-DSP voice 6, VOL and GAIN
 TICK_DIV  = 107         ; timer 2's divisor: 107 x 15.625 us = 1.671875 ms
 TICK_EVERY = 10         ; timer counts a tick: 16.71875 ms, 59.813 Hz (the PC Engine's frame is 59.826 Hz, 1365 x 263 /
@@ -104,6 +107,8 @@ zDestHi      = $2C
 zLeftLo      = $2D      ; triplets left
 zLeftHi      = $2E
 zRem         = $2F      ; bytes left over
+zVPtrLo      = $30      ; the in-game voice's buffer: where the next chunk goes
+zVPtrHi      = $31
 
 ; ------------------------------------------------------------------------------- globals
 CommandIn    = $0580    ; SoundCommandIn
@@ -322,7 +327,7 @@ MainLoop:
     bpl +
     and a, #$01                 ; $80 + p: the pause bit
     mov.b zPausedIn, a
-    bra .done
+    jmp .done
 +   cmp a, #$40
     bcc +
     call VoicePlay              ; $40 + h
@@ -331,13 +336,27 @@ MainLoop:
     bne +
     call VoiceStop
     bra .done
++   cmp a, #$30
+    bne +
+    mov a, PORT1                ; a chunk: the handshakes' count, then the item taken and the data
+    mov.b zLeftLo, a
+    mov a, zCount
+    mov PORT0, a
+    call VoiceChunk
+    jmp MainLoop
++   cmp a, #$31
+    bne +
+    call VoiceStop              ; a new clip: the buffer's start
+    mov.b zVPtrLo, #SET_BASE&$FF
+    mov.b zVPtrHi, #SET_BASE>>8
+    bra .done
 +   cmp a, #$10
     bne +
     call VoiceStop
     mov a, zCount               ; load mode: this item is taken, then the blocks
     mov PORT0, a
     call LoadBlocks
-    bra MainLoop
+    jmp MainLoop
 +   cmp a, #$08
     bne +
     call SoundInit              ; the data is in
@@ -408,6 +427,31 @@ VoicePlay:
 VoiceStop:
     mov DSPADDR, #$5C : mov DSPDATA, #$40
     mov.b zVoiceOn, #0
+    ret
+
+; VoiceChunk: zLeftLo handshakes (1-255) of three bytes each into the buffer at zVPtr, which moves on. The main
+; loop (and with it the tick) runs again when the chunk is in: the S-CPU gives a chunk a frame, not the clip at once.
+VoiceChunk:
+.next
+    call Get
+    mov y, #0
+    mov a, zH1
+    mov (zVPtrLo)+y, a
+    inc y
+    mov a, zH2
+    mov (zVPtrLo)+y, a
+    inc y
+    mov a, zH3
+    mov (zVPtrLo)+y, a
+    mov a, zVPtrLo
+    clrc
+    adc a, #3
+    mov.b zVPtrLo, a
+    mov a, zVPtrHi
+    adc a, #0
+    mov.b zVPtrHi, a
+    dec.b zLeftLo
+    bne .next
     ret
 
 ; LoadBlocks: the S-CPU's data, three bytes a handshake: it writes ports 1-3, then port 0 a count it moves on; this

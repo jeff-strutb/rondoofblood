@@ -1,0 +1,5 @@
+include ../../scripts/pce/_newgame.txt
+wait 1500
+film on
+wait 3000
+film off

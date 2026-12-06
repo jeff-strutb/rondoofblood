@@ -1,15 +1,13 @@
 ; The terrain read, written fresh for the SNES from asm/rondo/object/terrain.s's TerrainTileRead (the copy Stage 0
 ; runs, in its overlay at 6B:967F), with the stage overlay's vector to it. The original asks the PC Engine's VDC
-; for the background table's word at the point; the port keeps its own copy of that table in BW-RAM
-; (TerrainMap) and of the stage's list buffer ($7D00-$7FFF, TerrainList), both made at build time from the
-; disc by tools/snes/logic/terraindata.py for Stage 0's section and laid in RAM by whatever starts the stage
-; (the proof's harness, the play cartridge's start). The rest is the original's logic, converted.
+; for the background table's word at the point; the port keeps its own copy of that table in BW-RAM (TerrainMap, written by the
+; room draws: snes/native/rooms.s), and reads the attribute pages from the original's list buffer $7D00-$7FFF, which the game's own
+; ExpandStageLists builds at the section's start (TerrainList = SaveBuffer, the state map's place for those bytes). The rest is the
+; original's logic, converted.
 ; Conventions: snes/game/player_input.s's head.
 ;
-; Two pieces of memory of the port's own, past BW-RAM's first 8 KB (long addresses; not in state.map, which
-; places the original's base RAM):
-;   TerrainMap    $41:0000  4,096 words: the 64 by 64 background table, word = palette << 12 | tile
-;   TerrainList   $41:2000  768 bytes: the original's $7D00-$7FFF
+;   TerrainMap    $42:4000  4,096 words: the 64 by 64 background table, word = palette << 12 | tile (not in state.map: the original keeps it in VRAM)
+;   TerrainList   SaveBuffer  768 bytes: the original's $7D00-$7FFF (state.map)
 
 .p816
 .include "state.inc"
@@ -56,9 +54,11 @@
 .export TileLift2
 .export TileLift1
 
-; BW-RAM bank $42 (snes/engine/ENGINE.md section 2; bank $41 is the engine's): the 8 KB table of the original's background words and the 768-byte list buffer.
+; BW-RAM bank $42 (snes/engine/ENGINE.md section 2; bank $41 is the engine's): the 8 KB table of the original's background words. The attribute pages
+; are the original's list buffer $7D00-$7FFF, which ExpandStageLists (stage_lists.s) builds at the section's start: the state map's one place for those bytes
+; (SaveBuffer, state.inc), so the read and the build use the same memory.
 TerrainMap  = $424000
-TerrainList = $426000
+TerrainList = SaveBuffer
 
 .segment "CODE"
 .a8

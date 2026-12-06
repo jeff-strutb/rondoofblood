@@ -7,7 +7,7 @@
 .include "huc.inc"
 
 .export StepStageEnding, StepStageEndingFade
-.import VecCdPlayAgain, VecApplyVelocityX, VecApplyVelocityY, VecNextRandom, MaskVramRowsRandom
+.import VecCdPlayAgain, VecApplyVelocityX, VecApplyVelocityY, VecNextRandom
 .import StageEndingSpeeds, StageEndingTimers, StageEndingFadeRows
 
 .segment "CODE"

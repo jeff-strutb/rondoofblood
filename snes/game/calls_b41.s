@@ -6,6 +6,7 @@
 .include "huc.inc"
 .include "slot.inc"
 .include "batch1.inc"
+.include "bg_map.inc"
 
 .export RideThrowing0B4C, FaceOrCharge101B, LandThenChoose101B, MoveThenPounceOrChoose101B, ChooseByPlayer101B, CircleUntilSignal101D
 .export TurnThenTrail101E, RearmInPlay101F, OrbitTowardPoint12DB, AimTrailThenSteer12DC, AimAheadOfOwner161D, DrawColumnWhenReady161E
@@ -664,12 +665,8 @@ DrawColumnWhenReady161E:
     lda #$04
     sta <zTemp01
 @at1:
-    lda DrawColumnWhenReady161ETiles,x
-    CALL VdcWriteDataLow        ; hardware: A to the video data port's low byte
-    pha
-    lda #$B1
-    CALL VdcWriteDataHigh       ; hardware: A to its high byte (the original's ST2 #$B1; A is kept)
-    pla
+    txa
+    CALL SiteWriteColTile161E   ; the room's word for list entry X (build time), at the write cursor
     inx
     dec <zTemp01
     bne @at1

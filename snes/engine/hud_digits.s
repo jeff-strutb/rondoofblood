@@ -98,13 +98,13 @@ HexByteTiles:
     jmp WriteDigitTile
 
 ; @original DrawSelectedFileDigit 00C4:0CC
-; WHAT IT DOES: Draws the number of the selected file as a digit tile at the screen place $00CE (row 1, column 78).
+; WHAT IT DOES: Draws the number of the selected file as a digit tile at the screen place $00CE (row 3, column 14: the map is 64 cells wide).
 ; Entry: none. Exit: A the digit's tile low byte.
 DrawSelectedFileDigit:
 .a8
 .i8
-    lda #$01
-    ldx #78
+    lda #($00CE >> 6)
+    ldx #($00CE & 63)
     CALL MenuCursor
     lda f:MenuSelectedSlot
 DigitPut:
@@ -115,36 +115,36 @@ DigitPut:
     rts
 
 ; @original DrawCursorRowDigit 00C4:0E2
-; WHAT IT DOES: Draws the number of the cursor's row (MenuChosenItem) as a digit tile at the screen place $012B (row 2, column 43).
+; WHAT IT DOES: Draws the number of the cursor's row (MenuChosenItem) as a digit tile at the screen place $012B (row 4, column 43).
 DrawCursorRowDigit:
 .a8
 .i8
-    lda #$02
-    ldx #43
+    lda #($012B >> 6)
+    ldx #($012B & 63)
     CALL MenuCursor
     lda f:MenuChosenItem
     bra DigitPut
 
 ; @original DrawChosenItemDigit 00C4:0F1
-; WHAT IT DOES: Draws MenuChosenItem as a digit tile at the screen place $01C7 (row 3, column 71).
+; WHAT IT DOES: Draws MenuChosenItem as a digit tile at the screen place $01C7 (row 7, column 7).
 DrawChosenItemDigit:
 .a8
 .i8
-    lda #$03
-    ldx #71
+    lda #($01C7 >> 6)
+    ldx #($01C7 & 63)
     CALL MenuCursor
     lda f:MenuChosenItem
     bra DigitPut
 
 ; @original DrawSlotScore 00DE:14A
-; WHAT IT DOES: Draws the selected slot's total score, six digits, at the screen place $01D4 (row 3, column 84): the three score bytes of the slot
+; WHAT IT DOES: Draws the selected slot's total score, six digits, at the screen place $01D4 (row 7, column 20): the three score bytes of the slot
 ; (SaveScoreTotal + the slot's offset), highest first, each as two digit tiles.
 ; Entry: none (zSaveSlot). Exit: Y the slot's offset.
 DrawSlotScore:
 .a8
 .i8
-    lda #$03
-    ldx #84
+    lda #($01D4 >> 6)
+    ldx #($01D4 & 63)
     CALL MenuCursor
     ldx <zSaveSlot
     lda SlotOffsets,x

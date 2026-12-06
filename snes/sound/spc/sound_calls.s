@@ -17,8 +17,9 @@
 ;   VecSoundStopAll   0043:01E (69:401E).
 ;   SoundFrameTick    0043:366 (69:4366). The frame interrupt's tick of the driver. Nothing here: the SPC700 ticks itself
 ;                     from its timer at the PC Engine's frame rate. A return.
-;   AdpcmLoad         A the ADPCM image, 0048:643 (6A:6E43). Loads the stage's voices: the sample set of the voices that
-;                     image (with the stage's and character's second-set bit) can play. Nothing if it is the one
+;   AdpcmLoad         A the ADPCM image, 0048:643 (6A:6E43). Tells the sound side the stage's voices: which clips the
+;                     voice commands mean with that image (and the stage's and character's second-set bit); the clips
+;                     are streamed from the MSU-1's data when a voice plays. Nothing if it is the one
 ;                     already loaded (zMusicWanted, as the original). Exit as the original: A kept and Z, C set if
 ;                     already; else A 0, N and Z as that, C set.
 ;   VecAdpcmLoad      0043:090 (69:4090).
@@ -28,9 +29,8 @@
 ;   BiosAdStat        the System Card's ad_stat, $E045: A nonzero while a voice plays or a request for one is not yet
 ;                     taken, or a speech line plays (BiosAdStatLine); X the same; N and Z from A.
 ; and two that the original has no call for:
-;   SoundLoadSet      A the set's number within the voices' context (0 is the one AdpcmLoad loaded): loads another set
-;                     of the same stage's voices, for a section whose clips were not in the first.
-;   SoundSetVolume    A the main volume of the sound driver (the S-DSP's MVOL, 97 at the start).
+;   SoundLoadSet      kept for callers of the earlier sample-set design: does nothing now (a clip is streamed when it plays).
+;   SoundSetVolume    A the main volume of the sound driver (the S-DSP's MVOL, 127 at the start).
 
 .p816
 .include "state.inc"
@@ -252,15 +252,11 @@ BiosAdStat:
     ora #$00
     rts
 
-; WHAT IT DOES: Asks for another sample set of the voices loaded.
+; WHAT IT DOES: Nothing: a voice's clip is streamed when it plays, so no set is loaded ahead.
 ; Entry: A the set number. Exit: A, X, Y kept.
 SoundLoadSet:
 .a8
 .i8
-    phx
-    ldx #SK_LOAD_SET
-    jsr SndPost
-    plx
     rts
 
 ; WHAT IT DOES: Sets the sound driver's main volume.

@@ -41,6 +41,10 @@ Reset:
     lda #$8F
     sta INIDISP
     stz NMITIMEN
+    lda #$CB                    ; the S-CPU's wait in WRAM (SCPU_WAIT: WAI, RTS): while it waits there its bus address is not ROM, so the SA-1's ROM
+    sta SCPU_WAIT               ; fetches take 1 cycle, not 2 (snes/native_plan/snes_facts.md 9.2)
+    lda #$60
+    sta SCPU_WAIT+1
     jsr ClearPorts
 
     lda #$20

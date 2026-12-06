@@ -5326,2875 +5326,2875 @@ ObjGCells2:
     .faraddr ObjCell_43 + 12800
     .word $0F3E
     .faraddr ObjCell_43 + 12928
-    .word $FFFE
+    .word $0032
     .faraddr ObjCell_43 + 13056
-    .word $3F3E
+    .word $00FA
     .faraddr ObjCell_43 + 13184
-    .word $022E
+    .word $14FA
     .faraddr ObjCell_43 + 13312
-    .word $DFFE
+    .word $00FA
     .faraddr ObjCell_43 + 13440
-    .word $FEFE
+    .word $14FA
     .faraddr ObjCell_43 + 13568
-    .word $7356
+    .word $00F2
     .faraddr ObjCell_43 + 13696
-    .word $0136
+    .word $5478
     .faraddr ObjCell_43 + 13824
-    .word $FBAA
+    .word $14F8
     .faraddr ObjCell_43 + 13952
-    .word $E5FE
+    .word $00FA
     .faraddr ObjCell_43 + 14080
-    .word $15FC
+    .word $147A
     .faraddr ObjCell_43 + 14208
-    .word $5112
+    .word $00FA
     .faraddr ObjCell_43 + 14336
-    .word $7BDE
+    .word $00FA
     .faraddr ObjCell_43 + 14464
-    .word $3236
+    .word $14FA
     .faraddr ObjCell_43 + 14592
-    .word $FFFE
+    .word $14FA
     .faraddr ObjCell_43 + 14720
-    .word $7776
+    .word $4478
     .faraddr ObjCell_43 + 14848
-    .word $BFFE
+    .word $44F8
     .faraddr ObjCell_43 + 14976
-    .word $BFFE
+    .word $44FA
     .faraddr ObjCell_43 + 15104
-    .word $5F9E
+    .word $40FA
     .faraddr ObjCell_43 + 15232
-    .word $FFDE
+    .word $E7FE
     .faraddr ObjCell_43 + 15360
-    .word $FFFE
+    .word $14F8
     .faraddr ObjCell_43 + 15488
-    .word $F3FE
+    .word $54F8
     .faraddr ObjCell_43 + 15616
-    .word $FFFE
+    .word $14F8
     .faraddr ObjCell_43 + 15744
-    .word $3F1E
+    .word $EBFE
     .faraddr ObjCell_43 + 15872
-    .word $FFFE
+    .word $CB76
     .faraddr ObjCell_43 + 16000
-    .word $FFFE
+    .word $54FA
     .faraddr ObjCell_43 + 16128
-    .word $DFDE
+    .word $04FA
     .faraddr ObjCell_43 + 16256
-    .word $F7FE
+    .word $147A
     .faraddr ObjCell_43 + 16384
-    .word $3FFE
+    .word $147A
     .faraddr ObjCell_43 + 16512
-    .word $FFFE
+    .word $04FA
     .faraddr ObjCell_43 + 16640
-    .word $FFF6
+    .word $14FA
     .faraddr ObjCell_43 + 16768
-    .word $DFFE
+    .word $4478
     .faraddr ObjCell_43 + 16896
-    .word $FFFE
+    .word $4478
     .faraddr ObjCell_43 + 17024
-    .word $FFFE
+    .word $00FA
     .faraddr ObjCell_43 + 17152
-    .word $FFFE
+    .word $45FA
     .faraddr ObjCell_43 + 17280
-    .word $FFFE
+    .word $00FA
     .faraddr ObjCell_43 + 17408
-    .word $FFFE
+    .word $E7FA
     .faraddr ObjCell_43 + 17536
-    .word $FFFE
+    .word $00FA
     .faraddr ObjCell_43 + 17664
-    .word $FFFE
+    .word $54FA
     .faraddr ObjCell_43 + 17792
-    .word $FFFE
+    .word $8BF6
     .faraddr ObjCell_43 + 17920
-    .word $BFFE
+    .word $ABF6
     .faraddr ObjCell_43 + 18048
-    .word $FFFE
+    .word $547A
     .faraddr ObjCell_43 + 18176
-    .word $FBFE
+    .word $54FA
     .faraddr ObjCell_43 + 18304
-    .word $FFFE
+    .word $14FA
     .faraddr ObjCell_43 + 18432
-    .word $2F5E
+    .word $14F8
     .faraddr ObjCell_43 + 18560
-    .word $FDFE
+    .word $04FA
     .faraddr ObjCell_43 + 18688
-    .word $DD7E
+    .word $14FA
     .faraddr ObjCell_43 + 18816
-    .word $FFFE
+    .word $8B04
     .faraddr ObjCell_43 + 18944
-    .word $FFFE
+    .word $EA04
     .faraddr ObjCell_43 + 19072
-    .word $5FFE
+    .word $8B04
     .faraddr ObjCell_43 + 19200
-    .word $FFFE
+    .word $CA04
     .faraddr ObjCell_43 + 19328
-    .word $FFFE
+    .word $CA04
     .faraddr ObjCell_43 + 19456
-    .word $FFFE
+    .word $CA04
     .faraddr ObjCell_43 + 19584
-    .word $FFFE
+    .word $CA00
     .faraddr ObjCell_43 + 19712
-    .word $FFDE
+    .word $CA00
     .faraddr ObjCell_43 + 19840
-    .word $FDFE
+    .word $CA04
     .faraddr ObjCell_43 + 19968
-    .word $F7FE
+    .word $CA04
     .faraddr ObjCell_43 + 20096
-    .word $7FDE
+    .word $EF78
     .faraddr ObjCell_43 + 20224
-    .word $FFFE
+    .word $CE7A
     .faraddr ObjCell_43 + 20352
-    .word $FFFE
+    .word $8B04
     .faraddr ObjCell_43 + 20480
-    .word $FFFE
+    .word $CB04
     .faraddr ObjCell_43 + 20608
-    .word $FFFE
+    .word $AB04
     .faraddr ObjCell_43 + 20736
-    .word $101E
+    .word $EBFE
     .faraddr ObjCell_43 + 20864
-    .word $101E
+    .word $CA00
     .faraddr ObjCell_43 + 20992
-    .word $10C0
+    .word $CA04
     .faraddr ObjCell_43 + 21120
-    .word $1DC0
+    .word $EB04
     .faraddr ObjCell_43 + 21248
-    .word $7CC6
+    .word $CA04
     .faraddr ObjCell_43 + 21376
-    .word $0380
+    .word $CA00
     .faraddr ObjCell_43 + 21504
-    .word $0300
+    .word $CA04
     .faraddr ObjCell_43 + 21632
-    .word $11C0
+    .word $EEFC
     .faraddr ObjCell_43 + 21760
-    .word $0380
+    .word $EEF4
     .faraddr ObjCell_43 + 21888
-    .word $1380
+    .word $00FA
     .faraddr ObjCell_43 + 22016
-    .word $10C0
+    .word $54FA
     .faraddr ObjCell_43 + 22144
-    .word $0380
+    .word $00B2
     .faraddr ObjCell_43 + 22272
-    .word $9FCE
+    .word $54FA
     .faraddr ObjCell_43 + 22400
-    .word $101E
+    .word $EA04
     .faraddr ObjCell_43 + 22528
-    .word $101E
+    .word $00B2
     .faraddr ObjCell_43 + 22656
-    .word $101E
+    .word $CA04
     .faraddr ObjCell_43 + 22784
-    .word $101E
+    .word $4606
     .faraddr ObjCell_43 + 22912
-    .word $101E
+    .word $42CE
     .faraddr ObjCell_43 + 23040
-    .word $101E
+    .word $7706
     .faraddr ObjCell_43 + 23168
-    .word $9FC0
+    .word $5ECE
     .faraddr ObjCell_43 + 23296
-    .word $8F5E
+    .word $770E
     .faraddr ObjCell_43 + 23424
-    .word $9C9E
+    .word $F6FE
     .faraddr ObjCell_43 + 23552
-    .word $001C
-    .faraddr ObjCell_43 + 23680
-    .word $101E
-    .faraddr ObjCell_43 + 23808
-    .word $101E
-    .faraddr ObjCell_43 + 23936
-    .word $101E
-    .faraddr ObjCell_43 + 24064
-    .word $101E
-    .faraddr ObjCell_43 + 24192
-    .word $101E
-    .faraddr ObjCell_43 + 24320
-    .word $101E
-    .faraddr ObjCell_43 + 24448
-    .word $101E
-    .faraddr ObjCell_43 + 24576
-    .word $101E
-    .faraddr ObjCell_43 + 24704
-    .word $101E
-    .faraddr ObjCell_43 + 24832
-    .word $101E
-    .faraddr ObjCell_43 + 24960
-    .word $101E
-    .faraddr ObjCell_43 + 25088
-    .word $101E
-    .faraddr ObjCell_43 + 25216
-    .word $5544
-    .faraddr ObjCell_43 + 25344
-    .word $C8E0
-    .faraddr ObjCell_43 + 25472
-    .word $FF40
-    .faraddr ObjCell_43 + 25600
-    .word $F3CE
-    .faraddr ObjCell_43 + 25728
-    .word $E080
-    .faraddr ObjCell_43 + 25856
-    .word $E91A
-    .faraddr ObjCell_43 + 25984
-    .word $F910
-    .faraddr ObjCell_43 + 26112
-    .word $559A
-    .faraddr ObjCell_43 + 26240
-    .word $A90E
-    .faraddr ObjCell_43 + 26368
-    .word $998E
-    .faraddr ObjCell_43 + 26496
-    .word $FDFE
-    .faraddr ObjCell_43 + 26624
-    .word $E196
-    .faraddr ObjCell_43 + 26752
-    .word $CFF2
-    .faraddr ObjCell_43 + 26880
-    .word $EE6E
-    .faraddr ObjCell_43 + 27008
-    .word $ABDE
-    .faraddr ObjCell_43 + 27136
-    .word $FFB8
-    .faraddr ObjCell_43 + 27264
-    .word $E7CE
-    .faraddr ObjCell_43 + 27392
     .word $FFFE
+    .faraddr ObjCell_43 + 23680
+    .word $76FE
+    .faraddr ObjCell_43 + 23808
+    .word $7606
+    .faraddr ObjCell_43 + 23936
+    .word $46DE
+    .faraddr ObjCell_43 + 24064
+    .word $F6FE
+    .faraddr ObjCell_43 + 24192
+    .word $764E
+    .faraddr ObjCell_43 + 24320
+    .word $0404
+    .faraddr ObjCell_43 + 24448
+    .word $7E06
+    .faraddr ObjCell_43 + 24576
+    .word $6E06
+    .faraddr ObjCell_43 + 24704
+    .word $7E06
+    .faraddr ObjCell_43 + 24832
+    .word $4A02
+    .faraddr ObjCell_43 + 24960
+    .word $6E02
+    .faraddr ObjCell_43 + 25088
+    .word $0A50
+    .faraddr ObjCell_43 + 25216
+    .word $3F02
+    .faraddr ObjCell_43 + 25344
+    .word $7606
+    .faraddr ObjCell_43 + 25472
+    .word $1300
+    .faraddr ObjCell_43 + 25600
+    .word $7606
+    .faraddr ObjCell_43 + 25728
+    .word $7FFE
+    .faraddr ObjCell_43 + 25856
+    .word $DBEA
+    .faraddr ObjCell_43 + 25984
+    .word $DFFE
+    .faraddr ObjCell_43 + 26112
+    .word $FCFA
+    .faraddr ObjCell_43 + 26240
+    .word $7FFE
+    .faraddr ObjCell_43 + 26368
+    .word $FFFE
+    .faraddr ObjCell_43 + 26496
+    .word $AAFE
+    .faraddr ObjCell_43 + 26624
+    .word $FFFC
+    .faraddr ObjCell_43 + 26752
+    .word $9FDE
+    .faraddr ObjCell_43 + 26880
+    .word $51DA
+    .faraddr ObjCell_43 + 27008
+    .word $DDCC
+    .faraddr ObjCell_43 + 27136
+    .word $FDCE
+    .faraddr ObjCell_43 + 27264
+    .word $DF5E
+    .faraddr ObjCell_43 + 27392
+    .word $FFAA
     .faraddr ObjCell_43 + 27520
     .word $FFFE
     .faraddr ObjCell_43 + 27648
-    .word $37DA
+    .word $9DFE
     .faraddr ObjCell_43 + 27776
-    .word $DFFE
+    .word $FFFE
     .faraddr ObjCell_43 + 27904
-    .word $05FE
+    .word $DFBE
     .faraddr ObjCell_43 + 28032
-    .word $FFFC
+    .word $FFFE
     .faraddr ObjCell_43 + 28160
-    .word $FFFE
+    .word $FFBE
     .faraddr ObjCell_43 + 28288
-    .word $DF76
+    .word $FFBE
     .faraddr ObjCell_43 + 28416
-    .word $F7DC
+    .word $FDFE
     .faraddr ObjCell_43 + 28544
-    .word $FFFE
+    .word $DFFE
     .faraddr ObjCell_43 + 28672
-    .word $FFFC
+    .word $BFFE
     .faraddr ObjCell_43 + 28800
-    .word $FC4E
+    .word $FFFE
     .faraddr ObjCell_43 + 28928
-    .word $FF54
+    .word $FBFE
     .faraddr ObjCell_43 + 29056
-    .word $AAAA
+    .word $FFBE
     .faraddr ObjCell_43 + 29184
     .word $FFFE
     .faraddr ObjCell_43 + 29312
-    .word $F11E
+    .word $BF8E
     .faraddr ObjCell_43 + 29440
-    .word $F880
+    .word $D1CA
     .faraddr ObjCell_43 + 29568
-    .word $F888
+    .word $F772
     .faraddr ObjCell_43 + 29696
-    .word $E48E
+    .word $33BE
     .faraddr ObjCell_43 + 29824
-    .word $F980
+    .word $7770
     .faraddr ObjCell_43 + 29952
-    .word $E880
+    .word $20FE
     .faraddr ObjCell_43 + 30080
-    .word $E880
+    .word $D0E4
     .faraddr ObjCell_43 + 30208
-    .word $F082
+    .word $3F10
     .faraddr ObjCell_43 + 30336
-    .word $EA80
+    .word $0BEE
     .faraddr ObjCell_43 + 30464
-    .word $81E8
+    .word $F742
     .faraddr ObjCell_43 + 30592
-    .word $E080
+    .word $8F8E
     .faraddr ObjCell_43 + 30720
-    .word $C8C0
+    .word $80CE
     .faraddr ObjCell_43 + 30848
-    .word $F102
+    .word $FDF2
     .faraddr ObjCell_43 + 30976
-    .word $DDDE
+    .word $F382
     .faraddr ObjCell_43 + 31104
-    .word $DFFA
+    .word $FDBE
     .faraddr ObjCell_43 + 31232
-    .word $FBDE
+    .word $BBBE
     .faraddr ObjCell_43 + 31360
-    .word $DFFE
+    .word $FF76
     .faraddr ObjCell_43 + 31488
     .word $FFFE
     .faraddr ObjCell_43 + 31616
-    .word $FFFE
+    .word $BBFE
     .faraddr ObjCell_43 + 31744
-    .word $CDDC
+    .word $EFEC
     .faraddr ObjCell_43 + 31872
-    .word $EDBA
+    .word $FBBE
     .faraddr ObjCell_44 + 0
-    .word $A0FE
+    .word $FFCE
     .faraddr ObjCell_44 + 128
-    .word $CCCE
+    .word $FFFE
     .faraddr ObjCell_44 + 256
-    .word $FA0E
+    .word $FFFE
     .faraddr ObjCell_44 + 384
-    .word $AFFA
+    .word $DB98
     .faraddr ObjCell_44 + 512
-    .word $FCEA
+    .word $E37A
     .faraddr ObjCell_44 + 640
-    .word $B9A8
-    .faraddr ObjCell_44 + 768
-    .word $DDFE
-    .faraddr ObjCell_44 + 896
-    .word $FBFE
-    .faraddr ObjCell_44 + 1024
-    .word $FFDE
-    .faraddr ObjCell_44 + 1152
-    .word $F4AE
-    .faraddr ObjCell_44 + 1280
-    .word $FCFC
-    .faraddr ObjCell_44 + 1408
     .word $DFFE
+    .faraddr ObjCell_44 + 768
+    .word $99DC
+    .faraddr ObjCell_44 + 896
+    .word $DDDE
+    .faraddr ObjCell_44 + 1024
+    .word $530E
+    .faraddr ObjCell_44 + 1152
+    .word $F150
+    .faraddr ObjCell_44 + 1280
+    .word $FFFE
+    .faraddr ObjCell_44 + 1408
+    .word $FFAE
     .faraddr ObjCell_44 + 1536
     .word $FFFE
     .faraddr ObjCell_44 + 1664
-    .word $F7FE
+    .word $FFFE
     .faraddr ObjCell_44 + 1792
-    .word $FFCE
+    .word $FFBE
     .faraddr ObjCell_44 + 1920
-    .word $FFFC
+    .word $FFFE
     .faraddr ObjCell_44 + 2048
     .word $FFFE
     .faraddr ObjCell_44 + 2176
-    .word $FBFE
+    .word $FFFE
     .faraddr ObjCell_44 + 2304
-    .word $FCF4
+    .word $FFFE
     .faraddr ObjCell_44 + 2432
-    .word $FFEE
+    .word $DFBE
     .faraddr ObjCell_44 + 2560
-    .word $DF5E
+    .word $FFDE
     .faraddr ObjCell_44 + 2688
-    .word $E77E
+    .word $FF9E
     .faraddr ObjCell_44 + 2816
-    .word $EEEE
+    .word $E186
     .faraddr ObjCell_44 + 2944
-    .word $FFD4
+    .word $FFFE
     .faraddr ObjCell_44 + 3072
-    .word $D446
+    .word $FDBE
     .faraddr ObjCell_44 + 3200
-    .word $1F08
-    .faraddr ObjCell_44 + 3328
-    .word $3B32
-    .faraddr ObjCell_44 + 3456
-    .word $2A3E
-    .faraddr ObjCell_44 + 3584
-    .word $F3FE
-    .faraddr ObjCell_44 + 3712
-    .word $2F0A
-    .faraddr ObjCell_44 + 3840
-    .word $FFFE
-    .faraddr ObjCell_44 + 3968
-    .word $BABE
-    .faraddr ObjCell_44 + 4096
-    .word $D554
-    .faraddr ObjCell_44 + 4224
-    .word $7F76
-    .faraddr ObjCell_44 + 4352
-    .word $C0E2
-    .faraddr ObjCell_44 + 4480
-    .word $9D90
-    .faraddr ObjCell_44 + 4608
-    .word $FD5C
-    .faraddr ObjCell_44 + 4736
-    .word $E500
-    .faraddr ObjCell_44 + 4864
-    .word $5544
-    .faraddr ObjCell_44 + 4992
-    .word $FFFE
-    .faraddr ObjCell_44 + 5120
-    .word $FFFE
-    .faraddr ObjCell_44 + 5248
-    .word $B3F2
-    .faraddr ObjCell_44 + 5376
-    .word $3F32
-    .faraddr ObjCell_44 + 5504
-    .word $0156
-    .faraddr ObjCell_44 + 5632
-    .word $55F6
-    .faraddr ObjCell_44 + 5760
-    .word $D556
-    .faraddr ObjCell_44 + 5888
-    .word $FFFE
-    .faraddr ObjCell_44 + 6016
-    .word $FFFE
-    .faraddr ObjCell_44 + 6144
-    .word $017E
-    .faraddr ObjCell_44 + 6272
-    .word $FFFE
-    .faraddr ObjCell_44 + 6400
-    .word $87FE
-    .faraddr ObjCell_44 + 6528
-    .word $44FE
-    .faraddr ObjCell_44 + 6656
-    .word $FFFE
-    .faraddr ObjCell_44 + 6784
-    .word $FFFE
-    .faraddr ObjCell_44 + 6912
-    .word $5556
-    .faraddr ObjCell_44 + 7040
-    .word $F7FE
-    .faraddr ObjCell_44 + 7168
-    .word $FFFE
-    .faraddr ObjCell_44 + 7296
-    .word $FFFE
-    .faraddr ObjCell_44 + 7424
-    .word $FBFE
-    .faraddr ObjCell_44 + 7552
-    .word $7776
-    .faraddr ObjCell_44 + 7680
-    .word $FFFE
-    .faraddr ObjCell_44 + 7808
-    .word $FDFE
-    .faraddr ObjCell_44 + 7936
-    .word $BFFE
-    .faraddr ObjCell_44 + 8064
-    .word $F51E
-    .faraddr ObjCell_44 + 8192
-    .word $FFFE
-    .faraddr ObjCell_44 + 8320
-    .word $D3CA
-    .faraddr ObjCell_44 + 8448
-    .word $FFBE
-    .faraddr ObjCell_44 + 8576
-    .word $FFDE
-    .faraddr ObjCell_44 + 8704
-    .word $DFFE
-    .faraddr ObjCell_44 + 8832
-    .word $1516
-    .faraddr ObjCell_44 + 8960
-    .word $FFFE
-    .faraddr ObjCell_44 + 9088
-    .word $FFFC
-    .faraddr ObjCell_44 + 9216
-    .word $F5FE
-    .faraddr ObjCell_44 + 9344
-    .word $00F6
-    .faraddr ObjCell_44 + 9472
-    .word $FFF2
-    .faraddr ObjCell_44 + 9600
-    .word $D0FE
-    .faraddr ObjCell_44 + 9728
-    .word $DBFE
-    .faraddr ObjCell_44 + 9856
-    .word $4FDE
-    .faraddr ObjCell_44 + 9984
-    .word $CF0E
-    .faraddr ObjCell_44 + 10112
-    .word $C8EE
-    .faraddr ObjCell_44 + 10240
-    .word $7F7C
-    .faraddr ObjCell_44 + 10368
-    .word $FF98
-    .faraddr ObjCell_44 + 10496
-    .word $753E
-    .faraddr ObjCell_44 + 10624
-    .word $FFFE
-    .faraddr ObjCell_44 + 10752
-    .word $F1FE
-    .faraddr ObjCell_44 + 10880
-    .word $55FC
-    .faraddr ObjCell_44 + 11008
-    .word $FFFE
-    .faraddr ObjCell_44 + 11136
-    .word $FFFE
-    .faraddr ObjCell_44 + 11264
-    .word $7B36
-    .faraddr ObjCell_44 + 11392
-    .word $FFFE
-    .faraddr ObjCell_44 + 11520
-    .word $C8F6
-    .faraddr ObjCell_44 + 11648
-    .word $77FE
-    .faraddr ObjCell_44 + 11776
-    .word $FFFE
-    .faraddr ObjCell_44 + 11904
-    .word $FFF2
-    .faraddr ObjCell_44 + 12032
-    .word $B3F0
-    .faraddr ObjCell_44 + 12160
-    .word $FFF6
-    .faraddr ObjCell_44 + 12288
-    .word $FFFE
-    .faraddr ObjCell_44 + 12416
-    .word $FFFE
-    .faraddr ObjCell_44 + 12544
-    .word $DBDE
-    .faraddr ObjCell_44 + 12672
-    .word $5556
-    .faraddr ObjCell_44 + 12800
-    .word $FFFE
-    .faraddr ObjCell_44 + 12928
-    .word $FFFE
-    .faraddr ObjCell_44 + 13056
-    .word $FFFE
-    .faraddr ObjCell_44 + 13184
-    .word $97FE
-    .faraddr ObjCell_44 + 13312
-    .word $FFFE
-    .faraddr ObjCell_44 + 13440
-    .word $FF74
-    .faraddr ObjCell_44 + 13568
-    .word $BFFE
-    .faraddr ObjCell_44 + 13696
-    .word $FBFE
-    .faraddr ObjCell_44 + 13824
     .word $FF7E
-    .faraddr ObjCell_44 + 13952
-    .word $AFFE
-    .faraddr ObjCell_44 + 14080
-    .word $33BE
-    .faraddr ObjCell_44 + 14208
+    .faraddr ObjCell_44 + 3328
     .word $FFFE
-    .faraddr ObjCell_44 + 14336
-    .word $FEFE
-    .faraddr ObjCell_44 + 14464
-    .word $FFDE
-    .faraddr ObjCell_44 + 14592
-    .word $FF12
-    .faraddr ObjCell_44 + 14720
-    .word $DBFE
-    .faraddr ObjCell_44 + 14848
-    .word $FFFE
-    .faraddr ObjCell_44 + 14976
-    .word $FBDE
-    .faraddr ObjCell_44 + 15104
-    .word $B9FA
-    .faraddr ObjCell_44 + 15232
-    .word $97BA
-    .faraddr ObjCell_44 + 15360
-    .word $F7EE
-    .faraddr ObjCell_44 + 15488
-    .word $88AA
-    .faraddr ObjCell_44 + 15616
-    .word $C9DC
-    .faraddr ObjCell_44 + 15744
-    .word $EFEE
-    .faraddr ObjCell_44 + 15872
-    .word $FBFE
-    .faraddr ObjCell_44 + 16000
-    .word $5456
-    .faraddr ObjCell_44 + 16128
-    .word $5556
-    .faraddr ObjCell_44 + 16256
-    .word $FFFA
-    .faraddr ObjCell_44 + 16384
-    .word $EFFE
-    .faraddr ObjCell_44 + 16512
-    .word $017E
-    .faraddr ObjCell_44 + 16640
-    .word $D556
-    .faraddr ObjCell_44 + 16768
-    .word $FFFE
-    .faraddr ObjCell_44 + 16896
-    .word $FFFE
-    .faraddr ObjCell_44 + 17024
-    .word $015E
-    .faraddr ObjCell_44 + 17152
-    .word $FFFE
-    .faraddr ObjCell_44 + 17280
-    .word $DCDE
-    .faraddr ObjCell_44 + 17408
-    .word $011E
-    .faraddr ObjCell_44 + 17536
-    .word $1136
-    .faraddr ObjCell_44 + 17664
-    .word $44FE
-    .faraddr ObjCell_44 + 17792
-    .word $7FFE
-    .faraddr ObjCell_44 + 17920
-    .word $115E
-    .faraddr ObjCell_44 + 18048
-    .word $3F3E
-    .faraddr ObjCell_44 + 18176
-    .word $3B14
-    .faraddr ObjCell_44 + 18304
-    .word $F7DE
-    .faraddr ObjCell_44 + 18432
-    .word $1336
-    .faraddr ObjCell_44 + 18560
-    .word $00E0
-    .faraddr ObjCell_44 + 18688
-    .word $0080
-    .faraddr ObjCell_44 + 18816
-    .word $0080
-    .faraddr ObjCell_44 + 18944
+    .faraddr ObjCell_44 + 3456
+    .word $007C
+    .faraddr ObjCell_44 + 3584
     .word $00FC
-    .faraddr ObjCell_44 + 19072
+    .faraddr ObjCell_44 + 3712
+    .word $01FE
+    .faraddr ObjCell_44 + 3840
+    .word $00FC
+    .faraddr ObjCell_44 + 3968
+    .word $01FE
+    .faraddr ObjCell_44 + 4096
+    .word $01FE
+    .faraddr ObjCell_44 + 4224
+    .word $00FC
+    .faraddr ObjCell_44 + 4352
+    .word $00FC
+    .faraddr ObjCell_44 + 4480
+    .word $00FC
+    .faraddr ObjCell_44 + 4608
+    .word $00FC
+    .faraddr ObjCell_44 + 4736
+    .word $00FC
+    .faraddr ObjCell_44 + 4864
+    .word $00FC
+    .faraddr ObjCell_44 + 4992
+    .word $00FC
+    .faraddr ObjCell_44 + 5120
+    .word $00FC
+    .faraddr ObjCell_44 + 5248
+    .word $0074
+    .faraddr ObjCell_44 + 5376
+    .word $003A
+    .faraddr ObjCell_44 + 5504
+    .word $007C
+    .faraddr ObjCell_44 + 5632
+    .word $0034
+    .faraddr ObjCell_44 + 5760
+    .word $003C
+    .faraddr ObjCell_44 + 5888
+    .word $0034
+    .faraddr ObjCell_44 + 6016
+    .word $0034
+    .faraddr ObjCell_44 + 6144
+    .word $0034
+    .faraddr ObjCell_44 + 6272
+    .word $003C
+    .faraddr ObjCell_44 + 6400
+    .word $002C
+    .faraddr ObjCell_44 + 6528
+    .word $0074
+    .faraddr ObjCell_44 + 6656
+    .word $003C
+    .faraddr ObjCell_44 + 6784
+    .word $0024
+    .faraddr ObjCell_44 + 6912
+    .word $0064
+    .faraddr ObjCell_44 + 7040
+    .word $003C
+    .faraddr ObjCell_44 + 7168
+    .word $0034
+    .faraddr ObjCell_44 + 7296
+    .word $0024
+    .faraddr ObjCell_44 + 7424
+    .word $0024
+    .faraddr ObjCell_44 + 7552
+    .word $002C
+    .faraddr ObjCell_44 + 7680
+    .word $003C
+    .faraddr ObjCell_44 + 7808
+    .word $0034
+    .faraddr ObjCell_44 + 7936
+    .word $0034
+    .faraddr ObjCell_44 + 8064
+    .word $0074
+    .faraddr ObjCell_44 + 8192
+    .word $0034
+    .faraddr ObjCell_44 + 8320
+    .word $003C
+    .faraddr ObjCell_44 + 8448
+    .word $003C
+    .faraddr ObjCell_44 + 8576
+    .word $003C
+    .faraddr ObjCell_44 + 8704
+    .word $003C
+    .faraddr ObjCell_44 + 8832
+    .word $01D4
+    .faraddr ObjCell_44 + 8960
+    .word $01F4
+    .faraddr ObjCell_44 + 9088
+    .word $003C
+    .faraddr ObjCell_44 + 9216
+    .word $01FC
+    .faraddr ObjCell_44 + 9344
+    .word $001C
+    .faraddr ObjCell_44 + 9472
+    .word $0004
+    .faraddr ObjCell_44 + 9600
+    .word $001C
+    .faraddr ObjCell_44 + 9728
+    .word $001C
+    .faraddr ObjCell_44 + 9856
+    .word $0024
+    .faraddr ObjCell_44 + 9984
+    .word $0024
+    .faraddr ObjCell_44 + 10112
+    .word $003C
+    .faraddr ObjCell_44 + 10240
+    .word $01C6
+    .faraddr ObjCell_44 + 10368
+    .word $0004
+    .faraddr ObjCell_44 + 10496
+    .word $01DC
+    .faraddr ObjCell_44 + 10624
+    .word $01FC
+    .faraddr ObjCell_44 + 10752
+    .word $0006
+    .faraddr ObjCell_44 + 10880
+    .word $01C4
+    .faraddr ObjCell_44 + 11008
+    .word $003E
+    .faraddr ObjCell_44 + 11136
+    .word $01FC
+    .faraddr ObjCell_44 + 11264
+    .word $0004
+    .faraddr ObjCell_44 + 11392
+    .word $01FC
+    .faraddr ObjCell_44 + 11520
+    .word $003C
+    .faraddr ObjCell_44 + 11648
+    .word $003C
+    .faraddr ObjCell_44 + 11776
+    .word $0034
+    .faraddr ObjCell_44 + 11904
+    .word $003E
+    .faraddr ObjCell_44 + 12032
+    .word $003C
+    .faraddr ObjCell_44 + 12160
+    .word $0074
+    .faraddr ObjCell_44 + 12288
+    .word $0034
+    .faraddr ObjCell_44 + 12416
+    .word $003C
+    .faraddr ObjCell_44 + 12544
+    .word $003C
+    .faraddr ObjCell_44 + 12672
+    .word $0034
+    .faraddr ObjCell_44 + 12800
+    .word $00FC
+    .faraddr ObjCell_44 + 12928
+    .word $00FC
+    .faraddr ObjCell_44 + 13056
+    .word $00FC
+    .faraddr ObjCell_44 + 13184
+    .word $00FC
+    .faraddr ObjCell_44 + 13312
     .word $00F8
+    .faraddr ObjCell_44 + 13440
+    .word $01F0
+    .faraddr ObjCell_44 + 13568
+    .word $01E6
+    .faraddr ObjCell_44 + 13696
+    .word $01A6
+    .faraddr ObjCell_44 + 13824
+    .word $0186
+    .faraddr ObjCell_44 + 13952
+    .word $0186
+    .faraddr ObjCell_44 + 14080
+    .word $0186
+    .faraddr ObjCell_44 + 14208
+    .word $0186
+    .faraddr ObjCell_44 + 14336
+    .word $00DC
+    .faraddr ObjCell_44 + 14464
+    .word $00D4
+    .faraddr ObjCell_44 + 14592
+    .word $00CC
+    .faraddr ObjCell_44 + 14720
+    .word $00D4
+    .faraddr ObjCell_44 + 14848
+    .word $00EC
+    .faraddr ObjCell_44 + 14976
+    .word $00D4
+    .faraddr ObjCell_44 + 15104
+    .word $00D4
+    .faraddr ObjCell_44 + 15232
+    .word $00D4
+    .faraddr ObjCell_44 + 15360
+    .word $00A4
+    .faraddr ObjCell_44 + 15488
+    .word $00A4
+    .faraddr ObjCell_44 + 15616
+    .word $00BC
+    .faraddr ObjCell_44 + 15744
+    .word $00A4
+    .faraddr ObjCell_44 + 15872
+    .word $00A4
+    .faraddr ObjCell_44 + 16000
+    .word $0094
+    .faraddr ObjCell_44 + 16128
+    .word $0084
+    .faraddr ObjCell_44 + 16256
+    .word $0084
+    .faraddr ObjCell_44 + 16384
+    .word $00BC
+    .faraddr ObjCell_44 + 16512
+    .word $00A4
+    .faraddr ObjCell_44 + 16640
+    .word $00A4
+    .faraddr ObjCell_44 + 16768
+    .word $00A4
+    .faraddr ObjCell_44 + 16896
+    .word $01B6
+    .faraddr ObjCell_44 + 17024
+    .word $00F4
+    .faraddr ObjCell_44 + 17152
+    .word $0196
+    .faraddr ObjCell_44 + 17280
+    .word $00A4
+    .faraddr ObjCell_44 + 17408
+    .word $0102
+    .faraddr ObjCell_44 + 17536
+    .word $00D4
+    .faraddr ObjCell_44 + 17664
+    .word $0102
+    .faraddr ObjCell_44 + 17792
+    .word $00FC
+    .faraddr ObjCell_44 + 17920
+    .word $0038
+    .faraddr ObjCell_44 + 18048
+    .word $01F8
+    .faraddr ObjCell_44 + 18176
+    .word $0038
+    .faraddr ObjCell_44 + 18304
+    .word $01F8
+    .faraddr ObjCell_44 + 18432
+    .word $00F8
+    .faraddr ObjCell_44 + 18560
+    .word $01C0
+    .faraddr ObjCell_44 + 18688
+    .word $01F8
+    .faraddr ObjCell_44 + 18816
+    .word $0100
+    .faraddr ObjCell_44 + 18944
+    .word $01F8
+    .faraddr ObjCell_44 + 19072
+    .word $0078
     .faraddr ObjCell_44 + 19200
-    .word $00E8
+    .word $0078
     .faraddr ObjCell_44 + 19328
-    .word $0080
+    .word $0078
     .faraddr ObjCell_44 + 19456
-    .word $FFFE
+    .word $00F8
     .faraddr ObjCell_44 + 19584
-    .word $FFFE
+    .word $01F8
     .faraddr ObjCell_44 + 19712
-    .word $C002
+    .word $00E0
     .faraddr ObjCell_44 + 19840
-    .word $8000
+    .word $01F0
     .faraddr ObjCell_44 + 19968
-    .word $C3CE
+    .word $0038
     .faraddr ObjCell_44 + 20096
-    .word $BB7E
+    .word $0018
     .faraddr ObjCell_44 + 20224
-    .word $899E
+    .word $0038
     .faraddr ObjCell_44 + 20352
-    .word $FFFE
+    .word $01F8
     .faraddr ObjCell_44 + 20480
-    .word $77DC
+    .word $00F8
     .faraddr ObjCell_44 + 20608
-    .word $E8EC
+    .word $01F8
     .faraddr ObjCell_44 + 20736
-    .word $F700
+    .word $01F8
     .faraddr ObjCell_44 + 20864
-    .word $FFCC
+    .word $01E0
     .faraddr ObjCell_44 + 20992
-    .word $FF76
+    .word $00C4
     .faraddr ObjCell_44 + 21120
-    .word $CF8C
+    .word $EFFA
     .faraddr ObjCell_44 + 21248
-    .word $BFFE
+    .word $DF3E
     .faraddr ObjCell_44 + 21376
-    .word $F1F0
+    .word $5FFE
     .faraddr ObjCell_44 + 21504
-    .word $FFEE
+    .word $FFBE
     .faraddr ObjCell_44 + 21632
-    .word $FFBA
-    .faraddr ObjCell_44 + 21760
-    .word $FCEE
-    .faraddr ObjCell_44 + 21888
-    .word $FFF4
-    .faraddr ObjCell_44 + 22016
-    .word $F1FE
-    .faraddr ObjCell_44 + 22144
-    .word $FF30
-    .faraddr ObjCell_44 + 22272
-    .word $FF6E
-    .faraddr ObjCell_44 + 22400
-    .word $AFEE
-    .faraddr ObjCell_44 + 22528
     .word $FFFE
+    .faraddr ObjCell_44 + 21760
+    .word $DBDA
+    .faraddr ObjCell_44 + 21888
+    .word $FFFE
+    .faraddr ObjCell_44 + 22016
+    .word $FFFE
+    .faraddr ObjCell_44 + 22144
+    .word $FFFE
+    .faraddr ObjCell_44 + 22272
+    .word $FFFE
+    .faraddr ObjCell_44 + 22400
+    .word $FFCE
+    .faraddr ObjCell_44 + 22528
+    .word $FFDE
     .faraddr ObjCell_44 + 22656
-    .word $F8C0
+    .word $FFFE
     .faraddr ObjCell_44 + 22784
-    .word $33FE
+    .word $FFFE
     .faraddr ObjCell_44 + 22912
-    .word $F5FE
+    .word $FFFE
     .faraddr ObjCell_44 + 23040
-    .word $373E
+    .word $F3CA
     .faraddr ObjCell_44 + 23168
     .word $FFFE
     .faraddr ObjCell_44 + 23296
-    .word $F7FE
+    .word $FFFA
     .faraddr ObjCell_44 + 23424
-    .word $E516
-    .faraddr ObjCell_44 + 23552
-    .word $55FE
-    .faraddr ObjCell_44 + 23680
-    .word $FFF4
-    .faraddr ObjCell_44 + 23808
-    .word $EFFE
-    .faraddr ObjCell_44 + 23936
-    .word $F7FA
-    .faraddr ObjCell_44 + 24064
     .word $FFFE
+    .faraddr ObjCell_44 + 23552
+    .word $77F6
+    .faraddr ObjCell_44 + 23680
+    .word $FFEE
+    .faraddr ObjCell_44 + 23808
+    .word $FFFE
+    .faraddr ObjCell_44 + 23936
+    .word $13FE
+    .faraddr ObjCell_44 + 24064
+    .word $FBAE
     .faraddr ObjCell_44 + 24192
-    .word $DFFE
+    .word $FFFE
     .faraddr ObjCell_44 + 24320
     .word $FFFE
     .faraddr ObjCell_44 + 24448
-    .word $DBDA
-    .faraddr ObjCell_44 + 24576
-    .word $DFFE
-    .faraddr ObjCell_44 + 24704
-    .word $FDFE
-    .faraddr ObjCell_44 + 24832
     .word $FFFE
+    .faraddr ObjCell_44 + 24576
+    .word $FFFE
+    .faraddr ObjCell_44 + 24704
+    .word $FFFE
+    .faraddr ObjCell_44 + 24832
+    .word $F7EE
     .faraddr ObjCell_44 + 24960
-    .word $CFEE
+    .word $DFF6
     .faraddr ObjCell_44 + 25088
-    .word $FFF6
+    .word $FFFE
     .faraddr ObjCell_44 + 25216
     .word $FFFE
     .faraddr ObjCell_44 + 25344
-    .word $FFFE
-    .faraddr ObjCell_44 + 25472
-    .word $F7DC
-    .faraddr ObjCell_44 + 25600
-    .word $E7E6
-    .faraddr ObjCell_44 + 25728
-    .word $FF7E
-    .faraddr ObjCell_44 + 25856
-    .word $FBFE
-    .faraddr ObjCell_44 + 25984
-    .word $FFBE
-    .faraddr ObjCell_44 + 26112
-    .word $FFDC
-    .faraddr ObjCell_44 + 26240
-    .word $C5DA
-    .faraddr ObjCell_44 + 26368
-    .word $FFFE
-    .faraddr ObjCell_44 + 26496
-    .word $3B5E
-    .faraddr ObjCell_44 + 26624
-    .word $CDCE
-    .faraddr ObjCell_44 + 26752
-    .word $BFFC
-    .faraddr ObjCell_44 + 26880
-    .word $FFFE
-    .faraddr ObjCell_44 + 27008
-    .word $FBBA
-    .faraddr ObjCell_44 + 27136
-    .word $37FC
-    .faraddr ObjCell_44 + 27264
-    .word $DBDE
-    .faraddr ObjCell_44 + 27392
-    .word $4FF6
-    .faraddr ObjCell_44 + 27520
-    .word $FFFE
-    .faraddr ObjCell_44 + 27648
-    .word $3376
-    .faraddr ObjCell_44 + 27776
-    .word $FFFE
-    .faraddr ObjCell_44 + 27904
-    .word $BDFE
-    .faraddr ObjCell_44 + 28032
-    .word $BF9E
-    .faraddr ObjCell_44 + 28160
-    .word $FDFE
-    .faraddr ObjCell_44 + 28288
-    .word $FFFE
-    .faraddr ObjCell_44 + 28416
-    .word $BFFE
-    .faraddr ObjCell_44 + 28544
-    .word $0BDE
-    .faraddr ObjCell_44 + 28672
-    .word $FFFE
-    .faraddr ObjCell_44 + 28800
-    .word $BF8E
-    .faraddr ObjCell_44 + 28928
-    .word $51F6
-    .faraddr ObjCell_44 + 29056
     .word $FDDE
-    .faraddr ObjCell_44 + 29184
-    .word $03BE
-    .faraddr ObjCell_44 + 29312
-    .word $F776
-    .faraddr ObjCell_44 + 29440
-    .word $7F5E
-    .faraddr ObjCell_44 + 29568
-    .word $1FFE
-    .faraddr ObjCell_44 + 29696
-    .word $D1DE
-    .faraddr ObjCell_44 + 29824
-    .word $FB3E
-    .faraddr ObjCell_44 + 29952
-    .word $3F3E
-    .faraddr ObjCell_44 + 30080
-    .word $5D8E
-    .faraddr ObjCell_44 + 30208
-    .word $55F6
-    .faraddr ObjCell_44 + 30336
-    .word $D156
-    .faraddr ObjCell_44 + 30464
-    .word $BB52
-    .faraddr ObjCell_44 + 30592
-    .word $FAF4
-    .faraddr ObjCell_44 + 30720
-    .word $FFFE
-    .faraddr ObjCell_44 + 30848
-    .word $F8C8
-    .faraddr ObjCell_44 + 30976
+    .faraddr ObjCell_44 + 25472
+    .word $FDFE
+    .faraddr ObjCell_44 + 25600
+    .word $FDDE
+    .faraddr ObjCell_44 + 25728
+    .word $FF74
+    .faraddr ObjCell_44 + 25856
+    .word $BFFE
+    .faraddr ObjCell_44 + 25984
+    .word $07FE
+    .faraddr ObjCell_44 + 26112
+    .word $FDFE
+    .faraddr ObjCell_44 + 26240
+    .word $FFDE
+    .faraddr ObjCell_44 + 26368
+    .word $F7FE
+    .faraddr ObjCell_44 + 26496
     .word $EFFE
+    .faraddr ObjCell_44 + 26624
+    .word $0BFE
+    .faraddr ObjCell_44 + 26752
+    .word $FFFE
+    .faraddr ObjCell_44 + 26880
+    .word $F0FE
+    .faraddr ObjCell_44 + 27008
+    .word $371E
+    .faraddr ObjCell_44 + 27136
+    .word $F75E
+    .faraddr ObjCell_44 + 27264
+    .word $FFFE
+    .faraddr ObjCell_44 + 27392
+    .word $BF3E
+    .faraddr ObjCell_44 + 27520
+    .word $9FFE
+    .faraddr ObjCell_44 + 27648
+    .word $F7DE
+    .faraddr ObjCell_44 + 27776
+    .word $BFFE
+    .faraddr ObjCell_44 + 27904
+    .word $577E
+    .faraddr ObjCell_44 + 28032
+    .word $FFFE
+    .faraddr ObjCell_44 + 28160
+    .word $AFFE
+    .faraddr ObjCell_44 + 28288
+    .word $EFFE
+    .faraddr ObjCell_44 + 28416
+    .word $FF7E
+    .faraddr ObjCell_44 + 28544
+    .word $FFFE
+    .faraddr ObjCell_44 + 28672
+    .word $3FFE
+    .faraddr ObjCell_44 + 28800
+    .word $FFFE
+    .faraddr ObjCell_44 + 28928
+    .word $FFFE
+    .faraddr ObjCell_44 + 29056
+    .word $FFFE
+    .faraddr ObjCell_44 + 29184
+    .word $7FFE
+    .faraddr ObjCell_44 + 29312
+    .word $BFDE
+    .faraddr ObjCell_44 + 29440
+    .word $DFF6
+    .faraddr ObjCell_44 + 29568
+    .word $BFFE
+    .faraddr ObjCell_44 + 29696
+    .word $FFFE
+    .faraddr ObjCell_44 + 29824
+    .word $773E
+    .faraddr ObjCell_44 + 29952
+    .word $FFFE
+    .faraddr ObjCell_44 + 30080
+    .word $3BBE
+    .faraddr ObjCell_44 + 30208
+    .word $5FFE
+    .faraddr ObjCell_44 + 30336
+    .word $FFFE
+    .faraddr ObjCell_44 + 30464
+    .word $3336
+    .faraddr ObjCell_44 + 30592
+    .word $DFFE
+    .faraddr ObjCell_44 + 30720
+    .word $3B7E
+    .faraddr ObjCell_44 + 30848
+    .word $7DFE
+    .faraddr ObjCell_44 + 30976
+    .word $FDFE
     .faraddr ObjCell_44 + 31104
-    .word $FEA0
+    .word $BFFE
     .faraddr ObjCell_44 + 31232
-    .word $ECCC
+    .word $FFFE
     .faraddr ObjCell_44 + 31360
-    .word $FFCE
+    .word $F7FE
     .faraddr ObjCell_44 + 31488
-    .word $DDDC
+    .word $FFFE
     .faraddr ObjCell_44 + 31616
     .word $FFFE
     .faraddr ObjCell_44 + 31744
-    .word $F140
-    .faraddr ObjCell_44 + 31872
     .word $FBFE
+    .faraddr ObjCell_44 + 31872
+    .word $FFFE
     .faraddr ObjCell_45 + 0
-    .word $DBFE
+    .word $FFFE
     .faraddr ObjCell_45 + 128
     .word $FFFE
     .faraddr ObjCell_45 + 256
-    .word $7BFE
+    .word $0FBE
     .faraddr ObjCell_45 + 384
-    .word $FFFE
+    .word $76FE
     .faraddr ObjCell_45 + 512
     .word $FFFE
     .faraddr ObjCell_45 + 640
     .word $FFFE
     .faraddr ObjCell_45 + 768
-    .word $DFFE
+    .word $F7DE
     .faraddr ObjCell_45 + 896
-    .word $F7F4
+    .word $EFEE
     .faraddr ObjCell_45 + 1024
     .word $FFFE
     .faraddr ObjCell_45 + 1152
-    .word $F7FE
-    .faraddr ObjCell_45 + 1280
-    .word $FCDC
-    .faraddr ObjCell_45 + 1408
     .word $FFFE
-    .faraddr ObjCell_45 + 1536
-    .word $1FFE
-    .faraddr ObjCell_45 + 1664
-    .word $FCF8
-    .faraddr ObjCell_45 + 1792
+    .faraddr ObjCell_45 + 1280
+    .word $7FFE
+    .faraddr ObjCell_45 + 1408
     .word $FF7E
-    .faraddr ObjCell_45 + 1920
+    .faraddr ObjCell_45 + 1536
+    .word $FFFE
+    .faraddr ObjCell_45 + 1664
+    .word $FFFE
+    .faraddr ObjCell_45 + 1792
     .word $DFFE
+    .faraddr ObjCell_45 + 1920
+    .word $FFFE
     .faraddr ObjCell_45 + 2048
-    .word $FFEA
+    .word $FFFE
     .faraddr ObjCell_45 + 2176
-    .word $FFD6
+    .word $DDFE
     .faraddr ObjCell_45 + 2304
-    .word $9F3E
+    .word $FFFE
     .faraddr ObjCell_45 + 2432
     .word $FFFE
     .faraddr ObjCell_45 + 2560
-    .word $7F7E
+    .word $FFAE
     .faraddr ObjCell_45 + 2688
-    .word $B0FE
+    .word $EFBE
     .faraddr ObjCell_45 + 2816
-    .word $FFBE
+    .word $F7FE
     .faraddr ObjCell_45 + 2944
-    .word $FDFE
+    .word $BFFE
     .faraddr ObjCell_45 + 3072
-    .word $FFFE
+    .word $1FBE
     .faraddr ObjCell_45 + 3200
-    .word $FF7E
+    .word $073E
     .faraddr ObjCell_45 + 3328
-    .word $FFFE
+    .word $77FE
     .faraddr ObjCell_45 + 3456
-    .word $FFFE
+    .word $57FE
     .faraddr ObjCell_45 + 3584
     .word $FFFE
     .faraddr ObjCell_45 + 3712
-    .word $FFFE
+    .word $5F1E
     .faraddr ObjCell_45 + 3840
-    .word $FFFE
+    .word $BBFA
     .faraddr ObjCell_45 + 3968
-    .word $BFFE
+    .word $13FE
     .faraddr ObjCell_45 + 4096
     .word $FFFE
     .faraddr ObjCell_45 + 4224
     .word $FFFE
     .faraddr ObjCell_45 + 4352
-    .word $FFFE
+    .word $BFFE
     .faraddr ObjCell_45 + 4480
-    .word $7F3E
+    .word $57FE
     .faraddr ObjCell_45 + 4608
     .word $FFFE
     .faraddr ObjCell_45 + 4736
-    .word $0FCE
+    .word $FFFE
     .faraddr ObjCell_45 + 4864
-    .word $FFFE
+    .word $DFFE
     .faraddr ObjCell_45 + 4992
-    .word $BFFE
+    .word $FFFE
     .faraddr ObjCell_45 + 5120
-    .word $FFFE
+    .word $9FFE
     .faraddr ObjCell_45 + 5248
-    .word $7F3E
-    .faraddr ObjCell_45 + 5376
     .word $FFFE
+    .faraddr ObjCell_45 + 5376
+    .word $90FE
     .faraddr ObjCell_45 + 5504
     .word $FFFE
     .faraddr ObjCell_45 + 5632
-    .word $737E
-    .faraddr ObjCell_45 + 5760
-    .word $57D4
-    .faraddr ObjCell_45 + 5888
-    .word $F7FE
-    .faraddr ObjCell_45 + 6016
-    .word $FFDE
-    .faraddr ObjCell_45 + 6144
-    .word $F7EE
-    .faraddr ObjCell_45 + 6272
-    .word $FDFA
-    .faraddr ObjCell_45 + 6400
-    .word $F7F6
-    .faraddr ObjCell_45 + 6528
     .word $FFFE
+    .faraddr ObjCell_45 + 5760
+    .word $F7FE
+    .faraddr ObjCell_45 + 5888
+    .word $F7FA
+    .faraddr ObjCell_45 + 6016
+    .word $FFFE
+    .faraddr ObjCell_45 + 6144
+    .word $FFBE
+    .faraddr ObjCell_45 + 6272
+    .word $FCFE
+    .faraddr ObjCell_45 + 6400
+    .word $5FDE
+    .faraddr ObjCell_45 + 6528
+    .word $FFBE
     .faraddr ObjCell_45 + 6656
     .word $FFFE
     .faraddr ObjCell_45 + 6784
-    .word $7F1E
+    .word $DFFE
     .faraddr ObjCell_45 + 6912
     .word $FFFE
     .faraddr ObjCell_45 + 7040
-    .word $FFFE
+    .word $F7F6
     .faraddr ObjCell_45 + 7168
-    .word $BFBA
+    .word $DFDE
     .faraddr ObjCell_45 + 7296
-    .word $DBDA
+    .word $FDFE
     .faraddr ObjCell_45 + 7424
-    .word $F9FE
+    .word $F7FE
     .faraddr ObjCell_45 + 7552
-    .word $5DBE
+    .word $3D54
     .faraddr ObjCell_45 + 7680
-    .word $FFFE
+    .word $BFFE
     .faraddr ObjCell_45 + 7808
-    .word $99FE
+    .word $53D2
     .faraddr ObjCell_45 + 7936
-    .word $FFFE
+    .word $DFFE
     .faraddr ObjCell_45 + 8064
-    .word $7FFE
+    .word $4FD6
     .faraddr ObjCell_45 + 8192
-    .word $EFFE
-    .faraddr ObjCell_45 + 8320
-    .word $FFFE
-    .faraddr ObjCell_45 + 8448
-    .word $3FFE
-    .faraddr ObjCell_45 + 8576
-    .word $FBDE
-    .faraddr ObjCell_45 + 8704
-    .word $FFFA
-    .faraddr ObjCell_45 + 8832
-    .word $7FFE
-    .faraddr ObjCell_45 + 8960
-    .word $FF3E
-    .faraddr ObjCell_45 + 9088
-    .word $F3EE
-    .faraddr ObjCell_45 + 9216
-    .word $57FE
-    .faraddr ObjCell_45 + 9344
-    .word $73DE
-    .faraddr ObjCell_45 + 9472
-    .word $F276
-    .faraddr ObjCell_45 + 9600
-    .word $FABE
-    .faraddr ObjCell_45 + 9728
-    .word $FFF6
-    .faraddr ObjCell_45 + 9856
-    .word $F5E6
-    .faraddr ObjCell_45 + 9984
-    .word $4FFE
-    .faraddr ObjCell_45 + 10112
-    .word $0FDE
-    .faraddr ObjCell_45 + 10240
-    .word $FFFE
-    .faraddr ObjCell_45 + 10368
-    .word $FFFE
-    .faraddr ObjCell_45 + 10496
-    .word $FF16
-    .faraddr ObjCell_45 + 10624
-    .word $8BFE
-    .faraddr ObjCell_45 + 10752
-    .word $7756
-    .faraddr ObjCell_45 + 10880
-    .word $33FE
-    .faraddr ObjCell_45 + 11008
-    .word $3FCE
-    .faraddr ObjCell_45 + 11136
-    .word $F596
-    .faraddr ObjCell_45 + 11264
-    .word $33FE
-    .faraddr ObjCell_45 + 11392
-    .word $D1FE
-    .faraddr ObjCell_45 + 11520
-    .word $573E
-    .faraddr ObjCell_45 + 11648
-    .word $0FDE
-    .faraddr ObjCell_45 + 11776
-    .word $B736
-    .faraddr ObjCell_45 + 11904
-    .word $8F9E
-    .faraddr ObjCell_45 + 12032
-    .word $FDFE
-    .faraddr ObjCell_45 + 12160
-    .word $CFFE
-    .faraddr ObjCell_45 + 12288
-    .word $FFE0
-    .faraddr ObjCell_45 + 12416
-    .word $FFFE
-    .faraddr ObjCell_45 + 12544
-    .word $FD5C
-    .faraddr ObjCell_45 + 12672
-    .word $EE88
-    .faraddr ObjCell_45 + 12800
-    .word $FEFE
-    .faraddr ObjCell_45 + 12928
-    .word $F70E
-    .faraddr ObjCell_45 + 13056
-    .word $FFFA
-    .faraddr ObjCell_45 + 13184
-    .word $FFFE
-    .faraddr ObjCell_45 + 13312
-    .word $FFFE
-    .faraddr ObjCell_45 + 13440
-    .word $FFFE
-    .faraddr ObjCell_45 + 13568
-    .word $F7FE
-    .faraddr ObjCell_45 + 13696
-    .word $FFFE
-    .faraddr ObjCell_45 + 13824
-    .word $FFFE
-    .faraddr ObjCell_45 + 13952
-    .word $FFFE
-    .faraddr ObjCell_45 + 14080
-    .word $FFFE
-    .faraddr ObjCell_45 + 14208
-    .word $FFFE
-    .faraddr ObjCell_45 + 14336
-    .word $EFEE
-    .faraddr ObjCell_45 + 14464
-    .word $FFFE
-    .faraddr ObjCell_45 + 14592
-    .word $D5F4
-    .faraddr ObjCell_45 + 14720
-    .word $FFFE
-    .faraddr ObjCell_45 + 14848
-    .word $DFFE
-    .faraddr ObjCell_45 + 14976
-    .word $FEDC
-    .faraddr ObjCell_45 + 15104
-    .word $FFFE
-    .faraddr ObjCell_45 + 15232
-    .word $FFFE
-    .faraddr ObjCell_45 + 15360
-    .word $FAFA
-    .faraddr ObjCell_45 + 15488
-    .word $FFFE
-    .faraddr ObjCell_45 + 15616
-    .word $FFFE
-    .faraddr ObjCell_45 + 15744
-    .word $DFFE
-    .faraddr ObjCell_45 + 15872
-    .word $FBFE
-    .faraddr ObjCell_45 + 16000
-    .word $F6EE
-    .faraddr ObjCell_45 + 16128
-    .word $FF6E
-    .faraddr ObjCell_45 + 16256
-    .word $FEEE
-    .faraddr ObjCell_45 + 16384
-    .word $FFFE
-    .faraddr ObjCell_45 + 16512
-    .word $FFFE
-    .faraddr ObjCell_45 + 16640
-    .word $BFFE
-    .faraddr ObjCell_45 + 16768
-    .word $FFDE
-    .faraddr ObjCell_45 + 16896
-    .word $FFF6
-    .faraddr ObjCell_45 + 17024
-    .word $FFFE
-    .faraddr ObjCell_45 + 17152
-    .word $FFFE
-    .faraddr ObjCell_45 + 17280
-    .word $FBFE
-    .faraddr ObjCell_45 + 17408
-    .word $FFFE
-    .faraddr ObjCell_45 + 17536
-    .word $FFFE
-    .faraddr ObjCell_45 + 17664
-    .word $BFFE
-    .faraddr ObjCell_45 + 17792
-    .word $FFFE
-    .faraddr ObjCell_45 + 17920
-    .word $FFFE
-    .faraddr ObjCell_45 + 18048
-    .word $F7FE
-    .faraddr ObjCell_45 + 18176
-    .word $F4FE
-    .faraddr ObjCell_45 + 18304
-    .word $FFFE
-    .faraddr ObjCell_45 + 18432
-    .word $FFFE
-    .faraddr ObjCell_45 + 18560
-    .word $9F2E
-    .faraddr ObjCell_45 + 18688
-    .word $FFFE
-    .faraddr ObjCell_45 + 18816
-    .word $FFFE
-    .faraddr ObjCell_45 + 18944
-    .word $3772
-    .faraddr ObjCell_45 + 19072
-    .word $FBFE
-    .faraddr ObjCell_45 + 19200
-    .word $FFF6
-    .faraddr ObjCell_45 + 19328
-    .word $F5DE
-    .faraddr ObjCell_45 + 19456
-    .word $FFFE
-    .faraddr ObjCell_45 + 19584
-    .word $FEBE
-    .faraddr ObjCell_45 + 19712
-    .word $FBDE
-    .faraddr ObjCell_45 + 19840
-    .word $FFFE
-    .faraddr ObjCell_45 + 19968
-    .word $D7FA
-    .faraddr ObjCell_45 + 20096
-    .word $F99A
-    .faraddr ObjCell_45 + 20224
-    .word $FFFE
-    .faraddr ObjCell_45 + 20352
-    .word $DFFE
-    .faraddr ObjCell_45 + 20480
-    .word $F7EE
-    .faraddr ObjCell_45 + 20608
-    .word $FDFE
-    .faraddr ObjCell_45 + 20736
-    .word $D456
-    .faraddr ObjCell_45 + 20864
-    .word $FDFE
-    .faraddr ObjCell_45 + 20992
-    .word $FFFE
-    .faraddr ObjCell_45 + 21120
-    .word $7736
-    .faraddr ObjCell_45 + 21248
-    .word $FF76
-    .faraddr ObjCell_45 + 21376
-    .word $F67E
-    .faraddr ObjCell_45 + 21504
-    .word $FFFE
-    .faraddr ObjCell_45 + 21632
-    .word $F7FE
-    .faraddr ObjCell_45 + 21760
-    .word $FFFE
-    .faraddr ObjCell_45 + 21888
-    .word $FFFE
-    .faraddr ObjCell_45 + 22016
-    .word $3FFC
-    .faraddr ObjCell_45 + 22144
-    .word $FBDE
-    .faraddr ObjCell_45 + 22272
-    .word $FEFE
-    .faraddr ObjCell_45 + 22400
-    .word $B7FC
-    .faraddr ObjCell_45 + 22528
-    .word $FFF6
-    .faraddr ObjCell_45 + 22656
-    .word $D7D6
-    .faraddr ObjCell_45 + 22784
-    .word $FBFE
-    .faraddr ObjCell_45 + 22912
-    .word $FFEE
-    .faraddr ObjCell_45 + 23040
-    .word $BFFE
-    .faraddr ObjCell_45 + 23168
-    .word $FDFE
-    .faraddr ObjCell_45 + 23296
-    .word $05DE
-    .faraddr ObjCell_45 + 23424
-    .word $133E
-    .faraddr ObjCell_45 + 23552
-    .word $FF3E
-    .faraddr ObjCell_45 + 23680
-    .word $CDFE
-    .faraddr ObjCell_45 + 23808
-    .word $FF76
-    .faraddr ObjCell_45 + 23936
-    .word $09FE
-    .faraddr ObjCell_45 + 24064
-    .word $FFFE
-    .faraddr ObjCell_45 + 24192
-    .word $F5F6
-    .faraddr ObjCell_45 + 24320
-    .word $FF3E
-    .faraddr ObjCell_45 + 24448
-    .word $0F0E
-    .faraddr ObjCell_45 + 24576
-    .word $002E
-    .faraddr ObjCell_45 + 24704
-    .word $002E
-    .faraddr ObjCell_45 + 24832
-    .word $E00E
-    .faraddr ObjCell_45 + 24960
-    .word $E00C
-    .faraddr ObjCell_45 + 25088
-    .word $670E
-    .faraddr ObjCell_45 + 25216
-    .word $660E
-    .faraddr ObjCell_45 + 25344
-    .word $9FD0
-    .faraddr ObjCell_45 + 25472
-    .word $F800
-    .faraddr ObjCell_45 + 25600
-    .word $E10E
-    .faraddr ObjCell_45 + 25728
-    .word $FD4E
-    .faraddr ObjCell_45 + 25856
-    .word $E10E
-    .faraddr ObjCell_45 + 25984
-    .word $E10E
-    .faraddr ObjCell_45 + 26112
-    .word $630E
-    .faraddr ObjCell_45 + 26240
-    .word $E10E
-    .faraddr ObjCell_45 + 26368
-    .word $0126
-    .faraddr ObjCell_45 + 26496
-    .word $012E
-    .faraddr ObjCell_45 + 26624
-    .word $002E
-    .faraddr ObjCell_45 + 26752
-    .word $003E
-    .faraddr ObjCell_45 + 26880
-    .word $1FA4
-    .faraddr ObjCell_45 + 27008
-    .word $1A04
-    .faraddr ObjCell_45 + 27136
-    .word $1E84
-    .faraddr ObjCell_45 + 27264
-    .word $1F5E
-    .faraddr ObjCell_45 + 27392
-    .word $1F16
-    .faraddr ObjCell_45 + 27520
-    .word $1F04
-    .faraddr ObjCell_45 + 27648
-    .word $1F04
-    .faraddr ObjCell_45 + 27776
-    .word $1E52
-    .faraddr ObjCell_45 + 27904
-    .word $1E1A
-    .faraddr ObjCell_45 + 28032
-    .word $1F04
-    .faraddr ObjCell_45 + 28160
-    .word $1F0A
-    .faraddr ObjCell_45 + 28288
-    .word $9FFE
-    .faraddr ObjCell_45 + 28416
-    .word $9FBE
-    .faraddr ObjCell_45 + 28544
-    .word $9E26
-    .faraddr ObjCell_45 + 28672
-    .word $9EAE
-    .faraddr ObjCell_45 + 28800
-    .word $9F7E
-    .faraddr ObjCell_45 + 28928
-    .word $1F3E
-    .faraddr ObjCell_45 + 29056
-    .word $9FFE
-    .faraddr ObjCell_45 + 29184
-    .word $9FEE
-    .faraddr ObjCell_45 + 29312
-    .word $1F00
-    .faraddr ObjCell_45 + 29440
-    .word $1F00
-    .faraddr ObjCell_45 + 29568
-    .word $1F00
-    .faraddr ObjCell_45 + 29696
-    .word $1F00
-    .faraddr ObjCell_45 + 29824
-    .word $1F00
-    .faraddr ObjCell_45 + 29952
-    .word $1F00
-    .faraddr ObjCell_45 + 30080
-    .word $1F00
-    .faraddr ObjCell_45 + 30208
-    .word $0F00
-    .faraddr ObjCell_45 + 30336
-    .word $1F00
-    .faraddr ObjCell_45 + 30464
-    .word $1F80
-    .faraddr ObjCell_45 + 30592
-    .word $1F00
-    .faraddr ObjCell_45 + 30720
-    .word $0F00
-    .faraddr ObjCell_45 + 30848
-    .word $0F00
-    .faraddr ObjCell_45 + 30976
-    .word $0806
-    .faraddr ObjCell_45 + 31104
-    .word $0806
-    .faraddr ObjCell_45 + 31232
-    .word $0816
-    .faraddr ObjCell_45 + 31360
-    .word $0814
-    .faraddr ObjCell_45 + 31488
-    .word $B882
-    .faraddr ObjCell_45 + 31616
-    .word $B882
-    .faraddr ObjCell_45 + 31744
-    .word $1896
-    .faraddr ObjCell_45 + 31872
-    .word $F082
-    .faraddr ObjCell_46 + 0
-    .word $9896
-    .faraddr ObjCell_46 + 128
-    .word $F082
-    .faraddr ObjCell_46 + 256
-    .word $9882
-    .faraddr ObjCell_46 + 384
-    .word $9082
-    .faraddr ObjCell_46 + 512
-    .word $D582
-    .faraddr ObjCell_46 + 640
-    .word $9182
-    .faraddr ObjCell_46 + 768
-    .word $F680
-    .faraddr ObjCell_46 + 896
-    .word $9380
-    .faraddr ObjCell_46 + 1024
-    .word $0802
-    .faraddr ObjCell_46 + 1152
-    .word $0816
-    .faraddr ObjCell_46 + 1280
-    .word $0814
-    .faraddr ObjCell_46 + 1408
-    .word $0800
-    .faraddr ObjCell_46 + 1536
-    .word $B884
-    .faraddr ObjCell_46 + 1664
-    .word $B882
-    .faraddr ObjCell_46 + 1792
-    .word $9082
-    .faraddr ObjCell_46 + 1920
-    .word $9082
-    .faraddr ObjCell_46 + 2048
-    .word $1002
-    .faraddr ObjCell_46 + 2176
-    .word $9082
-    .faraddr ObjCell_46 + 2304
-    .word $006E
-    .faraddr ObjCell_46 + 2432
-    .word $F782
-    .faraddr ObjCell_46 + 2560
-    .word $676E
-    .faraddr ObjCell_46 + 2688
-    .word $0816
-    .faraddr ObjCell_46 + 2816
-    .word $0816
-    .faraddr ObjCell_46 + 2944
-    .word $0816
-    .faraddr ObjCell_46 + 3072
-    .word $0816
-    .faraddr ObjCell_46 + 3200
-    .word $B896
-    .faraddr ObjCell_46 + 3328
-    .word $1016
-    .faraddr ObjCell_46 + 3456
-    .word $B082
-    .faraddr ObjCell_46 + 3584
-    .word $3086
-    .faraddr ObjCell_46 + 3712
-    .word $000E
-    .faraddr ObjCell_46 + 3840
-    .word $006E
-    .faraddr ObjCell_46 + 3968
-    .word $002E
-    .faraddr ObjCell_46 + 4096
-    .word $006E
-    .faraddr ObjCell_46 + 4224
-    .word $006E
-    .faraddr ObjCell_46 + 4352
-    .word $006E
-    .faraddr ObjCell_46 + 4480
-    .word $276E
-    .faraddr ObjCell_46 + 4608
-    .word $006E
-    .faraddr ObjCell_46 + 4736
-    .word $0816
-    .faraddr ObjCell_46 + 4864
-    .word $0816
-    .faraddr ObjCell_46 + 4992
-    .word $0016
-    .faraddr ObjCell_46 + 5120
-    .word $0816
-    .faraddr ObjCell_46 + 5248
-    .word $0816
-    .faraddr ObjCell_46 + 5376
-    .word $388E
-    .faraddr ObjCell_46 + 5504
-    .word $0806
-    .faraddr ObjCell_46 + 5632
-    .word $002E
-    .faraddr ObjCell_46 + 5760
-    .word $6502
-    .faraddr ObjCell_46 + 5888
-    .word $002E
-    .faraddr ObjCell_46 + 6016
-    .word $6502
-    .faraddr ObjCell_46 + 6144
     .word $0006
+    .faraddr ObjCell_45 + 8320
+    .word $0006
+    .faraddr ObjCell_45 + 8448
+    .word $000E
+    .faraddr ObjCell_45 + 8576
+    .word $000E
+    .faraddr ObjCell_45 + 8704
+    .word $0006
+    .faraddr ObjCell_45 + 8832
+    .word $0006
+    .faraddr ObjCell_45 + 8960
+    .word $0006
+    .faraddr ObjCell_45 + 9088
+    .word $0006
+    .faraddr ObjCell_45 + 9216
+    .word $0006
+    .faraddr ObjCell_45 + 9344
+    .word $0006
+    .faraddr ObjCell_45 + 9472
+    .word $0006
+    .faraddr ObjCell_45 + 9600
+    .word $0006
+    .faraddr ObjCell_45 + 9728
+    .word $0006
+    .faraddr ObjCell_45 + 9856
+    .word $0006
+    .faraddr ObjCell_45 + 9984
+    .word $0006
+    .faraddr ObjCell_45 + 10112
+    .word $0006
+    .faraddr ObjCell_45 + 10240
+    .word $0006
+    .faraddr ObjCell_45 + 10368
+    .word $0006
+    .faraddr ObjCell_45 + 10496
+    .word $0006
+    .faraddr ObjCell_45 + 10624
+    .word $0006
+    .faraddr ObjCell_45 + 10752
+    .word $0006
+    .faraddr ObjCell_45 + 10880
+    .word $0006
+    .faraddr ObjCell_45 + 11008
+    .word $0006
+    .faraddr ObjCell_45 + 11136
+    .word $0006
+    .faraddr ObjCell_45 + 11264
+    .word $0006
+    .faraddr ObjCell_45 + 11392
+    .word $0006
+    .faraddr ObjCell_45 + 11520
+    .word $0006
+    .faraddr ObjCell_45 + 11648
+    .word $0006
+    .faraddr ObjCell_45 + 11776
+    .word $0006
+    .faraddr ObjCell_45 + 11904
+    .word $0006
+    .faraddr ObjCell_45 + 12032
+    .word $0006
+    .faraddr ObjCell_45 + 12160
+    .word $0006
+    .faraddr ObjCell_45 + 12288
+    .word $0006
+    .faraddr ObjCell_45 + 12416
+    .word $0006
+    .faraddr ObjCell_45 + 12544
+    .word $0006
+    .faraddr ObjCell_45 + 12672
+    .word $0006
+    .faraddr ObjCell_45 + 12800
+    .word $0006
+    .faraddr ObjCell_45 + 12928
+    .word $0006
+    .faraddr ObjCell_45 + 13056
+    .word $0006
+    .faraddr ObjCell_45 + 13184
+    .word $0006
+    .faraddr ObjCell_45 + 13312
+    .word $0006
+    .faraddr ObjCell_45 + 13440
+    .word $0006
+    .faraddr ObjCell_45 + 13568
+    .word $0006
+    .faraddr ObjCell_45 + 13696
+    .word $0006
+    .faraddr ObjCell_45 + 13824
+    .word $0006
+    .faraddr ObjCell_45 + 13952
+    .word $0006
+    .faraddr ObjCell_45 + 14080
+    .word $0006
+    .faraddr ObjCell_45 + 14208
+    .word $0006
+    .faraddr ObjCell_45 + 14336
+    .word $0006
+    .faraddr ObjCell_45 + 14464
+    .word $0006
+    .faraddr ObjCell_45 + 14592
+    .word $0006
+    .faraddr ObjCell_45 + 14720
+    .word $0006
+    .faraddr ObjCell_45 + 14848
+    .word $0006
+    .faraddr ObjCell_45 + 14976
+    .word $0006
+    .faraddr ObjCell_45 + 15104
+    .word $0006
+    .faraddr ObjCell_45 + 15232
+    .word $0006
+    .faraddr ObjCell_45 + 15360
+    .word $0006
+    .faraddr ObjCell_45 + 15488
+    .word $0006
+    .faraddr ObjCell_45 + 15616
+    .word $0006
+    .faraddr ObjCell_45 + 15744
+    .word $0006
+    .faraddr ObjCell_45 + 15872
+    .word $0006
+    .faraddr ObjCell_45 + 16000
+    .word $0006
+    .faraddr ObjCell_45 + 16128
+    .word $0006
+    .faraddr ObjCell_45 + 16256
+    .word $0006
+    .faraddr ObjCell_45 + 16384
+    .word $0006
+    .faraddr ObjCell_45 + 16512
+    .word $0006
+    .faraddr ObjCell_45 + 16640
+    .word $0006
+    .faraddr ObjCell_45 + 16768
+    .word $0006
+    .faraddr ObjCell_45 + 16896
+    .word $0006
+    .faraddr ObjCell_45 + 17024
+    .word $0006
+    .faraddr ObjCell_45 + 17152
+    .word $0006
+    .faraddr ObjCell_45 + 17280
+    .word $0006
+    .faraddr ObjCell_45 + 17408
+    .word $0006
+    .faraddr ObjCell_45 + 17536
+    .word $0006
+    .faraddr ObjCell_45 + 17664
+    .word $0006
+    .faraddr ObjCell_45 + 17792
+    .word $0006
+    .faraddr ObjCell_45 + 17920
+    .word $0002
+    .faraddr ObjCell_45 + 18048
+    .word $0002
+    .faraddr ObjCell_45 + 18176
+    .word $0006
+    .faraddr ObjCell_45 + 18304
+    .word $0006
+    .faraddr ObjCell_45 + 18432
+    .word $0006
+    .faraddr ObjCell_45 + 18560
+    .word $0006
+    .faraddr ObjCell_45 + 18688
+    .word $0006
+    .faraddr ObjCell_45 + 18816
+    .word $0006
+    .faraddr ObjCell_45 + 18944
+    .word $0006
+    .faraddr ObjCell_45 + 19072
+    .word $0006
+    .faraddr ObjCell_45 + 19200
+    .word $0006
+    .faraddr ObjCell_45 + 19328
+    .word $0006
+    .faraddr ObjCell_45 + 19456
+    .word $0006
+    .faraddr ObjCell_45 + 19584
+    .word $0006
+    .faraddr ObjCell_45 + 19712
+    .word $0006
+    .faraddr ObjCell_45 + 19840
+    .word $0006
+    .faraddr ObjCell_45 + 19968
+    .word $0006
+    .faraddr ObjCell_45 + 20096
+    .word $0006
+    .faraddr ObjCell_45 + 20224
+    .word $0006
+    .faraddr ObjCell_45 + 20352
+    .word $0006
+    .faraddr ObjCell_45 + 20480
+    .word $0006
+    .faraddr ObjCell_45 + 20608
+    .word $0006
+    .faraddr ObjCell_45 + 20736
+    .word $0006
+    .faraddr ObjCell_45 + 20864
+    .word $0006
+    .faraddr ObjCell_45 + 20992
+    .word $0006
+    .faraddr ObjCell_45 + 21120
+    .word $0006
+    .faraddr ObjCell_45 + 21248
+    .word $0006
+    .faraddr ObjCell_45 + 21376
+    .word $0006
+    .faraddr ObjCell_45 + 21504
+    .word $0006
+    .faraddr ObjCell_45 + 21632
+    .word $0006
+    .faraddr ObjCell_45 + 21760
+    .word $0006
+    .faraddr ObjCell_45 + 21888
+    .word $0006
+    .faraddr ObjCell_45 + 22016
+    .word $0006
+    .faraddr ObjCell_45 + 22144
+    .word $0006
+    .faraddr ObjCell_45 + 22272
+    .word $0006
+    .faraddr ObjCell_45 + 22400
+    .word $0006
+    .faraddr ObjCell_45 + 22528
+    .word $0006
+    .faraddr ObjCell_45 + 22656
+    .word $0006
+    .faraddr ObjCell_45 + 22784
+    .word $0006
+    .faraddr ObjCell_45 + 22912
+    .word $0006
+    .faraddr ObjCell_45 + 23040
+    .word $0006
+    .faraddr ObjCell_45 + 23168
+    .word $0006
+    .faraddr ObjCell_45 + 23296
+    .word $0006
+    .faraddr ObjCell_45 + 23424
+    .word $0006
+    .faraddr ObjCell_45 + 23552
+    .word $0006
+    .faraddr ObjCell_45 + 23680
+    .word $0006
+    .faraddr ObjCell_45 + 23808
+    .word $0006
+    .faraddr ObjCell_45 + 23936
+    .word $0006
+    .faraddr ObjCell_45 + 24064
+    .word $0006
+    .faraddr ObjCell_45 + 24192
+    .word $0006
+    .faraddr ObjCell_45 + 24320
+    .word $0006
+    .faraddr ObjCell_45 + 24448
+    .word $0006
+    .faraddr ObjCell_45 + 24576
+    .word $0006
+    .faraddr ObjCell_45 + 24704
+    .word $0006
+    .faraddr ObjCell_45 + 24832
+    .word $0006
+    .faraddr ObjCell_45 + 24960
+    .word $0006
+    .faraddr ObjCell_45 + 25088
+    .word $0006
+    .faraddr ObjCell_45 + 25216
+    .word $0006
+    .faraddr ObjCell_45 + 25344
+    .word $0006
+    .faraddr ObjCell_45 + 25472
+    .word $0006
+    .faraddr ObjCell_45 + 25600
+    .word $0006
+    .faraddr ObjCell_45 + 25728
+    .word $0006
+    .faraddr ObjCell_45 + 25856
+    .word $0006
+    .faraddr ObjCell_45 + 25984
+    .word $0006
+    .faraddr ObjCell_45 + 26112
+    .word $0006
+    .faraddr ObjCell_45 + 26240
+    .word $0006
+    .faraddr ObjCell_45 + 26368
+    .word $0006
+    .faraddr ObjCell_45 + 26496
+    .word $0006
+    .faraddr ObjCell_45 + 26624
+    .word $0006
+    .faraddr ObjCell_45 + 26752
+    .word $0002
+    .faraddr ObjCell_45 + 26880
+    .word $0002
+    .faraddr ObjCell_45 + 27008
+    .word $0002
+    .faraddr ObjCell_45 + 27136
+    .word $0002
+    .faraddr ObjCell_45 + 27264
+    .word $0002
+    .faraddr ObjCell_45 + 27392
+    .word $0002
+    .faraddr ObjCell_45 + 27520
+    .word $0002
+    .faraddr ObjCell_45 + 27648
+    .word $0002
+    .faraddr ObjCell_45 + 27776
+    .word $0002
+    .faraddr ObjCell_45 + 27904
+    .word $0002
+    .faraddr ObjCell_45 + 28032
+    .word $0002
+    .faraddr ObjCell_45 + 28160
+    .word $0002
+    .faraddr ObjCell_45 + 28288
+    .word $0002
+    .faraddr ObjCell_45 + 28416
+    .word $0002
+    .faraddr ObjCell_45 + 28544
+    .word $0002
+    .faraddr ObjCell_45 + 28672
+    .word $0002
+    .faraddr ObjCell_45 + 28800
+    .word $0002
+    .faraddr ObjCell_45 + 28928
+    .word $0002
+    .faraddr ObjCell_45 + 29056
+    .word $0002
+    .faraddr ObjCell_45 + 29184
+    .word $0002
+    .faraddr ObjCell_45 + 29312
+    .word $0002
+    .faraddr ObjCell_45 + 29440
+    .word $0002
+    .faraddr ObjCell_45 + 29568
+    .word $0002
+    .faraddr ObjCell_45 + 29696
+    .word $0002
+    .faraddr ObjCell_45 + 29824
+    .word $0002
+    .faraddr ObjCell_45 + 29952
+    .word $0002
+    .faraddr ObjCell_45 + 30080
+    .word $0002
+    .faraddr ObjCell_45 + 30208
+    .word $0002
+    .faraddr ObjCell_45 + 30336
+    .word $0002
+    .faraddr ObjCell_45 + 30464
+    .word $0002
+    .faraddr ObjCell_45 + 30592
+    .word $0002
+    .faraddr ObjCell_45 + 30720
+    .word $0002
+    .faraddr ObjCell_45 + 30848
+    .word $0002
+    .faraddr ObjCell_45 + 30976
+    .word $0002
+    .faraddr ObjCell_45 + 31104
+    .word $0002
+    .faraddr ObjCell_45 + 31232
+    .word $0002
+    .faraddr ObjCell_45 + 31360
+    .word $00E0
+    .faraddr ObjCell_45 + 31488
+    .word $0080
+    .faraddr ObjCell_45 + 31616
+    .word $0080
+    .faraddr ObjCell_45 + 31744
+    .word $00FC
+    .faraddr ObjCell_45 + 31872
+    .word $00F8
+    .faraddr ObjCell_46 + 0
+    .word $0002
+    .faraddr ObjCell_46 + 128
+    .word $0080
+    .faraddr ObjCell_46 + 256
+    .word $0002
+    .faraddr ObjCell_46 + 384
+    .word $0002
+    .faraddr ObjCell_46 + 512
+    .word $0002
+    .faraddr ObjCell_46 + 640
+    .word $0002
+    .faraddr ObjCell_46 + 768
+    .word $0002
+    .faraddr ObjCell_46 + 896
+    .word $0002
+    .faraddr ObjCell_46 + 1024
+    .word $0002
+    .faraddr ObjCell_46 + 1152
+    .word $0002
+    .faraddr ObjCell_46 + 1280
+    .word $0002
+    .faraddr ObjCell_46 + 1408
+    .word $0002
+    .faraddr ObjCell_46 + 1536
+    .word $0002
+    .faraddr ObjCell_46 + 1664
+    .word $0002
+    .faraddr ObjCell_46 + 1792
+    .word $0002
+    .faraddr ObjCell_46 + 1920
+    .word $0002
+    .faraddr ObjCell_46 + 2048
+    .word $0002
+    .faraddr ObjCell_46 + 2176
+    .word $0002
+    .faraddr ObjCell_46 + 2304
+    .word $007A
+    .faraddr ObjCell_46 + 2432
+    .word $007A
+    .faraddr ObjCell_46 + 2560
+    .word $00FC
+    .faraddr ObjCell_46 + 2688
+    .word $00FC
+    .faraddr ObjCell_46 + 2816
+    .word $0300
+    .faraddr ObjCell_46 + 2944
+    .word $0300
+    .faraddr ObjCell_46 + 3072
+    .word $1F00
+    .faraddr ObjCell_46 + 3200
+    .word $1E00
+    .faraddr ObjCell_46 + 3328
+    .word $007A
+    .faraddr ObjCell_46 + 3456
+    .word $007A
+    .faraddr ObjCell_46 + 3584
+    .word $00FC
+    .faraddr ObjCell_46 + 3712
+    .word $00FC
+    .faraddr ObjCell_46 + 3840
+    .word $FF00
+    .faraddr ObjCell_46 + 3968
+    .word $7E00
+    .faraddr ObjCell_46 + 4096
+    .word $FE00
+    .faraddr ObjCell_46 + 4224
+    .word $007E
+    .faraddr ObjCell_46 + 4352
+    .word $007E
+    .faraddr ObjCell_46 + 4480
+    .word $00FC
+    .faraddr ObjCell_46 + 4608
+    .word $00FC
+    .faraddr ObjCell_46 + 4736
+    .word $00F0
+    .faraddr ObjCell_46 + 4864
+    .word $00F0
+    .faraddr ObjCell_46 + 4992
+    .word $007E
+    .faraddr ObjCell_46 + 5120
+    .word $007E
+    .faraddr ObjCell_46 + 5248
+    .word $007E
+    .faraddr ObjCell_46 + 5376
+    .word $0076
+    .faraddr ObjCell_46 + 5504
+    .word $007E
+    .faraddr ObjCell_46 + 5632
+    .word $0002
+    .faraddr ObjCell_46 + 5760
+    .word $00F0
+    .faraddr ObjCell_46 + 5888
+    .word $0070
+    .faraddr ObjCell_46 + 6016
+    .word $00E0
+    .faraddr ObjCell_46 + 6144
+    .word $0002
     .faraddr ObjCell_46 + 6272
-    .word $6702
+    .word $0002
     .faraddr ObjCell_46 + 6400
-    .word $6702
+    .word $0002
     .faraddr ObjCell_46 + 6528
-    .word $672E
+    .word $0002
     .faraddr ObjCell_46 + 6656
-    .word $A5FE
+    .word $0002
     .faraddr ObjCell_46 + 6784
-    .word $D556
+    .word $00E0
     .faraddr ObjCell_46 + 6912
-    .word $FFFE
+    .word $007A
     .faraddr ObjCell_46 + 7040
-    .word $333A
+    .word $00E0
     .faraddr ObjCell_46 + 7168
-    .word $FFFE
+    .word $0074
     .faraddr ObjCell_46 + 7296
-    .word $551C
+    .word $00A0
     .faraddr ObjCell_46 + 7424
-    .word $77F6
+    .word $1E00
     .faraddr ObjCell_46 + 7552
-    .word $CFFE
+    .word $7F00
     .faraddr ObjCell_46 + 7680
-    .word $9FFE
+    .word $00BE
     .faraddr ObjCell_46 + 7808
-    .word $7FFE
+    .word $007A
     .faraddr ObjCell_46 + 7936
-    .word $7F7E
+    .word $007A
     .faraddr ObjCell_46 + 8064
-    .word $3F0E
+    .word $00FC
     .faraddr ObjCell_46 + 8192
-    .word $7FFE
+    .word $00F4
     .faraddr ObjCell_46 + 8320
-    .word $FFBE
+    .word $FF00
     .faraddr ObjCell_46 + 8448
-    .word $773E
+    .word $FF00
     .faraddr ObjCell_46 + 8576
-    .word $FFF6
+    .word $7E00
     .faraddr ObjCell_46 + 8704
-    .word $3376
+    .word $FE00
     .faraddr ObjCell_46 + 8832
-    .word $FF7E
+    .word $007A
     .faraddr ObjCell_46 + 8960
-    .word $FFFE
+    .word $007A
     .faraddr ObjCell_46 + 9088
-    .word $FF3E
+    .word $00FC
     .faraddr ObjCell_46 + 9216
-    .word $5776
+    .word $00FC
     .faraddr ObjCell_46 + 9344
-    .word $FF3E
+    .word $1F00
     .faraddr ObjCell_46 + 9472
-    .word $FFFE
+    .word $1E80
     .faraddr ObjCell_46 + 9600
-    .word $7FFE
+    .word $1EA0
     .faraddr ObjCell_46 + 9728
-    .word $FB9E
+    .word $007A
     .faraddr ObjCell_46 + 9856
-    .word $FF3E
+    .word $007A
     .faraddr ObjCell_46 + 9984
-    .word $FEFE
+    .word $00FC
     .faraddr ObjCell_46 + 10112
-    .word $FFFE
+    .word $00FC
     .faraddr ObjCell_46 + 10240
-    .word $777E
+    .word $FF00
     .faraddr ObjCell_46 + 10368
-    .word $FFFE
+    .word $FF00
     .faraddr ObjCell_46 + 10496
-    .word $FFFE
+    .word $7E00
     .faraddr ObjCell_46 + 10624
-    .word $67E6
+    .word $7E00
     .faraddr ObjCell_46 + 10752
-    .word $FFFE
+    .word $007A
     .faraddr ObjCell_46 + 10880
-    .word $FFBE
+    .word $007E
     .faraddr ObjCell_46 + 11008
-    .word $FFDE
+    .word $003C
     .faraddr ObjCell_46 + 11136
-    .word $3DFE
+    .word $00FC
     .faraddr ObjCell_46 + 11264
-    .word $37FE
+    .word $7FE0
     .faraddr ObjCell_46 + 11392
-    .word $E5FE
+    .word $00F0
     .faraddr ObjCell_46 + 11520
-    .word $7FFE
+    .word $00E0
     .faraddr ObjCell_46 + 11648
-    .word $BBFE
+    .word $7006
     .faraddr ObjCell_46 + 11776
-    .word $FF7E
+    .word $FFFE
     .faraddr ObjCell_46 + 11904
-    .word $773E
+    .word $FFFE
     .faraddr ObjCell_46 + 12032
-    .word $FF5E
+    .word $FFBE
     .faraddr ObjCell_46 + 12160
-    .word $BBFE
+    .word $FFFE
     .faraddr ObjCell_46 + 12288
-    .word $BBFE
+    .word $FFFE
     .faraddr ObjCell_46 + 12416
-    .word $FDFE
+    .word $FFBE
     .faraddr ObjCell_46 + 12544
-    .word $7FFE
+    .word $FFFE
     .faraddr ObjCell_46 + 12672
-    .word $FE7C
+    .word $FFFE
     .faraddr ObjCell_46 + 12800
-    .word $7FFE
+    .word $FFBE
     .faraddr ObjCell_46 + 12928
     .word $FFFE
     .faraddr ObjCell_46 + 13056
-    .word $FFFC
+    .word $FFFE
     .faraddr ObjCell_46 + 13184
-    .word $FFFE
+    .word $FFBE
     .faraddr ObjCell_46 + 13312
-    .word $EFFE
+    .word $FFFE
     .faraddr ObjCell_46 + 13440
-    .word $FFFC
+    .word $FFFE
     .faraddr ObjCell_46 + 13568
-    .word $7772
+    .word $FFBE
     .faraddr ObjCell_46 + 13696
-    .word $FFF6
+    .word $FFFE
     .faraddr ObjCell_46 + 13824
-    .word $FFF6
+    .word $FFFE
     .faraddr ObjCell_46 + 13952
-    .word $0F9E
+    .word $FFBE
     .faraddr ObjCell_46 + 14080
-    .word $E536
+    .word $FFFE
     .faraddr ObjCell_46 + 14208
-    .word $98FE
+    .word $FFFE
     .faraddr ObjCell_46 + 14336
-    .word $F5C6
+    .word $FFBE
     .faraddr ObjCell_46 + 14464
-    .word $77FE
+    .word $FFFE
     .faraddr ObjCell_46 + 14592
-    .word $0FFE
+    .word $FFFE
     .faraddr ObjCell_46 + 14720
-    .word $3FFE
+    .word $FFBE
     .faraddr ObjCell_46 + 14848
-    .word $7776
+    .word $00FE
     .faraddr ObjCell_46 + 14976
-    .word $FFFE
+    .word $01F8
     .faraddr ObjCell_46 + 15104
-    .word $DFFE
+    .word $00FE
     .faraddr ObjCell_46 + 15232
-    .word $EFBE
+    .word $01FC
     .faraddr ObjCell_46 + 15360
-    .word $3376
+    .word $01F8
     .faraddr ObjCell_46 + 15488
-    .word $5D3E
+    .word $01F8
     .faraddr ObjCell_46 + 15616
-    .word $4D3E
+    .word $01F8
     .faraddr ObjCell_46 + 15744
-    .word $4C48
+    .word $01F8
     .faraddr ObjCell_46 + 15872
-    .word $4C08
+    .word $00F0
     .faraddr ObjCell_46 + 16000
-    .word $383E
+    .word $1E00
     .faraddr ObjCell_46 + 16128
-    .word $1002
+    .word $00FC
     .faraddr ObjCell_46 + 16256
-    .word $1022
+    .word $01F8
     .faraddr ObjCell_46 + 16384
-    .word $1826
+    .word $00FC
     .faraddr ObjCell_46 + 16512
-    .word $1032
+    .word $01F8
     .faraddr ObjCell_46 + 16640
-    .word $182E
+    .word $01F8
     .faraddr ObjCell_46 + 16768
-    .word $183E
+    .word $00F0
     .faraddr ObjCell_46 + 16896
-    .word $7CBE
+    .word $01FC
     .faraddr ObjCell_46 + 17024
-    .word $7CBC
+    .word $7E00
     .faraddr ObjCell_46 + 17152
-    .word $1002
+    .word $7E00
     .faraddr ObjCell_46 + 17280
-    .word $1836
+    .word $3E00
     .faraddr ObjCell_46 + 17408
-    .word $1804
+    .word $7E00
     .faraddr ObjCell_46 + 17536
-    .word $0836
+    .word $FF0E
     .faraddr ObjCell_46 + 17664
-    .word $1836
+    .word $FF0E
     .faraddr ObjCell_46 + 17792
-    .word $1836
+    .word $00DC
     .faraddr ObjCell_46 + 17920
-    .word $1010
+    .word $01F8
     .faraddr ObjCell_46 + 18048
-    .word $380E
+    .word $00FC
     .faraddr ObjCell_46 + 18176
-    .word $381E
+    .word $01F8
     .faraddr ObjCell_46 + 18304
-    .word $B87E
+    .word $00FC
     .faraddr ObjCell_46 + 18432
-    .word $383E
+    .word $0160
     .faraddr ObjCell_46 + 18560
-    .word $B9EC
+    .word $00F8
     .faraddr ObjCell_46 + 18688
-    .word $B84E
+    .word $00F8
     .faraddr ObjCell_46 + 18816
-    .word $B9CC
+    .word $00F8
     .faraddr ObjCell_46 + 18944
-    .word $BBCC
+    .word $00FC
     .faraddr ObjCell_46 + 19072
-    .word $383E
+    .word $00F8
     .faraddr ObjCell_46 + 19200
-    .word $1010
+    .word $00F8
     .faraddr ObjCell_46 + 19328
-    .word $9856
+    .word $00F8
     .faraddr ObjCell_46 + 19456
-    .word $90C0
+    .word $00F8
     .faraddr ObjCell_46 + 19584
-    .word $B9CE
+    .word $00F0
     .faraddr ObjCell_46 + 19712
-    .word $99C4
+    .word $00F8
     .faraddr ObjCell_46 + 19840
-    .word $BA4C
+    .word $00F0
     .faraddr ObjCell_46 + 19968
-    .word $1AE4
+    .word $00F8
     .faraddr ObjCell_46 + 20096
-    .word $9844
+    .word $00F8
     .faraddr ObjCell_46 + 20224
-    .word $B848
+    .word $00F0
     .faraddr ObjCell_46 + 20352
-    .word $F440
+    .word $00F8
     .faraddr ObjCell_46 + 20480
-    .word $F440
+    .word $01F8
     .faraddr ObjCell_46 + 20608
-    .word $7400
+    .word $01F8
     .faraddr ObjCell_46 + 20736
-    .word $7410
+    .word $01F8
     .faraddr ObjCell_46 + 20864
-    .word $7400
+    .word $01F8
     .faraddr ObjCell_46 + 20992
-    .word $2000
+    .word $3E00
     .faraddr ObjCell_46 + 21120
-    .word $B84C
+    .word $3E00
     .faraddr ObjCell_46 + 21248
-    .word $9260
+    .word $FE00
     .faraddr ObjCell_46 + 21376
-    .word $D450
+    .word $FE00
     .faraddr ObjCell_46 + 21504
-    .word $1050
+    .word $3E00
     .faraddr ObjCell_46 + 21632
-    .word $7432
+    .word $3E00
     .faraddr ObjCell_46 + 21760
-    .word $5432
+    .word $FE00
     .faraddr ObjCell_46 + 21888
-    .word $7400
+    .word $FE00
     .faraddr ObjCell_46 + 22016
-    .word $5422
+    .word $7E00
     .faraddr ObjCell_46 + 22144
-    .word $7000
+    .word $3E00
     .faraddr ObjCell_46 + 22272
-    .word $1826
+    .word $FE00
     .faraddr ObjCell_46 + 22400
-    .word $7000
+    .word $FE00
     .faraddr ObjCell_46 + 22528
-    .word $1826
+    .word $1E00
     .faraddr ObjCell_46 + 22656
-    .word $1204
+    .word $3E00
     .faraddr ObjCell_46 + 22784
-    .word $3BEC
+    .word $FE00
     .faraddr ObjCell_46 + 22912
-    .word $1244
+    .word $FE00
     .faraddr ObjCell_46 + 23040
-    .word $BA4C
+    .word $00F8
     .faraddr ObjCell_46 + 23168
-    .word $91C0
+    .word $00F8
     .faraddr ObjCell_46 + 23296
-    .word $9040
+    .word $00F8
     .faraddr ObjCell_46 + 23424
-    .word $318C
+    .word $00F8
     .faraddr ObjCell_46 + 23552
-    .word $9000
+    .word $00F8
     .faraddr ObjCell_46 + 23680
-    .word $383E
+    .word $00F8
     .faraddr ObjCell_46 + 23808
-    .word $383C
+    .word $00F8
     .faraddr ObjCell_46 + 23936
-    .word $383E
+    .word $000E
     .faraddr ObjCell_46 + 24064
-    .word $383C
+    .word $000E
     .faraddr ObjCell_46 + 24192
-    .word $1002
+    .word $000E
     .faraddr ObjCell_46 + 24320
-    .word $1032
+    .word $000E
     .faraddr ObjCell_46 + 24448
-    .word $1826
+    .word $000E
     .faraddr ObjCell_46 + 24576
-    .word $1032
+    .word $000E
     .faraddr ObjCell_46 + 24704
-    .word $181E
+    .word $000E
     .faraddr ObjCell_46 + 24832
-    .word $383E
+    .word $000E
     .faraddr ObjCell_46 + 24960
-    .word $7C3E
+    .word $000E
     .faraddr ObjCell_46 + 25088
-    .word $7CBE
+    .word $000E
     .faraddr ObjCell_46 + 25216
-    .word $1032
+    .word $000E
     .faraddr ObjCell_46 + 25344
-    .word $1020
+    .word $000E
     .faraddr ObjCell_46 + 25472
-    .word $1032
+    .word $000E
     .faraddr ObjCell_46 + 25600
-    .word $1836
+    .word $000E
     .faraddr ObjCell_46 + 25728
-    .word $1836
+    .word $000E
     .faraddr ObjCell_46 + 25856
-    .word $1836
+    .word $000E
     .faraddr ObjCell_46 + 25984
-    .word $7CBE
+    .word $000E
     .faraddr ObjCell_46 + 26112
-    .word $1836
+    .word $000E
     .faraddr ObjCell_46 + 26240
-    .word $7A2E
+    .word $000E
     .faraddr ObjCell_46 + 26368
-    .word $383E
+    .word $000E
     .faraddr ObjCell_46 + 26496
-    .word $B87E
+    .word $000E
     .faraddr ObjCell_46 + 26624
-    .word $7A3E
+    .word $000E
     .faraddr ObjCell_46 + 26752
-    .word $381E
+    .word $000E
     .faraddr ObjCell_46 + 26880
-    .word $1010
+    .word $0006
     .faraddr ObjCell_46 + 27008
-    .word $783E
+    .word $000E
     .faraddr ObjCell_46 + 27136
-    .word $9876
+    .word $000E
     .faraddr ObjCell_46 + 27264
-    .word $BADE
+    .word $000E
     .faraddr ObjCell_46 + 27392
-    .word $B87E
+    .word $000E
     .faraddr ObjCell_46 + 27520
-    .word $B9CE
+    .word $000E
     .faraddr ObjCell_46 + 27648
-    .word $BBCC
+    .word $000E
     .faraddr ObjCell_46 + 27776
-    .word $9846
+    .word $0002
     .faraddr ObjCell_46 + 27904
-    .word $984C
+    .word $000E
     .faraddr ObjCell_46 + 28032
-    .word $FC46
+    .word $7E00
     .faraddr ObjCell_46 + 28160
-    .word $F440
+    .word $FFF6
     .faraddr ObjCell_46 + 28288
-    .word $99D4
+    .word $8FFE
     .faraddr ObjCell_46 + 28416
-    .word $9180
+    .word $FB9A
     .faraddr ObjCell_46 + 28544
-    .word $3FEE
+    .word $FAE0
     .faraddr ObjCell_46 + 28672
-    .word $1BA4
+    .word $4FFA
     .faraddr ObjCell_46 + 28800
-    .word $BA6C
+    .word $701E
     .faraddr ObjCell_46 + 28928
-    .word $9AEE
+    .word $FF80
     .faraddr ObjCell_46 + 29056
-    .word $FC7C
+    .word $FCFC
     .faraddr ObjCell_46 + 29184
-    .word $B84C
+    .word $51FC
     .faraddr ObjCell_46 + 29312
-    .word $7C76
+    .word $D3E0
     .faraddr ObjCell_46 + 29440
-    .word $5C46
+    .word $31FC
     .faraddr ObjCell_46 + 29568
-    .word $6000
+    .word $0700
     .faraddr ObjCell_46 + 29696
-    .word $5432
+    .word $FB9A
     .faraddr ObjCell_46 + 29824
-    .word $7400
+    .word $7D92
     .faraddr ObjCell_46 + 29952
-    .word $7400
+    .word $7186
     .faraddr ObjCell_46 + 30080
-    .word $B1CC
+    .word $4FFA
     .faraddr ObjCell_46 + 30208
-    .word $1806
+    .word $4FFA
     .faraddr ObjCell_46 + 30336
-    .word $3B9E
+    .word $4FFE
     .faraddr ObjCell_46 + 30464
-    .word $1022
+    .word $5FFE
     .faraddr ObjCell_46 + 30592
-    .word $BA4C
+    .word $79FA
     .faraddr ObjCell_46 + 30720
-    .word $7400
+    .word $77BE
     .faraddr ObjCell_46 + 30848
-    .word $B84E
+    .word $4FFA
     .faraddr ObjCell_46 + 30976
-    .word $7400
+    .word $4FFA
     .faraddr ObjCell_46 + 31104
-    .word $383E
+    .word $4FFA
     .faraddr ObjCell_46 + 31232
-    .word $5554
+    .word $4FFE
     .faraddr ObjCell_46 + 31360
-    .word $FFFE
+    .word $4FFA
     .faraddr ObjCell_46 + 31488
-    .word $BDBC
+    .word $4FFA
     .faraddr ObjCell_46 + 31616
     .word $FFFE
     .faraddr ObjCell_46 + 31744
-    .word $F5EA
+    .word $DF9E
     .faraddr ObjCell_46 + 31872
-    .word $FFFE
+    .word $FFFA
     .faraddr ObjCell_47 + 0
-    .word $FFFE
+    .word $9D9A
     .faraddr ObjCell_47 + 128
     .word $FFFE
     .faraddr ObjCell_47 + 256
-    .word $FAFA
+    .word $DFBE
     .faraddr ObjCell_47 + 384
-    .word $F7FE
+    .word $FB8A
     .faraddr ObjCell_47 + 512
-    .word $FFFE
+    .word $F99A
     .faraddr ObjCell_47 + 640
-    .word $FBFE
+    .word $FFFE
     .faraddr ObjCell_47 + 768
-    .word $FB2E
+    .word $DF9E
     .faraddr ObjCell_47 + 896
-    .word $FBFA
+    .word $FB8A
     .faraddr ObjCell_47 + 1024
-    .word $EFF6
+    .word $F99A
     .faraddr ObjCell_47 + 1152
-    .word $EFF6
+    .word $8440
     .faraddr ObjCell_47 + 1280
-    .word $EBD6
+    .word $DFFE
     .faraddr ObjCell_47 + 1408
-    .word $FFFC
+    .word $FFFE
     .faraddr ObjCell_47 + 1536
-    .word $E5B6
+    .word $FF9A
     .faraddr ObjCell_47 + 1664
-    .word $ADFE
+    .word $FF9E
     .faraddr ObjCell_47 + 1792
-    .word $FFFE
+    .word $BF9A
     .faraddr ObjCell_47 + 1920
-    .word $FDBE
+    .word $FC02
     .faraddr ObjCell_47 + 2048
-    .word $BF7C
+    .word $FD9A
     .faraddr ObjCell_47 + 2176
-    .word $FFFE
+    .word $DFFA
     .faraddr ObjCell_47 + 2304
-    .word $FFFE
+    .word $DFFA
     .faraddr ObjCell_47 + 2432
-    .word $CFF6
+    .word $DFDA
     .faraddr ObjCell_47 + 2560
-    .word $FA5E
+    .word $8000
     .faraddr ObjCell_47 + 2688
-    .word $F0BE
+    .word $0062
     .faraddr ObjCell_47 + 2816
-    .word $DF5E
+    .word $0042
     .faraddr ObjCell_47 + 2944
-    .word $FB9E
+    .word $0062
     .faraddr ObjCell_47 + 3072
-    .word $9BDE
+    .word $0064
     .faraddr ObjCell_47 + 3200
-    .word $E3C6
+    .word $0044
     .faraddr ObjCell_47 + 3328
-    .word $B736
+    .word $0064
     .faraddr ObjCell_47 + 3456
-    .word $DF72
+    .word $B0B8
     .faraddr ObjCell_47 + 3584
-    .word $F7F6
+    .word $B0B8
     .faraddr ObjCell_47 + 3712
-    .word $F99E
+    .word $FBFE
     .faraddr ObjCell_47 + 3840
-    .word $9114
+    .word $FBF4
     .faraddr ObjCell_47 + 3968
-    .word $AFCE
+    .word $7CF4
     .faraddr ObjCell_47 + 4096
-    .word $F1BE
+    .word $7CE4
     .faraddr ObjCell_47 + 4224
-    .word $F7F6
+    .word $F0BC
     .faraddr ObjCell_47 + 4352
-    .word $FFFE
+    .word $F0BC
     .faraddr ObjCell_47 + 4480
-    .word $FFFE
+    .word $FBFE
     .faraddr ObjCell_47 + 4608
-    .word $9FDE
+    .word $FBFC
     .faraddr ObjCell_47 + 4736
-    .word $DBDE
+    .word $7CF4
     .faraddr ObjCell_47 + 4864
-    .word $AFF6
+    .word $7CF4
     .faraddr ObjCell_47 + 4992
-    .word $FFBE
+    .word $0058
     .faraddr ObjCell_47 + 5120
-    .word $F5BE
+    .word $0048
     .faraddr ObjCell_47 + 5248
-    .word $FFFE
+    .word $00A4
     .faraddr ObjCell_47 + 5376
-    .word $DFFE
+    .word $0084
     .faraddr ObjCell_47 + 5504
-    .word $F7FE
+    .word $B0BC
     .faraddr ObjCell_47 + 5632
-    .word $BDBE
+    .word $B0BE
     .faraddr ObjCell_47 + 5760
-    .word $DFFE
+    .word $FBFC
     .faraddr ObjCell_47 + 5888
-    .word $FDFE
+    .word $FBFE
     .faraddr ObjCell_47 + 6016
-    .word $FFFE
+    .word $7CF4
     .faraddr ObjCell_47 + 6144
-    .word $EBF6
+    .word $7CF6
     .faraddr ObjCell_47 + 6272
-    .word $EFAE
+    .word $F0BC
     .faraddr ObjCell_47 + 6400
-    .word $8134
+    .word $F0BC
     .faraddr ObjCell_47 + 6528
-    .word $FFFE
+    .word $FBFC
     .faraddr ObjCell_47 + 6656
-    .word $F9BE
+    .word $FBFC
     .faraddr ObjCell_47 + 6784
-    .word $AD94
+    .word $7CF4
     .faraddr ObjCell_47 + 6912
-    .word $B5FE
+    .word $7CF4
     .faraddr ObjCell_47 + 7040
-    .word $FFFE
+    .word $00C8
     .faraddr ObjCell_47 + 7168
-    .word $FDFE
+    .word $01C4
     .faraddr ObjCell_47 + 7296
-    .word $FFF6
-    .faraddr ObjCell_47 + 7424
-    .word $DFFE
-    .faraddr ObjCell_47 + 7552
-    .word $FFFE
-    .faraddr ObjCell_47 + 7680
-    .word $FFDE
-    .faraddr ObjCell_47 + 7808
-    .word $BFFE
-    .faraddr ObjCell_47 + 7936
-    .word $FFFE
-    .faraddr ObjCell_47 + 8064
-    .word $FFFE
-    .faraddr ObjCell_47 + 8192
-    .word $FFFE
-    .faraddr ObjCell_47 + 8320
-    .word $FFFE
-    .faraddr ObjCell_47 + 8448
     .word $FDDE
+    .faraddr ObjCell_47 + 7424
+    .word $F554
+    .faraddr ObjCell_47 + 7552
+    .word $FCFE
+    .faraddr ObjCell_47 + 7680
+    .word $4F8E
+    .faraddr ObjCell_47 + 7808
+    .word $F8FE
+    .faraddr ObjCell_47 + 7936
+    .word $BFBE
+    .faraddr ObjCell_47 + 8064
+    .word $F0EE
+    .faraddr ObjCell_47 + 8192
+    .word $DFFE
+    .faraddr ObjCell_47 + 8320
+    .word $F7DE
+    .faraddr ObjCell_47 + 8448
+    .word $D57E
     .faraddr ObjCell_47 + 8576
-    .word $FFFE
-    .faraddr ObjCell_47 + 8704
-    .word $FFFE
-    .faraddr ObjCell_47 + 8832
-    .word $FFFE
-    .faraddr ObjCell_47 + 8960
-    .word $BBDC
-    .faraddr ObjCell_47 + 9088
-    .word $FFDC
-    .faraddr ObjCell_47 + 9216
-    .word $A03E
-    .faraddr ObjCell_47 + 9344
-    .word $903E
-    .faraddr ObjCell_47 + 9472
-    .word $A910
-    .faraddr ObjCell_47 + 9600
-    .word $803A
-    .faraddr ObjCell_47 + 9728
-    .word $983E
-    .faraddr ObjCell_47 + 9856
-    .word $B81E
-    .faraddr ObjCell_47 + 9984
-    .word $B81E
-    .faraddr ObjCell_47 + 10112
-    .word $8036
-    .faraddr ObjCell_47 + 10240
-    .word $81D6
-    .faraddr ObjCell_47 + 10368
-    .word $803E
-    .faraddr ObjCell_47 + 10496
-    .word $801C
-    .faraddr ObjCell_47 + 10624
-    .word $81C6
-    .faraddr ObjCell_47 + 10752
-    .word $E1CE
-    .faraddr ObjCell_47 + 10880
-    .word $801E
-    .faraddr ObjCell_47 + 11008
-    .word $A1C2
-    .faraddr ObjCell_47 + 11136
-    .word $B03E
-    .faraddr ObjCell_47 + 11264
-    .word $E000
-    .faraddr ObjCell_47 + 11392
-    .word $B93E
-    .faraddr ObjCell_47 + 11520
-    .word $B906
-    .faraddr ObjCell_47 + 11648
-    .word $F73E
-    .faraddr ObjCell_47 + 11776
-    .word $B63E
-    .faraddr ObjCell_47 + 11904
-    .word $F902
-    .faraddr ObjCell_47 + 12032
-    .word $FD3E
-    .faraddr ObjCell_47 + 12160
-    .word $B99E
-    .faraddr ObjCell_47 + 12288
-    .word $9916
-    .faraddr ObjCell_47 + 12416
-    .word $81D0
-    .faraddr ObjCell_47 + 12544
-    .word $0010
-    .faraddr ObjCell_47 + 12672
-    .word $8186
-    .faraddr ObjCell_47 + 12800
-    .word $E1D6
-    .faraddr ObjCell_47 + 12928
-    .word $803E
-    .faraddr ObjCell_47 + 13056
-    .word $A1C6
-    .faraddr ObjCell_47 + 13184
-    .word $C614
-    .faraddr ObjCell_47 + 13312
-    .word $DC36
-    .faraddr ObjCell_47 + 13440
-    .word $FF32
-    .faraddr ObjCell_47 + 13568
-    .word $FF26
-    .faraddr ObjCell_47 + 13696
-    .word $F886
-    .faraddr ObjCell_47 + 13824
-    .word $BD16
-    .faraddr ObjCell_47 + 13952
-    .word $8180
-    .faraddr ObjCell_47 + 14080
-    .word $8016
-    .faraddr ObjCell_47 + 14208
-    .word $FD3E
-    .faraddr ObjCell_47 + 14336
-    .word $F9A6
-    .faraddr ObjCell_47 + 14464
-    .word $F912
-    .faraddr ObjCell_47 + 14592
-    .word $8180
-    .faraddr ObjCell_47 + 14720
-    .word $8026
-    .faraddr ObjCell_47 + 14848
-    .word $F9C6
-    .faraddr ObjCell_47 + 14976
-    .word $8036
-    .faraddr ObjCell_47 + 15104
-    .word $81C6
-    .faraddr ObjCell_47 + 15232
-    .word $8016
-    .faraddr ObjCell_47 + 15360
-    .word $8034
-    .faraddr ObjCell_47 + 15488
-    .word $BC3E
-    .faraddr ObjCell_47 + 15616
-    .word $B83E
-    .faraddr ObjCell_47 + 15744
-    .word $FEBE
-    .faraddr ObjCell_47 + 15872
-    .word $BC32
-    .faraddr ObjCell_47 + 16000
-    .word $FF2E
-    .faraddr ObjCell_47 + 16128
-    .word $E020
-    .faraddr ObjCell_47 + 16256
-    .word $8702
-    .faraddr ObjCell_47 + 16384
-    .word $EE04
-    .faraddr ObjCell_47 + 16512
-    .word $E9B6
-    .faraddr ObjCell_47 + 16640
-    .word $FF06
-    .faraddr ObjCell_47 + 16768
-    .word $F902
-    .faraddr ObjCell_47 + 16896
-    .word $A130
-    .faraddr ObjCell_47 + 17024
-    .word $8080
-    .faraddr ObjCell_47 + 17152
-    .word $E180
-    .faraddr ObjCell_47 + 17280
-    .word $B922
-    .faraddr ObjCell_47 + 17408
-    .word $B1C0
-    .faraddr ObjCell_47 + 17536
-    .word $B904
-    .faraddr ObjCell_47 + 17664
-    .word $8180
-    .faraddr ObjCell_47 + 17792
-    .word $B900
-    .faraddr ObjCell_47 + 17920
-    .word $B100
-    .faraddr ObjCell_47 + 18048
-    .word $9036
-    .faraddr ObjCell_47 + 18176
-    .word $9016
-    .faraddr ObjCell_47 + 18304
-    .word $E912
-    .faraddr ObjCell_47 + 18432
-    .word $FF02
-    .faraddr ObjCell_47 + 18560
-    .word $F9D6
-    .faraddr ObjCell_47 + 18688
-    .word $F9C0
-    .faraddr ObjCell_47 + 18816
-    .word $81D6
-    .faraddr ObjCell_47 + 18944
-    .word $81C0
-    .faraddr ObjCell_47 + 19072
-    .word $8036
-    .faraddr ObjCell_47 + 19200
-    .word $81C6
-    .faraddr ObjCell_47 + 19328
-    .word $BFBE
-    .faraddr ObjCell_47 + 19456
-    .word $BFBE
-    .faraddr ObjCell_47 + 19584
-    .word $FE36
-    .faraddr ObjCell_47 + 19712
-    .word $9822
-    .faraddr ObjCell_47 + 19840
-    .word $FD22
-    .faraddr ObjCell_47 + 19968
-    .word $8184
-    .faraddr ObjCell_47 + 20096
-    .word $F800
-    .faraddr ObjCell_47 + 20224
-    .word $8702
-    .faraddr ObjCell_47 + 20352
-    .word $B836
-    .faraddr ObjCell_47 + 20480
-    .word $B83E
-    .faraddr ObjCell_47 + 20608
-    .word $FFFE
-    .faraddr ObjCell_47 + 20736
-    .word $FFF6
-    .faraddr ObjCell_47 + 20864
-    .word $ABF4
-    .faraddr ObjCell_47 + 20992
-    .word $FFFE
-    .faraddr ObjCell_47 + 21120
-    .word $FAFE
-    .faraddr ObjCell_47 + 21248
-    .word $FFFE
-    .faraddr ObjCell_47 + 21376
-    .word $ABF4
-    .faraddr ObjCell_47 + 21504
-    .word $7FFE
-    .faraddr ObjCell_47 + 21632
-    .word $FFFE
-    .faraddr ObjCell_47 + 21760
-    .word $ECB6
-    .faraddr ObjCell_47 + 21888
-    .word $F3CE
-    .faraddr ObjCell_47 + 22016
-    .word $F5AE
-    .faraddr ObjCell_47 + 22144
-    .word $BDBC
-    .faraddr ObjCell_47 + 22272
-    .word $FFF6
-    .faraddr ObjCell_47 + 22400
-    .word $FBDE
-    .faraddr ObjCell_47 + 22528
     .word $DBDA
+    .faraddr ObjCell_47 + 8704
+    .word $8B22
+    .faraddr ObjCell_47 + 8832
+    .word $8E0C
+    .faraddr ObjCell_47 + 8960
+    .word $FBB2
+    .faraddr ObjCell_47 + 9088
+    .word $0F14
+    .faraddr ObjCell_47 + 9216
+    .word $7FFE
+    .faraddr ObjCell_47 + 9344
+    .word $55FE
+    .faraddr ObjCell_47 + 9472
+    .word $5556
+    .faraddr ObjCell_47 + 9600
+    .word $01AE
+    .faraddr ObjCell_47 + 9728
+    .word $0516
+    .faraddr ObjCell_47 + 9856
+    .word $03FE
+    .faraddr ObjCell_47 + 9984
+    .word $03DE
+    .faraddr ObjCell_47 + 10112
+    .word $077E
+    .faraddr ObjCell_47 + 10240
+    .word $F372
+    .faraddr ObjCell_47 + 10368
+    .word $5756
+    .faraddr ObjCell_47 + 10496
+    .word $7776
+    .faraddr ObjCell_47 + 10624
+    .word $273E
+    .faraddr ObjCell_47 + 10752
+    .word $7A5E
+    .faraddr ObjCell_47 + 10880
+    .word $F7FE
+    .faraddr ObjCell_47 + 11008
+    .word $7FFE
+    .faraddr ObjCell_47 + 11136
+    .word $7F7E
+    .faraddr ObjCell_47 + 11264
+    .word $FFFE
+    .faraddr ObjCell_47 + 11392
+    .word $DFFE
+    .faraddr ObjCell_47 + 11520
+    .word $7FFE
+    .faraddr ObjCell_47 + 11648
+    .word $FFC8
+    .faraddr ObjCell_47 + 11776
+    .word $FFDE
+    .faraddr ObjCell_47 + 11904
+    .word $DBBA
+    .faraddr ObjCell_47 + 12032
+    .word $FFFE
+    .faraddr ObjCell_47 + 12160
+    .word $FFEE
+    .faraddr ObjCell_47 + 12288
+    .word $F18E
+    .faraddr ObjCell_47 + 12416
+    .word $FFFE
+    .faraddr ObjCell_47 + 12544
+    .word $FFFE
+    .faraddr ObjCell_47 + 12672
+    .word $FEFE
+    .faraddr ObjCell_47 + 12800
+    .word $FADA
+    .faraddr ObjCell_47 + 12928
+    .word $5F5E
+    .faraddr ObjCell_47 + 13056
+    .word $FFFE
+    .faraddr ObjCell_47 + 13184
+    .word $F3CE
+    .faraddr ObjCell_47 + 13312
+    .word $CCEE
+    .faraddr ObjCell_47 + 13440
+    .word $FFF6
+    .faraddr ObjCell_47 + 13568
+    .word $DDFA
+    .faraddr ObjCell_47 + 13696
+    .word $EECE
+    .faraddr ObjCell_47 + 13824
+    .word $333E
+    .faraddr ObjCell_47 + 13952
+    .word $FFFE
+    .faraddr ObjCell_47 + 14080
+    .word $FFFE
+    .faraddr ObjCell_47 + 14208
+    .word $FBFE
+    .faraddr ObjCell_47 + 14336
+    .word $F5F6
+    .faraddr ObjCell_47 + 14464
+    .word $DFFE
+    .faraddr ObjCell_47 + 14592
+    .word $FFF6
+    .faraddr ObjCell_47 + 14720
+    .word $F7FE
+    .faraddr ObjCell_47 + 14848
+    .word $F7FE
+    .faraddr ObjCell_47 + 14976
+    .word $F7FE
+    .faraddr ObjCell_47 + 15104
+    .word $F31A
+    .faraddr ObjCell_47 + 15232
+    .word $FFFE
+    .faraddr ObjCell_47 + 15360
+    .word $DDFE
+    .faraddr ObjCell_47 + 15488
+    .word $F5DE
+    .faraddr ObjCell_47 + 15616
+    .word $FF56
+    .faraddr ObjCell_47 + 15744
+    .word $1F3E
+    .faraddr ObjCell_47 + 15872
+    .word $0F1E
+    .faraddr ObjCell_47 + 16000
+    .word $55F6
+    .faraddr ObjCell_47 + 16128
+    .word $0716
+    .faraddr ObjCell_47 + 16256
+    .word $1F7E
+    .faraddr ObjCell_47 + 16384
+    .word $555E
+    .faraddr ObjCell_47 + 16512
+    .word $3F3E
+    .faraddr ObjCell_47 + 16640
+    .word $FFFE
+    .faraddr ObjCell_47 + 16768
+    .word $43FE
+    .faraddr ObjCell_47 + 16896
+    .word $FFFE
+    .faraddr ObjCell_47 + 17024
+    .word $FFFE
+    .faraddr ObjCell_47 + 17152
+    .word $75FE
+    .faraddr ObjCell_47 + 17280
+    .word $AB3E
+    .faraddr ObjCell_47 + 17408
+    .word $113C
+    .faraddr ObjCell_47 + 17536
+    .word $155C
+    .faraddr ObjCell_47 + 17664
+    .word $7E38
+    .faraddr ObjCell_47 + 17792
+    .word $7E38
+    .faraddr ObjCell_47 + 17920
+    .word $7E38
+    .faraddr ObjCell_47 + 18048
+    .word $6E38
+    .faraddr ObjCell_47 + 18176
+    .word $7E38
+    .faraddr ObjCell_47 + 18304
+    .word $7A38
+    .faraddr ObjCell_47 + 18432
+    .word $7E38
+    .faraddr ObjCell_47 + 18560
+    .word $7A78
+    .faraddr ObjCell_47 + 18688
+    .word $7A38
+    .faraddr ObjCell_47 + 18816
+    .word $7E38
+    .faraddr ObjCell_47 + 18944
+    .word $1200
+    .faraddr ObjCell_47 + 19072
+    .word $1200
+    .faraddr ObjCell_47 + 19200
+    .word $1E00
+    .faraddr ObjCell_47 + 19328
+    .word $1E00
+    .faraddr ObjCell_47 + 19456
+    .word $7E00
+    .faraddr ObjCell_47 + 19584
+    .word $7E00
+    .faraddr ObjCell_47 + 19712
+    .word $1E00
+    .faraddr ObjCell_47 + 19840
+    .word $1E00
+    .faraddr ObjCell_47 + 19968
+    .word $7E00
+    .faraddr ObjCell_47 + 20096
+    .word $7E00
+    .faraddr ObjCell_47 + 20224
+    .word $3E00
+    .faraddr ObjCell_47 + 20352
+    .word $1E00
+    .faraddr ObjCell_47 + 20480
+    .word $7E00
+    .faraddr ObjCell_47 + 20608
+    .word $7E00
+    .faraddr ObjCell_47 + 20736
+    .word $0E00
+    .faraddr ObjCell_47 + 20864
+    .word $1E00
+    .faraddr ObjCell_47 + 20992
+    .word $7E00
+    .faraddr ObjCell_47 + 21120
+    .word $7E00
+    .faraddr ObjCell_47 + 21248
+    .word $8200
+    .faraddr ObjCell_47 + 21376
+    .word $8200
+    .faraddr ObjCell_47 + 21504
+    .word $8200
+    .faraddr ObjCell_47 + 21632
+    .word $8200
+    .faraddr ObjCell_47 + 21760
+    .word $8200
+    .faraddr ObjCell_47 + 21888
+    .word $8200
+    .faraddr ObjCell_47 + 22016
+    .word $8200
+    .faraddr ObjCell_47 + 22144
+    .word $8200
+    .faraddr ObjCell_47 + 22272
+    .word $8200
+    .faraddr ObjCell_47 + 22400
+    .word $8200
+    .faraddr ObjCell_47 + 22528
+    .word $7EB8
     .faraddr ObjCell_47 + 22656
-    .word $FB9E
+    .word $FE3C
     .faraddr ObjCell_47 + 22784
-    .word $EFFE
+    .word $7E3C
     .faraddr ObjCell_47 + 22912
-    .word $DBD2
+    .word $1E3C
     .faraddr ObjCell_47 + 23040
-    .word $EBD2
+    .word $FFFE
     .faraddr ObjCell_47 + 23168
-    .word $FBDE
+    .word $3F3E
     .faraddr ObjCell_47 + 23296
-    .word $FFFE
+    .word $022E
     .faraddr ObjCell_47 + 23424
-    .word $D182
+    .word $DFFE
     .faraddr ObjCell_47 + 23552
-    .word $DBCA
+    .word $FEFE
     .faraddr ObjCell_47 + 23680
-    .word $DF6A
+    .word $7356
     .faraddr ObjCell_47 + 23808
-    .word $F3C2
+    .word $0136
     .faraddr ObjCell_47 + 23936
-    .word $FB8E
+    .word $FBAA
     .faraddr ObjCell_47 + 24064
-    .word $E5A2
+    .word $E5FE
     .faraddr ObjCell_47 + 24192
-    .word $FBDA
+    .word $15FC
     .faraddr ObjCell_47 + 24320
-    .word $9FBE
+    .word $5112
     .faraddr ObjCell_47 + 24448
-    .word $714E
+    .word $7BDE
     .faraddr ObjCell_47 + 24576
-    .word $FFFE
+    .word $3236
     .faraddr ObjCell_47 + 24704
-    .word $B37E
+    .word $FFFE
     .faraddr ObjCell_47 + 24832
-    .word $DDD2
+    .word $7776
     .faraddr ObjCell_47 + 24960
-    .word $EF7E
+    .word $BFFE
     .faraddr ObjCell_47 + 25088
-    .word $A23E
+    .word $BFFE
     .faraddr ObjCell_47 + 25216
-    .word $8DBE
+    .word $5F9E
     .faraddr ObjCell_47 + 25344
-    .word $CCCE
+    .word $FFDE
     .faraddr ObjCell_47 + 25472
-    .word $8BE6
+    .word $FFFE
     .faraddr ObjCell_47 + 25600
-    .word $8B16
+    .word $F3FE
     .faraddr ObjCell_47 + 25728
-    .word $330E
+    .word $FFFE
     .faraddr ObjCell_47 + 25856
-    .word $FFBE
+    .word $3F1E
     .faraddr ObjCell_47 + 25984
     .word $FFFE
     .faraddr ObjCell_47 + 26112
     .word $FFFE
     .faraddr ObjCell_47 + 26240
-    .word $7F7E
+    .word $DFDE
     .faraddr ObjCell_47 + 26368
-    .word $FFFE
+    .word $F7FE
     .faraddr ObjCell_47 + 26496
-    .word $FFFE
+    .word $3FFE
     .faraddr ObjCell_47 + 26624
-    .word $FBFE
+    .word $FFFE
     .faraddr ObjCell_47 + 26752
-    .word $FFFE
-    .faraddr ObjCell_47 + 26880
-    .word $5F5E
-    .faraddr ObjCell_47 + 27008
-    .word $EBFE
-    .faraddr ObjCell_47 + 27136
-    .word $7FFE
-    .faraddr ObjCell_47 + 27264
-    .word $51DE
-    .faraddr ObjCell_47 + 27392
-    .word $F5FC
-    .faraddr ObjCell_47 + 27520
-    .word $01FE
-    .faraddr ObjCell_47 + 27648
-    .word $BF52
-    .faraddr ObjCell_47 + 27776
-    .word $CBD6
-    .faraddr ObjCell_47 + 27904
-    .word $45C6
-    .faraddr ObjCell_47 + 28032
-    .word $FFFE
-    .faraddr ObjCell_47 + 28160
-    .word $0EFE
-    .faraddr ObjCell_47 + 28288
     .word $FFF6
+    .faraddr ObjCell_47 + 26880
+    .word $DFFE
+    .faraddr ObjCell_47 + 27008
+    .word $FFFE
+    .faraddr ObjCell_47 + 27136
+    .word $FFFE
+    .faraddr ObjCell_47 + 27264
+    .word $FFFE
+    .faraddr ObjCell_47 + 27392
+    .word $FFFE
+    .faraddr ObjCell_47 + 27520
+    .word $FFFE
+    .faraddr ObjCell_47 + 27648
+    .word $FFFE
+    .faraddr ObjCell_47 + 27776
+    .word $FFFE
+    .faraddr ObjCell_47 + 27904
+    .word $FFFE
+    .faraddr ObjCell_47 + 28032
+    .word $BFFE
+    .faraddr ObjCell_47 + 28160
+    .word $FFFE
+    .faraddr ObjCell_47 + 28288
+    .word $FBFE
     .faraddr ObjCell_47 + 28416
-    .word $9BDA
+    .word $FFFE
     .faraddr ObjCell_47 + 28544
-    .word $FFD6
+    .word $2F5E
     .faraddr ObjCell_47 + 28672
-    .word $7FFE
-    .faraddr ObjCell_47 + 28800
     .word $FDFE
+    .faraddr ObjCell_47 + 28800
+    .word $DD7E
     .faraddr ObjCell_47 + 28928
     .word $FFFE
     .faraddr ObjCell_47 + 29056
-    .word $3FFE
+    .word $FFFE
     .faraddr ObjCell_47 + 29184
-    .word $FFFE
+    .word $5FFE
     .faraddr ObjCell_47 + 29312
-    .word $1F7E
+    .word $FFFE
     .faraddr ObjCell_47 + 29440
-    .word $FF32
+    .word $FFFE
     .faraddr ObjCell_47 + 29568
-    .word $FBFE
+    .word $FFFE
     .faraddr ObjCell_47 + 29696
-    .word $7F7E
+    .word $FFFE
     .faraddr ObjCell_47 + 29824
-    .word $FF16
+    .word $FFDE
     .faraddr ObjCell_47 + 29952
-    .word $FFFE
+    .word $FDFE
     .faraddr ObjCell_47 + 30080
-    .word $FFFE
-    .faraddr ObjCell_47 + 30208
     .word $F7FE
+    .faraddr ObjCell_47 + 30208
+    .word $7FDE
     .faraddr ObjCell_47 + 30336
     .word $FFFE
     .faraddr ObjCell_47 + 30464
-    .word $F7BE
+    .word $FFFE
     .faraddr ObjCell_47 + 30592
-    .word $5F7E
+    .word $FFFE
     .faraddr ObjCell_47 + 30720
-    .word $FDFC
+    .word $FFFE
     .faraddr ObjCell_47 + 30848
-    .word $7FFE
+    .word $101E
     .faraddr ObjCell_47 + 30976
-    .word $F7FE
+    .word $101E
     .faraddr ObjCell_47 + 31104
-    .word $DFDE
+    .word $10C0
     .faraddr ObjCell_47 + 31232
-    .word $FFFE
+    .word $1DC0
     .faraddr ObjCell_47 + 31360
-    .word $FFFE
+    .word $7CC6
     .faraddr ObjCell_47 + 31488
-    .word $F3FE
+    .word $0380
     .faraddr ObjCell_47 + 31616
-    .word $FFFE
+    .word $0300
     .faraddr ObjCell_47 + 31744
-    .word $FFFE
+    .word $11C0
     .faraddr ObjCell_47 + 31872
-    .word $BF3E
+    .word $0380
     .faraddr ObjCell_48 + 0
-    .word $FD5E
+    .word $1380
     .faraddr ObjCell_48 + 128
-    .word $C018
+    .word $10C0
     .faraddr ObjCell_48 + 256
-    .word $C49A
+    .word $0380
     .faraddr ObjCell_48 + 384
-    .word $C11E
+    .word $9FCE
     .faraddr ObjCell_48 + 512
-    .word $C0F8
+    .word $101E
     .faraddr ObjCell_48 + 640
-    .word $8018
+    .word $101E
     .faraddr ObjCell_48 + 768
-    .word $C098
+    .word $101E
     .faraddr ObjCell_48 + 896
-    .word $CC98
+    .word $101E
     .faraddr ObjCell_48 + 1024
-    .word $8098
+    .word $101E
     .faraddr ObjCell_48 + 1152
-    .word $8090
+    .word $101E
     .faraddr ObjCell_48 + 1280
-    .word $8090
+    .word $9FC0
     .faraddr ObjCell_48 + 1408
-    .word $8090
+    .word $8F5E
     .faraddr ObjCell_48 + 1536
-    .word $8098
+    .word $9C9E
     .faraddr ObjCell_48 + 1664
-    .word $C01A
+    .word $001C
     .faraddr ObjCell_48 + 1792
-    .word $C49A
+    .word $101E
     .faraddr ObjCell_48 + 1920
-    .word $C11E
+    .word $101E
     .faraddr ObjCell_48 + 2048
-    .word $8DFA
+    .word $101E
     .faraddr ObjCell_48 + 2176
-    .word $8018
+    .word $101E
     .faraddr ObjCell_48 + 2304
-    .word $C098
+    .word $101E
     .faraddr ObjCell_48 + 2432
-    .word $C098
+    .word $101E
     .faraddr ObjCell_48 + 2560
-    .word $8090
+    .word $101E
     .faraddr ObjCell_48 + 2688
-    .word $80F2
+    .word $101E
     .faraddr ObjCell_48 + 2816
-    .word $8090
+    .word $101E
     .faraddr ObjCell_48 + 2944
-    .word $C008
+    .word $101E
     .faraddr ObjCell_48 + 3072
-    .word $C01E
+    .word $101E
     .faraddr ObjCell_48 + 3200
-    .word $C11E
+    .word $101E
     .faraddr ObjCell_48 + 3328
-    .word $C49A
+    .word $5544
     .faraddr ObjCell_48 + 3456
-    .word $CD5E
+    .word $C8E0
     .faraddr ObjCell_48 + 3584
-    .word $89F8
+    .word $FF40
     .faraddr ObjCell_48 + 3712
-    .word $C1FA
+    .word $F3CE
     .faraddr ObjCell_48 + 3840
-    .word $C0B8
+    .word $E080
     .faraddr ObjCell_48 + 3968
-    .word $8CF6
+    .word $E91A
     .faraddr ObjCell_48 + 4096
-    .word $80B8
+    .word $F910
     .faraddr ObjCell_48 + 4224
-    .word $D852
+    .word $559A
     .faraddr ObjCell_48 + 4352
-    .word $DDDA
+    .word $A90E
     .faraddr ObjCell_48 + 4480
-    .word $DDCA
+    .word $998E
     .faraddr ObjCell_48 + 4608
-    .word $DDDA
+    .word $FDFE
     .faraddr ObjCell_48 + 4736
-    .word $8852
+    .word $E196
     .faraddr ObjCell_48 + 4864
-    .word $0850
+    .word $CFF2
     .faraddr ObjCell_48 + 4992
-    .word $18A2
+    .word $EE6E
     .faraddr ObjCell_48 + 5120
-    .word $0802
+    .word $ABDE
     .faraddr ObjCell_48 + 5248
-    .word $B852
+    .word $FFB8
     .faraddr ObjCell_48 + 5376
-    .word $0C20
+    .word $E7CE
     .faraddr ObjCell_48 + 5504
-    .word $BD5E
+    .word $FFFE
     .faraddr ObjCell_48 + 5632
-    .word $BDDE
+    .word $FFFE
     .faraddr ObjCell_48 + 5760
-    .word $0810
+    .word $37DA
     .faraddr ObjCell_48 + 5888
-    .word $08B0
+    .word $DFFE
     .faraddr ObjCell_48 + 6016
-    .word $0818
+    .word $05FE
     .faraddr ObjCell_48 + 6144
-    .word $09B8
+    .word $FFFC
     .faraddr ObjCell_48 + 6272
-    .word $8850
+    .word $FFFE
     .faraddr ObjCell_48 + 6400
-    .word $9852
+    .word $DF76
     .faraddr ObjCell_48 + 6528
-    .word $B810
+    .word $F7DC
     .faraddr ObjCell_48 + 6656
-    .word $B852
+    .word $FFFE
     .faraddr ObjCell_48 + 6784
-    .word $5812
+    .word $FFFC
     .faraddr ObjCell_48 + 6912
-    .word $1C56
+    .word $FC4E
     .faraddr ObjCell_48 + 7040
-    .word $D8B2
+    .word $FF54
     .faraddr ObjCell_48 + 7168
-    .word $FCF2
+    .word $AAAA
     .faraddr ObjCell_48 + 7296
-    .word $0850
+    .word $FFFE
     .faraddr ObjCell_48 + 7424
-    .word $0850
+    .word $F11E
     .faraddr ObjCell_48 + 7552
-    .word $0850
+    .word $F880
     .faraddr ObjCell_48 + 7680
-    .word $8006
+    .word $F888
     .faraddr ObjCell_48 + 7808
-    .word $0CB0
+    .word $E48E
     .faraddr ObjCell_48 + 7936
-    .word $0C20
+    .word $F980
     .faraddr ObjCell_48 + 8064
-    .word $09A0
+    .word $E880
     .faraddr ObjCell_48 + 8192
-    .word $08A0
+    .word $E880
     .faraddr ObjCell_48 + 8320
-    .word $0810
+    .word $F082
     .faraddr ObjCell_48 + 8448
-    .word $8006
+    .word $EA80
     .faraddr ObjCell_48 + 8576
-    .word $8810
+    .word $81E8
     .faraddr ObjCell_48 + 8704
-    .word $8946
+    .word $E080
     .faraddr ObjCell_48 + 8832
-    .word $0810
+    .word $C8C0
     .faraddr ObjCell_48 + 8960
-    .word $8146
+    .word $F102
     .faraddr ObjCell_48 + 9088
-    .word $0810
+    .word $DDDE
     .faraddr ObjCell_48 + 9216
-    .word $8040
+    .word $DFFA
     .faraddr ObjCell_48 + 9344
-    .word $8008
+    .word $FBDE
     .faraddr ObjCell_48 + 9472
-    .word $8018
+    .word $DFFE
     .faraddr ObjCell_48 + 9600
-    .word $C098
+    .word $FFFE
     .faraddr ObjCell_48 + 9728
-    .word $8098
+    .word $FFFE
     .faraddr ObjCell_48 + 9856
-    .word $C098
+    .word $CDDC
     .faraddr ObjCell_48 + 9984
-    .word $C018
+    .word $EDBA
     .faraddr ObjCell_48 + 10112
-    .word $8090
+    .word $A0FE
     .faraddr ObjCell_48 + 10240
-    .word $8090
+    .word $CCCE
     .faraddr ObjCell_48 + 10368
-    .word $C018
+    .word $FA0E
     .faraddr ObjCell_48 + 10496
-    .word $CC18
+    .word $AFFA
     .faraddr ObjCell_48 + 10624
-    .word $C11E
+    .word $FCEA
     .faraddr ObjCell_48 + 10752
-    .word $C49A
+    .word $B9A8
     .faraddr ObjCell_48 + 10880
-    .word $C906
+    .word $DDFE
     .faraddr ObjCell_48 + 11008
-    .word $8D9A
+    .word $FBFE
     .faraddr ObjCell_48 + 11136
-    .word $8004
+    .word $FFDE
     .faraddr ObjCell_48 + 11264
-    .word $C106
+    .word $F4AE
     .faraddr ObjCell_48 + 11392
-    .word $C106
+    .word $FCFC
     .faraddr ObjCell_48 + 11520
-    .word $C01E
+    .word $DFFE
     .faraddr ObjCell_48 + 11648
-    .word $C160
+    .word $FFFE
     .faraddr ObjCell_48 + 11776
-    .word $8020
+    .word $F7FE
     .faraddr ObjCell_48 + 11904
-    .word $CD66
+    .word $FFCE
     .faraddr ObjCell_48 + 12032
-    .word $8000
+    .word $FFFC
     .faraddr ObjCell_48 + 12160
-    .word $8C60
+    .word $FFFE
     .faraddr ObjCell_48 + 12288
-    .word $8020
+    .word $FBFE
     .faraddr ObjCell_48 + 12416
-    .word $0850
+    .word $FCF4
     .faraddr ObjCell_48 + 12544
-    .word $0850
+    .word $FFEE
     .faraddr ObjCell_48 + 12672
-    .word $0850
+    .word $DF5E
     .faraddr ObjCell_48 + 12800
-    .word $0850
+    .word $E77E
     .faraddr ObjCell_48 + 12928
-    .word $0810
+    .word $EEEE
     .faraddr ObjCell_48 + 13056
-    .word $0810
+    .word $FFD4
     .faraddr ObjCell_48 + 13184
-    .word $0850
+    .word $D446
     .faraddr ObjCell_48 + 13312
-    .word $0850
+    .word $1F08
     .faraddr ObjCell_48 + 13440
-    .word $D356
+    .word $3B32
     .faraddr ObjCell_48 + 13568
-    .word $019E
+    .word $2A3E
     .faraddr ObjCell_48 + 13696
-    .word $0152
+    .word $F3FE
     .faraddr ObjCell_48 + 13824
-    .word $0B3E
+    .word $2F0A
     .faraddr ObjCell_48 + 13952
-    .word $0340
+    .word $FFFE
     .faraddr ObjCell_48 + 14080
-    .word $D344
+    .word $BABE
     .faraddr ObjCell_48 + 14208
-    .word $D356
+    .word $D554
     .faraddr ObjCell_48 + 14336
-    .word $D356
+    .word $7F76
     .faraddr ObjCell_48 + 14464
-    .word $1144
+    .word $C0E2
     .faraddr ObjCell_48 + 14592
-    .word $991A
+    .word $9D90
     .faraddr ObjCell_48 + 14720
-    .word $516C
+    .word $FD5C
     .faraddr ObjCell_48 + 14848
-    .word $1C82
+    .word $E500
     .faraddr ObjCell_48 + 14976
-    .word $0144
+    .word $5544
     .faraddr ObjCell_48 + 15104
-    .word $0100
+    .word $FFFE
     .faraddr ObjCell_48 + 15232
-    .word $D7DE
+    .word $FFFE
     .faraddr ObjCell_48 + 15360
-    .word $0102
+    .word $B3F2
     .faraddr ObjCell_48 + 15488
-    .word $0900
+    .word $3F32
     .faraddr ObjCell_48 + 15616
-    .word $0904
+    .word $0156
     .faraddr ObjCell_48 + 15744
-    .word $0988
+    .word $55F6
     .faraddr ObjCell_48 + 15872
-    .word $0B1C
+    .word $D556
     .faraddr ObjCell_48 + 16000
-    .word $01CC
+    .word $FFFE
     .faraddr ObjCell_48 + 16128
-    .word $0B94
+    .word $FFFE
     .faraddr ObjCell_48 + 16256
-    .word $51EC
+    .word $017E
     .faraddr ObjCell_48 + 16384
-    .word $09A4
+    .word $FFFE
     .faraddr ObjCell_48 + 16512
-    .word $0344
+    .word $87FE
     .faraddr ObjCell_48 + 16640
-    .word $0344
+    .word $44FE
     .faraddr ObjCell_48 + 16768
-    .word $1344
+    .word $FFFE
     .faraddr ObjCell_48 + 16896
-    .word $0344
+    .word $FFFE
     .faraddr ObjCell_48 + 17024
-    .word $1754
+    .word $5556
     .faraddr ObjCell_48 + 17152
-    .word $D754
+    .word $F7FE
     .faraddr ObjCell_48 + 17280
-    .word $0754
+    .word $FFFE
     .faraddr ObjCell_48 + 17408
-    .word $C7DC
+    .word $FFFE
     .faraddr ObjCell_48 + 17536
-    .word $0754
+    .word $FBFE
     .faraddr ObjCell_48 + 17664
-    .word $0712
+    .word $7776
     .faraddr ObjCell_48 + 17792
-    .word $0710
+    .word $FFFE
     .faraddr ObjCell_48 + 17920
-    .word $0710
+    .word $FDFE
     .faraddr ObjCell_48 + 18048
-    .word $0F14
+    .word $BFFE
     .faraddr ObjCell_48 + 18176
-    .word $0710
+    .word $F51E
     .faraddr ObjCell_48 + 18304
-    .word $0120
+    .word $FFFE
     .faraddr ObjCell_48 + 18432
-    .word $0344
+    .word $D3CA
     .faraddr ObjCell_48 + 18560
-    .word $0344
+    .word $FFBE
     .faraddr ObjCell_48 + 18688
-    .word $0344
+    .word $FFDE
     .faraddr ObjCell_48 + 18816
-    .word $0344
+    .word $DFFE
     .faraddr ObjCell_48 + 18944
-    .word $D514
+    .word $1516
     .faraddr ObjCell_48 + 19072
-    .word $D756
+    .word $FFFE
     .faraddr ObjCell_48 + 19200
-    .word $C7DE
+    .word $FFFC
     .faraddr ObjCell_48 + 19328
-    .word $D7D2
+    .word $F5FE
     .faraddr ObjCell_48 + 19456
-    .word $0716
+    .word $00F6
     .faraddr ObjCell_48 + 19584
-    .word $212C
+    .word $FFF2
     .faraddr ObjCell_48 + 19712
-    .word $0530
+    .word $D0FE
     .faraddr ObjCell_48 + 19840
-    .word $21EC
+    .word $DBFE
     .faraddr ObjCell_48 + 19968
-    .word $0730
+    .word $4FDE
     .faraddr ObjCell_48 + 20096
-    .word $01EC
+    .word $CF0E
     .faraddr ObjCell_48 + 20224
-    .word $0120
+    .word $C8EE
     .faraddr ObjCell_48 + 20352
-    .word $11EC
+    .word $7F7C
     .faraddr ObjCell_48 + 20480
-    .word $8850
+    .word $FF98
     .faraddr ObjCell_48 + 20608
-    .word $8852
+    .word $753E
     .faraddr ObjCell_48 + 20736
-    .word $8810
+    .word $FFFE
     .faraddr ObjCell_48 + 20864
-    .word $B8D2
+    .word $F1FE
     .faraddr ObjCell_48 + 20992
-    .word $0810
+    .word $55FC
     .faraddr ObjCell_48 + 21120
-    .word $58F2
+    .word $FFFE
     .faraddr ObjCell_48 + 21248
-    .word $0810
+    .word $FFFE
     .faraddr ObjCell_48 + 21376
-    .word $58B2
+    .word $7B36
     .faraddr ObjCell_48 + 21504
-    .word $0810
+    .word $FFFE
     .faraddr ObjCell_48 + 21632
-    .word $08B0
+    .word $C8F6
     .faraddr ObjCell_48 + 21760
-    .word $0898
+    .word $77FE
     .faraddr ObjCell_48 + 21888
-    .word $019E
+    .word $FFFE
     .faraddr ObjCell_48 + 22016
-    .word $0808
+    .word $FFF2
     .faraddr ObjCell_48 + 22144
-    .word $09A8
+    .word $B3F0
     .faraddr ObjCell_48 + 22272
-    .word $0808
+    .word $FFF6
     .faraddr ObjCell_48 + 22400
-    .word $0908
+    .word $FFFE
     .faraddr ObjCell_48 + 22528
-    .word $0852
+    .word $FFFE
     .faraddr ObjCell_48 + 22656
-    .word $5C22
+    .word $DBDE
     .faraddr ObjCell_48 + 22784
-    .word $9D8A
+    .word $5556
     .faraddr ObjCell_48 + 22912
-    .word $18A2
+    .word $FFFE
     .faraddr ObjCell_48 + 23040
-    .word $1882
+    .word $FFFE
     .faraddr ObjCell_48 + 23168
-    .word $0810
+    .word $FFFE
     .faraddr ObjCell_48 + 23296
-    .word $7872
+    .word $97FE
     .faraddr ObjCell_48 + 23424
-    .word $0810
+    .word $FFFE
     .faraddr ObjCell_48 + 23552
-    .word $08E0
+    .word $FF74
     .faraddr ObjCell_48 + 23680
-    .word $0810
+    .word $BFFE
     .faraddr ObjCell_48 + 23808
-    .word $9DDA
+    .word $FBFE
     .faraddr ObjCell_48 + 23936
-    .word $0810
+    .word $FF7E
     .faraddr ObjCell_48 + 24064
-    .word $09A8
+    .word $AFFE
     .faraddr ObjCell_48 + 24192
-    .word $58A2
+    .word $33BE
     .faraddr ObjCell_48 + 24320
-    .word $0928
+    .word $FFFE
     .faraddr ObjCell_48 + 24448
-    .word $0908
+    .word $FEFE
     .faraddr ObjCell_48 + 24576
-    .word $8850
+    .word $FFDE
     .faraddr ObjCell_48 + 24704
-    .word $8850
+    .word $FF12
     .faraddr ObjCell_48 + 24832
-    .word $8850
+    .word $DBFE
     .faraddr ObjCell_48 + 24960
-    .word $B850
+    .word $FFFE
     .faraddr ObjCell_48 + 25088
-    .word $5812
+    .word $FBDE
     .faraddr ObjCell_48 + 25216
-    .word $18D2
+    .word $B9FA
     .faraddr ObjCell_48 + 25344
-    .word $48B0
+    .word $97BA
     .faraddr ObjCell_48 + 25472
-    .word $7872
+    .word $F7EE
     .faraddr ObjCell_48 + 25600
-    .word $08B0
+    .word $88AA
     .faraddr ObjCell_48 + 25728
-    .word $08B0
+    .word $C9DC
     .faraddr ObjCell_48 + 25856
-    .word $0898
+    .word $EFEE
     .faraddr ObjCell_48 + 25984
-    .word $58F2
+    .word $FBFE
     .faraddr ObjCell_48 + 26112
-    .word $48A0
+    .word $5456
     .faraddr ObjCell_48 + 26240
-    .word $7822
+    .word $5556
     .faraddr ObjCell_48 + 26368
-    .word $08A0
+    .word $FFFA
     .faraddr ObjCell_48 + 26496
-    .word $08A0
+    .word $EFFE
     .faraddr ObjCell_48 + 26624
-    .word $0852
+    .word $017E
     .faraddr ObjCell_48 + 26752
-    .word $0850
+    .word $D556
     .faraddr ObjCell_48 + 26880
-    .word $3C82
+    .word $FFFE
     .faraddr ObjCell_48 + 27008
-    .word $0850
+    .word $FFFE
     .faraddr ObjCell_48 + 27136
-    .word $0850
+    .word $015E
     .faraddr ObjCell_48 + 27264
-    .word $0850
+    .word $FFFE
     .faraddr ObjCell_48 + 27392
-    .word $0810
+    .word $DCDE
     .faraddr ObjCell_48 + 27520
-    .word $0810
+    .word $011E
     .faraddr ObjCell_48 + 27648
-    .word $8850
+    .word $1136
     .faraddr ObjCell_48 + 27776
-    .word $8852
+    .word $44FE
     .faraddr ObjCell_48 + 27904
-    .word $8850
+    .word $7FFE
     .faraddr ObjCell_48 + 28032
-    .word $B8D2
+    .word $115E
     .faraddr ObjCell_48 + 28160
-    .word $0850
+    .word $3F3E
     .faraddr ObjCell_48 + 28288
-    .word $18D0
+    .word $3B14
     .faraddr ObjCell_48 + 28416
-    .word $0850
+    .word $F7DE
     .faraddr ObjCell_48 + 28544
-    .word $0800
+    .word $1336
     .faraddr ObjCell_48 + 28672
-    .word $0B12
+    .word $00E8
     .faraddr ObjCell_48 + 28800
-    .word $014C
+    .word $FFFE
     .faraddr ObjCell_48 + 28928
-    .word $D144
+    .word $FFFE
     .faraddr ObjCell_48 + 29056
-    .word $D100
+    .word $C002
     .faraddr ObjCell_48 + 29184
-    .word $5344
+    .word $8000
     .faraddr ObjCell_48 + 29312
-    .word $D100
+    .word $C3CE
     .faraddr ObjCell_48 + 29440
-    .word $5344
+    .word $BB7E
     .faraddr ObjCell_48 + 29568
-    .word $D100
+    .word $899E
     .faraddr ObjCell_48 + 29696
-    .word $8850
+    .word $FFFE
     .faraddr ObjCell_48 + 29824
-    .word $8852
+    .word $77DC
     .faraddr ObjCell_48 + 29952
-    .word $8850
+    .word $E8EC
     .faraddr ObjCell_48 + 30080
-    .word $B8D2
+    .word $F700
     .faraddr ObjCell_48 + 30208
-    .word $0850
+    .word $FFCC
     .faraddr ObjCell_48 + 30336
-    .word $18D0
+    .word $FF76
     .faraddr ObjCell_48 + 30464
-    .word $0850
+    .word $CF8C
     .faraddr ObjCell_48 + 30592
-    .word $0800
+    .word $BFFE
     .faraddr ObjCell_48 + 30720
-    .word $0810
+    .word $F1F0
     .faraddr ObjCell_48 + 30848
-    .word $8840
+    .word $FFEE
     .faraddr ObjCell_48 + 30976
-    .word $8850
+    .word $FFBA
     .faraddr ObjCell_48 + 31104
-    .word $8850
+    .word $FCEE
     .faraddr ObjCell_48 + 31232
-    .word $0850
+    .word $FFF4
     .faraddr ObjCell_48 + 31360
-    .word $0850
+    .word $F1FE
     .faraddr ObjCell_48 + 31488
-    .word $0810
+    .word $FF30
     .faraddr ObjCell_48 + 31616
-    .word $0810
+    .word $FF6E
     .faraddr ObjCell_48 + 31744
-    .word $0152
+    .word $AFEE
     .faraddr ObjCell_48 + 31872
-    .word $D112
+    .word $FFFE
     .faraddr ObjCell_49 + 0
-    .word $0152
+    .word $F8C0
     .faraddr ObjCell_49 + 128
-    .word $0112
+    .word $33FE
     .faraddr ObjCell_49 + 256
-    .word $0810
+    .word $F5FE
     .faraddr ObjCell_49 + 384
-    .word $0810
+    .word $373E
     .faraddr ObjCell_49 + 512
-    .word $0850
+    .word $FFFE
     .faraddr ObjCell_49 + 640
-    .word $0840
+    .word $F7FE
     .faraddr ObjCell_49 + 768
-    .word $8852
+    .word $E516
     .faraddr ObjCell_49 + 896
-    .word $4244
+    .word $55FE
     .faraddr ObjCell_49 + 1024
-    .word $B852
+    .word $FFF4
     .faraddr ObjCell_49 + 1152
-    .word $0328
+    .word $EFFE
     .faraddr ObjCell_49 + 1280
-    .word $18D0
+    .word $F7FA
     .faraddr ObjCell_49 + 1408
-    .word $D356
+    .word $FFFE
     .faraddr ObjCell_49 + 1536
-    .word $0810
+    .word $DFFE
     .faraddr ObjCell_49 + 1664
-    .word $0B12
+    .word $FFFE
     .faraddr ObjCell_49 + 1792
-    .word $0112
+    .word $DBDA
     .faraddr ObjCell_49 + 1920
-    .word $0B26
+    .word $DFFE
     .faraddr ObjCell_49 + 2048
-    .word $0116
+    .word $FDFE
     .faraddr ObjCell_49 + 2176
-    .word $0132
+    .word $FFFE
     .faraddr ObjCell_49 + 2304
-    .word $0850
+    .word $CFEE
     .faraddr ObjCell_49 + 2432
-    .word $013E
+    .word $FFF6
     .faraddr ObjCell_49 + 2560
-    .word $0850
+    .word $FFFE
     .faraddr ObjCell_49 + 2688
-    .word $0FBC
+    .word $FFFE
     .faraddr ObjCell_49 + 2816
-    .word $D344
+    .word $F7DC
     .faraddr ObjCell_49 + 2944
-    .word $D304
+    .word $E7E6
     .faraddr ObjCell_49 + 3072
-    .word $17FC
+    .word $FF7E
     .faraddr ObjCell_49 + 3200
-    .word $034C
+    .word $FBFE
     .faraddr ObjCell_49 + 3328
-    .word $5354
+    .word $FFBE
     .faraddr ObjCell_49 + 3456
-    .word $5144
+    .word $FFDC
     .faraddr ObjCell_49 + 3584
-    .word $03FE
+    .word $C5DA
     .faraddr ObjCell_49 + 3712
-    .word $518C
+    .word $FFFE
     .faraddr ObjCell_49 + 3840
-    .word $03BE
+    .word $3B5E
     .faraddr ObjCell_49 + 3968
-    .word $039A
+    .word $CDCE
     .faraddr ObjCell_49 + 4096
-    .word $039E
+    .word $BFFC
     .faraddr ObjCell_49 + 4224
-    .word $0398
+    .word $FFFE
     .faraddr ObjCell_49 + 4352
-    .word $0338
+    .word $FBBA
     .faraddr ObjCell_49 + 4480
-    .word $0108
+    .word $37FC
     .faraddr ObjCell_49 + 4608
-    .word $2FFC
+    .word $DBDE
 .global ObjGCells2

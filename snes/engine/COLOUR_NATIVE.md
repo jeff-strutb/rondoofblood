@@ -3,6 +3,12 @@
 Ruling: true native SNES port, no emulation of the PC Engine's video hardware, so none of its colour chip (VCE). The layer this replaces had the converted game code write colours
 through `VceSetAddressLo/Hi` and `VceSetDataLo/Hi` (an address latch, separate data bytes, auto-increment), read them back through `Vce*` readers, and kept `BgPalVce`, 512
 colours in the chip's nine-bit format indexed by the chip's colour number, which `PutNext` / the palette maps then laid onto CGRAM.
+## Status 2026-12-05 (read this first; the inventory below is the earlier one)
+Native (CGRAM entries in build-made data, SNES words, no colour-number lookup at run time): the stage's colour effects (kind 1 loads, kind 2 fades, kind 4 one colour,
+kind 5 flash save/fill/restore) through bg_pal_core.s StageEffect* on `ColSSC_Units` data, one unit per stage or per room (docs/INTERFACE_colours.md).
+Still original-number / run-time translation (disclosed): scene, menu, title, ending and old-card colour paths (LoadPackedPalette*, ColourSet, PalPut, BgMapPut, BgPalMapPalettes
+tables of scene sets); every sprite colour (ObjPalWork, obj_pal's per-frame OBJ palette assignment; the sprite runs of the stage lists); kinds 3, 6, 7; master-brightness fades
+(whole-screen fades are still CGRAM writes). Sprites' part of the allocator waits for per-unit sprite demand from the sprites builder.
 
 ## The model that replaces it (bg_pal_NOTES.txt has the detail)
 

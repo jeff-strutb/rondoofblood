@@ -46,7 +46,34 @@ V_T7            = $3E               ; word  scratch
 V_MASKS         = $40               ; 8 words: the dirty block columns of the screen's 8 block rows
 V_DIRTY         = $60               ; 16 words: a block row each, bit n = block column n (a block is 4 x 4 cells)
 V_BT            = $80               ; 16 words: the PC Engine words of the block being drawn
-V_END           = $A0
+V_S0            = $A0               ; 8 words: bg_map_site.s's scratch
+V_S1            = $A2
+V_S2            = $A4
+V_S3            = $A6
+V_S4            = $A8
+V_S5            = $AA
+V_S6            = $AC
+V_S7            = $AE
+V_END           = $B0
 
 ; ---- PC Engine blank tile word ----
 PCE_BLANK       = $0110
+
+; ---- the sites: words the objects' code writes into the map itself (bg_map_site.s; built by tools/snes/native/lists.py, format_lists.md section 6) ----
+; Each room's list record ends in a ptr3 to its site image: word length, then the image copied to SITE_IMG (word NT, NT x word offset of the table in the image, 0 none; a
+; table is a word count and the words: a "pairs" table (SNES map word, the game's collision word) per word of the original's data, a "pointers" table pair indices).
+SITE_IMG        = $41B000           ; 1 KB, the loaded room's image
+SITE_KEYV       = $407100           ; 6 bytes: the room record (ptr3) the image was copied for
+SITE_BLOCK      = 0                 ; pairs: the two words of BlockDrawTiles0D53 (stage 8)
+SITE_COLDN_P    = 1                 ; pointers: per column the pair index of its sequence in SITE_COLDN_D (stage 9, ColumnDown0ECB)
+SITE_COLDN_D    = 2                 ; pairs: sequences ended by the pair $FFFF, $FFFF
+SITE_COLUP_P    = 3
+SITE_COLUP_D    = 4
+SITE_COLDNB_P   = 5
+SITE_COLDNB_D   = 6
+SITE_COLUPB_P   = 7
+SITE_COLUPB_D   = 8
+SITE_COLTILE    = 9                 ; pairs: DrawColumnWhenReady161E's 20 tiles (stage 0E)
+SITE_HIT        = 10                ; pairs: HitCountdown's word (stage 0E)
+SITE_SOUND      = 11                ; pairs: the word SoundAndTileWriteAtFrame24Vdc writes (stage 86)
+SITE_SWING      = 12                ; pairs: the 32 words of SwingSlotChain07DF's strips (stage 4)

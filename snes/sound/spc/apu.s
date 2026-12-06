@@ -9,17 +9,22 @@
 ;               About 0.7 s: the IPL takes a byte a handshake (5 KB), the load mode three. Without an answer from the
 ;               SPC700 (SB_READY stays 0) every request is taken and dropped.
 ;   SpcService  once a frame: takes the ring's requests, gives the driver its items (a command, the pause bit, the
-;               voices), answers its replies (a voice command it passes on is played here, SpcVoiceStart), and keeps
-;               SB_BUSY and SB_DONE. Short unless a request is a sample set's load (SK_VOICE_SET, SK_LOAD_SET): then it
-;               waits for the items before it and loads the set, three bytes a handshake, up to about 36 KB:
-;               a second. Call it from the main loop, with the display off for such loads (a stage's load), not
-;               from the NMI.
+;               voices), answers its replies (a voice command it passes on is played here, SpcVoiceStart), streams
+;               the playing voice's clip (StreamTick), and keeps SB_BUSY and SB_DONE. Short: a frame's chunk of a clip
+;               is at most a few milliseconds. Call it from the main loop, once a frame.
 ;
 ; WHAT IT KEEPS (the original's SoundStartVoice, 0053:3F0): the in-game voices are commands $62 up. The driver
 ; takes the music-$60 hold and returns every voice command here, where SpcVoiceStart does the original's: the
 ; voice's priority (SoundVoicePriority, SoundVoiceFlags), a lower priority dropped, the playing one replaced by the new.
-; Which clips play comes from the context AdpcmLoad gave (SK_VOICE_SET): spc_voices.py's tables, SpcCtxCommands.
-; "Playing" (ad_stat) is the driver's port 3 bit 0, or a play queued.
+; Which clip a command means comes from the context AdpcmLoad gave (SK_VOICE_SET): spc_voices.py's tables, SpcCtxCommands.
+; "Playing" (ad_stat) is the driver's port 3 bit 0, or a play waiting.
+;
+; THE CLIP IS STREAMED. A context's clips are 54-80 KB of BRR, the SPC700's buffer 35 KB, so a clip is held only while
+; it plays: it is in the MSU-1's data (spc_msu.bin), and StreamTick sends it to the driver three bytes a handshake in
+; chunks of 64 handshakes (192 bytes, about 4 ms of the S-CPU), the play begun after the first chunk and the sending kept
+; ahead of the S-DSP's reading by the clip's pitch (its bytes a frame), counted in the blanks (EngNmiCount). The longest
+; clip is 26 KB: a clip starts in about 2 frames and is complete in the buffer about 1.5 s later at the most.
+; The MSU-1's data port is the engine's too (bulk loads), so each chunk seeks for itself.
 ;
 ; The driver's tick is its own (SPC timer 2), so the S-CPU gives it no ticks; the pause bit (zPaused bit 0) is
 ; read here each frame and sent when it changes.
@@ -28,12 +33,13 @@
 .include "state.inc"
 .include "apu.inc"
 .include "msu.inc"
+.include "engine.inc"
 
 .export SpcInit, SpcService
 
-.import SpcDriverImage, SpcDriverCode, SpcCoreBlob, SpcSetTable, SpcCtxOf, SpcCtxSets, SpcCtxCommands
+.import SpcDriverImage, SpcDriverCode, SpcCoreBlob, SpcCtxOf, SpcCtxCommands
 .import SpcMsuBase               ; 3 bytes in ROM (written by tools/snes/logic/gamebuild.py): where spc_msu.bin starts in rondo.msu
-.import SpcContexts, SpcSetCount
+.import SpcContexts, SpcVoiceFirst
 
 ; the MSU-1's data port (snes/include/hardware.inc has the same)
 .ifndef MSU_READ
@@ -261,64 +267,6 @@ SendBlob:
     sec
     rts
 
-; SendClips: SB_PTR a set's clip list: the count, then for each the SPC RAM address and the clip's address in the ROM
-; (SpcSet's, spc_voices.py). Each clip is sent as one block. C set: the driver stopped answering.
-SendClips:
-.a8
-.i8
-    NEXTBYTE
-    sta SB_P2+3                 ; the count
-@clip:
-    lda SB_P2+3
-    bne :+
-    clc
-    rts
-:   NEXTBYTE
-    sta SB_V+0                  ; where it goes
-    NEXTBYTE
-    sta SB_V+1
-    NEXTBYTE
-    sta SB_TMP+0                ; where it is
-    NEXTBYTE
-    sta SB_TMP+1
-    NEXTBYTE
-    sta SB_TMP+2
-    lda SB_PTR                  ; the list's place kept; the clip's header, then its bytes
-    sta SB_P2+0
-    lda SB_PTR+1
-    sta SB_P2+1
-    lda SB_PTR+2
-    sta SB_P2+2
-    lda SB_TMP+0
-    sta SB_PTR
-    lda SB_TMP+1
-    sta SB_PTR+1
-    lda SB_TMP+2
-    sta SB_PTR+2
-    jsr SeekPtr                 ; the clip
-    NEXTBYTE
-    sta SB_V+2
-    NEXTBYTE
-    sta SB_V+3
-    NEXTBYTE
-    sta SB_V+4
-    jsr SendBody
-    BCSJ @dead
-    lda SB_P2+0
-    sta SB_PTR
-    lda SB_P2+1
-    sta SB_PTR+1
-    lda SB_P2+2
-    sta SB_PTR+2
-    jsr SeekPtr                 ; back in the list
-    dec SB_P2+3
-    jmp @clip
-@dead:
-.a8
-.i8
-    sec
-    rts
-
 ; SeekPtr: the MSU-1's data port to SpcMsuBase + SB_PTR, and waits until it is ready.
 SeekPtr:
 .a8
@@ -364,8 +312,6 @@ SpcInit:
     bne :-
     lda #$FF
     sta SB_CTX
-    sta SB_SET
-    sta SB_SET+1
     ; the IPL's ready mark, $AA in port 0 and $BB in port 1
     SET_TRIES $FFFF
 :   lda APUIO0
@@ -666,12 +612,8 @@ SpcVoiceStart:
     lda SB_FLAGS
     ora #$80
     sta SB_FLAGS
-:   rep #$20
-    .a16
-    lda SB_V+2                  ; no clip in this context
-    cmp #$FFFF
-    sep #$20
-    .a8
+:   lda SB_V+4                  ; no clip in this context (the offset's bank byte $FF)
+    cmp #$FF
     bne :+
     rts
 :   lda SB_V+7                  ; a lower priority than the playing voice's is dropped unless a flag is set
@@ -683,30 +625,290 @@ SpcVoiceStart:
 :   lda SB_PRI
 @store:
     sta SB_PRI
-    rep #$20                    ; the clip must be in the driver
-    .a16
-    lda SB_V+2
-    cmp SB_SET
-    sep #$20
-    .a8
-    beq :+
+    lda f:MsuPresent            ; the clips are the MSU-1's data: without one no voice plays
+    bne :+
+    stz SB_FLAGS
     rts
-:   lda SB_V+4                  ; the play: port 1 the sample, port 2 $40 + the pitch's high bits, port 3 its low
-    sta SB_TMP+0
+:   jsr StreamCancel            ; a clip still being sent is the playing voice's: replaced
+    lda SB_V+2                  ; the new clip: where it is, its pitch
+    sta SB_VOFF+0
+    lda SB_V+3
+    sta SB_VOFF+1
+    lda SB_V+4
+    sta SB_VOFF+2
     lda SB_V+5
-    sta SB_TMP+1
-    lda #$01
-    sta SB_TMP+2
+    sta SB_VPITCH+0
     lda SB_V+6
-    and #$0F
-    ora #SI_VOICE_PLAY
+    sta SB_VPITCH+1
+    lda #$01
+    sta SB_VSTATE
+    sta SB_VPLAY
+    inc SB_VOICEQ               ; a play waiting (the busy answer); the play item's reply takes it off
+    stz SB_TMP+0
+    stz SB_TMP+1
+    lda #$02
+    sta SB_TMP+2
+    lda #SI_VOICE_NEW           ; the driver: the voice stopped, the buffer's start
     jsr Enq
-    inc SB_VOICEQ
     stz SB_FLAGS
     rts
 
+; StreamCancel: the clip being streamed (if any) is given up. A play not yet given the driver no longer waits.
+StreamCancel:
+.a8
+.i8
+    lda SB_VSTATE
+    beq @out
+    lda SB_VPLAY
+    beq @nowait
+    lda SB_VOICEQ
+    beq @nowait
+    dec SB_VOICEQ
+@nowait:
+    stz SB_VPLAY
+    stz SB_VSTATE
+@out:
+    rts
+
+; EnqVoiceStop: the in-game voice stopped (ad_stop): the clip given up, an item to the driver.
+EnqVoiceStop:
+.a8
+.i8
+    jsr StreamCancel
+    stz SB_TMP+0
+    stz SB_TMP+1
+    lda #$02
+    sta SB_TMP+2
+    lda #SI_VOICE_STOP
+    jmp Enq
+
+; ------------------------------------------------------------------------------------------ the clip's stream
+STREAM_HEAD     = 64            ; triplets sent before the play begins (192 bytes: the first blocks)
+STREAM_AHEAD    = 192           ; triplets the sending keeps ahead of the S-DSP's reading
+STREAM_CHUNK    = 64            ; triplets (handshakes) in a chunk
+STREAM_MAX      = 6             ; chunks in one call, when behind
+
+; StreamTick: once a frame. The clip's header read, then chunks sent while fewer than the S-DSP's estimated reading plus
+; STREAM_AHEAD have been; the play item given after STREAM_HEAD (or the whole clip if shorter). The S-DSP's reading
+; is estimated high: pitch/32 + 1 triplets a frame (the clip's true rate is pitch x 4.395 bytes a second: pitch/41 +
+; a fraction of a triplet a frame at 59.8 Hz, so this is about 28% over). C set: the driver stopped answering.
+StreamTick:
+.a8
+.i8
+    stz SB_VCH
+@top:
+    lda SB_VSTATE
+    bne :+
+    clc
+    rts
+:   jsr Flush                   ; the items before (the new clip's, the play) done; a voice command in that may change the clip
+    bcc :+
+    rts
+:   lda SB_VSTATE
+    beq @none
+    cmp #$01
+    bne @running
+    ; the header: the triplet count, the bytes left over (always 0)
+    lda SB_VOFF+0
+    sta SB_PTR+0
+    lda SB_VOFF+1
+    sta SB_PTR+1
+    lda SB_VOFF+2
+    sta SB_PTR+2
+    lda #$01
+    sta SB_SRC
+    jsr SeekPtr
+    NEXTBYTE
+    sta SB_VLEFT+0
+    NEXTBYTE
+    sta SB_VLEFT+1
+    NEXTBYTE
+    stz SB_SRC
+    lda SB_PTR+0
+    sta SB_VOFF+0
+    lda SB_PTR+1
+    sta SB_VOFF+1
+    lda SB_PTR+2
+    sta SB_VOFF+2
+    stz SB_VSENT+0
+    stz SB_VSENT+1
+    stz SB_VSTARTED
+    lda #$02
+    sta SB_VSTATE
+    jmp @top
+@none:
+    clc
+    rts
+@running:
+    lda SB_VSTARTED
+    beq @send                   ; before the play: send up to the head
+    ; the S-DSP's reading since the last call: the blanks gone by (at most 8) times the estimate a frame
+    rep #$20
+    .a16
+    lda f:EngNmiCount
+    sec
+    sbc SB_VNMI
+    cmp #$0009
+    bcc :+
+    lda #$0008
+:   tay
+    lda f:EngNmiCount
+    sta SB_VNMI
+    lda SB_VPITCH
+    lsr a
+    lsr a
+    lsr a
+    lsr a
+    lsr a
+    inc a                       ; triplets a frame
+    sta SB_TMP+6
+    cpy #$0000
+    beq @counted
+:   lda SB_VEST
+    clc
+    adc SB_TMP+6
+    sta SB_VEST
+    dey
+    bne :-
+@counted:
+    lda SB_VEST
+    clc
+    adc #STREAM_AHEAD
+    sta SB_VNEED
+    lda SB_VSENT
+    cmp SB_VNEED
+    sep #$20
+    .a8
+    bcc @send
+    clc                         ; enough is in the buffer for now
+    rts
+@send:
+    lda SB_VCH
+    cmp #STREAM_MAX
+    bcc :+
+    clc
+    rts
+:   inc SB_VCH
+    ; the chunk: STREAM_CHUNK triplets, or what is left
+    rep #$20
+    .a16
+    lda SB_VLEFT
+    cmp #STREAM_CHUNK+1
+    bcc :+
+    lda #STREAM_CHUNK
+:   sep #$20
+    .a8
+    sta SB_VN
+    lda SB_VOFF+0
+    sta SB_PTR+0
+    lda SB_VOFF+1
+    sta SB_PTR+1
+    lda SB_VOFF+2
+    sta SB_PTR+2
+    lda #$01
+    sta SB_SRC
+    jsr SeekPtr
+    lda SB_VN                   ; the item: port 1 the handshakes
+    sta SB_V+6
+    stz SB_V+7
+    lda #SI_CHUNK
+    jsr SendNow
+    BCSJ @dead
+@hand:
+    NEXTBYTE
+    sta APUIO1
+    NEXTBYTE
+    sta APUIO2
+    NEXTBYTE
+    sta APUIO3
+    jsr Hand
+    BCSJ @dead
+    dec SB_VN
+    bne @hand
+    stz SB_SRC
+    lda SB_PTR+0
+    sta SB_VOFF+0
+    lda SB_PTR+1
+    sta SB_VOFF+1
+    lda SB_PTR+2
+    sta SB_VOFF+2
+    rep #$20                    ; the chunk's triplets off what is left, onto what is sent
+    .a16
+    lda SB_VLEFT
+    cmp #STREAM_CHUNK+1
+    bcc @last
+    sec
+    sbc #STREAM_CHUNK
+    sta SB_VLEFT
+    lda SB_VSENT
+    clc
+    adc #STREAM_CHUNK
+    sta SB_VSENT
+    bra @sent
+@last:
+    lda SB_VSENT
+    clc
+    adc SB_VLEFT
+    sta SB_VSENT
+    stz SB_VLEFT
+@sent:
+    sep #$20
+    .a8
+    lda SB_VSTARTED
+    bne @started
+    ; the play: after the head, or the whole clip when it is shorter
+    rep #$20
+    .a16
+    lda SB_VSENT
+    cmp #STREAM_HEAD
+    bcs @play
+    lda SB_VLEFT
+    bne @notyet
+@play:
+    sep #$20
+    .a8
+    lda #$01
+    sta SB_VSTARTED
+    stz SB_VPLAY                ; (the play's reply takes SB_VOICEQ off)
+    lda f:EngNmiCount
+    sta SB_VNMI+0
+    lda f:EngNmiCount+1
+    sta SB_VNMI+1
+    stz SB_VEST+0
+    stz SB_VEST+1
+    lda #<SpcVoiceFirst         ; the one sample; port 3 the pitch's low byte, port 2 $40 + its high bits
+    sta SB_TMP+0
+    lda SB_VPITCH+0
+    sta SB_TMP+1
+    lda #$01
+    sta SB_TMP+2
+    lda SB_VPITCH+1
+    and #$0F
+    ora #SI_VOICE_PLAY
+    jsr Enq
+    bra @started
+@notyet:
+    sep #$20
+    .a8
+@started:
+    rep #$20
+    .a16
+    lda SB_VLEFT
+    sep #$20
+    .a8
+    bne :+
+    stz SB_VSTATE               ; the whole clip is in the buffer
+    jmp Flush                   ; (the play item last of all)
+:   jmp @top
+@dead:
+.a8
+.i8
+    stz SB_SRC
+    sec
+    rts
+
 ; SetContext: A the key AdpcmLoad gave (image | second set << 6 | character << 7). The context it names, or with
-; the second-set bit the other way if none; the voices stopped; the context's first set loaded.
+; the second-set bit the other way if none; the voices stopped.
 SetContext:
 .a8
 .i8
@@ -727,114 +929,7 @@ SetContext:
     txa
     and #$40
     sta SB_S2
-    stz SB_TMP+0
-    stz SB_TMP+1
-    lda #$02
-    sta SB_TMP+2
-    lda #SI_VOICE_STOP
-    jsr Enq                     ; (ad_stop: the voice that was playing is the old image's)
-    lda #$00
-    ; falls into LoadCtxSet
-
-; LoadCtxSet: A the context's set number (0-7): the set into the driver unless it is there. Waits for the items
-; before it. C set: the driver is not answering.
-LoadCtxSet:
-    and #$07
-    pha
-    jsr Flush                   ; (the items it sends may use SB_V)
-    pla
-    bcc :+
-    rts
-:   sta SB_V+0
-    lda f:MsuPresent            ; the sample sets are in the MSU-1's data: without one no voice is loaded
-    bne :+
-    clc
-    rts
-:   lda SB_CTX
-    cmp #$FF
-    bne :+
-    clc
-    rts
-:   rep #$30
-    .a16
-    .i16
-    lda SB_CTX                  ; SpcCtxSets: 8 words for each context
-    and #$00FF
-    asl a
-    asl a
-    asl a
-    asl a
-    sta SB_V+2
-    lda SB_V+0
-    and #$0007
-    asl a
-    clc
-    adc SB_V+2
-    tax
-    lda f:SpcCtxSets,x
-    cmp #$FFFF
-    beq @none
-    cmp SB_SET
-    beq @none                   ; already in
-    sta SB_TMP+6                ; (SendBlob uses SB_V)
-    sta SB_V+2
-    asl a
-    clc
-    adc SB_V+2                  ; x 3: SpcSetTable's entries
-    tax
-    lda f:SpcSetTable,x
-    sta SB_PTR
-    sep #$20
-    .a8
-    lda f:SpcSetTable+2,x
-    sta SB_PTR+2
-    sep #$10
-    .i8
-    rep #$20
-    .a16
-    lda #$FFFF
-    sta SB_SET                  ; none while it is half in
-    sep #$20
-    .a8
-    lda #$00
-    sta SB_V+6
-    sta SB_V+7
-    lda #SI_LOAD
-    jsr SendNow
-    BCSJ @dead
-    lda #$01
-    sta SB_SRC                  ; from here the set is read from the MSU-1's data port
-    jsr SeekPtr
-    jsr SendBlob                ; the directory entries
-    BCSJ @dead
-    jsr SendClips               ; the clips
-    BCSJ @dead
-    jsr SendEnd
-    BCSJ @dead
-    stz SB_SRC
-    rep #$20
-    .a16
-    lda SB_TMP+6
-    sta SB_SET
-    sep #$20
-    .a8
-    clc
-    rts
-@none:
-.a16
-.i16
-    sep #$30
-    .a8
-    .i8
-    clc
-    rts
-@dead:
-.a8
-.i8
-    stz SB_SRC
-    stz SB_READY
-    sec
-    rts
+    jmp EnqVoiceStop            ; (ad_stop: the voice that was playing is the old image's)
 
 ; ------------------------------------------------------------------------------------------ SpcService
 .a8
@@ -871,12 +966,7 @@ SpcService:
     jsr Enq
     lda SB_V+0
     beq @paused
-    stz SB_TMP+0                ; pausing stops the ADPCM (SoundCheckPause: ad_stop)
-    stz SB_TMP+1
-    lda #$02
-    sta SB_TMP+2
-    lda #SI_VOICE_STOP
-    jsr Enq
+    jsr EnqVoiceStop            ; pausing stops the ADPCM (SoundCheckPause: ad_stop)
 @paused:
     lda SB_POSTED               ; what is posted now, to be done when this call has taken it
     pha
@@ -920,23 +1010,14 @@ SpcService:
     jsr SetContext
     bra @ring
 @k2:
-    cmp #SK_LOAD_SET
+    cmp #SK_LOAD_SET            ; (not used: a clip is streamed when it plays)
     bne @k3
-    jsr Flush
-    BCSJ @dead
-    lda SB_TMP+5
-    jsr LoadCtxSet
-    bra @ring
+    jmp @ring
 @k3:
     cmp #SK_VOICE_STOP
     bne @k4
-    stz SB_TMP+0
-    stz SB_TMP+1
-    lda #$02
-    sta SB_TMP+2
-    lda #SI_VOICE_STOP
-    jsr Enq
-    bra @ring
+    jsr EnqVoiceStop
+    jmp @ring
 @k4:
     cmp #SK_MVOL
     bne @ring
@@ -956,6 +1037,8 @@ SpcService:
 @taken:
     SET_TRIES SPC_TRIES_ITEM
     jsr Pump                    ; the items just queued
+    jsr StreamTick              ; the voice's clip on its way
+    BCSJ @dead
     pla                         ; all taken, and nothing waits: done up to what was posted
     ldx SB_INFL
     bne @busy

@@ -39,7 +39,8 @@ import sections                    # noqa: E402
 import writers                     # noqa: E402
 import colourconv                  # noqa: E402
 sys.path.insert(0, HERE)
-import rooms                       # noqa: E402  (the rooms builder: its union is the one the layout uses)
+import rooms                       # noqa: E402  (the rooms builder: the stage's rooms and the entries they draw)
+import colours_alloc as alloc      # noqa: E402  (the allocator: docs/INTERFACE_colours.md)
 
 OUT = os.path.join(TOP, "build", "snes", "native", "colours")
 STAGES = tuple(B.NORMAL) + tuple(B.SECOND)
@@ -98,7 +99,14 @@ class Emit:
     """Runs and lists as ca65 text, identical blocks shared (by content)."""
 
     def __init__(self, prefix):
-        self.prefix, self.lines, self.seen, self.n = prefix, [], {}, 0
+        self.prefix, self.lines, self.seen, self.n, self.exports = prefix, [], {}, 0, []
+
+    def table(self, kind, body):
+        """A table the unit records point at: a block whose label is exported (the unit records may be in another file of the stage's data)."""
+        lab = self.block(kind, body)
+        if lab not in self.exports:
+            self.exports.append(lab)
+        return lab
 
     def block(self, kind, body):
         """body: lines of data; -> a label (an equal earlier block's, else a new one)."""
@@ -162,13 +170,15 @@ LABELS = ("K1Low", "K1High", "K2High", "K4", "K5")      # the labels of a stage'
 
 
 class StageData:
-    def __init__(self, sid, ch, cg):
+    def __init__(self, sid, ch, cg, emit, unit, mem):
         self.sid, self.ch, self.cg = sid, ch, cg
         self.prefix = f"ColS{sid:02X}{ch}"
-        self.mem = writers.StageMemory(sid, ch)
-        self.e = Emit(self.prefix)
+        self.tag = self.prefix + ("" if unit == "S" else f"_{unit}")
+        self.mem = mem
+        self.e = emit
         self.stat = collections.Counter()
         self.notes = []
+        self.tab = {}
 
     def runs_label(self, runs, with_values, kind):
         return self.e.block(kind, run_text(runs, with_values))
@@ -203,9 +213,7 @@ class StageData:
             self.stat["k1_loads"] += len(loads)
             self.stat["k1_lists"] += 1
         for which, name in (("low", "K1Low"), ("high", "K1High")):
-            self.e.lines.append(f"{self.prefix}_{name}:\n")
-            for lab in tabs[which]:
-                self.e.lines.append(f"    .addr {lab if lab else 0}\n")
+            self.tab[name] = self.e.table("T1" + which[0], [f".addr {lab if lab else 0}" for lab in tabs[which]])
 
     # kind 2: fades ---------------------------------------------------------------------------------------------------------
     def fade_list(self, n):
@@ -227,6 +235,20 @@ class StageData:
         except Exception:
             return None
 
+    def fade_body(self, timer, ents):
+        """A kind 2 list as data: the timer, then per palette its background runs (CGRAM entries) and its sprite run; -> the label."""
+        body = [f".byte ${timer:02X}"]
+        for w in ents:
+            st = collections.Counter()
+            bg = runs_of(w, [None] * 16, self.cg, False, st) if w < 0x100 else []
+            sp = [(w, [None] * 16)] if w >= 0x100 else []
+            body.append(f".addr {self.runs_label(bg, False, 'F')}, {self.runs_label(sp, False, 'G')}")
+            for k, v in st.items():
+                self.stat["k2_" + k] += v
+        body.append(".word $FFFF")
+        self.stat["k2_lists"] += 1
+        return self.e.block("L2_", body)
+
     def kind2(self):
         rows = []
         for n in range(0x80, 0x100):
@@ -235,25 +257,13 @@ class StageData:
                 rows.append(None)
                 continue
             timer, ents = got
-            body = [f".byte ${timer:02X}"]
-            for w in ents:
-                st = collections.Counter()
-                bg = runs_of(w, [None] * 16, self.cg, False, st) if w < 0x100 else []
-                sp = [(w, [None] * 16)] if w >= 0x100 else []
-                body.append(f".addr {self.runs_label(bg, False, 'F')}, {self.runs_label(sp, False, 'G')}")
-                for k, v in st.items():
-                    self.stat["k2_" + k] += v
-            body.append(".word $FFFF")
-            rows.append(self.e.block("L2_", body))
-            self.stat["k2_lists"] += 1
-        self.e.lines.append(f"{self.prefix}_K2High:\n")
-        for lab in rows:
-            self.e.lines.append(f"    .addr {lab if lab else 0}\n")
+            rows.append(self.fade_body(timer, ents))
+        self.tab["K2High"] = self.e.table("T2", [f".addr {lab if lab else 0}" for lab in rows])
 
     # kind 4: one colour -----------------------------------------------------------------------------------------------------
     def kind4(self):
         sm, p = self.mem, self.mem.p
-        self.e.lines.append(f"{self.prefix}_K4:\n")
+        rows = []
         for n in range(256):
             a1 = (n << 1) & 0xFF
             a2, c2 = (a1 << 1) & 0xFF, a1 >> 7
@@ -263,27 +273,28 @@ class StageData:
             try:
                 addr, col = p.word(at) & 0x1FF, p.word(at + 2)
             except Exception:
-                self.e.lines.append("    .word $FFFF, $0000\n")
+                rows.append(".word $FFFF, $0000")
                 self.stat["k4_unreadable"] += 1
                 continue
             if col > 0x1FF:
-                self.e.lines.append("    .word $FFFF, $0000\n")        # not a colour: the row is not a list of this stage
+                rows.append(".word $FFFF, $0000")        # not a colour: the row is not a list of this stage
                 self.stat["k4_notcolour"] += 1
                 continue
             if addr >= 0x100:
-                self.e.lines.append(f"    .word ${0x8000 | addr:04X}, ${colourconv.snes(col):04X}\n")
+                rows.append(f".word ${0x8000 | addr:04X}, ${colourconv.snes(col):04X}")
                 self.stat["k4_sprite"] += 1
             elif addr in self.cg:
-                self.e.lines.append(f"    .word ${self.cg[addr]:04X}, ${colourconv.snes(col):04X}\n")
+                rows.append(f".word ${self.cg[addr]:04X}, ${colourconv.snes(col):04X}")
                 self.stat["k4_placed"] += 1
             else:
-                self.e.lines.append(f"    .word $FFFF, ${colourconv.snes(col):04X}\n")
+                rows.append(f".word $FFFF, ${colourconv.snes(col):04X}")
                 self.stat["k4_idx0" if (addr & 15) == 0 else "k4_undrawn"] += 1
+        self.tab["K4"] = self.e.table("T4", rows)
 
     # kind 5: the flash's palettes ---------------------------------------------------------------------------------------------
     def kind5(self):
         p = self.mem.p
-        at, bg, sp = 0x8692, [], []
+        at, bg, sp = getattr(self.mem, "flash_at", 0x8692), [], []
         try:
             while p.byte(at) != 0xFF:
                 w = p.word(at) & 0x1FF
@@ -311,35 +322,109 @@ class StageData:
                 sruns.append((o, [None]))
         a = self.runs_label(runs, False, "F")
         b = self.runs_label(sruns, False, "G")
-        self.e.lines.append(f"{self.prefix}_K5:                  ; the flash's palettes: background runs, sprite runs\n    .addr {a}, {b}\n")
+        self.tab["K5"] = self.e.table("T5", [f".addr {a}, {b}"])
 
-    def text(self):
-        head = (f"; Made by tools/snes/native/colours.py: stage ${self.sid & 0x7F:02X}{' (second route)' if self.sid & 0x80 else ''}, character {self.ch}. Do not edit.\n"
-                f"; Colour data with CGRAM entries (snes/native_plan/format_colours.md). Labels: {self.prefix}_K1Low / _K1High (kind 1 list tables), _K2High (kind 2),\n"
-                f"; _K4 (kind 4: 256 rows), _K5 (flash palettes).\n")
-        exp = ".export " + ", ".join(f"{self.prefix}_{n}" for n in LABELS) + "\n"
-        return head + exp + "".join(self.e.lines)
+def emit_bytes(lines):
+    """The bytes of the data lines of an Emit."""
+    n = 0
+    for l in lines:
+        l = l.strip()
+        if l.startswith((".word", ".addr")):
+            n += 2 * len(l.split(None, 1)[1].split(","))
+        elif l.startswith(".byte"):
+            n += len(l.split(None, 1)[1].split(","))
+        elif l.startswith(".faraddr"):
+            n += 3
+    return n
+
+
+def unit_records(prefix, units, tabs, rooms_of, nsteps, nent):
+    """The tables of a stage's units, as ca65 text. {prefix}_Units: 16 bytes a unit: ptr3 K1Low, K1High, K2High, K4, K5, pad. {prefix}_UnitOf: byte steps, byte entries,
+    then a byte per (step * entries + entry): the unit of that room load (255 none); steps 0 = one unit for the whole stage (the stage unit)."""
+    L = [f"{prefix}_Units:\n"]
+    for u in units:
+        L += [f"    .faraddr {tabs[u][n]}\n" for n in LABELS]
+        L.append("    .byte 0\n")
+    L.append(f"{prefix}_UnitOf:\n")
+    if list(units) == ["S"]:
+        L.append("    .byte 0, 0\n")
+    else:
+        cell = [255] * (nsteps * nent)
+        for i, u in enumerate(units):
+            for (step, entry) in rooms_of[u]:
+                cell[step * nent + entry] = i
+        L.append(f"    .byte {nsteps}, {nent}\n")
+        for i in range(0, len(cell), 32):
+            L.append("    .byte " + ",".join(str(x) for x in cell[i:i + 32]) + "\n")
+    return L
+
+
+def stage_text(sid, ch, mode, e, nunits, group, first):
+    pre = f"ColS{sid:02X}{ch}"
+    head = (f"; Made by tools/snes/native/colours.py: stage ${sid & 0x7F:02X}{' (second route)' if sid & 0x80 else ''}, character {ch}: {nunits} colour unit(s) in all, {mode} layout, file {group}. Do not edit.\n"
+            f"; Colour data with CGRAM entries (snes/native_plan/format_colours.md, docs/INTERFACE_colours.md). File 0 holds {pre}_Units (16 bytes a unit: ptr3 K1Low, K1High,\n"
+            f"; K2High, K4, K5, pad) and {pre}_UnitOf (byte steps, byte entries, a byte per room load); every file one bank of tables and blocks.\n")
+    names = list(e.exports) + ([f"{pre}_Units", f"{pre}_UnitOf"] if first else [])
+    return head + ".export " + ", ".join(names) + "\n" + "".join(e.lines)
 
 
 # ---------------------------------------------------------------------------------------------------------------------------------
+BANK_LIMIT = 30000                  # bytes of one file: its tables hold 16-bit addresses, a bank is 32 KB
+
+
 def job(args):
     sid, ch, out = args
-    ent = union_entries(sid, ch)
-    cg, groups = assign(ent)
-    rc = dict(rooms.stage_cgram(sid, ch))
-    rc[0] = 0
-    if cg != rc or groups != rooms.groups_taken(len(ent)):
-        raise SystemExit(f"stage {sid:02X} character {ch}: colours.py's layout differs from rooms.py's stage_cgram")
-    cg = rc                                  # the rooms builder's map is the one used
-    d = StageData(sid, ch, cg)
-    d.kind1()
-    d.kind2()
-    d.kind4()
-    d.kind5()
-    text = d.text()
-    open(os.path.join(out, f"stage_{sid:02X}_{ch}.inc"), "w").write(text)
-    return dict(stage=sid, ch=ch, entries=len(ent), groups=groups, obj_left=8 - groups, cg={f"{k:03X}": v for k, v in sorted(cg.items())},
-                stat=dict(d.stat), bytes=len(text), notes=d.notes, digest=hashlib.md5(text.replace(d.prefix, "P").encode()).hexdigest())
+    st = rooms.stage_obj(sid, ch)
+    sets = alloc.room_entry_sets(st)
+    union = {e for e in st.entries if e & 15}
+    mode, units = alloc.plan(sid, union, sets)
+    if os.environ.get("COLOURS_STAGE_UNIT") == "1":
+        # integration aid, not a design choice: one unit per stage whatever its size, the layout rooms.py's stage_cgram gives until rooms.py adopts colours_alloc.plan
+        mode, units = "stage", {"S": (sorted(union), sorted(sets))}
+    mem = writers.StageMemory(sid, ch)
+    prefix = f"ColS{sid:02X}{ch}"
+    emits = [Emit(f"{prefix}g0")]
+    stat = collections.Counter()
+    notes = []
+    info = {}
+    tabs = {}
+    for u, (ent, ks) in units.items():
+        cg, groups = alloc.allocate(ent)
+        if 8 - groups < alloc.rneed(sid) and os.environ.get("COLOURS_STAGE_UNIT") != "1":
+            raise SystemExit(f"stage {sid:02X} character {ch} unit {u}: {groups} groups leave {8 - groups} OBJ palettes, the sprites need {alloc.rneed(sid)}")
+        for attempt in (0, 1):
+            em = emits[-1]
+            snap = (len(em.lines), dict(em.seen), em.n, list(em.exports))
+            d = StageData(sid, ch, cg, em, u, mem)
+            d.kind1()
+            d.kind2()
+            d.kind4()
+            d.kind5()
+            if emit_bytes(em.lines) <= BANK_LIMIT or attempt:
+                break
+            if snap[0] == 0:
+                raise SystemExit(f"stage {sid:02X} character {ch}: one unit's data is more than a bank")
+            del em.lines[snap[0]:]
+            em.seen, em.n, em.exports = snap[1], snap[2], snap[3]
+            emits.append(Emit(f"{prefix}g{len(emits)}"))
+        tabs[u] = d.tab
+        stat.update(d.stat)
+        if u == next(iter(units)):
+            notes += d.notes
+        info[u] = dict(entries=len(ent), groups=groups, obj_left=8 - groups, rooms=[list(k) for k in ks], file=len(emits) - 1,
+                       cg={f"{k:03X}": v for k, v in sorted(cg.items())})
+    nsteps = max(r[0] for r in st.rooms) + 1
+    nent = max(r[1] for r in st.rooms) + 1
+    emits[0].lines += unit_records(prefix, list(units), tabs, {u: units[u][1] for u in units}, nsteps, nent)
+    if emit_bytes(emits[0].lines) > 32000:
+        raise SystemExit(f"stage {sid:02X} character {ch}: file 0 is more than a bank")
+    total = 0
+    for g, em in enumerate(emits):
+        text = stage_text(sid, ch, mode, em, len(units), g, g == 0)
+        open(os.path.join(out, f"stage_{sid:02X}_{ch}{'' if g == 0 else '_' + str(g)}.inc"), "w").write(text)
+        total += len(text)
+    return dict(stage=sid, ch=ch, mode=mode, units=info, files=len(emits), entries=len(union), groups=max(i["groups"] for i in info.values()),
+                obj_left=min(i["obj_left"] for i in info.values()), stat=dict(stat), bytes=total, notes=notes)
 
 
 def levels(out):
@@ -360,7 +445,8 @@ def levels(out):
 
 def index(out, stages):
     """index.inc (snes/native/colours.s includes it): ColStageSlotOf (256 bytes: a stage id's slot, 255 none) and ColStageTab (16 bytes a (slot, character):
-    ptr3 of K1Low, K1High, K2High, K4, K5 of that stage's data, one pad byte). Each stage's data file is one unit, in one bank (its tables hold 16-bit addresses)."""
+    ptr3 of the stage's `_Units` table (16 bytes a unit: ptr3 K1Low, K1High, K2High, K4, K5, pad) and of its `_UnitOf` table (byte steps, byte entries, a unit byte a
+    room load), 10 pad bytes). Each stage's data file is one unit, in one bank (its tables hold 16-bit addresses)."""
     slot = [255] * 256
     for i, sid in enumerate(stages):
         slot[sid] = i
@@ -372,9 +458,32 @@ def index(out, stages):
     for sid in stages:
         for ch in CHARACTERS:
             pre = f"ColS{sid:02X}{ch}"
-            L += [f"    .faraddr {pre}_{n}" for n in LABELS]
-            L.append("    .byte 0")
+            L += [f"    .faraddr {pre}_Units", f"    .faraddr {pre}_UnitOf"]
+            L.append("    .byte 0,0,0,0,0,0,0,0,0,0")
     open(os.path.join(out, "index.inc"), "w").write("\n".join(L) + "\n")
+
+
+def sync_stubs(res):
+    """snes/engine/native_col_SS_C_N.s for each further file (N >= 1) of a stage's data (the first file's stub, native_col_SS_C.s, is the build's own): written when missing or
+    different, removed when the stage no longer needs it."""
+    import re
+    eng = os.path.join(TOP, "snes", "engine")
+    want = {}
+    for r in res:
+        for g in range(1, r["files"]):
+            n = f"{r['stage']:02X}_{r['ch']}_{g}"
+            want[f"native_col_{n}.s"] = ("; native ROM data, FIXED class (the SA-1 reads it by address): build product of tools/snes/native/colours.py "
+                                         f"(build/snes/native/colours/stage_{n}.inc): the stage's colour data, a further bank\n.p816\n.segment \"CODE\"\n"
+                                         f".include \"build/snes/native/colours/stage_{n}.inc\"\n")
+    have = {f for f in os.listdir(eng) if re.match(r"^native_col_[0-9A-F]{2}_[01]_[1-9]\.s$", f)}
+    for f in sorted(have - set(want)):
+        os.remove(os.path.join(eng, f))
+        print(f"stub removed: snes/engine/{f}")
+    for f, text in want.items():
+        path = os.path.join(eng, f)
+        if not os.path.exists(path) or open(path).read() != text:
+            open(path, "w").write(text)
+            print(f"stub written: snes/engine/{f}")
 
 
 def main():
@@ -390,10 +499,12 @@ def main():
     with multiprocessing.Pool(8) as pool:
         res = pool.map(job, jobs)
     json.dump(res, open(os.path.join(a.out, "layout.json"), "w"), indent=0)
-    lines = ["stage ch  entries  groups  obj left  | k1 lists loads  placed idx0 undrawn | k2 lists | k4 placed sprite idx0 undrawn other | k5 placed | bytes"]
+    if not a.stages:
+        sync_stubs(res)
+    lines = ["stage ch  mode  units entries  groups  obj left  | k1 lists loads  placed idx0 undrawn | k2 lists | k4 placed sprite idx0 undrawn other | k5 placed | bytes"]
     for r in res:
         s = r["stat"]
-        lines.append(f"{r['stage']:02X}    {r['ch']}   {r['entries']:5}  {r['groups']:6}  {r['obj_left']:8}  | "
+        lines.append(f"{r['stage']:02X}    {r['ch']}  {r['mode']:5} {len(r['units']):5} {r['entries']:5}  {r['groups']:6}  {r['obj_left']:8}  | "
                      f"{s.get('k1_lists', 0):8} {s.get('k1_loads', 0):5}  {s.get('k1_placed', 0):6} {s.get('k1_idx0', 0):4} {s.get('k1_undrawn', 0):7} | "
                      f"{s.get('k2_lists', 0):8} | {s.get('k4_placed', 0):8} {s.get('k4_sprite', 0):6} {s.get('k4_idx0', 0):4} {s.get('k4_undrawn', 0):7} {s.get('k4_unreadable', 0) + s.get('k4_notcolour', 0):5} | "
                      f"{s.get('k5_placed', 0):8} | {r['bytes']}")

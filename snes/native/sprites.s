@@ -15,7 +15,7 @@
 ; Not here (the build has no effect to write for them): the tally board and banner, Maria's item copy, the copy lists: see format_sprites.md section 7.
 ;
 ; Which profile: ObjSelectProfile (obj_cells.s) calls SprSelectObj with its own profile number once the directory holds the profile's initial pairs; the build's
-; SprObjProf names this file's profile for it (the stage loads' profiles; none for a profile only scenes use). SprNSlots (obj_defs.inc) tells obj2's Obj2DynBind
+; SprObjOfs names its slot table (SprProfBase, in that profile's logical cell numbers; none for a profile only scenes use). SprNSlots (obj_defs.inc) tells obj2's Obj2DynBind
 ; which dynamic cells are the slots, so the two binders never share a cell.
 ; The scene text's glyph images, pattern cells and rows, the lines' glyph numbers and the continue letters' cells are the FIXED data unit(s) native_sty9NN
 ; (tools/snes/native/sprites.py write_text_units: only the glyphs the scenes' lines draw, the card's 16 x 16 font as Scene58TextWrite asks it, _DH 0).
@@ -29,7 +29,7 @@
 
 .export SprProfileLoad, SprSelectObj
 .export SprShift, SprAndPhase, SprAnd4Mask, SprAnd4Col, SprAndWord
-.export SprHudRow, SprHealthSet, SprHealthClear, SprGaugeSet, SprGaugeClear
+.export SprHudRow, SprHudStep, SprHv, SprHealthSet, SprHealthClear, SprGaugeSet, SprGaugeClear
 .export SprFadeCell, SprClearCell, SprStoreCell, SprOrCell, SprCopyRow4, SprCopyRowSlot, SprDeathRows4
 .export SprOrGlyph, SprTextClear, SprTextGlyph, SprTextPattern, SprTextRows, SprLetterClear, SprLetterRow, SprLetterStore, SprLetterTurnStore
 
@@ -61,6 +61,10 @@ SprC1           = SPR_VARS + $1E    ; words: SprBind16's own scratch (an effect'
 SprC2           = SPR_VARS + $20
 SprR            = SPR_VARS + $22    ; word: the fade's row
 SprK            = SPR_VARS + $24    ; word: the fade's byte of the row
+SprHv           = SPR_VARS + $28    ; 10 bytes ($28-$31): SprHudStep's parts, part A then part B of glyph bytes 0-4 (BlendStageTileRows fills them)
+SprHRec         = SPR_VARS + $32    ; word: SprHudStep's record offset in SprHudDest
+SprHEnd         = SPR_VARS + $34    ; word: the half's first record offset
+SprHIdx         = SPR_VARS + $36    ; word: the half (0 part A, 1 part B)
 
 .include "build/snes/native/sprites/sprites_tabs.inc"   ; MADE by tools/snes/native/sprites.py: the offset tables and the per-profile slot tables (the repo root is on the include path)
 
@@ -81,7 +85,7 @@ SprK            = SPR_VARS + $24    ; word: the fade's byte of the row
 .endmacro
 
 ; ---- binding ------------------------------------------------------------------------------------------------------------------------------------------------------
-; WHAT IT DOES: The slots of obj_'s profile A (the number ObjSelectProfile takes; $FF none): the build's SprObjProf names this file's profile for it, which SprProfileLoad
+; WHAT IT DOES: The slots of obj_'s profile A (the number ObjSelectProfile takes; $FF none): the build's SprObjOfs names its slot table, which SprProfileLoad
 ; binds; a profile with none ($FF) leaves no slots (SprNSlots 0: every dynamic cell is Obj2DynBind's).
 ; Entry: A obj_'s profile. Exit: A changed; X, Y kept. Called by ObjSelectProfile after Obj2DynReset and the directory's initial pairs (the screen off).
 SprSelectObj:
@@ -310,6 +314,7 @@ SprBind16:
     clc
     adc #OBJDYN_ID0
     sta f:OD_DIR,x
+    OBJ_AGEN_BUMP
     lda f:SprSlot
     tax
     sep #$20
@@ -713,6 +718,96 @@ SprHudRow:
     jsr SprRmw16
     SPR_LEAVE
 
+; @original BlendStageTileRows 024E:584 (its five-byte loop: the glyph bytes of one HUD step)
+; WHAT IT DOES: SprHudRow for glyph bytes 0-4 of HUD step A, with the parts BlendStageTileRows put in SprHv (part A, part B of byte 0, then byte 1 ...).
+; HOW: by halves: the five part-A writes, then the five part-B writes. In SprHudDest every part-A offset of a step lies in one slot and every part-B offset
+; in one slot (the same slot on an even step, the next cell on an odd one), and no step has an offset in both halves (checked over all 11 steps), so the
+; order of the ten writes does not change a byte; each half's slot is made ready (bound, dirty: SprPrep16) once. A refused slot writes nothing of its half.
+; Entry: A the step (0-10; past 10 nothing), SprHv the ten parts. Exit: A changed; X, Y, zTemp kept.
+SprHudStep:
+.a8
+.i8
+    SPR_ENTER
+    and #$00FF
+    cmp #11
+    bcc :+
+    jmp SprLeave16
+:   sta f:SprB3
+    asl a
+    asl a
+    asl a
+    asl a                       ; * 16
+    sec
+    sbc f:SprB3                 ; * 15
+    asl a                       ; * 30: the step's first record (5 records of 6 bytes)
+    sta f:SprHRec               ; half A: records + 0; half B: + 3
+    lda #0
+    sta f:SprHIdx               ; the half: 0 = A, 1 = B
+@half:
+    lda f:SprHRec
+    clc
+    adc f:SprHIdx
+    adc f:SprHIdx
+    adc f:SprHIdx               ; + 3 for half B
+    sta f:SprHEnd               ; this half's first record offset
+    tax
+    lda f:SprHudDest,x
+    asl a
+    xba
+    and #$00FF                  ; the half's slot = offset >> 7
+    jsr SprPrep16               ; bound and dirty; C set: not a slot of the profile
+    bcs @nexthalf
+    lda f:SprHEnd
+    tax                         ; X = the record
+    lda f:SprHIdx
+    tay                         ; Y = the part's index in SprHv (byte * 2 + half)
+    sep #$20
+.a8
+@b:
+    phx
+    tyx
+    lda f:SprHv,x               ; the part
+    plx
+    pha
+    lda f:SprHudDest+2,x        ; the keep mask
+    pha
+    phx                         ; stack: 1-2 the record, 3 the keep mask, 4 the part
+    rep #$20
+.a16
+    lda f:SprHudDest,x
+    tax                         ; the store offset
+    sep #$20
+.a8
+    lda f:OBJDYN,x
+    and 3,s
+    ora 4,s
+    sta f:OBJDYN,x
+    plx
+    pla
+    pla
+    rep #$20
+.a16
+    txa
+    clc
+    adc #6                      ; the next byte's record
+    tax
+    sep #$20
+.a8
+    iny
+    iny
+    cpy #10
+    bcc @b
+    rep #$20
+.a16
+@nexthalf:
+    lda f:SprHIdx
+    inc a
+    sta f:SprHIdx
+    cmp #2
+    bcs :+
+    jmp @half
+:   SPR_LEAVE
+
 ; @original StepStageFrame 6B:8B6D (asm/rondo/object/stage_frame.s): SetHealthBarAddress 6B:8C43, then AndVramData X=$FF Y=$F0 (a level lost) or OrVramData X=$00 Y=$0F (a level gained)
 ; WHAT IT DOES: The health bar's level A (1-$5C) lit (left byte, plane 0 row, |= $0F) or cleared (&= $F0). Level 0: nothing.
 ; Entry: A the level. Exit: A changed; X, Y kept.
@@ -790,9 +885,10 @@ SprGaugeOp16:
 ; @original MaskVramRowsRandom 024F:0B1 (asm/rondo/system/stage_vram_mask.s) with MaskStageRowCopy 024F:113 / MaskStageRow 024F:12E (stage_mask.s), run by StepStageEndingFade 024E:866
 ; WHAT IT DOES: One column of the stage/ending fade on the cell of slot A, rows X (the original's SpritesLeft, 1-$10): X >= $10 clears the cell; else X-1 rows are taken from the row
 ; below ANDed with (zRandom2 >> 1 | $80) | zRandom2, then X rows ANDed in place with zRandom2 | zRandom3. The cell's bytes are the original's mask-buffer bytes by the build's table
-; (SprFadeRowOps): row r covers the buffer bytes StageMaskOffsets[k] + 2r.
+; (SprFadeWordOps, 4 lane words of 16 bits a row): row r covers the buffer bytes StageMaskOffsets[k] + 2r.
 ; Entry: A the slot, X the row count. Exit: A changed; X, Y kept.
 SprFadeCell:
+.assert .bankbyte(SprFadeWordOps) = .bankbyte(SprFadeCell), error, "SprFadeWordOps must share SprFadeCell's bank (absolute,Y loads under DB = PB)"
 .a8
 .i8
     SPR_ENTER
@@ -830,109 +926,77 @@ SprFadeCell:
     sta f:SprM2                 ; the in-place rows' mask
     rep #$20
 .a16
+.i16                            ; the assembler last saw SPR_LEAVE's .i8 above (the clear path); the index registers are 16 bits here
+    lda f:SprM1
+    and #$00FF
+    sta f:SprB0
+    xba
+    ora f:SprB0
+    sta f:SprB2                 ; the copy rows' mask in both bytes of a word (the lane words are 16 bits)
+    lda f:SprM2
+    and #$00FF
+    sta f:SprB0
+    xba
+    ora f:SprB0
+    sta f:SprB3                 ; the in-place rows' mask, both bytes
+    phb
+    phk
+    plb                         ; the table is in this segment's bank: the indexed loads below are absolute,Y
     lda f:SprRows
     dec a
     beq @inplace                ; one row: no copy pass
-    sta f:SprCnt                ; copy rows: r = 0 .. rows - 2
-    lda #0
-    sta f:SprR
-@crow:
-    lda #0
-    sta f:SprK
-@ck:
-    jsr SprFadeIdx16            ; X = (r * 8 + k) * 2
-    sep #$20
-.a8
-    lda f:SprFadeRowOps+1,x     ; the source byte
-    sta f:SprB1
-    lda f:SprFadeRowOps,x       ; the destination byte
-    sta f:SprB0
-    rep #$20
-.a16
-    lda f:SprB1
-    and #$00FF
+    asl a
+    asl a
+    asl a
+    asl a                       ; (rows - 1) rows x 4 lane words x 4 bytes (destination, source) of SprFadeWordOps, walked in order
+    sta f:SprCnt
+    ldy #0
+@c:
+    lda SprFadeWordOps+2,y      ; the source word's offset in the cell
     clc
     adc f:SprBase
     tax
-    sep #$20
-.a8
     lda f:OBJDYN,x
-    and f:SprM1
-    sta f:SprB2                 ; the source byte ANDed
-    rep #$20
-.a16
-    lda f:SprB0
-    and #$00FF
+    and f:SprB2
+    pha
+    lda SprFadeWordOps,y        ; the destination word's
     clc
     adc f:SprBase
     tax
-    sep #$20
-.a8
-    lda f:SprB2
+    pla
     sta f:OBJDYN,x
-    rep #$20
-.a16
-    lda f:SprK
-    inc a
-    sta f:SprK
-    cmp #8
-    bcc @ck
-    lda f:SprR
-    inc a
-    sta f:SprR
+    iny
+    iny
+    iny
+    iny
+    tya
     cmp f:SprCnt
-    bcc @crow
+    bcc @c
 @inplace:
     lda f:SprRows
-    sta f:SprCnt                ; in-place rows: r = 0 .. rows - 1
-    lda #0
-    sta f:SprR
-@irow:
-    lda #0
-    sta f:SprK
-@ik:
-    jsr SprFadeIdx16
-    sep #$20
-.a8
-    lda f:SprFadeRowOps,x
-    rep #$20
-.a16
-    and #$00FF
+    asl a
+    asl a
+    asl a
+    asl a
+    sta f:SprCnt                ; rows x 4 lane words x 4 bytes
+    ldy #0
+@i:
+    lda SprFadeWordOps,y
     clc
     adc f:SprBase
     tax
-    sep #$20
-.a8
     lda f:OBJDYN,x
-    and f:SprM2
+    and f:SprB3
     sta f:OBJDYN,x
-    rep #$20
-.a16
-    lda f:SprK
-    inc a
-    sta f:SprK
-    cmp #8
-    bcc @ik
-    lda f:SprR
-    inc a
-    sta f:SprR
+    iny
+    iny
+    iny
+    iny
+    tya
     cmp f:SprCnt
-    bcc @irow
+    bcc @i
+    plb
     SPR_LEAVE
-
-; WHAT IT DOES: X = (SprR * 8 + SprK) * 2, the index of the fade's byte pair. 16-bit M, X.
-SprFadeIdx16:
-.a16
-.i16
-    lda f:SprR
-    asl a
-    asl a
-    asl a
-    clc
-    adc f:SprK
-    asl a
-    tax
-    rts
 
 ; ---- cell-level writes ----------------------------------------------------------------------------------------------------------------------------------------------
 ; WHAT IT DOES: Zeroes the cell of slot A (the scene text's TextStart clear, ClearCells). Entry: A the slot. Exit: A changed; X, Y kept.

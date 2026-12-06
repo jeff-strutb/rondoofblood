@@ -55,3 +55,17 @@ instructions before it on sets of values (`value_set`: immediates, OBJ_START_ARG
   ClearScreenState). The next room's start state here is its own start list only. Stage 06 step 0: list $84 rewrites 176 tiles, 104 of them drawn by entries 3 4 6's rooms.
   Whether the next room's pictures need them is not settled (it needs the original run through a door).
 - Player starts are assumed to name lists below $80 (writers.py), not read further.
+
+## 6. Site images (the words the game's objects write into the map themselves; built 2026-12-05, bg_map_site.s, lists.py `site_spec` / `site_image`)
+The room's list record ends with one more ptr3 (after ncopy copy programs and nvram (number, program) entries): the site image, or 0. The image is a unit of its own,
+`out[("s", 0)]` of `programs()`: word length, then word NT (= 13 site ids), NT x word offset (0 none), tables of word count + words.
+- "pairs" tables hold (SNES map word, collision word = the original's word) per original word, ended by the pair $FFFF,$FFFF where the routine reads a sequence; "pointers"
+  tables (column draws) hold the index of a sequence's first pair for each column.
+- Ids (bg_map.inc SITE_*): 0 BLOCK (block set: BlockDrawTiles0D53, words $01CF $017E), 1-8 the ripple floor's column draws (COLDN/COLUP/COLDNB/COLUPB, pointers + data),
+  9 COLTILE (DrawColumnWhenReady161E's 20 words), 10 HIT (HitCountdown...: $0111), 11 SOUND ($518F twice at frame 24), 12 SWING (two strips of 16).
+- A stage has a site when its memory holds the bytes the routine reads (`_SITE_BYTES`, compared with the reference stage of the @disc line: stage 8 block, 9 column,
+  0E coltile + hit, 4 swing, 17 / 86 sound). Measured with `site_spec`: stage 8 {BLOCK 2 words}, 9 {4 pointer tables 23/23/20/20 + data 36/39/41/44 words}, 0E {COLTILE 20,
+  HIT 1}, 4 {SWING 32}, 17 and 86 {SOUND 1}. The words join the stage's room tile sets (`map_words`): no word without a slot (`site_word_without_slot` never counted).
+- Run time (SiteEnsure): the image is copied to SITE_IMG ($41:B000) when RoomRecPtr changes (key at SITE_KEYV $40:7100, magic $5A5A at +4, because battery RAM comes up
+  with whatever it held). Routines look up by plain indexes (column number, block argument); RoomMapPut(SNES word, cell, collision word) writes the shadow and TerrainMap.
+- Result: list programs 197,794 bytes (was 184,563), max 640 tiles per room (rooms.py built without a tile-limit failure).

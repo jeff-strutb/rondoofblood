@@ -14,6 +14,7 @@
 .include "obj_defs.inc"
 
 .export Obj2WordsShift, Obj2WordsAnd, Obj2DynReset, ObjCopyVram, ObjVramWriteWord, ObjVramOrWord, ObjVramOrRun16, ObjVramPatternPlace, ObjVramReadWord, ObjVramWriteCell, ObjVramClearCells
+.export Obj2DynBind, Obj2MarkDirty          ; added for tally_draw.s / tally_banner.s (the board's and banner's cells by logical key, no PC Engine address)
 
 .import ObjGChunks, SCpuIrq
 
@@ -388,6 +389,7 @@ Obj2DynBind:
     clc
     adc #OBJDYN_ID0
     sta f:OD_DIR,x
+    OBJ_AGEN_BUMP
     lda f:OV_D2
     clc
     rts
@@ -540,6 +542,7 @@ ObjCopyVram:
     tax
     pla
     sta f:OD_DIR,x
+    OBJ_AGEN_BUMP
     lda f:OV_D3
     bne @nop
     lda f:OV_D1

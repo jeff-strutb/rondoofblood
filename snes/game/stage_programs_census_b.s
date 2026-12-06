@@ -23,9 +23,9 @@
 .export StageClearedWalkOff026D, StageClearedEnding026D, StagePlayerToCentre026D, StageDeathByStep026D
 .export StageDeathLeapStart026D, StageDeathFall026D, StagePauseCdThenStock026D, EnterStageState026D
 .export StageSubModeOpening026E, ExpandStageVramRuns026E, StartStageLists026E, StepScrollAndRunObjects026E
-.export StageScriptByWave026E, SetHealthBarAddress026E, RunStageGaugeB026E, RunStageGaugeFromFrameB026E
-.export GaugeTimerCheckB026E, GaugeStepB026E, GaugeStepUpB026E, SetGaugeAddressB026E
-.export BossGaugeFlash026E, BossFlashMaskCell026E, SetStageTileVramAddress026E, StagePausedMapKeys026E
+.export StageScriptByWave026E, RunStageGaugeB026E, RunStageGaugeFromFrameB026E
+.export GaugeTimerCheckB026E, GaugeStepB026E, GaugeStepUpB026E
+.export BossGaugeFlash026E, StagePausedMapKeys026E
 .export StagePausedStep026E, StepStageSequence026E, SpawnStageObjectsRows34026E, StepStageEnding026E
 .export StepStageEndingFade026F, MaskStageRowCopy026F, MaskStageRow026F, BlendStageStockRows026F
 .export BlendStageScoreAddRows026F, BlendStageScoreRows026F, BlendStageRowChanges026F, BlendStageRowPair026F
@@ -1600,41 +1600,6 @@ StageScriptByWave026E:
 StageScriptByWave026E_at0:
     rts
 
-; @original SetHealthBarAddress026E 6B:8BF9
-; WHAT IT DOES: While zField99 is not 0, sets the VRAM address of the bar at the cell $5E less it counts.
-; HOW: As SetHealthBarAddress (024E:443), calling the setter loaded at its JSR's address (several programs hold these bytes).
-; Entry: nothing. Exit, zField99 0: A 0, Z set. Else: A 2, X and Y the address, C and V from the last add.
-; Nothing the game does loads this program (codemap.unloaded_programs), so nothing is known to reach it.
-SetHealthBarAddress026E:
-    .a8
-    .i8
-    lda <zField99
-    beq SetHealthBarAddress026E_at0
-    lda #$5E
-    sec
-    sbc <zField99
-    pha
-    and #$0F
-    sta <zTemp00
-    pla
-    and #$F0
-    stz <zTemp01
-    asl a
-    rol <zTemp01
-    asl a
-    rol <zTemp01
-    asl a
-    rol <zTemp01
-    clc
-    adc <zTemp00
-    tax
-    lda <zTemp01
-    adc #$65
-    tay
-    CALL SetVramAddresses026F
-SetHealthBarAddress026E_at0:
-    rts
-
 ; @original RunStageGaugeB026E 6B:8C22
 ; WHAT IT DOES: The gauge object's frame, as RunStageGaugeB (024E:46C) with this program's spawn (SpawnStageObject026F).
 ; Programs 064E, 122E, 1A2E, 1B8E and 1CEE hold the same bytes.
@@ -1691,10 +1656,8 @@ GaugeStepB026E:
     cmp BossGaugeShown
     beq GaugeStepUpB026E_at0
     bcs GaugeStepUpB026E
-    jsr SetGaugeAddressB026E
-    ldx #$0F
-    ldy #$FF
-    CALL AndVramData
+    lda BossGaugeShown                    ; the boss gauge's level, cleared in its sprite cell (SprGaugeClear, snes/native/sprites.s)
+    CALL SprGaugeClear
     dec BossGaugeShown
     rts
 GaugeStepB026E_at0:
@@ -1717,62 +1680,11 @@ GaugeStepUpB026E:
     .a8
     .i8
     inc BossGaugeShown
-    jsr SetGaugeAddressB026E
-    ldx #$F0
-    ldy #$00
-    CALL OrVramData
+    lda BossGaugeShown                    ; the boss gauge's level, lit in its sprite cell (SprGaugeSet, snes/native/sprites.s)
+    CALL SprGaugeSet
 GaugeStepUpB026E_at0:
     rts
 
-; @original SetGaugeAddressB026E 6B:8C7A
-; WHAT IT DOES: Points the VDC at the gauge's cell for its value, as SetGaugeAddress with this program's VRAM routine (024E:4C4). Programs 064E, 122E, 1A2E, 1B8E and 1CEE hold the same bytes.
-; HOW: As SetGaugeAddressB, the VRAM routines at $933B, $9350 and $935F.
-; Entry: nothing. Exit: as SetGaugeAddress.
-; Nothing the game does loads this program (codemap.unloaded_programs), so nothing is known to reach it.
-SetGaugeAddressB026E:
-    .a8
-    .i8
-    lda BossGaugeShown
-    beq GaugeStepUpB026E_at0
-    stz <zTemp08
-    stz <zTemp09
-    cmp #$3F
-    bcc SetGaugeAddressB026E_at0
-    lda #$C0
-    sta <zTemp08
-    inc <zTemp09
-SetGaugeAddressB026E_at0:
-    lda #$5E
-    sec
-    sbc BossGaugeShown
-    pha
-    and #$0F
-    clc
-    adc #$40
-    sta <zTemp00
-    pla
-    and #$F0
-    stz <zTemp01
-    asl a
-    rol <zTemp01
-    asl a
-    rol <zTemp01
-    asl a
-    rol <zTemp01
-    clc
-    adc <zTemp00
-    sta <zTemp00
-    lda <zTemp01
-    adc #$7D
-    sta <zTemp01
-    lda <zTemp08
-    clc
-    adc <zTemp00
-    tax
-    lda <zTemp09
-    adc <zTemp01
-    tay
-    CALL SetVramAddresses026F
 SetGaugeAddressB026E_ret:
     rts
 
@@ -1792,13 +1704,9 @@ BossGaugeFlash026E:
     and #$01
     sta <zTemp01
 BossGaugeFlash026E_at0:
-    lda <zTemp01
-    asl a
-    tax
-    ldy BossFlashAddresses026E+1,x
-    lda BossFlashAddresses026E,x
-    tax
-    jsr BossFlashMaskCell026E
+    ldx <zTemp01
+    lda f:SprFlashSlot,x        ; the cell's sprite slot (stage_boss_flash.s BossGaugeFlash: the same flash)
+    jsr BossFlashMaskCell
     inc <zTemp01
     inc <zTemp01
     lda <zTemp01
@@ -1820,51 +1728,6 @@ BossGaugeFlash026E_at0:
     stz OBJ_FRAME+85
     RMB_KEEP 2, <zField8E
     rts
-
-; @original BossFlashMaskCell026E 6B:8D1A
-; WHAT IT DOES: Masks one cell of VRAM, $40 words, with random bits and a pattern by the flash's step (as BossFlashMaskCell,
-; 024E:564). Programs 064E, 122E, 1A2E, 1B8E and 1CEE hold the same bytes.
-; HOW: The VRAM address from X and Y (SetVramAddresses026F); for each word, BossFlashMasks026E by the step's low three bits OR a
-; random byte OR zRandom2 OR zRandom1 is both masks of AndVramData, X kept on the stack.
-; Entry: X and Y the address. Exit: X 0, N 0, Z 1; A, Y, C and V as the last AndVramData left them.
-; Nothing the game does loads this program (codemap.unloaded_programs), so nothing is known to reach it.
-BossFlashMaskCell026E:
-    .a8
-    .i8
-    CALL SetVramAddresses026F
-    ldx #$40
-BossFlashMaskCell026E_at0:
-    lda BossFlashStep
-    and #$07
-    tay
-    CALL VecNextRandom
-    ora <zRandom2
-    ora <zRandom1
-    ora BossFlashMasks026E,y
-    phx
-    tax
-    tay
-    CALL AndVramData
-    plx
-    dex
-    bne BossFlashMaskCell026E_at0
-    rts
-
-; @original SetStageTileVramAddress026E 6B:8E3D
-; WHAT IT DOES: Sets the VRAM address of the tile pair zTemp04 names, from this program's table of addresses.
-; HOW: As SetStageTileVramAddress (024E:687): zTemp04 less bit 0 indexes the table; a tail JMP to the setter loaded at that address (several programs hold these bytes).
-; Entry: zTemp04. Exit: A 2, N and Z from it, X the address low, Y the high.
-; Nothing the game does loads this program (codemap.unloaded_programs), so nothing is known to reach it.
-SetStageTileVramAddress026E:
-    .a8
-    .i8
-    lda <zTemp04
-    and #$FE
-    tax
-    lda StageTileVramAddress026E,x
-    ldy StageTileVramAddress026E+1,x
-    tax
-    JUMP SetVramAddresses026F
 
 ; @original StagePausedMapKeys026E 6B:8E64
 ; WHAT IT DOES: The pause screen's debug keys: Select with Run draws the map's debug marks. Programs 064E, 122E, 1A2E, 1B8E and 1CEE hold the same bytes.
@@ -2093,27 +1956,23 @@ StepStageEndingFade026F_at11:
     lsr a
     lsr a
     and #$0C
-    tax
-    rep #$20
-    .a16
-    lda StageEndingFadeRows026E,x
-    sta <zTemp10                ; the row's address
-    lda StageEndingFadeRows026E+2,x
-    sta <zTemp12                ; its count (zTemp12) and step (zProduct0)
-    sep #$20
-    .a8
+    lsr a
+    lsr a
+    tax                             ; the row r (0-3) of the fade table
+    lda f:SprFadeCols,x
+    sta <zTemp12                    ; the row's columns
+    txa
+    asl a
+    asl a
+    asl a
+    sta <zTemp10                    ; r * 8: the index of its first slot in SprFadeSlotsRC
 StepStageEndingFade026F_at14:
     CALL VecNextRandom
-    CALL MaskVramRowsRandom026F
-    rep #$20
-    .a16
-    lda <zProduct0
-    and #$00FF
-    clc
-    adc <zTemp10
-    sta <zTemp10                ; the row's address plus the step: one word add
-    sep #$20
-    .a8
+    ldx <zTemp10
+    lda f:SprFadeSlotsRC,x          ; the column's sprite cell (snes/native/sprites.s tables), as stage_ending.s
+    ldx <SpritesLeft
+    CALL SprFadeCell
+    inc <zTemp10
     dec <zTemp12
     bne StepStageEndingFade026F_at14
     rts
@@ -2472,10 +2331,7 @@ ExpandStageLists026F:
 ClearStageBitRowsFour026F:
     .a8
     .i8
-    CALL ClearStageBitRows026F
-    CALL ClearStageBitRows026F
-    CALL ClearStageBitRows026F
-    JUMP ClearStageBitRows026F    ; the original runs on into ClearStageBitRows (a video routine, not converted)
+    JUMP ClearStageBitRowsFour    ; bg_map_core.s: the native sweep of the player's cells (SprDeathRows4)
 
 ; @original SpawnStageObject026F 6B:936E
 ; WHAT IT DOES: Puts a new object in the slot a row of this program's spawn tables names, with the row's frame, sprite set and X and Y low bytes.
@@ -2562,7 +2418,6 @@ FillMarkedTiles026F_at0:
     rol <zTemp03
     asl a
     rol <zTemp03
-    CALL FillMarkedTileVdc026F    ; the original: VecSelectVramWriteAddress, A and zTemp03 | zTemp02 to the chip, VecSelectVramData, 16 words by ST1/ST2
 FillMarkedTiles026F_at2:
     iny
     bne FillMarkedTiles026F_at0
@@ -3419,9 +3274,6 @@ StageDeathSteps026D:
 ; the disc's bytes at $8BF1 of the program at 026D: the eight script numbers by wave, in the 026D programs
 WaveScripts026E:
     .byte $13, $14, $15, $16, $17, $16, $15, $14
-; the disc's bytes at $8CC3 of the program at 026D: the boss gauge flash's VRAM cells, a word each, in the 026D programs
-BossFlashAddresses026E:
-    .byte $00, $7E, $40, $7E, $80, $7E, $C0, $7E, $00, $7F, $40, $7F, $80, $7F, $C0, $7F
 ; the disc's bytes at $8CD3 of the program at 026D: the boss gauge flash's mask patterns by its step's low three bits, in the 026D programs
 BossFlashMasks026E:
     .byte $7E, $18, $00, $00, $7E, $3C, $00, $00
@@ -3446,10 +3298,6 @@ StageEndingSpeeds026E:
 ; the disc's bytes at $900D of the program at 026D: a step's timer by step, from 1
 StageEndingTimers026E:
     .byte $00, $10, $10, $10, $10, $20, $3F
-; the disc's bytes at $9014 of the program at 026D: four bytes a row: the VRAM address, the columns, the address step
-StageEndingFadeRows026E:
-    .byte $00, $6C, $05, $40, $40, $6D, $01, $40, $80, $6D, $05, $80, $C0, $6D, $05, $80
-    .byte $85, $17, $C9, $20, $90, $0A, $29, $1F, $4A, $90, $03, $18, $69, $10, $69, $20
 ; the disc's bytes at $9107 of the program at 026D: the eight offsets of the mask buffer's cells one step touches
 StageMaskOffsets026F:
     .byte $00, $01, $20, $21, $40, $41, $60, $61

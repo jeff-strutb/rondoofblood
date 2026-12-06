@@ -633,16 +633,22 @@ def selfcheck(T, h0, hud_cells, hud_slot, tabs, text, glyph_image, expand_12dot,
                 w2.append(buf[x - 1] | buf[x - 2] << 8)
             got = to_snes(w)
             ops = T["fade"]
+            m1w, m2w = m1 * 0x101, m2 * 0x101
+            gw = bytearray(got)
             for r in range(rows - 1):
-                for k in range(8):
-                    d, sidx = ops[(r * 8 + k) * 2], ops[(r * 8 + k) * 2 + 1]
-                    got[d] = got[sidx] & m1
+                for j in range(4):
+                    d, sidx = ops[(r * 4 + j) * 2], ops[(r * 4 + j) * 2 + 1]
+                    v = (gw[sidx] | gw[sidx + 1] << 8) & m1w
+                    gw[d], gw[d + 1] = v & 0xFF, v >> 8
             for r in range(rows):
-                for k in range(8):
-                    got[ops[(r * 8 + k) * 2]] &= m2
+                for j in range(4):
+                    d = ops[(r * 4 + j) * 2]
+                    v = (gw[d] | gw[d + 1] << 8) & m2w
+                    gw[d], gw[d + 1] = v & 0xFF, v >> 8
+            got = gw
             assert bytes(got) == bytes(to_snes(w2)), rows
             n += 1
-    res.append(f"proof stage/ending fade (SprFadeRowOps): {n} cells x row counts 1-15: MaskVramRowsRandom's buffer algorithm (read, copy rows, in-place rows, write back) = the byte rows on the SNES cell")
+    res.append(f"proof stage/ending fade (SprFadeWordOps, 16-bit lane words): {n} cells x row counts 1-15: MaskVramRowsRandom's buffer algorithm (read, copy rows, in-place rows, write back) = the byte rows on the SNES cell")
     # scene text glyph: Scene58TextDrawGlyph on a cleared cell
     n = 0
     for g in (0, 1, 33, 500, 1000, 2000, 3000, mf_total(img, mf) - 1):
@@ -842,12 +848,18 @@ def build():
     fr = []
     mo = list(tabs["mask_offsets"])
     for r in range(16):
-        for k in range(8):
-            dst = mo[k] + 2 * r
-            src = dst + 2
-            fr += [buf_cell_byte(dst), buf_cell_byte(src) if src < 128 else 0xFF]
+        for lo_k, hi_k in ((2, 0), (3, 1), (6, 4), (7, 5)):
+            # a lane pair is one 16-bit word of the cell: the buffer bytes of k = lo_k, hi_k are the cell's even byte and the next
+            dl, dh = buf_cell_byte(mo[lo_k] + 2 * r), buf_cell_byte(mo[hi_k] + 2 * r)
+            assert dl % 2 == 0 and dh == dl + 1, (r, lo_k)
+            if r < 15:
+                sl, sh = buf_cell_byte(mo[lo_k] + 2 * r + 2), buf_cell_byte(mo[hi_k] + 2 * r + 2)
+                assert sl % 2 == 0 and sh == sl + 1, (r, lo_k)
+            else:
+                sl = 0                      # row 15 is never a copy row (the row count is 1-15)
+            fr += [dl, sl]
     T["fade"] = fr
-    out.bytes("SprFadeRowOps", fr, per=16, comment="row r (0-15) x 8: (cell byte of buffer index StageMaskOffsets[k] + 2r, of that + 2); copy rows read the second, in-place rows only the first")
+    out.words("SprFadeWordOps", fr, per=8, comment="row r (0-15) x 4 lane words: (the cell's word offset of the buffer bytes StageMaskOffsets[k] + 2r, that of + 2); copy rows read the second, in-place rows only the first")
     out("")
 
     out.bytes("SprLetterSlot", [hud_slot[0x1B8 + n] for n in range(8)], comment="the continue screen's letter n (cell $1B8 + n, $6E00 + $40 n) -> its slot in every stage profile (the HUD group's)")

@@ -1312,6 +1312,7 @@ PlayListC671AndShoot0D5D:
 @at0:
     rts
 
+; @disc bytes AnimList_C71B 71:C71B 9
 ; @original BounceAndShootThenClear0D5D 71:C6CD
 ; WHAT IT DOES: Plays the frame list at $C71B and counts OBJ_WORK_D down, clearing the object at zero; else runs
 ; ShootKind9COnCount0D5D and falls with probe height 6, and on landing with frame $38 bounces at the Y speed a
@@ -1322,9 +1323,9 @@ PlayListC671AndShoot0D5D:
 BounceAndShootThenClear0D5D:
     .a8
     .i8
-    lda #$C7
+    lda #>AnimList_C71B
     sta <zTemp11
-    lda #$1B
+    lda #<AnimList_C71B
     sta <zTemp10
     CALL VecStepObjectFrames
     dec OBJ_WORK_D,x

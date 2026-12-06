@@ -1,9 +1,10 @@
-; vlist: the video list channels (snes/engine/vlist_NOTES.txt). What the original's eight list channels do each frame -- play a sequence of VRAM lists with holds (kind 1),
-; step a copy list that moves tiles inside the video memory (kind 3), run one VRAM list and free the channel (any other kind) -- done here on the SNES-native programs
-; tools/snes/engine/vlist_build.py makes from the disc's lists, room by room: tile loads (one kind-0 queue record each, through VqAdd), background-table words (bg_map), and a
-; hand-off of every VRAM list number to the sprite subsystem (ObjLoadList). No PC Engine video address is interpreted here: the programs hold SNES VRAM addresses.
+; vlist: the video list channels (snes/native_plan/format_lists.md). What the original's eight list channels do each frame, on the original's timing: step a copy list (kind 3: holds,
+; restarts and the tile and map-word records of the loaded room's list programs), or run one VRAM list and free the channel (any other kind). A list number is a plain index: the
+; loaded room's list record (tools/snes/native/lists.py, RN_LISTS) holds, per number, the program the build made of that list: tile loads (one kind-0 queue record each, through
+; VqAdd), SNES map words (MAPN: RoomMapPut), holds, restarts. The sprite part of every list number is the sprite subsystem's (ObjLoadList), the scene pictures' lists scenepic's
+; (ScenePicList), the front end's copy lists scenes.s's (ScenePicChannel). No PC Engine address, pointer or word is read or written here.
 ; SA-1 code, game conventions (snes/game/CONVENTIONS.md section 3): `CALL Name`, D = $3000, M = X = 1 on entry and exit.
-; Direct-page scratch: P0 = zTemp00-02 (the program running), P1 = zTemp06-08 (the directory being read); zTemp04 is WriteTile's argument.
+; Direct-page scratch: P0 = zTemp00-02 (the program running), P1 = zTemp06-08 (the directory being read).
 
 .p816
 .include "state.inc"
@@ -11,26 +12,16 @@
 .include "bg_load.inc"
 .include "bg_pal.inc"
 .include "vlist.inc"
-.include "gen.inc"
 
 .export FrameRunListChannels
 .export RunListChannel00C5, RunListChannel0251, RunListChannel0511, RunListChannel05C1, RunListChannel0721, RunListChannel07D1
 .export RunListChannel0881, RunListChannel0931, RunListChannel09E1, RunListChannel0A91, RunListChannel0B41, RunListChannel0BF1
 .export RunListChannel0D51, RunListChannel0E01, RunListChannel0EB1, RunListChannel0F61, RunListChannel1011, RunListChannel10C1
 .export RunListChannel1171, RunListChannel12D1, RunListChannel1611, RunListChannel16C1, RunListChannel18D1
-.export VramListRun, VramListRun0111, VramListRun14E1, VramListRun1531
-.export VramCommandsNext, VramCommandsNext0111, VramCommandsNext14E1, VramCommandsNext1531
-.export VramCommandsFetch, VramCommandsFetch0111, VramCommandsFetch14E1, VramCommandsFetch1531
-.export VramCommandsRepeat, VramCommandsRepeat0111, VramCommandsRepeat14E1, VramCommandsRepeat1531
-.export VramCommandsPairs, VramCommandsPairs0111, VramCommandsPairs14E1, VramCommandsPairs1531
-.export VramCommandsAddress, VramCommandsAddress0111, VramCommandsAddress14E1, VramCommandsAddress1531
-.export VramCommandsAddressAdd, VramCommandsAddressAdd0111, VramCommandsAddressAdd14E1, VramCommandsAddressAdd1531
-.export SaveVramToRam, ListChannelVramCopy
+.export SaveVramToRam, ListChannelVramCopy, VlRunList
 
 .import StWorld                         ; snes/native/story.s: nonzero while a story world (1-9) is up
-.if MODE3
-.import RoomStageSlotOf, ListStageProf, LsTileTab, RoomRecPtr   ; snes/native/rooms.s and its build's top.inc (tools/snes/native/rooms.py)
-.endif
+.import RoomStageSlotOf, LsTileTab, RoomRecPtr   ; snes/native/rooms.s and its build's top.inc (tools/snes/native/rooms.py)
 
 .macro M16
     rep #$30
@@ -74,7 +65,7 @@
 ; @original RunListChannel<sector> <sector>:018 (23 copies of one routine, HWROUTINES.txt "== bg_load ==")
 ; WHAT IT DOES FOR THE GAME: runs one list channel by its kind: 1 plays a sequence of VRAM lists with a hold between them, 3 steps a copy list (tile animation), any other
 ; runs one VRAM list and frees the channel; the channel's state (ListChannelKind/List/Place/Hold, ListWord) changes as the original's does.
-; HOW: the stage id of the copy's overlay picks the profile (VlStageProf); VlChannelRun is the one routine. ListWord holds the program's byte offset, not an address.
+; HOW: the stage id of the copy's overlay picks the stage's rooms (VlSetStage); VlChannelRun is the one routine. ListWord holds the program's byte offset, not an address.
 ; Entry: A the kind (not zero), X the channel. Exit: A, X, Y changed.
 RunListChannel0251:
 .a8
@@ -189,13 +180,7 @@ VlEntryStage:                           ; A kind, X channel, Y the stage id
     pha
     phx
     tyx
-.if MODE3
     jsr VlSetStage                      ; the native stage path: VL_V_PROF, VL_V_SLOT by the stage id
-.else
-    lda f:VlStageProf,x
-    dec a                               ; 0 (no profile) becomes $FF
-    sta f:VL_V_PROF
-.endif
     plx
     pla
     jmp VlChannelRun
@@ -204,12 +189,11 @@ RunListChannel00C5:
 .a8
 .i8
     pha
-    lda #VL_PROF_00C5
+    lda #VL_PROF_FRONT
     sta f:VL_V_PROF
     pla
     jmp VlChannelRun
 
-.if MODE3
 ; WHAT IT DOES: The native stage profile for the stage id X: VL_V_PROF := VL_PROF_NAT and VL_V_SLOT := the stage's slot in the rooms' index (RoomStageSlotOf), or VL_V_PROF := $FF when the stage has no rooms.
 ; Entry/Exit: 8-bit; A changed.
 VlSetStage:
@@ -225,7 +209,6 @@ VlSetStage:
 @none:
     sta f:VL_V_PROF                     ; $FF
     rts
-.endif
 
 ; WHAT IT DOES: Makes the variables once (BW-RAM is not cleared at power on): VL_VARS $02-$7D zero and the magic word, the profile and channel bytes untouched.
 ; Entry/Exit: 8-bit; A, X changed.
@@ -284,10 +267,6 @@ FrameRunListChannels:
     rts
 @nostory:
     lda f:BgPalCtx
-    cmp #3
-    beq @front14E1
-    cmp #4
-    beq @front1531
     cmp #5
     beq @ending
     jsr VlCtxProf
@@ -308,40 +287,12 @@ FrameRunListChannels:
     bpl @loop
 @none:
     rts
-@front14E1:
-.a8
-.i8
-    ldx #$07
-@l3:
-    lda ListChannelKind,x
-    beq @n3
-    phx
-    CALL RunListChannel14E1
-    plx
-@n3:
-    dex
-    bpl @l3
-    rts
-@front1531:
-.a8
-.i8
-    ldx #$07
-@l4:
-    lda ListChannelKind,x
-    beq @n4
-    phx
-    CALL RunListChannel1531
-    plx
-@n4:
-    dex
-    bpl @l4
-    rts
 @ending:
 .a8
 .i8
     JUMP RunListChannels0111
 
-; WHAT IT DOES: VL_V_PROF := the profile of the overlay that is loaded ($FF none): a stage overlay by zStage (VlStageProf), context 2 the title scene's, 5 the ending's.
+; WHAT IT DOES: VL_V_PROF := the profile of the overlay that is loaded ($FF none): a stage overlay by zStage (the native rooms), context 2 the front end's.
 VlCtxProf:
 .a8
 .i8
@@ -349,28 +300,15 @@ VlCtxProf:
     beq @stage
     cmp #2
     beq @c00C5
-    cmp #5
-    beq @c0111
     lda #$FF
     sta f:VL_V_PROF
     rts
 @stage:
     lda <zStage
     tax
-.if MODE3
     jmp VlSetStage
-.else
-    lda f:VlStageProf,x
-    dec a
-    sta f:VL_V_PROF
-    rts
-.endif
 @c00C5:
-    lda #VL_PROF_00C5
-    sta f:VL_V_PROF
-    rts
-@c0111:
-    lda #VL_PROF_0111
+    lda #VL_PROF_FRONT
     sta f:VL_V_PROF
     rts
 
@@ -391,8 +329,6 @@ VlChannelRun:
     txa
     sta f:VL_V_CH
     pla
-    cmp #1
-    beq @kind1
     cmp #3
     bne @other
     jmp @kind3
@@ -401,86 +337,11 @@ VlChannelRun:
     jsr VlRunList
     jmp VlFreeCh
 
-@kind1:                                 ; a sequence of lists with holds
-    lda ListChannelHold,x
-    beq @k1
-    dec ListChannelHold,x
-    rts
-@k1:
-    M16
-    lda #PF_SEQ
-    jsr VlP1Prof                        ; P1 := the profile's sequence table: byte count, count x ptr3
-    bne :+
-    jmp @free1
-:
-    ldy #$0000
-    lda [<zTemp06],y
-    and #$00FF
-    sta f:VL_V_T0                       ; the number of sequences
-    lda f:VL_V_CH
-    and #$00FF
-    tax
-    lda ListChannelList,x
-    and #$00FF
-    cmp f:VL_V_T0
-    bcc :+
-    jmp @free1
-:
-    sta f:VL_V_T1
-    asl a
-    clc
-    adc f:VL_V_T1
-    inc a
-    tay                                 ; 1 + 3 * the list
-    DEREF zTemp06                       ; P1 := the sequence's pairs
-    bne :+
-    jmp @free1
-:
-    lda ListChannelPlace,x
-    and #$00FF
-    asl a
-    tay
-    lda [<zTemp06],y                     ; hold | list << 8
-    sta f:VL_V_T0
-    and #$00FF
-    cmp #$00FF
-    bne :+
-    jmp @free1
-:
-    cmp #$00FE
-    beq @fe
-    sep #$20
-.a8
-    sta ListChannelHold,x
-    inc ListChannelPlace,x
-    lda f:VL_V_T0+1
-    sep #$10
-.i8
-    jmp VlRunList                       ; the hold's list; the channel goes on
-.a16
-.i16
-@fe:                                    ; the sequence's end: the channel's own list runs and the channel is freed (the original's path after $FE)
-    sep #$30
-.a8
-.i8
-    stz ListChannelHold,x
-    stz ListChannelPlace,x
-    lda ListChannelList,x
-    jsr VlRunList
-    rep #$30                            ; (the jumps into @free1 arrive 16-bit)
-.a16
-.i16
-@free1:
-    sep #$30
-.a8
-.i8
-    jmp VlFreeCh
-
 @kind3:                                 ; a copy list
 .a8
 .i8
     lda f:VL_V_PROF                     ; the front end world's copy lists (the file screen's waves, the highlight copies) are native step streams (scenes.s ScChannelStep, by
-    cmp #VL_PROF_00C5                   ; scenepic_core.s ScenePicChannel): the original's RunListChannel00C5 kind 3 (hold n / copy / restart / end, zPaused bit 0 stops it)
+    cmp #VL_PROF_FRONT                   ; scenepic_core.s ScenePicChannel): the original's RunListChannel00C5 kind 3 (hold n / copy / restart / end, zPaused bit 0 stops it)
     bne @oldk3
     lda #$03
     CALL ScenePicChannel                ; X the channel kept; C set: the front end world is not on screen
@@ -558,7 +419,6 @@ VlKind3:
 :
     lda f:VL_V_CH
     and #$00FF
-.if MODE3
     tax
     sep #$20
 .a8
@@ -588,16 +448,6 @@ VlKind3:
 @reset:
     lda #$0000
     sta ListWord,x
-.else
-    asl a
-    tax
-    lda f:BgRoom + BgrRoomRec
-    cmp f:VL_V_KEY,x
-    beq @same
-    sta f:VL_V_KEY,x                    ; another room: the offset belongs to the other room's program, the list starts over
-    lda #$0000
-    sta ListWord,x
-.endif
 @same:
     lda ListWord,x
     tay                                 ; the offset the last frame left
@@ -730,21 +580,15 @@ VlPendAdd:
     sta f:VL_V_PEND,x
     lda <zTemp02
     and #$00FF
-.if MODE3
     sta f:VL_V_T0
     lda f:RoomRecPtr+2
     and #$00FF
     xba
     ora f:VL_V_T0                       ; program bank | room record bank << 8
-.endif
     sta f:VL_V_PEND+2,x
     tya
     sta f:VL_V_PEND+4,x
-.if MODE3
     lda f:RoomRecPtr
-.else
-    lda f:BgRoom + BgrRoomRec
-.endif
     sta f:VL_V_PEND+6,x                 ; the room it belongs to (its record's low word)
     lda f:VL_V_NPEND
     inc a
@@ -757,20 +601,17 @@ VlPendAdd:
 VlPending:
 .a8
 .i8
-.if MODE3
     jsr VlCtxProf                       ; the pending programs are a stage's (native data): another overlay's frame leaves them
     lda f:VL_V_PROF
     cmp #VL_PROF_NAT
     beq :+
     rts
 :
-.endif
     M16
 @again:
     lda f:VL_V_NPEND
     beq @out
     lda f:VL_V_PEND+6
-.if MODE3
     cmp f:RoomRecPtr
     bne @gone
     lda f:VL_V_PEND+2
@@ -780,16 +621,11 @@ VlPending:
     lda f:RoomRecPtr+2
     and #$00FF
     cmp f:VL_V_T0
-.else
-    cmp f:BgRoom + BgrRoomRec
-.endif
     bne @gone                           ; another room is loaded now: its programs are not these
     lda f:VL_V_PEND
     sta <zTemp00
     lda f:VL_V_PEND+2
-.if MODE3
     and #$00FF
-.endif
     sta <zTemp02
     lda f:VL_V_PEND+4
     tay
@@ -840,15 +676,9 @@ VlExec:
     beq @load
     cmp #OP_RESTART
     beq @rst
-.if MODE3
     cmp #OP_MAPN
-    bne :+
-    jmp @mapn
-:
-.endif
-    cmp #OP_MAP
     bne @end
-    jmp @map
+    jmp @mapn
 @end:
     lda #$0001
     rts
@@ -894,16 +724,11 @@ VlExec:
     sta f:VL_V_T1
     asl a
     clc
-    adc f:VL_V_T1                        ; x 3: VlTileTab's entry
+    adc f:VL_V_T1                        ; x 3: LsTileTab's entry
     tax
     iny
     tya
     sta f:VL_V_Y                        ; the next op
-.if MODE3
-    lda f:VL_V_PROF
-    and #$00FF
-    cmp #VL_PROF_NAT
-    bne @oldtab
     lda f:LsTileTab,x                   ; a native program's tile unit (PAGED): only the address is read here, never a byte of the tiles
     clc
     adc f:VL_V_T0                       ; the unit is at most $8000 bytes and starts on a $8000 boundary: no carry into the bank
@@ -911,17 +736,6 @@ VlExec:
     sep #$20
 .a8
     lda f:LsTileTab+2,x                 ; the paged bank byte ($C0 or more: the NMI pages the window for the DMA)
-    bra @gotbank
-.a16
-@oldtab:
-.endif
-    lda f:VlTileTab,x                    ; the unit's far address (a PAGED unit: only the address is read here, never a byte of the tiles)
-    clc
-    adc f:VL_V_T0                        ; the unit is at most $8000 bytes and starts on a $8000 boundary: no carry into the bank
-    sta f:EngVqArg+2
-    sep #$20
-.a8
-    lda f:VlTileTab+2,x                  ; the paged bank byte ($C0 or more: the NMI pages the window for the DMA)
 @gotbank:
     sta f:EngVqArg+4
     sep #$10
@@ -940,58 +754,6 @@ VlExec:
     tay
     lda #$0002
     rts
-@map:                                   ; background-table words, by bg_map
-    iny
-    lda [<zTemp00],y                     ; the table's cell number
-    sta f:VL_V_T0
-    iny
-    iny
-    lda [<zTemp00],y
-    and #$00FF                          ; the count
-    sta f:VL_V_CNT
-    iny
-    tya
-    sta f:VL_V_Y                        ; the first word
-    sep #$30
-.a8
-.i8
-    lda f:VL_V_T0
-    tax
-    lda f:VL_V_T0+1
-    tay
-    CALL SetVramAddresses
-    rep #$30
-.a16
-.i16
-@mw:
-    lda f:VL_V_CNT
-    beq @mdone
-    dec a
-    sta f:VL_V_CNT
-    lda f:VL_V_Y
-    tay
-    lda [<zTemp00],y
-    iny
-    iny
-    sta f:VL_V_T1
-    tya
-    sta f:VL_V_Y
-    sep #$30
-.a8
-.i8
-    lda f:VL_V_T1+1
-    sta <zTemp04
-    lda f:VL_V_T1
-    CALL WriteTile
-    rep #$30
-.a16
-.i16
-    bra @mw
-@mdone:
-    lda f:VL_V_Y
-    tay
-    jmp @op
-.if MODE3
 @mapn:                                  ; a native program's background-table words: SNES word and original word, RoomMapPut for cell, cell + 1, ...
     iny
     lda [<zTemp00],y                    ; the first cell
@@ -1034,102 +796,19 @@ VlExec:
     lda f:VL_V_Y
     tay
     jmp @op
-.endif
 
 ; ======================================================================================================================================
 ; directories
 ; ======================================================================================================================================
-; WHAT IT DOES: P1 (zTemp06-08) := the ptr3 at the field of the profile's record: A the field's offset in the record (PF_*), the profile in VL_V_PROF.
-; Entry: M16. Exit: M16; Z set when the pointer is null; A, X changed.
-VlP1Prof:
-.a16
-.i16
-    sta f:VL_V_T1
-    lda f:VL_V_PROF
-    and #$00FF
-.if MODE3
-    cmp #VL_PROF_NAT
-    beq @native
-    cmp #$00FF
-    bne @scene
-    lda #$0000                          ; no profile: a null pointer
-    sta <zTemp06
-    sta <zTemp08
-    rts
-@native:                                ; ListStageProf: 9 bytes by (slot * 2 + character): ptr3 sequences, ptr3 handles, ptr3 sprite mask
-    lda f:VL_V_SLOT
-    and #$00FF
-    asl a
-    sta f:VL_V_T0
-    lda <zCharacter
-    and #$0001
-    clc
-    adc f:VL_V_T0
-    sta f:VL_V_T0                       ; slot * 2 + character
-    asl a
-    asl a
-    asl a
-    clc
-    adc f:VL_V_T0                       ; * 9
-    sta f:VL_V_T0
-    lda f:VL_V_T1
-    cmp #PF_HND
-    bne :+
-    lda #$0003                          ; the handles follow the sequences
-    bra :++
-:
-    lda #$0000
-:
-    clc
-    adc f:VL_V_T0
-    tax
-    lda f:ListStageProf,x
-    sta <zTemp06
-    sta f:VL_V_T0
-    sep #$20
-.a8
-    lda f:ListStageProf+2,x
-    rep #$20
-.a16
-    and #$00FF
-    sta <zTemp08
-    ora f:VL_V_T0
-    rts
-@scene:
-.endif
-    asl a
-    asl a
-    asl a                               ; * 8
-    sta f:VL_V_T0
-    asl a                               ; * 16
-    clc
-    adc f:VL_V_T0                       ; * 24
-    clc
-    adc f:VL_V_T1
-    tax
-    lda f:VlProf,x
-    sta <zTemp06
-    sta f:VL_V_T0
-    sep #$20
-.a8
-    lda f:VlProf+2,x
-    rep #$20
-.a16
-    and #$00FF
-    sta <zTemp08
-    ora f:VL_V_T0
-    rts
-
-; WHAT IT DOES: P1 := the record of the room that is loaded (BgRoom: step, entry, character) in the profile's room table.
-; Entry: M16. Exit: M16; C set when there is none (no room loaded, a scene's profile, no program data for the room); A, X, Y changed.
+; WHAT IT DOES: P1 := the list record of the room that is loaded (rooms.s RoomFind's record, its RN_LISTS pointer).
+; Entry: M16. Exit: M16; C set when there is none (no room loaded, the profile is not a stage's, the room carries no list data); A, X, Y changed.
 VlRoomRec:
 .a16
 .i16
-.if MODE3
     lda f:VL_V_PROF
     and #$00FF
     cmp #VL_PROF_NAT
-    bne @scene
+    bne @none
     lda f:RoomRecPtr                    ; the loaded native room's record (rooms.s RoomFind)
     sta <zTemp06
     sta f:VL_V_T0
@@ -1137,104 +816,12 @@ VlRoomRec:
     and #$00FF
     sta <zTemp08
     ora f:VL_V_T0
-    bne :+
-    jmp @none
-:
+    beq @none
     ldy #RN_LISTS
     DEREF zTemp06                       ; P1 := the room's list record
-    bne :+
-    jmp @none
-:
+    beq @none
     clc
     rts
-@scene:
-.endif
-    sep #$30
-.a8
-.i8
-    lda f:VL_V_PROF
-    cmp #VL_NPROF_STAGE
-    bcc :+
-    jmp @none8
-:
-    lda f:BgRoom + BgrValid
-    bne :+
-    jmp @none8
-:
-    rep #$30
-.a16
-.i16
-    lda f:BgRoom + BgrCharacter
-    and #$0001
-    sta f:VL_V_T0
-    asl a
-    clc
-    adc f:VL_V_T0
-    clc
-    adc #PF_ROOMS0                      ; PF_ROOMS0 + 3 * character
-    jsr VlP1Prof
-    bne :+
-    jmp @none
-:
-    ldy #$0000
-    lda [<zTemp06],y
-    sta f:VL_V_T0                       ; steps | entries << 8
-    lda f:BgRoom + BgrStep
-    and #$00FF
-    sta f:VL_V_T1
-    lda f:VL_V_T0
-    and #$00FF
-    cmp f:VL_V_T1
-    bne :+
-    jmp @none
-:
-    bcs :+
-    jmp @none
-:
-    lda f:BgRoom + BgrEntry
-    and #$00FF
-    sta f:VL_V_CNT
-    lda f:VL_V_T0
-    xba
-    and #$00FF
-    sta f:VL_V_T0                       ; entries
-    cmp f:VL_V_CNT
-    bne :+
-    jmp @none
-:
-    bcs :+
-    jmp @none
-:
-    lda f:VL_V_T1
-    tax                                 ; step times
-    lda f:VL_V_CNT                      ; + entry
-@mul:
-    cpx #$0000
-    beq @idx
-    clc
-    adc f:VL_V_T0
-    dex
-    bra @mul
-@idx:
-    sta f:VL_V_T1
-    asl a
-    clc
-    adc f:VL_V_T1
-    clc
-    adc #$0002
-    tay                                 ; 2 + 3 * index
-    DEREF zTemp06
-    bne :+
-    jmp @none
-:
-    clc
-    rts
-@none8:
-.a8
-.i8
-    rep #$30
-.a16
-.i16
 @none:
     sec
     rts
@@ -1242,107 +829,8 @@ VlRoomRec:
 .a8
 .i8
 ; ======================================================================================================================================
-; the hardware halves the original's list runners call: the lists are converted data, so the streams have nothing left to run
+; what the original's video list runners called, left as names
 ; ======================================================================================================================================
-; @original VramListRun 00C5:169 (and VramListRun0111 0111:169, VramListRun14E1 14E1:138, VramListRun1531 1531:136)
-; WHAT IT DOES FOR THE GAME: runs the VRAM list at zp $14 (zProduct1/2, the list's address in the overlay's own table): its words went to the video memory. Here the address is only
-; a handle: the profile's handle table (build time, the overlay's list table in order) names the list number, and VlRunList does what the list's native data says.
-; Entry: zProduct1/2 the list's address in the overlay, Y the place. Exit: A $FF, C and Z set, N clear (the original's last test); X, Y changed.
-VramListRun:
-.a8
-.i8
-    jsr VlCtxProf
-    bra VlHandleRun
-VramListRun0111:
-.a8
-.i8
-    lda #VL_PROF_0111
-    sta f:VL_V_PROF
-    bra VlHandleRun
-VramListRun14E1:
-VramListRun1531:                        ; no handle table is built for these two overlays (OPEN 7): nothing to run
-    lda #$FF
-    sta f:VL_V_PROF
-VlHandleRun:
-    jsr VlEnsure
-    lda f:VL_V_PROF
-    cmp #$FF
-    beq @out
-    M16
-    lda #PF_HND
-    jsr VlP1Prof
-    beq @nohnd
-    ldy #$0000
-    lda [<zTemp06],y
-    sta f:VL_V_CNT                      ; the handles
-    iny
-    iny
-    lda <zProduct1
-    sta f:VL_V_T1
-@s:
-    lda f:VL_V_CNT
-    beq @nohnd
-    dec a
-    sta f:VL_V_CNT
-    lda [<zTemp06],y
-    cmp f:VL_V_T1
-    beq @found
-    iny
-    iny
-    iny
-    bra @s
-@found:
-    iny
-    iny
-    sep #$20
-.a8
-    lda [<zTemp06],y
-    sep #$10
-.i8
-    jsr VlRunList
-    bra @out
-.a16
-.i16
-@nohnd:                                 ; no handle names this pointer
-@out16:
-    M8
-@out:
-    lda #$FF
-    cmp #$FF
-    rts
-
-; @original VramCommandsFetch 00C5:1CD, Next 00C5:201, Repeat 00C5:20E, Pairs 00C5:22B, Address 00C5:266, AddressAdd 00C5:247 and their copies in 0111, 14E1 and 1531
-; WHAT IT DOES FOR THE GAME: the video chip's command stream of a VRAM list (counted words, a repeated word, pairs, a new write address, an address added); its commands are run at build time
-; (tools/snes/engine/vlist_build.py runs the list as video.py does and keeps what it wrote), so there is no stream here: every name returns as the original does at the stream's $FF.
-; Entry: any. Exit: A $FF, C and Z set, N clear.
-VramCommandsNext:
-VramCommandsNext0111:
-VramCommandsNext14E1:
-VramCommandsNext1531:
-VramCommandsFetch:
-VramCommandsFetch0111:
-VramCommandsFetch14E1:
-VramCommandsFetch1531:
-VramCommandsRepeat:
-VramCommandsRepeat0111:
-VramCommandsRepeat14E1:
-VramCommandsRepeat1531:
-VramCommandsPairs:
-VramCommandsPairs0111:
-VramCommandsPairs14E1:
-VramCommandsPairs1531:
-VramCommandsAddress:
-VramCommandsAddress0111:
-VramCommandsAddress14E1:
-VramCommandsAddress1531:
-VramCommandsAddressAdd:
-VramCommandsAddressAdd0111:
-VramCommandsAddressAdd14E1:
-VramCommandsAddressAdd1531:
-    lda #$FF
-    cmp #$FF
-    rts
-
 ; @original SaveVramToRam 0048:60A
 ; WHAT IT DOES FOR THE GAME: copied $400 bytes of video memory ($7E00, the stage's last pattern cells) to StageVramCopy so a secret stage, stage $0C or stage $10 could put the picture back.
 ; HOW: nothing: no routine of the game reads StageVramCopy (grep of snes/game and asm/rondo), and the video memory's cells are the sprite subsystem's; the buffer is left as it is.

@@ -83,8 +83,8 @@ def main():
         f.write(table("TallyGlyphSmall", small, 8))
         f.write(table("TallyGlyphBig", big, 16))
     with open(os.path.join(a.out, "tally_banner_data.inc"), "w") as f:
-        f.write("; the banner places (tools/snes/engine/tally_build.py): the PC Engine VRAM address of each place's 16 x 16 cell\n")
-        f.write("TallyBannerPlaces:\n    .word " + ", ".join(f"${w:04X}" for w in p1) + "\n")
+        f.write("; the banner places (tools/snes/engine/tally_build.py): the sprite directory's key of each place's 16 x 16 cell\n")
+        f.write("TallyBannerKeys:\n    .word " + ", ".join(f"${w >> 6:04X}" for w in p1) + "\n")
     with open(os.path.join(a.out, "tally_bits_data.inc"), "w") as f:
         f.write("; the masks of StageClearBitRows (tools/snes/engine/tally_build.py)\n")
         f.write(table("TallyBitLo", lo, 16))

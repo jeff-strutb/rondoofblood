@@ -5,7 +5,7 @@
 .include "state.inc"
 
 .export VecKernelStart, VecResetGameState, VecClearScreenState, VecStartListChannel0Kind2, VecStartScriptSlot0Kind1
-.export VecSelectVramWriteAddress, VecSelectVramReadAddress, VecSelectVramData, VecSelectVdcControl, VecClearVdcControlHigh
+.export VecClearVdcControlHigh
 .export VecStartScriptSlot0Kind2, VecStartScriptSlot0Kind3, VecStartScriptSlotKind3, VecStartListChannelKind3, VecClearListChannels, VecStartSoleScriptSlot
 .export VecAngleToPlayer, VecAngleFromDelta, VecClearEnemySlots, VecClearObjectExceptPlace, VecScaleBySine, VecTurnAngleToward
 .export VecRecordObjectEvent, VecRecordEvent, VecBitOfIndex, VecClearScriptSlot, VecCdPlayAgain, VecNegateVelocityX
@@ -68,42 +68,6 @@ VecStartScriptSlot0Kind1:
 ; VecSoundCommand: the sound agent's snes/sound/spc/sound_calls.s defines it (integration, item 8).
 
 ; VecSoundStopAll: the sound agent's snes/sound/spc/sound_calls.s defines it (integration, item 8).
-
-; @original VecSelectVramWriteAddress 69:4021
-; WHAT IT DOES: The kernel's vector to SelectVramWriteAddress.
-; HOW: One jump, as CALL then return (the caller's return is the routine's).
-; Entry, exit: as SelectVramWriteAddress.
-VecSelectVramWriteAddress:
-.a8
-.i8
-    JUMP SelectVramWriteAddress
-
-; @original VecSelectVramReadAddress 69:4024
-; WHAT IT DOES: The kernel's vector to SelectVramReadAddress.
-; HOW: One jump, as CALL then return (the caller's return is the routine's).
-; Entry, exit: as SelectVramReadAddress.
-VecSelectVramReadAddress:
-.a8
-.i8
-    JUMP SelectVramReadAddress
-
-; @original VecSelectVramData 69:4027
-; WHAT IT DOES: The kernel's vector to SelectVramData.
-; HOW: One jump, as CALL then return (the caller's return is the routine's).
-; Entry, exit: as SelectVramData.
-VecSelectVramData:
-.a8
-.i8
-    JUMP SelectVramData
-
-; @original VecSelectVdcControl 69:402A
-; WHAT IT DOES: The kernel's vector to SelectVdcControl.
-; HOW: One jump, as CALL then return (the caller's return is the routine's).
-; Entry, exit: as SelectVdcControl.
-VecSelectVdcControl:
-.a8
-.i8
-    JUMP SelectVdcControl
 
 ; @original VecClearVdcControlHigh 69:402D
 ; WHAT IT DOES: The kernel's vector to ClearVdcControlHigh.

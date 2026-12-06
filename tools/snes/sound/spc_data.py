@@ -17,13 +17,13 @@ for the SPC700 (the design is the earlier attempt's, docs/rondo/SNES_PLAN.md sec
     inside them relocated.
 What goes into SPC RAM (spc_layout.asm has the addresses for the driver):
   $0600  the driver's code (spc_driver.bin, brought in through the IPL)
-  $1800  SPITCH, SSTEP, SFORM, WAVESRC, GAINTAB, NOISEP, BALVOL
+  $1900  SPITCH, SSTEP, SFORM, WAVESRC, GAINTAB, NOISEP, BALVOL
   $1D00  the S-DSP's sample directory: 0 the noise sample, 2 silence, 3 on the waveforms' six forms, then the
-         voice clips' slots (a sample set's)
+         in-game voice's one slot (VOICE_FIRST), whose buffer is SET_BASE
   $2100  the waveforms as BRR, and the silent sample
   $3600  the driver's tables, then from $38B0 every sequence the effects and the music reach, relocated
   NOISE  the noise sample, its LFSR recorded as BRR
-  SET_BASE .. $FFBF  a sample set: the in-game voice clips as BRR (spc_voices.py)
+  SET_BASE .. $FFBF  the in-game voice's buffer: the clip that plays, streamed in as BRR (spc_voices.py, apu.s)
 spc_core.bin is the part that is not code, in the loader's block format (below).
 
 The loader's block format, used for the core and for every sample set (the driver's load mode takes it three bytes
@@ -55,12 +55,12 @@ EFFECTS, MUSIC_FIRST, MUSIC_COUNT = 0x55, 0x55, 13
 NULL_SEQUENCE = 0xBD10          # an $FF the music lists point their unused channels at
 
 # SPC RAM (driver.asm's equates)
-CODE, SPITCH, SSTEP, SFORM, WAVESRC = 0x0600, 0x1800, 0x1900, 0x1A00, 0x1A80
-GAINTAB, NOISEP, BALVOL = 0x1B20, 0x1B40, 0x1B80
+CODE, SPITCH, SSTEP, SFORM, WAVESRC = 0x0600, 0x1900, 0x1A00, 0x1B00, 0x1B80
+GAINTAB, NOISEP, BALVOL = 0x1C20, 0x1C40, 0x1C80
 WAVE_COUNT = 152                # WAVESRC's entries: the waveforms at SoundWaves
 DIR, WAVES, NOISE = 0x1D00, 0x2100, 0x5A00
 NOISESRC, SILENTSRC, WAVE_FIRST = 0, 2, 3
-CODE_END = 0x1800               # the driver's code and the loader lie in $0600-$17FF
+CODE_END = 0x1900               # the driver's code and the loader lie in $0600-$18FF
 # the driver's tables at their SNES addresses (driver.asm), and the sequences after them
 RELOCATED = [   # (the original's address, bytes, the SNES address)
     (SoundCommandLengths, 32, 0x3600), (SoundOffsetTable, 64, 0x3620), (SoundAttackPresets, 42, 0x3660),
@@ -72,10 +72,13 @@ SEQUENCES = 0x38B0
 NOISE_SAMPLES = 12288           # 768 BRR blocks: the LFSR's first 12288 shifts, looping (the original's period is 262143)
 SPC_END = 0xFFC0                # the IPL ROM's page, kept clear
 
-# levels (SOUND.md, "Levels"): a waveform's full swing, +-31 in the PSG's centred units, is +-7168 here;
-# VOL 85 and GAIN 127 for a voice at full volume; MVOL 97 in driver.asm.
+# LEVELS. The PC Engine core (Mednafen, hw_sound/pce_psg: dbtable) gives a channel at full volume a full-swing waveform
+# (samples 0-31, DAC steps 0-62) a peak of 62/2 x 8/6 x 128 = +-5290 in 16-bit units. Here a waveform's full swing, +-31
+# in the PSG's centred units, is +-7168 in the BRR; the S-DSP gives a voice 7168 x (GAIN 127 x 16 / 2048) x (VOL / 128)
+# x (MVOL / 128): at VOL 96 and MVOL 127, 5293, the core's within 0.01 dB. Six voices at full swing sum to 31.8 k before the
+# main volume, inside the S-DSP's 16-bit sum (a lower VOL with a lower MVOL would measure 3 dB under the core).
 UNIT = 7168 / 31
-GAIN_FULL, VOL_FULL = 127, 85
+GAIN_FULL, VOL_FULL = 127, 96
 
 # the PSG's clock and the S-DSP's sample rate
 PSG_CLOCK = 3579545.4545        # the HuC6280's 21.477 MHz / 6
@@ -319,6 +322,8 @@ def wave_forms(wave):
     loop for its precision); 32, 16, 8 and 4, each holding the harmonics below its own Nyquist (the 32's all
     of them), with the interpolation's treble loss undone up to EMPHASIS_LIMIT."""
     c = [2 * w - 31 for w in wave]          # centred: the PSG's 0-31 is 0-62 in its DAC's steps
+    mean = sum(c) / len(c)                  # and without its mean: the PC Engine's output is AC-coupled (a high-pass at
+    c = [x - mean for x in c]               # 17 Hz, pce.cpp's Integrate), so a steady wave's mean is not heard
     forms = []
     for per in FORMS:
         if per > HELD:
@@ -586,10 +591,10 @@ def main():
     if CODE + len(code) > CODE_END:
         sys.exit("spc_data: the driver's code overruns $%04X" % CODE_END)
 
-    # the directory's first entries are the core's; the voice clips' slots (WAVE_FIRST + 6 waveforms on) belong
-    # to the sample sets, which write their own entries (spc_voices.py)
+    # the directory's first entries are the core's, then the in-game voice's one slot
     voice_first = entries
-    dirbytes = bytes(directory[:4 * voice_first])
+    struct.pack_into("<HH", directory, 4 * voice_first, set_base, set_base)     # the in-game voice's one slot: its buffer
+    dirbytes = bytes(directory[:4 * (voice_first + 1)])
     blocks = [(SPITCH, pitches), (SSTEP, steps), (SFORM, bytes(sform)), (WAVESRC, bytes(wavesrc)),
               (GAINTAB, gaintab), (NOISEP, noisep), (BALVOL, balvol), (DIR, dirbytes), (WAVES, bytes(brr)),
               (data_at, data), (NOISE, bytes(noise))]

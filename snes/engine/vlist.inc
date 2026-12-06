@@ -17,31 +17,21 @@ VL_V_CNT        = VL_VARS + $12     ; word  words left of a map op, entries left
 VL_V_NPEND      = VL_VARS + $14     ; word  programs of VRAM lists a refused record left unfinished (VL_V_PEND)
 VL_V_PEND       = VL_VARS + $20     ; 4 entries of 8 bytes: program base low word, bank word, offset word, the room's record low word (MODE3: the bank word's high byte is the room record's bank)
 VL_V_KEY        = VL_VARS + $40     ; 8 words by channel: the room record (low word) the channel's ListWord offset was made in
-VL_V_KEYB       = VL_VARS + $50     ; MODE3: 8 bytes by channel: that record's bank
+VL_V_KEYB       = VL_VARS + $50     ; 8 bytes by channel: that record's bank
 VL_V_SLOT       = VL_VARS + $58     ; MODE3: byte  the native stage slot (RoomStageSlotOf) of the channel being run, valid while VL_V_PROF is VL_PROF_NAT
 
 VL_PEND_MAX     = 4
 
-; ---- the profile record (VlProf + 24 * profile): a stage's overlay (VL_NPROF_STAGE of them, by VlStageProf[zStage] - 1) or a scene overlay ----
-PF_SEQ          = 0                 ; ptr3  the sequences: byte count, then count x ptr3 to (hold, list number) pairs ending $FF or $FE (kind 1)
-PF_ROOMS0       = 3                 ; ptr3  the rooms of character 0 (0 = none)
-PF_ROOMS1       = 6                 ; ptr3  the rooms of character 1
-PF_SPR0         = 9                 ; ptr3  32 bytes, bit n: VRAM list n writes pattern words (kept for the notes' table; the run time hands every list to ObjLoadList)
-PF_SPR1         = 12                ; ptr3
-PF_HND          = 15                ; ptr3  the handles: word count, then count x (word the original's list pointer, byte list number)
-PF_SID          = 18                ; word  the stage id (a scene overlay: $100 + its number)
-PF_SIZE         = 24
+; ---- the profile of the overlay whose channels run (VL_V_PROF) ----
+VL_PROF_NAT     = $80               ; a stage: data from the loaded room record (RoomRecPtr, RN_LISTS), tiles by LsTileTab
+VL_PROF_FRONT   = $81               ; the front end world (title, file screen): its copy lists are scenes.s's (ScenePicChannel); no room data
 
-; ---- rooms: byte steps, byte entries, then steps * entries x ptr3 to a room record (0 = none); index = step * entries + entry ----
-; ---- a room record: byte ncopy, byte nvram, ncopy x ptr3 (the copy lists' programs by list number, 0 none), nvram x (byte VRAM list number, ptr3 program) ----
+; ---- a room's list record (tools/snes/native/lists.py room_record, snes/native_plan/format_lists.md): byte ncopy, byte nvram, ncopy x ptr3 (copy list n's program, 0 none),
+; ---- nvram x (byte VRAM list number, ptr3 program), ptr3 the site image (bg_map_site.s, 0 none) ----
 
 ; ---- a program: ops, running from offset 0 ----
 OP_HOLD         = $00               ; byte n: hold n frames (kind 3 only)
-OP_LOAD         = $01               ; word SNES VRAM word address, word offset of the 32 bytes in their tile unit, word length, byte tile unit number (VlTileTab: its far address, a PAGED unit): one kind-0 queue record (8 bytes)
+OP_LOAD         = $01               ; word SNES VRAM word address, word offset of the 64 bytes in their tile unit, word length, byte tile unit number (LsTileTab: its far address, a PAGED unit): one kind-0 queue record
 OP_RESTART      = $02               ; the list starts over, in the same frame
-OP_MAP          = $03               ; word the background table's cell number, byte count, count x word PC Engine tilemap word: bg_map writes them (translating by the room's table)
+OP_MAPN         = $04               ; word cell, byte count, count x (word SNES map word, word original word): RoomMapPut for cell, cell + 1, ...
 OP_END          = $80               ; the list ends (a channel is freed)
-
-; ---- MODE3 (native): the stage path runs the native rooms' list data (snes/native_plan/format_lists.md); VL_V_PROF is VL_PROF_NAT, the scene overlays keep their profiles ----
-VL_PROF_NAT     = $80               ; VL_V_PROF: a stage overlay, data from the loaded room record (RoomRecPtr), ListStageProf by (VL_V_SLOT, zCharacter), LsTileTab
-OP_MAPN         = $04               ; word cell, byte count, count x (word SNES map word, word original word): RoomMapPut for cell, cell + 1, ... (a native program)

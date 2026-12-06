@@ -1,0 +1,44 @@
+wait 120
+press START 8
+wait 8240
+press START 8
+wait 300
+press DOWN 8
+wait 20
+press DOWN 8
+wait 20
+press DOWN 8
+wait 20
+press B 8
+wait 120
+press B 8
+wait 120
+press B 8
+wait 20
+press DOWN 8
+wait 20
+press DOWN 8
+wait 20
+press DOWN 8
+wait 20
+press DOWN 8
+wait 20
+press B 8
+wait 120
+press DOWN 8
+wait 20
+press DOWN 8
+wait 20
+press DOWN 8
+wait 20
+press B 8
+wait 120
+press UP 8
+wait 20
+press UP 8
+wait 20
+press UP 8
+wait 20
+press B 8
+wait 120
+press B 8

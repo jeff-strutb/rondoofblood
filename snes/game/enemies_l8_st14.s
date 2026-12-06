@@ -16,6 +16,7 @@
 .a8
 .i8
 
+; @disc bytes AnimList_C0FC 71:C0FC 35
 ; @original LoadRecordRandomLiftThenMoveOrClear 71:C0C0
 ; WHAT IT DOES: In state 0 loads the record, gives it a Y speed high byte of a random number under $20 less
 ; $10 and an X speed high byte of $18, moves it, and turns the speed on an angle $68 at radius $0100; later it
@@ -56,7 +57,7 @@ LoadRecordRandomLiftThenMoveOrClear:
 @later:
     rep #$20
     .a16
-    lda #$C0FC
+    lda #.loword(AnimList_C0FC)
     sta <zTemp10
     sep #$20
     .a8

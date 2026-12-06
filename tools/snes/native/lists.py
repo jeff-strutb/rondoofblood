@@ -121,6 +121,113 @@ class StepLists:
         return changed, mapw
 
 
+
+# ---------------------------------------------------------------------------------------------------------------------------------------------
+# the game's own map writes (sites): words the objects' code puts into the map at run time, made SNES words per room at build time
+
+# table ids (snes/engine/bg_map.inc SITE_*): the image's word offsets are indexed by them
+SITE_BLOCK, SITE_COLDN_P, SITE_COLDN_D, SITE_COLUP_P, SITE_COLUP_D, SITE_COLDNB_P, SITE_COLDNB_D, SITE_COLUPB_P, SITE_COLUPB_D, SITE_COLTILE, SITE_HIT, SITE_SOUND, SITE_SWING = range(13)
+NSITE = 13
+
+
+def _rb(m, bank, addr, n):
+    o = addr & 0x1FFF
+    return bytes(m.bank[bank][o:o + n])
+
+
+_SITE_REF = {}
+
+
+def _ref(sid):
+    """The memory of a stage whose bytes the site routines' @disc lines name (the stage number there is the disc's own: 14 = $0E, 23 = the second route's stage 6)."""
+    if sid not in _SITE_REF:
+        m = disc.Memory()
+        m.start()
+        m.stage(sid, 0)
+        _SITE_REF[sid] = m
+    return _SITE_REF[sid]
+
+
+# (ref stage, bank, address, length) of the data each site's routine reads; a stage has the site when its memory holds the same bytes
+_SITE_BYTES = {
+    "block":  [(8, 0x6C, 0x938F, 22)],                          # BlockTileAddresses0D53 (bg_map_site.s BlockDrawTiles0D53: the words $01CF and $017E at each cell)
+    "column": [(9, 0x74, 0xD5C8, 46), (9, 0x74, 0xD624, 71), (9, 0x74, 0xD5F6, 46), (9, 0x74, 0xD66C, 77),
+               (9, 0x74, 0xD7FD, 40), (9, 0x74, 0xD84D, 81), (9, 0x74, 0xD825, 40), (9, 0x74, 0xD89F, 87)],   # Column{Down,Up}{,B}0ECBCells + Data (calls_b45.s)
+    "coltile": [(14, 0x71, 0xCDC5, 32)],                        # DrawColumnWhenReady161EFirst/Rows/Tiles (calls_b41.s)
+    "hit":    [(14, 0x71, 0xD02C, 14)],                         # HitCountdownTileAddresses
+    "sound":  [(23, 0x70, 0xB8A2, 48)],                         # the object of enemies_l8_st18.s (SoundAndTileWriteAtFrame24Vdc writes $518F twice)
+    "swing":  [(4, 0x71, 0xD845, 32)],                          # SwingSlotChain07DFTiles
+}
+
+
+def site_spec(m):
+    """{table id: ("w", [PC Engine word | None terminator]) or ("p", [pair index])} of the sites the stage memory m holds (None: the stage has no such site)."""
+    has = {k: all(_rb(m, b, a, n) == _rb(_ref(s), b, a, n) for s, b, a, n in v) for k, v in _SITE_BYTES.items()}
+    out = {}
+    if has["block"]:
+        out[SITE_BLOCK] = ("w", [0x01CF, 0x017E])
+    if has["column"]:
+        for pid, did, pa, dc, da, dn in ((SITE_COLDN_P, SITE_COLDN_D, 0xD5C8, 23, 0xD624, 71), (SITE_COLUP_P, SITE_COLUP_D, 0xD5F6, 23, 0xD66C, 77),
+                                         (SITE_COLDNB_P, SITE_COLDNB_D, 0xD7FD, 20, 0xD84D, 81), (SITE_COLUPB_P, SITE_COLUPB_D, 0xD825, 20, 0xD89F, 87)):
+            ptrs = _rb(m, 0x74, pa, 2 * dc)
+            data = _rb(m, 0x74, da, dn)
+            words, at, ptr = [], {}, []
+            for i in range(dc):
+                off = (ptrs[2 * i] | ptrs[2 * i + 1] << 8) - da
+                if off not in at:
+                    at[off] = len(words)
+                    j = off
+                    while data[j] != 0xFF:                      # DrawColumnCell0ECB: words until a low byte $FF
+                        words.append(data[j] | data[j + 1] << 8)
+                        j += 2
+                    words.append(None)
+                ptr.append(at[off])
+            out[pid] = ("p", ptr)
+            out[did] = ("w", words)
+    if has["coltile"]:
+        out[SITE_COLTILE] = ("w", [0xB100 | b for b in _rb(m, 0x71, 0xCDC5 + 12, 20)])
+    if has["hit"]:
+        out[SITE_HIT] = ("w", [0x0111])
+    if has["sound"]:
+        out[SITE_SOUND] = ("w", [0x518F])
+    if has["swing"]:
+        out[SITE_SWING] = ("w", [0x7300 | b for b in _rb(m, 0x71, 0xD845, 32)])
+    return out
+
+
+def site_image(spec, snes, stats):
+    """The room's site image (bg_map_site.s): word NT, NT x word offset of the table (0 none), then the tables: word count, count words.
+    A "w" table holds (SNES word, original word) per word; a "p" table the pair indices."""
+    nt = NSITE
+    tabs = {}
+    for tid, (kind, vals) in spec.items():
+        words = []
+        for v in vals:
+            if kind == "p":
+                words.append(v)
+            elif v is None:
+                words += [0xFFFF, 0xFFFF]
+            else:
+                s = snes.get(v)
+                if s is None:
+                    stats["site_word_without_slot"] += 1
+                    s = 0
+                words += [s, v]
+        tabs[tid] = words
+    head = 2 + 2 * nt
+    offs, body = [], []
+    at = head
+    for tid in range(nt):
+        if tid in tabs:
+            offs.append(at)
+            body.append([len(tabs[tid])] + tabs[tid])
+            at += 2 * (1 + len(tabs[tid]))
+        else:
+            offs.append(0)
+    words = [nt] + offs + [w for t in body for w in t]
+    return struct.pack(f"<{len(words)}H", *words)
+
+
 class StageLists:
     """Every list of the stage overlay that a section can run: what they write, read once (scan) and used per room (programs)."""
 
@@ -172,6 +279,11 @@ class StageLists:
             for n, v in sl.runs.items():
                 for _first, _n, wrote in v.entries:
                     self.map_words[step] |= {v.vram[a] for a in wrote if a < MAP_END and v.vram[a] is not None}
+        # the words the stage's objects write to the map themselves (the sites): every room of the stage may need them
+        self.site_spec = site_spec(m0)
+        self.site_words = {v for _k, vals in self.site_spec.values() for v in vals if v is not None and _k == "w"}
+        for step in self.steps:
+            self.map_words[step] |= self.site_words
         # background tiles: the tiles of the stage's rooms' words, the soft words', the list map words'
         bgt = {w & 0xFFF for words in st.pce.values() for w in words} | {w & 0xFFF for w in st.soft}
         bgt |= {w & 0xFFF for ws in self.map_words.values() for w in ws}
@@ -819,6 +931,8 @@ def programs(sl, st, b, stats):
     background part. ops: ("H", n) ("L", vram, load index) ("R",) ("N", cell, pairs) ("E",)."""
     s = sl.steps.get(sl.state_of.get((b["step"], b["entry"])))
     out = {}
+    if sl.site_spec:
+        out[("s", 0)] = ([("W", site_image(sl.site_spec, b["snes"], stats))], [])
     if s is None:
         return out
     room_tiles = set(b["by_tile"])
@@ -862,6 +976,8 @@ def programs(sl, st, b, stats):
 # packing: program units LsDNNN (FIXED), tile units LsTNNN (PAGED)
 
 def op_size(o):
+    if o[0] == "W":
+        return 2 + len(o[1])
     return {"H": 2, "L": 8, "R": 1, "E": 1}.get(o[0]) or 4 + 4 * len(o[2])
 
 
@@ -913,6 +1029,8 @@ class Pool:
                 out += bytes((4,)) + struct.pack("<HB", o[1], len(o[2])) + b"".join(struct.pack("<HH", sw, ow) for sw, ow in o[2])
             elif k == "E":
                 out += bytes((0x80,))
+            elif k == "W":                                      # a site image: word length, the image
+                out += struct.pack("<H", len(o[1])) + o[1]
         u["desc"][desc] = at
         u["data"] += out
         return ui, at
@@ -933,21 +1051,15 @@ def ref(r):
 
 
 def room_record(lab, progs, pool):
-    """byte ncopy, byte nvram, ncopy x ptr3 (copy list n's program, 0 none), nvram x (byte list number, ptr3)."""
+    """byte ncopy, byte nvram, ncopy x ptr3 (copy list n's program, 0 none), nvram x (byte list number, ptr3), ptr3 the site image (0 none)."""
     copies = {n: p for (k, n), p in progs.items() if k == "c"}
     vls = sorted((n, p) for (k, n), p in progs.items() if k == "v")
+    site = progs.get(("s", 0))
     nc = max(copies) + 1 if copies else 0
     lines = [f"{lab}:", f"    .byte {nc}, {len(vls)}"]
     for n in range(nc):
         lines.append(f"    .faraddr {ref(pool.place(copies[n])) if n in copies else '0'}")
     for n, p in vls:
         lines += [f"    .byte {n}", f"    .faraddr {ref(pool.place(p))}"]
+    lines.append(f"    .faraddr {ref(pool.place(site)) if site else '0'}      ; the site image (bg_map_site.s): word length, word NT, NT word offsets, the tables")
     return lines
-
-
-def stage_items(tag, sl):
-    """The stage's sequences (kind 1), handles (VramListRun's pointers) and sprite mask, as vlist_build's profile items, with the native prefix."""
-    out = []
-    for lab, size, lines in V.seq_items(tag, sl.ov) + V.hnd_items(tag, sl.ov) + V.spr_items(tag, sl.smask):
-        out.append([x.replace("VlSeq_", "LsSeq_").replace("VlHnd_", "LsHnd_").replace("VlSpr_", "LsSpr_") for x in lines])
-    return out

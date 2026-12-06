@@ -7,7 +7,7 @@ Writes into build/snes/sound/:
     spc_driver.bin   the driver's code, SPC RAM $0600 up (asar, snes/sound/spc/driver.asm)
     spc_layout.asm   the data's addresses, which the driver includes (spc_data.py)
     spc_core.bin     the tables, waveforms, sequences and noise, in the loader's block format (spc_data.py)
-    spc_sets.bin     the in-game voices' sample sets (spc_voices.py)
+    spc_msu.bin      the in-game voices' clips (spc_voices.py; goes into the MSU-1's data)
     spc_rom.s        the ROM data the S-CPU side reads (spc_voices.py); the cartridge links it
     spc_core.json, spc_voices.json   the reports
 and assembles the S-CPU and SA-1 sides (snes/sound/spc/apu.s, sound_calls.s) to check that they build; tools/snes/build.py
@@ -56,7 +56,7 @@ def main():
         cmd = [sys.executable, os.path.join(HERE, "spc_voices.py")] + (["--refresh"] if args.refresh else [])
         print(run(cmd), end="")
     for name in ("apu", "sound_calls"):
-        incs = ["-I", SPC, "-I", os.path.join(TOP, "snes", "sound"), "-I", GEN, "-I", os.path.join(TOP, "snes", "game"), "-I", os.path.join(TOP, "snes", "include")]
+        incs = ["-I", SPC, "-I", os.path.join(TOP, "snes", "sound"), "-I", GEN, "-I", os.path.join(TOP, "snes", "game"), "-I", os.path.join(TOP, "snes", "include"), "-I", os.path.join(TOP, "snes", "engine")]
         run([CA65, "--cpu", "65816"] + incs + ["-o", os.path.join(OUT, name + ".o"), os.path.join(SPC, name + ".s")])
         print("assembled", name + ".s")
     if not args.no_voices:

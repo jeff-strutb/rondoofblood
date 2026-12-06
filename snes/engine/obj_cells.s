@@ -107,6 +107,18 @@ ObjSelectProfile:
     rep #$30
 .a16
 .i16
+    OBJ_AGEN_BUMP               ; a new cache and directory: every load-ahead memo void, and cleared (BW-RAM is not cleared at power on)
+    pha
+    phx
+    lda #0
+    ldx #2 * 87
+@akey:
+    sta f:OV_AKEY,x
+    dex
+    dex
+    bpl @akey
+    plx
+    pla
     and #$00FF
     sta f:OV_TMP0
     lda <$00
@@ -464,6 +476,7 @@ ObjLoadList:
     rep #$30
 .a16
 .i16
+    OBJ_AGEN_BUMP               ; the list may make pattern cells name other ids
     and #$00FF
     sta f:OV_TMP0
     lda f:OV_MAGIC
@@ -622,6 +635,15 @@ ObjResidentLoad:
     sta f:EngVqArg+4
     rep #$20
 .a16
+    ldy #3
+    lda [T_P1],y                ; its colour mask, kept by slot (OD_SMASK) for the palette pass
+    pha
+    lda f:OV_D0
+    dec a
+    asl a
+    tax
+    pla
+    sta f:OD_SMASK,x
     lda f:OV_D0
     dec a
     sta f:OV_D1                 ; the slot

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""spc_voices.py -- the in-game ADPCM voices as BRR sample sets for the SPC700, held per context.
+"""spc_voices.py -- the in-game ADPCM voices as BRR clips for the SPC700, streamed from the MSU-1's data.
 
     python3 tools/snes/sound/spc_voices.py [--refresh] [--only IMAGE:SET:CHAR ...]
 
@@ -17,17 +17,20 @@ the code takes from a table are read from the tables listed below; those it pass
 cannot follow (ex_setvec) are listed in spc_voices.json under "unresolved", and a voice with no clip in the set
 loaded plays nothing.
 
-The SPC700 has 64 KB, of which the sample sets get SET_BYTES (spc_core.json). A context's clips that do not fit are
-split into several sets, filled in command order (the player's own voices, commands $62-$70, come first), each
-loaded as a unit: the context's first set at AdpcmLoad, another when the game's section calls SoundLoadSet.
+The SPC700 has 64 KB, of which the voice buffer gets SET_BYTES (spc_core.json): too little for a context's clips (54-80 KB
+of BRR), and the original's one image of 64 KB is in ADPCM memory whole. So a clip is not held: the S-CPU streams the clip
+a voice plays from the MSU-1's data into that one buffer while it plays (snes/sound/spc/apu.s, StreamTick), ahead of the
+S-DSP. A clip must fit the buffer (checked here).
 
-Outputs (build/snes/sound/): spc_sets.bin (every set, in the loader's block format: spc_data.py), spc_rom.s
-(the ROM data the S-CPU side reads: the driver, the core, the set table, the context tables) and
-spc_voices.json (the report).
+Outputs (build/snes/sound/): spc_msu.bin (every distinct clip, once: its triplet count (2), its bytes left over (1) and
+the BRR), spc_rom.s (the ROM data the S-CPU side reads: the driver, the core, the context tables) and spc_voices.json (the
+report).
 """
 import argparse
+import cmath
 import hashlib
 import json
+import math
 import os
 import struct
 import subprocess
@@ -53,9 +56,9 @@ FRAME_HZ = 60.0988               # the NTSC SNES's frame rate
 BRRENC = os.path.join(OUT, "spc_brrenc")
 DSP_RATE = 32000.0
 # levels (SOUND.md, "Levels"): the ADPCM's 12-bit sample against the CD at the same MSU-1 volume, on a
-# voice at VOL 127, GAIN 127 under MVOL 97
+# voice at VOL 127, GAIN 127 under MVOL 127
 VOICE_VOL = 127
-SCALE = 0.42735 * 65536 / 4096 * (128 / 255) / 0.5 * 128 * 128 / (2032 / 2048 * VOICE_VOL * 97)
+SCALE = 0.42735 * 65536 / 4096 * (128 / 255) / 0.5 * 128 * 128 / (2032 / 2048 * VOICE_VOL * 127)
 
 
 TABLE_WINDOW = 256               # an 8-bit index reaches 256 bytes of a table
@@ -217,7 +220,6 @@ STEPS = [16, 17, 19, 21, 23, 25, 28, 31, 34, 37, 41, 45, 50, 55, 60, 66, 73, 80,
 INDEX = [-1, -1, -1, -1, 2, 4, 6, 8]
 FIXED_SECTOR, FIXED_COUNT = 0x10AB + 0x20, 0x20     # AdpcmLoadFixed: $20 sectors from $20 past disc address $10AB
 FIXED_IMAGE = 0x3E                                  # the number this tool gives it (the records have 0-53)
-MAX_SETS = 8                                        # sets a context may have (the S-CPU's table)
 
 
 def rate_hz(code):
@@ -242,6 +244,100 @@ def decode(data):
             sample = (sample + (-d if nib & 8 else d)) & 0xFFF
             step = max(0, min(48, step + INDEX[nib & 7]))
             out.append((sample & ~3) - 2048)
+    return out
+
+
+# The sound the PC Engine gives out is AC-coupled: its output stage takes the running mean off (a one-pole high-pass: the mean
+# follows the signal by 2^-14 a step of the chip's 21.477 MHz / 12 clock, a time constant of 9.15 ms, about 17 Hz). A
+# voice's decoded clip carries a DC level (the MSM5205's sample is a running sum; a held level is silence to the ear):
+# the original's listener hears it fade out in a few time constants, and after the clip's end the held last level fade
+# out too. Both are made here, once, so the S-DSP's output carries no DC step.
+AC_TAU = 16384 / (21477272.7 / 12)
+
+
+def ac_couple(xs, rate):
+    """xs (samples at rate Hz, held between samples) as the AC-coupled output has them, with the decay after the
+    last one (until it is under one 12-bit unit, at most 8 time constants)."""
+    a = math.exp(-1.0 / (rate * AC_TAU))
+    out, y, prev = [], 0.0, 0.0
+    for x in xs:
+        y = a * y + (x - prev)
+        prev = x
+        out.append(y)
+    for _ in range(int(8 * AC_TAU * rate) + 1):
+        if abs(y) < 1.0:
+            break
+        y *= a
+        out.append(y)
+    return out
+
+
+# THE S-DSP'S INTERPOLATION loses the clip's treble (its gaussian: -4 dB at a quarter of the clip's sample rate, -17 dB at
+# half of it, where the ADPCM chip's staircase, the PC Engine's output filter in the way, loses 1 to 4 dB: measured on
+# the two machines, tools/snes/sound/NOTES). The clip is given the inverse, a zero-phase FIR from the two responses, up to
+# 0.45 of its sample rate (and no more than +14 dB). The images the staircase has above half the sample rate cannot be
+# made at the clip's rate; they are not (a gap, in NOTES_sound.md).
+ENG_CLOCK = 21477272.7 / 12            # the PC Engine's output rate (its filters run at it)
+PRE_TAPS = 7                            # the FIR is 2 x 7 + 1 taps
+
+
+def dsp_response(f):
+    """The S-DSP's interpolation's gain at f (cycles a sample of the clip), relative to f 0."""
+    gauss = spc_data.GAUSS
+    tot = 0
+    for i in range(256):
+        u = i / 256
+        for uu, w in ((u, gauss[511 - i]), (u - 1, gauss[256 + i]), (u + 1, gauss[255 - i]), (u - 2, gauss[i])):
+            tot += w * cmath.exp(-2j * math.pi * f * uu)
+    return abs(tot) / sum(gauss[511 - i] + gauss[256 + i] + gauss[255 - i] + gauss[i] for i in range(256)) * 256
+
+
+def pce_response(f, rate):
+    """The PC Engine's ADPCM output's gain at f cycles a sample of a clip at rate Hz, relative to f 0: the sample-and-hold
+    (sinc), the two-pole low pass of its output (poles from pcecd.cpp's constants) and the one-pole after it."""
+    hz = f * rate
+    z1 = cmath.exp(-2j * math.pi * hz / ENG_CLOCK)
+    two = 1 / (1 - 1.95527 * z1 + 0.95626 * z1 * z1)
+    two0 = 1 / (1 - 1.95527 + 0.95626)
+    one = 0.25 / (1 - 0.75 * z1)
+    hold = 1.0 if f == 0 else math.sin(math.pi * f) / (math.pi * f)
+    return hold * abs(two / two0) * abs(one)
+
+
+_pre_cache = {}
+
+
+def pre_filter(rate):
+    key = round(rate)
+    if key not in _pre_cache:
+        n = 256
+        want = []
+        for k in range(n + 1):
+            f = 0.5 * k / n
+            g = pce_response(f, rate) / dsp_response(f) * dsp_response(0)
+            if f > 0.45:                       # above: the gain at 0.45, rolled off to 1 at 0.5
+                g = (1 - (f - 0.45) / 0.05) * g0 + (f - 0.45) / 0.05 if k else g
+            else:
+                g0 = g
+            want.append(min(g, 5.0))
+        taps = []
+        for m in range(-PRE_TAPS, PRE_TAPS + 1):
+            acc = sum((want[k] * math.cos(2 * math.pi * (0.5 * k / n) * m)) * (0.5 if k in (0, n) else 1.0) for k in range(n + 1))
+            win = 0.5 + 0.5 * math.cos(math.pi * m / (PRE_TAPS + 1))
+            taps.append(acc * win / n)
+        total = sum(taps)
+        _pre_cache[key] = [t / total for t in taps]     # the gain at 0 stays 1
+    return _pre_cache[key]
+
+
+def pre_emphasis(xs, rate):
+    taps = pre_filter(rate)
+    out = []
+    pad = [0.0] * PRE_TAPS
+    ext = pad + list(xs) + pad
+    for i in range(len(xs) + PRE_TAPS):
+        j = i + PRE_TAPS
+        out.append(sum(taps[m + PRE_TAPS] * (ext[j - m] if 0 <= j - m < len(ext) else 0.0) for m in range(-PRE_TAPS, PRE_TAPS + 1)))
     return out
 
 
@@ -298,13 +394,13 @@ def main():
     def brr_of(raw, rate):
         h = hashlib.sha1(raw + bytes([rate])).hexdigest()
         if h not in brr_cache:
-            xs = [max(-32768, min(32767, round(v * SCALE))) for v in decode(raw)]
+            xs = [max(-32768, min(32767, round(v * SCALE))) for v in pre_emphasis(ac_couple(decode(raw), rate_hz(rate)), rate_hz(rate))]
             blob = subprocess.run([BRRENC], input=struct.pack("<%dh" % len(xs), *xs), capture_output=True,
                                   check=True).stdout
             brr_cache[h] = (bytes(blob), round(rate_hz(rate) * 4096 / DSP_RATE))
         return h, brr_cache[h]
 
-    sets, set_index, ctx_rows, report_ctx = [], {}, {}, {}
+    ctx_rows, report_ctx = {}, {}
     for key in sorted(ctx):
         img, s2, ch = key
         im = image(img)
@@ -321,47 +417,26 @@ def main():
             raw = (im + im)[addr:addr + length]         # the unit's address wraps at 64 KB
             h, _ = brr_of(raw, rate)
             rows[cmd] = (h, e[0])
-        # the context's clips in command order, split into sets that each fit
         order = []
         for cmd in range(FIRST, LAST + 1):
             h = rows[cmd][0]
             if h is not None and h not in order:
                 order.append(h)
-        groups, cur, used = [], [], 0
         for h in order:
             n = len(brr_cache[h][0])
             if n > set_bytes:
-                sys.exit("spc_voices: a clip of %d bytes is larger than a sample set (%d)" % (n, set_bytes))
-            if used + n > set_bytes or len(cur) >= 256 - voice_first:
-                groups.append(cur)
-                cur, used = [], 0
-            cur.append(h)
-            used += n
-        if cur:
-            groups.append(cur)
-        if len(groups) > MAX_SETS:
-            sys.exit("spc_voices: context %02X:%d:%d needs %d sets" % (img, s2, ch, len(groups)))
-        ids, where = [], {}
-        for g in groups:
-            sid = set_index.get(tuple(g))
-            if sid is None:
-                sid = set_index[tuple(g)] = len(sets)
-                sets.append(list(g))
-            ids.append(sid)
-            where.update({h: (sid, slot) for slot, h in enumerate(g)})
+                sys.exit("spc_voices: a clip of %d bytes is larger than the voice buffer (%d)" % (n, set_bytes))
+            if n % 3:
+                sys.exit("spc_voices: a clip of %d bytes is not whole triplets" % n)
         table = []
         for cmd in range(FIRST, LAST + 1):
             h, pri = rows[cmd]
-            if h is None:
-                table.append((0xFFFF, 0, 0, pri))
-            else:
-                sid, slot = where[h]
-                table.append((sid, voice_first + slot, brr_cache[h][1], pri))
-        ctx_rows[key] = (ids, table)
+            table.append((None if h is None else h, None if h is None else brr_cache[h][1], pri))
+        ctx_rows[key] = table
         report_ctx["%02X:%d:%d" % key] = {
-            "clips": len(order), "sets": len(ids), "brr_bytes": sum(len(brr_cache[h][0]) for h in order),
-            # the commands whose clip each set holds (SoundLoadSet n loads the n-th of these)
-            "commands_by_set": [["%02X" % c for c in range(FIRST, LAST + 1) if rows[c][0] in g] for g in groups]}
+            "clips": len(order), "brr_bytes": sum(len(brr_cache[h][0]) for h in order),
+            "largest_clip": max([len(brr_cache[h][0]) for h in order] or [0]),
+            "commands": ["%02X" % c for c in range(FIRST, LAST + 1) if rows[c][0] is not None]}
 
     if len(ctx_rows) >= 0xFF:
         sys.exit("spc_voices: %d contexts" % len(ctx_rows))
@@ -369,54 +444,28 @@ def main():
     ctx_of = bytearray([0xFF] * 256)
     for n, (img, s2, ch) in enumerate(keys):
         ctx_of[img | s2 << 6 | ch << 7] = n
-    # the clips' BRR, once each, in one pool; a set is its directory entries and the list of its clips
-    pool, pool_at, clip_no = bytearray(), {}, {}
-    for h in sorted(brr_cache, key=lambda x: min(i for i, g in enumerate(sets) if x in g)):
-        clip_no[h] = len(clip_no)
-        pool_at[h] = len(pool)
-        pool += brr_cache[h][0]
-    open(os.path.join(OUT, "spc_clips.bin"), "wb").write(pool)
-
-    # THE SAMPLE SETS ARE MSU-1 DATA (spc_msu.bin, at SpcMsuBase in rondo.msu: tools/snes/logic/gamebuild.py). A set is its directory blob, the clip count and,
-    # per clip, (SPC RAM address (2), the clip's offset (3)); a clip is its triplet count (2), its left-over bytes (1) and the BRR. Every offset is relative to the
-    # start of spc_msu.bin, 24 bits. The ROM keeps only the driver, the core and SpcSetTable (each set's relative offset).
-    set_blobs, rel = [], 0
-    for n, g in enumerate(sets):
-        at, dirs = set_base, bytearray()
-        for slot, h in enumerate(g):
-            dirs += struct.pack("<HH", at, at)
-            at += len(brr_cache[h][0])
-        if at > set_base + set_bytes:
-            sys.exit("spc_voices: set %d is %d bytes" % (n, at - set_base))
-        set_blobs.append((bytes(spc_data.blocks_blob([(spc_data.DIR + 4 * voice_first, bytes(dirs))])), g))
-    set_at, rel = [], 0
-    for blob, g in set_blobs:
-        set_at.append(rel)
-        rel += len(blob) + 1 + 5 * len(g)
-    clip_at, rel2 = {}, rel
-    for h in sorted(clip_no, key=clip_no.get):
-        clip_at[h] = rel2
-        rel2 += 3 + len(brr_cache[h][0])
-    msu = bytearray()
-    for n, (blob, g) in enumerate(set_blobs):
-        at = set_base
-        msu += blob + bytes([len(g)])
-        for h in g:
-            msu += struct.pack("<H", at) + struct.pack("<I", clip_at[h])[:3]
-            at += len(brr_cache[h][0])
-    for h in sorted(clip_no, key=clip_no.get):
+    # THE CLIPS ARE MSU-1 DATA (spc_msu.bin, at SpcMsuBase in rondo.msu: tools/snes/logic/gamebuild.py), each distinct clip once:
+    # its triplet count (2), its bytes left over (1, always 0: BRR is 9-byte blocks) and the BRR. SpcCtxCommands has each command's
+    # clip as an offset (24 bits) from the start of spc_msu.bin.
+    used = []
+    for k in keys:
+        for h, _, _ in ctx_rows[k]:
+            if h is not None and h not in used:
+                used.append(h)
+    clip_at, msu = {}, bytearray()
+    for h in used:
+        clip_at[h] = len(msu)
         nb = len(brr_cache[h][0])
         msu += struct.pack("<HB", nb // 3, nb % 3) + brr_cache[h][0]
-    assert len(msu) == rel2
     open(os.path.join(OUT, "spc_msu.bin"), "wb").write(bytes(msu))
 
     lines = [
         "; spc_rom.s -- written by tools/snes/sound/spc_voices.py: the SPC700's data in the cartridge, which snes/sound/spc/apu.s",
-        "; reads. Place the segment SPCDATA in ROM (a 24-bit address is enough: nothing here is read with a 16-bit pointer). The voices' sample sets are NOT here:",
-        "; they are spc_msu.bin, in the MSU-1's data file at SpcMsuBase; SpcSetTable has each set's offset in it.",
-        ".p816", ".export SpcDriverImage, SpcDriverCode, SpcCoreBlob, SpcSetTable, SpcCtxOf, SpcCtxSets, SpcCtxCommands",
-        ".export SpcContexts, SpcSetCount, SpcFixedImage, SpcVoiceFirst",
-        "SpcContexts = %d" % len(keys), "SpcSetCount = %d" % len(sets),
+        "; reads. Place the segment SPCDATA in ROM (a 24-bit address is enough: nothing here is read with a 16-bit pointer). The voices' clips are NOT here:",
+        "; they are spc_msu.bin, in the MSU-1's data file at SpcMsuBase; SpcCtxCommands has each command's clip offset in it.",
+        ".p816", ".export SpcDriverImage, SpcDriverCode, SpcCoreBlob, SpcCtxOf, SpcCtxCommands",
+        ".export SpcContexts, SpcFixedImage, SpcVoiceFirst",
+        "SpcContexts = %d" % len(keys),
         "SpcFixedImage = %d" % (fixed[0] if fixed else 0xFF), "SpcVoiceFirst = %d" % voice_first,
         ".segment \"SPCDATA\"",
         "; the driver's code: its length (2), then the bytes; it goes in through the IPL to $0600 and starts there",
@@ -424,37 +473,29 @@ def main():
         "    .incbin \"%s\"" % os.path.join(OUT, "spc_driver.bin"), "SpcDriverEnd:",
         "; the core (tables, waveforms, sequences, noise) in the loader's block format",
         "SpcCoreBlob:", "    .incbin \"%s\"" % os.path.join(OUT, "spc_core.bin"),
-        "; each set's offset in spc_msu.bin (24 bits)",
-        "SpcSetTable:",
     ]
-    for n in range(len(sets)):
-        lines.append("    .faraddr %d" % set_at[n])
     lines += ["; the context of a load's key (image | second set << 6 | character << 7), $FF none", "SpcCtxOf:"]
     for r in range(0, 256, 16):
         lines.append("    .byte " + ",".join("$%02X" % v for v in ctx_of[r:r + 16]))
-    lines += ["; each context's sets (16-bit set numbers, $FFFF none): %d of them" % MAX_SETS, "SpcCtxSets:"]
-    for k in keys:
-        ids = ctx_rows[k][0] + [0xFFFF] * (MAX_SETS - len(ctx_rows[k][0]))
-        lines.append("    .word " + ",".join("$%04X" % v for v in ids))
-    lines += ["; each context's commands $62-$E9: set (2, $FFFF none), sample number, pitch (2), priority (1)",
+    lines += ["; each context's commands $62-$E9: the clip's offset in spc_msu.bin (3, $FFFFFF none), pitch (2), priority (1)",
               "SpcCtxCommands:"]
     for k in keys:
-        for sid, srcn, pitch, pri in ctx_rows[k][1]:
-            lines.append("    .word $%04X\n    .byte $%02X\n    .word $%04X\n    .byte $%02X" % (sid, srcn, pitch, pri))
+        for h, pitch, pri in ctx_rows[k]:
+            off = 0xFFFFFF if h is None else clip_at[h]
+            lines.append("    .faraddr $%06X\n    .word $%04X\n    .byte $%02X" % (off, pitch or 0, pri))
     open(os.path.join(OUT, "spc_rom.s"), "w").write("\n".join(lines) + "\n")
 
     info = {
-        "contexts": report_ctx, "context_count": len(keys), "sets": len(sets),
-        "set_sizes": [{"brr": sum(len(brr_cache[h][0]) for h in g), "clips": len(g)} for g in sets],
-        "clips_unique": len(brr_cache), "brr_bytes_unique": len(pool), "set_budget": set_bytes, "fixed_image": fixed,
+        "contexts": report_ctx, "context_count": len(keys),
+        "clips_unique": len(brr_cache), "brr_bytes_unique": len(msu), "buffer_bytes": set_bytes,
+        "largest_clip": max(len(v[0]) for v in brr_cache.values()), "fixed_image": fixed,
         "unresolved": {k: v for k, v in unresolved.items() if v},
         "commands_used": {"%02X:%d:%d" % k: ["%02X" % c for c in sorted(v)] for k, v in sorted(ctx.items())},
     }
     json.dump(info, open(os.path.join(OUT, "spc_voices.json"), "w"), indent=1)
-    print("spc_voices: %d contexts, %d unique clips (%d bytes of BRR in the ROM), %d sets (budget %d bytes each, the "
-          "largest %d); AdpcmLoadFixed loads image %s"
-          % (len(keys), len(brr_cache), len(pool), len(sets), set_bytes,
-             max(x["brr"] for x in info["set_sizes"]), fixed))
+    print("spc_voices: %d contexts, %d unique clips (%d bytes of BRR in the MSU-1's data), the largest %d (buffer %d); "
+          "AdpcmLoadFixed loads image %s"
+          % (len(keys), len(brr_cache), len(msu), info["largest_clip"], set_bytes, fixed))
 
 
 if __name__ == "__main__":

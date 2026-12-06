@@ -1,0 +1,8 @@
+# Stage 0 compare run (PCE side): the new game, the opening's natural length with no pad (the stage starts at core
+# frame 12,795), then seeded random play filmed from there.
+include ../../scripts/pce/_newgame.txt
+wait 1500
+film on
+wait 2620
+random 3401 3000 8
+film off

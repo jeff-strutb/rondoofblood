@@ -5,8 +5,8 @@
 .include "state.inc"
 .include "huc.inc"
 
-.export RunStageGauge, RunStageGaugeFromFrame, GaugeStep, GaugeStepUp, SetGaugeAddress, GaugeTimerCheckB
-.export GaugeStepB, GaugeStepUpB, SetGaugeAddressB, RunStageGaugeB, RunStageGaugeFromFrameB
+.export RunStageGauge, RunStageGaugeFromFrame, GaugeStep, GaugeStepUp, GaugeTimerCheckB
+.export GaugeStepB, GaugeStepUpB, RunStageGaugeB, RunStageGaugeFromFrameB
 
 .segment "CODE"
 .a8
@@ -95,66 +95,6 @@ GaugeStepUp:
 GaugeStepUp_at0:
     rts
 
-; @original SetGaugeAddress 6B:8CC4
-; WHAT IT DOES: Points the VDC at the gauge's cell for its value (Field2742): none when the value is zero.
-; HOW: The offset zTemp08-09 ($0000 or $01C0), the cell's address zTemp00-01 and their sum are 16-bit (the sum's X and Y from its low and high bytes). $5E minus the value gives a cell number; its low nibble plus $40 and its high nibble times eight make
-; an offset from $7D00, plus $C0 for the second half; SetVramAddressesLong does the rest.
-; Ten stage overlays hold this code, the ones whose VRAM routine is at $968F.
-; Entry: nothing. Exit: A 2, X and Y the address, N 0, Z 0, C and V from the high add; with a zero
-; value A 0 and the rest kept.
-SetGaugeAddress:
-.a8
-.i8
-    lda BossGaugeShown
-    beq GaugeStepUp_at0
-    cmp #$3F
-    rep #$20
-.a16
-    stz <zTemp08
-    sep #$20
-.a8
-    bcc SetGaugeAddress_at0
-    rep #$20
-.a16
-    lda #$01C0
-    sta <zTemp08
-    sep #$20
-.a8
-SetGaugeAddress_at0:
-    lda #$5E
-    sec
-    sbc BossGaugeShown
-    pha
-    rep #$20
-.a16
-    and #$000F
-    clc
-    adc #$0040
-    sta <zTemp00
-    sep #$20
-.a8
-    pla
-    rep #$20
-.a16
-    and #$00F0
-    asl a
-    asl a
-    asl a
-    clc
-    adc <zTemp00
-    adc #$7D00
-    sta <zTemp00
-    clc
-    lda <zTemp08
-    adc <zTemp00
-    sep #$20
-.a8
-    tax
-    xba
-    tay
-    CALL SetVramAddressesLong
-    rts
-
 ; @original GaugeTimerCheckB 6B:8C83
 ; WHAT IT DOES: While the life timer of slot 85 is zero, the gauge steps (GaugeStepB); else the flash at $8D25.
 ; HOW: The shared body with the VRAM routines at $937D, $9392 and $93A1.
@@ -208,65 +148,6 @@ GaugeStepUpB:
     ldx #$F0
     ldy #$00
 GaugeStepUpB_at0:
-    rts
-
-; @original SetGaugeAddressB 6B:8CC4
-; WHAT IT DOES: Points the VDC at the gauge's cell for its value, as SetGaugeAddress with the VRAM routine at $937D.
-; HOW: The shared body with the VRAM routines at $937D, $9392 and $93A1.
-; 16-bit: zTemp08, zTemp00 as native words (rep #$20, the slot doubled in Y or X where indexed); A, N and Z the original left from the high byte are rebuilt with XBA where read; no other flag or register is read after the runs.
-; Entry: nothing. Exit: as SetGaugeAddress.
-SetGaugeAddressB:
-.a8
-.i8
-    lda BossGaugeShown
-    beq GaugeStepUpB_at0
-    cmp #$3F
-    rep #$20
-.a16
-    stz <zTemp08
-    sep #$20
-.a8
-    bcc SetGaugeAddressB_at0
-    rep #$20
-.a16
-    lda #$01C0
-    sta <zTemp08
-    sep #$20
-.a8
-SetGaugeAddressB_at0:
-    lda #$5E
-    sec
-    sbc BossGaugeShown
-    pha
-    rep #$20
-.a16
-    and #$000F
-    clc
-    adc #$0040
-    sta <zTemp00
-    sep #$20
-.a8
-    pla
-    rep #$20
-.a16
-    and #$00F0
-    asl a
-    asl a
-    asl a
-    clc
-    adc <zTemp00
-    adc #$7D00
-    sta <zTemp00
-    clc
-    lda <zTemp08
-    adc <zTemp00
-    sep #$20
-.a8
-    tax
-    xba
-    tay
-    CALL SetVramAddresses
-SetGaugeAddressB_ret:
     rts
 
 ; @original RunStageGaugeB 6B:8C6C

@@ -22,7 +22,7 @@
 .import StWorldTab, StUnitTab, StSetTab, StBandTab, StQuadTab, StSteps, StNoPal, StFadeTab, sty_fill_0000
 
 .export StoryLoadWorld, StoryList, StoryBand, StoryClear, StoryBandUpdate, StoryChannelStep, StoryPaletteLoad, StoryMapBlank, StoryLeave
-.export StoryFadeLoad
+.export StoryFadeLoad, StoryEffectHead
 .export StObjRes, StWorld, StFadeDone
 
 .segment "CODE"
@@ -379,8 +379,10 @@ StDrawUnit:
     sta f:stMode                ; a big unit (or one with MSU sources): the bulk queue, the screen off
     lda f:EngBlankAck
     beq :+
+    lda f:EngDisplayWant
+    bpl :+                      ; the blank applied is the last frame's: this frame's FrameVideoSetup already asked for the display, so queue 0 goes before the display-on
     lda #$01
-    sta f:stMode                ; the screen is off already
+    sta f:stMode                ; the screen is off, and stays off (a forced blank requested this frame)
 :   rep #$20
 .a16
     lda f:stSet
@@ -1243,29 +1245,23 @@ StFreeChannel:
     rts
 
 ; ================================================================================================================================================================
-; WHAT IT DOES: One palette load of a palette list in SNES form: the native form of EndingEffectList's LoadPackedPalette call (ending.s; the original loaded the packed
-; block's colours from the VCE colour address its entry names). The build rewrote every palette list the world's scripts start, for the set of the picture it is started
-; with, as runs of CGRAM entries with SNES colours (StEffTab); this routine finds the list for the set in VRAM and puts load Y's runs into EngCgram, each changed palette
-; marked (PalDirty; a refusal goes to bg_pal's BgPalPend, which asks again each frame).
-; Entry: A the palette list (0-$7F), Y the load (0 ..). Exit: C clear loaded; C set no SNES form for this list and set, or no load Y (the list's end: the caller's $FF).
-; X, Y and zTemp00-02 kept; A changed.
-StoryPaletteLoad:
+; WHAT IT DOES: Finds the SNES form of palette list stList for the set in VRAM: the list the build rewrote for that set (StEffTab: .byte timer, rounds, then one word a
+; load, the load's run list in the same bank, $FFFF ends). The timer, the rounds and the loads are the original list's (palettes.py loads: its first byte, its second,
+; and one load per 4-byte entry up to the entry that starts $FF); only the colours are SNES runs.
+; Entry: stList the list. M = X = 1. Exit: C clear found, zTemp00-02 the list (long); C set none (no world, a negative list, or no form for the set in VRAM), zTemp00-02
+; changed. A, X changed; M = X = 1.
+StEffFind:
 .a8
 .i8
-    phx
-    phy
-    sta f:stList
-    tya
-    sta f:stWant
-    jsr StSaveZ
     lda f:stMagic
     cmp #ST_MAGIC
     beq :+
-    jmp @no
+    jmp @no8
 :   lda f:stList
     bpl :+
-    jmp @no
+    jmp @no8
 :   jsr StWorldPtr
+.i16                                ; StWorldPtr returns X 16-bit (M = 1): the index immediates below are words
     lda f:StWorldTab+WT_EFFMAP+2,x
     sta <zTemp02
     sta f:stTmp+2               ; the effect map's bank: its entries are in the same bank
@@ -1310,8 +1306,66 @@ StoryPaletteLoad:
 .a8
     lda f:stTmp+2
     sta <zTemp02                ; zTemp00-02: .byte timer, rounds, then a word (same bank) a load, $FFFF ends
-    rep #$20
+    sep #$30
+.a8
+.i8
+    clc
+    rts
+@no16:
+    sep #$30
+.a8
+.i8
+@no8:
+    sec
+    rts
+
+; ================================================================================================================================================================
+; WHAT IT DOES: The SNES form of a palette list's head, for EndingEffectList (ending.s 6C:82E9) while a story world is up: the world's own list for the set in VRAM, in
+; place of the stage overlay's copy (gamedata.py ENDING: sector $0251's tables, which are not the world's: the opening's overlay holds other lists under the same numbers).
+; Entry: A the palette list. Exit: C clear: zTemp00-02 the list (long: .byte timer, rounds, then a word a load, $FFFF ends; StoryPaletteLoad makes load k); C set: no
+; SNES form, zTemp00-02 kept. X and Y kept; A changed.
+StoryEffectHead:
+.a8
+.i8
+    phx
+    phy
+    sta f:stList
+    jsr StSaveZ
+    jsr StEffFind
+    bcc @found
+    jsr StLoadZ
+    ply
+    plx
+    sec
+    rts
+@found:
+    ply
+    plx
+    clc
+    rts
+
+; ================================================================================================================================================================
+; WHAT IT DOES: One palette load of a palette list in SNES form: the native form of EndingEffectList's LoadPackedPalette call (ending.s; the original loaded the packed
+; block's colours from the VCE colour address its entry names). The build rewrote every palette list the world's scripts start, for the set of the picture it is started
+; with, as runs of CGRAM entries with SNES colours (StEffTab); this routine finds the list for the set in VRAM and puts load Y's runs into EngCgram, each changed palette
+; marked (PalDirty; a refusal goes to bg_pal's BgPalPend, which asks again each frame).
+; Entry: A the palette list (0-$7F), Y the load (0 ..). Exit: C clear loaded; C set no SNES form for this list and set, or no load Y (the list's end: the caller's $FF).
+; X, Y and zTemp00-02 kept; A changed.
+StoryPaletteLoad:
+.a8
+.i8
+    phx
+    phy
+    sta f:stList
+    tya
+    sta f:stWant
+    jsr StSaveZ
+    jsr StEffFind
+    bcc :+
+    jmp @no
+:   rep #$30
 .a16
+.i16
     lda f:stWant
     and #$00FF
     asl a
@@ -1392,6 +1446,7 @@ StoryFadeLoad:
     bpl :+
     jmp @no
 :   jsr StWorldPtr
+.i16                                ; StWorldPtr returns X 16-bit (M = 1): the index immediates below are words
     lda f:StWorldTab+WT_FADEMAP+2,x
     sta <zTemp02
     rep #$20

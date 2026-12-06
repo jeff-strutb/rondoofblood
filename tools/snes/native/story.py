@@ -50,6 +50,7 @@ M3_CAP = 639                    # mode 3: 8bpp slots 1-639 (VRAM words $0000-$4F
 MAP1 = 0x4000                   # BG1 map (mode 1: BG1SC $43)
 MAP3 = 0x5000                   # BG1 map (mode 3: BG1SC $53)
 SMALL = 192                     # cells a unit may have and still go with the screen on (queue 0), as scenes.py
+SMALL_COST = 2400               # queue units a unit may charge and still go with the screen on (a blank's list share is 2,393 + 2,800, engine.inc ENG_UNITS_*): a unit a list channel starts every frame (the credit scroll's lists $18-$1B) must not turn the screen off
 SMALL_BYTES = 1024              # bytes of tile records a screen-on unit may carry
 FIXED_UNIT = 30000              # a FIXED data unit (one ROM bank)
 MSU_UNIT = 0x10000              # an MSU unit (one virtual 64 KB bank)
@@ -77,7 +78,16 @@ def gamefile_picks(fname, label):
 WORLDS = collections.OrderedDict()
 WORLDS[1] = dict(name="opening", scenes=(7, 8, 9), sector="0111", cmd=(0x806A, 16, 0x8030), scripts=[0x8AA3], picks=("ending.s", "EndingCommands"),
                  extra=[(0x0A01, "LIST", 0x0D, "EndingScrollSteps (ending.s:1184, kind 15 placed at $0A00 over list 02)"),
-                        (0x0A51, "COPY", 0x00, "EndingStartList3 (ending.s:1017, a step of EndingScrollByState, kind 16 placed at $0A50 over list 03)")])
+                        (0x0A51, "COPY", 0x00, "EndingStartList3 (ending.s:1017, a step of EndingScrollByState, kind 16 placed at $0A50 over list 03)"),
+                        # palette lists objects start (EndingEffectList on a script slot), each over the picture up when it starts: the times are the original's
+                        # (script time = frame - 807 from o4/title.state's attract, where the script starts at frame 807), measured from its script slots
+                        (0x028B, "EFF", 0x0D, "EndingLinkAnimationA (ending.s, kind 6 placed at $0240 over list 10): list $0D on slot 1, first at $028B"),
+                        (0x0424, "EFF", 0x19, "EndingHoldThenScript19 (ending.s, kind 8 placed at $03C0 over list 11): list $19 on slot 7 at $0424"),
+                        (0x093E, "EFF", 0x18, "EndingStartScript18 (ending.s, a scroll step over list 08): list $18 on slot 7 at $093E"),
+                        (0x095E, "EFF", 0x17, "EndingScrollSlide (ending.s, a scroll step over list 08): list $17 on slot 7 at $095E"),
+                        (0x0D3D, "EFF", 0x1A, "EndingCreditScrollStart (ending.s, kind $1F placed at $0CB1 over list 0E): list $1A on slot 0 at $0D3D"),
+                        (0x0D3D, "CYCLE", (0x18, 0x19, 0x1A, 0x1B), "EndingCreditScrollStart (src/rondo/menu/ending.c:1965): every frame starts list $18 + (tick & 3) on channel 7 as kind 2 "
+                                                                    "(no clear), over list 0E's picture; the cells it draws replace rows 18-63 of the map")])
 WORLDS[2] = dict(name="s02", scenes=(2, 3), sector="224F", cmd=(0x8073, 17, 0x8038), scripts=[0x8383], picks=("scene_02.s", "Scene02Commands"), extra=[])
 WORLDS[3] = dict(name="s0a", scenes=(0x0A, 0x0B), sector="23FA", cmd=(0x807D, 17, 0x8042), scripts=[0x8471, 0x85BE], picks=("scene_0e.s", "Scene0ECommands"),
                  extra=[])
@@ -968,7 +978,8 @@ def main():
         pruns = coalesce_bytes(patch)
         mapbytes = sum(len(ws) * 2 for a, ws in runs)
         patchbytes = sum(len(b) for a, b in pruns)
-        small = len(u.cells) <= SMALL and patchbytes <= SMALL_BYTES
+        cost = sum(59 + len(ws) * 2 + len(ws) * 2 // 32 for a, ws in runs)           # the queue's charge for the records (engine.inc: a record costs 59 + length + length / 32 units)
+        small = (len(u.cells) <= SMALL or cost <= SMALL_COST) and patchbytes <= SMALL_BYTES
         store = fixed if small else msu
         recs = []
         blob = bytearray()

@@ -22,7 +22,7 @@ Main:
 .i16
     lda #$80
     sta SA1_SIE                 ; the SA-1's interrupt to the S-CPU on (SCpuIrq: the paged-cell copy); the same byte each pass
-    wai
+    jsr SCPU_WAIT               ; WAI in WRAM (kernel_boot.s)
     lda f:EngHalt
     beq @running
     jmp HaltScreen

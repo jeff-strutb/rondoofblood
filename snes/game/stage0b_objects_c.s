@@ -204,6 +204,7 @@ RunLeaperByState1171:
     xba
     jmp (zTemp00)
 
+; @disc bytes AnimList_9346 6C:9346 9
 ; @original FallAnimated1171 6C:936F
 ; WHAT IT DOES: Steps the frame list at $9346, lands or breaks (LandOnRowThenDebris117C), adds $20/256 to the Y
 ; speed and moves (Stage 0B's bank-four program).
@@ -214,7 +215,7 @@ FallAnimated1171:
 .i8
     rep #$20
     .a16
-    lda #$9346
+    lda #.loword(AnimList_9346)
     sta <zTemp10
     sep #$20
     .a8
@@ -1375,6 +1376,7 @@ StartKind9CByIndex117E:
 @at0:
     rts
 
+; @disc bytes AnimList_CFF2 71:CFF2 5
 ; @original CrossScreenOnWave117E 71:CF24
 ; WHAT IT DOES: In state 0 starts the object from its record at Y $C0 (OBJ_START_ARG not 0) or the player's Y plus
 ; $0C, and by the player's X and facing either at X $FFF0 facing left with X speed $0110 or at X $0110 with X speed
@@ -1455,9 +1457,9 @@ CrossScreenOnWave117E:
 @at6:
     rts
 @at0:
-    lda #$CF
+    lda #>AnimList_CFF2
     sta <zTemp11
-    lda #$F2
+    lda #<AnimList_CFF2
     sta <zTemp10
     CALL VecStepObjectFrames
     bcc @at7

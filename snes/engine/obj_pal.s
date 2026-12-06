@@ -56,50 +56,62 @@ ObjPalAssign:
     sta <T_P0+2
     rep #$20
 .a16
+    lda f:OV_NDRAW
+    asl a
+    asl a
+    asl a
+    sta <T_PCNT                 ; the list's end offset
     lda #0
-    sta f:OP_I                  ; the entry index
+    sta <T_PO                   ; the entry's offset
 @ue:
-    lda f:OP_I
-    cmp f:OV_NDRAW
+    ldx <T_PO
+    cpx <T_PCNT
     LBCS @nomasks
-    asl a
-    asl a
-    asl a
-    tax
-    lda f:OD_DRAW+DE_ID,x
-    beq @un
-    dec a
-    asl a
-    tay
     lda f:OD_DRAW+DE_FL,x
     xba
     and #$000F
     asl a
-    sta f:OP_P                  ; the palette * 2
-    cpy #(OBJDYN_ID0-1)*2
-    bcc @romcell
-    tya                         ; a dynamic cell (obj2_dyn.s): the mask of the cell it was made from
-    sec
-    sbc #(OBJDYN_ID0-1)*2
+    sta <T_F                    ; the palette * 2
+    lda f:OD_DRAW+DE_ID,x
+    beq @un
+    cmp f:OV_NPIN
+    beq @romcell
+    bcc @romcell                ; a pinned cell: its mask from the cell table
+    cmp #OBJDYN_ID0
+    bcs @dyn
+    tax                         ; a ring cell (in video memory: the pass left out every entry whose cell is not): the mask its load kept by slot
+    lda f:OD_SLOT,x
+    and #$00FF
+    cmp #$00FF
+    beq @un
+    asl a
+    tax
+    lda f:OD_SMASK,x
+    bra @gotmask
+@dyn:
+    sec                         ; a dynamic cell (obj2_dyn.s): the mask of the cell it was made from
+    sbc #OBJDYN_ID0
+    asl a
     tax
     lda f:Obj2DynMask,x
     bra @gotmask
 @romcell:
+    dec a
+    asl a
+    tay
     lda [T_P0],y                ; the global cell id
     GCELL
     ldy #3
     lda [T_P1],y                ; its colour mask
 @gotmask:
-    pha
-    lda f:OP_P
-    tax
-    pla
+    ldx <T_F
     ora f:ObjPalUsed,x
     sta f:ObjPalUsed,x
 @un:
-    lda f:OP_I
-    inc a
-    sta f:OP_I
+    lda <T_PO
+    clc
+    adc #8
+    sta <T_PO
     brl @ue
 @nomasks:
     ; the frame before's assignment is kept to prefer; the new one starts empty

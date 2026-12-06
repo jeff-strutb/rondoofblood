@@ -333,10 +333,7 @@ OverlaySync:
     CALL BgPalSetVideoOverlay
     plx                         ; the sector again: the overlay's header cells (OverlayEffectLists ... ColourLists: effect_slots_census.s) are set from it
     pla
-    CALL SetOverlayEffectCells  ; the overlays of effect_slots_census.s: carry set when it is one of them
-    bcs @cellsdone
-    CALL SetOverlayEffectCellsB ; those of effect_slots_census_b.s; any other sector: the cells are cleared
-@cellsdone:
+    CALL SetOverlayEffectCellsB ; the overlays of effect_slots_census_b.s; any other sector: the cells are cleared
     lda 1,s                     ; the scene: a stage scene's program sets OverlayTileScripts (tile_script.s)
     CALL OverlayTileScriptsCellSet
 @none:

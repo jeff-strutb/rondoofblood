@@ -5,8 +5,8 @@
 .include "state.inc"
 .include "huc.inc"
 
-.export StepStageFrameIdle, StepStageFrame, StageScriptByWave, SetHealthBarAddress, StepStageFrameLong, SetHealthBarAddressLong
-.import AndVramData, BlendStageScoreAddRows, BlendStageScoreRows, BlendStageStockRows, BlendStageTileRows, MapStageBanks, OrVramData, RunStageGaugeFromFrameB, SetVramAddresses, StepStageSequence, VecSoundCommand, VecStartScriptSlotKind4
+.export StepStageFrameIdle, StepStageFrame, StageScriptByWave, StepStageFrameLong
+.import BlendStageScoreAddRows, BlendStageScoreRows, BlendStageStockRows, BlendStageTileRows, MapStageBanks, RunStageGaugeFromFrameB, StepStageSequence, VecSoundCommand, VecStartScriptSlotKind4
 
 .import StepStageFrameTables, StageScriptByWaveScripts
 
@@ -146,45 +146,6 @@ StageScriptByWave:
 @at0:
     rts
 
-; @original SetHealthBarAddress 6B:8C43
-; WHAT IT DOES: Points the VDC's VRAM addresses at the health bar's cell for the health shown
-; (zField99); nothing when none is shown.
-; HOW: $5E minus the health shown gives a cell number; its high nibble times eight plus its low
-; nibble plus $6500 is the address, one 16-bit sum (zTemp00/zTemp01 as the word of the shift); X the low and Y the high byte
-; (N, Z from the high byte as before; C and V of the one add equal the high byte's: both 0); SetVramAddresses does the rest.
-; Eleven stage overlays hold this code, the ones whose VRAM routine is at $937D.
-; Entry: nothing. Exit: A 2, X and Y the address, N 0, Z 0, C and V from the high byte's add;
-; with none shown A 0 and the rest kept.
-SetHealthBarAddress:
-.a8
-.i8
-    lda zField99
-    beq @at0
-    lda #$5E
-    sec
-    sbc zField99
-    tax
-    rep #$20
-    .a16
-    and #$00F0
-    asl a
-    asl a
-    asl a
-    sta <zTemp00
-    txa
-    and #$000F
-    clc
-    adc <zTemp00
-    adc #$6500
-    sep #$20
-    .a8
-    tax
-    xba
-    tay
-    CALL SetVramAddresses
-@at0:
-    rts
-
 ; The nine bytes at 6B:8C19 in the other stage group's overlay (a secret stage's load: scene 5, character 0, scenes $16 and $18).
 ; @disc load scene 5 0 22 24
 ; @disc bytes StepStageFrameLongLimits 6B:8C19 9
@@ -284,36 +245,3 @@ StepStageFrameLong_at9:
 StepStageFrameLong_at10:
     JUMP RunStageGaugeFromFrameB
 
-; @original SetHealthBarAddressLong 09DE:0443 (run at 6B:8C43)
-; WHAT IT DOES: SetHealthBarAddress for the other stage group, whose VRAM routine is at $968F.
-; HOW: The same code, calling SetVramAddressesLong.
-; Entry, exit: as SetHealthBarAddress.
-SetHealthBarAddressLong:
-.a8
-.i8
-    lda zField99
-    beq SetHealthBarAddressLong_at0
-    lda #$5E
-    sec
-    sbc zField99
-    tax
-    rep #$20
-    .a16
-    and #$00F0
-    asl a
-    asl a
-    asl a
-    sta <zTemp00
-    txa
-    and #$000F
-    clc
-    adc <zTemp00
-    adc #$6500
-    sep #$20
-    .a8
-    tax
-    xba
-    tay
-    CALL SetVramAddressesLong
-SetHealthBarAddressLong_at0:
-    rts

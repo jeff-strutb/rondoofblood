@@ -9,9 +9,7 @@
 
 .export TerrainTileRead026F, TerrainTileRead0320
 .export BlendStageTileRows026E, CopyTileBlockToVram10C5, CopyTileBlockToVram12D5, ClearVramRows031F
-.export MaskVramRowsRandom026F, MaskVramRowsRandom031F
-.export SetVramAddresses026F, SetVramAddresses031F, SetVramAddresses152D, SetVramAddresses3CD
-.export SetVramWriteAddress152D, SetVramWriteAddress3CD, StageEntryB3CD
+.export StageEntryB3CD
 .export VramListFromIndex, VramListFromTable0441, VramListFromTable0651, VramListFromTable1231, VramListFromTable1A31, VramListFromTable1B91
 .export VramListFromTable1CF1, VramListFromTable25F7, VramListFromTableA, VramListFromTableB, VramListFromTableC, VramListFromTableD
 .export VramListFromTableE, VramListFromTableF, VramListFromTableG, VramListFromTableH, VramListFromTableI, VramListFromTableJ
@@ -41,21 +39,6 @@ CopyTileBlockToVram12D5:
 ; @original ClearVramRows031F 031F:5FE
 ClearVramRows031F:
     JUMP ClearVramRows
-; @original MaskVramRowsRandom026F 026F:06F (and MaskVramRowsRandom031F 031F:063)
-MaskVramRowsRandom026F:
-MaskVramRowsRandom031F:
-    JUMP MaskVramRowsRandom
-; @original SetVramAddresses026F 026F:33B (and SetVramAddresses031F 031F:61C, SetVramAddresses152D 152F:415, SetVramAddresses3CD 03CF:410)
-SetVramAddresses026F:
-SetVramAddresses031F:
-SetVramAddresses152D:
-SetVramAddresses3CD:
-    JUMP SetVramAddresses
-; @original SetVramWriteAddress152D 152F:41E (and SetVramWriteAddress3CD 03CF:419)
-SetVramWriteAddress152D:
-SetVramWriteAddress3CD:
-    JUMP SetVramWriteAddress12CF
-
 ; @original VramListFromIndex 0111 and the overlays' VramListFromTable* (A..W, 0441, 0651, 1231, 1A31, 1B91, 1CF1, 25F7)
 ; WHAT IT DOES FOR THE GAME: starts the VRAM list the overlay's table names by number A (a number of $80 or more picks the overlay's second table): the graphics
 ; the game loads while it plays (a boss's, an item's, the player's pose cells, a stage's animation frames) or at a section's start.
@@ -93,16 +76,7 @@ VramListFromTableT:
 VramListFromTableU:
 VramListFromTableV:
 VramListFromTableW:
-    pha
-    CALL ScenePicList           ; scenepic_NOTES NEEDS 5: C clear = a scene picture's list, drawn
-    bcs @obj
-    cmp #$00
-    bne @obj                    ; drawn, and the list names sprite patterns too
-    pla
-    rts
-@obj:
-    pla
-    JUMP ObjLoadList
+    JUMP VlRunList              ; vlist_run.s: the scene picture's list, the sprite patterns, the room's build-time program
 
 ; @original StageEntryB3CD 03CD:003 (a jump to $0000, the hardware page, where no code is: the entry of the build that has no routine)
 StageEntryB3CD:

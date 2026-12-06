@@ -13,6 +13,8 @@ ObjGChunks:                                       ; far address of each 4,096-ce
     .byte 0
     .faraddr ObjGCells3
     .byte 0
+    .faraddr ObjGCells4
+    .byte 0
 .global ObjGChunks
 
 ObjConsts:
@@ -40,17 +42,17 @@ ObjStageProfile:                                  ; 64 stage slots x 2 character
     .byte 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255
 .global ObjStageProfile
 ObjSceneProfile:                                  ; by scene number 0-94, $FF = none; then scene $5E after stage $0C
-    .byte 48, 49, 92, 92, 52, 52, 52, 91, 91, 91, 93, 93, 94, 94, 95, 95
-    .byte 52, 52, 61, 52, 52, 62, 52, 52, 63, 52, 52, 64, 52, 52, 65, 52
-    .byte 52, 66, 52, 52, 67, 52, 52, 68, 52, 52, 69, 52, 52, 70, 52, 52
-    .byte 71, 52, 52, 72, 52, 52, 73, 52, 52, 74, 52, 52, 75, 52, 52, 76
-    .byte 52, 52, 77, 52, 52, 78, 52, 52, 79, 52, 52, 80, 52, 52, 81, 52
-    .byte 52, 82, 52, 52, 83, 52, 52, 84, 96, 96, 97, 97, 98, 98, 90, 44
+    .byte 48, 49, 93, 93, 52, 53, 52, 92, 92, 92, 94, 94, 95, 95, 96, 96
+    .byte 53, 53, 62, 53, 53, 63, 53, 53, 64, 53, 53, 65, 53, 53, 66, 53
+    .byte 53, 67, 53, 53, 68, 53, 53, 69, 53, 53, 70, 53, 53, 71, 53, 53
+    .byte 72, 53, 53, 73, 53, 53, 74, 53, 53, 75, 53, 53, 76, 53, 53, 77
+    .byte 53, 53, 78, 53, 53, 79, 53, 53, 80, 53, 53, 81, 53, 53, 82, 53
+    .byte 53, 83, 53, 53, 84, 53, 53, 85, 97, 97, 98, 98, 99, 99, 91, 44
 .global ObjSceneProfile
 ObjOldCardProfile:                                ; the old System Card's title screen and player screen, $FF = none
-    .byte 99, 99
+    .byte 100, 100
 .global ObjOldCardProfile
-ObjProfileCount = 100
+ObjProfileCount = 101
 .global ObjProfileCount
 ObjProfiles:
     .faraddr ObjProfile_0
@@ -153,4 +155,5 @@ ObjProfiles:
     .faraddr ObjProfile_97
     .faraddr ObjProfile_98
     .faraddr ObjProfile_99
+    .faraddr ObjProfile_100
 .global ObjProfiles

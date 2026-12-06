@@ -725,7 +725,6 @@ def main():
     rom, msu = Pool("RoD", 0x8000), Pool("RoM", 0x10000)
     lpool = lists.Pool()
     lstats = collections.Counter()
-    stage_items = {}
     index = []                      # (label, size, lines)
     loads = []
     report = []
@@ -808,9 +807,6 @@ def main():
             for step in range(nsteps):
                 for e in range(nent):
                     cl.append(f"    .faraddr {table[(step, e)]}" if (step, e) in table else "    .faraddr 0")
-            for lines in lists.stage_items(tag, st.lists):
-                index.append((lines[0].rstrip(":"), 1, lines))
-            stage_items[(sid, c)] = tag
             index.append((f"RoIdx_{tag}", 1, [f"RoIdx_{tag}:", f"    .byte {nsteps}", f"    .byte {nent}"] + cl))
             idx_cells[(sid, c)] = tag
             print(f"stage {sid:02X} character {c}: {len(st.rooms)} rooms, {len(st.entries)} entries", flush=True)
@@ -825,11 +821,6 @@ def main():
     for s in slots:
         for c in (0, 1):
             top.append(f"    .faraddr RoIdx_{s:02X}_{c}" if (s, c) in idx_cells else "    .faraddr 0")
-    top.append("ListStageProf:                  ; by (slot, character) as RoomStageIndex: ptr3 sequences, ptr3 handles, ptr3 sprite mask (lists.py)")
-    for s_ in slots:
-        for c2 in (0, 1):
-            t2 = stage_items.get((s_, c2))
-            top += [f"    .faraddr LsSeq_{t2}", f"    .faraddr LsHnd_{t2}", f"    .faraddr LsSpr_{t2}"] if t2 else ["    .faraddr 0, 0, 0"]
     for fn in os.listdir(a.out):
         if fn.startswith("Ls"):
             os.remove(os.path.join(a.out, fn))
@@ -863,7 +854,7 @@ def main():
             for lines in u:
                 f.write("\n".join(lines) + "\n")
     with open(os.path.join(a.out, "top.inc"), "w") as f:
-        f.write(".export RoomStageSlotOf, RoomStageIndex, ListStageProf, LsTileTab\n" + "\n".join(top) + "\n")
+        f.write(".export RoomStageSlotOf, RoomStageIndex, LsTileTab\n" + "\n".join(top) + "\n")
     summ = summarize(loads, rom, msu, total)
     print(summ)
     report.append(f"lists: {len(lpool.units)} units, {ltotal} bytes; " + ", ".join(f"{k} {v}" for k, v in sorted(lstats.items())))

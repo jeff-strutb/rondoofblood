@@ -15,7 +15,23 @@
 ; bg_pal's stage handlers on the stage's build-time colour data (CGRAM entries in the lists), kind 5 the flash below on the stage's K5 runs; kinds 3, 6 and 7 as
 ; the disc's copy (kind 3 has no stage data: no stage play starts it; 6 and 7 save and restore every colour).
 ScriptKindSteps:
-    .addr NEAR_StageEffectList, NEAR_StageEffectFade, NEAR_EffectShade25F7, NEAR_StageEffectColour, StageEffectFlash, NEAR_EffectVceSave25F7, NEAR_EffectVceRestore25F7
+    .addr NEAR_StageEffectList, NEAR_StageEffectFade, StageEffectNone, NEAR_StageEffectColour, StageEffectFlash, StageEffectNone, StageEffectNone
+
+; Kinds 3 (shade), 6 and 7 (save and restore of every colour): no stage play starts them (tools/snes/assets/writers.py: kind 3 is started by nothing, 6 and 7 only by menus), so a slot that
+; names one is given back. The disc's bodies wrote the colour chip by colour number; they are gone with the colour numbers.
+StageEffectNone:
+.a8
+.i8
+ClearScriptSlot:
+    stz a:ScriptSlotKind,x
+    stz a:ScriptSlotScript,x
+    stz a:ScriptSlotField18,x
+    stz a:ScriptSlotField24,x
+    stz a:ScriptSlotTimer,x
+    stz a:ScriptSlotField3C,x
+    stz a:ScriptSlotField48,x
+    stz a:ScriptSlotField54,x
+    rts
 
 ; @original EffectFlash25F7 6C:8560 (the stage overlay's kind 5, the routine the disc's table at 6C:82DB names; snes/game/effect_slots_census.s has its PC Engine form)
 ; WHAT IT DOES: Kind 5, the screen flash: at its first step the colours are saved; each step counts a round, and at round 16 the saved colours come back, the
@@ -38,7 +54,7 @@ StageEffectFlash:
     bcc @at4
     stz <zFadeActive
     CALL StageFlashRestore
-    JUMP ClearEffectSlot25F7
+    jmp ClearScriptSlot
 @at4:
     lda a:ScriptSlotScript,x
     asl a
@@ -93,7 +109,7 @@ RunScriptSlot3Flash:
 .a8
 .i8
     ldx #$03
-    JUMP EffectFlash1A31
+    jmp StageEffectFlash
 
 ; @original RunAllScriptSlots 6C:82B3
 ; WHAT IT DOES: Runs every used script slot from $0B down; with kind 5 in slot 3 only that slot's flash.

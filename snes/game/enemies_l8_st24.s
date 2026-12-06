@@ -50,6 +50,7 @@ NextStateThenStepScrollTable:
     inc OBJ_STATE,x
     JUMP StepVerticalScrollTable
 
+; @disc bytes AnimList_B612 70:B612 5
 ; @original StepListMarksThenSound74AtC8 70:B5E9
 ; WHAT IT DOES: Steps the animation list at $B612 and moves by the speed, starts the scripts at the timer's
 ; marks (StartScriptAtTimerMarks); when the X low byte is $C8 plays sound $74, restarts the animation and goes
@@ -62,7 +63,7 @@ StepListMarksThenSound74AtC8:
     .i8
     rep #$20
     .a16
-    lda #$B612
+    lda #.loword(AnimList_B612)
     sta <zTemp10
     sep #$20
     .a8
@@ -86,6 +87,7 @@ StepListMarksThenSound74AtC8:
 @done:
     rts
 
+; @disc bytes AnimList_B6DA 70:B6DA 13
 ; @original SpinThenCountDownToState 70:B6B1
 ; WHAT IT DOES: Steps the animation list at $B6DA, sets slot 0's OBJ_WORK_E 2 and OBJ_WORK_F 0, spins on the
 ; circle (SpinOnCircle) and counts OBJ_WORK_E down; at zero sets it $40 and OBJ_WORK_I 2 and goes to the next
@@ -95,9 +97,9 @@ StepListMarksThenSound74AtC8:
 SpinThenCountDownToState:
     .a8
     .i8
-    lda #$DA
+    lda #<AnimList_B6DA
     sta <zTemp10
-    lda #$B6
+    lda #>AnimList_B6DA
     sta <zTemp11
     CALL VecStepObjectFrames
     lda #$02
@@ -121,9 +123,9 @@ SpinThenCountDownToState:
 SpinThenCountDownToPhase80:
     .a8
     .i8
-    lda #$DA
+    lda #<AnimList_B6DA
     sta <zTemp10
-    lda #$B6
+    lda #>AnimList_B6DA
     sta <zTemp11
     CALL VecStepObjectFrames
     lda #$02
@@ -146,9 +148,9 @@ SpinThenCountDownToPhase80:
 SpinThenCountPhaseDown:
     .a8
     .i8
-    lda #$DA
+    lda #<AnimList_B6DA
     sta <zTemp10
-    lda #$B6
+    lda #>AnimList_B6DA
     sta <zTemp11
     CALL VecStepObjectFrames
     CALL SpinOnCircle
@@ -171,9 +173,9 @@ SpinThenCountPhaseDown:
 SpinThenCountWordDown:
     .a8
     .i8
-    lda #$DA
+    lda #<AnimList_B6DA
     sta <zTemp10
-    lda #$B6
+    lda #>AnimList_B6DA
     sta <zTemp11
     CALL VecStepObjectFrames
     CALL SpinOnCircle

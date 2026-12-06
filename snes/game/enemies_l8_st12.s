@@ -26,7 +26,6 @@
 .import VecSetVelocityFromAngle, VecScaleByCosine, VecAngleToPoint
 .import StepVerticalScrollTableWorkEs, StepVerticalScrollTableScrollYHiAdds
 .import LoadRecordPlaceByKindFrames, LoadRecordPlaceByKindYLos
-.import LoadRecordThenStepListByKindLists, LoadRecordSinkThenStepListByKindLists
 .import StartRandomScriptWhenFlaggedValues, StartScriptAtTimerMarksLimits, StartScriptAtTimerMarksValues
 
 .segment "CODE"
@@ -224,10 +223,15 @@ LoadRecordThenSinkByF3520:
 ; WHAT IT DOES: In state 0 loads the record and moves the object one screen left; then steps an animation
 ; list picked by OBJ_START_ARG (two bytes an entry) and, from the table's second half when slot $10's state is
 ; below 4 and OBJ_WORK_D is 0.
-; HOW: VecLoadObjectRecord, a decrement (the X word by the slot doubled in Y; Y is set again below), table The list pointer is one 16-bit copy from the table.
-; reads, a tail jump into VecStepObjectFrames. The table's words are the original's list addresses, which the
-; step takes from zTemp10 and zTemp11 as they are.
+; HOW: VecLoadObjectRecord, a decrement (the X word by the slot doubled in Y; Y is set again below), table
+; reads, a tail jump into VecStepObjectFrames. The list pointer is one 16-bit copy from the table, whose words are
+; the native addresses of the lists in this file's bank (the pointer rule: StepObjectFrames is `@db caller`).
 ; Entry: X object, Y kept unless the step sets it. Exit: the step.
+; @disc load stage 0
+; @disc ptrs LoadRecordThenStepListByKindLists 70:B1F5 4
+; @disc bytes LoadRecordThenStepListByKindData 70:B1FD 44
+; @disc ptrs LoadRecordSinkThenStepListByKindLists 70:B250 2
+; @disc bytes LoadRecordSinkThenStepListByKindData 70:B254 18
 LoadRecordThenStepListByKind:
 .a8
 .i8
@@ -304,6 +308,8 @@ LoadRecordSinkThenStepListByKind:
     .a8
     JUMP VecStepObjectFrames
 
+; @disc bytes AnimList_B2FA 70:B2FA 5
+; @disc bytes AnimList_B2FF 70:B2FF 9
 ; @original StateMachineWithSoundAndList 70:B266
 ; WHAT IT DOES: An object of several phases. State 0 loads the record. State 1 waits on the state of slot $10
 ; (3 or 6): it steps the animation list at $B2FA or $B2FF, plays sound $72 when the scroll byte ScrollXLo+1 is
@@ -360,7 +366,7 @@ StateMachineWithSoundAndList:
 @step_a:
     rep #$20
     .a16
-    lda #$B2FA
+    lda #.loword(AnimList_B2FA)
     sta <zTemp10
     sep #$20
     .a8
@@ -374,7 +380,7 @@ StateMachineWithSoundAndList:
 @step_b:
     rep #$20
     .a16
-    lda #$B2FF
+    lda #.loword(AnimList_B2FF)
     sta <zTemp10
     sep #$20
     .a8
@@ -765,6 +771,7 @@ StartScriptAtTimerMarks:
     dec OBJ_WORK_E,x
     rts
 
+; @disc bytes AnimList_B6A4 70:B6A4 13
 ; @original SpinOutThenLeave 70:B652
 ; WHAT IT DOES: Moves the object on a circle of radius $0200 by OBJ_WORK_G (turning on 4 a frame) while it
 ; steps the animation list at $B6A4; when the list ends it starts the next phase: slot $10's state up,
@@ -790,7 +797,7 @@ SpinOutThenLeave:
     sta OBJ_WORK_G,x
     rep #$20
     .a16
-    lda #$B6A4
+    lda #.loword(AnimList_B6A4)
     sta <zTemp10
     sep #$20
     .a8
@@ -857,6 +864,7 @@ SpinOnCircle:
 @done:
     rts
 
+; @disc bytes AnimList_B79A 70:B79A 45
 ; @original StepListThenBurstAtFrame18 70:B761
 ; WHAT IT DOES: Steps the animation list at $B79A. When the graphic changes and the frame is $18, plays sound
 ; $42, clears slot $50 and starts an object of type $29 there at the object's place. When the list ends it sets
@@ -868,7 +876,7 @@ StepListThenBurstAtFrame18:
 .i8
     rep #$20
     .a16
-    lda #$B79A
+    lda #.loword(AnimList_B79A)
     sta <zTemp10
     sep #$20
     .a8
@@ -896,6 +904,7 @@ StepListThenBurstAtFrame18:
     inc OBJ_STATE,x
     rts
 
+; @disc bytes AnimList_B6DA 70:B6DA 13
 ; @original HomeOnPointThenRingAndSound 70:B7F5
 ; WHAT IT DOES: Steps the animation list at $B6DA while it flies toward the point X $00E0, Y $0030 on a circle
 ; of radius $0100; once on it (within 3) plays sound $73, sets OBJ_WORK_I 4 and OBJ_WORK_E $B0, starts list $83
@@ -910,7 +919,7 @@ HomeOnPointThenRingAndSound:
 .i8
     rep #$20
     .a16
-    lda #$B6DA
+    lda #.loword(AnimList_B6DA)
     sta <zTemp10
     sep #$20
     .a8

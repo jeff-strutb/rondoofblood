@@ -21,10 +21,10 @@
 .export StageClearedClearBit3CD, StageClearedWalkOff3CD, StageClearedEnding3CD, StageCenterPlayer3CD, StageDeathByStep3CD, StageDeathLeapStart3CD
 .export StageDeathFall3CD, StagePauseCdThenStock3CD, EnterStageState3CD, StageSubModeOpening3CD, StageLoadRowMap3CD, StageRouteSetUpA3CD
 .export StageRouteSetUpB3CD, StageResetScroll3CD, StageLoadScreen3CD, StageOverlayFrame3CD, StageLevelStart3CD, DoorHandler3CD
-.export DoorHandlerB3CD, StageHudStart3CD, StageHudStep3CD, StageHudSound3CD, StageHealthBarAddress3CD, StageBossBarReset3CD
-.export StageBossBar3CD, StageBossBarStep3CD, StageBossBarAddress3CD, StageBossBarFlash3CD, StageBarErase3CD, StagePausedSelect3CD
-.export StagePausedFrame3CD, StageOpeningStart3CD, StageOpeningStep3CD, StageOpeningFade3CD, StageOpeningCopyRow3CD, StageFadeRowNext3CD
-.export StageFadeRowSelf3CD, StageDrawStock3CD, StageDrawScoreAdd3CD, StageDrawScore3CD, StageDrawNumber3CD, StageUnpackList3CD
+.export DoorHandlerB3CD, StageHudStart3CD, StageHudStep3CD, StageHudSound3CD, StageBossBarReset3CD
+.export StageBossBar3CD, StageBossBarStep3CD, StageBossBarFlash3CD, StageBarErase3CD, StagePausedSelect3CD
+.export StagePausedFrame3CD, StageOpeningStart3CD, StageOpeningStep3CD, StageOpeningFade3CD
+.export StageDrawStock3CD, StageDrawScoreAdd3CD, StageDrawScore3CD, StageDrawNumber3CD, StageUnpackList3CD
 .export StageSubModeTally3CD, TallyStart3CD, TallyBoard3CD, TallyDigits3CD, TallyReveal3CD, TallyCell3CD
 .export TallyPause3CD, TallyCount3CD, TallyWaitPress3CD, TallyStockBonus3CD, TallyEnd3CD, TallyHealth3CD
 .export TallyHearts3CD, TallyDigitCell3CD, StageDrawPiece3CD, StageMapDebug3CD, StageMapDebugPage3CD, StageObjectHits3CD
@@ -2132,10 +2132,8 @@ StageHudStep3CD_at0:
     cmp <zField99
     beq StageHudStep3CD_at2
     bcs StageHudStep3CD_at8
-    jsr StageHealthBarAddress3CD
-    ldx #$FF
-    ldy #$F0
-    CALL AndVramData
+    lda <zField99                    ; the health bar's level, cleared in its sprite cell (SprHealthClear, snes/native/sprites.s)
+    CALL SprHealthClear
     dec <zField99
     bra StageHudStep3CD_at3
 StageHudStep3CD_at8:
@@ -2146,10 +2144,8 @@ StageHudStep3CD_at8:
     SMB_KEEP 6, <zField8E
 StageHudStep3CD_at4:
     inc <zField99
-    jsr StageHealthBarAddress3CD
-    ldx #$00
-    ldy #$0F
-    CALL OrVramData
+    lda <zField99                    ; the health bar's level, lit in its sprite cell (SprHealthSet, snes/native/sprites.s)
+    CALL SprHealthSet
     bra StageHudStep3CD_at5
 StageHudStep3CD_at2:
     SMB_KEEP 5, <zField8E
@@ -2195,42 +2191,6 @@ StageHudSound3CD:
     ldx #$01
     JUMP VecStartScriptSlotKind4
 
-; @original StageHealthBarAddress3CD 6B:8B39
-; WHAT IT DOES: Points the VDC at the health bar's piece for the shown health zField99, as StageHealthBarAddress152D.
-; HOW: A subtract, nibbles and shifts into zTemp00-01, an add; SetVramAddresses3CD with the address in X and Y. 16-bit runs (rep #$20 / sep #$20): zTemp00.
-; Entry: nothing. Exit, zField99 0: A 0, N and Z from it. Else: as SetVramAddresses3CD. Clobbers zTemp00-01.
-StageHealthBarAddress3CD:
-    .a8
-    .i8
-    lda <zField99
-    beq StageHealthBarAddress3CD_at0
-    lda #$5E
-    sec
-    sbc <zField99
-    rep #$20
-    .a16
-    and #$00FF
-    pha
-    and #$00F0
-    asl a
-    asl a
-    asl a
-    sta <zTemp00                ; the high nibble * 8, a word (the original's ASL and ROL of the pair)
-    pla
-    and #$000F
-    clc
-    adc <zTemp00
-    clc
-    adc #$6500                  ; the VRAM address in one 16-bit sum
-    sep #$20
-    .a8
-    tax
-    xba
-    tay
-    CALL SetVramAddresses3CD
-StageHealthBarAddress3CD_at0:
-    rts
-
 ; @original StageBossBarReset3CD 6B:8B62
 ; WHAT IT DOES: The boss's bar drawn anew (StageDrawPiece3CD 2) and its length at $2745 cleared; then runs on into
 ; StageBossBar3CD. Reached from StageBossBar3CD while the boss's frame at $2A9D is 0.
@@ -2275,10 +2235,8 @@ StageBossBarStep3CD_at0:
     cmp BossBarLength
     beq StageBossBarStep3CD_at2
     bcs StageBossBarStep3CD_at3
-    jsr StageBossBarAddress3CD
-    ldx #$0F
-    ldy #$FF
-    CALL AndVramData
+    lda BossBarLength                    ; the boss gauge's level, cleared in its sprite cell (SprGaugeClear, snes/native/sprites.s)
+    CALL SprGaugeClear
     dec BossBarLength
     rts
 StageBossBarStep3CD_at1:
@@ -2293,62 +2251,11 @@ StageBossBarStep3CD_at1:
     rts
 StageBossBarStep3CD_at3:
     inc BossBarLength
-    jsr StageBossBarAddress3CD
-    ldx #$F0
-    ldy #$00
-    CALL OrVramData
+    lda BossBarLength                    ; the boss gauge's level, lit in its sprite cell (SprGaugeSet, snes/native/sprites.s)
+    CALL SprGaugeSet
 StageBossBarStep3CD_at2:
     rts
 
-; @original StageBossBarAddress3CD 6B:8BBA
-; WHAT IT DOES: Points the VDC at the boss's bar's piece for the length at $2745, as StageBossBarAddress152D, from
-; $7D40.
-; HOW: The page in zTemp08-09; a subtract, nibbles and shifts into zTemp00-01, adds; SetVramAddresses3CD. 16-bit runs (rep #$20 / sep #$20): zTemp08, zTemp00.
-; Entry: nothing. Exit, length 0: A 0, N and Z from it. Else: as SetVramAddresses3CD. Clobbers zTemp00-01, zTemp08-09.
-StageBossBarAddress3CD:
-    .a8
-    .i8
-    lda BossBarLength
-    beq StageBossBarStep3CD_at2
-    rep #$20
-    .a16
-    stz <zTemp08
-    sep #$20
-    .a8
-    cmp #$3F
-    bcc StageBossBarAddress3CD_at0
-    lda #$C0
-    sta <zTemp08
-    inc <zTemp09
-StageBossBarAddress3CD_at0:
-    lda #$5E
-    sec
-    sbc BossBarLength
-    rep #$20
-    .a16
-    and #$00FF
-    pha
-    and #$00F0
-    asl a
-    asl a
-    asl a
-    sta <zTemp00                ; the high nibble * 8, a word
-    pla
-    and #$000F
-    clc
-    adc #$0040
-    clc
-    adc <zTemp00
-    clc
-    adc #$7D00
-    clc
-    adc <zTemp08                ; plus the bar's place (zTemp08-09): the VRAM address in one 16-bit sum
-    sep #$20
-    .a8
-    tax
-    xba
-    tay
-    CALL SetVramAddresses3CD
 StageBossBarAddress3CD_at1:
     rts
 
@@ -2364,12 +2271,8 @@ StageBossBarFlash3CD:
     and #$01
     sta <zTemp01
 StageBossBarFlash3CD_at0:
-    lda <zTemp01
-    asl a
-    tax
-    ldy StageBossBarPieces3CD+1,x
-    lda StageBossBarPieces3CD,x
-    tax
+    ldx <zTemp01
+    lda f:SprFlashSlot,x                        ; the piece's sprite slot (entry zTemp01)
     jsr StageBarErase3CD
     inc <zTemp01
     inc <zTemp01
@@ -2393,16 +2296,16 @@ StageBossBarFlash3CD_at1:
     rts
 
 ; @original StageBarErase3CD 6B:8C5A
-; WHAT IT DOES: Blanks a bar's piece in VRAM at the address in X and Y, in 64 words: each word ANDed (AndVramData,
-; through its C) with a mask of the kernel's random piece at $4051, zRandom2, zRandom1 and the flash step's row of
-; the table at $8C13, X kept on the stack.
-; HOW: SetVramAddresses3CD; a loop down X.
-; Entry: X, Y the VRAM address. Exit: X 0, N and Z from it; A the word's high byte, Y the mask.
+; WHAT IT DOES: Blanks one of the boss bar's cells (its sprite slot) of $40 words with random bits: each word ANDed with a mask of the kernel's random piece at $4051, zRandom2,
+; zRandom1 and the row of the table at $8C13 the flash step (OBJ_WORK_C+69) picks, the same mask for both bytes (as BossFlashMaskCell does for the other program's step).
+; HOW: the cell is named by its sprite slot (SprFlashSlot: the flash table's entry; the eight pieces of StageBossBarPieces3CD are the cells $7E00-$7FC0 in the same order),
+; each word applied by SprAndWord. No video address.
+; Entry: A the slot. Exit: X $40, Z set; A, Y, C and V as the last SprAndWord left them.
 StageBarErase3CD:
     .a8
     .i8
-    CALL SetVramAddresses3CD
-    ldx #$40
+    pha
+    ldx #$00
 StageBarErase3CD_at0:
     lda OBJ_WORK_C+69
     and #$07
@@ -2411,13 +2314,13 @@ StageBarErase3CD_at0:
     ora <zRandom2
     ora <zRandom1
     ora StageBarEraseMasks3CD,y
-    phx
-    tax
-    tay
-    CALL AndVramData
-    plx
-    dex
+    sta <zTemp00
+    lda $01,s
+    CALL SprAndWord
+    inx
+    cpx #$40
     bne StageBarErase3CD_at0
+    pla
     rts
 
 ; @original StagePausedSelect3CD 6B:8D5D
@@ -2671,125 +2574,25 @@ StageOpeningFade3CD_at0:
     lsr a
     lsr a
     and #$0C
-    tax
-    rep #$20
-    .a16
-    lda StageOpeningFadeGroups3CD,x
-    sta <zTemp10
-    sep #$20
-    .a8
-    lda StageOpeningFadeGroups3CD+2,x
-    sta <zTemp12
-    lda StageOpeningFadeGroups3CD+3,x
-    sta <zProduct0
-StageOpeningFade3CD_at3:
+    lsr a
+    lsr a
+    tax                             ; the row r (0-3) of the fade table
+    lda f:SprFadeCols,x
+    sta <zTemp12                    ; the row's columns
+    txa
+    asl a
+    asl a
+    asl a
+    sta <zTemp10                    ; r * 8: the index of its first slot in SprFadeSlotsRC
+@column:
     CALL VecNextRandom
-    jsr StageOpeningCopyRow3CD
-    lda <zTemp10
-    clc
-    adc <zProduct0
-    sta <zTemp10
-    bcc StageOpeningFade3CD_at2
-    inc <zTemp11
-StageOpeningFade3CD_at2:
+    ldx <zTemp10
+    lda f:SprFadeSlotsRC,x          ; the column's sprite cell (snes/native/sprites.s tables), as stage_ending.s
+    ldx <SpritesLeft
+    CALL SprFadeCell
+    inc <zTemp10
     dec <zTemp12
-    bne StageOpeningFade3CD_at3
-    rts
-
-; @original StageOpeningCopyRow3CD 6B:8F52
-; WHAT IT DOES: Fades one row of the screen in VRAM, as StageOpeningCopyRow152D, the passes over the buffer at $3980 by
-; StageFadeRowNext3CD and StageFadeRowSelf3CD; then runs on into the write back (StageOpeningWriteRow152D, whose bytes
-; are at $8FA1).
-; HOW: SetVramAddresses3CD; loops of the VDC's data port and of the buffer. The read of 64 VRAM words into the buffer is StageRowRead3CD, hardware; the write back (the 152D copy's StageOpeningWriteRow152D bytes it runs on into) is a JUMP to it.
-; Entry: zTemp10-11 the row's address, zMultiplierHi the level. Exit: as StageOpeningWriteRow152D. Clobbers zTemp00.
-StageOpeningCopyRow3CD:
-    .a8
-    .i8
-    CALL StageRowRead3CD
-    ldy <SpritesLeft
-    cpy #$10
-    bcc StageOpeningCopyRow3CD_at0
-    CLEAR_ORIG_3980_128                 ; the 128 bytes at the original's $3980 (OBJ_HITBOX_DX+80 there), by its addresses
-    JUMP StageOpeningWriteRow152D
-StageOpeningCopyRow3CD_at0:
-    dey
-    beq StageOpeningCopyRow3CD_at2
-    CLX_KEEP
-StageOpeningCopyRow3CD_at3:
-    lda <zRandom2
-    sec
-    ror a
-    ora <zRandom2
-    sta <zTemp00
-    jsr StageFadeRowNext3CD
-    inx
-    inx
-    dey
-    bne StageOpeningCopyRow3CD_at3
-StageOpeningCopyRow3CD_at2:
-    ldy <SpritesLeft
-    CLX_KEEP
-StageOpeningCopyRow3CD_at4:
-    lda <zRandom2
-    ora <zRandom3
-    sta <zTemp00
-    jsr StageFadeRowSelf3CD
-    inx
-    inx
-    dey
-    bne StageOpeningCopyRow3CD_at4
-    JUMP StageOpeningWriteRow152D
-
-; @original StageFadeRowNext3CD 6B:8FB4
-; WHAT IT DOES: One word of the row's fade: its eight bytes (the four planes' pairs, offsets from $8FEA) at $3980 + X
-; each the next word's byte ANDed with the mask in zTemp00.
-; HOW: X in zTemp08; X and Y kept on the stack; a loop down X.
-; Entry: X the word's offset, zTemp00 the mask. Exit: X and Y kept, N and Z from X; A the last byte written; C and V
-; from the last add.
-StageFadeRowNext3CD:
-    .a8
-    .i8
-    stx <zTemp08
-    phx
-    phy
-    ldx #$07
-StageFadeRowNext3CD_at0:
-    lda StageFadeRowOffsets3CD,x
-    clc
-    adc <zTemp08
-    tay
-    lda OBJ_HITBOX_DX+82,y
-    and <zTemp00
-    sta OBJ_HITBOX_DX+80,y
-    dex
-    bpl StageFadeRowNext3CD_at0
-    ply
-    plx
-    rts
-
-; @original StageFadeRowSelf3CD 6B:8FCF
-; WHAT IT DOES: One word of the row's fade: its eight bytes ANDed in place with the mask in zTemp00.
-; HOW: X in zTemp08; X and Y kept on the stack; a loop down X.
-; Entry: X the word's offset, zTemp00 the mask. Exit: as StageFadeRowNext3CD.
-StageFadeRowSelf3CD:
-    .a8
-    .i8
-    stx <zTemp08
-    phx
-    phy
-    ldx #$07
-StageFadeRowSelf3CD_at0:
-    lda StageFadeRowOffsets3CD,x
-    clc
-    adc <zTemp08
-    tay
-    lda OBJ_HITBOX_DX+80,y
-    and <zTemp00
-    sta OBJ_HITBOX_DX+80,y
-    dex
-    bpl StageFadeRowSelf3CD_at0
-    ply
-    plx
+    bne @column
     rts
 
 ; @original StageDrawStock3CD 6B:8FF2
@@ -3001,16 +2804,13 @@ TallyBoard3CD:
     lda #$18
     sta OBJ_FRAME+51
 TallyBoard3CD_at0:
-    ldx #$00
-    ldy #$50
+    ldx #0                                     ; the board's first cell to clear
     lda #$0E
     CALL StageClearWords3CD
-    ldx #$00
-    ldy #$54
+    ldx #14                                     ; the board's first cell to clear
     lda #$0C
     CALL StageClearWords3CD
-    ldx #$80
-    ldy #$5D
+    ldx #26                                     ; the board's first cell to clear
     lda #$0A
     CALL StageClearWords3CD
     CLX_KEEP
@@ -3094,58 +2894,7 @@ TallyReveal3CD_at0:
     bcc TallyReveal3CD_at2
     stz OBJ_HITBOX_DX+80,x
 TallyReveal3CD_at2:
-    txa
-    and #$3F
-    cmp #$0A
-    bcs TallyCell3CD
-    rep #$20
-    .a16
-    and #$00FF
-    asl a                       ; zTemp08-09 := the cell's value * 64 (the original's LSR and ROR of the pair, as a word)
-    asl a
-    asl a
-    asl a
-    asl a
-    asl a
-    sta <zTemp08
-    sep #$20
-    .a8
-    lda <zTemp00
-    lsr a
-    lsr a
-    and #$30
-    clc
-    adc #$80
-    rep #$20
-    .a16
-    and #$00FF
-    clc
-    adc <zTemp08
-    clc
-    adc #$5D00                  ; the VRAM address in one 16-bit sum
-    sep #$20
-    .a8
-    tax
-    xba
-    tay
-    lda <zTemp00
-    dec a
-    and #$3F
-    rep #$20
-    .a16
-    and #$00FF
-    asl a                       ; zTemp08-09 := the value * 32 (the original's three LSR and ROR of the pair, as a word)
-    asl a
-    asl a
-    asl a
-    asl a
-    sta <zTemp08
-    clc
-    adc #$C034
-    sta <zTemp10                ; zTemp10-11 := $C034 plus it
-    sep #$20
-    .a8
-    JUMP TallyRevealWrite3CD
+    JUMP TallyRevealDraw12CF                  ; the video half, tally_draw.s: draws the cell X (its byte before the step in zTemp00)
 
 ; @original TallyCell3CD 6B:922A
 ; WHAT IT DOES: Draws one of the board's cells past the first ten columns: A the cell's index, zTemp00 its value
@@ -3159,61 +2908,7 @@ TallyReveal3CD_at2:
 TallyCell3CD:
     .a8
     .i8
-    sec
-    sbc #$0A
-    tax
-    sta <zTemp01
-    lsr a
-    and #$1C
-    BBR_KEEP 2, <zTemp01, TallyCell3CD_at0
-    ora #$20
-TallyCell3CD_at0:
-    sta <zTemp02
-    lda <zTemp01
-    and #$03
-    ora <zTemp02
-    sta <zTemp01
-    stz <zTemp08
-    lsr a
-    lsr <zTemp08
-    lsr a
-    ror <zTemp08
-    lsr a
-    ror <zTemp08
-    sta <zTemp09
-    lda <zTemp00
-    lsr a
-    lsr a
-    and #$30
-    clc
-    adc #$08
-    clc
-    adc <zTemp08
-    tax
-    lda #$50
-    adc <zTemp09
-    tay
-    lda <zTemp00
-    dec a
-    and #$3F
-    stz <zTemp09
-    asl a
-    rol <zTemp09
-    asl a
-    rol <zTemp09
-    asl a
-    rol <zTemp09
-    sta <zTemp08
-    rep #$20
-    .a16
-    lda #$BF54
-    clc
-    adc <zTemp08                ; zTemp08-09 plus $BF54, one 16-bit add
-    sta <zTemp10
-    sep #$20
-    .a8
-    CALL SetVramAddresses3CD
-    JUMP TallyCellWrite3CD
+    JUMP TallyCell12CF                        ; tally_draw.s: the board cell's bytes in the sprite cell
 TallyCell3CD_at3:
     rts
 
@@ -3358,8 +3053,7 @@ TallyHealth3CD:
     ldx #$11
     bra TallyDigitCell3CD
 TallyHealth3CD_at0:
-    ldx #$40
-    ldy #$54
+    ldx #15                                     ; the board's first cell to clear
     lda #$01
     JUMP StageClearWords3CD
 
@@ -3382,8 +3076,7 @@ TallyHearts3CD:
     ldx #$21
     bra TallyDigitCell3CD
 TallyHearts3CD_at0:
-    ldx #$40
-    ldy #$55
+    ldx #19                                     ; the board's first cell to clear
     lda #$01
     JUMP StageClearWords3CD
 
@@ -3480,7 +3173,7 @@ StageMapDebugPage3CD:
 StageMapDebugPage3CD_at2:
     lda (<zTemp00),y
     beq StageMapDebugPage3CD_at0
-    CALL StageMarkCell3CD
+                                                ; (the cell's mark, a developer's dump of the collision page onto the screen, is not drawn: no routine does it)
 StageMapDebugPage3CD_at0:
     iny
     bne StageMapDebugPage3CD_at2
@@ -4514,61 +4207,7 @@ TallyDigits031F_at1:
 TallyCell031F:
     .a8
     .i8
-    sec
-    sbc #$0A
-    tax
-    sta <zTemp01
-    lsr a
-    and #$1C
-    BBR_KEEP 2, <zTemp01, TallyCell031F_at0
-    ora #$20
-TallyCell031F_at0:
-    sta <zTemp02
-    lda <zTemp01
-    and #$03
-    ora <zTemp02
-    sta <zTemp01
-    stz <zTemp08
-    lsr a
-    lsr <zTemp08
-    lsr a
-    ror <zTemp08
-    lsr a
-    ror <zTemp08
-    sta <zTemp09
-    lda <zTemp00
-    lsr a
-    lsr a
-    and #$30
-    clc
-    adc #$08
-    clc
-    adc <zTemp08
-    tax
-    lda #$50
-    adc <zTemp09
-    tay
-    lda <zTemp00
-    dec a
-    and #$3F
-    stz <zTemp09
-    asl a
-    rol <zTemp09
-    asl a
-    rol <zTemp09
-    asl a
-    rol <zTemp09
-    sta <zTemp08
-    rep #$20
-    .a16
-    lda #$BF54
-    clc
-    adc <zTemp08                ; zTemp08-09 plus $BF54, one 16-bit add
-    sta <zTemp10
-    sep #$20
-    .a8
-    CALL SetVramAddresses031F
-    JUMP TallyCellWrite031F
+    JUMP TallyCell12CF                        ; tally_draw.s: the board cell's bytes in the sprite cell
 TallyCell031F_at3:
     rts
 
@@ -4694,60 +4333,7 @@ TallyReveal031F_at0:
     bcc TallyReveal031F_at2
     stz StageMaskBuffer,x
 TallyReveal031F_at2:
-    txa
-    and #$3F
-    cmp #$0A
-    bcc :+
-    jmp TallyCell031F
-:
-    rep #$20
-    .a16
-    and #$00FF
-    asl a                       ; zTemp08-09 := the cell's value * 64 (the original's LSR and ROR of the pair, as a word)
-    asl a
-    asl a
-    asl a
-    asl a
-    asl a
-    sta <zTemp08
-    sep #$20
-    .a8
-    lda <zTemp00
-    lsr a
-    lsr a
-    and #$30
-    clc
-    adc #$80
-    rep #$20
-    .a16
-    and #$00FF
-    clc
-    adc <zTemp08
-    clc
-    adc #$5D00                  ; the VRAM address in one 16-bit sum
-    sep #$20
-    .a8
-    tax
-    xba
-    tay
-    lda <zTemp00
-    dec a
-    and #$3F
-    rep #$20
-    .a16
-    and #$00FF
-    asl a                       ; zTemp08-09 := the value * 32 (the original's three LSR and ROR of the pair, as a word)
-    asl a
-    asl a
-    asl a
-    asl a
-    sta <zTemp08
-    clc
-    adc #$C034
-    sta <zTemp10                ; zTemp10-11 := $C034 plus it
-    sep #$20
-    .a8
-    JUMP TallyRevealWrite031F
+    JUMP TallyRevealDraw12CF                  ; the video half, tally_draw.s: draws the cell X (its byte before the step in zTemp00)
 
 ; @original TallyWaitPress031F 6B:9500
 ; WHAT IT DOES: After its wait, bit 1 of zPaused set and the paused step run until it clears that bit; then a wait of $20 and the next step.
@@ -4978,10 +4564,6 @@ StageItemFrames3CD:
 StageItemGlowColours3CD:
     .byte $13,$14,$15,$16,$17,$16,$15,$14
 
-; the boss's bar's VRAM addresses, a word each (6B:8C03)
-StageBossBarPieces3CD:
-    .byte $00,$7E,$40,$7E,$80,$7E,$C0,$7E,$00,$7F,$40,$7F,$80,$7F,$C0,$7F
-
 ; the bar erase's mask row by the flash step (6B:8C13)
 StageBarEraseMasks3CD:
     .byte $7E,$18,$00,$00,$7E,$3C,$00,$00
@@ -5004,14 +4586,6 @@ StageOpeningSpeeds3CD:
 ; the opening's objects' count by step (6B:8EF0)
 StageOpeningCounts3CD:
     .byte $00,$10,$10,$10,$10,$20,$3F
-
-; the opening fade's row groups, four bytes a group: VRAM address, rows, step (6B:8EF7)
-StageOpeningFadeGroups3CD:
-    .byte $00,$6C,$05,$40,$40,$6D,$01,$40,$80,$6D,$05,$80,$C0,$6D,$05,$80
-
-; the row fade's eight byte offsets, the four planes' pairs (6B:8FEA)
-StageFadeRowOffsets3CD:
-    .byte $00,$01,$20,$21,$40,$41,$60,$61
 
 ; the tally's eight step handlers by zField80 (6B:910D)
 TallySteps3CD:

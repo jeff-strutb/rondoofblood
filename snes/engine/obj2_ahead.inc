@@ -106,6 +106,10 @@ Obj2AheadCell:
     rep #$20
 .a16
     bcs @stop
+    lda f:OV_ASTATE
+    beq @owed
+    jsr ObjAheadStamp           ; the load-ahead's owed stamps first, so the allocation passes over the near objects' cells as it would have
+@owed:
     lda f:OV_D4
     jsr ObjCellAlloc
     bcs @stop
@@ -155,6 +159,18 @@ Obj2Reloads:
 @d:
     lda f:OV_D0
     tax
+    lsr a
+    bcs @one                    ; an odd cell: its byte alone
+    lda f:Obj2DynDirty,x        ; an even cell: its byte and the next one's at once
+    bne @one
+    txa                         ; neither changed: both passed over
+    inc a
+    inc a
+    sta f:OV_D0
+    cmp #OBJDYN_N
+    bcc @d
+    rts
+@one:
     sep #$20
 .a8
     lda f:Obj2DynDirty,x

@@ -1,5 +1,19 @@
 # Native colours: the stage CGRAM layout, the colour data and the routines
 
+# Update 2026-12-05 (supersedes sections 1, 2 and 4 where they differ; the contract with rooms, sprites and scenes is docs/INTERFACE_colours.md)
+
+- Layout unit: the whole stage (`S`) when its union of background entries leaves the stage's sprite reserve, else one unit per distinct room set (stages 02 04 07 0E).
+  `tools/snes/native/colours_alloc.py` holds the rule (`plan`, `allocate`, `room_entry_sets`, `rneed`); `colours.py` makes one set of lists per unit; `layout.json` lists the units
+  with their original -> CGRAM maps and the rooms (step, entry) each serves.
+- Files: `stage_SS_C.inc` (file 0: `ColSSC_Units` 16 bytes a unit = ptr3 K1Low, K1High, K2High, K4, K5, pad; `ColSSC_UnitOf` = byte steps, byte entries, a unit byte per
+  room load) and `stage_SS_C_N.inc` for further banks (a file is at most 30,000 bytes: the tables hold 16-bit addresses); stubs `snes/engine/native_col_SS_C[_N].s`.
+  Tables are shared when equal (`Emit.table`). `ColStageTab` (16 bytes a (slot, character)): ptr3 `_Units`, ptr3 `_UnitOf`, 10 pad.
+- Run time: `StSelect` takes the stage's unit table, `StRoomSync` (every colour effect enters through `StEnter`) compares the game's room (zField82, zField83) with the one the
+  unit was chosen for and calls `ColourRoomEnter`, which copies the room's unit record into `BgPalStData`; the handlers read K1/K2/K4/K5 from there as before.
+- `COLOURS_STAGE_UNIT=1` makes one unit per stage whatever its size (the layout rooms.py's `stage_cgram` gives): an integration aid until rooms.py adopts `colours_alloc.plan`.
+- Checks: `colours_probe.py` (one list in the built ROM on bsnes, a CGRAM entry per frame) and `colours_check.py` (a kind 1 list compared with the disc's loads through the room's unit).
+
+
 Written 2026-12-03. Generator: `tools/snes/native/colours.py` (output `build/snes/native/colours/`). Routines: `snes/native/colours.s` (not under snes/engine: the game build does not pick it up).
 Inputs read, not changed: NATIVE_PLAN.md, bg_pal.md, measure_colours.md, peer_findings.md, MODE3_NOTES.txt 1-3, tools/snes/assets/{writers,palettes,room,disc}.py, tools/snes/engine/bg_load_build.py, tools/snes/logic/colourconv.py.
 

@@ -494,16 +494,13 @@ TallyBoard12CF:
     lda #$18
     sta OBJ_FRAME+83
 TallyBoard12CF_at0:
-    ldx #$00
-    ldy #$50
+    ldx #0                                     ; the board's first cell to clear
     lda #$0E
     CALL ClearVramBlocks12CF
-    ldx #$00
-    ldy #$54
+    ldx #14                                     ; the board's first cell to clear
     lda #$0C
     CALL ClearVramBlocks12CF
-    ldx #$80
-    ldy #$5D
+    ldx #26                                     ; the board's first cell to clear
     lda #$0A
     CALL ClearVramBlocks12CF
     ldx #$00
@@ -757,8 +754,7 @@ TallyHealth12CF:
     ldx #$11
     bra TallyDigitCell12CF
 TallyHealth12CF_at0:
-    ldx #$40
-    ldy #$54
+    ldx #15                                     ; the board's first cell to clear
     lda #$01
     JUMP ClearVramBlocks12CF
 
@@ -781,8 +777,7 @@ TallyHearts12CF:
     ldx #$21
     bra TallyDigitCell12CF
 TallyHearts12CF_at0:
-    ldx #$40
-    ldy #$55
+    ldx #19                                     ; the board's first cell to clear
     lda #$01
     JUMP ClearVramBlocks12CF
 

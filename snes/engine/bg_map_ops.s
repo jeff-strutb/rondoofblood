@@ -12,13 +12,12 @@
 .include "bg_map.inc"
 .ifndef ENG
 .include "engine.inc"           ; MODE3
+.if MODE3
+.import SprHv
+.endif
 .endif
 
 .export BlendStageTileRows
-.export TallyHealth152D, TallyHearts152D
-.export FillMarkedTileVdc026F, StageMarkCell3CD, StageDigitAddress3CD
-.export SelectVdcControl, SelectVramData, SelectVramReadAddress, SelectVramWriteAddress
-.export CopyWordsToVdc
 
 .segment "CODE"
 .a8
@@ -62,12 +61,18 @@ BlendStageTileRows:
     asl a
     rol <zTemp03
     sta <zTemp02
-    tyx                         ; the byte
-    lda <zTemp04                ; the step: even, both parts into its word; odd, part A into its word's high byte, B into the next step's low byte
-    CALL SprHudRow              ; (X, Y kept)
+    tya
+    asl a
+    tax                         ; the byte's two parts in SprHv
+    lda <zTemp02
+    sta f:SprHv,x
+    lda <zTemp03
+    sta f:SprHv+1,x
     iny
     cpy #$05
     bne @b
+    lda <zTemp04                ; the step: even, both parts into its word; odd, part A into its word's high byte, B into the next step's low byte
+    CALL SprHudStep             ; the five bytes, in SprHudRow's order (X, Y kept)
     lda <zTemp04
     lsr a
     bcc @out
@@ -124,44 +129,3 @@ BlendStageTileRows:
     sec
     rts
 .endif
-
-; ---- the dead overlay copies' tally and debug names (tally_NOTES.txt): the glyphs, the board's cells and the death's bit rows are tally_draw.s, tally_banner.s, tally_bits.s ----
-TallyHealth152D:
-TallyHearts152D:
-FillMarkedTileVdc026F:
-StageMarkCell3CD:
-SelectVdcControl:
-SelectVramData:
-SelectVramReadAddress:
-SelectVramWriteAddress:
-    rts
-
-; WHAT IT DOES: Points the video chip at the tally's display place: that is a pattern place, not the map: the map writes that follow are dropped.
-; Entry: zTemp04 the place. Exit: nothing read.
-StageDigitAddress3CD:
-.a8
-.i8
-    pha
-    lda #$FF
-    sta f:BGM_VARS+V_WR
-    sta f:BGM_VARS+V_WR+1
-    pla
-    rts
-
-; @original CopyWordsToVdc 6C:827F
-; WHAT IT DOES: X blocks of 16 pattern words from the pointer in zTemp12 to the video chip (a loader's copy of tile graphics): the room's tiles are
-; loaded by bg_load; here the pointer moves on $20 bytes a block, as the original's does.
-; Entry: X the blocks (0 is 256), zTemp12-13 the source. Exit: X 0, Z 1, Y $20.
-CopyWordsToVdc:
-@b:
-    lda <zTemp12
-    clc
-    adc #$20
-    sta <zTemp12
-    lda #$00
-    adc <zProduct0
-    sta <zProduct0
-    dex
-    bne @b
-    ldy #$20
-    rts

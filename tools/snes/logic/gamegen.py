@@ -195,9 +195,11 @@ def disc_tables(stem, text):
         w = v & 0xE000
         tb = mp.get(w, t["bank"] + win_to - 0)
         if how == "p":
-            for nm, bk, ad, ln, sp in reg:
-                if (sp == t["spec"] or (sp[0] != "raw" and t["spec"][0] != "raw")) and bk == tb and ad <= v < ad + ln:
-                    return nm if v == ad else f"{nm}+${v - ad:X}"
+            for same in (True, False):       # a region of the table's own image first: another stage's program holds other bytes at the same address
+                for exact in (True, False):  # a region that begins at the pointer before one that merely holds it (a stage's section order of 8 bytes overlaps the run list that follows it)
+                    for nm, bk, ad, ln, sp in reg:
+                        if (sp == t["spec"] if same else (sp[0] != "raw" and t["spec"][0] != "raw")) and bk == tb and (v == ad if exact else ad <= v < ad + ln):
+                            return nm if v == ad else f"{nm}+${v - ad:X}"
             sys.exit(f"gamegen: {stem}: {t['name']} holds the pointer ${v:04X} (bank ${tb:02X}) that no @disc table of this file holds; "
                      f"add one that covers it")
         pick = {int(k, 16): nm for k, nm in (x.split(":") for x in t["o"].get("pick", "").split(",") if x)}

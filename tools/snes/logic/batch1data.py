@@ -30,8 +30,6 @@ BYTES = [                       # name, address, count, what it is
     ("StepVerticalScrollTableScrollYHiAdds", 0xB133, 10, "the scroll table's step's high byte by OBJ_WORK_F"),
     ("LoadRecordPlaceByKindFrames", 0xB17E, 2, "the frame by OBJ_START_ARG"),
     ("LoadRecordPlaceByKindYLos", 0xB180, 2, "the Y low byte by OBJ_START_ARG"),
-    ("LoadRecordThenStepListByKindLists", 0xB1F5, 8, "the animation lists' addresses (words), two a kind, the second pair for slot $10's state below 4"),
-    ("LoadRecordSinkThenStepListByKindLists", 0xB250, 4, "the animation lists' addresses (words) by OBJ_START_ARG"),
     ("StartRandomScriptWhenFlaggedValues", 0xB4E9, 4, "the scripts by a random number"),
     ("StartScriptAtTimerMarksLimits", 0xB642, 8, "the marks of OBJ_WORK_E that start a script"),
     ("StartScriptAtTimerMarksValues", 0xB64A, 8, "the script each mark starts"),

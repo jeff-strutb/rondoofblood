@@ -268,12 +268,7 @@ def build(horses_path, report):
             sset = {}
         stage_play = kind in ("stage", "secret", "stage+scene")
         named = set()
-        refs = {}
         for k, frames in sset.items():
-            data = set_data(frames, mirror)
-            if data not in sets_seen:
-                sets_seen[data] = heap.put(data, align=1, share=False)
-            refs[k] = sets_seen[data]
             named |= set_cells(frames)
         if stage_play:
             named -= HUD_CELLS
@@ -282,6 +277,12 @@ def build(horses_path, report):
         for src, dst, n in obj2_data.copy_cells(m):
             if any(((dst + i) & 0x1FF) in named for i in range(n)):
                 named |= {(src + i) & 0x1FF for i in range(n)}
+        refs = {}
+        for k, frames in sset.items():
+            data = set_data(frames, mirror)
+            if data not in sets_seen:
+                sets_seen[data] = heap.put(data, align=1, share=False)
+            refs[k] = sets_seen[data]
         psets = {}
         for k, frames in sset.items():
             for c in set_cells(frames):
@@ -318,6 +319,29 @@ def build(horses_path, report):
                     pairs.append((p, g))
                 if pairs:
                     listed[n] = pairs
+        elif kind == "scene" and a in (4, 6):
+            # the front end's own lists (scenes 04/06 only: the other scenes are story worlds with their own profiles, or load no picture list; the boot's scenes 04/06 are the memory the opening of mode 2 runs on, the original's RAM dumped during it equals
+            # them in all 32 banks; the opening's lists 04 (Dracula's face), 06, 08, 0D, 19 and the title's write the sprite cells its frames draw): each list's
+            # written cells a frame names, less those whose tiles the list's own map names (that picture's background), with the contents the list writes over
+            # the scene's memory (VramListFromIndex of the overlay's table, StartListChannel0Kind2's one run)
+            try:
+                tabs = video.tables(m, 0)
+            except Exception as e:
+                notes.append(f"{label}: lists not read ({e})")
+                tabs = {}
+            for n, lv in sorted(tabs.items()):
+                own = {(lv.vram[a] or 0) & 0xFFF for a in range(0x1000) if lv.vram[a] is not None}
+                pairs = []
+                for p in sorted(named):
+                    if not any(lv.vram[p * 64 + i] is not None for i in range(64)):
+                        continue
+                    if any(((p << 2) + k) in own for k in range(4)):
+                        continue
+                    words = [lv.vram[p * 64 + i] if lv.vram[p * 64 + i] is not None else (vram[p * 64 + i] or 0) for i in range(64)]
+                    g, _ = gid_of(words, p)
+                    pairs.append((p, g))
+                if pairs:
+                    listed[n] = pairs
         if trace is not None:
             # the scene's list-written sprite cells (ISSUES.md item 7): every list the world's scripts start, its cells that a frame names, with the contents the list
             # leaves at its first draw in the script's order (story.py's trace); ObjLoadList(n) puts them in the directory when story.s draws the list
@@ -325,10 +349,12 @@ def build(horses_path, report):
                 ev = next((e for e in trace.events if e[3] == n), None)
                 if ev is None:
                     continue
-                # a cell whose tiles a map cell of the world names is a picture's background (measure_scenes.md: class A goes to the map); the sprite cells are the
-                # written cells none of whose four tiles the world's map names (class S)
+                # on the PC Engine one VRAM cell is a background tile in one picture of the world and a sprite cell in another, so the test is against the map
+                # on screen when this list draws (the trace event's cells, ev[4]: the screen's map words then), not the map cells of the whole world (the
+                # earlier rule dropped the coffin close-up's face, list 00: 108 of 110 cells)
                 written = {x >> 6 for _, x, _ in probe.log if 0x1000 <= x < 0x8000}
-                written = {c for c in written if not any(((c << 2) + k) in trace.world_named for k in range(4))}
+                screen_tiles = {wd & 0xFFF for wd in ev[4].values()}
+                written = {c for c in written if not any(((c << 2) + k) in screen_tiles for k in range(4))}
                 st = ev[5]
                 pairs = []
                 for p in sorted(named & written):

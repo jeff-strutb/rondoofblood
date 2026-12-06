@@ -22,9 +22,6 @@
 .ifndef TerrainMap
 TerrainMap      = $424000       ; the game's collision table: 64 x 64 words in the original's form (snes/game/terrain.s)
 .endif
-.ifndef TerrainList
-TerrainList     = $426000
-.endif
 
 ; ---- BW-RAM bank $40 free areas ($40:7500-$77FF, ENGINE.md section 2): this file's variables ----
 RM_VARS         = $407500       ; 256 bytes
@@ -541,7 +538,8 @@ RoomLoad:
     lda #$40
     sta f:EngMsuArg+7
     CALL MsuFetch
-    ; ---- the collision table, the list buffer and the map shadow start empty (the game's set-up draws the first screens through RoomBlockDraw) ----
+    ; ---- the collision table and the map shadow start empty (the game's set-up draws the first screens through RoomBlockDraw); the list buffer ($7D00, SaveBuffer)
+    ; is the game's own: ExpandStageLists builds it at the section's start, and the room load leaves it ----
     rep #$30
 .a16
 .i16
@@ -554,13 +552,6 @@ RoomLoad:
     inx
     cpx #$2000
     bcc @tm
-    ldx #$0000
-@tl:
-    sta f:TerrainList,x
-    inx
-    inx
-    cpx #$0300
-    bcc @tl
     ldx #$0000
 @dirty:
     sta f:BGM_VARS+V_DIRTY,x

@@ -47,6 +47,10 @@ BgPalStId       = BgPalVars + $B1   ; byte  the zStage the data was chosen for
 BgPalStCh       = BgPalVars + $B2   ; byte  the zCharacter it was chosen for
 BgPalStOn       = BgPalVars + $B3   ; byte  1 when the stage has colour data (ColStageTab), else the stage's colour effects do nothing
 BgPalStData     = BgPalVars + $B4   ; 16 bytes: the ColStageTab record: ptr3 K1Low, K1High, K2High, K4, K5 (one bank), one pad byte
+BgPalStUnits    = BgPalVars + $C4   ; 3 bytes: ptr3 of the stage's unit records (ColSSC_Units: 16 bytes a unit, the same layout as BgPalStData)
+BgPalStUnitOf   = BgPalVars + $C7   ; 3 bytes: ptr3 of the stage's room-to-unit table (ColSSC_UnitOf: byte steps, byte entries, a unit byte a room load)
+BgPalStStep     = BgPalVars + $CA   ; byte  the room's zField82 the unit was chosen for ($FF none)
+BgPalStEnt      = BgPalVars + $CB   ; byte  and its zField83
 BgPalHud        = ENG + $8000       ; 64 pairs of bytes: (the original's sprite colour number P * 16 + E, the CGRAM colour number 0-127 it is shown at on the HUD's palettes):
                                     ; the core's (palette 7, from hud.json) first, then hud2's (the gauge's palette 4, the item box's 5 and 6: Hud2HudPairs). $41:8000-$807F
 BGPAL_HUD_MAX   = 64

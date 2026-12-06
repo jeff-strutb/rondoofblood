@@ -32,9 +32,10 @@ MSU_BANKS_OFF = 0x100000                # engine.inc MSU_BANKS_OFF
 MSU_SYM_CAP = 0x100000
 
 # ---- what is data (no wrapper, a segment of its own), what goes to the MSU-1, what is read first ----
-DATA_RE = re.compile(r"^(bg_load_[dim]\d+|obj_cell_\d+|bg_load_top|bg_map_blk_\d+|obj_data_\d+|obj_gc_\d+|obj_prof(_\d+)?|vlist_d\d+|vlist_t\d+|vlist_i\d+|vlist_top|native_(?:rod|rom|lsd|lst|ri)\d+|native_top|native_col_[0-9A-F]{2}_[01]|native_sc(?:tab|tile\d+|map\d+)|native_story_top|native_story_rec|native_sty\d+|native_stm\d+)$")        # native_*: tools/snes/native/rooms.py's units (snes/engine/native_*.s stubs)
+DATA_RE = re.compile(r"^(bg_load_[dim]\d+|obj_cell_\d+|bg_load_top|bg_map_blk_\d+|obj_data_\d+|obj_gc_\d+|obj_prof(_\d+)?|vlist_d\d+|vlist_t\d+|vlist_i\d+|vlist_top|native_(?:rod|rom|lsd|lst|ri)\d+|native_top|native_col_[0-9A-F]{2}_[01](?:_[1-9])?|native_sc(?:tab|tile\d+|map\d+)|native_story_top|native_story_rec|native_sty\d+|native_stm\d+)$")        # native_*: tools/snes/native/rooms.py's units (snes/engine/native_*.s stubs)
 MSU_RE = re.compile(r"^(bg_load_m\d+|bg_map_blk_\d+|native_rom\d+|native_stm\d+)$")        # bulk data only a load reads (ENGINE.md section 6): bg_load_build.py's MSU pool (tiles, palettes, screens, block tables) and the scene pictures
-PAGED_RE = re.compile(r"^(obj_cell_\d+|vlist_t\d+|native_lst\d+|native_sc(?:tile|map)\d+)$")                       # DMA-source-only data (the sprite cells): ROM blocks 3-7, the S-CPU pages window F for the DMA (ENGINE.md section 6)
+PAGED_RE = re.compile(r"^(obj_cell_\d+|vlist_t\d+|native_lst\d+|native_sctile\d+|native_scmap[0-7])$")              # DMA-source-only data (the sprite cells): ROM blocks 3-7, the S-CPU pages window F for the DMA (ENGINE.md section 6)
+# (native_scmap8 / native_scmap9 are FIXED: sets 8 and 9 are the menu's text sets, whose units snes/native/scenes.s ScMirror copies into the text layer's shadow with the SA-1)
 FIXED_BANKS = 96                                                # ROM blocks 0-2: banks $00-$3F, $80-$9F; the fixed class
 PAGED_BANKS = 128                                               # 32 KB units of blocks 3-6 reachable by the linear label scheme ($C0 + ...)
 # ROM data placement order (the first tiers are the ones the in-frame code reads most); what does not fit the 4 MB the SA-1 sees is overflow
@@ -72,11 +73,9 @@ def DATA_TOOLS(B):
     nt = lambda *n: [tl("native", x) for x in n]
     # (name, command, products that must exist, inputs whose newest mtime the products must not be older than, tools it follows)
     return [
-        # MODE3 (native rooms): bg_load_build makes only the stage records (block tables, object stream image), vlist_build only the scene overlays' profiles
+        # native rooms: bg_load_build makes only the stage records (block tables, object stream image); no vlist or bg_map data step (the lists and the blocks are native/rooms.py's)
         ("bg_load_build", ["tools/snes/engine/bg_load_build.py", "--budget", "4", "--stage-only"], [e("bg_load", "top.inc"), e("bg_load", "d000.inc")],
          assets + eng("bg_load_build.py", "bgfx_words.py", "bgfx_data.py", "bgfx_progread.py", "room2_regions.py"), []),
-        ("vlist_build", ["tools/snes/engine/vlist_build.py", "--scenes-only"], [e("vlist", "top.inc")], eng("vlist_build.py"), ["bg_load_build"]),
-        ("bg_map_data", ["tools/snes/engine/bg_map_data.py"], [e("bg_map", "blk_23.bin")], eng("bg_map_data.py"), []),
         ("obj2_build", ["tools/snes/engine/obj2_build.py"], [os.path.join(T, "snes", "engine", "obj2_tabs.s")], eng("obj2_build.py", "obj2_data.py"), []),
         ("obj_build", ["tools/snes/engine/obj_build.py"], [e("obj", "bounds.txt"), e("obj", "cell_00.bin")], assets + eng("obj_build.py") + nt("story.py") + [os.path.join(T, "snes", "engine", "obj2_tabs.s"), os.path.join(T, "snes", "engine", "engine.inc")], ["obj2_build"]),
         ("native_sprites", ["tools/snes/native/sprites.py"], [nat("sprites", "sprites_tabs.inc"), nat("sprites", "summary.txt")], assets + nt("sprites.py") + eng("obj_build.py", "obj2_build.py", "menu_font.py", "menu_scenes.py") + [e("obj", "profiles.json")], ["obj_build"]),
@@ -94,7 +93,7 @@ def DATA_TOOLS(B):
          assets + eng("bg_load_build.py", "bgfx_words.py", "bgfx_data.py", "bgfx_progread.py", "vlist_build.py") + nt("rooms.py", "lists.py") + [e("vlist", "animated.json")], []),
         # colours imports rooms (its union is the one the layout uses): levels.inc (colours.s includes it), stage_SS_C.inc, layout.json
         ("native_colours", ["tools/snes/native/colours.py"], [nat("colours", "levels.inc"), nat("colours", "layout.json"), nat("colours", "stage_00_0.inc")],
-         assets + nt("colours.py", "rooms.py", "lists.py"), ["native_rooms"]),
+         assets + nt("colours.py", "colours_alloc.py", "rooms.py", "lists.py"), ["native_rooms"]),
         ("native_story", ["tools/snes/native/story.py", "--stubs", "--no-compare"], [nat("story", "story_top.inc"), nat("story", "story_rec.inc"), nat("story", "sty000.inc"), nat("story", "stm000.inc")],
          assets + nt("story.py") + eng("vlist_build.py") + [tl("logic", "colourconv.py")], []),
         ("native_scenes", ["tools/snes/native/scenes.py", "--no-compare"], [nat("scenes", "sctab.inc"), nat("scenes", "scmap9.inc"), nat("scenes", "tiles9.bin")],
